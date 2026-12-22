@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1536-1",
+  "pr": 1536,
+  "fecha": "2026-12-22T07:38:24Z",
+  "producto": "sumied",
+  "apartado": "Alta de autónomos",
+  "frase": "las facturas repetidas en ERP10, la retención del 1 %, los bienes de inversión del grupo 30 y los suplidos entran como los tiene ERP10.",
+  "ruta": null
+ },
+ {
+  "id": "1536-2",
+  "pr": 1536,
+  "fecha": "2026-12-22T07:38:24Z",
+  "producto": "sumied",
+  "apartado": "Alta en bloque",
+  "frase": "un rechazo momentáneo de ERP10 se reintenta y ya no da por malo el código ni las claves.",
+  "ruta": null
+ },
+ {
+  "id": "1536-3",
+  "pr": 1536,
+  "fecha": "2026-12-22T07:38:24Z",
+  "producto": "sumied",
+  "apartado": "Cuadre con ERP10",
+  "frase": "los céntimos de redondeo ya no salen como diferencia del 130.",
+  "ruta": null
+ }
+]

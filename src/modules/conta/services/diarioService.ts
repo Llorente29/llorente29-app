@@ -21,6 +21,7 @@ import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { AsientoDiario, ApunteDiario, CierreMes, EstadoAsiento, FuenteCierre, LineaMano } from '@/modules/conta/lib/diario'
 import { finDeMes, importeMano, nombreDeUso } from '@/modules/conta/lib/diario'
 import type { Confianza, OrigenAsiento, Razon, Serie } from '@/modules/conta/lib/libro'
+import type { Corregido } from '@/modules/conta/lib/corregirAsiento'
 import { apuntarCorreccion } from '@/modules/conta/services/propuestasLibroService'
 import { normalizarHora } from '@/modules/conta/lib/cierreDelDia'
 import { autorVisible, esFirmaAutomatica } from '@/modules/conta/lib/autor'
@@ -126,6 +127,19 @@ export async function leerPropuestosFuera(accountId: string, companyId: string, 
     .order('entry_date', { ascending: false }).limit(5000)
   if (error) throw new Error(mensaje('No se han podido leer los asientos por revisar de otras fechas', error))
   return ((data ?? []) as Fila[]).map(aAsiento)
+}
+
+/**
+ * Paso 3 de Sumied (20/12) · Lo que la Bandeja enseña de Asientos: lo propuesto y lo empezado de la empresa, de cualquier
+ * fecha, menos lo propuesto de una recibida (se decide en Facturas recibidas). La misma vara que asientos_por_validar de
+ * conta_pendientes (20261216T0100); lo que espera lo quita quien llama, con conta_esperan, como allí.
+ */
+export async function leerSinValidar(accountId: string, companyId: string): Promise<AsientoDiario[]> {
+  const { data, error } = await tabla('journal_entry').select(CAMPOS_ASIENTO)
+    .eq('account_id', accountId).eq('company_id', companyId).in('status', ['propuesto', 'borrador'])
+    .order('entry_date', { ascending: true }).limit(5000)
+  if (error) throw new Error(mensaje('No se han podido leer los asientos por revisar', error))
+  return ((data ?? []) as Fila[]).map(aAsiento).filter((a) => !(a.estado === 'propuesto' && a.origen === 'supplier_invoice'))
 }
 
 export async function leerAsiento(accountId: string, entryId: string): Promise<AsientoDiario | null> {
@@ -297,6 +311,40 @@ export async function anular(entryId: string, motivo: string, fecha: string | nu
   } catch (e) { throw sinPrefijo(e) }
 }
 
+/** CAV · Si un asiento validado se corrige de una vez y, si no, por qué y por dónde va (la base lo decide). */
+export async function sePuedeCorregir(entryId: string): Promise<{ puede: boolean; porque: string | null }> {
+  try {
+    const r = (await rpc('journal_entry_se_puede_corregir', { p_asiento: entryId })) as Fila
+    return { puede: r.puede === true, porque: s(r.porque) }
+  } catch (e) { throw sinPrefijo(e) }
+}
+
+/**
+ * CAV · Corregir: la copia ya guardada como borrador se valida y el asiento se anula con su contraasiento, en la misma
+ * transacción de la base. Si no se puede, se quita la copia: nunca queda un borrador suelto ni medio cambio.
+ */
+export async function corregir(entryId: string, copiaId: string, motivo: string, quien: string | null): Promise<Corregido> {
+  try {
+    const r = (await rpc('journal_entry_corregir', { p_asiento: entryId, p_copia: copiaId, p_motivo: motivo, p_quien_nombre: quien })) as Fila
+    return { serieAnulado: n(r.serie_anulado) as Serie, numeroAnulado: n(r.numero_anulado), numeroContraasiento: n(r.numero_contraasiento), serie: n(r.serie) as Serie, numero: n(r.numero) }
+  } catch (e) {
+    await tabla('journal_entry').delete().eq('id', copiaId).eq('status', 'borrador')
+    throw sinPrefijo(e)
+  }
+}
+
+/** CAV · Con qué asiento se corrigió este (si se anuló con «Corregir»), y a cuál corrige este. */
+export async function corregidoDe(accountId: string, entryId: string): Promise<{ corregidoCon: string | null; corrigeA: string | null }> {
+  const { data, error } = await tabla('conta_asiento_corregido').select('original_id, nuevo_id')
+    .eq('account_id', accountId).or(`original_id.eq.${entryId},nuevo_id.eq.${entryId}`)
+  if (error) throw new Error(mensaje('No se ha leído la corrección', error))
+  const filas = (data ?? []) as Fila[]
+  return {
+    corregidoCon: s(filas.find((f) => f.original_id === entryId)?.nuevo_id),
+    corrigeA: s(filas.find((f) => f.nuevo_id === entryId)?.original_id),
+  }
+}
+
 export async function descartar(entryId: string, motivo: string, quien: string | null): Promise<void> {
   try { await rpc('journal_entry_descartar', { p_entry: entryId, p_motivo: motivo, p_quien_nombre: quien }) } catch (e) { throw sinPrefijo(e) }
 }
@@ -375,7 +423,7 @@ export async function guardarAMano(accountId: string, companyId: string, ejercic
     account_id: accountId, company_id: companyId, entry_id: id, position: i + 1,
     company_account_id: cuentas.find((c) => c.code === l.cuenta.trim())?.id,
     debit: importeMano(l.debe), credit: importeMano(l.haber), concept: l.concepto.trim() || null,
-    location_id: l.comun ? null : l.localId, is_common: l.comun,
+    location_id: l.comun ? null : l.localId, is_common: l.comun, brand_id: l.marcaId ?? null,
   }))
   const r = await tabla('journal_line').insert(filas)
   if (r.error) {

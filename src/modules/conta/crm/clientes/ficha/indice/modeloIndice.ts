@@ -13,23 +13,6 @@ export const AREAS: readonly { id: AreaVerComo; etiqueta: string }[] = [
 export const etiquetaArea = (a: AreaVerComo): string => AREAS.find((x) => x.id === a)?.etiqueta ?? 'Todo'
 export const esArea = (v: unknown): v is AreaVerComo => AREAS.some((a) => a.id === v)
 
-const normal = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-
-/**
- * El área con la que arranca una persona, según su departamento o su cargo de Equipo. A COMPROBAR: la base no tiene una
- * columna de área (`conta_crm_rol.equipo` es texto libre), así que se lee por palabras. Sin pista, «Todo».
- * PROVISIONAL: estas palabras clave son el ÚNICO sitio donde se adivina el área; se sustituyen por el dato de base cuando
- * la coordinadora diseñe el área de Equipo. Si ninguna encaja, «Todo»: nunca se adivina.
- */
-export function areaDeEquipo(...pistas: (string | null | undefined)[]): AreaVerComo {
-  const t = normal(pistas.filter(Boolean).join(' '))
-  if (!t.trim()) return 'todo'
-  if (/\b(renta|irpf)\b/.test(t)) return 'renta'
-  if (/(laboral|nomina|personal|rrhh|recursos humanos|seguridad social)/.test(t)) return 'laboral'
-  if (/(cobro|facturacion|administracion|tesoreria|impago)/.test(t)) return 'cobros'
-  if (/(fiscal|contab|impuesto|tributar|gestion)/.test(t)) return 'fiscal'
-  return 'todo'
-}
 
 /** ¿Una sección con estos roles pertenece al área? «Todo» las trae todas. */
 export const esDeArea = (roles: readonly RolFicha[], area: AreaVerComo): boolean => area === 'todo' || roles.includes(area)

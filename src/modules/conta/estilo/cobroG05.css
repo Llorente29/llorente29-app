@@ -143,3 +143,10 @@
 .g5-reintento { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid var(--g4-linea); border-radius: 10px; }
 .g5-reintento select { margin-left: 4px; }
 .g5-acciones { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* SEL1 · Filtrar y elegir en «Revisar el cobro» */
+.g5-filtro-campos { display: flex; flex-wrap: wrap; gap: 12px; }
+.g5-filtro-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.g5-chip { border: 1px solid var(--g4-borde); cursor: pointer; min-height: 32px; }
+.g5-chip[aria-pressed='true'] { outline: 2px solid var(--g4-tinta); }
+.g5-chip[data-tono='mal'] { background: #FBE4E4; color: #9B1C1C; }

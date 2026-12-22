@@ -101,6 +101,8 @@ export function porQueDe(l: Linea, reglas?: ReadonlyMap<string, string>): PorQue
         const n = Array.isArray(d.facturas) ? d.facturas.length : 1
         return { texto: `${n === 1 ? '1 factura' : `${n} facturas`}${seg ? ` · ${seg}` : ''}`, tono: 'factura', title }
       }
+      // C5 (Julio, 21/12) · Lo que el despacho decidió en otra empresa con una regla: ★, y de dónde, en el title.
+      case 'despacho': return { texto: `★ Despacho${seg ? ` · ${seg}` : ''}`, tono: 'otro', title }
       case 'historial': {
         const veces = /(\d+)\s+(?:veces|anteriores)/.exec(m.porque ?? '')?.[1]
         return { texto: `Como ${veces ? `${veces} ant.` : 'antes'}${seg ? ` · ${seg}` : ''}`, tono: 'memoria', title }
@@ -108,7 +110,7 @@ export function porQueDe(l: Linea, reglas?: ReadonlyMap<string, string>): PorQue
       default: return { texto: `Propuesta${seg ? ` · ${seg}` : ''}`, tono: 'otro', title }
     }
   }
-  if (m.importeCent < 0) return { texto: 'Falta', tono: 'falta', title: m.porque ?? 'Un pago sin factura: Sumied no sabe a qué va.' }
+  if (m.importeCent < 0) return { texto: 'Sin factura', tono: 'falta', title: m.porque ?? 'Un pago sin factura: Sumied no sabe a qué va.' }
   return null
 }
 
@@ -196,11 +198,26 @@ export function avisos(ls: readonly Linea[], bancos: readonly { nombre: string; 
 }
 
 export function textosDeAvisos(a: Avisos): string[] {
-  const out: string[] = []
-  if (a.viejos > 0) out.push(`${a.viejos === 1 ? '1 movimiento lleva' : `${a.viejos} movimientos llevan`} más de ${a.dias ?? DIAS_AVISO} días sin conciliar`)
-  for (const b of a.sinLeer) out.push(`${b.banco}: el extracto no se lee desde el ${dm(b.desde)}`)
-  if (a.pagosSinFactura > 0) out.push(`${a.pagosSinFactura === 1 ? '1 pago' : `${a.pagosSinFactura} pagos`} sin factura`)
+  return avisosQueFiltran(a).map((x) => x.texto)
+}
+
+/** C2 (Julio, 21/12) · Los avisos que se pulsan: dejan la lista solo con esos. */
+export type Rapido = 'viejos' | 'sin-factura'
+
+/** Cada aviso con el filtro que pone al pulsarlo (el del extracto sin leer, ninguno). */
+export function avisosQueFiltran(a: Avisos): { texto: string; rapido: Rapido | null }[] {
+  const out: { texto: string; rapido: Rapido | null }[] = []
+  if (a.viejos > 0) out.push({ texto: `${a.viejos === 1 ? '1 movimiento lleva' : `${a.viejos} movimientos llevan`} más de ${a.dias ?? DIAS_AVISO} días sin conciliar`, rapido: 'viejos' })
+  for (const b of a.sinLeer) out.push({ texto: `${b.banco}: el extracto no se lee desde el ${dm(b.desde)}`, rapido: null })
+  if (a.pagosSinFactura > 0) out.push({ texto: `${a.pagosSinFactura === 1 ? '1 pago' : `${a.pagosSinFactura} pagos`} sin factura`, rapido: 'sin-factura' })
   return out
+}
+
+/** Las líneas de un aviso pulsado: las pendientes de más de `dias` días, o los pagos sin factura. */
+export function soloRapido(ls: readonly Linea[], rapido: Rapido, hoy: string, dias = DIAS_AVISO): Linea[] {
+  if (rapido === 'sin-factura') return ls.filter(pagoSinFactura)
+  const corte = new Date(Date.parse(`${hoy}T12:00:00Z`) - dias * 86400000).toISOString().slice(0, 10)
+  return ls.filter((l) => pendiente(l) && l.m.fecha < corte)
 }
 
 /** Lo que Sumied ha conciliado solo hoy: cuántos, de cuántos bancos y por qué (regla, factura, memoria, otros). */

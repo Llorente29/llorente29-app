@@ -66,6 +66,13 @@ export const AVISOS_DE_SERIE: readonly AvisoDeSerie[] = [
   { id: 'hoja_encargo', nombre: 'Sin hoja de encargo firmada', encendido: false, nota: 'sin fuente todavía' },
 ]
 
+/** Ficha v4 · Lo que confirma «Ya está» en cada aviso (el botón lo dice: «Ya está renovado», no un «Ya está» a secas). */
+export const YA_ESTA: Readonly<Record<string, string>> = {
+  certificado: 'Ya está renovado', retencion: 'Ya está cuadrada', tramite_parado: 'Ya ha avanzado', cuota_distinta: 'Ya cuadra',
+  duplicado: 'No es la misma', devuelto: 'Ya está cobrado', sin_mandato: 'Ya tiene mandato', hoja_encargo: 'Ya está firmada',
+}
+export const textoYaEsta = (avisoId: string): string => YA_ESTA[avisoId] ?? 'Ya está resuelto'
+
 export const VISIBLES = 3
 const PESO: Record<TonoAviso, number> = { rojo: 0, ambar: 1, azul: 2, gris: 3 }
 
@@ -106,11 +113,13 @@ export function pintarAviso(f: FilaAviso, serie: readonly AvisoDeSerie[] = AVISO
         texto: `${txt(d.titular, 'Su titular')} · ${caducado ? 'caducó' : 'caduca'} el ${fechaCorta(d.caduca_el)}. Sin certificado vigente no se puede presentar ni vigilar sus notificaciones.`,
         origen: 'Certificados del despacho', principal: { etiqueta: 'Ver documentos', ir: 'documentos' } }
     }
+    // Revisión 3 (20/12) · Como la maqueta C · v4.2: el título dice qué trámite y cuánto lleva; el detalle, una línea; la
+    // acción, concreta («Ver trámite»). La misma forma que el de la ficha (avisosDeTramites).
     case 'tramite_parado':
       return { ...base,
-        titulo: `Trámite parado ${plural(num(d.dias), 'día', 'días')}`,
-        texto: `«${txt(d.titulo, 'Sin título')}» lleva en «${txt(d.paso, 'su paso')}» más de los ${num(d.dias_max)} días que tiene ese paso. Nadie lo está moviendo.`,
-        origen: 'Embudos del CRM', principal: { etiqueta: 'Ver trámites', ir: 'tramites' } }
+        titulo: `«${txt(d.titulo, 'Sin título')}» lleva ${plural(num(d.dias), 'día', 'días')}${txt(d.paso) ? ` en «${txt(d.paso)}»` : ''}`,
+        texto: `Plazo vencido: su paso da ${plural(num(d.dias_max), 'día', 'días')}`,
+        origen: 'Trámites', principal: { etiqueta: 'Ver trámite', ir: 'tramites' } }
     case 'cuota_distinta':
       return { ...base,
         titulo: 'La cuota de Bitrix24 no es lo que se cobra',

@@ -16,6 +16,7 @@ import type { DatosCobro } from './modeloCobro'
 import type { DatosFichaRecibo } from './modeloFicha'
 import type { ClienteGc, EnlaceGc, ReciboSumied, SuscripcionGc } from './frenteAGocardless'
 import type { DatosCuadre, MovC } from './cuadreCobro'
+import type { FichaCobro } from '@/modules/conta/crm/clientes/ficha/modeloAsiSeCobra'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 
 type Fila = Record<string, unknown>
@@ -46,9 +47,9 @@ export const prepararCobro = (empresa: string, mes: string) => cobro({ accion: '
  * C2 · El aviso de cargo por correo (conta-cobro-aviso): «prueba» manda UN correo a quien pulsa; «enviar» (con su confirmación en
  * pantalla) lo manda a cada cliente con nota numerada, y solo si Julio ha abierto la empresa. Devuelve la frase del servidor.
  */
-export async function avisarDelCargo(empresa: string, mes: string, prueba: boolean): Promise<string> {
+export async function avisarDelCargo(empresa: string, mes: string, prueba: boolean, ids?: string[]): Promise<string> {
   if (!supabase) throw new Error('No se han mandado los avisos de cargo: no hay conexión con la base.')
-  const { data, error } = await supabase.functions.invoke('conta-cobro-aviso', { body: prueba ? { accion: 'prueba', empresa, mes } : { accion: 'enviar', empresa, mes, confirmar: true } })
+  const { data, error } = await supabase.functions.invoke('conta-cobro-aviso', { body: prueba ? { accion: 'prueba', empresa, mes } : { accion: 'enviar', empresa, mes, confirmar: true, ...(ids ? { ids } : {}) } })
   if (error) throw new Error(`No se han mandado los avisos de cargo: ${error.message}`)
   const r = (data ?? {}) as { ok?: boolean; texto?: string; error?: string }
   if (r.error) throw new Error(r.error)
@@ -58,16 +59,18 @@ export async function avisarDelCargo(empresa: string, mes: string, prueba: boole
 
 /** C3 · Lo que la persona confirma antes de crear los cargos: cuántos y por cuánto (el servidor lo vuelve a comprobar). */
 export interface Confirmacion { salen: number; cargos_cent: number }
-export const enviarCobro = (empresa: string, mes: string, confirmar?: Confirmacion) =>
-  cobro({ accion: 'enviar', empresa, mes, ...(confirmar ? { confirmar } : {}) }, 'No se ha enviado el cobro')
+export const enviarCobro = (empresa: string, mes: string, confirmar?: Confirmacion, ids?: string[]) =>
+  cobro({ accion: 'enviar', empresa, mes, ...(confirmar ? { confirmar } : {}), ...(ids ? { ids } : {}) }, 'No se ha enviado el cobro')
 
 /** C3 · Cada nota frente a lo que GoCardless tiene de su cliente en el mes, leído en vivo (no crea nada). */
-export interface NotaComprobada { id: string; numero: string; cliente: string; importeCent: number; cargoEl: string | null; veredicto: 'sale' | 'ya_esta' | 'se_une' | 'parado'; porque: string | null }
+export interface NotaComprobada { id: string; numero: string; cliente: string; importeCent: number; cargoEl: string | null; veredicto: 'sale' | 'ya_esta' | 'se_une' | 'parado'; porque: string | null
+  /** GC1 · Los cargos sueltos ya creados en GoCardless que se cobran aparte, en una frase; null si no hay. */
+  aparte: string | null }
 export interface Comprobacion { frase: string; entorno: 'real' | 'pruebas'; cobroReal: boolean; falta: string | null; salen: number; seUnen: number; parados: number; cargosCent: number; notas: NotaComprobada[] }
 
-export async function comprobarCobro(empresa: string, mes: string): Promise<Comprobacion> {
+export async function comprobarCobro(empresa: string, mes: string, ids?: string[]): Promise<Comprobacion> {
   if (!supabase) throw new Error('No se ha comprobado: no hay conexión con la base.')
-  const { data, error } = await supabase.functions.invoke('conta-cobro', { body: { accion: 'comprobar', empresa, mes } })
+  const { data, error } = await supabase.functions.invoke('conta-cobro', { body: { accion: 'comprobar', empresa, mes, ...(ids ? { ids } : {}) } })
   if (error) {
     const ctx = (error as { context?: Response }).context
     const cuerpo = ctx && typeof ctx.json === 'function' ? ((await ctx.clone().json().catch(() => null)) as Fila | null) : null
@@ -81,7 +84,7 @@ export async function comprobarCobro(empresa: string, mes: string): Promise<Comp
     notas: (Array.isArray(d.notas) ? (d.notas as Fila[]) : []).map((n) => ({ id: String(n.id), numero: String(n.numero ?? ''), cliente: String(n.cliente ?? ''),
       importeCent: Number(n.importe_cent ?? 0), cargoEl: typeof n.cargo_el === 'string' ? n.cargo_el : null,
       veredicto: (['sale', 'ya_esta', 'se_une', 'parado'].includes(String(n.veredicto)) ? n.veredicto : 'parado') as NotaComprobada['veredicto'],
-      porque: typeof n.porque === 'string' ? n.porque : null })),
+      porque: typeof n.porque === 'string' ? n.porque : null, aparte: typeof n.aparte === 'string' ? n.aparte : null })),
   }
 }
 
@@ -97,8 +100,10 @@ export async function reanudar(recibo: string): Promise<string> {
 }
 
 /** C1 · «Emitir las notas»: número fijo NC-AAAA-nnnnn a las aprobadas y sin parar (conta_notas_emitir). */
-export async function emitirNotas(empresa: string, mes: string): Promise<string> {
-  const r = await rpc<Fila>('conta_notas_emitir', { p_company: empresa, p_mes: mes })
+export async function emitirNotas(empresa: string, mes: string, seleccion?: { ids: string[]; totalCent: number }): Promise<string> {
+  // SEL2 · Con la lista y el total confirmados: si el servidor recuenta y no cuadra, no numera nada y lo dice (aquí falla en pantalla).
+  const r = await rpc<Fila>('conta_notas_emitir', { p_company: empresa, p_mes: mes, ...(seleccion ? { p_ids: seleccion.ids, p_total_cent: seleccion.totalCent } : {}) })
+  if (seleccion && r?.ok === false) throw new Error(String(r.frase ?? 'No se ha emitido ninguna nota.'))
   return String(r?.frase ?? 'Hecho.')
 }
 
@@ -106,6 +111,18 @@ export async function emitirNotas(empresa: string, mes: string): Promise<string>
 export async function anularNota(nota: string, motivo: string): Promise<string> {
   const r = await rpc<Fila>('conta_nota_anular', { p_nota: nota, p_motivo: motivo })
   return String(r?.frase ?? 'Hecho.')
+}
+
+/** CB2 · «Dejar fuera este mes» con su motivo (conta_cobro_dejar_fuera): la decisión de siempre, con el porqué en lo que le ha pasado al recibo. */
+export async function dejarFuera(recibo: string, motivo: string): Promise<string> {
+  const r = await rpc<Fila>('conta_cobro_dejar_fuera', { p_recibo: recibo, p_motivo: motivo })
+  return String(r?.frase ?? 'Hecho.')
+}
+
+/** CB2 · La comprobación del cobro de todas las fichas del mes (conta_cobro_comprobar, solo lectura): la misma vara que la ficha. */
+export async function leerComprobacion(empresa: string, mes: string): Promise<FichaCobro[]> {
+  const d = await rpc<Fila | null>('conta_cobro_comprobar', { p_company: empresa, p_mes: mes })
+  return Array.isArray(d?.filas) ? (d.filas as FichaCobro[]) : []
 }
 
 export async function aprobarIguales(empresa: string, mes: string): Promise<string> {

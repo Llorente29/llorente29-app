@@ -56,11 +56,13 @@ export interface FilaRegistro {
   archivado_at: string | null
   embudo: { nombre: string | null } | null
   paso: { nombre: string | null; orden: number | null; cierre: string | null } | null
+  /** El tipo de ficha: «tramite» es un trámite propio de Sumied (BTAR). */
+  objeto?: { clave: string | null } | null
 }
 
 export interface FilaActividad { id: string; registro_id: string; tipo: string; origen: string | null; datos: Record<string, unknown> | null; at: string }
 
-export interface FilaTarea { id: string; registro_id: string | null; titulo: string; vence_at: string | null; estado: string | null; hecha_at: string | null; responsable_id?: string | null }
+export interface FilaTarea { id: string; registro_id: string | null; titulo: string; vence_at: string | null; estado: string | null; hecha_at: string | null; responsable_id?: string | null; pausa_suspension_id?: string | null; esperando_motivo?: string | null }
 
 /** Una nota o llamada apuntada en la ficha (CRM24), o lo que apunta Sumied (tipo «sistema»: el alta, por ejemplo). */
 export interface FilaNota { id: string; tipo: 'nota' | 'llamada' | 'sistema'; texto: string; fijada: boolean; autor_id: string | null; creado_at: string; editado_at: string | null }
@@ -72,6 +74,7 @@ export function nombreDeTipo(tipo: string, varios = false): string {
   const n: Record<string, [string, string]> = {
     company: ['Empresa', 'Empresas'], contact: ['Contacto', 'Contactos'], lead: ['Prospecto', 'Prospectos'],
     deal: ['Negociación', 'Negociaciones'], t1032: ['Renta', 'Rentas'], t170: ['Cuentas anuales', 'Cuentas anuales'],
+    tramite: ['Trámite', 'Trámites'],
   }
   const x = n[tipo]
   if (x) return varios ? x[1] : x[0]
@@ -181,11 +184,18 @@ export function embudosDelCliente(registros: readonly FilaRegistro[]): EmbudoDel
 
 // ── La línea de tiempo ───────────────────────────────────────────────────────
 
-export type ClaseMomento = 'conversacion' | 'nota' | 'tarea' | 'crm' | 'cambio'
+/** Ficha v4 · PR 2: «cobro» y «documento», para los filtros de la maqueta (Mensajes, Notas, Tareas, Cobros, Documentos). */
+export type ClaseMomento = 'conversacion' | 'nota' | 'tarea' | 'cobro' | 'documento' | 'crm' | 'cambio'
 export interface Momento {
   id: string; at: string; clase: ClaseMomento; titulo: string; texto: string | null; de: string | null
   /** Solo las notas de la ficha (CRM24): para fijarlas o borrarlas desde la línea de tiempo. */
   nota?: { id: string; tipo: FilaNota['tipo']; fijada: boolean; autorId: string | null }
+  /** D4 (19/12) · Lo que dejó la copia al importar (origen copia_bitrix, accion creada): lo único que se pliega. */
+  importado?: boolean
+  /** Un «cambio»: los campos que cambió (para apartar los técnicos, v4/momentosReales.ts: sinCambiosTecnicos). */
+  campos?: string[]
+  /** Revisión 2 (20/12) · Facturas y notas de cargo: texto llano bajo el título (sin caja) y el icono tintado suave, como la maqueta. */
+  llano?: boolean
 }
 
 export const FILTROS_TIEMPO: { id: 'todo' | ClaseMomento; etiqueta: string }[] = [
@@ -221,12 +231,13 @@ export function momentoDe(a: FilaActividad, titulos: ReadonlyMap<string, string>
     case 'sistema': {
       const desdeCrm = a.origen === 'copia_bitrix'
       const accion = txt(d.accion)
-      return { ...base, clase: desdeCrm ? 'crm' : 'cambio', titulo: `${accion === 'creada' ? 'Creada' : 'Cambio'}${desdeCrm ? ' en Bitrix24' : ''}: ${txt(d.titulo) ?? de ?? 'ficha'}`, texto: null }
+      return { ...base, clase: desdeCrm ? 'crm' : 'cambio', titulo: `${accion === 'creada' ? 'Creada' : 'Cambio'}${desdeCrm ? ' en Bitrix24' : ''}: ${txt(d.titulo) ?? de ?? 'ficha'}`, texto: null,
+        ...(desdeCrm && accion === 'creada' ? { importado: true } : {}) }
     }
     case 'cambio': {
       const campos = d.cambios && typeof d.cambios === 'object' ? Object.keys(d.cambios as object) : []
       const que = campos.map((c) => (c === 'paso_id' ? 'el paso' : c === 'archivado_at' ? 'archivada' : c === 'responsable_id' ? 'el responsable' : c)).join(', ')
-      return { ...base, clase: a.origen === 'copia_bitrix' ? 'crm' : 'cambio', titulo: `${a.origen === 'copia_bitrix' ? 'Cambio en Bitrix24' : 'Cambio'}${que ? `: ${que}` : ''}`, texto: null }
+      return { ...base, clase: a.origen === 'copia_bitrix' ? 'crm' : 'cambio', titulo: `${a.origen === 'copia_bitrix' ? 'Cambio en Bitrix24' : 'Cambio'}${que ? `: ${que}` : ''}`, texto: null, campos }
     }
     default: return { ...base, clase: 'cambio', titulo: a.tipo, texto: null }
   }
@@ -252,7 +263,7 @@ export function lineaDeTiempo(actividad: readonly FilaActividad[], registros: re
 export const notaFijada = (ms: readonly Momento[]): Momento | null => ms.find((m) => m.nota?.fijada) ?? null
 
 export function contarMomentos(ms: readonly Momento[]): Record<'todo' | ClaseMomento, number> {
-  const n = { todo: ms.length, conversacion: 0, nota: 0, tarea: 0, crm: 0, cambio: 0 }
+  const n = { todo: ms.length, conversacion: 0, nota: 0, tarea: 0, cobro: 0, documento: 0, crm: 0, cambio: 0 }
   for (const m of ms) n[m.clase]++
   return n
 }

@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1326-1",
+  "pr": 1326,
+  "fecha": "2026-12-18T23:03:23Z",
+  "producto": "sumied",
+  "apartado": "Ficha › Personalizar",
+  "frase": "el despacho elige, según el tipo de cliente, qué secciones salen, en qué orden y cuáles van plegadas. Lo apagado no se borra: la ficha dice cuántas hay ocultas y deja mostrarlas.",
+  "ruta": null
+ },
+ {
+  "id": "1326-2",
+  "pr": 1326,
+  "fecha": "2026-12-18T23:03:23Z",
+  "producto": "sumied",
+  "apartado": "Ficha › Plegar",
+  "frase": "cada persona puede cerrar y abrir las secciones de su ficha, y se acuerda.",
+  "ruta": null
+ }
+]

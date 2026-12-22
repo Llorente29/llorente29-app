@@ -1,0 +1,8 @@
+{
+ "_que": "RS1 · Camino por motivo de la devolución · contexto de la tanda. La 1130 añade una columna y funciones nuevas y cambia dos funciones con respaldo; no toca filas.",
+ "medido": "2026-12-19T10:45Z",
+ "tanda": {
+  "supabase/migrations/20261219T1130_rs1_camino_por_motivo.sql": "5361b1c7fdc24099e7957f7bf8b25944"
+ },
+ "contexto": {"tablas":["public.conta_recobro_ajuste"],"funciones":["public._conta_recobro_auto_motivo(uuid)","public._conta_recibo_devuelto_opciones(uuid)"],"filas":{},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}

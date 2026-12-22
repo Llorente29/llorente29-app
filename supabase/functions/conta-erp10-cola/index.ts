@@ -17,13 +17,15 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
-import { leerLaBase, puertosDelServidor, subclaseProbada } from "../_shared/erp10Puerto.ts";
-import { pasadaDeLaCola, type EnCola } from "../_shared/erp10Sacar.ts";
+import { leerLaBase, puertosDelServidor, rectificativaSinMirar, soltarTurno, subclaseProbada, tomarTurno } from "../_shared/erp10Puerto.ts";
+import { pasadaDeLaCola, type EnCola, type PdfPendiente } from "../_shared/erp10Sacar.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 /** Por pasada: ERP10 tarda unos segundos por factura y la función tiene su tope. */
 const POR_PASADA = 20;
+/** ESP2 · Y como mucho estos PDF: la función tiene 2 s de CPU y comprimir cada uno (3,8 MB en QBO) se la va comiendo. */
+const PDF_POR_PASADA = 5;
 /** Si se acerca el tope de la función, lo que quede lo coge la pasada siguiente (al minuto). */
 const TOPE_MS = 110_000;
 const QUIEN = "Salida sola a ERP10";
@@ -45,15 +47,27 @@ Deno.serve(async (req) => {
         if (error) throw new Error(`no se ha podido leer la cola: ${error.message}`);
         return (data ?? []) as EnCola[];
       },
+      // ESP4 · Las que están en ERP10 sin su PDF. Si no se pueden leer, la pasada ya ha hecho lo suyo: solo se dice.
+      sinPdf: async (limite) => {
+        const { data, error } = await srv.rpc("conta_erp10_pdf_pendientes", { p_limite: limite });
+        if (error) { console.error(`conta-erp10-cola · no se han podido leer las que están sin su PDF: ${error.message}`); return []; }
+        return (data ?? []) as PdfPendiente[];
+      },
+      // ESP5 · Una sola pasada a la vez por empresa: si otra sigue (el cron es cada minuto y una pasada dura casi dos), se deja.
+      turno: async (companyId) => {
+        const t = await tomarTurno(srv, companyId, "cola");
+        return t ? { soltar: () => soltarTurno(srv, companyId, t) } : null;
+      },
       empresa: async (companyId, accountId) => {
         // En la demo no se escribe en ERP10 (la misma puerta que el botón).
         if (!(await cuentaPuedeSalir(srv, accountId))) return null;
         const puertos = await puertosDelServidor(srv, { accountId, companyId, quien: QUIEN, como: "sola", apuntaCon: srv });
         if (!puertos) return null;
         // A28 · Una recibida con retención sale sola solo si ya se probó una (con el botón) y se igualó en el paso 3.
-        return { base: (mes) => leerLaBase(srv, companyId, mes), puerto: puertos, probada: (sub) => subclaseProbada(srv, { accountId, companyId }, sub) };
+        return { base: (mes) => leerLaBase(srv, companyId, mes), puerto: puertos, probada: (sub) => subclaseProbada(srv, { accountId, companyId }, sub),
+          rectificativaSinMirar: () => rectificativaSinMirar(srv, { accountId, companyId }) };
       },
-    }, { limite: POR_PASADA, tope: () => Date.now() - t0 > TOPE_MS, aviso: () => console.error("conta-erp10-cola · una empresa no ha podido salir (apuntado en sus envíos)") });
+    }, { limite: POR_PASADA, pdfs: PDF_POR_PASADA, tope: () => Date.now() - t0 > TOPE_MS, aviso: () => console.error("conta-erp10-cola · una empresa no ha podido salir (apuntado en sus envíos)") });
     console.log(`conta-erp10-cola · ${JSON.stringify(r)}`);
     return json(r);
   } catch (e) {

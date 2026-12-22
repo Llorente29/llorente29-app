@@ -14,7 +14,7 @@
 //   · Por dónde: el correo o el móvil (WhatsApp) de su ficha. Sin ellos, esa vía no se puede elegir.
 //   · Cuenta como el aviso siguiente del calendario del R24r (calendario, recobro.ts).
 
-import { calendario, puedeSalir, type AjustesRecobro, type Parada } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
+import { avisosNormales, calendario, puedeSalir, type AjustesRecobro, type Parada } from '../../../../../supabase/functions/_shared/cobros/recobro.ts'
 import { cuandoEs, ddmm, euros, nombreDelMes, type FilaRecibo } from './modelo'
 import { DESPACHO_SIN_NOMBRE, loDecide } from '@/modules/conta/lib/nombreDespacho'
 import { componerAviso, ENLACE_EN_PRUEBA, type CorreoAviso, type Vias } from '../../../../../supabase/functions/_shared/cobros/avisoCorreo.ts'
@@ -65,7 +65,7 @@ export function cualAviso(e: { devueltoEl: string; hoy: string; ajustes: Ajustes
   const decide = loDecide(e.despacho ?? DESPACHO_SIN_NOMBRE)
   const de = e.ajustes.avisos
   const hechos = e.enviados.length
-  if (hechos >= de) return { n: hechos + 1, de, nota: `Ya salieron los ${de} avisos: este va aparte y no cambia el calendario. ${decide}.` }
+  if (hechos >= avisosNormales(e.ajustes)) return { n: hechos + 1, de, nota: `Ya salieron los ${avisosNormales(e.ajustes)} avisos: este va aparte y no cambia el calendario. ${decide}.` }
   const n = hechos + 1
   const c = calendario({ devueltoEl: e.devueltoEl, hoy: e.hoy, ajustes: e.ajustes, parada: e.parada, avisosEnviados: [...e.enviados, e.hoy] })
   const luego = !c.siguiente ? ''

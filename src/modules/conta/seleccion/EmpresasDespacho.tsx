@@ -17,6 +17,7 @@
 
 import { useDeferredValue, useLayoutEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { Check, Download, ExternalLink, FileText, KeyRound, Printer, RefreshCw, Upload, X } from 'lucide-react'
+import { AltaErp10 } from './AltaErp10'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { CLAVES_LISTA, guardarClavesLista, leerConexionLista, leerListaErp10, probarLista, type ClaveLista, type ConexionLista } from '@/modules/conta/services/erp10ListaService'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
@@ -61,6 +62,8 @@ export default function EmpresasDespacho() {
   const [aviso, setAviso] = useState<Aviso>(null)
   const conErp10 = useMemo(() => conDatosErp10(lista?.empresas ?? []), [lista])
   const [conexionAbierta, setConexionAbierta] = useState(false)
+  // ALT5 · «Traer a Sumied» en una fila «Solo en ERP10»: el código con el que se abre «Dar de alta desde ERP10».
+  const [altaCodigo, setAltaCodigo] = useState<string | null>(null)
   const [leyendo10, setLeyendo10] = useState(false)
   const linea10 = lineaErp10(despacho, new Date(), false)
   // «Leer la lista de ERP10 ahora»: con la conexión y siendo su administrador. Confirma o falla en pantalla (regla 8).
@@ -117,6 +120,7 @@ export default function EmpresasDespacho() {
           {despacho && <AjusteDespacho key={despacho.empresasDe} id={despacho.id} de={despacho.empresasDe} administrador={despacho.administrador} recargar={sel.recargar} avisar={setAviso} />}
         </span>
       </div>
+      {altaCodigo !== null && despacho && <AltaErp10 key={altaCodigo} despacho={despacho.id} nombreDespacho={despacho.nombre} codigoInicial={altaCodigo} cerrar={() => setAltaCodigo(null)} alAcabar={sel.recargar} />}
       {conexionAbierta && despacho && <ConexionErp10Despacho despacho={despacho} cerrar={() => setConexionAbierta(false)} recargar={sel.recargar} />}
       <div className="e7-mant">
         <div className="e7-izq">
@@ -127,7 +131,8 @@ export default function EmpresasDespacho() {
               vacia={!lista ? (sel.error ? `No se ha podido leer la lista: ${sel.error}` : 'Leyendo las empresas…') : 'Ninguna empresa encaja con lo que buscas.'} conErp10={conErp10} />
           </div>
         </div>
-        {fila ? <Ficha e={fila} despachoId={despacho?.id ?? null} abrir={() => void abrir(fila)} avisar={setAviso} /> : <div className="e7-fich" />}
+        {fila ? <Ficha e={fila} despachoId={despacho?.id ?? null} abrir={() => void abrir(fila)} avisar={setAviso}
+          traer={despacho?.administrador && despacho.erp10Conexion && despacho.empresasDe === 'erp10' && !fila.empresa && fila.codigo ? () => setAltaCodigo(String(fila.codigo)) : undefined} /> : <div className="e7-fich" />}
       </div>
       <div className="e7-st">
         <span><kbd>↑ ↓</kbd> moverse</span><span><kbd>Intro</kbd> abre</span>
@@ -162,7 +167,7 @@ function AjusteDespacho({ id, de, administrador, recargar, avisar }: {
   )
 }
 
-function Ficha({ e, despachoId, abrir, avisar }: { e: EmpresaLista; despachoId: string | null; abrir: () => void; avisar: (a: Aviso) => void }) {
+function Ficha({ e, despachoId, abrir, avisar, traer }: { e: EmpresaLista; despachoId: string | null; abrir: () => void; avisar: (a: Aviso) => void; traer?: () => void }) {
   const sel = useSeleccionEmpresa()!
   const propia = !!despachoId && !!e.cuenta && e.cuenta !== despachoId
   const noSeAbre = porQueNoSeAbre(e)
@@ -217,6 +222,7 @@ function Ficha({ e, despachoId, abrir, avisar }: { e: EmpresaLista; despachoId: 
       <div className="e7-acc">
         <button type="button" className="e7-prim" disabled={!!noSeAbre} title={noSeAbre ?? undefined} onClick={abrir}>Abrir esta empresa <kbd>Intro</kbd></button>
         <button type="button" className="e7-btn" aria-disabled="true" title={`Abrir en otra ventana: ${AUN_NO}`}><ExternalLink aria-hidden="true" />En otra ventana</button>
+        {traer && <button type="button" className="e7-prim" data-prueba="traer-a-sumied" onClick={traer}><Download aria-hidden="true" />Traer a Sumied</button>}
       </div>
       {noSeAbre && <p className="e7-gris" style={{ margin: 0, fontSize: 12 }}>{noSeAbre}</p>}
       {sel.error && <p className="e7-aviso" data-tono="mal" role="alert">{sel.error}</p>}
@@ -290,7 +296,7 @@ function ConexionErp10Despacho({ despacho, cerrar, recargar }: { despacho: Despa
             <label key={k}>{rotulo}
               <input aria-label={rotulo} type={k === 'username' ? 'text' : 'password'} autoComplete={k === 'username' ? 'off' : 'new-password'} value={claves[k]} spellCheck={false}
                 aria-describedby={`e7-con10-${k}`} onChange={(e) => setClaves((c) => ({ ...c, [k]: e.target.value }))} />
-              <small id={`e7-con10-${k}`} style={{ color: '#8A95A3', fontSize: 11 }}>{ayuda}</small>
+              <small id={`e7-con10-${k}`} style={{ color: 'var(--g-8a95a3, #8A95A3)', fontSize: 11 }}>{ayuda}</small>
             </label>
           ))}
           <div className="e7-con10-acc">

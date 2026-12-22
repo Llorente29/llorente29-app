@@ -1,0 +1,24 @@
+{
+ "_que": "REQ2 · Facturar con recargo de equivalencia · contexto sin medir en producción para la tanda: la 0930 cambia en caliente conta_venta_guardar, conta_motivos_para_validar, conta_venta_modificar_emitida y conta_venta_copiar (misma firma) y no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T08:30Z",
+ "tanda": {
+  "supabase/migrations/20261221T0930_8dgrav_req2_facturar_con_recargo.sql": "af4dfc6b52eb3ca6a1f86f7af136c0e9"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_venta_guardar",
+   "public.conta_motivos_para_validar",
+   "public.conta_venta_modificar_emitida",
+   "public.conta_venta_copiar"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

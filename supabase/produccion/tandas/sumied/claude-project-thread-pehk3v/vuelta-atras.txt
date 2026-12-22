@@ -1,0 +1,3 @@
+# ALT7a · la vuelta atrás quita las nueve funciones, la columna en_prueba_item y las tres tablas. Solo guardan códigos, recuentos y OK.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-pehk3v.sql
+supabase/vuelta-atras/20261219T1850_pehk3v_alt7a_alta_en_bloque.down.sql

@@ -8,6 +8,7 @@
 import { supabase } from '@/lib/supabase'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 import type { Cadencia, Calendario, Estado } from '@/modules/conta/impuestos/calendario'
+import type { Calculo349, Linea349 } from '@/modules/conta/impuestos/ue349'
 import type { FilaLibroTrimestre, RetencionesDiario, SumaCuenta, Trimestre } from '@/modules/conta/impuestos/trimestre'
 import type { DeclaracionVer, Puerta } from '@/modules/conta/impuestos/declaracion'
 import type { CertificadosVer } from '@/modules/conta/impuestos/certificados'
@@ -151,7 +152,7 @@ export function confirmarCertificado(certificado: string, accion: 'test' | 'file
 export type SalidaHacienda = { ok: boolean; mensaje: string; motivo?: string; [k: string]: unknown }
 
 /** Llama a conta-hacienda. Nunca lanza: si la función contesta con un error, su cuerpo dice por qué. */
-export async function hacienda(accion: 'puerta' | 'fichero_303' | 'fichero_190' | 'fichero_180' | 'presentar_303' | 'ya_presentado_fuera' | 'probar', cuerpo: Record<string, unknown> = {}): Promise<SalidaHacienda> {
+export async function hacienda(accion: 'puerta' | 'fichero_303' | 'fichero_190' | 'fichero_180' | 'fichero_390' | 'fichero_347' | 'fichero_349' | 'presentar_303' | 'ya_presentado_fuera' | 'probar', cuerpo: Record<string, unknown> = {}): Promise<SalidaHacienda> {
   hayBase()
   const { data, error } = await supabase!.functions.invoke('conta-hacienda', { body: { accion, ...cuerpo } })
   if (!error && data && typeof data === 'object' && 'ok' in data) return data as SalidaHacienda
@@ -213,14 +214,14 @@ async function todasLasFilas<T>(pedir: (desde: number, hasta: number) => Promise
  * páginas (tope de 1.000 filas).
  */
 export async function libroIvaDelTrimestre(_cuenta: string, empresa: string, ejercicio: number, trimestre: string): Promise<FilaLibroTrimestre[]> {
-  const cols = 'book, tax_rate, tax_amount, reverse_charge, operation_key, investment_good'
+  const cols = 'book, tax_rate, tax_base, tax_amount, surcharge_amount, reverse_charge, operation_key, investment_good'
   hayBase()
   // Sin tipar (la función es de la IVA1, posterior a los tipos generados), como `tabla`.
   const base = supabase! as unknown as { rpc: (n: string, args: Record<string, unknown>) => { select: (c: string) => { range: (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }> } } }
   const filas = await todasLasFilas<FilaLibroTrimestre>((a, b) => base.rpc('conta_impuesto_303_apuntes', { p_company: empresa, p_year: ejercicio, p_period: trimestre })
     .select(cols).range(a, b), 'el libro de IVA del trimestre')
   return filas.filter((f) => f.book === 'issued' || f.book === 'received')
-    .map((f) => ({ ...f, tax_rate: f.tax_rate === null ? null : Number(f.tax_rate), tax_amount: Number(f.tax_amount), reverse_charge: f.reverse_charge === true, investment_good: f.investment_good === true }))
+    .map((f) => ({ ...f, tax_rate: f.tax_rate === null ? null : Number(f.tax_rate), tax_base: Number(f.tax_base ?? 0), tax_amount: Number(f.tax_amount), surcharge_amount: Number(f.surcharge_amount ?? 0), reverse_charge: f.reverse_charge === true, investment_good: f.investment_good === true }))
 }
 
 /** Lo que mueve el diario (validado o anulado) en cada cuenta de unos prefijos en unas fechas, con su nombre. */
@@ -504,9 +505,77 @@ export function calcular190(companyId: string, ejercicio: number): Promise<Calcu
   return rpc<Calculo190>('conta_impuesto_190_calcular', { p_company: companyId, p_year: ejercicio })
 }
 
+/** ANU1a · Lo que devuelve conta_impuesto_390_calcular. */
+export interface Calculo390 { declaracion: string; ejercicio: number; casillas: Record<string, number>; con_corte: boolean; errores: number; avisos: number }
+
+/** ANU1a · Calcula (o recalcula) el borrador del 390 del año desde los apuntes del año (los libros), por tramo. */
+export function calcular390(companyId: string, ejercicio: number): Promise<Calculo390> {
+  return rpc<Calculo390>('conta_impuesto_390_calcular', { p_company: companyId, p_year: ejercicio })
+}
+
+/** ANU1c · Lo que devuelve conta_impuesto_347_calcular. */
+export interface Calculo347 { declaracion: string; ejercicio: number; declarados: number; casillas: Record<string, number>; fuera_por_retencion: number; errores: number; avisos: number }
+
+/** ANU1c · Calcula (o recalcula) el borrador del 347 del año desde los libros (regla de la retención incluida). */
+export function calcular347(companyId: string, ejercicio: number): Promise<Calculo347> {
+  return rpc<Calculo347>('conta_impuesto_347_calcular', { p_company: companyId, p_year: ejercicio })
+}
+
+/** ANU1c · Un declarado del 347, como lo dejó el cálculo (tax_return_line.frozen). Clave A = compras, B = ventas. */
+export interface Declarado347 {
+  clave: 'A' | 'B'; nif: string | null; nombre: string | null; provincia: string | null; nif_valido: boolean
+  importe: number; facturas: number; t1: number; t2: number; t3: number; t4: number; metalico?: number | null
+  arrendamientos?: { arrendador: string; referencia_catastral: string | null }[]
+}
+
+/** ANU1c · Los declarados del 347 calculado. */
+export async function declarados347(id: string, cuenta: string): Promise<Declarado347[]> {
+  const { data, error } = await tabla('tax_return_line').select('frozen').eq('tax_return_id', id).eq('account_id', cuenta)
+  if (error) throw new Error(`No se han podido leer los declarados: ${error.message}`)
+  return ((data ?? []) as { frozen: Declarado347 }[]).map((f) => f.frozen)
+}
+
+/** 349a1 · Calcula (o recalcula) el borrador del 349 de un periodo desde los apuntes del 303 (casilla [10]). */
+export function calcular349(companyId: string, ejercicio: number, periodo: string): Promise<Calculo349> {
+  return rpc<Calculo349>('conta_impuesto_349_calcular', { p_company: companyId, p_year: ejercicio, p_period: periodo })
+}
+
+/** 349a1 · Dice si a un proveedor de la UE (NIF-IVA) se le compran bienes (A) o servicios (I). */
+export function marcarClave349(companyId: string, nif: string, clave: 'A' | 'I'): Promise<{ nif: string; clave: string }> {
+  return rpc<{ nif: string; clave: string }>('conta_349_marcar_clave', { p_company: companyId, p_nif: nif, p_clave: clave })
+}
+
+/** 349a1 · Lo guardado del 349 de un periodo: su declaración, sus líneas y la cadencia de la obligación (null = la empresa no lo presenta). */
+export async function leer349(companyId: string, ejercicio: number, periodo: string): Promise<{
+  cadencia: 'quarterly' | 'monthly' | null
+  declaracion: { id: string; cuenta: string; estado: string; vence: string | null; calculado: string | null } | null
+  lineas: Linea349[]
+}> {
+  const { data: ob, error: e1 } = await tabla('tax_obligation').select('cadence').eq('company_id', companyId).eq('form_code', '349').eq('active', true).is('valid_to', null).maybeSingle()
+  if (e1) throw new Error(`No se ha podido leer la obligación del 349: ${e1.message}`)
+  const cadencia = ((ob as { cadence: string } | null)?.cadence ?? null) as 'quarterly' | 'monthly' | null
+  const { data: d, error: e2 } = await tabla('tax_return').select('id, account_id, status, due_date, calculated_at')
+    .eq('company_id', companyId).eq('form_code', '349').eq('fiscal_year', ejercicio).eq('period', periodo).eq('sequence', 1).maybeSingle()
+  if (e2) throw new Error(`No se ha podido leer el 349: ${e2.message}`)
+  const f = d as { id: string; account_id: string; status: string; due_date: string | null; calculated_at: string | null } | null
+  if (!f) return { cadencia, declaracion: null, lineas: [] }
+  const { data: l, error: e3 } = await tabla('tax_return_line').select('frozen').eq('tax_return_id', f.id).eq('account_id', f.account_id)
+  if (e3) throw new Error(`No se han podido leer los operadores del 349: ${e3.message}`)
+  return {
+    cadencia,
+    declaracion: { id: f.id, cuenta: f.account_id, estado: f.status, vence: f.due_date, calculado: f.calculated_at },
+    lineas: ((l ?? []) as { frozen: Linea349 }[]).map((x) => x.frozen),
+  }
+}
+
 /** S02 · «Ya lo presenté fuera» de un modelo anual informativo, con su CSV y su fecha. */
 export function informativaFuera(companyId: string, modelo: string, ejercicio: number, csv: string, fecha: string, justificante: string | null): Promise<{ ok: boolean; mensaje: string }> {
   return rpc('conta_impuesto_informativa_fuera', { p_company: companyId, p_form: modelo, p_year: ejercicio, p_csv: csv, p_fecha: fecha, p_justificante: justificante })
+}
+
+/** 349a2 · «Ya lo presenté fuera» del 349 de un periodo (trimestre o mes), con su CSV y su fecha. */
+export function fuera349(companyId: string, ejercicio: number, periodo: string, csv: string, fecha: string, justificante: string | null): Promise<{ ok: boolean; mensaje: string }> {
+  return rpc('conta_impuesto_349_fuera', { p_company: companyId, p_year: ejercicio, p_period: periodo, p_csv: csv, p_fecha: fecha, p_justificante: justificante })
 }
 
 /** S02 · Un perceptor del 190, como lo dejó el cálculo (tax_return_line.frozen). */

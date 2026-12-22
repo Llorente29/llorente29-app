@@ -121,7 +121,8 @@ const casa = (rel: string, prefijo: string) => rel === prefijo || rel.startsWith
  */
 export function sitioDe(rel: string, search = '', modulo: IdModulo | null = null): Sitio | null {
   const limpia = rel.split(/[?#]/)[0].replace(/^\/+|\/+$/g, '')
-  if (limpia === '' || casa(limpia, R.inicio) && !casa(limpia, R.puerta)) return { tipo: 'inicio' }
+  // Paso 3 de Sumied (20/12) · La Bandeja única va con Hoy (el Inicio): las dos puertas de «lo que toca».
+  if (limpia === '' || casa(limpia, R.bandeja) || casa(limpia, R.inicio) && !casa(limpia, R.puerta)) return { tipo: 'inicio' }
   const ver = new URLSearchParams(search).get('ver')
   let mejor: { sitio: Sitio; largo: number } | null = null
   for (const m of MODULOS) {

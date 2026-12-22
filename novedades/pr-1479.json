@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1479-1",
+  "pr": 1479,
+  "fecha": "2026-12-21T10:39:07Z",
+  "producto": "sumied",
+  "apartado": "Conciliar",
+  "frase": "«Casar con facturas» ya no ofrece facturas de otros proveedores por un importe parecido; la lista abre en lo pendiente; «Crear regla» está en la barra y sirve para varios marcados iguales; los avisos filtran la lista.",
+  "ruta": null
+ },
+ {
+  "id": "1479-2",
+  "pr": 1479,
+  "fecha": "2026-12-21T10:39:07Z",
+  "producto": "sumied",
+  "apartado": "Revisar el banco",
+  "frase": "«Hacer siempre así» guarda también lo que eliges tú; lo que eliges en una fila se propone a las demás del mismo concepto; los contadores filtran.",
+  "ruta": null
+ }
+]

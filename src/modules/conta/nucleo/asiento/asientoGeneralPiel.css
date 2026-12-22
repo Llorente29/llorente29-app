@@ -131,3 +131,8 @@
 :root[data-piel='nueva'] .agp-elegir-nada { margin: 6px 0; color: var(--pl-gris); }
 :root[data-piel='nueva'] .agp-elegir-fallo { margin: 0 16px 8px; padding: 6px 10px; border-radius: 6px; background: var(--pl-rojo-suave); color: var(--pl-rojo); font-size: 12px; }
 :root[data-piel='nueva'] .agp-elegir > footer { display: flex; justify-content: flex-end; padding: 10px 16px; border-top: 1px solid var(--pl-linea); }
+/* 21/12 · Tableta de pie, en la cinta: la ficha se desliza de lado y «Debe», «Haber» y «Añadir» no se quedan cortados. */
+@media (max-width: 960px) {
+  :root[data-piel='nueva'] [data-nucleo-fuera='si'] .agp-cuerpo { overflow-x: auto; }
+  :root[data-piel='nueva'] [data-nucleo-fuera='si'] .agp-cuerpo > * { min-width: 890px; }
+}

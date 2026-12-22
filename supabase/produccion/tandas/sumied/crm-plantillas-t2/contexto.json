@@ -1,0 +1,27 @@
+{
+ "_que": "T2 · Versiones de plantillas · contexto medido en la BASE LOCAL con la estructura de staging (estructura/staging 2729c788), en SOLO LECTURA y ANTES de la 2330, la 0015 y la 0020: la 2330 y la 0015 solo añaden (tablas, columnas nulas y funciones nuevas); la 0020 cambia dos funciones que nacen en la 2330. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T00:40Z",
+ "tanda": {
+  "supabase/migrations/20261218T2330_crmt2_plantillas_versiones.sql": "896241f4a728bb56d11f5446269ed324",
+  "supabase/migrations/20261219T0015_crmt2_comunidad_despacho.sql": "9aada8b8671e063da4cbe9f7f725c097",
+  "supabase/migrations/20261219T0020_crmt2_habiles_comunidad.sql": "3881fff8f5f691463d97b581c5da5559"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_tarea",
+   "public.conta_crm_tarea_plantilla"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_crm_tarea": 0,
+   "public.conta_crm_tarea_plantilla": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -1,0 +1,8 @@
+{
+ "_que": "CAL3 · El último aviso es la suspensión · contexto de la tanda. La 0930 cambia dos funciones con respaldo; no toca filas.",
+ "medido": "2026-12-19T09:30Z",
+ "tanda": {
+  "supabase/migrations/20261219T0930_cal3_ultimo_aviso_es_la_suspension.sql": "32dc997086975a63f01da1d1d2dfceff"
+ },
+ "contexto": {"tablas":[],"funciones":["public._conta_recobro_auto_motivo(uuid)","public.conta_recobro_envio_empezar(uuid,text,boolean,boolean,integer,text,text)","public._conta_recobro_auto_pendientes()"],"filas":{},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}

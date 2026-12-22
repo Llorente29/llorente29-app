@@ -1,5 +1,5 @@
 // FD5 · Sección «Cobros y facturas» (§4.7), SOLO LECTURA. Cómo paga, próximos cargos, cobrado por mes (con filtro) y facturas.
-// Ningún botón cobra, envía enlaces ni cambia la forma de pago: eso se hace desde Cobros (otra cuenta lleva emisión y cobros).
+// TE2: el botón «Trabajo extra» apunta un cobro suelto (no cobra: entra en la nota del mes). Ningún botón cobra, envía enlaces ni cambia la forma de pago: eso se hace desde Cobros (otra cuenta lleva emisión y cobros).
 // Las cifras salen del mismo sitio que las de arriba: «Debe» = fila.debeCent (G04), próximos cargos = ResumenCobros.cargos.
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -8,6 +8,9 @@ import { rutaClienteGestoria } from '@/config/navegacion'
 import { Esqueleto, Tarjeta, TablaFicha, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { Recibos } from '@/modules/conta/crm/clientes/ficha/LoQuePaga'
 import { diaCorto } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
+import TrabajoExtra from '@/modules/conta/crm/clientes/ficha/TrabajoExtra'
+import EntregasACuenta from '@/modules/conta/crm/clientes/ficha/EntregasACuenta'
+import AsiSeCobra from '@/modules/conta/crm/clientes/ficha/AsiSeCobra'
 import { useCobrosFicha } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
 import {
   aCent, barrasPorMes, eur2, subBarras, diasDeCargo, estadoCobros, facturasDe, facturasDelMes, fechaCorta, FORMA, ibanTapado, lecturaAntigua, leidoEl, pieBarras, textoDias, totalProximosCent,
@@ -78,6 +81,9 @@ export default function SeccionCobros({ ctx }: { ctx: ContextoFicha }) {
   const nombreMes = barras.find((b) => b.clave === mes)?.etiqueta ?? null
   return (
     <div className="fc-cobros">
+      <AsiSeCobra ctx={ctx} />
+      <TrabajoExtra cuenta={ctx.cuenta} partyId={ctx.partyId} empresa={m?.fila.empresaId ?? null} ahora={ctx.ahora} />
+      <EntregasACuenta cuenta={ctx.cuenta} partyId={ctx.partyId} empresa={m?.fila.empresaId ?? null} hoy={hoy} />
       <p className="fc-solo-lectura">Solo lectura. Enviar enlaces de pago, cobrar o cambiar la forma de pago{' '}<Link to={aCobros}>se hace desde Cobros</Link>.</p>
       {estado && (
         <div className="fc-estado-cobros" role="status">

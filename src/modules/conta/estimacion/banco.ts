@@ -62,6 +62,12 @@ export interface Regla {
   creadaPor: string | null
 }
 
+/**
+ * C5 (Julio, 21/12) · Una regla guardada en OTRO autónomo del despacho (conta_banco_regla_est de la misma cuenta): el
+ * diccionario de comercios. Solo propone (★), nunca aprueba: nada entra en el libro sin procesarlo.
+ */
+export interface ReglaDespacho { contiene: string; signo: 'cargo' | 'abono'; salida: Regla['salida']; grupo: string | null; empresa: string }
+
 /** Una factura del libro con la que se puede casar (recibida guardada o expedida). */
 export interface FacturaLibro { id: string; documento: 'emitida' | 'recibida'; fecha: string; numero: string; tercero: string; total: number; casada: boolean }
 
@@ -198,6 +204,9 @@ const R = {
   ss: /\b(TESORERIA GENERAL|SEGURIDAD SOCIAL|TGSS|AUTONOMOS|RETA)\b/,
   comision: /\b(COMISION|COMISIONES|MANTENIMIENTO CUENTA|ED\. EXTRACTO|EXTRACTO|CUOTA TARJETA|CUOTA MANTEN)\b/,
   devolucion: /\b(DEVOLUCION|DEVOL)\b/,
+  // R5 (Julio, 21/12) · Consumo que casi nunca es de la actividad: moda, perfumería y cosmética, peluquería y estética,
+  // ocio y juego. Solo propone «Es personal» (★): si es del negocio (una peluquera, un fotógrafo), se cambia en la fila.
+  consumo: /\b(ZARA|PRIMARK|MANGO|BERSHKA|PULL ?& ?BEAR|STRADIVARIUS|LEFTIES|OYSHO|MASSIMO DUTTI|H ?& ?M|KIKO|SEPHORA|DOUGLAS|DRUNI|PRIMOR|DRUIDE|PERFUMERIA|PELUQUERIA|BARBERIA|LLONGUERAS|ESTETICA|CINES?|YELMO|CINESA|NETFLIX|SPOTIFY|DISNEY ?PLUS|LOTERIA|LOTERIAS|APUESTAS|BET365|CODERE|SPORTIUM|JUGUETES|TOYS)\b/,
 }
 
 /**
@@ -206,11 +215,11 @@ const R = {
  * decir, null (la fila sale igual, sin acción puesta: regla 7).
  *   1. Una o varias facturas del libro, sin casar, que suman el importe: «Buscar la factura».
  *   2. Lo que una persona ya hizo con el mismo concepto en otro movimiento (aprendido de lo aprobado o apartado).
- *   3. Lo evidente por el concepto: cajero → personal; impuestos, traspasos y préstamos → no es un gasto; la Seguridad
+ *   3. Lo evidente por el concepto: cajero y consumo (moda, cosmética, peluquería, ocio, juego; R5) → personal; impuestos, traspasos y préstamos → no es un gasto; la Seguridad
  *      Social → gasto 08; comisiones del banco → gasto 21; devoluciones de Hacienda → no es un ingreso.
  *   4. Un cargo de una empresa (S.L., S.A.…) sin factura en el libro: «Pedir la factura».
  */
-export function proponer(m: Movimiento, o: { facturas: readonly FacturaLibro[]; hechas: readonly { clave: string; accion: Accion; fecha: string; grupo?: string }[] }): Sugerencia | null {
+export function proponer(m: Movimiento, o: { facturas: readonly FacturaLibro[]; hechas: readonly { clave: string; accion: Accion; fecha: string; grupo?: string }[]; despacho?: readonly ReglaDespacho[] }): Sugerencia | null {
   const cargo = m.importe < 0
   const imp = Math.abs(m.importe)
   const c = normal(m.concepto)
@@ -238,6 +247,16 @@ export function proponer(m: Movimiento, o: { facturas: readonly FacturaLibro[]; 
   if (antes && clave.length >= 4) {
     return { accion: antes.accion, ...(antes.grupo ? { grupo: antes.grupo } : {}), porque: `Igual que el del ${fechaEs(antes.fecha)} con el mismo concepto, que se hizo así («${textoAccion(antes.accion, cargo)}»).` }
   }
+  // 2b · C5 · El diccionario del despacho: lo que otro autónomo del despacho tiene en una regla guardada para el mismo
+  // texto (como la busca la base: el texto de la regla dentro del concepto). Solo si todas las que encajan dicen lo mismo.
+  const delDespacho = (o.despacho ?? []).filter((r) => r.signo === (cargo ? 'cargo' : 'abono') && normal(r.contiene).trim().length >= 3 && c.includes(normal(r.contiene).trim()))
+  if (delDespacho.length && new Set(delDespacho.map((r) => `${r.salida}:${r.grupo ?? ''}`)).size === 1) {
+    const r = delDespacho[0]
+    const empresas = [...new Set(delDespacho.map((x) => x.empresa))]
+    const en = empresas.length === 1 ? `en ${empresas[0]}` : `en ${empresas.length} clientes del despacho (${empresas.slice(0, 3).join(', ')}${empresas.length > 3 ? '…' : ''})`
+    return { accion: r.salida, ...(r.grupo ? { grupo: r.grupo } : {}),
+      porque: `Diccionario del despacho: ${en} hay una regla «${r.contiene}» que lo hace así («${textoAccion(r.salida, cargo)}»). Solo lo propone: no entra en el libro hasta que lo proceses.` }
+  }
   // 3 · Lo evidente por el concepto.
   if (cargo) {
     if (R.traspaso.test(c)) return { accion: 'no_gasto', porque: 'Traspaso entre cuentas: el dinero no sale de la titular; no es un gasto.' }
@@ -246,6 +265,7 @@ export function proponer(m: Movimiento, o: { facturas: readonly FacturaLibro[]; 
     if (R.prestamo.test(c)) return { accion: 'no_gasto', porque: 'Cuota de un préstamo: la devolución del capital no es gasto; los intereses, si son de la actividad, sí.' }
     if (R.ss.test(c)) return { accion: 'gasto', grupo: '08', porque: 'Recibo de la Seguridad Social (cuota de autónomos): gasto del grupo 08.' }
     if (R.comision.test(c)) return { accion: 'gasto', grupo: '21', porque: 'Comisión del banco: gasto financiero del grupo 21, sin factura.' }
+    if (R.consumo.test(c)) return { accion: 'personal', porque: 'Parece un gasto de consumo (ropa, cosmética, peluquería, ocio o juego): casi nunca es de la actividad. Si lo es, cámbialo a «Aprobar como gasto».' }
     if (EMPRESA.test(c)) return { accion: 'pedir', porque: 'Cargo de una empresa y no hay ninguna factura suya en el libro: pídesela al cliente.' }
     return null
   }
@@ -264,6 +284,63 @@ export function diasEntre(a: string, b: string): number {
 
 export interface Marcada { mov: Movimiento; accion: Accion }
 export interface LineaResumen { accion: Accion; cuantos: number; importe: number }
+
+/**
+ * R2 (Julio, 21/12) · Lo que acaba de elegir una persona en esta misma revisión se propone (★) a los demás sin casar
+ * del mismo concepto que Sumied no sabía qué eran. Solo propone: nada se marca ni entra en el libro sin procesarlo.
+ * No se copia «Buscar la factura» (cada cargo tiene la suya) y se respeta el signo (un cargo no copia un ingreso).
+ */
+export function comoLoElegido(m: Movimiento, elegidas: readonly { id: string; concepto: string; fecha: string; cargo: boolean; accion: Accion; grupo?: string | null }[]): Sugerencia | null {
+  const clave = claveConcepto(m.concepto)
+  if (clave.length < 4) return null
+  const cargo = m.importe < 0
+  const vale = (a: Accion) => a !== 'buscar' && a !== 'aprobar' && (cargo ? a !== 'ingreso' && a !== 'no_ingreso' : a !== 'gasto' && a !== 'no_gasto' && a !== 'pedir')
+  const x = elegidas.filter((e) => e.id !== m.id && e.cargo === cargo && vale(e.accion) && claveConcepto(e.concepto) === clave)
+    .sort((a, b) => b.fecha.localeCompare(a.fecha))[0]
+  if (!x) return null
+  return { accion: x.accion, ...(x.grupo ? { grupo: x.grupo } : {}), porque: `Como el del ${fechaEs(x.fecha)} con el mismo concepto, que acabas de elegir («${textoAccion(x.accion, cargo)}»).` }
+}
+
+// ── Tanda 2 (Julio, 21/12): agrupar los iguales, ordenar y buscar en «Sin casar» ────────────────────────────────────
+
+/** Los movimientos del mismo concepto y signo, juntos (C1). Uno solo, o sin concepto que los una, va en su grupo de uno. */
+export interface Iguales { clave: string; movs: Movimiento[] }
+export type Orden = { campo: 'fecha' | 'importe' | 'concepto'; sube: boolean }
+export const ORDEN_DE_SIEMPRE: Orden = { campo: 'fecha', sube: true }
+
+export function agruparIguales(ms: readonly Movimiento[], agrupar: boolean): Iguales[] {
+  const out: Iguales[] = []
+  const por = new Map<string, Iguales>()
+  for (const m of ms) {
+    const c = claveConcepto(m.concepto)
+    const clave = agrupar && c.length >= 4 ? `${m.importe < 0 ? 'cargo' : 'abono'}:${c}` : `uno:${m.id}`
+    const g = por.get(clave)
+    if (g) g.movs.push(m)
+    else { const n = { clave, movs: [m] }; por.set(clave, n); out.push(n) }
+  }
+  return out
+}
+
+/** El importe de un grupo (la suma, con su signo) y su fecha (la primera). */
+export const sumaDe = (g: Iguales): number => g.movs.reduce((s, m) => s + m.importe, 0)
+
+/** C3 · Por fecha (la primera del grupo), por importe (el grande primero al bajar) o por concepto. Estable. */
+export function ordenarIguales(gs: readonly Iguales[], o: Orden): Iguales[] {
+  const val = (g: Iguales): number | string => (o.campo === 'fecha' ? g.movs[0].fecha : o.campo === 'importe' ? Math.abs(sumaDe(g)) : g.movs[0].concepto.toUpperCase())
+  return gs.map((g, i) => ({ g, i })).sort((a, b) => {
+    const x = val(a.g), y = val(b.g)
+    const c = x < y ? -1 : x > y ? 1 : 0
+    return (o.sube ? c : -c) || a.i - b.i
+  }).map((x) => x.g)
+}
+
+/** R6 · Lo escrito: en el concepto (sin acentos ni mayúsculas) o en el importe («17,30», «17.3», «-17,30»). */
+export function buscarMovimientos(ms: readonly Movimiento[], escrito: string): Movimiento[] {
+  const t = normal(escrito.trim())
+  if (!t) return [...ms]
+  const cifra = /^[-−+]?\d+([.,]\d{1,2})?$/.test(t) ? Math.round(Math.abs(Number(t.replace('−', '-').replace(',', '.'))) * 100) : null
+  return ms.filter((m) => normal(m.concepto).includes(t) || (cifra !== null && Math.abs(m.importe) === cifra))
+}
 
 /** Cuántos de cada acción y su importe, en el orden de la maqueta (aprobar, personal, no es, pedir, buscar). */
 export function resumir(marcadas: readonly Marcada[]): { lineas: LineaResumen[]; total: { cuantos: number; importe: number } } {

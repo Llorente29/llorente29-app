@@ -1,0 +1,3 @@
+# FD16 · la vuelta atrás: quita la función de guardar y la tabla de la disposición de la ficha. Se pierden las elecciones de los despachos (la ficha vuelve a lo de serie); ninguna otra tabla depende de ellas.
+cuenta: scripts/conta/produccion/cuentas/crm-fd16-personalizar-ficha.sql
+supabase/vuelta-atras/20261218T2100_fd16_ficha_disposicion.down.sql

@@ -77,3 +77,27 @@
 .fc-cm-barra-sd { width: 100%; height: 100%; border: 1px dashed var(--crm-linea-2); border-radius: 4px; opacity: .7; }
 .fc-cm-barra-importe.fc-sd { color: var(--crm-apoyo); }
 .fc-leyenda .fc-ley-sd { border: 1px dashed var(--crm-linea-2); }
+
+/* CB1 · «Así se le cobra». */
+.fc-asi-frase { margin: 0 0 12px; font-size: var(--fc-t-valor); line-height: 1.5; }
+.fc-asi-datos { margin-bottom: 12px; }
+.fc-asi-nota { width: 100%; margin: 4px 0 12px; }
+.fc-asi-nota caption { text-align: left; font-weight: 600; padding: 4px 0; font-size: var(--fc-t-sub); color: var(--crm-tenue); }
+.fc-asi-nota tfoot td { font-weight: 600; border-top: 1px solid var(--crm-linea); }
+.fc-asi-sub { margin: 4px 0 6px; font-size: var(--fc-t-etiqueta); color: var(--crm-tenue); font-weight: 600; }
+.fc-asi-checks { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.fc-asi-checks li { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: 8px; align-items: start; padding: 7px 0; border-top: 1px solid var(--crm-linea); }
+.fc-asi-checks small { display: block; color: var(--crm-tenue); font-size: var(--fc-t-sub); }
+.fc-asi-checks small.fc-asi-arreglo { color: var(--crm-tinta-2); }
+.fc-asi-ok svg { color: var(--crm-t-verde-tx); }
+.fc-asi-aviso svg { color: var(--crm-aviso-tinta, var(--crm-tenue)); }
+.fc-asi-frena svg { color: var(--crm-mal-tinta); }
+
+/* IAN2 · Entregas a cuenta */
+.fc-entregas { margin: 0 0 10px; padding: 0; list-style: none; display: grid; gap: 6px; }
+.fc-entregas li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; }
+.fc-entregas-botones { display: inline-flex; flex-wrap: wrap; gap: 6px; }
+.fc-entregas-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+.fc-entregas-form label { display: grid; gap: 4px; min-width: 0; }
+.fc-entregas-form .fc-esc-campo { width: 100%; box-sizing: border-box; }
+.fc-entregas-ancho { grid-column: 1 / -1; }

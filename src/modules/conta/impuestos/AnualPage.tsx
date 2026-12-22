@@ -21,11 +21,11 @@ import { Boton, Campo, Chip, Tarjeta } from '@/modules/conta/diseno'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { eurosExactos, fechaLarga } from '@/modules/conta/lib/formato'
 import {
-  aceptarAviso, calcular180, calcular190, comprobacionesConAviso, hacienda, informativaFuera, leerAnual, perceptores180, perceptores190, ponerInmueble180,
-  revisarDeclaracion, type Inmueble180, type Perceptor180, type Perceptor190,
+  aceptarAviso, calcular180, calcular190, calcular347, calcular390, comprobacionesConAviso, declarados347, hacienda, informativaFuera, leerAnual, perceptores180, perceptores190, ponerInmueble180,
+  revisarDeclaracion, type Declarado347, type Inmueble180, type Perceptor180, type Perceptor190,
 } from '@/modules/conta/services/impuestosService'
 import {
-  arrendadoresEnOrden, CALCULA_SUMIED, claveEnPalabras, ejercicioPorDefecto, faltaEnInmueble, inmuebleEnPalabras, perceptoresEnOrden, porcentajeEnPalabras,
+  arrendadoresEnOrden, CALCULA_SUMIED, claveDel347, claveEnPalabras, declaradosEnOrden, ejercicioPorDefecto, faltaEnInmueble, inmuebleEnPalabras, perceptoresEnOrden, porcentajeEnPalabras,
   porQueNoFichero, queFaltaAnual, sinTrabajadorEnPalabras, tarjetaAnual,
 } from './anual'
 import { estaPresentada, presentadorEnPalabras, type ModeloTrimestre, type Trimestre } from './trimestre'
@@ -129,7 +129,7 @@ function Cuerpo({ m, d: datos, ejercicio, hoy, ampliado, alAmpliar, alHacer }: {
   m: ModeloTrimestre; d: Trimestre; ejercicio: number; hoy: string; ampliado: boolean; alAmpliar: () => void; alHacer: (h: Hecho) => void
 }) {
   const decl = m.declaracion
-  const [leido, setLeido] = useState<{ checks: Check[]; perceptores: Perceptor190[]; arrendadores: Perceptor180[]; fallo: string | null } | null>(null)
+  const [leido, setLeido] = useState<{ checks: Check[]; perceptores: Perceptor190[]; arrendadores: Perceptor180[]; declarados: Declarado347[]; fallo: string | null } | null>(null)
   useEffect(() => {
     if (!decl) return
     let vivo = true
@@ -137,8 +137,9 @@ function Cuerpo({ m, d: datos, ejercicio, hoy, ampliado, alAmpliar, alHacer }: {
       comprobacionesConAviso(decl.id, decl.cuenta),
       m.modelo === '190' ? perceptores190(decl.id, decl.cuenta) : Promise.resolve([] as Perceptor190[]),
       m.modelo === '180' ? perceptores180(decl.id, decl.cuenta) : Promise.resolve([] as Perceptor180[]),
-    ]).then(([checks, perceptores, arrendadores]) => { if (vivo) setLeido({ checks, perceptores, arrendadores, fallo: null }) },
-      (e: unknown) => { if (vivo) setLeido({ checks: [], perceptores: [], arrendadores: [], fallo: msg(e) }) })
+      m.modelo === '347' ? declarados347(decl.id, decl.cuenta) : Promise.resolve([] as Declarado347[]),
+    ]).then(([checks, perceptores, arrendadores, declarados]) => { if (vivo) setLeido({ checks, perceptores, arrendadores, declarados, fallo: null }) },
+      (e: unknown) => { if (vivo) setLeido({ checks: [], perceptores: [], arrendadores: [], declarados: [], fallo: msg(e) }) })
     return () => { vivo = false }
   }, [decl, m.modelo])
   return (
@@ -152,7 +153,7 @@ function Cuerpo({ m, d: datos, ejercicio, hoy, ampliado, alAmpliar, alHacer }: {
           : m.modelo === '180' && decl && decl.estado !== 'pending'
             ? <Arrendadores companyId={datos.empresa.id} ejercicio={ejercicio} arrendadores={leido?.arrendadores ?? null}
                 editable={datos.puede_gestionar && !estaPresentada(decl.estado)} alHacer={alHacer} />
-            : <Centro m={m} ejercicio={ejercicio} perceptores={leido?.perceptores ?? null} />}
+            : <Centro m={m} ejercicio={ejercicio} perceptores={leido?.perceptores ?? null} declarados={leido?.declarados ?? null} />}
       </div>
       <div className="s-trimestre-col s-trimestre-col-der">
         <Comprobado m={m} checks={leido?.checks ?? null} fallo={leido?.fallo ?? null} alHacer={alHacer} />
@@ -207,6 +208,18 @@ function Preparar({ m, d: datos, ejercicio, checks, alHacer }: { m: ModeloTrimes
   const calcula = CALCULA_SUMIED.has(m.modelo)
   const calcular = async () => {
     try {
+      if (m.modelo === '390') {
+        const c = await calcular390(datos.empresa.id, ejercicio)
+        const cosas = [c.errores ? `${c.errores} ${c.errores === 1 ? 'cosa' : 'cosas'} por resolver` : null, c.avisos ? `${c.avisos} ${c.avisos === 1 ? 'aviso' : 'avisos'}` : null].filter(Boolean)
+        alHacer({ tono: 'ok', texto: `Calculado el 390 de ${ejercicio}: resultado ${eurosExactos(c.casillas['86'] ?? 0)}, devengado ${eurosExactos(c.casillas['34'] ?? 0)} y deducible ${eurosExactos(c.casillas['64'] ?? 0)}${cosas.length ? `; ${cosas.join(' y ')} en «Lo comprobado»` : ', y todo cuadra'}.` })
+        return
+      }
+      if (m.modelo === '347') {
+        const c = await calcular347(datos.empresa.id, ejercicio)
+        const cosas = [c.errores ? `${c.errores} ${c.errores === 1 ? 'cosa' : 'cosas'} por resolver` : null, c.avisos ? `${c.avisos} ${c.avisos === 1 ? 'aviso' : 'avisos'}` : null].filter(Boolean)
+        alHacer({ tono: 'ok', texto: `Calculado el 347 de ${ejercicio}: ${c.declarados} ${c.declarados === 1 ? 'declarado' : 'declarados'} por ${eurosExactos(c.casillas['02'] ?? 0)}; ${c.fuera_por_retencion} ${c.fuera_por_retencion === 1 ? 'tercero fuera' : 'terceros fuera'} por llevar retención${cosas.length ? `; ${cosas.join(' y ')} en «Lo comprobado»` : ', y todo cuadra'}.` })
+        return
+      }
       const c = await (m.modelo === '180' ? calcular180 : calcular190)(datos.empresa.id, ejercicio)
       const cosas = [c.errores ? `${c.errores} ${c.errores === 1 ? 'cosa' : 'cosas'} por resolver` : null, c.avisos ? `${c.avisos} ${c.avisos === 1 ? 'aviso' : 'avisos'}` : null].filter(Boolean)
       const quien = m.modelo === '180' ? (c.perceptores === 1 ? 'arrendador' : 'arrendadores') : (c.perceptores === 1 ? 'línea de perceptor' : 'líneas de perceptor')
@@ -216,7 +229,7 @@ function Preparar({ m, d: datos, ejercicio, checks, alHacer }: { m: ModeloTrimes
   const noFichero = calcula ? porQueNoFichero(m, checks) : null
   const errores = (checks ?? []).filter((c) => c.resultado === 'error').length
   const bajar = async () => {
-    const s = await hacienda(m.modelo === '180' ? 'fichero_180' : 'fichero_190', { declaracion: d!.id })
+    const s = await hacienda(m.modelo === '390' ? 'fichero_390' : m.modelo === '347' ? 'fichero_347' : m.modelo === '180' ? 'fichero_180' : 'fichero_190', { declaracion: d!.id })
     if (!s.ok) { alHacer({ tono: 'falta', texto: `No se ha descargado: ${s.mensaje}` }); return }
     const texto = String(s.fichero ?? '')
     const bytes = Uint8Array.from(texto, (ch) => ch.charCodeAt(0) & 0xff) // ISO-8859-1, como pide el anexo
@@ -307,9 +320,92 @@ function Fuera({ companyId, modelo, ejercicio, alCerrar, alHacer }: { companyId:
   )
 }
 
+/** ANU1a · Las casillas del 390 calculado, por apartados, con el nombre del modelo. Se ven todas las que tienen algo. */
+const APARTADOS_390: readonly { titulo: string; casillas: readonly [string, string][] }[] = [
+  { titulo: 'IVA devengado', casillas: [['700', 'Base 0 %'], ['01', 'Base 4 %'], ['02', 'Cuota 4 %'], ['03', 'Base 10 %'], ['04', 'Cuota 10 %'], ['05', 'Base 21 %'], ['06', 'Cuota 21 %'],
+    ['551', 'Adq. intracomunitarias de servicios · base 21 %'], ['552', 'Adq. intracomunitarias de servicios · cuota 21 %'], ['27', 'Otras inversiones del sujeto pasivo · base'],
+    ['28', 'Otras inversiones del sujeto pasivo · cuota'],
+    // REQ2 · El recargo de equivalencia de las ventas a minoristas en recargo.
+    ['35', 'Recargo 0,5 % · base'], ['36', 'Recargo 0,5 % · cuota'], ['599', 'Recargo 1,4 % · base'], ['600', 'Recargo 1,4 % · cuota'],
+    ['601', 'Recargo 5,2 % · base'], ['602', 'Recargo 5,2 % · cuota'], ['41', 'Recargo 1,75 % · base'], ['42', 'Recargo 1,75 % · cuota'], ['33', 'Total bases'], ['34', 'Total cuotas devengadas'], ['47', 'Total cuotas y recargo']] },
+  { titulo: 'IVA deducible', casillas: [['603', 'Interiores corrientes · base 10 %'], ['604', 'Interiores corrientes · cuota 10 %'], ['605', 'Interiores corrientes · base 21 %'],
+    ['606', 'Interiores corrientes · cuota 21 %'], ['48', 'Total bases interiores corrientes'], ['49', 'Total cuotas interiores corrientes'], ['613', 'Bienes de inversión · base 21 %'],
+    ['614', 'Bienes de inversión · cuota 21 %'], ['50', 'Total bases bienes de inversión'], ['51', 'Total cuotas bienes de inversión'], ['597', 'Adq. intracomunitarias de servicios · base'],
+    ['598', 'Adq. intracomunitarias de servicios · cuota'], ['64', 'Suma de deducciones']] },
+  { titulo: 'Resultado', casillas: [['65', 'Resultado régimen general'], ['84', 'Suma de resultados'], ['86', 'Resultado de la liquidación'], ['95', 'Total a ingresar en los 303 del año'],
+    ['97', 'A compensar (último periodo)'], ['98', 'A devolver (último periodo)']] },
+  { titulo: 'Volumen de operaciones', casillas: [['99', 'Operaciones en régimen general'], ['103', 'Entregas intracomunitarias'], ['104', 'Exportaciones y exentas con derecho a deducción'],
+    ['110', 'No sujetas por localización'], ['125', 'Con inversión del sujeto pasivo'], ['108', 'Total volumen de operaciones']] },
+]
+
+function Centro390({ m, ejercicio }: { m: ModeloTrimestre; ejercicio: number }) {
+  const valor = new Map((m.declaracion?.casillas ?? []).map((c) => [c.casilla, c.valor] as const))
+  return (
+    <section className="s-tarjeta s-trimestre-derecha" aria-labelledby="derecha-titulo" data-prueba="casillas-390">
+      <div className="s-trimestre-derecha-cabeza">
+        <h2 id="derecha-titulo" className="s-trimestre-derecha-titulo">Las casillas del 390 de {ejercicio}</h2>
+        <span className="s-apoyo">De los apuntes del año, por tramo de I.V.A.</span>
+      </div>
+      {APARTADOS_390.map((ap) => {
+        const filas = ap.casillas.filter(([k]) => valor.get(k) !== undefined && valor.get(k) !== null)
+        if (filas.length === 0) return null
+        return (
+          <div key={ap.titulo}>
+            <h3 className="s-trimestre-cartera-titulo">{ap.titulo}</h3>
+            <table className="s-trimestre-casillas" aria-label={ap.titulo}>
+              <tbody>
+                {filas.map(([k, nombre]) => (
+                  <tr key={k}><th scope="row">[{k}] {nombre}</th><td>{eurosExactos(valor.get(k) ?? 0)}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )
+      })}
+    </section>
+  )
+}
+
+/** ANU1c · El centro del 347: cada declarado con su total y sus trimestres; lo que tenga algo que corregir, arriba. */
+function Declarados347Centro({ ejercicio, declarados }: { ejercicio: number; declarados: Declarado347[] | null }) {
+  const filas = declaradosEnOrden(declarados ?? [])
+  const con = filas.filter((p) => p.falta.length > 0).length
+  return (
+    <section className="s-tarjeta s-trimestre-derecha" aria-labelledby="derecha-titulo" data-prueba="declarados-347">
+      <div className="s-trimestre-derecha-cabeza">
+        <h2 id="derecha-titulo" className="s-trimestre-derecha-titulo">Los declarados del 347 de {ejercicio}</h2>
+        <span className="s-apoyo">{declarados === null ? 'Leyendo…' : `${filas.length} ${filas.length === 1 ? 'declarado' : 'declarados'}${con ? ` · ${con} con algo que corregir, arriba` : ''}`}</span>
+      </div>
+      {declarados !== null && filas.length === 0 && <p className="s-apoyo">Ningún tercero pasa de 3.005,06 € en el año.</p>}
+      {filas.length > 0 && (
+        <table className="s-trimestre-casillas s-anual-perceptores" aria-label="Declarados del 347">
+          <thead><tr><th scope="col">Quién</th><th scope="col" className="s-tabla-cifra">Año</th><th scope="col" className="s-tabla-cifra">1T</th><th scope="col" className="s-tabla-cifra">2T</th><th scope="col" className="s-tabla-cifra">3T</th><th scope="col" className="s-tabla-cifra">4T</th></tr></thead>
+          <tbody>{filas.map((p, i) => (
+            <tr key={`${p.clave}/${p.nif ?? ''}/${i}`} data-falta={p.falta.length ? 'si' : undefined}>
+              <td>
+                <strong>{p.nombre ?? 'Sin nombre'}</strong>
+                <span className="s-tabla-apoyo">{p.nif ?? 'sin NIF'}{p.provincia ? ` · provincia ${p.provincia}` : ''}</span>
+                <span className="s-tabla-apoyo">{p.clave} · {claveDel347(p.clave)} · {p.facturas} {p.facturas === 1 ? 'factura' : 'facturas'}</span>
+                {p.falta.length > 0 && <span className="s-impuestos-aviso">! {p.falta.join(', ')}</span>}
+              </td>
+              <td className="s-tabla-cifra s-cifra">{eurosExactos(p.importe)}</td>
+              <td className="s-tabla-cifra s-cifra">{eurosExactos(p.t1)}</td>
+              <td className="s-tabla-cifra s-cifra">{eurosExactos(p.t2)}</td>
+              <td className="s-tabla-cifra s-cifra">{eurosExactos(p.t3)}</td>
+              <td className="s-tabla-cifra s-cifra">{eurosExactos(p.t4)}</td>
+            </tr>
+          ))}</tbody>
+        </table>
+      )}
+    </section>
+  )
+}
+
 /** El centro sin justificante: en el 190, sus perceptores (lo que irá en el fichero); en los demás, qué falta. */
-function Centro({ m, ejercicio, perceptores }: { m: ModeloTrimestre; ejercicio: number; perceptores: Perceptor190[] | null }) {
+function Centro({ m, ejercicio, perceptores, declarados }: { m: ModeloTrimestre; ejercicio: number; perceptores: Perceptor190[] | null; declarados: Declarado347[] | null }) {
   const d = m.declaracion
+  if (m.modelo === '347' && d && d.estado !== 'pending') return <Declarados347Centro ejercicio={ejercicio} declarados={declarados} />
+  if (m.modelo === '390' && d && d.estado !== 'pending') return <Centro390 m={m} ejercicio={ejercicio} />
   if (m.modelo !== '190' || !d || d.estado === 'pending') {
     const f = queFaltaAnual(m)
     return (
@@ -468,6 +564,8 @@ function Comprobado({ m, checks, fallo, alHacer }: { m: ModeloTrimestre; checks:
       <h3 id="comp-titulo" className="s-trimestre-cartera-titulo">Lo comprobado</h3>
       {!decl && <p className="s-apoyo">{m.modelo === '180'
         ? 'Al calcularlo, Sumied comprueba que suma lo mismo que los 115 del año y que cada arrendador tiene su NIF, su provincia y su local.'
+        : m.modelo === '347' ? 'Al calcularlo, Sumied comprueba que cada declarado tiene su NIF y su provincia, que los trimestres suman el año, y dice cuánto queda fuera por llevar retención.'
+        : m.modelo === '390' ? 'Al calcularlo, Sumied comprueba que su resultado es la suma de los 303 presentados, que están presentados todos, y cuenta lo que quedó fuera por llegar después.'
         : CALCULA_SUMIED.has(m.modelo) ? 'Al calcularlo, Sumied comprueba que suma lo mismo que los 111 del año y que cada perceptor tiene su NIF y su provincia.' : `Del ${m.modelo} no hay comprobaciones todavía.`}</p>}
       {decl && !checks && !fallo && <p className="s-apoyo">Leyendo…</p>}
       {fallo && <p className="s-impuestos-fallo" role="alert">{fallo}</p>}

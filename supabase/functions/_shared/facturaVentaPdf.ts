@@ -45,7 +45,7 @@ export interface DatosFacturaPdf {
   total: number
   notas: string | null
   /** En una rectificativa: a cuál corrige, por qué y qué se corrige. */
-  rectifica: { numero: string; motivo: string; que: string } | null
+  rectifica: { numero: string; motivo: string; que: string; /** Solo lo que cambia: cada línea con su diferencia (la que debe ser menos la que era). El modelo de QBO la pinta en lugar de «lo que debe ser». */ diferencias?: { concepto: string; importe: number; tipo: number }[] } | null
   /** V03: el QR de su registro de Verifactu (la matriz de módulos, ya calculada), o nada. */
   verifactu?: { modulos: boolean[][]; prueba: boolean } | null
   /** V03 E2: por qué va sin IVA, con su artículo (lib/ventasSinIva.ts, MENCION_SIN_IVA), o nada. */

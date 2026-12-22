@@ -46,6 +46,7 @@ import { CuentasAnuales, Mapeo, PendienteC05b } from '@/modules/conta/libros/Anu
 import { CerrarMes, CierreEjercicio, Ejercicios } from '@/modules/conta/libros/Cierre'
 import { PendientesDiez } from '@/modules/conta/libros/PendientesDiez'
 import { SalidaErp10 } from '@/modules/conta/libros/SalidaErp10'
+import { CuadreErp10 } from '@/modules/conta/libros/CuadreErp10'
 import { TraerErp10 } from '@/modules/conta/libros/TraerErp10'
 
 /**
@@ -88,6 +89,7 @@ function contenido(accion: string): ReactNode {
     case 'ejercicios': return <Ejercicios />
     case 'cerrar-mes': return <CerrarMes />
     case 'salida-erp10': return <SalidaErp10 />
+    case 'cuadre-erp10': return <CuadreErp10 />
     case 'traer-erp10': return <TraerErp10 />
     case 'cierre-ejercicio': return <CierreEjercicio />
     default: return null
@@ -127,6 +129,7 @@ function estados(r: ResumenLibros | null, nombreTrimestre: string, ctx: Pick<Con
   e.ejercicios = { texto: `${ctx.ejercicios.length} ${ctx.ejercicios.length === 1 ? 'ejercicio' : 'ejercicios'}`, tono: 'gris' }
   e['cerrar-mes'] = { texto: 'mes a mes', tono: 'gris' }
   e['salida-erp10'] = { texto: 'lo que sale del mes', tono: 'gris' }
+  e['cuadre-erp10'] = { texto: 'cada noche, con ERP10', tono: 'gris' }
   e['traer-erp10'] = { texto: 'cuentas, fichas y el año', tono: 'gris' }
   e['cierre-ejercicio'] = ej.origen === 'migrated' ? { texto: 'traído', tono: 'gris' }
     : ej.estado === 'closed' ? { texto: 'cerrado', tono: 'verde' } : ej.cierre?.estado === 'preparado' ? { texto: 'preparado', tono: 'ambar' } : { texto: 'abierto', tono: 'gris' }
@@ -173,6 +176,8 @@ export default function LibrosPage({ area: areaFija, accion: accionFija }: { are
   if (!accountId && !cargando) return <Vacio titulo="No hay cuenta activa." explicacion="Elige una cuenta para ver sus libros." />
   if (base.error) return <ErrorConReintento mensaje={base.error} reintentar={base.recargar} />
   if (!base.datos) return <div className="cx-tarjeta" aria-busy="true" aria-label="Cargando los libros">{[0, 1, 2].map((i) => <Hueso key={i} alto={40} />)}</div>
+  // El cuadre con ERP10 no es de un ejercicio: con estimación (autónomos) no hay ejercicio de plan contable y aun así debe abrir.
+  if (accion.id === 'cuadre-erp10' && (!ejercicio || !ctx)) return <div className="cxl-pagina cxl-en-marco"><CuadreErp10 /></div>
   if (!ejercicio || !ctx) return <div className="cx-tarjeta"><Vacio titulo="Aún no hay ningún ejercicio." explicacion="Ábrelo en Ajustes › Ejercicio y los libros empiezan a llenarse." /></div>
 
   return (

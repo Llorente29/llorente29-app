@@ -1,0 +1,7 @@
+# BCH · Bandeja: correos huérfanos. La 0100 (solo añade y dos disparadores nuevos) y las tres de datos; su prueba,
+# detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261219T0100_bch1_correo_cliente.sql
+supabase/migrations/20261219T0105_bch2_enlazar_existentes.sql
+supabase/migrations/20261219T0110_bch3_repaso_previo.sql
+supabase/migrations/20261219T0115_bch4_tareas_sin_responsable.sql
+supabase/staging/sql/20261219_bch_bandeja_correos_huerfanos_prueba.sql

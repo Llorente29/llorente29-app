@@ -1,0 +1,3 @@
+# RET2b · Guardar el TipoRetencion y la BaseRetencion de ERP10 en las emitidas: columnas nuevas y conta_estimacion_traer_erp10_ingresos (misma firma). La prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261219T1830_ret2b_tipo_retencion_emitidas.sql
+supabase/staging/sql/20261219_ret2b_tipo_retencion_prueba.sql

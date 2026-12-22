@@ -1,0 +1,270 @@
+// ALT1 · La propuesta de alta de un autónomo en Sumied con solo su código de ERP10. PURO: sin base ni red.
+// Recibe lo que dijo ERP10 (/api/parametros, /api/actividades y un resumen de sus facturas) y devuelve lo que se escribiría
+// (ficha, perfil, actividades, modelos), los frenos que lo impiden y los avisos. No escribe nada: la escritura es ALT2.
+// Especificación: ALT_especificacion.md (§2 decisiones, §3 frenos). Nada de nombres ni NIF en registros.
+
+import { cifDeParametros, nifLimpio, nombreDeParametros } from './erp10Cliente.ts'
+import { epigrafeCifras, epigrafeTalCual } from './erp10Libros.ts'
+
+type Fila = Record<string, unknown>
+
+export const LIMITE_SIMPLIFICADA = 600_000
+
+export type Modalidad = 'simplificada' | 'normal'
+export type ActividadKind = 'business' | 'professional'
+
+export interface ResumenEjercicio {
+  /** Ejercicio abierto (el de las emitidas contadas). */
+  ejercicio: number
+  /** Emitidas del ejercicio por número de actividad de ERP10. */
+  emitidasPorActividad: Record<number, number>
+  /** Importe de las emitidas del ejercicio anterior (cifra de negocios). */
+  emitidasAnteriorImporte: number
+  /** Emitidas del ejercicio con alguna cuota de IVA (si 0, el territorio se pide en la vista previa). */
+  emitidasConIva: number
+  /** Emitidas del ejercicio anterior con alguna cuota de IVA (20/12: si el año abierto no trae, el anterior también dice península). */
+  emitidasAnteriorConIva?: number
+  /** Recibidas del ejercicio con retención. */
+  recibidasConRetencion: number
+  /** Recibidas del ejercicio (todas). Con las emitidas, son los documentos cuyo PDF se baja de ERP10 (§2.6). */
+  recibidasTotal?: number
+}
+
+export interface FilaDespachoE7b { nif: string | null; poblacion: string | null; provincia: string | null }
+
+export interface EntradaAlta {
+  codigo: string
+  parametros: unknown
+  actividades: readonly Fila[]
+  resumen: ResumenEjercicio
+  /** La fila de la lista del despacho (E7b) para ese código, si la lista está conectada. */
+  filaE7b?: FilaDespachoE7b | null
+  /** Los códigos de iae_heading (p. ej. «1_8495»). */
+  catalogoIae: ReadonlySet<string>
+  /** Frenos 1 y 2, calculados con la base (ALT2/ALT3 los pasan; aquí solo se dicen). */
+  codigoYaEnDespacho?: { nombre: string } | null
+  nifEnCuenta?: { nombre: string } | null
+}
+
+export interface ActividadPropuesta {
+  erp10_number: number
+  erp10_epigrafe: string
+  description: string
+  iae_code: string
+  kind: ActividadKind
+  started_on: string | null
+  ended_on: string | null
+  income_group: string | null
+  expense_group: string | null
+  vat_regime: 'recargo_equivalencia' | null
+  is_main: boolean
+}
+
+export interface Propuesta {
+  ok: boolean
+  /** Frases en palabras de oficina; si hay alguno, no se escribe. */
+  frenos: string[]
+  avisos: string[]
+  ficha: null | { legal_name: string; trade_name: string | null; tax_id: string; tax_id_type: 'nif_es'; entity_kind: 'self_employed'; fiscal_country: 'ES'; is_active: true; setup_step: 'hecho'; poblacion: string | null; provincia: string | null; falta_direccion: boolean }
+  perfil: null | { tax_regime_propuesto: Modalidad; puede_elegir_simplificada: boolean; chart_kind: 'pymes'; account_digits: 8; vat_period: 'quarterly'; sii: false; tax_territory: 'peninsula_baleares' | null; territorio_a_elegir: boolean }
+  actividades: ActividadPropuesta[]
+  modelos: string[]
+  /** §2.6 · Documentos del ejercicio que entrarían con su PDF de ERP10 (para decir «PDF N de M» en la comprobación). */
+  documentos: { emitidas: number; recibidas: number } | null
+  salida: null | { codigo_erp10: string; encendida: true; libro_sola: false; largo_subcuenta: 8 }
+}
+
+const txt = (x: unknown) => (x == null ? '' : String(x).trim())
+const ent = (x: unknown): number | null => {
+  const n = typeof x === 'number' ? x : Number(txt(x).replace(',', '.'))
+  return Number.isFinite(n) ? Math.trunc(n) : null
+}
+
+/** ERP10 da las fechas como aaaammdd (número) o como ISO; 0 o vacío = sin fecha. */
+export function fechaIso(x: unknown): string | null {
+  const t = txt(x)
+  if (!t || t === '0') return null
+  const m = /^(\d{4})-?(\d{2})-?(\d{2})/.exec(t)
+  if (!m) return null
+  const [, a, mm, d] = m
+  if (Number(a) < 1900 || Number(mm) < 1 || Number(mm) > 12 || Number(d) < 1 || Number(d) > 31) return null
+  return `${a}-${mm}-${d}`
+}
+
+const grupo = (x: unknown): string | null => {
+  const n = ent(x)
+  return n && n > 0 ? String(n).padStart(2, '0') : null
+}
+
+/** TipoActividad: 1 empresarial, 2 profesional, 3 artistas (sección 3, se lleva como profesional). */
+export function kindDe(tipo: number): ActividadKind | null {
+  if (tipo === 1) return 'business'
+  if (tipo === 2 || tipo === 3) return 'professional'
+  return null
+}
+
+/** §2.2 · El código del catálogo: «<TipoActividad>_<cifras>»; si no está, el único con esas cifras; si no, null + porqué. */
+export function iaeDe(tipo: number, epigrafe: string, catalogo: ReadonlySet<string>): { code: string | null; porque: string | null } {
+  const cifras = epigrafeCifras(epigrafe)
+  if (!cifras) return { code: null, porque: 'no trae epígrafe' }
+  const directo = `${tipo}_${cifras}`
+  if (catalogo.has(directo)) return { code: directo, porque: null }
+  const iguales = [...catalogo].filter((c) => c.replace(/^[123]_/, '') === cifras)
+  if (iguales.length === 1) return { code: iguales[0], porque: null }
+  if (iguales.length === 0) return { code: null, porque: `el epígrafe ${epigrafe} no está en el catálogo del I.A.E.` }
+  return { code: null, porque: `el epígrafe ${epigrafe} está en varias secciones (${iguales.sort().join(', ')}) y ERP10 dice la ${tipo}` }
+}
+
+/** Quita tildes, puntos y espacios de más: «S.C. Tenerife» → «SC TENERIFE», «A Coruña» → «A CORUNA». */
+const normProvincia = (x: string | null | undefined): string =>
+  String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase().replace(/[^A-Z /]/g, '').replace(/\s+/g, ' ').trim()
+/** «Araba/Álava» → ['ARABA', 'ALAVA']: cada nombre por separado. */
+const partesProvincia = (p: string): string[] => p.split('/').map((x) => x.trim()).filter(Boolean)
+
+/** Provincias de la península y Baleares de régimen común (sin las forales, que no son de la AEAT). Con sus otros nombres. */
+const PROVINCIAS_COMUN = new Set([
+  'ALBACETE', 'ALICANTE', 'ALACANT', 'ALMERIA', 'ASTURIAS', 'AVILA', 'BADAJOZ', 'BARCELONA', 'BURGOS', 'CACERES', 'CADIZ', 'CANTABRIA',
+  'CASTELLON', 'CASTELLO', 'CIUDAD REAL', 'CORDOBA', 'A CORUNA', 'LA CORUNA', 'CORUNA', 'CUENCA', 'GIRONA', 'GERONA', 'GRANADA', 'GUADALAJARA',
+  'HUELVA', 'HUESCA', 'BALEARES', 'ILLES BALEARS', 'ISLAS BALEARES', 'JAEN', 'LEON', 'LLEIDA', 'LERIDA', 'LUGO', 'MADRID', 'MALAGA', 'MURCIA',
+  'OURENSE', 'ORENSE', 'PALENCIA', 'PONTEVEDRA', 'LA RIOJA', 'RIOJA', 'SALAMANCA', 'SEGOVIA', 'SEVILLA', 'SORIA', 'TARRAGONA', 'TERUEL',
+  'TOLEDO', 'VALENCIA', 'VALLADOLID', 'ZAMORA', 'ZARAGOZA',
+])
+const PROVINCIAS_FORALES = new Set(['ALAVA', 'ARABA', 'GUIPUZCOA', 'GIPUZKOA', 'VIZCAYA', 'BIZKAIA', 'NAVARRA', 'NAFARROA'])
+/** Canarias, Ceuta y Melilla: basta con que el nombre lleve una de estas palabras («Sta. Cruz de Tenerife», «Palmas de Gran Canaria»). */
+const SIN_IVA = /\b(TENERIFE|PALMAS|CANARIA|CANARIAS|CEUTA|MELILLA)\b/
+
+/**
+ * 20/12 · El territorio que se propone. Península y Baleares si hay prueba: emitidas con IVA del año abierto o del anterior, o la provincia
+ * de la lista del despacho es de régimen común. Canarias, Ceuta, Melilla y las forales (o una provincia que no se reconoce y sin IVA en
+ * las emitidas) no se proponen: se eligen a mano, con su porqué. Una provincia foral o sin IVA manda sobre las emitidas.
+ */
+export function territorioDeLaPropuesta(r: Pick<ResumenEjercicio, 'emitidasConIva' | 'emitidasAnteriorConIva'>, provincia: string | null | undefined): { territorio: 'peninsula_baleares' | null; aviso: string | null } {
+  const p = normProvincia(provincia)
+  const partes = partesProvincia(p)
+  if (partes.some((x) => PROVINCIAS_FORALES.has(x))) return { territorio: null, aviso: `La provincia de la lista del despacho (${provincia}) es foral: el territorio se elige a mano.` }
+  if (SIN_IVA.test(p)) return { territorio: null, aviso: `La provincia de la lista del despacho (${provincia}) no lleva IVA (IGIC o IPSI): el territorio se elige a mano.` }
+  if (r.emitidasConIva > 0 || (r.emitidasAnteriorConIva ?? 0) > 0 || (partes.length > 0 && partes.every((x) => PROVINCIAS_COMUN.has(x)))) return { territorio: 'peninsula_baleares', aviso: null }
+  return { territorio: null, aviso: 'Ni las emitidas de este año ni las del anterior llevan IVA, y la provincia de la lista del despacho no lo aclara: hay que elegir el territorio.' }
+}
+
+export function proponerAlta(e: EntradaAlta): Propuesta {
+  const frenos: string[] = []
+  const avisos: string[] = []
+  const vacia = (): Propuesta => ({ ok: false, frenos, avisos, ficha: null, perfil: null, actividades: [], modelos: [], documentos: null, salida: null })
+  const codigo = txt(e.codigo)
+
+  // Freno 1 y 2 (los pasa quien llama con lo que vio en la base)
+  if (e.codigoYaEnDespacho) frenos.push(`Ya está: ${codigo} es ${e.codigoYaEnDespacho.nombre}.`)
+  if (e.nifEnCuenta) frenos.push(`El NIF ya está en una empresa de la cuenta (${e.nifEnCuenta.nombre}). ¿Es esta? Atarla al código ${codigo}.`)
+
+  // Freno 3: régimen
+  const p = (e.parametros ?? {}) as Fila
+  const tipoCont = ent(p.TipoContabilidad)
+  if (tipoCont === 2) frenos.push('Está en módulos en ERP10; Sumied aún no lleva módulos (131 ni IVA simplificado).')
+  else if (tipoCont !== 1) frenos.push(`ERP10 trae un tipo de contabilidad que Sumied no conoce (${tipoCont ?? 'vacío'}).`)
+
+  // Freno 5: CIF y nombre
+  const cif = cifDeParametros(e.parametros)
+  const nombre = nombreDeParametros(e.parametros)
+  const fiscal = txt(p.NombreFiscal) || null
+  if (!cif || !nifLimpio(cif)) frenos.push('ERP10 no da el CIF de la empresa.')
+  if (!fiscal && !nombre) frenos.push('ERP10 no da el nombre de la empresa.')
+
+  // Freno 6: la lista del despacho (si está) dice otro NIF
+  if (e.filaE7b?.nif && cif && nifLimpio(e.filaE7b.nif) !== nifLimpio(cif)) frenos.push('El NIF de la lista del despacho para este código no es el que da ERP10.')
+
+  // Actividades (§2.2)
+  const actividades: ActividadPropuesta[] = []
+  const lista = e.actividades
+    .map((a) => ({ a, n: ent(a.Codigo) }))
+    .filter((x): x is { a: Fila; n: number } => x.n != null && x.n >= 0)
+    .sort((x, y) => x.n - y.n)
+  if (!lista.length) frenos.push('ERP10 no trae ninguna actividad.')
+  for (const { a, n } of lista) {
+    const tipo = ent(a.TipoActividad) ?? 0
+    const kind = kindDe(tipo)
+    const epi = epigrafeTalCual(a.Epigrafe)
+    if (!kind) { frenos.push(`La actividad ${n} trae un tipo de actividad que Sumied no conoce (${tipo}).`); continue }
+    const iae = iaeDe(tipo, epi, e.catalogoIae)
+    if (!iae.code) { frenos.push(`La actividad ${n}: ${iae.porque}.`); continue }
+    actividades.push({
+      erp10_number: n,
+      erp10_epigrafe: epi,
+      description: txt(a.NombreFiscal) || `Epígrafe ${epi}`,
+      iae_code: iae.code,
+      kind,
+      started_on: fechaIso(a.FechaInicio),
+      ended_on: fechaIso(a.FechaFin),
+      income_group: grupo(a.GrupoIngresos),
+      expense_group: grupo(a.GrupoGastos),
+      vat_regime: ent(a.RecargoEquivalencia) === 1 ? 'recargo_equivalencia' : null,
+      is_main: false,
+    })
+  }
+  // is_main: la viva con más emitidas; una sola viva, esa; sin vivas, la de baja más reciente
+  const vivas = actividades.filter((a) => !a.ended_on)
+  if (vivas.length) {
+    const mas = [...vivas].sort((x, y) => (e.resumen.emitidasPorActividad[y.erp10_number] ?? 0) - (e.resumen.emitidasPorActividad[x.erp10_number] ?? 0) || x.erp10_number - y.erp10_number)[0]
+    mas.is_main = true
+  } else if (actividades.length) {
+    const rec = [...actividades].sort((x, y) => String(y.ended_on).localeCompare(String(x.ended_on)) || x.erp10_number - y.erp10_number)[0]
+    rec.is_main = true
+    avisos.push('Todas las actividades están de baja en ERP10.')
+  }
+
+  if (frenos.length) return vacia()
+
+  // Modalidad (§2.1): simplificada salvo > 600.000 € el año anterior; nunca se pone sola (lo confirma la persona)
+  const superaLimite = e.resumen.emitidasAnteriorImporte > LIMITE_SIMPLIFICADA
+  const modalidad: Modalidad = superaLimite ? 'normal' : 'simplificada'
+  if (superaLimite) avisos.push('Más de 600.000 € de cifra de negocios el año anterior: modalidad normal obligatoria.')
+
+  // Resto de la ficha (§2.4)
+  const poblacion = txt(e.filaE7b?.poblacion) || null
+  const provincia = txt(e.filaE7b?.provincia) || null
+  const ficha: Propuesta['ficha'] = {
+    legal_name: fiscal ?? nombre!,
+    trade_name: p.NombreComercial && txt(p.NombreComercial) && txt(p.NombreComercial) !== (fiscal ?? '') ? txt(p.NombreComercial) : null,
+    tax_id: nifLimpio(cif!),
+    tax_id_type: 'nif_es',
+    entity_kind: 'self_employed',
+    fiscal_country: 'ES',
+    is_active: true,
+    setup_step: 'hecho',
+    poblacion,
+    provincia,
+    falta_direccion: true,
+  }
+  const terr = territorioDeLaPropuesta(e.resumen, provincia)
+  const territorioAElegir = terr.territorio == null
+  if (terr.aviso) avisos.push(terr.aviso)
+  const modelos = ['303', '390', '130', ...(e.resumen.recibidasConRetencion > 0 ? ['111', '190'] : [])]
+
+  return {
+    ok: true,
+    frenos,
+    avisos,
+    ficha,
+    perfil: {
+      tax_regime_propuesto: modalidad,
+      puede_elegir_simplificada: !superaLimite,
+      chart_kind: 'pymes',
+      account_digits: 8,
+      vat_period: 'quarterly',
+      sii: false,
+      tax_territory: terr.territorio,
+      territorio_a_elegir: territorioAElegir,
+    },
+    actividades,
+    modelos,
+    documentos: { emitidas: Object.values(e.resumen.emitidasPorActividad).reduce((t, n) => t + n, 0), recibidas: e.resumen.recibidasTotal ?? 0 },
+    salida: { codigo_erp10: codigo, encendida: true, libro_sola: false, largo_subcuenta: 8 },
+  }
+}
+
+/**
+ * 21/12 (Julio) · Un cliente con TODAS sus actividades de baja en ERP10 se pasa igual (se conservan sus datos), pero entra como
+ * empresa NO ACTIVA: la selección de empresa lo separa («Incluir no activas»). Sin actividades, no se sabe: activa.
+ */
+export const todasDeBaja = (actividades: readonly { ended_on: string | null }[] | null | undefined): boolean =>
+  !!actividades && actividades.length > 0 && actividades.every((a) => !!a.ended_on)

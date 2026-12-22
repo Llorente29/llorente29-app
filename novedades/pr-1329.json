@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1329-1",
+  "pr": 1329,
+  "fecha": "2026-12-19T08:22:26Z",
+  "producto": "sumied",
+  "apartado": "Plantillas del CRM",
+  "frase": "Cada plantilla de tareas se publica por versiones. Al publicar, avisa de cuántas tareas en curso siguen con la versión anterior y deja pasar a la nueva las que no han empezado.",
+  "ruta": "/conta/crm/plantillas"
+ },
+ {
+  "id": "1329-2",
+  "pr": 1329,
+  "fecha": "2026-12-19T08:22:26Z",
+  "producto": "sumied",
+  "apartado": "Festivos del despacho",
+  "frase": "Cada despacho elige su comunidad autónoma, y los plazos en días hábiles de las plantillas cuentan sus festivos además de los nacionales.",
+  "ruta": "/conta/administracion/configuracion"
+ }
+]

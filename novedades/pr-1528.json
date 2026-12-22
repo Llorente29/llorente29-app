@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1528-1",
+  "pr": 1528,
+  "fecha": "2026-12-21T23:45:38Z",
+  "producto": "sumied",
+  "apartado": "Laboral",
+  "frase": "Equipo, nóminas, control horario, formación y turnos tienen el mismo aspecto que el resto de Sumied.",
+  "ruta": "/conta/laboral"
+ },
+ {
+  "id": "1528-2",
+  "pr": 1528,
+  "fecha": "2026-12-21T23:45:38Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "La pantalla de Renta sigue el color elegido en la cinta.",
+  "ruta": "/conta/renta"
+ }
+]

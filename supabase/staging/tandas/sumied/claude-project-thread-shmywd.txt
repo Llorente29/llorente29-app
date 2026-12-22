@@ -1,0 +1,5 @@
+# ALT7e · La 0200 cambia dos funciones (con respaldo): desde la rama, en ROLLBACK. Su prueba (ROLLBACK): 1.600 empresas casan en menos de 8 s
+# (dos veces), por NIF, por código y marcando la que ya no sale; la primera noche que cuadra NO enciende la salida (sigue en prueba hasta
+# «Pasar a salida real»), el correo lo dice y el botón la enciende; la vuelta atrás devuelve las dos.
+supabase/migrations/20261220T0200_shmywd_alt7e_lista_rapida_y_salida_a_mano.sql
+supabase/staging/sql/20261220_alt7e_lista_rapida_y_salida_a_mano_prueba.sql

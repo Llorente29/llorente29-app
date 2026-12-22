@@ -4,7 +4,7 @@
 // cuentas de la pantalla, sin tocar la base (se prueban en tests/unit/modules/conta/crm/tareas/modelo.test.ts).
 
 export type EstadoTarea = 'pendiente' | 'en_curso' | 'esperando' | 'revision' | 'hecha' | 'cancelada'
-export type Vista = 'hago' | 'ayudo' | 'encargue' | 'observo' | 'sin_asignar' | 'todas' | 'ficha' | 'conversacion' | 'subtareas'
+export type Vista = 'hago' | 'ayudo' | 'encargue' | 'observo' | 'sin_asignar' | 'cola_bandeja' | 'todas' | 'ficha' | 'conversacion' | 'subtareas'
 export type Objeto = 'tarea' | 'conversacion' | 'registro' | 'chat' | 'cliente'
 export type Papel = 'responsable' | 'colaborador' | 'observador' | 'encargo' | null
 
@@ -120,7 +120,16 @@ export const VISTAS: { clave: Vista; nombre: string }[] = [
   { clave: 'observo', nombre: 'Observo' },
   // TAUTO · Las que no tienen responsable (las creadas solas sin nadie que lleve al cliente). Regla 7: todas, sin umbral.
   { clave: 'sin_asignar', nombre: 'Sin asignar' },
+  // BCH · Las creadas solas que no tienen a nadie: ni quien lleva al cliente, ni quien lleva la conversación, ni el
+  // responsable de la regla del buzón. Regla 7: todas, sin umbral.
+  { clave: 'cola_bandeja', nombre: 'Cola de la bandeja' },
 ]
+
+/** BCH · La vista se puede abrir desde la dirección (?vista=cola_bandeja), p. ej. desde el buscador. */
+export function vistaDeDireccion(busqueda: string): Vista | null {
+  const v = new URLSearchParams(busqueda).get('vista')
+  return VISTAS.some((x) => x.clave === v) ? (v as Vista) : null
+}
 
 export const nombreEstado = (e: EstadoTarea): string => ESTADOS.find((x) => x.clave === e)?.nombre ?? e
 export const nombrePrioridad = (p: number): string => PRIORIDADES[Math.max(0, Math.min(4, p))]
@@ -178,6 +187,31 @@ export function agruparPorPlazo<T extends Pick<TareaFila, 'estado' | 'vence_at'>
 export function progreso(hechos: number, total: number): { texto: string; porcentaje: number } {
   if (total <= 0) return { texto: '', porcentaje: 0 }
   return { texto: `${hechos} de ${total}`, porcentaje: Math.round((100 * hechos) / total) }
+}
+
+/** El siguiente paso pendiente: el primero sin hacer, por fase (en su orden de aparición) y por orden. */
+export function siguientePaso<P extends { lista: string; orden: number; hecho_at: string | null }>(puntos: P[]): P | null {
+  return agruparPorFase(puntos).flatMap((f) => f.puntos).find((p) => !p.hecho_at) ?? null
+}
+
+/** Los pasos agrupados por fase (`lista`), en el orden en que aparece cada fase por primera vez según `orden`; dentro, por `orden`. */
+export function agruparPorFase<P extends { lista: string; orden: number; hecho_at: string | null }>(puntos: P[]) {
+  const ordenados = [...puntos].sort((a, b) => a.orden - b.orden)
+  const fases = new Map<string, P[]>()
+  for (const p of ordenados) fases.set(p.lista, [...(fases.get(p.lista) ?? []), p])
+  return [...fases.entries()].map(([nombre, ps]) => ({ nombre, puntos: ps, hechos: ps.filter((p) => p.hecho_at).length }))
+}
+
+/** «hoy», «mañana», «en 3 días», «hace 2 días»: días de Madrid entre hoy y el plazo. */
+export function relativoDias(vence: string | null, ahora: Date = new Date()): string {
+  if (!vence) return ''
+  const a = Date.parse(`${diaMadrid(ahora)}T12:00:00Z`)
+  const b = Date.parse(`${diaMadrid(new Date(vence))}T12:00:00Z`)
+  const n = Math.round((b - a) / 86400000)
+  if (n === 0) return 'hoy'
+  if (n === 1) return 'mañana'
+  if (n === -1) return 'ayer'
+  return n > 0 ? `en ${n} días` : `hace ${-n} días`
 }
 
 /** Minutos a «1 h 25 min». */
@@ -287,4 +321,82 @@ export function deCampoFecha(valor: string): string | null {
   if (!valor) return null
   const [dia, hora] = valor.split('T')
   return instanteMadrid(dia, (hora ?? '18:00').slice(0, 5))
+}
+
+// ── TAR2 · La lista y la ficha de escritorio ────────────────────────────────────────────────────────────────────────
+
+/** Las cinco vistas de la lista (en la dirección: `?vista=`). `ayudo` y `cola_bandeja` siguen abriéndose por dirección. */
+export const VISTAS_LISTA: { clave: Vista; nombre: string }[] = [
+  { clave: 'hago', nombre: 'Lo hago yo' },
+  { clave: 'sin_asignar', nombre: 'Sin responsable' },
+  { clave: 'encargue', nombre: 'Encargadas por mí' },
+  { clave: 'observo', nombre: 'Sigo' },
+  { clave: 'todas', nombre: 'Todas' },
+]
+
+/** Cuántas filas se enseñan de cada grupo antes de «Ver N más» (que las enseña todas: regla 7). */
+export const FILAS_POR_GRUPO = 8
+
+/** Los grupos de la lista: Vencidas, Esta semana (con «hoy»), Más adelante y Sin fecha. Las cerradas van aparte. */
+export const GRUPOS_LISTA: { clave: 'vencidas' | 'semana' | 'despues' | 'sin_fecha' | 'cerradas'; nombre: string }[] = [
+  { clave: 'vencidas', nombre: 'Vencidas' },
+  { clave: 'semana', nombre: 'Esta semana' },
+  { clave: 'despues', nombre: 'Más adelante' },
+  { clave: 'sin_fecha', nombre: 'Sin fecha' },
+  { clave: 'cerradas', nombre: 'Cerradas' },
+]
+
+export function agruparLista<T extends Pick<TareaFila, 'estado' | 'vence_at'>>(tareas: T[], ahora: Date = new Date()) {
+  const grupos = new Map<string, T[]>()
+  for (const t of tareas) {
+    const p = plazo(t, ahora)
+    const g = p === 'hoy' ? 'semana' : p
+    grupos.set(g, [...(grupos.get(g) ?? []), t])
+  }
+  return GRUPOS_LISTA.filter((g) => grupos.has(g.clave)).map((g) => ({ ...g, tareas: grupos.get(g.clave)! }))
+}
+
+/** «mar 12 ene»: el día corto en Madrid. */
+export const diaCorto = (iso: string | null): string => (iso
+  ? new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(iso)).replace(/\./g, '').replace(',', '')
+  : '')
+
+/** «mar 12 ene, 18:00»: el día y la hora en Madrid. */
+export const diaHora = (iso: string | null): string => (iso
+  ? `${diaCorto(iso)}, ${new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))}`
+  : '')
+
+/** «12 dic · hace 8 días» para la lista, o «mar 12 ene» si no está vencida. */
+export function plazoDeLista(t: Pick<TareaFila, 'estado' | 'vence_at'>, ahora: Date = new Date()): string {
+  if (!t.vence_at) return ''
+  const rel = relativoDias(t.vence_at, ahora)
+  return plazo(t, ahora) === 'vencidas' ? `${diaCorto(t.vence_at)} · ${rel}` : diaCorto(t.vence_at)
+}
+
+/** Los pasos con su número (el de la pantalla: fases en su orden y, dentro, por `orden`). */
+export function pasosNumerados<P extends { lista: string; orden: number; hecho_at: string | null }>(puntos: P[]): (P & { numero: number })[] {
+  return agruparPorFase(puntos).flatMap((f) => f.puntos).map((p, i) => ({ ...p, numero: i + 1 }))
+}
+
+/** Los hitos de la línea de tiempo: el último paso de cada fase que tiene fecha, en el orden de las fases. */
+export function hitosDe<P extends { lista: string; orden: number; hecho_at: string | null; vence_at: string | null }>(puntos: P[]) {
+  const numerados = pasosNumerados(puntos)
+  return agruparPorFase(numerados).flatMap((f) => {
+    const ultimo = f.puntos.at(-1)
+    return ultimo && ultimo.vence_at ? [{ fase: f.nombre, numero: ultimo.numero, vence_at: ultimo.vence_at, hecho: !!ultimo.hecho_at }] : []
+  })
+}
+
+/** Dónde pone el paso: ¿existe esa pantalla en el mapa? (si no, «Pantalla en construcción»). `pantallas`: las rutas del mapa, relativas al módulo. */
+export function rutaExiste(ruta: string | null, pantallas: readonly string[]): boolean {
+  if (!ruta) return true
+  const limpia = ruta.replace(/^\/[^/]+\//, '').split(/[?#]/)[0].replace(/\/+$/, '')
+  return pantallas.some((r) => r === limpia || limpia.startsWith(`${r}/`))
+}
+
+/** El resumen del plazo de una tarea guía: «Siguiente: paso 3, mañana · Termina el 12 ene». */
+export function resumenPlazo(siguiente: { numero: number; vence_at: string | null } | null, termina: string | null, ahora: Date = new Date()): string {
+  if (!siguiente) return 'Todo hecho'
+  const sig = `Siguiente: paso ${siguiente.numero}${siguiente.vence_at ? `, ${relativoDias(siguiente.vence_at, ahora)}` : ''}`
+  return termina ? `${sig} · Termina el ${new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short' }).format(new Date(termina)).replace(/\./g, '')}` : sig
 }

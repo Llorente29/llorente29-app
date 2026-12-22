@@ -1,0 +1,3 @@
+# ANU1d · el fichero del 347: la 1030; la prueba, detrás.
+supabase/migrations/20261219T1030_8ch9nu_anu1d_347_fichero.sql
+supabase/staging/sql/20261219_anu1d_347_fichero_prueba.sql

@@ -147,7 +147,7 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   // 2 · Contadores y pestañas; a 1366, 6 filas o más a la vista y la barra de abajo entera.
   await expect(page.getByRole('button', { name: /Cargos sin gasto\s*6/ })).toBeVisible()
   await expect(page.getByRole('button', { name: /Por aprobar\s*2/ })).toBeVisible()
-  await expect(page.getByRole('tab', { name: /Sin casar\s*9/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /Pendientes\s*9/ })).toBeVisible()
   const filas = page.locator('.bn-tabla tbody tr')
   await expect(filas).toHaveCount(9)
   const vistas = await filas.evaluateAll((trs) => {
@@ -163,6 +163,41 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   await expect(page.getByRole('combobox', { name: /^Acción del 09\/12/ }).first()).toHaveValue('buscar')
   await expect(page.locator('.bn-tabla')).toContainText('Retirada de efectivo en cajero')
   await page.screenshot({ path: `${DIR}/25_revisar-banco-1366.png` })
+  // C2 (Julio, 21/12) · «Cargos sin gasto» deja la lista solo con los cargos; otra vez, todos.
+  const cargos = page.getByRole('button', { name: /Cargos sin gasto/ })
+  await cargos.click()
+  await expect(cargos, 'C2 · el contador, pulsado').toHaveAttribute('aria-pressed', 'true')
+  await expect(page.locator('[data-prueba="solo-signo"]')).toContainText('Solo cargos')
+  const importes = await page.locator('.bn-tabla tbody tr td[data-signo]').evaluateAll((tds) => tds.map((td) => td.getAttribute('data-signo')))
+  expect(importes.length, 'C2 · algún cargo a la vista').toBeGreaterThan(0)
+  expect(new Set(importes), 'C2 · solo cargos').toEqual(new Set(['cargo']))
+  await cargos.click()
+  await expect(filas, 'C2 · otra vez, todos').toHaveCount(9)
+  // R6 · Buscar por concepto o importe.
+  const buscar = page.locator('[data-prueba="buscar-banco"]')
+  await buscar.fill('cowork')
+  await expect(filas, 'R6 · por concepto').toHaveCount(1)
+  await buscar.fill('52,40')
+  await expect(filas, 'R6 · por importe').toHaveCount(1)
+  await expect(filas.first()).toContainText('ESTACION SERVICIO')
+  await buscar.fill('')
+  await expect(filas).toHaveCount(9)
+  // C3 · Ordenar por importe: el más grande, arriba.
+  await page.locator('.bn-tabla thead').getByRole('button', { name: /^Importe/ }).click()
+  await expect(filas.first(), 'C3 · el mayor importe primero').toContainText('890,40')
+  await page.locator('.bn-tabla thead').getByRole('button', { name: /^Importe/ }).click()
+  await page.locator('.bn-tabla thead').getByRole('button', { name: /^Importe/ }).click()
+  // R3 · El teclado: ↓ elige la siguiente y P la marca como personal, sin ratón.
+  await filas.nth(0).click()
+  await page.keyboard.press('ArrowDown')
+  await expect(filas.nth(1), 'R3 · ↓ elige la siguiente').toHaveAttribute('aria-selected', 'true')
+  const accion1 = filas.nth(1).locator('select')
+  const antes = await accion1.inputValue()
+  await page.keyboard.press('p')
+  await expect(accion1, 'R3 · P, «Es personal»').toHaveValue('personal')
+  await accion1.selectOption(antes)
+  await page.getByText('Marcar todas las propuestas').click()
+  await page.getByText('Marcar todas las propuestas').click()
 
   // 3 · En bloque: marcar todas las propuestas → el recuento → el resumen antes de confirmar → procesar → Deshacer.
   await page.getByText('Marcar todas las propuestas').click()
@@ -198,7 +233,10 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
 
   // 4 · «Aprobar como gasto»: la ficha de otros gastos rellenada, con «los próximos iguales» (± 10 % de serie).
   await page.getByRole('row', { name: /20\/10/ }).click()
+  // R7 (Julio, 21/12): el botón del panel marca la acción como la fila; la ficha se abre con «Cambiar grupo, concepto o tercero…».
   await page.getByRole('button', { name: '★ Aprobar como gasto' }).click()
+  await expect(page.getByRole('combobox', { name: /^Acción del 20\/10/ }), 'R7 · el panel marca la acción en la fila').toHaveValue('gasto')
+  await page.locator('[data-prueba="cambiar-ficha"]').click()
   const ficha = page.getByRole('dialog', { name: 'Introducción de otros gastos' })
   await expect(ficha).toContainText('Aún no está en el libro: entra al aprobarlo.')
   await expect(ficha.getByRole('combobox', { name: 'Grupo de gasto' })).toHaveValue('18')
@@ -253,7 +291,7 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
 
   // 8 · A 1920, todo a la vista.
   await page.setViewportSize({ width: 1920, height: 1080 })
-  await page.getByRole('tab', { name: /Sin casar/ }).click()
+  await page.getByRole('tab', { name: /Pendientes/ }).click()
   await expect(page.locator('.bn-barra-inf')).toBeInViewport({ ratio: 1 })
   await page.screenshot({ path: `${DIR}/25_revisar-banco-1920.png` })
 

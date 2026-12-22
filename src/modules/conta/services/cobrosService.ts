@@ -392,6 +392,17 @@ export async function cambiarAvisosSolos(companyId: string, encendido: boolean, 
   return d?.frase ?? (encendido ? 'Encendido.' : 'Apagado.')
 }
 
+/** RS1 · ¿Tiene la empresa encendido el camino del recobro según el motivo de la devolución? Apagado de serie. */
+export async function leerCaminoMotivo(companyId: string): Promise<boolean> {
+  const d = await rpc<{ encendido?: boolean }>('conta_recobro_camino_estado', { p_company: companyId })
+  return !!d?.encendido
+}
+/** RS1 · Encender o apagar el camino según el motivo (solo un administrador). Devuelve la frase de la base. */
+export async function cambiarCaminoMotivo(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
+  const d = await rpc<{ frase?: string }>('conta_recobro_camino_motivo', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })
+  return d?.frase ?? (encendido ? 'Encendido.' : 'Apagado.')
+}
+
 /** C7b2 · Encender o apagar el aviso 1 automático de los recibos devueltos (solo un administrador). Devuelve la frase de la base. */
 export async function cambiarPrimerAvisoSolo(companyId: string, encendido: boolean): Promise<string> {
   const d = await rpc<{ frase?: string }>('conta_recobro_primer_aviso_solo', { p_company: companyId, p_encendido: encendido })

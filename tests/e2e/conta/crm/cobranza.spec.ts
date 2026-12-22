@@ -77,12 +77,12 @@ test('cobranza viva: generar de verdad y la lista viva en el panel de la tarea',
   await nueva.fill(titulo)
   await nueva.press('Enter')
   await expect(aviso).toContainText(`Tarea creada para ti: «${titulo}»`)
-  const fila = page.locator('.tar-fila-cuerpo').filter({ hasText: titulo })
+  const fila = page.locator('.tl-titulo').filter({ hasText: titulo })
   await fila.click()
-  const panel = page.getByRole('dialog', { name: 'Tarea' })
+  const panel = page.getByRole('region', { name: 'Tarea', exact: true })
   await expect(panel.getByRole('textbox', { name: 'Título de la tarea' })).toHaveValue(titulo)
   await expect(panel.getByRole('region', { name: 'Cobranza' })).toHaveCount(0)
-  await panel.getByRole('button', { name: 'Cerrar la tarea' }).click()
+  await panel.getByRole('button', { name: 'Cerrar la tarea y volver a la lista' }).click()
   await expect(panel).toHaveCount(0)
 
   // La misma tarea, como si fuera de cobranza (lista inventada). Se recarga para que no quede la primera lectura.
@@ -109,7 +109,8 @@ test('cobranza viva: generar de verdad y la lista viva en el panel de la tarea',
 
   // Limpieza: se cancela.
   await page.unrouteAll({ behavior: 'ignoreErrors' })
-  await panel.getByRole('combobox', { name: 'Estado' }).selectOption('cancelada')
+  await panel.getByRole('button', { name: 'Estado', exact: true }).click()
+  await panel.getByRole('menuitem', { name: 'Cancelada' }).click()
   await expect(aviso).toContainText('Estado: Cancelada')
 
   expect(errores).toEqual([])

@@ -11,15 +11,21 @@ export interface TipoActividad { id: ClaseMomento; etiqueta: string; singular: s
 
 /** El orden es el de las píldoras. Un tipo nuevo (correo, llamada, WhatsApp) entra añadiendo una fila. */
 export const TIPOS_ACTIVIDAD: readonly TipoActividad[] = [
-  { id: 'conversacion', etiqueta: 'Conversaciones', singular: 'Conversación', color: 'verde' },
-  { id: 'nota', etiqueta: 'Notas y llamadas', singular: 'Nota', color: 'ambar' },
+  { id: 'conversacion', etiqueta: 'Mensajes', singular: 'Mensaje', color: 'verde' },
+  { id: 'nota', etiqueta: 'Notas', singular: 'Nota', color: 'ambar' },
   { id: 'tarea', etiqueta: 'Tareas', singular: 'Tarea', color: 'violeta' },
+  { id: 'cobro', etiqueta: 'Cobros', singular: 'Cobro', color: 'azul' },
+  { id: 'documento', etiqueta: 'Documentos', singular: 'Documento', color: 'gris' },
   { id: 'crm', etiqueta: 'Bitrix24', singular: 'Bitrix24', color: 'turquesa' },
   { id: 'cambio', etiqueta: 'Cambios', singular: 'Cambio', color: 'gris' },
 ]
 
 /** El tipo con el que se filtra un momento. Hoy es su clase; es el único sitio que cambia si un tipo se parte en dos. */
-export const clasificar = (m: Momento): ClaseMomento => m.clase
+// Ficha v4 · PR 2: lo de los cobros (avisos de cargo, devoluciones, cargos extra: momentosDeCobro, ids «cobro:…») va a
+// «Cobros» aunque sea un correo; el resto, por su clase.
+export const clasificar = (m: Momento): ClaseMomento => (m.id.startsWith('cobro:') ? 'cobro' : m.clase)
+/** Las pastillas que salen siempre, como en la maqueta (a cero, en tenue); Bitrix24 y Cambios, solo si tienen algo. */
+export const SIEMPRE_A_LA_VISTA: readonly ClaseMomento[] = ['conversacion', 'nota', 'tarea', 'cobro', 'documento']
 
 export type ClaveTipo = 'todo' | ClaseMomento
 export interface FiltroActividad {
@@ -81,15 +87,39 @@ export function filtrosActivos(f: FiltroActividad): Activo[] {
 export const quitar = (f: FiltroActividad, clave: Activo['clave']): FiltroActividad =>
   clave === 'tipo' ? { ...f, tipo: 'todo' } : clave === 'mes' ? { ...f, mes: null } : clave === 'fijadas' ? { ...f, soloFijadas: false } : { ...f, texto: '' }
 
-export interface GrupoMes { mes: string; titulo: string; n: number; dias: { dia: string; titulo: string; momentos: Momento[] }[] }
-/** Agrupa por mes (de Madrid) los días que ya agrupó `porDias`; la fijada queda fuera, va arriba. */
-export function porMeses(dias: readonly { dia: string; titulo: string; momentos: Momento[] }[]): GrupoMes[] {
-  const out: GrupoMes[] = []
-  for (const d of dias) {
-    const mes = d.dia.slice(0, 7)
-    let g = out[out.length - 1]
-    if (!g || g.mes !== mes) { g = { mes, titulo: tituloMes(mes), n: 0, dias: [] }; out.push(g) }
-    g.dias.push(d); g.n += d.momentos.length
+/** Revisión 3 (20/12) · Un grupo de la línea de tiempo como la maqueta C · v4.2: «Esta semana», luego un mes («Noviembre»). */
+export interface GrupoTiempo { clave: string; titulo: string; momentos: Momento[] }
+const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']
+const diaDe = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
+/**
+ * Los momentos (ya ordenados, el más reciente primero) en grupos: los de los últimos 7 días (Madrid) en «Esta semana»; el
+ * resto, por mes («Noviembre», y con el año si no es el de hoy: «Noviembre de 2025»). Sin cabecera por día: la fecha va a la
+ * derecha de cada fila (fechaDeFila).
+ */
+export function gruposTiempo(momentos: readonly Momento[], ahora: Date): GrupoTiempo[] {
+  const hoy = diaDe(ahora.toISOString())
+  const hace7 = new Date(Date.parse(`${hoy}T12:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10)
+  const anio = hoy.slice(0, 4)
+  const out: GrupoTiempo[] = []
+  for (const m of momentos) {
+    const dia = diaDe(m.at)
+    const clave = dia >= hace7 ? 'semana' : dia.slice(0, 7)
+    let g = out.find((x) => x.clave === clave)
+    if (!g) {
+      const t = clave === 'semana' ? 'Esta semana' : tituloMes(clave).replace(/ de \d{4}$/, '')
+      const titulo = clave === 'semana' || clave.startsWith(anio) ? t : `${t} de ${clave.slice(0, 4)}`
+      g = { clave, titulo: titulo.charAt(0).toUpperCase() + titulo.slice(1), momentos: [] }
+      out.push(g)
+    }
+    g.momentos.push(m)
   }
   return out
+}
+/** La fecha de la derecha de una fila: la hora si es de hoy; si no, «13 dic» (y el año si no es el de hoy). */
+export function fechaDeFila(at: string, ahora: Date): string {
+  const dia = diaDe(at)
+  const hoy = diaDe(ahora.toISOString())
+  if (dia === hoy) return new Date(at).toLocaleTimeString('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' })
+  const [a, mm, d] = dia.split('-').map(Number)
+  return `${d} ${MESES_CORTOS[mm - 1]}${String(a) === hoy.slice(0, 4) ? '' : ` ${a}`}`
 }

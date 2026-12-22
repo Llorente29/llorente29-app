@@ -1,0 +1,97 @@
+/* src/modules/conta/administracion/enLaCinta.css
+ * Administración dentro de la cinta (21/12, «todas las pantallas»): las ventanas de ERP10 (usuarios, permisos,
+ * permisos por módulo e informe de accesos; importar y eliminar empresa, en estilo/administracion.css) pasan a la tarjeta blanca del resto de Sumied: su título,
+ * sin escritorio oscuro ni barra en degradado, casillas de 30 px, tablas de cabecera clara y botones con forma de botón.
+ * Solo con la cinta (<html data-cinta="si">); con «Ver esta pantalla como siempre» y en el móvil, como estaban.
+ */
+:root[data-cinta='si'] .adu-fondo { display: block; min-height: 0; padding: 0; background: none; }
+:root[data-cinta='si'] .adu-ventana,
+:root[data-cinta='si'] .adu.acc { height: auto; margin: 0 auto; background: #fff; border: 1px solid #DCE3EB; outline: 0; border-radius: 12px; font: 13px/1.4 Inter, system-ui, sans-serif; color: #16202E; }
+:root[data-cinta='si'] .adu-ventana { width: auto !important; max-width: 1240px; padding: 20px 24px 24px; }
+:root[data-cinta='si'] .adu.acc { width: 100%; max-width: 1440px; padding: 20px 24px 24px; }
+:root[data-cinta='si'] .adu { height: auto; padding: 0; font: 13px/1.4 Inter, system-ui, sans-serif; color: #16202E; }
+:root[data-cinta='si'] .adu-titulo { height: auto; padding: 0 0 12px; background: none; font: 600 20px/1.3 Inter, system-ui, sans-serif; letter-spacing: -.3px; color: #16202E; }
+:root[data-cinta='si'] .adu-logo { display: none; }
+
+/* Las barras de botones. */
+:root[data-cinta='si'] .adu-barra { height: auto; flex-wrap: wrap; gap: 8px; padding-bottom: 12px; }
+:root[data-cinta='si'] .adu-hueco { width: 0; }
+:root[data-cinta='si'] .adu-icono { width: 34px; height: 34px; border: 1px solid #DCE3EB; border-radius: 8px; background: #fff; }
+:root[data-cinta='si'] .adu-barra .adu-icono svg { width: 20px; height: 20px; }
+:root[data-cinta='si'] .adu-btn { height: 32px; padding: 0 14px; border: 1px solid #C3CDD9; border-radius: 8px; background: #fff; color: #0B4F7C; font: inherit; font-weight: 500; white-space: nowrap; cursor: pointer; }
+:root[data-cinta='si'] .adu-btn:hover:not(:disabled) { background: #EEF2F6; }
+:root[data-cinta='si'] .adu-btn[type='submit'] { background: #0B4F7C; border-color: #0B4F7C; color: #fff; }
+:root[data-cinta='si'] .adu-btn:disabled { opacity: .5; cursor: default; }
+:root[data-cinta='si'] .adu-aviso { max-width: 100%; padding: 6px 12px; border-radius: 8px; white-space: normal; }
+:root[data-cinta='si'] .acc > .adu-aviso { margin: 0 0 12px; }
+
+/* Los recuadros: un título y sus casillas, sin la banda. */
+:root[data-cinta='si'] .adu-recuadro,
+:root[data-cinta='si'] .adu-grupo { margin: 0 0 14px; padding: 12px 14px 14px; border: 1px solid #DCE3EB; border-radius: 10px; background: #fff; min-width: 0; }
+:root[data-cinta='si'] .adu-recuadro > legend,
+:root[data-cinta='si'] .adu-grupo > legend { float: left; width: 100%; height: auto; margin: 0 0 8px; padding: 0; background: none; font-size: 13px; line-height: 1.4; font-weight: 600; color: #16202E; }
+:root[data-cinta='si'] .adu-grupo > legend + * { clear: both; }
+:root[data-cinta='si'] .adu-pie { gap: 14px; flex-wrap: wrap; }
+:root[data-cinta='si'] .adu-pie .adu-recuadro { margin: 0; }
+:root[data-cinta='si'] .adu-modulos { width: auto; }
+:root[data-cinta='si'] .adu-modulos-iconos { gap: 8px; justify-content: flex-start; }
+
+/* Las casillas. */
+:root[data-cinta='si'] .adu-rotulo,
+:root[data-cinta='si'] .acc-filtros label { margin: 0; padding: 0; font-size: 12px; color: #5F6B7A; }
+:root[data-cinta='si'] .adu-subrayado { color: inherit; text-decoration: none; }
+:root[data-cinta='si'] .adu-campo input:not([type='checkbox']),
+:root[data-cinta='si'] .adu-buscar input,
+:root[data-cinta='si'] .acc-copiar select,
+:root[data-cinta='si'] .acc .adu-fila select,
+:root[data-cinta='si'] .acc-empresas .adu-fila input,
+:root[data-cinta='si'] .acc-filtros input,
+:root[data-cinta='si'] .acc-filtros select { height: 32px; padding: 0 10px; border: 1px solid #C3CDD9; border-radius: 6px; background: #fff; font: inherit; font-size: 13px; color: #16202E; }
+:root[data-cinta='si'] .adu-campo input:not([type='checkbox']):disabled,
+:root[data-cinta='si'] .adu-campo input.adu-gris,
+:root[data-cinta='si'] .acc select:disabled { background: #F7F9FB; color: #5F6B7A; }
+:root[data-cinta='si'] .adu-ficha { gap: 14px; padding-top: 16px; }
+:root[data-cinta='si'] .adu-fila { flex-wrap: wrap; gap: 12px; }
+:root[data-cinta='si'] .adu-campo { flex: 1 1 auto; gap: 4px; }
+:root[data-cinta='si'] .adu-campo:has(input[type='date']) { min-width: 140px; max-width: 220px; }
+:root[data-cinta='si'] .adu-notas { flex: none; margin-left: 0; }
+:root[data-cinta='si'] .adu-notas input { width: 16px; height: 16px; margin: 8px 0; }
+:root[data-cinta='si'] .adu-combo > input { padding-right: 30px !important; }
+:root[data-cinta='si'] .adu-combo-flecha { right: 4px; top: 4px; width: 24px; height: 24px; border: 0; background: none; }
+:root[data-cinta='si'] .adu-combo-lista { top: 34px; border-color: #C3CDD9; border-radius: 6px; }
+:root[data-cinta='si'] .adu-combo-lista li { height: 28px; line-height: 28px; padding: 0 10px; }
+:root[data-cinta='si'] .adu-casillas { height: auto; gap: 8px 20px; padding-left: 0; }
+:root[data-cinta='si'] .acc .adu-fila label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: #5F6B7A; }
+:root[data-cinta='si'] .adu-check { display: inline-flex; align-items: center; gap: 8px; }
+:root[data-cinta='si'] .acc-copiar { gap: 8px; font-size: 13px; }
+
+/* Las tablas: cabecera clara y filas de 30 px. */
+:root[data-cinta='si'] .adu-lista { flex: none; border: 1px solid #DCE3EB; border-radius: 10px; }
+:root[data-cinta='si'] div.adu-lista { min-height: 180px; max-height: 420px; }
+:root[data-cinta='si'] table.adu-lista { width: 100%; min-height: 0; border-collapse: separate; border-spacing: 0; overflow: clip; }
+:root[data-cinta='si'] .adu-lista thead th { height: 32px; padding: 0 10px; border: 0; border-bottom: 1px solid #DCE3EB; background: #F7F9FB; font-size: 12px; font-weight: 600; color: #5F6B7A; }
+/* La columna Código es estrecha, como en ERP10: lupa y rótulo, pegados. */
+:root[data-cinta='si'] .adu-lista thead th.adu-num { padding: 0 4px; }
+:root[data-cinta='si'] .adu-lista .adu-buscar th { height: 40px; top: 32px; background: #fff; }
+:root[data-cinta='si'] .adu-lupa { margin: 2px 2px 0 0; color: #0B4F7C; }
+:root[data-cinta='si'] .adu-lista td { height: 30px; padding: 5px 10px; border-right: 0; border-bottom: 1px solid #EEF1F4; font-size: 13px; }
+:root[data-cinta='si'] .adu-lista tr:not([data-elegido='si']) td.adu-num { background: none; }
+
+/* Los textos sueltos y lo de alrededor. */
+:root[data-cinta='si'] .acc-cabeza { margin: 0 0 14px; }
+:root[data-cinta='si'] .acc-cuerpo { gap: 14px; padding: 0; }
+:root[data-cinta='si'] .acc-tabla { margin: 0; }
+:root[data-cinta='si'] .acc-tabla th.acc-n { text-align: center; }
+:root[data-cinta='si'] .acc-apartado td:first-child { padding-left: 28px; }
+:root[data-cinta='si'] .adu input { accent-color: #0B4F7C; }
+:root[data-cinta='si'] .acc-empresas { gap: 8px; }
+:root[data-cinta='si'] .acc-lista-empresas { border-color: #DCE3EB; border-radius: 8px; }
+:root[data-cinta='si'] .acc-lista-empresas li { padding: 5px 10px; border-bottom-color: #EEF1F4; }
+:root[data-cinta='si'] .acc-filtros { gap: 12px; padding: 0 0 14px; }
+:root[data-cinta='si'] .acc-filtros label { gap: 4px; }
+:root[data-cinta='si'] .acc-pie { margin: 12px 0 0; font-size: 12px; color: #5F6B7A; }
+@media (max-width: 1100px) {
+  :root[data-cinta='si'] .acc-cuerpo { grid-template-columns: minmax(0, 1fr); }
+  :root[data-cinta='si'] div.adu-lista table { min-width: 860px; }
+  :root[data-cinta='si'] .adu.acc { overflow-x: auto; }
+}

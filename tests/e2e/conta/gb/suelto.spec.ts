@@ -14,7 +14,7 @@ const DIR = 'docs/conta/capturas/gb'
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
 const ALMOHADILLA = '#a=tokendeprueba0000000000&p=b24-s3mr2y.bitrix24.es&t=empresa&id=99001'
 
-test('facturar un trabajo suelto: precio de la tarifa, recibo nuevo y lo ya sumado', async ({ page }) => {
+test('trabajos fuera de la cuota: sin «Facturar un trabajo» y con el enlace a Sumied (TE2)', async ({ page }) => {
   test.setTimeout(60_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
@@ -41,27 +41,12 @@ test('facturar un trabajo suelto: precio de la tarifa, recibo nuevo y lo ya suma
   await expect(caja).toContainText('Ninguno sin cobrar.')
   // La pestaña pide los sueltos de SU empresa.
   expect(pedidos.find((x) => x.paso === 'portal')).toMatchObject({ empresa: Q })
-  await caja.getByRole('button', { name: 'Facturar un trabajo' }).click()
-  const form = pestana.getByRole('form', { name: 'Facturar un trabajo' })
-  await expect(form.locator('input[name="importe"]')).toHaveValue('60,00')
-  await expect(form.locator('[data-prueba="previsto"]')).toContainText('El recibo de diciembre pasa de 496,10 € a 556,10 € (+60,00 €).')
-  await expect(form.getByRole('radio', { name: 'Sumarlo al recibo de diciembre' })).toHaveAttribute('aria-checked', 'true')
-  await expect(form.getByRole('radio', { name: 'Cobrarlo aparte ahora' })).toBeDisabled()
-  await form.locator('input[name="concepto"]').fill('Renta 2025 de la socia')
-  await form.locator('input[name="importe"]').fill('75')
-  await expect(form.locator('[data-prueba="previsto"]')).toContainText('pasa de 496,10 € a 571,10 € (+75,00 €)')
-  await expect(form.locator('[data-prueba="previsto"]')).toContainText('importe cambiado a mano')
+  // TE2 · Ya no se factura desde la pestaña: no hay botón y hay un enlace a la ficha de Sumied, donde está «Trabajo extra».
+  await expect(caja.getByRole('button', { name: 'Facturar un trabajo' })).toHaveCount(0)
+  const enlace = caja.locator('[data-prueba="trabajo-extra-en-sumied"]')
+  await expect(enlace).toContainText('Apuntar un trabajo extra, en Sumied')
+  await expect(enlace).toHaveAttribute('href', /\/ventas\/clientes-y-cuotas\/cliente/)
   await page.evaluate(() => document.fonts.ready)
   await page.screenshot({ path: `${DIR}/suelto-${lado(page)}.png`, fullPage: true })
-  await form.getByRole('button', { name: 'Facturarlo' }).click()
-  const aviso = pestana.locator('[data-prueba="hecho"]')
-  await expect(aviso).toContainText('Trabajo facturado')
-  await expect(aviso).toContainText('Sumado al recibo de diciembre de Cliente Prueba, S.L.: Renta 2025 de la socia, 75,00 €.')
-  await expect(aviso).toContainText('Bitrix24 actualizado: Cuota mensual 571,10 €')
-  await expect(aviso.getByRole('button', { name: 'Deshacer' })).toBeVisible()
-  await expect(caja.locator('[data-prueba="suelto"]')).toContainText('Renta 2025 de la socia')
-  await expect(caja.locator('[data-prueba="suelto"]')).toContainText('En el recibo de diciembre de 2026')
-  expect(pedidos.find((x) => x.paso === 'hacer')).toMatchObject({ paso: 'hacer', t: 'empresa', id: '99001', accion: 'suelto',
-    datos: { empresa: Q, servicio: 'renta', concepto: 'Renta 2025 de la socia', importe: 75 } })
   expect(errores).toEqual([])
 })

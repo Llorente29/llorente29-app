@@ -16,6 +16,8 @@ import { INDICE_AJUSTES } from '@/modules/conta/mapa/vistas'
 import { PRODUCTOS } from '@/modules/conta/esqueleto/productos'
 import { ORDENES } from '@/modules/conta/esqueleto/ordenes'
 import { MODULOS, MENU_PERSONA, botonVisible, cintaVisible, modulosVisibles } from '@/modules/conta/nucleo/mapa'
+import { SECCIONES_BARRA } from '@/modules/conta/barra/mapaBarra'
+import { todosLosBotones } from '@/modules/conta/cinta360/mapaCinta'
 import { PAGINAS_CRM, PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
 import { PAGINAS_DE_CLIENTES } from '@/modules/conta/crm/buscar/modelo'
 import { AREAS_LIBROS } from '@/modules/conta/libros/navegacion'
@@ -27,6 +29,7 @@ const R = CONTA.rutas as Record<string, string>
 /** Las rutas sin camino propio, cada una con su porqué. La clave es el patrón tal como lo monta module.tsx. */
 const EXCEPCIONES: Record<string, string> = {
   // Fichas y detalles: se abren desde la fila de su lista.
+  'despacho/cliente/:empresa': 'paso a la ficha del cliente (crm/clientes/:cliente): desde Hoy › Clientes que necesitan algo de ti',
   'clientes-y-proveedores/proveedor/:supplierId': 'ficha: desde Contactos › Proveedores y desde cada factura recibida',
   'clientes-y-proveedores/proveedor/:supplierId/:apartado': 'apartado de la ficha del proveedor',
   'clientes-y-proveedores/proveedor/:supplierId/como-te-factura': 'apartado de la ficha del proveedor',
@@ -37,7 +40,6 @@ const EXCEPCIONES: Record<string, string> = {
   'impuestos/iva/:ejercicio/:periodo': 'detalle: desde Impuestos',
   'impuestos/trimestre/:ejercicio/:trimestre': 'detalle: desde Impuestos › Trimestre',
   'impuestos/empresa/:empresa/trimestre/:ejercicio/:trimestre': 'detalle: desde Clientes del despacho',
-  'impuestos/anual/:ejercicio/:modelo': 'detalle: desde Impuestos',
   'impuestos/clientes/:empresa': 'detalle: desde Clientes del despacho',
   'documentos/recibidas/:invoiceId': 'ficha: desde Facturas recibidas',
   'documentos/catcher/:loteId': 'detalle: desde Compras › Repartidores',
@@ -53,6 +55,8 @@ const EXCEPCIONES: Record<string, string> = {
   'libros/diario/libro-diario': 'el asiento abierto desde el libro diario',
   'libros/diario/diario-resumido': 'el asiento abierto desde el diario resumido',
   'crm/clientes/:cliente': 'ficha: desde CRM › Clientes',
+  'crm/equipo/persona/:id': 'ficha: desde CRM › Equipo › Organigrama (árbol y lista)',
+  'crm/equipo/empezar': 'acción del organigrama: el botón «Montar el organigrama» de CRM › Equipo › Organigrama (y Ctrl K del CRM)',
   'ventas/facturas/:facturaId': 'ficha de una factura emitida: desde Ventas › Facturas',
   'libros/:area': 'un área de Libros: abre su primer libro; se entra por cada libro (libros/:area/:accion)',
   // Redirecciones de direcciones viejas.
@@ -70,7 +74,6 @@ const EXCEPCIONES: Record<string, string> = {
   libros: 'raíz de Libros: se entra por cada libro (libros/:area/:accion)',
   ventas: 'pantalla vieja de cierres; prefijo de «Cierres del día»',
   asesoria: 'la abre el correo de invitación de la asesoría, también sin sesión',
-  alta: 'alta de empresa, a pantalla completa: Cabecera, Selección de empresa e Inicio',
   'ajustes/sistema-diseno': 'muestra para el equipo; no se monta en producción',
   // Cuenta A (Facturación y Cobros): no se tocan aquí; encargo en docs/conta/navegabilidad.md.
   'ventas/facturas/revisar': 'cuenta A: Emitidas por revisar, sin camino (encargo pendiente)',
@@ -122,6 +125,11 @@ function caminos(): { ruta: string; donde: string }[] {
     if (x.ruta && !x.pruebas) c.push({ ruta: x.ruta, donde: `cinta › ${m.etiqueta} › ${x.etiqueta}` })
   }
   for (const e of MENU_PERSONA) c.push({ ruta: e.ruta, donde: `menú de la persona › ${e.etiqueta}` })
+  // Paso 3 de Sumied (20/12) · La barra clara (sumied_barra) es un menú: sus secciones son botones (barra/mapaBarra.ts).
+  for (const x of SECCIONES_BARRA) if (x.ruta) c.push({ ruta: x.ruta, donde: `barra clara › ${x.nombre}` })
+  // Sumied (21/12) · La cinta verde (sumied_cinta) también es un menú de botones (cinta360/mapaCinta.ts): su Inicio
+  // (Hoy, Resumen, Vencimientos, Bandeja) y su Clientes (Empresas, Ficha 360, Alta, Semáforo) cuentan como entrada.
+  for (const { modulo, boton } of todosLosBotones()) if ((modulo.id === 'inicio' || modulo.id === 'clientes') && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
   for (const p of PAGINAS_CRM) if (p.enMenu !== false) c.push({ ruta: p.ruta, donde: `CRM › ${p.etiqueta}` })
   for (const p of PAGINAS_DE_CLIENTES) c.push({ ruta: p.ruta, donde: `Ctrl K del CRM › ${p.titulo}` })
   for (const o of ORDENES) if ('ruta' in o.a) c.push({ ruta: o.a.ruta, donde: `Ctrl K › ${o.etiqueta}` })
@@ -198,7 +206,7 @@ describe('NAV1 · Ctrl K encuentra lo que solo estaba en la cinta', () => {
   })
 })
 
-/** NAV0 · Las entradas con BOTÓN: barra, cinta, menú de la persona, menú del CRM e índice de Ajustes. Ctrl K, las órdenes y los enlaces no cuentan. */
+/** NAV0 · Las entradas con BOTÓN: barra, barra clara, cinta, menú de la persona, menú del CRM e índice de Ajustes. Ctrl K, las órdenes y los enlaces no cuentan. */
 function entradas(): { ruta: string; donde: string }[] {
   const c: { ruta: string; donde: string }[] = []
   for (const p of PRODUCTOS) {
@@ -210,6 +218,11 @@ function entradas(): { ruta: string; donde: string }[] {
   }
   for (const e of MENU_PERSONA) c.push({ ruta: e.ruta, donde: `menú de la persona › ${e.etiqueta}` })
   for (const p of PAGINAS_CRM_EN_MENU) c.push({ ruta: p.ruta, donde: `CRM › ${p.etiqueta}` })
+  // Paso 3 de Sumied (20/12) · Las secciones de la barra clara son botones (barra/mapaBarra.ts).
+  for (const x of SECCIONES_BARRA) if (x.ruta) c.push({ ruta: x.ruta, donde: `barra clara › ${x.nombre}` })
+  // Sumied (21/12) · La cinta verde (sumied_cinta) también es un menú de botones (cinta360/mapaCinta.ts): su Inicio
+  // (Hoy, Resumen, Vencimientos, Bandeja) y su Clientes (Empresas, Ficha 360, Alta, Semáforo) cuentan como entrada.
+  for (const { modulo, boton } of todosLosBotones()) if ((modulo.id === 'inicio' || modulo.id === 'clientes') && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
   for (const g of INDICE_AJUSTES) for (const e of g.entradas) c.push({ ruta: e.ruta, donde: `Ajustes › ${e.etiqueta}` })
   return c
 }

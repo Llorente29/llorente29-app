@@ -173,7 +173,7 @@ function VistaPrevia(p: { f: FacturaParaEnviar; d: EnvioDelMes; empresa: string;
     leer.then((u) => { if (vivo) setUrl(u) }, () => { if (vivo) setUrl(null) })
     return () => { vivo = false }
   }, [p.f.pdfPath])
-  const c = correoFacturaQbo({ asunto: p.d.ajuste.asunto, cuerpo: p.d.ajuste.cuerpo }, { cliente: p.f.cliente || 'cliente', numero: p.f.numero, mes: p.mes, empresa: p.empresa })
+  const c = correoFacturaQbo({ asunto: p.d.ajuste.asunto, cuerpo: p.d.ajuste.cuerpo }, { cliente: p.f.cliente || 'cliente', numero: p.f.numero, mes: p.mes, empresa: p.empresa, marca: (p.remitente.includes('<') ? p.remitente.replace(/\s*<[^>]*>\s*$/, '').replace(/^"|"$/g, '').replace(/\s+vía Sumied$/, '') : '') || p.empresa })
   return (
     <div className="r23i-previa" role="dialog" aria-label={`Vista previa del correo de la ${p.f.numero}`} data-prueba="vista-previa">
       <div className="r23i-previa-cabeza">
@@ -188,6 +188,7 @@ function VistaPrevia(p: { f: FacturaParaEnviar; d: EnvioDelMes; empresa: string;
         <dt>Adjunto</dt><dd>{nombreAdjunto(p.f.numero)}{url && <> · <a href={url} target="_blank" rel="noopener noreferrer">Abrir el PDF</a></>}</dd>
       </dl>
       <pre className="r23i-cuerpo" data-prueba="previa-cuerpo">{c.texto}</pre>
+      <p className="cx-ayuda" data-prueba="previa-nota-cb4">Al enviarla, el correo añade quién factura, los servicios de la factura y cómo se cobró. La frase de los servicios del mes anterior solo sale si es la factura de una cuota mensual.</p>
       {url === undefined && <p role="status">Abriendo el PDF guardado…</p>}
       {url === null && <p className="r23i-aviso" data-tono="duda">No se ha podido abrir el PDF guardado de la {p.f.numero}.</p>}
       {url && <iframe className="r23i-pdf" src={url} title={`PDF de la ${p.f.numero}`} />}

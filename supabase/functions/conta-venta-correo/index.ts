@@ -40,12 +40,13 @@ Deno.serve(async (req) => {
   const { data: u } = await sb.auth.getUser();
   if (!u?.user) return json({ error: "no autenticado" }, 401);
 
-  let id = "", para: string | null = null, quien: string | null = null;
+  let id = "", para: string | null = null, quien: string | null = null, mensaje: string | null = null;
   try {
-    const b = await req.json() as { factura?: unknown; para?: unknown; quien?: unknown };
+    const b = await req.json() as { factura?: unknown; para?: unknown; quien?: unknown; mensaje?: unknown };
     id = typeof b.factura === "string" ? b.factura : "";
     para = correoValido(b.para);
     quien = typeof b.quien === "string" ? b.quien.slice(0, 120) : null;
+    mensaje = typeof b.mensaje === "string" && b.mensaje.trim() ? b.mensaje.slice(0, 2000) : null;
   } catch { /* vacío */ }
   if (!/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "falta la factura" }, 400);
   if (!para) return json({ enviado: false, texto: "No se ha mandado: ese correo no vale." }, 400);
@@ -63,7 +64,7 @@ Deno.serve(async (req) => {
   // el mismo que usa el envío solo al emitir una factura de un recibo.
   const r = await enviarFacturaVenta(srv, f, para, quien, {
     resendKey: Deno.env.get("RESEND_API_KEY"), buzonDePruebas: Deno.env.get("CORREO_BUZON_PRUEBAS"), abiertos: Deno.env.get("CORREO_MARCA_ABIERTOS"),
-  });
+  }, { mensaje });
   if (!r.enviado && r.texto === "No se ha mandado: el servicio de correo no está configurado.") return json(r, 500);
   return json(r);
 });

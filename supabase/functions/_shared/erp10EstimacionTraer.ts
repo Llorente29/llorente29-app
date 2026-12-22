@@ -46,6 +46,13 @@ export interface RecibidaCorta {
   total: number | null
   pagada: string | null
   importe_pagado: number | null
+  /** ALT8 · El TipoFactura de ERP10 (1 normal, 3, 5 intracomunitaria, 7 inversión del sujeto pasivo…): Sumied lo guarda tal cual. */
+  tipo_factura?: number | null
+  /** REQ3 · La marca RecargoEquivalencia de ERP10 (compra de un minorista en recargo): su I.V.A. y su recargo no se deducen (303). */
+  recargo_eq?: boolean
+  /** REQ3 · Lo que ERP10 lleva al gasto (ImporteGasto1..5), solo si no es la base: el 130 cuenta eso, como ERP10 (p. ej. base + I.V.A. +
+   *  recargo de una compra en recargo). null o ausente = la base. */
+  gasto?: number | null
 }
 
 export interface OtroCorto {
@@ -62,6 +69,7 @@ const cero = (x: unknown) => num(x) ?? 0
 const txt = (x: unknown) => (typeof x === 'string' ? x.trim() : x == null ? '' : String(x).trim())
 /** Dos decimales, sin el ruido del double de ERP10 (0.1 + 0.2). */
 const e2 = (n: number) => Math.round(n * 100) / 100
+const c100 = (n: number) => Math.round(n * 100)
 const ent = (x: unknown) => { const n = num(x); return n != null && Number.isInteger(n) ? n : null }
 
 /** 20261004 → «2026-10-04»; 0, vacío o una fecha que no existe → null. */
@@ -82,7 +90,7 @@ export function grupoSumied(x: unknown): string | null {
 }
 
 /** La clave de ERP10 de un documento, o por qué no la tiene. */
-function clave(f: Fila): { ejercicio: number; actividad: number; numero: number } | string {
+export function clave(f: Fila): { ejercicio: number; actividad: number; numero: number } | string {
   const ejercicio = ent(f.Ejercicio), actividad = ent(f.Actividad), numero = ent(f.Numero)
   if (ejercicio == null || ejercicio < 2000 || ejercicio > 2100) return 'sin ejercicio'
   if (actividad == null || actividad < 0) return 'sin actividad'
@@ -101,6 +109,68 @@ export function gruposRepartidos(xs: readonly { g: string | null; imp: number }[
   return out.length > 1 ? out : undefined
 }
 
+/**
+ * ALT4 · Claves ejercicio/actividad/número REPETIDAS en lo leído. ERP10 pagina con $orderby=Numero (no único entre actividades y
+ * ejercicios): una página puede repetir una fila y saltarse otra con el recuento cuadrado. Si sale una repetida, falta otra: no se manda nada.
+ */
+export function clavesRepetidas(filas: readonly Fila[]): number {
+  const vistas = new Set<string>()
+  let rep = 0
+  for (const f of filas) {
+    const k = clave(f)
+    if (typeof k === 'string') continue
+    const id = `${k.ejercicio}/${k.actividad}/${k.numero}`
+    if (vistas.has(id)) rep++; else vistas.add(id)
+  }
+  return rep
+}
+export const TEXTO_REPETIDAS = 'ERP10 ha dado filas repetidas al paginar (así que puede faltar alguna): no se ha traído nada. Vuelve a intentarlo.'
+
+/**
+ * REQ3 · Lo que ERP10 lleva al gasto de una recibida: la suma de sus ImporteGasto1..5, si no es la suma de sus bases (medido el 21/12: en
+ * las corrientes es la base; en compras de un minorista en recargo y de actividades sin derecho a deducir, base + I.V.A. + recargo). Si es
+ * la base, o no lleva ninguno, null (el 130 cuenta la base, como siempre).
+ */
+export function gastoErp10(tramos: readonly { base: number }[], grupos: readonly { imp: number }[]): number | null {
+  const g = Math.round(grupos.reduce((s, x) => s + x.imp, 0) * 100)
+  const b = Math.round(tramos.reduce((s, t) => s + t.base, 0) * 100)
+  return g === 0 || g === b ? null : g / 100
+}
+
+/** Los grupos de gastos de ERP10 que no van al 130: I.V.A. soportado, y los que cada empresa numera desde el 29 (suplidos, bien de inversión). */
+const NO_COMPUTA_GASTO = new Set(['19', '29', '30'])
+
+/** Lo que el total de una factura de ERP10 puede bailar por el redondeo de sus cuotas (medido: hasta 3 céntimos). */
+const REDONDEO_TOTAL = 5
+
+/**
+ * LOTE22 · El SUPLIDO de una factura de ERP10, en céntimos: ERP10 lo apunta como un grupo más, así que sus grupos suman la base MÁS el suplido.
+ * Manda lo que dicen los grupos, y solo vale si el total lo confirma (lo que le sobra: total − bases − cuotas − recargos + retención, salvo el
+ * céntimo de redondeo). null = no se sabe: los grupos van sin importe, con el signo cambiado, o descuadrados. Lo usan el alta y el cuadre.
+ */
+export function suplidoDeErp10(baseCent: number, gruposCent: number, restoCent: number): number | null {
+  if (gruposCent === 0) return null
+  const s = gruposCent - baseCent
+  return Math.abs(s - restoCent) <= REDONDEO_TOTAL ? s : null
+}
+
+/**
+ * LOTE22 · Una recibida con un SUPLIDO (medido en el 388, n.º 122 de 2025: grupo 29 «SUPLIDOS», no deducible). Se quita ese grupo del reparto,
+ * como el suplido de las emitidas (IMP4): lo demás suma la base. Lo que va al gasto (REQ3) no lo cuenta si su grupo no computa; si computa,
+ * sí. Si no es ese caso, los grupos tal cual. Importes en céntimos.
+ */
+export function sinSuplidoRecibida<G extends { g: string | null; imp: number }>(grupos: readonly G[], baseCent: number, restoCent: number): { grupos: G[]; fueraDelGasto: number } {
+  const igual = { grupos: [...grupos], fueraDelGasto: 0 }
+  const s = suplidoDeErp10(baseCent, grupos.reduce((n, x) => n + c100(x.imp), 0), restoCent)
+  if (!s || grupos.filter((x) => x.imp !== 0).length < 2) return igual
+  // Si dos grupos llevan justo ese importe, el que no computa; si no, el último.
+  const noComputa = (x: G) => NO_COMPUTA_GASTO.has(x.g ?? '')
+  const suyos = grupos.flatMap((x, i) => (c100(x.imp) === s ? [i] : []))
+  const quita = suyos.filter((i) => noComputa(grupos[i])).at(-1) ?? suyos.at(-1)
+  if (quita === undefined) return igual
+  return { grupos: grupos.filter((_, j) => j !== quita), fueraDelGasto: noComputa(grupos[quita]) ? s : 0 }
+}
+
 /** Una recibida de ERP10 en la forma corta, con sus avisos; si va repartida en varios grupos, con todos ellos. */
 export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: string | null } {
   const k = clave(f)
@@ -110,12 +180,16 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
     .filter((t) => t.base !== 0 || t.cuota !== 0)
   const recargo = e2([1, 2, 3, 4].reduce((s, i) => s + cero(f[`CuotaRecargo${i}`]), 0))
   const cuotaRet = e2(cero(f.CuotaRetencion))
-  const retencion = cuotaRet !== 0 ? { base: e2(cero(f.BaseRetencion)), pct: e2(cero(f.PorcentajeRetencion)), cuota: cuotaRet } : null
+  // ALT8 · También la que ERP10 lleva con su % y sin cuota (la 176 del 78: 15 % y 0 €): Sumied la guarda igual, con su tipo y 0 €.
+  const pctRet = e2(cero(f.PorcentajeRetencion)), baseRet = e2(cero(f.BaseRetencion))
+  const retencion = cuotaRet !== 0 || pctRet !== 0 || baseRet !== 0 ? { base: baseRet, pct: pctRet, cuota: cuotaRet } : null
   // Los grupos: el principal (GrupoGastos con ImporteGasto1) y hasta cuatro más.
-  const grupos = [
+  const todos = [
     { g: grupoSumied(f.GrupoGastos), imp: cero(f.ImporteGasto1) },
     ...[2, 3, 4, 5].map((i) => ({ g: grupoSumied(f[`GrupoGastos${i}`]), imp: cero(f[`ImporteGasto${i}`]) })),
   ].filter((x) => x.g)
+  const { grupos, fueraDelGasto } = sinSuplidoRecibida(todos, c100(tramos.reduce((s, t) => s + t.base, 0)),
+    c100(cero(f.Total)) - c100(tramos.reduce((s, t) => s + t.base + t.cuota, 0)) - c100(recargo) + c100(cuotaRet))
   const conImporte = grupos.filter((x) => x.imp !== 0)
   const repartida = gruposRepartidos(grupos)
   const grupo = conImporte[0]?.g ?? grupos[0]?.g ?? null
@@ -125,6 +199,9 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
       ...k, fecha: fechaIso(f.Fecha), proveedor: txt(f.NombreProveedor).slice(0, 120), nif: txt(f.CifProveedor), factura: txt(f.NumeroFactura),
       grupo, ...(repartida ? { grupos: repartida } : {}), tramos, recargo, retencion, total: num(f.Total) == null ? null : e2(cero(f.Total)), pagada,
       importe_pagado: pagada && num(f.ImporteCobrado) ? e2(cero(f.ImporteCobrado)) : null,
+      tipo_factura: ent(f.TipoFactura),
+      recargo_eq: f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1',
+      gasto: gastoErp10(tramos, fueraDelGasto !== 0 ? grupos : todos),
     },
     aviso: null,
   }
@@ -200,7 +277,7 @@ export function rutaDelEjercicio(ruta: string, ejercicio: number, conFiltro: boo
 // GET /api/actividades → RespuestaPaginada[Actividad]: Codigo (el número que llevan las facturas en «Actividad»),
 // NombreFiscal (40), Epigrafe (6), FechaInicio, FechaFin, TipoActividad… (Swagger, 13/12). En Sumied, company_activity
 // guarda el epígrafe como «<sección>_<epígrafe>» (1 empresarial, 2 profesional: «2_799», «1_722»). Se atan por epígrafe y
-// solo con las actividades VIVAS de Sumied (una dada de baja no recibe nada). Una actividad de ERP10 que no se puede atar
+// solo con las actividades VIVAS de Sumied (una dada de baja no recibe nada por epígrafe; con su número de ERP10, sí). Una actividad de ERP10 que no se puede atar
 // (ninguna o más de una de Sumied con su epígrafe, o la de Sumied ya atada a otro número) NO se ata: lo suyo no se trae y
 // se dice por qué. Nada va a la principal por defecto.
 
@@ -223,7 +300,7 @@ export function mismoEpigrafe(erp10: string, s: string | null | undefined): bool
   return e === epigrafe || (!!seccion && e === seccion + epigrafe)
 }
 
-/** Ata cada actividad de ERP10 a una de Sumied. Primero, la que ya tiene ese número; si no, la única viva con su epígrafe. */
+/** Ata cada actividad de ERP10 a una de Sumied. Primero, la que ya tiene ese número (viva o de baja); si no, la única viva con su epígrafe. */
 export function atarActividades(erp10: readonly Fila[], sumied: readonly ActividadSumied[]): ActividadAtada[] {
   const usadas = new Map<string, number>()
   const fuera: ActividadAtada[] = []
@@ -233,7 +310,10 @@ export function atarActividades(erp10: readonly Fila[], sumied: readonly Activid
     .sort((a, b) => a.numero - b.numero)
   for (const a of lista) {
     const nombreS = (x: ActividadSumied) => `${epigrafeSumied(x.iae).epigrafe} ${x.descripcion}`.trim()
-    const ya = vivas.find((x) => x.numeroErp10 === a.numero)
+    // 20/12 · Con su número de ERP10, aunque esté de baja: es ESA actividad, y lo de cuando estuvo de alta es suyo (la base ya lo
+    // admite desde IMP4). Sin esto, el alta de un autónomo con actividades de baja en el año dejaba fuera sus documentos (el 462, el 841).
+    // Si dos tienen el número (una viva atada por epígrafe y la de baja que ya lo tenía), manda la viva.
+    const ya = vivas.find((x) => x.numeroErp10 === a.numero) ?? sumied.find((x) => x.numeroErp10 === a.numero)
     if (ya) { usadas.set(ya.id, a.numero); fuera.push({ ...a, actividad_id: ya.id, sumied: nombreS(ya), porque: null }); continue }
     const cand = vivas.filter((x) => mismoEpigrafe(a.epigrafe, x.iae))
     let porque: string | null = null

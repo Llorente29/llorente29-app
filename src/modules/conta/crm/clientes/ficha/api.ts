@@ -15,6 +15,9 @@ import {
   type FilaActividad, type FilaDuplicado, type FilaEstado360, type FilaFuente, type FilaNota, type FilaParty, type FilaRegistro, type FilaTarea,
 } from '@/modules/conta/crm/clientes/ficha/modelo'
 import type { NuevaTarea } from '@/modules/conta/crm/tareas/modelo'
+import type { RespuestaAvisos } from '@/modules/conta/crm/clientes/ficha/avisos/modeloAvisos'
+import type { FilaVence } from '@/modules/conta/crm/clientes/ficha/modeloObligaciones'
+import type { FilaPospuesto } from '@/modules/conta/crm/clientes/ficha/v4/modeloAtencion'
 
 /** Cuántos momentos de la línea de tiempo se traen de una vez (la pantalla dice cuántos hay en total). */
 export const MOMENTOS = 200
@@ -40,8 +43,51 @@ function hecho<T>(r: { data: unknown; error: { message: string; code?: string; d
   return r.data as T
 }
 
-export async function leerFicha360(cuenta: string, partyId: string): Promise<DatosFicha360> {
-  const [p, e, f, d, n, tc] = await Promise.all([
+const SEL_REGISTRO = 'id, externo_id, externo_url, titulo, importe, paso_desde, creado_at, archivado_at, embudo:embudo_id(nombre), paso:paso_id(nombre, orden, cierre), objeto:objeto_id(clave)'
+
+/** Ficha v4 · Lo de la primera pantalla, en UN solo viaje: cabecera, notas, tareas y sus fichas propias. */
+export interface BaseFicha360 {
+  party: FilaParty | null; estado: FilaEstado360 | null; fuentes: FilaFuente[]; duplicados: FilaDuplicado[]; notas: FilaNota[]
+  tareasDelCliente: FilaTarea[]; registrosPropios: FilaRegistro[]
+  /** Ficha v4 · PR 2: lo que trae además conta_crm_ficha_primera en el mismo viaje (sin ella, no viene y se lee aparte). */
+  extra?: { avisos: RespuestaAvisos; vencimientos: FilaVence[]; pospuestos: FilaPospuesto[] }
+}
+/** Lo que llega después: los nombres de sus relaciones, sus fichas copiadas del CRM externo y su actividad. */
+export interface RestoFicha360 { nombres: Map<string, string>; registros: FilaRegistro[]; actividad: FilaActividad[]; actividadTotal: number; tareas: FilaTarea[] }
+
+interface RespuestaBase {
+  party: FilaParty | null; estado?: FilaEstado360 | null; fuentes?: FilaFuente[]; duplicados?: FilaDuplicado[]; notas?: FilaNota[]
+  tareas?: FilaTarea[]; registros?: FilaRegistro[]; avisos?: RespuestaAvisos; vencimientos?: FilaVence[]; pospuestos?: FilaPospuesto[]
+}
+
+/** Sin la función en la base (la tanda aún no aplicada), PostgREST dice PGRST202 y Postgres 42883: se lee como en el PR 1. */
+const faltaFuncion = (e: unknown) => /PGRST202|42883|Could not find the function/i.test(e instanceof Error ? e.message : String(e))
+
+/**
+ * Ficha v4 · PR 2 · La primera pantalla en UN viaje: conta_crm_ficha_primera (migración 20261219T1500, sin JIT)
+ * trae lo de las siete lecturas de antes, los avisos de FD9, los vencimientos de Obligaciones y lo pospuesto. Sin ella, las
+ * siete lecturas. Regla 40: conta_crm_ficha_primera(uuid, uuid, integer), comprobada en pg_proc de la base local el 19/12.
+ */
+export async function leerFichaBase(cuenta: string, partyId: string): Promise<BaseFicha360> {
+  try {
+    const r = await rpc<RespuestaBase>('conta_crm_ficha_primera', { p_cuenta: cuenta, p_party: partyId, p_dias: DIAS_FICHA })
+    if (!r?.party) return { party: null, estado: null, fuentes: [], duplicados: [], notas: [], tareasDelCliente: [], registrosPropios: [] }
+    return {
+      party: r.party, estado: r.estado ?? null, fuentes: r.fuentes ?? [], duplicados: r.duplicados ?? [], notas: r.notas ?? [],
+      tareasDelCliente: r.tareas ?? [], registrosPropios: r.registros ?? [],
+      extra: r.avisos ? { avisos: r.avisos, vencimientos: r.vencimientos ?? [], pospuestos: r.pospuestos ?? [] } : undefined,
+    }
+  } catch (e) {
+    if (!faltaFuncion(e)) throw e
+    return leerFichaBaseSiete(cuenta, partyId)
+  }
+}
+
+/** Los días de vencimientos que trae la base (los de «Plazo» de la cabecera y de la regla (a)). */
+export const DIAS_FICHA = 90
+
+async function leerFichaBaseSiete(cuenta: string, partyId: string): Promise<BaseFicha360> {
+  const [p, e, f, d, n, tc, rp] = await Promise.all([
     tabla('party').select('id, name, tax_id, archived_at, created_at, source').eq('account_id', cuenta).eq('id', partyId).maybeSingle(),
     tabla('conta_crm_cliente_estado').select('party_id, estado, estimado, revisar, porque, cobro_al_mes, solo_renta, solo_renta_porque, fuentes, calculado_at')
       .eq('account_id', cuenta).eq('party_id', partyId).maybeSingle(),
@@ -51,44 +97,43 @@ export async function leerFicha360(cuenta: string, partyId: string): Promise<Dat
       .eq('account_id', cuenta).eq('estado', 'abierta').is('ya_no_at', null).or(`a_party.eq.${partyId},b_party.eq.${partyId}`).limit(200),
     tabla('conta_crm_cliente_nota').select('id, tipo, texto, fijada, autor_id, creado_at, editado_at')
       .eq('account_id', cuenta).eq('party_id', partyId).is('borrado_at', null).order('creado_at', { ascending: false }).limit(MOMENTOS),
-    tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at, responsable_id')
+    tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at, responsable_id, pausa_suspension_id, esperando_motivo')
       .eq('account_id', cuenta).eq('party_id', partyId).is('archivado_at', null).order('creado_at', { ascending: false }).limit(500),
+    tabla('conta_crm_registro').select(SEL_REGISTRO).eq('account_id', cuenta).eq('party_id', partyId).limit(500),
   ])
-  const party = hecho<FilaParty | null>(p, 'el cliente')
-  const estado = hecho<FilaEstado360 | null>(e, 'su estado')
-  const fuentes = hecho<FilaFuente[]>(f, 'sus fichas en el CRM') ?? []
-  const duplicados = hecho<FilaDuplicado[]>(d, 'sus relaciones') ?? []
-  const notas = hecho<FilaNota[]>(n, 'sus notas') ?? []
-  const tareasDelCliente = hecho<FilaTarea[]>(tc, 'sus tareas') ?? []
+  return {
+    party: hecho<FilaParty | null>(p, 'el cliente'), estado: hecho<FilaEstado360 | null>(e, 'su estado'),
+    fuentes: hecho<FilaFuente[]>(f, 'sus fichas en el CRM') ?? [], duplicados: hecho<FilaDuplicado[]>(d, 'sus relaciones') ?? [],
+    notas: hecho<FilaNota[]>(n, 'sus notas') ?? [], tareasDelCliente: hecho<FilaTarea[]>(tc, 'sus tareas') ?? [],
+    registrosPropios: hecho<FilaRegistro[]>(rp, 'sus fichas en los embudos') ?? [],
+  }
+}
 
+export async function leerFichaResto(cuenta: string, partyId: string, b: BaseFicha360): Promise<RestoFicha360> {
+  const { fuentes, duplicados } = b
   // Los nombres de las otras fichas de cliente con las que se relaciona.
   const otras = [...new Set(duplicados.flatMap((x) => [x.a_party, x.b_party]).filter((x): x is string => !!x && x !== partyId))]
   const nombres = new Map<string, string>()
-  if (otras.length) {
-    const r = await tabla('party').select('id, name').eq('account_id', cuenta).in('id', otras)
-    for (const x of hecho<{ id: string; name: string | null }[]>(r, 'los nombres de sus relaciones') ?? []) nombres.set(x.id, x.name?.trim() || 'Sin nombre')
-  }
-
-  // Sus fichas en embudos: las copiadas del CRM externo (por su «tipo:id») y las de Sumied con su party_id.
+  // Sus fichas en embudos: las copiadas del CRM externo (por su «tipo:id») y las de Sumied con su party_id (ya en la base).
   const claves = fuentes.map(claveDeRegistro)
-  const SEL = 'id, externo_id, externo_url, titulo, importe, paso_desde, creado_at, archivado_at, embudo:embudo_id(nombre), paso:paso_id(nombre, orden, cierre)'
-  const lecturas = [
-    tabla('conta_crm_registro').select(SEL).eq('account_id', cuenta).eq('party_id', partyId).limit(500),
-    ...trozos(claves, TROZO).map((t) => tabla('conta_crm_registro').select(SEL).eq('account_id', cuenta).in('externo_id', t).limit(TROZO)),
-  ]
-  const registros = new Map<string, FilaRegistro>()
-  for (const r of await Promise.all(lecturas)) for (const x of hecho<FilaRegistro[]>(r, 'sus fichas en los embudos') ?? []) registros.set(x.id, x)
+  const [rn, ...externas] = await Promise.all([
+    otras.length ? tabla('party').select('id, name').eq('account_id', cuenta).in('id', otras) : Promise.resolve(null),
+    ...trozos(claves, TROZO).map((t) => tabla('conta_crm_registro').select(SEL_REGISTRO).eq('account_id', cuenta).in('externo_id', t).limit(TROZO)),
+  ])
+  if (rn) for (const x of hecho<{ id: string; name: string | null }[]>(rn, 'los nombres de sus relaciones') ?? []) nombres.set(x.id, x.name?.trim() || 'Sin nombre')
+  const registros = new Map<string, FilaRegistro>(b.registrosPropios.map((x) => [x.id, x]))
+  for (const r of externas) for (const x of hecho<FilaRegistro[]>(r, 'sus fichas en los embudos') ?? []) registros.set(x.id, x)
   const ids = [...registros.keys()]
 
   let actividad: FilaActividad[] = []
   let actividadTotal = 0
-  let tareas: FilaTarea[] = [...tareasDelCliente]
+  let tareas: FilaTarea[] = [...b.tareasDelCliente]
   if (ids.length) {
     const partes = trozos(ids, TROZO)
     const [acts, tars] = await Promise.all([
       Promise.all(partes.map((t) => tabla('conta_crm_actividad').select('id, registro_id, tipo, origen, datos, at', { count: 'exact' })
         .eq('account_id', cuenta).in('registro_id', t).order('at', { ascending: false }).limit(MOMENTOS))),
-      Promise.all(partes.map((t) => tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at, responsable_id')
+      Promise.all(partes.map((t) => tabla('conta_crm_tarea').select('id, registro_id, titulo, vence_at, estado, hecha_at, responsable_id, pausa_suspension_id, esperando_motivo')
         .eq('account_id', cuenta).in('registro_id', t).is('archivado_at', null).order('creado_at', { ascending: false }).limit(500))),
     ])
     for (const r of acts) {
@@ -100,7 +145,22 @@ export async function leerFicha360(cuenta: string, partyId: string): Promise<Dat
   }
   // Una tarea creada desde la ficha y colgada además de una ficha de embudo sale una sola vez.
   tareas = [...new Map(tareas.map((t) => [t.id, t])).values()].slice(0, 500)
-  return { party, estado, fuentes, duplicados, nombres, registros: [...registros.values()], actividad, actividadTotal, tareas, notas }
+  return { nombres, registros: [...registros.values()], actividad, actividadTotal, tareas }
+}
+
+/** La ficha entera con lo que haya llegado: sin el resto, sus fichas propias, sus notas y sus tareas, sin actividad de embudos. */
+export function unirFicha(b: BaseFicha360, r: RestoFicha360 | null): DatosFicha360 {
+  return {
+    party: b.party, estado: b.estado, fuentes: b.fuentes, duplicados: b.duplicados, notas: b.notas,
+    nombres: r?.nombres ?? new Map(), registros: r?.registros ?? b.registrosPropios, actividad: r?.actividad ?? [],
+    actividadTotal: r?.actividadTotal ?? 0, tareas: r?.tareas ?? b.tareasDelCliente,
+  }
+}
+
+/** La ficha entera de una vez (la usan el panel del buscador y lo que no necesita pintar antes). */
+export async function leerFicha360(cuenta: string, partyId: string): Promise<DatosFicha360> {
+  const b = await leerFichaBase(cuenta, partyId)
+  return unirFicha(b, await leerFichaResto(cuenta, partyId, b))
 }
 
 // ── Escribir desde la ficha (CRM24) ──────────────────────────────────────────
@@ -135,7 +195,7 @@ export const darDeAltaDesdeBitrix = (cuenta: string, tipo: 'company' | 'contact'
 import type { DatosCobros, FilaLineaCobro, FilaSuscripcion } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 
 export async function leerCobrosCliente(cuenta: string, partyId: string): Promise<DatosCobros> {
-  const l = await tabla('conta_linea').select('servicio_id, suscripcion_gc_id, baja_el').eq('account_id', cuenta).eq('party_id', partyId).limit(500)
+  const l = await tabla('conta_linea').select('servicio_id, suscripcion_gc_id, baja_el, employee_id, empleado_nombre').eq('account_id', cuenta).eq('party_id', partyId).limit(500)
   const lineas = hecho<FilaLineaCobro[]>(l, 'sus servicios') ?? []
   const gcs = [...new Set(lineas.map((x) => x.suscripcion_gc_id).filter((x): x is string => !!x))]
   const sids = [...new Set(lineas.map((x) => x.servicio_id).filter((x): x is string => !!x))]

@@ -25,7 +25,7 @@ import { ASUNTO_BORRADOR, CUERPO_BORRADOR, correoFacturaQbo, marcaQueNoVale } fr
 
 const FIRMA_VACIA: FirmaEmpresa = { activa: false, nombre: '', empresa: '', lema: '', direccion: '', telefonos: '', correo: '', aviso: '', logoTipo: null, logoB64: null, cambiadoAt: null, cambiadoPor: null }
 
-const EJEMPLO = { cliente: 'Cliente de Ejemplo, S.L.', numero: '2026/1/2750', mes: '2026-11', empresa: 'Tu empresa' }
+const EJEMPLO = { cliente: 'Cliente de Ejemplo, S.L.', numero: '2026/1/2750', mes: '2026-11', empresa: 'Tu empresa', emisor: 'Tu empresa, S.L. (B00000000)', marca: 'QBO · Tu nombre', servicios: 'Gestoría mensual', cobro: 'Esta factura corresponde al cargo de 59,00 € que se hizo el 3 de noviembre de 2026 por domiciliación bancaria: no tiene que pagar nada más.' }
 
 export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; movil: boolean; nombre: string | null }) {
   const gestoria = useGestoria()
@@ -132,7 +132,7 @@ export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; 
         </p>
 
         <h3 style={{ margin: '18px 0 6px', fontSize: 16 }}>El correo que recibe el cliente</h3>
-        <p className="cx-ayuda" style={{ margin: '0 0 8px' }}>Puedes usar {'{cliente}'}, {'{numero}'}, {'{mes}'} y {'{empresa}'}: se cambian por los de cada factura.</p>
+        <p className="cx-ayuda" style={{ margin: '0 0 8px' }}>Puedes usar {'{cliente}'}, {'{numero}'}, {'{mes}'}, {'{empresa}'}, {'{emisor}'} (quién factura, con su NIF), {'{marca}'} (el nombre del remitente, el que reconoce el cliente), {'{servicios}'} y {'{cobro}'} (cómo se le cobró): se cambian por los de cada factura. Si una factura no tiene servicios o cobro, ese párrafo no sale.</p>
         <div style={{ display: 'grid', gridTemplateColumns: movil ? '1fr' : '1fr 1fr', gap: 16 }}>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <div className="cx-campo"><label htmlFor="r23i-asunto">Asunto</label>
@@ -143,7 +143,7 @@ export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; 
               <input id="r23i-remitente" className="cx-input" type="email" value={remitente} onChange={(e) => setRemitente(e.target.value)} disabled={ocupado} placeholder="facturas@tudominio.es" /></div>}
             <div className="cx-campo"><label htmlFor="r23i-responder">{a?.via === 'resend' ? 'Las respuestas van a (vacío: el correo de la empresa)' : 'Las respuestas van a (vacío: la misma dirección desde la que salen)'}</label>
               <input id="r23i-responder" className="cx-input" type="email" value={responder} onChange={(e) => setResponder(e.target.value)} disabled={ocupado} /></div>
-            {mala !== null && <p className="cx-ayuda cxt-ambar" role="note">«{'{'}{mala}{'}'}» no se puede rellenar: usa {'{cliente}'}, {'{numero}'}, {'{mes}'} o {'{empresa}'}.</p>}
+            {mala !== null && <p className="cx-ayuda cxt-ambar" role="note">«{'{'}{mala}{'}'}» no se puede rellenar: usa {'{cliente}'}, {'{numero}'}, {'{mes}'}, {'{empresa}'}, {'{emisor}'}, {'{marca}'}, {'{servicios}'} o {'{cobro}'}.</p>}
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
               <button type="button" className="cx-boton" disabled={ocupado || mala !== null} onClick={() => { void guardar() }}>Guardar el texto</button>
               <button type="button" className="cx-boton-sec" disabled={ocupado} onClick={() => { setAsunto(ASUNTO_BORRADOR); setCuerpo(CUERPO_BORRADOR) }}>Volver al texto de Sumied</button>

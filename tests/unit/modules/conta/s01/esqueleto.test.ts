@@ -38,6 +38,10 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     puerta: 'inicio.documentos',
     // V02d · Qué esperas cada mes: una página de Documentos.
     queEsperas: 'inicio.documentos',
+    // Paso 3 de Sumied · La Bandeja única es de la barra clara (barra/mapaBarra.ts), no de la barra de productos.
+    bandeja: null,
+    // Sumied (21/12) · El resumen de la cinta, bajo Inicio (su botón está en la cinta, cinta360/mapaCinta.ts).
+    resumenCinta: 'inicio',
     // S02: las páginas de Ajustes son las de su índice (ajustes/impuestos es «Tus impuestos»).
     empresa: 'ajustes.empresa', empresaApartado: 'ajustes.empresa', ajustesEntrada: 'ajustes.impuestos', alta: 'ajustes',
     muestraPiezas: 'ajustes.empresa', sistemaDiseno: 'ajustes.empresa',
@@ -73,6 +77,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     impuestoTrimestre: 'impuestos.trimestre', impuestoTrimestreEmpresa: 'impuestos.trimestre',
     // S02 · Los modelos del año (390, 190, 180, 347, 349): se llega desde el calendario.
     impuestoAnual: 'impuestos.calendario',
+    // 349a1 · Operaciones con la UE (349): se llega desde el trimestre y el calendario.
+    impuestoUe349: 'impuestos.calendario',
     // P01 · El trimestre de un cliente. S02: la cartera del asesor es su apartado, «Clientes del despacho».
     impuestosCliente: 'despacho',
     // La página de aceptar una invitación a la asesoría no es de ningún producto (va sin marco).
@@ -96,12 +102,13 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     repartidores: 'compras.liquidaciones', pagos: 'compras.pagos', remesasPagos: 'compras.pagos', remesaPagos: 'compras.pagos',
     // PC01 · Entrega 3: Ventas › Cobros (la lista, con sus remesas, y la ficha de una remesa de recibos).
     cobros: 'facturacion.cobros', remesaCobros: 'facturacion.cobros', // G04 · «Clientes y cuotas», apartado propio: Clientes (con la ficha) y Tarifa y paquetes.
-    clientesCuotas: 'clientesCuotas.clientesGestoria', inicioGestoria: 'clientesCuotas.inicioGestoria', tarifasGestoria: 'clientesCuotas.tarifasGestoria', clienteGestoria: 'clientesCuotas.clientesGestoria', cobroGestoria: 'clientesCuotas.clientesGestoria', facturasCuotas: 'clientesCuotas.facturasCuotas',
+    clientesCuotas: 'clientesCuotas.clientesGestoria', inicioGestoria: 'clientesCuotas.inicioGestoria', tarifasGestoria: 'clientesCuotas.tarifasGestoria', clienteGestoria: 'clientesCuotas.clientesGestoria', cobroGestoria: 'clientesCuotas.clientesGestoria', facturasCuotas: 'clientesCuotas.facturasCuotas', bandejaGc: 'clientesCuotas.bandejaGc', cuotasDelMes: 'clientesCuotas.cuotasDelMes',
     // R21 · «Facturar el mes», en Clientes y cuotas.
     facturarMes: 'clientesCuotas.facturarMes',
     recibosCobros: 'clientesCuotas.recibosCobros',
     importarEmpresa: 'despacho',
     despachoEmpresas: 'despacho', // E7a · Despacho › Empresas (08/12)
+    fichaCliente: null, // Sumied (21/12) · Paso a la ficha del cliente (la del CRM): cinta › Clientes › Ficha 360 y Hoy
     eliminarEmpresa: 'despacho',
     // E5b · Definiciones › Parámetros.
     parametros: 'contabilidad.definiciones',
@@ -117,7 +124,13 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     estExpedidas: 'contabilidad.estimacion', estRecibidas: 'contabilidad.estimacion', estOtrosIngresos: 'contabilidad.estimacion', estOtrosGastos: 'contabilidad.estimacion', estBanco: 'contabilidad.estimacion',
     estLibroIngresos: 'contabilidad.estimacion', estLibroGastos: 'contabilidad.estimacion', estGruposIngresos: 'contabilidad.estimacion', estGruposGastos: 'contabilidad.estimacion',
     // M130 · El modelo 130 del autónomo: en el menú de antes, con sus libros (en el núcleo, Obligaciones › Modelos).
-    estModelo130: 'contabilidad.estimacion', estInmovilizado: 'contabilidad.estimacion', estLibroBienes: 'contabilidad.estimacion',
+    estModelo130: 'contabilidad.estimacion', estInmovilizado: 'contabilidad.estimacion', estTrabajadores: 'contabilidad.estimacion', estAjustes130: 'contabilidad.estimacion', estLibroBienes: 'contabilidad.estimacion',
+    // LIB1 · I.V.A., Cuenta resultados y Suplidos del autónomo.
+    estLibroIva: 'contabilidad.estimacion', estCuentaResultados: 'contabilidad.estimacion', estSuplidos: 'contabilidad.estimacion', estRegistroVentas: 'contabilidad.estimacion', estRegistroCompras: 'contabilidad.estimacion',
+    // REN1 · El rendimiento para la Renta del autónomo, junto al 130.
+    estRenta: 'contabilidad.estimacion',
+    // M131c · El modelo 131 del autónomo en módulos, junto al 130.
+    estModelo131: 'contabilidad.estimacion',
   }
   it('las de CONTA.rutas, todas, con lo suyo', () => {
     const rutas = Object.entries(CONTA.rutas) as [keyof typeof CONTA.rutas, string][]
@@ -170,7 +183,7 @@ describe('qué sale: el esqueleto de Julio, sin nada vacío', () => {
     // G01 · Clientes y cuotas. G03 (Julio, 07/11): solo con el sector Gestoría de la empresa, no con «la cuenta es asesoría».
     // G04 (maqueta del 08/11): un apartado propio, con Clientes y Tarifa y paquetes.
     expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')).toMatchObject({ solo: 'gestoria' })
-    expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')!.pestanas.map((t) => t.etiqueta)).toEqual(['Inicio', 'Clientes', 'Facturar el mes', 'Recibos y cobros', 'Facturas del mes', 'Tarifa y paquetes'])
+    expect(PRODUCTOS.find((p) => p.id === 'clientesCuotas')!.pestanas.map((t) => t.etiqueta)).toEqual(['Inicio', 'Clientes', 'Facturar el mes', 'Recibos y cobros', 'Lo previsto del mes', 'Facturas del mes', 'Frente a GoCardless', 'Tarifa y paquetes'])
     expect(PRODUCTOS.find((p) => p.id === 'facturacion')!.pestanas.find((t) => t.id === 'cierres')).toMatchObject({ solo: 'hosteleria', bloque: 'Hostelería' })
     const liq = PRODUCTOS.find((p) => p.id === 'facturacion')!.pestanas.find((t) => t.id === 'liquidacionesVentas')!
     expect([liq.solo, liq.bloque]).toEqual([undefined, undefined])
@@ -295,7 +308,7 @@ describe('el catálogo de órdenes', () => {
   it('regla 31, contra AREAS_LIBROS: cada acción con pantalla está en UNA cinta, y su orden lleva a su dirección de Libros', () => {
     const enCintas = Object.values(CINTAS).flatMap((gs) => gs.flatMap((g) => g.ordenes))
     const conPantalla = AREAS_LIBROS.flatMap((a) => a.grupos.flatMap((g) => g.acciones)).filter((x) => !x.c05b && !['libro-diario', 'balances-pdf', 'balances-excel'].includes(x.id))
-    expect(conPantalla.length).toBe(22)   // diario 3 (N07: «Traer de ERP10») · mayor 3 · IVA 7 · estados 3 · cuentas anuales 2 · cierre 4 (X04: «Salida a ERP10»)
+    expect(conPantalla.length).toBe(23)   // diario 3 (N07: «Traer de ERP10») · mayor 3 · IVA 7 · estados 3 · cuentas anuales 2 · cierre 5 (X04: «Salida a ERP10»; CN4: «Cuadre con ERP10»)
     for (const x of conPantalla) expect(enCintas.filter((id) => id === `libros.${x.id}`), x.id).toHaveLength(1)
     for (const x of conPantalla) {
       const o = ordenPorId(`libros.${x.id}`)!
@@ -305,7 +318,7 @@ describe('el catálogo de órdenes', () => {
   it('X04 · «Salida a ERP10» va en Cierre, detrás de «Cerrar el mes», y solo la ve la empresa con la salida encendida', () => {
     const ids = (ctx: Contexto) => cintaDe('contabilidad', 'cierre', ctx).flatMap((g) => g.ordenes.map((o) => o.id))
     expect(ids(NADA)).not.toContain('libros.salida-erp10')
-    expect(ids({ ...NADA, erp10: true }).slice(0, 4)).toEqual(['libros.ejercicios', 'libros.cerrar-mes', 'libros.salida-erp10', 'libros.cierre-ejercicio'])
+    expect(ids({ ...NADA, erp10: true }).slice(0, 5)).toEqual(['libros.ejercicios', 'libros.cerrar-mes', 'libros.salida-erp10', 'libros.cuadre-erp10', 'libros.cierre-ejercicio'])
     expect(ordenPorId('libros.salida-erp10')?.solo).toBe('erp10')
   })
   it('S02 · PR 2: Bancos pinta su encabezado (bancos/acciones.ts): el catálogo no le pone fila; sus órdenes siguen para el buscador y Favoritos', () => {

@@ -36,11 +36,11 @@ function conG04(v: unknown): unknown {
   const x = v as { menu: string[]; ordenes: string[] }
   if (!x.menu.some((l) => l.startsWith('facturacion:') && l.split(' ').includes('clientesCuotas'))) return v
   const menu = x.menu.flatMap((l) => (l.startsWith('facturacion:')
-    ? ['clientesCuotas: inicioGestoria clientesGestoria facturarMes recibosCobros facturasCuotas tarifasGestoria', l.split(' ').filter((t) => t !== 'clientesCuotas').join(' ')] : [l]))
+    ? ['clientesCuotas: inicioGestoria clientesGestoria facturarMes recibosCobros cuotasDelMes facturasCuotas bandejaGc tarifasGestoria', l.split(' ').filter((t) => t !== 'clientesCuotas').join(' ')] : [l]))
   // En el buscador, sus dos entradas van donde va el apartado: antes de las de Ventas.
   const ordenes = x.ordenes.filter((o) => o !== 'ir.facturacion.clientesCuotas')
   const i = ordenes.findIndex((o) => o.startsWith('ir.facturacion.'))
-  ordenes.splice(i < 0 ? ordenes.length : i, 0, 'ir.clientesCuotas.inicioGestoria', 'ir.clientesCuotas.clientesGestoria', 'ir.clientesCuotas.facturarMes', 'ir.clientesCuotas.recibosCobros', 'ir.clientesCuotas.facturasCuotas', 'ir.clientesCuotas.tarifasGestoria')
+  ordenes.splice(i < 0 ? ordenes.length : i, 0, 'ir.clientesCuotas.inicioGestoria', 'ir.clientesCuotas.clientesGestoria', 'ir.clientesCuotas.facturarMes', 'ir.clientesCuotas.recibosCobros', 'ir.clientesCuotas.cuotasDelMes', 'ir.clientesCuotas.facturasCuotas', 'ir.clientesCuotas.bandejaGc', 'ir.clientesCuotas.tarifasGestoria')
   return { ...x, menu, ordenes }
 }
 

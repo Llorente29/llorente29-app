@@ -1,7 +1,7 @@
 // R24 · paso 2 · El recobro por calendario (_shared/cobros/recobro.ts). Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
 import {
-  AJUSTES_DE_SERIE, ajustesValidos, avisosDeHoy, calendario, diaDecideQbo, diasDeLosAvisos, importeEnlaceCent, puedeSalir, RECARGO_DEVUELTO,
+  AJUSTES_DE_SERIE, ajustesValidos, avisosNormales, avisosDeHoy, calendario, diaDecideQbo, diasDeLosAvisos, importeEnlaceCent, puedeSalir, RECARGO_DEVUELTO,
   textoAjustes, textoAviso, textoConfirmar, type EntradaCalendario, type ReciboEnRecobro,
 } from '../../../../../supabase/functions/_shared/cobros/recobro'
 
@@ -137,5 +137,37 @@ describe('FP2b · textoAviso con las formas encendidas', () => {
     const rec = [{ reciboId: 'a', cliente: 'Ejemplo', ...r, devueltoEl: '2026-11-01', parada: null, avisosEnviados: [] }] as never
     const h = avisosDeHoy(rec, '2026-11-04', AJUSTES_DE_SERIE, { tipo: 'formas', tarjeta: false, bizum: false, iban: 'ES0099990000000000007181' })
     expect(h.avisos[0]?.faltaTpv).toBe(true)
+  })
+})
+
+describe('CAL3 · con día de suspensión, el último aviso es la suspensión (día 18)', () => {
+  const aj = { ...AJUSTES_DE_SERIE, suspensionDia: 18 }
+  it('de 3 avisos, 2 son avisos (días 0 y 3) y el 3.º es la suspensión', () => {
+    expect(avisosNormales(aj)).toBe(2)
+    expect(avisosNormales(AJUSTES_DE_SERIE)).toBe(3)
+    expect(diasDeLosAvisos(aj)).toEqual([0, 3])
+  })
+  it('devuelto el 04/12, avisos el 04 y el 07: tras el 2.º toca la suspensión el 18/12', () => {
+    const c = calendario({ devueltoEl: '2026-12-04', hoy: '2026-12-10', ajustes: aj, parada: null, avisosEnviados: ['2026-12-04', '2026-12-07'] })
+    expect(c.tocaHoy).toBeNull()
+    expect(c.siguiente).toEqual({ paso: { tipo: 'suspension' }, el: '2026-12-18' })
+    const hoy = calendario({ devueltoEl: '2026-12-04', hoy: '2026-12-18', ajustes: aj, parada: null, avisosEnviados: ['2026-12-04', '2026-12-07'] })
+    expect(hoy.tocaHoy).toEqual({ tipo: 'suspension' })
+  })
+  it('no sale un 3.er aviso normal: tras el 2.º ya no toca ningún aviso', () => {
+    const c = calendario({ devueltoEl: '2026-12-04', hoy: '2026-12-12', ajustes: aj, parada: null, avisosEnviados: ['2026-12-04', '2026-12-07'] })
+    expect(c.siguiente?.paso.tipo).toBe('suspension')
+  })
+})
+
+describe('CAL3 · tono y validación con suspensión', () => {
+  it('con suspensión, el último aviso normal (2 de 3) es el firme con suspensión', async () => {
+    const { textoDeSerie, FIRME_CON_SUSPENSION } = await import('../../../../../supabase/functions/_shared/cobros/textosAviso')
+    expect(textoDeSerie(2, 3, true)).toBe(FIRME_CON_SUSPENSION)
+    expect(textoDeSerie(2, 3, false)).not.toBe(FIRME_CON_SUSPENSION)
+  })
+  it('con día de suspensión hacen falta 2 avisos o más', () => {
+    expect(ajustesValidos({ ...AJUSTES_DE_SERIE, avisos: 1, suspensionDia: 18 })).toMatch(/al menos 2/)
+    expect(ajustesValidos({ ...AJUSTES_DE_SERIE, avisos: 2, suspensionDia: 18 })).toBeNull()
   })
 })

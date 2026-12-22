@@ -1,0 +1,10 @@
+# CAL3 · Calendario de impago (Julio, 19/12): avisos cada 3 días y el último es la suspensión, el día de la suspensión.
+# Rama claude/project-thread-z8yh1b. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0930  CAMBIA en caliente, con respaldo, tres funciones (_conta_recobro_auto_motivo, conta_recobro_envio_empezar y _conta_recobro_auto_pendientes): con día de
+#         suspensión, los avisos normales son uno menos que «avisos» (el último es la suspensión). Sin día de suspensión, igual.
+#         No cambia ninguna fila ni manda nada; los avisos solos siguen apagados. Prueba: supabase/staging/sql/20261219_cal3_ultimo_aviso_es_la_suspension_prueba.sql.
+#
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/cal3-calendario.sql
+supabase/migrations/20261219T0930_cal3_ultimo_aviso_es_la_suspension.sql

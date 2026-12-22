@@ -6,14 +6,53 @@
 import { supabase } from '@/lib/supabase'
 import { hayBase, mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { conMotivoSiSuspendido } from '@/modules/conta/crm/suspension/pedirMotivo'
+import type { Conversacion, Mensaje } from '@/modules/conta/crm/canal'
 import {
   rutaArchivo, type ArchivoAdjunto, type Comentario, type EstadoTarea, type FiltroTareas, type NuevaTarea, type Objeto, type TareaFila, type Vista,
 } from '@/modules/conta/crm/tareas/modelo'
 
 export const BUCKET = 'conta-crm'
 
-export const leerTareas = (cuenta: string, vista: Vista, filtro: FiltroTareas = {}, limite = 500) =>
-  rpc<TareaFila[]>('conta_crm_tareas', { p_cuenta: cuenta, p_vista: vista, p_filtro: filtro, p_limite: limite })
+/** BCH · Las tareas de la cola de la bandeja. Una base sin la tanda (staging desde una rama) no tiene la función: vacía. */
+async function idsColaBandeja(cuenta: string): Promise<string[]> {
+  hayBase()
+  const cliente = supabase as unknown as {
+    rpc: (n: string, a: Record<string, unknown>) => Promise<{ data: string[] | null; error: { code?: string; message: string } | null }>
+  }
+  const { data, error } = await cliente.rpc('conta_crm_tareas_cola_bandeja', { p_cuenta: cuenta })
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') return []
+    throw new Error(mensaje('No se ha podido leer la cola de la bandeja', error))
+  }
+  return data ?? []
+}
+
+/** BCH · El botón «Repartir la cola»: las de la cola cuyo cliente ya tiene quien lo lleve, a esa persona. Su frase dice cuántas. */
+export async function repartirCola(cuenta: string): Promise<string> {
+  hayBase()
+  const cliente = supabase as unknown as {
+    rpc: (n: string, a: Record<string, unknown>) => Promise<{ data: { texto: string } | null; error: { code?: string; message: string } | null }>
+  }
+  const { data, error } = await cliente.rpc('conta_crm_tareas_repartir_cola', { p_cuenta: cuenta })
+  if (error) {
+    if (error.code === 'PGRST202' || error.code === '42883') throw new Error('La cola de la bandeja aún no está en esta base: no se ha repartido nada.')
+    throw new Error(mensaje('No se ha podido repartir la cola de la bandeja', error))
+  }
+  return data?.texto ?? 'No se ha repartido nada.'
+}
+
+export const leerTareas = async (cuenta: string, vista: Vista, filtro: FiltroTareas = {}, limite = 500): Promise<TareaFila[]> => {
+  // BCH · La cola de la bandeja: las sin responsable que la base ha mandado a la cola (conta_crm_tarea.cola = 'bandeja').
+  if (vista === 'cola_bandeja') {
+    const [filas, ids] = await Promise.all([
+      rpc<TareaFila[]>('conta_crm_tareas', { p_cuenta: cuenta, p_vista: 'sin_asignar', p_filtro: filtro, p_limite: limite }),
+      idsColaBandeja(cuenta),
+    ])
+    const enCola = new Set(ids ?? [])
+    return (filas ?? []).filter((t) => enCola.has(t.id))
+  }
+  return rpc<TareaFila[]>('conta_crm_tareas', { p_cuenta: cuenta, p_vista: vista, p_filtro: filtro, p_limite: limite })
+}
 
 /** SUS2: si la ficha es de un cliente suspendido y su empresa lo pide, avisa y pide el motivo antes (no bloquea). */
 export const crearTarea = (cuenta: string, datos: NuevaTarea) =>
@@ -45,14 +84,17 @@ export const cronometro = (tarea: string | null, accion: 'empezar' | 'parar') =>
 
 // ── Comentarios internos (tarea, conversación o ficha) ─────────────────────────────────────────────────────────────
 
-export const leerComentarios = (objeto: Objeto, id: string, antes?: string) =>
-  rpc<Comentario[]>('conta_crm_comentarios', { p_objeto: objeto, p_id: id, p_antes: antes ?? null, p_limite: 100 })
+export const leerComentarios = async (objeto: Objeto, id: string, antes?: string) =>
+  (await rpc<Comentario[]>('conta_crm_comentarios', { p_objeto: objeto, p_id: id, p_antes: antes ?? null, p_limite: 100 })).map(conAutorDeBitrix)
+/** BTAR · Un mensaje traído de Bitrix24 de alguien sin usuario en Sumied: se dice el nombre que tenía allí, no «Sumied». */
+export const conAutorDeBitrix = <C extends Pick<Comentario, 'autor' | 'autor_id' | 'datos'>>(c: C): C =>
+  !c.autor_id && typeof c.datos?.bitrix_autor === 'string' && c.datos.bitrix_autor ? { ...c, autor: c.datos.bitrix_autor } : c
 
 export async function comentar(cuenta: string, objeto: Objeto, id: string, texto: string,
-                               extra: { menciones?: string[]; equipos?: string[]; respuestaA?: string } = {}): Promise<string> {
+                               extra: { menciones?: string[]; equipos?: string[]; respuestaA?: string; datos?: Record<string, unknown> } = {}): Promise<string> {
   const { data, error } = await tabla('conta_crm_comentario')
     .insert({ account_id: cuenta, objeto, objeto_id: id, texto, menciones: extra.menciones ?? [],
-              menciona_equipos: extra.equipos ?? [], respuesta_a: extra.respuestaA ?? null })
+              menciona_equipos: extra.equipos ?? [], respuesta_a: extra.respuestaA ?? null, datos: extra.datos ?? {} })
     .select('id').single()
   if (error) throw new Error(mensaje('No se pudo enviar el comentario', error))
   return (data as { id: string }).id
@@ -121,19 +163,50 @@ export interface TareaEntera {
   origen?: 'manual' | 'automatica' | null; origen_mensaje_id?: string | null; auto_motivo?: string | null
   auto_cita?: string | null; auto_descartada_at?: string | null; auto_mensajes?: string[] | null
 }
-export interface MensajeOrigen { id: string; momento_at: string; asunto: string | null; conversacion_id: string; canal: string | null }
+// TAUTO · El mensaje del que nace una tarea creada sola, su conversación y lo que se habló después en ella (con la RLS de
+// quien mira), para que el chat de la tarea empiece con él.
+export interface HiloOrigen { conversacion: Conversacion; origen: Mensaje; despues: Mensaje[] }
+const MENSAJE = 'id, direccion, texto, asunto, estado, error, momento_at, buzon_id, adjuntos, etiquetas, nuestra, origen, conversacion_id'
+const CONVERSACION = 'id, canal, contacto, nombre, registro_id, responsable, estado, ultima_entrada_at, ultima_salida_at, avisada_at, cliente_nombre'
 
-// TAUTO · De qué mensaje sale una tarea creada sola (con la RLS de quien mira).
-export async function leerMensajeOrigen(mensaje: string): Promise<MensajeOrigen | null> {
-  const fila = await leer<{ id: string; momento_at: string; asunto: string | null; conversacion_id: string; conversacion: { canal: string } | null } | null>(
-    tabla('conta_crm_canal_mensaje').select('id, momento_at, asunto, conversacion_id, conversacion:conta_crm_canal_conversacion(canal)').eq('id', mensaje).maybeSingle(),
-    'el mensaje de origen')
-  return fila ? { id: fila.id, momento_at: fila.momento_at, asunto: fila.asunto, conversacion_id: fila.conversacion_id, canal: fila.conversacion?.canal ?? null } : null
+export async function leerHiloOrigen(mensajeId: string): Promise<HiloOrigen | null> {
+  const origen = await leer<(Mensaje & { conversacion_id: string }) | null>(
+    tabla('conta_crm_canal_mensaje').select(MENSAJE).eq('id', mensajeId).maybeSingle(), 'el mensaje de origen')
+  if (!origen) return null
+  const [conversacion, todos] = await Promise.all([
+    leer<Conversacion | null>(tabla('conta_crm_canal_conversacion').select(CONVERSACION).eq('id', origen.conversacion_id).maybeSingle(), 'la conversación'),
+    leer<Mensaje[]>(tabla('conta_crm_canal_mensaje').select(MENSAJE).eq('conversacion_id', origen.conversacion_id)
+      .gte('momento_at', origen.momento_at).order('momento_at', { ascending: true }).limit(100), 'el hilo'),
+  ])
+  if (!conversacion) return null
+  return { conversacion, origen, despues: (todos ?? []).filter((m) => m.id !== origen.id) }
+}
+
+// TAUTO · A quién saldría ahora una respuesta por correo a la ficha: lo decide la base con la misma función que el envío
+// (_conta_crm_correo_respuesta, regla 30), sin la RLS de quien mira. `puedes`: falso si esa conversación la lleva otra
+// persona y tu rol no te deja escribir en ella (el envío lo pararía). `contacto` nulo: la ficha no tiene a quién.
+export interface DestinoRespuesta { conversacion_id: string | null; contacto: string | null; asunto: string; en_hilo: boolean; puedes: boolean }
+export async function leerDestinoRespuesta(registro: string): Promise<DestinoRespuesta | null> {
+  const filas = await rpc<DestinoRespuesta[]>('conta_crm_respuesta_destino', { p_registro: registro })
+  return filas?.[0] ?? null
+}
+// El envío de «Responder al cliente»: solo sale si la conversación sigue siendo la que se confirmó (si no, lo dice).
+export const contestarCorreo = (registro: string, texto: string, conversacionConfirmada: string | null) =>
+  rpc<string>('conta_crm_contestar_correo', { p_registro: registro, p_texto: texto, p_conversacion_esperada: conversacionConfirmada })
+// Lo que de verdad ha quedado en la cola tras mandarlo (solo lo mío): el «Enviado a …» sale de aquí, no de la confirmación.
+export interface SalidaEnviada { contacto: string; asunto: string | null; en_hilo: boolean }
+export async function leerSalida(mensaje: string): Promise<SalidaEnviada | null> {
+  const filas = await rpc<SalidaEnviada[]>('conta_crm_mensaje_salida', { p_mensaje: mensaje })
+  return filas?.[0] ?? null
 }
 // Los dos botones de quien la recibe: contestan con el texto que se enseña (regla 8).
 export const descartarAutomatica = (tarea: string) => rpc<string>('conta_crm_tarea_auto_descartar', { p_tarea: tarea })
 export const reasignarTarea = (tarea: string, persona: string | null) => rpc<string>('conta_crm_tarea_reasignar', { p_tarea: tarea, p_user: persona })
-export interface Punto { id: string; lista: string; orden: number; texto: string; responsable_id: string | null; vence_at: string | null; hecho_at: string | null }
+export interface Punto {
+  id: string; lista: string; orden: number; texto: string; responsable_id: string | null; vence_at: string | null; hecho_at: string | null
+  // TAR1: el paso como dato (antes iban dentro de `texto`).
+  donde_texto: string | null; donde_ruta: string | null; rojo_si: string | null; quien_texto: string | null; a_clientes: boolean
+}
 export interface PersonaTarea { user_id: string; papel: 'colaborador' | 'observador' }
 export interface Dependencia { depende_de: string; titulo: string; estado: EstadoTarea }
 
@@ -146,8 +219,14 @@ async function leer<T>(consulta: PromiseLike<{ data: unknown; error: { message: 
 export const leerTarea = (id: string) =>
   leer<TareaEntera | null>(tabla('conta_crm_tarea').select('*').eq('id', id).maybeSingle(), 'la tarea')
 
+/** TAR2 · El nombre de la ficha (cliente) a la que pertenece la tarea, con la RLS de quien mira. */
+export async function leerTituloFicha(registro: string): Promise<string | null> {
+  const f = await leer<{ titulo: string | null } | null>(tabla('conta_crm_registro').select('titulo').eq('id', registro).maybeSingle(), 'el cliente')
+  return f?.titulo ?? null
+}
+
 export const leerPuntos = (tarea: string) =>
-  leer<Punto[]>(tabla('conta_crm_tarea_punto').select('id, lista, orden, texto, responsable_id, vence_at, hecho_at')
+  leer<Punto[]>(tabla('conta_crm_tarea_punto').select('id, lista, orden, texto, responsable_id, vence_at, hecho_at, donde_texto, donde_ruta, rojo_si, quien_texto, a_clientes')
     .eq('tarea_id', tarea).order('lista').order('orden').order('creado_at'), 'la lista de verificación')
 
 export async function ponerPunto(cuenta: string, tarea: string, texto: string, orden: number): Promise<void> {
@@ -155,11 +234,14 @@ export async function ponerPunto(cuenta: string, tarea: string, texto: string, o
   if (error) throw new Error(mensaje('No se pudo añadir el punto', error))
 }
 
-export async function cambiarPunto(id: string, cambios: Partial<Pick<Punto, 'texto' | 'hecho_at' | 'responsable_id' | 'vence_at'>>): Promise<void> {
+export async function cambiarPunto(id: string, cambios: Partial<Pick<Punto, 'texto' | 'hecho_at' | 'responsable_id' | 'vence_at' | 'donde_texto' | 'donde_ruta' | 'rojo_si' | 'quien_texto' | 'a_clientes'>>): Promise<void> {
   const { data, error } = await tabla('conta_crm_tarea_punto').update(cambios).eq('id', id).select('id')
   if (error) throw new Error(mensaje('No se pudo cambiar el punto', error))
   if (!data?.length) throw new Error('No puedes cambiar esta lista.')
 }
+
+/** TAR2 · Marca un paso hecho (o lo reabre). La línea de sistema y el aviso los deja la base (disparador de conta_crm_tarea_punto). */
+export const marcarPaso = (id: string, hecho: boolean) => cambiarPunto(id, { hecho_at: hecho ? new Date().toISOString() : null })
 
 export async function quitarPunto(id: string): Promise<void> {
   const { error } = await tabla('conta_crm_tarea_punto').delete().eq('id', id)

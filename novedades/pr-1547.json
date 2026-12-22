@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1547-1",
+  "pr": 1547,
+  "fecha": "2026-12-22T14:22:38Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "cada factura emitida sale sola a ERP10 en cuanto tiene su PDF, sin esperar a que estén casados todos los cobros del mes. Los cobros siguen esperando al cuadre.",
+  "ruta": null
+ }
+]

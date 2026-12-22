@@ -1,9 +1,12 @@
 // CRM27 · F1 · Lo que registra el NÚCLEO (y lo contratado/cobrado, hasta que Cobros tenga su carpeta): sus 5 secciones y
 // las 6 cifras del diseño. Trabajadores y Próximo plazo no se registran hasta F4 y F5.
 import { lazy } from 'react'
+import SeccionActividad from '@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad'
 import { euros } from '@/modules/conta/lib/formato'
 import { cobradoPorMes } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
-import { estadoCobros, resumenContratado } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
+import { estadoCobros } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
+import { contratadoDeCtx } from '@/modules/conta/crm/clientes/ficha/v4/contratadoFicha'
+import { eurV4 } from '@/modules/conta/crm/clientes/ficha/v4/modeloContratadoV4'
 import { haceCuanto } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { esTramite, fraseTramites, tramitesDe } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
 import { registrarCifra, registrarSeccion } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
@@ -12,15 +15,18 @@ registrarSeccion({ id: 'datos', titulo: 'Datos', modulo: 'nucleo', roles: ['fisc
   resumen: () => 'Pulsa un dato para cambiarlo',
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionDatos')) })
 registrarSeccion({ id: 'contratado', titulo: 'Contratado', modulo: 'cobros', roles: ['cobros', 'comercial'], orden: 20, aplica: () => true,
-  cuenta: (c) => c.resumen?.activas || null,
-  resumen: (c) => resumenContratado(c.cobros) ?? 'No tiene cuotas',
+  // V2 (19/12) · La misma cifra que «Al mes» de la cabecera y que la sección (contratadoDeCtx, regla 30): ya no las cuotas.
+  cuenta: (c) => contratadoDeCtx(c)?.servicios.length || null,
+  resumen: (c) => { const k = contratadoDeCtx(c); return k?.alMesCent != null ? `${eurV4(k.alMesCent)}/mes · ${k.origen === 'nota' ? 'según la nota de cargo' : 'según contrato'}` : 'No tiene nada contratado' },
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionContratado')) })
 registrarSeccion({ id: 'cobros', titulo: 'Cobros y facturas', modulo: 'cobros', roles: ['cobros'], orden: 30, aplica: () => true,
+  // Datos reales (19/12) · Y sus cobros de los 12 meses (los recibos de «Lo que paga»).
+  cuenta: (c) => (c.paga.data ? c.paga.data.cobros.length || null : null),
   resumen: (c) => { const e = estadoCobros(c.paga.data ?? null); return e ? `${e.texto} · ${c.paga.data!.cobros.length} ${c.paga.data!.cobros.length === 1 ? 'recibo' : 'recibos'} en 12 meses` : 'Cargos, recibos y cobrado por mes' },
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionCobros')) })
 registrarSeccion({ id: 'tramites', titulo: 'Trámites', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'renta', 'despacho'], orden: 70, aplica: () => true,
   cuenta: (c) => c.datos.registros.filter(esTramite).length || null,
-  resumen: (c) => fraseTramites(tramitesDe(c.datos.registros, [], [], c.ahora), c.ahora) ?? 'Procesos del cliente en Bitrix24 · solo lectura',
+  resumen: (c) => fraseTramites(c.tramites?.lista ?? tramitesDe(c.datos.registros, [], [], c.ahora), c.ahora) ?? 'Procesos del cliente en Bitrix24 · solo lectura',
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionTramites')) })
 registrarSeccion({ id: 'personas', titulo: 'Personas y empresas', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'cobros', 'renta', 'despacho', 'comercial'], orden: 80, aplica: () => true,
   cuenta: (c) => c.datos.fuentes.filter((f) => !f.borrado_externo_at).length || null,
@@ -30,8 +36,14 @@ registrarSeccion({ id: 'documentos', titulo: 'Documentos', modulo: 'nucleo', rol
   resumen: () => 'Los documentos del cliente',
   Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionDocumentos')) })
 registrarSeccion({ id: 'actividad', titulo: 'Actividad', modulo: 'nucleo', roles: ['fiscal', 'laboral', 'cobros', 'renta', 'despacho', 'comercial'], orden: 100, aplica: () => true,
-  resumen: (c) => { const n = c.datos.actividadTotal + c.datos.notas.length; return `${n.toLocaleString('es-ES')} ${n === 1 ? 'momento' : 'momentos'} · notas, llamadas, correos, WhatsApp y tareas` },
-  Componente: lazy(() => import('@/modules/conta/crm/clientes/ficha/secciones/SeccionActividad')) })
+  // D5 · La pestaña con su cuenta, como la maqueta.
+  // Revisión 2 (20/12, regla 30) · Cuenta la lista que se pinta (ctx.momentos, useMomentosActividad): con facturas y notas de
+  // cargo, sin los cambios técnicos. Sin ella (antes de leerla), la cuenta de la base.
+  cuenta: (c) => (c.momentos ? c.momentos.length : c.datos.actividadTotal + c.datos.notas.length) || null,
+  resumen: (c) => { const n = c.momentos ? c.momentos.length : c.datos.actividadTotal + c.datos.notas.length; return `${n.toLocaleString('es-ES')} ${n === 1 ? 'momento' : 'momentos'} · notas, llamadas, correos, WhatsApp y tareas` },
+  // Ficha v4 · PR 2: Actividad es la primera pantalla, sin perezoso. Un lazy suspende al menos una vez aunque su código ya
+  // esté bajado, y React retrasa la salida tras el «Cargando…»: ~150 ms más hasta la línea de tiempo (fichaMedir, regla 31).
+  Componente: SeccionActividad })
 
 // NC1 · «Paga al mes» y «Próximo cobro» salen de la NOTA DE CARGO, no de las suscripciones antiguas de GoCardless (que se
 // pausan a partir del 4/01): pinchadas, abren su panel lateral (PanelNota.tsx), con la ficha detrás.

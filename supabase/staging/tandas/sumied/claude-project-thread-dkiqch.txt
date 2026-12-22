@@ -1,0 +1,3 @@
+# ESP5 · Rectificativas solas a ERP10 y un solo turno: desde la rama, en ROLLBACK, con su prueba.
+supabase/migrations/20261222T2230_dkiqch_rectificativas_solas_y_un_turno.sql
+supabase/staging/sql/20261222_dkiqch_rectificativas_solas_y_un_turno_prueba.sql

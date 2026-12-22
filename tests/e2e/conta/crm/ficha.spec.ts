@@ -35,27 +35,39 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await expect(page.getByRole('heading', { name: nombre, level: 1 })).toBeVisible({ timeout: 30_000 })
     await expect(page.getByLabel('Cifras del cliente')).toBeVisible()
     await expect(page.getByRole('tablist', { name: 'Qué ver en la línea de tiempo' })).toBeVisible()
-    // FD5: «Contratado» (Cuotas y trabajos sueltos) y «Cobros y facturas» en solo lectura, sin botones de cobro.
-    await expect(page.getByRole('region', { name: 'Cuotas', exact: true })).toBeVisible()
+    // Ficha v4: las secciones de hoy, recolocadas en pestañas (Actividad primero) y los datos en la columna izquierda.
+    const pestanas = page.getByRole('tablist', { name: 'Pestañas de la ficha' })
+    await expect(pestanas.getByRole('tab')).toHaveText([/^Actividad/, /^Contabilidad/, /^Obligaciones/, /^Cobros/, /^Trámites/, /^Documentos/, /^Más/])
+    await expect(pestanas.getByRole('tab', { name: /^Actividad/ })).toHaveAttribute('aria-selected', 'true')
+    await expect(page.getByRole('region', { name: 'Datos del cliente', exact: true })).toBeVisible()
+    // FD5: «Contratado» (Cuotas y trabajos sueltos, en «Más») y «Cobros y facturas» (en Cobros) en solo lectura, sin botones de cobro.
+    await pestanas.getByRole('tab', { name: /^Cobros/ }).click()
     await expect(page.getByRole('region', { name: 'Cobrado por mes', exact: true })).toBeVisible()
-    await expect(page.getByRole('button', { name: /Enviar enlace|Cobro suelto|Cambiar forma/ })).toHaveCount(0)
-    // F1 (ficha de gestoría): una página con índice fijo y las secciones registradas una debajo de otra.
-    await expect(page.getByRole('navigation', { name: 'Secciones de la ficha' })).toContainText('Cobros y facturas')
+    await pestanas.getByRole('tab', { name: /^Más/ }).click()
+    await expect(page.getByRole('region', { name: 'Cuotas', exact: true })).toBeVisible()
     await expect(page.getByRole('region', { name: 'Datos', exact: true })).toBeVisible()
+    await expect(page.getByRole('button', { name: /Enviar enlace|Cobro suelto|Cambiar forma/ })).toHaveCount(0)
+    await pestanas.getByRole('tab', { name: /^Actividad/ }).click()
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-${info.project.name}.png`, fullPage: true })
-    // FD6: la columna derecha con sus tres tarjetas, Bitrix24 en solo lectura y sin frases de futuro ni «Resumen» de IA.
-    const lado = page.getByLabel('Siguiente paso, responsables y Bitrix24')
-    await expect(lado.getByRole('region', { name: 'Siguiente paso' })).toBeVisible()
-    await expect(lado.getByRole('region', { name: 'Quién lo lleva' })).toBeVisible()
-    await expect(lado.getByRole('region', { name: 'En Bitrix24, solo lectura' })).toContainText('solo lectura')
-    await expect(lado).not.toContainText(/llegan con|Próximamente|Resumen/)
+    // FD6 / v4: la derecha con Siguiente paso, el Resumen plegado y Contratado; quién lo lleva y Bitrix24 (solo lectura), en «Más».
+    const lado = page.getByLabel('Tareas, resumen y contratado')
+    await expect(lado.getByRole('region', { name: 'Tareas' })).toBeVisible()
+    await expect(lado.getByRole('region', { name: 'Contratado' })).toBeVisible()
+    await expect(lado.getByRole('button', { name: /^Resumen/ })).toHaveAttribute('aria-expanded', 'false')
+    await expect(lado).not.toContainText(/llegan con|Próximamente/)
+    await pestanas.getByRole('tab', { name: /^Más/ }).click()
+    await expect(page.getByRole('region', { name: 'Quién lo lleva' })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'En Bitrix24, solo lectura' })).toContainText('solo lectura')
+    await pestanas.getByRole('tab', { name: /^Actividad/ }).click()
     // FD3: ninguna cifra con un «—» grande; si la banda está, «Por qué» abre el porqué y los botones de contacto salen solo con dato.
-    await expect(page.locator('.fc-cifras .crm-total-cifra', { hasText: /^—$/ })).toHaveCount(0)
+    // Revisión v4: «—» es «no se sabe», y entonces la cifra dice por qué en su tooltip.
+    for (const c of await page.locator('.f4-cifra', { has: page.locator('dd', { hasText: /^—$/ }) }).all()) expect(((await c.getAttribute('title')) ?? '').length).toBeGreaterThan(5)
     // NC1: «Próximo cobro» abre la nota de cargo del mes (preparada, estimada o su porqué) en un panel a la derecha, con
     // la ficha detrás y en solo lectura; «Paga al mes», la última factura emitida. Escape y la X los cierran.
     const cifras = page.getByLabel('Cifras del cliente')
-    await expect(cifras).not.toContainText('Cargando la nota de cargo', { timeout: 30_000 })
-    await cifras.getByRole('button', { name: /Próximo cobro/ }).click()
+    await expect(cifras.getByRole('button', { name: /^Al mes/ })).not.toContainText('…', { timeout: 30_000 })
+    await pestanas.getByRole('tab', { name: /^Cobros/ }).click()
+    await page.getByRole('button', { name: /^Próximo cobro/ }).click()
     const nota = page.getByRole('dialog', { name: /^Nota de cargo/ })
     await expect(nota).toBeVisible()
     await expect(nota).not.toContainText('Leyendo la nota de cargo', { timeout: 30_000 })
@@ -64,26 +76,33 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-proximo-cobro-${info.project.name}.png` })
     await page.keyboard.press('Escape')
     await expect(nota).toHaveCount(0)
-    await cifras.getByRole('button', { name: /Paga al mes/ }).click()
+    await cifras.getByRole('button', { name: /^Al mes/ }).click()
     const factura = page.getByRole('dialog', { name: 'Última factura emitida' })
     await expect(factura).toBeVisible()
     await expect(factura).not.toContainText('Leyendo sus facturas', { timeout: 30_000 })
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-ultima-factura-${info.project.name}.png` })
     await factura.getByRole('button', { name: 'Cerrar el panel' }).click()
     await expect(factura).toHaveCount(0)
-    if (await page.getByLabel('Estado del cliente').locator('button', { hasText: 'Por qué' }).count()) {
-      await page.getByLabel('Estado del cliente').getByRole('button', { name: 'Por qué' }).click()
+    // FD3 / v4: el estado único, al pulsarlo, dice por qué.
+    await page.getByRole('button', { name: /^Estado: / }).click()
+    const detalle = page.getByRole('region', { name: 'Detalle del estado' })
+    await expect(detalle).toBeVisible()
+    if (await detalle.locator('button', { hasText: 'Por qué' }).count()) {
+      await detalle.getByRole('button', { name: 'Por qué' }).click()
       await expect(page.getByRole('region', { name: 'Por qué tiene este estado' })).toBeVisible()
     }
     // FD1 (piel común): cada sección dentro de su marco, y las mismas capturas en oscuro y en compacto (lista de comprobación §5).
+    await pestanas.getByRole('tab', { name: /^Documentos/ }).click()
     await expect(page.getByRole('region', { name: 'Documentos', exact: true })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Actividad', exact: true })).toBeVisible()
+    await pestanas.getByRole('tab', { name: /^Obligaciones/ }).click()
     // FD12a/b: «Obligaciones»: la rejilla de modelos y periodos, o el vacío que lo dice; nunca un error. El ciclo escrito se
     // prueba en crm/obligaciones.spec.ts.
     const obl = page.getByRole('region', { name: 'Obligaciones', exact: true })
     await expect(obl).toBeVisible()
     await expect(obl).toContainText(/No hay modelos apuntados|Presenta \d{3}/, { timeout: 30_000 })
     await expect(obl.getByRole('alert')).toHaveCount(0)
+    await pestanas.getByRole('tab', { name: /^Actividad/ }).click()
+    await expect(page.getByRole('region', { name: 'Actividad', exact: true })).toBeVisible()
     const desborda = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)
     if (desborda) test.info().annotations.push({ type: 'aviso', description: 'La ficha se sale en horizontal a este ancho (§5, móvil).' })
     // FD7: la Actividad con sus filtros (número en cada píldora, búsqueda y mes), en claro y en oscuro.
@@ -97,15 +116,16 @@ test('la ficha 360 del cliente: abre desde la lista y no inventa', async ({ page
     await page.locator('.crm-piel').first().evaluate((el) => { el.setAttribute('data-tema', 'claro'); el.setAttribute('data-densidad', 'compacto') })
     await page.screenshot({ path: `docs/conta/capturas/crm/ficha-compacto-${info.project.name}.png`, fullPage: true })
     // FD4: «Ver como» deja siempre Datos y Actividad, se recuerda, y `?s=` abre la ficha posada en su sección.
-    const indice = page.getByRole('navigation', { name: 'Secciones de la ficha' })
+    const indice = page.getByRole('tablist', { name: 'Pestañas de la ficha' })
     await page.getByRole('button', { name: /^Ver como/ }).click()
     await page.getByRole('menuitemradio', { name: 'Laboral' }).click()
-    await expect(indice.getByRole('button', { name: /^Actividad/ })).toBeVisible()
-    await expect(page.getByRole('region', { name: 'Datos', exact: true })).toBeVisible()
+    await expect(indice.getByRole('tab', { name: /^Actividad/ })).toBeVisible()
+    await expect(indice.getByRole('tab', { name: /^Cobros/ })).toHaveClass(/f4-pestana-tenue/)
+    await expect(page.getByRole('region', { name: 'Datos del cliente', exact: true })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Ver como: Laboral' })).toBeVisible()
     const url = page.url().split('?')[0]
     await page.goto(`${url}?s=actividad`)
-    await expect(indice.getByRole('button', { name: /^Actividad/ })).toHaveAttribute('aria-current', 'true', { timeout: 30_000 })
+    await expect(indice.getByRole('tab', { name: /^Actividad/ })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 })
     await expect(page.getByRole('button', { name: 'Ver como: Laboral' })).toBeVisible()   // recordado al volver
     await page.getByRole('button', { name: /^Ver como/ }).click()
     await page.getByRole('menuitemradio', { name: 'Todo' }).click()
@@ -123,6 +143,8 @@ test('escribir en la ficha: nota, fijarla y borrarla', async ({ page }, info) =>
   // El id de la semilla, en el carril de esta e2e (cada carril tiene sus propias cuentas y fichas).
   await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
   await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
+  // Ficha v4 · PR 2: el escritor está plegado en una línea; se abre al pulsarla (o con N).
+  await page.getByRole('button', { name: /^Escribir una nota interna o un mensaje al cliente/ }).click()
   const escribir = page.getByRole('region', { name: 'Escribir', exact: true })
   await expect(escribir.getByRole('tab', { name: 'Nota' })).toHaveAttribute('aria-selected', 'true')
 
@@ -144,8 +166,8 @@ test('escribir en la ficha: nota, fijarla y borrarla', async ({ page }, info) =>
   await expect(fijada).toContainText(texto)
   await expect(page.getByText('Nota fijada arriba de la línea de tiempo.')).toBeVisible()
   await page.screenshot({ path: `docs/conta/capturas/crm/ficha-escribir-${info.project.name}.png`, fullPage: true })
-  // FD6: la columna derecha (en móvil sube arriba del cuerpo), en claro y en oscuro.
-  const lado = page.getByLabel('Siguiente paso, responsables y Bitrix24')
+  // FD6 / v4: la columna derecha, en claro y en oscuro.
+  const lado = page.getByLabel('Tareas, resumen y contratado')
   await lado.scrollIntoViewIfNeeded()
   await lado.screenshot({ path: `docs/conta/capturas/crm/ficha-lado-${info.project.name}.png` })
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
@@ -169,6 +191,8 @@ test('quién lo lleva: cambiar el de laboral y deshacer', async ({ page }, info)
   await entrarComo(page, CUENTA_A.email)
   await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
   await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
+  // Ficha v4: «Quién lo lleva» se cambia en «Más» (en la cabecera quedan los avatares, que llevan aquí).
+  await page.getByRole('tablist', { name: 'Pestañas de la ficha' }).getByRole('tab', { name: /^Más/ }).click()
   const quien = page.getByRole('region', { name: 'Quién lo lleva' })
   await quien.scrollIntoViewIfNeeded()
   for (const area of ['General', 'Fiscal', 'Contable', 'Laboral', 'Renta']) await expect(quien.locator('.rp-area', { hasText: area })).toBeVisible({ timeout: 30_000 })

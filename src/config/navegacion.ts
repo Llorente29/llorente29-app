@@ -156,6 +156,10 @@ export const CONTA = {
     inicio: 'inicio',
     /** V02 · Inicio › Documentos (tablero 19): la puerta por la que entra todo. */
     puerta: 'inicio/documentos',
+    /** Paso 3 de Sumied (20/12) · La Bandeja única: lo que espera el sí de la persona, de todos los clientes (solo con la barra clara). */
+    bandeja: 'bandeja',
+    /** Sumied (21/12) · El resumen de la cinta (cinta360/InicioCinta): con la cinta, el Inicio es Hoy y este queda a un botón. */
+    resumenCinta: 'inicio/resumen',
     /** V02d · Inicio › Documentos › Qué esperas cada mes (tablero 23): una página, no un cuadro. */
     queEsperas: 'inicio/documentos/que-esperas',
     /** Tu empresa (Ajustes). Es la portada del módulo con Folvy (sin Inicio). */
@@ -216,6 +220,8 @@ export const CONTA = {
     adminConfiguracion: 'administracion/configuracion',
     /** E7a · Despacho › Empresas: las empresas del despacho, con su ficha (maqueta E7, estado 3). */
     despachoEmpresas: 'despacho/empresas',
+    /** Sumied (21/12) · Abre la ficha del cliente (la del CRM) de una empresa: `/:empresa`; sin más, la de la empresa activa. */
+    fichaCliente: 'despacho/cliente',
     /** Un área de Libros y su primera acción (C05). */
     librosArea: 'libros/:area',
     /** Una acción de un área de Libros (C05): balance, sumas y saldos, libro registro… */
@@ -287,8 +293,12 @@ export const CONTA = {
     clienteGestoria: 'ventas/clientes-y-cuotas/cliente',
     /** G05 · «Revisar el cobro» del mes de una empresa de la gestoría: revisar, enviar a GoCardless y ver cómo va. */
     cobroGestoria: 'ventas/clientes-y-cuotas/cobro',
+    /** IND-C2 · «Sumied frente a GoCardless»: las diferencias entre las cuotas de Sumied y las suscripciones de GoCardless, con su arreglo por cliente. */
+    bandejaGc: 'ventas/clientes-y-cuotas/frente-a-gocardless',
     /** Q10 · Las facturas de las cuotas ya cobradas por GoCardless en un mes, en borrador hasta emitirlas. */
     facturasCuotas: 'ventas/clientes-y-cuotas/facturas',
+    /** CUO1 · «Lo que se cobrará en el mes»: una fila por cuota frente a GoCardless, con Excel e «Igualar a GoCardless». */
+    cuotasDelMes: 'ventas/clientes-y-cuotas/cuotas-del-mes',
     /** R21 · «Facturar el mes»: el asistente de cinco pasos, de lo cobrado a las facturas emitidas en Cegid. */
     facturarMes: 'ventas/clientes-y-cuotas/facturar',
     /** E9b · Facturación › «Recibos y cobros» (maqueta E9): lo que cada cliente tiene que pagar en el mes y cómo va su cobro. */
@@ -306,9 +316,24 @@ export const CONTA = {
     estGruposGastos: 'estimacion/grupos-gastos',
     /** M130 · Obligaciones › Modelos › «Modelo 130» del autónomo en estimación directa (?anio=&t=). */
     estModelo130: 'estimacion/modelo-130',
+    /** M131c · Obligaciones › Modelos › Pagos fraccionados › «Modelo 131» del autónomo en módulos (estimación objetiva) (?anio=&t=). */
+    estModelo131: 'estimacion/modelo-131',
+    /** REN1 · Obligaciones › Modelos › Renta › «Rendimiento para la Renta» del autónomo en estimación directa (por actividad, desde los libros). */
+    estRenta: 'estimacion/renta',
     /** BIE1 · Ficheros › Generales › «Inmovilizado» (las fichas de los bienes de inversión) y Listados › «Bienes inversión» (el libro). */
     estInmovilizado: 'estimacion/inmovilizado',
+    /** ENT1 · Ficheros › Generales › «Existencias» y Obligaciones › Modelos › Pagos fraccionados › «Ajustes del 130»: amortización, existencias, rendimiento de 2025 y Renta de referencia (antes, al fondo de Ajustes › Tu empresa). */
+    estAjustes130: 'estimacion/ajustes-130',
     estLibroBienes: 'estimacion/libro-bienes',
+    /** TRA1a · Ingresos y gastos › Otras › «Trabajadores» (el personal de cada mes, como la 018 de ERP10). */
+    estTrabajadores: 'estimacion/trabajadores',
+    /** LIB1 · Listados › «I.V.A.», «Cuenta resultados» (Libros contables) y «Suplidos» (Libros registro) del autónomo en estimación. */
+    estLibroIva: 'estimacion/libro-iva',
+    estCuentaResultados: 'estimacion/cuenta-resultados',
+    estSuplidos: 'estimacion/suplidos',
+    /** LIB2 · Listados › Libros registro › «Ventas e ingresos» y «Compras y gastos» del autónomo en estimación (Formato AEAT). */
+    estRegistroVentas: 'estimacion/registro-ventas',
+    estRegistroCompras: 'estimacion/registro-compras',
     /** A01 · Administración › «Importación empresa», como en ERP10: los .zip de su «Exportación empresa», en bloque e inactivas. */
     importarEmpresa: 'administracion/importacion-empresa',
     /** A02 · Administración › «Eliminar empresa»: una traída con «Importación empresa» que nadie ha tocado (?empresa=<id>). */
@@ -358,6 +383,8 @@ export const CONTA = {
     /** I01c · El trimestre (maqueta_303_v2): impuestos/trimestre/2026/3T. */
     impuestoTrimestre: 'impuestos/trimestre/:ejercicio/:trimestre',
     impuestoAnual: 'impuestos/anual/:ejercicio/:modelo',
+    /** 349a1 · Operaciones con la UE (349) de un periodo: impuestos/ue349/2026/3T. */
+    impuestoUe349: 'impuestos/ue349/:ejercicio/:periodo',
     /** I01c · El trimestre de una empresa por la ruta (la vista de despacho de P abre el de un cliente). */
     impuestoTrimestreEmpresa: 'impuestos/empresa/:empresa/trimestre/:ejercicio/:trimestre',
     /** P01 · El trimestre de un cliente de la asesoría: impuestos/clientes/<empresa>. */
@@ -424,6 +451,12 @@ export const rutaCompras = (): string => rutaConta(CONTA.rutas.compras)
 /** V02 · La puerta (Inicio › Documentos), en una de sus pestañas: lo último, «necesita que lo mires» o colocado. */
 /** V02d · Qué esperas cada mes (tablero 23). */
 export const rutaQueEsperas = (): string => rutaConta(CONTA.rutas.queEsperas)
+/** Sumied (21/12) · La ficha del cliente (la del CRM) de una empresa de contabilidad; sin empresa, la de la activa. */
+export const rutaFichaCliente = (empresa?: string): string =>
+  `${rutaConta(CONTA.rutas.fichaCliente)}${empresa ? `/${encodeURIComponent(empresa)}` : ''}`
+
+/** Paso 3 de Sumied (20/12) · La Bandeja única; con `ver`, un tipo una a una (bandeja/bandeja.ts, TipoBandeja). */
+export const rutaBandeja = (ver?: string): string => `${rutaConta(CONTA.rutas.bandeja)}${ver ? `?ver=${encodeURIComponent(ver)}` : ''}`
 export const rutaPuerta = (ver?: 'mirar' | 'colocado'): string => `${rutaConta(CONTA.rutas.puerta)}${ver ? `?ver=${ver}` : ''}`
 /** D01 · N22, con su filtro (para-mirar, por-aclarar, apuntadas, todas) y su mes ('YYYY-MM'). */
 export const rutaDocumentos = (ver?: string, mes?: string): string => {
@@ -465,6 +498,8 @@ export const rutaNuevaEmitida = rutaNuevaFacturaVenta
 /** E05 · Una quincena de Catcher. */
 export const rutaLoteCatcher = (loteId: string): string => rutaConta(CONTA.rutas.loteCatcher, { loteId })
 /** Bancos (B01): sin pestaña, Movimientos. */
+/** El conciliador de Sumied (Bancos › Conciliar, X29); con `banco`, ese banco (treasury_account). */
+export const rutaConciliar = (banco?: string): string => `${rutaConta(CONTA.rutas.conciliar)}${banco ? `?banco=${encodeURIComponent(banco)}` : ''}`
 export const rutaBancos = (pestana?: string): string => (pestana ? rutaConta(CONTA.rutas.bancosPestana, { pestana }) : rutaConta(CONTA.rutas.bancos))
 /** S02 · PR 3 · Compras y gastos › Liquidaciones (con ?subir=catcher, abierta la de subir la quincena). */
 export const rutaLiquidaciones = (subir?: 'catcher'): string => `${rutaConta(CONTA.rutas.repartidores)}${subir ? `?subir=${subir}` : ''}`
@@ -476,6 +511,8 @@ export const rutaRemesaPagos = (remesaId: string): string => rutaConta(CONTA.rut
 export const rutaCobros = (pestana?: string): string => `${rutaConta(CONTA.rutas.cobros)}${pestana ? `?pestana=${pestana}` : ''}`
 export const rutaRemesaCobros = (remesaId: string): string => rutaConta(CONTA.rutas.remesaCobros, { remesaId })
 export const rutaClientesCuotas = (): string => rutaConta(CONTA.rutas.clientesCuotas)
+/** PREV1 · El alta de un cliente nuevo (Clientes y proveedores, con el diálogo «Nuevo cliente» abierto). No admite datos prerrellenados. */
+export const rutaNuevoCliente = (): string => `${rutaTerceros('clientes')}&nuevo=cliente`
 /** X35 · El Inicio de «Clientes y cuotas»: el mes de un vistazo. */
 export const rutaInicioGestoria = (): string => rutaConta(CONTA.rutas.inicioGestoria)
 export const rutaTarifasGestoria = (): string => rutaConta(CONTA.rutas.tarifasGestoria)
@@ -485,6 +522,13 @@ export const rutaCobroGestoria = (empresa?: string | null, mes?: string | null):
   if (mes) q.set('mes', mes)
   const t = q.toString()
   return `${rutaConta(CONTA.rutas.cobroGestoria)}${t ? `?${t}` : ''}`
+}
+export const rutaCuotasDelMes = (empresa?: string | null, mes?: string | null): string => {
+  const q = new URLSearchParams()
+  if (empresa) q.set('empresa', empresa)
+  if (mes) q.set('mes', mes)
+  const t = q.toString()
+  return `${rutaConta(CONTA.rutas.cuotasDelMes)}${t ? `?${t}` : ''}`
 }
 export const rutaFacturasCuotas = (empresa?: string | null, mes?: string | null): string => {
   const q = new URLSearchParams()
@@ -523,6 +567,8 @@ export const rutaTrimestre = (ejercicio: number, trimestre: string, empresa?: st
   : rutaConta(CONTA.rutas.impuestoTrimestre, { ejercicio: String(ejercicio), trimestre }))
 /** S02 · Los modelos del año: el 190 de 2026 → /conta/impuestos/anual/2026/190. */
 export const rutaAnual = (ejercicio: number, modelo: string): string => rutaConta(CONTA.rutas.impuestoAnual, { ejercicio: String(ejercicio), modelo })
+/** 349a1 · Operaciones con la UE de un periodo: el 349 del 3T de 2026 → /conta/impuestos/ue349/2026/3T. */
+export const rutaUe349 = (ejercicio: number, periodo: string): string => rutaConta(CONTA.rutas.impuestoUe349, { ejercicio: String(ejercicio), periodo })
 /** Subir los documentos de la liquidación de un proveedor, en un local y un mes ('YYYY-MM-01'). */
 export const rutaLiquidacionNueva = (proveedor: string, local: string | null, mes: string): string => {
   const q = new URLSearchParams({ proveedor, mes })

@@ -1,0 +1,4 @@
+# A1d · Anny al céntimo con ERP10: la recibida 55 de 2025, sin N.I.F. en ERP10, lleva su marca (como su repetida 62). Rama
+# claude/project-thread-8a6jsf. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Nada va a clientes.
+cuenta: scripts/conta/produccion/cuentas/a1-sin-nif-55-anny.sql
+supabase/migrations/20261221T1400_8a6jsf_a1_sin_nif_erp10_55.sql

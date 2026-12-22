@@ -30,19 +30,25 @@ import { fechaLarga } from '@/modules/conta/lib/formato'
 import { CampoTexto, Resultado, TarjetaApartado } from '@/modules/conta/empresa/campos'
 import { TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { CampoFecha } from '@/modules/conta/ui/fecha/CampoFecha'
-import { leerFacturasFuera, leerSalidaEmpresa, ponerCarpeta, ponerFacturasFuera, ponerPruebas, ponerSalida, type SalidaEmpresa } from '@/modules/conta/services/erp10Service'
+import { leerFacturasAlEmitir, leerFacturasFuera, leerSalidaEmpresa, ponerCarpeta, ponerFacturasAlEmitir, ponerFacturasFuera, ponerPruebas, ponerSalida, type SalidaEmpresa } from '@/modules/conta/services/erp10Service'
+import { comoVa, type TraidaSola } from '@/modules/conta/erp10/traidaSola'
+import { leerTraidaSola, ponerTraidaSola } from '@/modules/conta/services/traidaSolaService'
 import { igualarCodigoDeLaConexion } from '@/modules/conta/services/erp10ApiService'
 import { aFacturasFuera, NOMBRE_FACTURAS_FUERA, quienLoCambio, type FacturasFuera } from '@/modules/conta/erp10/qbo'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import type { Quien } from '@/modules/conta/empresa/apartados'
 import { refrescarContextoEsqueleto } from '@/modules/conta/esqueleto/useEsqueleto'
 import { leerModoSalida, leerSeriesDeFacturas, ponerModoSalida } from '@/modules/conta/services/libroIngresosService'
+import { enPruebaDeEmpresa } from '@/modules/conta/despacho/api'
+import { textoEnPrueba } from '@/modules/conta/despacho/altaBloque'
 import type { ModoErp10, ModoSalida } from '@/modules/conta/erp10/libroIngresos'
 
 export function ApartadoSalidaErp10({ quien, movil, nombre }: { quien: Quien; movil: boolean; nombre: string | null }) {
   const [salida, setSalida] = useState<SalidaEmpresa | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [vuelta, setVuelta] = useState(0)
+  /** ALT7d · Día (dd/mm) del alta en bloque si la empresa está en prueba. */
+  const [enPrueba, setEnPrueba] = useState<string | null>(null)
   const [encendida, setEncendida] = useState(false)
   const [codigo, setCodigo] = useState('')
   const [pruebas, setPruebas] = useState(false)
@@ -63,6 +69,12 @@ export function ApartadoSalidaErp10({ quien, movil, nombre }: { quien: Quien; mo
       setSalida(x); setError(null)
       setEncendida(x.encendida); setCodigo(x.codigo ?? ''); setPruebas(x.pruebas === true); setCifras(String(x.largo ?? 8)); setDesde(x.desde ?? ''); setCarpeta(x.carpeta ?? '')
     }, (e: unknown) => { if (vivo) { setError(e instanceof Error ? e.message : String(e)); setSalida(null) } })
+    return () => { vivo = false }
+  }, [quien.accountId, quien.companyId, vuelta])
+
+  useEffect(() => {
+    let vivo = true
+    enPruebaDeEmpresa(quien.accountId, quien.companyId).then((f) => { if (vivo) setEnPrueba(f) }, () => { if (vivo) setEnPrueba(null) })
     return () => { vivo = false }
   }, [quien.accountId, quien.companyId, vuelta])
 
@@ -102,6 +114,7 @@ export function ApartadoSalidaErp10({ quien, movil, nombre }: { quien: Quien; mo
   return (
     <TarjetaApartado titulo="Salida a ERP10" movil={movil}>
       <form onSubmit={(e) => { void guardar(e) }} style={{ display: 'flex', flexDirection: 'column', gap: 10 }} aria-label="Salida a ERP10">
+        {enPrueba && <p className="cx-ayuda cxt-ambar" role="note" data-prueba="en-prueba-alta-bloque" style={{ margin: 0 }}>{textoEnPrueba(enPrueba)}</p>}
         <label className="cx-campo" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <input type="checkbox" role="switch" checked={encendida} disabled={ocupado} aria-describedby="salida-erp10-ayuda"
             onChange={(e) => setEncendida(e.target.checked)} />
@@ -149,8 +162,101 @@ export function ApartadoSalidaErp10({ quien, movil, nombre }: { quien: Quien; mo
       {error && <p className="cx-ayuda cxt-ambar" role="note">No he podido leer la salida a ERP10: {error}</p>}
       <Resultado hecho={hecho} fallo={fallo} />
       <ComoLlevaErp10 accountId={quien.accountId} companyId={quien.companyId} nombre={nombre} />
+      <FacturasAlEmitir key={`al-emitir-${vuelta}`} accountId={quien.accountId} companyId={quien.companyId} nombre={nombre} />
+      <EntraSolo key={`entra-solo-${vuelta}`} accountId={quien.accountId} companyId={quien.companyId} nombre={nombre} />
       <FacturasDeCegid companyId={quien.companyId} nombre={nombre} />
     </TarjetaApartado>
+  )
+}
+
+/**
+ * ESP4 · «Las facturas salen a ERP10 al emitirse»: encendido, cada factura emitida sale en cuanto tiene su PDF; apagado, las de
+ * «Facturar el mes» esperan a que cuadren los cobros del mes. Un autónomo no lo tiene: el suyo está en «Salida a ERP10».
+ */
+function FacturasAlEmitir({ accountId, companyId, nombre }: { accountId: string; companyId: string; nombre: string | null }) {
+  const [puesto, setPuesto] = useState<boolean | null>(null)
+  const [vuelta, setVuelta] = useState(0)
+  const [ocupado, setOcupado] = useState(false)
+  const [hecho, setHecho] = useState<string | null>(null)
+  const [fallo, setFallo] = useState<string | null>(null)
+  useEffect(() => {
+    let vivo = true
+    Promise.all([leerFacturasAlEmitir(accountId, companyId), leerModoSalida(accountId, companyId)]).then(([x, m]) => { if (vivo) setPuesto(m.modo === 'libro_ingresos' ? null : x) },
+      (e: unknown) => { if (vivo) setFallo(`No he podido leer si las facturas salen al emitirse: ${e instanceof Error ? e.message : String(e)}`) })
+    return () => { vivo = false }
+  }, [accountId, companyId, vuelta])
+
+  async function cambiar(encendido: boolean) {
+    setOcupado(true); setHecho(null); setFallo(null)
+    try {
+      setHecho(await ponerFacturasAlEmitir(companyId, encendido, nombre))
+      setVuelta((v) => v + 1)
+    } catch (x) {
+      setFallo(`No se ha cambiado: ${x instanceof Error ? x.message : 'no ha contestado'}`)
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  if (puesto === null) return fallo ? <Resultado hecho={null} fallo={fallo} /> : null
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 12 }} data-prueba="facturas-al-emitir">
+      <label className="cx-campo" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <input type="checkbox" role="switch" checked={puesto} disabled={ocupado} aria-describedby="facturas-al-emitir-ayuda"
+          onChange={(e) => { void cambiar(e.target.checked) }} />
+        <span className="cx-etiqueta" style={{ margin: 0 }}>Las facturas salen a ERP10 al emitirse</span>
+      </label>
+      <p className="cx-ayuda" id="facturas-al-emitir-ayuda" style={{ margin: 0 }}>
+        Encendido, cada factura emitida sale sola a ERP10 en cuanto tiene su PDF. Apagado, las de «Facturar el mes» esperan a que cuadren
+        todos los cobros del mes. Si una lleva más de dos horas sin entrar, se avisa por correo. Se guarda al pulsarlo.
+      </p>
+      <Resultado hecho={hecho} fallo={fallo} />
+    </div>
+  )
+}
+
+/**
+ * ESP6 · «Lo que se mete en ERP10 entra solo en Sumied»: encendido, Sumied mira ERP10 cada diez minutos y mete lo que no tenía; apagado, solo con el
+ * botón «Traer lo nuevo de ERP10». Un autónomo no lo tiene: lo suyo entra con «Traer de ERP10».
+ */
+function EntraSolo({ accountId, companyId, nombre }: { accountId: string; companyId: string; nombre: string | null }) {
+  const [t, setT] = useState<TraidaSola | null>(null)
+  const [vuelta, setVuelta] = useState(0)
+  const [ocupado, setOcupado] = useState(false)
+  const [hecho, setHecho] = useState<string | null>(null)
+  const [fallo, setFallo] = useState<string | null>(null)
+  useEffect(() => {
+    let vivo = true
+    Promise.all([leerTraidaSola(companyId), leerModoSalida(accountId, companyId)]).then(([x, m]) => { if (vivo) setT(m.modo === 'libro_ingresos' ? null : x) },
+      (e: unknown) => { if (vivo) setFallo(`No he podido leer si lo de ERP10 entra solo: ${e instanceof Error ? e.message : String(e)}`) })
+    return () => { vivo = false }
+  }, [accountId, companyId, vuelta])
+
+  async function cambiar(encendida: boolean) {
+    setOcupado(true); setHecho(null); setFallo(null)
+    try {
+      setHecho(await ponerTraidaSola(companyId, encendida, nombre))
+      setVuelta((v) => v + 1)
+    } catch (x) {
+      setFallo(`No se ha cambiado: ${x instanceof Error ? x.message : 'no ha contestado'}`)
+    } finally {
+      setOcupado(false)
+    }
+  }
+
+  if (t === null) return fallo ? <Resultado hecho={null} fallo={fallo} /> : null
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 12 }} data-prueba="entra-solo">
+      <label className="cx-campo" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+        <input type="checkbox" role="switch" checked={t.encendida} disabled={ocupado} aria-describedby="entra-solo-ayuda" onChange={(e) => { void cambiar(e.target.checked) }} />
+        <span className="cx-etiqueta" style={{ margin: 0 }}>Lo que se mete en ERP10 entra solo en Sumied</span>
+      </label>
+      <p className="cx-ayuda" id="entra-solo-ayuda" style={{ margin: 0 }}>
+        Encendido, Sumied mira ERP10 cada diez minutos y mete lo que no tenía, sin repetir lo que salió de aquí. Lo que se parece a algo que ya está no entra:
+        avisa por correo y sale en el paso 3 de «Salida a ERP10». Se guarda al pulsarlo.{t.encendida ? ` ${comoVa(t)}` : ''}
+      </p>
+      <Resultado hecho={hecho} fallo={fallo} />
+    </div>
   )
 }
 

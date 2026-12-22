@@ -1,0 +1,3 @@
+# 19/12 · Quita de la plantilla de staging las dos notas de cargo (y su evento) que dejó la semilla de la ficha v4 y que
+# rompen el clon de los carriles de las e2e. Al fusionar, el push a main lo aplica de verdad. Se puede pasar dos veces.
+supabase/staging/sql/20261219_ficha_v4_quitar_recibos_staging.sql

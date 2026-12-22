@@ -1,0 +1,11 @@
+# RS1 · Sistema de recobro: cada devolución según su motivo (Julio, 19/12, OK al plan RS1–RS10). APAGADO DE SERIE por empresa.
+# Rama claude/project-thread-57qaef. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1130  AÑADE la columna conta_recobro_ajuste.camino_motivo (nula = apagado) y cuatro funciones nuevas; CAMBIA en caliente, con respaldo,
+#         _conta_recobro_auto_motivo (un bloque: con el ajuste encendido y el motivo «reclamado», el primer aviso no sale solo) y
+#         _conta_recibo_devuelto_opciones (un caso: con el ajuste encendido y la cuenta que no vale, no se vuelve a pasar el cargo).
+#         Nadie lo tiene encendido al aplicarse: ninguna fila cambia, nada se manda. Prueba: supabase/staging/sql/20261219_rs1_camino_por_motivo_prueba.sql.
+#
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/rs1-camino-por-motivo.sql
+supabase/migrations/20261219T1130_rs1_camino_por_motivo.sql

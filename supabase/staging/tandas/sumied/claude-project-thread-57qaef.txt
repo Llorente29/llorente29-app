@@ -1,0 +1,3 @@
+# RS1 · Camino por motivo de la devolución (la 20261219T1130_rs1_camino_por_motivo, con su prueba).
+supabase/migrations/20261219T1130_rs1_camino_por_motivo.sql
+supabase/staging/sql/20261219_rs1_camino_por_motivo_prueba.sql

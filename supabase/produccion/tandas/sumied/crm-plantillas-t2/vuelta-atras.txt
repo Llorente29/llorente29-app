@@ -1,0 +1,6 @@
+# T2 · la vuelta atrás, de la última a la primera: la 0020 devuelve el cálculo a la 2330; la 0015 quita la comunidad del
+# despacho; la 2330 deja la base como estaba (fuera funciones, índice, columnas nuevas y la tabla de versiones).
+cuenta: scripts/conta/produccion/cuentas/crm-plantillas-t2.sql
+supabase/vuelta-atras/20261219T0020_crmt2_habiles_comunidad.down.sql
+supabase/vuelta-atras/20261219T0015_crmt2_comunidad_despacho.down.sql
+supabase/vuelta-atras/20261218T2330_crmt2_plantillas_versiones.down.sql

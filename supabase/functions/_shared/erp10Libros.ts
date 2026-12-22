@@ -21,7 +21,7 @@
 // recibidas y emitidas; «lineas» en otros gastos y otros ingresos) y entra con todas sus líneas.
 // Puro: sin red ni base. Lo prueba tests/conta/imp2/libros.test.ts con tablas inventadas de la misma forma.
 
-import { recibidaCorta, grupoSumied, fechaIso, gruposRepartidos, type GrupoImporte, type RecibidaCorta } from './erp10EstimacionTraer.ts'
+import { recibidaCorta, gastoErp10, grupoSumied, fechaIso, gruposRepartidos, type GrupoImporte, type RecibidaCorta } from './erp10EstimacionTraer.ts'
 
 type Fila = Record<string, unknown>
 export type T = (n: string, columnas?: readonly string[]) => Fila[]
@@ -42,8 +42,10 @@ export const clave = (l: Libro, ej: number, act: number, n: number) => `${l}/${e
 
 export interface EmitidaCorta {
   ejercicio: number; actividad: number; numero: number; fecha: string | null; cliente: string; nif: string; factura: string
-  grupo: string | null; /** GRP1 · Repartida: sus grupos con su importe. */ grupos?: GrupoImporte[]; concepto: string; tramos: { base: number; pct: number; cuota: number }[]; recargo: number
-  retencion: { base: number; pct: number; cuota: number } | null; total: number | null; cobrada: string | null; importe_cobrado: number | null
+  grupo: string | null; /** GRP1 · Repartida: sus grupos con su importe. */ grupos?: GrupoImporte[]; concepto: string
+  /** REQ1 · `recargo` del tramo (CUOREn), solo si lo lleva: el 303 pone cada recargo en la casilla de su tipo. */
+  tramos: { base: number; pct: number; cuota: number; recargo?: number }[]; recargo: number
+  retencion: { base: number; pct: number; cuota: number; tipo?: number | null } | null; total: number | null; cobrada: string | null; importe_cobrado: number | null
   /** IMP4 · El suplido (SUPLI): fuera de la base, dentro del total; no es ingreso. 0 si no lleva. */
   suplido: number
 }
@@ -101,11 +103,14 @@ function grupos(r: Fila, principal: string, importe1: string, otros: string, imp
   return xs.filter((x): x is { g: string; imp: number } => !!x.g)
 }
 
-function tramosDe(r: Fila, desde = 1): { base: number; pct: number; cuota: number }[] {
-  const out: { base: number; pct: number; cuota: number }[] = []
+/** Los tramos de I.V.A. de una fila. REQ1 · `conRecargo` (emitidas): cada tramo lleva su recargo (CUOREn) si no es 0. */
+function tramosDe(r: Fila, desde = 1, conRecargo = false): { base: number; pct: number; cuota: number; recargo?: number }[] {
+  const out: { base: number; pct: number; cuota: number; recargo?: number }[] = []
   for (let i = desde; i <= 8; i++) {
-    const t = { base: e2(num(r[`BAS${i}`])), pct: e2(num(r[`IVA${i}`])), cuota: e2(num(r[`CUO${i}`])) }
-    if (t.base !== 0 || t.cuota !== 0) out.push(t)
+    const t: { base: number; pct: number; cuota: number; recargo?: number } = { base: e2(num(r[`BAS${i}`])), pct: e2(num(r[`IVA${i}`])), cuota: e2(num(r[`CUO${i}`])) }
+    const rec = conRecargo ? e2(num(r[`CUORE${i}`])) : 0
+    if (rec !== 0) t.recargo = rec
+    if (t.base !== 0 || t.cuota !== 0 || rec !== 0) out.push(t)
   }
   return out
 }
@@ -193,7 +198,11 @@ export function librosDeFilas(libro: Libro, filas: readonly Fila[], ter: Tercero
       if (!x.fila) { out.fuera.push({ clave: clave('recibida', k.ejercicio, k.actividad, k.numero), libro: 'recibida', ejercicio: k.ejercicio, total, porque: x.aviso ?? 'no se ha podido leer' }); continue }
       const extra = tramosDe(r, 5)
       const recargoExtra = [5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)
-      out.recibidas.push({ ...x.fila, tramos: [...x.fila.tramos, ...extra], recargo: e2(x.fila.recargo + recargoExtra) })
+      // REQ3 · Lo que va al gasto, frente a la base de TODOS sus tramos (también los 5 a 8).
+      // Solo los grupos que lleva (como la API); sin ningún importe, la base (sin gasto aparte).
+      const impGasto = [['GAS', 1], ['GAS2', 2], ['GAS3', 3], ['GAS4', 4], ['GAS5', 5]].reduce((s, [g, i]) => s + (txt(r[g as string]) ? num(r[`IMPG${i}`]) : 0), 0)
+      const tramos = [...x.fila.tramos, ...extra]
+      out.recibidas.push({ ...x.fila, tramos, recargo: e2(x.fila.recargo + recargoExtra), gasto: gastoErp10(tramos, [{ imp: impGasto }]) })
     } else if (libro === 'otro_gasto') {
       // Un grupo, o repartido en varios (TIPGAS/TIPGA2..5 con IMP1..5), con sus líneas.
       const gs = grupos(r, 'TIPGAS', 'IMP1', 'TIPGA', 'IMP').filter((g) => g.imp !== 0)
@@ -208,7 +217,7 @@ export function librosDeFilas(libro: Libro, filas: readonly Fila[], ter: Tercero
       const c = ter.cli.get(Math.trunc(num(r.CLI)))
       const cuotaRet = e2(num(r.CUORET))
       out.emitidas.push({ ...k, fecha: fechaIso(r.FEC), cliente: txt(r.NOM) || txt(c?.NOM), nif: txt(r.CIF) || txt(c?.NIF), factura: txt(r.NUMFAC),
-        grupo: distintos[0] ?? grupoSumied(r.ING), ...(repartida ? { grupos: repartida } : {}), concepto: txt(r.CON1), tramos: tramosDe(r), recargo: e2([1, 2, 3, 4, 5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)),
+        grupo: distintos[0] ?? grupoSumied(r.ING), ...(repartida ? { grupos: repartida } : {}), concepto: txt(r.CON1), tramos: tramosDe(r, 1, true), recargo: e2([1, 2, 3, 4, 5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)),
         retencion: cuotaRet !== 0 ? { base: e2(num(r.BASRET)), pct: e2(num(r.PORRET)), cuota: cuotaRet } : null, total,
         suplido: e2(num(r.SUPLI)),
         cobrada: fechaIso(r.FECPAG), importe_cobrado: fechaIso(r.FECPAG) && num(r.IMPCOB) ? e2(num(r.IMPCOB)) : null })

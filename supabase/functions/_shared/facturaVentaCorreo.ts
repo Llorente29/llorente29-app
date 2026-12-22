@@ -46,6 +46,8 @@ export interface DatosCorreoFactura {
   total: number
   vence: string | null
   cliente: string
+  /** TXT1 · Un mensaje propio: sustituye a «Te enviamos la factura…» (p. ej. al reenviar una corregida). */
+  mensaje?: string | null
 }
 
 export function correoFactura(d: DatosCorreoFactura): { asunto: string; texto: string; html: string } {
@@ -54,8 +56,9 @@ export function correoFactura(d: DatosCorreoFactura): { asunto: string; texto: s
   const lineas = [
     `Hola, ${d.cliente}:`,
     '',
-    `Te enviamos la ${que.toLowerCase()} ${d.numero} del ${fecha(d.fecha)}, por ${euros(d.total)} €.${d.vence ? ` Vence el ${fecha(d.vence)}.` : ''}`,
-    'La tienes adjunta en PDF.',
+    ...(d.mensaje?.trim() ? d.mensaje.trim().replace(/\r\n/g, '\n').split('\n') : [
+      `Te enviamos la ${que.toLowerCase()} ${d.numero} del ${fecha(d.fecha)}, por ${euros(d.total)} €.${d.vence ? ` Vence el ${fecha(d.vence)}.` : ''}`,
+      'La tienes adjunta en PDF.']),
     '',
     'Un saludo,',
     d.empresa,

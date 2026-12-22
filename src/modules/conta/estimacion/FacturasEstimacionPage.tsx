@@ -34,7 +34,7 @@
 // una factura repartida dice «Varios grupos» y, al pasar el ratón, cada grupo con su importe.
 
 import { useMemo, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { CheckSquare, ChevronLeft, ChevronRight, Download, FilePlus2, Save, Undo2, UserRoundPlus, X } from 'lucide-react'
 import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -53,6 +53,7 @@ import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
 import { PdfDeLaFactura } from './PdfDeLaFactura'
+import { fraseSinPdfErp10, leerPdfDeErp10 } from './pdfDeErp10'
 import './estimacion.css'
 
 type Estado = 'propuesta' | 'guardada'
@@ -110,7 +111,9 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const [masIva, setMasIva] = useState(0)
   const [conRecargo, setConRecargo] = useState(false)
   // REC1 · «Traer de ERP10»: primero lo que entraría (ensayo), después traer.
-  const [traer, setTraer] = useState<{ fase: 'pedir' | 'mirando' | 'visto' | 'trayendo'; res?: TraidoDeErp10; error?: string } | null>(null)
+  // Con «?traer=1» (el botón «Traer de ERP10» de Importaciones) la ventana sale ya abierta.
+  const [consulta] = useSearchParams()
+  const [traer, setTraer] = useState<{ fase: 'pedir' | 'mirando' | 'visto' | 'trayendo'; res?: TraidoDeErp10; error?: string } | null>(consulta.get('traer') === '1' ? { fase: 'pedir' } : null)
 
   // Las facturas del año, las guardadas y lo que Sumied sabe de cada una (las emitidas: su cobro, su vencimiento, su PDF).
   const r = useLeer(e.accountId && e.companyId ? async () => {
@@ -236,10 +239,14 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const cobroProp = (k: keyof CobroAGuardar) => !emitidas && !enEdicion && !puesto && sabido.de !== null && !!sabido.c[k]
 
   // El PDF de la factura: el que emitió Sumied (Facturación) o el que llegó a Compras.
-  const rutaPdf = emitidas ? extra?.pdf ?? null : f?.recibida?.documento ?? null
+  const rutaPropia = emitidas ? extra?.pdf ?? null : f?.recibida?.documento ?? null
+  // ALT4b · Sin PDF propio, el que el documento tiene en ERP10 (lo baja conta-erp10-pdf y queda en conta-documentos).
+  const colaPdf = useLeer(f && !rutaPropia && e.accountId && e.companyId ? () => leerPdfDeErp10(e.accountId!, e.companyId!, f.id) : null, `pdf10:${f?.id}`)
+  const rutaErp10 = !rutaPropia && colaPdf.datos?.estado === 'guardado' ? colaPdf.datos.ruta : null
+  const rutaPdf = rutaPropia ?? rutaErp10
   const pdf = useLeer(rutaPdf ? async () => {
-    const url = emitidas ? await urlDelPdf(rutaPdf) : await getReceiptFileUrl(rutaPdf)
-    return url ? { url, foto: !emitidas && !/\.pdf($|\?)/i.test(rutaPdf) } : null
+    const url = emitidas || rutaErp10 ? await urlDelPdf(rutaPdf) : await getReceiptFileUrl(rutaPdf)
+    return url ? { url, foto: !emitidas && !rutaErp10 && !/\.pdf($|\?)/i.test(rutaPdf) } : null
   } : null, `pdf:${rutaPdf}`)
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
@@ -343,6 +350,8 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     }
   }
   const nTraer = traer?.res ? traer.res.recibidas.nuevas + traer.res.recibidas.casadas + traer.res.otros.nuevos + traer.res.otros.casados : 0
+  // ALT8 · Las ya traídas que entraron distintas de ERP10 (tipo, signo, retención) se corrigen al traer: también cuentan para el botón (20/12).
+  const nCorregir = traer?.res ? traer.res.recibidas.corregidas : 0
 
   const tercero = emitidas ? 'Cliente' : 'Proveedor'
   const deDonde = f ? (emitidas
@@ -621,7 +630,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                   <button type="button" className="au-hb" disabled={traer.fase === 'mirando' || traer.fase === 'trayendo'} onClick={() => setTraer(null)}>Cancelar</button>
                   {(traer.fase === 'pedir' || traer.fase === 'mirando')
                     ? <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'mirando'} onClick={() => void mirarErp10(true)}>{traer.fase === 'mirando' ? 'Mirando ERP10…' : 'Mirar qué entraría'}</button>
-                    : <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'trayendo' || nTraer === 0} onClick={() => void mirarErp10(false)}>{traer.fase === 'trayendo' ? 'Trayendo…' : nTraer === 0 ? 'Nada que traer' : `Traer ${nTraer}`}</button>}
+                    : <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'trayendo' || nTraer + nCorregir === 0} onClick={() => void mirarErp10(false)}>{traer.fase === 'trayendo' ? 'Trayendo…' : nTraer + nCorregir === 0 ? 'Nada que traer' : nTraer === 0 ? `Corregir ${nCorregir}` : nCorregir === 0 ? `Traer ${nTraer}` : `Traer ${nTraer} y corregir ${nCorregir}`}</button>}
                 </div>
               </div>
             )}
@@ -677,7 +686,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
           </section>
         </div>
         <PdfDeLaFactura nombre={f ? `Factura ${f.numero}.pdf` : ''} documento={f && rutaPdf ? pdf.datos ?? null : null} cargando={!!f && !!rutaPdf && pdf.datos === undefined && !pdf.error}
-          sinPdf={emitidas ? 'Esta factura no tiene el PDF de Facturación (llegó de otro programa o es anterior).' : f?.recibida?.origen === 'erp10' ? 'Traída de ERP10: su PDF sigue en ERP10.' : 'Esta factura llegó a Compras sin documento: adjúntalo allí.'}
+          sinPdf={emitidas ? (colaPdf.datos ? fraseSinPdfErp10(colaPdf.datos) : 'Esta factura no tiene el PDF de Facturación (llegó de otro programa o es anterior).') : f?.recibida?.origen === 'erp10' ? fraseSinPdfErp10(colaPdf.datos) : 'Esta factura llegó a Compras sin documento: adjúntalo allí.'}
           adjuntarTitulo={emitidas ? 'El PDF es el que emitió Sumied en Facturación' : 'El documento se adjunta en Compras'} />
       </div>
     </div>

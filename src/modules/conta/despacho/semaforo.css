@@ -1,0 +1,47 @@
+/* src/modules/conta/despacho/semaforo.css · SEM1b · Despacho › Empresas › Semáforo de autónomos. Solo tokens --s-* (claro y oscuro). */
+.s-sem { display: grid; gap: var(--s-4); padding: var(--s-5); max-width: var(--s-ancho-pantalla); min-width: 0; color: var(--s-tinta); font-size: var(--s-t-m); }
+:root[data-cinta='si'] .s-sem { align-content: start; padding: 0; }
+.s-sem h1 { margin: 0; font-size: var(--s-t-titulo); font-weight: var(--s-peso-titulo); line-height: 1.2; }
+.s-sem h2 { margin: 0 0 var(--s-2); font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); }
+.s-sem p { margin: 0; }
+.s-sem-apoyo { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.s-sem-resumen { font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); }
+.s-sem-barra { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; }
+.s-sem-aviso { padding: var(--s-3) var(--s-4); border-radius: var(--s-radio-bloque); background: var(--s-ok-fondo); color: var(--s-ok); font-size: var(--s-t-m); }
+.s-sem-aviso[data-tono='mal'] { background: var(--s-falta-fondo); color: var(--s-falta); }
+.s-sem-aviso[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.s-sem-aviso a { color: inherit; font-weight: var(--s-peso-fuerte); }
+.s-sem-caja { border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); background: var(--s-superficie); padding: var(--s-4); min-width: 0; }
+.s-sem-tabla-envoltura { overflow-x: auto; }
+.s-sem-tabla { width: 100%; border-collapse: collapse; font-size: var(--s-t-s); }
+.s-sem-tabla th { text-align: left; font-size: var(--s-t-xs); font-weight: var(--s-peso-fuerte); color: var(--s-apoyo); background: var(--s-suave); padding: var(--s-2); white-space: nowrap; }
+.s-sem-tabla td { padding: var(--s-2); border-top: 1px solid var(--s-borde-decorativo); vertical-align: middle; }
+.s-sem-tabla tr[data-clicable='1'] { cursor: pointer; }
+.s-sem-tabla tr[data-clicable='1']:hover { background: var(--s-accion-suave); }
+.s-sem-chips { display: flex; flex-wrap: wrap; gap: var(--s-1); }
+.s-sem-chip { display: inline-block; padding: 1px var(--s-2); border-radius: var(--s-radio-pildora); font-size: var(--s-t-xs); font-weight: var(--s-peso-fuerte); white-space: nowrap; }
+.s-sem-chip[data-color='rojo'] { background: var(--s-falta-fondo); color: var(--s-falta); }
+.s-sem-chip[data-color='ambar'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.s-sem-chip[data-color='verde'] { background: var(--s-ok-fondo); color: var(--s-ok); }
+.s-sem-punto { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.s-sem-punto[data-color='rojo'] { background: var(--s-falta); }
+.s-sem-punto[data-color='ambar'] { background: var(--s-duda); }
+.s-sem-punto[data-color='verde'] { background: var(--s-ok); }
+.s-sem-sumied { font-size: var(--s-t-xs); font-weight: var(--s-peso-fuerte); color: var(--s-propuesto-texto); background: var(--s-propuesto); border: 1px solid var(--s-propuesto-borde); border-radius: var(--s-radio-pildora); padding: 0 var(--s-2); white-space: nowrap; }
+.s-sem-situaciones { display: grid; gap: var(--s-2); }
+.s-sem-situacion { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr); gap: var(--s-2) var(--s-4); padding: var(--s-2) 0; border-top: 1px solid var(--s-borde-decorativo); }
+.s-sem-situacion strong { font-weight: var(--s-peso-fuerte); }
+.s-sem-acciones { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin-top: var(--s-1); }
+.s-sem-campo { height: var(--s-alto-control); border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); padding: 0 var(--s-2); font: inherit; background: var(--s-superficie); color: var(--s-tinta); min-width: 0; }
+.s-sem-ancho { min-width: 0; }
+.s-sem-area { box-sizing: border-box; width: 100%; min-height: 96px; border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); padding: var(--s-2); font: inherit; background: var(--s-superficie); color: var(--s-tinta); box-sizing: border-box; }
+@media (max-width: 767px) {
+  .s-sem { padding: var(--s-3); }
+  .s-sem h1 { font-size: var(--s-t-xl); }
+  .s-sem-situacion { grid-template-columns: 1fr; }
+  .s-sem-barra > * { flex: 1 1 auto; }
+}
+
+/* ALT7d · Alta en bloque */
+.s-sem-lote { display: grid; gap: var(--s-2); padding-top: var(--s-3); border-top: 1px solid var(--s-borde-decorativo); }
+.s-sem-lote + .s-sem-lote { margin-top: var(--s-2); }

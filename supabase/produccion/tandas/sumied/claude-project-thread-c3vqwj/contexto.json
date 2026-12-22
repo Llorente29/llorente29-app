@@ -1,0 +1,8 @@
+{
+ "_que": "TAR2 · una función y un disparador nuevos en conta_crm_tarea_punto; no cambia filas. Nada en el camino del pedido.",
+ "medido": "2026-12-20T01:30Z",
+ "tanda": {
+  "supabase/migrations/20261220T0130_c3vqwj_tar2_paso_hecho_linea.sql": "5f1740a23dc28dce40c46ef3c1344e91"
+ },
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

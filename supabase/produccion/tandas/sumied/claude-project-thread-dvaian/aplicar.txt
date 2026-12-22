@@ -1,0 +1,10 @@
+# REQ2 · El recargo de equivalencia en el 390 (continúa REQ1 #1370). La emitida con recargo lleva su recargo a [35]/[36],
+# [599]/[600], [601]/[602] o [41]/[42] y la [47] lo suma; el volumen de operaciones no cambia.
+# Rama claude/project-thread-dvaian. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0900  CAMBIA en caliente _conta_390_lineas, conta_impuesto_390_casillas y conta_impuesto_390_calcular (misma firma, por
+#         sustitución de texto medido, con respaldo). Ninguna fila. Ningún 390 se recalcula solo. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 19/12).
+cuenta: scripts/conta/produccion/cuentas/req2-recargo-390.sql
+supabase/migrations/20261221T0900_dvaian_req2_recargo_390.sql

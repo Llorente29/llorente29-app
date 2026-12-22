@@ -19,8 +19,10 @@ import { porTrozos } from '@/modules/conta/lib/leerTodas'
 import { leerEmitidas, leerGruposPuestos, leerOtros, leerRecibidas } from '@/modules/conta/services/estimacionService'
 import { armarLibro, cent, limitesTrimestre, type ActividadLibro, type FacturaParaLibro, type Grupo, type Libro, type ReglasGrupo, type Trimestre } from '@/modules/conta/estimacion/libro'
 import { anotacionesPersonal } from '@/modules/conta/estimacion/bienes'
-import { leerPersonal } from '@/modules/conta/services/bienesService'
+import { leerExistencias, leerPersonal } from '@/modules/conta/services/bienesService'
+import { anotacionesExistencias } from '@/modules/conta/estimacion/existencias'
 import { casillasAEuros, casillasDeEuros, fechaGasto130, fechaRecibida130, type Casillas, type Presentado } from '@/modules/conta/estimacion/modelo130'
+import type { Referencia130 } from '@/modules/conta/estimacion/pagoFraccionado130'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -89,25 +91,32 @@ export interface Ajustes130 {
   proponerDespacho: boolean
   /** La amortización del año por actividad (céntimos). */
   amortizaciones: Map<string, number>
+  /** EXI1 · Las existencias del año por actividad (céntimos) y las finales del año anterior (para proponer las iniciales). */
+  existencias: Map<string, { inicial: number; final: number }>
+  existenciasAnteriores: Map<string, number>
 }
 
 export async function leerAjustes130(accountId: string, companyId: string, ejercicio: number): Promise<Ajustes130> {
-  const [ej, perfil, desp, am] = await Promise.all([
+  const [ej, perfil, desp, am, ex] = await Promise.all([
     tabla('conta_estimacion_ejercicio').select('rendimiento_anterior').eq('account_id', accountId).eq('company_id', companyId).eq('ejercicio', ejercicio).maybeSingle(),
     tabla('company_tax_profile').select('proponer_bloqueo').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
     tabla('conta_despacho_modelos').select('proponer_bloqueo').eq('account_id', accountId).maybeSingle(),
     tabla('conta_estimacion_amortizacion').select('actividad_id, importe').eq('account_id', accountId).eq('company_id', companyId).eq('ejercicio', ejercicio),
+    tabla('conta_estimacion_existencias').select('actividad_id, ejercicio, inicial, final').eq('account_id', accountId).eq('company_id', companyId).in('ejercicio', [ejercicio - 1, ejercicio]),
   ])
-  for (const r of [ej, perfil, desp, am]) {
+  for (const r of [ej, perfil, desp, am, ex]) {
     if (r.error && !noExiste(r.error as { code?: string; message: string })) throw new Error(mensaje('No se han podido leer los datos del 130 de la ficha', r.error))
   }
   const fila = (r: { data: unknown; error: unknown }) => (r.error ? null : (r.data as Fila | null))
   const e = fila(ej), p = fila(perfil), d = fila(desp)
+  const exFilas = ex.error ? [] : ((ex.data ?? []) as Fila[])
   return {
     rendimientoAnterior: e?.rendimiento_anterior == null ? null : cent(e.rendimiento_anterior as number),
     proponerBloqueo: p?.proponer_bloqueo == null ? null : p.proponer_bloqueo === true,
     proponerDespacho: d?.proponer_bloqueo == null ? true : d.proponer_bloqueo === true,
     amortizaciones: new Map((am.error ? [] : ((am.data ?? []) as Fila[])).map((x) => [String(x.actividad_id), cent(x.importe as number)])),
+    existencias: new Map(exFilas.filter((x) => Number(x.ejercicio) === ejercicio).map((x) => [String(x.actividad_id), { inicial: cent(x.inicial as number), final: cent(x.final as number) }])),
+    existenciasAnteriores: new Map(exFilas.filter((x) => Number(x.ejercicio) === ejercicio - 1).map((x) => [String(x.actividad_id), cent(x.final as number)])),
   }
 }
 
@@ -164,10 +173,10 @@ export async function leerLibros130(o: {
   const { desde, hasta } = limitesTrimestre(ejercicio, o.trimestre, 'acumulado')
   // Los gastos se leen desde el 1 de octubre del año anterior: los que su 4T ya presentado empuja al 1 de enero.
   const desdeGastos = `${ejercicio - 1}-10-01`
-  const [emitidas, otrosIng, recibidas, otrosGas, personal] = await Promise.all([
+  const [emitidas, otrosIng, recibidas, otrosGas, personal, existencias] = await Promise.all([
     leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta),
     leerRecibidas(a, c, desdeGastos, hasta), leerOtros(a, c, 'gasto', desdeGastos, hasta),
-    leerPersonal(a, c, desde, hasta),
+    leerPersonal(a, c, desde, hasta), leerExistencias(a, c, desde, hasta),
   ])
   // LEC1 · Lo guardado y las llegadas, de las facturas del periodo (no de toda la empresa: Anny tiene 21.117 emitidas traídas).
   const idsR = recibidas.map((f) => f.id)
@@ -199,11 +208,13 @@ export async function leerLibros130(o: {
     return [{ ...m, fecha: x.fecha }]
   })
   return {
-    ingresos: armarLibro({ tipo: 'ingresos', facturas: emitidas, otros: otrosIng, puestos: puestosE, actividades: o.actividades, reglas: o.reglas, grupos: o.gruposIngresos }),
+    ingresos: armarLibro({ tipo: 'ingresos', facturas: emitidas, otros: otrosIng, puestos: puestosE, actividades: o.actividades, reglas: o.reglas, grupos: o.gruposIngresos,
+      // EXI1 · Las existencias que suben son ingreso del 31/12 (grupo 09).
+      extras: anotacionesExistencias(existencias, 'ingresos', desde, hasta) }),
     // BIE1 · El personal del mes (018) es gasto del libro, con sus grupos (04–09). La amortización de las fichas no va aquí: el
     // 130 la suma aparte (casilla 02 = libro + amortización + 5 %), como la maqueta.
     gastos: armarLibro({ tipo: 'gastos', facturas: recibidas130, otros: otros130, puestos: puestosR, actividades: o.actividades, reglas: o.reglas, grupos: o.gruposGastos,
-      extras: anotacionesPersonal(personal, desde, hasta) }),
+      extras: [...anotacionesPersonal(personal, desde, hasta), ...anotacionesExistencias(existencias, 'gastos', desde, hasta)] }),
     movidos, deErp10,
   }
 }
@@ -289,9 +300,46 @@ export async function guardarAmortizacion(companyId: string, actividadId: string
   return String(r.texto)
 }
 
+export async function guardarExistencias(companyId: string, actividadId: string, ejercicio: number, inicial: string, final: string): Promise<string> {
+  const n = (t: string) => { const v = t.trim().replace(/\./g, '').replace(',', '.'); return v ? v : null }
+  const r = await rpc<{ texto: string }>('conta_estimacion_existencias_poner', { p_company: companyId, p_actividad: actividadId, p_ejercicio: ejercicio, p_inicial: n(inicial), p_final: n(final) })
+  return String(r.texto)
+}
+
 export async function guardarAjustes130(companyId: string, ejercicio: number, rendimiento: string, proponer: boolean | null): Promise<string> {
   const v = rendimiento.trim().replace(/\./g, '').replace(',', '.')
   const r = await rpc<{ texto: string }>('conta_estimacion_ajustes_130', { p_company: companyId, p_ejercicio: ejercicio, p_rendimiento_anterior: v ? v : null, p_proponer_bloqueo: proponer })
+  return String(r.texto)
+}
+
+/**
+ * P27b · Lo de la Renta de un ejercicio que decide el 130 de dos años después (RDL 43/2026): cifra de negocios, días de actividad,
+ * sin actividad, cuota diferencial y pagos fraccionados. null: no hay fila o la base aún no tiene las columnas.
+ */
+export async function leerRentaReferencia(accountId: string, companyId: string, ejercicioRenta: number): Promise<Referencia130 | null> {
+  const r = await tabla('conta_estimacion_ejercicio').select('renta_cifra_negocios, renta_dias_actividad, renta_sin_actividad, renta_cuota_diferencial, renta_pagos_fraccionados')
+    .eq('account_id', accountId).eq('company_id', companyId).eq('ejercicio', ejercicioRenta).maybeSingle()
+  if (r.error) {
+    if (noExiste(r.error as { code?: string; message: string })) return null
+    throw new Error(mensaje('No se ha podido leer la Renta de referencia del 130', r.error))
+  }
+  const f = r.data as Fila | null
+  if (!f) return null
+  const c = (v: unknown) => (v == null ? null : cent(v as number))
+  return {
+    cifraNegocios: c(f.renta_cifra_negocios), diasActividad: f.renta_dias_actividad == null ? null : Number(f.renta_dias_actividad),
+    sinActividad: f.renta_sin_actividad === true, cuotaDiferencial: c(f.renta_cuota_diferencial), pagosFraccionados: c(f.renta_pagos_fraccionados),
+  }
+}
+
+export interface RentaTecleada { cifraNegocios: string; diasActividad: string; sinActividad: boolean; cuotaDiferencial: string; pagosFraccionados: string }
+
+export async function guardarRentaReferencia(companyId: string, ejercicioRenta: number, v: RentaTecleada): Promise<string> {
+  const num = (x: string) => { const t = x.trim().replace(/\./g, '').replace(',', '.'); return t ? t : null }
+  const r = await rpc<{ texto: string }>('conta_estimacion_renta_referencia', {
+    p_company: companyId, p_ejercicio: ejercicioRenta, p_cifra_negocios: num(v.cifraNegocios), p_dias_actividad: v.diasActividad.trim() ? Number(v.diasActividad.trim()) : null,
+    p_sin_actividad: v.sinActividad, p_cuota_diferencial: num(v.cuotaDiferencial), p_pagos_fraccionados: num(v.pagosFraccionados),
+  })
   return String(r.texto)
 }
 

@@ -1,0 +1,6 @@
+# CB6 · la vuelta atrás, en orden inverso: primero la tanda 4, luego la 3, la 2 y la 1. Cada una solo toca lo que la tanda escribió.
+cuenta: scripts/conta/produccion/cuentas/cb6-datos-cobro-anny.sql
+supabase/vuelta-atras/20261219T1903_bhjtkx_cb6_tipo_por_nif.down.sql
+supabase/vuelta-atras/20261219T1902_bhjtkx_cb6_tres_titulares_correo.down.sql
+supabase/vuelta-atras/20261219T1901_bhjtkx_cb6_alimentos_nudm_pagador.down.sql
+supabase/vuelta-atras/20261219T1900_bhjtkx_cb6_bubbledetail_a_la_sociedad.down.sql

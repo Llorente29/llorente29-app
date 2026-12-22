@@ -52,6 +52,8 @@ export interface SalidaEmpresa {
   lotes: number
   /** X38 · El código es el de la empresa de pruebas del despacho (otro NIF). */
   pruebas?: boolean
+  /** ESP1 · Cada factura emitida sale a ERP10 en cuanto tiene su PDF, sin esperar a que cuadren los cobros del mes. */
+  facturasAlEmitir?: boolean
 }
 
 const SIN_SALIDA: SalidaEmpresa = { encendida: false, codigo: null, largo: null, desde: null, carpeta: null, cambiadoPor: null, cambiadoEn: null, lotes: 0, pruebas: false }
@@ -71,8 +73,13 @@ export async function leerSalidaEmpresa(accountId: string, companyId: string): P
   const f = data as Record<string, unknown> | null
   if (!f) return SIN_SALIDA
   // X38 · Aparte: una base sin la columna (staging antes de la tanda) no tumba la ficha.
-  const { data: pr } = await tabla('conta_erp10_salida_empresa').select('es_pruebas').eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
+  const [{ data: pr }, { data: fe }] = await Promise.all([
+    tabla('conta_erp10_salida_empresa').select('es_pruebas').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
+    // ESP1 · Aparte por lo mismo.
+    tabla('conta_erp10_salida_empresa').select('facturas_al_emitir').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
+  ])
   return {
+    facturasAlEmitir: (fe as Record<string, unknown> | null)?.facturas_al_emitir === true,
     pruebas: (pr as Record<string, unknown> | null)?.es_pruebas === true,
     encendida: f.encendida === true, codigo: s(f.codigo_erp10), largo: f.largo_subcuenta == null ? null : Number(f.largo_subcuenta),
     desde: s(f.desde), carpeta: s(f.carpeta_pdf), cambiadoPor: s(f.cambiado_por_nombre), cambiadoEn: s(f.cambiado_en),
@@ -277,6 +284,20 @@ export async function leerFacturasFuera(companyId: string, mes: string): Promise
 /** Encender o apagar «Las facturas las emite Cegid» (un administrador). Devuelve la frase de la base. */
 export async function ponerFacturasFuera(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
   const r = await rpc<{ texto: string }>('conta_erp10_facturas_fuera_poner', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })
+  return String(r.texto)
+}
+
+/** ESP4 · Si las facturas de la empresa salen a ERP10 al emitirse, o esperan a que cuadren los cobros del mes (null: no tiene salida). */
+export async function leerFacturasAlEmitir(accountId: string, companyId: string): Promise<boolean | null> {
+  const { data, error } = await tabla('conta_erp10_salida_empresa').select('encendida, facturas_al_emitir').eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
+  if (error) throw new Error(mensaje('No se ha podido leer si las facturas salen al emitirse', error))
+  const f = data as { encendida?: boolean; facturas_al_emitir?: boolean } | null
+  return f?.encendida === true ? f.facturas_al_emitir === true : null
+}
+
+/** ESP4 · Encender o apagar «Las facturas salen a ERP10 al emitirse» (un administrador). Devuelve la frase de la base. */
+export async function ponerFacturasAlEmitir(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_erp10_facturas_al_emitir_poner', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })
   return String(r.texto)
 }
 

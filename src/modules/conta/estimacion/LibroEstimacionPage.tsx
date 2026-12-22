@@ -15,7 +15,8 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { leerEmitidas, leerGruposPuestos, leerOtros, leerRecibidas } from '@/modules/conta/services/estimacionService'
-import { leerBienes, leerPersonal } from '@/modules/conta/services/bienesService'
+import { leerBienes, leerExistencias, leerPersonal } from '@/modules/conta/services/bienesService'
+import { anotacionesExistencias } from './existencias'
 import { anotacionesAmortizacion, anotacionesPersonal, type Bien, type Personal } from './bienes'
 import {
   TITULO_LIBRO, armarLibro, columnasLibro, eur, fechaEs, filasExcel, limitesTrimestre, textoPeriodo,
@@ -43,25 +44,25 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     const a = e.accountId!, c = e.companyId!
     if (tipo === 'ingresos') {
       // Lo guardado, solo de las facturas del periodo (sin ids leía todas las emitidas de ERP10 desde 2018).
-      const [facturas, otros] = await Promise.all([leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta)])
+      const [facturas, otros, existencias] = await Promise.all([leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerExistencias(a, c, desde, hasta)])
       const puestos = await leerGruposPuestos(a, c, 'emitida', facturas.map((x) => x.id))
-      return { facturas, otros, puestos, bienes: [] as Bien[], personal: [] as Personal[] }
+      return { facturas, otros, puestos, bienes: [] as Bien[], personal: [] as Personal[], existencias }
     }
     // REC1 · Las recibidas sin guardar (leídas del PDF, de Compras) son propuestas: el libro las cuenta aparte y no las anota.
     // BIE1 · Y lo que no sale de un documento: la amortización calculada desde Inmovilizado (grupos 22 y 23, al final de cada
     // trimestre) y el personal de cada mes (grupos 04–09).
-    const [facturas, otros, puestos, bienes, personal] = await Promise.all([leerRecibidas(a, c, desde, hasta), leerOtros(a, c, 'gasto', desde, hasta), leerGruposPuestos(a, c, 'recibida'),
-      leerBienes(a, c), leerPersonal(a, c, desde, hasta)])
-    return { facturas, otros, puestos, bienes: bienes.bienes, personal }
+    const [facturas, otros, puestos, bienes, personal, existencias] = await Promise.all([leerRecibidas(a, c, desde, hasta), leerOtros(a, c, 'gasto', desde, hasta), leerGruposPuestos(a, c, 'recibida'),
+      leerBienes(a, c), leerPersonal(a, c, desde, hasta), leerExistencias(a, c, desde, hasta)])
+    return { facturas, otros, puestos, bienes: bienes.bienes, personal, existencias }
   } : null, `${e.companyId}:libro:${tipo}:${desde}:${hasta}:${e.datos ? 'si' : 'no'}`)
 
   const libro = useMemo(() => (e.datos && apuntes.datos ? armarLibro({
     tipo, facturas: apuntes.datos.facturas, otros: apuntes.datos.otros, puestos: apuntes.datos.puestos,
     actividades: e.datos.actividades, reglas: e.datos.reglas, grupos: e.datos.grupos, actividad: actividad || null,
-    extras: tipo === 'gastos' ? [
+    extras: [...anotacionesExistencias(apuntes.datos.existencias, tipo, desde, hasta), ...(tipo === 'gastos' ? [
       ...anotacionesPersonal(apuntes.datos.personal, desde, hasta),
       ...anotacionesAmortizacion(apuntes.datos.bienes, anio, modo === 'acumulado' ? ([1, 2, 3, 4] as Trimestre[]).filter((q) => q <= t) : [t], hoy.anio, e.datos.reglas.actividadPorDefecto?.id ?? null),
-    ] : [],
+    ] : [])],
   }) : null), [e.datos, apuntes.datos, tipo, actividad, desde, hasta, anio, modo, t, hoy.anio])
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
@@ -91,7 +92,7 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   // repartida en varios grupos lleva un solo número y cada línea su parte («4/1», «4/2»).
   let k = 0
   // BIE1 · La amortización calculada y el personal no son documentos: sin número («—»), como la maqueta.
-  const numeros = (libro?.anotaciones ?? []).map((a) => (a.origen === 'amortizacion' || a.origen === 'personal' ? '—' : a.origen === 'otro' ? `O-${a.numero}` : a.parte ? `${a.parte.i === 1 ? ++k : k}/${a.parte.i}` : String(++k)))
+  const numeros = (libro?.anotaciones ?? []).map((a) => (a.origen === 'amortizacion' || a.origen === 'personal' || a.origen === 'existencias' ? '—' : a.origen === 'otro' ? `O-${a.numero}` : a.parte ? `${a.parte.i === 1 ? ++k : k}/${a.parte.i}` : String(++k)))
 
   return (
     <div className="au" data-prueba={`libro-${tipo}`}>
@@ -106,7 +107,7 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
           <span className="au-esp" />
           <button type="button" className="au-hb" onClick={bajarPdf} disabled={!libro}><FileDown aria-hidden /> PDF</button>
           <button type="button" className="au-hb" onClick={bajarExcel} disabled={!libro}><FileSpreadsheet aria-hidden /> Excel</button>
-          <button type="button" className="au-hb" data-tipo="pri" disabled title="Formato AEAT (el libro registro unificado de I.V.A. e I.R.P.F.): aún no está en Sumied"><Download aria-hidden /> Formato AEAT</button>
+          <button type="button" className="au-hb" data-tipo="pri" title="Formato AEAT: el libro registro unificado de I.V.A. e I.R.P.F." onClick={() => navegar(rutaConta(tipo === 'ingresos' ? CONTA.rutas.estRegistroVentas : CONTA.rutas.estRegistroCompras))}><Download aria-hidden /> Formato AEAT</button>
         </header>
         <div className="au-cuerpo">
           <div className="au-principal">

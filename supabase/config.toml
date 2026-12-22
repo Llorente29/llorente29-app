@@ -191,6 +191,7 @@ verify_jwt = true
 
 # (25/11) conta-cegid-leer · Q10. Leer la facturación de Cegid (DiezREC): clientes con sus conceptos fijos,
 # conceptos y facturas emitidas, a las tablas conta_cegid_*. Solo lee; con la sesión de quien pulsa.
+# QF2c · O la vuelta sola de QBO (clave anónima + x-cron-secret): solo «ultimas», con la llave de emitir encendida.
 [functions.conta-cegid-leer]
 verify_jwt = true
 
@@ -216,6 +217,7 @@ verify_jwt = true
 
 # (12/12) conta-f3-apuntar · F3b-1. Lo decidido entra solo en lo que se emite, sin «Añadir»: el único sitio donde corre la regla
 # de lo que se factura (planMandar y planCobro de _shared); lo guarda la base en una transacción. Con la sesión de quien pulsa.
+# QF2c · O la vuelta sola de QBO (clave anónima + x-cron-secret): solo «al_dia», escribiendo por conta_qbo_solo_como (llave encendida).
 [functions.conta-f3-apuntar]
 verify_jwt = true
 
@@ -244,6 +246,18 @@ verify_jwt = false
 
 # (18/12) conta-erp10-cuadre · CN2a. El cuadre nocturno Sumied ↔ ERP10 (cron) y «Cuadrar ahora» (con la sesión, que se comprueba dentro).
 [functions.conta-erp10-cuadre]
+verify_jwt = false
+
+# (22/12) conta-erp10-cuadre-sociedad · CN5a. Las facturas emitidas de una sociedad (QBO) contra ERP10, cada noche (cron) y «Cuadrar ahora».
+[functions.conta-erp10-cuadre-sociedad]
+verify_jwt = false
+
+# (22/12) conta-erp10-traer-sola · ESP6. Lo que se mete a mano en ERP10 entra solo en Sumied (cron, x-cron-secret, que se comprueba dentro). Solo lee de ERP10.
+[functions.conta-erp10-traer-sola]
+verify_jwt = false
+
+# (19/12) conta-erp10-alta-bloque · ALT7c2. El alta nocturna en bloque de los autónomos en verde (cron, x-cron-secret). Solo lee de ERP10 (clienteErp10Alta).
+[functions.conta-erp10-alta-bloque]
 verify_jwt = false
 
 # (13/11) conta-pdf · B01r26. El enlace permanente del PDF de una factura que
@@ -579,6 +593,14 @@ verify_jwt = false
 [functions.conta-crm-chat-resumen]
 verify_jwt = true
 
+# FD17 · «Resumen IA» de la ficha del cliente: lo llama la ficha con la sesión de quien pide (lee y guarda con ella).
+[functions.conta-crm-ficha-resumen]
+verify_jwt = true
+
+# IAN4 · Los agentes de CRM › Agentes: los llama la pantalla con la sesión de quien pregunta (lee con ella). Contesta por trozos.
+[functions.conta-agentes]
+verify_jwt = true
+
 # TAUTO · Tareas que se crean solas al analizar un mensaje del cliente: solo la llama el servidor (reloj conta-crm-analisis,
 # cada 5 minutos) con x-cron-secret, sin sesión.
 [functions.conta-crm-mensaje-analizar]
@@ -612,4 +634,37 @@ verify_jwt = false
 # SUS3 (18/12) conta-bitrix-suspension · refleja al cliente suspendido en Bitrix24 (campo, comentario y chat «Cobros»).
 # verify_jwt = false: solo con x-cron-secret (pg_cron cada 5 min, solo con el ajuste encendido).
 [functions.conta-bitrix-suspension]
+verify_jwt = false
+
+# (19/12) conta-erp10-alta · ALT3. Dar de alta un autónomo en Sumied con solo su código de ERP10: «ver» (la propuesta, no escribe)
+# y «dar_de_alta» (conta_alta_erp10_codigo y después trae recibidas y otros gastos). Solo el administrador del despacho.
+[functions.conta-erp10-alta]
+verify_jwt = true
+
+# (19/12) conta-erp10-semaforo · SEM1a. Lee de ERP10 (solo GET) lo que necesita el semáforo de autónomos de 1 o 2 códigos del
+# despacho y lo guarda con conta_semaforo_guardar_lectura. Solo el administrador del despacho.
+[functions.conta-erp10-semaforo]
+verify_jwt = true
+
+[functions.conta-erp10-pdf]
+verify_jwt = false
+
+# (19/12) conta-qbo-listo-facturar · QF1. El control «listo para facturar» de QBO: solo lee (la regla de planMandar y la ficha de la base).
+# Con la sesión de quien pulsa o, de noche, con x-cron-secret (conta_qbo_listo_despertar).
+[functions.conta-qbo-listo-facturar]
+verify_jwt = false
+
+# TAV1 · Correos internos de tareas (resumen de la mañana, aviso al vencer). Solo con x-cron-secret (lo despierta la base).
+[functions.conta-crm-correo]
+verify_jwt = false
+
+# (19/12) conta-qbo-emitir-solo · QF2b. La vuelta diaria EN SECO de la emisión sola de QBO: no emite ni envía nada; deja un parte interno.
+# (20/12) QF2c · Con la llave de emitir encendida (conta_qbo_solo, apagada de serie) y x-cron-secret, emite, hace los PDF y, con la de enviar, envía.
+# Con x-cron-secret (conta_qbo_solo_despertar) o con la sesión de un administrador o encargado.
+[functions.conta-qbo-emitir-solo]
+verify_jwt = false
+
+# IAN1 (21/12) conta-conector · El conector de Sumied para la IA de cada usuario (su Claude o su ChatGPT), solo lee. La IA no
+# trae una sesión de Sumied sino una llave nuestra, que la función comprueba en cada petición; nuestras pantallas sí la traen.
+[functions.conta-conector]
 verify_jwt = false

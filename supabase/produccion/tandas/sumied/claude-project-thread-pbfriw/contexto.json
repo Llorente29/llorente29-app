@@ -1,0 +1,19 @@
+{
+ "_que": "QF2c · la 0015 solo añade: una columna vacía, dos funciones nuevas y un cron nuevo. No toca ninguna fila ni función existente; las llaves siguen apagadas. Nada en el camino del pedido.",
+ "medido": "2026-12-19T23:20Z",
+ "tanda": {
+  "supabase/migrations/20261220T0015_qf2c_qbo_solo_emitir.sql": "0834712437baffe5664fbaa640bd249d"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

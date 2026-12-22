@@ -84,6 +84,41 @@ export function peticionDeCobro(r: Recibo, importeCent: number, mandatoId: strin
   }
 }
 
+export interface PeticionDeCobroExtra {
+  metodo: 'POST'
+  ruta: '/payments'
+  cabeceras: { 'Idempotency-Key': string; 'GoCardless-Version': string }
+  cuerpo: {
+    payments: {
+      amount: number
+      currency: 'EUR'
+      charge_date?: string
+      description: string
+      /** NUNCA la clave «recibo»: así frenos.ts lo ve como un cargo suelto («aparte») en el cobro del mes y no lo une ni lo para. */
+      metadata: { extra: string; nota: string }
+      links: { mandate: string }
+    }
+  }
+}
+
+/**
+ * TE3b · Lo que se manda a GoCardless para cobrar la nota de un trabajo extra («ahora, aparte»). Aparte de peticionDeCobro (la del mes, que no se toca):
+ * sin recibo ni mes, con la clave `extra:<id de la nota>` (también la Idempotency-Key) y el concepto «Trabajo extra NC-…». Lanza si algo no cuadra.
+ */
+export function peticionDeCobroExtra(notaId: string, importeCent: number, mandatoId: string, cargoEl: string | null, nota: string): PeticionDeCobroExtra {
+  if (!NOTA_DE_CARGO.test(nota)) throw new Error('La nota extra no tiene su número de nota de cargo (NC-AAAA-nnnnn): no se envía.')
+  if (!/^[0-9a-f-]{36}$/i.test(notaId)) throw new Error('La nota extra no tiene un identificador válido.')
+  if (!Number.isInteger(importeCent) || importeCent <= 0) throw new Error('El importe del cobro tiene que ser mayor que cero y en céntimos.')
+  if (!/^MD[0-9A-Z]+$/.test(mandatoId)) throw new Error('El mandato no tiene la forma de un mandato de GoCardless.')
+  if (cargoEl !== null && !/^\d{4}-\d{2}-\d{2}$/.test(cargoEl)) throw new Error('La fecha de cargo tiene que ser AAAA-MM-DD.')
+  const clave = `extra:${notaId}`
+  return {
+    metodo: 'POST', ruta: '/payments',
+    cabeceras: { 'Idempotency-Key': clave, 'GoCardless-Version': VERSION_GOCARDLESS },
+    cuerpo: { payments: { amount: importeCent, currency: 'EUR', ...(cargoEl ? { charge_date: cargoEl } : {}), description: `Trabajo extra ${nota}`.slice(0, 100), metadata: { extra: clave, nota }, links: { mandate: mandatoId } } },
+  }
+}
+
 /** Lo que significa la respuesta de GoCardless al crear el cobro. */
 export type RespuestaDeCobro =
   | { tipo: 'creado'; cobroId: string; estado: string; cargoEl: string | null }
@@ -215,7 +250,11 @@ export function leerCancelacion(status: number, respuesta: unknown): { cancelado
 }
 
 /** nº 70 · Una suscripción de GoCardless, como se leyó (conta_gc_suscripcion). */
-export interface SuscripcionGuardada { importeCent: number; intervalo: string; cada: number; estado: string; proximoCobro: string | null; inicio: string | null }
+export interface SuscripcionGuardada {
+  importeCent: number; intervalo: string; cada: number; estado: string; proximoCobro: string | null; inicio: string | null
+  /** GC1 · En pausa porque la pausó Sumied (C4, conta_cobro_pausa) para cobrar él ese mes. Una pausa de otro no cuenta. */
+  pausadaPorSumied?: boolean
+}
 
 const mesesDesde = (de: string, a: string) => (Number(a.slice(0, 4)) - Number(de.slice(0, 4))) * 12 + Number(a.slice(5, 7)) - Number(de.slice(5, 7))
 
@@ -227,8 +266,8 @@ const mesesDesde = (de: string, a: string) => (Number(a.slice(0, 4)) - Number(de
  * diciembre, son 300 € en su mes. Las semanales no se comparan con un mes.
  * Null si no tiene ninguna activa.
  */
-export function gocardlessEnElMes(suscripciones: readonly SuscripcionGuardada[], mes: string): number | null {
-  const activas = suscripciones.filter((s) => s.estado === 'active')
+export function gocardlessEnElMes(suscripciones: readonly SuscripcionGuardada[], mes: string, estados: readonly string[] = ['active']): number | null {
+  const activas = suscripciones.filter((s) => estados.includes(s.estado))
   if (!activas.length) return null
   let total = 0
   for (const s of activas) {
@@ -242,6 +281,20 @@ export function gocardlessEnElMes(suscripciones: readonly SuscripcionGuardada[],
     if (((d % meses) + meses) % meses === 0) total += s.importeCent
   }
   return total
+}
+
+/**
+ * Anny enero (19/12/2026) · GC1 · REGLA DE JULIO: «GoCardless manda en cliente,
+ * concepto e importe». ¿Le cobra GoCardless algo a este cliente en este mes? Una
+ * suscripción activa con cargo en el mes y de más de 0 €, o una que pausó SUMIED
+ * (C4) para cobrar él ese mes. Una pausada por otro (en GoCardless o en Bitrix)
+ * NO: GoCardless no la cobra (medido 19/12: dos de baja en Anny, 53 € y 6,05 €).
+ * Con esto, la situación del CRM (de baja, «solo renta» o sin situación) ya no
+ * deja fuera a quien GoCardless cobra.
+ */
+export function gocardlessLoCobra(suscripciones: readonly SuscripcionGuardada[], mes: string): boolean {
+  const cuentan = suscripciones.filter((s) => s.estado === 'active' || (s.estado === 'paused' && s.pausadaPorSumied === true))
+  return (gocardlessEnElMes(cuentan, mes, ['active', 'paused']) ?? 0) > 0
 }
 
 /**

@@ -1,0 +1,6 @@
+# fx22 · Enlazar 21 clientes de GoCardless de QBO con la ficha que ya usan sus líneas (Julio 21/12: «ok»). Rama claude/project-thread-43szmc.
+#
+#   1900  CAMBIA EN CALIENTE conta_gc_cliente.party_id, conta_gc_enlace, conta_gestoria_decision y conta_gestoria_diferencia (solo esas 21 filas, con guardas
+#         y un recuento final de 21). No crea fichas ni toca cobros, facturas o importes.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-43szmc.sql
+supabase/migrations/20261221T1900_fx22_enlazar_21_clientes_gc_qbo.sql

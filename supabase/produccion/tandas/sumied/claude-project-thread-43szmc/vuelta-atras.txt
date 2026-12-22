@@ -1,0 +1,3 @@
+# fx22 · la vuelta atrás: los 21 clientes vuelven a sin ficha y su enlace a como estaba.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-43szmc.sql
+supabase/vuelta-atras/20261221T1900_fx22_enlazar_21_clientes_gc_qbo.down.sql

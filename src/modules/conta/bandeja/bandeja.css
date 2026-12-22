@@ -1,0 +1,125 @@
+/* src/modules/conta/bandeja/bandeja.css
+ *
+ * Paso 3 de Sumied · La Bandeja única (lienzo, tablero Contabilidad por aprobar). Solo variables --s-* (las fichas de
+ * diseno/tokens.css): cambiar el aspecto es cambiar las fichas. Nada sale de .bj.
+ */
+
+.bj { max-width: 1360px; margin: 0 auto; padding: var(--s-6) var(--s-6) var(--s-12); display: flex; flex-direction: column; gap: var(--s-4); color: var(--s-tinta); font-family: var(--s-letra); font-size: var(--s-t-m); line-height: 1.5; }
+.bj *, .bj *::before, .bj *::after { box-sizing: border-box; }
+.bj .s-cifra { font-variant-numeric: tabular-nums; }
+
+.bj-cabeza { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--s-3); }
+.bj-titulos { flex: 1 1 520px; min-width: 0; }
+.bj-miga { margin: 0; font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.bj-miga a { color: var(--s-accion); text-decoration: none; }
+.bj-miga a:hover { text-decoration: underline; }
+.bj-titulo { margin: 2px 0 0; font-size: var(--s-t-titulo); font-weight: var(--s-peso-titulo); letter-spacing: -0.015em; display: flex; align-items: center; gap: var(--s-2); }
+.bj-contador { padding: 0 var(--s-2); border-radius: var(--s-radio-pildora); background: var(--s-accion-suave); color: var(--s-accion); font-size: var(--s-t-l); }
+.bj-apoyo { margin: 0; color: var(--s-apoyo); font-size: var(--s-t-s); }
+.bj-titulos > .bj-apoyo { font-size: var(--s-t-m); }
+.bj-acciones { display: flex; gap: var(--s-2); flex-wrap: wrap; }
+
+.bj-aviso { display: flex; }
+.bj-fallo { display: flex; align-items: center; gap: var(--s-3); margin: 0; padding: var(--s-3) var(--s-4); border-radius: var(--s-radio-boton); background: var(--s-falta-fondo); color: var(--s-falta); }
+.bj-vacio { margin: 0; padding: var(--s-4); color: var(--s-apoyo); }
+.bj-nota { margin: 0; font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.bj-enlace { border: 0; background: none; padding: 0; color: var(--s-accion); font: inherit; font-size: var(--s-t-s); cursor: pointer; text-align: left; }
+.bj-enlace:hover { text-decoration: underline; }
+
+/* Sin `ver`: las filas de trabajo. */
+.bj-filas { display: flex; flex-direction: column; gap: var(--s-2); }
+.bj-grupo { margin: var(--s-2) 0 0; font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); color: var(--s-apoyo); text-transform: uppercase; letter-spacing: var(--s-espaciado-mayus); }
+
+/* Con `ver`: la cola, el documento y lo que propongo. */
+.bj-caja { background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); overflow: hidden; }
+.bj-caja-titulo { margin: 0; font-size: var(--s-t-l); font-weight: var(--s-peso-titulo); }
+.bj-vacio-grande { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-3); padding: var(--s-6); }
+.bj-vacio-grande p { margin: 0; }
+.bj-tres { display: flex; flex-wrap: wrap; gap: var(--s-4); align-items: stretch; }
+.bj-cola { flex: 0 1 300px; min-width: 260px; display: flex; flex-direction: column; max-height: 720px; overflow-y: auto; }
+.bj-cola-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: var(--s-3) 14px; border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+.bj-chip { display: inline-block; padding: 2px 10px; border-radius: var(--s-radio-pildora); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); background: var(--s-neutro-fondo); color: var(--s-apoyo); }
+.bj-chip[data-tono='accion'] { background: var(--s-accion-suave); color: var(--s-accion); }
+.bj-chip[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.bj-chip[data-tono='ok'] { background: var(--s-ok-fondo); color: var(--s-ok); }
+.bj-cola-fila {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--s-3); padding: var(--s-3) 14px; min-height: var(--s-tactil);
+  border: 0; border-bottom: var(--s-linea) solid var(--s-borde-decorativo); border-left: 3px solid transparent;
+  background: var(--s-superficie); color: var(--s-tinta); font: inherit; text-align: left; cursor: pointer;
+}
+.bj-cola-fila[aria-selected='true'] { background: var(--s-accion-suave); border-left-color: var(--s-accion); }
+.bj-cola-fila:focus-visible { outline: 2px solid var(--s-foco); outline-offset: -2px; }
+.bj-cola-titulo { font-weight: var(--s-peso-medio); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bj-cola-estado { font-size: var(--s-t-xs); color: var(--s-apoyo); text-align: right; }
+.bj-cola-estado[data-tono='duda'] { color: var(--s-duda); }
+.bj-cola-pie { padding: var(--s-3) 14px; }
+
+.bj-centro { flex: 1 1 380px; min-width: 0; padding: var(--s-5); background: var(--s-suave); }
+.bj-papel { display: flex; flex-direction: column; gap: var(--s-4); min-height: 420px; padding: 28px; border-radius: var(--s-radio-campo); background: var(--s-documento); box-shadow: var(--s-sombra-documento); }
+.bj-papel-cabeza { display: flex; justify-content: space-between; gap: var(--s-4); }
+.bj-papel-quien { font-size: var(--s-t-l); }
+.bj-derecha { text-align: right; }
+.bj-fuerte { font-weight: var(--s-peso-fuerte); }
+.bj-mono { font-family: var(--s-letra-clave); }
+.bj-datos { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s-2) var(--s-4); margin: 0; }
+.bj-datos dt { color: var(--s-apoyo); }
+.bj-datos dd { margin: 0; }
+.bj-datos-propuesta { padding: var(--s-4) 18px; }
+
+.bj-propuesta { flex: 1 1 400px; min-width: 0; display: flex; flex-direction: column; }
+.bj-propuesta-cabeza { display: flex; align-items: center; gap: var(--s-3); padding: var(--s-4) 18px; border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+.bj-propuesta-cabeza .bj-chip { margin-left: auto; }
+.bj-tabla { width: 100%; border-collapse: separate; border-spacing: 0; }
+.bj-tabla th, .bj-tabla td { height: 40px; padding: 0 var(--s-3); border-bottom: var(--s-linea) solid var(--s-borde-decorativo); text-align: left; font-size: var(--s-t-s); }
+.bj-tabla thead th { font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); color: var(--s-apoyo); background: var(--s-suave); }
+.bj-tabla tfoot td { border-bottom: 0; font-weight: var(--s-peso-fuerte); }
+.bj-tabla .bj-num { text-align: right; }
+.bj-porque { display: flex; flex-direction: column; gap: var(--s-1); padding: 14px 18px; border-top: var(--s-linea) solid var(--s-borde-decorativo); }
+.bj-duda { color: var(--s-duda); font-size: var(--s-t-s); }
+.bj-botones { margin-top: auto; display: flex; flex-wrap: wrap; gap: var(--s-2); padding: var(--s-4) 18px; border-top: var(--s-linea) solid var(--s-borde-decorativo); }
+.bj-botones > :first-child { flex: 1 1 200px; }
+.bj-propuesta > .bj-nota { padding: 0 18px var(--s-3); }
+
+@media (max-width: 760px) {
+  .bj { padding: var(--s-4) var(--s-3) var(--s-8); }
+  .bj-cola { flex-basis: 100%; max-height: 320px; }
+}
+
+/* ── Sumied (21/12) · La Bandeja en el móvil (data-movil, movil/interruptor.ts) ─────────────────────────────────────────
+ * Una columna: la cabecera, las filas con sus botones a lo ancho y, una a una, «‹ 3 de 12 ›» arriba, lo que propongo con
+ * «Aprobar y siguiente» y «Corregir» pegados abajo mientras se lee, y el documento debajo. La cola, plegada («Ver la
+ * lista»). Las teclas no se enseñan: en el teléfono no hay teclado. */
+.bj-paso { display: none; }
+.bj[data-movil] { padding: var(--s-4) var(--s-3) var(--s-12); background: var(--s-fondo); min-height: 100%; }
+.bj[data-movil] .bj-titulo { font-size: var(--s-t-titulo); }
+.bj[data-movil] .bj-titulos { flex-basis: 100%; }
+.bj[data-movil] .bj-acciones { width: 100%; }
+.bj[data-movil] .bj-acciones > * { flex: 1 1 auto; min-height: var(--s-tactil); }
+.bj[data-movil] .s-tecla, .bj[data-movil] .bj-teclado { display: none; }
+.bj[data-movil] .bj-aviso { position: sticky; top: var(--s-2); z-index: 6; }
+.bj[data-movil] .bj-aviso .s-aviso-hecho { width: 100%; }
+
+.bj[data-movil] .s-fila-trabajo { flex-wrap: wrap; gap: var(--s-2) var(--s-3); }
+.bj[data-movil] .s-fila-trabajo-que { flex: 1 1 0; }
+.bj[data-movil] .s-fila-trabajo-acciones { flex: 1 1 100%; }
+.bj[data-movil] .s-fila-trabajo-acciones > * { flex: 1 1 0; min-height: var(--s-tactil); }
+
+.bj[data-movil] .bj-tres { flex-direction: column; gap: var(--s-3); }
+.bj[data-movil] .bj-paso { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--s-1) var(--s-3); padding: var(--s-2) var(--s-3); }
+.bj[data-movil] .bj-paso > button:not(.bj-enlace) { min-width: var(--s-tactil); min-height: var(--s-tactil); font-size: var(--s-t-l); }
+.bj-paso-que { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; }
+.bj-paso-que .bj-apoyo { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bj-paso-lista { grid-column: 1 / -1; justify-self: center; min-height: var(--s-tactil); }
+.bj[data-movil] .bj-cola { order: 1; flex: none; min-width: 0; max-height: 50vh; }
+.bj[data-movil] .bj-cola:not([data-abierta]) { display: none; }
+.bj[data-movil] .bj-paso { order: 0; }
+.bj[data-movil] .bj-propuesta { order: 2; flex: none; overflow: visible; }
+.bj[data-movil] .bj-centro { order: 3; flex: none; padding: var(--s-3); }
+.bj[data-movil] .bj-papel { min-height: 0; padding: var(--s-4); }
+.bj[data-movil] .bj-papel-cabeza { flex-direction: column; }
+.bj[data-movil] .bj-derecha { text-align: left; }
+.bj[data-movil] .bj-botones {
+  position: sticky; bottom: 0; z-index: 5; background: var(--s-superficie);
+  border-radius: 0 0 var(--s-radio-bloque) var(--s-radio-bloque); padding: var(--s-3);
+}
+.bj[data-movil] .bj-botones > * { flex: 1 1 0; min-height: var(--s-tactil); }

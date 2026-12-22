@@ -1,0 +1,5 @@
+# Anny · cada cuota de enero de 2027 cobra exactamente lo que cobra hoy su suscripción de GoCardless (Julio, regla del 19/12 21:17 y OK 21:39).
+# Rama claude/project-thread-qziz2q. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Guarda: si alguna cuota no sale al
+# céntimo, para sin cambiar nada. Crea solo su respaldo (conta_igualgc_respaldo). Nada va a clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/igualgc-anny-enero.sql
+supabase/migrations/20261219T2305_qziz2q_anny_enero_como_gocardless.sql

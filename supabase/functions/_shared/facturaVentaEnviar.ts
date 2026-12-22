@@ -52,7 +52,7 @@ function base64(bytes: Uint8Array): string {
  * una cuenta de demostración, al buzón de pruebas sin pasar por el freno.
  */
 export async function enviarFacturaVenta(srv: SupabaseClient, f: FacturaParaEnviar, paraPedido: string, quien: string | null, env: EntornoCorreo,
-  opciones: { demoSinFreno?: boolean } = {}): Promise<ResultadoEnvio> {
+  opciones: { demoSinFreno?: boolean; mensaje?: string | null } = {}): Promise<ResultadoEnvio> {
   let para = paraPedido;
   const apuntar = (enviado: boolean, texto: string, detalle: Record<string, unknown>) =>
     srv.rpc("conta_venta_enviada", { p_id: f.id, p_para: enviado ? para : null, p_texto: texto, p_detalle: detalle, p_quien_nombre: quien });
@@ -99,7 +99,7 @@ export async function enviarFacturaVenta(srv: SupabaseClient, f: FacturaParaEnvi
   const cliente = String((f.customer as Record<string, unknown> | null)?.nombre ?? "");
   const c = correoFactura({
     empresa, numero: f.number_text, rectificativa: f.doc_type === "rectificativa", fecha: f.issue_date,
-    total: Number(f.total), vence: f.due_date, cliente: cliente || "cliente",
+    total: Number(f.total), vence: f.due_date, cliente: cliente || "cliente", mensaje: opciones.mensaje ?? null,
   });
   const responder = correoValido(emp?.email);
   const res = await fetch("https://api.resend.com/emails", {
@@ -121,6 +121,6 @@ export async function enviarFacturaVenta(srv: SupabaseClient, f: FacturaParaEnvi
   const texto = alBuzon
     ? `Enviada la ${f.number_text} al buzón de pruebas (${para}), con su PDF: en la demo no se manda a ${alBuzon}.`
     : `Enviada la ${f.number_text} a ${para}, con su PDF.`;
-  await apuntar(true, texto, { para, correo_id: cuerpo.id ?? null, ...(alBuzon ? { demo: true, era_para: alBuzon } : {}) });
+  await apuntar(true, texto, { para, correo_id: cuerpo.id ?? null, ...(opciones.mensaje?.trim() ? { mensaje: opciones.mensaje.trim() } : {}), ...(alBuzon ? { demo: true, era_para: alBuzon } : {}) });
   return { enviado: true, texto, ...(alBuzon ? { demo: true } : {}) };
 }

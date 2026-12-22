@@ -1,8 +1,8 @@
 // S02 · La pantalla del año, lo que no es pantalla (src/modules/conta/impuestos/anual.ts).
 import { describe, expect, it } from 'vitest'
-import { arrendadoresEnOrden, claveEnPalabras, ejercicioPorDefecto, faltaEnInmueble, inmuebleEnPalabras, perceptoresEnOrden, porcentajeEnPalabras, porQueNoFichero, queFaltaAnual, sinTrabajadorEnPalabras, tarjetaAnual } from '@/modules/conta/impuestos/anual'
+import { arrendadoresEnOrden, claveEnPalabras, declaradosEnOrden, ejercicioPorDefecto, faltaEnInmueble, inmuebleEnPalabras, perceptoresEnOrden, porcentajeEnPalabras, porQueNoFichero, queFaltaAnual, sinTrabajadorEnPalabras, tarjetaAnual } from '@/modules/conta/impuestos/anual'
 import type { ModeloTrimestre } from '@/modules/conta/impuestos/trimestre'
-import type { Inmueble180, Perceptor180, Perceptor190 } from '@/modules/conta/services/impuestosService'
+import type { Declarado347, Inmueble180, Perceptor180, Perceptor190 } from '@/modules/conta/services/impuestosService'
 
 const modelo = (o: Partial<ModeloTrimestre> = {}, decl: Partial<NonNullable<ModeloTrimestre['declaracion']>> | null = null): ModeloTrimestre => ({
   modelo: '190', nombre: 'Resumen anual de retenciones', cadencia: 'annual', periodo: '0A', no_toca: false, presentacion: '2027-02-01', domiciliacion: null,
@@ -35,9 +35,9 @@ describe('la tarjeta de un informativo', () => {
 })
 
 describe('qué falta y el fichero', () => {
-  it('el 190 lo calcula Sumied; el 347, aún no, y se dice', () => {
+  it('el 190 lo calcula Sumied; el 349, aún no, y se dice', () => {
     expect(queFaltaAnual(modelo()).calcula).toBe(true)
-    const f = queFaltaAnual(modelo({ modelo: '347' }))
+    const f = queFaltaAnual(modelo({ modelo: '349' }))
     expect(f.calcula).toBe(false)
     expect(f.texto).toMatch(/CSV/)
   })
@@ -95,5 +95,37 @@ describe('el 180: los arrendadores y su local', () => {
     expect(faltaEnInmueble(local)).toEqual([])
     expect(faltaEnInmueble({ situacion: '1', nombre_via: 'X', municipio: 'Y', provincia: '28', cp: '2800' })).toEqual(['la referencia catastral (20 letras y cifras)', 'el código postal'])
     expect(faltaEnInmueble({ situacion: '4', nombre_via: 'X', municipio: 'Y', provincia: '54', cp: '28001' })).toEqual(['la provincia'])
+  })
+})
+
+describe('ANU1a · el 390 lo calcula Sumied', () => {
+  it('lo calcula Sumied, con su texto, y el fichero llega después', () => {
+    const m = modelo({ modelo: '390' })
+    expect(queFaltaAnual(m).calcula).toBe(true)
+    expect(queFaltaAnual(m).texto).toMatch(/apuntes del año/)
+    const calculado = modelo({ modelo: '390' }, { resultado: 'to_pay', importe: 63 })
+    // ANU1b · el fichero del 390 ya sale: calculado y sin errores ni avisos sin mirar, no hay nada que lo pare.
+    expect(porQueNoFichero(calculado, [])).toBeNull()
+    expect(porQueNoFichero(calculado, [{ resultado: 'error', aceptado: false }])).toMatch(/una cosa/)
+  })
+  it('la tarjeta enseña el resultado [86], no «retenidos»', () => {
+    const t = tarjetaAnual(modelo({ modelo: '390' }, { casillas: [{ casilla: '86', valor: 20149.63, texto: null, origen: 'calculated', motivo: null }] }), '2027-01-10', 2026)
+    expect(t.importe).toBe('resultado 20.149,63 €')
+  })
+})
+
+describe('ANU1c · el 347 lo calcula Sumied', () => {
+  it('sin calcular lo ofrece; calculado, su tarjeta cuenta los declarados', () => {
+    expect(queFaltaAnual(modelo({ modelo: '347' })).calcula).toBe(true)
+    expect(queFaltaAnual(modelo({ modelo: '347' })).texto).toContain('retención')
+    const t = tarjetaAnual(modelo({ modelo: '347' }, { casillas: [{ casilla: '01', valor: 3, texto: null, origen: 'calculated', motivo: null }] }), '2027-02-10', 2026)
+    expect(t.importe).toBe('3 declarados')
+  })
+  it('los declarados: primero lo que hay que corregir, después ventas y compras por importe', () => {
+    const d = (o: Partial<Declarado347>): Declarado347 => ({ clave: 'A', nif: 'B1', nombre: 'X', provincia: '28', nif_valido: true, importe: 4000, facturas: 1, t1: 0, t2: 0, t3: 0, t4: 0, ...o })
+    const orden = declaradosEnOrden([d({ nombre: 'compra', importe: 5000 }), d({ nombre: 'venta', clave: 'B', importe: 3100 }), d({ nombre: 'sinprov', provincia: null, importe: 1 }), d({ nombre: 'malnif', nif_valido: false })])
+    expect(orden.map((x) => x.nombre)).toEqual(['malnif', 'sinprov', 'venta', 'compra'])
+    expect(orden[0]!.falta).toEqual(['NIF que no vale'])
+    expect(orden[1]!.falta).toEqual(['sin provincia'])
   })
 })

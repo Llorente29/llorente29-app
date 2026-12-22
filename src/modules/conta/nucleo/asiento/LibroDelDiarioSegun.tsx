@@ -13,11 +13,15 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { rutaConta } from '@/config/navegacion'
 import { cualMarco, useNucleoEncendido } from '@/modules/conta/nucleo/interruptor'
+import { useNucleoEnBarra } from '@/modules/conta/barra/interruptor'
 
 export function LibroDelDiarioSegun({ a, hoy }: { a: string; hoy: ReactNode }) {
   const movil = useIsMobile()
   const encendido = useNucleoEncendido()
   const { search } = useLocation()
+  // 21/12 · Con la cinta verde (o la barra clara), también a su pantalla (que allí sale con la del núcleo).
+  const barra = useNucleoEnBarra()
+  if (barra) return <Navigate to={`${rutaConta(a)}${search}`} replace />
   if (encendido === null) return null
   if (cualMarco({ encendido, movil }) !== 'nucleo') return <>{hoy}</>
   return <Navigate to={`${rutaConta(a)}${search}`} replace />

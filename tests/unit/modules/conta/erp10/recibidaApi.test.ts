@@ -123,3 +123,23 @@ describe('un n.º de factura de más de 20 letras (ERP10 admite 20)', () => {
     expect(e.altas).toHaveLength(1)
   })
 })
+
+describe('RET2b · TipoRetencion de la recibida', () => {
+  const base = { id: 'x', numeroLibro: 1, fecha: '2026-03-01', proveedor: { nombre: 'P', nif: 'B00000001' }, numeroFactura: 'A1', grupo: '15', concepto: 'c', tramos: [{ pct: 21, base: 10000, cuota: 2100 }], tipo: 1 as const }
+  it('15 % → 1 y 1 % → 5 (tabla medida)', () => {
+    expect(cuerpoRecibida({ ...base, retencion: { base: 10000, pct: 15, cuota: 1500 } }, { empresa: 1, actividad: 1, numero: 1 }).TipoRetencion).toBe(1)
+    expect(cuerpoRecibida({ ...base, retencion: { base: 10000, pct: 1, cuota: 100 } }, { empresa: 1, actividad: 1, numero: 1 }).TipoRetencion).toBe(5)
+  })
+  it('una retención sin medir (alquiler 19 %) no sale por la API', () => {
+    expect(porQueNoVaRecibida({ ...base, retencion: { base: 10000, pct: 19, cuota: 1900 } })).toContain('no está medida')
+    expect(porQueNoVaRecibida({ ...base, retencion: { base: 10000, pct: 15, cuota: 1500 } })).toBeNull()
+  })
+})
+
+describe('RET2b · tolerancia del %', () => {
+  it('14,99 % cuenta como 15 %', async () => {
+    const { tipoRetencionErp10 } = await import('../../../../../supabase/functions/_shared/erp10RecibidaApi')
+    expect(tipoRetencionErp10(14.99)).toBe(1)
+    expect(tipoRetencionErp10(19)).toBeNull()
+  })
+})

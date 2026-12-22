@@ -7,7 +7,7 @@
 // account_id, company_id, issue_date), de la 0835.
 
 import { tabla, mensaje } from '@/modules/conta/services/bd'
-import { datosDelPdf, empresaDelPdf, guardarPdf, leerFactura } from '@/modules/conta/services/ventasService'
+import { leerFactura, pdfDeLaEmitida } from '@/modules/conta/services/ventasService'
 
 type Fila = Record<string, unknown>
 
@@ -26,7 +26,6 @@ export async function facturasSinPdf(accountId: string, companyId: string): Prom
 
 /** Hace el PDF de cada una, de una en una. Nunca lanza: dice qué ha pasado con cada una. */
 export async function hacerPdfs(accountId: string, companyId: string, ids: readonly string[], alPaso: (hechas: number) => void): Promise<{ hechas: number; fallos: { id: string; numero: string | null; motivo: string }[] }> {
-  const empresa = await empresaDelPdf(accountId, companyId)
   const fallos: { id: string; numero: string | null; motivo: string }[] = []
   let hechas = 0
   for (const [i, id] of ids.entries()) {
@@ -35,10 +34,9 @@ export async function hacerPdfs(accountId: string, companyId: string, ids: reado
       const f = await leerFactura(accountId, id)
       if (!f) throw new Error('no está')
       numero = f.numero
-      const datos = datosDelPdf(empresa, f, null, null)
-      // Una de consumidor final (la resumen de un cierre o un traído) no lleva NIF: lo dice.
-      const conNif = datos.cliente.nif ? datos : { ...datos, cliente: { ...datos.cliente, nif: 'consumidor final' } }
-      await guardarPdf(accountId, f, conNif)
+      // FQM1 · Como «Hacer el PDF» de su ficha: con su forma de cobro, la que corrige y el modelo de su empresa (el de
+      // «Facturar el mes» si la empresa lo usa, para todas sus facturas).
+      await pdfDeLaEmitida(accountId, companyId, id)
       hechas++
     } catch (e) {
       fallos.push({ id, numero, motivo: e instanceof Error ? e.message : String(e) })

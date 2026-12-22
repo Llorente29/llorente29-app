@@ -21,17 +21,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Archive, Building2, CheckCheck, CheckCircle2, ChevronDown, Clock, Download, ExternalLink, FileText, Image as ImagenIcono, Inbox, Mail, MailOpen, MessageCircle,
+  Archive, Building2, CheckCheck, CheckCircle2, ChevronDown, Clock, ExternalLink, Inbox, Mail, MailOpen, MessageCircle,
   ListTodo, Paperclip, RotateCcw, Search, Send, Settings, Share2, StickyNote, Tag, User, UserX, Users, X,
 } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
 import {
-  colorAvatar, cuentas, documentoCorreo, espera, filtrar, horaCorta, horaLarga, iniciales, seLlevaFuera, sinCitar, tamano, VISTAS, CITAS,
+  colorAvatar, cuentas, espera, filtrar, horaCorta, horaLarga, iniciales, seLlevaFuera, sinCitar, VISTAS,
   type FiltroCanal, type Vista,
 } from '@/modules/conta/crm/bandejaModelo'
 import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
 import { conFirma, firmaDe, SEPARADOR } from '@/modules/conta/crm/firmaModelo'
-import { GuardarAdjunto } from '@/modules/conta/crm/GuardarAdjunto'
+import { Adjuntos, MarcoCorreo, TextoPlano } from '@/modules/conta/crm/correoPiezas'
 import { conBorrador, guardarBorrador, leerBorradorEntero, quitarBorrador, type Almacen } from '@/modules/conta/crm/borradorModelo'
 import { AvisoEnvio } from '@/modules/conta/crm/envioDeshacer'
 import { useEnvioConDeshacer, type Pendiente, type Programar } from '@/modules/conta/crm/envioDeshacerHook'
@@ -57,6 +57,8 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const qc = useQueryClient()
   const suspendidos = useSuspendidos(cuenta)
   const listaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'bandeja2'], queryFn: () => canal.bandeja(cuenta), refetchInterval: 30_000 })
+  // BCH · Las que coinciden con varios clientes por su correo (no se elige sola): se marcan para revisar. Sin la tanda, nada.
+  const revisarQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'por-revisar'], queryFn: () => canal.porRevisar(cuenta).catch(() => new Map<string, number>()), refetchInterval: 60_000 })
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000 })
   const yoQ = useQuery({ queryKey: ['crm', 'yo'], queryFn: canal.yo, staleTime: Infinity })
   // CRM P1 · Lo leído por quien mira (por persona, como en Gmail).
@@ -84,7 +86,8 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
     return VISTAS.some((x) => x.clave === v) ? v as Vista : 'abiertas'
   })
   const [canalF, setCanalF] = useState<FiltroCanal>('todo')
-  const [busca, setBusca] = useState('')
+  // Ficha v4 · ?busca=<nombre> abre la bandeja ya filtrada (el WhatsApp de una ficha sin conversación).
+  const [busca, setBusca] = useState(() => new URLSearchParams(window.location.search).get('busca') ?? '')
   const [etiqueta, setEtiqueta] = useState<string | null>(null)
   const [colaF, setColaF] = useState<string | null>(null)
   // CRM12 · ?conversacion=<id> la abre (lo usa «Hoy»).
@@ -346,7 +349,8 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
               : listaQ.isPending ? <div className="bdj-vacio">Cargando la bandeja…</div>
               : filas.length === 0 ? <Vacio vista={vista} busca={busca} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
               : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} sinLeer={noLeida(c, ixLeido)} borrador={borradores.has(c.id)} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} responsableId={c.responsable ?? c.ficha_responsable ?? null}
-                  notas={notasSinLeer.get(c.id) ?? 0} suspendido={!!c.registro_id && suspendidos.indice.porFicha.has(c.registro_id)} />)}
+                  notas={notasSinLeer.get(c.id) ?? 0} suspendido={!!c.registro_id && suspendidos.indice.porFicha.has(c.registro_id)}
+                  revisar={revisarQ.data?.get(c.id) ?? 0} />)}
           </div>
         </section>
 
@@ -418,9 +422,11 @@ function Avatar({ nombre, contacto, canalDe, peq }: { nombre: string | null; con
   )
 }
 
-function FilaLista({ c, activa, sinLeer, borrador, alElegir, responsable, responsableId, notas, suspendido }: {
+function FilaLista({ c, activa, sinLeer, borrador, alElegir, responsable, responsableId, notas, suspendido, revisar = 0 }: {
   c: canal.FilaBandeja; activa: boolean; sinLeer: boolean; borrador: boolean; alElegir: () => void; responsable: string | null; responsableId: string | null; notas: number
   suspendido?: boolean
+  /** BCH · Con cuántos clientes coincide su correo (0: ninguno o uno). */
+  revisar?: number
 }) {
   const e = espera(c)
   const quien = c.ficha_titulo ?? c.cliente_nombre ?? c.nombre ?? c.contacto
@@ -445,6 +451,7 @@ function FilaLista({ c, activa, sinLeer, borrador, alElegir, responsable, respon
           {e && <span className="bdj-marca" data-tono={e.urgente ? 'falta' : 'duda'}><Clock size={11} />{e.texto}</span>}
           {seLlevaFuera(c) && <span className="bdj-marca" title="Se contesta en Bitrix24: aquí solo se ve">
             En Bitrix{c.externo_responsable ? ` · ${c.externo_responsable.split(/\s+/)[0]}` : ''}</span>}
+          {!c.registro_id && revisar > 1 && <span className="bdj-marca" data-tono="falta" title="Su correo está en varias fichas de cliente: elige a cuál va">Revisar: {revisar} clientes</span>}
           {!c.registro_id && (c.cliente_nombre ? <span className="bdj-marca" data-tono="ok"><Building2 size={11} />Cliente</span>
             : <span className="bdj-marca" data-tono="duda"><Tag size={11} />Por clasificar</span>)}
           {c.ficha_paso && <span className="bdj-marca" data-tono="accion">{c.ficha_paso}</span>}
@@ -828,100 +835,6 @@ function MensajeHilo({ cuenta, c, m, abierto, alAlternar }: { cuenta: string; c:
         </div>
       )}
     </article>
-  )
-}
-
-function TextoPlano({ texto }: { texto: string }) {
-  const { nuevo, citado } = sinCitar(texto)
-  const [ver, setVer] = useState(false)
-  return (
-    <>
-      <div className="bdj-texto">{nuevo}</div>
-      {citado && <button className="bdj-citado-boton" onClick={() => setVer((v) => !v)} title="Mostrar lo citado">•••</button>}
-      {citado && ver && <div className="bdj-texto bdj-cargando">{citado}</div>}
-    </>
-  )
-}
-
-/** El correo con su formato, en un marco sin scripts (sandbox) que crece con lo que lleva dentro. */
-function MarcoCorreo({ html }: { html: string }) {
-  const marco = useRef<HTMLIFrameElement>(null)
-  const [alto, setAlto] = useState(60)
-  const [hayCitas, setHayCitas] = useState(false)
-  const [verCitas, setVerCitas] = useState(false)
-  const doc = useMemo(() => documentoCorreo(html, null), [html])
-
-  const medir = useCallback(() => {
-    const d = marco.current?.contentDocument
-    if (d?.documentElement) setAlto(Math.min(20000, d.documentElement.scrollHeight + 4))
-  }, [])
-  const alCargar = () => {
-    const d = marco.current?.contentDocument
-    if (!d) return
-    const citas = d.querySelector(CITAS.join(','))
-    setHayCitas(!!citas)
-    d.body.classList.toggle('sin-citas', !!citas && !verCitas)
-    d.querySelectorAll('img').forEach((img) => img.addEventListener('load', medir))
-    medir()
-  }
-  useEffect(() => {
-    const d = marco.current?.contentDocument
-    if (d?.body) { d.body.classList.toggle('sin-citas', hayCitas && !verCitas); medir() }
-  }, [verCitas, hayCitas, medir])
-
-  return (
-    <>
-      <iframe ref={marco} className="bdj-marco-correo" title="El correo" srcDoc={doc} style={{ height: alto }} onLoad={alCargar}
-        sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" referrerPolicy="no-referrer" />
-      {hayCitas && <button className="bdj-citado-boton" onClick={() => setVerCitas((v) => !v)} title={verCitas ? 'Ocultar lo citado' : 'Mostrar lo citado'}>•••</button>}
-    </>
-  )
-}
-
-function Adjuntos({ cuenta, mensaje, adjuntos }: { cuenta: string; mensaje: string; adjuntos: canal.Adjunto[] }) {
-  const [bajando, setBajando] = useState<string | null>(null)
-  const [fallo, setFallo] = useState<string | null>(null)
-  if (!adjuntos.length) return null
-  const abrir = async (a: canal.Adjunto, guardar: boolean) => {
-    setBajando(a.id); setFallo(null)
-    // La pestaña se abre antes de esperar (si no, el navegador la bloquea como ventana emergente).
-    const pestana = !guardar && /^(application\/pdf|image\/|text\/plain)/.test(a.tipo) ? window.open('', '_blank') : null
-    try {
-      const url = URL.createObjectURL(await canal.adjunto(cuenta, mensaje, a))
-      if (pestana) pestana.location.href = url
-      else {
-        const enlace = document.createElement('a')
-        enlace.href = url; enlace.download = a.nombre
-        document.body.appendChild(enlace); enlace.click(); enlace.remove()
-      }
-      window.setTimeout(() => URL.revokeObjectURL(url), 60_000)
-    } catch (e) {
-      pestana?.close()
-      setFallo(e instanceof Error ? e.message : String(e))
-    } finally { setBajando(null) }
-  }
-  return (
-    <div style={{ display: 'grid', gap: 6 }}>
-      <div className="bdj-adjuntos">
-        {adjuntos.map((a) => {
-          const tipo = a.tipo === 'application/pdf' ? 'pdf' : a.tipo.startsWith('image/') ? 'imagen' : 'otro'
-          return (
-            <div key={a.id} className="bdj-adjunto" role="group" aria-label={a.nombre}>
-              <span className="bdj-adjunto-icono" data-tipo={tipo}>{tipo === 'imagen' ? <ImagenIcono size={16} /> : <FileText size={16} />}</span>
-              <button style={{ all: 'unset', cursor: 'pointer', minWidth: 0 }} onClick={() => abrir(a, false)} disabled={bajando === a.id} title={`Abrir ${a.nombre}`}>
-                <div className="bdj-adjunto-nombre">{a.nombre}</div>
-                <div className="bdj-adjunto-tam">{bajando === a.id ? 'Abriendo…' : tamano(a.tamano)}</div>
-              </button>
-              <button className="bdj-boton fantasma" onClick={() => abrir(a, true)} disabled={bajando === a.id} aria-label={`Guardar ${a.nombre}`} title="Guardar">
-                <Download size={ICONO} />
-              </button>
-              <GuardarAdjunto cuenta={cuenta} mensaje={mensaje} a={a} />
-            </div>
-          )
-        })}
-      </div>
-      {fallo && <div className="bdj-aviso" data-tono="falta">{fallo}</div>}
-    </div>
   )
 }
 

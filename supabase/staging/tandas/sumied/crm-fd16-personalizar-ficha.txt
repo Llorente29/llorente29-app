@@ -1,0 +1,3 @@
+# FD16 · Personalizar la ficha del cliente: la 2100 solo añade una tabla (conta_crm_ficha_disposicion) y una función de guardar; su prueba, detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261218T2100_fd16_ficha_disposicion.sql
+supabase/staging/sql/20261218_fd16_ficha_disposicion_prueba.sql

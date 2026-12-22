@@ -1,0 +1,3 @@
+# ALT8d · la vuelta atrás: el 303 de un autónomo vuelve a decidir la autoliquidada por los totales (del respaldo, con el ALT8c).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-owxc9q.sql
+supabase/vuelta-atras/20261220T1100_owxc9q_alt8d_303_tipo_1.down.sql

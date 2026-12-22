@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1525-1",
+  "pr": 1525,
+  "fecha": "2026-12-21T23:20:22Z",
+  "producto": "sumied",
+  "apartado": "Administración",
+  "frase": "Usuarios, permisos, informe de accesos e importar o eliminar empresa estrenan diseño y siguen el color elegido.",
+  "ruta": "/conta/administracion/usuarios"
+ },
+ {
+  "id": "1525-2",
+  "pr": 1525,
+  "fecha": "2026-12-21T23:20:22Z",
+  "producto": "sumied",
+  "apartado": "Permisos",
+  "frase": "El botón Permisos de Despacho ya abre los permisos de cada usuario.",
+  "ruta": "/conta/administracion/permisos"
+ }
+]

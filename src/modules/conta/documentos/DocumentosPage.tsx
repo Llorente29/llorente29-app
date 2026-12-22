@@ -66,6 +66,7 @@ import {
 } from '@/modules/conta/documentos/recibidas'
 import { FichaSoporte } from '@/modules/conta/documentos/FichaSoporte'
 import { usePestana } from '@/modules/conta/diseno/plantillas'
+import { useVaEnLaCinta } from '@/modules/conta/cinta360/useVaEnLaCinta'
 import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { Filtro } from '@/modules/conta/piel/piezas'
 import { ListaRecibidas } from '@/modules/conta/piel/recibidas/ListaRecibidas'
@@ -84,7 +85,9 @@ export default function DocumentosPage() {
   // D2 · La piel nueva: la persona la lleva encendida y la lista está en una ventana del núcleo (en el ordenador).
   const aspectoNuevo = useAspectoNuevo()
   const enPestana = usePestana() !== null
-  const piel = aspectoNuevo && enPestana && !movil
+  // 21/12 · Y siempre en la cinta: es el diseño de esa plantilla (como EnPielNueva).
+  const enCinta = useVaEnLaCinta() === 'cinta'
+  const piel = (aspectoNuevo && enPestana && !movil) || enCinta
   const solo = useProductoSolo()
   const producto = productoDeDocumentos(solo, MARCA.nombre)
   const { local: ejeLocal } = useAnalitica()

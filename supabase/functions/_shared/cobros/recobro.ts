@@ -68,23 +68,30 @@ export function ajustesValidos(a: AjustesRecobro): string | null {
   if (!Number.isInteger(a.cadaDias) || a.cadaDias < 1 || a.cadaDias > 15) return 'Entre aviso y aviso, de 1 a 15 días.'
   if (!Number.isInteger(a.avisos) || a.avisos < 1 || a.avisos > 5) return 'De 1 a 5 avisos.'
   const d = a.suspensionDia
+  if (d != null && a.avisos < 2) return 'Con día de suspensión hacen falta al menos 2 avisos (el último es la suspensión).'
   if (d != null && (!Number.isInteger(d) || d < 1 || d > 28)) return 'La suspensión, un día del mes del 1 al 28.'
   return null
 }
 
+/**
+ * CAL3 · Cuántos de los `avisos` son avisos de verdad: con día de suspensión, el último ES la suspensión (sale el día de
+ * suspensión), así que los avisos normales son uno menos. Sin día de suspensión, todos.
+ */
+export const avisosNormales = (a: AjustesRecobro) => Math.max(a.avisos - (a.suspensionDia ? 1 : 0), 0)
 /** Los días de cada aviso desde el devuelto (de serie: 0, 3 y 6). */
-export const diasDeLosAvisos = (a: AjustesRecobro) => Array.from({ length: a.avisos }, (_, i) => i * a.cadaDias)
+export const diasDeLosAvisos = (a: AjustesRecobro) => Array.from({ length: avisosNormales(a) }, (_, i) => i * a.cadaDias)
 /** El día que pasa a «Lo decide QBO» (de serie: el 9). */
-export const diaDecideQbo = (a: AjustesRecobro) => a.avisos * a.cadaDias
+export const diaDecideQbo = (a: AjustesRecobro) => avisosNormales(a) * a.cadaDias
 
 /** Los ajustes en palabras, para Ajustes › Cobros: «3 avisos: los días 0, 3 y 6. El día 9, lo decide QBO.» */
 export function textoAjustes(a: AjustesRecobro): string {
   const ds = diasDeLosAvisos(a)
   const lista = ds.length === 1 ? `${ds[0]}` : `${ds.slice(0, -1).join(', ')} y ${ds[ds.length - 1]}`
   const fin = a.suspensionDia
-    ? `Si sigue sin pagar, el día ${a.suspensionDia} del mes se prepara la suspensión del servicio.`
+    ? `El último aviso es la suspensión del servicio: si sigue sin pagar, sale el día ${a.suspensionDia} del mes.`
     : `El día ${diaDecideQbo(a)}, lo decide QBO.`
-  return `${a.avisos === 1 ? '1 aviso: el día' : `${a.avisos} avisos: los días`} ${lista}. ${fin}`
+  if (ds.length === 0) return `Sin avisos antes: ${fin}`
+  return `${ds.length === 1 ? '1 aviso: el día' : `${ds.length} avisos: los días`} ${lista}. ${fin}`
 }
 
 /** FP2d · El primer día `dia` del mes que cae en `desde` o después (AAAA-MM-DD). Con dia de 1 a 28, existe en todos los meses. */
@@ -142,15 +149,17 @@ const nombrePaso = (p: Paso, total: number) => (p.tipo === 'decide_qbo' ? 'lo de
 export function calendario(e: EntradaCalendario): EstadoCalendario {
   const dia = Math.max(0, diasEntre(e.devueltoEl, e.hoy))
   const total = e.ajustes.avisos
+  // CAL3 · Con día de suspensión, el último de los avisos es la suspensión: avisos normales = total − 1.
+  const normales = avisosNormales(e.ajustes)
   const hechos = Math.min(e.avisosEnviados.length, total)
   const ultimo = hechos ? e.avisosEnviados[hechos - 1] : null
   if (e.parada) {
     const por = e.parada === 'pagado' ? 'ha entrado el pago' : e.parada === 'dice_que_ha_pagado' ? 'el cliente dice que ha pagado: se espera a ver el dinero' : 'QBO lo ha pausado'
     return { dia, tocaHoy: null, siguiente: null, frase: `Parado: ${por}.` }
   }
-  const suspende = hechos >= total && !!e.ajustes.suspensionDia
-  const paso: Paso = hechos < total ? { tipo: 'aviso', n: hechos + 1 } : suspende ? { tipo: 'suspension' } : { tipo: 'decide_qbo' }
-  const previsto = sumar(e.devueltoEl, hechos < total ? hechos * e.ajustes.cadaDias : diaDecideQbo(e.ajustes))
+  const suspende = hechos >= normales && !!e.ajustes.suspensionDia
+  const paso: Paso = hechos < normales ? { tipo: 'aviso', n: hechos + 1 } : suspende ? { tipo: 'suspension' } : { tipo: 'decide_qbo' }
+  const previsto = sumar(e.devueltoEl, hechos < normales ? hechos * e.ajustes.cadaDias : diaDecideQbo(e.ajustes))
   const tras = ultimo ? sumar(ultimo, e.ajustes.cadaDias) : previsto
   const antes = previsto > tras ? previsto : tras
   const el = suspende ? proximoDiaDelMes(antes, e.ajustes.suspensionDia as number) : antes

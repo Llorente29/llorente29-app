@@ -1,0 +1,3 @@
+# ALT4b · la vuelta atrás: fuera el cron, las funciones y la tabla de la cola (guarda rutas; los PDF en conta-documentos no se tocan).
+cuenta: scripts/conta/produccion/cuentas/alt4b-pdf-de-erp10.sql
+supabase/vuelta-atras/20261219T1700_1ku7o9_alt4b_pdf_de_erp10.down.sql

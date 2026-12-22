@@ -110,6 +110,20 @@
 .acg-paso { display: flex; gap: 6px; align-items: center; font-size: 12px; }
 .acg-paso b { width: 20px; height: 20px; border-radius: 50%; background: #C3CDD9; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; }
 
+/* IAN1 · Conexión con tu IA. */
+.acg-direccion-ia { flex: 1; min-width: 0; max-width: 420px; }
+.acg-direccion-ia input { width: 100%; height: 26px; padding: 0 8px; border: 1px solid var(--acg-casilla); border-radius: 4px; background: #fff; color: var(--acg-tinta); font: 12px var(--pl-mono, ui-monospace, monospace); }
+/* IAN2 · Qué puedo pedir */
+.acg-peticiones-ia { margin: 0; list-style: none; }
+.acg-peticiones-ia li { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.acg-peticiones-ia li > span { display: grid; gap: 2px; min-width: 0; }
+.acg-peticiones-ia q { color: var(--acg-tinta); font-style: italic; }
+.acg-peticiones-ia .acg-boton { flex: none; }
+.acg-peticiones-ia .acg-boton svg, .acg-direccion-ia + .acg-boton svg { display: inline; vertical-align: -2px; }
+.acg-peticiones-pie { margin: 0; padding: 0 14px 12px; }
+.acg-conexiones-ia { margin: 0; list-style: none; }
+.acg-conexiones-ia li { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+
 /* En el móvil (sin ventanas): el menú arriba, en una tira que se desliza, y las tarjetas una debajo de otra. */
 @media (max-width: 760px) {
   .acg-cuerpo { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
@@ -122,3 +136,16 @@
   .acg-rejilla { grid-template-columns: minmax(0, 1fr) !important; }
   .acg-contenido { padding: 10px; }
 }
+
+/* T2 · J4 · Festivos del despacho (FestivosDelDespacho.tsx). */
+.acg-festivos { margin-top: 10px; }
+.acg-nota-festivos { margin: 0; font-size: 11.5px; color: var(--acg-gris); display: flex; gap: 6px; align-items: flex-start; flex-wrap: wrap; }
+.acg-festivos-fila { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.acg-festivos-campo { display: grid; gap: 3px; font-size: 11px; color: var(--acg-gris); min-width: 0; }
+.acg-festivos-campo select { font: inherit; font-size: 12.5px; color: var(--acg-tinta); border: 1px solid var(--acg-casilla); border-radius: 4px; padding: 4px 6px; max-width: 100%; min-width: 260px; background: #fff; }
+.acg-boton { font: inherit; font-size: 12.5px; border: 1px solid var(--acg-azul); background: var(--acg-azul); color: #fff; border-radius: 4px; padding: 5px 12px; cursor: pointer; }
+.acg-boton:disabled { opacity: .5; cursor: default; }
+.acg-aviso-festivos { margin: 0; font-size: 12px; font-weight: 500; }
+.acg-aviso-festivos.acg-bien { color: #1E7B4E; }
+.acg-aviso-festivos.acg-mal { color: #C2362B; }
+@media (max-width: 520px) { .acg-festivos-campo select { min-width: 0; width: 100%; } }

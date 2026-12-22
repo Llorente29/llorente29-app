@@ -65,6 +65,11 @@ describe('docsEmitidasSumied', () => {
     expect(s[0].grupo).toBe('01')
     expect(s[0].grupos).toEqual([{ grupo: '01', importe: 6000 }, { grupo: '02', importe: 4000 }])
   })
+  it('A1 · el TipoFactura/Clave340 que tiene ERP10 guardado en el vínculo manda; sin él, 1', () => {
+    expect(docsEmitidasSumied(entrada())[0]).toMatchObject({ tipoFactura: 1, clave340: 1 })
+    const s = docsEmitidasSumied(entrada({ vinculos: new Map([['f1', { ejercicio: 2026, actividad: 1, numero: 10, origen: 'sumied' as const, tipoFactura: 0, clave340: 0 }]]) }))
+    expect(s[0]).toMatchObject({ tipoFactura: 0, clave340: 0 })
+  })
   it('sin vínculo no hay número: sale como sin_numero (con su documento)', () => {
     const r = comparar(docsEmitidasSumied(entrada({ vinculos: new Map() })), [])
     expect(r.map((d) => d.campo)).toEqual(['sin_numero'])
@@ -75,8 +80,8 @@ describe('docsEmitidasSumied', () => {
       concepto: 'c', tramos: [{ base: 50, pct: 21, cuota: 10.5 }], base: 50, iva: 10.5, retencion_pct: 0, retencion: 0, total: 60.5, suplido: 0 }
     const puestos = new Map<string, GrupoPuesto>([['t1', { grupo: '01', actividadId: 'a1', quien: null }]])
     const s = docsEmitidasSumied(entrada({ facturas: [], vinculos: new Map(), traidas: [t], puestos }))
-    expect(s[0]).toMatchObject({ numero: 11, origen: 'erp10', sinMarcas: true })
-    const e = deFilaErp10('emitida', filaErp10({ Numero: 11, Fecha: 20261016, CifCliente: 'B0000000Y', NumeroFactura: '2026/1/11', Base1: 50, Cuota1: 10.5, BaseRetencion: 0, PorcentajeRetencion: 0, CuotaRetencion: 0, Total: 60.5, TipoFactura: 1, Clave340: 1 }))!
+    expect(s[0]).toMatchObject({ numero: 11, origen: 'erp10', sinMarcas: true, sinBaseRetencion: true })
+    const e = deFilaErp10('emitida', filaErp10({ Numero: 11, Fecha: 20261016, CifCliente: 'B0000000Y', NumeroFactura: '2026/1/11', Base1: 50, ImporteIngreso1: 50, Cuota1: 10.5, BaseRetencion: 0, PorcentajeRetencion: 0, CuotaRetencion: 0, Total: 60.5, TipoFactura: 1, Clave340: 1 }))!
     expect(comparar(s, [e])).toEqual([])
     expect(comparar(s, [{ ...e, total: 6051 }]).map((d) => d.campo)).toEqual(['total'])
   })
@@ -85,10 +90,10 @@ describe('docsEmitidasSumied', () => {
 import { ejerciciosACuadrar, filasParaGuardar } from '../../../supabase/functions/_shared/erp10CuadreNoche'
 describe('la pasada nocturna', () => {
   it('cuadra el año en curso y, hasta el 30 de junio, también el anterior', () => {
-    expect(ejerciciosACuadrar('2026-12-19')).toEqual([2026])
+    expect(ejerciciosACuadrar('2026-12-19')).toEqual([2026, 2025])
     expect(ejerciciosACuadrar('2027-01-05')).toEqual([2027, 2026])
     expect(ejerciciosACuadrar('2027-06-30')).toEqual([2027, 2026])
-    expect(ejerciciosACuadrar('2027-07-01')).toEqual([2027])
+    expect(ejerciciosACuadrar('2027-07-01')).toEqual([2027, 2026])
   })
   it('marca presentada la diferencia de un trimestre presentado y no repite claves', () => {
     const d = (clave: string, trimestre: number | null) => ({ clave, nivel: 1 as const, libro: 'emitida' as const, ejercicio: 2026, actividad: 1, numero: 1, campo: 'total', valor_sumied: '1', valor_erp10: '2', diferencia: -1, trimestre, origen: null, doc_id: null })

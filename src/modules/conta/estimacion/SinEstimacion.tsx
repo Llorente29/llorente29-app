@@ -10,26 +10,27 @@
 //     banco». PantallaDelAgente decide por la pestaña de Bancos: «Traer el extracto» (subir), «Cuentas y extractos» y
 //     «Préstamos» no son del agente y se quedan como están.
 
-import { useNavigate, useParams } from 'react-router-dom'
+import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { CONTA, rutaAjustes, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
+import { useNucleoEnBarra } from '@/modules/conta/barra/interruptor'
 import { contarAsientos, leerRegimen } from '@/modules/conta/services/estimacionService'
 import { esEstimacion, esPestanaDelAgente, textoRegimen } from './regimen'
 import './estimacion.css'
 
-export function SinEstimacion({ que }: { que: string }) {
+export function SinEstimacion({ que, mensaje, boton }: { que: string; mensaje?: React.ReactNode; boton?: { texto: string; a: string } }) {
   const navegar = useNavigate()
   return (
     <div className="au">
       <section className="au-ventana" aria-label={que}>
         <header className="au-cab"><h1>{que}</h1></header>
         <div className="au-caja au-error" data-tono="info" role="status"><span className="au-ic">i</span>
-          <div>Esta empresa lleva <b>plan general</b>: su contabilidad son los asientos y el plan de cuentas, no los libros de ingresos y gastos.
-            Si es un autónomo en estimación, cambia su «Tipo de régimen» en la ficha de la empresa.</div>
+          <div>{mensaje ?? <>Esta empresa lleva <b>plan general</b>: su contabilidad son los asientos y el plan de cuentas, no los libros de ingresos y gastos.
+            Si es un autónomo en estimación, cambia su «Tipo de régimen» en la ficha de la empresa.</>}</div>
         </div>
-        <div className="au-pie"><button type="button" className="au-hb" data-tipo="pri" onClick={() => navegar(rutaAjustes('empresa'))}>Ir a la ficha de la empresa</button></div>
+        <div className="au-pie"><button type="button" className="au-hb" data-tipo="pri" onClick={() => navegar(boton?.a ?? rutaAjustes('empresa'))}>{boton?.texto ?? 'Ir a la ficha de la empresa'}</button></div>
       </section>
     </div>
   )
@@ -46,12 +47,16 @@ export function SoloPlanGeneral({ que, children, banco = false }: { que: string;
   const navegar = useNavigate()
   const { accountId } = useCuentaConta()
   const { activa } = useEmpresas()
+  const barra = useNucleoEnBarra()
   const r = useLeer(accountId && activa ? async () => {
     const regimen = await leerRegimen(accountId, activa.id)
     return { regimen, asientos: esEstimacion(regimen) ? await contarAsientos(accountId, activa.id) : 0 }
   } : null, `${accountId}:${activa?.id}:solo-plan`)
   // Mientras no se sabe, o si no se puede leer, la pantalla de siempre (como antes del AUT1).
   if (!r.datos || !esEstimacion(r.datos.regimen)) return <>{children}</>
+  // Paso 3 de Sumied (21/12) · Con la barra clara, el banco de un autónomo va directo a su conciliador, «Revisar el banco»
+  // (el de sociedades es Conciliar, el del núcleo): los dos caminos (Hoy, la Bandeja, la barra) llegan al que le toca.
+  if (banco && barra) return <Navigate to={rutaConta(CONTA.rutas.estBanco)} replace />
   const n = r.datos.asientos
   return (
     <div className="au" data-prueba={banco ? 'solo-plan-general-banco' : 'solo-plan-general'}>

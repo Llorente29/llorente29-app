@@ -1,0 +1,5 @@
+# ALT8d · La 1100 cambia «Traer de ERP10» (con respaldo): desde la rama, en ROLLBACK. Su prueba (ROLLBACK): dos recibidas del mismo
+# proveedor, n.º y total con otra fecha entran las dos; el estado que dejó el fallo se corrige al volver a traer; una tercera vez, nada.
+supabase/migrations/20261220T0900_owxc9q_alt8_recibidas_como_erp10.sql
+supabase/migrations/20261220T1100_vu0t25_alt8d_casar_recibidas_por_fecha.sql
+supabase/staging/sql/20261220_vu0t25_alt8d_casar_por_fecha_prueba.sql

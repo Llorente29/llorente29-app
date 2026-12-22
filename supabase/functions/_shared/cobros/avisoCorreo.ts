@@ -17,6 +17,7 @@
 //   · Sale desde la dirección comprobada del Gmail de la empresa, con su nombre visible (Anny: contacto@asesoriaqbo.es,
 //     «QBO INTEGRITY»). El texto es el de la empresa (Ajustes › Pagos y TPV) o el de serie.
 
+import { cuotaPorServicios } from '../cobro/periodoServicios.ts'
 import { rellenar, textoDelAviso, CLAVE_SUSPENSION, type TextosAviso } from './textosAviso.ts'
 import { colorDe, fechaLimite, hoyEnMadrid, PLANTILLA_VACIA, type Plantilla } from './plantillaAviso.ts'
 import { desgloseEnHtml, desgloseEnTexto, referenciaDeNotas, type Desglose } from './desgloseCarta.ts'
@@ -137,6 +138,8 @@ export interface DecoradoAviso {
   desglose?: Desglose | null
   /** CS1 · Carta de situación: corrige lo que dijo el aviso anterior (asunto y un párrafo al empezar). Solo en avisos. */
   situacion?: boolean
+  /** RS1 · El camino del motivo de la devolución (camino.ts), solo con el ajuste encendido: cambia el texto de serie del aviso 1. */
+  camino?: string | null
 }
 
 /** CS1 · Dónde va la tabla de la situación dentro del cuerpo (lo pone solo el código). */
@@ -156,6 +159,12 @@ function conDesglose(pars: string[], hay: boolean): string[] {
   return [...pars.slice(0, tras), MARCA_DESGLOSE, ...pars.slice(tras)]
 }
 
+/** ¿Lo que se debe de ese mes son todo cuotas mensuales? */
+function esDeCuota(d: DecoradoAviso['desglose'], mes: string): boolean {
+  const delMes = (d?.lineas ?? []).filter((l) => l.pendienteCent > 0 && (l.mesCuota ?? l.cargado?.slice(0, 7)) === mes)
+  return delMes.length > 0 && delMes.every((l) => l.mesCuota === mes)
+}
+
 /** El correo del aviso, como le llega: el texto de la empresa (o el de serie) con los huecos rellenos, con la cara de los
  *  modelos (FP2g): el logo arriba, las negritas, lo destacado en el color de la empresa y la firma. */
 export function componerAviso(e: Pick<EmpezadoRecobro, 'tipo' | 'n' | 'de' | 'cliente' | 'empresa' | 'mes' | 'importe_cent' | 'referencia' | 'suspension_dia' | 'textos' | 'iban'>,
@@ -163,10 +172,12 @@ export function componerAviso(e: Pick<EmpezadoRecobro, 'tipo' | 'n' | 'de' | 'cl
   const p = deco.plantilla ?? PLANTILLA_VACIA
   const empresa = p.nombre || e.empresa
   const color = colorDe(p, deco.colorEmpresa)
-  const t = textoDelAviso(e.textos, e.tipo === 'suspension' ? CLAVE_SUSPENSION : e.n, e.de, !!e.suspension_dia)
+  const t = textoDelAviso(e.textos, e.tipo === 'suspension' ? CLAVE_SUSPENSION : e.n, e.de, !!e.suspension_dia, e.tipo === 'aviso' ? deco.camino ?? null : null)
   const dFormas = { enlace, iban: e.iban, referencia: e.referencia, mes: e.mes }
   const valores = {
-    nombre: e.cliente || 'cliente', empresa, mes: nombreMes(e.mes), importe: euros(e.importe_cent), saldo_total: euros(e.importe_cent),
+    nombre: e.cliente || 'cliente', empresa,
+    // Julio, 22/12 · «el recibo de {mes}»: en una cuota, por los servicios de qué mes; en lo demás, el mes del cargo como siempre.
+    mes: esDeCuota(deco.desglose, e.mes) ? cuotaPorServicios(e.mes) : nombreMes(e.mes), importe: euros(e.importe_cent), saldo_total: euros(e.importe_cent),
     referencia: e.referencia ?? `recibo de ${nombreMes(e.mes)}`,
     fecha_limite: fechaLimite(deco.hoy ?? hoyEnMadrid(), p.dias_limite, e.suspension_dia),
     firma: firmaEnTexto(p, empresa),
@@ -244,6 +255,8 @@ export interface Piezas {
   desglose?: (e: EmpezadoRecobro) => Promise<Desglose | null>
   /** CS1 · Carta de situación: corrige lo que dijo el aviso anterior. La marca quien pulsa; solo en avisos. */
   situacion?: boolean
+  /** RS1 · El camino del motivo del recibo (conta_recobro_camino): null con el ajuste apagado o sin motivo conocido. Si falla, el aviso sale de serie. */
+  camino?: (recibo: string) => Promise<string | null>
 }
 
 export interface ResultadoRecobro { enviado: boolean; texto: string; prueba?: boolean; para?: string; limite?: boolean; reconectar?: boolean }
@@ -299,10 +312,13 @@ export async function enviarAvisoRecobro(p: Piezas): Promise<ResultadoRecobro> {
         return fallo(`No ha salido ${queEs(e)}: la situación de la cuenta de ${e.cliente} suma ${euros(desglose.totalCent)} y el aviso pide ${euros(e.importe_cent)}. Vuelve a leer GoCardless y el banco y repítelo; si sigue sin cuadrar, revisa sus recibos.`)
       }
     }
+    // RS1 · El camino del motivo: solo cambia el texto de serie del aviso 1. Si no se puede leer, sale el de siempre.
+    let camino: string | null = null
+    if (p.camino && e.tipo === 'aviso' && e.n === 1) { try { camino = await p.camino(e.recibo) } catch { camino = null } }
     if (p.situacion && e.tipo !== 'aviso') return fallo('No ha salido: la carta de situación va con un aviso, no con la suspensión del servicio.')
     // C6 · Si lo que se debe son notas de cargo, la referencia de la transferencia son sus números (la más antigua primero).
     const refNotas = referenciaDeNotas(desglose)
-    const c = componerAviso(refNotas ? { ...e, referencia: refNotas } : e, vias, enlace, { plantilla: d?.plantilla ?? null, colorEmpresa: d?.colorEmpresa ?? null, logo: d?.logo ? `cid:${CID_LOGO}` : null, desglose, situacion: !!p.situacion })
+    const c = componerAviso(refNotas ? { ...e, referencia: refNotas } : e, vias, enlace, { plantilla: d?.plantilla ?? null, colorEmpresa: d?.colorEmpresa ?? null, logo: d?.logo ? `cid:${CID_LOGO}` : null, desglose, situacion: !!p.situacion, camino })
     const asunto = e.prueba ? `[PRUEBA] ${c.asunto}` : c.asunto
     const texto = e.prueba
       ? `PRUEBA: este correo solo te llega a ti. De verdad iría a ${e.para_cliente ?? 'el correo de su ficha'}.\n\n${c.texto}`

@@ -1,0 +1,3 @@
+# A1d · la vuelta atrás: la 55 sin la marca.
+cuenta: scripts/conta/produccion/cuentas/a1-sin-nif-55-anny.sql
+supabase/vuelta-atras/20261221T1400_8a6jsf_a1_sin_nif_erp10_55.down.sql

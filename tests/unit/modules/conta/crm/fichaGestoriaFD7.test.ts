@@ -1,7 +1,7 @@
 // FD7 · Actividad de la ficha: el modelo de filtros. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
 import type { Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
-import { cuentas, filtrar, filtrosActivos, mesMadrid, porMeses, quitar, SIN_FILTRO, TIPOS_ACTIVIDAD, tituloMes } from '@/modules/conta/crm/clientes/ficha/modeloActividad'
+import { cuentas, fechaDeFila, filtrar, filtrosActivos, gruposTiempo, mesMadrid, quitar, SIN_FILTRO, TIPOS_ACTIVIDAD, tituloMes } from '@/modules/conta/crm/clientes/ficha/modeloActividad'
 
 const m = (x: Partial<Momento> & { id: string; at: string }): Momento => ({ clase: 'nota', titulo: 'Nota', texto: null, de: null, ...x })
 const MS: Momento[] = [
@@ -35,12 +35,30 @@ describe('FD7 · filtros de la actividad', () => {
     expect(filtrosActivos(f).map((a) => a.clave)).toEqual(['tipo', 'mes', 'fijadas', 'texto'])
     expect(quitar(quitar(f, 'tipo'), 'texto')).toEqual({ tipo: 'todo', mes: '2026-12', soloFijadas: true, texto: '' })
   })
-  it('agrupa por mes los días ya agrupados', () => {
-    const g = porMeses([{ dia: '2026-12-14', titulo: 'Hoy', momentos: [MS[0]] }, { dia: '2026-12-01', titulo: '1 de diciembre', momentos: [MS[1], MS[2]] }, { dia: '2026-11-10', titulo: '10 de noviembre', momentos: [MS[3]] }])
-    expect(g.map((x) => [x.mes, x.n, x.dias.length])).toEqual([['2026-12', 3, 2], ['2026-11', 1, 1]])
+  // Revisión 4 (20/12) · La línea de tiempo como la maqueta C · v4.2: «Esta semana» (los últimos 7 días de Madrid) y los meses.
+  describe('gruposTiempo y fechaDeFila', () => {
+    const m = (id: string, at: string) => ({ id, at, clase: 'nota' as const, titulo: id, texto: null, de: null })
+    const ahora = new Date('2026-12-20T10:00:00Z')
+    it('el límite de los 7 días: el 14 entra en «Esta semana»; el 13, en su mes', () => {
+      const g = gruposTiempo([m('a', '2026-12-20T08:00:00Z'), m('b', '2026-12-14T08:00:00Z'), m('c', '2026-12-13T21:00:00Z'), m('d', '2026-11-30T10:00:00Z')], ahora)
+      expect(g.map((x) => [x.titulo, x.momentos.map((y) => y.id).join('')])).toEqual([['Esta semana', 'ab'], ['Diciembre', 'c'], ['Noviembre', 'd']])
+    })
+    it('el día es el de Madrid: 22:30 UTC del 13 es el 13 (fuera); 23:30 UTC del 13 ya es el 14 (dentro)', () => {
+      expect(gruposTiempo([m('x', '2026-12-13T22:30:00Z')], ahora)[0].titulo).toBe('Diciembre')
+      expect(gruposTiempo([m('y', '2026-12-13T23:30:00Z')], ahora)[0].titulo).toBe('Esta semana')
+    })
+    it('el cambio de año: un mes de otro año lleva su año', () => {
+      const g = gruposTiempo([m('a', '2027-01-02T10:00:00Z'), m('b', '2026-12-01T10:00:00Z')], new Date('2027-01-03T10:00:00Z'))
+      expect(g.map((x) => x.titulo)).toEqual(['Esta semana', 'Diciembre de 2026'])
+      expect(fechaDeFila('2026-12-01T10:00:00Z', new Date('2027-01-03T10:00:00Z'))).toBe('1 dic 2026')
+    })
+    it('hoy, con su hora de Madrid; otro día del año, «13 dic»', () => {
+      expect(fechaDeFila('2026-12-20T08:05:00Z', ahora)).toBe('09:05')
+      expect(fechaDeFila('2026-12-13T10:00:00Z', ahora)).toBe('13 dic')
+    })
   })
   it('un tipo nuevo entra con una fila del registro: los números ya lo cuentan', () => {
-    expect(TIPOS_ACTIVIDAD.map((t) => t.id)).toEqual(['conversacion', 'nota', 'tarea', 'crm', 'cambio'])
+    expect(TIPOS_ACTIVIDAD.map((t) => t.id)).toEqual(['conversacion', 'nota', 'tarea', 'cobro', 'documento', 'crm', 'cambio'])
     expect(Object.keys(cuentas([], SIN_FILTRO).tipos)).toEqual(['todo', ...TIPOS_ACTIVIDAD.map((t) => t.id)])
   })
 })

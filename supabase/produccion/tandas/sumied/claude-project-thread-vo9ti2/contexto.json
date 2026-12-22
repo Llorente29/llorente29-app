@@ -1,0 +1,20 @@
+{
+ "_que": "TXT1 · la 0030 solo añade dos funciones nuevas: no cambia nada que exista, no hay contexto que medir. Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-19T00:30Z",
+ "tanda": {
+  "supabase/migrations/20261219T0030_vo9ti2_corregir_texto_factura.sql": "c1069c045d8a6499e712c9d82660bcec",
+  "supabase/migrations/20261219T0830_vo9ti2_corregir_texto_estricto.sql": "d7f9b20a3d69c0b4d778ee042e916dd4"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

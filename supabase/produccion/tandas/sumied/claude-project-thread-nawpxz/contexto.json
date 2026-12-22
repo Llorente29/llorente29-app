@@ -1,0 +1,19 @@
+{
+ "_que": "SEM1a · Base del semáforo de autónomos · la 1200 solo añade 3 tablas y 7 funciones (conta_semaforo_*). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T12:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T1200_nawpxz_sem1a_semaforo_autonomos.sql": "d3e2a92c3181c4221e94c8b4ea634dae"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

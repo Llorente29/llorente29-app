@@ -1,0 +1,11 @@
+# SEL2 · La selección manda: conta_notas_emitir numera solo lo marcado (con su lista y su total recontados) y el candado del cargo (conta_cobro_candado).
+# Rama claude-project-thread-uvkr1a. Usa _conta_cobro_comprobar_filas de la 1130 de CB1 y el freno de CB2 (1330), ya en producción.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2200  CAMBIA en caliente conta_notas_emitir (gana dos parámetros opcionales: DROP + CREATE con respaldo; sin ellos hace lo de siempre)
+#         y AÑADE conta_cobro_candado (solo servidor, solo lectura). No toca ninguna fila.
+#         La cabecera lleva «-- cambia: … · prueba: …». Hoy ninguna nota de enero está emitida en producción.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 19/12).
+cuenta: scripts/conta/produccion/cuentas/sel2-la-seleccion-manda.sql
+supabase/migrations/20261219T2200_uvkr1a_sel2_la_seleccion_manda.sql

@@ -1,0 +1,98 @@
+name: Traer una tarea de Bitrix24 a Sumied
+
+# QUÉ HACE (BTAR, 22/12)
+# Lee UNA tarea de Bitrix24 y la crea en Sumied como tarea propia, con sus pasos, su gente, su conversación y sus archivos
+# (Julio, 21/12). Si es un trámite, también crea su cliente y su ficha en el embudo. Con la función conta-bitrix-leer,
+# acción «tarea_traer».
+#   · mirar: solo la lee y cuenta lo que traería. No escribe nada.
+#   · traer: la crea. Si ya está, solo sube los archivos que falten. No avisa a nadie del equipo.
+#   · lote: trae, de una en una, todas las tareas sin terminar (o las primeras «maximo»). Las que ya están no se repiten:
+#     solo se completan su responsable y su gente si entonces no tenían usuario.
+#   · quitar: archiva lo que creó (tarea, ficha y cliente nuevo). No borra nada.
+# En Bitrix24 NO ESCRIBE nunca.
+#
+# QUÉ SALE AQUÍ: solo números. El repositorio es público y este resumen también. La nota se ve en el registro: sin nombres.
+
+on:
+  workflow_dispatch:
+    inputs:
+      tarea:
+        description: 'Número de la tarea en Bitrix24 (vacío en el lote)'
+        required: false
+        default: ''
+      modo:
+        description: 'Qué hacer'
+        required: true
+        type: choice
+        options: [mirar, traer, quitar, lote]
+        default: mirar
+      embudo:
+        description: 'Embudo del trámite (constitucion), o vacío si es una tarea suelta'
+        required: false
+        default: ''
+      paso:
+        description: 'Paso del embudo en que está (denominacion, capital, estatutos, notaria, nif_provisional, itp_ajd, registro, nif_definitivo, alta_censal, terminada, cancelada)'
+        required: false
+        default: ''
+      paso_desde:
+        description: 'Desde qué día está en ese paso (AAAA-MM-DD)'
+        required: false
+        default: ''
+      maximo:
+        description: 'Solo en el lote: cuántas tareas como mucho (vacío, todas)'
+        required: false
+        default: ''
+      nota:
+        description: 'Una frase para el chat de la tarea. Se ve en público: sin nombres ni datos de nadie'
+        required: false
+        default: ''
+      cuenta:
+        description: 'Cuenta (account_id). Por defecto, Asesoría QBO.'
+        required: true
+        default: 'f4e8032d-510a-4e57-914c-4b67732d8655'
+
+concurrency:
+  group: traer-tarea-bitrix-conta
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  tarea:
+    # El secreto vive en el entorno «despliegue», que solo admite ejecuciones de main (W12b).
+    environment: despliegue
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Mirar, traer o quitar
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          CUENTA: ${{ inputs.cuenta }}
+          TAREA: ${{ inputs.tarea }}
+          MODO: ${{ inputs.modo }}
+          EMBUDO: ${{ inputs.embudo }}
+          PASO: ${{ inputs.paso }}
+          PASO_DESDE: ${{ inputs.paso_desde }}
+          NOTA: ${{ inputs.nota }}
+          MAXIMO: ${{ inputs.maximo }}
+        run: |
+          set -euo pipefail
+          REF=$(grep -E '^\s*project_id\s*=' supabase/config.toml | head -1 | sed -E 's/.*=\s*"?([a-z0-9]+)"?.*/\1/')
+          [ -n "$REF" ] || { echo "::error::No se pudo leer project_id de supabase/config.toml."; exit 1; }
+          # La clave de servicio, como en recuento-bitrix-conta: la nueva (sb_secret_…, «default») y, si no la hay, la antigua.
+          curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" > /tmp/claves.json
+          KEY=$(jq -r '[.[] | select(.type == "secret" and (.api_key // "" | startswith("sb_secret_")))] | (map(select(.name == "default")) + .) | .[0].api_key // empty' /tmp/claves.json)
+          [ -n "$KEY" ] || KEY=$(jq -r '[.[] | select(.name == "service_role")] | .[0].api_key // empty' /tmp/claves.json)
+          rm -f /tmp/claves.json
+          [ -n "$KEY" ] || { echo "::error::No se pudo obtener la clave de servicio."; exit 1; }
+          echo "::add-mask::$KEY"
+          export REF KEY
+          FALLO=0
+          node scripts/conta/crm/traer-tarea.mjs > /tmp/numeros.txt 2>/dev/null || FALLO=1
+          echo "## Tareas de Bitrix24: $MODO (solo números)" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/numeros.txt | node scripts/conta/salida-segura.mjs >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/numeros.txt | node scripts/conta/salida-segura.mjs
+          [ "$FALLO" = "0" ] || { echo "::error::No ha acabado. error_http es que la función ha fallado (su causa, en los registros de la función)."; exit 1; }

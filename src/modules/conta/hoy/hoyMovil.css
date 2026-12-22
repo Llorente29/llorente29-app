@@ -1,0 +1,69 @@
+/* src/modules/conta/hoy/hoyMovil.css
+ *
+ * Sumied (21/12) · «Hoy» en el móvil (HoyMovil.tsx). Una columna, toques de --s-tactil, solo variables --s-* (las fichas
+ * de la barra clara, .s-despacho en diseno/tokens.css, que pone movil/SegunMovil.tsx). Nada sale de .shm.
+ */
+
+.shm { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-4) var(--s-3) var(--s-12); background: var(--s-fondo); color: var(--s-tinta); font-family: var(--s-letra); font-size: var(--s-t-m); line-height: 1.5; }
+.shm *, .shm *::before, .shm *::after { box-sizing: border-box; }
+.shm .s-cifra { font-variant-numeric: tabular-nums; }
+
+.shm-cabeza { display: flex; flex-direction: column; gap: var(--s-1); }
+.shm-dia { margin: 0; font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.shm-titular { margin: 0; font-size: var(--s-t-titulo); line-height: 1.2; font-weight: var(--s-peso-titulo); letter-spacing: -0.02em; }
+.shm-verde { color: var(--s-ok); }
+.shm-apoyo { font-size: var(--s-t-xs); color: var(--s-apoyo); }
+.shm-aviso { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-2); padding: var(--s-3); border-radius: var(--s-radio-boton); background: var(--s-falta-fondo); color: var(--s-falta); }
+
+.shm-cifras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s-2); }
+.shm-cifra { display: flex; flex-direction: column; padding: var(--s-3) var(--s-4); background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); }
+.shm-cifra[data-tono='ok'] { background: var(--s-ok-fondo); border-color: transparent; color: var(--s-ok); }
+.shm-cifra-etiqueta { font-size: var(--s-t-xs); color: inherit; opacity: 0.9; }
+.shm-cifra:not([data-tono]) .shm-cifra-etiqueta { color: var(--s-apoyo); }
+.shm-cifra-valor { font-size: var(--s-t-titulo); font-weight: var(--s-peso-titulo); line-height: 1.2; }
+
+/* El botón grande a la Bandeja. */
+.shm-bandeja { display: flex; flex-direction: column; justify-content: center; min-height: calc(var(--s-tactil) + var(--s-3)); padding: var(--s-2) var(--s-4); border-radius: var(--s-radio-bloque); background: var(--s-accion); color: var(--s-sobre-accion); font-weight: var(--s-peso-fuerte); text-decoration: none; }
+.shm-bandeja-apoyo { font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); opacity: 0.9; }
+.shm-bandeja:focus-visible { outline: none; box-shadow: var(--s-foco); }
+
+.shm-caja { background: var(--s-superficie); border: var(--s-linea) solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); overflow: hidden; }
+.shm-caja-cabeza { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--s-1) var(--s-3); padding: var(--s-3) var(--s-4); border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+.shm-caja-cabeza .shm-caja-titulo { padding: 0; border: 0; }
+.shm-caja-titulo { margin: 0; padding: var(--s-3) var(--s-4); border-bottom: var(--s-linea) solid var(--s-borde-decorativo); font-size: var(--s-t-l); font-weight: var(--s-peso-titulo); }
+.shm-vacio { margin: 0; padding: var(--s-3) var(--s-4); color: var(--s-apoyo); }
+.shm-pie { margin: 0; padding: var(--s-2) var(--s-4); color: var(--s-apoyo); font-size: var(--s-t-xs); border-top: var(--s-linea) solid var(--s-borde-decorativo); }
+.shm-enlace { display: inline-flex; align-items: center; min-height: var(--s-tactil); color: var(--s-accion); font-size: var(--s-t-s); text-decoration: none; }
+.shm-enlace:focus-visible { outline: none; box-shadow: var(--s-foco); border-radius: var(--s-radio-boton); }
+
+/* Una fila de trabajo: el número, qué es y, debajo, su botón a lo ancho. */
+.shm-fila { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: var(--s-2) var(--s-3); align-items: center; padding: var(--s-3) var(--s-4); border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+.shm-fila:last-child { border-bottom: 0; }
+.shm-fila > :last-child { grid-column: 1 / -1; width: 100%; min-height: var(--s-tactil); justify-content: center; }
+.shm-fila-numero { width: 40px; height: 40px; border-radius: var(--s-radio-boton); display: flex; align-items: center; justify-content: center; font-weight: var(--s-peso-titulo); background: var(--s-accion-suave); color: var(--s-accion); font-size: var(--s-t-s); }
+.shm-fila[data-tono='duda'] .shm-fila-numero { background: var(--s-duda-fondo); color: var(--s-duda); }
+.shm-fila-que { display: flex; flex-direction: column; min-width: 0; }
+.shm-fila-titulo { font-weight: var(--s-peso-fuerte); }
+
+.shm-hecho { margin: 0; padding: var(--s-3) var(--s-4); display: flex; flex-direction: column; gap: var(--s-2); }
+.shm-hecho-fila { display: grid; grid-template-columns: 48px minmax(0, 1fr); column-gap: var(--s-3); align-items: baseline; }
+.shm-hecho-n { font-size: var(--s-t-xl); font-weight: var(--s-peso-titulo); color: var(--s-ok); text-align: right; }
+.shm-hecho dd { margin: 0; }
+
+/* Las listas (lo que vence y los clientes): una fila por cosa, sin tablas. */
+.shm-lista { list-style: none; margin: 0; padding: 0; }
+.shm-lista > li { border-bottom: var(--s-linea) solid var(--s-borde-decorativo); }
+.shm-lista > li:last-child { border-bottom: 0; }
+.shm-lista-fila { display: flex; align-items: center; gap: var(--s-3); min-height: var(--s-tactil); padding: var(--s-2) var(--s-4); }
+.shm-lista-fila > .shm-fila-que { flex: 1 1 auto; }
+.shm-cliente { width: 100%; border: 0; background: none; color: var(--s-tinta); font: inherit; text-align: left; cursor: pointer; }
+.shm-cliente .shm-fila-titulo { color: var(--s-accion); }
+.shm-cliente:focus-visible { outline: 2px solid var(--s-accion); outline-offset: -2px; }
+.shm-cliente-n { font-weight: var(--s-peso-titulo); }
+
+.shm-chip { flex-shrink: 0; display: inline-block; padding: 2px 9px; border-radius: var(--s-radio-pildora); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); background: var(--s-neutro-fondo); color: var(--s-apoyo); }
+.shm-chip[data-tono='accion'] { background: var(--s-accion-suave); color: var(--s-accion); }
+.shm-chip[data-tono='falta'] { background: var(--s-falta-fondo); color: var(--s-falta); }
+.shm-proximo { display: flex; flex-direction: column; align-items: flex-start; gap: var(--s-1); padding: var(--s-3) var(--s-4); }
+
+.shm-final { display: flex; flex-direction: column; align-items: flex-start; }

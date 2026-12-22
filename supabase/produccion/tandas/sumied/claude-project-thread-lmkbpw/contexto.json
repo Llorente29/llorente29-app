@@ -1,0 +1,19 @@
+{
+ "_que": "349a2 · El fichero del 349 · la 1700 solo añade dos funciones (conta_impuesto_349_fichero y conta_impuesto_349_fuera). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T17:10Z",
+ "tanda": {
+  "supabase/migrations/20261219T1700_lmkbpw_349a2_fichero.sql": "1ebd22d31597d191dee8f23686f4014e"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

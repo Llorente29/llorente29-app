@@ -1,0 +1,3 @@
+# REQ2 · la vuelta atrás: las tres funciones del 390 como estaban, del respaldo byte a byte.
+cuenta: scripts/conta/produccion/cuentas/req2-recargo-390.sql
+supabase/vuelta-atras/20261221T0900_dvaian_req2_recargo_390.down.sql

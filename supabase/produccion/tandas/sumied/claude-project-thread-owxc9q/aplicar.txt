@@ -1,0 +1,9 @@
+# ALT8d · En una recibida traída de ERP10, su TipoFactura decide el 303, como en ERP10 (1 normal, 3/5 intracomunitaria, 7 ISP).
+# Rama claude-project-thread-owxc9q. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1100  CAMBIA en caliente (cabecera «-- cambia:», con su prueba y su respaldo) conta_impuesto_303_apuntes, misma firma. Sin tablas ni
+#         filas. Nada en el camino del pedido. Cambia el 303 de 2 recibidas en producción (22 4T 2025 y 462 2T 2026).
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-owxc9q.sql
+supabase/migrations/20261220T1100_owxc9q_alt8d_303_tipo_1.sql

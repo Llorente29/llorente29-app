@@ -1,0 +1,8 @@
+{
+ "_que": "TE3b · cuatro funciones nuevas solo del servidor para el aviso y el cargo de la nota extra, y una línea más en conta_cuotas_vigilar_guardar (CUO3, cambio en caliente, misma firma). No añade tablas ni cambia filas. Nada en el camino del pedido.",
+ "medido": "2026-12-20T09:55Z",
+ "tanda": {
+  "supabase/migrations/20261220T1230_srngsq_te3b_cargo_extra_gc.sql": "edda7e60e1f52003b21094c62505646d"
+ },
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

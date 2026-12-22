@@ -1,0 +1,19 @@
+{
+ "_que": "QF2b · la 2330 solo añade una tabla de llaves apagadas, una función y un cron; no toca ninguna fila existente. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T23:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T2330_qf2b_qbo_solo_en_seco.sql": "0aca95c14d135f050c85664ab642b863"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

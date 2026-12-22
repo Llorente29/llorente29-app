@@ -451,3 +451,5 @@
 .pl-teclas { height: 22px; flex-shrink: 0; display: flex; align-items: center; gap: 14px; padding: 0 10px; border-top: 1px solid var(--pl-linea, #DCE3EB); background: #F6F8FA; font-size: 11px; color: var(--pl-gris, #5F6B7A); white-space: nowrap; overflow: hidden; }
 .pl-teclas .pl-tecla { font-size: 10px; line-height: 14px; padding: 0 4px; }
 .pl-teclas-der { margin-left: auto; }
+/* 21/12 · En la cinta, con poco ancho, la barra de la ficha pasa a dos líneas: ningún botón se queda fuera de la pantalla. */
+@media (max-width: 1240px) { :root[data-piel='nueva'] [data-nucleo-fuera='si'] .pl-barra { height: auto; min-height: 40px; flex-wrap: wrap; row-gap: 4px; padding-block: 4px; } }

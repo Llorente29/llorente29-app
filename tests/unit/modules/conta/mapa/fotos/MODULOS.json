@@ -9,7 +9,6 @@
    {
     "id": "ficheros",
     "etiqueta": "Ficheros",
-    "solo": "estimacion",
     "grupos": [
      {
       "titulo": "Empresas",
@@ -104,21 +103,23 @@
         "apagado": true
        },
        {
-        "id": "erp10.estExistencias",
+        "id": "est.ajustes130",
         "etiqueta": "Existencias",
         "icono": "existencias",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/ajustes-130",
+        "prefijos": [
+         "estimacion/ajustes-130"
+        ],
+        "pestana": "Existencias y ajustes del 130"
        }
       ]
      }
-    ]
+    ],
+    "solo": "estimacion"
    },
    {
     "id": "definiciones",
     "etiqueta": "Definiciones",
-    "solo": "plan_general",
     "grupos": [
      {
       "titulo": "Empresas",
@@ -161,8 +162,8 @@
          "ajustes/ejercicio"
         ],
         "pestana": "Ejercicio",
-        "macizo": "periodos",
-        "chico": true
+        "chico": true,
+        "macizo": "periodos"
        },
        {
         "id": "tablas",
@@ -173,8 +174,8 @@
          "ajustes/tablas"
         ],
         "pestana": "Tablas generales",
-        "macizo": "iva",
-        "chico": true
+        "chico": true,
+        "macizo": "iva"
        },
        {
         "id": "series",
@@ -185,8 +186,8 @@
          "ajustes/series"
         ],
         "pestana": "Series de asientos",
-        "macizo": "series",
-        "chico": true
+        "chico": true,
+        "macizo": "series"
        },
        {
         "id": "erp10.conceptos",
@@ -194,9 +195,9 @@
         "icono": "conceptos",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "conceptos",
-        "chico": true
+        "macizo": "conceptos"
        }
       ]
      },
@@ -223,8 +224,8 @@
          "ajustes/plan/que-va-a-cada-sitio"
         ],
         "pestana": "Qué va a cada sitio",
-        "macizo": "sitio",
-        "chico": true
+        "chico": true,
+        "macizo": "sitio"
        },
        {
         "id": "tesoreriaDef",
@@ -236,8 +237,8 @@
         ],
         "pestana": "Cuentas y extractos",
         "atajo": true,
-        "macizo": "tesoreria",
-        "chico": true
+        "chico": true,
+        "macizo": "tesoreria"
        },
        {
         "id": "erp10.existenciasDef",
@@ -245,9 +246,9 @@
         "icono": "existencias",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "existencias",
-        "chico": true
+        "macizo": "existencias"
        },
        {
         "id": "erp10.inmovilizadoDef",
@@ -292,10 +293,10 @@
         "prefijos": [
          "clientes-y-proveedores"
         ],
-        "ver": "clientes",
         "pestana": "Clientes",
-        "macizo": "persona",
-        "chico": true
+        "ver": "clientes",
+        "chico": true,
+        "macizo": "persona"
        },
        {
         "id": "proveedores",
@@ -305,10 +306,10 @@
         "prefijos": [
          "clientes-y-proveedores"
         ],
-        "ver": "proveedores",
         "pestana": "Proveedores",
-        "macizo": "camion",
-        "chico": true
+        "ver": "proveedores",
+        "chico": true,
+        "macizo": "camion"
        },
        {
         "id": "plataformas",
@@ -318,11 +319,11 @@
         "prefijos": [
          "clientes-y-proveedores"
         ],
-        "ver": "plataformas",
         "solo": "hosteleria",
         "pestana": "Plataformas",
-        "macizo": "tienda",
-        "chico": true
+        "ver": "plataformas",
+        "chico": true,
+        "macizo": "tienda"
        },
        {
         "id": "socios",
@@ -332,11 +333,11 @@
         "prefijos": [
          "clientes-y-proveedores"
         ],
-        "ver": "socios",
         "solo": "hosteleria",
         "pestana": "Socios de marca",
-        "macizo": "socios",
-        "chico": true
+        "ver": "socios",
+        "chico": true,
+        "macizo": "socios"
        }
       ]
      },
@@ -349,9 +350,9 @@
         "icono": "grupos",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "grupos89",
-        "chico": true
+        "macizo": "grupos89"
        },
        {
         "id": "erp10.predefinidosDef",
@@ -359,9 +360,9 @@
         "icono": "predefinidos",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "predefinidos",
-        "chico": true
+        "macizo": "predefinidos"
        },
        {
         "id": "erp10.divisas",
@@ -369,18 +370,18 @@
         "icono": "divisas",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "divisas",
-        "chico": true
+        "macizo": "divisas"
        }
       ]
      }
-    ]
+    ],
+    "solo": "plan_general"
    },
    {
     "id": "asientos",
     "etiqueta": "Asientos",
-    "solo": "plan_general",
     "grupos": [
      {
       "titulo": "Apuntes de diario",
@@ -440,9 +441,9 @@
         "icono": "predefinidos",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "predefinidos",
-        "chico": true
+        "macizo": "predefinidos"
        },
        {
         "id": "erp10.reparto",
@@ -450,9 +451,9 @@
         "icono": "reparto",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "reparto",
-        "chico": true
+        "macizo": "reparto"
        },
        {
         "id": "ventasDia",
@@ -465,8 +466,8 @@
         ],
         "solo": "ventas_por_dia",
         "pestana": "Ventas del día",
-        "macizo": "ventas",
-        "chico": true
+        "chico": true,
+        "macizo": "ventas"
        },
        {
         "id": "hecho",
@@ -477,8 +478,8 @@
          "bancos/hecho"
         ],
         "pestana": "Hecho por Sumied",
-        "macizo": "hecho",
-        "chico": true
+        "chico": true,
+        "macizo": "hecho"
        }
       ]
      },
@@ -491,9 +492,9 @@
         "icono": "grupos",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "grupos89",
-        "chico": true
+        "macizo": "grupos89"
        },
        {
         "id": "erp10.existencias",
@@ -501,9 +502,9 @@
         "icono": "existencias",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "existencias",
-        "chico": true
+        "macizo": "existencias"
        },
        {
         "id": "erp10.amortizacion",
@@ -511,9 +512,9 @@
         "icono": "amortizacion",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "amortizacion",
-        "chico": true
+        "macizo": "amortizacion"
        },
        {
         "id": "erp10.asientoIs",
@@ -521,9 +522,9 @@
         "icono": "asientoIs",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "asientois",
-        "chico": true
+        "macizo": "asientois"
        },
        {
         "id": "erp10.pyg",
@@ -531,9 +532,9 @@
         "icono": "pyg",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "pyg",
-        "chico": true
+        "macizo": "pyg"
        },
        {
         "id": "cierre",
@@ -544,8 +545,8 @@
          "libros/cierre/cierre-ejercicio"
         ],
         "pestana": "Cierre y apertura",
-        "macizo": "cierre",
-        "chico": true
+        "chico": true,
+        "macizo": "cierre"
        },
        {
         "id": "apertura",
@@ -567,19 +568,19 @@
         "icono": "borrado",
         "ruta": null,
         "prefijos": [],
+        "chico": true,
         "apagado": true,
-        "macizo": "borrado",
-        "chico": true
+        "macizo": "borrado"
        },
        {
         "id": "buscar",
         "etiqueta": "Búsqueda",
         "icono": "buscar",
         "ruta": null,
-        "accion": "buscar",
         "prefijos": [],
-        "macizo": "busqueda",
-        "chico": true
+        "accion": "buscar",
+        "chico": true,
+        "macizo": "busqueda"
        },
        {
         "id": "digitalizacion",
@@ -595,12 +596,12 @@
        }
       ]
      }
-    ]
+    ],
+    "solo": "plan_general"
    },
    {
     "id": "ingresos-gastos",
     "etiqueta": "Ingresos / Gastos",
-    "solo": "estimacion",
     "grupos": [
      {
       "titulo": "Facturas",
@@ -684,12 +685,14 @@
         "apagado": true
        },
        {
-        "id": "erp10.estTrabajadores",
+        "id": "est.trabajadores",
         "etiqueta": "Trabajadores",
         "icono": "personas",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/trabajadores",
+        "prefijos": [
+         "estimacion/trabajadores"
+        ],
+        "pestana": "Trabajadores"
        },
        {
         "id": "erp10.estBloqueo",
@@ -701,7 +704,8 @@
        }
       ]
      }
-    ]
+    ],
+    "solo": "estimacion"
    },
    {
     "id": "importaciones",
@@ -767,6 +771,15 @@
       "titulo": "ERP10",
       "botones": [
        {
+        "id": "est.traerErp10",
+        "etiqueta": "Traer de ERP10",
+        "icono": "traerErp10",
+        "ruta": "estimacion/facturas-recibidas?traer=1",
+        "prefijos": [],
+        "solo": "estimacion",
+        "pestana": "Traer de ERP10"
+       },
+       {
         "id": "traerErp10",
         "etiqueta": "Traer de ERP10",
         "icono": "traerErp10",
@@ -774,6 +787,7 @@
         "prefijos": [
          "libros/diario/traer-erp10"
         ],
+        "solo": "plan_general",
         "pestana": "Traer de ERP10"
        },
        {
@@ -786,6 +800,17 @@
         ],
         "solo": "erp10",
         "pestana": "Salida a ERP10"
+       },
+       {
+        "id": "cuadreErp10",
+        "etiqueta": "Cuadre con ERP10",
+        "icono": "cuadreErp10",
+        "ruta": "libros/cierre/cuadre-erp10",
+        "prefijos": [
+         "libros/cierre/cuadre-erp10"
+        ],
+        "solo": "erp10",
+        "pestana": "Cuadre con ERP10"
        }
       ]
      },
@@ -812,7 +837,6 @@
    {
     "id": "listados",
     "etiqueta": "Listados",
-    "solo": "plan_general",
     "grupos": [
      {
       "titulo": "Diario",
@@ -898,9 +922,9 @@
         "prefijos": [
          "ventas/facturas"
         ],
-        "exacto": true,
         "pestana": "Facturación",
-        "chico": true
+        "chico": true,
+        "exacto": true
        },
        {
         "id": "retenciones",
@@ -921,8 +945,8 @@
         "prefijos": [
          "libros/balances/balance"
         ],
-        "ver": "listado",
         "pestana": "Balance",
+        "ver": "listado",
         "chico": true
        },
        {
@@ -933,8 +957,8 @@
         "prefijos": [
          "libros/balances/pyg"
         ],
-        "ver": "listado",
         "pestana": "P. y G.",
+        "ver": "listado",
         "chico": true
        }
       ]
@@ -962,8 +986,8 @@
         "prefijos": [
          "libros/balances/balance"
         ],
-        "ver": "detallado",
         "pestana": "Balance detallado",
+        "ver": "detallado",
         "dosLineas": true
        },
        {
@@ -985,8 +1009,8 @@
         "prefijos": [
          "libros/balances/pyg"
         ],
-        "ver": "detallado",
         "pestana": "P. y G. detallado",
+        "ver": "detallado",
         "dosLineas": true
        },
        {
@@ -1115,12 +1139,12 @@
        }
       ]
      }
-    ]
+    ],
+    "solo": "plan_general"
    },
    {
     "id": "utilidades",
     "etiqueta": "Utilidades",
-    "solo": "plan_general",
     "grupos": [
      {
       "titulo": "Gráficas",
@@ -1190,8 +1214,8 @@
         "icono": "asientos",
         "ruta": null,
         "prefijos": [],
-        "apagado": true,
-        "chico": true
+        "chico": true,
+        "apagado": true
        },
        {
         "id": "erp10.errores",
@@ -1199,8 +1223,8 @@
         "icono": "buscar",
         "ruta": null,
         "prefijos": [],
-        "apagado": true,
-        "chico": true
+        "chico": true,
+        "apagado": true
        },
        {
         "id": "erp10.duplicadas",
@@ -1208,8 +1232,8 @@
         "icono": "recibidas",
         "ruta": null,
         "prefijos": [],
-        "apagado": true,
-        "chico": true
+        "chico": true,
+        "apagado": true
        },
        {
         "id": "erp10.cambioSubcuentas",
@@ -1217,8 +1241,8 @@
         "icono": "asientos",
         "ruta": null,
         "prefijos": [],
-        "apagado": true,
-        "chico": true
+        "chico": true,
+        "apagado": true
        },
        {
         "id": "erp10.bloquear",
@@ -1226,8 +1250,8 @@
         "icono": "cierre",
         "ruta": null,
         "prefijos": [],
-        "apagado": true,
-        "chico": true
+        "chico": true,
+        "apagado": true
        }
       ]
      },
@@ -1344,23 +1368,25 @@
        }
       ]
      }
-    ]
+    ],
+    "solo": "plan_general"
    },
    {
     "id": "listados-estimacion",
     "etiqueta": "Listados",
-    "solo": "estimacion",
     "grupos": [
      {
       "titulo": "Libros contables",
       "botones": [
        {
-        "id": "erp10.estLibroIva",
+        "id": "est.estLibroIva",
         "etiqueta": "I.V.A.",
         "icono": "iva",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/libro-iva",
+        "prefijos": [
+         "estimacion/libro-iva"
+        ],
+        "pestana": "Libro de I.V.A."
        },
        {
         "id": "est.libroIngresos",
@@ -1393,12 +1419,14 @@
         "pestana": "Libro de bienes de inversión"
        },
        {
-        "id": "erp10.estCuentaResultados",
+        "id": "est.estCuentaResultados",
         "etiqueta": "Cuenta resultados",
         "icono": "pyg",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/cuenta-resultados",
+        "prefijos": [
+         "estimacion/cuenta-resultados"
+        ],
+        "pestana": "Cuenta de resultados"
        }
       ]
      },
@@ -1406,37 +1434,43 @@
       "titulo": "Libros registro",
       "botones": [
        {
-        "id": "erp10.estVentasIngresos",
+        "id": "est.estRegistroVentas",
         "etiqueta": "Ventas e ingresos",
         "icono": "emitidas",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/registro-ventas",
+        "prefijos": [
+         "estimacion/registro-ventas"
+        ],
+        "pestana": "Libro registro de ventas e ingresos"
        },
        {
-        "id": "erp10.estComprasGastos",
+        "id": "est.estRegistroCompras",
         "etiqueta": "Compras y gastos",
         "icono": "recibidas",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/registro-compras",
+        "prefijos": [
+         "estimacion/registro-compras"
+        ],
+        "pestana": "Libro registro de compras y gastos"
        },
        {
-        "id": "erp10.estSuplidos",
+        "id": "est.estSuplidos",
         "etiqueta": "Suplidos",
         "icono": "documentos",
-        "ruta": null,
-        "prefijos": [],
-        "apagado": true
+        "ruta": "estimacion/suplidos",
+        "prefijos": [
+         "estimacion/suplidos"
+        ],
+        "pestana": "Libro de suplidos"
        }
       ]
      }
-    ]
+    ],
+    "solo": "estimacion"
    },
    {
     "id": "financiera",
     "etiqueta": "Financiera",
-    "solo": "plan_general",
     "grupos": [
      {
       "titulo": "Financiera",
@@ -1451,12 +1485,12 @@
        }
       ]
      }
-    ]
+    ],
+    "solo": "plan_general"
    },
    {
     "id": "mercantil",
     "etiqueta": "R.Mercantil",
-    "solo": "plan_general",
     "grupos": [
      {
       "titulo": "Registro Mercantil",
@@ -1473,13 +1507,12 @@
        }
       ]
      }
-    ]
+    ],
+    "solo": "plan_general"
    },
    {
     "id": "sociedades",
     "etiqueta": "Impuesto Sociedades",
-    "solo": "plan_general",
-    "interruptor": "conta_impuestos",
     "grupos": [
      {
       "titulo": "Impuesto de sociedades",
@@ -1497,7 +1530,9 @@
        }
       ]
      }
-    ]
+    ],
+    "interruptor": "conta_impuestos",
+    "solo": "plan_general"
    },
    {
     "id": "favoritos",
@@ -1512,8 +1547,8 @@
         "icono": "buscar",
         "ruta": null,
         "prefijos": [],
-        "apagado": true,
-        "chico": true
+        "chico": true,
+        "apagado": true
        }
       ]
      }
@@ -1635,13 +1670,10 @@
   "letra": "O",
   "nombreErp10": "Obligaciones",
   "icono": "impuestos",
-  "interruptor": "conta_impuestos",
-  "oSi": "estimacion",
   "pestanas": [
    {
     "id": "modelos",
     "etiqueta": "Modelos",
-    "solo": "estimacion",
     "grupos": [
      {
       "titulo": "Pagos fraccionados",
@@ -1657,12 +1689,61 @@
         "pestana": "Modelo 130"
        },
        {
-        "id": "erp10.estModelo131",
+        "id": "est.modelo131",
         "etiqueta": "Modelo 131",
         "icono": "impuestos",
-        "ruta": null,
+        "ruta": "estimacion/modelo-131",
+        "prefijos": [
+         "estimacion/modelo-131"
+        ],
+        "pestana": "Modelo 131"
+       },
+       {
+        "id": "est.ajustes130",
+        "etiqueta": "Ajustes del 130",
+        "icono": "existencias",
+        "ruta": "estimacion/ajustes-130",
+        "prefijos": [
+         "estimacion/ajustes-130"
+        ],
+        "pestana": "Existencias y ajustes del 130"
+       }
+      ]
+     },
+     {
+      "titulo": "Retenciones",
+      "botones": [
+       {
+        "id": "est.modelo111",
+        "etiqueta": "Modelo 111",
+        "icono": "impuestos",
+        "ruta": "impuestos/trimestre?de=modelos",
         "prefijos": [],
-        "apagado": true
+        "pestana": "Modelo 111"
+       },
+       {
+        "id": "est.modelo115",
+        "etiqueta": "Modelo 115",
+        "icono": "impuestos",
+        "ruta": "impuestos/trimestre?de=modelos",
+        "prefijos": [],
+        "pestana": "Modelo 115"
+       },
+       {
+        "id": "est.modelo190",
+        "etiqueta": "Modelo 190",
+        "icono": "impuestos",
+        "ruta": "impuestos/anual/actual/190",
+        "prefijos": [],
+        "pestana": "Modelo 190"
+       },
+       {
+        "id": "est.modelo180",
+        "etiqueta": "Modelo 180",
+        "icono": "impuestos",
+        "ruta": "impuestos/anual/actual/180",
+        "prefijos": [],
+        "pestana": "Modelo 180"
        }
       ]
      },
@@ -1686,13 +1767,41 @@
         "apagado": true
        }
       ]
+     },
+     {
+      "titulo": "Operaciones con la UE",
+      "botones": [
+       {
+        "id": "est.modelo349",
+        "etiqueta": "Modelo 349",
+        "icono": "impuestos",
+        "ruta": "impuestos/ue349/actual/actual",
+        "prefijos": [],
+        "pestana": "Modelo 349"
+       }
+      ]
+     },
+     {
+      "titulo": "Renta",
+      "botones": [
+       {
+        "id": "est.renta",
+        "etiqueta": "Rendimiento para la Renta",
+        "icono": "impuestos",
+        "ruta": "estimacion/renta",
+        "prefijos": [
+         "estimacion/renta"
+        ],
+        "pestana": "Renta"
+       }
+      ]
      }
-    ]
+    ],
+    "solo": "estimacion"
    },
    {
     "id": "impuestos",
     "etiqueta": "Impuestos",
-    "interruptor": "conta_impuestos",
     "grupos": [
      {
       "titulo": "Impuestos",
@@ -1755,9 +1864,12 @@
        }
       ]
      }
-    ]
+    ],
+    "interruptor": "conta_impuestos"
    }
-  ]
+  ],
+  "interruptor": "conta_impuestos",
+  "oSi": "estimacion"
  },
  {
   "id": "personal",
@@ -1765,7 +1877,6 @@
   "letra": "L",
   "nombreErp10": "Laboral",
   "icono": "personal",
-  "interruptor": "conta_laboral",
   "pestanas": [
    {
     "id": "laboral-equipo",
@@ -2066,7 +2177,8 @@
      }
     ]
    }
-  ]
+  ],
+  "interruptor": "conta_laboral"
  },
  {
   "id": "administracion",
@@ -2227,10 +2339,6 @@
   "letra": "D",
   "nombreErp10": "Despacho",
   "icono": "despacho",
-  "soloAlguna": [
-   "asesoria",
-   "gestoria"
-  ],
   "pestanas": [
    {
     "id": "despacho",
@@ -2248,6 +2356,16 @@
          "despacho/empresas"
         ],
         "pestana": "Empresas"
+       },
+       {
+        "id": "semaforoAutonomos",
+        "etiqueta": "Semáforo de autónomos",
+        "icono": "empresa",
+        "ruta": "despacho/semaforo-autonomos",
+        "prefijos": [
+         "despacho/semaforo-autonomos"
+        ],
+        "pestana": "Semáforo de autónomos"
        }
       ]
      },
@@ -2336,6 +2454,28 @@
         "pestana": "Facturas del mes"
        },
        {
+        "id": "cuotasMes",
+        "etiqueta": "Lo previsto del mes",
+        "icono": "facturacion",
+        "ruta": "ventas/clientes-y-cuotas/cuotas-del-mes",
+        "prefijos": [
+         "ventas/clientes-y-cuotas/cuotas-del-mes"
+        ],
+        "solo": "gestoria",
+        "pestana": "Lo previsto del mes"
+       },
+       {
+        "id": "frenteGocardless",
+        "etiqueta": "Frente a GoCardless",
+        "icono": "cobros",
+        "ruta": "ventas/clientes-y-cuotas/frente-a-gocardless",
+        "prefijos": [
+         "ventas/clientes-y-cuotas/frente-a-gocardless"
+        ],
+        "solo": "gestoria",
+        "pestana": "Frente a GoCardless"
+       },
+       {
         "id": "tarifas",
         "etiqueta": "Tarifa y paquetes",
         "icono": "liquidaciones",
@@ -2350,6 +2490,10 @@
      }
     ]
    }
+  ],
+  "soloAlguna": [
+   "asesoria",
+   "gestoria"
   ]
  },
  {
@@ -2358,9 +2502,6 @@
   "letra": "R",
   "nombreErp10": "CRM",
   "icono": "clientes",
-  "soloAlguna": [
-   "crm"
-  ],
   "pestanas": [
    {
     "id": "crm",
@@ -2421,6 +2562,16 @@
         "pestana": "CRM · Chat"
        },
        {
+        "id": "crm.agentes",
+        "etiqueta": "Agentes",
+        "icono": "clientes",
+        "ruta": "crm/agentes",
+        "prefijos": [
+         "crm/agentes"
+        ],
+        "pestana": "CRM · Agentes"
+       },
+       {
         "id": "crm.cobros",
         "etiqueta": "Cobros y cobranza",
         "icono": "clientes",
@@ -2429,6 +2580,16 @@
          "crm/cobros"
         ],
         "pestana": "CRM · Cobros y cobranza"
+       },
+       {
+        "id": "crm.indicadores",
+        "etiqueta": "Indicadores",
+        "icono": "clientes",
+        "ruta": "crm/indicadores",
+        "prefijos": [
+         "crm/indicadores"
+        ],
+        "pestana": "CRM · Indicadores"
        },
        {
         "id": "crm.informes",
@@ -2484,6 +2645,9 @@
      }
     ]
    }
+  ],
+  "soloAlguna": [
+   "crm"
   ]
  },
  {
@@ -2492,9 +2656,6 @@
   "letra": "R",
   "nombreErp10": "Renta",
   "icono": "impuestos",
-  "soloAlguna": [
-   "renta"
-  ],
   "pestanas": [
    {
     "id": "renta",
@@ -2517,6 +2678,9 @@
      }
     ]
    }
+  ],
+  "soloAlguna": [
+   "renta"
   ]
  }
 ]

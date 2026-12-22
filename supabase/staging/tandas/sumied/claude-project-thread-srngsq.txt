@@ -1,0 +1,3 @@
+# TE3b · Trabajos extra · la 1230 añade cuatro funciones y cambia en caliente CUO3; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261220T1230_srngsq_te3b_cargo_extra_gc.sql
+supabase/staging/sql/20261220_srngsq_te3b_cargo_extra_gc_prueba.sql

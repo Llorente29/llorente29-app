@@ -1,0 +1,19 @@
+{
+ "_que": "ANU1b · El fichero del 390 · contexto sin medir en producción para la tanda: la 0010 solo añade una función (conta_impuesto_390_fichero). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T00:10Z",
+ "tanda": {
+  "supabase/migrations/20261219T0010_t7xxx5_anu1b_390_fichero.sql": "2714d58c927a1cc7a04096280bdc2138"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

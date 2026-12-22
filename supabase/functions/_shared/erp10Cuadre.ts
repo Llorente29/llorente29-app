@@ -23,7 +23,7 @@
 //
 // Lo prueban tests/conta/cuadre/erp10Cuadre.test.ts (datos inventados).
 
-import { fechaIso, grupoSumied, gruposRepartidos } from './erp10EstimacionTraer.ts'
+import { fechaIso, grupoSumied, gruposRepartidos, sinSuplidoRecibida, suplidoDeErp10 } from './erp10EstimacionTraer.ts'
 
 export type LibroCuadre = 'emitida' | 'recibida' | 'otro_ingreso' | 'otro_gasto'
 export const LIBROS_CUADRE: readonly LibroCuadre[] = ['emitida', 'recibida', 'otro_ingreso', 'otro_gasto']
@@ -59,8 +59,31 @@ export interface DocCuadre {
   /** Solo Sumied: el documento de Sumied (para el enlace) y dónde nació (SYN1). */
   docId?: string
   origen?: 'sumied' | 'erp10' | null
+  /**
+   * Emitidas: el suplido (el 130 lo suma al 01). En Sumied, el GUARDADO; en ERP10, lo que sus grupos pasan de la base (LOTE22: es lo que ERP10
+   * cuenta; lo que le sobra al total lleva además el céntimo de redondeo). Sin él (grupos sin importe o que el total no confirma), total − bases − cuotas − recargos + retención.
+   */
+  suplido?: number
+  /** LOTE22 · Solo ERP10, emitidas: lo que suman sus grupos, si ni es la base ni lo explica el total. Es una diferencia por sí sola. */
+  gruposDescuadrados?: number
+  /** CN3b · Solo Sumied, recibidas y otros gastos: la fecha con la que cuenta en el 130 (llegada y trimestre ya presentado: fechaRecibida130 / fechaGasto130). Sin ella, `fecha`. */
+  fecha130?: string
   /** Solo Sumied (CN2a): el documento nació en ERP10 y Sumied no lleva su TipoFactura ni su Clave340: esos dos campos no se comparan. */
   sinMarcas?: boolean
+  // Una emitida traída de ERP10 no guarda la base de la retención (solo la cuota y el %): esa base no se compara (no hay de dónde sacarla al céntimo).
+  sinBaseRetencion?: boolean
+  /** CN2b · Solo Sumied: no guarda el % de la retención (ni tipo ni base de donde sacarlo): ese % no se compara. */
+  sinPctRetencion?: boolean
+  /**
+   * CN2b · Solo Sumied, recibidas: la base y la cuota del LIBRO (supplier_invoice.tax_base_total / tax_total, lo que suman el 303 y el
+   * 130) cuando NO coinciden con la suma de sus tramos (supplier_invoice_tax). Entonces se comparan también con la suma de los tramos
+   * de ERP10 («base_total», «cuota_total»): si no, una diferencia en el libro quedaría tapada por unos tramos que cuadran.
+   */
+  totalesLibro?: { base: number; cuota: number }
+  /** REQ3 · Recibidas: la marca RecargoEquivalencia (compra de un minorista en recargo; no se deduce en el 303). Ausente = sin marca. */
+  recargoEq?: boolean
+  /** REQ3 · Recibidas: lo que va al gasto (ImporteGasto de ERP10) si no es la base, en céntimos con el signo de ERP10. Ausente = la base. */
+  gasto?: number
 }
 
 type Fila = Record<string, unknown>
@@ -114,11 +137,21 @@ export function deFilaErp10(libro: LibroCuadre, f: Fila): DocCuadre | null {
   // Los grupos: el principal con su importe y hasta cuatro más (ImporteIngreso1..5 / ImporteGasto1..5).
   const emitida = libro === 'emitida'
   const g = emitida ? 'GrupoIngresos' : 'GrupoGastos', imp = emitida ? 'ImporteIngreso' : 'ImporteGasto'
-  const grupos = [
+  const todos = [
     { g: grupoSumied(f[g]), imp: numero(f[`${imp}1`]) ?? 0 },
     ...[2, 3, 4, 5].map((i) => ({ g: grupoSumied(f[`${g}${i}`]), imp: numero(f[`${imp}${i}`]) ?? 0 })),
   ].filter((x) => x.g)
-  const conImporte = grupos.filter((x) => x.imp !== 0)
+  // LOTE22 · El suplido de una recibida, fuera del reparto (como lo guarda el alta); el de una emitida, lo que sus grupos pasan de la base.
+  const bases = tramos.reduce((s, t) => s + t.base, 0)
+  const resto = cent(f.Total) - tramos.reduce((s, t) => s + t.base + t.cuota + t.recargo, 0) + cuotaRet
+  const { grupos, fueraDelGasto } = emitida ? { grupos: todos, fueraDelGasto: 0 } : sinSuplidoRecibida(todos, bases, resto)
+  const sumaGrupos = todos.reduce((s, x) => s + cent(x.imp), 0)
+  const suplido = emitida ? suplidoDeErp10(bases, sumaGrupos, resto) : null
+  // Un abono con sus grupos en positivo es la misma factura (así lo admite la traída); lo demás que no confirma el total, se dice.
+  const descuadrados = emitida && suplido === null && sumaGrupos !== 0 && sumaGrupos !== -bases
+  // El grupo de la factura es el de su base, aunque el suplido vaya en el principal.
+  const delSuplido = suplido ? grupos.map((x) => cent(x.imp)).lastIndexOf(suplido) : -1
+  const conImporte = grupos.filter((x, i) => x.imp !== 0 && i !== delSuplido)
   const repartidos = gruposRepartidos(grupos)
   return {
     ...base,
@@ -127,7 +160,16 @@ export function deFilaErp10(libro: LibroCuadre, f: Fila): DocCuadre | null {
     grupo: conImporte[0]?.g ?? grupos[0]?.g ?? null,
     ...(repartidos ? { grupos: repartidos.map((r) => ({ grupo: r.grupo, importe: cent(r.importe) })).sort((a, b) => a.grupo.localeCompare(b.grupo)) } : {}),
     tipoFactura: entero(f.TipoFactura), clave340: emitida ? entero(f.Clave340) : null,
+    ...(!emitida && (f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1') ? { recargoEq: true } : {}),
+    ...(!emitida ? gastoDe(tramos, fueraDelGasto !== 0 ? grupos : todos) : {}),
+    ...(suplido !== null ? { suplido } : {}), ...(descuadrados ? { gruposDescuadrados: sumaGrupos } : {}),
   }
+}
+
+/** REQ3 · Lo que ERP10 lleva al gasto de una recibida (suma de ImporteGasto1..5), solo si no es la suma de sus bases. */
+function gastoDe(tramos: readonly TramoCorto[], grupos: readonly { imp: number }[]): { gasto?: number } {
+  const g = Math.round(grupos.reduce((s, x) => s + x.imp, 0) * 100), b = tramos.reduce((s, t) => s + t.base, 0)
+  return g === 0 || g === b ? {} : { gasto: g }
 }
 
 /**
@@ -193,8 +235,9 @@ export function emparejar(sumied: readonly DocCuadre[], erp10: readonly DocCuadr
 export interface DiferenciaCuadre {
   /** Estable entre noches: la base la usa para saber si es nueva, sigue o ya no sale. */
   clave: string
-  nivel: 1
-  libro: LibroCuadre
+  nivel: 1 | 2
+  /** Nivel 1: el libro. Nivel 2 (CN3b): 'modelo303' o 'modelo130'. */
+  libro: LibroCuadre | 'modelo303' | 'modelo130'
   ejercicio: number
   actividad: number | null
   numero: number | null
@@ -217,6 +260,51 @@ export const trimestreDeFecha = (f: string | null | undefined): number | null =>
 
 const CAMPO_TRAMO = ['base', 'pct', 'cuota', 'recargo'] as const
 
+const sumar = (xs: readonly number[]) => xs.reduce((s, x) => s + x, 0)
+
+/** La base de un documento: la de su libro si no suma sus tramos (CN2b), la suma de sus tramos, o el importe en «otros». */
+export const baseDe = (d: DocCuadre): number =>
+  (d.libro === 'otro_ingreso' || d.libro === 'otro_gasto' ? d.total ?? 0 : d.totalesLibro?.base ?? sumar(d.tramos.map((t) => t.base)))
+
+/** Lo que una emitida lleva de suplido: el guardado (Sumied) o total − bases − cuotas − recargos + retención (CUA1; las traídas igual). */
+export const suplidoDe = (d: DocCuadre): number =>
+  d.libro !== 'emitida' ? 0 : d.suplido !== undefined ? d.suplido
+    : (d.total != null ? d.total - sumar(d.tramos.map((t) => t.base + t.cuota + t.recargo)) + (d.retencion?.cuota ?? 0) : 0)
+
+/**
+ * A1 (21/12) · El grupo donde ERP10 apunta el suplido de una emitida: un grupo más de ingresos (ImporteIngreso2 en el 07, «otros
+ * ingresos»; medido en las seis de Anny con suplido: 2025 n.º 293 y 662; 2026 n.º 393, 394, 411 y 546). Sumied lo guarda aparte.
+ */
+export const GRUPO_SUPLIDO_ERP10 = '07'
+
+/**
+ * A1 · El suplido que NO está ya en los grupos del documento. En ERP10 el suplido va como un grupo más (sus grupos suman base + suplido),
+ * así que no queda nada fuera; en Sumied los grupos (GRP1) suman la base y el suplido va entero aparte. Antes el 130 del cuadre sumaba el
+ * suplido de ERP10 dos veces (en su grupo 07 y otra vez aparte): 537,04 € de más en la 01 del 4T 2026 de Anny.
+ */
+export function suplidoFueraDeGrupos(d: DocCuadre): number {
+  const sup = suplidoDe(d)
+  if (!d.grupos || d.grupos.length < 2) return sup
+  return sup - (sumar(d.grupos.map((g) => g.importe)) - baseDe(d))
+}
+
+/**
+ * A1 · El reparto de una emitida por grupos SIN su suplido. ERP10 apunta el suplido como un grupo más (el 07) y Sumied lo guarda aparte;
+ * se quita de los grupos lo que pasa de la base (Σ grupos − base), del 07, para comparar solo el reparto de la base. El suplido ya se
+ * compara por el total (véase arriba). Un solo grupo = sin reparto (undefined), como antes.
+ */
+export function gruposSinSuplido(d: DocCuadre): { grupo: string; importe: number }[] | undefined {
+  if (d.libro !== 'emitida' || !d.grupos || d.grupos.length < 2) return d.grupos
+  const dentro = sumar(d.grupos.map((g) => g.importe)) - baseDe(d)
+  if (dentro === 0) return d.grupos
+  // El último que sea justo el suplido, como al traerla (IMP4; el 196 lo apunta en el 08); si ninguno lo es, el 07.
+  const de = (d.suplido === dentro ? d.grupos.filter((g) => g.importe === dentro).at(-1)?.grupo : undefined)
+    ?? d.grupos.find((g) => g.grupo === GRUPO_SUPLIDO_ERP10)?.grupo
+  if (!de) return d.grupos
+  const out = d.grupos.map((g) => (g.grupo === de ? { ...g, importe: g.importe - dentro } : g)).filter((g) => g.importe !== 0)
+  return out.length > 1 ? out : undefined
+}
+
 /** Los campos de un documento, aplanados a «campo → valor» (todos números en céntimos, o texto). */
 function aplanar(d: DocCuadre): Map<string, string | null> {
   const m = new Map<string, string | null>()
@@ -225,16 +313,25 @@ function aplanar(d: DocCuadre): Map<string, string | null> {
   m.set('nif', d.nif || null)
   m.set('factura', d.factura || null)
   m.set('total', n(d.total))
+  if (d.libro === 'emitida' && d.suplido !== undefined) m.set('suplido', n(d.suplido))
   m.set('grupo', d.grupo)
-  m.set('grupos', d.grupos ? d.grupos.map((g) => `${g.grupo}:${g.importe}`).join(',') : null)
+  // A1 · Sin el suplido que ERP10 apunta en el 07: la misma factura no sale distinta por cómo guarda cada uno el suplido.
+  const gs = gruposSinSuplido(d)
+  m.set('grupos', gs ? gs.map((g) => `${g.grupo}:${g.importe}`).join(',') : null)
   m.set('tipo_factura', n(d.tipoFactura))
   m.set('clave340', n(d.clave340))
+  // REQ3 · La marca de recargo y lo que va al gasto (solo recibidas): una diferencia aquí cambia el 303 o el 130.
+  if (d.libro === 'recibida') { m.set('recargo_eq', d.recargoEq ? '1' : '0'); m.set('gasto', n(d.gasto ?? null)) }
   m.set('retencion.base', n(d.retencion?.base ?? 0))
   m.set('retencion.pct', n(d.retencion?.pct ?? 0))
   m.set('retencion.cuota', n(d.retencion?.cuota ?? 0))
   const ts = ordenarTramos(d.tramos)
+  // CN2b · En las recibidas el recargo va por factura: Sumied lo guarda entero (supplier_invoice.surcharge_total; las traídas de ERP10
+  // no lo reparten por tramos) y ERP10 por tramo. Se compara la suma, no el tramo donde cae.
+  const porFactura = d.libro === 'recibida'
   const hasta = Math.max(ts.length, 0)
-  for (let i = 0; i < hasta; i++) for (const c of CAMPO_TRAMO) m.set(`tramo.${i + 1}.${c}`, String(ts[i][c]))
+  for (let i = 0; i < hasta; i++) for (const c of CAMPO_TRAMO) if (!(porFactura && c === 'recargo')) m.set(`tramo.${i + 1}.${c}`, String(ts[i][c]))
+  if (porFactura) m.set('recargo', String(d.tramos.reduce((s, t) => s + t.recargo, 0)))
   return m
 }
 
@@ -258,6 +355,10 @@ export function comparar(sumied: readonly DocCuadre[], erp10: readonly DocCuadre
     const a = aplanar(s), b = aplanar(r)
     for (const campo of [...new Set([...a.keys(), ...b.keys()])].sort()) {
       if (s.sinMarcas && (campo === 'tipo_factura' || campo === 'clave340')) continue
+      // LOTE22 · El suplido, si los dos lados lo saben y el total es el mismo (si no lo es, ya sale por el total: no dos veces).
+      if (campo === 'suplido' && (s.suplido === undefined || r.suplido === undefined || s.total !== r.total)) continue
+      if (s.sinBaseRetencion && campo === 'retencion.base') continue
+      if (s.sinPctRetencion && campo === 'retencion.pct') continue
       const va = a.get(campo) ?? null, vb = b.get(campo) ?? null
       // Un tramo que existe solo en un lado cuenta como 0 en el otro (importes y %), pero no un texto.
       const vaN = va ?? (campo.startsWith('tramo.') ? '0' : null), vbN = vb ?? (campo.startsWith('tramo.') ? '0' : null)
@@ -274,6 +375,27 @@ export function comparar(sumied: readonly DocCuadre[], erp10: readonly DocCuadre
         valor_sumied: va, valor_erp10: vb, diferencia: dif != null && Number.isFinite(dif) ? dif : null,
         trimestre: trimestreDeFecha(r.fecha) ?? trimestreDeFecha(s.fecha), origen: s.origen ?? null, doc_id: s.docId ?? null,
       }))
+    }
+    // LOTE22 · ERP10 cuenta como ingreso lo que dicen los grupos de la emitida: si no suman la base (ni la base más el suplido), se dice.
+    if (r.gruposDescuadrados !== undefined && r.gruposDescuadrados !== baseDe(s) + suplidoDe(s)) {
+      const va = baseDe(s) + suplidoDe(s)
+      out.push(base(p, 'importe_grupos', {
+        valor_sumied: String(va), valor_erp10: String(r.gruposDescuadrados), diferencia: va - r.gruposDescuadrados,
+        trimestre: trimestreDeFecha(r.fecha) ?? trimestreDeFecha(s.fecha), origen: s.origen ?? null, doc_id: s.docId ?? null,
+      }))
+    }
+    // CN2b · El libro de Sumied no suma lo mismo que sus tramos: su base y su cuota, frente a las de ERP10.
+    if (s.totalesLibro) {
+      for (const [campo, va, vb] of [
+        ['base_total', s.totalesLibro.base, r.tramos.reduce((x, t) => x + t.base, 0)],
+        ['cuota_total', s.totalesLibro.cuota, r.tramos.reduce((x, t) => x + t.cuota, 0)],
+      ] as const) {
+        if (va === vb) continue
+        out.push(base(p, campo, {
+          valor_sumied: String(va), valor_erp10: String(vb), diferencia: va - vb,
+          trimestre: trimestreDeFecha(r.fecha) ?? trimestreDeFecha(s.fecha), origen: s.origen ?? null, doc_id: s.docId ?? null,
+        }))
+      }
     }
   }
   for (const d of e.sinNumero) {
@@ -292,5 +414,6 @@ export function recuentos(sumied: readonly DocCuadre[], erp10: readonly DocCuadr
     r[`${l}.erp10`] = erp10.filter((d) => d.libro === l).length
     r[`${l}.diferencias`] = difs.filter((d) => d.libro === l).length
   }
+  for (const m of ['modelo303', 'modelo130'] as const) r[`${m}.diferencias`] = difs.filter((d) => d.libro === m).length
   return r
 }

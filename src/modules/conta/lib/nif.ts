@@ -28,6 +28,8 @@
 //   el extranjero sin NIE, M extranjeros sin NIE. Llevan 7 dígitos y la letra
 //   del NIF, calculada sobre los 7 dígitos (sin la inicial).
 
+import { normalizarNif } from '../../../../supabase/functions/_shared/traer/textos.ts'
+
 export type TipoNifEs = 'nif' | 'nie' | 'cif' | 'nif_especial'
 
 export type ResultadoNif =
@@ -37,7 +39,6 @@ export type ResultadoNif =
 const LETRAS_DNI = 'TRWAGMYFPDXBNJZSQVHLCKE'
 const LETRAS_CIF = 'JABCDEFGHI'
 
-/** Quita espacios, guiones y puntos, y pasa a mayúsculas. Un "ES" delante se quita. */
 /**
  * X24 · La clave del NIF para comparar, la MISMA que la base (_conta_nif_clave, la del índice único
  * ux_supplier_account_nif_clave): sin nada que no sea letra o cifra, en mayúsculas, sin el prefijo
@@ -49,10 +50,8 @@ export function nifClave(entrada: string | null | undefined): string | null {
   return s || null
 }
 
-export function normalizarNif(entrada: string): string {
-  const s = entrada.toUpperCase().replace(/[\s.\-_/]/g, '')
-  return s.startsWith('ES') && s.length === 11 ? s.slice(2) : s
-}
+// ESP6 · Vive en _shared/traer/textos.ts (también la usa el servidor).
+export { normalizarNif }
 
 function letraDni(numero: number): string {
   return LETRAS_DNI[numero % 23]

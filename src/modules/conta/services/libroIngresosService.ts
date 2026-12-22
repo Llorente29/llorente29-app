@@ -224,6 +224,63 @@ export async function mandarRecibidasPorApi(companyId: string, o: { mes: string;
   return { resultados, quedan, primeraSola, sinApuntar: null, vueltas }
 }
 
+// ── API3 · Otros ingresos y gastos y bienes de inversión por la API (la misma función, con `otros` o `bienes`) ──────────────────
+
+export type SalidaQue = 'otros' | 'bienes'
+export type OtroPorSalir = { id: string; numero: string; concepto: string; fecha: string; total: number; tipo: 'ingreso' | 'gasto' | 'bien' }
+export type OtrosDelMes = { porSalir: OtroPorSalir[]; noSalen: { id: string; numero: string; porque: string }[]; yaEstan?: number }
+
+/** Solo mira (los bienes miran también ERP10, sin escribir): lo que falta por salir y lo que no puede ir, con su porqué. */
+export async function leerOtrosPorSalir(que: SalidaQue, companyId: string, mes: string): Promise<OtrosDelMes> {
+  const d = await invocarLibroApi({ company_id: companyId, mes: `${mes.slice(0, 7)}-01`, [que]: true, contar: true, ids: [] })
+  return { porSalir: (Array.isArray(d.porSalir) ? d.porSalir : []) as OtroPorSalir[], noSalen: (Array.isArray(d.noSalen) ? d.noSalen : []) as OtrosDelMes['noSalen'], yaEstan: typeof d.yaEstan === 'number' ? d.yaEstan : undefined }
+}
+
+/** Manda lo que falta, por vueltas: para a la primera que falla o la primera vez en una empresa. */
+export async function mandarOtrosPorApi(que: SalidaQue, companyId: string, o: { mes: string; ids: string[]; avance?: (hechas: number) => void }): Promise<EnvioApi> {
+  if (!o.ids.length) return { resultados: [], quedan: 0, primeraSola: false, sinApuntar: null, vueltas: 0 }
+  const resultados: ResultadoApi[] = []
+  let quedan = 0
+  let primeraSola = false
+  let vueltas = 0
+  for (; vueltas < 60; vueltas++) {
+    const d = await invocarLibroApi({ company_id: companyId, mes: `${o.mes.slice(0, 7)}-01`, [que]: true, ids: o.ids })
+    const rs = (Array.isArray(d.resultados) ? d.resultados : []) as ResultadoApi[]
+    resultados.push(...rs)
+    quedan = Number(d.quedan ?? 0)
+    primeraSola = d.primeraSola === true
+    o.avance?.(resultados.length)
+    if (!rs.length || quedan <= 0 || primeraSola || rs.some((r) => r.estado === 'no_pudo' || r.estado === 'no_cuadra')) { vueltas++; break }
+  }
+  return { resultados, quedan, primeraSola, sinApuntar: null, vueltas }
+}
+
+// ── SYN5 · El interruptor de la salida sola, por empresa ─────────────────────────────────────────────────────────────────
+
+export type InterruptorSincro = { encendida: boolean; codigo: string | null; libroSola: boolean; paradas: number; enCola: number; vinculados: number; sinNumero: number }
+
+/** Cómo está la salida a ERP10 de la empresa y lo que ha hecho la salida sola (cola y vínculos). */
+export async function leerInterruptorSincro(accountId: string, companyId: string): Promise<InterruptorSincro> {
+  const [z, cola, vin] = await Promise.all([
+    tabla('conta_erp10_salida_empresa').select('encendida, codigo_erp10, libro_sola').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
+    leerTodas<{ estado: string }>((a, b) => tabla('conta_erp10_libro_cola').select('estado').eq('account_id', accountId).eq('company_id', companyId).order('invoice_id').range(a, b), 'la cola de la salida sola'),
+    leerTodas<{ estado: string }>((a, b) => tabla('conta_erp10_vinculo').select('estado').eq('account_id', accountId).eq('company_id', companyId).eq('modo', 'estimacion').order('id').range(a, b), 'los vínculos con ERP10'),
+  ])
+  if (z.error && !noExiste(z.error)) throw new Error(mensaje('la salida a ERP10', z.error))
+  const f = (z.data ?? null) as { encendida?: boolean; codigo_erp10?: string | null; libro_sola?: boolean } | null
+  return {
+    encendida: f?.encendida === true, codigo: f?.codigo_erp10 ?? null, libroSola: f?.libro_sola === true,
+    paradas: cola.filter((x) => x.estado === 'parada').length, enCola: cola.length,
+    vinculados: vin.filter((x) => x.estado === 'vinculado').length, sinNumero: vin.filter((x) => x.estado === 'sin_numero').length,
+  }
+}
+
+/** Enciende o apaga la salida sola de las emitidas (solo un administrador; lo comprueba la base). */
+export async function ponerLibroSola(companyId: string, encendida: boolean): Promise<boolean> {
+  const r = await rpc<{ libro_sola: boolean }>('conta_erp10_libro_sola_poner', { p_company: companyId, p_encendida: encendida })
+  return r.libro_sola === true
+}
+
 export type ResultadoPdfApi = { numero: string; pdf: 'subido' | 'ya_estaba' | 'fallo' | 'no_esta'; motivo?: string }
 export type ReintentoPdfs = { resultados: ResultadoPdfApi[]; total: number }
 

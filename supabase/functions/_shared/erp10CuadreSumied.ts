@@ -19,7 +19,7 @@
 //
 // Sin importes en ningún registro: aquí no se escribe nada en consola.
 
-import { cent as c100, armarLibro, limitesTrimestre, trimestreDe, type Anotacion, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type ReglasGrupo } from './estimacion/libro.ts'
+import { actividadPrincipal, cent as c100, armarLibro, limitesTrimestre, trimestreDe, type Anotacion, type ActividadLibro, type FacturaParaLibro, type Grupo, type GrupoPuesto, type LineaGuardada, type ReglasGrupo } from './estimacion/libro.ts'
 import type { ContextoActividad } from './estimacion/actividad.ts'
 import { gruposRepartidos } from './erp10EstimacionTraer.ts'
 import { facturaDe, nifLimpio, ordenarTramos, type DocCuadre, type TramoCorto } from './erp10Cuadre.ts'
@@ -88,7 +88,11 @@ export function traidaParaElLibro(f: Fila): FacturaParaLibro {
   }
 }
 
-export interface ClaveVinculo { ejercicio: number; actividad: number; numero: number; origen: 'sumied' | 'erp10' }
+export interface ClaveVinculo {
+  ejercicio: number; actividad: number; numero: number; origen: 'sumied' | 'erp10'
+  /** A1 · Lo que tiene ERP10 cuando no es lo de Sumied y no se puede corregir allí (las 57 de diciembre de Anny, 0/0). Sin él, lo de Sumied (1). */
+  tipoFactura?: number; clave340?: number
+}
 
 export interface EntradaEmitidas {
   ejercicio: number
@@ -136,7 +140,7 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
     out.push({
       libro: 'emitida', ejercicio: k?.ejercicio ?? Number(f.fecha.slice(0, 4)), actividad: k?.actividad ?? e.actividadPorDefecto, numero: k?.numero ?? null,
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(numeroLibro(f)), tramos: tramosDeFactura(f), retencion: ret, total: c100(f.total),
-      ...gruposDe(f.id), tipoFactura: 1, clave340: 1, ...(k?.origen === 'erp10' ? { sinMarcas: true } : {}), docId: f.id, origen: k?.origen ?? 'sumied',
+      suplido: paraElLibro(f).suplido ?? 0, ...gruposDe(f.id), tipoFactura: k?.tipoFactura ?? 1, clave340: k?.clave340 ?? 1, ...(k?.origen === 'erp10' ? { sinMarcas: true } : {}), docId: f.id, origen: k?.origen ?? 'sumied',
     })
   }
   for (const t of e.traidas.filter((x) => Number(x.ejercicio) === e.ejercicio)) {
@@ -144,12 +148,13 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
     const f = traidaParaElLibro(t)
     const tramos = ordenarTramos(((Array.isArray(t.tramos) ? t.tramos : []) as { base?: number; pct?: number; cuota?: number; recargo?: number }[])
       .map((x) => ({ base: c100(x.base ?? 0), pct: Math.round(Number(x.pct ?? 0) * 100), cuota: c100(x.cuota ?? 0), recargo: c100(x.recargo ?? 0) })))
-    const cuota = c100(t.retencion)
+    const cuota = c100(t.retencion), pctRet = Math.round(Number(t.retencion_pct ?? 0) * 100)
     out.push({
       libro: 'emitida', ejercicio: Number(t.ejercicio), actividad: Number(t.actividad_erp10), numero: Number(t.numero),
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(f.numero), tramos,
-      retencion: cuota !== 0 ? { base: tramos.reduce((s, x) => s + x.base, 0), pct: Math.round(Number(t.retencion_pct ?? 0) * 100), cuota } : null,
-      total: c100(t.total), ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, docId: id, origen: 'erp10',
+      // A1 · También la que lleva su % y 0 € (una anulada a 0 con el 15 %): ERP10 la lleva igual (deFilaErp10).
+      retencion: cuota !== 0 || pctRet !== 0 ? { base: tramos.reduce((s, x) => s + x.base, 0), pct: pctRet, cuota } : null,
+      total: c100(t.total), suplido: f.suplido ?? 0, ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, sinBaseRetencion: true, docId: id, origen: 'erp10',
     })
   }
   return out
@@ -163,13 +168,13 @@ const COLUMNAS_TRAIDA = 'id, ejercicio, numero, factura, fecha, actividad_id, ac
 type Srv = any
 
 /** Los ids, de 100 en 100 (lo que cabe en la dirección de una petición), cada trozo por páginas. */
-async function porTrozos(ids: readonly string[], que: string, pedir: (trozo: string[]) => (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Fila[]> {
+export async function porTrozos(ids: readonly string[], que: string, pedir: (trozo: string[]) => (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>): Promise<Fila[]> {
   const out: Fila[] = []
   for (let i = 0; i < ids.length; i += 100) out.push(...await todas(pedir(ids.slice(i, i + 100)) as Parameters<typeof todas>[0], que))
   return out
 }
 
-const lineasDe = async (srv: Srv, accountId: string, companyId: string, por: 'grupo_id' | 'emitida_id', ids: readonly string[]): Promise<Map<string, LineaGuardada[]>> => {
+export const lineasDe = async (srv: Srv, accountId: string, companyId: string, por: 'grupo_id' | 'emitida_id', ids: readonly string[]): Promise<Map<string, LineaGuardada[]>> => {
   const fuera = new Map<string, LineaGuardada[]>()
   const filas = await porTrozos(ids, 'las líneas de las facturas guardadas', (trozo) => (a, b) => srv.from('conta_estimacion_linea')
     .select(`id, ${por}, posicion, grupo, concepto, base, iva, recargo, retencion`).eq('account_id', accountId).eq('company_id', companyId).in(por, trozo)
@@ -203,13 +208,26 @@ export async function leerReglasEmitidas(srv: Srv, accountId: string, companyId:
   for (const x of (ss.data ?? []) as Fila[]) if (txt(x.code)) porSerie[String(x.code).trim()] = String(x.actividad_id)
   const catalogo = ((cs.data ?? []) as Fila[]).filter((x) => txt(x.nombre)).map((x) => ({ nombre: String(x.nombre), actividadId: String(x.actividad_id) }))
   const contexto: ContextoActividad = { actividades: fichas, porSerie, catalogo }
-  const principal = fichas.find((a) => a.principal && a.viva) ?? fichas.find((a) => a.viva) ?? null
+  const principal = actividadPrincipal(fichas)
   const conNumero = principal && principal.numero == null && modo.actividad ? { ...principal, numero: Number(modo.actividad) } : principal
   return {
     modo, actividades: fichas,
     reglas: { porSerie: modo.grupos, actividadPorDefecto: conNumero, contexto },
     grupos: ((gs.data ?? []) as Fila[]).map((g) => ({ codigo: String(g.codigo), descripcion: String(g.descripcion ?? ''), tipoOficial: String(g.tipo_oficial ?? ''), casilla130: txt(g.casilla_130), noComputa: g.no_computa === true })),
   }
+}
+
+/**
+ * ALT6 · La actividad de ERP10 con la que se cuadra una empresa. Con el libro de ingresos en su Salida a ERP10 (la de Anny), la que dice
+ * ese libro. Sin ninguna fila de libro (el 22 y el 78, dados de alta desde ERP10: no emiten desde Sumied), la actividad principal viva
+ * con su número de ERP10 (sin ninguna viva, la principal de baja: 20/12). Una fila que dice «plan general» (sociedad) o una fila sin actividad NO cuadra: null.
+ */
+export function actividadDelCuadre(ctx: { modo: ModoSalida; reglas: { actividadPorDefecto: { numero: number | null } | null } }): number | null {
+  const m = ctx.modo
+  if (m.modo === 'libro_ingresos') { const a = Number(m.actividad); return Number.isInteger(a) && a > 0 ? a : null }
+  if (m.cambiadoEn != null || m.cambiadoPor != null) return null
+  const n = ctx.reglas.actividadPorDefecto?.numero
+  return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : null
 }
 
 /** Las emitidas de Sumied de un ejercicio (nacidas aquí y traídas de ERP10), con lo guardado en los libros y su clave de ERP10. */
@@ -239,12 +257,15 @@ export async function leerEmitidasSumied(srv: Srv, accountId: string, companyId:
   }
 
   // Su clave de ERP10: el vínculo SYN1 (solo los que ya tienen número).
-  const vs = await todas((a, b) => srv.from('conta_erp10_vinculo').select('doc_id, ejercicio, actividad, numero, origen').eq('account_id', accountId).eq('company_id', companyId)
+  const vs = await todas((a, b) => srv.from('conta_erp10_vinculo').select('doc_id, ejercicio, actividad, numero, origen, tipo_factura_erp10, clave340_erp10').eq('account_id', accountId).eq('company_id', companyId)
     .eq('modo', 'estimacion').eq('clase', 'emitida').eq('ejercicio', ejercicio).not('numero', 'is', null).not('actividad', 'is', null).order('id').range(a, b), 'los vínculos con ERP10')
-  const vinculos = new Map<string, ClaveVinculo>(vs.map((v) => [String(v.doc_id), { ejercicio: Number(v.ejercicio), actividad: Number(v.actividad), numero: Number(v.numero), origen: v.origen === 'erp10' ? 'erp10' : 'sumied' }]))
+  const vinculos = new Map<string, ClaveVinculo>(vs.map((v) => [String(v.doc_id), { ejercicio: Number(v.ejercicio), actividad: Number(v.actividad), numero: Number(v.numero), origen: v.origen === 'erp10' ? 'erp10' : 'sumied',
+    ...(v.tipo_factura_erp10 != null ? { tipoFactura: Number(v.tipo_factura_erp10) } : {}), ...(v.clave340_erp10 != null ? { clave340: Number(v.clave340_erp10) } : {}) }]))
 
   return docsEmitidasSumied({
     ejercicio, facturas, traidas, puestos, vinculos, actividades: ctx.actividades, reglas: ctx.reglas, grupos: ctx.grupos,
     actividadPorDefecto: Number(ctx.modo.actividad) > 0 ? Number(ctx.modo.actividad) : 0,
   })
 }
+
+export { actividadPrincipal }

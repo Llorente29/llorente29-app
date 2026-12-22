@@ -1,0 +1,3 @@
+# SEM1a · la vuelta atrás: fuera las tablas y funciones añadidas (nada más se tocó).
+cuenta: scripts/conta/produccion/cuentas/sem1a-semaforo-autonomos.sql
+supabase/vuelta-atras/20261219T1200_nawpxz_sem1a_semaforo_autonomos.down.sql

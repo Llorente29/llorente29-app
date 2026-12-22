@@ -93,7 +93,7 @@ export function LineasLeer({ lineas, debiaSer = false }: { lineas: readonly Line
   )
 }
 
-/** Base e IVA por tipo, la retención y el total. */
+/** Base e IVA por tipo, el recargo, la retención y el total. */
 export function Totales({ cifras, retencionPct, diferencia = false }: { cifras: CifrasFactura; retencionPct: number; diferencia?: boolean }) {
   return (
     <dl className="cxv-totales" aria-label={diferencia ? 'La diferencia' : 'Totales'}>
@@ -104,6 +104,8 @@ export function Totales({ cifras, retencionPct, diferencia = false }: { cifras: 
           <div><dt>IVA {textoDeNumero(t.tipo, 0)} %</dt><dd className="s-cifra">{eurosExactos(t.iva)}</dd></div>
         </div>
       ))}
+      {/* REQ2 · El recargo de equivalencia, si lo lleva (como el PDF: aparte del IVA). */}
+      {cifras.recargo !== 0 && <div data-prueba="total-recargo"><dt>Recargo de equivalencia</dt><dd className="s-cifra">{eurosExactos(cifras.recargo)}</dd></div>}
       {cifras.retencion !== 0 && <div><dt>Retención IRPF {textoDeNumero(retencionPct, 0)} %</dt><dd className="s-cifra">−{eurosExactos(cifras.retencion)}</dd></div>}
       <div className="cxv-totales-total"><dt>Total</dt><dd className="s-cifra">{eurosExactos(cifras.total)}</dd></div>
     </dl>
@@ -296,5 +298,62 @@ export function PorqueSinIva({ zona, porque, noVale, alElegir }: {
       {noVale && <p className="s-aviso-lista" data-tono="falta" role="alert">{noVale}</p>}
       {porque && !noVale && <p className="s-apoyo">En la factura: «{MENCION_SIN_IVA[porque]}»</p>}
     </div>
+  )
+}
+
+/** TXT1 · Corregir solo el texto de los conceptos de una factura emitida (aunque ya se enviara): el motivo queda en su historial. */
+export function DialogoTexto({ numero, enviada, lineas, alCerrar, alGuardar }: {
+  numero: string; enviada: boolean; lineas: { posicion: number; concepto: string }[]; alCerrar: () => void
+  alGuardar: (cambios: { posicion: number; concepto: string }[], motivo: string) => Promise<string | null>
+}) {
+  const [textos, setTextos] = useState(() => lineas.map((l) => l.concepto))
+  const [motivo, setMotivo] = useState('')
+  const [fallo, setFallo] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const cambios = lineas.flatMap((l, i) => (textos[i].trim() !== l.concepto ? [{ posicion: l.posicion, concepto: textos[i].trim() }] : []))
+  const mal = cambios.some((c) => !c.concepto) ? 'Un concepto no puede quedar vacío.' : !cambios.length ? 'Cambia algún concepto.' : !motivo.trim() ? 'Di el motivo: queda en el historial.' : null
+  return (
+    <Dialogo titulo={`Corregir el texto de la ${numero}`} alCerrar={alCerrar}
+      explicacion={`Solo cambia el texto de los conceptos: importes, IVA, cliente, NIF y fechas se quedan igual, y la factura mantiene su número.${enviada ? ' Ya se envió al cliente: al guardar se rehace el PDF y podrás reenviársela.' : ''}`}
+      acciones={<>
+        <Boton variante="secundario" onClick={alCerrar}>Cancelar</Boton>
+        <Boton variante="principal" data-boton="guardar-texto" disabled={!!mal || ocupado} onClick={() => {
+          setOcupado(true); setFallo(null)
+          void alGuardar(cambios, motivo.trim()).then((e) => { setFallo(e); setOcupado(false) })
+        }}>{ocupado ? 'Guardando…' : 'Guardar el texto'}</Boton>
+      </>}>
+      {lineas.map((l, i) => (
+        <Campo key={l.posicion} etiqueta={`Línea ${l.posicion}`}>{(p) => <Texto {...p} valor={textos[i]} alCambiar={(v) => setTextos(textos.map((t, j) => (j === i ? v : t)))} maxLength={300} />}</Campo>
+      ))}
+      <Campo etiqueta="Motivo" error={motivo && mal ? mal : null}>{(p) => <Texto {...p} valor={motivo} alCambiar={setMotivo} maxLength={200} placeholder="Por qué se corrige" />}</Campo>
+      {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
+    </Dialogo>
+  )
+}
+
+/** TXT1 · Enviar (o reenviar) una factura al cliente con su PDF: el correo y, si se quiere, un mensaje propio en vez del de siempre. */
+export function DialogoEnviar({ numero, reenvio, correo, alCerrar, alEnviar }: {
+  numero: string; reenvio: boolean; correo: string; alCerrar: () => void
+  alEnviar: (para: string, mensaje: string | null) => Promise<string | null>
+}) {
+  const [para, setPara] = useState(correo)
+  const [mensaje, setMensaje] = useState('')
+  const [fallo, setFallo] = useState<string | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const malCorreo = !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(para.trim()) ? 'Pon un correo que valga.' : null
+  return (
+    <Dialogo titulo={`${reenvio ? 'Reenviar' : 'Enviar'} la ${numero} al cliente`} alCerrar={alCerrar}
+      explicacion={`Se manda con el PDF que tiene ahora la factura.${reenvio ? ' Ya se había enviado: el cliente recibirá otro correo.' : ' Una vez enviada ya no se puede modificar: se corrige el texto o con rectificativa.'} Si escribes un mensaje, sale en lugar del de siempre.`}
+      acciones={<>
+        <Boton variante="secundario" onClick={alCerrar}>Cancelar</Boton>
+        <Boton variante="principal" data-boton="enviar-si" disabled={!!malCorreo || ocupado} onClick={() => {
+          setOcupado(true); setFallo(null)
+          void alEnviar(para.trim(), mensaje.trim() || null).then((e) => { setFallo(e); setOcupado(false) })
+        }}>{ocupado ? 'Enviando…' : reenvio ? 'Reenviar' : 'Enviar'}</Boton>
+      </>}>
+      <Campo etiqueta="Para" error={para && malCorreo ? malCorreo : null}>{(p) => <Texto {...p} valor={para} alCambiar={setPara} />}</Campo>
+      <Campo etiqueta="Mensaje (opcional)">{(p) => <Texto {...p} valor={mensaje} alCambiar={setMensaje} maxLength={1500} placeholder="Ej.: Te reenviamos la factura con el concepto corregido. Disculpa las molestias." />}</Campo>
+      {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
+    </Dialogo>
   )
 }

@@ -16,6 +16,8 @@ import type { DatosRol, RolDef } from '@/modules/conta/crm/equipo/roles'
 import type { Colas, DatosCola } from '@/modules/conta/crm/equipo/colas'
 import type { DatosAusencia, Horarios, Tramo } from '@/modules/conta/crm/equipo/horarios'
 import { conDepartamentosPropios, type AsignacionDepartamento, type Departamento, type DepartamentoBitrix } from '@/modules/conta/crm/equipo/departamentos'
+import type { Area, FichaPersona, Organigrama, Papel } from '@/modules/conta/crm/equipo/organigrama'
+import type { DatosMontar, Plan, ResultadoMontar } from '@/modules/conta/crm/equipo/montar'
 
 const BUCKET = 'conta-crm'
 const UNA_HORA = 3600
@@ -220,4 +222,48 @@ export function quitarAusencia(cuenta: string, id: string): Promise<{ id: string
 
 export function volverAusencia(cuenta: string, id: string): Promise<{ id: string; texto: string }> {
   return rpc('conta_crm_ausencia_volver', { p_cuenta: cuenta, p_id: id })
+}
+
+// CRMORG3 · El organigrama (20261219T1930): leerlo entero, la ficha de una persona, ponerla en un área y el área de un
+// equipo. La base comprueba quién puede (administrador, o jefe del área para la capacidad y el papel de su gente).
+export async function leerOrganigrama(cuenta: string): Promise<Organigrama> {
+  return rpc<Organigrama>('conta_crm_organigrama', { p_cuenta: cuenta })
+}
+
+export async function leerFichaPersona(cuenta: string, persona: string): Promise<FichaPersona> {
+  return rpc<FichaPersona>('conta_crm_organigrama_persona', { p_cuenta: cuenta, p_persona: persona })
+}
+
+export interface CambioArea { persona: string; area: Area; antes: { papel: Papel; capacidad: number | null } | null; despues: { papel: Papel; capacidad: number | null } | null }
+
+export async function guardarPersonaArea(cuenta: string, persona: string, area: Area, datos: { papel?: Papel; capacidad?: number | null } | { quitar: true }): Promise<CambioArea> {
+  return rpc<CambioArea>('conta_crm_persona_area_guardar', { p_cuenta: cuenta, p_persona: persona, p_area: area, p_datos: datos })
+}
+
+export async function ponerAreaDeEquipo(cuenta: string, equipo: string, area: Area | null): Promise<{ id: string; nombre: string; antes: Area | null; despues: Area | null }> {
+  return rpc('conta_crm_departamento_area', { p_cuenta: cuenta, p_departamento: equipo, p_area: area })
+}
+
+// ── CRMORG5 · Montar el organigrama (20261219T2130) ──────────────────────────────────────────────────────────────
+
+export function leerMontar(cuenta: string): Promise<DatosMontar> {
+  return rpc<DatosMontar>('conta_crm_montar_datos', { p_cuenta: cuenta })
+}
+
+export function montarOrganigrama(cuenta: string, plan: Plan): Promise<ResultadoMontar> {
+  return rpc<ResultadoMontar>('conta_crm_montar', { p_cuenta: cuenta, p_plan: plan })
+}
+
+export function deshacerMontaje(cuenta: string, montaje: string): Promise<{ id: string; frase: string }> {
+  return rpc('conta_crm_montar_deshacer', { p_cuenta: cuenta, p_montaje: montaje })
+}
+
+/** CRMORG5 B · Une una ficha suelta (sin usuario de Sumied) con la persona que es (20261219T2230). */
+export function unirFicha(cuenta: string, persona: string, a: string): Promise<{ frase: string }> {
+  return rpc('conta_crm_persona_unir', { p_cuenta: cuenta, p_de: persona, p_a: a })
+}
+
+/** CRMORG5 B · Deshace una fusión de fichas: devuelve a la ficha lo que pasó a la otra y la reactiva (20261219T2232). */
+export function separarFicha(cuenta: string, persona: string): Promise<{ frase: string }> {
+  return rpc('conta_crm_persona_separar', { p_cuenta: cuenta, p_persona: persona })
 }

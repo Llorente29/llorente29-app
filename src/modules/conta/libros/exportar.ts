@@ -28,6 +28,21 @@ export function excelTabla(nombreFichero: string, hoja: string, cabecera: string
   return true
 }
 
+/** Excel de varias hojas (cada una con sus filas tal cual, la cabecera incluida), con ancho de columna por contenido. */
+export function excelHojas(nombreFichero: string, hojas: { nombre: string; filas: FilaTabla[] }[]): boolean {
+  if (!hojas.some((h) => h.filas.length)) return false
+  const wb = XLSX.utils.book_new()
+  for (const h of hojas) {
+    const ws = XLSX.utils.aoa_to_sheet(h.filas)
+    const n = Math.max(0, ...h.filas.map((f) => f.length))
+    // La primera columna de un resumen lleva frases largas: no cuentan para el ancho las filas de una sola celda.
+    ws['!cols'] = Array.from({ length: n }, (_, i) => ({ wch: Math.min(60, Math.max(8, ...h.filas.filter((f) => f.length > 1).map((f) => String(f[i] ?? '').length)) + 2) }))
+    XLSX.utils.book_append_sheet(wb, ws, h.nombre.slice(0, 31))
+  }
+  XLSX.writeFile(wb, nombreFichero)
+  return true
+}
+
 /** Las dos filas de cabecera del diseño de la AEAT («Grupo» arriba, «Sub» abajo). */
 function cabeceraDoble(columnas: readonly string[]): [string[], string[]] {
   const arriba: string[] = []

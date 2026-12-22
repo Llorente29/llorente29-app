@@ -6,6 +6,7 @@
 //
 //   { accion: 'prueba', empresa, mes, recibo? }  → UN correo al correo de quien pulsa («[PRUEBA]»); no cuenta ni se apunta como enviado.
 //   { accion: 'enviar', empresa, mes }            → a cada cliente con nota numerada, aprobada y sin parar que no tenga ya su aviso.
+//   TE3b · { accion: 'extra_prueba' | 'extra_enviar', empresa, nota, confirmar? } → el aviso de la nota de un trabajo extra (./extra.ts).
 //   C4 · { accion: 'cambio_prueba' | 'cambio_enviar', empresa, confirmar? } → el aviso del cambio antes de pausar las
 //        suscripciones de GoCardless (./cambio.ts; a clientes, solo lo manda Julio).
 //
@@ -25,8 +26,11 @@ import { hoyEnMadrid, plantillaDe } from '../_shared/cobros/plantillaAviso.ts'
 import { clasificar } from '../_shared/cobros/impagados.ts'
 import { recargoDevuelto } from '../_shared/cobros/recobro.ts'
 import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaDe, type LectorBd } from '../_shared/cobros/desgloseCarta.ts'
-import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, errorDeCuadre, euros, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, domiciliacionEnUso, errorDeCuadre, euros, fechaDeCargo, lineaAparte, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
+import { MANDATO_QUE_COBRA } from '../_shared/cobro/gocardless.ts'
 import { avisoDelCambio } from './cambio.ts'
+import { avisoDelExtra } from './extra.ts'
 
 const URL = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -59,9 +63,24 @@ Deno.serve(async (req) => {
     try { return json(await avisoDelCambio(adminC, u.user, empresaC, empC as Fila, c)) }
     catch (e) { return json({ ok: false, texto: `No se sabe si ha salido: ${e instanceof Error ? e.message : String(e)}. Mira en «Enviados» del Gmail de la empresa antes de repetirlo.`, enviados: 0 }) }
   }
+  // TE3b · El aviso de cargo de la nota de un trabajo extra (./extra.ts): mismos cerrojos, nada del mes.
+  if ((c.accion === 'extra_prueba' || c.accion === 'extra_enviar') && UUID.test(String(c.empresa ?? ''))) {
+    const empresaX = String(c.empresa)
+    const adminX = createClient(URL, SERVICIO, { auth: { persistSession: false } })
+    const { data: empX } = await adminX.from('company').select('account_id, legal_name, trade_name, color, logo_path, fiscal_city').eq('id', empresaX).maybeSingle()
+    if (!empX) return json({ error: 'No se encuentra la empresa.' }, 400)
+    const { data: puedeX } = await persona.rpc('current_user_is_admin_or_manager_of', { p_account_id: String(empX.account_id) })
+    if (puedeX !== true) return json({ error: 'Solo un administrador o un encargado de la cuenta manda el aviso de cargo.' }, 403)
+    try { return json(await avisoDelExtra(adminX, persona, u.user, empresaX, empX as Fila, c)) }
+    catch (e) { return json({ ok: false, texto: `No se sabe si ha salido: ${e instanceof Error ? e.message : String(e)}. Mira en «Enviados» del Gmail de la empresa antes de repetirlo.`, enviados: 0 }) }
+  }
   const accion = c.accion === 'enviar' ? 'enviar' : c.accion === 'prueba' ? 'prueba' : ''
   const empresa = String(c.empresa ?? ''), mes = String(c.mes ?? ''), reciboPedido = typeof c.recibo === 'string' ? c.recibo : ''
   if (!accion || !UUID.test(empresa) || !MES.test(mes) || (reciboPedido && !UUID.test(reciboPedido))) return json({ error: 'Falta la acción (prueba o enviar), la empresa o el mes (AAAA-MM).' }, 400)
+
+  const idsMarcados = Array.isArray(c.ids) ? (c.ids as unknown[]).map(String).filter((x) => UUID.test(x)) : null
+  if (accion === 'enviar' && !idsMarcados) return json({ ok: false, texto: 'Falta la lista de recibos marcados: actualiza la página y vuelve a intentarlo. No se ha mandado ningún aviso.', enviados: 0 })
+  if (idsMarcados && idsMarcados.length === 0) return json({ ok: false, texto: 'No hay ningún recibo marcado: no se ha mandado ningún aviso.', enviados: 0 })
 
   const admin = createClient(URL, SERVICIO, { auth: { persistSession: false } })
   const { data: emp, error: eEmp } = await admin.from('company').select('account_id, legal_name, trade_name, color, logo_path, fiscal_city').eq('id', empresa).maybeSingle()
@@ -104,6 +123,8 @@ Deno.serve(async (req) => {
     const { data: formas, error: eF } = await persona.rpc('conta_formas_pago', { p_company: empresa })
     if (eF) throw new Error(`No se han podido leer las formas de pago: ${eF.message}`)
     const vias = viasDeCatalogo(formas)
+    // La domiciliación no depende de «En el aviso» (eso es del recobro): si la empresa la usa, el cliente con mandato tiene que saberlo.
+    const domicilia = domiciliacionEnUso(formas)
     const { data: bancos } = await admin.from('treasury_account').select('iban, is_default').eq('company_id', empresa).eq('kind', 'bank').eq('is_active', true).not('iban', 'is', null).order('is_default', { ascending: false })
     const iban = txt((bancos ?? [])[0]?.iban)
     const nombreEmpresa = txt(emp.trade_name) ?? txt(emp.legal_name) ?? 'la empresa'
@@ -112,6 +133,8 @@ Deno.serve(async (req) => {
     let q = admin.from('conta_recibo').select('id, party_id, mes, lineas, total_cent, cobrar_cent, numero, estado, decision, parado, cargo_el').eq('company_id', empresa).eq('mes', mes)
       .not('numero', 'is', null).eq('decision', 'aprobado').in('estado', ['preparado', 'enviado', 'en_el_banco'])
     if (reciboPedido) q = q.eq('id', reciboPedido)
+    // SEL2 · La selección manda: con «ids» solo se avisa a los recibos marcados; los demás quedan pendientes, sin aviso.
+    if (idsMarcados) q = q.in('id', idsMarcados)
     const { data: recibos, error: eR } = await q.order('numero')
     if (eR) throw new Error(`No se han podido leer las notas de cargo: ${eR.message}`)
     let lista = ((recibos ?? []) as Fila[]).filter((r) => Array.isArray(r.parado) ? r.parado.length === 0 : true)
@@ -148,6 +171,11 @@ Deno.serve(async (req) => {
     const quien = txt((await admin.from('user_profiles').select('display_name').eq('user_id', u.user.id).eq('account_id', cuenta).maybeSingle()).data?.display_name) ?? 'Una persona de la cuenta'
     const hoy = hoyEnMadrid()
     const resultado: { numero: string; cliente: string; ok: boolean; texto: string }[] = []
+    // CUO2 · Lo aprobado manda: no se avisa de una nota cuyo cliente no está en lo aprobado, con otro importe u otros conceptos, o con una cuota cambiada tras aprobar.
+    const { data: frenaCuo, error: eCuo } = await admin.rpc('conta_cuota_frenan_mapa', { p_company: empresa, p_mes: mes })
+    // Tras una vuelta atrás de CUO2 la función ya no existe: entonces no hay candado que mirar (como antes de CUO2).
+    if (eCuo && !/conta_cuota_frenan_mapa/.test(eCuo.message)) throw new Error(`no se ha podido comprobar lo aprobado: ${eCuo.message}`)
+    const frenaCuota = (frenaCuo ?? {}) as Record<string, string>
 
     for (const r of lista) {
       const recibo = String(r.id), numero = String(r.numero), party = String(r.party_id)
@@ -156,6 +184,7 @@ Deno.serve(async (req) => {
       const { data: cf } = await admin.from('customer_fiscal').select('legal_name, tax_id_type, entity_kind').eq('party_id', party).maybeSingle()
       const cliente = txt(cf?.legal_name) ?? txt(p?.name) ?? 'cliente'
       const falla = (texto: string) => { resultado.push({ numero, cliente, ok: false, texto }) }
+      if (!prueba && frenaCuota[party]) { falla(`no sale: ${frenaCuota[party]}`); continue }
 
       // El correo del cliente: el de la ficha, GoCardless o Bitrix (el mismo de los avisos de impagado).
       const { data: cor } = await admin.rpc('_conta_recobro_correo_de', { p_party: party, p_company: empresa })
@@ -165,17 +194,27 @@ Deno.serve(async (req) => {
       // Las líneas y lo fiscal de la nota (C0), tal como se guardaron.
       const filas = (Array.isArray(r.lineas) ? r.lineas : []) as Fila[]
       const lineas: LineaAviso[] = []
+      // Los trabajos sueltos sumados al recibo no llevan marca en la línea: se reconocen por su conta_linea.
+      const idsLinea = filas.map((l) => String(l.asignacionId ?? '').replace(/^linea:/, '')).filter((x) => UUID.test(x))
+      const { data: sl, error: eS } = idsLinea.length ? await admin.from('conta_linea').select('id').eq('company_id', empresa).eq('tipo', 'suelto').in('id', idsLinea) : { data: [], error: null }
+      if (eS) { falla(`no se han podido leer sus conceptos: ${eS.message}`); continue }
+      const sueltos = new Set(((sl ?? []) as Fila[]).map((x) => String(x.id)))
       let ivaPct = 0, retPct = 0, base = 0, iva = 0, ret = 0, conFiscal = 0
       for (const l of filas) {
         const f = (l.fiscal ?? null) as Fila | null
         const importe = f ? cent(f.baseCent) : cent(l.importeCent)
         const { cantidad, precioCent } = cantidadYPrecio(txt(l.cuenta), importe)
-        lineas.push({ texto: String(l.texto ?? 'Servicio'), cantidad, precioCent, importeCent: importe })
+        lineas.push({ texto: String(l.texto ?? 'Servicio'), cantidad, precioCent, importeCent: importe, ...(lineaAparte(l, sueltos) ? { aparte: true } : {}) })
         if (f) { conFiscal++; base += cent(f.baseCent); iva += cent(f.ivaCent); ret += cent(f.retencionCent); ivaPct = Number(f.ivaPct ?? ivaPct); if (cent(f.retencionCent) > 0) retPct = Number(f.retencionPct ?? 0) }
       }
       if (conFiscal > 0 && conFiscal !== filas.length) { falla('la nota mezcla líneas con y sin IVA desglosado'); continue }
       const totalCent = cent(r.cobrar_cent ?? r.total_cent)
-      const cargoEl = txt(r.cargo_el) ?? txt(mesFila?.cargo_el)
+      const { data: dc, error: eD } = await admin.from('conta_cobro_dia_cargo').select('dia').eq('company_id', empresa).eq('party_id', party).maybeSingle()
+      if (eD) { falla(`no se ha podido leer su día de cargo: ${eD.message}`); continue }
+      const fechaComun = txt(r.cargo_el) ?? txt(mesFila?.cargo_el)
+      // En una nota que ya tiene cargo manda la fecha que dio GoCardless: el día propio solo vale para la que está por cargar.
+      const porCargar = r.estado === 'preparado'
+      const cargoEl = fechaDeCargo(mes, porCargar ? Number(dc?.dia ?? 0) : 0, fechaComun)
       if (!cargoEl) { falla('la nota no tiene fecha de cargo (se pone al preparar el cobro)'); continue }
 
       // Lo que ya debía de antes.
@@ -185,17 +224,22 @@ Deno.serve(async (req) => {
         concepto: l.concepto, situacion: l.devuelto ? `Recibo devuelto el ${ddmm(l.devuelto)}` : 'Pendiente', importeCent: l.pendienteCent,
       }))
 
-      // La cuenta domiciliada: las últimas cifras del mandato del cliente (GoCardless da 2).
+      // La cuenta domiciliada: las últimas cifras del mandato vivo del cliente (GoCardless da 2). Sin mandato vivo no se promete cargo.
+      // Si no se puede leer, este aviso no sale: callar la domiciliación haría que pagara dos veces.
       let cuentaFinal: string | null = null
-      if (vias.domiciliacion) {
-        const { data: cc } = await admin.from('conta_cobro_cliente').select('gc_cliente_id').eq('company_id', empresa).eq('party_id', party).maybeSingle()
+      let conMandato = false
+      if (domicilia) {
+        const { data: cc, error: eC } = await admin.from('conta_cobro_cliente').select('gc_cliente_id').eq('company_id', empresa).eq('party_id', party).maybeSingle()
+        if (eC) { falla(`no se ha podido leer su ficha de cobro: ${eC.message}`); continue }
         if (cc?.gc_cliente_id) {
-          const { data: m } = await admin.from('conta_gc_mandato').select('cuenta_final').eq('company_id', empresa).eq('gc_cliente_id', String(cc.gc_cliente_id))
-            .in('estado', ['pending_customer_approval', 'pending_submission', 'submitted', 'active']).order('creado', { ascending: false }).limit(1).maybeSingle()
+          const { data: m, error: eM } = await admin.from('conta_gc_mandato').select('cuenta_final').eq('company_id', empresa).eq('gc_cliente_id', String(cc.gc_cliente_id))
+            .in('estado', [...MANDATO_QUE_COBRA]).order('creado', { ascending: false, nullsFirst: false }).limit(1).maybeSingle()
+          if (eM) { falla(`no se ha podido leer su mandato: ${eM.message}`); continue }
+          conMandato = !!m
           cuentaFinal = txt(m?.cuenta_final)
         }
       }
-      const esPersona = ['individual', 'self_employed', 'autonomo'].includes(String(cf?.entity_kind ?? ''))
+      const esPersona = tratoDe(cf?.entity_kind) === 'tu'
       // El saludo con nombre de pila no se adivina de un nombre fiscal (a veces va «apellidos nombre»): «Hola:» hasta que haya un campo.
       const primerNombre: string | null = null
       const datos: DatosAviso = {
@@ -207,15 +251,22 @@ Deno.serve(async (req) => {
         fiscal: conFiscal > 0 ? { baseCent: base, ivaCent: iva, retencionCent: ret, retencionPct: retPct, ivaPct } : null,
         totalCent, cargoEl, cuentaFinal, pendientes,
         recargo: des.recargoCent > 0 ? { n: des.devueltosConRecargo, importeCent: des.recargoCent } : null,
-        pago: { domiciliacion: vias.domiciliacion, transferencia: vias.transferencia && !!iban, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
+        pago: { domiciliacion: conMandato, transferencia: vias.transferencia && !!iban, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
       }
       const mal = errorDeCuadre(datos)
       if (mal) { falla(`no cuadra: ${mal}`); continue }
+      if (!datos.pago.domiciliacion && !datos.pago.transferencia) { falla('no tiene mandato vivo ni otra forma de pago que decirle'); continue }
 
       const corr = componerAvisoDeCargo(datos)
       const para = prueba || !deVerdad ? (prueba ? correoDeQuien! : buzon!) : correoCliente!
       const asunto = prueba ? `[PRUEBA] ${corr.asunto}` : corr.asunto
       const aviso = prueba ? `<p style="margin:0 0 12px;padding:8px 12px;background:#FFF4D6;border-radius:6px;font-family:Arial,sans-serif;font-size:13px">PRUEBA: este correo solo te llega a ti. De verdad iría a ${correoCliente ?? 'el correo de su ficha'}.</p>` : ''
+      // El candado del cargo compara el día avisado con el de la nota: si este cliente tiene día propio, se apunta en la nota
+      // ANTES de mandar; si no se puede, no se le promete un cargo que después se pararía.
+      if (!prueba && porCargar && cargoEl !== fechaComun) {
+        const { error: eF2 } = await admin.from('conta_recibo').update({ cargo_el: cargoEl }).eq('id', recibo).eq('estado', 'preparado')
+        if (eF2) { falla(`no se ha podido apuntar su día de cargo: ${eF2.message}`); continue }
+      }
       const r2 = await enviarPorGmail(fetch, acceso.acceso, {
         desde, desdeNombre: nombreVisible(txt(g.nombre_remitente) ?? nombreEmpresa) ?? nombreEmpresa, para, responderA: desde, asunto,
         texto: prueba ? `PRUEBA: este correo solo te llega a ti.\n\n${corr.texto}` : corr.texto, html: aviso + corr.html, adjunto: null,
@@ -224,7 +275,7 @@ Deno.serve(async (req) => {
       })
       if (!r2.ok) { falla(`Gmail: ${r2.porque}`); if (r2.tipo === 'limite' || r2.tipo === 'permiso') break; continue }
       if (!prueba) {
-        const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id }, p_quien: quien })
+        const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id, total_cent: totalCent, cargo_el: cargoEl }, p_quien: quien })
         if (eE) console.error(`conta-cobro-aviso · apuntar ${numero} · ${eE.message}`)
       }
       resultado.push({ numero, cliente, ok: true, texto: `enviado a ${para}` })

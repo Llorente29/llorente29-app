@@ -1,0 +1,4 @@
+# Ficha v4 · PR 2 · la vuelta atrás: quita las tres funciones y la tabla de lo pospuesto. La pantalla, sin
+# conta_crm_ficha_primera, vuelve a leer como en el PR 1 (lo hace sola).
+cuenta: scripts/conta/produccion/cuentas/crm-ficha-v4-completa.sql
+supabase/vuelta-atras/20261219T1500_f4c2_ficha_una_lectura.down.sql

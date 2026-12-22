@@ -10,6 +10,8 @@ import type { DatosFicha360, FiscalCliente } from '@/modules/conta/crm/clientes/
 import type { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
 import type { ResumenCobros, DatosCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import type { useNotaDeCargo } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
+import type { Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
+import type { TramitesFicha } from '@/modules/conta/crm/clientes/ficha/useTramitesFicha'
 
 /** Todo lo que una sección, cifra, aviso o acción puede necesitar. Se calcula una vez al abrir la ficha. */
 export interface ContextoFicha {
@@ -29,6 +31,12 @@ export interface ContextoFicha {
   tareasAbiertas: number
   ultimoContacto: string | null
   ahora: Date
+  /** Ficha v4 · La actividad de sus fichas de embudo aún no ha llegado (se pinta la base primero). */
+  actividadCargando?: boolean
+  /** 20/12 (regla 30) · Los trámites leídos una vez, con pasos y MOVED_TIME (useTramitesFicha): atención, resumen y Trámites. */
+  tramites?: TramitesFicha
+  /** Revisión 2 (20/12, regla 30) · La lista de Actividad tal como se pinta (useMomentosActividad): la sección y su pestaña. */
+  momentos?: Momento[]
   /** Vuelve a leer la ficha tras escribir. */
   recargar: () => Promise<void> | void
   qc: QueryClient
@@ -62,7 +70,8 @@ export interface SeccionFicha {
   /** Frase corta bajo el título de la barra de sección (FD1). Solo con lo que ya se sabe: nada que prometa. */
   resumen?: (ctx: ContextoFicha) => string | null
   acciones?: AccionFicha[]
-  Componente: LazyExoticComponent<ComponentType<{ ctx: ContextoFicha }>>
+  /** Perezoso (lazy) salvo la primera pantalla (Actividad), que va en el mismo trozo que la ficha. */
+  Componente: LazyExoticComponent<ComponentType<{ ctx: ContextoFicha }>> | ComponentType<{ ctx: ContextoFicha }>
 }
 
 export interface CifraFicha {
@@ -92,6 +101,8 @@ export function registrarAviso(a: AvisoFicha): void { avisosReg.set(a.id, a) }
 export function seccionesDe(ctx: ContextoFicha): SeccionFicha[] {
   return [...secciones.values()].filter((s) => s.aplica(ctx)).sort((a, b) => a.orden - b.orden || a.id.localeCompare(b.id))
 }
+/** FD16 · Todas las registradas, aplique o no a este cliente: el cajón de personalizar elige entre ellas. */
+export const todasLasSecciones = (): SeccionFicha[] => [...secciones.values()].sort((a, b) => a.orden - b.orden || a.id.localeCompare(b.id))
 export const cifrasRegistradas = (): CifraFicha[] => [...cifrasReg.values()].sort((a, b) => a.orden - b.orden)
 export const avisosRegistrados = (): AvisoFicha[] => [...avisosReg.values()]
 /** Solo para pruebas. */

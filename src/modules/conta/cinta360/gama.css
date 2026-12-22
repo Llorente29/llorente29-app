@@ -1,0 +1,53 @@
+/* src/modules/conta/cinta360/gama.css
+ *
+ * Sumied (Julio, 21/12) · El color del selector en todas las pantallas. `@gama-cinta` lo rellena build/gamaCinta.mjs: una
+ * --g-xxxxxx por cada azul escrito en las pantallas de contabilidad, sacada de --c360-marca. Van en :root, y no en .c360,
+ * para que las tengan también los diálogos que se pintan fuera del marco; MarcoCinta pone data-cinta y el color, y los
+ * quita al salir. Un navegador que no sabe sacar un color de otro se queda con los azules de siempre.
+ */
+@supports (color: oklch(from red l c h)) {
+  :root[data-cinta='si'] {
+    /* La acción: blanco encima siempre se lee, aunque se elija un color claro. */
+    --c360-primario: oklch(from color-mix(in srgb, var(--c360-marca) 80%, white) min(l, 0.52) c h);
+    /* Importar y Eliminar empresa: sin el escritorio oscuro de ERP10 alrededor. */
+    --a01-escritorio: transparent;
+    @gama-cinta;
+  }
+  .c360 { --c360-primario: oklch(from color-mix(in srgb, var(--c360-marca) 80%, white) min(l, 0.52) c h); }
+
+  /* Hoy, la Bandeja y Documentos: sus fondos y rayas crema, los de la cinta. */
+  .c360 .s-despacho {
+    --s-fondo: var(--c360-fondo);
+    --s-suave: var(--c360-fondo);
+    --s-neutro-fondo: var(--c360-linea);
+    --s-borde-decorativo: var(--c360-borde);
+    --s-borde-pestanas: var(--c360-borde);
+  }
+
+  /* Las pantallas de Laboral que son las de Folvy (Tailwind): su tinta de acción y sus grises, con el color de la cinta. */
+  :root[data-cinta='si'] .s-laboral {
+    --l-suave: oklch(from var(--c360-marca) 0.95 calc(min(c, 0.05) * 0.3) h);
+    --l-linea: oklch(from var(--c360-marca) 0.92 calc(min(c, 0.05) * 0.4) h);
+  }
+  :root[data-cinta='si'] .s-laboral .bg-accent { background-color: var(--c360-primario); }
+  :root[data-cinta='si'] .s-laboral .hover\:bg-accent-hover:hover { background-color: var(--c360-marca); }
+  :root[data-cinta='si'] .s-laboral .text-accent { color: var(--c360-primario); }
+  :root[data-cinta='si'] .s-laboral .text-text-primary { color: oklch(from var(--c360-marca) 0.25 min(c, 0.06) h); }
+  :root[data-cinta='si'] .s-laboral .text-text-secondary { color: oklch(from var(--c360-marca) 0.5 calc(min(c, 0.1) * 0.4) h); }
+  :root[data-cinta='si'] .s-laboral .border-accent { border-color: var(--c360-primario); }
+  :root[data-cinta='si'] .s-laboral :is(.bg-accent-bg, .bg-page) { background-color: var(--l-suave); }
+  :root[data-cinta='si'] .s-laboral .border-border-default { border-color: var(--l-linea); }
+
+  /* Y su forma (22/12): títulos y tarjetas blancas como el resto; el color, en la acción y no en los fondos. */
+  :root[data-cinta='si'] .s-laboral h1.text-2xl { font-family: inherit; font-weight: 600; letter-spacing: -.5px; color: oklch(from var(--c360-marca) 0.25 min(c, 0.06) h); }
+  :root[data-cinta='si'] .s-laboral .p-4.border.bg-accent-bg,
+  :root[data-cinta='si'] .s-laboral .p-4.border.bg-page,
+  :root[data-cinta='si'] .s-laboral .rounded-t-xl.bg-page { background-color: #fff; }
+  :root[data-cinta='si'] .s-laboral .p-6.mx-auto { width: 100%; max-width: none; padding: 0; }
+  :root[data-cinta='si'] .s-laboral thead.bg-accent,
+  :root[data-cinta='si'] .s-laboral thead.bg-accent th { background-color: var(--c360-fondo); color: oklch(from var(--c360-marca) 0.5 calc(min(c, 0.1) * 0.4) h); }
+  :root[data-cinta='si'] .s-laboral thead tr.bg-page { background-color: var(--c360-fondo); }
+  /* Los filtros con su ancho (w-36, w-44) y en una fila: su `w-full` ganaba y cada uno ocupaba una línea. */
+  :root[data-cinta='si'] .s-laboral .flex-wrap > select.w-full { width: 11rem; }
+  :root[data-cinta='si'] .s-laboral .s-tarjeta[data-compacta='si'] > .s-apoyo { margin: 0; padding: 0 var(--s-6) var(--s-5); }
+}

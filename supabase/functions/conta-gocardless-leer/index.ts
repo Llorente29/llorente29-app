@@ -7,7 +7,7 @@
 //     (administradora o encargada de la cuenta) pega el token de solo lectura
 //     una vez: se comprueba leyendo, se guarda en Vault y se hace la primera
 //     lectura. No se vuelve a enseñar.
-//   · { accion: 'leer', empresa } — «Leer ahora» (una persona) o la lectura
+//   · { accion: 'leer', empresa, meses? } — «Leer ahora» (una persona) o la lectura
 //     de cada noche (cabecera x-cron-secret = CRON_SECRET, sin sesión).
 //     E9e (10/12): cada lectura pasa también K14 (lo cobrado por el banco)
 //     antes de rehacer los recibos del mes.
@@ -30,11 +30,13 @@ import { puedeLeer } from './salida.ts'
 import { leerTodas } from './paginas.ts'
 import { planEnlaces, personasDeDecisiones, type EstadoEnlace, type PorEnlace } from './enlace.ts'
 import { fraseNoIgualada, planIgualar } from './igualar.ts'
+import { fiscalDe } from '../_shared/cobro/datos.ts'
 import { comprobarCifras } from './cifras.ts'
 import { refDeFicha } from '../_shared/crm/ficha.ts'
 import { jsPDF } from 'npm:jspdf@4.2.1'
 import { rematarFacturasDeRecibos } from '../_shared/cobro/facturaRecibo.ts'
-import { envioDeNotas } from '../_shared/facturaEnvioPiezas.ts'
+import { envioDeExtras, envioDeNotas } from '../_shared/facturaEnvioPiezas.ts'
+import { rematarFacturasDeExtras } from '../_shared/cobro/facturaExtra.ts'
 import { pasadaCobrosServidor } from '../_shared/cobro/porBancoBd.ts'
 import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
 
@@ -43,13 +45,13 @@ const json = (status: number, body: unknown) =>
 const enTrozos = <T>(xs: T[], n = 500): T[][] => { const out: T[][] = []; for (let i = 0; i < xs.length; i += n) out.push(xs.slice(i, i + n)); return out }
 const mes = (d: unknown) => String(d).slice(0, 7)
 
-async function upsert(db: SupabaseClient, tabla: string, filas: Record<string, unknown>[], onConflict: string) {
+async function upsert(db: SupabaseClient, tabla: string, filas: Record<string, unknown>[], onConflict: string, ignoreDuplicates = false) {
   for (const trozo of enTrozos(filas)) {
-    const { error } = await db.from(tabla).upsert(trozo, { onConflict })
+    const { error } = await db.from(tabla).upsert(trozo, { onConflict, ignoreDuplicates })
     if (error) throw new Error(`No se ha podido guardar en ${tabla}: ${error.message}`)
   }
 }
-async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_noche' | 'conexion' | 'aviso', quien: string | null) {
+async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_noche' | 'conexion' | 'aviso', quien: string | null, meses = 6) {
   const { data: sec, error: secErr } = await db.rpc('conta_gocardless_secreto', { p_company: empresa })
   if (secErr) throw new Error(`No se ha podido leer la conexión: ${secErr.message}`)
   const s = (sec as { account_id: string; entorno: Entorno; token: string }[] | null)?.[0]
@@ -85,7 +87,7 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
 
   try {
     const hoy = new Date().toISOString().slice(0, 10)
-    const datos = await leerCuentaGc(fetch, s.entorno, s.token, hoy)
+    const datos = await leerCuentaGc(fetch, s.entorno, s.token, hoy, meses)
 
     // Lo que ya hay en Sumied.
     const huellas = await leerTodas<{ gc_id: string; huella: string | null }>((d, h) => db.from('conta_gc_cliente').select('gc_id, huella').eq('company_id', empresa).order('gc_id').range(d, h), 'lo leído antes')
@@ -205,10 +207,16 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
       if (error) throw new Error(`No se ha podido guardar el mandato ${m.gcMandatoId}: ${error.message}`)
     }
 
+    // CUO2 · ¿Hay un cobro aprobado de este mes o de uno que viene (mes de Madrid, la vara de la base)? Entonces la lectura no pisa servicios
+    // que ya existen (el candado no deja al servidor cambiarlos sin motivo y pararía la lectura entera) ni iguala cuotas: solo avisa.
+    const mesMadrid = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date()).slice(0, 7)
+    const { data: aprobadas, error: eAprob } = await db.from('conta_cuota_aprobacion').select('mes').eq('company_id', empresa).eq('estado', 'vigente').gte('mes', mesMadrid).limit(1)
+    if (eAprob) throw new Error(`conta_cuota_aprobacion: ${eAprob.message}`)
+    const hayAprobado = (aprobadas ?? []).length > 0
     // 2 · La importación, una vez: servicios, tarifas propias, líneas y lo que no se convirtió.
     if (plan.servicios.length) {
       await upsert(db, 'conta_servicio', plan.servicios.map((v) => ({ account_id: cuenta, company_id: empresa, clave: v.clave, nombre: v.nombre, forma: v.forma,
-        por_confirmar: v.porConfirmar, created_by_name: 'GoCardless' })), 'company_id,clave')
+        por_confirmar: v.porConfirmar, created_by_name: 'GoCardless' })), 'company_id,clave', hayAprobado)
     }
     const servicios = await leerTodas<{ id: string; clave: string; nombre: string }>((d, h) => db.from('conta_servicio').select('id, clave, nombre').eq('company_id', empresa).order('id').range(d, h), 'los servicios')
     const servicioId = new Map(servicios.map((x) => [x.clave, x.id]))
@@ -257,6 +265,18 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
       .select('id, party_id, servicio_id, detalle, empleado_nombre, importe_propio, periodo, desde, hasta, suscripcion_gc_id').eq('company_id', empresa).not('suscripcion_gc_id', 'is', null).order('id').range(d, h), 'las líneas de GoCardless')
     const tarifasAntes = await leerTodas<Record<string, unknown>>((d, h) => db.from('conta_tarifa').select('servicio_id, party_id, importe, periodo, desde, hasta').eq('company_id', empresa).order('id').range(d, h), 'las tarifas')
     const nombreDeServicio = new Map(servicios.map((x) => [x.id, x.nombre]))
+    // IGQ1 · Lo fiscal del cobro (C0): con tarifas sin IVA, el precio es la base y se compara en la vara de GoCardless.
+    const { data: fiscalDelCobro, error: eFiscal } = await db.rpc('_conta_fiscal_del_cobro', { p_cuenta: cuenta })
+    if (eFiscal) throw new Error(`_conta_fiscal_del_cobro: ${eFiscal.message}`)
+    // IGQ1b · Sumied toma el cobro de la empresa cuando hay alguna suscripción pausada por Sumied en real (C4) cuya última
+    // acción es «pausar»: desde entonces lo aprobado en Sumied manda y la lectura solo avisa.
+    const pausas = await leerTodas<{ gc_suscripcion_id: string; accion: string; creado_at: string }>((d, h) => db.from('conta_cobro_pausa')
+      .select('gc_suscripcion_id, accion, creado_at').eq('company_id', empresa).eq('entorno', 'real').eq('estado', 'hecha').order('creado_at').order('id').range(d, h), 'las pausas de Sumied')
+    const ultimaAccion = new Map<string, string>()
+    for (const p of pausas) ultimaAccion.set(p.gc_suscripcion_id, p.accion)
+    // CUO2 · Con el cobro de este mes o de uno que viene ya aprobado en Sumied, la lectura tampoco toca las cuotas: solo avisa de lo distinto
+    // (el candado de la base, además, no deja al servidor cambiar una cuota aprobada sin motivo).
+    const cobraSumied = [...ultimaAccion.values()].some((a) => a === 'pausar') || hayAprobado
     const igual = planIgualar(empresa, hoy, mesQueCuenta,
       lineasAntes.filter((l) => l.periodo !== 'unidad').map((l) => ({ id: String(l.id), partyId: String(l.party_id), emisor: empresa, servicio: String(l.servicio_id),
         nombreServicio: nombreDeServicio.get(String(l.servicio_id)) ?? '', detalle: (l.detalle as string | null) ?? null, empleado: (l.empleado_nombre as string | null) ?? null,
@@ -268,7 +288,7 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
         const cliente = x.mandatoId ? clienteDeMandatoGc.get(x.mandatoId) ?? null : null
         return { id: x.id, clienteGcId: cliente, nombreCliente: cliente ? nombreDeClienteGc.get(cliente) ?? null : null, nombre: x.nombre, importeCent: x.importeCent,
           estado: x.estado, fin: x.fin, periodo: x.intervalo === 'yearly' ? 'anio' as const : 'mes' as const, cobraEnElMes: !!x.proximoCobro && x.proximoCobro.fecha.slice(0, 7) === mesQueCuenta }
-      }), atado, new Set())
+      }), atado, new Set(), fiscalDe(fiscalDelCobro), cobraSumied)
     const copiaId = (copia as { copia?: string } | null)?.copia ?? null
     const quienIguala = `GoCardless (lectura ${por === 'persona' ? `de ${quien ?? 'una persona'}` : 'de cada noche'})`
     // R19c · Una línea que no se puede igualar no para la lectura ni las demás: queda en «Pendiente de revisar», en
@@ -386,6 +406,9 @@ async function pasadaDespues(db: SupabaseClient, empresa: string): Promise<Pasad
   // G05 · T3 · Los recibos del cobro, al día (confirmado → factura y asiento; devuelto → su asiento).
   const { error: eSeguir } = await db.rpc('conta_cobro_seguir', { p_company: empresa })
   if (eSeguir) { console.error('[conta-gocardless-leer] seguir el cobro:', eSeguir.message); partes.push('el seguimiento del cobro no ha terminado') }
+  // TE3c · Después, las notas de los trabajos extra (aparte del mes): un error suyo se apunta y NO rompe la lectura ni el seguimiento del mes.
+  const { error: eExtra } = await db.rpc('conta_extra_nota_seguir', { p_company: empresa })
+  if (eExtra) console.error('[conta-gocardless-leer] seguir las notas extra:', eExtra.message)
   return partes.length ? { ok: false, frase: `Leído, pero ${partes.join(', ')}.` } : { ok: true, frase: 'Banco cruzado y recibos al día.' }
 }
 
@@ -394,6 +417,12 @@ async function pasadaFacturas(db: SupabaseClient, empresa: string): Promise<Pasa
     const rem = await rematarFacturasDeRecibos(db, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
       buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') }, notas: envioDeNotas(db) })
     if (rem.fallos.length) { console.error('[conta-gocardless-leer] facturas de los recibos:', rem.fallos.join(' · ')); return { ok: false, frase: `${rem.fallos.length} facturas de los recibos sin PDF o sin enviar.` } }
+    // TE3c · Las facturas de los trabajos extra, aparte: lo suyo no cambia el resultado de las del mes.
+    try {
+      const ext = await rematarFacturasDeExtras(db, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
+        buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') }, notas: envioDeExtras(db) })
+      if (ext.fallos.length) console.error('[conta-gocardless-leer] facturas de los trabajos extra:', ext.fallos.join(' · '))
+    } catch (e) { console.error('[conta-gocardless-leer] facturas de los trabajos extra:', e instanceof Error ? e.message : String(e)) }
     return { ok: true, frase: 'Facturas de los recibos al día.' }
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e)
@@ -471,7 +500,12 @@ Deno.serve(async (req) => {
       if (!esCron) return json(403, { error: 'Esto lo hace el servidor después de leer.' })
       return json(200, { ok: true, pasada: cuerpo.accion === 'despues' ? await pasadaDespues(admin, empresa) : await pasadaFacturas(admin, empresa) })
     }
-    if (cuerpo.accion === 'leer') return json(200, { ok: true, ...(await leer(admin, empresa, esCron ? (cuerpo.por === 'aviso' ? 'aviso' : 'cada_noche') : 'persona', quien)) })
+    // IND0 · «meses» (de 1 a 24, 6 si no se dice): la historia de Indicadores pide 13 en una sola pasada. Sin él, nada cambia.
+    if (cuerpo.accion === 'leer') {
+      const m = cuerpo.meses == null ? 6 : Number(cuerpo.meses)
+      if (!Number.isInteger(m) || m < 1 || m > 24) return json(400, { error: 'meses: un número entero de 1 a 24.' })
+      return json(200, { ok: true, ...(await leer(admin, empresa, esCron ? (cuerpo.por === 'aviso' ? 'aviso' : 'cada_noche') : 'persona', quien, m)) })
+    }
     return json(400, { error: 'Acción: conectar, leer, despues o facturas.' })
   } catch (e) {
     // En el registro, el qué y nunca el token (T11).

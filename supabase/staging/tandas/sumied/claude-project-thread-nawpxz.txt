@@ -1,0 +1,3 @@
+# SEM1a · el semáforo de autónomos: la 1200; la prueba, detrás.
+supabase/migrations/20261219T1200_nawpxz_sem1a_semaforo_autonomos.sql
+supabase/staging/sql/20261219_sem1a_semaforo_autonomos_prueba.sql

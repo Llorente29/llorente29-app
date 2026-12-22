@@ -4,26 +4,31 @@
 // pantalla (vista previa), Ajustes (el texto) y la función del servidor (conta-factura-enviar), y lo prueban las unitarias
 // (tests/unit/modules/conta/r23i/correo.test.ts).
 //
-//   · El texto: asunto y cuerpo con {cliente}, {numero}, {mes} y {empresa}. Sin texto propio, el BORRADOR de abajo (lo
+//   · El texto: asunto y cuerpo con {cliente}, {numero}, {mes} y {empresa}, y (CB4) {emisor} (quién factura, con su NIF),
+//     {marca} (el nombre con que lo conoce el cliente: el del remitente), {servicios} y {cobro} (cómo se le cobró). Si falta
+//     el dato de una marca opcional, su párrafo se quita entero (nunca queda «Cobro: »). Sin texto propio, el BORRADOR de abajo (lo
 //     aprueban Julio y QBO; se cambia en Ajustes › Ejercicio › «Envío de facturas a clientes»).
 //   · El remitente: si la empresa no pone uno, «<empresa> vía Sumied <facturas@sumied.com>» (sumied.com, verificado en
 //     Resend). Si pone uno propio (p. ej. de su dominio), solo sale si su dominio está en la lista de dominios verificados
 //     (CORREO_DOMINIOS_VERIFICADOS): si no, NO se manda y se dice por qué. Nunca se manda desde otra dirección.
 
+import { cuotaPorServicios } from './cobro/periodoServicios.ts'
 import { BUZON_FACTURAS, correoValido, remitenteFactura } from './facturaVentaCorreo.ts'
 
-export const MARCAS_TEXTO = ['cliente', 'numero', 'mes', 'empresa'] as const
+export const MARCAS_TEXTO = ['cliente', 'numero', 'mes', 'empresa', 'emisor', 'marca', 'servicios', 'cobro'] as const
 
 export const ASUNTO_BORRADOR = 'Factura {numero} · {mes}'
 export const CUERPO_BORRADOR = [
   'Buenos días, {cliente}:',
   '',
-  'Le enviamos adjunta la factura {numero}, de los servicios de {mes}.',
+  'Le enviamos adjunta la factura {numero} que {emisor} emite a su nombre, por los servicios de {mes}: {servicios}.',
+  '',
+  '{cobro}',
   '',
   'Si tiene cualquier duda sobre ella, puede responder a este mismo correo.',
   '',
   'Un saludo,',
-  '{empresa}',
+  '{marca}',
 ].join('\n')
 
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
@@ -42,12 +47,65 @@ export function marcaQueNoVale(texto: string | null | undefined): string | null 
   return null
 }
 
-export interface DatosTexto { cliente: string; numero: string; mes: string; empresa: string }
+export interface DatosTexto {
+  cliente: string; numero: string; mes: string; empresa: string
+  /** CB4 · Quién factura (nombre legal y NIF). Sin él, el nombre de la empresa. */
+  emisor?: string | null
+  /** CB4 · El nombre con que el cliente conoce a quien le cobra (el del remitente). Sin él, el de la empresa. */
+  marca?: string | null
+  /** CB4 · Los conceptos de la factura. Sin ellos, el párrafo que los lleva se quita. */
+  servicios?: string | null
+  /** CB4 · Cómo se le cobró («Cargo del 3 de diciembre de 2026 por domiciliación: 59,00 €»). Sin él, el párrafo se quita. */
+  cobro?: string | null
+  /**
+   * Julio, 22/12 · El mes del CARGO de la cuota mensual («AAAA-MM»; un atrasado facturado después conserva el suyo).
+   * Null: no es una cuota (suelto, extra, anual) o no se sabe: no se habla de «servicios de tal mes». Sin decir (vista previa): el de la factura.
+   */
+  mesDeCuota?: string | null
+  /** Julio, 22/12 · A un autónomo o una persona, de tú; a una sociedad, de vosotros (como el aviso de cargo). Sin decir, de tú. */
+  trato?: 'tu' | 'vosotros' | null
+}
 
-/** Rellena {cliente}, {numero}, {mes} (en palabras) y {empresa}. */
+/** A una sociedad, las frases de tú del texto pasan a vosotros. Un texto de usted (el de serie) no se toca. */
+function conTrato(plantilla: string, d: DatosTexto): string {
+  if (d.trato !== 'vosotros') return plantilla
+  return plantilla.replace(/\bTe enviamos\b/g, 'Os enviamos').replace(/\bSi tienes\b/g, 'Si tenéis').replace(/\bpuedes responder\b/g, 'podéis responder')
+}
+
+/**
+ * «los servicios de {mes}» en el texto de la empresa o el de serie: en una cuota son los del mes ANTERIOR al de la factura; en lo
+ * que no es cuota, la frase se quita. Se mira antes de rellenar las marcas, así vale con los textos ya guardados.
+ */
+function conServicios(plantilla: string, d: DatosTexto): string {
+  const mes = d.mesDeCuota === undefined ? d.mes : d.mesDeCuota
+  if (mes !== null) {
+    const de = /\bTe enviamos\b/.test(plantilla) ? 'tu' : /\bOs enviamos\b/.test(plantilla) ? 'vuestra' : 'su'
+    return /^\d{4}-\d{2}/.test(mes) ? plantilla.replace(/los servicios de \{mes\}/g, cuotaPorServicios(mes.slice(0, 7), de)) : plantilla
+  }
+  return plantilla
+    .replace(/(,?) por los servicios de \{mes\}: \{servicios\}/g, d.servicios?.trim() ? '$1 por estos conceptos: {servicios}' : '')
+    .replace(/,? (?:de|por) los servicios de \{mes\}/g, '')
+    .replace(/ +\./g, '.')
+}
+
+const OPCIONALES = ['servicios', 'cobro'] as const
+
+/** Rellena las marcas. Si una marca opcional (servicios, cobro) no tiene dato, se quita su párrafo (o su frase, si va dentro de una). */
 export function rellenar(plantilla: string, d: DatosTexto): string {
-  const v: Record<string, string> = { cliente: d.cliente, numero: d.numero, mes: mesEnPalabras(d.mes), empresa: d.empresa }
-  return plantilla.replace(/\{(cliente|numero|mes|empresa)\}/g, (_, k: string) => v[k] ?? '')
+  const v: Record<string, string> = {
+    cliente: d.cliente, numero: d.numero, mes: mesEnPalabras(d.mes), empresa: d.empresa,
+    emisor: d.emisor?.trim() || d.empresa, marca: d.marca?.trim() || d.empresa,
+    servicios: d.servicios?.trim() ?? '', cobro: d.cobro?.trim() ?? '',
+  }
+  let t = conServicios(conTrato(plantilla, d), d)
+  for (const k of OPCIONALES) {
+    if (v[k]) continue
+    // Un párrafo que solo es la marca desaparece; si va dentro de una frase, se quita «: {marca}» o la marca sola.
+    t = t.replace(new RegExp(`(^|\\n)[ \\t]*\\{${k}\\}[ \\t]*(?=\\n|$)(\\n[ \\t]*)?`, 'g'), '$1')
+    t = t.replace(new RegExp(`[:,]?[ \\t]*\\{${k}\\}`, 'g'), '')
+  }
+  t = t.replace(/\n{3,}/g, '\n\n')
+  return t.replace(/\{(cliente|numero|mes|empresa|emisor|marca|servicios|cobro)\}/g, (_, k: string) => v[k] ?? '')
 }
 
 const esc = (x: string) => x.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;')
@@ -128,6 +186,20 @@ export function correoFacturaQbo(texto: { asunto: string | null; cuerpo: string 
     html: `<div style="font-family:Inter,Helvetica,Arial,sans-serif;font-size:14px;color:#0B1F3B;line-height:1.5">${parrafos}</div>${f ? firmaHtml(f, srcLogo) : ''}`,
     logoCid: srcLogo && srcLogo.startsWith('cid:') ? srcLogo.slice(4) : null,
   }
+}
+
+/** CB4 · «El cargo de 59,00 € se hizo el 3 de diciembre de 2026 por domiciliación bancaria.» Null si la factura no viene de un cobro. */
+export function textoDelCobro(r: { cargo_el?: string | null; confirmado_el?: string | null; total_cent?: number | null; cobrar_cent?: number | null
+  estado?: string | null; asiento_devolucion?: string | null; gc_cobro_id?: string | null } | null | undefined): string | null {
+  // Solo un cargo de GoCardless que sigue en pie: devuelto, retrocedido o pagado de otra forma, no se afirma nada.
+  if (!r || r.estado !== 'facturado' || r.asiento_devolucion || !r.gc_cobro_id) return null;
+  const cent = r.cobrar_cent ?? r.total_cent;
+  const dia = r.confirmado_el ?? r.cargo_el;
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dia ?? ""));
+  if (!m || typeof cent !== "number" || cent <= 0) return null;
+  const meses = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio", "agosto", "septiembre", "octubre", "noviembre", "diciembre"];
+  const importe = new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(cent / 100).replace(/\u00a0/g, " ");
+  return `Esta factura corresponde al cargo de ${importe} que se hizo el ${Number(m[3])} de ${meses[Number(m[2]) - 1]} de ${m[1]} por domiciliación bancaria: no tiene que pagar nada más.`;
 }
 
 export type RemitenteEnvio = { ok: true; from: string; correo: string; replyTo: string | null } | { ok: false; porque: string }

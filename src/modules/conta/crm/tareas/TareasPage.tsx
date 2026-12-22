@@ -8,26 +8,27 @@
 //   · En cada tarea: hecha de un clic, prioridad, ficha, etiquetas, progreso de su lista, subtareas, archivos, mensajes
 //     sin leer, si está bloqueada por otra y quién la lleva.
 //   · Crear: escribir y pulsar Intro (para mí, o para quien elija, con fecha), o desde una plantilla del despacho.
-//   · ?tarea=<id> abre esa tarea (lo usan los avisos y la bandeja).
+//   · ?tarea=<id> abre esa tarea (lo usan los avisos y la bandeja); ?avisos=1, «Avisos» (lo usa la campana).
 // Atajos: n nueva, / buscar, 1-3 cambiar de forma, Esc cerrar. Todo cambio dice en pantalla lo que ha pasado (regla 8).
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { rutaConta } from '@/config/navegacion'
 import {
-  AlarmClock, CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Circle, Columns3, Flag, List, ListTodo, Lock, MessageSquare, Paperclip,
-  Plus, Search, Sun, Timer,
+  CalendarDays, ChevronLeft, ChevronRight, Columns3, Flag, List, Lock, MessageSquare, Paperclip,
+  Plus, Search, Timer,
 } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import * as api from '@/modules/conta/crm/tareas/api'
 import EnlaceCobranza from '@/modules/conta/crm/cobranza/EnlaceCobranza'
-import PanelTarea from '@/modules/conta/crm/tareas/PanelTarea'
+import FichaTarea, { type Decir } from '@/modules/conta/crm/tareas/FichaTarea'
+import AvisosCorreo from '@/modules/conta/crm/tareas/AvisosCorreo'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
-import { Cabecera, MarcoCrm, Total } from '@/modules/conta/crm/piel/Piel'
+import { Cabecera, MarcoCrm } from '@/modules/conta/crm/piel/Piel'
 import {
-  agruparPorPlazo, deCampoFecha, diaMadrid, diasDelMes, ESTADOS, estaAbierta, moverAlDia, nombreEstado, nombrePrioridad, plazo,
-  progreso, VISTAS, type EstadoTarea, type TareaFila, type Vista,
+  agruparLista, deCampoFecha, diaMadrid, diasDelMes, ESTADOS, estaAbierta, FILAS_POR_GRUPO, moverAlDia, nombreEstado, nombrePrioridad, plazo,
+  plazoDeLista, progreso, VISTAS, VISTAS_LISTA, vistaDeDireccion, type EstadoTarea, type TareaFila, type Vista,
 } from '@/modules/conta/crm/tareas/modelo'
 import './tareas.css'
 
@@ -46,13 +47,14 @@ export default function TareasPage() {
 
 function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; esAdmin: boolean }) {
   const qc = useQueryClient()
-  const [vista, setVista] = useState<Vista>('hago')
+  const [vista, setVista] = useState<Vista>(() => vistaDeDireccion(window.location.search) ?? 'hago')
   const [forma, setForma] = useState<Forma>('lista')
   const [busca, setBusca] = useState('')
   const [verHechas, setVerHechas] = useState(false)
   const [abierta, setAbierta] = useState<string | null>(() => new URLSearchParams(window.location.search).get('tarea'))
   const [mes, setMes] = useState(() => { const d = diaMadrid(new Date()); return { anio: Number(d.slice(0, 4)), mes: Number(d.slice(5, 7)) } })
-  const [tostada, setTostada] = useState<{ ok: boolean; texto: string } | null>(null)
+  const [tostada, setTostada] = useState<{ ok: boolean; texto: string; deshacer?: () => void } | null>(null)
+  const [avisos, setAvisos] = useState(() => (new URLSearchParams(window.location.search).get('avisos') === '1' ? 1 : 0))
   const buscar = useRef<HTMLInputElement>(null)
   const nueva = useRef<HTMLInputElement>(null)
   // CRM14 · «Nueva tarea» desde el buscador (?nueva=1): el cursor ya puesto en el campo de la tarea nueva.
@@ -64,10 +66,10 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
     window.history.replaceState(window.history.state, '', `${window.location.pathname}${q.size ? `?${q}` : ''}`)
   }, [])
 
-  const decir = useCallback((ok: boolean, texto: string) => setTostada({ ok, texto }), [])
+  const decir = useCallback<Decir>((ok, texto, deshacer) => setTostada({ ok, texto, deshacer }), [])
   useEffect(() => {
     if (!tostada) return
-    const t = window.setTimeout(() => setTostada(null), tostada.ok ? 4000 : 12000)
+    const t = window.setTimeout(() => setTostada(null), tostada.ok ? (tostada.deshacer ? 8000 : 4000) : 12000)
     return () => window.clearTimeout(t)
   }, [tostada])
 
@@ -104,7 +106,12 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   // La cifra de cada vista: lo abierto de cada una.
   const cifrasQ = useQuery({
     queryKey: ['crm', 'tareas', cuenta, 'cifras'],
-    queryFn: async () => Object.fromEntries(await Promise.all(VISTAS.map(async (v) => [v.clave, (await api.leerTareas(cuenta, v.clave, {}, 2000)).filter((t) => estaAbierta(t.estado)).length] as const))),
+    queryFn: async () => {
+      const listas = await Promise.all(VISTAS_LISTA.map(async (v) => [v.clave, (await api.leerTareas(cuenta, v.clave, {}, 2000)).filter((t) => estaAbierta(t.estado))] as const))
+      const cifras = Object.fromEntries(listas.map(([k, l]) => [k, l.length] as const)) as Record<string, number>
+      const todas = listas.find(([k]) => k === 'todas')?.[1] ?? []
+      return { cifras, vencidas: todas.filter((t) => plazo(t) === 'vencidas').length }
+    },
     staleTime: 30_000,
   })
   const cronoQ = useQuery({ queryKey: ['crm', 'tareas', 'crono', yo], queryFn: () => api.miCronometro(yo!), enabled: !!yo, refetchInterval: 60_000 })
@@ -147,15 +154,40 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
     return () => window.removeEventListener('keydown', tecla)
   }, [abierta])
 
-  const vistas = esAdmin ? [...VISTAS, { clave: 'todas' as Vista, nombre: 'Todas' }] : VISTAS
+  // Una vista que solo se abre por dirección (cola de la bandeja, Ayudo) sigue como pestaña mientras se esté en la pantalla.
+  const [vistaDeEntrada] = useState(vista)
+  const vistas = [...VISTAS_LISTA, ...VISTAS.filter((v) => v.clave === vistaDeEntrada && !VISTAS_LISTA.some((x) => x.clave === v.clave))]
   const crono = cronoQ.data ?? null
+  const cifras = cifrasQ.data?.cifras
+  const sinResponsable = cifras?.sin_asignar ?? 0
+  // La vista va en la dirección (?vista=), como la tarea abierta.
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    if (vista === 'hago') q.delete('vista'); else q.set('vista', vista)
+    window.history.replaceState(null, '', `${window.location.pathname}${q.toString() ? `?${q}` : ''}`)
+  }, [vista])
+  // El orden en que se ven las tareas de la vista: lo que recorren «anterior» y «siguiente» de la ficha.
+  const ordenLista = useMemo(() => agruparLista(tareas).flatMap((g) => g.tareas.map((t) => t.id)), [tareas])
+
+  if (abierta) {
+    return (
+      <MarcoCrm actual="tareas" cifras={{ tareas: cifras?.hago ?? 0 }}>
+        <div className="tar crm-cuerpo tar-ficha-marco">
+          <FichaTarea key={abierta} cuenta={cuenta} id={abierta} yo={yo} personas={personas} decir={decir} cronometro={crono} vecinas={ordenLista}
+            alCerrar={() => setAbierta(null)} alAbrir={setAbierta} alMisAvisos={() => { setAbierta(null); setAvisos((n) => n + 1) }} />
+          {tostada && <Tostada tostada={tostada} cerrar={() => setTostada(null)} />}
+        </div>
+      </MarcoCrm>
+    )
+  }
 
   return (
-    <MarcoCrm actual="tareas" cifras={{ tareas: cifrasQ.data?.hago ?? 0 }}>
-    <Cabecera titulo="Tareas" sub="Lo tuyo y lo que encargas, con su chat."
+    <MarcoCrm actual="tareas" cifras={{ tareas: cifras?.hago ?? 0 }}>
+    <Cabecera titulo="Tareas" sub={cifrasQ.isSuccess ? `${cifras?.todas ?? 0} abiertas · ${cifrasQ.data.vencidas} vencidas` : 'Lo tuyo y lo que encargas, con su chat.'}
       derecha={(
         <>
           <EnlaceCobranza cuenta={cuenta} />
+          <AvisosCorreo key={avisos} cuenta={cuenta} abiertoAlEmpezar={avisos > 0} />
           {crono && (
             <button className="tar-crono" onClick={() => setAbierta(crono.tarea_id)} title="Abrir la tarea que estás contando">
               <Timer size={14} />Contando desde las {fechaCorta(crono.inicio_at).split(', ').pop()}
@@ -164,12 +196,17 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
         </>
       )} />
     <div className="tar crm-cuerpo">
-      {tareasQ.isSuccess && forma !== 'calendario' && <Totales tareas={tareas} />}
+      {sinResponsable > 0 && vista !== 'sin_asignar' && (
+        <div className="tar-aviso tar-aviso-reparto" data-tono="duda" data-prueba="aviso-sin-responsable">
+          <span><b>{sinResponsable} {sinResponsable === 1 ? 'tarea no tiene responsable' : 'tareas no tienen responsable'}</b>. Hasta que alguien las coja, no avisan a nadie.</span>
+          <button className="tar-boton" onClick={() => setVista('sin_asignar')}>Repartirlas</button>
+        </div>
+      )}
 
       <div className="tar-barra-vistas" role="tablist" aria-label="Mis tareas">
         {vistas.map((v) => (
           <button key={v.clave} role="tab" aria-selected={vista === v.clave} onClick={() => setVista(v.clave)}>
-            {v.nombre}{cifrasQ.data?.[v.clave] ? <span className="tar-num">{cifrasQ.data[v.clave]}</span> : null}
+            {v.nombre}{cifras?.[v.clave] ? <span className="tar-num">{cifras[v.clave]}</span> : null}
           </button>
         ))}
         <span style={{ flex: 1 }} />
@@ -187,7 +224,15 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
         {forma !== 'calendario' && (
           <label className="tar-check"><input type="checkbox" checked={verHechas} onChange={(e) => setVerHechas(e.target.checked)} />Ver también las cerradas</label>
         )}
+        {forma === 'lista' && <span className="tar-gris" style={{ marginLeft: 'auto' }}>Agrupadas por plazo</span>}
       </div>
+
+      {vista === 'cola_bandeja' && (
+        <div className="tar-cola">
+          <p className="tar-gris">Lo que llegó solo y nadie lleva todavía. Cuando un cliente tenga responsable, sus tareas le llegan solas; o repártelas ahora.</p>
+          <button type="button" className="tar-boton" onClick={() => hacer(() => api.repartirCola(cuenta))}>Repartir la cola</button>
+        </div>
+      )}
 
       <NuevaTarea cuenta={cuenta} yo={yo} personas={personas} plantillas={plantillasQ.data ?? []} esAdmin={esAdmin} entrada={nueva}
         hacer={hacer} alCrear={(id) => setAbierta(id)} />
@@ -197,17 +242,9 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
 
       {tareasQ.isSuccess && forma === 'lista' && (
         tareas.length ? (
-          <div className="tar-lista">
-            {agruparPorPlazo(tareas).map((g) => (
-              <section key={g.clave} className="tar-grupo" data-plazo={g.clave}>
-                <h2>{g.nombre} <span className="tar-gris">{g.tareas.length}</span></h2>
-                {g.tareas.map((t) => (
-                  <FilaTarea key={t.id} t={t} nombreDe={nombreDe} alAbrir={() => setAbierta(t.id)}
-                    alMarcar={() => void cambiarEstado(t, estaAbierta(t.estado) ? 'hecha' : 'pendiente')} />
-                ))}
-              </section>
-            ))}
-          </div>
+          <ListaTareas tareas={tareas} yo={yo} nombreDe={nombreDe} alAbrir={setAbierta}
+            alMarcar={(t) => void cambiarEstado(t, estaAbierta(t.estado) ? 'hecha' : 'pendiente')}
+            alCoger={(t) => void hacer(async () => { await api.cambiarTarea(t.id, { responsable_id: yo }); return 'Ahora la llevas tú.' })} />
         ) : <Vacio vista={vista} busca={busca} />
       )}
 
@@ -224,34 +261,79 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
           })} />
       )}
 
-      {abierta && (
-        <PanelTarea key={abierta} cuenta={cuenta} id={abierta} yo={yo} personas={personas} decir={decir} cronometro={crono}
-          alCerrar={() => setAbierta(null)} alAbrir={setAbierta} />
-      )}
-
-      {tostada && (
-        <div className="tar-tostada" data-tono={tostada.ok ? 'ok' : 'falta'} role={tostada.ok ? 'status' : 'alert'}>
-          {tostada.texto}<button onClick={() => setTostada(null)} aria-label="Cerrar aviso">×</button>
-        </div>
-      )}
+      {tostada && <Tostada tostada={tostada} cerrar={() => setTostada(null)} />}
     </div>
     </MarcoCrm>
   )
 }
 
-/** CRM09 · Los totales de la vista abierta: lo abierto, lo vencido, lo de hoy y los mensajes sin leer. */
-function Totales({ tareas }: { tareas: TareaFila[] }) {
-  const abiertas = tareas.filter((t) => estaAbierta(t.estado))
-  const vencidas = abiertas.filter((t) => plazo(t) === 'vencidas').length
-  const hoy = abiertas.filter((t) => plazo(t) === 'hoy').length
-  const sinLeer = tareas.reduce((s, t) => s + t.sin_leer, 0)
+function Tostada({ tostada, cerrar }: { tostada: { ok: boolean; texto: string; deshacer?: () => void }; cerrar: () => void }) {
   return (
-    <section className="crm-totales" aria-label="Resumen de la vista">
-      <Total icono={ListTodo} color="azul" etiqueta="Abiertas" cifra={abiertas.length} sub={`${abiertas.filter((t) => t.bloqueada).length} bloqueadas`} />
-      <Total icono={AlarmClock} color={vencidas ? 'rosa' : 'gris'} etiqueta="Vencidas" cifra={vencidas} sub={vencidas ? 'Empieza por estas' : 'Nada vencido'} />
-      <Total icono={Sun} color="ambar" etiqueta="Para hoy" cifra={hoy} sub={`${abiertas.filter((t) => plazo(t) === 'semana').length} más esta semana`} />
-      <Total icono={MessageSquare} color="violeta" etiqueta="Mensajes sin leer" cifra={sinLeer} sub="En los chats de las tareas" />
-    </section>
+    <div className="tar-tostada" data-tono={tostada.ok ? 'ok' : 'falta'} role={tostada.ok ? 'status' : 'alert'}>
+      {tostada.texto}
+      {tostada.deshacer && <button className="tar-deshacer" onClick={() => { const f = tostada.deshacer; cerrar(); f?.() }}>Deshacer</button>}
+      <button onClick={cerrar} aria-label="Cerrar aviso">×</button>
+    </div>
+  )
+}
+
+/** TAR2 · La lista: filas finas por plazo con prioridad y estado, título, cliente, responsable, avance y plazo. «Ver N más» las enseña todas. */
+function ListaTareas({ tareas, yo, nombreDe, alAbrir, alMarcar, alCoger }: {
+  tareas: TareaFila[]; yo: string | null; nombreDe: (u: string | null) => string
+  alAbrir: (id: string) => void; alMarcar: (t: TareaFila) => void; alCoger: (t: TareaFila) => void
+}) {
+  const [todas, setTodas] = useState<Record<string, boolean>>({})
+  return (
+    <div className="tl" role="table" aria-label="Tareas">
+      <div className="tl-cab" role="row">
+        <span /><span role="columnheader">Tarea</span><span role="columnheader">Cliente</span><span role="columnheader">Responsable</span><span role="columnheader">Avance</span><span role="columnheader">Plazo</span>
+      </div>
+      {agruparLista(tareas).map((g) => {
+        const ver = todas[g.clave] ? g.tareas : g.tareas.slice(0, FILAS_POR_GRUPO)
+        return (
+          <section key={g.clave} className="tl-grupo" data-plazo={g.clave} aria-label={g.nombre}>
+            <h2>{g.nombre} <span>{g.tareas.length}</span></h2>
+            {ver.map((t) => <FilaLista key={t.id} t={t} yo={yo} nombreDe={nombreDe} alAbrir={() => alAbrir(t.id)} alMarcar={() => alMarcar(t)} alCoger={() => alCoger(t)} />)}
+            {g.tareas.length > ver.length && (
+              <button className="tl-mas" onClick={() => setTodas({ ...todas, [g.clave]: true })}>Ver {g.tareas.length - ver.length} más</button>
+            )}
+          </section>
+        )
+      })}
+    </div>
+  )
+}
+
+function FilaLista({ t, yo, nombreDe, alAbrir, alMarcar, alCoger }: {
+  t: TareaFila; yo: string | null; nombreDe: (u: string | null) => string; alAbrir: () => void; alMarcar: () => void; alCoger: () => void
+}) {
+  const abierta = estaAbierta(t.estado)
+  const pr = progreso(t.puntos_hechos, t.puntos_total)
+  const vencida = plazo(t) === 'vencidas'
+  return (
+    <div className="tl-fila" role="row" data-cerrada={!abierta} data-guia={t.puntos_total > 0}>
+      <span className="tl-marcas">
+        <span className="tl-prio" data-nivel={t.prioridad} title={nombrePrioridad(t.prioridad)}><i /><i /><i /></span>
+        <button className="tl-estado" data-estado={t.estado} onClick={alMarcar} title={nombreEstado(t.estado)}
+          aria-label={abierta ? `Marcar «${t.titulo}» como hecha` : `Reabrir «${t.titulo}»`} />
+      </span>
+      <button className="tl-titulo" onClick={alAbrir} role="cell">
+        <span>{t.titulo}</span>
+        {t.puntos_total > 0 && <span className="tl-guia">Guía</span>}
+        {t.bloqueada && <span className="tl-icono" title="Espera a otra tarea"><Lock size={12} /></span>}
+        {t.sin_leer > 0 && <span className="tl-icono" data-nuevo title="Mensajes sin leer"><MessageSquare size={12} />{t.sin_leer}</span>}
+        {t.archivos > 0 && <span className="tl-icono"><Paperclip size={12} />{t.archivos}</span>}
+        {t.prioridad >= 3 && <span className="tl-icono" data-falta><Flag size={12} /></span>}
+      </button>
+      <span role="cell">{t.registro_titulo ? <span className="tl-cliente">{t.registro_titulo}</span> : <span className="tar-gris">—</span>}</span>
+      <span role="cell">
+        {t.responsable_id
+          ? <span className="tar-persona-cara"><CaraDeUsuario userId={t.responsable_id} nombre={nombreDe(t.responsable_id)} tam={22} />{t.responsable_id === yo ? 'Tú' : nombreDe(t.responsable_id)}</span>
+          : abierta ? <button className="tl-coger" onClick={alCoger}>Nadie · <b>Cogerla</b></button> : <span className="tar-gris">Nadie</span>}
+      </span>
+      <span role="cell" className="tl-avance">{pr.texto && <><span className="tl-barra"><span style={{ width: `${pr.porcentaje}%` }} /></span>{pr.texto}</>}</span>
+      <span role="cell" className="tl-plazo" data-vencida={vencida}>{plazoDeLista(t)}</span>
+    </div>
   )
 }
 
@@ -263,6 +345,7 @@ function Vacio({ vista, busca }: { vista: Vista; busca: string }) {
     encargue: 'No has encargado tareas a nadie que sigan abiertas.',
     observo: 'No observas ninguna tarea abierta. Te añaden al mencionarte en un chat.',
     sin_asignar: 'No hay tareas abiertas sin responsable.',
+    cola_bandeja: 'La cola de la bandeja está vacía: todo lo que llegó solo tiene quien lo lleve.',
     todas: 'No hay tareas abiertas en el despacho.',
   }
   return <div className="tar-vacio">{frases[vista] ?? 'Sin tareas.'}</div>
@@ -286,22 +369,6 @@ function Marcas({ t, nombreDe, conResponsable = true }: { t: TareaFila; nombreDe
         <span className="tar-marca tar-marca-cara">{t.responsable_id && <CaraDeUsuario userId={t.responsable_id} nombre={nombreDe(t.responsable_id)} tam={16} />}{nombreDe(t.responsable_id)}</span>
       )}
     </span>
-  )
-}
-
-function FilaTarea({ t, nombreDe, alAbrir, alMarcar }: { t: TareaFila; nombreDe: (u: string | null) => string; alAbrir: () => void; alMarcar: () => void }) {
-  const p = plazo(t)
-  return (
-    <div className="tar-fila" data-cerrada={!estaAbierta(t.estado)}>
-      <button className="tar-circulo" onClick={alMarcar} aria-label={estaAbierta(t.estado) ? `Marcar «${t.titulo}» como hecha` : `Reabrir «${t.titulo}»`}>
-        {estaAbierta(t.estado) ? <Circle size={18} /> : <CheckCircle2 size={18} />}
-      </button>
-      <button className="tar-fila-cuerpo" onClick={alAbrir}>
-        <span className="tar-fila-titulo">{t.titulo}</span>
-        <Marcas t={t} nombreDe={nombreDe} />
-      </button>
-      <span className="tar-fecha" data-plazo={p}>{t.vence_at ? fechaCorta(t.vence_at) : ''}</span>
-    </div>
   )
 }
 

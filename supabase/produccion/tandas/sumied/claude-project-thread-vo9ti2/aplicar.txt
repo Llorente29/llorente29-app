@@ -1,0 +1,14 @@
+# TXT1 · Corregir el texto de una factura emitida y ya enviada, sin rectificativa. Rama claude/project-thread-vo9ti2.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0030  SOLO AÑADE: dos funciones nuevas (conta_venta_se_puede_corregir_texto y conta_venta_corregir_texto). No cambia ni borra nada de
+#         lo que existe (no toca conta_venta_modificar_emitida ni conta_venta_se_puede_modificar). Solo cambia el concepto de las líneas:
+#         importes, IVA, huella y asientos, igual. Nada en el camino del pedido.
+#
+#   0830  CAMBIA (declarado) conta_venta_corregir_texto, la de la 0030 (ya aplicada, solo de este PR; fuera del camino del pedido): casa el PDF
+#         de QBO antes de guardar y para si no encuentra la fila, avisa de ERP10/Diez, y el «quién» sale del servidor. Misma firma.
+#
+# El real lo lanza el hilo; Julio acepta en el entorno «produccion».
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-vo9ti2.sql
+supabase/migrations/20261219T0030_vo9ti2_corregir_texto_factura.sql
+supabase/migrations/20261219T0830_vo9ti2_corregir_texto_estricto.sql

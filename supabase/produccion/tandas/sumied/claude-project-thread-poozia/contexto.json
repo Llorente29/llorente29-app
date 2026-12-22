@@ -1,0 +1,19 @@
+{
+ "_que": "SEM · traer todos los autónomos de la lista del despacho · cambia el cuerpo de conta_semaforo_desde_lista. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-19T17:00Z",
+ "tanda": {
+  "supabase/migrations/20261219T1800_poozia_sem_traer_autonomos.sql": "c3d69d6dfd6d0f5294bf2ed4669d49bc"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -74,20 +74,36 @@ export const TEXTOS_DE_SERIE: Readonly<Record<Tono, TextoAviso>> = {
 /** FP2g · El urgente de serie cuando la empresa tiene suspensión (el aviso 3 de los modelos). */
 export const FIRME_CON_SUSPENSION: Readonly<TextoAviso> = {
   asunto: 'URGENTE · Aviso de cobro y posible suspensión del servicio',
-  cuerpo: 'Hola, {nombre}:\n\nNos dirigimos a ti con carácter **URGENTE**. Según nuestros registros, mantienes un **saldo pendiente** con {empresa} de **{saldo_total}**, correspondiente a honorarios y servicios con una antigüedad superior a un mes.\n\nTe pedimos que **regularices el importe antes del {fecha_limite}**. De no recibir el pago en esa fecha, nos veremos obligados a **suspender temporalmente la prestación de nuestros servicios** hasta la regularización de la deuda.\n\n{formas}\n\nSi ya lo has pagado o prefieres acordar una forma de pago, llámanos o escríbenos cuanto antes.\n\n{firma}',
+  cuerpo: 'Hola, {nombre}:\n\nNos dirigimos a ti con carácter **URGENTE**. Según nuestros registros, mantienes un **saldo pendiente** con {empresa} de **{saldo_total}**.\n\nTe pedimos que **regularices el importe antes del {fecha_limite}**. De no recibir el pago en esa fecha, nos veremos obligados a **suspender temporalmente la prestación de nuestros servicios** hasta la regularización de la deuda.\n\n{formas}\n\nSi ya lo has pagado o prefieres acordar una forma de pago, llámanos o escríbenos cuanto antes.\n\n{firma}',
 }
 
 /** El texto de serie de un aviso (n = número, o «suspension»). Con suspensión, el firme dice el día. */
 export function textoDeSerie(n: number | typeof CLAVE_SUSPENSION, de: number, conSuspension = false): TextoAviso {
   if (n === CLAVE_SUSPENSION) return TEXTOS_DE_SERIE.suspension
-  const tono = tonoDe(n, de)
+  // CAL3 · Con suspensión, el último aviso normal (el anterior al de suspensión) es el firme y avisa de ella.
+  const tono = tonoDe(n, conSuspension ? Math.max(de - 1, 1) : de)
   return tono === 'firme' && conSuspension ? FIRME_CON_SUSPENSION : TEXTOS_DE_SERIE[tono]
 }
 
-/** El texto de este aviso: el propio de la empresa o, si no lo hay, el de serie. */
-export function textoDelAviso(textos: TextosAviso | null | undefined, n: number | typeof CLAVE_SUSPENSION, de: number, conSuspension = false): TextoAviso {
+/** RS1 · El aviso 1 de serie según el camino del motivo (solo despiste y cuenta; el reclamado lo llama una persona y, si manda
+ *  aviso, es el de siempre). Un texto propio de la empresa para el aviso 1 manda sobre estos. */
+export const TEXTOS_POR_CAMINO: Readonly<Record<'despiste' | 'cuenta', TextoAviso>> = {
+  despiste: {
+    asunto: 'Recibo pendiente de pago · {empresa}',
+    cuerpo: 'Hola, {nombre}:\n\nEl banco nos ha devuelto el recibo de **{mes}**. Es algo que pasa a menudo y casi siempre es un despiste. Según nuestros registros, mantienes un **saldo pendiente** con {empresa} de **{saldo_total}**.\n\nPuedes regularizarlo **antes del {fecha_limite}**.\n\n{formas}\n\nSi te viene mejor pagarlo otro día o de otra forma, llámanos o escríbenos y lo vemos.\n\n{firma}',
+  },
+  cuenta: {
+    asunto: 'Necesitamos tu cuenta nueva · {empresa}',
+    cuerpo: 'Hola, {nombre}:\n\nEl banco nos ha devuelto el recibo de **{mes}** y, por lo que nos indica, **la cuenta que tenemos de ti ya no admite el cargo**. Tu **saldo pendiente** con {empresa} es de **{saldo_total}**.\n\nPara que no vuelva a pasar, **responde a este correo con tu cuenta nueva** (o llámanos) y te mandamos el enlace para firmar la domiciliación. Mientras tanto, puedes regularizar lo pendiente **antes del {fecha_limite}**:\n\n{formas}\n\n{firma}',
+  },
+}
+
+/** El texto de este aviso: el propio de la empresa o, si no lo hay, el de serie (RS1: el del camino, en el aviso 1). */
+export function textoDelAviso(textos: TextosAviso | null | undefined, n: number | typeof CLAVE_SUSPENSION, de: number, conSuspension = false, camino: string | null = null): TextoAviso {
   const t = textos?.[String(n)]
-  return t && t.asunto.trim() && t.cuerpo.trim() ? t : textoDeSerie(n, de, conSuspension)
+  if (t && t.asunto.trim() && t.cuerpo.trim()) return t
+  if (n === 1 && (camino === 'despiste' || camino === 'cuenta')) return TEXTOS_POR_CAMINO[camino]
+  return textoDeSerie(n, de, conSuspension)
 }
 
 const RE_HUECO = /\{([^{}]*)\}/g

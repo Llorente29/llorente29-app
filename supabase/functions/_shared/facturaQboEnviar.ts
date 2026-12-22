@@ -17,7 +17,7 @@
 //   5. El resultado, en el registro del envío (conta_envio_factura_resultado, con la clave de servicio). Si Gmail pone un
 //      límite, se dice y quien llama para (se sigue después); si Google ya no acepta el permiso, «volver a conectar».
 
-import { CID_LOGO_FIRMA, correoFacturaQbo, dominiosVerificados, nombreAdjunto, remitenteEnvio, type FirmaCorreo } from './facturaQboCorreo.ts'
+import { CID_LOGO_FIRMA, correoFacturaQbo, type DatosTexto, dominiosVerificados, nombreAdjunto, remitenteEnvio, type FirmaCorreo } from './facturaQboCorreo.ts'
 import { correoValido } from './facturaVentaCorreo.ts'
 import { nombreVisible, type TipoFallo } from './gmail/gmail.ts'
 
@@ -62,6 +62,9 @@ export interface Piezas {
   gmail: (empresa: string, c: CorreoPorGmail, envio: string) => Promise<{ ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string }>
   /** La firma de la empresa (con los bytes de su logo); null: sin firma. Opcional: sin ella, el correo sale como siempre. */
   firma?: (companyId: string) => Promise<{ firma: FirmaCorreo; logo: { tipo: string; bytes: Uint8Array } | null } | null>
+  /** CB4 · Lo que el correo cuenta de la factura: quién factura, los servicios y cómo se cobró. Opcional y tolerante: si falla o
+   *  no hay dato, el correo sale igual y sin esos párrafos (nunca frena un envío). */
+  detalle?: (envio: string, companyId: string) => Promise<{ emisor?: string | null; servicios?: string | null; cobro?: string | null; mesDeCuota?: string | null; trato?: 'tu' | 'vosotros' | null } | null>
   buzonDePruebas: string | null
   dominiosVerificados: string | null
 }
@@ -100,6 +103,17 @@ export async function enviarFacturaQbo(p: Piezas, factura: string, reenvio: bool
   }
 }
 
+/** CB4 · Los datos del texto del correo: los de siempre y, si la pieza los da, emisor, marca, servicios y cobro. */
+async function datosDelTexto(p: Piezas, e: Empezado): Promise<DatosTexto> {
+  const base: DatosTexto = { cliente: e.cliente || 'cliente', numero: e.numero, mes: e.mes, empresa: e.empresa, marca: nombreVisible(e.gmail_nombre) ?? e.empresa }
+  // Si el detalle no se puede leer, no se sabe si es una cuota: no se le dice ningún mes de servicios.
+  if (p.detalle) base.mesDeCuota = null
+  try {
+    const d = p.detalle ? await p.detalle(e.envio, e.company_id) : null
+    return d ? { ...base, emisor: d.emisor ?? null, servicios: d.servicios ?? null, cobro: d.cobro ?? null, mesDeCuota: d.mesDeCuota ?? null, trato: d.trato ?? null } : base
+  } catch { return base }
+}
+
 async function seguir(p: Piezas, e: Empezado): Promise<Resultado> {
   const via = e.via === 'gmail' ? 'gmail' : 'resend'
   const fallo = async (texto: string, rem: string | null = null, asunto: string | null = null, extra: Partial<Resultado> = {}): Promise<Resultado> => {
@@ -123,7 +137,7 @@ async function seguir(p: Piezas, e: Empezado): Promise<Resultado> {
   const rem = remitenteEnvio(e.empresa, e.remitente, e.responder_a || e.empresa_correo, dominiosVerificados(p.dominiosVerificados))
   if (!rem.ok) return fallo(rem.porque)
   const fi = p.firma ? await p.firma(e.company_id) : null
-  const c = correoFacturaQbo({ asunto: e.asunto, cuerpo: e.cuerpo }, { cliente: e.cliente || 'cliente', numero: e.numero, mes: e.mes, empresa: e.empresa }, fi?.firma ?? null, null)
+  const c = correoFacturaQbo({ asunto: e.asunto, cuerpo: e.cuerpo }, await datosDelTexto(p, e), fi?.firma ?? null, null)
 
   // 4 · El PDF guardado al emitir, tal cual, y el proveedor.
   const pdf = await p.bajarPdf(e.pdf_path)
@@ -150,7 +164,7 @@ async function porGmail(p: Piezas, e: Empezado, para: string, demo: boolean,
   const responderA = correoValido(e.responder_a) ?? desde
   // La firma de la empresa (si la tiene activa): con su logo incrustado; si el logo no se puede leer, sale sin él.
   const fi = p.firma ? await p.firma(e.company_id) : null
-  const c = correoFacturaQbo({ asunto: e.asunto, cuerpo: e.cuerpo }, { cliente: e.cliente || 'cliente', numero: e.numero, mes: e.mes, empresa: e.empresa },
+  const c = correoFacturaQbo({ asunto: e.asunto, cuerpo: e.cuerpo }, await datosDelTexto(p, e),
     fi?.firma ?? null, fi?.logo ? `cid:${CID_LOGO_FIRMA}` : null)
   const pdf = await p.bajarPdf(e.pdf_path)
   if (!pdf || pdf.length === 0) return fallo(`No se ha enviado la ${e.numero}: no se ha podido leer su PDF guardado.`, desde, c.asunto)

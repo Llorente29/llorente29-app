@@ -1,0 +1,8 @@
+# ALT2 · El alta de un autónomo con solo su código de ERP10: la función SQL que escribe (conta_alta_erp10_codigo).
+# Rama claude-project-thread-euk90a. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0100  AÑADE una función (solo service_role). No cambia ninguna tabla ni fila; nadie la llama hasta ALT3. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto, 16/12); Julio da la última aceptación en «produccion».
+cuenta: scripts/conta/produccion/cuentas/alt2-alta-erp10-codigo.sql
+supabase/migrations/20261219T0100_euk90a_alt2_alta_erp10_codigo.sql

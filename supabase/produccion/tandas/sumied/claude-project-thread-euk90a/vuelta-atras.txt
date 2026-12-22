@@ -1,0 +1,3 @@
+# ALT2 · la vuelta atrás: fuera la función añadida (nada más se tocó).
+cuenta: scripts/conta/produccion/cuentas/alt2-alta-erp10-codigo.sql
+supabase/vuelta-atras/20261219T0100_euk90a_alt2_alta_erp10_codigo.down.sql

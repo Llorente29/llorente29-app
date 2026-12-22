@@ -36,16 +36,18 @@ import { AlertTriangle, Ban, History, Landmark, CheckCircle2, CircleCheck, Circl
 import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
+import { FRASE_DE_CAMINO } from '../../../../../supabase/functions/_shared/cobros/camino.ts'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { diaYHora } from '@/lib/fechas'
 import { excelTabla } from '@/modules/conta/libros/exportar'
 import { useVentanaDeTrabajo } from '@/modules/conta/nucleo/ventanas/contexto'
 import { cobradoEnOtraEmpresa, cobradoPorOtraVia, darIncobrable, enviarAviso, leerExtrasDeCarta, leerEnvios, leerMovimientos, type Envio, leerRecibos, pararRecobro, type ResultadoAviso } from './datos'
-import { leerFormasPago } from '@/modules/conta/services/cobrosService'
+import { leerCaminoMotivo, leerFormasPago } from '@/modules/conta/services/cobrosService'
 import { formasDelAviso, viasDelAviso } from '@/modules/conta/lib/formasPago'
 import { desgloseDeLaBase, desgloseEnTexto, SIN_EXTRAS, type ExtrasDesglose } from '../../../../../supabase/functions/_shared/cobros/desgloseCarta.ts'
 import { TablaSituacion } from './TablaSituacion'
 import { colorDe, PLANTILLA_VACIA } from '../../../../../supabase/functions/_shared/cobros/plantillaAviso.ts'
+import { FILTROS_RECOBRO_VACIOS, hayFiltroRecobro, filtrarRecobro, losMarcados, marcarGrupo, esReclamado, noSeMarca, resumenMarca, totalMarcado, type FiltrosRecobro } from './seleccionRecobro'
 import { cabeceraVista, chipReclamar, conceptoPago, cualAviso, desgloseNoCuadra, mensajeReclamar, pieReclamar, clasificarHoy, preguntaDeHoy, puedeReclamar, resultadoEnviar, totalAPagar, viasDeFormas, vistaDelAviso, type Canal, type PreparadoHoy } from './reclamar'
 import { buscarMovimientos, deLaPropuesta, fraseCobrado, loQueHaraOtraVia, loQuePaga, porQueCasa, puedeOtraVia, type Movimiento } from './otraVia'
 import {
@@ -125,6 +127,9 @@ export default function RecibosCobrosPage() {
   const leerFormas = useMemo(() => (empresa ? () => leerFormasPago(empresa) : null), [empresa])
   const { datos: formas } = useLeer(leerFormas, `formas:${empresa}`)
   const vias = formas ? viasDelAviso(formas) : undefined
+  // RS1 · Con el camino según el motivo encendido, el recibo que lo reclamó el cliente lleva la marca «riesgo de baja».
+  const leerCamino = useMemo(() => (empresa ? () => leerCaminoMotivo(empresa) : null), [empresa])
+  const { datos: caminoEncendido } = useLeer(leerCamino, `camino:${empresa}`)
 
   // FP2e · Sin correo en la ficha, el de GoCardless o el de Bitrix24 (Julio, 14/12); la pantalla dice de dónde sale.
   const filas = useMemo(() => (datos ? construirFilas(datos.recibos, datos.impagados, datos.despacho, datos.sinFichaAntes).map((f) => {
@@ -134,7 +139,11 @@ export default function RecibosCobrosPage() {
   const cif = useMemo(() => calcularCifras(filas), [filas])
   // E9d · En el mes de hoy, «Devuelto: te deben» tiene que ser «Te deben hoy» del informe; si no, se dice.
   const noCuadra = useMemo(() => (datos ? teDebenNoCuadra(cif, datos.impagados, datos.recibos.mes) : null), [cif, datos])
-  const lista = useMemo(() => filtrar(filas, filtros), [filas, filtros])
+  // SEL3 · Los filtros del recobro (camino, aviso, deuda, antigüedad, promesa) y la marca de «Hoy toca».
+  const [filtrosR, setFiltrosR] = useState<FiltrosRecobro>(FILTROS_RECOBRO_VACIOS)
+  const ponerR = <K extends keyof FiltrosRecobro>(k: K, v: FiltrosRecobro[K]) => setFiltrosR((f) => ({ ...f, [k]: v }))
+  const [desmarcados, setDesmarcados] = useState<ReadonlySet<string>>(new Set())
+  const lista = useMemo(() => (filtros.soloDevueltos ? filtrarRecobro(filtrar(filas, filtros), filtrosR, hoy) : filtrar(filas, filtros)), [filas, filtros, filtrosR, hoy])
   const [elegida, setElegida] = useState<string | null>(null)
   // Elige la fila pedida una sola vez, cuando ya hay datos; si no está en la lista, se avisa abajo (no se esconde nada).
   const [pedidoNoEsta, setPedidoNoEsta] = useState<string | null>(null)
@@ -290,7 +299,10 @@ export default function RecibosCobrosPage() {
 
   // FP2e · «Hoy toca»: lo que el calendario prepara hoy (solo en el mes de hoy). Sale solo con «Revisar y enviar».
   const hoyToca = useMemo(() => (datos && mes === datos.impagados.hoy.slice(0, 7) ? clasificarHoy(filas, new Set(datos.suspendidos ?? [])) : { listos: [], sinCorreo: [] }), [datos, filas, mes])
-  const preparados = hoyToca.listos
+  const preparados = useMemo(() => hoyToca.listos.filter((p) => !esReclamado(p.f, !!caminoEncendido)), [hoyToca, caminoEncendido])
+  const clavesPreparadas = useMemo(() => new Set(preparados.map((p) => p.f.clave)), [preparados])
+  // Lo que sale hoy: lo preparado menos lo desmarcado (el desmarcado vuelve mañana; el calendario no se reinicia).
+  const aEnviar = useMemo(() => losMarcados(preparados, desmarcados), [preparados, desmarcados])
   // Regla 7: los que hoy tocan y no tienen correo no se esconden: se dicen, para que alguien lo ponga en su ficha.
   const sinCorreoHoy = hoyToca.sinCorreo
   const textoHoyToca = [
@@ -309,7 +321,7 @@ export default function RecibosCobrosPage() {
   const [hoyDlg, setHoyDlg] = useState<{ resultados: { p: PreparadoHoy; r: ResultadoAviso }[]; enviando: boolean } | null>(null)
   const mandarHoy = async (prueba: boolean) => {
     if (!hoyDlg || hoyDlg.enviando) return
-    const lista = prueba ? preparados.slice(0, 1) : preparados
+    const lista = prueba ? aEnviar.slice(0, 1) : aEnviar
     setHoyDlg({ resultados: [], enviando: true })
     const hechos: { p: PreparadoHoy; r: ResultadoAviso }[] = []
     for (const p of lista) {
@@ -514,6 +526,31 @@ export default function RecibosCobrosPage() {
           <Interruptor on={filtros.soloDevueltos} cambiar={(v) => poner('soloDevueltos', v)}>Solo devueltos</Interruptor>
           <Interruptor on={filtros.deMesesAnteriores} cambiar={(v) => poner('deMesesAnteriores', v)}>De meses anteriores</Interruptor>
         </fieldset>
+        {solo && (
+          <fieldset data-filtros-recobro="">
+            <legend>Recobro</legend>
+            <div className="in w120"><select aria-label="Camino" value={filtrosR.camino} onChange={(e) => ponerR('camino', e.target.value as FiltrosRecobro['camino'])}>
+              <option value="">Todos los caminos</option><option value="despiste">Despiste</option><option value="cuenta">Cuenta que no vale</option><option value="reclamado">Reclamado</option>
+            </select></div>
+            <div className="in w90"><select aria-label="Aviso" value={filtrosR.aviso} onChange={(e) => ponerR('aviso', e.target.value)}>
+              <option value="">Todo aviso</option><option value="1">Aviso 1</option><option value="2">Aviso 2</option><option value="3">Aviso 3</option><option value="0">Suspensión</option>
+            </select></div>
+            <span className="l">Deuda</span><div className="in w90"><input className="mono" inputMode="decimal" placeholder="desde €" aria-label="Deuda desde" value={filtrosR.deudaDesde} onChange={(e) => ponerR('deudaDesde', e.target.value)} /></div>
+            <div className="in w90"><input className="mono" inputMode="decimal" placeholder="hasta €" aria-label="Deuda hasta" value={filtrosR.deudaHasta} onChange={(e) => ponerR('deudaHasta', e.target.value)} /></div>
+            <span className="l">Días</span><div className="in w90"><input className="mono" inputMode="numeric" placeholder="desde" aria-label="Antigüedad desde (días)" value={filtrosR.diasDesde} onChange={(e) => ponerR('diasDesde', e.target.value)} /></div>
+            <div className="in w120"><select aria-label="Promesa" value={filtrosR.promesa} onChange={(e) => ponerR('promesa', e.target.value as FiltrosRecobro['promesa'])}>
+              <option value="">Con o sin promesa</option><option value="con">Con promesa</option><option value="sin">Sin promesa</option>
+            </select></div>
+            {hayFiltroRecobro(filtrosR) && <button type="button" className="btn" onClick={() => setFiltrosR(FILTROS_RECOBRO_VACIOS)}>Quitar filtros</button>}
+          </fieldset>
+        )}
+        {solo && preparados.length > 0 && (
+          <div className="marcas" role="group" aria-label="Lo que sale hoy" data-marca-total={totalMarcado(aEnviar)}>
+            <b>Sale hoy: {resumenMarca(preparados, desmarcados)}</b>
+            <button type="button" className="btn" onClick={() => setDesmarcados((d) => marcarGrupo(lista.filter((f) => clavesPreparadas.has(f.clave)).map((f) => f.clave), true, d))}>Marcar los que se ven</button>
+            <button type="button" className="btn" onClick={() => setDesmarcados((d) => marcarGrupo(lista.filter((f) => clavesPreparadas.has(f.clave)).map((f) => f.clave), false, d))}>Desmarcar los que se ven</button>
+          </div>
+        )}
       </div>
 
       <div className="rej-wrap" ref={tabla}>
@@ -523,18 +560,27 @@ export default function RecibosCobrosPage() {
             <table className="rl" aria-label={solo ? 'Recibos devueltos' : 'Recibos del mes'}>
               <thead>
                 {solo
-                  ? <tr><th>Recibo</th><th>Cliente</th><th className="r">Debe</th><th>Por qué se devolvió</th><th>Antigüedad</th><th>Dónde va</th><th>Qué pasa después</th></tr>
+                  ? <tr><th aria-label="Sale hoy" /><th>Recibo</th><th>Cliente</th><th className="r">Debe</th><th>Por qué se devolvió</th><th>Antigüedad</th><th>Dónde va</th><th>Qué pasa después</th></tr>
                   : <tr><th>Recibo</th><th>Cliente</th><th>Cómo paga</th><th>Cargo</th><th className="r">Importe</th><th className="r">Cobrado</th><th className="r">Debe</th><th>Estado</th><th>Factura</th></tr>}
               </thead>
               <tbody>
                 {lista.map((f, j) => (
                   <tr key={f.clave} className={`${j === i ? 'sel' : ''}${f.anulado ? ' anul' : ''}`} aria-selected={j === i} onClick={() => setElegida(f.clave)} data-recibo={f.numero}>
+                    {solo && (() => {
+                      const porque = noSeMarca(f, clavesPreparadas, !!caminoEncendido)
+                      return (
+                        <td onClick={(e) => e.stopPropagation()}>
+                          <input type="checkbox" aria-label={`Sale hoy: ${f.nombre}`} data-marca={f.numero} checked={!porque && !desmarcados.has(f.clave)} disabled={!!porque}
+                            title={porque ?? 'Marcado: sale hoy. Desmarcado: no sale hoy y vuelve mañana'} onChange={(e) => setDesmarcados((d) => marcarGrupo([f.clave], e.target.checked, d))} />
+                        </td>
+                      )
+                    })()}
                     <td className="mono">{f.numero}</td>
                     <Cliente f={f} />
                     {solo ? (
                       <>
                         <td className="r mono deb">{importe(f.debeCent)}</td>
-                        <td className="mot" title={f.motivo ?? undefined}>{f.motivo}</td>
+                        <td className="mot" title={f.motivo ?? undefined}>{f.motivo}{caminoEncendido && f.camino === 'reclamado' && <small className="riesgo" data-camino="reclamado" title={FRASE_DE_CAMINO.reclamado}> · riesgo de baja</small>}{caminoEncendido && f.camino === 'cuenta' && <small data-camino="cuenta" title={FRASE_DE_CAMINO.cuenta}> · cuenta nueva</small>}</td>
                         <td className="ant">{f.antiguedad.texto}{f.antiguedad.extra && <small>{f.antiguedad.extra}</small>}</td>
                         <td>{f.dondeVa && <span className={`fase ${f.fase ?? ''}`}>{f.dondeVa}</span>}</td>
                         <td className="sig" title={f.quePasa ?? undefined}>{f.quePasa}</td>
@@ -552,7 +598,7 @@ export default function RecibosCobrosPage() {
                     )}
                   </tr>
                 ))}
-                {!lista.length && <tr className="mas"><td colSpan={solo ? 7 : 9}>{filas.length ? 'Ningún recibo encaja con los filtros.' : `No hay recibos de ${mesEnPalabras(mes).toLowerCase()}.`}</td></tr>}
+                {!lista.length && <tr className="mas"><td colSpan={solo ? 8 : 9}>{filas.length ? 'Ningún recibo encaja con los filtros.' : `No hay recibos de ${mesEnPalabras(mes).toLowerCase()}.`}</td></tr>}
               </tbody>
             </table>
           )}
@@ -784,12 +830,13 @@ export default function RecibosCobrosPage() {
             <header>
               <Send aria-hidden="true" />
               <h2>Los avisos de hoy</h2>
-              <span className="nchip">{preparados.length === 1 ? '1 preparado' : `${preparados.length} preparados`}</span>
+              <span className="nchip">{aEnviar.length === 1 ? '1 marcado' : `${aEnviar.length} marcados`}{aEnviar.length < preparados.length ? ` de ${preparados.length}` : ''}</span>
             </header>
             <div className="dlg-c">
-              <p>{preguntaDeHoy(preparados)}</p>
+              <p>{preguntaDeHoy(aEnviar)}</p>
+              {aEnviar.length < preparados.length && <p className="nota2" data-desmarcados={preparados.length - aEnviar.length}><Info aria-hidden="true" />{preparados.length - aEnviar.length === 1 ? '1 aviso desmarcado: no sale hoy' : `${preparados.length - aEnviar.length} avisos desmarcados: no salen hoy`} y vuelve{preparados.length - aEnviar.length === 1 ? '' : 'n'} mañana, con su calendario como estaba.</p>}
               <ul className="hara">
-                {preparados.map((p) => {
+                {aEnviar.map((p) => {
                   const r = hoyDlg.resultados.find((h) => h.p.f.clave === p.f.clave)?.r
                   return (
                     <li key={p.f.clave} data-preparado={p.f.numero}>
@@ -806,10 +853,10 @@ export default function RecibosCobrosPage() {
             <footer>
               <span className="izq"><Info aria-hidden="true" />Salen uno a uno por el correo de la empresa; cada uno queda apuntado en su recibo.</span>
               <button type="button" className="btn" onClick={() => setHoyDlg(null)} disabled={hoyDlg.enviando}>{hoyDlg.resultados.length ? 'Cerrar' : 'Cancelar'}</button>
-              <button type="button" className="btn" onClick={() => void mandarHoy(true)} disabled={hoyDlg.enviando || !preparados.length}
+              <button type="button" className="btn" onClick={() => void mandarHoy(true)} disabled={hoyDlg.enviando || !aEnviar.length}
                 title="Te manda el primero solo a ti (al correo de tu usuario). Al cliente no le llega nada.">Mandarme una prueba</button>
-              <button type="button" className="prim" onClick={() => void mandarHoy(false)} disabled={hoyDlg.enviando || !reclamarSolo || !preparados.length || hoyDlg.resultados.length > 0}>
-                {hoyDlg.enviando ? 'Enviando…' : preparados.length === 1 ? 'Enviar el aviso' : `Enviar los ${preparados.length}`}
+              <button type="button" className="prim" onClick={() => void mandarHoy(false)} disabled={hoyDlg.enviando || !reclamarSolo || !aEnviar.length || hoyDlg.resultados.length > 0}>
+                {hoyDlg.enviando ? 'Enviando…' : aEnviar.length === 1 ? 'Enviar el aviso' : `Enviar los ${aEnviar.length} (${euros(totalMarcado(aEnviar))})`}
               </button>
             </footer>
           </div>

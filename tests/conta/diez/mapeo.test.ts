@@ -41,8 +41,15 @@ describe('convertirAsiento', () => {
     expect([a.debe, a.haber]).toEqual([30, 30])
   })
 
-  it('descuadrado por un céntimo: no se trae, y dice cuánto', async () => {
-    expect(await motivo(base({ Detalles: [{ Cuenta: '62900000', Debe: 10.01 }, { Cuenta: '57000000', Haber: 10 }] }))).toBe('descuadrado: debe 10.01 y haber 10.00')
+  it('descuadrado por un céntimo (redondeo de ERP10): entra tal cual, sin tocar importes', async () => {
+    const a = await ok(base({ Detalles: [{ Cuenta: '62900000', Debe: 10.01 }, { Cuenta: '57000000', Haber: 10 }] }))
+    expect([a.debe, a.haber]).toEqual([1001, 1000])
+  })
+
+  it('descuadrado por 0,10 € entra; por 0,11 € no se trae, y dice cuánto', async () => {
+    const a = await ok(base({ Detalles: [{ Cuenta: '62900000', Debe: 10.1 }, { Cuenta: '57000000', Haber: 10 }] }))
+    expect([a.debe, a.haber]).toEqual([1010, 1000])
+    expect(await motivo(base({ Detalles: [{ Cuenta: '62900000', Debe: 10.11 }, { Cuenta: '57000000', Haber: 10 }] }))).toBe('descuadrado: debe 10.11 y haber 10.00')
   })
 
   it('lo que Folvy no admite se trae sin cambiar ningún saldo, y se cuenta', async () => {

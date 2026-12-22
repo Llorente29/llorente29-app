@@ -1,0 +1,8 @@
+# M131d2 · Autónomos · El 131 presentado fuera y su cuadre con ERP10. Rama claude/project-thread-tkstjl.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2100  SOLO AÑADE: dos funciones nuevas, conta_modelo_traer_erp10_131 y conta_modelo_131_cuadre. No cambia ninguna función ni dato que exista.
+#         Nada en el camino del pedido. Se puede pasar dos veces.
+#
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-tkstjl.sql
+supabase/migrations/20261219T2100_m131d2_presentado_fuera.sql

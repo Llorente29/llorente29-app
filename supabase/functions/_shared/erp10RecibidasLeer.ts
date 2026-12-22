@@ -9,7 +9,7 @@
 // entonces el de la última recibida de ERP10 del mismo N.I.F. (5 o 7) y, sin ninguna, por el país (UE → 5; si no, 7). Lo demás, 1.
 
 import { todas, txt, type Fila } from './erp10LibroLeer.ts'
-import type { RecibidaLibro, TipoRecibida } from './erp10RecibidaApi.ts'
+import { tipoRetencionErp10, type RecibidaLibro, type TipoRecibida } from './erp10RecibidaApi.ts'
 
 export type RecibidaPorSalir = RecibidaLibro & { actividadErp10: number | null; pdfRuta: string | null }
 export type RecibidaNoSale = { id: string; numero: string; porque: string }
@@ -95,6 +95,9 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
     const numero = String(f.invoice_number ?? '').trim()
     const ls = lineas.filter((l) => String(l.grupo_id) === String(g.id))
     if (new Set(ls.map((l) => String(l.grupo))).size > 1) { noSalen.push({ id: String(f.id), numero, porque: 'Está repartida en varios grupos de gasto: aún no sale por la API.' }); continue }
+    // RET2b · Una retención que ERP10 aún no tiene medida (alquiler 19 %, 7 %…) se aparta aquí con su motivo: no frena a las demás.
+    const retPct = c(f.withholding_amount) ? Math.round((c(f.withholding_amount) / (c(f.withholding_base ?? f.tax_base_total) || 1)) * 10000) / 100 : 0
+    if (c(f.withholding_amount) && tipoRetencionErp10(retPct) == null) { noSalen.push({ id: String(f.id), numero, porque: `Lleva una retención del ${retPct} % que aún no está medida en ERP10: sale con el Excel, no por la API.` }); continue }
     const signo = f.doc_kind === 'credit_note' ? -1 : 1
     const ts = tramos.filter((t) => String(t.supplier_invoice_id) === String(f.id))
     const p = prov.get(String(f.supplier_id))

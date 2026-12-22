@@ -1,0 +1,60 @@
+name: Recuento de tareas de Bitrix24 (solo lectura)
+
+# QUÉ HACE (BTAR, 21/12)
+# Antes de traer las tareas de Bitrix24 como tareas propias de Sumied (Julio, 21/12), las cuenta con la función
+# conta-bitrix-leer (acción «recuento_tareas»): cuántas hay por estado y por año, cuántas con cliente, archivos,
+# comentarios, pasos y subtareas, y si la dirección del webhook tiene los permisos que hacen falta (task, im, disk).
+#
+# SOLO LEE de Bitrix24 y NO ESCRIBE nada, ni en Sumied ni en Bitrix24. La clave del webhook la saca la función de Vault
+# por dentro y no la devuelve.
+#
+# CUÁNDO: después de fusionar el PR que la trae y de que deploy-edge-functions haya desplegado conta-bitrix-leer.
+#
+# QUÉ SALE AQUÍ: solo números. El repositorio es público y este resumen también: ni títulos, ni textos, ni nombres.
+
+on:
+  workflow_dispatch:
+    inputs:
+      cuenta:
+        description: 'Cuenta (account_id). Por defecto, Asesoría QBO.'
+        required: true
+        default: 'f4e8032d-510a-4e57-914c-4b67732d8655'
+
+concurrency:
+  group: recuento-tareas-bitrix-conta
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  contar:
+    # El secreto vive en el entorno «despliegue», que solo admite ejecuciones de main (W12b).
+    environment: despliegue
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Contar por tramos (solo lee de Bitrix24; no escribe nada)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          CUENTA: ${{ inputs.cuenta }}
+        run: |
+          set -euo pipefail
+          REF=$(grep -E '^\s*project_id\s*=' supabase/config.toml | head -1 | sed -E 's/.*=\s*"?([a-z0-9]+)"?.*/\1/')
+          [ -n "$REF" ] || { echo "::error::No se pudo leer project_id de supabase/config.toml."; exit 1; }
+          # La clave de servicio, como en recuento-bitrix-conta: la nueva (sb_secret_…, «default») y, si no la hay, la antigua.
+          curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" > /tmp/claves.json
+          KEY=$(jq -r '[.[] | select(.type == "secret" and (.api_key // "" | startswith("sb_secret_")))] | (map(select(.name == "default")) + .) | .[0].api_key // empty' /tmp/claves.json)
+          [ -n "$KEY" ] || KEY=$(jq -r '[.[] | select(.name == "service_role")] | .[0].api_key // empty' /tmp/claves.json)
+          rm -f /tmp/claves.json
+          [ -n "$KEY" ] || { echo "::error::No se pudo obtener la clave de servicio."; exit 1; }
+          echo "::add-mask::$KEY"
+          export REF KEY
+          FALLO=0
+          node scripts/conta/crm/recuento-tareas.mjs > /tmp/numeros.txt 2>/dev/null || FALLO=1
+          echo "## Tareas de Bitrix24 (solo números, solo lectura)" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/numeros.txt | node scripts/conta/salida-segura.mjs >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/numeros.txt | node scripts/conta/salida-segura.mjs
+          [ "$FALLO" = "0" ] || { echo "::error::El recuento no ha acabado: permiso_task 0 es que falta el permiso de tareas en el webhook; error_http, que la función ha fallado (su causa, en los registros de la función)."; exit 1; }

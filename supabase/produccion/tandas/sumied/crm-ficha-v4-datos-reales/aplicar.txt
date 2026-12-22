@@ -1,0 +1,16 @@
+# Ficha v4 con datos reales (V4) · El NIF se casa con DiezREC en la base. Rama crm/ficha-v4-datos-reales.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2330  AÑADE conta_nif_normal(text) y dos funciones de solo lectura (security invoker) que casan el NIF con
+#         conta_cegid_factura y conta_cegid_cliente. No toca filas ni tablas. Nada en el camino del pedido.
+#   0745  AÑADE dos índices de expresión (account_id, conta_nif_normal(nif)) en conta_cegid_factura y conta_cegid_cliente
+#         (create index if not exists). No toca filas. Medido en local: casar un NIF, 402 ms → 1 ms (LEEME de la medición).
+#   0750  CAMBIA en caliente, con la misma firma y su respaldo, _conta_crm_ficha_avisos_calc: el aviso «Trámite parado» de
+#         FD9 cuenta los días desde MOVED_TIME de Bitrix24 (si no, paso_desde), como Hoy y la ficha (regla 30). Solo lee; la
+#         huella no cambia (los descartes siguen valiendo). Prueba: supabase/staging/sql/20261220_crmf4_fd9_movido_prueba.sql.
+#
+# Nada en el camino del pedido. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-ficha-v4-datos-reales.sql
+supabase/migrations/20261219T2330_crmf4_nif_cegid.sql
+supabase/migrations/20261220T0745_crmf4_nif_indices.sql
+supabase/migrations/20261220T0750_crmf4_fd9_movido.sql

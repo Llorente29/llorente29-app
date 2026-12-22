@@ -1,0 +1,4 @@
+# TXT1: la vuelta atrás quita las dos funciones nuevas. Los conceptos ya corregidos se quedan como están (el historial de cada factura guarda el antes).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-vo9ti2.sql
+supabase/vuelta-atras/20261219T0830_vo9ti2_corregir_texto_estricto.down.sql
+supabase/vuelta-atras/20261219T0030_vo9ti2_corregir_texto_factura.down.sql

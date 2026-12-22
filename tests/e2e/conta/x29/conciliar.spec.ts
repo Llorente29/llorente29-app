@@ -119,7 +119,8 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     }
     await abrir(page)
 
-    // Lo pendiente: «Contabilizados: No».
+    // Lo pendiente: «Contabilizados: No». K2 (Julio, 21/12): la lista ya abre así.
+    await expect(pantalla(page).locator('#cn-f-contabilizados').getByRole('button', { name: 'No', exact: true }), 'K2 · abre en lo pendiente').toHaveAttribute('aria-pressed', 'true')
     await pantalla(page).locator('#cn-f-contabilizados').getByRole('button', { name: 'No', exact: true }).click()
     const fila = (id: string) => pantalla(page).locator(`tr[data-movimiento="${id}"]`)
     for (const id of ids) await expect(fila(id), 'cada movimiento, una fila, en ámbar (propuesto)').toHaveAttribute('data-color', 'ambar', { timeout: 30_000 })

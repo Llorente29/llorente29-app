@@ -9,7 +9,9 @@
 //   · Sin casar, en bloque: cada fila con su casilla y su acción, con lo que propone Sumied ya puesto (★); la barra fija de
 //     abajo con «N marcados · importe», el recuento por acción y «Procesar N marcados…» (el único botón azul), que abre el
 //     resumen antes de confirmar; después, el resultado con Deshacer. El panel de la derecha, para ver o corregir una línea
-//     y «Hacer siempre así» (una regla que SOLO propone).
+//     y «Crear regla» (una regla que SOLO propone; antes «Hacer siempre así»).
+// C4 (Julio, 21/12) · Las mismas palabras que Conciliar: «Pendientes» (antes «Sin casar»), «No contabilizar» (antes
+//     «Apartar») y «Crear regla». Solo los textos: lo que se procesa no cambia.
 //   · Al abrir, la pasada (lo seguro y las reglas: conta_banco_est_pasada). Cada botón confirma con lo hecho (regla 8) y
 //     ninguna pestaña esconde filas (regla 7).
 //   · BAN2 (13/12): las remesas de GoCardless se casan solas con su payout (la fila, en lo ya casado, con su porqué y los
@@ -19,7 +21,7 @@
 //     no cuadra se dice con las dos cifras); una aprobada suelta antes de llegar la factura sale arriba en «Por aprobar» como
 //     «Cuenta dos veces», con «Quitarla del libro» y su Deshacer.
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { CheckCircle2, Download, FileText, Info } from 'lucide-react'
 import { CONTA, rutaBancos, rutaConta, rutaFacturarMes } from '@/config/navegacion'
@@ -33,8 +35,8 @@ import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
 import {
-  ACCIONES_ABONO, ACCIONES_CARGO, claveConcepto, claveRegla, contar, correoPedir, pestanaDe, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
-  type Accion, type Marcada, type Movimiento, type Pestana, type Revision, type Sugerencia,
+  ACCIONES_ABONO, ACCIONES_CARGO, agruparIguales, buscarMovimientos, claveConcepto, claveRegla, comoLoElegido, contar, ordenarIguales, sumaDe, correoPedir, pestanaDe, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
+  type Accion, type Iguales, type Marcada, type Movimiento, type Orden, type Pestana, type Revision, type Sugerencia,
 } from './banco'
 import { AprobarPropuesto, BuscarFactura, FichaAprobar, FichaComision, PedirFactura, ResumenProcesar, type Aprobacion } from './PanelesBanco'
 import { conComisiones, dobles, facturaDelMes, mesSinFactura, noCuadra, remesaDe, sinFactura, textoDoble, textoEnFactura, textoRemesa, type Comision } from './remesas'
@@ -51,8 +53,8 @@ type Abierto =
   | null
 
 const PESTANAS: { id: Pestana; nombre: string }[] = [
-  { id: 'sin-casar', nombre: 'Sin casar' }, { id: 'por-aprobar', nombre: 'Por aprobar' }, { id: 'por-regla', nombre: 'Aprobados por regla' },
-  { id: 'a-mano', nombre: 'Aprobados a mano' }, { id: 'apartados', nombre: 'Apartados' }, { id: 'pedidas', nombre: 'Facturas pedidas' }, { id: 'reglas', nombre: 'Reglas' },
+  { id: 'sin-casar', nombre: 'Pendientes' }, { id: 'por-aprobar', nombre: 'Por aprobar' }, { id: 'por-regla', nombre: 'Aprobados por regla' },
+  { id: 'a-mano', nombre: 'Aprobados a mano' }, { id: 'apartados', nombre: 'No contabilizados' }, { id: 'pedidas', nombre: 'Facturas pedidas' }, { id: 'reglas', nombre: 'Reglas' },
 ]
 const imp = (c: number) => `${c < 0 ? '−' : '+'}${eur(Math.abs(c))}`
 const Mono = ({ t }: { t: string }) => <span className="bn-mono" title={t}>{t}</span>
@@ -166,7 +168,7 @@ function Cuerpo(p: PropsCuerpo) {
     const g = r.otroId ? d.otros.get(r.otroId)?.grupo ?? undefined : undefined
     return [{ clave: claveConcepto(m.concepto), accion: r.salida as Accion, fecha: m.fecha, ...(g ? { grupo: g } : {}) }]
   }), [d])
-  const sugerencias = useMemo(() => new Map(sinCasar.map((m) => [m.id, proponer(m, { facturas: d.facturas, hechas })] as const)), [sinCasar, d.facturas, hechas])
+  const sugerencias = useMemo(() => new Map(sinCasar.map((m) => [m.id, proponer(m, { facturas: d.facturas, hechas, despacho: d.despacho })] as const)), [sinCasar, d.facturas, hechas, d.despacho])
 
   const [acciones, setAcciones] = useState<Map<string, Accion>>(new Map())
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
@@ -177,14 +179,63 @@ function Cuerpo(p: PropsCuerpo) {
   const [para, setPara] = useState(d.correo ?? '')
   const [extras, setExtras] = useState<Map<string, { grupo?: string; facturas?: string[]; documento?: 'emitida' | 'recibida'; concepto?: string; tercero?: string; nif?: string; actividad?: string | null; proximos?: number | null }>>(new Map())
 
-  const accionDe = (m: Movimiento): Accion | null => acciones.get(m.id) ?? sugerencias.get(m.id)?.accion ?? null
+  // R2 (21/12) · Lo elegido en esta revisión se propone a los iguales que Sumied no sabía qué eran.
+  const elegidas = useMemo(() => sinCasar.flatMap((m) => {
+    const a = acciones.get(m.id)
+    return a ? [{ id: m.id, concepto: m.concepto, fecha: m.fecha, cargo: m.importe < 0, accion: a, grupo: extras.get(m.id)?.grupo ?? null }] : []
+  }), [sinCasar, acciones, extras])
+  const sugerenciaDe = (m: Movimiento): Sugerencia | null => sugerencias.get(m.id) ?? comoLoElegido(m, elegidas)
+  const accionDe = (m: Movimiento): Accion | null => acciones.get(m.id) ?? sugerenciaDe(m)?.accion ?? null
   const marcadasL: Marcada[] = sinCasar.filter((m) => marcadas.has(m.id) && accionDe(m)).map((m) => ({ mov: m, accion: accionDe(m)! }))
   const importeMarcado = marcadasL.reduce((s, x) => s + Math.abs(x.mov.importe), 0)
   const recuento = new Map<string, number>()
   for (const x of marcadasL) recuento.set(textoCorto(x.accion), (recuento.get(textoCorto(x.accion)) ?? 0) + 1)
-  const sel = sinCasar.find((m) => m.id === elegido) ?? sinCasar[0] ?? null
+  // C2 (Julio, 21/12) · «Cargos sin gasto» y «Abonos sin ingreso» dejan «Sin casar» solo con los suyos.
+  const [signo, setSigno] = useState<'cargo' | 'abono' | null>(null)
+  // Tanda 2 (Julio, 21/12) · R6 buscar; C1 los iguales juntos (encendido por defecto); C3 ordenar por una cabecera.
+  const [buscar, setBuscar] = useState('')
+  const [agrupar, setAgrupar] = useState(true)
+  const [orden, setOrden] = useState<Orden | null>(null)
+  const [abiertos, setAbiertos] = useState<Set<string>>(new Set())
+  const vista = buscarMovimientos(signo ? sinCasar.filter((m) => (signo === 'cargo') === (m.importe < 0)) : sinCasar, buscar)
+  const grupos = (() => { const g = agruparIguales(vista, agrupar); return orden ? ordenarIguales(g, orden) : g })()
+  type FilaVista = { clave: string; g: Iguales; m: Movimiento; dentro: boolean; grupo: boolean }
+  const filasVista: FilaVista[] = grupos.flatMap((g) => g.movs.length === 1 ? [{ clave: g.movs[0].id, g, m: g.movs[0], dentro: false, grupo: false }]
+    : [{ clave: g.clave, g, m: g.movs[0], dentro: false, grupo: true }, ...(abiertos.has(g.clave) ? g.movs.map((m) => ({ clave: m.id, g, m, dentro: true, grupo: false })) : [])])
+  const filaSel = filasVista.find((x) => x.clave === elegido) ?? filasVista[0] ?? null
+  const sel = filaSel?.m ?? null
+  /** A qué movimientos va lo que se decide en la fila elegida: el grupo entero, o ella sola. */
+  const destinoSel: Movimiento[] = filaSel ? (filaSel.grupo ? filaSel.g.movs : [filaSel.m]) : []
+  const ponerEn = (ms: readonly Movimiento[], a: Accion | '') => {
+    setAcciones((mm) => { const n = new Map(mm); for (const m of ms) { if (a) n.set(m.id, a); else n.delete(m.id) } return n })
+    if (a) setMarcadas((ss) => { const n = new Set(ss); for (const m of ms) n.add(m.id); return n })
+  }
+  const marcarEn = (ms: readonly Movimiento[], si: boolean) => setMarcadas((ss) => { const n = new Set(ss); for (const m of ms) { if (si && accionDe(m)) n.add(m.id); else n.delete(m.id) } return n })
+  const ordenarPor = (campo: Orden['campo']) => setOrden((o) => (o?.campo === campo ? (o.sube === (campo !== 'importe') ? { campo, sube: !o.sube } : null) : { campo, sube: campo !== 'importe' }))
+  const flecha = (campo: Orden['campo']) => (orden?.campo === campo ? (orden.sube ? ' ▲' : ' ▼') : '')
+  const ariaOrden = (campo: Orden['campo']) => (orden?.campo === campo ? (orden.sube ? 'ascending' : 'descending') : undefined)
+  // R3 · El teclado en «Sin casar».
+  const irA = (clave: string) => { setElegido(clave); setTimeout(() => document.querySelector<HTMLElement>(`.bn-tabla tr[data-fila="${CSS.escape(clave)}"]`)?.scrollIntoView({ block: 'nearest' }), 0) }
+  const teclas = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return
+    if ((e.target as HTMLElement).closest('input, select, textarea, button, [role="dialog"]')) return
+    if (!filaSel) return
+    const i = filasVista.indexOf(filaSel)
+    const cargo = filaSel.m.importe < 0
+    const k = e.key.toLowerCase()
+    const hacerCon = (a: Accion) => { e.preventDefault(); ponerEn(destinoSel, a) }
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') { e.preventDefault(); const j = Math.max(0, Math.min(filasVista.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1))); if (filasVista[j]) irA(filasVista[j].clave) }
+    else if ((e.key === 'ArrowRight' || e.key === 'ArrowLeft') && filaSel.grupo) { e.preventDefault(); setAbiertos((ss) => { const n = new Set(ss); if (e.key === 'ArrowRight') n.add(filaSel.g.clave); else n.delete(filaSel.g.clave); return n }) }
+    else if (e.key === ' ') { e.preventDefault(); marcarEn(destinoSel, !destinoSel.every((m) => marcadas.has(m.id))) }
+    else if (e.key === 'Enter') { if (marcadasL.length) { e.preventDefault(); setAbierto({ que: 'resumen' }) } }
+    else if (k === 'g') hacerCon(cargo ? 'gasto' : 'ingreso')
+    else if (k === 'p') hacerCon('personal')
+    else if (k === 'n') hacerCon(cargo ? 'no_gasto' : 'no_ingreso')
+    else if (k === 'e' && cargo) hacerCon('pedir')
+    else if (k === 'f' && !filaSel.grupo) { e.preventDefault(); setAbierto({ que: 'buscar', mov: filaSel.m, inicial: extras.get(filaSel.m.id)?.facturas ?? sugerenciaDe(filaSel.m)?.facturas ?? [] }) }
+  }
 
-  const grupoDe = (m: Movimiento): string | null => extras.get(m.id)?.grupo ?? sugerencias.get(m.id)?.grupo ?? (m.importe < 0 ? p.grupoPorDefecto?.grupoGastos : p.grupoPorDefecto?.grupoIngresos) ?? null
+  const grupoDe = (m: Movimiento): string | null => extras.get(m.id)?.grupo ?? sugerenciaDe(m)?.grupo ?? (m.importe < 0 ? p.grupoPorDefecto?.grupoGastos : p.grupoPorDefecto?.grupoIngresos) ?? null
   const nombreGrupo = (c: string | null | undefined, cargo: boolean) => (c ? `${c} ${(cargo ? p.gruposGastos : p.gruposIngresos).find((g) => g.codigo === c)?.descripcion ?? ''}`.trim() : 'sin grupo')
 
   async function hacer(f: () => Promise<{ texto: string; deshacer?: { lote?: string; movimientos?: string[] } }>) {
@@ -234,9 +285,9 @@ function Cuerpo(p: PropsCuerpo) {
     const cargo = m.importe < 0
     if (r.otroId) { const o = d.otros.get(r.otroId); return `${cargo ? 'Otros gastos' : 'Otros ingresos'} · ${o?.grupo ?? ''} · otro ${cargo ? 'gasto' : 'ingreso'} n.º ${o?.numero ?? '?'}` }
     if (r.documento === 'recibida') return `Factura recibida ${d.facturas.find((f) => f.id === r.documentoIds[0])?.numero ?? ''}`.trim()
-    if (r.salida === 'personal') return 'Apartado: es personal'
-    if (r.salida === 'no_gasto') return 'Apartado: no es un gasto'
-    if (r.salida === 'no_ingreso') return 'Apartado: no es un ingreso'
+    if (r.salida === 'personal') return 'No contabilizado: es personal'
+    if (r.salida === 'no_gasto') return 'No contabilizado: no es un gasto'
+    if (r.salida === 'no_ingreso') return 'No contabilizado: no es un ingreso'
     return '—'
   }
   const quitar = (m: Movimiento) => void hacer(async () => ({ texto: await deshacer(companyId, { movimientos: [m.id] }) }))
@@ -254,9 +305,9 @@ function Cuerpo(p: PropsCuerpo) {
   return (
     <>
       <div className="bn-contadores">
-        <button type="button" className="bn-cont" data-tono="rev" onClick={() => p.setPestana('sin-casar')}><span>Cargos sin gasto</span><b>{cont.cargosSinGasto.n} <small>· {eur(cont.cargosSinGasto.importe)} €</small></b></button>
+        <button type="button" className="bn-cont" data-tono="rev" aria-pressed={p.pestana === 'sin-casar' && signo === 'cargo'} onClick={() => { p.setPestana('sin-casar'); setSigno(signo === 'cargo' ? null : 'cargo') }}><span>Cargos sin gasto</span><b>{cont.cargosSinGasto.n} <small>· {eur(cont.cargosSinGasto.importe)} €</small></b></button>
         <button type="button" className="bn-cont" data-tono="az" onClick={() => p.setPestana('por-aprobar')}><span>Por aprobar</span><b>{cont.porAprobar.n} <small>· {eur(cont.porAprobar.importe)} €</small></b></button>
-        <button type="button" className="bn-cont" data-tono="rev" onClick={() => p.setPestana('sin-casar')}><span>Abonos sin ingreso</span><b>{cont.abonosSinIngreso.n} <small>· {eur(cont.abonosSinIngreso.importe)} €</small></b></button>
+        <button type="button" className="bn-cont" data-tono="rev" aria-pressed={p.pestana === 'sin-casar' && signo === 'abono'} onClick={() => { p.setPestana('sin-casar'); setSigno(signo === 'abono' ? null : 'abono') }}><span>Abonos sin ingreso</span><b>{cont.abonosSinIngreso.n} <small>· {eur(cont.abonosSinIngreso.importe)} €</small></b></button>
         <div className="bn-regla"><b>Nada entra en el libro ni en el 130 sin que alguien lo apruebe.</b><span>{p.cuentaNombre} · {p.cuentaTexto} · {movs.length} movimientos del {p.trimestreTxt}</span></div>
       </div>
       <div className="bn-pestanas" role="tablist" aria-label="Revisar el banco">
@@ -277,34 +328,82 @@ function Cuerpo(p: PropsCuerpo) {
 
       {p.pestana === 'sin-casar' && (
         <div className="bn-sincasar">
-          <div className="bn-lista">
+          <div className="bn-lista" onKeyDown={teclas}>
             <div className="bn-barra-sup">
-              <label className="au-check"><input type="checkbox" checked={sinCasar.some((m) => sugerencias.get(m.id)) && sinCasar.filter((m) => accionDe(m)).every((m) => marcadas.has(m.id))}
-                onChange={(x) => setMarcadas(x.target.checked ? new Set(sinCasar.filter((m) => accionDe(m)).map((m) => m.id)) : new Set())} /> Marcar todas las propuestas</label>
-              <span className="bn-ayuda">Cada fila trae ya lo que propone Sumied (★). Cámbialo en la fila si no estás de acuerdo; el panel de la derecha es para ver o corregir una línea.</span>
+              <label className="au-check"><input type="checkbox" checked={vista.some((m) => sugerenciaDe(m)) && vista.filter((m) => accionDe(m)).every((m) => marcadas.has(m.id))}
+                onChange={(x) => setMarcadas(x.target.checked ? new Set(vista.filter((m) => accionDe(m)).map((m) => m.id)) : new Set())} /> Marcar todas las propuestas</label>
+              <label className="au-check" title="Los movimientos del mismo concepto, en una fila: lo que eliges en ella vale para todos"><input type="checkbox" data-prueba="agrupar" checked={agrupar}
+                onChange={(x) => setAgrupar(x.target.checked)} /> Agrupar iguales</label>
+              <input className="au-control bn-buscar" type="search" aria-label="Buscar en el banco" placeholder="Buscar concepto o importe" value={buscar} onChange={(x) => setBuscar(x.target.value)} data-prueba="buscar-banco" />
+              {signo && <span className="au-chip" data-tono="az" data-prueba="solo-signo">Solo {signo === 'cargo' ? 'cargos' : 'abonos'} · {vista.length}
+                <button type="button" className="au-enlace" onClick={() => setSigno(null)}>Ver todos</button></span>}
+              <span className="bn-ayuda" title="↑ ↓ moverse · → ← abrir o cerrar un grupo · G aprobar · P personal · N no es · E pedir la factura · F buscar la factura · Espacio marcar · Intro procesar">
+                <kbd>↑</kbd><kbd>↓</kbd> moverse · <kbd>G</kbd> aprobar · <kbd>P</kbd> personal · <kbd>N</kbd> no es · <kbd>E</kbd> pedir · <kbd>F</kbd> factura · <kbd>Espacio</kbd> marca · <kbd>Intro</kbd> procesa</span>
             </div>
-            <div className="au-tabla-scroll">
+            <div className="au-tabla-scroll" tabIndex={0} aria-label="Movimientos pendientes: muévete con las flechas">
               <table className="bn-tabla">
-                <thead><tr><th className="au-marca" /><th>Fecha</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>Por qué lo cree Sumied</th><th>Acción</th></tr></thead>
+                <thead><tr><th className="au-marca" />
+                  <th aria-sort={ariaOrden('fecha')}><button type="button" className="bn-orden" onClick={() => ordenarPor('fecha')}>Fecha{flecha('fecha')}</button></th>
+                  <th aria-sort={ariaOrden('concepto')}><button type="button" className="bn-orden" onClick={() => ordenarPor('concepto')}>Concepto del banco{flecha('concepto')}</button></th>
+                  <th className="au-num" aria-sort={ariaOrden('importe')}><button type="button" className="bn-orden" onClick={() => ordenarPor('importe')}>Importe{flecha('importe')}</button></th>
+                  <th>Por qué lo cree Sumied</th><th>Acción</th></tr></thead>
                 <tbody>
-                  {sinCasar.length === 0 && <tr><td colSpan={6} className="au-vacia">No queda nada sin casar en el {p.trimestreTxt}{movs.length === 0 ? ': no hay movimientos del banco de este trimestre. Tráelos con «Importar extracto».' : '.'}</td></tr>}
-                  {sinCasar.map((m) => {
-                    const s = sugerencias.get(m.id)
+                  {vista.length === 0 && sinCasar.length > 0 && <tr><td colSpan={6} className="au-vacia">{buscar.trim() ? `Nada pendiente lleva «${buscar.trim()}».` : `No queda ningún ${signo === 'cargo' ? 'cargo' : 'abono'} pendiente en el ${p.trimestreTxt}.`}</td></tr>}
+                  {sinCasar.length === 0 && <tr><td colSpan={6} className="au-vacia">No queda nada pendiente en el {p.trimestreTxt}{movs.length === 0 ? ': no hay movimientos del banco de este trimestre. Tráelos con «Importar extracto».' : '.'}</td></tr>}
+                  {filasVista.map((f) => {
+                    if (f.grupo) {
+                      const ms = f.g.movs
+                      const n = ms.length
+                      const cargo = f.m.importe < 0
+                      const acc = ms.map((m) => accionDe(m))
+                      const comun = acc.every((a) => a && a === acc[0]) ? acc[0] : null
+                      const ss = ms.map((m) => sugerenciaDe(m))
+                      const porque = ss.every((x) => x && x.accion === ss[0]?.accion) ? ss[0]?.porque ?? null : null
+                      const conAccion = ms.filter((m) => accionDe(m))
+                      const abierto = abiertos.has(f.g.clave)
+                      const ops = (cargo ? ACCIONES_CARGO : ACCIONES_ABONO).filter((o) => o !== 'buscar')
+                      const primera = fechaEs(ms[0].fecha), ultima = fechaEs(ms[n - 1].fecha)
+                      return (
+                        <tr key={f.clave} data-fila={f.clave} data-grupo="si" data-clic="si" aria-selected={filaSel?.clave === f.clave} onClick={() => setElegido(f.clave)}>
+                          <td className="au-marca" onClick={(x) => x.stopPropagation()}><input type="checkbox" aria-label={`Marcar los ${n} de ${f.m.concepto}`} disabled={conAccion.length === 0}
+                            checked={conAccion.length > 0 && conAccion.every((m) => marcadas.has(m.id))} onChange={(x) => marcarEn(ms, x.target.checked)} /></td>
+                          <td title={`Del ${primera} al ${ultima}`}>{primera === ultima ? primera : `${primera.slice(0, 5)} – ${ultima.slice(0, 5)}`}</td>
+                          <td className="bn-celda-mono">
+                            <button type="button" className="bn-abrir" aria-expanded={abierto} aria-label={abierto ? 'Cerrar el grupo' : 'Abrir el grupo'}
+                              onClick={(x) => { x.stopPropagation(); setAbiertos((ab) => { const nn = new Set(ab); if (abierto) nn.delete(f.g.clave); else nn.add(f.g.clave); return nn }) }}>{abierto ? '▾' : '▸'}</button>
+                            <Mono t={f.m.concepto} /> <span className="au-chip" data-tono="az" data-prueba="cuantos-iguales">× {n}</span>
+                          </td>
+                          <td className="au-num" data-signo={cargo ? 'cargo' : 'abono'}>{imp(sumaDe(f.g))}</td>
+                          <td className="bn-porque">{porque ?? <span className="bn-nada">—</span>}</td>
+                          <td onClick={(x) => x.stopPropagation()}>
+                            <select className="au-control bn-accion" aria-label={`Acción de los ${n} de ${f.m.concepto}`} value={comun ?? ''}
+                              data-prop={comun && ss.every((x) => x?.accion === comun) && ms.every((m) => !acciones.has(m.id)) ? 'si' : undefined}
+                              onChange={(x) => ponerEn(ms, x.target.value as Accion | '')}>
+                              <option value="">{acc.some(Boolean) && !comun ? 'Distintas…' : 'Elige…'}</option>
+                              {ops.map((o) => <option key={o} value={o}>{textoAccion(o, cargo)}{ss.every((x) => x?.accion === o) ? ' ★' : ''}</option>)}
+                            </select>
+                          </td>
+                        </tr>
+                      )
+                    }
+                    const m = f.m
+                    const s = sugerenciaDe(m)
                     const a = accionDe(m)
                     const rv = revs.get(m.id)
                     const pedida = rv?.estado === 'pedida' ? d.peticiones.find((x) => x.id === rv.peticionId) : null
                     const ops = m.importe < 0 ? ACCIONES_CARGO : ACCIONES_ABONO
+                    const porque = rv?.estado === 'sin_casar' ? rv.porque : s?.porque ?? porqueRemesa(m) ?? null
                     return (
-                      <tr key={m.id} data-clic="si" aria-selected={sel?.id === m.id} onClick={() => setElegido(m.id)}>
+                      <tr key={f.clave} data-fila={f.clave} data-dentro={f.dentro ? 'si' : undefined} data-clic="si" aria-selected={filaSel?.clave === f.clave} onClick={() => setElegido(f.clave)}>
                         <td className="au-marca" onClick={(x) => x.stopPropagation()}><input type="checkbox" aria-label={`Marcar el del ${fechaEs(m.fecha)}`} disabled={!a} checked={marcadas.has(m.id)}
                           onChange={(x) => setMarcadas((ss) => { const n = new Set(ss); if (x.target.checked) n.add(m.id); else n.delete(m.id); return n })} /></td>
                         <td>{fechaEs(m.fecha)}</td>
                         <td className="bn-celda-mono"><Mono t={m.concepto} /></td>
                         <td className="au-num" data-signo={m.importe < 0 ? 'cargo' : 'abono'}>{imp(m.importe)}</td>
-                        <td className="bn-porque">{pedida && <span className="au-chip" data-tono="az">Pedida el {fechaCorta(pedida.creadaEn).slice(0, 5)}</span>} {rv?.estado === 'sin_casar' ? rv.porque : s?.porque ?? porqueRemesa(m) ?? 'Sumied no sabe qué es: elige la acción.'}</td>
+                        <td className="bn-porque" title={porque ? undefined : 'Sumied no sabe qué es: elige la acción.'}>{pedida && <span className="au-chip" data-tono="az">Pedida el {fechaCorta(pedida.creadaEn).slice(0, 5)}</span>} {porque ?? <span className="bn-nada">—</span>}</td>
                         <td onClick={(x) => x.stopPropagation()}>
                           <select className="au-control bn-accion" aria-label={`Acción del ${fechaEs(m.fecha)}`} value={a ?? ''} data-prop={a && s?.accion === a && !acciones.has(m.id) ? 'si' : undefined}
-                            onChange={(x) => { const v = x.target.value as Accion | ''; setAcciones((mm) => { const n = new Map(mm); if (v) n.set(m.id, v); else n.delete(m.id); return n }); if (v) setMarcadas((ss) => new Set(ss).add(m.id)) }}>
+                            onChange={(x) => ponerEn([m], x.target.value as Accion | '')}>
                             <option value="">Elige…</option>
                             {ops.map((o) => <option key={o} value={o}>{textoAccion(o, m.importe < 0)}{s?.accion === o ? ' ★' : ''}</option>)}
                           </select>
@@ -322,9 +421,9 @@ function Cuerpo(p: PropsCuerpo) {
               <button type="button" className="au-hb" data-tipo="pri" disabled={marcadasL.length === 0} onClick={() => setAbierto({ que: 'resumen' })}>Procesar {marcadasL.length} {marcadasL.length === 1 ? 'marcado' : 'marcados'}…</button>
             </div>
           </div>
-          {sel && <PanelLinea m={sel} s={sugerencias.get(sel.id) ?? null} remesa={porqueRemesa(sel)} accion={accionDe(sel)} cuentaTexto={p.cuentaTexto} nombreGrupo={nombreGrupo} facturas={d.facturas}
-            ponerAccion={(a) => { setAcciones((mm) => new Map(mm).set(sel.id, a)); setMarcadas((ss) => new Set(ss).add(sel.id)) }}
-            abrirFicha={() => setAbierto({ que: 'ficha', mov: sel })} abrirPedir={() => setAbierto({ que: 'pedir', movs: [sel] })}
+          {sel && <PanelLinea m={sel} iguales={destinoSel.length} s={sugerenciaDe(sel)} grupo={grupoDe(sel)} remesa={porqueRemesa(sel)} accion={accionDe(sel)} cuentaTexto={p.cuentaTexto} nombreGrupo={nombreGrupo} facturas={d.facturas}
+            ponerAccion={(a) => ponerEn(destinoSel, a)}
+            abrirFicha={() => setAbierto({ que: 'ficha', mov: sel })} abrirPedir={() => setAbierto({ que: 'pedir', movs: destinoSel })}
             abrirBuscar={() => setAbierto({ que: 'buscar', mov: sel, inicial: extras.get(sel.id)?.facturas ?? sugerencias.get(sel.id)?.facturas ?? [] })}
             guardarRegla={(regla) => void hacer(async () => ({ texto: await guardarRegla(companyId, regla) }))} ocupado={ocupado} />}
         </div>
@@ -387,7 +486,7 @@ function Cuerpo(p: PropsCuerpo) {
                         <td className="bn-corta"><button type="button" className="au-enlace" onClick={() => p.navegar(rutaConta(CONTA.rutas.estExpedidas))}>
                           Remesa de GoCardless · {rv.documentoIds.length} {rv.documentoIds.length === 1 ? 'factura expedida' : 'facturas expedidas'}</button></td>
                         <td className="bn-porque">
-                          {(() => { const t = `${rm ? textoRemesa(rm) : rv.porque}${com ? ` · comisión ${eur(com.importe)} € ${com.estado === 'por_aprobar' ? 'por aprobar' : com.estado === 'aprobado' ? 'aprobada' : com.estado === 'en_factura' ? 'en la factura de GoCardless' : 'apartada'}` : ''}`; return <span className="bn-linea" title={t}>{t}</span> })()}
+                          {(() => { const t = `${rm ? textoRemesa(rm) : rv.porque}${com ? ` · comisión ${eur(com.importe)} € ${com.estado === 'por_aprobar' ? 'por aprobar' : com.estado === 'aprobado' ? 'aprobada' : com.estado === 'en_factura' ? 'en la factura de GoCardless' : 'no contabilizada'}` : ''}`; return <span className="bn-linea" title={t}>{t}</span> })()}
                           {falta && <span className="bn-linea bn-falta" title={falta}><span className="au-chip" data-tono="rev">Sin factura</span> {falta}</span>}
                         </td>
                         <td className="bn-acc">{falta && rm && <><button type="button" className="au-enlace" onClick={() => p.navegar(rutaFacturarMes(companyId, mesSinFactura(rm)))}>Ponerle la factura</button> · </>}
@@ -523,15 +622,19 @@ function Cuerpo(p: PropsCuerpo) {
 
 // ── El panel de la derecha: ver o corregir una línea ────────────────────────────────────────────────────────────────
 
-function PanelLinea({ m, s, remesa, accion, cuentaTexto, nombreGrupo, facturas, ponerAccion, abrirFicha, abrirPedir, abrirBuscar, guardarRegla, ocupado }: {
-  m: Movimiento; s: Sugerencia | null; remesa: string | null; accion: Accion | null; cuentaTexto: string; nombreGrupo: (c: string | null | undefined, cargo: boolean) => string; facturas: DatosBanco['facturas']
+function PanelLinea({ m, iguales, s, grupo, remesa, accion, cuentaTexto, nombreGrupo, facturas, ponerAccion, abrirFicha, abrirPedir, abrirBuscar, guardarRegla, ocupado }: {
+  m: Movimiento; iguales: number; s: Sugerencia | null; grupo: string | null; remesa: string | null; accion: Accion | null; cuentaTexto: string; nombreGrupo: (c: string | null | undefined, cargo: boolean) => string; facturas: DatosBanco['facturas']
   ponerAccion: (a: Accion) => void; abrirFicha: () => void; abrirPedir: () => void; abrirBuscar: () => void
   guardarRegla: (r: { contiene: string; signo: 'cargo' | 'abono'; salida: string; grupo: string | null; concepto: string | null }) => void; ocupado: boolean
 }) {
   const cargo = m.importe < 0
-  const ops = cargo ? ACCIONES_CARGO : ACCIONES_ABONO
+  // C1 · Con un grupo elegido, lo de aquí vale para los N iguales; «Buscar la factura», no (cada uno tiene la suya).
+  const ops = (cargo ? ACCIONES_CARGO : ACCIONES_ABONO).filter((a) => iguales === 1 || a !== 'buscar')
   const clave = claveRegla(m.concepto, cargo)
-  const salidaRegla = s && ['gasto', 'ingreso', 'personal', 'no_gasto', 'no_ingreso'].includes(s.accion) ? s.accion : null
+  // R1 (Julio, 21/12) · La regla sale de lo que hay en la fila: lo elegido por la persona o, si no, lo que propone Sumied.
+  // Antes, solo de lo propuesto: lo que Sumied no sabía (casi todo) no se podía guardar como regla.
+  const hecha = accion ?? s?.accion ?? null
+  const salidaRegla = hecha && ['gasto', 'ingreso', 'personal', 'no_gasto', 'no_ingreso'].includes(hecha) ? hecha : null
   const fs = s?.facturas ? facturas.filter((f) => s.facturas!.includes(f.id)) : []
   const que = (): ReactNode => {
     if (!s && remesa) return <>parece una remesa de GoCardless. {remesa}</>
@@ -546,27 +649,30 @@ function PanelLinea({ m, s, remesa, accion, cuentaTexto, nombreGrupo, facturas, 
   return (
     <aside className="bn-lado" aria-label="Ver o corregir esta línea">
       <div className="bn-lado-imp"><b>{imp(m.importe)} €</b><span>{cargo ? 'Cargo' : 'Abono'} del {fechaEs(m.fecha)} · {cuentaTexto}</span></div>
+      {iguales > 1 && <p className="au-caja bn-iguales" data-tono="info" data-prueba="panel-iguales">Es el primero de {iguales} iguales: lo que elijas aquí vale para los {iguales}. Abre el grupo para decidir uno a uno.</p>}
       <div className="bn-lado-concepto"><Mono t={m.concepto} /></div>
       <div className="au-caja" data-tono="prop"><span className="au-ic">S</span>
         <div><b>Lo que cree Sumied:</b> {que()}{s && <ul><li>{s.porque}</li></ul>}</div>
       </div>
       <h2>Ver o corregir esta línea</h2>
       <div className="bn-botones-linea">
-        {ops.map((a) => boton(a, a === 'gasto' || a === 'ingreso' ? abrirFicha : a === 'pedir' ? abrirPedir : a === 'buscar' ? abrirBuscar : () => ponerAccion(a)))}
+        {ops.map((a) => boton(a, a === 'pedir' ? abrirPedir : a === 'buscar' ? abrirBuscar : () => ponerAccion(a)))}
       </div>
+      {/* R7 (Julio, 21/12) · Aprobar desde el panel marca la acción como en la fila; la ficha, para cambiar grupo o concepto. */}
+      {iguales === 1 && <button type="button" className="au-enlace bn-cambiar" data-prueba="cambiar-ficha" onClick={abrirFicha}>Cambiar grupo, concepto o tercero…</button>}
       {salidaRegla && !clave && (
         <section className="bn-siempre">
-          <h2>Hacer siempre así</h2>
+          <h2>Crear regla</h2>
           <p className="bn-apoyo">Este abono no dice quién lo envía (el ordenante): una regla sin él casaría con todas las transferencias. Decide este abono a mano.</p>
         </section>
       )}
       {salidaRegla && clave && (
         <section className="bn-siempre">
-          <h2>Hacer siempre así</h2>
-          <p>Cada {cargo ? 'cargo' : 'abono'} de <b>{clave}</b> → <b>proponer {salidaRegla === 'gasto' ? `Otros gastos, grupo ${s?.grupo ?? ''}` : salidaRegla === 'ingreso' ? `Otros ingresos, grupo ${s?.grupo ?? ''}` : textoAccion(salidaRegla as Accion, cargo).toLowerCase()}</b>.</p>
+          <h2>Crear regla</h2>
+          <p>Cada {cargo ? 'cargo' : 'abono'} de <b>{clave}</b> → <b>proponer {salidaRegla === 'gasto' ? `Otros gastos, grupo ${grupo ?? ''}` : salidaRegla === 'ingreso' ? `Otros ingresos, grupo ${grupo ?? ''}` : textoAccion(salidaRegla as Accion, cargo).toLowerCase()}</b>.</p>
           <p className="bn-apoyo">Solo propone: lo deja «Por aprobar»; no entra en el libro ni en el 130 hasta que una persona lo apruebe.</p>
-          <button type="button" className="au-hb" disabled={ocupado || ((salidaRegla === 'gasto' || salidaRegla === 'ingreso') && !s?.grupo)}
-            onClick={() => guardarRegla({ contiene: clave, signo: cargo ? 'cargo' : 'abono', salida: salidaRegla, grupo: s?.grupo ?? null, concepto: null })}>Guardar la regla</button>
+          <button type="button" className="au-hb" disabled={ocupado || ((salidaRegla === 'gasto' || salidaRegla === 'ingreso') && !grupo)}
+            onClick={() => guardarRegla({ contiene: clave, signo: cargo ? 'cargo' : 'abono', salida: salidaRegla, grupo: salidaRegla === 'gasto' || salidaRegla === 'ingreso' ? grupo : null, concepto: null })}>Guardar la regla</button>
         </section>
       )}
     </aside>
@@ -584,19 +690,19 @@ function Hechos({ pestana, movs, revs, reglas, comoAprobado, trimestre, ocupado,
   const cab = pestana === 'por-regla'
     ? <>Lo que casa con una <b>regla que aprobó una persona</b> («Aprobar también los próximos iguales»): mismo concepto, e importe dentro del margen. Entra solo en el libro, y aquí se ve qué regla fue. Lo que se sale del margen no entra: vuelve a «Por aprobar» con su porqué.</>
     : pestana === 'a-mano' ? <>Lo que aprobó una persona del despacho: está en el libro y en el 130, con quién y cuándo. Deshacer lo saca del libro.</>
-      : <>Lo apartado: personal y lo que no es gasto ni ingreso. No va al libro. Deshacer lo devuelve a «Sin casar».</>
+      : <>Lo no contabilizado: personal y lo que no es gasto ni ingreso. No va al libro. Deshacer lo devuelve a «Pendientes».</>
   return (
     <div className="bn-zona">
       <div className="au-caja bn-cabzona" data-tono={pestana === 'apartados' ? 'info' : 'ok'}><CheckCircle2 className="bn-ic" aria-hidden="true" /><div>{cab}</div></div>
       <div className="au-tabla-scroll">
         <table className="bn-tabla">
-          <thead><tr><th>Fecha</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>{pestana === 'apartados' ? 'Apartado como' : 'Aprobado como'}</th><th>Por qué</th><th>{pestana === 'por-regla' ? 'Aprobada por' : 'Quién y cuándo'}</th><th /></tr></thead>
+          <thead><tr><th>Fecha</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>{pestana === 'apartados' ? 'No contabilizado como' : 'Aprobado como'}</th><th>Por qué</th><th>{pestana === 'por-regla' ? 'Aprobada por' : 'Quién y cuándo'}</th><th /></tr></thead>
           <tbody>
             {movs.length + comisiones.length === 0 && <tr><td colSpan={7} className="au-vacia">Nada aquí en el {trimestre}.</td></tr>}
             {[...comisiones].sort((a, b) => b.fecha.localeCompare(a.fecha)).map((c) => (
               <tr key={c.id} data-comision="si">
                 <td>{fechaEs(c.fecha)}</td><td className="bn-celda-mono"><Mono t={c.concepto} /></td><td className="au-num" data-signo="cargo">{imp(-c.importe)}</td>
-                <td className="bn-corta">{c.estado === 'aprobado' ? `Otros gastos · ${c.grupo} · otro gasto n.º ${c.otroId ? otros.get(c.otroId)?.numero ?? '?' : '?'}` : 'Apartado: no es un gasto'}</td>
+                <td className="bn-corta">{c.estado === 'aprobado' ? `Otros gastos · ${c.grupo} · otro gasto n.º ${c.otroId ? otros.get(c.otroId)?.numero ?? '?' : '?'}` : 'No contabilizado: no es un gasto'}</td>
                 <td className="bn-porque">{c.porque}</td>
                 <td className="bn-corta">{c.quien ?? ''} · {fechaCorta(c.cuando)}</td>
                 <td className="bn-acc"><button type="button" className="au-enlace" disabled={ocupado} onClick={() => quitarComision(c)}>Deshacer</button></td>
@@ -627,18 +733,18 @@ function Reglas({ d, nombreGrupo, ocupado, cambiar }: { d: DatosBanco; nombreGru
   const veces = new Map<string, number>()
   for (const r of d.revisiones.values()) if (r.reglaId) veces.set(r.reglaId, (veces.get(r.reglaId) ?? 0) + 1)
   const entonces = (r: DatosBanco['reglas'][number]) => r.salida === 'gasto' ? `Otros gastos · grupo ${nombreGrupo(r.grupo, true)}` : r.salida === 'ingreso' ? `Otros ingresos · grupo ${nombreGrupo(r.grupo, false)}`
-    : r.salida === 'personal' ? 'Apartar: es personal' : r.salida === 'no_gasto' ? 'Apartar: no es un gasto' : 'Apartar: no es un ingreso'
+    : r.salida === 'personal' ? 'No contabilizar: es personal' : r.salida === 'no_gasto' ? 'No contabilizar: no es un gasto' : 'No contabilizar: no es un ingreso'
   return (
     <div className="bn-zona">
       <div className="bn-dos">
         <div className="au-caja" data-tono="ok"><CheckCircle2 className="bn-ic" aria-hidden="true" /><div><b>Aprueba sola</b>: la creó una persona al aprobar un movimiento con «Aprobar también los próximos iguales». Lo que encaja (mismo concepto, importe dentro del margen) entra en el libro y sale en «Aprobados por regla». Si el importe se sale del margen, va a «Por aprobar» con su porqué.</div></div>
-        <div className="au-caja" data-tono="info"><Info className="bn-ic" aria-hidden="true" /><div><b>Solo propone</b>: la de «Hacer siempre así». Rellena el gasto y lo deja en «Por aprobar»: <b>no entra en el libro ni en el 130 hasta que una persona lo apruebe</b>.</div></div>
+        <div className="au-caja" data-tono="info"><Info className="bn-ic" aria-hidden="true" /><div><b>Solo propone</b>: la de «Crear regla». Rellena el gasto y lo deja en «Por aprobar»: <b>no entra en el libro ni en el 130 hasta que una persona lo apruebe</b>.</div></div>
       </div>
       <div className="au-tabla-scroll">
         <table className="bn-tabla">
           <thead><tr><th>N.º</th><th>El concepto lleva</th><th>Importe</th><th>Entonces</th><th>Tipo · quién la aprobó</th><th className="au-num">Veces</th><th /></tr></thead>
           <tbody>
-            {d.reglas.length === 0 && <tr><td colSpan={7} className="au-vacia">Aún no hay reglas. Se crean al aprobar con «Aprobar también los próximos iguales» o con «Hacer siempre así».</td></tr>}
+            {d.reglas.length === 0 && <tr><td colSpan={7} className="au-vacia">Aún no hay reglas. Se crean al aprobar con «Aprobar también los próximos iguales» o con «Crear regla».</td></tr>}
             {d.reglas.map((r) => (
               <tr key={r.id}>
                 <td>{r.numero}</td><td><b>{r.contiene}</b></td>

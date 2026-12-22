@@ -1,0 +1,3 @@
+# CAV: la vuelta atrás quita las tres funciones y la tabla (y para sin tocar nada si la tabla ya tiene filas).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-hsirv9.sql
+supabase/vuelta-atras/20261221T0030_cav_corregir_asiento.down.sql

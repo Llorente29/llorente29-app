@@ -1,0 +1,3 @@
+# CRMORG3 · Organigrama PR 3: solo añade funciones (se puede pasar dos veces). Su prueba, detrás. Después de los PR 1 y 2.
+supabase/migrations/20261219T1930_crmorg3_organigrama.sql
+supabase/staging/sql/20261219_crmorg3_organigrama_prueba.sql

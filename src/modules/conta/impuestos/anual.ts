@@ -7,11 +7,11 @@
 // lo que cambia en un modelo anual informativo, que no se paga.
 
 import { eurosExactos } from '@/modules/conta/lib/formato'
-import type { Inmueble180, Perceptor180, Perceptor190 } from '@/modules/conta/services/impuestosService'
+import type { Declarado347, Inmueble180, Perceptor180, Perceptor190 } from '@/modules/conta/services/impuestosService'
 import { estaPresentada, tarjeta, type ModeloTrimestre } from './trimestre'
 
 /** Los modelos anuales que Sumied calcula hoy. Los demás se presentan fuera y se apuntan con su CSV. */
-export const CALCULA_SUMIED: ReadonlySet<string> = new Set(['190', '180'])
+export const CALCULA_SUMIED: ReadonlySet<string> = new Set(['190', '180', '390', '347'])
 
 /** Los anuales se presentan en enero y febrero del año siguiente: hasta febrero se abre el año anterior. */
 export function ejercicioPorDefecto(hoy: string): number {
@@ -26,7 +26,11 @@ export function ejercicioPorDefecto(hoy: string): number {
 export function tarjetaAnual(m: ModeloTrimestre, hoy: string, ejercicio: number, desde?: string | null): ReturnType<typeof tarjeta> {
   const t = tarjeta(m, hoy, ejercicio, desde)
   const c03 = m.declaracion?.casillas.find((c) => c.casilla === '03')?.valor ?? null
-  const importe = CALCULA_SUMIED.has(m.modelo) && c03 !== null ? `${eurosExactos(c03)} retenidos` : '—'
+  const c86 = m.declaracion?.casillas.find((c) => c.casilla === '86')?.valor ?? null
+  const c01 = m.declaracion?.casillas.find((c) => c.casilla === '01')?.valor ?? null
+  const importe = m.modelo === '390' ? (c86 !== null ? `resultado ${eurosExactos(c86)}` : '—')
+    : m.modelo === '347' ? (c01 !== null ? `${c01} ${c01 === 1 ? 'declarado' : 'declarados'}` : '—')
+    : CALCULA_SUMIED.has(m.modelo) && c03 !== null ? `${eurosExactos(c03)} retenidos` : '—'
   // Un informativo calculado sale «cero»: no es «Para revisar 0,00 €», es para revisar.
   return { ...t, importe }
 }
@@ -38,7 +42,11 @@ export function queFaltaAnual(m: ModeloTrimestre): { titulo: string; texto: stri
     if (!d || d.estado === 'pending') {
       return {
         titulo: `Falta calcular el ${m.modelo} del año`,
-        texto: m.modelo === '180'
+        texto: m.modelo === '390'
+          ? 'Sumied lo calcula con los apuntes del año, por tipo de I.V.A., tal como los llevan los libros, y solo con lo que entró en un 303 presentado. Después comprueba que su resultado es la suma de los 303 presentados.'
+          : m.modelo === '347'
+          ? 'Sumied lo calcula con los libros del año: cada tercero con más de 3.005,06 € con I.V.A., por trimestres. Lo que lleva retención va al 190/180 y queda fuera, y se dice cuánto.'
+          : m.modelo === '180'
           ? 'Sumied lo calcula con los 115 del año: cada arrendador con retención, con su NIF, su provincia, el porcentaje y el local alquilado. Después comprueba que suma lo mismo que los 115.'
           : 'Sumied lo calcula con los 111 del año: cada proveedor con retención y cada trabajador con nómina, con su NIF, su provincia y lo retenido. Después comprueba que suma lo mismo que los 111.',
         calcula: true,
@@ -162,4 +170,25 @@ export function faltaEnInmueble(i: Partial<Inmueble180>): string[] {
   if (!/^\d{5}$/.test(i.cp ?? '')) f.push('el código postal')
   if (i.codigo_municipio && !/^\d{5}$/.test(i.codigo_municipio)) f.push('el código de municipio (5 cifras)')
   return f
+}
+
+/**
+ * ANU1c · Los declarados del 347 en el orden en que se enseñan: primero los que tienen algo que corregir (sin NIF que valga o sin provincia),
+ * después las ventas (B) y las compras (A) por importe. No se esconde ninguno (regla 7).
+ */
+export function declaradosEnOrden(lista: readonly Declarado347[]): (Declarado347 & { falta: string[] })[] {
+  const conFalta = lista.map((p) => {
+    const falta: string[] = []
+    if (!p.nif) falta.push('sin NIF')
+    else if (!p.nif_valido) falta.push('NIF que no vale')
+    if (!p.provincia) falta.push('sin provincia')
+    return { ...p, falta }
+  })
+  return conFalta.sort((a, b) => (b.falta.length > 0 ? 1 : 0) - (a.falta.length > 0 ? 1 : 0)
+    || a.clave.localeCompare(b.clave) * -1 || b.importe - a.importe)
+}
+
+/** ANU1c · La clave del 347 en palabras. */
+export function claveDel347(clave: string): string {
+  return clave === 'B' ? 'Entregas (ventas)' : 'Adquisiciones (compras)'
 }

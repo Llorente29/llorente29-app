@@ -1,0 +1,7 @@
+# ESP5 · Las rectificativas de venta suben solas a ERP10 y la salida sola no choca consigo misma. Rama claude/project-thread-dkiqch.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2230  Una columna con valor por defecto, una tabla vacía y dos funciones nuevas; y tres funciones de la salida a ERP10 cambiadas
+#         en caliente, misma firma y con su respaldo. No escribe en ninguna fila que exista. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/esp5-rectificativas-solas.sql
+supabase/migrations/20261222T2230_dkiqch_rectificativas_solas_y_un_turno.sql

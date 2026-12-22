@@ -4,6 +4,7 @@ import { jsPDF } from 'jspdf'
 import { describe, expect, it } from 'vitest'
 import { montarDatosSumied, porTipoGuardado, type EntradaSumied } from '../../../../../../supabase/functions/_shared/cobro/facturaSumiedDatos'
 import { facturaSumiedPdf } from '../../../../../../supabase/functions/_shared/facturaSumiedPdf'
+import { datosQboDeRecibo } from '../../../../../../supabase/functions/_shared/cobro/qboDeRecibo'
 
 const entrada = (extra: Partial<EntradaSumied> = {}): EntradaSumied => ({
   factura: { numero: '2026/1/141', fecha: '2026-12-04', base: 130, iva: 27.3, retencion: 0, total: 157.3,
@@ -45,5 +46,36 @@ describe('G05 · T4 · los datos del modelo «Sumied», los mismos en la ficha y
   it('el IVA por tipo, el guardado; y la factura cuadra: tiene PDF', () => {
     expect(porTipoGuardado(entrada().factura.lineas)).toEqual([{ tipo: 21, baseCent: 13000, ivaCent: 2730 }])
     expect(() => facturaSumiedPdf(jsPDF, montarDatosSumied(entrada()))).not.toThrow()
+  })
+})
+
+describe('Julio, 22/12 · la factura de una cuota mensual dice por qué mes es', () => {
+  const base = entrada()
+  const nota = { ...base.recibo, mes: '2027-01', numero: 'NC-2027-00001', cargo_el: '2027-01-04', lineas: [{ concepto: 'Gestoría Estándar', cuenta: null }] }
+  const emisor = { nombre: 'Gestoría Demo, S.L.', nif: 'B00000026', direccion: [], contacto: null, logo: null }
+
+  it('el mes anterior y el vencimiento; la fecha, el periodo guardado y las cifras no cambian', () => {
+    const antes = montarDatosSumied({ ...base, recibo: { ...nota, numero: null } })
+    const d = montarDatosSumied({ ...base, recibo: nota })
+    expect(d.cuota?.frases).toEqual(['Cuota mensual por los servicios de diciembre de 2026,', 'vencimiento 4 de enero de 2027'])
+    expect([d.fecha, d.periodo, d.baseCent, d.totalCent]).toEqual([antes.fecha, antes.periodo, antes.baseCent, antes.totalCent])
+    const q = datosQboDeRecibo(d, emisor, nota.mes)
+    expect(q.frasePeriodo).toEqual(d.cuota?.frases)
+    expect(q.periodo).toBe('diciembre 2026')
+    expect(q.filas.map((f) => ('mes' in f ? f.mes : null))).toEqual(['diciembre 2026', 'diciembre 2026'])
+    expect(q.fecha).toBe(datosQboDeRecibo(antes, emisor, nota.mes).fecha)
+  })
+  it.each([
+    ['anterior a enero de 2027', { ...nota, mes: '2026-12' }],
+    ['sin nota de cargo', { ...nota, numero: null }],
+    ['trabajo extra', { ...nota, periodo: 'Trabajo extra · certificado' }],
+    // Como las guarda facturaDelRecibo: «cuenta» está en las líneas de la nota, no en las de su factura.
+    ['con una línea anual', { ...nota, lineas: [{ concepto: 'Renta', cuenta: '130 € al año, se cobra en enero' }] }],
+    ['sin las líneas de la nota', { ...nota, lineas: undefined }],
+  ])('sin la frase: %s', (_, recibo) => expect(montarDatosSumied({ ...base, recibo }).cuota).toBeNull())
+  it('sin la frase: una línea suelta', () => {
+    const id = '00000000-0000-0000-0000-0000000000a1'
+    const recibo = { ...nota, factura: { lineas: [{ concepto: 'Alta', cantidad: 1, baseCent: 13000, asignacionId: `linea:${id}` }] } }
+    expect(montarDatosSumied({ ...base, recibo, sueltos: [id] }).cuota).toBeNull()
   })
 })

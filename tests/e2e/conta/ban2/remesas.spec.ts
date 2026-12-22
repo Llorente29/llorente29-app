@@ -191,7 +191,7 @@ test('BAN2 · Revisar el banco: las remesas de GoCardless se casan solas y su co
 
   // 2 · Los contadores: las 3 comisiones, por aprobar (0,96 + 2,61 + 2,72 = 6,29 €). Sin casar: el cargo y la remesa sin facturas.
   await expect(page.getByRole('button', { name: /Por aprobar\s*3\s*·\s*6,29 €/ })).toBeVisible()
-  await expect(page.getByRole('tab', { name: /Sin casar\s*2/ })).toBeVisible()
+  await expect(page.getByRole('tab', { name: /Pendientes\s*2/ })).toBeVisible()
   await expect(page.getByRole('tab', { name: /Por aprobar\s*3/ })).toBeVisible()
   // La remesa sin ninguna factura en el libro no se casa, y lo dice en la fila y en el panel.
   const sinFacturas = page.getByRole('row', { name: /20\/11\/\d{4}.*GOCARDLESS/ })
@@ -253,7 +253,7 @@ test('BAN2 · Revisar el banco: las remesas de GoCardless se casan solas y su co
   await page.setViewportSize({ width: 1920, height: 1080 })
   await page.getByRole('tab', { name: /Por aprobar/ }).click()
   await page.screenshot({ path: `${DIR}/30_por-aprobar-1920.png` })
-  await page.getByRole('tab', { name: /Sin casar/ }).click()
+  await page.getByRole('tab', { name: /Pendientes/ }).click()
   await page.screenshot({ path: `${DIR}/25_revisar-banco-1920.png` })
 
   // 8 · Llega la factura de GoCardless de noviembre: manda ella.

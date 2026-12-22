@@ -30,7 +30,10 @@ import { socialModule } from '@/modules/social/module'
 import { shopModule } from '@/modules/shop/module'
 import { contaModule } from '@/modules/conta/module'
 
-export const moduleRegistry: ModuleDefinition[] = [
+// Separar (20/12): en el paquete de Sumied (build/soloContabilidad.ts) los
+// módulos de hostelería llegan vacíos y se quitan aquí. En el de Folvy no hay
+// ninguno vacío: la lista es la de siempre.
+export const moduleRegistry: ModuleDefinition[] = ([
   personalModule,     // G-8.4 (Folvy Team, topBarOrder 1)
   appccModule,        // G-3   (Folvy Safety, topBarOrder 2)
   ventasModule,       // G-8.4 (Folvy Sales, topBarOrder 3)
@@ -41,7 +44,7 @@ export const moduleRegistry: ModuleDefinition[] = [
   socialModule,       //       (Folvy Social, topBarOrder 8) — canal de contenido / RRSS
   shopModule,         //       (Folvy Shop, topBarOrder 9) — canal directo / capa de diseño
   contaModule,        // C00   (Folvy Conta, topBarOrder 10) — contabilidad; marco propio e interruptor `conta`
-]
+] as (ModuleDefinition | undefined)[]).filter((m): m is ModuleDefinition => m !== undefined)
 
 /** Devuelve los módulos ordenados por su posición en el TopBar. */
 export function getOrderedModules(): ModuleDefinition[] {

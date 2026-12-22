@@ -72,6 +72,11 @@ export type ConfigErp10 = {
   almacen: AlmacenToken
   /** X10b · Escribir (las rutas de ESCRITURAS). Sin esto, solo se lee. */
   escribir?: boolean
+  /**
+   * ALT1 · Modo alta: se entra en una empresa que aún no está en Sumied. No hace falta su NIF en la lista: se toma el CIF de
+   * /api/parametros como el de la empresa, sin comparar. Solo GET (`escribir` queda en falso, diga lo que diga).
+   */
+  alta?: boolean
   fetch?: typeof fetch
   ahora?: () => number
   pausaMs?: number
@@ -124,6 +129,8 @@ const ESCRITURAS: Record<string, 'POST' | 'PUT'> = {
   '/api/facturasestimaciones/add/emitida': 'POST', '/api/facturasestimaciones/uploademitida': 'POST',
   '/api/facturasestimaciones/add/recibida': 'POST', '/api/facturasestimaciones/uploadrecibida': 'POST',
   '/api/facturasestimaciones/update/emitida': 'PUT', '/api/facturasestimaciones/update/recibida': 'PUT',
+  // API3 (19/12): otros ingresos y otros gastos, y bienes de inversión (inmovilizados). Sin DELETE ni PUT: lo que entra no se borra.
+  '/api/otros/add/ingreso': 'POST', '/api/otros/add/gasto': 'POST', '/api/facturasestimaciones/add/inmovilizado': 'POST',
 }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -204,6 +211,9 @@ const QUE_IDENTIFICA = /nombre|cif|nif|direcc|domicil|poblac|provinc|postal|pais
 /** ¿Es el 500 de «sin cod_empresa» (medido el 19/11)? */
 const esSinEmpresa = (txt: string) => /error al comprobar/i.test(txt) && /empresa/i.test(txt)
 
+/** ¿ERP10 dice que no valen las claves? (OAuth: invalid_grant, invalid_client…). Un 400 que no lo dice es un fallo suyo. */
+const deLasClaves = (txt: string) => /invalid_(grant|client|clientid)/i.test(txt)
+
 export class ClienteErp10 {
   private readonly base: string
   private readonly f: typeof fetch
@@ -221,13 +231,14 @@ export class ClienteErp10 {
   readonly metrica = { peticiones: 0 }
 
   constructor(cfg: ConfigErp10) {
-    this.cfg = cfg
+    this.cfg = cfg.alta ? { ...cfg, escribir: false } : cfg
     const cod = codigoLimpio(cfg.codEmpresa)
     if (!String(cfg.codEmpresa ?? '').trim()) throw new FrenoErp10(FRASES.sinCodigo)
     // 1. La lista cerrada, antes de nada (antes de pedir el token).
-    const e = cod ? cfg.lista.find((x) => codigoLimpio(x.codEmpresa) === cod) : undefined
+    const e = cfg.alta ? { companyId: '', codEmpresa: cod, nif: null } : cod ? cfg.lista.find((x) => codigoLimpio(x.codEmpresa) === cod) : undefined
     if (!e) throw new FrenoErp10(FRASES.fueraDeLaLista)
-    if (!nifLimpio(e.nif)) throw new FrenoErp10(FRASES.sinNifSociedad)
+    if (!cfg.alta && !nifLimpio(e.nif)) throw new FrenoErp10(FRASES.sinNifSociedad)
+    if (cfg.alta && !cod) throw new FrenoErp10(FRASES.sinCodigo)
     this.empresa = { ...e, codEmpresa: cod }
     if (!String(cfg.nombreBd ?? '').trim()) throw new FrenoErp10('Falta la base del despacho en las claves de ERP10')
     const b = String(cfg.base ?? '').replace(/\/$/, '')
@@ -240,7 +251,7 @@ export class ClienteErp10 {
   get codEmpresa() { return this.empresa.codEmpresa }
   get companyId() { return this.empresa.companyId }
 
-  private async llamar(metodo: 'GET' | 'POST' | 'PUT', ruta: string, form?: Record<string, string>, cuerpo?: unknown, ms = 90_000): Promise<{ status: number; json: unknown; txt: string }> {
+  private async llamar(metodo: 'GET' | 'POST' | 'PUT', ruta: string, form?: Record<string, string>, cuerpo?: unknown, ms = 90_000, binario = false): Promise<{ status: number; json: unknown; txt: string; bytes?: Uint8Array }> {
     const camino = ruta.split('?')[0]
     const esEntrar = metodo === 'POST' && camino === '/token'
     // 3. Solo leer, salvo las rutas de ESCRITURAS cuando se ha pedido escribir.
@@ -265,30 +276,41 @@ export class ClienteErp10 {
         await espera(5000 * intento)
         continue
       }
-      const txt = await r.text()
+      // ALT4b · Un PDF (getfile) llega en bruto: leído como texto se estropea; con `binario` se guardan los bytes tal cual.
+      const bytes = binario && r.status === 200 ? new Uint8Array(await r.arrayBuffer()) : undefined
+      const txt = bytes ? '' : await r.text()
       // Un 500 pasajero de una lectura se repite; el de «sin empresa» y el de «no existe el contenedor», no.
       if (r.status >= 500 && metodo === 'GET' && intento < MAX_INTENTOS && this.ahora() - inicio < Math.min(60_000, ms / 2) && !esSinEmpresa(txt) && !/container does not exist/i.test(txt)) {
         await espera(2000 * intento)
         continue
       }
+      if (bytes) return { status: r.status, json: null, txt, bytes }
       let json: unknown
       try { json = txt ? JSON.parse(txt) : null } catch { json = txt }
       return { status: r.status, json, txt }
     }
   }
 
-  /** Entra en la empresa de la lista (un intento). Las claves nunca salen en un mensaje. */
+  /**
+   * Entra en la empresa de la lista. Las claves nunca salen en un mensaje. LOTE22 (22/12, medido en el 196): a ratos ERP10 contesta un 400 al
+   * entrar que NO dice que las claves no valgan, y al momento abre. Ese 400 se repite (hasta 3 veces); si sigue, es un fallo de ERP10, no de
+   * las claves. El que dice «invalid_grant / invalid_client» (o un 401) sí es de las claves, a la primera.
+   */
   async entrar(): Promise<TokenGuardado> {
     const c = this.cfg.claves
     const form = {
       grant_type: c.grant_type ?? 'password', client_id: c.client_id, client_secret: c.client_secret,
       username: c.username, password: c.password, nombre_bd: this.cfg.nombreBd.trim(), cod_empresa: this.empresa.codEmpresa,
     }
-    const r = await this.llamar('POST', '/token', form)
+    let r = await this.llamar('POST', '/token', form)
+    for (let intento = 1; intento < MAX_INTENTOS && r.status === 400 && !deLasClaves(r.txt); intento++) {
+      await espera(2000 * intento)
+      r = await this.llamar('POST', '/token', form)
+    }
     const j = (r.json ?? {}) as Record<string, unknown>
     if (r.status !== 200 || typeof j.access_token !== 'string') {
       const motivo = String(j.error_description ?? j.error ?? '').slice(0, 120)
-      if (r.status === 400 || r.status === 401 || /invalid_(grant|client|clientid)/i.test(motivo)) throw new FrenoErp10(FRASES.claves)
+      if (r.status === 401 || deLasClaves(r.txt)) throw new FrenoErp10(FRASES.claves)
       throw new ErrorErp10(`ERP10 no deja entrar (${r.status})${motivo ? `: ${motivo}` : ''}`, r.status)
     }
     const segundos = Number(j.expires_in) || 0
@@ -306,7 +328,7 @@ export class ClienteErp10 {
     const cif = cifDeParametros(r.json)
     if (!cif || !nifLimpio(cif)) throw new FrenoErp10(FRASES.sinNif)
     // X38 · En la empresa de pruebas del despacho el NIF es otro: no para, y se dice (empresaAbierta).
-    this.nifDistinto = nifLimpio(cif) !== nifLimpio(this.empresa.nif)
+    this.nifDistinto = !this.cfg.alta && nifLimpio(cif) !== nifLimpio(this.empresa.nif)
     if (this.nifDistinto && !this.empresa.pruebas) throw new FrenoErp10(FRASES.nif)
     this.nifVisto = nifLimpio(cif)
     this.nombreVisto = nombreDeParametros(r.json)
@@ -350,7 +372,7 @@ export class ClienteErp10 {
       if (r.status === 200) {
         this.nombreVisto = nombreDeParametros(r.json)
         const cif = cifDeParametros(r.json)
-        if (cif) this.nifDistinto = nifLimpio(cif) !== nifLimpio(this.empresa.nif)
+        if (cif && !this.cfg.alta) this.nifDistinto = nifLimpio(cif) !== nifLimpio(this.empresa.nif)
       }
     }
     return { codigo: this.empresa.codEmpresa, nombre: this.nombreVisto, pruebas: this.empresa.pruebas === true, nifDistinto: this.nifDistinto }
@@ -508,7 +530,9 @@ export class ClienteErp10 {
   }
   facturasDelMes(aaaa_mm: string): Promise<Record<string, unknown>[]> {
     const [a, b] = limitesMes(aaaa_mm.replace('-', ''))
-    return this.todas<Record<string, unknown>>(`/api/facturas?${q({ $filter: `Fecha ge ${a} and Fecha le ${b}` })}`)
+    // ESP5 · En orden: sin él, ERP10 da páginas que se pisan (unas facturas dos veces y otras ninguna, con el total cuadrando), y
+    // la que no se ve se volvería a meter.
+    return this.todas<Record<string, unknown>>(`/api/facturas?${q({ $filter: `Fecha ge ${a} and Fecha le ${b}`, $orderby: 'Serie,Documento' })}`)
   }
   // ── X10b · Escribir (solo con `escribir`) ─────────────────────────────────────
   /** ¿Tiene ERP10 la subcuenta? */
@@ -547,6 +571,13 @@ export class ClienteErp10 {
     const j = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null
     if (!j || !(Number(j.Documento) > 0)) throw new ErrorErp10('ERP10 ha contestado al alta sin el número de documento', r.status)
     return j
+  }
+  /** ESP5 · Una factura por su ejercicio, serie y documento; null si no está o ERP10 no la da en 15 s. */
+  async facturaSuelta(ejercicio: string, serie: string, documento: number): Promise<Record<string, unknown> | null> {
+    const r = await this.get<unknown>(`/api/facturas/factura/${encodeURIComponent(ejercicio)}/${encodeURIComponent(serie)}/${documento}`, 15_000)
+    if (r.status !== 200) return null
+    const f = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null | undefined
+    return f && Number(f.Documento) === documento ? f : null
   }
   /** X10d · Da de alta un asiento (ApunteSimplificado); devuelve el que ERP10 guarda, con su Documento. */
   async altaApunte(ap: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -636,6 +667,44 @@ export class ClienteErp10 {
     return { status: r.status, bytes: r.txt.length, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
   }
   /**
+   * API3 · Los otros ingresos u otros gastos de ERP10 de ese ejercicio y esa actividad, el más alto primero (por Numero); `numero`
+   * filtra por uno. Una sola página de `top` filas, con hasta 3 intentos (ERP10 falla a ratos).
+   */
+  async otrosEstimacion(tipo: 'ingreso' | 'gasto', o: { ejercicio: number; actividad: number; numero?: number; top?: number }): Promise<Record<string, unknown>[]> {
+    const f = [`Ejercicio eq ${o.ejercicio}`, `Actividad eq ${o.actividad}`, ...(o.numero ? [`Numero eq ${o.numero}`] : [])].join(' and ')
+    const ruta = () => `/api/otros/${tipo === 'ingreso' ? 'ingresos' : 'gastos'}?` + q({ $filter: f, $orderby: 'Numero desc', $top: o.top ?? 5, $skip: 0 })
+    let r = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>(ruta())
+    for (let k = 1; r.status !== 200 && r.status >= 400 && k < 3; k++) { await espera(1500 * k); r = await this.get(ruta()) }
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 contesta ${r.status} al leer los otros ${tipo === 'ingreso' ? 'ingresos' : 'gastos'}: ${motivoDe(r.json, r.txt)}`, r.status)
+    const filas = Array.isArray(r.json) ? r.json : r.json?.Datos
+    return Array.isArray(filas) ? filas : []
+  }
+  /** API3 · Da de alta un otro ingreso u otro gasto (OtroIngreso / OtroGasto); devuelve el que ERP10 guarda. El Numero lo pone quien llama. */
+  async altaOtroEstimacion(tipo: 'ingreso' | 'gasto', cuerpo: Record<string, unknown>): Promise<Record<string, unknown>> {
+    await this.asegurarToken()
+    const r = await this.llamar('POST', `/api/otros/add/${tipo}`, undefined, cuerpo)
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 no ha dado de alta el otro ${tipo} (${r.status}): ${motivoDe(r.json, r.txt)}`, r.status)
+    const j = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null
+    if (!j || Number(j.Numero) !== Number(cuerpo.Numero)) throw new ErrorErp10('ERP10 ha contestado al alta sin devolver el número que se le mandó', r.status)
+    return j
+  }
+  /** API3 · Los bienes de inversión (inmovilizados) de una empresa de ERP10. Solo lee. Con hasta 3 intentos. */
+  async inmovilizadosEstimacion(empresa: number): Promise<Record<string, unknown>[]> {
+    const ruta = `/api/facturasestimaciones/inmovilizados/${empresa}`
+    let r = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>(ruta)
+    for (let k = 1; r.status !== 200 && r.status >= 400 && k < 3; k++) { await espera(1500 * k); r = await this.get(ruta) }
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 contesta ${r.status} al leer los bienes de inversión: ${motivoDe(r.json, r.txt)}`, r.status)
+    const filas = Array.isArray(r.json) ? r.json : r.json?.Datos
+    return Array.isArray(filas) ? filas : []
+  }
+  /** API3 · Da de alta un bien de inversión (Inmovilizado). El Codigo lo pone quien llama; ERP10 no deja borrarlo por la API. */
+  async altaInmovilizadoEstimacion(cuerpo: Record<string, unknown>): Promise<{ status: number; json: unknown }> {
+    await this.asegurarToken()
+    const r = await this.llamar('POST', '/api/facturasestimaciones/add/inmovilizado', undefined, cuerpo)
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 no ha dado de alta el bien (${r.status}): ${motivoDe(r.json, r.txt)}`, r.status)
+    return { status: r.status, json: r.json }
+  }
+  /**
    * SYN3 · Cambia (PUT …/update/emitida o …/update/recibida) un documento de estimación que YA está en ERP10: el cuerpo entero,
    * con su Ejercicio, Actividad y Numero (los de ERP10). Devuelve lo que contesta ERP10; quien llama lo lee de vuelta y compara.
    */
@@ -650,6 +719,28 @@ export class ClienteErp10 {
   async pdfEmitidaEstimacion(ejercicio: number, actividad: number, numero: number): Promise<{ status: number; bytes: number; motivo: string | null }> {
     const r = await this.get<unknown>(`/api/facturasestimaciones/emitida/getfile/${ejercicio}/${numero}/${actividad}`)
     return { status: r.status, bytes: r.txt.length, motivo: r.status === 200 ? null : motivoDe(r.json, r.txt) }
+  }
+
+  /**
+   * ALT4b · BAJA el PDF de un documento de estimación traído de ERP10 (getfile; solo GET). 200 con los bytes de un PDF (%PDF-) = tiene;
+   * 404, o 200 vacío / que no es un PDF = ERP10 no lo tiene (sin_pdf); el resto (500 a ratos, 401…) = a reintentar.
+   */
+  async bajarPdfEstimacion(libro: 'emitida' | 'recibida', o: { ejercicio: number; actividad: number; numero: number; empresa: number }): Promise<{ resultado: 'pdf' | 'sin_pdf' | 'reintentar'; status: number; pdf?: Uint8Array; motivo?: string }> {
+    await this.asegurarToken()
+    const ruta = libro === 'emitida'
+      ? `/api/facturasestimaciones/emitida/getfile/${o.ejercicio}/${o.numero}/${o.actividad}`
+      : `/api/facturasestimaciones/recibida/getfile/${o.ejercicio}/${o.empresa}/${o.numero}/${o.actividad}`
+    const r = await this.llamar('GET', ruta, undefined, undefined, 45_000, true)
+    if (r.status === 200 && r.bytes) {
+      const marca = String.fromCharCode(...r.bytes.subarray(0, 5))
+      if (marca === '%PDF-') return { resultado: 'pdf', status: 200, pdf: r.bytes }
+      return { resultado: 'sin_pdf', status: 200, motivo: r.bytes.length === 0 ? 'ERP10 contesta vacío' : 'ERP10 no da un PDF' }
+    }
+    if (r.status === 200) return { resultado: 'sin_pdf', status: 200, motivo: 'ERP10 contesta vacío' }
+    if (r.status === 404) return { resultado: 'sin_pdf', status: 404, motivo: 'ERP10 no tiene este PDF' }
+    // Sin fichero en su almacén: ERP10 lo dice con un 500 que no pasa nunca (no es un fallo pasajero).
+    if (r.status === 500 && /container does not exist|blob does not exist|not found/i.test(r.txt)) return { resultado: 'sin_pdf', status: 500, motivo: 'ERP10 no tiene este PDF' }
+    return { resultado: 'reintentar', status: r.status, motivo: `ERP10 contesta ${r.status}` }
   }
 
   /** El PDF de una factura (getfile), solo para ver si se baja: estado y tamaño. */

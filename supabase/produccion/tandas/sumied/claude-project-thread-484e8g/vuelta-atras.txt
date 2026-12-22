@@ -1,0 +1,4 @@
+# RET2a: la vuelta atrás devuelve las dos funciones a su respaldo y quita la nueva.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-484e8g.sql
+supabase/vuelta-atras/20261219T1601_484e8g_ret2a_calcular_desde_libros.down.sql
+supabase/vuelta-atras/20261219T1600_484e8g_ret2a_retenciones_desde_libros.down.sql

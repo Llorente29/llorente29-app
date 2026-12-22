@@ -1,0 +1,11 @@
+# BCH · CRM · Bandeja: correos huérfanos (19/12/2026). Rama crm/bandeja-correos-huerfanos.
+# 0100 añade (funciones al lado, columnas nulas) y pone dos disparadores nuevos (declarados «cambia»).
+# 0105 enlaza por su correo las conversaciones que ya existen (cambia datos: «autorizo»).
+# 0110 repasa lo anterior al arranque desde el 01/12 (solo añade filas a la cola; para si pasa de 1 $ por cuenta).
+# 0115 reparte las tareas automáticas sin responsable o las manda a la cola de la bandeja (cambia datos: «autorizo»).
+# El ensayo (rollback) imprime las simulaciones (RAISE WARNING, solo cifras) y el recuento. El real lo lanza Julio.
+cuenta: scripts/conta/produccion/cuentas/crm-bandeja-correos-huerfanos.sql
+supabase/migrations/20261219T0100_bch1_correo_cliente.sql
+supabase/migrations/20261219T0105_bch2_enlazar_existentes.sql
+supabase/migrations/20261219T0110_bch3_repaso_previo.sql
+supabase/migrations/20261219T0115_bch4_tareas_sin_responsable.sql

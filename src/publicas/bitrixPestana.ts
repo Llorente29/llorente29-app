@@ -153,17 +153,17 @@ function bloqueServicios(p: Pestana): HTMLElement {
   return servicios
 }
 
-/** nº 17, B · Cuotas y cobros · «Trabajos fuera de la cuota», con «Facturar un trabajo» (Code 1: conta_trabajo_suelto_poner). */
+/** nº 17, B · Cuotas y cobros · «Trabajos fuera de la cuota». TE2: ya no se factura desde aquí; el botón «Trabajo extra» vive en la ficha de Sumied. */
 function bloqueSueltos(p: Pestana): HTMLElement | null {
   const s = vista.sueltos
   if (!s) return null
+  const enSumied = `${window.location.origin}${rutaClienteGestoria(p.clienteId, p.empresaId)}`
   const caja = h('section', { class: 'bloque', 'aria-labelledby': 'gb-suel' },
     h('div', { class: 'titulo-con-boton' }, h('h2', { id: 'gb-suel' }, 'Trabajos fuera de la cuota'),
-      s.puede && s.servicios.length && p.empresaId && !vista.abierto ? boton('Facturar un trabajo', 'normal', () => abrir_({ tipo: 'suelto' })) : null))
+      h('a', { href: enSumied, target: '_blank', rel: 'noopener', 'data-prueba': 'trabajo-extra-en-sumied' }, 'Apuntar un trabajo extra, en Sumied ↗')))
   if (vista.abierto?.tipo === 'suelto') caja.append(formularioSuelto(p, s))
-  if (!s.puede) caja.append(h('div', { class: 'pequeno' }, 'Puedes verlos, pero solo un administrador o un encargado de la cuenta puede facturar un trabajo.'))
-  else if (!s.servicios.length) caja.append(h('div', { class: 'pequeno' }, 'Tu tarifa no tiene servicios que se cobren «cada vez». Ponlos en Sumied para facturarlos desde aquí.'))
-  if (!s.hechos.length && s.puede) caja.append(h('div', { class: 'vacio' }, 'Ninguno sin cobrar. Una renta, una escritura, una regularización: se factura desde aquí.'))
+  caja.append(h('div', { class: 'pequeno' }, 'Los trabajos extra se apuntan en la ficha del cliente en Sumied (botón «Trabajo extra»), con su visto bueno y sus plazos.'))
+  if (!s.hechos.length && s.puede) caja.append(h('div', { class: 'vacio' }, 'Ninguno sin cobrar.'))
   for (const x of s.hechos) caja.append(h('div', { class: 'fila', 'data-prueba': 'suelto' }, h('span', {}, h('b', {}, x.texto), h('div', { class: 'pequeno' }, x.recibo)), h('span', { class: 'derecha' }, x.importe)))
   return caja
 }

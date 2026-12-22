@@ -1,0 +1,3 @@
+# TAR2 · Línea de sistema al marcar un paso: la 20261220T0130 (función y disparador nuevos); su prueba, detrás, en ROLLBACK.
+supabase/migrations/20261220T0130_c3vqwj_tar2_paso_hecho_linea.sql
+supabase/staging/sql/20261220_tar2_paso_hecho_prueba.sql

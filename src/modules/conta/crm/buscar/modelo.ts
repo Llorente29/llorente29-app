@@ -70,6 +70,7 @@ const APOYO_PAGINA: Record<string, string> = {
   tareas: 'Lista, tablero y calendario',
   chat: 'El chat del equipo y sus departamentos',
   cobros: 'Las notas de cargo y la cobranza de fin de mes',
+  indicadores: 'Dirección · cuota, margen, pérdida y devoluciones del despacho',
   informes: 'Cómo van las ventas y las respuestas',
   equipo: 'Las personas del despacho',
   copiaBitrix: 'Cómo va la copia',
@@ -82,6 +83,7 @@ const PALABRAS_PAGINA: Record<string, string> = {
   tareas: 'tareas pendientes calendario tablero',
   chat: 'chat mensajes equipo departamentos grupos',
   cobros: 'cobros cobranza notas de cargo recibos deben impagados',
+  indicadores: 'indicadores direccion panel cuota margen kpi rentabilidad devoluciones plazos',
   informes: 'informes ventas cifras estadisticas',
   equipo: 'equipo personas empleados compañeros departamentos',
   copiaBitrix: 'bitrix copia bitrix24',
@@ -101,6 +103,7 @@ export function acciones(base: string, volver: string, forma: Forma): Accion[] {
   const r = (ruta: string) => `${base}/${ruta}`
   return [
     { clave: 'hacer:tarea', tipo: 'hacer', titulo: 'Nueva tarea', apoyo: 'En Tareas, con el cursor ya puesto', palabras: 'crear nueva añadir tarea pendiente encargar', hacer: { ruta: r('crm/tareas?nueva=1') } },
+    { clave: 'hacer:cola-bandeja', tipo: 'hacer', titulo: 'Cola de la bandeja', apoyo: 'Tareas creadas solas que no lleva nadie', palabras: 'cola bandeja tareas sin responsable sin asignar nadie correo', hacer: { ruta: r('crm/tareas?vista=cola_bandeja') } },
     { clave: 'hacer:sin-contestar', tipo: 'hacer', titulo: 'Mensajes sin contestar', apoyo: 'La bandeja, solo lo que espera respuesta', palabras: 'mensajes correo whatsapp contestar responder pendientes', hacer: { ruta: r('crm?bandeja=sin_contestar') } },
     forma.tema === 'claro'
       ? { clave: 'hacer:oscuro', tipo: 'hacer', titulo: 'Ver en oscuro', apoyo: 'Tu forma de verlo (solo cambia para ti)', palabras: 'oscuro noche tema color modo', hacer: { forma: { tema: 'oscuro' } } }
@@ -111,6 +114,10 @@ export function acciones(base: string, volver: string, forma: Forma): Accion[] {
     // NAV1 (navegabilidad, 18/12) · Las páginas salen del menú del CRM (PAGINAS_CRM_EN_MENU): una página nueva del menú
     // sale aquí sola. Más las que se abren desde Clientes, que no van en el menú.
     ...PAGINAS_CRM_EN_MENU.map((p): Accion => ({ clave: `ir:${p.id}`, tipo: 'ir', titulo: p.etiqueta, apoyo: APOYO_PAGINA[p.id], palabras: PALABRAS_PAGINA[p.id] ?? '', hacer: { ruta: r(p.ruta) } })),
+    // CRMORG3 · El organigrama (Equipo › Organigrama): árbol por áreas, con la carga de cada uno.
+    { clave: 'ir:organigrama', tipo: 'ir', titulo: 'Organigrama', apoyo: 'Equipo › Organigrama: áreas, jefes y carga', palabras: 'organigrama areas área equipos departamentos jefes carga capacidad fiscal contable laboral renta mercantil', hacer: { ruta: r('crm/equipo?pestana=organigrama') } },
+    // CRMORG5 · Montar el organigrama en tres pasos: áreas, quién está en cada una (y su jefe) y capacidad.
+    { clave: 'ir:montar-organigrama', tipo: 'ir', titulo: 'Montar el organigrama', apoyo: 'Tres pasos: áreas, quién está en cada una y su capacidad', palabras: 'montar organigrama empezar areas área equipo jefes capacidad asistente', hacer: { ruta: r('crm/equipo/empezar') } },
     ...PAGINAS_DE_CLIENTES.map((p): Accion => ({ clave: `ir:${p.id}`, tipo: 'ir', titulo: p.titulo, apoyo: p.apoyo, palabras: p.palabras, hacer: { ruta: r(p.ruta) } })),
     { clave: 'ir:sumied', tipo: 'ir', titulo: 'Volver a Sumied', apoyo: 'A la última pantalla de Sumied', palabras: 'volver salir sumied contabilidad', hacer: { ruta: volver } },
   ]

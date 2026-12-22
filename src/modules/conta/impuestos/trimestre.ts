@@ -400,6 +400,10 @@ export function liquidacion303(casillas: CasillaTrimestre[]) {
 /** Una fila del libro de IVA del trimestre, lo que hace falta para casarlo con el 303. */
 export type FilaLibroTrimestre = {
   book: string; tax_rate: number | null; tax_amount: number; reverse_charge: boolean; operation_key: string | null; investment_good: boolean
+  /** REQ1: el recargo de equivalencia de la venta (0 si no lleva). */
+  surcharge_amount?: number | null
+  /** REQ1: su base, para saber si el recargo del 21 % es el 5,2 % o el 1,75 % del tabaco. */
+  tax_base?: number | null
 }
 export type LineaCuadre = { casilla: string; texto: string; libro: number; presentado: number; casa: boolean }
 
@@ -411,21 +415,28 @@ export type LineaCuadre = { casilla: string; texto: string; libro: number; prese
  */
 export function cuadreLibro303(filas: FilaLibroTrimestre[], casillas: CasillaTrimestre[]): LineaCuadre[] {
   const cent = (x: number | null | undefined) => Math.round(Number(x ?? 0) * 100)
-  const suma = (f: (x: FilaLibroTrimestre) => boolean) => filas.filter(f).reduce((a, x) => a + cent(x.tax_amount), 0)
+  const suma = (f: (x: FilaLibroTrimestre) => boolean, campo: 'tax_amount' | 'surcharge_amount' = 'tax_amount') => filas.filter(f).reduce((a, x) => a + cent(x[campo]), 0)
   const recibida = (x: FilaLibroTrimestre) => x.book === 'received'
+  // El recargo del 21 % es el 5,2 % de la base, salvo el tabaco, que es el 1,75 % y va a la [158].
+  const esTabaco = (x: FilaLibroTrimestre) => Math.abs(Number(x.tax_base ?? 0)) > 0 && Math.abs(Math.abs(Number(x.surcharge_amount ?? 0)) - Math.abs(Number(x.tax_base)) * 0.0175) < Math.abs(Math.abs(Number(x.surcharge_amount ?? 0)) - Math.abs(Number(x.tax_base)) * 0.052)
   const intra = (x: FilaLibroTrimestre) => recibida(x) && x.reverse_charge && x.operation_key === '09'
-  const reglas: [string, string, (x: FilaLibroTrimestre) => boolean][] = [
+  const reglas: [string, string, (x: FilaLibroTrimestre) => boolean, ('tax_amount' | 'surcharge_amount')?][] = [
     ['03', 'IVA de las ventas al 4 %', (x) => x.book === 'issued' && Number(x.tax_rate) === 4 && !x.reverse_charge],
     ['06', 'IVA de las ventas al 10 %', (x) => x.book === 'issued' && Number(x.tax_rate) === 10 && !x.reverse_charge],
     ['09', 'IVA de las ventas al 21 %', (x) => x.book === 'issued' && Number(x.tax_rate) === 21 && !x.reverse_charge],
+    // REQ1: el recargo de equivalencia de las ventas (0,5 % con el 4 %, 1,4 % con el 10 %, 5,2 % con el 21 %).
+    ['170', 'Recargo de equivalencia de las ventas al 4 %', (x) => x.book === 'issued' && Number(x.tax_rate) === 4 && !x.reverse_charge, 'surcharge_amount'],
+    ['21', 'Recargo de equivalencia de las ventas al 10 %', (x) => x.book === 'issued' && Number(x.tax_rate) === 10 && !x.reverse_charge, 'surcharge_amount'],
+    ['24', 'Recargo de equivalencia de las ventas al 21 %', (x) => x.book === 'issued' && Number(x.tax_rate) === 21 && !x.reverse_charge && !esTabaco(x), 'surcharge_amount'],
+    ['158', 'Recargo de equivalencia del tabaco (1,75 %)', (x) => x.book === 'issued' && Number(x.tax_rate) === 21 && !x.reverse_charge && esTabaco(x), 'surcharge_amount'],
     ['11', 'IVA de las adquisiciones intracomunitarias', intra],
     ['13', 'IVA de otras compras con inversión del sujeto pasivo', (x) => recibida(x) && x.reverse_charge && x.operation_key !== '09'],
     ['29', 'IVA deducible de compras y gastos corrientes', (x) => recibida(x) && !x.investment_good && (!x.reverse_charge || x.operation_key !== '09')],
     ['37', 'IVA deducible de las adquisiciones intracomunitarias', intra],
   ]
   const pres = new Map(casillas.map((c) => [c.casilla.padStart(2, '0'), cent(c.valor)]))
-  return reglas.flatMap(([casilla, texto, f]) => {
-    const libro = suma(f), presentado = pres.get(casilla) ?? 0
+  return reglas.flatMap(([casilla, texto, f, campo]) => {
+    const libro = suma(f, campo), presentado = pres.get(casilla) ?? 0
     return libro === 0 && presentado === 0 ? [] : [{ casilla, texto, libro: libro / 100, presentado: presentado / 100, casa: libro === presentado }]
   })
 }
@@ -477,6 +488,8 @@ export interface AsientoRetencion {
 type Suma = { asientos: number; base: number; retenido: number; perceptores?: number }
 export interface RetencionesDiario {
   desde: string; hasta: string
+  /** RET2a · De dónde salen: el diario, o los libros de un autónomo en estimación (sin diario). */
+  origen?: 'diario' | 'libros'
   asientos: AsientoRetencion[]
   sumas: { '115': Suma; '111_nomina': Suma; '111_profesional': Suma; sin_modelo: { asientos: number; retenido: number }; pagos: number; aperturas: number }
   lineas_640: { asiento: string; fecha: string; importe: number; concepto: string | null }[]

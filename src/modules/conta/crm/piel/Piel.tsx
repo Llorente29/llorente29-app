@@ -5,11 +5,13 @@
 // atributos y los vacíos. Todas las pantallas del CRM van dentro de <MarcoCrm>, que pone la piel (piel.css).
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, Search, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, MessagesSquare, RefreshCw, Sun, Users, Contact, FileStack, UserCog, Wallet, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Search, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, MessagesSquare, RefreshCw, Sun, Users, Contact, FileStack, UserCog, Wallet, LineChart, Sparkles, type LucideIcon } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
+import { Campana } from '@/modules/conta/avisos/Campana'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
-import { entradasDelMenu, estaAbierta, type ColorCrm, type IconoCrm } from '@/modules/conta/crm/piel/navegacion'
+import { entradasDelMenu, estaAbierta, type ColorCrm, type GrupoMenu, type IconoCrm } from '@/modules/conta/crm/piel/navegacion'
 import { useForma, type Densidad, type Tema } from '@/modules/conta/crm/piel/forma'
+import { useMenuFijo } from '@/modules/conta/crm/piel/menuFijo'
 import { aDondeVolver, leerPantallaDeSumied } from '@/modules/conta/crm/piel/volver'
 import { usePestana } from '@/modules/conta/diseno/plantillas/pestana'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -22,7 +24,11 @@ const Buscador = lazy(() => import('@/modules/conta/crm/buscar/Buscador'))
 const PanelFicha = lazy(() => import('@/modules/conta/crm/buscar/PanelFicha'))
 const PanelPersona = lazy(() => import('@/modules/conta/crm/equipo/PanelPersona'))
 
+/** Abre el buscador del CRM (Ctrl K) desde cualquier pantalla: `window.dispatchEvent(new Event(EVENTO_BUSCAR))`. */
+export const EVENTO_BUSCAR = 'crm:buscar'
+
 const ICONOS: Record<IconoCrm, LucideIcon> = {
+  indicadores: LineChart, agentes: Sparkles,
   hoy: Sun, clientes: Contact, bandeja: Inbox, tareas: CheckCircle2, fichas: Kanban, informes: BarChart3, equipo: Users, copia: RefreshCw, chat: MessagesSquare, cobros: Wallet, reparto: UserCog, plantillas: FileStack,
 }
 
@@ -44,12 +50,17 @@ function Par<T extends string>({ nombre, valor, opciones, alCambiar }: {
   )
 }
 
+/** Una entrada del submenú propio de una pantalla (p. ej. «Ajustes · Plantillas»): con su icono de color y, si hay dato, su cifra. */
+export interface EntradaLateral { id: string; et: string; color: ColorCrm; icono: LucideIcon; href: string; cifra?: number | null }
+/** El submenú propio: sustituye a los grupos del CRM en esa pantalla, con una salida («Todo el CRM») y el título de su grupo. */
+export interface LateralPropio { titulo: string; volver: { et: string; href: string }; entradas: EntradaLateral[]; actual: string }
+
 /**
  * Todo el CRM va dentro: pone la piel y el marco propio a pantalla completa (CRM11, módulo 1 del mapa): «Volver a
  * Sumied» arriba, el menú con sus iconos de color y, abajo, «Tu forma de verlo». `actual` es el id de la pantalla en
  * PAGINAS_CRM.
  */
-export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?: Partial<Record<string, number>>; children: ReactNode }) {
+export function MarcoCrm({ actual, cifras, lateral, children }: { actual: string; cifras?: Partial<Record<string, number>>; lateral?: LateralPropio; children: ReactNode }) {
   const entradas = entradasDelMenu()
   const [forma, cambiarForma] = useForma()
   const volver = aDondeVolver(leerPantallaDeSumied(), rutaConta(CONTA.rutas.inicio))
@@ -63,7 +74,10 @@ export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?
     return () => { document.title = antes }
   }, [nombrePantalla, enVentana])
   // CRM14 · Ctrl K (⌘K en Mac) abre el buscador desde cualquier pantalla del CRM, también escribiendo en un campo.
-  const { accountId: cuenta } = useCuentaConta()
+  const { accountId: cuenta, userId } = useCuentaConta()
+  // Ficha v4 · El menú va plegado en un carril de 56 px y se despliega por encima al pasar el ratón; «Dejar el menú
+  // abierto» lo fija, recordado por persona (menuFijo.ts).
+  const [menuFijo, cambiarMenuFijo] = useMenuFijo(userId)
   const navegar = useNavigate()
   const [buscando, setBuscando] = useState(false)
   const [abierto, setAbierto] = useState<{ ficha: string } | { persona: string } | null>(null)
@@ -73,8 +87,11 @@ export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?
     const tecla = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setBuscando((v) => !v) }
     }
+    // Ficha v4 · «Buscar o hacer… Ctrl K» de la barra de la ficha abre este mismo buscador.
+    const abrir = () => setBuscando(true)
     window.addEventListener('keydown', tecla)
-    return () => window.removeEventListener('keydown', tecla)
+    window.addEventListener(EVENTO_BUSCAR, abrir)
+    return () => { window.removeEventListener('keydown', tecla); window.removeEventListener(EVENTO_BUSCAR, abrir) }
   }, [enVentana])
   const hacer = (h: Hacer) => {
     setBuscando(false)
@@ -83,27 +100,46 @@ export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?
     else if ('persona' in h) setAbierto({ persona: h.persona })
   }
   const personaAbierta = abierto && 'persona' in abierto ? equipoQ.equipo.find((p) => p.clave === abierto.persona) ?? null : null
-  const grupo = (g: 'trabajo' | 'despacho') => entradas.filter((e) => e.grupo === g).map((e) => {
+  const grupo = (g: GrupoMenu) => entradas.filter((e) => e.grupo === g).map((e) => {
     const n = cifras?.[e.id]
     return (
-      <Link key={e.id} to={e.href} className="crm-nav" aria-current={estaAbierta(e, actual) ? 'page' : undefined}>
-        <Ico icono={ICONOS[e.icono]} color={e.color} />{e.etiqueta}
+      <Link key={e.id} to={e.href} className="crm-nav" aria-current={estaAbierta(e, actual) ? 'page' : undefined} title={menuFijo ? undefined : e.etiqueta}>
+        <Ico icono={ICONOS[e.icono]} color={e.color} /><span className="crm-nav-et">{e.etiqueta}</span>
         {n ? <span className={`crm-nav-cifra crm-c-${e.color}`} aria-label={`${n} pendientes`}>{n}</span> : null}
       </Link>
     )
   })
   return (
     // `cx` trae los tokens del patrón (el CRM ya no va dentro del marco de Sumied); `crm-piel`, dentro, les da los colores del CRM.
-    <div className="cx crm-raiz"><div className="crm-piel crm-marco" data-tema={forma.tema} data-densidad={forma.densidad}>
+    <div className="cx crm-raiz"><div className="crm-piel crm-marco" data-tema={forma.tema} data-densidad={forma.densidad} data-menu={menuFijo ? 'fijo' : 'carril'}>
+      <div className="crm-lado-hueco">
       <nav className="crm-lado" aria-label={`Menú del ${MARCA_CRM.nombre}`}>
-        <Link to={volver} className="crm-volver"><ArrowLeft size={14} aria-hidden />Volver a Sumied</Link>
+        <Link to={volver} className="crm-volver" title={menuFijo ? undefined : 'Volver a Sumied'}><ArrowLeft size={14} aria-hidden /><span className="crm-nav-et">Volver a Sumied</span></Link>
         <div className="crm-marca"><span className="crm-marca-letra" aria-hidden>{MARCA_CRM.nombre[0]}</span><span className="crm-marca-nombre">{MARCA_CRM.nombre}</span><span className="crm-marca-pie">de Sumied</span></div>
-        <button type="button" className="crm-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts="Control+K">
+        <button type="button" className="crm-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts="Control+K" title={menuFijo ? undefined : 'Buscar o hacer… · Ctrl K'}>
           <Search size={15} aria-hidden /><span className="crm-buscar-texto">Buscar o hacer…</span><kbd className="crm-buscar-tecla">Ctrl K</kbd>
         </button>
-        {grupo('trabajo')}
-        <div className="crm-nav-titulo">Despacho</div>
-        {grupo('despacho')}
+        <Campana clase="crm-nav crm-nav-boton" siempre etiqueta="Avisos" />
+        {lateral ? (
+          <>
+            <Link to={lateral.volver.href} className="crm-nav" title={menuFijo ? undefined : lateral.volver.et}><ArrowLeft size={14} aria-hidden /><span className="crm-nav-et">{lateral.volver.et}</span></Link>
+            <div className="crm-nav-titulo">{lateral.titulo}</div>
+            {lateral.entradas.map((e) => (
+              <Link key={e.id} to={e.href} className="crm-nav" aria-current={e.id === lateral.actual ? 'page' : undefined} title={menuFijo ? undefined : e.et}>
+                <Ico icono={e.icono} color={e.color} /><span className="crm-nav-et">{e.et}</span>
+                {e.cifra != null ? <span className="crm-nav-cifra crm-nav-cifra-suave">{e.cifra.toLocaleString('es-ES')}</span> : null}
+              </Link>
+            ))}
+          </>
+        ) : (
+          <>
+            {grupo('trabajo')}
+            <div className="crm-nav-titulo">Despacho</div>
+            {grupo('despacho')}
+            <div className="crm-nav-titulo">Dirección</div>
+            {grupo('direccion')}
+          </>
+        )}
         <section className="crm-forma" aria-label="Tu forma de verlo">
           <div className="crm-forma-titulo">Tu forma de verlo</div>
           <Par<Densidad> nombre="Espacio" valor={forma.densidad} alCambiar={(v) => cambiarForma({ densidad: v })}
@@ -111,7 +147,13 @@ export function MarcoCrm({ actual, cifras, children }: { actual: string; cifras?
           <Par<Tema> nombre="Color" valor={forma.tema} alCambiar={(v) => cambiarForma({ tema: v })}
             opciones={[{ v: 'claro', et: 'Claro' }, { v: 'oscuro', et: 'Oscuro' }]} />
         </section>
+        <button type="button" className="crm-nav crm-menu-fijo" aria-pressed={menuFijo} onClick={() => cambiarMenuFijo(!menuFijo)}
+          title={menuFijo ? 'Plegar el menú: queda un carril de iconos' : 'Dejar el menú abierto'}>
+          {menuFijo ? <PanelLeftClose size={15} aria-hidden /> : <PanelLeftOpen size={15} aria-hidden />}
+          <span className="crm-nav-et">{menuFijo ? 'Plegar el menú' : 'Dejar el menú abierto'}</span>
+        </button>
       </nav>
+      </div>
       <div className="crm-principal">{children}</div>
       {cuenta && (buscando || abierto) && (
         <Suspense fallback={null}>

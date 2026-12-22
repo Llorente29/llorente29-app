@@ -142,7 +142,7 @@ export const PRODUCTOS: Producto[] = [
       { id: 'cierre', etiqueta: 'Cierre y Registro', icono: 'cierre', ruta: `${R.libros}/cierre/ejercicios`, prefijos: [`${R.libros}/cierre`, `${R.libros}/anuales`, `${R.bancos}/cierre`] },
       // N07: Importar ya no es solo de Diez: abre «Traer de ERP10», que es para cualquier empresa que venga de
       // otro programa. Con Diez, «Pendientes de adjuntar en Diez» sigue en su cinta, al lado.
-      { id: 'importar', etiqueta: 'Importar', icono: 'importar', ruta: R.traerErp10, prefijos: [R.traerErp10, R.pendientesDiez] },
+      { id: 'importar', etiqueta: 'Importar', icono: 'importar', ruta: R.traerErp10, prefijos: [R.traerErp10, R.pendientesDiez], solo: 'plan_general' },
       // AUT1 · Con estimación (autónomos), los libros de ingresos y gastos, las facturas con su grupo y los otros (en el
       // núcleo, su propia cinta: Ficheros · Ingresos / Gastos · Listados).
       { id: 'estimacion', etiqueta: 'Libros de ingresos y gastos', icono: 'listados', ruta: R.estLibroIngresos, prefijos: ['estimacion'], solo: 'estimacion' },
@@ -161,8 +161,12 @@ export const PRODUCTOS: Producto[] = [
       { id: 'facturarMes', etiqueta: 'Facturar el mes', icono: 'facturas', ruta: R.facturarMes, prefijos: [R.facturarMes] },
       // E9b (maqueta E9) · «Recibos y cobros»: el recibo del mes de cada cliente y su cobro (en el núcleo, Facturación › Ventas).
       { id: 'recibosCobros', etiqueta: 'Recibos y cobros', icono: 'cobros', ruta: R.recibosCobros, prefijos: [R.recibosCobros] },
+      // CUO1 (19/12) · «Cuotas del mes»: cada cuota frente a GoCardless, con Excel e «Igualar a GoCardless».
+      { id: 'cuotasDelMes', etiqueta: 'Lo previsto del mes', icono: 'cobros', ruta: R.cuotasDelMes, prefijos: [R.cuotasDelMes] },
       // Q10 (25/11) · «Facturas del mes»: lo cobrado por GoCardless frente a la facturación de Cegid.
       { id: 'facturasCuotas', etiqueta: 'Facturas del mes', icono: 'facturas', ruta: R.facturasCuotas, prefijos: [R.facturasCuotas] },
+      // IND-C2 · «Frente a GoCardless»: las diferencias entre las cuotas de Sumied y las suscripciones de GoCardless, al céntimo.
+      { id: 'bandejaGc', etiqueta: 'Frente a GoCardless', icono: 'cobros', ruta: R.bandejaGc, prefijos: [R.bandejaGc] },
       { id: 'tarifasGestoria', etiqueta: 'Tarifa y paquetes', icono: 'facturas', ruta: R.tarifasGestoria, prefijos: [R.tarifasGestoria] },
     ],
   },

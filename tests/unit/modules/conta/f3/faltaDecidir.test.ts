@@ -17,6 +17,11 @@ describe('F3c-1 · propuestas', () => {
     expect(p).toMatchObject({ cliente: 7, concepto: '0022', conceptoNombre: 'Alta de trabajador', seguro: true })
     expect(p!.porque).toEqual(['el nombre de quien paga coincide con su ficha', 'es lo que paga otros meses'])
   })
+  it('TXT1 · el banco nombra otro servicio que el propuesto: aviso delante y sin «seguro»', () => {
+    const p = proponerBanco(banco({ texto: 'SERVICIO SOLICITUD DE AYUDA DE TARIFA 0' }), { ...base, facturas: [{ cliente: 7, fecha: '2099-10-03', totalCent: 12100, conceptos: ['0022'] }] })
+    expect(p).toMatchObject({ concepto: '0022', seguro: false })
+    expect(p!.porque[0]).toMatch(/^⚠ El texto del banco dice «SERVICIO SOLICITUD DE AYUDA DE TARIFA 0»/)
+  })
   it('solo lo que más se le factura: duda', () => {
     const p = proponerBanco(banco({ cent: 9999 }), { ...base, facturas: [{ cliente: 7, fecha: '2099-10-03', totalCent: 12100, conceptos: ['0022'] }] })
     expect(p).toMatchObject({ concepto: '0022', seguro: false })

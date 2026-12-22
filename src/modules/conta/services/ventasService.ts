@@ -21,11 +21,16 @@ import { leerLibroRegistro } from '@/modules/conta/services/librosService'
 import { leerEnviosDiez, leerEnvioEmpresa } from '@/modules/conta/services/envioDiezService'
 import { MAX_FILAS, facturasDeAnotaciones, mesesDeLaVentana } from '@/modules/conta/facturacion/emitidas'
 import type { AnotacionLibro } from '@/modules/conta/lib/libroRegistro'
-import { cifrasGuardadas, conDiasTpv, conLibroTpv, diezDeFactura, diferenciaDe, repetidasDeLaBase, type EstadoCobroBase, type FacturaVenta, type FilaEmitidaTpv, type FilaLibroTpv, type OrigenFactura } from '@/modules/conta/lib/facturasVenta'
+import { cifrasDe, cifrasGuardadas, conDiasTpv, conLibroTpv, diezDeFactura, diferenciaDe, repetidasDeLaBase, type EstadoCobroBase, type FacturaVenta, type FilaEmitidaTpv, type FilaLibroTpv, type OrigenFactura } from '@/modules/conta/lib/facturasVenta'
 import { jsPDF } from 'jspdf'
 import { facturaVentaPdf, type DatosFacturaPdf } from '../../../../supabase/functions/_shared/facturaVentaPdf.ts'
 import { facturaSumiedPdf, type DatosFacturaSumied } from '../../../../supabase/functions/_shared/facturaSumiedPdf.ts'
-import { montarDatosSumied } from '../../../../supabase/functions/_shared/cobro/facturaSumiedDatos.ts'
+import { comprobarFacturaQbo, facturaQboPdf, type DatosFacturaQbo } from '../../../../supabase/functions/_shared/facturaQboPdf.ts'
+import { datosQboDeVenta, direccionQbo, guardadoEsLaFactura, pagadoDeCobros } from '../../../../supabase/functions/_shared/factura/qboDeVenta.ts'
+import { emisorQbo } from '../../../../supabase/functions/_shared/factura/emisorQbo.ts'
+import { datosDeEmitida, emitidaDeLaBase } from '../../../../supabase/functions/_shared/factura/loteQbo/lote.ts'
+import { datosQboDeRecibo } from '../../../../supabase/functions/_shared/cobro/qboDeRecibo.ts'
+import { idsDeLinea, montarDatosSumied } from '../../../../supabase/functions/_shared/cobro/facturaSumiedDatos.ts'
 import { modulosQr } from '@/modules/conta/lib/verifactu/qr'
 import { MENCION_SIN_IVA, aTipoVenta, dePorque, type PorqueSinIva } from '@/modules/conta/lib/ventasSinIva'
 
@@ -160,6 +165,8 @@ export interface CobroFactura { id: string; fecha: string; importe: number; form
 
 export interface FacturaGuardada {
   id: string
+  /** FQM1 · Su empresa (para saber con qué modelo de PDF sale). */
+  companyId?: string
   estado: 'borrador' | 'emitida' | 'anulada'
   rectificativa: boolean
   corrige: { id: string; numero: string | null; tipo: 'importes' | 'anular' | 'datos'; motivo: string | null } | null
@@ -210,7 +217,7 @@ export async function leerFactura(accountId: string, id: string): Promise<Factur
   ])
   const cli = (f.customer ?? {}) as Fila
   return {
-    id: String(f.id), estado: String(f.status) as FacturaGuardada['estado'], rectificativa: f.doc_type === 'rectificativa',
+    id: String(f.id), companyId: String(f.company_id), estado: String(f.status) as FacturaGuardada['estado'], rectificativa: f.doc_type === 'rectificativa',
     corrige: f.corrects_id ? { id: String(f.corrects_id), numero: s(original[0]?.number_text), tipo: String(f.correction_kind) as 'importes' | 'anular' | 'datos', motivo: s(f.correction_reason) } : null,
     origen: String(f.origin) as OrigenFactura, serie: String(f.series_code), numero: s(f.number_text), fecha: String(f.issue_date), vence: s(f.due_date),
     fechaOperacion: s(f.operation_date),
@@ -351,13 +358,27 @@ export async function empresaDelPdf(accountId: string, companyId: string): Promi
   }
 }
 
+/** Lo que cambia en una rectificativa de importes: por línea (su concepto), lo que debe ser menos lo que era; las que no cambian, fuera. */
+export function diferenciasDeLineas(nuevas: readonly LineaGuardada[], viejas: readonly LineaGuardada[]): { concepto: string; importe: number; tipo: number }[] {
+  const por = new Map<string, { importe: number; tipo: number }>()
+  const sumar = (l: LineaGuardada, signo: 1 | -1) => { const a = por.get(l.concepto) ?? { importe: 0, tipo: l.tipo }; por.set(l.concepto, { importe: Math.round((a.importe + signo * l.importe) * 100) / 100, tipo: a.tipo }) }
+  nuevas.forEach((l) => sumar(l, 1)); viejas.forEach((l) => sumar(l, -1))
+  return [...por.entries()].filter(([, v]) => v.importe !== 0).map(([concepto, v]) => ({ concepto, importe: v.importe, tipo: v.tipo }))
+}
+
 /** Lo que pinta el PDF, de la factura guardada (las cifras, las de la base). */
 export function datosDelPdf(empresa: DatosFacturaPdf['empresa'], f: FacturaGuardada, original: FacturaGuardada | null, formaCobro: string | null): DatosFacturaPdf {
   // Por tipo: el IVA GUARDADO de cada línea (V01b: el del libro de su asiento,
   // el que está en Diez y en los libros ya declarados); sin él, el calculado
   // como la base. Una rectificativa pinta lo que debía ser, pero sus cifras son
   // la diferencia con la que corrige (y de la corregida, lo guardado).
-  const deLineas = (ls: readonly LineaGuardada[]) => cifrasGuardadas(ls)
+  // REQ2 · Con recargo de equivalencia, el de cada tipo (como la base, redondeado por tipo): el PDF comprueba que suma el recargo.
+  const deLineas = (ls: readonly LineaGuardada[]) => {
+    const g = cifrasGuardadas(ls)
+    if (!f.recargo) return g
+    const r = cifrasDe(ls, true, 0)
+    return { ...g, recargo: r.recargo, porTipo: g.porTipo.map((x) => ({ ...x, recargo: r.porTipo.filter((y) => y.tipo === x.tipo).reduce((t, y) => Math.round((t + y.recargo) * 100) / 100, 0) })) }
+  }
   let porTipo = deLineas(f.lineas).porTipo
   if (f.rectificativa) {
     const vieja = deLineas(original?.lineas ?? [])
@@ -380,7 +401,8 @@ export function datosDelPdf(empresa: DatosFacturaPdf['empresa'], f: FacturaGuard
     retencion: f.retencion ? { pct: retPct, importe: f.retencion } : null,
     total: f.total,
     notas: f.notas,
-    rectifica: f.rectificativa && f.corrige ? { numero: f.corrige.numero ?? '', motivo: f.corrige.motivo ?? '', que: f.corrige.tipo === 'anular' ? 'la anula entera' : f.corrige.tipo === 'datos' ? 'corrige los datos del cliente' : 'corrige los importes' } : null,
+    rectifica: f.rectificativa && f.corrige ? { numero: f.corrige.numero ?? '', motivo: f.corrige.motivo ?? '', que: f.corrige.tipo === 'anular' ? 'la anula entera' : f.corrige.tipo === 'datos' ? 'corrige los datos del cliente' : 'corrige los importes',
+      ...(f.corrige.tipo === 'importes' && original ? { diferencias: diferenciasDeLineas(f.lineas, original.lineas) } : {}) } : null,
     // V03 E2: con alguna línea sin IVA, por qué (la de la rectificativa, heredada al emitir).
     sinIva: f.porque && f.lineas.some((l) => l.tipo === 0) ? MENCION_SIN_IVA[f.porque] : null,
   }
@@ -407,7 +429,7 @@ export async function verifactuDelPdf(accountId: string, invoiceId: string): Pro
  * demostración. Null si la factura no sale de un recibo (sigue el PDF de la V01).
  */
 export async function datosSumied(accountId: string, f: FacturaGuardada): Promise<DatosFacturaSumied | null> {
-  const [r] = await leer(tabla('conta_recibo').select('company_id, party_id, mes, factura, confirmado_el, mandato_gc_id').eq('account_id', accountId).eq('invoice_id', f.id), 'su recibo')
+  const [r] = await leer(tabla('conta_recibo').select('company_id, party_id, mes, factura, confirmado_el, mandato_gc_id, numero, cargo_el, lineas').eq('account_id', accountId).eq('invoice_id', f.id), 'su recibo')
   if (!r) return null
   const companyId = String(r.company_id)
   const lineasRecibo = Array.isArray((r.factura as Fila | null)?.lineas) ? ((r.factura as Fila).lineas as Fila[]) : []
@@ -427,11 +449,14 @@ export async function datosSumied(accountId: string, f: FacturaGuardada): Promis
   const sale = await rpc<boolean>('cuenta_puede_salir', { p_account_id: accountId })
   const verifactu = await verifactuDelPdf(accountId, f.id)
   // G05 · T4 · Lo arma la pieza común: el mismo PDF que hace el servidor al emitir (cobro/facturaRecibo.ts).
+  const idsLinea = idsDeLinea([...lineasRecibo, ...((Array.isArray(r.lineas) ? r.lineas : []) as Fila[])])
+  const sueltos = idsLinea.length ? (await leer(tabla('conta_linea').select('id').eq('company_id', companyId).eq('tipo', 'suelto').in('id', idsLinea), 'los cargos sueltos')).map((x) => String(x.id)) : []
   return montarDatosSumied({
+    sueltos,
     factura: { numero: f.numero, fecha: f.fecha, base: f.base, iva: f.iva, retencion: f.retencion, total: f.total,
       cliente: { nombre: f.cliente.nombre, nif: f.cliente.nif, calle: f.cliente.calle, cp: f.cliente.cp, ciudad: f.cliente.ciudad, provincia: f.cliente.provincia },
       lineas: f.lineas.map((l) => ({ tipo: l.tipo, importe: l.importe, cuota: l.cuota })) },
-    recibo: { mes: String(r.mes), factura: (r.factura as Fila | null) ?? null, confirmado_el: s(r.confirmado_el) },
+    recibo: { mes: String(r.mes), factura: (r.factura as Fila | null) ?? null, confirmado_el: s(r.confirmado_el), numero: s(r.numero), cargo_el: s(r.cargo_el), lineas: r.lineas },
     empresa: emp, codigoCliente: cc?.codigo_cliente == null ? null : Number(cc.codigo_cliente),
     asignaciones: asig, niveles, servicios, paquetes,
     cuenta: cuenta ? { pais: s(cuenta.cuenta_pais), final: s(cuenta.cuenta_final) } : null,
@@ -465,8 +490,82 @@ export async function logoDeBlob(data: Blob): Promise<{ base64: string; formato:
  * guardarPdf y la vista previa de «Modificar» (E8), para que la vista sea EL PDF que se guardará.
  */
 export async function pdfDeLaFactura(accountId: string, f: FacturaGuardada, datos: DatosFacturaPdf): Promise<Uint8Array> {
+  const recibo = await pdfDeUnRecibo(accountId, f)
+  if (recibo) return recibo
+  const conQr = { ...datos, verifactu: await verifactuDelPdf(accountId, f.id) }
+  // FQM1 · Una empresa que factura su mes con «Facturar el mes»: TODAS sus facturas con ese modelo, salgan de donde salgan.
+  const qbo = await datosQboDeLaFactura(accountId, f, conQr)
+  return qbo ? facturaQboPdf(jsPDF, qbo) : facturaVentaPdf(jsPDF, conQr)
+}
+
+/**
+ * FQM2 · El PDF de una factura que sale de un recibo (null si no lo es): con el modelo de «Facturar el mes» si su empresa lo usa
+ * (como el servidor, cobro/facturaRecibo.ts); si no, el «Sumied» (G05 · T4). Lo usan pdfDeLaFactura y la ficha sin PDF guardado.
+ */
+export async function pdfDeUnRecibo(accountId: string, f: FacturaGuardada): Promise<Uint8Array | null> {
   const sumied = await datosSumied(accountId, f)
-  return sumied ? facturaSumiedPdf(jsPDF, sumied) : facturaVentaPdf(jsPDF, { ...datos, verifactu: await verifactuDelPdf(accountId, f.id) })
+  if (!sumied) return null
+  const modelo = f.companyId ? await modeloQboDeLaEmpresa(accountId, f.companyId) : null
+  if (!modelo) return facturaSumiedPdf(jsPDF, sumied)
+  const [r] = await leer(tabla('conta_recibo').select('mes').eq('account_id', accountId).eq('invoice_id', f.id), 'su recibo')
+  return facturaQboPdf(jsPDF, datosQboDeRecibo(sumied, modelo.emisor, String(r?.mes ?? '')))
+}
+
+/**
+ * FQM1 (Julio, 21/12) · El modelo de factura de una empresa: el de «Facturar el mes» (facturaQboPdf, con su logo) si la empresa
+ * ha emitido de verdad alguna vez con él (conta_factura_sumied_emitida, sin las de prueba), y entonces para todas sus facturas; si no, null (la V01). Va por
+ * empresa y sale de sus datos: nada a medida de un despacho. Con él, el emisor (con su logo) para pintarlo.
+ */
+const modelos = new Map<string, { hasta: number; p: Promise<{ emisor: DatosFacturaQbo['emisor'] } | null> }>()
+export function modeloQboDeLaEmpresa(accountId: string, companyId: string): Promise<{ emisor: DatosFacturaQbo['emisor'] } | null> {
+  // Un minuto en memoria: «PDF que faltan» hace cientos seguidas sin volver a bajar el logo en cada una.
+  const k = `${accountId}:${companyId}`
+  const ya = modelos.get(k)
+  if (ya && ya.hasta > Date.now()) return ya.p
+  const p = leerModeloQbo(accountId, companyId)
+  modelos.set(k, { hasta: Date.now() + 60_000, p })
+  p.catch(() => modelos.delete(k))
+  return p
+}
+async function leerModeloQbo(accountId: string, companyId: string): Promise<{ emisor: DatosFacturaQbo['emisor'] } | null> {
+  const usa = await leer(tabla('conta_factura_sumied_emitida').select('invoice_id').eq('account_id', accountId).eq('company_id', companyId).eq('prueba', false).limit(1), 'el modelo de factura de la empresa')
+  if (!usa.length) return null
+  const [emp] = await leer(tabla('company').select('legal_name, trade_name, tax_id, fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city, email, phone, logo_path')
+    .eq('account_id', accountId).eq('id', companyId), 'los datos de la empresa')
+  if (!emp) throw new Error('No he podido leer los datos de la empresa.')
+  const logo = s(emp.logo_path) ? await logoParaPdf(String(emp.logo_path)) : null
+  return { emisor: emisorQbo(emp, logo) }
+}
+
+/** FQM1 · El código del cliente en la empresa (conta_cobro_cliente), o null. */
+export async function codigoDelCliente(companyId: string, partyId: string | null): Promise<number | null> {
+  if (!partyId) return null
+  const [cc] = await leer(tabla('conta_cobro_cliente').select('codigo_cliente').eq('company_id', companyId).eq('party_id', partyId), 'el código del cliente')
+  return cc?.codigo_cliente == null ? null : Number(cc.codigo_cliente)
+}
+
+/**
+ * FQM1 · Los datos del modelo de «Facturar el mes» de una factura guardada, o null si su empresa no lo usa. Una de «Facturar el
+ * mes» (TXT1), con lo guardado al emitirla (pdf_datos), si es la factura tal como está (guardadoEsLaFactura); si no (se modificó después,
+ * o es la vista previa de lo que se cambia) o es una
+ * hecha a mano, de la factura misma (sus líneas y cifras, las de la base), con el código, la forma de pago y el cobro.
+ */
+export async function datosQboDeLaFactura(accountId: string, f: FacturaGuardada, datos: DatosFacturaPdf): Promise<DatosFacturaQbo | null> {
+  const companyId = f.companyId
+  if (!companyId) return null
+  const modelo = await modeloQboDeLaEmpresa(accountId, companyId)
+  if (!modelo) return null
+  const [fila] = await leer(tabla('conta_factura_sumied_emitida').select('mes').eq('account_id', accountId).eq('invoice_id', f.id).limit(1), 'si es de Facturar el mes')
+  const guardada = fila?.mes ? ((await rpc<Fila[]>('conta_qbo_pdf_de_emitidas', { p_company: companyId, p_mes: String(fila.mes) })) ?? []).map(emitidaDeLaBase).find((x) => x.invoiceId === f.id) ?? null : null
+  // El QR de VERI*FACTU: el modelo aún no lo pinta; por los dos caminos, lanza (nunca un PDF sin el QR que le toca).
+  if (datos.verifactu) throw new Error(`La ${datos.numero} lleva el QR de VERI*FACTU y el modelo de factura de la empresa aún no lo pinta: su PDF no se hace.`)
+  if (guardada?.datos?.filas.length && !datos.rectifica) {
+    const d = datosDeEmitida(guardada, modelo.emisor)
+    if (!comprobarFacturaQbo(d).length && guardadoEsLaFactura(d, datos)) return d
+  }
+  const codigo = guardada ? guardada.cliente : await codigoDelCliente(companyId, f.clienteId)
+  const q = datosQboDeVenta(datos, { emisor: modelo.emisor, codigo, direccion: direccionQbo(f.cliente), pagado: guardada?.datos?.pagado ?? pagadoDeCobros(f.cobros, f.total) })
+  return guardada?.datos?.pago && !datos.formaCobro ? { ...q, pago: guardada.datos.pago } : q
 }
 
 /**
@@ -497,9 +596,9 @@ export async function guardarPdf(accountId: string, f: FacturaGuardada, datos: D
 }
 
 /** El correo al cliente con el PDF (conta-venta-correo). Nunca lanza: dice qué ha pasado. */
-export async function enviarPorCorreo(id: string, para: string, quien: string | null): Promise<{ enviado: boolean; texto: string }> {
+export async function enviarPorCorreo(id: string, para: string, quien: string | null, mensaje: string | null = null): Promise<{ enviado: boolean; texto: string }> {
   if (!supabase) return { enviado: false, texto: 'No se ha mandado: no hay conexión con la base de datos.' }
-  const { data, error } = await supabase.functions.invoke('conta-venta-correo', { body: { factura: id, para, quien } })
+  const { data, error } = await supabase.functions.invoke('conta-venta-correo', { body: { factura: id, para, quien, ...(mensaje ? { mensaje } : {}) } })
   if (!error && data && typeof data === 'object' && 'texto' in data) return data as { enviado: boolean; texto: string }
   const ctx = (error as { context?: Response } | null)?.context
   if (ctx && typeof ctx.json === 'function') {

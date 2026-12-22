@@ -1,0 +1,4 @@
+# 19/12 · Segundo intento de quitar de la plantilla de staging las notas de cargo de la semilla de la ficha v4 (el primero,
+# #1347, falló al aplicar: 42501 al tocar session_replication_role). Ahora apaga solo el disparador de la nota fija, dentro
+# de su transacción. Al fusionar, el push a main lo aplica de verdad. Se puede pasar dos veces.
+supabase/staging/sql/20261219_ficha_v4_quitar_recibos_staging.sql

@@ -1,0 +1,9 @@
+# IND-C2 · Bandeja «Sumied frente a GoCardless». Rama claude/project-thread-dnz0yb.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2130  AÑADE la tabla conta_gc_bandeja_marca (vacía) y las funciones conta_gc_bandeja, conta_gc_bandeja_propuesta, _correcto, _quitar_marca,
+#         _poner_importe (nuevas; no cambia ni mueve nada). Las acciones solo actúan cuando una persona pulsa.
+#
+# El real lo lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dnz0yb.sql
+supabase/migrations/20261219T2130_dnz0yb_indc2_bandeja_gc.sql

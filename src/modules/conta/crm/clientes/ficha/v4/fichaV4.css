@@ -1,0 +1,499 @@
+/* src/modules/conta/crm/clientes/ficha/v4/fichaV4.css
+   Ficha v4 · C v4.2, PR 1 (esqueleto): la piel de la ficha de tres columnas. Solo tokens de la piel del CRM (piel.css), así
+   el oscuro y el compacto salen solos. Medidas de la maqueta: izquierda 300 px, derecha 320 px, barra de 48 px, pestañas de
+   44 px y el centro a 760 px como mucho. Un solo azul por pantalla (el del primer aviso urgente) y el rojo solo para lo que
+   urge, la deuda y la suspensión. */
+.f4 {
+  --f4-lienzo: #F3F3F1; --f4-arriba: 0px; --f4-sus: #9F1B12;
+  display: grid; grid-template-columns: 300px minmax(0, 1fr) 320px; min-height: 100%; background: var(--f4-lienzo);
+  /* .crm-principal es una columna flex que hace scroll: sin esto, la ficha se encogía al alto de la pantalla y el contenido
+     se desbordaba por debajo sin fondo (el lienzo se cortaba al bajar). Crece con su contenido. */
+  flex-shrink: 0;
+  color: var(--crm-tinta); font-family: var(--font-sans); font-size: var(--s-t-m); font-feature-settings: 'cv11', 'ss01'; -webkit-font-smoothing: antialiased;
+}
+.crm-piel[data-tema='oscuro'] .f4 { --f4-lienzo: #0B0B0C; --f4-sus: #C4291D; }
+.f4 h1, .f4 h2 { margin: 0; }
+.f4-tenue { color: var(--crm-tenue); }
+.f4-alder { margin-left: auto; }
+
+/* ── Banda del suspendido: a todo lo ancho y fija arriba (la de SUS1, con su texto y sus botones) ── */
+.f4-banda { grid-column: 1 / -1; position: sticky; top: 0; z-index: 36; }
+.f4-banda .sus-banda { margin: 0; border-radius: 0; border-width: 0 0 1px; }
+
+/* ── Columna izquierda ── */
+.f4-izq { background: var(--crm-fondo); border-right: 1px solid var(--crm-linea); min-width: 0; }
+.f4-migas { padding: 12px 20px 0; }
+.f4-migas .fc-volver { font-size: var(--s-t-s); }
+.f4-cab { padding: 12px 20px 16px; border-bottom: 1px solid var(--crm-linea); display: grid; }
+.f4-cab-id { display: flex; align-items: flex-start; gap: 8px; }
+.f4-avatar { width: 48px; height: 48px; border-radius: 12px; display: inline-grid; place-items: center; font-size: 15px; font-weight: 600; flex: none; }
+.f4-cab-marcas { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.f4-nombre { margin-top: 12px !important; font-size: 20px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.f4-cab-linea { display: flex; flex-wrap: wrap; align-items: center; gap: 0 4px; margin-top: 2px; color: var(--crm-apoyo); }
+.f4-sep::before { content: '·'; margin: 0 6px 0 2px; color: var(--crm-tenue); }
+.f4-nif { display: inline-flex; align-items: center; gap: 2px; font-variant-numeric: tabular-nums; }
+.f4-copiar, .f4-icono { display: inline-grid; place-items: center; width: 26px; height: 26px; border: 0; border-radius: 6px; background: none;
+  color: var(--crm-tenue); cursor: pointer; flex: none; }
+.f4-copiar { width: 22px; height: 22px; }
+.f4-copiar:hover, .f4-icono:hover:not(:disabled) { background: var(--crm-suave); color: var(--crm-tinta); }
+.f4-icono:disabled { opacity: 0.4; cursor: default; }
+.f4-enlace { border: 0; background: none; padding: 0; font: inherit; color: var(--crm-accion); cursor: pointer; text-align: left; }
+.f4-enlace:hover { text-decoration: underline; }
+.f4-enlace-tenue { border: 0; background: none; padding: 0; font: inherit; color: var(--crm-tenue); cursor: pointer; }
+.f4-enlace-tenue:hover { color: var(--crm-tinta); }
+
+.f4-cab-estado { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+.f4-estado { display: inline-flex; align-items: center; gap: 8px; height: 26px; padding: 0 10px 0 9px; border: 0; border-radius: 999px; font: inherit;
+  font-weight: 500; background: var(--crm-fondo); box-shadow: 0 0 0 1px var(--crm-linea-2); color: var(--crm-tinta); cursor: pointer; white-space: nowrap; }
+.f4-estado:hover { background: var(--crm-suave); }
+.f4-punto { width: 7px; height: 7px; border-radius: 50%; background: var(--crm-tenue); flex: none; }
+.f4-estado-urgente .f4-punto { background: var(--crm-mal-tinta); box-shadow: 0 0 0 3px color-mix(in srgb, var(--crm-mal-tinta) 18%, transparent); }
+.f4-estado-urgente { color: var(--crm-tinta); }
+.f4-estado-aldia .f4-punto { background: var(--crm-bien); }
+.f4-estado-suspendido, .f4-estado-suspendido:hover { background: var(--f4-sus); color: #FFFFFF; box-shadow: none; }
+.f4-estado-pop { margin-top: 8px; padding: 10px 12px; border-radius: 10px; background: var(--crm-lado); box-shadow: inset 0 0 0 1px var(--crm-linea); font-size: var(--s-t-s); }
+.f4-estado-pop .fc-estado { margin: 0; border: 0; padding: 0; background: transparent; }
+.f4-estado-detalle p { margin: 0 0 4px; }
+
+.f4-equipo { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: var(--crm-apoyo); min-height: 26px; }
+.f4-caras { display: inline-flex; }
+.f4-cara { border: 0; padding: 0; background: none; border-radius: 50%; cursor: pointer; margin-left: -6px; box-shadow: 0 0 0 2px var(--crm-fondo); }
+.f4-cara:first-child { margin-left: 0; }
+.f4-cara:hover, .f4-cara:focus-visible { position: relative; z-index: 1; transform: translateY(-1px); }
+.f4-cara-b24 { display: inline-flex; align-items: center; gap: 6px; }
+.f4-cara-mini { width: 22px; height: 22px; font-size: 9.5px; }
+.f4-sep-punto { color: var(--crm-tenue); }
+
+.f4-cifras { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 1px; margin: 16px 0 0; background: var(--crm-linea);
+  border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px var(--crm-linea); }
+.f4-cifra { container-type: inline-size; display: grid; align-content: start; gap: 1px; min-width: 0; margin: 0; padding: 8px 10px; border: 0; background: var(--crm-fondo);
+  font: inherit; text-align: left; color: inherit; cursor: default; }
+button.f4-cifra { cursor: pointer; }
+button.f4-cifra:hover { background: var(--crm-suave); }
+.f4-cifra dt { font-size: 12px; color: var(--crm-apoyo); white-space: nowrap; }
+.f4-cifra dd { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums; }
+/* D1 (19/12): la cifra va a 15 px FIJOS (el clamp con cqi salía siempre a 11 px). Los importes enteros van sin decimales
+   («185 €»); los que llevan céntimos se aprietan un poco (data-centimos) para caber sin cortarse ni puntos suspensivos. */
+.f4-cifra dd:not(.f4-tenue):not(.f4-cifra-extra):not(.f4-cifra-pie) { font-size: 15px; text-overflow: clip; }
+.f4-cifra[data-centimos] { padding: 8px 6px; }
+.f4-cifra[data-centimos] dd:not(.f4-tenue):not(.f4-cifra-extra):not(.f4-cifra-pie) { letter-spacing: -0.02em; }
+.f4-cifra dd.f4-tenue { font-size: 13px; font-weight: 500; line-height: 22px; }
+.f4-rojo { color: var(--crm-mal-tinta); }
+
+.f4-accesos { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin-top: 16px; }
+.f4-acceso-caja { display: grid; position: relative; }
+.crm-piel .f4-acceso { display: grid; justify-items: center; gap: 4px; padding: 8px 0 6px; border: 0; border-radius: 8px; background: var(--crm-suave);
+  color: var(--crm-tinta-2); font: inherit; font-size: 12px; font-weight: 500; text-decoration: none; cursor: pointer; }
+.crm-piel .f4-acceso:hover { background: var(--crm-suave-2); color: var(--crm-tinta); }
+.f4-menu-der { right: 0; left: auto; }
+
+.f4-bloque { padding: 14px 20px; border-bottom: 1px solid var(--crm-linea); }
+.f4-bloque:last-child { border-bottom: 0; }
+.f4-bloque-cab { display: flex; align-items: center; gap: 6px; margin-bottom: 8px; }
+.f4-bloque-cab h2 { font-size: var(--s-t-m); font-weight: 600; }
+.f4-cuenta { display: inline-grid; place-items: center; min-width: 20px; height: 20px; padding: 0 6px; border-radius: 999px; background: var(--crm-suave-2);
+  color: var(--crm-tinta-2); font-size: 12px; font-weight: 600; }
+.f4-vacio { margin: 0; }
+.f4-personas { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
+.f4-persona { position: relative; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 10px; padding: 8px; margin: 0 -8px; border-radius: 8px; }
+.f4-persona:hover { background: var(--crm-suave); }
+.f4-persona-cara { width: 28px; height: 28px; font-size: 10px; }
+.f4-persona-texto { min-width: 0; }
+.f4-persona-l1 { display: flex; gap: 6px; align-items: baseline; min-width: 0; white-space: nowrap; }
+.f4-persona-l1 b { font-weight: 500; overflow: hidden; text-overflow: ellipsis; flex: none; max-width: 60%; }
+.f4-persona-l1 span { overflow: hidden; text-overflow: ellipsis; color: var(--crm-apoyo); }
+.f4-persona-l2 { display: flex; align-items: center; gap: 6px; color: var(--crm-tinta-2); margin-top: 2px; min-width: 0; }
+.f4-canal { color: var(--crm-bien); flex: none; }
+.f4-persona-acciones { position: absolute; right: 6px; top: 6px; display: flex; gap: 2px; opacity: 0; transition: opacity 0.12s; }
+.f4-persona:hover .f4-persona-acciones, .f4-persona:focus-within .f4-persona-acciones { opacity: 1; }
+.f4-persona-acciones .f4-icono { background: var(--crm-fondo); box-shadow: 0 0 0 1px var(--crm-linea); color: var(--crm-apoyo); }
+.f4-datos { margin: 0 0 8px; display: grid; gap: 2px; }
+.f4-dato dt { font-size: 12px; color: var(--crm-apoyo); padding: 0 8px; }
+.f4-dato dd { margin: 0; }
+.f4-dato-valor { display: flex; width: 100%; align-items: center; gap: 6px; padding: 2px 8px 6px; border: 0; border-radius: 6px; background: none; font: inherit;
+  color: var(--crm-tinta); text-align: left; cursor: copy; overflow-wrap: anywhere; }
+.f4-dato-valor:hover { background: var(--crm-suave); }
+.f4-dato-copiar { margin-left: auto; color: var(--crm-tenue); opacity: 0; flex: none; }
+.f4-dato-valor:hover .f4-dato-copiar, .f4-dato-valor:focus-visible .f4-dato-copiar { opacity: 1; }
+
+/* ── Centro: barra y pestañas fijas, y el contenido a 760 px ── */
+.f4-centro { min-width: 0; display: flex; flex-direction: column; }
+.f4-fijo { position: sticky; top: var(--f4-arriba); z-index: 20; background: color-mix(in srgb, var(--f4-lienzo) 90%, transparent);
+  backdrop-filter: blur(10px); border-bottom: 1px solid var(--crm-linea); }
+.f4-barra { display: flex; align-items: center; gap: 6px; height: 48px; padding: 0 16px 0 20px; border-bottom: 1px solid var(--crm-linea); }
+.f4-nav { display: flex; align-items: center; gap: 2px; }
+.f4-posicion { color: var(--crm-apoyo); margin: 0 6px 0 4px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.f4-posicion b { color: var(--crm-tinta); font-weight: 600; }
+.f4-buscar { display: inline-flex; align-items: center; gap: 8px; height: 32px; width: 220px; padding: 0 6px 0 10px; border: 0; border-radius: 8px;
+  background: var(--crm-fondo); box-shadow: 0 0 0 1px var(--crm-linea); color: var(--crm-tenue); font: inherit; cursor: pointer; }
+.f4-buscar:hover { box-shadow: 0 0 0 1px var(--crm-linea-2); }
+.f4-buscar kbd { margin-left: auto; padding: 1px 5px; border-radius: 4px; border: 1px solid var(--crm-linea); background: var(--crm-suave); color: var(--crm-apoyo);
+  font: 500 10.5px/1.4 var(--s-letra, inherit); }
+.f4-buscar-texto { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f4-barra-der { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+.f4 .f4-barra .fc-vercomo-boton { height: 32px; border: 0; border-radius: 8px; background: transparent; color: var(--crm-tinta-2); box-shadow: none; }
+.f4 .f4-barra .fc-vercomo-boton:hover { background: var(--crm-suave-2); color: var(--crm-tinta); }
+.f4 .f4-barra .fc-vercomo-boton b { color: var(--crm-tinta); }
+.f4-boton-plano { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 0; border-radius: 8px; background: none;
+  color: var(--crm-tinta-2); font: inherit; font-weight: 500; cursor: pointer; white-space: nowrap; }
+.f4-boton-plano:hover { background: var(--crm-suave-2); color: var(--crm-tinta); }
+.f4-boton-panel { display: none; box-shadow: 0 0 0 1px var(--crm-linea); background: var(--crm-fondo); }
+
+.f4-pestanas { display: flex; align-items: center; gap: 2px; padding: 0 12px; overflow-x: auto; scrollbar-width: none; }
+.f4-pestanas::-webkit-scrollbar { display: none; }
+.f4-pestana { position: relative; display: inline-flex; align-items: center; gap: 6px; height: 44px; padding: 0 8px; border: 0; background: none;
+  font: inherit; font-weight: 500; color: var(--crm-apoyo); cursor: pointer; white-space: nowrap; }
+.f4-pestana:hover { color: var(--crm-tinta); }
+.f4-pestana[aria-selected='true'] { color: var(--crm-tinta); }
+.f4-pestana[aria-selected='true']::after { content: ''; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 2px; border-radius: 2px; background: var(--crm-tinta); }
+.f4-pestana-num { color: var(--crm-tenue); font-weight: 400; font-variant-numeric: tabular-nums; }
+.f4-pestana-tenue { color: var(--crm-tenue); }
+
+.f4-panel { width: 100%; max-width: 808px; margin: 0 auto; padding: 20px 24px 48px; display: grid; gap: 16px; align-content: start; container-type: inline-size; }
+.f4-panel > .fc-seccion { scroll-margin-top: calc(var(--f4-arriba) + 104px); }
+.f4-panel .fc-seccion-sola { padding: 0; border: 0; background: transparent; box-shadow: none; }
+.f4-vacio-pestana { padding: 24px; text-align: center; color: var(--crm-apoyo); display: grid; gap: 10px; justify-items: center; }
+.f4-vacio-pestana p { margin: 0; }
+.f4-cobros-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; color: var(--crm-apoyo); font-size: var(--s-t-s); }
+.f4-cobros-cab span { margin-right: auto; }
+.f4-mas-lado { display: grid; gap: 16px; }
+.f4-mas-lado > section { scroll-margin-top: calc(var(--f4-arriba) + 104px); }
+
+/* «Necesita atención»: una tarjeta, filas separadas por una línea; solo el primer urgente lleva el fondo tintado y la raya. */
+.f4-tarjeta { background: var(--crm-fondo); border-radius: 12px; box-shadow: var(--crm-sombra), 0 0 0 1px var(--crm-linea); overflow: visible; }
+.f4-atencion-cab { display: flex; align-items: center; gap: 8px; padding: 14px 16px 12px; }
+.f4-atencion-cab h2 { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.f4-urgentes { color: var(--crm-mal-tinta); font-weight: 500; }
+.f4-atencion .fa-zona { gap: 0; }
+.f4-atencion .fa-zona > .fc-avisos { padding: 0 16px 12px; }
+.f4-atencion .fa-lista { gap: 0; }
+.f4-atencion .fa-aviso { border-radius: 0; border-width: 1px 0 0; border-color: var(--crm-linea); background: transparent; color: var(--crm-tinta); padding: 12px 16px; }
+.f4-atencion .fa-aviso .fa-icono { color: var(--crm-tenue); }
+.f4-atencion .fa-rojo .fa-icono { color: var(--crm-mal-tinta); }
+.f4-atencion .fa-ambar .fa-icono { color: var(--crm-c-ambar); }
+.f4-atencion .fa-azul .fa-icono { color: var(--crm-accion); }
+.f4-atencion .fa-protagonista { background: var(--crm-t-rojo); box-shadow: inset 3px 0 0 var(--crm-mal-tinta); }
+.f4-atencion .fa-principal { background: var(--crm-accion); border-color: var(--crm-accion); color: var(--crm-blanco); }
+.f4-atencion .fa-pie { padding: 10px 16px; border-top: 1px solid var(--crm-linea); }
+.f4-atencion .fa-pie:empty { display: none; }
+.f4-atencion .fa-lista-descartados .fa-aviso { opacity: 0.72; }
+.f4[data-suspendido] .f4-atencion .fa-rojo .fa-icono, .f4[data-suspendido] .f4-urgentes { color: var(--crm-apoyo); }
+@container (max-width: 640px) {
+  .f4-atencion .fa-aviso { grid-template-columns: auto 1fr; }
+  .f4-atencion .fa-botones { grid-column: 2; justify-content: flex-start; }
+}
+
+/* ── Derecha ── */
+/* La columna llega hasta abajo (su fondo y su raya) y lo de dentro se queda pegado arriba al bajar. */
+.f4-der { align-self: stretch; min-width: 0; background: var(--crm-fondo); border-left: 1px solid var(--crm-linea); padding: 16px; }
+.f4-der > .f4-lado { position: sticky; top: calc(var(--f4-arriba) + 16px); }
+.f4-der .fc-lado { gap: 16px; }
+.f4-der .crm-tarjeta { border-radius: 10px; background: var(--crm-lado); box-shadow: inset 0 0 0 1px var(--crm-linea); border: 0; }
+.f4-der-cerrar, .f4-der-fondo { display: none; }
+.f4-resumen { border-radius: 10px; background: var(--crm-lado); box-shadow: inset 0 0 0 1px var(--crm-linea); }
+.f4-resumen-linea { display: grid; grid-template-columns: 16px auto minmax(0, 1fr) 16px; gap: 6px; align-items: center; width: 100%; padding: 12px 16px; border: 0;
+  border-radius: 10px; background: none; font: inherit; color: var(--crm-tinta); text-align: left; cursor: pointer; }
+.f4-resumen-linea:hover { background: var(--crm-suave); }
+.f4-resumen-frase { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--crm-tinta-2); }
+.f4-girado { transform: rotate(180deg); }
+.f4-resumen > div > .fc-resumen { box-shadow: none; background: transparent; padding-top: 0; }
+.f4-contratado-total { font-weight: 600; font-variant-numeric: tabular-nums; }
+.f4-contratado-lista { margin: 4px 0 8px; display: grid; gap: 2px; }
+.f4-contratado-lista > div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 4px 0; }
+.f4-contratado-lista dt { display: grid; min-width: 0; color: var(--crm-tinta); }
+.f4-contratado-lista dt > span:first-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.f4-contratado-detalle { font-size: 12px; color: var(--crm-apoyo); }
+.f4-contratado-origen { margin: 0 0 8px; font-size: 12px; }
+.f4-contratado-lista dd { margin: 0; font-weight: 500; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.f4-contratado-pie { display: flex; align-items: center; gap: 8px; }
+
+/* ── Compacto ── */
+.crm-piel[data-densidad='compacto'] .f4-cab { padding: 10px 16px 12px; }
+.crm-piel[data-densidad='compacto'] .f4-bloque { padding: 10px 16px; }
+.crm-piel[data-densidad='compacto'] .f4-panel { padding: 14px 18px 36px; gap: 10px; }
+.crm-piel[data-densidad='compacto'] .f4-atencion .fa-aviso { padding: 8px 14px; }
+.crm-piel[data-densidad='compacto'] .f4-der { padding: 12px; gap: 10px; }
+.crm-piel[data-densidad='compacto'] .f4-pestana { height: 38px; }
+.crm-piel[data-densidad='compacto'] .f4-barra { height: 42px; }
+
+/* ── Portátiles (< 1440 px): la derecha pasa a panel lateral, que abre «Tareas (N)» y cierra Esc ── */
+@media (max-width: 1439px) {
+  .f4 { grid-template-columns: 300px minmax(0, 1fr); }
+  .f4-boton-panel { display: inline-flex; }
+  .f4-der-cerrar { display: flex; }
+  .f4-der { position: fixed; top: 0; right: 0; bottom: 0; width: min(360px, 92vw); overflow: auto; z-index: 80; transform: translateX(105%);
+    transition: transform 0.18s ease; box-shadow: -16px 0 40px rgba(15, 23, 42, 0.16); visibility: hidden; }
+  .f4[data-panel='abierto'] .f4-der { transform: none; visibility: visible; }
+  .f4-der-cerrar { margin: 0 0 8px auto; }
+  .f4-der > .f4-lado { position: static; }
+  .f4[data-panel='abierto'] .f4-der-fondo { display: block; position: fixed; inset: 0; z-index: 79; background: rgba(15, 23, 42, 0.18); }
+  .crm-piel[data-tema='oscuro'] .f4-der { box-shadow: -16px 0 40px rgba(0, 0, 0, 0.6); }
+}
+@media (max-width: 1439px) and (prefers-reduced-motion: reduce) { .f4-der { transition: none; } }
+
+/* ── Móvil: una columna; cabecera compacta y, en la primera pantalla, «Necesita atención» ── */
+@media (max-width: 900px) {
+  .f4 { grid-template-columns: minmax(0, 1fr); }
+  .f4-banda { position: static; }
+  .f4-izq { display: contents; }
+  .f4-migas { order: 1; background: var(--crm-fondo); padding: 10px 16px 0; }
+  .f4-cab { order: 2; background: var(--crm-fondo); grid-template-columns: auto minmax(0, 1fr); column-gap: 12px; padding: 10px 16px 14px; }
+  .f4-cab > * { grid-column: 1 / -1; }
+  .f4-cab > .f4-cab-id { grid-column: 1; grid-row: 1; align-self: center; }
+  .f4-cab > .f4-nombre { grid-column: 2; grid-row: 1; margin-top: 0 !important; align-self: center; font-size: 19px; -webkit-line-clamp: 2; }
+  .f4-avatar { width: 32px; height: 32px; border-radius: 8px; font-size: 12px; }
+  .f4-cab-marcas { display: none; }
+  .f4-cab-linea { margin-top: 6px; }
+  .f4-cab-linea + .f4-cab-linea { display: none; }
+  .f4-cab-estado { margin-top: 10px; }
+  .f4-equipo { margin-top: 10px; }
+  .f4-cifras { margin-top: 12px; }
+  .f4-accesos { display: flex; gap: 8px; margin-top: 12px; }
+  .crm-piel .f4-acceso { width: 44px; height: 40px; padding: 0; place-items: center; }
+  .f4-acceso-et { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .f4-centro { order: 3; }
+  .f4-izq-resto { order: 4; background: var(--crm-fondo); border-top: 1px solid var(--crm-linea); }
+  .f4-fijo { top: 0; }
+  .f4-barra { padding: 0 8px; height: 44px; }
+  .f4-buscar { width: 36px; padding: 0; justify-content: center; }
+  .f4 .f4-buscar-texto, .f4 .f4-buscar kbd { display: none; }
+  .f4-barra .fc-vercomo-et { display: none; }
+  .f4-barra-der .f4-boton-plano:not(.f4-boton-panel) { display: none; }
+  .f4-pestanas { padding: 0 6px; }
+  .f4-panel { padding: 12px 12px 40px; gap: 12px; }
+  .f4-persona-acciones { opacity: 1; position: static; grid-column: 2; }
+}
+
+/* ── La banda del suspendido, con la piel de la v4.2: rellena en rojo oscuro (--sus), una línea, y «Mandar enlace de pago»
+   en blanco como acción principal de la pantalla. En rojo solo van la banda y la insignia (retoque 3). ── */
+.f4-banda .sus-banda { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; min-height: 44px; padding: 6px 16px 6px 20px;
+  background: var(--f4-sus); color: #FFFFFF; border: 0; }
+.f4-banda .sus-cab { align-items: center; flex: 1 1 360px; min-width: 0; }
+.f4-banda .sus-frase b { font-weight: 600; }
+.f4-banda .sus-botones { flex-direction: row-reverse; }
+.f4-banda .sus-boton { height: 28px; background: transparent; color: #FFFFFF; border: 1px solid rgba(255, 255, 255, 0.45); }
+.f4-banda .sus-boton:hover { background: rgba(255, 255, 255, 0.12); }
+.f4-banda .sus-principal, .f4-banda .sus-principal:hover { background: #FFFFFF; color: var(--f4-sus); border-color: #FFFFFF; }
+.f4-banda .sus-panel { flex-basis: 100%; border-top-color: rgba(255, 255, 255, 0.35); }
+.f4-banda .sus-panel textarea, .f4-banda .sus-enlace input { border-color: rgba(255, 255, 255, 0.5); }
+.f4-banda .sus-linea li { color: #FFFFFF; }
+/* Con la banda, ningún aviso es protagonista y la deuda va en neutro: el rojo es de la banda. */
+.f4[data-suspendido] .f4-cifra dd.f4-rojo { color: var(--crm-tinta); }
+@media (max-width: 900px) {
+  .f4-banda .sus-botones .sus-boton:not(.sus-principal) { display: none; }
+}
+
+/* ── Revisión del PR #1341 ── */
+/* Con la banda del suspendido, la rejilla tiene dos filas: la banda (lo que mide) y las columnas (el resto). Sin esto, la
+   fila de la banda se estiraba y dejaba una franja vacía debajo. */
+.f4[data-suspendido] { grid-template-rows: auto 1fr; }
+/* «Datos» con el mismo sangrado que los demás bloques: la etiqueta y el valor alineados con el título. */
+.f4-dato dt { padding: 0; }
+.f4-dato-valor { margin: 0 -8px; width: calc(100% + 16px); }
+/* Las cifras: la segunda línea («1 vencido») en rojo pequeño. */
+.f4-cifra-extra { margin: 0; font-size: 11.5px; font-weight: 500; color: var(--crm-mal-tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f4[data-suspendido] .f4-cifra-extra { color: var(--crm-apoyo); }
+/* Los accesos sin dato: apagados, con su porqué en el tooltip. */
+.crm-piel .f4-acceso.f4-acceso-sin { opacity: 0.45; cursor: not-allowed; }
+.crm-piel .f4-acceso.f4-acceso-sin:hover { background: var(--crm-suave); color: var(--crm-tinta-2); }
+/* En oscuro, el cuadro de escribir toma el fondo de su tarjeta. */
+.crm-piel[data-tema='oscuro'] .f4 .fc-esc-caja, .crm-piel[data-tema='oscuro'] .f4 .fc-esc { background: var(--crm-fondo); color: var(--crm-tinta); }
+/* La caja del botón apagado de J/K (para que su tooltip se vea). */
+.f4-nav-caja { display: inline-flex; }
+/* El panel lateral (< 1440 px): con su título y la X en su sitio. */
+.f4-der-cab { display: none; }
+@media (max-width: 1439px) {
+  .f4-der-cab { display: flex; align-items: center; gap: 8px; margin: -4px 0 12px; padding-bottom: 12px; border-bottom: 1px solid var(--crm-linea); }
+  .f4-der-cab h2 { font-size: 15px; font-weight: 600; margin: 0; }
+  .f4-der-cab .f4-icono { margin-left: auto; }
+}
+@media (max-width: 900px) {
+  /* La barra de la ficha en el móvil: anterior y siguiente a la izquierda; buscar, «Ver como» y tareas, en iconos, a la derecha. */
+  .f4-barra { gap: 2px; padding: 0 6px 0 8px; }
+  .f4-posicion { margin: 0 4px; font-size: 12.5px; }
+  .f4 .f4-barra .fc-vercomo-boton { padding: 0 6px; }
+  .f4-boton-panel { padding: 0 8px; }
+  .f4-boton-panel-et { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .f4-buscar { margin-left: auto; }
+  .f4-barra-der { margin-left: 2px; gap: 2px; }
+}
+/* Las cuatro cifras miden lo que su contenido (la fecha y «1 vencido» no se cortan); el sobrante se reparte. */
+.f4-cifras { grid-template-columns: repeat(4, minmax(max-content, 1fr)); }
+.f4-cifra { padding: 8px 8px; }
+.f4-cifra dd { overflow: visible; text-overflow: clip; }
+
+/* ── Revisión 2 del PR #1341 ── */
+/* El panel lateral (< 1440 px) empieza donde empieza el CRM: bajo la franja de staging si la hay (--f4-panel-arriba). */
+@media (max-width: 1439px) {
+  .f4-der { top: var(--f4-panel-arriba, 0px); z-index: 1001; }
+  .f4[data-panel='abierto'] .f4-der-fondo { top: var(--f4-panel-arriba, 0px); z-index: 1000; }
+}
+/* Los avatares del equipo, sin montarse (ninguno queda recortado por el siguiente). */
+.f4-caras { gap: 4px; }
+.f4-cara, .f4-cara:first-child { margin-left: 0; box-shadow: none; }
+/* Las cifras: la etiqueta, un punto más pequeña, para que «Contacto» no toque el borde; el pie neutro («según contrato»). */
+.f4-cifra dt { font-size: 11.5px; }
+.f4-cifra-pie { margin: 0; font-size: 11px; color: var(--crm-tenue); white-space: nowrap; }
+/* La línea del NIF: cada dato entero en su línea (el «·» nunca empieza una línea suelto). */
+.f4-cab-linea > * { white-space: nowrap; }
+/* Los avisos dicen su consecuencia entera (sin «…»). */
+.f4-atencion .fa-linea { display: block; -webkit-line-clamp: unset; overflow: visible; }
+/* El anillo de foco, solo con el teclado (no al pulsar con el ratón ni al cargar). */
+.f4 button:focus:not(:focus-visible), .f4 a:focus:not(:focus-visible) { outline: none; box-shadow: none; }
+/* Las cuatro cifras, siempre en cuatro columnas iguales dentro de su columna (nunca se salen): el valor en una línea y la
+   segunda línea («según contrato», «1 vencido») puede partir. */
+.f4-cifras { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.f4-cifra dd { overflow: hidden; text-overflow: ellipsis; }
+.f4-cifra .f4-cifra-extra, .f4-cifra .f4-cifra-pie { white-space: normal; overflow: visible; font-size: 11px; line-height: 1.25; }
+.f4-cifra { padding: 8px 7px; }
+.f4-cifra dd { font-size: 14px; }
+
+/* ── Ronda 3 ── */
+/* El texto secundario de las cifras, en una sola línea de 11 px y tono suave (lo vencido, en su rojo suave); el detalle,
+   en el tooltip. Un valor tenue («Ninguno», «Nunca») a 12,5 px: cabe entero. */
+.f4-cifra .f4-cifra-extra, .f4-cifra .f4-cifra-pie { white-space: nowrap; overflow: hidden; text-overflow: clip; font-size: 11px; line-height: 1.3; }
+.f4-cifra .f4-cifra-pie { color: var(--crm-tenue); }
+.f4-cifra .f4-cifra-extra { color: color-mix(in srgb, var(--crm-mal-tinta) 78%, var(--crm-fondo)); }
+.f4-cifra dd.f4-tenue { font-size: 12.5px; }
+/* «Soltar» y «Borrar» de la nota fijada, solo al pasar el ratón o con el foco dentro. */
+.f4 .fc-fijada .fc-momento-acc { opacity: 0; transition: opacity 0.12s; }
+.f4 .fc-fijada li:hover .fc-momento-acc, .f4 .fc-fijada li:focus-within .fc-momento-acc { opacity: 1; }
+@media (hover: none) { .f4 .fc-fijada .fc-momento-acc { opacity: 1; } }
+
+/* ── PR 2 · «Necesita atención»: posponer, la fila «N más», lo pospuesto ── */
+.f4-atencion .fa-aviso { position: relative; }
+.f4-atencion .fa-botones { align-items: center; }
+.fa-pos-ancla { display: inline-flex; }
+.fa-reloj { width: 30px; height: 30px; color: var(--crm-apoyo); }
+.fa-reloj:hover, .fa-reloj[aria-expanded='true'] { background: var(--crm-suave-2); color: var(--crm-tinta); }
+/* El menú, en horizontal, hacia la izquierda y encima de su propia fila: tapa el texto, nunca los botones. */
+.fa-pos { position: absolute; z-index: 5; right: var(--fa-pos-der, 160px); top: 50%; transform: translateY(-50%); display: flex; align-items: center; gap: 4px; flex-wrap: wrap;
+  max-width: min(620px, calc(100% - 60px)); padding: 6px 8px; border: 1px solid var(--crm-linea-2); border-radius: 10px; background: var(--crm-fondo);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.14); }
+.fa-pos-t { color: var(--crm-apoyo); font-weight: 500; padding: 0 6px; white-space: nowrap; }
+.fa-pos-op { height: 28px; padding: 0 10px; border: 0; border-radius: 6px; background: transparent; color: var(--crm-tinta); cursor: pointer; white-space: nowrap; }
+.fa-pos-op:hover, .fa-pos-op:focus-visible { background: var(--crm-suave-2); }
+.fa-pos-form { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.fa-pos-form .fa-input { width: 220px; }
+.fa-pos-form .fa-pos-fecha { width: 150px; }
+.fa-pos-nota { color: var(--crm-apoyo); font-size: 12px; }
+.fa-resto { display: flex; align-items: center; gap: 12px; width: 100%; padding: 10px 16px; border: 0; border-top: 1px solid var(--crm-linea); background: transparent;
+  color: var(--crm-apoyo); cursor: pointer; text-align: left; font: inherit; border-radius: 0 0 var(--crm-r, 12px) var(--crm-r, 12px); }
+.fa-resto:hover { background: var(--crm-suave); color: var(--crm-tinta); }
+.fa-resto-g { display: inline-flex; align-items: center; gap: 6px; }
+.fa-punto { width: 7px; height: 7px; border-radius: 50%; background: var(--crm-tenue); }
+.fa-resto-urgente .fa-punto { background: var(--crm-mal-tinta); }
+.fa-resto-revisar .fa-punto { background: var(--crm-c-ambar); }
+.fa-resto-ver { margin-left: auto; color: var(--crm-accion); font-weight: 500; }
+.f4-atencion .fa-gris .fa-icono { color: var(--crm-tenue); }
+.f4-atencion .fa-pospuesto { opacity: 0.72; }
+/* Suspendido: la protagonista es la banda; los avisos, en neutro (retoque 3 de la v4.2). */
+.f4[data-suspendido] .f4-atencion .fa-resto-urgente .fa-punto { background: var(--crm-apoyo); }
+
+/* ── PR 2 · Tareas: abiertas, «En pausa por impago» y sugeridas ── */
+.f4-tareas-sub { display: flex; align-items: center; gap: 6px; margin: 10px 0 4px; color: var(--crm-apoyo); font-weight: 500; }
+.f4-tareas .fc-panel-cab + .f4-tareas-sub, .f4-tareas .fc-lado-nueva + .f4-tareas-sub { margin-top: 0; }
+.f4-cuenta-chica { min-width: 18px; height: 18px; font-size: 11px; }
+.f4-pausa { display: inline-flex; align-items: center; gap: 4px; width: fit-content; margin-top: 4px; padding: 0 6px; height: 20px; border-radius: 5px;
+  background: var(--crm-suave-2); color: var(--crm-tinta-2, var(--crm-tinta)); font-size: 12px; font-weight: 500; }
+.f4-sug { display: flex; align-items: flex-start; gap: 10px; width: calc(100% + 16px); min-height: 34px; margin: 0 -8px; padding: 4px 8px; border: 0; border-radius: 6px;
+  background: none; color: var(--crm-tinta); text-align: left; font: inherit; cursor: pointer; }
+.f4-sug:hover, .f4-sug:focus-visible { background: var(--crm-suave-2); }
+.f4-sug-mas { margin-top: 3px; color: var(--crm-tenue); flex: none; }
+.f4-sug-crear { margin-left: auto; color: var(--crm-accion); font-weight: 500; opacity: 0; white-space: nowrap; }
+.f4-sug:hover .f4-sug-crear, .f4-sug:focus-visible .f4-sug-crear { opacity: 1; }
+
+/* ── PR 2 · «¿A quién escribes por WhatsApp?» ── */
+.f4-aquien { min-width: 300px; padding: 6px; left: 0; right: auto; }
+.f4-aquien-t { margin: 2px 8px 6px; color: var(--crm-apoyo); font-weight: 500; }
+.fc-menu-lista .f4-aquien-op { display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 8px; border-radius: 6px; text-align: left; }
+.f4-aquien-av { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 600;
+  background: var(--crm-suave-2); color: var(--crm-tinta); }
+.f4-aquien-tx { display: flex; flex-direction: column; min-width: 0; }
+.f4-aquien-tx small { color: var(--crm-apoyo); font-size: 12px; }
+.f4-aquien-pref { margin-left: auto; align-self: center; white-space: nowrap; padding: 0 6px; height: 18px; line-height: 18px; border-radius: 5px; font-size: 12px;
+  background: var(--crm-t-verde, var(--crm-suave-2)); color: var(--crm-t-verde-tx, var(--crm-tinta)); }
+
+/* ── PR 2 · Cabecera mínima al bajar (avatar, nombre y estado, encima de las pestañas) ── */
+.f4-mini { display: none; align-items: center; gap: 8px; min-width: 0; padding: 8px 20px 0; }
+.f4[data-bajado] .f4-mini { display: flex; }
+.f4-mini-av { width: 24px; height: 24px; border-radius: 6px; display: grid; place-items: center; flex: none; font-size: 10px; font-weight: 600; }
+.f4-mini b { font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.f4-mini-estado { display: inline-flex; align-items: center; gap: 6px; height: 22px; padding: 0 8px; border-radius: 999px; flex: none; white-space: nowrap;
+  background: var(--crm-suave); color: var(--crm-tinta); font-size: 12px; }
+.f4-mini-punto { width: 7px; height: 7px; border-radius: 50%; background: var(--crm-tenue); }
+.f4-mini-urgente .f4-mini-punto { background: var(--crm-mal-tinta); }
+.f4-mini-aldia .f4-mini-punto { background: var(--crm-bien); }
+.f4-mini-sus { background: var(--f4-sus, #9F1B12); color: #fff; font-weight: 500; }
+
+/* ── PR 2 · La banda del suspendido con la frase de la maqueta ── */
+.f4-banda .sus-frase-ficha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.f4-banda .sus-frase-ficha span:not(.sus-candado) { opacity: 0.92; }
+.f4-banda .sus-candado { display: inline-flex; align-items: center; align-self: center; height: 20px; padding: 0 8px; border-radius: 5px; font-size: 12px;
+  background: rgb(255 255 255 / 0.16); white-space: nowrap; }
+.f4-banda .sus-botones .sus-candado { order: 1; }   /* la fila va en row-reverse: así sale a la izquierda de los botones, como la maqueta */
+@media (max-width: 900px) { .f4-banda .sus-candado { display: none; } }
+
+/* ── PR 2 · El escritor, plegado en una línea, y a quién va ── */
+.f4-esc-linea { display: flex; align-items: center; gap: 10px; width: 100%; height: 44px; margin: 12px 0 0; padding: 0 10px 0 14px; border: 0; border-radius: 12px;
+  background: var(--crm-fondo); color: var(--crm-apoyo); font: inherit; text-align: left; cursor: text; box-shadow: var(--crm-sombra, 0 1px 2px rgb(0 0 0 / 0.06)), 0 0 0 1px var(--crm-linea); }
+.f4-esc-linea:hover { color: var(--crm-tinta); box-shadow: 0 0 0 1px var(--crm-linea-2); }
+.f4-esc-teclas { margin-left: auto; display: flex; gap: 4px; }
+.f4-esc-teclas kbd { min-width: 22px; height: 22px; display: grid; place-items: center; border-radius: 5px; border: 1px solid var(--crm-linea-2); font: 500 11px/1 inherit; color: var(--crm-apoyo); }
+.fc-esc[data-modo='nota'] .fc-esc-caja { background: var(--crm-t-ambar, #FFFBEB); }
+.f4-esc-interna { color: var(--crm-c-ambar); font-weight: 500; }
+.f4-esc-para { position: relative; display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--crm-linea); }
+.f4-esc-canal { padding: 0 6px; height: 20px; line-height: 20px; border-radius: 5px; background: var(--crm-suave-2); font-size: 12px; }
+.f4-esc-elegir { flex-basis: 100%; display: flex; flex-direction: column; gap: 2px; padding-top: 6px; }
+.f4-esc-elegir .f4-aquien-op { border: 0; background: transparent; padding: 6px 8px; border-radius: 6px; cursor: pointer; font: inherit; color: var(--crm-tinta); text-align: left; }
+.f4-esc-elegir .f4-aquien-op:hover, .f4-esc-elegir .f4-aquien-op[aria-pressed='true'] { background: var(--crm-suave-2); }
+.fc-esc[data-modo='wa'], .fc-esc[data-modo='correo'] { box-shadow: 0 0 0 1px var(--crm-accion); }
+
+/* ── PR 2 · Revisión experta ── */
+/* La columna central llena el alto aunque el contenido sea corto (el lienzo no se corta a media columna). */
+.f4-centro { min-height: calc(100vh - var(--f4-arriba, 0px)); background: var(--f4-lienzo); }
+/* El mes de Actividad, con la piel del tema (en oscuro salía en claro). */
+.crm-piel .f4 .f4-elegir .fc-vercomo-boton { background: var(--crm-fondo); color: var(--crm-tinta); border-color: var(--crm-linea); }
+.crm-piel .f4 .f4-elegir .fc-vercomo-boton:hover { background: var(--crm-suave); }
+/* Línea de tiempo: «Fijar arriba / Soltar / Borrar» solo al pasar el ratón o con el foco del teclado, en el sitio de la hora. */
+.f4 .fc-momento { position: relative; }
+.f4 .fc-momento-acc { position: absolute; top: -4px; right: 0; margin: 0; padding-left: 8px; background: var(--crm-fondo); opacity: 0; transition: opacity 0.12s; }
+.f4 .fc-momento:hover .fc-momento-acc, .f4 .fc-momento:focus-within .fc-momento-acc { opacity: 1; }
+.f4 .fc-momento:hover .fc-momento-cab .fc-der, .f4 .fc-momento:focus-within .fc-momento-cab .fc-der { visibility: hidden; }
+@media (hover: none) { .f4 .fc-momento-acc { position: static; opacity: 1; margin-top: 6px; padding: 0; } .f4 .fc-momento .fc-momento-cab .fc-der { visibility: visible; } }
+/* El escritor abierto: un solo borde de foco, el de la caja entera (no dos rayas sobre el ámbar). */
+.f4 .fc-esc .fc-esc-caja:focus, .f4 .fc-esc .fc-esc-caja:focus-visible { outline: none; box-shadow: none; }
+.f4 .fc-esc:focus-within { box-shadow: 0 0 0 2px var(--crm-accion); }
+/* Posponer: el título del aviso, en el menú (el menú tapa su primera línea). */
+.fa-pos-titulo { display: inline-block; max-width: 190px; vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; color: var(--crm-tinta); }
+/* PR 2 · Las cuatro cifras, sin cortes en 300 px (medido con Inter en Chromium: «Sin plazo», «1.250 €», «1.185 €»). */
+.f4 .f4-cifra { padding-left: 5px; padding-right: 5px; }
+.f4 .f4-cifra dd.f4-tenue { font-size: 12.5px; letter-spacing: -0.01em; }
+/* Revisión 2 (20/12) · El pie «N trámites abiertos en curso», dentro de la tarjeta de atención: su raya arriba y color de enlace. */
+.f4-atencion-pie { margin: 0; padding: 10px 16px; border-top: 1px solid var(--crm-linea); font-size: 12px; }
+
+/* D1 (20/12, coordinadora) · Las cuatro cifras, cada una a su ancho y el sobrante repartido entre ellas: una con céntimos
+   («309,90 €») a 15 px ya no se corta en una casilla de un cuarto. Va en flex con salto de línea y no en una rejilla de
+   cuatro «auto»: si no caben (móvil), saltan de línea en vez de salirse a lo ancho, y el fondo de línea sigue siendo solo el
+   filo de 1 px. Sin container-type en la casilla: con él, su ancho no dependía de lo que lleva.
+   Revisión 2 (20/12) · A 1920 la columna mide 300 px y la maqueta pone las cuatro EN FILA: con los importes compactos
+   («310 €», el exacto en el title: cifraCompacta) caben. Solo por debajo de 260 px, dos filas de dos. */
+.f4-izq { container-type: inline-size; container-name: f4izq; }
+.f4-cifras { display: flex; flex-wrap: wrap; }
+.f4-cifra { container-type: normal; flex: 1 1 auto; }
+.f4-cifra dd { overflow: visible; text-overflow: clip; }
+@container f4izq (max-width: 259px) {
+  .f4-cifra { flex: 1 1 calc(50% - 1px); }
+}
+/* Revisión 2 (20/12) · «Ver los N datos» y «Cambiar un dato», en fila con 12 px entre ellos. */
+.f4-datos-enlaces { display: flex; flex-wrap: wrap; gap: 12px; }
+/* Revisión 3 (20/12) · Las filas de «Necesita atención» compactas, como la maqueta C · v4.2: una línea de título, una de
+   detalle (el resto, en el title) y la acción con el reloj al lado. Lo secundario («Ya está…»), que con ratón solo se ve al
+   pasar por la fila, va DETRÁS del reloj: su sitio reservado ya no abre un hueco entre la acción y el reloj. */
+.f4-atencion .fa-aviso { align-items: center; padding: 10px 16px; }
+.f4-atencion .fa-linea { -webkit-line-clamp: 1; }
+.f4-atencion .fa-origen { display: block; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.f4-atencion .fa-botones { gap: 4px; flex-wrap: nowrap; }
+.f4-atencion .fa-botones > .fa-secundario { order: 2; }

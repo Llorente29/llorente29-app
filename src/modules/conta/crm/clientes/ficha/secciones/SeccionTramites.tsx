@@ -7,11 +7,11 @@ import { ExternalLink, X } from 'lucide-react'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import * as canal from '@/modules/conta/crm/canal'
 import { Esqueleto, Tarjeta, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
-import { leerPasosTramites } from '@/modules/conta/crm/clientes/ficha/apiTramites'
+import { useTramitesFicha } from '@/modules/conta/crm/clientes/ficha/useTramitesFicha'
 import { diaMadrid } from '@/modules/conta/crm/clientes/ficha/modeloLado'
 import { haceCuanto } from '@/modules/conta/crm/clientes/ficha/modelo'
 import {
-  contarTramites, filtrarTramites, lineaParado, lineaPaso, tramitesDe, type FiltroTramite, type Tramite,
+  contarTramites, filtrarTramites, lineaParado, lineaPaso, type FiltroTramite, type Tramite,
 } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import '@/modules/conta/crm/clientes/ficha/tramites.css'
@@ -86,7 +86,7 @@ function Panel({ t, responsable, alCerrar }: { t: Tramite; responsable: string |
             {t.estado === 'abierto' && <><dt>Plazo del paso</dt><dd>{lineaParado(t)}</dd></>}
             <dt>Responsable</dt><dd>{responsable ?? 'Bitrix24 no lo trae en esta copia'}</dd>
             <dt>Importe</dt><dd>{t.importe != null ? t.importe.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' }) : 'Sin importe'}</dd>
-            <dt>En Bitrix24</dt><dd>{t.tipo} · nº {t.externoId}</dd>
+            {t.externoId && <><dt>En Bitrix24</dt><dd>{t.tipo} · nº {t.externoId}</dd></>}
           </dl>
           {t.url && <a className="eq-boton eq-boton-chico" href={t.url} target="_blank" rel="noreferrer noopener"><ExternalLink size={12} aria-hidden />Abrir en Bitrix24</a>}
           <p className="ftr-nota">Solo lectura: Sumied copia este trámite de Bitrix24 cada 10 minutos y no lo cambia. Para moverlo de paso, hazlo allí.</p>
@@ -101,18 +101,20 @@ export default function SeccionTramites({ ctx }: { ctx: ContextoFicha }) {
   const [filtro, setFiltro] = useState<FiltroTramite>('abiertos')
   const [verTodos, setVerTodos] = useState(false)
   const [abierto, setAbierto] = useState<string | null>(null)
-  const ids = useMemo(() => d.registros.filter((r) => /^t\d+:/.test(r.externo_id ?? '')).map((r) => r.id), [d.registros])
-  const pasosQ = useQuery({ queryKey: ['crm', cuenta, 'tramites', ids], enabled: ids.length > 0, staleTime: 300_000, queryFn: () => leerPasosTramites(cuenta, ids) })
+  // 20/12 (regla 30) · La misma lectura que la atención y el resumen: pasos y MOVED_TIME (useTramitesFicha). Si la ficha no la
+  // trae (una prueba que monta la sección sola), la sección la lee con el mismo gancho.
+  const propia = useTramitesFicha(ctx.tramites ? null : cuenta, ctx.tramites ? null : d.registros, ahora)
+  const tf = ctx.tramites ?? propia
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], staleTime: 300_000, queryFn: () => canal.personas(cuenta) })
   const nombres = useMemo(() => new Map((personasQ.data ?? []).map((p) => [p.user_id, p.nombre])), [personasQ.data])
-  const todos = useMemo(() => tramitesDe(d.registros, pasosQ.data?.extra ?? [], pasosQ.data?.pasos ?? [], ahora), [d.registros, pasosQ.data, ahora])
+  const todos = tf.lista
   const cuantos = contarTramites(todos)
   const lista = filtrarTramites(todos, filtro)
   const recorte = filtro !== 'abiertos' && !verTodos && lista.length > 10 ? VISIBLES_HECHOS : null
   const pintadas = recorte ? lista.slice(0, recorte) : lista
   const sel = todos.find((t) => t.id === abierto) ?? null
 
-  if (ids.length > 0 && pasosQ.isLoading) return <Tarjeta titulo="Por embudo"><Esqueleto filas={3} /></Tarjeta>
+  if (tf.cargando) return <Tarjeta titulo="Por embudo"><Esqueleto filas={3} /></Tarjeta>
   if (!todos.length) {
     return (
       <Tarjeta titulo="Por embudo" sub="Bitrix24 · solo lectura">
@@ -137,8 +139,8 @@ export default function SeccionTramites({ ctx }: { ctx: ContextoFicha }) {
         </ul>
       )}
       {recorte && <button className="fc-ver-todas" onClick={() => setVerTodos(true)}>Ver los {lista.length}</button>}
-      {pasosQ.isError && <div className="ftr-aviso" role="status">No se han podido leer los pasos de los embudos: se ve el paso actual de cada trámite, sin «Paso N de M».</div>}
-      {todos.some((t) => t.pasoNum == null) && !pasosQ.isError && <div className="ftr-aviso">Algún trámite no tiene su embudo copiado todavía: se muestra su paso sin «Paso N de M» ni plazo.</div>}
+      {tf.errorPasos && <div className="ftr-aviso" role="status">No se han podido leer los pasos de los embudos: se ve el paso actual de cada trámite, sin «Paso N de M».</div>}
+      {todos.some((t) => t.pasoNum == null) && !tf.errorPasos && <div className="ftr-aviso">Algún trámite no tiene su embudo copiado todavía: se muestra su paso sin «Paso N de M» ni plazo.</div>}
       {sel && <Panel t={sel} responsable={sel.responsableId ? (nombres.get(sel.responsableId) ?? null) : null} alCerrar={() => setAbierto(null)} />}
     </Tarjeta>
   )

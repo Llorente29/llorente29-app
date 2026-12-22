@@ -1,0 +1,20 @@
+{
+ "_que": "LOTE22 · la 0900 cambia seis funciones (misma firma), añade una interna y dos filas de catálogo; la 0910 devuelve a la cola del alta los fallidos del 22/12. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T07:00Z",
+ "tanda": {
+  "supabase/migrations/20261222T0900_fyi2mg_lote_como_erp10.sql": "ed76b11ed428d73e32b5d26795f54e89",
+  "supabase/migrations/20261222T0910_fyi2mg_lote_volver_a_pasar.sql": "b3ef4a75ff448a183c9d04adb0a94b79"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

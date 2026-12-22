@@ -97,7 +97,8 @@
     "prefijos": [
      "libros/diario/traer-erp10",
      "libros/diario/pendientes-diez"
-    ]
+    ],
+    "solo": "plan_general"
    },
    {
     "id": "estimacion",
@@ -158,12 +159,30 @@
     ]
    },
    {
+    "id": "cuotasDelMes",
+    "etiqueta": "Lo previsto del mes",
+    "icono": "cobros",
+    "ruta": "ventas/clientes-y-cuotas/cuotas-del-mes",
+    "prefijos": [
+     "ventas/clientes-y-cuotas/cuotas-del-mes"
+    ]
+   },
+   {
     "id": "facturasCuotas",
     "etiqueta": "Facturas del mes",
     "icono": "facturas",
     "ruta": "ventas/clientes-y-cuotas/facturas",
     "prefijos": [
      "ventas/clientes-y-cuotas/facturas"
+    ]
+   },
+   {
+    "id": "bandejaGc",
+    "etiqueta": "Frente a GoCardless",
+    "icono": "cobros",
+    "ruta": "ventas/clientes-y-cuotas/frente-a-gocardless",
+    "prefijos": [
+     "ventas/clientes-y-cuotas/frente-a-gocardless"
     ]
    },
    {
@@ -741,12 +760,30 @@
     ]
    },
    {
+    "id": "crm.agentes",
+    "etiqueta": "Agentes",
+    "icono": "clientes",
+    "ruta": "crm/agentes",
+    "prefijos": [
+     "crm/agentes"
+    ]
+   },
+   {
     "id": "crm.cobros",
     "etiqueta": "Cobros y cobranza",
     "icono": "clientes",
     "ruta": "crm/cobros",
     "prefijos": [
      "crm/cobros"
+    ]
+   },
+   {
+    "id": "crm.indicadores",
+    "etiqueta": "Indicadores",
+    "icono": "clientes",
+    "ruta": "crm/indicadores",
+    "prefijos": [
+     "crm/indicadores"
     ]
    },
    {

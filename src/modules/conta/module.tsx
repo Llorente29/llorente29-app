@@ -15,6 +15,7 @@ import type { ModuleDefinition } from '@/shell/types'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import '@/modules/conta/estilo'
 import { MarcoSegun } from '@/modules/conta/nucleo/MarcoSegun'
+import { EnLaCinta } from '@/modules/conta/cinta360/EnLaCinta'
 import { registrarRutasDelNucleo } from '@/modules/conta/nucleo/rutas'
 import { EmpresasProveedor } from '@/modules/conta/empresa/EmpresasProveedor'
 import AjustesPage from '@/modules/conta/pages/AjustesPage'
@@ -50,6 +51,7 @@ import AsientoPage from '@/modules/conta/libro/AsientoPage'
 import NuevoAsientoPage from '@/modules/conta/libro/NuevoAsientoPage'
 import { AsientoSegun } from '@/modules/conta/nucleo/asiento/AsientoSegun'
 import { LibroDelDiarioSegun } from '@/modules/conta/nucleo/asiento/LibroDelDiarioSegun'
+import { ComoEnElNucleo } from '@/modules/conta/barra/NucleoEnBarra'
 import ComprasPage from '@/modules/conta/compras/ComprasPage'
 import LiquidacionPage from '@/modules/conta/compras/LiquidacionPage'
 import ComoTeFacturaPage from '@/modules/conta/compras/ComoTeFacturaPage'
@@ -64,8 +66,10 @@ import RemesaPagosPage from '@/modules/conta/compras/RemesaPagosPage'
 import RemesasPagosPage from '@/modules/conta/compras/RemesasPagosPage'
 import CobrosPage from '@/modules/conta/ventas/CobrosPage'
 import RemesaCobrosPage from '@/modules/conta/ventas/RemesaCobrosPage'
+import { BandejaGcPage } from '@/modules/conta/gestoria/ind/pagina'
 import { ClientesG04Page, FichaClienteG04Page, TarifaG04Page } from '@/modules/conta/gestoria/g04/paginas'
 import { CobroG05Page } from '@/modules/conta/gestoria/g05/pagina'
+import { CuotasDelMesPage } from '@/modules/conta/gestoria/cuotas/pagina'
 import { FacturasQ10Page } from '@/modules/conta/gestoria/q10/pagina'
 import { ElMesDeUnVistazo } from '@/modules/conta/gestoria/x35/ElMesDeUnVistazo'
 import UsuariosPage from '@/modules/conta/administracion/UsuariosPage'
@@ -90,9 +94,20 @@ import ImpuestosPage from '@/modules/conta/impuestos/ImpuestosPage'
 import IvaPeriodoPage from '@/modules/conta/impuestos/IvaPeriodoPage'
 import TrimestrePage from '@/modules/conta/impuestos/TrimestrePage'
 import AnualPage from '@/modules/conta/impuestos/AnualPage'
+import Ue349Page from '@/modules/conta/impuestos/Ue349Page'
 import AceptarAsesoriaPage from '@/modules/conta/impuestos/AceptarAsesoriaPage'
 import { ClienteTrimestre } from '@/modules/conta/impuestos/despacho/ClienteTrimestre'
 import InicioPage from '@/modules/conta/inicio/InicioPage'
+// Paso 2 de Sumied (20/12) · Hoy del despacho, solo con la barra clara (sumied_barra).
+import HoyDespacho from '@/modules/conta/hoy/HoyDespacho'
+import HoyMovil from '@/modules/conta/hoy/HoyMovil'
+import { FichasMovil, SegunMovil } from '@/modules/conta/movil/SegunMovil'
+// Paso 3 de Sumied (20/12) · La Bandeja única, solo con la barra clara (sin ella, lleva a Inicio › Documentos).
+import BandejaPage from '@/modules/conta/bandeja/BandejaPage'
+// Sumied (21/12) · De una empresa de contabilidad a la ficha del cliente, que es la del CRM.
+import AbrirFichaCliente from '@/modules/conta/fichaCliente/AbrirFichaCliente'
+import { SegunCinta } from '@/modules/conta/cinta360/SegunCinta'
+import { InicioCinta } from '@/modules/conta/cinta360/InicioCinta'
 import LaboralPage from '@/modules/conta/laboral/LaboralPage'
 import LlegaPage from '@/modules/conta/laboral/LlegaPage'
 import FichaPage from '@/modules/conta/laboral/ficha/FichaPage'
@@ -105,10 +120,12 @@ import { MARCA, CON_MARCA } from '@/modules/conta/cuenta/marca'
 import PatronPage from '@/modules/conta/muestra/PatronPage'
 import CrmPruebaPage from '@/modules/conta/crm/CrmPruebaPage'
 import CrmInformesPage from '@/modules/conta/crm/informes/InformesPage'
+import IndicadoresPage from '@/modules/conta/crm/indicadores/IndicadoresPage'
 import CrmCobrosPage from '@/modules/conta/crm/cobros/CobrosPage'
 import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmRepartoPage from '@/modules/conta/crm/reparto/RepartoPage'
 import CrmPlantillasPage from '@/modules/conta/crm/plantillas/PlantillasPage'
+import AgentesPage from '@/modules/conta/crm/agentes/AgentesPage'
 import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
 import CrmClientesPage from '@/modules/conta/crm/clientes/ClientesPage'
 import CrmFichaClientePage from '@/modules/conta/crm/clientes/ficha/FichaPage'
@@ -116,19 +133,28 @@ import CrmBandejaDuplicadosPage from '@/modules/conta/crm/clientes/relaciones/Ba
 import CrmCamposClientePage from '@/modules/conta/crm/clientes/campos/CamposPage'
 import CrmImportarClientesPage from '@/modules/conta/crm/clientes/campos/ImportarPage'
 import CrmEquipoPage from '@/modules/conta/crm/equipo/EquipoPage'
+import CrmPersonaFichaPage from '@/modules/conta/crm/equipo/PersonaFichaPage'
+import CrmMontarPage from '@/modules/conta/crm/equipo/MontarPage'
 import CrmHoyPage from '@/modules/conta/crm/hoy/HoyPage'
 import CrmChatPage from '@/modules/conta/crm/chat/ChatPage'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import RentaPage from '@/modules/conta/renta/pantalla/RentaPage'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
+import SemaforoPage from '@/modules/conta/despacho/SemaforoPage'
 import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
 import InmovilizadoPage from '@/modules/conta/estimacion/InmovilizadoPage'
+import Ajustes130Page from '@/modules/conta/estimacion/Ajustes130Page'
+import TrabajadoresPage from '@/modules/conta/estimacion/TrabajadoresPage'
 import LibroBienesPage from '@/modules/conta/estimacion/LibroBienesPage'
+import ListadoEstimacionPage from '@/modules/conta/estimacion/ListadoEstimacionPage'
+import RegistroEstimacionPage from '@/modules/conta/estimacion/RegistroEstimacionPage'
 import FacturasEstimacionPage from '@/modules/conta/estimacion/FacturasEstimacionPage'
 import OtrosEstimacionPage from '@/modules/conta/estimacion/OtrosEstimacionPage'
 import GruposEstimacionPage from '@/modules/conta/estimacion/GruposEstimacionPage'
 import RevisarBancoPage from '@/modules/conta/estimacion/RevisarBancoPage'
 import Modelo130Page from '@/modules/conta/estimacion/Modelo130Page'
+import Modelo131Page from '@/modules/conta/estimacion/Modelo131Page'
+import RentaEstimacionPage from '@/modules/conta/estimacion/RentaEstimacionPage'
 import { PantallaDelAgente, SoloPlanGeneral } from '@/modules/conta/estimacion/SinEstimacion'
 import { baseDeDatos } from '@/services/versionApp'
 
@@ -144,7 +170,10 @@ const enMarco = (pagina: ReactNode, _ejemplo: string, sinPregunta = true) => (
 )
 // CRM11 (módulo 1 del mapa del CRM, aprobado por Julio el 12/12) · El CRM, a pantalla completa con su propio marco
 // (MarcoCrm, con «Volver a Sumied»): fuera de las ventanas de Sumied, que se recuperan tal cual al volver.
-const enCrm = (pagina: ReactNode) => <EmpresasProveedor>{pagina}</EmpresasProveedor>
+// 21/12 · Con `sumied_cinta`, dentro de la cinta y con su color (cinta360/EnLaCinta).
+const enCrm = (pagina: ReactNode) => <EmpresasProveedor><EnLaCinta>{pagina}</EnLaCinta></EmpresasProveedor>
+// Paso 2 de Sumied (20/12) · La piel de la cinta (maqueta «ERP 360 del despacho»), detrás de `sumied_cinta`: el marco lo
+// elige MarcoSegun para todas las pantallas de `enMarco`; el Inicio, además, cambia su contenido (SegunCinta).
 
 export const contaModule: ModuleDefinition = {
   id: 'conta',
@@ -159,9 +188,18 @@ export const contaModule: ModuleDefinition = {
     // Con Folvy, Ajustes; en el producto vendido solo (C06), su Inicio.
     { path: '', element: <Portada /> },
     // C06 · Inicio («Estilo nuevo · Inicio»): la portada del producto vendido solo.
-    { path: CONTA.rutas.inicio, element: enMarco(<InicioPage />, '¿Cuánto llevo gastado en luz?') },
+    // Paso 2 de Sumied (20/12) · Con `sumied_cinta` encendido en la cuenta (y en el ordenador), el Inicio con la piel de la
+    // cinta (cinta360/); si no, el de siempre, tal cual.
+    // Sumied (21/12) · Con la cinta, el Inicio es Hoy del despacho (lo hecho y lo que espera tu sí), como con la barra clara;
+    // el resumen de la cinta, en Inicio › Resumen. Sin la cinta, ese botón no existe y la dirección lleva al Inicio.
+    // Sumied (21/12) · En el móvil, donde la barra y la cinta se apagan, con cualquiera de las dos en la cuenta: Hoy de móvil
+    // (hoy/HoyMovil.tsx, movil/SegunMovil.tsx). Sin ninguna, el Inicio de siempre del móvil, tal cual.
+    { path: CONTA.rutas.inicio, element: <SegunMovil movil={enMarco(<FichasMovil><HoyMovil /></FichasMovil>, '¿Cuánto llevo gastado en luz?')}>{enMarco(<SegunCinta hoy={<InicioPage />} cinta={<HoyDespacho />} barra={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')}</SegunMovil> },
+    { path: CONTA.rutas.resumenCinta, element: enMarco(<SegunCinta hoy={<Navigate to={rutaConta(CONTA.rutas.inicio)} replace />} cinta={<InicioCinta />} />, '¿Cuánto llevo gastado en luz?') },
     // V02 · Inicio › Documentos: la puerta por la que entra todo (tablero 19).
     { path: CONTA.rutas.puerta, element: enMarco(<PuertaPage />, '¿Ha llegado la factura de la luz?') },
+    // Paso 3 de Sumied (20/12) · La Bandeja única: lo que espera el sí de la persona, de todos los clientes.
+    { path: CONTA.rutas.bandeja, element: enMarco(<BandejaPage />, '¿Qué me queda por aprobar?') },
     // V02d · Inicio › Documentos › Qué esperas cada mes (tablero 23).
     { path: CONTA.rutas.queEsperas, element: enMarco(<QueEsperasPage />, '¿Qué te tiene que llegar cada mes?') },
     // C06 · La ficha del proveedor dentro de contabilidad, sin las piezas de
@@ -195,7 +233,7 @@ export const contaModule: ModuleDefinition = {
     // C06b · respuesta 5, punto 3: sin la barra «Pregunta o pide algo» mientras
     // solo diga «Muy pronto» (tapaba filas de los libros). Como Bancos en el B01.
     { path: CONTA.rutas.libros, element: enMarco(<LibrosPage />, '¿Qué facturas no deducen IVA?', true) },
-    { path: CONTA.rutas.libroDiario, element: enMarco(<SoloPlanGeneral que="Libro diario"><LibrosPage area="diario" accion="libro-diario" /></SoloPlanGeneral>, '¿Cuánto gané en el Local Norte este mes?', true) },
+    { path: CONTA.rutas.libroDiario, element: enMarco(<SoloPlanGeneral que="Libro diario"><ComoEnElNucleo><LibrosPage area="diario" accion="libro-diario" /></ComoEnElNucleo></SoloPlanGeneral>, '¿Cuánto gané en el Local Norte este mes?', true) },
     { path: CONTA.rutas.diarioResumido, element: enMarco(<SoloPlanGeneral que="Diario resumido"><ListadoSegun que="diario" hoy={<LibrosPage area="diario" accion="diario-resumido" />} /></SoloPlanGeneral>, '¿Cuánto gasté en septiembre?', true) },
     { path: CONTA.rutas.pendientesDiez, element: enMarco(<LibrosPage area="diario" accion="pendientes-diez" />, '¿Cuánto gasté en septiembre?', true) },
     // N07 · «Traer de ERP10», con su ruta propia (libros/diario/<algo> es un asiento).
@@ -226,6 +264,8 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.impuestoTrimestre, element: enMarco(<TrimestrePage />, '¿Cuánto me queda por compensar?') },
     { path: CONTA.rutas.impuestoTrimestreEmpresa, element: enMarco(<TrimestrePage />, '¿Cuánto me queda por compensar?') },
     { path: CONTA.rutas.impuestoAnual, element: enMarco(<AnualPage />, '¿Cuadra lo retenido en el año con los 111?') },
+    // 349a1 · Operaciones con la UE (349) de un periodo, desde la tarjeta del 349 del trimestre y su fila del calendario.
+    { path: CONTA.rutas.impuestoUe349, element: enMarco(<Ue349Page />, '¿Cuánto compré a la UE este trimestre?') },
     // P01 · El trimestre de un cliente, abierto desde «Impuestos de tus clientes».
     { path: CONTA.rutas.impuestosCliente, element: enMarco(<ClienteTrimestre />, '¿Qué le falta a este cliente?') },
     // I01b · Aceptar la invitación de una empresa (con sesión; sin ella, la misma página en AuthRouter).
@@ -253,7 +293,9 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.clientesCuotas, element: enMarco(<SoloGestoria><ClientesG04Page /></SoloGestoria>, '¿Quién me paga, cuánto, qué me deben y qué tengo que hacer?', true) },
     { path: `${CONTA.rutas.clienteGestoria}/:cliente`, element: enMarco(<SoloGestoria><FichaClienteG04Page /></SoloGestoria>, '¿Qué le cobro a este cliente y cómo va?', true) },
     { path: CONTA.rutas.tarifasGestoria, element: enMarco(<SoloGestoria><TarifaG04Page /></SoloGestoria>, '¿Cuánto cobro por cada servicio?', true) },
+    { path: CONTA.rutas.cuotasDelMes, element: enMarco(<SoloGestoria><CuotasDelMesPage /></SoloGestoria>, '¿Qué cuota cobra GoCardless y cuál cobraría Sumied?', true) },
     { path: CONTA.rutas.cobroGestoria, element: enMarco(<SoloGestoria><CobroG05Page /></SoloGestoria>, '¿Qué se cobra este mes y por qué cambia?', true) },
+    { path: CONTA.rutas.bandejaGc, element: enMarco(<SoloGestoria><BandejaGcPage /></SoloGestoria>, '¿Qué cobra GoCardless que Sumied no cobraría, o al revés?', true) },
     // Usuarios y entrada (05/12) · Administración › Usuarios («Mantenimiento de usuarios» de ERP10).
     { path: CONTA.rutas.adminUsuarios, element: enMarco(<UsuariosPage />, 'Mantenimiento de usuarios', true) },
     // Permisos (05/12) · Las tres de «Control de accesos» de la cinta de Administración.
@@ -264,6 +306,10 @@ export const contaModule: ModuleDefinition = {
     { path: CONTA.rutas.adminConfiguracion, element: enMarco(<ConfiguracionDespacho />, 'Configuración', true) },
     // E7a (08/12) · Despacho › Empresas: la lista de las empresas del despacho con su ficha (maqueta E7, estado 3).
     { path: CONTA.rutas.despachoEmpresas, element: enMarco(<EmpresasDespacho />, 'Empresas', true) },
+    // Sumied (21/12) · Abre la ficha del cliente (la del CRM, crm/clientes/:cliente) de una empresa; sin ella, la de la activa.
+    // Fuera de las ventanas del núcleo, como el CRM: es un paso, no una pantalla que se quede abierta.
+    { path: CONTA.rutas.fichaCliente, element: enCrm(<AbrirFichaCliente />) },
+    { path: `${CONTA.rutas.fichaCliente}/:empresa`, element: enCrm(<AbrirFichaCliente />) },
     { path: CONTA.rutas.facturarMes, element: enMarco(<SoloGestoria><FacturarMesPage /></SoloGestoria>, '¿Qué falta para facturar el mes?', true) },
     // E9b · Facturación › «Recibos y cobros» (maqueta E9): los recibos del mes, lo devuelto y su recobro.
     { path: CONTA.rutas.recibosCobros, element: enMarco(<SoloGestoria><RecibosCobrosPage /></SoloGestoria>, '¿Quién me ha pagado este mes y quién me debe?', true) },
@@ -325,10 +371,19 @@ export const contaModule: ModuleDefinition = {
     // BAN1 · «Revisar el banco» del autónomo (Ingresos / Gastos › Banco).
     { path: CONTA.rutas.estBanco, element: enMarco(<RevisarBancoPage />, 'Revisar el banco', true) },
     { path: CONTA.rutas.estModelo130, element: enMarco(<Modelo130Page />, 'Modelo 130', true) },
+    { path: CONTA.rutas.estModelo131, element: enMarco(<Modelo131Page />, 'Modelo 131', true) },
+    { path: CONTA.rutas.estRenta, element: enMarco(<RentaEstimacionPage />, 'Rendimiento para la Renta', true) },
     { path: CONTA.rutas.estLibroIngresos, element: enMarco(<LibroEstimacionPage tipo="ingresos" />, 'Libro de ingresos', true) },
     { path: CONTA.rutas.estLibroGastos, element: enMarco(<LibroEstimacionPage tipo="gastos" />, 'Libro de gastos', true) },
     { path: CONTA.rutas.estInmovilizado, element: enMarco(<InmovilizadoPage />, 'Introducción de inmovilizado', true) },
+    { path: CONTA.rutas.estAjustes130, element: enMarco(<Ajustes130Page />, 'Existencias y ajustes del 130', true) },
+    { path: CONTA.rutas.estTrabajadores, element: enMarco(<TrabajadoresPage />, 'Trabajadores', true) },
     { path: CONTA.rutas.estLibroBienes, element: enMarco(<LibroBienesPage />, 'Libro de bienes de inversión', true) },
+    { path: CONTA.rutas.estLibroIva, element: enMarco(<ListadoEstimacionPage tipo="iva" />, 'Libro de I.V.A.', true) },
+    { path: CONTA.rutas.estCuentaResultados, element: enMarco(<ListadoEstimacionPage tipo="resultados" />, 'Cuenta de resultados', true) },
+    { path: CONTA.rutas.estRegistroVentas, element: enMarco(<RegistroEstimacionPage tipo="ventas" />, 'Libro registro de ventas e ingresos', true) },
+    { path: CONTA.rutas.estRegistroCompras, element: enMarco(<RegistroEstimacionPage tipo="compras" />, 'Libro registro de compras y gastos', true) },
+    { path: CONTA.rutas.estSuplidos, element: enMarco(<ListadoEstimacionPage tipo="suplidos" />, 'Libro de suplidos', true) },
     { path: CONTA.rutas.estGruposIngresos, element: enMarco(<GruposEstimacionPage tipo="ingresos" />, 'Grupos de ingresos', true) },
     { path: CONTA.rutas.estGruposGastos, element: enMarco(<GruposEstimacionPage tipo="gastos" />, 'Grupos de gastos', true) },
     // S02 · La muestra del patrón único: las seis plantillas (datos inventados), solo fuera de
@@ -345,10 +400,14 @@ export const contaModule: ModuleDefinition = {
     // CRM · informes v1 (encargo 3): pantalla mínima, sin menú, como la de prueba.
     { path: 'crm/hoy', element: enCrm(<CrmHoyPage />) },
     { path: 'crm/informes', element: enCrm(<CrmInformesPage />) },
+    // IND0 · Dirección › Indicadores (fase 0 de los indicadores del despacho).
+    { path: 'crm/indicadores', element: enCrm(<IndicadoresPage />) },
     { path: 'crm/cobros', element: enCrm(<CrmCobrosPage />) },
     { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
     { path: 'crm/responsables-bitrix', element: enCrm(<CrmRepartoPage />) },
     { path: 'crm/plantillas', element: enCrm(<CrmPlantillasPage />) },
+    // IAN4 · Agentes: preguntar lo que sea del despacho y pedir informes.
+    { path: 'crm/agentes', element: enCrm(<AgentesPage />) },
     { path: 'crm/tareas', element: enCrm(<CrmTareasPage />) },
     { path: 'crm/clientes', element: enCrm(<CrmClientesPage />) },
     // CRM25 · La bandeja de duplicados y relaciones (módulo 3, PR 4).
@@ -359,11 +418,16 @@ export const contaModule: ModuleDefinition = {
     // CRM23 · La ficha 360 de un cliente (módulo 3, PR 3a).
     { path: 'crm/clientes/:cliente', element: enCrm(<CrmFichaClientePage />) },
     { path: 'crm/equipo', element: enCrm(<CrmEquipoPage />) },
+    // CRMORG3 · La ficha de una persona del organigrama (se abre desde Equipo › Organigrama).
+    { path: 'crm/equipo/persona/:id', element: enCrm(<CrmPersonaFichaPage />) },
+    // CRMORG5 · Montar el organigrama en tres pasos (botón en Equipo › Organigrama y en Ctrl K).
+    { path: 'crm/equipo/empezar', element: enCrm(<CrmMontarPage />) },
     { path: 'crm/chat', element: enCrm(<CrmChatPage />) },
     // Renta P1 · «Ejemplos inventados»: solo lectura, el motor calcula en el navegador. La ruta abre siempre (la protege la RLS); el interruptor `?renta=encendido` solo decide si sale en el menú.
     { path: 'renta', element: enMarco(<RentaPage />, '') },
     // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).
     { path: 'despacho/certificados', element: enMarco(<CertificadosPage />, '') },
+    { path: 'despacho/semaforo-autonomos', element: enMarco(<SemaforoPage />, '') },
     { path: '*', element: <Portada /> },
   ],
   sidebar: {

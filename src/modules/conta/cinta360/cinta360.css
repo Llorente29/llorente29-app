@@ -1,0 +1,222 @@
+/* src/modules/conta/cinta360/cinta360.css
+ *
+ * Paso 2 de Sumied · La piel de la cinta (maqueta «ERP 360 del despacho», 20/12). La maqueta no es definitiva: TODO lo que
+ * es diseño (colores, radios, alturas, letra, densidad) está en las variables de .c360, aquí arriba. Cambiar el aspecto es
+ * cambiar estas líneas; las reglas de abajo solo usan variables. Nada sale de .c360: no toca ninguna otra pantalla.
+ */
+
+.c360 {
+  /* EL COLOR DE LA MARCA: cambiar esta línea cambia la franja, la cinta, los iconos, los enlaces y la barra de contexto
+     (todo lo demás sale de ella con color-mix). */
+  --c360-marca: #0B3D2E;
+  /* Colores */
+  --c360-marca-texto: #FFFFFF;
+  --c360-marca-suave: color-mix(in srgb, var(--c360-marca) 18%, white);   /* pestañas no elegidas */
+  --c360-acento: #F2C230;         /* el amarillo: iniciales, «esta noche» */
+  --c360-primario: color-mix(in srgb, var(--c360-marca) 80%, white);      /* iconos, enlaces, botón elegido */
+  /* Julio, 20/12: el color tiñe toda la pantalla, no solo la franja. Todo sale de --c360-marca. */
+  --c360-tinta: color-mix(in srgb, var(--c360-marca) 55%, #111);
+  --c360-tinta-suave: color-mix(in srgb, var(--c360-marca) 45%, #8a8a8a);
+  --c360-fondo: color-mix(in srgb, var(--c360-marca) 5%, white);
+  --c360-cinta-fondo: color-mix(in srgb, var(--c360-marca) 9%, white);
+  --c360-papel: #FFFFFF;
+  --c360-borde: color-mix(in srgb, var(--c360-marca) 16%, white);
+  --c360-linea: color-mix(in srgb, var(--c360-marca) 8%, white);
+  --c360-contexto: color-mix(in srgb, var(--c360-marca) 10%, white);      /* la barra de contexto */
+  --c360-contexto-borde: color-mix(in srgb, var(--c360-marca) 22%, white);
+  --c360-aviso-fondo: #FFF7DB;    /* «Esta noche he hecho» */
+  --c360-aviso-borde: #EED58A;
+  --c360-rojo: #B42318;
+  --c360-rojo-borde: #F3C4BF;
+  --c360-rojo-fondo: #FDE7E5;
+  --c360-ambar: #7A4F00;
+  --c360-ambar-fondo: #FDF1D8;
+  --c360-verde: #1F6B45;
+  --c360-verde-fondo: #E3F4EA;
+  /* Forma y letra */
+  --c360-letra: Inter, 'Helvetica Neue', Arial, system-ui, sans-serif;
+  --c360-radio: 10px;
+  --c360-radio-boton: 8px;
+  /* Julio, 21/12: la cinta, aún más baja (48 → 40 de botón, 42 → 38 de pestaña). */
+  --c360-alto-pestana: 38px;
+  --c360-boton-ancho: 68px;
+  --c360-boton-alto: 40px;
+  --c360-icono: 18px;
+  --c360-hueco: 16px;
+  --c360-relleno: 20px 28px 32px;
+  --c360-letra-tabla: 13px;
+  --c360-fila: 7px;
+}
+.c360[data-densidad='comoda'] {
+  --c360-boton-alto: 50px;
+  --c360-hueco: 20px;
+  --c360-letra-tabla: 14px;
+  --c360-fila: 10px;
+}
+
+/* El marco ocupa el alto de la ventana; la pantalla rueda dentro. */
+.c360 { display: flex; flex-direction: column; height: 100vh; background: var(--c360-fondo); color: var(--c360-tinta); font-family: var(--c360-letra); }
+.c360 *, .c360 *::before, .c360 *::after { box-sizing: border-box; }
+.c360-cuerpo { flex: 1 1 auto; overflow: auto; min-height: 0; }
+/* Una pantalla con su propio marco (el CRM): todo el hueco, y rueda ella por dentro. */
+.c360-entera { height: 100%; }
+
+/* 1 · La franja: marca, pestañas de módulo, buscar, avisos y la persona */
+.c360-franja { background: var(--c360-marca); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px; padding: 8px 20px 0; }
+.c360-marca { display: flex; align-items: center; gap: 9px; padding: 0 8px 9px 0; color: var(--c360-marca-texto); font-size: 20px; font-weight: 800; letter-spacing: -0.4px; text-decoration: none; }
+.c360-modulos { display: flex; flex-wrap: wrap; gap: 1px; flex: 1 1 auto; }
+.c360-pestana { display: flex; align-items: center; gap: 6px; height: var(--c360-alto-pestana); padding: 0 11px; border: 0; border-radius: var(--c360-radio) var(--c360-radio) 0 0; background: transparent; color: var(--c360-marca-suave); font: inherit; font-size: 13px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.c360-pestana:hover { color: var(--c360-marca-texto); }
+.c360-pestana[aria-selected='true'] { background: var(--c360-cinta-fondo); color: var(--c360-marca); font-weight: 700; }
+.c360-derecha { display: flex; align-items: center; gap: 10px; padding-bottom: 6px; }
+.c360-buscar { display: flex; align-items: center; gap: 8px; height: 32px; width: 210px; padding: 0 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: var(--c360-marca-suave); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.c360-buscar span { flex: 1 1 auto; }
+.c360-buscar kbd { font-family: inherit; font-size: 10.5px; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: 5px; padding: 1px 6px; white-space: nowrap; }
+.c360-persona { width: 34px; height: 34px; border-radius: 999px; background: var(--c360-acento); color: var(--c360-marca); font-size: 12px; font-weight: 800; display: flex; align-items: center; justify-content: center; border: 0; cursor: pointer; }
+.c360-salir { position: relative; }
+.c360-menu { position: absolute; right: 0; top: 40px; z-index: 30; min-width: 220px; background: var(--c360-papel); border: 1px solid var(--c360-borde); border-radius: var(--c360-radio-boton); box-shadow: 0 8px 24px rgba(14, 42, 34, 0.16); padding: 6px; display: flex; flex-direction: column; }
+.c360-menu-titulo { font-size: 12px; color: var(--c360-tinta-suave); padding: 6px 10px; }
+.c360-menu button, .c360-menu a { text-align: left; padding: 8px 10px; border: 0; border-radius: 6px; background: transparent; font: inherit; font-size: 13px; color: var(--c360-tinta); text-decoration: none; cursor: pointer; }
+.c360-menu button:hover, .c360-menu a:hover { background: var(--c360-fondo); }
+
+/* 2 · La cinta: los botones grandes del módulo, en grupos */
+.c360-cinta { display: flex; flex-wrap: wrap; align-items: stretch; background: var(--c360-cinta-fondo); border-bottom: 1px solid var(--c360-borde); padding: 2px 14px 0; }
+.c360-grupo { display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 0 10px; border-right: 1px solid var(--c360-borde); }
+.c360-grupo-botones { display: flex; gap: 4px; }
+.c360-grupo-titulo { font-size: 10px; font-weight: 700; letter-spacing: 0.7px; text-transform: uppercase; color: var(--c360-tinta-suave); padding-bottom: 2px; }
+.c360-boton { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-width: var(--c360-boton-ancho); min-height: var(--c360-boton-alto); padding: 2px 8px; border: 0; border-radius: var(--c360-radio-boton); background: transparent; color: var(--c360-tinta); font: inherit; font-size: 12px; line-height: 1.2; white-space: nowrap; text-decoration: none; cursor: pointer; }
+.c360-boton svg { width: var(--c360-icono); height: var(--c360-icono); color: var(--c360-primario); stroke-width: 1.7; }
+.c360-boton:hover { background: var(--c360-papel); }
+.c360-boton[aria-current='page'] { background: var(--c360-papel); box-shadow: inset 0 0 0 1.5px var(--c360-primario); font-weight: 600; }
+.c360-boton[aria-disabled='true'] { opacity: 0.38; cursor: default; }
+.c360-boton[aria-disabled='true']:hover { background: transparent; }
+.c360-numero { font-size: 16px; font-weight: 800; letter-spacing: -0.5px; line-height: 20px; color: var(--c360-primario); }
+
+/* «Más» (22/12): lo del grupo que no es de cada día. La lista se pinta en la raíz del marco, fuera de la cinta, para que en la
+   tableta (la cinta se desliza de lado) no se corte. */
+.c360-mas { min-width: 44px; }
+.c360-mas[aria-expanded='true'] { background: var(--c360-papel); }
+.c360-mas-lista { position: fixed; right: auto; z-index: 40; max-width: min(320px, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto; }
+.c360-mas-lista button[aria-current='page'] { background: var(--c360-cinta-fondo); font-weight: 600; }
+.c360-mas-lista button[aria-disabled='true'] { color: var(--c360-tinta-suave); cursor: default; }
+.c360-mas-lista button[aria-disabled='true']:hover { background: transparent; }
+.c360-mas-lista button:focus-visible { outline: 2px solid var(--c360-primario); outline-offset: -2px; }
+
+/* En un portátil pequeño, los mismos botones más juntos: que la cinta siga en una sola línea. */
+@media (min-width: 1181px) and (max-width: 1420px) {
+  .c360-grupo { padding: 0 5px; }
+  .c360-grupo-botones { gap: 1px; }
+  .c360-grupo-botones .c360-boton { min-width: 52px; padding: 2px 5px; font-size: 11.5px; }
+  .c360-grupo-botones .c360-mas { min-width: 36px; }
+}
+
+/* 3 · La barra de contexto: empresa · periodo, recientes y densidad */
+.c360-contexto { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 20px; background: var(--c360-contexto); border-bottom: 1px solid var(--c360-contexto-borde); font-size: 13px; }
+.c360-contexto-empresa { display: flex; align-items: center; gap: 8px; }
+.c360-recientes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 280px; justify-content: center; }
+.c360-recientes-titulo { font-size: 12px; color: var(--c360-tinta-suave); }
+.c360-chip-reciente { font-size: 12.5px; color: var(--c360-marca); text-decoration: none; background: var(--c360-papel); border: 1px solid var(--c360-contexto-borde); border-radius: 999px; padding: 3px 10px; }
+.c360-densidad { display: flex; border: 1px solid var(--c360-contexto-borde); border-radius: 999px; overflow: hidden; background: var(--c360-papel); }
+.c360-densidad button { height: 28px; padding: 0 12px; border: 0; background: var(--c360-papel); font: inherit; font-size: 12px; color: var(--c360-tinta-suave); cursor: pointer; }
+.c360-densidad button[aria-pressed='true'] { background: var(--c360-primario); color: #FFFFFF; font-weight: 600; }
+
+/* 4 · Las piezas de las pantallas */
+.c360-pantalla { padding: var(--c360-relleno); display: flex; flex-direction: column; gap: var(--c360-hueco); }
+.c360-cifras { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--c360-hueco); }
+.c360-cifra { display: flex; flex-direction: column; gap: 6px; background: var(--c360-papel); border: 1px solid var(--c360-borde); border-radius: var(--c360-radio); padding: 18px 20px; color: var(--c360-tinta); text-decoration: none; }
+.c360-cifra[data-tono='rojo'] { border-color: var(--c360-rojo-borde); }
+.c360-cifra-titulo { font-size: 13px; color: var(--c360-tinta-suave); }
+.c360-cifra[data-tono='rojo'] .c360-cifra-titulo { color: var(--c360-rojo); font-weight: 600; }
+.c360-cifra-valor { font-size: 26px; font-weight: 700; color: var(--c360-marca); }
+.c360-cifra { border-top: 4px solid var(--c360-marca); }
+.c360-cifra[data-tono='rojo'] { border-top-color: var(--c360-rojo); }
+.c360-cifra-pie { font-size: 12.5px; color: var(--c360-tinta-suave); }
+.c360-fila { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
+.c360-caja { flex: 2 1 560px; min-width: 0; background: var(--c360-papel); border: 1px solid var(--c360-borde); border-radius: var(--c360-radio); overflow: hidden; }
+.c360-caja-lado { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.c360-caja-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 12px; }
+.c360-caja-cabeza h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--c360-marca); }
+.c360-caja-cabeza a, .c360-enlace { font-size: 13px; font-weight: 600; color: var(--c360-primario); text-decoration: none; }
+.c360-caja-vacia { padding: 0 20px 18px; font-size: 13px; color: var(--c360-tinta-suave); margin: 0; }
+.c360-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: var(--c360-letra-tabla); }
+.c360-tabla thead th { font-size: 12px; font-weight: 600; color: var(--c360-tinta-suave); text-align: left; padding: 8px 12px; border-bottom: 1px solid var(--c360-borde); background: var(--c360-fondo); }
+.c360-tabla td, .c360-tabla tbody th { padding: var(--c360-fila) 12px; border-bottom: 1px solid var(--c360-linea); text-align: left; }
+.c360-tabla tbody th { font-weight: 600; }
+.c360-tabla tbody tr:last-child td, .c360-tabla tbody tr:last-child th { border-bottom: 0; }
+.c360-chip { display: inline-block; font-size: 12px; font-weight: 600; border-radius: 999px; padding: 3px 10px; white-space: nowrap; }
+.c360-chip[data-tono='rojo'] { background: var(--c360-rojo-fondo); color: var(--c360-rojo); }
+.c360-chip[data-tono='ambar'] { background: var(--c360-ambar-fondo); color: var(--c360-ambar); }
+.c360-chip[data-tono='verde'] { background: var(--c360-verde-fondo); color: var(--c360-verde); }
+.c360-noche { background: var(--c360-aviso-fondo); border: 1px solid var(--c360-aviso-borde); border-radius: var(--c360-radio); padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
+.c360-noche h2 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+.c360-noche h2::before { content: ''; width: 10px; height: 10px; border-radius: 999px; background: var(--c360-acento); }
+.c360-noche p, .c360-noche ul { margin: 0; font-size: 13.5px; line-height: 1.5; }
+.c360-noche ul { padding-left: 18px; }
+.c360-nota { margin: 0; font-size: 12.5px; color: var(--c360-tinta-suave); }
+.c360-fallo { color: var(--c360-rojo); font-size: 13px; }
+.c360-fallo button { margin-left: 8px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--c360-primario); background: none; border: 0; cursor: pointer; padding: 0; }
+
+/* El probador de colores (provisional: colores.ts) */
+.c360-colores-boton { cursor: pointer; font: inherit; font-size: 12.5px; }
+.c360-colores { top: 32px; max-height: 70vh; overflow: auto; }
+.c360-colores button { display: flex; align-items: center; gap: 10px; }
+.c360-colores button[aria-checked='true'] { font-weight: 700; background: var(--c360-fondo); }
+.c360-muestra { width: 18px; height: 18px; border-radius: 5px; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
+.c360-libre { display: flex; align-items: center; gap: 10px; padding: 8px 10px; font-size: 13px; border-bottom: 1px solid var(--c360-linea); cursor: pointer; }
+.c360-libre input { width: 34px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; }
+
+/* ── Las pantallas de siempre, dentro de la cinta (20/12) ───────────────────
+   Llevan sus clases de siempre (cx, cxm…): aquí solo se les quita el fondo
+   propio y se les tiñe lo de fondo y la acción con la gama de la cinta. */
+.c360 .c360-pagina.cx {
+  --s-fondo: var(--c360-fondo);
+  --s-accion: var(--c360-primario);
+  --s-accion-encima: var(--c360-marca);
+  background: var(--c360-fondo);
+  background-image: none;
+  min-height: 100%;
+}
+.c360-periodo:empty { display: none; }
+/* Aquí fuera no hay fichas del sistema: las que usa el selector de periodo (marco/marco.css), con lo de la cinta. */
+.c360-periodo {
+  display: inline-flex; align-items: center; gap: 6px;
+  --s-2: 6px; --s-3: 10px; --s-linea: 1px; --s-radio-campo: 999px; --s-t-s: 12.5px; --s-t-xs: 11.5px; --s-peso-fuerte: 600;
+  --s-borde-decorativo: var(--c360-contexto-borde); --s-borde-control: var(--c360-primario); --s-superficie: var(--c360-papel);
+  --s-tinta: var(--c360-tinta); --s-apoyo: var(--c360-tinta-suave); --s-foco: 0 0 0 2px var(--c360-primario);
+}
+
+/* 4 · Tableta (Julio, 21/12: «a la vez para ordenador, móvil y tableta»). Por debajo de 768 px manda el móvil de siempre
+   (useIsMobile); de 768 a 1180, la misma cinta, sin partirse en dos líneas: las pestañas y la cinta se deslizan de lado,
+   el buscador queda en su lupa y la barra de contexto se queda en una línea. Lo nuevo de la cinta se mira también aquí. */
+@media (max-width: 1180px) {
+  .c360-franja { flex-wrap: nowrap; gap: 8px; padding: 6px 12px 0; }
+  .c360-marca { flex-shrink: 0; }
+  .c360-modulos, .c360-cinta { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+  .c360-modulos::-webkit-scrollbar, .c360-cinta::-webkit-scrollbar { display: none; }
+  .c360-modulos { min-width: 0; }
+  /* Un leve desvanecido a la derecha dice que hay más al deslizar. */
+  .c360-modulos, .c360-cinta { mask-image: linear-gradient(to right, #000 calc(100% - 28px), transparent); }
+  .c360-pestana { flex-shrink: 0; padding: 0 10px; }
+  .c360-derecha { flex-shrink: 0; }
+  .c360-buscar { width: 36px; height: 36px; padding: 0; justify-content: center; }
+  .c360-buscar span, .c360-buscar kbd { display: none; }
+  .c360-cinta { padding: 2px 6px 0; }
+  .c360-grupo { flex-shrink: 0; padding: 0 6px; }
+  .c360-contexto { flex-wrap: nowrap; padding: 6px 12px; }
+  .c360-contexto-empresa { min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; white-space: nowrap; }
+  .c360-recientes { display: none; }
+  .c360-pantalla { padding: 16px; }
+}
+/* Tableta en vertical: sin los títulos de grupo, la cinta gana altura para la pantalla. */
+@media (max-width: 900px) {
+  .c360-grupo-titulo { display: none; }
+  .c360-cinta { padding: 4px 6px; }
+  .c360-densidad { display: none; }
+}
+/* Con el dedo, todo lo que se toca llega a 40 px. */
+@media (pointer: coarse) {
+  .c360-pestana { height: 40px; }
+  .c360-boton { min-height: 44px; }
+  .c360-menu button, .c360-menu a { min-height: 44px; display: flex; align-items: center; }
+  .c360-chip-reciente, .c360-densidad button { min-height: 36px; display: inline-flex; align-items: center; }
+}
