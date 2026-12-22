@@ -34,13 +34,13 @@ do $$ begin
 end $$;
 drop table public.conta_respaldo_6ukqc8_pagos;
 
--- 0 · Preparar (como postgres, sin disparadores ni claves ajenas). prov: 1, a cero; 2, con una apuntada dos veces y la segunda suelta; 3, el resto. ------
+-- 0 · Preparar (como postgres, sin disparadores ni claves ajenas). prov: 1, a cero; 2, con una apuntada dos veces y la segunda, suelta, ya borrada en ERP10; 3, el resto. ------
 set local session_replication_role = replica;
 create temp table _f on commit drop as
 select 'cero' as que, n, 'Z/' || n as num, date '2025-01-02' + n as dia, case when n <= 20 then 3 else 1 end as prov,
        case when n = 259 then 256277.28 else 100 end::numeric as total, case when n > 206 then null else case when n = 259 then 256277.28 else 100 end end::numeric as pend, n > 206 as suelta
   from generate_series(1, 259) n
-union all select 'debe', 300, '1896', date '2026-10-01', 2, 139.88, 120.31, true
+union all select 'borrada', 300, '1896', date '2026-10-01', 2, 139.88, 120.31, true
 union all select 'debe', 300 + row_number() over (), num, date '2026-10-02' + (row_number() over ())::int, 3, t, t, false
   from (values ('8818', 314.60), ('00428', 200), ('4471', 1403), ('5717', 39.85), ('4748', 76.44), ('159/2026', 36.30), ('166', 36.30), ('166/2026', 36.30), ('159', 36.30), ('9574', 66.66),
                ('1338', 12.65), ('3151', 20.42), ('0006', 152.79), ('0007', 152.79), ('5157', 32.78), ('9297', 17.54), ('1441', 16.43), ('1781', 0.15)) v(num, t)
@@ -73,7 +73,7 @@ begin
     (c629, v_acc, v_e, 'pymes', '62900000', '629', 'Otros servicios', 'own', 'manual'), (c572, v_acc, v_e, 'pymes', '57200002', '572', 'Banco de prueba', 'own', 'manual');
 
   insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, number, entry_date, concept, source_type, document_ref, external_program, external_series, external_number, external_year, import_run_id, status, validated_at, validated_by_name, chain_seq, hash)
-  select f.id, v_acc, v_e, v_fy[extract(year from f.dia)::int - 2024], 8, f.doc, f.dia, f.num || '-Proveedor Inventado ' || f.prov, 'migrated', f.doc::text, 'ERP10', '2', f.doc::text, extract(year from f.dia)::text,
+  select f.id, v_acc, v_e, v_fy[extract(year from f.dia)::int - 2024], 8, f.doc, f.dia, f.num || '-Proveedor Inventado ' || f.prov, 'migrated', f.doc::text, 'ERP10', '2', case when f.que = 'borrada' then '390' else (10000 + f.doc)::text end, extract(year from f.dia)::text,
          v_run, 'validado', now(), 'Prueba 6ukqc8', f.doc, 'x' || f.doc from _f f;
   insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit)
   select v_acc, v_e, f.id, 1, c629, f.total, 0 from _f f union all select v_acc, v_e, f.id, 2, c[f.prov], 0, f.total from _f f;
@@ -81,8 +81,8 @@ begin
   insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, number, entry_date, concept, source_type, external_program, external_series, external_number, external_year, status, validated_at, validated_by_name, chain_seq, hash)
   values (md5('pagos')::uuid, v_acc, v_e, v_fy[2], 8, 9000, '2026-10-31', 'Pago de varias facturas', 'migrated', 'ERP10', '3', '9000', '2026', 'validado', now(), 'Prueba 6ukqc8', 9000, 'y');
   insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit)
-  select v_acc, v_e, md5('pagos')::uuid, f.prov, c[f.prov], sum(f.total), 0 from _f f where f.que <> 'debe' group by f.prov
-  union all select v_acc, v_e, md5('pagos')::uuid, 9, c572, 0, sum(f.total) from _f f where f.que <> 'debe';
+  select v_acc, v_e, md5('pagos')::uuid, f.prov, c[f.prov], sum(f.total), 0 from _f f where f.que not in ('debe', 'borrada') group by f.prov
+  union all select v_acc, v_e, md5('pagos')::uuid, 9, c572, 0, sum(f.total) from _f f where f.que not in ('debe', 'borrada');
   -- Una hecha en Sumied del proveedor 3, por pagar: su deuda no es de lo traído.
   insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, number, entry_date, concept, source_type, status, validated_at, validated_by_name, chain_seq, hash)
   values (md5('sumied')::uuid, v_acc, v_e, v_fy[2], 2, 1, '2026-11-20', 'Factura Proveedor Inventado 3 S-1', 'supplier_invoice', 'validado', now(), 'Prueba 6ukqc8', 9001, 'z');
@@ -171,7 +171,7 @@ select pg_temp.comprueba('con sueltas ya enlazadas');
 rollback to savepoint enlazada;
 \i supabase/migrations/20261223T1100_6ukqc8_pagos_pendientes_falsos.sql
 select pg_temp.comprueba('tal cual');
-do $$ begin raise notice 'PRUEBA 6ukqc8 · 3: 259 a cero y pagadas, 19 por pagar con 2.791,18; igual si otra tanda ya enlazó alguna.'; end $$;
+do $$ begin raise notice 'PRUEBA 6ukqc8 · 3: 260 a cero y pagadas, 18 por pagar con 2.651,30; igual si otra tanda ya enlazó alguna.'; end $$;
 
 -- 4 · Otra vez. -------------------------------------------------------------------------------------------------------------
 create temp table _h2 on commit drop as select pg_temp.huella() h;

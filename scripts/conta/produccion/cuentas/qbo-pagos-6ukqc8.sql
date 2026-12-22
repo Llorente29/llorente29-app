@@ -2,9 +2,9 @@
 --
 -- QBO · Lo que Pagos enseña por pagar y no se debe (1100) · LO QUE CUENTA LA TANDA, antes, con la tanda (en el ensayo) y después.
 -- SOLO LEE. Solo números y códigos (T11: ni nombres ni NIF).
---   1. Lo que enseña por pagar de lo traído: 278 facturas y 284.848,89 € → 19 y 2.791,18 €.
+--   1. Lo que enseña por pagar de lo traído: 278 facturas y 284.848,89 € → 18 y 2.651,30 €.
 --   2. Lo que enseña de lo hecho en Sumied: no se mueve.
---   3. Las recibidas traídas por estado: 259 pasan de «aprobada» a «pagada»; el total, igual.
+--   3. Las recibidas traídas por estado: 260 pasan de «aprobada» a «pagada»; el total, igual.
 --   4. El libro de recibidas y los asientos hasta el 31/10/2026: no se mueven.
 with i as (
   select i.*, c.pendiente, c.estado from public.supplier_invoice i join public.conta_recibida_pago c on c.invoice_id = i.id where i.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'

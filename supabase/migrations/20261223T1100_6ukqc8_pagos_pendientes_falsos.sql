@@ -7,10 +7,12 @@
 -- su asiento no se les puso nada, así que salen enteras. Pagos enseña así 278 facturas traídas y 284.848,89 €.
 --
 -- La vara: la cuenta 40x del proveedor en el diario (el de ERP10 hasta el 31/10/2026 y el de Sumied después), menos lo que siga por pagar de sus
--- facturas hechas en Sumied. Lo que queda es de sus últimas facturas: la suma de cada cuenta tiene que salir exacta.
+-- facturas hechas en Sumied. Lo que queda es de sus últimas facturas: la suma de cada cuenta tiene que salir exacta. Leído ERP10 en directo el 22/12
+-- (solo lectura, asiento a asiento), una diferencia toca esto: el 2/390 de 2026 (139,88 €) era otra vez el 2/306 y allí ya está borrado. En Sumied
+-- sigue; aquí no cuenta como deuda, y del diario se ocupa lo que iguala los cambios de ERP10 (ESP7).
 --
 -- Qué cambia, y nada más, en esas 278: lo pendiente (import_pending) y, si queda a cero, el estado «pagada», como las que entraron ya pagadas. Quedan
--- 259 a cero y 19 por pagar, 2.791,18 €. Las 54 sin asiento enlazado siguen sin él (las enlaza otra tanda; esta vale antes o después de aquella).
+-- 260 a cero y 18 por pagar según ERP10, 2.651,30 €. Las 54 sin asiento enlazado siguen sin él (las enlaza otra tanda; esta vale antes o después de aquella).
 -- Ningún asiento, ni apunte, ni línea del libro de IVA, ni importe de ninguna factura cambia. En ERP10 no se toca nada.
 --
 -- PARA, sin tocar nada, si los recuentos y las sumas no son los medidos el 22/12 o si una cuenta no sale exacta.
@@ -69,7 +71,9 @@ begin
   create temp table _pg_cuenta on commit drop as
   select s.c40, s.saldo, coalesce(o.otras, 0) as otras, greatest(s.saldo - coalesce(o.otras, 0), 0) as debe
     from (select l.company_account_id as c40, sum(l.credit - l.debit) as saldo from public.journal_line l join public.journal_entry j on j.id = l.entry_id
-           where j.company_id = v_e and j.status = 'validado' and l.company_account_id in (select c40 from _pg_suyo) group by 1) s
+           where j.company_id = v_e and j.status = 'validado' and l.company_account_id in (select c40 from _pg_suyo)
+             and (j.external_program, j.external_year, j.external_series, j.external_number) is distinct from ('ERP10', '2026', '2', '390')   -- borrado en ERP10
+           group by 1) s
     left join (select x.c40, sum(c.pendiente) as otras
                  from public.supplier_invoice i join public.conta_recibida_pago c on c.invoice_id = i.id
                  cross join lateral (select l.company_account_id as c40 from public.journal_line l join public.company_account a on a.id = l.company_account_id
@@ -86,8 +90,8 @@ begin
          (select count(distinct entry_id) from _pg_suyo) as asientos, count(*) filter (where queda = 0) as a_cero, sum(queda) as queda, count(*) filter (where queda > 0) as con_deuda,
          md5(string_agg(num || '=' || queda, ';' order by num collate "C", queda) filter (where queda > 0)) as cuales
     into v_x from _pg_queda;
-  if v_x.fichas <> 278 or v_x.pendiente <> 284848.89 or v_x.casadas <> 278 or v_x.ids <> 278 or v_x.asientos <> 278 or v_x.a_cero <> 259 or v_x.con_deuda <> 19 or v_x.queda <> 2791.18
-     or v_x.cuales <> '152ecc35124cda521a827e25128e649b' then
+  if v_x.fichas <> 278 or v_x.pendiente <> 284848.89 or v_x.casadas <> 278 or v_x.ids <> 278 or v_x.asientos <> 278 or v_x.a_cero <> 260 or v_x.con_deuda <> 18 or v_x.queda <> 2651.30
+     or v_x.cuales <> '9f8b01b2c80630fe4eb89d3a5dedd1a2' then
     raise exception 'QBO pagos · 1100: las que salen por pagar no son las que se midieron el 22/12: %. No se toca nada.', to_jsonb(v_x);
   end if;
   if exists (select 1 from _pg_suyo s join _pg_ficha f on f.id = s.id where s.n40 <> 1 or s.total_asiento <> f.total) then
@@ -119,12 +123,12 @@ begin
   update public.supplier_invoice i set import_pending = q.queda, updated_at = now() from _pg_queda q where i.id = q.id;
   update public.supplier_invoice i set status = 'pagada' from _pg_queda q where i.id = q.id and q.queda = 0;
   get diagnostics v_n = row_count;
-  if v_n <> 259 then raise exception 'QBO pagos · 1100: ha dado por pagadas % y no 259. No se cambia nada.', v_n; end if;
+  if v_n <> 260 then raise exception 'QBO pagos · 1100: ha dado por pagadas % y no 260. No se cambia nada.', v_n; end if;
 
   -- LA COMPROBACIÓN. -----------------------------------------------------------------------------------------------------
   select count(*) as n, sum(c.pendiente) as pendiente into v_x
     from public.supplier_invoice i join public.conta_recibida_pago c on c.invoice_id = i.id where i.company_id = v_e and i.source = 'traida' and c.estado <> 'pagada' and c.pendiente >= 0.005;
-  if v_x.n <> 19 or v_x.pendiente <> 2791.18 then
+  if v_x.n <> 18 or v_x.pendiente <> 2651.30 then
     raise exception 'QBO pagos · 1100 · comprobación: no ha quedado como se esperaba: %. No se cambia nada.', to_jsonb(v_x);
   end if;
   if exists (select 1 from public.supplier_invoice i join public.conta_respaldo_6ukqc8_pagos b on b.id = i.id
@@ -137,5 +141,5 @@ begin
     raise exception 'QBO pagos · 1100 · comprobación: se ha movido algo que no es de estas facturas. No se cambia nada.';
   end if;
 
-  raise notice 'QBO pagos · 1100: de 278 facturas y 284.848,89 por pagar a 19 y 2.791,18; 259 quedan pagadas.';
+  raise notice 'QBO pagos · 1100: de 278 facturas y 284.848,89 por pagar a 18 y 2.651,30; 260 quedan pagadas.';
 end $$;
