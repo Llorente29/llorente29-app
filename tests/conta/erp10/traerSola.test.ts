@@ -51,8 +51,11 @@ describe('qué meses se leen', () => {
     const leidos = [{ mes: '2026-09', lineas: 5, leido_en: new Date(AHORA - CADA_CUANTO_MS - 1).toISOString() }, { mes: '2026-10', lineas: 5, leido_en: new Date(AHORA).toISOString() },
       { mes: '2026-11', lineas: null, leido_en: new Date(AHORA).toISOString() }]
     // Con algo apartado, a las tres horas.
-    const con = (apartados: boolean) => mesesPorLeer(['2026-12'], new Map([['2026-12', 5]]), [{ mes: '2026-12', lineas: 5, leido_en: new Date(AHORA - CON_APARTADOS_MS - 1).toISOString(), apartados }], AHORA)
-    expect([con(false), con(true)]).toEqual([[], ['2026-12']])
+    const con = (apartados: boolean) => mesesPorLeer(['2026-10'], new Map([['2026-10', 5]]), [{ mes: '2026-10', lineas: 5, leido_en: new Date(AHORA - CON_APARTADOS_MS - 1).toISOString(), apartados }], AHORA)
+    expect([con(false), con(true)]).toEqual([[], ['2026-10']])
+    // Este mes y el anterior, también: es donde se corrige.
+    const m = (mes: string) => mesesPorLeer([mes], new Map([[mes, 5]]), [{ mes, lineas: 5, leido_en: new Date(AHORA - CON_APARTADOS_MS - 1).toISOString() }], AHORA)
+    expect([m('2026-12'), m('2026-11'), m('2026-10')]).toEqual([['2026-12'], ['2026-11'], []])
     expect(mesesPorLeer(['2026-08', '2026-09', '2026-10', '2026-11', '2026-12'], new Map([['2026-09', 5], ['2026-10', 5], ['2026-11', 3], ['2026-12', 8]]), leidos, AHORA)).toEqual(['2026-12', '2026-11', '2026-09'])
   })
 })

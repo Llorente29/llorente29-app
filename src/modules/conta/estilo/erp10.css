@@ -224,3 +224,5 @@
 .cxe-nuevo-mirar { margin: 6px 0 0; padding-left: 18px; font-size: .88rem; }
 .cxe-nuevo-lista .cxe-confirmar-botones { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 10px; }
 .cxe-nuevo-estado { flex: 1; color: var(--cx-apoyo); font-size: .9rem; }
+.cxe-cambio-llave { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.cxe-cambio-botones { display: flex; flex-wrap: wrap; gap: 6px; }

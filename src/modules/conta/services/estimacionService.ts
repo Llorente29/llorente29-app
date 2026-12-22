@@ -323,7 +323,7 @@ export async function leerEmitidasErp10(accountId: string, companyId: string, de
  * abono, en negativo.
  */
 export async function leerRecibidas(accountId: string, companyId: string, desde: string, hasta: string): Promise<FacturaParaLibro[]> {
-  const columnas = 'id, status, doc_kind, invoice_number, code, invoice_date, issuer_name, issuer_tax_id, tax_base_total, tax_total, withholding_amount, grand_total, discarded_at, created_at, approved_at, due_date, paid_at, paid_method, payment_method, raw_document_url, supplier_id, surcharge_total, source, inbox_id'
+  const columnas = 'id, status, doc_kind, invoice_number, code, invoice_date, issuer_name, issuer_tax_id, tax_base_total, tax_total, withholding_amount, grand_total, discarded_at, created_at, approved_at, due_date, paid_at, paid_method, payment_method, raw_document_url, supplier_id, surcharge_total, source, inbox_id, vat_prorrata'
   // LEC1 · Por páginas: un autónomo con más de 1.000 recibidas en el periodo las tiene todas.
   const [conFecha, sinFecha] = await Promise.all([
     paginas<Fila>((a, b) => tabla('supplier_invoice').select(columnas).eq('account_id', accountId).eq('company_id', companyId).gte('invoice_date', desde).lte('invoice_date', hasta).order('invoice_date').order('id').range(a, b)),
@@ -363,7 +363,7 @@ export async function leerRecibidas(accountId: string, companyId: string, desde:
       recibida: {
         introducida: txt(f.created_at)?.slice(0, 10) ?? null, aprobada: txt(f.approved_at)?.slice(0, 10) ?? null, vence: txt(f.due_date), pagada: txt(f.paid_at),
         medio: txt(f.paid_method) ?? txt(f.payment_method), documento: txt(f.raw_document_url), proveedorId: txt(f.supplier_id), recargo: s(f.surcharge_total),
-        origen: origenDe(txt(f.source)), erp10: claves.get(String(f.id)) ?? null, archivo: f.inbox_id ? archivo.get(String(f.inbox_id)) ?? null : null, sinFecha: sinFechaLeida,
+        origen: origenDe(txt(f.source)), erp10: claves.get(String(f.id)) ?? null, archivo: f.inbox_id ? archivo.get(String(f.inbox_id)) ?? null : null, sinFecha: sinFechaLeida, prorrata: f.vat_prorrata === true,
       },
     }
   })

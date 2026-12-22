@@ -1,10 +1,10 @@
 -- supabase/staging/sql/20261223_z4r10c_347_lo_traido_prueba.sql
 --
--- SOLO STAGING. Prueba de la 20261223T1000 (el 347 de una sociedad cuenta lo traído de ERP10) y de su vuelta atrás, con \i dentro de la
+-- SOLO STAGING. Prueba de la 20261223T1000 y la 20261223T1130 (el 347 de una sociedad cuenta lo traído de ERP10) y de su vuelta atrás, con \i dentro de la
 -- transacción y ROLLBACK: staging no cambia. Una gestoría inventada, año 2026, con apuntes «migrated» sin N.I.F. (así los deja la traída):
 --   VENTAS   V1 B00000010 3.000 + 630 · V2 el mismo escrito «b-0000.0010», 100 + 21 y 50 de suplidos (no cuentan) · V3 su abono, −100 − 21
 --            y uno nativo, «ESB00000010», 100 + 21 → B 3.751,00, un solo tercero · V4 B00000013 5.000 + 1.050, cliente marcado «fuera del 347»
---            V5 B00000018, 4.000 exenta: contabilizada y sin libro → B 4.000,00
+--            V5 B00000018, 4.000 exenta: contabilizada y sin libro → B 4.000,00 · V6 B00000021, solo suplidos, con base en su ficha: no cuenta
 --   COMPRAS  C1 B00000011, mixta: el libro solo lleva 1.000 + 210 y la factura, 4.000 de base → A 4.210,00
 --            C2 V00000001 (de fuera de la UE), autoliquidada: 5.000 + 1.050 → A 5.000,00, con un N.I.F. que no vale
 --            C3 B00000012, con 4751 en el asiento y la ficha sin retención → fuera por retención
@@ -31,7 +31,7 @@ set local session_replication_role = replica;
 do $$
 declare
   a constant uuid := 'a3470000-0000-4000-8000-0000000000a0'; e constant uuid := 'a3470000-0000-4000-8000-0000000000e0';
-  y uuid := gen_random_uuid(); c4751 uuid := gen_random_uuid(); c477 uuid := gen_random_uuid(); c629 uuid := gen_random_uuid(); p2 uuid := gen_random_uuid();
+  y uuid := gen_random_uuid(); c4751 uuid := gen_random_uuid(); c477 uuid := gen_random_uuid(); c629 uuid := gen_random_uuid(); c705 uuid := gen_random_uuid(); c555 uuid := gen_random_uuid(); p2 uuid := gen_random_uuid();
   r record; j uuid; f uuid; k int := 0;
 begin
   insert into public.accounts (id, name, slug) values (a, 'Gestoría de Prueba 347', 'prueba-347-z4r10c');
@@ -43,7 +43,8 @@ begin
   insert into public.customer_fiscal (party_id, account_id, exclude_347, exclude_347_reason) values (p2, a, true, 'Prueba 347');
   insert into public.company_account (id, account_id, company_id, plan, code, template_code, name, kind, source) values
     (c4751, a, e, 'pymes', '47510000', '4751', 'Retenciones', 'own', 'manual'), (c477, a, e, 'pymes', '47700021', '477', 'IVA repercutido', 'own', 'manual'),
-    (c629, a, e, 'pymes', '62900000', '629', 'Otros servicios', 'own', 'manual');
+    (c629, a, e, 'pymes', '62900000', '629', 'Otros servicios', 'own', 'manual'),
+    (c705, a, e, 'pymes', '70500000', '705', 'Prestaciones de servicios', 'own', 'manual'), (c555, a, e, 'pymes', '55500000', '555', 'Suplidos', 'own', 'manual');
   for r in select * from (values
       -- caso, libro, día, N.I.F., base y cuota de la factura, suplidos, base/cuota/tipo del libro (hasta dos apuntes), contra
       ('V1', 'issued',   date '2026-02-10', 'B00000010',     3000::numeric, 630::numeric, 0::numeric, 3000::numeric, 630::numeric, null::numeric, null::numeric, null::text),
@@ -57,6 +58,7 @@ begin
       ('C9', 'received', date '2026-08-11', 'B00000014',     -100, -21,  0, -100, -21, null, null, null),
       ('C10', 'received', date '2026-08-12', 'B00000019',    5000, 1050, 0, 5000, 1050, null, null, null),
       ('V5', 'issued',   date '2026-03-11', 'B00000018',     4000, 0,    0, null, null, null, null, null),
+      ('V6', 'issued',   date '2026-03-12', 'B00000021',     4000, 0,    0, null, null, null, null, null),
       ('C5', 'received', date '2026-07-11', 'FR00000000001', 5000, 1050, 0, 5000, 1050, null, null, '477'),
       ('C6', 'received', date '2026-07-12', 'B00000015',     5000, 1050, 0, 5000, 1050, null, null, null),
       ('C7', 'received', date '2026-10-10', 'B00000016',     4500, 620,  0, 2000, 420, 2000, 200, null),
@@ -67,7 +69,7 @@ begin
       j := gen_random_uuid();
       insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, number, entry_date, concept, source_type, status, validated_at, validated_by_name, chain_seq, hash, external_program)
       values (j, a, e, y, 8, k, r.dia, r.caso || '-Prueba', 'migrated', 'validado', now(), 'Prueba 347', k, 'x', 'erp10');
-      insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit) values (a, e, j, 1, c629, greatest(r.base, 0), greatest(-r.base, 0));
+      insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit) values (a, e, j, 1, case when r.caso = 'V6' then c555 when r.libro = 'issued' then c705 else c629 end, greatest(r.base, 0), greatest(-r.base, 0));
       if r.contra is not null then
         insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit)
         values (a, e, j, 2, case r.contra when '477' then c477 else c4751 end, 0, 750);
@@ -104,6 +106,7 @@ do $$ declare x jsonb := (select r from _antes); begin
 end $$;
 
 \i supabase/migrations/20261223T1000_z4r10c_347_lo_traido_con_su_nif.sql
+\i supabase/migrations/20261223T1130_z4r10c_347_sin_los_suplidos.sql
 
 do $$
 declare e constant uuid := 'a3470000-0000-4000-8000-0000000000e0'; x jsonb; y jsonb; r record;
@@ -142,6 +145,7 @@ begin
 end $$;
 
 -- f · La vuelta atrás: las dos funciones, idénticas; y el 347, el de antes.
+\i supabase/vuelta-atras/20261223T1130_z4r10c_347_sin_los_suplidos.down.sql
 \i supabase/vuelta-atras/20261223T1000_z4r10c_347_lo_traido_con_su_nif.down.sql
 do $$ begin
   if (select def from _antes) <> pg_get_functiondef('public.conta_libro_apuntes_347(uuid,integer)'::regprocedure) or (select def2 from _antes) <> pg_get_functiondef('public.conta_impuesto_347_calcular(uuid,integer)'::regprocedure)
