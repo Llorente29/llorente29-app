@@ -12,7 +12,7 @@ with a as (
     from public.journal_entry j
     join public.journal_line l on l.entry_id = j.id and l.vat_book = 'received'
     join public.tax_rate t on t.id = l.tax_rate_id
-   where j.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and j.status = 'validado' and j.source_type = 'migrated' and j.external_series = '2'
+   where j.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and j.status = 'validado' and j.source_type = 'migrated'
      and j.entry_date between date '2025-01-01' and date '2026-11-30'
      and exists (select 1 from public.journal_line z join public.company_account c on c.id = z.company_account_id where z.entry_id = j.id and c.code like '477%')
 )
@@ -24,7 +24,8 @@ select clave, valor from (
   union all
   select 2, 'autoliquidadas de ERP10 · 4T de 2026 en el libro · devengado · a deducir · de la UE',
          coalesce(sum(v.tax_amount) filter (where v.reverse_charge), 0) || ' · ' || coalesce(sum(v.deductible_amount), 0) || ' · ' || coalesce(sum(v.tax_amount) filter (where v.operation_key = '09'), 0)
-    from a join public.vat_book_entry v on v.line_id = a.linea and v.voided_at is null where a.entry_date >= date '2026-10-01'
+    from a join public.vat_book_entry v on v.line_id = a.linea and v.voided_at is null
+   where a.entry_date >= date '2026-10-01' and v.created_at < timestamptz '2026-12-22 22:00:00+00'
   union all
   select 3, 'asientos de 2026 hasta octubre · cuántos · apuntes · debe', count(distinct j.id) || ' · ' || count(l.id) || ' · ' || coalesce(sum(l.debit), 0)
     from public.journal_entry j join public.journal_line l on l.entry_id = j.id

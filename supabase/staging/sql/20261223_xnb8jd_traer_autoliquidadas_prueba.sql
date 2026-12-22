@@ -2,15 +2,16 @@
 --
 -- SOLO STAGING. Prueba de la 20261223T1400 (una compra autoliquidada traída de ERP10 entra autoliquidada) y de su vuelta atrás, con \i dentro de
 -- la transacción y ROLLBACK: staging no cambia. Datos INVENTADOS (T11), en la empresa del núcleo (semilla K02).
--- Lo que cambia: public._conta_traer_lo_nuevo, public._conta_traer_seguir y public.conta_libro_apuntes_347.
+-- Lo que cambia: public._conta_traer_lo_nuevo, public._conta_traer_seguir, public.conta_libro_apuntes_347 y public._conta_349_lineas.
 -- Los caminos:
 --   1. Se aplica dos veces y la segunda no cambia nada; _conta_traer_tipo_iva no se llama con sesión.
---   2. Lo nuevo (el botón): la autoliquidada entra como inversión del sujeto pasivo; la de un proveedor de la UE con NIF-IVA, como
---      intracomunitaria; su abono, en negativo; una normal y una emitida, como siempre; y una con la 477 distinta de la 472, sin tipo.
+--   2. Sola, una con la 477 distinta de la 472 no entra y dice por qué. Con el botón: la autoliquidada entra como inversión del sujeto pasivo; la de un proveedor de la UE con NIF-IVA, como
+--      intracomunitaria; su abono, en negativo; una normal y una emitida, como siempre; y la dudosa, sin tipo y en «lo que hay que mirar».
 --   3. La carga entera (conta_traer_cargar y conta_traer_seguir): lo mismo.
 --   4. El 303 del 4T: lo que se devenga es lo que se deduce.
+--   4b. El 349: la de la UE y su abono, con el NIF, el país y el nombre de su proveedor.
 --   5. El 347: una autoliquidada nacida en Sumied cuenta por su base (40, no 48,40); una normal, con su IVA.
---   6. La vuelta atrás deja las tres como estaban y quita la nueva.
+--   6. La vuelta atrás deja las cuatro como estaban y quita la nueva.
 --
 -- sin usuario: lo de dentro lo llama el servicio; el botón y la carga sí se prueban como «authenticated» (2 y 3), dentro del bloque.
 
@@ -27,13 +28,13 @@ set local statement_timeout = '120s';
 create temp table _x8f on commit drop as
   select f.firma, coalesce((select r.huella from public.funcion_respaldo r where r.migracion = '20261223T1400_xnb8jd_traer_autoliquidadas' and r.firma = f.firma),
                            md5(pg_get_functiondef(f.firma::regprocedure))) as antes, null::text as despues
-    from (values ('public._conta_traer_lo_nuevo(uuid,date,date,jsonb,text,boolean)'), ('public._conta_traer_seguir(uuid,timestamp with time zone)'), ('public.conta_libro_apuntes_347(uuid,integer)')) f(firma);
+    from (values ('public._conta_traer_lo_nuevo(uuid,date,date,jsonb,text,boolean)'), ('public._conta_traer_seguir(uuid,timestamp with time zone)'), ('public.conta_libro_apuntes_347(uuid,integer)'), ('public._conta_349_lineas(uuid,integer,text)')) f(firma);
 \i supabase/migrations/20261223T1400_xnb8jd_traer_autoliquidadas.sql
 update _x8f set despues = md5(pg_get_functiondef(firma::regprocedure));
 \i supabase/migrations/20261223T1400_xnb8jd_traer_autoliquidadas.sql
 do $$ begin
   if exists (select 1 from _x8f where despues = antes or despues <> md5(pg_get_functiondef(firma::regprocedure))) then
-    raise exception 'PRUEBA xnb8jd · 1: no cambia las tres, o la segunda vez las vuelve a cambiar.';
+    raise exception 'PRUEBA xnb8jd · 1: no cambia las cuatro, o la segunda vez las vuelve a cambiar.';
   end if;
   if has_function_privilege('authenticated', 'public._conta_traer_tipo_iva(jsonb,jsonb,jsonb)', 'execute') or has_function_privilege('anon', 'public._conta_traer_tipo_iva(jsonb,jsonb,jsonb)', 'execute') then
     raise exception 'PRUEBA xnb8jd · 1: la función de dentro se puede llamar con sesión.';
@@ -83,6 +84,12 @@ begin
   -- El de la UE, con su NIF-IVA en su ficha: lo sabe Sumied, no ERP10.
   insert into public.supplier (account_id, name, tax_id, tax_id_type, country_code) values (a, 'PROVEEDOR INVENTADO DE LA UE X8', 'DE000000000', 'vat_eu', 'DE');
   update _x8 set r303 = public.conta_impuesto_303_desde_libro(emp, 2026, '4T');
+  begin
+    perform public._conta_traer_lo_nuevo(emp, '2026-11-07', '2026-11-07', pg_temp.datos(jsonb_build_array(pg_temp.asiento('9105', '2026-11-07', '41000911', 40000, 100))), 'Prueba xnb8jd', true);
+    raise exception 'PRUEBA xnb8jd · 2: sola, la dudosa ha entrado.';
+  exception when sqlstate '23514' then
+    if sqlerrm not like 'Lleva IVA repercutido%' then raise; end if;
+  end;
   perform set_config('role', 'authenticated', true);
   r := public.conta_traer_lo_nuevo(emp, '2026-11-01', '2026-11-30', pg_temp.datos(jsonb_build_array(
     pg_temp.asiento('9101', '2026-11-03', '41000911', 10000, 2100), pg_temp.asiento('9102', '2026-11-04', '41000912', 20000, 4200), pg_temp.asiento('9103', '2026-11-05', '41000912', -5000, -1050),
@@ -90,6 +97,7 @@ begin
   perform set_config('role', 'none', true);
   v := pg_temp.queda(emp);
   if (r->>'asientos')::int <> 5 or v is distinct from v_bien then raise exception 'PRUEBA xnb8jd · 2: lo nuevo no entra bien: % · %', v, r; end if;
+  if r->'mirar'->0->>'frase' not like 'El asiento 9105 del 07/11/2026 lleva IVA repercutido%' or jsonb_array_length(r->'mirar') <> 1 then raise exception 'PRUEBA xnb8jd · 2: la dudosa no se dice: %', r->'mirar'; end if;
   raise notice 'PRUEBA xnb8jd · 2: lo nuevo: %. OK', v;
 end $$;
 
@@ -101,6 +109,12 @@ begin
     from _x8 z cross join (values ('11'), ('13'), ('29'), ('37')) q(c);
   if v <> '11:31.50 13:21.00 29:84.00 37:31.50' then raise exception 'PRUEBA xnb8jd · 4: el 303 no sale bien: %', v; end if;
   raise notice 'PRUEBA xnb8jd · 4: el 303 del 4T: %. OK', v;
+  -- 4b · El 349, con su proveedor.
+  select string_agg(concat_ws(':', z.f->>'nif_ue', z.f->>'pais', z.f->>'nombre', z.f->>'base'), ' ' order by (z.f->>'base')::numeric) into v
+    from (select to_jsonb(q) f from public._conta_349_lineas('c0e20000-0000-4000-8000-0000000000e2', 2026, '4T') q) z where z.f->>'nif_ue' = 'DE000000000';
+  if v is distinct from 'DE000000000:DE:PROVEEDOR INVENTADO DE LA UE X8:-50.00 DE000000000:DE:PROVEEDOR INVENTADO DE LA UE X8:200.00' then
+    raise exception 'PRUEBA xnb8jd · 4b: el 349 no lleva su proveedor: % · %', v, (select jsonb_agg(to_jsonb(q)) from public._conta_349_lineas('c0e20000-0000-4000-8000-0000000000e2', 2026, '4T') q); end if;
+  raise notice 'PRUEBA xnb8jd · 4b: el 349: %. OK', v;
 end $$;
 
 -- 3 · La carga entera, en una empresa nueva. -----------------------------------------------------------------------------------
@@ -123,6 +137,7 @@ begin
   perform set_config('role', 'none', true);
   select string_agg(j.external_number || ':' || coalesce(t.code, 'sin tipo'), ' ' order by j.external_number) into v
     from public.journal_entry j join public.journal_line l on l.entry_id = j.id join public.company_account k on k.id = l.company_account_id and k.code = '47200000' left join public.tax_rate t on t.id = l.tax_rate_id where j.company_id = c;
+  if not exists (select 1 from public.import_run i, jsonb_array_elements(i.detail->'mirar') m where i.id = (r->>'carga')::uuid and m->>'frase' like 'El asiento 9105 del 07/03/2026 lleva IVA repercutido%') then raise exception 'PRUEBA xnb8jd · 3: la dudosa no se dice.'; end if;
   if v is distinct from '9101:isp 9102:ue_compra 9103:ue_compra 9104:iva_general 9105:sin tipo' then raise exception 'PRUEBA xnb8jd · 3: la carga entera no entra bien: % · %', v, r; end if;
   raise notice 'PRUEBA xnb8jd · 3: la carga entera: %. OK', v;
 end $$;
@@ -148,7 +163,7 @@ do $$ begin
   if exists (select 1 from _x8f where antes <> md5(pg_get_functiondef(firma::regprocedure))) or to_regprocedure('public._conta_traer_tipo_iva(jsonb,jsonb,jsonb)') is not null then
     raise exception 'PRUEBA xnb8jd · 6: la vuelta atrás no lo deja como estaba.';
   end if;
-  raise notice 'PRUEBA xnb8jd · 6: vuelta atrás: las tres, como estaban, y sin la nueva. OK';
+  raise notice 'PRUEBA xnb8jd · 6: vuelta atrás: las cuatro, como estaban, y sin la nueva. OK';
 end $$;
 
 rollback;

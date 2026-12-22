@@ -38,8 +38,10 @@ comment on table public.conta_respaldo_xnb8jd_autoliquidadas is
 alter table public.conta_respaldo_xnb8jd_autoliquidadas enable row level security;
 revoke all on public.conta_respaldo_xnb8jd_autoliquidadas from public, anon, authenticated;
 
--- Los candados de lo que trae solo de ERP10 (ESP6), en su orden y antes de cerrar las tablas: que no entre un asiento a medias.
+-- Los candados de lo que trae solo de ERP10 (ESP6), en su orden: que no entre un asiento a medias.
 select pg_advisory_xact_lock(hashtextextended('conta_traer:58e574ec-012a-4483-9f5b-3501cc023ba4', 0));
+-- Las tablas antes que el número, como quien contabiliza: al revés, se podrían esperar el uno al otro.
+lock table public.journal_entry, public.journal_line in share row exclusive mode;
 select pg_advisory_xact_lock(hashtextextended('journal_entry_numero:58e574ec-012a-4483-9f5b-3501cc023ba4', 0));
 
 set constraints public.trg_journal_entry_valida_con_pdf immediate;
@@ -70,7 +72,7 @@ begin
 
   -- LO QUE HAY QUE HACER: los apuntes de IVA corriente del trimestre cuyo asiento lleva también la 477 por lo mismo. ---------------
   create temp table _x8_plan on commit drop as
-  select l.id as line_id, j.id as entry_id, j.chain_seq, j.external_number, l.debit - l.credit as cuota, l.tax_base as base, v.id as libro_id,
+  select l.id as line_id, j.id as entry_id, j.chain_seq, j.external_series, j.external_number, l.debit - l.credit as cuota, l.tax_base as base, v.id as libro_id,
          public.conta_proveedor_iva_clase(s.country_code, s.tax_id_type, s.tax_id, s.tax_id_check_status, s.vat_regime) = 'intracomunitaria' as de_la_ue,
          t.rate = 21 and i.id is not null and v.id is not null and v.deductible_amount = l.debit - l.credit and v.tax_amount = l.debit - l.credit
            and v.tax_base = l.tax_base and v.operation_key = '01' and v.deduction_period is null
@@ -83,13 +85,13 @@ begin
     left join public.vat_book_entry v on v.line_id = l.id and v.voided_at is null
     left join public.supplier_invoice i on i.journal_entry_id = j.id and i.company_id = v_e
     left join public.supplier s on s.id = i.supplier_id
-   where j.company_id = v_e and j.status = 'validado' and j.source_type = 'migrated' and j.reverses_entry_id is null and j.external_series = '2'
+   where j.company_id = v_e and j.status = 'validado' and j.source_type = 'migrated' and j.reverses_entry_id is null
      and j.entry_date between date '2026-10-01' and date '2026-12-31' and x.c477 <> 0;
 
-  select count(*) as n, count(distinct entry_id) as asientos, string_agg(external_number, ',' order by external_number) as cuales, sum(cuota) as cuota, sum(base) as base,
+  select count(*) as n, count(distinct entry_id) as asientos, string_agg(external_series || '/' || external_number, ',' order by external_number) as cuales, sum(cuota) as cuota, sum(base) as base,
          sum(cuota) filter (where de_la_ue) as cuota_ue, string_agg(external_number, ',') filter (where de_la_ue) as cual_ue, coalesce(bool_and(buena), false) as buenas
     into v_x from _x8_plan;
-  if v_x.n <> 6 or v_x.asientos <> 6 or v_x.cuales <> '363,367,372,391,394,407' or v_x.cuota <> 169.71 or v_x.base <> 808.10
+  if v_x.n <> 6 or v_x.asientos <> 6 or v_x.cuales <> '2/363,2/367,2/372,2/391,2/394,2/407' or v_x.cuota <> 169.71 or v_x.base <> 808.10
      or v_x.cuota_ue is distinct from 42.38 or v_x.cual_ue is distinct from '394' or not v_x.buenas then
     raise exception 'QBO autoliquidadas · 1410: no son las que se midieron el 22/12: %. No se toca nada.', to_jsonb(v_x);
   end if;

@@ -6,6 +6,8 @@
 -- asiento se ha vuelto a traer de ERP10): no se sabría qué deshacer.
 
 select pg_advisory_xact_lock(hashtextextended('conta_traer:58e574ec-012a-4483-9f5b-3501cc023ba4', 0));
+-- Las tablas antes que el número, como quien contabiliza: al revés, se podrían esperar el uno al otro.
+lock table public.journal_entry, public.journal_line in share row exclusive mode;
 select pg_advisory_xact_lock(hashtextextended('journal_entry_numero:58e574ec-012a-4483-9f5b-3501cc023ba4', 0));
 
 set constraints public.trg_journal_entry_valida_con_pdf immediate;
