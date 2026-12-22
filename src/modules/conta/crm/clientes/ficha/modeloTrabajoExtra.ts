@@ -1,3 +1,4 @@
+import { dejaMargenDeCargo } from '../../../../../../supabase/functions/_shared/cobro/diaSepa.ts'
 // TE2 · «Trabajo extra»: lo que decide el formulario y la lista, sin React. El reparto es el mismo de conta_trabajo_extra_anadir (TE1):
 // la base en N partes al céntimo y la última absorbe el resto (583,00 / 3 = 194,33 + 194,33 + 194,34).
 export interface PlazoFila {
@@ -112,10 +113,12 @@ export function pasosDeCobro(n: Pick<NotaExtra, 'estado' | 'medio'>): Paso[] {
 export const textoBotonCobro = (n: Pick<NotaExtra, 'estado' | 'medio'>): string =>
   n.medio === 'enlace' ? 'Enviar el enlace de pago' : n.estado === 'avisada' ? 'Crear el cargo' : 'Cobrar ahora'
 
-export interface Respuesta { ok: boolean; texto: string }
+export interface Respuesta { ok: boolean; texto: string; /** Salió un correo aunque algo fallara después: no se repite. */ salio?: boolean }
 export interface Emitida { frase: string; cargoEl: string | null }
 export interface OperacionesCobro {
   emitir(): Promise<Emitida>
+  /** Los cerrojos del cargo, antes de avisar: no se anuncia a un cliente un cargo que no se podrá crear. */
+  puedeCargar(): Promise<Respuesta>
   avisar(): Promise<Respuesta>
   cargar(cargoEl: string): Promise<Respuesta>
 }
@@ -127,8 +130,15 @@ export interface OperacionesCobro {
 export async function cobrarNota(n: Pick<NotaExtra, 'estado' | 'medio' | 'numero' | 'cargoEl'>, op: OperacionesCobro): Promise<Respuesta> {
   const hecho: string[] = []
   let cargoEl = n.cargoEl
-  const fin = (ok: boolean, texto: string): Respuesta => ({ ok, texto: [...hecho, texto].join(' ') })
-  for (const paso of pasosDeCobro(n)) {
+  const fin = (ok: boolean, texto: string, salio?: boolean): Respuesta => ({ ok, texto: [...hecho, texto].join(' '), ...(salio ? { salio } : {}) })
+  const pasos = pasosDeCobro(n)
+  if (n.medio === 'domiciliacion' && pasos.includes('avisar')) {
+    try {
+      const p = await op.puedeCargar()
+      if (!p.ok) return p
+    } catch (e) { return fin(false, `No se ha podido comprobar si se puede cargar, así que no se ha avisado: ${(e as Error).message}`) }
+  }
+  for (const paso of pasos) {
     try {
       if (paso === 'emitir') {
         const e = await op.emitir()
@@ -138,15 +148,19 @@ export async function cobrarNota(n: Pick<NotaExtra, 'estado' | 'medio' | 'numero
       }
       if (paso === 'cargar' && !cargoEl) return fin(false, 'La nota no tiene día de cargo: no se ha creado ningún cargo.')
       const r = paso === 'avisar' ? await op.avisar() : await op.cargar(cargoEl!)
-      if (!r.ok) return fin(false, r.texto)
+      if (!r.ok) return fin(false, r.texto, r.salio)
       hecho.push(r.texto)
     } catch (e) {
-      const que = paso === 'emitir' ? 'No se ha emitido la nota' : paso === 'avisar' ? 'No ha salido el aviso' : 'No se ha podido crear el cargo'
+      const que = paso === 'emitir' ? 'No consta que la nota se haya emitido' : paso === 'avisar' ? 'No se sabe si el aviso ha salido (míralo en Enviados antes de repetirlo)' : 'No se sabe si el cargo se ha creado (míralo en GoCardless; repetir no cobra dos veces)'
       return fin(false, `${que}: ${(e as Error).message}`)
     }
   }
   return { ok: true, texto: hecho.join(' ') }
 }
+
+/** Emitida o avisada con un día de cargo que ya no da margen: ni se avisa ni se carga; se quita y se apunta otra vez. */
+export const cargoCaducado = (n: Pick<NotaExtra, 'estado' | 'medio' | 'cargoEl'>, hoy: string): boolean =>
+  n.medio === 'domiciliacion' && (n.estado === 'emitida' || n.estado === 'avisada') && !!n.cargoEl && !dejaMargenDeCargo(hoy, n.cargoEl)
 
 /** Lo que vuelve a deberse de los trabajos extra: los devueltos o retrocedidos. */
 export const devueltoCent = (notas: readonly Pick<NotaExtra, 'estado' | 'totalCent'>[]): number =>

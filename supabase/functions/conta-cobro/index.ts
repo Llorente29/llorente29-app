@@ -526,7 +526,7 @@ Deno.serve(async (req) => {
     if (DEVUELTO.includes(accion)) return await devuelto(admin, req, accion, empresa, cuenta, cuerpo, quien)
     if (accion === 'clave_cobro') return await guardarClaveCobro(admin, empresa, cuerpo, quien)
     // TE3b · El cargo de la nota de un trabajo extra («ahora, aparte»): aparte del cobro del mes, con su candado y los cerrojos del real del C3.
-    if (accion === 'extra_comprobar' || accion === 'extra_enviar') {
+    if (accion === 'extra_puede' || accion === 'extra_comprobar' || accion === 'extra_enviar') {
       const cx = await conexionDeCobro(admin, empresa)
       // Sin conexión de cobro (real apagado o sin clave): se puede comprobar el candado, pero no crear nada.
       const conexion: { entorno: Entorno; cobro: string } | { porque: string } = 'porque' in cx ? { porque: cx.porque } : { entorno: cx.entorno, cobro: cx.cobro }

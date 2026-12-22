@@ -2,9 +2,10 @@
 // botón que las lleva hasta el cargo (emitir → aviso → cargo, parando en el primer fallo). Lo que sale a un cliente lo pulsa una
 // persona y lo confirma; los cerrojos del real están en las funciones del servidor, no aquí.
 import { useState } from 'react'
+import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import { operacionesDeCobro, probarAvisoExtra, useNotasExtra } from '@/modules/conta/crm/clientes/ficha/datosTrabajoExtra'
-import { cobrarNota, devueltoCent, pasosDeCobro, TEXTO_NOTA, textoBotonCobro, type NotaExtra, type Respuesta } from '@/modules/conta/crm/clientes/ficha/modeloTrabajoExtra'
+import { cargoCaducado, cobrarNota, devueltoCent, pasosDeCobro, TEXTO_NOTA, textoBotonCobro, type NotaExtra, type Respuesta } from '@/modules/conta/crm/clientes/ficha/modeloTrabajoExtra'
 import { eur2 } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 
 const TONO = { cobrada: 'verde', facturada: 'verde', devuelta: 'rojo', retrocedida: 'rojo', cancelada: 'gris', anulada: 'gris' } as const
@@ -38,6 +39,7 @@ export default function NotasExtra({ empresa, partyId, recien, alCambiar }: { em
   const lista = notas.data ?? []
   if (lista.length === 0) return null
   const debe = devueltoCent(lista)
+  const hoy = hoyEnMadrid(new Date())
   return (
     <div className="fc-te-notas">
       {debe > 0 && <p className="eq-error" role="status">Trabajos extra sin cobrar: {eur2(debe)} (devueltos).</p>}
@@ -47,8 +49,9 @@ export default function NotasExtra({ empresa, partyId, recien, alCambiar }: { em
             <b>{n.numero ?? 'Sin número'}</b> · {n.concepto} · {eur2(n.totalCent)} · {n.medio === 'enlace' ? 'enlace de pago' : 'domiciliación'}{' '}
             <Chip tono={TONO[n.estado as keyof typeof TONO] ?? 'ambar'}>{TEXTO_NOTA[n.estado]}</Chip>
             {n.factura && <> · factura {n.factura}</>}
-            {pasosDeCobro(n).length > 0 && <>{' '}<button type="button" className="eq-boton eq-boton-chico eq-boton-accion" disabled={ocupada !== null} onClick={() => cobrar(n)}>{ocupada === n.id ? 'Trabajando…' : textoBotonCobro(n)}</button></>}
+            {pasosDeCobro(n).length > 0 && !cargoCaducado(n, hoy) && !(dicho[n.id]?.salio && !dicho[n.id].ok) && <>{' '}<button type="button" className="eq-boton eq-boton-chico eq-boton-accion" disabled={ocupada !== null} onClick={() => cobrar(n)}>{ocupada === n.id ? 'Trabajando…' : textoBotonCobro(n)}</button></>}
             {n.estado === 'emitida' && <>{' '}<button type="button" className="eq-boton eq-boton-chico" disabled={ocupada !== null} onClick={() => void decir(n.id, () => probarAvisoExtra(empresa, n.id))}>Mandarme una prueba</button></>}
+            {cargoCaducado(n, hoy) && <p className="eq-error" role="alert">El día de cargo ya no da margen: quita el trabajo y apúntalo otra vez.</p>}
             {dicho[n.id] ? <p className={dicho[n.id].ok ? 'fc-te-ok' : 'eq-error'} role={dicho[n.id].ok ? 'status' : 'alert'}>{dicho[n.id].texto}</p>
               : n.ultimo && <p className="fc-tenue">{n.ultimo}</p>}
           </li>

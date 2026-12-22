@@ -126,8 +126,8 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
               {reparto && totalIva != null && (
                 <p className="fc-tenue" role="status">
                   Paga {eur2(totalIva)} con IVA ({ivaPct} %), antes de la retención de su ficha si la tiene.{' '}
-                  {n > 1 ? `En ${n} plazos de base ${reparto.map(eur2).join(' + ')}: ${mesesDesde(primerMes, n).map(mesLargo).join(', ')}.`
-                    : forma !== 'aparte' ? (medio === 'enlace' ? `Se le manda el enlace en ${mesLargo(primerMes)}.` : `Entra en la nota de ${mesLargo(primerMes)}.`)
+                  {n > 1 ? `En ${n} plazos de base ${reparto.map(eur2).join(' + ')}: ${mesesDesde(primerMes, n).map(mesLargo).join(', ')}.${medio === 'enlace' ? ' Cada mes se prepara su nota y el enlace se envía desde aquí.' : ''}`
+                    : forma !== 'aparte' ? (medio === 'enlace' ? `En ${mesLargo(primerMes)} se prepara su nota y el enlace se envía desde aquí.` : `Entra en la nota de ${mesLargo(primerMes)}.`)
                     : medio === 'enlace' ? 'Lleva su propia nota y se le manda ahora con el enlace de pago.'
                     : `Lleva su propia nota: se le avisa y se carga a la cuenta de su mandato el ${diaMes(sumarHabiles(hoy, 3))}.`}
                   {visto ? ' Pedirá el visto bueno de un autorizado.' : ''}
@@ -135,7 +135,7 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
               )}
               {fallo && <p className="eq-error" role="alert">{fallo}</p>}
               <button type="submit" className="eq-boton" disabled={!puede || sinMandato}>{ocupado ? 'Apuntando…' : 'Apuntar trabajo'}</button>
-              {forma === 'aparte' && <span className="fc-tenue"> Apuntar no cobra nada: después se pulsa «{medio === 'enlace' ? 'Enviar el enlace de pago' : 'Cobrar ahora'}».</span>}
+              {(forma === 'aparte' || medio === 'enlace') && <span className="fc-tenue"> Apuntar no cobra ni manda nada: después se pulsa «{medio === 'enlace' ? 'Enviar el enlace de pago' : 'Cobrar ahora'}».</span>}
             </>
           )}
         </form>

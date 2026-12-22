@@ -97,7 +97,7 @@ async function llamar(funcion: 'conta-cobro' | 'conta-cobro-aviso', cuerpo: Fila
     throw new Error(typeof c?.error === 'string' ? c.error : error.message)
   }
   const d = (data ?? {}) as Fila
-  return { ok: d.ok === true, texto: String(d.texto ?? d.error ?? 'Sin respuesta.') }
+  return { ok: d.ok === true, texto: String(d.texto ?? d.error ?? 'Sin respuesta.'), salio: Number(d.enviados ?? 0) > 0 }
 }
 
 export const probarAvisoExtra = (empresa: string, nota: string) => llamar('conta-cobro-aviso', { accion: 'extra_prueba', empresa, nota })
@@ -107,6 +107,7 @@ export const operacionesDeCobro = (empresa: string, nota: NotaExtra): Operacione
     const r = await rpc<{ frase: string; cargo_el: string | null }>('conta_extra_nota_emitir', { p_nota: nota.id, p_total_cent: nota.totalCent })
     return { frase: r.frase, cargoEl: r.cargo_el }
   },
+  puedeCargar: () => llamar('conta-cobro', { accion: 'extra_puede', empresa }),
   avisar: () => llamar('conta-cobro-aviso', { accion: 'extra_enviar', empresa, nota: nota.id, confirmar: true }),
   cargar: (cargoEl) => llamar('conta-cobro', { accion: 'extra_enviar', empresa, nota: nota.id, confirmar: { cent: nota.totalCent, cargo_el: cargoEl } }),
 })
