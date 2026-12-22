@@ -10,7 +10,13 @@
 --   7. Plazos por enlace: sin nota del mes; el día toca el del mes en curso y el siguiente espera; sin duplicar.
 --   8. Anular una nota con enlace abierto lo anula; un pago tardío de una nota quitada no factura y lo dice.
 --   9. La domiciliación sigue como antes (sin mandato se niega).
--- Objetos: cambia en caliente 13 funciones y 2 tablas; añade conta_enlace_pago_extra, _te3d_enlace_extra_cobrado, _conta_extra_nota_facturar_enlace y conta_extra_notas_del_dia.
+-- Objetos que la migración cambia en caliente (los nombra la cabecera «-- cambia:»): conta_enlace_pago, conta_cargo_extra, conta_enlace_pago_ver, conta_enlace_pago_datos,
+--   _s01_enlace_cobrar, conta_trabajo_extra_medios, conta_trabajo_extra_anadir, conta_trabajo_extra_aprobar, conta_cargo_extra_anular, conta_trabajo_extra_anular,
+--   conta_extra_nota_preparar, conta_extra_nota_emitir, conta_extra_nota_anular, conta_extra_nota_avisada, _conta_extra_nota_cargo_quitado,
+--   _conta_trabajo_extra_pausar_tras_devolucion, conta_trabajo_extra_reanudar, conta_envio_factura_extra_empezar.
+--   Los bloques de abajo recorren medios, apuntar (anadir), preparar, emitir, anular, el disparador del cargo quitado, ver, datos y _s01_enlace_cobrar; aprobar, avisada, pausar,
+--   reanudar y el envío de la factura solo cambian en las ramas de «enlace» o en un coalesce, y los cubren además las pruebas de TE3a, CUO4 y TE3c.
+-- Añade: conta_enlace_pago_extra, _te3d_enlace_extra_cobrado, _conta_extra_nota_facturar_enlace y conta_extra_notas_del_dia.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
