@@ -5,7 +5,8 @@
   "supabase/migrations/20261222T1400_ca48ee_alta_bloque_prueba_de_dia.sql": "cd0e9f95eb886007d338d1cd0c697b44",
   "supabase/migrations/20261222T1530_ca48ee_prueba_de_dia_repetir.sql": "0640688a6bbd458b349e20e418cb1b1a",
   "supabase/migrations/20261222T1700_ca48ee_alta_bloque_desde_las_20.sql": "34c58c745d22859a98bf6af161011715",
-  "supabase/migrations/20261222T1800_ca48ee_alta_bloque_de_dia.sql": "59db87418674de9710209fa4a84cf0ed"
+  "supabase/migrations/20261222T1800_ca48ee_alta_bloque_de_dia.sql": "59db87418674de9710209fa4a84cf0ed",
+  "supabase/migrations/20261222T1930_ca48ee_alta_bloque_comentarios.sql": "f5c44ca058c00cc271c388d5a4bb8023"
  },
  "contexto": {
   "tablas": [],
