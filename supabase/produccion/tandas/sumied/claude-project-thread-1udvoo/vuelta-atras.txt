@@ -1,4 +1,3 @@
-# ESP7b · la vuelta atrás: QBO, en solo mirar y los 3 asientos de Sumied como estaban; y nadie puede decir que sí. Lo ya igualado se queda, con su copia.
+# ESP7c · la vuelta atrás: mientras sale algo a ERP10, no se iguala nada, como en la 1300.
 cuenta: scripts/conta/produccion/cuentas/esp7-cambios-erp10.sql
-supabase/vuelta-atras/20261223T1310_1udvoo_esp7b_qbo_catorce.down.sql
-supabase/vuelta-atras/20261223T1300_1udvoo_esp7b_con_permiso.down.sql
+supabase/vuelta-atras/20261223T1400_1udvoo_esp7c_mientras_sale.down.sql
