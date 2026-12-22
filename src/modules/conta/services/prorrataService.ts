@@ -81,3 +81,6 @@ export function leerPorcentaje(x: string, entero = false): number | null | undef
   const n = Number(t)
   return n <= 100 ? n : undefined
 }
+
+/** El formulario se rehace con lo LEÍDO, no al guardar: si no, enseñaría lo de antes y un segundo «Guardar» borraría lo recién puesto. */
+export const claveFormulario = (para: string, p: ProrrataDelAnio) => [para, p.tipo, p.de, p.provisional, p.definitiva].join('|')

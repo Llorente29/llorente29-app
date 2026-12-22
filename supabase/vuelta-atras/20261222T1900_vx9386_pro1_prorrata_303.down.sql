@@ -1,8 +1,9 @@
--- Vuelta atrás del PRO1: las siete funciones como estaban (del respaldo byte a byte), fuera las cuatro nuevas, la tabla de la prorrata
+-- Vuelta atrás del PRO1: las ocho funciones como estaban (del respaldo byte a byte), fuera las cuatro nuevas, la tabla de la prorrata
 -- por año, la marca de ERP10 y la clave de «Lo comprobado» (con sus filas, que se rehacen al calcular).
 -- sin prueba con datos: restaura del respaldo y _restaurar_funcion comprueba la huella.
 select public._restaurar_funcion('public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)', '20261222T1900_vx9386_pro1_prorrata_303');
 select public._restaurar_funcion('public.conta_impuesto_303_apuntes(uuid,integer,text)', '20261222T1900_vx9386_pro1_prorrata_303');
+select public._restaurar_funcion('public.conta_impuesto_303_cajas(public.vat_book_entry)', '20261222T1900_vx9386_pro1_prorrata_303');
 select public._restaurar_funcion('public.conta_impuesto_303_calcular(uuid,integer,text)', '20261222T1900_vx9386_pro1_prorrata_303');
 select public._restaurar_funcion('public.conta_impuesto_303_desde_libro(uuid,integer,text)', '20261222T1900_vx9386_pro1_prorrata_303');
 select public._restaurar_funcion('public._conta_390_lineas(uuid,integer,jsonb,boolean,jsonb)', '20261222T1900_vx9386_pro1_prorrata_303');

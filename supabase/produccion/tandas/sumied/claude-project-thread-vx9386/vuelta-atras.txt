@@ -1,3 +1,3 @@
-# PRO1 · la vuelta atrás: las siete funciones como estaban, del respaldo byte a byte; fuera las cuatro nuevas, la tabla, la columna y la clave.
+# PRO1 · la vuelta atrás: las ocho funciones como estaban, del respaldo byte a byte; fuera las cuatro nuevas, la tabla, la columna y la clave.
 cuenta: scripts/conta/produccion/cuentas/pro1-prorrata-303.sql
 supabase/vuelta-atras/20261222T1900_vx9386_pro1_prorrata_303.down.sql

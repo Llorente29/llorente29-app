@@ -12,8 +12,9 @@
 --   c. la propuesta (66 %), y los noes de conta_prorrata_poner;
 --   d. el 4T sin definitiva se para; con el 66 %, [44] 5,24, y el año suma lo deducible al 66 %: 13,86 + 27,72 + 16,06 = 57,64;
 --   e. el 390: por tramos, [522] y la [64] iguales al año de los 303; y el apartado 12 de su fichero;
+--   e2. provisional del 0 %: la base sigue en la [28] y el 4T regulariza todo el año;
 --   f. especial: solo las marcadas; su propio % deducible manda; volver a traer sin la marca la quita;
---   g. el año siguiente empieza con la definitiva; con el último 303 presentado, la prorrata no se cambia;
+--   g. el año siguiente empieza con la definitiva; con el último 303 presentado, la prorrata no se cambia, y tocar Parámetros no mueve su 390;
 --   h. como usuario: se guarda y se lee por sus funciones, y nada más.
 
 begin;
@@ -81,7 +82,7 @@ begin
   if (x->>'28')::numeric is distinct from 133.33 or (x->>'29')::numeric is distinct from 14.60 or x ? '44' then raise exception 'PRUEBA PRO1 · b: el 4T al 60 %%: %', x; end if;
   y := public.conta_impuesto_303_calcular(emp, 2031, '1T');
   select string_agg(result || ': ' || title, ' ') into v from public.tax_return_check where tax_return_id = (y->>'declaracion')::uuid and check_key = 'prorrata';
-  if v is distinct from 'ok: Prorrata general del 60 % (la de Parámetros): de 63,00 € de I.V.A. de 2 recibidas se deducen 37,80 €.' then raise exception 'PRUEBA PRO1 · b: lo comprobado: %', v; end if;
+  if v is distinct from 'warning: Prorrata general del 60 % (la de Parámetros): de 63,00 € de I.V.A. de 2 recibidas se deducen 37,80 €. Ojo: 1 lleva la marca «Prorrata I.V.A.», que es de la especial, y nadie ha elegido el tipo: elígelo en «Prorrata».' then raise exception 'PRUEBA PRO1 · b: lo comprobado: %', v; end if;
   if exists (select 1 from public.tax_return_check where tax_return_id = (y->>'declaracion')::uuid and result = 'error' and check_key <> 'previous_offset') then
     raise exception 'PRUEBA PRO1 · b: el 1T no se puede presentar: %', (select string_agg(title, ' / ') from public.tax_return_check where tax_return_id = (y->>'declaracion')::uuid and result = 'error' and check_key <> 'previous_offset'); end if;
   if (select value from public.tax_return_box where tax_return_id = (y->>'declaracion')::uuid and box = '29') is distinct from 37.80 then raise exception 'PRUEBA PRO1 · b: las casillas guardadas: %', (select jsonb_object_agg(box, value) from public.tax_return_box where tax_return_id = (y->>'declaracion')::uuid); end if;
@@ -136,6 +137,16 @@ begin
   update public.conta_prorrata_ejercicio set definitiva_pct = 66 where company_id = emp;
   raise notice 'PRO1 · e · el 390 suma lo mismo que los 303 del año ✓';
 
+  -- ── e2 · Provisional del 0 % (una definitiva del 0 % pasa sola al año siguiente): la base sigue en la [28] y la [44] lleva todo el año ──
+  perform public.conta_prorrata_poner(emp, 2031, 'G', 0, 10, 'Prueba PRO1');
+  x := public.conta_impuesto_303_desde_libro(emp, 2031, '1T') -> 'casillas';
+  if (x->>'28')::numeric is distinct from 300 or coalesce((x->>'29')::numeric, 0) <> 0 then raise exception 'PRUEBA PRO1 · e2: el 1T al 0 %%: %', x; end if;
+  x := public.conta_impuesto_303_desde_libro(emp, 2031, '4T') -> 'casillas';
+  if (x->>'28')::numeric is distinct from 133.33 or (x->>'44')::numeric is distinct from 8.73 then raise exception 'PRUEBA PRO1 · e2: el 4T al 0 %%: %', x; end if;
+  select jsonb_object_agg(box, value) into x from public.conta_impuesto_390_casillas(emp, 2031);
+  if (x->>'48')::numeric is distinct from 433.33 or (x->>'522')::numeric is distinct from 8.73 or (x->>'64')::numeric is distinct from 8.73 then raise exception 'PRUEBA PRO1 · e2: el 390 al 0 %%: %', x; end if;
+  raise notice 'PRO1 · e2 · al 0 %% no se pierde ninguna base ni regularización ✓';
+
   -- ── f · Especial: solo las marcadas ──
   perform public.conta_prorrata_poner(emp, 2031, 'E', null, 66, 'Prueba PRO1');
   x := public.conta_impuesto_303_desde_libro(emp, 2031, '1T') -> 'casillas';
@@ -164,6 +175,17 @@ begin
   if not (public.conta_prorrata_de(emp, 2031)->>'cerrado')::boolean then raise exception 'PRUEBA PRO1 · g: no dice que está cerrado.'; end if;
   select value into n from public.conta_impuesto_390_casillas(emp, 2031) where box = '522';
   if n is distinct from 5 then raise exception 'PRUEBA PRO1 · g: la [522] no es la [44] presentada: %', n; end if;
+  -- lo presentado no se mueve: ni quitando la prorrata de Parámetros ni cambiándole el %…
+  select jsonb_object_agg(box, value) into x from public.conta_impuesto_390_casillas(emp, 2031);
+  if (x->>'64')::numeric is distinct from 57.64 then raise exception 'PRUEBA PRO1 · g: el 390 de lo presentado: %', x; end if;
+  update public.company_tax_profile set vat_prorata = false, vat_prorata_pct = null where company_id = emp;
+  if x is distinct from (select jsonb_object_agg(box, value) from public.conta_impuesto_390_casillas(emp, 2031)) then raise exception 'PRUEBA PRO1 · g: quitar la prorrata mueve un año presentado.'; end if;
+  update public.company_tax_profile set vat_prorata = true, vat_prorata_pct = 25 where company_id = emp;
+  if x is distinct from (select jsonb_object_agg(box, value) from public.conta_impuesto_390_casillas(emp, 2031)) then raise exception 'PRUEBA PRO1 · g: cambiar el %% mueve un año presentado.'; end if;
+  -- … ni poniéndola después: un año presentado sin prorrata sigue sin ella (y el siguiente sí la lleva)
+  update public.tax_return_check set detail = detail - 'tipo' where company_id = emp and check_key = 'prorrata';
+  if exists (select 1 from public._conta_prorrata(emp, 2031)) or not exists (select 1 from public._conta_prorrata(emp, 2032)) then raise exception 'PRUEBA PRO1 · g: ponerla después llega a un año presentado sin ella.'; end if;
+  if (select value from public.conta_impuesto_390_casillas(emp, 2031) where box = '49') is distinct from 87.33 then raise exception 'PRUEBA PRO1 · g: el 390 de un año sin prorrata cambia al ponerla.'; end if;
   -- quien no lleva la empresa, ni mira ni toca
   perform set_config('request.jwt.claims', '{"sub":"c0e2ffff-0000-4000-8000-0000000000ff","role":"authenticated"}', true);
   begin

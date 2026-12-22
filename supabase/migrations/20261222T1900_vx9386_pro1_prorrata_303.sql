@@ -1,6 +1,7 @@
 -- supabase/migrations/20261222T1900_vx9386_pro1_prorrata_303.sql
 -- cambia: public.conta_estimacion_traer_erp10 · prueba: supabase/staging/sql/20261222_pro1_prorrata_303_prueba.sql
 -- cambia: public.conta_impuesto_303_apuntes · prueba: supabase/staging/sql/20261222_pro1_prorrata_303_prueba.sql
+-- cambia: public.conta_impuesto_303_cajas · prueba: supabase/staging/sql/20261222_pro1_prorrata_303_prueba.sql
 -- cambia: public.conta_impuesto_303_calcular · prueba: supabase/staging/sql/20261222_pro1_prorrata_303_prueba.sql
 -- cambia: public.conta_impuesto_303_desde_libro · prueba: supabase/staging/sql/20261222_pro1_prorrata_303_prueba.sql
 -- cambia: public._conta_390_lineas · prueba: supabase/staging/sql/20261222_pro1_prorrata_303_prueba.sql
@@ -23,7 +24,7 @@
 -- AÑADE: conta_prorrata_ejercicio (el tipo y los dos % de cada año; vacía), la columna conta_estimacion_erp10_tipo.prorrata (la marca de
 -- ERP10; falso) y las funciones _conta_prorrata, conta_prorrata_de, conta_prorrata_poner e conta_impuesto_303_prorrata.
 -- CAMBIA en caliente, misma firma (regla 2), por sustitución de texto medido en producción el 22/12 (cada trozo, las veces dichas; si
--- no, para) y con respaldo: las siete funciones de arriba; y la lista de claves de tax_return_check (una más: «prorrata»).
+-- no, para) y con respaldo: las ocho funciones de arriba; y la lista de claves de tax_return_check (una más: «prorrata»).
 -- Ninguna empresa de producción tiene prorrata (medido: 0 perfiles, 0 recibidas marcadas): ningún 303 ni 390 cambia. Las sociedades
 -- con prorrata siguen paradas como hoy (su libro ya parte la base). No toca filas. Nada en el camino del pedido.
 -- Se puede pasar dos veces (if not exists; las funciones con la marca «PRO1» no se tocan).
@@ -53,12 +54,26 @@ revoke all on public.conta_prorrata_ejercicio from public, anon, authenticated; 
 
 -- 2 · Las funciones nuevas ────────────────────────────────────────────────────────────────────────────────────────────────────
 -- La prorrata de un año: si aplica (la casilla efectiva de Parámetros), su tipo y sus %. Sin aplicar, ninguna fila.
+-- Un año con su último 303 PRESENTADO no se mueve: aplica lo que ese 303 llevaba (su «Lo comprobado»), aunque después se ponga, se
+-- quite o se cambie la prorrata en Parámetros. «elegida»: si alguien ha elegido el tipo (este año o el anterior).
 create or replace function public._conta_prorrata(p_company uuid, p_year integer)
-returns table (tipo text, provisional numeric, definitiva numeric, de text)
+returns table (tipo text, provisional numeric, definitiva numeric, de text, elegida boolean)
 language plpgsql stable security definer set search_path = public as $$
-declare v_si boolean; v_pct numeric;
+declare v_si boolean; v_pct numeric; v_presentado uuid; v_det jsonb;
 begin
   if not public._conta_303_estimacion(p_company) then return; end if;
+  select t.id into v_presentado from public.tax_return t
+   where t.company_id = p_company and t.form_code = '303' and t.fiscal_year = p_year and t.period in ('4T', '12') and t.sequence = 1
+     and t.status in ('filed', 'booked', 'paid', 'offset', 'refunded') limit 1;
+  if v_presentado is not null then
+    select k.detail into v_det from public.tax_return_check k where k.tax_return_id = v_presentado and k.check_key = 'prorrata' and k.detail ? 'tipo' limit 1;
+    if v_det is null then return; end if;
+    return query
+    select v_det ->> 'tipo', (v_det ->> 'provisional')::numeric,
+           coalesce((v_det ->> 'definitiva')::numeric, (select a.definitiva_pct from public.conta_prorrata_ejercicio a where a.company_id = p_company and a.ejercicio = p_year)),
+           'la del 303 presentado'::text, true;
+    return;
+  end if;
   -- El valor efectivo (propio o del despacho) si la base lo tiene (E5b2; staging todavía no); si no, el de la empresa.
   if to_regprocedure('public.conta_parametros_efectivos(uuid)') is not null then
     execute 'select e.vat_prorata, e.vat_prorata_pct from public.conta_parametros_efectivos($1) e' into v_si, v_pct using p_company;
@@ -69,7 +84,8 @@ begin
   return query
   select coalesce(a.tipo, b.tipo, 'G'), coalesce(a.provisional_pct, b.definitiva_pct, v_pct), a.definitiva_pct,
          case when a.provisional_pct is not null then 'puesta para ' || p_year
-              when b.definitiva_pct is not null then 'la definitiva de ' || (p_year - 1) else 'la de Parámetros' end
+              when b.definitiva_pct is not null then 'la definitiva de ' || (p_year - 1) else 'la de Parámetros' end,
+         a.company_id is not null or b.company_id is not null
     from (select 1) uno
     left join public.conta_prorrata_ejercicio a on a.company_id = p_company and a.ejercicio = p_year
     left join public.conta_prorrata_ejercicio b on b.company_id = p_company and b.ejercicio = p_year - 1;
@@ -139,10 +155,10 @@ end $$;
 revoke all on function public.conta_prorrata_de(uuid, integer, boolean) from public, anon;
 grant execute on function public.conta_prorrata_de(uuid, integer, boolean) to authenticated, service_role;
 
--- Guardar la prorrata de un año. Con su último 303 presentado, no se cambia.
+-- Guardar la prorrata de un año. Con su último 303 presentado, no se cambia (solo se apunta la definitiva, si faltaba).
 create or replace function public.conta_prorrata_poner(p_company uuid, p_year integer, p_tipo text, p_provisional numeric, p_definitiva numeric, p_quien_nombre text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_c public.company; v_p record;
+declare v_c public.company; v_p record; v_cerrado boolean;
 begin
   select * into v_c from public.company where id = p_company;
   if v_c.id is null or not public.conta_impuesto_puede_gestionar(p_company) then
@@ -160,10 +176,13 @@ begin
   if p_definitiva <> trunc(p_definitiva) then
     raise exception 'La prorrata definitiva va sin decimales: se redondea a la unidad por exceso (art. 104 de la Ley del I.V.A.).' using errcode = '22023';
   end if;
-  if exists (select 1 from public.tax_return t where t.company_id = p_company and t.form_code = '303' and t.fiscal_year = p_year and t.period in ('4T', '12')
-                and t.status in ('filed', 'booked', 'paid', 'offset', 'refunded')) then
+  select * into v_p from public._conta_prorrata(p_company, p_year);
+  v_cerrado := v_p.de = 'la del 303 presentado';
+  if v_cerrado and (v_p.definitiva is not null or p_definitiva is null) then
     raise exception 'El último 303 de % ya está presentado: su prorrata no se cambia.', p_year using errcode = '22023';
   end if;
+  -- Presentado sin decir la definitiva (un 303 hecho fuera): solo se apunta esa; el tipo y el provisional, los que llevaba.
+  if v_cerrado then p_tipo := v_p.tipo; p_provisional := v_p.provisional; end if;
   insert into public.conta_prorrata_ejercicio as k (company_id, account_id, ejercicio, tipo, provisional_pct, definitiva_pct, cambiado_en, cambiado_por, cambiado_por_nombre)
   values (p_company, v_c.account_id, p_year, p_tipo, round(p_provisional, 2), p_definitiva, now(), auth.uid(), coalesce(nullif(btrim(p_quien_nombre), ''), public.conta_nombre_actor()))
   on conflict (company_id, ejercicio) do update set tipo = excluded.tipo, provisional_pct = excluded.provisional_pct, definitiva_pct = excluded.definitiva_pct,
@@ -243,12 +262,21 @@ select pg_temp.pro1_cambiar('public.conta_impuesto_303_apuntes(uuid,integer,text
         '                               case when si.vat_deductible_pct is not null then ''deducible_propio'' else ''prorrata'' end as porque) pp' || chr(10), '1']
 ]);
 
+-- 4b2 · Sus casillas: con prorrata, una deducción de 0 € (un 0 %, o un céntimo que se queda en nada) no es «I.V.A. no deducible» (D07): su
+-- base va a la [28] y entra en la regularización del 4T. Solo lo que no sale del libro de una sociedad (sin id).
+select pg_temp.pro1_cambiar('public.conta_impuesto_303_cajas(public.vat_book_entry)', array[
+  array['             and not (coalesce(v.deductible_amount, 0) = 0 and coalesce(v.tax_amount, 0) <> 0) then ''extranjera_sin_isp''',
+        '             and not (coalesce(v.deductible_amount, 0) = 0 and coalesce(v.tax_amount, 0) <> 0 and not (v.id is null and v.deduction_reason is not distinct from ''prorrata'')) then ''extranjera_sin_isp''  -- PRO1', '1'],
+  array['             and coalesce(v.deductible_amount, 0) = 0 and coalesce(v.tax_amount, 0) <> 0 then ''{}''::text[]',
+        '             and coalesce(v.deductible_amount, 0) = 0 and coalesce(v.tax_amount, 0) <> 0 and not (v.id is null and v.deduction_reason is not distinct from ''prorrata'') then ''{}''::text[]  -- PRO1', '1']
+]);
+
 -- 4c · El cálculo: ya no para en estimación; la [44] en el último periodo, y dicho en «Lo comprobado».
 select pg_temp.pro1_cambiar('public.conta_impuesto_303_calcular(uuid,integer,text)', array[
   array['  if coalesce(p.vat_prorata, false) then v_no :=', '  if coalesce(p.vat_prorata, false) and not v_est then v_no :=', '1'],
   array['  if coalesce(p.vat_cash_basis, false) then v_no :=',
         '  -- PRO1 · En estimación sí: en el último periodo hace falta el % definitivo (la [44]).' || chr(10) ||
-        '  if coalesce(p.vat_prorata, false) and v_est and p_period in (''4T'', ''12'') and exists (select 1 from public._conta_prorrata(p_company, p_year) q where q.definitiva is null) then' || chr(10) ||
+        '  if v_est and p_period in (''4T'', ''12'') and exists (select 1 from public._conta_prorrata(p_company, p_year) q where q.definitiva is null) then' || chr(10) ||
         '    v_no := v_no || jsonb_build_object(''motivo'', ''prorrata_definitiva'', ''texto'', ''Falta la prorrata definitiva de '' || p_year || '': ponla en «Prorrata» (Impuestos › Trimestre) y vuelve a calcular.'');' || chr(10) ||
         '  end if;' || chr(10) ||
         '  if coalesce(p.vat_cash_basis, false) then v_no :=', '1'],
@@ -258,29 +286,28 @@ select pg_temp.pro1_cambiar('public.conta_impuesto_303_calcular(uuid,integer,tex
   array['  -- Lo que quedó por compensar antes: si no se sabe, se pide (no se da por 0).' || chr(10),
         '  -- PRO1 · La prorrata, dicha: de cuánto I.V.A. se deduce cuánto; o que hay marcas y la empresa no la aplica.' || chr(10) ||
         '  if v_est then' || chr(10) ||
+        '    select count(distinct t.supplier_invoice_id) into v_n from public.tax_return_line t join public.supplier_invoice si on si.id = t.supplier_invoice_id' || chr(10) ||
+        '     where t.tax_return_id = r.id and cardinality(t.boxes) > 0 and (coalesce(si.vat_prorrata, false) or exists (select 1 from public.conta_estimacion_erp10 x' || chr(10) ||
+        '             join public.conta_estimacion_erp10_tipo k on k.company_id = x.company_id and k.ejercicio = x.ejercicio and k.actividad = x.actividad and k.numero = x.numero' || chr(10) ||
+        '             where x.account_id = si.account_id and x.company_id = si.company_id and x.tipo = ''recibida'' and x.documento_id = si.id and k.prorrata));' || chr(10) ||
         '    insert into public.tax_return_check (tax_return_id, account_id, company_id, check_key, result, title, detail)' || chr(10) ||
-        '    select r.id, c.account_id, p_company, ''prorrata'', case when z.inv > 0 or (z.tipo = ''E'' and p_period in (''4T'', ''12'')) then ''warning'' else ''ok'' end,' || chr(10) ||
+        '    select r.id, c.account_id, p_company, ''prorrata'', case when z.inv > 0 or (z.tipo = ''E'' and p_period in (''4T'', ''12'')) or (v_n > 0 and not z.elegida) then ''warning'' else ''ok'' end,' || chr(10) ||
         '           ''Prorrata '' || case z.tipo when ''E'' then ''especial'' else ''general'' end || '' del '' || replace(rtrim(rtrim(z.provisional::numeric(5,2)::text, ''0''), ''.''), ''.'', '','') || '' % ('' || z.de || ''): de '' ||' || chr(10) ||
         '           translate(to_char(z.iva, e), '',.'', ''.,'') || '' € de I.V.A. de '' || z.n || case when z.n = 1 then '' recibida'' else '' recibidas'' end || '' se deducen '' || translate(to_char(z.ded, e), '',.'', ''.,'') || '' €.'' ||' || chr(10) ||
         '           case when p_period in (''4T'', ''12'') and z.definitiva is not null then '' La definitiva es el '' || trunc(z.definitiva) || '' %: la [44] regulariza el año con '' ||' || chr(10) ||
         '             translate(to_char(coalesce((select g.valor from public.conta_impuesto_303_prorrata(p_company, p_year, p_period) g), 0), e), '',.'', ''.,'') || '' €.'' else '''' end ||' || chr(10) ||
+        '           case when v_n > 0 and not z.elegida then '' Ojo: '' || v_n || case when v_n = 1 then '' lleva'' else '' llevan'' end || '' la marca «Prorrata I.V.A.», que es de la especial, y nadie ha elegido el tipo: elígelo en «Prorrata».'' else '''' end ||' || chr(10) ||
         '           case when z.inv > 0 then '' Hay '' || z.inv || case when z.inv = 1 then '' bien'' else '' bienes'' end || '' de inversión: su regularización de los años siguientes (la [43]) no la calcula Sumied.'' else '''' end ||' || chr(10) ||
         '           case when z.tipo = ''E'' and p_period in (''4T'', ''12'') then '' Si la opción por la prorrata especial se hace en este 303, el fichero de Sumied no la marca: preséntalo en la web de la AEAT.'' else '''' end,' || chr(10) ||
         '           jsonb_build_object(''tipo'', z.tipo, ''provisional'', z.provisional, ''definitiva'', z.definitiva, ''recibidas'', z.n, ''iva'', z.iva, ''deducido'', z.ded)' || chr(10) ||
-        '      from (select q.tipo, q.provisional, q.definitiva, q.de, l.n, l.iva, l.ded, l.inv from public._conta_prorrata(p_company, p_year) q cross join' || chr(10) ||
+        '      from (select q.tipo, q.provisional, q.definitiva, q.de, q.elegida, l.n, l.iva, l.ded, l.inv from public._conta_prorrata(p_company, p_year) q cross join' || chr(10) ||
         '             (select count(*) as n, coalesce(sum((t.frozen->>''cuota'')::numeric), 0) as iva, coalesce(sum((t.frozen->>''deducible'')::numeric), 0) as ded,' || chr(10) ||
-        '                     count(*) filter (where t.frozen->>''libro'' = ''investment'') as inv' || chr(10) ||
+        '                     count(*) filter (where t.boxes && array[''30'', ''38'']) as inv' || chr(10) ||
         '                from public.tax_return_line t where t.tax_return_id = r.id and t.frozen->>''deducida_porque'' = ''prorrata'' and cardinality(t.boxes) > 0) l) z;' || chr(10) ||
-        '    if not coalesce(p.vat_prorata, false) then' || chr(10) ||
-        '      select count(distinct t.supplier_invoice_id) into v_n from public.tax_return_line t join public.supplier_invoice si on si.id = t.supplier_invoice_id' || chr(10) ||
-        '       where t.tax_return_id = r.id and (coalesce(si.vat_prorrata, false) or exists (select 1 from public.conta_estimacion_erp10 x join public.conta_estimacion_erp10_tipo k' || chr(10) ||
-        '               on k.company_id = x.company_id and k.ejercicio = x.ejercicio and k.actividad = x.actividad and k.numero = x.numero' || chr(10) ||
-        '               where x.account_id = si.account_id and x.company_id = si.company_id and x.tipo = ''recibida'' and x.documento_id = si.id and k.prorrata));' || chr(10) ||
-        '      if v_n > 0 then' || chr(10) ||
+        '    if v_n > 0 and not exists (select 1 from public._conta_prorrata(p_company, p_year)) then' || chr(10) ||
         '        insert into public.tax_return_check (tax_return_id, account_id, company_id, check_key, result, title, detail)' || chr(10) ||
         '        values (r.id, c.account_id, p_company, ''prorrata'', ''warning'', v_n || case when v_n = 1 then '' recibida lleva'' else '' recibidas llevan'' end ||' || chr(10) ||
         '                '' la marca «Prorrata I.V.A.» y la empresa no aplica prorrata (Definiciones › Parámetros): se deduce todo su I.V.A.'', jsonb_build_object(''marcadas'', v_n));' || chr(10) ||
-        '      end if;' || chr(10) ||
         '    end if;' || chr(10) ||
         '  end if;' || chr(10) || chr(10) ||
         '  -- Lo que quedó por compensar antes: si no se sabe, se pide (no se da por 0).' || chr(10), '1']

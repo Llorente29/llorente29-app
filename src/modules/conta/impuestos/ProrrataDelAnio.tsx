@@ -8,27 +8,30 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Boton, Campo } from '@/modules/conta/diseno'
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import {
-  guardarProrrataDelAnio, leerPorcentaje, leerProrrataDelAnio, textoPorcentaje, type ProrrataDelAnio as Prorrata, type TipoProrrata,
+  claveFormulario, guardarProrrataDelAnio, leerPorcentaje, leerProrrataDelAnio, textoPorcentaje, type ProrrataDelAnio as Prorrata, type TipoProrrata,
 } from '@/modules/conta/services/prorrataService'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const escrito = (n: number | null) => (n === null ? '' : String(n).replace('.', ','))
 
 export function ProrrataDelAnio({ empresa, ejercicio, trimestre, puede }: { empresa: string; ejercicio: number; trimestre: string; puede: boolean }) {
-  const [p, setP] = useState<Prorrata | null>(null)
+  const para = `${empresa}/${ejercicio}`
+  const [leida, setLeida] = useState<{ para: string; p: Prorrata | null } | null>(null)
   const [vuelta, setVuelta] = useState(0)
   const [hecho, setHecho] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
   useEffect(() => {
     let vivo = true
-    leerProrrataDelAnio(empresa, ejercicio).then((x) => { if (vivo) setP(x) }, (e: unknown) => { if (vivo) setFallo(`No se ha podido leer la prorrata: ${msg(e)}`) })
+    leerProrrataDelAnio(empresa, ejercicio).then((x) => { if (vivo) setLeida({ para: `${empresa}/${ejercicio}`, p: x }) }, (e: unknown) => { if (vivo) setFallo(`No se ha podido leer la prorrata: ${msg(e)}`) })
     return () => { vivo = false }
   }, [empresa, ejercicio, vuelta])
+  // La de otra empresa o de otro año no se enseña mientras se lee la de esta.
+  const p = leida?.para === para ? leida.p : null
   if (!p) return fallo ? <p className="s-impuestos-fallo" role="alert">{fallo}</p> : null
   return (
     <VistaProrrata p={p} ejercicio={ejercicio} trimestre={trimestre}>
-      {puede && !p.cerrado
-        ? <Formulario key={`${ejercicio}/${vuelta}`} p={p} empresa={empresa} ejercicio={ejercicio} alGuardar={(t) => { setHecho(t); setFallo(null); setVuelta((v) => v + 1) }} alFallar={(t) => { setFallo(t); setHecho(null) }} />
+      {puede && (!p.cerrado || p.definitiva === null)
+        ? <Formulario key={claveFormulario(para, p)} p={p} empresa={empresa} ejercicio={ejercicio} alGuardar={(t) => { setHecho(t); setFallo(null); setVuelta((v) => v + 1) }} alFallar={(t) => { setFallo(t); setHecho(null) }} />
         : <p className="s-apoyo">{p.definitiva !== null ? `Definitiva: ${p.definitiva} %. ` : ''}{p.cerrado ? `El último 303 de ${ejercicio} ya está presentado: su prorrata no se cambia.` : 'La cambia un administrador o encargado de la empresa.'}</p>}
       {hecho && <p className="s-impuestos-hecho" role="status" data-prueba="prorrata-hecho">{hecho}</p>}
       {fallo && <p className="s-impuestos-fallo" role="alert">{fallo}</p>}

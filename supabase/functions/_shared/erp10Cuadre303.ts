@@ -19,6 +19,7 @@
 //   · PRO1 · con prorrata (la de Sumied: el % de ERP10 no sale por su API), la cuota deducible es su % provisional, con la base entera; general,
 //     todas las recibidas; especial, las que llevan la marca. En el 4T, con la definitiva puesta, la [44] lleva lo del año a la definitiva
 //     menos lo deducido (como conta_impuesto_303_prorrata). Mismo redondeo que la base: por recibida, al céntimo, la mitad hacia fuera.
+//     El % deducible propio de una recibida (supplier_invoice.vat_deductible_pct) no está en ERP10: si la lleva, sale como diferencia.
 // Los importes, en céntimos.
 //
 // Lo prueba tests/conta/cuadre/erp10Cuadre303.test.ts (datos inventados).

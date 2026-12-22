@@ -49,6 +49,12 @@ describe('PRO1 · el 303 según ERP10, como la base', () => {
     // El año entero: cada cuota al 66 %.
     expect(3780 + 1460 + 524).toBe(parteDe(2100, 66) + parteDe(4200, 66) + parteDe(2433, 66))
   })
+  it('provisional del 0 %: la base sigue en la [28] y el 4T regulariza todo el año (8,73, como la prueba de la base)', () => {
+    const p: Prorrata303 = { tipo: 'G', provisional: 0, definitiva: 10 }
+    expect(cajas(1, p)['28']).toBe(30000)
+    expect(cajas(1, p)['29'] ?? 0).toBe(0)
+    expect(cajas(4, p)).toMatchObject({ '28': 13333, '44': 873, '45': 873 })
+  })
   it('especial: solo las marcadas', () => {
     expect(cajas(1, { ...G, tipo: 'E' })).toMatchObject({ '28': 30000, '29': 5460 })
     expect(cajas(4, { ...G, tipo: 'E' })).toMatchObject({ '29': 1460, '44': 272 })
