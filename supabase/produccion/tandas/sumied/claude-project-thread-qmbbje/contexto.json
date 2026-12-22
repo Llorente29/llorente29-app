@@ -1,0 +1,30 @@
+{
+ "_que": "CAJ1 · Facturas de un proveedor en criterio de caja (303 y 390 de autónomos) · contexto sin medir en producción para la tanda: la 0010 añade una columna a conta_estimacion_erp10_tipo y tres funciones, cambia en caliente siete (misma firma) y amplía la lista de claves de tax_return_check; no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T20:40Z",
+ "tanda": {
+  "supabase/migrations/20261223T0010_qmbbje_caj1_proveedor_en_caja.sql": "abc735108ef81e0ee10adadcbeb0fe6b"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_estimacion_erp10_tipo",
+   "public.tax_return_check"
+  ],
+  "funciones": [
+   "public.conta_estimacion_traer_erp10",
+   "public.conta_impuesto_303_apuntes",
+   "public.conta_impuesto_303_calcular",
+   "public.conta_impuesto_303_desde_libro",
+   "public._conta_303_libro_por_casilla",
+   "public._conta_390_lineas",
+   "public.conta_impuesto_390_casillas"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

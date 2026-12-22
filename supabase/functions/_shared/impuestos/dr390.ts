@@ -156,7 +156,7 @@ function rellenoP01(d: Datos390): Relleno {
       case 18: return ' '.repeat(9)
       case 19: return SI_NO(d.concurso)
       case 20: return SI_NO(d.criterioCaja)
-      case 21: return '2'            // no ha sido destinatario del criterio de caja (lo comprueba el cálculo)
+      case 21: return SI_NO(!!(d.casillas['656'] || d.casillas['657']))   // CAJ1 · destinatario del criterio de caja, si tiene facturas de uno
       case 22: return '2'            // sin pago a cuenta de gasolinas, gasóleos y biocarburantes
       case 23: case 24: return '0'    // ni sustitutiva ni por rectificación de cuotas
       case 25: return ' '.repeat(13)
