@@ -125,6 +125,7 @@ import CrmCobrosPage from '@/modules/conta/crm/cobros/CobrosPage'
 import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmRepartoPage from '@/modules/conta/crm/reparto/RepartoPage'
 import CrmPlantillasPage from '@/modules/conta/crm/plantillas/PlantillasPage'
+import AgentesPage from '@/modules/conta/crm/agentes/AgentesPage'
 import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
 import CrmClientesPage from '@/modules/conta/crm/clientes/ClientesPage'
 import CrmFichaClientePage from '@/modules/conta/crm/clientes/ficha/FichaPage'
@@ -405,6 +406,8 @@ export const contaModule: ModuleDefinition = {
     { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
     { path: 'crm/responsables-bitrix', element: enCrm(<CrmRepartoPage />) },
     { path: 'crm/plantillas', element: enCrm(<CrmPlantillasPage />) },
+    // IAN4 · Agentes: preguntar lo que sea del despacho y pedir informes.
+    { path: 'crm/agentes', element: enCrm(<AgentesPage />) },
     { path: 'crm/tareas', element: enCrm(<CrmTareasPage />) },
     { path: 'crm/clientes', element: enCrm(<CrmClientesPage />) },
     // CRM25 · La bandeja de duplicados y relaciones (módulo 3, PR 4).

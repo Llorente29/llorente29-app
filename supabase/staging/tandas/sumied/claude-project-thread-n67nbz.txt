@@ -1,3 +1,5 @@
-# IAN2 · El correo de cobro pendiente y las entregas a cuenta: la 0330 solo añade una tabla y tres funciones; su prueba, detrás, en ROLLBACK y con datos inventados.
-supabase/migrations/20261222T0330_ian2_correo_cobro.sql
-supabase/staging/sql/20261222_ian2_correo_cobro_prueba.sql
+# IAN3 e IAN4 · Quién debe y los agentes: solo añaden; cada una con su prueba detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261222T0730_ian3_quien_debe.sql
+supabase/staging/sql/20261222_ian3_quien_debe_prueba.sql
+supabase/migrations/20261222T0800_ian4_agentes.sql
+supabase/staging/sql/20261222_ian4_agentes_prueba.sql
