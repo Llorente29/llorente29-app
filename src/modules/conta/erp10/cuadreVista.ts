@@ -74,7 +74,7 @@ const CAMPOS: Record<string, string> = {
   solo_sumied: 'Está en Sumied y no en ERP10', solo_erp10: 'Está en ERP10 y no en Sumied', sin_numero: 'Sin número de ERP10',
   sin_clave_erp10: 'Sin clave de ERP10', base_total: 'Base total', cuota_total: 'Cuota total', tipo_factura: 'Tipo de factura', clave340: 'Clave 340',
   fecha: 'Fecha', nif: 'NIF', factura: 'N.º de factura', grupo: 'Grupo', grupos: 'Grupos', suplido: 'Suplido', importe_grupos: 'Importe de los grupos',
-  sin_asiento: 'Emitida sin su asiento validado', distinta: 'No coincide', sin_libro: 'Su asiento está en Sumied, pero no está en el libro de emitidas', sin_saber: 'En ERP10, sin saber si es emitida o recibida',
+  sin_asiento: 'Emitida sin su asiento validado en el libro', distinta: 'No coincide', sin_libro: 'Su asiento está en Sumied, pero no está en el libro de emitidas', sin_saber: 'En ERP10, sin saber si es emitida o recibida',
   'retencion.base': 'Retención: base', 'retencion.cuota': 'Retención: cuota', 'retencion.pct': 'Retención: %',
 }
 export function nombreDeCampo(c: string): string {
@@ -129,16 +129,35 @@ export const esDeSociedad = (p: Pick<PasadaCuadre, 'recuentos'> | null): boolean
 /** Dónde se arregla una diferencia. En una sociedad depende de qué le pasa a la factura; en estimación, de dónde nació. */
 export function dondeSeCorrige(d: Pick<DiferenciaVista, 'campo' | 'origen' | 'factura'>): string {
   if (d.campo === 'solo_sumied' && d.factura) return 'En «Salida a ERP10»: mandarla, o meterla a mano en ERP10'
-  if ((d.campo === 'solo_erp10' || d.campo === 'sin_libro') && d.factura) return 'Trayéndola de ERP10'
-  if (d.campo === 'sin_asiento') return 'Validando su asiento en Sumied'
+  if (d.campo === 'solo_erp10' && d.factura) return 'Trayéndola de ERP10'
+  if (d.campo === 'sin_libro') return 'En Sumied: ponerla en el libro de emitidas'
+  if (d.campo === 'sin_asiento') return 'En Sumied: validar su asiento'
   return d.origen === 'erp10' ? 'En ERP10' : d.origen === 'sumied' ? 'En Sumied' : 'según el caso'
+}
+
+/** Las abiertas de años que la última pasada no miró («Cuadrar ahora» en una sociedad mira solo el año en curso). */
+export const deOtrosAnios = (c: Pick<CuadreEmpresa, 'ultima' | 'abiertas'>): DiferenciaVista[] =>
+  c.ultima && c.ultima.estado !== 'no_se_pudo' ? c.abiertas.filter((d) => !c.ultima!.ejercicios.includes(d.ejercicio)) : []
+
+/** El estado de la empresa: el de la última pasada, salvo que quede algo abierto de un año que esa pasada no miró. */
+export function estadoDelCuadre(c: CuadreEmpresa | null | undefined): EstadoCuadre | null {
+  if (!c?.ultima) return null
+  return c.ultima.estado === 'cuadra' && deOtrosAnios(c).length > 0 ? 'no_cuadra' : c.ultima.estado
+}
+
+/** La frase de una empresa: la de su última pasada, y lo que sigue abierto de los años que no miró. */
+export function fraseDeLaEmpresa(c: CuadreEmpresa): string {
+  const xs = deOtrosAnios(c)
+  if (!xs.length) return fraseDeLaPasada(c.ultima)
+  const anios = [...new Set(xs.map((d) => d.ejercicio))].sort((a, b) => a - b).join(' y ')
+  return `${fraseDeLaPasada(c.ultima)} De ${anios}, que esta pasada no ha mirado, ${xs.length === 1 ? 'sigue 1 abierta' : `siguen ${xs.length} abiertas`}.`
 }
 
 /** La frase de una fila de la vista del despacho. */
 export function fraseDeLaPasada(p: PasadaCuadre | null): string {
   if (!p) return 'Todavía no se ha cuadrado: la primera pasada es esta noche.'
   if (p.estado === 'no_se_pudo') return `No se pudo cuadrar: ${p.motivo ?? 'sin motivo'}`
-  if (esDeSociedad(p)) return fraseSociedad(p.recuentos)
+  if (esDeSociedad(p)) return fraseSociedad(p.recuentos, p.ejercicios)
   const d = documentosMirados(p.recuentos)
   if (p.estado === 'cuadra') return `0 diferencias en ${d.sumied} documentos de Sumied y ${d.erp10} de ERP10.`
   return `${p.diferencias} ${p.diferencias === 1 ? 'diferencia' : 'diferencias'} (${d.sumied} documentos de Sumied frente a ${d.erp10} de ERP10).`

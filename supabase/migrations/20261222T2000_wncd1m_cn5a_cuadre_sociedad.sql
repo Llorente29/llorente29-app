@@ -80,7 +80,7 @@ grant execute on function public.conta_erp10_cuadre_sociedades_pendientes(date) 
 
 -- ── 4 · El lado de Sumied ───────────────────────────────────────────────────────────────────────────────────────────────
 -- Una por asiento validado del libro de IVA repercutido que es de una factura (de Sumied, o traída de ERP10), más las emitidas en Sumied que
--- no tienen su asiento validado, y (fueraDelLibro) los asientos con 477 traídos de ERP10 que no están en el libro. Importes en céntimos, con el signo de la cuota (una rectificativa, en negativo). La forma: EmitidaSumied.
+-- no tienen su asiento validado en el libro, y (fueraDelLibro) los asientos con 477 traídos de ERP10 que no están en el libro. Importes en céntimos, con el signo de la cuota (una rectificativa, en negativo). La forma: EmitidaSumied.
 create or replace function public.conta_erp10_cuadre_sociedad_emitidas(p_company uuid, p_desde date, p_hasta date)
 returns jsonb
 language sql
@@ -90,7 +90,9 @@ set search_path = public
 as $$
   with iva as materialized (
     select j.id, t.rate,
-           sum(case when l.credit - l.debit < 0 then -abs(coalesce(l.tax_base, 0)) else coalesce(l.tax_base, 0) end) as base, sum(l.credit - l.debit) as cuota
+           sum(case when l.credit - l.debit < 0 then -abs(coalesce(l.tax_base, 0)) else coalesce(l.tax_base, 0) end) as base,
+           -- Sin cuota (exenta, UE…) el libro va en el propio apunte de la venta (E8b): su importe es la base, no el IVA.
+           sum(case when coalesce(t.treatment, 'taxed') = 'taxed' and coalesce(t.rate, 1) <> 0 then l.credit - l.debit else 0 end) as cuota
       from public.journal_entry j
       join public.journal_line l on l.entry_id = j.id and l.vat_book = 'issued'
       left join public.tax_rate t on t.id = l.tax_rate_id
@@ -107,8 +109,8 @@ as $$
                                when v.id is not null then v.erp10_ejercicio::integer end,
              'serie', case when j.external_number ~ '^[0-9]{1,9}$' then j.external_series when v.id is not null then v.erp10_serie end,
              'documento', case when j.external_number ~ '^[0-9]{1,9}$' then j.external_number::integer when v.id is not null then v.erp10_documento end,
-             'fecha', j.entry_date, 'fechaFactura', coalesce(i.issue_date, j.document_date, j.entry_date), 'nif', coalesce(nullif(btrim(i.customer ->> 'nif'), ''), pa.tax_id, ''),
-             'tramos', t.ts, 'retencion', round(coalesce(i.withholding_amount, 0) * 100)::bigint, 'total', round(coalesce(i.total, t.suma) * 100)::bigint,
+             'fecha', j.entry_date, 'fechaFactura', coalesce(i.issue_date, j.document_date, j.entry_date), 'nif', coalesce(nullif(btrim(i.customer ->> 'nif'), ''), pa.tax_id, lb.nif, ''),
+             'tramos', t.ts, 'retencion', round(coalesce(i.withholding_amount, lb.retencion, 0) * 100)::bigint, 'total', round(coalesce(i.total, t.suma - coalesce(lb.retencion, 0)) * 100)::bigint,
              'facturaId', i.id, 'origen', case when j.external_number is not null then 'erp10' else 'sumied' end,
              'emitidaEn', case when j.external_number is null then coalesce(i.issued_at, i.created_at) end, 'entroEn', case when v.id is not null then v.cambiado_en end) as x
       from tramos t
@@ -116,6 +118,9 @@ as $$
       left join public.customer_invoice i on i.entry_id = j.id and i.company_id = p_company
       -- Sin NIF en la factura, el de la ficha del cliente: el mismo que manda la salida a ERP10 (conta_erp10_emitidas_por_salir).
       left join public.party pa on pa.id = i.party_id
+      -- Un asiento traído sin ficha de factura: el NIF y la retención, los de su apunte del libro.
+      left join lateral (select min(b.counterpart_tax_id) as nif, sum(coalesce(b.withholding_amount, 0)) as retencion
+                           from public.vat_book_entry b where i.id is null and b.entry_id = j.id and b.book = 'issued' and b.voided_at is null) lb on true
       left join public.conta_erp10_envio v on v.entry_id = j.id and v.company_id = p_company and v.estado = 'en_erp10' and v.erp10_documento is not null
      where i.id is not null or j.external_number is not null
   ), sin_asiento as (
@@ -128,7 +133,10 @@ as $$
       left join public.journal_entry j on j.id = i.entry_id
       left join public.party pa on pa.id = i.party_id
      where i.company_id = p_company and i.issue_date between p_desde and p_hasta and i.status <> 'borrador' and coalesce(i.origin, '') <> 'traida'
-       and (j.id is null or j.status in ('propuesto', 'borrador'))
+       -- Sin asiento, sin validar, anulado, o validado sin ninguna línea en el libro: ninguna emitida se queda sin contar.
+       and not (j.id is not null and j.status = 'validado' and exists (select 1 from public.journal_line l where l.entry_id = j.id and l.vat_book = 'issued'))
+       -- La rectificativa que solo cambia datos del cliente no lleva asiento a propósito (no cambia importes).
+       and not (j.id is null and coalesce(i.correction_kind, '') = 'datos')
        and not exists (select 1 from public.conta_factura_sumied_emitida p where p.invoice_id = i.id and p.prueba)
   ), fuera as (
     -- Los asientos traídos de ERP10 con IVA repercutido (477) que no están en el libro: la factura falta en Sumied, su asiento no.
@@ -149,8 +157,9 @@ revoke all on function public.conta_erp10_cuadre_sociedad_emitidas(uuid, date, d
 grant execute on function public.conta_erp10_cuadre_sociedad_emitidas(uuid, date, date) to service_role;
 
 -- ── 5 · Por dónde va la pasada, y cerrarla ──────────────────────────────────────────────────────────────────────────────
--- Los meses ya leídos de esta pasada. De paso, fuera los de otra noche y los de un «ahora» que se dejó hace más de una hora.
-create or replace function public.conta_erp10_cuadre_sociedad_meses(p_company uuid, p_origen text, p_noche date)
+-- Los meses ya leídos de esta pasada. De paso, fuera los de otra noche; y con p_nueva (la primera llamada de «Cuadrar ahora»),
+-- todos: lo que se leyó antes de pulsar no vale, porque entre medias se puede haber arreglado algo en ERP10.
+create or replace function public.conta_erp10_cuadre_sociedad_meses(p_company uuid, p_origen text, p_noche date, p_nueva boolean default false)
 returns jsonb
 language plpgsql
 security definer
@@ -158,12 +167,12 @@ set search_path = public
 as $$
 begin
   delete from public.conta_erp10_cuadre_sociedad_mes m
-   where m.company_id = p_company and m.origen = p_origen and (m.noche <> p_noche or (p_origen = 'ahora' and m.leido_en < now() - interval '1 hour'));
+   where m.company_id = p_company and m.origen = p_origen and (p_nueva or m.noche <> p_noche);
   return coalesce((select jsonb_agg(m.trozo order by m.desde) from public.conta_erp10_cuadre_sociedad_mes m
                     where m.company_id = p_company and m.origen = p_origen and m.noche = p_noche), '[]'::jsonb);
 end $$;
-revoke all on function public.conta_erp10_cuadre_sociedad_meses(uuid, text, date) from public, anon, authenticated;
-grant execute on function public.conta_erp10_cuadre_sociedad_meses(uuid, text, date) to service_role;
+revoke all on function public.conta_erp10_cuadre_sociedad_meses(uuid, text, date, boolean) from public, anon, authenticated;
+grant execute on function public.conta_erp10_cuadre_sociedad_meses(uuid, text, date, boolean) to service_role;
 
 create or replace function public.conta_erp10_cuadre_sociedad_mes_guardar(p_company uuid, p_origen text, p_noche date, p_trozo jsonb)
 returns void
@@ -277,7 +286,7 @@ begin
                                          v_r.empresa, v_r.abiertas, case when v_r.abiertas = 1 then 'cuadra' else 'cuadran' end, v_r.nuevas, v_r.siguen, v_r.resueltas);
         for v_x in
           select z.que, count(*) as n, string_agg(z.factura, ', ' order by z.factura) filter (where z.k <= 10) as cuales
-            from (select case d.campo when 'solo_sumied' then '1 No están en ERP10' when 'sin_asiento' then '2 Emitidas sin su asiento validado en Sumied'
+            from (select case d.campo when 'solo_sumied' then '1 No están en ERP10' when 'sin_asiento' then '2 Emitidas sin su asiento validado en el libro de Sumied'
                                       when 'solo_erp10' then '3 Están en ERP10 y no en Sumied' when 'distinta' then '4 No coinciden'
                                       when 'sin_libro' then '5 Su asiento está en Sumied, pero no están en el libro de emitidas' else '6 De ERP10, sin saber si son emitidas' end as que,
                          coalesce(d.factura, 'sin número') as factura, row_number() over (partition by d.campo order by d.factura) as k

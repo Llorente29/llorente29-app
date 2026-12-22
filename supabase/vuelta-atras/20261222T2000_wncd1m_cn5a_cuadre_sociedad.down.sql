@@ -10,7 +10,7 @@ select public._restaurar_funcion('public.conta_erp10_cuadre_avisar(date, boolean
 drop function if exists public.conta_erp10_cuadre_sociedad_despertar(boolean);
 drop function if exists public.conta_erp10_cuadre_sociedad_cerrar(jsonb, jsonb);
 drop function if exists public.conta_erp10_cuadre_sociedad_mes_guardar(uuid, text, date, jsonb);
-drop function if exists public.conta_erp10_cuadre_sociedad_meses(uuid, text, date);
+drop function if exists public.conta_erp10_cuadre_sociedad_meses(uuid, text, date, boolean);
 drop function if exists public.conta_erp10_cuadre_sociedad_emitidas(uuid, date, date);
 drop function if exists public.conta_erp10_cuadre_sociedades_pendientes(date);
 drop function if exists public.conta_erp10_cuadre_es_sociedad(uuid);

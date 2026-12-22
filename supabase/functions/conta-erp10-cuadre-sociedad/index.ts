@@ -9,7 +9,7 @@
 //
 //   · el cron (conta_erp10_cuadre_sociedad_despertar, cada 3 min de 03:00 a 06:50 de Madrid, con x-cron-secret): sigue donde se quedó la
 //     noche; al acabar, compara, guarda y llama al correo de la noche, que es el mismo del cuadre de autónomos (uno por noche).
-//   · «Cuadrar ahora» (con la sesión): { company_id } lee los meses que quepan y contesta { terminado: false, hechos, total }; la pantalla la
+//   · «Cuadrar ahora» (con la sesión): { company_id, nueva } (nueva, en la primera llamada: empieza de cero) lee los meses que quepan y contesta { terminado: false, hechos, total }; la pantalla la
 //     vuelve a llamar hasta { terminado: true, texto }. Mira el año en curso (y en enero también el anterior).
 // verify_jwt = false (la sesión se comprueba aquí). Al registro, solo recuentos: nunca importes, NIF, números ni nombres.
 // ERP10 SOLO SE LEE (escribir: false).
@@ -20,12 +20,13 @@ import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { facturaT } from "../_shared/erp10Traer.ts";
 import { ejerciciosACuadrar } from "../_shared/erp10CuadreNoche.ts";
-import { claveErp10, cuadrarEmitidas, fraseSociedad, repartirFacturas, trozosDeLectura, type EmitidaSumied, type TrozoErp10 } from "../_shared/erp10CuadreSociedad.ts";
+import { claveErp10, cuadrarEmitidas, deFacturaT, fraseSociedad, repartirFacturas, trozosDeLectura, type EmitidaSumied, type TrozoErp10 } from "../_shared/erp10CuadreSociedad.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const TOPE_MS = 75_000; // no se empieza otro mes pasados 75 s: la función muere a los 150
+const LIMITE_MS = 135_000; // y a los 135 s se deja lo que se esté leyendo, para apuntar la vuelta y soltar la reserva
 const INTENTOS_MES = 3;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const aaaammdd = (iso: string) => iso.replaceAll("-", "");
@@ -33,11 +34,19 @@ const aaaammdd = (iso: string) => iso.replaceAll("-", "");
 type Reserva = { company_id: string; account_id: string; noche: string; intento: number };
 type Resultado = { terminado: boolean; hechos: number; total: number; estado?: "cuadra" | "no_cuadra" | "no_se_pudo"; texto?: string; recuentos?: Record<string, number> };
 
+/** Lo que tarde `p`, y como mucho hasta el límite de la vuelta: null si se acabó el tiempo. */
+async function conLimite<T>(p: Promise<T>, hasta: number): Promise<T | null> {
+  let reloj: ReturnType<typeof setTimeout> | undefined;
+  p.catch(() => {}); // si se deja a medias, su fallo ya no es de nadie
+  try { return await Promise.race([p, new Promise<null>((ok) => { reloj = setTimeout(() => ok(null), Math.max(0, hasta - Date.now())); })]); }
+  finally { clearTimeout(reloj); }
+}
+
 /** Una causa que se dice tal cual (sin datos de nadie). */
 class NoSePudo extends Error {}
 
 // deno-lint-ignore no-explicit-any
-async function cuadrarSociedad(srv: any, r: Reserva, origen: "noche" | "ahora"): Promise<Resultado> {
+async function cuadrarSociedad(srv: any, r: Reserva, origen: "noche" | "ahora", nueva = false): Promise<Resultado> {
   const t0 = Date.now();
   const hoy = new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" });
   const ejercicios = origen === "noche" || hoy.slice(5, 7) === "01" ? ejerciciosACuadrar(hoy) : [Number(hoy.slice(0, 4))];
@@ -45,11 +54,12 @@ async function cuadrarSociedad(srv: any, r: Reserva, origen: "noche" | "ahora"):
   let leidos: TrozoErp10[] = [];
   try {
     if (!(await cuentaPuedeSalir(srv, r.account_id))) throw new NoSePudo("La cuenta no sale a ERP10 (demo o pausada).");
-    const { data: ya, error: ey } = await srv.rpc("conta_erp10_cuadre_sociedad_meses", { p_company: r.company_id, p_origen: origen, p_noche: r.noche });
+    const { data: ya, error: ey } = await srv.rpc("conta_erp10_cuadre_sociedad_meses", { p_company: r.company_id, p_origen: origen, p_noche: r.noche, p_nueva: nueva });
     if (ey) throw new NoSePudo(`No se ha podido leer por dónde iba el cuadre: ${ey.message}`);
     leidos = ((ya ?? []) as TrozoErp10[]).filter((x) => trozos.some((t) => t.desde === x.desde && t.hasta === x.hasta));
     const faltan = trozos.filter((t) => !leidos.some((x) => x.desde === t.desde && x.hasta === t.hasta));
 
+    const alEmpezar = leidos.length;
     if (faltan.length) {
       const puerto = await clienteErp10(srv, r.account_id, r.company_id, { escribir: false });
       if (!puerto) throw new NoSePudo("No hay conexión con ERP10 para esta empresa.");
@@ -61,16 +71,24 @@ async function cuadrarSociedad(srv: any, r: Reserva, origen: "noche" | "ahora"):
         let filas: Record<string, unknown>[] | null = null;
         for (let i = 1; !filas; i++) {
           // Entero o nada: `estricto` comprueba el total que dice ERP10 y que no vuelva a la primera página.
-          try { filas = await puerto.cliente.todas<Record<string, unknown>>(ruta, undefined, true); }
+          try {
+            filas = await conLimite(puerto.cliente.todas<Record<string, unknown>>(ruta, undefined, true), t0 + LIMITE_MS);
+            if (!filas) {
+              // Si esta vuelta ha leído algún mes, la siguiente sigue; si no, ERP10 va demasiado lento y se dice.
+              if (leidos.length > alEmpezar) return { terminado: false, hechos: leidos.length, total: trozos.length };
+              throw new NoSePudo(`ERP10 tarda más de dos minutos en dar las facturas de ${t.desde.slice(0, 7)}.`);
+            }
+          }
           catch (e) {
             const st = (e as { status?: number }).status;
-            if (i >= INTENTOS_MES || st === 401 || st === 403 || Date.now() - t0 > TOPE_MS) throw e;
+            if (e instanceof NoSePudo || i >= INTENTOS_MES || st === 401 || st === 403 || Date.now() - t0 > TOPE_MS) throw e;
             await new Promise((ok) => setTimeout(ok, 1500 * i));
           }
         }
-        const { emitidas, sinSaber } = repartirFacturas(filas.map(facturaT));
-        // Si entra una factura mientras se leen las páginas, ERP10 las corre: una sale dos veces y otra no sale. El total cuadra igual.
-        const claves = [...emitidas, ...sinSaber].map(claveErp10);
+        // Si entra una factura mientras se leen las páginas, ERP10 las corre: una sale dos veces y otra no sale. El total cuadra igual. Se mira en
+        // todas, también las recibidas: la repetida puede ser una recibida y la que no sale, una emitida.
+        const todas = filas.map(facturaT), claves = todas.map((f) => claveErp10(deFacturaT(f)));
+        const { emitidas, sinSaber } = repartirFacturas(todas);
         if (new Set(claves).size !== claves.length) throw new NoSePudo(`ERP10 ha dado una factura dos veces al leer ${t.desde.slice(0, 7)} (estaban entrando): se vuelve a leer.`);
         const trozo: TrozoErp10 = { ...t, leidoEn, emitidas, sinSaber };
         const { error } = await srv.rpc("conta_erp10_cuadre_sociedad_mes_guardar", { p_company: r.company_id, p_origen: origen, p_noche: r.noche, p_trozo: trozo });
@@ -90,7 +108,7 @@ async function cuadrarSociedad(srv: any, r: Reserva, origen: "noche" | "ahora"):
       p_filas: c.diferencias,
     });
     if (eg) throw new NoSePudo(`No se ha podido guardar la pasada: ${eg.message}`);
-    return { terminado: true, hechos: trozos.length, total: trozos.length, estado: (g as { estado: "cuadra" | "no_cuadra" }).estado, texto: fraseSociedad(c.recuentos), recuentos: c.recuentos };
+    return { terminado: true, hechos: trozos.length, total: trozos.length, estado: (g as { estado: "cuadra" | "no_cuadra" }).estado, texto: fraseSociedad(c.recuentos, ejercicios), recuentos: c.recuentos };
   } catch (e) {
     const motivo = e instanceof NoSePudo ? e.message : "Error leyendo ERP10 o Sumied (mira el registro de la función).";
     if (!(e instanceof NoSePudo)) {
@@ -116,7 +134,7 @@ Deno.serve(async (req) => {
   if (!deCron) {
     const auth = req.headers.get("Authorization") ?? "";
     if (!auth.startsWith("Bearer ")) return json({ error: "no autorizado" }, 401);
-    let body: { company_id?: string } = {};
+    let body: { company_id?: string; nueva?: boolean } = {};
     try { body = await req.json(); } catch { /* sin cuerpo */ }
     const companyId = typeof body.company_id === "string" ? body.company_id : "";
     if (!/^[0-9a-f-]{36}$/i.test(companyId)) return json({ error: "falta company_id" }, 400);
@@ -130,7 +148,7 @@ Deno.serve(async (req) => {
     const { data: res, error: er } = await srv.rpc("conta_erp10_cuadre_reservar", { p_company: companyId });
     if (er) return json({ error: "no se ha podido reservar la pasada" }, 500);
     if (!res) return json({ error: "esta empresa se está cuadrando ahora mismo: vuelve a intentarlo en unos minutos" }, 409);
-    const out = await cuadrarSociedad(srv, res as Reserva, "ahora");
+    const out = await cuadrarSociedad(srv, res as Reserva, "ahora", body.nueva === true);
     console.log(`conta-erp10-cuadre-sociedad · ahora ${JSON.stringify({ terminado: out.terminado, hechos: out.hechos, total: out.total, estado: out.estado, ...out.recuentos })}`);
     return json(out);
   }

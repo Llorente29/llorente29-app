@@ -113,4 +113,17 @@ describe('CN5a · emitidas de una sociedad', () => {
     const c = cuadrarEmitidas([s(1), s(2, { emitidaEn: null, entroEn: null })], trozo([f(1, { total: 1 }), f(9)]))
     expect(fraseSociedad(c.recuentos)).toBe('No cuadra: 3 facturas (1 no está en ERP10, 1 está en ERP10 y no en Sumied, 1 no coincide). Iguales al céntimo: 0.')
   })
+  it('una factura que en ERP10 lleva una cuenta que no es de cliente: es la misma, y sale una vez', () => {
+    const c = cuadrarEmitidas([s(1), s(2, { ejercicio: null, serie: null, documento: null, entroEn: null })], trozo([], [f(1), f(2), f(9)]))
+    expect(c.diferencias.map((x) => [x.campo, x.factura])).toEqual([['sin_saber', '2026/1/9']])
+    suma(c.recuentos)
+  })
+  it('una recibida con el mismo número que una de Sumied no la tapa', () => {
+    const c = cuadrarEmitidas([s(1, { ejercicio: null, serie: null, documento: null, entroEn: null })], trozo([], [f(1, { total: 500 })]))
+    expect(c.diferencias.map((x) => x.campo).sort()).toEqual(['sin_saber', 'solo_sumied'])
+    suma(c.recuentos)
+  })
+  it('la frase dice qué años miró', () => {
+    expect(fraseSociedad({ 'emitida.iguales': 3 }, [2026, 2025])).toBe('Cuadra: 3 facturas emitidas de 2025 y 2026 iguales al céntimo en Sumied y en ERP10.')
+  })
 })

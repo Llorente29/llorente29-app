@@ -75,6 +75,16 @@ begin
   end loop;
   insert into public.customer_invoice (id, account_id, company_id, status, doc_type, origin, series_code, issue_date, party_id, base, tax, total)
   values ('c5a00000-0000-4000-8000-0000000000c6', a, emp, 'borrador', 'factura', 'automatica', 'CN5', '2026-12-04', 'c5a00000-0000-4000-8000-0000000000b1', 10, 2.1, 12.1);
+  -- 7 · Exenta: el libro va en el apunte de la venta, sin 477. 8 · Rectificativa de solo datos, sin asiento a propósito: no cuenta.
+  insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, entry_date, document_date, document_ref, concept, source_type, status, confidence, reason)
+  values ('c5a00000-0000-4000-8000-0000000000e7', a, emp, v_y, 1, '2026-12-04', '2026-12-04', 'CN5/7', 'CN5/7', 'customer_invoice', 'propuesto', 'seguro', 'Prueba CN5a');
+  insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit, concept, tax_rate_id, tax_base, vat_book) values
+    (a, emp, 'c5a00000-0000-4000-8000-0000000000e7', 1, v_430, 100, 0, 'CN5/7', null, null, null),
+    (a, emp, 'c5a00000-0000-4000-8000-0000000000e7', 2, v_705, 0, 100, 'CN5/7', (select t.id from public.tax_rate t where t.treatment = 'exempt' order by t.code limit 1), 100, 'issued');
+  insert into public.customer_invoice (id, account_id, company_id, status, doc_type, origin, series_code, fiscal_year, number, number_text, issue_date, party_id, base, tax, total, entry_id, corrects_id, correction_kind) values
+    ('c5a00000-0000-4000-8000-0000000000c7', a, emp, 'emitida', 'factura', 'automatica', 'CN5', 2026, 7, 'CN5/7', '2026-12-04', 'c5a00000-0000-4000-8000-0000000000b1', 100, 0, 100, 'c5a00000-0000-4000-8000-0000000000e7', null, null),
+    ('c5a00000-0000-4000-8000-0000000000c8', a, emp, 'emitida', 'rectificativa', 'automatica', 'CN5', 2026, 8, 'CN5/8', '2026-12-04', 'c5a00000-0000-4000-8000-0000000000b1', 0, 0, 0, null, 'c5a00000-0000-4000-8000-0000000000c1', 'datos');
+  update public.journal_entry set status = 'validado', number = 990007, validated_at = now(), hash = 'prueba-cn5a-7', chain_seq = 990007 where id = 'c5a00000-0000-4000-8000-0000000000e7';
   insert into public.conta_erp10_envio (account_id, company_id, entry_id, clase, estado, erp10_ejercicio, erp10_serie, erp10_documento)
   values (a, emp, 'c5a00000-0000-4000-8000-0000000000e1', 'emitida', 'en_erp10', '2026', '1', 901);
 
@@ -88,7 +98,7 @@ begin
   -- 2 · El lado de Sumied
   v := public.conta_erp10_cuadre_sociedad_emitidas(emp, '2026-12-04', '2026-12-04');
   create temp table cn5a_lado on commit drop as select e as x from jsonb_array_elements(v) e where e ->> 'factura' like 'CN5/%' or (e ->> 'documento') = '78';
-  if (select count(*) from cn5a_lado) <> 5 then raise exception 'PRUEBA CN5a · 2: cinco, y salen %: %', (select count(*) from cn5a_lado), (select jsonb_agg(c.x) from cn5a_lado c); end if;
+  if (select count(*) from cn5a_lado) <> 6 then raise exception 'PRUEBA CN5a · 2: seis, y salen %: %', (select count(*) from cn5a_lado), (select jsonb_agg(c.x) from cn5a_lado c); end if;
   select c.x into x from cn5a_lado c where c.x ->> 'factura' = 'CN5/1';
   if x ->> 'documento' <> '901' or x ->> 'ejercicio' <> '2026' or x ->> 'serie' <> '1' or x ->> 'total' <> '12100' or x ->> 'nif' <> 'CN5A00000' or x ->> 'origen' <> 'sumied'
      or x -> 'tramos' <> '[{"base": 10000, "tipo": 21.00, "cuota": 2100}]'::jsonb or x ->> 'entroEn' is null then raise exception 'PRUEBA CN5a · 2: la nacida en Sumied: %', x; end if;
@@ -100,6 +110,8 @@ begin
   if not coalesce((x ->> 'sinAsiento')::boolean, false) then raise exception 'PRUEBA CN5a · 2: la que no tiene su asiento validado: %', x; end if;
   select c.x into x from cn5a_lado c where c.x ->> 'documento' = '78';
   if not coalesce((x ->> 'fueraDelLibro')::boolean, false) then raise exception 'PRUEBA CN5a · 2: la que está fuera del libro: %', x; end if;
+  select c.x into x from cn5a_lado c where c.x ->> 'factura' = 'CN5/7';
+  if x -> 'tramos' <> '[{"base": 10000, "tipo": 0.00, "cuota": 0}]'::jsonb or x ->> 'total' <> '10000' then raise exception 'PRUEBA CN5a · 2: la exenta no lleva cuota: %', x; end if;
   raise notice 'PRUEBA CN5a · 2 OK';
 
   -- 3 · La pasada por meses
@@ -109,6 +121,11 @@ begin
   perform public.conta_erp10_cuadre_sociedad_mes_guardar(emp, 'noche', n, '{"desde": "2026-11-01", "otra_vez": true}');
   v := public.conta_erp10_cuadre_sociedad_meses(emp, 'noche', n);
   if v <> '[{"desde": "2026-11-01", "otra_vez": true}, {"desde": "2026-12-01"}]'::jsonb then raise exception 'PRUEBA CN5a · 3: dos meses, en orden y sin los de otra noche: %', v; end if;
+
+  -- «Cuadrar ahora» empieza de cero: lo leído antes de pulsar no vale.
+  perform public.conta_erp10_cuadre_sociedad_mes_guardar(emp, 'ahora', n, '{"desde": "2026-12-01"}');
+  if jsonb_array_length(public.conta_erp10_cuadre_sociedad_meses(emp, 'ahora', n)) <> 1 or public.conta_erp10_cuadre_sociedad_meses(emp, 'ahora', n, true) <> '[]'::jsonb
+     or jsonb_array_length(public.conta_erp10_cuadre_sociedad_meses(emp, 'noche', n)) <> 2 then raise exception 'PRUEBA CN5a · 3: una pasada nueva de «ahora» tira lo suyo, y nada de la noche.'; end if;
 
   -- 4 · El correo no sale con ella sin cuadrar, y en la última vuelta lo dice.
   v := public.conta_erp10_cuadre_avisar(n);

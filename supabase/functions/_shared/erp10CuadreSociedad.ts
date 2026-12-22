@@ -143,13 +143,14 @@ export function cuadrarEmitidas(deSumied: readonly EmitidaSumied[], trozos: read
   const sumied = deSumied.filter((s) => !s.fueraDelLibro)
   const conAsiento = new Set(deSumied.filter((s) => s.fueraDelLibro).map(claveErp10))
   const erp10 = trozos.flatMap((t) => t.emitidas)
+  // Con una cuenta que no dice si es emitida o recibida: si es la misma factura que una de Sumied, lo es (una factura, una diferencia).
   const sinSaber = trozos.flatMap((t) => t.sinSaber)
   const parejaDe = new Map<EmitidaSumied, EmitidaSociedad>()
   const usadas = new Set<EmitidaSociedad>()
   let renumeradas = 0
 
   const porClave = new Map<string, EmitidaSociedad>()
-  for (const r of erp10) { const k = claveErp10(r); if (k && !porClave.has(k)) porClave.set(k, r) }
+  for (const r of [...erp10, ...sinSaber]) { const k = claveErp10(r); if (k && !porClave.has(k)) porClave.set(k, r) }
   const unir = (s: EmitidaSumied, r: EmitidaSociedad) => { parejaDe.set(s, r); usadas.add(r) }
 
   // 1 · La misma clave y el mismo número.
@@ -172,6 +173,14 @@ export function cuadrarEmitidas(deSumied: readonly EmitidaSumied[], trozos: read
       unir(s, r)
       if (claveErp10(s)) renumeradas++
     }
+  }
+  // 2b · El mismo número, en las que no se sabe si son emitidas: solo con el mismo total (una recibida puede llevar el mismo número).
+  for (const s of sumied) {
+    if (parejaDe.has(s) || !facturaComparable(s.factura)) continue
+    const r = sinSaber.find((x) => !usadas.has(x) && x.total === s.total && facturaComparable(x.factura) === facturaComparable(s.factura))
+    if (!r) continue
+    unir(s, r)
+    if (claveErp10(s)) renumeradas++
   }
   // 3 · La misma clave, con otro número.
   for (const s of sumied) {
@@ -219,13 +228,14 @@ export function cuadrarEmitidas(deSumied: readonly EmitidaSumied[], trozos: read
     if (asentada) sinLibro++
     poner(asentada ? 'sin_libro' : 'solo_erp10', r, { valor_erp10: String(r.total), diferencia: -r.total })
   }
-  for (const r of sinSaber) poner('sin_saber', r, { valor_erp10: String(r.total) })
+  const dudosas = sinSaber.filter((r) => !usadas.has(r))
+  for (const r of dudosas) poner('sin_saber', r, { valor_erp10: String(r.total) })
 
   return {
     diferencias: difs.sort((a, b) => a.clave.localeCompare(b.clave)),
     recuentos: {
       'emitida.sumied': sumied.length, 'emitida.erp10': erp10.length + sinSaber.length, 'emitida.iguales': iguales, 'emitida.distintas': distintas,
-      'emitida.solo_sumied': soloSumied, 'emitida.solo_erp10': sobran.length - sinLibro, 'emitida.sin_libro': sinLibro, 'emitida.sin_saber': sinSaber.length, 'emitida.en_camino': enCamino,
+      'emitida.solo_sumied': soloSumied, 'emitida.solo_erp10': sobran.length - sinLibro, 'emitida.sin_libro': sinLibro, 'emitida.sin_saber': dudosas.length, 'emitida.en_camino': enCamino,
       'emitida.renumeradas': renumeradas, 'emitida.diferencias': difs.length, diferencias: difs.length,
     },
   }
@@ -243,12 +253,13 @@ function acabaDeSalir(s: EmitidaSumied, trozos: readonly TrozoErp10[]): boolean 
   return (!!s.emitidaEn && Date.parse(s.emitidaEn) > leido - EN_CAMINO_MS) || (!!s.entroEn && Date.parse(s.entroEn) >= leido)
 }
 
-/** La frase de una pasada (regla 8 y 9: las cifras suman). */
-export function fraseSociedad(r: Record<string, number>): string {
+/** La frase de una pasada (regla 8 y 9: las cifras suman). Dice qué años miró: «Cuadrar ahora» solo mira el que está en curso. */
+export function fraseSociedad(r: Record<string, number>, ejercicios: readonly number[] = []): string {
+  const anios = ejercicios.length ? ` de ${[...ejercicios].sort((a, b) => a - b).join(' y ')}` : ''
   const n = (k: string) => r[`emitida.${k}`] ?? 0
   const m = (x: number) => String(x).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
   const camino = n('en_camino') ? ` ${m(n('en_camino'))} recién ${n('en_camino') === 1 ? 'emitida' : 'emitidas'}, en camino.` : ''
-  if (!n('diferencias')) return `Cuadra: ${m(n('iguales'))} facturas emitidas iguales al céntimo en Sumied y en ERP10.${camino}`
+  if (!n('diferencias')) return `Cuadra: ${m(n('iguales'))} facturas emitidas${anios} iguales al céntimo en Sumied y en ERP10.${camino}`
   const partes = [
     n('solo_sumied') ? `${m(n('solo_sumied'))} ${n('solo_sumied') === 1 ? 'no está' : 'no están'} en ERP10` : '',
     n('solo_erp10') ? `${m(n('solo_erp10'))} ${n('solo_erp10') === 1 ? 'está' : 'están'} en ERP10 y no en Sumied` : '',
@@ -256,5 +267,5 @@ export function fraseSociedad(r: Record<string, number>): string {
     n('distintas') ? `${m(n('distintas'))} no ${n('distintas') === 1 ? 'coincide' : 'coinciden'}` : '',
     n('sin_saber') ? `${m(n('sin_saber'))} de ERP10 sin saber si ${n('sin_saber') === 1 ? 'es emitida o recibida' : 'son emitidas o recibidas'}` : '',
   ].filter(Boolean)
-  return `No cuadra: ${m(n('diferencias'))} ${n('diferencias') === 1 ? 'factura' : 'facturas'} (${partes.join(', ')}). Iguales al céntimo: ${m(n('iguales'))}.${camino}`
+  return `No cuadra: ${m(n('diferencias'))} ${n('diferencias') === 1 ? 'factura' : 'facturas'}${anios} (${partes.join(', ')}). Iguales al céntimo: ${m(n('iguales'))}.${camino}`
 }

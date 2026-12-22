@@ -1,6 +1,6 @@
 {
  "_que": "CN5a (2000) · añade columna, tabla, funciones y cron, y cambia con su respaldo el correo de la noche del cuadre. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-22T15:20Z",
- "tanda": {"supabase/migrations/20261222T2000_wncd1m_cn5a_cuadre_sociedad.sql": "40d0eed46a8f7981ba12add6f7ed6402"},
+ "tanda": {"supabase/migrations/20261222T2000_wncd1m_cn5a_cuadre_sociedad.sql": "610f3f27cbecd2ae85c325fa4db78aa6"},
  "contexto": {"tablas": ["public.conta_erp10_cuadre_diferencia"], "funciones": ["public.conta_erp10_cuadre_avisar(date,boolean)"], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
 }

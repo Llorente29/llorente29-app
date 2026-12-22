@@ -35,9 +35,9 @@ export async function leerCuadre(companyId: string): Promise<CuadreEmpresa> {
   return { ultima: r?.ultima ?? null, abiertas: r?.abiertas ?? [], resueltas: r?.resueltas ?? [] }
 }
 
-async function llamar<T>(funcion: string, companyId: string): Promise<T | null> {
+async function llamar<T>(funcion: string, companyId: string, mas: Record<string, unknown> = {}): Promise<T | null> {
   if (!supabase) throw new Error('Sin conexión con la base.')
-  const { data, error } = await supabase.functions.invoke(funcion, { body: { company_id: companyId } })
+  const { data, error } = await supabase.functions.invoke(funcion, { body: { company_id: companyId, ...mas } })
   if (!error) return data as T | null
   const ctx = (error as { context?: Response }).context
   const cuerpo = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as { error?: string } | null : null
@@ -50,9 +50,10 @@ async function llamar<T>(funcion: string, companyId: string): Promise<T | null> 
  */
 export async function cuadrarAhora(e: EmpresaDelCuadre, va: (hechos: number, total: number) => void = () => {}): Promise<string> {
   if (!e.sociedad) return String((await llamar<{ texto?: string }>('conta-erp10-cuadre', e.companyId))?.texto ?? 'Cuadrado.')
-  let antes = -1, sinAvanzar = 0
+  let antes = -1, sinAvanzar = 0, nueva = true
   for (;;) {
-    const r = await llamar<{ terminado?: boolean; hechos?: number; total?: number; estado?: string; texto?: string }>('conta-erp10-cuadre-sociedad', e.companyId)
+    const r = await llamar<{ terminado?: boolean; hechos?: number; total?: number; estado?: string; texto?: string }>('conta-erp10-cuadre-sociedad', e.companyId, { nueva })
+    nueva = false
     if (!r) throw new Error('No se ha podido cuadrar: la función no ha contestado.')
     if (r.terminado) {
       if (r.estado === 'no_se_pudo') throw new Error(r.texto ?? 'No se ha podido cuadrar.')
@@ -60,7 +61,7 @@ export async function cuadrarAhora(e: EmpresaDelCuadre, va: (hechos: number, tot
     }
     const hechos = r.hechos ?? 0
     sinAvanzar = hechos > antes ? 0 : sinAvanzar + 1
-    if (sinAvanzar >= 3) throw new Error(`ERP10 no contesta: se ha quedado en ${hechos} de ${r.total ?? 0} meses. Vuelve a pulsar y sigue desde ahí.`)
+    if (sinAvanzar >= 3) throw new Error(`ERP10 no contesta: se ha quedado en ${hechos} de ${r.total ?? 0} meses. Vuelve a intentarlo en un rato.`)
     antes = hechos
     va(hechos, r.total ?? 0)
   }
