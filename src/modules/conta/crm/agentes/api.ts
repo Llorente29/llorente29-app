@@ -14,7 +14,7 @@ export interface CarasAgentes { puede: boolean; caras: CaraPuesta[] }
 export const leerCaras = (cuenta: string) => rpc<CarasAgentes>('conta_crm_agente_caras', { p_cuenta: cuenta })
 export async function ponerCara(cuenta: string, agente: string, c: Omit<CaraPuesta, 'agente'>): Promise<void> {
   try { await rpc<null>('conta_crm_agente_cara_poner', { p_cuenta: cuenta, p_agente: agente, p_nombre: c.nombre, p_frase: c.frase, p_avatar: c.avatar, p_foto: c.foto }) }
-  catch (e) { throw new Error(e instanceof Error ? e.message.replace(/^conta_crm_agente_cara_poner: /, '') : 'No se ha podido guardar.') }
+  catch (e) { throw new Error(e instanceof Error ? e.message.replace(/^conta_crm_agente_cara_poner: /, '') : 'No se ha podido guardar.', { cause: e }) }
 }
 
 export async function leerPreguntas(cuenta: string): Promise<PreguntaGuardada[]> {
