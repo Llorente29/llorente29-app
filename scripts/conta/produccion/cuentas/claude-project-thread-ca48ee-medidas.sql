@@ -1,18 +1,28 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-ca48ee-medidas.sql
 --
--- PRUEBA DE DÍA DEL ALTA EN BLOQUE · LO MEDIDO (1600). SOLO LEE. Solo números: el registro los enseña por su posición.
---   1 parada (0/1) · 2 motivo (0 ninguno, 1 sin vara, 2 lento, 3 conexiones, 4 cierres, 5 ERP10 o la base)
---   y, por cada medida, seis: hora de Madrid (HHMM), media de los usuarios en microsegundos (-1 sin dato), conexiones, esperando, procesados, fallos.
+-- PRUEBA DE DÍA DEL ALTA EN BLOQUE · POR QUÉ SE PARÓ (1600). SOLO LEE. Solo números: el registro los enseña por su posición, en este orden.
+--   Lo que tocó la prueba (22/12, de 13:59 a 14:30). Quieta desde que se paró a las 14:09: el alta no corre hasta las 00:00.
+with t as (
+  select i.*, b.estado lote_estado from public.conta_alta_bloque_item i join public.conta_alta_bloque b on b.id = i.lote_id
+   where i.creado_en < timestamptz '2026-12-22 13:00:00+01' and i.actualizado_en between timestamptz '2026-12-22 13:59:00+01' and timestamptz '2026-12-22 14:30:00+01'),
+causas as (select * from unnest(array['erp10_tarde', 'erp10_5xx', 'erp10_claves', 'base_caida', 'cortada', 'erp10_repetidas', 'erp10_no_existe', 'cambio_desde_ok', 'ya_en_sumied', 'nif_en_cuenta']) with ordinality x(causa, n)),
+estados as (select * from unnest(array['pendiente', 'en_curso', 'en_prueba', 'saltado', 'fallo']) with ordinality x(estado, n))
 select clave, valor from (
-  -- quieta: una sola fila, que solo cambia si la prueba se para
-  select 0 n, 1 o, 'prueba · parada' clave, (parada_en is not null)::int::text valor from public.conta_alta_bloque_prueba_dia
+  select 100 + e.n * 20 + c.n o, e.estado || ' · ' || c.causa clave, (select count(*) from t where t.estado = e.estado and t.causa = c.causa)::text valor from estados e cross join causas c
   union all
-  -- quieta: una sola fila, que solo cambia si la prueba se para
-  select 0, 2, 'prueba · motivo', (case when parada_motivo is null then 0 when parada_motivo like 'sin medida%' then 1 when parada_motivo like 'Sumied%' then 2
-           when parada_motivo like 'demasiadas%' then 3 when parada_motivo like 'consultas%' then 4 else 5 end)::text from public.conta_alta_bloque_prueba_dia
+  select 300 + e.n, 'total ' || e.estado, (select count(*) from t where t.estado = e.estado)::text from estados e
   union all
-  select m.n, x.o, 'medida ' || lpad(m.n::text, 2, '0') || ' · ' || x.que, x.v
-    from (select row_number() over (order by en)::int n, * from public.conta_alta_bloque_prueba_medida where en < timestamptz '2026-12-22 15:40:00+01') m
-    cross join lateral (values (1, 'hora', to_char(m.en at time zone 'Europe/Madrid', 'HH24MI')), (2, 'usuarios', coalesce(round(m.media_ms * 1000)::bigint, -1)::text),
-      (3, 'conexiones', m.conexiones::text), (4, 'esperando', m.esperando_cierre::text), (5, 'procesados', m.procesados::text), (6, 'fallos', m.fallos_erp10_o_base::text)) x(o, que, v)
-) t order by n, o;
+  select 310, 'otra causa', (select count(*) from t where t.causa is not null and not exists (select 1 from causas c where c.causa = t.causa))::text
+  union all
+  -- quieta: un lote solo cambia de estado de noche, o a mano
+  select 320, 'lotes frenados', (select count(*) from public.conta_alta_bloque where estado = 'frenado')::text
+  union all
+  -- quieta: un lote solo cambia de estado de noche, o a mano
+  select 321, 'lotes en marcha', (select count(*) from public.conta_alta_bloque where estado in ('esperando', 'en_marcha'))::text
+  union all
+  select 330 + x.n, 'con causa ' || x.n || ' · ' || x.que, x.v from (
+    select row_number() over (order by f.codigo, w.que) n, w.que, w.v from (select * from t where causa is not null and causa <> 'cambio_desde_ok' order by codigo limit 6) f
+     cross join lateral (values ('a código', f.codigo), ('b movimientos', f.movimientos::text), ('c alta hecha', coalesce((f.pasos #>> '{alta,ok}')::boolean, false)::int::text),
+       ('d recibidas hechas', coalesce((f.pasos #>> '{recibidas,ok}')::boolean, false)::int::text), ('e ingresos hechos', coalesce((f.pasos #>> '{ingresos,ok}')::boolean, false)::int::text),
+       ('f intentos', f.intentos::text)) w(que, v)) x
+) q order by o;
