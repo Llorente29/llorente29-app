@@ -24,6 +24,8 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 /** Por pasada: ERP10 tarda unos segundos por factura y la función tiene su tope. */
 const POR_PASADA = 20;
+/** ESP2 · Y como mucho estos PDF: la función tiene 2 s de CPU y comprimir cada uno (3,8 MB en QBO) se la va comiendo. */
+const PDF_POR_PASADA = 5;
 /** Si se acerca el tope de la función, lo que quede lo coge la pasada siguiente (al minuto). */
 const TOPE_MS = 110_000;
 const QUIEN = "Salida sola a ERP10";
@@ -53,7 +55,7 @@ Deno.serve(async (req) => {
         // A28 · Una recibida con retención sale sola solo si ya se probó una (con el botón) y se igualó en el paso 3.
         return { base: (mes) => leerLaBase(srv, companyId, mes), puerto: puertos, probada: (sub) => subclaseProbada(srv, { accountId, companyId }, sub) };
       },
-    }, { limite: POR_PASADA, tope: () => Date.now() - t0 > TOPE_MS, aviso: () => console.error("conta-erp10-cola · una empresa no ha podido salir (apuntado en sus envíos)") });
+    }, { limite: POR_PASADA, pdfs: PDF_POR_PASADA, tope: () => Date.now() - t0 > TOPE_MS, aviso: () => console.error("conta-erp10-cola · una empresa no ha podido salir (apuntado en sus envíos)") });
     console.log(`conta-erp10-cola · ${JSON.stringify(r)}`);
     return json(r);
   } catch (e) {

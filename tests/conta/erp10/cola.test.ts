@@ -57,7 +57,7 @@ function base(fuera: ReadonlySet<string>, conRetencion = false): BaseCruda {
  * La base de mentira: lo validado (en el orden en que se validó), el interruptor, la prueba, los envíos
  * (con las reglas de conta_erp10_envio_tomar) y lo apuntado; y la cola, con las reglas de conta_erp10_cola.
  */
-function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada } = {}) {
+function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada; pdfs?: number } = {}) {
   const empresa: EmpresaSimulada = { cif: 'B00000000', apuntes: [], subcuentas: ['40000001', '62900001', '47200000', '47510001'], fallaFactura: 'X10F-5' }
   const sim = erp10Simulado({ empresas: { 101: empresa } })
   const sinToken: AlmacenToken = { leer: async () => null, guardar: async () => {}, caida: async () => {} }
@@ -104,8 +104,12 @@ function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada }
     }).slice(0, limite)
   }
   const pasada = () => pasadaDeLaCola({ pendientes, empresa: async () => ({
-    base: async () => base(apuntadas, !!o.retencion), puerto: () => puerto('sola'), ...(o.retencion ? { probada: async () => o.retencion! } : {}),
-  }) })
+    base: async () => {
+      const b = base(apuntadas, !!o.retencion)
+      if (o.pdfs != null) for (const x of (b.recibidas as unknown as { recibidas: Record<string, unknown>[] }).recibidas) Object.assign(x, { tienePdf: true, pdf: { ruta: `inventado/${String(x.entryId)}.pdf`, tipo: 'application/pdf', nombre: 'inventado.pdf' } })
+      return b
+    }, puerto: () => puerto('sola'), ...(o.retencion ? { probada: async () => o.retencion! } : {}),
+  }) }, { pdfs: o.pdfs })
   return { empresa, sim, envios, apuntadas, lotes, estado, puerto, pasada, pasan: (min: number) => { reloj += min } }
 }
 
@@ -162,6 +166,18 @@ describe('X10f · la cola: lo validado sale solo', () => {
     expect(await m.pasada()).toMatchObject({ cogidos: 0 })
     m.estado.encendida = true
     expect(await m.pasada()).toMatchObject({ cogidos: 5, en_erp10: 3 })
+  })
+})
+
+describe('ESP2 · una pasada sube como mucho tantos PDF (la CPU de la función)', () => {
+  it('con tope de 2 PDF: salen 2, apuntadas; la siguiente pasada saca lo que queda y nada sale dos veces', async () => {
+    const m = mundo({ pdfs: 2 })
+    expect(await m.pasada()).toMatchObject({ en_erp10: 2, para_la_siguiente: 2 })
+    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).toEqual(['X10F-3', 'X10F-1'])
+    expect(m.lotes.flat().map((x) => x.entry_id)).toEqual([id(3), id(1)])
+    m.pasan(1)
+    await m.pasada()
+    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).toEqual(['X10F-3', 'X10F-1', 'X10F-2'])
   })
 })
 
