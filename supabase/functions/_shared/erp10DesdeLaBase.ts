@@ -27,6 +27,8 @@ export type BaseCruda = {
   dias: Record<string, unknown>
   /** R16 · conta_erp10_dias_tpv_libro: el libro de IVA de cada día (para saber si va repartido) y las 430 de sus clientes. */
   libroDias?: Record<string, unknown>
+  /** ESP7 · conta_erp10_salida_empresa.abonos_solos: los abonos de proveedor suben por la conexión. */
+  abonosSolos?: boolean
   carpeta: string
 }
 
@@ -91,7 +93,7 @@ export async function loQueSaleDesdeLaBase(b: BaseCruda, pedidas: readonly strin
     if (vistas.has(id)) continue
     vistas.add(id)
     const r = rec.get(id)
-    if (r?.api) { salen.push({ clase: 'recibida', entryId: id, numero: r.api.numero, api: r.api, huella: await huellaFila(r.fila), pdf: r.pdf ?? null }); continue }
+    if (r?.api) { salen.push({ clase: 'recibida', entryId: id, numero: r.api.numero, api: b.abonosSolos && r.api.total < 0 ? { ...r.api, abonoPorApi: true } : r.api, huella: await huellaFila(r.fila), pdf: r.pdf ?? null }); continue }
     const e = emi.get(id)
     // ESP5 · Una rectificativa, después de la factura que corrige: si esa aún no está en ERP10, espera (no se deja parada).
     if (e?.api?.rectifica?.espera) { noSalen.push({ entryId: id, porque: `Espera a que entre en ERP10 la ${e.api.rectifica.numero}, que es la que corrige.` }); continue }

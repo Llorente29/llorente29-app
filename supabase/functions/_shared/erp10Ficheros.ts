@@ -315,6 +315,8 @@ export function tiposRetencionDelXml(xml = XML_RECIBIDAS): string[] {
 export type RecibidaParaApi = Omit<RecibidaLeida, 'tienePdf' | 'gastos' | 'retencion'> & {
   gastos: { cuenta: string; importe: number }[]
   retencion: RecibidaLeida['retencion']
+  /** ESP7 · En esta empresa los abonos de proveedor suben por la conexión (conta_erp10_salida_empresa.abonos_solos). Sin esto, con el Excel. */
+  abonoPorApi?: boolean
 }
 export function recibidaParaApi(x: RecibidaLeida, erp: ReadonlyMap<string, string>): RecibidaParaApi {
   const a = (k: string) => erp.get(k) ?? k

@@ -43,7 +43,7 @@ export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: 
   // tienen los autónomos de ERP10 con recargo: la marca de la recibida no se deduce en el 303, y el 130 cuenta lo que ERP10 lleva al gasto).
   recargo: { soporte: 'hecho', cubre: null },
   caja: { soporte: 'no', cubre: 'Criterio de caja (fase C)' },
-  prorrata: { soporte: 'no', cubre: 'Prorrata (fase C)' },
+  prorrata: { soporte: 'hecho', cubre: null },   // PRO1: general o especial en el 303 y el 390, con su regularización en el 4T
   trabajadores: { soporte: 'hecho', cubre: null },   // TRA1a/b: personal, ficha por trabajador, 111 y 190
   existencias: { soporte: 'hecho', cubre: null },   // ENT1/EXI1: existencias en el 130
   alquiler_paga: { soporte: 'hecho', cubre: null },   // RET2a/b: 115 desde los libros

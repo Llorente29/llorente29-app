@@ -1,0 +1,3 @@
+# TLA1 · la vuelta atrás: fuera los crons, las funciones y las tablas de la traída sola de los autónomos. Lo ya traído se queda.
+cuenta: scripts/conta/produccion/cuentas/tla1-traida-libros.sql
+supabase/vuelta-atras/20261223T0010_a0ulh1_tla1_traida_libros.down.sql

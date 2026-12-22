@@ -53,6 +53,8 @@ export interface RecibidaCorta {
   /** REQ3 · Lo que ERP10 lleva al gasto (ImporteGasto1..5), solo si no es la base: el 130 cuenta eso, como ERP10 (p. ej. base + I.V.A. +
    *  recargo de una compra en recargo). null o ausente = la base. */
   gasto?: number | null
+  /** PRO1 · La marca ProrrataIva de ERP10: con prorrata especial, deduce el % del año (303). */
+  prorrata?: boolean
 }
 
 export interface OtroCorto {
@@ -202,6 +204,7 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
       tipo_factura: ent(f.TipoFactura),
       recargo_eq: f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1',
       gasto: gastoErp10(tramos, fueraDelGasto !== 0 ? grupos : todos),
+      prorrata: f.ProrrataIva === true || f.ProrrataIva === 1 || f.ProrrataIva === '1',
     },
     aviso: null,
   }

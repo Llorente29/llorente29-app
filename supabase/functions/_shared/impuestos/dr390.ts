@@ -12,7 +12,7 @@
 // 06, 07 y 08), siempre todas y en ese orden, como las saca el programa de la
 // AEAT. Cada casilla del diseño lleva el valor que Sumied calculó (conta_impuesto_390_casillas);
 // las que Sumied no calcula van a cero («Nota 2: estas casillas deben estar rellenas a 0»)
-// y los textos a blancos. Lo que Sumied no sabe declarar (régimen simplificado, prorrata,
+// y los textos a blancos. Lo que Sumied no sabe declarar (régimen simplificado,
 // deducciones diferenciadas, régimen del grupo) lo para el cálculo antes de llegar aquí.
 //
 // Importes: 15 enteros y 2 decimales (17 posiciones), sin coma, ceros a la izquierda;
@@ -43,6 +43,8 @@ export interface Datos390 {
   actividades: Actividad390[]
   /** «D · Declaración anual de operaciones con terceras personas» (347). */
   presenta347: boolean
+  /** PRO1 · El apartado 12, «Prorratas»: la actividad principal (conta_prorrata_de); sin prorrata, nada. */
+  prorrata?: { tipo: 'G' | 'E'; definitiva: number; operaciones: number; conDerecho: number; cnae: string } | null
   /** Casillas con valor ('01', '86', '639'…). Las que falten van a cero. */
   casillas: Record<string, number>
   /** Del programa que genera el fichero (Nota 1 de la cabecera). */
@@ -170,16 +172,38 @@ function rellenoP01(d: Datos390): Relleno {
   }
 }
 
+/**
+ * PRO1 · El apartado 12, «Prorratas»: [114] a [118] salen cinco veces (una por actividad), así que van por su descripción. Sumied lleva una
+ * prorrata por empresa: la primera línea, con la actividad principal. [115] operaciones, [116] con derecho, [117] G o E, [118] el % definitivo.
+ */
+function rellenoProrrata(d: Datos390): Relleno {
+  const p = d.prorrata
+  if (!p) return () => undefined
+  const a = d.actividades[0]
+  return (c) => {
+    const lon = c.lon as number
+    switch (c.descripcion.match(/^12\. Prorratas - 1 - (.+)$/)?.[1]) {
+      case 'Actividad desarrollada': return alfanumerico(a?.descripcion ?? '', lon)
+      case 'Código CNAE [114]': return alfanumerico(p.cnae, lon)
+      case 'Importe de operaciones [115]': return importe(p.operaciones, lon, false)
+      case 'Importe de operaciones con derecho a deducción [116]': return importe(p.conDerecho, lon, false)
+      case 'Tipo de prorrata [117]': return p.tipo
+      case '% de prorrata [118]': return String(Math.round(p.definitiva * 100)).padStart(lon, '0')
+      default: return undefined
+    }
+  }
+}
+
 /** El fichero entero, listo para presentar. Lanza FicheroNoVale si algo no cabe o no casa. */
 export function generar390(d: Datos390): string {
   const fallosEntrada = validarEntrada(d)
   if (fallosEntrada.length) throw new FicheroNoVale(fallosEntrada)
   const eeee = String(d.ejercicio)
   const casillas = casillasDerivadas(d.casillas)
-  const sinRelleno: Relleno = () => undefined
+  const resto = rellenoProrrata(d)
 
   let cuerpo = ''
-  for (const p of PAGINAS) cuerpo += pagina(p, d, p === 'DP39001' ? rellenoP01(d) : sinRelleno, casillas)
+  for (const p of PAGINAS) cuerpo += pagina(p, d, p === 'DP39001' ? rellenoP01(d) : resto, casillas)
 
   let cab = ''
   for (const c of H.DP39000.campos as readonly CampoDr[]) {
