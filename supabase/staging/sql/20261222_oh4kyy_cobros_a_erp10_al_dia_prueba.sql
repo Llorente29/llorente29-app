@@ -15,6 +15,7 @@
 --   5. Los dos «Preparar» a mano, con el resto: siguen haciendo lo suyo, y lo preparado a mano espera al mes. Al apagar, vuelve el freno.
 --   6. El interruptor (administrador, con la salida encendida) y la pasada de todas: un fallo avisa y no para.
 --   7. La vuelta atrás: las cinco funciones como estaban, y fuera lo nuevo.
+-- sin usuario: lo nuevo lo llama el cron, sin sesión de pantalla; quién puede y quién no se mira con has_function_privilege y con otra persona (1 y 6).
 
 \set ON_ERROR_STOP 1
 begin;

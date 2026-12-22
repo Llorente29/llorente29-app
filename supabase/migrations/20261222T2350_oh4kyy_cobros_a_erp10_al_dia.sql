@@ -475,6 +475,7 @@ begin
       v_mal := v_msg;
     else
       v_mal := case when v_g.entro is null then 'No encuentro el movimiento del banco de este cobro'
+                    when v_g.sabido = v_g.entro then 'Parte de este movimiento ya tiene un asiento que no encaja con lo que se sabe ahora: hay que mirarlo'
                     else format('Entraron %s € y se sabe de quién son %s: espera a que esté entero', translate(to_char(v_g.entro, 'FM999G999G990D00'), ',.', '.,'),
                                 translate(to_char(v_g.sabido, 'FM999G999G990D00'), ',.', '.,')) end;
     end if;
