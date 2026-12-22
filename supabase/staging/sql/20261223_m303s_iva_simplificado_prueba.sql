@@ -27,6 +27,19 @@ do $$ begin
   end if;
 end $$;
 set local statement_timeout = '120s';
+-- Staging no tiene hoy la función de los valores del despacho (E5b2, en producción desde el 08/12): solo si falta, y solo en esta transacción,
+-- una con la misma forma y los valores de la empresa.
+do $$ begin
+  if to_regprocedure('public.conta_parametros_efectivos(uuid)') is null then
+    execute $f$create function public.conta_parametros_efectivos(p_company uuid)
+      returns table (despacho boolean, vat_cash_basis boolean, vat_cash_basis_origen text, sii boolean, sii_origen text, vat_prorata boolean, vat_prorata_pct numeric, vat_prorata_origen text,
+                     despacho_vat_cash_basis boolean, despacho_sii boolean, despacho_vat_prorata boolean, despacho_vat_prorata_pct numeric)
+      language sql stable set search_path = public as $q$
+        select false, coalesce(tp.vat_cash_basis, false), 'empresa', coalesce(tp.sii, false), 'empresa', coalesce(tp.vat_prorata, false), tp.vat_prorata_pct, 'empresa',
+               null::boolean, null::boolean, null::boolean, null::numeric
+          from public.company c left join public.company_tax_profile tp on tp.company_id = c.id where c.id = p_company $q$ $f$;
+  end if;
+end $$;
 
 create function pg_temp.espera(p_que text, p_hay text, p_esperado text) returns void language plpgsql as $$
 begin
