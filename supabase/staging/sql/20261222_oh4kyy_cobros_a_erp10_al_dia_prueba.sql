@@ -35,11 +35,11 @@ create table if not exists public.conta_gc_devolucion (
   company_id uuid not null references public.company(id) on delete cascade, account_id uuid not null references public.accounts(id) on delete cascade,
   gc_id text not null, fecha date not null, payout_gc_id text, origen text not null, creado_en timestamptz not null default now(), primary key (company_id, gc_id));
 \i supabase/migrations/20261209T1700_a20q_cobro_cliente_de_la_factura.sql
+\i supabase/migrations/20261222T2350_oh4kyy_cobros_a_erp10_al_dia.sql
+\i supabase/migrations/20261222T2350_oh4kyy_cobros_a_erp10_al_dia.sql
+-- Como estaban las cinco: su respaldo (en staging la sesión ya trae la migración puesta, así que no se puede medir «antes» aquí).
 create temp table _esp7_antes on commit drop as
-  select p.oid::regprocedure::text as f, md5(p.prosrc) as m from pg_proc p where p.pronamespace = 'public'::regnamespace
-     and p.proname in ('_conta_erp10_factura_frenada', '_conta_x36_cuenta_cliente', 'conta_x36_cobros_preparar', 'conta_gc_asientos_preparar', 'conta_erp10_facturas_al_emitir_poner');
-\i supabase/migrations/20261222T2350_oh4kyy_cobros_a_erp10_al_dia.sql
-\i supabase/migrations/20261222T2350_oh4kyy_cobros_a_erp10_al_dia.sql
+  select r.firma as f, r.huella as m from public.funcion_respaldo r where r.migracion = '20261222T2350_oh4kyy_cobros_a_erp10_al_dia';
 select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
 
 do $$
@@ -685,7 +685,7 @@ end $$;
 -- 7 · La vuelta atrás ----------------------------------------------------------------------------------------------------------
 \i supabase/vuelta-atras/20261222T2350_oh4kyy_cobros_a_erp10_al_dia.down.sql
 do $$ begin
-  if exists (select 1 from _esp7_antes a where md5((select prosrc from pg_proc where oid = a.f::regprocedure)) <> a.m) or (select count(*) from _esp7_antes) <> 5 then
+  if exists (select 1 from _esp7_antes a where md5(pg_get_functiondef(a.f::regprocedure)) <> a.m) or (select count(*) from _esp7_antes) <> 5 then
     raise exception 'PRUEBA ESP7 · 7: las cinco funciones no han vuelto a como estaban.'; end if;
   if exists (select 1 from information_schema.columns where table_schema = 'public' and column_name in ('cobros_al_dia', 'al_dia') and table_name in ('conta_erp10_salida_empresa', 'conta_gc_asiento', 'conta_erp10_cobro_asiento'))
      or to_regprocedure('public.conta_erp10_cobros_al_dia(uuid,numeric)') is not null then raise exception 'PRUEBA ESP7 · 7: queda algo de lo nuevo.'; end if;
