@@ -1,8 +1,8 @@
 {
- "_que": "TE3d · dos columnas, un índice y cuatro funciones nuevas; cambio en caliente de trece funciones de enlaces de pago y trabajos extra (misma firma). Con 0 trabajos por enlace y 0 notas extra no cambia nada. Nada en el camino del pedido.",
+ "_que": "TE3d · dos columnas, un índice y cuatro funciones nuevas; cambio en caliente de dieciséis funciones de enlaces de pago y trabajos extra (misma firma). Con 0 trabajos por enlace y 0 notas extra no cambia nada. Nada en el camino del pedido.",
  "medido": "2026-12-22T18:30Z",
  "tanda": {
-  "supabase/migrations/20261222T1830_4m2e7m_te3d_enlace_extra.sql": "29b873eb7b35baa820d5d16adc4d6104"
+  "supabase/migrations/20261222T1830_4m2e7m_te3d_enlace_extra.sql": "24e75527c576c42de785d79ce654c2f3"
  },
  "contexto": {
   "tablas": [],

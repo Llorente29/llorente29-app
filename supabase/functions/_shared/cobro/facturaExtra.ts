@@ -4,6 +4,7 @@
 // pero leyendo conta_extra_nota (nunca conta_recibo). Mismo PDF «Sumied» (pdfDeFacturaDeRecibo, con el periodo «Trabajo extra · <concepto>»), mismo cerrojo
 // FACTURA_NOTA_REAL (solo en una cuenta de verdad y si Julio ha abierto la empresa) y mismo camino de envío (conta_envio_factura_extra_empezar).
 // Idempotente: lo ya hecho no se rehace.
+// TE3d · Solo las de domiciliación: el PDF dice «cargada en la cuenta»; las facturas de una nota pagada por enlace (tarjeta o Bizum) esperan a que el PDF sepa la forma de pago.
 
 import { pdfDeFacturaDeRecibo, TOPE_POR_PASADA, type Herramientas, type Rematadas } from "./facturaRecibo.ts";
 import { cuentaPuedeSalir } from "../puerta.ts";
@@ -35,7 +36,7 @@ export function reciboDeNotaExtra(nota: Fila): Fila {
 export async function rematarFacturasDeExtras(db: SupabaseClient, empresa: string, h: Herramientas): Promise<Rematadas> {
   const out: Rematadas = { pdfs: 0, enviadas: 0, sinEnviar: [], fallos: [] };
   const notas = await leer(db.from("conta_extra_nota").select("id, party_id, lineas, confirmado_el, cargo_el, mandato_gc_id, invoice_id, numero")
-    .eq("company_id", empresa).not("invoice_id", "is", null).order("updated_at", { ascending: false }).limit(200), "las notas extra facturadas");
+    .eq("company_id", empresa).eq("medio", "domiciliacion").not("invoice_id", "is", null).order("updated_at", { ascending: false }).limit(200), "las notas extra facturadas");
   if (!notas.length) return out;
   const facturas = await leer(db.from("customer_invoice").select("id, account_id, company_id, party_id, status, doc_type, number_text, issue_date, due_date, base, tax, withholding_amount, total, customer, email_to, pdf_path, sent_at")
     .in("id", notas.map((r) => String(r.invoice_id))), "sus facturas");

@@ -4,7 +4,7 @@ do $$ begin
   if exists (select 1 from public.conta_enlace_pago where extra_nota_id is not null)
      or exists (select 1 from public.conta_extra_nota where medio = 'enlace')
      or exists (select 1 from public.conta_cargo_extra where medio = 'enlace' and anulado_at is null) then
-    raise exception 'TE3d vuelta atrás: quedan trabajos extra por enlace de pago. Anúlalos o cóbralos antes.';
+    raise exception 'TE3d vuelta atrás: quedan trabajos extra por enlace de pago. Hay que sacarlos a mano antes (incluso anulados dejan su número y su rastro).';
   end if;
 end $$;
 select public._restaurar_funcion('public.conta_envio_factura_extra_empezar(uuid)', '20261222T1830_4m2e7m_te3d_enlace_extra');

@@ -101,6 +101,7 @@ declare
   v_705 uuid; v_lin jsonb := '[]'::jsonb; v_fact jsonb; v_x jsonb; v_cli text; v_nombre text; v_pago uuid; v_entry uuid; v_total numeric; v_wl uuid;
   v_hoy date := (now() at time zone 'Europe/Madrid')::date; v_con_ret boolean; en public.conta_enlace_pago; v_uid uuid; v_nom text; v_metodo text; v_as jsonb;
 begin
+  perform 1 from public.conta_enlace_pago where extra_nota_id = p_nota for update;
   select * into n from public.conta_extra_nota where id = p_nota for update;
   if n.invoice_id is not null then return jsonb_build_object('ya', true, 'factura', n.invoice_id); end if;
   if n.estado not in ('cobrada', 'facturada') then raise exception 'Esa nota no está cobrada por enlace: no hay factura.' using errcode = '23514'; end if;
@@ -228,6 +229,8 @@ begin
     begin
       if v_nota is null then v_nota := public.conta_extra_nota_preparar(x.cargo); end if;
     exception when others then
+      get stacked diagnostics v_msg = message_text;
+      raise warning 'TE3d · no se ha podido preparar la nota del cargo %: %', x.cargo, v_msg;
       v_nota := null; v_fallos := v_fallos + 1; continue;
     end;
     begin
@@ -554,7 +557,7 @@ begin
   if v_n = 0 then raise exception 'Ese trabajo ya lo ha decidido otra persona.' using errcode = '22023'; end if;
   return jsonb_build_object('trabajo_id', p_trabajo, 'aprobado', p_si, 'plazos', v_n, 'total_cent', v_tot,
     'frase', case when p_si and exists (select 1 from public.conta_cargo_extra where trabajo_id = p_trabajo and forma = 'aparte') then format('Aprobado: %s para cobrar aparte, con su propia nota.', public._conta_gestoria_euros(v_tot / 100.0))
-                  when p_si then format('Aprobado: %s en %s. Entra en las notas de sus meses.', public._conta_gestoria_euros(v_tot / 100.0), case when v_n = 1 then '1 plazo' else v_n || ' plazos' end)
+                  when p_si then format('Aprobado: %s en %s. Entra en las notas de sus meses (o, por enlace, en su mes con su enlace).', public._conta_gestoria_euros(v_tot / 100.0), case when v_n = 1 then '1 plazo' else v_n || ' plazos' end)
                   else format('Rechazado: %s no se cobrará.', public._conta_gestoria_euros(v_tot / 100.0)) end);
 end $$;
 
@@ -803,8 +806,8 @@ declare n public.conta_extra_nota; v_antes jsonb; v_e jsonb;
 begin
   select * into n from public.conta_extra_nota where invoice_id = p_invoice and numero is not null limit 1;
   if n.id is null then raise exception 'Esa factura no es de una nota de trabajo extra.' using errcode = 'P0002'; end if;
-  if coalesce(n.enviado_por, n.emitida_por) is null then raise exception 'No se sabe quién mandó el cargo de la nota %: la factura se envía en su nombre.', n.numero using errcode = '23514'; end if;
-  v_antes := public._conta_cobro_como(coalesce(n.enviado_por, n.emitida_por), n.account_id);
+  if coalesce(n.enviado_por, case when n.medio = 'enlace' then n.emitida_por end) is null then raise exception 'No se sabe quién mandó el cargo de la nota %: la factura se envía en su nombre.', n.numero using errcode = '23514'; end if;
+  v_antes := public._conta_cobro_como(coalesce(n.enviado_por, case when n.medio = 'enlace' then n.emitida_por end), n.account_id);
   begin
     v_e := public.conta_envio_factura_empezar(p_invoice, false, 'Sumied (al cobrarse la ' || n.numero || ')');
   exception when others then
