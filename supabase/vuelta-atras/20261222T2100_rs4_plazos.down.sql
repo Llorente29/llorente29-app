@@ -7,7 +7,7 @@ do $$ begin
   end if;
 end $$;
 select public._restaurar_funcion('public._conta_portal_devueltos(uuid,uuid)', '20261222T2100_rs4_plazos');
-select public._restaurar_funcion('public.conta_portal_avisos_pendientes(integer)', '20261222T2100_rs4_plazos');
+select public._restaurar_funcion('public.conta_portal_avisos_pendientes(int)', '20261222T2100_rs4_plazos');
 select public._restaurar_funcion('public._conta_recobro_auto_motivo(uuid)', '20261222T2100_rs4_plazos');
 select public._restaurar_funcion('public._conta_recibo_devuelto_opciones(uuid)', '20261222T2100_rs4_plazos');
 drop trigger if exists conta_enlace_pago_plazos on public.conta_enlace_pago;
