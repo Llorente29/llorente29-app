@@ -3,6 +3,8 @@
 // CN4 · Lo puro de la pantalla del cuadre con ERP10: cómo se dicen en palabras el estado, el libro, el campo y los valores,
 // y cómo se ordena y se agrupa lo que devuelve conta_erp10_cuadre_ver. Regla 7: aquí nada se oculta, solo se ordena.
 
+import { fraseSociedad } from '../../../../supabase/functions/_shared/erp10CuadreSociedad'
+
 export type EstadoCuadre = 'cuadra' | 'no_cuadra' | 'no_se_pudo'
 
 export interface PasadaCuadre {
@@ -37,6 +39,8 @@ export interface DiferenciaVista {
   vista_desde: string
   vista_ultima: string
   resuelta_en: string | null
+  /** CN5a · En una sociedad, el n.º de la factura (una fila por factura). */
+  factura?: string | null
 }
 
 export interface CuadreEmpresa {
@@ -70,6 +74,7 @@ const CAMPOS: Record<string, string> = {
   solo_sumied: 'Está en Sumied y no en ERP10', solo_erp10: 'Está en ERP10 y no en Sumied', sin_numero: 'Sin número de ERP10',
   sin_clave_erp10: 'Sin clave de ERP10', base_total: 'Base total', cuota_total: 'Cuota total', tipo_factura: 'Tipo de factura', clave340: 'Clave 340',
   fecha: 'Fecha', nif: 'NIF', factura: 'N.º de factura', grupo: 'Grupo', grupos: 'Grupos', suplido: 'Suplido', importe_grupos: 'Importe de los grupos',
+  sin_asiento: 'Emitida sin su asiento validado', distinta: 'No coincide', sin_libro: 'Su asiento está en Sumied, pero no está en el libro de emitidas', sin_saber: 'En ERP10, sin saber si es emitida o recibida',
   'retencion.base': 'Retención: base', 'retencion.cuota': 'Retención: cuota', 'retencion.pct': 'Retención: %',
 }
 export function nombreDeCampo(c: string): string {
@@ -84,6 +89,8 @@ export function nombreDeCampo(c: string): string {
 export function esImporte(campo: string, nivel: number): boolean {
   if (/(^|\.)pct$/.test(campo)) return false
   if (nivel === 2) return true
+  // En lo que está a un solo lado, el valor es el total del documento.
+  if (['solo_sumied', 'solo_erp10', 'sin_numero', 'sin_asiento', 'sin_libro', 'sin_saber'].includes(campo)) return true
   return /(^|\.)(base|cuota|recargo|total|importe|suplido|importe_grupos)$|_total$/.test(campo) || campo === 'total'
 }
 
@@ -116,10 +123,22 @@ export function documentosMirados(r: Record<string, number>): { sumied: number; 
   return { sumied: lado('sumied'), erp10: lado('erp10') }
 }
 
+/** CN5a · ¿Es la pasada de una sociedad? Su cuadre cuenta facturas (iguales, distintas y a un solo lado), no campos. */
+export const esDeSociedad = (p: Pick<PasadaCuadre, 'recuentos'> | null): boolean => p?.recuentos?.['emitida.iguales'] !== undefined
+
+/** Dónde se arregla una diferencia. En una sociedad depende de qué le pasa a la factura; en estimación, de dónde nació. */
+export function dondeSeCorrige(d: Pick<DiferenciaVista, 'campo' | 'origen' | 'factura'>): string {
+  if (d.campo === 'solo_sumied' && d.factura) return 'En «Salida a ERP10»: mandarla, o meterla a mano en ERP10'
+  if ((d.campo === 'solo_erp10' || d.campo === 'sin_libro') && d.factura) return 'Trayéndola de ERP10'
+  if (d.campo === 'sin_asiento') return 'Validando su asiento en Sumied'
+  return d.origen === 'erp10' ? 'En ERP10' : d.origen === 'sumied' ? 'En Sumied' : 'según el caso'
+}
+
 /** La frase de una fila de la vista del despacho. */
 export function fraseDeLaPasada(p: PasadaCuadre | null): string {
   if (!p) return 'Todavía no se ha cuadrado: la primera pasada es esta noche.'
   if (p.estado === 'no_se_pudo') return `No se pudo cuadrar: ${p.motivo ?? 'sin motivo'}`
+  if (esDeSociedad(p)) return fraseSociedad(p.recuentos)
   const d = documentosMirados(p.recuentos)
   if (p.estado === 'cuadra') return `0 diferencias en ${d.sumied} documentos de Sumied y ${d.erp10} de ERP10.`
   return `${p.diferencias} ${p.diferencias === 1 ? 'diferencia' : 'diferencias'} (${d.sumied} documentos de Sumied frente a ${d.erp10} de ERP10).`

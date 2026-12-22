@@ -1,0 +1,3 @@
+# CN5a · El cuadre de cada noche, también para las facturas emitidas de una sociedad: desde la rama, en ROLLBACK, con su prueba.
+supabase/migrations/20261222T2000_wncd1m_cn5a_cuadre_sociedad.sql
+supabase/staging/sql/20261222_wncd1m_cn5a_cuadre_sociedad_prueba.sql
