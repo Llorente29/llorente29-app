@@ -84,4 +84,51 @@ select clave, valor from (
     union all select 13, 'lista · de baja', (select count(*) from d where not fuera and baja)
     union all select 14, 'lista · ya no salen de ERP10', (select count(*) from d where fuera)
   ) x(o, que, v)
+  union all
+  -- quieta: el semáforo solo cambia si una persona lee, añade, marca o quita; solo recuentos
+  select 9999999999, x.o, x.que, x.v::text from (
+    with f as (
+      select s.*, public._conta_alta_bloque_empresa_de(s.account_id, s.codigo) is not null ya from public.conta_semaforo_autonomo s
+       where s.quitado_en is null and not exists (select 1 from public.conta_alta_bloque_item i where i.account_id = s.account_id and i.codigo = s.codigo)
+    ), g as (select * from f where leido_en is not null and error is null and tipo_contabilidad = 1 and not ya),
+    e as (
+      select g.id, c.clave, c.hecho, m.valor marca, m.marcado_en, coalesce((g.lectura #>> array['evidencias', c.clave, 'n'])::int, 0) > 0 prueba,
+             coalesce(g.lectura #>> array['evidencias', c.clave, 'solo_proveedor'], '') = 'true' solo_prov,
+             c.clave in ('existencias', 'bienes_usados') and exists (select 1 from jsonb_array_elements(coalesce(g.lectura -> 'actividades', '[]')) a where btrim(a ->> 'epigrafe') ~ '^6[1-6]') pista,
+             coalesce(g.lectura -> 'ejercicios', '[]') @> '[2025, 2026]' dos_anios
+        from g cross join (values ('recargo', true), ('caja', false), ('prorrata', true), ('trabajadores', true), ('existencias', true), ('alquiler_paga', true), ('profesionales_paga', true),
+          ('ue_compras', true), ('ue_ventas', false), ('bienes_usados', false), ('agricola', false), ('venta_distancia', false), ('alquiler_cobra', false)) c(clave, hecho)
+        left join public.conta_semaforo_marca m on m.account_id = g.account_id and m.codigo = g.codigo and m.situacion = c.clave
+    ), c as (
+      select e.*, case when clave = 'caja' and prueba and solo_prov and marca is distinct from 'si' then 'verde'
+          when prueba or marca = 'si' then case when hecho then 'verde' else 'rojo' end
+          when marca = 'no' then case when marcado_en < now() - interval '365 days' then 'ambar' else 'verde' end
+          when pista then 'ambar_comercio' when dos_anios then 'verde' else 'ambar_anio' end color from e
+    ), v as (
+      select g.id, g.leido_en < now() - interval '30 days' vieja, bool_or(color = 'rojo') rojo, bool_or(color = 'ambar_comercio') comercio, bool_or(color in ('ambar', 'ambar_anio')) anio
+        from g join c on c.id = g.id group by g.id, g.leido_en
+    ), h as (
+      select d.erp10 ->> 'obligaciones' obl, d.erp10 ->> 'facturacion' fac from f
+        left join public.conta_despacho_empresa d on d.account_id = f.account_id and regexp_replace(d.codigo, '^0+', '') = f.codigo
+       where f.leido_en is null and f.error ~ '\(500\)'
+    )
+    select 1, 'directa · en total', (select count(*) from v)
+    union all select 2, 'directa · pueden pasar ya', (select count(*) from v where not rojo and not comercio and not anio and not vieja)
+    union all select 3, 'directa · usan algo que Sumied no hace', (select count(*) from v where rojo)
+    union all select 4, 'directa · solo falta confirmar, por ser comercio', (select count(*) from v where not rojo and comercio and not anio)
+    union all select 5, 'directa · falta confirmar, sin los dos años leídos', (select count(*) from v where not rojo and anio)
+    union all select 6, 'directa · leídos hace más de 30 días', (select count(*) from v where vieja)
+    union all select 7, 'rojo · caja', (select count(*) from c where color = 'rojo' and clave = 'caja')
+    union all select 8, 'rojo · ventas UE', (select count(*) from c where color = 'rojo' and clave = 'ue_ventas')
+    union all select 9, 'rojo · bienes usados', (select count(*) from c where color = 'rojo' and clave = 'bienes_usados')
+    union all select 10, 'rojo · agrícola', (select count(*) from c where color = 'rojo' and clave = 'agricola')
+    union all select 11, 'rojo · venta a distancia', (select count(*) from c where color = 'rojo' and clave = 'venta_distancia')
+    union all select 12, 'rojo · alquila un local', (select count(*) from c where color = 'rojo' and clave = 'alquiler_cobra')
+    union all select 13, 'sin abrir · en total', (select count(*) from h)
+    union all select 14, 'sin abrir · ni obligaciones ni facturación', (select count(*) from h where obl = 'false' and fac = 'false')
+    union all select 15, 'sin abrir · con obligaciones y facturación', (select count(*) from h where obl = 'true' and fac = 'true')
+    union all select 16, 'sin abrir · solo obligaciones', (select count(*) from h where obl = 'true' and fac is distinct from 'true')
+    union all select 17, 'sin abrir · solo facturación', (select count(*) from h where fac = 'true' and obl is distinct from 'true')
+    union all select 18, 'sin abrir · sin dato', (select count(*) from h where obl is null and fac is null)
+  ) x(o, que, v)
 ) t order by n, o;
