@@ -15,7 +15,9 @@ import { actividadesDeSumied, mensajeDe, traerLibros, YaApuntado, type ReservaLi
 
 const srv = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
 // La función muere a los 150 s: no se empieza otro autónomo pasados 90, ni otro libro pasados 100, ni otro documento pasados 125, y a los 138 se deja.
-const TOPE_EMPRESA_MS = 90_000, TOPE_LIBRO_MS = 100_000, TOPE_DOC_MS = 125_000, LIMITE_MS = 138_000, EMPRESAS_POR_VUELTA = 15;
+// Medido el 22/12 con 183 autónomos: 15 se miran en unos 60 s, y con ese tope se quedaban 35 en cola. Con el alta en bloque en marcha, que lee ERP10 a la
+// vez y va antes, solo tres. Y si ERP10 falla dos veces seguidas, no se le insiste: hasta la vuelta siguiente.
+const TOPE_EMPRESA_MS = 90_000, TOPE_LIBRO_MS = 100_000, TOPE_DOC_MS = 125_000, LIMITE_MS = 138_000, EMPRESAS_POR_VUELTA = 25, CON_EL_ALTA = 3, FALLOS_SEGUIDOS = 2;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
 const rpc: Rpc = async <T>(fn: string, args: Record<string, unknown>) => {
@@ -30,17 +32,24 @@ Deno.serve(async (req) => {
   const esperado = Deno.env.get("CRON_SECRET") ?? "";
   if (!esperado || (req.headers.get("x-cron-secret") ?? "") !== esperado) return json({ error: "no autorizado" }, 401);
 
-  const t0 = Date.now();
-  let vistas = 0, mal = 0;
-  while (vistas < EMPRESAS_POR_VUELTA && Date.now() - t0 < TOPE_EMPRESA_MS) {
+  const t0 = Date.now(), tope = (await conElAltaEnMarcha()) ? CON_EL_ALTA : EMPRESAS_POR_VUELTA;
+  let vistas = 0, mal = 0, seguidos = 0;
+  while (vistas < tope && seguidos < FALLOS_SEGUIDOS && Date.now() - t0 < TOPE_EMPRESA_MS) {
     const { data, error } = await srv.rpc("conta_erp10_traida_libros_reservar", {});
     if (error) { console.error(`conta-erp10-traer-libros · no se ha podido reservar (${error.code})`); return json({ error: "no se ha podido reservar la pasada" }, 500); }
     if (!data) break;
     vistas++;
-    if (!(await unaPasada(data as ReservaLibros, t0))) mal++;
+    if (await unaPasada(data as ReservaLibros, t0)) seguidos = 0;
+    else { mal++; seguidos++; }
   }
   return json({ ok: !mal, vistas, mal });
 });
+
+/** ¿El alta en bloque ha trabajado en los últimos diez minutos? Si no se puede saber, como si sí. */
+async function conElAltaEnMarcha(): Promise<boolean> {
+  const { data, error } = await srv.from("conta_alta_bloque_item").select("id").gt("actualizado_en", new Date(Date.now() - 600_000).toISOString()).limit(1);
+  return !!error || data.length > 0;
+}
 
 /** La pasada de un autónomo: nunca falla, y siempre suelta la reserva. Devuelve si ha ido bien. */
 async function unaPasada(reserva: ReservaLibros, t0: number): Promise<boolean> {
