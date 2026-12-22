@@ -1,5 +1,5 @@
 {
- "_que": "ESP7 (2350) · añade columnas, funciones y un cron, y cambia con su respaldo cinco funciones de los cobros a ERP10. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "ESP7 (2350) · añade columnas, funciones y dos crons, y cambia con su respaldo cinco funciones de los cobros a ERP10. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-22T18:25Z",
  "tanda": {
   "supabase/migrations/20261222T2350_oh4kyy_cobros_a_erp10_al_dia.sql": "f3915038e0f96bab5014ddc40ff27363"
