@@ -51,6 +51,28 @@ describe('ALT7c1 · hacerAlta', () => {
     expect(rpcs).toEqual([]); expect(traer).toEqual([])
   })
 
+  // 22/12 · Como en el lote: nadie elige el territorio. ERP10 no lo aclara y decide el código postal que Sumied ya tiene.
+  const conCps = async (cps: unknown, error: unknown = null) => {
+    const rpcs: { fn: string; args: Fila }[] = []
+    const ctx = contexto(rpcs, [])
+    const srv = ctx.srv as { rpc: (fn: string, args: Fila) => Promise<unknown> }; const alta = srv.rpc
+    srv.rpc = async (fn, args) => fn === 'conta_alta_erp10_codigos_postales' ? { data: cps, error } : alta(fn, args)
+    const s = await hacerAlta(ctx, { ...pedido, territorio: undefined })
+    return { s, elegido: (rpcs[0]?.args.p_propuesta as { elegido?: { territorio?: string } } | undefined)?.elegido?.territorio }
+  }
+  it('sin territorio elegido: con un código postal de península se da de alta', async () => {
+    const { s, elegido } = await conCps([{ fuente: 'facturación de Cegid', cp: '28001' }])
+    expect(s.status).toBe(200)
+    expect(elegido).toBe('peninsula_baleares')
+  })
+  it('sin territorio elegido: con uno de Canarias, sin ninguno o si no se pueden leer, se elige a mano', async () => {
+    for (const { s, elegido } of [await conCps([{ fuente: 'Bitrix24', cp: '35001' }]), await conCps([]), await conCps(null, { code: '42883' })]) {
+      expect(s.status).toBe(409)
+      expect((s.body as { pideTerritorio?: boolean }).pideTerritorio).toBe(true)
+      expect(elegido).toBeUndefined()
+    }
+  })
+
   it('dar de alta: una RPC de alta y tres traídas, en el mismo orden que la edge de día', async () => {
     llamadasGet.length = 0
     const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
