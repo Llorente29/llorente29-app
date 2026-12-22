@@ -13,7 +13,7 @@ import { frasePromesa } from '@/modules/conta/crm/cobranza/reclamar'
 
 export type Accion = 'promesa' | 'llamada' | 'justificante' | 'confirmar'
 /** CBV3 · «Reclamar» abre su propio diálogo (ReclamarFila): manda el aviso con el sistema de Recibos y cobros. */
-export type AccionMenu = Accion | 'reclamar'
+export type AccionMenu = Accion | 'reclamar' | 'llamada_guiada'
 
 const MAX_BYTES = 10 * 1024 * 1024
 const TIPOS_ARCHIVO = 'image/*,application/pdf'
@@ -40,6 +40,7 @@ export function MenuGestion({ fila, alElegir }: { fila: FilaCobranza; alElegir: 
       {abierto && (
         <div className="cbz-opciones" role="menu">
           <button role="menuitem" onClick={() => elegir('reclamar')} data-testid="cobranza-menu-reclamar"><Mail size={14} />Reclamar (aviso de impagado)</button>
+          <button role="menuitem" onClick={() => elegir('llamada_guiada')} data-testid="cobranza-menu-llamada-guiada"><PhoneCall size={14} />Llamada guiada (con guion)</button>
           <button role="menuitem" onClick={() => elegir('promesa')}><CalendarClock size={14} />Promesa de pago</button>
           <button role="menuitem" onClick={() => elegir('llamada')}><PhoneCall size={14} />Registrar llamada o gestión</button>
           <button role="menuitem" onClick={() => elegir('justificante')}><FileUp size={14} />Subir justificante</button>
