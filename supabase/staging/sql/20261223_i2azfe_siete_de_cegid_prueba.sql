@@ -279,5 +279,5 @@ do $$ declare v_e constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4'; begin
   if to_regclass('public.conta_respaldo_i2azfe_siete') is not null then raise exception 'PRUEBA i2azfe-7 · 5: queda el respaldo.'; end if;
   raise notice 'PRUEBA i2azfe-7 · 5: la vuelta atrás lo deja todo como estaba.';
 end $$;
-rollback;
 \echo 'PRUEBA i2azfe-7 · BIEN'
+rollback;
