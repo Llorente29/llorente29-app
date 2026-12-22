@@ -330,6 +330,8 @@ export type Resultado = {
   sinApuntar?: boolean
   /** X38 · ERP10 no ha respetado la serie pedida: no se manda ninguna más en esta salida. */
   parar?: boolean
+  /** ESP4 · No sale por la conexión y no se ha llegado a coger su envío: reintentarlo da lo mismo. */
+  noSale?: boolean
   porque?: string
 }
 
@@ -360,7 +362,8 @@ type Pedida = {
 async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {
   const base = { entryId: x.entryId, numero: x.numero, clase: x.clase }
   const hecha = x.hecha
-  if ('porque' in hecha) return { ...base, estado: 'no_pudo', porque: hecha.porque }
+  // ESP4 · No cabe por la conexión (un abono, una retención sin medir…): reintentarlo da lo mismo. La cola lo deja parado con su porqué.
+  if ('porque' in hecha) return { ...base, estado: 'no_pudo', porque: hecha.porque, noSale: true }
 
   // 1 · Coger el asiento.
   const t = await p.tomar(x.entryId, x.clase)
@@ -423,7 +426,7 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
 
 /** El PDF de una factura a su asiento de ERP10. A20v · La copia que sube, comprimida sin perder nada (el logo sin comprimir
  *  dejaba el PDF de QBO en 3,9 MB y ERP10 no lo guarda: 500). Nunca lanza: dice cómo ha ido. */
-async function subirPdf(pdf: { ruta: string; nombre: string }, ejercicio: string, serie: string, documento: number, p: PuertoEscribir): Promise<{ estado: 'subido' | 'fallo'; motivo: string | null }> {
+export async function subirPdf(pdf: { ruta: string; nombre: string }, ejercicio: string, serie: string, documento: number, p: PuertoEscribir): Promise<{ estado: 'subido' | 'fallo'; motivo: string | null }> {
   try {
     const bytes = await p.pdf(pdf.ruta)
     const r = await p.erp10.subirDocumento({ Ejercicio: ejercicio, Serie: serie, Documento: documento, NombreArchivo: pdf.nombre, Archivo: base64(await pdfLigero(bytes)) })

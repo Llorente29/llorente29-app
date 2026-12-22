@@ -287,6 +287,20 @@ export async function ponerFacturasFuera(companyId: string, encendido: boolean, 
   return String(r.texto)
 }
 
+/** ESP4 · Si las facturas de la empresa salen a ERP10 al emitirse, o esperan a que cuadren los cobros del mes (null: no tiene salida). */
+export async function leerFacturasAlEmitir(accountId: string, companyId: string): Promise<boolean | null> {
+  const { data, error } = await tabla('conta_erp10_salida_empresa').select('encendida, facturas_al_emitir').eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
+  if (error) throw new Error(mensaje(error))
+  const f = data as { encendida?: boolean; facturas_al_emitir?: boolean } | null
+  return f?.encendida === true ? f.facturas_al_emitir === true : null
+}
+
+/** ESP4 · Encender o apagar «Las facturas salen a ERP10 al emitirse» (un administrador). Devuelve la frase de la base. */
+export async function ponerFacturasAlEmitir(companyId: string, encendido: boolean, quien: string | null): Promise<string> {
+  const r = await rpc<{ texto: string }>('conta_erp10_facturas_al_emitir_poner', { p_company: companyId, p_encendido: encendido, p_quien_nombre: quien })
+  return String(r.texto)
+}
+
 /** Los asientos de GoCardless preparados del mes, y cuántos quedan por preparar. */
 export async function leerAsientosGc(companyId: string, mes: string): Promise<Record<string, unknown>> {
   return rpc<Record<string, unknown>>('conta_gc_asientos_del_mes', { p_company: companyId, p_mes: mes })
