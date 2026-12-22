@@ -10,6 +10,7 @@ import { deCampoFecha } from '@/modules/conta/crm/tareas/modelo'
 import type { Hecho } from '@/modules/conta/crm/agentes/Lote'
 import { siguienteLaborable } from '@/modules/conta/crm/agentes/parteCobros'
 import { parteTramites, tareaDeParado, type BaseTramites, type Papeles, type Parado, type ParteTramites, type Reparto } from '@/modules/conta/crm/agentes/parteTramites'
+import { tareaPara } from '@/modules/conta/crm/agentes/trabajos'
 
 export const leerParteTramites = async (cuenta: string): Promise<ParteTramites> => parteTramites(await rpc<BaseTramites>('conta_crm_agente_tramites_base', { p_cuenta: cuenta }))
 
@@ -29,5 +30,5 @@ export const volverAPedir = (cuenta: string, x: Papeles, hoy: string) => probar(
 
 export const empujar = (cuenta: string, x: Parado, yo: string | null, hoy: string) => probar(async () => {
   await crearTarea(cuenta, { ...tareaDeParado(x), registro_id: x.id, responsable_id: x.para ?? yo ?? undefined, vence_at: deCampoFecha(siguienteLaborable(hoy)) ?? undefined })
-  return `Tarea creada para ${x.para ? x.para_nombre ?? 'quien lleva el trámite' : 'ti'}.`
+  return tareaPara(x.para, x.para_nombre, yo)
 })

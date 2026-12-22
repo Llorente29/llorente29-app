@@ -13,6 +13,7 @@ import { crearTareaDelCliente } from '@/modules/conta/crm/clientes/ficha/api'
 import { deCampoFecha } from '@/modules/conta/crm/tareas/modelo'
 import type { Hecho } from '@/modules/conta/crm/agentes/Lote'
 import { parteDe, siguienteLaborable, tareaDeExcepcion, type Excepcion, type Ingreso, type Parte } from '@/modules/conta/crm/agentes/parteCobros'
+import { tareaPara } from '@/modules/conta/crm/agentes/trabajos'
 
 export interface ParteEmpresa { id: string; nombre: string; parte: Parte | null; error: string | null; reclamarSolo: boolean; leido: string | null }
 export interface ParteCobros { empresas: ParteEmpresa[]; tareas: Map<string, string> }
@@ -52,6 +53,6 @@ export async function encargar(cuenta: string, empresa: string, e: Excepcion, yo
   try {
     const t = tareaDeExcepcion(e, empresa), para = e.f.responsableCrm?.id ?? yo
     const tarea = await crearTareaDelCliente(cuenta, e.f.partyId!, { titulo: t.titulo, detalle: t.detalle, responsable_id: para ?? undefined, vence_at: deCampoFecha(siguienteLaborable(hoy)) ?? undefined })
-    return { bien: true, texto: `Tarea creada para ${e.f.responsableCrm?.id ? e.f.responsableCrm.nombre ?? 'quien lleva al cliente' : 'ti'}.`, seguir: true, tarea }
+    return { bien: true, texto: tareaPara(e.f.responsableCrm?.id, e.f.responsableCrm?.nombre, yo), seguir: true, tarea }
   } catch (x) { return { bien: false, texto: enClaro(x), seguir: true } }
 }

@@ -1,4 +1,6 @@
-# JUS1 · El parte fiscal de Justo. Solo AÑADE una función que lee. Se puede pasar dos veces. Nada en el camino del pedido. Las
-# anteriores de esta rama ya están aplicadas y no van aquí. Rama claude/project-thread-n67nbz. Se ensaya y se aplica desde main, antes de fusionar.
+# ALM1 y CFG1 · El parte de clientes de Alma y qué hace cada agente solo. Solo AÑADE: tres funciones y dos tablas de la configuración y una
+# función que lee. Se puede pasar dos veces. Nada en el camino del pedido. Las anteriores de esta rama ya están aplicadas y no van aquí.
+# Rama claude/project-thread-n67nbz. Se ensaya y se aplica desde main, antes de fusionar.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
-supabase/migrations/20261222T1700_jus1_parte_fiscal.sql
+supabase/migrations/20261222T1800_alm1_parte_clientes.sql
+supabase/migrations/20261222T1900_cfg1_trabajos_de_agentes.sql

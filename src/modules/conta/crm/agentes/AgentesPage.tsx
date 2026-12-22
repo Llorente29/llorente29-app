@@ -2,19 +2,22 @@
 //
 // IAN4 · CRM › Agentes, en /conta/crm/agentes (Julio, 22/12: «un área dentro de Sumied donde pueda abrir estas consultas», «que esté dentro
 // de Sumied, que no quiero que salga a otro sitio»). Se elige un agente, se le escribe o se le dicta cualquier pregunta o informe, y la
-// respuesta sale aquí. CLA1, GIL1 y JUS1: Clara, Gil y Justo enseñan al abrirlos lo que hay para hoy (ParaHoy*.tsx). IAN6: puede dejar tareas y notas preparadas para confirmarlas (Acciones.tsx). IAN5: cada uno con su nombre, su retrato y su tarjeta de presentación. Lee con la sesión de la persona (conta-agentes): lo mismo que ella ve en Sumied. El agente no cambia ni envía nada por su cuenta.
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+// respuesta sale aquí. CLA1, GIL1, JUS1 y ALM1: Clara, Gil, Justo y Alma enseñan al abrirlos lo que hay para hoy (ParaHoy*.tsx). IAN6: puede dejar tareas y notas preparadas para confirmarlas (Acciones.tsx). IAN5: cada uno con su nombre, su retrato y su tarjeta de presentación. Lee con la sesión de la persona (conta-agentes): lo mismo que ella ve en Sumied. El agente no cambia ni envía nada por su cuenta.
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Mic, Plus, SendHorizontal } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useVoice } from '@/lib/useVoice'
 import { Cabecera, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
-import { leerCaras, leerEstadoAgentes, leerPreguntas, preguntar } from '@/modules/conta/crm/agentes/api'
+import { leerCaras, leerEstadoAgentes, leerPreguntas, leerTrabajos, pedirTurno, preguntar } from '@/modules/conta/crm/agentes/api'
 import { carasDe } from '@/modules/conta/crm/agentes/caras'
+import { ModosAgentes, type ConModos } from '@/modules/conta/crm/agentes/modos'
 import { Tarjeta } from '@/modules/conta/crm/agentes/Tarjeta'
+import { modoDe } from '@/modules/conta/crm/agentes/trabajos'
 import { charlasDe, type Charla } from '@/modules/conta/crm/agentes/modelo'
 import { Respuesta } from '@/modules/conta/crm/agentes/Respuesta'
 import { ParaHoyCobros } from '@/modules/conta/crm/agentes/ParaHoyCobros'
+import { ParaHoyClientes } from '@/modules/conta/crm/agentes/ParaHoyClientes'
 import { ParaHoyFiscal } from '@/modules/conta/crm/agentes/ParaHoyFiscal'
 import { ParaHoyTramites } from '@/modules/conta/crm/agentes/ParaHoyTramites'
 import { Acciones } from '@/modules/conta/crm/agentes/Acciones'
@@ -39,6 +42,10 @@ export default function AgentesPage() {
   const antes = useQuery({ queryKey: ['agentes-preguntas', accountId], enabled: !!accountId && activo, queryFn: () => leerPreguntas(accountId!) })
   // Si no se han podido leer los cambios del despacho, salen con la cara de la casa.
   const puestas = useQuery({ queryKey: ['agentes-caras', accountId], enabled: !!accountId && activo, queryFn: () => leerCaras(accountId!) })
+  // CFG1: qué hace cada uno solo. Si no se ha podido leer, preguntan todos.
+  const trabajos = useQuery({ queryKey: ['agentes-trabajos', accountId], enabled: !!accountId && activo, queryFn: () => leerTrabajos(accountId!) })
+  const modos = useMemo<ConModos>(() => ({ modo: (t) => modoDe(trabajos.data?.modos ?? {}, t), turno: (t, parte) => pedirTurno(accountId!, t, parte) }), [trabajos.data, accountId])
+  const parte = !turnos.length && !trabajos.isPending
   const caras = carasDe(puestas.data?.caras), yo = caras[agente]
   const voz = useVoice({ onTranscript: (t) => { setTexto((x) => (x.trim() ? `${x.trim()} ${t}` : t)); caja.current?.focus() } })
   const a = agenteDe(agente)!
@@ -100,9 +107,12 @@ export default function AgentesPage() {
                 </section>
               )}
 
-              {!turnos.length && agente === 'fiscal' && <ParaHoyFiscal cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
-              {!turnos.length && agente === 'tramites' && <ParaHoyTramites cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
-              {!turnos.length && agente === 'cobros' && <ParaHoyCobros cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
+              <ModosAgentes.Provider value={modos}>
+                {parte && agente === 'fiscal' && <ParaHoyFiscal cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
+                {parte && agente === 'clientes' && <ParaHoyClientes cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
+                {parte && agente === 'tramites' && <ParaHoyTramites cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
+                {parte && agente === 'cobros' && <ParaHoyCobros cuenta={accountId!} yo={userId} nombre={yo.nombre} />}
+              </ModosAgentes.Provider>
 
               {turnos.map((t) => (
                 <article key={t.id} className="agt-turno">
@@ -157,7 +167,7 @@ export default function AgentesPage() {
           </div>
         )}
         {tarjeta && (
-          <Tarjeta agente={agenteDe(tarjeta)!} cara={caras[tarjeta]} puesta={puestas.data?.caras.find((x) => x.agente === tarjeta)} puede={puestas.data?.puede === true} cuenta={accountId!}
+          <Tarjeta agente={agenteDe(tarjeta)!} cara={caras[tarjeta]} puesta={puestas.data?.caras.find((x) => x.agente === tarjeta)} puede={puestas.data?.puede === true} trabajos={trabajos.data} cuenta={accountId!}
             cerrar={() => setTarjeta(null)} hablar={(x) => { setTarjeta(null); if (x) setTexto(x); setTimeout(() => caja.current?.focus()) }} />
         )}
       </div>

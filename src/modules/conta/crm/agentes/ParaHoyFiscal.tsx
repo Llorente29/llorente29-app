@@ -23,10 +23,10 @@ export function ParaHoyFiscal({ cuenta, yo, nombre }: { cuenta: string; yo: stri
   const q = useQuery({ queryKey: ['agentes-parte-fiscal', cuenta, hoy], staleTime: Infinity, gcTime: 0, refetchOnWindowFocus: false, retry: false, queryFn: () => leerParteFiscal(cuenta, hoy) })
   const [cambiado, setCambiado] = useState(false)
   const p = q.data, releer = () => setCambiado(true)
-  const lote = (titulo: string, nota: string, xs: TareaFiscal[]) => xs.length > 0 && (
-    <Lote titulo={titulo} nota={nota} boton={(n) => (n === 1 ? 'Crear la tarea' : `Crear las ${n} tareas`)}
+  const lote = (trabajo: 'fiscal.tarde' | 'fiscal.vencen', titulo: string, nota: string, xs: TareaFiscal[]) => xs.length > 0 && (
+    <Lote trabajo={trabajo} titulo={titulo} nota={nota} boton={(n) => (n === 1 ? 'Crear la tarea' : `Crear las ${n} tareas`)}
       lineas={xs.map((x) => ({ clave: x.clave, nombre: x.cliente, cliente: <Cliente id={x.party_id} nombre={x.cliente} />, que: `${x.modelos.map(dia).join('; ')}${quien(x)}` }))}
-      hacer={(k) => crearTareaFiscal(cuenta, yo, xs.find((x) => x.clave === k)!)} alAcabar={releer} />
+      hacer={(k, solo) => crearTareaFiscal(cuenta, solo ? null : yo, xs.find((x) => x.clave === k)!)} alAcabar={releer} />
   )
   return (
     <section className="agt-parte" aria-label={`El parte de hoy de ${nombre}`}>
@@ -39,15 +39,15 @@ export function ParaHoyFiscal({ cuenta, yo, nombre }: { cuenta: string; yo: stri
             ? <p className="agt-nota">Ningún cliente tiene apuntado qué modelos presenta, así que {nombre} aún no puede vigilar sus plazos. Se apuntan en la ficha de cada cliente, en «Obligaciones».</p>
             : <p className="agt-nota">{p.enMarcha > 0 ? `${cuantos(p.enMarcha, 'modelo ya tiene', 'modelos ya tienen')} su tarea en marcha. ` : ''}
                 {!p.atrasados.length && !p.vencen.length && !p.porMarcar.length && !p.notificaciones.length ? 'No hay modelos atrasados, ni nuevos que venzan en 30 días, ni notificaciones con el plazo encima.' : ''}</p>}
-          {lote('Modelos atrasados', 'Su plazo ha pasado y no constan como presentados. Cada cliente queda como tarea de quien lleva lo fiscal.', p.atrasados)}
+          {lote('fiscal.tarde', 'Modelos atrasados', 'Su plazo ha pasado y no constan como presentados. Cada cliente queda como tarea de quien lleva lo fiscal.', p.atrasados)}
           {p.notificaciones.length > 0 && (
-            <Lote titulo="Notificaciones con el plazo encima" nota="Vencen en 10 días o menos y nadie tiene la tarea." boton={(n) => (n === 1 ? 'Crear la tarea' : `Crear las ${n} tareas`)}
+            <Lote trabajo="fiscal.notificaciones" titulo="Notificaciones con el plazo encima" nota="Vencen en 10 días o menos y nadie tiene la tarea." boton={(n) => (n === 1 ? 'Crear la tarea' : `Crear las ${n} tareas`)}
               lineas={p.notificaciones.map((x) => ({ clave: x.id, nombre: x.cliente, cliente: <Cliente id={x.party_id} nombre={x.cliente} />, que: `${x.organismo}: ${x.asunto} · ${x.abierta ? 'contestar' : 'abrir'} hasta el ${ddmm(x.hasta)}${quien(x)}` }))}
-              hacer={(k) => atenderNotificacion(cuenta, yo, p.notificaciones.find((x) => x.id === k)!, hoy)} alAcabar={releer} />
+              hacer={(k, solo) => atenderNotificacion(cuenta, solo ? null : yo, p.notificaciones.find((x) => x.id === k)!, hoy)} alAcabar={releer} />
           )}
-          {lote('Modelos que vencen en 30 días', 'Una tarea por cliente, con todos sus modelos y tres días laborables de margen.', p.vencen)}
+          {lote('fiscal.vencen', 'Modelos que vencen en 30 días', 'Una tarea por cliente, con todos sus modelos y tres días laborables de margen.', p.vencen)}
           {p.porMarcar.length > 0 && (
-            <Lote titulo="Tarea hecha y modelo sin marcar" nota="Marca solo los que se presentaron de verdad: se apuntan como presentados el día en que se cerró la tarea." boton={(n) => (n === 1 ? 'Marcarlo como presentado' : `Marcar los ${n} como presentados`)}
+            <Lote trabajo="fiscal.marcar" titulo="Tarea hecha y modelo sin marcar" nota="Marca solo los que se presentaron de verdad: se apuntan como presentados el día en que se cerró la tarea." boton={(n) => (n === 1 ? 'Marcarlo como presentado' : `Marcar los ${n} como presentados`)}
               sinMarcar={p.porMarcar.map((x) => x.clave)} pregunta={(ks) => (ks.size === 1 ? '¿Seguro que este modelo ya se presentó?' : `¿Seguro que estos ${ks.size} modelos ya se presentaron?`)}
               lineas={p.porMarcar.map((x) => ({ clave: x.clave, nombre: `${x.cliente}, ${x.modelo.clave}`, cliente: <Cliente id={x.party_id} nombre={x.cliente} />, que: `${x.modelo.clave} · la tarea se cerró el ${ddmm(x.el)}` }))}
               hacer={(k) => marcarPresentado(cuenta, p.porMarcar.find((x) => x.clave === k)!)} alAcabar={releer} />

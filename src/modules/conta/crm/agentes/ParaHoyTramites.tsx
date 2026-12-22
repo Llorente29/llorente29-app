@@ -31,20 +31,20 @@ export function ParaHoyTramites({ cuenta, yo, nombre }: { cuenta: string; yo: st
             {vencidas > 0 && <Link to={rutaConta('crm/tareas')}>Ver las tareas</Link>}</p>
           {!p.repartir.length && !p.papeles.length && !p.parados.length && !p.sinSuplente.length && <p className="agt-nota">Hoy no hay nada que repartir, ni documentos que volver a pedir, ni trámites pasados de plazo.</p>}
           {p.repartir.length > 0 && (
-            <Lote titulo="Tareas que repartir" nota="A quien lleva al cliente, o al suplente si su responsable está fuera. A cada persona le llega su aviso." boton={(n) => (n === 1 ? 'Repartir la tarea' : `Repartir las ${n} tareas`)}
+            <Lote trabajo="tramites.repartir" titulo="Tareas que repartir" nota="A quien lleva al cliente, o al suplente si su responsable está fuera. A cada persona le llega su aviso." boton={(n) => (n === 1 ? 'Repartir la tarea' : `Repartir las ${n} tareas`)}
               lineas={p.repartir.map((x) => ({ clave: x.id, nombre: x.titulo, cliente: <Tarea id={x.id} titulo={x.titulo} />, que: <>{x.cliente && <><Cliente id={x.party_id} nombre={x.cliente} /> · </>}{x.porque}. Para {x.paraNombre}.</> }))}
               hacer={(k) => repartir(p.repartir.find((x) => x.id === k)!)} alAcabar={releer} />
           )}
           {p.papeles.length > 0 && (
-            <Lote titulo="Documentos que no han llegado" nota="Se les vuelve a escribir solo con lo que falta, y se recuerda otra vez el lunes que toque." boton={(n) => (n === 1 ? 'Volver a pedirlos' : `Volver a pedirlos a los ${n}`)}
+            <Lote trabajo="tramites.documentos" titulo="Documentos que no han llegado" nota="Se les vuelve a escribir solo con lo que falta, y se recuerda otra vez el lunes que toque." boton={(n) => (n === 1 ? 'Volver a pedirlos' : `Volver a pedirlos a los ${n}`)}
               pregunta={(ks) => (ks.size === 1 ? `¿Escribir a ${p.papeles.find((x) => ks.has(x.id))!.cliente} para pedirle otra vez lo que falta?` : `¿Escribir a ${ks.size} clientes para pedirles otra vez lo que falta? Sale un correo a cada uno.`)}
               lineas={p.papeles.map((x) => ({ clave: x.id, nombre: x.cliente, cliente: <Cliente id={x.party_id} nombre={x.cliente} />, que: `Pedido el ${ddmm(x.pedido_el)} a ${x.para} · ${x.requeridos.length === 1 ? '1 documento' : `${x.requeridos.length} documentos`}` }))}
               hacer={(k) => volverAPedir(cuenta, p.papeles.find((x) => x.id === k)!, hoy)} alAcabar={releer} />
           )}
           {p.parados.length > 0 && (
-            <Lote titulo="Trámites parados" nota="Llevan en su paso más días de los que admite. Al aprobarlo, cada uno queda como tarea de quien lo lleva, o tuya si no lo lleva nadie." boton={(n) => (n === 1 ? 'Crear la tarea' : `Crear las ${n} tareas`)}
+            <Lote trabajo="tramites.parados" titulo="Trámites parados" nota="Llevan en su paso más días de los que admite. Al aprobarlo, cada uno queda como tarea de quien lo lleva, o tuya si no lo lleva nadie." boton={(n) => (n === 1 ? 'Crear la tarea' : `Crear las ${n} tareas`)}
               lineas={p.parados.map((x) => ({ clave: x.id, nombre: x.titulo, cliente: x.titulo, que: <>{x.cliente && x.cliente !== x.titulo && <><Cliente id={x.party_id} nombre={x.cliente} /> · </>}{x.dias} días en «{x.paso}», que admite {x.limite}{x.para_nombre ? ` · lo lleva ${x.para_nombre}` : ' · no lo lleva nadie'}</> }))}
-              hacer={(k) => empujar(cuenta, p.parados.find((x) => x.id === k)!, yo, hoy)} alAcabar={releer} />
+              hacer={(k, solo) => empujar(cuenta, p.parados.find((x) => x.id === k)!, solo ? null : yo, hoy)} alAcabar={releer} />
           )}
           {p.sinSuplente.length > 0 && (
             <details className="agt-mas" open><summary>{p.sinSuplente.length === 1 ? '1 tarea vence con su responsable fuera y sin suplente' : `${p.sinSuplente.length} tareas vencen con su responsable fuera y sin suplente`}</summary>
