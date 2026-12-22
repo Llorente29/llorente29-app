@@ -1,0 +1,5 @@
+# gcdi3a · Regla de oro de Julio (22/12): una recibida no se valida si ya está en el libro de Cegid. Rama claude/project-thread-gcdi3a. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0010  CAMBIA EN CALIENTE el cuerpo de conta_recibida_repetida (mismos parámetros y tipo): además de otras facturas de Sumied, mira los asientos vivos del libro de la empresa (proveedor 40/41, mismo total, ±7 días). Solo lee. Compras, no el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-gcdi3a.sql
+supabase/migrations/20261223T0010_gcdi3a_recibida_repetida_en_cegid.sql
