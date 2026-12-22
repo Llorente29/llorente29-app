@@ -1,5 +1,6 @@
 -- supabase/migrations/20261223T0010_gcdi3a_recibida_repetida_en_cegid.sql
 -- cambia: public.conta_recibida_repetida · prueba: supabase/staging/sql/20261223_gcdi3a_recibida_repetida_en_cegid_prueba.sql
+-- cambia: public.conta_recibida_no_es_la_misma · prueba: supabase/staging/sql/20261223_gcdi3a_recibida_repetida_en_cegid_prueba.sql
 --
 -- Regla de oro de Julio (22/12/2026): «antes de contabilizar una, comprobar que no existe en Cegid ni en Sumied».
 -- Hoy la repetida solo mira otras FACTURAS de Sumied con asiento validado. Un gasto que se tecleó en Cegid y llegó a Sumied
