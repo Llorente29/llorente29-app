@@ -330,8 +330,6 @@ export default function RecibosCobrosPage() {
   const [semaforos, setSemaforos] = useState<Record<string, EstadoSemaforo>>({})
   const [motivos, setMotivos] = useState<Record<string, string>>({})
   const porRevisar = hoyDlg && semaforoEncendido ? aEnviar.filter((p) => p.tipo === 'suspension').map((p) => p.f.reciboRecobro!).join(',') : ''
-  const dlgAbierto = !!hoyDlg
-  useEffect(() => { if (!dlgAbierto) { setSemaforos({}); setMotivos({}) } }, [dlgAbierto])
   useEffect(() => {
     if (!porRevisar) return
     let vivo = true
@@ -514,7 +512,7 @@ export default function RecibosCobrosPage() {
           {(preparados.length > 0 || sinCorreoHoy.length > 0) && <span className="rs" title={textoHoyToca}><Send aria-hidden="true" /><span className="t"><b>Hoy toca:</b> {textoHoyToca}</span></span>}
           {!!sinRecorrido?.length && <span className="rs sinrec" data-sin-recorrido={sinRecorrido.length} title={sinRecorrido.map((x) => `${x.cliente} · ${euros(x.debe_cent)} · devuelto el ${x.devuelto_el.slice(8, 10)}/${x.devuelto_el.slice(5, 7)}`).join('\n')}><AlertTriangle aria-hidden="true" /><span className="t"><b>{fraseSinRecorrido(sinRecorrido.length)}</b> ({sinRecorrido.slice(0, 3).map((x) => x.cliente).join(', ')}{sinRecorrido.length > 3 ? '…' : ''})</span></span>}
           {sinCorreoHoy.length > 0 && <button type="button" className="btn" onClick={() => { setFiltros(FILTROS_DEVUELTOS); setElegida(sinCorreoHoy[0].f.clave) }}>Ver sin correo</button>}
-          {preparados.length > 0 && <button type="button" className="btn" onClick={() => setHoyDlg({ resultados: [], enviando: false })}>Revisar y enviar</button>}
+          {preparados.length > 0 && <button type="button" className="btn" onClick={() => { setSemaforos({}); setMotivos({}); setHoyDlg({ resultados: [], enviando: false }) }}>Revisar y enviar</button>}
         </div>
       )}
 
