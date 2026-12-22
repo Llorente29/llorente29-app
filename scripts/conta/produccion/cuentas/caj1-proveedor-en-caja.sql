@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/caj1-proveedor-en-caja.sql
 --
 -- CAJ1 (0010) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- La 0010 añade una columna a conta_estimacion_erp10_tipo (sin tocar filas) y tres funciones, y cambia en caliente siete (misma firma).
+-- La 0010 añade una columna a conta_estimacion_erp10_tipo (sin tocar filas) y cuatro funciones, y cambia en caliente siete (misma firma).
 -- Las filas del TipoFactura de ERP10, los 303 y 390 y sus casillas no se mueven; cada función sigue siendo una.
 select clave, valor from (
   select 1 o, 'cuenta ' || k.account_id || ' · tipos de ERP10 de recibidas' clave, count(*)::text valor

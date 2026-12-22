@@ -162,8 +162,8 @@ export async function cuadrarCasillas(e: EntradaCasillas): Promise<{ difs: Difer
     // 20/12: de uno en uno, no en paralelo. Con la base cargada, los 4 «303 desde el libro» a la vez pasaban del límite de 8 s de cada
     // petición (el cuadre del 22 caía siempre en «canceling statement due to statement timeout»); solos tardan ~1 s cada uno.
     const hechos: { d: DiferenciaCuadre[]; n303: number }[] = []
-    // CAJ1 · Lo que Sumied deduce en cada trimestre de las facturas de un proveedor en criterio de caja (ERP10 no da su fecha de pago).
-    const cajaDe = new Map<number, Casillas303>()
+    // CAJ1 · Las facturas de un proveedor en criterio de caja y lo que Sumied deduce de ellas en cada trimestre (ERP10 no da su fecha de pago).
+    const claves = new Set<string>(), deducido = new Map<number, Casillas303>()
     for (const q of trimestres) hechos.push(await (async () => {
       // 303
       // 21/12: con la base ocupada (crons, semáforo, PDF) un trimestre pasó de los 8 s y el «Cuadrar ahora» de Anny cayó entero. Hasta 3
@@ -176,12 +176,13 @@ export async function cuadrarCasillas(e: EntradaCasillas): Promise<{ difs: Difer
         if (!error && data && typeof data === 'object') break
       }
       if (error || !data || typeof data !== 'object') throw new Error(`No se ha podido leer el 303 de Sumied (${ej} ${q}T): ${error?.message ?? 'sin datos'}.`)
-      const dl = data as { casillas?: Record<string, unknown>; caja?: Record<string, unknown> } & Record<string, unknown>
-      cajaDe.set(q, Object.fromEntries(Object.entries(dl.caja ?? {}).map(([k, v]) => [k, cent(v)])))
+      const dl = data as { casillas?: Record<string, unknown>; caja?: Record<string, unknown>; caja_claves?: string[] } & Record<string, unknown>
+      for (const k of dl.caja_claves ?? []) claves.add(k)
+      deducido.set(q, Object.fromEntries(Object.entries(dl.caja ?? {}).map(([k, v]) => [k, cent(v)])))
       const s303: Casillas303 = {}
       for (const [k, v] of Object.entries(dl.casillas ?? {})) { const c = cent(v); if (c !== 0) s303[k] = c }
       const s303t = { ...conTotales303(s303), '27': cent(dl['27']), '45': cent(dl['45']), '46': cent(dl['46']) }
-      const e303 = casillas303SegunErp10(emit10, rec10, ej, q, p303, compras, prorrata, cajaDe)
+      const e303 = casillas303SegunErp10(emit10, rec10, ej, q, p303, compras, prorrata, { claves, deducido })
       // 130
       const c130 = (docs: readonly DocCuadre[]) => casillas130De(docs, datos, ej, q) as unknown as Record<string, number>
       return {

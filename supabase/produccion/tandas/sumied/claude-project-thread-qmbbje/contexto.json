@@ -1,8 +1,8 @@
 {
- "_que": "CAJ1 · Facturas de un proveedor en criterio de caja (303 y 390 de autónomos) · contexto sin medir en producción para la tanda: la 0010 añade una columna a conta_estimacion_erp10_tipo y tres funciones, cambia en caliente siete (misma firma) y amplía la lista de claves de tax_return_check; no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "CAJ1 · Facturas de un proveedor en criterio de caja (303 y 390 de autónomos) · contexto sin medir en producción para la tanda: la 0010 añade una columna a conta_estimacion_erp10_tipo y cuatro funciones, cambia en caliente siete (misma firma) y amplía la lista de claves de tax_return_check; no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-22T20:40Z",
  "tanda": {
-  "supabase/migrations/20261223T0010_qmbbje_caj1_proveedor_en_caja.sql": "abc735108ef81e0ee10adadcbeb0fe6b"
+  "supabase/migrations/20261223T0010_qmbbje_caj1_proveedor_en_caja.sql": "05c72792acff95d7a7a38188de2c37fe"
  },
  "contexto": {
   "tablas": [

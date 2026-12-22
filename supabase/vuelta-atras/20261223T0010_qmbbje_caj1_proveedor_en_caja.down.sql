@@ -1,5 +1,7 @@
--- Vuelta atrás del CAJ1: las siete funciones como estaban (del respaldo byte a byte), fuera las tres nuevas, la marca de ERP10 y la clave
+-- Vuelta atrás del CAJ1: las siete funciones como estaban (del respaldo byte a byte), fuera las cuatro nuevas, la marca de ERP10 y la clave
 -- de «Lo comprobado» (con sus filas, que se rehacen al calcular).
+-- OJO: el cuadre con ERP10 (conta-erp10-cuadre) y «Traer de ERP10» leen y escriben la columna criterio_caja: si se deshace la base con el código
+-- ya publicado, hay que revertir también el PR #1575; si no, el cuadre de los autónomos falla.
 -- sin prueba con datos: restaura del respaldo y _restaurar_funcion comprueba la huella.
 select public._restaurar_funcion('public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)', '20261223T0010_qmbbje_caj1_proveedor_en_caja');
 select public._restaurar_funcion('public.conta_impuesto_303_apuntes(uuid,integer,text)', '20261223T0010_qmbbje_caj1_proveedor_en_caja');
@@ -11,6 +13,7 @@ select public._restaurar_funcion('public.conta_impuesto_390_casillas(uuid,intege
 drop function if exists public.conta_impuesto_303_caja(uuid, integer, text);
 drop function if exists public._conta_303_caja_apuntes(uuid, date, date);
 drop function if exists public._conta_303_caja_docs(uuid);
+drop function if exists public._conta_303_presentado_en(uuid, date);
 alter table public.conta_estimacion_erp10_tipo drop column if exists criterio_caja;
 delete from public.tax_return_check where check_key = 'cash_basis_supplier';
 alter table public.tax_return_check drop constraint if exists tax_return_check_check_key_check;

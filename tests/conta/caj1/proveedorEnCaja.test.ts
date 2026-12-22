@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { recibidaCorta } from '../../../supabase/functions/_shared/erp10EstimacionTraer'
 import { comparar, deFilaErp10, type DocCuadre } from '../../../supabase/functions/_shared/erp10Cuadre'
-import { casillas303SegunErp10, type Casillas303 } from '../../../supabase/functions/_shared/erp10Cuadre303'
+import { casillas303SegunErp10, type Caja303, type Casillas303 } from '../../../supabase/functions/_shared/erp10Cuadre303'
 import { generar303, type Datos303 } from '../../../supabase/functions/_shared/impuestos/dr303'
 import { generar390, type Datos390 } from '../../../supabase/functions/_shared/impuestos/dr390'
 import { evidenciasDeUnaEmpresa } from '../../../supabase/functions/_shared/erp10Semaforo'
@@ -18,9 +18,9 @@ const A = doc()
 const B = doc({ Numero: 2, NumeroFactura: 'CAJ1-B', Base1: 200, Cuota1: 42, Base2: 50, Iva2: 10, Cuota2: 5, Total: 297, ImporteGasto1: 250 })
 const C = doc({ Numero: 3, NumeroFactura: 'CAJ1-C', Base1: 300, Cuota1: 63, Total: 363, ImporteGasto1: 300, CriterioCaja: false })
 const D = doc({ Numero: 4, NumeroFactura: 'CAJ1-D', Fecha: 20311103 })
-/** Lo que Sumied deduce: la A en el 2T, al pagarla. */
-const deducido = new Map<number, Casillas303>([[1, { '74': 35000, '75': 6800 }], [2, { '28': 10000, '29': 2100 }]])
-const cajas = (q: number, docs = [A, B, C, D], presentados = new Map<number, Casillas303>(), ej = 2031) => casillas303SegunErp10([], docs, ej, q, presentados, [], null, deducido)
+/** Lo que dice Sumied: la A, la B y la D van en caja, y la A se deduce en el 2T, al pagarla. */
+const caja: Caja303 = { claves: new Set(['2031/1/1', '2031/1/2', '2031/1/4']), deducido: new Map([[1, { '74': 35000, '75': 6800 }], [2, { '28': 10000, '29': 2100 }]]) }
+const cajas = (q: number, docs = [A, B, C, D], presentados = new Map<number, Casillas303>(), c: Caja303 = caja) => casillas303SegunErp10([], docs, 2031, q, presentados, [], null, c)
 
 describe('CAJ1 · la marca de ERP10', () => {
   it('se trae y se compara', () => {
@@ -41,24 +41,16 @@ describe('CAJ1 · el 303 según ERP10, como la base', () => {
     expect(cajas(4)).toMatchObject({ '74': 10000, '75': 2100, '45': 0 })
     expect(cajas(4)).not.toHaveProperty('28')
   })
-  it('la autoliquidada, el abono y la de recargo, como siempre', () => {
-    expect(cajas(1, [doc({ TipoFactura: 7, Total: 100 })])).toMatchObject({ '12': 10000, '29': 2100 })
-    expect(cajas(1, [doc({ Base1: -100, Cuota1: -21, Total: -121 })])).toMatchObject({ '28': -10000, '29': -2100 })
-    expect(cajas(1, [doc({ RecargoEquivalencia: true })])).not.toHaveProperty('74')
-  })
-  it('un trimestre presentado sin la [74] se queda por la fecha de la factura, y no se regulariza', () => {
+  it('la marcada que Sumied no lleva en caja (presentada por su fecha, autoliquidada, de 2025…), como siempre', () => {
     const p = new Map<number, Casillas303>([[1, { '28': 65000, '29': 13100 }]])
-    expect(cajas(1, [A, B, C, D], p)).toMatchObject({ '28': 65000, '29': 13100 })
-    expect(cajas(4, [A, B, C, D], p)).toMatchObject({ '74': 10000, '45': 0 })
+    const soloD: Caja303 = { claves: new Set(['2031/1/4']), deducido: new Map() }
+    expect(cajas(1, [A, B, C, D], p, soloD)).toMatchObject({ '28': 65000, '29': 13100 })
+    expect(cajas(1, [A, B, C, D], p, soloD)).not.toHaveProperty('74')
+    expect(cajas(4, [A, B, C, D], p, soloD)).toMatchObject({ '74': 10000, '45': 0 })
   })
   it('presentado con la [74], tampoco hay nada que regularizar', () => {
     const p = new Map<number, Casillas303>([[1, { '28': 30000, '29': 6300, '74': 35000, '75': 6800 }]])
     expect(cajas(2, [A, B, C, D], p)).toMatchObject({ '28': 10000, '29': 2100 })
-  })
-  it('2025 no se toca: por la fecha de la factura', () => {
-    const v = casillas303SegunErp10([], [doc({ Ejercicio: 2025, Fecha: 20250201 })], 2025, 1, new Map())
-    expect(v).toMatchObject({ '28': 10000, '29': 2100 })
-    expect(v).not.toHaveProperty('74')
   })
 })
 

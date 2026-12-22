@@ -2,7 +2,7 @@
 # pagarlas (o el 31/12 del año siguiente), y la [74]/[75] y la [656]/[657] informan. «Traer de ERP10» guarda su marca CriterioCaja.
 # Rama claude/project-thread-qmbbje. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   0010  AÑADE la columna conta_estimacion_erp10_tipo.criterio_caja (sin filas) y tres funciones. CAMBIA en caliente siete funciones del
+#   0010  AÑADE la columna conta_estimacion_erp10_tipo.criterio_caja (sin filas) y cuatro funciones. CAMBIA en caliente siete funciones del
 #         303, del 390 y de «Traer de ERP10» (misma firma, por sustitución de texto medido, con respaldo) y la lista de claves de
 #         tax_return_check (una más). Ninguna fila: la marca nace en falso. Va encima de PRO1. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/caj1-proveedor-en-caja.sql

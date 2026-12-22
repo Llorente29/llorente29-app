@@ -14,7 +14,10 @@
 --   e. el 390: lo deducido, igual que la suma de los 303, y la [656]/[657];
 --   f. con un trimestre presentado con la [74], el pago puesto después se regulariza; con el año cerrado, pasa al siguiente y no dos veces;
 --   g. un trimestre presentado sin la [74] se queda por fecha de factura; 2025, también;
+--   j. factura a factura: ni dos veces ni antes de tiempo cuando la marca o el pago cambian después de presentar; por meses; y 2026;
 --   h. con prorrata a la vez, el 303 se para y lo dice; quitar la marca en ERP10 la quita aquí;
+--   k. con una factura normal de 1.000 + 210 en cada trimestre, para que ninguno salga vacío: la que llega tarde, cambia de marca, se
+--      descarta y se vuelve a traer, o cuyo trimestre se presenta desordenado o fuera de Sumied. Los 303 presentados suman lo del 390;
 --   i. como usuario: las funciones de dentro no se llaman desde fuera, y quien no debe no mira.
 
 begin;
@@ -45,6 +48,18 @@ create function pg_temp.r(p_ej int, p_n int, p_fecha text, p_nif text, p_fac tex
     'total', (select sum((t->>'base')::numeric + (t->>'cuota')::numeric) from jsonb_array_elements(p_tramos) t), 'pagada', p_pagada, 'importe_pagado', null,
     'tipo_factura', 1, 'recargo_eq', false, 'gasto', null, 'prorrata', false, 'criterio_caja', p_caja)
 $$;
+create function pg_temp.presenta(p_emp uuid, p_y int, p_per text[]) returns void language plpgsql as $$
+declare p text; v_id uuid;
+begin
+  foreach p in array p_per loop
+    v_id := (public.conta_impuesto_303_calcular(p_emp, p_y, p) ->> 'declaracion')::uuid;
+    -- lo que quedó por compensar de antes, a mano: sin eso no hay resultado ni casillas
+    insert into public.tax_return_box (tax_return_id, account_id, company_id, box, value, origin, manual_reason)
+    select v_id, t.account_id, p_emp, '110', 0, 'manual', 'Prueba CAJ1' from public.tax_return t where t.id = v_id on conflict (tax_return_id, box) do nothing;
+    perform public.conta_impuesto_303_calcular(p_emp, p_y, p);
+    update public.tax_return set status = 'filed', filed_at = now(), filed_via = 'outside', aeat_csv = 'CAJ1PRUEBA' || p_y || p where id = v_id;
+  end loop;
+end $$;
 
 do $$
 declare
@@ -52,7 +67,7 @@ declare
   act constant uuid := 'c0e2b1b1-0000-4000-8000-0000000000c1';
   acts constant jsonb := '[{"numero":9,"actividad_id":"c0e2b1b1-0000-4000-8000-0000000000c1"}]';
   t21 constant jsonb := '[{"base":100,"pct":21,"cuota":21}]';
-  rec jsonb; x jsonb; y jsonb; v text; v_ret uuid; v_b uuid; v_d uuid; v_p text;
+  rec jsonb; x jsonb; y jsonb; v text; v_ret uuid; v_a uuid; v_b uuid; v_d uuid; v_p text;
 begin
   insert into public.company_tax_profile (company_id, account_id, tax_regime) values (emp, a, 'directa_simplificada')
   on conflict (company_id) do update set tax_regime = 'directa_simplificada';
@@ -74,6 +89,7 @@ begin
   if (x->'recibidas'->>'nuevas')::int <> 4 then raise exception 'PRUEBA CAJ1 · a: no han entrado 4 nuevas: %', x; end if;
   select string_agg(t.numero || '|' || t.criterio_caja, ';' order by t.numero) into v from public.conta_estimacion_erp10_tipo t where t.company_id = emp and t.ejercicio = 2031;
   perform pg_temp.espera('a · las marcas', v, '9401|true;9402|true;9403|false;9404|true');
+  select id into v_a from public.supplier_invoice where company_id = emp and invoice_number = 'CAJ1-A';
   select id into v_b from public.supplier_invoice where company_id = emp and invoice_number = 'CAJ1-B';
   select id into v_d from public.supplier_invoice where company_id = emp and invoice_number = 'CAJ1-D';
   perform pg_temp.espera('a · 1T', pg_temp.casillas(2031, '1T'), '28=300.00 29=63.00 74=350.00 75=68.00');
@@ -163,6 +179,57 @@ begin
   perform pg_temp.espera('g · 2026, nada de 2025', pg_temp.casillas(2026, '4T'), '');
   raise notice 'CAJ1 · g · lo presentado y 2025 se quedan como estaban ✓';
 
+  -- ── j · Lo de la revisión: cada factura, según lo que llevó de ella el 303 presentado ──
+  -- j1: todo deducido antes del 4T; al cambiar el pago al año siguiente no se deduce otra vez
+  delete from public.tax_return where company_id = emp and form_code in ('303', '390') and fiscal_year in (2031, 2032);
+  update public.conta_estimacion_erp10_tipo set criterio_caja = (numero = 9401) where company_id = emp and ejercicio = 2031;
+  perform pg_temp.presenta(emp, 2031, array['1T', '2T', '3T', '4T']);
+  update public.conta_estimacion_grupo set cobro_fecha = '2032-02-01' where company_id = emp and documento_id = v_a;
+  perform pg_temp.espera('j1 · no se deduce dos veces', pg_temp.casillas(2032, '1T') || pg_temp.casillas(2032, '4T'), '');
+  if (select value from public.conta_impuesto_390_casillas(emp, 2032) where box = '64') <> 0 then raise exception 'PRUEBA CAJ1 · j1: el 390 de 2032 la lleva otra vez.'; end if;
+  -- j2: marcada en ERP10 después de presentarse por su fecha: ya deducida, y así se queda
+  update public.conta_estimacion_erp10_tipo set criterio_caja = true where company_id = emp and ejercicio = 2031;
+  perform pg_temp.espera('j2 · marcada tarde', pg_temp.casillas(2032, '1T') || pg_temp.casillas(2032, '4T'), '');
+  -- j3: la que estaba en caja sigue en caja aunque se le quite la marca
+  delete from public.tax_return where company_id = emp and form_code = '303' and fiscal_year = 2031;
+  update public.conta_estimacion_grupo set cobro_fecha = null, cobro_importe = null where company_id = emp and documento_id in (v_a, v_b, v_d);
+  perform pg_temp.presenta(emp, 2031, array['1T', '2T', '3T', '4T']);
+  update public.conta_estimacion_erp10_tipo set criterio_caja = false where company_id = emp and ejercicio = 2031 and numero = 9404;
+  perform pg_temp.espera('j3 · sin la marca después', pg_temp.casillas(2032, '4T'), '28=750.00 29=152.00');
+  -- j4: llega marcada después de presentar su trimestre (que no la llevaba): no se deduce hasta que se paga
+  delete from public.tax_return where company_id = emp and form_code = '303' and fiscal_year = 2031;
+  update public.conta_estimacion_erp10_tipo set criterio_caja = (numero = 9405) where company_id = emp and ejercicio in (2025, 2031);
+  perform pg_temp.presenta(emp, 2031, array['1T']);
+  x := public.conta_estimacion_traer_erp10(emp, jsonb_build_array(pg_temp.r(2031, 9406, '2031-03-30', 'B00000431', 'CAJ1-F', t21, null, true)), '[]'::jsonb, acts, false, 'Prueba CAJ1');
+  if (x->'recibidas'->>'nuevas')::int <> 1 then raise exception 'PRUEBA CAJ1 · j4: no ha entrado: %', x; end if;
+  perform pg_temp.espera('j4 · 2T, sin pagar', pg_temp.casillas(2031, '2T'), '');
+  update public.conta_estimacion_grupo set cobro_fecha = '2031-04-15' where company_id = emp and documento_id = (select id from public.supplier_invoice where company_id = emp and invoice_number = 'CAJ1-F');
+  perform pg_temp.espera('j4 · 2T, pagada', pg_temp.casillas(2031, '2T'), '28=100.00 29=21.00');
+  update public.conta_estimacion_grupo set cobro_fecha = '2031-03-31' where company_id = emp and documento_id = (select id from public.supplier_invoice where company_id = emp and invoice_number = 'CAJ1-F');
+  perform pg_temp.espera('j4 · pagada en el 1T ya presentado: al 2T', pg_temp.casillas(2031, '2T'), '28=100.00 29=21.00');
+  y := public.conta_impuesto_303_calcular(emp, 2031, '2T');
+  select title into v from public.tax_return_check where tax_return_id = (y->>'declaracion')::uuid and check_key = 'cash_basis_supplier';
+  if v !~ '21,00 € se deducen en este 303 \(1\) y 0,00 € quedan' then raise exception 'PRUEBA CAJ1 · j4: lo comprobado no cuenta lo que deduce: %', v; end if;
+  select title into v from public.tax_return_check where tax_return_id = (y->>'declaracion')::uuid and check_key = 'book_vs_303';
+  if v !~ 'solo se deduce lo que se ha pagado' then raise exception 'PRUEBA CAJ1 · j4: el trimestre que solo tiene el pago dice: %', v; end if;
+  -- j5: por meses, un pago apuntado tarde pasa al primer mes abierto
+  delete from public.tax_return where company_id = emp and form_code = '303' and fiscal_year = 2031;
+  update public.tax_obligation set cadence = 'monthly' where company_id = emp and form_code = '303';
+  update public.conta_estimacion_grupo set cobro_fecha = null where company_id = emp and documento_id = (select id from public.supplier_invoice where company_id = emp and invoice_number = 'CAJ1-F');
+  perform pg_temp.presenta(emp, 2031, array['01', '02', '03', '04']);
+  update public.conta_estimacion_grupo set cobro_fecha = '2031-04-02' where company_id = emp and documento_id = (select id from public.supplier_invoice where company_id = emp and invoice_number = 'CAJ1-F');
+  perform pg_temp.espera('j5 · al primer mes abierto', pg_temp.casillas(2031, '05'), '28=100.00 29=21.00');
+  update public.tax_obligation set cadence = 'quarterly' where company_id = emp and form_code = '303';
+  -- j6: de enero a septiembre de 2026, sin un 303 presentado que diga otra cosa, por la fecha de la factura; desde octubre, en caja
+  delete from public.tax_return where company_id = emp and form_code = '303' and fiscal_year in (2026, 2031);
+  x := public.conta_estimacion_traer_erp10(emp, jsonb_build_array(pg_temp.r(2026, 9407, '2026-02-10', 'B00000431', 'CAJ1-G', t21, '2026-11-10', true),
+                                                                 pg_temp.r(2026, 9408, '2026-10-05', 'B00000431', 'CAJ1-H', t21, null, true)), '[]'::jsonb, acts, false, 'Prueba CAJ1');
+  if (x->'recibidas'->>'nuevas')::int <> 2 then raise exception 'PRUEBA CAJ1 · j6: no han entrado: %', x; end if;
+  perform pg_temp.espera('j6 · 1T de 2026', pg_temp.casillas(2026, '1T'), '28=100.00 29=21.00');
+  perform pg_temp.espera('j6 · 4T de 2026', pg_temp.casillas(2026, '4T'), '74=100.00 75=21.00');
+  update public.conta_estimacion_erp10_tipo set criterio_caja = (numero <> 9403) where company_id = emp and ejercicio = 2031;
+  raise notice 'CAJ1 · j · cada factura, según lo que llevó de ella lo presentado ✓';
+
   -- ── h · Con prorrata, y sin la marca ──
   update public.company_tax_profile set vat_prorata = true, vat_prorata_pct = 60 where company_id = emp;
   y := public.conta_impuesto_303_calcular(emp, 2031, '4T');
@@ -182,6 +249,111 @@ begin
   raise notice 'CAJ1 · h · con prorrata se para; sin marca, como siempre ✓';
 end $$;
 
+-- ── k · Los casos raros, cada uno desde el principio (se deshace al acabar) ──
+create function pg_temp.trae(p_n int, p_fecha text, p_fac text, p_pagada text, p_caja boolean, p_base numeric default 100, p_nif text default 'B00000431') returns void language plpgsql as $$
+declare x jsonb;
+begin
+  x := public.conta_estimacion_traer_erp10('c0e20000-0000-4000-8000-0000000000e3', jsonb_build_array(pg_temp.r(left(p_fecha, 4)::int, p_n, p_fecha, p_nif, p_fac,
+         jsonb_build_array(jsonb_build_object('base', p_base, 'pct', 21, 'cuota', round(p_base * 0.21, 2))), p_pagada, p_caja)), '[]'::jsonb, '[{"numero":9,"actividad_id":"c0e2b1b1-0000-4000-8000-0000000000c1"}]', false, 'Prueba CAJ1');
+  if (x->'recibidas'->>'nuevas')::int <> 1 then raise exception 'PRUEBA CAJ1 · k: no ha entrado %: %', p_fac, x; end if;
+end $$;
+create function pg_temp.pago(p_fac text, p_fecha date) returns void language sql as $$
+  update public.conta_estimacion_grupo set cobro_fecha = p_fecha where company_id = 'c0e20000-0000-4000-8000-0000000000e3'
+     and documento_id in (select id from public.supplier_invoice where company_id = 'c0e20000-0000-4000-8000-0000000000e3' and invoice_number = p_fac)
+$$;
+create function pg_temp.marca(p_n int, p_si boolean) returns void language sql as $$
+  update public.conta_estimacion_erp10_tipo set criterio_caja = p_si where company_id = 'c0e20000-0000-4000-8000-0000000000e3' and numero = p_n
+$$;
+-- presentado fuera, con las casillas de su justificante: las del borrador fuera y las del PDF puestas, como conta_impuesto_justificante_apuntar
+create function pg_temp.fuera(p_y int, p_p text, p_cajas jsonb) returns void language plpgsql as $$
+declare v_id uuid;
+begin
+  v_id := (public.conta_impuesto_303_calcular('c0e20000-0000-4000-8000-0000000000e3', p_y, p_p) ->> 'declaracion')::uuid;
+  delete from public.tax_return_box where tax_return_id = v_id;
+  insert into public.tax_return_box (tax_return_id, account_id, company_id, box, value, origin)
+  select v_id, t.account_id, t.company_id, k, n::numeric, 'justificante' from public.tax_return t, jsonb_each_text(p_cajas) q(k, n) where t.id = v_id;
+  update public.tax_return set status = 'filed', filed_at = now(), filed_via = 'outside', aeat_csv = 'CAJ1FUERA' || p_y || p_p where id = v_id;
+end $$;
+-- lo deducido en los 303 presentados del año, y la [64] del 390
+create function pg_temp.anio(p_y int) returns text language sql as $$
+  select (select coalesce(sum(b.value), 0)::numeric(12,2) from public.tax_return t join public.tax_return_box b on b.tax_return_id = t.id
+           where t.company_id = 'c0e20000-0000-4000-8000-0000000000e3' and t.form_code = '303' and t.fiscal_year = p_y and t.status = 'filed' and b.box in ('29', '31'))
+         || '|' || (select value::numeric(12,2) from public.conta_impuesto_390_casillas('c0e20000-0000-4000-8000-0000000000e3', p_y) where box = '64')
+$$;
+create function pg_temp.dice(p_y int, p_p text) returns text language sql as $$
+  select k.title from public.tax_return t join public.tax_return_check k on k.tax_return_id = t.id and k.check_key = 'cash_basis_supplier'
+   where t.company_id = 'c0e20000-0000-4000-8000-0000000000e3' and t.form_code = '303' and t.fiscal_year = p_y and t.period = p_p
+$$;
+do $$
+declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; y int; q int;
+begin
+  perform set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
+  delete from public.tax_return where company_id = emp and form_code in ('303', '390') and fiscal_year in (2026, 2031, 2032);
+  update public.supplier_invoice set exclude_from_vat_return = true where company_id = emp;
+  foreach y in array array[2031, 2032] loop
+    for q in 1..4 loop perform pg_temp.trae(9500 + q, make_date(y, q * 3 - 1, 15)::text, 'CAJ1-N' || y || q, null, false, 1000, 'B00000499'); end loop;
+  end loop;
+end $$;
+create function pg_temp.raro(k int) returns text language plpgsql as $$
+declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e3'; cuatro constant text[] := array['1T', '2T', '3T', '4T'];
+begin
+  begin
+    case k
+    when 1 then   -- llega sin marca tras presentar el 1T, el 2T la deduce por su fecha, y después aparece la marca
+      perform pg_temp.presenta(emp, 2031, array['1T']); perform pg_temp.trae(9601, '2031-02-10', 'CAJ1-K', null, false); perform pg_temp.presenta(emp, 2031, array['2T']);
+      perform pg_temp.marca(9601, true);
+      perform pg_temp.espera('k1 · el 3T no la quita', pg_temp.casillas(2031, '3T'), '28=1000.00 29=210.00');
+      perform pg_temp.presenta(emp, 2031, array['3T', '4T']); perform pg_temp.pago('CAJ1-K', '2032-02-01');
+      perform pg_temp.espera('k1 · ni otra vez al pagarla', pg_temp.casillas(2032, '1T') || '/' || pg_temp.anio(2031), '28=1000.00 29=210.00/861.00|861.00');
+    when 2 then   -- el 1T, fuera con la [74]; su pago se apunta después, el 2T la deduce, y luego se cambia el pago
+      perform pg_temp.trae(9601, '2031-01-10', 'CAJ1-K', null, true); perform pg_temp.fuera(2031, '1T', '{"28":1000,"29":210,"74":100,"75":21}');
+      perform pg_temp.pago('CAJ1-K', '2031-03-20'); perform pg_temp.presenta(emp, 2031, array['2T', '3T', '4T']);
+      if pg_temp.dice(2031, '2T') !~ 'ninguna por deducir en este periodo. Además, 21,00 € de 1 factura pagada en un trimestre ya presentado' then raise exception 'PRUEBA CAJ1 · k2: %', pg_temp.dice(2031, '2T'); end if;
+      perform pg_temp.pago('CAJ1-K', '2032-02-01');
+      perform pg_temp.espera('k2 · no se deduce dos veces', pg_temp.casillas(2032, '1T') || '/' || pg_temp.anio(2031), '28=1000.00 29=210.00/861.00|861.00');
+    when 3 then   -- llega tarde, se deduce al pagarla en 2032, y se le quita la marca
+      perform pg_temp.presenta(emp, 2031, cuatro); perform pg_temp.trae(9601, '2031-12-10', 'CAJ1-K', '2032-02-01', true); perform pg_temp.presenta(emp, 2032, array['1T']);
+      perform pg_temp.marca(9601, false);
+      perform pg_temp.espera('k3 · no se pierde', pg_temp.casillas(2032, '2T'), '28=1000.00 29=210.00');
+      perform pg_temp.presenta(emp, 2032, array['2T', '3T', '4T']); perform pg_temp.espera('k3 · los años', pg_temp.anio(2031) || ' ' || pg_temp.anio(2032), '840.00|840.00 861.00|861.00');
+    when 4 then   -- el 4T presentado antes que los otros tres: la pagada en el 1T se deduce en el 1T
+      perform pg_temp.trae(9601, '2031-01-10', 'CAJ1-K', '2031-02-01', true); perform pg_temp.presenta(emp, 2031, array['4T', '1T', '2T', '3T']);
+      perform pg_temp.espera('k4 · los trimestres, desordenados', pg_temp.anio(2031), '861.00|861.00');
+    when 5 then   -- el 1T se presentó vacío; llega después una marcada sin pagar
+      update public.supplier_invoice set exclude_from_vat_return = true where company_id = emp and invoice_number = 'CAJ1-N20311';
+      perform pg_temp.presenta(emp, 2031, array['1T']); perform pg_temp.trae(9601, '2031-02-10', 'CAJ1-K', null, true);
+      perform pg_temp.espera('k5 · no se deduce sin pagar', pg_temp.casillas(2031, '2T'), '28=1000.00 29=210.00');
+    when 6 then   -- el borrador del 4T, sin el pago; el justificante, con ella; y luego se apunta el pago
+      perform pg_temp.trae(9601, '2031-02-10', 'CAJ1-K', null, true); perform pg_temp.presenta(emp, 2031, array['1T', '2T', '3T']);
+      perform pg_temp.fuera(2031, '4T', '{"28":1100,"29":231}'); perform pg_temp.pago('CAJ1-K', '2031-11-10');
+      perform pg_temp.espera('k6 · lo presentado fuera', pg_temp.casillas(2032, '1T') || '/' || pg_temp.anio(2031), '28=1000.00 29=210.00/861.00|861.00');
+    when 7 then   -- el 1T, fuera sin la [74]; llega después una marcada sin pagar: por su fecha, y se dice
+      perform pg_temp.fuera(2031, '1T', '{"28":1000,"29":210}'); perform pg_temp.trae(9601, '2031-02-10', 'CAJ1-K', null, true); perform pg_temp.presenta(emp, 2031, array['2T']);
+      if pg_temp.dice(2031, '2T') !~ 'Ojo: 1 factura marcada sin fecha de pago, de un trimestre que se presentó fuera' then raise exception 'PRUEBA CAJ1 · k7: no avisa: %', pg_temp.dice(2031, '2T'); end if;
+    when 8 then   -- deducida, se descarta y se vuelve a traer con otro número de ERP10
+      perform pg_temp.trae(9601, '2031-02-10', 'CAJ1-K', '2031-05-10', true); perform pg_temp.presenta(emp, 2031, cuatro);
+      update public.supplier_invoice set status_before_discard = status, discard_reason = 'Prueba CAJ1', discarded_at = now(), status = 'descartada' where company_id = emp and invoice_number = 'CAJ1-K';
+      perform pg_temp.trae(9602, '2031-02-10', 'CAJ1-K', '2031-05-10', true);
+      perform pg_temp.espera('k8 · es la misma factura', pg_temp.casillas(2032, '1T'), '28=1000.00 29=210.00');
+    when 9 then   -- llega marcada tras presentar el 1T, el 2T la deja pendiente, y se le quita la marca: sigue esperando su pago
+      perform pg_temp.presenta(emp, 2031, array['1T']); perform pg_temp.trae(9601, '2031-02-10', 'CAJ1-K', null, true); perform pg_temp.presenta(emp, 2031, array['2T', '3T', '4T']);
+      perform pg_temp.marca(9601, false); perform pg_temp.pago('CAJ1-K', '2032-02-01');
+      perform pg_temp.espera('k9 · se deduce al pagarla', pg_temp.casillas(2032, '1T') || '/' || pg_temp.anio(2031), '28=1100.00 29=231.00/840.00|840.00');
+    end case;
+    raise exception using errcode = 'ZZ001';
+  exception when sqlstate 'ZZ001' then return 'k' || k || ' ✓'; end;
+end $$;
+select pg_temp.raro(1);
+select pg_temp.raro(2);
+select pg_temp.raro(3);
+select pg_temp.raro(4);
+select pg_temp.raro(5);
+select pg_temp.raro(6);
+select pg_temp.raro(7);
+select pg_temp.raro(8);
+select pg_temp.raro(9);
+do $$ begin raise notice 'CAJ1 · k · los casos raros: los 303 presentados suman lo del 390 ✓'; end $$;
+
 -- ── i · Como usuario: los permisos de verdad ──
 select set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
 set local role authenticated;
@@ -199,6 +371,6 @@ begin
 end $$;
 reset role;
 do $$ begin
-  raise notice 'PRUEBA CAJ1: en verde (a, b, c, d, e, f, g, h e i).';
+  raise notice 'PRUEBA CAJ1: en verde (a, b, c, d, e, f, g, j, h, k e i).';
 end $$;
 rollback;

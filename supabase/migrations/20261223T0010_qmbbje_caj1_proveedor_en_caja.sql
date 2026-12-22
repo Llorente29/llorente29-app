@@ -19,13 +19,13 @@
 --   · no alcanza a las intracomunitarias ni a la inversión del sujeto pasivo.
 -- Un pago a medias no deduce hasta que se completa (la ley deja deducir la parte pagada: se deduce después, nunca de más).
 --
--- LO PRESENTADO NO SE MUEVE: solo cuenta desde 2026 y solo si el 303 del periodo de la factura no está presentado sin la [74]. Si se
--- presentó sin ella, esas facturas ya se dedujeron por su fecha, y así se quedan. 2025, igual que hasta hoy.
--- Lo que se dedujo en un año cerrado queda escrito en «Lo comprobado» de su último 303 (la lista «deducidas»): una fecha de pago puesta
--- o cambiada después no la deduce dos veces ni la pierde (pasa al primer 303 del año siguiente).
+-- LO PRESENTADO NO SE MUEVE, factura a factura (_conta_303_caja_docs): lo que un 303 presentado dedujo de ella por su fecha, así se queda;
+-- lo que ya dedujo al pagarse no se deduce otra vez aunque cambie su fecha de pago; y lo que no llevó pasa al primer 303 abierto. Cada
+-- 303 guarda en «Lo comprobado» las que deduce («deducidas») y las que esperan («pendientes»). 2025, igual que hasta hoy; y de enero a septiembre de 2026,
+-- sin un 303 presentado en Sumied que diga otra cosa, se dan por deducidas por su fecha (su plazo ya pasó).
 --
--- AÑADE: la columna conta_estimacion_erp10_tipo.criterio_caja (la marca de ERP10; falso) y las funciones _conta_303_caja_docs,
--- _conta_303_caja_apuntes y conta_impuesto_303_caja.
+-- AÑADE: la columna conta_estimacion_erp10_tipo.criterio_caja (la marca de ERP10; falso) y las funciones
+-- _conta_303_presentado_en, _conta_303_caja_docs, _conta_303_caja_apuntes y conta_impuesto_303_caja.
 -- CAMBIA en caliente, misma firma (regla 2), por sustitución de texto medido en producción el 22/12 (cada trozo, las veces dichas; si
 -- no, para) y con respaldo: las siete funciones de arriba; y la lista de claves de tax_return_check (una más: «cash_basis_supplier»).
 -- El apunte de la recibida sigue en su fecha, con su base y su cuota y 0 deducible: el 347, el 349 y las reglas de modelos no cambian.
@@ -40,61 +40,148 @@ comment on column public.conta_estimacion_erp10_tipo.criterio_caja is
   'CAJ1 · La marca CriterioCaja de ERP10 en la recibida: su proveedor está en el criterio de caja y su I.V.A. se deduce al pagarla.';
 
 -- 2 · Las funciones nuevas ────────────────────────────────────────────────────────────────────────────────────────────────────
--- Las recibidas marcadas de una empresa: su día, el del pago completo (si se sabe) y el día en que su I.V.A. se deduce.
-create or replace function public._conta_303_caja_docs(p_company uuid)
-returns table (doc uuid, dia date, pagada date, deduce date)
+-- El 303 presentado que cubre un día (con la cadencia que tuviera), y si lo presentado es lo que calculó Sumied (guarda sus líneas) o es de
+-- fuera: sin calcular aquí, con las casillas de su justificante, o sin la [74] cuando el borrador de Sumied llevaba facturas en caja.
+create or replace function public._conta_303_presentado_en(p_company uuid, p_dia date, out ret uuid, out desde date, out hasta date, out de_sumied boolean)
 language sql stable security definer set search_path = public as $$
-  with marcadas as (
-    select distinct x.documento_id from public.conta_estimacion_erp10_tipo k
-      join public.conta_estimacion_erp10 x on x.company_id = k.company_id and x.ejercicio = k.ejercicio and x.actividad = k.actividad and x.numero = k.numero
-     where k.company_id = p_company and k.criterio_caja and x.tipo = 'recibida'
-  ), d as (
-    select si.id, si.invoice_date as dia, make_date(extract(year from si.invoice_date)::int + 1, 12, 31) as tope,
-           -- Pagada entera: con fecha y, si se sabe cuánto, al menos su total.
-           (select g.cobro_fecha from public.conta_estimacion_grupo g
-             where g.account_id = si.account_id and g.company_id = si.company_id and g.documento = 'recibida' and g.documento_id = si.id
-               and (g.cobro_importe is null or abs(g.cobro_importe) >= abs(coalesce(si.grand_total, 0)) - 0.005) limit 1) as pagada
-      from marcadas m join public.supplier_invoice si on si.id = m.documento_id and si.company_id = p_company
-     where si.invoice_date is not null
-  ), t as (
-    select d.*, case when d.pagada is null then d.tope else least(greatest(d.pagada, d.dia), d.tope) end as cuando from d
-  ), cerrados as (   -- los años cerrados con su lista: el último 303 presentado
-    select c.fiscal_year as anio, k.detail -> 'deducidas' as ids
-      from public.tax_return c join public.tax_return_check k on k.tax_return_id = c.id and k.check_key = 'cash_basis_supplier' and k.detail ? 'deducidas'
-     where c.company_id = p_company and c.form_code = '303' and c.period in ('4T', '12') and c.sequence = 1
-       and c.status in ('filed', 'booked', 'paid', 'offset', 'refunded')
-  )
-  select t.id, t.dia, t.pagada,
-         case when s.en is not null then case when extract(year from t.cuando)::int = s.en then t.cuando else make_date(s.en, 12, 31) end
-              when s.falta is not null then make_date(s.falta + 1, 1, 1)
-              else t.cuando end
-    from t cross join lateral (
-      select (select min(c.anio) from cerrados c where c.ids ? t.id::text) as en,
-             -- Tocaba en un año ya cerrado que no la llevó: al siguiente que siga abierto.
-             (select max(c.anio) from cerrados c where c.anio >= extract(year from t.cuando)::int
-                and exists (select 1 from cerrados e where e.anio = extract(year from t.cuando)::int)) as falta) s
+  select t.id, f.desde, f.hasta,
+         exists (select 1 from public.tax_return_check k where k.tax_return_id = t.id and k.check_key = 'book_vs_303')
+         and not exists (select 1 from public.tax_return_box b where b.tax_return_id = t.id and b.origin = 'justificante' and b.box in ('27', '28', '29', '45', '46', '71'))
+         and (exists (select 1 from public.tax_return_box b where b.tax_return_id = t.id and b.box = '74' and coalesce(b.value, 0) <> 0)
+              or not exists (select 1 from public.tax_return_line l where l.tax_return_id = t.id and l.vat_book_entry_id is null and l.frozen ->> 'deducida_porque' = 'criterio_caja'))
+    from public.tax_return t cross join lateral public.conta_impuesto_periodo_fechas(t.fiscal_year, t.period) f
+   where t.company_id = p_company and t.form_code = '303' and t.fiscal_year = extract(year from p_dia)::int and t.sequence = 1
+     and t.status in ('filed', 'booked', 'paid', 'offset', 'refunded') and p_dia between f.desde and f.hasta
+   order by t.period limit 1
 $$;
+revoke all on function public._conta_303_presentado_en(uuid, date) from public, anon, authenticated;
+grant execute on function public._conta_303_presentado_en(uuid, date) to service_role;
+
+-- Las recibidas que van en criterio de caja, una a una: sus claves de ERP10, su día, lo que llevan y el día en que se deducen. Aquí, y
+-- solo aquí, se decide:
+--   · la que un 303 presentado ya dedujo al pagarse (su lista «deducidas»), en caja y en ese 303, cambie lo que cambie su pago o su marca;
+--   · si el 303 de su periodo está presentado y lo calculó Sumied, manda lo que llevó de ella: deducida por su fecha, así se queda; en caja,
+--     sigue en caja aunque en ERP10 le quiten la marca;
+--   · si no estaba en él (llegó tarde), manda el siguiente 303 presentado de ese año, que la regularizó: por su fecha, así se queda; en
+--     caja (su lista «pendientes»), sigue en caja. Si ninguno la vio, no se ha deducido: por la marca;
+--   · si su periodo se presentó fuera, en caja solo si llevó la [74];
+--   · si no consta presentado, por la marca; las de antes del 01/10/2026, no: su plazo pasó y, sin constancia, se dan por deducidas por fecha.
+-- Se deduce el día del pago completo o el 31/12 del año siguiente; y si ese periodo ya está presentado y no la llevó, en el primero
+-- abierto. Una factura descartada y traída otra vez es la misma (N.I.F., número y fecha): lo que se dedujo de ella, deducido está.
+create or replace function public._conta_303_caja_docs(p_company uuid)
+returns table (doc uuid, claves text[], dia date, base numeric, cuota numeric, inversion boolean, cobro date, pagada date, deduce date)
+language plpgsql stable security definer set search_path = public as $$
+declare s record; t record; n record; u record; v_ids uuid[]; v_llega timestamptz; v_porque text; v_hay boolean; v_si boolean;
+begin
+  if not exists (select 1 from public.conta_estimacion_erp10_tipo k where k.company_id = p_company and k.criterio_caja)
+     and not exists (select 1 from public.tax_return_check k where k.company_id = p_company and k.check_key = 'cash_basis_supplier') then return; end if;
+  if not public._conta_303_estimacion(p_company) then return; end if;
+  for s in
+    with c as (
+      select x.documento_id as id from public.conta_estimacion_erp10_tipo k
+        join public.conta_estimacion_erp10 x on x.company_id = k.company_id and x.ejercicio = k.ejercicio and x.actividad = k.actividad and x.numero = k.numero
+       where k.company_id = p_company and k.criterio_caja and x.tipo = 'recibida'
+      union
+      select l.supplier_invoice_id from public.tax_return_check k join public.tax_return_line l on l.tax_return_id = k.tax_return_id
+       where k.company_id = p_company and k.check_key = 'cash_basis_supplier' and l.vat_book_entry_id is null and l.frozen ->> 'deducida_porque' = 'criterio_caja'
+      union
+      select z.id::uuid from public.tax_return_check k
+        cross join lateral jsonb_array_elements_text(coalesce(k.detail -> 'deducidas', '[]') || coalesce(k.detail -> 'pendientes', '[]')) z(id)
+       where k.company_id = p_company and k.check_key = 'cash_basis_supplier'
+    )
+    select si.id, si.issuer_tax_id as nif, si.invoice_number as numero, si.created_at, si.invoice_date as dia, si.tax_total as cuota, coalesce(si.grand_total, 0) as total, m.claves, coalesce(m.marcada, false) as marcada,
+           -- la base, como en los apuntes del 303: un tramo exento de una factura con I.V.A. no cuenta (ALT8c)
+           case when exists (select 1 from public.supplier_invoice_tax z where z.supplier_invoice_id = si.id and z.account_id = si.account_id
+                                and coalesce(z.vat_pct, 0) = 0 and coalesce(z.vat_amount, 0) = 0 and coalesce(z.surcharge_amount, 0) = 0 and z.base <> 0)
+                then coalesce((select sum(z.base) from public.supplier_invoice_tax z where z.supplier_invoice_id = si.id and z.account_id = si.account_id
+                                and not (coalesce(z.vat_pct, 0) = 0 and coalesce(z.vat_amount, 0) = 0 and coalesce(z.surcharge_amount, 0) = 0)), 0)
+                else coalesce(si.tax_base_total, 0) end as base,
+           exists (select 1 from public.conta_estimacion_bien bi where bi.account_id = si.account_id and bi.company_id = si.company_id
+                      and bi.factura_compra = si.invoice_number and bi.fecha_compra = si.invoice_date) as inversion,
+           g.cobro_fecha, g.cobro_importe
+      from c join public.supplier_invoice si on si.id = c.id and si.company_id = p_company
+      join public.conta_estimacion_grupo g on g.account_id = si.account_id and g.company_id = si.company_id and g.documento = 'recibida' and g.documento_id = si.id
+      -- su marca, la de su primer número del último año, como el TipoFactura en los apuntes; y todas sus claves de ERP10
+      cross join lateral (select array_agg(x.ejercicio || '/' || x.actividad || '/' || x.numero) as claves,
+                                 (array_agg(k.criterio_caja order by x.ejercicio desc, x.numero) filter (where k.numero is not null))[1] as marcada,
+                                 (array_agg(k.recargo_eq order by x.ejercicio desc, x.numero) filter (where k.numero is not null))[1] as recargo_eq,
+                                 (array_agg(k.tipo_factura order by x.ejercicio desc, x.numero) filter (where k.numero is not null))[1] as tipo
+                            from public.conta_estimacion_erp10 x
+                            left join public.conta_estimacion_erp10_tipo k on k.company_id = x.company_id and k.ejercicio = x.ejercicio and k.actividad = x.actividad and k.numero = x.numero
+                           where x.account_id = si.account_id and x.company_id = si.company_id and x.tipo = 'recibida' and x.documento_id = si.id) m
+     where si.invoice_date >= '2026-01-01' and si.discarded_at is null and si.status not in ('anulada', 'descartada')
+       -- El régimen no alcanza a la autoliquidada; un abono, la de recargo y la que no va al 303, como siempre.
+       and si.tax_total > 0 and si.doc_kind is distinct from 'credit_note' and coalesce(si.surcharge_total, 0) = 0 and not coalesce(m.recargo_eq, false)
+       and not coalesce(si.exclude_from_vat_return, false) and not coalesce(si.deduction_rectification, false)
+       and coalesce(m.tipo, -1) not in (3, 5, 7)
+       and (coalesce(m.tipo, -1) = 1 or abs(coalesce(si.grand_total, 0) - (coalesce(si.tax_base_total, 0) - coalesce(si.withholding_amount, 0))) >= 0.02)
+       and not exists (select 1 from public.vat_book_entry v where v.account_id = si.account_id and v.source_type = 'supplier_invoice' and v.source_id = si.id and v.voided_at is null)
+  loop
+    -- Ella y, si se descartó y se volvió a traer, las de antes.
+    select array_agg(o.id) || s.id, least(min(o.created_at), s.created_at) into v_ids, v_llega from public.supplier_invoice o
+     where o.company_id = p_company and o.id <> s.id and (o.discarded_at is not null or o.status in ('anulada', 'descartada'))
+       and nullif(btrim(s.nif), '') is not null and o.issuer_tax_id = s.nif and nullif(btrim(s.numero), '') is not null and o.invoice_number = s.numero and o.invoice_date = s.dia;
+    -- ¿La dedujo ya al pagarse un 303 presentado?
+    u := null;
+    select f.desde, f.hasta into u from public.tax_return_check k join public.tax_return r on r.id = k.tax_return_id
+      cross join lateral public.conta_impuesto_periodo_fechas(r.fiscal_year, r.period) f
+     where k.company_id = p_company and k.check_key = 'cash_basis_supplier' and k.detail -> 'deducidas' ?| v_ids::text[] and r.form_code = '303' and r.sequence = 1
+       and r.status in ('filed', 'booked', 'paid', 'offset', 'refunded') order by f.hasta limit 1;
+    -- ¿Va en caja?
+    select * into t from public._conta_303_presentado_en(p_company, s.dia);
+    select true, l.frozen ->> 'deducida_porque' into v_hay, v_porque from public.tax_return_line l
+     where l.tax_return_id = t.ret and l.supplier_invoice_id = any (v_ids) and l.vat_book_entry_id is null limit 1;
+    if u.hasta is not null then v_si := true;
+    elsif v_hay and t.de_sumied then v_si := v_porque is not distinct from 'criterio_caja';
+    elsif t.ret is not null and exists (select 1 from public.tax_return_check k join public.tax_return r on r.id = k.tax_return_id
+            cross join lateral public.conta_impuesto_periodo_fechas(r.fiscal_year, r.period) f cross join lateral public._conta_303_presentado_en(p_company, f.desde) q
+           where k.company_id = p_company and k.check_key = 'cash_basis_supplier' and k.detail -> 'pendientes' ?| v_ids::text[] and r.form_code = '303' and q.ret = r.id and q.de_sumied) then v_si := true;
+    elsif t.ret is not null and exists (select 1 from public.tax_return r cross join lateral public.conta_impuesto_periodo_fechas(r.fiscal_year, r.period) f
+            cross join lateral public._conta_303_presentado_en(p_company, f.desde) q
+           where r.company_id = p_company and r.form_code = '303' and r.fiscal_year = extract(year from s.dia)::int and r.period ~ '^[2-4]T$' and r.sequence = 1
+             and r.status in ('filed', 'booked', 'paid', 'offset', 'refunded') and f.desde > t.hasta and r.calculated_at >= v_llega and q.ret = r.id and q.de_sumied) then v_si := false;
+    elsif not s.marcada then v_si := false;
+    elsif t.ret is null then v_si := s.dia >= '2026-10-01';
+    elsif not t.de_sumied then v_si := exists (select 1 from public.tax_return_box b where b.tax_return_id = t.ret and b.box = '74' and coalesce(b.value, 0) <> 0);
+    else v_si := true; end if;
+    if not v_si then continue; end if;
+    doc := s.id; claves := coalesce(s.claves, '{}'); dia := s.dia; base := s.base; cuota := s.cuota; inversion := s.inversion; cobro := s.cobro_fecha;
+    -- Pagada entera: con fecha y, si se sabe cuánto, al menos su total.
+    pagada := case when s.cobro_importe is null or abs(s.cobro_importe) >= abs(s.total) - 0.005 then s.cobro_fecha end;
+    deduce := make_date(extract(year from s.dia)::int + 1, 12, 31);
+    if pagada is not null then deduce := least(greatest(pagada, s.dia), deduce); end if;
+    select * into n from public._conta_303_presentado_en(p_company, deduce);
+    if u.hasta is not null then
+      -- En ese se queda; salvo que su periodo se presentara fuera y ese solo la regularizara.
+      if deduce not between u.desde and u.hasta and not (n.ret is not null and not n.de_sumied and deduce < u.desde and extract(year from deduce) = extract(year from u.desde)) then
+        deduce := u.hasta;
+      end if;
+    elsif n.ret is not null and n.de_sumied then
+      -- Tocaba en uno ya presentado que no la llevó: al primero abierto.
+      while n.ret is not null loop
+        deduce := n.hasta + 1;
+        select * into n from public._conta_303_presentado_en(p_company, deduce);
+      end loop;
+    end if;
+    return next;
+  end loop;
+end $$;
 revoke all on function public._conta_303_caja_docs(uuid) from public, anon, authenticated;
 grant execute on function public._conta_303_caja_docs(uuid) to service_role;
 
--- Los apuntes cuyo I.V.A. se deduce entre dos días, ya con su deducible: los de su periodo que el 303 lleva en criterio de caja.
+-- Las que se deducen entre dos días, como apuntes del libro (con todo su I.V.A. deducible): para el 390.
 create or replace function public._conta_303_caja_apuntes(p_company uuid, p_desde date, p_hasta date)
 returns setof public.vat_book_entry
-language plpgsql stable security definer set search_path = public as $$
-declare v_docs uuid[]; v_mensual boolean;
-begin
-  if not exists (select 1 from public.conta_estimacion_erp10_tipo k where k.company_id = p_company and k.criterio_caja) then return; end if;
-  select array_agg(d.doc) into v_docs from public._conta_303_caja_docs(p_company) d where d.deduce between p_desde and p_hasta;
-  if v_docs is null then return; end if;
-  v_mensual := coalesce(public.conta_impuesto_cadencia_de(p_company, '303'), 'quarterly') = 'monthly';
-  return query
-  select w.* from (select distinct extract(year from d.dia)::int as anio,
-                          case when v_mensual then to_char(d.dia, 'MM') else extract(quarter from d.dia)::int || 'T' end as per
-                     from public._conta_303_caja_docs(p_company) d where d.doc = any (v_docs)) p
-    cross join lateral public.conta_impuesto_303_apuntes(p_company, p.anio, p.per) v
-    cross join lateral jsonb_populate_record(v, jsonb_build_object('deductible_amount', v.tax_amount, 'deduction_reason', null)) w
-   where v.id is null and v.source_type = 'supplier_invoice' and v.deduction_reason = 'criterio_caja' and v.source_id = any (v_docs);
-end $$;
+language sql stable security definer set search_path = public as $$
+  select w.* from public._conta_303_caja_docs(p_company) d join public.supplier_invoice si on si.id = d.doc
+    cross join lateral jsonb_populate_record(null::public.vat_book_entry, jsonb_build_object(
+      'account_id', si.account_id, 'company_id', si.company_id, 'book', case when d.inversion then 'investment' else 'received' end, 'invoice_type', 'F1',
+      'number', si.invoice_number, 'issue_date', si.invoice_date, 'received_date', si.invoice_date, 'counterpart_tax_id', si.issuer_tax_id,
+      'counterpart_name', si.issuer_name, 'counterpart_country', 'ES', 'operation_key', '01', 'tax_base', d.base, 'tax_amount', d.cuota,
+      'deductible_amount', d.cuota, 'surcharge_amount', 0, 'deductible_later', false, 'reverse_charge', false, 'investment_good', d.inversion,
+      'source_type', 'supplier_invoice', 'source_id', si.id)) w
+   where d.deduce between p_desde and p_hasta
+$$;
 revoke all on function public._conta_303_caja_apuntes(uuid, date, date) from public, anon, authenticated;
 grant execute on function public._conta_303_caja_apuntes(uuid, date, date) to service_role;
 
@@ -107,19 +194,13 @@ begin
   if auth.uid() is not null and not public.conta_impuesto_puede_gestionar(p_company) then
     raise exception 'Solo un administrador o un encargado de la empresa, o su asesoría con su consentimiento, mira sus impuestos.' using errcode = '42501';
   end if;
-  if not exists (select 1 from public.conta_estimacion_erp10_tipo k where k.company_id = p_company and k.criterio_caja) then return; end if;
-  select * into v_desde, v_hasta from public.conta_impuesto_periodo_fechas(p_year, p_period);
+  select f.desde, f.hasta into v_desde, v_hasta from public.conta_impuesto_periodo_fechas(p_year, p_period) f;
   return query
-  select q.c, sum(q.v) from (
-    select k.c, k.v from public.conta_impuesto_303_apuntes(p_company, p_year, p_period) a
-      cross join lateral (values ('74'::text, a.tax_base), ('75'::text, a.tax_amount)) k(c, v)
-     where a.id is null and a.deduction_reason = 'criterio_caja'
-    union all
-    select k.c, k.v from public._conta_303_caja_apuntes(p_company, v_desde, v_hasta) a
-      cross join lateral public.conta_impuesto_303_cajas(a) x
-      cross join lateral (values (x.cajas[1], a.tax_base), (x.cajas[2], a.deductible_amount)) k(c, v)
-     where cardinality(x.cajas) = 2) q
-   group by q.c having sum(q.v) <> 0;
+  select k.c, sum(k.v) from public._conta_303_caja_docs(p_company) d
+    cross join lateral (values ('74'::text, d.base, d.dia), ('75', d.cuota, d.dia), (case when d.inversion then '30' else '28' end, d.base, d.deduce),
+                               (case when d.inversion then '31' else '29' end, d.cuota, d.deduce)) k(c, v, cuando)
+   where k.cuando between v_desde and v_hasta
+   group by k.c having sum(k.v) <> 0;
 end $$;
 revoke all on function public.conta_impuesto_303_caja(uuid, integer, text) from public, anon;
 grant execute on function public.conta_impuesto_303_caja(uuid, integer, text) to authenticated, service_role;
@@ -174,30 +255,13 @@ select pg_temp.caj1_cambiar('public.conta_estimacion_traer_erp10(uuid,jsonb,json
 -- 4b · Los apuntes del 303: la recibida en criterio de caja sigue en su fecha con 0 deducible; lo deducido lo pone conta_impuesto_303_caja.
 select pg_temp.caj1_cambiar('public.conta_impuesto_303_apuntes(uuid,integer,text)', array[
   array['v_pt text; v_pp numeric;   -- PRO1' || chr(10), 'v_pt text; v_pp numeric;   -- PRO1' || chr(10) ||
-        '  v_caja boolean := false;   -- CAJ1' || chr(10), '1'],
+        '  v_caja uuid[];   -- CAJ1' || chr(10), '1'],
   array['  select p.tipo, p.provisional into v_pt, v_pp from public._conta_prorrata(p_company, p_year) p;' || chr(10),
         '  select p.tipo, p.provisional into v_pt, v_pp from public._conta_prorrata(p_company, p_year) p;' || chr(10) ||
-        '  -- CAJ1 · Las de un proveedor en criterio de caja, desde 2026 y si el 303 de este periodo no está presentado sin la [74] (entonces ya' || chr(10) ||
-        '  -- se dedujeron por su fecha, y así se quedan).' || chr(10) ||
-        '  v_caja := p_year >= 2026 and exists (select 1 from public.conta_estimacion_erp10_tipo k where k.company_id = p_company and k.criterio_caja)' || chr(10) ||
-        '            and not exists (select 1 from public.tax_return t where t.company_id = p_company and t.form_code = ''303'' and t.fiscal_year = p_year and t.period = p_period' || chr(10) ||
-        '                               and t.sequence = 1 and t.status in (''filed'', ''booked'', ''paid'', ''offset'', ''refunded'')' || chr(10) ||
-        '                               and not exists (select 1 from public.tax_return_box b where b.tax_return_id = t.id and b.box = ''74'' and coalesce(b.value, 0) <> 0));' || chr(10), '1'],
-  array['''deductible_amount'', case when pp.pct is null then', '''deductible_amount'', case when cj.si then 0 when pp.pct is null then', '1'],
-  array['when tp.recargo_eq then ''recargo_equivalencia'' when pp.pct is not null', 'when tp.recargo_eq then ''recargo_equivalencia'' when cj.si then ''criterio_caja'' when pp.pct is not null', '1'],
-  array['order by x.ejercicio desc, x.numero limit 1), false) as prorrata_erp10) tp' || chr(10),
-        'order by x.ejercicio desc, x.numero limit 1), false) as prorrata_erp10,' || chr(10) ||
-        '                        -- CAJ1 · La marca CriterioCaja de ERP10.' || chr(10) ||
-        '                        v_caja and coalesce((select k.criterio_caja from public.conta_estimacion_erp10 x' || chr(10) ||
-        '                                    join public.conta_estimacion_erp10_tipo k on k.company_id = x.company_id and k.ejercicio = x.ejercicio' || chr(10) ||
-        '                                                                             and k.actividad = x.actividad and k.numero = x.numero' || chr(10) ||
-        '                                   where x.account_id = si.account_id and x.company_id = si.company_id and x.tipo = ''recibida''' || chr(10) ||
-        '                                     and x.documento_id = si.id order by x.ejercicio desc, x.numero limit 1), false) as caja_erp10) tp' || chr(10), '1'],
-  array['    cross join lateral (select case when v_pp is null or tp.recargo_eq then null' || chr(10),
-        '    -- CAJ1 · El régimen no alcanza a la autoliquidada; un abono, la de recargo y la que no va al 303, como siempre.' || chr(10) ||
-        '    cross join lateral (select tp.caja_erp10 and not tp.recargo_eq and coalesce(si.surcharge_total, 0) = 0 and not al.autoliquidada and not s.abono and si.tax_total > 0' || chr(10) ||
-        '                               and not coalesce(si.exclude_from_vat_return, false) and not coalesce(si.deduction_rectification, false) as si) cj' || chr(10) ||
-        '    cross join lateral (select case when v_pp is null or tp.recargo_eq then null' || chr(10), '1']
+        '  -- CAJ1 · Las de un proveedor en criterio de caja: su apunte, en su fecha y sin deducir (lo decide _conta_303_caja_docs).' || chr(10) ||
+        '  select array_agg(d.doc) into v_caja from public._conta_303_caja_docs(p_company) d where d.dia between v_desde and v_hasta;' || chr(10), '1'],
+  array['''deductible_amount'', case when pp.pct is null then', '''deductible_amount'', case when coalesce(si.id = any (v_caja), false) then 0 when pp.pct is null then', '1'],
+  array['when tp.recargo_eq then ''recargo_equivalencia'' when pp.pct is not null', 'when tp.recargo_eq then ''recargo_equivalencia'' when coalesce(si.id = any (v_caja), false) then ''criterio_caja'' when pp.pct is not null', '1']
 ]);
 
 -- 4c · El cálculo: sus casillas, y dicho en «Lo comprobado».
@@ -211,35 +275,60 @@ select pg_temp.caj1_cambiar('public.conta_impuesto_303_calcular(uuid,integer,tex
   array['            union all select g.caja, g.valor from public.conta_impuesto_303_prorrata(p_company, p_year, p_period) g) s   -- PRO1: la [44]' || chr(10),
         '            union all select g.caja, g.valor from public.conta_impuesto_303_prorrata(p_company, p_year, p_period) g   -- PRO1: la [44]' || chr(10) ||
         '            union all select g.caja, g.valor from public.conta_impuesto_303_caja(p_company, p_year, p_period) g) s   -- CAJ1' || chr(10), '1'],
+  array['               when v_lineas = 0 then ''No hay facturas',
+        '               when v_lineas = 0 and exists (select 1 from public.conta_impuesto_303_caja(p_company, p_year, p_period)) then   -- CAJ1' || chr(10) ||
+        '                 ''Ninguna factura es de este periodo: solo se deduce lo que se ha pagado de un proveedor en criterio de caja (abajo).''' || chr(10) ||
+        '               when v_lineas = 0 then ''No hay facturas', '1'],
   array['  -- Lo que quedó por compensar antes: si no se sabe, se pide (no se da por 0).' || chr(10),
         '  -- CAJ1 · Las de un proveedor en criterio de caja, dichas: cuánto I.V.A. había por deducir = lo que se deduce aquí + lo que queda.' || chr(10) ||
-        '  if v_est and exists (select 1 from public.conta_estimacion_erp10_tipo k where k.company_id = p_company and k.criterio_caja) then' || chr(10) ||
+        '  if v_est then' || chr(10) ||
         '    insert into public.tax_return_check (tax_return_id, account_id, company_id, check_key, result, title, detail)' || chr(10) ||
-        '    select r.id, c.account_id, p_company, ''cash_basis_supplier'', case when z.sin_fecha + z.abonos + z.sin_marca > 0 then ''warning'' else ''ok'' end,' || chr(10) ||
-        '           ''Facturas de un proveedor en criterio de caja: '' || translate(to_char(z.ded + z.queda, e), '',.'', ''.,'') || '' € de I.V.A. por deducir de '' || (z.n_ded + z.n_queda) || case when z.n_ded + z.n_queda = 1 then '' factura'' else '' facturas'' end ||' || chr(10) ||
-        '           '': '' || translate(to_char(z.ded, e), '',.'', ''.,'') || '' € se deducen en este 303 ('' || z.n_ded || '') y '' || translate(to_char(z.queda, e), '',.'', ''.,'') || '' € quedan para cuando se paguen ('' || z.n_queda || '').'' ||' || chr(10) ||
+        '    select r.id, c.account_id, p_company, ''cash_basis_supplier'', case when z.sin_fecha + z.a_medias + z.abonos + z.sin_marca + z.por_fecha > 0 then ''warning'' else ''ok'' end,' || chr(10) ||
+        '           ''Facturas de un proveedor en criterio de caja: '' || case when z.n_ded + z.n_queda = 0 then ''ninguna por deducir en este periodo.'' else translate(to_char(z.ded + z.queda, e), '',.'', ''.,'') || '' € de I.V.A. por deducir de '' || (z.n_ded + z.n_queda) || case when z.n_ded + z.n_queda = 1 then '' factura'' else '' facturas'' end ||' || chr(10) ||
+        '           '': '' || translate(to_char(z.ded, e), '',.'', ''.,'') || '' € se deducen en este 303 ('' || z.n_ded || '') y '' || translate(to_char(z.queda, e), '',.'', ''.,'') || '' € quedan para cuando se paguen ('' || z.n_queda || '').'' end ||' || chr(10) ||
+        '           case when z.n_reg > 0 then '' Además, '' || translate(to_char(z.reg, e), '',.'', ''.,'') || '' € de '' || z.n_reg || case when z.n_reg = 1 then '' factura pagada'' else '' facturas pagadas'' end || '' en un trimestre ya presentado: si aquel 303 no lo llevó, se regulariza aquí.'' else '''' end ||' || chr(10) ||
         '           case when z.n74 > 0 then '' Las de este periodo ('' || z.n74 || ''), en la [74] y la [75].'' else '''' end ||' || chr(10) ||
         '           case when z.sin_fecha > 0 then '' Sin fecha de pago: '' || z.sin_fecha || ''. Si ya están pagadas, ponla en Facturas › Recibidas y vuelve a calcular; si no se pagan, se deducen el 31 de diciembre del año siguiente al de la factura.'' else '''' end ||' || chr(10) ||
         '           case when z.a_medias > 0 then '' Pagadas a medias: '' || z.a_medias || '', se deducen al completar el pago.'' else '''' end ||' || chr(10) ||
-        '           case when z.abonos > 0 then '' Ojo: '' || z.abonos || case when z.abonos = 1 then '' abono marcado resta'' else '' abonos marcados restan'' end || '' por su fecha.'' else '''' end ||' || chr(10) ||
-        '           case when z.sin_marca > 0 then '' Ojo: '' || z.sin_marca || case when z.sin_marca = 1 then '' factura'' else '' facturas'' end || '' de este periodo del mismo proveedor sin la marca: se deduce por su fecha. Si también es de criterio de caja, márcala en ERP10 y vuelve a traerla.'' else '''' end,' || chr(10) ||
-        '           jsonb_build_object(''facturas'', z.n74, ''se_deducen'', z.n_ded, ''iva_deducido'', z.ded, ''quedan'', z.n_queda, ''iva_pendiente'', z.queda, ''sin_fecha'', z.sin_fecha, ''deducidas'', z.lista)' || chr(10) ||
-        '      from (select (select count(*) from public.tax_return_line t where t.tax_return_id = r.id and t.vat_book_entry_id is null and t.frozen->>''deducida_porque'' = ''criterio_caja'') as n74,' || chr(10) ||
-        '                   dd.n as n_ded, dd.cuota as ded, qq.n as n_queda, qq.cuota as queda, qq.sin_fecha, qq.a_medias,' || chr(10) ||
-        '                   (select count(*) from public.tax_return_line t join public.supplier_invoice si on si.id = t.supplier_invoice_id' || chr(10) ||
-        '                     where t.tax_return_id = r.id and si.doc_kind = ''credit_note'' and si.id in (select d.doc from public._conta_303_caja_docs(p_company) d)) as abonos,' || chr(10) ||
-        '                   (select count(*) from public.tax_return_line t join public.supplier_invoice si on si.id = t.supplier_invoice_id' || chr(10) ||
-        '                     where t.tax_return_id = r.id and p_year >= 2026 and cardinality(t.boxes) = 2 and nullif(btrim(si.issuer_tax_id), '''') is not null' || chr(10) ||
-        '                       and si.id not in (select d.doc from public._conta_303_caja_docs(p_company) d)' || chr(10) ||
-        '                       and si.issuer_tax_id in (select s2.issuer_tax_id from public._conta_303_caja_docs(p_company) d join public.supplier_invoice s2 on s2.id = d.doc where extract(year from d.dia)::int = p_year)) as sin_marca,' || chr(10) ||
-        '                   (select coalesce(jsonb_agg(a.source_id::text order by a.source_id), ''[]'') from public._conta_303_caja_apuntes(p_company, make_date(p_year, 1, 1), v_hasta) a) as lista' || chr(10) ||
-        '              from (select count(*) as n, coalesce(sum(a.deductible_amount), 0) as cuota from public._conta_303_caja_apuntes(p_company, v_desde, v_hasta) a) dd' || chr(10) ||
-        '              cross join (select count(*) as n, coalesce(sum(a.deductible_amount), 0) as cuota, count(*) filter (where g.cobro_fecha is null) as sin_fecha,' || chr(10) ||
-        '                                 count(*) filter (where g.cobro_fecha is not null and d.pagada is null) as a_medias' || chr(10) ||
-        '                            from public._conta_303_caja_apuntes(p_company, v_hasta + 1, ''9999-12-31'') a join public._conta_303_caja_docs(p_company) d on d.doc = a.source_id' || chr(10) ||
-        '                            left join public.conta_estimacion_grupo g on g.account_id = a.account_id and g.company_id = a.company_id and g.documento = ''recibida'' and g.documento_id = a.source_id' || chr(10) ||
-        '                           where a.issue_date <= v_hasta) qq) z' || chr(10) ||
-        '     where z.n74 + z.n_ded + z.n_queda + z.abonos + z.sin_marca > 0;' || chr(10) ||
+        '           case when z.abonos > 0 then '' Ojo: '' || z.abonos || case when z.abonos = 1 then '' abono marcado resta'' else '' abonos marcados restan'' end || '' por su fecha, aunque su factura no se haya deducido aún: míralo.'' else '''' end ||' || chr(10) ||
+        '           case when z.sin_marca > 0 then '' Ojo: '' || z.sin_marca || case when z.sin_marca = 1 then '' factura'' else '' facturas'' end || '' de este periodo del mismo proveedor sin la marca: se deduce por su fecha. Si también es de criterio de caja, márcala en ERP10 y vuelve a traerla antes de presentar.'' else '''' end ||' || chr(10) ||
+        '           case when z.por_fecha > 0 then '' Ojo: '' || z.por_fecha || case when z.por_fecha = 1 then '' factura marcada'' else '' facturas marcadas'' end || '' sin fecha de pago, de un trimestre que se presentó fuera sin la [74]: por su fecha, se regulariza aquí. Si no se ha pagado, míralo antes de presentar.'' else '''' end,' || chr(10) ||
+        '           jsonb_build_object(''facturas'', z.n74, ''se_deducen'', z.n_ded, ''iva_deducido'', z.ded, ''quedan'', z.n_queda, ''iva_pendiente'', z.queda, ''sin_fecha'', z.sin_fecha, ''deducidas'', z.lista, ''pendientes'', z.pendientes)' || chr(10) ||
+        '      from (select d.*, ot.abonos, ot.sin_marca, pf.por_fecha' || chr(10) ||
+        '              from (select count(*) filter (where d.dia between v_desde and v_hasta) as n74,' || chr(10) ||
+        '                           count(*) filter (where d.deduce between v_desde and v_hasta) as n_ded, coalesce(sum(d.cuota) filter (where d.deduce between v_desde and v_hasta), 0) as ded,' || chr(10) ||
+        '                           count(*) filter (where d.dia <= v_hasta and d.deduce > v_hasta) as n_queda, coalesce(sum(d.cuota) filter (where d.dia <= v_hasta and d.deduce > v_hasta), 0) as queda,' || chr(10) ||
+        '                           count(*) filter (where d.dia <= v_hasta and d.deduce > v_hasta and d.cobro is null) as sin_fecha,' || chr(10) ||
+        '                           count(*) filter (where d.dia <= v_hasta and d.deduce > v_hasta and d.cobro is not null and d.pagada is null) as a_medias,' || chr(10) ||
+        '                           count(*) filter (where d.antes and not d.contada) as n_reg, coalesce(sum(d.cuota) filter (where d.antes and not d.contada), 0) as reg,' || chr(10) ||
+        '                           -- Las que este 303 deja deducidas: las suyas y, por trimestres, las de los ya presentados de este año (las regulariza).' || chr(10) ||
+        '                           coalesce(jsonb_agg(d.doc::text order by d.doc) filter (where d.antes or d.deduce between v_desde and v_hasta), ''[]'') as lista,' || chr(10) ||
+        '                           coalesce(jsonb_agg(d.doc::text order by d.doc) filter (where d.dia <= v_hasta and d.deduce > v_hasta), ''[]'') as pendientes' || chr(10) ||
+        '                      from (select d.*, p_period ~ ''T$'' and d.deduce >= make_date(p_year, 1, 1) and d.deduce < v_desde' || chr(10) ||
+        '                                        and (select q.ret from public._conta_303_presentado_en(p_company, d.deduce) q) is not null as antes,' || chr(10) ||
+        '                                   exists (select 1 from public.tax_return_check k join public.tax_return t on t.id = k.tax_return_id where k.company_id = p_company and k.tax_return_id <> r.id' || chr(10) ||
+        '                                              and k.check_key = ''cash_basis_supplier'' and k.detail -> ''deducidas'' ? d.doc::text and t.form_code = ''303'' and t.sequence = 1' || chr(10) ||
+        '                                              and t.status in (''filed'', ''booked'', ''paid'', ''offset'', ''refunded'')) as contada' || chr(10) ||
+        '                              from public._conta_303_caja_docs(p_company) d) d) d' || chr(10) ||
+        '              cross join (select count(*) filter (where si.doc_kind = ''credit_note'' and m.marcada) as abonos,' || chr(10) ||
+        '                                 count(*) filter (where cardinality(t.boxes) = 2 and not m.marcada and t.frozen ->> ''deducida_porque'' is distinct from ''criterio_caja''' || chr(10) ||
+        '                                                    and nullif(btrim(si.issuer_tax_id), '''') is not null and si.issuer_tax_id in (' || chr(10) ||
+        '                                   select s2.issuer_tax_id from public._conta_303_caja_docs(p_company) d2 join public.supplier_invoice s2 on s2.id = d2.doc where extract(year from d2.dia)::int = p_year)) as sin_marca' || chr(10) ||
+        '                            from public.tax_return_line t join public.supplier_invoice si on si.id = t.supplier_invoice_id' || chr(10) ||
+        '                            cross join lateral (select exists (select 1 from public.conta_estimacion_erp10 x join public.conta_estimacion_erp10_tipo k on k.company_id = x.company_id' || chr(10) ||
+        '                                   and k.ejercicio = x.ejercicio and k.actividad = x.actividad and k.numero = x.numero where x.company_id = si.company_id and x.tipo = ''recibida''' || chr(10) ||
+        '                                   and x.documento_id = si.id and k.criterio_caja) as marcada) m where t.tax_return_id = r.id) ot' || chr(10) ||
+        '              -- Marcadas y sin pagar, llegadas después de presentarse fuera su trimestre sin la [74]: se regularizan aquí por su fecha.' || chr(10) ||
+        '              cross join (select count(distinct si.id) as por_fecha from public.conta_estimacion_erp10_tipo k' || chr(10) ||
+        '                            join public.conta_estimacion_erp10 x on x.company_id = k.company_id and x.ejercicio = k.ejercicio and x.actividad = k.actividad and x.numero = k.numero and x.tipo = ''recibida''' || chr(10) ||
+        '                            join public.supplier_invoice si on si.id = x.documento_id and si.company_id = p_company' || chr(10) ||
+        '                            join public.conta_estimacion_grupo g on g.company_id = si.company_id and g.documento = ''recibida'' and g.documento_id = si.id' || chr(10) ||
+        '                            cross join lateral public._conta_303_presentado_en(p_company, si.invoice_date) q join public.tax_return t on t.id = q.ret' || chr(10) ||
+        '                           where k.company_id = p_company and k.criterio_caja and p_period ~ ''T$'' and si.invoice_date >= make_date(p_year, 1, 1) and si.invoice_date < v_desde' || chr(10) ||
+        '                             and si.discarded_at is null and si.status not in (''anulada'', ''descartada'') and si.tax_total > 0 and g.cobro_fecha is null and not q.de_sumied and si.created_at >= t.filed_at' || chr(10) ||
+        '                             and not coalesce(si.exclude_from_vat_return, false) and not coalesce(si.deduction_rectification, false) and coalesce(k.tipo_factura, -1) not in (3, 5, 7) and not coalesce(k.recargo_eq, false)' || chr(10) ||
+        '                             and not exists (select 1 from public._conta_303_caja_docs(p_company) d3 where d3.doc = si.id)) pf) z' || chr(10) ||
+        '     where z.n74 + z.n_ded + z.n_queda + z.n_reg + z.abonos + z.sin_marca + z.por_fecha > 0;' || chr(10) ||
         '  end if;' || chr(10) || chr(10) ||
         '  -- Lo que quedó por compensar antes: si no se sabe, se pide (no se da por 0).' || chr(10), '1']
 ]);
@@ -251,7 +340,8 @@ select pg_temp.caj1_cambiar('public.conta_impuesto_303_desde_libro(uuid,integer,
         '                     union all select g.caja, g.valor from public.conta_impuesto_303_caja(p_company, p_year, p_period) g) s2   -- CAJ1' || chr(10), '1'],
   array['''no_sabe'', v_no,' || chr(10),
         '''no_sabe'', v_no,' || chr(10) ||
-        '                            ''caja'', coalesce((select jsonb_object_agg(g.caja, g.valor) from public.conta_impuesto_303_caja(p_company, p_year, p_period) g), ''{}''),   -- CAJ1' || chr(10), '1']
+        '                            ''caja'', coalesce((select jsonb_object_agg(g.caja, g.valor) from public.conta_impuesto_303_caja(p_company, p_year, p_period) g), ''{}''),   -- CAJ1' || chr(10) ||
+        '                            ''caja_claves'', coalesce((select jsonb_agg(k) from public._conta_303_caja_docs(p_company) d, unnest(d.claves) k where d.dia between v_desde and v_hasta), ''[]''),   -- CAJ1' || chr(10), '1']
 ]);
 select pg_temp.caj1_cambiar('public._conta_303_libro_por_casilla(uuid,integer,text)', array[
   array['from l where cardinality(cajas) = 4  -- REQ1' || chr(10),
