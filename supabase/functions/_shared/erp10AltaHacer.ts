@@ -9,7 +9,7 @@
 
 import { traerPorLotes } from "./erp10TraerLotes.ts";
 import { cifDeParametros, codigoLimpio, nifLimpio, type ClienteErp10 } from "./erp10Cliente.ts";
-import { proponerAlta, todasDeBaja, type EntradaAlta, type Propuesta } from "./erp10Alta.ts";
+import { proponerAlta, todasDeBaja, type CodigoPostal, type EntradaAlta, type Propuesta } from "./erp10Alta.ts";
 import { fraseAlta, resumenDeLoLeido } from "./erp10AltaLeer.ts";
 import { ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "./erp10IngresosTraer.ts";
 import { bienesParaLaBase, filasDeBienes, RUTA_TRAER_BIENES } from "./erp10BienesTraer.ts";
@@ -182,7 +182,13 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     codigoYaEnDespacho: ya ? { nombre: ya.nombre } : null,
     nifEnCuenta: nifEnCuenta && !atando ? { nombre: nifEnCuenta.nombre } : null,
   };
-  const propuesta: Propuesta = proponerAlta(entrada);
+  let propuesta: Propuesta = proponerAlta(entrada);
+  // 22/12 · Sin territorio claro: los códigos postales que Sumied ya tiene de él. Si no se pueden leer, se elige a mano como antes.
+  if (propuesta.perfil?.territorio_a_elegir && !pedido.territorio && !yaDeAlta) {
+    const { data: cps, error: ecp } = await srv.rpc("conta_alta_erp10_codigos_postales", { p_despacho: despacho, p_codigo: codigo, p_nif: cif });
+    if (ecp) console.error(`conta_alta_erp10_codigos_postales · ${ecp.code ?? "?"}`);
+    else if (Array.isArray(cps) && cps.length) propuesta = proponerAlta({ ...entrada, codigosPostales: cps as CodigoPostal[] });
+  }
   res.frenosPropuesta = propuesta.frenos;
   console.log(JSON.stringify({ accion, codigo, ok: propuesta.ok, frenos: propuesta.frenos.length, avisos: propuesta.avisos.length, actividades: propuesta.actividades.length, emitidas: emitidas.length, recibidas: recibidas.length }));
 

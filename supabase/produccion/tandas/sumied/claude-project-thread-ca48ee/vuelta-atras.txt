@@ -1,6 +1,6 @@
 # La prueba, parada; y la 1400 fuera, con las dos funciones del respaldo.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ca48ee.sql
-supabase/vuelta-atras/20261222T1930_ca48ee_alta_bloque_comentarios.down.sql
+supabase/vuelta-atras/20261222T2350_ca48ee_alta_territorio_por_cp.down.sql
 supabase/vuelta-atras/20261222T1800_ca48ee_alta_bloque_de_dia.down.sql
 supabase/vuelta-atras/20261222T1700_ca48ee_alta_bloque_desde_las_20.down.sql
 supabase/vuelta-atras/20261222T1530_ca48ee_prueba_de_dia_repetir.down.sql

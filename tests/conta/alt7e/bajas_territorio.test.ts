@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import { atarActividades, type ActividadSumied } from '../../../supabase/functions/_shared/erp10EstimacionTraer'
 import { actividadPrincipal } from '../../../supabase/functions/_shared/estimacion/libro'
-import { territorioDeLaPropuesta, todasDeBaja } from '../../../supabase/functions/_shared/erp10Alta'
+import { proponerAlta, territorioDeLaPropuesta, territorioPorCodigosPostales, todasDeBaja } from '../../../supabase/functions/_shared/erp10Alta'
 import { resumenDeLoLeido } from '../../../supabase/functions/_shared/erp10AltaLeer'
 import { ejerciciosACuadrar } from '../../../supabase/functions/_shared/erp10CuadreNoche'
 
@@ -75,5 +75,38 @@ describe('21/12 · todas las actividades de baja → empresa no activa', () => {
     expect(todasDeBaja([{ ended_on: '2026-04-30' }, { ended_on: null }])).toBe(false)
     expect(todasDeBaja([])).toBe(false)
     expect(todasDeBaja(null)).toBe(false)
+  })
+})
+
+describe('22/12 · territorio por los códigos postales', () => {
+  const cp = (...x: string[]) => x.map((c, i) => ({ fuente: ['facturación de Cegid', 'Bitrix24'][i] ?? 'otra', cp: c }))
+  it('todos de régimen común: península, y dice de dónde sale', () => {
+    expect(territorioPorCodigosPostales(cp('28001', '07001'))).toEqual({ territorio: 'peninsula_baleares', aviso: 'Territorio: península y Baleares, por su código postal (facturación de Cegid, Bitrix24).' })
+  })
+  it('uno foral, canario o de Ceuta y Melilla: a mano, aunque otro sea de península', () => {
+    for (const c of ['01001', '20001', '31001', '48001', '35001', '38001', '51001', '52001']) {
+      const r = territorioPorCodigosPostales(cp('28001', c))
+      expect(r.territorio).toBeNull()
+      expect(r.aviso).toMatch(/a mano/)
+    }
+  })
+  it('sin ninguno que valga: no dice nada', () => {
+    expect(territorioPorCodigosPostales([])).toEqual({ territorio: null, aviso: null })
+    expect(territorioPorCodigosPostales(cp('99999', '00000', '2800'))).toEqual({ territorio: null, aviso: null })
+  })
+  const propuesta = (provincia: string | null, cps: ReturnType<typeof cp>, Cuota1 = 0) => proponerAlta({
+    codigo: '22', catalogoIae: new Set(['1_844']), parametros: { CIF: 'X1234567L', NombreFiscal: 'Ficticia Uno', TipoContabilidad: 1 },
+    actividades: [{ Codigo: 1, Epigrafe: '844', TipoActividad: 1, FechaInicio: 20180101, FechaFin: 0 }],
+    resumen: resumenDeLoLeido({ ejercicio: 2026, emitidas: [{ Ejercicio: 2026, Actividad: 1, Base1: 10, Cuota1 }], recibidas: [] }),
+    filaE7b: { nif: null, poblacion: null, provincia }, codigosPostales: cps,
+  }).perfil
+  it('en la propuesta: solo decide si nadie más lo aclara, y una provincia canaria o foral manda', () => {
+    expect(propuesta(null, cp('28001'))).toMatchObject({ tax_territory: 'peninsula_baleares', territorio_a_elegir: false })
+    expect(propuesta('ALBCOBENDAS', cp('28001'))).toMatchObject({ tax_territory: 'peninsula_baleares', territorio_a_elegir: false })
+    expect(propuesta('Las Palmas', cp('28001'))).toMatchObject({ tax_territory: null, territorio_a_elegir: true })
+    expect(propuesta('Navarra', cp('28001'))).toMatchObject({ tax_territory: null, territorio_a_elegir: true })
+    expect(propuesta(null, cp('35001'))).toMatchObject({ tax_territory: null, territorio_a_elegir: true })
+    expect(propuesta(null, [])).toMatchObject({ tax_territory: null, territorio_a_elegir: true })
+    expect(propuesta(null, cp('35001'), 2.1)).toMatchObject({ tax_territory: 'peninsula_baleares' })
   })
 })
