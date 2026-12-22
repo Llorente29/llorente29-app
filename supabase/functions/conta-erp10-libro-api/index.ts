@@ -34,7 +34,9 @@ import { aModoSalida, huellaLibro, libroDelMes, porQueNoSale, type LeidaLibro } 
 import { apuntarVinculo, facturasDelMes, num, todas, txt, type Fila } from "../_shared/erp10LibroLeer.ts";
 import { buscarNumeros } from "../_shared/erp10VinculoNumeros.ts";
 import { cuantasSalen, mandarUna, reintentarPdf, type Resultado, type ResultadoPdf } from "../_shared/erp10LibroApi.ts";
-import { mandarRecibida, totalRecibida, type ResultadoRecibida } from "../_shared/erp10RecibidaApi.ts";
+import { totalRecibida, type ResultadoRecibida } from "../_shared/erp10RecibidaApi.ts";
+import { comoQueda, mandarYApuntar, marcarRecibida } from "../_shared/erp10RecibidasCola.ts";
+import { soltarTurno, tomarTurno } from "../_shared/erp10Puerto.ts";
 import { recibidasPorSalir } from "../_shared/erp10RecibidasLeer.ts";
 import { cuerpoBienApi, diferenciasBien, mandarBien, mandarOtro, type ResultadoBien, type ResultadoOtro } from "../_shared/erp10OtrosBienesApi.ts";
 import { bienesPorSalir, otrosPorSalir } from "../_shared/erp10OtrosBienesLeer.ts";
@@ -43,6 +45,7 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const TOPE_MS = 40_000;
+const ESPERA_TURNO_MS = 15_000;
 const POR_LLAMADA = 3;
 const POR_LLAMADA_PDFS = 6;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -88,7 +91,7 @@ Deno.serve(async (req) => {
   // que no es de pruebas, sale una sola (como las emitidas).
   if (b.recibidas === true) {
     try {
-      const { lista: todasR, noSalen } = await recibidasPorSalir(srv, co.account_id, companyId, mes);
+      const { lista: todasR, noSalen, conocidas } = await recibidasPorSalir(srv, co.account_id, companyId, mes);
       // Solo mirar (la pantalla lo enseña antes del botón): cuáles faltan, sin tocar ERP10. Llega con `ids: []` a propósito: una
       // función de antes del SYN2b no conoce `recibidas` y con ids vacíos no manda nada (no hay emitida con esos ids).
       if (b.contar === true) {
@@ -103,25 +106,28 @@ Deno.serve(async (req) => {
       if (!puerto) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
       const resultados: ResultadoRecibida[] = [];
       let hechas = 0;
-      for (const x of lista.slice(0, salen)) {
-        if (resultados.length >= POR_LLAMADA || Date.now() - t0 > TOPE_MS) break;
-        const act = x.actividadErp10;
-        if (!act) { resultados.push({ numero: `${x.proveedor.nombre} ${x.numeroFactura}`, estado: "no_pudo", motivo: "Su actividad no tiene número de ERP10: ponlo en Ajustes › Actividades." }); break; }
-        const { r, entro, fila } = await mandarRecibida(puerto.cliente, x, {
-          actividad: act, empresa,
-          pdf: async () => { if (!x.pdfRuta) return null; const { data: f, error: ep } = await srv.storage.from("receipt-uploads").download(x.pdfRuta); return ep || !f ? null : new Uint8Array(await f.arrayBuffer()); },
-        });
-        resultados.push(r);
-        if (entro && r.numeroErp10) {
-          hechas++;
-          const { error: ev } = await srv.rpc("conta_erp10_vinculo_apuntar", {
-            p_company: companyId, p_modo: "estimacion", p_clase: "recibida", p_doc_tabla: "supplier_invoice", p_doc_id: x.id, p_origen: "sumied",
-            p_ejercicio: Number(x.fecha.slice(0, 4)), p_serie: null, p_actividad: act, p_numero: Number(fila?.Numero ?? r.numeroErp10),
-          });
-          if (ev) r.motivo = `${r.motivo ? r.motivo + " · " : ""}Ha entrado en ERP10 pero no ha quedado apuntada en Sumied (${ev.message}). Pulsa otra vez: ERP10 la reconoce y no la repite.`;
+      // ESP7 · El turno de la empresa: la salida sola y el botón no mandan recibidas a la vez.
+      let turno: string | null = null;
+      while (!(turno = await tomarTurno(srv, companyId, "boton")) && Date.now() - t0 < ESPERA_TURNO_MS) await new Promise((k) => setTimeout(k, 2000));
+      if (!turno) return json({ error: "La salida sola está metiendo gastos en ERP10 ahora mismo: vuelve a pulsar en un par de minutos." }, 409);
+      try {
+        // Las que la salida sola ya empezó: pudo cortarse sin subir su PDF.
+        const { data: aMedias } = await srv.from("conta_erp10_recibida_cola").select("invoice_id").eq("company_id", companyId).eq("account_id", co.account_id).limit(1000);
+        const empezadas = new Set(((aMedias ?? []) as { invoice_id: string }[]).map((k) => k.invoice_id));
+        for (const x of lista.slice(0, salen)) {
+          if (resultados.length >= POR_LLAMADA || Date.now() - t0 > TOPE_MS) break;
+          const m = await mandarYApuntar(srv, puerto.cliente, x, { companyId, empresa, conocidas, reintento: empezadas.has(x.id) });
+          const r = m.r;
+          resultados.push(r);
+          if (m.entro) {
+            if (!m.sinApuntar) hechas++;
+            // ESP7 · Si su PDF no ha entrado, la salida sola lo repone.
+            const q = comoQueda(m, x, empezadas.has(x.id));
+            if (q.estado !== "fallo") await marcarRecibida(srv, x.id, q.estado, q.motivo);
+          }
+          if (r.estado === "no_pudo" || r.estado === "no_cuadra") break;
         }
-        if (r.estado === "no_pudo" || r.estado === "no_cuadra") break;
-      }
+      } finally { await soltarTurno(srv, companyId, turno); }
       console.log(JSON.stringify({ recibidas: true, salen, escritas: resultados.filter((r) => r.estado === "escrita").length, ya: resultados.filter((r) => r.estado === "ya_estaba").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, no_cuadra: resultados.filter((r) => r.estado === "no_cuadra").length }));
       return json({ ok: true, resultados, quedan: Math.max(0, lista.length - hechas), primeraSola: salen < lista.length, noSalen, empresa });
     } catch (e) {

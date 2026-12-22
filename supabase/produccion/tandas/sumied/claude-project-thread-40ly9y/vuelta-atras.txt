@@ -1,0 +1,3 @@
+# ESP7 · la vuelta atrás: fuera los dos cron, las funciones, las dos tablas y las dos columnas.
+cuenta: scripts/conta/produccion/cuentas/esp7-gastos-solos.sql
+supabase/vuelta-atras/20261222T2330_40ly9y_gastos_solos_a_erp10.down.sql
