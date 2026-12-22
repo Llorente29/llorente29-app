@@ -1,0 +1,3 @@
+# QBO · la vuelta atrás de los cobros en duda que se vuelven a mirar.
+cuenta: scripts/conta/produccion/cuentas/qbo-dudas-ms37h7.sql
+supabase/vuelta-atras/20261223T1400_ms37h7_cobros_en_duda_que_son_nuestros.down.sql
