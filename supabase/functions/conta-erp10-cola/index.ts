@@ -17,7 +17,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
-import { leerLaBase, puertosDelServidor, rectificativaSinMirar, soltarTurno, subclaseProbada, tomarTurno, TURNO_COLA_S } from "../_shared/erp10Puerto.ts";
+import { leerLaBase, puertosDelServidor, rectificativaSinMirar, soltarTurno, subclaseProbada, tomarTurno } from "../_shared/erp10Puerto.ts";
 import { pasadaDeLaCola, type EnCola, type PdfPendiente } from "../_shared/erp10Sacar.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
       },
       // ESP5 · Una sola pasada a la vez por empresa: si otra sigue (el cron es cada minuto y una pasada dura casi dos), se deja.
       turno: async (companyId) => {
-        const t = await tomarTurno(srv, companyId, "cola", TURNO_COLA_S);
+        const t = await tomarTurno(srv, companyId, "cola");
         return t ? { soltar: () => soltarTurno(srv, companyId, t) } : null;
       },
       empresa: async (companyId, accountId) => {

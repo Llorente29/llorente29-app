@@ -34,7 +34,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { loQueSaleDesdeLaBase, pedidasDelCuerpo } from "../_shared/erp10DesdeLaBase.ts";
-import { leerLaBase, puertosDelServidor, rectificativaSinMirar, soltarTurno, subclaseProbada, tomarTurno, TURNO_BOTON_S } from "../_shared/erp10Puerto.ts";
+import { leerLaBase, puertosDelServidor, rectificativaSinMirar, soltarTurno, subclaseProbada, tomarTurno } from "../_shared/erp10Puerto.ts";
 import { apartarSubclase, sacarYApuntar } from "../_shared/erp10Sacar.ts";
 import { subclaseDe, type Subclase } from "../_shared/erp10Escribir.ts";
 
@@ -130,24 +130,19 @@ Deno.serve(async (req) => {
     base = { ...base, salen: a.salen, noSalen: [...base.noSalen, ...a.apartadas] };
   }
 
-  // ESP5 · Una rectificativa que ERP10 no guardó como se mandó: hasta que se mire, no sale otra.
-  const rectificativas = base.salen.filter((x) => x.clase === "emitida" && x.api.rectifica);
-  if (rectificativas.length) {
-    let sinMirar: string | null;
-    try { sinMirar = await rectificativaSinMirar(srv, { accountId: co.account_id, companyId }); }
-    catch (e) { return json({ error: e instanceof Error ? e.message : String(e) }, 500); }
-    if (sinMirar) base = { ...base, salen: base.salen.filter((x) => !rectificativas.includes(x)), noSalen: [...base.noSalen, ...rectificativas.map((x) => ({ entryId: x.entryId, porque: `No ha salido: ${sinMirar}` }))] };
-  }
-
   // ESP5 · El turno de la empresa: el botón y la cola no escriben a la vez. Se espera un poco a que lo suelte la cola.
   let turno: string | null = null;
   try {
-    while (!(turno = await tomarTurno(srv, companyId, "boton", TURNO_BOTON_S)) && Date.now() - t0 < ESPERA_TURNO_MS) await new Promise((r) => setTimeout(r, 2000));
+    while (!(turno = await tomarTurno(srv, companyId, "boton")) && Date.now() - t0 < ESPERA_TURNO_MS) await new Promise((r) => setTimeout(r, 2000));
   } catch (e) { return json({ error: e instanceof Error ? e.message : String(e) }, 500); }
   if (!turno) return json({ error: OCUPADA, ocupada: true }, 409);
   const t1 = Date.now();
 
   try {
+    // Una rectificativa que ERP10 no guardó como se mandó: hasta que se mire, no sale otra. Con el turno cogido: la cola no puede meter una mientras.
+    const rectificativas = base.salen.filter((x) => x.clase === "emitida" && x.api.rectifica);
+    const sinMirar = rectificativas.length ? await rectificativaSinMirar(srv, { accountId: co.account_id, companyId }) : null;
+    if (sinMirar) base = { ...base, salen: base.salen.filter((x) => !rectificativas.includes(x)), noSalen: [...base.noSalen, ...rectificativas.map((x) => ({ entryId: x.entryId, porque: `No ha salido: ${sinMirar}` }))] };
     // X10f · La misma pieza que la cola (_shared/erp10Sacar.ts y erp10Puerto.ts): aquí, «a mano» y apuntado con la sesión de quien pulsa.
     const puertos = await puertosDelServidor(srv, { accountId: co.account_id, companyId, quien, como: "a_mano", apuntaCon: sb });
     if (!puertos) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);

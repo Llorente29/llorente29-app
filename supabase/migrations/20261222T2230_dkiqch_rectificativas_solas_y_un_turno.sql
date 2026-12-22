@@ -4,9 +4,10 @@
 -- suben solas a ERP10, como las facturas, y la salida sola deja de chocar consigo misma.
 --
 --   1. conta_erp10_salida_empresa.rectificativas_solas: si las rectificativas de esa empresa suben por la conexión. Las empresas
---      que ya están, apagado (se enciende en cada una después de probarlo); las nuevas, encendido. No cambia ninguna otra columna.
+--      que ya están, apagado (se enciende después de probarlo); las nuevas, encendido. Sin conexión con ERP10 no cuenta. Y
+--      conta_erp10_envio.por_mirar: la que ERP10 no guardó como se mandó.
 --   2. conta_erp10_emitidas_por_salir da, de una rectificativa, el número y la fecha de la factura que corrige y su serie de
---      ERP10 (la 1: así están las 3341, 3342 y 3343 de QBO). Y el aviso «se corrigió con la…» no sale si esa ya está en ERP10.
+--      ERP10 (la 1: así están las 3341, 3342 y 3343 de QBO), y si esa factura aún no está en ERP10 (entonces espera). Y el aviso «se corrigió con la…» no sale si esa ya está en ERP10.
 --   3. conta_erp10_salida_turno y sus dos funciones: solo uno escribe en cada empresa de ERP10 a la vez, sea la cola o el botón.
 --      El 22/12 dos pasadas pidieron número a la vez y ERP10 echó atrás la 2026/1/3127. Un turno sin soltar caduca solo.
 --   4. conta_erp10_cola suelta lo que metió una persona a mano (la despertaba cada minuto), y conta_erp10_pdf_pendientes no le
@@ -30,6 +31,10 @@ alter table public.conta_erp10_salida_empresa alter column rectificativas_solas 
 comment on column public.conta_erp10_salida_empresa.rectificativas_solas is
   'ESP5 · Las rectificativas de venta suben a ERP10 por la conexión, como las facturas. Apagado, se meten a mano.';
 
+alter table public.conta_erp10_envio add column if not exists por_mirar text;
+comment on column public.conta_erp10_envio.por_mirar is
+  'ESP5 · Una rectificativa que está en ERP10 pero no se guardó como se mandó. Mientras no se dé por igualado después, no sale otra.';
+
 -- ── 2 · El turno para escribir en ERP10 ─────────────────────────────────────────────────────────────────────────────────
 create table if not exists public.conta_erp10_salida_turno (
   company_id uuid primary key references public.company(id) on delete cascade,
@@ -44,7 +49,7 @@ alter table public.conta_erp10_salida_turno enable row level security;
 revoke all on public.conta_erp10_salida_turno from public, anon, authenticated;
 grant select, insert, update, delete on public.conta_erp10_salida_turno to service_role;
 
-create or replace function public.conta_erp10_turno_tomar(p_company uuid, p_quien text, p_segundos integer default 240)
+create or replace function public.conta_erp10_turno_tomar(p_company uuid, p_quien text, p_segundos integer default 200)
 returns uuid
 language sql
 security definer
@@ -52,7 +57,7 @@ set search_path to 'public'
 as $function$
   -- Una sola sentencia: si hay un turno vivo no se toca y no devuelve nada.
   insert into public.conta_erp10_salida_turno as t (company_id, account_id, turno, quien, cogido_en, hasta)
-  select c.id, c.account_id, gen_random_uuid(), coalesce(p_quien, ''), clock_timestamp(), clock_timestamp() + make_interval(secs => greatest(10, least(coalesce(p_segundos, 240), 600)))
+  select c.id, c.account_id, gen_random_uuid(), coalesce(p_quien, ''), clock_timestamp(), clock_timestamp() + make_interval(secs => greatest(10, least(coalesce(p_segundos, 200), 600)))
     from public.company c where c.id = p_company
   on conflict (company_id) do update set turno = excluded.turno, quien = excluded.quien, cogido_en = excluded.cogido_en, hasta = excluded.hasta
    where t.hasta < clock_timestamp()
@@ -157,8 +162,11 @@ begin
   if auth.uid() is not null and not public.belongs_to_account(v_c.account_id) then
     raise exception 'Esa empresa no está.' using errcode = 'P0002';
   end if;
-  -- ESP5 · ¿Suben solas las rectificativas de esta empresa?
-  select z.rectificativas_solas into v_solas from public.conta_erp10_salida_empresa z where z.company_id = v_c.id and z.account_id = v_c.account_id;
+  -- ESP5 · ¿Suben solas las rectificativas de esta empresa? Con el interruptor y conectada: sin conexión, a mano.
+  select z.rectificativas_solas and exists (select 1 from public.account_connector ac join public.connector k on k.id = ac.connector_id
+                                             where k.code = 'erp10' and ac.account_id = z.account_id and ac.scope = 'company' and ac.company_id = z.company_id
+                                               and ac.status = 'connected' and coalesce(btrim(ac.external_account_id), '') <> '')
+    into v_solas from public.conta_erp10_salida_empresa z where z.company_id = v_c.id and z.account_id = v_c.account_id;
   v_solas := coalesce(v_solas, false);
   -- Las mismas reglas que enseña la pantalla: solo las emitidas que salen, sin los días del TPV.
   v_ps := public.conta_erp10_por_salir(v_c.id, p_mes);
@@ -175,6 +183,11 @@ begin
            f.pdf_path, f.surcharge_amount, f.withholding_amount, f.series_code, f.operation_date /* wcj5pf */,
            -- ESP5 · La factura que corrige.
            f.doc_type = 'rectificativa' as es_rect, o.number_text as corrige_numero, o.issue_date as corrige_fecha,
+           -- ¿Está ya en ERP10? La traída de allí, la de antes de salir a ERP10, la que entró, la que salió con el Excel y la metida a mano.
+           (o.origin = 'traida' or o.import_run_id is not null or o.issue_date < (select z.desde from public.conta_erp10_salida_empresa z where z.company_id = f.company_id)
+            or exists (select 1 from public.conta_erp10_envio v where v.entry_id = o.entry_id and v.company_id = o.company_id and v.estado = 'en_erp10')
+            or exists (select 1 from public.conta_erp10_salida_partida q where q.entry_id = o.entry_id and q.company_id = o.company_id and q.estado = 'salida')
+            or exists (select 1 from public.conta_erp10_a_mano m where m.entry_id = o.entry_id and m.company_id = o.company_id)) as corrige_dentro,
            -- X36c · La base de las líneas que llevan retención (la de la autónoma va línea a línea).
            (select sum(cl.amount) from public.customer_invoice_line cl
              where cl.invoice_id = f.id and cl.account_id = f.account_id and cl.withholding_rate_id is not null) as retencion_base
@@ -244,7 +257,7 @@ begin
         'rectificativa', coalesce(ci.doc_type = 'rectificativa', false) or coalesce(lb.rect, false),
         -- ESP5 · Solo si las rectificativas de la empresa suben solas: sin ella, la salida las deja para meterlas a mano.
         'rectifica', case when v_solas and ci.es_rect and nullif(btrim(ci.corrige_numero), '') is not null and ci.corrige_fecha is not null
-                          then jsonb_build_object('numero', btrim(ci.corrige_numero), 'fecha', ci.corrige_fecha) end,
+                          then jsonb_build_object('numero', btrim(ci.corrige_numero), 'fecha', ci.corrige_fecha, 'espera', ci.corrige_dentro is not true) end,
         'tipoFactura', lb.tipo,
         'operacion', case
             when 'intra_eu' = any (tr.tratos) then 'intra'
@@ -278,7 +291,7 @@ begin
     'corregidas', coalesce((select jsonb_agg(jsonb_build_object(
         'entryId', p.entry_id, 'numero', f.number_text, 'salioEn', l.creado_en,
         'rectificativa', r.number_text, 'fecha', r.issue_date,
-        'queHacer', format(case when v_solas then 'Salió a ERP10 y después se corrigió con la %s, que sube sola. Esta no se vuelve a mandar.'
+        'queHacer', format(case when v_solas and r.entry_id is not null and coalesce(r.withholding_amount, 0) = 0 and coalesce(r.surcharge_amount, 0) = 0 then 'Salió a ERP10 y después se corrigió con la %s, que sube sola. Esta no se vuelve a mandar.'
                                 else 'Salió a ERP10 y después se corrigió con la %s: métela a mano en ERP10. No se vuelve a mandar.' end, r.number_text))
         order by r.issue_date, r.number_text)
       from public.conta_erp10_salida_partida p

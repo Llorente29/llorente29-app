@@ -265,6 +265,8 @@ export type Envio = {
    * encuentra en ERP10 lo que encaja, es lo suyo y se enlaza; sin esto, lo que encaja lo metió alguien: en duda.
    */
   alta_pedida_en?: string | null
+  /** ESP5 · Lo que ERP10 no guardó como se mandó en una rectificativa: hasta que se mire y se dé el mes por igualado, no sale otra. */
+  por_mirar?: string | null
 }
 
 /** X31 · 2 · Lo que la búsqueda en ERP10 necesita del envío: si ya pidió el alta antes (es lo suyo) y apuntarlo antes de escribir. */
@@ -341,6 +343,8 @@ export type Resultado = {
   sinApuntar?: boolean
   /** X38 · ERP10 no ha respetado la serie pedida: no se manda ninguna más en esta salida. */
   parar?: boolean
+  /** ESP5 · ERP10 no ha guardado bien una rectificativa: no se manda ninguna otra rectificativa (las facturas siguen). */
+  pararRectificativas?: boolean
   /** ESP4 · No sale por la conexión y no se ha llegado a coger su envío: reintentarlo da lo mismo. */
   noSale?: boolean
   porque?: string
@@ -392,6 +396,11 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
         pdfYa = r.estado
         porquePdf = r.motivo ?? undefined
       }
+      // ESP5 · Se cortó antes de comprobarla y de apuntarla: se compara ahora (la metida a mano, no: no la escribió Sumied).
+      if (hecha.factura.TipoRectificativa != null && !v.lote_id && !v.por_mirar && v.como !== 'excel' && !v.enlazada && v.erp10_ejercicio && v.erp10_serie && v.erp10_documento) {
+        const mal = await rectificativaMal(hecha.factura, x.numero, { ejercicio: v.erp10_ejercicio, serie: v.erp10_serie, documento: v.erp10_documento }, p)
+        if (mal) { await p.poner(v.id, { por_mirar: mal }); return { ...base, estado: 'ya_estaba', ejercicio: v.erp10_ejercicio, serie: v.erp10_serie, documento: v.erp10_documento, enlazada: v.enlazada, pdf: pdfYa, sinApuntar: true, porque: mal, pararRectificativas: true } }
+      }
       return { ...base, estado: 'ya_estaba', ejercicio: v.erp10_ejercicio ?? undefined, serie: v.erp10_serie ?? undefined, documento: v.erp10_documento ?? undefined, enlazada: v.enlazada, pdf: pdfYa, sinApuntar: !v.lote_id, ...(porquePdf ? { porque: porquePdf } : {}) }
     }
     if (v.estado === 'duda') return { ...base, estado: 'duda', porque: v.motivo ?? undefined, ...(v.duda ? { duda: v.duda } : {}) }
@@ -423,8 +432,8 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
   // En el acto: en ERP10, con su número.
   await p.poner(v.id, { estado: 'en_erp10', erp10_ejercicio: ejercicio, erp10_serie: serie, erp10_documento: documento, enlazada, motivo: otraSerie })
   // ESP5 · Una rectificativa, leída de vuelta: si ERP10 no la ha guardado como se mandó, queda dicho en su envío y no sale otra.
-  const mal = otraSerie ?? (fd.TipoRectificativa != null ? await rectificativaMal(fd, x.numero, { ejercicio, serie, documento }, p) : null)
-  if (mal && mal !== otraSerie) await p.poner(v.id, { motivo: mal })
+  const mal = fd.TipoRectificativa != null && !otraSerie ? await rectificativaMal(fd, x.numero, { ejercicio, serie, documento }, p) : null
+  if (mal) await p.poner(v.id, { por_mirar: mal })
 
   // 4 · El PDF, a la que acaba de entrar o a la que escribió este mismo envío antes de cortarse (es la suya). A una que
   // metió otro en ERP10 nunca se le sube el de Sumied (X31 · 2: esas no se enlazan aquí; las enlaza una persona).
@@ -433,26 +442,17 @@ async function sacarFactura(x: Pedida, cuentasNuevas: readonly CuentaNueva[], pd
   if (pdf && (!enlazada || e.propia)) {
     const r = await subirPdf(pdf, ejercicio, serie, documento, p)
     estadoPdf = r.estado; motivoPdf = r.motivo
-    // Lo que está mal pesa más que un PDF que no ha subido.
-    await p.poner(v.id, { pdf: estadoPdf, motivo: mal ?? motivoPdf })
+    await p.poner(v.id, { pdf: estadoPdf, motivo: motivoPdf })
   }
-  if (mal) return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, porque: mal, parar: true }
+  if (otraSerie) return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, porque: otraSerie, parar: true }
+  if (mal) return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, porque: mal, pararRectificativas: true }
   return { ...base, estado: 'en_erp10', ejercicio, serie, documento, enlazada, pdf: estadoPdf, sinApuntar: true, ...(motivoPdf ? { porque: motivoPdf } : {}) }
 }
 
-/** ESP5 · Cómo empieza el aviso de una rectificativa que ERP10 no guardó como se mandó (por él se paran las siguientes). */
-export const RECTIFICATIVA_MAL = 'ERP10 no ha guardado bien la rectificativa'
-
 /** ESP5 · Lee de vuelta la rectificativa que acaba de entrar y la compara con lo que se mandó. Nulo si está igual. */
 async function rectificativaMal(fd: Record<string, unknown>, numero: string, d: { ejercicio: string; serie: string; documento: number }, p: PuertoEscribir): Promise<string | null> {
-  const donde = `${RECTIFICATIVA_MAL} ${numero} (serie ${d.serie}, asiento ${d.documento})`
-  const resto = 'No sale ninguna más hasta que alguien la mire en ERP10.'
-  // ERP10 contesta 500 a ratos: tres intentos. Si no se deja leer, no se sabe si está mal: no se para nada (la mira el cuadre de la noche).
-  let f: Record<string, unknown> | null = null
-  for (let n = 0; n < 3 && !f && p.erp10.facturaSuelta; n++) {
-    if (n) await new Promise((r) => setTimeout(r, 1000))
-    f = await p.erp10.facturaSuelta(d.ejercicio, d.serie, d.documento).catch(() => null)
-  }
+  // Una lectura corta (la función tiene su tope). Si no se deja leer, no se sabe si está mal: no se para nada (la mira el cuadre de la noche).
+  const f = (await p.erp10.facturaSuelta?.(d.ejercicio, d.serie, d.documento).catch(() => null)) ?? null
   if (!f) return null
   const fuera: string[] = []
   for (const k of ['TotalFactura', 'BaseImponible1', 'CuotaIVA1', 'TotalGastosIngresos']) if (cent(f[k]) !== cent(fd[k])) fuera.push(`${k} ${String(f[k] ?? 'vacío')} en vez de ${String(fd[k])}`)
@@ -460,7 +460,7 @@ async function rectificativaMal(fd: Record<string, unknown>, numero: string, d: 
   const cifras = (v: unknown) => String(v ?? '').replace(/\D/g, '').slice(0, 8)
   for (const k of ['TipoRectificativa', 'FechaFacturaRectificativa']) if (cifras(f[k]) !== cifras(fd[k])) fuera.push(`${k} ${String(f[k] ?? 'vacío')} en vez de ${String(fd[k])}`)
   if (numeroComparable(f.NumeroFacturaRectificativa) !== numeroComparable(fd.NumeroFacturaRectificativa)) fuera.push(`la factura que corrige, ${String(f.NumeroFacturaRectificativa || 'vacía')} en vez de ${String(fd.NumeroFacturaRectificativa)}`)
-  return fuera.length ? `${donde}: ${fuera.join('; ')}. ${resto}` : null
+  return fuera.length ? `ERP10 no ha guardado bien la rectificativa ${numero} (serie ${d.serie}, asiento ${d.documento}): ${fuera.join('; ')}. No sale ninguna otra rectificativa hasta que la corrijas en ERP10 y des el mes por igualado en el paso 3.` : null
 }
 
 /** El PDF de una factura a su asiento de ERP10. A20v · La copia que sube, comprimida sin perder nada (el logo sin comprimir

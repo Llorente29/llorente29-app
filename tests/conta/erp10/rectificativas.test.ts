@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest'
 import { ClienteErp10, type AlmacenToken } from '../../../supabase/functions/_shared/erp10Cliente'
 import { loQueSaleDesdeLaBase, type BaseCruda } from '../../../supabase/functions/_shared/erp10DesdeLaBase'
-import { RECTIFICATIVA_MAL, type Envio, type PuertoEscribir } from '../../../supabase/functions/_shared/erp10Escribir'
+import type { Envio, PuertoEscribir } from '../../../supabase/functions/_shared/erp10Escribir'
 import { RECTIFICATIVA_NO_SALE } from '../../../supabase/functions/_shared/erp10Ficheros'
 import { aEmitidas, aPorSalir, aRecibidas } from '../../../supabase/functions/_shared/erp10Lectura'
 import { armarSalida, paraElExcel } from '../../../supabase/functions/_shared/erp10Salida'
@@ -20,32 +20,32 @@ const L = (cuenta: string, plantilla: string, debe: number, haber: number, iva: 
   ({ cuenta, plantilla, debe, haber, tipoIva: iva?.[0] ?? null, baseIva: iva?.[1] ?? null })
 
 /** 1: la factura. 2 y 3: rectificativas suyas (con el asiento al revés, como los guarda Sumied, y con los importes en negativo). */
-const emitidas = (rectifica: boolean) => [
+const emitidas = (rectifica: boolean, espera = false) => [
   { entryId: id(1), fecha: '2026-10-05', factura: { numero: '2026/3/901', fecha: '2026-10-05' }, cliente: { nombre: 'Cliente Inventado ESP5, S.L.', nif: 'B00000000' }, origen: 'automatica',
     rectificativa: false, tipoFactura: 'F1', operacion: 'interior', recargo: 0, retencion: 0, serie: '1', tienePdf: true, pdf: { ruta: 'inventado/1.pdf', nombre: '1.pdf' },
     lineas: [L('43000001', '430', 121, 0), L('70500000', '705', 0, 100), L('47700021', '477', 0, 21, [21, 100])] },
   ...[[2, -30, -6.3], [3, -10, -2.1]].map(([n, base, iva]) => ({
     entryId: id(n), fecha: '2026-10-20', factura: { numero: `2026/2/90${n}`, fecha: '2026-10-20' }, cliente: { nombre: 'Cliente Inventado ESP5, S.L.', nif: 'B00000000' }, origen: 'a_mano',
-    rectificativa: true, rectifica: rectifica ? { numero: '2026/3/901', fecha: '2026-10-05' } : null, tipoFactura: 'R4', operacion: 'interior', recargo: 0, retencion: 0, serie: rectifica ? '1' : '2',
+    rectificativa: true, rectifica: rectifica ? { numero: '2026/3/901', fecha: '2026-10-05', espera } : null, tipoFactura: 'R4', operacion: 'interior', recargo: 0, retencion: 0, serie: rectifica ? '1' : '2',
     tienePdf: true, pdf: { ruta: `inventado/${n}.pdf`, nombre: `${n}.pdf` },
     lineas: [L('43000001', '430', 0, -(base + iva)), L('70500000', '705', -base, 0), L('47700021', '477', -iva, 0, [21, base])],
   })),
 ]
 const partida = (n: number) => ({ entry_id: id(n), serie: 1, numero: n, fecha: n === 1 ? '2026-10-05' : '2026-10-20', concepto: `Inventado ESP5 ${n}`, origen: 'customer_invoice', clase: 'emitida', importe: 121, base_iva: 100,
   numero_factura: `ESP5-${n}`, nif: 'B00000000', tercero: 'Cliente Inventado ESP5, S.L.', cuentas_base: 1, tiene_pdf: true, de_otro_mes: false, sale: true, avisos: [] })
-function base(fuera: ReadonlySet<string>, rectifica = true): BaseCruda {
+function base(fuera: ReadonlySet<string>, rectifica = true, espera = false): BaseCruda {
   return {
     carpeta: 'C:\\Sumied\\0007\\',
     porSalir: { mes: '2026-10-01', desde: '2026-10-01', codigo: '0007', largo: 8, cuentas_nuevas: [], partidas: [1, 2, 3].map(partida).filter((x) => !fuera.has(x.entry_id)) },
     recibidas: { recibidas: [], cuentas: [], yaSalidas: {} },
-    emitidas: { emitidas: emitidas(rectifica).filter((x) => !fuera.has(x.entryId)), yaSalidas: {}, corregidas: [],
+    emitidas: { emitidas: emitidas(rectifica, espera).filter((x) => !fuera.has(x.entryId)), yaSalidas: {}, corregidas: [],
       cuentas: [{ codigo: '43000001', plantilla: '430', nombre: 'Cliente Inventado ESP5', nif: 'B00000000', gastoHabitual: null }, { codigo: '70500000', plantilla: '705', nombre: 'Servicios inventados', nif: null, gastoHabitual: null }] },
     asientos: { asientos: [], cuentas: [], yaSalidas: {} },
     dias: { dias: [], contado: [], cuentas: [], yaSalidas: {} },
   }
 }
 
-function mundo(o: { rectifica?: boolean; pierde?: boolean; aMano?: number } = {}) {
+function mundo(o: { rectifica?: boolean; pierde?: boolean; aMano?: number; esperaALaSuya?: boolean } = {}) {
   const empresa: EmpresaSimulada = { cif: 'B00000000', apuntes: [], subcuentas: ['43000001', '70500000', '47700021'], pierdeRectificativa: o.pierde }
   const sim = erp10Simulado({ empresas: { 101: empresa } })
   const almacen: AlmacenToken = { leer: async () => null, guardar: async () => {}, caida: async () => {} }
@@ -57,6 +57,7 @@ function mundo(o: { rectifica?: boolean; pierde?: boolean; aMano?: number } = {}
   if (o.aMano) envios.set(id(o.aMano), { id: `e-${id(o.aMano)}`, entry_id: id(o.aMano), estado: 'en_erp10', erp10_ejercicio: '2026', erp10_serie: '1', erp10_documento: 3341, enlazada: false, pdf: null, motivo: null, intentos: 2, lote_id: null, como: 'excel' })
   const apuntadas = new Set<string>()
   const lotes: Partida[][] = []
+  let igualado = false
   let turno: string | null = null
   let turnos = 0
   const puerto: PuertoEscribir & PuertoApuntar = {
@@ -87,14 +88,14 @@ function mundo(o: { rectifica?: boolean; pierde?: boolean; aMano?: number } = {}
     pendientes,
     turno: async () => { if (turno) return null; const mio = `t-${++turnos}`; turno = mio; return { soltar: async () => { if (turno === mio) turno = null } } },
     empresa: async () => ({
-      base: async () => { await antes?.(); return base(apuntadas, o.rectifica ?? true) },
+      base: async () => { await antes?.(); return base(apuntadas, o.rectifica ?? true, !!o.esperaALaSuya && !apuntadas.has(id(1))) },
       puerto: () => puerto,
-      rectificativaSinMirar: async () => [...envios.values()].find((x) => x.estado === 'en_erp10' && x.motivo?.startsWith(RECTIFICATIVA_MAL))?.motivo ?? null,
+      rectificativaSinMirar: async () => igualado ? null : [...envios.values()].find((x) => x.estado === 'en_erp10' && x.por_mirar)?.por_mirar ?? null,
     }),
   })
   const altas = () => sim.vistas.filter((v) => v.metodo === 'POST' && v.ruta === '/api/facturas/add').length
   const subidas = () => sim.vistas.filter((v) => v.metodo === 'POST' && v.ruta === '/api/facturas/upload').length
-  return { empresa, envios, apuntadas, lotes, pasada, altas, subidas, sim, libre: () => turno === null }
+  return { empresa, envios, apuntadas, lotes, pasada, altas, subidas, sim, libre: () => turno === null, igualar: () => { igualado = true } }
 }
 
 describe('ESP5 · una rectificativa de venta sale sola, como la guarda ERP10', () => {
@@ -118,13 +119,42 @@ describe('ESP5 · una rectificativa de venta sale sola, como la guarda ERP10', (
   it('si ERP10 no la guarda como se mandó, lo dice en su envío y no sale ninguna más; las facturas siguen', async () => {
     const m = mundo({ pierde: true })
     expect(await m.pasada()).toMatchObject({ en_erp10: 2, no_pudo: 1 })
-    expect(m.envios.get(id(2))!.motivo).toMatch(/^ERP10 no ha guardado bien la rectificativa 2026\/2\/902 \(serie 1, asiento \d+\): TipoRectificativa vacío en vez de 2; .*la factura que corrige, vacía en vez de 2026\/3\/901\. No sale ninguna más/)
+    expect(m.envios.get(id(2))!.por_mirar).toMatch(/^ERP10 no ha guardado bien la rectificativa 2026\/2\/902 \(serie 1, asiento \d+\): TipoRectificativa vacío en vez de 2; .*la factura que corrige, vacía en vez de 2026\/3\/901\. No sale ninguna otra rectificativa hasta que la corrijas en ERP10 y des el mes por igualado en el paso 3\.$/)
+    // El aviso no va en el motivo: reponer un PDF escribe ahí.
+    expect(m.envios.get(id(2))!.motivo).toBeNull()
     expect(m.altas()).toBe(2)
     expect(await m.pasada()).toMatchObject({ cogidos: 1, en_erp10: 0, parados: 1 })
     expect(m.envios.get(id(3))).toMatchObject({ estado: 'no_pudo', intentos: 3 })
     expect(m.envios.get(id(3))!.motivo).toContain('No ha salido: ERP10 no ha guardado bien la rectificativa 2026/2/902')
     expect(await m.pasada()).toMatchObject({ cogidos: 0 })
     expect(m.altas()).toBe(2)
+  })
+  it('dado el mes por igualado, vuelven a salir', async () => {
+    const m = mundo({ pierde: true })
+    await m.pasada()
+    m.empresa.pierdeRectificativa = false
+    m.igualar()
+    expect(await m.pasada()).toMatchObject({ en_erp10: 1, parados: 0 })
+    expect(m.envios.get(id(3))).toMatchObject({ estado: 'en_erp10' })
+    expect(m.altas()).toBe(3)
+  })
+  it('si se cortó antes de comprobarla, la compara al volver, sin mandarla otra vez', async () => {
+    const m = mundo({ pierde: true })
+    await m.pasada()
+    // Como si se hubiera cortado justo después del alta: ni aviso ni apuntada.
+    Object.assign(m.envios.get(id(2))!, { por_mirar: null, lote_id: null }); m.apuntadas.delete(id(2))
+    await m.pasada()
+    expect(m.envios.get(id(2))!.por_mirar).toContain('ERP10 no ha guardado bien la rectificativa 2026/2/902')
+    expect(m.apuntadas.has(id(2))).toBe(true)
+    expect(m.altas()).toBe(2)
+  })
+  it('espera a que la factura que corrige esté en ERP10, sin quedarse parada, y sale en la pasada siguiente', async () => {
+    const m = mundo({ esperaALaSuya: true })
+    expect(await m.pasada()).toMatchObject({ en_erp10: 1, no_pudo: 0, parados: 0 })
+    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).toEqual(['2026/3/901'])
+    expect([m.envios.get(id(2)), m.envios.get(id(3))]).toEqual([undefined, undefined])
+    expect((await loQueSaleDesdeLaBase(base(new Set(), true, true), [id(2)])).noSalen).toEqual([{ entryId: id(2), porque: 'Espera a que entre en ERP10 la 2026/3/901, que es la que corrige.' }])
+    expect(await m.pasada()).toMatchObject({ en_erp10: 2 })
   })
   it('en una empresa donde aún no salen por la conexión (la base no dice cuál corrige), parada con su porqué, como antes', async () => {
     const m = mundo({ rectifica: false })

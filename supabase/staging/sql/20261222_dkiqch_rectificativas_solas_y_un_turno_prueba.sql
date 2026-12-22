@@ -4,7 +4,7 @@
 -- y ROLLBACK: staging no cambia. En la gestoría del núcleo (semilla K02), todo inventado (T11): una factura de 121 € que ya salió
 -- y su rectificativa de −36,30 €, que lleva una persona a ERP10.
 --   1. Con el interruptor apagado (las empresas que ya estaban), la rectificativa no lleva la factura que corrige.
---   2. Encendido: lleva su número y su fecha, y va en la serie 1.
+--   2. Encendido y con la conexión: lleva su número y su fecha, y va en la serie 1; si la que corrige aún no está en ERP10, espera.
 --   3. La cola la coge; metida a mano y soltada, ya no; y apuntada como metida a mano, tampoco.
 --   4. El aviso «se corrigió con la…», solo mientras la rectificativa no está en ERP10.
 --   5. El turno: el segundo no lo coge, al soltarlo sí, y uno caducado se puede coger.
@@ -71,7 +71,7 @@ begin
   raise notice 'PRUEBA ESP5 · %: %. OK', p_paso, coalesce(p_que, 'nada');
 end $$;
 create function pg_temp.rect() returns text language sql as $$
-  select string_agg(concat_ws(' ', x #>> '{factura,numero}', 'serie', x ->> 'serie', 'corrige', coalesce(x #>> '{rectifica,numero}', 'nada'), x #>> '{rectifica,fecha}'), '|')
+  select string_agg(concat_ws(' ', x #>> '{factura,numero}', 'serie', x ->> 'serie', 'corrige', coalesce(x #>> '{rectifica,numero}', 'nada'), x #>> '{rectifica,fecha}', case when (x #>> '{rectifica,espera}')::boolean then 'espera' end), '|')
     from jsonb_array_elements(public.conta_erp10_emitidas_por_salir('c0e20000-0000-4000-8000-0000000000e2', '2026-12-01') -> 'emitidas') x where (x ->> 'rectificativa')::boolean $$;
 create function pg_temp.corregidas() returns text language sql as $$
   select string_agg(x ->> 'queHacer', '|') from jsonb_array_elements(public.conta_erp10_emitidas_por_salir('c0e20000-0000-4000-8000-0000000000e2', '2026-12-01') -> 'corregidas') x $$;
@@ -79,8 +79,20 @@ create function pg_temp.corregidas() returns text language sql as $$
 select pg_temp.espera('1 · apagado', pg_temp.rect(), 'ESP5/2 serie 2 corrige nada');
 select pg_temp.espera('1 · y dice que a mano', pg_temp.corregidas(), 'Salió a ERP10 y después se corrigió con la ESP5/2: métela a mano en ERP10. No se vuelve a mandar.');
 update public.conta_erp10_salida_empresa set rectificativas_solas = true where company_id = 'c0e20000-0000-4000-8000-0000000000e2';
+delete from public.account_connector where account_id = 'c0e20000-0000-4000-8000-0000000000e0' and company_id = 'c0e20000-0000-4000-8000-0000000000e2'
+  and connector_id = (select id from public.connector where code = 'erp10');
+select pg_temp.espera('2 · encendido, pero sin la conexión', pg_temp.rect(), 'ESP5/2 serie 2 corrige nada');
+insert into public.account_connector (account_id, connector_id, scope, company_id, status, external_account_id)
+  select 'c0e20000-0000-4000-8000-0000000000e0', id, 'company', 'c0e20000-0000-4000-8000-0000000000e2', 'connected', '99999' from public.connector where code = 'erp10';
 select pg_temp.espera('2 · encendido', pg_temp.rect(), 'ESP5/2 serie 1 corrige ESP5/1 2026-12-02');
 select pg_temp.espera('4 · y dice que sube sola', pg_temp.corregidas(), 'Salió a ERP10 y después se corrigió con la ESP5/2, que sube sola. Esta no se vuelve a mandar.');
+
+-- La factura que corrige aún no está en ERP10 (ni envío ni salida): espera.
+savepoint sin_la_suya;
+delete from public.conta_erp10_envio where entry_id = 'e5950000-0000-4000-8000-0000000000e1';
+delete from public.conta_erp10_salida_partida where entry_id = 'e5950000-0000-4000-8000-0000000000e1';
+select pg_temp.espera('2 · la que corrige no ha entrado', pg_temp.rect(), 'ESP5/2 serie 1 corrige ESP5/1 2026-12-02 espera');
+rollback to savepoint sin_la_suya;
 
 -- Como la lee la pantalla: con la sesión de una persona. Y el turno, no.
 grant execute on function pg_temp.rect(), pg_temp.espera(text, text, text) to authenticated;
@@ -94,13 +106,10 @@ do $$ begin
 end $$;
 reset role;
 
--- La cola, sin la conexión ni el igualado de verdad: se ponen aquí.
+-- La cola, sin el igualado de verdad: se pone aquí.
 do $$
-declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2'; k uuid;
+declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2';
 begin
-  select id into k from public.connector where code = 'erp10';
-  delete from public.account_connector where account_id = a and connector_id = k and company_id = emp;
-  insert into public.account_connector (account_id, connector_id, scope, company_id, status, external_account_id) values (a, k, 'company', emp, 'connected', '99999');
   insert into public.conta_erp10_igualado (account_id, company_id, mes, fichero, fecha_saldos, cuentas, con_diferencia, igualado_en) values (a, emp, '2026-12-01', 'prueba ESP5', '2026-12-31', 1, 0, now());
 end $$;
 create function pg_temp.cola() returns text language sql as $$
@@ -142,7 +151,7 @@ select pg_temp.espera('7 · una empresa nueva', (select column_default from info
 
 \i supabase/vuelta-atras/20261222T2230_dkiqch_rectificativas_solas_y_un_turno.down.sql
 do $$ begin
-  if to_regclass('public.conta_erp10_salida_turno') is not null or to_regprocedure('public.conta_erp10_turno_tomar(uuid,text,integer)') is not null
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_erp10_envio' and column_name = 'por_mirar') or to_regclass('public.conta_erp10_salida_turno') is not null or to_regprocedure('public.conta_erp10_turno_tomar(uuid,text,integer)') is not null
      or pg_get_functiondef('public.conta_erp10_cola(integer)'::regprocedure) like '%ESP5%' or pg_get_functiondef('public.conta_erp10_pdf_pendientes(integer)'::regprocedure) like '%ESP5%'
      or pg_get_functiondef('public.conta_erp10_emitidas_por_salir(uuid,date)'::regprocedure) like '%ESP5%' then
     raise exception 'PRUEBA ESP5 · 7: la vuelta atrás tiene que dejarlo como estaba.';

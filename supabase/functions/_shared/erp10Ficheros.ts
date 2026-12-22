@@ -426,8 +426,8 @@ export type LineaEmitida = {
 /** La operación, decidida en la base con el tratamiento del IVA de sus tipos. */
 export type OperacionEmitida = 'interior' | 'intra' | 'isp' | 'exenta' | 'no_sujeta'
 
-/** ESP5 · La factura que corrige una rectificativa. */
-export type Rectificada = { numero: string; fecha: string }
+/** ESP5 · La factura que corrige una rectificativa. `espera`: aún no está en ERP10, y la rectificativa no sale hasta que entre. */
+export type Rectificada = { numero: string; fecha: string; espera?: boolean }
 
 export type EmitidaParaErp10 = {
   entryId: string
@@ -515,7 +515,7 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
   const col = columnas(xml)
   if (!numero) return no('No tiene número de factura.')
   const esRectificativa = r.rectificativa || /^R/.test(r.tipoFactura ?? '')
-  const rectifica = esRectificativa && r.rectifica?.numero.trim() && r.rectifica.fecha ? { numero: r.rectifica.numero.trim(), fecha: r.rectifica.fecha } : null
+  const rectifica = esRectificativa && r.rectifica?.numero.trim() && r.rectifica.fecha ? { ...r.rectifica, numero: r.rectifica.numero.trim() } : null
   if (esRectificativa && !rectifica) return no(RECTIFICATIVA_NO_SALE)
   if (r.tipoFactura === 'F4') return no('Es un resumen de varias facturas, y ERP10 no lo admite al importar con esta configuración. Métela a mano en ERP10.')
   if (r.operacion !== 'interior') return no(NO_VA_EMITIDA[r.operacion])

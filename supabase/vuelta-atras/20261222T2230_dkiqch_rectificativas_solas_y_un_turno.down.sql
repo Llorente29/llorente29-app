@@ -7,3 +7,4 @@ drop function if exists public.conta_erp10_turno_tomar(uuid, text, integer);
 drop function if exists public.conta_erp10_turno_soltar(uuid, uuid);
 drop table if exists public.conta_erp10_salida_turno;
 alter table public.conta_erp10_salida_empresa drop column if exists rectificativas_solas;
+alter table public.conta_erp10_envio drop column if exists por_mirar;

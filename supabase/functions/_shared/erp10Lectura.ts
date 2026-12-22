@@ -110,7 +110,7 @@ export function aEmitidas(r: Record<string, unknown>): EmitidasPorSalir {
         entryId: String(x.entryId), fecha: String(x.fecha), factura: { numero: s(f.numero), fecha: String(f.fecha) },
         cliente: { nombre: String(c.nombre ?? ''), nif: s(c.nif) }, origen: s(x.origen), rectificativa: x.rectificativa === true,
         // ESP5 · La factura que corrige, si las rectificativas de la empresa salen por la conexión.
-        ...(s(re?.numero) && s(re?.fecha) ? { rectifica: { numero: String(re!.numero), fecha: String(re!.fecha) } } : {}),
+        ...(s(re?.numero) && s(re?.fecha) ? { rectifica: { numero: String(re!.numero), fecha: String(re!.fecha), ...(re!.espera === true ? { espera: true } : {}) } } : {}),
         tipoFactura: s(x.tipoFactura), operacion: String(x.operacion) as OperacionEmitida, recargo: n(x.recargo), retencion: n(x.retencion),
         // X36c · Su serie de Sumied (la misma que en Cegid) y, si lleva retención, la base de las líneas que la llevan y su %.
         serie: s(x.serie), retencionBase: x.retencionBase == null ? null : n(x.retencionBase), retencionPct: x.retencionPct == null ? null : n(x.retencionPct),

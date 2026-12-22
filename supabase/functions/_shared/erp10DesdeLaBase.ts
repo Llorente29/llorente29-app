@@ -93,6 +93,8 @@ export async function loQueSaleDesdeLaBase(b: BaseCruda, pedidas: readonly strin
     const r = rec.get(id)
     if (r?.api) { salen.push({ clase: 'recibida', entryId: id, numero: r.api.numero, api: r.api, huella: await huellaFila(r.fila), pdf: r.pdf ?? null }); continue }
     const e = emi.get(id)
+    // ESP5 · Una rectificativa, después de la factura que corrige: si esa aún no está en ERP10, espera (no se deja parada).
+    if (e?.api?.rectifica?.espera) { noSalen.push({ entryId: id, porque: `Espera a que entre en ERP10 la ${e.api.rectifica.numero}, que es la que corrige.` }); continue }
     if (e?.api) { salen.push({ clase: 'emitida', entryId: id, numero: e.api.numero, api: e.api, huella: await huellaFila(e.fila), pdf: e.pdf ?? null }); continue }
     const d = dias.get(id)
     if (d) {

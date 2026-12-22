@@ -572,10 +572,11 @@ export class ClienteErp10 {
     if (!j || !(Number(j.Documento) > 0)) throw new ErrorErp10('ERP10 ha contestado al alta sin el número de documento', r.status)
     return j
   }
-  /** ESP5 · Una factura por su ejercicio, serie y documento, o null si no está. */
+  /** ESP5 · Una factura por su ejercicio, serie y documento; null si no está o ERP10 no la da en 15 s. */
   async facturaSuelta(ejercicio: string, serie: string, documento: number): Promise<Record<string, unknown> | null> {
-    const j = await this.leer<unknown>(`/api/facturas/factura/${encodeURIComponent(ejercicio)}/${encodeURIComponent(serie)}/${documento}`)
-    const f = (Array.isArray(j) ? j[0] : j) as Record<string, unknown> | null | undefined
+    const r = await this.get<unknown>(`/api/facturas/factura/${encodeURIComponent(ejercicio)}/${encodeURIComponent(serie)}/${documento}`, 15_000)
+    if (r.status !== 200) return null
+    const f = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null | undefined
     return f && Number(f.Documento) === documento ? f : null
   }
   /** X10d · Da de alta un asiento (ApunteSimplificado); devuelve el que ERP10 guarda, con su Documento. */

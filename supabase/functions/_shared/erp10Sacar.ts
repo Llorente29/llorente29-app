@@ -36,7 +36,11 @@ export async function sacarYApuntar(base: Awaited<ReturnType<typeof loQueSaleDes
   const resultados: Resultado[] = base.noSalen.map((x) => ({ entryId: x.entryId, numero: '', estado: 'no_pudo' as const, porque: x.porque }))
   const quedan: string[] = []
   let parada: string | null = null
+  // ESP5 · Y si no ha guardado bien una rectificativa, no se manda ninguna otra; las facturas siguen.
+  let paradaRect: string | null = null
   for (const x of base.salen) {
+    const esRect = x.clase === 'emitida' && !!x.api.rectifica
+    if (paradaRect && esRect) { resultados.push({ entryId: x.entryId, numero: x.numero, clase: x.clase, estado: 'no_pudo', porque: `No se ha mandado: ${paradaRect}` }); continue }
     // X38 · ERP10 no ha respetado la serie de una: las demás no se mandan (lo que ya ha entrado se apunta igual).
     if (parada) { resultados.push({ entryId: x.entryId, numero: x.numero, clase: x.clase, estado: 'no_pudo', porque: `No se ha mandado: ${parada}` }); continue }
     if (tope()) { quedan.push(x.entryId); continue }
@@ -45,6 +49,7 @@ export async function sacarYApuntar(base: Awaited<ReturnType<typeof loQueSaleDes
     resultados.push(...rs)
     const p0 = rs.find((r) => r.parar)
     if (p0) parada = p0.porque ?? 'ERP10 no ha respetado la serie.'
+    paradaRect ??= rs.find((r) => r.pararRectificativas)?.porque ?? null
   }
   // Lo que ha entrado (o ya estaba) y no está apuntado en la salida de Sumied: un lote, con la huella de su fila (de la base).
   const porApuntar = resultados.filter((r) => (r.estado === 'en_erp10' || r.estado === 'ya_estaba') && r.sinApuntar)
@@ -114,7 +119,7 @@ export interface PuertoCola {
   sinPdf?(limite: number): Promise<PdfPendiente[]>
   /**
    * ESP5 · El turno de la empresa para escribir en ERP10 (conta_erp10_turno_tomar): null si lo tiene otra pasada o el botón, y
-   * entonces lo de esa empresa se deja para la siguiente. Se suelta al acabar la pasada.
+   * entonces lo de esa empresa se deja para la siguiente. Se suelta al acabar con la empresa.
    */
   turno?(companyId: string): Promise<{ soltar(): Promise<void> } | null>
   empresa(companyId: string, accountId: string): Promise<EmpresaEnCola | null>
@@ -130,19 +135,6 @@ export type Pasada = { cogidos: number; en_erp10: number; ya_estaban: number; no
  * a medias (546) con las facturas dentro de ERP10 y sin apuntar. Lo que queda lo coge la pasada siguiente.
  */
 export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?: number; tope?: () => boolean; aviso?: (texto: string) => void } = {}): Promise<Pasada> {
-  // ESP5 · Los turnos cogidos en esta pasada: uno por empresa, hasta el final.
-  const turnos = new Map<string, { soltar(): Promise<void> } | null>()
-  const conTurno = async (companyId: string): Promise<boolean> => {
-    if (!p.turno) return true
-    if (!turnos.has(companyId)) turnos.set(companyId, await p.turno(companyId))
-    return !!turnos.get(companyId)
-  }
-  try { return await pasadaConTurnos(p, o, conTurno) } finally {
-    for (const t of turnos.values()) await t?.soltar().catch(() => {})
-  }
-}
-
-async function pasadaConTurnos(p: PuertoCola, o: { limite?: number; pdfs?: number; tope?: () => boolean; aviso?: (texto: string) => void }, conTurno: (companyId: string) => Promise<boolean>): Promise<Pasada> {
   let subidos = 0
   const tope = () => (o.pdfs != null && subidos >= o.pdfs) || (o.tope?.() ?? false)
   const r: Pasada = { cogidos: 0, en_erp10: 0, ya_estaban: 0, no_pudo: 0, parados: 0, sin_conexion: 0, para_la_siguiente: 0, ocupadas: 0, sin_apuntar: 0, pdf_repuestos: 0 }
@@ -156,10 +148,11 @@ async function pasadaConTurnos(p: PuertoCola, o: { limite?: number; pdfs?: numbe
     grupos.set(x.company_id, g)
   }
   for (const g of grupos.values()) {
+    let turno: { soltar(): Promise<void> } | null = null
     try {
       const e = await p.empresa(g.companyId, g.accountId)
       if (!e) { r.sin_conexion += [...g.meses.values()].flat().length; continue }
-      if (!(await conTurno(g.companyId))) { r.ocupadas += [...g.meses.values()].flat().length; continue }
+      if (p.turno && !(turno = await p.turno(g.companyId))) { r.ocupadas += [...g.meses.values()].flat().length; continue }
       // ESP5 · ¿Hay una rectificativa que ERP10 guardó mal y nadie ha mirado? Se mira una vez, y solo si sale alguna.
       let sinMirar: string | null | undefined
       for (const [mes, ids] of g.meses) {
@@ -224,6 +217,8 @@ async function pasadaConTurnos(p: PuertoCola, o: { limite?: number; pdfs?: numbe
       // La conexión de esta empresa (un freno, las claves): sus envíos no se han cogido; la siguiente pasada lo intenta.
       r.sin_conexion += [...g.meses.values()].flat().length
       o.aviso?.(`${g.companyId}: ${err instanceof Error ? err.message : String(err)}`)
+    } finally {
+      await turno?.soltar().catch(() => {})
     }
   }
   // ESP4 · Y con lo que sobre de la pasada, los PDF que ERP10 no guardó a la primera.
@@ -231,10 +226,11 @@ async function pasadaConTurnos(p: PuertoCola, o: { limite?: number; pdfs?: numbe
     const puertos = new Map<string, EmpresaEnCola | null>()
     for (const x of await p.sinPdf(o.pdfs != null ? Math.max(1, o.pdfs - subidos) : 5)) {
       if (tope()) break
+      let turno: { soltar(): Promise<void> } | null = null
       try {
         if (!puertos.has(x.company_id)) puertos.set(x.company_id, await p.empresa(x.company_id, x.account_id))
         const e = puertos.get(x.company_id)
-        if (!e || !(await conTurno(x.company_id))) continue
+        if (!e || (p.turno && !(turno = await p.turno(x.company_id)))) continue
         subidos++
         const puerto = e.puerto(`${x.entry_date.slice(0, 7)}-01`)
         const hecho = await subirPdf({ ruta: x.ruta, nombre: nombrePdfLibro(x.numero) }, x.ejercicio, x.serie, x.documento, puerto)
@@ -242,6 +238,8 @@ async function pasadaConTurnos(p: PuertoCola, o: { limite?: number; pdfs?: numbe
         if (hecho.estado === 'subido') r.pdf_repuestos++
       } catch (err) {
         o.aviso?.(`${x.company_id}: ${err instanceof Error ? err.message : String(err)}`)
+      } finally {
+        await turno?.soltar().catch(() => {})
       }
     }
   }
