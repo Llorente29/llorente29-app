@@ -201,13 +201,16 @@ export const sinConsulta = (ruta: string): string => ruta.split('?')[0]
 /**
  * El módulo al que pertenece la pantalla abierta: el del botón que lleva a ella o, si se ha entrado más adentro (la ficha
  * de un cliente), el del botón de más cerca o el de su zona (RAICES), tenga botón o no. Si ninguno, Inicio.
+ * Una pantalla con botón en varios módulos (el calendario de impuestos, en Inicio y en Fiscal) se queda en el `abierto`:
+ * pulsar un botón no cambia de pestaña (22/12). Sin él, gana el de su zona.
  */
-export function moduloDeLaRuta(pathname: string, completa: (relativa: string) => string): string {
+export function moduloDeLaRuta(pathname: string, completa: (relativa: string) => string, abierto?: string): string {
   const inicio = MODULOS_CINTA[0].id
   const conRuta = todosLosBotones().flatMap(({ modulo, boton }) => (boton.ruta === null ? [] : [{ id: modulo.id, ruta: completa(sinConsulta(boton.ruta)) }]))
-  const exacto = conRuta.find((x) => x.ruta === pathname)
-  if (exacto) return exacto.id
+  const exactos = conRuta.filter((x) => x.ruta === pathname).map((x) => x.id)
+  if (abierto && exactos.includes(abierto)) return abierto
   const raiz = Object.keys(RAICES).sort((x, y) => y.length - x.length).find((r) => `${pathname}/`.startsWith(`${completa(r)}/`))
+  if (exactos.length > 0) return raiz && exactos.includes(RAICES[raiz]) ? RAICES[raiz] : exactos[0]
   if (raiz) return RAICES[raiz]
   const cerca = conRuta.filter((x) => pathname.startsWith(`${x.ruta}/`)).sort((x, y) => y.ruta.length - x.ruta.length)[0]
   return cerca?.id ?? inicio

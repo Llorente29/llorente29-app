@@ -23,7 +23,7 @@ import { mesDe, mesDeUnVistazo, tituloDelMes, type Asunto, type Cifra, type Esta
 
 const C = { tinta: 'var(--g-14202e, #14202e)', suave: 'var(--g-5b6878, #5b6878)', fondo: 'var(--g-f4f6f9, #f4f6f9)', banda: 'var(--g-0f1b2d, #0f1b2d)', bandaCaja: 'var(--g-17263b, #17263b)', bandaSuave: 'var(--g-9fb0c5, #9fb0c5)', bandaTexto: 'var(--g-c6d0dc, #c6d0dc)',
   verde: '#4cc38a', ambar: '#f5a524', azul: 'var(--g-0b4f86, #0b4f86)', borde: 'var(--g-e3e8ef, #e3e8ef)', linea: 'var(--g-eef1f5, #eef1f5)' }
-const PASO: Record<EstadoPaso, [string, string, string]> = { hecho: [C.verde, 'rgba(76,195,138,.15)', '✓'], falta: [C.ambar, 'rgba(245,165,36,.15)', '!'], luego: [C.bandaSuave, 'rgba(159,176,197,.12)', '○'] }
+const PASO: Record<EstadoPaso, [string, string, string]> = { hecho: [C.verde, 'rgba(76,195,138,.15)', '✓'], falta: [C.ambar, 'rgba(245,165,36,.15)', '!'], luego: [C.bandaSuave, 'var(--g-9fb0c5-120, rgba(159,176,197,.12))', '○'] }
 const ETIQUETA: Record<Asunto['etiqueta'], [string, string]> = { Urgente: ['#a12a2a', '#fdecec'], Facturar: ['var(--g-0b4f86, #0b4f86)', 'var(--g-e6f0fa, #e6f0fa)'], Cobrar: ['#9a4a00', '#fff1dc'], Revisar: ['var(--g-3d4a5a, #3d4a5a)', 'var(--g-eef1f5, #eef1f5)'] }
 const NOMBRE_CORTO = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre']
 const horaDe = (iso: string | null) => (iso ? new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }).format(new Date(iso)) : null)
@@ -79,7 +79,7 @@ export function ElMesDeUnVistazo() {
             {meses.map((x) => (
               <button key={x} type="button" aria-pressed={x === mes} onClick={() => setMes(x)}
                 style={{ border: 0, cursor: 'pointer', padding: '10px 18px', borderRadius: 8, fontSize: 14, fontWeight: 600, fontFamily: 'inherit',
-                  ...(x === mes ? { background: '#fff', color: C.banda, boxShadow: '0 1px 3px rgba(15,27,45,.18)' } : { background: 'transparent', color: 'var(--g-3d4a5a, #3d4a5a)' }) }}>
+                  ...(x === mes ? { background: '#fff', color: C.banda, boxShadow: '0 1px 3px var(--g-0f1b2d-180, rgba(15,27,45,.18))' } : { background: 'transparent', color: 'var(--g-3d4a5a, #3d4a5a)' }) }}>
                 {NOMBRE_CORTO[Number(x.slice(5, 7)) - 1]}
               </button>
             ))}
