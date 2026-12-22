@@ -38,7 +38,7 @@ import { totalRecibida, type ResultadoRecibida } from "../_shared/erp10RecibidaA
 import { comoQueda, mandarYApuntar, marcarRecibida } from "../_shared/erp10RecibidasCola.ts";
 import { soltarTurno, tomarTurno } from "../_shared/erp10Puerto.ts";
 import { recibidasPorSalir } from "../_shared/erp10RecibidasLeer.ts";
-import { cuerpoBienApi, diferenciasBien, mandarBien, mandarOtro, type ResultadoBien, type ResultadoOtro } from "../_shared/erp10OtrosBienesApi.ts";
+import { mandarBien, mandarOtro, repartirBienes, type ResultadoBien, type ResultadoOtro } from "../_shared/erp10OtrosBienesApi.ts";
 import { bienesPorSalir, otrosPorSalir } from "../_shared/erp10OtrosBienesLeer.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -179,19 +179,8 @@ Deno.serve(async (req) => {
       const { lista: todosB } = await bienesPorSalir(srv, co.account_id, companyId);
       const puerto = await clienteErp10(srv, co.account_id, companyId, { escribir: b.contar !== true });
       if (!puerto) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
-      // Lo que ya está en ERP10 es lo que tiene su código Y es el mismo bien (por código solo: en Sumied es único por empresa). Con el
-      // código de otro bien, no sale y se dice; no cuenta como «ya salió» ni levanta el freno de la primera vez.
-      const porCodigo = new Map(enErp10.map((f) => [Number(f.Codigo), f]));
-      const porSalir: typeof todosB = [];
-      const noSalenB: { id: string; numero: string; porque: string }[] = [];
-      let yaEstan = 0;
-      for (const x of todosB) {
-        const f = x.actividadErp10 ? porCodigo.get(x.codigo) : undefined;
-        if (!f) { porSalir.push(x); continue; }
-        const dif = diferenciasBien(cuerpoBienApi(x, { empresa, actividad: x.actividadErp10! }), f);
-        if (!dif.length) yaEstan++;
-        else noSalenB.push({ id: x.id, numero: `Bien ${x.codigo} · ${x.descripcion}`, porque: `En ERP10 el código ${x.codigo} ya es de otro bien (distinto en ${dif.join(", ")}).` });
-      }
+      // Con el código de otro bien no sale, ni cuenta como «ya salió» (no levanta el freno de la primera vez).
+      const { porSalir, noSalen: noSalenB, yaEstan } = await repartirBienes(puerto.cliente, todosB, empresa);
       const yaSalio = yaEstan > 0;
       const nombre = (x: { codigo: number; descripcion: string }) => `Bien ${x.codigo} · ${x.descripcion}`;
       if (b.contar === true) return json({ ok: true, porSalir: porSalir.map((x) => ({ id: x.id, numero: nombre(x), concepto: x.descripcion, fecha: x.fechaFuncionamiento, total: x.precio, tipo: "bien" })), noSalen: noSalenB, yaEstan });

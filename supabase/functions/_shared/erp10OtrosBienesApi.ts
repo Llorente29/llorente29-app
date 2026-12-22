@@ -185,3 +185,25 @@ export async function mandarBien(
     return { r: { numero: etiqueta, estado: 'no_pudo', motivo: msg(err) }, entro: false }
   }
 }
+
+/**
+ * Reparte los bienes de Sumied entre los que faltan en ERP10 y los que ya están: lee una vez los de ERP10 de la empresa (solo GET).
+ * Ya está = su código Y el mismo bien. Con el código de otro bien no sale y se dice. Sin actividad con número de ERP10 queda por
+ * salir (el envío dice qué le falta).
+ */
+export async function repartirBienes<T extends BienLibro & { actividadErp10: number | null }>(
+  erp10: Pick<ClienteErp10, 'inmovilizadosEstimacion'>, bienes: T[], empresa: number,
+): Promise<{ porSalir: T[]; noSalen: { id: string; numero: string; porque: string }[]; yaEstan: number }> {
+  const porCodigo = new Map((await erp10.inmovilizadosEstimacion(empresa)).map((f) => [Number(f.Codigo), f]))
+  const porSalir: T[] = []
+  const noSalen: { id: string; numero: string; porque: string }[] = []
+  let yaEstan = 0
+  for (const x of bienes) {
+    const f = x.actividadErp10 ? porCodigo.get(x.codigo) : undefined
+    if (!f) { porSalir.push(x); continue }
+    const dif = diferenciasBien(cuerpoBienApi(x, { empresa, actividad: x.actividadErp10! }), f)
+    if (!dif.length) yaEstan++
+    else noSalen.push({ id: x.id, numero: `Bien ${x.codigo} · ${x.descripcion}`, porque: `En ERP10 el código ${x.codigo} ya es de otro bien (distinto en ${dif.join(', ')}).` })
+  }
+  return { porSalir, noSalen, yaEstan }
+}

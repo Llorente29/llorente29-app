@@ -1,7 +1,7 @@
 // tests/conta/api3/otrosBienes.test.ts
 // API3 · Otros ingresos/gastos y bienes de inversión por la API de ERP10: cuerpo, «ya estaba», número ocupado y lo que no sale. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
-import { cuerpoBienApi, cuerpoOtroApi, mandarBien, mandarOtro, porQueNoVaBien, porQueNoVaOtro, type BienLibro, type OtroLibro } from '../../../supabase/functions/_shared/erp10OtrosBienesApi'
+import { cuerpoBienApi, cuerpoOtroApi, mandarBien, mandarOtro, porQueNoVaBien, porQueNoVaOtro, repartirBienes, type BienLibro, type OtroLibro } from '../../../supabase/functions/_shared/erp10OtrosBienesApi'
 
 const gasto: OtroLibro = { id: 'g1', tipo: 'gasto', numeroLibro: 7, fecha: '2026-03-15', grupo: '03', concepto: 'Cuota de prueba', importe: 5000, tercero: { nombre: 'PROVEEDOR INVENTADO', nif: '00000000T' } }
 const bien: BienLibro = { id: 'b1', codigo: 3, descripcion: 'Ordenador inventado', proveedorErp10: null, fechaFuncionamiento: '2026-02-01', fechaCompra: '2026-01-20', facturaCompra: 'F-1', precio: 120000, valorResidual: 0, porcentaje: 26, inmaterial: false, fechaBaja: null, motivoBaja: null, importeVenta: null }
@@ -84,5 +84,19 @@ describe('API3 · bienes', () => {
     expect(porQueNoVaBien({ ...bien, inmaterial: true })).toMatch(/inmaterial/)
     expect((await mandarBien(e, { ...bien, inmaterial: true }, { actividad: 1, empresa: 1 })).r.estado).toBe('no_pudo')
     expect(e.altas).toHaveLength(0)
+  })
+})
+
+describe('API3 · bienes: qué falta en ERP10 (lo que mira el botón antes de mandar)', () => {
+  const conAct = (b: Partial<BienLibro> = {}, actividadErp10: number | null = 1) => ({ ...bien, ...b, actividadErp10 })
+  it('lee ERP10 y separa los que faltan, los que ya están y los que chocan de código, sin escribir', async () => {
+    const e = erp10Falso()
+    await mandarBien(e, bien, { actividad: 1, empresa: 99999 })
+    await mandarBien(e, { ...bien, id: 'b2', codigo: 4 }, { actividad: 1, empresa: 99999 })
+    const r = await repartirBienes(e, [conAct(), conAct({ id: 'b2', codigo: 4, precio: 1 }), conAct({ id: 'b3', codigo: 5 }), conAct({ id: 'b4' }, null)], 99999)
+    expect(r.yaEstan).toBe(1)
+    expect(r.porSalir.map((x) => x.id)).toEqual(['b3', 'b4'])
+    expect(r.noSalen).toEqual([{ id: 'b2', numero: 'Bien 4 · Ordenador inventado', porque: 'En ERP10 el código 4 ya es de otro bien (distinto en PrecioCompra).' }])
+    expect(e.altas).toEqual(['bien', 'bien'])
   })
 })
