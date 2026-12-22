@@ -1,0 +1,11 @@
+# QBO · Las 394 emitidas que no cuadraban con ERP10 (22/12). Rama claude/project-thread-i2azfe. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   0900  CAMBIA, con su respaldo, la lectura del lado de Sumied del cuadre de cada noche: cuenta las facturas que solo llevan suplidos y no
+#         tapa el NIF que ERP10 da vacío. Solo lee.
+#   0910  DATOS de QBO: 386 asientos traídos de ERP10 al libro de emitidas (382) y con su factura (386); 7 números; el cliente de la
+#         2026/1/2729; y la cadena de huellas vuelta a encadenar. AUTORIZO con su nombre. Para si algo no está como se midió el 22/12.
+#         El libro de los trimestres ya presentados sube 5.386,74 € de cuota, que ERP10 ya liquidó: solo se aplica con el sí de Julio.
+# En ERP10 no se toca nada. Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/qbo-emitidas-i2azfe.sql
+supabase/migrations/20261223T0900_i2azfe_cn5a_solo_suplidos.sql
+supabase/migrations/20261223T0910_i2azfe_emitidas_fuera_del_libro.sql
