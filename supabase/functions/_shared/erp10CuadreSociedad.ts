@@ -87,19 +87,22 @@ export function repartirFacturas(fs: readonly FacturaT[]): { emitidas: EmitidaSo
 }
 
 /**
- * Los trozos en que se lee ERP10: un mes cada uno, del 1 de enero del primer ejercicio hasta hoy; el del mes en curso llega hasta el 31 de
- * diciembre, para que una factura con una fecha de más adelante no se quede sin mirar.
+ * Los trozos en que se lee ERP10: medio mes cada uno (del 1 al 15 y del 16 al final), del 1 de enero del primer ejercicio hasta hoy; el
+ * último llega hasta el 31 de diciembre, para que una factura con una fecha de más adelante no se quede sin mirar. Medio mes y no uno
+ * entero (22/12, primera pasada real): cabe casi siempre en una página de ERP10, y si ERP10 falla a ratos se pierde poco y se sigue.
  */
 export function trozosDeLectura(ejercicios: readonly number[], hoy: string): { desde: string; hasta: string }[] {
   const out: { desde: string; hasta: string }[] = []
-  const anioHoy = Number(hoy.slice(0, 4)), mesHoy = Number(hoy.slice(5, 7))
   const p2 = (n: number) => String(n).padStart(2, '0')
   for (const ej of [...ejercicios].sort((a, b) => a - b)) {
-    const ultimo = ej < anioHoy ? 12 : mesHoy
-    for (let m = 1; m <= ultimo; m++) {
-      const cierra = ej === anioHoy && m === mesHoy ? 12 : m
-      out.push({ desde: `${ej}-${p2(m)}-01`, hasta: `${ej}-${p2(cierra)}-${p2(new Date(Date.UTC(ej, cierra, 0)).getUTCDate())}` })
+    const suyos: { desde: string; hasta: string }[] = []
+    for (let m = 1; m <= 12; m++) {
+      const mes = `${ej}-${p2(m)}`
+      suyos.push({ desde: `${mes}-01`, hasta: `${mes}-15` }, { desde: `${mes}-16`, hasta: `${mes}-${p2(new Date(Date.UTC(ej, m, 0)).getUTCDate())}` })
     }
+    const hasta = suyos.filter((t) => t.desde <= hoy)
+    if (hasta.length) hasta[hasta.length - 1].hasta = `${ej}-12-31`
+    out.push(...hasta)
   }
   return out
 }

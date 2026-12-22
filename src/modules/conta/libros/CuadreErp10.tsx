@@ -72,7 +72,7 @@ function Detalle({ e, datos, recargar }: { e: EmpresaDelCuadre; datos: CuadreEmp
 
   async function ahora() {
     setOcupado(true); setHecho(null); setFallo(null)
-    try { setHecho(await cuadrarAhora(e, (hechos, total) => setVa(`Leyendo ERP10: ${hechos} de ${total} meses`))); recargar() } catch (x) { setFallo(x instanceof Error ? x.message : String(x)) } finally { setOcupado(false); setVa(null) }
+    try { setHecho(await cuadrarAhora(e, (hechos, total) => setVa(`Leyendo ERP10: ${hechos} de ${total} quincenas`))); recargar() } catch (x) { setFallo(x instanceof Error ? x.message : String(x)) } finally { setOcupado(false); setVa(null) }
   }
 
   return (

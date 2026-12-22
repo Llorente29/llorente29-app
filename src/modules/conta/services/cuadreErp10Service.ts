@@ -10,7 +10,7 @@ import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import type { CuadreEmpresa } from '@/modules/conta/erp10/cuadreVista'
 
-/** `sociedad`: lleva plan general, y su cuadre es el de las facturas emitidas (CN5a), que se lee por meses. */
+/** `sociedad`: lleva plan general, y su cuadre es el de las facturas emitidas (CN5a), que se lee por quincenas. */
 export interface EmpresaDelCuadre { companyId: string; nombre: string; sociedad?: boolean }
 
 /** Las empresas que cuadra la noche: con la salida a ERP10 encendida, y las sociedades también con ella en pausa. */
@@ -46,7 +46,7 @@ async function llamar<T>(funcion: string, companyId: string, mas: Record<string,
 }
 
 /**
- * «Cuadrar ahora»: devuelve la frase que dice la función (regla 8) o el porqué de que no se pudiera. Una sociedad se lee por meses, en
+ * «Cuadrar ahora»: devuelve la frase que dice la función (regla 8) o el porqué de que no se pudiera. Una sociedad se lee por quincenas, en
  * varias llamadas que siguen donde se quedó la anterior; `va` dice por dónde.
  */
 export async function cuadrarAhora(e: EmpresaDelCuadre, va: (hechos: number, total: number) => void = () => {}): Promise<string> {
@@ -62,7 +62,7 @@ export async function cuadrarAhora(e: EmpresaDelCuadre, va: (hechos: number, tot
     }
     const hechos = r.hechos ?? 0
     sinAvanzar = hechos > antes ? 0 : sinAvanzar + 1
-    if (sinAvanzar >= 3) throw new Error(`ERP10 no contesta: se ha quedado en ${hechos} de ${r.total ?? 0} meses. Vuelve a intentarlo en un rato.`)
+    if (sinAvanzar >= 3) throw new Error(`ERP10 no contesta: se ha quedado en ${hechos} de ${r.total ?? 0} quincenas. Vuelve a intentarlo en un rato.`)
     antes = hechos
     va(hechos, r.total ?? 0)
   }
