@@ -108,7 +108,7 @@ function indicadores01(d: Datos303): Record<number, string> {
     13: '3', // solo régimen general
     14: '2', // no es autoliquidación conjunta
     15: '2', // sin criterio de caja (lo comprueba el 303 antes)
-    16: '2', // no se declara destinataria de operaciones con criterio de caja
+    16: d.casillas['74'] || d.casillas['75'] ? '1' : '2', // CAJ1 · destinataria de operaciones con criterio de caja, si las informa
     17: ultimo ? '2' : ' ', // prorrata especial: blanco salvo en el último periodo (Nota 6)
     18: ultimo ? '2' : ' ',
     19: '2', // sin concurso de acreedores

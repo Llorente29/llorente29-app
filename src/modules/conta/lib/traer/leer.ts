@@ -10,6 +10,9 @@ import { centimos, cifra, cuenta, fecha, fechaDeGente, texto, type Celda, type H
 import { clavesDeFila, titulosDobles } from './reconocer'
 import { limpiar } from '@/modules/conta/lib/importarPlan'
 import { normalizarNif } from '@/modules/conta/lib/nif'
+import type { Subcuenta, PlanLeido, Tercero, TercerosLeidos, Elemento, InmovilizadoLeido, Apunte, Asiento, DiarioLeido, FilaSumas, SumasLeidas, TramoIva, Factura, LibroLeido } from '../../../../../supabase/functions/_shared/traer/tipos.ts'
+// ESP6 · Las formas viven en _shared/traer/tipos.ts (también las usa el servidor).
+export type { Subcuenta, PlanLeido, Tercero, TercerosLeidos, Elemento, InmovilizadoLeido, Apunte, Asiento, DiarioLeido, FilaSumas, SumasLeidas, TramoIva, Factura, LibroLeido }
 
 const filasDesde = (h: Hoja, desde: number): Celda[][] => h.filas.slice(desde)
 const vacia = (f: readonly Celda[]) => f.every((c) => c === null || texto(c) === '')
@@ -18,8 +21,6 @@ const celda = (f: readonly Celda[], i: number | null): Celda => (i === null ? nu
 
 // ── Plan de cuentas ──────────────────────────────────────────────────────────────────
 
-export interface Subcuenta { codigo: string; nombre: string }
-export interface PlanLeido { subcuentas: Subcuenta[]; avisos: string[] }
 
 /** Una fila por subcuenta; solo valen la subcuenta y su descripción (los nombres de los niveles no son de fiar). */
 export function leerPlan(h: Hoja, fila: number): PlanLeido {
@@ -36,12 +37,6 @@ export function leerPlan(h: Hoja, fila: number): PlanLeido {
 
 // ── Proveedores y clientes ───────────────────────────────────────────────────────────
 
-export interface Tercero {
-  codigo: string; nombreFiscal: string; nombreComercial: string; nif: string | null; poblacion: string
-  /** X12 · Lo que da la conexión con ERP10 de la ficha (los listados de hoy no lo traen). */
-  direccion?: string | null; codigoPostal?: string | null; provincia?: string | null; pais?: string | null
-}
-export interface TercerosLeidos { terceros: Tercero[]; avisos: string[] }
 
 /** No todos llevan NIF (una cuenta genérica, la …0000, llega sin él); los de otro país, con su prefijo. */
 export function leerTerceros(h: Hoja, fila: number): TercerosLeidos {
@@ -62,18 +57,6 @@ export function leerTerceros(h: Hoja, fila: number): TercerosLeidos {
 
 // ── Inmovilizado ─────────────────────────────────────────────────────────────────────
 
-export interface Elemento {
-  codigo: string; subcuenta: string; descripcion: string; compra: string | null; baja: string | null
-  precio: number; amortizado: number; valorContable: number; amortizacionFiscal: number
-}
-export interface InmovilizadoLeido {
-  /** «En alta a fecha: dd/mm/aaaa», si lo trae. */
-  aFecha: string | null
-  elementos: Elemento[]
-  /** La fila de totales (sin código): no es un elemento, se guarda para comprobar. */
-  totales: { precio: number; amortizado: number; valorContable: number; amortizacionFiscal: number } | null
-  avisos: string[]
-}
 
 export function leerInmovilizado(h: Hoja, fila: number): InmovilizadoLeido {
   const t = clavesDeFila(h.filas[fila])
@@ -104,27 +87,6 @@ export function leerInmovilizado(h: Hoja, fila: number): InmovilizadoLeido {
 
 // ── Diario ───────────────────────────────────────────────────────────────────────────
 
-export interface Apunte { subcuenta: string; nombre: string; concepto: string; debe: number; haber: number }
-export interface Asiento {
-  /** «2.18»: la serie y el documento, como los escribe ERP10. */
-  clave: string
-  serie: string
-  documento: string
-  fecha: string
-  apuntes: Apunte[]
-  debe: number
-  haber: number
-}
-export interface DiarioLeido {
-  ejercicio: string | null
-  asientos: Asiento[]
-  apuntes: number
-  debe: number
-  haber: number
-  /** «Serie» llegó como número en alguna fila: «2.1» y «2.10» ya no se distinguen. */
-  serieComoNumero: boolean
-  avisos: string[]
-}
 
 /**
  * «Serie» trae serie y documento juntos, como texto («2.18»: serie 2, documento 18).
@@ -176,13 +138,6 @@ export function leerDiario(h: Hoja, fila: number): DiarioLeido {
 
 // ── Sumas y saldos ───────────────────────────────────────────────────────────────────
 
-export interface FilaSumas { subcuenta: string; nombre: string; debe: number; haber: number; deudor: number; acreedor: number }
-export interface SumasLeidas {
-  filas: FilaSumas[]
-  /** La fila «TOTALES:»: no es una cuenta, sus cuatro cifras se guardan para comprobar. */
-  totales: { debe: number; haber: number; deudor: number; acreedor: number } | null
-  avisos: string[]
-}
 
 /**
  * Lee un balance de sumas y saldos de ERP10. Suelto: lo usa también la comparación de la
@@ -218,29 +173,6 @@ export function leerSumasYSaldos(h: Hoja, fila: number): SumasLeidas {
 
 // ── Libros de facturas (formato de la AEAT) ──────────────────────────────────────────
 
-export interface TramoIva { base: number; tipo: number | null; cuota: number }
-export interface Factura {
-  /** «A-10» (recibidas: la serie-número del que la expide; expedidas: serie y número juntos, «F-1»). */
-  numero: string
-  /** N06a · Expedidas: la serie («F») y el número («1») por separado, como los trae el libro. Recibidas: nulos. */
-  serie: string | null
-  numeroSolo: string | null
-  expedicion: string
-  operacion: string | null
-  /** El trimestre que dice el libro («1T») y su ejercicio. */
-  periodo: string | null
-  ejercicio: string | null
-  nif: string | null
-  nombre: string
-  tipoFactura: string | null
-  tramos: TramoIva[]
-  base: number
-  cuota: number
-  /** La suma del «Total Factura» de sus filas (viene repartido por fila). */
-  total: number
-  retencion: { tipo: number | null; importe: number } | null
-}
-export interface LibroLeido { facturas: Factura[]; filas: number; avisos: string[] }
 
 const numeroDe = (c: Celda): number | null => (c?.t === 'n' ? c.v : centimos(c) !== null ? (centimos(c) as number) / 100 : null)
 

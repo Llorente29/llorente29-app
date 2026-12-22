@@ -10,7 +10,9 @@
 // pruebas hacen variantes tocando celdas, sin escribir ningún Excel.
 
 import * as XLSX from 'xlsx'
-import { eurosExactos } from '@/modules/conta/lib/formato'
+
+// ESP6 · Estos tres, en _shared/traer/textos.ts (también los usa el servidor).
+export { cifra, cuantos, fechaDeGente } from '../../../../../supabase/functions/_shared/traer/textos.ts'
 
 /** Una celda: texto, número, fecha (AAAA-MM-DD) o vacía. */
 export type Celda = { t: 's'; v: string } | { t: 'n'; v: number } | { t: 'd'; v: string } | null
@@ -116,15 +118,5 @@ export function cuenta(c: Celda | undefined): string {
   return texto(c).replace(/\s/g, '')
 }
 
-/** Un importe en céntimos, como se lee en ERP10: «1.200,00». */
-export const cifra = (cent: number): string => eurosExactos(cent / 100).replace(' €', '')
-
-/** 2026-01-20 → 20/01/2026. */
-export const fechaDeGente = (iso: string): string => `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`
-
 /** El trimestre de una fecha: «1T 2026». */
 export const trimestre = (iso: string): string => `${Math.floor((Number(iso.slice(5, 7)) - 1) / 3) + 1}T ${iso.slice(0, 4)}`
-
-/** «1 asiento», «2 asientos»; los miles con punto. */
-export const cuantos = (n: number, uno: string, varios: string): string =>
-  `${String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '.')} ${n === 1 ? uno : varios}`

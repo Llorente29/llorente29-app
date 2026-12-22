@@ -25,6 +25,8 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
     return (data ?? {}) as Record<string, unknown>
   }
   const { data: sal } = await db.from('conta_erp10_salida_empresa').select('carpeta_pdf, codigo_erp10').eq('company_id', companyId).maybeSingle()
+  // ESP7 · Si los abonos de proveedor suben por la conexión. Aparte: si no se puede leer (staging antes de la tanda), siguen con el Excel.
+  const { data: ab } = await db.from('conta_erp10_salida_empresa').select('abonos_solos').eq('company_id', companyId).maybeSingle()
   // R16 · Y el libro de IVA de cada día del TPV (conta_erp10_dias_tpv_libro, de la 20261122T0810): un día repartido no sale por
   // la conexión como una sola factura (Julio, 22/11).
   const [porSalir, recibidas, emitidas, asientos, dias, libroDias] = await Promise.all([
@@ -32,7 +34,7 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
     leer('conta_erp10_asientos_por_salir'), leer('conta_erp10_dias_tpv_por_salir'), leer('conta_erp10_dias_tpv_libro'),
   ])
   // A30 · Las ISP, si son de España (las únicas que salen por la conexión).
-  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
+  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, abonosSolos: ab?.abonos_solos === true, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
 }
 
 /**
@@ -66,6 +68,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       crearSubcuenta: (sc) => c.cliente.crearSubcuenta(sc),
       facturasDelMes: (m) => c.cliente.facturasDelMes(m),
       altaFactura: (fd) => c.cliente.altaFactura(fd),
+      facturaSuelta: (e, s, d) => c.cliente.facturaSuelta(e, s, d),
       series: () => c.cliente.series(),
       subirDocumento: (d) => c.cliente.subirDocumento(d),
       apuntesDelMes: (m) => c.cliente.apuntesDelMes(m),
@@ -94,6 +97,41 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       await vincularAsiento(srv, o, r)
     },
   })
+}
+
+/** ESP5 · Cuánto vale un turno sin soltar (la función se cortó): más de lo que puede vivir una función (150 s). */
+export const TURNO_S = 200
+
+/**
+ * ESP5 · El turno de una empresa para escribir en ERP10: uno solo a la vez, sea la cola o el botón (22/12: dos pasadas a la vez
+ * pidieron número con 0,08 s de diferencia y ERP10 echó atrás la 2026/1/3127). Nulo si lo tiene otro. Si la base falla, lanza:
+ * sin turno no se escribe.
+ */
+export async function tomarTurno(srv: Db, companyId: string, quien: 'cola' | 'boton'): Promise<string | null> {
+  const { data, error } = await srv.rpc('conta_erp10_turno_tomar', { p_company: companyId, p_quien: quien, p_segundos: TURNO_S })
+  if (error) throw new Error(`no se ha podido coger el turno para escribir en ERP10: ${error.message}`)
+  return typeof data === 'string' ? data : null
+}
+/** Suelta el turno. Si falla, caduca solo. */
+export async function soltarTurno(srv: Db, companyId: string, turno: string): Promise<void> {
+  const { error } = await srv.rpc('conta_erp10_turno_soltar', { p_company: companyId, p_turno: turno })
+  if (error) console.error(`turno de ERP10 sin soltar (caduca solo): ${error.message}`)
+}
+
+/**
+ * ESP5 · El aviso de la última rectificativa de la empresa que ERP10 no guardó como se mandó, o null: mientras esté, no sale otra.
+ * ESP7 · Las de venta (emitida) y los abonos de proveedor (recibida), cada uno por su lado: uno no para al otro.
+ * Se libera como la prueba de una clase: al dar por igualado en el paso 3 después de esa.
+ */
+export async function rectificativaSinMirar(srv: Db, o: { accountId: string; companyId: string; clase: 'emitida' | 'recibida' }): Promise<string | null> {
+  const { data, error } = await srv.from('conta_erp10_envio').select('por_mirar, creado_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
+    .eq('clase', o.clase).eq('estado', 'en_erp10').not('por_mirar', 'is', null).order('creado_en', { ascending: false }).limit(1)
+  if (error) throw new Error(`no se ha podido mirar cómo quedaron ${o.clase === 'emitida' ? 'las rectificativas' : 'los abonos'} en ERP10: ${error.message}`)
+  const ultima = ((data ?? []) as { por_mirar: string; creado_en: string }[])[0]
+  if (!ultima) return null
+  const { data: ig, error: e2 } = await srv.from('conta_erp10_igualado').select('id').eq('company_id', o.companyId).eq('account_id', o.accountId).gt('igualado_en', ultima.creado_en).limit(1)
+  if (e2) throw new Error(`no se ha podido leer el paso 3: ${e2.message}`)
+  return ((ig ?? []) as unknown[]).length ? null : ultima.por_mirar
 }
 
 /**

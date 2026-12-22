@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1573-1",
+  "pr": 1573,
+  "fecha": "2026-12-22T20:06:25Z",
+  "producto": "sumied",
+  "apartado": "Recibos y cobros",
+  "frase": "antes de suspender a un cliente, Sumied revisa que no haya un pago suyo en camino, si lo enciendes.",
+  "ruta": "/conta/ventas/recibos-y-cobros"
+ }
+]

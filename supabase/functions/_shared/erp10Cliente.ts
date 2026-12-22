@@ -530,7 +530,9 @@ export class ClienteErp10 {
   }
   facturasDelMes(aaaa_mm: string): Promise<Record<string, unknown>[]> {
     const [a, b] = limitesMes(aaaa_mm.replace('-', ''))
-    return this.todas<Record<string, unknown>>(`/api/facturas?${q({ $filter: `Fecha ge ${a} and Fecha le ${b}` })}`)
+    // ESP5 · En orden: sin él, ERP10 da páginas que se pisan (unas facturas dos veces y otras ninguna, con el total cuadrando), y
+    // la que no se ve se volvería a meter.
+    return this.todas<Record<string, unknown>>(`/api/facturas?${q({ $filter: `Fecha ge ${a} and Fecha le ${b}`, $orderby: 'Serie,Documento' })}`)
   }
   // ── X10b · Escribir (solo con `escribir`) ─────────────────────────────────────
   /** ¿Tiene ERP10 la subcuenta? */
@@ -569,6 +571,13 @@ export class ClienteErp10 {
     const j = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null
     if (!j || !(Number(j.Documento) > 0)) throw new ErrorErp10('ERP10 ha contestado al alta sin el número de documento', r.status)
     return j
+  }
+  /** ESP5 · Una factura por su ejercicio, serie y documento; null si no está o ERP10 no la da en 15 s. */
+  async facturaSuelta(ejercicio: string, serie: string, documento: number): Promise<Record<string, unknown> | null> {
+    const r = await this.get<unknown>(`/api/facturas/factura/${encodeURIComponent(ejercicio)}/${encodeURIComponent(serie)}/${documento}`, 15_000)
+    if (r.status !== 200) return null
+    const f = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null | undefined
+    return f && Number(f.Documento) === documento ? f : null
   }
   /** X10d · Da de alta un asiento (ApunteSimplificado); devuelve el que ERP10 guarda, con su Documento. */
   async altaApunte(ap: Record<string, unknown>): Promise<Record<string, unknown>> {
@@ -685,8 +694,12 @@ export class ClienteErp10 {
     let r = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>(ruta)
     for (let k = 1; r.status !== 200 && r.status >= 400 && k < 3; k++) { await espera(1500 * k); r = await this.get(ruta) }
     if (r.status !== 200) throw new ErrorErp10(`ERP10 contesta ${r.status} al leer los bienes de inversión: ${motivoDe(r.json, r.txt)}`, r.status)
-    const filas = Array.isArray(r.json) ? r.json : r.json?.Datos
-    return Array.isArray(filas) ? filas : []
+    // Una forma rara o una lista a medias no es «no tiene bienes»: se daría de alta otra vez lo que ya está.
+    const j = r.json as { Datos?: unknown; ResultadosTotales?: unknown } | null
+    const filas = Array.isArray(r.json) ? r.json : j?.Datos
+    if (!Array.isArray(filas)) throw new ErrorErp10('ERP10 no ha dado la lista de bienes de inversión en la forma esperada: no se manda nada', r.status)
+    if (Number(j?.ResultadosTotales ?? 0) > filas.length) throw new ErrorErp10('ERP10 solo ha dado una parte de los bienes de inversión: no se manda nada', r.status)
+    return filas as Record<string, unknown>[]
   }
   /** API3 · Da de alta un bien de inversión (Inmovilizado). El Codigo lo pone quien llama; ERP10 no deja borrarlo por la API. */
   async altaInmovilizadoEstimacion(cuerpo: Record<string, unknown>): Promise<{ status: number; json: unknown }> {

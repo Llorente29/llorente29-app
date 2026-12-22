@@ -1,0 +1,7 @@
+# ESP7 · Los gastos de Sumied suben solos a ERP10 (recibidas de autónomos y abonos de proveedor). Rama claude/project-thread-40ly9y.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2330  Dos columnas con valor por defecto, dos tablas vacías, siete funciones nuevas y dos cron. No cambia ninguna función ni
+#         escribe en ninguna fila que exista. Los dos interruptores nacen apagados en todas las empresas. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/esp7-gastos-solos.sql
+supabase/migrations/20261222T2330_40ly9y_gastos_solos_a_erp10.sql

@@ -315,6 +315,8 @@ export function tiposRetencionDelXml(xml = XML_RECIBIDAS): string[] {
 export type RecibidaParaApi = Omit<RecibidaLeida, 'tienePdf' | 'gastos' | 'retencion'> & {
   gastos: { cuenta: string; importe: number }[]
   retencion: RecibidaLeida['retencion']
+  /** ESP7 · En esta empresa los abonos de proveedor suben por la conexión (conta_erp10_salida_empresa.abonos_solos). Sin esto, con el Excel. */
+  abonoPorApi?: boolean
 }
 export function recibidaParaApi(x: RecibidaLeida, erp: ReadonlyMap<string, string>): RecibidaParaApi {
   const a = (k: string) => erp.get(k) ?? k
@@ -426,6 +428,9 @@ export type LineaEmitida = {
 /** La operación, decidida en la base con el tratamiento del IVA de sus tipos. */
 export type OperacionEmitida = 'interior' | 'intra' | 'isp' | 'exenta' | 'no_sujeta'
 
+/** ESP5 · La factura que corrige una rectificativa. `espera`: aún no está en ERP10, y la rectificativa no sale hasta que entre. */
+export type Rectificada = { numero: string; fecha: string; espera?: boolean }
+
 export type EmitidaParaErp10 = {
   entryId: string
   /** AAAA-MM-DD: la del asiento de Sumied. */
@@ -435,6 +440,11 @@ export type EmitidaParaErp10 = {
   cliente: { nombre: string; nif: string | null }
   /** Una rectificativa (la factura de venta lo dice, o su tipo en el libro es R1 a R5). */
   rectificativa: boolean
+  /**
+   * ESP5 · La factura que corrige: su número y su fecha (AAAA-MM-DD). La base solo la da si las rectificativas de esa empresa
+   * salen por la conexión; sin ella, una rectificativa no sale.
+   */
+  rectifica?: Rectificada | null
   /** El tipo de factura del libro de expedidas: F1, F2, F3, F4 (resumen)… */
   tipoFactura: string | null
   operacion: OperacionEmitida
@@ -465,7 +475,12 @@ export type EmitidaLeida = {
   tienePdf: boolean
   /** btgor2 · La fecha de operación (AAAA-MM-DD), solo si no es la de la factura. */
   fechaOperacion?: string | null
+  /** ESP5 · Es una rectificativa por diferencias: la factura que corrige. Sus importes van con su signo (en negativo si baja). */
+  rectifica?: Rectificada | null
 }
+
+/** ESP5 · Una rectificativa sin la factura que corrige, o en una empresa donde aún no salen por la conexión. */
+export const RECTIFICATIVA_NO_SALE = 'Es una rectificativa, y ERP10 no la admite al importar. Métela a mano en ERP10.'
 
 /** Las contrapartidas de ingreso de la configuración: subcuenta e importe, de la 1 a la 4. */
 const CONTRAPARTIDAS = [['041', '043'], ['092', '094'], ['095', '097'], ['098', '100']] as const
@@ -501,7 +516,9 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
   const no = (porque: string): NoSale => ({ entryId: r.entryId, numero, porque })
   const col = columnas(xml)
   if (!numero) return no('No tiene número de factura.')
-  if (r.rectificativa || /^R/.test(r.tipoFactura ?? '')) return no('Es una rectificativa, y ERP10 no la admite al importar. Métela a mano en ERP10.')
+  const esRectificativa = r.rectificativa || /^R/.test(r.tipoFactura ?? '')
+  const rectifica = esRectificativa && r.rectifica?.numero.trim() && r.rectifica.fecha ? { ...r.rectifica, numero: r.rectifica.numero.trim() } : null
+  if (esRectificativa && !rectifica) return no(RECTIFICATIVA_NO_SALE)
   if (r.tipoFactura === 'F4') return no('Es un resumen de varias facturas, y ERP10 no lo admite al importar con esta configuración. Métela a mano en ERP10.')
   if (r.operacion !== 'interior') return no(NO_VA_EMITIDA[r.operacion])
   if (Number(r.recargo) !== 0) return no('Lleva recargo de equivalencia, y ERP10 no lo admite al importar. Métela a mano en ERP10.')
@@ -531,6 +548,8 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
   }
   const retenida = [...ret.values()].reduce((t, v) => t + v, 0)
   const cabecera = c(r.retencion ?? 0)
+  // ESP5 · Cómo guarda ERP10 la retención de una rectificativa está sin medir.
+  if (rectifica && (retenida !== 0 || cabecera !== 0)) return no('Es una rectificativa con retención, y por la conexión no está medido. Métela a mano en ERP10.')
   if ((retenida !== 0 || cabecera !== 0) && !RETENCION.every((k) => k in col)) {
     return no('Lleva retención, y ERP10 no la admite al importar en las emitidas con esta configuración. Métela a mano en ERP10.')
   }
@@ -555,7 +574,7 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
   if (iva.size > maxIva) return no(`Esta factura lleva ${iva.size} tipos de IVA y ERP10 admite ${maxIva} al importar. Métela a mano en ERP10.`)
   if (cli.size !== 1) return no(cli.size === 0 ? 'No lleva la cuenta del cliente.' : `Va a ${cli.size} cuentas de cliente y tiene que ir a una.`)
   const [cliente, total] = [...cli][0]
-  if (total <= 0) return no('El total de la factura no es positivo.')
+  if (rectifica ? total === 0 : total <= 0) return no(rectifica ? 'Es una rectificativa de importe cero. Métela a mano en ERP10.' : 'El total de la factura no es positivo.')
   const ivas = [...iva].sort(([a], [b]) => a - b).map(([pct, x]) => ({ pct, base: x.base, cuota: x.cuota }))
   for (const x of ivas) if (!Number.isInteger(x.pct)) return no(`Lleva un IVA del ${x.pct} %, que no es un tipo entero.`)
 
@@ -568,7 +587,7 @@ export function leerEmitida(r: EmitidaParaErp10, xml = XML_EXPEDIDAS): EmitidaLe
   const leida: EmitidaLeida = {
     entryId: r.entryId, numero, fechaFactura: r.factura.fecha, nombre: r.cliente.nombre, cliente,
     ingresos: vivos.map(([cuenta, importe]) => ({ cuenta, importe })), iva: ivas, retencion, total, tienePdf: r.tienePdf,
-    ...(op ? { fechaOperacion: op } : {}),
+    ...(op ? { fechaOperacion: op } : {}), ...(rectifica ? { rectifica } : {}),
   }
   const mal = cuadreEmitida(leida)
   return mal ? no(`${mal} No sale.`) : leida
@@ -641,6 +660,8 @@ export type EmitidaParaApi = {
   retencion?: { cuenta: string; base: number; pct: number; cuota: number } | null
   /** btgor2 · La fecha de operación (AAAA-MM-DD), solo si no es la de la factura. */
   fechaOperacion?: string | null
+  /** ESP5 · Es una rectificativa por diferencias: la factura que corrige. Sale solo por la conexión (el Excel no tiene su columna). */
+  rectifica?: Rectificada | null
 }
 export function emitidaParaApi(x: EmitidaLeida, r: Pick<EmitidaParaErp10, 'fecha' | 'cliente' | 'serie'>, erp: ReadonlyMap<string, string>): EmitidaParaApi {
   const a = (k: string) => erp.get(k) ?? k
@@ -650,6 +671,7 @@ export function emitidaParaApi(x: EmitidaLeida, r: Pick<EmitidaParaErp10, 'fecha
     ...(r.serie ? { serie: r.serie } : {}),
     ...(x.retencion ? { retencion: { ...x.retencion, cuenta: a(x.retencion.cuenta) } } : {}),
     ...(x.fechaOperacion ? { fechaOperacion: x.fechaOperacion } : {}),
+    ...(x.rectifica ? { rectifica: x.rectifica } : {}),
   }
 }
 

@@ -10,7 +10,7 @@ import { describe, expect, it } from 'vitest'
 import { ClienteErp10, type AlmacenToken } from '../../../supabase/functions/_shared/erp10Cliente'
 import { loQueSaleDesdeLaBase, type BaseCruda } from '../../../supabase/functions/_shared/erp10DesdeLaBase'
 import type { Envio, PuertoEscribir } from '../../../supabase/functions/_shared/erp10Escribir'
-import { pasadaDeLaCola, PARADA_SUBCLASE, sacarYApuntar, type EnCola, type Partida, type Probada, type PuertoApuntar } from '../../../supabase/functions/_shared/erp10Sacar'
+import { pasadaDeLaCola, PARADA_SUBCLASE, sacarYApuntar, type EnCola, type Partida, type PdfPendiente, type Probada, type PuertoApuntar } from '../../../supabase/functions/_shared/erp10Sacar'
 import { erp10Simulado, type EmpresaSimulada } from './simulado'
 
 const EMPRESA = '00000000-0000-4000-8000-0000000010f0'
@@ -57,7 +57,8 @@ function base(fuera: ReadonlySet<string>, conRetencion = false): BaseCruda {
  * La base de mentira: lo validado (en el orden en que se validó), el interruptor, la prueba, los envíos
  * (con las reglas de conta_erp10_envio_tomar) y lo apuntado; y la cola, con las reglas de conta_erp10_cola.
  */
-function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada } = {}) {
+function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada; pdfs?: number; abono?: boolean; abonosSolos?: number[] } = {}) {
+  const sinPdf: PdfPendiente[] = []
   const empresa: EmpresaSimulada = { cif: 'B00000000', apuntes: [], subcuentas: ['40000001', '62900001', '47200000', '47510001'], fallaFactura: 'X10F-5' }
   const sim = erp10Simulado({ empresas: { 101: empresa } })
   const sinToken: AlmacenToken = { leer: async () => null, guardar: async () => {}, caida: async () => {} }
@@ -103,10 +104,21 @@ function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada }
       return e.intentos < 3 && e.como !== 'excel' && reloj - e.cambiado >= 5
     }).slice(0, limite)
   }
-  const pasada = () => pasadaDeLaCola({ pendientes, empresa: async () => ({
-    base: async () => base(apuntadas, !!o.retencion), puerto: () => puerto('sola'), ...(o.retencion ? { probada: async () => o.retencion! } : {}),
-  }) })
-  return { empresa, sim, envios, apuntadas, lotes, estado, puerto, pasada, pasan: (min: number) => { reloj += min } }
+  const pasada = () => pasadaDeLaCola({ pendientes, sinPdf: async (n) => sinPdf.splice(0, n), empresa: async () => ({
+    base: async () => {
+      const b = base(apuntadas, !!o.retencion)
+      if (o.pdfs != null) for (const x of (b.recibidas as unknown as { recibidas: Record<string, unknown>[] }).recibidas) Object.assign(x, { tienePdf: true, pdf: { ruta: `inventado/${String(x.entryId)}.pdf`, tipo: 'application/pdf', nombre: 'inventado.pdf' } })
+      // ESP4 · La 1, un abono: sus líneas al revés.
+      // ESP7 · Y con «abonosSolos», esas, en una empresa donde los abonos suben por la conexión.
+      if (o.abonosSolos) b.abonosSolos = true
+      if (o.abono || o.abonosSolos) for (const x of (b.recibidas as unknown as { recibidas: { entryId: string; lineas: { debe: number; haber: number; baseIva: number | null }[] }[] }).recibidas) {
+        if ((o.abonosSolos ?? [1]).some((n) => x.entryId === id(n))) for (const l of x.lineas) { [l.debe, l.haber] = [l.haber, l.debe]; if (l.baseIva) l.baseIva = -l.baseIva }
+      }
+      return b
+    }, puerto: () => puerto('sola'),
+    rectificativaSinMirar: async (clase) => [...envios.values()].find((x) => x.estado === 'en_erp10' && x.por_mirar && (x as unknown as { clase: string }).clase === clase)?.por_mirar ?? null, ...(o.retencion ? { probada: async () => o.retencion! } : {}),
+  }) }, { pdfs: o.pdfs })
+  return { empresa, sim, sinPdf, envios, apuntadas, lotes, estado, puerto, pasada, pasan: (min: number) => { reloj += min } }
 }
 
 const altas = (m: ReturnType<typeof mundo>) => m.sim.vistas.filter((v) => v.metodo === 'POST' && v.ruta === '/api/facturas/add').length
@@ -165,6 +177,45 @@ describe('X10f · la cola: lo validado sale solo', () => {
   })
 })
 
+describe('ESP2 · una pasada sube como mucho tantos PDF (la CPU de la función)', () => {
+  it('con tope de 2 PDF: salen 2, apuntadas; la siguiente pasada saca lo que queda y nada sale dos veces', async () => {
+    const m = mundo({ pdfs: 2 })
+    expect(await m.pasada()).toMatchObject({ en_erp10: 2, para_la_siguiente: 2 })
+    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).toEqual(['X10F-3', 'X10F-1'])
+    expect(m.lotes.flat().map((x) => x.entry_id)).toEqual([id(3), id(1)])
+    m.pasan(1)
+    await m.pasada()
+    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).toEqual(['X10F-3', 'X10F-1', 'X10F-2'])
+  })
+})
+
+describe('ESP4 · lo que no cabe por la conexión y los PDF que faltan', () => {
+  it('un abono se queda parado con su porqué a la primera, y la cola no lo vuelve a coger', async () => {
+    const m = mundo({ abono: true })
+    const r = await m.pasada()
+    expect(r).toMatchObject({ cogidos: 5, en_erp10: 2, parados: 2, no_pudo: 1 }) // la 4 (su aviso) y la 1 (el abono); la 5, ERP10 no la deja
+    expect(m.envios.get(id(1))).toMatchObject({ estado: 'no_pudo', como: 'excel', motivo: 'Es un abono (total negativo o cero), y por aquí no está medido. Sácalo con el Excel.' })
+    m.pasan(60)
+    expect(await m.pasada()).toMatchObject({ cogidos: 1 }) // solo la 5
+  })
+  it('una que está en ERP10 sin su PDF: lo repone con lo que sobra de la pasada, sin tocar la factura', async () => {
+    const m = mundo()
+    await m.pasada()
+    m.pasan(40)
+    const antes = altas(m)
+    Object.assign(m.envios.get(id(5))!, { intentos: 3 })
+    m.sinPdf.push({ envio_id: `e-${id(1)}`, account_id: CUENTA, company_id: EMPRESA, entry_date: '2026-10-01', ejercicio: '2026', serie: '1', documento: m.envios.get(id(1))!.erp10_documento!, numero: 'X10F/1', ruta: 'inventado/1.pdf' })
+    expect(await m.pasada()).toMatchObject({ cogidos: 0, pdf_repuestos: 1 })
+    expect(m.envios.get(id(1))).toMatchObject({ estado: 'en_erp10', pdf: 'subido' })
+    expect(altas(m)).toBe(antes)
+  })
+  it('si la pasada ya ha subido sus PDF, los que faltan esperan a la siguiente', async () => {
+    const m = mundo({ pdfs: 2 })
+    m.sinPdf.push({ envio_id: 'e-x', account_id: CUENTA, company_id: EMPRESA, entry_date: '2026-10-01', ejercicio: '2026', serie: '1', documento: 1, numero: 'X10F/X', ruta: 'inventado/x.pdf' })
+    expect(await m.pasada()).toMatchObject({ en_erp10: 2, pdf_repuestos: 0 })
+  })
+})
+
 describe('A28 · una recibida con retención: la cola no hace la prueba de su subclase', () => {
   it('sin una con retención probada (salida e igualada en el paso 3), la deja parada con su porqué y no la vuelve a coger; las demás salen', async () => {
     const m = mundo({ retencion: { primera: null, igualada: false } })
@@ -205,5 +256,29 @@ describe('regla 31 · la misma factura sale igual por el botón que sola', () =>
     const sinDoc = (f: Record<string, unknown>) => Object.fromEntries(Object.entries(f).filter(([k]) => k !== 'Documento'))
     expect(sinDoc(sola.empresa.facturas!.find((f) => f.NumeroFactura === 'X10F-1')!)).toEqual(sinDoc(boton.empresa.facturas![0]))
     expect([boton.envios.get(id(1))?.como, sola.envios.get(id(1))?.como]).toEqual(['a_mano', 'sola'])
+  })
+})
+
+describe('ESP7 · los abonos de proveedor suben por la conexión', () => {
+  it('como los metidos a mano en QBO (2026/2/97 y 102): la misma factura con todo en negativo, sin campos de rectificativa', async () => {
+    const m = mundo({ abonosSolos: [1] })
+    expect(await m.pasada()).toMatchObject({ en_erp10: 3, parados: 1 }) // la 4, su aviso
+    const f = m.empresa.facturas!.find((x) => x.NumeroFactura === 'X10F-1')!
+    expect(f).toMatchObject({ Serie: '2', TipoAsiento: 2, TipoFactura: 1, BaseImponible1: -100, PorcentajeIVA1: 21, CuotaIVA1: -21, TotalFactura: -121, TotalGastosIngresos: -100 })
+    expect((f.Apuntes as { Cuenta: string; Importe: number }[]).map((a) => [a.Cuenta, a.Importe])).toEqual([['62900001', -100]])
+    expect(Object.keys(f).filter((k) => /Rectificativa|Retencion/.test(k))).toEqual([])
+    expect(m.envios.get(id(1))).toMatchObject({ estado: 'en_erp10', como: 'sola', motivo: null })
+    expect(m.envios.get(id(1))!.por_mirar).toBeUndefined()
+    expect(m.apuntadas.has(id(1))).toBe(true)
+  })
+  it('si ERP10 no lo guarda como se mandó, se dice, no sale otro abono y las facturas siguen', async () => {
+    const m = mundo({ abonosSolos: [3, 1] })
+    m.empresa.abonoEnPositivo = true
+    expect(await m.pasada()).toMatchObject({ en_erp10: 2 }) // la 3 (abono) y la 2 (factura)
+    expect(m.envios.get(id(3))!.por_mirar).toMatch(/^ERP10 no ha guardado bien el abono X10F-3 \(serie 2, asiento \d+\): CuotaIVA1 21 en vez de -21\. No sale ningún otro abono hasta que lo corrijas en ERP10/)
+    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).toEqual(['X10F-3', 'X10F-2'])
+    await m.pasada()
+    expect(m.envios.get(id(1))).toMatchObject({ estado: 'no_pudo', intentos: 3 })
+    expect(m.envios.get(id(1))!.motivo).toContain('No ha salido: ERP10 no ha guardado bien el abono X10F-3')
   })
 })

@@ -1,0 +1,3 @@
+# ESP5 · la vuelta atrás: las tres funciones desde su respaldo y fuera lo añadido.
+cuenta: scripts/conta/produccion/cuentas/esp5-rectificativas-solas.sql
+supabase/vuelta-atras/20261222T2230_dkiqch_rectificativas_solas_y_un_turno.down.sql

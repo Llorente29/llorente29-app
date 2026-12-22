@@ -1,0 +1,7 @@
+# CN5a · El cuadre de cada noche con ERP10, también para las facturas emitidas de una sociedad (QBO). Rama claude/project-thread-wncd1m.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. La 2000 y la 2100 (#1552) ya están en producción y en staging.
+#
+#   2200  CAMBIA, con su respaldo, la lectura del lado de Sumied: las exentas que faltan en el libro también se reconocen. Solo lee: no
+#         escribe en ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/cn5a-cuadre-sociedad.sql
+supabase/migrations/20261222T2200_wncd1m_cn5a_sin_libro_sin_477.sql

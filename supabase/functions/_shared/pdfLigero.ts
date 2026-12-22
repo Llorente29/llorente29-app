@@ -8,12 +8,15 @@
 // Lee el PDF clásico que escribe jsPDF (objetos «N G obj … endobj», tabla xref y trailer). Si no lo entiende entero
 // (otra forma, un objeto sin cerrar, un /Length que no es un número), devuelve los bytes tal cual: no se adivina.
 
-/** Cada byte, un carácter (0–255), ida y vuelta sin cambiar nada (TextDecoder «latin1» es windows-1252 y cambia 0x80–0x9F). */
-function aTexto(b: Uint8Array): string {
-  let s = ''
-  for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000))
-  return s
-}
+/**
+ * El PDF como texto, un carácter por byte (las posiciones valen en bytes). ESP2 (22/12) · Con TextDecoder: a trozos y sumando
+ * cadenas gastaba casi toda la CPU de cada subida (unos 0,6 s de los 2 s que tiene la función), y la salida sola se cortaba a la
+ * tercera factura. «latin1» es windows-1252 y cambia 0x80–0x9F: solo sirve para buscar y para diccionarios en ASCII (se comprueba).
+ */
+const LATIN1 = new TextDecoder('latin1')
+const aTexto = (b: Uint8Array): string => LATIN1.decode(b)
+// eslint-disable-next-line no-control-regex
+const esAscii = (s: string) => /^[\x00-\x7f]*$/.test(s)
 const enc = (s: string) => Uint8Array.from(s, (c) => c.charCodeAt(0) & 0xff)
 
 async function deflate(datos: Uint8Array): Promise<Uint8Array> {
@@ -37,7 +40,7 @@ export async function pdfLigero(pdf: Uint8Array): Promise<Uint8Array> {
     const cabecera = /^%PDF-[^\n]*\n(%[^\n]*\n)?/.exec(texto)
     if (!cabecera) return pdf
     const trailer = /trailer\s*<<([\s\S]*?)>>\s*startxref/.exec(texto.slice(texto.lastIndexOf('trailer')))
-    if (!trailer) return pdf
+    if (!trailer || !esAscii(trailer[1])) return pdf
     const objetos: { num: number; trozo: Uint8Array }[] = []
     const re = /(\d+) (\d+) obj\b/g
     let pos = cabecera[0].length
@@ -56,6 +59,7 @@ export async function pdfLigero(pdf: Uint8Array): Promise<Uint8Array> {
       if (s >= 0 && s < fin && /^\s*$/.test(texto.slice(texto.lastIndexOf('>>', s) + 2, s))) {
         // Un objeto con stream: «<< dict >> stream\n DATOS \nendstream».
         const dict = texto.slice(tras, s)
+        if (!esAscii(dict)) return pdf
         const largo = /\/Length\s+(\d+)\b(?!\s+\d+\s+R)/.exec(dict)
         if (!largo) return pdf
         let ini = s + 'stream'.length

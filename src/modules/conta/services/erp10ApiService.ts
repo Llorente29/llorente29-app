@@ -306,12 +306,25 @@ export async function sacarAErp10(companyId: string, mes: string, entradas: stri
   return { salidas, sinApuntar }
 }
 
+/** ESP5 · La salida sola tiene el turno de esta sociedad: se espera y se vuelve a pedir, como mucho tres minutos. */
 async function invocarEscribir(body: Fila): Promise<Fila> {
+  for (let n = 0; ; n++) {
+    try { return await invocarUnaVez(body) }
+    catch (e) {
+      if (!(e instanceof Ocupada) || n >= 6) throw e
+      await new Promise((r) => setTimeout(r, 5000))
+    }
+  }
+}
+class Ocupada extends Error {}
+
+async function invocarUnaVez(body: Fila): Promise<Fila> {
   if (!supabase) throw new Error('Sin conexión con la base.')
   const { data, error } = await supabase.functions.invoke('conta-erp10-escribir', { body })
   if (!error) return (data ?? {}) as Fila
   const ctx = (error as { context?: Response }).context
   const cuerpo = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as Fila | null : null
+  if (cuerpo?.ocupada === true) throw new Ocupada(str(cuerpo.error) ?? 'La salida sola está metiendo facturas en ERP10 ahora mismo: vuelve a pulsar en un par de minutos.')
   throw new Error(str(cuerpo?.error) ?? (ctx?.status === 404 ? 'Sacar a ERP10 aún no está publicado en este entorno.' : `No se ha podido entrar en ERP10: ${error.message}`))
 }
 
@@ -329,6 +342,25 @@ export async function leerEnviosErp10(accountId: string, companyId: string): Pro
 
 // ── X10f · Lo validado sale solo a ERP10: lo que dicen la ficha, la barra y la lista de hoy ──────────
 
+/**
+ * ESP5 · Las rectificativas que ERP10 no guardó como se mandó y que nadie ha mirado, por asiento. Dejan de avisarse al dar el mes por
+ * igualado después (la misma regla con la que vuelven a salir: rectificativaSinMirar). Sin la columna (staging antes de la tanda), ninguna.
+ */
+async function leerPorMirar(accountId: string, companyId: string): Promise<Map<string, string>> {
+  const { data, error } = await tabla('conta_erp10_envio').select('entry_id, por_mirar, creado_en').eq('account_id', accountId).eq('company_id', companyId)
+    .eq('estado', 'en_erp10').not('por_mirar', 'is', null).order('creado_en', { ascending: false }).limit(50)
+  if (error) {
+    if (error.code === '42703') return new Map()
+    throw new Error(`No se ha podido leer lo que ERP10 no guardó bien: ${error.message}`)
+  }
+  const filas = (data ?? []) as Fila[]
+  if (!filas.length) return new Map()
+  const { data: ig, error: e2 } = await tabla('conta_erp10_igualado').select('igualado_en').eq('account_id', accountId).eq('company_id', companyId).order('igualado_en', { ascending: false }).limit(1)
+  if (e2) throw new Error(`No se ha podido leer lo igualado: ${e2.message}`)
+  const ultimo = Date.parse(String(((ig ?? []) as Fila[])[0]?.igualado_en ?? ''))
+  return new Map(filas.filter((x) => !(ultimo > Date.parse(String(x.creado_en)))).map((x) => [String(x.entry_id), String(x.por_mirar)]))
+}
+
 /** Lo que la ficha necesita para su línea de ERP10 (salidaSola.lineaErp10), menos el estado y la fecha del asiento. */
 export async function leerLineaErp10(accountId: string, companyId: string, entryId: string): Promise<Omit<DatosLinea, 'validado' | 'fecha'>> {
   hayBase()
@@ -340,6 +372,7 @@ export async function leerLineaErp10(accountId: string, companyId: string, entry
   ])
   for (const r of [v, z, p, primera]) if (r.error) throw new Error(`No se ha podido leer cómo va en ERP10: ${r.error.message}`)
   const e = v.data as Fila | null
+  const aviso = e?.estado === 'en_erp10' ? (await leerPorMirar(accountId, companyId)).get(entryId) ?? null : null
   const desde = ((primera.data ?? []) as Fila[])[0]?.creado_en as string | undefined
   let pruebaHecha = false
   if (desde) {
@@ -352,7 +385,7 @@ export async function leerLineaErp10(accountId: string, companyId: string, entry
   return {
     envio: e ? {
       estado: e.estado as EnvioDeUnAsiento['estado'], serie: str(e.erp10_serie) ?? null, documento: e.erp10_documento == null ? null : Number(e.erp10_documento),
-      motivo: str(e.motivo) ?? null, intentos: Number(e.intentos ?? 1), como: (e.como as EnvioDeUnAsiento['como']) ?? null,
+      motivo: str(e.motivo) ?? null, intentos: Number(e.intentos ?? 1), como: (e.como as EnvioDeUnAsiento['como']) ?? null, porMirar: aviso,
     } : null,
     salida: s ? { encendida: s.encendida === true, desde: String(s.desde) } : null,
     conElExcel: par ? { documento: par.erp10_documento == null ? null : Number(par.erp10_documento) } : null,
@@ -364,13 +397,14 @@ export async function leerLineaErp10(accountId: string, companyId: string, entry
 export async function leerSalidoHoy(accountId: string, companyId: string): Promise<SalidoHoy[]> {
   hayBase()
   const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
+  const porMirar = await leerPorMirar(accountId, companyId)
   const { data, error } = await tabla('conta_erp10_envio')
     .select('entry_id, estado, erp10_documento, motivo, intentos, como, cambiado_en, journal_entry(series, number, concept)')
     .eq('account_id', accountId).eq('company_id', companyId)
-    .or(`cambiado_en.gte.${hoy}T00:00:00+01:00,estado.in.(no_pudo,duda)`)
+    .or(`cambiado_en.gte.${hoy}T00:00:00+01:00,estado.in.(no_pudo,duda)${porMirar.size ? `,entry_id.in.(${[...porMirar.keys()].join(',')})` : ''}`)
     .order('cambiado_en', { ascending: false }).limit(200)
   if (error) throw new Error(`No se ha podido leer lo que ha salido hoy: ${error.message}`)
-  return ((data ?? []) as Fila[]).map(aSalidoHoy)
+  return ((data ?? []) as Fila[]).map((x) => aSalidoHoy({ ...x, por_mirar: porMirar.get(String(x.entry_id)) }))
 }
 
 // ── X31 · 2 · Lo que ya está en ERP10 y espera a una persona ──────────────────────────────────────

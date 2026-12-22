@@ -32,3 +32,15 @@ describe('TE3c · reciboDeNotaExtra', () => {
     expect(d.lineas[0].importeCent).toBe(48182)
   })
 })
+
+describe('TE3e · la factura de un extra pagado por enlace', () => {
+  const datos = (metodo: string) => montarDatosSumied({
+    factura: { numero: '1/2026/9', fecha: '2026-12-24', base: 481.82, iva: 101.18, retencion: 0, total: 583, cliente: { nombre: 'Cliente Inventado', nif: '12345678Z', calle: null, cp: null, ciudad: null, provincia: null }, lineas: [] },
+    recibo: reciboDeNotaExtra({ ...nota, medio: 'enlace', cargo_el: null, mandato_gc_id: null }, metodo) as never, empresa: { legal_name: 'Empresa Inventada', tax_id: 'B00000000' }, codigoCliente: 9401,
+    asignaciones: [], niveles: [], servicios: [], paquetes: [], cuenta: null, logo: null, demo: true, verifactu: null,
+  } as never)
+  it('dice con qué se pagó y nunca «Domiciliación SEPA»', () => {
+    expect(datos('bizum').pago).toEqual({ forma: 'Bizum', cuenta: null, texto: 'Pagada el 23 de diciembre por enlace de pago · nota de cargo NC-2026-00231' })
+    expect(datos('tarjeta').pago.forma).toBe('Tarjeta')
+  })
+})

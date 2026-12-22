@@ -248,6 +248,18 @@ verify_jwt = false
 [functions.conta-erp10-cuadre]
 verify_jwt = false
 
+# (22/12) conta-erp10-cuadre-sociedad · CN5. Las facturas, los cobros, los asientos y los saldos de una sociedad (QBO) contra ERP10, cada noche (cron) y «Cuadrar ahora».
+[functions.conta-erp10-cuadre-sociedad]
+verify_jwt = false
+
+# (22/12) conta-erp10-traer-sola · ESP6. Lo que se mete a mano en ERP10 entra solo en Sumied (cron, x-cron-secret, que se comprueba dentro). Solo lee de ERP10.
+[functions.conta-erp10-traer-sola]
+verify_jwt = false
+
+# (22/12) conta-erp10-traer-libros · TLA1. Lo mismo con los libros de los autónomos (cron, x-cron-secret, que se comprueba dentro). Solo lee de ERP10.
+[functions.conta-erp10-traer-libros]
+verify_jwt = false
+
 # (19/12) conta-erp10-alta-bloque · ALT7c2. El alta nocturna en bloque de los autónomos en verde (cron, x-cron-secret). Solo lee de ERP10 (clienteErp10Alta).
 [functions.conta-erp10-alta-bloque]
 verify_jwt = false

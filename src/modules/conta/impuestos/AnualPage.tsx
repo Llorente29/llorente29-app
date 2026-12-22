@@ -336,6 +336,8 @@ const APARTADOS_390: readonly { titulo: string; casillas: readonly [string, stri
     ['97', 'A compensar (último periodo)'], ['98', 'A devolver (último periodo)']] },
   { titulo: 'Volumen de operaciones', casillas: [['99', 'Operaciones en régimen general'], ['103', 'Entregas intracomunitarias'], ['104', 'Exportaciones y exentas con derecho a deducción'],
     ['110', 'No sujetas por localización'], ['125', 'Con inversión del sujeto pasivo'], ['108', 'Total volumen de operaciones']] },
+  // CAJ1 · Informativas: las facturas del año de un proveedor en criterio de caja (se deducen al pagarlas, arriba).
+  { titulo: 'Operaciones específicas', casillas: [['656', 'Compras a proveedores en criterio de caja · base'], ['657', 'Compras a proveedores en criterio de caja · cuota']] },
 ]
 
 function Centro390({ m, ejercicio }: { m: ModeloTrimestre; ejercicio: number }) {

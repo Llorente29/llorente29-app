@@ -1,16 +1,18 @@
 // src/modules/conta/crm/agentes/Tarjeta.tsx
 //
 // IAN5 · La tarjeta de presentación de un agente: quién es, en qué ayuda y qué no hace. Un administrador la puede personalizar: nombre,
-// frase, otro avatar o una foto. Siempre dice que es un agente de IA.
+// frase, otro avatar o una foto, y qué hace solo y qué pregunta (CFG1, Trabajos.tsx). Siempre dice que es un agente de IA.
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ImagePlus, MessageCircle, Pencil, X } from 'lucide-react'
-import { ponerCara } from '@/modules/conta/crm/agentes/api'
+import { ponerCara, type TrabajosAgentes } from '@/modules/conta/crm/agentes/api'
 import { AVATARES, encogerFoto, loQueCambia, type Cara, type CaraPuesta } from '@/modules/conta/crm/agentes/caras'
+import { Trabajos } from '@/modules/conta/crm/agentes/Trabajos'
+import { trabajosDe } from '@/modules/conta/crm/agentes/trabajos'
 import type { Agente } from '../../../../../supabase/functions/_shared/agentes/agentes.ts'
 
-export function Tarjeta({ agente: a, cara, puesta, puede, cuenta, cerrar, hablar }: {
-  agente: Agente; cara: Cara; puesta?: CaraPuesta; puede: boolean; cuenta: string; cerrar: () => void; hablar: (ejemplo?: string) => void
+export function Tarjeta({ agente: a, cara, puesta, puede, trabajos, cuenta, cerrar, hablar }: {
+  agente: Agente; cara: Cara; puesta?: CaraPuesta; puede: boolean; trabajos?: TrabajosAgentes; cuenta: string; cerrar: () => void; hablar: (ejemplo?: string) => void
 }) {
   const dialogo = useRef<HTMLDialogElement>(null)
   const [cambiando, setCambiando] = useState(false)
@@ -30,9 +32,10 @@ export function Tarjeta({ agente: a, cara, puesta, puede, cuenta, cerrar, hablar
                 <p className="agt-puesto">{a.nombre} · Agente de IA</p>
                 <p className="agt-frase">{cara.frase}</p>
                 <h3>En qué te ayudo</h3>
-                <ul>{a.quien.hace.map((x) => <li key={x}>{x}</li>)}</ul>
+                <ul>{[...a.quien.hace, 'Dejarte preparadas tareas y notas'].map((x) => <li key={x}>{x}</li>)}</ul>
+                {trabajos && <Trabajos agente={a.id} cuenta={cuenta} trabajos={trabajos} />}
                 <h3>Lo que no hago</h3>
-                <p>No cambio nada ni envío nada. Solo miro lo que tú puedes ver en Sumied, y las decisiones son tuyas.</p>
+                <p>{trabajosDe(a.id).length ? 'Nunca escribo a un cliente, apunto dinero ni marco un impuesto sin que alguien lo apruebe.' : 'No guardo ni envío nada hasta que tú lo confirmas.'} Solo miro lo que tú puedes ver en Sumied.</p>
                 <h3>Prueba a pedirme</h3>
                 <div className="agt-ejemplos">{a.ejemplos.map((x) => <button key={x} type="button" onClick={() => hablar(x)}>{x}</button>)}</div>
                 {aviso && <p className="agt-aviso agt-bien" role="status">{aviso}</p>}

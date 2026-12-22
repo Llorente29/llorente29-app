@@ -272,6 +272,10 @@ jobs:
             '[prueba-c0009:revision]'*) S=scripts/conta/diez/prueba-c0009-revision.ts ;;
             # B01r26 (14/11, segundo ensayo): SOLO LEE por qué no casan las recibidas importadas por Excel (número, subcuenta, NIF, fechas, total).
             '[prueba-c0009:recibidas-casar]'*) S=scripts/conta/diez/prueba-c0009-recibidas-casar.ts ;;
+            # ESP5 (22/12): una emitida inventada de 1 € y su rectificativa, por la pieza de la salida a ERP10, leídas de vuelta (escribe: solo con el «sí» de Julio).
+            '[prueba-c0009:rectificativa-emitida]'*) S=scripts/conta/diez/prueba-c0009-rectificativa-emitida.ts ;;
+            # ESP7 (22/12): una recibida inventada de 1 € y su abono, por la pieza de la salida a ERP10, leídas de vuelta (escribe: con el «sí» de Julio del 22/12).
+            '[prueba-c0009:abono-recibido]'*) S=scripts/conta/diez/prueba-c0009-abono-recibido.ts ;;
             '[prueba-c0009:'*) echo "::error::Etiqueta de prueba desconocida: ${MENSAJE%%]*}]"; exit 1 ;;
             *) S=scripts/conta/diez/prueba-c0009.ts ;;
           esac

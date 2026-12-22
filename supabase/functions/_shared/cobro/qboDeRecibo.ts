@@ -15,7 +15,8 @@ const MAX_NOMBRES_EN_LINEA = 10
 export function datosQboDeRecibo(d: DatosFacturaSumied, emisor: DatosFacturaQbo['emisor'], mes: string): DatosFacturaQbo {
   // Ninguna factura de QBO ni de Anny lleva QR de VERI*FACTU (21/12); si alguna lo lleva, el modelo no lo pinta: no se hace en silencio.
   if (d.verifactu && d.verifactu !== 'no') throw new Error(`La ${d.numero} lleva el QR de VERI*FACTU y el modelo de factura de la empresa aún no lo pinta: su PDF no se hace.`)
-  const delMes = /^\d{4}-\d{2}/.test(mes) ? mesDeLinea(mes) : null
+  // En una cuota mensual nueva, el mes de las líneas es el de los servicios, no el del cobro.
+  const delMes = d.cuota ? mesDeLinea(d.cuota.mesServicios) : /^\d{4}-\d{2}/.test(mes) ? mesDeLinea(mes) : null
   const notas: string[] = []
   const filas: FilaQbo[] = d.lineas.map((l) => {
     const nombres = (l.trabajadores ?? []).map((t) => t.nombre).filter(Boolean)
@@ -33,9 +34,12 @@ export function datosQboDeRecibo(d: DatosFacturaSumied, emisor: DatosFacturaQbo[
     emisor,
     numero: d.numero, fecha: d.fecha,
     periodo: /^Servicios de /.test(d.periodo) ? delMes : null,
+    frasePeriodo: d.cuota?.frases ?? null,
     cliente: { nombre: d.cliente.nombre, nif: d.cliente.nif || null, direccion: d.cliente.direccion ? d.cliente.direccion.split(' · ').filter(Boolean) : [], codigo: d.cliente.codigo },
     filas,
-    pago: { forma: 'Domiciliación bancaria SEPA', detalle: d.pago.cuenta ? d.pago.cuenta.replace(/^Cuenta /, 'IBAN ') : null },
+    // TE3e · Pagada por enlace: la forma es la del pago («Tarjeta», «Bizum»), sin cuenta.
+    pago: d.pago.forma !== 'Domiciliación SEPA' ? { forma: d.pago.forma, detalle: 'Enlace de pago' }
+      : { forma: 'Domiciliación bancaria SEPA', detalle: d.pago.cuenta ? d.pago.cuenta.replace(/^Cuenta /, 'IBAN ') : null },
     porTipo: d.porTipo, baseCent: d.baseCent, ivaCent: d.ivaCent, retencion: d.retencion, suplidos: [], totalCent: d.totalCent,
     pagado: d.pagadaEl ? { fecha: d.pagadaEl.slice(0, 10), cent: d.totalCent } : null,
     pie: { registro: null, datos: null },

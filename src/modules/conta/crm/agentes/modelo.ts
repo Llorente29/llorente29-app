@@ -3,7 +3,9 @@
 // IAN4 · Lo que la pantalla de los agentes necesita sin navegador: leer lo que va contestando la función, partir la respuesta en texto y
 // tablas (una tabla se pinta y se descarga aparte) y ordenar las charlas de antes. Núcleo puro.
 
-export type Suceso = { tipo: 'paso' | 'fin' | 'error'; texto: string }
+import type { Accion } from '../../../../../supabase/functions/_shared/agentes/acciones.ts'
+
+export type Suceso = { tipo: 'paso' | 'fin' | 'error'; texto: string; id?: string; acciones?: Accion[] }
 
 /** Las líneas enteras que ya han llegado y lo que queda a medias. */
 export function leerSucesos(resto: string, trozo: string): { sucesos: Suceso[]; resto: string } {
@@ -50,7 +52,7 @@ export function valorExcel(x: string): string | number {
   return Number(`${m[1] ? '-' : ''}${m[2].replace(/\./g, '')}.${m[3] ?? '0'}`)
 }
 
-export interface PreguntaGuardada { id: string; charla_id: string; agente: string; pregunta: string; respuesta: string | null; estado: 'en_curso' | 'bien' | 'mal'; creado_at: string }
+export interface PreguntaGuardada { id: string; charla_id: string; agente: string; pregunta: string; respuesta: string | null; acciones: Accion[]; estado: 'en_curso' | 'bien' | 'mal'; creado_at: string }
 export interface Charla { id: string; agente: string; titulo: string; dia: string; preguntas: PreguntaGuardada[] }
 
 /** Las charlas de antes, la última primero, con sus preguntas en orden. */
