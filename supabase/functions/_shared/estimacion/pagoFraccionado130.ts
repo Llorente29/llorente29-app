@@ -23,8 +23,18 @@
 //
 // Importes en céntimos. Puro: sin red ni base.
 
-/** Se pone a true cuando la Diputación Permanente convalide el RDL 43/2026 (votación del 22/12/2026), con su BOE. */
+/**
+ * LLAVE DE 2027 (P27): el 19 % y la exoneración del 130. Se pone a true con el RDL 43/2026 convalidado y publicado en el BOE
+ * (la Diputación Permanente lo convalidó el 22/12/2026). No toca ninguna cifra de 2026.
+ */
 export const RDL_43_2026_CONVALIDADO = false
+
+/**
+ * LLAVE DE 2026 (DJ1 y módulos): el 10 % de difícil justificación (130 del 4T y Renta 2026, dificilJustificacion.ts) y el 10 %
+ * de reducción general de módulos (131 del 4T y Renta 2026, modulos.ts). Aparte de la de 2027 porque además de la ley pide que
+ * ERP10 lo aplique ya (REGLA 1, decisión de Julio 18/12 y 19/12): el 22/12 ERP10 aún daba el 5 % en el 4T de 2026.
+ */
+export const RDL_43_2026_EN_2026 = false
 
 /** El primer ejercicio del 130 con las reglas nuevas. */
 export const DESDE_EJERCICIO = 2027
@@ -45,6 +55,19 @@ export interface Referencia130 {
   cuotaDiferencial?: number | null
   /** Suma de los pagos fraccionados (130/131) de ese año, en céntimos. */
   pagosFraccionados?: number | null
+}
+
+/**
+ * La Renta de referencia desde su fila de conta_estimacion_ejercicio (columnas renta_*, en euros). null: no hay fila. La usan el
+ * cuadre con ERP10 y, con el mismo resultado, la pantalla (modelo130Service.leerRentaReferencia).
+ */
+export function referenciaDeFila(f: Readonly<Record<string, unknown>> | null, aCentimos: (v: unknown) => number): Referencia130 | null {
+  if (!f) return null
+  const c = (v: unknown) => (v == null ? null : aCentimos(v))
+  return {
+    cifraNegocios: c(f.renta_cifra_negocios), diasActividad: f.renta_dias_actividad == null ? null : Number(f.renta_dias_actividad),
+    sinActividad: f.renta_sin_actividad === true, cuotaDiferencial: c(f.renta_cuota_diferencial), pagosFraccionados: c(f.renta_pagos_fraccionados),
+  }
 }
 
 /** La Renta que hace de período de referencia para el 130 de un ejercicio. */

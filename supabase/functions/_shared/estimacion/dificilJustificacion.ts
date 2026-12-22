@@ -12,13 +12,13 @@
 //   · 2026: 10 %, máximo 3.000 € (art. 2.Dos del RDL 43/2026, BOE 25/11/2026: DA 67.ª de la Ley 35/2006; solo 2026). En el
 //     130 cuenta SOLO en el pago del 4T (su apartado 3): el 1T–3T de 2026 se calcularon con el 5 % y así se quedan.
 //   · 2027 en adelante: vuelve la regla general (5 %, 2.000 €) mientras no salga otra norma.
-// La fila de 2026 solo vale con el RDL convalidado (RDL_43_2026_CONVALIDADO de pagoFraccionado130.ts, el mismo interruptor que
-// el 19 % del 130 y la reducción de módulos): Julio quiere los cambios fiscales solo obligatorios y 100 % aprobados, y además
-// iguales que ERP10 (REGLA 1). Si se deroga, se quita la fila y nada más.
+// La fila de 2026 solo vale con la llave de 2026 encendida (RDL_43_2026_EN_2026 de pagoFraccionado130.ts, la misma que la
+// reducción de módulos de 2026; la de 2027, RDL_43_2026_CONVALIDADO, no la toca): Julio quiere los cambios fiscales solo
+// obligatorios y 100 % aprobados, y además iguales que ERP10 (REGLA 1).
 //
 // Importes en céntimos. Puro: sin red ni base.
 
-import { RDL_43_2026_CONVALIDADO } from './pagoFraccionado130.ts'
+import { RDL_43_2026_EN_2026 } from './pagoFraccionado130.ts'
 
 export interface DificilJustificacion {
   /** Porcentaje sobre el rendimiento neto positivo, en tanto por cien (10 = 10 %). */
@@ -33,7 +33,7 @@ interface Fila extends DificilJustificacion {
   ejercicio: number
   /** En el 130, el primer trimestre que lo aplica (las leyes de mitad de año solo valen desde ese pago). Sin poner: el 1T. */
   desdeTrimestre130?: 1 | 2 | 3 | 4
-  /** Solo vale si la norma está convalidada (un real decreto-ley hasta que el Congreso lo convalida). */
+  /** Solo vale con la llave de 2026 del RDL 43/2026 encendida. */
   rdl?: true
 }
 
@@ -45,11 +45,11 @@ export const EXCEPCIONES_DIFICIL: readonly Fila[] = [
   { ejercicio: 2026, porcentaje: 10, tope: 300000, norma: 'RDL 43/2026, DA 67.ª de la Ley del IRPF (solo 2026)', desdeTrimestre130: 4, rdl: true },
 ]
 
-/** La excepción del año que vale hoy: la de un real decreto-ley, solo convalidado. */
-const excepcion = (ejercicio: number, convalidado: boolean = RDL_43_2026_CONVALIDADO) => EXCEPCIONES_DIFICIL.find((x) => x.ejercicio === ejercicio && (!x.rdl || convalidado))
+/** La excepción del año que vale hoy: la del RDL, solo con su llave encendida. */
+const excepcion = (ejercicio: number, convalidado: boolean = RDL_43_2026_EN_2026) => EXCEPCIONES_DIFICIL.find((x) => x.ejercicio === ejercicio && (!x.rdl || convalidado))
 
 /** El porcentaje y el tope del año entero: lo que usa la Renta de ese ejercicio. */
-export function dificilJustificacionDe(ejercicio: number, convalidado: boolean = RDL_43_2026_CONVALIDADO): DificilJustificacion {
+export function dificilJustificacionDe(ejercicio: number, convalidado: boolean = RDL_43_2026_EN_2026): DificilJustificacion {
   const f = excepcion(ejercicio, convalidado)
   return f ? { porcentaje: f.porcentaje, tope: f.tope, norma: f.norma } : GENERAL
 }

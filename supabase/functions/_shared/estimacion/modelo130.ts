@@ -11,8 +11,8 @@
 //        trimestre, acumulada) y,
 //        en directa simplificada, las provisiones y gastos de difícil justificación sobre el rendimiento neto
 //        (01 − gastos − amortización, si es positivo): DJ1, el porcentaje y el tope del ejercicio y trimestre
-//        (dificilJustificacion.ts: 5 % y 2.000 € por regla general; 10 % y 3.000 € en el 4T de 2026 con el RDL 43/2026
-//        convalidado). En directa normal no existe.
+//        (dificilJustificacion.ts: 5 % y 2.000 € por regla general; 10 % y 3.000 € en el 4T de 2026 con la llave de 2026
+//        del RDL 43/2026 encendida). En directa normal no existe.
 //   03 = 01 − 02 · 04 = 20 % de 03 si es positiva (19 % desde 2027 con el RDL 43/2026: P27) · 05 = suma de las 07 positivas de los trimestres anteriores presentados
 //        (en Sumied o traídos de ERP10), menos sus 16 · 06 = retenciones del libro de ingresos, acumuladas ·
 //   07 = 04 − 05 − 06 · 08–11 (agrícolas): no tiene · 12 = 07 + 11, si es negativa, cero · 13 = minoración del art. 110.3 c)
@@ -59,7 +59,7 @@ export interface Entrada130 {
   rendimientoAnterior: number | null
   /** DJ1 · El año del 130: decide el porcentaje y el tope de la difícil justificación. */
   ejercicio: number
-  /** DJ1 · ¿RDL 43/2026 convalidado? Sin poner: el interruptor RDL_43_2026_CONVALIDADO (lo cambian las pruebas). */
+  /** DJ1 · ¿Llave de 2026 del RDL 43/2026 encendida? Sin poner: RDL_43_2026_EN_2026 (lo cambian las pruebas). */
   convalidado?: boolean
   /** P27 · El porcentaje de la casilla 04 (pagoFraccionado130.ts: 20, o 19 desde 2027 con el RDL 43/2026). Sin poner: 20. */
   porcentajePago?: number

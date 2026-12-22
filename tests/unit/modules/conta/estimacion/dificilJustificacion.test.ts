@@ -4,7 +4,8 @@
 import { describe, expect, it } from 'vitest'
 import { dificilJustificacion130, dificilJustificacionDe } from '@/modules/conta/estimacion/dificilJustificacion'
 import { PARAMETROS_2025 } from '@/modules/conta/renta/motor/parametros2025'
-import { RDL_43_2026_CONVALIDADO } from '@/modules/conta/estimacion/pagoFraccionado130'
+import { RDL_43_2026_CONVALIDADO, RDL_43_2026_EN_2026 } from '@/modules/conta/estimacion/pagoFraccionado130'
+import { reduccionGeneral } from '@/modules/conta/estimacion/modulos'
 
 describe('difícil justificación por ejercicio', () => {
   it('regla general (art. 30.2.4.ª RIRPF): 5 % y 2.000 €', () => {
@@ -15,8 +16,14 @@ describe('difícil justificación por ejercicio', () => {
     expect(dificilJustificacionDe(2026, true)).toMatchObject({ porcentaje: 10, tope: 300000 })
     expect(dificilJustificacionDe(2026, false)).toMatchObject({ porcentaje: 5, tope: 200000 })
   })
-  it('sin decir nada, manda el interruptor del RDL (hoy apagado: igual que ERP10)', () => {
-    expect(dificilJustificacionDe(2026)).toEqual(dificilJustificacionDe(2026, RDL_43_2026_CONVALIDADO))
+  it('dos llaves, las dos apagadas: la de 2026 (DJ1 y módulos, espera a ERP10) y la de 2027 (P27, espera al BOE)', () => {
+    expect(RDL_43_2026_EN_2026).toBe(false)
+    expect(RDL_43_2026_CONVALIDADO).toBe(false)
+  })
+  it('sin decir nada manda la llave de 2026 (apagada: el 5 %, igual que ERP10); la de 2027 no la toca', () => {
+    expect(dificilJustificacionDe(2026)).toEqual(dificilJustificacionDe(2026, RDL_43_2026_EN_2026))
+    expect(dificilJustificacion130(2026, 4)).toMatchObject({ porcentaje: 5, tope: 200000 })
+    expect(reduccionGeneral(2026, { pago: 4 })).toEqual(reduccionGeneral(2026, { pago: 4 }, RDL_43_2026_EN_2026))
   })
   it('130 de 2026 con el RDL: el 1T–3T con la general, el 4T con la de 2026', () => {
     expect(dificilJustificacion130(2026, 3, true)).toMatchObject({ porcentaje: 5, tope: 200000 })

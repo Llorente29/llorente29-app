@@ -10,7 +10,7 @@ import {
   type Casilla131, type Casillas131, type DatosModulos, type ResultadoRendimiento, type Trimestre131,
 } from './modulos'
 import type { Bien } from './bienes'
-import { RDL_43_2026_CONVALIDADO } from './pagoFraccionado130'
+import { RDL_43_2026_EN_2026 } from './pagoFraccionado130'
 
 /** Una fila de conta_estimacion_modulos, con el dinero en céntimos. */
 export interface FilaModulos {
@@ -89,7 +89,7 @@ export function actividadesDelTrimestre(actividades: readonly ActividadModulos[]
 }
 
 export function armar131(e: Entrada131Pantalla): Resultado131 {
-  const convalidado = e.convalidado ?? RDL_43_2026_CONVALIDADO
+  const convalidado = e.convalidado ?? RDL_43_2026_EN_2026
   const activas = actividadesDelTrimestre(e.actividades, e.ejercicio, e.trimestre)
   const faltas: string[] = [], avisos: string[] = []
   if (!activas.length) faltas.push(`No hay ninguna actividad activa en el ${e.trimestre}T de ${e.ejercicio}.`)

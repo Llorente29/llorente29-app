@@ -15,6 +15,7 @@ import { casillas303SegunErp10, conTotales303, eurosACentimos, type Casillas303 
 import type { Para130 } from './erp10CuadreSumiedLibros.ts'
 import { casillasDeEuros, rendimientoAnterior130, type Presentado } from './estimacion/modelo130.ts'
 import { aRegimen } from './estimacion/regimen.ts'
+import { ejercicioDeReferencia, referenciaDeFila } from './estimacion/pagoFraccionado130.ts'
 import { type Bien, type Personal } from './estimacion/bienes.ts'
 import type { Trimestre } from './estimacion/libro.ts'
 import { numeroFacturaErp10 } from './erp10RecibidaApi.ts'
@@ -44,7 +45,7 @@ export async function leerPara130(srv: Srv, accountId: string, companyId: string
 /** Los datos de Sumied que el 130 usa en los dos lados, de un ejercicio. */
 async function leerDatos130(srv: Srv, accountId: string, companyId: string, ejercicio: number, presentadosFilas: readonly Fila[], porDefectoId: string | null, actividadesIds: readonly string[], inicios: readonly (string | null)[], anioEnCurso: number): Promise<Datos130> {
   const q = (t: string) => srv.from(t).select('*').eq('account_id', accountId).eq('company_id', companyId)
-  const [perfil, grupos, ej, am, bs, ba, ps, ex] = await Promise.all([
+  const [perfil, grupos, ej, am, bs, ba, ps, ex, rf] = await Promise.all([
     q('company_tax_profile').maybeSingle(),
     srv.from('conta_grupo_estimacion').select('tipo, codigo, casilla_130'),
     q('conta_estimacion_ejercicio').eq('ejercicio', ejercicio).maybeSingle(),
@@ -53,8 +54,13 @@ async function leerDatos130(srv: Srv, accountId: string, companyId: string, ejer
     q('conta_estimacion_bien_amortizacion'),
     q('conta_estimacion_personal').gte('ejercicio', ejercicio).lte('ejercicio', ejercicio),
     q('conta_estimacion_existencias').eq('ejercicio', ejercicio),
+    // P27 · La Renta de referencia (columnas renta_* de la fila de su año): el 19 % o el 20 % de la casilla 04, como la pantalla.
+    srv.from('conta_estimacion_ejercicio').select('renta_cifra_negocios, renta_dias_actividad, renta_sin_actividad, renta_cuota_diferencial, renta_pagos_fraccionados')
+      .eq('account_id', accountId).eq('company_id', companyId).eq('ejercicio', ejercicioDeReferencia(ejercicio)).maybeSingle(),
   ])
   for (const r of [perfil, grupos, ej, am, bs, ba, ps]) if (r.error) throw new Error('No se han podido leer los datos del 130 de la ficha.')
+  // Como la pantalla: una base sin las columnas de P27b no tiene Renta de referencia; cualquier otro error para.
+  if (rf.error && !/42703|PGRST204|does not exist/.test(`${rf.error.code ?? ''} ${rf.error.message ?? ''}`)) throw new Error('No se ha podido leer la Renta de referencia del 130.')
   const catalogo = (tipo: string) => new Map<string, boolean>(((grupos.data ?? []) as Fila[]).filter((g) => g.tipo === tipo).map((g) => [String(g.codigo), !!txt(g.casilla_130)]))
   const porBien = new Map<string, Map<number, number>>()
   for (const x of (ba.data ?? []) as Fila[]) {
@@ -93,6 +99,7 @@ async function leerDatos130(srv: Srv, accountId: string, companyId: string, ejer
   return {
     regimen: aRegimen((perfil.data as Fila | null)?.tax_regime), ingresos: catalogo('ingresos'), gastos: catalogo('gastos'),
     rendimientoAnterior: rendimiento ? rendimiento.importe : null, amortizacionAnual, bienes, anioEnCurso, personal, existencias, presentados,
+    renta: rf.error ? null : referenciaDeFila(rf.data as Fila | null, cent),
   }
 }
 
