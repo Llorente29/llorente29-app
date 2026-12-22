@@ -32,9 +32,9 @@ export default function TableroTareas({ por, tareas, yo, nombreDe, abierta, alAb
     }))
 
   return (
-    <div className="tb" data-por={por}>
+    <div className="tl-tb" data-por={por}>
       {columnas.map((c) => (
-        <section key={c.clave} className="tb-columna" data-columna={c.clave} data-vacia={!c.tareas.length} data-sobre={!!llevando && sobre === c.clave && !!c.soltar}
+        <section key={c.clave} className="tl-tb-columna" data-columna={c.clave} data-vacia={!c.tareas.length} data-sobre={!!llevando && sobre === c.clave && !!c.soltar}
           aria-label={c.nombre}
           onDragOver={(e) => { if (!llevando || !c.soltar) return; e.preventDefault(); setSobre(c.clave) }}
           onDragLeave={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setSobre(null) }}
@@ -46,7 +46,7 @@ export default function TableroTareas({ por, tareas, yo, nombreDe, abierta, alAb
           }}>
           <h2><span>{c.nombre}</span><span className="tar-num">{c.tareas.length}</span></h2>
           {c.tareas.map((t) => (
-            <article key={t.id} className="tb-tarjeta" draggable data-abierta={abierta === t.id} data-cerrada={!estaAbierta(t.estado)}
+            <article key={t.id} className="tl-tb-tarjeta" draggable data-abierta={abierta === t.id} data-cerrada={!estaAbierta(t.estado)}
               onDragStart={(e) => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; setLlevando(t.id) }}
               onDragEnd={() => { setLlevando(null); setSobre(null) }}>
               <button type="button" className="tl-titulo" onClick={() => alAbrir(t.id)}>
@@ -54,7 +54,7 @@ export default function TableroTareas({ por, tareas, yo, nombreDe, abierta, alAb
                 <Prioridad t={t} />
                 <Apoyo t={t} />
               </button>
-              <div className="tb-pie">
+              <div className="tl-tb-pie">
                 {por === 'plazos' ? <BotonFecha t={t} abrir={abrirCelda} /> : <BotonEstado t={t} abrir={abrirCelda} />}
                 <BotonPersona t={t} yo={yo} nombreDe={nombreDe} abrir={abrirCelda} />
               </div>

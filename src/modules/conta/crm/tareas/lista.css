@@ -63,7 +63,7 @@ button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok);
 .tl-fila { grid-template-columns: 20px 24px minmax(0, 1fr) 124px 168px 116px; min-height: 50px; }
 .tl-fila:hover { background: var(--s-suave); }
 .tl-fila[data-abierta='true'] { background: var(--s-accion-suave); }
-.tl-fila[data-cerrada='true'] .tl-nombre > span:first-child, .tb-tarjeta[data-cerrada='true'] .tl-nombre > span:first-child { text-decoration: line-through; color: var(--s-apoyo); }
+.tl-fila[data-cerrada='true'] .tl-nombre > span:first-child, .tl-tb-tarjeta[data-cerrada='true'] .tl-nombre > span:first-child { text-decoration: line-through; color: var(--s-apoyo); }
 .tl input[type='checkbox'] { width: 16px; height: 16px; margin: 0; accent-color: var(--s-accion); cursor: pointer; opacity: .4; }
 .tl input[type='checkbox']:checked, .tl input[type='checkbox']:focus-visible, .tl-fila:hover > input, .tl-grupo > h2:hover > input, .tl[data-eligiendo='true'] input[type='checkbox'] { opacity: 1; }
 .tl-quien { display: flex; align-items: center; min-width: 0; }
@@ -89,22 +89,22 @@ button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok);
 .tl-menu p { margin: 0; padding: 8px 10px; }
 
 /* ── Los tableros ── */
-.tb { display: flex; gap: 10px; align-items: stretch; min-height: min(520px, 60vh); overflow-x: auto; padding-bottom: 8px; }
-.tb-columna { flex: 1 1 0; min-width: 168px; display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; border: 2px solid transparent; border-radius: 12px; background: var(--crm-suave, var(--s-suave)); }
-.tb-columna h2 { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; padding: 0 4px; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); }
-.tb-columna[data-columna='vencidas'][data-vacia='false'] h2 { color: var(--s-falta); }
-.tb-columna[data-vacia='true'] { flex: 0 0 44px; min-width: 44px; padding: 10px 0; }
-.tb-columna[data-vacia='true'] h2 { flex: 1; flex-direction: column; font-weight: var(--s-peso-medio); color: var(--s-apoyo); }
-.tb-columna[data-vacia='true'] h2 > span:first-child { writing-mode: vertical-rl; white-space: nowrap; }
-.tb-columna[data-sobre='true'] { border-color: var(--s-accion); background: var(--s-accion-suave); }
-.tb-tarjeta { display: grid; gap: 4px; padding: 4px 10px 8px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; background: var(--s-superficie); cursor: grab; }
-.tb-tarjeta:hover { border-color: var(--crm-linea-2, var(--s-borde-control)); box-shadow: 0 3px 10px rgba(16, 24, 40, .08); }
-.tb-tarjeta[data-abierta='true'] { border-color: var(--s-accion); box-shadow: 0 0 0 1px var(--s-accion); }
-.tb-tarjeta .tl-nombre > span:first-child { white-space: normal; overflow-wrap: anywhere; }
-.tb-tarjeta .tl-apoyo { white-space: normal; }
-.tb-pie { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 0 -8px; }
-.tb-pie .tl-persona { padding: 0 6px; flex: none; }
-.tb-pie .tl-persona > span:last-child:not(.tl-nadie):not([class]) { display: none; }
+.tl-tb { display: flex; gap: 10px; align-items: stretch; min-height: min(520px, 60vh); overflow-x: auto; padding-bottom: 8px; }
+.tl-tb-columna { flex: 1 1 0; min-width: 168px; display: flex; flex-direction: column; gap: 8px; padding: 10px 8px; border: 2px solid transparent; border-radius: 12px; background: var(--crm-suave, var(--s-suave)); }
+.tl-tb-columna h2 { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin: 0; padding: 0 4px; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); }
+.tl-tb-columna[data-columna='vencidas'][data-vacia='false'] h2 { color: var(--s-falta); }
+.tl-tb-columna[data-vacia='true'] { flex: 0 0 44px; min-width: 44px; padding: 10px 0; }
+.tl-tb-columna[data-vacia='true'] h2 { flex: 1; flex-direction: column; font-weight: var(--s-peso-medio); color: var(--s-apoyo); }
+.tl-tb-columna[data-vacia='true'] h2 > span:first-child { writing-mode: vertical-rl; white-space: nowrap; }
+.tl-tb-columna[data-sobre='true'] { border-color: var(--s-accion); background: var(--s-accion-suave); }
+.tl-tb-tarjeta { display: grid; gap: 4px; padding: 4px 10px 8px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; background: var(--s-superficie); cursor: grab; }
+.tl-tb-tarjeta:hover { border-color: var(--crm-linea-2, var(--s-borde-control)); box-shadow: 0 3px 10px rgba(16, 24, 40, .08); }
+.tl-tb-tarjeta[data-abierta='true'] { border-color: var(--s-accion); box-shadow: 0 0 0 1px var(--s-accion); }
+.tl-tb-tarjeta .tl-nombre > span:first-child { white-space: normal; overflow-wrap: anywhere; }
+.tl-tb-tarjeta .tl-apoyo { white-space: normal; }
+.tl-tb-pie { display: flex; align-items: center; justify-content: space-between; gap: 4px; margin: 0 -8px; }
+.tl-tb-pie .tl-persona { padding: 0 6px; flex: none; }
+.tl-tb-pie .tl-persona > span:last-child:not(.tl-nadie):not([class]) { display: none; }
 
 /* ── La tarea, al lado ── */
 .tp { position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; min-width: 0; overflow-y: auto; border-left: 1px solid var(--s-borde-decorativo); background: var(--s-superficie);
@@ -165,8 +165,8 @@ button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok);
   .tl-quien { grid-column: 2; grid-row: 2; margin: -6px 0 4px -6px; }
   .tl-fila > .tl-plazo { grid-column: 3; grid-row: 1; }
   .tl-nombre > span:first-child { white-space: normal; }
-  .tb { scroll-snap-type: x proximity; }
-  .tb-columna[data-vacia='false'] { flex: 0 0 80cqw; scroll-snap-align: start; }
+  .tl-tb { scroll-snap-type: x proximity; }
+  .tl-tb-columna[data-vacia='false'] { flex: 0 0 80cqw; scroll-snap-align: start; }
 }
 @media (max-width: 1240px) {
   .tar3[data-lado='true'] { grid-template-columns: minmax(0, 1fr); }
