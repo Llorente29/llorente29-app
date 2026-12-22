@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
 --
--- JUS1 · El parte fiscal de Justo (1700) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- Solo añade una función que lee: no se mueve nada que exista. Se miden, con un corte fijo (22/12/2026 a las 07:00 de Madrid) y por
+-- ALM1 y CFG1 · El parte de clientes de Alma (1800) y qué hace cada agente solo (1900) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
+-- Solo añade funciones y dos tablas nuevas: no se mueve nada que exista. Se miden, con un corte fijo (22/12/2026 a las 07:00 de Madrid) y por
 -- cuenta (regla 9), los clientes, las facturas y la deuda anterior apuntada, y los totales de toda la base.
 select clave, valor from (
   select 1 o, 'cuenta ' || p.account_id || ' · clientes (party)' clave, count(*)::text valor

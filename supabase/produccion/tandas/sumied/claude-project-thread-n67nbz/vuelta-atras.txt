@@ -1,3 +1,4 @@
-# JUS1 · la vuelta atrás: se va la función del parte. No borra datos.
+# ALM1 y CFG1 · la vuelta atrás, en orden inverso: los agentes vuelven a preguntar siempre y se va el parte. No borra tareas ni clientes.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
-supabase/vuelta-atras/20261222T1700_jus1_parte_fiscal.down.sql
+supabase/vuelta-atras/20261222T1900_cfg1_trabajos_de_agentes.down.sql
+supabase/vuelta-atras/20261222T1800_alm1_parte_clientes.down.sql

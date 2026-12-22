@@ -6,6 +6,7 @@ import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import type { Accion } from '../../../../../supabase/functions/_shared/agentes/acciones.ts'
 import type { CaraPuesta } from '@/modules/conta/crm/agentes/caras'
+import type { IdTrabajo, Modo, Modos } from '@/modules/conta/crm/agentes/trabajos'
 import { leerSucesos, type PreguntaGuardada } from '@/modules/conta/crm/agentes/modelo'
 
 export interface EstadoAgentes { activo: boolean; tope: number; gastado: number }
@@ -17,6 +18,14 @@ export async function ponerCara(cuenta: string, agente: string, c: Omit<CaraPues
   try { await rpc<null>('conta_crm_agente_cara_poner', { p_cuenta: cuenta, p_agente: agente, p_nombre: c.nombre, p_frase: c.frase, p_avatar: c.avatar, p_foto: c.foto }) }
   catch (e) { throw new Error(e instanceof Error ? e.message.replace(/^conta_crm_agente_cara_poner: /, '') : 'No se ha podido guardar.', { cause: e }) }
 }
+
+/** CFG1 · Qué hace cada agente solo, qué pregunta y qué no hace, y el turno diario de lo que va solo. */
+export interface TrabajosAgentes { puede: boolean; modos: Modos }
+export const leerTrabajos = (cuenta: string) => rpc<TrabajosAgentes>('conta_crm_agente_trabajos', { p_cuenta: cuenta })
+export async function ponerTrabajo(cuenta: string, trabajo: string, modo: Modo): Promise<void> {
+  try { await rpc<null>('conta_crm_agente_trabajo_poner', { p_cuenta: cuenta, p_trabajo: trabajo, p_modo: modo }) } catch (e) { throw sinNombre(e) }
+}
+export const pedirTurno = (cuenta: string, trabajo: IdTrabajo, parte: string) => rpc<boolean>('conta_crm_agente_turno_pedir', { p_cuenta: cuenta, p_trabajo: trabajo, p_parte: parte })
 
 export async function leerPreguntas(cuenta: string): Promise<PreguntaGuardada[]> {
   const { data, error } = await tabla('conta_crm_agente_pregunta').select('id, charla_id, agente, pregunta, respuesta, acciones, estado, creado_at')

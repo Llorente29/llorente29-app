@@ -9,6 +9,7 @@ import { deCampoFecha } from '@/modules/conta/crm/tareas/modelo'
 import type { Hecho } from '@/modules/conta/crm/agentes/Lote'
 import { siguienteLaborable } from '@/modules/conta/crm/agentes/parteCobros'
 import { parteFiscal, tareaDeNotificacion, type BaseFiscal, type Notificacion, type ParteFiscal, type PorMarcar, type TareaFiscal } from '@/modules/conta/crm/agentes/parteFiscal'
+import { tareaPara } from '@/modules/conta/crm/agentes/trabajos'
 
 export const leerParteFiscal = async (cuenta: string, hoy: string): Promise<ParteFiscal> => parteFiscal(await rpc<BaseFiscal>('conta_crm_agente_fiscal_base', { p_cuenta: cuenta }), hoy)
 
@@ -17,7 +18,7 @@ const probar = async (f: () => Promise<string>): Promise<Hecho> => {
 }
 const crear = (cuenta: string, yo: string | null, x: { party_id: string; para: string | null; para_nombre: string | null }, t: { titulo: string; detalle: string; vence: string }) => probar(async () => {
   await crearTareaDelCliente(cuenta, x.party_id, { titulo: t.titulo, detalle: t.detalle, responsable_id: x.para ?? yo ?? undefined, vence_at: deCampoFecha(t.vence) ?? undefined })
-  return `Tarea creada para ${x.para ? x.para_nombre ?? 'quien lleva al cliente' : 'ti'}.`
+  return tareaPara(x.para, x.para_nombre, yo)
 })
 
 export const crearTareaFiscal = (cuenta: string, yo: string | null, x: TareaFiscal) => crear(cuenta, yo, x, x)

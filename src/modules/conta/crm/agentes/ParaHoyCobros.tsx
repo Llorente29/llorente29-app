@@ -24,12 +24,12 @@ function Empresa({ e, cuenta, yo, hoy, tareas, sola, releer }: { e: ParteEmpresa
       {!sola && <h3>{e.nombre}</h3>}
       <p className="agt-nota">{p.deben ? `Deben ${p.deben === 1 ? '1 cliente' : `${p.deben} clientes`}, ${euros(p.debenCent)} en total.` : 'Hoy no debe nadie.'}{e.leido && ` GoCardless leído el ${diaYHora(e.leido)}.`}{nada && p.deben > 0 && ' Hoy no toca hacer nada: los avisos van en su plazo.'}</p>
       {p.ingresos.length > 0 && (
-        <Lote titulo="Ingresos del banco que pagan una deuda" nota="Son de ese cliente y pagan todo lo que debe. Al aprobarlos dejan de reclamarse." boton={(n) => (n === 1 ? 'Apuntar el cobro' : `Apuntar los ${n} cobros`)}
+        <Lote trabajo="cobros.ingresos" parte={e.id} titulo="Ingresos del banco que pagan una deuda" nota="Son de ese cliente y pagan todo lo que debe. Al aprobarlos dejan de reclamarse." boton={(n) => (n === 1 ? 'Apuntar el cobro' : `Apuntar los ${n} cobros`)}
           lineas={p.ingresos.map((x) => ({ clave: x.f.clave, nombre: x.f.nombre, cliente: ficha(x.f), que: `Entró el ${ddmm(x.p.fecha)}${x.p.ordenante ? ` de ${x.p.ordenante}` : ''} · recibo ${x.f.numero}`, importe: euros(x.p.cent) }))}
           hacer={(k) => casarIngreso(e.id, p.ingresos.find((x) => x.f.clave === k)!)} alAcabar={releer} />
       )}
       {p.avisos.length > 0 && (
-        <Lote titulo="Avisos de cobro que tocan hoy" sinMarcar={p.avisos.filter((x) => x.tipo === 'suspension').map((x) => x.f.clave)}
+        <Lote trabajo="cobros.avisos" parte={e.id} titulo="Avisos de cobro que tocan hoy" sinMarcar={p.avisos.filter((x) => x.tipo === 'suspension').map((x) => x.f.clave)}
           nota={`Cada uno con el texto que le toca según las veces que se le ha avisado.${p.avisos.some((x) => x.tipo === 'suspension') ? ' Las suspensiones del servicio se marcan a mano.' : ''}`} boton={(n) => (n === 1 ? 'Enviar el aviso' : `Enviar los ${n} avisos`)}
           pregunta={(ks) => preguntaDeHoy(p.avisos.filter((x) => ks.has(x.f.clave)))}
           parado={e.reclamarSolo ? undefined : <>Los avisos a clientes están apagados en {e.nombre}. Los enciende un administrador en Ajustes, Pagos y TPV.</>}
@@ -37,9 +37,9 @@ function Empresa({ e, cuenta, yo, hoy, tareas, sola, releer }: { e: ParteEmpresa
           hacer={(k) => mandarAviso(p.avisos.find((x) => x.f.clave === k)!)} alAcabar={releer} />
       )}
       {sinTarea.length > 0 && (
-        <Lote titulo="Necesitan a una persona" nota="Al aprobarlo, cada uno queda como tarea de quien lleva al cliente, o tuya si no lo lleva nadie." boton={(n) => (n === 1 ? 'Crear la tarea' : `Crear las ${n} tareas`)}
+        <Lote trabajo="cobros.personas" parte={e.id} titulo="Necesitan a una persona" nota="Al aprobarlo, cada uno queda como tarea de quien lleva al cliente, o tuya si no lo lleva nadie." boton={(n) => (n === 1 ? 'Crear la tarea' : `Crear las ${n} tareas`)}
           lineas={sinTarea.map((x) => ({ clave: x.f.clave, nombre: x.f.nombre, cliente: ficha(x.f), que: `${x.porque}. ${x.propone}.`, importe: euros(totalAPagar(x.f)) }))}
-          hacer={(k) => encargar(cuenta, e.nombre, sinTarea.find((x) => x.f.clave === k)!, yo, hoy)} alAcabar={releer} />
+          hacer={(k, solo) => encargar(cuenta, e.nombre, sinTarea.find((x) => x.f.clave === k)!, solo ? null : yo, hoy)} alAcabar={releer} />
       )}
       {resto.length > 0 && (
         <details className="agt-mas"><summary>{resto.length === 1 ? '1 más, ya con su tarea o sin ficha' : `${resto.length} más, ya con su tarea o sin ficha`}</summary>
