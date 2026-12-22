@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1561-1",
+  "pr": 1561,
+  "fecha": "2026-12-22T18:52:53Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "los gastos de un autónomo pueden subir solos a ERP10, con su PDF. Se enciende en Contabilidad › Importaciones › Salida a ERP10.",
+  "ruta": null
+ },
+ {
+  "id": "1561-2",
+  "pr": 1561,
+  "fecha": "2026-12-22T18:52:53Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "si un gasto lleva más de dos horas sin entrar en ERP10, llega un correo con el motivo.",
+  "ruta": null
+ }
+]

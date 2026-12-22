@@ -6,6 +6,8 @@ import { enlaceArchivo, subirArchivo } from '@/modules/conta/crm/tareas/api'
 import type { GestionBase, ListaBase, TipoGestion } from '@/modules/conta/crm/cobranza/modelo'
 import { enviarAviso, leerRecibos, type ResultadoAviso } from '@/modules/conta/facturacion/recibos/datos'
 import { construirFilas, type FilaRecibo } from '@/modules/conta/facturacion/recibos/modelo'
+import { motivoDelCliente } from '@/modules/conta/crm/cobranza/llamada'
+import type { Camino } from '../../../../../supabase/functions/_shared/cobros/camino.ts'
 import { filaDelCliente, mesesAMirar, MESES_COMO_MUCHO, type Eleccion, type PedidoReclamo } from '@/modules/conta/crm/cobranza/reclamar'
 
 export interface CobranzaMes { id: string; mes: string; responsable_id: string }
@@ -56,7 +58,7 @@ export async function subirJustificante(cuenta: string, g: { tareaId: string; pa
 export const enlaceJustificante = enlaceArchivo
 
 /** CBV3 · Lo que «Reclamar» sabe antes de enviar: la fila de Recibos y cobros del cliente y si se puede reclamar solo. */
-export interface ParaReclamar { eleccion: Eleccion; reclamarSolo: boolean; mes: string }
+export interface ParaReclamar { eleccion: Eleccion; reclamarSolo: boolean; mes: string; /** RS2 · El motivo y el camino más graves de todo lo que debe, haya uno o varios recibos por reclamar. */ motivo?: { camino: Camino | null; texto: string | null } }
 
 /**
  * CBV3 · La fila de Recibos y cobros del cliente, leída y construida IGUAL que esa pantalla (leerRecibos + construirFilas
@@ -73,7 +75,7 @@ export async function leerParaReclamar(empresa: string, partyId: string, hoy: st
       return o?.correo ? { ...f, correo: o.correo, correoDe: o.de } : f
     })
     const e = filaDelCliente(filas, partyId)
-    if (e) return { eleccion: e, reclamarSolo, mes }
+    if (e) return { eleccion: e, reclamarSolo, mes, motivo: motivoDelCliente(filas, partyId) }
   }
   return { eleccion: { fila: null, porque: `No sale en Recibos y cobros con nada que reclamar en los últimos ${MESES_COMO_MUCHO} meses: búscalo allí.` }, reclamarSolo, mes: hoy.slice(0, 7) }
 }

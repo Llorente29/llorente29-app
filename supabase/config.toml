@@ -248,7 +248,7 @@ verify_jwt = false
 [functions.conta-erp10-cuadre]
 verify_jwt = false
 
-# (22/12) conta-erp10-cuadre-sociedad · CN5a. Las facturas emitidas de una sociedad (QBO) contra ERP10, cada noche (cron) y «Cuadrar ahora».
+# (22/12) conta-erp10-cuadre-sociedad · CN5. Las facturas, los cobros, los asientos y los saldos de una sociedad (QBO) contra ERP10, cada noche (cron) y «Cuadrar ahora».
 [functions.conta-erp10-cuadre-sociedad]
 verify_jwt = false
 

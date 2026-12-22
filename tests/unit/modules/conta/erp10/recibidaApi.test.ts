@@ -3,7 +3,7 @@
 // y el envío de una (no sale dos veces; un número del libro ocupado no se pisa).
 import { describe, expect, it } from 'vitest'
 import { cuerpoRecibida, diferenciasDoc, mandarRecibida, numeroFacturaErp10, porQueNoVaRecibida, totalRecibida, type RecibidaLibro } from '../../../../../supabase/functions/_shared/erp10RecibidaApi'
-import { esAutoliquidada, paisDelNif, tipoDe } from '../../../../../supabase/functions/_shared/erp10RecibidasLeer'
+import { esAutoliquidada, noSuma, paisDelNif, signoDe, tipoDe } from '../../../../../supabase/functions/_shared/erp10RecibidasLeer'
 
 const r: RecibidaLibro = {
   id: 'r1', numeroLibro: 78, fecha: '2026-11-20', proveedor: { nombre: 'PROVEEDOR INVENTADO SL', nif: 'B00000000' }, numeroFactura: 'F-0001',
@@ -141,5 +141,80 @@ describe('RET2b · tolerancia del %', () => {
     const { tipoRetencionErp10 } = await import('../../../../../supabase/functions/_shared/erp10RecibidaApi')
     expect(tipoRetencionErp10(14.99)).toBe(1)
     expect(tipoRetencionErp10(19)).toBeNull()
+  })
+})
+
+describe('ESP7 · el abono de un proveedor, en negativo como los de ERP10 (nº 45 y 62 de la autónoma)', () => {
+  it('leído del PDF ya viene en negativo y no se le da la vuelta; traído de ERP10 viene en positivo, y sí', () => {
+    expect(signoDe({ doc_kind: 'credit_note', grand_total: -17.51 })).toEqual({ signo: 1, menos: -1 })
+    expect(signoDe({ doc_kind: 'credit_note', grand_total: 17.51 })).toEqual({ signo: -1, menos: -1 })
+    expect(signoDe({ doc_kind: 'credit_note', grand_total: 0, tax_base_total: -5 })).toEqual({ signo: 1, menos: -1 })
+    expect(signoDe({ doc_kind: 'invoice', grand_total: 121 })).toEqual({ signo: 1, menos: 1 })
+  })
+  it('todo en negativo, también el intracomunitario (Total = la base)', () => {
+    expect(cuerpoRecibida({ ...intra, tramos: [{ pct: 21, base: -1751, cuota: -368 }] }, { empresa: 1, actividad: 2, numero: 83 })).toMatchObject({
+      Base1: -17.51, Iva1: 21, Cuota1: -3.68, ImporteGasto1: -17.51, TotalBases: -17.51, TotalCuota: -3.68, Total: -17.51, TipoFactura: 5, Clave340: 1,
+    })
+  })
+})
+
+describe('ESP7 · lo que ya está en ERP10 escrito a mano', () => {
+  const o = { actividad: 2, empresa: 1, pdf: async () => null }
+  const deErp10 = { Ejercicio: 2026, Actividad: 2, Numero: 90, NumeroFactura: '0001', CifProveedor: 'B00000000', NombreProveedor: 'PROVEEDOR INVENTADO', Fecha: '2026-11-20T00:00:00', Total: 121.59 }
+  it('con su número y otro total: ni se escribe otra ni se une a esa (un abono con el número de su factura), y se dice', async () => {
+    const e = erp10Falso([{ ...deErp10, NumeroFactura: 'F-0001', Total: 100 }])
+    const m = await mandarRecibida(e, r, o)
+    expect(m).toMatchObject({ entro: false, decidido: true, r: { estado: 'no_pudo' } })
+    expect(m.r.motivo).toContain('(nº 90) y otro total: 100,00 € allí y 121,59 € en Sumied')
+    expect(e.altas).toHaveLength(0)
+  })
+  it('con su número, pero ya de otra factura de Sumied: no se une a la de otra', async () => {
+    const e = erp10Falso([{ ...deErp10, NumeroFactura: 'F-0001' }])
+    const m = await mandarRecibida(e, r, { ...o, conocidas: new Set(['2026/2/90']) })
+    expect(m).toMatchObject({ entro: false, decidido: true })
+    expect(m.r.motivo).toContain('ya es de otra factura de Sumied')
+    expect(e.altas).toHaveLength(0)
+  })
+  it('la que Sumied escribió y se cortó se compara entera, no solo el total', async () => {
+    const e = erp10Falso([])
+    await mandarRecibida(e, r, o)
+    expect((await mandarRecibida(e, r, { ...o, propia: true })).r.estado).toBe('ya_estaba')
+    const mal = erp10Falso([{ ...e.altas[0], Cuota1: 0 }])
+    expect(await mandarRecibida(mal, r, { ...o, propia: true })).toMatchObject({ entro: true, r: { estado: 'no_cuadra', motivo: 'ERP10 guarda distinto: Cuota1' } })
+  })
+  it('con otro número (abreviado), el mismo día y el mismo total: no se escribe y se dice cuál', async () => {
+    const e = erp10Falso([{ ...deErp10 }])
+    const m = await mandarRecibida(e, r, { ...o, conocidas: new Set() })
+    expect(m).toMatchObject({ entro: false, decidido: true, r: { estado: 'no_pudo' } })
+    expect(m.r.motivo).toContain('nº 90, «0001»')
+    expect(e.altas).toHaveLength(0)
+  })
+  it('sin N.I.F. en ERP10, por el nombre; de otro proveedor, no', async () => {
+    const e = erp10Falso([{ ...deErp10, CifProveedor: '' }])
+    expect((await mandarRecibida(e, r, { ...o, conocidas: new Set() })).entro).toBe(false)
+    const otro = erp10Falso([{ ...deErp10, CifProveedor: 'B11111111' }])
+    expect((await mandarRecibida(otro, r, { ...o, conocidas: new Set() })).r.estado).toBe('escrita')
+  })
+  it('si esa ya es de otra factura de Sumied (dos iguales el mismo día), sale', async () => {
+    const e = erp10Falso([{ ...deErp10 }])
+    expect((await mandarRecibida(e, r, { ...o, conocidas: new Set(['2026/2/90']) })).r.estado).toBe('escrita')
+  })
+  it('un PDF que no se puede leer no se calla', async () => {
+    const m = await mandarRecibida(erp10Falso([]), r, { ...o, pdf: async () => { throw new Error('no está') } })
+    expect(m.r).toMatchObject({ estado: 'escrita', pdf: 'fallo', motivo: 'No se ha podido leer su PDF: no está' })
+  })
+})
+
+describe('ESP7 · lo que se manda suma lo que dice la factura', () => {
+  const base = { tramos: [{ pct: 21, base: 10000, cuota: 2100 }], retencion: null, tipo: 1 as const }
+  it('al céntimo, también un abono guardado en positivo y una autoliquidada', () => {
+    expect(noSuma(base, { grand_total: 121 }, [{ surcharge_amount: 0 }])).toBeNull()
+    expect(noSuma({ ...base, tramos: [{ pct: 21, base: -10000, cuota: -2100 }] }, { grand_total: 121 }, [{}])).toBeNull()
+    expect(noSuma({ ...base, tipo: 5 }, { grand_total: 100 }, [{ surcharge_amount: null }])).toBeNull()
+    expect(noSuma({ ...base, retencion: { base: 10000, pct: 15, cuota: 1500 } }, { grand_total: 106 }, [{}])).toBeNull()
+  })
+  it('con recargo, o si falta un tramo, no sale y se dice', () => {
+    expect(noSuma(base, { grand_total: 126.2 }, [{ surcharge_amount: 5.2 }])).toMatch(/recargo de equivalencia/)
+    expect(noSuma(base, { grand_total: 1210 }, [{}])).toContain('suman 121,00 € y la factura dice 1.210,00 €')
   })
 })
