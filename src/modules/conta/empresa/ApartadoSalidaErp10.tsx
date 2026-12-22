@@ -231,10 +231,12 @@ function EntraSolo({ accountId, companyId, nombre }: { accountId: string; compan
   const [fallo, setFallo] = useState<string | null>(null)
   useEffect(() => {
     let vivo = true
-    Promise.all([leerTraidaSola(companyId), leerModoSalida(accountId, companyId), leerTraidaLibros(companyId)]).then(([x, m, l]) => {
+    const leido = (que: string) => (e: unknown) => { if (vivo) setFallo(`${que}: ${e instanceof Error ? e.message : String(e)}`); return null }
+    // Lo de los autónomos, aparte: si no se puede leer, una sociedad sigue teniendo su interruptor.
+    Promise.all([leerTraidaSola(companyId), leerModoSalida(accountId, companyId), leerTraidaLibros(companyId).catch(leido('No he podido leer si lo de los autónomos entra solo'))]).then(([x, m, l]) => {
       if (!vivo) return
-      setLibros(l.autonomo ? l : null)
-      setT(m.modo === 'libro_ingresos' || l.autonomo ? null : x)
+      setLibros(l?.autonomo ? l : null)
+      setT(m.modo === 'libro_ingresos' || l?.autonomo ? null : x)
     },
       (e: unknown) => { if (vivo) setFallo(`No he podido leer si lo de ERP10 entra solo: ${e instanceof Error ? e.message : String(e)}`) })
     return () => { vivo = false }

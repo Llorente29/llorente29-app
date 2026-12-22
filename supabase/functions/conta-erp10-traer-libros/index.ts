@@ -1,7 +1,7 @@
 // supabase/functions/conta-erp10-traer-libros/index.ts
 //
 // TLA1 (22/12) · LO QUE SE METE EN LOS LIBROS DE UN AUTÓNOMO EN ERP10 ENTRA SOLO EN SUMIED. La despierta conta_erp10_traida_libros_despertar cada
-// cinco minutos de día, con x-cron-secret. Mira unos cuantos autónomos, uno detrás de otro y nunca dos a la vez: el que no tiene nada nuevo son cuatro
+// cinco minutos de día, con x-cron-secret. Mira unos cuantos autónomos, uno detrás de otro y nunca dos a la vez: el que no tiene nada nuevo son cinco
 // llamadas cortas. Lo que hace una pasada, en _shared/erp10TraerLibros.ts; lo que decide si un documento entra o se aparta, en la base
 // (conta_erp10_traida_libros_meter). Lo que no cabe lo sigue la vuelta siguiente.
 // verify_jwt = false (la llave del cron se comprueba aquí). Al registro, solo recuentos: nunca importes, NIF, números ni nombres.
@@ -20,7 +20,8 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 const rpc: Rpc = async <T>(fn: string, args: Record<string, unknown>) => {
   const { data, error } = await srv.rpc(fn, args);
-  if (error) throw new NoSePudo(`La base no ha podido (${fn}): ${error.message}`);
+  // Sin el texto de la base: esto se guarda y se enseña, y puede llevar datos.
+  if (error) throw new NoSePudo(`La base no ha podido (${fn}, ${error.code || "sin contestar"}).`);
   return data as T;
 };
 
@@ -33,7 +34,7 @@ Deno.serve(async (req) => {
   let vistas = 0, mal = 0;
   while (vistas < EMPRESAS_POR_VUELTA && Date.now() - t0 < TOPE_EMPRESA_MS) {
     const { data, error } = await srv.rpc("conta_erp10_traida_libros_reservar", {});
-    if (error) { console.error(`conta-erp10-traer-libros · no se ha podido reservar (${error.message})`); return json({ error: "no se ha podido reservar la pasada" }, 500); }
+    if (error) { console.error(`conta-erp10-traer-libros · no se ha podido reservar (${error.code})`); return json({ error: "no se ha podido reservar la pasada" }, 500); }
     if (!data) break;
     vistas++;
     if (!(await unaPasada(data as ReservaLibros, t0))) mal++;
@@ -74,7 +75,7 @@ async function unaPasada(reserva: ReservaLibros, t0: number): Promise<boolean> {
     console.error(`conta-erp10-traer-libros · ${c instanceof Error ? c.constructor.name : "error"} ${(c as { status?: number })?.status ?? ""}${donde}`);
     if (!(e instanceof YaApuntado)) {
       const { error: ef } = await srv.rpc("conta_erp10_traida_libros_acabar", { p_company: reserva.company_id, p_error: mensajeDe(e) });
-      if (ef) console.error(`conta-erp10-traer-libros · no se ha podido apuntar la pasada (${ef.message})`);
+      if (ef) console.error(`conta-erp10-traer-libros · no se ha podido apuntar la pasada (${ef.code})`);
     }
     return false;
   } finally { clearTimeout(reloj); }

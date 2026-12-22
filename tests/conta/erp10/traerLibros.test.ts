@@ -6,8 +6,8 @@ import { DOCS_POR_PASADA, ejerciciosQueSeMiran, mensajeDe, traerLibros, YaApunta
 import { NoSePudo, type LectorErp10, type Rpc } from '../../../supabase/functions/_shared/erp10TraerSola'
 
 type Fila = Record<string, unknown>
-const emitida = (Numero: number, x: Fila = {}) => ({ Ejercicio: 2026, Actividad: 1, Numero, FechaFactura: 20261210, Factura: `1/${Numero}`, Nombre: 'CLIENTE INVENTADO', NIF: 'B00000000', BaseImponible1: 100, PorcentajeIVA1: 21, CuotaIVA1: 21, TotalFactura: 121, ...x })
-const recibida = (Numero: number, x: Fila = {}) => ({ ...emitida(Numero), Factura: `R-${Numero}`, Nombre: 'PROVEEDOR INVENTADO', ...x })
+const emitida = (Numero: number, x: Fila = {}) => ({ Ejercicio: 2026, Actividad: 1, Numero, Fecha: 20261210, NumeroFactura: `1/${Numero}`, NombreCliente: 'CLIENTE INVENTADO', CifCliente: 'B00000000', Total: 121, ...x })
+const recibida = (Numero: number, x: Fila = {}) => ({ ...emitida(Numero), NumeroFactura: `R-${Numero}`, NombreProveedor: 'PROVEEDOR INVENTADO', CifProveedor: 'B00000000', ...x })
 const BIEN = { Codigo: 7, Denominacion: 'MESA INVENTADA', FechaDisposicion: 20261201, PrecioCompra: 500, PorcentAmortizacionAnual: 10 }
 const LIBROS: Record<string, string> = { '/api/facturasestimaciones/emitidas': 'emitida', '/api/facturasestimaciones/recibidas': 'recibida', '/api/otros/ingresos': 'otro_ingreso', '/api/otros/gastos': 'otro_gasto' }
 
@@ -41,7 +41,7 @@ function montar(x: { libros?: Record<string, Fila[]>; bienes?: Fila[]; conocidas
     actividades: async () => [{ id: 'act', iae: '2_799', descripcion: 'INVENTADA', viva: true, numeroErp10: 1 }] })
   return { rutas, llamadas, pasar, a: (fn: string) => llamadas.filter((l) => l.fn.endsWith(fn)).map((l) => l.args) }
 }
-const QUIETO = { 'emitida|2026': '0/0', 'recibida|2026': '0/0', 'otro_ingreso|2026': '0/0', 'otro_gasto|2026': '0/0' }
+const QUIETO = { 'emitida|2026': '0/0', 'recibida|2026': '0/0', 'otro_ingreso|2026': '0/0', 'otro_gasto|2026': '0/0', 'bien|0': '0/0' }
 
 describe('qué ejercicios se miran', () => {
   it('el de hoy; hasta el 30/01, también el anterior; nunca antes de 2026', () => {
@@ -53,11 +53,12 @@ describe('qué ejercicios se miran', () => {
 })
 
 describe('una pasada', () => {
-  it('sin nada nuevo son cuatro llamadas cortas y no lee ningún libro', async () => {
+  it('sin nada nuevo son cinco llamadas cortas y no lee ningún libro', async () => {
     const m = montar({ firmas: QUIETO })
     expect(await m.pasar()).toMatchObject({ leidos: 0, entrados: 0 })
-    expect(m.rutas).toHaveLength(4)
-    expect(m.rutas.every((r) => r.includes('$top=1'))).toBe(true)
+    expect(m.rutas).toHaveLength(5)
+    expect(m.rutas.filter((r) => r.includes('$top=1'))).toHaveLength(4)
+    expect(m.rutas.some((r) => r.startsWith('entero'))).toBe(false)
     expect(m.llamadas.map((l) => l.fn)).toEqual(['conta_erp10_traida_libros_acabar'])
   })
   it('lee solo el libro que cambia y manda a la base solo lo que Sumied no conoce, con la forma del botón y atado a su actividad', async () => {
@@ -66,14 +67,20 @@ describe('una pasada', () => {
     expect(m.a('_faltan')).toEqual([{ p_company: 'e', p_claves: ['recibida|2026|1|1', 'recibida|2026|1|2'] }])
     const [d] = m.a('_meter')
     expect(d).toMatchObject({ p_clave: 'recibida|2026|1|2', p_actividades: [{ numero: 1, actividad_id: 'act' }], p_vistos: ['recibida|2026|1|1', 'recibida|2026|1|2'] })
-    expect(d.p_doc).toMatchObject({ ejercicio: 2026, actividad: 1, numero: 2 })
-    expect(m.a('_acabar')).toEqual([{ p_company: 'e', p_error: null, p_leidos: ['recibida|2026'], p_abiertas: ['recibida|2026|1|2'], p_firmas: { 'recibida|2026': '2/2' }, p_entera: false }])
+    expect(d.p_doc).toMatchObject({ ejercicio: 2026, actividad: 1, numero: 2, fecha: '2026-12-10', factura: 'R-2', nif: 'B00000000', total: 121 })
+    expect((m.a('_vistos')[0].p_docs as unknown[])).toEqual([{ clave: 'recibida|2026|1|2', fecha: '2026-12-10', factura: 'R-2', tercero: 'PROVEEDOR INVENTADO', importe: 121 }])
+    expect(m.a('_acabar')).toEqual([{ p_company: 'e', p_error: null, p_leidos: ['recibida|2026'], p_abiertas: ['recibida|2026|1|2'], p_firmas: { 'recibida|2026': '2/2' }, p_entera: false, p_sin_leer: { 'recibida|2026': 0 } }])
   })
   it('entera: los cuatro libros aunque no cambien, y los bienes', async () => {
     const m = montar({ firmas: QUIETO, entera: true, bienes: [BIEN] })
     expect(await m.pasar()).toMatchObject({ leidos: 5, entrados: 1 })
     expect(m.a('_meter')[0]).toMatchObject({ p_clave: 'bien|0|0|7' })
     expect(m.a('_acabar')[0]).toMatchObject({ p_entera: true, p_leidos: ['emitida|2026', 'recibida|2026', 'otro_ingreso|2026', 'otro_gasto|2026', 'bien|0'] })
+  })
+  it('un bien nuevo no espera a la lectura del día; y lo que no se puede leer se cuenta', async () => {
+    const m = montar({ firmas: QUIETO, bienes: [BIEN, { Codigo: 8, Denominacion: 'SIN FECHA NI PRECIO' }], libros: { recibida: [recibida(1), { ...recibida(2), Actividad: null }] } })
+    expect(await m.pasar()).toMatchObject({ leidos: 2, entrados: 2 })
+    expect(m.a('_acabar')[0]).toMatchObject({ p_firmas: { 'bien|0': '2/8' }, p_sin_leer: { 'recibida|2026': 1, 'bien|0': 1 }, p_entera: false })
   })
   it('lo que acaba de verse no se mete', async () => {
     const m = montar({ libros: { emitida: [emitida(1)] }, listos: () => [] })

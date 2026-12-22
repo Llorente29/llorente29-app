@@ -3,8 +3,9 @@
 // TLA1 (22/12) · Una pasada de «lo que se mete en ERP10 entra solo en Sumied» para un AUTÓNOMO (la de una sociedad, erp10TraerSola.ts). Julio, 22/12:
 // «CEGID y SUMIED tienen que tener los mismos datos constantemente». La llama conta-erp10-traer-libros.
 //
-//   1. A cada libro (emitidas, recibidas, otros ingresos y otros gastos) le pregunta cuántos documentos tiene y cuál es el último: una llamada corta.
-//   2. Solo lee entero el libro que ha cambiado; y una vez al día, los cinco (con los bienes de inversión, que ERP10 da de una vez).
+//   1. A cada libro (emitidas, recibidas, otros ingresos y otros gastos) le pregunta cuántos documentos tiene y cuál es el último: una llamada corta. Los
+//      bienes de inversión ERP10 los da de una vez.
+//   2. Solo lee entero, y compara con Sumied, el libro que ha cambiado; y una vez al día, los cinco.
 //   3. Lo que Sumied no conoce se apunta. Lo que ya se vio hace más de ocho minutos se prueba a meter, de uno en uno: lo decide la base
 //      (conta_erp10_traida_libros_meter), que aparta lo presentado y lo que se parezca a algo que ya está.
 // Lo conocido se pregunta DESPUÉS de leer ERP10: así lo que Sumied acaba de mandar no parece ajeno. La forma de cada documento, la misma del botón
@@ -84,7 +85,7 @@ export async function traerLibros(o: {
 }): Promise<PasadaLibros> {
   const { erp, rpc, reserva } = o
   const r: PasadaLibros = { leidos: 0, faltan: 0, entrados: 0, entrarian: 0, retenidos: 0, esperan: 0 }
-  const leidos: string[] = [], abiertas: string[] = [], firmas: Record<string, string> = {}
+  const leidos: string[] = [], abiertas: string[] = [], firmas: Record<string, string> = {}, sinLeer: Record<string, number> = {}
   let quedan = DOCS_POR_PASADA, entera = reserva.entera, mapa: { numero: number; actividad_id: string | null }[] | null = null
   let fallo: unknown = null
 
@@ -97,26 +98,32 @@ export async function traerLibros(o: {
         const firma = await firmaDe(erp, tipo, ejercicio)
         if (!reserva.entera && reserva.firmas[libro] === firma) continue
         const { docs, sinClave } = await leerLibro(erp, tipo, ejercicio)
-        if (sinClave) console.warn(`traer-libros · ${sinClave} documentos sin clave en ${tipo}`)
+        sinLeer[libro] = sinClave
         // La firma se preguntó antes de leer: si entró algo en medio, la próxima será distinta y se vuelve a leer.
         firmas[libro] = firma
         await mirar(libro, docs)
       } catch (e) { fallo ??= e; entera = false }
     }
   }
-  if (reserva.entera && o.hayTiempo('libro')) {
+  if (o.hayTiempo('libro')) {
     try {
       const b = await erp.get<unknown>(RUTA_TRAER_BIENES(o.codigo))
       if (b.status !== 200) throw new NoSePudo(`ERP10 contesta ${b.status} al preguntarle por los bienes de inversión.`)
-      await mirar('bien|0', bienesParaLaBase(filasDeBienes(b.json)).bienes.map((x) => ({
-        clave: `bien|0|0|${x.codigo}`, fecha: x.fecha_funcionamiento, factura: x.factura_compra ?? '', tercero: x.descripcion, importe: x.precio, corto: x as unknown as Fila,
-      })))
+      const filas = filasDeBienes(b.json), firma = `${filas.length}/${Math.max(0, ...filas.map((f) => Number(f.Codigo) || 0))}`
+      if (reserva.entera || reserva.firmas['bien|0'] !== firma) {
+        const bienes = bienesParaLaBase(filas).bienes
+        firmas['bien|0'] = firma
+        sinLeer['bien|0'] = filas.length - bienes.length
+        await mirar('bien|0', bienes.map((x) => ({
+          clave: `bien|0|0|${x.codigo}`, fecha: x.fecha_funcionamiento, factura: x.factura_compra ?? '', tercero: x.descripcion, importe: x.precio, corto: x as unknown as Fila,
+        })))
+      }
     } catch (e) { fallo ??= e; entera = false }
   } else entera = false
 
   // Lo leído queda apuntado aunque otro libro haya fallado: la función apunta el fallo aparte.
   await rpc('conta_erp10_traida_libros_acabar', {
-    p_company: reserva.company_id, p_error: fallo ? mensajeDe(fallo) : null, p_leidos: leidos, p_abiertas: abiertas, p_firmas: firmas, p_entera: entera,
+    p_company: reserva.company_id, p_error: fallo ? mensajeDe(fallo) : null, p_leidos: leidos, p_abiertas: abiertas, p_firmas: firmas, p_entera: entera, p_sin_leer: sinLeer,
   })
   if (fallo) throw new YaApuntado(mensajeDe(fallo), fallo)
   return r

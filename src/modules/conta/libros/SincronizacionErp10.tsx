@@ -43,7 +43,7 @@ export function SincronizacionErp10({ accountId, companyId }: { accountId: strin
         <span className="cxe-nuevo-texto">
           <strong>Sincronización con ERP10.</strong>{' '}
           Sumied → ERP10: las emitidas {d.libroSola ? <strong>salen solas</strong> : 'salen con el botón'}; las recibidas, los otros y los bienes, con su botón.{' '}
-          ERP10 → Sumied: {fraseDeEntrada(entrada.datos?.modo ?? 'apagado')}{' '}
+          ERP10 → Sumied: {entrada.datos ? fraseDeEntrada(entrada.datos) : entrada.error ? 'no se ha podido leer cómo está.' : '…'}{' '}
           {d.vinculados} documento{d.vinculados === 1 ? '' : 's'} unido{d.vinculados === 1 ? '' : 's'} con ERP10{d.sinNumero ? `, ${d.sinNumero} sin su número aún` : ''}.
           {d.paradas > 0 && <> <strong>{d.paradas} parada{d.paradas === 1 ? '' : 's'} en la cola</strong> (se reintentó 3 veces): mira cuáles en «Facturas» y vuelve a mandarlas con el botón.</>}
           {!puede && ' Para encenderla, primero enciende la salida a ERP10 y pon el código de empresa en Ajustes.'}

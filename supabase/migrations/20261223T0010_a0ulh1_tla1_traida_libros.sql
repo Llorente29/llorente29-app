@@ -11,7 +11,8 @@
 -- Contra los duplicados y contra tocar lo presentado:
 --   · un documento nuevo tiene que verse dos veces, con ocho minutos de por medio, y entra de uno en uno por el mismo camino que el botón
 --     (conta_estimacion_traer_erp10 y sus hermanas), que ya reconoce por su clave de ERP10, por su número o por su vínculo lo que Sumied tiene;
---   · antes se busca lo que ese camino no ve (_conta_traida_libros_parecido): el mismo número con otro importe, o el que en ERP10 ha cambiado de número;
+--   · después se mira dónde ha caído, y si no está bien se deshace: casado con uno de otra fecha, de un trimestre cerrado o que ya es otro de ERP10
+--     (_conta_traida_libros_mal_casado), o dado por nuevo cuando Sumied tiene uno que se le parece (_conta_traida_libros_parecido);
 --   · nada entra en un trimestre presentado, o con el plazo pasado (_conta_traida_libros_presentado). 2025 y lo anterior ni se mira.
 -- Lo que no puede entrar solo queda apartado, con su porqué y su importe: en Ajustes › Salida a ERP10 y en un correo. El botón sigue igual.
 -- Lo que ya está en Sumied no se cambia ni se borra.
@@ -43,6 +44,8 @@ create table if not exists public.conta_erp10_traida_libros (
   entera_en timestamptz,
   -- «emitida|2026» → «58/633»: cuántos documentos y el número del último, cuando se leyó y no quedó nada esperando.
   firmas jsonb not null default '{}'::jsonb,
+  -- «recibida|2026» → 2: documentos que ERP10 tiene y no se pueden leer (sin número, sin fecha o sin precio).
+  sin_leer jsonb not null default '{}'::jsonb,
   -- Seguidas sin poder: cada una dobla la espera. Se suma al reservar y se borra al acabar bien (una función cortada también cuenta).
   fallos integer not null default 0,
   error text
@@ -61,7 +64,7 @@ create table if not exists public.conta_erp10_traida_libros_doc (
   factura text,
   tercero text,
   importe numeric(14, 2) not null default 0,
-  estado text not null default 'espera' check (estado in ('espera', 'retenido', 'entrado', 'resuelto')),
+  estado text not null default 'espera' check (estado in ('espera', 'retenido', 'entrado', 'resuelto', 'descartado')),
   motivo text,
   primero_en timestamptz not null default now(),
   visto_en timestamptz not null default now(),
@@ -71,6 +74,8 @@ create table if not exists public.conta_erp10_traida_libros_doc (
   mirado_en timestamptz,
   avisado_en timestamptz,
   entrado_en timestamptz,
+  -- «No hace falta»: alguien lo ha mirado.
+  descartado_por_nombre text,
   primary key (company_id, clave)
 );
 create index if not exists conta_erp10_traida_libros_doc_cuenta on public.conta_erp10_traida_libros_doc (account_id);
@@ -122,6 +127,16 @@ as $$
    where q.vence is null or q.vence <= now()
 $$;
 
+-- El primer ejercicio que se mira: el de hoy o, hasta el 30/01, el anterior; nunca antes de 2026. Lo mismo que ejerciciosQueSeMiran (erp10TraerLibros.ts).
+create or replace function public._conta_traida_libros_desde()
+returns integer
+language sql
+stable
+set search_path = public
+as $$
+  select greatest(2026, extract(year from h)::int - case when to_char(h, 'MM-DD') <= '01-30' then 1 else 0 end) from (select (now() at time zone 'Europe/Madrid')::date as h) x
+$$;
+
 -- ¿Sumied ya tiene ese documento de ERP10? Por su clave: traído, o salido de aquí.
 create or replace function public._conta_traida_libros_esta(p_company uuid, p_clave text)
 returns boolean
@@ -130,7 +145,9 @@ stable security definer
 set search_path = public
 as $$
   select case when split_part(p_clave, '|', 1) = 'bien'
-    then exists (select 1 from public.conta_estimacion_bien b where b.company_id = p_company and b.origen = 'erp10' and b.codigo = split_part(p_clave, '|', 4)::int)
+    then exists (select 1 from public.conta_estimacion_bien b where b.company_id = p_company and b.codigo = split_part(p_clave, '|', 4)::int
+                   -- El que salió de Sumied no tiene vínculo: vale si ya se comprobó que es el mismo (conta_erp10_traida_libros_meter).
+                   and (b.origen = 'erp10' or exists (select 1 from public.conta_erp10_traida_libros_doc d where d.company_id = p_company and d.clave = p_clave and d.estado = 'resuelto' and d.importe = b.precio and d.fecha = b.fecha_funcionamiento)))
     else exists (select 1 from public.conta_estimacion_erp10 k where k.company_id = p_company and k.tipo = split_part(p_clave, '|', 1)
                     and k.ejercicio = split_part(p_clave, '|', 2)::int and k.actividad = split_part(p_clave, '|', 3)::int and k.numero = split_part(p_clave, '|', 4)::int)
       or exists (select 1 from public.conta_erp10_vinculo v where v.company_id = p_company and v.modo = 'estimacion' and v.estado = 'vinculado' and v.clase = split_part(p_clave, '|', 1)
@@ -165,9 +182,44 @@ begin
   return null;
 end $$;
 
--- ── 4 · ¿Se parece a algo que el camino del botón no reconocería? ────────────────────────────────────────────────────────
--- p_doc, en la forma corta del botón (euros). p_vistos: las claves que ERP10 tiene ahora en ese libro. Null: a nada.
-create or replace function public._conta_traida_libros_parecido(p_company uuid, p_clave text, p_doc jsonb, p_vistos text[])
+-- ── 4 · Lo que el camino del botón no reconocería, o reconocería mal ────────────────────────────────────────────────────
+-- Las claves de ERP10 que ya tiene un documento de Sumied: traída, o unida al salir de aquí.
+create or replace function public._conta_traida_libros_claves(p_company uuid, p_doc_id uuid)
+returns table (clave text, ejercicio integer, numero integer)
+language sql
+stable security definer
+set search_path = public
+as $$
+  select format('%s|%s|%s|%s', k.tipo, k.ejercicio, k.actividad, k.numero), k.ejercicio, k.numero from public.conta_estimacion_erp10 k where k.company_id = p_company and k.documento_id = p_doc_id
+  union
+  select format('%s|%s|%s|%s', v.clase, v.ejercicio, v.actividad, v.numero), v.ejercicio, v.numero from public.conta_erp10_vinculo v
+   where v.company_id = p_company and v.doc_id = p_doc_id and v.modo = 'estimacion' and v.estado = 'vinculado'
+$$;
+
+-- El botón ha CASADO el documento de ERP10 con uno que ya estaba: ¿es de verdad el mismo? El botón no mira la fecha ni si ese ya es otro de ERP10.
+create or replace function public._conta_traida_libros_mal_casado(p_company uuid, p_clave text, p_fecha date, p_doc_id uuid)
+returns text
+language plpgsql
+stable security definer
+set search_path = public
+as $$
+declare v_fecha date; v_n int; v_motivo text;
+begin
+  select c.numero into v_n from public._conta_traida_libros_claves(p_company, p_doc_id) c where c.clave <> p_clave limit 1;
+  if found then return format('Es igual que la n.º %s de ERP10, que Sumied ya tiene: o allí está dos veces, o le han cambiado el número.', v_n); end if;
+  v_fecha := coalesce((select i.invoice_date from public.supplier_invoice i where i.id = p_doc_id), (select ci.issue_date from public.customer_invoice ci where ci.id = p_doc_id),
+                      (select x.fecha from public.conta_estimacion_emitida x where x.id = p_doc_id), (select m.fecha from public.conta_otro_movimiento m where m.id = p_doc_id));
+  if v_fecha is null then return 'Sumied tiene una con el mismo número y el mismo total, sin fecha: hay que mirar si es la misma.'; end if;
+  if extract(year from v_fecha) <> extract(year from p_fecha) or abs(v_fecha - p_fecha) > 31 then
+    return format('Sumied tiene una con el mismo número y el mismo total, pero del %s: hay que mirar si es la misma.', to_char(v_fecha, 'DD/MM/YYYY'));
+  end if;
+  v_motivo := public._conta_traida_libros_presentado(p_company, v_fecha);
+  return case when v_motivo is not null then format('En Sumied tiene fecha del %s. %s', to_char(v_fecha, 'DD/MM/YYYY'), v_motivo) end;
+end $$;
+
+-- El botón lo ha dado por NUEVO (p_doc_id, el que acaba de crear): ¿no estaría ya? p_doc, en la forma corta del botón (euros). p_vistos: las claves que ERP10 tiene
+-- ahora en ese libro; el que ya es otro documento vivo de ERP10 no cuenta (dos iguales allí son dos). Null: no se parece a nada. Un bien se mira antes de meterlo.
+create or replace function public._conta_traida_libros_parecido(p_company uuid, p_clave text, p_doc jsonb, p_vistos text[], p_doc_id uuid default null)
 returns text
 language plpgsql
 stable security definer
@@ -178,74 +230,61 @@ declare
   v_fecha date := nullif(p_doc->>'fecha', '')::date;
   v_num text := public.conta_clave_numero(p_doc->>'factura'); v_nif text := public._conta_nif_clave(p_doc->>'nif');
   v_total bigint := round(coalesce(nullif(p_doc->>'total', ''), nullif(p_doc->>'importe', ''), '0')::numeric * 100);
+  v_vistos text[] := coalesce(p_vistos, '{}');
   v_r record;
   c_renumerado constant text := 'Es igual que la n.º %s de ERP10, que Sumied ya tiene y ERP10 ya no da: parece que allí le han cambiado el número.';
 begin
   if v_tipo = 'emitida' then
-    -- La factura de Sumied con ese número. El botón casa la que coincide en número y total; cualquier otra cosa la mira una persona.
     if v_num is not null then
-      select ci.number_text, ci.total, ci.status, ci.issue_date,
-             (ci.status = 'emitida' and public.conta_clave_numero(ci.number_text) = v_num and round(ci.total * 100) = v_total) as casa into v_r
+      select ci.number_text, ci.total, ci.issue_date into v_r
         from public.customer_invoice ci
        where ci.company_id = p_company and ci.status <> 'borrador' and extract(year from ci.issue_date)::int in (v_ej, extract(year from v_fecha)::int)
          and v_num in (public.conta_clave_numero(ci.number_text), public.conta_clave_numero(ci.series_code || ci.number::text), public.conta_clave_numero(ci.fiscal_year::text || ci.series_code || ci.number::text))
-       order by casa desc limit 1;
-      if found then
-        if v_r.casa then return null; end if;
-        return format('Sumied ya tiene la factura emitida %s, del %s, de %s €.', v_r.number_text, to_char(v_r.issue_date, 'DD/MM/YYYY'), v_r.total);
-      end if;
-      -- El mismo número y total, de otro año: el botón la tomaría por esa.
-      if exists (select 1 from public.customer_invoice ci where ci.company_id = p_company and ci.status = 'emitida' and public.conta_clave_numero(ci.number_text) = v_num and round(ci.total * 100) = v_total) then
-        return 'Sumied tiene una factura emitida con ese número y ese total, de otro año.';
-      end if;
+         and not exists (select 1 from public._conta_traida_libros_claves(p_company, ci.id) c where c.clave = any (v_vistos))
+       limit 1;
+      if found then return format('Sumied ya tiene la factura emitida %s, del %s, de %s €.', v_r.number_text, to_char(v_r.issue_date, 'DD/MM/YYYY'), v_r.total); end if;
     end if;
     select x.numero into v_r from public.conta_estimacion_emitida x
-     where x.company_id = p_company and x.ejercicio = v_ej and round(x.total * 100) = v_total and public.conta_clave_numero(x.factura) is not distinct from v_num
+     where x.company_id = p_company and x.id is distinct from p_doc_id and x.ejercicio = v_ej and round(x.total * 100) = v_total and public.conta_clave_numero(x.factura) is not distinct from v_num
        and (v_num is not null or (x.fecha = v_fecha and public._conta_nif_clave(x.cliente_nif) is not distinct from v_nif))
-       and format('emitida|%s|%s|%s', x.ejercicio, x.actividad_erp10, x.numero) <> p_clave
-       and not (format('emitida|%s|%s|%s', x.ejercicio, x.actividad_erp10, x.numero) = any (coalesce(p_vistos, '{}'))) limit 1;
+       and not (format('emitida|%s|%s|%s', x.ejercicio, x.actividad_erp10, x.numero) = any (v_vistos)) limit 1;
     if found then return format(c_renumerado, v_r.numero); end if;
 
   elsif v_tipo = 'recibida' then
-    -- La que Sumied tiene de otra clave de ERP10 que ya no está.
-    select k.numero into v_r
-      from public.conta_estimacion_erp10 k join public.supplier_invoice i on i.id = k.documento_id
-     where k.company_id = p_company and k.tipo = 'recibida' and k.ejercicio = v_ej and i.status not in ('anulada', 'descartada')
-       and round(i.grand_total * 100) = abs(v_total) and public.conta_clave_numero(i.invoice_number) is not distinct from v_num
-       and public._conta_nif_clave(i.issuer_tax_id) is not distinct from v_nif and (v_num is not null or i.invoice_date = v_fecha)
-       and not (format('recibida|%s|%s|%s', k.ejercicio, k.actividad, k.numero) = any (coalesce(p_vistos, '{}'))) limit 1;
-    if found then return format(c_renumerado, v_r.numero); end if;
-    -- Una de Sumied que no vino de ERP10: del mismo proveedor y con el mismo número, por otro importe; o por el mismo importe, esos días, con otro número.
-    if v_nif is not null then
-      select i.invoice_number, i.invoice_date, i.grand_total into v_r
+    select q.* into v_r from (
+      select i.invoice_number, i.invoice_date, i.grand_total, otra.numero as otra, coalesce(i.invoice_date, i.created_at::date) as dia, abs(coalesce(i.invoice_date, i.created_at::date) - v_fecha) as dias,
+             -- ERP10 guarda las 20 últimas letras del número.
+             coalesce(n.num = v_num or (length(v_num) >= 12 and right(n.num, length(v_num)) = v_num), false) as mismo_num,
+             round(abs(i.grand_total) * 100) = abs(v_total) as mismo_total,
+             v_nif is not null and n.nifs <> '{}' as con_nif
         from public.supplier_invoice i left join public.supplier s on s.id = i.supplier_id and s.account_id = i.account_id
-       where i.company_id = p_company and i.status not in ('anulada', 'descartada') and i.discarded_at is null
-         and v_nif in (public._conta_nif_clave(s.tax_id), public._conta_nif_clave(i.issuer_tax_id), public._conta_nif_clave(i.reading->'factura'->'proveedor'->>'nif'))
-         and not exists (select 1 from public.conta_estimacion_erp10 k where k.documento_id = i.id)
-         and not exists (select 1 from public.conta_erp10_vinculo v where v.doc_id = i.id and v.estado = 'vinculado')
-         and ((v_num is not null and public.conta_clave_numero(i.invoice_number) = v_num and round(i.grand_total * 100) not in (v_total, abs(v_total)) and abs(coalesce(i.invoice_date, i.created_at::date) - v_fecha) < 200)
-              or (public.conta_clave_numero(i.invoice_number) is distinct from v_num and round(i.grand_total * 100) = abs(v_total) and abs(coalesce(i.invoice_date, i.created_at::date) - v_fecha) <= 5))
-       limit 1;
-      if found then
-        return format('Se parece a la factura recibida %s, del %s, de %s €, que Sumied ya tiene.', coalesce(v_r.invoice_number, 'sin número'), coalesce(to_char(v_r.invoice_date, 'DD/MM/YYYY'), 'día sin poner'), v_r.grand_total);
-      end if;
+       cross join lateral (select public.conta_clave_numero(i.invoice_number) as num,
+                                  array_remove(array[public._conta_nif_clave(s.tax_id), public._conta_nif_clave(i.issuer_tax_id), public._conta_nif_clave(i.reading->'factura'->'proveedor'->>'nif')], null) as nifs) n
+        left join lateral (select c.numero from public._conta_traida_libros_claves(p_company, i.id) c limit 1) otra on true
+       where i.company_id = p_company and i.id is distinct from p_doc_id and i.status not in ('anulada', 'descartada') and i.discarded_at is null
+         and (v_nif is null or n.nifs = '{}' or v_nif = any (n.nifs))
+         -- La que ya es otra de ERP10, y allí sigue (o es de otro ejercicio, que no está en lo leído), es otra.
+         and not exists (select 1 from public._conta_traida_libros_claves(p_company, i.id) c where c.clave = any (v_vistos) or c.ejercicio <> v_ej)) q
+     where (q.mismo_num and ((q.con_nif and (extract(year from q.dia) = extract(year from v_fecha) or q.dias <= 31)) or (coalesce(q.mismo_total, true) and q.dias < 200) or q.dias <= 5))
+        or (coalesce(q.mismo_total, q.invoice_number is null or v_num is null) and (q.dias = 0 or (q.con_nif and q.dias <= 5)))
+     order by q.mismo_num desc, q.mismo_total desc nulls last, q.dias limit 1;
+    if found then
+      if v_r.otra is not null and v_r.mismo_total then return format(c_renumerado, v_r.otra); end if;
+      return format('Se parece a la factura recibida %s, del %s, %s, que Sumied ya tiene.', coalesce(v_r.invoice_number, 'sin número'), coalesce(to_char(v_r.invoice_date, 'DD/MM/YYYY'), 'día sin poner'), coalesce('de ' || v_r.grand_total || ' €', 'sin total'));
     end if;
 
   elsif v_tipo in ('otro_ingreso', 'otro_gasto') then
-    select k.numero into v_r
-      from public.conta_estimacion_erp10 k join public.conta_otro_movimiento m on m.id = k.documento_id
-     where k.company_id = p_company and k.tipo = v_tipo and k.ejercicio = v_ej and m.fecha = v_fecha
+    select m.numero, otra.numero as otra, exists (select 1 from public.conta_otro_movimiento_linea l where l.movimiento_id = m.id and l.grupo = p_doc->>'grupo') as mismo_grupo into v_r
+      from public.conta_otro_movimiento m
+      left join lateral (select c.numero from public._conta_traida_libros_claves(p_company, m.id) c limit 1) otra on true
+     where m.company_id = p_company and m.id is distinct from p_doc_id and m.tipo = (case v_tipo when 'otro_gasto' then 'gasto' else 'ingreso' end) and m.fecha = v_fecha and v_total <> 0
        and round((select coalesce(sum(l.importe), 0) from public.conta_otro_movimiento_linea l where l.movimiento_id = m.id) * 100) = v_total
-       and exists (select 1 from public.conta_otro_movimiento_linea l where l.movimiento_id = m.id and l.grupo = p_doc->>'grupo')
-       and not (format('%s|%s|%s|%s', v_tipo, k.ejercicio, k.actividad, k.numero) = any (coalesce(p_vistos, '{}'))) limit 1;
-    if found then return format(c_renumerado, v_r.numero); end if;
-    -- Apuntado aquí a mano, el mismo día y por lo mismo, en otro grupo (en el mismo grupo, el botón ya lo casa).
-    select m.numero into v_r from public.conta_otro_movimiento m
-     where m.company_id = p_company and m.tipo = case v_tipo when 'otro_gasto' then 'gasto' else 'ingreso' end and m.fecha = v_fecha and v_total <> 0
-       and not exists (select 1 from public.conta_estimacion_erp10 k where k.documento_id = m.id)
-       and round((select coalesce(sum(l.importe), 0) from public.conta_otro_movimiento_linea l where l.movimiento_id = m.id) * 100) = v_total
-       and not exists (select 1 from public.conta_otro_movimiento_linea l where l.movimiento_id = m.id and l.grupo = p_doc->>'grupo') limit 1;
-    if found then return format('Se parece al n.º %s que se apuntó a mano en Sumied, el mismo día y por el mismo importe, en otro grupo.', v_r.numero); end if;
+       and not exists (select 1 from public._conta_traida_libros_claves(p_company, m.id) c where c.clave = any (v_vistos))
+     order by 3 desc limit 1;
+    if found then
+      if v_r.otra is null then return format('Se parece al n.º %s que se apuntó a mano en Sumied, el mismo día y por el mismo importe.', v_r.numero); end if;
+      if v_r.mismo_grupo then return format(c_renumerado, v_r.otra); end if;
+    end if;
 
   else
     select b.codigo, b.descripcion into v_r from public.conta_estimacion_bien b
@@ -254,7 +293,7 @@ begin
     if found then return format('Se parece al bien %s que se apuntó en Sumied: «%s».', v_r.codigo, left(v_r.descripcion, 80)); end if;
     select b.codigo into v_r from public.conta_estimacion_bien b
      where b.company_id = p_company and b.origen = 'erp10' and b.precio = (p_doc->>'precio')::numeric and b.fecha_funcionamiento = nullif(p_doc->>'fecha_funcionamiento', '')::date
-       and b.descripcion = p_doc->>'descripcion' and not (format('bien|0|0|%s', b.codigo) = any (coalesce(p_vistos, '{}'))) limit 1;
+       and b.descripcion = p_doc->>'descripcion' and not (format('bien|0|0|%s', b.codigo) = any (v_vistos)) limit 1;
     if found then return format(c_renumerado, v_r.codigo); end if;
   end if;
   return null;
@@ -278,7 +317,7 @@ begin
   return jsonb_build_object('company_id', v_c, 'account_id', v_cuenta, 'modo', v_modo, 'firmas', v.firmas,
     -- Entera: una vez al día; con algo apartado, cada seis horas, por si alguien lo ha arreglado.
     'entera', v.entera_en is null or v.entera_en < now() - interval '24 hours'
-              or (v.entera_en < now() - interval '6 hours' and exists (select 1 from public.conta_erp10_traida_libros_doc d where d.company_id = v_c and d.estado = 'retenido')));
+              or (v.entera_en < now() - interval '6 hours' and exists (select 1 from public.conta_erp10_traida_libros_doc d where d.company_id = v_c and d.estado = 'retenido' and (d.tipo = 'bien' or split_part(d.clave, '|', 2)::int >= public._conta_traida_libros_desde()))));
 end $$;
 
 -- De unas claves de ERP10, las que Sumied no conoce.
@@ -314,7 +353,8 @@ begin
     mirado_en = case when d.estado in ('entrado', 'resuelto') then null else d.mirado_en end,
     motivo = case when d.estado in ('entrado', 'resuelto') then null else d.motivo end,
     retenido_en = case when d.estado in ('entrado', 'resuelto') then null else d.retenido_en end,
-    estado = case when d.estado in ('entrado', 'resuelto') then 'espera' else d.estado end;
+    estado = case when d.estado in ('entrado', 'resuelto') then 'espera' else d.estado end
+  where d.estado <> 'descartado';
   return coalesce((select jsonb_agg(q.clave) from (
       select d.clave from public.conta_erp10_traida_libros_doc d
        where d.company_id = p_company and d.primero_en < now() - interval '8 minutes' and d.clave in (select x->>'clave' from jsonb_array_elements(p_docs) x)
@@ -333,7 +373,7 @@ set search_path = public
 as $$
 declare
   v_doc public.conta_erp10_traida_libros_doc; v_modo text; v_tipo text := split_part(p_clave, '|', 1); v_estado text; v_motivo text; v_r jsonb := '{}'::jsonb; v_x jsonb;
-  v_ensayo boolean; v_lista jsonb := jsonb_build_array(p_doc); c_quien constant text := 'Sumied (traída sola de ERP10)';
+  v_k record; v_con text; v_ensayo boolean; v_lista jsonb := jsonb_build_array(p_doc); c_quien constant text := 'Sumied (traída sola de ERP10)';
 begin
   if auth.role() is distinct from 'service_role' then raise exception 'Solo la función de la traída sola mete lo de ERP10.' using errcode = '42501'; end if;
   perform pg_advisory_xact_lock(hashtextextended('conta_traer:' || p_company::text, 0));
@@ -348,41 +388,56 @@ begin
     raise exception 'Lo leído de ERP10 no es el documento %.', p_clave using errcode = '22023';
   end if;
 
-  if public._conta_traida_libros_esta(p_company, p_clave) then
+  if public._conta_traida_libros_esta(p_company, p_clave)
+     -- El bien que salió de Sumied con ese código, igual: es el mismo.
+     or (v_tipo = 'bien' and exists (select 1 from public.conta_estimacion_bien b where b.company_id = p_company and b.codigo = (p_doc->>'codigo')::int and b.precio = v_doc.importe and b.fecha_funcionamiento = v_doc.fecha)) then
     v_estado := 'resuelto';
   else
     -- Un bien no se deduce ni se amortiza hasta su puesta en marcha: es su fecha. Sin fecha no se sabe de qué trimestre es.
     v_motivo := case when v_doc.fecha is null then 'En ERP10 no tiene fecha.'
-                     else coalesce(public._conta_traida_libros_presentado(p_company, v_doc.fecha), public._conta_traida_libros_parecido(p_company, p_clave, p_doc, p_vistos)) end;
-    if v_motivo is null and v_doc.fecha > (now() at time zone 'Europe/Madrid')::date + 366 then v_motivo := format('Tiene fecha del %s.', to_char(v_doc.fecha, 'DD/MM/YYYY')); end if;
+                     when v_doc.entrado_en is not null then format('Entró solo el %s y ya no está en Sumied: alguien lo ha quitado.', to_char(v_doc.entrado_en at time zone 'Europe/Madrid', 'DD/MM/YYYY'))
+                     when v_doc.fecha > (now() at time zone 'Europe/Madrid')::date + 366 then format('Tiene fecha del %s.', to_char(v_doc.fecha, 'DD/MM/YYYY'))
+                     else coalesce(public._conta_traida_libros_presentado(p_company, v_doc.fecha), case when v_tipo = 'bien' then public._conta_traida_libros_parecido(p_company, p_clave, p_doc, p_vistos) end) end;
+    v_estado := 'retenido';
     if v_motivo is null then
       -- El pase de los libros (ALT7b): solo para el servicio, solo esta empresa y solo en esta transacción.
       perform set_config('sumied.alta_bloque_empresa', p_company::text, true);
+      -- Se mete de verdad y se mira dónde ha caído. En «mirar» (TLA01), o si no está bien (TLA02), se deshace entero.
       begin
         if v_tipo in ('recibida', 'otro_gasto') then
-          v_r := public.conta_estimacion_traer_erp10(p_company, case v_tipo when 'recibida' then v_lista else '[]'::jsonb end, case v_tipo when 'otro_gasto' then v_lista else '[]'::jsonb end, p_actividades, v_ensayo, c_quien);
-          v_x := case v_tipo when 'recibida' then v_r->'recibidas' else v_r->'otros' end;
+          v_r := public.conta_estimacion_traer_erp10(p_company, case v_tipo when 'recibida' then v_lista else '[]'::jsonb end, case v_tipo when 'otro_gasto' then v_lista else '[]'::jsonb end, p_actividades, false, c_quien);
         elsif v_tipo in ('emitida', 'otro_ingreso') then
-          v_r := public.conta_estimacion_traer_erp10_ingresos(p_company, case v_tipo when 'emitida' then v_lista else '[]'::jsonb end, case v_tipo when 'otro_ingreso' then v_lista else '[]'::jsonb end, p_actividades, v_ensayo, c_quien);
-          v_x := case v_tipo when 'emitida' then v_r->'emitidas' else v_r->'otros' end;
-        elsif v_ensayo then
-          v_x := '{"nuevas": 1}'::jsonb;
+          v_r := public.conta_estimacion_traer_erp10_ingresos(p_company, case v_tipo when 'emitida' then v_lista else '[]'::jsonb end, case v_tipo when 'otro_ingreso' then v_lista else '[]'::jsonb end, p_actividades, false, c_quien);
         else
           v_r := public.conta_importar_empresa_erp10_bienes(p_company, v_lista, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb);
           update public.conta_estimacion_bien set creado_por_nombre = coalesce(creado_por_nombre, c_quien), cambiado_por_nombre = coalesce(cambiado_por_nombre, c_quien)
            where company_id = p_company and origen = 'erp10' and codigo = (p_doc->>'codigo')::int;
-          v_x := jsonb_build_object('nuevas', v_r->'bienes', 'ya', v_r->'bienes_ya');
         end if;
-        v_estado := case when coalesce((v_x->>'nuevas')::int, 0) + coalesce((v_x->>'nuevos')::int, 0) + coalesce((v_x->>'casadas')::int, 0) + coalesce((v_x->>'casados')::int, 0) > 0
-                           then case when v_ensayo then 'espera' else 'entrado' end
-                         when coalesce((v_x->>'ya')::int, 0) > 0 then 'resuelto' else 'retenido' end;
-        if v_estado = 'retenido' then v_motivo := coalesce(left(v_r->'avisos'->>-1, 300), 'No se ha podido meter.'); end if;
-      exception when sqlstate '23514' or sqlstate 'P0001' or sqlstate '23505' or sqlstate '23502' or sqlstate '22023' or sqlstate '22P02' or sqlstate '22003' then
-        v_estado := 'retenido'; v_motivo := left(sqlerrm, 300);
+        if not public._conta_traida_libros_esta(p_company, p_clave) then
+          raise exception '%', coalesce(left(v_r->'avisos'->>-1, 300), 'No se ha podido meter.') using errcode = 'TLA02';
+        end if;
+        if v_tipo <> 'bien' then
+          select k.documento_id, k.como into v_k from public.conta_estimacion_erp10 k
+           where k.company_id = p_company and k.tipo = v_tipo and k.ejercicio = (p_doc->>'ejercicio')::int and k.actividad = (p_doc->>'actividad')::int and k.numero = (p_doc->>'numero')::int;
+          v_motivo := case when v_k.como = 'nueva' then public._conta_traida_libros_parecido(p_company, p_clave, p_doc, p_vistos, v_k.documento_id)
+                           else public._conta_traida_libros_mal_casado(p_company, p_clave, v_doc.fecha, v_k.documento_id) end;
+          if v_motivo is not null then raise exception '%', v_motivo using errcode = 'TLA02'; end if;
+        end if;
+        if v_ensayo then raise exception 'Solo se mira.' using errcode = 'TLA01'; end if;
+        v_estado := 'entrado';
+      exception
+        when sqlstate 'TLA01' then v_estado := 'espera';
+        when sqlstate 'TLA02' then v_motivo := left(sqlerrm, 300);
+        -- De un momento: se vuelve a intentar.
+        when deadlock_detected or serialization_failure or lock_not_available or insufficient_resources then raise;
+        when others then
+          -- Lo que la base dice con sus palabras, tal cual; un error de Postgres, sin su texto (en inglés, y puede llevar datos).
+          get stacked diagnostics v_con = constraint_name;
+          v_motivo := case when v_con = 'ux_supplier_account_nif_clave' then 'Su proveedor está archivado en Sumied: hay que recuperarlo para que entre.'
+                           when coalesce(v_con, '') = '' and sqlstate in ('23514', 'P0001', '23505', '22023') then left(sqlerrm, 300)
+                           else format('La base no lo admite (%s).', coalesce(nullif(v_con, ''), sqlstate)) end;
       end;
       perform set_config('sumied.alta_bloque_empresa', '', true);
-    else
-      v_estado := 'retenido';
     end if;
   end if;
   update public.conta_erp10_traida_libros_doc set estado = v_estado, motivo = v_motivo, mirado_en = now(),
@@ -393,7 +448,7 @@ begin
 end $$;
 
 -- Acaba la pasada. p_leidos: los libros leídos enteros («emitida|2026», «bien|0»). p_abiertas: lo que en ellos falta en Sumied. p_firmas: la de cada uno.
-create or replace function public.conta_erp10_traida_libros_acabar(p_company uuid, p_error text default null, p_leidos text[] default '{}', p_abiertas text[] default '{}', p_firmas jsonb default '{}'::jsonb, p_entera boolean default false)
+create or replace function public.conta_erp10_traida_libros_acabar(p_company uuid, p_error text default null, p_leidos text[] default '{}', p_abiertas text[] default '{}', p_firmas jsonb default '{}'::jsonb, p_entera boolean default false, p_sin_leer jsonb default '{}'::jsonb)
 returns void
 language plpgsql
 security definer
@@ -407,6 +462,9 @@ begin
    where d.company_id = p_company and d.estado in ('espera', 'retenido')
      and (public._conta_traida_libros_esta(p_company, d.clave)
           or ((split_part(d.clave, '|', 1) || '|' || split_part(d.clave, '|', 2)) = any (coalesce(p_leidos, '{}')) and not (d.clave = any (coalesce(p_abiertas, '{}')))));
+  -- Lo que esperaba de un ejercicio que ya no se mira (pasado el 30/01): se dice, no se queda esperando.
+  update public.conta_erp10_traida_libros_doc d set estado = 'retenido', retenido_en = now(), motivo = format('Es de %s, que ya tiene el plazo pasado.', split_part(d.clave, '|', 2))
+   where d.company_id = p_company and d.estado = 'espera' and d.tipo <> 'bien' and split_part(d.clave, '|', 2)::int < public._conta_traida_libros_desde();
   -- Un libro con algo esperando no guarda su firma: se vuelve a leer en la pasada siguiente.
   foreach v_l in array coalesce(p_leidos, '{}') loop
     if exists (select 1 from public.conta_erp10_traida_libros_doc d where d.company_id = p_company and d.estado = 'espera' and (v_modo = 'encendido' or d.probado_en is null)
@@ -418,7 +476,7 @@ begin
          ultima_bien_en = case when p_error is null then now() else t.ultima_bien_en end,
          fallos = case when p_error is null then 0 else t.fallos end,
          entera_en = case when p_error is null and p_entera then now() else t.entera_en end,
-         firmas = jsonb_strip_nulls(t.firmas || v_firmas)
+         firmas = jsonb_strip_nulls(t.firmas || v_firmas), sin_leer = t.sin_leer || coalesce(p_sin_leer, '{}'::jsonb)
    where t.company_id = p_company;
 end $$;
 
@@ -426,8 +484,8 @@ do $$
 declare f text;
 begin
   foreach f in array array['_conta_traida_libros_vivas()', '_conta_traida_libros_toca()', '_conta_traida_libros_esta(uuid, text)', '_conta_traida_libros_presentado(uuid, date, date)',
-    '_conta_traida_libros_parecido(uuid, text, jsonb, text[])', 'conta_erp10_traida_libros_reservar()', 'conta_erp10_traida_libros_faltan(uuid, text[])', 'conta_erp10_traida_libros_vistos(uuid, jsonb, integer)',
-    'conta_erp10_traida_libros_meter(uuid, text, jsonb, jsonb, text[])', 'conta_erp10_traida_libros_acabar(uuid, text, text[], text[], jsonb, boolean)'] loop
+    '_conta_traida_libros_parecido(uuid, text, jsonb, text[], uuid)', '_conta_traida_libros_claves(uuid, uuid)', '_conta_traida_libros_mal_casado(uuid, text, date, uuid)', '_conta_traida_libros_desde()', 'conta_erp10_traida_libros_reservar()', 'conta_erp10_traida_libros_faltan(uuid, text[])', 'conta_erp10_traida_libros_vistos(uuid, jsonb, integer)',
+    'conta_erp10_traida_libros_meter(uuid, text, jsonb, jsonb, text[])', 'conta_erp10_traida_libros_acabar(uuid, text, text[], text[], jsonb, boolean, jsonb)'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);
   end loop;
@@ -449,11 +507,15 @@ begin
   return jsonb_build_object('encendida', coalesce(v_modo, 'apagado') = 'encendido', 'modo', coalesce(v_modo, 'apagado'),
     -- ¿Es un autónomo de los que se miran? Con el interruptor apagado no se sabe por la rueda: lo dice su régimen.
     'autonomo', exists (select 1 from public.company_tax_profile p where p.company_id = p_company and p.tax_regime in ('directa_normal', 'directa_simplificada')),
+    -- Con el interruptor puesto, ¿a este se le mira? (sale a ERP10 o está en prueba, y sin el alta a medias).
+    'se_mira', exists (select 1 from public._conta_traida_libros_vivas() v where v.company_id = p_company),
     'cuantos', (select count(*) from public.conta_erp10_salida_empresa s join public.company_tax_profile p on p.company_id = s.company_id and p.tax_regime in ('directa_normal', 'directa_simplificada')
                  where s.account_id = v_c.account_id and (s.encendida or s.en_prueba_item is not null) and not coalesce(s.es_pruebas, false)),
     'ultima_en', t.ultima_en, 'ultima_bien_en', t.ultima_bien_en, 'error', t.error,
     'entrados', (select count(*) from public.conta_erp10_traida_libros_doc d where d.company_id = p_company and d.estado = 'entrado'),
-    'esperan', (select count(*) from public.conta_erp10_traida_libros_doc d where d.company_id = p_company and d.estado = 'espera'),
+    -- En «mirar», los que se han probado y entrarían.
+    'esperan', (select count(*) from public.conta_erp10_traida_libros_doc d where d.company_id = p_company and d.estado = 'espera' and (v_modo = 'encendido' or d.probado_en is not null)),
+    'sin_leer', (select coalesce(sum(x.value::int), 0) from jsonb_each_text(coalesce(t.sin_leer, '{}'::jsonb)) x),
     'retenidos', coalesce((select jsonb_agg(jsonb_build_object('clave', d.clave, 'fecha', d.fecha, 'numero', d.numero, 'que', d.tipo, 'factura', d.factura, 'tercero', d.tercero, 'importe', d.importe, 'motivo', d.motivo)
                                             order by d.fecha nulls last, d.clave)
                              from public.conta_erp10_traida_libros_doc d where d.company_id = p_company and d.estado = 'retenido' and not public._conta_traida_libros_esta(p_company, d.clave)), '[]'::jsonb));
@@ -480,12 +542,32 @@ begin
   if p_modo = 'encendido' then update public.conta_erp10_traida_libros set firmas = '{}'::jsonb, ultima_bien_en = now() where account_id = v_c.account_id; end if;
   select count(*) into v_n from public._conta_traida_libros_vivas() v where v.account_id = v_c.account_id;
   return jsonb_build_object('modo', p_modo, 'texto', case p_modo
-    when 'encendido' then format('Encendido para los %s autónomos del despacho: lo que se meta en ERP10 entra solo en Sumied, normalmente en menos de una hora.', v_n)
+    when 'encendido' then format('Encendido para los %s autónomos del despacho: lo que se meta en ERP10 entra solo en Sumied, normalmente en una o dos horas.', v_n)
     when 'mirar' then 'Sumied mira ERP10 y dice qué entraría, sin meter nada.'
     else 'Apagado para todos los autónomos del despacho: lo que se meta en ERP10 solo entra con «Traer de ERP10».' end);
 end $$;
 revoke all on function public.conta_erp10_traida_libros_poner(uuid, text, text) from public, anon;
 grant execute on function public.conta_erp10_traida_libros_poner(uuid, text, text) to authenticated, service_role;
+
+-- «No hace falta»: alguien lo ha mirado y no tiene que entrar. No se vuelve a probar ni sale en el correo.
+create or replace function public.conta_erp10_traida_libros_descartar(p_company uuid, p_clave text, p_quien_nombre text default null)
+returns jsonb
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare v_c public.company; v_d public.conta_erp10_traida_libros_doc;
+begin
+  select * into v_c from public.company where id = p_company;
+  if v_c.id is null or not public.belongs_to_account(v_c.account_id) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_of(v_c.account_id) then raise exception 'Solo un administrador de la cuenta decide qué no entra de ERP10.' using errcode = '42501'; end if;
+  update public.conta_erp10_traida_libros_doc set estado = 'descartado', descartado_por_nombre = nullif(btrim(coalesce(p_quien_nombre, public.conta_nombre_actor(), '')), '')
+   where company_id = p_company and clave = p_clave and estado = 'retenido' returning * into v_d;
+  if v_d.company_id is null then raise exception 'Ese documento ya no está en la lista.' using errcode = 'P0002'; end if;
+  return jsonb_build_object('texto', format('El n.º %s de ERP10 no entrará solo, y no se vuelve a avisar.', v_d.numero));
+end $$;
+revoke all on function public.conta_erp10_traida_libros_descartar(uuid, text, text) from public, anon;
+grant execute on function public.conta_erp10_traida_libros_descartar(uuid, text, text) to authenticated, service_role;
 
 -- ── 7 · El correo: lo que no puede entrar solo, y si ERP10 no se deja leer. Dos veces al día, y solo si hay algo nuevo que decir ──
 create or replace function public.conta_erp10_traida_libros_avisar()
@@ -540,7 +622,8 @@ begin
   v_id := public.encolar_alerta('erp10_libros_sin_entrar',
     format('%s de ERP10 de autónomos sin entrar en Sumied (%s €)', case when v_n = 1 then '1 documento' else v_n || ' documentos' end, translate(to_char(v_total, c_euros), ',.', '.,')),
     E'Están en ERP10 y Sumied no los ha metido solo, para no contarlos dos veces ni tocar un trimestre presentado:\n\n' || v_msg
-      || E'\nSe miran en cada autónomo, en Ajustes › Salida a ERP10. Si tienen que entrar, en Facturas recibidas con «Traer de ERP10».',
+      || E'\nSe miran en cada autónomo, en Ajustes › Salida a ERP10. El que no tenga que entrar se quita allí con «No hace falta».'
+      || E'\nOjo con el botón «Traer de ERP10»: no deja elegir y mete todo lo que falte, también lo de esta lista.',
     'erp10_libros_sin_entrar-' || v_hora, interval '50 minutes', null, null, null, 'critico');
   if v_id is not null then
     update public.conta_erp10_traida_libros_doc d set avisado_en = now()

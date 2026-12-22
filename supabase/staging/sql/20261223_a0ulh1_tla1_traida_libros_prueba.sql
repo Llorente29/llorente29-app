@@ -8,6 +8,7 @@
 --   4. Encendido: la primera vez espera; a los ocho minutos entran las cinco, una vez cada una; el botón, después, no trae nada nuevo.
 --   5. Contra los duplicados: lo que Sumied ya mandó a ERP10 no falta; la factura que ya está se casa; el mismo número con otro importe, y la que ha
 --      cambiado de número en ERP10, se apartan con su porqué y no entra nada. Dos iguales vivas en ERP10 son dos.
+--      Ni se casa con la de otro año, otro trimestre cerrado u otro número vivo de ERP10; ni entra la que Sumied tiene sin total, sin NIF allí o en abono.
 --   6. Lo presentado y lo que tiene el plazo pasado no se toca.
 --   7. El ritmo: lo que espera, a los ocho minutos; lo quieto, a su paso; lo que falla, cada vez más tarde. Las firmas y lo que deja de faltar.
 --   8. El correo dice cuántos y cuánto, y no se repite.
@@ -74,8 +75,8 @@ begin
   insert into public.conta_erp10_salida_empresa (company_id, account_id, encendida, codigo_erp10, largo_subcuenta, desde) values (emp, a, true, '99001', 8, h), (dos, a, false, '99002', 8, h);
 
   -- 1 · Quién.
-  foreach t in array array['conta_erp10_traida_libros_reservar()', 'conta_erp10_traida_libros_meter(uuid,text,jsonb,jsonb,text[])', 'conta_erp10_traida_libros_vistos(uuid,jsonb,integer)', 'conta_erp10_traida_libros_acabar(uuid,text,text[],text[],jsonb,boolean)',
-      'conta_erp10_traida_libros_faltan(uuid,text[])', '_conta_traida_libros_parecido(uuid,text,jsonb,text[])', 'conta_erp10_traida_libros_avisar()', 'conta_erp10_traida_libros_despertar()'] loop
+  foreach t in array array['conta_erp10_traida_libros_reservar()', 'conta_erp10_traida_libros_meter(uuid,text,jsonb,jsonb,text[])', 'conta_erp10_traida_libros_vistos(uuid,jsonb,integer)', 'conta_erp10_traida_libros_acabar(uuid,text,text[],text[],jsonb,boolean,jsonb)',
+      'conta_erp10_traida_libros_faltan(uuid,text[])', '_conta_traida_libros_parecido(uuid,text,jsonb,text[],uuid)', 'conta_erp10_traida_libros_avisar()', 'conta_erp10_traida_libros_despertar()'] loop
     if has_function_privilege('authenticated', 'public.' || t, 'execute') or has_function_privilege('anon', 'public.' || t, 'execute') then raise exception 'PRUEBA TLA1 · 1: con sesión se puede llamar a %.', t; end if;
   end loop;
   if has_table_privilege('authenticated', 'public.conta_erp10_traida_libros_doc', 'select') then raise exception 'PRUEBA TLA1 · 1: la tabla se lee con sesión.'; end if;
@@ -180,6 +181,65 @@ begin
         perform public.conta_erp10_traida_libros_meter(emp, format('recibida|%s|1|956', an), pg_temp.doc('recibida', 957, 'S-957'), act, '{}'); raise exception 'PRUEBA TLA1 · 5h: mete otro documento.';
   exception when invalid_parameter_value then null; end;
 
+  -- i) El botón la casaría con la de otro año, o de un trimestre cerrado: no se toca, y se aparta. (El proveedor que numera desde 1 cada año.)
+  insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, tax_base_total, tax_total, grand_total, status, doc_kind)
+  values (a, emp, 'T7', make_date(an - 1, 12, 1), 'B00000000', 200, 42, 242, 'aprobada', 'invoice') returning id into v_inv;
+  n := pg_temp.libros();
+  g := pg_temp.pasa('recibida', pg_temp.doc('recibida', 700, 'T7', 200));
+  if g->>'estado' <> 'retenido' or g->>'motivo' not like '%mismo total, pero del 01/12/%' or pg_temp.libros() <> n or exists (select 1 from public.conta_estimacion_grupo where documento_id = v_inv) then raise exception 'PRUEBA TLA1 · 5i: %', g; end if;
+  -- j) Un gasto que Sumied mandó a ERP10 (n.º 10, vivo) y otro igual allí (n.º 11): no se casan en uno.
+  insert into public.conta_otro_movimiento (account_id, company_id, tipo, ejercicio, numero, fecha) values (a, emp, 'gasto', an, 7002, h) returning id into v_inv;
+  insert into public.conta_otro_movimiento_linea (movimiento_id, account_id, posicion, grupo, concepto, importe) values (v_inv, a, 1, '14', 'TAXI', 20);
+  insert into public.conta_erp10_vinculo (account_id, company_id, modo, clase, doc_tabla, doc_id, ejercicio, actividad, numero, origen, estado) values (a, emp, 'estimacion', 'otro_gasto', 'conta_otro_movimiento', v_inv, an, 1, 10, 'sumied', 'vinculado');
+  g := pg_temp.pasa('otro_gasto', pg_temp.doc('otro_gasto', 11, 'TAXI', 20), array[format('otro_gasto|%s|1|10', an)]);
+  if g->>'estado' <> 'retenido' or g->>'motivo' not like 'Es igual que la n.º 10 de ERP10%' then raise exception 'PRUEBA TLA1 · 5j: %', g; end if;
+  -- k) Una del PDF y dos iguales en ERP10: la primera se casa, la segunda se aparta.
+  insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, tax_base_total, tax_total, grand_total, status, doc_kind) values (a, emp, 'K-71', h, 'B00000000', 71, 14.91, 85.91, 'aprobada', 'invoice');
+  g := pg_temp.pasa('recibida', pg_temp.doc('recibida', 71, 'K-71', 71));
+  if g->>'estado' <> 'entrado' then raise exception 'PRUEBA TLA1 · 5k: %', g; end if;
+  g := pg_temp.pasa('recibida', pg_temp.doc('recibida', 72, 'K-71', 71), array[format('recibida|%s|1|71', an)]);
+  if g->>'estado' <> 'retenido' then raise exception 'PRUEBA TLA1 · 5k, la segunda: %', g; end if;
+  -- l) Lo que el botón no ve: sin NIF en ERP10; el abono sin proveedor; la que Sumied tiene sin total; la de número largo que cambió de número allí.
+  insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, tax_base_total, tax_total, grand_total, status, doc_kind) values
+    (a, emp, 'L-1', h, 'B00000000', 81, 17.01, 98.01, 'aprobada', 'invoice'), (a, emp, 'L-2', h, 'B00000000', 82, 17.22, 99.22, 'aprobada', 'invoice'), (a, emp, 'L-3', h, 'B00000000', null, null, null, 'aprobada', 'invoice');
+  insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, tax_base_total, tax_total, grand_total, status, doc_kind)
+  values (a, emp, 'ES-LARGO-B000000000064711874', h, 'B00000000', 84, 17.64, 101.64, 'aprobada', 'invoice') returning id into v_inv;
+  insert into public.conta_erp10_vinculo (account_id, company_id, modo, clase, doc_tabla, doc_id, ejercicio, actividad, numero, origen, estado) values (a, emp, 'estimacion', 'recibida', 'supplier_invoice', v_inv, an, 1, 840, 'sumied', 'vinculado');
+  n := pg_temp.libros();
+  foreach d in array array[pg_temp.doc('recibida', 81, 'L-1', 81, null, ''), pg_temp.doc('recibida', 82, 'L-2', -82), pg_temp.doc('recibida', 83, 'L-3', 83), pg_temp.doc('recibida', 84, 'B000000000064711874', 84)] loop
+    g := pg_temp.pasa('recibida', d);
+    if g->>'estado' <> 'retenido' or (g->>'motivo' not like 'Se parece a%' and g->>'motivo' not like '%le han cambiado el número.') then raise exception 'PRUEBA TLA1 · 5l, n.º %: %', d->>'numero', g; end if;
+  end loop;
+  if pg_temp.libros() <> n then raise exception 'PRUEBA TLA1 · 5l: ha entrado algo de lo apartado.'; end if;
+  -- m) Otra factura del mismo proveedor, sin nada que ver: entra.
+  g := pg_temp.pasa('recibida', pg_temp.doc('recibida', 85, 'M-85', 850));
+  if g->>'estado' <> 'entrado' then raise exception 'PRUEBA TLA1 · 5m: %', g; end if;
+  -- n) El bien que salió de Sumied, con su código, es el mismo y no vuelve a faltar; el que entró solo y alguien quitó, no vuelve a entrar.
+  insert into public.conta_estimacion_bien (account_id, company_id, codigo, descripcion, precio, fecha_funcionamiento, origen) values (a, emp, 77, 'DE SUMIED', 770, h, 'sumied');
+  g := pg_temp.pasa('bien', pg_temp.doc('bien', 77, 'DE SUMIED', 770));
+  if g->>'estado' <> 'resuelto' or public.conta_erp10_traida_libros_faltan(emp, array['bien|0|0|77']) <> '[]'::jsonb then raise exception 'PRUEBA TLA1 · 5n: %', g; end if;
+  g := pg_temp.pasa('bien', pg_temp.doc('bien', 78, 'OTRO BIEN', 780));
+  if g->>'estado' <> 'entrado' then raise exception 'PRUEBA TLA1 · 5n, el 78: %', g; end if;
+  delete from public.conta_estimacion_bien where company_id = emp and codigo = 78;
+  g := pg_temp.pasa('bien', pg_temp.doc('bien', 78, 'OTRO BIEN', 780));
+  if g->>'estado' <> 'retenido' or g->>'motivo' not like 'Entró solo el%' then raise exception 'PRUEBA TLA1 · 5n, quitado: %', g; end if;
+  -- o) «No hace falta»: solo un administrador; no vuelve a probarse ni sale en la lista.
+  perform set_config('request.jwt.claims', otro, true); set local role authenticated;
+  begin perform public.conta_erp10_traida_libros_descartar(emp, 'bien|0|0|78'); raise exception 'PRUEBA TLA1 · 5o: uno de fuera descarta.'; exception when sqlstate 'P0002' or insufficient_privilege then null; end;
+  perform set_config('request.jwt.claims', adm, true);
+  perform public.conta_erp10_traida_libros_descartar(emp, 'bien|0|0|78', 'Prueba');
+  g := public.conta_erp10_traida_libros_ver(emp); reset role; perform set_config('request.jwt.claims', srv, true);
+  if g->'retenidos' @> '[{"clave":"bien|0|0|78"}]' or not (g->>'se_mira')::boolean then raise exception 'PRUEBA TLA1 · 5o: %', g; end if;
+  if public.conta_erp10_traida_libros_vistos(emp, pg_temp.ficha('bien', pg_temp.doc('bien', 78, 'OTRO BIEN', 780))) <> '[]'::jsonb or (select estado from public.conta_erp10_traida_libros_doc where company_id = emp and clave = 'bien|0|0|78') <> 'descartado' then
+    raise exception 'PRUEBA TLA1 · 5o: lo descartado vuelve.'; end if;
+  -- p) Los mismos casos en «mirar»: se dicen igual, y no se escribe.
+  update public.conta_erp10_traida_libros_cuenta set modo = 'mirar' where account_id = a;
+  update public.conta_erp10_traida_libros_doc set mirado_en = null where company_id = emp and clave in (format('recibida|%s|1|700', an), format('otro_gasto|%s|1|11', an));
+  n := pg_temp.libros();
+  if public.conta_erp10_traida_libros_meter(emp, format('recibida|%s|1|700', an), pg_temp.doc('recibida', 700, 'T7', 200), act, '{}')->>'estado' <> 'retenido'
+     or public.conta_erp10_traida_libros_meter(emp, format('otro_gasto|%s|1|11', an), pg_temp.doc('otro_gasto', 11, 'TAXI', 20), act, '{}')->>'estado' <> 'retenido' or pg_temp.libros() <> n then raise exception 'PRUEBA TLA1 · 5p: «mirar» no los ve.'; end if;
+  update public.conta_erp10_traida_libros_cuenta set modo = 'encendido' where account_id = a;
+
   -- 6 · Lo presentado.
   if public._conta_traida_libros_presentado(emp, h) is not null then raise exception 'PRUEBA TLA1 · 6: hoy parece presentado: %', public._conta_traida_libros_presentado(emp, h); end if;
   if public._conta_traida_libros_presentado(emp, '2025-12-31', '2026-01-02') is null or public._conta_traida_libros_presentado(emp, '2026-03-31', '2026-04-21') is null
@@ -199,6 +259,11 @@ begin
   perform public.conta_erp10_traida_libros_acabar(emp, null, array['emitida|' || an, 'recibida|' || an], array[format('emitida|%s|1|970', an), format('recibida|%s|1|952', an)], jsonb_build_object('emitida|' || an, '2/970', 'recibida|' || an, '9/960'), true);
   select firmas into g from public.conta_erp10_traida_libros where company_id = emp;
   if g <> jsonb_build_object('recibida|' || an, '9/960') then raise exception 'PRUEBA TLA1 · 7: con algo esperando se guarda la firma: %', g; end if;
+  -- Lo que esperaba de un ejercicio que ya no se mira se dice, no se queda esperando.
+  insert into public.conta_erp10_traida_libros_doc (company_id, account_id, clave, tipo, numero) values (emp, a, 'recibida|2020|1|1', 'recibida', '1');
+  perform public.conta_erp10_traida_libros_acabar(emp, p_sin_leer => jsonb_build_object('bien|0', 2));
+  if (select estado from public.conta_erp10_traida_libros_doc where company_id = emp and clave = 'recibida|2020|1|1') <> 'retenido' then raise exception 'PRUEBA TLA1 · 7: lo de 2020 sigue esperando.'; end if;
+  delete from public.conta_erp10_traida_libros_doc where company_id = emp and clave = 'recibida|2020|1|1';
   -- La 953 y la 960 ya no las da ERP10: resueltas. La 952 sigue apartada.
   if exists (select 1 from public.conta_erp10_traida_libros_doc where company_id = emp and tipo = 'recibida' and numero in ('953', '960') and estado <> 'resuelto')
      or (select estado from public.conta_erp10_traida_libros_doc where company_id = emp and tipo = 'recibida' and numero = '952') <> 'retenido' then raise exception 'PRUEBA TLA1 · 7: lo que deja de faltar.'; end if;
