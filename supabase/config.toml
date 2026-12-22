@@ -248,6 +248,10 @@ verify_jwt = false
 [functions.conta-erp10-cuadre]
 verify_jwt = false
 
+# (22/12) conta-erp10-cuadre-sociedad · CN5a. Las facturas emitidas de una sociedad (QBO) contra ERP10, cada noche (cron) y «Cuadrar ahora».
+[functions.conta-erp10-cuadre-sociedad]
+verify_jwt = false
+
 # (19/12) conta-erp10-alta-bloque · ALT7c2. El alta nocturna en bloque de los autónomos en verde (cron, x-cron-secret). Solo lee de ERP10 (clienteErp10Alta).
 [functions.conta-erp10-alta-bloque]
 verify_jwt = false

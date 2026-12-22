@@ -1,0 +1,4 @@
+# CN5a · la vuelta atrás: el correo desde su respaldo, y fuera el cron, las funciones y la tabla de los meses leídos.
+cuenta: scripts/conta/produccion/cuentas/cn5a-cuadre-sociedad.sql
+supabase/vuelta-atras/20261222T2100_wncd1m_cn5a_con_la_salida_en_pausa.down.sql
+supabase/vuelta-atras/20261222T2000_wncd1m_cn5a_cuadre_sociedad.down.sql
