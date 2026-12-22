@@ -1,0 +1,3 @@
+# 347 · Lo traído de ERP10 cuenta con el N.I.F. de su factura. La prueba crea la empresa con todo inventado dentro de la transacción, aplica la
+# 1000, mira el 347 (y «Lo comprobado») y ejecuta la vuelta atrás, en ROLLBACK.
+supabase/staging/sql/20261223_z4r10c_347_lo_traido_prueba.sql

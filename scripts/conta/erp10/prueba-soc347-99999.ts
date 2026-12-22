@@ -4,7 +4,7 @@
 //   la API de ERP10 no tiene rutas de modelos (CN0); su 347 sale de sus facturas (/api/facturas). Aquí se cuentan, por clave (B ventas:
 //   cuenta 43/44; A compras: 40/41), las marcas que haya del 347 y, por tercero, bases + cuotas (una autoliquidada, solo la base), aparte
 //   lo que lleva retención. De la lista «clave|NIF|céntimos» sale una HUELLA (sha-256, 16 hex), entera y en 64 cajas por NIF, para casarla
-//   con la que da Sumied (scripts/conta/impuestos/347-huella.sql) y saber dónde no coincide.
+//   con la que da Sumied (scripts/conta/produccion/cuentas/347-lo-traido-z4r10c.sql) y saber dónde no coincide.
 //   ERP10_PRUEBAS='{…}' LEER_EMPRESA=… [EJERCICIOS=2026] npx tsx scripts/conta/erp10/prueba-soc347-99999.ts
 
 import { createHash } from 'node:crypto'

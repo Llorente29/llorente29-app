@@ -1,0 +1,21 @@
+{
+ "_que": "347 · lo traído de ERP10 con su N.I.F. · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T19:00Z",
+ "tanda": {
+  "supabase/migrations/20261223T1000_z4r10c_347_lo_traido_con_su_nif.sql": "493f8a59581caee0270763449c18d9bf"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_libro_apuntes_347(uuid,integer)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

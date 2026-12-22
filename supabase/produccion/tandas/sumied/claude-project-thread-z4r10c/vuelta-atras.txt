@@ -1,0 +1,3 @@
+# 347 · la vuelta atrás: la función de antes, y fuera la que se añadió.
+cuenta: scripts/conta/produccion/cuentas/347-lo-traido-z4r10c.sql
+supabase/vuelta-atras/20261223T1000_z4r10c_347_lo_traido_con_su_nif.down.sql
