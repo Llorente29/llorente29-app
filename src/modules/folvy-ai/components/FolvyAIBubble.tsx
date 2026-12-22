@@ -26,7 +26,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { X, RotateCcw, RefreshCw, ChevronDown, Volume2, VolumeX, BarChart3, AlertCircle, Wand2, Mic } from 'lucide-react';
 import { useApp } from '../../../context/AppContext';
 import { useFolvyAI } from '../hooks/useFolvyAI';
-import { useVoice } from '../hooks/useVoice';
+import { useVoice } from '@/lib/useVoice';
 import { FolvyAIIsotype } from './FolvyAIIsotype';
 import { FolvyAIMessage } from './FolvyAIMessage';
 import { FolvyAIComposer } from './FolvyAIComposer';

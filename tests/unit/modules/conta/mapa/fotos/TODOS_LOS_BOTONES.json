@@ -1939,6 +1939,16 @@
   "pestana": "CRM · Chat"
  },
  {
+  "id": "crm.agentes",
+  "etiqueta": "Agentes",
+  "icono": "clientes",
+  "ruta": "crm/agentes",
+  "prefijos": [
+   "crm/agentes"
+  ],
+  "pestana": "CRM · Agentes"
+ },
+ {
   "id": "crm.cobros",
   "etiqueta": "Cobros y cobranza",
   "icono": "clientes",

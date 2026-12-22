@@ -17,5 +17,5 @@ select clave, valor from (
   union all
   select 5, 'todas las cuentas · facturas', count(*)::text from public.customer_invoice where created_at < timestamptz '2026-12-22 07:00:00+01'
   union all
-  select 6, 'despachos con la conexión con la IA encendida', count(*)::text from public.conta_conector_ajuste where activo
+  select 6, 'despachos con la conexión con la IA encendida', count(*)::text from public.conta_conector_ajuste where activo -- quieta: una fila por despacho, que solo cambia si alguien enciende o apaga la conexión a mano en Configuración
 ) x order by o, clave;
