@@ -3,14 +3,15 @@
 // CN4 · Lo que lee y lanza la pantalla del cuadre con ERP10. Tablas y funciones (CN1/CN2, ya en producción):
 //   · conta_erp10_salida_empresa (encendida, o en pausa si es una sociedad) y company (nombre): qué empresas se cuadran.
 //   · conta_erp10_cuadre_ver(p_company): la última pasada, las diferencias abiertas y las resueltas de 30 días.
-//   · edge functions conta-erp10-cuadre (autónomos) y conta-erp10-cuadre-sociedad (CN5a, facturas emitidas de una sociedad): «Cuadrar
+//   · conta_erp10_cuadre_sociedad_detalle (CN5b): los saldos que no son iguales y lo que espera a pasar a ERP10.
+//   · edge functions conta-erp10-cuadre (autónomos) y conta-erp10-cuadre-sociedad (CN5, una sociedad entera): «Cuadrar
 //     ahora» (con la sesión de quien llama).
 
 import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
-import type { CuadreEmpresa } from '@/modules/conta/erp10/cuadreVista'
+import type { CuadreEmpresa, FilaDetalleSociedad } from '@/modules/conta/erp10/cuadreVista'
 
-/** `sociedad`: lleva plan general, y su cuadre es el de las facturas emitidas (CN5a), que se lee por quincenas. */
+/** `sociedad`: lleva plan general, y su cuadre es el de sus facturas, cobros, asientos y saldos (CN5), que se lee por quincenas. */
 export interface EmpresaDelCuadre { companyId: string; nombre: string; sociedad?: boolean }
 
 /** Las empresas que cuadra la noche: con la salida a ERP10 encendida, y las sociedades también con ella en pausa. */
@@ -34,6 +35,19 @@ export async function leerEmpresasDelCuadre(accountId: string): Promise<EmpresaD
 export async function leerCuadre(companyId: string): Promise<CuadreEmpresa> {
   const r = await rpc<CuadreEmpresa | null>('conta_erp10_cuadre_ver', { p_company: companyId })
   return { ultima: r?.ultima ?? null, abiertas: r?.abiertas ?? [], resueltas: r?.resueltas ?? [] }
+}
+
+/** CN5b · Los saldos que no son iguales y lo que espera, de la última pasada. Entero: de mil en mil, que es lo más que da la base. */
+export async function leerDetalleSociedad(companyId: string): Promise<FilaDetalleSociedad[]> {
+  const filas: FilaDetalleSociedad[] = []
+  for (;;) {
+    const { data, error } = await tabla('conta_erp10_cuadre_sociedad_detalle').select('tipo, ejercicio, orden, cuenta, fecha, que, sumied, erp10, motivo')
+      .eq('company_id', companyId).order('tipo').order('ejercicio').order('orden').range(filas.length, filas.length + 999)
+    if (error) throw new Error(mensaje('No se han podido leer los saldos del cuadre', error))
+    const mas = (data ?? []) as unknown as FilaDetalleSociedad[]
+    filas.push(...mas)
+    if (mas.length < 1000) return filas
+  }
 }
 
 async function llamar<T>(funcion: string, companyId: string, mas: Record<string, unknown> = {}): Promise<T | null> {
