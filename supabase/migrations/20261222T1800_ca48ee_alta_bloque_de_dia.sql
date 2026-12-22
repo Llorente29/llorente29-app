@@ -88,3 +88,8 @@ begin
   perform public._respaldar_funcion(v_firma, '20261222T1800_ca48ee_alta_bloque_de_dia');
   execute replace(v_def, v_de, v_a);
 end $$;
+
+-- Julio, 22/12, 16:14: «También de día, con frenos», que sigue hoy mismo. Se levanta solo la parada de la prueba (15:45, conexiones); una
+-- posterior a las 15:50 no se toca.
+update public.conta_alta_bloque_prueba_dia set parada_en = null, parada_motivo = null
+ where id = 1 and parada_en < timestamptz '2026-12-22 15:50:00+01';

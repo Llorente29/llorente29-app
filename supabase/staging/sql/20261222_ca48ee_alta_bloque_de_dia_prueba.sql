@@ -22,11 +22,12 @@ end $$;
 \i supabase/migrations/20261222T1530_ca48ee_prueba_de_dia_repetir.sql
 \i supabase/migrations/20261222T1700_ca48ee_alta_bloque_desde_las_20.sql
 create temp table _h as select f, md5(pg_get_functiondef(to_regprocedure(f))) h from unnest(array['public._conta_alta_bloque_en_ventana(timestamptz)', 'public.conta_alta_bloque_prueba_dia_vuelta()', 'public.conta_alta_bloque_crear(uuid,jsonb,text)']) f;
+update public.conta_alta_bloque_prueba_dia set parada_en = '2026-12-22 15:45+01', parada_motivo = 'demasiadas conexiones';
 \i supabase/migrations/20261222T1800_ca48ee_alta_bloque_de_dia.sql
 do $$
 declare r record;
 begin
-  update public.conta_alta_bloque_prueba_dia set parada_en = null, parada_motivo = null;
+  if (select parada_en from public.conta_alta_bloque_prueba_dia) is not null or not public._conta_alta_bloque_en_ventana('2026-12-22 16:30+01') then raise exception 'la parada de la prueba debía levantarse.'; end if;
   for r in select * from (values ('2026-12-23 02:44+01', true), ('2026-12-23 02:45+01', false), ('2026-12-23 07:29+01', false), ('2026-12-23 07:30+01', true),
       ('2026-12-23 12:00+01', true), ('2026-12-23 20:00+01', true), ('2027-07-01 07:29+02', false), ('2027-07-01 07:30+02', true)) x(t, debe) loop
     if public._conta_alta_bloque_en_ventana(r.t::timestamptz) is distinct from r.debe then raise exception 'a las % debía ser %.', r.t, r.debe; end if;
