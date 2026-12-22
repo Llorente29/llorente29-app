@@ -1,6 +1,6 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
 --
--- GIL1 · El parte de trámites y tareas de Gil (1600) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
+-- JUS1 · El parte fiscal de Justo (1700) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
 -- Solo añade una función que lee: no se mueve nada que exista. Se miden, con un corte fijo (22/12/2026 a las 07:00 de Madrid) y por
 -- cuenta (regla 9), los clientes, las facturas y la deuda anterior apuntada, y los totales de toda la base.
 select clave, valor from (

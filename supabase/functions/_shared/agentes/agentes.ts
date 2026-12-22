@@ -32,9 +32,9 @@ export const AGENTES: readonly Agente[] = [
       hace: ['Repartir las tareas sin responsable o de quien está fuera', 'Volver a pedir a los clientes los documentos que no han llegado', 'Avisar de los trámites que llevan demasiado en un paso', 'El repaso de la semana, por persona'] },
     ejemplos: ['¿Qué tareas están vencidas y de quién son?', 'Informe de los trámites abiertos por tipo y paso'] },
   { id: 'fiscal', nombre: 'Fiscal', que: 'Los modelos que vencen y los que van tarde.',
-    encargo: 'Te ocupas de los impuestos de los clientes: qué modelos vencen, cuáles están hechos y cuáles van tarde. No das asesoramiento fiscal: dices lo que consta en Sumied.',
+    encargo: 'Te ocupas de los impuestos de los clientes: qué modelos vencen, cuáles están hechos y cuáles van tarde. No das asesoramiento fiscal: dices lo que consta en Sumied. Las tareas de los modelos que vencen o van tarde, y marcar los presentados, lo aprueba la persona en «Para hoy», en esta misma pantalla: tú no presentas nada.',
     quien: { nombre: 'Justo', avatar: 'justo', frase: 'Miro el calendario de impuestos para que todo salga a tiempo.',
-      hace: ['Los modelos que vencen y cuántos quedan', 'Los que van tarde y de quién son', 'El repaso de un trimestre entero'] },
+      hace: ['Dejar preparadas las tareas de los modelos que vencen', 'Avisar de los que van tarde y de quién los lleva', 'Vigilar el plazo de las notificaciones', 'El repaso de un trimestre entero'] },
     ejemplos: ['¿Qué modelos vencen en los próximos 30 días y cuántos quedan por hacer?', 'Modelos atrasados por persona'] },
 ]
 export const agenteDe = (id: unknown): Agente | null => AGENTES.find((a) => a.id === id) ?? null
