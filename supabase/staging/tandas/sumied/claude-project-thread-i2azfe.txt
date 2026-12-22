@@ -1,4 +1,4 @@
-# QBO · Las 394 emitidas que no cuadraban con ERP10. La prueba crea la empresa con todo inventado dentro de la transacción, aplica la 0900 y
-# la 0910, mira lo que dejan (y que paran si algo no es lo medido) y ejecuta las vueltas atrás, en ROLLBACK. La 0910 no hace nada en
-# staging: son datos de producción.
-supabase/staging/sql/20261223_i2azfe_emitidas_fuera_del_libro_prueba.sql
+# QBO · Las 7 facturas que solo estaban en la facturación de Cegid. La prueba crea la empresa con todo inventado dentro de la transacción,
+# aplica la 1230 y la 1240, mira lo que dejan (y que paran si algo no es lo medido) y ejecuta las vueltas atrás, en ROLLBACK. La 1230 no
+# hace nada en staging: son datos de producción.
+supabase/staging/sql/20261223_i2azfe_siete_de_cegid_prueba.sql

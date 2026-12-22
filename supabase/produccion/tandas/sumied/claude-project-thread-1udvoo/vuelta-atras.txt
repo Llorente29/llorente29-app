@@ -1,3 +1,4 @@
-# ESP7 · la vuelta atrás: fuera el cron, las funciones y las tablas de los cambios. Lo ya igualado se queda.
+# ESP7b · la vuelta atrás: QBO, en solo mirar y los 3 asientos de Sumied como estaban; y nadie puede decir que sí. Lo ya igualado se queda, con su copia.
 cuenta: scripts/conta/produccion/cuentas/esp7-cambios-erp10.sql
-supabase/vuelta-atras/20261223T0030_1udvoo_esp7_cambios_erp10.down.sql
+supabase/vuelta-atras/20261223T1310_1udvoo_esp7b_qbo_catorce.down.sql
+supabase/vuelta-atras/20261223T1300_1udvoo_esp7b_con_permiso.down.sql

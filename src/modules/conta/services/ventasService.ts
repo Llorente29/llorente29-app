@@ -26,7 +26,7 @@ import { jsPDF } from 'jspdf'
 import { facturaVentaPdf, type DatosFacturaPdf } from '../../../../supabase/functions/_shared/facturaVentaPdf.ts'
 import { facturaSumiedPdf, type DatosFacturaSumied } from '../../../../supabase/functions/_shared/facturaSumiedPdf.ts'
 import { comprobarFacturaQbo, facturaQboPdf, type DatosFacturaQbo } from '../../../../supabase/functions/_shared/facturaQboPdf.ts'
-import { datosQboDeVenta, direccionQbo, guardadoEsLaFactura, pagadoDeCobros } from '../../../../supabase/functions/_shared/factura/qboDeVenta.ts'
+import { datosQboDeVenta, diferenciasDeLineas, direccionQbo, guardadoEsLaFactura, pagadoDeCobros } from '../../../../supabase/functions/_shared/factura/qboDeVenta.ts'
 import { emisorQbo } from '../../../../supabase/functions/_shared/factura/emisorQbo.ts'
 import { datosDeEmitida, emitidaDeLaBase } from '../../../../supabase/functions/_shared/factura/loteQbo/lote.ts'
 import { datosQboDeRecibo } from '../../../../supabase/functions/_shared/cobro/qboDeRecibo.ts'
@@ -358,13 +358,7 @@ export async function empresaDelPdf(accountId: string, companyId: string): Promi
   }
 }
 
-/** Lo que cambia en una rectificativa de importes: por línea (su concepto), lo que debe ser menos lo que era; las que no cambian, fuera. */
-export function diferenciasDeLineas(nuevas: readonly LineaGuardada[], viejas: readonly LineaGuardada[]): { concepto: string; importe: number; tipo: number }[] {
-  const por = new Map<string, { importe: number; tipo: number }>()
-  const sumar = (l: LineaGuardada, signo: 1 | -1) => { const a = por.get(l.concepto) ?? { importe: 0, tipo: l.tipo }; por.set(l.concepto, { importe: Math.round((a.importe + signo * l.importe) * 100) / 100, tipo: a.tipo }) }
-  nuevas.forEach((l) => sumar(l, 1)); viejas.forEach((l) => sumar(l, -1))
-  return [...por.entries()].filter(([, v]) => v.importe !== 0).map(([concepto, v]) => ({ concepto, importe: v.importe, tipo: v.tipo }))
-}
+export { diferenciasDeLineas }
 
 /** Lo que pinta el PDF, de la factura guardada (las cifras, las de la base). */
 export function datosDelPdf(empresa: DatosFacturaPdf['empresa'], f: FacturaGuardada, original: FacturaGuardada | null, formaCobro: string | null): DatosFacturaPdf {
