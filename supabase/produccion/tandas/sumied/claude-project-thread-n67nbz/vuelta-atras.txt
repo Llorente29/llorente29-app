@@ -1,4 +1,3 @@
-# IAN6 · la vuelta atrás. Se van las propuestas de los agentes; las tareas y notas ya creadas se quedan. Y CLA1: se va el parte de cobros.
+# GIL1 · la vuelta atrás: se va la función del parte. No borra datos.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
-supabase/vuelta-atras/20261222T1500_cla1_parte_cobros.down.sql
-supabase/vuelta-atras/20261222T1330_ian6_acciones.down.sql
+supabase/vuelta-atras/20261222T1600_gil1_parte_tramites.down.sql

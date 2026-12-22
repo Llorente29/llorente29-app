@@ -11,6 +11,7 @@ import { totalAPagar, type PreparadoHoy } from '@/modules/conta/facturacion/reci
 import { referenciaDe } from '@/modules/conta/crm/cobranza/reclamar'
 import { crearTareaDelCliente } from '@/modules/conta/crm/clientes/ficha/api'
 import { deCampoFecha } from '@/modules/conta/crm/tareas/modelo'
+import type { Hecho } from '@/modules/conta/crm/agentes/Lote'
 import { parteDe, siguienteLaborable, tareaDeExcepcion, type Excepcion, type Ingreso, type Parte } from '@/modules/conta/crm/agentes/parteCobros'
 
 export interface ParteEmpresa { id: string; nombre: string; parte: Parte | null; error: string | null; reclamarSolo: boolean; leido: string | null }
@@ -34,9 +35,6 @@ export async function leerParteCobros(cuenta: string, hoy: string): Promise<Part
   }))
   return { empresas, tareas: new Map(base.tareas.map((t) => [t.party_id, t.id])) }
 }
-
-/** Qué ha pasado con cada uno: `seguir` false para el lote (un límite del correo, por ejemplo). */
-export interface Hecho { bien: boolean; texto: string; seguir: boolean }
 
 export async function mandarAviso(p: PreparadoHoy): Promise<Hecho> {
   const r = await enviarAviso({ recibo: p.f.reciboRecobro!, tipo: p.tipo, prueba: false, aMano: false, importeCent: totalAPagar(p.f), referencia: referenciaDe(p.f), quien: null })
