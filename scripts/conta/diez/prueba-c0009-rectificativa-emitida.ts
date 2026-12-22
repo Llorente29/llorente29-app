@@ -53,9 +53,10 @@ async function mandar(p: string, x: EmitidaParaApi): Promise<void> {
   }
   di(`${p}.documento`, doc)
   const f = await c.get<Factura & Record<string, unknown>>(`/api/facturas/factura/${String(fd.Ejercicio)}/${String(fd.Serie)}/${doc}`)
-  const campos = ['TotalFactura', 'BaseImponible1', 'CuotaIVA1', 'TotalGastosIngresos'] as const
-  for (const k of campos) di(`${p}.${k}_igual`, n2(f[k]) === n2(fd[k]))
-  for (const k of ['TipoFactura', 'TipoRectificativa'] as const) di(`${p}.${k}`, Number(f[k] ?? 0))
+  // Las claves, en minúsculas: salida-segura.mjs no deja pasar otras (el 22/12 la primera vez se comió estas seis).
+  const campos = { total: 'TotalFactura', base: 'BaseImponible1', cuota: 'CuotaIVA1', ingresos: 'TotalGastosIngresos' } as const
+  for (const [k, campo] of Object.entries(campos)) di(`${p}.${k}_igual`, n2(f[campo]) === n2(fd[campo]))
+  di(`${p}.tipo_factura`, Number(f.TipoFactura ?? 0)); di(`${p}.tipo_rectificativa`, Number(f.TipoRectificativa ?? 0))
   if (fd.TipoRectificativa != null) {
     di(`${p}.corrige_numero_igual`, String(f.NumeroFacturaRectificativa ?? '') === String(fd.NumeroFacturaRectificativa))
     di(`${p}.corrige_fecha_igual`, Number(f.FechaFacturaRectificativa ?? 0) === Number(fd.FechaFacturaRectificativa))
