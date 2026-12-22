@@ -5,11 +5,11 @@
 -- empresa con esos ids y, en ellas, todo INVENTADO (T11), con los recuentos y las sumas medidos en producción el 22/12.
 -- Los caminos:
 --   1. Sin la empresa de QBO, no hace nada.
---   2. Las guardas: PARA sin tocar nada si una copia tiene un aviso, si una copia no es igual que su buena, si una cuenta no estaba a cero y si
---      una factura ya tiene un cobro.
+--   2. Las guardas: PARA sin tocar nada si una copia tiene algo suyo, si no es igual que su buena, si una cuenta no estaba a cero, si una factura
+--      ya tiene un cobro, si hay deuda en otra cuenta de cliente (436) y si un cobro posterior se devolvió.
 --   3. La 1000: lo que deja.
 --   4. Otra vez: PARA (el respaldo ya tiene filas).
---   5. La vuelta atrás: PARA con un cobro apuntado después; y sin él, todo como en el paso 0.
+--   5. La vuelta atrás: PARA con un cobro apuntado después, o traído de ERP10 (baja lo pendiente); y sin él, todo como en el paso 0.
 --
 -- sin usuario: es un cambio de datos que se aplica una vez con la tanda.
 
@@ -96,6 +96,12 @@ begin
   select v_acc, v_e, md5(f.id::text)::uuid, 1, c[f.cli], 0, f.pend from _f f where f.que = 'nov' or (f.que = 'saldo' and f.cli > 2)
   union all select v_acc, v_e, md5(f.id::text)::uuid, 2, c572, f.pend, 0 from _f f where f.que = 'nov' or (f.que = 'saldo' and f.cli > 2);
 
+  -- Uno de más, con el número de una que ya estaba cobrada: no la deja en negativo.
+  insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, number, entry_date, concept, source_type, status, validated_at, validated_by_name, chain_seq, hash)
+  values (md5('de más')::uuid, v_acc, v_e, v_fy[3], 3, 9099, '2026-11-13', '2025/1/1005-Cliente Inventado', 'customer_payment', 'validado', now(), 'Prueba oc6r3z', 9099, 'w');
+  insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit) values
+    (v_acc, v_e, md5('de más')::uuid, 1, c[1], 0, 24.20), (v_acc, v_e, md5('de más')::uuid, 2, c572, 24.20, 0);
+
   -- Las fichas: con asiento; las 30 de 2024, sin él ni cliente; y las copias (de 6, dos), iguales que su buena.
   insert into public.customer_invoice (account_id, company_id, status, doc_type, origin, series_code, fiscal_year, number, number_text, issue_date, party_id, customer, base, tax, total, entry_id,
                                        issued_by_name, import_run_id, import_mark, import_pending, import_repeated)
@@ -112,7 +118,7 @@ set local session_replication_role = origin;
 
 create or replace function pg_temp.huella() returns text language sql as $$
   select md5(concat_ws('#',
-    (select string_agg((to_jsonb(i) - 'updated_at')::text, ';' order by i.id) from public.customer_invoice i where i.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
+    (select string_agg(to_jsonb(i)::text, ';' order by i.id) from public.customer_invoice i where i.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
     (select string_agg(to_jsonb(e)::text, ';' order by e.id) from public.journal_entry e where e.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4'),
     (select string_agg(to_jsonb(l)::text, ';' order by l.id) from public.journal_line l where l.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4')))
 $$;
@@ -167,6 +173,31 @@ set local session_replication_role = origin;
 \set ON_ERROR_STOP 1
 rollback to savepoint guarda;
 select 'PRUEBA oc6r3z · 2: una factura con un cobro ya apuntado: ' || case when :'paro'::boolean then 'PARA (arriba, su error).' else (1/0)::text end;
+savepoint guarda;
+set local session_replication_role = replica;
+insert into public.company_account (id, account_id, company_id, plan, code, template_code, name, kind, source) values (md5('436')::uuid, 'f4e8032d-510a-4e57-914c-4b67732d8655', '58e574ec-012a-4483-9f5b-3501cc023ba4', 'pymes', '43600000', '436', 'Dudoso cobro', 'own', 'manual');
+update public.journal_line set company_account_id = md5('436')::uuid where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and entry_id = (select id from _f where num = '2025/1/3001') and position = 1;
+update public.journal_line l set credit = l.credit - 50 from public.journal_entry e where e.id = l.entry_id and e.external_number = '9000' and e.external_series = '3' and l.position = 1 and l.company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4';
+set local session_replication_role = origin;
+\set ON_ERROR_STOP 0
+\i supabase/migrations/20261223T1000_oc6r3z_cobros_pendientes_repetidos.sql
+\set paro :ERROR
+\set ON_ERROR_STOP 1
+rollback to savepoint guarda;
+select 'PRUEBA oc6r3z · 2: una deuda pasada a la 436: ' || case when :'paro'::boolean then 'PARA (arriba, su error).' else (1/0)::text end;
+savepoint guarda;
+set local session_replication_role = replica;
+insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, number, entry_date, concept, source_type, status, validated_at, validated_by_name, chain_seq, hash)
+select md5('devuelto')::uuid, account_id, company_id, fiscal_year_id, 3, 9098, '2026-11-20', 'Devuelto 2026/1/2738-Cliente Inventado', 'customer_payment', 'validado', now(), 'Prueba oc6r3z', 9098, 'v' from public.journal_entry where id = md5('de más')::uuid;
+insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit)
+select account_id, company_id, md5('devuelto')::uuid, 1, company_account_id, 60, 0 from public.journal_line where entry_id = (select id from _f where num = '2026/1/2738') and position = 1;
+set local session_replication_role = origin;
+\set ON_ERROR_STOP 0
+\i supabase/migrations/20261223T1000_oc6r3z_cobros_pendientes_repetidos.sql
+\set paro :ERROR
+\set ON_ERROR_STOP 1
+rollback to savepoint guarda;
+select 'PRUEBA oc6r3z · 2: un cobro posterior devuelto: ' || case when :'paro'::boolean then 'PARA (arriba, su error).' else (1/0)::text end;
 do $$ begin
   if pg_temp.huella() <> (select h from _h) then raise exception 'PRUEBA oc6r3z · 2: las guardas han dejado algo cambiado.'; end if;
 end $$;
@@ -219,6 +250,14 @@ select account_id, company_id, id, '2026-12-23', 112.11 from public.customer_inv
 \set ON_ERROR_STOP 1
 rollback to savepoint cobrada;
 select 'PRUEBA oc6r3z · 5: con un cobro apuntado después: ' || case when :'paro'::boolean then 'PARA (arriba, su error).' else (1/0)::text end;
+savepoint traido;
+update public.customer_invoice set import_pending = 0 where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4' and number_text = '2026/1/271';
+\set ON_ERROR_STOP 0
+\i supabase/vuelta-atras/20261223T1000_oc6r3z_cobros_pendientes_repetidos.down.sql
+\set paro :ERROR
+\set ON_ERROR_STOP 1
+rollback to savepoint traido;
+select 'PRUEBA oc6r3z · 5: con un cobro traído después: ' || case when :'paro'::boolean then 'PARA (arriba, su error).' else (1/0)::text end;
 \i supabase/vuelta-atras/20261223T1000_oc6r3z_cobros_pendientes_repetidos.down.sql
 do $$ begin
   if to_regclass('public.conta_respaldo_oc6r3z_cobros') is not null then raise exception 'PRUEBA oc6r3z · 5: la vuelta atrás tiene que quitar la tabla de respaldo.'; end if;

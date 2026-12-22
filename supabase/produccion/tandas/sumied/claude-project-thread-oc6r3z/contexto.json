@@ -2,7 +2,7 @@
  "_que": "QBO · lo que Cobros enseña pendiente y no se debe · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-22T18:50Z",
  "tanda": {
-  "supabase/migrations/20261223T1000_oc6r3z_cobros_pendientes_repetidos.sql": "4e595f03e93e696fbac9954733c3d1c5"
+  "supabase/migrations/20261223T1000_oc6r3z_cobros_pendientes_repetidos.sql": "3dcee60430248346d9a1703a46010c7c"
  },
  "contexto": {
   "tablas": [

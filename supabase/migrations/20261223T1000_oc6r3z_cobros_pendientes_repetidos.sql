@@ -42,6 +42,9 @@ comment on table public.conta_respaldo_oc6r3z_cobros is
 alter table public.conta_respaldo_oc6r3z_cobros enable row level security;
 revoke all on public.conta_respaldo_oc6r3z_cobros from public, anon, authenticated;
 
+-- Primero los candados y después la tabla, como lo que trae solo de ERP10 (ESP6): al revés, los dos se esperarían.
+select pg_advisory_xact_lock(hashtextextended('conta_traer:58e574ec-012a-4483-9f5b-3501cc023ba4', 0));
+select pg_advisory_xact_lock(hashtextextended('journal_entry_numero:58e574ec-012a-4483-9f5b-3501cc023ba4', 0));
 alter table public.customer_invoice disable trigger trg_customer_invoice_inalterable;
 
 do $$
@@ -57,8 +60,6 @@ begin
   if exists (select 1 from public.conta_respaldo_oc6r3z_cobros) then
     raise exception 'QBO cobros · 1000: el respaldo ya tiene filas (¿ya aplicada?). No se toca nada.';
   end if;
-  perform pg_advisory_xact_lock(hashtextextended('conta_traer:' || v_e::text, 0));
-  perform pg_advisory_xact_lock(hashtextextended('journal_entry_numero:' || v_e, 0));
 
   -- LO QUE HAY QUE HACER, medido entero antes de escribir nada. ----------------------------------------------------------
   -- Los asientos de factura traídos de ERP10 (serie 1), por número.
@@ -84,17 +85,20 @@ begin
     left join _oc_asiento a on a.num = i.number_text and a.entry_date = i.issue_date
     left join public.company_account_link k on k.company_id = v_e and k.entity = 'customer' and k.role = 'principal' and k.company_account_id = a.c43
    where i.company_id = v_e and i.origin = 'traida' and i.entry_id is null;
-  -- Las que tienen asiento y enseñan pendiente: lo que de verdad queda.
+  -- Las que tienen asiento y enseñan pendiente: lo que de verdad queda. Lo cobrado después, menos lo devuelto, en los asientos que la nombran. Si
+  -- la cuenta ya estaba a cero el 31/10/2026, no quedaba nada: un cobro posterior con ese número está de más y no cambia lo pendiente.
   create temp table _oc_pend on commit drop as
-  select i.id, i.number_text as num, i.issue_date, i.total, i.import_pending as antes, a.c43, a.n43, s.saldo, d.cobrado,
-         case when i.issue_date <= v_antes_inicio then least(i.import_pending, greatest(s.saldo, 0)) else i.import_pending end - d.cobrado as queda
+  select i.id, i.number_text as num, i.issue_date, i.total, i.import_pending as antes, a.c43, a.n43, s.saldo, d.cobrado, d.varias,
+         case when i.issue_date <= v_antes_inicio and s.saldo <= 0 then 0
+              when i.issue_date <= v_antes_inicio then least(i.import_pending, s.saldo) - d.cobrado else i.import_pending - d.cobrado end as queda
     from public.customer_invoice i
     left join _oc_asiento a on a.entry_id = i.entry_id
     cross join lateral (select coalesce(sum(l.debit - l.credit), 0) as saldo from public.journal_line l join public.journal_entry j on j.id = l.entry_id
                          where l.company_account_id = a.c43 and j.status = 'validado' and j.entry_date <= v_antes_inicio) s
-    cross join lateral (select coalesce(sum(l.credit), 0) as cobrado from public.journal_line l join public.journal_entry j on j.id = l.entry_id
-                         where l.company_account_id = a.c43 and j.status = 'validado' and j.entry_date > v_antes_inicio and l.credit > 0
-                           and split_part(j.concept, '-', 1) = i.number_text) d
+    cross join lateral (select coalesce(sum(l.credit - l.debit), 0) as cobrado, count(*) <> count(distinct j.id) as varias
+                          from public.journal_line l join public.journal_entry j on j.id = l.entry_id
+                         where l.company_account_id = a.c43 and j.status = 'validado' and j.entry_date > v_antes_inicio and j.id <> i.entry_id
+                           and j.concept ~ ('(^|[^0-9/])' || i.number_text || '($|[^0-9/])')) d
    where i.company_id = v_e and i.origin = 'traida' and i.entry_id is not null and i.total > 0 and i.import_pending > 0;
 
   -- LA GUARDA: lo medido el 22/12. ---------------------------------------------------------------------------------------
@@ -121,6 +125,9 @@ begin
     execute format('select count(*) from %s x join _oc_suelta s on s.id = x.%I where s.buena is not null', r.tabla, r.columna) into v_n;
     if v_n > 0 then raise exception 'QBO cobros · 1000: % filas de % son de una copia: se perderían. No se toca nada.', v_n, r.tabla; end if;
   end loop;
+  if exists (select 1 from public.conta_qbo_simplificada_emitida q join _oc_suelta s on s.id = q.invoice_id) then   -- sin clave ajena
+    raise exception 'QBO cobros · 1000: una suelta es una simplificada emitida en Sumied. No se toca nada.';
+  end if;
   if exists (select 1 from _oc_suelta s join public.customer_invoice i on i.id = s.id where s.buena is not null and (i.pdf_path is not null or i.sent_at is not null or i.hash is not null)) then
     raise exception 'QBO cobros · 1000: una copia tiene PDF, envío o huella. No se toca nada.';
   end if;
@@ -131,6 +138,19 @@ begin
     into v_x from _oc_pend;
   if v_x.n <> 694 or v_x.antes <> 114674.14 or v_x.a_cero <> 693 or v_x.queda <> 112.11 or v_x.cual <> '2026/1/271' or v_x.mal <> 0 or v_x.con_saldo <> 4 or v_x.cuentas_con_saldo <> 4 then
     raise exception 'QBO cobros · 1000: las que enseñan pendiente no son las que se midieron el 22/12: %. No se toca nada.', to_jsonb(v_x);
+  end if;
+  -- Ninguna deuda de cliente en otra cuenta (431, 436, otra 430…): el 31/10/2026 solo debían esas 4 cuentas.
+  if (select array_agg(c43 order by c43) from (select l.company_account_id as c43 from public.journal_line l join public.journal_entry j on j.id = l.entry_id join public.company_account c on c.id = l.company_account_id
+                       where j.company_id = v_e and j.status = 'validado' and j.entry_date <= v_antes_inicio and c.code ~ '^4[34]' group by 1 having sum(l.debit - l.credit) > 0) q)
+       is distinct from (select array_agg(c43 order by c43) from _oc_pend where saldo > 0 and issue_date <= v_antes_inicio) then
+    raise exception 'QBO cobros · 1000: el 31/10/2026 debía dinero alguna cuenta de cliente que no es de las 4 medidas. No se toca nada.';
+  end if;
+  -- De las que se dan por cobradas después: ningún cobro repartido ni nada al debe de su cuenta que no sea una factura (una devolución).
+  if exists (select 1 from _oc_pend p where p.cobrado <> 0 and p.queda <> p.antes and (p.saldo > 0 or p.issue_date > v_antes_inicio)
+              and (p.varias or exists (select 1 from public.journal_line l join public.journal_entry j on j.id = l.entry_id
+                                        where l.company_account_id = p.c43 and j.status = 'validado' and j.entry_date > v_antes_inicio and l.debit > 0
+                                          and j.source_type not in ('customer_invoice', 'migrated')))) then
+    raise exception 'QBO cobros · 1000: una factura cobrada después del 31/10/2026 tiene una devolución o un cobro repartido. No se toca nada.';
   end if;
   if exists (select 1 from public.customer_invoice_payment p where p.invoice_id in (select id from _oc_pend union all select id from _oc_suelta)) then
     raise exception 'QBO cobros · 1000: una de estas facturas ya tiene un cobro apuntado en Sumied: se descontaría dos veces. No se toca nada.';
