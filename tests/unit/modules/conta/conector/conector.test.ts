@@ -1,6 +1,6 @@
 // tests/unit/modules/conta/conector/conector.test.ts
 //
-// IAN1 · El conector de Sumied para la IA de cada usuario: el permiso (OAuth con PKCE), lo que ve la IA (tres consultas de
+// IAN1 · El conector de Sumied para la IA de cada usuario: el permiso (OAuth con PKCE), lo que ve la IA (cuatro consultas de
 // solo leer) y lo que se le contesta (cifras del motor de siempre, identificadores tapados). Y que las direcciones públicas,
 // la función y la base digan lo mismo.
 import { existsSync, readFileSync } from 'node:fs'
@@ -70,9 +70,9 @@ describe('lo que habla con la IA', () => {
     expect((await pide('initialize', { protocolVersion: '2025-06-18' }))!.result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'sumied' } })
     expect((await pide('initialize', { protocolVersion: '1999-01-01' }))!.result).toMatchObject({ protocolVersion: VERSIONES[0] })
   })
-  it('tres consultas y todas de solo leer', async () => {
+  it('cuatro consultas y todas de solo leer', async () => {
     const r = (await pide('tools/list'))!.result as { tools: typeof CONSULTAS }
-    expect(r.tools.map((t) => t.name)).toEqual(['buscar_cliente', 'ver_ficha', 'ver_lo_que_debe'])
+    expect(r.tools.map((t) => t.name)).toEqual(['buscar_cliente', 'ver_ficha', 'ver_lo_que_debe', 'correo_cobro_pendiente'])
     expect(r.tools.every((t) => t.annotations.readOnlyHint && !t.annotations.destructiveHint)).toBe(true)
   })
   it('ejecuta la que existe, con su dato; sin él o con otra, lo dice', async () => {
@@ -149,18 +149,20 @@ describe('las direcciones, la función y la base dicen lo mismo', () => {
   it('la página del permiso no se puede meter dentro de otra', () => {
     expect(JSON.stringify(vercel.headers)).toContain("frame-ancestors 'none'")
   })
-  it('todo lo que la función pide a la base está en la 0030 (regla 40)', () => {
+  const sql2 = leer('supabase/migrations/20261222T0330_ian2_correo_cobro.sql')
+  const firma = leer('supabase/migrations/20261217T1615_crmp2_firma_despacho.sql')
+  it('todo lo que la función pide a la base existe (regla 40)', () => {
     const pedidas = [...funcion.matchAll(/\.rpc\('([a-z_]+)'/g)].map((m) => m[1])
     expect(pedidas.length).toBeGreaterThan(12)
-    for (const f of pedidas) expect(sql, f).toContain(`create or replace function public.${f}(`)
+    for (const f of pedidas) expect(sql + sql2 + firma, f).toContain(`create or replace function public.${f}(`)
   })
   it('solo lee: la función no toca ninguna tabla por su cuenta', () => {
     expect(funcion).not.toMatch(/(admin|bd)\s*\.from\(|\.(insert|update|upsert)\(/)
   })
-  it('las tres consultas corren con la sesión de la persona, no con la del servidor', () => {
-    for (const f of ['conta_crm_conector_buscar', 'conta_crm_conector_ficha', 'conta_cobro_conector_deuda']) {
+  it('las cuatro consultas corren con la sesión de la persona, no con la del servidor', () => {
+    for (const f of ['conta_crm_conector_buscar', 'conta_crm_conector_ficha', 'conta_cobro_conector_deuda', 'conta_cobro_conector_correo']) {
       expect(funcion).toContain(`bd.rpc('${f}'`)
-      expect(sql).toMatch(new RegExp(`function public\\.${f}\\([^)]*\\) returns jsonb\\nlanguage plpgsql stable security invoker`))
+      expect(sql + sql2).toMatch(new RegExp(`function public\\.${f}\\([^)]*\\) returns jsonb\\nlanguage plpgsql stable security invoker`))
     }
   })
   it('la vuelta atrás quita cada tabla y cada función de la tanda', () => {

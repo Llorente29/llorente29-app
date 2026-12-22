@@ -6,8 +6,8 @@
 import { desgloseDeLaBase, euros, SIN_EXTRAS, type ExtrasDesglose } from '../cobros/desgloseCarta.ts'
 import { SECCIONES, taparIdentificadores, type MaterialFicha, type SeccionResumen } from '../crm/resumenFicha.ts'
 
-const limpio = (x: unknown) => taparIdentificadores(String(x ?? '')).replace(/\s+/g, ' ').trim()
-const fecha = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
+export const limpio = (x: unknown) => taparIdentificadores(String(x ?? '')).replace(/\s+/g, ' ').trim()
+export const fecha = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
 
 export interface Busqueda { clientes: { id: string; nombre: string; ciudad: string | null; estado: string | null }[]; total: number }
 

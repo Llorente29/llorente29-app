@@ -1,8 +1,8 @@
 {
- "_que": "IAN1 · El conector de la IA · la 0030 solo añade las seis tablas conta_conector_* y funciones nuevas (el permiso, las llaves, el tope y tres consultas de leer): no cambia nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
- "medido": "2026-12-21T23:30Z",
+ "_que": "IAN2 · El correo de cobro pendiente · la 0330 solo añade la tabla conta_cobro_entrega_cuenta y tres funciones nuevas: no cambia nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-22T01:10Z",
  "tanda": {
-  "supabase/migrations/20261222T0030_ian1_conector_ia.sql": "fd4e5b880381ff73fa2aa11c4e1fc2b9"
+  "supabase/migrations/20261222T0330_ian2_correo_cobro.sql": "c8def2d503043849889715073f725abb"
  },
  "contexto": {
   "tablas": [],

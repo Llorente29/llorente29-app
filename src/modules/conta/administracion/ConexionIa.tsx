@@ -5,6 +5,7 @@
 // conexiones de todos. Nace apagado. Lo que hace cada botón se confirma con contenido (regla 8).
 import { useEffect, useState } from 'react'
 import { Copy } from 'lucide-react'
+import { PETICIONES } from '../conector/peticiones'
 import { cortar, direccionDelConector, encender, leerEstado, textoAlCambiar, type Conexion, type EstadoConexion } from '../conector/api'
 
 const dia = (f: string) => new Date(f).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid' })
@@ -33,9 +34,9 @@ export default function ConexionIa({ cuenta }: { cuenta: string }) {
     } finally { setOcupado(false) }
   }
 
-  const copiar = () => navigator.clipboard.writeText(direccion).then(
-    () => setAviso({ tono: 'bien', texto: `Copiada: ${direccion}` }),
-    () => setAviso({ tono: 'mal', texto: 'El navegador no deja copiar. Selecciona la dirección y cópiala a mano.' }))
+  const copiar = (texto: string) => navigator.clipboard.writeText(texto).then(
+    () => setAviso({ tono: 'bien', texto: `Copiado: ${texto}` }),
+    () => setAviso({ tono: 'mal', texto: 'El navegador no deja copiar. Selecciona el texto y cópialo a mano.' }))
 
   const cortarla = (c: Conexion) => hacer(async () => {
     await cortar(cuenta, c.id)
@@ -50,8 +51,8 @@ export default function ConexionIa({ cuenta }: { cuenta: string }) {
       <section className="acg-tarjeta" aria-label="El despacho">
         <h3>El despacho<small>{estado ? (estado.activo ? 'conexión encendida' : 'conexión apagada') : 'leyendo…'}</small></h3>
         <div className="acg-dentro">
-          <p className="acg-nota-dentro">Con la conexión encendida, cada persona puede dar permiso a su IA para <b>buscar clientes, ver su ficha y ver lo que deben</b>. Solo lee: no cambia ni envía nada.
-            Cada una ve lo mismo que ve en Sumied, y los DNI, NIF, IBAN y números de la Seguridad Social salen tapados. Lo que se pregunta llega a la IA de esa persona.</p>
+          <p className="acg-nota-dentro">Con la conexión encendida, cada persona puede dar permiso a su IA para <b>buscar clientes, ver su ficha, ver lo que deben y preparar el correo de cobro pendiente</b>. Solo lee: no cambia ni envía nada.
+            Cada una ve lo mismo que ve en Sumied, y los DNI, NIF, IBAN y números de la Seguridad Social de los clientes salen tapados. En el correo de cobro sí sale la cuenta del despacho, para que puedan pagar. Lo que se pregunta llega a la IA de esa persona.</p>
           {estado?.es_admin
             ? <div className="acg-festivos-fila">
                 <button type="button" className="acg-boton" disabled={ocupado} onClick={() => { void hacer(async () => textoAlCambiar(!estado.activo, await encender(cuenta, !estado.activo))) }}>
@@ -67,12 +68,26 @@ export default function ConexionIa({ cuenta }: { cuenta: string }) {
           <div className="acg-dentro">
             <div className="acg-festivos-fila">
               <label className="acg-festivos-campo acg-direccion-ia"><span>Dirección del conector</span><input readOnly value={direccion} onFocus={(e) => e.target.select()} /></label>
-              <button type="button" className="acg-boton" onClick={() => { void copiar() }}><Copy size={13} aria-hidden /> Copiar</button>
+              <button type="button" className="acg-boton" onClick={() => { void copiar(direccion) }}><Copy size={13} aria-hidden /> Copiar</button>
             </div>
             <p className="acg-nota-dentro"><b>En Claude:</b> Ajustes › Conectores › Añadir conector personalizado. Ponle «Sumied», pega la dirección y pulsa Conectar. Se abre Sumied para que des tu permiso.</p>
             <p className="acg-nota-dentro"><b>En ChatGPT:</b> hace falta un plan de pago, y el sitio donde se añade cambia según el plan.</p>
-            <p className="acg-nota-dentro">Después pregunta, por ejemplo: «Busca en Sumied a tal cliente y dime lo que debe». Hasta {estado.tope} preguntas por persona y día.</p>
           </div>
+        </section>
+      )}
+
+      {estado?.activo && (
+        <section className="acg-tarjeta" aria-label="Qué puedo pedir">
+          <h3>Qué puedo pedir<small>hasta {estado.tope} consultas por persona y día</small></h3>
+          <ul className="acg-dentro acg-peticiones-ia">
+            {PETICIONES.map((p) => (
+              <li key={p.id}>
+                <span><b>{p.titulo}</b>{p.que}<q>{p.ejemplo}</q></span>
+                <button type="button" className="acg-boton" onClick={() => { void copiar(p.ejemplo) }} aria-label={`Copiar el ejemplo de ${p.titulo}`}><Copy size={13} aria-hidden /> Copiar</button>
+              </li>
+            ))}
+          </ul>
+          <p className="acg-nota-dentro acg-peticiones-pie">Escríbelo o dilo en tu IA con el nombre de tu cliente. Lo que un cliente ha adelantado se apunta en su ficha, en Cobros y facturas › Entregas a cuenta, y el correo lo resta.</p>
         </section>
       )}
 
