@@ -147,12 +147,15 @@ describe('R23i · cuota frente a suelto (Julio, 22/12)', () => {
   const guardado = 'Le enviamos adjunta la factura {numero}, de los servicios de {mes}.'
   const datos = { cliente: 'Cliente de Prueba', numero: '2027/1/1', mes: '2027-01', empresa: 'Gestoría de Prueba' }
   it('una cuota: los servicios del mes anterior, con el texto ya guardado', () => {
-    expect(correoFacturaQbo({ asunto: null, cuerpo: guardado }, { ...datos, cuota: true }).texto)
+    expect(correoFacturaQbo({ asunto: null, cuerpo: guardado }, { ...datos, mesDeCuota: '2027-01' }).texto)
       .toContain('la factura 2027/1/1, de su cuota mensual por los servicios de diciembre de 2026.')
   })
+  it('un atrasado facturado después conserva el mes de su cargo', () => {
+    expect(correoFacturaQbo({ asunto: null, cuerpo: guardado }, { ...datos, mesDeCuota: '2026-12' }).texto).toContain('servicios de noviembre de 2026.')
+  })
   it('un suelto o un extra: sin la frase del mes', () => {
-    expect(correoFacturaQbo({ asunto: null, cuerpo: guardado }, { ...datos, cuota: false }).texto).toContain('la factura 2027/1/1.')
-    const serie = correoFacturaQbo({ asunto: null, cuerpo: null }, { ...datos, cuota: false, servicios: 'Alta de autónomo' }).texto
+    expect(correoFacturaQbo({ asunto: null, cuerpo: guardado }, { ...datos, mesDeCuota: null }).texto).toContain('la factura 2027/1/1.')
+    const serie = correoFacturaQbo({ asunto: null, cuerpo: null }, { ...datos, mesDeCuota: null, servicios: 'Alta de autónomo' }).texto
     expect(serie).toContain('emite a su nombre, por estos conceptos: Alta de autónomo.')
     expect(serie).not.toContain('servicios de')
   })

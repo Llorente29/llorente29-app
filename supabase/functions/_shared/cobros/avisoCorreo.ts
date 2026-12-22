@@ -161,8 +161,8 @@ function conDesglose(pars: string[], hay: boolean): string[] {
 
 /** ¿Lo que se debe de ese mes son todo cuotas mensuales? */
 function esDeCuota(d: DecoradoAviso['desglose'], mes: string): boolean {
-  const delMes = (d?.lineas ?? []).filter((l) => l.pendienteCent > 0 && l.cargado?.slice(0, 7) === mes)
-  return delMes.length > 0 && delMes.every((l) => l.cuota)
+  const delMes = (d?.lineas ?? []).filter((l) => l.pendienteCent > 0 && (l.mesCuota ?? l.cargado?.slice(0, 7)) === mes)
+  return delMes.length > 0 && delMes.every((l) => l.mesCuota === mes)
 }
 
 /** El correo del aviso, como le llega: el texto de la empresa (o el de serie) con los huecos rellenos, con la cara de los

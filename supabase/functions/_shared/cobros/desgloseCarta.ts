@@ -17,6 +17,7 @@
 //     dice con las dos cifras (regla 31).
 
 import { recargoDevuelto } from './recobro.ts'
+import { lineaAparte } from '../cobro/avisoDeCargo.ts'
 import { mesAnterior } from '../cobro/recibo.ts'
 import { clasificar, esDeudaAnterior, type CobroSinCuota, type CuotaClasificada, type CuotaDevuelta } from './impagados.ts'
 
@@ -60,8 +61,8 @@ export interface ExtrasDesglose {
   otraVia: ReadonlyMap<string, PagoOtraVia>
   /** C6 · El número de la nota de cargo de cada cuota que es el cargo de una nota: id del cargo → NC-AAAA-nnnnn. */
   notas?: ReadonlyMap<string, string>
-  /** Julio, 22/12 · Los cargos que son la cuota de una suscripción mensual (o una nota de cargo del mes). */
-  cuotas?: ReadonlySet<string>
+  /** Julio, 22/12 · Los cargos que son una cuota mensual: id del cargo → mes del cargo original («AAAA-MM»). */
+  cuotas?: ReadonlyMap<string, string>
 }
 export const SIN_EXTRAS: ExtrasDesglose = { conceptos: new Map(), otraVia: new Map(), notas: new Map() }
 
@@ -72,8 +73,8 @@ export interface LineaDesglose {
   nota: string | null
   /** AAAA-MM-DD del cargo; null en la deuda anterior (no se cargó en Sumied). */
   cargado: string | null
-  /** ¿Es una cuota mensual? Entonces la línea dice de qué mes son los servicios. */
-  cuota: boolean
+  /** El mes del cargo si es una cuota mensual (entonces la línea dice de qué mes son los servicios); null si no. */
+  mesCuota: string | null
   devuelto: string | null
   importeCent: number
   /** «12/11 · transferencia a QBO Integrity», o null si no está pagada. */
@@ -116,8 +117,8 @@ function conceptoDe(c: CuotaClasificada, x: ExtrasDesglose): string {
   if (esDeudaAnterior(c)) return `${c.concepto || 'Deuda anterior'} (desde el ${ddmmaaaa(c.fecha)})`
   const servicio = x.conceptos.get(c.gcId)
   const nota = x.notas?.get(c.gcId)
-  const mes = c.fecha.slice(0, 7) || c.mes
-  if (x.cuotas?.has(c.gcId)) {
+  const mes = x.cuotas?.get(c.gcId)
+  if (mes) {
     const s = `${nota ? `Nota de cargo ${nota} · cuota` : 'Cuota'} por servicios de ${mesEnPalabras(mesAnterior(mes))}`
     return `${s}${servicio ? ` · ${servicio}` : ''}`
   }
@@ -135,7 +136,7 @@ export function desgloseDelCliente(cs: readonly CuotaClasificada[], partyId: str
   const lineas: LineaDesglose[] = suyas.map((c) => {
     const debe = c.situacion === 'impagado' ? c.debeCent : 0
     return {
-      id: c.gcId, concepto: conceptoDe(c, x), nota: x.notas?.get(c.gcId) ?? null, cuota: !esDeudaAnterior(c) && !!x.cuotas?.has(c.gcId), cargado: esDeudaAnterior(c) ? null : c.fecha || null, devuelto: esDeudaAnterior(c) ? null : (c.devueltoEl ?? (c.clase === 'devuelto' ? c.fecha : null)),
+      id: c.gcId, concepto: conceptoDe(c, x), nota: x.notas?.get(c.gcId) ?? null, mesCuota: esDeudaAnterior(c) ? null : x.cuotas?.get(c.gcId) ?? null, cargado: esDeudaAnterior(c) ? null : c.fecha || null, devuelto: esDeudaAnterior(c) ? null : (c.devueltoEl ?? (c.clase === 'devuelto' ? c.fecha : null)),
       importeCent: c.cent, pagado: comoSePago(c, x), pendienteCent: debe, recargoCent: debe > 0 ? c.recargoCent : 0,
     }
   })
@@ -214,8 +215,9 @@ export async function leerExtrasDesglose(bd: LectorBd, empresa: string, partyId:
   const recibos = filas(await bd.from('conta_recibo_control').select('mes, lineas').eq('company_id', empresa).eq('party_id', partyId).gte('mes', '2026-11'), 'los recibos del cliente')
   const conceptos = conceptosDeRecibos(recibos)
   // C6 · Las notas de cargo del cliente (conta_recibo: company_id, party_id, gc_cobro_id, numero; comprobado el 17/12).
-  const notas = notasDeFilas(filas(await bd.from('conta_recibo').select('gc_cobro_id, numero').eq('company_id', empresa).eq('party_id', partyId).gte('mes', '2026-11'), 'las notas de cargo del cliente'))
-  const cuotas = await cuotasMensuales(bd, empresa, recibos, notas)
+  const filasNota = filas(await bd.from('conta_recibo').select('gc_cobro_id, numero, mes, lineas').eq('company_id', empresa).eq('party_id', partyId).gte('mes', '2026-11'), 'las notas de cargo del cliente')
+  const notas = notasDeFilas(filasNota)
+  const cuotas = await cuotasMensuales(bd, empresa, recibos, filasNota)
   if (!pagadasOtraVia.length) return { conceptos, otraVia: new Map(), notas, cuotas }
   const ov = filas(await bd.from('conta_gc_cobro_otra_via').select('gc_id, via, movement_id').eq('company_id', empresa).in('gc_id', pagadasOtraVia), 'lo pagado por otra vía')
   const movs = [...new Set(ov.map((f) => txt(f.movement_id)).filter((m): m is string => !!m))]
@@ -235,17 +237,43 @@ export async function leerExtrasDesglose(bd: LectorBd, empresa: string, partyId:
   return { conceptos, otraVia: otraViaDeFilas(ov, empresaDe), notas, cuotas }
 }
 
-/** De los cargos de los recibos del cliente, los de una suscripción mensual de GoCardless; y los de sus notas de cargo. */
-async function cuotasMensuales(bd: LectorBd, empresa: string, recibos: readonly Record<string, unknown>[], notas: ReadonlyMap<string, string>): Promise<Set<string>> {
-  const out = new Set(notas.keys())
-  const ids = [...new Set(recibos.flatMap((r) => (Array.isArray(r.lineas) ? (r.lineas as Record<string, unknown>[]) : []).map((l) => txt(l?.id))).filter((x): x is string => !!x))]
+/**
+ * Julio, 22/12 · Qué cargos son una cuota mensual y de qué mes. Los de una nota de cargo: el mes de la nota, si ninguna línea va
+ * aparte (extra, suelto, anual). Los demás: de una suscripción de cada mes, con el mes del primer recibo en que salieron (si se
+ * pasó de nuevo, su fecha cambia) o el de su cargo.
+ */
+async function cuotasMensuales(bd: LectorBd, empresa: string, recibos: readonly Record<string, unknown>[], notas: readonly Record<string, unknown>[]): Promise<Map<string, string>> {
+  const out = new Map<string, string>()
+  const lineasDe = (r: Record<string, unknown>) => (Array.isArray(r.lineas) ? (r.lineas as Record<string, unknown>[]) : [])
+  const deNota = new Set<string>()
+  const conCargo = notas.filter((n) => txt(n.gc_cobro_id))
+  if (conCargo.length) {
+    const ids = [...new Set(conCargo.flatMap(lineasDe).map((l) => String(l.asignacionId ?? '').replace(/^linea:/, '')).filter((x) => /^[0-9a-f-]{36}$/i.test(x)))]
+    const sueltos = new Set(ids.length ? filas(await bd.from('conta_linea').select('id').eq('company_id', empresa).in('id', ids).eq('tipo', 'suelto'), 'los conceptos de las notas').map((x) => String(x.id)) : [])
+    for (const n of conCargo) {
+      const g = String(n.gc_cobro_id), l = lineasDe(n), mes = txt(n.mes)
+      deNota.add(g)
+      if (mes && l.length && !l.some((x) => lineaAparte(x, sueltos))) out.set(g, mes)
+    }
+  }
+  const primero = new Map<string, string>()
+  for (const r of recibos) {
+    const mes = txt(r.mes)
+    if (!mes) continue
+    for (const l of lineasDe(r)) { const id = txt(l.id); if (id && (!primero.has(id) || mes < primero.get(id)!)) primero.set(id, mes) }
+  }
+  const ids = [...primero.keys()].filter((x) => !deNota.has(x))
   if (!ids.length) return out
-  const cargos = filas(await bd.from('conta_gc_cobro').select('gc_id, suscripcion_gc_id').eq('company_id', empresa).in('gc_id', ids), 'los cargos del cliente')
+  const cargos = filas(await bd.from('conta_gc_cobro').select('gc_id, fecha, suscripcion_gc_id').eq('company_id', empresa).in('gc_id', ids), 'los cargos del cliente')
   const subs = [...new Set(cargos.map((c) => txt(c.suscripcion_gc_id)).filter((x): x is string => !!x))]
   if (!subs.length) return out
-  const mensuales = new Set(filas(await bd.from('conta_gc_suscripcion').select('gc_id, intervalo').eq('company_id', empresa).in('gc_id', subs), 'las suscripciones del cliente')
-    .filter((s) => s.intervalo === 'monthly').map((s) => String(s.gc_id)))
-  for (const c of cargos) if (mensuales.has(String(c.suscripcion_gc_id))) out.add(String(c.gc_id))
+  const mensuales = new Set(filas(await bd.from('conta_gc_suscripcion').select('gc_id, intervalo, cada').eq('company_id', empresa).in('gc_id', subs), 'las suscripciones del cliente')
+    .filter((s) => s.intervalo === 'monthly' && Number(s.cada ?? 1) === 1).map((s) => String(s.gc_id)))
+  for (const c of cargos) {
+    if (!mensuales.has(String(c.suscripcion_gc_id))) continue
+    const id = String(c.gc_id), cargo = (txt(c.fecha) ?? '').slice(0, 7), antes = primero.get(id)!
+    out.set(id, cargo && cargo < antes ? cargo : antes)
+  }
   return out
 }
 

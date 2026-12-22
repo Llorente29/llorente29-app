@@ -111,7 +111,7 @@ describe('C6 · la nota en la carta y en la transferencia', () => {
 })
 
 describe('Julio, 22/12 · la reclamación dice de qué mes son los servicios de cada cuota', () => {
-  const d = desgloseDeLaBase(IMP, P, { ...EXTRAS, cuotas: new Set(['PM-DIC', 'PM-ENE', 'PM-FEB']) })
+  const d = desgloseDeLaBase(IMP, P, { ...EXTRAS, cuotas: new Map([['PM-DIC', '2026-12'], ['PM-ENE', '2027-01'], ['PM-FEB', '2027-02']]) })
   const e = { tipo: 'aviso' as const, n: 1, de: 3, cliente: 'Cliente de Ejemplo', empresa: 'Gestoría de Prueba', mes: '2027-02', importe_cent: d.totalCent, referencia: null, suspension_dia: null, textos: null, iban: null }
   const vias: Vias = { tarjeta: false, bizum: false, transferencia: true, domiciliacion: false }
   it('cada cuota con su mes; la nota conserva su número', () => {
