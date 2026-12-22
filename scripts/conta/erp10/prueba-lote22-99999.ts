@@ -51,6 +51,17 @@ for (const cod of CODIGOS) {
   }
   for (const [c, n] of [...estados].sort()) sal(`c${cod}.${c}`, n)
   if (!l) { sal(`c${cod}.no_abre`, 1); continue }
+  // Los grupos de gastos que Sumied no tiene (30…): de qué hablan, sin su texto.
+  try {
+    for (const g of await l.todas<Fila>('/api/grupogastos?$orderby=Clave')) {
+      const clave = String(g.Clave ?? '').replace(/[^0-9]/g, ''), d = String(g.Descripcion ?? '')
+      if (Number(clave) < 28) continue
+      sal(`c${cod}.grupo${clave}`, /inver/i.test(d) ? 'inversion' : /amort/i.test(d) ? 'amortizacion' : /dedu/i.test(d) ? 'no_deducible' : /iva|i\.v\.a/i.test(d) ? 'iva' : 'otro')
+      sal(`c${cod}.grupo${clave}.letras`, d.length)
+      for (const [c, v] of Object.entries(g)) if (typeof v === 'boolean' || typeof v === 'number') sal(`c${cod}.grupo${clave}.${c.toLowerCase().slice(0, 20)}`, Number(v))
+    }
+  } catch (e) { sal(`c${cod}.grupos_fallo`, Number((e as { status?: number })?.status ?? 0)) }
+  if (process.env.SOLO_GRUPOS === '1') continue
   for (const ej of EJS) for (const [lib, ruta, gr, im] of [
     ['e', '/api/facturasestimaciones/emitidas', 'GrupoIngresos', 'ImporteIngreso'], ['r', '/api/facturasestimaciones/recibidas', 'GrupoGastos', 'ImporteGasto']] as const) {
     const p = `c${cod}.y${ej}.${lib}`
