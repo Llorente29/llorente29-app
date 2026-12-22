@@ -184,7 +184,8 @@ test('cobranza viva · gestión: promesa, llamada, justificante, confirmar y el 
 
   // Limpieza: se cancela.
   await page.unrouteAll({ behavior: 'ignoreErrors' })
-  await panel.getByRole('combobox', { name: 'Estado' }).selectOption('cancelada')
+  await panel.getByRole('button', { name: 'Estado', exact: true }).click()
+  await panel.getByRole('menuitem', { name: 'Cancelada' }).click()
   await expect(aviso).toContainText('Estado: Cancelada')
 
   expect(errores).toEqual([])
