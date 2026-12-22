@@ -1,6 +1,6 @@
 -- supabase/vuelta-atras/20261222T2000_wncd1m_cn5a_cuadre_sociedad.down.sql
--- CN5a · La vuelta atrás: fuera el cron, el correo como estaba (de su respaldo), las funciones nuevas y la tabla de los meses leídos (solo
--- lleva lecturas a medias). La columna «factura» y las pasadas ya guardadas se quedan: no estorban a nadie.
+-- CN5a · La vuelta atrás, todo como estaba: fuera el cron, el correo desde su respaldo, las funciones nuevas, la tabla de los meses leídos (solo
+-- lleva lecturas a medias) y la columna «factura» (se vuelve a llenar en cada pasada).
 do $$ begin
   if exists (select 1 from pg_extension where extname = 'pg_cron') then
     if exists (select 1 from cron.job where jobname = 'conta-erp10-cuadre-sociedad') then perform cron.unschedule('conta-erp10-cuadre-sociedad'); end if;
@@ -15,3 +15,4 @@ drop function if exists public.conta_erp10_cuadre_sociedad_emitidas(uuid, date, 
 drop function if exists public.conta_erp10_cuadre_sociedades_pendientes(date);
 drop function if exists public.conta_erp10_cuadre_es_sociedad(uuid);
 drop table if exists public.conta_erp10_cuadre_sociedad_mes;
+alter table public.conta_erp10_cuadre_diferencia drop column if exists factura;

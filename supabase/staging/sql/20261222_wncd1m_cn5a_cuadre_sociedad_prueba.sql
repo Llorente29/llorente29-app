@@ -178,6 +178,7 @@ end $$;
 do $$ begin
   if md5(pg_get_functiondef('public.conta_erp10_cuadre_avisar(date, boolean)'::regprocedure)) is distinct from (select huella from cn5a_antes)
      or to_regclass('public.conta_erp10_cuadre_sociedad_mes') is not null
+     or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_erp10_cuadre_diferencia' and column_name = 'factura')
      or exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and proname like 'conta_erp10_cuadre_sociedad%') then
     raise exception 'PRUEBA CN5a · 6: la vuelta atrás tiene que dejar el correo como estaba y quitar lo nuevo.';
   end if;
