@@ -1,0 +1,3 @@
+# 8kzesm · El correo de factura de Anny y QBO, de tú (cambia dos filas de conta_envio_facturas_ajuste): desde la rama, solo en ROLLBACK.
+supabase/migrations/20261222T1145_8kzesm_correo_factura_de_tu.sql
+supabase/staging/sql/20261222_8kzesm_correo_factura_prueba.sql

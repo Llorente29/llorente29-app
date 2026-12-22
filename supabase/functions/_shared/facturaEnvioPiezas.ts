@@ -7,11 +7,13 @@
 // por el MISMO camino. Lo único que cambia es quién empieza el envío (`empezar`): la persona que pulsa (su sesión) o el
 // servidor en nombre de quien mandó el cargo (conta_envio_factura_nota_empezar).
 
+import { lineaAparte } from "./cobro/avisoDeCargo.ts";
 import { cuentaPuedeSalir } from "./puerta.ts";
 import { MARCAS } from "./marcas.ts";
 import { cerrojoMarca } from "../send-email/marca.ts";
 import { PLANTILLA_FACTURA_VENTA } from "./facturaVentaCorreo.ts";
 import { textoDelCobro } from "./facturaQboCorreo.ts";
+import { tratoDe } from "./cobro/periodoServicios.ts";
 import { enviarFacturaQbo, porqueDelProveedor, type CorreoAlProveedor, type Piezas } from "./facturaQboEnviar.ts";
 import { credencialesGoogle, enviarPorGmail } from "./gmail/gmail.ts";
 import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from "./gmail/conexion.ts";
@@ -94,25 +96,69 @@ export function piezasDeEnvio(srv: Servicio, empezar: Piezas["empezar"]): Piezas
     },
     // CB4 · Quién factura, qué servicios lleva y cómo se cobró. Solo lectura; si algo no se puede leer, esa parte queda vacía.
     detalle: async (envio, empresa) => {
-      const fuera = { emisor: null as string | null, servicios: null as string | null, cobro: null as string | null };
+      const fuera = { emisor: null as string | null, servicios: null as string | null, cobro: null as string | null, mesDeCuota: null as string | null, trato: null as "tu" | "vosotros" | null };
       const { data: env } = await srv.from("conta_factura_envio").select("invoice_id").eq("id", envio).eq("company_id", empresa).maybeSingle();
       const factura = env?.invoice_id as string | undefined;
       if (!factura) return fuera;
       const [c, l, r] = await Promise.all([
         srv.from("company").select("legal_name, trade_name, tax_id").eq("id", empresa).maybeSingle(),
         srv.from("customer_invoice_line").select("concept, position").eq("invoice_id", factura).eq("company_id", empresa).order("position"),
-        srv.from("conta_recibo").select("cargo_el, confirmado_el, total_cent, cobrar_cent, estado, asiento_devolucion, gc_cobro_id").eq("invoice_id", factura).eq("company_id", empresa).maybeSingle(),
+        srv.from("conta_recibo").select("mes, lineas, cargo_el, confirmado_el, total_cent, cobrar_cent, estado, asiento_devolucion, gc_cobro_id").eq("invoice_id", factura).eq("company_id", empresa).maybeSingle(),
       ]);
       const nombre = String(c.data?.legal_name || c.data?.trade_name || "").trim();
       const nif = String(c.data?.tax_id ?? "").trim();
       const emisor = nombre ? (nif ? `${nombre} (${nif})` : nombre) : null;
       const conceptos = [...new Set(((l.data ?? []) as { concept: string }[]).map((x) => String(x.concept ?? "").replace(/\s+/g, " ").trim()).filter(Boolean))];
       const servicios = conceptos.length ? conceptos.slice(0, 6).join(", ") + (conceptos.length > 6 ? " y otros" : "") : null;
-      return { emisor, servicios, cobro: textoDelCobro(r.data) };
+      return { emisor, servicios, cobro: textoDelCobro(r.data), mesDeCuota: await mesDeLaCuota(srv, empresa, factura, r.data), trato: await tratoDelCliente(srv, empresa, factura) };
     },
     buzonDePruebas: Deno.env.get("CORREO_BUZON_PRUEBAS") ?? null,
     dominiosVerificados: Deno.env.get("CORREO_DOMINIOS_VERIFICADOS") ?? null,
   };
+}
+
+/** Como el aviso de cargo (tratoDe). Si no se puede leer, null. */
+async function tratoDelCliente(srv: Servicio, empresa: string, factura: string): Promise<"tu" | "vosotros" | null> {
+  const f = await srv.from("customer_invoice").select("party_id").eq("id", factura).eq("company_id", empresa).maybeSingle();
+  if (f.error || !f.data?.party_id) return null;
+  const cf = await srv.from("customer_fiscal").select("entity_kind").eq("party_id", f.data.party_id).maybeSingle();
+  if (cf.error) return null;
+  return tratoDe(cf.data?.entity_kind);
+}
+
+/**
+ * Julio, 22/12 · El mes del cargo de la cuota mensual que se factura, o null si no es una cuota. Nota de cargo: su mes, si ninguna
+ * línea va aparte (extra, suelto, anual). Cargos de GoCardless: todos de una suscripción de cada mes y del mismo mes (el del primer
+ * recibo en que salió, por si se pasó de nuevo). Si no se puede saber, null: no se le dice un mes que no es.
+ */
+async function mesDeLaCuota(srv: Servicio, empresa: string, factura: string, recibo: { mes?: unknown; lineas?: unknown } | null): Promise<string | null> {
+  if (recibo) {
+    const lineas = (Array.isArray(recibo.lineas) ? recibo.lineas : []) as Record<string, unknown>[];
+    const ids = lineas.map((l) => String(l.asignacionId ?? "").replace(/^linea:/, "")).filter((x) => /^[0-9a-f-]{36}$/i.test(x));
+    const s = ids.length ? await srv.from("conta_linea").select("id").eq("company_id", empresa).eq("tipo", "suelto").in("id", ids) : { data: [], error: null };
+    if (s.error) return null;
+    const sueltos = new Set(((s.data ?? []) as { id: string }[]).map((x) => String(x.id)));
+    return lineas.length > 0 && !lineas.some((l) => lineaAparte(l, sueltos)) ? String(recibo.mes ?? "") || null : null;
+  }
+  const f = await srv.from("conta_gc_cobro_factura").select("gc_id").eq("company_id", empresa).eq("invoice_id", factura);
+  const gcs = ((f.data ?? []) as { gc_id: string }[]).map((x) => x.gc_id);
+  if (f.error || !gcs.length) return null;
+  const c = await srv.from("conta_gc_cobro").select("gc_id, fecha, suscripcion_gc_id").eq("company_id", empresa).in("gc_id", gcs);
+  const cargos = (c.data ?? []) as { gc_id: string; fecha: string | null; suscripcion_gc_id: string | null }[];
+  if (c.error || cargos.length !== gcs.length || cargos.some((x) => !x.suscripcion_gc_id || !x.fecha)) return null;
+  const subs = [...new Set(cargos.map((x) => String(x.suscripcion_gc_id)))];
+  const m = await srv.from("conta_gc_suscripcion").select("gc_id, intervalo, cada").eq("company_id", empresa).in("gc_id", subs);
+  const mensuales = ((m.data ?? []) as { intervalo: string | null; cada: number | null }[]).filter((x) => x.intervalo === "monthly" && Number(x.cada ?? 1) === 1);
+  if (m.error || mensuales.length !== subs.length) return null;
+  const meses = new Set<string>();
+  for (const x of cargos) {
+    const r = await srv.from("conta_recibo_control").select("mes").eq("company_id", empresa).filter("lineas", "cs", JSON.stringify([{ id: x.gc_id }])).order("mes").limit(1);
+    if (r.error) return null;
+    const primero = ((r.data ?? []) as { mes: string }[])[0]?.mes;
+    const cargo = String(x.fecha).slice(0, 7);
+    meses.add(primero && primero < cargo ? primero : cargo);
+  }
+  return meses.size === 1 ? [...meses][0] : null;
 }
 
 /** C5 · Las piezas del envío de la factura de una nota de cargo: la empieza el servidor en nombre de quien mandó el cargo. */

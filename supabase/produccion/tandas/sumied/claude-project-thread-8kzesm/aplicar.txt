@@ -1,0 +1,3 @@
+# 8kzesm · El correo de factura de Anny y QBO, de tú. Cambia el texto de DOS filas de conta_envio_facturas_ajuste (lleva «autorizo»). No envía nada.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-8kzesm.sql
+supabase/migrations/20261222T1145_8kzesm_correo_factura_de_tu.sql
