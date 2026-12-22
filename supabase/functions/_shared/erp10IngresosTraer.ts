@@ -16,7 +16,7 @@
 // (conta_estimacion_emitida.retencion_tipo_erp10 y retencion_base), para que el cuadre con ERP10 los compare.
 // Puro: sin red ni base. Lo prueba tests/conta/alt4/ingresosTraer.test.ts con filas inventadas.
 
-import { clave, fechaIso, grupoSumied, gruposRepartidos } from './erp10EstimacionTraer.ts'
+import { clave, fechaIso, grupoSumied, gruposRepartidos, suplidoDeErp10 } from './erp10EstimacionTraer.ts'
 import type { EmitidaCorta, OtroIngresoCorto } from './erp10Libros.ts'
 
 type Fila = Record<string, unknown>
@@ -32,12 +32,6 @@ const cero = (x: unknown) => num(x) ?? 0
 const txt = (x: unknown) => (typeof x === 'string' ? x.trim() : x == null ? '' : String(x).trim())
 const e2 = (n: number) => Math.round(n * 100) / 100
 const ent = (x: unknown) => { const n = num(x); return n != null && Number.isInteger(n) ? n : null }
-
-/** LOTE22 · Lo que los grupos de una emitida de ERP10 pasan de su base: su suplido, que ERP10 cuenta en la 01 del 130 (CUA1). 0 si no llevan importe. */
-export function suplidoDeGrupos(tramos: readonly { base: number }[], grupos: readonly { imp: number }[]): number {
-  const g = Math.round(grupos.reduce((s, x) => s + x.imp, 0) * 100)
-  return g === 0 ? 0 : (g - Math.round(tramos.reduce((s, t) => s + t.base, 0) * 100)) / 100
-}
 
 /** Una emitida de ERP10 (API) en la forma corta; sin clave válida, no entra y dice por qué. */
 export function emitidaDeApi(f: Fila): { fila: EmitidaCorta | null; aviso: string | null } {
@@ -64,7 +58,10 @@ export function emitidaDeApi(f: Fila): { fila: EmitidaCorta | null; aviso: strin
   const cobrada = fechaIso(f.FechaPago)
   // LOTE22 · La API no dice el suplido: es lo que sus grupos (ImporteIngreso1..5) pasan de la base (el 196, n.º 4 y 5 de 2026). No es lo que
   // le sobra al total: ahí entra también el céntimo de redondeo, y ERP10 no lo cuenta como ingreso (medido en 160, 680, 388, 392 y 530).
-  const suplido = f.Suplidos != null || f.Suplido != null ? e2(cero(f.Suplidos ?? f.Suplido)) : suplidoDeGrupos(tramos, grupos)
+  // Si los grupos y el total no se confirman, sin suplido: la traída lo dice y no entra.
+  const c100 = (n: number) => Math.round(n * 100)
+  const base = c100(tramos.reduce((s, t) => s + t.base, 0))
+  const suplido = f.Suplidos != null || f.Suplido != null ? e2(cero(f.Suplidos ?? f.Suplido)) : (suplidoDeErp10(base, c100(grupos.reduce((s, x) => s + x.imp, 0)), c100(cero(f.Total)) - base - c100(tramos.reduce((s, t) => s + t.cuota, 0)) - c100(recargo) + c100(cuotaRet)) ?? 0) / 100
   return {
     fila: {
       ...k, fecha: fechaIso(f.Fecha), cliente: txt(f.NombreCliente).slice(0, 120), nif: txt(f.CifCliente), factura: txt(f.NumeroFactura),

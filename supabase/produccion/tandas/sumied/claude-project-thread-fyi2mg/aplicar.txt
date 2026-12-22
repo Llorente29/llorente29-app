@@ -1,8 +1,8 @@
 # LOTE22 · lo que falló en el alta en bloque de autónomos de la noche del 22/12. Rama claude/project-thread-fyi2mg. Se ensaya y se aplica desde
 # main nombrando esta rama, antes de fusionar. Nada va a clientes, ninguna empresa pasa a salida real y en ERP10 no se escribe.
 #
-#   0900  CAMBIA en caliente (con prueba y respaldo) la traída de ERP10, su corrección y la reserva del cuadre; AÑADE el tipo de retención del
-#         1 % de serie y el grupo de gastos 30.
+#   0900  CAMBIA en caliente (con prueba y respaldo) la traída de ERP10, su corrección, la reserva del cuadre y las tres que
+#         buscan una retención por su %; AÑADE el tipo del 1 % de serie, el grupo de gastos 30 y una función interna.
 #   0910  CAMBIA datos: los fallidos de esa noche vuelven a la cola del alta (13), y dos esperan otra vez su cuadre. Ninguna factura.
 #
 # El ensayo y el real los lanza el hilo (regla 7 del proyecto).

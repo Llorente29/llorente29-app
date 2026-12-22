@@ -24,10 +24,10 @@ begin
          causa_texto = format('No cuadró la primera noche (%s diferencias): se queda en prueba hasta que una persona lo cierre.', v.dif),
          cuadre_id = (select c.id from public.conta_erp10_cuadre c where c.company_id = i.company_id and c.origen = 'noche' and c.noche = date '2026-12-22'), actualizado_en = now()
     from (values ('160', 18), ('680', 4)) v(codigo, dif)
-   where i.lote_id = v_viejo and i.codigo = v.codigo and i.estado = 'en_prueba' and i.cuadre_id is null and i.noche_cuadre = date '2026-12-23';
-  update public.conta_alta_bloque_item set estado = 'fallo', cuenta_freno = false, causa = case when codigo = '1180' then 'erp10_no_existe' else 'erp10_claves' end,
+   where i.lote_id = v_viejo and i.codigo = v.codigo and i.estado = 'en_prueba' and i.cuadre_id is null and i.noche_cuadre > date '2026-12-22';
+  update public.conta_alta_bloque_item set lote_id = v_b28, estado = 'fallo', cuenta_freno = false, causa = case when codigo = '1180' then 'erp10_no_existe' else 'erp10_claves' end,
          causa_texto = case when codigo = '1180' then 'ERP10 no encuentra ese código o ese dato.' else 'Faltan o no valen las claves de ERP10 del despacho.' end, actualizado_en = now()
-   where lote_id = v_b28 and codigo in ('1018', '1076', '1180', '1227', '1265') and estado = 'pendiente' and intentos = 0 and company_id is null;
+   where account_id = v_acc and lote_id in (v_b28, v_viejo) and codigo in ('1018', '1076', '1180', '1227', '1265') and estado = 'pendiente' and intentos = 0 and company_id is null;
   update public.conta_alta_bloque b set n_items = x.n
     from (select lote_id, count(*)::int n from public.conta_alta_bloque_item where lote_id in (v_viejo, v_b28) group by lote_id) x where b.id = x.lote_id and b.n_items <> x.n;
   -- El lote viejo, acabado si ya no le queda nada por hacer.

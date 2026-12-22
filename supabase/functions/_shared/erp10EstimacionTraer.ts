@@ -140,18 +140,35 @@ export function gastoErp10(tramos: readonly { base: number }[], grupos: readonly
 /** Los grupos de gastos de ERP10 que no van al 130: I.V.A. soportado, y los que cada empresa numera desde el 29 (suplidos, bien de inversión). */
 const NO_COMPUTA_GASTO = new Set(['19', '29', '30'])
 
+/** Lo que el total de una factura de ERP10 puede bailar por el redondeo de sus cuotas (medido: hasta 3 céntimos). */
+const REDONDEO_TOTAL = 5
+
 /**
- * LOTE22 · Una recibida con un SUPLIDO: ERP10 lo apunta como un grupo más, por justo lo que le sobra al total (total − bases − cuotas −
- * recargos + retención), y sus grupos suman la base MÁS el suplido (medido en el 388, n.º 122 de 2025: grupo 29 «SUPLIDOS», no deducible).
- * Se quita ese grupo del reparto, como el suplido de las emitidas (IMP4): lo demás suma la base. Lo que va al gasto (REQ3) no lo cuenta si su
- * grupo no computa; si computa, sí. Si no es ese caso, los grupos tal cual. Importes en céntimos. Lo usan el alta y el cuadre.
+ * LOTE22 · El SUPLIDO de una factura de ERP10, en céntimos: ERP10 lo apunta como un grupo más, así que sus grupos suman la base MÁS el suplido.
+ * Manda lo que dicen los grupos, y solo vale si el total lo confirma (lo que le sobra: total − bases − cuotas − recargos + retención, salvo el
+ * céntimo de redondeo). null = no se sabe: los grupos van sin importe, con el signo cambiado, o descuadrados. Lo usan el alta y el cuadre.
+ */
+export function suplidoDeErp10(baseCent: number, gruposCent: number, restoCent: number): number | null {
+  if (gruposCent === 0) return null
+  const s = gruposCent - baseCent
+  return Math.abs(s - restoCent) <= REDONDEO_TOTAL ? s : null
+}
+
+/**
+ * LOTE22 · Una recibida con un SUPLIDO (medido en el 388, n.º 122 de 2025: grupo 29 «SUPLIDOS», no deducible). Se quita ese grupo del reparto,
+ * como el suplido de las emitidas (IMP4): lo demás suma la base. Lo que va al gasto (REQ3) no lo cuenta si su grupo no computa; si computa,
+ * sí. Si no es ese caso, los grupos tal cual. Importes en céntimos.
  */
 export function sinSuplidoRecibida<G extends { g: string | null; imp: number }>(grupos: readonly G[], baseCent: number, restoCent: number): { grupos: G[]; fueraDelGasto: number } {
-  const suma = grupos.reduce((s, x) => s + c100(x.imp), 0)
-  if (restoCent === 0 || suma !== baseCent + restoCent) return { grupos: [...grupos], fueraDelGasto: 0 }
-  const i = grupos.map((x) => c100(x.imp)).lastIndexOf(restoCent)
-  if (i < 0 || grupos.filter((x) => x.imp !== 0).length < 2) return { grupos: [...grupos], fueraDelGasto: 0 }
-  return { grupos: grupos.filter((_, j) => j !== i), fueraDelGasto: NO_COMPUTA_GASTO.has(grupos[i].g ?? '') ? restoCent : 0 }
+  const igual = { grupos: [...grupos], fueraDelGasto: 0 }
+  const s = suplidoDeErp10(baseCent, grupos.reduce((n, x) => n + c100(x.imp), 0), restoCent)
+  if (!s || grupos.filter((x) => x.imp !== 0).length < 2) return igual
+  // Si dos grupos llevan justo ese importe, el que no computa; si no, el último.
+  const noComputa = (x: G) => NO_COMPUTA_GASTO.has(x.g ?? '')
+  const suyos = grupos.flatMap((x, i) => (c100(x.imp) === s ? [i] : []))
+  const quita = suyos.filter((i) => noComputa(grupos[i])).at(-1) ?? suyos.at(-1)
+  if (quita === undefined) return igual
+  return { grupos: grupos.filter((_, j) => j !== quita), fueraDelGasto: noComputa(grupos[quita]) ? s : 0 }
 }
 
 /** Una recibida de ERP10 en la forma corta, con sus avisos; si va repartida en varios grupos, con todos ellos. */

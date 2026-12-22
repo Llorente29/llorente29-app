@@ -22,5 +22,6 @@ select clave, valor from (
   select 7, 'catálogo · grupos de gastos', count(*)::text from public.conta_grupo_estimacion where tipo = 'gastos'
   union all
   select 8, 'funciones ' || p.proname, count(*)::text from pg_proc p where p.pronamespace = 'public'::regnamespace
-     and p.proname in ('conta_estimacion_traer_erp10', '_conta_alt8_corregir_recibida', 'conta_erp10_cuadre_reservar') group by p.proname
+     and p.proname in ('conta_estimacion_traer_erp10', '_conta_alt8_corregir_recibida', 'conta_erp10_cuadre_reservar',
+                       'conta_factura_desde_lectura', 'conta_recibida_guardar', 'conta_recibida_modificar_entera') group by p.proname
 ) t order by o, clave;

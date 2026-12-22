@@ -1,4 +1,4 @@
-# LOTE22 · 0900 (tres funciones en caliente y dos filas de catálogo) y 0910 (los fallidos, a la cola; staging no tiene esos lotes: nada). Desde la rama, solo en ROLLBACK.
+# LOTE22 · 0900 (seis funciones en caliente y dos filas de catálogo) y 0910 (los fallidos, a la cola; staging no tiene esos lotes: nada). Desde la rama, solo en ROLLBACK.
 supabase/migrations/20261222T0900_fyi2mg_lote_como_erp10.sql
 supabase/migrations/20261222T0910_fyi2mg_lote_volver_a_pasar.sql
 supabase/staging/sql/20261222_fyi2mg_lote_como_erp10_prueba.sql

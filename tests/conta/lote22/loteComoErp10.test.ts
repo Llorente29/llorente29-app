@@ -3,9 +3,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ClienteErp10, ErrorErp10, FrenoErp10 } from '../../../supabase/functions/_shared/erp10Cliente'
 import { causaDe, siLasClavesValen } from '../../../supabase/functions/_shared/erp10AltaCausa'
-import { recibidaCorta, sinSuplidoRecibida } from '../../../supabase/functions/_shared/erp10EstimacionTraer'
-import { emitidaDeApi, suplidoDeGrupos } from '../../../supabase/functions/_shared/erp10IngresosTraer'
-import { deFilaErp10, gruposSinSuplido, type DocCuadre } from '../../../supabase/functions/_shared/erp10Cuadre'
+import { recibidaCorta, sinSuplidoRecibida, suplidoDeErp10 } from '../../../supabase/functions/_shared/erp10EstimacionTraer'
+import { emitidaDeApi } from '../../../supabase/functions/_shared/erp10IngresosTraer'
+import { comparar, deFilaErp10, gruposSinSuplido, type DocCuadre } from '../../../supabase/functions/_shared/erp10Cuadre'
 import { libro130, type Datos130 } from '../../../supabase/functions/_shared/erp10Cuadre130'
 
 /** Un ERP10 que contesta al entrar lo que diga la lista, por orden (el último, para siempre). */
@@ -78,6 +78,10 @@ describe('LOTE22 · el suplido de una recibida', () => {
     expect(sinSuplidoRecibida(g, 10000, 1)).toEqual({ grupos: g, fueraDelGasto: 0 })
     expect(sinSuplidoRecibida([{ g: '14', imp: 100 }, { g: '15', imp: 8.5 }], 10000, 850)).toEqual({ grupos: [{ g: '14', imp: 100 }], fueraDelGasto: 0 })
     expect(sinSuplidoRecibida([{ g: '14', imp: 100 }, { g: '29', imp: 8.5 }], 10000, 850).fueraDelGasto).toBe(850)
+    expect(sinSuplidoRecibida([{ g: '14', imp: 100 }, { g: '29', imp: 8.5 }], 10000, 851).fueraDelGasto).toBe(850)
+  })
+  it('si el gasto y el suplido valen lo mismo, se quita el que no computa, vaya donde vaya', () => {
+    expect(sinSuplidoRecibida([{ g: '29', imp: 50 }, { g: '14', imp: 50 }], 5000, 5000)).toEqual({ grupos: [{ g: '14', imp: 50 }], fueraDelGasto: 5000 })
   })
 })
 
@@ -94,8 +98,8 @@ const ingresos = (f: Record<string, unknown>) => libro130([deFilaErp10('emitida'
 describe('LOTE22 · el suplido y los céntimos de una emitida', () => {
   const conSuplido = { ...EMITIDA, GrupoIngresos2: '08', ImporteIngreso2: 30, Total: 151 }
   it('el suplido es lo que los grupos pasan de la base, esté en el grupo que esté', () => {
-    expect(suplidoDeGrupos([{ base: 100 }], [{ imp: 100 }, { imp: 30 }])).toBe(30)
-    expect(suplidoDeGrupos([{ base: 100 }], [{ imp: 0 }])).toBe(0)
+    expect(suplidoDeErp10(10000, 13000, 3000)).toBe(3000)
+    expect(suplidoDeErp10(10000, 13000, 2997)).toBe(3000)
     expect(emitidaDeApi(conSuplido).fila?.suplido).toBe(30)
     expect(ingresos(conSuplido)).toBe(13000)
     expect(gruposSinSuplido(deFilaErp10('emitida', conSuplido)!)).toBeUndefined()
@@ -105,6 +109,26 @@ describe('LOTE22 · el suplido y los céntimos de una emitida', () => {
     expect(emitidaDeApi(redondeo).fila?.suplido).toBe(0)
     expect(deFilaErp10('emitida', redondeo)).toMatchObject({ suplido: 0 } satisfies Partial<DocCuadre>)
     expect(ingresos(redondeo)).toBe(10000)
+  })
+  it('si el total no confirma lo que dicen los grupos, no hay suplido: ni se inventa ni se tapa', () => {
+    expect(suplidoDeErp10(10000, 13000, 0)).toBeNull()
+    expect(suplidoDeErp10(10000, 9000, 0)).toBeNull()
+    const f = { ...EMITIDA, GrupoIngresos2: '08', ImporteIngreso2: 30 }
+    expect(emitidaDeApi(f).fila?.suplido).toBe(0)
+    expect(gruposSinSuplido(deFilaErp10('emitida', f)!)).toHaveLength(2)
+    expect(ingresos(f)).toBe(10000)
+  })
+  it('un abono con su grupo en positivo resta, como siempre; con suplido y el signo bien, también', () => {
+    const abono = { ...EMITIDA, Base1: -100, Cuota1: -21, Total: -121 }
+    expect(emitidaDeApi(abono).fila?.suplido).toBe(0)
+    expect(ingresos(abono)).toBe(-10000)
+    expect(emitidaDeApi({ ...abono, ImporteIngreso1: -100, GrupoIngresos2: '08', ImporteIngreso2: -30, Total: -151 }).fila?.suplido).toBe(-30)
+  })
+  it('el cuadre dice el suplido que solo está en ERP10', () => {
+    const erp = deFilaErp10('emitida', conSuplido)!
+    const sumied: DocCuadre = { ...erp, grupos: undefined, docId: 'x' }
+    expect(comparar([{ ...sumied, suplido: 0 }], [erp]).map((d) => [d.campo, d.diferencia])).toEqual([['suplido', -3000]])
+    expect(comparar([sumied], [erp])).toEqual([])
   })
   it('sin importe en los grupos (no se sabe), el suplido se sigue calculando del total', () => {
     expect(ingresos({ ...EMITIDA, ImporteIngreso1: 0, Total: 151 })).toBe(13000)

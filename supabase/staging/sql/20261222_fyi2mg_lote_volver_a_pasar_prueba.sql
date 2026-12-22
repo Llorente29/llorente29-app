@@ -6,7 +6,7 @@
 --      los cinco rechazados vuelven a pendiente; los demás no cambian; el número de ítems de cada lote es el que tiene;
 --   b. otra vez: nada;
 --   c. la vuelta atrás los deja como estaban;
---   d. sin lote abierto, se reabre el viejo.
+--   d. sin lote abierto, se reabre el viejo y van los trece a él.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
@@ -50,7 +50,7 @@ begin
   if x is distinct from '17,196,388,392,530,713,735,847,1018,1076,1180,1227,1265,1300' then raise exception 'PRUEBA LOTE22 · a: pendientes del lote abierto: %', x; end if;
   select string_agg(codigo, ',' order by codigo::int) into x from public.conta_alta_bloque_item where lote_id = v;
   if x is distinct from '160,680,921' then raise exception 'PRUEBA LOTE22 · a: en el lote viejo quedan %', x; end if;
-  if exists (select 1 from public.conta_alta_bloque_item where lote_id = v and codigo in ('160', '680') and (estado <> 'en_prueba' or cuadre_estado is not null or noche_cuadre <> date '2026-12-23')) then raise exception 'PRUEBA LOTE22 · a: 160 y 680 no esperan el cuadre.'; end if;
+  if exists (select 1 from public.conta_alta_bloque_item where lote_id = v and codigo in ('160', '680') and (estado <> 'en_prueba' or cuadre_estado is not null or noche_cuadre <= date '2026-12-22' or noche_cuadre < (now() at time zone 'Europe/Madrid')::date)) then raise exception 'PRUEBA LOTE22 · a: 160 y 680 no esperan el cuadre.'; end if;
   if exists (select 1 from public.conta_alta_bloque_item where lote_id = n and codigo in ('392', '388', '530', '713', '735', '847', '17') and (pasos #>> '{recibidas,ok}' <> 'false' or pasos #>> '{ingresos,ok}' <> 'true' or pasos #>> '{alta,ok}' <> 'true')) then raise exception 'PRUEBA LOTE22 · a: los pasos por hacer no son las recibidas.'; end if;
   if (select pasos #>> '{ingresos,ok}' || (pasos #>> '{recibidas,ok}') from public.conta_alta_bloque_item where lote_id = n and codigo = '196') <> 'falsetrue' then raise exception 'PRUEBA LOTE22 · a: el 196 repite sus emitidas.'; end if;
   if exists (select 1 from public.conta_alta_bloque b where b.id in (v, n) and b.n_items <> (select count(*) from public.conta_alta_bloque_item i where i.lote_id = b.id)) then raise exception 'PRUEBA LOTE22 · a: el número de ítems no es el que hay.'; end if;
@@ -70,7 +70,9 @@ end $$;
 \i supabase/migrations/20261222T0910_fyi2mg_lote_volver_a_pasar.sql
 do $$ begin
   if (select estado from public.conta_alta_bloque where id = '1d35c380-232b-4cb1-9a5a-f575b3d93ee6') <> 'esperando'
-     or (select count(*) from public.conta_alta_bloque_item where lote_id = '1d35c380-232b-4cb1-9a5a-f575b3d93ee6' and estado = 'pendiente') <> 8 then raise exception 'PRUEBA LOTE22 · d: no se ha reabierto el lote viejo con sus 8.'; end if;
+     or (select count(*) from public.conta_alta_bloque_item where lote_id = '1d35c380-232b-4cb1-9a5a-f575b3d93ee6' and estado = 'pendiente') <> 13
+     or exists (select 1 from public.conta_alta_bloque b where b.id in ('1d35c380-232b-4cb1-9a5a-f575b3d93ee6', 'b28aa1d5-ad1f-482f-a160-96851b2ea410') and b.n_items <> (select count(*) from public.conta_alta_bloque_item i where i.lote_id = b.id)) then
+    raise exception 'PRUEBA LOTE22 · d: no se ha reabierto el lote viejo con los 13.'; end if;
   raise notice 'PRUEBA LOTE22 (volver a pasar): en verde.';
 end $$;
 rollback;

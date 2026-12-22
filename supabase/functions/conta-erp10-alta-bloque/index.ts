@@ -22,6 +22,7 @@ import { causaDe, causaDeError, siLasClavesValen, type Veredicto } from "../_sha
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const TOPE_MS = 40_000; // no se empieza otro ítem pasados 40 s
+const TOPE_OTRO_MS = 15_000; // lo que se espera a que abra otro código del despacho (LOTE22)
 const LIMITE_MS = 135_000; // la función muere a los 150 s: antes, se corta y se apunta «cortada»
 const LECTURA_MS = 90_000; // el día tiene 120 s; de noche 90 para que las escrituras quepan
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -42,10 +43,13 @@ function pasosNuevos(antes: Partial<Record<NombrePaso, PasoHecho>>, ahora: Recor
 async function otroCodigoAbre(srv: any, it: Reserva, t0: number): Promise<boolean> {
   const { data } = await srv.from("conta_erp10_salida_empresa").select("codigo_erp10").eq("account_id", it.despacho).not("codigo_erp10", "is", null).neq("codigo_erp10", it.codigo).order("codigo_erp10").limit(2);
   for (const f of (data ?? []) as { codigo_erp10: string }[]) {
-    if (Date.now() - t0 > LIMITE_MS) return false;
+    if (Date.now() - t0 > LIMITE_MS - TOPE_OTRO_MS) return false;
     try {
       const c = await clienteErp10Alta(srv, it.despacho, String(f.codigo_erp10).trim());
-      if (c) { await c.empresaAbierta(); return true; }
+      if (!c) continue;
+      // Con tope: esta comprobación va fuera del reloj del ítem y no puede dejarlo sin apuntar.
+      const abre = await Promise.race([c.empresaAbierta().then(() => true, () => false), new Promise<false>((r) => setTimeout(() => r(false), TOPE_OTRO_MS))]);
+      if (abre) return true;
     } catch { /* ese tampoco: el siguiente */ }
   }
   return false;
