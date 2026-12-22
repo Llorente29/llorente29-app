@@ -427,8 +427,10 @@ export async function leerSinRecorrido(companyId: string): Promise<SinRecorrido[
 
 /** RS4 · Pago a plazos: el último plan de cada cliente y los límites de la empresa. Apagado de serie. */
 export interface PlanPlazos {
-  id: string; recibo_id: string; party_id: string; estado: 'al_dia' | 'fallado' | 'cumplido' | 'cerrado'
+  id: string; recibo_id: string; party_id: string; estado: 'al_dia' | 'fallado' | 'pagado' | 'saldado' | 'cerrado'
   total_cent: number; cubierto_cent: number; plazos: { fecha: string; cent: number; cubierto: boolean }[]
+  /** Lo apuntado a mano (lo único que cubre plazos) y el dinero suyo visto en banco, TPV o enlace desde que se dio. */
+  pagos: { id: string; cent: number; fecha: string }[]; entradas: { fecha: string; cent: number; via: string }[]
   nota: string | null; creado_por: string | null; creado_el: string; cerrado_motivo: string | null
   /** La frase por la que no sale nada a este cliente, o null. */
   freno: string | null
@@ -450,6 +452,9 @@ export async function crearPlan(reciboId: string, plazos: { fecha: string; cent:
 }
 export async function apuntarPagoPlan(planId: string, cent: number, fecha: string): Promise<string> {
   return (await rpc<{ frase: string }>('conta_recobro_plan_pago_apuntar', { p_plan: planId, p_cent: cent, p_fecha: fecha })).frase
+}
+export async function quitarPagoPlan(pagoId: string): Promise<string> {
+  return (await rpc<{ frase: string }>('conta_recobro_plan_pago_quitar', { p_pago: pagoId })).frase
 }
 export async function cerrarPlan(planId: string, motivo: string): Promise<string> {
   return (await rpc<{ frase: string }>('conta_recobro_plan_cerrar', { p_plan: planId, p_motivo: motivo })).frase

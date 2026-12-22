@@ -2,7 +2,28 @@
  "_que": "RS4 · Pago a plazos · contexto de la tanda. La 2100 añade y cambia dos funciones con respaldo; no toca filas.",
  "medido": "2026-12-22T20:45Z",
  "tanda": {
-  "supabase/migrations/20261222T2100_rs4_plazos.sql": "f7b190d5522f149ffb826e8beb612302"
+  "supabase/migrations/20261222T2100_rs4_plazos.sql": "d801a41b7a6fedff584b685091f47123"
  },
- "contexto": {"tablas":["public.conta_recobro_ajuste","public.conta_recobro_aviso","public.conta_recobro_suspension"],"funciones":["public._conta_recobro_auto_motivo(uuid)","public._conta_recibo_devuelto_opciones(uuid)"],"filas":{},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+ "contexto": {
+  "tablas": [
+   "public.conta_recobro_ajuste",
+   "public.conta_recobro_aviso",
+   "public.conta_recobro_suspension",
+   "public.conta_enlace_pago"
+  ],
+  "funciones": [
+   "public._conta_recobro_auto_motivo(uuid)",
+   "public._conta_recibo_devuelto_opciones(uuid)",
+   "public._conta_portal_devueltos(uuid,uuid)",
+   "public.conta_portal_avisos_pendientes(integer)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
 }

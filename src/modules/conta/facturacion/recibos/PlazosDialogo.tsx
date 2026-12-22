@@ -4,17 +4,19 @@
 // pagando y cerrarlo. No manda ni cobra nada; el cobro se registra donde siempre.
 import { useEffect, useState } from 'react'
 import { AlertTriangle, CircleCheck, Info } from 'lucide-react'
-import { apuntarPagoPlan, cerrarPlan, crearPlan, leerTotalPlan, type Plazos, type PlanPlazos } from '@/modules/conta/services/cobrosService'
+import { apuntarPagoPlan, cerrarPlan, crearPlan, leerTotalPlan, quitarPagoPlan, type Plazos, type PlanPlazos } from '@/modules/conta/services/cobrosService'
 import { aCentimos, enEuros, frenoDelPlan, repartir } from './plazos'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`
-const ESTADO: Readonly<Record<PlanPlazos['estado'], string>> = { al_dia: 'Al día: el recobro espera', fallado: 'Incumplido', cumplido: 'Cumplido', cerrado: 'Cerrado' }
+const ESTADO: Readonly<Record<PlanPlazos['estado'], string>> = { al_dia: 'Al día: el recobro espera', fallado: 'Incumplido', pagado: 'Pagado, falta registrar el cobro', saldado: 'Saldado', cerrado: 'Cerrado' }
 
 export default function PlazosDialogo({ reciboId, nombre, hoy, ajuste, plan, cerrar }: {
   reciboId: string; nombre: string; hoy: string; ajuste: Plazos; plan: PlanPlazos | undefined; cerrar: (frase: string | null) => void
 }) {
-  const abierto = plan && (plan.estado === 'al_dia' || plan.estado === 'fallado') ? plan : null
+  // También el cerrado que aún frena (pago a cuenta sin registrar): desde aquí se ve y se corrige.
+  const abierto = plan && plan.estado !== 'saldado' && (plan.estado !== 'cerrado' || plan.freno) ? plan : null
+  const vivo = abierto?.estado === 'al_dia' || abierto?.estado === 'fallado'
   const [total, setTotal] = useState<number | null>(null)
   const [n, setN] = useState(2)
   // Null: el reparto propuesto; con algo escrito, lo escrito (cambiar el número de pagos vuelve al propuesto).
@@ -59,6 +61,20 @@ export default function PlazosDialogo({ reciboId, nombre, hoy, ajuste, plan, cer
                 ))}
               </ul>
               {abierto.freno && <p className="nota2"><Info aria-hidden="true" />{abierto.freno}</p>}
+              {!!abierto.pagos.length && (
+                <>
+                  <h3>Apuntado en el plan</h3>
+                  <ul className="hara">
+                    {abierto.pagos.map((p) => (
+                      <li key={p.id}><CircleCheck aria-hidden="true" /><span>{ddmm(p.fecha)} · {enEuros(p.cent)} € <button type="button" className="btn" disabled={ocupado} onClick={() => void hacer(() => quitarPagoPlan(p.id))}>Quitar</button></span></li>
+                    ))}
+                  </ul>
+                </>
+              )}
+              {!!abierto.entradas.length && (
+                <p className="nota2"><Info aria-hidden="true" />Dinero suyo visto desde el plan: {abierto.entradas.map((e) => `${enEuros(e.cent)} € el ${ddmm(e.fecha)} (${e.via})`).join(' · ')}. Si es de este plan, apúntalo.</p>
+              )}
+              {vivo && (<>
               <h3>Apuntar un pago del plan</h3>
               <div className="dg">
                 <label className="campo"><span>Importe (€)</span><input type="text" inputMode="decimal" value={pago.texto} disabled={ocupado} onChange={(e) => setPago({ ...pago, texto: e.target.value })} /></label>
@@ -68,6 +84,7 @@ export default function PlazosDialogo({ reciboId, nombre, hoy, ajuste, plan, cer
               <h3>Cerrar el plan</h3>
               <label className="campo ancho"><span>Motivo (el recobro sigue donde estaba)</span><input type="text" value={motivo} maxLength={500} disabled={ocupado} onChange={(e) => setMotivo(e.target.value)} /></label>
               <button type="button" className="btn" disabled={ocupado || motivo.trim().length < 5} onClick={() => void hacer(() => cerrarPlan(abierto.id, motivo.trim()))}>Cerrar el plan</button>
+              </>)}
             </>
           ) : (
             <>
@@ -87,7 +104,7 @@ export default function PlazosDialogo({ reciboId, nombre, hoy, ajuste, plan, cer
               ))}
               <label className="campo ancho"><span>Nota (opcional)</span><input type="text" value={nota} maxLength={500} disabled={ocupado} onChange={(e) => setNota(e.target.value)} /></label>
               {freno && <p className="nota2" role="alert"><AlertTriangle aria-hidden="true" />{freno}</p>}
-              <p className="nota2"><Info aria-hidden="true" />Mientras lo cumpla (3 días de margen) no salen avisos ni suspensión. Cada pago se apunta aquí o se reconoce en el banco por su importe exacto.</p>
+              <p className="nota2"><Info aria-hidden="true" />Mientras lo cumpla (3 días de margen) no salen avisos ni suspensión. Cada pago se apunta aquí, y el cobro se registra donde siempre.</p>
             </>
           )}
           {fallo && <p className="fallo" role="alert"><AlertTriangle aria-hidden="true" />No se ha guardado: {fallo}</p>}

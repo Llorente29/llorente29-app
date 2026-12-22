@@ -3,6 +3,9 @@
 -- cambia: public._conta_recibo_devuelto_opciones · prueba: supabase/staging/sql/20261222_rs4_plazos_prueba.sql
 -- cambia: public.conta_recobro_aviso · prueba: supabase/staging/sql/20261222_rs4_plazos_prueba.sql
 -- cambia: public.conta_recobro_suspension · prueba: supabase/staging/sql/20261222_rs4_plazos_prueba.sql
+-- cambia: public.conta_enlace_pago · prueba: supabase/staging/sql/20261222_rs4_plazos_prueba.sql
+-- cambia: public._conta_portal_devueltos · prueba: supabase/staging/sql/20261222_rs4_plazos_prueba.sql
+-- cambia: public.conta_portal_avisos_pendientes · prueba: supabase/staging/sql/20261222_rs4_plazos_prueba.sql
 --
 -- RS4 · Sistema de recobro (Julio, 19/12, «OK» al plan): PAGO A PLAZOS. Una persona del despacho parte lo que un cliente debe en 2 o 3
 -- pagos (mínimo 30 €, 1 plan por cliente al año; límites por empresa). Mientras se cumple, no salen avisos ni suspensión ni se vuelve a
@@ -10,7 +13,8 @@
 -- Sumied NO cobra ni manda nada: cada plazo se apunta a mano o se reconoce en el banco, el TPV o el enlace por su importe exacto.
 -- APAGADO DE SERIE por empresa (conta_recobro_ajuste.plazos; solo un administrador): sin encender no se puede dar ningún plan y, sin
 -- planes, las dos funciones que cambian y los dos disparadores dan exactamente lo mismo que antes.
---   CAMBIAN en caliente, misma firma, con respaldo: _conta_recobro_auto_motivo y _conta_recibo_devuelto_opciones (un bloque más).
+--   CAMBIAN en caliente, misma firma, con respaldo (un bloque más): _conta_recobro_auto_motivo, _conta_recibo_devuelto_opciones,
+--   _conta_portal_devueltos y conta_portal_avisos_pendientes.
 -- Ninguna fila cambia. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261222T2100_rs4_plazos.down.sql
 
@@ -68,85 +72,78 @@ grant select on public.conta_recobro_plan, public.conta_recobro_plan_pago to aut
 grant all on public.conta_recobro_plan, public.conta_recobro_plan_pago to service_role;
 
 -- 3 · Cómo va un plan (solo lee; no hay estado guardado que se quede viejo) -----------------------------------------------------
--- Lo cubierto: lo apuntado a mano más lo que se reconoce solo desde que se dio el plan (enlace pagado, banco o TPV de ese cliente por
--- el importe exacto de un plazo, de varios seguidos o de lo que falta). Lo apuntado a mano consume antes su igual reconocido.
+-- Cubierto es SOLO lo apuntado a mano: nada se atribuye por el importe (dos pagos iguales, un enlace que también es TPV o la cuota
+-- de otra empresa se contarían mal). El dinero suyo que entra por enlace, banco o TPV se lista como «entradas»: no cubre, pero frena.
+-- «saldado» es cuando las cuotas del plan dejan de deberse (cobro registrado por el camino de siempre): solo eso libera del todo.
 create or replace function public._conta_recobro_plan_como_va(p_plan uuid)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
   p public.conta_recobro_plan; v_hoy date := (now() at time zone 'Europe/Madrid')::date; v_desde date;
-  v_vale bigint[] := '{}'; v_cents int[]; v_fechas date[]; v_n int; i int; j int; s bigint;
-  v_mano int[]; v_auto int[] := '{}'; v_cubierto bigint; v_acum bigint := 0; v_fallado boolean := false;
-  v_estado text; v_lista jsonb := '[]'::jsonb; v_saldada boolean; m int; k int;
+  v_cubierto bigint; v_acum bigint := 0; v_fallado boolean := false; v_estado text; v_lista jsonb := '[]'::jsonb;
+  v_saldada boolean; v_pagos jsonb; v_entradas jsonb; x record;
 begin
   select * into p from public.conta_recobro_plan where id = p_plan;
   if p.id is null then return null; end if;
   v_desde := (p.creado_at at time zone 'Europe/Madrid')::date;
-  select array_agg((x->>'cent')::int order by o), array_agg((x->>'fecha')::date order by o)
-    into v_cents, v_fechas from jsonb_array_elements(p.plazos) with ordinality t(x, o);
-  v_n := coalesce(array_length(v_cents, 1), 0);
-  for i in 1..v_n loop
-    s := 0;
-    for j in i..v_n loop s := s + v_cents[j]; v_vale := v_vale || s; end loop;
-  end loop;
+  select coalesce(sum(g.cent), 0), coalesce(jsonb_agg(jsonb_build_object('id', g.id, 'cent', g.cent, 'fecha', g.fecha) order by g.fecha, g.creado_at), '[]'::jsonb)
+    into v_cubierto, v_pagos from public.conta_recobro_plan_pago g where g.plan_id = p.id;
 
-  select coalesce(array_agg(z.cent), '{}') into v_auto from (
-    select e.importe_cent::int as cent from public.conta_enlace_pago e
-      join public.conta_recibo_control r on r.id = e.recibo_id
-     where e.company_id = p.company_id and r.party_id = p.party_id and e.pagado_at >= p.creado_at and e.importe_cent is not null
+  select coalesce(jsonb_agg(jsonb_build_object('fecha', z.fecha, 'cent', z.cent, 'via', z.via) order by z.fecha), '[]'::jsonb) into v_entradas from (
+    select (e.pagado_at at time zone 'Europe/Madrid')::date as fecha, e.importe_cent::int as cent, 'enlace de pago'::text as via
+      from public.conta_enlace_pago e join public.conta_recibo_control r on r.id = e.recibo_id
+     where e.company_id = p.company_id and r.party_id = p.party_id and e.pagado_at >= p.creado_at
     union all
-    select (round(b.importe * 100))::int from public.conta_banco_cobro b
+    select b.fecha, (round(b.importe * 100))::int, 'banco' from public.conta_banco_cobro b
      where b.account_id = p.account_id and coalesce(b.decidido_party, b.party_id) = p.party_id and not coalesce(b.decidido_ninguno, false)
-       and b.estado = 'casado' and b.fecha >= v_desde and (round(b.importe * 100))::bigint = any(v_vale)
+       and b.estado in ('casado', 'tarjeta', 'por_confirmar') and b.fecha >= v_desde
        and (not exists (select 1 from public.conta_banco_cobro_recibo br where br.movement_id = b.movement_id)
          or exists (select 1 from public.conta_banco_cobro_recibo br where br.movement_id = b.movement_id and br.gc_id = any(p.gc_ids)))
     union all
-    select (round(t.importe * 100))::int from public.conta_banco_cobro_tarjeta t
-     where t.account_id = p.account_id and t.party_id = p.party_id and t.estado = 'casado' and t.pagado_en >= p.creado_at
-       and (round(t.importe * 100))::bigint = any(v_vale)
+    select (c.pagado_en at time zone 'Europe/Madrid')::date, (round(c.importe * 100))::int, 'tarjeta' from public.conta_banco_cobro_tarjeta c
+     where c.account_id = p.account_id and c.party_id = p.party_id and c.estado in ('casado', 'por_confirmar') and c.pagado_en >= p.creado_at
   ) z;
-  select coalesce(array_agg(g.cent), '{}'), coalesce(sum(g.cent), 0) into v_mano, v_cubierto
-    from public.conta_recobro_plan_pago g where g.plan_id = p.id;
-  foreach m in array v_mano loop
-    k := array_position(v_auto, m);
-    if k is not null then v_auto := v_auto[1:k-1] || v_auto[k+1:]; end if;
-  end loop;
-  select v_cubierto + coalesce(sum(a), 0) into v_cubierto from unnest(v_auto) a;
 
-  -- Las cuotas del plan ya no se deben (pagadas por cualquier vía): cumplido, se haya reconocido el importe o no.
   v_saldada := cardinality(p.gc_ids) > 0
     and not exists (select 1 from public._conta_recobro_deuda_viva(p.company_id, p.party_id) d where d.gc_id = any(p.gc_ids));
 
-  for i in 1..v_n loop
-    v_acum := v_acum + v_cents[i];
-    if v_fechas[i] + 3 < v_hoy and v_cubierto < v_acum then v_fallado := true; end if;
-    v_lista := v_lista || jsonb_build_object('fecha', v_fechas[i], 'cent', v_cents[i], 'cubierto', v_saldada or v_cubierto >= v_acum);
+  for x in select (j->>'fecha')::date fecha, (j->>'cent')::int cent from jsonb_array_elements(p.plazos) with ordinality k(j, o) order by o loop
+    v_acum := v_acum + x.cent;
+    if x.fecha + 3 < v_hoy and v_cubierto < v_acum then v_fallado := true; end if;
+    v_lista := v_lista || jsonb_build_object('fecha', x.fecha, 'cent', x.cent, 'cubierto', v_saldada or v_cubierto >= v_acum);
   end loop;
   v_estado := case
-    when v_saldada or v_cubierto >= p.total_cent then 'cumplido'
+    when v_saldada then 'saldado'
     when p.cerrado_at is not null then 'cerrado'
+    when v_cubierto >= p.total_cent then 'pagado'
     when v_fallado then 'fallado'
     else 'al_dia' end;
   return jsonb_build_object('id', p.id, 'recibo_id', p.recibo_id, 'party_id', p.party_id, 'estado', v_estado, 'total_cent', p.total_cent,
-    'cubierto_cent', least(v_cubierto, p.total_cent)::int, 'plazos', v_lista, 'nota', p.nota, 'creado_por', p.creado_por, 'creado_el', v_desde,
-    'cerrado_motivo', p.cerrado_motivo);
+    'cubierto_cent', least(v_cubierto, p.total_cent)::int, 'plazos', v_lista, 'pagos', v_pagos, 'entradas', v_entradas,
+    'nota', p.nota, 'creado_por', p.creado_por, 'creado_el', v_desde, 'cerrado_motivo', p.cerrado_motivo);
 end $$;
 revoke all on function public._conta_recobro_plan_como_va(uuid) from public, anon, authenticated;
 grant execute on function public._conta_recobro_plan_como_va(uuid) to service_role;
 
--- 4 · El freno: la frase por la que no sale un aviso a este cliente, o null. Sin planes, siempre null. ---------------------------
+-- 4 · El freno: la frase por la que no se reclama ni se cobra nada a este cliente, o null. Sin planes, siempre null. --------------
+-- Sumied no sabe cobrar «lo que falta» de una cuota: mientras haya un pago a cuenta sin registrar, no pide el importe entero.
 create or replace function public._conta_recobro_plan_freno(p_company uuid, p_party uuid)
 returns text language plpgsql stable security definer set search_path = public as $$
-declare x record; s jsonb;
+declare x record; s jsonb; v_estado text; v_cubierto int;
 begin
-  for x in select id from public.conta_recobro_plan where company_id = p_company and party_id = p_party and cerrado_at is null order by creado_at desc loop
+  for x in select id from public.conta_recobro_plan where company_id = p_company and party_id = p_party order by creado_at desc loop
     s := public._conta_recobro_plan_como_va(x.id);
-    if s->>'estado' = 'al_dia' then
-      return 'Tiene un plan de pagos al día: el recobro espera mientras lo cumpla.';
+    v_estado := s->>'estado'; v_cubierto := (s->>'cubierto_cent')::int;
+    if v_estado = 'saldado' then continue; end if;
+    if v_estado = 'al_dia' then return 'Tiene un plan de pagos al día: el recobro espera mientras lo cumpla.'; end if;
+    if v_estado = 'pagado' then
+      return 'Ha pagado el plan entero: registra el cobro (Cobrado por otra vía); hasta entonces no se le reclama.';
     end if;
-    -- Incumplido con parte pagada: el aviso pediría la cuota entera. Lo mira una persona y cierra el plan para seguir.
-    if s->>'estado' = 'fallado' and (s->>'cubierto_cent')::int > 0 then
-      return format('Incumplió el plan de pagos pero ha pagado %s € de %s €: revísalo y cierra el plan para seguir reclamando.',
-        replace(to_char((s->>'cubierto_cent')::int / 100.0, 'FM999999990.00'), '.', ','), replace(to_char((s->>'total_cent')::int / 100.0, 'FM999999990.00'), '.', ','));
+    if v_cubierto > 0 then
+      return format('Ha pagado %s € de %s € de un plan: no se reclama el importe entero. Registra el cobro; lo que falte lo lleva una persona.',
+        replace(to_char(v_cubierto / 100.0, 'FM999999990.00'), '.', ','), replace(to_char((s->>'total_cent')::int / 100.0, 'FM999999990.00'), '.', ','));
+    end if;
+    if v_estado = 'fallado' and jsonb_array_length(s->'entradas') > 0 then
+      return 'Incumplió el plan, pero ha entrado dinero suyo: apúntalo en el plan o regístralo antes de reclamar.';
     end if;
   end loop;
   return null;
@@ -171,13 +168,28 @@ drop trigger if exists conta_recobro_suspension_plazos on public.conta_recobro_s
 create trigger conta_recobro_suspension_plazos before insert on public.conta_recobro_suspension
   for each row execute function public._conta_recobro_envio_plazos();
 
+-- Tampoco se prepara un enlace de pago por el importe entero.
+create or replace function public._conta_recobro_enlace_plazos()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare v_freno text;
+begin
+  if new.recibo_id is null then return new; end if;
+  select public._conta_recobro_plan_freno(r.company_id, r.party_id) into v_freno from public.conta_recibo_control r where r.id = new.recibo_id;
+  if v_freno is not null then raise exception 'No se prepara el enlace. %', v_freno using errcode = '23514'; end if;
+  return new;
+end $$;
+revoke all on function public._conta_recobro_enlace_plazos() from public, anon, authenticated;
+drop trigger if exists conta_enlace_pago_plazos on public.conta_enlace_pago;
+create trigger conta_enlace_pago_plazos before insert on public.conta_enlace_pago
+  for each row execute function public._conta_recobro_enlace_plazos();
+
 -- 6 · Dar un plan (administrador o encargado) -----------------------------------------------------------------------------------
 create or replace function public.conta_recobro_plan_crear(p_recibo uuid, p_plazos jsonb, p_nota text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   r public.conta_recibo_control; a public.conta_recobro_ajuste; v_hoy date := (now() at time zone 'Europe/Madrid')::date;
   v_total int; v_n int; v_max int; v_min int; v_anio int; v_hechos int; v_suma bigint := 0; v_antes date; v_f date; v_c int; x jsonb;
-  v_limpios jsonb := '[]'::jsonb; v_id uuid; v_ids text[];
+  v_limpios jsonb := '[]'::jsonb; v_id uuid; v_ids text[]; v_txt text; v_enlaces int;
 begin
   select * into r from public.conta_recibo_control where id = p_recibo for update;
   if r.id is null or not public.belongs_to_account(r.account_id) then raise exception 'Ese recibo no está.' using errcode = 'P0002'; end if;
@@ -189,9 +201,27 @@ begin
   if r.party_id is null or r.estado in ('pagado', 'incobrable', 'anulado') then raise exception 'Ese recibo ya no se reclama.' using errcode = '23514'; end if;
   -- Dos a la vez para el mismo cliente, en fila.
   perform pg_advisory_xact_lock(hashtextextended('rs4:' || r.company_id || ':' || r.party_id, 0));
+  v_txt := public._conta_recobro_plan_freno(r.company_id, r.party_id);
+  if v_txt is not null then raise exception 'Este cliente ya tiene un plan sin terminar. %', v_txt using errcode = '23505'; end if;
   if exists (select 1 from public.conta_recobro_plan p where p.company_id = r.company_id and p.party_id = r.party_id and p.cerrado_at is null
-              and public._conta_recobro_plan_como_va(p.id)->>'estado' in ('al_dia', 'fallado')) then
+              and public._conta_recobro_plan_como_va(p.id)->>'estado' = 'fallado') then
     raise exception 'Este cliente ya tiene un plan abierto: ciérralo antes de dar otro.' using errcode = '23505';
+  end if;
+  -- Nada en camino: un cargo entero ya lanzado, un pago a medias o dinero suyo sin registrar harían pagar dos veces.
+  select string_agg(k->>'texto', '; ') into v_txt from jsonb_array_elements(public._conta_recobro_semaforo(r.id)->'revisado') k
+   where k->>'clave' in ('banco', 'enlace', 'cargo') and not (k->>'ok')::boolean;
+  if v_txt is not null then raise exception 'No se puede dar el plan todavía: %. Regístralo o espera a ver cómo acaba.', v_txt using errcode = '23514'; end if;
+  if exists (select 1 from public.conta_recibo n join public.conta_recibo_evento e on e.recibo_id = n.id
+              where n.company_id = r.company_id and n.party_id = r.party_id and e.tipo = 'pasado_de_nuevo' and e.cuando > now() - interval '7 days')
+     or exists (select 1 from public.conta_portal_operacion o join public.conta_recibo n on n.id = o.recibo_id
+                 where n.company_id = r.company_id and n.party_id = r.party_id
+                   and (o.estado in ('creada', 'esperando') and o.created_at > now() - interval '3 days'
+                     or o.estado = 'hecha' and o.tipo in ('reintentar', 'pagar_banco') and o.updated_at > now() - interval '7 days')) then
+    raise exception 'Hay un cargo entero suyo recién lanzado: espera a ver cómo acaba antes de dar el plan.' using errcode = '23514';
+  end if;
+  if exists (select 1 from public.conta_recobro_aviso v join public.conta_recibo_control o on o.id = v.recibo_id
+              where o.company_id = r.company_id and o.party_id = r.party_id and v.estado = 'enviando' and v.creado_at > now() - interval '10 minutes') then
+    raise exception 'Se está enviando un aviso a este cliente: espera un momento.' using errcode = '23514';
   end if;
   -- Un plan cerrado en el mismo día y sin pagos fue una corrección: no cuenta para el tope del año.
   v_anio := coalesce(a.plazos_al_anio, 1);
@@ -222,11 +252,19 @@ begin
     raise exception 'Los plazos suman % € y debe % €: tienen que cuadrar al céntimo.',
       replace(to_char(v_suma / 100.0, 'FM999999990.00'), '.', ','), replace(to_char(v_total / 100.0, 'FM999999990.00'), '.', ',') using errcode = '22023';
   end if;
-  select coalesce(array_agg(d.gc_id), '{}') into v_ids from public._conta_recobro_deuda_viva(r.company_id, r.party_id) d;
+  -- Las cuotas de este recibo que siguen debiéndose: cuando se registren cobradas, el plan queda saldado.
+  select coalesce(array_agg(distinct l->>'id'), '{}') into v_ids
+    from jsonb_array_elements(r.lineas) l join public._conta_recobro_deuda_viva(r.company_id, r.party_id) d on d.gc_id = l->>'id';
+  if cardinality(v_ids) = 0 then raise exception 'Este recibo no tiene cuotas de GoCardless devueltas: no se puede dar plan.' using errcode = '23514'; end if;
   insert into public.conta_recobro_plan (account_id, company_id, party_id, recibo_id, total_cent, plazos, gc_ids, nota, creado_por_id, creado_por)
   values (r.account_id, r.company_id, r.party_id, r.id, v_total, v_limpios, v_ids, nullif(left(btrim(coalesce(p_nota, '')), 500), ''), auth.uid(), public.conta_nombre_actor())
   returning id into v_id;
-  return jsonb_build_object('plan', v_id, 'frase', format('Plan de %s pagos guardado: los avisos y la suspensión esperan mientras lo cumpla. No se ha mandado ni cobrado nada.', v_n));
+  -- Los enlaces abiertos pedían el importe entero.
+  update public.conta_enlace_pago e set status = 'anulado' from public.conta_recibo_control o
+   where o.id = e.recibo_id and o.company_id = r.company_id and o.party_id = r.party_id and e.status = 'abierto';
+  get diagnostics v_enlaces = row_count;
+  return jsonb_build_object('plan', v_id, 'frase', format('Plan de %s pagos guardado: los avisos y la suspensión esperan mientras lo cumpla. No se ha mandado ni cobrado nada.', v_n)
+    || case when v_enlaces > 0 then ' Los enlaces de pago por el total quedan anulados.' else '' end);
 end $$;
 revoke all on function public.conta_recobro_plan_crear(uuid, jsonb, text) from public, anon;
 grant execute on function public.conta_recobro_plan_crear(uuid, jsonb, text) to authenticated;
@@ -242,7 +280,7 @@ begin
     raise exception 'Solo un administrador o un encargado apunta pagos de un plan.' using errcode = '42501';
   end if;
   s := public._conta_recobro_plan_como_va(p.id);
-  if s->>'estado' in ('cumplido', 'cerrado') then raise exception 'Ese plan ya está terminado.' using errcode = '23514'; end if;
+  if s->>'estado' not in ('al_dia', 'fallado') then raise exception 'Ese plan ya está terminado.' using errcode = '23514'; end if;
   if p_cent is null or p_cent <= 0 or p_cent > p.total_cent - (s->>'cubierto_cent')::int then
     raise exception 'El importe no puede pasar de lo que falta del plan (% €).', replace(to_char((p.total_cent - (s->>'cubierto_cent')::int) / 100.0, 'FM999999990.00'), '.', ',') using errcode = '22023';
   end if;
@@ -258,6 +296,22 @@ end $$;
 revoke all on function public.conta_recobro_plan_pago_apuntar(uuid, integer, date) from public, anon;
 grant execute on function public.conta_recobro_plan_pago_apuntar(uuid, integer, date) to authenticated;
 
+-- Un pago apuntado por error se quita (si no, el freno se quedaría puesto).
+create or replace function public.conta_recobro_plan_pago_quitar(p_pago uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare v_cuenta uuid;
+begin
+  select account_id into v_cuenta from public.conta_recobro_plan_pago where id = p_pago for update;
+  if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Ese pago no está.' using errcode = 'P0002'; end if;
+  if not public.current_user_is_admin_or_manager_of(v_cuenta) then
+    raise exception 'Solo un administrador o un encargado quita un pago de un plan.' using errcode = '42501';
+  end if;
+  delete from public.conta_recobro_plan_pago where id = p_pago;
+  return jsonb_build_object('frase', 'Pago quitado del plan.');
+end $$;
+revoke all on function public.conta_recobro_plan_pago_quitar(uuid) from public, anon;
+grant execute on function public.conta_recobro_plan_pago_quitar(uuid) to authenticated;
+
 create or replace function public.conta_recobro_plan_cerrar(p_plan uuid, p_motivo text)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare p public.conta_recobro_plan; v_motivo text := btrim(coalesce(p_motivo, ''));
@@ -270,7 +324,7 @@ begin
   if p.cerrado_at is not null then raise exception 'Ese plan ya está cerrado.' using errcode = '23514'; end if;
   if length(v_motivo) < 5 then raise exception 'Escribe por qué se cierra el plan.' using errcode = '22023'; end if;
   update public.conta_recobro_plan set cerrado_at = now(), cerrado_por = public.conta_nombre_actor(), cerrado_motivo = left(v_motivo, 500) where id = p.id;
-  return jsonb_build_object('frase', 'Plan cerrado: el recobro sigue donde estaba.');
+  return jsonb_build_object('frase', coalesce('Plan cerrado. ' || public._conta_recobro_plan_freno(p.company_id, p.party_id), 'Plan cerrado: el recobro sigue donde estaba.'));
 end $$;
 revoke all on function public.conta_recobro_plan_cerrar(uuid, text) from public, anon;
 grant execute on function public.conta_recobro_plan_cerrar(uuid, text) to authenticated;
@@ -331,6 +385,8 @@ grant execute on function public.conta_recobro_plazos_ajuste(uuid, boolean, inte
 -- 9 · Cambian en caliente (con respaldo) ----------------------------------------------------------------------------------------
 select public._respaldar_funcion('public._conta_recobro_auto_motivo(uuid)', '20261222T2100_rs4_plazos');
 select public._respaldar_funcion('public._conta_recibo_devuelto_opciones(uuid)', '20261222T2100_rs4_plazos');
+select public._respaldar_funcion('public._conta_portal_devueltos(uuid,uuid)', '20261222T2100_rs4_plazos');
+select public._respaldar_funcion('public.conta_portal_avisos_pendientes(integer)', '20261222T2100_rs4_plazos');
 
 create or replace function public._conta_recobro_auto_motivo(p_recibo uuid)
 returns text language plpgsql stable security definer set search_path = public as $$
@@ -462,6 +518,8 @@ begin
     when v_r.estado not in ('devuelto', 'retrocedido') then 'Este recibo no está devuelto.'
     when v_pagado then 'Ya lo ha pagado desde su espacio.'
     when v_otra_el is not null then 'Ya está pagado: ' || to_char(v_otra_el, 'DD/MM/YYYY') || ' (' || v_otra_via || ').'
+    -- RS4 · Con un plan de pagos no se le manda el enlace por el importe entero.
+    when public._conta_recobro_plan_freno(v_r.company_id, v_r.party_id) is not null then 'Tiene un plan de pagos: no se le manda el enlace por el importe entero.'
     when jsonb_array_length(v_personas) = 0 then 'Nadie de este cliente puede pagar en su espacio: invítalo primero.'
   end;
   v_pasar := case
@@ -493,3 +551,74 @@ begin
 end $$;
 revoke all on function public._conta_recibo_devuelto_opciones(uuid) from public, anon, authenticated;
 grant execute on function public._conta_recibo_devuelto_opciones(uuid) to service_role;
+
+create or replace function public._conta_portal_devueltos(p_account uuid, p_party uuid)
+returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'recibo_id', r.id, 'mes', r.mes, 'importe_cent', coalesce(r.cobrar_cent, r.total_cent),
+           'devuelto_el', (select max(ev.cuando) from public.conta_recibo_evento ev where ev.recibo_id = r.id and ev.tipo in ('devuelto', 'retrocedido')),
+           'gc_estado', r.gc_estado,
+           -- nº 24 · 6 · Por qué lo devolvió el banco, en palabras de oficina (lo guarda Code 1); null si aún no se sabe.
+           'motivo', nullif(btrim(r.motivo_devolucion), ''),
+           'en_marcha', (select jsonb_build_object('tipo', o.tipo, 'estado', o.estado, 'url', o.externo_url, 'creada', o.created_at)
+                           from public.conta_portal_operacion o
+                          where o.recibo_id = r.id and o.estado in ('creada', 'esperando') order by o.created_at desc limit 1))
+           order by r.mes), '[]'::jsonb)
+    from public.conta_recibo r
+   where r.account_id = p_account and r.party_id = p_party and r.estado in ('devuelto', 'retrocedido')
+     and not public._conta_portal_devuelto_pagado(r.id)
+     -- RS4 · Con un plan de pagos, el cliente no paga ni vuelve a pasar el importe entero desde su espacio.
+     and public._conta_recobro_plan_freno(r.company_id, r.party_id) is null
+$$;
+
+create or replace function public.conta_portal_avisos_pendientes(p_limite int default 200)
+returns jsonb language sql stable security definer set search_path = public as $$
+  with personas as (
+    select a.id as acceso_id, a.account_id, a.party_id, lower(a.correo) as para, a.nombre, a.permiso
+      from public.conta_portal_acceso a where a.revocado_at is null
+  ), hoy as (select (now() at time zone 'Europe/Madrid')::date as d),
+  todo as (
+    -- Factura nueva (las de los tres últimos días), a todos los que la ven.
+    select 'factura' as tipo, 'factura:' || f.id || ':' || p.para as clave, p.*,
+           jsonb_build_object('id', f.id, 'numero', f.number_text, 'total', f.total, 'fecha', f.issue_date) as datos, f.issued_at as orden
+      from public.customer_invoice f join personas p on p.account_id = f.account_id and p.party_id = f.party_id
+     where f.status = 'emitida' and f.issued_at > now() - interval '3 days'
+    union all
+    -- Recibo próximo, desde el día de aviso de su empresa (sin ponerlo, el 2), solo a quien tiene «todo».
+    select 'recibo_proximo', 'recibo_proximo:' || r.id || ':' || p.para, p.*,
+           jsonb_build_object('id', r.id, 'mes', r.mes, 'total_cent', coalesce(r.cobrar_cent, r.total_cent), 'anterior_cent', r.anterior_cent,
+                              'lineas', r.lineas, 'cambios', r.cambios, 'cargo_el', r.cargo_el), r.preparado_at
+      from public.conta_recibo r join personas p on p.account_id = r.account_id and p.party_id = r.party_id and p.permiso = 'todo'
+      left join public.conta_gestoria_ajustes j on j.company_id = r.company_id
+     where r.estado in ('preparado', 'enviado', 'en_el_banco') and r.decision <> 'este_mes_no'
+       and r.mes = to_char((select d from hoy), 'YYYY-MM')
+       and extract(day from (select d from hoy)) >= coalesce(j.dia_aviso, 2)
+    union all
+    -- Devuelto sin pagar, solo a quien tiene «todo».
+    select 'devuelto', 'devuelto:' || r.id || ':' || p.para, p.*,
+           jsonb_build_object('id', r.id, 'mes', r.mes, 'importe_cent', coalesce(r.cobrar_cent, r.total_cent)), r.updated_at
+      from public.conta_recibo r join personas p on p.account_id = r.account_id and p.party_id = r.party_id and p.permiso = 'todo'
+     where r.estado in ('devuelto', 'retrocedido') and not public._conta_portal_devuelto_pagado(r.id)
+       and public._conta_recobro_plan_freno(r.company_id, r.party_id) is null -- RS4
+    union all
+    -- Mensajes nuevos de la gestoría (los de hace más de 2 minutos, juntos): uno por cliente y persona.
+    select 'mensaje', 'mensaje:' || m.ultimo || ':' || p.para, p.*,
+           jsonb_build_object('ids', m.ids, 'cuantos', m.n, 'autor', m.autor, 'texto', left(m.texto, 300)), m.cuando
+      from (select party_id, account_id, count(*) n, max(created_at) cuando, (array_agg(id order by created_at desc))[1] ultimo,
+                   (array_agg(autor_nombre order by created_at desc))[1] autor, (array_agg(texto order by created_at desc))[1] texto,
+                   jsonb_agg(id) ids
+              from public.conta_portal_mensaje
+             where de = 'gestoria' and avisado_at is null and leido_at is null and created_at < now() - interval '2 minutes'
+             group by party_id, account_id) m
+      join personas p on p.account_id = m.account_id and p.party_id = m.party_id and p.permiso = 'todo'
+    union all
+    -- Lo que pide la gestoría, solo a quien tiene «todo».
+    select 'peticion', 'peticion:' || q.id || ':' || p.para, p.*,
+           jsonb_build_object('id', q.id, 'tipo', q.tipo, 'titulo', q.titulo, 'detalle', q.detalle, 'fecha_limite', q.fecha_limite), q.created_at
+      from public.conta_portal_peticion q join personas p on p.account_id = q.account_id and p.party_id = q.party_id and p.permiso = 'todo'
+     where q.estado = 'pendiente' and q.avisado_at is null
+  )
+  select coalesce(jsonb_agg(to_jsonb(x) - 'orden' order by x.orden), '[]'::jsonb)
+    from (select * from todo t where not exists (select 1 from public.conta_portal_aviso v where v.clave = t.clave)
+           order by t.orden limit greatest(1, least(coalesce(p_limite, 200), 500))) x
+$$;

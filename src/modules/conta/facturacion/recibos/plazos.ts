@@ -34,7 +34,9 @@ export function frenoDelPlan(plazos: { fecha: string; cent: number | null }[], t
 
 /** La marca de la fila: «plan 1/3 al día». Vacía sin plan vivo. */
 export function marcaDelPlan(p: PlanPlazos | undefined): string {
-  if (!p || p.estado === 'cerrado' || p.estado === 'cumplido') return ''
+  if (!p || p.estado === 'saldado' || (p.estado === 'cerrado' && !p.freno)) return ''
+  if (p.estado === 'cerrado') return 'plan cerrado con pago a cuenta'
+  if (p.estado === 'pagado') return 'plan pagado, falta registrar el cobro'
   const pagados = p.plazos.filter((x) => x.cubierto).length
   return `plan ${pagados}/${p.plazos.length} ${p.estado === 'al_dia' ? 'al día' : 'incumplido'}`
 }
