@@ -252,6 +252,10 @@ verify_jwt = false
 [functions.conta-erp10-cuadre-sociedad]
 verify_jwt = false
 
+# (22/12) conta-erp10-traer-sola · ESP5. Lo que se mete a mano en ERP10 entra solo en Sumied (cron, x-cron-secret, que se comprueba dentro). Solo lee de ERP10.
+[functions.conta-erp10-traer-sola]
+verify_jwt = false
+
 # (19/12) conta-erp10-alta-bloque · ALT7c2. El alta nocturna en bloque de los autónomos en verde (cron, x-cron-secret). Solo lee de ERP10 (clienteErp10Alta).
 [functions.conta-erp10-alta-bloque]
 verify_jwt = false

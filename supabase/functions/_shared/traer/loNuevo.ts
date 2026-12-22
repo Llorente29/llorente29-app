@@ -74,6 +74,8 @@ export interface LoNuevo {
   filas: FilaNueva[]
   /** Lo que no se puede traer, en una frase cada uno. No va en ningún trozo. */
   noSe: string[]
+  /** ESP5 · Lo mismo, documento a documento: para apuntarlo cuando va solo. */
+  noSeDocs: { asiento: ApunteT; motivo: string }[]
   saltados: { deSumied: number; traidos: number; repetidos: number }
   trozos: TrozoLoNuevo[]
   /** En céntimos, lo que suman las filas. */
@@ -106,7 +108,7 @@ export function loNuevo(leido: { subcuentas: readonly SubcuentaT[]; apuntes: rea
   const saltados = { deSumied: 0, traidos: 0, repetidos: 0 }
   const vistos = new Set<string>()
   const nuevos: ApunteT[] = []
-  const noSe: string[] = []
+  const noSeDocs: LoNuevo['noSeDocs'] = []
   const ordenados = [...leido.apuntes].sort((a, b) => a.fecha - b.fecha || a.serie.localeCompare(b.serie, 'es', { numeric: true }) || a.documento - b.documento)
   for (const a of ordenados) {
     const f = iso(a.fecha)
@@ -119,7 +121,7 @@ export function loNuevo(leido: { subcuentas: readonly SubcuentaT[]; apuntes: rea
     if (conocidos.deSumied.has(c)) { saltados.deSumied++; continue }
     if (conocidos.traidos.has(c)) { saltados.traidos++; continue }
     const no = porQueNoSeTrae(a)
-    if (no) { noSe.push(no); continue }
+    if (no) { noSeDocs.push({ asiento: a, motivo: no }); continue }
     nuevos.push(a)
   }
 
@@ -197,7 +199,7 @@ export function loNuevo(leido: { subcuentas: readonly SubcuentaT[]; apuntes: rea
       terceros: [...terceros.values()].filter((t) => usadas.has(t.codigo) || (t.nif && nifs.has(t.nif))),
     })
   }
-  return { filas, noSe, saltados, trozos, total: filas.reduce((s, f) => s + f.importe, 0) }
+  return { filas, noSe: noSeDocs.map((x) => x.motivo), noSeDocs, saltados, trozos, total: filas.reduce((s, f) => s + f.importe, 0) }
 }
 
 // ── Lo que se dice ──────────────────────────────────────────────────────────────────
