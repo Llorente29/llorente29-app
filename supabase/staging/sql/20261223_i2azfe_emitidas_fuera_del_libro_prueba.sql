@@ -11,7 +11,9 @@
 --   2. Las guardas: PARA sin tocar nada con una cuenta de cliente que no está a cero, con una factura de más y con la cadena rota.
 --   3. La 0910: lo que deja (el libro, las fichas con el NIF que lleva ERP10, los números, la 2026/1/2729, la cadena) y lo que ve el cuadre.
 --   4. Otra vez: PARA (el respaldo ya tiene filas).
---   5. La vuelta atrás, con un asiento validado después: todo como en el paso 0, y la cadena entera bien.
+--   5. La vuelta atrás: PARA si una de las facturas nuevas ya tiene un cobro; y con un asiento validado después y un PDF puesto a una de las 7,
+--      todo como en el paso 0, y la cadena entera bien.
+--   6. La vuelta atrás con otro asiento modificado (y vuelto a encadenar) después de la tanda: también pasa, y la cadena cuadra.
 --
 -- sin usuario: la 0910 es un cambio de datos que se aplica una vez con la tanda; la función de la 0900 solo la llama el servidor.
 
@@ -54,7 +56,8 @@ update _a set y = extract(year from dia), num = extract(year from dia)::int || '
   como = case when clase = 'iva' and n % 4 = 0 and n <= 340 then 'suelta' when clase = 'iva' then 'nueva'
               when n in (381, 385) then 'suelta' when n = 386 then 'nueva' else 'tenía' end;
 -- Los clientes: el 1, con el mismo NIF en ERP10 y en la ficha; el 2, con otro NIF en ERP10 (por eso no casaron); el 3, sin ninguna factura casada.
-update _a set cli = case when como = 'suelta' then 2 when como = 'nueva' and n % 8 = 1 then 2 when como = 'nueva' and n % 50 = 3 then 3 else 1 end;
+update _a set cli = case when como = 'suelta' then 2 when como = 'nueva' and n % 8 = 1 then 2 else 1 end;
+update _a set cli = 3 where n in (select n from _a where como = 'nueva' and cli = 1 and n > 20 order by n limit 11);
 
 do $$
 declare
@@ -120,7 +123,7 @@ begin
   insert into public.customer_invoice (account_id, company_id, status, doc_type, origin, series_code, fiscal_year, number, number_text, issue_date, party_id, customer, base, tax, total, entry_id,
                                        issued_by_name, import_run_id, import_mark, import_pending, import_repeated)
   select v_acc, v_e, 'emitida', 'factura', 'traida', replace(regexp_replace(m.fnum, '/[0-9]+$', ''), '/', ''), extract(year from m.dia)::int, substring(m.fnum from '[0-9]+$')::int, m.fnum, m.dia,
-         case when m.como = 'suelta' then null else p[m.cli] end,
+         case when m.como = 'suelta' and m.doc % 3 = 0 then p[1] when m.como = 'suelta' then null else p[m.cli] end,
          case when m.como = 'suelta' then jsonb_build_object('nombre', 'Como en ERP10', 'nif', case when m.num = '2025/1/4' then null else '09999999X' end)
               else jsonb_build_object('nombre', 'Cliente Inventado ' || m.cli, 'nif', '0000000' || m.cli || 'X') end,
          m.base, m.cuota, m.base + m.cuota + m.sup, case when m.como = 'suelta' then null else m.id end, 'ERP10 (traída)', v_run,
@@ -210,6 +213,11 @@ begin
                                                              else '0000000' || a.cli || 'X' end) then
     raise exception 'PRUEBA i2azfe · 3: una factura no lleva el NIF que tiene en ERP10.';
   end if;
+  -- Cada una, en la ficha del cliente de su cuenta (también las sueltas que estaban en la de otro).
+  if exists (select 1 from _a a join public.customer_invoice i on i.entry_id = a.id join public.company_account c on c.company_id = v_e and c.code = '4300000' || a.cli
+               join public.company_account_link k on k.company_account_id = c.id and k.role = 'principal' where i.party_id::text <> k.entity_id) then
+    raise exception 'PRUEBA i2azfe · 3: una factura no está en la ficha del cliente de su cuenta.';
+  end if;
   -- La suelta que estaba dos veces: una enlazada y la otra, como estaba.
   if (select array[count(*) filter (where entry_id is not null), count(*) filter (where entry_id is null and import_mark = 'sin_casar')] from public.customer_invoice where company_id = v_e and number_text = '2025/1/8') <> array[1, 1]::bigint[] then
     raise exception 'PRUEBA i2azfe · 3: la factura suelta que estaba dos veces no ha quedado con una enlazada.';
@@ -246,19 +254,47 @@ rollback to savepoint otra_vez;
 select 'PRUEBA i2azfe · 4: otra vez: ' || case when :'paro'::boolean then 'PARA (arriba, su error).' else (1/0)::text end;
 do $$ begin if pg_temp.huella() <> (select h from _h2) then raise exception 'PRUEBA i2azfe · 4: la segunda vez ha cambiado algo.'; end if; end $$;
 
--- 5 · La vuelta atrás, con un asiento validado después (detrás en la cadena). --------------------------------------------------
+-- 5 y 6 · La vuelta atrás. ---------------------------------------------------------------------------------------------------
+savepoint cobrada;
+insert into public.customer_invoice_payment (account_id, company_id, invoice_id, paid_on, amount)
+select i.account_id, i.company_id, i.id, '2026-12-22', 1 from public.customer_invoice i join _a a on a.id = i.entry_id where a.n = 3;
+\set ON_ERROR_STOP 0
+\i supabase/vuelta-atras/20261223T0910_i2azfe_emitidas_fuera_del_libro.down.sql
+\set paro :ERROR
+\set ON_ERROR_STOP 1
+rollback to savepoint cobrada;
+select 'PRUEBA i2azfe · 5: con un cobro en una de las nuevas: ' || case when :'paro'::boolean then 'PARA (arriba, su error).' else (1/0)::text end;
+
+savepoint modificado;
+set local session_replication_role = replica;
+update public.journal_entry set concept = 'Todo cobrado (modificado)' where id = 'a2f00000-0000-4000-8000-000000000002';
+update public.journal_entry e set hash = public.journal_huella(e.prev_hash, public.journal_entry_canonico(e.id)) where e.id = 'a2f00000-0000-4000-8000-000000000002';
+set local session_replication_role = origin;
+\i supabase/vuelta-atras/20261223T0910_i2azfe_emitidas_fuera_del_libro.down.sql
+do $$ begin
+  if public._conta_cadena_rota('58e574ec-012a-4483-9f5b-3501cc023ba4') <> 0 or exists (select 1 from public.vat_book_entry vb join _a a on a.id = vb.entry_id) then
+    raise exception 'PRUEBA i2azfe · 6: con otro asiento modificado, la vuelta atrás no deja la cadena bien.';
+  end if;
+  raise notice 'PRUEBA i2azfe · 6: con otro asiento modificado después, la vuelta atrás pasa y la cadena cuadra.';
+end $$;
+rollback to savepoint modificado;
+
 set local session_replication_role = replica;
 insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, number, entry_date, concept, source_type, status, validated_at, validated_by_name, chain_seq, hash)
 select 'a2f00000-0000-4000-8000-000000000003', account_id, company_id, fiscal_year_id, 3, 3, '2026-12-10', 'Banco de prueba 3', 'bank', 'validado', now(), 'Prueba i2azfe', 1001, 'x'
   from public.journal_entry where id = 'a2f00000-0000-4000-8000-000000000002';
 update public.journal_entry e set prev_hash = a.hash, hash = public.journal_huella(a.hash, public.journal_entry_canonico(e.id))
   from public.journal_entry a where e.id = 'a2f00000-0000-4000-8000-000000000003' and a.id = 'a2f00000-0000-4000-8000-000000000002';
+update public.customer_invoice i set pdf_path = 'prueba.pdf', pdf_sha256 = md5('a') || md5('b'), pdf_bytes = 10 from _m m where m.id = i.entry_id and m.como = 'mal';
+insert into public.journal_entry_document (account_id, company_id, entry_id, kind, storage_path, file_name, sha256, size_bytes, created_at)
+select 'f4e8032d-510a-4e57-914c-4b67732d8655', '58e574ec-012a-4483-9f5b-3501cc023ba4', m.id, 'factura_expedida', 'prueba-' || m.id || '.pdf', 'prueba.pdf', md5('a') || md5('b'), 10, now() + interval '1 minute' from _m m where m.como = 'mal';
 set local session_replication_role = origin;
 \i supabase/vuelta-atras/20261223T0910_i2azfe_emitidas_fuera_del_libro.down.sql
 \i supabase/vuelta-atras/20261223T0900_i2azfe_cn5a_solo_suplidos.down.sql
 do $$ begin
   if to_regclass('public.conta_respaldo_i2azfe_emitidas') is not null then raise exception 'PRUEBA i2azfe · 5: la vuelta atrás tiene que quitar la tabla de respaldo.'; end if;
   if pg_temp.huella() <> (select h from _h) then raise exception 'PRUEBA i2azfe · 5: la vuelta atrás no lo deja como estaba.'; end if;
+  if exists (select 1 from public.journal_entry_document where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4') then raise exception 'PRUEBA i2azfe · 5: queda el PDF puesto después.'; end if;
   if public._conta_cadena_rota('58e574ec-012a-4483-9f5b-3501cc023ba4') <> 0 then raise exception 'PRUEBA i2azfe · 5: la cadena no cuadra con el asiento de después.'; end if;
   if (select count(*) from jsonb_array_elements(public.conta_erp10_cuadre_sociedad_emitidas('58e574ec-012a-4483-9f5b-3501cc023ba4', '2025-01-01', '2026-12-31')) f where (f->>'fueraDelLibro')::boolean) <> 386 then
     raise exception 'PRUEBA i2azfe · 5: la función del cuadre no ha vuelto a la de antes.';

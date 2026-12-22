@@ -3,7 +3,7 @@
  "medido": "2026-12-22T18:01Z",
  "tanda": {
   "supabase/migrations/20261223T0900_i2azfe_cn5a_solo_suplidos.sql": "a1695f8ba0322359cdf7b8c16c748f44",
-  "supabase/migrations/20261223T0910_i2azfe_emitidas_fuera_del_libro.sql": "ae8f89cedf80cb6e452bff15b0869242"
+  "supabase/migrations/20261223T0910_i2azfe_emitidas_fuera_del_libro.sql": "7e988c46f2795efbb138573e9b67cb74"
  },
  "contexto": {
   "tablas": [

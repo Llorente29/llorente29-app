@@ -24,7 +24,9 @@
 --   2 · Sus fichas de factura: 29 ya la tenían; 87 la tenían suelta (mismo número, fecha y total): se enlaza (si está dos veces, una; la
 --       otra se queda como estaba); 270 no la tenían: se hace, con los importes de su asiento y, de cliente, el nombre y el NIF de la
 --       factura traída más cercana en fecha de la misma cuenta 43x (medido quitando cada una de las que están: 5.689 de 5.689 aciertan);
---       si esa cuenta no tiene ninguna, los de la ficha del cliente.
+--       si esa cuenta no tiene ninguna (11), los de la ficha del cliente. El cuadre de esa noche mira el NIF de todas contra ERP10.
+--       Las 87 enlazadas conservan el nombre y el NIF que llevan en ERP10 y pasan a la ficha del cliente de su cuenta 43x: 28, de una misma
+--       cuenta, estaban en la ficha de Anny de esa persona (con el NIE de antes) y no en la de QBO.
 --       Pendiente de cobro: 0. Las 213 cuentas de cliente de estas facturas estaban a cero al 31/10/2026, el día antes del de inicio
 --       (se comprueba aquí).
 --   3 · 7 facturas con el número de otra: su número, el del concepto de su asiento, que es el de ERP10.
@@ -110,7 +112,7 @@ begin
   select a.entry_id, a.entry_date, a.import_run_id, a.num, a.c43, a.n43, a.n477, a.n70, a.notras, a.total, a.base, a.cuota, a.suplidos,
          extract(year from a.entry_date)::int as ejercicio,
          replace(regexp_replace(a.num, '/[0-9]+$', ''), '/', '') as serie, substring(a.num from '[0-9]+$')::int as numero,
-         null::uuid as ficha, null::text as como, null::uuid as party, null::jsonb as cliente
+         null::uuid as ficha, null::text as como, null::uuid as party, null::jsonb as cliente, false as de_la_ficha
     from a where (a.n477 > 0 or (a.n43 > 0 and not a.banco)) and not a.en_libro;
   create unique index on _i2_plan (entry_id);
 
@@ -146,6 +148,10 @@ begin
            (select jsonb_build_object('nombre', coalesce(f.legal_name, t.name), 'nif', nullif(btrim(t.tax_id), ''))
               from public.party t left join public.customer_fiscal f on f.party_id = t.id where t.id = p.party))
    where p.como = 'nueva';
+  update _i2_plan p set de_la_ficha = true
+   where p.como = 'nueva' and not exists (select 1 from public.customer_invoice i join public.journal_line l on l.entry_id = i.entry_id
+                                           where i.company_id = v_e and i.origin = 'traida' and l.company_account_id = p.c43)
+     and not exists (select 1 from _i2_plan s where s.como = 'suelta' and s.c43 = p.c43);
   if exists (select 1 from _i2_plan where como = 'nueva' and coalesce(btrim(cliente->>'nombre'), '') = '') then
     raise exception 'QBO emitidas · 0910: una factura que falta se queda sin nombre de cliente. No se toca nada.';
   end if;
@@ -154,11 +160,11 @@ begin
   select count(*) as n, count(*) filter (where n477 = 1) as con_iva, count(*) filter (where n477 = 0 and n70 > 0) as exentas,
          count(*) filter (where n477 = 0 and n70 = 0) as suplidos, sum(base) filter (where n477 = 1) as base, sum(cuota) as cuota,
          count(*) filter (where como = 'tenía') as tenia, count(*) filter (where como = 'suelta') as sueltas, count(*) filter (where como = 'nueva') as nuevas,
-         count(distinct ficha) filter (where ficha is not null) as fichas,
+         count(distinct ficha) filter (where ficha is not null) as fichas, count(*) filter (where de_la_ficha) as nif_de_la_ficha,
          coalesce(sum(cuota) filter (where entry_date < date '2026-10-01'), 0) as cuota_presentados
     into v_x from _i2_plan;
   if v_x.n <> 386 or v_x.con_iva <> 354 or v_x.exentas <> 28 or v_x.suplidos <> 4 or v_x.base <> 25790.61 or v_x.cuota <> 5416.14
-     or v_x.cuota_presentados <> 5386.74 or v_x.tenia <> 29 or v_x.sueltas <> 87 or v_x.nuevas <> 270 or v_x.fichas <> 116 then
+     or v_x.cuota_presentados <> 5386.74 or v_x.tenia <> 29 or v_x.sueltas <> 87 or v_x.nuevas <> 270 or v_x.fichas <> 116 or v_x.nif_de_la_ficha <> 11 then
     raise exception 'QBO emitidas · 0910: no son las que se midieron el 22/12: %. No se toca nada.', to_jsonb(v_x);
   end if;
   if exists (select 1 from (select distinct date_trunc('quarter', entry_date)::date d from _i2_plan) q where public.conta_iva_presentado(v_e, q.d) is not null) then
@@ -233,7 +239,7 @@ begin
   select 'añadido:vat_book_entry', v.id::text from public.vat_book_entry v join _i2_plan p on p.entry_id = v.entry_id;
 
   -- 2 · LAS FICHAS. ------------------------------------------------------------------------------------------------------
-  update public.customer_invoice i set entry_id = p.entry_id, party_id = coalesce(i.party_id, p.party), import_mark = null, import_pending = 0, updated_at = now()
+  update public.customer_invoice i set entry_id = p.entry_id, party_id = p.party, import_mark = null, import_pending = 0, updated_at = now()
     from _i2_plan p where p.como = 'suelta' and i.id = p.ficha;
   for r in select * from _i2_plan where como = 'nueva' order by entry_date, serie, numero loop
     insert into public.customer_invoice (account_id, company_id, status, doc_type, origin, series_code, fiscal_year, number, number_text, issue_date,
