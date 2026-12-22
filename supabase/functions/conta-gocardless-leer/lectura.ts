@@ -5,8 +5,8 @@
 // tests/unit/modules/conta/gestoria/lecturaGocardless.test.ts). Solo GET.
 
 import {
-  BASES, cabeceras, casarDevoluciones, casarMotivos, desdeHaceMeses, leerCliente, leerCobro, leerCuentaAbono, leerCuentaCliente, leerMandato, leerPayout, leerSuscripcion, leerTodo, urlDePagina,
-  type ClienteGc, type CobroGc, type CuentaAbonoGc, type CuentaClienteGc, type Entorno, type MandatoGc, type PayoutGc, type Recurso, type SuscripcionGc,
+  BASES, cabeceras, casarDevoluciones, casarMotivos, desdeHaceMeses, leerCliente, leerCobro, leerCuentaAbono, leerCuentaCliente, leerDatosCliente, leerMandato, leerPayout, leerSuscripcion, leerTodo, urlDePagina,
+  type ClienteGc, type CobroGc, type CuentaAbonoGc, type CuentaClienteGc, type DatosClienteGc, type Entorno, type MandatoGc, type PayoutGc, type Recurso, type SuscripcionGc,
 } from './lector.ts'
 import { liquidacionesDeClientes, pagosDePartidas, type Fuera } from './liquidaciones.ts'
 
@@ -14,6 +14,8 @@ export type Pedir = (url: string, init: { headers: Record<string, string> }) => 
 
 export interface DatosGc {
   clientes: ClienteGc[]
+  /** FC3 · La dirección y el teléfono de cada cliente. */
+  datosClientes?: DatosClienteGc[]
   mandatos: MandatoGc[]
   suscripciones: SuscripcionGc[]
   cobros: CobroGc[]
@@ -102,6 +104,7 @@ export async function leerCuentaGc(pedir: Pedir, entorno: Entorno, token: string
   const fuera = reparto.fuera.filter((f) => !sinSaber.has(f.id))
   return {
     clientes,
+    datosClientes: rc.map(leerDatosCliente),
     mandatos,
     suscripciones: rs.map(leerSuscripcion),
     cobros,

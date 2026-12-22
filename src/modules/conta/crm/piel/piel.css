@@ -50,6 +50,8 @@
   --crm-c-ciruela: #86198F;
   /* IAN4 · Agentes. */
   --crm-c-pino: #115E59;
+  /* CIR1 · Constituciones. */
+  --crm-c-marron: #78350F;
   /* Los chips: fondo, texto y aro de cada tono. */
   --crm-t-cielo: #F0F9FF; --crm-t-cielo-tx: #0369A1; --crm-t-cielo-aro: #BAE6FD;
   --crm-t-violeta: #F5F3FF; --crm-t-violeta-tx: #6D28D9; --crm-t-violeta-aro: #DDD6FE;
@@ -130,7 +132,7 @@
 .crm-c-azul { background: var(--crm-c-azul); } .crm-c-verde { background: var(--crm-c-verde); } .crm-c-violeta { background: var(--crm-c-violeta); }
 .crm-c-ambar { background: var(--crm-c-ambar); } .crm-c-rosa { background: var(--crm-c-rosa); } .crm-c-turquesa { background: var(--crm-c-turquesa); }
 .crm-c-gris { background: var(--crm-c-gris); } .crm-c-oliva { background: var(--crm-c-oliva); }
-.crm-c-indigo { background: var(--crm-c-indigo); } .crm-c-ladrillo { background: var(--crm-c-ladrillo); } .crm-c-cobre { background: var(--crm-c-cobre); } .crm-c-ciruela { background: var(--crm-c-ciruela); } .crm-c-pino { background: var(--crm-c-pino); }
+.crm-c-indigo { background: var(--crm-c-indigo); } .crm-c-ladrillo { background: var(--crm-c-ladrillo); } .crm-c-cobre { background: var(--crm-c-cobre); } .crm-c-ciruela { background: var(--crm-c-ciruela); } .crm-c-pino { background: var(--crm-c-pino); } .crm-c-marron { background: var(--crm-c-marron); }
 
 /* ── La cabecera de cada pantalla ── */
 .crm-cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 24px 32px 18px;

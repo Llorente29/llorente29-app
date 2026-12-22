@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   abonoContraTesoreria, alMesCent, cabeceras, casarMotivos, desdeHaceMeses, leerCliente, leerCobro,
-  leerCuentaAbono, leerMandato, leerSuscripcion, leerTodo, urlDePagina,
+  leerCuentaAbono, leerDatosCliente, leerMandato, leerSuscripcion, leerTodo, urlDePagina,
 } from '../../../../../supabase/functions/conta-gocardless-leer/lector'
 
 describe('G01 · lector de GoCardless', () => {
@@ -41,6 +41,12 @@ describe('G01 · lector de GoCardless', () => {
       .toMatchObject({ nombre: 'CLIENTE PRUEBA UNO, S.L.', correo: 'uno@prueba.test', nif: 'B00000001' })
     expect(leerCliente({ id: 'CU2', given_name: 'Persona', family_name: 'De Prueba', metadata: {} }))
       .toMatchObject({ nombre: 'Persona De Prueba', nif: null, correo: null })
+  })
+
+  it('FC3 · la dirección y el teléfono, con las líneas de la calle juntas; lo vacío, a nulo', () => {
+    expect(leerDatosCliente({ id: 'CU1', address_line1: 'Calle Inventada 1', address_line2: ' 2º A ', address_line3: '', city: 'Ciudad Prueba', region: null, postal_code: '00000', country_code: 'ES', phone_number: '+34600000000' }))
+      .toEqual({ id: 'CU1', calle: 'Calle Inventada 1, 2º A', cp: '00000', ciudad: 'Ciudad Prueba', provincia: null, pais: 'ES', telefono: '+34600000000' })
+    expect(leerDatosCliente({ id: 'CU2' })).toEqual({ id: 'CU2', calle: null, cp: null, ciudad: null, provincia: null, pais: null, telefono: null })
   })
 
   it('G04 · el siguiente cobro de una suscripción: el más próximo de upcoming_payments', () => {
