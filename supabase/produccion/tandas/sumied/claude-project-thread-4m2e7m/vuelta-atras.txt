@@ -1,0 +1,3 @@
+# TE3d · la vuelta atrás: quita lo nuevo y restaura de su respaldo las trece funciones. Se niega si hay enlaces de notas extra, notas por enlace o trabajos «por enlace» vivos.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4m2e7m.sql
+supabase/vuelta-atras/20261222T1830_4m2e7m_te3d_enlace_extra.down.sql
