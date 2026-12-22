@@ -5,6 +5,8 @@
 //   · Vista del despacho: todas las empresas con la salida a ERP10 encendida, con su última noche y sus diferencias.
 //   · Detalle de la empresa elegida: la última pasada, «Cuadrar ahora», las diferencias abiertas por gravedad
 //     (la regla 7: ordenan, no esconden) y las resueltas de los últimos 30 días.
+//   · CN5b · De una sociedad, además: las cuentas cuyo saldo no es igual, con los asientos de los que viene, y lo que espera a pasar a
+//     ERP10 con su porqué. Ninguno de los dos se cuenta como diferencia: los saldos son la consecuencia de las de arriba.
 //   · «Cuadrar ahora» confirma con lo que ha comprobado (regla 8).
 
 import { Fragment, useMemo, useState } from 'react'
@@ -13,10 +15,10 @@ import { Chip, ErrorConReintento, Guardado, Hueso, Vacio } from '@/modules/conta
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
-import { cuadrarAhora, leerCuadre, leerEmpresasDelCuadre, type EmpresaDelCuadre } from '@/modules/conta/services/cuadreErp10Service'
+import { cuadrarAhora, leerCuadre, leerDetalleSociedad, leerEmpresasDelCuadre, type EmpresaDelCuadre } from '@/modules/conta/services/cuadreErp10Service'
 import {
-  agruparPorGravedad, dondeSeCorrige, estadoDelCuadre, fraseDeLaEmpresa, GRAVEDAD, nombreDeCampo, nombreDeLibro, periodoEnPalabras, tonoDelEstado, TEXTO_ESTADO, valorEnPalabras, euros,
-  type CuadreEmpresa, type DiferenciaVista, type EstadoCuadre,
+  agruparEsperas, agruparPorGravedad, dondeSeCorrige, estadoDelCuadre, fraseDeLaEmpresa, GRAVEDAD, nombreDeCampo, nombreDeLibro, periodoEnPalabras, tonoDelEstado, TEXTO_ESTADO, valorEnPalabras, euros,
+  type CuadreEmpresa, type DiferenciaVista, type EstadoCuadre, type FilaDetalleSociedad,
 } from '@/modules/conta/erp10/cuadreVista'
 import { diaYHora } from '@/lib/fechas'
 
@@ -50,7 +52,7 @@ function TablaDiferencias({ filas }: { filas: DiferenciaVista[] }) {
         {filas.map((d) => (
           <tr key={d.clave}>
             <td data-titulo="Dónde">{nombreDeLibro(d.libro)} · {periodoEnPalabras(d)}{d.factura ? <> · <strong>{d.factura}</strong></> : d.numero ? ` · n.º ${d.numero}` : ''}{d.presentado ? <> <Chip tono="ambar">presentado</Chip></> : null}</td>
-            <td data-titulo="Qué">{nombreDeCampo(d.campo)}<span className="cxl-apoyo"> · desde {ddmm(d.vista_desde)}</span></td>
+            <td data-titulo="Qué">{nombreDeCampo(d.campo, d.libro)}{d.detalle ? <span className="cxl-apoyo"> · {d.detalle}</span> : null}<span className="cxl-apoyo"> · desde {ddmm(d.vista_desde)}</span></td>
             <td className="cxl-der" data-titulo="Sumied">{valorEnPalabras(d.valor_sumied, d.campo, d.nivel)}</td>
             <td className="cxl-der" data-titulo="ERP10">{valorEnPalabras(d.valor_erp10, d.campo, d.nivel)}</td>
             <td className="cxl-der" data-titulo="Diferencia">{d.diferencia == null ? '—' : euros(d.diferencia)}</td>
@@ -60,6 +62,61 @@ function TablaDiferencias({ filas }: { filas: DiferenciaVista[] }) {
       </tbody>
     </table>
   )
+}
+
+function SaldosDistintos({ filas }: { filas: FilaDetalleSociedad[] }) {
+  const cuentas = new Set(filas.map((f) => f.cuenta)).size
+  return (
+    <>
+      <div><strong>Saldos que no son iguales</strong> <span className="cxl-apoyo">· {cuentas === 1 ? '1 cuenta' : `${cuentas} cuentas`} · No son diferencias aparte: vienen de los documentos que no cuadran. Al arreglarlos, el saldo se iguala solo.</span></div>
+      <table className="cxl-tabla cxl-apilada" aria-label="Saldos que no son iguales">
+        <thead><tr><th>Cuenta</th><th className="cxl-der">Sumied</th><th className="cxl-der">ERP10</th><th className="cxl-der">Diferencia</th><th>De qué asientos viene</th></tr></thead>
+        <tbody>
+          {filas.map((f) => (
+            <tr key={`${f.ejercicio}-${f.orden}`}>
+              <td data-titulo="Cuenta"><strong>{f.cuenta || 'sin cuenta'}</strong>{f.que ? ` ${f.que}` : ''}<span className="cxl-apoyo"> · {f.ejercicio}</span></td>
+              <td className="cxl-der" data-titulo="Sumied">{euros(f.sumied ?? 0)}</td>
+              <td className="cxl-der" data-titulo="ERP10">{euros(f.erp10 ?? 0)}</td>
+              <td className="cxl-der" data-titulo="Diferencia">{euros((f.sumied ?? 0) - (f.erp10 ?? 0))}</td>
+              <td data-titulo="De qué asientos viene">{f.motivo}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  )
+}
+
+function Esperan({ filas }: { filas: FilaDetalleSociedad[] }) {
+  return (
+    <>
+      <div><strong>Esperan a pasar a ERP10</strong> <span className="cxl-apoyo">· {filas.length} · No son diferencias: están en Sumied y se sabe por qué no han pasado todavía.</span></div>
+      {agruparEsperas(filas).map((g) => (
+        <details key={g.motivo}>
+          <summary>{g.motivo} <span className="cxl-apoyo">· {g.filas.length} · {euros(g.total)}</span></summary>
+          <table className="cxl-tabla cxl-apilada" aria-label={g.motivo}>
+            <thead><tr><th>Fecha</th><th>Qué</th><th className="cxl-der">Importe</th></tr></thead>
+            <tbody>
+              {g.filas.map((f) => (
+                <tr key={`${f.ejercicio}-${f.orden}`}>
+                  <td data-titulo="Fecha">{f.fecha ? ddmm(f.fecha) : '—'}</td><td data-titulo="Qué">{f.que}</td><td className="cxl-der" data-titulo="Importe">{euros(f.sumied ?? 0)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </details>
+      ))}
+    </>
+  )
+}
+
+/** CN5b · De una sociedad, los saldos y lo que espera, de su última pasada. */
+function SaldosYEsperas({ companyId, pasada }: { companyId: string; pasada: string }) {
+  const { datos, error, recargar } = useLeer(() => leerDetalleSociedad(companyId), `cuadre-detalle-sociedad-${companyId}-${pasada}`)
+  if (error) return <ErrorConReintento mensaje={error} reintentar={recargar} />
+  if (!datos) return <Hueso alto={60} />
+  const saldos = datos.filter((f) => f.tipo === 'saldo'), esperan = datos.filter((f) => f.tipo === 'espera')
+  return <>{saldos.length ? <SaldosDistintos filas={saldos} /> : null}{esperan.length ? <Esperan filas={esperan} /> : null}</>
 }
 
 function Detalle({ e, datos, recargar }: { e: EmpresaDelCuadre; datos: CuadreEmpresa; recargar: () => void }) {
@@ -89,19 +146,21 @@ function Detalle({ e, datos, recargar }: { e: EmpresaDelCuadre; datos: CuadreEmp
           <button type="button" className="cx-boton" disabled={ocupado} onClick={() => { void ahora() }}>{ocupado ? 'Cuadrando…' : 'Cuadrar ahora'}</button>
         </div>
       </div>
-      {va ? <p className="cxl-apoyo" role="status" style={{ margin: 0 }}>{va}. Tarda unos minutos: no cierres esta pantalla.</p> : null}
+      {va ? <p className="cxl-apoyo" role="status" style={{ margin: 0 }}>{va}. {e.sociedad ? 'Tarda un cuarto de hora o más' : 'Tarda unos minutos'}: no cierres esta pantalla.</p> : null}
       <Guardado texto={hecho} />
       {fallo ? <div role="alert" className="cx-error">{fallo}</div> : null}
 
       {datos.abiertas.length === 0 ? (
         <Vacio titulo={p?.estado === 'no_se_pudo' ? 'No se ha podido comparar' : p ? 'Sin diferencias abiertas' : 'Todavía no hay nada que enseñar'}
-          explicacion={p?.estado === 'no_se_pudo' ? 'La última pasada no terminó, así que no se sabe si es igual a ERP10. Esta noche se vuelve a intentar, o pulsa «Cuadrar ahora».' : p ? (e.sociedad ? 'Las facturas emitidas de Sumied son iguales, céntimo a céntimo, a las de ERP10.' : 'Lo que hay en Sumied es igual, céntimo a céntimo, a lo que hay en ERP10.') : 'La primera pasada es esta noche, o pulsa «Cuadrar ahora».'} />
+          explicacion={p?.estado === 'no_se_pudo' ? 'La última pasada no terminó, así que no se sabe si es igual a ERP10. Esta noche se vuelve a intentar, o pulsa «Cuadrar ahora».' : p ? (e.sociedad ? 'Las facturas, los cobros, los asientos y los saldos de Sumied son iguales, céntimo a céntimo, a los de ERP10.' : 'Lo que hay en Sumied es igual, céntimo a céntimo, a lo que hay en ERP10.') : 'La primera pasada es esta noche, o pulsa «Cuadrar ahora».'} />
       ) : grupos.map((g) => (
         <Fragment key={g.gravedad}>
           <div><strong>{GRAVEDAD[g.gravedad].titulo}</strong> <span className="cxl-apoyo">· {g.filas.length} · {GRAVEDAD[g.gravedad].apoyo}</span></div>
           <TablaDiferencias filas={g.filas} />
         </Fragment>
       ))}
+
+      {e.sociedad && p ? <SaldosYEsperas companyId={e.companyId} pasada={p.id} /> : null}
 
       {datos.resueltas.length > 0 ? (
         <details>
@@ -129,7 +188,7 @@ export function CuadreErp10() {
       <div className="cxl-seccion">
         <div><Migas migas={[{ etiqueta: 'Libros' }, { etiqueta: 'Cierre' }]} /><h2>Cuadre con ERP10</h2></div>
       </div>
-      <p className="cxl-apoyo">Cada noche, de 03:00 a 06:55, Sumied compara con ERP10 los libros y los modelos 303 y 130 de los autónomos, y las facturas emitidas de las sociedades, una a una. Aquí se ve qué empresa cuadra y qué no.</p>
+      <p className="cxl-apoyo">Cada noche, de 03:00 a 06:55, Sumied compara con ERP10 los libros y los modelos 303 y 130 de los autónomos, y de las sociedades, las facturas, los cobros y pagos, los demás asientos y el saldo de cada cuenta. Aquí se ve qué empresa cuadra y qué no.</p>
       {empresas.error ? <ErrorConReintento mensaje={empresas.error} reintentar={empresas.recargar} /> : !lista ? <Hueso alto={80} /> : lista.length === 0 ? (
         <Vacio titulo="Ninguna empresa tiene la salida a ERP10 encendida" explicacion="El cuadre solo mira las empresas con la salida encendida (Ajustes › Ejercicio)." />
       ) : (

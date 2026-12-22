@@ -135,3 +135,6 @@
 .cbz-interruptor input { accent-color: var(--s-accion); width: 16px; height: 16px; }
 .cbz-ajuste-botones { display: flex; flex-wrap: wrap; gap: var(--s-2); }
 .cbz-ajuste-botones .cbz-boton { margin-left: 0; text-decoration: none; }
+.cbz-resultados { display: grid; gap: var(--s-1); }
+.cbz-campos .cbz-resultado { display: flex; align-items: baseline; gap: 6px; flex-wrap: wrap; }
+.cbz-campos .cbz-resultado input { padding: 0; border: none; background: none; width: auto; }

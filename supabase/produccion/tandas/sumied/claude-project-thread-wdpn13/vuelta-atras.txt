@@ -1,0 +1,3 @@
+# CN5b · la vuelta atrás: cerrar la pasada y el correo, de su respaldo, y fuera las funciones, la tabla y la columna.
+cuenta: scripts/conta/produccion/cuentas/cn5b-cuadre-sociedad-entero.sql
+supabase/vuelta-atras/20261222T2350_wdpn13_cn5b_cuadre_sociedad_entero.down.sql

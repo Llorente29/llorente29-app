@@ -13,6 +13,7 @@ import { Link } from 'react-router-dom'
 import { ChevronDown, ExternalLink, Info, Mail, Paperclip, RefreshCw, Wallet } from 'lucide-react'
 import { rutaConta, rutaRecibosCobros } from '@/config/navegacion'
 import { cobranzaDeTarea, enlaceJustificante, gestionesCobranza, listaCobranza } from '@/modules/conta/crm/cobranza/api'
+import { DialogoLlamada } from '@/modules/conta/crm/cobranza/LlamadaGuiada'
 import { DialogoGestion, MenuGestion, type AccionMenu } from '@/modules/conta/crm/cobranza/GestionFila'
 import { DialogoReclamar } from '@/modules/conta/crm/cobranza/ReclamarFila'
 import { textoIrARecibos } from '@/modules/conta/crm/cobranza/reclamar'
@@ -195,7 +196,11 @@ function ListaViva({ tareaId, cuenta, mes }: { tareaId: string; cuenta: string; 
         <DialogoReclamar fila={gestionando.fila} tareaId={tareaId} hoy={l.hoy}
           alCerrar={() => setGestionando(null)} alHecho={hecho} />
       )}
-      {gestionando && gestionando.accion !== 'reclamar' && (
+      {gestionando?.accion === 'llamada_guiada' && l && (
+        <DialogoLlamada fila={gestionando.fila} tareaId={tareaId} hoy={l.hoy}
+          alCerrar={() => setGestionando(null)} alHecho={hecho} />
+      )}
+      {gestionando && gestionando.accion !== 'reclamar' && gestionando.accion !== 'llamada_guiada' && (
         <DialogoGestion accion={gestionando.accion} fila={gestionando.fila} cuenta={cuenta} tareaId={tareaId}
           alCerrar={() => setGestionando(null)} alHecho={hecho} />
       )}

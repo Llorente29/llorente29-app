@@ -35,7 +35,7 @@ import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { loQueSaleDesdeLaBase, pedidasDelCuerpo } from "../_shared/erp10DesdeLaBase.ts";
 import { leerLaBase, puertosDelServidor, rectificativaSinMirar, soltarTurno, subclaseProbada, tomarTurno } from "../_shared/erp10Puerto.ts";
-import { apartarSubclase, sacarYApuntar } from "../_shared/erp10Sacar.ts";
+import { apartarSubclase, corrige, sacarYApuntar } from "../_shared/erp10Sacar.ts";
 import { subclaseDe, type Subclase } from "../_shared/erp10Escribir.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -140,9 +140,12 @@ Deno.serve(async (req) => {
 
   try {
     // Una rectificativa que ERP10 no guardó como se mandó: hasta que se mire, no sale otra. Con el turno cogido: la cola no puede meter una mientras.
-    const rectificativas = base.salen.filter((x) => x.clase === "emitida" && x.api.rectifica);
-    const sinMirar = rectificativas.length ? await rectificativaSinMirar(srv, { accountId: co.account_id, companyId }) : null;
-    if (sinMirar) base = { ...base, salen: base.salen.filter((x) => !rectificativas.includes(x)), noSalen: [...base.noSalen, ...rectificativas.map((x) => ({ entryId: x.entryId, porque: `No ha salido: ${sinMirar}` }))] };
+    // ESP7 · Los abonos de proveedor, igual y por su lado.
+    for (const clase of ["emitida", "recibida"] as const) {
+      const rectificativas = base.salen.filter((x) => corrige(x) === clase);
+      const sinMirar = rectificativas.length ? await rectificativaSinMirar(srv, { accountId: co.account_id, companyId, clase }) : null;
+      if (sinMirar) base = { ...base, salen: base.salen.filter((x) => !rectificativas.includes(x)), noSalen: [...base.noSalen, ...rectificativas.map((x) => ({ entryId: x.entryId, porque: `No ha salido: ${sinMirar}` }))] };
+    }
     // X10f · La misma pieza que la cola (_shared/erp10Sacar.ts y erp10Puerto.ts): aquí, «a mano» y apuntado con la sesión de quien pulsa.
     const puertos = await puertosDelServidor(srv, { accountId: co.account_id, companyId, quien, como: "a_mano", apuntaCon: sb });
     if (!puertos) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
