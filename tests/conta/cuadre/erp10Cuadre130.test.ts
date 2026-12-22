@@ -66,10 +66,10 @@ describe('130 del cuadre', () => {
     const doc = emit({ ejercicio: 2027, fecha: '2027-02-10', retencion: null, total: 121000 })
     const d = (o: Partial<Datos130>) => datos({ regimen: 'directa_normal', anioEnCurso: 2027, ...o })
     const baja = { cifraNegocios: 6000000 }
-    expect(casillas130De([doc], d({ renta: baja, convalidado: true }), 2027, 1)['04']).toBe(19000)
-    expect(casillas130De([doc], d({ renta: baja, convalidado: false }), 2027, 1)['04']).toBe(20000)
-    expect(casillas130De([doc], d({ renta: null, convalidado: true }), 2027, 1)['04']).toBe(20000)
-    expect(casillas130De([doc], d({ renta: { cifraNegocios: 30000000 }, convalidado: true }), 2027, 1)['04']).toBe(20000)
+    expect(casillas130De([doc], d({ renta: baja, llave2027: true }), 2027, 1)['04']).toBe(19000)
+    expect(casillas130De([doc], d({ renta: baja, llave2027: false }), 2027, 1)['04']).toBe(20000)
+    expect(casillas130De([doc], d({ renta: null, llave2027: true }), 2027, 1)['04']).toBe(20000)
+    expect(casillas130De([doc], d({ renta: { cifraNegocios: 30000000 }, llave2027: true }), 2027, 1)['04']).toBe(20000)
   })
   it('P27 · con las llaves apagadas (hoy) da el 20 %, como antes', () => {
     const doc = emit({ ejercicio: 2027, fecha: '2027-02-10', retencion: null, total: 121000 })

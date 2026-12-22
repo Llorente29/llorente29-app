@@ -37,7 +37,7 @@ export interface Datos130 {
   /** P27 · La Renta de dos años antes (cifra de negocios…): decide el 19 % o el 20 % de la casilla 04, como en la pantalla. */
   renta?: Referencia130 | null
   /** P27 · La llave de 2027 del RDL 43/2026. Sin poner: RDL_43_2026_CONVALIDADO (lo cambian las pruebas). */
-  convalidado?: boolean
+  llave2027?: boolean
 }
 
 export interface Libro130 { ingresosComputables: number; retenciones: number; gastosComputables: number }
@@ -81,7 +81,7 @@ export function casillas130De(docs: readonly DocCuadre[], d: Datos130, ejercicio
     regimen: d.regimen, ejercicio, trimestre, ingresosComputables: l.ingresosComputables, retenciones: l.retenciones, gastosComputables: l.gastosComputables,
     amortizacionAnual: d.amortizacionAnual, amortizacionFichas: amortizacionFichas(d.bienes, ejercicio, trimestre, d.anioEnCurso),
     anteriores: d.presentados.filter((p) => p.trimestre < trimestre), rendimientoAnterior: d.rendimientoAnterior,
-    porcentajePago: porcentaje130(ejercicio, d.renta ?? null, d.convalidado).porcentaje,
+    porcentajePago: porcentaje130(ejercicio, d.renta ?? null, d.llave2027).porcentaje,
   }).casillas
 }
 

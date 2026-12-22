@@ -54,27 +54,27 @@ describe('modelo 130 · las cifras de la maqueta aprobada', () => {
 describe('modelo 130 · DJ1, la difícil justificación por ejercicio', () => {
   // Rendimiento previo 40.000 €: 5 % = 2.000 (justo el tope general), 10 % = 4.000 → 3.000 de tope en 2026.
   const e = { ingresosComputables: 6000000, gastosComputables: 2000000 }
-  it('2026, 4T con el RDL convalidado: 10 % con tope de 3.000 €', () => {
-    const r = calcular130(base({ ...e, ejercicio: 2026, trimestre: 4, convalidado: true }))
+  it('2026, 4T con la llave de 2026: 10 % con tope de 3.000 €', () => {
+    const r = calcular130(base({ ...e, ejercicio: 2026, trimestre: 4, llave2026: true }))
     expect(r.desglose.dificil).toBe(300000)
     expect(r.desglose.dificilTopado).toBe(true)
     expect(r.desglose.dificilRegla.porcentaje).toBe(10)
     expect(r.casillas['02']).toBe(2300000)
   })
   it('2026, 4T por debajo del tope: el 10 % entero', () => {
-    const r = calcular130(base({ ingresosComputables: 4000000, gastosComputables: 2000000, ejercicio: 2026, trimestre: 4, convalidado: true }))
+    const r = calcular130(base({ ingresosComputables: 4000000, gastosComputables: 2000000, ejercicio: 2026, trimestre: 4, llave2026: true }))
     expect(r.desglose.dificil).toBe(200000)
     expect(r.desglose.dificilTopado).toBe(false)
   })
   it('2026, 1T a 3T: siguen con el 5 % y 2.000 € (la norma solo vale desde el pago del 4T)', () => {
     for (const trimestre of [1, 2, 3] as const) {
-      const r = calcular130(base({ ...e, ejercicio: 2026, trimestre, convalidado: true }))
+      const r = calcular130(base({ ...e, ejercicio: 2026, trimestre, llave2026: true }))
       expect(r.desglose.dificilRegla.porcentaje).toBe(5)
       expect(r.desglose.dificil).toBe(200000)
     }
   })
-  it('2026, 4T sin el RDL convalidado: 5 % y 2.000 €, como ERP10 hoy', () => {
-    const r = calcular130(base({ ...e, ejercicio: 2026, trimestre: 4, convalidado: false }))
+  it('2026, 4T con la llave de 2026 apagada: 5 % y 2.000 €, como ERP10 hoy', () => {
+    const r = calcular130(base({ ...e, ejercicio: 2026, trimestre: 4, llave2026: false }))
     expect(r.desglose.dificil).toBe(200000)
     expect(r.casillas['02']).toBe(2200000)
   })

@@ -15,7 +15,7 @@ import { casillas303SegunErp10, conTotales303, eurosACentimos, type Casillas303 
 import type { Para130 } from './erp10CuadreSumiedLibros.ts'
 import { casillasDeEuros, rendimientoAnterior130, type Presentado } from './estimacion/modelo130.ts'
 import { aRegimen } from './estimacion/regimen.ts'
-import { ejercicioDeReferencia, referenciaDeFila } from './estimacion/pagoFraccionado130.ts'
+import { DESDE_EJERCICIO, RDL_43_2026_CONVALIDADO, ejercicioDeReferencia, referenciaDeFila } from './estimacion/pagoFraccionado130.ts'
 import { type Bien, type Personal } from './estimacion/bienes.ts'
 import type { Trimestre } from './estimacion/libro.ts'
 import { numeroFacturaErp10 } from './erp10RecibidaApi.ts'
@@ -55,12 +55,16 @@ async function leerDatos130(srv: Srv, accountId: string, companyId: string, ejer
     q('conta_estimacion_personal').gte('ejercicio', ejercicio).lte('ejercicio', ejercicio),
     q('conta_estimacion_existencias').eq('ejercicio', ejercicio),
     // P27 · La Renta de referencia (columnas renta_* de la fila de su año): el 19 % o el 20 % de la casilla 04, como la pantalla.
-    srv.from('conta_estimacion_ejercicio').select('renta_cifra_negocios, renta_dias_actividad, renta_sin_actividad, renta_cuota_diferencial, renta_pagos_fraccionados')
-      .eq('account_id', accountId).eq('company_id', companyId).eq('ejercicio', ejercicioDeReferencia(ejercicio)).maybeSingle(),
+    // Solo con la llave de 2027 encendida y desde 2027 (como Ajustes130): apagada no se lee y el cuadre no puede fallar por ella.
+    RDL_43_2026_CONVALIDADO && ejercicio >= DESDE_EJERCICIO
+      ? srv.from('conta_estimacion_ejercicio').select('renta_cifra_negocios, renta_dias_actividad, renta_sin_actividad, renta_cuota_diferencial, renta_pagos_fraccionados')
+        .eq('account_id', accountId).eq('company_id', companyId).eq('ejercicio', ejercicioDeReferencia(ejercicio)).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
   ])
   for (const r of [perfil, grupos, ej, am, bs, ba, ps]) if (r.error) throw new Error('No se han podido leer los datos del 130 de la ficha.')
-  // Como la pantalla: una base sin las columnas de P27b no tiene Renta de referencia; cualquier otro error para.
-  if (rf.error && !/42703|PGRST204|does not exist/.test(`${rf.error.code ?? ''} ${rf.error.message ?? ''}`)) throw new Error('No se ha podido leer la Renta de referencia del 130.')
+  // Como la pantalla (modelo130Service, noExiste): una base sin las columnas o la tabla de P27b no tiene Renta de referencia;
+  // cualquier otro error para el cuadre, porque decidiría mal el porcentaje.
+  if (rf.error && !/42703|42P01|PGRST204|PGRST205|does not exist|could not find/i.test(`${rf.error.code ?? ''} ${rf.error.message ?? ''}`)) throw new Error('No se ha podido leer la Renta de referencia del 130.')
   const catalogo = (tipo: string) => new Map<string, boolean>(((grupos.data ?? []) as Fila[]).filter((g) => g.tipo === tipo).map((g) => [String(g.codigo), !!txt(g.casilla_130)]))
   const porBien = new Map<string, Map<number, number>>()
   for (const x of (ba.data ?? []) as Fila[]) {

@@ -60,7 +60,7 @@ export interface Entrada130 {
   /** DJ1 · El año del 130: decide el porcentaje y el tope de la difícil justificación. */
   ejercicio: number
   /** DJ1 · ¿Llave de 2026 del RDL 43/2026 encendida? Sin poner: RDL_43_2026_EN_2026 (lo cambian las pruebas). */
-  convalidado?: boolean
+  llave2026?: boolean
   /** P27 · El porcentaje de la casilla 04 (pagoFraccionado130.ts: 20, o 19 desde 2027 con el RDL 43/2026). Sin poner: 20. */
   porcentajePago?: number
 }
@@ -143,7 +143,7 @@ export function calcular130(e: Entrada130): { casillas: Casillas; desglose: Desg
   const diferencia = c01 - e.gastosComputables - amort
   // Difícil justificación en directa simplificada, sobre el rendimiento neto previo positivo, con el porcentaje y el tope del
   // ejercicio y trimestre (DJ1).
-  const dj = dificilJustificacion130(e.ejercicio, t, e.convalidado)
+  const dj = dificilJustificacion130(e.ejercicio, t, e.llave2026)
   const bruto = e.regimen === 'directa_simplificada' && diferencia > 0 ? Math.round((diferencia * dj.porcentaje) / 100) : 0
   const dificil = Math.min(bruto, dj.tope)
   const c02 = e.gastosComputables + amort + dificil
