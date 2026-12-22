@@ -11,6 +11,8 @@
 import { cifra } from './excel'
 import type { Asiento, DiarioLeido, Factura, Tercero } from './leer'
 import type { FacturaCasada } from './comprobar'
+import type { Pendiente } from '../../../../../supabase/functions/_shared/traer/tipos.ts'
+export type { Pendiente }
 
 export interface Aprendido {
   codigo: string
@@ -65,22 +67,6 @@ export function aprenderProveedores(diario: DiarioLeido, proveedores: readonly T
   return out
 }
 
-export interface Pendiente {
-  codigo: string
-  nombre: string
-  clase: 'proveedor' | 'cliente'
-  /** Lo que se le debe (proveedor) o nos debe (cliente) según el diario; 0 si está a cero. */
-  saldo: number
-  /** Sus facturas pendientes, de la más nueva a la más antigua, con lo que queda de cada una. */
-  facturas: { numero: string; fecha: string; pendiente: number }[]
-  /** El saldo cae justo en el borde de sus facturas (o no hay saldo). */
-  cuadraExacto: boolean
-  frase: string
-  /** N09 · Las facturas cuyos pagos no se han podido casar (con el casado; sin él, no se sabe). */
-  facturasSinCasar?: string[]
-  /** N09 · Lo pendiente de sus facturas da igual que su saldo. */
-  cuadraConSaldo?: boolean
-}
 
 /** Lo que se debe de una factura: su total menos la retención (la retención no se paga al proveedor). */
 const aPagar = (f: Factura) => f.total - (f.retencion?.importe ?? 0)
