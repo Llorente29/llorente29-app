@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
 --
--- IAN3 e IAN4 · Qué clientes deben (0730) y los agentes (0800) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- Solo añaden funciones y dos tablas nuevas, y encienden los agentes en el único despacho con la conexión con la IA (se cuenta): no se mueve nada que exista. Se miden, con un corte fijo (22/12/2026 a las 07:00 de
+-- IAN5 · La cara de cada agente (1230) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
+-- Solo añade una tabla vacía y dos funciones: no se mueve nada que exista. Se miden, con un corte fijo (22/12/2026 a las 07:00 de
 -- Madrid) y por cuenta (regla 9), los clientes, las facturas y la deuda anterior apuntada, y los totales de toda la base.
 select clave, valor from (
   select 1 o, 'cuenta ' || p.account_id || ' · clientes (party)' clave, count(*)::text valor

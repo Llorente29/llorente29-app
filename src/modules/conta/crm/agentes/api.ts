@@ -4,10 +4,18 @@
 // Preguntar va con fetch y no con functions.invoke, para enseñar cada paso según llega.
 import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import type { CaraPuesta } from '@/modules/conta/crm/agentes/caras'
 import { leerSucesos, type PreguntaGuardada } from '@/modules/conta/crm/agentes/modelo'
 
 export interface EstadoAgentes { activo: boolean; tope: number; gastado: number }
 export const leerEstadoAgentes = (cuenta: string) => rpc<EstadoAgentes>('conta_crm_agente_estado', { p_cuenta: cuenta })
+
+export interface CarasAgentes { puede: boolean; caras: CaraPuesta[] }
+export const leerCaras = (cuenta: string) => rpc<CarasAgentes>('conta_crm_agente_caras', { p_cuenta: cuenta })
+export async function ponerCara(cuenta: string, agente: string, c: Omit<CaraPuesta, 'agente'>): Promise<void> {
+  try { await rpc<null>('conta_crm_agente_cara_poner', { p_cuenta: cuenta, p_agente: agente, p_nombre: c.nombre, p_frase: c.frase, p_avatar: c.avatar, p_foto: c.foto }) }
+  catch (e) { throw new Error(e instanceof Error ? e.message.replace(/^conta_crm_agente_cara_poner: /, '') : 'No se ha podido guardar.', { cause: e }) }
+}
 
 export async function leerPreguntas(cuenta: string): Promise<PreguntaGuardada[]> {
   const { data, error } = await tabla('conta_crm_agente_pregunta').select('id, charla_id, agente, pregunta, respuesta, estado, creado_at')

@@ -57,7 +57,7 @@ async function leerLista(bd: ClienteBd, cuenta: string, p: Pedido, leidas: Map<s
 
 const esError = (e: unknown): e is { code?: string; message: string } => typeof e === 'object' && e !== null && 'message' in e
 
-async function contestar(p: { bd: ClienteBd; cuenta: string; despacho: string; agente: string; clave: string; modelo: Modelo; pregunta: string; persona: string | null; historia: { pregunta: string; respuesta: string }[]; uso: Gasto }, decir: (texto: string) => void) {
+async function contestar(p: { bd: ClienteBd; cuenta: string; despacho: string; agente: string; nombre?: string; clave: string; modelo: Modelo; pregunta: string; persona: string | null; historia: { pregunta: string; respuesta: string }[]; uso: Gasto }, decir: (texto: string) => void) {
   const agente = agenteDe(p.agente)!, uso = p.uso
   const modelo = p.modelo
   const ia = new Anthropic({ apiKey: p.clave })
@@ -94,7 +94,7 @@ async function contestar(p: { bd: ClienteBd; cuenta: string; despacho: string; a
   const fin = (bien: boolean, texto: string) => ({ bien, texto, consultas })
   for (let vuelta = 1; ; vuelta++) {
     const r = await ia.messages.stream({
-      model: modelo, max_tokens: 8000, system: instrucciones(agente), tools: HERRAMIENTAS as unknown as Anthropic.Tool[], messages: mensajes,
+      model: modelo, max_tokens: 8000, system: instrucciones(agente, p.nombre), tools: HERRAMIENTAS as unknown as Anthropic.Tool[], messages: mensajes,
       output_config: { effort: 'medium' }, cache_control: { type: 'ephemeral' },
     } as Anthropic.MessageStreamParams).finalMessage()
     const u = { entrada: r.usage.input_tokens, salida: r.usage.output_tokens, cacheLeida: r.usage.cache_read_input_tokens ?? 0, cacheEscrita: r.usage.cache_creation_input_tokens ?? 0 }
@@ -169,7 +169,9 @@ Deno.serve(async (req) => {
       const clave = Deno.env.get(ajuste.clave)
       if (!clave) throw new Error(`falta el secreto ${ajuste.clave}`)
       mandar('paso', 'Pensando…')
-      r = await contestar({ bd: bd as unknown as ClienteBd, cuenta: despacho!.id, despacho: despacho!.nombre, agente: agente!.id, clave, modelo, pregunta, persona, historia, uso }, (t) => mandar('paso', t))
+      // El nombre que le ha puesto el despacho (IAN5). Si no se puede leer, contesta con el suyo.
+      const { data: cara } = await admin.from('conta_crm_agente_cara').select('nombre').eq('account_id', despacho!.id).eq('agente', agente!.id).maybeSingle()
+      r = await contestar({ bd: bd as unknown as ClienteBd, cuenta: despacho!.id, despacho: despacho!.nombre, agente: agente!.id, nombre: (cara as { nombre: string | null } | null)?.nombre ?? undefined, clave, modelo, pregunta, persona, historia, uso }, (t) => mandar('paso', t))
       texto = r.texto
     } catch (e) {
       console.error('[conta-agentes]', e instanceof Error ? e.message : String(e))

@@ -6,23 +6,35 @@
 import { LISTAS, NOMBRES_LISTA, OPERADORES } from './listas.ts'
 
 export type IdAgente = 'despacho' | 'cobros' | 'clientes' | 'tramites' | 'fiscal'
-export interface Agente { id: IdAgente; nombre: string; que: string; encargo: string; ejemplos: readonly string[] }
+/** La cara con la que nace: nombre, frase de presentación, avatar de la casa y lo que hace, en su tarjeta (IAN5). El despacho la puede cambiar. */
+export interface Quien { nombre: string; frase: string; avatar: string; hace: readonly string[] }
+export interface Agente { id: IdAgente; nombre: string; que: string; encargo: string; quien: Quien; ejemplos: readonly string[] }
 
 export const AGENTES: readonly Agente[] = [
   { id: 'despacho', nombre: 'Todo el despacho', que: 'Cualquier pregunta o informe, sin elegir tema.',
     encargo: 'Contestas sobre cualquier tema del despacho.',
+    quien: { nombre: 'Nora', avatar: 'nora', frase: 'Pregúntame lo que quieras del despacho. Si no sabes a quién acudir, empieza por mí.',
+      hace: ['Informes del despacho entero', 'Comparar el trabajo de cada persona', 'Juntar cobros, clientes, trámites e impuestos en una respuesta'] },
     ejemplos: ['Hazme un informe del despacho: clientes activos, lo que se cobra al mes, lo que nos deben y las tareas atrasadas', '¿Cuántos clientes lleva cada persona?'] },
   { id: 'cobros', nombre: 'Cobros', que: 'Quién debe, facturas, recibos y correos de cobro.',
     encargo: 'Te ocupas de los cobros: deudas, facturas, recibos y correos de cobro pendiente.',
+    quien: { nombre: 'Clara', avatar: 'clara', frase: 'Tengo las cuentas claras: quién debe, cuánto y desde cuándo.',
+      hace: ['La lista de lo que deben los clientes', 'Facturas y recibos, también los devueltos', 'Dejarte escrito el correo de cobro, para que lo revises'] },
     ejemplos: ['Lista de lo que deben los clientes de todo el despacho', '¿Cuánto deben los clientes que lleva cada persona?', '¿Qué recibos se devolvieron este mes?'] },
   { id: 'clientes', nombre: 'Clientes', que: 'Sus fichas, lo que tienen contratado y quién los lleva.',
     encargo: 'Te ocupas de los clientes: quiénes son, qué tienen contratado, quién los lleva y qué falta en su ficha.',
+    quien: { nombre: 'Alma', avatar: 'alma', frase: 'Conozco a cada cliente: qué tiene contratado y quién lo lleva.',
+      hace: ['Buscar un cliente y resumir su ficha', 'Lo que tiene contratado y lo que se le cobra', 'Encontrar los datos que faltan en las fichas'] },
     ejemplos: ['¿Qué clientes activos no tienen correo en la ficha?', '¿Cuánto se cobra al mes por cada tipo de cliente?'] },
   { id: 'tramites', nombre: 'Trámites y tareas', que: 'Lo que está a medias, lo atrasado y de quién es.',
     encargo: 'Te ocupas del trabajo en marcha: trámites y tareas, qué está parado, qué va tarde y de quién es.',
+    quien: { nombre: 'Gil', avatar: 'gil', frase: 'Sigo cada trámite para que nada se quede parado.',
+      hace: ['Tareas vencidas y de quién son', 'Trámites abiertos y en qué paso están', 'El repaso de la semana, por persona'] },
     ejemplos: ['¿Qué tareas están vencidas y de quién son?', 'Informe de los trámites abiertos por tipo y paso'] },
   { id: 'fiscal', nombre: 'Fiscal', que: 'Los modelos que vencen y los que van tarde.',
     encargo: 'Te ocupas de los impuestos de los clientes: qué modelos vencen, cuáles están hechos y cuáles van tarde. No das asesoramiento fiscal: dices lo que consta en Sumied.',
+    quien: { nombre: 'Justo', avatar: 'justo', frase: 'Miro el calendario de impuestos para que todo salga a tiempo.',
+      hace: ['Los modelos que vencen y cuántos quedan', 'Los que van tarde y de quién son', 'El repaso de un trimestre entero'] },
     ejemplos: ['¿Qué modelos vencen en los próximos 30 días y cuántos quedan por hacer?', 'Modelos atrasados por persona'] },
 ]
 export const agenteDe = (id: unknown): Agente | null => AGENTES.find((a) => a.id === id) ?? null
@@ -30,8 +42,8 @@ export const agenteDe = (id: unknown): Agente | null => AGENTES.find((a) => a.id
 const campos = NOMBRES_LISTA.map((n) => `- ${n}: ${LISTAS[n].que}. Campos: ${Object.entries(LISTAS[n].campos).map(([c, x]) => `${c} (${x.tipo})`).join(', ')}.`).join('\n')
 
 /** Fijo, sin la fecha ni la persona dentro, para que se pueda guardar en caché. */
-export function instrucciones(a: Agente): string {
-  return `Eres el agente «${a.nombre}» de Sumied, el programa de gestión de una asesoría. ${a.encargo} Si te preguntan de otro tema del despacho, contesta igual. Contestas a una persona del despacho, en su idioma (normalmente español), con frases cortas y claras.
+export function instrucciones(a: Agente, nombre: string = a.quien.nombre): string {
+  return `Te llamas ${nombre} y eres un agente de IA de Sumied, el programa de gestión de una asesoría. Tu tema es «${a.nombre}». No te presentes en cada respuesta y nunca digas ni des a entender que eres una persona. ${a.encargo} Si te preguntan de otro tema del despacho, contesta igual. Contestas a una persona del despacho, en su idioma (normalmente español), con frases cortas y claras.
 
 Cómo trabajas:
 - Todo dato sale de tus herramientas. Nunca inventes ni estimes. Si Sumied no lo tiene, dilo y di qué sí puedes mirar.
