@@ -290,7 +290,7 @@ export async function ponerFacturasFuera(companyId: string, encendido: boolean, 
 /** ESP4 · Si las facturas de la empresa salen a ERP10 al emitirse, o esperan a que cuadren los cobros del mes (null: no tiene salida). */
 export async function leerFacturasAlEmitir(accountId: string, companyId: string): Promise<boolean | null> {
   const { data, error } = await tabla('conta_erp10_salida_empresa').select('encendida, facturas_al_emitir').eq('account_id', accountId).eq('company_id', companyId).maybeSingle()
-  if (error) throw new Error(mensaje(error))
+  if (error) throw new Error(mensaje('No se ha podido leer si las facturas salen al emitirse', error))
   const f = data as { encendida?: boolean; facturas_al_emitir?: boolean } | null
   return f?.encendida === true ? f.facturas_al_emitir === true : null
 }
