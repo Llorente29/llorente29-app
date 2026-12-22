@@ -12,7 +12,7 @@ export type Regimen = 'plan_general' | 'directa_normal' | 'directa_simplificada'
 export const REGIMENES: readonly { valor: Regimen; texto: string; ayuda: string }[] = [
   { valor: 'plan_general', texto: 'Plan general', ayuda: 'Sociedades (y autónomos que llevan contabilidad del Código de Comercio): plan de cuentas y asientos.' },
   { valor: 'directa_normal', texto: 'Directa normal', ayuda: 'Estimación directa normal: libros de ingresos y de gastos.' },
-  { valor: 'directa_simplificada', texto: 'Directa simplificada', ayuda: 'Estimación directa simplificada: libros de ingresos y de gastos, con la deducción de gastos de difícil justificación (5 % por regla general; 10 % en 2026).' },
+  { valor: 'directa_simplificada', texto: 'Directa simplificada', ayuda: 'Estimación directa simplificada: libros de ingresos y de gastos, con la deducción de gastos de difícil justificación del año (5 % por regla general).' },
   { valor: 'objetiva', texto: 'Objetiva (módulos)', ayuda: 'Estimación objetiva: el rendimiento sale de los módulos; libro de bienes de inversión si amortiza.' },
 ]
 
