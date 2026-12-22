@@ -389,7 +389,7 @@ function DatosBase({ actividad, anio, filas, ocupado, alCerrar, alGuardar, alBor
         <button type="button" aria-pressed={momento === 'inicio'} onClick={() => cambiarMomento('inicio')}>A 1 de enero (o al alta)</button>
         <button type="button" aria-pressed={momento === 'anual'} onClick={() => cambiarMomento('anual')}>Definitivos del año</button>
       </div>
-      {momento === 'anual' && <p className="au-nota">Los definitivos del año (la media de lo que has tenido) son para el I.V.A. del 4.º trimestre y para la Renta. El 131 usa siempre los de 1 de enero.</p>}
+      {momento === 'anual' && <p className="au-nota">Los definitivos del año (la media del año entero: personas por sus horas entre 1.800; lo demás, por los días de uso entre 365) son para el I.V.A. del 4.º trimestre y para la Renta. El 131 usa siempre los de 1 de enero.</p>}
       {!tabla && <div className="au-caja" data-tono="rev"><span className="au-ic">!</span><div>Todavía no hay tabla de módulos del epígrafe {actividad.epigrafe ?? '(sin epígrafe)'} para {anio}: se pueden guardar los datos, pero el 131 no se calculará hasta que se cargue la tabla.{iva ? ' La del I.V.A. simplificado sí está: el 303 se calcula.' : ''}</div></div>}
       <div className="m1-form">
         <label className="au-campo"><span>Personal asalariado (personas; 1.800 h = 1)</span><input className="au-control" aria-label="Personal asalariado" inputMode="decimal" value={asal} onChange={(x) => setAsal(x.target.value)} style={{ width: 140 }} /></label>

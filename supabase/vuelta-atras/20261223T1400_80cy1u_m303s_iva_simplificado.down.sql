@@ -1,5 +1,5 @@
 -- supabase/vuelta-atras/20261223T1400_80cy1u_m303s_iva_simplificado.down.sql
--- Vuelta atrás del M303S: las ocho funciones como estaban (del respaldo byte a byte), fuera las cuatro nuevas, los dos importes de los
+-- Vuelta atrás del M303S: las nueve funciones como estaban (del respaldo byte a byte), fuera las cuatro nuevas, los dos importes de los
 -- datos-base y la clave de «Lo comprobado» (con sus filas, que se rehacen al calcular).
 -- OJO: la pantalla de datos-base lee las dos columnas con «select *» (sin ellas, 0) y el fichero pide «simplificado» solo si viene: el front
 -- publicado sigue funcionando sin esta base.
@@ -12,6 +12,7 @@ select public._restaurar_funcion('public.conta_impuesto_303_fichero(uuid)', '202
 select public._restaurar_funcion('public.conta_impuesto_303_contabilizar(uuid)', '20261223T1400_80cy1u_m303s_iva_simplificado');
 select public._restaurar_funcion('public.conta_impuesto_casillas_poner(uuid,jsonb,text)', '20261223T1400_80cy1u_m303s_iva_simplificado');
 select public._restaurar_funcion('public.conta_impuesto_reglas(uuid)', '20261223T1400_80cy1u_m303s_iva_simplificado');
+select public._restaurar_funcion('public.conta_impuesto_349_calcular(uuid,integer,text)', '20261223T1400_80cy1u_m303s_iva_simplificado');
 drop function if exists public._conta_303_simplificado(uuid, int, text, jsonb);
 drop function if exists public._conta_303_simplificado_libro(uuid, int, text);
 drop function if exists public._conta_303_simplificada(uuid);

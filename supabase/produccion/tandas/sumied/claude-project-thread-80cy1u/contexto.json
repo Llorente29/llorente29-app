@@ -1,8 +1,8 @@
 {
- "_que": "M303S · El I.V.A. simplificado (módulos) en el 303 · contexto sin medir en producción para la tanda: la 1400 añade dos columnas a conta_estimacion_modulos y cuatro funciones, cambia en caliente ocho (misma firma) y amplía la lista de claves de tax_return_check; no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "M303S · El I.V.A. simplificado (módulos) en el 303 · contexto sin medir en producción para la tanda: la 1400 añade dos columnas a conta_estimacion_modulos y cuatro funciones, cambia en caliente nueve (misma firma) y amplía la lista de claves de tax_return_check; no toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-22T23:00Z",
  "tanda": {
-  "supabase/migrations/20261223T1400_80cy1u_m303s_iva_simplificado.sql": "d021a9ae80cedbfc1bf109eb162f93d8"
+  "supabase/migrations/20261223T1400_80cy1u_m303s_iva_simplificado.sql": "38cd5a8bece3db87fa7a5ed192fd9e81"
  },
  "contexto": {
   "tablas": [
@@ -17,7 +17,8 @@
    "public.conta_impuesto_303_fichero",
    "public.conta_impuesto_303_contabilizar",
    "public.conta_impuesto_casillas_poner",
-   "public.conta_impuesto_reglas"
+   "public.conta_impuesto_reglas",
+   "public.conta_impuesto_349_calcular"
   ],
   "filas": {},
   "otras": {},

@@ -101,6 +101,10 @@ describe('el fichero del 4T', () => {
     expect(en(p02, 1120, 17)).toBe('00000000000033600')
     expect(comprobar303(f, cuarto()).fallos).toEqual([])
   })
+  it('más abonos que compras en el año: no hay fichero, y se dice', () => {
+    const a = { ...cuarto().simplificado!.actividades[0], G: -20, soportadas: -20 }
+    expect(fallos(cuarto({ simplificado: { actividades: [a], presenta_347: false } })).join()).toMatch(/más abonos que compras/)
+  })
   it('un resultado negativo antes de la mínima lleva su N', () => {
     const a = { ...cuarto().simplificado!.actividades[0], G: 15000, I: -739.52, M: 1426.05 }
     const c = { ...cuarto().casillas, '48': 1426.05, '49': 0, '50': 1426.05, '54': 1426.05, '58': 1426.05, '64': 1426.05, '66': 1426.05, '69': 1426.05, '71': 1426.05 }
@@ -115,6 +119,12 @@ describe('la pantalla', () => {
     expect(suma(lineasSimplificado(v(base().casillas), '1T'))).toBe(315.27)
     expect(suma(lineasSimplificado(v(cuarto().casillas), '4T'))).toBe(11954.07)
     expect(lineasSimplificado(v(base().casillas), '1T').map((l) => l.casilla)).toEqual(['47', '51', '53', '55'])
+  })
+  it('un justificante sin detalle: la diferencia se enseña, y la cuota que no se sabe no sale a 0', () => {
+    const l = lineasSimplificado(v({ '58': 726, '47': 600 }), '3T')
+    expect([suma(l), l.map((x) => x.casilla)]).toEqual([726, ['47', '58']])
+    expect(lineasSimplificado(v({ '58': 300 }), '4T').map((x) => [x.titulo, x.importe])).toEqual([['Resultado del justificante', 300]])
+    expect(lineasSimplificado(v({}), '4T').map((x) => x.casilla)).toEqual(['48', '49'])
   })
   it('sabe cuál es del simplificado: un justificante con la [58] a 0, no', () => {
     const c = (casilla: string, valor: number) => ({ casilla, valor, texto: null, origen: 'calculated', motivo: null })

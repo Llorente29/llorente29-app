@@ -276,6 +276,7 @@ function validarEntrada(d: Datos303): string[] {
     if (!acts.length) f.push('Falta el detalle de los módulos: con la [47] o la [48] escritas a mano, este 303 se presenta en la web de Hacienda.')
     if (acts.length > EN_LA_02.length) f.push(`Tiene ${acts.length} actividades en el régimen simplificado y Sumied hace el fichero de dos: preséntalo en la web de Hacienda.`)
     if (acts.some((a) => !/^\d{3,4}$/.test(a.epigrafe))) f.push('Falta el epígrafe del I.A.E. de una actividad.')
+    if (acts.some((a) => (a.G ?? 0) < 0 || (a.soportadas ?? 0) < 0)) f.push('El I.V.A. de tus compras del año sale negativo (más abonos que compras) y el modelo no lo admite: mira esos abonos o preséntalo en la web de Hacienda.')
     if (acts.some((a) => a.modulos.length > MODULOS_02)) f.push('Una actividad tiene más de siete módulos.')
   }
   const iban = (d.iban ?? '').replace(/\s+/g, '').toUpperCase()

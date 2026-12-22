@@ -6,7 +6,7 @@
 //
 // Fuente 2026: Orden HAC/1425/2025 (BOE-A-2025-25272), Anexo II, régimen especial simplificado: cuota devengada anual por unidad,
 // cuota mínima por operaciones corrientes y porcentaje de ingreso a cuenta. «Empleado» = asalariado + no asalariado.
-// Sin cargar, y se dice: 722 de residuos, comisiones por loterías (673.2, por ejemplo) y el resto de epígrafes. Importes en céntimos.
+// Sin cargar, y el 303 lo dice: 722 de residuos, comisiones por loterías del 673.2 y el resto de epígrafes. Importes en céntimos.
 
 export type ClaveModuloIva = 'empleado' | 'carga' | 'superficie' | 'distancia' | 'potencia' | 'mesas' | 'barra' | 'maquinas_a' | 'maquinas_b'
 export interface ModuloIva { clave: ClaveModuloIva; texto: string; unidad: string; importe: number }

@@ -14,7 +14,7 @@ export const esSimplificado = (casillas: readonly { casilla: string; valor: numb
 
 const ultimo = (periodo: string) => periodo === '4T'
 
-/** De dónde sale la [58]. Las dos primeras líneas van siempre; las demás, si tienen algo. */
+/** De dónde sale la [58]. La cuota va siempre, salvo que no se sepa; las demás, si tienen algo. */
 export function lineasSimplificado(v: Valor, periodo: string): LineaSimplificado[] {
   const cuota: LineaSimplificado[] = ultimo(periodo)
     ? [
@@ -29,7 +29,11 @@ export function lineasSimplificado(v: Valor, periodo: string): LineaSimplificado
     { titulo: 'IVA de los bienes de inversión que has comprado', detalle: '', importe: -v('55'), casilla: '55' },
     { titulo: 'Regularización de bienes de inversión', detalle: '', importe: -v('56'), casilla: '56' },
   ]
-  return [...cuota, ...otras.filter((l) => l.importe !== 0)]
+  const todas = [...cuota, ...otras], conAlgo = todas.filter((l) => l.importe !== 0)
+  // Con la [58] de un justificante puede no haber detalle de todo: lo que falta se enseña, y una cuota que no se sabe no se pinta a 0.
+  const resto = Math.round((v('58') - conAlgo.reduce((t, l) => t + l.importe, 0)) * 100) / 100
+  if (resto !== 0) return [...conAlgo, { titulo: conAlgo.length ? 'Otras cuotas y deducciones del justificante' : 'Resultado del justificante', detalle: 'sin detalle en Sumied', importe: resto, casilla: '58' }]
+  return todas.filter((l) => l.importe !== 0 || cuota.includes(l))
 }
 
 /** Las casillas que Sumied no puede saber y se escriben: las que pide la comprobación. */

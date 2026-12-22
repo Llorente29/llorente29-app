@@ -1,7 +1,7 @@
 -- scripts/conta/produccion/cuentas/m303s-iva-simplificado.sql
 --
 -- M303S (1400) · LO QUE CUENTA LA TANDA, antes y después. SOLO LEE.
--- La 1400 añade dos columnas a conta_estimacion_modulos (a 0) y cuatro funciones, cambia en caliente ocho (misma firma) y amplía la lista de
+-- La 1400 añade dos columnas a conta_estimacion_modulos (a 0) y cuatro funciones, cambia en caliente nueve (misma firma) y amplía la lista de
 -- claves de tax_return_check. Los datos-base, los 303 y sus casillas no se mueven; cada función sigue siendo una; y nadie está en módulos.
 select clave, valor from (
   select 1 o, 'cuenta ' || m.account_id || ' · datos-base de módulos' clave, count(*)::text valor
@@ -18,6 +18,6 @@ select clave, valor from (
   union all
   select 4, 'todas las cuentas · funciones ' || p.proname, count(*)::text from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.proname in ('conta_estimacion_modulos_guardar', 'conta_impuesto_303_calcular', 'conta_impuesto_303_regularizacion',
-     'conta_impuesto_303_desde_libro', 'conta_impuesto_303_fichero', 'conta_impuesto_303_contabilizar', 'conta_impuesto_casillas_poner', 'conta_impuesto_reglas')
+     'conta_impuesto_303_desde_libro', 'conta_impuesto_303_fichero', 'conta_impuesto_303_contabilizar', 'conta_impuesto_casillas_poner', 'conta_impuesto_reglas', 'conta_impuesto_349_calcular')
    group by p.proname
 ) t order by o, clave;

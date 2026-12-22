@@ -8,6 +8,7 @@
 -- cambia: public.conta_impuesto_303_contabilizar · prueba: supabase/staging/sql/20261223_m303s_iva_simplificado_prueba.sql
 -- cambia: public.conta_impuesto_casillas_poner · prueba: supabase/staging/sql/20261223_m303s_iva_simplificado_prueba.sql
 -- cambia: public.conta_impuesto_reglas · prueba: supabase/staging/sql/20261223_m303s_iva_simplificado_prueba.sql
+-- cambia: public.conta_impuesto_349_calcular · prueba: supabase/staging/sql/20261223_m303s_iva_simplificado_prueba.sql
 -- cambia: public.tax_return_check · prueba: supabase/staging/sql/20261223_m303s_iva_simplificado_prueba.sql
 --
 -- M303S · EL I.V.A. SIMPLIFICADO (MÓDULOS) EN EL 303 DE UN AUTÓNOMO EN ESTIMACIÓN OBJETIVA. Hasta hoy el 303 se paraba («Sumied todavía no lo
@@ -27,8 +28,8 @@
 -- AÑADE: dos columnas en conta_estimacion_modulos (reducciones_iva y cuotas_otros_paises, a 0) y cuatro funciones: _conta_modulos_iva (las
 -- tablas), _conta_303_simplificada (¿lo está?), _conta_303_simplificado_libro (lo que sale de los libros) y _conta_303_simplificado (la cuenta).
 -- CAMBIA en caliente, misma firma (regla 2), por sustitución de texto medido en producción el 22/12 (cada trozo, las veces dichas; si no, para)
--- y con respaldo: las ocho funciones de arriba; y una clave más en «Lo comprobado» («simplified»). Para quien no está en el simplificado,
--- las ocho hacen lo mismo que hoy, salvo una cosa: en módulos con el I.V.A. en régimen general, el 303 se para y lo dice (0 empresas hoy).
+-- y con respaldo: las nueve funciones de arriba; y una clave más en «Lo comprobado» («simplified»). Para quien no está en el simplificado,
+-- las nueve hacen lo mismo que hoy, salvo que el 303 se para y lo dice en módulos con el I.V.A. en general, o si ese año tiene datos-base.
 -- Ninguna fila cambia. Nada en el camino del pedido. Va encima de CAJ1 (0010): para deshacer CAJ1, antes esta. Se puede pasar dos veces.
 -- Vuelta atrás: supabase/vuelta-atras/20261223T1400_80cy1u_m303s_iva_simplificado.down.sql
 
@@ -110,7 +111,7 @@ declare
   c numeric; d numeric; z numeric; f numeric; g numeric; i numeric; k numeric; l numeric; mm numeric;
   v_ini date; v_fin date; v_dias int; v_trim int; v_temp int; v_ds int;
   v47 numeric := 0; v48 numeric := 0; v49 numeric; v50 numeric := 0; v51 numeric; v52 numeric; v53 numeric; v54 numeric; v55 numeric; v56 numeric; v57 numeric; v58 numeric;
-  v_box jsonb; v_lib jsonb; v_vendidos text; v_sinq text; v_dif numeric; v_v jsonb;
+  v_box jsonb; v_lib jsonb; v_vendidos text; v_sinq text; v_v jsonb;
 begin
   if p_period !~ '^[1-4]T$' then
     return jsonb_build_object('sabido', false, 'casillas', '{}'::jsonb, 'actividades', '[]'::jsonb, 'notas', '[]'::jsonb, 'avisos', '[]'::jsonb,
@@ -123,28 +124,40 @@ begin
   select array_agg(ca.id order by ca.is_main desc, ca.started_on nulls last, ca.created_at, ca.id) into v_ids from public.company_activity ca
    where ca.company_id = p_company and coalesce(ca.started_on, v_ano_ini) <= v_hasta and coalesce(ca.ended_on, v_hasta) >= case when v_4t then v_ano_ini else v_desde end;
   v_n := coalesce(cardinality(v_ids), 0);
-  if v_n = 0 then v_faltas := v_faltas || 'La empresa no tiene ninguna actividad en el periodo: ponla en «A qué te dedicas».'::text; end if;
+  if v_n = 0 and exists (select 1 from public.company_activity ca where ca.company_id = p_company and coalesce(ca.started_on, v_ano_ini) <= v_ano_fin and coalesce(ca.ended_on, v_ano_fin) >= v_ano_ini) then
+    v_notas := v_notas || 'Ninguna actividad estaba abierta en este trimestre: no hay cuota que ingresar a cuenta.'::text;
+  elsif v_n = 0 then v_faltas := v_faltas || 'La empresa no tiene ninguna actividad en el periodo: ponla en «A qué te dedicas».'::text; end if;
 
-  -- 4T · Las cuotas soportadas corrientes de todo el año, por actividad; las que no la dicen, a partes iguales.
-  v_g := array_fill(0::numeric, array[greatest(v_n, 1)]);
-  if v_4t and v_n > 0 then
+  -- 4T · De una vez, todo el año: las cuotas soportadas corrientes, por actividad (las que no la dicen, a partes iguales), y el volumen de
+  -- operaciones de la página 04.
+  v_g := array_fill(0::numeric, array[greatest(v_n, 1)]); v_v := '{}';
+  if v_4t then
     for x in
-      with s as (
-        select ge.actividad_id as act, v.deductible_amount as ded
+      with e as materialized (
+        select v.book, v.source_type, v.source_id, v.tax_base, v.deductible_amount, v.exempt_cause, v.qualification, j.cajas
           from generate_series(1, 4) q cross join lateral public.conta_impuesto_303_apuntes(p_company, p_year, q || 'T') v
           cross join lateral public.conta_impuesto_303_cajas(v) j
-          left join public.conta_estimacion_grupo ge on v.source_type = 'supplier_invoice' and ge.company_id = p_company and ge.documento = 'recibida' and ge.documento_id = v.source_id
-         where cardinality(j.cajas) in (2, 4) and j.cajas[cardinality(j.cajas)] in ('29', '33', '37', '41', '42')
+      ), s as (
+        select 'soportadas' as que, ge.actividad_id as act, null::text as caja, e.deductible_amount as valor from e
+          left join public.conta_estimacion_grupo ge on e.source_type = 'supplier_invoice' and ge.company_id = p_company and ge.documento = 'recibida' and ge.documento_id = e.source_id
+         where cardinality(e.cajas) in (2, 4) and e.cajas[cardinality(e.cajas)] in ('29', '33', '37', '41', '42')
         union all
-        select null, w.valor from generate_series(1, 4) q cross join lateral public.conta_impuesto_303_caja(p_company, p_year, q || 'T') w where w.caja = '29'
+        select 'soportadas', null, null, w.valor from generate_series(1, 4) q cross join lateral public.conta_impuesto_303_caja(p_company, p_year, q || 'T') w where w.caja = '29'
+        union all
+        select 'volumen', null, case e.cajas[1] when '59' then '93' when '60' then '94' when '120' then '84' when '122' then '125'
+                                     else case when e.exempt_cause is not null or e.qualification like 'E%' then '83' else '86' end end, e.tax_base
+          from e where e.book = 'issued' or e.cajas[1] = '120'
       )
-      select s.act, sum(s.ded) as ded from s group by s.act
+      select s.que, s.act, s.caja, sum(s.valor) as valor from s group by s.que, s.act, s.caja
     loop
+      if x.que = 'volumen' then v_v := v_v || jsonb_build_object(x.caja, round(x.valor, 2)); continue; end if;
       v_i := array_position(v_ids, x.act);
-      if v_i is null then v_comun := v_comun + x.ded; else v_g[v_i] := v_g[v_i] + x.ded; end if;
+      if v_i is null then v_comun := v_comun + x.valor; else v_g[v_i] := v_g[v_i] + x.valor; end if;
     end loop;
-    v_parte := trunc(v_comun / v_n, 2);
-    for v_i in 1 .. v_n loop v_g[v_i] := v_g[v_i] + case when v_i = 1 then v_comun - v_parte * (v_n - 1) else v_parte end; end loop;
+    if v_n > 0 then
+      v_parte := trunc(v_comun / v_n, 2);
+      for v_i in 1 .. v_n loop v_g[v_i] := v_g[v_i] + case when v_i = 1 then v_comun - v_parte * (v_n - 1) else v_parte end; end loop;
+    end if;
     if v_n > 1 and v_comun <> 0 then
       v_notas := v_notas || (translate(to_char(v_comun, e), ',.', '.,') || ' € de compras sin actividad se reparten a partes iguales entre las ' || v_n || '.');
     end if;
@@ -173,6 +186,9 @@ begin
                                ': ponlos en Modelo 131 › Datos-base.'); continue;
     end if;
 
+    if a.cifras = '6732' then
+      v_avisos := v_avisos || ('Si ' || v_que || ' cobra comisiones por loterías o apuestas, su cuota no está aquí: Sumied todavía no la calcula.');
+    end if;
     -- [C] La cuota del año: unidades (con dos decimales) por su importe.
     v_mods := '[]'; c := 0;
     for t in select * from public._conta_modulos_iva(p_year) o where o.cifras = a.cifras order by o.orden loop
@@ -192,6 +208,13 @@ begin
     v_ini := greatest(coalesce(a.started_on, v_desde), v_desde); v_fin := least(coalesce(a.ended_on, v_hasta), v_hasta);
     v_dias := greatest(0, v_fin - v_ini + 1);
     v_temp := m.temporada_dias; z := 0; v_ds := null;
+    if v_4t and (v_temp is null) is distinct from coalesce((select o.temporada_dias is null from public.conta_estimacion_modulos o where o.company_id = p_company and o.actividad_id = a.id
+                                                              and o.ejercicio = p_year and o.momento = 'inicio' and not o.sin_datos_base), v_temp is null) then
+      v_faltas := v_faltas || ('En los datos-base de ' || v_que || ', la temporada está en los de 1 de enero o en los definitivos, pero no en los dos: ponla en los dos o quítala.');
+    end if;
+    if v_4t and (a.started_on > v_ano_ini or a.ended_on < v_ano_fin) then
+      v_avisos := v_avisos || (v_que || ' no ha estado abierta todo ' || p_year || ': los datos-base definitivos tienen que ser la media del año entero (personas por sus horas entre 1.800; toneladas, metros y demás por los días que se usaron entre 365).');
+    end if;
     if v_temp is not null and m.temporada_desde is null then
       v_faltas := v_faltas || ('En los datos-base de ' || v_que || ' faltan las fechas de la temporada.');
     end if;
@@ -256,13 +279,13 @@ begin
     end if;
   end if;
   -- Lo de un trimestre ya presentado que ha cambiado después: se dice, no se mete solo.
-  select sum(coalesce(lb.valor, 0) - coalesce(bx.value, 0)) filter (where kj.caja <> '55'), string_agg(distinct tr.period, ', ') filter (where coalesce(lb.valor, 0) <> coalesce(bx.value, 0))
-    into v_dif, v_sinq
-    from public.tax_return tr cross join (values ('51'), ('53'), ('55')) kj(caja)
-    left join lateral (select o.valor from public._conta_303_simplificado_libro(p_company, p_year, tr.period) o where o.caja = kj.caja) lb on true
-    left join public.tax_return_box bx on bx.tax_return_id = tr.id and bx.box = kj.caja
-   where tr.company_id = p_company and tr.form_code = '303' and tr.fiscal_year = p_year and tr.sequence = 1 and tr.period ~ '^[1-4]T$' and tr.period < p_period
-     and tr.status in ('filed', 'booked', 'paid', 'offset', 'refunded');
+  select string_agg(tr.period, ', ' order by tr.period) into v_sinq
+    from (select distinct on (o.period) o.id, o.period from public.tax_return o
+           where o.company_id = p_company and o.form_code = '303' and o.fiscal_year = p_year and o.period ~ '^[1-4]T$' and o.period < p_period
+             and o.status in ('filed', 'booked', 'paid', 'offset', 'refunded') order by o.period, o.sequence desc) tr
+    cross join lateral (select coalesce(jsonb_object_agg(o.caja, o.valor), '{}') as j from public._conta_303_simplificado_libro(p_company, p_year, tr.period) o) lb
+   where exists (select 1 from unnest(array['51', '53', '55']) k(caja)
+                  where coalesce((lb.j ->> k.caja)::numeric, 0) <> coalesce((select bx.value from public.tax_return_box bx where bx.tax_return_id = tr.id and bx.box = k.caja), 0));
   if v_sinq is not null then
     v_avisos := v_avisos || ('En ' || v_sinq || ', ya presentado, los libros de hoy dan otra cosa en la [51], la [53] o la [55]: míralo; no se arrastra solo.');
   end if;
@@ -274,8 +297,8 @@ begin
       select coalesce(sum(p47.value), 0), string_agg(q.n || 'T', ', ' order by q.n) filter (where p47.value is null) into v49, v_sinq
         from generate_series(1, 3) q(n)
         left join lateral (select bx.value from public.tax_return tr join public.tax_return_box bx on bx.tax_return_id = tr.id and bx.box = '47'
-                            where tr.company_id = p_company and tr.form_code = '303' and tr.fiscal_year = p_year and tr.period = q.n || 'T' and tr.sequence = 1
-                              and tr.status in ('filed', 'booked', 'paid', 'offset', 'refunded')) p47 on true
+                            where tr.company_id = p_company and tr.form_code = '303' and tr.fiscal_year = p_year and tr.period = q.n || 'T'
+                              and tr.status in ('filed', 'booked', 'paid', 'offset', 'refunded') order by tr.sequence desc limit 1) p47 on true
        where exists (select 1 from public.company_activity ca where ca.company_id = p_company and coalesce(ca.started_on, v_ano_ini) < make_date(p_year, q.n * 3, 1) + interval '1 month'
                                                                 and coalesce(ca.ended_on, v_ano_fin) >= make_date(p_year, q.n * 3 - 2, 1));
       if v_sinq is not null then
@@ -290,20 +313,26 @@ begin
   v_box := case when v_4t then jsonb_build_object('48', v48, '49', v49, '50', v50) else jsonb_build_object('47', v47) end
         || jsonb_build_object('51', v51, '52', v52, '53', v53, '54', v54, '55', v55, '56', v56, '57', v57, '58', v58) || (v_lib - array['51', '53', '55']);
 
+  -- La [58] escrita a mano es la del justificante de un 303 presentado fuera: manda, y lo que Sumied no sabe pasa a aviso. Solo quedan las que
+  -- escribió la persona; una calculada al lado parecería sabida. Del 1T al 3T hace falta la [47]: la resta el 4T.
+  if v_man ? '58' then
+    if coalesce(cardinality(v_faltas), 0) > 0 then
+      v_avisos := v_avisos || ('Las casillas son las del justificante: Sumied no ha podido comprobarlas. ' || array_to_string(v_faltas, ' '));
+    end if;
+    v_faltas := case when v_4t or v_man ? '47' then '{}'::text[] else array['Escribe también la casilla [47] del justificante: el 4.º trimestre la resta.'] end;
+    v_frases := '{}';
+    v_box := (select jsonb_object_agg(k.key, k.value) from jsonb_each(v_man) k where k.key in ('47', '48', '49', '51', '52', '53', '55', '56', '58')) || (v_lib - array['51', '53', '55']);
+  end if;
+
   -- 4T · Exonerado del 390: las operaciones del año (página 04).
   if v_4t then
-    select jsonb_object_agg(o.caja, o.valor) into v_v from (
-      select s.caja, round(sum(s.base), 2) as valor from (
-        select case j.cajas[1] when '59' then '93' when '60' then '94' when '120' then '84' when '122' then '125'
-                    else case when v.exempt_cause is not null or v.qualification like 'E%' then '83' else '86' end end as caja, v.tax_base as base
-          from generate_series(1, 4) q cross join lateral public.conta_impuesto_303_apuntes(p_company, p_year, q || 'T') v
-          cross join lateral public.conta_impuesto_303_cajas(v) j
-         where v.book = 'issued' or j.cajas[1] = '120') s group by s.caja) o;
-    v_v := coalesce(v_v, '{}');
     select coalesce(sum(b.importe_venta), 0) into v_u from public.conta_estimacion_bien b where b.company_id = p_company and b.motivo_baja = 'venta' and b.fecha_baja between v_ano_ini and v_ano_fin;
     if v_u <> 0 then
       v_v := v_v || jsonb_build_object('99', v_u);
       v_avisos := v_avisos || ('En el volumen del año, la [99] resta los ' || translate(to_char(v_u, e), ',.', '.,') || ' € de los bienes vendidos: mira que su factura esté entre tus ventas.');
+    end if;
+    if v48 <> 0 and coalesce((v_v ->> '86')::numeric, 0) = 0 then
+      v_avisos := v_avisos || 'No hay ninguna venta del año en los libros: la página 04 diría que no has tenido operaciones. Trae tus facturas emitidas y vuelve a calcular.'::text;
     end if;
     v_box := v_box || v_v || jsonb_build_object('88', (select coalesce(sum(case when kk.key = '99' then -vv.n else vv.n end), 0) from jsonb_each_text(v_v) kk cross join lateral (select kk.value::numeric as n) vv));
   end if;
@@ -375,7 +404,24 @@ select pg_temp.m303s_cambiar('public.conta_impuesto_303_calcular(uuid,integer,te
         '  if v_simp and coalesce(p.vat_prorata, false) then v_no := v_no || jsonb_build_object(''motivo'', ''prorrata'', ''texto'', ''La empresa va en el régimen simplificado y aplica prorrata: Sumied todavía no declara las dos cosas juntas.''); end if;' || chr(10) ||
         '  if p.tax_regime = ''objetiva'' and coalesce(p.vat_scheme_code, ''general'') = ''general'' then v_no := v_no || jsonb_build_object(''motivo'', ''regimen'', ''texto'', ''La empresa está en módulos y su I.V.A. sigue en el régimen general: ponle el régimen simplificado (o el suyo) en Tu empresa › Tus impuestos y vuelve a calcular.''); end if;' || chr(10) ||
         '  if p.vat_scheme_code = ''simplificado'' and not v_simp then v_no := v_no || jsonb_build_object(''motivo'', ''regimen'', ''texto'', ''El I.V.A. simplificado va con la estimación objetiva (módulos), y la empresa no está en ella: mira su tipo de régimen en Tu empresa.''); end if;' || chr(10) ||
+        '  -- El régimen es el de hoy; si ese año fue el otro, se para: no se declara un año con las reglas de otro.' || chr(10) ||
+        '  if not v_simp and (exists (select 1 from public.conta_estimacion_modulos m where m.company_id = p_company and m.ejercicio = p_year)' || chr(10) ||
+        '     or exists (select 1 from public.tax_return t8 join public.tax_return_box b8 on b8.tax_return_id = t8.id and b8.box in (''47'', ''48'') and b8.value <> 0 where t8.company_id = p_company and t8.form_code = ''303'' and t8.fiscal_year = p_year and t8.status in (''filed'', ''booked'', ''paid'', ''offset'', ''refunded''))) then' || chr(10) ||
+        '    v_no := v_no || jsonb_build_object(''motivo'', ''regimen_del_ano'', ''texto'', ''En '' || p_year || '' la empresa fue en módulos (tiene datos-base o un 303 del simplificado) y hoy no está en ese régimen: para calcular este 303, ponle otra vez módulos y simplificado; después, su régimen de ahora. Si los datos-base son un error, bórralos.'');' || chr(10) ||
+        '  end if;' || chr(10) ||
+        '  if v_simp and exists (select 1 from public.tax_return t8 join public.tax_return_box b8 on b8.tax_return_id = t8.id and b8.box in (''27'', ''45'') and b8.value <> 0 where t8.company_id = p_company and t8.form_code = ''303'' and t8.fiscal_year = p_year and t8.status in (''filed'', ''booked'', ''paid'', ''offset'', ''refunded'')) then' || chr(10) ||
+        '    v_no := v_no || jsonb_build_object(''motivo'', ''regimen_del_ano'', ''texto'', ''Los 303 de '' || p_year || '' ya presentados son del régimen general y hoy la empresa está en el simplificado: para calcular este, ponle otra vez el régimen general; después, el de ahora.'');' || chr(10) ||
+        '  end if;' || chr(10) ||
         '  if coalesce(p.vat_scheme_code, ''general'') not in (''general'', ''simplificado'') then', '1'],
+  array['  select coalesce(jsonb_object_agg(box, value), ''{}'') into v_man from public.tax_return_box',
+        '  -- M303S · Las del régimen general escritas a mano cuando la empresa estaba en él: aquí no van, y se dice en el registro.' || chr(10) ||
+        '  if v_simp then' || chr(10) ||
+        '    with fuera as (delete from public.tax_return_box where tax_return_id = r.id and origin = ''manual'' and box in (''01'', ''03'', ''04'', ''06'', ''07'', ''09'', ''27'', ''28'', ''29'', ''30'', ''31'', ''40'', ''41'', ''45'', ''46'') returning box, value)' || chr(10) ||
+        '    insert into public.tax_return_event (tax_return_id, account_id, company_id, by_user, by_name, kind, message, detail)' || chr(10) ||
+        '    select r.id, c.account_id, p_company, auth.uid(), v_quien, ''note'', ''La empresa está en el régimen simplificado: se quitan las casillas del régimen general escritas a mano ('' || string_agg(''['' || box || '']'', '', '' order by box) || '').'', jsonb_build_object(''quitadas'', jsonb_object_agg(box, value)) from fuera having count(*) > 0;' || chr(10) ||
+        '  end if;' || chr(10) ||
+        '  select coalesce(jsonb_object_agg(box, value), ''{}'') into v_man from public.tax_return_box', '1'],
+  array['when v_lineas = 0 and v71 = 0 then ''no_activity''', 'when v_lineas = 0 and v71 = 0 and not (v_simp and (v58 <> 0 or coalesce((v_s->''casillas''->>''47'')::numeric, 0) <> 0 or coalesce((v_s->''casillas''->>''48'')::numeric, 0) <> 0)) /* M303S */ then ''no_activity''', '1'],
   array['  for b in' || chr(10) || '    with l as (select l.boxes,',
         '  -- M303S · En el simplificado, las suyas: la [47] a la [58] y las informativas; ninguna del régimen general.' || chr(10) ||
         '  if v_simp then' || chr(10) ||
@@ -460,6 +506,9 @@ select pg_temp.m303s_cambiar('public.conta_impuesto_303_contabilizar(uuid)', arr
 -- 4g · Las casillas que se pueden escribir a mano en el simplificado.
 select pg_temp.m303s_cambiar('public.conta_impuesto_casillas_poner(uuid,jsonb,text)', array[
   array['    if not (k = any (v_vale)) then',
+        '    if public._conta_303_simplificada(r.company_id) and k in (''01'', ''03'', ''04'', ''06'', ''07'', ''09'', ''27'', ''28'', ''29'', ''30'', ''31'', ''40'', ''41'', ''45'', ''46'') then   -- M303S' || chr(10) ||
+        '      raise exception ''La casilla [%] es del régimen general y la empresa está en el simplificado: escribe la [58] (y la [47] del 1.º al 3.er trimestre).'', k using errcode = ''22023'';' || chr(10) ||
+        '    end if;' || chr(10) ||
         '    if not (k = any (v_vale)) and not (k in (''47'', ''48'', ''49'', ''51'', ''52'', ''53'', ''55'', ''56'', ''58'') and public._conta_303_simplificada(r.company_id)) /* M303S */ then', '1'],
   array['  if v_c ?& array[''110'', ''87'']',
         '  if v_c ?& array[''58'', ''71''] and abs((v_c->>''58'')::numeric - coalesce((v_c->>''78'')::numeric, 0) - (v_c->>''71'')::numeric) >= 0.005 then' || chr(10) ||
@@ -474,9 +523,22 @@ select pg_temp.m303s_cambiar('public.conta_impuesto_reglas(uuid)', array[
         '    when p.vat_scheme_code = ''simplificado'' and p.tax_regime = ''objetiva'' then ''Estás en módulos: del 1.º al 3.er trimestre adelantas una parte de la cuota de tus módulos y en el 4.º se ajusta con el I.V.A. de tus compras.''   -- M303S' || chr(10) ||
         '    when coalesce(p.sii, false) then ''Llevas el SII:', '1'],
   array['    active := case t.code when ''303'' then v_303 when',
-        '    active := case t.code when ''303'' then v_303 and not (coalesce(p.vat_scheme_code, ''general'') = ''simplificado'' and coalesce(p.tax_regime, '''') = ''objetiva'' and not v_mensual) when', '1'],
+        '    active := case t.code when ''303'' then v_303 and not (coalesce(p.vat_scheme_code, ''general'') = ''simplificado'' and coalesce(p.tax_regime, '''') = ''objetiva'' and not v_mensual' || chr(10) ||
+        '        -- Si sus 303 presentados del año pasado o de este son del general, ese 390 le toca todavía.' || chr(10) ||
+        '        and not exists (select 1 from public.tax_return t3 join public.tax_return_box b3 on b3.tax_return_id = t3.id and b3.box in (''27'', ''45'') and b3.value <> 0' || chr(10) ||
+        '                         where t3.company_id = p_company and t3.form_code = ''303'' and t3.fiscal_year >= extract(year from now() at time zone ''Europe/Madrid'')::int - 1' || chr(10) ||
+        '                           and t3.status in (''filed'', ''booked'', ''paid'', ''offset'', ''refunded''))) when', '1'],
   array['''presenta_el_periodico'', active,', '''presenta_el_periodico'', active or (t.code = ''303'' and v_303),', '1'],
   array['    why := case when active then ''Presentas el '' || t.code',
         '    why := case when t.code = ''303'' and v_303 and not active then ''Estás en el régimen simplificado del I.V.A.: el resumen del año va en el 303 del 4.º trimestre y no presentas el 390.''' || chr(10) ||
         '                when active then ''Presentas el '' || t.code', '1']
+]);
+
+-- 4i · El 349 se casa con la [10] del 303, que en el simplificado no existe: allí, con las compras a la U.E. de los mismos apuntes.
+select pg_temp.m303s_cambiar('public.conta_impuesto_349_calcular(uuid,integer,text)', array[
+  array['  if v_303 is null then' || chr(10),
+        '  if public._conta_303_simplificada(p_company) then   -- M303S' || chr(10) ||
+        '    v_de := ''en módulos, de los libros'';' || chr(10) ||
+        '    select coalesce(sum(v.tax_base), 0) into v_303 from public.conta_impuesto_303_apuntes(p_company, p_year, p_period) v cross join lateral public.conta_impuesto_303_cajas(v) j where j.cajas[1] = ''10'';' || chr(10) ||
+        '  elsif v_303 is null then' || chr(10), '1']
 ]);
