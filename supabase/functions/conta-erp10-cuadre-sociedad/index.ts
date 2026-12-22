@@ -4,12 +4,12 @@
 // 22/12: «se supone que es un proceso espejo» (faltaban 192 de diciembre en ERP10 y el cuadre de la noche solo miraba autónomos). La
 // comparación, en _shared/erp10CuadreSociedad.ts; el lado de Sumied, en conta_erp10_cuadre_sociedad_emitidas (su libro de IVA repercutido).
 //
-// ERP10 tarda en dar las facturas de un año, y esta función muere a los 150 s: se lee MES A MES, cada mes se guarda al leerlo
+// ERP10 tarda en dar las facturas de un año, y esta función muere a los 150 s: se lee POR MEDIOS MESES, cada uno se guarda al leerlo
 // (conta_erp10_cuadre_sociedad_mes) y solo se compara cuando están todos. Nunca «cuadra» con datos a medias.
 //
 //   · el cron (conta_erp10_cuadre_sociedad_despertar, cada 3 min de 03:00 a 06:50 de Madrid, con x-cron-secret): sigue donde se quedó la
 //     noche; al acabar, compara, guarda y llama al correo de la noche, que es el mismo del cuadre de autónomos (uno por noche).
-//   · «Cuadrar ahora» (con la sesión): { company_id, nueva } (nueva, en la primera llamada: empieza de cero) lee los meses que quepan y contesta { terminado: false, hechos, total }; la pantalla la
+//   · «Cuadrar ahora» (con la sesión): { company_id, nueva } (nueva, en la primera llamada: empieza de cero) lee lo que quepa y contesta { terminado: false, hechos, total }; la pantalla la
 //     vuelve a llamar hasta { terminado: true, texto }. Mira el año en curso (y en enero también el anterior).
 // verify_jwt = false (la sesión se comprueba aquí). Al registro, solo recuentos: nunca importes, NIF, números ni nombres.
 // ERP10 SOLO SE LEE (escribir: false).
@@ -18,6 +18,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { clienteErp10 } from "../_shared/erp10Despacho.ts";
+import { type ClienteErp10, FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { facturaT } from "../_shared/erp10Traer.ts";
 import { ejerciciosACuadrar } from "../_shared/erp10CuadreNoche.ts";
 import { claveErp10, cuadrarEmitidas, deFacturaT, fraseSociedad, repartirFacturas, trozosDeLectura, type EmitidaSumied, type TrozoErp10 } from "../_shared/erp10CuadreSociedad.ts";
@@ -25,9 +26,9 @@ import { claveErp10, cuadrarEmitidas, deFacturaT, fraseSociedad, repartirFactura
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-const TOPE_MS = 75_000; // no se empieza otro mes pasados 75 s: la función muere a los 150
-const LIMITE_MS = 135_000; // y a los 135 s se deja lo que se esté leyendo, para apuntar la vuelta y soltar la reserva
-const INTENTOS_MES = 3;
+const LIMITE_MS = 130_000; // a los 130 s se deja lo que se esté leyendo, para apuntar la vuelta y soltar la reserva: la función muere a los 150
+const TROZO_MS = 45_000; // lo más que se espera por un trozo (lo normal son 12 s); si no llega, se pasa al siguiente y se vuelve a él después
+const MINIMO_MS = 20_000; // con menos tiempo que esto no se empieza otro
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 const aaaammdd = (iso: string) => iso.replaceAll("-", "");
 
@@ -44,6 +45,28 @@ async function conLimite<T>(p: Promise<T>, hasta: number): Promise<T | null> {
 
 /** Una causa que se dice tal cual (sin datos de nadie). */
 class NoSePudo extends Error {}
+
+/** Un trozo entero de ERP10, o por qué no se ha podido (una frase sin datos de nadie). Las claves que no valen paran la vuelta. */
+async function leerTrozo(cliente: ClienteErp10, t: { desde: string; hasta: string }, hasta: number): Promise<TrozoErp10 | string> {
+  const cual = `las facturas del ${t.desde.slice(8)}/${t.desde.slice(5, 7)}/${t.desde.slice(0, 4)} en adelante`;
+  const leidoEn = new Date().toISOString();
+  // Con $orderby: sin él, las páginas de ERP10 se pisan (medido el 22/12 en QBO: en enero, 22 facturas salían dos veces y otras 22, ninguna).
+  const ruta = `/api/facturas?$filter=${encodeURIComponent(`Fecha ge ${aaaammdd(t.desde)} and Fecha le ${aaaammdd(t.hasta)}`)}&$orderby=${encodeURIComponent("Serie,Documento")}`;
+  let filas: Record<string, unknown>[] | null;
+  // Entero o nada: `estricto` comprueba el total que dice ERP10 y que no vuelva a la primera página.
+  try { filas = await conLimite(cliente.todas<Record<string, unknown>>(ruta, undefined, true), hasta); }
+  catch (e) {
+    const st = (e as { status?: number }).status;
+    if (st === 401 || st === 403 || e instanceof FrenoErp10) throw e;
+    return st ? `ERP10 falla (${st}) al dar ${cual}.` : `ERP10 no contesta al pedirle ${cual}.`;
+  }
+  if (!filas) return `ERP10 tarda demasiado en dar ${cual}.`;
+  // Si entra una factura mientras se leen las páginas, ERP10 las corre: una sale dos veces y otra no sale. El total cuadra igual. Se mira en
+  // todas, también las recibidas: la repetida puede ser una recibida y la que no sale, una emitida.
+  const todas = filas.map(facturaT), claves = todas.map((f) => claveErp10(deFacturaT(f)));
+  if (new Set(claves).size !== claves.length) return `ERP10 ha dado una factura dos veces al leer ${cual} (estaban entrando).`;
+  return { ...t, leidoEn, ...repartirFacturas(todas) };
+}
 
 // deno-lint-ignore no-explicit-any
 async function cuadrarSociedad(srv: any, r: Reserva, origen: "noche" | "ahora", nueva = false): Promise<Resultado> {
@@ -63,41 +86,32 @@ async function cuadrarSociedad(srv: any, r: Reserva, origen: "noche" | "ahora", 
     if (faltan.length) {
       const puerto = await clienteErp10(srv, r.account_id, r.company_id, { escribir: false });
       if (!puerto) throw new NoSePudo("No hay conexión con ERP10 para esta empresa.");
-      for (const t of faltan) {
-        if (Date.now() - t0 > TOPE_MS) return { terminado: false, hechos: leidos.length, total: trozos.length };
-        const leidoEn = new Date().toISOString();
-        // Con $orderby: sin él, las páginas de ERP10 se pisan (medido el 22/12 en QBO: en enero, 22 facturas salían dos veces y otras 22, ninguna).
-        const ruta = `/api/facturas?$filter=${encodeURIComponent(`Fecha ge ${aaaammdd(t.desde)} and Fecha le ${aaaammdd(t.hasta)}`)}&$orderby=${encodeURIComponent("Serie,Documento")}`;
-        let filas: Record<string, unknown>[] | null = null;
-        for (let i = 1; !filas; i++) {
-          // Entero o nada: `estricto` comprueba el total que dice ERP10 y que no vuelva a la primera página.
-          try {
-            filas = await conLimite(puerto.cliente.todas<Record<string, unknown>>(ruta, undefined, true), t0 + LIMITE_MS);
-            if (!filas) {
-              // Si esta vuelta ha leído algún mes, la siguiente sigue; si no, ERP10 va demasiado lento y se dice.
-              if (leidos.length > alEmpezar) return { terminado: false, hechos: leidos.length, total: trozos.length };
-              throw new NoSePudo(`ERP10 tarda más de dos minutos en dar las facturas de ${t.desde.slice(0, 7)}.`);
-            }
-          }
-          catch (e) {
-            const st = (e as { status?: number }).status;
-            if (e instanceof NoSePudo || i >= INTENTOS_MES || st === 401 || st === 403 || Date.now() - t0 > TOPE_MS) throw e;
-            await new Promise((ok) => setTimeout(ok, 1500 * i));
-          }
+      // ERP10 falla a ratos (22/12, primera pasada real: esperas de más de 90 s, 400 y 500 pasajeros). Un trozo que falla no para la vuelta: se
+      // sigue con los demás y se vuelve a él mientras quede tiempo. Solo si en toda la vuelta no se lee nada se dice que no se ha podido.
+      let fallo = "";
+      let pendientes = faltan;
+      while (pendientes.length && LIMITE_MS - (Date.now() - t0) > MINIMO_MS) {
+        const otraVez: typeof faltan = [];
+        for (const t of pendientes) {
+          const queda = LIMITE_MS - (Date.now() - t0);
+          if (queda <= MINIMO_MS) { otraVez.push(t); continue; }
+          const r2 = await leerTrozo(puerto.cliente, t, Date.now() + Math.min(TROZO_MS, queda));
+          if (typeof r2 === "string") { fallo = r2; otraVez.push(t); continue; }
+          const { error } = await srv.rpc("conta_erp10_cuadre_sociedad_mes_guardar", { p_company: r.company_id, p_origen: origen, p_noche: r.noche, p_trozo: r2 });
+          if (error) throw new NoSePudo(`No se ha podido guardar lo leído: ${error.message}`);
+          leidos.push(r2);
         }
-        // Si entra una factura mientras se leen las páginas, ERP10 las corre: una sale dos veces y otra no sale. El total cuadra igual. Se mira en
-        // todas, también las recibidas: la repetida puede ser una recibida y la que no sale, una emitida.
-        const todas = filas.map(facturaT), claves = todas.map((f) => claveErp10(deFacturaT(f)));
-        const { emitidas, sinSaber } = repartirFacturas(todas);
-        if (new Set(claves).size !== claves.length) throw new NoSePudo(`ERP10 ha dado una factura dos veces al leer ${t.desde.slice(0, 7)} (estaban entrando): se vuelve a leer.`);
-        const trozo: TrozoErp10 = { ...t, leidoEn, emitidas, sinSaber };
-        const { error } = await srv.rpc("conta_erp10_cuadre_sociedad_mes_guardar", { p_company: r.company_id, p_origen: origen, p_noche: r.noche, p_trozo: trozo });
-        if (error) throw new NoSePudo(`No se ha podido guardar un mes leído: ${error.message}`);
-        leidos.push(trozo);
+        pendientes = otraVez;
+        if (pendientes.length) await new Promise((ok) => setTimeout(ok, 1500));
+      }
+      if (pendientes.length) {
+        if (fallo) console.log(`conta-erp10-cuadre-sociedad · ${pendientes.length} trozos por leer · último fallo: ${fallo}`);
+        if (leidos.length > alEmpezar) return { terminado: false, hechos: leidos.length, total: trozos.length };
+        throw new NoSePudo(fallo || "ERP10 va demasiado lento.");
       }
     }
 
-    // Todos los meses, leídos: ahora Sumied (después de ERP10, para que nada recién emitido salga como «de más» en ERP10).
+    // Todo leído: ahora Sumied (después de ERP10, para que nada recién emitido salga como «de más» en ERP10).
     const { data: s, error: es } = await srv.rpc("conta_erp10_cuadre_sociedad_emitidas", { p_company: r.company_id, p_desde: trozos[0].desde, p_hasta: trozos[trozos.length - 1].hasta });
     if (es) throw new NoSePudo(`No se han podido leer las facturas de Sumied: ${es.message}`);
     const sumied = (s ?? []) as EmitidaSumied[];
@@ -110,7 +124,7 @@ async function cuadrarSociedad(srv: any, r: Reserva, origen: "noche" | "ahora", 
     if (eg) throw new NoSePudo(`No se ha podido guardar la pasada: ${eg.message}`);
     return { terminado: true, hechos: trozos.length, total: trozos.length, estado: (g as { estado: "cuadra" | "no_cuadra" }).estado, texto: fraseSociedad(c.recuentos, ejercicios), recuentos: c.recuentos };
   } catch (e) {
-    const motivo = e instanceof NoSePudo ? e.message : "Error leyendo ERP10 o Sumied (mira el registro de la función).";
+    const motivo = e instanceof NoSePudo || e instanceof FrenoErp10 ? e.message : "Error leyendo ERP10 o Sumied (mira el registro de la función).";
     if (!(e instanceof NoSePudo)) {
       const donde = e instanceof Error && e.stack ? e.stack.split("\n").slice(1, 5).map((l) => l.trim()).join(" | ") : "";
       console.error(`conta-erp10-cuadre-sociedad · ${e instanceof Error ? e.name : "error"} ${(e as { status?: number })?.status ?? ""} · ${donde}`);
