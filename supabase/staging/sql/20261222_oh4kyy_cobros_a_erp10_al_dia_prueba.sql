@@ -9,6 +9,8 @@
 --   1. Apagado: la pasada no hace nada, y el freno es el de siempre.
 --   2. Banco y tarjeta: sale lo casado (validado y sin freno, con el mes sin cuadrar); esperan, con su porqué, lo que no se sabe de quién es, el
 --      movimiento a medias, el que sumaría dos veces y el abono del TPV sin todos sus pagos. El suplido sigue frenado.
+--   2b y 4b. Lo que encontró la revisión, cada caso en su punto de vuelta: un asiento anulado o descartado no se rehace; uno preparado a mano que ya
+--      no dice lo mismo no sale; ni uno casado en Bancos con otro; ni una devolución a otra cuenta; ni el cobro de una factura de prueba.
 --   3. Cuando se resuelve lo que faltaba, sale. Otra pasada: nada dos veces.
 --   4. GoCardless: sale el cobro con factura, y la devolución de uno que salió; esperan los que no tienen cliente; lo devuelto sin facturar y el
 --      ingreso de la liquidación no salen por aquí. Si la 430 no es la de la factura, espera.
@@ -255,10 +257,91 @@ declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2'; v jsonb;
 begin
   v := public.conta_erp10_cobros_al_dia(emp);
   if (v->>'hecho')::boolean or exists (select 1 from public.conta_erp10_cobro_asiento where company_id = emp and clave like '%c0f36000%') then raise exception 'PRUEBA ESP7 · 1: apagado no hace nada: %', v; end if;
-  if has_function_privilege('authenticated', 'public.conta_erp10_cobros_al_dia(uuid,int)', 'execute') or has_function_privilege('authenticated', 'public._conta_x36_cobro_soltar(uuid,jsonb,text)', 'execute')
+  if has_function_privilege('authenticated', 'public.conta_erp10_cobros_al_dia(uuid,numeric)', 'execute') or has_function_privilege('authenticated', 'public._conta_x36_cobro_soltar(uuid,jsonb,text)', 'execute')
      or has_function_privilege('anon', 'public.conta_erp10_cobros_al_dia_poner(uuid,boolean,text)', 'execute') or has_function_privilege('authenticated', 'public._conta_gc_asiento_preparar_uno(uuid,jsonb,text)', 'execute') then
     raise exception 'PRUEBA ESP7 · 1: la pasada y lo de dentro no se llaman desde la pantalla.'; end if;
   raise notice 'PRUEBA ESP7 · 1: apagado, nada. OK';
+end $$;
+
+-- 2b · Lo preparado a mano antes de encender ------------------------------------------------------------------------------
+create function pg_temp.fallo(p_caso text, v jsonb, p_como text) returns void language plpgsql as $$
+begin if not exists (select 1 from jsonb_array_elements(v->'fallos') f where f->>'porque' like p_como) then raise exception 'PRUEBA ESP7 · %: falta el fallo «%»: %', p_caso, p_como, v; end if; end $$;
+do $$
+declare a constant uuid := 'c0e20000-0000-4000-8000-0000000000e0'; emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2'; v jsonb; m constant text := 'mov:c0f36000-0000-4000-8000-0000000000'; v_e uuid;
+begin
+  update public.conta_erp10_salida_empresa set cobros_al_dia = true, cobros_al_dia_desde = '2026-11-01', cobros_al_dia_por = 'c0e20000-0000-4000-8000-0000000000e1' where company_id = emp;
+  -- a · Preparado con un trozo (20,00 de 50,00); otro, a un cliente que luego se corrige.
+  begin
+    delete from public.conta_banco_decision_parte where company_id = emp and clave = m || 'd8' and factura = '1/2801';
+    perform public.conta_x36_cobros_preparar(emp, '2026-11-01', 'A mano');
+    perform pg_temp.es('2b', 'antes:' || m || 'd8', 'quieto propuesto frenado');
+    insert into public.conta_banco_decision_parte (company_id, account_id, clave, factura, cent, quien) values (emp, a, m || 'd8', '1/2801', 3000, 'prueba');
+    update public.conta_banco_cobro set party_id = 'c0f36000-0000-4000-8000-0000000000b2' where movement_id = 'c0f36000-0000-4000-8000-0000000000d2';
+    update public.conta_banco_decision set cliente = 362 where company_id = emp and clave = m || 'd2';
+    v := public._conta_x36_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60);
+    perform pg_temp.fallo('2b', v, 'Ya tiene un asiento con otra cuenta%');
+    if jsonb_array_length(v->'fallos') <> 2 then raise exception 'PRUEBA ESP7 · 2b: dos no dicen lo mismo: %', v; end if;
+    perform pg_temp.es('2b', 'antes:' || m || 'd8', 'quieto propuesto frenado');
+    perform pg_temp.es('2b', 'antes:' || m || 'd2', 'quieto propuesto frenado');
+    perform pg_temp.es('2b', 'cobro:' || m || 'd1', 'suelto validado sale');
+    -- Lo preparado a mano que no se suelta cuenta entre lo que espera.
+    if (select count(*) from public._conta_cobros_que_esperan(emp, '2026-11-01') w where w.clave in ('antes:' || m || 'd8', 'antes:' || m || 'd2', 'cobro:' || m || 'da')) <> 3 then raise exception 'PRUEBA ESP7 · 2b: lo quieto a mano también espera.'; end if;
+    raise exception 'deshacer' using errcode = 'ESP7T';
+  exception when sqlstate 'ESP7T' then null; end;
+  -- b · Casado en Bancos con otro asiento: no sale. Con el suyo, sí.
+  begin
+    perform public.conta_x36_cobros_preparar(emp, '2026-11-01', 'A mano');
+    insert into public.bank_match (account_id, company_id, movement_id, kind, journal_entry_id, entry_created, amount, confidence, reason, by_who, status)
+    values (a, emp, 'c0f36000-0000-4000-8000-0000000000d2', 'asiento', 'c0f36000-0000-4000-8000-0000000000e5', false, 30.25, 'seguro', 'prueba', 'persona', 'vivo') returning id into v_e;
+    v := public._conta_x36_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60);
+    perform pg_temp.fallo('2b', v, 'Este movimiento está casado en Bancos con otro%');
+    perform pg_temp.es('2b', 'antes:' || m || 'd2', 'quieto propuesto frenado');
+    update public.bank_match set journal_entry_id = (select entry_id from public.conta_erp10_cobro_asiento where company_id = emp and clave = 'antes:' || m || 'd2') where id = v_e;
+    v := public._conta_x36_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60);
+    perform pg_temp.es('2b', 'antes:' || m || 'd2', 'suelto validado sale');
+    raise exception 'deshacer' using errcode = 'ESP7T';
+  exception when sqlstate 'ESP7T' then null; end;
+  -- c · Una devolución de diciembre de un cobro de noviembre que no ha salido.
+  begin
+    perform public.conta_gc_asientos_preparar(emp, '2026-11-01', 'A mano');
+    delete from public.conta_gc_asiento where company_id = emp and clase = 'devolucion' and gc_id = 'PM0ESP7DEV';
+    update public.conta_gc_devolucion set fecha = '2026-12-03' where company_id = emp and gc_id = 'PM0ESP7DEV';
+    v := public._conta_gc_cobros_al_dia(emp, '2026-12-01', 'prueba ESP7', 60);
+    perform pg_temp.es('2b', 'devolucion:PM0ESP7DEV', 'quieto sin asiento · Su cobro todavía no ha salido%');
+    raise exception 'deshacer' using errcode = 'ESP7T';
+  exception when sqlstate 'ESP7T' then null; end;
+  -- d · Una propuesta de GoCardless descartada: ni asiento ni cobro en la factura. Y el cobro de una factura de prueba.
+  begin
+    insert into public.journal_dismissal (account_id, company_id, source_type, source_key, reason) values (a, emp, 'customer_payment', md5(emp::text || ':cobro:PM0X36A')::uuid::text, 'prueba');
+    v := public._conta_gc_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60);
+    perform pg_temp.fallo('2b', v, 'Alguien anuló o descartó%');
+    if exists (select 1 from public.customer_invoice_payment where note = 'GoCardless PM0X36A') then raise exception 'PRUEBA ESP7 · 2b: descartado y apuntado como cobrado.'; end if;
+    raise exception 'deshacer' using errcode = 'ESP7T';
+  exception when sqlstate 'ESP7T' then null; end;
+  begin
+    update public.conta_factura_sumied_emitida set prueba = true where company_id = emp and invoice_id = 'c0f36000-0000-4000-8000-0000000000c1';
+    v := public._conta_gc_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60);
+    perform pg_temp.es('2b', 'cobro:PM0X36A', 'quieto sin asiento · Su factura es de prueba%');
+    raise exception 'deshacer' using errcode = 'ESP7T';
+  exception when sqlstate 'ESP7T' then null; end;
+  -- e · La devolución, a la misma cuenta que su cobro; y el reparto, a la 430 de su factura.
+  begin
+    update public.conta_gc_cobro set estado = 'paid_out', devuelto_el = null where company_id = emp and gc_id = 'PM0ESP7DEV';
+    delete from public.conta_gc_devolucion where company_id = emp and gc_id = 'PM0ESP7DEV';
+    insert into public.conta_gc_cobro_factura (company_id, account_id, gc_id, invoice_id) values (emp, a, 'PM0X36A:reparto', 'c0f36000-0000-4000-8000-0000000000c5');
+    update public.customer_invoice set party_id = 'c0f36000-0000-4000-8000-0000000000b2' where id = 'c0f36000-0000-4000-8000-0000000000c5';
+    v := public._conta_gc_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60);
+    perform pg_temp.es('2b', 'cobro:PM0ESP7DEV', 'suelto validado sale');
+    perform pg_temp.es('2b', 'cobro:PM0X36A', 'quieto sin asiento · La 430 del cliente no es la de su factura');
+    update public.conta_cobro_cliente set codigo_cliente = 9777 where company_id = emp and party_id = 'c0f36000-0000-4000-8000-0000000000b3';
+    update public.conta_gc_cobro set estado = 'charged_back' where company_id = emp and gc_id = 'PM0ESP7DEV';
+    insert into public.conta_gc_devolucion (company_id, account_id, gc_id, fecha, origen) values (emp, a, 'PM0ESP7DEV', '2026-11-09', 'prueba');
+    v := public._conta_gc_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60);
+    perform pg_temp.es('2b', 'devolucion:PM0ESP7DEV', 'quieto sin asiento · Su cobro fue a otra cuenta%');
+    raise exception 'deshacer' using errcode = 'ESP7T';
+  exception when sqlstate 'ESP7T' then null; end;
+  update public.conta_erp10_salida_empresa set cobros_al_dia = false where company_id = emp;
+  raise notice 'PRUEBA ESP7 · 2b: lo preparado a mano, lo casado en Bancos, lo descartado, la factura de prueba y la devolución. OK';
 end $$;
 
 -- 2 · Banco y tarjeta ---------------------------------------------------------------------------------------------------
@@ -269,7 +352,7 @@ begin
   -- El mismo movimiento (12,10), ya apuntado por otro lado en otro mes: no puede salir dos veces.
   insert into public.conta_erp10_cobro_asiento (company_id, account_id, clave, clase, fecha, importe, entry_id, pendiente)
   values (emp, a, 'antes:' || m || 'd9', 'factura_de_antes', '2026-12-01', 12.10, 'c0f36000-0000-4000-8000-0000000000e5', '{}');
-  v := public._conta_x36_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', clock_timestamp() + interval '1 minute');
+  v := public._conta_x36_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60);
   if jsonb_array_length(v->'fallos') <> 0 or (v->>'sigue')::boolean then raise exception 'PRUEBA ESP7 · 2: %', v; end if;
   perform pg_temp.es('2', 'cobro:' || m || 'd1', 'suelto validado sale');
   perform pg_temp.es('2', 'antes:' || m || 'd2', 'suelto validado sale');
@@ -297,16 +380,16 @@ begin
   -- El otro pago con tarjeta no era de este abono.
   delete from public.conta_banco_cobro_tarjeta where company_id = emp and pagado_en = timestamptz '2026-11-19 15:00:00+00';
   update public.conta_banco_cobro set importe = 98.40 where movement_id = 'c0f36000-0000-4000-8000-0000000000d4';
-  v := public._conta_x36_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', clock_timestamp() + interval '1 minute');
+  v := public._conta_x36_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60);
   perform pg_temp.es('3', 'cobro:' || m || 'd9', 'suelto validado sale');
   perform pg_temp.es('3', 'cobro:' || m || 'da', 'suelto validado sale');
   perform pg_temp.es('3', 'abono:c0f36000-0000-4000-8000-0000000000d4', 'suelto validado sale');
   if (v->>'n')::int <> 3 then raise exception 'PRUEBA ESP7 · 3: tenían que ser tres: %', v; end if;
   if (select string_agg(ca.code, ' ' order by l.position) from public.conta_erp10_cobro_asiento x join public.journal_line l on l.entry_id = x.entry_id join public.company_account ca on ca.id = l.company_account_id
        where x.company_id = emp and x.clave = 'cobro:' || m || 'da') <> '57200000 43000364' then raise exception 'PRUEBA ESP7 · 3: el cliente sin código cobra en la 430 de su factura.'; end if;
-  v := public._conta_x36_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', clock_timestamp() + interval '1 minute');
+  v := public._conta_x36_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60);
   if (v->>'n')::int <> 0 or jsonb_array_length(v->'fallos') <> 0 then raise exception 'PRUEBA ESP7 · 3: otra pasada, nada: %', v; end if;
-  v := public._conta_x36_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', clock_timestamp() - interval '1 second');
+  v := public._conta_x36_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', -1);
   if not (v->>'sigue')::boolean then raise exception 'PRUEBA ESP7 · 3: sin tiempo, lo dice.'; end if;
   if exists (select 1 from public.journal_entry where company_id = emp and source_type = 'customer_payment' and status in ('propuesto', 'borrador', 'validado') group by source_id having count(*) > 1) then
     raise exception 'PRUEBA ESP7 · 3: un cobro con dos asientos.'; end if;
@@ -318,7 +401,7 @@ do $$
 declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2'; v jsonb;
 begin
   update public.conta_cobro_cliente set codigo_cliente = 9961 where company_id = emp and party_id = 'c0f36000-0000-4000-8000-0000000000b1';
-  v := public._conta_gc_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', clock_timestamp() + interval '1 minute');
+  v := public._conta_gc_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60);
   if jsonb_array_length(v->'fallos') <> 0 then raise exception 'PRUEBA ESP7 · 4: %', v; end if;
   perform pg_temp.es('4', 'cobro:PM0X36A', 'quieto sin asiento · La 430 del cliente no es la de su factura');
   perform pg_temp.es('4', 'cobro:PM0ESP7DEV', 'suelto validado sale');
@@ -331,10 +414,41 @@ begin
   if (v->>'n')::int <> 2 or (v->>'importe')::numeric <> 0 then raise exception 'PRUEBA ESP7 · 4: el cobro y su devolución, en total cero: %', v; end if;
   if (select sum(amount) from public.customer_invoice_payment where invoice_id = 'c0f36000-0000-4000-8000-0000000000c9') <> 0 then raise exception 'PRUEBA ESP7 · 4: la factura devuelta vuelve a «Por cobrar».'; end if;
   update public.conta_cobro_cliente set codigo_cliente = 361 where company_id = emp and party_id = 'c0f36000-0000-4000-8000-0000000000b1';
-  v := public._conta_gc_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', clock_timestamp() + interval '1 minute');
+  v := public._conta_gc_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60);
   perform pg_temp.es('4', 'cobro:PM0X36A', 'suelto validado sale');
   if (v->>'n')::int <> 1 or (v->>'importe')::numeric <> 60.50 then raise exception 'PRUEBA ESP7 · 4: solo el que faltaba: %', v; end if;
   raise notice 'PRUEBA ESP7 · 4: GoCardless. OK';
+end $$;
+
+-- 4b · Lo que ya salió y se toca después -----------------------------------------------------------------------------------
+do $$
+declare emp constant uuid := 'c0e20000-0000-4000-8000-0000000000e2'; v jsonb; m constant text := 'mov:c0f36000-0000-4000-8000-0000000000'; v_e uuid; n int;
+begin
+  -- a · Anulado en Sumied: no se rehace, y se dice.
+  begin
+    perform public.journal_entry_anular((select entry_id from public.conta_erp10_cobro_asiento where company_id = emp and clave = 'cobro:' || m || 'd1'), 'prueba', null, 'prueba');
+    perform public.journal_entry_anular((select entry_id from public.conta_gc_asiento where company_id = emp and clase = 'cobro' and gc_id = 'PM0X36A'), 'prueba', null, 'prueba');
+    for n in 1..2 loop
+      v := public._conta_x36_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60); perform pg_temp.fallo('4b', v, 'Alguien anuló%');
+      if (v->>'n')::int <> 0 then raise exception 'PRUEBA ESP7 · 4b: nada se rehace: %', v; end if;
+      v := public._conta_gc_cobros_al_dia(emp, '2026-11-01', 'prueba ESP7', 60); perform pg_temp.fallo('4b', v, 'Alguien anuló%');
+      if (v->>'n')::int <> 0 then raise exception 'PRUEBA ESP7 · 4b: nada se rehace: %', v; end if;
+    end loop;
+    perform pg_temp.es('4b', 'cobro:' || m || 'd1', '% anulado %');
+    perform pg_temp.es('4b', 'cobro:PM0X36A', '% anulado %');
+    if (select count(*) from public._conta_cobros_que_esperan(emp, '2026-11-01') w where w.clave in ('cobro:' || m || 'd1', 'cobro:PM0X36A')) <> 2 then raise exception 'PRUEBA ESP7 · 4b: lo anulado espera a que alguien diga.'; end if;
+    raise exception 'deshacer' using errcode = 'ESP7T';
+  exception when sqlstate 'ESP7T' then null; end;
+  -- b · GoCardless lo vuelve a cobrar después de devolverlo.
+  begin
+    update public.conta_gc_cobro set estado = 'paid_out', devuelto_el = null where company_id = emp and gc_id = 'PM0ESP7DEV';
+    v := public.conta_erp10_cobros_al_dia(emp, 60);
+    perform pg_temp.fallo('4b', v, 'GoCardless lo devolvió y lo ha vuelto a cobrar%');
+    v := public.conta_erp10_cobros_al_dia(emp, -1);
+    if not (v->>'sigue')::boolean then raise exception 'PRUEBA ESP7 · 4b: sin tiempo, lo dice: %', v; end if;
+    raise exception 'deshacer' using errcode = 'ESP7T';
+  exception when sqlstate 'ESP7T' then null; end;
+  raise notice 'PRUEBA ESP7 · 4b: lo anulado no se rehace, y el segundo cobro se dice. OK';
 end $$;
 
 -- 5 · A mano, y al apagar ----------------------------------------------------------------------------------------------------
@@ -376,19 +490,24 @@ begin
   exception when sqlstate 'P0002' or sqlstate '42501' then null; end;
   -- La pasada sin nadie en la sesión, como el cron: se pone en nombre de quien lo encendió, y al acabar lo quita.
   perform set_config('request.jwt.claims', '', true);
-  v := public.conta_erp10_cobros_al_dia_todas();
-  if not (v->0->>'hecho')::boolean or (select cobros_al_dia_visto_en from public.conta_erp10_salida_empresa where company_id = emp) is null then raise exception 'PRUEBA ESP7 · 6: la pasada: %', v; end if;
+  v := public.conta_erp10_cobros_al_dia_siguiente();
+  if not (v->>'hecho')::boolean or (select cobros_al_dia_visto_en from public.conta_erp10_salida_empresa where company_id = emp) is null then raise exception 'PRUEBA ESP7 · 6: la pasada: %', v; end if;
   -- Lo que espera, cada euro una vez: 15,00 sin factura y 44,00 de GoCardless sin cliente (está en las dos listas).
   update public.conta_erp10_salida_empresa set cobros_al_dia_desde = '2026-11-01' where company_id = emp;
   v := public.conta_erp10_cobros_al_dia(emp);
   if (v->>'esperan')::int <> 2 or (v->>'importe_esperan')::numeric <> 59 or (v->>'soltados')::int <> 0 then raise exception 'PRUEBA ESP7 · 6: lo que espera no suma: %', v; end if;
   if coalesce(current_setting('request.jwt.claims', true), '') <> '' then raise exception 'PRUEBA ESP7 · 6: la pasada deja la sesión como estaba.'; end if;
   -- Quien lo encendió ya no está: se para y se avisa, sin romper la pasada de las demás.
-  update public.conta_erp10_salida_empresa set cobros_al_dia_por = 'c0e20000-0000-4000-8000-0000000fffff' where company_id = emp;
-  v := public.conta_erp10_cobros_al_dia_todas();
-  if (v->0->>'hecho')::boolean then raise exception 'PRUEBA ESP7 · 6: sin administrador no se hace: %', v; end if;
+  update public.conta_erp10_salida_empresa set cobros_al_dia_por = 'c0e20000-0000-4000-8000-0000000fffff', cobros_al_dia_visto_en = null where company_id = emp;
+  v := public.conta_erp10_cobros_al_dia_siguiente();
+  if (v->>'hecho')::boolean then raise exception 'PRUEBA ESP7 · 6: sin administrador no se hace: %', v; end if;
   select count(*) into v_n from public.system_alert_queue where kind = 'cobros_sin_salir_erp10';
   if v_n <> 1 then raise exception 'PRUEBA ESP7 · 6: un aviso, y hay %.', v_n; end if;
+  -- Recién mirada, no vuelve a tocarle; y si lleva tres horas parada, lo dice la que vigila.
+  if (public.conta_erp10_cobros_al_dia_siguiente()->>'motivo') <> 'no toca ninguna' then raise exception 'PRUEBA ESP7 · 6: una vez por hora.'; end if;
+  if public.conta_erp10_cobros_al_dia_vigilar() <> 0 then raise exception 'PRUEBA ESP7 · 6: no está parada.'; end if;
+  update public.conta_erp10_salida_empresa set cobros_al_dia_visto_en = now() - interval '4 hours', cambiado_en = now() - interval '1 day' where company_id = emp;
+  if public.conta_erp10_cobros_al_dia_vigilar() <> 1 then raise exception 'PRUEBA ESP7 · 6: parada, y no avisa.'; end if;
   raise notice 'PRUEBA ESP7 · 6: el interruptor y la pasada. OK';
 end $$;
 
@@ -398,7 +517,7 @@ do $$ begin
   if exists (select 1 from _esp7_antes a where md5((select prosrc from pg_proc where oid = a.f::regprocedure)) <> a.m) or (select count(*) from _esp7_antes) <> 5 then
     raise exception 'PRUEBA ESP7 · 7: las cinco funciones no han vuelto a como estaban.'; end if;
   if exists (select 1 from information_schema.columns where table_schema = 'public' and column_name in ('cobros_al_dia', 'al_dia') and table_name in ('conta_erp10_salida_empresa', 'conta_gc_asiento', 'conta_erp10_cobro_asiento'))
-     or to_regprocedure('public.conta_erp10_cobros_al_dia(uuid,int)') is not null then raise exception 'PRUEBA ESP7 · 7: queda algo de lo nuevo.'; end if;
+     or to_regprocedure('public.conta_erp10_cobros_al_dia(uuid,numeric)') is not null then raise exception 'PRUEBA ESP7 · 7: queda algo de lo nuevo.'; end if;
   raise notice 'PRUEBA ESP7 · 7: la vuelta atrás. OK';
 end $$;
 rollback;

@@ -46,6 +46,7 @@ import { ConexionErp10Tarjeta } from '@/modules/conta/libros/ConexionErp10'
 import { YaEstaEnErp10 } from '@/modules/conta/libros/YaEstaEnErp10'
 import { AsientosGocardless } from '@/modules/conta/libros/AsientosGocardless'
 import { CobrosDelMes } from '@/modules/conta/libros/CobrosDelMes'
+import { salenCobrosDelMes } from '@/modules/conta/erp10/cobrosAlDia'
 import { aDelMesX36, emitidasQueParanElMes, lineaDelMes } from '@/modules/conta/erp10/x36'
 import { aFacturasFuera, notaFacturasFuera } from '@/modules/conta/erp10/qbo'
 import {
@@ -164,7 +165,7 @@ export function SalidaErp10() {
   const [vueltaX36, setVueltaX36] = useState(0)
   const x36 = useLeer(encendida && planGeneral && mes ? () => leerDelMesX36(L.companyId, mes) : null, `${L.companyId}:x36:${mes}:${vuelta}:${vueltaX36}:${L.vuelta}`)
   const delMes = x36.datos ? aDelMesX36(x36.datos) : null
-  const lineaX36 = delMes && mes ? lineaDelMes(delMes, mesEnPalabras(mes), salida.datos?.facturasAlEmitir, salida.datos?.cobrosAlDia) : null
+  const lineaX36 = delMes && mes ? lineaDelMes(delMes, mesEnPalabras(mes), salida.datos?.facturasAlEmitir, salenCobrosDelMes(salida.datos?.cobrosAlDiaDesde, mes)) : null
   const [confirmar, setConfirmar] = useState(false)
   // X31 · 2 · Al ir a mandar: si en la serie de ERP10 hay asientos del mes metidos a mano, se avisa antes.
   const intercalados = useLeer(confirmar && mes ? () => leerIntercalados(L.companyId, mes) : null, `${L.companyId}:inter:${mes}:${confirmar}`)

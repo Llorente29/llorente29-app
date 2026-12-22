@@ -138,7 +138,7 @@ export function lineaDelMes(d: DelMesX36, mesTexto: string, facturasAlEmitir = f
   const cabeza = `${mayuscula(mesTexto)}: ${asientos(l.asientos)}, ${importe(l.importe)} €`
   if (!d.facturaSumied) return { tono: 'bien', texto: `${cabeza}. Las facturas de ${mesTexto} las hizo Cegid: de Sumied no se sube ninguna.`, resolver: false }
   if (d.cuadra) return { tono: 'bien', texto: `${cabeza}, cuadra con la relación de cobros y facturas · ${conPdf(l.facturasConPdf)}.`, resolver: false }
-  const nada = cobrosAlDia ? `no sale lo que queda por casar de ${mesTexto}` : facturasAlEmitir ? `no sale ningún cobro de ${mesTexto}` : `no sale nada de ${mesTexto}`
+  const nada = cobrosAlDia ? (facturasAlEmitir ? `no sale lo que queda por casar de ${mesTexto}` : `no salen las facturas ni lo que queda por casar de ${mesTexto}`) : facturasAlEmitir ? `no sale ningún cobro de ${mesTexto}` : `no sale nada de ${mesTexto}`
   const solas = [facturasAlEmitir && 'Las facturas salen solas a ERP10 al emitirse', cobrosAlDia && 'Los cobros con su cliente y su factura salen solos cada día']
     .filter(Boolean).map((x) => `. ${x}`).join('')
   // Primero lo que tiene que resolver una persona: mientras quede un cobro sin resolver, el mes no sale.

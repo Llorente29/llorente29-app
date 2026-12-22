@@ -55,8 +55,8 @@ export interface SalidaEmpresa {
   pruebas?: boolean
   /** ESP1 · Cada factura emitida sale a ERP10 en cuanto tiene su PDF, sin esperar a que cuadren los cobros del mes. */
   facturasAlEmitir?: boolean
-  /** ESP7 · Cada cobro casado con su cliente y su factura sale a ERP10 cada día, sin esperar a que cuadre el mes. */
-  cobrosAlDia?: boolean
+  /** ESP7 · Desde qué día sale cada cobro casado, sin esperar a que cuadre el mes. Null: apagado. */
+  cobrosAlDiaDesde?: string | null
 }
 
 const SIN_SALIDA: SalidaEmpresa = { encendida: false, codigo: null, largo: null, desde: null, carpeta: null, cambiadoPor: null, cambiadoEn: null, lotes: 0, pruebas: false }
@@ -81,11 +81,11 @@ export async function leerSalidaEmpresa(accountId: string, companyId: string): P
     // ESP1 · Aparte por lo mismo.
     tabla('conta_erp10_salida_empresa').select('facturas_al_emitir').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
     // ESP7 · Y esto.
-    tabla('conta_erp10_salida_empresa').select('cobros_al_dia').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
+    tabla('conta_erp10_salida_empresa').select('cobros_al_dia, cobros_al_dia_desde').eq('account_id', accountId).eq('company_id', companyId).maybeSingle(),
   ])
   return {
     facturasAlEmitir: (fe as Record<string, unknown> | null)?.facturas_al_emitir === true,
-    cobrosAlDia: (cd as Record<string, unknown> | null)?.cobros_al_dia === true,
+    cobrosAlDiaDesde: (cd as Record<string, unknown> | null)?.cobros_al_dia === true ? s((cd as Record<string, unknown>).cobros_al_dia_desde) : null,
     pruebas: (pr as Record<string, unknown> | null)?.es_pruebas === true,
     encendida: f.encendida === true, codigo: s(f.codigo_erp10), largo: f.largo_subcuenta == null ? null : Number(f.largo_subcuenta),
     desde: s(f.desde), carpeta: s(f.carpeta_pdf), cambiadoPor: s(f.cambiado_por_nombre), cambiadoEn: s(f.cambiado_en),
