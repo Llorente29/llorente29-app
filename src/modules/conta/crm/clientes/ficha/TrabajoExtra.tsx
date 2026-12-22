@@ -1,9 +1,11 @@
-// TE2 · Botón «Trabajo extra» de la ficha: servicio del catálogo (o «Otro trabajo»), base, lo que paga, detalle y forma de cobro.
-// La confirmación dice lo que ha pasado (regla 8). Cada intento lleva su clave: un doble clic no apunta dos veces. «Aparte» se ve
-// apagado hasta TE3. La lista de abajo muestra los trabajos del cliente con el estado de cada plazo.
+// TE2 · Botón «Trabajo extra» de la ficha (TE3e: también «Ahora, aparte», por enlace, y sus notas): servicio del catálogo (o «Otro trabajo»), base, lo que paga, detalle y forma de cobro.
+// La confirmación dice lo que ha pasado (regla 8). Cada intento lleva su clave: un doble clic no apunta dos veces. La lista de abajo muestra los trabajos del cliente con el estado de cada plazo.
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
+import NotasExtra from '@/modules/conta/crm/clientes/ficha/NotasExtra'
+import { sumarHabiles } from '@/modules/conta/gestoria/g05/cuadreCobro'
+import '@/modules/conta/crm/clientes/ficha/trabajoExtra.css'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import { Esqueleto, useAviso } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { apuntarTrabajoExtra, quitarTrabajoExtra, useMediosExtra, useOpcionesExtra, useTrabajosExtra } from '@/modules/conta/crm/clientes/ficha/datosTrabajoExtra'
@@ -16,6 +18,7 @@ import { mesLargo } from '@/modules/conta/crm/clientes/ficha/modeloNotas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 
 const OTRO = '__otro__'
+const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const TONO = { pendiente: 'ambar', rechazado: 'rojo', quitado: 'gris', pausado: 'ambar', en_curso: 'verde' } as const
 
 export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuenta: string; partyId: string; empresa: string | null; ahora: Date }) {
@@ -30,7 +33,9 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
   const [concepto, setConcepto] = useState('')
   const [base, setBase] = useState('')
   const [pedido, setPedido] = useState('')
-  const [forma, setForma] = useState<'cuota' | 'plazos'>('cuota')
+  const [forma, setForma] = useState<'cuota' | 'plazos' | 'aparte'>('cuota')
+  const [medioElegido, setMedio] = useState<'domiciliacion' | 'enlace' | null>(null)
+  const [recien, setRecien] = useState<string | null>(null)
   const [plazos, setPlazos] = useState(3)
   const [ocupado, setOcupado] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
@@ -38,7 +43,9 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
   const hoy = hoyEnMadrid(ahora)
   const baseCent = centimosDe(base)
   const ivaPct = opciones.data?.ivaPct ?? 21
-  const n = forma === 'cuota' ? 1 : plazos
+  const n = forma === 'plazos' ? plazos : 1
+  const hay = (x: 'domiciliacion' | 'enlace') => !!medios.data?.disponibles.some((m) => m.medio === x && m.ofrecido)
+  const medio = medioElegido ?? (medios.data?.por_defecto === 'enlace' ? 'enlace' : 'domiciliacion')
   const reparto = baseCent != null ? repartoPlazos(baseCent, n) : null
   const primerMes = hoy.slice(0, 7)
   const totalIva = baseCent != null ? totalConIvaCent(baseCent, ivaPct) : null
@@ -56,15 +63,17 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
     qc.invalidateQueries({ queryKey: ['ficha-cargos-extra', cuenta, partyId] }),
     qc.invalidateQueries({ queryKey: ['ficha-notas-cargo', cuenta, partyId] }),
     qc.invalidateQueries({ queryKey: ['trabajos-extra-por-aprobar'] }),
+    qc.invalidateQueries({ queryKey: ['ficha-notas-extra', empresa, partyId] }),
   ])
   const guardar = async () => {
     if (!puede || !empresa || baseCent == null) return
     setOcupado(true); setFallo(null)
     try {
-      const r = await apuntarTrabajoExtra({ empresa, partyId, servicioId: servicio === OTRO ? null : servicio, concepto: concepto.trim(), baseCent, forma, plazos, pedidoPor: pedido, clave: clave.current })
+      const r = await apuntarTrabajoExtra({ empresa, partyId, servicioId: servicio === OTRO ? null : servicio, concepto: concepto.trim(), baseCent, forma, plazos, pedidoPor: pedido, medio, clave: clave.current })
+      setRecien(r.plazos?.find((p) => p.nota)?.nota ?? null)
       avisar(r.frase)
       clave.current = claveNueva()
-      setServicio(''); setConcepto(''); setBase(''); setPedido(''); setForma('cuota'); setAbierto(false)
+      setServicio(''); setConcepto(''); setBase(''); setPedido(''); setForma('cuota'); setMedio(null); setAbierto(false)
       await refrescar()
     } catch (e) {
       setFallo(`No se ha apuntado el trabajo: ${(e as Error).message}`)
@@ -76,7 +85,7 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
   }
 
   const trabajos = agruparTrabajos(lista.data ?? [])
-  const sinMandato = !!medios.data && !medios.data.disponibles.some((m) => m.medio === 'domiciliacion')
+  const sinMandato = !!medios.data && medio === 'domiciliacion' && !hay('domiciliacion')
   return (
     <section className="fc-trabajo-extra" aria-label="Trabajos extra">
       <div className="fc-serv-cab">
@@ -104,23 +113,34 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
                 <label><input type="radio" name="te-forma" checked={forma === 'cuota'} onChange={() => setForma('cuota')} /> Con la cuota</label>{' '}
                 <label><input type="radio" name="te-forma" checked={forma === 'plazos'} onChange={() => setForma('plazos')} /> En plazos{' '}
                   <select value={plazos} disabled={forma !== 'plazos'} onChange={(e) => setPlazos(Number(e.target.value))} aria-label="Número de plazos">{[2, 3, 4, 5, 6].map((k) => <option key={k} value={k}>{k}</option>)}</select></label>{' '}
-                <label title="Llega en la próxima versión (TE3)"><input type="radio" name="te-forma" disabled /> Ahora, aparte <span className="fc-tenue">(llega en TE3)</span></label>
+                <label><input type="radio" name="te-forma" checked={forma === 'aparte'} onChange={() => setForma('aparte')} /> Ahora, aparte</label>
               </fieldset>
-              <p className="fc-tenue">Medio: domiciliación con su mandato{medios.data?.disponibles.some((m) => m.medio === 'enlace') ? ' (tarjeta o Bizum por enlace llegan en TE3)' : ''}.</p>
+              {hay('enlace') ? (
+                <fieldset className="fc-esc-forma">
+                  <legend>Con qué paga</legend>
+                  <label><input type="radio" name="te-medio" checked={medio === 'domiciliacion'} disabled={!hay('domiciliacion')} onChange={() => setMedio('domiciliacion')} /> Domiciliación</label>{' '}
+                  <label><input type="radio" name="te-medio" checked={medio === 'enlace'} onChange={() => setMedio('enlace')} /> Enlace de pago (tarjeta o Bizum)</label>
+                </fieldset>
+              ) : <p className="fc-tenue">Medio: domiciliación con su mandato.</p>}
               {sinMandato && <p className="eq-error" role="alert">Este cliente no tiene un mandato de GoCardless vivo: no hay contra qué cargar.</p>}
               {reparto && totalIva != null && (
                 <p className="fc-tenue" role="status">
                   Paga {eur2(totalIva)} con IVA ({ivaPct} %), antes de la retención de su ficha si la tiene.{' '}
-                  {n > 1 ? `En ${n} plazos de base ${reparto.map(eur2).join(' + ')}: ${mesesDesde(primerMes, n).map(mesLargo).join(', ')}.` : `Entra en la nota de ${mesLargo(primerMes)}.`}
+                  {n > 1 ? `En ${n} plazos de base ${reparto.map(eur2).join(' + ')}: ${mesesDesde(primerMes, n).map(mesLargo).join(', ')}.`
+                    : forma !== 'aparte' ? (medio === 'enlace' ? `Se le manda el enlace en ${mesLargo(primerMes)}.` : `Entra en la nota de ${mesLargo(primerMes)}.`)
+                    : medio === 'enlace' ? 'Lleva su propia nota y se le manda ahora con el enlace de pago.'
+                    : `Lleva su propia nota: se le avisa y se carga a la cuenta de su mandato el ${diaMes(sumarHabiles(hoy, 3))}.`}
                   {visto ? ' Pedirá el visto bueno de un autorizado.' : ''}
                 </p>
               )}
               {fallo && <p className="eq-error" role="alert">{fallo}</p>}
               <button type="submit" className="eq-boton" disabled={!puede || sinMandato}>{ocupado ? 'Apuntando…' : 'Apuntar trabajo'}</button>
+              {forma === 'aparte' && <span className="fc-tenue"> Apuntar no cobra nada: después se pulsa «{medio === 'enlace' ? 'Enviar el enlace de pago' : 'Cobrar ahora'}».</span>}
             </>
           )}
         </form>
       )}
+      {empresa && <NotasExtra empresa={empresa} partyId={partyId} recien={recien} alCambiar={refrescar} />}
       {lista.isError && <p className="eq-error" role="alert">{(lista.error as Error).message}</p>}
       {trabajos.length > 0 && (
         <ul className="fc-serv-detalle" aria-label="Trabajos extra del cliente">

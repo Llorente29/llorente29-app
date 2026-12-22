@@ -1,0 +1,9 @@
+/* TE3e · El bloque «Trabajo extra», en la ficha y fuera de ella (panel del cliente y tarea del CRM). */
+.fc-trabajo-extra { display: grid; gap: 8px; }
+.fc-trabajo-extra form { padding: 12px !important; gap: 8px; }
+.fc-trabajo-extra input.fc-esc-caja, .fc-trabajo-extra select { min-height: 0; width: auto; display: inline-block; padding: 6px 10px; border: 1px solid var(--crm-linea); border-radius: 6px; }
+.fc-trabajo-extra input.fc-esc-linea { display: block; width: 100%; }
+.fc-te-notas li { margin-bottom: 8px; }
+.fc-te-notas p { margin: 2px 0 0; }
+.fc-te-recien { border-left: 3px solid var(--crm-accion); padding-left: 8px; }
+.fc-te-ok { color: var(--crm-tinta); font-weight: var(--s-peso-medio); }

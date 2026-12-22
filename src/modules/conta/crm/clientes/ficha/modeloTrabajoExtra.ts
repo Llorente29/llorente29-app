@@ -15,6 +15,8 @@ export interface PlazoFila {
   pedidoPor: string | null
   partyId?: string
   servicioId: string | null
+  forma?: 'cuota' | 'plazos' | 'aparte'
+  medio?: 'domiciliacion' | 'enlace'
 }
 
 export interface Trabajo {
@@ -75,8 +77,80 @@ export function textoPlazo(p: PlazoFila): string {
   if (p.anulado) return p.estadoAprobacion === 'rechazado' ? 'Rechazado' : 'Quitado'
   if (p.estadoAprobacion === 'pendiente') return 'Espera visto bueno'
   if (p.pausado) return 'En pausa'
-  return 'Entra en la nota'
+  if (p.medio === 'enlace') return 'Se paga con su enlace'
+  return p.forma === 'aparte' ? 'Con su propia nota' : 'Entra en la nota'
 }
+
+// ── TE3e · La nota propia de un trabajo extra («ahora, aparte» o por enlace) ──────────────────────────────────
+export type EstadoNota = 'preparada' | 'emitida' | 'avisada' | 'enviada' | 'en_el_banco' | 'cobrada' | 'facturada' | 'devuelta' | 'retrocedida' | 'cancelada' | 'anulada'
+
+export interface NotaExtra {
+  id: string
+  numero: string | null
+  concepto: string
+  totalCent: number
+  medio: 'domiciliacion' | 'enlace'
+  cargoEl: string | null
+  estado: EstadoNota
+  factura: string | null
+  ultimo: string | null
+}
+
+export const TEXTO_NOTA: Record<EstadoNota, string> = {
+  preparada: 'Sin emitir', emitida: 'Emitida, sin avisar', avisada: 'Avisada', enviada: 'Cargo en GoCardless', en_el_banco: 'En el banco', cobrada: 'Cobrada',
+  facturada: 'Cobrada y facturada', devuelta: 'Devuelta', retrocedida: 'Retrocedida', cancelada: 'Cancelada', anulada: 'Anulada',
+}
+
+/** Lo que aún falta por hacer a mano con una nota. Por enlace, al avisar ya está todo: paga el cliente. */
+export type Paso = 'emitir' | 'avisar' | 'cargar'
+export function pasosDeCobro(n: Pick<NotaExtra, 'estado' | 'medio'>): Paso[] {
+  const todos: Paso[] = n.medio === 'enlace' ? ['emitir', 'avisar'] : ['emitir', 'avisar', 'cargar']
+  const desde = n.estado === 'preparada' ? 0 : n.estado === 'emitida' ? 1 : n.estado === 'avisada' ? 2 : null
+  return desde === null ? [] : todos.slice(desde)
+}
+
+export const textoBotonCobro = (n: Pick<NotaExtra, 'estado' | 'medio'>): string =>
+  n.medio === 'enlace' ? 'Enviar el enlace de pago' : n.estado === 'avisada' ? 'Crear el cargo' : 'Cobrar ahora'
+
+export interface Respuesta { ok: boolean; texto: string }
+export interface Emitida { frase: string; cargoEl: string | null }
+export interface OperacionesCobro {
+  emitir(): Promise<Emitida>
+  avisar(): Promise<Respuesta>
+  cargar(cargoEl: string): Promise<Respuesta>
+}
+
+/**
+ * «Cobrar ahora»: emitir → aviso → cargo, en orden y parando en el primer fallo. Siempre devuelve con contenido lo que ha pasado
+ * y lo que no (regla 8): nunca hay cargo sin aviso antes.
+ */
+export async function cobrarNota(n: Pick<NotaExtra, 'estado' | 'medio' | 'numero' | 'cargoEl'>, op: OperacionesCobro): Promise<Respuesta> {
+  const hecho: string[] = []
+  let cargoEl = n.cargoEl
+  const fin = (ok: boolean, texto: string): Respuesta => ({ ok, texto: [...hecho, texto].join(' ') })
+  for (const paso of pasosDeCobro(n)) {
+    try {
+      if (paso === 'emitir') {
+        const e = await op.emitir()
+        cargoEl = e.cargoEl
+        hecho.push(e.frase)
+        continue
+      }
+      if (paso === 'cargar' && !cargoEl) return fin(false, 'La nota no tiene día de cargo: no se ha creado ningún cargo.')
+      const r = paso === 'avisar' ? await op.avisar() : await op.cargar(cargoEl!)
+      if (!r.ok) return fin(false, r.texto)
+      hecho.push(r.texto)
+    } catch (e) {
+      const que = paso === 'emitir' ? 'No se ha emitido la nota' : paso === 'avisar' ? 'No ha salido el aviso' : 'No se ha podido crear el cargo'
+      return fin(false, `${que}: ${(e as Error).message}`)
+    }
+  }
+  return { ok: true, texto: hecho.join(' ') }
+}
+
+/** Lo que vuelve a deberse de los trabajos extra: los devueltos o retrocedidos. */
+export const devueltoCent = (notas: readonly Pick<NotaExtra, 'estado' | 'totalCent'>[]): number =>
+  notas.reduce((t, n) => t + (n.estado === 'devuelta' || n.estado === 'retrocedida' ? n.totalCent : 0), 0)
 
 /** Una clave por intento de apuntar: la pantalla la guarda hasta que el apunte sale bien. */
 export const claveNueva = (): string => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `k${Date.now()}${Math.random().toString(36).slice(2)}`)
