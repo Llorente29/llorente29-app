@@ -1,8 +1,7 @@
-# BTAR · Dónde guardar el webhook aparte para leer las tareas de Bitrix24. Rama claude/project-thread-lzr0vh.
+# BTAR · Traer una tarea de Bitrix24 como tarea propia de Sumied. Rama claude/project-thread-lzr0vh.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
-#   2200  SOLO AÑADE: cuatro columnas nulas en conta_crm y cuatro funciones nuevas. Ninguna fila cambia.
-#   AUTORIZO: el análisis la para porque la función nueva conta_crm_tareas_clave_guardar guarda la clave de tareas en Vault
-#   (vault.create_secret y vault.update_secret). Al aplicarla no se escribe ningún secreto: lo hará quien pegue el webhook.
-#   Nada en el camino del pedido. El real lo aprueba Julio en GitHub (T10).
+#   0045  Tres columnas nulas y un índice en conta_crm_tarea, dos funciones nuevas (solo service_role) y dos que cambian:
+#   _conta_crm_avisar y _conta_crm_comentario_antes, solo mientras se trae una tarea. Ninguna fila cambia al aplicarla.
+#   Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lzr0vh.sql
-supabase/migrations/20261221T2200_lzr0vh_btar_clave_tareas.sql
+supabase/migrations/20261222T0045_lzr0vh_btar_traer_tarea.sql

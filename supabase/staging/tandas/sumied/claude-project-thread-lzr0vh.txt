@@ -1,3 +1,3 @@
-# btar · la clave para leer las tareas de Bitrix24; la prueba, detrás. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261221T2200_lzr0vh_btar_clave_tareas.sql
-supabase/staging/sql/20261221_btar_clave_tareas_prueba.sql
+# btar · traer una tarea de Bitrix24; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261222T0045_lzr0vh_btar_traer_tarea.sql
+supabase/staging/sql/20261222_btar_traer_tarea_prueba.sql
