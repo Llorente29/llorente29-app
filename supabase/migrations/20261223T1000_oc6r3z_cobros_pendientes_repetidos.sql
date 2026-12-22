@@ -6,23 +6,23 @@
 -- QBO · LO QUE COBROS ENSEÑA PENDIENTE Y NO SE DEBE (22/12). Solo la empresa de QBO (58e574ec-…). Ni nombres ni NIF aquí (T11).
 --
 -- De dónde sale: al traer 2024, 2025 y 2026 de ERP10 en noviembre,
---   · las facturas se leyeron por páginas sin orden y unas salieron dos (y hasta tres) veces: 275 fichas son copia de otra y no tienen
---     asiento;
+--   · las facturas se leyeron por páginas sin orden y unas salieron dos (y hasta tres) veces: 279 fichas son copia de otra. 275 no tienen
+--     asiento y 4 (4/8, 4/9, 4/10 y 4/11 de 2026) se quedaron enganchadas al asiento de su cobro;
 --   · 30 de 2024 no casaron con su asiento (otro NIF en ERP10, casi todas) y se quedaron sueltas;
 --   · lo pendiente de cada factura se dedujo leyendo el concepto de los cobros, año a año: lo cobrado en un año posterior, con un concepto
---     sin número o con un abono no se descontó, y 694 facturas enseñan pendiente con la cuenta de su cliente a cero.
--- Cobros suma así 146.061,07 € de facturas traídas: 31.386,93 de las sueltas y 114.674,14 de las que tienen asiento.
+--     sin número o con un abono no se descontó, y 690 facturas enseñan pendiente con la cuenta de su cliente a cero.
+-- Cobros suma así 146.061,07 € de facturas traídas: 28.770,29 de las copias, 2.941,51 de las 30 de 2024 y
+-- 114.349,27 de las demás.
 --
 -- La vara: la cuenta 43x del cliente en el diario, que es el de ERP10 hasta el 31/10/2026 (el día antes del de inicio) y el de Sumied después.
 --
 -- Qué cambia:
---   1 · Las 275 copias, fuera. Solo si su factura buena está, con asiento y con el mismo número, fecha, base, cuota, total y cliente; si en el
+--   1 · Las 279 copias, fuera. Solo si su factura buena está, con su asiento y con el mismo número, fecha, base, cuota, total y cliente; si en el
 --       diario hay un solo asiento con ese número; y si nada en la base apunta a la copia (cobros, recibos, avisos, enlaces, PDF…).
---   2 · Sus facturas buenas (y 6 que ya no tienen otra igual) dejan de ir marcadas «repetida en ERP10»: no lo son. Las 4 que ERP10 sí tiene dos
---       veces (4/8, 4/9, 4/10 y 4/11 de 2026, con dos asientos) siguen igual.
+--   2 · Sus facturas buenas (y 6 que ya no tienen otra igual) dejan de ir marcadas «repetida en ERP10»: ninguna lo es.
 --   3 · Las 30 de 2024: enlazadas a su asiento, en la ficha del cliente de su cuenta y sin nada pendiente. Conservan el nombre y el NIF de ERP10.
---   4 · Lo pendiente de las 694: el saldo de la cuenta de su cliente al 31/10/2026, menos lo cobrado después con su número. Queda en cero en
---       693, y en 112,11 € en la 2026/1/271, que es lo único que se debe.
+--   4 · Lo pendiente de las 690: el saldo de la cuenta de su cliente al 31/10/2026, menos lo cobrado después con su número. Queda en cero en
+--       689, y en 112,11 € en la 2026/1/271, que es lo único que se debe.
 -- Ningún asiento, ni apunte, ni línea del libro de IVA, ni importe de ninguna factura cambia. En ERP10 no se toca nada.
 --
 -- PARA, sin tocar nada, si los recuentos y las sumas no son los medidos el 22/12 o si algo no cumple lo de arriba.
@@ -72,11 +72,11 @@ begin
    where j.company_id = v_e and j.status = 'validado' and j.source_type = 'migrated' and j.external_series = '1';
   create index on _oc_asiento (num, ejercicio);
   create index on _oc_asiento (entry_id);
-  -- Las sueltas: copia de una buena, o sin ninguna.
+  -- Las sueltas (sin asiento, o con uno que no es de factura: el de su cobro): copia de una buena, o sin ninguna.
   create temp table _oc_suelta on commit drop as
-  select i.id, i.number_text as num, i.fiscal_year, i.total, i.import_repeated,
+  select i.id, i.number_text as num, i.fiscal_year, i.total, i.import_repeated, i.entry_id as de_su_cobro,
          (select b.id from public.customer_invoice b
-           where b.company_id = v_e and b.origin = 'traida' and b.status = 'emitida' and b.entry_id is not null and b.series_code = i.series_code and b.number = i.number and b.fiscal_year = i.fiscal_year
+           where b.company_id = v_e and b.origin = 'traida' and b.status = 'emitida' and b.entry_id in (select entry_id from _oc_asiento) and b.series_code = i.series_code and b.number = i.number and b.fiscal_year = i.fiscal_year
              and b.number_text = i.number_text and b.issue_date = i.issue_date and b.base = i.base and b.tax = i.tax and b.withholding_amount = i.withholding_amount
              and b.total = i.total and b.customer = i.customer) as buena,
          (select count(*) from _oc_asiento a where a.num = i.number_text and a.ejercicio = i.fiscal_year) as asientos,
@@ -84,7 +84,8 @@ begin
     from public.customer_invoice i
     left join _oc_asiento a on a.num = i.number_text and a.entry_date = i.issue_date
     left join public.company_account_link k on k.company_id = v_e and k.entity = 'customer' and k.role = 'principal' and k.company_account_id = a.c43
-   where i.company_id = v_e and i.origin = 'traida' and i.entry_id is null;
+   where i.company_id = v_e and i.origin = 'traida'
+     and (i.entry_id is null or exists (select 1 from public.journal_entry j where j.id = i.entry_id and j.source_type = 'migrated' and j.external_series = '3'));
   -- Las que tienen asiento y enseñan pendiente: lo que de verdad queda. Lo cobrado después, menos lo devuelto, en los asientos que la nombran. Si
   -- la cuenta ya estaba a cero el 31/10/2026, no quedaba nada: un cobro posterior con ese número está de más y no cambia lo pendiente.
   create temp table _oc_pend on commit drop as
@@ -99,19 +100,19 @@ begin
                           from public.journal_line l join public.journal_entry j on j.id = l.entry_id
                          where l.company_account_id = a.c43 and j.status = 'validado' and j.entry_date > v_antes_inicio and j.id <> i.entry_id
                            and j.concept ~ ('(^|[^0-9/])' || i.number_text || '($|[^0-9/])')) d
-   where i.company_id = v_e and i.origin = 'traida' and i.entry_id is not null and i.total > 0 and i.import_pending > 0;
+   where i.company_id = v_e and i.origin = 'traida' and i.entry_id is not null and i.total > 0 and i.import_pending > 0 and i.id not in (select id from _oc_suelta);
 
   -- LA GUARDA: lo medido el 22/12. ---------------------------------------------------------------------------------------
-  select count(*) as n, count(distinct id) as ids, count(buena) as copias, count(distinct buena) as buenas, count(*) filter (where buena is null) as sin_asiento,
+  select count(*) as n, count(distinct id) as ids, count(buena) as copias, count(distinct buena) as buenas, count(*) filter (where buena is null) as sin_asiento, count(de_su_cobro) as del_cobro,
          sum(total) filter (where buena is not null) as total_copias, sum(total) filter (where buena is null) as total_sin
     into v_x from _oc_suelta;
-  if v_x.n <> 305 or v_x.ids <> 305 or v_x.copias <> 275 or v_x.buenas <> 269 or v_x.sin_asiento <> 30 or v_x.total_copias <> 27660.06 or v_x.total_sin <> 4471.51 then
+  if v_x.n <> 309 or v_x.ids <> 309 or v_x.copias <> 279 or v_x.buenas <> 273 or v_x.sin_asiento <> 30 or v_x.del_cobro <> 4 or v_x.total_copias <> 27984.93 or v_x.total_sin <> 4471.51 then
     raise exception 'QBO cobros · 1000: las sueltas no son las que se midieron el 22/12: %. No se toca nada.', to_jsonb(v_x);
   end if;
   if exists (select 1 from _oc_suelta where asientos <> 1 or entry_id is null or n43 <> 1 or total_asiento <> total) then
     raise exception 'QBO cobros · 1000: una suelta no tiene un solo asiento con su número, su fecha y su total. No se toca nada.';
   end if;
-  if exists (select 1 from _oc_suelta s where s.buena is not null and (not s.import_repeated or s.entry_id is distinct from (select b.entry_id from public.customer_invoice b where b.id = s.buena))) then
+  if exists (select 1 from _oc_suelta s where (s.buena is null and s.de_su_cobro is not null) or s.buena is not null and (not s.import_repeated or s.entry_id is distinct from (select b.entry_id from public.customer_invoice b where b.id = s.buena))) then
     raise exception 'QBO cobros · 1000: el asiento de una copia no es el de su factura buena. No se toca nada.';
   end if;
   if exists (select 1 from _oc_suelta s where s.buena is null and (s.party is null or exists (select 1 from public.customer_invoice b where b.entry_id = s.entry_id)
@@ -136,7 +137,7 @@ begin
          count(*) filter (where c43 is null or n43 <> 1 or queda < 0 or queda > antes) as mal, count(*) filter (where saldo > 0 and issue_date <= v_antes_inicio) as con_saldo,
          count(distinct c43) filter (where saldo > 0 and issue_date <= v_antes_inicio) as cuentas_con_saldo
     into v_x from _oc_pend;
-  if v_x.n <> 694 or v_x.antes <> 114674.14 or v_x.a_cero <> 693 or v_x.queda <> 112.11 or v_x.cual <> '2026/1/271' or v_x.mal <> 0 or v_x.con_saldo <> 4 or v_x.cuentas_con_saldo <> 4 then
+  if v_x.n <> 690 or v_x.antes <> 114349.27 or v_x.a_cero <> 689 or v_x.queda <> 112.11 or v_x.cual <> '2026/1/271' or v_x.mal <> 0 or v_x.con_saldo <> 4 or v_x.cuentas_con_saldo <> 4 then
     raise exception 'QBO cobros · 1000: las que enseñan pendiente no son las que se midieron el 22/12: %. No se toca nada.', to_jsonb(v_x);
   end if;
   -- Ninguna deuda de cliente en otra cuenta (431, 436, otra 430…): el 31/10/2026 solo debían esas 4 cuentas.
@@ -156,14 +157,14 @@ begin
     raise exception 'QBO cobros · 1000: una de estas facturas ya tiene un cobro apuntado en Sumied: se descontaría dos veces. No se toca nada.';
   end if;
 
-  -- Las que dejan de ir marcadas «repetida en ERP10»: con asiento y sin otra con asiento del mismo número.
+  -- Las que dejan de ir marcadas «repetida en ERP10»: las que se quedan y no tienen otra que se quede con el mismo número.
   create temp table _oc_unica on commit drop as
   select i.id from public.customer_invoice i
-   where i.company_id = v_e and i.origin = 'traida' and i.entry_id is not null and i.import_repeated
-     and not exists (select 1 from public.customer_invoice o where o.company_id = v_e and o.entry_id is not null and o.id <> i.id and o.series_code = i.series_code
+   where i.company_id = v_e and i.origin = 'traida' and i.import_repeated and i.id not in (select id from _oc_suelta)
+     and not exists (select 1 from public.customer_invoice o where o.company_id = v_e and o.id not in (select id from _oc_suelta) and o.id <> i.id and o.series_code = i.series_code
                        and o.fiscal_year = i.fiscal_year and o.number = i.number);
-  if (select count(*) from _oc_unica) <> 275 then
-    raise exception 'QBO cobros · 1000: las marcadas «repetida» que ya no lo serán son %, y no 275. No se toca nada.', (select count(*) from _oc_unica);
+  if (select count(*) from _oc_unica) <> 279 then
+    raise exception 'QBO cobros · 1000: las marcadas «repetida» que ya no lo serán son %, y no 279. No se toca nada.', (select count(*) from _oc_unica);
   end if;
 
   -- EL RESPALDO: la fila entera de todas. ----------------------------------------------------------------------------------
@@ -181,7 +182,7 @@ begin
   -- 1 · LAS COPIAS, FUERA. 2 · Y sus buenas ya no están repetidas. ----------------------------------------------------------
   delete from public.customer_invoice i using _oc_suelta s where s.buena is not null and i.id = s.id;
   get diagnostics v_n = row_count;
-  if v_n <> 275 then raise exception 'QBO cobros · 1000: ha borrado % y no 275. No se cambia nada.', v_n; end if;
+  if v_n <> 279 then raise exception 'QBO cobros · 1000: ha borrado % y no 279. No se cambia nada.', v_n; end if;
   update public.customer_invoice i set import_repeated = false, updated_at = now() from _oc_unica u where i.id = u.id;
   -- 3 · LAS 30 DE 2024. ----------------------------------------------------------------------------------------------------
   update public.customer_invoice i set entry_id = s.entry_id, party_id = s.party, import_mark = null, import_pending = 0, updated_at = now()
@@ -193,7 +194,7 @@ begin
   select count(*) filter (where i.entry_id is null) as sueltas, count(*) filter (where i.total > 0 and c.pendiente >= 0.005) as con_pendiente,
          coalesce(sum(c.pendiente) filter (where i.total > 0), 0) as pendiente, count(*) filter (where i.import_repeated) as repetidas
     into v_x from public.customer_invoice i join public.conta_factura_cobro c on c.invoice_id = i.id where i.company_id = v_e and i.origin = 'traida';
-  if v_x.sueltas <> 0 or v_x.con_pendiente <> 1 or v_x.pendiente <> 112.11 or v_x.repetidas <> 8 then
+  if v_x.sueltas <> 0 or v_x.con_pendiente <> 1 or v_x.pendiente <> 112.11 or v_x.repetidas <> 0 then
     raise exception 'QBO cobros · 1000 · comprobación: no ha quedado como se esperaba: %. No se cambia nada.', to_jsonb(v_x);
   end if;
   if exists (select 1 from public.customer_invoice i join public.conta_respaldo_oc6r3z_cobros b on b.id = i.id
@@ -209,7 +210,7 @@ begin
     raise exception 'QBO cobros · 1000 · comprobación: se ha movido algo que no es de estas facturas. No se cambia nada.';
   end if;
 
-  raise notice 'QBO cobros · 1000: 275 copias fuera, 275 sin la marca de repetida, 30 de 2024 con su asiento y 693 a cero; pendiente de lo traído: de 146.061,07 a 112,11 (la 2026/1/271).';
+  raise notice 'QBO cobros · 1000: 279 copias fuera, 279 sin la marca de repetida, 30 de 2024 con su asiento y 689 a cero; pendiente de lo traído: de 146.061,07 a 112,11 (la 2026/1/271).';
 end $$;
 
 alter table public.customer_invoice enable trigger trg_customer_invoice_inalterable;

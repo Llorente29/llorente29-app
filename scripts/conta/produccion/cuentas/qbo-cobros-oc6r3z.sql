@@ -3,8 +3,8 @@
 -- QBO · Lo que Cobros enseña pendiente y no se debe (1000) · LO QUE CUENTA LA TANDA, antes, con la tanda (en el ensayo) y después.
 -- SOLO LEE. Solo números y códigos (T11: ni nombres ni NIF). De las traídas, hasta el 06/11/2026: la última de las medidas.
 --   1. Lo que enseña pendiente: 984 facturas y 146.061,07 € → 1 y 112,11 €.
---   2. Las facturas traídas por año: con asiento y sueltas (275 menos; ninguna suelta).
---   3. Las marcadas «repetida en ERP10»: las 8 que ERP10 sí tiene dos veces.
+--   2. Las facturas traídas por año: con asiento y sueltas (279 fichas menos; ninguna suelta).
+--   3. Las marcadas «repetida en ERP10»: ninguna.
 --   4. El libro de emitidas y los asientos de esas fechas: no se mueven.
 with i as (
   select i.*, c.pendiente from public.customer_invoice i join public.conta_factura_cobro c on c.invoice_id = i.id

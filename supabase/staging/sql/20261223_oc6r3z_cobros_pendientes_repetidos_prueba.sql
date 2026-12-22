@@ -41,13 +41,14 @@ select 'buena' as que, n, '2025/1/' || n as num, date '2025-01-02' + n as dia, 1
        case when n = 269 then 0 when n = 1 then 260.06 else 100 end::numeric as pend, true as rep
   from generate_series(1, 269) n
 union all select 'suelta24', n, '2024/1/' || n, date '2024-02-01' + n, 1, case when n = 1 then 1571.51 else 100 end, null, false from generate_series(1, 30) n
-union all select 'normal', 1000 + n, '2025/1/' || (1000 + n), date '2025-02-01' + n % 300, 1, case when n = 1 then 44614.48 else 100 end, case when n = 1 then 44614.48 else 100 end, false from generate_series(1, 415) n
+union all select 'normal', 1000 + n, '2025/1/' || (1000 + n), date '2025-02-01' + n % 300, 1, case when n = 1 then 44764.74 else 100 end, case when n = 1 then 44764.74 else 100 end, false from generate_series(1, 407) n
 union all select 'saldo', 271, '2026/1/271', date '2026-02-20', 2, 1412.11, 412.11, false
 union all select 'saldo', 2515, '2026/1/2515', date '2026-10-02', 3, 1351.61, 351.61, false
 union all select 'saldo', 2516, '2026/1/2516', date '2026-10-02', 4, 611.38, 211.38, false
 union all select 'saldo', 2737, '2026/1/2737', date '2026-10-29', 5, 60, 60, false
 union all select 'nov', 2737 + n, '2026/1/' || (2737 + n), date '2026-11-02' + n, 6, t, t, false from (values (1, 60), (2, 18.15), (3, 60.50), (4, 48.40), (5, 356.95), (6, 60), (7, 60.50)) v(n, t)
-union all select 'dos_en_erp10', 7 + n, '4/' || (7 + n), date '2026-07-10' + n, 1, 30, 0, true from generate_series(1, 4) n cross join generate_series(1, 2) g
+-- Las 4 que salieron dos veces, una con su asiento y la otra con el de su cobro.
+union all select q, 7 + n, '4/' || (7 + n), date '2026-07-10' + n, 1, t, t, true from (values (1, 81.21), (2, 81.22), (3, 81.22), (4, 81.22)) v(n, t) cross join unnest(array['con_cobro', 'cobro']) q
 union all select 'marcada', 100 + n, '2025/3/' || (100 + n), date '2025-05-01' + n, 1, 12.10, 0, true from generate_series(1, 6) n
 union all select 'pagada', 3000 + n, '2025/1/' || (3000 + n), date '2025-06-01' + n, 1, 50, 0, false from generate_series(1, 5) n
 union all select 'abono', 3100, '2025/1/3100', date '2025-06-20', 1, -40, 0, false;
@@ -79,15 +80,16 @@ begin
     (c705, v_acc, v_e, 'pymes', '70500000', '705', 'Prestaciones de servicios', 'own', 'manual'), (c572, v_acc, v_e, 'pymes', '57200002', '572', 'Banco de prueba', 'own', 'manual');
 
   insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, number, entry_date, concept, source_type, document_ref, external_program, external_series, external_number, external_year, import_run_id, status, validated_at, validated_by_name, chain_seq, hash)
-  select f.id, v_acc, v_e, v_fy[extract(year from f.dia)::int - 2023], 8, f.doc, f.dia, f.num || '-Cliente Inventado ' || f.cli, 'migrated', f.doc::text, 'ERP10', '1', f.doc::text, extract(year from f.dia)::text,
+  select f.id, v_acc, v_e, v_fy[extract(year from f.dia)::int - 2023], 8, f.doc, f.dia, f.num || '-Cliente Inventado ' || f.cli, 'migrated', f.doc::text, 'ERP10', case when f.que = 'cobro' then '3' else '1' end, f.doc::text, extract(year from f.dia)::text,
          v_run, 'validado', now(), 'Prueba oc6r3z', f.doc, 'x' || f.doc from _f f;
   insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit, party_id)
-  select v_acc, v_e, f.id, 1, c[f.cli], f.total, 0, p[f.cli] from _f f union all select v_acc, v_e, f.id, 2, c705, 0, f.total, null from _f f;
+  select v_acc, v_e, f.id, 1, c[f.cli], f.total, 0, p[f.cli] from _f f where f.que <> 'cobro' union all select v_acc, v_e, f.id, 2, c705, 0, f.total, null from _f f where f.que <> 'cobro'
+  union all select v_acc, v_e, f.id, 1, c572, f.total, 0, null from _f f where f.que = 'cobro' union all select v_acc, v_e, f.id, 2, c[f.cli], 0, f.total, p[f.cli] from _f f where f.que = 'cobro';
   -- Los cobros hasta el 31/10/2026: todo menos lo que queda en las cuentas 2 a 5. El de la 271 no la nombra entera.
   insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, number, entry_date, concept, source_type, external_program, external_series, external_number, external_year, status, validated_at, validated_by_name, chain_seq, hash)
   values (v_antes, v_acc, v_e, v_fy[3], 8, 9000, '2026-10-31', 'Todo lo cobrado antes del inicio', 'migrated', 'ERP10', '3', '9000', '2026', 'validado', now(), 'Prueba oc6r3z', 9000, 'y');
   insert into public.journal_line (account_id, company_id, entry_id, position, company_account_id, debit, credit)
-  select v_acc, v_e, v_antes, f.cli, c[f.cli], 0, sum(f.total) - case f.cli when 2 then 112.11 when 3 then 351.61 when 4 then 211.38 else 0 end from _f f where f.cli < 5 group by f.cli;
+  select v_acc, v_e, v_antes, f.cli, c[f.cli], 0, sum(case when f.que = 'cobro' then -f.total else f.total end) - case f.cli when 2 then 112.11 when 3 then 351.61 when 4 then 211.38 else 0 end from _f f where f.cli < 5 group by f.cli;
   -- Y los de después, con el número de su factura, como los escribe Sumied. Con uno de otra factura del mismo cliente, que no cuenta.
   insert into public.journal_entry (id, account_id, company_id, fiscal_year_id, series, number, entry_date, concept, source_type, status, validated_at, validated_by_name, chain_seq, hash)
   select md5(f.id::text)::uuid, v_acc, v_e, v_fy[3], 3, 9100 + f.doc, greatest(f.dia, date '2026-11-03'), f.num || '-Cliente Inventado', 'customer_payment', 'validado', now(), 'Prueba oc6r3z', 9100 + f.doc, 'z' || f.doc
@@ -208,8 +210,8 @@ do $$
 declare v_e constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4'; n int;
 begin
   -- Una ficha por asiento, y ninguna suelta.
-  if (select count(*) from public.customer_invoice where company_id = v_e and origin = 'traida') <> (select count(*) from _f)
-     or exists (select 1 from _f f left join public.customer_invoice i on i.entry_id = f.id where i.id is null or i.number_text <> f.num or i.total <> f.total) then
+  if (select count(*) from public.customer_invoice where company_id = v_e and origin = 'traida') <> (select count(*) from _f where que <> 'cobro')
+     or exists (select 1 from _f f left join public.customer_invoice i on i.entry_id = f.id where (i.id is null) <> (f.que = 'cobro') or i.number_text <> f.num or i.total <> f.total) then
     raise exception 'PRUEBA oc6r3z · 3: no hay una factura por asiento.';
   end if;
   -- Lo pendiente: solo la 271.
@@ -219,9 +221,9 @@ begin
   select count(*) into n from public.customer_invoice i join _f f on f.id = i.entry_id join public.party p on p.id = i.party_id
    where f.que = 'suelta24' and p.name = 'Cliente Inventado 1' and i.customer->>'nif' = '09999999X' and i.import_mark is null;
   if n <> 30 then raise exception 'PRUEBA oc6r3z · 3: % de las 30 de 2024.', n; end if;
-  -- Repetidas, solo las que ERP10 tiene dos veces.
-  if (select array_agg(distinct number_text order by number_text) from public.customer_invoice where company_id = v_e and import_repeated) <> array['4/10', '4/11', '4/8', '4/9'] then
-    raise exception 'PRUEBA oc6r3z · 3: las marcadas «repetida» no son las 4 de ERP10.';
+  -- Repetida, ninguna.
+  if exists (select 1 from public.customer_invoice where company_id = v_e and import_repeated) then
+    raise exception 'PRUEBA oc6r3z · 3: queda alguna marcada «repetida en ERP10».';
   end if;
   if not exists (select 1 from pg_trigger where tgrelid = 'public.customer_invoice'::regclass and tgname = 'trg_customer_invoice_inalterable' and tgenabled = 'O') then
     raise exception 'PRUEBA oc6r3z · 3: el candado de «inalterable» se ha quedado apagado.';
@@ -262,7 +264,7 @@ select 'PRUEBA oc6r3z · 5: con un cobro traído después: ' || case when :'paro
 do $$ begin
   if to_regclass('public.conta_respaldo_oc6r3z_cobros') is not null then raise exception 'PRUEBA oc6r3z · 5: la vuelta atrás tiene que quitar la tabla de respaldo.'; end if;
   if pg_temp.huella() <> (select h from _h) then raise exception 'PRUEBA oc6r3z · 5: la vuelta atrás no lo deja como estaba.'; end if;
-  raise notice 'PRUEBA oc6r3z · 5: vuelta atrás: las 305 y las 694, como estaban, y sin la tabla de respaldo.';
+  raise notice 'PRUEBA oc6r3z · 5: vuelta atrás: las 309 y las 690, como estaban, y sin la tabla de respaldo.';
 end $$;
 
 rollback;

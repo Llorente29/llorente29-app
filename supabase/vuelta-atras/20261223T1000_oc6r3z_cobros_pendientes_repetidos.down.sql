@@ -1,7 +1,7 @@
 -- supabase/vuelta-atras/20261223T1000_oc6r3z_cobros_pendientes_repetidos.down.sql
 --
 -- Vuelta atrás de la 20261223T1000 (QBO · lo que Cobros enseñaba pendiente y no se debe): cada factura, como estaba, desde su respaldo
--- (conta_respaldo_oc6r3z_cobros), y las 275 copias, otra vez en su sitio con su mismo id. Después, fuera la tabla de respaldo.
+-- (conta_respaldo_oc6r3z_cobros), y las 279 copias, otra vez en su sitio con su mismo id. Después, fuera la tabla de respaldo.
 -- PARA, sin tocar nada, si una de las que cambió tiene después un cobro apuntado (lo pendiente de antes ya no valdría), si lo pendiente ya
 -- no es el que dejó la tanda (un cobro traído de ERP10 lo baja solo), si falta alguna o si a una de las 30 de 2024 se le ha cambiado el asiento.
 -- Lo que otro proceso les haya puesto después (el PDF, por ejemplo) se respeta.
