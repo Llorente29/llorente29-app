@@ -69,7 +69,7 @@ export const GRAVEDAD: Record<number, { titulo: string; apoyo: string }> = {
 const CAMPOS: Record<string, string> = {
   solo_sumied: 'Está en Sumied y no en ERP10', solo_erp10: 'Está en ERP10 y no en Sumied', sin_numero: 'Sin número de ERP10',
   sin_clave_erp10: 'Sin clave de ERP10', base_total: 'Base total', cuota_total: 'Cuota total', tipo_factura: 'Tipo de factura', clave340: 'Clave 340',
-  fecha: 'Fecha', nif: 'NIF', factura: 'N.º de factura', grupo: 'Grupo', grupos: 'Grupos',
+  fecha: 'Fecha', nif: 'NIF', factura: 'N.º de factura', grupo: 'Grupo', grupos: 'Grupos', suplido: 'Suplido', importe_grupos: 'Importe de los grupos',
   'retencion.base': 'Retención: base', 'retencion.cuota': 'Retención: cuota', 'retencion.pct': 'Retención: %',
 }
 export function nombreDeCampo(c: string): string {
@@ -84,7 +84,7 @@ export function nombreDeCampo(c: string): string {
 export function esImporte(campo: string, nivel: number): boolean {
   if (/(^|\.)pct$/.test(campo)) return false
   if (nivel === 2) return true
-  return /(^|\.)(base|cuota|recargo|total|importe)$|_total$/.test(campo) || campo === 'total'
+  return /(^|\.)(base|cuota|recargo|total|importe|suplido|importe_grupos)$|_total$/.test(campo) || campo === 'total'
 }
 
 const EUROS = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
