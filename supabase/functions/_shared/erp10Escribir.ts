@@ -279,6 +279,9 @@ export type Envio = {
 type DelEnvio = { propia: boolean; entryId: string; antes: () => Promise<void> }
 const delEnvio = (v: Envio, p: PuertoEscribir): DelEnvio => ({ propia: !!v.alta_pedida_en, entryId: v.entry_id, antes: () => p.poner(v.id, { alta_pedida_en: new Date().toISOString() }) })
 
+/** Un número de ERP10, con su ejercicio: la numeración empieza de nuevo cada año, y el 3/20 de 2027 no es el 3/20 de 2026. */
+export const numeroErp10 = (ejercicio: unknown, serie: unknown, documento: unknown) => `${ejercicio ?? ''}|${serie ?? ''}/${documento ?? ''}`
+
 export interface PuertoEscribir {
   /** conta_erp10_envio_tomar: coge el asiento (una sola sentencia). */
   tomar(entryId: string, clase: 'recibida' | 'emitida' | 'asiento'): Promise<{ tomado: boolean; envio: Envio }>
@@ -309,7 +312,7 @@ export interface PuertoEscribir {
      */
     apuntesDelDia?(aaaa_mm_dd: string): Promise<{ Ejercicio?: string; Serie?: string; Documento?: number; TipoAsiento?: number; Fecha?: number; Detalles?: { Cuenta?: string; Debe?: number; Haber?: number }[] }[]>
   }
-  /** X10d · Los números de ERP10 que ya son de otro asiento de Sumied (para no enlazar un asiento a su gemelo). */
+  /** X10d · Los números de ERP10 que ya son de otro asiento de Sumied (para no enlazar un asiento a su gemelo), como los da numeroErp10. */
   usados?(entryId: string): Promise<Set<string>>
   hoy: string
   /** X38 · La empresa de ERP10 a la que se escribe (su código): para decirlo en palabras. */
@@ -547,7 +550,7 @@ async function facturaEnErp10(fd: Record<string, unknown>, x: { clase: 'recibida
   }
   if (gemelas.length) {
     const usados = p.usados ? await p.usados(e.entryId) : new Set<string>()
-    const g = gemelas.find((f) => !usados.has(`${f.Serie ?? ''}/${f.Documento ?? ''}`))
+    const g = gemelas.find((f) => !usados.has(numeroErp10(f.Ejercicio ?? fd.Ejercicio, f.Serie, f.Documento)))
     if (g) throw new Error(`En ERP10 hay un abono de este proveedor del mismo día y el mismo importe con otro número («${String(g.NumeroFactura ?? '').trim()}», serie ${g.Serie}, asiento ${g.Documento}). Si es el mismo, márcalo como metido a mano; si es otro, mételo tú en ERP10. Así no se repite.`)
   }
   await e.antes()
@@ -648,8 +651,8 @@ async function apunteEnErp10(ap: Record<string, unknown>, entryId: string, p: Pu
       if (Number(d.TipoAsiento ?? 0) !== 0 || Number(d.Fecha) !== Number(ap.Fecha) || !principal) continue
       const encaja = (d.Detalles ?? []).some((l) => String(l.Cuenta ?? '').trim() === principal.cuenta && cent(l.Debe) === principal.debe && cent(l.Haber) === principal.haber)
       if (!encaja) continue
-      const k = `${d.Serie ?? ''}/${d.Documento ?? ''}`
-      if (!usados.has(k)) vistos.set(`${d.Ejercicio ?? ''}|${k}`, d)
+      const k = numeroErp10(d.Ejercicio ?? ap.Ejercicio, d.Serie, d.Documento)
+      if (!usados.has(k)) vistos.set(k, d)
     }
     const ya = [...vistos.values()]
     // El que escribió este mismo envío antes de cortarse: es el suyo, se enlaza.
