@@ -46,6 +46,7 @@ import { ConexionErp10Tarjeta } from '@/modules/conta/libros/ConexionErp10'
 import { YaEstaEnErp10 } from '@/modules/conta/libros/YaEstaEnErp10'
 import { AsientosGocardless } from '@/modules/conta/libros/AsientosGocardless'
 import { CobrosDelMes } from '@/modules/conta/libros/CobrosDelMes'
+import { salenCobrosDelMes } from '@/modules/conta/erp10/cobrosAlDia'
 import { aDelMesX36, emitidasQueParanElMes, lineaDelMes } from '@/modules/conta/erp10/x36'
 import { aFacturasFuera, notaFacturasFuera } from '@/modules/conta/erp10/qbo'
 import {
@@ -56,6 +57,7 @@ import { cuentaUrls, XML_EXPEDIDAS_CON_URL } from '@/modules/conta/erp10/urlDocu
 import { leerModoSalida } from '@/modules/conta/services/libroIngresosService'
 import { diaDeInicio } from '@/modules/conta/services/traerService'
 import { TraidaSolaErp10 } from '@/modules/conta/libros/TraidaSolaErp10'
+import { CambiosErp10 } from '@/modules/conta/libros/CambiosErp10'
 import { TraerLoNuevo } from '@/modules/conta/libros/TraerLoNuevo'
 import { SalidaLibroIngresos } from '@/modules/conta/libros/SalidaLibroIngresos'
 
@@ -164,7 +166,7 @@ export function SalidaErp10() {
   const [vueltaX36, setVueltaX36] = useState(0)
   const x36 = useLeer(encendida && planGeneral && mes ? () => leerDelMesX36(L.companyId, mes) : null, `${L.companyId}:x36:${mes}:${vuelta}:${vueltaX36}:${L.vuelta}`)
   const delMes = x36.datos ? aDelMesX36(x36.datos) : null
-  const lineaX36 = delMes && mes ? lineaDelMes(delMes, mesEnPalabras(mes), salida.datos?.facturasAlEmitir) : null
+  const lineaX36 = delMes && mes ? lineaDelMes(delMes, mesEnPalabras(mes), salida.datos?.facturasAlEmitir, salenCobrosDelMes(salida.datos?.cobrosAlDiaDesde, mes)) : null
   const [confirmar, setConfirmar] = useState(false)
   // X31 · 2 · Al ir a mandar: si en la serie de ERP10 hay asientos del mes metidos a mano, se avisa antes.
   const intercalados = useLeer(confirmar && mes ? () => leerIntercalados(L.companyId, mes) : null, `${L.companyId}:inter:${mes}:${confirmar}`)
@@ -720,6 +722,7 @@ export function SalidaErp10() {
       )}
 
       {s && paso === 3 && <TraidaSolaErp10 key={`sola:${L.companyId}:${subido?.fecha ?? ''}:${dicho ?? ''}`} companyId={L.companyId} />}
+      {s && paso === 3 && <CambiosErp10 key={`cambios:${L.companyId}`} companyId={L.companyId} quien={L.quien} />}
       {s && paso === 3 && (
         <ComprobarErp10 loNuevo={loNuevoDesde && subido && comparacion && comparacion.noIgual.length > 0 && !faltaErp10 && conexion.datos
           ? <TraerLoNuevo key={`${L.companyId}:${subido.fecha}`} companyId={L.companyId} quien={L.quien} desde={loNuevoDesde} hasta={subido.fecha} alTraer={recomparar} ocupado={!!haciendo} />

@@ -1,0 +1,29 @@
+{
+ "_que": "ESP7 (2350) · añade columnas, funciones y dos crons, y cambia con su respaldo cinco funciones de los cobros a ERP10. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T18:25Z",
+ "tanda": {
+  "supabase/migrations/20261222T2350_oh4kyy_cobros_a_erp10_al_dia.sql": "f3915038e0f96bab5014ddc40ff27363"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_erp10_cobro_asiento",
+   "public.conta_erp10_salida_empresa",
+   "public.conta_gc_asiento"
+  ],
+  "funciones": [
+   "public._conta_erp10_factura_frenada(uuid,uuid)",
+   "public._conta_x36_cuenta_cliente(uuid,uuid)",
+   "public.conta_erp10_facturas_al_emitir_poner(uuid,boolean,text)",
+   "public.conta_gc_asientos_preparar(uuid,date,text)",
+   "public.conta_x36_cobros_preparar(uuid,date,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -391,11 +391,14 @@ export async function fichero390(base: ClienteBase, programa: Dependencias['prog
     const x = await rpc<{
       ejercicio: number; nif: string; nombre: string; nombre_pila: string | null; redeme: boolean; criterio_caja: boolean
       actividades: { descripcion: string; codigo: string; epigrafe: string }[]; casillas: Record<string, number>
+      prorrata?: { tipo: 'G' | 'E'; definitiva: number; con_derecho: number; sin_derecho: number; cnae: string | null } | null
     }>(base, 'conta_impuesto_390_fichero', { p_return: a.declaracion, p_user: a.usuario })
     // «D · Declaración anual 347»: sí cuando el 347 de ese año tiene declarados (los mismos que saldrían en su fichero).
     const t347 = await rpc<{ terceros: unknown[] }>(base, 'conta_347_desde_los_libros', { p_company: a.empresa, p_anio: x.ejercicio })
     const d: Datos390 = {
       ejercicio: x.ejercicio, nif: x.nif, nombre: x.nombre, nombrePila: x.nombre_pila, redeme: x.redeme, criterioCaja: x.criterio_caja, concurso: false,
+      ...(x.prorrata ? { prorrata: { tipo: x.prorrata.tipo, definitiva: Number(x.prorrata.definitiva), conDerecho: Number(x.prorrata.con_derecho), cnae: x.prorrata.cnae ?? '',
+        operaciones: Math.round((Number(x.prorrata.con_derecho) + Number(x.prorrata.sin_derecho)) * 100) / 100 } } : {}),
       actividades: x.actividades, presenta347: (t347?.terceros?.length ?? 0) > 0,
       casillas: Object.fromEntries(Object.entries(x.casillas).map(([k, v]) => [k, Number(v)])), programa,
     }
