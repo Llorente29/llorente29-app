@@ -96,7 +96,7 @@ declare
 begin
   insert into public.company (id, account_id, legal_name, tax_id, entity_kind) values (emp, a, 'EMPRESA DE PRUEBA M303S', '00000000T', 'self_employed');
   insert into public.company_tax_profile (company_id, account_id, tax_regime, vat_scheme_code) values (emp, a, 'objetiva', null)
-  on conflict (company_id) do update set tax_regime = 'objetiva', vat_scheme_code = null, vat_prorata = null, vat_prorata_pct = null;
+  on conflict (company_id) do update set tax_regime = 'objetiva', vat_scheme_code = null, vat_prorata = false, vat_prorata_pct = null;
   insert into public.company_activity (id, account_id, company_id, kind, description, is_main, erp10_number, started_on, income_group, expense_group, iae_code, erp10_epigrafe)
   values (a1, a, emp, 'business', 'TRANSPORTE DE PRUEBA', true, 9, '2024-01-01', '01', '01', '1_722', '722A');
   perform set_config('request.jwt.claims', '{"sub":"c0e20000-0000-4000-8000-0000000000e1","role":"authenticated"}', true);
@@ -263,7 +263,7 @@ begin
   update public.company_tax_profile set vat_prorata = true, vat_prorata_pct = 50 where company_id = emp;
   y := public.conta_impuesto_303_calcular(emp, 2026, '1T');
   if pg_temp.dice('1T', 'book_vs_303') !~ '^error: .*simplificado y aplica prorrata' then raise exception 'PRUEBA M303S · f: con prorrata: %', y; end if;
-  update public.company_tax_profile set vat_prorata = null, vat_prorata_pct = null, tax_regime = 'directa_simplificada' where company_id = emp;
+  update public.company_tax_profile set vat_prorata = false, vat_prorata_pct = null, tax_regime = 'directa_simplificada' where company_id = emp;
   y := public.conta_impuesto_303_calcular(emp, 2026, '1T');
   if pg_temp.dice('1T', 'book_vs_303') !~ '^error: .*va con la estimación objetiva' then raise exception 'PRUEBA M303S · f: simplificado sin módulos: %', y; end if;
   -- Fuera del simplificado, sus casillas no se escriben.
