@@ -34,7 +34,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { loQueSaleDesdeLaBase, pedidasDelCuerpo } from "../_shared/erp10DesdeLaBase.ts";
-import { leerLaBase, puertosDelServidor, subclaseProbada } from "../_shared/erp10Puerto.ts";
+import { leerLaBase, puertosDelServidor, rectificativaSinMirar, soltarTurno, subclaseProbada, tomarTurno } from "../_shared/erp10Puerto.ts";
 import { apartarSubclase, sacarYApuntar } from "../_shared/erp10Sacar.ts";
 import { subclaseDe, type Subclase } from "../_shared/erp10Escribir.ts";
 
@@ -43,6 +43,9 @@ const ANON = Deno.env.get("SUPABASE_ANON_KEY")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const TOPE_MS = 40_000;
 const POR_LLAMADA = 3;
+/** ESP5 · Lo que espera el botón a que la salida sola suelte el turno antes de decirlo. */
+const ESPERA_TURNO_MS = 20_000;
+const OCUPADA = "La salida sola está metiendo facturas de esta sociedad en ERP10 ahora mismo, y dos a la vez se quitan el número. Espera un par de minutos y vuelve a pulsar.";
 const EN_LA_DEMO = "En la demo no se escribe en ERP10.";
 type Clase = "recibida" | "emitida" | "asiento" | "dia";
 const PRIMERA: Record<Clase, string> = {
@@ -127,19 +130,33 @@ Deno.serve(async (req) => {
     base = { ...base, salen: a.salen, noSalen: [...base.noSalen, ...a.apartadas] };
   }
 
+  // ESP5 · El turno de la empresa: el botón y la cola no escriben a la vez. Se espera un poco a que lo suelte la cola.
+  let turno: string | null = null;
   try {
+    while (!(turno = await tomarTurno(srv, companyId, "boton")) && Date.now() - t0 < ESPERA_TURNO_MS) await new Promise((r) => setTimeout(r, 2000));
+  } catch (e) { return json({ error: e instanceof Error ? e.message : String(e) }, 500); }
+  if (!turno) return json({ error: OCUPADA, ocupada: true }, 409);
+  const t1 = Date.now();
+
+  try {
+    // Una rectificativa que ERP10 no guardó como se mandó: hasta que se mire, no sale otra. Con el turno cogido: la cola no puede meter una mientras.
+    const rectificativas = base.salen.filter((x) => x.clase === "emitida" && x.api.rectifica);
+    const sinMirar = rectificativas.length ? await rectificativaSinMirar(srv, { accountId: co.account_id, companyId }) : null;
+    if (sinMirar) base = { ...base, salen: base.salen.filter((x) => !rectificativas.includes(x)), noSalen: [...base.noSalen, ...rectificativas.map((x) => ({ entryId: x.entryId, porque: `No ha salido: ${sinMirar}` }))] };
     // X10f · La misma pieza que la cola (_shared/erp10Sacar.ts y erp10Puerto.ts): aquí, «a mano» y apuntado con la sesión de quien pulsa.
     const puertos = await puertosDelServidor(srv, { accountId: co.account_id, companyId, quien, como: "a_mano", apuntaCon: sb });
     if (!puertos) return json({ error: "Faltan las claves de ERP10 de la cuenta: escríbelas en «Conexión con ERP10»." }, 404);
     // A20y · Además del tiempo, como mucho POR_LLAMADA facturas por llamada: cada PDF se lee y se comprime aquí, y con 7
     // de 3,9 MB la función pasó de su límite de memoria y CPU (546 WORKER_LIMIT, QBO 04/12) y cortó una a medias.
     let vistas = 0;
-    const { resultados, quedan, sinApuntar: apuntado } = await sacarYApuntar(base, puertos(mes), () => vistas++ >= POR_LLAMADA || Date.now() - t0 > TOPE_MS);
+    const { resultados, quedan, sinApuntar: apuntado } = await sacarYApuntar(base, puertos(mes), () => vistas++ >= POR_LLAMADA || Date.now() - t1 > TOPE_MS);
     console.log(JSON.stringify({ pedidas: pedidas.length, en_erp10: resultados.filter((r) => r.estado === "en_erp10").length, no_pudo: resultados.filter((r) => r.estado === "no_pudo").length, quedan: quedan.length }));
     return json({ ok: true, resultados, quedan, sinApuntar: apuntado, empresa: String(z.codigo_erp10).trim() });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
     console.log(JSON.stringify({ fallo: e instanceof FrenoErp10 ? "freno" : "erp10" }));
     return json({ error: msg }, e instanceof FrenoErp10 ? 409 : 502);
+  } finally {
+    await soltarTurno(srv, companyId, turno);
   }
 });
