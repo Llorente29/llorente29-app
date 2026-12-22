@@ -112,7 +112,7 @@ begin
 
   -- EL RESPALDO, y lo demás para ver al final que no se ha movido. ---------------------------------------------------------
   insert into public.conta_respaldo_6ukqc8_pagos (id, queda, antes) select i.id, q.queda, to_jsonb(i) from public.supplier_invoice i join _pg_queda q on q.id = i.id;
-  select md5(coalesce(string_agg(md5(to_jsonb(i)::text), '' order by i.id), '')) into v_otras from public.supplier_invoice i where i.account_id = v_acc and i.id not in (select id from _pg_ficha);
+  select md5(coalesce(string_agg(md5(to_jsonb(i)::text), '' order by i.id), '')) into v_otras from public.supplier_invoice i where i.company_id = v_e and i.id not in (select id from _pg_ficha);
   select md5(coalesce(string_agg(j.id::text || coalesce(j.hash, ''), '' order by j.id), '')) || (select count(*) || '·' || coalesce(sum(v.tax_amount), 0) from public.vat_book_entry v where v.company_id = v_e)
     into v_asientos from public.journal_entry j where j.company_id = v_e;
 
@@ -131,7 +131,7 @@ begin
               where to_jsonb(i) - array['import_pending', 'status', 'updated_at'] <> b.antes - array['import_pending', 'status', 'updated_at']) then
     raise exception 'QBO pagos · 1100 · comprobación: ha cambiado en una factura algo que no tocaba. No se cambia nada.';
   end if;
-  if (select md5(coalesce(string_agg(md5(to_jsonb(i)::text), '' order by i.id), '')) from public.supplier_invoice i where i.account_id = v_acc and i.id not in (select id from _pg_ficha)) <> v_otras
+  if (select md5(coalesce(string_agg(md5(to_jsonb(i)::text), '' order by i.id), '')) from public.supplier_invoice i where i.company_id = v_e and i.id not in (select id from _pg_ficha)) <> v_otras
      or (select md5(coalesce(string_agg(j.id::text || coalesce(j.hash, ''), '' order by j.id), '')) || (select count(*) || '·' || coalesce(sum(v.tax_amount), 0) from public.vat_book_entry v where v.company_id = v_e)
            from public.journal_entry j where j.company_id = v_e) <> v_asientos then
     raise exception 'QBO pagos · 1100 · comprobación: se ha movido algo que no es de estas facturas. No se cambia nada.';
