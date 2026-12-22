@@ -1,3 +1,4 @@
-# Fuera la prueba de día; las dos funciones, del respaldo.
+# Vuelve el cron de la prueba; y la 1400 fuera, con las dos funciones del respaldo.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ca48ee.sql
+supabase/vuelta-atras/20261222T1600_ca48ee_prueba_de_dia_acabada.down.sql
 supabase/vuelta-atras/20261222T1400_ca48ee_alta_bloque_prueba_de_dia.down.sql
