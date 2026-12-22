@@ -43,7 +43,8 @@ create table if not exists public.conta_recobro_plan (
   creado_at      timestamptz not null default now(),
   cerrado_at     timestamptz,
   cerrado_por    text,
-  cerrado_motivo text
+  cerrado_motivo text,
+  cerrado_ajeno  boolean not null default false  -- quien cerró dijo que el dinero visto no era de este plan
 );
 create index if not exists conta_recobro_plan_cliente_idx on public.conta_recobro_plan (company_id, party_id, creado_at desc);
 comment on table public.conta_recobro_plan is 'RS4 · Pago a plazos de lo que debe un cliente. No cobra nada: pausa el recobro mientras se cumple.';
@@ -119,7 +120,8 @@ begin
     else 'al_dia' end;
   return jsonb_build_object('id', p.id, 'recibo_id', p.recibo_id, 'party_id', p.party_id, 'estado', v_estado, 'total_cent', p.total_cent,
     'cubierto_cent', least(v_cubierto, p.total_cent)::int, 'plazos', v_lista, 'pagos', v_pagos, 'entradas', v_entradas,
-    'nota', p.nota, 'creado_por', p.creado_por, 'creado_el', v_desde, 'cerrado_motivo', p.cerrado_motivo);
+    'nota', p.nota, 'creado_por', p.creado_por, 'creado_el', v_desde, 'cerrado_motivo', p.cerrado_motivo,
+    'cerrado_el', (p.cerrado_at at time zone 'Europe/Madrid')::date, 'ajeno', p.cerrado_ajeno);
 end $$;
 revoke all on function public._conta_recobro_plan_como_va(uuid) from public, anon, authenticated;
 grant execute on function public._conta_recobro_plan_como_va(uuid) to service_role;
@@ -144,6 +146,11 @@ begin
     end if;
     if v_estado = 'fallado' and jsonb_array_length(s->'entradas') > 0 then
       return 'Incumplió el plan, pero ha entrado dinero suyo: apúntalo en el plan o regístralo antes de reclamar.';
+    end if;
+    -- Cerrado sin ver dinero que luego resulta ser de antes del cierre (el banco se leyó después).
+    if v_estado = 'cerrado' and not (s->>'ajeno')::boolean
+       and exists (select 1 from jsonb_array_elements(s->'entradas') e where (e->>'fecha')::date <= (s->>'cerrado_el')::date) then
+      return 'Se cerró un plan y había entrado dinero suyo: apúntalo, o confirma al cerrar que no es del plan.';
     end if;
   end loop;
   return null;
@@ -182,6 +189,18 @@ revoke all on function public._conta_recobro_enlace_plazos() from public, anon, 
 drop trigger if exists conta_enlace_pago_plazos on public.conta_enlace_pago;
 create trigger conta_enlace_pago_plazos before insert on public.conta_enlace_pago
   for each row execute function public._conta_recobro_enlace_plazos();
+
+-- Un enlace ya abierto pide el importe entero: con un plan o un pago a cuenta, se anula.
+create or replace function public._conta_recobro_plan_anular_enlaces(p_company uuid, p_party uuid)
+returns integer language plpgsql security definer set search_path = public as $$
+declare n integer;
+begin
+  update public.conta_enlace_pago e set status = 'anulado' from public.conta_recibo_control o
+   where o.id = e.recibo_id and o.company_id = p_company and o.party_id = p_party and e.status = 'abierto';
+  get diagnostics n = row_count;
+  return n;
+end $$;
+revoke all on function public._conta_recobro_plan_anular_enlaces(uuid, uuid) from public, anon, authenticated;
 
 -- 6 · Dar un plan (administrador o encargado) -----------------------------------------------------------------------------------
 create or replace function public.conta_recobro_plan_crear(p_recibo uuid, p_plazos jsonb, p_nota text default null)
@@ -252,17 +271,14 @@ begin
     raise exception 'Los plazos suman % € y debe % €: tienen que cuadrar al céntimo.',
       replace(to_char(v_suma / 100.0, 'FM999999990.00'), '.', ','), replace(to_char(v_total / 100.0, 'FM999999990.00'), '.', ',') using errcode = '22023';
   end if;
-  -- Las cuotas de este recibo que siguen debiéndose: cuando se registren cobradas, el plan queda saldado.
-  select coalesce(array_agg(distinct l->>'id'), '{}') into v_ids
-    from jsonb_array_elements(r.lineas) l join public._conta_recobro_deuda_viva(r.company_id, r.party_id) d on d.gc_id = l->>'id';
-  if cardinality(v_ids) = 0 then raise exception 'Este recibo no tiene cuotas de GoCardless devueltas: no se puede dar plan.' using errcode = '23514'; end if;
+  -- Todas las cuotas que debe (el total incluye las de otros meses): cuando se registren todas cobradas, el plan queda saldado.
+  select coalesce(array_agg(d.gc_id), '{}') into v_ids from public._conta_recobro_deuda_viva(r.company_id, r.party_id) d;
+  if cardinality(v_ids) = 0 then raise exception 'No tiene cuotas de GoCardless devueltas: no se puede dar plan.' using errcode = '23514'; end if;
   insert into public.conta_recobro_plan (account_id, company_id, party_id, recibo_id, total_cent, plazos, gc_ids, nota, creado_por_id, creado_por)
   values (r.account_id, r.company_id, r.party_id, r.id, v_total, v_limpios, v_ids, nullif(left(btrim(coalesce(p_nota, '')), 500), ''), auth.uid(), public.conta_nombre_actor())
   returning id into v_id;
   -- Los enlaces abiertos pedían el importe entero.
-  update public.conta_enlace_pago e set status = 'anulado' from public.conta_recibo_control o
-   where o.id = e.recibo_id and o.company_id = r.company_id and o.party_id = r.party_id and e.status = 'abierto';
-  get diagnostics v_enlaces = row_count;
+  v_enlaces := public._conta_recobro_plan_anular_enlaces(r.company_id, r.party_id);
   return jsonb_build_object('plan', v_id, 'frase', format('Plan de %s pagos guardado: los avisos y la suspensión esperan mientras lo cumpla. No se ha mandado ni cobrado nada.', v_n)
     || case when v_enlaces > 0 then ' Los enlaces de pago por el total quedan anulados.' else '' end);
 end $$;
@@ -280,7 +296,7 @@ begin
     raise exception 'Solo un administrador o un encargado apunta pagos de un plan.' using errcode = '42501';
   end if;
   s := public._conta_recobro_plan_como_va(p.id);
-  if s->>'estado' not in ('al_dia', 'fallado') then raise exception 'Ese plan ya está terminado.' using errcode = '23514'; end if;
+  if s->>'estado' not in ('al_dia', 'fallado', 'cerrado') then raise exception 'Ese plan ya está terminado.' using errcode = '23514'; end if;
   if p_cent is null or p_cent <= 0 or p_cent > p.total_cent - (s->>'cubierto_cent')::int then
     raise exception 'El importe no puede pasar de lo que falta del plan (% €).', replace(to_char((p.total_cent - (s->>'cubierto_cent')::int) / 100.0, 'FM999999990.00'), '.', ',') using errcode = '22023';
   end if;
@@ -289,6 +305,7 @@ begin
   end if;
   insert into public.conta_recobro_plan_pago (account_id, plan_id, cent, fecha, quien_id, quien)
   values (p.account_id, p.id, p_cent, p_fecha, auth.uid(), public.conta_nombre_actor());
+  perform public._conta_recobro_plan_anular_enlaces(p.company_id, p.party_id);
   s := public._conta_recobro_plan_como_va(p.id);
   return jsonb_build_object('estado', s->>'estado', 'frase', format('Apuntado en el plan: lleva %s € de %s €. El cobro se registra donde siempre.',
     replace(to_char((s->>'cubierto_cent')::int / 100.0, 'FM999999990.00'), '.', ','), replace(to_char(p.total_cent / 100.0, 'FM999999990.00'), '.', ',')));
@@ -312,22 +329,30 @@ end $$;
 revoke all on function public.conta_recobro_plan_pago_quitar(uuid) from public, anon;
 grant execute on function public.conta_recobro_plan_pago_quitar(uuid) to authenticated;
 
-create or replace function public.conta_recobro_plan_cerrar(p_plan uuid, p_motivo text)
+create or replace function public.conta_recobro_plan_cerrar(p_plan uuid, p_motivo text, p_no_es_del_plan boolean default false)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare p public.conta_recobro_plan; v_motivo text := btrim(coalesce(p_motivo, ''));
+declare p public.conta_recobro_plan; v_motivo text := btrim(coalesce(p_motivo, '')); s jsonb; v_ajeno boolean := coalesce(p_no_es_del_plan, false);
 begin
   select * into p from public.conta_recobro_plan where id = p_plan for update;
   if p.id is null or not public.belongs_to_account(p.account_id) then raise exception 'Ese plan no está.' using errcode = 'P0002'; end if;
   if not public.current_user_is_admin_or_manager_of(p.account_id) then
     raise exception 'Solo un administrador o un encargado cierra un plan.' using errcode = '42501';
   end if;
-  if p.cerrado_at is not null then raise exception 'Ese plan ya está cerrado.' using errcode = '23514'; end if;
+  if p.cerrado_at is not null and not v_ajeno then raise exception 'Ese plan ya está cerrado.' using errcode = '23514'; end if;
   if length(v_motivo) < 5 then raise exception 'Escribe por qué se cierra el plan.' using errcode = '22023'; end if;
-  update public.conta_recobro_plan set cerrado_at = now(), cerrado_por = public.conta_nombre_actor(), cerrado_motivo = left(v_motivo, 500) where id = p.id;
+  s := public._conta_recobro_plan_como_va(p.id);
+  if (s->>'cubierto_cent')::int = 0 and jsonb_array_length(s->'entradas') > 0 and not v_ajeno then
+    raise exception 'Ha entrado dinero suyo desde el plan: apúntalo antes de cerrar, o marca que no es de este plan.' using errcode = '23514';
+  end if;
+  update public.conta_recobro_plan set cerrado_at = coalesce(cerrado_at, now()), cerrado_por = public.conta_nombre_actor(),
+    cerrado_motivo = left(v_motivo, 500), cerrado_ajeno = v_ajeno where id = p.id;
+  if public._conta_recobro_plan_freno(p.company_id, p.party_id) is not null then
+    perform public._conta_recobro_plan_anular_enlaces(p.company_id, p.party_id);
+  end if;
   return jsonb_build_object('frase', coalesce('Plan cerrado. ' || public._conta_recobro_plan_freno(p.company_id, p.party_id), 'Plan cerrado: el recobro sigue donde estaba.'));
 end $$;
-revoke all on function public.conta_recobro_plan_cerrar(uuid, text) from public, anon;
-grant execute on function public.conta_recobro_plan_cerrar(uuid, text) to authenticated;
+revoke all on function public.conta_recobro_plan_cerrar(uuid, text, boolean) from public, anon;
+grant execute on function public.conta_recobro_plan_cerrar(uuid, text, boolean) to authenticated;
 
 -- 8 · Lo que lee la pantalla: el último plan de cada cliente, y el ajuste --------------------------------------------------------
 create or replace function public.conta_recobro_planes(p_company uuid)

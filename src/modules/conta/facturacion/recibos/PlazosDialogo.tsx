@@ -16,7 +16,7 @@ export default function PlazosDialogo({ reciboId, nombre, hoy, ajuste, plan, cer
 }) {
   // También el cerrado que aún frena (pago a cuenta sin registrar): desde aquí se ve y se corrige.
   const abierto = plan && plan.estado !== 'saldado' && (plan.estado !== 'cerrado' || plan.freno) ? plan : null
-  const vivo = abierto?.estado === 'al_dia' || abierto?.estado === 'fallado'
+  const vivo = abierto?.estado === 'al_dia' || abierto?.estado === 'fallado' || abierto?.estado === 'cerrado'
   const [total, setTotal] = useState<number | null>(null)
   const [n, setN] = useState(2)
   // Null: el reparto propuesto; con algo escrito, lo escrito (cambiar el número de pagos vuelve al propuesto).
@@ -24,6 +24,7 @@ export default function PlazosDialogo({ reciboId, nombre, hoy, ajuste, plan, cer
   const [nota, setNota] = useState('')
   const [pago, setPago] = useState({ texto: '', fecha: hoy })
   const [motivo, setMotivo] = useState('')
+  const [ajeno, setAjeno] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
 
@@ -83,7 +84,10 @@ export default function PlazosDialogo({ reciboId, nombre, hoy, ajuste, plan, cer
               <button type="button" className="btn" disabled={ocupado || !pagoCent || !pago.fecha} onClick={() => void hacer(() => apuntarPagoPlan(abierto.id, pagoCent!, pago.fecha))}>Apuntar en el plan</button>
               <h3>Cerrar el plan</h3>
               <label className="campo ancho"><span>Motivo (el recobro sigue donde estaba)</span><input type="text" value={motivo} maxLength={500} disabled={ocupado} onChange={(e) => setMotivo(e.target.value)} /></label>
-              <button type="button" className="btn" disabled={ocupado || motivo.trim().length < 5} onClick={() => void hacer(() => cerrarPlan(abierto.id, motivo.trim()))}>Cerrar el plan</button>
+              {!!abierto.entradas.length && !abierto.cubierto_cent && (
+                <label className="nota2"><input type="checkbox" checked={ajeno} disabled={ocupado} onChange={(e) => setAjeno(e.target.checked)} /> El dinero visto no es de este plan</label>
+              )}
+              <button type="button" className="btn" disabled={ocupado || motivo.trim().length < 5} onClick={() => void hacer(() => cerrarPlan(abierto.id, motivo.trim(), ajeno))}>Cerrar el plan</button>
               </>)}
             </>
           ) : (

@@ -108,6 +108,12 @@ begin
   values (v_e, now() - interval '1 day', 45, v_acc, 'RS4-INV', 'enlace_pago', v_p, 'casado', 'inventado');
   m := public._conta_recobro_plan_freno(v_e, v_p);
   if m is null or m not like 'Incumplió%' then raise exception 'RS4 · 4b: dinero sin atribuir: %', m; end if;
+  begin perform public.conta_recobro_plan_cerrar(v_plan, 'Motivo inventado de cierre'); raise exception 'RS4 · 4b: cerró con dinero sin apuntar.';
+  exception when sqlstate '23514' then null; end;
+  -- Cerrado sin ver el dinero (llegó después a la pantalla): sigue frenado.
+  update public.conta_recobro_plan set cerrado_at = now() where id = v_plan;
+  if public._conta_recobro_plan_freno(v_e, v_p) not like 'Se cerró%' then raise exception 'RS4 · 4b: cerrado con dinero y libre.'; end if;
+  update public.conta_recobro_plan set cerrado_at = null where id = v_plan;
 
   -- 4c · Apuntado parte: al fallar y al cerrar sigue frenado; quitado el pago y cerrado, libre.
   begin perform public.conta_recobro_plan_pago_apuntar(v_plan, v_total + 1, v_hoy); raise exception 'RS4 · 4c: apuntó de más.';
@@ -121,7 +127,10 @@ begin
   begin perform public.conta_recobro_plan_crear(v_c, v_bien); raise exception 'RS4 · 4c: otro plan por el total con pago a cuenta.';
   exception when sqlstate '23505' then null; end;
   perform public.conta_recobro_plan_pago_quitar((select id from public.conta_recobro_plan_pago where plan_id = v_plan));
-  if public._conta_recobro_plan_freno(v_e, v_p) is not null then raise exception 'RS4 · 4c: sin pagos y cerrado, sigue el freno.'; end if;
+  -- Sin pagos pero con dinero visto: frenado hasta que alguien confirme que no es del plan.
+  if public._conta_recobro_plan_freno(v_e, v_p) not like 'Se cerró%' then raise exception 'RS4 · 4c: %', public._conta_recobro_plan_freno(v_e, v_p); end if;
+  perform public.conta_recobro_plan_cerrar(v_plan, 'Ese dinero es de otra cosa (inventado)', true);
+  if public._conta_recobro_plan_freno(v_e, v_p) is not null then raise exception 'RS4 · 4c: sin pagos, confirmado, y sigue el freno.'; end if;
   delete from public.conta_banco_cobro_tarjeta where company_id = v_e and crm_id = 'RS4-INV';
   begin perform public.conta_recobro_plan_crear(v_c, v_bien); raise exception 'RS4 · 4c: dos planes en un año.';
   exception when sqlstate '23514' then null; end;
@@ -140,7 +149,12 @@ begin
   exception when sqlstate '23514' then null; end;
   if jsonb_array_length(public._conta_portal_devueltos(v_acc, v_p)) <> 0 then raise exception 'RS4 · 4d: el portal ofrece pagar el total.'; end if;
   perform public.conta_portal_avisos_pendientes(5);
+  -- Dos meses: registrada solo una de las cuotas del plan, no se libera.
+  update public.conta_recobro_plan set gc_ids = gc_ids || 'PM0000RS42'::text where id = v_plan;
+  update public.conta_recibo_control set lineas = lineas || jsonb_build_object('via', 'gocardless', 'id', 'PM0000RS42', 'clase', 'devuelto', 'cent', 9000, 'fecha', v_hoy - 5) where id = v_c;
   update public.conta_recibo_control set lineas = jsonb_set(lineas, '{0,pagado_el}', to_jsonb(v_hoy)) where id = v_c;
+  if public._conta_recobro_plan_freno(v_e, v_p) is null then raise exception 'RS4 · 4d: una de dos cuotas registrada y libre.'; end if;
+  update public.conta_recibo_control set lineas = jsonb_set(lineas, '{1,pagado_el}', to_jsonb(v_hoy)) where id = v_c;
   if public._conta_recobro_plan_como_va(v_plan)->>'estado' <> 'saldado' or public._conta_recobro_plan_freno(v_e, v_p) is not null then
     raise exception 'RS4 · 4d: registrado y sigue: %', public._conta_recobro_plan_como_va(v_plan); end if;
   j := public.conta_recobro_planes(v_e);

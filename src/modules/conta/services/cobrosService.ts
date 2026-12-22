@@ -456,8 +456,8 @@ export async function apuntarPagoPlan(planId: string, cent: number, fecha: strin
 export async function quitarPagoPlan(pagoId: string): Promise<string> {
   return (await rpc<{ frase: string }>('conta_recobro_plan_pago_quitar', { p_pago: pagoId })).frase
 }
-export async function cerrarPlan(planId: string, motivo: string): Promise<string> {
-  return (await rpc<{ frase: string }>('conta_recobro_plan_cerrar', { p_plan: planId, p_motivo: motivo })).frase
+export async function cerrarPlan(planId: string, motivo: string, noEsDelPlan = false): Promise<string> {
+  return (await rpc<{ frase: string }>('conta_recobro_plan_cerrar', { p_plan: planId, p_motivo: motivo, p_no_es_del_plan: noEsDelPlan })).frase
 }
 
 /** C7b2 · Encender o apagar el aviso 1 automático de los recibos devueltos (solo un administrador). Devuelve la frase de la base. */

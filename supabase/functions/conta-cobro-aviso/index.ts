@@ -220,6 +220,11 @@ Deno.serve(async (req) => {
       // Lo que ya debía de antes.
       const x = await leerExtrasDesglose(persona as unknown as LectorBd, empresa, party, pagadasOtraViaDe(cs, party))
       const des = desgloseDelCliente(cs, party, x)
+      // RS4 · Con un plan de pagos (o un pago a cuenta sin registrar), el correo del mes no pide la deuda entera. Si no se puede
+      // saber, este aviso no sale.
+      const { data: plan, error: eP } = await admin.rpc('_conta_recobro_plan_freno', { p_company: empresa, p_party: party })
+      if (eP) { falla(`no se ha podido mirar su pago a plazos: ${eP.message}`); continue }
+      const conPlan = !!plan
       const pendientes = des.lineas.filter((l) => l.pendienteCent > 0).map((l) => ({
         concepto: l.concepto, situacion: l.devuelto ? `Recibo devuelto el ${ddmm(l.devuelto)}` : 'Pendiente', importeCent: l.pendienteCent,
       }))
@@ -249,8 +254,8 @@ Deno.serve(async (req) => {
         cliente: { nombre: cliente, nif: txt(p?.tax_id), atencion: null, primerNombre },
         trato: esPersona ? 'tu' : 'vosotros', lineas,
         fiscal: conFiscal > 0 ? { baseCent: base, ivaCent: iva, retencionCent: ret, retencionPct: retPct, ivaPct } : null,
-        totalCent, cargoEl, cuentaFinal, pendientes,
-        recargo: des.recargoCent > 0 ? { n: des.devueltosConRecargo, importeCent: des.recargoCent } : null,
+        totalCent, cargoEl, cuentaFinal, pendientes: conPlan ? [] : pendientes,
+        recargo: !conPlan && des.recargoCent > 0 ? { n: des.devueltosConRecargo, importeCent: des.recargoCent } : null,
         pago: { domiciliacion: conMandato, transferencia: vias.transferencia && !!iban, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
       }
       const mal = errorDeCuadre(datos)
