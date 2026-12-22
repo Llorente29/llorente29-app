@@ -36,7 +36,7 @@ import type { MapaContactos } from './contactosClientes.ts'
 const CRM = 'bitrix24'
 import { gruposValidos } from './recuento.ts'
 import { contarTramo, permisosDeTareas, porQueNoVale } from './recuentoTareas.ts'
-import { BYTES_MAX, dondeSeBaja, embudoDe, leerTarea, rutaDe, tipoDe } from './traerTarea.ts'
+import { BYTES_MAX, dondeSeBaja, embudoDe, leerTarea, rutaDe, tareasSinTerminar, tipoDe } from './traerTarea.ts'
 import { revisarClave } from './clave.ts'
 import { puedeLeer, type Entorno } from './salida.ts'
 
@@ -226,7 +226,7 @@ Deno.serve(async (req) => {
 
   // BTAR (22/12) · Traer UNA tarea como tarea propia de Sumied. Con la clave de servicio, desde su workflow en main. De
   // Bitrix24 solo lee. «mirar» no escribe nada; «traer» la crea y sube sus archivos (se repite hasta que no quedan);
-  // «quitar» archiva lo que creó. Devuelve solo números: el registro del workflow es público.
+  // «quitar» archiva lo que creó; «lista» da los números de las tareas sin terminar, para el lote. Devuelve solo números: el registro del workflow es público.
   if (cuerpo.accion === 'tarea_traer') {
     const clave = revisarClave(req.headers.get('x-internal-key'), {
       antigua: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', nuevas: Deno.env.get('SUPABASE_SECRET_KEYS') ?? '',
@@ -234,8 +234,8 @@ Deno.serve(async (req) => {
     if (!clave.vale) return json(403, { error: `Una tarea solo se trae desde su workflow, con la clave de servicio: ${clave.porque}.` })
     const tarea = Number(cuerpo.tarea)
     const modo = String(cuerpo.modo ?? 'mirar')
-    if (!Number.isInteger(tarea) || tarea <= 0) return json(400, { error: '«tarea» es el número de la tarea en Bitrix24.' })
-    if (!['mirar', 'traer', 'quitar'].includes(modo)) return json(400, { error: '«modo» es mirar, traer o quitar.' })
+    if (modo !== 'lista' && (!Number.isInteger(tarea) || tarea <= 0)) return json(400, { error: '«tarea» es el número de la tarea en Bitrix24.' })
+    if (!['lista', 'mirar', 'traer', 'quitar'].includes(modo)) return json(400, { error: '«modo» es lista, mirar, traer o quitar.' })
     try {
       if (modo === 'quitar') {
         const { data, error } = await admin.rpc('conta_crm_tarea_traida_quitar', { p_cuenta: cuenta, p_externo_id: String(tarea) })
@@ -252,6 +252,8 @@ Deno.serve(async (req) => {
       const { data: url, error: eClave } = await admin.rpc('conta_crm_tareas_clave_secreto', { p_account: cuenta })
       if (eClave) throw new Error(`No se ha podido leer la clave de tareas: ${eClave.message}`)
       if (typeof url !== 'string' || !url) return json(400, { error: 'Falta el webhook de tareas en «Copia de Bitrix24».' })
+
+      if (modo === 'lista') return json(200, { ok: true, ids: await tareasSinTerminar(fetch, url, esperar, () => Date.now() < hasta) })
 
       const leida = await leerTarea(fetch, url, esperar, tarea)
       const t = leida.tarea as { titulo: string; puntos: { hecho: boolean }[]; mensajes: { sistema: boolean }[]; gente: unknown[] }
@@ -288,12 +290,13 @@ Deno.serve(async (req) => {
       if (eUs) throw new Error(`No se han podido leer los usuarios: ${eUs.message}`)
       const usuario = new Map((us as { bitrix_id: string; user_id: string }[]).map((u) => [u.bitrix_id, u.user_id]))
       const n = { archivos_subidos: 0, archivos_ya_estaban: 0, archivos_sin_poder: 0, archivos_demasiado_grandes: 0, archivos_pendientes: 0 }
+      const grandes: string[] = []
       for (const a of leida.archivos) {
         if (ya.has(a.id)) { n.archivos_ya_estaban++; continue }
         if (Date.now() > hasta) { n.archivos_pendientes++; continue }
         const b = await dondeSeBaja(fetch, url, esperar, a.id)
         if (!b) { n.archivos_sin_poder++; continue }
-        if (b.bytes > BYTES_MAX) { n.archivos_demasiado_grandes++; continue }
+        if (b.bytes > BYTES_MAX) { n.archivos_demasiado_grandes++; grandes.push(b.nombre); continue }
         const r = await fetch(b.url)
         const cuerpoArchivo = r.ok ? new Uint8Array(await r.arrayBuffer()) : null
         // Si el tamaño no es el que dice Bitrix24, no es el archivo (una página de error, por ejemplo): no se guarda.
@@ -308,6 +311,12 @@ Deno.serve(async (req) => {
         })
         if (eApuntar) throw new Error(`No se ha podido apuntar un archivo: ${eApuntar.message}`)
         n.archivos_subidos++
+      }
+      // Los que no caben se dicen en el chat de la tarea, una sola vez.
+      if (grandes.length && !(coms as { datos: { accion?: string } }[]).some((c) => c.datos?.accion === 'archivos_grandes')) {
+        const { error: eGrandes } = await admin.from('conta_crm_comentario').insert({ account_id: cuenta, objeto: 'tarea', objeto_id: id, tipo: 'sistema',
+          texto: `Siguen solo en Bitrix24, porque pesan más de 25 MB: ${grandes.join(', ')}`.slice(0, 20000), datos: { accion: 'archivos_grandes' } })
+        if (eGrandes) throw new Error(`No se ha podido apuntar qué archivos no caben: ${eGrandes.message}`)
       }
       return json(200, { ok: true, numeros: { ...leido, ...hecho, ...n } })
     } catch (e) {

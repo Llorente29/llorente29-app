@@ -15,7 +15,7 @@ type Fila = Record<string, unknown>
 const texto = (v: unknown) => (v === null || v === undefined ? '' : String(v))
 
 const CAMPOS_TAREA = ['ID', 'TITLE', 'DESCRIPTION', 'STATUS', 'PRIORITY', 'CREATED_DATE', 'DEADLINE', 'START_DATE_PLAN', 'CLOSED_DATE', 'CLOSED_BY',
-  'CREATED_BY', 'RESPONSIBLE_ID', 'ACCOMPLICES', 'AUDITORS', 'UF_CRM_TASK', 'UF_TASK_WEBDAV_FILES', 'CHAT_ID', 'TIME_SPENT_IN_LOGS']
+  'CREATED_BY', 'RESPONSIBLE_ID', 'ACCOMPLICES', 'AUDITORS', 'UF_CRM_TASK', 'UF_TASK_WEBDAV_FILES', 'CHAT_ID', 'TIME_SPENT_IN_LOGS', 'PARENT_ID']
 const MENSAJES_MAX = 2000
 /** El tope del almacén privado del CRM (conta-crm). */
 export const BYTES_MAX = 26_214_400
@@ -154,7 +154,7 @@ export async function leerTarea(pedir: Pedir, url: string, esperar: (ms: number)
   return {
     archivos: [...unicos.values()], mensajesCortados, tiempo: numero(t.timeSpentInLogs),
     tarea: {
-      externo_id: texto(t.id), titulo: sinMarcas(t.title) || `Tarea ${id}`, detalle: sinMarcas(t.description), estado,
+      externo_id: texto(t.id), padre: numero(t.parentId) > 0 ? texto(t.parentId) : null, titulo: sinMarcas(t.title) || `Tarea ${id}`, detalle: sinMarcas(t.description), estado,
       prioridad: texto(t.priority) === '2' ? 3 : 0, creado_at: texto(t.createdDate) || null, vence_at: texto(t.deadline) || null,
       empieza_at: texto(t.startDatePlan) || null, hecha_at: estado === 'hecha' ? texto(t.closedDate) || null : null, cierra: texto(t.closedBy) || null,
       creador: texto(t.createdBy) || null, responsable: texto(t.responsibleId) || null,
@@ -162,6 +162,23 @@ export async function leerTarea(pedir: Pedir, url: string, esperar: (ms: number)
       gente, fichas: enlacesDe(t), url: `${new URL(url).origin}/company/personal/user/${texto(t.responsibleId) || '0'}/tasks/task/view/${id}/`,
       puntos: pasosDe(items), mensajes,
     },
+  }
+}
+
+/** Los números de las tareas sin terminar, de la más vieja a la más nueva (la madre entra antes que su subtarea). */
+export async function tareasSinTerminar(pedir: Pedir, url: string, esperar: (ms: number) => Promise<void>, hayTiempo: () => boolean): Promise<number[]> {
+  const c = cliente(pedir, url, esperar)
+  const ids: number[] = []
+  for (let hasta = 0; ;) {
+    if (!hayTiempo()) throw new Error('No ha dado tiempo a leer la lista de tareas.')
+    const d = await c.bien('tasks.task.list', { order: { ID: 'asc' }, filter: { '>ID': hasta, '!STATUS': [5, 7] }, select: ['ID', 'STATUS'], start: 0 })
+    const tareas = lista((d.result as { tasks?: unknown } | undefined)?.tasks) as Fila[]
+    const ultima = tareas.reduce((m, t) => Math.max(m, numero(t.id)), hasta)
+    if (tareas.length && ultima <= hasta) throw new Error('Bitrix24 repite las mismas tareas: la lista se para.')
+    // Por si el filtro no se aplicara: el estado se mira también aquí.
+    ids.push(...tareas.filter((t) => !['5', '7'].includes(texto(t.status))).map((t) => numero(t.id)))
+    hasta = ultima
+    if (tareas.length < 50) return ids
   }
 }
 

@@ -1,7 +1,7 @@
 // BTAR · Traer una tarea de Bitrix24: lo que se lee, cómo se ordena y qué se deja bajar. Todo inventado.
 import { describe, expect, it } from 'vitest'
-import { dondeSeBaja, embudoDe, leerTarea, mensajesDe, pasosDe, rutaDe, sinMarcas, tipoDe } from '../../../../../supabase/functions/conta-bitrix-leer/traerTarea'
-import { lineas, traer } from '../../../../../scripts/conta/crm/traer-tarea.mjs'
+import { dondeSeBaja, embudoDe, leerTarea, mensajesDe, pasosDe, rutaDe, sinMarcas, tareasSinTerminar, tipoDe } from '../../../../../supabase/functions/conta-bitrix-leer/traerTarea'
+import { lineas, lote, traer } from '../../../../../scripts/conta/crm/traer-tarea.mjs'
 import { conAutorDeBitrix } from '@/modules/conta/crm/tareas/api'
 import { esTramite } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
 
@@ -111,6 +111,24 @@ describe('el workflow', () => {
     expect(x).toEqual({ bien: true, lineas: ['@@ nueva 1', '@@ archivos_subidos 5', '@@ archivos_pendientes 0'] })
     expect(lineas({ a: 'texto', b: 2 })).toEqual(['@@ b 2'])
     expect((await traer(async () => ({ status: 500, datos: { error: 'x' } }), 'traer')).bien).toBe(false)
+  })
+})
+
+describe('el lote', () => {
+  it('la lista son solo las sin terminar, de la más vieja a la más nueva', async () => {
+    const todas = Array.from({ length: 60 }, (_, i) => ({ id: String(i + 1), status: i % 10 === 9 ? '5' : '2' }))
+    const { pedir } = falso((_m, c) => ({ result: { tasks: todas.filter((t) => Number(t.id) > Number((c.filter as Record<string, unknown>)['>ID'])).slice(0, 50) } }))
+    const ids = await tareasSinTerminar(pedir, URL_B, nada, () => true)
+    expect(ids).toHaveLength(54)
+    expect(ids).not.toContain(10)
+    expect(ids[0]).toBe(1)
+  })
+  it('sigue si una falla, lo dice, y suma lo hecho', async () => {
+    const pedir = async (d: { modo: string; tarea?: number }) => d.modo === 'lista' ? { status: 200, datos: { ids: [1, 2, 3, 4] } }
+      : d.tarea === 2 ? { status: 500, datos: null } : { status: 200, datos: { numeros: { nueva: d.tarea === 1, mensajes: 2, con_responsable: true } } }
+    const r = await lote(pedir, { max: 3 })
+    expect(r.bien).toBe(false)
+    expect(r.lineas).toEqual(expect.arrayContaining(['@@ sin_terminar 4', '@@ traidas 1', '@@ ya_estaban 1', '@@ fallan 1', '@@ sin_mirar 1', '@@ mensajes 4', '@@ con_responsable 2']))
   })
 })
 
