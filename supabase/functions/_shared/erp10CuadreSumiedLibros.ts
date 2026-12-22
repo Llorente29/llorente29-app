@@ -86,7 +86,7 @@ export interface EntradaRecibidas {
   /** ALT8 · documento → su TipoFactura de ERP10 guardado al traerla (todos los valores). */
   tiposPropios?: ReadonlyMap<string, number>
   /** REQ3 · Por documento traído de ERP10: su marca de recargo y lo que ERP10 lleva al gasto si no es la base (en euros). */
-  marcas?: ReadonlyMap<string, { recargoEq: boolean; prorrata?: boolean; gasto: number | null }>
+  marcas?: ReadonlyMap<string, { recargoEq: boolean; prorrata?: boolean; criterioCaja?: boolean; gasto: number | null }>
   /** A1 · Las que ERP10 guarda SIN N.I.F. (2025 de Anny, no se tocan allí: Julio 21/12): el cuadre las lee sin N.I.F., como ERP10. */
   sinNifErp10?: ReadonlySet<string>
   actividades: readonly ActividadLibro[]
@@ -154,6 +154,7 @@ export function docsRecibidasSumied(e: EntradaRecibidas): DocCuadre[] {
       ...(e.marcas?.get(id)?.recargoEq ? { recargoEq: true } : {}),
       // PRO1 · La de prorrata: la de ERP10 o la casilla «Prorrata I.V.A.» de Sumied.
       ...(e.marcas?.get(id)?.prorrata || f.vat_prorrata === true ? { prorrata: true } : {}),
+      ...(e.marcas?.get(id)?.criterioCaja ? { criterioCaja: true } : {}),   // CAJ1
       ...(e.marcas?.get(id)?.gasto != null ? { gasto: s(Math.abs(e.marcas.get(id)!.gasto!)) } : {}),
       docId: id, origen: k?.origen ?? 'sumied',
     })
@@ -266,7 +267,7 @@ export async function leerRecibidasSumied(srv: Srv, accountId: string, companyId
   const [todasTraidas, tipos] = await Promise.all([
     todas((a, b) => srv.from('conta_estimacion_erp10').select('documento_id, ejercicio, actividad, numero, como').eq('account_id', accountId).eq('company_id', companyId)
       .eq('tipo', 'recibida').order('id').range(a, b), 'las recibidas traídas de ERP10'),
-    todas((a, b) => srv.from('conta_estimacion_erp10_tipo').select('ejercicio, actividad, numero, tipo_factura, recargo_eq, prorrata, gasto, sin_nif_erp10').eq('account_id', accountId).eq('company_id', companyId)
+    todas((a, b) => srv.from('conta_estimacion_erp10_tipo').select('ejercicio, actividad, numero, tipo_factura, recargo_eq, prorrata, criterio_caja, gasto, sin_nif_erp10').eq('account_id', accountId).eq('company_id', companyId)
       .order('ejercicio').order('actividad').order('numero').range(a, b), 'el TipoFactura de ERP10'),
   ])
   const clave = (x: Fila) => `${x.ejercicio}/${x.actividad}/${x.numero}`
@@ -287,7 +288,7 @@ export async function leerRecibidasSumied(srv: Srv, accountId: string, companyId
   })
 
   // REQ3 · La marca de recargo y el gasto de ERP10 de cada traída (en euros, como los guarda la tabla).
-  const marcaClave = new Map(tipos.map((t) => [clave(t), { recargoEq: t.recargo_eq === true, prorrata: t.prorrata === true, gasto: t.gasto == null ? null : Number(t.gasto) }]))
+  const marcaClave = new Map(tipos.map((t) => [clave(t), { recargoEq: t.recargo_eq === true, prorrata: t.prorrata === true, criterioCaja: t.criterio_caja === true, gasto: t.gasto == null ? null : Number(t.gasto) }]))
   const marcas = new Map(todasTraidas.filter((x) => marcaClave.has(clave(x))).map((x) => [String(x.documento_id), marcaClave.get(clave(x))!]))
   return docsRecibidasSumied({
     ejercicio, facturas, tramos, puestos, claves, autoliquidadas, tiposPropios, marcas, sinNifErp10, actividades: ctx.actividades, actividadPorDefecto: ctx.actividadPorDefecto, para130: ctx.para130,
