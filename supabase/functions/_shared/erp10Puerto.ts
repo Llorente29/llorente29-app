@@ -8,7 +8,7 @@ import { clienteErp10 } from './erp10Despacho.ts'
 import { carpetaDe, type BaseCruda } from './erp10DesdeLaBase.ts'
 import { marcarIspInterior } from './erp10IspInterior.ts'
 import { contenidoDeAsiento, huellaAsiento } from './erp10Huella.ts'
-import type { Envio, PuertoEscribir, Subclase } from './erp10Escribir.ts'
+import { RECTIFICATIVA_MAL, type Envio, type PuertoEscribir, type Subclase } from './erp10Escribir.ts'
 import type { Probada, PuertoApuntar } from './erp10Sacar.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -66,6 +66,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       crearSubcuenta: (sc) => c.cliente.crearSubcuenta(sc),
       facturasDelMes: (m) => c.cliente.facturasDelMes(m),
       altaFactura: (fd) => c.cliente.altaFactura(fd),
+      facturaSuelta: (e, s, d) => c.cliente.facturaSuelta(e, s, d),
       series: () => c.cliente.series(),
       subirDocumento: (d) => c.cliente.subirDocumento(d),
       apuntesDelMes: (m) => c.cliente.apuntesDelMes(m),
@@ -94,6 +95,34 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       await vincularAsiento(srv, o, r)
     },
   })
+}
+
+/** ESP5 · Cuánto vale un turno sin soltar (la función se cortó): más de lo que dura una pasada de la cola (110 s y la última factura). */
+export const TURNO_COLA_S = 240
+export const TURNO_BOTON_S = 120
+
+/**
+ * ESP5 · El turno de una empresa para escribir en ERP10: uno solo a la vez, sea la cola o el botón (22/12: dos pasadas a la vez
+ * pidieron número con 0,08 s de diferencia y ERP10 echó atrás la 2026/1/3127). Nulo si lo tiene otro. Si la base falla, lanza:
+ * sin turno no se escribe.
+ */
+export async function tomarTurno(srv: Db, companyId: string, quien: string, segundos: number): Promise<string | null> {
+  const { data, error } = await srv.rpc('conta_erp10_turno_tomar', { p_company: companyId, p_quien: quien, p_segundos: segundos })
+  if (error) throw new Error(`no se ha podido coger el turno para escribir en ERP10: ${error.message}`)
+  return typeof data === 'string' ? data : null
+}
+/** Suelta el turno. Si falla, caduca solo. */
+export async function soltarTurno(srv: Db, companyId: string, turno: string): Promise<void> {
+  const { error } = await srv.rpc('conta_erp10_turno_soltar', { p_company: companyId, p_turno: turno })
+  if (error) console.error(`turno de ERP10 sin soltar (caduca solo): ${error.message}`)
+}
+
+/** ESP5 · El aviso de la última rectificativa de la empresa que ERP10 no guardó como se mandó, o null: mientras esté, no sale otra. */
+export async function rectificativaSinMirar(srv: Db, o: { accountId: string; companyId: string }): Promise<string | null> {
+  const { data, error } = await srv.from('conta_erp10_envio').select('motivo').eq('company_id', o.companyId).eq('account_id', o.accountId)
+    .eq('clase', 'emitida').eq('estado', 'en_erp10').like('motivo', `${RECTIFICATIVA_MAL}%`).order('creado_en', { ascending: false }).limit(1)
+  if (error) throw new Error(`no se ha podido mirar cómo quedaron las rectificativas en ERP10: ${error.message}`)
+  return ((data ?? []) as { motivo: string }[])[0]?.motivo ?? null
 }
 
 /**

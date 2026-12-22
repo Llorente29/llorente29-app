@@ -104,10 +104,13 @@ export function aEmitidas(r: Record<string, unknown>): EmitidasPorSalir {
     emitidas: es.map((x) => {
       const f = (x.factura ?? {}) as Record<string, unknown>
       const c = (x.cliente ?? {}) as Record<string, unknown>
+      const re = (x.rectifica ?? null) as Record<string, unknown> | null
       const pdf = x.pdf as Record<string, unknown> | null
       return {
         entryId: String(x.entryId), fecha: String(x.fecha), factura: { numero: s(f.numero), fecha: String(f.fecha) },
         cliente: { nombre: String(c.nombre ?? ''), nif: s(c.nif) }, origen: s(x.origen), rectificativa: x.rectificativa === true,
+        // ESP5 · La factura que corrige, si las rectificativas de la empresa salen por la conexión.
+        ...(s(re?.numero) && s(re?.fecha) ? { rectifica: { numero: String(re!.numero), fecha: String(re!.fecha) } } : {}),
         tipoFactura: s(x.tipoFactura), operacion: String(x.operacion) as OperacionEmitida, recargo: n(x.recargo), retencion: n(x.retencion),
         // X36c · Su serie de Sumied (la misma que en Cegid) y, si lleva retención, la base de las líneas que la llevan y su %.
         serie: s(x.serie), retencionBase: x.retencionBase == null ? null : n(x.retencionBase), retencionPct: x.retencionPct == null ? null : n(x.retencionPct),

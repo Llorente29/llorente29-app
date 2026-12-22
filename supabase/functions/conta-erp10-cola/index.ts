@@ -17,7 +17,7 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
-import { leerLaBase, puertosDelServidor, subclaseProbada } from "../_shared/erp10Puerto.ts";
+import { leerLaBase, puertosDelServidor, rectificativaSinMirar, soltarTurno, subclaseProbada, tomarTurno, TURNO_COLA_S } from "../_shared/erp10Puerto.ts";
 import { pasadaDeLaCola, type EnCola, type PdfPendiente } from "../_shared/erp10Sacar.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -53,13 +53,19 @@ Deno.serve(async (req) => {
         if (error) { console.error(`conta-erp10-cola · no se han podido leer las que están sin su PDF: ${error.message}`); return []; }
         return (data ?? []) as PdfPendiente[];
       },
+      // ESP5 · Una sola pasada a la vez por empresa: si otra sigue (el cron es cada minuto y una pasada dura casi dos), se deja.
+      turno: async (companyId) => {
+        const t = await tomarTurno(srv, companyId, "cola", TURNO_COLA_S);
+        return t ? { soltar: () => soltarTurno(srv, companyId, t) } : null;
+      },
       empresa: async (companyId, accountId) => {
         // En la demo no se escribe en ERP10 (la misma puerta que el botón).
         if (!(await cuentaPuedeSalir(srv, accountId))) return null;
         const puertos = await puertosDelServidor(srv, { accountId, companyId, quien: QUIEN, como: "sola", apuntaCon: srv });
         if (!puertos) return null;
         // A28 · Una recibida con retención sale sola solo si ya se probó una (con el botón) y se igualó en el paso 3.
-        return { base: (mes) => leerLaBase(srv, companyId, mes), puerto: puertos, probada: (sub) => subclaseProbada(srv, { accountId, companyId }, sub) };
+        return { base: (mes) => leerLaBase(srv, companyId, mes), puerto: puertos, probada: (sub) => subclaseProbada(srv, { accountId, companyId }, sub),
+          rectificativaSinMirar: () => rectificativaSinMirar(srv, { accountId, companyId }) };
       },
     }, { limite: POR_PASADA, pdfs: PDF_POR_PASADA, tope: () => Date.now() - t0 > TOPE_MS, aviso: () => console.error("conta-erp10-cola · una empresa no ha podido salir (apuntado en sus envíos)") });
     console.log(`conta-erp10-cola · ${JSON.stringify(r)}`);

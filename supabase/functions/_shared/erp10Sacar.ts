@@ -101,6 +101,8 @@ export type EmpresaEnCola = {
   base(mes: string): Promise<BaseCruda>; puerto(mes: string): PuertoEscribir & PuertoApuntar
   /** A28 · Si la subclase ya está probada (salió una y se igualó después). Sin esto, ninguna subclase sale sola. */
   probada?(sub: Subclase): Promise<Probada>
+  /** ESP5 · El aviso de una rectificativa que ERP10 no guardó como se mandó: mientras esté sin mirar, no sale ninguna otra. */
+  rectificativaSinMirar?(): Promise<string | null>
 }
 
 /** ESP4 · Una factura que está en ERP10 (la escribió Sumied) sin su PDF. */
@@ -110,10 +112,15 @@ export interface PuertoCola {
   pendientes(limite: number): Promise<EnCola[]>
   /** ESP4 · Las que están en ERP10 sin su PDF (conta_erp10_pdf_pendientes). */
   sinPdf?(limite: number): Promise<PdfPendiente[]>
+  /**
+   * ESP5 · El turno de la empresa para escribir en ERP10 (conta_erp10_turno_tomar): null si lo tiene otra pasada o el botón, y
+   * entonces lo de esa empresa se deja para la siguiente. Se suelta al acabar la pasada.
+   */
+  turno?(companyId: string): Promise<{ soltar(): Promise<void> } | null>
   empresa(companyId: string, accountId: string): Promise<EmpresaEnCola | null>
 }
 
-export type Pasada = { cogidos: number; en_erp10: number; ya_estaban: number; no_pudo: number; parados: number; sin_conexion: number; para_la_siguiente: number; sin_apuntar: number; pdf_repuestos: number }
+export type Pasada = { cogidos: number; en_erp10: number; ya_estaban: number; no_pudo: number; parados: number; sin_conexion: number; para_la_siguiente: number; ocupadas: number; sin_apuntar: number; pdf_repuestos: number }
 
 /**
  * Una pasada de la cola: lo que le toca, agrupado por empresa y mes en el orden en que llegó (el de
@@ -123,9 +130,22 @@ export type Pasada = { cogidos: number; en_erp10: number; ya_estaban: number; no
  * a medias (546) con las facturas dentro de ERP10 y sin apuntar. Lo que queda lo coge la pasada siguiente.
  */
 export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?: number; tope?: () => boolean; aviso?: (texto: string) => void } = {}): Promise<Pasada> {
+  // ESP5 · Los turnos cogidos en esta pasada: uno por empresa, hasta el final.
+  const turnos = new Map<string, { soltar(): Promise<void> } | null>()
+  const conTurno = async (companyId: string): Promise<boolean> => {
+    if (!p.turno) return true
+    if (!turnos.has(companyId)) turnos.set(companyId, await p.turno(companyId))
+    return !!turnos.get(companyId)
+  }
+  try { return await pasadaConTurnos(p, o, conTurno) } finally {
+    for (const t of turnos.values()) await t?.soltar().catch(() => {})
+  }
+}
+
+async function pasadaConTurnos(p: PuertoCola, o: { limite?: number; pdfs?: number; tope?: () => boolean; aviso?: (texto: string) => void }, conTurno: (companyId: string) => Promise<boolean>): Promise<Pasada> {
   let subidos = 0
   const tope = () => (o.pdfs != null && subidos >= o.pdfs) || (o.tope?.() ?? false)
-  const r: Pasada = { cogidos: 0, en_erp10: 0, ya_estaban: 0, no_pudo: 0, parados: 0, sin_conexion: 0, para_la_siguiente: 0, sin_apuntar: 0, pdf_repuestos: 0 }
+  const r: Pasada = { cogidos: 0, en_erp10: 0, ya_estaban: 0, no_pudo: 0, parados: 0, sin_conexion: 0, para_la_siguiente: 0, ocupadas: 0, sin_apuntar: 0, pdf_repuestos: 0 }
   const cola = await p.pendientes(o.limite ?? 20)
   r.cogidos = cola.length
   const grupos = new Map<string, { companyId: string; accountId: string; meses: Map<string, string[]> }>()
@@ -139,6 +159,9 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
     try {
       const e = await p.empresa(g.companyId, g.accountId)
       if (!e) { r.sin_conexion += [...g.meses.values()].flat().length; continue }
+      if (!(await conTurno(g.companyId))) { r.ocupadas += [...g.meses.values()].flat().length; continue }
+      // ESP5 · ¿Hay una rectificativa que ERP10 guardó mal y nadie ha mirado? Se mira una vez, y solo si sale alguna.
+      let sinMirar: string | null | undefined
       for (const [mes, ids] of g.meses) {
         if (tope()) { r.para_la_siguiente += ids.length; continue }
         const base = await loQueSaleDesdeLaBase(await e.base(mes), ids)
@@ -148,7 +171,11 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
         for (const x of base.noSalen) {
           if (!x.parado) continue
           const t = await puerto.tomar(x.entryId, x.parado)
-          if (!t.tomado) continue
+          if (!t.tomado) {
+            // ESP5 · Ya está en ERP10 (la metió una persona) y por aquí no se puede apuntar: que la cola deje de cogerla.
+            if (t.envio.estado === 'en_erp10' && !t.envio.lote_id) { await puerto.poner(t.envio.id, { como: 'excel', intentos: Math.max(3, t.envio.intentos) }); r.parados++ }
+            continue
+          }
           await puerto.poner(t.envio.id, { estado: 'no_pudo', motivo: x.porque, como: 'excel' })
           r.parados++
         }
@@ -157,6 +184,16 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
         const probadas = new Map<Subclase, boolean>()
         const salen = []
         for (const x of base.salen) {
+          if (x.clase === 'emitida' && x.api.rectifica && e.rectificativaSinMirar) {
+            if (sinMirar === undefined) sinMirar = await e.rectificativaSinMirar()
+            if (sinMirar) {
+              const t = await puerto.tomar(x.entryId, 'emitida')
+              if (!t.tomado) { salen.push(x); continue }
+              await puerto.poner(t.envio.id, { estado: 'no_pudo', motivo: `No ha salido: ${sinMirar}`, intentos: Math.max(3, t.envio.intentos) })
+              r.parados++
+              continue
+            }
+          }
           const sub = subclaseDe(x)
           if (!sub) { salen.push(x); continue }
           if (!probadas.has(sub)) { const pr = e.probada ? await e.probada(sub) : null; probadas.set(sub, !!pr?.primera && pr.igualada) }
@@ -166,6 +203,8 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
           await puerto.poner(t.envio.id, { estado: 'no_pudo', motivo: PARADA_SUBCLASE[sub], intentos: Math.max(3, t.envio.intentos) })
           r.parados++
         }
+        // Lo que salga ahora puede quedar mal guardado: en el mes siguiente de esta pasada se vuelve a mirar.
+        sinMirar = undefined
         const hecho = await sacarYApuntar({ ...base, salen, noSalen: [] }, puerto, tope)
         // ESP4 · Lo que al armarlo no cabe por la conexión (un abono): parado con su porqué, y la cola no lo vuelve a coger.
         for (const x of hecho.resultados) {
@@ -195,7 +234,7 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
       try {
         if (!puertos.has(x.company_id)) puertos.set(x.company_id, await p.empresa(x.company_id, x.account_id))
         const e = puertos.get(x.company_id)
-        if (!e) continue
+        if (!e || !(await conTurno(x.company_id))) continue
         subidos++
         const puerto = e.puerto(`${x.entry_date.slice(0, 7)}-01`)
         const hecho = await subirPdf({ ruta: x.ruta, nombre: nombrePdfLibro(x.numero) }, x.ejercicio, x.serie, x.documento, puerto)

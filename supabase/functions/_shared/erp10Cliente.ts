@@ -530,7 +530,9 @@ export class ClienteErp10 {
   }
   facturasDelMes(aaaa_mm: string): Promise<Record<string, unknown>[]> {
     const [a, b] = limitesMes(aaaa_mm.replace('-', ''))
-    return this.todas<Record<string, unknown>>(`/api/facturas?${q({ $filter: `Fecha ge ${a} and Fecha le ${b}` })}`)
+    // ESP5 · En orden: sin él, ERP10 da páginas que se pisan (unas facturas dos veces y otras ninguna, con el total cuadrando), y
+    // la que no se ve se volvería a meter.
+    return this.todas<Record<string, unknown>>(`/api/facturas?${q({ $filter: `Fecha ge ${a} and Fecha le ${b}`, $orderby: 'Serie,Documento' })}`)
   }
   // ── X10b · Escribir (solo con `escribir`) ─────────────────────────────────────
   /** ¿Tiene ERP10 la subcuenta? */
@@ -569,6 +571,12 @@ export class ClienteErp10 {
     const j = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null
     if (!j || !(Number(j.Documento) > 0)) throw new ErrorErp10('ERP10 ha contestado al alta sin el número de documento', r.status)
     return j
+  }
+  /** ESP5 · Una factura por su ejercicio, serie y documento, o null si no está. */
+  async facturaSuelta(ejercicio: string, serie: string, documento: number): Promise<Record<string, unknown> | null> {
+    const j = await this.leer<unknown>(`/api/facturas/factura/${encodeURIComponent(ejercicio)}/${encodeURIComponent(serie)}/${documento}`)
+    const f = (Array.isArray(j) ? j[0] : j) as Record<string, unknown> | null | undefined
+    return f && Number(f.Documento) === documento ? f : null
   }
   /** X10d · Da de alta un asiento (ApunteSimplificado); devuelve el que ERP10 guarda, con su Documento. */
   async altaApunte(ap: Record<string, unknown>): Promise<Record<string, unknown>> {

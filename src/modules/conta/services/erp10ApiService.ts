@@ -306,12 +306,25 @@ export async function sacarAErp10(companyId: string, mes: string, entradas: stri
   return { salidas, sinApuntar }
 }
 
+/** ESP5 · La salida sola tiene el turno de esta sociedad: se espera y se vuelve a pedir, como mucho tres minutos. */
 async function invocarEscribir(body: Fila): Promise<Fila> {
+  for (let n = 0; ; n++) {
+    try { return await invocarUnaVez(body) }
+    catch (e) {
+      if (!(e instanceof Ocupada) || n >= 6) throw e
+      await new Promise((r) => setTimeout(r, 5000))
+    }
+  }
+}
+class Ocupada extends Error {}
+
+async function invocarUnaVez(body: Fila): Promise<Fila> {
   if (!supabase) throw new Error('Sin conexión con la base.')
   const { data, error } = await supabase.functions.invoke('conta-erp10-escribir', { body })
   if (!error) return (data ?? {}) as Fila
   const ctx = (error as { context?: Response }).context
   const cuerpo = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as Fila | null : null
+  if (cuerpo?.ocupada === true) throw new Ocupada(str(cuerpo.error) ?? 'La salida sola está metiendo facturas en ERP10 ahora mismo: vuelve a pulsar en un par de minutos.')
   throw new Error(str(cuerpo?.error) ?? (ctx?.status === 404 ? 'Sacar a ERP10 aún no está publicado en este entorno.' : `No se ha podido entrar en ERP10: ${error.message}`))
 }
 

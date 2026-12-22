@@ -1,0 +1,6 @@
+{
+ "_que": "ESP5 (2230) · añade una columna con valor por defecto (120 filas), una tabla vacía y dos funciones, y cambia tres funciones de la salida a ERP10 con su respaldo. Definiciones medidas en producción el 22/12. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T16:25Z",
+ "tanda": {"supabase/migrations/20261222T2230_dkiqch_rectificativas_solas_y_un_turno.sql": "4cf8482d63c20233560eb6a393624607"},
+ "contexto": {"tablas": ["public.conta_erp10_salida_empresa"], "funciones": ["public.conta_erp10_cola(integer)", "public.conta_erp10_emitidas_por_salir(uuid,date)", "public.conta_erp10_pdf_pendientes(integer)"], "filas": {"public.conta_erp10_salida_empresa": 120}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}
