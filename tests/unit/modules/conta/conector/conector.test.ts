@@ -1,6 +1,6 @@
 // tests/unit/modules/conta/conector/conector.test.ts
 //
-// IAN1 · El conector de Sumied para la IA de cada usuario: el permiso (OAuth con PKCE), lo que ve la IA (cuatro consultas de
+// IAN1 · El conector de Sumied para la IA de cada usuario: el permiso (OAuth con PKCE), lo que ve la IA (cinco consultas de
 // solo leer) y lo que se le contesta (cifras del motor de siempre, identificadores tapados). Y que las direcciones públicas,
 // la función y la base digan lo mismo.
 import { existsSync, readFileSync } from 'node:fs'
@@ -10,7 +10,7 @@ import {
   esUuid, hostDeSumied, huellaDe, iaDeLaVuelta, leerSolicitud, llaveDeLaCabecera, llaveNueva, metadatosDelRecurso, metadatosDelServidor, retoDe, RUTAS, volverCon, vueltasDelAlta,
 } from '../../../../../supabase/functions/_shared/conector/oauth.ts'
 import { atender, CONSULTAS, VERSIONES } from '../../../../../supabase/functions/_shared/conector/mcp.ts'
-import { textoBusqueda, textoDeuda, textoError, textoFicha, type EmpresaQueCobra } from '../../../../../supabase/functions/_shared/conector/respuestas.ts'
+import { textoBusqueda, textoDeuda, textoDeudores, textoError, textoFicha, type EmpresaQueCobra } from '../../../../../supabase/functions/_shared/conector/respuestas.ts'
 import { destinoDe } from './reescritura'
 
 vi.mock('@/lib/supabase', () => ({ supabase: null, isSupabaseEnabled: false }))
@@ -70,9 +70,9 @@ describe('lo que habla con la IA', () => {
     expect((await pide('initialize', { protocolVersion: '2025-06-18' }))!.result).toMatchObject({ protocolVersion: '2025-06-18', serverInfo: { name: 'sumied' } })
     expect((await pide('initialize', { protocolVersion: '1999-01-01' }))!.result).toMatchObject({ protocolVersion: VERSIONES[0] })
   })
-  it('cuatro consultas y todas de solo leer', async () => {
+  it('cinco consultas y todas de solo leer', async () => {
     const r = (await pide('tools/list'))!.result as { tools: typeof CONSULTAS }
-    expect(r.tools.map((t) => t.name)).toEqual(['buscar_cliente', 'ver_ficha', 'ver_lo_que_debe', 'correo_cobro_pendiente'])
+    expect(r.tools.map((t) => t.name)).toEqual(['buscar_cliente', 'ver_ficha', 'ver_lo_que_debe', 'correo_cobro_pendiente', 'ver_quien_debe'])
     expect(r.tools.every((t) => t.annotations.readOnlyHint && !t.annotations.destructiveHint)).toBe(true)
   })
   it('ejecuta la que existe, con su dato; sin él o con otra, lo dice', async () => {
@@ -80,6 +80,8 @@ describe('lo que habla con la IA', () => {
     expect((await pide('tools/call', { name: 'ver_ficha', arguments: {} }))!.result).toMatchObject({ isError: true })
     expect((await pide('tools/call', { name: 'borrar_cliente', arguments: {} }))!.error?.code).toBe(-32602)
     expect(eco).toHaveBeenCalledTimes(1)
+    expect((await pide('tools/call', { name: 'ver_quien_debe' }))!.result).toEqual({ content: [{ type: 'text', text: 'ver_quien_debe:' }], isError: false })
+    expect((await pide('tools/call', { name: 'ver_quien_debe', arguments: { persona: 3 } }))!.result).toMatchObject({ isError: true })
   })
   it('un aviso no se contesta; lo que no se entiende, error', async () => {
     expect(await atender({ jsonrpc: '2.0', method: 'notifications/initialized' }, eco)).toBeNull()
@@ -112,6 +114,24 @@ describe('lo que se le contesta', () => {
     expect(t).toContain('- Recibo de noviembre 2026, cargado el 05/11/2026, devuelto el 08/11/2026: 90,00 €; pendiente 90,00 €')
     expect(t).toContain('Cuota de junio')
     expect(t).toContain('Recargo por devolución (1 recibo): 2,00 €')
+  })
+  it('quién debe: de más a menos, sumando empresas, con la misma cuenta que cliente a cliente', () => {
+    const D = '1a010000-0000-4000-8000-000000000002'
+    const es = [empresa([cuota({}), cuota({ gc_id: 'PM2', party_id: D, cliente: 'Bar | Inventado', cent: 20000 }), cuota({ gc_id: 'PM3', party_id: 'z', cliente: 'Ya pagó', pagado_por: 'banco', pagado_el: '2026-11-20' })]),
+      { ...empresa([cuota({ gc_id: 'PM4', fecha: '2026-11-02', cent: 1000 })]), company_id: 'e2' }]
+    const t = textoDeudores({ persona: null, empresas: es }, '', '2026-12-22')
+    expect(t).toContain('# Deuda de todo el despacho\nA 22/12/2026: 306,00 €, de 2 clientes.')
+    expect(t).toContain('| Bar / Inventado | 202,00 € | 1 | 05/11/2026 |\n| X | 104,00 € | 2 | 02/11/2026 |')
+    expect(t).not.toContain('Ya pagó')
+    const uno = textoDeuda('X', C, es.map((e) => ({ e: { ...e, cuotas: e.cuotas.filter((c) => c.party_id === C) } })), '2026-12-22')
+    expect(uno).toContain('Lo que debe a 22/12/2026: 104,00 €')
+    expect(textoDeudores({ persona: 'Ana Inventada', cartera: 3, empresas: es }, 'ana', '2026-12-22')).toContain('# Deuda de los clientes que lleva Ana Inventada')
+  })
+  it('quién debe: si la persona no está clara, da los nombres y ninguna cifra', () => {
+    expect(textoDeudores({ persona: null, varias: true, candidatos: ['Ana Uno', 'Ana Dos'], empresas: [] }, 'ana', '2026-12-22')).toBe('Hay varias personas con «ana». Pregunta cuál es:\n- Ana Uno\n- Ana Dos')
+    expect(textoDeudores({ persona: null, varias: false, candidatos: ['Ana Uno'], empresas: [] }, 'zz', '2026-12-22')).toContain('Nadie del equipo se llama «zz»')
+    expect(textoDeudores({ persona: 'Ana Uno', cartera: 0, empresas: [] }, 'ana', '2026-12-22')).toBe('En Sumied, Ana Uno no lleva a ningún cliente.')
+    expect(textoDeudores({ persona: null, empresas: [] }, '', '2026-12-22')).toContain('no debe nada nadie')
   })
   it('sin deuda lo dice, y siempre dice qué cuenta', () => {
     expect(textoDeuda('X', C, [], '2026-12-22')).toMatch(/no tiene recibos ni deuda.*\n\nCuenta lo mismo que «Te deben»/)
@@ -149,7 +169,7 @@ describe('las direcciones, la función y la base dicen lo mismo', () => {
   it('la página del permiso no se puede meter dentro de otra', () => {
     expect(JSON.stringify(vercel.headers)).toContain("frame-ancestors 'none'")
   })
-  const sql2 = leer('supabase/migrations/20261222T0330_ian2_correo_cobro.sql')
+  const sql2 = leer('supabase/migrations/20261222T0330_ian2_correo_cobro.sql') + leer('supabase/migrations/20261222T0730_ian3_quien_debe.sql')
   const firma = leer('supabase/migrations/20261217T1615_crmp2_firma_despacho.sql')
   it('todo lo que la función pide a la base existe (regla 40)', () => {
     const pedidas = [...funcion.matchAll(/\.rpc\('([a-z_]+)'/g)].map((m) => m[1])
@@ -159,8 +179,8 @@ describe('las direcciones, la función y la base dicen lo mismo', () => {
   it('solo lee: la función no toca ninguna tabla por su cuenta', () => {
     expect(funcion).not.toMatch(/(admin|bd)\s*\.from\(|\.(insert|update|upsert)\(/)
   })
-  it('las cuatro consultas corren con la sesión de la persona, no con la del servidor', () => {
-    for (const f of ['conta_crm_conector_buscar', 'conta_crm_conector_ficha', 'conta_cobro_conector_deuda', 'conta_cobro_conector_correo']) {
+  it('las cinco consultas corren con la sesión de la persona, no con la del servidor', () => {
+    for (const f of ['conta_crm_conector_buscar', 'conta_crm_conector_ficha', 'conta_cobro_conector_deuda', 'conta_cobro_conector_correo', 'conta_cobro_conector_deudores']) {
       expect(funcion).toContain(`bd.rpc('${f}'`)
       expect(sql + sql2).toMatch(new RegExp(`function public\\.${f}\\([^)]*\\) returns jsonb\\nlanguage plpgsql stable security invoker`))
     }

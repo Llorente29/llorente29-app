@@ -1,8 +1,8 @@
 {
- "_que": "IAN2 · El correo de cobro pendiente · la 0330 solo añade la tabla conta_cobro_entrega_cuenta y tres funciones nuevas: no cambia nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
- "medido": "2026-12-22T01:10Z",
+ "_que": "IAN3 · Qué clientes deben · la 0730 solo añade una función de leer: no cambia nada que exista, no hay contexto que medir (tablas y funciones, vacío). Nada en el camino del pedido. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-22T06:30Z",
  "tanda": {
-  "supabase/migrations/20261222T0330_ian2_correo_cobro.sql": "c8def2d503043849889715073f725abb"
+  "supabase/migrations/20261222T0730_ian3_quien_debe.sql": "eaad01a1d1ce36ebda3b49cdbc7a4d19"
  },
  "contexto": {
   "tablas": [],

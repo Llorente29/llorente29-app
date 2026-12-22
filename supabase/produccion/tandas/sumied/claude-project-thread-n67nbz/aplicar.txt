@@ -1,7 +1,6 @@
-# IAN2 · El correo de cobro pendiente y las entregas a cuenta: UNA tabla nueva (conta_cobro_entrega_cuenta, con RLS, se escribe solo por
-# sus dos funciones) y TRES funciones nuevas: apuntar, cerrar y los datos del correo (SECURITY INVOKER, solo lee, con el despacho abierto
-# comprobado). Solo AÑADE: ninguna tabla, función ni fila existente cambia; se puede pasar dos veces. Nada en el camino del pedido; de
-# facturas, recibos y trámites solo lee, con la RLS de quien pregunta. La 0030 de esta rama ya está aplicada y no va aquí. Rama
-# claude/project-thread-n67nbz. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# IAN3 · Qué clientes deben, de todo el despacho o los que lleva una persona: UNA función nueva de leer (SECURITY INVOKER, con el despacho
+# abierto comprobado). Solo AÑADE: ninguna tabla, función ni fila existente cambia; se puede pasar dos veces. Nada en el camino del
+# pedido. La 0030 y la 0330 de esta rama ya están aplicadas y no van aquí. Rama claude/project-thread-n67nbz. Se ensaya y se aplica
+# desde main nombrando esta rama, antes de fusionar.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-n67nbz.sql
-supabase/migrations/20261222T0330_ian2_correo_cobro.sql
+supabase/migrations/20261222T0730_ian3_quien_debe.sql

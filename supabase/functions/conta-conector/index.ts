@@ -19,7 +19,7 @@ import { atender, type IdConsulta, type Resultado } from '../_shared/conector/mc
 import {
   esUuid, hostDeSumied, huellaDe, iaDeLaVuelta, llaveDeLaCabecera, llaveNueva, metadatosDelRecurso, metadatosDelServidor, retoDe, vueltasDelAlta,
 } from '../_shared/conector/oauth.ts'
-import { textoBusqueda, textoDeuda, textoError, textoFicha, type Busqueda, type EmpresaQueCobra } from '../_shared/conector/respuestas.ts'
+import { textoBusqueda, textoDeuda, textoDeudores, textoError, textoFicha, type Busqueda, type Deudores, type EmpresaQueCobra } from '../_shared/conector/respuestas.ts'
 import { cuotasDeLaBase, leerExtrasDesglose, pagadasOtraViaDe, SIN_EXTRAS, type ExtrasDesglose, type LectorBd } from '../_shared/cobros/desgloseCarta.ts'
 import { clasificar } from '../_shared/cobros/impagados.ts'
 import type { DatosFirma } from '../_shared/crm/firma.ts'
@@ -68,7 +68,7 @@ async function comoLaPersona(correo: string, persona: string): Promise<SupabaseC
   return createClient(SUPABASE_URL, ANON, { auth: { persistSession: false, autoRefreshToken: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } })
 }
 
-// ── Las cuatro consultas ──────────────────────────────────────────────────────────────────────────────────────────────────
+// ── Las cinco consultas ──────────────────────────────────────────────────────────────────────────────────────────────────
 interface Quien { permiso: string; cuenta: string; persona: string; correo: string | null; despacho: string; porque_no: string | null }
 
 /** Los conceptos de los recibos y cómo se pagó. Si a la persona no se le deja leerlos, las cifras salen igual, sin ese detalle. */
@@ -95,6 +95,11 @@ async function consultar(q: Quien, consulta: IdConsulta, valor: string): Promise
     if (error) return { texto: textoError(error, q.despacho), error: true }
     return { texto: textoFicha(data as MaterialFicha, hoy), filas: (data as MaterialFicha).filas.length }
   }
+  if (consulta === 'ver_quien_debe') {
+    const { data, error } = await bd.rpc('conta_cobro_conector_deudores', { p_cuenta: q.cuenta, p_persona: valor || null })
+    if (error) return { texto: textoError(error, q.despacho), error: true }
+    return { texto: textoDeudores(data as Deudores, valor, hoy), filas: (data as Deudores).empresas.reduce((n, e) => n + e.cuotas.length, 0) }
+  }
   if (consulta === 'correo_cobro_pendiente') {
     const [{ data, error }, firma] = await Promise.all([
       bd.rpc('conta_cobro_conector_correo', { p_cuenta: q.cuenta, p_party: valor }),
@@ -117,8 +122,9 @@ async function consultar(q: Quien, consulta: IdConsulta, valor: string): Promise
 async function ejecutar(q: Quien, consulta: IdConsulta, valor: string): Promise<Resultado> {
   if (q.porque_no) return { texto: q.porque_no, error: true }
   if (!q.correo) return { texto: 'Tu usuario de Sumied no tiene correo de entrada. Habla con el administrador de tu despacho.', error: true }
-  if (consulta !== 'buscar_cliente' && !esUuid(valor)) return { texto: 'Ese id de cliente no vale. Búscalo antes con buscar_cliente.', error: true }
-  const { data: peticion, error } = await admin.rpc('conta_conector_apuntar', { p_permiso: q.permiso, p_consulta: consulta, p_party: consulta === 'buscar_cliente' ? null : valor })
+  const deUnCliente = consulta !== 'buscar_cliente' && consulta !== 'ver_quien_debe'
+  if (deUnCliente && !esUuid(valor)) return { texto: 'Ese id de cliente no vale. Búscalo antes con buscar_cliente.', error: true }
+  const { data: peticion, error } = await admin.rpc('conta_conector_apuntar', { p_permiso: q.permiso, p_consulta: consulta, p_party: deUnCliente ? valor : null })
   if (error) { console.error('[conta-conector] apuntar:', error.message); return { texto: textoError(error, q.despacho), error: true } }
   if (peticion === null) return { texto: 'Has llegado al tope de preguntas de hoy a Sumied. Mañana se pone a cero.', error: true }
   let r: Resultado & { filas?: number }
