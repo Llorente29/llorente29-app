@@ -6,14 +6,18 @@
 //   · emitidas y recibidas de 2025 y 2026: qué suman sus grupos frente a la base (g_b) y qué le sobra al total (resto = total − bases −
 //     cuotas − recargo + retención). En céntimos solo si es menos de 1 €; si no, «grande»;
 //   · las de TipoFactura 6 y las que no casan: sus grupos y a qué suma cada una (base, base + resto, otra cosa).
+//   · los grupos de gastos desde el 28 (de qué hablan); con LEER_EMITIDAS=0, solo eso.
 //   ERP10_PRUEBAS='{…}' LEER_EMPRESA=160,680 [EJERCICIOS=2025,2026] npx tsx scripts/conta/erp10/prueba-lote22-99999.ts
 
+import { createHash } from 'node:crypto'
 import { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente.ts'
 
 const CODIGOS = String(process.env.LEER_EMPRESA ?? '').split(',').map((x) => x.trim()).filter((x) => /^\d{1,6}$/.test(x))
 const EJS = String(process.env.EJERCICIOS || '2025,2026').split(',').map(Number).filter((x) => x >= 2000 && x <= 2100)
 /** La puerta (salida-segura.mjs) solo deja pasar claves y enteros: una clase en palabras va al final de la clave. */
 const sal = (clave: string, valor: number | string) => console.log(typeof valor === 'number' ? `@@ ${clave} ${Math.trunc(valor)}` : `@@ ${`${clave}.${valor}`.toLowerCase()} 1`)
+
+const huella = (x: string) => createHash('sha256').update(x.trim().toUpperCase()).digest('hex').slice(0, 16)
 
 type Fila = Record<string, unknown>
 const num = (v: unknown) => (typeof v === 'number' ? v : Number(v ?? 0) || 0)
@@ -58,10 +62,11 @@ for (const cod of CODIGOS) {
       if (Number(clave) < 28) continue
       sal(`c${cod}.grupo${clave}`, /inver/i.test(d) ? 'inversion' : /amort/i.test(d) ? 'amortizacion' : /dedu/i.test(d) ? 'no_deducible' : /iva|i\.v\.a/i.test(d) ? 'iva' : 'otro')
       sal(`c${cod}.grupo${clave}.letras`, d.length)
+      console.log(`@@ c${cod}.grupo${clave}.huella ${huella(d)}`)
       for (const [c, v] of Object.entries(g)) if (typeof v === 'boolean' || typeof v === 'number') sal(`c${cod}.grupo${clave}.${c.toLowerCase().slice(0, 20)}`, Number(v))
     }
   } catch (e) { sal(`c${cod}.grupos_fallo`, Number((e as { status?: number })?.status ?? 0)) }
-  if (process.env.SOLO_GRUPOS === '1') continue
+  if (String(process.env.LEER_EMITIDAS ?? '').trim() === '0') continue
   for (const ej of EJS) for (const [lib, ruta, gr, im] of [
     ['e', '/api/facturasestimaciones/emitidas', 'GrupoIngresos', 'ImporteIngreso'], ['r', '/api/facturasestimaciones/recibidas', 'GrupoGastos', 'ImporteGasto']] as const) {
     const p = `c${cod}.y${ej}.${lib}`
