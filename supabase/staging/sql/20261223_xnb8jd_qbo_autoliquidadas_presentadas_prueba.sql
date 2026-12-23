@@ -22,6 +22,12 @@ do $$ begin
   end if;
 end $$;
 set local statement_timeout = '120s';
+-- Como en producción: allí el jit está apagado (encendido, cada 349 tarda 5 s en compilarse).
+set local jit = off;
+-- El 347 y el 349, como están en producción: staging puede tener los de antes (allí solo pasaron sus pruebas).
+\i supabase/migrations/20261223T1000_z4r10c_347_lo_traido_con_su_nif.sql
+\i supabase/migrations/20261223T1130_z4r10c_347_sin_los_suplidos.sql
+\i supabase/migrations/20261223T1400_xnb8jd_traer_autoliquidadas.sql
 
 -- 1 · Sin la empresa de QBO, nada.
 create temp table _p1 on commit drop as select md5(string_agg(to_jsonb(v)::text, ';' order by v.id)) as h from public.vat_book_entry v;
