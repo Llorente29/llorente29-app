@@ -1,8 +1,8 @@
 {
- "_que": "ESP7d (1500) · cambia una función de la comparación con ERP10 y vuelve a pedir un documento de QBO. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-22T23:50Z",
+ "_que": "ESP7e (1900) · un cobro de QBO vuelve a la cuenta de su cliente, como en ERP10. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T05:30Z",
  "tanda": {
-  "supabase/migrations/20261223T1500_1udvoo_esp7d_303_en_borrador.sql": "c4dc086c7a5e062822eb66c2155ccae2"
+  "supabase/migrations/20261223T1900_1udvoo_esp7e_cobro_4324.sql": "e688ecac7ff89a0fd47efecf8851e50f"
  },
  "contexto": {
   "tablas": [],
