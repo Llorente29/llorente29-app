@@ -40,6 +40,7 @@ import {
 } from './modificar'
 import { corregirTexto, lineasParaTexto, sePuedeCorregirTexto } from './modificar'
 import { fechaFueraDeOrden, serieInicial, seriesElegibles } from './serieAlEmitir'
+import { teclaEnLista } from './teclaEnLista'
 import './modificar.css'
 
 const fecha = (iso: string | null | undefined) => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '')
@@ -190,6 +191,9 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const series = useLeer(esNueva && datosNueva ? () => seriesParaEmitir(datosNueva.companyId, anioSeries) : null, `${datosNueva?.companyId}:${anioSeries}:e8-series:${vuelta}`).datos
   const [buscando, setBuscando] = useState<string | null>(null)
   const [candidatos, setCandidatos] = useState<Cliente[]>([])
+  const [marcado, setMarcado] = useState(-1)
+  // De qué texto son los candidatos: mientras llega la búsqueda nueva, el teclado no elige de la anterior.
+  const [candidatosDe, setCandidatosDe] = useState<string | null>(null)
   const [nuevoCli, setNuevoCli] = useState<{ saldo: number | null } | null>(null)
   const [confirmar, setConfirmar] = useState(false)
   const [pagador, setPagador] = useState(true)
@@ -205,7 +209,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   useEffect(() => {
     if (buscando === null || !antes) return
     let vivo = true
-    const t = setTimeout(() => { buscarClientes(accountId, antes.companyId, buscando).then((r) => { if (vivo) setCandidatos(r) }, () => { if (vivo) setCandidatos([]) }) }, 220)
+    const t = setTimeout(() => { buscarClientes(accountId, antes.companyId, buscando).then((r) => { if (vivo) { setCandidatos(r); setCandidatosDe(buscando); setMarcado(-1) } }, () => { if (vivo) { setCandidatos([]); setMarcado(-1) } }) }, 220)
     return () => { vivo = false; clearTimeout(t) }
   }, [buscando, accountId, antes])
 
@@ -352,6 +356,18 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
     if (k.key === 'F2') { k.preventDefault(); if (hay && !guardando) { if (esNueva) void emitir(); else setConfirmar(true) } }
     if (k.key === 'Escape' && !confirmar && buscando === null) { k.preventDefault(); if (hayCambio) deshacer(); else if (!esNueva) alSalir({ guardada: false }) }
   }
+  const elegirCliente = (k: Cliente) => {
+    setE({ ...e, cliente: k }); setBuscando(null); setNuevoCli(null); setMarcado(-1)
+    void saldoDe(k.cuenta, antes.companyId, hoy).then((sx) => setNuevoCli({ saldo: sx }))
+  }
+  // AUD1 · El cliente, también con el teclado: Flechas para moverse, Intro para elegir (sin marcar, el único que hay), Escape cierra.
+  const teclaCliente = (k: KeyboardEvent<HTMLInputElement>) => {
+    const r = teclaEnLista({ tecla: k.key, marcado, cuantos: buscando !== null && buscando.trim().length >= 2 && candidatosDe === buscando ? candidatos.length : 0 })
+    if (k.key === 'Escape' && buscando !== null) { k.preventDefault(); k.stopPropagation(); setBuscando(null); return }
+    if (!r) return
+    k.preventDefault()
+    if ('elige' in r) elegirCliente(candidatos[r.elige]); else setMarcado(r.marca)
+  }
   const lineaCambia = (i: number) => cmp && JSON.stringify(e.lineas[i]) !== JSON.stringify(antes.lineas[i])
   const ivaUnico = c.porTipo.length === 1 ? c.porTipo[0] : null
   const chip = esNueva ? <span className="e8-chip" data-tono="azul" data-prueba="e8-chip">{datosNueva?.copiaDe ? 'Nueva, copiada' : 'Nueva'}</span>
@@ -455,7 +471,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
               <Fila columnas="130px minmax(0,1fr) 120px 110px auto">
                 <Campo rotulo="Cliente" para="e8-cliente" como={como('libre')} cambio={cmp && cambiaCliente} antes={antes.cliente.cuenta ?? ''} lupa={() => { setBuscando(''); document.getElementById('e8-cliente')?.focus() }}>
                   {mod ? <input id="e8-cliente" className="pl-codigo" aria-label="Cliente: escribe su nombre o su NIF" placeholder="Nombre o NIF" value={buscando ?? e.cliente.cuenta ?? ''}
-                    onFocus={() => setBuscando('')} onChange={(x) => setBuscando(x.target.value)} onBlur={() => setTimeout(() => setBuscando(null), 180)} data-prueba="e8-cliente" />
+                    onFocus={() => setBuscando('')} onChange={(x) => { setBuscando(x.target.value); setMarcado(-1) }} onKeyDown={teclaCliente}
+                    role="combobox" aria-autocomplete="list" aria-expanded={buscando !== null} aria-controls="e8-clientes" aria-activedescendant={buscando !== null && candidatos[marcado] ? `e8-cliente-${marcado}` : undefined} onBlur={() => setTimeout(() => setBuscando(null), 180)} data-prueba="e8-cliente" />
                     : <input id="e8-cliente" className="pl-codigo" readOnly tabIndex={-1} value={antes.cliente.cuenta ?? ''} />}
                 </Campo>
                 <Campo rotulo="Nombre" como={como('calc')} cambio={cmp && cambiaCliente} antes={antes.cliente.nombre}><input readOnly tabIndex={-1} value={e.cliente.nombre} data-prueba="e8-nombre" /></Campo>
@@ -464,13 +481,13 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                 <div className="e8-ficha-cli"><Link to={rutaConta(CONTA.rutas.tercero, { partyId: e.cliente.id })}><UserRound size={13} aria-hidden="true" />Ficha del cliente</Link></div>
               </Fila>
               {mod && buscando !== null && (
-                <ul className="e8-lista" role="listbox" aria-label="Clientes" data-prueba="e8-clientes">
+                <ul id="e8-clientes" className="e8-lista" role="listbox" aria-label="Clientes" data-prueba="e8-clientes">
                   {buscando.trim().length < 2 ? <li className="e8-gris">Escribe dos letras del nombre o del NIF.</li>
                     : candidatos.length === 0 ? <li className="e8-gris">Ningún cliente encaja con lo que buscas.</li>
-                    : candidatos.map((k) => (
-                      <li key={k.id} role="option" aria-selected={k.id === e.cliente.id}
-                        onMouseDown={(x) => { x.preventDefault(); setE({ ...e, cliente: k }); setBuscando(null); setNuevoCli(null)
-                          void saldoDe(k.cuenta, antes.companyId, hoy).then((sx) => setNuevoCli({ saldo: sx })) }}>
+                    : candidatos.map((k, i) => (
+                      <li key={k.id} id={`e8-cliente-${i}`} role="option" aria-selected={marcado >= 0 ? i === marcado : k.id === e.cliente.id} data-marcado={i === marcado ? '' : undefined}
+                        ref={i === marcado ? (li) => li?.scrollIntoView({ block: 'nearest' }) : undefined}
+                        onMouseDown={(x) => { x.preventDefault(); elegirCliente(k) }}>
                         <b className="pl-codigo">{k.cuenta ?? 'sin 430'}</b> · {k.nombre} · <span className="pl-codigo">{k.nif || 'sin NIF'}</span></li>))}
                 </ul>
               )}

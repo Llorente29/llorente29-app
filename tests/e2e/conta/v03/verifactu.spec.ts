@@ -47,7 +47,7 @@ test('el alta (tablero 25): tres pasos, el candado dicho antes, otros programas 
   const alta = page.locator('[data-prueba="verifactu-alta"]')
   await expect(alta.getByRole('heading', { level: 1, name: 'Verifactu: tus facturas, directas a Hacienda' })).toBeVisible({ timeout: 30_000 })
   // Paso 1: la empresa de D, sociedad, y desde cuándo le obliga.
-  await expect(alta.getByRole('region', { name: 'Paso 1: Tus datos' })).toContainText('B12345682 · sociedad: te obliga desde el 1 de enero de 2027')
+  await expect(alta.getByRole('region', { name: 'Paso 1: Tus datos' })).toContainText('B12345682 · sociedad: te obliga antes del 6 de octubre de 2028')
   // Paso 2: la vía de colaborador, recomendada y dicha como cerrada; la del certificado, sin certificado en D.
   await expect(alta.getByText('Recomendado')).toBeVisible()
   await expect(alta.locator('[data-prueba="colaborador-cerrado"]')).toBeVisible()
@@ -63,7 +63,7 @@ test('el alta (tablero 25): tres pasos, el candado dicho antes, otros programas 
   const otros = alta.locator('[data-prueba="otros-programas"]')
   await otros.getByRole('radio', { name: /Sí, también con/ }).check()
   await otros.getByRole('checkbox', { name: 'Excel, Word o a mano' }).check()
-  await expect(otros.locator('[data-prueba="aviso-otros-programas"]')).toContainText('no cumple desde 2027')
+  await expect(otros.locator('[data-prueba="aviso-otros-programas"]')).toContainText('no cumplirá cuando Verifactu sea obligatorio (6 de octubre de 2028)')
   if (CARRIL !== null && lado(page) === 'ordenador') {
     await otros.getByRole('button', { name: 'Guardar' }).click()
     const dicho = otros.getByRole('status').filter({ hasText: /Guardado:|verifactu_otros_programas|function/ })
@@ -172,7 +172,7 @@ test('la rechazada (tableros 26 y 27), con la respuesta de Hacienda simulada', a
   await expect(page.locator('.s-lista-cargando')).toHaveCount(0, { timeout: 30_000 })
   if (lado(page) === 'ordenador') await expect(page.getByRole('table').first().getByRole('columnheader').filter({ hasText: /^Hacienda/ })).toBeVisible()
   await expect(page.getByText(/^Rechazada/).first()).toBeVisible()
-  await expect(page.locator('[data-prueba="pie-hacienda"]')).toContainText('Verifactu empieza el 1 de enero de 2027')
+  await expect(page.locator('[data-prueba="pie-hacienda"]')).toContainText('Verifactu es obligatorio antes del 6 de octubre de 2028')
   await page.evaluate(() => document.fonts.ready)
   await foto(page, 'tablero-26')
 
