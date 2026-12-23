@@ -1,0 +1,3 @@
+# EMC1 · Las emitidas del despacho a sus clientes. En ROLLBACK.
+supabase/migrations/20261224T0230_f2g5nn_emitida_a_su_cliente.sql
+supabase/staging/sql/20261224_f2g5nn_emitida_a_su_cliente_prueba.sql

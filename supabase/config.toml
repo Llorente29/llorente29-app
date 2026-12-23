@@ -673,6 +673,11 @@ verify_jwt = false
 [functions.conta-factura-pdf-falta]
 verify_jwt = false
 
+# EMC1 (23/12) conta-emitidas-a-clientes · Las facturas que emite el despacho, a los gastos de cada cliente, con su PDF. Solo con x-cron-secret (la
+# despierta la base cada diez minutos, conta_emitidas_a_clientes_despertar). No envía correos ni escribe en ERP10.
+[functions.conta-emitidas-a-clientes]
+verify_jwt = false
+
 # IAN1 (21/12) conta-conector · El conector de Sumied para la IA de cada usuario (su Claude o su ChatGPT), solo lee. La IA no
 # trae una sesión de Sumied sino una llave nuestra, que la función comprueba en cada petición; nuestras pantallas sí la traen.
 [functions.conta-conector]
