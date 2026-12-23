@@ -61,6 +61,10 @@ describe('X10e · los días del TPV por la conexión', () => {
     expect(queVaAEntrar({ recibidas: 0, emitidas: 0, mes: 'octubre de 2026', prueba: { clase: 'dia', numero: '5001-5048', tercero: 'el día 05/10', total: 55000 } }))
       .toBe('Va a entrar en ERP10 un solo día del TPV de octubre de 2026, para probar: el día 05/10, las facturas 5001-5048 (550,00 €), con su factura del día y su cobro. Si algo sale mal, se corrige a mano en ERP10: Sumied no puede borrarlo.')
   })
+  it('R16c · el de prueba que va como su libro de IVA dice cuántas facturas entran', () => {
+    expect(queVaAEntrar({ recibidas: 0, emitidas: 0, mes: 'octubre de 2026', prueba: { clase: 'dia', numero: '5001-5048', tercero: 'el día 05/10', total: 55000, facturas: 7 } }))
+      .toContain('las facturas 5001-5048 (550,00 €), con las 7 facturas de su libro de IVA y su cobro. ')
+  })
   it('después: un día de un asiento (con los dos números) y uno de dos (su cobro, con su día); el cobro que falla, con su porqué', () => {
     expect(loQueHaEntrado([
       { numero: '5001-5048', clase: 'dia', estado: 'en_erp10', serie: '1', documento: 1000, cobro: { serie: '1', documento: 5000 } },

@@ -39,6 +39,10 @@ const tablas: Record<string, Fila[]> = {
   conta_crm_atributo: [lista('servicio', 'Servicio', [['alta_autonomo', 'Alta autónomo', 48.4], ['sociedad', 'Creación de sociedad', 1000], ['asesoria_online', 'Asesoría mensual', 60.5], ['renta', 'Renta', 78.65]]),
     lista('canal', 'Canal', [['whatsapp', 'WhatsApp'], ['web', 'Web'], ['llamada', 'Llamada'], ['recomendacion', 'Recomendación']]), lista('motivo_perdida', 'Motivo de pérdida', [['precio', 'Le parece caro'], ['otra', 'Ya tiene otra asesoría'], ['no_contesta', 'No contesta'], ['no_necesita', 'Ya no lo necesita']]), { ...lista('actividad', 'Actividad', []), tipo: 'texto', opciones: {} }],
   conta_crm_archivo: [{ id: 'f1', objeto: 'registro', objeto_id: 'v6', nombre: 'Propuesta de servicios.pdf', ruta: 'x', bytes: 184000, subido_por: 'u1', creado_at: dia(-2), borrado_at: null }],
+  conta_crm_tarea_plantilla: [
+    { id: 'pl1', account_id: 'c', nombre: 'Alta de autónomo', titulo: 'Alta de autónomo', dias_vence: 2, pide_aprobacion: true, subtareas: [], archivado_at: null, listas: [{ nombre: 'Alta', puntos: ['Revisar el formulario', 'Llamar para confirmar los datos', 'Pedir el certificado electrónico', 'Autorizar en Sistema RED', 'Alta en Hacienda, modelo 037', 'Alta en la Seguridad Social', 'Crear la ficha y guardar los documentos', 'Mandar la bienvenida'] }] },
+    { id: 'pl2', account_id: 'c', nombre: 'Alta de empleado', titulo: 'Alta de empleado', dias_vence: null, pide_aprobacion: false, subtareas: [], archivado_at: null, listas: [{ nombre: 'Alta', puntos: ['Contrato', 'Alta en la Seguridad Social', 'Contestar al cliente'] }] },
+  ],
   conta_crm_regla: [{ id: 'rg1', account_id: 'c', objeto_id: 'o3', nombre: 'Si pasan 3 días sin respuesta, crear la tarea de llamar', activa: true, archivado_at: null, disparador: { tipo: 'dias_sin_actividad', dias: 3 }, condiciones: [{ campo: 'paso_id', op: 'igual', valor: 'v-propuesta_enviada' }], acciones: [{ tipo: 'crear_tarea', titulo: 'Llamar a {nombre}', dias_vence: 1, responsable: 'responsable' }] },
     { id: 'rg2', account_id: 'c', objeto_id: 'o3', nombre: 'Pedir el DNI y los datos fiscales', activa: true, archivado_at: null, disparador: { tipo: 'entra_paso', paso_id: 'n-pedir' }, condiciones: [], acciones: [{ tipo: 'crear_tarea', titulo: 'Pedir los datos fiscales a {nombre}', dias_vence: 0, responsable: 'responsable' }] },
     { id: 'rg3', account_id: 'c', objeto_id: 'o3', nombre: 'Avisar', activa: true, archivado_at: null, disparador: { tipo: 'entra_paso', paso_id: 'n-pedir', solo_si_sigue: true }, condiciones: [], acciones: [{ tipo: 'esperar', dias: 5 }, { tipo: 'avisar', texto: '{nombre} sigue sin mandar sus datos' }] }],
@@ -137,6 +141,7 @@ function consulta(nombre: string) {
       return Promise.resolve({ data: una ? r[0] ?? null : structuredClone(r), error: null }).then(ok)
     },
     update: (x: Fila) => { cambios = x; return q },
+    insert: (x: Fila) => { const f = { id: `nuevo${(tablas[nombre] ??= []).length + 1}`, creado_at: dia(0), archivado_at: null, ...x }; tablas[nombre].push(f); filtros.push((y) => y.id === f.id); return q },
     eq: (k: string, v: unknown) => { filtros.push((f) => valor(f, k) === v); return q },
     in: (k: string, v: unknown[]) => { filtros.push((f) => v.includes(valor(f, k))); return q },
     is: (k: string, v: unknown) => { filtros.push((f) => (valor(f, k) ?? null) === v); return q },
@@ -145,7 +150,7 @@ function consulta(nombre: string) {
     range: (a: number, b: number) => { tramo = [a, b]; return q },
     maybeSingle: () => { una = true; return q }, single: () => { una = true; return q },
   }
-  for (const m of ['select', 'order', 'limit', 'or', 'lte', 'neq', 'contains', 'upsert', 'insert', 'ilike']) q[m] = () => q
+  for (const m of ['select', 'order', 'limit', 'or', 'lte', 'neq', 'contains', 'upsert', 'ilike']) q[m] = () => q
   return q
 }
 export const isSupabaseEnabled = true

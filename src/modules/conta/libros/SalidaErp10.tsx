@@ -83,6 +83,9 @@ const facturas = (n: number, clase: Clase | 'dia') => clase === 'asiento' ? `${n
   : `${n} ${n === 1 ? 'factura' : 'facturas'} ${clase === 'emitida' ? (n === 1 ? 'emitida' : 'emitidas') : (n === 1 ? 'recibida' : 'recibidas')}`
 const CLASES: (Clase | 'dia')[] = ['emitida', 'dia', 'recibida', 'asiento']
 
+/** R16c · Lo que se dice al dar por buena la de prueba: el mes todavía no está igual. */
+const PRUEBA_BUENA = 'La prueba está bien: es igual en Sumied y en ERP10. Lo demás del mes sale ahora solo; el mes todavía no queda igual. Cuando acabe, vuelve a comparar.'
+
 export function SalidaErp10() {
   const L = useLibros()
   const hoy = hoyEnMadrid()
@@ -270,7 +273,7 @@ export function SalidaErp10() {
       // X08 · Los asientos que se cuentan son los del X07; el cobro de cada día va con su día.
       const nA = s.listas.asientos.length
       const nD = s.ficheros.dias.length
-      const partes = [`${cuentas} ${cuentas === 1 ? 'cuenta nueva' : 'cuentas nuevas'}`, `${facturas(nE, 'emitida')} (${importe(s.totalEmitidas)} €)`, `${facturas(nR, 'recibida')} (${importe(s.totalRecibidas)} €)`]
+      const partes = [`${cuentas} ${cuentas === 1 ? 'cuenta' : 'cuentas'}`, `${facturas(nE, 'emitida')} (${importe(s.totalEmitidas)} €)`, `${facturas(nR, 'recibida')} (${importe(s.totalRecibidas)} €)`]
       if (nD) partes.push(`${facturas(nD, 'dia')} (${importe(s.totalDias)} €)`)
       if (nA) partes.push(`${facturas(nA, 'asiento')} (${importe(s.totalAsientos)} €)`)
       const texto = `Descargado: ${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}.`
@@ -360,7 +363,9 @@ export function SalidaErp10() {
     if (!mes || !subido || !fecha || !comparacion || (!comparacion.igualable && !pruebaIgual) || haciendo) return
     setFallo(null); setDicho(null); setHaciendo('Apuntando…')
     try {
-      setDicho(await ponerIgualado(L.companyId, { mes, fichero: subido.nombre, fecha, cuentas: comparacion.cuentas.length, conDiferencia: comparacion.noIgual.length, quien: L.quien }))
+      const texto = await ponerIgualado(L.companyId, { mes, fichero: subido.nombre, fecha, cuentas: comparacion.cuentas.length, conDiferencia: comparacion.noIgual.length, quien: L.quien })
+      // R16c · Con el mes aún con diferencias solo se ha dado por buena la prueba: la frase de la base («queda igual») no vale.
+      setDicho(comparacion.igualable ? texto : PRUEBA_BUENA)
       setVueltaC((v) => v + 1)
     } catch (e) {
       setFallo(`No se ha dado por igualado: ${e instanceof Error ? e.message : 'no ha contestado'}`)
@@ -390,7 +395,7 @@ export function SalidaErp10() {
   // X10b · Lo que sale por la conexión: las recibidas medidas (interior, hasta tres IVA; A28, y con una retención medida); X10c, y las emitidas
   // (hasta tres IVA). Por clase, la primera vez una sola; las demás, después de comprobarla. El servidor arma cada factura
   // desde la base: aquí solo se dice cuáles.
-  type PorLaConexion = { clase: ClaseConexion; entryId: string; numero: string; tercero: string; total: number; serie?: string; retencion?: boolean; pdf?: boolean }
+  type PorLaConexion = { clase: ClaseConexion; entryId: string; numero: string; tercero: string; total: number; serie?: string; retencion?: boolean; pdf?: boolean; facturas?: number }
   const recibidasConexion: PorLaConexion[] = (s?.ficheros.recibidas ?? []).filter((f) => f.api && salePorLaConexion(f.api))
     .map((f) => ({ clase: 'recibida', entryId: f.entryId, numero: f.api!.numero, tercero: f.api!.nombre, total: f.api!.total }))
   const emitidasConexion: PorLaConexion[] = (s?.ficheros.expedidas ?? []).filter((f) => f.api && f.api.iva.length <= 3)
@@ -400,7 +405,7 @@ export function SalidaErp10() {
     .map((f) => ({ clase: 'asiento', entryId: f.entryId, numero: f.api!.numero, tercero: f.api!.apuntes.find((l) => l.concepto.trim())?.concepto ?? '', total: f.api!.apuntes.reduce((t, l) => t + l.debe, 0) }))
   // X10e · Los días del TPV: su factura del día y su cobro (el servidor los arma con la misma pieza que el Excel).
   const diasConexion: PorLaConexion[] = (s?.ficheros.dias ?? []).filter((d) => d.api && d.cobro)
-    .map((d) => ({ clase: 'dia', entryId: d.entryId, numero: d.api!.numero, tercero: `el día ${d.api!.fechaFactura.slice(8, 10)}/${d.api!.fechaFactura.slice(5, 7)}`, total: d.api!.total }))
+    .map((d) => ({ clase: 'dia', entryId: d.entryId, numero: d.api!.numero, tercero: `el día ${d.api!.fechaFactura.slice(8, 10)}/${d.api!.fechaFactura.slice(5, 7)}`, total: d.api!.total, facturas: s?.listas.tpv.find((x) => x.entryId === d.entryId)?.partes?.length }))
   const porClase: Record<ClaseConexion, PorLaConexion[]> = { recibida: recibidasConexion, emitida: emitidasConexion, asiento: asientosConexion, dia: diasConexion }
   const nPorExcel = (s?.ficheros.recibidas.length ?? 0) - recibidasConexion.length + (s?.ficheros.expedidas.length ?? 0) - emitidasConexion.length
   // Regla 7 · Un día que sale en el Excel pero no por la conexión (no debería: lo arma la misma pieza) y los días que no salen de ninguna forma, dichos.
@@ -452,6 +457,8 @@ export function SalidaErp10() {
 
   const ultima = datos.datos?.lotes[0] ?? null
   const nCambiadas = (datos.datos?.cambiadas.length ?? 0) + (s?.corregidas.length ?? 0)
+  // R16c · Los clientes dados de alta aquí, mientras sus cuentas sigan sin salir.
+  const altasSinSalir = (datos.datos?.ds.altas ?? []).filter((x) => s?.listas.cuentas.some((c) => c.codigo === x.codigo))
   const nMirar = s ? CLASES.reduce((t, k) => t + (s.sinPdf.some((x) => x.clase === k) && !sinPdfAceptadas ? 1 : 0) + (s.noPuedenSalir.some((x) => x.clase === k) ? 1 : 0), 0) + (nCambiadas ? 1 : 0) + (dudas.datos?.length ? 1 : 0) : 0
 
   const irALaConexion = () => {
@@ -484,7 +491,7 @@ export function SalidaErp10() {
           </>}
           {paso === 3 && <>
             {yaIgualado
-              ? <button type="button" className="cxe-grande cxe-igualado-hecho" disabled>✓ Igualado</button>
+              ? <button type="button" className="cxe-grande cxe-igualado-hecho" disabled>{comparacion && !comparacion.igualable ? '✓ Prueba buena' : '✓ Igualado'}</button>
               : <button type="button" className="cxe-grande cxe-igualar" disabled={!!porQueNoIgualar || !!haciendo} title={porQueNoIgualar} onClick={() => { void igualar() }}>
                   {pruebaIgual && comparacion && !comparacion.igualable ? 'Dar por buena la de prueba' : 'Darlo por igualado'} <kbd className="cxe-kbd">Intro</kbd>
                 </button>}
@@ -522,7 +529,7 @@ export function SalidaErp10() {
           <p>{queVaAEntrar({
             recibidas: aSacar.filter((x) => x.clase === 'recibida').length, emitidas: aSacar.filter((x) => x.clase === 'emitida').length,
             asientos: aSacar.filter((x) => x.clase === 'asiento').length, dias: aSacar.filter((x) => x.clase === 'dia').length, mes: mesEnPalabras(mes),
-            prueba: pruebaPrimero && aSacar[0] ? { clase: aSacar[0].clase, numero: aSacar[0].numero, tercero: aSacar[0].tercero, total: aSacar[0].total, ...(aSacar[0].serie ? { serie: aSacar[0].serie } : {}) } : null,
+            prueba: pruebaPrimero && aSacar[0] ? { clase: aSacar[0].clase, numero: aSacar[0].numero, tercero: aSacar[0].tercero, total: aSacar[0].total, ...(aSacar[0].serie ? { serie: aSacar[0].serie } : {}), ...(aSacar[0].facturas ? { facturas: aSacar[0].facturas } : {}) } : null,
             empresa: empresaErp10.datos ?? null,
             seriesEmitidas: aSacar.filter((x) => x.clase === 'emitida').map((x) => x.serie ?? '1'),
             conRetencion: aSacar.some((x) => x.retencion),
@@ -585,9 +592,9 @@ export function SalidaErp10() {
             </div>
             {s.comprobaciones.length > 0 && <ul className="cxe-comprobaciones" aria-label="Comprobaciones">{s.comprobaciones.map((c) => <li key={c}>{c}</li>)}</ul>}
             {/* R16 · Los clientes con NIF de los días del TPV que la salida acaba de dar de alta en Sumied: salen primero, en las fichas nuevas. */}
-            {(datos.datos?.ds.altas?.length ?? 0) > 0 && (
+            {altasSinSalir.length > 0 && (
               <p className="cxe-pie-gris" role="status" data-prueba="altas-clientes">
-                Dados de alta en Sumied, para sus facturas con NIF del TPV: {datos.datos!.ds.altas!.map((x) => `${x.nombre} (${x.nif}) con la ${x.codigo}`).join(', ')}. Salen primero, en las cuentas nuevas.
+                Dados de alta en Sumied, para sus facturas con NIF del TPV: {altasSinSalir.map((x) => `${x.nombre} (${x.nif}) con la ${x.codigo}`).join(', ')}. Salen primero, en «Cuentas que usan».
               </p>
             )}
           </div>
@@ -671,7 +678,7 @@ export function SalidaErp10() {
                   <thead><tr><th>Hecho</th><th>Fichero</th><th>Botón de ERP10</th><th>Qué lleva</th></tr></thead>
                   <tbody>
                     {[
-                      ...(hecho.cuentas ? [{ f: 'subcuentas.xlsx', b: 'Subcuentas', q: `${hecho.cuentas} ${hecho.cuentas === 1 ? 'cuenta nueva' : 'cuentas nuevas'}` }] : []),
+                      ...(hecho.cuentas ? [{ f: 'subcuentas.xlsx', b: 'Subcuentas', q: `${hecho.cuentas} ${hecho.cuentas === 1 ? 'cuenta' : 'cuentas'}` }] : []),
                       // X36c · Un libro por serie: cada uno se importa en la serie de sus facturas.
                       ...hecho.expedidas.map((l) => ({ f: l.nombre,
                         b: serieDelLibro(l.nombre) ? `Facturas, eligiendo «Facturas emitidas», en la serie ${serieDelLibro(l.nombre)}` : 'Facturas, eligiendo «Facturas emitidas»',
@@ -752,7 +759,7 @@ function Lista({ s, fila }: { s: Salida; fila: FilaQueSale['id'] }) {
         <table className="cxe-tabla cxe-sub" aria-label={titulo}>
           <thead><tr><th>Cuenta</th><th>En ERP10</th><th>Nombre</th><th>NIF</th></tr></thead>
           <tbody>{s.listas.cuentas.length ? s.listas.cuentas.map((c) => <tr key={c.codigo}><td>{c.codigo}</td><td>{c.codigoErp10}</td><td>{c.nombre}</td><td>{c.nif ?? ''}</td></tr>)
-            : <tr><td colSpan={4}>Ninguna: todas las que usan ya están en ERP10.</td></tr>}</tbody>
+            : <tr><td colSpan={4}>Ninguna: todas las que usan han salido ya antes.</td></tr>}</tbody>
         </table>
       )}
       {(fila === 'recibidas' || fila === 'emitidas') && (

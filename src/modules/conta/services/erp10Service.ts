@@ -269,15 +269,31 @@ export async function leerAsientosPorSalir(companyId: string, mes: string): Prom
 // R16 · Nombres dentro de cadena (regla 40), de la migración 20261122T0810_r16_erp10_dia_por_serie_anade y cruzados con su prueba
 // de staging: conta_erp10_clientes_tpv (nif, nombre, codigo, nuevo) y conta_erp10_dias_tpv_libro (dias: {entryId: filas}; cuentas).
 // Antes de leer los días, la salida da de alta en Sumied a los clientes con NIF que no tienen su 430 (y lo dice).
+// R16c · De una en una por empresa: al cambiar de mes nada más abrir, los dos meses daban de alta al mismo cliente a la vez y
+// una lectura caía por repetida («party_role_party_id_role_key»). La segunda espera y ya se lo encuentra.
+const altasEnMarcha = new Map<string, Promise<unknown>>()
+function altasDeUnaEnUna<T>(companyId: string, hacer: () => Promise<T>): Promise<T> {
+  const r = (altasEnMarcha.get(companyId) ?? Promise.resolve()).catch(() => undefined).then(hacer)
+  altasEnMarcha.set(companyId, r)
+  return r
+}
+
+/** R16c · Los que ha dado de alta esta pantalla, por empresa: si los dio la lectura de otro mes (u otra vez), también se dicen. */
+const altasDadas = new Map<string, Map<string, { nif: string; nombre: string; codigo: string }>>()
+
 export async function leerDiasTpvPorSalir(companyId: string, mes: string, quien: string | null = null): Promise<DiasPorSalir> {
-  const altas = await rpc<{ nif: string; nombre: string; codigo: string; nuevo: boolean }[] | null>('conta_erp10_clientes_tpv', { p_company: companyId, p_mes: mes, p_quien_nombre: quien })
+  const altas = await altasDeUnaEnUna(companyId, () => rpc<{ nif: string; nombre: string; codigo: string; nuevo: boolean }[] | null>('conta_erp10_clientes_tpv', { p_company: companyId, p_mes: mes, p_quien_nombre: quien }))
   const [dias, libro, ventas] = await Promise.all([
     rpc<Record<string, unknown>>('conta_erp10_dias_tpv_por_salir', { p_company: companyId, p_mes: mes }),
     rpc<Record<string, unknown>>('conta_erp10_dias_tpv_libro', { p_company: companyId, p_mes: mes }),
     // R16b · Cuánto vende cada factura en cada cuenta (de la 20261223T2100_8fw50o_dia_por_la_conexion).
     rpc<Record<string, unknown>>('conta_erp10_dias_tpv_ventas', { p_company: companyId, p_mes: mes }),
   ])
-  return { ...aDias(dias, libro, ventas), altas: (altas ?? []).filter((x) => x.nuevo).map((x) => ({ nif: x.nif, nombre: x.nombre, codigo: x.codigo })) }
+  const dadas = altasDadas.get(companyId) ?? new Map<string, { nif: string; nombre: string; codigo: string }>()
+  altasDadas.set(companyId, dadas)
+  for (const x of altas ?? []) if (x.nuevo) dadas.set(x.codigo, { nif: x.nif, nombre: x.nombre, codigo: x.codigo })
+  // Solo las de este mes (las que devuelve la base para él).
+  return { ...aDias(dias, libro, ventas), altas: (altas ?? []).flatMap((x) => dadas.get(x.codigo) ?? []) }
 }
 
 // ── X33 · QBO a ERP10: «Las facturas las emite Cegid» y los asientos de GoCardless ─────────────────────────────────

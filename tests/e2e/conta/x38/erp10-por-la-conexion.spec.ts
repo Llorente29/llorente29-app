@@ -49,6 +49,14 @@ async function cuenta(s: Sesion, hoja: string, nombre: string, vale: (c: { code:
   return ya ?? await api<{ id: string; code: string }>(s, 'POST', 'rpc/company_account_add', { p_company: EMPRESA_A, p_hoja: hoja, p_nombre: nombre, p_quien_nombre: QUIEN })
 }
 
+/** Las claves de la cuenta (inventadas): sola en su carril no las ha dejado ninguna otra prueba, y sin ellas no se saca nada. */
+async function conectar(s: Sesion): Promise<void> {
+  const [con] = await api<{ id: string }[]>(s, 'GET', 'connector?select=id&code=eq.erp10')
+  if (!con) throw new Error('Staging no tiene el conector erp10.')
+  const ya = await api<{ id: string }[]>(s, 'GET', `account_connector?select=id&account_id=eq.${CUENTA_A.id}&connector_id=eq.${con.id}&scope=eq.account`)
+  if (!ya.length) await api(s, 'POST', 'account_connector', { account_id: CUENTA_A.id, connector_id: con.id, scope: 'account', status: 'connected', config: { nombre_bd: 'DESPACHO_INVENTADO' }, created_by_name: QUIEN })
+}
+
 /** La salida a la empresa de la prueba (0007) y una emitida de hoy, sin retención, con su PDF, por el camino de verdad. */
 async function preparar(s: Sesion, hoy: string): Promise<{ numero: string; nif: string }> {
   await api(s, 'POST', 'rpc/conta_erp10_salida_poner', { p_company: EMPRESA_A, p_encender: true, p_codigo: '0007', p_largo: 8, p_desde: `${hoy.slice(0, 8)}01`, p_quien_nombre: QUIEN })
@@ -113,7 +121,8 @@ async function servidorDeMentira(page: Page, s: Sesion, empresa: EmpresaSimulada
         const r = await c.facturaConSuAsiento(String(b.ejercicio), String(b.serie), Number(b.documento))
         return responder(200, { ok: true, texto: `Empresa 7 de ERP10 · asiento ${b.ejercicio}/${b.serie}/${b.documento}\n${facturaEnTexto(r.factura, r.asiento)}` })
       }
-      if (b.accion === 'intercalados') return responder(200, { ok: true, aviso: null })
+      // R16c · Como la función de verdad: el mes, AAAA-MM. La pantalla mandaba AAAA-MM-DD y aquí se le decía que sí.
+      if (b.accion === 'intercalados') return /^\d{4}-\d{2}$/.test(String(b.mes)) ? responder(200, { ok: true, aviso: null }) : responder(400, { error: 'falta mes (AAAA-MM)' })
       return responder(200, { ok: true, frase: 'Conectada con ERP10.', enErp10: [], pdf: [], deSumied: [], ultimoConApuntes: null, filas: [], lineas: 0, documentos: [] })
     } catch (e) { return responder(409, { error: e instanceof Error ? e.message : String(e) }) }
   })
@@ -162,6 +171,7 @@ test('X38 · 1366 × 768: a qué empresa de ERP10 va, cada serie por la conexió
   const errores = vigilar(page)
   const hoy = hoyEnMadrid()
   const mesTexto = `${['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][Number(hoy.slice(5, 7)) - 1]} de ${hoy.slice(0, 4)}`
+  await conectar(s)
   const { numero, nif } = await preparar(s, hoy)
   const empresa: EmpresaSimulada = { cif: nif, apuntes: [], nombre: COPIA, retencionCuenta: '47300000' }
   await servidorDeMentira(page, s, empresa, nif)

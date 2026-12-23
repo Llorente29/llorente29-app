@@ -145,7 +145,7 @@ export function ConexionErp10Tarjeta({ accountId, companyId, quien, conexion, er
           {error && <p className="cxe-conexion-mal" role="alert">{error}</p>}
           {conexion && (
             <>
-              <div className="cxe-conexion-bloque" aria-label="Las claves">
+              <div role="group" className="cxe-conexion-bloque" aria-label="Las claves">
                 <h3>Las claves <span className="cx-ayuda">· una vez para toda la cuenta; se guardan cifradas y no se vuelven a enseñar</span></h3>
                 {conexion.conClaves && !cambiarClaves ? (
                   <p>Claves guardadas · base del despacho <strong>{conexion.nombreBd || '—'}</strong>. <button type="button" className="cxe-enlace" onClick={() => setCambiarClaves(true)}>Cambiarlas</button></p>
@@ -163,7 +163,7 @@ export function ConexionErp10Tarjeta({ accountId, companyId, quien, conexion, er
                   </div>
                 )}
               </div>
-              <div className="cxe-conexion-bloque" aria-label="Esta sociedad">
+              <div role="group" className="cxe-conexion-bloque" aria-label="Esta sociedad">
                 <h3>Esta sociedad <span className="cx-ayuda">· Sumied solo entra en las sociedades con su código: ninguna otra empresa del despacho</span></h3>
                 <div className="cxe-conexion-codigo">
                   <label>Código de empresa en ERP10<input type="text" inputMode="numeric" value={codigo} onChange={(e) => setCodigo(e.target.value)} autoComplete="off" disabled={!!haciendo || deAjustes !== null}
@@ -175,7 +175,7 @@ export function ConexionErp10Tarjeta({ accountId, companyId, quien, conexion, er
                 {!dicho && conexion.estado === 'down' && conexion.ultimoFallo && <p className="cxe-conexion-mal">La última vez no se pudo entrar: {conexion.ultimoFallo}</p>}
               </div>
               {conexion.conClaves && (deAjustes ?? conexion.codigo) && (
-                <div className="cxe-conexion-bloque" aria-label="Mirar una factura de ERP10">
+                <div role="group" className="cxe-conexion-bloque" aria-label="Mirar una factura de ERP10">
                   <h3>Mirar una factura de ERP10 <span className="cx-ayuda">· solo lee: para ver cómo guarda ERP10 una factura metida a mano (por ejemplo, con retención)</span></h3>
                   <div className="cxe-conexion-codigo">
                     <label>Año<input type="text" inputMode="numeric" value={mirar.ejercicio} placeholder="2026" onChange={(e) => setMirar((m) => ({ ...m, ejercicio: e.target.value }))} autoComplete="off" disabled={!!haciendo} style={{ width: 80 }} /></label>

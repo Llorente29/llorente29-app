@@ -61,6 +61,7 @@ import { atarActividades, clavesRepetidas, TEXTO_REPETIDAS, paraLaBase, porEjerc
 import { contarRetenciones, ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "../_shared/erp10IngresosTraer.ts";
 import { bienesParaLaBase, filasDeBienes, RUTA_TRAER_BIENES } from "../_shared/erp10BienesTraer.ts";
 import { avisoIntercalados, deFuera, type Conocido } from "../_shared/erp10Intercalados.ts";
+import { mesEnPalabras } from "../_shared/erp10Salida.ts";
 import { facturaEnTexto, finalDelNif, FrenoErp10, lineas, porTipo, resumenSinDatos, sumarPorCuenta, type ClienteErp10 } from "../_shared/erp10Cliente.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -282,7 +283,7 @@ Deno.serve(async (req) => {
       const apuntes = await c.cliente.apuntesDelMes(mes);
       const conocidos = await conocidosDeSumied(srv, co.account_id, companyId);
       const xs = deFuera(apuntes, conocidos);
-      return json({ ok: true, mes, asientos: apuntes.length, deFuera: xs, aviso: avisoIntercalados(xs, mes) });
+      return json({ ok: true, mes, asientos: apuntes.length, deFuera: xs, aviso: avisoIntercalados(xs, mesEnPalabras(`${mes}-01`)) });
     }
     const desde = dia(b.desde), hasta = dia(b.hasta);
     if (!desde || !hasta || desde > hasta) return json({ error: "faltan desde y hasta (AAAA-MM-DD)" }, 400);
