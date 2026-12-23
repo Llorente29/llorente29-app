@@ -39,6 +39,20 @@ begin
   if exists (select 1 from public.conta_drive_por_buscar(500) b where b.account_id = a) then raise exception 'MIG1: se vuelve a buscar el mismo día'; end if;
   if public._conta_a_punto_desde('2026-12-23') <> '2026-10-01' or public._conta_a_punto_desde('2027-01-25') <> '2026-10-01' or public._conta_a_punto_desde('2027-02-05') <> '2027-01-01' then raise exception 'MIG1: desde'; end if;
 
+  -- El despertador de Drive: con una empresa sin mirar sigue adelante, aunque no haya ninguna carpeta encendida (en local no hay Vault y lo dice).
+  begin
+    update public.conta_drive_carpeta set activa = false where activa;
+    update public.conta_cliente_a_punto set drive_mirado_en = now();
+    perform public._conta_drive_despertar();
+    update public.conta_cliente_a_punto set drive_mirado_en = null where company_id = c[3];
+    begin
+      perform public._conta_drive_despertar();
+      n := 1;
+    exception when undefined_table or invalid_schema_name then n := 2; end;
+    if n = 1 and to_regclass('vault.decrypted_secrets') is null then raise exception 'MIG1: el despertador no se despierta con una empresa por mirar'; end if;
+    raise exception 'deshacer' using errcode = 'P0MIG';
+  exception when sqlstate 'P0MIG' then null; end;
+
   -- Contabilizar solo: la 2 se parece a la 1 (dos días después y el mismo total) y espera; con otro total, no.
   perform set_config('session_replication_role', 'replica', true);
   for k in 1..3 loop
