@@ -35,7 +35,8 @@ const tablas: Record<string, Fila[]> = {
     n('n7', 'Estudio Hipotético SL', 'cobrado', 3, 150), n('n8', 'Óptica Inventada SL', 'cobrado', 3, 88), n('n9', 'Gimnasio Ficticio SL', 'cobrado', 30, 240, '2026-11'), n('n10', 'Librería Hipotética SL', 'cerrado', 12, 60, '2026-11'),
   ].filter(() => !vacia),
   conta_crm_actividad: [{ id: 'a1', registro_id: 'r1', tipo: 'nota', datos: { texto: 'El cliente prefiere firmar por la mañana.' }, autor_id: 'u2', at: dia(-6) }],
-  conta_crm_tarea: [tarea('t1', 'Pedir el DNI de los dos socios', 'r1', dia(1, 18)), tarea('t2', 'Confirmar el domicilio social', 'r1', dia(-1, 18), { responsable_id: 'u3' }), tarea('t3', 'Llamar por el cargo devuelto', 'n5', dia(1, 18), { responsable_id: 'u4', etiquetas: ['cobro_devuelto'] })],
+  conta_crm_tarea: [tarea('t1', 'Pedir el DNI de los dos socios', 'r1', dia(1, 18)), tarea('t2', 'Confirmar el domicilio social', 'r1', dia(-1, 18), { responsable_id: 'u3' }), tarea('t4', 'Enviar los estatutos a la notaría', 'r2', dia(0, 23)), tarea('t5', 'Pedir el DUE firmado', 'r4', dia(6, 18)), tarea('t6', 'Llamar al Registro', 'r6', dia(-3, 18), { responsable_id: 'u3' }),
+    tarea('t3', 'Llamar por el cargo devuelto', 'n5', dia(1, 18), { responsable_id: 'u4', etiquetas: ['cobro_devuelto'] })],
 }
 const mensaje = (id: string, autor_id: string, autor: string, texto: string) => ({ id, tipo: 'mensaje', autor_id, autor, texto, menciones: [], menciona_equipos: [], respuesta_a: null, reacciones: {}, datos: {}, editado_at: null, borrado_at: null, creado_at: dia(-1), archivos: [], objeto: 'registro', objeto_id: 'r1', leido_hasta: null })
 const tocar = (id: unknown, cambios: Fila) => { const f = tablas.conta_crm_registro.find((r) => r.id === id)!; Object.assign(f, cambios, { actualizado_at: new Date().toISOString() }) }

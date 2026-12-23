@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import { columnas as columnasCons, PASOS, type Constitucion } from '@/modules/conta/crm/constituciones/modelo'
 import { columnas as columnasCob, type PasoCobro, type TarjetaCobro } from '@/modules/conta/crm/cobros/modelo'
-import { cuenta, deCobros, deConstituciones, enLista, esEmbudo, filtrar, fraseDeMover, loQueFalta, NADIE, siguientePaso, SIN_FILTRO, tiempoAqui, todas } from '@/modules/conta/crm/embudos/modelo'
+import { comparar, cuenta, deCobros, deConstituciones, enLista, esEmbudo, filtrar, fraseDeMover, loQueFalta, NADIE, siguientePaso, SIN_FILTRO, tiempoAqui, todas } from '@/modules/conta/crm/embudos/modelo'
 
 const AHORA = new Date('2026-12-23T10:00:00Z')
 const hace = (d: number) => new Date(AHORA.getTime() - d * 86_400_000).toISOString()
@@ -12,14 +12,15 @@ const c = (id: string, paso: string, dias: number, x: Partial<Constitucion> = {}
 const cons = deConstituciones(columnasCons(pasos, [
   c('Panadería Inventada SL', 'datos', 2, { datos: { hechos: ['dni', 'nombres'] } }), c('Talleres Supuestos SL', 'datos', 9, { responsable_id: null }),
   c('Muebles de Mentira SL', 'entrega', 0, { datos: { hechos: ['correo', 'cobrada'] } }), c('Bar de Mentira SL', 'terminada', 40),
-], AHORA))
+], AHORA), [], AHORA)
 const tarjeta = (nombre: string) => todas(cons).find((t) => t.nombre.startsWith(nombre))!
 
+const tarea = (registro_id: string, titulo: string, vence_at: string | null) => ({ registro_id, titulo, responsable_id: 'u2', vence_at })
 const pc = (clave: string, orden: number, cierre: PasoCobro['cierre'], dias_max: number | null): PasoCobro => ({ id: clave, clave, nombre: clave, orden, color: null, dias_max, cierre })
 const n = (id: string, paso: string, dias: number, importe: number, motivo?: string): TarjetaCobro => ({
   id, titulo: `NC-${id} · Cliente ${id}`, importe, paso_id: paso, paso_desde: hace(dias), responsable_id: null, party_id: null, datos: { numero: `NC-${id}`, mes: '2026-12', cargo_el: '2026-12-28', motivo } })
 const cobros = deCobros(columnasCob([pc('por_cargar', 10, null, null), pc('cobrado', 30, 'ganado', null), pc('devuelto', 40, null, 3)],
-  [n('1', 'por_cargar', 1, 53), n('2', 'cobrado', 5, 20.5), n('3', 'devuelto', 6, 10, 'Sin fondos')], [{ registro_id: '3', responsable_id: 'u2', vence_at: '2026-12-24T17:00:00Z' }], AHORA))
+  [n('1', 'por_cargar', 1, 53), n('2', 'cobrado', 5, 20.5), n('3', 'devuelto', 6, 10, 'Sin fondos')], [tarea('3', 'Llamar', '2026-12-24T17:00:00Z')], AHORA), AHORA)
 
 describe('EMB1 · una misma tarjeta para los dos embudos', () => {
   it('de una constitución: sus puntos, lo primero que falta y si está parada', () => {
@@ -35,7 +36,7 @@ describe('EMB1 · una misma tarjeta para los dos embudos', () => {
   it('de una nota: cliente, importe, cuándo se carga o por qué se devolvió, y su tarea', () => {
     expect(todas(cobros)).toEqual([
       expect.objectContaining({ nombre: 'Cliente 1', importe: '53,00 €', apoyo: 'NC-1 · se carga el 28/12', tarea: null }),
-      expect.objectContaining({ nombre: 'Cliente 3', apoyo: 'NC-3 · Sin fondos', parada: true, tarea: { responsableId: 'u2', vence: '24/12' } }),
+      expect.objectContaining({ nombre: 'Cliente 3', apoyo: 'NC-3 · Sin fondos', parada: true, tarea: { titulo: 'Llamar', responsableId: 'u2', vence: '2026-12-24T17:00:00Z', plazo: 'semana' } }),
       expect.objectContaining({ nombre: 'Cliente 2', importe: '20,50 €' }),
     ])
   })
@@ -74,7 +75,20 @@ describe('EMB1 · buscar, contar y ordenar', () => {
     expect(cuenta(cobros)).toEqual({ vivas: 2, paradas: 1 })
   })
   it('en lista: lo parado, lo vivo por días y lo cerrado, sin perder ninguna (regla 7)', () => {
-    expect(enLista(cons).map((t) => t.nombre.split(' ')[0])).toEqual(['Talleres', 'Panadería', 'Muebles', 'Bar'])
+    expect(enLista(cons, 'tiempo').map((t) => t.nombre.split(' ')[0])).toEqual(['Talleres', 'Panadería', 'Muebles', 'Bar'])
+  })
+  it('la próxima tarea es la que antes vence, y sin haberlas leído no se dice que no haya', () => {
+    const cols = columnasCons(pasos, [c('A', 'datos', 1), c('B', 'datos', 1)], AHORA)
+    const [a, b] = todas(deConstituciones(cols, [tarea('A', 'Sin fecha', null), tarea('A', 'Luego', '2026-12-30T17:00:00Z'), tarea('A', 'Tarde', '2026-12-22T17:00:00Z')], AHORA))
+    expect([a.tarea?.titulo, a.tarea?.plazo, b.tarea]).toEqual(['Tarde', 'vencidas', null])
+    expect(todas(deConstituciones(cols, undefined, AHORA)).map((t) => t.tarea)).toEqual([undefined, undefined])
+  })
+  it('lo más urgente: tarea vencida, parada, tarea de hoy, sin tarea y el resto; lo cerrado, detrás', () => {
+    const cols = deConstituciones(columnasCons(pasos, [c('Resto', 'datos', 3), c('Sin', 'datos', 1), c('Hoy', 'datos', 1), c('Parada', 'datos', 9), c('Vencida', 'datos', 0), c('Acabada', 'terminada', 99)], AHORA),
+      [tarea('Resto', 'x', '2026-12-30T17:00:00Z'), tarea('Hoy', 'x', '2026-12-23T17:00:00Z'), tarea('Parada', 'x', '2026-12-30T17:00:00Z'), tarea('Vencida', 'x', '2026-12-22T17:00:00Z')], AHORA)
+    expect(enLista(cols, 'urgente').map((t) => t.nombre)).toEqual(['Vencida', 'Parada', 'Hoy', 'Sin', 'Resto', 'Acabada'])
+    expect(enLista(cols, 'nombre').map((t) => t.nombre)).toEqual(['Hoy', 'Parada', 'Resto', 'Sin', 'Vencida', 'Acabada'])
+    expect(todas(cobros).sort(comparar('importe')).map((t) => t.nombre)).toEqual(['Cliente 1', 'Cliente 3', 'Cliente 2'])
   })
   it('solo conoce sus embudos', () => { expect([esEmbudo('cobros'), esEmbudo('otro'), esEmbudo(null)]).toEqual([true, false, false]) })
 })

@@ -35,6 +35,10 @@ const enColumna = (p, col, nombre) => p.locator(`[data-columna=${col}] .emb-tarj
 try {
   const p = await abrir(1440, 900)
   assert.match(await p.getByRole('tab', { name: /Constituciones/ }).innerText(), /7[\s\S]*2 paradas/)
+  // La próxima tarea de cada una: la que antes vence, en rojo si va tarde; y quien no tiene ninguna, lo dice.
+  await enColumna(p, 'datos', 'Reformas').locator('.emb-proxima', { hasText: 'Confirmar el domicilio social' }).getByText('Venció: ayer').waitFor()
+  await enColumna(p, 'datos', 'Panadería').locator('.emb-proxima').getByText('Hoy').waitFor()
+  await enColumna(p, 'altas', 'Estudio').getByText('Sin tareas a la vista').waitFor()
   await foto(p, 'constituciones-ordenador')
   // Arrastrar y deshacer: vuelve a su paso y con los días que llevaba.
   await enColumna(p, 'datos', 'Reformas').dragTo(p.locator('[data-columna=nombre]'))
@@ -84,7 +88,11 @@ try {
   assert.equal(await p.locator('[data-columna=terminada] .emb-tarjeta').count(), 2)
   await p.getByRole('button', { name: 'Lista', exact: true }).click()
   assert.equal(await p.locator('.emb-lista tbody tr').count(), 9)
+  assert.match(await p.locator('.emb-lista tbody tr').first().innerText(), /Academia/)
   await foto(p, 'lista-ordenador')
+  await p.getByRole('combobox', { name: 'Orden' }).selectOption('nombre')
+  assert.match(await p.locator('.emb-lista tbody tr').first().innerText(), /Clínica|Academia/)
+  await p.getByRole('combobox', { name: 'Orden' }).selectOption('urgente')
   await p.getByRole('button', { name: 'Tablero', exact: true }).click()
   // Una nueva: queda abierta al lado.
   await p.getByRole('button', { name: 'Nueva constitución' }).click()

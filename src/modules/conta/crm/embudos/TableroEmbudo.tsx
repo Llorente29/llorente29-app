@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { loQueFalta, siguientePaso, type ColumnaEmbudo, type PasoEmbudo, type TarjetaEmbudo } from './modelo'
-import { BotonQuien, Tiempo, type AbrirPersona } from './piezas'
+import { BotonQuien, Proxima, Tiempo, type AbrirPersona } from './piezas'
 
 /** Cuántas tarjetas se pintan de cada columna antes de «Ver las N» (que las enseña todas: regla 7). */
 const POR_COLUMNA = 50
@@ -64,7 +64,7 @@ export default function TableroEmbudo({ nombre, cols, yo, nombreDe, abierta, alA
                     {t.apoyo && <small>{t.apoyo}</small>}
                     {t.puntos.length > 0 && <span className="emb-barra" role="img" aria-label={`${t.puntos.filter((p) => p.hecho).length} de ${t.puntos.length} puntos`}>{t.puntos.map((p) => <i key={p.clave} data-hecho={p.hecho} />)}</span>}
                     {t.puntos.length > 0 && (falta ? <small>Falta: {falta}</small> : <small data-tono="ok">Todo listo para pasar</small>)}
-                    {t.tarea && <small data-tono="duda">Tarea de {t.tarea.responsableId ? nombreDe(t.tarea.responsableId) : 'nadie'}{t.tarea.vence ? `, vence el ${t.tarea.vence}` : ''}</small>}
+                    <Proxima t={t} nombreDe={nombreDe} />
                   </button>
                   <div className="tl-tb-pie emb-pie"><Tiempo t={t} /><BotonQuien t={t} yo={yo} nombreDe={nombreDe} abrir={abrirPersona} /></div>
                   {sig && <button type="button" className="emb-pasar" aria-label={`Pasar ${t.nombre} a ${sig.nombre}`} onClick={() => alMover!(t, sig)}><span>Pasar a {sig.nombre}</span><ArrowRight size={13} aria-hidden /></button>}

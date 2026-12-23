@@ -44,9 +44,9 @@ export async function leerTareas(cuenta: string, registros: string[]): Promise<T
   if (registros.length === 0) return []
   const r: TareaDeTarjeta[] = []
   for (let i = 0; i < registros.length; i += 200) {
-    r.push(...await filas<TareaDeTarjeta>(tabla('conta_crm_tarea').select('registro_id, responsable_id, vence_at')
-      .eq('account_id', cuenta).in('registro_id', registros.slice(i, i + 200)).contains('etiquetas', ['cobro_devuelto'])
-      .is('padre_id', null).not('estado', 'in', '("hecha","cancelada")'), 'Las tareas de Cobros'))
+    r.push(...await filas<TareaDeTarjeta>(tabla('conta_crm_tarea').select('registro_id, titulo, responsable_id, vence_at')
+      .eq('account_id', cuenta).in('registro_id', registros.slice(i, i + 200))
+      .is('padre_id', null).not('estado', 'in', '("hecha","cancelada")'), 'Las tareas de Embudos'))
   }
   return r
 }

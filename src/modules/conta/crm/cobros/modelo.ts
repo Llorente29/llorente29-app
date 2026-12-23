@@ -12,7 +12,7 @@ export interface TarjetaCobro {
   datos: { recibo_id?: string; company_id?: string; numero?: string; mes?: string; cargo_el?: string | null; motivo?: string | null }
 }
 
-export interface TareaDeTarjeta { registro_id: string; responsable_id: string | null; vence_at: string | null }
+export interface TareaDeTarjeta { registro_id: string; titulo: string; responsable_id: string | null; vence_at: string | null }
 
 export interface Columna { paso: PasoCobro; tarjetas: (TarjetaCobro & { dias: number; parada: boolean; tarea: TareaDeTarjeta | null })[]; totalCent: number }
 
@@ -25,10 +25,17 @@ const cobrada = (p: PasoCobro | undefined) => p?.cierre === 'ganado'
 /** El grupo del recobro: lo que se ha devuelto y aún no se ha cobrado. */
 export const RECOBRO = ['devuelto', 'aviso_1', 'aviso_2_3', 'suspendido'] as const
 
+/** La próxima tarea de cada tarjeta: la que antes vence; las que no tienen fecha, detrás. */
+export function proximas(tareas: readonly TareaDeTarjeta[]): Map<string, TareaDeTarjeta> {
+  const r = new Map<string, TareaDeTarjeta>()
+  const cuando = (t: TareaDeTarjeta) => (t.vence_at ? new Date(t.vence_at).getTime() : Infinity)
+  for (const t of tareas) { const otra = r.get(t.registro_id); if (!otra || cuando(t) < cuando(otra)) r.set(t.registro_id, t) }
+  return r
+}
+
 /** Las tarjetas de una empresa y un mes, por paso y en orden; dentro de cada columna, primero la que más días lleva. */
 export function columnas(pasos: readonly PasoCobro[], tarjetas: readonly TarjetaCobro[], tareas: readonly TareaDeTarjeta[], ahora: Date): Columna[] {
-  const tareaDe = new Map<string, TareaDeTarjeta>()
-  for (const t of tareas) if (!tareaDe.has(t.registro_id)) tareaDe.set(t.registro_id, t)
+  const tareaDe = proximas(tareas)
   return [...pasos].sort((a, b) => a.orden - b.orden).map((paso) => {
     const suyas = tarjetas.filter((t) => t.paso_id === paso.id).map((t) => {
       const dias = Math.max(0, Math.floor((ahora.getTime() - new Date(t.paso_desde).getTime()) / DIA))

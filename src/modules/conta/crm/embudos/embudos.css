@@ -28,6 +28,9 @@
 .emb-abrir strong { font-size: var(--s-t-m); font-weight: var(--s-peso-medio); line-height: 1.3; overflow-wrap: anywhere; }
 .emb-abrir small { color: var(--s-apoyo); font-size: var(--s-t-xs); line-height: 1.35; }
 .emb-abrir small[data-tono='ok'] { color: var(--s-ok); } .emb-abrir small[data-tono='duda'] { color: var(--s-duda); }
+.emb-proxima { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: start; gap: 1px 6px; color: var(--s-tinta); font-size: var(--s-t-xs); line-height: 1.35; }
+.emb-proxima svg { margin-top: 1px; color: var(--s-apoyo); } .emb-proxima > span { overflow-wrap: anywhere; } .emb-proxima .tl-plazo { grid-column: 2; }
+.emb-proxima[data-sin='true'], .emb-proxima[data-sin='true'] svg { color: var(--s-duda); }
 .emb-barra { display: flex; gap: 3px; }
 .emb-barra i { flex: 1; height: 4px; border-radius: 2px; background: var(--s-neutro-fondo); }
 .emb-barra i[data-hecho='true'] { background: var(--s-ok); }

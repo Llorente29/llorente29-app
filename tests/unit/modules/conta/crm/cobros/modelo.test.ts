@@ -20,7 +20,7 @@ describe('C7a · el tablero de Cobros', () => {
     tarjeta('17', 'por_cargar', 10, '2027-01-09T10:00:00Z', '2027-02'),
   ]
   it('columnas en el orden de los pasos; dentro, primero la que más días lleva; parada si pasa sus días', () => {
-    const cols = columnas(PASOS, ts, [{ registro_id: '12', responsable_id: 'u1', vence_at: '2027-01-12T17:00:00Z' }], AHORA)
+    const cols = columnas(PASOS, ts, [{ registro_id: '12', titulo: 'Llamar', responsable_id: 'u1', vence_at: '2027-01-12T17:00:00Z' }], AHORA)
     expect(cols.map((c) => c.paso.clave)).toEqual(['por_cargar', 'cargado', 'cobrado', 'devuelto', 'cerrado', 'anulado'])
     const dev = cols.find((c) => c.paso.clave === 'devuelto')!
     expect(dev.tarjetas.map((t) => [t.id, t.dias, t.parada])).toEqual([['12', 5, true], ['13', 1, false]])

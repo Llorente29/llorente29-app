@@ -5,7 +5,8 @@
 // pasan los dos a una misma tarjeta y se hacen las cuentas comunes. Núcleo puro: se prueba sin base ni navegador
 // (tests/unit/modules/conta/crm/embudos/modelo.test.ts).
 import { puntosDe, hechosDe, nombreDe, type Columna as ColumnaCons } from '@/modules/conta/crm/constituciones/modelo'
-import { clienteDe, diaMes, euros, RECOBRO, type Columna as ColumnaCobro } from '@/modules/conta/crm/cobros/modelo'
+import { clienteDe, diaMes, euros, proximas, RECOBRO, type Columna as ColumnaCobro, type TareaDeTarjeta } from '@/modules/conta/crm/cobros/modelo'
+import { plazo, type Plazo } from '@/modules/conta/crm/tareas/modelo'
 
 export type ClaveEmbudo = 'constituciones' | 'cobros'
 export const EMBUDOS: readonly { clave: ClaveEmbudo; nombre: string }[] = [
@@ -20,29 +21,38 @@ export interface TarjetaEmbudo {
   id: string; nombre: string; paso: PasoEmbudo; pasoDesde: string; dias: number; parada: boolean
   responsableId: string | null; partyId: string | null; puntos: PuntoTarjeta[]
   /** Lo que se lee debajo del nombre: en Cobros, el importe y el número de la nota. */
-  importe: string | null; apoyo: string | null
-  /** La tarea de un cargo devuelto, si la hay. */
-  tarea: { responsableId: string | null; vence: string | null } | null
+  importe: string | null; importeCent: number; apoyo: string | null
+  /** Su próxima tarea abierta; null si no tiene ninguna; sin definir mientras no se sabe. */
+  tarea?: TareaProxima | null
+  /** Hay que avisar si no tiene ninguna tarea: en lo que mueve una persona, no en lo que se mueve solo. */
+  pideTarea: boolean
 }
+export interface TareaProxima { titulo: string; responsableId: string | null; vence: string | null; plazo: Plazo }
 export interface ColumnaEmbudo { paso: PasoEmbudo; tarjetas: TarjetaEmbudo[]; total: string | null }
 
 /** Primero los pasos vivos y al final los que cierran, cada grupo en el orden de la base. */
 const cerradosAlFinal = <T extends { paso: PasoEmbudo }>(cols: readonly T[]): T[] => [...cols.filter((c) => !c.paso.cierre), ...cols.filter((c) => c.paso.cierre)]
 
-export function deConstituciones(cols: readonly ColumnaCons[]): ColumnaEmbudo[] {
+const tareaProxima = (t: TareaDeTarjeta | null | undefined, ahora: Date): TareaProxima | null =>
+  (t ? { titulo: t.titulo, responsableId: t.responsable_id, vence: t.vence_at, plazo: plazo({ estado: 'pendiente', vence_at: t.vence_at }, ahora) } : null)
+
+/** `tareas` sin definir: aún no se han leído, y la tarjeta no dice nada de ellas. */
+export function deConstituciones(cols: readonly ColumnaCons[], tareas: readonly TareaDeTarjeta[] | undefined, ahora: Date): ColumnaEmbudo[] {
+  const suya = tareas && proximas(tareas)
   return cerradosAlFinal(cols).map(({ paso, tarjetas }) => ({
     paso, total: null,
     tarjetas: tarjetas.map((t) => {
       const h = new Set(hechosDe(t.datos))
       return {
         id: t.id, nombre: nombreDe(t.titulo), paso, pasoDesde: t.paso_desde, dias: t.dias, parada: t.parada, responsableId: t.responsable_id, partyId: t.party_id,
-        puntos: puntosDe(paso.clave).map((p) => ({ clave: p.clave, texto: p.texto, hecho: h.has(p.clave) })), importe: null, apoyo: null, tarea: null,
+        puntos: puntosDe(paso.clave).map((p) => ({ clave: p.clave, texto: p.texto, hecho: h.has(p.clave) })), importe: null, importeCent: 0, apoyo: null,
+        tarea: suya && tareaProxima(suya.get(t.id), ahora), pideTarea: !paso.cierre,
       }
     }),
   }))
 }
 
-export function deCobros(cols: readonly ColumnaCobro[]): ColumnaEmbudo[] {
+export function deCobros(cols: readonly ColumnaCobro[], ahora: Date): ColumnaEmbudo[] {
   return cerradosAlFinal(cols).map(({ paso, tarjetas, totalCent }) => ({
     paso, total: tarjetas.length ? euros(totalCent) : null,
     tarjetas: tarjetas.map((t) => {
@@ -50,8 +60,8 @@ export function deCobros(cols: readonly ColumnaCobro[]): ColumnaEmbudo[] {
       const motivo = (RECOBRO as readonly string[]).includes(paso.clave) ? t.datos.motivo : null
       return {
         id: t.id, nombre: clienteDe(t), paso, pasoDesde: t.paso_desde, dias: t.dias, parada: t.parada && !paso.cierre, responsableId: t.responsable_id, partyId: t.party_id, puntos: [],
-        importe: euros(Math.round((t.importe ?? 0) * 100)), apoyo: [t.datos.numero, carga ? `se carga el ${carga}` : null, motivo].filter(Boolean).join(' · ') || null,
-        tarea: t.tarea ? { responsableId: t.tarea.responsable_id, vence: diaMes(t.tarea.vence_at) } : null,
+        importe: euros(Math.round((t.importe ?? 0) * 100)), importeCent: Math.round((t.importe ?? 0) * 100), apoyo: [t.datos.numero, carga ? `se carga el ${carga}` : null, motivo].filter(Boolean).join(' · ') || null,
+        tarea: tareaProxima(t.tarea, ahora), pideTarea: false,
       }
     }),
   }))
@@ -92,11 +102,30 @@ export function filtrar(cols: readonly ColumnaEmbudo[], f: FiltroEmbudo): Column
 
 export const todas = (cols: readonly ColumnaEmbudo[]): TarjetaEmbudo[] => cols.flatMap((c) => c.tarjetas)
 
-/** La lista: primero las paradas, luego lo vivo por días y al final lo cerrado (lo último que cerró, antes). */
-export function enLista(cols: readonly ColumnaEmbudo[]): TarjetaEmbudo[] {
-  const grupo = (t: TarjetaEmbudo) => (t.paso.cierre ? 2 : t.parada ? 0 : 1)
-  return todas(cols).sort((a, b) => grupo(a) - grupo(b) || (a.paso.cierre ? a.dias - b.dias : b.dias - a.dias) || a.nombre.localeCompare(b.nombre, 'es'))
+export type Orden = 'urgente' | 'tiempo' | 'nombre' | 'importe'
+export const ORDENES: readonly { clave: Orden; nombre: string }[] = [
+  { clave: 'urgente', nombre: 'Lo más urgente' }, { clave: 'tiempo', nombre: 'Más tiempo en el paso' }, { clave: 'nombre', nombre: 'Nombre' }, { clave: 'importe', nombre: 'Mayor importe' },
+]
+export const esOrden = (v: unknown): v is Orden => ORDENES.some((o) => o.clave === v)
+
+/** Lo que corre más prisa, de menos a más: tarea vencida, parada, tarea de hoy, sin ninguna tarea, y el resto. */
+const prisa = (t: TarjetaEmbudo): number =>
+  t.tarea?.plazo === 'vencidas' ? 0 : t.parada ? 1 : t.tarea?.plazo === 'hoy' ? 2 : t.pideTarea && t.tarea === null ? 3 : 4
+
+/** Lo vivo en el orden elegido; lo cerrado, siempre detrás y (salvo por nombre o importe) lo último que cerró, antes. */
+export function comparar(orden: Orden) {
+  return (a: TarjetaEmbudo, b: TarjetaEmbudo): number => {
+    const cierra = Number(!!a.paso.cierre) - Number(!!b.paso.cierre)
+    const nombre = a.nombre.localeCompare(b.nombre, 'es')
+    if (cierra) return cierra
+    if (orden === 'nombre') return nombre
+    if (orden === 'importe') return b.importeCent - a.importeCent || nombre
+    if (a.paso.cierre) return a.dias - b.dias || nombre
+    return (orden === 'urgente' ? prisa(a) - prisa(b) : 0) || b.dias - a.dias || nombre
+  }
 }
+export const ordenar = (cols: readonly ColumnaEmbudo[], orden: Orden): ColumnaEmbudo[] => cols.map((c) => ({ ...c, tarjetas: [...c.tarjetas].sort(comparar(orden)) }))
+export const enLista = (cols: readonly ColumnaEmbudo[], orden: Orden): TarjetaEmbudo[] => todas(cols).sort(comparar(orden))
 
 /** Lo de cada pestaña: cuántas siguen vivas y cuántas están paradas. */
 export function cuenta(cols: readonly ColumnaEmbudo[]): { vivas: number; paradas: number } {

@@ -5,7 +5,8 @@
 //   · CONSTITUCIONES (CIR1): se arrastran o se pasan con un botón, con «Deshacer». Pasar con algo sin marcar avisa y no bloquea.
 //   · COBROS (C7a): una tarjeta por nota de cargo, que mueve la base con lo que pasa en el banco. Aquí no se arrastra: se mira,
 //     se cambia quién la lleva y se va a Revisar el cobro. Sus ajustes y la cobranza de fin de mes, en «Ajustes».
-//   · Al pulsar una tarjeta se abre AL LADO (PanelEmbudo). Tablero o lista. Buscar, solo paradas y persona.
+//   · Al pulsar una tarjeta se abre AL LADO (PanelEmbudo). Tablero o lista. Buscar, solo paradas, persona y orden.
+//   · Cada tarjeta dice su próxima tarea: en rojo si va tarde, y si una constitución no tiene ninguna, también.
 //   · ?embudo= la pestaña; ?ficha= la tarjeta abierta (sin ?embudo= se busca de cuál es); ?empresa=, ?mes= y ?ajustes=1, de Cobros.
 // Atajos: / buscar, Esc cerrar. Todo cambio dice en pantalla lo que ha pasado (regla 8).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -32,7 +33,7 @@ import TableroEmbudo from './TableroEmbudo'
 import ListaEmbudo from './ListaEmbudo'
 import PanelEmbudo, { type Hacer } from './PanelEmbudo'
 import { claveFichas, useCobros, useConstituciones } from './useTableros'
-import { cuenta as cuentaDe, EMBUDOS, enLista, esEmbudo, filtrando, filtrar, fraseDeMover, NADIE, SIN_FILTRO, todas, type ClaveEmbudo, type FiltroEmbudo, type PasoEmbudo, type TarjetaEmbudo } from './modelo'
+import { cuenta as cuentaDe, EMBUDOS, enLista, esEmbudo, esOrden, filtrando, filtrar, fraseDeMover, NADIE, ordenar, ORDENES, SIN_FILTRO, todas, type ClaveEmbudo, type FiltroEmbudo, type Orden, type PasoEmbudo, type TarjetaEmbudo } from './modelo'
 import type { AbrirPersona } from './piezas'
 import '@/modules/conta/crm/tareas/tareas.css'
 import '@/modules/conta/crm/tareas/lista.css'
@@ -41,6 +42,7 @@ import './embudos.css'
 type Forma = 'tablero' | 'lista'
 const CLAVE_EMBUDO = 'sumied.embudos.cual'
 const CLAVE_FORMA = 'sumied.embudos.forma'
+const CLAVE_ORDEN = 'sumied.embudos.orden'
 const leer = (clave: string) => { try { return window.localStorage.getItem(clave) } catch { return null } }
 const recordar = (clave: string, valor: string) => { try { window.localStorage.setItem(clave, valor) } catch { /* sin almacén: solo se pierde el recuerdo */ } }
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -57,6 +59,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   const { empresas, activa } = useEmpresas()
   const [params, setParams] = useSearchParams()
   const [forma, setForma] = useState<Forma>(() => (leer(CLAVE_FORMA) === 'lista' ? 'lista' : 'tablero'))
+  const [ordenElegido, setOrden] = useState<Orden>(() => { const o = leer(CLAVE_ORDEN); return esOrden(o) ? o : 'urgente' })
   const [filtro, setFiltro] = useState<FiltroEmbudo>(SIN_FILTRO)
   const [creando, setCreando] = useState(false)
   const [quitando, setQuitando] = useState<string | null>(null)
@@ -100,8 +103,10 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   const personas = useMemo(() => personasQ.data ?? [], [personasQ.data])
   const nombreDe = useCallback((u: string | null) => (u ? personas.find((p) => p.user_id === u)?.nombre ?? 'Otra persona' : 'Nadie'), [personas])
 
-  const vistas = useMemo(() => filtrar(T.cols, filtro), [T.cols, filtro])
-  const filas = useMemo(() => enLista(vistas), [vistas])
+  // Las constituciones no tienen importe: si se eligió en Cobros, aquí manda lo urgente.
+  const orden: Orden = !esCobros && ordenElegido === 'importe' ? 'urgente' : ordenElegido
+  const vistas = useMemo(() => ordenar(filtrar(T.cols, filtro), orden), [T.cols, filtro, orden])
+  const filas = useMemo(() => enLista(vistas, orden), [vistas, orden])
   const pasos = T.cols.map((c) => c.paso)
   const abierta = fichaPedida && !sinEmbudo ? todas(T.cols).find((t) => t.id === fichaPedida) ?? null : null
   const constitucion = !esCobros && abierta ? C.fichas.find((f) => f.id === abierta.id) ?? null : null
@@ -259,6 +264,9 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
                     <option value="">Cualquier persona</option>
                     {personas.map((p) => <option key={p.user_id} value={p.user_id}>{p.user_id === yo ? 'Yo' : p.nombre}</option>)}
                     <option value={NADIE}>Sin responsable</option>
+                  </select>
+                  <select className="tar-select" aria-label="Orden" value={orden} onChange={(e) => { const o = e.target.value as Orden; setOrden(o); recordar(CLAVE_ORDEN, o) }}>
+                    {ORDENES.filter((o) => esCobros || o.clave !== 'importe').map((o) => <option key={o.clave} value={o.clave}>{o.nombre}</option>)}
                   </select>
                   <div className="tar-formas" role="group" aria-label="Cómo verlo">
                     <button type="button" aria-pressed={forma === 'tablero'} title="Tablero" onClick={() => elegirForma('tablero')}><Columns3 size={15} aria-hidden />Tablero</button>
