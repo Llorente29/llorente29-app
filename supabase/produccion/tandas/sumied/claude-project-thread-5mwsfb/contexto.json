@@ -2,7 +2,7 @@
  "_que": "DIF10 · contexto sin medir en producción para la tanda: la 2200 añade una columna a conta_estimacion_emitida y la 2210 cambia en caliente una función (misma firma). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T11:00Z",
  "tanda": {
-  "supabase/migrations/20261223T2200_5mwsfb_suplido_que_no_computa.sql": "4741a4d1c520380edee72fa6e01a70a7",
+  "supabase/migrations/20261223T2200_5mwsfb_suplido_que_no_computa.sql": "9b5a8e99680ce9c46383b46997895cae",
   "supabase/migrations/20261223T2210_5mwsfb_traer_suplido_que_no_computa.sql": "8354647ea367f8c1d26c5b2a925e9b40"
  },
  "contexto": {
