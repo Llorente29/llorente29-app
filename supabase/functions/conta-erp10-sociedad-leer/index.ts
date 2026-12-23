@@ -16,8 +16,9 @@ import { FalloAlTraer } from "../_shared/erp10Traer.ts";
 import { comprobarSociedad, fichaDeParametros, leerResumen, leerSociedad, PaginasEnMemoria, type Cursor } from "../_shared/erp10LeerSociedad.ts";
 
 const srv = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
-// La función muere a los 150 s: no se pide otra página pasados 70 y a los 135 se deja, con lo guardado hasta entonces.
-const TOPE_PAGINA_MS = 70_000, MS_PAGINA = 60_000, LIMITE_MS = 135_000;
+// La función muere a los 150 s: no se pide otra página pasados 55 y a los 135 se deja, con lo guardado hasta entonces. Una página de 200 facturas
+// tarda 14 s de media en una sociedad grande y se ha visto una de 59 (medido el 23/12).
+const TOPE_PAGINA_MS = 55_000, MS_PAGINA = 78_000, LIMITE_MS = 135_000;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 const anioDeHoy = () => Number(new Date().toLocaleDateString("sv-SE", { timeZone: "Europe/Madrid" }).slice(0, 4));
 

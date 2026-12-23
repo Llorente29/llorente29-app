@@ -6,14 +6,16 @@
 //   MODO=tamano · de cada una, solo /api/parametros y el resumen: tipo, dígitos y líneas por ejercicio (unos segundos cada una).
 //   MODO=entera · la lee entera (2025 y 2026) y la comprueba; y además mira lo que no se sabía: el orden de los asientos, el IBAN de sus bancos
 //                 y qué rutas del Swagger podrían dar el plan, el IVA o los bancos.
+//   MODO=descuadres · solo sus asientos: cuántos no cuadran, por cuánto (céntimos sueltos o más) y si es del redondeo a dos decimales.
 //   ERP10_PRUEBAS='{…}' MODO=tamano LEER_EMPRESA=1025 npx tsx scripts/conta/erp10/prueba-soc0-99999.ts
 
+import { limitesMes } from '../../../supabase/functions/_shared/diezCliente.ts'
 import { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente.ts'
-import { comprobarSociedad, fichaDeParametros, leerResumen, leerSociedad, PaginasEnMemoria, type LectorSociedad } from '../../../supabase/functions/_shared/erp10LeerSociedad.ts'
+import { comprobarSociedad, fichaDeParametros, leerResumen, leerSociedad, PaginasEnMemoria, partesDe, type LectorSociedad } from '../../../supabase/functions/_shared/erp10LeerSociedad.ts'
 import type { SubcuentaT } from '../../../supabase/functions/_shared/erp10Traer.ts'
 
 const BASE = 'https://apicon.diezsoftware.com', EJERCICIOS = ['2025', '2026']
-const entera = process.env.MODO === 'entera'
+const entera = process.env.MODO === 'entera', descuadres = process.env.MODO === 'descuadres'
 const codigos = String(process.env.LEER_EMPRESA ?? '').split(',').map((x) => x.trim()).filter((x) => /^\d{1,6}$/.test(x))
 const sal = (clave: string, valor: number | boolean) => console.log(`@@ ${clave} ${Math.trunc(Number(valor))}`)
 const clave = (x: unknown) => String(x ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 34) || 'vacio'
@@ -58,6 +60,29 @@ async function loQueNoSeSabia(erp: LectorSociedad, p: string, cuentas: Subcuenta
   for (const [c, v] of Object.entries(f ?? {})) sal(`${p}.param.${clave(c)}`, v !== null && v !== '' && v !== 0 && v !== false)
 }
 
+/** Los asientos que no cuadran, con los importes como los da ERP10 (sin redondear), solo contados. */
+async function mirarDescuadres(erp: ClienteErp10, p: string, meses: string[]): Promise<void> {
+  const n = new Map<string, number>(), uno = (c: string) => n.set(c, (n.get(c) ?? 0) + 1)
+  for (const mes of meses) {
+    const [a, b] = limitesMes(mes.replace('-', ''))
+    const filas = await erp.todas<Record<string, unknown>>(`/api/apuntes?$filter=${encodeURIComponent(`Fecha ge ${a} and Fecha le ${b}`)}&$orderby=Serie%2CDocumento`, undefined, true)
+    for (const x of filas) {
+      uno('asientos')
+      const l = (Array.isArray(x.Detalles) ? x.Detalles : []) as Record<string, unknown>[]
+      const v = (k: string) => l.reduce((s, y) => s + (Number(y[k]) || 0), 0), c = (k: string) => l.reduce((s, y) => s + Math.round((Number(y[k]) || 0) * 100), 0)
+      if (l.some((y) => ['Debe', 'Haber'].some((k) => { const z = (Number(y[k]) || 0) * 100; return Math.abs(z - Math.round(z)) > 1e-4 }))) uno('con_mas_de_dos_decimales')
+      const d = Math.abs(c('Debe') - c('Haber'))
+      if (!d) continue
+      uno('mal'); uno(d <= 2 ? 'mal.hasta_2_centimos' : d <= 100 ? 'mal.hasta_1_euro' : 'mal.mas_de_1_euro')
+      if (Math.abs(v('Debe') - v('Haber')) < 0.0005) uno('mal.sin_redondear_cuadra')
+      uno(`mal.tipo_${clave(x.TipoAsiento)}`); uno(`mal.lineas_${Math.min(l.length, 9)}`); uno(`mal.mes_${mes.replace('-', '')}`)
+      if (l.some((y) => /^4[37]/.test(String(y.Cuenta ?? '')))) uno('mal.con_cliente_o_iva')
+      if (l.some((y) => !String(y.Cuenta ?? '').trim())) uno('mal.con_linea_sin_cuenta')
+    }
+  }
+  for (const [c, v] of [...n].sort()) sal(`${p}.${c}`, v)
+}
+
 for (const cod of codigos) {
   const p = `e${cod}`, t0 = Date.now()
   console.log(`@@ # ${p}`)
@@ -72,6 +97,7 @@ for (const cod of codigos) {
     sal(`${p}.resumen_ms`, resumen.ms)
     for (const e of EJERCICIOS) sal(`${p}.lineas_${e}`, resumen.filas.filter((r) => String(r.ejercicio) === e).reduce((s, r) => s + r.lineas, 0))
     sal(`${p}.partido`, resumen.filas.some((r) => r.lineas > 0 && !EJERCICIOS.includes(String(r.ejercicio))))
+    if (descuadres) await mirarDescuadres(erp, p, partesDe(EJERCICIOS, resumen.filas).filter((x) => x.que === 'apuntes').map((x) => x.mes!))
     if (!entera) continue
 
     const paginas = new PaginasEnMemoria(), t1 = Date.now()
