@@ -2,7 +2,7 @@
  "_que": "QBO · los documentos de la carpeta de gastos: 23 compras que se contabilizan y 31 que se descartan · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T07:25Z",
  "tanda": {
-  "supabase/migrations/20261223T2000_kk3jeb_compras_qbo_de_drive.sql": "ed2fc03ff577661886177eb713d0fb79"
+  "supabase/migrations/20261223T2000_kk3jeb_compras_qbo_de_drive.sql": "4c8fafc18a51a3fe765cdafe525f4ee1"
  },
  "contexto": {
   "tablas": [

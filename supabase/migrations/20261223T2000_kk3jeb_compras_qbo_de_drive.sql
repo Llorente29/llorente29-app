@@ -100,7 +100,7 @@ begin
   -- LA GUARDA: lo medido el 23/12. ---------------------------------------------------------------------------------------
   perform 1 from public.supplier_invoice i where i.id in (select id from _kk_si union all select id from _kk_no) order by i.id for update;
   select count(*), sum(k.total) into v_n, v_suma from _kk_si k join public.supplier_invoice i on i.id = k.id
-   where i.company_id = v_e and i.status = 'en_revision' and i.withholding_rate_id is null and i.corrects_invoice_id is null
+   where i.company_id = v_e and i.status = 'en_revision' and i.withholding_rate_id is null and (i.corrects_invoice_id is null or k.arregla is not distinct from 'signo')
      and i.grand_total = case when k.arregla is not distinct from 'signo' then -k.total else k.total end;
   if v_n <> 23 or v_suma <> 3600.83 then raise exception 'QBO · compras de Drive: de las 23 están como el 23/12 % (%).', v_n, v_suma; end if;
   select count(*) into v_n from _kk_no k join public.supplier_invoice i on i.id = k.id
@@ -136,11 +136,11 @@ begin
   get diagnostics v_n = row_count;
   if v_n <> 6 then raise exception 'QBO · compras de Drive: de las 6 con el proveedor cambiado de sitio salen %.', v_n; end if;
 
-  -- La que se leyó en negativo.
+  -- La que se leyó en negativo. Como abono se ligó sola a otra del proveedor; en positivo es una factura más, y la otra la anula su propio abono.
   update public.supplier_invoice_tax t set base = abs(t.base), vat_amount = abs(t.vat_amount)
     from _kk_si k where k.id = t.supplier_invoice_id and k.arregla = 'signo';
   update public.supplier_invoice i
-     set doc_kind = 'invoice', tax_base_total = abs(i.tax_base_total), tax_total = abs(i.tax_total), grand_total = abs(i.grand_total), updated_at = now(),
+     set doc_kind = 'invoice', corrects_invoice_id = null, tax_base_total = abs(i.tax_base_total), tax_total = abs(i.tax_total), grand_total = abs(i.grand_total), updated_at = now(),
          reading = i.reading || jsonb_build_object('factura', (i.reading -> 'factura') || jsonb_build_object('clase', 'completa',
            'base', abs((i.reading #>> '{factura,base}')::numeric), 'cuota', abs((i.reading #>> '{factura,cuota}')::numeric), 'total', abs((i.reading #>> '{factura,total}')::numeric),
            'tipos', (select jsonb_agg(x || jsonb_build_object('base', abs((x ->> 'base')::numeric), 'cuota', abs((x ->> 'cuota')::numeric))) from jsonb_array_elements(i.reading #> '{factura,tipos}') x)))
