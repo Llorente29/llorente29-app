@@ -1,0 +1,105 @@
+// src/modules/conta/crm/embudos/clientes/api.ts
+//
+// EMB2 · Lo que lee y escribe «Clientes nuevos». Todo con el núcleo del CRM que ya está en la base (RLS de quien llama): no
+// hace falta base nueva. El embudo de Sumied es «Ventas», de los prospectos (plantilla «asesoria»); los de Bitrix24, sus
+// prospectos y sus negociaciones copiados, que se leen y no se cambian: la copia volvería a pisarlos.
+import { rpc, tabla } from '@/modules/conta/services/bd'
+import type { Paso } from '@/modules/conta/crm/modelo'
+import { normalizarCorreo, normalizarTelefono } from '@/modules/conta/crm/modelo'
+import type { Campo, Fuente, Prospecto } from './modelo'
+
+export const OBJETO = 'prospecto'
+export const EMBUDO = 'ventas'
+/** Los cerrados se leen de los últimos 90 días; el resto, al pedirlos (y la pantalla lo dice). */
+export const DIAS_CERRADOS = 90
+
+async function filas<T>(q: PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<T[]> {
+  const { data, error } = await q
+  if (error) throw new Error(`${que}: ${error.message}`)
+  return (data ?? []) as T[]
+}
+/** De mil en mil: la API no da más de una vez. */
+async function enteras<T>(pide: (a: number, b: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<T[]> {
+  const r: T[] = []
+  for (let desde = 0; ; desde += 1000) {
+    const trozo = await filas<T>(pide(desde, desde + 999), que)
+    r.push(...trozo)
+    if (trozo.length < 1000) return r
+  }
+}
+
+/** Los embudos que se pueden ver aquí: primero el de Sumied. */
+export async function leerFuentes(cuenta: string): Promise<Fuente[]> {
+  const objetos = (await filas<{ id: string; clave: string; externo_crm: string | null; externo_id: string | null }>(
+    tabla('conta_crm_objeto').select('id, clave, externo_crm, externo_id').eq('account_id', cuenta).is('archivado_at', null), 'Los tipos de ficha'))
+    .filter((o) => (o.externo_crm === 'bitrix24' ? o.externo_id === 'lead' || o.externo_id === 'deal' : o.clave === OBJETO))
+  if (!objetos.length) return []
+  const embudos = await filas<{ id: string; objeto_id: string; clave: string; nombre: string }>(tabla('conta_crm_embudo').select('id, objeto_id, clave, nombre')
+    .eq('account_id', cuenta).in('objeto_id', objetos.map((o) => o.id)).is('archivado_at', null).order('orden'), 'Los embudos')
+  const de = (bitrix: boolean) => objetos.filter((o) => (o.externo_crm === 'bitrix24') === bitrix)
+    .flatMap((o) => embudos.filter((e) => e.objeto_id === o.id).map((e) => ({ id: e.id, objetoId: o.id, nombre: e.nombre, deBitrix: bitrix })))
+  return [...de(false), ...de(true)]
+}
+
+export const leerPasos = (cuenta: string, embudo: string) =>
+  filas<Paso>(tabla('conta_crm_paso').select('id, embudo_id, clave, nombre, orden, color, dias_max, cierre')
+    .eq('account_id', cuenta).eq('embudo_id', embudo).is('archivado_at', null).order('orden'), 'Los pasos')
+
+export const leerCampos = (cuenta: string, objeto: string) =>
+  filas<Campo>(tabla('conta_crm_atributo').select('clave, nombre, tipo, opciones').eq('account_id', cuenta).eq('objeto_id', objeto).is('archivado_at', null).order('orden'), 'Los campos')
+
+const CAMPOS = 'id, titulo, paso_id, paso_desde, creado_at, actualizado_at, responsable_id, party_id, telefono, correo, nif, importe, origen, datos, externo_crm, externo_url'
+const base = (cuenta: string, embudo: string) => tabla('conta_crm_registro').select(CAMPOS).eq('account_id', cuenta).eq('embudo_id', embudo).is('archivado_at', null)
+
+/** Todo lo vivo y lo que ha cerrado hace poco (o todo, si se pide). */
+export async function leerProspectos(cuenta: string, embudo: string, pasos: readonly Paso[], todos: boolean): Promise<Prospecto[]> {
+  if (todos) return enteras<Prospecto>((a, b) => base(cuenta, embudo).order('id').range(a, b), 'Los clientes nuevos')
+  const vivos = pasos.filter((p) => !p.cierre).map((p) => p.id), cerrados = pasos.filter((p) => p.cierre).map((p) => p.id)
+  const corte = new Date(Date.now() - DIAS_CERRADOS * 86_400_000).toISOString()
+  const [a, b, c] = await Promise.all([
+    vivos.length ? enteras<Prospecto>((x, y) => base(cuenta, embudo).in('paso_id', vivos).order('id').range(x, y), 'Los clientes nuevos') : [],
+    cerrados.length ? enteras<Prospecto>((x, y) => base(cuenta, embudo).in('paso_id', cerrados).gte('paso_desde', corte).order('id').range(x, y), 'Los que ya cerraron') : [],
+    enteras<Prospecto>((x, y) => base(cuenta, embudo).is('paso_id', null).order('id').range(x, y), 'Los que no tienen paso'),
+  ])
+  return [...a, ...b, ...c]
+}
+/** Una sola, para abrirla por su dirección aunque cerrara hace mucho. */
+export const leerProspecto = async (cuenta: string, embudo: string, id: string): Promise<Prospecto | null> =>
+  (await filas<Prospecto>(base(cuenta, embudo).eq('id', id).limit(1), 'La ficha'))[0] ?? null
+
+/** Las fichas que tienen un mensaje del cliente sin contestar. */
+export const leerSinContestar = async (cuenta: string): Promise<string[]> =>
+  (await enteras<{ registro_id: string }>((a, b) => tabla('conta_crm_canal_conversacion').select('registro_id').eq('account_id', cuenta).eq('estado', 'sin_contestar')
+    .not('registro_id', 'is', null).order('id').range(a, b), 'Los mensajes sin contestar')).map((c) => c.registro_id)
+
+export interface ConversacionDeFicha { id: string; canal: 'whatsapp' | 'correo'; contacto: string; ultima_entrada_at: string | null; ultima_salida_at: string | null; estado: string }
+export const leerConversaciones = (cuenta: string, registro: string) =>
+  filas<ConversacionDeFicha>(tabla('conta_crm_canal_conversacion').select('id, canal, contacto, ultima_entrada_at, ultima_salida_at, estado').eq('account_id', cuenta).eq('registro_id', registro), 'Sus conversaciones')
+
+export interface NuevoCliente { titulo: string; telefono?: string | null; correo?: string | null; importe?: number | null; responsable_id: string | null; datos?: Record<string, unknown> }
+export const crear = (cuenta: string, n: NuevoCliente) =>
+  rpc<string>('conta_crm_crear_registro', { p_cuenta: cuenta, p_objeto: OBJETO, p_ficha: { ...n, embudo: EMBUDO, origen: 'pantalla' }, p_origen: 'pantalla' })
+
+/** Quién tiene ya ese teléfono o ese correo, para no abrir dos veces al mismo. */
+export async function parecidos(cuenta: string, telefono: string, correo: string): Promise<{ id: string; titulo: string }[]> {
+  const t = normalizarTelefono(telefono), c = normalizarCorreo(correo)
+  const de = (campo: 'telefono' | 'correo', v: string) => filas<{ id: string; titulo: string }>(tabla('conta_crm_registro').select('id, titulo').eq('account_id', cuenta).eq(campo, v).is('archivado_at', null).limit(3), 'Las fichas parecidas')
+  const l = (await Promise.all([t ? de('telefono', t) : [], c ? de('correo', c) : []])).flat()
+  return [...new Map(l.map((x) => [x.id, x])).values()].slice(0, 3)
+}
+
+/** Guarda sobre lo que se leyó: si otra persona la ha cambiado entretanto, no se pisa y se dice. */
+export async function guardar(f: Pick<Prospecto, 'id' | 'actualizado_at'>, cambios: Partial<Pick<Prospecto, 'titulo' | 'telefono' | 'correo' | 'nif' | 'importe' | 'datos'>>): Promise<void> {
+  const l = await filas<{ id: string }>(tabla('conta_crm_registro').update(cambios as never).eq('id', f.id).eq('actualizado_at', f.actualizado_at).select('id'), 'No se ha guardado')
+  if (!l.length) throw new Error('No se ha guardado: otra persona acaba de cambiarla, o no tienes permiso. Ya ves la versión de ahora; repite el cambio.')
+}
+
+export { archivarFicha as quitar } from '@/modules/conta/crm/api'
+
+export const apuntarLlamada = (cuenta: string, registro: string, texto: string) =>
+  rpc<string>('conta_crm_registrar_actividad', { p_cuenta: cuenta, p_registro: registro, p_tipo: 'llamada', p_datos: { texto }, p_origen: 'pantalla' })
+
+export const mandarWhatsApp = (registro: string, texto: string) => rpc<string>('conta_crm_mandar_mensaje', { p_registro: registro, p_canal: 'whatsapp', p_plantilla: null, p_texto: texto })
+/** El asunto solo cuenta si no sigue un hilo: en un hilo manda el suyo. */
+export const mandarCorreo = (registro: string, texto: string, asunto: string | null) =>
+  rpc<string>('conta_crm_mandar_mensaje', { p_registro: registro, p_canal: 'correo', p_plantilla: asunto ? { asunto } : null, p_texto: texto })

@@ -3,7 +3,7 @@ import { PASOS } from '@/modules/conta/crm/constituciones/modelo'
 type Fila = Record<string, unknown>
 const dia = (n: number, h?: number) => { const d = new Date(); d.setDate(d.getDate() + n); if (h != null) d.setHours(h, 0, 0, 0); return d.toISOString() }
 const PERSONAS = [['u1', 'Eva Inventada'], ['u2', 'Ana Ejemplo'], ['u3', 'Luis Ficticio'], ['u4', 'Marta Supuesta']].map(([user_id, nombre]) => ({ user_id, nombre, correo: `${user_id}@ejemplo.invalid` }))
-/** ?lento=1: el ajuste de Cobros tarda. ?vacia=1: sin tablero de constituciones ni notas. ?falla=<id>: esa tarjeta no se deja cambiar. */
+/** ?mover=1: cambiar de paso tarda. ?lento=1: el ajuste de Cobros tarda. ?vacia=1: sin tablero de constituciones ni notas. ?falla=<id>: esa tarjeta no se deja cambiar. */
 const p = new URLSearchParams(location.search)
 const vacia = p.has('vacia'), falla = p.get('falla')
 const c = (id: string, nombre: string, paso: string, dias: number, responsable_id: string | null, marcados: number, x: Fila = {}): Fila => ({
@@ -16,14 +16,33 @@ const n = (id: string, cliente: string, paso: string, dias: number, importe: num
   return { id, account_id: 'c', embudo_id: 'cob', titulo: `${numero} · ${cliente}`, paso_id: `k-${paso}`, paso_desde: dia(-dias), creado_at: dia(-dias), actualizado_at: dia(0), responsable_id: 'u4', party_id: `p-${id}`,
     archivado_at: null, importe, externo_crm: 'sumied_cobros', datos: { recibo_id: id, company_id: 'e1', numero, mes, cargo_el: `${mes}-28`, motivo } }
 }
+// Clientes nuevos (EMB2): el embudo «Ventas» de Sumied y uno copiado de Bitrix24.
+const PASOS_VENTA: [string, string, string, number | null, string | null][] = [['nuevos', 'Nuevos', '#64748B', 1, null], ['en_conversacion', 'En conversación', '#1E63C9', 7, null], ['propuesta_enviada', 'Propuesta enviada', '#D97706', 5, null], ['pagado', 'Pagado', '#15803D', null, 'ganado'], ['descartado', 'Descartado', '#B91C1C', null, 'perdido']]
+const PASOS_BX: [string, string, string | null][] = [['a', 'Primer contacto', null], ['b', 'Indecisos', null], ['c', 'Propuesta enviada', null], ['d', 'Convertido', 'ganado']]
+let nTel = 0
+const v = (id: string, titulo: string, paso: string, dias: number, importe: number | null, responsable_id: string | null, servicio: string | null, canal: string | null, x: Fila = {}): Fila => ({
+  id, account_id: 'c', objeto_id: 'o3', embudo_id: 'ven', titulo, paso_id: `v-${paso}`, paso_desde: dia(-dias), creado_at: dia(-dias - 3), actualizado_at: dia(0), responsable_id, party_id: null, telefono: `+34600000${String(100 + ++nTel)}`,
+  correo: `hola@${id}.ejemplo.invalid`, nif: null, importe, origen: 'pantalla', archivado_at: null, externo_crm: null, externo_url: null, datos: { servicio, canal }, ...x })
+const bx = (id: string, titulo: string, paso: string, dias: number, importe: number | null, x: Fila = {}): Fila => v(id, titulo, paso, dias, importe, 'u2', null, null, { objeto_id: 'o4', embudo_id: 'bxe', paso_id: `b-${paso}`, origen: 'bitrix24', externo_crm: 'bitrix24', externo_url: 'https://ejemplo.invalid/crm/lead/1/', datos: {}, ...x })
+const lista = (clave: string, nombre: string, opciones: [string, string, number?][]) => ({ id: `at-${clave}`, account_id: 'c', objeto_id: 'o3', clave, nombre, tipo: 'lista', archivado_at: null, opciones: { opciones: opciones.map(([k, n, precio]) => ({ clave: k, nombre: n, precio })) } })
 const tarea = (id: string, titulo: string, registro_id: string, vence_at: string | null, x: Fila = {}): Fila => ({ id, account_id: 'c', titulo, registro_id, vence_at, estado: 'pendiente', responsable_id: 'u1', creada_por: 'u1', padre_id: null, repetir: null, etiquetas: [], ...x })
 const PASOS_COBRO: [string, string, number, number | null, string | null][] = [['por_cargar', 'Por cargar', 10, null, null], ['cargado', 'Cargado', 20, 10, null], ['cobrado', 'Cobrado', 30, null, 'ganado'], ['devuelto', 'Devuelto', 40, 3, null],
   ['vuelto_a_pasar', 'Vuelto a pasar', 50, 10, null], ['aviso_1', 'Aviso 1', 60, 7, null], ['aviso_2_3', 'Aviso 2 · 3', 70, 7, null], ['suspendido', 'Suspendido', 80, null, null], ['cerrado', 'Cerrado', 90, null, 'ganado'], ['anulado', 'Anulada', 100, null, 'perdido']]
 const tablas: Record<string, Fila[]> = {
-  conta_crm_objeto: vacia ? [] : [{ id: 'o1', account_id: 'c', clave: 'tramite' }, { id: 'o2', account_id: 'c', clave: 'cobro' }],
-  conta_crm_embudo: [{ id: 'circe', account_id: 'c', objeto_id: 'o1', clave: 'constitucion_circe', archivado_at: null }, { id: 'cob', account_id: 'c', objeto_id: 'o2', clave: 'cobros', archivado_at: null }],
+  conta_crm_objeto: vacia ? [] : [{ id: 'o1', account_id: 'c', clave: 'tramite' }, { id: 'o2', account_id: 'c', clave: 'cobro' }, { id: 'o3', account_id: 'c', clave: 'prospecto' }, { id: 'o4', account_id: 'c', clave: 'bx_lead', externo_crm: 'bitrix24', externo_id: 'lead' }],
+  conta_crm_embudo: [{ id: 'circe', account_id: 'c', objeto_id: 'o1', clave: 'constitucion_circe', archivado_at: null }, { id: 'cob', account_id: 'c', objeto_id: 'o2', clave: 'cobros', archivado_at: null },
+    { id: 'ven', account_id: 'c', objeto_id: 'o3', clave: 'ventas', nombre: 'Ventas', archivado_at: null }, { id: 'bxe', account_id: 'c', objeto_id: 'o4', clave: 'bx_1', nombre: 'Prospectos', archivado_at: null }],
+  conta_crm_atributo: [lista('servicio', 'Servicio', [['alta_autonomo', 'Alta autónomo', 48.4], ['sociedad', 'Creación de sociedad', 1000], ['asesoria_online', 'Asesoría mensual', 60.5], ['renta', 'Renta', 78.65]]),
+    lista('canal', 'Canal', [['whatsapp', 'WhatsApp'], ['web', 'Web'], ['llamada', 'Llamada'], ['recomendacion', 'Recomendación']]), { ...lista('actividad', 'Actividad', []), tipo: 'texto', opciones: {} }],
+  conta_crm_archivo: [{ id: 'f1', objeto: 'registro', objeto_id: 'v6', nombre: 'Propuesta de servicios.pdf', ruta: 'x', bytes: 184000, subido_por: 'u1', creado_at: dia(-2), borrado_at: null }],
+  conta_crm_regla: [{ id: 'rg1', account_id: 'c', objeto_id: 'o3', nombre: 'Si pasan 3 días sin respuesta, crear la tarea de llamar', archivado_at: null }],
+  conta_crm_ejecucion: [{ id: 'ej1', regla_id: 'rg1', registro_id: 'v6', estado: 'esperando', despertar_at: dia(1, 9), creado_at: dia(-2), error: null }],
+  conta_crm_canal_conversacion: [{ id: 'cv1', account_id: 'c', registro_id: 'v1', canal: 'whatsapp', contacto: '34600000101', estado: 'sin_contestar', ultima_entrada_at: dia(0), ultima_salida_at: null },
+    { id: 'cv2', account_id: 'c', registro_id: 'v5', canal: 'whatsapp', contacto: '34600000105', estado: 'sin_contestar', ultima_entrada_at: dia(-3), ultima_salida_at: null }],
   conta_crm_paso: [
     ...PASOS.map((s, i) => ({ id: `c-${s.clave}`, account_id: 'c', embudo_id: 'circe', clave: s.clave, nombre: s.nombre, orden: (i + 1) * 10, color: s.color, dias_max: s.dias_max ?? null, cierre: s.cierre ?? null, archivado_at: null })),
+    ...PASOS_VENTA.map(([clave, nombre, color, dias_max, cierre], i) => ({ id: `v-${clave}`, account_id: 'c', embudo_id: 'ven', clave, nombre, orden: (i + 1) * 10, color, dias_max, cierre, archivado_at: null })),
+    ...PASOS_BX.map(([clave, nombre, cierre], i) => ({ id: `b-${clave}`, account_id: 'c', embudo_id: 'bxe', clave: `bx_${clave}`, nombre, orden: i, color: null, dias_max: null, cierre, archivado_at: null })),
     ...PASOS_COBRO.map(([clave, nombre, orden, dias_max, cierre]) => ({ id: `k-${clave}`, account_id: 'c', embudo_id: 'cob', clave, nombre, orden, color: null, dias_max, cierre, archivado_at: null })),
   ],
   conta_crm_registro: [
@@ -33,9 +52,23 @@ const tablas: Record<string, Fila[]> = {
     n('n1', 'Cafetería de Prueba SL', 'por_cargar', 1, 180), n('n2', 'Imprenta Imaginaria SL', 'por_cargar', 1, 95.5), n('n3', 'Clínica Ficticia SLP', 'cargado', 4, 320), n('n4', 'Muebles de Mentira SL', 'cargado', 4, 145),
     n('n5', 'Talleres Supuestos SL', 'devuelto', 5, 210, '2026-12', 'Sin fondos'), n('n6', 'Transportes Supuestos SL', 'aviso_1', 3, 390, '2026-11', 'Cuenta cancelada'),
     n('n7', 'Estudio Hipotético SL', 'cobrado', 3, 150), n('n8', 'Óptica Inventada SL', 'cobrado', 3, 88), n('n9', 'Gimnasio Ficticio SL', 'cobrado', 30, 240, '2026-11'), n('n10', 'Librería Hipotética SL', 'cerrado', 12, 60, '2026-11'),
+    v('v1', 'Panadería Inventada SL', 'nuevos', 1, 1000, 'u1', 'sociedad', 'whatsapp'), v('v2', 'Persona Ficticia Uno', 'nuevos', 0, 48.4, 'u2', 'alta_autonomo', 'web'), v('v3', 'Talleres Supuestos SL', 'nuevos', 3, null, null, null, 'recomendacion', { telefono: null, correo: null }),
+    v('v4', 'Estudio Hipotético SL', 'en_conversacion', 12, 726, 'u3', 'asesoria_online', 'llamada'), v('v5', 'Persona Ficticia Dos', 'en_conversacion', 5, 78.65, 'u2', 'renta', 'whatsapp'),
+    v('v6', 'Clínica Ficticia SLP', 'propuesta_enviada', 2, 3600, 'u1', 'asesoria_online', 'recomendacion'), v('v7', 'Muebles de Mentira SL', 'propuesta_enviada', 4, 1000, 'u3', 'sociedad', 'web'),
+    v('v8', 'Bar de Mentira SL', 'pagado', 1, 2100, 'u1', 'asesoria_online', 'recomendacion'), v('v9', 'Gimnasio Ficticio SL', 'descartado', 9, 400, 'u2', 'renta', 'web'),
+    bx('b1', 'Óptica Inventada SL', 'a', 2, 500), bx('b2', 'Librería Hipotética SL', 'b', 6, 1200), bx('b3', 'Imprenta Imaginaria SL', 'c', 1, 900),
   ].filter(() => !vacia),
-  conta_crm_actividad: [{ id: 'a1', registro_id: 'r1', tipo: 'nota', datos: { texto: 'El cliente prefiere firmar por la mañana.' }, autor_id: 'u2', at: dia(-6) }],
+  conta_crm_actividad: [
+    { id: 'h1', registro_id: 'v6', tipo: 'wa_entrada', datos: { texto: 'Lo estoy mirando con mi socio, mañana os digo.' }, origen: 'whatsapp', autor_id: null, at: dia(-1, 17) },
+    { id: 'h2', registro_id: 'v6', tipo: 'cambio', datos: { cambios: { paso_id: { antes: 'v-en_conversacion', despues: 'v-propuesta_enviada' }, importe: { antes: null, despues: 3600 } } }, origen: 'pantalla', autor_id: 'u1', at: dia(-2, 10) },
+    { id: 'h3', registro_id: 'v6', tipo: 'correo_salida', datos: { asunto: 'Propuesta', texto: 'Os adjunto la propuesta para poner al día la contabilidad.' }, origen: 'pantalla', autor_id: 'u1', at: dia(-2, 9) },
+    { id: 'h4', registro_id: 'v6', tipo: 'llamada', datos: { texto: 'Dos ejercicios sin contabilizar. Quieren empezar en enero.' }, origen: 'pantalla', autor_id: 'u1', at: dia(-4, 11) },
+    { id: 'h5', registro_id: 'v6', tipo: 'nota', datos: { texto: 'Viene recomendada por Bar de Mentira.' }, origen: 'pantalla', autor_id: 'u1', at: dia(-5, 11) },
+    { id: 'h6', registro_id: 'v6', tipo: 'sistema', datos: { accion: 'creada', titulo: 'Clínica Ficticia SLP' }, origen: 'pantalla', autor_id: 'u1', at: dia(-5, 10) },
+    { id: 'a1', registro_id: 'r1', tipo: 'nota', datos: { texto: 'El cliente prefiere firmar por la mañana.' }, autor_id: 'u2', at: dia(-6) }],
   conta_crm_tarea: [tarea('t1', 'Pedir el DNI de los dos socios', 'r1', dia(1, 18)), tarea('t2', 'Confirmar el domicilio social', 'r1', dia(-1, 18), { responsable_id: 'u3' }), tarea('t4', 'Enviar los estatutos a la notaría', 'r2', dia(0, 23)), tarea('t5', 'Pedir el DUE firmado', 'r4', dia(6, 18)), tarea('t6', 'Llamar al Registro', 'r6', dia(-3, 18), { responsable_id: 'u3' }),
+    tarea('w1', 'Llamar', 'v1', dia(0, 23)), tarea('w2', 'Enviar el vídeo', 'v2', dia(1, 12), { responsable_id: 'u2' }), tarea('w4', 'Volver a llamar', 'v4', dia(-2, 12), { responsable_id: 'u3' }), tarea('w5', 'Resolver dudas', 'v5', dia(5, 12), { responsable_id: 'u2' }),
+    tarea('w6', 'Repasar la propuesta', 'v6', dia(0, 23)), tarea('w7', 'Preguntar si la han visto', 'v7', dia(6, 12), { responsable_id: 'u3' }), tarea('w8', 'Llamar para cerrar', 'b1', dia(1, 12)),
     tarea('t3', 'Llamar por el cargo devuelto', 'n5', dia(1, 18), { responsable_id: 'u4', etiquetas: ['cobro_devuelto'] })],
 }
 const mensaje = (id: string, autor_id: string, autor: string, texto: string) => ({ id, tipo: 'mensaje', autor_id, autor, texto, menciones: [], menciona_equipos: [], respuesta_a: null, reacciones: {}, datos: {}, editado_at: null, borrado_at: null, creado_at: dia(-1), archivos: [], objeto: 'registro', objeto_id: 'r1', leido_hasta: null })
@@ -44,7 +77,11 @@ const RPC: Record<string, (a: Fila) => unknown> = {
   conta_crm_canal_personas: () => PERSONAS,
   conta_crm_mover: ({ p_registro, p_paso }) => { if (p_registro === falla) throw new Error('CRM: no puedes mover esa ficha.'); tocar(p_registro, { paso_id: p_paso, paso_desde: new Date().toISOString() }); return null },
   conta_crm_archivar: ({ p_registro }) => { tocar(p_registro, { archivado_at: new Date().toISOString() }); return null },
-  conta_crm_crear_registro: ({ p_ficha }) => { const f = p_ficha as Fila; const id = `z${tablas.conta_crm_registro.length}`; tablas.conta_crm_registro.push({ ...c(id, 'x', 'datos', 0, null, 0), ...f }); return id },
+  conta_crm_crear_registro: ({ p_ficha }) => { const f = p_ficha as Fila; const id = `z${tablas.conta_crm_registro.length}`;
+    if (f.embudo === 'ventas') { tablas.conta_crm_registro.push({ ...v(id, f.titulo as string, 'nuevos', 0, null, null, null, null, { telefono: null, correo: null }), ...f }); return id } tablas.conta_crm_registro.push({ ...c(id, 'x', 'datos', 0, null, 0), ...f }); return id },
+  conta_crm_registrar_actividad: ({ p_registro, p_tipo, p_datos }) => { const id = `h${100 + tablas.conta_crm_actividad.length}`; tablas.conta_crm_actividad.unshift({ id, registro_id: p_registro, tipo: p_tipo, datos: p_datos, origen: 'pantalla', autor_id: 'u1', at: dia(0) }); return id },
+  conta_crm_respuesta_destino: ({ p_registro }) => [{ conversacion_id: null, contacto: tablas.conta_crm_registro.find((r) => r.id === p_registro)?.correo ?? null, asunto: '', en_hilo: false, puedes: true }],
+  conta_crm_mandar_mensaje: ({ p_canal }) => { if (p_canal === 'correo') throw new Error('No tienes un correo conectado al CRM.'); return 'm9' },
   conta_crm_tareas: ({ p_filtro }) => tablas.conta_crm_tarea.filter((t) => t.registro_id === (p_filtro as Fila).registro_id && t.estado !== 'hecha'),
   conta_crm_tarea_crear: ({ p_datos }) => { const x = p_datos as Fila; const id = `t${tablas.conta_crm_tarea.length + 1}`; tablas.conta_crm_tarea.push(tarea(id, x.titulo as string, x.registro_id as string, x.vence_at as string)); return id },
   conta_crm_comentarios: ({ p_id }) => (p_id === 'r1' ? [mensaje('m1', 'u3', 'Luis Ficticio', 'Falta el DNI de los dos socios. Se lo he vuelto a pedir.')] : []),
@@ -67,16 +104,18 @@ function consulta(nombre: string) {
     eq: (k: string, v: unknown) => { filtros.push((f) => valor(f, k) === v); return q },
     in: (k: string, v: unknown[]) => { filtros.push((f) => v.includes(valor(f, k))); return q },
     is: (k: string, v: unknown) => { filtros.push((f) => (valor(f, k) ?? null) === v); return q },
+    not: (k: string, op: string, x: string | null) => { if (op === 'is') filtros.push((f) => (f[k] ?? null) !== x); else filtros.push((f) => !String(x).includes(`"${f[k]}"`)); return q },
+    gte: (k: string, x: string) => { filtros.push((f) => String(f[k]) >= x); return q },
     range: (a: number, b: number) => { tramo = [a, b]; return q },
     maybeSingle: () => { una = true; return q }, single: () => { una = true; return q },
   }
-  for (const m of ['select', 'order', 'limit', 'or', 'not', 'gte', 'lte', 'neq', 'contains', 'upsert', 'insert', 'ilike']) q[m] = () => q
+  for (const m of ['select', 'order', 'limit', 'or', 'lte', 'neq', 'contains', 'upsert', 'insert', 'ilike']) q[m] = () => q
   return q
 }
 export const isSupabaseEnabled = true
 export const supabase = {
   from: consulta,
-  rpc: async (nombre: string, a: Fila) => { if (p.has('lento') && nombre === 'conta_crm_cobro_ajuste_leer') await new Promise((r) => setTimeout(r, 3000)); try { return { data: RPC[nombre] ? RPC[nombre](a) : null, error: null } } catch (e) { return { data: null, error: { message: (e as Error).message } } } },
+  rpc: async (nombre: string, a: Fila) => { if (p.has('lento') && nombre === 'conta_crm_cobro_ajuste_leer') await new Promise((r) => setTimeout(r, 3000)); if (p.has('mover') && nombre === 'conta_crm_mover') await new Promise((r) => setTimeout(r, 900)); try { return { data: RPC[nombre] ? RPC[nombre](a) : null, error: null } } catch (e) { return { data: null, error: { message: (e as Error).message } } } },
   auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }), getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
   storage: { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }) }) },
   channel: () => { const x = { on: () => x, subscribe: () => x, unsubscribe: () => undefined }; return x }, removeChannel: () => undefined,
