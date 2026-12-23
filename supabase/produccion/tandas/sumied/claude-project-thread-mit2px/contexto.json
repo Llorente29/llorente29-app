@@ -5,7 +5,8 @@
   "supabase/migrations/20261221T2100_mit2px_fc1_fichas_facturacion_anny.sql": "6bc451fe42186839dcb00077f8de4a90",
   "supabase/migrations/20261221T2130_mit2px_fc2_fichas_facturacion_qbo.sql": "97083002b828b19a492320d65f1d46c5",
   "supabase/migrations/20261221T2200_mit2px_fc3_datos_cliente_gocardless.sql": "a7597972bf377656605abe752a212814",
-  "supabase/migrations/20261221T2230_mit2px_fc4_huecos_qbo_erp10.sql": "1208497f475037ed7d69b32284f7b5a3"
+  "supabase/migrations/20261221T2230_mit2px_fc4_huecos_qbo_erp10.sql": "1208497f475037ed7d69b32284f7b5a3",
+  "supabase/migrations/20261223T0430_mit2px_fc5_huecos_qbo_gocardless.sql": "710bbeac763621426df979652d64c046"
  },
  "contexto": {
   "tablas": [

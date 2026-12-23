@@ -5,3 +5,4 @@ supabase/staging/sql/20261221_fc2_fichas_facturacion_qbo_prueba.sql
 # FC3 · La tabla de las direcciones de GoCardless: solo añade y se puede pasar dos veces.
 supabase/migrations/20261221T2200_mit2px_fc3_datos_cliente_gocardless.sql
 supabase/staging/sql/20261221_fc4_huecos_qbo_erp10_prueba.sql
+supabase/staging/sql/20261223_fc5_huecos_qbo_gocardless_prueba.sql
