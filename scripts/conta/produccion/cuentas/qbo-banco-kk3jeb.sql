@@ -50,6 +50,7 @@ with m as (
 select clave, valor from (
   select 1 o, 'movimientos sin conciliar, de 103' clave, (count(*) filter (where asiento is null))::text valor from m
   union all
+  -- quieta: los apuntes de los asientos validados de esos 103, que no cambian
   select 2, 'lo que falta en el banco del libro', (coalesce((select sum(amount) from m), 0) - coalesce((select sum(l.debit - l.credit) from m join public.journal_line l on l.entry_id = m.asiento
     join public.company_account a on a.id = l.company_account_id where a.code = '57200000'), 0))::numeric(14,2)::text
   union all

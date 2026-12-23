@@ -1,3 +1,2 @@
-cuenta: scripts/conta/produccion/cuentas/qbo-banco-kk3jeb.sql
 # QBO · Los 103 movimientos claros del banco. En ROLLBACK, con su prueba: la 2300 no hace nada en staging, son datos de producción.
 supabase/staging/sql/20261223_kk3jeb_banco_qbo_claros_prueba.sql
