@@ -2,7 +2,7 @@
 // CN5a · El cuadre de las facturas emitidas de una sociedad con ERP10. Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  cuadrarEmitidas, deFacturaT, enQueDifieren, fraseSociedad, repartirFacturas, trozosDeLectura,
+  cuadrarEmitidas, deFacturaT, empezandoPor, enQueDifieren, fraseSociedad, repartirFacturas, trozosDeLectura,
   type EmitidaSociedad, type EmitidaSumied, type TrozoErp10,
 } from '../../../supabase/functions/_shared/erp10CuadreSociedad.ts'
 import { facturaT } from '../../../supabase/functions/_shared/erp10Traer.ts'
@@ -119,6 +119,13 @@ describe('CN5a · emitidas de una sociedad', () => {
     expect(t[24]).toEqual({ desde: '2027-01-01', hasta: '2027-12-31' })
     for (let i = 1; i < t.length; i++) expect(Date.parse(t[i].desde) - Date.parse(t[i - 1].hasta)).toBe(86_400_000)
     expect(trozosDeLectura([2026], '2026-12-22').slice(-2)).toEqual([{ desde: '2026-12-01', hasta: '2026-12-15' }, { desde: '2026-12-16', hasta: '2026-12-31' }])
+  })
+
+  it('CN5e · cada vuelta empieza por un trozo distinto, y los lee todos', () => {
+    expect(empezandoPor(['a', 'b', 'c'], 0)).toEqual(['a', 'b', 'c'])
+    expect(empezandoPor(['a', 'b', 'c'], 4)).toEqual(['b', 'c', 'a'])
+    expect(empezandoPor([], 7)).toEqual([])
+    expect(new Set([10, 11, 12].map((v) => empezandoPor(['a', 'b', 'c'], v)[0])).size).toBe(3)
   })
   it('la frase dice qué pasa y suma', () => {
     const c = cuadrarEmitidas([s(1), s(2, { emitidaEn: null, entroEn: null })], trozo([f(1, { total: 1 }), f(9)]))
