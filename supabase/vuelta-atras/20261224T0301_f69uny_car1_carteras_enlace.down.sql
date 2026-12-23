@@ -1,0 +1,20 @@
+-- supabase/vuelta-atras/20261224T0301_f69uny_car1_carteras_enlace.down.sql
+--
+-- CAR1 · Vuelta atrás de la 0301: proponer, _fundir y separar vuelven del respaldo; fuera los dos disparadores y las
+-- funciones de carteras. Las filas de responsables que puso una cartera se quedan como están. Va ANTES que la de la 0300.
+set local lock_timeout = '20s';
+select public._restaurar_funcion('public.conta_crm_cliente_responsable_proponer(uuid)', '20261224T0301_f69uny_car1_carteras_enlace');
+select public._restaurar_funcion('public._conta_crm_persona_fundir(uuid,uuid,uuid)', '20261224T0301_f69uny_car1_carteras_enlace');
+select public._restaurar_funcion('public.conta_crm_persona_separar(uuid,uuid)', '20261224T0301_f69uny_car1_carteras_enlace');
+drop trigger if exists conta_crm_persona_car1_usuario on public.conta_crm_persona;
+drop trigger if exists conta_crm_persona_car1_baja on public.conta_crm_persona;
+do $$
+declare f regprocedure;
+begin
+  for f in select p.oid::regprocedure from pg_proc p where p.pronamespace = 'public'::regnamespace
+      and (p.proname ~ '^_?conta_crm_cartera(_|s$)' and p.proname <> 'conta_crm_cartera_de'
+           or p.proname in ('_conta_crm_persona_al_tener_usuario', '_conta_crm_persona_t_usuario', '_conta_crm_persona_t_baja')) loop
+    execute format('drop function %s', f);
+  end loop;
+  if to_regprocedure('public._acc_clasificar()') is not null then perform public._acc_clasificar(); end if;
+end $$;
