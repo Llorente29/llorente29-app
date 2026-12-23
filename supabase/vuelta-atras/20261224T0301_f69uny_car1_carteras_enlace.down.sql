@@ -2,6 +2,7 @@
 --
 -- CAR1 · Vuelta atrás de la 0301: proponer, _fundir y separar vuelven del respaldo; fuera los dos disparadores y las
 -- funciones de carteras. Las filas de responsables que puso una cartera se quedan como están. Va ANTES que la de la 0300.
+-- sin prueba con datos: solo quita lo nuevo y restaura funciones respaldadas; la vuelta se probó en local aplicando, deshaciendo y aplicando.
 set local lock_timeout = '20s';
 select public._restaurar_funcion('public.conta_crm_cliente_responsable_proponer(uuid)', '20261224T0301_f69uny_car1_carteras_enlace');
 select public._restaurar_funcion('public._conta_crm_persona_fundir(uuid,uuid,uuid)', '20261224T0301_f69uny_car1_carteras_enlace');

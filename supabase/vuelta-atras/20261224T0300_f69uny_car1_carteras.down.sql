@@ -1,6 +1,7 @@
 -- supabase/vuelta-atras/20261224T0300_f69uny_car1_carteras.down.sql
 --
 -- CAR1 · Vuelta atrás de la 0300: fuera las cuatro tablas y la columna. Si ya hay carteras, se niega: se perderían.
+-- sin prueba con datos: solo quita lo nuevo y restaura funciones respaldadas; la vuelta se probó en local aplicando, deshaciendo y aplicando.
 set local lock_timeout = '20s';
 do $$ begin
   if to_regclass('public.conta_crm_cartera') is not null and exists (select 1 from public.conta_crm_cartera) then
