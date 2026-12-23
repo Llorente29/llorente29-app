@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261223_jqgk4a_frango_bloque1_prueba.sql
 --
--- SOLO STAGING (y una base local). Prueba de las 20261223T2340, 2345 y 2350 de jqgk4a, en ROLLBACK. La 2340 y la 2350 son datos de producción: aquí se
+-- SOLO STAGING (y una base local). Prueba de las 20261223T2340, 2345 y 2350 de jqgk4a, en ROLLBACK. La 2340, la 2350 y la 2355 son datos de producción: aquí se
 -- comprueba que, sin la empresa de Frango, no hacen nada, dos veces. Los importes, los saldos y las guardas los mira el ensayo de producción.
 -- La 2345 sí se prueba: public.conta_modelo_pagado responde sin persona delante (el servidor), y a un usuario de otra cuenta le sigue diciendo que no.
 \set ON_ERROR_STOP 1
@@ -10,12 +10,14 @@ do $$ begin
 end $$;
 create temp table jq_antes as select (select count(*) from public.journal_entry) as j, (select count(*) from public.company_account) as a,
   (select md5(coalesce(string_agg(t::text, '|' order by t.company_id), '')) from public.conta_erp10_salida_empresa t) as s;
-\i supabase/migrations/20261223T2340_jqgk4a_frango_tarjeta_traspasos_ajuste.sql
+\i supabase/migrations/20261223T2340_jqgk4a_frango_tarjeta_y_traspasos.sql
 \i supabase/migrations/20261223T2345_jqgk4a_pago_de_modelo_sin_persona.sql
 \i supabase/migrations/20261223T2350_jqgk4a_frango_fuera_banco_prosperidad.sql
-\i supabase/migrations/20261223T2340_jqgk4a_frango_tarjeta_traspasos_ajuste.sql
+\i supabase/migrations/20261223T2355_jqgk4a_frango_ajuste_4_2.sql
+\i supabase/migrations/20261223T2340_jqgk4a_frango_tarjeta_y_traspasos.sql
 \i supabase/migrations/20261223T2345_jqgk4a_pago_de_modelo_sin_persona.sql
 \i supabase/migrations/20261223T2350_jqgk4a_frango_fuera_banco_prosperidad.sql
+\i supabase/migrations/20261223T2355_jqgk4a_frango_ajuste_4_2.sql
 do $$
 declare v_a uuid; v_c uuid; v jsonb; v_paro boolean := false;
 begin

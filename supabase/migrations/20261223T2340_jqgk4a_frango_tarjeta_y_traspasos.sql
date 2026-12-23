@@ -1,4 +1,4 @@
--- supabase/migrations/20261223T2340_jqgk4a_frango_tarjeta_traspasos_ajuste.sql
+-- supabase/migrations/20261223T2340_jqgk4a_frango_tarjeta_y_traspasos.sql
 --
 -- FRANGO 2026 · BLOQUE 1, PRIMER PASO. Solo la empresa bd73d3ae-… (1557 en ERP10). Ni nombres ni NIF aquí (T11).
 -- Julio, 23/12 16:22: «lo que afecte a impuesto solo se puede contabilizar con fechas del 4T, lo que no afecte a impuesto si podemos ajustar sus
@@ -12,13 +12,11 @@
 --       una cuenta puente nueva, 43000098 «TPV · Tarjeta, pendiente de abono», que salda el banco cuando abone. Y el TPV apunta ahí desde ahora.
 --   3 · LOS TRASPASOS ENTRE CUENTAS PROPIAS (116.136,00), en su fecha: 30 puestos como cobros de clientes (90.566,00), uno en suplidos (5.570,00) y el
 --       del 08/09, cruzado con un préstamo a la otra sociedad (2 × 10.000,00).
---   4 · EL AJUSTE 4/2 DEL 31/03, SIN DOCUMENTO: se anula en su fecha lo que no es IVA. Era un arreglo global de los traspasos del primer trimestre;
---       con el paso 3 quedarían arreglados dos veces. Su parte de IVA (3.744,88 entre la 472 y la 477) no se toca aquí: queda en la 55500000 y se
---       resuelve con el IVA del 4T.
+-- El ajuste 4/2 del 31/03 NO se toca aquí: va aparte (2355), cuando Julio lo decida.
 --
 -- PARA, sin tocar nada, si algo no es lo medido el 23/12.
 --
--- autorizo: 20261223T2340_jqgk4a_frango_tarjeta_traspasos_ajuste.sql (encargo de Julio, 23/12 16:22: hacer la contabilidad de Frango 2026).
+-- autorizo: 20261223T2340_jqgk4a_frango_tarjeta_y_traspasos.sql (Julio, 23/12 16:22: hacer la contabilidad de Frango 2026, y 19/12 17:58: los hilos aplican solos).
 -- destruye: update en conta_erp10_salida_empresa («desde»), fiscal_year (history_imported_at) y conta_tpv_forma_cuenta («Tarjeta»), una fila cada uno, de
 --   Frango. Con su respaldo (conta_respaldo_jqgk4a_frango). Nada en el camino del pedido.
 -- La salida se queda abierta desde el 01/01/2026 para los bloques que faltan de Frango; el del cierre (el 8) la devuelve al 01/10.
@@ -118,20 +116,6 @@ begin
   select sum((lineas -> 0 ->> 'debe')::numeric) into v_suma from _fr_nuevo where paso = 'traspaso' and lineas -> 0 ->> 'cuenta' = '43000000';
   if v_suma is distinct from 90566.00 then raise exception 'Frango · bloque 1: los traspasos en clientes suman % y no 90.566,00.', v_suma; end if;
 
-  -- 4 · El ajuste 4/2, menos su IVA. -------------------------------------------------------------------------------------------
-  select string_agg(o.cuenta || ':' || (o.debit - o.credit), ' ' order by o.cuenta, o.debit - o.credit) into v_ajuste from _fr_origen o
-   where o.source_type = 'migrated' and o.series = 4 and o.number = 2 and o.fecha = date '2026-03-31';
-  if v_ajuste is distinct from '43000000:60000.00 46500000:-340.77 47200000:-4730.03 47600000:-4000.00 47700000:8474.91 52000000:-5978.20 55100000:-59421.61 55100000:5995.70' then
-    raise exception 'Frango · bloque 1: el ajuste 4/2 no es el medido: %', v_ajuste;
-  end if;
-  insert into _fr_nuevo (paso, origen, fecha, concepto, porque, lineas)
-  select 'ajuste_4_2', array[o.id], o.fecha, 'Anula el ajuste 4/2, sin documento', 'El 4/2 arreglaba en bloque los traspasos del primer trimestre, sin documento. Su IVA se resuelve en el 4T.',
-         jsonb_agg(jsonb_build_object('cuenta', o.cuenta, 'debe', o.credit, 'haber', o.debit, 'concepto', 'Anula el ajuste 4/2, sin documento', 'comun', true) order by o.cuenta, o.debit)
-         || jsonb_build_array(jsonb_build_object('cuenta', '55500000', 'debe', 0, 'haber', sum(o.credit - o.debit), 'concepto', 'IVA del ajuste 4/2, se resuelve en el 4T', 'comun', true))
-    from _fr_origen o where o.source_type = 'migrated' and o.series = 4 and o.number = 2 and o.fecha = date '2026-03-31' and o.cuenta not in ('47200000', '47700000') group by o.id, o.fecha;
-  select count(*), max((x ->> 'haber')::numeric) into v_n, v_suma from _fr_nuevo n, jsonb_array_elements(n.lineas) x where n.paso = 'ajuste_4_2' and x ->> 'cuenta' = '55500000';
-  if v_n <> 1 or v_suma is distinct from 3744.88 then raise exception 'Frango · bloque 1: el IVA del ajuste 4/2 es % y no 3.744,88.', v_suma; end if;
-
   -- 1 · La vía a ERP10 y los ajustes. ------------------------------------------------------------------------------------------
   insert into public.conta_respaldo_jqgk4a_frango (paso, origen, antes)
   select 'ajustes', s.company_id, jsonb_build_object('desde', s.desde) from public.conta_erp10_salida_empresa s where s.company_id = v_e
@@ -174,7 +158,7 @@ begin
   -- Lo que ha salido. ----------------------------------------------------------------------------------------------------------
   select count(*), count(*) filter (where e.entry_date < date '2026-10-01') into v_n, v_antes from public.journal_entry e
    where e.company_id = v_e and e.status = 'validado' and e.source_type = 'manual' and e.id in (select entry_id from public.conta_respaldo_jqgk4a_frango);
-  if v_n <> 64 or v_antes <> 33 then raise exception 'Frango · bloque 1: salen % asientos (% antes de octubre) y no 64 y 33.', v_n, v_antes; end if;
+  if v_n <> 63 or v_antes <> 32 then raise exception 'Frango · bloque 1: salen % asientos (% antes de octubre) y no 63 y 32.', v_n, v_antes; end if;
   if exists (select 1 from public.journal_entry e where e.company_id = v_e and e.entry_date < date '2026-10-01' and e.source_type <> 'migrated'
                 and e.id not in (select entry_id from public.conta_respaldo_jqgk4a_frango where entry_id is not null)) then
     raise exception 'Frango · bloque 1: hay otro asiento anterior al 01/10/2026 que no es de aquí.';
@@ -184,10 +168,10 @@ begin
     select a.code c, sum(l.debit - l.credit) s from public.journal_line l join public.journal_entry e on e.id = l.entry_id join public.company_account a on a.id = l.company_account_id
      where e.company_id = v_e and e.status = 'validado' and e.entry_date between date '2026-01-01' and case when a.code = '57200003' then date '2026-10-31' else date '2026-09-30' end
        and a.code in ('43000000', '55100000', '55500001', '57200003') group by a.code) x;
-  if v_saldos is distinct from '43000000:-133519.08 55100000:38935.80 55500001:0.00 57200003:-10950.37' then
+  if v_saldos is distinct from '43000000:-73519.08 55100000:-14490.11 55500001:0.00 57200003:-10950.37' then
     raise exception 'Frango · bloque 1: los saldos no son los esperados: %', v_saldos;
   end if;
-  raise notice 'Frango · bloque 1, primer paso: 31 días de tarjeta (21.612,19), 33 traspasos (116.136,00) y el ajuste 4/2 anulado menos su IVA.';
+  raise notice 'Frango · bloque 1, primer paso: 31 días de tarjeta (21.612,19) y 33 traspasos (116.136,00).';
 end $$;
 
 -- Lo que esos cambios dejan para el final (disparadores aplazados), aquí: así el ensayo también lo ve.

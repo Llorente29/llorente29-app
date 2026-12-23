@@ -3,7 +3,7 @@
 -- FRANGO 2026 · Bloque 1 (2340 y 2350) · LO QUE CUENTA LA TANDA, antes, con la tanda (en el ensayo) y después. SOLO LEE. Solo números (T11).
 -- Dice lo que FALTA por corregir: después, 0 (y en staging, que no tiene la empresa, 0 antes y después).
 --   1. La tarjeta de octubre que sigue en la 57200003 (2340).      2. Los traspasos propios sin corregir (2340).
---   3. El ajuste 4/2 sin anular (2340).                            4 y 5. Los cobros y los pagos de la otra sociedad sin sacar (2350).
+--   3. El ajuste 4/2 sin anular (2355).                            4 y 5. Los cobros y los pagos de la otra sociedad sin sacar (2350).
 --   6. Su gasto sin sacar (2350).                                  7. Lo traído de ERP10 en 2026: no se mueve.
 with l as (
   -- quieta: los apuntes validados de una empresa; lo de antes de octubre solo cambia con esta tanda

@@ -14,7 +14,7 @@
 --
 -- PARA, sin tocar nada, si algo no es lo medido el 23/12.
 --
--- autorizo: 20261223T2350_jqgk4a_frango_fuera_banco_prosperidad.sql (encargo de Julio, 23/12 16:22: hacer la contabilidad de Frango 2026).
+-- autorizo: 20261223T2350_jqgk4a_frango_fuera_banco_prosperidad.sql (Julio, 23/12 16:22: hacer la contabilidad de Frango 2026, y 19/12 17:58: los hilos aplican solos).
 -- destruye: nada. Solo asientos nuevos, con su respaldo (conta_respaldo_jqgk4a_frango: qué asiento anula a cuál). Nada en el camino del pedido.
 -- SIN VUELTA ATRÁS, a propósito: un asiento validado no se borra, y a los minutos está en ERP10. Uno mal puesto se deshace con otro asiento.
 
@@ -25,7 +25,7 @@ declare
   v_e     constant uuid := 'bd73d3ae-2a43-4896-a70a-73f92b62c065';
   v_quien constant text := 'Claude (encargo de Julio, 23/12)';
   v_porque constant text := 'La 57200003 es el banco de otra sociedad (la 1559), que ya tiene estos movimientos en sus libros. Encargo de Julio del 23/12: contabilidad de Frango 2026.';
-  v_c public.company; r record; v_n int; v_e1 numeric; v_s1 numeric; v_g numeric; v_entry uuid; v_saldos text; v_dias int;
+  v_c public.company; r record; v_n int; v_e1 numeric; v_s1 numeric; v_g numeric; v_entry uuid; v_dias int;
 begin
   select * into v_c from public.company where id = v_e;
   if v_c.id is null then raise notice 'Frango · banco: aquí no está la empresa: nada que hacer.'; return; end if;
@@ -36,8 +36,8 @@ begin
   end if;
   -- Los del primer paso, todos dentro de ERP10: si no los hubiera admitido con su fecha, estos tampoco entrarían y quedarían distintos.
   select count(distinct b.entry_id) into v_n from public.conta_respaldo_jqgk4a_frango b
-    join public.conta_erp10_salida_partida p on p.entry_id = b.entry_id and p.estado = 'salida' where b.paso in ('tarjeta', 'traspaso', 'ajuste_4_2');
-  if v_n <> 64 then raise exception 'Frango · banco: de los 64 asientos del primer paso hay % en ERP10. Se espera a que estén todos.', v_n; end if;
+    join public.conta_erp10_salida_partida p on p.entry_id = b.entry_id and p.estado = 'salida' where b.paso in ('tarjeta', 'traspaso');
+  if v_n <> 63 then raise exception 'Frango · banco: de los 63 asientos del primer paso hay % en ERP10. Se espera a que estén todos.', v_n; end if;
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
 
   -- Cada movimiento: su línea del banco (entra, sale) y su contrapartida.
@@ -115,13 +115,6 @@ begin
                           where l.entry_id in (select entry_id from public.conta_respaldo_jqgk4a_frango where paso = 'banco') and a.code <> '57200003' group by a.code) n on n.c = o.c
              where coalesce(o.s, 0) + coalesce(n.s, 0) <> 0) then
     raise exception 'Frango · banco: hay una contrapartida que no queda al revés de como estaba.';
-  end if;
-  select string_agg(x.c || ':' || x.s, ' ' order by x.c) into v_saldos from (
-    select a.code c, sum(l.debit - l.credit) s from public.journal_line l join public.journal_entry e on e.id = l.entry_id join public.company_account a on a.id = l.company_account_id
-     where e.company_id = v_e and e.status = 'validado' and e.entry_date between date '2026-01-01' and date '2026-09-30'
-       and a.code in ('43000000', '46500000', '47600000', '52000000', '55100000', '57200003') group by a.code) x;
-  if v_saldos is distinct from '43000000:198728.01 46500000:-4906.10 47600000:-4720.82 52000000:72.25 55100000:31774.66 57200003:0.00' then
-    raise exception 'Frango · banco: los saldos no son los esperados: %', v_saldos;
   end if;
   raise notice 'Frango · banco: 1.633 movimientos fuera en 185 días (364.177,66 de cobros y 375.128,03 de pagos) y 8.957,73 de gasto en el 4T.';
 end $$;
