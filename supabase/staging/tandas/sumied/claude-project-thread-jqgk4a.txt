@@ -1,0 +1,2 @@
+# FRANGO 2026 · Bloque 1. En ROLLBACK, con su prueba: la 2340 y la 2350 no hacen nada en staging (son datos de producción) y la 2345 se prueba dentro.
+supabase/staging/sql/20261223_jqgk4a_frango_bloque1_prueba.sql
