@@ -1,3 +1,2 @@
-# La vuelta atrás: conta_empresa_eliminar con el límite de la sesión y fuera los once índices. No toca filas.
-cuenta: scripts/conta/produccion/cuentas/naajzb-eliminar-empresa-tiempo.sql
-supabase/vuelta-atras/20261223T2000_naajzb_eliminar_empresa_tiempo.down.sql
+# La 2130 no tiene vuelta atrás (se declara en aplicar.txt): es una copia, y lo suyo está entero en la empresa buena.
+cuenta: scripts/conta/produccion/cuentas/naajzb-eliminar-copia-repetida.sql

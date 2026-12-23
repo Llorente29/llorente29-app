@@ -1,7 +1,22 @@
-# «Eliminar empresa» no se corta a los 8 segundos con una empresa grande (23/12). Rama claude/project-thread-naajzb. Se ensaya y se aplica desde
-# main nombrando esta rama, antes de fusionar.
+# Una empresa importada dos veces: se elimina la copia que sobra (Julio, 23/12: «y elimina lo que sobre»). Rama
+# claude/project-thread-naajzb. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   2000  AÑADE once índices parciales y CAMBIA en caliente el límite de tiempo de conta_empresa_eliminar (55 s; el cuerpo, igual).
-#         No toca filas ni elimina ninguna empresa. Nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/naajzb-eliminar-empresa-tiempo.sql
-supabase/migrations/20261223T2000_naajzb_eliminar_empresa_tiempo.sql
+#   2130  Llama a conta_empresa_eliminar (la de la pantalla «Eliminar empresa», con sus guardas y su registro) para UNA
+#         empresa inactiva, en nombre del administrador que lo ha pedido. El analizador no ve dentro de la función: BORRA
+#         la empresa 64cf9874-… y todo lo suyo (27.154 filas). Lo mismo está entero en la empresa buena (bd73d3ae-…), y
+#         se comprueba antes y después. La otra importada (dc93ec05-…) no se toca. No crea ni cambia ningún objeto.
+#
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/naajzb-eliminar-copia-repetida.sql
+supabase/migrations/20261223T2130_naajzb_eliminar_copia_repetida.sql
+sin-vuelta-atras: supabase/migrations/20261223T2130_naajzb_eliminar_copia_repetida.sql · motivo: es una copia; lo borrado está entero en la empresa buena y en el archivo de ERP10 del que se importó.
+esperado: naajzb-eliminar-copia-repetida · La copia · asientos = 0
+esperado: naajzb-eliminar-copia-repetida · La copia · apuntes = 0
+esperado: naajzb-eliminar-copia-repetida · La copia · fichas de empresa = 0
+esperado: naajzb-eliminar-copia-repetida · La copia · registros de eliminación = 1
+esperado: naajzb-eliminar-copia-repetida · La buena · asientos = como antes
+esperado: naajzb-eliminar-copia-repetida · La buena · apuntes = como antes
+esperado: naajzb-eliminar-copia-repetida · La buena · fichas de empresa = 1
+esperado: naajzb-eliminar-copia-repetida · La otra importada · asientos = como antes
+esperado: naajzb-eliminar-copia-repetida · La otra importada · apuntes = como antes
+esperado: naajzb-eliminar-copia-repetida · La otra importada · fichas de empresa = 1
