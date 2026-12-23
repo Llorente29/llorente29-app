@@ -53,6 +53,7 @@ const EXCEPCIONES: Record<string, string> = {
   'ventas/liquidaciones/plataforma/:clave': 'detalle: desde Ventas › Liquidaciones',
   'ventas/liquidaciones/liquidacion/:id': 'detalle: desde Ventas › Liquidaciones',
   'libros/diario/libro-diario': 'el asiento abierto desde el libro diario',
+  'libros/diario/:entryId': 'un asiento, desde el libro diario, los listados y la ficha de cada factura',
   'libros/diario/diario-resumido': 'el asiento abierto desde el diario resumido',
   'crm/clientes/:cliente': 'ficha: desde CRM › Clientes',
   'crm/equipo/persona/:id': 'ficha: desde CRM › Equipo › Organigrama (árbol y lista)',

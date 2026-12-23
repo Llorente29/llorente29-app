@@ -28,3 +28,22 @@ begin
   end if;
   raise notice 'AUD1 · registros internos: % tablas, bien', n;
 end $$;
+
+-- 5 · La vuelta atrás las deja como estaban, y volver a pasar la tanda las cierra otra vez.
+savepoint cerradas;
+\i supabase/vuelta-atras/20261223T0540_00e0or_registros_internos_rls.down.sql
+do $$
+begin
+  if exists (select 1 from pg_class where relnamespace = 'public'::regnamespace and relname in ('_backup_20260906_modifier_recipe_impact', '_backup_gsc_20260916_fv001', 'modifier_zero_cost_baseline', 'r03_entrega_relleno', 'sello_listo_recuperado_log') and relrowsecurity) then
+    raise exception '5 · la vuelta atrás no las deja como estaban';
+  end if;
+end $$;
+\i supabase/migrations/20261223T0540_00e0or_registros_internos_rls.sql
+do $$
+begin
+  if exists (select 1 from pg_class where relnamespace = 'public'::regnamespace and relname in ('_backup_20260906_modifier_recipe_impact', '_backup_gsc_20260916_fv001', 'modifier_zero_cost_baseline', 'r03_entrega_relleno', 'sello_listo_recuperado_log') and (not relrowsecurity or has_table_privilege('anon', oid, 'select'))) then
+    raise exception '5 · pasar la tanda dos veces no las cierra';
+  end if;
+  raise notice 'AUD1 · la vuelta atrás y la segunda pasada, bien';
+end $$;
+rollback to savepoint cerradas;
