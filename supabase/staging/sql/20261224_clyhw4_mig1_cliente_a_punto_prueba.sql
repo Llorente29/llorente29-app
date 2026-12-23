@@ -5,7 +5,6 @@ declare
   s uuid := gen_random_uuid(); f uuid[] := array[gen_random_uuid(), gen_random_uuid(), gen_random_uuid()]; k int; r jsonb; v_in uuid := gen_random_uuid(); v_ses uuid := gen_random_uuid(); v_car uuid; x record; n int;
 begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
-  perform set_config('session_replication_role', 'replica', true);
   insert into public.accounts (id, name, slug) values (a, 'Despacho inventado', 'mig1-' || left(a::text, 8));
   -- 1 y 5 autónomos (5, sin activar) · 2 autónomo que alguien apagó · 3 sociedad · 4 autónomo con su carpeta puesta a mano y el mismo nombre que otro cliente.
   for k in 1..5 loop
@@ -20,7 +19,6 @@ begin
   insert into public.conta_drive_carpeta (account_id, company_id, folder_id, desde) values (a, c[4], 'carpetaPuestaAMano01', '2026-11-01');
   insert into public.conta_drive_conexion (account_id, estado, carpeta_madre_id, activa) values (a, 'conectada', 'carpetaClientes0001', true);
   insert into public.supplier (id, account_id, name, tax_id) values (s, a, 'Luz Inventada SL', 'B99999997');
-  perform set_config('session_replication_role', 'origin', true);
 
   perform public.conta_clientes_a_punto(500);
   perform public.conta_clientes_a_punto(500);
@@ -40,23 +38,19 @@ begin
   if public._conta_a_punto_desde('2026-12-23') <> '2026-10-01' or public._conta_a_punto_desde('2027-01-25') <> '2026-10-01' or public._conta_a_punto_desde('2027-02-05') <> '2027-01-01' then raise exception 'MIG1: desde'; end if;
 
   -- Contabilizar solo: la 2 se parece a la 1 (dos días después y el mismo total) y espera; con otro total, no.
-  perform set_config('session_replication_role', 'replica', true);
   for k in 1..3 loop
     insert into public.supplier_invoice (id, account_id, company_id, supplier_id, doc_kind, invoice_number, invoice_date, status, source, tax_base_total, tax_total, grand_total, reading_confidence)
     values (f[k], a, c[1], s, 'invoice', 'F-' || k * 7, date '2026-12-01' + k, case when k = 1 then 'aprobada' else 'en_revision' end, case when k = 1 then 'traida' else 'ocr' end, 100 + k / 3, 21, 121 + k / 3, 'seguro');
   end loop;
   insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, grupo, numero) values (a, c[1], 'recibida', f[1], '01', 1);
-  perform set_config('session_replication_role', 'origin', true);
   r := public._conta_estimacion_recibida_segura(f[2]);
   if (r ->> 'segura')::boolean or r ->> 'motivo' not like 'Se parece a otra%' then raise exception 'MIG1: la parecida: %', r; end if;
   r := public._conta_estimacion_recibida_segura(f[3]);
   if r ->> 'motivo' like 'Se parece a otra%' then raise exception 'MIG1: la que no se parece: %', r; end if;
 
   -- Una factura del propio cliente, en su carpeta: no es una compra.
-  perform set_config('session_replication_role', 'replica', true);
   insert into public.document_inbox (id, account_id, company_id, channel, email_id, status, file_path, file_name) values (v_in, a, c[1], 'correo', 'drive:inventado', 'recibido', a || '/x.pdf', 'x.pdf');
   insert into public.goods_receipt_ai_session (id, account_id, validation) values (v_ses, a, '{"factura":{"confianza":"seguro","factura":{"numero":"1","fecha":"2026-12-01","total":"121","proveedor":{"nif":"B00000001"}}}}');
-  perform set_config('session_replication_role', 'origin', true);
   r := public._conta_drive_factura_desde_lectura(v_car, v_in, v_ses);
   if r ->> 'estado' <> 'no_es_factura' or (select status from public.document_inbox where id = v_in) <> 'no_es_factura' then raise exception 'MIG1: la emitida: %', r; end if;
 
