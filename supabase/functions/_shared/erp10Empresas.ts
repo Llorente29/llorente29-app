@@ -170,13 +170,13 @@ export class ClienteDiezErp {
     return r
   }
 
-  private async pagina(skip: number): Promise<{ filas: Fila[]; total: number | null; paginas: number | null }> {
+  private async pagina(skip: number): Promise<{ filas: Fila[]; total: number | null }> {
     const r = await this.get(rutaEmpresas(skip))
-    if (r.status === 204) return { filas: [], total: 0, paginas: 0 }
+    if (r.status === 204) return { filas: [], total: 0 }
     if (r.status !== 200) throw new FalloDiezErp(`ERP10 no ha dado la lista de empresas (${r.status}): ${motivoDeError(r.json)}.`, r.status)
     const j = (r.json ?? {}) as Fila
     const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)
-    return { filas: filasDePagina(j), total: n(j.resultadosTotales), paginas: n(j.numeroDePaginas) }
+    return { filas: filasDePagina(j), total: n(j.resultadosTotales) }
   }
 
   /** «Probar»: entra, el código del despacho y cuántas empresas tiene la lista (una sola página). */
@@ -191,6 +191,8 @@ export class ClienteDiezErp {
   /**
    * La lista entera. $skip: se prueba como página (como DiezREC); si la segunda «página» empieza por la segunda fila de
    * la primera, es el número de filas y se sigue así. Para cuando una página no trae nada nuevo o se llega al total.
+   * numeroDePaginas no vale para parar: con 1.564 empresas de 200 en 200 dice 7, y la lista se quedaba en 1.400 (las
+   * 164 más nuevas no entraban, 21/12). Si aun así faltan, no se da por buena: casarla marcaría como perdidas las que faltan.
    */
   async lista(): Promise<{ empresas: EmpresaErp10[]; total: number | null; descartadas: number }> {
     const vistas = new Map<string, EmpresaErp10>()
@@ -220,13 +222,15 @@ export class ClienteDiezErp {
       }
     } else {
       if (meter(p1.filas) > 0) {
-        const ultima = p0.paginas ?? MAX_PAGINAS
-        for (let k = 2; k < Math.min(ultima, MAX_PAGINAS); k++) {
+        for (let k = 2; k < MAX_PAGINAS; k++) {
           if (total !== null && vistas.size + descartadas >= total) break
           const p = await this.pagina(k)
           if (meter(p.filas) === 0) break
         }
       }
+    }
+    if (total !== null && vistas.size + descartadas < total) {
+      throw new FalloDiezErp(`ERP10 dice que tiene ${total} empresas y solo ha dado ${vistas.size + descartadas}: no se ha cambiado nada. Vuelve a leer la lista dentro de un rato.`)
     }
     return { empresas: [...vistas.values()], total, descartadas }
   }

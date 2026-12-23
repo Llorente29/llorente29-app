@@ -14,7 +14,7 @@ const claves = { client_id: 'id-de-prueba', client_secret: 'secreto-de-prueba', 
 type Init = { method: string; headers: Record<string, string>; body?: string }
 
 /** El doble de la API: login, getOwnCompany y getCompanies con `n` empresas, por páginas de `por` ($skip como página o como filas). */
-function doble(o: { n: number; por: number; skip: 'pagina' | 'filas'; login?: number; loginDoble?: boolean; loginRaro?: boolean }) {
+function doble(o: { n: number; por: number; skip: 'pagina' | 'filas'; login?: number; loginDoble?: boolean; loginRaro?: boolean; paginas?: number; hasta?: number }) {
   const llamadas: { method: string; ruta: string; auth?: string; body: Record<string, unknown> | null }[] = []
   const empresa = (k: number) => ({
     codigo: 1000 + k, nifCif: `B-0000.${String(k).padStart(4, '0')}`, nombre: `EMPRESA ${k} DE PRUEBA SL`, nombreComercial: null,
@@ -36,7 +36,7 @@ function doble(o: { n: number; por: number; skip: 'pagina' | 'filas'; login?: nu
     const skip = Number(new URL(`https://x${ruta}`).searchParams.get('$skip'))
     const desde = o.skip === 'pagina' ? skip * o.por : skip
     // La API documenta «datos» como lista de listas: se devuelve así.
-    return r(200, { resultadosTotales: o.n, numeroDePaginas: Math.ceil(o.n / o.por), paginaActual: skip, elementosPorPagina: o.por, datos: [todas.slice(desde, desde + o.por)] })
+    return r(200, { resultadosTotales: o.n, numeroDePaginas: o.paginas ?? Math.ceil(o.n / o.por), paginaActual: skip, elementosPorPagina: o.por, datos: [todas.slice(0, o.hasta).slice(desde, desde + o.por)] })
   }
   return { llamadas, fetch }
 }
@@ -51,6 +51,14 @@ describe('E7b · la lista de ERP10 · el cliente', () => {
     expect(d.llamadas[0]).toMatchObject({ method: 'POST', ruta: '/api/Auth/login', body: { userName: 'usuario-de-prueba', password: 'clave-de-prueba', clientId: 'id-de-prueba', clientSecret: 'secreto-de-prueba' } })
     expect(d.llamadas.slice(1).every((x) => x.method === 'GET' && x.auth === 'Bearer tok' && x.ruta.startsWith('/api/Company/getCompanies?$orderby=codigo&$skip='))).toBe(true)
     expect(d.llamadas).toHaveLength(4)
+  })
+  it('lee también la última página aunque ERP10 cuente una de menos (1.564 de 200 en 200, dice 7)', async () => {
+    const l = await new ClienteDiezErp({ claves, fetch: doble({ n: 1564, por: 200, skip: 'pagina', paginas: 7 }).fetch }).lista()
+    expect(l.empresas).toHaveLength(1564)
+  })
+  it('si ERP10 da menos empresas de las que dice, falla: no se casa una lista a medias', async () => {
+    const c = new ClienteDiezErp({ claves, fetch: doble({ n: 450, por: 200, skip: 'pagina', hasta: 400 }).fetch })
+    await expect(c.lista()).rejects.toThrow(/dice que tiene 450 empresas y solo ha dado 400/)
   })
   it('y si $skip resulta ser el número de filas, sigue así sin repetir ninguna', async () => {
     const d = doble({ n: 450, por: 200, skip: 'filas' })
