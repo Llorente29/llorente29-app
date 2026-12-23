@@ -28,7 +28,6 @@ import { numeroLibro } from '@/modules/conta/erp10/libroIngresos'
 import { origenDe, type CargoBanco } from '@/modules/conta/estimacion/recibidas'
 import type { ContextoActividad } from '@/modules/conta/estimacion/actividad'
 import { esEstimacion } from '@/modules/conta/estimacion/regimen'
-import { calcularObligaciones } from '@/modules/conta/services/impuestosService'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -54,7 +53,9 @@ export async function guardarRegimen(accountId: string, companyId: string, userI
   if (antes === r || (antes !== 'objetiva' && r !== 'objetiva')) return hecho
   const iva = r === 'objetiva' ? 'En módulos, su I.V.A. es el simplificado (o el recargo de equivalencia): míralo en «Tus impuestos».' : 'Si su I.V.A. era el simplificado, cámbialo en «Tus impuestos».'
   try {
-    const { modelos } = await calcularObligaciones(companyId)
+    // Sin pasar por impuestosService: importarlo aquí hace un ciclo entre trozos del build y la app no arranca (e2e 51210357280).
+    const filas = await rpc<{ modelo: string; presenta: boolean }[]>('conta_impuesto_obligaciones_calcular', { p_company: companyId })
+    const modelos = filas.filter((f) => f.presenta).map((f) => f.modelo).sort()
     return `${hecho} Sus modelos ahora: ${modelos.join(', ') || 'ninguno'}. ${iva}`
   } catch (e) {
     return `${hecho} No se han podido recalcular sus modelos (${e instanceof Error ? e.message : String(e)}): cámbialos en «Tus impuestos». ${iva}`
