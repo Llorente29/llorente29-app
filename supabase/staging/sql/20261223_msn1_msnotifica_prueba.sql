@@ -80,7 +80,7 @@ end $$;
 
 -- ── 2 a 5 · Los envíos (servidor) ──
 do $$
-declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; uno record; dos record; j jsonb; t public.conta_crm_tarea; n int; caso text; nifs text[];
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; uno record; dos record; j jsonb; t public.conta_crm_tarea; n int; caso text; v_nifs text[];
   docs jsonb := jsonb_build_array(jsonb_build_object('ruta', a::text || '/msnotifica/x/1-n.pdf', 'nombre', 'Notificación.pdf', 'tipo_mime', 'application/pdf', 'bytes', 10),
                                   jsonb_build_object('ruta', a::text || '/msnotifica/x/2-a.xml', 'nombre', 'acuse.xml', 'tipo_mime', 'application/xml', 'bytes', 5));
 begin
@@ -103,8 +103,8 @@ begin
   end if;
 
   foreach caso in array array['sin', 'dos', 'proveedor', 'ajeno'] loop
-    nifs := case caso when 'sin' then '{}' when 'dos' then array[uno.t, dos.t] else array[(select x.t from msn1 x where x.k = caso)] end;
-    j := public.conta_msnotifica_apuntar(a, encode(sha256(convert_to(caso, 'UTF8')), 'hex'), '{}', nifs, '[]', array['Aviso inventado.']);
+    v_nifs := case caso when 'sin' then '{}' when 'dos' then array[uno.t, dos.t] else array[(select x.t from msn1 x where x.k = caso)] end;
+    j := public.conta_msnotifica_apuntar(a, encode(sha256(convert_to(caso, 'UTF8')), 'hex'), '{}', v_nifs, '[]', array['Aviso inventado.']);
     select * into t from public.conta_crm_tarea where id = (j ->> 'tarea_id')::uuid;
     if t.id is null or t.party_id is not null or t.responsable_id is distinct from 'c01a0000-0000-4000-8000-0000000000a1'::uuid
        or t.titulo not like '%cliente por identificar' or t.detalle not like '%Aviso inventado.%' then
