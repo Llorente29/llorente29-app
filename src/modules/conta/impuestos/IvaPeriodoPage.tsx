@@ -13,7 +13,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { rutaImpuestos, rutaLibros } from '@/config/navegacion'
+import { CONTA, rutaConta, rutaImpuestos, rutaLibros } from '@/config/navegacion'
 import { Boton, Campo, Chip, Dialogo, Importe, Selector, Tarjeta, Texto } from '@/modules/conta/diseno'
 import { importeDeTexto, textoDeImporte } from '@/modules/conta/diseno/valores'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -27,10 +27,11 @@ import {
 import { CASILLAS_303 } from './casillas303'
 import { textoResultado, type Resultado } from './calendario'
 import {
-  CASILLAS_JUSTIFICANTE, botonPresentar, comparacion, cuadranCasillas, deDondeSale, fraseCalculo, lineaPlazos, migaIva, noSeCalcula, pasos,
+  botonPresentar, casillasJustificante, comparacion, cuadranCasillas, deDondeSale, fraseCalculo, lineaPlazos, migaIva, noSeCalcula, pasos,
   pideJustificante, pideLa110, porQueNoFichero, sePuedeDomiciliar, siguientePaso, textoConfirmar, textoPago, tituloIva, vistaComprobacion,
   type CasillaJustificante, type DeclaracionVer, type Puerta,
 } from './declaracion'
+import { casillasAMano, ETIQUETA_A_MANO, esSimplificado, faltanDatosBase, type CasillaAMano } from './simplificado303'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
@@ -180,7 +181,7 @@ function Resumen({ d, hacer, companyId }: { d: DeclaracionVer; hacer: Hacer; com
       </Tarjeta>}
       <Tarjeta titulo="Lo que ha comprobado Sumied">
         <ul className="s-impuestos-comprobado">
-          {d.comprobaciones.map((c) => <Comprobado key={c.id} c={c} declaracion={r.id} editable={editable} hacer={hacer} />)}
+          {d.comprobaciones.map((c) => <Comprobado key={c.id} c={c} casillas={d.casillas} declaracion={r.id} editable={editable} hacer={hacer} />)}
         </ul>
       </Tarjeta>
       {d.registro.length > 0 && (
@@ -197,7 +198,7 @@ function Resumen({ d, hacer, companyId }: { d: DeclaracionVer; hacer: Hacer; com
   )
 }
 
-function Comprobado({ c, declaracion, editable, hacer }: { c: DeclaracionVer['comprobaciones'][number]; declaracion: string; editable: boolean; hacer: Hacer }) {
+function Comprobado({ c, casillas, declaracion, editable, hacer }: { c: DeclaracionVer['comprobaciones'][number]; casillas: DeclaracionVer['casillas']; declaracion: string; editable: boolean; hacer: Hacer }) {
   const v = vistaComprobacion(c)
   const [abierto, setAbierto] = useState(false)
   const [motivo, setMotivo] = useState('')
@@ -234,8 +235,24 @@ function Comprobado({ c, declaracion, editable, hacer }: { c: DeclaracionVer['co
             })}>Guardar la [110]</Boton>
           </span>
         )}
+        {editable && faltanDatosBase(c) && <> <Link to={rutaConta(CONTA.rutas.estModelo131)}>Poner los datos-base →</Link></>}
+        {editable && casillasAMano(c, casillas).map((k) => <AMano key={k} casilla={k} ahora={casillas.find((x) => x.casilla === k && x.origen === 'manual')?.valor ?? null} declaracion={declaracion} hacer={hacer} />)}
       </span>
     </li>
+  )
+}
+
+/** M303S · Una casilla que Sumied no puede saber: se escribe, aunque sea 0, y se puede corregir. */
+function AMano({ casilla, ahora, declaracion, hacer }: { casilla: CasillaAMano; ahora: number | null; declaracion: string; hacer: Hacer }) {
+  const [texto, setTexto] = useState(ahora === null ? '' : textoDeImporte(ahora))
+  const n = importeDeTexto(texto)
+  return (
+    <span className="s-impuestos-aceptar">
+      <Campo etiqueta={ETIQUETA_A_MANO[casilla]} error={texto && n === null ? 'Escribe un importe, como 1.827,81 (o 0 si no hay nada).' : null}>
+        {(p) => <Importe {...p} valor={texto} alCambiar={setTexto} placeholder="0,00" />}
+      </Campo>
+      <Boton variante="principal" disabled={n === null || n === ahora} onClick={() => hacer(async () => (await ponerCasillas(declaracion, { [casilla]: n }, 'Escrita a mano desde «Lo que ha comprobado Sumied»')).mensaje)}>Guardar la [{casilla}]</Boton>
+    </span>
   )
 }
 
@@ -425,6 +442,8 @@ function Presentado({ d, paso, hacer }: { d: DeclaracionVer; paso: ReturnType<ty
 /** Lo que es cada casilla del justificante, en palabras (las del modelo, cortas). */
 const ETIQUETA_JUSTIFICANTE: Record<CasillaJustificante, string> = {
   '27': 'IVA devengado, total',
+  '47': 'Régimen simplificado: ingresos a cuenta',
+  '58': 'Régimen simplificado: resultado',
   '45': 'IVA a deducir, total',
   '110': 'Cuotas a compensar de periodos anteriores',
   '78': 'Cuotas a compensar aplicadas en este periodo',
@@ -441,13 +460,15 @@ function DialogoFuera({ d, puerta, alCerrar, hacer }: { d: DeclaracionVer; puert
   const comprobable = !!puerta?.abierta && !!ce && d.presentador.puedo_presentar
   // Si Sumied no ha podido calcularlo, lo que queda como presentado son las casillas del justificante.
   const pide = pideJustificante(d)
+  const lista = casillasJustificante(d)
+  const modulos = esSimplificado(d.casillas, d.comprobaciones)
   const [cas, setCas] = useState<Record<CasillaJustificante, string>>(() => {
     const ya = (k: string) => d.casillas.find((x) => x.casilla === k && x.origen === 'manual')?.valor
-    return Object.fromEntries(CASILLAS_JUSTIFICANTE.map((k) => { const n = ya(k); return [k, n === undefined || n === null ? '' : textoDeImporte(n)] })) as Record<CasillaJustificante, string>
+    return Object.fromEntries(lista.map((k) => { const n = ya(k); return [k, n === undefined || n === null ? '' : textoDeImporte(n)] })) as Record<CasillaJustificante, string>
   })
-  const valores = Object.fromEntries(CASILLAS_JUSTIFICANTE.map((k) => [k, importeDeTexto(cas[k])])) as Record<CasillaJustificante, number | null>
-  const cuadra = pide ? cuadranCasillas(valores) : null
-  const tocadas = CASILLAS_JUSTIFICANTE.some((k) => cas[k] !== '')
+  const valores = Object.fromEntries(lista.map((k) => [k, importeDeTexto(cas[k])])) as Record<CasillaJustificante, number | null>
+  const cuadra = pide ? cuadranCasillas(valores, lista) : null
+  const tocadas = lista.some((k) => cas[k] !== '')
   const listo = valido && (!pide || cuadra === null)
   const apuntar = (comprobar: boolean) => hacer(async () => {
     alCerrar()
@@ -464,8 +485,8 @@ function DialogoFuera({ d, puerta, alCerrar, hacer }: { d: DeclaracionVer; puert
   return (
     <Dialogo titulo="Ya lo presenté fuera" alCerrar={alCerrar}
       explicacion={pide
-        ? 'Sumied no ha podido calcular este 303, así que lo que queda como presentado es lo que dice tu justificante: copia sus casillas y pega el CSV (16 letras y números). Sumied hace el asiento de liquidación con esas cifras.'
-        : 'Pega el CSV del justificante que te dio Hacienda (16 letras y números). Queda apuntado como presentado, y Sumied hace el asiento de liquidación.'}
+        ? 'Sumied no ha podido calcular este 303, así que lo que queda como presentado es lo que dice tu justificante: copia sus casillas y pega el CSV (16 letras y números).' + (modulos ? '' : ' Sumied hace el asiento de liquidación con esas cifras.')
+        : 'Pega el CSV del justificante que te dio Hacienda (16 letras y números). Queda apuntado como presentado' + (modulos ? '.' : ', y Sumied hace el asiento de liquidación.')}
       acciones={<>
         <Boton onClick={alCerrar}>Cancelar</Boton>
         {comprobable && <Boton disabled={!listo} onClick={() => apuntar(true)}>Comprobarlo con Hacienda y apuntar</Boton>}
@@ -473,7 +494,7 @@ function DialogoFuera({ d, puerta, alCerrar, hacer }: { d: DeclaracionVer; puert
       </>}>
       {pide && (
         <div className="s-impuestos-justificante">
-          {CASILLAS_JUSTIFICANTE.map((k) => (
+          {lista.map((k) => (
             <Campo key={k} etiqueta={`[${k}] ${ETIQUETA_JUSTIFICANTE[k]} (€)`} error={cas[k] && valores[k] === null ? 'Escribe un importe, como −3.723,44.' : null}>
               {(p) => <Importe {...p} valor={cas[k]} alCambiar={(t) => setCas((x) => ({ ...x, [k]: t }))} placeholder="0,00" />}
             </Campo>

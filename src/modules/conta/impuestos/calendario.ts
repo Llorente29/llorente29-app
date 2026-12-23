@@ -222,6 +222,7 @@ export function porQueNoSeCalcula(aviso: string | null): string | null {
   if (!aviso) return null
   if (aviso.startsWith('El libro de IVA de este periodo')) return 'Falta el libro de IVA del periodo.'
   if (aviso.startsWith('No sé lo que te quedó por compensar')) return 'Falta lo que quedaba por compensar de antes, la casilla [110].'
+  if (aviso.startsWith('Régimen simplificado. Para calcularlo falta')) return 'Falta algo del régimen simplificado (módulos): lo dice «Lo que ha comprobado Sumied».'
   return aviso
 }
 

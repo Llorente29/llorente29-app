@@ -42,10 +42,11 @@ import { esCasillaDePorcentaje, queEsLaCasilla } from './casillasModelos'
 import { textoResultado } from './calendario'
 import {
   CASILLA_RESULTADO, estaPresentada, fraseDesfasada, fraseRecalculado, importeConSigno, lineasCartera, numeroTrimestre, presentadorEnPalabras,
-  cuadreConDiario, cuadreLibro303, cuentaDelImpuesto, enCurso, fechasPeriodo, fraseEnCurso, fraseCalculoRetenciones, librosDelModelo, liquidacion303, liquidacionRetenciones,
+  cuadreConDiario, cuadreLibro303, cuentaDelImpuesto, enCurso, fechasPeriodo, fraseEnCurso, fraseCalculoRetenciones, librosDelModelo, liquidacion303, liquidacionSimplificada, liquidacionRetenciones,
   sinCargar, tarjeta, TEXTO_SIN_CARGAR, tituloTrimestre, trimestrePorDefecto,
   type CasillaTrimestre, type FilaLiquidacion, type LineaCuadre, type ModeloTrimestre, type RetencionesDiario, type Trimestre,
 } from './trimestre'
+import { esSimplificado } from './simplificado303'
 import { TraerPorCsv } from './TraerPorCsv'
 import { useIvaPresentado } from '@/modules/conta/hooks/useIvaPresentado'
 import { diaPresentado, mesReabierto, textoReabierto, textosCandado, trimestrePresentado } from '@/modules/conta/lib/ivaPresentado'
@@ -322,7 +323,7 @@ function Ficha({ m, d: datos, ejercicio, trimestre, deRuta, hoy, alHacer, alPega
         <Preparar m={m} d={datos} ejercicio={ejercicio} trimestre={trimestre} deRuta={deRuta} alHacer={alHacer} />
       )}
       {enVivo && vivo && m.periodo && <p className="s-apoyo s-trimestre-en-curso" data-prueba="en-curso">{fraseEnCurso(m.periodo, hoy, vivo.hasta)}</p>}
-      {m.modelo === '303' && casillas.length > 0 && <Liquidacion casillas={casillas} />}
+      {m.modelo === '303' && casillas.length > 0 && <Liquidacion casillas={casillas} periodo={m.periodo ?? ''} />}
       {(m.modelo === '111' || m.modelo === '115') && casillas.length > 0 && <LiquidacionRetenciones modelo={m.modelo} casillas={casillas} />}
       {casillas.length > 0 && (m.modelo === '303' || m.modelo === '111' || m.modelo === '115'
         ? <details className="s-trimestre-todas" data-prueba="todas-las-casillas"><summary>Ver las casillas ({casillas.length})</summary><TablaCasillas m={m} casillas={casillas} resultado={resultado} /></details>
@@ -348,9 +349,29 @@ export function TablaCasillas({ m, casillas, resultado }: { m: ModeloTrimestre; 
 }
 
 /** La liquidación del 303 en palabras (maqueta v4): lo que cobras y lo que deduces, por tipo, con sus casillas en pequeño. */
-function Liquidacion({ casillas }: { casillas: CasillaTrimestre[] }) {
+function Liquidacion({ casillas, periodo }: { casillas: CasillaTrimestre[]; periodo: string }) {
   const l = liquidacion303(casillas)
+  const s = liquidacionSimplificada(casillas, periodo)
   const fmt = (n: number | null) => (n === null ? '—' : eurosExactos(n))
+  if (s) {
+    return (
+      <section className="s-trimestre-liquidacion" aria-labelledby="liq-titulo" data-prueba="liquidacion-simplificada">
+        <h3 id="liq-titulo" className="s-trimestre-cartera-titulo">La liquidación</h3>
+        <table className="s-trimestre-liq" aria-label="Régimen simplificado (módulos)">
+          <thead><tr><th scope="col">Régimen simplificado (módulos)</th><th scope="col" className="s-tabla-cifra">Importe</th></tr></thead>
+          <tbody>
+            {s.lineas.map((x) => (
+              <tr key={x.casilla}><th scope="row">{x.titulo}<span className="s-impuestos-casilla">[{x.casilla}]</span></th><td className="s-tabla-cifra s-cifra">{fmt(x.importe)}</td></tr>
+            ))}
+            <tr className="s-trimestre-liq-total"><th scope="row">Total<span className="s-impuestos-casilla">[58]</span></th><td className="s-tabla-cifra s-cifra">{fmt(s.total)}</td></tr>
+          </tbody>
+        </table>
+        <dl className="s-trimestre-liq-resultado">
+          <dt>Resultado <span className="s-impuestos-casilla">[71]</span></dt><dd className="s-cifra">{fmt(s.resultado)}</dd>
+        </dl>
+      </section>
+    )
+  }
   const bloque = (titulo: string, filas: FilaLiquidacion[], total: number | null, casillaTotal: string) => (
     <table className="s-trimestre-liq" aria-label={titulo}>
       <thead><tr><th scope="col">{titulo}</th><th scope="col" className="s-tabla-cifra">Base</th><th scope="col" className="s-tabla-cifra">Cuota</th></tr></thead>
@@ -411,14 +432,16 @@ function Comprobado303({ m, d, ejercicio, trimestre }: { m: ModeloTrimestre; d: 
     return () => { vivo = false }
   }, [decl, d.empresa.id, ejercicio, trimestre, para])
   const l = leido?.para === para ? leido : null
+  // M303S · En módulos las ventas no van al 303: no se casa el libro cuota a cuota, y lo comprobado dice de dónde sale.
+  const modulos = !!decl && !!l && esSimplificado(decl.casillas, l.checks)
   return (
     <section className="s-tarjeta s-trimestre-comprobado" aria-labelledby="comp-titulo" data-prueba="comprobado">
       <h3 id="comp-titulo" className="s-trimestre-cartera-titulo">Lo comprobado</h3>
       {!decl && <p className="s-apoyo">Sin 303 del {trimestre} no hay nada que comprobar.</p>}
       {decl && !l && <p className="s-apoyo">Comprobando…</p>}
       {l?.fallo && <p className="s-impuestos-fallo" role="alert">{l.fallo}</p>}
-      {l && !l.fallo && l.libro === null && <p className="s-apoyo">El libro de IVA del {trimestre} está vacío: no hay con qué casar el 303.</p>}
-      {l?.libro && (
+      {l && !l.fallo && !modulos && l.libro === null && <p className="s-apoyo">El libro de IVA del {trimestre} está vacío: no hay con qué casar el 303.</p>}
+      {l?.libro && !modulos && (
         <>
           <table className="s-trimestre-cuadre" aria-label="Libro de IVA y 303">
             <thead><tr><th scope="col">Libro de IVA ↔ 303</th><th scope="col" className="s-tabla-cifra">Libro</th><th scope="col" className="s-tabla-cifra">303</th></tr></thead>

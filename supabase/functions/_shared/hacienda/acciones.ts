@@ -110,7 +110,9 @@ export async function probar(d: Dependencias, a: { usuario: string; confirmacion
 // ── Presentar el 303 ───────────────────────────────────────────────────────
 interface DatosFichero {
   ejercicio: number; periodo: string; nif: string; nombre: string; tipo: Datos303['tipo']; redeme: boolean; sii: boolean
-  iban: string | null; sin_actividad: boolean; casillas: Record<string, number>; declaracion: string; cuenta: string
+  iban: string | null; sin_actividad: boolean; casillas: Record<string, number>
+  /** M303S · Solo en el régimen simplificado (nulo o sin venir en los demás). */
+  simplificado?: Datos303['simplificado']; declaracion: string; cuenta: string
 }
 
 export async function presentar303(d: Dependencias, a: { usuario: string; confirmacion: string; declaracion: string }): Promise<Salida> {
@@ -128,7 +130,7 @@ export async function presentar303(d: Dependencias, a: { usuario: string; confir
   let fichero: string
   const d303: Datos303 = {
     ejercicio: datos.ejercicio, periodo: datos.periodo, nif: datos.nif, nombre: datos.nombre, tipo: datos.tipo, redeme: datos.redeme,
-    sii: datos.sii, casillas: datos.casillas, iban: datos.iban, sinActividad: datos.sin_actividad, programa: d.programa,
+    sii: datos.sii, casillas: datos.casillas, iban: datos.iban, sinActividad: datos.sin_actividad, simplificado: datos.simplificado, programa: d.programa,
   }
   try {
     fichero = generar303(d303)
@@ -311,7 +313,7 @@ export async function fichero303(base: ClienteBase, programa: Dependencias['prog
     const datos = await rpc<Omit<DatosFichero, 'declaracion' | 'cuenta'>>(base, 'conta_impuesto_303_fichero', { p_return: a.declaracion })
     const d303: Datos303 = {
       ejercicio: datos.ejercicio, periodo: datos.periodo, nif: datos.nif, nombre: datos.nombre, tipo: datos.tipo, redeme: datos.redeme,
-      sii: datos.sii, casillas: datos.casillas, iban: datos.iban, sinActividad: datos.sin_actividad, programa,
+      sii: datos.sii, casillas: datos.casillas, iban: datos.iban, sinActividad: datos.sin_actividad, simplificado: datos.simplificado, programa,
     }
     let fichero: string
     try {

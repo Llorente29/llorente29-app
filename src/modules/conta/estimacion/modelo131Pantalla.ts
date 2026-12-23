@@ -26,6 +26,9 @@ export interface FilaModulos {
   sinDatosBase: boolean
   viviendaDt18: boolean
   gastosExtraordinarios: number
+  /** M303S · Reducción de la cuota de I.V.A. autorizada y cuotas devueltas por otros países (céntimos); solo para el 303. */
+  reduccionesIva: number
+  cuotasOtrosPaises: number
   /** Índice a.4 del transporte (tractocamión); null = el de «un vehículo» si hay uno solo. */
   indiceTransporte: 'un_vehiculo' | 'tractocamiones_sin_semirremolques' | 'un_tractocamion_sin_semirremolques' | null
   /** Fechas de la temporada de este año (días ≤ 180 en `temporadaDias`, los de actividad del año anterior). */

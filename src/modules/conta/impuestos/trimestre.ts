@@ -16,6 +16,7 @@
 import type { TonoChip } from '@/modules/conta/diseno'
 import { diaMesCorto, eurosExactos } from '@/modules/conta/lib/formato'
 import type { Cadencia, Estado, Resultado } from './calendario'
+import { esSimplificado, lineasSimplificado } from './simplificado303'
 
 export interface CasillaTrimestre { casilla: string; valor: number | null; texto: string | null; origen: 'calculated' | 'manual' | 'justificante' | string; motivo: string | null }
 
@@ -395,6 +396,13 @@ export function liquidacion303(casillas: CasillaTrimestre[]) {
     deduces: filas(DEDUCES), totalDeduces: n('45'),
     diferencia: n('46'), resultado: n('71'),
   }
+}
+
+/** M303S · La liquidación del régimen simplificado: sus líneas suman la [58]. null si el 303 no es de ese régimen. */
+export function liquidacionSimplificada(casillas: CasillaTrimestre[], periodo: string) {
+  if (!esSimplificado(casillas)) return null
+  const v = new Map(casillas.map((c) => [c.casilla, c.valor]))
+  return { lineas: lineasSimplificado((k) => v.get(k) ?? 0, periodo), total: v.get('58') ?? null, resultado: v.get('71') ?? null }
 }
 
 /** Una fila del libro de IVA del trimestre, lo que hace falta para casarlo con el 303. */

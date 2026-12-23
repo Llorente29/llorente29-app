@@ -22,7 +22,7 @@ import type { Presentado } from '@/modules/conta/services/impuestosService'
 import { cifra } from './analisis'
 
 /** Lo que devuelve conta_impuesto_303_desde_libro: las casillas del libro de IVA del periodo; [46] = [27] − [45]. */
-export interface Iva303DelLibro { desde: string; hasta: string; apuntes: number; '27': number; '45': number; '46': number }
+export interface Iva303DelLibro { desde: string; hasta: string; apuntes: number; '27': number; '45': number; '46': number; /** M303S · En módulos: la 27 es la [54]; la 45, la [57]; y la 46, la [58]. */ simplificado?: boolean }
 
 /** Lo leído para un dato que puede fallar sin tirar la pestaña (p. ej. sin permiso para ver el libro de IVA). */
 export type Leido<T> = { ok: true; datos: T } | { ok: false; error: string }
@@ -142,7 +142,8 @@ export function impuestosDelAnalisis(e: {
         const compensar = previo && previo.resultado === 'to_offset' && previo.importe ? Math.abs(previo.importe) : 0
         ivaValor = Math.round((e.iva.datos['46'] - compensar) * 100) / 100
         ivaDetalle = compensar > 0
-          ? `Libro de IVA: ${cifra(e.iva.datos['46'])}, menos ${cifra(compensar)} a compensar del ${periodoEnPalabras(previo!.periodo)} de ${previo!.ejercicio}`
+          ? `${e.iva.datos.simplificado ? 'Régimen simplificado' : 'Libro de IVA'}: ${cifra(e.iva.datos['46'])}, menos ${cifra(compensar)} a compensar del ${periodoEnPalabras(previo!.periodo)} de ${previo!.ejercicio}`
+          : e.iva.datos.simplificado ? `Régimen simplificado: ${cifra(e.iva.datos['27'])} de tus módulos y autoliquidaciones, menos ${cifra(e.iva.datos['45'])} de bienes de inversión`
           : `Libro de IVA: ${cifra(e.iva.datos['27'])} devengado menos ${cifra(e.iva.datos['45'])} deducible`
         if (ivaValor < 0) ivaNota += ' · a compensar'
       } else if (e.iva && !e.iva.ok) {
