@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1616-1",
+  "pr": 1616,
+  "fecha": "2026-12-23T11:40:35Z",
+  "producto": "sumied",
+  "apartado": "Cuadre con ERP10",
+  "frase": "ya no salen diferencias falsas en el 130 cuando el total de una emitida está mal puesto en ERP10.",
+  "ruta": null
+ },
+ {
+  "id": "1616-2",
+  "pr": 1616,
+  "fecha": "2026-12-23T11:40:35Z",
+  "producto": "sumied",
+  "apartado": "Traer de ERP10",
+  "frase": "entran las emitidas con el suplido en el grupo «Suplidos» de ERP10 y las anuladas a 0 € sin grupo.",
+  "ruta": null
+ }
+]
