@@ -1,3 +1,3 @@
-# EMB7 · la vuelta atrás: fuera la firma de documentos. Se niega si ya se ha mandado alguno a un cliente.
+# EMB8 · la vuelta atrás: el motor como estaba y fuera los formularios. Se niega si alguien ya ha contestado uno.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/vuelta-atras/20261224T0230_fpf90x_emb7_firma_documento.down.sql
+supabase/vuelta-atras/20261224T1000_fpf90x_emb8_formularios_y_repetir.down.sql
