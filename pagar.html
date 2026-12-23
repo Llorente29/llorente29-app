@@ -25,12 +25,17 @@
       .aviso { padding: 12px 14px; border-radius: 10px; margin: 0 0 16px; }
       .aviso[data-tono=bien] { background: #E7F5EC; color: var(--verde); }
       .aviso[data-tono=mal] { background: #FDECEA; color: var(--rojo); }
+      .aviso[data-tono=gris] { background: var(--fondo); color: var(--suave); }
+      .respuesta { margin-top: 18px; } .respuesta .aviso[hidden] { display: none; } .respuesta button + button { margin-top: 10px; }
+      button.segundo { color: var(--tinta); background: #fff; border: 1px solid #8A93A5; }
+      .respuesta label { display: block; margin-bottom: 8px; } textarea { width: 100%; padding: 10px 12px; border: 1px solid #8A93A5; border-radius: 10px; font: inherit; color: inherit; }
+      .transferencia dd { font-weight: 600; }
       .ayuda { font-size: 13px; color: var(--suave); margin-top: 10px; }
       @media (max-width: 480px) { dl { grid-template-columns: 1fr; } dt { margin-top: 6px; } }
     </style>
   </head>
   <body>
-    <main id="pagar" aria-live="polite"><p class="sub">Cargando la factura…</p></main>
+    <main id="pagar" aria-live="polite"><p class="sub">Cargando…</p></main>
     <script type="module" src="/src/publicas/pagar.ts"></script>
   </body>
 </html>

@@ -179,6 +179,7 @@ export function historialDe(actividad: readonly Actividad[], n: { pasos: readonl
     const texto = typeof a.datos?.texto === 'string' ? a.datos.texto : null
     if (a.tipo === 'llamada') return { ...base, icono: 'llamada', clase: 'conversacion', titulo: 'Llamada', texto }
     if (a.tipo === 'pago') return { ...base, icono: 'pago', clase: 'cambio', titulo: 'Ha pagado', texto }
+    if (a.tipo === 'sistema' && a.datos?.respuesta) return { ...base, icono: a.datos.respuesta === 'acepta' ? 'pago' : 'cambio', clase: 'conversacion', titulo: a.datos.respuesta === 'acepta' ? 'Acepta el presupuesto' : 'No le interesa el presupuesto', texto }
     if (a.tipo === 'cambio') {
       const c = (a.datos?.cambios ?? {}) as Record<string, { antes?: unknown; despues?: unknown }>
       const resto = Object.keys(c).filter((k) => k !== 'paso_id' && !(k === 'embudo_id' && 'paso_id' in c) && !k.startsWith('externo_'))

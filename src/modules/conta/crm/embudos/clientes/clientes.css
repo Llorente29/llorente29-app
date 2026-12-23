@@ -157,7 +157,8 @@ select.cln-caja { padding-left: 4px; }
 .pre-lista { display: grid; gap: 14px; } .pre-lista article + article { padding-top: 14px; border-top: 1px solid var(--s-borde-decorativo); } .pre-lista small { color: var(--s-apoyo); font-size: var(--s-t-s); }
 .pre-linea { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; } .pre-linea b { font-weight: var(--s-peso-medio); overflow-wrap: anywhere; } .pre-linea .pre-cifra { margin-left: auto; font-weight: var(--s-peso-fuerte); }
 .pre-estado { padding: 2px 9px; border-radius: 99px; background: var(--s-duda-fondo); color: var(--s-duda); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); }
-.pre-lista [data-estado='pagado'] .pre-estado { background: var(--s-ok-fondo); color: var(--s-ok); } .pre-lista [data-estado='anulado'] .pre-estado { background: var(--s-neutro-fondo); color: var(--s-apoyo); } .pre-lista [data-estado='anulado'] .pre-linea b { font-weight: 400; color: var(--s-apoyo); }
+.pre-estado[data-tono='ok'] { background: var(--s-ok-fondo); color: var(--s-ok); } .pre-estado[data-tono='gris'] { background: var(--s-neutro-fondo); color: var(--s-apoyo); }
+.pre-estado[data-tono='falta'] { background: var(--s-falta-fondo); color: var(--s-falta); } .pre-estado[data-tono='accion'] { background: var(--s-accion-suave); color: var(--s-accion-encima); } .pre-lista [data-estado='anulado'] .pre-linea b { font-weight: 400; color: var(--s-apoyo); }
 .pre-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--s-t-s); }
 .cln-hist [data-icono='pago'] { --tono: var(--crm-c-verde, var(--s-ok)); }
 

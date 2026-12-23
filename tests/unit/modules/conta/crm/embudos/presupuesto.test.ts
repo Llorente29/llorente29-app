@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PasoEmbudo } from '@/modules/conta/crm/embudos/modelo'
 import { historialDe, type Campo, type TarjetaCliente } from '@/modules/conta/crm/embudos/clientes/modelo'
-import { comoVa, formaDe, ibanSeparado, mensajeDe, pasoPropuesto, porDonde, propuesta, puedeCobrar, type EmpresaCobro, type Presupuesto } from '@/modules/conta/crm/embudos/clientes/presupuesto'
+import { comoVa, etiqueta, formaDe, ibanSeparado, mensajeDe, pasoPropuesto, porDonde, propuesta, puedeCobrar, type EmpresaCobro, type Presupuesto } from '@/modules/conta/crm/embudos/clientes/presupuesto'
 
 const IBAN = 'ES0000000000000000000000'
 const empresa: EmpresaCobro = { id: 'e', nombre: 'Asesoría Inventada', titular: 'Asesoría Inventada SL', enlace: true, metodos: ['tarjeta', 'bizum'], iban: IBAN }
@@ -30,25 +30,32 @@ describe('lo que se propone', () => {
 describe('el mensaje', () => {
   const base = { empresa, concepto: 'Renta', cent: 7865 }
   it('con enlace lleva el importe y el enlace, y no el IBAN', () => {
-    const m = mensajeDe({ ...base, preparado: { id: '1', referencia: 'P-ABC234', token: 'a', iban: null, titular: 'x' }, url: 'https://ejemplo.invalid/pagar.html?t=a' })
+    const m = mensajeDe({ ...base, preparado: { id: '1', referencia: 'P-ABC234', enlace: 'a', iban: null, titular: 'x' }, url: 'https://ejemplo.invalid/pagar.html?t=a' })
     expect(m.asunto).toBe('Tu presupuesto: Renta')
     expect(m.texto).toContain('Renta: 78,65 €, IVA incluido.')
-    expect(m.texto).toContain('con tarjeta o Bizum en este enlace:\nhttps://ejemplo.invalid/pagar.html?t=a')
+    expect(m.texto).toContain('Puedes aceptarlo y pagarlo con tarjeta o Bizum en este enlace:\nhttps://ejemplo.invalid/pagar.html?t=a')
     expect(m.texto).not.toContain('IBAN')
   })
   it('por transferencia, el titular, el IBAN y la referencia', () => {
-    const m = mensajeDe({ ...base, preparado: { id: '1', referencia: 'P-ABC234', token: null, iban: IBAN, titular: 'Asesoría Inventada SL' }, url: null })
+    const m = mensajeDe({ ...base, preparado: { id: '1', referencia: 'P-ABC234', enlace: 'a', iban: IBAN, titular: 'Asesoría Inventada SL' }, url: 'https://ejemplo.invalid/pagar.html?t=a' })
+    expect(m.texto).toContain('Puedes verlo y aceptarlo en este enlace:\nhttps://ejemplo.invalid/pagar.html?t=a')
     expect(m.texto).toContain(`Titular: Asesoría Inventada SL\nIBAN: ${ibanSeparado(IBAN)}\nConcepto: P-ABC234`)
   })
 })
 
 describe('cómo va', () => {
-  const p: Presupuesto = { id: '1', referencia: 'P-ABC234', concepto: 'Renta', importe_cent: 7865, forma: 'enlace', estado: 'enviado', canales: ['whatsapp', 'correo'], enviado_at: '2026-12-23T10:00:00Z', pagado_at: null, pagado_cent: null, metodo: null, token: 'a', aperturas: 0, abierto_at: null }
+  const p: Presupuesto = { id: '1', referencia: 'P-ABC234', concepto: 'Renta', importe_cent: 7865, forma: 'enlace', estado: 'enviado', canales: ['whatsapp', 'correo'], enviado_at: '2026-12-23T10:00:00Z', pagado_at: null, pagado_cent: null, metodo: null, token: 'a', aperturas: 0, abierto_at: null, aceptado_at: null, rechazado_at: null, rechazo_motivo: null }
   it('si lo ha abierto, cuántas veces', () => {
     expect(porDonde(p.canales)).toBe('correo y WhatsApp')
     expect(comoVa(p)).toMatch(/^Enviado por correo y WhatsApp el .*Aún no ha abierto el enlace$/)
     expect(comoVa({ ...p, aperturas: 1, abierto_at: '2026-12-23T11:00:00Z' })).toContain('Ha abierto el enlace una vez')
-    expect(comoVa({ ...p, forma: 'transferencia' })).toContain('con el concepto P-ABC234')
+  })
+  it('lo que ha contestado manda mientras no se pague', () => {
+    const si = { ...p, aceptado_at: '2026-12-23T12:00:00Z' }, no = { ...p, rechazado_at: '2026-12-23T12:00:00Z', rechazo_motivo: 'Caro' }
+    expect(comoVa(si)).toMatch(/^Lo aceptó el .*Falta que lo pague$/)
+    expect(comoVa({ ...si, forma: 'transferencia' })).toContain('con el concepto P-ABC234')
+    expect(comoVa(no)).toMatch(/dijo que no le interesa: «Caro»$/)
+    expect([p, si, no, { ...si, estado: 'pagado' as const }, { ...no, estado: 'anulado' as const }].map((x) => etiqueta(x).texto)).toEqual(['Sin contestar', 'Aceptado, sin pagar', 'No le interesa', 'Pagado', 'Sin valor'])
   })
   it('pagado, con qué; y el de antes, que ya no vale', () => {
     expect(comoVa({ ...p, estado: 'pagado', metodo: 'transferencia', pagado_at: '2026-12-23T11:00:00Z' })).toMatch(/^Pagado con transferencia el /)
