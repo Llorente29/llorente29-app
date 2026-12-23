@@ -1,5 +1,3 @@
-# Las compras autoliquidadas traídas de ERP10. La 1400 (funciones) se prueba y se deshace en ROLLBACK, por el botón y por la carga entera. La 1410
-# son datos de producción: su prueba crea la empresa con todo inventado dentro de la transacción, mira lo que deja (y que para si algo no es lo
-# medido) y ejecuta la vuelta atrás, en ROLLBACK.
-supabase/staging/sql/20261223_xnb8jd_traer_autoliquidadas_prueba.sql
-supabase/staging/sql/20261223_xnb8jd_qbo_autoliquidadas_4t_prueba.sql
+# QBO · Las 85 autoliquidadas de los trimestres presentados, como en ERP10. La 1900 son datos de producción: su prueba crea la empresa con todo
+# inventado dentro de la transacción, mira lo que deja (y que para si algo no es lo medido) y ejecuta la vuelta atrás, en ROLLBACK.
+supabase/staging/sql/20261223_xnb8jd_qbo_autoliquidadas_presentadas_prueba.sql
