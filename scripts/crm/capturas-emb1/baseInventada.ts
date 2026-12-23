@@ -25,30 +25,23 @@ const v = (id: string, titulo: string, paso: string, dias: number, importe: numb
   correo: `hola@${id}.ejemplo.invalid`, nif: null, importe, origen: 'pantalla', archivado_at: null, externo_crm: null, externo_url: null, datos: { servicio, canal }, ...x })
 const bx = (id: string, titulo: string, paso: string, dias: number, importe: number | null, x: Fila = {}): Fila => v(id, titulo, paso, dias, importe, 'u2', null, null, { objeto_id: 'o4', embudo_id: 'bxe', paso_id: `b-${paso}`, origen: 'bitrix24', externo_crm: 'bitrix24', externo_url: 'https://ejemplo.invalid/crm/lead/1/', datos: {}, ...x })
 const lista = (clave: string, nombre: string, opciones: [string, string, number?][]) => ({ id: `at-${clave}`, account_id: 'c', objeto_id: 'o3', clave, nombre, tipo: 'lista', archivado_at: null, opciones: { opciones: opciones.map(([k, n, precio]) => ({ clave: k, nombre: n, precio })) } })
-// EMB3 · Un embudo creado en el despacho, con datos obligatorios y automatizaciones.
-const PASOS_RENTA: [string, string, string, number | null, string | null, Fila[]?][] = [['pedir', 'Pedir datos', '#64748b', 3, null, [{ campo: 'contacto', modo: 'obligatorio' }]], ['borrador', 'Borrador hecho', '#2f5fe8', 5, null, [{ campo: 'nif', modo: 'obligatorio' }, { campo: 'importe', modo: 'avisar' }]],
-  ['visto', 'Visto bueno del cliente', '#a45a00', 4, null], ['presentada', 'Presentada', '#157f4e', null, 'ganado'], ['no', 'No la hace con nosotros', '#b3261e', null, 'perdido', [{ campo: 'datos.motivo_perdida', modo: 'obligatorio' }]]]
-const re = (id: string, titulo: string, paso: string, dias: number, importe: number | null, quien: string | null, x: Fila = {}): Fila => v(id, titulo, paso, dias, importe, quien, 'renta', 'whatsapp', { embudo_id: 'ren', paso_id: `n-${paso}`, ...x })
 const tarea = (id: string, titulo: string, registro_id: string, vence_at: string | null, x: Fila = {}): Fila => ({ id, account_id: 'c', titulo, registro_id, vence_at, estado: 'pendiente', responsable_id: 'u1', creada_por: 'u1', padre_id: null, repetir: null, etiquetas: [], ...x })
 const PASOS_COBRO: [string, string, number, number | null, string | null][] = [['por_cargar', 'Por cargar', 10, null, null], ['cargado', 'Cargado', 20, 10, null], ['cobrado', 'Cobrado', 30, null, 'ganado'], ['devuelto', 'Devuelto', 40, 3, null],
   ['vuelto_a_pasar', 'Vuelto a pasar', 50, 10, null], ['aviso_1', 'Aviso 1', 60, 7, null], ['aviso_2_3', 'Aviso 2 · 3', 70, 7, null], ['suspendido', 'Suspendido', 80, null, null], ['cerrado', 'Cerrado', 90, null, 'ganado'], ['anulado', 'Anulada', 100, null, 'perdido']]
 const tablas: Record<string, Fila[]> = {
   conta_crm_objeto: vacia ? [] : [{ id: 'o1', account_id: 'c', clave: 'tramite' }, { id: 'o2', account_id: 'c', clave: 'cobro' }, { id: 'o3', account_id: 'c', clave: 'prospecto' }, { id: 'o4', account_id: 'c', clave: 'bx_lead', externo_crm: 'bitrix24', externo_id: 'lead' }],
   conta_crm_embudo: [{ id: 'circe', account_id: 'c', objeto_id: 'o1', clave: 'constitucion_circe', archivado_at: null }, { id: 'cob', account_id: 'c', objeto_id: 'o2', clave: 'cobros', archivado_at: null },
-    { id: 'ven', account_id: 'c', objeto_id: 'o3', clave: 'ventas', nombre: 'Ventas', archivado_at: null }, { id: 'ren', account_id: 'c', objeto_id: 'o3', clave: 'rentas', nombre: 'Rentas', archivado_at: null }, { id: 'bxe', account_id: 'c', objeto_id: 'o4', clave: 'bx_1', nombre: 'Prospectos', archivado_at: null }],
+    { id: 'ven', account_id: 'c', objeto_id: 'o3', clave: 'ventas', nombre: 'Ventas', archivado_at: null }, { id: 'bxe', account_id: 'c', objeto_id: 'o4', clave: 'bx_1', nombre: 'Prospectos', archivado_at: null }],
   conta_crm_atributo: [lista('servicio', 'Servicio', [['alta_autonomo', 'Alta autónomo', 48.4], ['sociedad', 'Creación de sociedad', 1000], ['asesoria_online', 'Asesoría mensual', 60.5], ['renta', 'Renta', 78.65]]),
-    lista('canal', 'Canal', [['whatsapp', 'WhatsApp'], ['web', 'Web'], ['llamada', 'Llamada'], ['recomendacion', 'Recomendación']]), lista('motivo_perdida', 'Motivo de pérdida', [['precio', 'Le parece caro'], ['otra', 'Ya tiene otra asesoría'], ['no_contesta', 'No contesta'], ['no_necesita', 'Ya no lo necesita']]), { ...lista('actividad', 'Actividad', []), tipo: 'texto', opciones: {} }],
+    lista('canal', 'Canal', [['whatsapp', 'WhatsApp'], ['web', 'Web'], ['llamada', 'Llamada'], ['recomendacion', 'Recomendación']]), { ...lista('actividad', 'Actividad', []), tipo: 'texto', opciones: {} }],
   conta_crm_archivo: [{ id: 'f1', objeto: 'registro', objeto_id: 'v6', nombre: 'Propuesta de servicios.pdf', ruta: 'x', bytes: 184000, subido_por: 'u1', creado_at: dia(-2), borrado_at: null }],
-  conta_crm_regla: [{ id: 'rg1', account_id: 'c', objeto_id: 'o3', nombre: 'Si pasan 3 días sin respuesta, crear la tarea de llamar', activa: true, archivado_at: null, disparador: { tipo: 'dias_sin_actividad', dias: 3 }, condiciones: [{ campo: 'paso_id', op: 'igual', valor: 'v-propuesta_enviada' }], acciones: [{ tipo: 'crear_tarea', titulo: 'Llamar a {nombre}', dias_vence: 1, responsable: 'responsable' }] },
-    { id: 'rg2', account_id: 'c', objeto_id: 'o3', nombre: 'Pedir el DNI y los datos fiscales', activa: true, archivado_at: null, disparador: { tipo: 'entra_paso', paso_id: 'n-pedir' }, condiciones: [], acciones: [{ tipo: 'crear_tarea', titulo: 'Pedir los datos fiscales a {nombre}', dias_vence: 0, responsable: 'responsable' }] },
-    { id: 'rg3', account_id: 'c', objeto_id: 'o3', nombre: 'Avisar', activa: true, archivado_at: null, disparador: { tipo: 'entra_paso', paso_id: 'n-pedir', solo_si_sigue: true }, condiciones: [], acciones: [{ tipo: 'esperar', dias: 5 }, { tipo: 'avisar', texto: '{nombre} sigue sin mandar sus datos' }] }],
+  conta_crm_regla: [{ id: 'rg1', account_id: 'c', objeto_id: 'o3', nombre: 'Si pasan 3 días sin respuesta, crear la tarea de llamar', archivado_at: null }],
   conta_crm_ejecucion: [{ id: 'ej1', regla_id: 'rg1', registro_id: 'v6', estado: 'esperando', despertar_at: dia(1, 9), creado_at: dia(-2), error: null }],
   conta_crm_canal_conversacion: [{ id: 'cv1', account_id: 'c', registro_id: 'v1', canal: 'whatsapp', contacto: '34600000101', estado: 'sin_contestar', ultima_entrada_at: dia(0), ultima_salida_at: null },
     { id: 'cv2', account_id: 'c', registro_id: 'v5', canal: 'whatsapp', contacto: '34600000105', estado: 'sin_contestar', ultima_entrada_at: dia(-3), ultima_salida_at: null }],
   conta_crm_paso: [
     ...PASOS.map((s, i) => ({ id: `c-${s.clave}`, account_id: 'c', embudo_id: 'circe', clave: s.clave, nombre: s.nombre, orden: (i + 1) * 10, color: s.color, dias_max: s.dias_max ?? null, cierre: s.cierre ?? null, archivado_at: null })),
     ...PASOS_VENTA.map(([clave, nombre, color, dias_max, cierre], i) => ({ id: `v-${clave}`, account_id: 'c', embudo_id: 'ven', clave, nombre, orden: (i + 1) * 10, color, dias_max, cierre, archivado_at: null })),
-    ...PASOS_RENTA.map(([clave, nombre, color, dias_max, cierre, exige], i) => ({ id: `n-${clave}`, account_id: 'c', embudo_id: 'ren', clave, nombre, orden: (i + 1) * 10, color, dias_max, cierre, exige: exige ?? [], archivado_at: null })),
     ...PASOS_BX.map(([clave, nombre, cierre], i) => ({ id: `b-${clave}`, account_id: 'c', embudo_id: 'bxe', clave: `bx_${clave}`, nombre, orden: i, color: null, dias_max: null, cierre, archivado_at: null })),
     ...PASOS_COBRO.map(([clave, nombre, orden, dias_max, cierre]) => ({ id: `k-${clave}`, account_id: 'c', embudo_id: 'cob', clave, nombre, orden, color: null, dias_max, cierre, archivado_at: null })),
   ],
@@ -63,8 +56,6 @@ const tablas: Record<string, Fila[]> = {
     v('v4', 'Estudio Hipotético SL', 'en_conversacion', 12, 726, 'u3', 'asesoria_online', 'llamada'), v('v5', 'Persona Ficticia Dos', 'en_conversacion', 5, 78.65, 'u2', 'renta', 'whatsapp'),
     v('v6', 'Clínica Ficticia SLP', 'propuesta_enviada', 2, 3600, 'u1', 'asesoria_online', 'recomendacion'), v('v7', 'Muebles de Mentira SL', 'propuesta_enviada', 4, 1000, 'u3', 'sociedad', 'web'),
     v('v8', 'Bar de Mentira SL', 'pagado', 1, 2100, 'u1', 'asesoria_online', 'recomendacion'), v('v9', 'Gimnasio Ficticio SL', 'descartado', 9, 400, 'u2', 'renta', 'web'),
-    re('y1', 'Persona Inventada Cuatro', 'pedir', 1, 78.65, 'u2'), re('y2', 'Persona Inventada Cinco', 'pedir', 6, 78.65, 'u2'), re('y3', 'Persona Inventada Seis', 'pedir', 2, null, 'u1', { telefono: null, correo: null }),
-    re('y4', 'Persona Inventada Siete', 'borrador', 2, null, 'u1'), re('y5', 'Persona Inventada Ocho', 'borrador', 1, 120, 'u3', { nif: 'X-INVENTADO' }), re('y6', 'Persona Inventada Nueve', 'visto', 1, 78.65, 'u1', { nif: 'X-INVENTADO' }), re('y7', 'Persona Inventada Diez', 'presentada', 3, 78.65, 'u1', { nif: 'X-INVENTADO' }),
     bx('b1', 'Óptica Inventada SL', 'a', 2, 500), bx('b2', 'Librería Hipotética SL', 'b', 6, 1200), bx('b3', 'Imprenta Imaginaria SL', 'c', 1, 900),
   ].filter(() => !vacia),
   conta_crm_actividad: [
@@ -84,11 +75,9 @@ const mensaje = (id: string, autor_id: string, autor: string, texto: string) => 
 const tocar = (id: unknown, cambios: Fila) => { const f = tablas.conta_crm_registro.find((r) => r.id === id)!; Object.assign(f, cambios, { actualizado_at: new Date().toISOString() }) }
 const RPC: Record<string, (a: Fila) => unknown> = {
   conta_crm_canal_personas: () => PERSONAS,
-  conta_crm_mover: ({ p_registro, p_paso }) => { if (p_registro === falla) throw new Error('CRM: no puedes mover esa ficha.'); tocar(p_registro, { paso_id: p_paso, embudo_id: tablas.conta_crm_paso.find((s) => s.id === p_paso)!.embudo_id, paso_desde: new Date().toISOString() }); return null },
+  conta_crm_mover: ({ p_registro, p_paso }) => { if (p_registro === falla) throw new Error('CRM: no puedes mover esa ficha.'); tocar(p_registro, { paso_id: p_paso, paso_desde: new Date().toISOString() }); return null },
   conta_crm_archivar: ({ p_registro }) => { tocar(p_registro, { archivado_at: new Date().toISOString() }); return null },
   conta_crm_crear_registro: ({ p_ficha }) => { const f = p_ficha as Fila; const id = `z${tablas.conta_crm_registro.length}`;
-    const suyo = tablas.conta_crm_embudo.find((e) => e.clave === f.embudo && e.objeto_id === 'o3' && e.id !== 'ven');
-    if (suyo) { tablas.conta_crm_registro.push({ ...v(id, f.titulo as string, 'x', 0, null, null, null, null, { telefono: null, correo: null }), ...f, embudo_id: suyo.id, paso_id: tablas.conta_crm_paso.find((s) => s.embudo_id === suyo.id)!.id }); return id }
     if (f.embudo === 'ventas') { tablas.conta_crm_registro.push({ ...v(id, f.titulo as string, 'nuevos', 0, null, null, null, null, { telefono: null, correo: null }), ...f }); return id } tablas.conta_crm_registro.push({ ...c(id, 'x', 'datos', 0, null, 0), ...f }); return id },
   conta_crm_registrar_actividad: ({ p_registro, p_tipo, p_datos }) => { const id = `h${100 + tablas.conta_crm_actividad.length}`; tablas.conta_crm_actividad.unshift({ id, registro_id: p_registro, tipo: p_tipo, datos: p_datos, origen: 'pantalla', autor_id: 'u1', at: dia(0) }); return id },
   conta_crm_respuesta_destino: ({ p_registro }) => [{ conversacion_id: null, contacto: tablas.conta_crm_registro.find((r) => r.id === p_registro)?.correo ?? null, asunto: '', en_hilo: false, puedes: true }],
@@ -96,31 +85,6 @@ const RPC: Record<string, (a: Fila) => unknown> = {
   conta_crm_tareas: ({ p_filtro }) => tablas.conta_crm_tarea.filter((t) => t.registro_id === (p_filtro as Fila).registro_id && t.estado !== 'hecha'),
   conta_crm_tarea_crear: ({ p_datos }) => { const x = p_datos as Fila; const id = `t${tablas.conta_crm_tarea.length + 1}`; tablas.conta_crm_tarea.push(tarea(id, x.titulo as string, x.registro_id as string, x.vence_at as string)); return id },
   conta_crm_comentarios: ({ p_id }) => (p_id === 'r1' ? [mensaje('m1', 'u3', 'Luis Ficticio', 'Falta el DNI de los dos socios. Se lo he vuelto a pedir.')] : []),
-  conta_crm_guardar_embudo: ({ p_embudo }) => {
-    const e = p_embudo as { id?: string; nombre: string; pasos: Fila[]; quitar: { paso_id: string; a: string }[]; reglas_fuera: string[]; motivos: Fila[] }
-    const id = e.id ?? `emb${tablas.conta_crm_embudo.length}`, ref = (x: unknown) => String(x).replace(/^nuevo:/, `${id}-`)
-    if (e.id) tablas.conta_crm_embudo.find((x) => x.id === id)!.nombre = e.nombre
-    else tablas.conta_crm_embudo.push({ id, account_id: 'c', objeto_id: 'o3', clave: id, nombre: e.nombre, archivado_at: null })
-    for (const q of e.quitar) { for (const r of tablas.conta_crm_registro) if (r.paso_id === q.paso_id) r.paso_id = ref(q.a) }
-    tablas.conta_crm_paso = tablas.conta_crm_paso.filter((x) => x.embudo_id !== id)
-    e.pasos.forEach((x, i) => {
-      const paso = (x.id as string | undefined) ?? `${id}-${x.nuevo}`
-      tablas.conta_crm_paso.push({ id: paso, account_id: 'c', embudo_id: id, clave: paso, nombre: x.nombre, orden: (i + 1) * 10, color: x.color, dias_max: x.dias_max, cierre: x.cierre, exige: x.exige, archivado_at: null })
-      for (const r of x.reglas as Fila[]) {
-        const fila = { ...(JSON.parse(JSON.stringify(r).replaceAll('nuevo:', `${id}-`)) as Fila), account_id: 'c', objeto_id: 'o3', archivado_at: null }
-        const ya = tablas.conta_crm_regla.find((y) => y.id === r.id)
-        if (ya) Object.assign(ya, fila); else tablas.conta_crm_regla.push({ id: `rg${tablas.conta_crm_regla.length + 1}`, ...fila })
-      }
-    })
-    for (const r of tablas.conta_crm_regla) if (e.reglas_fuera.includes(r.id as string)) r.archivado_at = dia(0)
-    tablas.conta_crm_atributo.find((x) => x.clave === 'motivo_perdida')!.opciones = { opciones: e.motivos }
-    return id
-  },
-  conta_crm_quitar_embudo: ({ p_embudo }) => {
-    const abiertos = tablas.conta_crm_paso.filter((x) => x.embudo_id === p_embudo && !x.cierre).map((x) => x.id), n = tablas.conta_crm_registro.filter((r) => !r.archivado_at && abiertos.includes(r.paso_id)).length
-    if (n) throw new Error(`Quedan ${n} sin cerrar en este embudo. Pásalas a otro o ciérralas antes de quitarlo.`)
-    tablas.conta_crm_embudo.find((x) => x.id === p_embudo)!.archivado_at = dia(0); return null
-  },
   conta_crm_cobro_ajuste_leer: ({ p_company }) => ({ encendido: p_company === 'e1' && !vacia, tarea_para: 'u4', tarea_para_nombre: 'Marta Supuesta', tarea_dias: 2, cambiado_at: null, cambiado_nombre: null, puede_cambiar: true }),
   conta_crm_cobranza_ajuste_leer: () => ({ encendida: true, dias_vence: 7, cambiado_at: null, puede_cambiar: true }),
 }

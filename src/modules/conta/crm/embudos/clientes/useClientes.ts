@@ -29,14 +29,11 @@ export function useClientes(cuenta: string, { embudo, ficha, todos, delante }: {
   const vivas = useMemo(() => { const cierran = new Set(pasos.filter((p) => p.cierre).map((p) => p.id)); return fichas.filter((f) => !f.paso_id || !cierran.has(f.paso_id)).map((f) => f.id).sort() }, [fichas, pasos])
   const tareasQ = useQuery({ queryKey: [...k, 'tareas', vivas.join()], queryFn: () => leerTareas(cuenta, vivas), enabled: delante && fichasQ.isSuccess, refetchInterval: 60_000, placeholderData: (antes) => antes })
   const esperanQ = useQuery({ queryKey: [...k, 'sin-contestar'], queryFn: () => api.leerSinContestar(cuenta), enabled: delante && !!fuente, refetchInterval: 60_000 })
-  // EMB3 · Los embudos de Sumied, para las pestañas y para pasar de uno a otro.
-  const suyos = useMemo(() => fuentes.filter((f) => !f.deBitrix).map((f) => f.id), [fuentes])
-  const resumenQ = useQuery({ queryKey: [...k, 'resumen', suyos.join()], queryFn: () => api.leerResumen(cuenta, suyos), enabled: suyos.length > 0, refetchInterval: 60_000, placeholderData: (antes) => antes })
   const ahora = fichasQ.dataUpdatedAt
   const cols = useMemo(() => (pasos.length ? columnasClientes(pasos, fichas, tareasQ.data, new Set(esperanQ.data ?? NADA), campos, new Date(ahora)) : NADA), [pasos, fichas, tareasQ.data, esperanQ.data, campos, ahora])
   return {
-    resumen: resumenQ.data ?? null, resumenAt: resumenQ.dataUpdatedAt, fuentes, fuente, pasos, campos, cols, fuentesListas: fuentesQ.isFetched, sinTablero: fuentesQ.isSuccess && !fuentes.some((f) => !f.deBitrix),
+    fuentes, fuente, pasos, campos, cols, fuentesListas: fuentesQ.isFetched, sinTablero: fuentesQ.isSuccess && !fuentes.some((f) => !f.deBitrix),
     cargando: fuentesQ.isPending || (!!fuente && (pasosQ.isPending || fichasQ.isPending)) || (falta && unaQ.isPending && delante),
-    error: (fuentesQ.error ?? pasosQ.error ?? camposQ.error ?? fichasQ.error ?? unaQ.error ?? tareasQ.error ?? esperanQ.error ?? resumenQ.error) as Error | null,
+    error: (fuentesQ.error ?? pasosQ.error ?? camposQ.error ?? fichasQ.error ?? unaQ.error ?? tareasQ.error ?? esperanQ.error) as Error | null,
   }
 }
