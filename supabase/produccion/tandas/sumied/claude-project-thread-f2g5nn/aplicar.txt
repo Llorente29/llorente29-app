@@ -1,4 +1,5 @@
 # EMC6 · Las emitidas del despacho a cada cliente, todo 2027. Rama claude/project-thread-f2g5nn.
 #
 #   0437  CAMBIA la fecha final de 2 filas de conta_emisor_a_clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-f2g5nn-2027.sql
 supabase/migrations/20261224T0437_f2g5nn_emitidas_a_clientes_2027.sql
