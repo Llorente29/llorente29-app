@@ -72,6 +72,7 @@ import { baseDeLaCabecera, esCortada, estadoVisto, leerCabecera, leerLasLineas, 
 import { revisarClave } from '../conta-bitrix-leer/clave.ts';
 import { costeDe, modelosDeLectura, motivosDeRepaso, PRECIOS, type Uso } from '../_shared/lecturaEscalado.ts';
 import { conLoNoConfirmado, leerConRepaso, type Leida, type Que, type Resultado } from '../_shared/lecturaConRepaso.ts';
+import { borrarLotes, EsperaLote, estadoValido, mandarLote, preguntas, recogerLote, type CuerpoIa, type EstadoLote } from '../_shared/lecturaLote.ts';
 import { comparar, referenciaDeFactura, referenciaDeLectura, type Aciertos, type Referencia } from '../_shared/lecturaComparar.ts';
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
 
@@ -95,6 +96,9 @@ interface OcrRequest {
   modo?: 'factura' | 'cuadro';
   // E10: «Leer las que faltan» de una factura larga: la sesión cuyas líneas faltan.
   releer_lineas?: string;
+  // LOT1: leer por lotes, a mitad de precio (solo llamada interna y modo factura). El estado de la vuelta anterior; contesta 202
+  // con el siguiente mientras falte algo, y lo de siempre cuando la factura está leída.
+  lote?: EstadoLote;
   // H55 (09/12): COMPARAR modelos sobre lecturas ya guardadas (solo llamada interna). No guarda nada.
   comparar?: { sesiones: string[]; modelo: string; repaso?: string | null };
 }
@@ -151,28 +155,30 @@ async function guardarFallo(sb: Sb, x: { account_id: string; files: { path: stri
 
 async function leerConIa(anthropicKey: string, model: string, blocks: unknown[], prompt: string):
   Promise<{ parsed: ParsedDoc | null; raw: unknown } | { error: string; status: number }> {
-  const aiResp = await fetch(ANTHROPIC_ENDPOINT, {
-    method: 'POST',
-    headers: {
-      'x-api-key': anthropicKey,
-      'anthropic-version': ANTHROPIC_VERSION,
-      'content-type': 'application/json',
-    },
-    body: JSON.stringify({
-      model,
-      max_tokens: 8192,
-      messages: [{ role: 'user', content: [...blocks, { type: 'text', text: prompt }] }],
-    }),
-  });
+  const r = await preguntarIa(anthropicKey, cuerpoIa(model, blocks, prompt));
+  return 'error' in r ? r : { parsed: leidoDe(r.raw), raw: r.raw };
+}
+
+const cuerpoIa = (model: string, blocks: unknown[], prompt: string): CuerpoIa => ({
+  model, max_tokens: 8192, messages: [{ role: 'user', content: [...blocks, { type: 'text', text: prompt }] }],
+});
+const pedirIa = (anthropicKey: string) => (url: string, init: { method: string; body?: string }) =>
+  fetch(url, { ...init, headers: { 'x-api-key': anthropicKey, 'anthropic-version': ANTHROPIC_VERSION, 'content-type': 'application/json' } });
+
+async function preguntarIa(anthropicKey: string, cuerpo: CuerpoIa): Promise<{ raw: unknown } | { error: string; status: number }> {
+  const aiResp = await pedirIa(anthropicKey)(ANTHROPIC_ENDPOINT, { method: 'POST', body: JSON.stringify(cuerpo) });
   if (!aiResp.ok) {
     const errTxt = await aiResp.text();
     console.error('[ocr-albaran] IA HTTP', aiResp.status, errTxt);
     return { error: errTxt.slice(0, 500), status: aiResp.status };
   }
-  const raw = await aiResp.json();
+  return { raw: await aiResp.json() };
+}
+
+function leidoDe(raw: unknown): ParsedDoc | null {
   // deno-lint-ignore no-explicit-any
   const textOut = ((raw as any).content ?? []).filter((b: any) => b.type === 'text').map((b: any) => b.text).join('');
-  return { parsed: extractJson(textOut), raw };
+  return extractJson(textOut);
 }
 
 // ── E10 · La factura larga, en dos pasos ────────────────────────────────────
@@ -262,9 +268,15 @@ async function completarLineas(x: Base & {
 }
 
 /** MIG1d · Una lectura de una factura: entera, o solo su cabecera. */
-const leerUna = (anthropicKey: string, bloques: unknown[], esFactura: boolean) => (modelo: string, que: Que): Promise<Leida> => que === 'cabecera'
-  ? leerCabecera((b, p) => leerConIa(anthropicKey, modelo, b, p), bloques)
-  : leerConIa(anthropicKey, modelo, bloques, esFactura ? buildPrompt() + PROMPT_FACTURA : buildPrompt());
+type Preguntar = (que: Que, cuerpo: CuerpoIa) => Promise<{ raw: unknown } | { error: string; status: number }>;
+const leerUna = (preguntar: Preguntar, bloques: unknown[], esFactura: boolean) => (modelo: string, que: Que): Promise<Leida> => {
+  const llamar = async (b: unknown[], p: string) => {
+    const r = await preguntar(que, cuerpoIa(modelo, b, p));
+    return 'error' in r ? r : { parsed: leidoDe(r.raw), raw: r.raw };
+  };
+  return que === 'cabecera' ? leerCabecera(llamar, bloques) : llamar(bloques, esFactura ? buildPrompt() + PROMPT_FACTURA : buildPrompt());
+};
+const enElActo = (anthropicKey: string): Preguntar => (_que, cuerpo) => preguntarIa(anthropicKey, cuerpo);
 const cabeceraDe = (d: Resultado): Awaited<ReturnType<typeof leerCabecera>> => ('error' in d.r ? d.r : { parsed: d.r.parsed, raw: d.r.raw, esperadas: d.r.esperadas ?? null, paginas: d.r.paginas ?? null });
 /** Lo que se guarda en la sesión de las lecturas hechas: qué modelos, cuánto gastaron y por qué subió al repaso. */
 const apunteDe = (d: Resultado) => ({ llamadas: d.llamadas, motivos: d.motivos, distintos: d.distintos, sin_confirmar: d.sinConfirmar });
@@ -273,7 +285,7 @@ const apunteDe = (d: Resultado) => ({ llamadas: d.llamadas, motivos: d.motivos, 
  * Llegó cortada: la cabecera (siempre corta) y la sesión como siempre, para que la factura
  * entre ya con sus bases; las líneas, después de contestar.
  */
-async function facturaLarga(x: Base & { esFactura: boolean; inputFiles: { path: string; bucket: string }[]; contentBlocks: unknown[]; ficheros: Fichero[]; t0: number; primera: unknown; doble: Resultado | null }): Promise<Response> {
+async function facturaLarga(x: Base & { esFactura: boolean; inputFiles: { path: string; bucket: string }[]; contentBlocks: unknown[]; ficheros: Fichero[]; t0: number; primera: unknown; doble: Resultado | null; lote: EstadoLote | null }): Promise<Response> {
   let cab: Awaited<ReturnType<typeof leerCabecera>>;
   try {
     // MIG1d · Con doble lectura, la cabecera ya viene leída y confirmada.
@@ -323,6 +335,7 @@ async function facturaLarga(x: Base & { esFactura: boolean; inputFiles: { path: 
     console.error('[ocr-albaran] insert sesión:', sessErr.message);
     return jsonResponse(500, { error: 'No se pudo guardar la sesión', detail: sessErr.message });
   }
+  if (x.lote) await enSegundoPlano(borrarLotes(pedirIa(x.anthropicKey), x.lote));
   if (conFolvy) {
     const espera = enSegundoPlano(completarLineas({ ...x, sesion: session.id, parsed, factura, esperadas: cab.esperadas, paginas: cab.paginas, esperarFactura: true }));
     if (espera) await espera;
@@ -452,7 +465,7 @@ async function leerComoDeVerdad(anthropicKey: string, model: string, b: { blocks
 async function intentoDoble(anthropicKey: string, bloques: unknown[], esFactura: boolean, m: { primero: string; repaso: string }, ref: Referencia, hoy: string) {
   const t0 = Date.now();
   let l: Resultado;
-  try { l = await leerConRepaso({ leer: leerUna(anthropicKey, bloques, esFactura), ...m, hoy }); } catch { return { error: 'la lectura ha fallado' }; }
+  try { l = await leerConRepaso({ leer: leerUna(enElActo(anthropicKey), bloques, esFactura), ...m, hoy }); } catch { return { error: 'la lectura ha fallado' }; }
   const ms = Date.now() - t0;
   const parsed = 'error' in l.r || !l.r.parsed?.document ? null : l.r.parsed;
   const leida = parsed && esFactura ? leerFactura(parsed as unknown as LecturaModelo, { hoy }) : null;
@@ -461,7 +474,7 @@ async function intentoDoble(anthropicKey: string, bloques: unknown[], esFactura:
   const de = (modelo: string): Intento | null => {
     const us = l.llamadas.filter((x) => x.modelo === modelo);
     if (!us.length) return null;
-    const suma = (k: keyof Uso) => us.reduce((t, x) => t + (x.usage?.[k] ?? 0), 0);
+    const suma = (k: 'input_tokens' | 'output_tokens') => us.reduce((t, x) => t + (x.usage?.[k] ?? 0), 0);
     return {
       modelo, tokens_entrada: suma('input_tokens'), tokens_salida: suma('output_tokens'), coste_usd: us.reduce((t, x) => t + (costeDe(modelo, x.usage) ?? 0), 0),
       ms: modelo === l.modelo ? ms : 0, llamadas: us.length, cortada: !!l.cortada, motivos: modelo === m.primero ? l.motivos : [], aciertos: modelo === l.modelo ? aciertos : null,
@@ -577,6 +590,19 @@ Deno.serve(async (req) => {
   }
   if (!file_paths || file_paths.length === 0) return jsonResponse(400, { error: 'Faltan file_paths' });
 
+  // LOT1 · Por lotes: si el que se espera no ha acabado, se dice y no se hace nada más.
+  let lote: EstadoLote | null = null;
+  if (body.lote !== undefined) {
+    if (!isInternalCall || !esFactura) return jsonResponse(403, { error: 'Leer por lotes es solo para llamadas internas, en modo factura' });
+    const llega = estadoValido(body.lote);
+    if (!llega) return jsonResponse(400, { error: 'El estado del lote no vale' });
+    try { lote = await recogerLote(pedirIa(anthropicKey), llega); } catch (e) {
+      console.error('[ocr-albaran] recoger el lote:', String(e));
+      return jsonResponse(503, { error: 'No se ha podido mirar el lote', lote: llega });
+    }
+    if (!lote) return jsonResponse(202, { lote: llega });
+  }
+
   // ── 1) Leer fichero(s) de Storage como base64 ──
   const b = await bloquesDe(sb, file_paths);
   if ('error' in b) return jsonResponse(400, { error: b.error });
@@ -600,13 +626,14 @@ Deno.serve(async (req) => {
   const hoy = new Date().toISOString().slice(0, 10);
   let usado = modelos.repaso ?? modelos.primero;
   let doble: Resultado | null = null;
+  const porLote = lote ? preguntas(lote, (c) => preguntarIa(anthropicKey, c)) : null;
   const t0 = Date.now();
   let parsed: ParsedDoc | null = null;
   let rawResponse: unknown = null;
   try {
     // MIG1d · Una factura con modelo de repaso se lee dos veces con el barato; lo demás, una, como siempre.
     if (esFactura && modelos.repaso) {
-      doble = await leerConRepaso({ leer: leerUna(anthropicKey, contentBlocks, esFactura), primero: modelos.primero, repaso: modelos.repaso, hoy });
+      doble = await leerConRepaso({ leer: leerUna(porLote ? porLote.preguntar : enElActo(anthropicKey), contentBlocks, esFactura), primero: modelos.primero, repaso: modelos.repaso, hoy });
       usado = doble.modelo;
     }
     const r = doble ? doble.r : await leerConIa(anthropicKey, modelos.primero, contentBlocks, esFactura ? buildPrompt() + PROMPT_FACTURA : buildPrompt());
@@ -619,6 +646,14 @@ Deno.serve(async (req) => {
     parsed = r.parsed;
     rawResponse = r.raw;
   } catch (e) {
+    if (e instanceof EsperaLote && lote && porLote) {
+      const m = await mandarLote(pedirIa(anthropicKey), lote, porLote.faltan);
+      if ('estado' in m) return jsonResponse(202, { lote: m.estado });
+      // No se ha podido mandar: es un fallo como los demás, sin sesión (no se ha leído nada).
+      console.error('[ocr-albaran] mandar el lote:', m.status, m.error);
+      const f = falloDeRespuesta(m.status, m.error);
+      return jsonResponse(502, { error: 'Error del servicio de IA', detail: m.error, clase: f.clase, causa: f.causa });
+    }
     console.error('[ocr-albaran] error IA:', String(e));
     const fallo = falloDeExcepcion(e);
     const sesion_fallo = await guardarFallo(sb, { account_id, files: inputFiles, model: usado, latencyMs: Date.now() - t0, fallo });
@@ -630,13 +665,14 @@ Deno.serve(async (req) => {
   // cabecera ahora y las líneas por páginas después. Lo que no llega cortado sigue igual.
   const cortada = doble ? doble.cortada : esCortada(rawResponse) ? rawResponse : null;
   if (esFactura && cortada) {
-    return await facturaLarga({ sb, anthropicKey, model: usado, accountId: account_id, esFactura, inputFiles, contentBlocks, ficheros: b.ficheros, t0, primera: cortada, doble });
+    return await facturaLarga({ sb, anthropicKey, model: usado, accountId: account_id, esFactura, inputFiles, contentBlocks, ficheros: b.ficheros, t0, primera: cortada, doble, lote });
   }
 
   if (!parsed || !parsed.document) {
     // E02 · Cortada (max_tokens), rechazada, sin JSON o sin el documento: este documento no se ha podido leer.
     // La condición es la de siempre: una lectura que hoy sale bien sigue saliendo igual.
     const fallo = falloDeContenido(rawResponse, parsed) ?? falloDeContenido(rawResponse, null)!;
+    if (lote) await enSegundoPlano(borrarLotes(pedirIa(anthropicKey), lote));
     const sesion_fallo = await guardarFallo(sb, { account_id, files: inputFiles, model: usado, latencyMs, fallo });
     return jsonResponse(422, { error: 'La IA no devolvió un albarán legible', raw: rawResponse, clase: fallo.clase, causa: fallo.causa, sesion_fallo });
   }
@@ -665,6 +701,8 @@ Deno.serve(async (req) => {
     console.error('[ocr-albaran] insert sesión:', sessErr.message);
     return jsonResponse(500, { error: 'No se pudo guardar la sesión', detail: sessErr.message });
   }
+
+  if (lote) await enSegundoPlano(borrarLotes(pedirIa(anthropicKey), lote));
 
   // ── 5) Devolver lo leído + validación para la pantalla de revisión ──
   return jsonResponse(200, {

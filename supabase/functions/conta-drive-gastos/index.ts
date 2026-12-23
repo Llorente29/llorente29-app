@@ -17,6 +17,9 @@
 // MIG1 (23/12): además, el reloj busca en CLIENTES la carpeta de cada empresa que entra desde ERP10 (_shared/drive/aPunto.ts) y la
 // lee con el permiso de Drive del despacho (conta_drive_conexion); aquí ese permiso solo se usa para leer. Las que alguien puso van primero.
 //
+// LOT1 (23/12): las carpetas que encontró Sumied se leen por lotes, a mitad de precio (./lotes.ts). Cada vuelta del reloj recoge primero lo que ha
+// llegado y después manda más. Para volver a leerlas en el acto, sin desplegar: DRIVE_SIN_LOTES = 1 (lo ya mandado se sigue recogiendo).
+//
 // verify_jwt = false (config.toml): el reloj no trae token; a una persona se la comprueba dentro, con su token.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -25,7 +28,9 @@ import { falloDeLlamada, type ClaseFallo } from "../_shared/lecturaFallo.ts";
 import { accesoDrive, bajarDeDrive, carpetaDelEnlace, claveDeServicio, FalloDrive, listarCarpeta, nombreDeCarpeta } from "../_shared/drive/lector.ts";
 import { acceso as accesoDespacho, renombrar, subcarpetas } from "../_shared/drive/escritor.ts";
 import { buscarParaLeer, porQueNoSeLee, type PorBuscar } from "../_shared/drive/aPunto.ts";
-import { pasarCarpeta, type Carpeta, type PuertoDrive, type Visto } from "./pasada.ts";
+import { estadoNuevo, estadoValido, type EstadoLote } from "../_shared/lecturaLote.ts";
+import { recogerPendientes, type FicheroMandado, type Pendiente, type PuertoLotes, type Vuelta } from "./lotes.ts";
+import { pasarCarpeta, type Carpeta, type EstadoFichero, type PuertoDrive, type Visto } from "./pasada.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -37,6 +42,10 @@ const BUCKET = "receipt-uploads";
 const TOPE_MS = 110_000;
 const TOPE_FICHEROS = 12;
 const TOPE_FICHEROS_AUTOMATICA = 4; // son muchas carpetas: pocos de cada una, para que ninguna acapare la pasada
+const TOPE_FICHEROS_LOTE = 15; // mandar es rápido: no hay que esperar a que se lea
+const RECOGER_HASTA_MS = 45_000;
+const RECOGER_CADA_MS = 10 * 60_000;
+const POR_LOTES = (Deno.env.get("DRIVE_SIN_LOTES") ?? "").trim() !== "1";
 const DESCANSO_AUTOMATICA_MS = 55 * 60_000; // cada carpeta encontrada, una vez por hora
 const BUSCAR_HASTA_MS = 40_000;
 const SIN_CLAVE = "Falta el lector de Drive de Sumied (secreto GOOGLE_DRIVE_LECTOR): no se puede leer ninguna carpeta.";
@@ -45,7 +54,80 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 
 // deno-lint-ignore no-explicit-any
-function puerto(sb: any, acceso: string, marca: boolean): PuertoDrive {
+type Sb = any;
+
+/** Una llamada a ocr-albaran por esa llegada: en el acto (sin estado) o una vuelta más del lote. */
+async function leerInbox(sb: Sb, inboxId: string, lote: EstadoLote | null): Promise<Vuelta> {
+  const { data: l } = await sb.from("document_inbox").select("account_id, file_path").eq("id", inboxId).single();
+  let http: number | null;
+  let j: { session_id?: string; lote?: unknown } = {};
+  try {
+    const r = await fetch(`${SUPABASE_URL}/functions/v1/ocr-albaran`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICIO}`, "x-internal-key": SERVICIO },
+      body: JSON.stringify({ account_id: l!.account_id, file_paths: [l!.file_path], modo: "factura", ...(lote ? { lote } : {}) }),
+    });
+    http = r.status;
+    j = await r.json().catch(() => ({})) as typeof j;
+  } catch { http = null; }
+  const sigue = estadoValido(j.lote);
+  if (http === 202 && sigue) return { que: "espera", estado: sigue };
+  if (http != null && http < 300 && j.session_id) return { que: "leida", sesion: j.session_id };
+  // Con un lote en marcha, un fallo de paso no tira lo que ya está pagado: se vuelve a mirar.
+  if (lote?.lotes.length && http !== 422 && http !== 400) return { que: "otra_vez" };
+  return { que: "fallo", http, cuerpo: j };
+}
+
+async function aFactura(sb: Sb, carpetaId: string, inboxId: string, sesion: string): Promise<{ estado: string; texto: string }> {
+  const { data, error } = await sb.rpc("_conta_drive_factura_desde_lectura", { p_carpeta: carpetaId, p_inbox: inboxId, p_session: sesion });
+  if (error) throw new Error(`_conta_drive_factura_desde_lectura: ${error.message}`);
+  return { estado: data.estado, texto: data.texto };
+}
+
+async function apuntarFallo(sb: Sb, inboxId: string, http: number | null, cuerpo: unknown): Promise<string> {
+  const f = falloDeLlamada(http, cuerpo);
+  const motivo: Record<ClaseFallo, string> = {
+    caida: "No se ha podido leer: en ese momento no se podía leer ninguna factura. Está guardada.",
+    documento: "No se ha podido leer este documento.",
+  };
+  await sb.from("document_inbox").update({
+    status: "error", reason: motivo[f.clase], read_failure: f.clase, read_failure_cause: f.causa, read_failure_at: new Date().toISOString(),
+    updated_at: new Date().toISOString(),
+  }).eq("id", inboxId);
+  return motivo[f.clase];
+}
+
+/** LOT1 · La base y la lectura de ./lotes.ts. */
+function puertoLotes(sb: Sb): PuertoLotes {
+  const bien = ({ error }: { error: { message: string } | null }, que: string) => { if (error) throw new Error(`${que}: ${error.message}`); };
+  return {
+    tomar: async (limite) => {
+      const { data, error } = await sb.rpc("_conta_drive_lotes_tomar", { p_limite: limite, p_descanso_ms: RECOGER_CADA_MS });
+      if (error) throw new Error(`tomar los lotes: ${error.message}`);
+      return ((data ?? []) as { inbox_id: string; carpeta_id: string; fichero: FicheroMandado; estado: unknown }[])
+        .map((x): Pendiente => ({ inboxId: x.inbox_id, carpetaId: x.carpeta_id, fichero: x.fichero, estado: estadoValido(x.estado) ?? estadoNuevo() }));
+    },
+    yaEsta: async (inboxId) => {
+      const { data, error } = await sb.from("document_inbox").select("status, supplier_invoice_id").eq("id", inboxId).single();
+      if (error) throw new Error(`la llegada: ${error.message}`);
+      if (data.supplier_invoice_id) return "factura";
+      const como: Record<string, EstadoFichero> = { repetida: "repetida", no_es_factura: "no_es_factura", error: "error", descartado: "fuera" };
+      return como[data.status] ?? null;
+    },
+    avanzar: (p) => leerInbox(sb, p.inboxId, p.estado),
+    guardar: async (inboxId, estado) => bien(await sb.from("conta_drive_lote").update({ estado }).eq("inbox_id", inboxId), "guardar el lote"),
+    aFactura: (p, sesion) => aFactura(sb, p.carpetaId, p.inboxId, sesion),
+    fallo: (p, http, cuerpo) => apuntarFallo(sb, p.inboxId, http, cuerpo),
+    apuntar: async (p, estado, texto) => {
+      const f = p.fichero;
+      bien(await sb.rpc("_conta_drive_apuntar", { p_carpeta: p.carpetaId, p: { drive_id: f.driveId, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inbox_id: p.inboxId, estado, texto } }), "apuntar");
+    },
+    quitar: async (inboxId) => bien(await sb.from("conta_drive_lote").delete().eq("inbox_id", inboxId), "quitar el lote"),
+    ahora: () => Date.now(),
+  };
+}
+
+function puerto(sb: Sb, acceso: string, marca: boolean, porLotes: boolean): PuertoDrive {
   const rpc = async <T>(f: string, a: Record<string, unknown>): Promise<T> => {
     const { data, error } = await sb.rpc(f, a);
     if (error) throw new Error(`${f}: ${error.message}`);
@@ -62,8 +144,15 @@ function puerto(sb: any, acceso: string, marca: boolean): PuertoDrive {
         filas.push(...(data ?? []));
         if ((data ?? []).length < 1000) break;
       }
-      return filas
-        .map((v) => ({ clave: `${v.drive_id}:${v.md5 ?? ""}`, estado: v.estado, intentos: v.intentos }));
+      // LOT1 · Lo mandado y aún sin leer: visto también, y manda sobre lo apuntado (un fallo que se está reintentando).
+      const mandados: Visto[] = [];
+      for (let d = 0; ; d += 1000) {
+        const { data, error } = await sb.from("conta_drive_lote").select("fichero").eq("carpeta_id", carpetaId).order("inbox_id").range(d, d + 999);
+        if (error) throw new Error(`mandados: ${error.message}`);
+        mandados.push(...((data ?? []) as { fichero: FicheroMandado }[]).map((x) => ({ clave: `${x.fichero.driveId}:${x.fichero.md5 ?? ""}`, estado: "enviado" as const, intentos: 0 })));
+        if ((data ?? []).length < 1000) break;
+      }
+      return [...filas.map((v) => ({ clave: `${v.drive_id}:${v.md5 ?? ""}`, estado: v.estado, intentos: v.intentos })), ...mandados];
     },
     bajar: (id) => bajarDeDrive(fetch, acceso, id),
     sha256: async (b) => hex(await crypto.subtle.digest("SHA-256", b)),
@@ -78,35 +167,23 @@ function puerto(sb: any, acceso: string, marca: boolean): PuertoDrive {
       });
       return { id: r.id, yaEstaba: r.ya_estaba, estado: r.estado ?? null };
     },
+    enLote: async (inboxId) => {
+      const { data, error } = await sb.from("conta_drive_lote").select("inbox_id").eq("inbox_id", inboxId).maybeSingle();
+      if (error) throw new Error(`en lote: ${error.message}`);
+      return !!data;
+    },
     // La misma lectura que conta-facturas-entrada (ocr-albaran en modo factura); el paso a factura, por la de Drive.
-    leer: async (carpetaId, inboxId) => {
-      const { data: l } = await sb.from("document_inbox").select("account_id, file_path").eq("id", inboxId).single();
-      let http: number | null = null;
-      let j: { session_id?: string; error?: string; clase?: string; causa?: string } = {};
-      try {
-        const r = await fetch(`${SUPABASE_URL}/functions/v1/ocr-albaran`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICIO}`, "x-internal-key": SERVICIO },
-          body: JSON.stringify({ account_id: l!.account_id, file_paths: [l!.file_path], modo: "factura" }),
-        });
-        http = r.status;
-        j = await r.json().catch(() => ({})) as typeof j;
-        if (!r.ok) j.session_id = undefined;
-      } catch { http = null; }
-      if (!j.session_id) {
-        const f = falloDeLlamada(http, j);
-        const motivo: Record<ClaseFallo, string> = {
-          caida: "No se ha podido leer: en ese momento no se podía leer ninguna factura. Está guardada.",
-          documento: "No se ha podido leer este documento.",
-        };
-        await sb.from("document_inbox").update({
-          status: "error", reason: motivo[f.clase], read_failure: f.clase, read_failure_cause: f.causa, read_failure_at: new Date().toISOString(),
-          updated_at: new Date().toISOString(),
-        }).eq("id", inboxId);
-        return { estado: "error", texto: motivo[f.clase] };
+    leer: async (carpetaId, inboxId, fichero) => {
+      const v = await leerInbox(sb, inboxId, porLotes ? estadoNuevo() : null);
+      if (v.que === "espera") {
+        const { data: l } = await sb.from("document_inbox").select("account_id").eq("id", inboxId).single();
+        const { error } = await sb.from("conta_drive_lote").insert({ inbox_id: inboxId, account_id: l!.account_id, carpeta_id: carpetaId, fichero, estado: v.estado });
+        if (error) throw new Error(`apuntar el lote: ${error.message}`);
+        await sb.from("document_inbox").update({ status: "leyendo", reason: "La estoy leyendo: puede tardar unas horas.", updated_at: new Date().toISOString() }).eq("id", inboxId);
+        return { estado: "enviado", texto: "Mandada a leer." };
       }
-      const f = await rpc<{ estado: string; texto: string }>("_conta_drive_factura_desde_lectura", { p_carpeta: carpetaId, p_inbox: inboxId, p_session: j.session_id });
-      return { estado: f.estado, texto: f.texto };
+      if (v.que !== "leida") return { estado: "error", texto: await apuntarFallo(sb, inboxId, v.que === "fallo" ? v.http : null, v.que === "fallo" ? v.cuerpo : null) };
+      return await aFactura(sb, carpetaId, inboxId, v.sesion);
     },
     apuntar: async (carpetaId, x) => {
       await rpc("_conta_drive_apuntar", {
@@ -122,8 +199,7 @@ function puerto(sb: any, acceso: string, marca: boolean): PuertoDrive {
 type FilaCarpeta = { id: string; account_id: string; folder_id: string; desde: string; automatica: boolean };
 
 /** El permiso de Drive de cada despacho, una vez por llamada. */
-// deno-lint-ignore no-explicit-any
-function permisos(sb: any) {
+function permisos(sb: Sb) {
   const ya = new Map<string, Promise<string>>();
   return (cuenta: string) => {
     if (!ya.has(cuenta)) ya.set(cuenta, (async () => {
@@ -137,8 +213,7 @@ function permisos(sb: any) {
 }
 
 /** MIG1 · La carpeta de cada empresa que entra desde ERP10. Una que falla no para a las demás: se vuelve a buscar en la vuelta siguiente. */
-// deno-lint-ignore no-explicit-any
-async function buscarCarpetas(sb: any, permiso: (cuenta: string) => Promise<string>, hastaMs: number): Promise<Record<string, number>> {
+async function buscarCarpetas(sb: Sb, permiso: (cuenta: string) => Promise<string>, hastaMs: number): Promise<Record<string, number>> {
   const r: Record<string, number> = {};
   const { data, error } = await sb.rpc("conta_drive_por_buscar", { p_limite: 100 });
   if (error) { console.error(`conta-drive-gastos · por buscar: ${error.code}`); return { fallo: 1 }; }
@@ -160,15 +235,15 @@ async function buscarCarpetas(sb: any, permiso: (cuenta: string) => Promise<stri
   return r;
 }
 
-// deno-lint-ignore no-explicit-any
-async function pasar(sb: any, c: FilaCarpeta, por: "reloj" | "persona", hastaMs: number, permiso: (cuenta: string) => Promise<string>) {
+async function pasar(sb: Sb, c: FilaCarpeta, por: "reloj" | "persona", hastaMs: number, permiso: (cuenta: string) => Promise<string>) {
   const pasada = (await sb.rpc("_conta_drive_tomar", { p_carpeta: c.id, p_por: por })).data as string | null;
   if (!pasada) return { carpeta: c.id, ok: true, texto: "Ya se está pasando esta carpeta: espera un momento." };
   try {
     if (!c.automatica && !CLAVE) throw new FalloDrive("sin_clave", SIN_CLAVE);
     const acceso = c.automatica ? await permiso(c.account_id) : await accesoDrive(fetch, CLAVE!);
     const carpeta: Carpeta = { id: c.id, accountId: c.account_id, folderId: c.folder_id, desde: c.desde, ...(c.automatica ? { saltar: porQueNoSeLee } : {}) };
-    const r = await pasarCarpeta(carpeta, puerto(sb, acceso, c.automatica), { limite: c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
+    const porLotes = POR_LOTES && c.automatica && por === "reloj"; // quien pulsa «pasar ahora» está esperando
+    const r = await pasarCarpeta(carpeta, puerto(sb, acceso, c.automatica, porLotes), { limite: porLotes ? TOPE_FICHEROS_LOTE : c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
     await sb.rpc("_conta_drive_acabar", { p_pasada: pasada, p: {
       en_drive: r.enDrive, nuevos: r.nuevos, facturas: r.facturas, repetidas: r.repetidas, fuera: r.fuera, otros: r.otros,
       fallos: r.fallos, quedan: r.quedan, texto: r.texto, fallo: null } });
@@ -192,6 +267,11 @@ Deno.serve(async (req) => {
   // El reloj: todas las carpetas encendidas, por turno, hasta el tope de tiempo.
   if (body.accion === "reloj") {
     if (!CRON || req.headers.get("x-cron-secret") !== CRON) return json({ ok: false, texto: "No." }, 401);
+    // LOT1 · Primero, lo mandado en vueltas anteriores. Si falla, la pasada sigue.
+    let recogidas = null;
+    try { recogidas = await recogerPendientes(puertoLotes(srv), { limite: 200, aLaVez: 5, hastaMs: empezo + RECOGER_HASTA_MS }); } catch (e) {
+      console.error(`conta-drive-gastos · recoger los lotes · ${(e as Error).message}`);
+    }
     const permiso = permisos(srv);
     const { data, error } = await srv.from("conta_drive_carpeta").select("id, account_id, folder_id, desde, automatica").eq("activa", true)
       .or(`automatica.eq.false,ultima_pasada_at.is.null,ultima_pasada_at.lt.${new Date(empezo - DESCANSO_AUTOMATICA_MS).toISOString()}`)
@@ -206,10 +286,10 @@ Deno.serve(async (req) => {
     };
     const filas = (data ?? []) as FilaCarpeta[];
     await pasarlas(filas.filter((c) => !c.automatica));
-    const buscadas = Date.now() - empezo < BUSCAR_HASTA_MS ? await buscarCarpetas(srv, permiso, empezo + BUSCAR_HASTA_MS) : {};
+    const buscadas = Date.now() - empezo < RECOGER_HASTA_MS + BUSCAR_HASTA_MS / 2 ? await buscarCarpetas(srv, permiso, Math.max(Date.now() + 15_000, empezo + BUSCAR_HASTA_MS)) : {};
     if (Object.keys(buscadas).length) console.log(`conta-drive-gastos · carpetas de cliente: ${JSON.stringify(buscadas)}`);
     await pasarlas(filas.filter((c) => c.automatica));
-    return json({ ok: true, carpetas: hechas.length, hechas, buscadas });
+    return json({ ok: true, carpetas: hechas.length, hechas, buscadas, recogidas });
   }
 
   // Una persona, con su token.
