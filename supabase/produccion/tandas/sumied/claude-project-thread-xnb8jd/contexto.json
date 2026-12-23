@@ -1,9 +1,8 @@
 {
- "_que": "QBO · las compras autoliquidadas traídas de ERP10 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-22T23:30Z",
+ "_que": "QBO · las 85 autoliquidadas de los trimestres presentados · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T04:49Z",
  "tanda": {
-  "supabase/migrations/20261223T1400_xnb8jd_traer_autoliquidadas.sql": "98d0f82da030d206f30f07bea4c69b46",
-  "supabase/migrations/20261223T1410_xnb8jd_qbo_autoliquidadas_4t.sql": "0bd0753db227d712a961d0d841c21f76"
+  "supabase/migrations/20261223T1900_xnb8jd_qbo_autoliquidadas_presentadas.sql": "1177113d994010e23f33f7339ab0f7a2"
  },
  "contexto": {
   "tablas": [
@@ -11,13 +10,11 @@
    "public.journal_line",
    "public.vat_book_entry"
   ],
-  "funciones": [
-   "public.conta_libro_apuntes_347(uuid,integer)"
-  ],
+  "funciones": [],
   "filas": {
-   "public.journal_entry": 46045,
-   "public.journal_line": 110858,
-   "public.vat_book_entry": 14395
+   "public.journal_entry": 46047,
+   "public.journal_line": 117590,
+   "public.vat_book_entry": 15184
   },
   "otras": {},
   "camino": {

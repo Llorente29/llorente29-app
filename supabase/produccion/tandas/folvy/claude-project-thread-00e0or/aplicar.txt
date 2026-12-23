@@ -1,0 +1,6 @@
+# AUD1 · La base del vigía de modificadores, con su protección por filas. Rama claude/project-thread-00e0or. Se ensaya y se
+# aplica desde main, antes de fusionar. (La 0540, de cuatro registros internos, ya está aplicada.)
+#   0720  Protección por filas y sin permisos de anon ni authenticated en una tabla interna. Ninguna fila cambia.
+#   En el camino del pedido solo por su nombre: necesita «autorizo» (Julio, 23/12).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-00e0or.sql
+supabase/migrations/20261223T0720_00e0or_base_del_vigia_rls.sql

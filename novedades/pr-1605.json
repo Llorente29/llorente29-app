@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1605-1",
+  "pr": 1605,
+  "fecha": "2026-12-23T07:07:28Z",
+  "producto": "sumied",
+  "apartado": "Contabilidad › Listados",
+  "frase": "«Diario detallado» vuelve a abrirse.",
+  "ruta": null
+ },
+ {
+  "id": "1605-2",
+  "pr": 1605,
+  "fecha": "2026-12-23T07:07:28Z",
+  "producto": "sumied",
+  "apartado": "Bandeja",
+  "frase": "al recargarla se queda en su sitio, y en el móvil su botón de Hoy se lee bien.",
+  "ruta": null
+ },
+ {
+  "id": "1605-3",
+  "pr": 1605,
+  "fecha": "2026-12-23T07:07:28Z",
+  "producto": "sumied",
+  "apartado": "Factura nueva",
+  "frase": "el cliente se elige también con las flechas y la tecla Intro.",
+  "ruta": null
+ }
+]

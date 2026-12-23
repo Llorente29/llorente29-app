@@ -1,0 +1,25 @@
+{
+ "_que": "AUD1 · la 0720: protección por filas en la base del vigía de modificadores. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-23T07:10Z",
+ "tanda": {
+  "supabase/migrations/20261223T0720_00e0or_base_del_vigia_rls.sql": "c7ea98f6c7c27b86521fbb30ce4293a5"
+ },
+ "contexto": {
+  "tablas": [
+   "public.modifier_zero_cost_baseline"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.modifier_zero_cost_baseline": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [
+    "public.modifier_zero_cost_baseline"
+   ],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

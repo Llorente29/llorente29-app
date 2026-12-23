@@ -1,0 +1,5 @@
+# AUD1 · registros internos con su protección (la 0540, ya en producción) y la base del vigía; la prueba, detrás.
+supabase/migrations/20261223T0540_00e0or_registros_internos_rls.sql
+supabase/staging/sql/20261223_registros_internos_rls_prueba.sql
+supabase/migrations/20261223T0720_00e0or_base_del_vigia_rls.sql
+supabase/staging/sql/20261223_base_del_vigia_rls_prueba.sql

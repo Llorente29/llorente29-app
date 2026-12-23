@@ -82,9 +82,9 @@ describe('«Cómo va con Hacienda» (tablero 27)', () => {
 })
 
 describe('el alta (tablero 25)', () => {
-  it('una sociedad, desde el 1 de enero de 2027; un autónomo, desde el 1 de julio', () => {
-    expect(obligaDesde('B28000016')).toMatchObject({ quien: 'sociedad', texto: '1 de enero de 2027' })
-    expect(obligaDesde('12345678Z')).toMatchObject({ quien: 'persona', texto: '1 de julio de 2027' })
+  it('sociedad o autónomo, antes del 6 de octubre de 2028 (RDL 43/2026)', () => {
+    expect(obligaDesde('B28000016')).toMatchObject({ quien: 'sociedad', texto: '6 de octubre de 2028' })
+    expect(obligaDesde('12345678Z')).toMatchObject({ quien: 'persona', texto: '6 de octubre de 2028' })
   })
   it('Excel no cumple; otro programa, que lo compruebe; solo Sumied, nada que avisar', () => {
     expect(avisoOtrosProgramas(['tpv', 'excel'])).toMatchObject({ tono: 'falta' })

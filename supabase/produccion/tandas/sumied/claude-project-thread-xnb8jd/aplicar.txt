@@ -1,11 +1,9 @@
-# QBO · Las compras autoliquidadas traídas de ERP10 que el 303 deducía sin devengar (22/12). Rama claude/project-thread-xnb8jd. Se ensaya y se
-# aplica desde main, antes de fusionar.
+# QBO · Las 85 compras autoliquidadas de los trimestres ya presentados (1T de 2025 a 3T de 2026), como en ERP10 (23/12). Rama
+# claude/project-thread-xnb8jd, segunda ronda (la primera, 1400 y 1410, ya está en producción). Se ensaya y se aplica desde main, antes de fusionar.
 #
-#   1400  FUNCIONES: lo que se traiga de ERP10 en adelante entra autoliquidado si lo es; el 347 cuenta por su base una autoliquidada nacida en Sumied; y
-#         el 349 lleva el proveedor de una traída de la UE. Ninguna fila.
-#   1410  DATOS de QBO: los 6 apuntes del 4T de 2026, a su tipo; sus 6 líneas del libro; y la cadena de huellas vuelta a encadenar. AUTORIZO con su
-#         nombre. El borrador del 303 del 4T sube 169,71 €. Para si algo no está como se midió el 22/12.
-# Los trimestres ya presentados no se tocan. En ERP10 no se toca nada. Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt.
-cuenta: scripts/conta/produccion/cuentas/qbo-autoliquidadas-xnb8jd.sql
-supabase/migrations/20261223T1400_xnb8jd_traer_autoliquidadas.sql
-supabase/migrations/20261223T1410_xnb8jd_qbo_autoliquidadas_4t.sql
+#   1900  DATOS de QBO: los 85 apuntes, a su tipo; sus 85 líneas del libro; y la cadena de huellas vuelta a encadenar. AUTORIZO con su nombre. El I.V.A.
+#         devengado de esos siete trimestres sube 5.623,01 € en Sumied y queda igual que en las liquidaciones de ERP10. Para si algo no está como se
+#         midió el 23/12.
+# Decisión de Julio (23/12): «Sí, solo en Sumied». En ERP10 no se toca nada. Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt.
+cuenta: scripts/conta/produccion/cuentas/qbo-autoliquidadas-presentadas-xnb8jd.sql
+supabase/migrations/20261223T1900_xnb8jd_qbo_autoliquidadas_presentadas.sql

@@ -21,6 +21,7 @@ import * as canalCrm from '@/modules/conta/crm/canal'
 import { useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { CuandoSeSepaLaPiel } from '@/modules/conta/cinta360/SegunCinta'
 import { usePielBarra } from '@/modules/conta/barra/interruptor'
 import { usePiel } from '@/modules/conta/cinta360/interruptor'
 import { useSumiedMovil } from '@/modules/conta/movil/interruptor'
@@ -100,7 +101,7 @@ export default function BandejaPage() {
   // 21/12 · En el móvil (donde la barra y la cinta se apagan), con cualquiera de las dos en la cuenta: la Bandeja de móvil.
   const movil = useSumiedMovil()
   if (movil) return <FichasMovil><Bandeja movil /></FichasMovil>
-  if (piel !== 'barra' && cinta !== 'cinta') return <Navigate to={rutaPuerta()} replace />
+  if (piel !== 'barra' && cinta !== 'cinta') return <CuandoSeSepaLaPiel><Navigate to={rutaPuerta()} replace /></CuandoSeSepaLaPiel>
   if (piel === 'barra') return <Bandeja />
   // 21/12 · Con la cinta, las fichas del sistema (--s-* de .s-despacho), como dentro de la barra clara: si no, otro aspecto.
   return <div className="cx-colores s-despacho" data-tema="claro" data-densidad="comoda"><Bandeja /></div>

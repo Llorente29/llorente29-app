@@ -106,7 +106,7 @@ import { FichasMovil, SegunMovil } from '@/modules/conta/movil/SegunMovil'
 import BandejaPage from '@/modules/conta/bandeja/BandejaPage'
 // Sumied (21/12) · De una empresa de contabilidad a la ficha del cliente, que es la del CRM.
 import AbrirFichaCliente from '@/modules/conta/fichaCliente/AbrirFichaCliente'
-import { SegunCinta } from '@/modules/conta/cinta360/SegunCinta'
+import { CuandoSeSepaLaPiel, SegunCinta } from '@/modules/conta/cinta360/SegunCinta'
 import { InicioCinta } from '@/modules/conta/cinta360/InicioCinta'
 import LaboralPage from '@/modules/conta/laboral/LaboralPage'
 import LlegaPage from '@/modules/conta/laboral/LlegaPage'
@@ -196,7 +196,7 @@ export const contaModule: ModuleDefinition = {
     // Sumied (21/12) · En el móvil, donde la barra y la cinta se apagan, con cualquiera de las dos en la cuenta: Hoy de móvil
     // (hoy/HoyMovil.tsx, movil/SegunMovil.tsx). Sin ninguna, el Inicio de siempre del móvil, tal cual.
     { path: CONTA.rutas.inicio, element: <SegunMovil movil={enMarco(<FichasMovil><HoyMovil /></FichasMovil>, '¿Cuánto llevo gastado en luz?')}>{enMarco(<SegunCinta hoy={<InicioPage />} cinta={<HoyDespacho />} barra={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')}</SegunMovil> },
-    { path: CONTA.rutas.resumenCinta, element: enMarco(<SegunCinta hoy={<Navigate to={rutaConta(CONTA.rutas.inicio)} replace />} cinta={<InicioCinta />} />, '¿Cuánto llevo gastado en luz?') },
+    { path: CONTA.rutas.resumenCinta, element: enMarco(<SegunCinta hoy={<CuandoSeSepaLaPiel><Navigate to={rutaConta(CONTA.rutas.inicio)} replace /></CuandoSeSepaLaPiel>} cinta={<InicioCinta />} />, '¿Cuánto llevo gastado en luz?') },
     // V02 · Inicio › Documentos: la puerta por la que entra todo (tablero 19).
     { path: CONTA.rutas.puerta, element: enMarco(<PuertaPage />, '¿Ha llegado la factura de la luz?') },
     // Paso 3 de Sumied (20/12) · La Bandeja única: lo que espera el sí de la persona, de todos los clientes.
@@ -363,6 +363,8 @@ export const contaModule: ModuleDefinition = {
     // N10 · Libros › Diario por su área y su acción: con el núcleo, a su pantalla; sin él, lo de hoy (la ruta del asiento).
     { path: `${CONTA.rutas.libroDiario}/libro-diario`, element: enMarco(<LibroDelDiarioSegun a={CONTA.rutas.libroDiario} hoy={<AsientoSegun hoy={<AsientoPage />} />} />, '¿Por qué la comisión lleva IVA?', true) },
     { path: `${CONTA.rutas.libroDiario}/diario-resumido`, element: enMarco(<LibroDelDiarioSegun a={CONTA.rutas.diarioResumido} hoy={<AsientoSegun hoy={<AsientoPage />} />} />, '¿Por qué la comisión lleva IVA?', true) },
+    // AUD1 (23/12) · «Diario detallado» (Listados y la cinta) caía en la ruta del asiento, con su nombre como si fuera un id.
+    { path: `${CONTA.rutas.libroDiario}/diario-detallado`, element: enMarco(<SoloPlanGeneral que="Diario detallado"><ListadoSegun que="detallado" hoy={<LibrosPage area="diario" accion="diario-resumido" />} /></SoloPlanGeneral>, '¿Cuánto gasté en septiembre?', true) },
     { path: CONTA.rutas.asiento, element: enMarco(<SoloPlanGeneral que="Asiento"><AsientoSegun hoy={<AsientoPage />} /></SoloPlanGeneral>, '¿Por qué la comisión lleva IVA?', true) },
     // AUT1 · Autónomos en estimación: Ingresos / Gastos, Listados (libros) y Ficheros (grupos), como ERP10.
     { path: CONTA.rutas.estExpedidas, element: enMarco(<FacturasEstimacionPage tipo="ingresos" />, 'Facturas expedidas', true) },

@@ -135,15 +135,16 @@ export function lineaDeTiempo(emitida: string | null, registros: readonly Regist
 }
 
 /**
- * Desde cuándo obliga Verifactu (RD 254/2025): las sociedades (Impuesto sobre
- * Sociedades), el 1 de enero de 2027; el resto (autónomos), el 1 de julio.
- * Por el NIF: una letra delante es una entidad.
+ * Desde cuándo obliga Verifactu: «antes del 6 de octubre de 2028», la misma fecha para sociedades y autónomos (disposición
+ * final primera del RDL 43/2026, BOE 25/11/2026, convalidado el 22/12/2026). Hasta entonces era 2027. Esta es la única
+ * fecha: las pantallas la leen de aquí.
  */
+export const VERIFACTU_OBLIGA = { desde: '2028-10-06', texto: '6 de octubre de 2028' } as const
+
+/** Quién es, por el NIF (una letra delante es una entidad), y desde cuándo le obliga. */
 export function obligaDesde(nif: string | null): { quien: 'sociedad' | 'persona'; desde: string; texto: string } {
   const sociedad = /^[ABCDEFGHJNPQRSUVW]/i.test((nif ?? '').trim())
-  return sociedad
-    ? { quien: 'sociedad', desde: '2027-01-01', texto: '1 de enero de 2027' }
-    : { quien: 'persona', desde: '2027-07-01', texto: '1 de julio de 2027' }
+  return { quien: sociedad ? 'sociedad' : 'persona', ...VERIFACTU_OBLIGA }
 }
 
 /** Los otros programas con los que se factura (tablero 25), y si cumplen. */
@@ -157,7 +158,7 @@ export const OTROS_PROGRAMAS = [
 /** El aviso de los otros programas, o null si no hay nada que avisar. */
 export function avisoOtrosProgramas(elegidos: readonly string[]): { tono: 'falta' | 'duda'; texto: string } | null {
   if (elegidos.includes('excel')) {
-    return { tono: 'falta', texto: 'Una factura en Excel, en Word o a mano no cumple desde 2027: hazlas en Sumied (o en un programa que cumpla).' }
+    return { tono: 'falta', texto: `Una factura en Excel, en Word o a mano no cumplirá cuando Verifactu sea obligatorio (${VERIFACTU_OBLIGA.texto}): hazlas en Sumied (o en un programa que cumpla).` }
   }
   if (elegidos.length) {
     return { tono: 'duda', texto: 'Ese programa también tiene que cumplir Verifactu: pide a quien te lo vende su declaración responsable. Si no la tiene, factura con Sumied.' }
