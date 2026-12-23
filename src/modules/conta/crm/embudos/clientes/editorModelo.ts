@@ -10,13 +10,15 @@ import type { Campo, Opcion } from './modelo'
 import { elegibles, MOTIVO } from './pide'
 
 export type Cuando = 'entrar' | 'despues' | 'sin_actividad'
-export type Que = 'crear_tarea' | 'avisar' | 'asignar' | 'mover' | 'cambiar_dato'
+export type Que = 'crear_tarea' | 'avisar' | 'asignar' | 'mover' | 'cambiar_dato' | 'mandar_correo'
 /** Lo que se rellena de una automatización. Los textos de cada acción conviven: cambiar de acción no borra lo escrito. */
 export interface Automatizacion {
   cuando: Cuando; dias: number; que: Que
   titulo: string; vence: number | null; para: string; texto: string; persona: string; paso: string; campo: string; valor: string
   /** EMB4 · De «crear una tarea»: la plantilla de la que sale su lista ('' = sin lista), quién más participa y quién la sigue. */
   plantilla: string; participan: string[]; siguen: string[]
+  /** EMB8 · De «mandar un correo»: qué dice, el formulario que lleva ('' = ninguno) y cuántas veces se insiste si no contesta. */
+  asunto: string; cuerpo: string; formulario: string; base: string; veces: number; cada: number
   si: Condicion[]
 }
 export interface ReglaBorrador { clave: string; id?: string; activa: boolean; forma: Automatizacion | null; original?: Regla }
@@ -32,7 +34,7 @@ let cuenta = 0
 export const claveNueva = (): string => `n${++cuenta}`
 export const refPaso = (p: Pick<PasoBorrador, 'id' | 'clave'>): string => p.id ?? `nuevo:${p.clave}`
 
-export const automatizacionNueva = (): Automatizacion => ({ cuando: 'entrar', dias: 3, que: 'crear_tarea', titulo: '', vence: 0, para: 'responsable', texto: '', persona: 'responsable', paso: '', campo: '', valor: '', plantilla: '', participan: [], siguen: [], si: [] })
+export const automatizacionNueva = (): Automatizacion => ({ cuando: 'entrar', dias: 3, que: 'crear_tarea', titulo: '', vence: 0, para: 'responsable', texto: '', persona: 'responsable', paso: '', campo: '', valor: '', plantilla: '', participan: [], siguen: [], asunto: '', cuerpo: '', formulario: '', base: '', veces: 1, cada: 3, si: [] })
 const pasoNuevo = (nombre: string, color: string, x: Partial<PasoBorrador> = {}): PasoBorrador => ({ clave: claveNueva(), nombre, color, dias: '', cierre: null, exige: [], reglas: [], ...x })
 const PIDE_MOTIVO: Exige[] = [{ campo: MOTIVO, modo: 'obligatorio' }]
 
@@ -67,9 +69,16 @@ export function formaDe(r: Pick<Regla, 'disparador' | 'condiciones' | 'acciones'
   } else if (d.tipo === 'dias_sin_actividad' && si.some((c) => estarAqui(c, paso))) {
     base.cuando = 'sin_actividad'; base.dias = d.dias; si = si.filter((c) => !estarAqui(c, paso))
   } else return null
-  if (acciones.length !== 1) return null
   const a = acciones[0]
   base.si = si
+  if (a?.tipo === 'mandar_mensaje') {
+    // EMB8 · El mismo correo, una o varias veces, con la misma espera en medio. Con otra forma, se lee como frase.
+    const veces = (acciones.length + 1) / 2, espera = acciones[1], cada = espera?.tipo === 'esperar' ? espera.dias : base.cada, para = d.tipo === 'entra_paso' && !!d.hasta_que_conteste && !!d.solo_si_sigue
+    const igual = acciones.every((x, i) => JSON.stringify(x) === JSON.stringify(i % 2 ? espera : a))
+    if (a.canal !== 'correo' || a.plantilla || !a.texto || !igual || !Number.isInteger(veces) || !Number.isInteger(cada) || para !== (base.cuando === 'despues' || veces > 1)) return null
+    return { ...base, que: 'mandar_correo', asunto: a.asunto ?? '', cuerpo: a.texto, formulario: a.formulario_id ?? '', base: a.base ?? '', veces, cada }
+  }
+  if (acciones.length !== 1 || (d.tipo === 'entra_paso' && d.hasta_que_conteste)) return null
   switch (a.tipo) {
     case 'crear_tarea': return { ...base, que: a.tipo, titulo: a.titulo, vence: a.dias_vence ?? null, para: a.responsable ?? 'responsable', plantilla: a.plantilla_id ?? '', participan: a.colaboradores ?? [], siguen: a.observadores ?? [] }
     case 'avisar': return { ...base, que: a.tipo, texto: a.texto, persona: a.user_id ?? 'responsable' }
@@ -87,11 +96,19 @@ function accionDe(f: Automatizacion): Accion {
     case 'asignar': return { tipo: 'asignar', user_id: f.persona }
     case 'mover': return { tipo: 'mover', paso_id: f.paso }
     case 'cambiar_dato': return { tipo: 'cambiar_dato', campo: f.campo, valor: f.campo === 'importe' ? f.valor.replace(',', '.') : f.valor.trim() }
+    case 'mandar_correo': return { tipo: 'mandar_mensaje', canal: 'correo', asunto: f.asunto.trim(), texto: f.cuerpo.trim(), ...(f.formulario && { formulario_id: f.formulario, base: f.base }) }
   }
 }
+/** Cuántas veces se manda: con días sin actividad, una; al entrar o después, las que se pidan. */
+const vecesDe = (f: Automatizacion): number => (f.que === 'mandar_correo' && f.cuando !== 'sin_actividad' ? f.veces : 1)
 export function reglaDe(f: Automatizacion, paso: string): Pick<Regla, 'disparador' | 'condiciones' | 'acciones'> {
   const si = f.si.map((c) => (c.op === 'vacio' || c.op === 'no_vacio' ? { campo: c.campo, op: c.op } : c))
   if (f.cuando === 'sin_actividad') return { disparador: { tipo: 'dias_sin_actividad', dias: f.dias }, condiciones: [{ campo: 'paso_id', op: 'igual', valor: paso }, ...si], acciones: [accionDe(f)] }
+  if (f.que === 'mandar_correo' && (f.cuando === 'despues' || vecesDe(f) > 1)) {
+    const a = accionDe(f), acciones: Accion[] = f.cuando === 'despues' ? [{ tipo: 'esperar', dias: f.dias }, a] : [a]
+    for (let i = 1; i < vecesDe(f); i++) acciones.push({ tipo: 'esperar', dias: f.cada }, a)
+    return { disparador: { tipo: 'entra_paso', paso_id: paso, solo_si_sigue: true, hasta_que_conteste: true }, condiciones: si, acciones }
+  }
   if (f.cuando === 'despues') return { disparador: { tipo: 'entra_paso', paso_id: paso, solo_si_sigue: true }, condiciones: si, acciones: [{ tipo: 'esperar', dias: f.dias }, accionDe(f)] }
   return { disparador: { tipo: 'entra_paso', paso_id: paso }, condiciones: si, acciones: [accionDe(f)] }
 }
@@ -110,7 +127,9 @@ export function borradorDe(e: { id: string; nombre: string }, pasos: readonly Pa
 // ── Lo que se lee de cada una ──────────────────────────────────────────────────────────────────────────────────────
 export interface Nombres { persona: (u: string) => string; paso: (ref: string) => string | null; campo: (c: string) => string | null; valor: (campo: string, v: string) => string; 
   /** EMB4 · La lista de puntos de una tarea: «con 17 puntos», y su plazo, que vale cuando la automatización no pone otro. */
-  lista?: (id: string) => { texto: string; dias: number | null } | null }
+  lista?: (id: string) => { texto: string; dias: number | null } | null
+  /** EMB8 · Cómo se llama un formulario. */
+  formulario?: (id: string) => string | null }
 const dias = (n: number) => (n === 1 ? '1 día' : `${n} días`)
 const OP: Record<Condicion['op'], string> = { igual: 'es', distinto: 'no es', vacio: 'está vacío', no_vacio: 'está puesto', mayor: 'es mayor que', menor: 'es menor que', contiene: 'contiene' }
 export const OPERADORES = Object.entries(OP) as [Condicion['op'], string][]
@@ -122,6 +141,7 @@ export function queHace(f: Automatizacion, n: Nombres): string {
     case 'asignar': return f.persona && f.persona !== 'responsable' ? `Pasa a llevarlo ${n.persona(f.persona)}` : 'Cambiar quién lo lleva'
     case 'mover': return `Pasar a «${n.paso(f.paso) ?? '?'}»`
     case 'cambiar_dato': return `${n.campo(f.campo) ?? 'Un dato'}: ${n.valor(f.campo, f.valor) || '?'}`
+    case 'mandar_correo': return `Correo: ${f.asunto.trim() || 'sin asunto'}`
   }
 }
 export function cuandoLoHace(f: Automatizacion, n: Nombres): string {
@@ -130,7 +150,8 @@ export function cuandoLoHace(f: Automatizacion, n: Nombres): string {
   const detalle = f.que === 'crear_tarea'
     ? [vence === null ? null : vence === 0 ? 'para el mismo día' : vence === 1 ? 'para el día siguiente' : `a ${dias(vence)}`, f.para === 'responsable' ? 'a quien lo lleve' : `a ${n.persona(f.para)}`,
       f.plantilla ? lista?.texto ?? 'con su lista de puntos' : null]
-    : f.que === 'avisar' ? [`«${f.texto.trim()}»`] : []
+    : f.que === 'avisar' ? [`«${f.texto.trim()}»`]
+    : f.que === 'mandar_correo' ? [f.formulario ? `con el formulario «${n.formulario?.(f.formulario) ?? '?'}»` : null, vecesDe(f) > 1 ? `y otra vez cada ${f.cada === 1 ? 'día' : dias(f.cada)}, hasta ${f.veces} en total, mientras no conteste` : f.cuando === 'despues' ? 'y no ha contestado' : null] : []
   const si = f.si.map((c) => `${n.campo(c.campo) ?? c.campo} ${OP[c.op]}${c.op === 'vacio' || c.op === 'no_vacio' ? '' : ` ${n.valor(c.campo, String(c.valor ?? ''))}`}`)
   return [cuando, ...detalle].filter(Boolean).join(', ') + (si.length ? `. Solo si ${si.join(' y ')}` : '')
 }
@@ -141,6 +162,13 @@ export function faltaEn(f: Automatizacion, aqui: string): string | null {
   if (f.que === 'crear_tarea' && !f.titulo.trim()) return 'Escribe qué hay que hacer.'
   if (f.que === 'crear_tarea' && f.vence !== null && !(Number.isInteger(f.vence) && f.vence >= 0 && f.vence <= 365)) return 'El plazo de la tarea va de 0 a 365 días.'
   if (f.que === 'avisar' && !f.texto.trim()) return 'Escribe el aviso.'
+  if (f.que === 'mandar_correo') {
+    if (!f.asunto.trim()) return 'Escribe el asunto del correo.'
+    if (!f.cuerpo.trim()) return 'Escribe el correo.'
+    if (f.cuerpo.includes('{formulario}') && !f.formulario) return 'Elige qué formulario lleva el correo, o quita {formulario} del texto.'
+    if (f.formulario && !f.cuerpo.includes('{formulario}')) return 'Pon {formulario} en el correo, donde vaya su enlace.'
+    if (vecesDe(f) > 1 && !(Number.isInteger(f.cada) && f.cada >= 1 && f.cada <= 365)) return 'Los días entre un correo y otro van de 1 a 365.'
+  }
   if (f.que === 'asignar' && (!f.persona || f.persona === 'responsable')) return 'Elige quién lo lleva.'
   if (f.que === 'mover' && !f.paso) return 'Elige a qué paso va.'
   if (f.que === 'mover' && f.paso === aqui) return 'Ya está en ese paso: elige otro.'
