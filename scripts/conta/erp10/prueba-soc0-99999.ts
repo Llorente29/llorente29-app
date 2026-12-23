@@ -65,7 +65,13 @@ async function mirarDescuadres(erp: ClienteErp10, p: string, meses: string[]): P
   const n = new Map<string, number>(), uno = (c: string) => n.set(c, (n.get(c) ?? 0) + 1)
   for (const mes of meses) {
     const [a, b] = limitesMes(mes.replace('-', ''))
-    const filas = await erp.todas<Record<string, unknown>>(`/api/apuntes?$filter=${encodeURIComponent(`Fecha ge ${a} and Fecha le ${b}`)}&$orderby=Serie%2CDocumento`, undefined, true)
+    const ruta = `/api/apuntes?$filter=${encodeURIComponent(`Fecha ge ${a} and Fecha le ${b}`)}&$orderby=Serie%2CDocumento`
+    let filas: Record<string, unknown>[] | null = null
+    // ERP10 a ratos no contesta en 90 s y al momento sí: el mes se vuelve a pedir, y si no, se dice que falta.
+    for (let i = 1; i <= 3 && !filas; i++) {
+      try { filas = await erp.todas<Record<string, unknown>>(ruta, undefined, true) } catch { uno('reintentos'); await new Promise((r) => setTimeout(r, 8000 * i)) }
+    }
+    if (!filas) { uno('meses_sin_leer'); continue }
     for (const x of filas) {
       uno('asientos')
       const l = (Array.isArray(x.Detalles) ? x.Detalles : []) as Record<string, unknown>[]
