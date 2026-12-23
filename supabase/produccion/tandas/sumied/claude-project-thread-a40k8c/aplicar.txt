@@ -5,5 +5,3 @@
 # Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta (la apaga).
 cuenta: scripts/conta/produccion/cuentas/frango-encender-a40k8c.sql
 supabase/migrations/20261224T0400_a40k8c_frango_encender_salida.sql
-esperado: frango-encender-a40k8c · salida de Frango a ERP10 = encendida · 1557 · desde 2026-01-01
-esperado: frango-encender-a40k8c · asientos de Frango traídos de ERP10, de antes del 01/10/2026 = como antes

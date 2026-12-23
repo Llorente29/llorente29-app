@@ -2,7 +2,7 @@
  "_que": "Frango · encender otra vez su salida a ERP10 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T21:55Z",
  "tanda": {
-  "supabase/migrations/20261224T0400_a40k8c_frango_encender_salida.sql": "bda7f7aeab343603ad19cc0299bf77a6"
+  "supabase/migrations/20261224T0400_a40k8c_frango_encender_salida.sql": "4c1bc01a911d63770070579dedaf6f49"
  },
  "contexto": {
   "tablas": [

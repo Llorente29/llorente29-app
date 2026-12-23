@@ -45,5 +45,9 @@ begin
   end if;
 
   update public.conta_erp10_salida_empresa set encendida = true, cambiado_en = now(), cambiado_por_nombre = v_quien where company_id = v_e;
+  if not exists (select 1 from public.conta_erp10_salida_empresa z where z.company_id = v_e and z.encendida
+                   and to_jsonb(z) - 'encendida' - 'cambiado_en' - 'cambiado_por_nombre' = v_antes - 'encendida' - 'cambiado_en' - 'cambiado_por_nombre') then
+    raise exception 'Frango · encender la salida: no queda encendida o ha cambiado algo más.';
+  end if;
   raise notice 'Frango · salida a ERP10 encendida: esperan 216 asientos.';
 end $$;
