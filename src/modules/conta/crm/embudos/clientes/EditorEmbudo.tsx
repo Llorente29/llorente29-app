@@ -6,7 +6,7 @@
 import { useMemo, useState, type CSSProperties } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, ArrowRight, Plus, Trash2, X } from 'lucide-react'
-import { leerAjuste, leerReglas, pausarTodas } from '@/modules/conta/crm/api'
+import { encenderMensajes, leerAjuste, leerReglas, pausarTodas } from '@/modules/conta/crm/api'
 import { fraseDeRegla, type Paso, type Regla } from '@/modules/conta/crm/modelo'
 import type { PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
 import type { Exige } from '../modelo'
@@ -55,6 +55,8 @@ function Editor({ cuenta, fuente, pasos, campos, personas, enPaso, otros, reglas
   const [borrando, setBorrando] = useState(false)
   const ajusteQ = useQuery({ queryKey: ['crm', cuenta, 'ajuste'], queryFn: () => leerAjuste(cuenta) })
   const listasQ = useQuery({ queryKey: ['crm', cuenta, 'listas-de-tarea'], queryFn: () => api.leerListas(cuenta) })
+  const formulariosQ = useQuery({ queryKey: ['crm', cuenta, 'formularios'], queryFn: () => api.leerFormularios(cuenta) })
+  const [encendiendo, setEncendiendo] = useState(false)
   const p = b.pasos.find((x) => x.clave === elegido) ?? b.pasos[0]
   const i = b.pasos.indexOf(p)
   const abiertos = b.pasos.filter((x) => !x.cierre)
@@ -69,7 +71,8 @@ function Editor({ cuenta, fuente, pasos, campos, personas, enPaso, otros, reglas
     campo: (c) => nombreCampo(c, campos),
     valor: (c, v) => opcionesDe(campos, c.replace(/^datos\./, '')).find((o) => o.clave === v)?.nombre ?? (c === 'responsable_id' ? personas.find((x) => x.user_id === v)?.nombre ?? v : v),
     lista: (id) => { const l = listasQ.data?.find((x) => x.id === id); return !l ? null : l.archivado_at ? { texto: 'sin su lista, que está archivada', dias: null } : { texto: `con ${frasePuntos(l)}`, dias: l.dias_vence } },
-  }), [b.pasos, campos, listasQ.data, otros, personas])
+    formulario: (id) => formulariosQ.data?.find((x) => x.id === id)?.nombre ?? null,
+  }), [b.pasos, campos, formulariosQ.data, listasQ.data, otros, personas])
   const crearLista = async (nombre: string, puntos: string[], vistoBueno: boolean): Promise<string | null> => {
     let id = ''
     const ok = await hacer(async () => {
@@ -79,6 +82,12 @@ function Editor({ cuenta, fuente, pasos, campos, personas, enPaso, otros, reglas
     })
     return ok ? id : null
   }
+  // EMB8 · Un correo automático no sale si los mensajes de la cuenta están apagados: se dice aquí, donde se pone.
+  const mandaCorreo = b.pasos.some((x) => x.reglas.some((r) => r.activa && (r.forma ? r.forma.que === 'mandar_correo' : r.original!.acciones.some((a) => a.tipo === 'mandar_mensaje'))))
+  const ponerMensajes = (si: boolean) => void hacer(async () => {
+    await encenderMensajes(cuenta, si); await ajusteQ.refetch()
+    return si ? 'Los mensajes automáticos están encendidos.' : 'Los mensajes automáticos están apagados: no sale ninguno.'
+  }).then(() => setEncendiendo(false))
   const deTodos = reglas.filter((r) => !pasoDeRegla(r))
 
   const guardar = () => {
@@ -123,6 +132,14 @@ function Editor({ cuenta, fuente, pasos, campos, personas, enPaso, otros, reglas
         {aviso && <div className="tar-aviso" data-tono="falta" role="alert">{aviso}</div>}
         {ajusteQ.data?.pausadas && <div className="tar-aviso" data-tono="duda" role="status"><span>Las automatizaciones de toda la cuenta están en pausa: no hará nada solo hasta que se quite.</span>
           <button type="button" className="tar-boton" disabled={ocupado} onClick={() => void hacer(async () => { await pausarTodas(cuenta, false); await ajusteQ.refetch(); return 'Las automatizaciones vuelven a funcionar.' })}>Quitar la pausa</button></div>}
+        {mandaCorreo && ajusteQ.isSuccess && (ajusteQ.data?.mensajes_encendido ? (
+          <div className="tar-aviso" data-tono="accion" role="status"><span>Los mensajes automáticos al cliente están encendidos, hasta {ajusteQ.data.tope_mensajes_hora} por hora.</span><button type="button" className="tar-boton" disabled={ocupado} onClick={() => ponerMensajes(false)}>Apagarlos</button></div>
+        ) : encendiendo ? (
+          <div className="tar-aviso" data-tono="duda" role="alert"><span>Empezarán a salir solos, también los de las demás automatizaciones de la cuenta que mandan mensajes.</span>
+            <button type="button" className="tar-boton" disabled={ocupado} onClick={() => ponerMensajes(true)}>Sí, encenderlos</button><button type="button" className="tar-boton" onClick={() => setEncendiendo(false)}>No</button></div>
+        ) : (
+          <div className="tar-aviso" data-tono="duda" role="status"><span>Los mensajes automáticos al cliente están apagados en toda la cuenta: este correo no saldrá.</span><button type="button" className="tar-boton" disabled={ocupado} onClick={() => setEncendiendo(true)}>Encenderlos</button></div>
+        ))}
       </header>
 
       <div className="ede-pasos" role="group" aria-label="Pasos del embudo">
@@ -166,7 +183,7 @@ function Editor({ cuenta, fuente, pasos, campos, personas, enPaso, otros, reglas
         <section className="cln-tarjeta" aria-label="Automatizaciones del paso">
           <h2>Se hace solo</h2>
           {p.reglas.map((r) => (
-            <AutomatizacionPaso key={r.clave} r={r} abierta={abierta === r.clave} aqui={refPaso(p)} nombres={nombres} campos={campos} personas={personas} listas={listasQ.data ?? (listasQ.isError ? 'error' : 'cargando')} crearLista={crearLista}
+            <AutomatizacionPaso key={r.clave} r={r} abierta={abierta === r.clave} aqui={refPaso(p)} nombres={nombres} campos={campos} personas={personas} listas={listasQ.data ?? (listasQ.isError ? 'error' : 'cargando')} crearLista={crearLista} formularios={formulariosQ.data ?? []}
               frase={r.original ? fraseDeRegla(r.original, { paso: (x) => nombres.paso(x) ?? undefined, campo: (c) => nombres.campo(c) ?? undefined, persona: nombres.persona }) : ''}
               destinos={[...b.pasos.filter((x) => x !== p).map((x) => ({ ref: refPaso(x), nombre: x.nombre })), ...otros]}
               alAbrir={() => setAbierta(abierta === r.clave ? null : r.clave)} alCambiar={(n) => cambiarPaso({ reglas: p.reglas.map((x) => (x === r ? n : x)) })}
