@@ -5,13 +5,15 @@
 --   6   · NUEVAS: al tener usuario una persona, lo que tenía a la espera pasa a su nombre, sin avisos (disparador en
 --         conta_crm_persona); y no se da de baja a quien es titular de una cartera (otro disparador).
 --   7   · CAMBIAN EN CALIENTE (misma firma, regla 2; respaldadas antes): conta_crm_cliente_responsable_proponer (no choca
---         con lo que está a la espera), _conta_crm_persona_fundir y conta_crm_persona_separar (llevan también las carteras).
+--         con lo que está a la espera), _conta_crm_persona_fundir y conta_crm_persona_separar (llevan también las carteras) y
+--         _conta_crm_bch_t_cliente_responsable (con «sin avisos» no reparte la cola).
 -- Ninguna función que exista gana parámetros. Nada del camino del pedido ni de conta_acceso*. Regla 9: todo por account_id.
 --
 -- cambia: public.conta_crm_persona · prueba: supabase/staging/sql/20261224_car1_carteras_prueba.sql
 -- cambia: public.conta_crm_cliente_responsable_proponer · prueba: supabase/staging/sql/20261224_car1_carteras_prueba.sql
 -- cambia: public._conta_crm_persona_fundir · prueba: supabase/staging/sql/20261224_car1_carteras_prueba.sql
 -- cambia: public.conta_crm_persona_separar · prueba: supabase/staging/sql/20261224_car1_carteras_prueba.sql
+-- cambia: public._conta_crm_bch_t_cliente_responsable · prueba: supabase/staging/sql/20261224_car1_carteras_prueba.sql
 --
 -- Vuelta atrás: supabase/vuelta-atras/20261224T0301_f69uny_car1_carteras_enlace.down.sql
 
@@ -33,6 +35,7 @@ language sql stable security definer set search_path = public as $$
     'party', p_party, 'area', p_area,
     'vig', (select r.id from public.conta_crm_cliente_responsable r where r.account_id = p_cuenta and r.party_id = p_party and r.area = p_area and r.estado = 'vigente'),
     'vig_cartera', (select r.cartera_id from public.conta_crm_cliente_responsable r where r.account_id = p_cuenta and r.party_id = p_party and r.area = p_area and r.estado = 'vigente'),
+    'vig_adoptada', (select r.cartera_adoptada from public.conta_crm_cliente_responsable r where r.account_id = p_cuenta and r.party_id = p_party and r.area = p_area and r.estado = 'vigente'),
     'prop', (select r.id from public.conta_crm_cliente_responsable r where r.account_id = p_cuenta and r.party_id = p_party and r.area = p_area and r.estado = 'propuesta'))
 $$;
 
@@ -110,12 +113,17 @@ begin
             where r.account_id = p_cuenta and r.party_id = v_party and r.area = v_area and r.origen = 'sumied' and r.cartera_id is null
               and (r.estado = 'vigente' or (r.estado = 'propuesta' and r.aceptada_at is not null))
               and not (coalesce(r.persona_id = c.titular_id, false) or coalesce(r.user_id = v_user, false))) then
+        -- Lo que esta cartera dejó a la espera para el titular de antes ya no vale: si no, al tener usuario pisaría lo puesto a mano.
+        update public.conta_crm_cliente_responsable set estado = 'descartada', descartada_por = 'sustituida', hasta_at = now(), cambiado_por = auth.uid()
+         where account_id = p_cuenta and party_id = v_party and area = v_area and estado = 'propuesta' and cartera_id = p_cartera
+           and persona_id is distinct from c.titular_id;
         v_exc := v_exc || v_party;
         continue;
       end if;
       if v_user is not null then
         v_j := public._conta_crm_responsable_poner(p_cuenta, v_party, v_area, v_user, 'sumied', null);
-        update public.conta_crm_cliente_responsable set cartera_id = p_cartera
+        update public.conta_crm_cliente_responsable
+           set cartera_adoptada = case when (v_j ->> 'igual')::boolean and cartera_id is null then true else cartera_adoptada end, cartera_id = p_cartera
          where account_id = p_cuenta and party_id = v_party and area = v_area and estado = 'vigente';
         if (v_j ->> 'igual')::boolean then
           update public.conta_crm_cliente_responsable set estado = 'descartada', descartada_por = 'sustituida', hasta_at = now(), cambiado_por = auth.uid()
@@ -139,7 +147,8 @@ begin
     end loop;
   end loop;
   return jsonb_build_object(
-    'excepciones', (select count(distinct x) from unnest(v_exc) x),
+    'excepciones', (select count(distinct x) from unnest(v_exc) x where not (x = any (v_puestos || v_espera))),
+    'en_parte', (select count(distinct x) from unnest(v_exc) x where x = any (v_puestos || v_espera)),
     'puestos', (select count(distinct x) from unnest(v_puestos) x),
     'a_la_espera', (select count(distinct x) from unnest(v_espera) x));
 end $$;
@@ -164,22 +173,23 @@ begin
   update public.conta_crm_cliente_responsable set estado = 'descartada', descartada_por = 'sustituida', hasta_at = now(), cambiado_por = auth.uid()
    where account_id = p_cuenta and party_id = any (p_parties) and area = 'general' and estado = 'propuesta' and cartera_id = p_cartera;
   for r in
-    select x.id, x.party_id, x.desde_at, m.desde_at as en_cartera
+    select x.id, x.party_id, x.cartera_adoptada
       from public.conta_crm_cliente_responsable x
-      join public.conta_crm_cartera_cliente m on m.account_id = x.account_id and m.party_id = x.party_id and m.cartera_id = p_cartera
      where x.account_id = p_cuenta and x.party_id = any (p_parties) and x.area = 'general' and x.estado = 'vigente' and x.cartera_id = p_cartera
   loop
-    if r.desde_at < r.en_cartera then
-      -- Ya estaba antes de la cartera (la adoptó): vuelve a ser como era.
-      update public.conta_crm_cliente_responsable set cartera_id = null where id = r.id;
+    if r.cartera_adoptada then
+      -- Ya estaba cuando la cartera la hizo suya: vuelve a ser como era.
+      update public.conta_crm_cliente_responsable set cartera_id = null, cartera_adoptada = null where id = r.id;
     else
       select y.id into v_prev from public.conta_crm_cliente_responsable y
        where y.account_id = p_cuenta and y.party_id = r.party_id and y.area = 'general' and y.estado = 'anterior'
-         and y.cartera_id is distinct from p_cartera
+         and (y.cartera_id is distinct from p_cartera or y.cartera_adoptada) and public._conta_crm_usuario_activo(p_cuenta, y.user_id)
        order by y.hasta_at desc nulls last limit 1;
       update public.conta_crm_cliente_responsable set estado = 'anterior', hasta_at = now(), cambiado_por = auth.uid() where id = r.id;
       if v_prev is not null then
-        update public.conta_crm_cliente_responsable set estado = 'vigente', hasta_at = null, cambiado_por = auth.uid() where id = v_prev;
+        update public.conta_crm_cliente_responsable
+           set estado = 'vigente', hasta_at = null, cambiado_por = auth.uid(), cartera_id = case when cartera_adoptada then null else cartera_id end, cartera_adoptada = null
+         where id = v_prev;
       end if;
     end if;
   end loop;
@@ -283,6 +293,9 @@ begin
     if v_exc > 0 then
       v_frase := v_frase || ' ' || public._conta_crm_cartera_n(v_exc, 'tiene otra persona puesta a mano y no cambia', 'tienen otra persona puesta a mano y no cambian') || '.';
     end if;
+    if (v_j ->> 'en_parte')::integer > 0 then
+      v_frase := v_frase || ' ' || public._conta_crm_cartera_n((v_j ->> 'en_parte')::integer, 'tiene', 'tienen') || ' además un área puesta a mano que no cambia.';
+    end if;
     if (v_j ->> 'a_la_espera')::integer > 0 then
       v_frase := v_frase || ' Quedan a la espera: ' || coalesce(p.nombre, 'esa persona') || ' no tiene usuario en Sumied.';
     end if;
@@ -369,6 +382,7 @@ create or replace function public._conta_crm_cartera_deshacer_hacer(p_cuenta uui
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   k public.conta_crm_cartera_cambio; v_ult uuid; f record; a jsonb; d jsonb; h jsonb; v_no uuid[] := '{}'; v_car jsonb; m record;
+  v_esperan uuid[] := '{}'; v_antes_titular public.conta_crm_persona;
 begin
   perform pg_advisory_xact_lock(hashtextextended('conta_crm_cartera:' || p_cuenta::text, 0));
   select * into k from public.conta_crm_cartera_cambio where id = p_cambio and account_id = p_cuenta for update;
@@ -376,6 +390,14 @@ begin
   if k.deshecho_at is not null then raise exception 'Ese cambio ya está deshecho.' using errcode = '22023'; end if;
   select x.id into v_ult from public.conta_crm_cartera_cambio x where x.account_id = p_cuenta and x.deshecho_at is null order by x.orden desc limit 1;
   if v_ult <> k.id then raise exception 'Solo se deshace el último cambio.' using errcode = '22023'; end if;
+
+  -- No se devuelve una cartera a quien ya no está.
+  if k.que = 'titular' and k.antes -> 'cartera' ->> 'titular_id' is not null then
+    select * into v_antes_titular from public.conta_crm_persona where id = (k.antes -> 'cartera' ->> 'titular_id')::uuid and account_id = p_cuenta;
+    if v_antes_titular.baja_at is not null then
+      raise exception 'No se puede deshacer: % está de baja. Elige titular.', coalesce(v_antes_titular.nombre, 'la persona de antes') using errcode = '22023';
+    end if;
+  end if;
 
   -- 1 · Los responsables.
   for f in select * from jsonb_each(coalesce(k.antes -> 'filas', '{}'::jsonb)) loop
@@ -385,7 +407,16 @@ begin
     if h = a then continue; end if;
     -- Como lo dejó el cambio, o con su «a la espera» ya convertida en vigente porque la persona tiene usuario.
     if not ((h ->> 'vig' is not distinct from d ->> 'vig' and h ->> 'prop' is not distinct from d ->> 'prop')
-            or (d ->> 'prop' is not null and h ->> 'vig' = d ->> 'prop' and h ->> 'prop' is null)) then
+            or (d ->> 'prop' is not null and h ->> 'vig' = d ->> 'prop' and h ->> 'prop' is null)
+            -- o la persona ya lo llevaba al tener usuario, y lo que esperaba quedó «sustituido»
+            or (h ->> 'vig' is not distinct from d ->> 'vig' and h ->> 'prop' is null
+                and exists (select 1 from public.conta_crm_cliente_responsable z where z.id = (d ->> 'prop')::uuid and z.descartada_por = 'sustituida'))) then
+      v_no := v_no || (a ->> 'party')::uuid;
+      continue;
+    end if;
+    -- Tampoco se vuelve a poner a quien ya no tiene usuario activo.
+    if a ->> 'vig' is not null and h ->> 'vig' is distinct from a ->> 'vig' and not exists (select 1 from public.conta_crm_cliente_responsable z
+          where z.id = (a ->> 'vig')::uuid and public._conta_crm_usuario_activo(p_cuenta, z.user_id)) then
       v_no := v_no || (a ->> 'party')::uuid;
       continue;
     end if;
@@ -400,15 +431,17 @@ begin
       end if;
       if a ->> 'vig' is not null then
         update public.conta_crm_cliente_responsable
-           set estado = 'vigente', hasta_at = null, descartada_por = null, cartera_id = (a ->> 'vig_cartera')::uuid, cambiado_por = auth.uid()
+           set estado = 'vigente', hasta_at = null, descartada_por = null, cartera_id = (a ->> 'vig_cartera')::uuid,
+               cartera_adoptada = (a ->> 'vig_adoptada')::boolean, cambiado_por = auth.uid()
          where id = (a ->> 'vig')::uuid and account_id = p_cuenta;
       end if;
     elsif a ->> 'vig' is not null then
-      update public.conta_crm_cliente_responsable set cartera_id = (a ->> 'vig_cartera')::uuid where id = (a ->> 'vig')::uuid and account_id = p_cuenta;
+      update public.conta_crm_cliente_responsable set cartera_id = (a ->> 'vig_cartera')::uuid, cartera_adoptada = (a ->> 'vig_adoptada')::boolean where id = (a ->> 'vig')::uuid and account_id = p_cuenta;
     end if;
     if a ->> 'prop' is not null and h ->> 'prop' is distinct from a ->> 'prop' then
       update public.conta_crm_cliente_responsable set estado = 'propuesta', descartada_por = null, hasta_at = null, cambiado_por = auth.uid()
        where id = (a ->> 'prop')::uuid and account_id = p_cuenta;
+      v_esperan := v_esperan || (a ->> 'prop')::uuid;
     end if;
   end loop;
 
@@ -429,6 +462,10 @@ begin
   if v_car is not null then
     if coalesce((v_car ->> 'nueva')::boolean, false) then
       update public.conta_crm_cartera set borrado_at = now(), cambiado_at = now(), cambiado_por = auth.uid() where id = (v_car ->> 'id')::uuid and account_id = p_cuenta;
+    elsif k.que = 'titular' then
+      -- Solo lo que ese cambio tocó.
+      update public.conta_crm_cartera set titular_id = (v_car ->> 'titular_id')::uuid, cambiado_at = now(), cambiado_por = auth.uid()
+       where id = (v_car ->> 'id')::uuid and account_id = p_cuenta;
     else
       if exists (select 1 from public.conta_crm_cartera x where x.account_id = p_cuenta and x.area = v_car ->> 'area' and x.borrado_at is null
                    and lower(x.nombre) = lower(v_car ->> 'nombre') and x.id <> (v_car ->> 'id')::uuid) then
@@ -436,10 +473,15 @@ begin
       end if;
       update public.conta_crm_cartera
          set nombre = v_car ->> 'nombre', orden = (v_car ->> 'orden')::integer, lleva_general = (v_car ->> 'lleva_general')::boolean,
-             titular_id = (v_car ->> 'titular_id')::uuid, borrado_at = (v_car ->> 'borrado_at')::timestamptz, cambiado_at = now(), cambiado_por = auth.uid()
+             borrado_at = (v_car ->> 'borrado_at')::timestamptz, cambiado_at = now(), cambiado_por = auth.uid()
        where id = (v_car ->> 'id')::uuid and account_id = p_cuenta;
     end if;
   end if;
+
+  -- Si lo que vuelve a la espera es de quien ya tiene usuario, pasa a su nombre.
+  perform public._conta_crm_persona_al_tener_usuario(z.persona_id)
+    from (select distinct r.persona_id from public.conta_crm_cliente_responsable r
+           where r.id = any (v_esperan) and r.account_id = p_cuenta and r.persona_id is not null) z;
 
   update public.conta_crm_cartera_cambio set deshecho_at = now(), deshecho_por = auth.uid() where id = k.id;
   return jsonb_build_object('cambio', k.id, 'sin_tocar', (select count(distinct x) from unnest(v_no) x), 'frase',
@@ -518,6 +560,16 @@ begin
   a.area_general := coalesce(p_datos ->> 'area_general', a.area_general, 'contable');
   a.resto_a := coalesce(p_datos ->> 'resto_a', a.resto_a, 'menos_clientes');
   if p_datos ? 'sociedades_a' then a.sociedades_a := nullif(p_datos ->> 'sociedades_a', '')::uuid; end if;
+  if a.area_general is distinct from coalesce((select x.area_general from public.conta_crm_cartera_ajuste x where x.account_id = p_cuenta), 'contable')
+     and exists (select 1 from public.conta_crm_cartera c join public.conta_crm_cartera_cliente m on m.cartera_id = c.id
+                  where c.account_id = p_cuenta and c.borrado_at is null and c.lleva_general) then
+    raise exception 'Hay carteras con clientes que llevan el general. Apágalo en ellas antes de cambiar de área.' using errcode = '22023';
+  end if;
+  -- 10 · Solo se comprueba la de las sociedades si es lo que se está cambiando (la de antes puede estar ya quitada).
+  if a.sociedades_a is not null and not (p_datos ? 'sociedades_a')
+     and not exists (select 1 from public.conta_crm_cartera c where c.id = a.sociedades_a and c.borrado_at is null) then
+    a.sociedades_a := null;
+  end if;
   if a.sociedades_a is not null then
     select c.nombre into v_nombre from public.conta_crm_cartera c where c.id = a.sociedades_a and c.account_id = p_cuenta and c.borrado_at is null;
     if v_nombre is null then raise exception 'Esa cartera no es de este despacho.' using errcode = 'P0002'; end if;
@@ -584,7 +636,8 @@ begin
         (select count(*) from activos a where not exists (select 1 from public.conta_crm_cartera_cliente m
             where m.account_id = p_cuenta and m.party_id = a.party_id and m.area = ar.area))) order by ar.area)
       from (select distinct c.area from carteras c) ar), '[]'::jsonb),
-    'ajuste', coalesce((select jsonb_build_object('area_general', j.area_general, 'sociedades_a', j.sociedades_a, 'resto_a', j.resto_a)
+    'ajuste', coalesce((select jsonb_build_object('area_general', j.area_general,
+          'sociedades_a', (select c.id from carteras c where c.id = j.sociedades_a), 'resto_a', j.resto_a)
         from public.conta_crm_cartera_ajuste j where j.account_id = p_cuenta),
       jsonb_build_object('area_general', 'contable', 'sociedades_a', null, 'resto_a', 'menos_clientes')),
     'deshacer', (select jsonb_build_object('cambio', k.id, 'que', k.que, 'cartera_id', k.cartera_id, 'hecho_at', k.hecho_at)
@@ -662,30 +715,35 @@ end $$;
 -- ── 6 · La persona: al tener usuario, y al darla de baja ───────────────────────────────────────────────────────
 -- Lo que tenía «aceptado a la espera» pasa a su nombre, sin avisos. Con el usuario sin activar, no hace nada.
 create or replace function public._conta_crm_persona_al_tener_usuario(p_persona uuid)
-returns integer language plpgsql security definer set search_path = public as $$
-declare p public.conta_crm_persona; f record; v_sin text := current_setting('conta_crm.sin_avisos', true); v_n integer := 0; v_j jsonb;
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare p public.conta_crm_persona; f record; v_sin text := current_setting('conta_crm.sin_avisos', true); v_hechas jsonb := '[]'; v_j jsonb; v_antes uuid;
 begin
   select * into p from public.conta_crm_persona where id = p_persona;
-  if p.id is null or p.user_id is null or p.baja_at is not null or not public._conta_crm_usuario_activo(p.account_id, p.user_id) then return 0; end if;
+  if p.id is null or p.user_id is null or p.baja_at is not null or not public._conta_crm_usuario_activo(p.account_id, p.user_id) then return v_hechas; end if;
   perform set_config('conta_crm.sin_avisos', '1', true);
   for f in select r.id, r.party_id, r.area, r.cartera_id from public.conta_crm_cliente_responsable r
             where r.account_id = p.account_id and r.persona_id = p.id and r.estado = 'propuesta' and r.aceptada_at is not null and r.user_id is null
+              -- Lo de una cartera, solo si esa persona sigue siendo su titular.
+              and (r.cartera_id is null or exists (select 1 from public.conta_crm_cartera c where c.id = r.cartera_id and c.titular_id = p.id and c.borrado_at is null))
             order by r.party_id, r.area loop
     -- Una que falle (p. ej. quien une usuarios no puede cambiar a ese cliente) no para el resto ni el alta: se queda a la espera.
     begin
+      select r.id into v_antes from public.conta_crm_cliente_responsable r
+       where r.account_id = p.account_id and r.party_id = f.party_id and r.area = f.area and r.estado = 'vigente';
       update public.conta_crm_cliente_responsable set user_id = p.user_id where id = f.id;
       v_j := public._conta_crm_responsable_aceptar_fila(f.id);
       if (v_j ->> 'igual')::boolean and f.cartera_id is not null then
-        update public.conta_crm_cliente_responsable set cartera_id = f.cartera_id
+        update public.conta_crm_cliente_responsable
+           set cartera_adoptada = case when cartera_id is null then true else cartera_adoptada end, cartera_id = f.cartera_id
          where account_id = p.account_id and party_id = f.party_id and area = f.area and estado = 'vigente';
       end if;
-      v_n := v_n + 1;
+      if not (v_j ->> 'igual')::boolean then v_hechas := v_hechas || jsonb_build_array(jsonb_build_object('fila', f.id, 'antes', v_antes)); end if;
     exception when others then
       raise log 'CAR1 · no se ha podido pasar a su nombre la fila %: %', f.id, sqlerrm;
     end;
   end loop;
   perform set_config('conta_crm.sin_avisos', coalesce(v_sin, ''), true);
-  return v_n;
+  return v_hechas;
 end $$;
 
 create or replace function public._conta_crm_persona_t_usuario() returns trigger
@@ -739,7 +797,9 @@ begin
      where a.n = 1 and a.valor <> '*varios*'
        and not exists (select 1 from public.conta_crm_cliente_responsable r where r.account_id = p_cuenta and r.party_id = a.party_id and r.area = a.area and r.estado = 'vigente')
        and not exists (select 1 from public.conta_crm_cliente_responsable r where r.account_id = p_cuenta and r.party_id = a.party_id and r.area = a.area
-                         and r.estado = 'descartada' and r.origen = 'bitrix' and r.bitrix_usuario = a.valor)
+                         and r.estado = 'descartada' and r.origen = 'bitrix' and r.bitrix_usuario = a.valor
+                         -- CAR1 · Lo que se quitó porque otra fila lo sustituyó (p. ej. una cartera) puede volver si queda libre.
+                         and r.descartada_por is distinct from 'sustituida')
        -- CAR1 · Si ya hay una propuesta de Sumied (una cartera a la espera), no se le pone otra encima (las de Bitrix24 ya se han borrado).
        and not exists (select 1 from public.conta_crm_cliente_responsable r where r.account_id = p_cuenta and r.party_id = a.party_id and r.area = a.area and r.estado = 'propuesta')
   ), ins as (
@@ -850,7 +910,10 @@ begin
          cambiado_at = now(), cambiado_por = auth.uid()
    where id = p_de;
   -- CAR1 · Si la que se queda tiene usuario, lo que estaba a la espera pasa a su nombre.
-  perform public._conta_crm_persona_al_tener_usuario(p_a);
+  -- Se apunta lo que pasa a vigente para que «Separar» lo devuelva.
+  update public.conta_crm_persona
+     set baja_traspaso = jsonb_set(baja_traspaso, '{ids,activadas}', public._conta_crm_persona_al_tener_usuario(p_a))
+   where id = p_de;
   return v_rec || jsonb_build_object('fundida_en', p_a);
 end $$;
 
@@ -940,6 +1003,17 @@ begin
      where account_id = p_cuenta and traspaso_id = (v_x ->> 't')::uuid and orden = (v_x ->> 'o')::int and a_persona = v_a.id;
     get diagnostics v_n = row_count; v_tr := v_tr + v_n;
   end loop;
+  -- CAR1 · Lo que la fusión activó vuelve a la espera (si nadie lo ha cambiado), y la de antes, a mandar.
+  for v_x in select * from jsonb_array_elements(coalesce(v_ids -> 'activadas', '[]'::jsonb)) loop
+    update public.conta_crm_cliente_responsable r set estado = 'propuesta', user_id = null, hasta_at = null, cambiado_por = auth.uid()
+     where r.account_id = p_cuenta and r.id = (v_x ->> 'fila')::uuid and r.estado = 'vigente' and r.persona_id = v_de.id
+       and not exists (select 1 from public.conta_crm_cliente_responsable o where o.account_id = p_cuenta and o.party_id = r.party_id and o.area = r.area and o.estado = 'propuesta');
+    get diagnostics v_n = row_count;
+    if v_n > 0 and v_x ->> 'antes' is not null then
+      update public.conta_crm_cliente_responsable set estado = 'vigente', hasta_at = null, cambiado_por = auth.uid()
+       where account_id = p_cuenta and id = (v_x ->> 'antes')::uuid and estado = 'anterior';
+    end if;
+  end loop;
   -- CAR1 · Sus carteras vuelven, si siguen en la otra.
   update public.conta_crm_cartera set titular_id = v_de.id, cambiado_at = now(), cambiado_por = auth.uid()
    where account_id = p_cuenta and titular_id = v_a.id
@@ -957,6 +1031,22 @@ begin
       || v_tar || case when v_tar = 1 then ' tarea apartada y ' else ' tareas apartadas y ' end
       || v_areas || case when v_areas = 1 then ' área.' else ' áreas.' end);
 end $$;
+
+-- 1 · Con «sin avisos», el cambio de responsable no reparte la cola: repartir crea avisos (y al móvil) y no se deshace con la
+-- cartera. Las tareas siguen en la cola; las reparte «Repartir la cola» o el siguiente cambio con avisos.
+select public._respaldar_funcion('public._conta_crm_bch_t_cliente_responsable()', '20261224T0301_f69uny_car1_carteras_enlace');
+create or replace function public._conta_crm_bch_t_cliente_responsable() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if coalesce(current_setting('conta_crm.sin_avisos', true), '') = '1' then return null; end if;
+  begin
+    perform public._conta_crm_bch_repartir_cola(new.account_id, new.party_id);
+  exception when others then
+    raise log 'BCH · no se ha podido repartir la cola del cliente %: %', new.party_id, sqlerrm;
+  end;
+  return null;
+end $$;
+revoke all on function public._conta_crm_bch_t_cliente_responsable() from public, anon, authenticated;
 
 -- ── 8 · Permisos: las internas, solo service_role; las públicas, con sesión ─────────────────────────────────────
 do $$

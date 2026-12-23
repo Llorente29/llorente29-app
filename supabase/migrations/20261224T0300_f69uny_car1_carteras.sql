@@ -1,7 +1,7 @@
 -- supabase/migrations/20261224T0300_f69uny_car1_carteras.sql
 --
 -- CAR1 · Carteras en Equipo, la base (Julio, 23/12). Una cartera es un grupo de clientes con nombre fijo y un titular que
--- puede cambiar. SOLO AÑADE: cuatro tablas, la columna conta_crm_cliente_responsable.cartera_id (nula) y sus permisos.
+-- puede cambiar. SOLO AÑADE: cuatro tablas, las columnas cartera_id y cartera_adoptada (nulas) de conta_crm_cliente_responsable y sus permisos.
 -- Las funciones y lo que cambia en caliente van en la 0301. Nada del camino del pedido, ni cobros, ni recibos.
 --
 -- Vuelta atrás: supabase/vuelta-atras/20261224T0300_f69uny_car1_carteras.down.sql
@@ -71,6 +71,9 @@ create index if not exists conta_crm_cartera_cambio_ultimo_idx on public.conta_c
 comment on table public.conta_crm_cartera_cambio is 'CAR1 · Historial de las carteras, con lo de antes y lo de después de cada cambio para deshacerlo.';
 
 alter table public.conta_crm_cliente_responsable add column if not exists cartera_id uuid references public.conta_crm_cartera(id);
+alter table public.conta_crm_cliente_responsable add column if not exists cartera_adoptada boolean;
+comment on column public.conta_crm_cliente_responsable.cartera_adoptada is
+  'CAR1 · Cierto si la fila ya estaba y la cartera la hizo suya: al dejar de llevarla, se queda como estaba.';
 create index if not exists conta_crm_cliente_responsable_de_cartera_idx on public.conta_crm_cliente_responsable (cartera_id) where cartera_id is not null;
 comment on column public.conta_crm_cliente_responsable.cartera_id is
   'CAR1 · La cartera que puso esta fila. Nula = puesta a mano (o anterior a las carteras): la cartera la respeta como excepción.';

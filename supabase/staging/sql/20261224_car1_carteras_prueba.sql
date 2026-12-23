@@ -58,6 +58,12 @@ create function pg_temp.foto() returns text language sql as $$
     from public.conta_crm_cliente_responsable r join car c on c.ref = r.party_id where r.estado in ('vigente', 'propuesta') $$;
 grant execute on function pg_temp.vig(text, text), pg_temp.foto() to authenticated;
 
+-- Una tarea en la cola del cliente 1: en silencio no se reparte ni avisa.
+insert into public.conta_crm_tarea (account_id, titulo, party_id, cola)
+  select 'c01a0000-0000-4000-8000-00000000000a', 'Tarea inventada de cola', ref, 'bandeja' from car where k = 'p1';
+set constraints all immediate;
+set constraints all deferred;
+
 -- ── 1 y 2 · Crear carteras, poner clientes, titular con y sin usuario ──────────────────────────────────────────
 select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
 set local role authenticated;
@@ -113,6 +119,15 @@ begin
     raise exception 'PRUEBA CAR1 · 2f: la sugerida %', j;
   end if;
   if jsonb_array_length(public.conta_crm_cartera_clientes(a, (select ref from car where k = 'c1'), null)) <> 3 then raise exception 'PRUEBA CAR1 · 2g: la lista'; end if;
+end $$;
+
+reset role;
+do $$
+begin
+  if exists (select 1 from public.conta_crm_tarea where titulo = 'Tarea inventada de cola' and responsable_id is not null)
+     or exists (select 1 from public.conta_crm_aviso where texto like '%Tarea inventada de cola%') then
+    raise exception 'PRUEBA CAR1 · 1f: en silencio, la cola no se reparte ni avisa';
+  end if;
 end $$;
 
 -- ── 4 · Recalcular con filas a la espera ───────────────────────────────────────────────────────────────────────
@@ -222,7 +237,7 @@ begin
     raise exception 'PRUEBA CAR1 · 5a: una excepción';
   end if;
   j := public.conta_crm_cartera_titular(a, c1, (select ref from car where k = 'luis'), false, false);
-  if (j ->> 'excepciones')::int <> 1 or j ->> 'frase' not like '2 clientes de Roble pasan de Ana Prueba a Luis Ejemplo. 1 tiene otra persona%' then
+  if (j ->> 'en_parte')::int <> 1 or j ->> 'frase' not like '3 clientes de Roble pasan de Ana Prueba a Luis Ejemplo. 1 tiene además un área puesta a mano que no cambia.%' then
     raise exception 'PRUEBA CAR1 · 5b: %', j;
   end if;
   j := public.conta_crm_cartera_titular(a, c1, (select ref from car where k = 'bea'), false, false);
@@ -275,6 +290,44 @@ begin
   j := public.conta_crm_cartera_guardar(a, c1, '{"lleva_general":true}');
   if pg_temp.vig('p2', 'general') is distinct from 'c01a0000-0000-4000-8000-0000000000a7' then raise exception 'PRUEBA CAR1 · 12c: vuelve a llevar el general %', j; end if;
 end $$;
+
+-- ── 13 · Lo que encontró la revisión ───────────────────────────────────────────────────────────────────────────
+reset role;
+savepoint s13;
+select set_config('request.jwt.claims', json_build_object('sub', 'c01a0000-0000-4000-8000-0000000000a1', 'role', 'authenticated')::text, true);
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; j jsonb; c3 uuid; p uuid; eva uuid;
+  luis uuid := (select ref from car where k = 'luis'); ana uuid := (select ref from car where k = 'ana'); bea uuid := (select ref from car where k = 'bea');
+  u7 constant uuid := 'c01a0000-0000-4000-8000-0000000000a7'; u8 constant uuid := 'c01a0000-0000-4000-8000-0000000000a8';
+begin
+  insert into public.party (account_id, name, tax_id, source) values (a, 'Cliente Prueba Revision', public.party_nif('00000097T'), 'manual') returning id into p;
+  insert into public.conta_crm_persona (account_id, nombre) values (a, 'Eva Inventada') returning id into eva;
+  c3 := (public.conta_crm_cartera_guardar(a, null, '{"nombre":"Cedro","area":"contable"}') ->> 'id')::uuid;
+  perform public.conta_crm_cartera_mover(a, array[p], 'contable', c3, false);
+  -- 13a · Puesta a mano después de entrar, adoptada, y apagar el general: se queda quien estaba.
+  perform public.conta_crm_cliente_responsable_poner(a, p, 'general', u7);
+  perform public.conta_crm_cartera_titular(a, c3, ana, false, false);
+  perform public.conta_crm_cartera_guardar(a, c3, '{"lleva_general":false}');
+  if not exists (select 1 from public.conta_crm_cliente_responsable where party_id = p and area = 'general' and estado = 'vigente' and user_id = u7 and cartera_id is null) then
+    raise exception 'PRUEBA CAR1 · 13a: la adoptada se queda al apagar el general';
+  end if;
+  -- 13b · Con una excepción, la espera del titular anterior no sobrevive.
+  perform public.conta_crm_cliente_responsable_poner(a, p, 'contable', u8);
+  perform public.conta_crm_cartera_titular(a, c3, luis, true, false);
+  perform public.conta_crm_cartera_titular(a, c3, eva, false, false);
+  if exists (select 1 from public.conta_crm_cliente_responsable where party_id = p and estado = 'propuesta' and persona_id = luis) then
+    raise exception 'PRUEBA CAR1 · 13b: queda la espera del titular de antes';
+  end if;
+  -- 13c · No se deshace hacia una persona de baja.
+  j := public.conta_crm_cartera_titular(a, c3, bea, false, false);
+  update public.conta_crm_persona set baja_at = now() where id = eva;
+  begin perform public.conta_crm_cartera_deshacer(a, (j ->> 'cambio')::uuid); raise exception 'PRUEBA CAR1 · 13c: deshacer hacia alguien de baja';
+  exception when invalid_parameter_value then null; end;
+  -- 13d · No se cambia el área del general con carteras que lo llevan.
+  begin perform public.conta_crm_cartera_ajuste_guardar(a, '{"area_general":"fiscal"}'); raise exception 'PRUEBA CAR1 · 13d: cambiar el área general';
+  exception when invalid_parameter_value then null; end;
+end $$;
+rollback to savepoint s13;
 
 -- ── 10 y 11 · Seguridad ────────────────────────────────────────────────────────────────────────────────────────
 reset role;
