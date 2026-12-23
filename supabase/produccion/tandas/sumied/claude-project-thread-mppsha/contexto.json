@@ -1,0 +1,27 @@
+{
+ "_que": "EMB3 · Embudos propios · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T08:00Z",
+ "tanda": {
+  "supabase/migrations/20261223T2100_mppsha_emb3_embudos_propios.sql": "3fa4f6d7e29ecac08d5611bcca3f039e"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_paso",
+   "public.conta_crm_registro"
+  ],
+  "funciones": [
+   "public._conta_crm_regla_antes()",
+   "public._conta_crm_hacer(public.conta_crm_ejecucion,public.conta_crm_regla,jsonb)",
+   "public._conta_crm_ejecutar(uuid)",
+   "public.conta_crm_probar_regla(uuid,jsonb)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

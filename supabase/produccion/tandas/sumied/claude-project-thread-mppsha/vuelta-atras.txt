@@ -1,0 +1,3 @@
+# EMB3 · la vuelta atrás: el motor como estaba y sin datos obligatorios. Los embudos ya creados se quedan, con sus fichas.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-mppsha.sql
+supabase/vuelta-atras/20261223T2100_mppsha_emb3_embudos_propios.down.sql

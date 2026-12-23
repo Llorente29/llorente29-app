@@ -1,0 +1,3 @@
+# EMB3 · embudos propios, automatizaciones y datos obligatorios por paso; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261223T2100_mppsha_emb3_embudos_propios.sql
+supabase/staging/sql/20261223_emb3_embudos_propios_prueba.sql
