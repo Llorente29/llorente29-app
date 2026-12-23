@@ -1,14 +1,13 @@
 {
- "_que": "AUD1 · la 0540: protección por filas en cinco registros internos. Medido en la copia local; el contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "AUD1 · la 0540: protección por filas en cuatro registros internos. Medido en la copia local; el contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T05:35Z",
  "tanda": {
-  "supabase/migrations/20261223T0540_00e0or_registros_internos_rls.sql": "4adcea1ac36d0ab786791a070e639264"
+  "supabase/migrations/20261223T0540_00e0or_registros_internos_rls.sql": "a75dbed37c6e1afa89322476dfe594de"
  },
  "contexto": {
   "tablas": [
    "public._backup_20260906_modifier_recipe_impact",
    "public._backup_gsc_20260916_fv001",
-   "public.modifier_zero_cost_baseline",
    "public.r03_entrega_relleno",
    "public.sello_listo_recuperado_log"
   ],
@@ -16,7 +15,6 @@
   "filas": {
    "public._backup_20260906_modifier_recipe_impact": 0,
    "public._backup_gsc_20260916_fv001": 0,
-   "public.modifier_zero_cost_baseline": 0,
    "public.r03_entrega_relleno": 0,
    "public.sello_listo_recuperado_log": 0
   },
