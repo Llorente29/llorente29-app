@@ -419,14 +419,14 @@ begin
 end $$;
 select set_config('request.jwt.claims', json_build_object('sub', 'ae16b000-0000-4000-8000-000000000001', 'role', 'authenticated')::text, true);
 do $$ declare v text := public.conta_asiento_por_que_no_borrar('ae16b000-0000-4000-8000-0000000000e2'); begin
-  if v is null or v not like 'Parte de las facturas de este día ya está en ERP10%' then raise exception 'PRUEBA R16b · 5: deja borrar un día a medias: %', v; end if;
+  if v is null or v not like 'Este día de ventas se ha empezado a pasar a ERP10%' then raise exception 'PRUEBA R16b · 5: deja borrar un día a medias: %', v; end if;
   raise notice '5 OK: un día a medias no se borra: «%»', v;
 end $$;
 do $$ begin
   perform public.journal_entry_anular('ae16b000-0000-4000-8000-0000000000e2', 'Prueba');
   raise exception 'PRUEBA R16b · 5: deja anular un día con facturas en ERP10.';
 exception when check_violation then
-  if sqlerrm not like 'Este día de ventas ya tiene facturas en ERP10%' then raise; end if;
+  if sqlerrm not like 'Este día de ventas se ha empezado a pasar a ERP10%' then raise; end if;
   raise notice '5 OK: tampoco se anula: «%»', sqlerrm;
 end $$;
 do $$ begin
@@ -448,7 +448,23 @@ declare t constant uuid := 'ae16b000-0000-4000-8000-000000000012'; j jsonb;
 begin
   j := (select x -> 'claves' from jsonb_array_elements(public.conta_erp10_cuadre_sociedad_asientos(t, date '2026-11-01', date '2026-11-30')) x where x ->> 'id' = 'ae16b000-0000-4000-8000-0000000000e2');
   if j <> '["2026|1|901", "2026|1|902"]'::jsonb then raise exception 'PRUEBA R16b · 6: las claves del día en el cuadre: %', j; end if;
-  if public.conta_erp10_dias_tpv_ventas(t, date '2026-11-01') -> 'aMedias' <> '[]'::jsonb then raise exception 'PRUEBA R16b · 6: sigue diciendo que está a medias.'; end if;
+  -- Dentro, pero sin apuntar (su cobro no ha entrado): ni en el Excel ni apuntado.
+  if public.conta_erp10_dias_tpv_ventas(t, date '2026-11-01') -> 'aMedias' <> '["ae16b000-0000-4000-8000-0000000000e2"]'::jsonb then raise exception 'PRUEBA R16b · 6: con el cobro sin entrar, el día iría en el Excel.'; end if;
+  begin
+    perform public.conta_erp10_lote_apuntar(t, date '2026-11-01', '[{"nombre":"x","huella":"x","filas":1}]', '[{"entry_id":"ae16b000-0000-4000-8000-0000000000e2","clase":"emitida","huella":"x"}]');
+    raise exception 'PRUEBA R16b · 6: apunta un día cuyo cobro no ha entrado.';
+  exception when unique_violation then
+    if sqlerrm not like 'El día de ventas % se está pasando a ERP10 por la conexión%' then raise; end if;
+  end;
+  -- Con el cobro dentro, se apunta.
+  insert into public.conta_erp10_envio (account_id, company_id, entry_id, clase, estado, dia, erp10_ejercicio, erp10_serie, erp10_documento)
+  select k.account_id, k.company_id, k.cobro_entry_id, 'asiento', 'en_erp10', true, '2026', '1', 903 from public.conta_dia_cobro k where k.factura_entry_id = 'ae16b000-0000-4000-8000-0000000000e2';
+  if not found then raise exception 'PRUEBA R16b · 6: el día no tiene su cobro.'; end if;
+  begin
+    perform public.conta_erp10_lote_apuntar(t, date '2026-11-01', '[{"nombre":"x","huella":"x","filas":1}]', '[{"entry_id":"ae16b000-0000-4000-8000-0000000000e2","clase":"emitida","huella":"x"}]');
+    raise exception 'apuntado' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
   raise notice '6 OK: el cuadre da las dos facturas del día, sin repetir la primera.';
 end $$;
 create temp table _r16b_cambios on commit drop as

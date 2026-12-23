@@ -215,6 +215,8 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
             if (!diaProbado) {
               const t = await puerto.tomar(x.entryId, 'emitida')
               if (t.tomado) { await puerto.poner(t.envio.id, { estado: 'no_pudo', motivo: PARADO_PRIMER_DIA, intentos: Math.max(3, t.envio.intentos) }); r.parados++ }
+              // Con la factura dentro y el cobro sin entrar: también espera a una persona (el botón lo termina).
+              else if (t.envio.estado === 'en_erp10' && !t.envio.lote_id) await puerto.poner(t.envio.id, { intentos: Math.max(3, t.envio.intentos), como: 'excel' })
               continue
             }
           }

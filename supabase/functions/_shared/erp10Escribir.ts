@@ -380,6 +380,11 @@ const base64 = (b: Uint8Array) => {
   return btoa(s)
 }
 const mensaje = (x: unknown) => (x instanceof Error ? x.message : String(x))
+/** R16b · ERP10 ha contestado que no (un dato malo): no ha guardado nada. Un corte, un 5xx o un «vuelve luego» no lo aseguran. */
+const rechazada = (x: unknown) => {
+  const n = Number((x as { status?: unknown } | null)?.status)
+  return n >= 400 && n < 500 && ![401, 403, 408, 409, 425, 429].includes(n)
+}
 
 /** Saca una recibida a ERP10, sin que pueda salir dos veces. */
 export function sacarRecibida(x: RecibidaParaApi, cuentasNuevas: readonly CuentaNueva[], pdf: { ruta: string; nombre: string } | null, p: PuertoEscribir): Promise<Resultado> {
@@ -724,7 +729,12 @@ async function sacarPartes(partes: readonly ParteParaApi[], fds: readonly Record
     let hecha = antes?.documento ? antes as ParteHecha : null
     if (!hecha) {
     const pedida: ParteEnviada = { clase: x.clase, tpv: x.tpv, numero: x.numero, total: x.total, pedida_en: new Date().toISOString() }
-    const r = await facturaEnErp10(fds[i], { clase: 'emitida', numero: x.numero, fechaAsiento: x.fechaAsiento }, leeUnaVez, { propia: !!antes, exacta: true, entryId: x.entryId, antes: () => poner(pedida) })
+    const r = await facturaEnErp10(fds[i], { clase: 'emitida', numero: x.numero, fechaAsiento: x.fechaAsiento }, leeUnaVez, { propia: !!antes, exacta: true, entryId: x.entryId, antes: () => poner(pedida) }).catch(async (err: unknown) => {
+      // Rechazada a la primera: no está en ERP10, y el día no se queda sujeto por ella (si no hay otra, se puede rehacer).
+      const n = lista.indexOf(pedida)
+      if (!antes && n >= 0 && rechazada(err)) { lista.splice(n, 1); await p.poner(v.id, { partes: lista.length ? [...lista] : null }) }
+      throw err
+    })
     if ('duda' in r) throw new Error(`La factura ${x.numero} de ese día ya está en ERP10 (serie ${r.duda.serie}, asiento ${r.duda.documento}) y no la ha metido Sumied: no se mete otra vez ni sigue el día. Míralo en ERP10.`)
     hecha = { ...pedida, ejercicio: r.ejercicio, serie: r.serie, documento: r.documento }
     await poner(hecha)
@@ -804,7 +814,10 @@ export async function sacarDia(x: DiaParaApi, cobro: { api: AsientoParaApi; apar
       const hechas = await sacarPartes(partes, fds, v, p, (t) => { mal = t })
       f = { ...hechas[0], enlazada: false }
     } else {
-      const rf = await facturaEnErp10(fds[0], { clase: 'emitida', numero: x.numero, fechaAsiento: x.fechaAsiento }, p, delEnvio(v, p))
+      const rf = await facturaEnErp10(fds[0], { clase: 'emitida', numero: x.numero, fechaAsiento: x.fechaAsiento }, p, delEnvio(v, p)).catch(async (err: unknown) => {
+        if (!v.alta_pedida_en && rechazada(err)) await p.poner(v.id, { alta_pedida_en: null })
+        throw err
+      })
       if ('duda' in rf) return [await enDuda(v.id, base, rf.duda, p, { dia: true })]
       f = rf
     }

@@ -2,7 +2,7 @@
  "_que": "R16b · Un día del TPV por la conexión con ERP10 · contexto medido en PRODUCCIÓN en solo lectura (filas estimadas de pg_class): la 2100 añade una columna y dos funciones y cambia once. El de verdad lo mide el workflow en el ensayo.",
  "medido": "2026-12-23T08:08Z",
  "tanda": {
-  "supabase/migrations/20261223T2100_8fw50o_dia_por_la_conexion.sql": "f65f66f41b277f9b69ff823ea921dd2a"
+  "supabase/migrations/20261223T2100_8fw50o_dia_por_la_conexion.sql": "48b6baaea402702eb241e1426dd85010"
  },
  "contexto": {
   "tablas": [

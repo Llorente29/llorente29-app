@@ -348,7 +348,7 @@ export async function leerEnviosErp10(accountId: string, companyId: string): Pro
  */
 async function leerPorMirar(accountId: string, companyId: string): Promise<Map<string, string>> {
   const { data, error } = await tabla('conta_erp10_envio').select('entry_id, por_mirar, creado_en').eq('account_id', accountId).eq('company_id', companyId)
-    .eq('estado', 'en_erp10').not('por_mirar', 'is', null).order('creado_en', { ascending: false }).limit(50)
+    .not('por_mirar', 'is', null).order('creado_en', { ascending: false }).limit(50)
   if (error) {
     if (error.code === '42703') return new Map()
     throw new Error(`No se ha podido leer lo que ERP10 no guardó bien: ${error.message}`)

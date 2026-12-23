@@ -100,7 +100,8 @@ begin
                    and not exists (select 1 from sueltas s where s.entry_id = d.entry_id and s.number = o.numero::text and coalesce(s.series, o.contador) = o.contador)
                  group by 1, 2) y group by y.entry_id) z), '{}'::jsonb),
     'aMedias', coalesce((select jsonb_agg(d.entry_id) from d join public.conta_erp10_envio v on v.entry_id = d.entry_id and v.company_id = p_company
-                          where v.estado <> 'en_erp10' and (v.partes is not null or v.alta_pedida_en is not null or (v.estado = 'enviando' and v.cambiado_en > now() - interval '10 minutes'))), '[]'::jsonb)
+                          where (v.estado = 'en_erp10' and v.lote_id is null)   -- dentro, y su cobro (o su apunte) sin terminar
+                             or v.estado <> 'en_erp10' and (v.partes is not null or v.alta_pedida_en is not null or (v.estado = 'enviando' and v.cambiado_en > now() - interval '10 minutes'))), '[]'::jsonb)
   ) into v_r;
   return v_r;
 end $$;
@@ -174,7 +175,7 @@ $n$),
 $v$,
      $n$  -- R16b · Un día del TPV que se quedó a medias: parte de sus facturas ya está en ERP10.
   if exists (select 1 from public.conta_erp10_envio x where x.entry_id = v_e.id and x.partes is not null) then
-    return 'Parte de las facturas de este día ya está en ERP10: bórralas primero allí y después aquí, para que los dos sigan iguales.';
+    return 'Este día de ventas se ha empezado a pasar a ERP10 y puede tener ya facturas allí: si lo borras aquí, al contabilizarlo otra vez se repetirían.';
   end if;
   if exists (select 1 from public.external_send s where s.entry_id = v_e.id and s.status in ('enviado', 'enlazado')) then
 $n$),
@@ -183,7 +184,7 @@ $n$),
 $v$,
      $n$  -- R16b · Un día del TPV con facturas suyas en ERP10: anulado y vuelto a contabilizar, sus tickets entrarían allí dos veces.
   if exists (select 1 from public.conta_erp10_envio x where x.entry_id = v_e.id and x.partes is not null) then
-    raise exception 'Este día de ventas ya tiene facturas en ERP10: anularlo aquí no las quita allí, y al contabilizarlo otra vez se repetirían.' using errcode = '23514';
+    raise exception 'Este día de ventas se ha empezado a pasar a ERP10 y puede tener ya facturas allí: anularlo aquí no las quita, y al contabilizarlo otra vez se repetirían.' using errcode = '23514';
   end if;
   -- V01 entrega 2 (Julio, 24/10): el asiento de una factura emitida, o el de
 $n$),
@@ -193,7 +194,11 @@ $v$,
      $n$    -- R16b · Un día del TPV que está saliendo por la conexión, o que se quedó a medias, no va también en el Excel.
     if exists (select 1 from public.conta_erp10_envio v join public.journal_entry e on e.id = v.entry_id
                 where v.entry_id = v_id and e.source_type in ('sales_day', 'sales_day_payment') and v.estado <> 'en_erp10'
-                  and (v.partes is not null or v.alta_pedida_en is not null or (v.estado = 'enviando' and v.cambiado_en > now() - interval '10 minutes'))) then
+                  and (v.partes is not null or v.alta_pedida_en is not null or (v.estado = 'enviando' and v.cambiado_en > now() - interval '10 minutes')))
+       -- Con su factura dentro y el cobro sin entrar: la conexión no lo apunta hasta que entran los dos.
+       or exists (select 1 from public.conta_dia_cobro k join public.conta_erp10_envio v on v.entry_id = k.factura_entry_id and v.estado = 'en_erp10'
+                   where k.factura_entry_id = v_id and k.company_id = v_c.id
+                     and not exists (select 1 from public.conta_erp10_envio w where w.entry_id = k.cobro_entry_id and w.estado = 'en_erp10')) then
       raise exception 'El día de ventas %/% se está pasando a ERP10 por la conexión y puede tener ya algo allí: en el Excel se repetiría. Termínalo con el botón. No se apunta nada.',
         (select series from public.journal_entry where id = v_id), (select number from public.journal_entry where id = v_id) using errcode = '23505';
     end if;

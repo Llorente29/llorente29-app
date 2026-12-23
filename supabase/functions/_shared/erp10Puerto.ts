@@ -136,7 +136,8 @@ export async function soltarTurno(srv: Db, companyId: string, turno: string): Pr
  */
 export async function rectificativaSinMirar(srv: Db, o: { accountId: string; companyId: string; clase: 'emitida' | 'recibida' }): Promise<string | null> {
   const { data, error } = await srv.from('conta_erp10_envio').select('por_mirar, creado_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
-    .eq('clase', o.clase).eq('estado', 'en_erp10').not('por_mirar', 'is', null).order('creado_en', { ascending: false }).limit(1)
+    // R16b · Sin mirar el estado: la devolución de un día que se cortó después también cuenta.
+    .eq('clase', o.clase).not('por_mirar', 'is', null).order('creado_en', { ascending: false }).limit(1)
   if (error) throw new Error(`no se ha podido mirar cómo quedaron ${o.clase === 'emitida' ? 'las rectificativas' : 'los abonos'} en ERP10: ${error.message}`)
   const ultima = ((data ?? []) as { por_mirar: string; creado_en: string }[])[0]
   if (!ultima) return null

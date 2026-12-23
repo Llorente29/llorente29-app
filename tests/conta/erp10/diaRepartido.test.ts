@@ -282,6 +282,21 @@ describe('R16b · revisión: ninguna factura de un día se pierde ni se repite',
     expect(m.altas()).toBe(n)
   })
 
+  it('si ERP10 rechaza la primera por un dato malo, no hay nada allí y el día no se queda sujeto; si falla sin decir por qué, sí', async () => {
+    const m = mundo()
+    const alta = m.p.erp10.altaFactura.bind(m.p.erp10)
+    let codigo = 400
+    m.p.erp10.altaFactura = async () => { throw Object.assign(new Error('no (inventado)'), { status: codigo }) }
+    await sacar(m, [DIA])
+    expect(m.filas.get(DIA)).toMatchObject({ estado: 'no_pudo', partes: null })
+    codigo = 500
+    await sacar(m, [DIA])
+    expect(m.filas.get(DIA)!.partes!.map((q) => [q.numero, !!q.documento])).toEqual([['5001-5010', false]])
+    m.p.erp10.altaFactura = alta
+    expect((await sacar(m, [DIA])).resultados.map((r) => r.estado)).toEqual(['en_erp10', 'en_erp10'])
+    expect(facturas(m)).toEqual(TODAS)
+  })
+
   it('un día empezado por partes que luego llega como una sola factura tampoco se manda', async () => {
     const m = mundo({ cif: 'B00000000', apuntes: [], fallaFactura: '5005' })
     await sacar(m, [DIA])
@@ -339,6 +354,14 @@ describe('R16b · la cola y los días del TPV', () => {
     expect(await pasada()).toMatchObject({ en_erp10: 0, parados: 1 })
     expect(m.altas()).toBe(0)
     expect(m.filas.get(DIA)).toMatchObject({ estado: 'no_pudo', motivo: PARADO_PRIMER_DIA, intentos: 3 })
+  })
+  it('el primero, sacado con el botón y con el cobro sin entrar: la cola no lo toca ni lo vuelve a coger', async () => {
+    const { m, pasada } = cola({ diaProbado: false, empresa: { cif: 'B00000000', apuntes: [], fallaAsiento: 'Cobr' } })
+    await sacar(m, [DIA])
+    const n = m.altas()
+    await pasada()
+    expect(m.altas()).toBe(n)
+    expect(m.filas.get(DIA)).toMatchObject({ estado: 'en_erp10', como: 'excel', intentos: 3 })
   })
   it('probado, sale solo, con su cobro, y se apuntan los dos', async () => {
     const { m, lotes, pasada } = cola({ diaProbado: true })
