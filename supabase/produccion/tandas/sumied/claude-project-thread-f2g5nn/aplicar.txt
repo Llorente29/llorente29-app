@@ -1,7 +1,4 @@
-# EMC3 y EMC4 · Doce códigos de ERP10, a la ficha a la que se factura. Rama claude/project-thread-f2g5nn.
+# EMC6 · Las emitidas del despacho a cada cliente, todo 2027. Rama claude/project-thread-f2g5nn.
 #
-#   0400  AÑADE la tabla conta_union_codigo_mano y CAMBIA el enlace de 12 códigos de conta_despacho_empresa. Ni N.I.F., ni empresas, ni facturas. Nada en el camino del pedido.
-#   0410  CAMBIA dos facturas traídas de ERP10 en los libros de su cliente (el número de una, los importes de la otra) y quita su duda.
-cuenta: scripts/conta/produccion/cuentas/claude-project-thread-f2g5nn.sql
-supabase/migrations/20261224T0400_f2g5nn_cliente_con_su_codigo.sql
-supabase/migrations/20261224T0410_f2g5nn_dos_en_los_libros.sql
+#   0437  CAMBIA la fecha final de 2 filas de conta_emisor_a_clientes. Nada en el camino del pedido.
+supabase/migrations/20261224T0437_f2g5nn_emitidas_a_clientes_2027.sql

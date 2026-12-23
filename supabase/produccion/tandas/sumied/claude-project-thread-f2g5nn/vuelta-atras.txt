@@ -1,3 +1,2 @@
-# EMC3 · la vuelta atrás: cada código, a la ficha de antes.
-supabase/vuelta-atras/20261224T0410_f2g5nn_dos_en_los_libros.down.sql
-supabase/vuelta-atras/20261224T0400_f2g5nn_cliente_con_su_codigo.down.sql
+# EMC6 · la vuelta atrás: el pase acaba el 31/12/2026.
+supabase/vuelta-atras/20261224T0437_f2g5nn_emitidas_a_clientes_2027.down.sql
