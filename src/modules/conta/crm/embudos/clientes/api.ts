@@ -10,6 +10,7 @@ import { crearPlantilla } from '@/modules/conta/crm/plantillas/api'
 import { borradorVacio } from '@/modules/conta/crm/plantillas/modelo'
 import type { ListaParaTarea } from './listaTarea'
 import type { Campo, Fuente, Prospecto } from './modelo'
+import type { EmpresaCobro, Forma, Metodo, Preparado, Presupuesto } from './presupuesto'
 
 export const OBJETO = 'prospecto'
 export const EMBUDO = 'ventas'
@@ -132,3 +133,15 @@ export const mandarWhatsApp = (registro: string, texto: string) => rpc<string>('
 /** El asunto solo cuenta si no sigue un hilo: en un hilo manda el suyo. */
 export const mandarCorreo = (registro: string, texto: string, asunto: string | null) =>
   rpc<string>('conta_crm_mandar_mensaje', { p_registro: registro, p_canal: 'correo', p_plantilla: asunto ? { asunto } : null, p_texto: texto })
+
+// ── EMB5 · El presupuesto ──
+export const leerFormas = (cuenta: string) => rpc<EmpresaCobro[]>('conta_crm_presupuesto_formas', { p_cuenta: cuenta })
+export const leerPresupuestos = (registro: string) => rpc<Presupuesto[]>('conta_crm_presupuestos', { p_registro: registro })
+/** Deja el borrador con su referencia y su enlace. No manda nada. */
+export const prepararPresupuesto = (registro: string, empresa: string, concepto: string, cent: number, forma: Forma) =>
+  rpc<Preparado>('conta_crm_presupuesto_preparar', { p_registro: registro, p_empresa: empresa, p_concepto: concepto, p_importe_cent: cent, p_forma: forma })
+/** Manda justo ese texto. `no_pasa`: ha salido, pero la ficha no ha podido cambiar de paso, y por qué. */
+export const mandarPresupuesto = (id: string, canales: readonly ('correo' | 'whatsapp')[], asunto: string, texto: string, paso: string | null) =>
+  rpc<{ referencia: string; no_pasa: string | null }>('conta_crm_presupuesto_mandar', { p_presupuesto: id, p_canales: [...canales], p_asunto: asunto, p_texto: texto, p_paso: paso })
+export const presupuestoPagado = (id: string, metodo: Metodo) => rpc<void>('conta_crm_presupuesto_pagado', { p_presupuesto: id, p_metodo: metodo })
+export const presupuestoSinEfecto = (id: string) => rpc<void>('conta_crm_presupuesto_sin_efecto', { p_presupuesto: id })
