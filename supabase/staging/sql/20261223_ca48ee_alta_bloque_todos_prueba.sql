@@ -22,7 +22,7 @@ create temp table _h as select md5(pg_get_functiondef('public.conta_alta_bloque_
 do $$
 declare d constant uuid := 'd5ac0000-0000-4000-8000-0000000000a0'; em uuid := gen_random_uuid(); k int;
 begin
-  perform set_config('session_replication_role', 'replica', true);
+  alter table public.customer_invoice disable trigger user;   -- la tanda no puede cambiar session_replication_role en staging
   insert into public.company (id, account_id, legal_name, tax_id, is_active) values (em, d, 'Emisora Inventada SL', 'B99999997', true);
   insert into public.conta_emisor_a_clientes (company_id, account_id, desde, hasta) values (em, d, '2026-10-01', '2026-12-31');
   insert into public.conta_despacho_empresa (account_id, codigo, origen, erp10) values (d, '0900004', 'erp10', '{"nif":"X0000094M"}');
@@ -30,7 +30,7 @@ begin
     insert into public.customer_invoice (id, account_id, company_id, status, series_code, fiscal_year, number, number_text, issue_date, customer, base, tax, withholding_amount, total)
     values (gen_random_uuid(), d, em, 'emitida', '1', 2026, 9000 + k, '2026/1/' || (9000 + k), case k when 1 then date '2026-12-01' else date '2026-09-01' end, '{"nombre":"Cliente Inventado","nif":"X0000094M"}', 100, 21, 0, 121);
   end loop;
-  perform set_config('session_replication_role', 'origin', true);
+  alter table public.customer_invoice enable trigger user;
   if public._conta_alta_bloque_facturas(d, '900004') <> 1 or public._conta_alta_bloque_facturas(d, '900003') <> 0 then
     raise exception 'las facturas no salen: % y %.', public._conta_alta_bloque_facturas(d, '900004'), public._conta_alta_bloque_facturas(d, '900003'); end if;
 end $$;
