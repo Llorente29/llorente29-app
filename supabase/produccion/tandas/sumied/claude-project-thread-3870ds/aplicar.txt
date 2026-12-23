@@ -1,0 +1,7 @@
+# FRANGO 2026 · Los dos extractos del banco (01/01 a 22/12), en Bancos y conciliados al 100 % (24/12).
+# Rama claude/project-thread-3870ds. Se ensaya y se aplica desde main, antes de fusionar.
+#   0610  DATOS de Frango: 2 cuentas del banco, 24 extractos (uno por mes y banco) y 1.752 movimientos, cada uno casado con el asiento que ya tiene. AUTORIZO con su nombre.
+#         No crea ni cambia ningún asiento: nada sale a ERP10. Con vuelta atrás.
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/frango-bancos-3870ds.sql
+supabase/migrations/20261224T0610_3870ds_frango_bancos_conciliados.sql

@@ -51,7 +51,7 @@ export interface Actividad {
 }
 
 export type Disparador =
-  | { tipo: 'entra_paso'; paso_id: string; solo_si_sigue?: boolean }
+  | { tipo: 'entra_paso'; paso_id: string; solo_si_sigue?: boolean; /** EMB8 · Se para en cuanto el cliente contesta, firma, paga o rellena un formulario. */ hasta_que_conteste?: boolean }
   | { tipo: 'cambia_campo'; campo: string }
   | { tipo: 'dias_sin_actividad'; dias: number }
   | { tipo: 'llega_fecha'; campo: string; dias_antes?: number }
@@ -67,7 +67,7 @@ export type Accion =
   | { tipo: 'cambiar_dato'; campo: string; valor: string }
   | { tipo: 'esperar'; dias: number }
   | { tipo: 'avisar'; texto: string; user_id?: string }
-  | { tipo: 'mandar_mensaje'; canal: 'whatsapp' | 'correo'; texto?: string; plantilla?: unknown }
+  | { tipo: 'mandar_mensaje'; canal: 'whatsapp' | 'correo'; texto?: string; plantilla?: unknown; asunto?: string; formulario_id?: string; /** El origen de la página del formulario: lo pone quien guarda. */ base?: string }
 
 export interface Regla {
   id: string

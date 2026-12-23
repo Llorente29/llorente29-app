@@ -13,6 +13,7 @@ import { crearTarea, leerDestinoRespuesta } from '@/modules/conta/crm/tareas/api
 import { entenderRapida, fechaDeFila, opcionesDeFecha, venceElDia } from '@/modules/conta/crm/tareas/modelo'
 import type { Hacer } from '../PanelEmbudo'
 import * as api from './api'
+import { conEnlace } from './formularios'
 import { dejaWhatsApp, type TarjetaCliente } from './modelo'
 import type { Escribir } from './piezas'
 
@@ -43,6 +44,23 @@ export default function EscribirFicha({ cuenta, t, yo, personas, que, poner, con
   const manana = opcionesDeFecha()[1].dia!
   const vence = venceElDia(null, dia ?? manana)
   const para = persona?.user_id ?? yo
+  // EMB8 · Un formulario va dentro del mensaje, con el enlace de esta ficha: lo que conteste se guarda en ella.
+  const alCliente = que === 'correo' || que === 'whatsapp'
+  const formulariosQ = useQuery({ queryKey: ['crm', cuenta, 'formularios'], queryFn: () => api.leerFormularios(cuenta), enabled: alCliente })
+  const abiertos = (formulariosQ.data ?? []).filter((f) => f.activo)
+  const [poniendo, setPoniendo] = useState(false)
+  const ponerFormulario = async (id: string) => {
+    const f = abiertos.find((x) => x.id === id), modoAhora = que
+    if (!f) return
+    setPoniendo(true)
+    await hacer(async () => {
+      const url = `${window.location.origin}${await api.formularioPara(id, t.id)}`
+      setTextos((s) => ({ ...s, [modoAhora]: conEnlace(s[modoAhora] ?? '', url) }))
+      setAsunto((a) => a || f.titulo)
+      return `Enlace de «${f.nombre}» puesto en el mensaje. Aún no se ha mandado.`
+    })
+    setPoniendo(false)
+  }
   const cerrado = waCerrado || correoCerrado || (que === 'whatsapp' && !conversaciones)
 
   const enviar = async () => {
@@ -80,7 +98,8 @@ export default function EscribirFicha({ cuenta, t, yo, personas, que, poner, con
           <div className="cln-escribir-caja">
             <textarea key={que} rows={que === 'correo' ? 5 : 2} value={texto} aria-label={modo.nombre} placeholder={modo.hueco} onChange={(e) => setTextos((s) => ({ ...s, [que]: e.target.value }))}
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || que === 'tarea')) { e.preventDefault(); void enviar() } }} />
-            <div><span className="tar-gris" aria-live="polite">{que === 'tarea' && titulo ? `${fechaDeFila(vence)}, ${para === yo ? 'para ti' : `para ${persona?.nombre}`}` : ''}</span>
+            <div>{alCliente && !cerrado && abiertos.length > 0 && <select className="tar-select cln-poner" aria-label="Poner un formulario" value="" disabled={poniendo} onChange={(e) => void ponerFormulario(e.target.value)}>
+              <option value="" disabled>{poniendo ? 'Poniendo…' : 'Poner un formulario…'}</option>{abiertos.map((f) => <option key={f.id} value={f.id}>{f.nombre}</option>)}</select>}<span className="tar-gris" aria-live="polite">{que === 'tarea' && titulo ? `${fechaDeFila(vence)}, ${para === yo ? 'para ti' : `para ${persona?.nombre}`}` : ''}</span>
               <button type="submit" className="tar-boton principal" disabled={!texto.trim() || enviando || cerrado}>{enviando ? 'Un momento…' : modo.boton}</button></div>
           </div>
         )}

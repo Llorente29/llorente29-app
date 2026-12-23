@@ -110,3 +110,9 @@ export async function pausarTodas(cuenta: string, pausadas: boolean): Promise<vo
   const { error } = await tabla('conta_crm_ajuste').upsert({ account_id: cuenta, pausadas } as never, { onConflict: 'account_id' })
   if (error) throw new Error(`No se ha cambiado la pausa: ${error.message}`)
 }
+
+/** EMB8 · Los mensajes automáticos al cliente, de toda la cuenta: apagados de serie. */
+export async function encenderMensajes(cuenta: string, mensajes_encendido: boolean): Promise<void> {
+  const { error } = await tabla('conta_crm_ajuste').upsert({ account_id: cuenta, mensajes_encendido } as never, { onConflict: 'account_id' })
+  if (error) throw new Error(`No se han cambiado los mensajes automáticos: ${error.message}`)
+}
