@@ -1,0 +1,2 @@
+# Frango · la segunda tanda: la 0230 no tiene vuelta atrás (se declara en aplicar.txt): sus asientos validados no se borran. La salida a ERP10 se vuelve a encender en Ajustes.
+cuenta: scripts/conta/produccion/cuentas/frango-segunda-a40k8c.sql
