@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1618-1",
+  "pr": 1618,
+  "fecha": "2026-12-23T14:45:03Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "antes de sacar un mes, avisa de los asientos que hay en ERP10 metidos a mano.",
+  "ruta": null
+ },
+ {
+  "id": "1618-2",
+  "pr": 1618,
+  "fecha": "2026-12-23T14:45:03Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "las cuentas que salen por primera vez ya no se cuentan como si le faltaran todas a ERP10.",
+  "ruta": null
+ },
+ {
+  "id": "1618-3",
+  "pr": 1618,
+  "fecha": "2026-12-23T14:45:03Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "dar por buena la factura de prueba ya no dice que el mes queda igual.",
+  "ruta": null
+ }
+]
