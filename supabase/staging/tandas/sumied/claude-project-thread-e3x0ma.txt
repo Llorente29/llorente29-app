@@ -1,0 +1,3 @@
+# REN3 · la mesa de rentas (la base); la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261224T0600_e3x0ma_ren3_mesa_de_rentas.sql
+supabase/staging/sql/20261224_ren3_mesa_de_rentas_prueba.sql
