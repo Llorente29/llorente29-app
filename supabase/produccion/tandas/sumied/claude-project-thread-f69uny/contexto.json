@@ -1,0 +1,20 @@
+{
+ "_que": "CAR1 · carteras · contexto sin medir en producción; el de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T22:00Z",
+ "tanda": {
+  "supabase/migrations/20261224T0300_f69uny_car1_carteras.sql": "a629a471b9c9b64d9d158d418e9f6a47",
+  "supabase/migrations/20261224T0301_f69uny_car1_carteras_enlace.sql": "2ffb49bed42b757696752f35db30c79a"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

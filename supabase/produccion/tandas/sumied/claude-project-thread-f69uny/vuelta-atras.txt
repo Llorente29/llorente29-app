@@ -1,0 +1,4 @@
+# CAR1 · la vuelta atrás: funciones del respaldo y fuera tablas y columna. Se niega si ya hay carteras.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-f69uny.sql
+supabase/vuelta-atras/20261224T0301_f69uny_car1_carteras_enlace.down.sql
+supabase/vuelta-atras/20261224T0300_f69uny_car1_carteras.down.sql
