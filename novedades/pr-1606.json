@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1606-1",
+  "pr": 1606,
+  "fecha": "2026-12-23T07:28:38Z",
+  "producto": "sumied",
+  "apartado": "Embudos",
+  "frase": "Constituciones y Cobros, juntos en una pantalla. Abre cada ficha al lado del tablero, mira qué le falta y pásala de paso arrastrando.",
+  "ruta": null
+ },
+ {
+  "id": "1606-2",
+  "pr": 1606,
+  "fecha": "2026-12-23T07:28:38Z",
+  "producto": "sumied",
+  "apartado": "Tareas, con diseño nuevo",
+  "frase": "la conversación en grande, la lista en tabla, el alta rápida, el plan del equipo con la carga de cada uno y el resultado de cada tarea.",
+  "ruta": null
+ },
+ {
+  "id": "1606-3",
+  "pr": 1606,
+  "fecha": "2026-12-23T07:28:38Z",
+  "producto": "sumied",
+  "apartado": "Tareas",
+  "frase": "elige cada cuánto se repite una tarea y cuándo quieres que Sumied te la recuerde.",
+  "ruta": null
+ }
+]
