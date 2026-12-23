@@ -17,6 +17,7 @@ select clave, valor from (
   union all
   select 3, 'nómina de octubre', coalesce(sum(debit - credit), 0)::numeric(14,2)::text from l where code in ('64000000', '64200000') and dia between date '2026-10-01' and date '2026-10-31'
   union all
+  -- quieta: las recibidas pagadas de una empresa que nunca ha tenido ninguna; solo las marca pagadas quien apunta su banco, y es esta tanda
   select 4, 'facturas recibidas pagadas', count(*)::text from public.supplier_invoice where company_id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065' and status = 'pagada'
   union all
   select 5, 'lo traído de ERP10 en 2026 · cuántos · debe', count(distinct id) || ' · ' || coalesce(sum(debit), 0) from l where tipo = 'migrated' and dia >= date '2026-01-01'
