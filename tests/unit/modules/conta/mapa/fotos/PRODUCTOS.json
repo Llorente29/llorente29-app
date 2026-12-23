@@ -751,12 +751,14 @@
     ]
    },
    {
-    "id": "crm.constituciones",
-    "etiqueta": "Constituciones",
+    "id": "crm.embudos",
+    "etiqueta": "Embudos",
     "icono": "clientes",
-    "ruta": "crm/constituciones",
+    "ruta": "crm/embudos",
     "prefijos": [
-     "crm/constituciones"
+     "crm/embudos",
+     "crm/constituciones",
+     "crm/cobros"
     ]
    },
    {
@@ -775,15 +777,6 @@
     "ruta": "crm/agentes",
     "prefijos": [
      "crm/agentes"
-    ]
-   },
-   {
-    "id": "crm.cobros",
-    "etiqueta": "Cobros y cobranza",
-    "icono": "clientes",
-    "ruta": "crm/cobros",
-    "prefijos": [
-     "crm/cobros"
     ]
    },
    {

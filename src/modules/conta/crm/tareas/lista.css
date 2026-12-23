@@ -75,6 +75,8 @@ button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok);
 .tl-varias span { white-space: nowrap; font-weight: var(--s-peso-fuerte); margin-right: 6px; }
 .tl-varias button { min-height: 34px; padding: 0 12px; border: 0; border-radius: 8px; background: transparent; color: inherit; font-weight: var(--s-peso-medio); cursor: pointer; display: inline-flex; align-items: center; }
 .tl-varias button:hover { background: var(--crm-suave-2, var(--s-suave)); }
+/* Por encima del panel de al lado: en el móvil lo tapa todo, y lo que dice un botón se tiene que ver (regla 8). */
+.tar3-encima .tar-tostada { z-index: 66; width: max-content; max-width: min(720px, calc(100vw - 24px)); }
 .tar3-encima:has(.tl-varias) .tar-tostada { bottom: 84px; }
 
 /* ── El menú de una celda ── */
@@ -114,6 +116,7 @@ button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok);
 .tp :focus-visible { outline: 2px solid var(--s-accion); outline-offset: 1px; }
 .tp-cabeza { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; padding: 16px 18px 6px 14px; }
 .tp-cabeza .tar-titulo-campo { flex: 1; resize: none; field-sizing: content; line-height: 1.3; font-size: 17px; font-weight: var(--s-peso-fuerte); }
+.tp .tf-cuadro { align-items: center; flex: none; }
 .tp-botones { display: flex; gap: 8px; padding: 0 18px 12px; }
 .tp-botones .tar-boton { min-height: 34px; }
 .tp-datos { display: grid; gap: 14px; align-content: start; padding: 0 18px 14px; }

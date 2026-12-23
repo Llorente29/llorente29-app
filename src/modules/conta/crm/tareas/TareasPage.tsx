@@ -15,7 +15,7 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import * as api from '@/modules/conta/crm/tareas/api'
 import EnlaceCobranza from '@/modules/conta/crm/cobranza/EnlaceCobranza'
-import FichaTarea, { type Decir } from '@/modules/conta/crm/tareas/FichaTarea'
+import FichaTarea from '@/modules/conta/crm/tareas/FichaTarea'
 import PanelTarea from '@/modules/conta/crm/tareas/PanelTarea'
 import NuevaTarea from '@/modules/conta/crm/tareas/NuevaTarea'
 import ListaTareas from '@/modules/conta/crm/tareas/ListaTareas'
@@ -23,6 +23,8 @@ import TableroTareas from '@/modules/conta/crm/tareas/TableroTareas'
 import CalendarioTareas from '@/modules/conta/crm/tareas/CalendarioTareas'
 import MenuCelda, { type MenuAbierto, type OpcionMenu } from '@/modules/conta/crm/tareas/MenuCelda'
 import type { AbrirCelda, TareaCorta } from '@/modules/conta/crm/tareas/celdas'
+import Tostada from '@/modules/conta/crm/tareas/Tostada'
+import { useTostada } from '@/modules/conta/crm/tareas/useTostada'
 import AvisosCorreo from '@/modules/conta/crm/tareas/AvisosCorreo'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import { Cabecera, MarcoCrm } from '@/modules/conta/crm/piel/Piel'
@@ -54,7 +56,6 @@ const guardar = (clave: string, valor: string) => { try { window.localStorage.se
 
 type Cambios = Partial<Pick<TareaFila, 'estado' | 'vence_at' | 'responsable_id'>>
 type Resultado = string | { texto: string; deshacer: () => Promise<string> } | void
-interface Aviso { ok: boolean; texto: string; deshacer?: () => void }
 
 const cuantas = (ts: readonly TareaCorta[]) => (ts.length === 1 ? `«${ts[0].titulo}»` : `${ts.length} tareas`)
 /** «hoy», «mañana» o «el mar 12 ene». */
@@ -80,16 +81,9 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   const [menu, setMenu] = useState<MenuAbierto | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [mes, setMes] = useState(() => { const d = diaMadrid(new Date()); return { anio: Number(d.slice(0, 4)), mes: Number(d.slice(5, 7)) } })
-  const [tostada, setTostada] = useState<Aviso | null>(null)
+  const { tostada, decir, callar } = useTostada()
   const [avisos, setAvisos] = useState(entrada.get('avisos') === '1' ? 1 : 0)
   const buscar = useRef<HTMLInputElement>(null)
-
-  const decir = useCallback<Decir>((ok, texto, deshacer) => setTostada({ ok, texto, deshacer }), [])
-  useEffect(() => {
-    if (!tostada) return
-    const t = window.setTimeout(() => setTostada(null), tostada.ok ? (tostada.deshacer ? 8000 : 4000) : 12000)
-    return () => window.clearTimeout(t)
-  }, [tostada])
 
   // La dirección dice lo que se está viendo (vista y tarea abierta), para poder pasarla a otro.
   useEffect(() => {
@@ -266,7 +260,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   const crono = cronoQ.data ?? null
   const cifras = cifrasQ.data
   const cambiarVista = (v: Vista) => { setVista(v); setElegidas(new Set()); setFiltro((f) => ({ ...f, persona: '', ficha: '' })) }
-  const aviso = tostada && <Tostada tostada={tostada} cerrar={() => setTostada(null)} />
+  const aviso = tostada && <Tostada tostada={tostada} cerrar={callar} />
 
   if (entera) {
     return (
@@ -407,14 +401,4 @@ const FRASE_VACIA: Partial<Record<Vista, string>> = {
   sin_asignar: 'No hay tareas abiertas sin responsable.',
   cola_bandeja: 'La cola de la bandeja está vacía: todo lo que llegó solo tiene quien lo lleve.',
   todas: 'No hay tareas abiertas en el despacho.',
-}
-
-function Tostada({ tostada, cerrar }: { tostada: Aviso; cerrar: () => void }) {
-  return (
-    <div className="tar-tostada" data-tono={tostada.ok ? 'ok' : 'falta'} role={tostada.ok ? 'status' : 'alert'}>
-      {tostada.texto}
-      {tostada.deshacer && <button className="tar-deshacer" onClick={() => { const f = tostada.deshacer; cerrar(); f?.() }}>Deshacer</button>}
-      <button onClick={cerrar} aria-label="Cerrar aviso">×</button>
-    </div>
-  )
 }

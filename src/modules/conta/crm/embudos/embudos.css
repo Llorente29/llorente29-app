@@ -1,0 +1,83 @@
+/* src/modules/conta/crm/embudos/embudos.css
+ *
+ * EMB1 · Lo propio de «Embudos»: la tarjeta, la lista y el camino de pasos del panel. El marco, las herramientas, las
+ * columnas y el panel de al lado son los de Tareas (tareas/tareas.css y tareas/lista.css). Solo tokens del patrón (--s-*).
+ */
+.emb-parada { display: inline-block; padding: 1px 8px; border-radius: 999px; background: var(--s-duda-fondo); color: var(--s-duda); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); white-space: nowrap; }
+.emb-resumen { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; color: var(--s-apoyo); font-size: var(--s-t-s); }
+.emb-resumen b { color: var(--s-tinta); font-variant-numeric: tabular-nums; }
+.emb-resumen [data-tono='falta'], .emb-resumen [data-tono='falta'] b { color: var(--s-falta); }
+.emb-antes { display: grid; gap: 8px; padding: 10px 14px; border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); font-size: var(--s-t-s); }
+.emb-antes > div { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+
+/* El botón de una pantalla vacía, debajo de su frase. */
+.emb .crm-vacio .tar-boton { display: flex; width: fit-content; margin: 12px auto 0; }
+
+/* ── El tablero ── */
+.emb-tb .tl-tb-columna { min-width: 184px; }
+.emb-tb .tl-tb-columna[data-vacia='true'] { min-width: 44px; }
+.emb-plegar { padding: 0; border: 0; background: transparent; color: inherit; font-weight: inherit; cursor: pointer; text-align: left; }
+.emb-plegar:hover { color: var(--s-accion-encima); text-decoration: underline; }
+.emb-tb [data-vacia='true'] .emb-plegar { flex: 1; writing-mode: vertical-rl; white-space: nowrap; }
+.emb-tb [data-vacia='true'] h2 { justify-content: flex-start; }
+.emb-tb [data-vacia='true'] h2 > .emb-plegar { flex: none; }
+.emb-total { margin: -4px 4px 0; color: var(--s-apoyo); font-size: var(--s-t-xs); font-variant-numeric: tabular-nums; }
+.emb-tarjeta { grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 10px; }
+.emb-tarjeta[data-fija='true'] { cursor: default; }
+.emb-abrir { display: grid; grid-template-columns: minmax(0, 1fr); gap: 5px; width: 100%; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; font-size: var(--s-t-s); }
+.emb-abrir strong { font-size: var(--s-t-m); font-weight: var(--s-peso-medio); line-height: 1.3; overflow-wrap: anywhere; }
+.emb-abrir small { color: var(--s-apoyo); font-size: var(--s-t-xs); line-height: 1.35; }
+.emb-abrir small[data-tono='ok'] { color: var(--s-ok); } .emb-abrir small[data-tono='duda'] { color: var(--s-duda); }
+.emb-barra { display: flex; gap: 3px; }
+.emb-barra i { flex: 1; height: 4px; border-radius: 2px; background: var(--s-neutro-fondo); }
+.emb-barra i[data-hecho='true'] { background: var(--s-ok); }
+.emb-pie { margin: 0 -6px 0 0; }
+.emb-pie .tar-gris { font-size: var(--s-t-xs); }
+.emb-pasar { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 32px; padding: 0 10px; border: 1px solid var(--s-borde-decorativo); border-radius: 7px; background: var(--s-superficie); color: var(--s-accion-encima);
+  font-size: var(--s-t-xs) !important; font-weight: var(--s-peso-medio) !important; cursor: pointer; }
+.emb-pasar span { min-width: 0; padding: 5px 0; text-align: left; line-height: 1.25; } .emb-pasar svg { flex: none; }
+.emb-pasar:hover { background: var(--s-accion-suave); border-color: var(--s-accion); }
+
+/* ── La lista ── */
+.emb-lista { width: 100%; border-collapse: collapse; font-size: var(--s-t-s); }
+.emb-lista th { padding: 6px 8px; text-align: left; color: var(--s-apoyo); font-weight: var(--s-peso-medio); white-space: nowrap; }
+.emb-lista td { padding: 8px; vertical-align: middle; }
+.emb-lista tr { border-bottom: 1px solid var(--s-borde-decorativo); }
+.emb-lista tbody tr:hover { background: var(--s-suave); } .emb-lista tbody tr[data-abierta='true'] { background: var(--s-accion-suave); }
+.emb-lista .emb-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.emb-lista .emb-abrir { gap: 1px; }
+
+/* ── El panel ── */
+.emb-cabeza { padding-left: 18px; }
+.emb-cabeza h2 { margin: 4px 0 0; font-size: 17px; font-weight: var(--s-peso-fuerte); line-height: 1.3; overflow-wrap: anywhere; }
+.emb-camino { display: flex; gap: 3px; margin: 0 0 4px; }
+.emb-camino button { flex: 1; padding: 9px 0; border: 0; background: transparent; cursor: pointer; }
+.emb-camino button:disabled { cursor: default; }
+.emb-camino i { display: block; height: 6px; border-radius: 3px; background: var(--s-neutro-fondo); }
+.emb-camino [data-estado='hecho'] i { background: var(--s-ok); } .emb-camino [data-estado='aqui'] i { background: var(--s-accion); }
+.emb-camino button:not(:disabled):hover i { background: var(--s-accion); opacity: .6; }
+.emb-donde { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin: 0; }
+.emb-siguiente { justify-content: center; min-height: 38px; width: 100%; }
+.emb-tarea { display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: var(--s-t-s); }
+.emb-tarea .tl-circulo { width: 20px; height: 20px; } .emb-tarea .tar-enlace { flex: 1; min-width: 0; } .emb-tarea .tl-plazo { white-space: nowrap; }
+.emb-datos { display: grid; border-top: 1px solid var(--s-borde-decorativo); padding-top: 10px; }
+.emb-datos[open] > *:not(summary) { margin-top: 10px; }
+.emb-datos summary { cursor: pointer; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); }
+.emb-datos summary span { margin-left: 8px; font-weight: 400; }
+.emb-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+.emb-dos form { display: grid; gap: 6px; }
+.emb-cliente { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; font-size: var(--s-t-s); }
+.emb-quitar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--s-t-s); }
+.emb-quitar > .tar-enlace { color: var(--s-apoyo); } .emb-quitar > .tar-enlace:hover { color: var(--s-falta); text-decoration: underline; }
+.emb-notas { display: grid; gap: 8px; }
+.emb-notas p { margin: 0; padding: 8px 10px; border-radius: 10px; background: var(--s-superficie); border: 1px solid var(--s-borde-decorativo); white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--s-t-s); }
+.emb-notas span { display: block; margin-top: 2px; color: var(--s-apoyo); font-size: var(--s-t-xs); }
+
+@container tareas (max-width: 760px) { .emb-lista .emb-ancha { display: none; } }
+@container tareas (max-width: 560px) { .emb-tb .tl-tb-columna[data-vacia='false'] { min-width: 0; } }
+@media (max-width: 900px) {
+  .emb .tar-herramientas .tar-buscar { flex: 1 1 100%; }
+  .emb-pasar { min-height: 42px; }
+  .emb-camino button { padding: 16px 0; }
+  .emb-lista .emb-abrir { min-height: 42px; align-content: center; }
+}

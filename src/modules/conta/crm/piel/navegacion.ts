@@ -8,7 +8,7 @@
 import { PAGINAS_CRM_EN_MENU, type PaginaCrm } from '@/modules/conta/crm/menu'
 
 export type ColorCrm = 'azul' | 'verde' | 'violeta' | 'ambar' | 'rosa' | 'turquesa' | 'gris' | 'oliva' | 'indigo' | 'ladrillo' | 'cobre' | 'ciruela' | 'pino' | 'marron'
-export type IconoCrm = 'hoy' | 'clientes' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat' | 'cobros' | 'reparto' | 'plantillas' | 'indicadores' | 'agentes' | 'constituciones'
+export type IconoCrm = 'hoy' | 'clientes' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat' | 'embudos' | 'reparto' | 'plantillas' | 'indicadores' | 'agentes'
 
 /** El color y el icono de cada pantalla, por su id en PAGINAS_CRM. */
 export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }> = {
@@ -20,16 +20,14 @@ export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }
   // CRM20 · El chat, en violeta (la pantalla de prueba del motor, también violeta, no sale en el menú).
   chat: { color: 'violeta', icono: 'chat' },
   motor: { color: 'violeta', icono: 'fichas' },
-  // C7a · El embudo de Cobros y la cobranza de fin de mes: en el menú, en índigo (color propio, ronda 3).
-  cobros: { color: 'indigo', icono: 'cobros' },
+  // EMB1 · Embudos (Constituciones y Cobros), en el índigo que era de Cobros.
+  embudos: { color: 'indigo', icono: 'embudos' },
   // CRM12 · El ámbar es de Hoy (la maqueta); los informes pasan al gris.
   informes: { color: 'gris', icono: 'informes' },
   // IND0 · Indicadores: en la maqueta, índigo, que ya es de Cobros; aquí, ciruela (color nuevo de la piel).
   indicadores: { color: 'ciruela', icono: 'indicadores' },
   // IAN4 · Agentes: pino (color nuevo de la piel; los demás ya son de otra pantalla).
   agentes: { color: 'pino', icono: 'agentes' },
-  // CIR1 · Constituciones: marrón (color nuevo de la piel).
-  constituciones: { color: 'marron', icono: 'constituciones' },
   equipo: { color: 'rosa', icono: 'equipo' },
   copiaBitrix: { color: 'turquesa', icono: 'copia' },
   // CRMREP · El reparto de Bitrix24, crear e invitar usuarios y unir duplicados: en el menú, en ladrillo.
@@ -45,8 +43,8 @@ export type GrupoMenu = 'trabajo' | 'despacho' | 'direccion'
 /** IND0 · Dirección: lo que mira el dueño del despacho (indicadores; después, el cierre del mes y el tiempo). */
 const DE_DIRECCION = new Set(['indicadores'])
 
-/** Lo del día a día arriba; lo del despacho (informes, equipo, copia, cobros y reparto) debajo, con su título. */
-const DEL_DESPACHO = new Set(['informes', 'equipo', 'copiaBitrix', 'cobros', 'responsablesBitrix', 'plantillas'])
+/** Lo del día a día arriba; lo del despacho (informes, equipo, copia y reparto) debajo, con su título. */
+const DEL_DESPACHO = new Set(['informes', 'equipo', 'copiaBitrix', 'responsablesBitrix', 'plantillas'])
 
 export function entradasDelMenu(base = '/conta'): EntradaMenu[] {
   return PAGINAS_CRM_EN_MENU.map((p) => ({

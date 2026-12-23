@@ -60,7 +60,7 @@ test('cobranza sin responsable: generar de verdad, las frases y la tarea «Sin r
   await page.route(/\/rest\/v1\/rpc\/conta_crm_cobranza_ajuste_leer/, (r) => r.fulfill({ status: 200, contentType: 'application/json',
     body: JSON.stringify({ encendida: false, dias_vence: 10, cambiado_at: null, puede_cambiar: true }) }))
   await page.route(/\/rest\/v1\/rpc\/conta_crm_cobranza_generar/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(respuesta) }))
-  await page.goto('/conta/crm/cobros')
+  await page.goto('/conta/crm/cobros?ajustes=1')
   const tarjeta = page.getByTestId('cobranza-ajuste')
   await expect(tarjeta).toBeVisible({ timeout: 30_000 })
   respuesta = { mes: '2026-12', responsables: 1, creadas: 1, ya_estaban: 0, sin_deuda: 1, tareas: [],

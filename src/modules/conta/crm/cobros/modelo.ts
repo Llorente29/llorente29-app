@@ -3,8 +3,7 @@
 // C7a · El tablero del embudo «Cobros» (plan «Enero de Anny desde Sumied», maqueta aprobada por Julio el 17/12). Una tarjeta
 // por nota de cargo; la mueve la base (20261217T0920_02yr8f_c7a_embudo_cobros) con lo que ya pasa en Cobros. Aquí solo se
 // ordena lo leído: columnas por paso, cifras de arriba y tarjetas paradas. Núcleo puro: se prueba sin base ni navegador
-// (tests/unit/modules/conta/crm/cobros/modelo.test.ts). Es el tablero pequeño hasta que el CRM tenga su pantalla de
-// embudos (módulo 4): los datos ya viven en el embudo del CRM y esa pantalla los verá sin tocar nada.
+// (tests/unit/modules/conta/crm/cobros/modelo.test.ts). La pantalla es la pestaña «Cobros» de «Embudos» (EMB1).
 
 export interface PasoCobro { id: string; clave: string; nombre: string; orden: number; color: string | null; dias_max: number | null; cierre: 'ganado' | 'perdido' | null }
 
@@ -64,7 +63,7 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 export const nombreMes = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? `${MESES[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}` : m)
 
 /** «53,00 €». */
-export const euros = (c: number) => `${(c / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+export const euros = (c: number) => `${(c / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' })} €`
 
 /** El cliente, sin el número de la nota del título («NC-2027-00012 · Cliente» → «Cliente»). */
 export const clienteDe = (t: Pick<TarjetaCobro, 'titulo' | 'datos'>) =>

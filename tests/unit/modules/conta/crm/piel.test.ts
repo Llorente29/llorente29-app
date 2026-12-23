@@ -24,7 +24,7 @@ describe('el menú propio del CRM', () => {
     expect(e.map((x) => x.id)).toEqual(PAGINAS_CRM_EN_MENU.map((p) => p.id))
     expect(e.find((x) => x.id === 'equipo')!.href).toBe('/conta/crm/equipo')
     expect(e.find((x) => x.id === 'motor')).toBeUndefined()
-    expect(e.find((x) => x.id === 'cobros')).toMatchObject({ etiqueta: 'Cobros y cobranza', href: '/conta/crm/cobros' })
+    expect(e.find((x) => x.id === 'embudos')).toMatchObject({ etiqueta: 'Embudos', href: '/conta/crm/embudos' })
     expect(e.find((x) => x.id === 'responsablesBitrix')).toMatchObject({ etiqueta: 'Reparto y usuarios', href: '/conta/crm/responsables-bitrix' })
     expect(e.every((x) => x.etiqueta.length > 0)).toBe(true)
   })
@@ -32,12 +32,12 @@ describe('el menú propio del CRM', () => {
     // Diez colores (los ocho de antes + índigo y ladrillo, para Cobros y Reparto) y diez pantallas en el menú: «Fichas y reglas» (motor), que no sale, comparte el violeta con Chat.
     const colores = PAGINAS_CRM_EN_MENU.map((p) => ASPECTO_PAGINA[p.id].color)
     expect(new Set(colores).size).toBe(colores.length)
-    expect(colores).toHaveLength(14) // CIR1 · más Constituciones, en marrón
+    expect(colores).toHaveLength(13) // EMB1 · Constituciones y Cobros, juntas en Embudos
   })
   it('lo del día a día arriba y lo del despacho debajo', () => {
     const e = entradasDelMenu()
-    expect(e.filter((x) => x.grupo === 'trabajo').map((x) => x.id)).toEqual(['hoy', 'clientes', 'bandeja', 'tareas', 'constituciones', 'chat', 'agentes'])
-    expect(e.filter((x) => x.grupo === 'despacho').map((x) => x.id)).toEqual(['cobros', 'informes', 'equipo', 'copiaBitrix', 'responsablesBitrix', 'plantillas'])
+    expect(e.filter((x) => x.grupo === 'trabajo').map((x) => x.id)).toEqual(['hoy', 'clientes', 'bandeja', 'tareas', 'embudos', 'chat', 'agentes'])
+    expect(e.filter((x) => x.grupo === 'despacho').map((x) => x.id)).toEqual(['informes', 'equipo', 'copiaBitrix', 'responsablesBitrix', 'plantillas'])
   })
   it('marca abierta solo la pantalla que lo dice (Bandeja y Fichas y reglas comparten dirección)', () => {
     expect(estaAbierta({ id: 'motor' }, 'motor')).toBe(true)

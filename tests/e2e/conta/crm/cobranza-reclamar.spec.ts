@@ -199,7 +199,7 @@ test('cobranza viva · la tarjeta «Cobranza de fin de mes» en Cobros', async (
     guardados.push(r.request().postDataJSON() as Record<string, unknown>)
     return r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ encendida: true, dias_vence: 7 }) })
   })
-  await page.goto('/conta/crm/cobros')
+  await page.goto('/conta/crm/cobros?ajustes=1')
   const tarjeta = page.getByTestId('cobranza-ajuste')
   await expect(tarjeta).toBeVisible({ timeout: 30_000 })
   await expect(tarjeta).toContainText('Apagada: no nace ninguna tarea de cobranza a fin de mes.')

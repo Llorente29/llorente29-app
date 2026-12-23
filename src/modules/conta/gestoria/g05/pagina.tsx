@@ -72,7 +72,7 @@ export function CobroG05Page() {
       : null
   // C7a · Las mismas notas, como tarjetas del embudo «Cobros» del CRM (se mueven solas; se enciende por empresa allí).
   const enlaceEmbudo = (
-    <p className="g5-frase"><Link to={`${rutaConta('crm/cobros')}?empresa=${empresa.id}&mes=${mes}`}>Ver las notas en el embudo de Cobros del CRM</Link></p>
+    <p className="g5-frase"><Link to={`${rutaConta('crm/embudos')}?embudo=cobros&empresa=${empresa.id}&mes=${mes}`}>Ver las notas en el embudo de Cobros del CRM</Link></p>
   )
   const yRecargar = (fn: () => Promise<string>) => async () => { const f = await fn(); d.recargar(); return f }
   return (

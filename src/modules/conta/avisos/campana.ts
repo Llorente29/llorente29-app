@@ -16,12 +16,15 @@ export const DIAS_DE_LA_CIFRA = 7
 
 /** La pantalla que abre un aviso: la suya o, en los de antes, la que dice su objeto. */
 export function destino(a: Pick<Aviso, 'url' | 'objeto' | 'objeto_id'>): string {
+  // EMB1 · Una ficha se abre en Embudos si es de un embudo; si no lo es, esa pantalla lleva a la de siempre.
+  const ficha = a.url?.match(/^\/conta\/crm\?ficha=([\w-]+)$/)?.[1]
+  if (ficha) return `/conta/crm/embudos?ficha=${ficha}`
   if (a.url && a.url.startsWith('/') && !a.url.startsWith('//')) return a.url
   if (a.objeto_id) {
     if (a.objeto === 'tarea') return `/conta/crm/tareas?tarea=${a.objeto_id}`
     if (a.objeto === 'chat') return `/conta/crm/chat?chat=${a.objeto_id}`
     if (a.objeto === 'conversacion') return `/conta/crm?conversacion=${a.objeto_id}`
-    if (a.objeto === 'registro') return `/conta/crm?ficha=${a.objeto_id}`
+    if (a.objeto === 'registro') return `/conta/crm/embudos?ficha=${a.objeto_id}`
   }
   return '/conta/crm/hoy'
 }

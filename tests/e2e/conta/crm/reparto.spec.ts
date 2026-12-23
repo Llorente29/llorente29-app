@@ -24,7 +24,7 @@ test('responsables de Bitrix24: la causa con cifras y recalcular con contenido',
   // También se llega desde el menú del CRM (en el grupo del despacho), con su nombre y el de Cobros.
   const menu = page.getByRole('navigation', { name: /^Menú del / })
   await expect(menu.getByRole('link', { name: /Reparto y usuarios/ })).toHaveCount(1)
-  await expect(menu.getByRole('link', { name: /Cobros y cobranza/ })).toHaveCount(1)
+  await expect(menu.getByRole('link', { name: /Embudos/ })).toHaveCount(1)
   await menu.screenshot({ path: `docs/conta/capturas/crm/menu-claro-${info.project.name}.png` })
   await page.getByRole('radio', { name: 'Oscuro' }).click()
   await menu.screenshot({ path: `docs/conta/capturas/crm/menu-oscuro-${info.project.name}.png` })

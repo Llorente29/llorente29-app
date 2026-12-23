@@ -27,11 +27,17 @@ export async function leerEmbudoCobros(cuenta: string): Promise<{ embudoId: stri
   return { embudoId: emb[0].id, pasos }
 }
 
-/** Las tarjetas de una empresa (todas sus notas; el mes se elige en pantalla). */
-export const leerTarjetas = (cuenta: string, embudoId: string, empresa: string) =>
-  filas<TarjetaCobro>(tabla('conta_crm_registro').select('id, titulo, importe, paso_id, paso_desde, responsable_id, party_id, datos')
-    .eq('account_id', cuenta).eq('embudo_id', embudoId).eq('externo_crm', 'sumied_cobros').eq('datos->>company_id', empresa)
-    .is('archivado_at', null).limit(5000), 'Las tarjetas de Cobros')
+/** Las tarjetas de una empresa, todas sus notas (el mes se elige en pantalla). De mil en mil: la API no da más de una vez. */
+export async function leerTarjetas(cuenta: string, embudoId: string, empresa: string): Promise<TarjetaCobro[]> {
+  const r: TarjetaCobro[] = []
+  for (let desde = 0; ; desde += 1000) {
+    const trozo = await filas<TarjetaCobro>(tabla('conta_crm_registro').select('id, titulo, importe, paso_id, paso_desde, responsable_id, party_id, datos')
+      .eq('account_id', cuenta).eq('embudo_id', embudoId).eq('externo_crm', 'sumied_cobros').eq('datos->>company_id', empresa)
+      .is('archivado_at', null).order('id').range(desde, desde + 999), 'Las tarjetas de Cobros')
+    r.push(...trozo)
+    if (trozo.length < 1000) return r
+  }
+}
 
 /** Las tareas abiertas del devuelto de esas tarjetas (la madre, no sus pasos). */
 export async function leerTareas(cuenta: string, registros: string[]): Promise<TareaDeTarjeta[]> {

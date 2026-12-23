@@ -121,10 +121,10 @@ import PatronPage from '@/modules/conta/muestra/PatronPage'
 import CrmPruebaPage from '@/modules/conta/crm/CrmPruebaPage'
 import CrmInformesPage from '@/modules/conta/crm/informes/InformesPage'
 import IndicadoresPage from '@/modules/conta/crm/indicadores/IndicadoresPage'
-import CrmCobrosPage from '@/modules/conta/crm/cobros/CobrosPage'
+import CrmEmbudosPage from '@/modules/conta/crm/embudos/EmbudosPage'
+import IrAlEmbudo from '@/modules/conta/crm/embudos/IrAlEmbudo'
 import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmRepartoPage from '@/modules/conta/crm/reparto/RepartoPage'
-import CrmConstitucionesPage from '@/modules/conta/crm/constituciones/ConstitucionesPage'
 import CrmPlantillasPage from '@/modules/conta/crm/plantillas/PlantillasPage'
 import AgentesPage from '@/modules/conta/crm/agentes/AgentesPage'
 import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
@@ -403,9 +403,10 @@ export const contaModule: ModuleDefinition = {
     { path: 'crm/informes', element: enCrm(<CrmInformesPage />) },
     // IND0 · Dirección › Indicadores (fase 0 de los indicadores del despacho).
     { path: 'crm/indicadores', element: enCrm(<IndicadoresPage />) },
-    { path: 'crm/cobros', element: enCrm(<CrmCobrosPage />) },
-    // CIR1 · El tablero de constituciones por CIRCE.
-    { path: 'crm/constituciones', element: enCrm(<CrmConstitucionesPage />) },
+    // EMB1 · Los embudos juntos, uno por pestaña. Las dos direcciones de antes llevan a la suya, con lo que trajeran.
+    { path: 'crm/embudos', element: enCrm(<CrmEmbudosPage />) },
+    { path: 'crm/cobros', element: <IrAlEmbudo embudo="cobros" /> },
+    { path: 'crm/constituciones', element: <IrAlEmbudo embudo="constituciones" /> },
     { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
     { path: 'crm/responsables-bitrix', element: enCrm(<CrmRepartoPage />) },
     { path: 'crm/plantillas', element: enCrm(<CrmPlantillasPage />) },

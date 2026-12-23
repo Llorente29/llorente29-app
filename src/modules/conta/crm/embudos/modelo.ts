@@ -1,0 +1,108 @@
+// src/modules/conta/crm/embudos/modelo.ts
+//
+// EMB1 · La pantalla «Embudos» (maqueta «Tareas y embudos», aprobada por Julio el 23/12): una pestaña por embudo y las
+// mismas piezas para todos. Cada embudo sigue teniendo su modelo (constituciones/modelo.ts, cobros/modelo.ts); aquí se
+// pasan los dos a una misma tarjeta y se hacen las cuentas comunes. Núcleo puro: se prueba sin base ni navegador
+// (tests/unit/modules/conta/crm/embudos/modelo.test.ts).
+import { puntosDe, hechosDe, nombreDe, type Columna as ColumnaCons } from '@/modules/conta/crm/constituciones/modelo'
+import { clienteDe, diaMes, euros, RECOBRO, type Columna as ColumnaCobro } from '@/modules/conta/crm/cobros/modelo'
+
+export type ClaveEmbudo = 'constituciones' | 'cobros'
+export const EMBUDOS: readonly { clave: ClaveEmbudo; nombre: string }[] = [
+  { clave: 'constituciones', nombre: 'Constituciones' },
+  { clave: 'cobros', nombre: 'Cobros' },
+]
+export const esEmbudo = (v: unknown): v is ClaveEmbudo => EMBUDOS.some((e) => e.clave === v)
+
+export interface PasoEmbudo { id: string; clave: string; nombre: string; orden: number; dias_max: number | null; cierre: 'ganado' | 'perdido' | null }
+export interface PuntoTarjeta { clave: string; texto: string; hecho: boolean }
+export interface TarjetaEmbudo {
+  id: string; nombre: string; paso: PasoEmbudo; pasoDesde: string; dias: number; parada: boolean
+  responsableId: string | null; partyId: string | null; puntos: PuntoTarjeta[]
+  /** Lo que se lee debajo del nombre: en Cobros, el importe y el número de la nota. */
+  importe: string | null; apoyo: string | null
+  /** La tarea de un cargo devuelto, si la hay. */
+  tarea: { responsableId: string | null; vence: string | null } | null
+}
+export interface ColumnaEmbudo { paso: PasoEmbudo; tarjetas: TarjetaEmbudo[]; total: string | null }
+
+/** Primero los pasos vivos y al final los que cierran, cada grupo en el orden de la base. */
+const cerradosAlFinal = <T extends { paso: PasoEmbudo }>(cols: readonly T[]): T[] => [...cols.filter((c) => !c.paso.cierre), ...cols.filter((c) => c.paso.cierre)]
+
+export function deConstituciones(cols: readonly ColumnaCons[]): ColumnaEmbudo[] {
+  return cerradosAlFinal(cols).map(({ paso, tarjetas }) => ({
+    paso, total: null,
+    tarjetas: tarjetas.map((t) => {
+      const h = new Set(hechosDe(t.datos))
+      return {
+        id: t.id, nombre: nombreDe(t.titulo), paso, pasoDesde: t.paso_desde, dias: t.dias, parada: t.parada, responsableId: t.responsable_id, partyId: t.party_id,
+        puntos: puntosDe(paso.clave).map((p) => ({ clave: p.clave, texto: p.texto, hecho: h.has(p.clave) })), importe: null, apoyo: null, tarea: null,
+      }
+    }),
+  }))
+}
+
+export function deCobros(cols: readonly ColumnaCobro[]): ColumnaEmbudo[] {
+  return cerradosAlFinal(cols).map(({ paso, tarjetas, totalCent }) => ({
+    paso, total: tarjetas.length ? euros(totalCent) : null,
+    tarjetas: tarjetas.map((t) => {
+      const carga = paso.clave === 'por_cargar' ? diaMes(t.datos.cargo_el) : null
+      const motivo = (RECOBRO as readonly string[]).includes(paso.clave) ? t.datos.motivo : null
+      return {
+        id: t.id, nombre: clienteDe(t), paso, pasoDesde: t.paso_desde, dias: t.dias, parada: t.parada && !paso.cierre, responsableId: t.responsable_id, partyId: t.party_id, puntos: [],
+        importe: euros(Math.round((t.importe ?? 0) * 100)), apoyo: [t.datos.numero, carga ? `se carga el ${carga}` : null, motivo].filter(Boolean).join(' · ') || null,
+        tarea: t.tarea ? { responsableId: t.tarea.responsable_id, vence: diaMes(t.tarea.vence_at) } : null,
+      }
+    }),
+  }))
+}
+
+/** Lo primero que falta para salir del paso; null si está todo (o si el paso no tiene puntos). */
+export const loQueFalta = (t: Pick<TarjetaEmbudo, 'puntos'>): string | null => t.puntos.find((p) => !p.hecho)?.texto ?? null
+
+/** El paso que sigue entre los vivos y, tras el último, el que cierra ganando. Un paso cerrado no tiene siguiente. */
+export function siguientePaso(pasos: readonly PasoEmbudo[], paso: PasoEmbudo): PasoEmbudo | null {
+  if (paso.cierre) return null
+  return [...pasos].sort((a, b) => a.orden - b.orden).find((p) => p.orden > paso.orden && p.cierre !== 'perdido') ?? null
+}
+
+/** Lo que se dice al mover: adónde va y, si avanza, cuántos puntos quedaban (avisa, no bloquea). */
+export function fraseDeMover(t: Pick<TarjetaEmbudo, 'nombre' | 'paso' | 'puntos'>, a: PasoEmbudo): string {
+  const sin = a.orden > t.paso.orden && a.cierre !== 'perdido' ? t.puntos.filter((p) => !p.hecho).length : 0
+  return `${t.nombre} está ahora en «${a.nombre}».${sin ? ` ${sin === 1 ? 'Queda 1 punto' : `Quedan ${sin} puntos`} sin marcar en «${t.paso.nombre}».` : ''}`
+}
+
+export interface FiltroEmbudo { texto: string; persona: string; paradas: boolean }
+export const SIN_FILTRO: FiltroEmbudo = { texto: '', persona: '', paradas: false }
+/** El valor de «Sin responsable» en el desplegable de personas. */
+export const NADIE = 'nadie'
+export const filtrando = (f: FiltroEmbudo) => !!(f.texto.trim() || f.persona || f.paradas)
+
+const llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+export function filtrar(cols: readonly ColumnaEmbudo[], f: FiltroEmbudo): ColumnaEmbudo[] {
+  if (!filtrando(f)) return [...cols]
+  const q = llano(f.texto.trim())
+  return cols.map((c) => ({
+    ...c, total: null,
+    tarjetas: c.tarjetas.filter((t) => (!q || llano(`${t.nombre} ${t.apoyo ?? ''}`).includes(q)) && (!f.paradas || t.parada)
+      && (!f.persona || (f.persona === NADIE ? !t.responsableId : t.responsableId === f.persona))),
+  }))
+}
+
+export const todas = (cols: readonly ColumnaEmbudo[]): TarjetaEmbudo[] => cols.flatMap((c) => c.tarjetas)
+
+/** La lista: primero las paradas, luego lo vivo por días y al final lo cerrado (lo último que cerró, antes). */
+export function enLista(cols: readonly ColumnaEmbudo[]): TarjetaEmbudo[] {
+  const grupo = (t: TarjetaEmbudo) => (t.paso.cierre ? 2 : t.parada ? 0 : 1)
+  return todas(cols).sort((a, b) => grupo(a) - grupo(b) || (a.paso.cierre ? a.dias - b.dias : b.dias - a.dias) || a.nombre.localeCompare(b.nombre, 'es'))
+}
+
+/** Lo de cada pestaña: cuántas siguen vivas y cuántas están paradas. */
+export function cuenta(cols: readonly ColumnaEmbudo[]): { vivas: number; paradas: number } {
+  const vivas = todas(cols).filter((t) => !t.paso.cierre)
+  return { vivas: vivas.length, paradas: vivas.filter((t) => t.parada).length }
+}
+
+const enDias = (n: number) => (n === 1 ? '1 día' : `${n} días`)
+export const tiempoAqui = (t: Pick<TarjetaEmbudo, 'dias' | 'parada'>) => (t.parada ? `Parada ${enDias(t.dias)}` : t.dias ? `${enDias(t.dias)} aquí` : 'Entró hoy')
