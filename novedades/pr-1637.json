@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1637-1",
+  "pr": 1637,
+  "fecha": "2026-12-23T22:04:22Z",
+  "producto": "sumied",
+  "apartado": "Clientes que vienen de ERP10",
+  "frase": "al entrar un cliente, Sumied busca su carpeta de Drive y empieza a leer sus facturas sola. Si es autónomo, guarda sola las seguras; las demás esperan en Compras.",
+  "ruta": null
+ },
+ {
+  "id": "1637-2",
+  "pr": 1637,
+  "fecha": "2026-12-23T22:04:22Z",
+  "producto": "folvy",
+  "apartado": "Facturas",
+  "frase": "las del correo y las que se suben siguen leyéndose igual, en el acto; por lotes solo van las carpetas de Drive de los clientes del despacho.",
+  "ruta": null
+ }
+]
