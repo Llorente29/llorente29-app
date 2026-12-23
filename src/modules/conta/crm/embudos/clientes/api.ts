@@ -37,13 +37,27 @@ export async function leerFuentes(cuenta: string): Promise<Fuente[]> {
   const embudos = await filas<{ id: string; objeto_id: string; clave: string; nombre: string }>(tabla('conta_crm_embudo').select('id, objeto_id, clave, nombre')
     .eq('account_id', cuenta).in('objeto_id', objetos.map((o) => o.id)).is('archivado_at', null).order('orden'), 'Los embudos')
   const de = (bitrix: boolean) => objetos.filter((o) => (o.externo_crm === 'bitrix24') === bitrix)
-    .flatMap((o) => embudos.filter((e) => e.objeto_id === o.id).map((e) => ({ id: e.id, objetoId: o.id, nombre: e.nombre, deBitrix: bitrix })))
+    .flatMap((o) => embudos.filter((e) => e.objeto_id === o.id).map((e) => ({ id: e.id, objetoId: o.id, clave: e.clave, nombre: e.nombre, deBitrix: bitrix })))
   return [...de(false), ...de(true)]
 }
 
 export const leerPasos = (cuenta: string, embudo: string) =>
-  filas<Paso>(tabla('conta_crm_paso').select('id, embudo_id, clave, nombre, orden, color, dias_max, cierre')
+  filas<Paso>(tabla('conta_crm_paso').select('id, embudo_id, clave, nombre, orden, color, dias_max, cierre, exige')
     .eq('account_id', cuenta).eq('embudo_id', embudo).is('archivado_at', null).order('orden'), 'Los pasos')
+
+// ── EMB3 · Los embudos propios ──
+/** Lo justo para las pestañas y el menú de «Pasar a…»: los pasos de todos los embudos de Sumied y las fichas sin cerrar de cada uno. */
+export interface Resumen { pasos: Paso[]; fichas: { embudo_id: string; paso_id: string | null; paso_desde: string }[] }
+export async function leerResumen(cuenta: string, embudos: readonly string[]): Promise<Resumen> {
+  const pasos = await filas<Paso>(tabla('conta_crm_paso').select('id, embudo_id, clave, nombre, orden, color, dias_max, cierre, exige')
+    .eq('account_id', cuenta).in('embudo_id', [...embudos]).is('archivado_at', null).order('orden'), 'Los pasos')
+  const abiertos = pasos.filter((p) => !p.cierre).map((p) => p.id)
+  const fichas = abiertos.length ? await enteras<Resumen['fichas'][number]>((a, b) => tabla('conta_crm_registro').select('embudo_id, paso_id, paso_desde')
+    .eq('account_id', cuenta).in('paso_id', abiertos).is('archivado_at', null).order('id').range(a, b), 'Las fichas abiertas') : []
+  return { pasos, fichas }
+}
+export const guardarEmbudo = (cuenta: string, embudo: Record<string, unknown>) => rpc<string>('conta_crm_guardar_embudo', { p_cuenta: cuenta, p_embudo: embudo })
+export const quitarEmbudo = (cuenta: string, embudo: string) => rpc<void>('conta_crm_quitar_embudo', { p_cuenta: cuenta, p_embudo: embudo })
 
 export const leerCampos = (cuenta: string, objeto: string) =>
   filas<Campo>(tabla('conta_crm_atributo').select('clave, nombre, tipo, opciones').eq('account_id', cuenta).eq('objeto_id', objeto).is('archivado_at', null).order('orden'), 'Los campos')
@@ -77,8 +91,8 @@ export const leerConversaciones = (cuenta: string, registro: string) =>
   filas<ConversacionDeFicha>(tabla('conta_crm_canal_conversacion').select('id, canal, contacto, ultima_entrada_at, ultima_salida_at, estado').eq('account_id', cuenta).eq('registro_id', registro), 'Sus conversaciones')
 
 export interface NuevoCliente { titulo: string; telefono?: string | null; correo?: string | null; importe?: number | null; responsable_id: string | null; datos?: Record<string, unknown> }
-export const crear = (cuenta: string, n: NuevoCliente) =>
-  rpc<string>('conta_crm_crear_registro', { p_cuenta: cuenta, p_objeto: OBJETO, p_ficha: { ...n, embudo: EMBUDO, origen: 'pantalla' }, p_origen: 'pantalla' })
+export const crear = (cuenta: string, n: NuevoCliente, embudo: string = EMBUDO) =>
+  rpc<string>('conta_crm_crear_registro', { p_cuenta: cuenta, p_objeto: OBJETO, p_ficha: { ...n, embudo, origen: 'pantalla' }, p_origen: 'pantalla' })
 
 /** Quién tiene ya ese teléfono o ese correo, para no abrir dos veces al mismo. */
 export async function parecidos(cuenta: string, telefono: string, correo: string): Promise<{ id: string; titulo: string }[]> {
@@ -88,8 +102,9 @@ export async function parecidos(cuenta: string, telefono: string, correo: string
   return [...new Map(l.map((x) => [x.id, x])).values()].slice(0, 3)
 }
 
+export type Cambios = Partial<Pick<Prospecto, 'titulo' | 'telefono' | 'correo' | 'nif' | 'importe' | 'datos' | 'responsable_id'>>
 /** Guarda sobre lo que se leyó: si otra persona la ha cambiado entretanto, no se pisa y se dice. */
-export async function guardar(f: Pick<Prospecto, 'id' | 'actualizado_at'>, cambios: Partial<Pick<Prospecto, 'titulo' | 'telefono' | 'correo' | 'nif' | 'importe' | 'datos'>>): Promise<void> {
+export async function guardar(f: Pick<Prospecto, 'id' | 'actualizado_at'>, cambios: Cambios): Promise<void> {
   const l = await filas<{ id: string }>(tabla('conta_crm_registro').update(cambios as never).eq('id', f.id).eq('actualizado_at', f.actualizado_at).select('id'), 'No se ha guardado')
   if (!l.length) throw new Error('No se ha guardado: otra persona acaba de cambiarla, o no tienes permiso. Ya ves la versión de ahora; repite el cambio.')
 }
