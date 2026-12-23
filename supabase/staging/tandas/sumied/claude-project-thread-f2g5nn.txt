@@ -1,3 +1,5 @@
 # EMC3 · Ocho códigos de ERP10, a la ficha a la que se factura. En ROLLBACK.
 supabase/migrations/20261224T0400_f2g5nn_cliente_con_su_codigo.sql
 supabase/staging/sql/20261224_f2g5nn_cliente_con_su_codigo_prueba.sql
+supabase/migrations/20261224T0410_f2g5nn_dos_en_los_libros.sql
+supabase/staging/sql/20261224_f2g5nn_dos_en_los_libros_prueba.sql

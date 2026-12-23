@@ -26,6 +26,9 @@ select clave, valor from (
   union all select n, 13, 0, n || ' · código de ERP10', coalesce((select codigo from public.conta_despacho_empresa d where d.company_id = du.cid limit 1), '0') from du
   union all select n, 14, 0, n || ' · huella del número', md5(invoice_number) from du
   union all select n, 15, 0, n || ' · largo del número de la recibida y de la emitida', length(invoice_number)::text || lpad(length(ntxt)::text, 2, '0') from du
+  union all select n, 15, 1, n || ' · en ERP10: ejercicio, actividad y número', coalesce((select ejercicio || lpad(actividad::text, 2, '0') || lpad(numero::text, 5, '0') from public.conta_estimacion_erp10 k where k.documento_id = du.id limit 1), '0') from du
+  union all select n, 15, 2, n || ' · líneas en el libro de gastos', (select count(*) from public.conta_estimacion_linea l join public.conta_estimacion_grupo g on g.id = l.grupo_id where g.documento = 'recibida' and g.documento_id = du.id)::text from du
+  union all select n, 15, 3, n || ' · base en el libro de gastos', coalesce((select round(sum(l.base) * 100)::bigint from public.conta_estimacion_linea l join public.conta_estimacion_grupo g on g.id = l.grupo_id where g.documento = 'recibida' and g.documento_id = du.id), 0)::text from du
   union all select n, 16, 0, n || ' · asientos', (select count(*) from asi a where a.n = du.n)::text from du
   union all select n, 17, 0, n || ' · filas en el libro', (select count(*) from lib b where b.n = du.n)::text from du
   union all select n, 20, row_number() over (partition by n order by id)::int, n || ' · asiento: validado, propuesto, anulado, traído, de esta factura, de un programa', concat('1', (status = 'validado')::int, (status = 'propuesto')::int, (voided_at is not null)::int, (import_run_id is not null)::int, (source_type = 'supplier_invoice')::int, (external_program is not null)::int) from asi

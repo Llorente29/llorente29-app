@@ -4,6 +4,7 @@
 -- EMC3 · Ocho clientes a los que factura el despacho están en ERP10 con otro N.I.F., y por eso su código cuelga de otra ficha o de ninguna.
 -- Julio, el 23/12: «Sí, son los mismos». Aquí el código de ERP10 pasa a la ficha a la que se factura, y la fila sin código que tenía esa ficha
 -- se queda con la otra (o se quita, guardada entera, si no hay otra). NO cambia ningún N.I.F., ni nombres, ni empresas, ni facturas, ni archiva fichas.
+-- Y otros cuatro, que tienen dos códigos con el mismo N.I.F. y por eso no se unieron solos, al que está vivo.
 -- Solo ids y códigos: ni nombres ni N.I.F. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261224T0400_f2g5nn_cliente_con_su_codigo.down.sql
 create table if not exists public.conta_union_codigo_mano (
@@ -28,9 +29,10 @@ comment on table public.conta_union_codigo_mano is
 do $$
 declare
   v_cuenta constant uuid := 'f4e8032d-510a-4e57-914c-4b67732d8655';
-  r record; f public.conta_despacho_empresa; s public.conta_despacho_empresa;
+  r record; n int := 0; h text; h2 text; f public.conta_despacho_empresa; s public.conta_despacho_empresa;
 begin
   perform set_config('conta_crm.sin_avisos', '1', true);
+  select md5(string_agg(p.id::text || coalesce(p.tax_id, '') || p.name || coalesce(p.archived_at::text, ''), ',' order by p.id)) into h from public.party p where p.account_id = v_cuenta;
   for r in
     select * from (values
       ('392', '88b0db26-418d-4efe-8af4-4ee27af75276'::uuid, 'addfb165-ca7d-4897-b1d9-6f4f5a3b217d'::uuid),
@@ -40,7 +42,12 @@ begin
       ('948', '1e2c7b2f-9d85-4d7e-8e6b-497cda048aab', '37d9165d-0117-4791-9531-662e5ef5e03f'),
       ('985', 'e479e16c-bc5c-4a69-818e-08e51202f85f', null),
       ('1244', '6bec7adc-6d7b-4698-be24-b5aa73e31756', 'bcbb8879-5dad-49fb-9799-b53ba0fe453a'),
-      ('1353', 'f95892da-1718-47a0-88fb-dfa29986f6b4', '8d696168-fcb6-4286-9061-02e189fe5ea7')
+      ('1353', 'f95892da-1718-47a0-88fb-dfa29986f6b4', '8d696168-fcb6-4286-9061-02e189fe5ea7'),
+      -- Los cuatro que tienen dos códigos con el mismo N.I.F.: el que está vivo (los otros, 1020, 1013, 1261 y 96, están de baja o sin nada contratado).
+      ('1006', '23eaa0a1-ac88-41c4-a53f-e040580936cf', null),
+      ('522', '318872ba-33da-4393-b1de-b3971a7a5c48', null),
+      ('1254', '67db4929-3d59-4b62-b3e3-9b6ecd3d4119', null),
+      ('1096', 'd037c07e-4c9c-4feb-95b1-b11fccc0eb23', null)
     ) x(codigo, cliente, otra)
   loop
     -- En una base sin estos clientes (staging) no hay nada que hacer.
@@ -65,6 +72,14 @@ begin
     if s.id is not null and r.otra is not null then
       update public.conta_despacho_empresa set party_id = r.otra, cambiado_en = now() where id = s.id;
     end if;
+    if not exists (select 1 from public.conta_despacho_empresa d where d.id = f.id and d.party_id = r.cliente and d.codigo = r.codigo and d.company_id is not distinct from f.company_id) then
+      raise exception 'EMC3: el código % no ha quedado en su cliente', r.codigo;
+    end if;
+    n := n + 1;
   end loop;
+  -- Ni un N.I.F., ni un nombre, ni una ficha archivada de más.
+  select md5(string_agg(p.id::text || coalesce(p.tax_id, '') || p.name || coalesce(p.archived_at::text, ''), ',' order by p.id)) into h2 from public.party p where p.account_id = v_cuenta;
+  if h2 is distinct from h then raise exception 'EMC3: ha cambiado alguna ficha'; end if;
+  raise notice 'EMC3: % códigos en su cliente', n;
   perform set_config('conta_crm.sin_avisos', '', true);
 end $$;
