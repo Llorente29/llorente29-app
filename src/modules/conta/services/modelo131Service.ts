@@ -53,6 +53,11 @@ const numDec = (s: string) => { const v = s.trim(); return v.includes(',') ? v.r
 
 export async function guardarModulos(companyId: string, d: DatoBaseTecleado): Promise<string> {
   const unidades: Record<string, number> = {}
+  // Vacío no es cero: del personal asalariado salen un módulo, el % del 131 y el índice de pequeña dimensión.
+  if (!d.asalariados.trim() && !d.sinDatosBase) throw new Error('Pon el personal asalariado (0 si no hay).')
+  for (const v of [d.asalariados, ...Object.values(d.unidades)]) {
+    if (/^\d{1,3}(\.\d{3})+$/.test(v.trim())) throw new Error(`«${v.trim()}» se puede leer de dos maneras: escribe los miles sin punto (1200) y los decimales con coma (1,20).`)
+  }
   for (const [k, v] of Object.entries(d.unidades)) {
     if (!v.trim()) continue
     const n = Number(numDec(v))

@@ -27,7 +27,9 @@ describe('tablas 2026 (Orden HAC/1425/2025)', () => {
       const r = rendimientoModulos({ ...base, epigrafe: e }, 1)
       expect(r.ok ? '' : r.falta).toMatch(/no está en la Orden de módulos de 2026/)
     }
-    expect([epigrafeEnLaOrden(2026, ''), epigrafeEnLaOrden(2027, '665')]).toEqual([null, null])
+    // Sin epígrafe, sin lista del año, ganadería (división 0) y un grupo sin subdividir: no se afirma nada.
+    expect([epigrafeEnLaOrden(2026, ''), epigrafeEnLaOrden(2027, '665'), epigrafeEnLaOrden(2026, '011'), epigrafeEnLaOrden(2026, '672')]).toEqual([null, null, null, null])
+    expect([tablaDe(2026, '722.0'), tablaDe(2026, '722.0A')]).toEqual([tablaDe(2026, '722'), tablaDe(2026, '722')])
   })
   it('toda tabla cargada, del 131 o del I.V.A., es de un epígrafe de la Orden, y las unidades se piden igual en las dos', () => {
     for (const e of [...Object.keys(TABLAS_MODULOS[2026]), ...Object.keys(TABLAS_IVA[2026])]) expect([e, epigrafeEnLaOrden(2026, e)]).toEqual([e, true])

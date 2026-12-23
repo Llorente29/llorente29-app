@@ -270,3 +270,12 @@ describe('M131T · pequeña dimensión (b.1) y población', () => {
     expect(factores(con('721.2', { ...u, poblacion: 'mas_de_100000' }))).toEqual(['1,00'])
   })
 })
+
+describe('M131T · «no se pueden determinar los datos-base» no salva a quien no puede ir en módulos', () => {
+  const con = (a: Partial<ActividadModulos>) => armar131(entrada({ actividades: [{ ...act, ...a }], filas: [fila({ sinDatosBase: true })], ingresosTrimestre: 1000000 }))
+  it('profesional o fuera de la Orden: no se calcula; un epígrafe de la Orden sin tabla, sí: el 2 % no la necesita', () => {
+    expect(con({ epigrafe: '699', profesional: true }).casillas).toBeNull()
+    expect(con({ epigrafe: '665' }).casillas).toBeNull()
+    expect(con({ epigrafe: '671.5' }).casillas).toMatchObject({ '03': 1000000, '04': 20000 })
+  })
+})

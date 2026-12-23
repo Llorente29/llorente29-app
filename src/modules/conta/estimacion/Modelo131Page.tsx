@@ -421,7 +421,7 @@ function DatosBase({ actividad, anio, filas, ocupado, alCerrar, alGuardar, alBor
               <option value="si">Sí: índice de 0,70 a 0,90 (b.1)</option>
               <option value="no">No</option>
             </select>
-            <span className="au-nota" style={{ whiteSpace: 'normal' }}>Persona física con un solo local, un vehículo como mucho (de hasta 1.000 kg) y no más de dos asalariados.</span></label>
+            <span className="au-nota" style={{ whiteSpace: 'normal' }}>Persona física con un solo local, un vehículo como mucho (de hasta 1.000 kg) y no más de dos asalariados, contados por sus horas de convenio y sin la rebaja por discapacidad o edad.</span></label>
         )}
         {(tabla?.indicesEspeciales === 'autotaxis' || (tabla && tabla.indicesEspeciales === null && peq === 'si')) && (
           <label className="au-campo"><span>Población del municipio (si son varios, la del mayor)</span>

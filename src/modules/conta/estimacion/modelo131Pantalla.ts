@@ -6,7 +6,7 @@
 // Regla de la casa: nada se adivina. Una actividad sin datos-base, sin tabla de su epígrafe o de temporada (sin sus fechas) NO calcula: el 131
 // entero dice qué falta y no enseña casillas, en vez de un cero que parezca bueno.
 import {
-  CASILLAS_131, amortizacionOrden, calcular131, diasActivos, negativosPendientes131, porcentajePago131, porqueSinTabla, rendimientoModulos, tablaDe,
+  CASILLAS_131, amortizacionOrden, calcular131, diasActivos, epigrafeEnLaOrden, negativosPendientes131, porcentajePago131, porqueSinTabla, rendimientoModulos, tablaDe,
   type Casilla131, type Casillas131, type DatosModulos, type PequenaDimension, type Poblacion, type ResultadoRendimiento, type TablaEpigrafe, type Trimestre131,
 } from './modulos'
 import type { Bien } from './bienes'
@@ -121,9 +121,10 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
     const sin = (falta: string): ActividadResuelta => ({ actividad: a, fila, rendimiento: null, falta, porcentaje: null })
     if (!fila) return sin(`Faltan los datos-base de ${nombre} para ${e.ejercicio} (a 1 de enero o al alta).`)
     if (fila.temporadaDias !== null && (!fila.temporadaDesde || !fila.temporadaHasta)) return sin(`${nombre} es de temporada: pon las fechas de la temporada de ${e.ejercicio} para repartir el 131 por días. No se calcula.`)
+    if (a.profesional) return sin(`${nombre} es una actividad profesional: en módulos solo van las empresariales de la Orden. Mira su tipo en la ficha.`)
+    if (a.epigrafe && epigrafeEnLaOrden(e.ejercicio, a.epigrafe) === false) return sin(`${nombre}: ${porqueSinTabla(e.ejercicio, a.epigrafe)}. No se calcula.`)
     if (fila.sinDatosBase) return { actividad: a, fila, rendimiento: null, falta: null, porcentaje: null }
     if (!a.epigrafe) return sin(`${nombre} no tiene epígrafe: sin él no hay tabla de módulos.`)
-    if (a.profesional) return sin(`${nombre} es una actividad profesional: en módulos solo van las empresariales de la Orden. Mira su tipo en la ficha.`)
     const tabla = tablaDe(e.ejercicio, a.epigrafe)
     if (!tabla) return sin(`${nombre}: ${porqueSinTabla(e.ejercicio, a.epigrafe)}. No se calcula con un cero.`)
     const sinUnidad = tabla.modulos.filter((m) => m.clave !== 'asalariado' && fila.unidades[m.clave] === undefined)

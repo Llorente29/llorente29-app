@@ -118,16 +118,21 @@ export const TRAMOS_EMPLEO: readonly { hasta: number; coef: number }[] = [
 /** Coeficiente por incremento de personas asalariadas frente al año anterior (instrucción 2.2 a 1.º), en centésimas. */
 export const COEF_INCREMENTO_EMPLEO = 40
 
-/** Las cifras del epígrafe: «722A» y «849.5» son el 722 y el 8495 de la Orden, que no distingue la letra de ERP10. */
-const cifras = (epigrafe: string) => epigrafe.replace(/[^0-9]/g, '')
+/** Las cifras del epígrafe: «722A», «722.0» y «849.5» son el 722, el 722 y el 8495 de la Orden, que no distingue la letra de ERP10. */
+const cifras = (epigrafe: string) => epigrafe.replace(/[.,]0+(?=\D*$)/, '').replace(/[^0-9]/g, '')
 
 export function tablaDe(ejercicio: number, epigrafe: string): TablaEpigrafe | null {
   return TABLAS_MODULOS[ejercicio]?.[cifras(epigrafe)] ?? null
 }
 
-/** ¿Admite la Orden del año ese epígrafe en módulos? null = no está cargada la lista de ese año, o no hay epígrafe. */
+/**
+ * ¿Admite la Orden del año ese epígrafe en módulos? null = no se puede decir: no está cargada la lista de ese año, no hay epígrafe, es de la
+ * división 0 (ganadería, que la Orden trata aparte) o es un grupo sin subdividir («672») con alguno de sus epígrafes en la lista.
+ */
 export function epigrafeEnLaOrden(ejercicio: number, epigrafe: string): boolean | null {
-  return cifras(epigrafe) ? EN_LA_ORDEN[ejercicio]?.has(cifras(epigrafe)) ?? null : null
+  const c = cifras(epigrafe), lista = EN_LA_ORDEN[ejercicio]
+  if (!c || !lista || c.startsWith('0')) return null
+  return lista.has(c) || ([...lista].some((x) => x.startsWith(c)) ? null : false)
 }
 
 /** Por qué no se calcula un epígrafe sin tabla: porque la Orden no lo admite, o porque Sumied no la tiene cargada. */
