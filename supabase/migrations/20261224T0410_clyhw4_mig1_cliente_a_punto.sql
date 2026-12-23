@@ -1,7 +1,6 @@
 -- supabase/migrations/20261224T0410_clyhw4_mig1_cliente_a_punto.sql
 -- cambia: public._conta_estimacion_recibida_segura(uuid) · prueba: supabase/staging/sql/20261224_clyhw4_mig1_cliente_a_punto_prueba.sql
 -- cambia: public._conta_drive_factura_desde_lectura(uuid,uuid,uuid) · prueba: supabase/staging/sql/20261224_clyhw4_mig1_cliente_a_punto_prueba.sql
--- cambia: public._conta_drive_despertar() · prueba: supabase/staging/sql/20261224_clyhw4_mig1_cliente_a_punto_prueba.sql
 --
 -- MIG1 (Julio, 23/12: «cada vez que se vaya metiendo en Sumied uno, hay que prepararlo para que […] lea los drives, contabilice, compare con
 -- ERP10») · Cada empresa que entra desde ERP10 queda preparada sola. Cada diez minutos, a la que tiene su código de ERP10, está activa y ha acabado
@@ -18,7 +17,7 @@
 --   · una recibida que se parece a otra traída de ERP10 o ya guardada (proveedor, total y fecha a tres días o menos) ya no se guarda sola: la mira una persona;
 --   · una factura de la carpeta que ha emitido el propio cliente no entra como compra suya.
 --
--- AÑADE una tabla, una columna con valor por defecto, cuatro funciones y un cron. CAMBIA, con su respaldo, tres funciones (misma firma). Escribe solo
+-- AÑADE una tabla, una columna con valor por defecto, cinco funciones y un cron. CAMBIA, con su respaldo, dos funciones (misma firma). Escribe solo
 -- filas nuevas en company_purchase_setting (una por autónomo, si no la tiene). Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261224T0410_clyhw4_mig1_cliente_a_punto.down.sql
 
@@ -161,7 +160,6 @@ grant execute on function public.conta_drive_buscada(uuid, jsonb, text) to servi
 -- ── 4 · Lo que cambia ───────────────────────────────────────────────────────────────────────────────────────────────────
 select public._respaldar_funcion('public._conta_estimacion_recibida_segura(uuid)', '20261224T0410_clyhw4_mig1_cliente_a_punto');
 select public._respaldar_funcion('public._conta_drive_factura_desde_lectura(uuid,uuid,uuid)', '20261224T0410_clyhw4_mig1_cliente_a_punto');
-select public._respaldar_funcion('public._conta_drive_despertar()', '20261224T0410_clyhw4_mig1_cliente_a_punto');
 
 CREATE OR REPLACE FUNCTION public._conta_estimacion_recibida_segura(p_invoice uuid)
  RETURNS jsonb
@@ -311,26 +309,6 @@ begin
              'texto', coalesce(v_r->>'texto', '') || ' Es de un mes ya bloqueado: mírala antes de validarla.');
   end if;
   return v_r;
-end $function$;
-
-CREATE OR REPLACE FUNCTION public._conta_drive_despertar()
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-declare v_secreto text;
-begin
-  if not exists (select 1 from public.conta_drive_carpeta where activa)
-     and not exists (select 1 from public.conta_cliente_a_punto where drive_mirado_en is null) then return; end if;
-  select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
-  if v_secreto is null or to_regprocedure('net.http_post(text,jsonb,jsonb,jsonb,integer)') is null then
-    raise warning 'DRV1 · sin cron_secret o sin pg_net: no se despierta conta-drive-gastos';
-    return;
-  end if;
-  perform net.http_post(url := public._project_url() || '/functions/v1/conta-drive-gastos',
-    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto),
-    body := jsonb_build_object('accion', 'reloj'), timeout_milliseconds := 300000);
 end $function$;
 
 -- ── 5 · El reloj ────────────────────────────────────────────────────────────────────────────────────────────────────────

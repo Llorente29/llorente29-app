@@ -1,7 +1,7 @@
 # MIG1 · Cada empresa que entra desde ERP10 queda preparada sola: su carpeta de Drive y contabilizar lo seguro. Rama claude/project-thread-clyhw4.
 #
-#   0410  AÑADE una tabla, una columna con valor por defecto, cinco funciones y un cron. CAMBIA tres funciones (misma firma, con respaldo): «¿es segura?»
-#         y la lectura de Drive, más estrictas, y el despertador de Drive. Al aplicarse no escribe en filas; lo hace el cron, unos minutos después.
+#   0410  AÑADE una tabla, una columna con valor por defecto, cinco funciones y un cron. CAMBIA dos funciones (misma firma, con respaldo): «¿es segura?»
+#         y la lectura de Drive, más estrictas. Al aplicarse no escribe en filas; lo hace el cron, unos minutos después.
 #         Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4.sql
 supabase/migrations/20261224T0410_clyhw4_mig1_cliente_a_punto.sql
