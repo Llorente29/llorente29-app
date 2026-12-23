@@ -1,8 +1,8 @@
 {
- "_que": "Un índice en supplier_invoice y unas filas de conta_alta_bloque_item y conta_alta_bloque. El contexto de verdad lo mide el workflow en el ensayo.",
+ "_que": "Una línea (el orden) de conta_erp10_cuadre_reservar. El contexto de verdad lo mide el workflow en el ensayo.",
  "medido": "2026-12-22T12:39Z",
  "tanda": {
-  "supabase/migrations/20261223T0725_ca48ee_alta_bloque_comentarios.sql": "e853d8aa3fa900ed06aed2187a1702e1"
+  "supabase/migrations/20261223T0740_ca48ee_cuadre_por_turno.sql": "c0c1b0e785d393cfa80f70d5ea36156f"
  },
  "contexto": {
   "tablas": [],
