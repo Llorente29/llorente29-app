@@ -48,6 +48,8 @@ export interface EmitidaSumied extends EmitidaSociedad {
    * de una factura de ERP10 que falta en el libro que su asiento sí está (medido el 22/12: 92 de QBO en 2026).
    */
   fueraDelLibro?: boolean
+  /** CN5f · La factura no trae NIF y el que va aquí es el de la ficha del proveedor. Si ERP10 tampoco lo tiene, las dos dicen lo mismo. */
+  nifHeredado?: boolean
   /** Cuándo se emitió (o se contabilizó, una recibida) y cuándo entró en ERP10 (nacidas en Sumied). */
   emitidaEn: string | null; entroEn: string | null
   /** CN5b · Su asiento en Sumied, si se sabe (una recibida que todavía no sale por una regla se pregunta por él). */
@@ -73,7 +75,8 @@ const deNumero = (x: number | null | undefined): string | null => {
   return /^\d{8}$/.test(t) ? `${t.slice(0, 4)}-${t.slice(4, 6)}-${t.slice(6, 8)}` : null
 }
 export const facturaComparable = (x: string) => x.replace(/\s+/g, '').toUpperCase()
-const nifComparable = (x: string) => nifLimpio(x).replace(/[^0-9A-Z]/g, '')
+/** CN5f · Sin adornos y sin el «ES» de delante: ERP10 lo guarda de las dos formas (ESB00000000 y B00000000) y es el mismo NIF. */
+const nifComparable = (x: string) => nifLimpio(x).replace(/[^0-9A-Z]/g, '').replace(/^ES(?=[0-9A-Z]{9}$)/, '')
 export const claveErp10 = (f: Pick<EmitidaSociedad, 'ejercicio' | 'serie' | 'documento'>): string | null =>
   f.ejercicio == null || f.serie == null || f.documento == null ? null : `${f.ejercicio}|${f.serie}|${f.documento}`
 
@@ -145,7 +148,7 @@ function porTipo(ts: readonly TramoSociedad[]): TramoSociedad[] {
 }
 
 /** En qué no es igual la misma factura a los dos lados: cada cosa, en palabras. Vacío: es igual al céntimo. */
-export function enQueDifieren(s: EmitidaSociedad, r: EmitidaSociedad): { que: string; sumied: string; erp10: string }[] {
+export function enQueDifieren(s: EmitidaSociedad & Pick<EmitidaSumied, 'nifHeredado'>, r: EmitidaSociedad): { que: string; sumied: string; erp10: string }[] {
   const out: { que: string; sumied: string; erp10: string }[] = []
   const mira = (que: string, a: string | number, b: string | number, va: string, vb: string) => { if (a !== b) out.push({ que, sumied: va, erp10: vb }) }
   mira('total', s.total, r.total, euros(s.total), euros(r.total))
@@ -159,7 +162,7 @@ export function enQueDifieren(s: EmitidaSociedad, r: EmitidaSociedad): { que: st
   mira('n.º de factura', facturaComparable(s.factura), facturaComparable(r.factura), s.factura || 'sin número', r.factura || 'sin número')
   mira('fecha de la factura', s.fechaFactura ?? '', r.fechaFactura ?? '', dia(s.fechaFactura), dia(r.fechaFactura))
   mira('fecha del asiento', s.fecha ?? '', r.fecha ?? '', dia(s.fecha), dia(r.fecha))
-  mira('NIF', nifComparable(s.nif), nifComparable(r.nif), s.nif.trim() || 'sin NIF', r.nif.trim() || 'sin NIF')
+  if (!(s.nifHeredado && !nifComparable(r.nif))) mira('NIF', nifComparable(s.nif), nifComparable(r.nif), s.nif.trim() || 'sin NIF', r.nif.trim() || 'sin NIF')
   return out
 }
 

@@ -102,6 +102,14 @@ describe('CN5a · emitidas de una sociedad', () => {
     const a = f(1, { tramos: [{ base: 1, tipo: 10, cuota: 1 }, { base: 2, tipo: 21, cuota: 2 }] })
     expect(enQueDifieren(a, { ...a, tramos: [...a.tramos].reverse() })).toEqual([])
     expect(enQueDifieren(a, { ...a, nif: ' b-00000000' })).toEqual([])
+    // CN5f · Con y sin «ES» es el mismo; el de otro país, no; y un NIF que empieza por ES sin ser un prefijo se queda como está.
+    expect(enQueDifieren(a, { ...a, nif: 'ESB00000000' })).toEqual([])
+    expect(enQueDifieren(a, { ...a, nif: 'PTB00000000' }).map((x) => x.que)).toEqual(['NIF'])
+    expect(enQueDifieren({ ...a, nif: 'ES0000000' }, { ...a, nif: '0000000' }).map((x) => x.que)).toEqual(['NIF'])
+    // CN5f · Sin NIF en ERP10 ni en la factura de Sumied (el que se enseña es el del proveedor): iguales. Si ERP10 tiene otro, no.
+    expect(enQueDifieren({ ...a, nifHeredado: true }, { ...a, nif: '' })).toEqual([])
+    expect(enQueDifieren({ ...a, nifHeredado: true }, { ...a, nif: 'B00000001' }).map((x) => x.que)).toEqual(['NIF'])
+    expect(enQueDifieren(a, { ...a, nif: '' }).map((x) => x.que)).toEqual(['NIF'])
     expect(enQueDifieren(a, { ...a, retencion: 15, nif: '' }).map((x) => x.que)).toEqual(['retención', 'NIF'])
   })
   it('de la fila de ERP10: cliente es emitida, proveedor no, y otra cuenta no se adivina', () => {
