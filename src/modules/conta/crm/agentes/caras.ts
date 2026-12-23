@@ -1,13 +1,13 @@
 // src/modules/conta/crm/agentes/caras.ts
 //
-// IAN5 · La cara de cada agente: la de la casa (nombre, frase y avatar) con lo que el despacho haya cambiado encima. Los avatares son
-// dibujos propios. La foto la pone el despacho, encogida aquí antes de guardarla.
+// IAN5 · La cara de cada agente: la de la casa (nombre, frase y avatar) con lo que el despacho haya cambiado encima. Los retratos son
+// de personas inventadas, hechos con IA (retratos/LICENCIA.md). La foto la pone el despacho, encogida aquí antes de guardarla.
 import { AGENTES, type Agente, type IdAgente } from '../../../../../supabase/functions/_shared/agentes/agentes.ts'
-import nora from '@/modules/conta/crm/agentes/retratos/nora.svg'
-import clara from '@/modules/conta/crm/agentes/retratos/clara.svg'
-import alma from '@/modules/conta/crm/agentes/retratos/alma.svg'
-import gil from '@/modules/conta/crm/agentes/retratos/gil.svg'
-import justo from '@/modules/conta/crm/agentes/retratos/justo.svg'
+import nora from '@/modules/conta/crm/agentes/retratos/nora.jpg'
+import clara from '@/modules/conta/crm/agentes/retratos/clara.jpg'
+import alma from '@/modules/conta/crm/agentes/retratos/alma.jpg'
+import gil from '@/modules/conta/crm/agentes/retratos/gil.jpg'
+import justo from '@/modules/conta/crm/agentes/retratos/justo.jpg'
 
 export const AVATARES: Readonly<Record<string, string>> = { nora, clara, alma, gil, justo }
 
