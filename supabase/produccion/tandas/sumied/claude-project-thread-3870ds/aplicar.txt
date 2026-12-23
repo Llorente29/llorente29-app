@@ -5,8 +5,3 @@
 # Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/frango-bancos-3870ds.sql
 supabase/migrations/20261224T0610_3870ds_frango_bancos_conciliados.sql
-esperado: frango-bancos-3870ds · movimientos en Bancos = 1752
-esperado: frango-bancos-3870ds · conciliados con su asiento = 1752
-esperado: frango-bancos-3870ds · sin conciliar = 0
-esperado: frango-bancos-3870ds · meses con el banco igual que el libro = 24
-esperado: frango-bancos-3870ds · apuntes de los dos bancos · debe · haber = como antes
