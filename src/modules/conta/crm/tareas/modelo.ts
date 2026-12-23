@@ -135,9 +135,13 @@ export const nombreEstado = (e: EstadoTarea): string => ESTADOS.find((x) => x.cl
 export const nombrePrioridad = (p: number): string => PRIORIDADES[Math.max(0, Math.min(4, p))]
 export const estaAbierta = (e: EstadoTarea): boolean => e !== 'hecha' && e !== 'cancelada'
 
+// Se crean una vez: hacerlo en cada llamada es lo que tarda, y una lista larga pregunta el día de cada tarea varias veces.
+const FORMATO_DIA = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' })
+const FORMATO_HORA = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
 /** El día (AAAA-MM-DD) de un instante en Madrid. */
 export function diaMadrid(instante: Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(instante)
+  return FORMATO_DIA.format(instante)
 }
 
 const sumarDias = (dia: string, n: number): string => {
@@ -291,7 +295,7 @@ export function diasDelMes(anio: number, mes: number): { dia: string; delMes: bo
 /** Al mover una tarea a otro día en el calendario, conserva su hora de Madrid (o las 18:00 si no tenía). */
 export function moverAlDia(venceAt: string | null, dia: string): string {
   const hora = venceAt
-    ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(venceAt))
+    ? FORMATO_HORA.format(new Date(venceAt))
     : '18:00'
   return instanteMadrid(dia, hora)
 }
@@ -299,7 +303,7 @@ export function moverAlDia(venceAt: string | null, dia: string): string {
 /** «2026-12-14» + «18:00» de Madrid a un instante ISO (con el horario de verano que toque ese día). */
 export function instanteMadrid(dia: string, hora: string): string {
   const supuesto = new Date(`${dia}T${hora}:00Z`)
-  const enMadrid = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(supuesto)
+  const enMadrid = FORMATO_HORA.format(supuesto)
   const [h1, m1] = hora.split(':').map(Number)
   const [h2, m2] = enMadrid.split(':').map(Number)
   let dif = (h2 * 60 + m2) - (h1 * 60 + m1)
@@ -312,7 +316,7 @@ export function instanteMadrid(dia: string, hora: string): string {
 export function aCampoFecha(iso: string | null): string {
   if (!iso) return ''
   const d = new Date(iso)
-  const hora = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d)
+  const hora = FORMATO_HORA.format(d)
   return `${diaMadrid(d)}T${hora}`
 }
 
