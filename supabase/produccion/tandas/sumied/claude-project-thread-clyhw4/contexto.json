@@ -1,0 +1,16 @@
+{
+ "_que": "MIG1 · lectura provisional. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T20:30Z",
+ "tanda": {
+  "supabase/migrations/20261224T0400_clyhw4_mig1_lectura.sql": "a1f8cae1905e8668e312c0cee2756a90"
+ },
+ "contexto": {
+  "tablas": ["public.accounts", "public.company", "public.conta_drive_carpeta"],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {"tablas": [], "funciones": []},
+  "usos": {},
+  "registro": []
+ }
+}

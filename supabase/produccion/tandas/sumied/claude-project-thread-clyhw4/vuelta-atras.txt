@@ -1,0 +1,3 @@
+# lectura provisional
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4.sql
+supabase/vuelta-atras/20261224T0400_clyhw4_mig1_lectura.down.sql
