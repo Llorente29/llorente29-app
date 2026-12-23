@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1639-1",
+  "pr": 1639,
+  "fecha": "2026-12-23T21:19:03Z",
+  "producto": "sumied",
+  "apartado": "Facturas",
+  "frase": "al leer una factura, Sumied la lee dos veces y, si el número, la fecha, el NIF o el total no coinciden, te avisa para que la mires antes de guardarla.",
+  "ruta": null
+ }
+]
