@@ -69,6 +69,8 @@ const EXCEPCIONES: Record<string, string> = {
   'ventas/facturas/asiento/:entryId': 'redirección al asiento',
   'facturacion/emitidas': 'redirección a Ventas › Facturas',
   'facturacion/emitidas/nueva': 'redirección a Nueva factura',
+  'crm/cobros': 'redirección a CRM › Embudos, pestaña Cobros',
+  'crm/constituciones': 'redirección a CRM › Embudos, pestaña Constituciones',
   'ajustes/muestra-piezas': 'redirección al sistema de diseño',
   'ajustes/empresa/:apartado': 'dirección vieja del móvil: lleva a su entrada de Ajustes',
   // Pantallas que se abren a propósito por otro camino.

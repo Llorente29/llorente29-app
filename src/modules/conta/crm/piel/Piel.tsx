@@ -5,7 +5,7 @@
 // atributos y los vacíos. Todas las pantallas del CRM van dentro de <MarcoCrm>, que pone la piel (piel.css).
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Search, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, MessagesSquare, RefreshCw, Sun, Users, Contact, FileStack, UserCog, Wallet, LineChart, Sparkles, Building2, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Search, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, MessagesSquare, RefreshCw, Sun, Users, Contact, FileStack, UserCog, Filter, LineChart, Sparkles, type LucideIcon } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { Campana } from '@/modules/conta/avisos/Campana'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
@@ -28,8 +28,8 @@ const PanelPersona = lazy(() => import('@/modules/conta/crm/equipo/PanelPersona'
 export const EVENTO_BUSCAR = 'crm:buscar'
 
 const ICONOS: Record<IconoCrm, LucideIcon> = {
-  indicadores: LineChart, agentes: Sparkles, constituciones: Building2,
-  hoy: Sun, clientes: Contact, bandeja: Inbox, tareas: CheckCircle2, fichas: Kanban, informes: BarChart3, equipo: Users, copia: RefreshCw, chat: MessagesSquare, cobros: Wallet, reparto: UserCog, plantillas: FileStack,
+  indicadores: LineChart, agentes: Sparkles, embudos: Filter,
+  hoy: Sun, clientes: Contact, bandeja: Inbox, tareas: CheckCircle2, fichas: Kanban, informes: BarChart3, equipo: Users, copia: RefreshCw, chat: MessagesSquare, reparto: UserCog, plantillas: FileStack,
 }
 
 /** El cuadrado de color con su icono en blanco. */

@@ -10,7 +10,8 @@ describe('adónde lleva un aviso', () => {
     expect(destino({ objeto: 'tarea', objeto_id: 't' })).toBe('/conta/crm/tareas?tarea=t')
     expect(destino({ url: null, objeto: 'chat', objeto_id: 'c' })).toBe('/conta/crm/chat?chat=c')
     expect(destino({ objeto: 'conversacion', objeto_id: 'v' })).toBe('/conta/crm?conversacion=v')
-    expect(destino({ objeto: 'registro', objeto_id: 'r' })).toBe('/conta/crm?ficha=r')
+    expect(destino({ objeto: 'registro', objeto_id: 'r' })).toBe('/conta/crm/embudos?ficha=r')
+    expect(destino({ url: '/conta/crm?ficha=r', objeto: 'registro', objeto_id: 'r' })).toBe('/conta/crm/embudos?ficha=r')
     expect(destino({ objeto: null, objeto_id: null })).toBe('/conta/crm/hoy')
   })
   it('nunca fuera de Sumied', () => {

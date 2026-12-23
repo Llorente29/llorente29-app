@@ -229,8 +229,9 @@ export const leerPuntos = (tarea: string) =>
   leer<Punto[]>(tabla('conta_crm_tarea_punto').select('id, lista, orden, texto, responsable_id, vence_at, hecho_at, donde_texto, donde_ruta, rojo_si, quien_texto, a_clientes')
     .eq('tarea_id', tarea).order('lista').order('orden').order('creado_at'), 'la lista de verificación')
 
-export async function ponerPunto(cuenta: string, tarea: string, texto: string, orden: number): Promise<void> {
-  const { error } = await tabla('conta_crm_tarea_punto').insert({ account_id: cuenta, tarea_id: tarea, texto, orden })
+/** Sin `lista`, va a la de fábrica («Lista de verificación»). */
+export async function ponerPunto(cuenta: string, tarea: string, texto: string, orden: number, lista?: string): Promise<void> {
+  const { error } = await tabla('conta_crm_tarea_punto').insert({ account_id: cuenta, tarea_id: tarea, texto, orden, ...(lista ? { lista } : {}) })
   if (error) throw new Error(mensaje('No se pudo añadir el punto', error))
 }
 
@@ -296,6 +297,31 @@ export async function miCronometro(yo: string): Promise<{ tarea_id: string; inic
   return filas[0] ?? null
 }
 
+/** Los minutos ya apuntados en una tarea, de todos, sin contar los cronómetros en marcha. */
+export async function leerMinutos(tarea: string): Promise<number> {
+  const ts = await leer<{ inicio_at: string; fin_at: string | null; minutos: number | null }[]>(
+    tabla('conta_crm_tarea_tiempo').select('inicio_at, fin_at, minutos').eq('tarea_id', tarea), 'el tiempo de la tarea')
+  return ts.reduce((s, x) => s + (x.minutos ?? (x.fin_at ? Math.max(0, Math.round((Date.parse(x.fin_at) - Date.parse(x.inicio_at)) / 60_000)) : 0)), 0)
+}
+
 export const leerPlantillas = (cuenta: string) =>
   leer<{ id: string; nombre: string; sector: string | null }[]>(
     tabla('conta_crm_tarea_plantilla').select('id, nombre, sector').eq('account_id', cuenta).is('archivado_at', null).order('nombre'), 'las plantillas')
+
+// ── TAR4 · El recordatorio de una tarea: cada persona ve y cambia solo los suyos ──
+export interface Recordatorio { id: string; at: string }
+
+/** Los míos que aún no han sonado, el primero antes. */
+export const leerRecordatorios = (tarea: string) =>
+  leer<Recordatorio[]>(tabla('conta_crm_tarea_recordatorio').select('id, at').eq('tarea_id', tarea).is('enviado_at', null).order('at'), 'tus recordatorios')
+
+/** Deja uno solo, a esa hora; null los quita. Primero se pone el nuevo: si falla, el de antes sigue. */
+export async function ponerRecordatorio(cuenta: string, tarea: string, at: string | null, antes: Recordatorio[]): Promise<void> {
+  if (at) {
+    const { error } = await tabla('conta_crm_tarea_recordatorio').insert({ account_id: cuenta, tarea_id: tarea, at })
+    if (error) throw new Error(mensaje('No se ha podido poner el recordatorio', error))
+  }
+  if (!antes.length) return
+  const { error } = await tabla('conta_crm_tarea_recordatorio').delete().in('id', antes.map((r) => r.id))
+  if (error) throw new Error(mensaje('No se ha podido quitar el recordatorio de antes', error))
+}

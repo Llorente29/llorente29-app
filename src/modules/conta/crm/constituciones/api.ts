@@ -52,3 +52,29 @@ export async function guardar(c: Pick<Constitucion, 'id' | 'actualizado_at'>, ca
   const l = await filas<{ id: string }>(tabla('conta_crm_registro').update(cambios as never).eq('id', c.id).eq('actualizado_at', c.actualizado_at).select('id'), 'No se ha guardado')
   if (!l.length) throw new Error('No se ha guardado: otra persona acaba de cambiarla, o no tienes permiso. Ya ves la versión de ahora; repite el cambio.')
 }
+
+/**
+ * «Deshacer» un cambio de paso: vuelve al de antes con los días que llevaba allí (al mover, la base pone el contador a cero).
+ * Sin pedir otra vez el motivo de un cliente suspendido: ya se escribió al moverla.
+ */
+export async function devolverAlPaso(id: string, paso: string, desde: string): Promise<void> {
+  await rpc<void>('conta_crm_mover', { p_registro: id, p_paso: paso, p_origen: 'pantalla' })
+  const l = await filas<{ id: string }>(tabla('conta_crm_registro').update({ paso_desde: desde } as never).eq('id', id).select('id'), 'Vuelve a su paso, pero los días empiezan a contar hoy')
+  if (!l.length) throw new Error('Vuelve a su paso, pero los días empiezan a contar hoy.')
+}
+
+/** Quién lleva una tarjeta de cualquier embudo (en las de Cobros es lo único que se cambia a mano). */
+export async function ponerResponsable(id: string, quien: string | null): Promise<void> {
+  const l = await filas<{ id: string }>(tabla('conta_crm_registro').update({ responsable_id: quien } as never).eq('id', id).select('id'), 'No se ha cambiado quién la lleva')
+  if (!l.length) throw new Error('No puedes cambiar quién la lleva.')
+}
+
+/** En qué embudo está una tarjeta (para abrirla desde un aviso): su clave y, si es de Cobros, su empresa. Null si no la ves. */
+export async function dondeEsta(cuenta: string, id: string): Promise<{ embudo: string | null; empresa: string | null } | null> {
+  const r = await filas<{ embudo_id: string | null; datos: { company_id?: string } | null }>(
+    tabla('conta_crm_registro').select('embudo_id, datos').eq('account_id', cuenta).eq('id', id).limit(1), 'La tarjeta')
+  if (!r[0]) return null
+  if (!r[0].embudo_id) return { embudo: null, empresa: null }
+  const e = await filas<{ clave: string }>(tabla('conta_crm_embudo').select('clave').eq('account_id', cuenta).eq('id', r[0].embudo_id).limit(1), 'Su embudo')
+  return { embudo: e[0]?.clave ?? null, empresa: r[0].datos?.company_id ?? null }
+}

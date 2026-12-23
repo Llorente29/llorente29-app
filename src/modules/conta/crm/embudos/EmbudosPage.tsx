@@ -1,0 +1,355 @@
+// src/modules/conta/crm/embudos/EmbudosPage.tsx
+//
+// EMB1 · «Embudos», en /conta/crm/embudos (maqueta «Tareas y embudos», aprobada por Julio el 23/12): todos los embudos en una
+// pantalla, uno por pestaña, con lo que sigue vivo y lo que está parado.
+//   · CONSTITUCIONES (CIR1): se arrastran o se pasan con un botón, con «Deshacer». Pasar con algo sin marcar avisa y no bloquea.
+//   · COBROS (C7a): una tarjeta por nota de cargo, que mueve la base con lo que pasa en el banco. Aquí no se arrastra: se mira,
+//     se cambia quién la lleva y se va a Revisar el cobro. Sus ajustes y la cobranza de fin de mes, en «Ajustes».
+//   · Al pulsar una tarjeta se abre AL LADO (PanelEmbudo). Tablero o lista. Buscar, solo paradas, persona y orden.
+//   · Cada tarjeta dice su próxima tarea: en rojo si va tarde, y si una constitución no tiene ninguna, también.
+//   · ?embudo= la pestaña; ?ficha= la tarjeta abierta (sin ?embudo= se busca de cuál es); ?empresa=, ?mes= y ?ajustes=1, de Cobros.
+// Atajos: / buscar, Esc cerrar. Todo cambio dice en pantalla lo que ha pasado (regla 8).
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Building2, Columns3, Euro, List, Plus, Search, Settings } from 'lucide-react'
+import { rutaCobroGestoria, rutaConta } from '@/config/navegacion'
+import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import * as canal from '@/modules/conta/crm/canal'
+import { archivarFicha, moverFicha } from '@/modules/conta/crm/api'
+import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
+import { Cabecera, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
+import MenuCelda, { type MenuAbierto } from '@/modules/conta/crm/tareas/MenuCelda'
+import Tostada from '@/modules/conta/crm/tareas/Tostada'
+import { useTostada } from '@/modules/conta/crm/tareas/useTostada'
+import * as cons from '@/modules/conta/crm/constituciones/api'
+import { conPunto, nombreDe as nombreSociedad, PASO_NUEVO, type Constitucion } from '@/modules/conta/crm/constituciones/modelo'
+import NuevaConstitucion from '@/modules/conta/crm/constituciones/NuevaConstitucion'
+import DatosConstitucion from '@/modules/conta/crm/constituciones/DatosConstitucion'
+import AjustesCobros from '@/modules/conta/crm/cobros/AjustesCobros'
+import { euros, nombreMes } from '@/modules/conta/crm/cobros/modelo'
+import TableroEmbudo from './TableroEmbudo'
+import ListaEmbudo from './ListaEmbudo'
+import PanelEmbudo, { type Hacer } from './PanelEmbudo'
+import { claveFichas, useCobros, useConstituciones } from './useTableros'
+import { cuenta as cuentaDe, EMBUDOS, enLista, esEmbudo, esOrden, filtrando, filtrar, fraseDeMover, NADIE, ordenar, ORDENES, SIN_FILTRO, todas, type ClaveEmbudo, type FiltroEmbudo, type Orden, type PasoEmbudo, type TarjetaEmbudo } from './modelo'
+import type { AbrirPersona } from './piezas'
+import '@/modules/conta/crm/tareas/tareas.css'
+import '@/modules/conta/crm/tareas/lista.css'
+import './embudos.css'
+
+type Forma = 'tablero' | 'lista'
+const CLAVE_EMBUDO = 'sumied.embudos.cual'
+const CLAVE_FORMA = 'sumied.embudos.forma'
+const CLAVE_ORDEN = 'sumied.embudos.orden'
+const leer = (clave: string) => { try { return window.localStorage.getItem(clave) } catch { return null } }
+const recordar = (clave: string, valor: string) => { try { window.localStorage.setItem(clave, valor) } catch { /* sin almacén: solo se pierde el recuerdo */ } }
+const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e))
+
+export default function EmbudosPage() {
+  const { accountId: cuenta, userId: yo, esAdmin } = useCuentaConta()
+  if (!cuenta) return <p style={{ padding: 24 }}>Cargando la cuenta…</p>
+  return <Embudos key={cuenta} cuenta={cuenta} yo={yo ?? null} esAdmin={esAdmin} />
+}
+
+function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; esAdmin: boolean }) {
+  const qc = useQueryClient()
+  const navegar = useNavigate()
+  const { empresas, activa } = useEmpresas()
+  const [params, setParams] = useSearchParams()
+  const [forma, setForma] = useState<Forma>(() => (leer(CLAVE_FORMA) === 'lista' ? 'lista' : 'tablero'))
+  const [ordenElegido, setOrden] = useState<Orden>(() => { const o = leer(CLAVE_ORDEN); return esOrden(o) ? o : 'urgente' })
+  const [filtro, setFiltro] = useState<FiltroEmbudo>(SIN_FILTRO)
+  const [creando, setCreando] = useState(false)
+  const [quitando, setQuitando] = useState<string | null>(null)
+  const [menu, setMenu] = useState<MenuAbierto | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const { tostada, decir, callar } = useTostada()
+  const buscar = useRef<HTMLInputElement>(null)
+
+  const [recordado] = useState(() => leer(CLAVE_EMBUDO))
+  const pedido = params.get('embudo')
+  const cual: ClaveEmbudo = esEmbudo(pedido) ? pedido : esEmbudo(recordado) ? recordado : 'constituciones'
+  const esCobros = cual === 'cobros'
+  const nombreEmbudo = EMBUDOS.find((e) => e.clave === cual)!.nombre
+  const empresa = empresas.find((e) => e.id === params.get('empresa')) ?? activa ?? empresas[0] ?? null
+  const fichaPedida = params.get('ficha')
+  const ajustes = esCobros && params.get('ajustes') === '1'
+
+  const poner = useCallback((cambios: Record<string, string | null>) => setParams((p) => {
+    const n = new URLSearchParams(p)
+    for (const [k, v] of Object.entries(cambios)) { if (v) n.set(k, v); else n.delete(k) }
+    return n
+  }, { replace: true }), [setParams])
+
+  const C = useConstituciones(cuenta)
+  const K = useCobros(cuenta, empresa?.id ?? null, params.get('mes'))
+  const T = esCobros ? K : C
+  const cifras = { constituciones: cuentaDe(C.cols), cobros: cuentaDe(K.cols) }
+
+  // Un aviso trae la tarjeta y no de qué embudo es: se mira, y si no es de ninguno de estos, a la pantalla de fichas.
+  const sinEmbudo = !!fichaPedida && !esEmbudo(pedido)
+  const dondeQ = useQuery({ queryKey: ['crm', cuenta, 'donde-esta', fichaPedida], queryFn: () => cons.dondeEsta(cuenta, fichaPedida!), enabled: sinEmbudo, staleTime: 60_000 })
+  useEffect(() => {
+    if (!sinEmbudo || !dondeQ.isSuccess) return
+    const d = dondeQ.data
+    if (d?.embudo === 'constitucion_circe') poner({ embudo: 'constituciones' })
+    else if (d?.embudo === 'cobros') poner({ embudo: 'cobros', empresa: d.empresa })
+    else navegar(`${rutaConta('crm')}?ficha=${fichaPedida}`, { replace: true })
+  }, [sinEmbudo, dondeQ.isSuccess, dondeQ.data, fichaPedida, navegar, poner])
+
+  const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000 })
+  const personas = useMemo(() => personasQ.data ?? [], [personasQ.data])
+  const nombreDe = useCallback((u: string | null) => (u ? personas.find((p) => p.user_id === u)?.nombre ?? 'Otra persona' : 'Nadie'), [personas])
+
+  // Las constituciones no tienen importe: si se eligió en Cobros, aquí manda lo urgente.
+  const orden: Orden = !esCobros && ordenElegido === 'importe' ? 'urgente' : ordenElegido
+  const vistas = useMemo(() => ordenar(filtrar(T.cols, filtro), orden), [T.cols, filtro, orden])
+  const filas = useMemo(() => enLista(vistas, orden), [vistas, orden])
+  const pasos = T.cols.map((c) => c.paso)
+  const abierta = fichaPedida && !sinEmbudo ? todas(T.cols).find((t) => t.id === fichaPedida) ?? null : null
+  const constitucion = !esCobros && abierta ? C.fichas.find((f) => f.id === abierta.id) ?? null : null
+  const nota = esCobros && abierta ? K.notas.find((n) => n.id === abierta.id) ?? null : null
+  const hay = todas(T.cols).length > 0
+  const { cerrar, alternar } = { cerrar: () => poner({ ficha: null }), alternar: (id: string) => poner({ embudo: cual, ficha: fichaPedida === id ? null : id }) }
+
+  // Primero se corta lo que se esté leyendo: react-query no repite una primera lectura a medias (visto en Tareas).
+  const releer = useCallback(async () => {
+    const claves = [['crm', cuenta, 'constituciones'], ['crm', cuenta, 'cobros'], ['crm', 'tareas'], ['crm', 'ficha']]
+    await Promise.all(claves.map((queryKey) => qc.cancelQueries({ queryKey })))
+    await Promise.all(claves.map((queryKey) => qc.invalidateQueries({ queryKey })))
+  }, [qc, cuenta])
+
+  /** Hace algo y lo dice: su frase, o la frase y cómo deshacerlo. Si falla, el porqué. Al acabar, vuelve a leer. */
+  const hacer = useCallback<Hacer>(async (f) => {
+    const fallo = (e: unknown) => decir(false, mensaje(e))
+    setOcupado(true)
+    try {
+      const r = await f()
+      if (typeof r === 'string') decir(true, r)
+      else if (r) decir(true, r.texto, () => void r.deshacer().then((t) => decir(true, t), fallo).then(releer))
+      return true
+    } catch (e) { fallo(e); return false } finally {
+      await releer()
+      setOcupado(false)
+    }
+  }, [decir, releer])
+
+  /** Cambia una constitución en pantalla antes de que conteste la base; si falla, al volver a leer queda como estaba. */
+  const alMomento = async (id: string, cambios: Partial<Constitucion>) => {
+    const queryKey = claveFichas(cuenta, C.circe?.id)
+    await qc.cancelQueries({ queryKey })
+    qc.setQueryData<Constitucion[]>(queryKey, (l) => l?.map((x) => (x.id === id ? { ...x, ...cambios } : x)))
+  }
+  const mover = (t: TarjetaEmbudo, a: PasoEmbudo) => {
+    if (ocupado) return
+    void hacer(async () => {
+      await alMomento(t.id, { paso_id: a.id, paso_desde: new Date().toISOString() })
+      await moverFicha(cuenta, t.id, a.id, a.nombre)
+      return {
+        texto: fraseDeMover(t, a),
+        deshacer: async () => { await cons.devolverAlPaso(t.id, t.paso.id, t.pasoDesde); return `${t.nombre} vuelve a «${t.paso.nombre}».` },
+      }
+    })
+  }
+  const marcar = (c: Constitucion) => (clave: string, hecho: boolean) => void hacer(async () => {
+    const datos = conPunto(c.datos, clave, hecho)
+    await alMomento(c.id, { datos })
+    await cons.guardar(c, { datos })
+  })
+  const abrirPersona: AbrirPersona = (t, ancla) => {
+    const opcion = (u: string, nombre: string) => ({ clave: u, nombre, nodo: <CaraDeUsuario userId={u} nombre={nombreDe(u)} tam={22} /> })
+    const elegir = (u: string | null) => {
+      if (u === t.responsableId) return
+      const frase = (x: string | null) => (!x ? `${t.nombre}: sin responsable.` : x === yo ? `${t.nombre}: ahora la llevas tú.` : `${t.nombre}: ahora la lleva ${nombreDe(x)}.`)
+      void hacer(async () => {
+        await cons.ponerResponsable(t.id, u)
+        return { texto: frase(u), deshacer: async () => { await cons.ponerResponsable(t.id, t.responsableId); return frase(t.responsableId) } }
+      })
+    }
+    setMenu({
+      ancla, titulo: 'Persona', alElegir: (u) => elegir(u === NADIE ? null : u),
+      opciones: [...(yo ? [opcion(yo, 'Yo')] : []), ...personas.filter((p) => p.user_id !== yo).map((p) => opcion(p.user_id, p.nombre)),
+        { clave: NADIE, nombre: 'Nadie', nodo: <span className="tl-nadie" aria-hidden>?</span> }],
+    })
+  }
+
+  // Las que siguen vivas en el embudo de la vía tradicional (el de Bitrix24) y el paso de aquí que les toca.
+  const deAntes = C.deAntes.flatMap((f) => {
+    const nuevo = PASO_NUEVO[C.anterior?.pasos.find((s) => s.id === f.paso_id)?.clave ?? '']
+    const paso = C.circe?.pasos.find((s) => s.clave === nuevo)
+    return paso ? [{ f, paso }] : []
+  })
+
+  const elegirEmbudo = (e: ClaveEmbudo) => { recordar(CLAVE_EMBUDO, e); setFiltro(SIN_FILTRO); setCreando(false); poner({ embudo: e, ficha: null, ajustes: null }) }
+  const elegirForma = (f: Forma) => { setForma(f); recordar(CLAVE_FORMA, f) }
+
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      const escribiendo = !!t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable)
+      if (menu || creando || document.querySelector('[aria-modal="true"]')) return
+      if (e.key === 'Escape') { if (escribiendo) t!.blur(); else if (fichaPedida) poner({ ficha: null }); return }
+      if (e.key === '/' && !escribiendo && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); buscar.current?.focus() }
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [menu, creando, fichaPedida, poner])
+
+  const paradas = cifras[cual].paradas
+  const vacio = T.cargando || T.error || hay ? null
+    : !esCobros ? (C.sinTablero ? (
+      <Vacio icono={Building2} titulo="El tablero de constituciones aún no está puesto">
+        {esAdmin ? 'Crea sus ocho pasos, con los días máximos de cada uno. No cambia nada de lo que ya hay en el CRM.' : 'Lo pone un administrador del despacho.'}
+        {esAdmin && <button type="button" className="tar-boton principal" disabled={ocupado}
+          onClick={() => void hacer(async () => { await cons.crearTablero(cuenta); return 'Tablero puesto, con ocho pasos. Ya puedes abrir la primera constitución.' })}>{ocupado ? 'Poniendo…' : 'Poner el tablero'}</button>}
+      </Vacio>
+    ) : (
+      <Vacio icono={Building2} titulo="Ninguna constitución abierta">
+        De los primeros datos a la entrega, en ocho pasos.<button type="button" className="tar-boton principal" onClick={() => setCreando(true)}>Abrir la primera</button>
+      </Vacio>
+    )) : K.ajuste && !K.ajuste.encendido ? (
+      <Vacio icono={Euro} titulo="El embudo de Cobros está apagado para esta empresa">
+        Al encenderlo entran sus notas de cargo y cada una se mueve sola: por cargar, cargada, cobrada o devuelta, avisos y suspensión.
+        {!ajustes && <button type="button" className="tar-boton" onClick={() => poner({ embudo: cual, ajustes: '1' })}>{K.ajuste.puede_cambiar ? 'Encenderlo en Ajustes' : 'Ver los ajustes'}</button>}
+      </Vacio>
+    ) : <Vacio icono={Euro} titulo="Aún no hay notas de cargo">Salen aquí en cuanto se emiten en Revisar el cobro.</Vacio>
+
+  return (
+    <MarcoCrm actual="embudos" cifras={{ embudos: cifras.constituciones.paradas + cifras.cobros.paradas }}>
+      <div className="tar3 emb" data-lado={!!abierta}>
+        <div className="tar3-principal">
+          <Cabecera titulo="Embudos" derecha={esCobros ? (
+            <>
+              <button type="button" className="tar-boton" aria-expanded={ajustes} onClick={() => poner({ embudo: cual, ajustes: ajustes ? null : '1' })}><Settings size={14} aria-hidden />Ajustes</button>
+              <Link className="tar-boton" to={rutaCobroGestoria(empresa?.id ?? null, K.mes)}>Revisar el cobro</Link>
+            </>
+          ) : C.circe && <button type="button" className="tar-boton principal tar3-nueva" onClick={() => setCreando(true)}><Plus size={15} aria-hidden />Nueva constitución</button>} />
+          <div className="tar crm-cuerpo">
+            <div className="tar-barra-vistas" role="tablist" aria-label="Qué embudo">
+              {EMBUDOS.map((e) => {
+                const n = cifras[e.clave]
+                return (
+                  <button key={e.clave} role="tab" aria-selected={cual === e.clave} onClick={() => elegirEmbudo(e.clave)}>
+                    {e.nombre}{n.vivas > 0 && <span className="tar-num">{n.vivas}</span>}{n.paradas > 0 && <span className="tar-num" data-tono="duda">{n.paradas} {n.paradas === 1 ? 'parada' : 'paradas'}</span>}
+                  </button>
+                )
+              })}
+            </div>
+
+            {ajustes && <AjustesCobros cuenta={cuenta} empresa={empresa} ajuste={K.ajuste} personas={personas} alGuardar={(t) => { decir(true, t); void releer() }} />}
+
+            {(hay || (esCobros && empresas.length > 1)) && (
+              <div className="tar-herramientas">
+                {hay && <>
+                  <label className="tar-buscar"><Search size={14} aria-hidden />
+                    <input ref={buscar} type="search" value={filtro.texto} onChange={(e) => setFiltro({ ...filtro, texto: e.target.value })} placeholder={esCobros ? 'Buscar cliente o nota' : 'Buscar sociedad'} aria-label={`Buscar en ${nombreEmbudo}`} />
+                  </label>
+                  <button type="button" className="tl-filtro" aria-pressed={filtro.paradas} onClick={() => setFiltro({ ...filtro, paradas: !filtro.paradas })}>Solo paradas<span className="tar-num" data-tono={paradas ? 'duda' : undefined}>{paradas}</span></button>
+                </>}
+                {esCobros && empresas.length > 1 && (
+                  <select className="tar-select" aria-label="Empresa" value={empresa?.id ?? ''} onChange={(e) => poner({ embudo: cual, empresa: e.target.value, mes: null, ficha: null })}>
+                    {empresas.map((e) => <option key={e.id} value={e.id}>{e.nombre}</option>)}
+                  </select>
+                )}
+                {esCobros && K.meses.length > 0 && (
+                  <select className="tar-select" aria-label="Mes" value={K.mes ?? ''} onChange={(e) => poner({ embudo: cual, mes: e.target.value || null, ficha: null })}>
+                    <option value="">Todos los meses</option>
+                    {K.meses.map((m) => <option key={m} value={m}>{nombreMes(m)}</option>)}
+                  </select>
+                )}
+                {hay && <>
+                  <select className="tar-select" aria-label="Persona" value={filtro.persona} onChange={(e) => setFiltro({ ...filtro, persona: e.target.value })}>
+                    <option value="">Cualquier persona</option>
+                    {personas.map((p) => <option key={p.user_id} value={p.user_id}>{p.user_id === yo ? 'Yo' : p.nombre}</option>)}
+                    <option value={NADIE}>Sin responsable</option>
+                  </select>
+                  <select className="tar-select" aria-label="Orden" value={orden} onChange={(e) => { const o = e.target.value as Orden; setOrden(o); recordar(CLAVE_ORDEN, o) }}>
+                    {ORDENES.filter((o) => esCobros || o.clave !== 'importe').map((o) => <option key={o.clave} value={o.clave}>{o.nombre}</option>)}
+                  </select>
+                  <div className="tar-formas" role="group" aria-label="Cómo verlo">
+                    <button type="button" aria-pressed={forma === 'tablero'} title="Tablero" onClick={() => elegirForma('tablero')}><Columns3 size={15} aria-hidden />Tablero</button>
+                    <button type="button" aria-pressed={forma === 'lista'} title="Lista" onClick={() => elegirForma('lista')}><List size={15} aria-hidden />Lista</button>
+                  </div>
+                </>}
+              </div>
+            )}
+
+            {T.error && <div className="tar-aviso" data-tono="falta" role="alert">{T.error.message}</div>}
+            {dondeQ.isError && <div className="tar-aviso" data-tono="falta" role="alert">{mensaje(dondeQ.error)}</div>}
+            {T.cargando && !T.error && <p className="tar-gris">Cargando el embudo…</p>}
+            {fichaPedida && !sinEmbudo && !abierta && !T.cargando && !T.error && (
+              <div className="tar-aviso" data-tono="duda" role="status"><span>La tarjeta que buscas ya no está en este embudo, o no la puedes ver.</span><button type="button" className="tar-boton" onClick={cerrar}>Entendido</button></div>
+            )}
+
+            {!esCobros && deAntes.length > 0 && (
+              <section className="emb-antes" aria-label="Del embudo anterior">
+                <b>Siguen en el embudo anterior</b>
+                {deAntes.map(({ f, paso }) => (
+                  <div key={f.id}><span>{nombreSociedad(f.titulo)}</span>
+                    <button type="button" className="tar-boton" disabled={ocupado}
+                      onClick={() => void hacer(async () => { await moverFicha(cuenta, f.id, paso.id, paso.nombre); return `${nombreSociedad(f.titulo)} está ahora en «${paso.nombre}».` })}>Traer a «{paso.nombre}»</button>
+                  </div>
+                ))}
+              </section>
+            )}
+
+            {vacio}
+            {hay && (
+              <p className="emb-resumen">
+                {esCobros ? <>
+                  <span>Se mueve solo con lo que pasa en el banco: no hay que arrastrar nada.</span>
+                  <span><b>{euros(K.cifras.cobradoCent)}</b> cobrados de {euros(K.cifras.totalCent)}</span><span><b>{euros(K.cifras.pendienteCent)}</b> pendientes</span>
+                  {K.cifras.devueltas > 0 && <span data-tono="falta"><b>{K.cifras.devueltas}</b> {K.cifras.devueltas === 1 ? 'devuelta sin cobrar' : 'devueltas sin cobrar'}</span>}
+                </> : <>
+                  <span><b>{C.cifras.terminadas}</b> {C.cifras.terminadas === 1 ? 'terminada' : 'terminadas'}</span>
+                  {C.cifras.mediaDias != null && <span><b>{C.cifras.mediaDias === 1 ? '1 día' : `${C.cifras.mediaDias} días`}</b> de media, de abrirla a terminarla</span>}
+                </>}
+              </p>
+            )}
+            {hay && !filas.length && (
+              <div className="tar-vacio"><p>Nada en {nombreEmbudo} con lo que has elegido.</p><button type="button" className="tar-boton" onClick={() => setFiltro(SIN_FILTRO)}>Quitar los filtros</button></div>
+            )}
+            {filas.length > 0 && (forma === 'tablero' ? (
+              <TableroEmbudo key={cual} nombre={nombreEmbudo} cols={vistas} yo={yo} nombreDe={nombreDe} abierta={abierta?.id ?? null} alAbrir={alternar} alMover={esCobros ? null : mover} abrirPersona={abrirPersona} abrirCerradas={filtrando(filtro)} />
+            ) : (
+              <ListaEmbudo key={cual} nombre={nombreEmbudo} filas={filas} yo={yo} nombreDe={nombreDe} abierta={abierta?.id ?? null} alAbrir={alternar} abrirPersona={abrirPersona} />
+            ))}
+          </div>
+        </div>
+
+        {abierta && (
+          <PanelEmbudo key={abierta.id} cuenta={cuenta} t={abierta} pasos={pasos} yo={yo} personas={personas} nombreDe={nombreDe} ocupado={ocupado} hacer={hacer} alMover={esCobros ? null : mover}
+            alMarcar={constitucion ? marcar(constitucion) : undefined} abrirPersona={abrirPersona} alCerrar={cerrar}
+            datos={nota && <>
+              <dt>Nota</dt><dd>{[nota.datos.numero, nota.datos.mes ? nombreMes(nota.datos.mes) : null].filter(Boolean).join(', ')}</dd>
+              {nota.datos.motivo && <><dt>Motivo</dt><dd>{nota.datos.motivo}</dd></>}
+              {nota.party_id && <><dt>Cliente</dt><dd><Link className="tar-enlace" to={rutaConta(`crm/clientes/${nota.party_id}`)}>Abrir su ficha</Link></dd></>}
+            </>}
+            pie={constitucion && (
+              <div className="emb-quitar">
+                {quitando === abierta.id ? <>
+                  <span>Se quita del tablero y un administrador puede recuperarla durante 30 días.</span>
+                  <button type="button" className="tar-boton" disabled={ocupado} onClick={() => void hacer(async () => { await archivarFicha(abierta.id); return `${abierta.nombre} se ha quitado del tablero.` }).then((ok) => { setQuitando(null); if (ok) cerrar() })}>Sí, quitarla</button>
+                  <button type="button" className="tar-boton" onClick={() => setQuitando(null)}>No</button>
+                </> : <button type="button" className="tar-enlace" onClick={() => setQuitando(abierta.id)}>Quitar del tablero</button>}
+              </div>
+            )}>
+            {constitucion && <DatosConstitucion cuenta={cuenta} c={constitucion} ocupado={ocupado} hacer={hacer} />}
+            {nota && <Link className="tar-boton principal emb-siguiente" to={rutaCobroGestoria(nota.datos.company_id ?? empresa?.id ?? null, nota.datos.mes ?? null)}>Revisar el cobro</Link>}
+          </PanelEmbudo>
+        )}
+      </div>
+
+      <div className="tar tar3-encima">
+        {creando && (
+          <NuevaConstitucion cuenta={cuenta} yo={yo} personas={personas} cerrar={() => setCreando(false)}
+            alAbrir={(id, nombre) => { setCreando(false); decir(true, `Constitución de ${nombre} abierta en «${pasos[0]?.nombre}».`); void releer().then(() => poner({ embudo: 'constituciones', ficha: id })) }} />
+        )}
+        {menu && <MenuCelda menu={menu} cerrar={() => setMenu(null)} />}
+        {tostada && <Tostada tostada={tostada} cerrar={callar} />}
+      </div>
+    </MarcoCrm>
+  )
+}

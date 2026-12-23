@@ -1,33 +1,30 @@
 // src/modules/conta/crm/tareas/FichaTarea.tsx
 //
-// TAR2 · La ficha de una tarea en el escritorio (maqueta aprobada 20/12). Una página a dos columnas: a la izquierda lo de la tarea
-// y a la derecha su conversación, siempre al lado y pegada a la derecha (580 px como mucho), con la caja de escribir fija.
-//   · Barra: migas, «Tarea N de M en esta vista» con anterior y siguiente, Seguir, Copiar enlace y cerrar.
-//   · Cabecera: chips, título, detalle y la fila de hechos (estado, responsable, ayudan, termina, cliente) + «Más campos».
-//   · «Ahora toca» (el siguiente paso, con quién, cuándo, dónde y «salta en rojo si») y el botón «Marcar paso N hecho»;
-//     sin pasos, «Marcar hecha». Con todos hechos, la banda verde y «Cerrar la tarea».
-//   · Progreso en el tiempo y los pasos por fase (la fase que va a clientes lo dice).
-//   · Conversación (mensajes y pasos hechos) y «Todo lo que pasó». «Comentar este paso» ata el mensaje a ese paso.
-//   · «Más campos» guarda lo que la maqueta no enseña de entrada: empieza, estimado, prioridad, etiquetas, aprobación, «esperando a…»,
-//     cronómetro, dependencias, personas… No se pierde ninguno de los campos de antes.
+// TAR5 · Una tarea a pantalla completa (diseño aprobado por Julio el 23/12). Dos columnas que se desplazan por separado:
+//   · Barra: volver, anterior y siguiente, cronómetro, Seguir, Copiar enlace y Terminar.
+//   · Izquierda, los datos: título, detalle, estado, vence, prioridad y personas, todo editable ahí mismo.
+//   · «Qué se ve de la tarea»: listas, archivos, subtareas, avisos, personas, tiempo, etiquetas, visto bueno y resultado.
+//     Lo que tiene datos sale abierto; lo demás espera detrás de su botón, sin ocupar sitio.
+//   · Los pasos no mandan: «Ahora toca» es una línea y cada lista se pliega.
+//   · Derecha, más de la mitad: la conversación, con «Todo lo que pasó» y la respuesta al cliente (ChatDeLaTarea).
 // Cada cambio dice en pantalla lo que ha pasado (regla 8); marcar un paso ofrece Deshacer.
 import { TrabajoExtraDeTarea } from '@/modules/conta/crm/clientes/ficha/TrabajoExtraFuera'
-import { useMemo, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bell, BellRing, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, Link2, Lock, MoreHorizontal, Paperclip, Pause, Play, Trash2, Users, X, Ban } from 'lucide-react'
+import { ArrowLeft, Ban, Bell, BellRing, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, CornerDownRight, Link2, Lock, Paperclip, Pause, Play, Plus, Trash2, Users, X } from 'lucide-react'
 import * as api from '@/modules/conta/crm/tareas/api'
 import { enPausaPorImpago } from '@/modules/conta/crm/suspension/motivo'
 import '@/modules/conta/crm/suspension/suspension.css'
 import { type PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
 import {
-  aCampoFecha, agruparPorFase, deCampoFecha, diaHora, diaMadrid, ESTADOS, estaAbierta, hitosDe, nombreEstado, pasosNumerados, PRIORIDADES,
+  aCampoFecha, agruparPorFase, deCampoFecha, diaCorto, diaHora, ESTADOS, estaAbierta, nombreEstado, pasosNumerados, plazo, PRIORIDADES,
   progreso, relativoDias, resumenPlazo, rutaExiste, siguientePaso, tiempo, type EstadoTarea,
 } from '@/modules/conta/crm/tareas/modelo'
 import { tamano } from '@/modules/conta/crm/bandejaModelo'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import PasoTarea from '@/modules/conta/crm/tareas/PasoTarea'
 import ChatDeLaTarea from '@/modules/conta/crm/tareas/ChatDeLaTarea'
+import { MiRecordatorio, Repeticion } from '@/modules/conta/crm/tareas/Vuelve'
 import TareaCreadaSola from '@/modules/conta/crm/tareas/TareaCreadaSola'
 import { esAutomatica } from '@/modules/conta/crm/tareas/automatica'
 import CobranzaTarea from '@/modules/conta/crm/cobranza/CobranzaTarea'
@@ -57,9 +54,14 @@ export default function FichaTarea(props: {
   const subQ = useQuery({ queryKey: ['crm', 'tareas', 'sub', id], queryFn: () => api.leerTareas(cuenta, 'subtareas', { padre_id: id }) })
   const fichaQ = useQuery({ queryKey: ['crm', 'tareas', 'ficha-titulo', tareaQ.data?.registro_id], queryFn: () => api.leerTituloFicha(tareaQ.data!.registro_id!), enabled: !!tareaQ.data?.registro_id, staleTime: 300_000 })
   const archQ = useQuery({ queryKey: ['crm', 'archivos', 'tarea', id], queryFn: () => api.leerArchivos('tarea', id) })
+  const minutosQ = useQuery({ queryKey: ['crm', 'tareas', 'minutos', id], queryFn: () => api.leerMinutos(id) })
+  // El resultado es un mensaje de la conversación marcado como tal: se lee de ella (misma clave que Comentarios).
+  const charlaQ = useQuery({ queryKey: ['crm', 'comentarios', 'tarea', id], queryFn: () => api.leerComentarios('tarea', id) })
+  const resultado = (charlaQ.data ?? []).find((c) => c.datos?.resultado && !c.borrado_at) ?? null
   const [ocupado, setOcupado] = useState(false)
   const [menuEstado, setMenuEstado] = useState(false)
-  const [masCampos, setMasCampos] = useState(false)
+  const [trozos, setTrozos] = useState<Partial<Record<Trozo, boolean>>>({})
+  const [plegadas, setPlegadas] = useState<Record<string, boolean>>({})
   const [pestana, setPestana] = useState<'conversacion' | 'todo'>('conversacion')
   const [pasoChat, setPasoChat] = useState<string | null>(null)
   const [abierto, setAbierto] = useState<string | null | undefined>(undefined)
@@ -105,7 +107,6 @@ export default function FichaTarea(props: {
   const pr = progreso(hechos, puntos.length)
   const fases = agruparPorFase(numerados)
   const siguiente = siguientePaso(numerados)
-  const hitos = hitosDe(numerados)
   const posicion = vecinas.indexOf(id)
   const abiertoId = abierto === undefined ? siguiente?.id ?? null : abierto
 
@@ -144,27 +145,53 @@ export default function FichaTarea(props: {
     void navigator.clipboard.writeText(url).then(() => decir(true, 'Enlace copiado: lo abre quien tenga acceso a Sumied.'), () => decir(false, `No se pudo copiar. El enlace es ${url}`))
   }
 
-  // La línea de tiempo: de hoy al último hito (o a la fecha límite), con los hitos de las fases.
-  const hoy = Date.parse(`${diaMadrid(new Date())}T00:00:00Z`)
-  const fin = Math.max(...hitos.map((h) => Date.parse(`${diaMadrid(new Date(h.vence_at))}T00:00:00Z`)), t.vence_at ? Date.parse(`${diaMadrid(new Date(t.vence_at))}T00:00:00Z`) : 0)
-  const pos = (iso: string) => (fin > hoy ? Math.max(0, Math.min(100, ((Date.parse(`${diaMadrid(new Date(iso))}T00:00:00Z`) - hoy) / (fin - hoy)) * 100)) : 0)
+  const mas = (clave: Trozo, conDatos: boolean) => trozos[clave] ?? conDatos
+  const abrirTrozo = (clave: Trozo, conDatos: boolean) => setTrozos((v) => ({ ...v, [clave]: !(v[clave] ?? conDatos) }))
+  const archivos = archQ.data ?? []
+  const miran = gentes.filter((g) => g.papel === 'observador')
+  const TROZOS: { clave: Trozo; nombre: string; conDatos: boolean }[] = [
+    { clave: 'listas', nombre: 'Listas', conDatos: true },
+    { clave: 'archivos', nombre: 'Archivos', conDatos: archivos.length > 0 },
+    { clave: 'subtareas', nombre: 'Subtareas y dependencias', conDatos: sub.length + deps.length > 0 },
+    { clave: 'avisos', nombre: 'Avisos y repetir', conDatos: !!t.repetir },
+    { clave: 'personas', nombre: 'Personas', conDatos: false },
+    { clave: 'tiempo', nombre: 'Inicio y tiempo previsto', conDatos: !!t.empieza_at || t.estimado_min !== null },
+    { clave: 'etiquetas', nombre: 'Etiquetas', conDatos: t.etiquetas.length > 0 },
+    { clave: 'visto', nombre: 'Visto bueno', conDatos: t.pide_aprobacion },
+    { clave: 'resultado', nombre: 'Resultado', conDatos: !!resultado },
+  ]
+  const ver = Object.fromEntries(TROZOS.map((x) => [x.clave, mas(x.clave, x.conDatos)])) as Record<Trozo, boolean>
+  const abierta = estaAbierta(estado)
+  const nuevoOrden = (puntos.length ? Math.max(...puntos.map((p) => p.orden)) : 0) + 1
+  const archivoNuevo = (fs: File[]) => hacer(async () => {
+    for (const f of fs) await api.subirArchivo(cuenta, 'tarea', id, f)
+    return fs.length === 1 ? `Subido «${fs[0].name}».` : `Subidos ${fs.length} archivos.`
+  })
 
   return (
     <Marco alCerrar={alCerrar} barra={(
       <>
-        <nav className="tf-migas" aria-label="Dónde estás">
-          <button onClick={alCerrar}>Tareas</button><span aria-hidden>›</span>
-          {t.registro_id && <><a href={`/conta/crm?ficha=${t.registro_id}`}>{tituloFicha ?? 'Cliente'}</a><span aria-hidden>›</span></>}
-          <b>{t.titulo}</b>
-        </nav>
-        <div className="tf-barra-botones">
-          {posicion >= 0 && <span className="tar-gris">Tarea {posicion + 1} de {vecinas.length} en esta vista</span>}
+        <div className="tf-donde">
+          <button className="tar-icono tf-cuadro" aria-label="Cerrar la tarea y volver a la lista" title="Volver a la lista" onClick={alCerrar}><ArrowLeft size={17} /></button>
+          <nav className="tf-migas" aria-label="Dónde estás">
+            <button onClick={alCerrar}>Tareas</button>
+            {t.registro_id && <><span aria-hidden>›</span><a href={`/conta/crm?ficha=${t.registro_id}`}>{tituloFicha ?? 'Cliente'}</a></>}
+            {posicion >= 0 && <span className="tf-posicion">{posicion + 1} de {vecinas.length}</span>}
+          </nav>
           <button className="tar-icono tf-cuadro" aria-label="Tarea anterior" disabled={posicion <= 0} onClick={() => alAbrir(vecinas[posicion - 1])}><ChevronLeft size={16} /></button>
           <button className="tar-icono tf-cuadro" aria-label="Tarea siguiente" disabled={posicion < 0 || posicion >= vecinas.length - 1} onClick={() => alAbrir(vecinas[posicion + 1])}><ChevronRight size={16} /></button>
+        </div>
+        <div className="tf-barra-botones">
+          <Cronometro minutos={minutosQ.data ?? 0} previstos={t.estimado_min} desde={enMarcha ? cronometro!.inicio_at : null} ocupado={ocupado} alPulsar={() => void hacer(async () => {
+            const m = await api.cronometro(enMarcha ? null : id, enMarcha ? 'parar' : 'empezar')
+            return enMarcha ? `Cronómetro parado: ${tiempo(m ?? 0)} apuntados.` : 'Cronómetro en marcha en esta tarea.'
+          })} />
           <button className="tar-boton tf-seguir" data-sigo={sigo} disabled={ocupado || t.responsable_id === yo || !yo} onClick={() => void seguir()}
             title={t.responsable_id === yo ? 'La llevas tú: te llega todo' : undefined}>{sigo ? <BellRing size={15} /> : <Bell size={15} />}{sigo ? 'Sigues esta tarea' : 'Seguir'}</button>
-          <button className="tar-boton" onClick={copiar}><Link2 size={15} />Copiar enlace</button>
-          <button className="tar-icono tf-cuadro" aria-label="Cerrar la tarea y volver a la lista" onClick={alCerrar}><X size={16} /></button>
+          <button className="tar-boton tf-copiar" onClick={copiar}><Link2 size={15} />Copiar enlace</button>
+          {abierta
+            ? <button className="tar-boton principal tf-grande" disabled={ocupado} onClick={() => cerrarEstado('hecha')}><Check size={16} />Terminar</button>
+            : <button className="tar-boton tf-grande" disabled={ocupado} onClick={() => cerrarEstado('pendiente')}>Reabrir</button>}
         </div>
       </>
     )}>
@@ -174,7 +201,7 @@ export default function FichaTarea(props: {
             <div className="tar-aviso" data-tono="duda"><Lock size={14} />No se puede empezar hasta que estén hechas: {pendientesDeps.map((d) => d.titulo).join(', ')}.</div>
           )}
           <CobranzaTarea tareaId={id} cuenta={cuenta} />
-          {esAutomatica(t) && <TareaCreadaSola t={t} personas={personas} ocupado={ocupado} abierta={estaAbierta(estado)} hacer={hacer} />}
+          {esAutomatica(t) && <TareaCreadaSola t={t} personas={personas} ocupado={ocupado} abierta={abierta} hacer={hacer} />}
           {puedoRevisar && (
             <div className="tar-aviso" data-tono="accion">
               <span>{nombreDe(t.responsable_id)} la ha terminado y espera tu visto bueno.</span>
@@ -187,14 +214,10 @@ export default function FichaTarea(props: {
           )}
 
           <section className="tf-tarjeta tf-cabecera">
-            <div className="tf-chips">
-              {puntos.length > 0 && <span className="tf-chip" data-tono="azul">Guía</span>}
-              {t.etiquetas.map((e) => <span key={e} className="tf-chip" data-tono="gris">{e}</span>)}
-              {t.prioridad >= 3 && <span className="tf-chip" data-tono="rojo">Prioridad {PRIORIDADES[t.prioridad].toLowerCase()}</span>}
-            </div>
-            <input className="tar-titulo-campo tf-titulo" defaultValue={t.titulo} key={`${t.id}-${t.titulo}`} aria-label="Título de la tarea"
-              onBlur={(e) => { const v = e.target.value.trim(); if (v && v !== t.titulo) void cambiar({ titulo: v }, 'Título cambiado.') }} />
-            <textarea className="tar-detalle tf-detalle" rows={2} defaultValue={t.detalle ?? ''} key={`d-${t.detalle}`} placeholder="Qué hay que hacer, para quién, qué falta…" aria-label="Detalle"
+            <textarea className="tar-titulo-campo tf-titulo" rows={1} defaultValue={t.titulo} key={`${t.id}-${t.titulo}`} aria-label="Título de la tarea"
+              onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); e.currentTarget.blur() } }}
+              onBlur={(e) => { const v = e.target.value.trim().replace(/\s+/g, ' '); if (v && v !== t.titulo) void cambiar({ titulo: v }, 'Título cambiado.') }} />
+            <textarea className="tar-detalle tf-detalle" rows={1} defaultValue={t.detalle ?? ''} key={`d-${t.detalle}`} placeholder="Qué hay que hacer, para quién, qué falta…" aria-label="Detalle"
               onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== (t.detalle ?? null)) void cambiar({ detalle: v }, 'Detalle guardado.') }} />
 
             <div className="tf-hechos">
@@ -211,10 +234,22 @@ export default function FichaTarea(props: {
                 )}
               </div>
               <div className="tf-hecho">
-                <div className="tar-etiqueta">Responsable</div>
+                <div className="tar-etiqueta">Vence{t.vence_at && <span data-plazo={abierta ? plazo({ estado, vence_at: t.vence_at }) : undefined}> · {relativoDias(t.vence_at)}</span>}</div>
+                <input type="datetime-local" className="tf-campo" aria-label="Vence" defaultValue={aCampoFecha(t.vence_at)} key={`v-${t.vence_at}`}
+                  onBlur={(e) => { const v = deCampoFecha(e.target.value); if (v !== t.vence_at && aCampoFecha(t.vence_at) !== e.target.value) void cambiar({ vence_at: v }, v ? `Vence ${diaHora(v)}.` : 'Sin fecha límite.') }} />
+              </div>
+              <div className="tf-hecho">
+                <div className="tar-etiqueta">Prioridad</div>
+                <select className="tf-campo" data-alta={t.prioridad >= 3} aria-label="Prioridad" value={t.prioridad} disabled={ocupado}
+                  onChange={(e) => void cambiar({ prioridad: Number(e.target.value) }, `Prioridad: ${PRIORIDADES[Number(e.target.value)].toLowerCase()}.`)}>
+                  {PRIORIDADES.map((p, i) => <option key={p} value={i}>{p}</option>)}
+                </select>
+              </div>
+              <div className="tf-hecho">
+                <div className="tar-etiqueta">La lleva</div>
                 <div className="tf-valor">
                   {t.responsable_id && <CaraDeUsuario userId={t.responsable_id} nombre={nombreDe(t.responsable_id)} tam={26} />}
-                  <select className="tf-select" aria-label="Responsable" value={t.responsable_id ?? ''} disabled={ocupado}
+                  <select className="tf-campo" aria-label="Responsable" value={t.responsable_id ?? ''} disabled={ocupado}
                     onChange={(e) => void cambiar({ responsable_id: e.target.value || null }, e.target.value ? `Ahora la lleva ${nombreDe(e.target.value)} (avisado).` : 'Sin responsable.')}>
                     <option value="">Sin responsable</option>
                     {personas.map((p) => <option key={p.user_id} value={p.user_id}>{p.nombre}</option>)}
@@ -222,30 +257,30 @@ export default function FichaTarea(props: {
                 </div>
               </div>
               <div className="tf-hecho">
-                <div className="tar-etiqueta">Ayudan</div>
+                <div className="tar-etiqueta">La encargó</div>
+                <div className="tf-valor">{t.creada_por ? <><CaraDeUsuario userId={t.creada_por} nombre={nombreDe(t.creada_por)} tam={26} /><span>{nombreDe(t.creada_por)}</span></> : <span className="tar-gris">Se creó sola</span>}</div>
+              </div>
+              <div className="tf-hecho">
+                <div className="tar-etiqueta">Ayudan y miran</div>
                 <div className="tf-valor">
-                  {ayudan.length ? ayudan.map((g) => <span key={g.user_id} className="tar-persona-cara"><CaraDeUsuario userId={g.user_id} nombre={nombreDe(g.user_id)} tam={26} />{nombreDe(g.user_id)}</span>)
-                    : <span className="tar-gris">Nadie todavía</span>}
+                  <span className="tf-caras">{[...ayudan, ...miran].map((g) => <span key={g.user_id} title={`${nombreDe(g.user_id)}, ${g.papel === 'colaborador' ? 'ayuda' : 'mira'}`}><CaraDeUsuario userId={g.user_id} nombre={nombreDe(g.user_id)} tam={26} /></span>)}</span>
+                  <button className="tf-mas-gente" aria-label="Añadir personas" title="Añadir personas" aria-expanded={ver.personas} onClick={() => abrirTrozo('personas', false)}><Plus size={14} /></button>
                 </div>
               </div>
-              <div className="tf-hecho">
-                <div className="tar-etiqueta">Termina</div>
-                <div className="tf-valor">{t.vence_at ? <><b>{diaHora(t.vence_at)}</b><span className="tar-gris">· {relativoDias(t.vence_at)}</span></> : <span className="tar-gris">Sin fecha</span>}</div>
-              </div>
-              <div className="tf-hecho">
-                <div className="tar-etiqueta">Cliente</div>
-                <div className="tf-valor">{t.registro_id ? <a className="tar-enlace" href={`/conta/crm?ficha=${t.registro_id}`}>{tituloFicha ?? 'Ver la ficha'}</a> : <span className="tar-gris">Ninguno</span>}</div>
-              </div>
-              <div className="tf-hecho" style={{ marginLeft: 'auto' }}>
-                <div className="tar-etiqueta">&nbsp;</div>
-                <button className="tar-boton" aria-expanded={masCampos} onClick={() => setMasCampos((v) => !v)}><MoreHorizontal size={15} />Más campos</button>
-              </div>
             </div>
-            {masCampos && (
-              <MasCampos t={t} estado={estado} ocupado={ocupado} cambiar={cambiar} hacer={hacer} nombreDe={nombreDe} enMarcha={enMarcha} id={id}
-                gentes={gentes} personas={personas} cuenta={cuenta} />
+            {estado === 'esperando' && (
+              <label className="tar-fila-campo">Esperando a…
+                <input className="tar-input" defaultValue={t.esperando_motivo ?? ''} key={`m-${t.esperando_motivo}`} placeholder="El cliente manda el certificado"
+                  onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== t.esperando_motivo) void cambiar({ esperando_motivo: v }, 'Apuntado a qué se espera.') }} />
+              </label>
             )}
           </section>
+
+          <div className="tf-trozos" role="group" aria-label="Qué se ve de la tarea">
+            {TROZOS.map((x) => (
+              <button key={x.clave} type="button" aria-pressed={ver[x.clave]} onClick={() => abrirTrozo(x.clave, x.conDatos)}>{ver[x.clave] ? <Check size={13} aria-hidden /> : <Plus size={13} aria-hidden />}{x.nombre}</button>
+            ))}
+          </div>
 
           {t.registro_id && <TrabajoExtraDeTarea cuenta={cuenta} registro={t.registro_id} />}
 
@@ -255,121 +290,89 @@ export default function FichaTarea(props: {
             </div>
           )}
 
-          {/* Ahora toca */}
-          {siguiente ? (
+          {/* Lo que toca: una línea, para que los pasos no se coman la tarea (Julio, 23/12) */}
+          {siguiente && abierta && (
             <section className="tf-ahora" aria-label="Lo que toca ahora">
               <div className="tf-ahora-texto">
                 <div className="tf-ahora-etiqueta">Ahora toca · paso {siguiente.numero} de {puntos.length}</div>
                 <div className="tf-ahora-titulo">{siguiente.texto}</div>
-                <div className="tf-ahora-datos">
-                  {(siguiente.quien_texto || siguiente.responsable_id) && <span><b>Quién:</b> {siguiente.quien_texto ?? nombreDe(siguiente.responsable_id)}</span>}
-                  {siguiente.vence_at && <span><b>Para:</b> {diaHora(siguiente.vence_at)} <span className="tf-rel" data-urgente={['hoy', 'mañana'].includes(relativoDias(siguiente.vence_at)) || relativoDias(siguiente.vence_at).startsWith('hace')}>({relativoDias(siguiente.vence_at)})</span></span>}
-                  {siguiente.donde_texto && <span><b>Dónde:</b> {siguiente.donde_ruta ? <Link className="tar-enlace" to={siguiente.donde_ruta}>{siguiente.donde_texto} →</Link> : siguiente.donde_texto}</span>}
-                </div>
                 {siguiente.rojo_si && <div className="tar-rojo">Salta en rojo si {siguiente.rojo_si}</div>}
               </div>
-              <div className="tf-ahora-botones">
-                <button className="tar-boton" onClick={() => { setPasoChat(siguiente.id); setPestana('conversacion') }}>Comentar este paso</button>
-                <button className="tar-boton principal tf-grande" disabled={ocupado} onClick={() => marcarPaso(siguiente)}>Marcar paso {siguiente.numero} hecho</button>
-              </div>
-            </section>
-          ) : puntos.length > 0 ? (
-            <section className="tf-todo-hecho">
-              <div><b>Los {puntos.length} pasos están hechos</b><div className="tar-gris">Cierra la tarea para que se archive la guía.</div></div>
-              <button className="tar-boton principal tf-grande" disabled={ocupado || !estaAbierta(estado)} onClick={() => cerrarEstado('hecha')}>Cerrar la tarea</button>
-            </section>
-          ) : (
-            <section className="tf-ahora" aria-label="Lo que toca ahora">
-              <div className="tf-ahora-texto">
-                <div className="tf-ahora-etiqueta">{estaAbierta(estado) ? 'Ahora toca' : nombreEstado(estado)}</div>
-                <div className="tf-ahora-titulo">{estaAbierta(estado) ? t.titulo : 'Esta tarea ya está cerrada.'}</div>
-              </div>
-              {estaAbierta(estado) && (
-                <div className="tf-ahora-botones">
-                  <button className="tar-boton principal tf-grande" disabled={ocupado} onClick={() => cerrarEstado('hecha')}>Marcar hecha</button>
-                </div>
-              )}
+              <button className="tar-boton principal" disabled={ocupado} onClick={() => marcarPaso(siguiente)}>Marcar paso {siguiente.numero} hecho</button>
             </section>
           )}
 
-          {/* Progreso en el tiempo */}
-          {puntos.length > 0 && (
-            <section className="tf-tarjeta tf-progreso" aria-label="Progreso">
-              <div className="tf-progreso-cabeza">
-                <b>{pr.texto.replace(' de ', ' de ')} pasos hechos</b>
-                <span className="tar-gris">{resumenPlazo(siguiente ? { numero: siguiente.numero, vence_at: siguiente.vence_at } : null, t.vence_at)}</span>
-              </div>
-              <div className="tf-segmentos">
-                {numerados.map((p) => <span key={p.id} title={`Paso ${p.numero}`} data-estado={p.hecho_at ? 'hecho' : p.id === siguiente?.id ? 'siguiente' : 'falta'} />)}
-              </div>
-              {hitos.length > 0 && (
-                <div className="tf-linea">
-                  <div className="tf-linea-raya" />
-                  <div className="tf-hito tf-hito-hoy" style={{ left: '0%' }}><span className="tf-hito-punto" /><span>Hoy, {diaHora(new Date().toISOString()).split(',')[0]}</span></div>
-                  {hitos.map((h) => (
-                    <div key={h.numero} className="tf-hito" data-hecho={h.hecho} style={{ left: `${pos(h.vence_at)}%` }}>
-                      <span className="tf-hito-punto" /><span>{h.fase} · {diaHora(h.vence_at).split(',')[0].split(' ').slice(1).join(' ')}</span>
-                    </div>
-                  ))}
+          {ver.listas && (
+            <section className="tf-tarjeta tf-pasos" aria-label="Listas">
+              {puntos.length > 0 && (
+                <div className="tf-progreso">
+                  <span className="tf-avance"><i style={{ width: `${pr.porcentaje}%` }} /></span><b>{pr.texto}</b>
+                  <span className="tar-gris">{siguiente ? resumenPlazo({ numero: siguiente.numero, vence_at: siguiente.vence_at }, t.vence_at) : 'Todo hecho'}</span>
                 </div>
               )}
-            </section>
-          )}
-
-          {/* Pasos */}
-          {puntos.length > 0 && (
-            <section className="tf-tarjeta tf-pasos" aria-label="Pasos">
-              {fases.map((fase) => (
-                <div key={fase.nombre} className="tf-fase">
-                  <div className="tf-fase-cabeza">
-                    <b>{fase.nombre}</b><span className="tar-gris">{fase.hechos} de {fase.puntos.length}</span>
-                    {fase.puntos.some((p) => p.a_clientes) && <span className="tar-chip">Va a clientes: pide el sí de {nombreDe(t.responsable_id)}</span>}
+              {fases.map((fase) => {
+                const plegada = plegadas[fase.nombre] ?? (fases.length > 1 && fase.hechos === fase.puntos.length)
+                return (
+                  <div key={fase.nombre} className="tf-fase">
+                    <button type="button" className="tf-fase-cabeza" aria-expanded={!plegada} onClick={() => setPlegadas((v) => ({ ...v, [fase.nombre]: !plegada }))}>
+                      <ChevronDown size={15} aria-hidden /><b>{fase.nombre}</b><span className="tar-gris">{fase.hechos} de {fase.puntos.length}</span>
+                      {fase.puntos.some((p) => p.a_clientes) && <span className="tar-chip">Va a clientes: pide el sí de {nombreDe(t.responsable_id)}</span>}
+                    </button>
+                    {!plegada && <>
+                      <ul className="tar-puntos">
+                        {fase.puntos.map((p) => (
+                          <PasoTarea key={p.id} paso={p} numero={p.numero} esSiguiente={p.id === siguiente?.id} abierto={abiertoId === p.id}
+                            enObra={!rutaExiste(p.donde_ruta, RUTAS_DEL_MAPA)} ocupado={ocupado} nombreDe={nombreDe} hacer={hacer}
+                            alAbrir={() => setAbierto(abiertoId === p.id ? null : p.id)} alMarcar={() => marcarPaso(p)}
+                            alComentar={() => { setPasoChat(p.id); setPestana('conversacion') }} />
+                        ))}
+                      </ul>
+                      <Anadir placeholder={fases.length > 1 ? `Añadir a «${fase.nombre}» y pulsar Intro` : 'Añadir un punto y pulsar Intro'}
+                        alAnadir={(texto) => hacer(async () => { await api.ponerPunto(cuenta, id, texto, nuevoOrden, fase.nombre); return `Añadido a «${fase.nombre}»: ${texto}.` })} />
+                    </>}
                   </div>
-                  <ul className="tar-puntos">
-                    {fase.puntos.map((p) => (
-                      <PasoTarea key={p.id} paso={p} numero={p.numero} esSiguiente={p.id === siguiente?.id} abierto={abiertoId === p.id}
-                        enObra={!rutaExiste(p.donde_ruta, RUTAS_DEL_MAPA)} ocupado={ocupado} nombreDe={nombreDe} hacer={hacer}
-                        alAbrir={() => setAbierto(abiertoId === p.id ? null : p.id)} alMarcar={() => marcarPaso(p)}
-                        alComentar={() => { setPasoChat(p.id); setPestana('conversacion') }} />
-                    ))}
-                  </ul>
-                </div>
-              ))}
+                )
+              })}
+              {!fases.length && <Anadir placeholder="Añadir un punto y pulsar Intro" alAnadir={(texto) => hacer(async () => { await api.ponerPunto(cuenta, id, texto, nuevoOrden) })} />}
+              {fases.length > 0 && <NuevaLista usadas={fases.map((f) => f.nombre)} alCrear={(lista, texto) => hacer(async () => { await api.ponerPunto(cuenta, id, texto, nuevoOrden, lista); return `Lista «${lista}» creada, con «${texto}».` })} />}
             </section>
           )}
-          <Anadir placeholder="Añadir un punto y pulsar Intro" alAnadir={(texto) => hacer(async () => { await api.ponerPunto(cuenta, id, texto, (puntos.at(-1)?.orden ?? 0) + 1) })} />
 
-          {/* Archivos y relacionadas */}
-          <section className="tf-doble">
-            <div className="tf-tarjeta">
-              <Seccion icono={<Paperclip size={15} />} titulo="Archivos" extra={<SubirArchivo alSubir={(fs) => hacer(async () => {
-                for (const f of fs) await api.subirArchivo(cuenta, 'tarea', id, f)
-                return fs.length === 1 ? `Subido «${fs[0].name}».` : `Subidos ${fs.length} archivos.`
-              })} />}>
-                <ul className="tar-puntos">
-                  {(archQ.data ?? []).map((a) => (
+          {ver.archivos && (
+            <section className="tf-tarjeta">
+              <Seccion icono={<Paperclip size={15} />} titulo="Archivos" extra={<SubirArchivo alSubir={archivoNuevo} />}>
+                <ul className="tf-archivos">
+                  {archivos.map((a) => (
                     <li key={a.id}>
-                      <Paperclip size={13} />
-                      <button className="tar-enlace" onClick={() => void api.enlaceArchivo(a.ruta, a.nombre).then((u) => window.open(u, '_blank', 'noopener')).catch((e: Error) => decir(false, e.message))}>{a.nombre}</button>
-                      <span className="tar-gris">{a.bytes ? tamano(a.bytes) : ''} · {nombreDe(a.subido_por)}</span>
-                      <button className="tar-icono" aria-label="Quitar archivo" onClick={() => void hacer(async () => { await api.borrarArchivo(a.id); return `Quitado «${a.nombre}».` })}><Trash2 size={13} /></button>
+                      <span className="tf-tipo" data-tipo={extension(a.nombre)} aria-hidden>{extension(a.nombre).slice(0, 4) || '···'}</span>
+                      <span className="tf-archivo-texto">
+                        <button className="tar-enlace" title={a.nombre} onClick={() => void api.enlaceArchivo(a.ruta, a.nombre).then((u) => window.open(u, '_blank', 'noopener')).catch((e: Error) => decir(false, e.message))}>{a.nombre}</button>
+                        <span className="tar-gris">{[a.bytes ? tamano(a.bytes) : '', nombreDe(a.subido_por)].filter(Boolean).join(' · ')}</span>
+                      </span>
+                      <button className="tar-icono" aria-label={`Quitar ${a.nombre}`} onClick={() => void hacer(async () => { await api.borrarArchivo(a.id); return `Quitado «${a.nombre}».` })}><Trash2 size={13} /></button>
                     </li>
                   ))}
-                  {!archQ.data?.length && <li className="tar-gris">Sin archivos. Los del chat también salen aquí.</li>}
                 </ul>
+                {!archivos.length && <span className="tar-gris">Sin archivos. Los que se manden en la conversación también salen aquí.</span>}
               </Seccion>
-            </div>
-            <div className="tf-tarjeta">
-              <Seccion icono={<Link2 size={15} />} titulo="Relacionadas" extra={sub.length ? <span className="tar-gris">{sub.filter((s) => !estaAbierta(s.estado)).length} de {sub.length}</span> : null}>
+            </section>
+          )}
+
+          {ver.subtareas && (
+            <section className="tf-tarjeta">
+              <Seccion icono={<CornerDownRight size={15} />} titulo="Subtareas y dependencias" extra={sub.length ? <span className="tar-gris">{sub.filter((s) => !estaAbierta(s.estado)).length} de {sub.length} hechas</span> : null}>
                 <ul className="tar-puntos">
                   {sub.map((s) => (
                     <li key={s.id} data-hecho={!estaAbierta(s.estado)}>
-                      <button className="tar-circulo" aria-label="Hecha o no" disabled={ocupado}
-                        onClick={() => void cambiar({ estado: estaAbierta(s.estado) ? 'hecha' : 'pendiente' }, estaAbierta(s.estado) ? `Hecha: ${s.titulo}.` : `Reabierta: ${s.titulo}.`).then(() => qc.invalidateQueries({ queryKey: ['crm', 'tareas', 'sub', id] }))}>
+                      <button className="tar-circulo" aria-label={estaAbierta(s.estado) ? `Marcar hecha «${s.titulo}»` : `Reabrir «${s.titulo}»`} disabled={ocupado} onClick={() => void hacer(async () => {
+                        const hacia: EstadoTarea = estaAbierta(s.estado) ? 'hecha' : 'pendiente'
+                        await api.cambiarTarea(s.id, { estado: hacia })
+                        return hacia === 'hecha' ? `Hecha: ${s.titulo}.` : `Reabierta: ${s.titulo}.`
+                      })}>
                         {estaAbierta(s.estado) ? <Circle size={16} /> : <CheckCircle2 size={16} />}
                       </button>
                       <button className="tar-enlace" onClick={() => alAbrir(s.id)}>{s.titulo}</button>
-                      <span className="tar-gris">subtarea · {nombreDe(s.responsable_id)}</span>
+                      <span className="tar-gris">subtarea · {nombreDe(s.responsable_id)}{s.vence_at ? ` · ${diaCorto(s.vence_at)}` : ''}</span>
                     </li>
                   ))}
                   {deps.map((d) => (
@@ -380,7 +383,6 @@ export default function FichaTarea(props: {
                       <button className="tar-icono" aria-label="Quitar" onClick={() => void hacer(async () => { await api.quitarDependencia(id, d.depende_de); return 'Dependencia quitada.' })}><X size={13} /></button>
                     </li>
                   ))}
-                  {!sub.length && !deps.length && <li className="tar-gris">Sin subtareas ni dependencias.</li>}
                 </ul>
                 <Anadir placeholder="Añadir una subtarea y pulsar Intro" alAnadir={(texto) => hacer(async () => {
                   await api.crearTarea(cuenta, { titulo: texto, padre_id: id, registro_id: t.registro_id ?? undefined, responsable_id: t.responsable_id ?? undefined })
@@ -389,8 +391,77 @@ export default function FichaTarea(props: {
                 <BuscarTarea cuenta={cuenta} excluir={[id, ...deps.map((d) => d.depende_de)]}
                   alElegir={(otra) => hacer(async () => { await api.ponerDependencia(cuenta, id, otra.id); return `Ahora espera a «${otra.titulo}».` })} />
               </Seccion>
-            </div>
-          </section>
+            </section>
+          )}
+
+          {ver.avisos && (
+            <section className="tf-tarjeta tf-campos" aria-label="Avisos y repetir">
+              {abierta ? <>
+                <label>Recordármelo<MiRecordatorio cuenta={cuenta} t={t} ocupado={ocupado} hacer={hacer} /></label>
+                <label>Se repite<Repeticion t={t} ocupado={ocupado} hacer={hacer} /></label>
+              </> : <span className="tar-gris">Está cerrada: para que avise o se repita, reábrela.</span>}
+            </section>
+          )}
+
+          {ver.personas && (
+            <section className="tf-tarjeta">
+              <Seccion icono={<Users size={15} />} titulo="Personas">
+                <ul className="tar-puntos">
+                  {gentes.map((g) => (
+                    <li key={g.user_id}>
+                      <span className="tar-persona-cara"><CaraDeUsuario userId={g.user_id} nombre={nombreDe(g.user_id)} tam={22} />{nombreDe(g.user_id)}</span>
+                      <span className="tar-gris">{g.papel === 'colaborador' ? 'Ayuda' : 'Mira'}</span>
+                      <button className="tar-icono" aria-label={`Quitar a ${nombreDe(g.user_id)}`} onClick={() => void hacer(async () => { await api.quitarPersona(id, g.user_id); return `${nombreDe(g.user_id)} ya no está en la tarea.` })}><X size={13} /></button>
+                    </li>
+                  ))}
+                </ul>
+                <PonerPersona personas={personas.filter((p) => p.user_id !== t.responsable_id && !gentes.some((g) => g.user_id === p.user_id))}
+                  alPoner={(u, papel) => hacer(async () => { await api.ponerPersona(cuenta, id, u, papel); return `${nombreDe(u)} ${papel === 'colaborador' ? 'ayuda' : 'observa'} en la tarea.` })} />
+              </Seccion>
+            </section>
+          )}
+
+          {ver.tiempo && (
+            <section className="tf-tarjeta tf-campos" aria-label="Inicio y tiempo previsto">
+              <label>Empieza
+                <input type="datetime-local" className="tar-input" aria-label="Empieza" defaultValue={aCampoFecha(t.empieza_at)} key={`e-${t.empieza_at}`}
+                  onBlur={(e) => { const v = deCampoFecha(e.target.value); if (v !== t.empieza_at) void cambiar({ empieza_at: v }, v ? `Empieza ${diaHora(v)}.` : 'Sin fecha de inicio.') }} />
+              </label>
+              <label>Tiempo previsto, en minutos
+                <input type="number" min={0} className="tar-input" aria-label="Estimado" defaultValue={t.estimado_min ?? ''} key={`m-${t.estimado_min}`}
+                  onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Number(e.target.value)); if (v !== t.estimado_min) void cambiar({ estimado_min: v }, v === null ? 'Sin tiempo previsto.' : `Tiempo previsto: ${tiempo(v)}.`) }} />
+              </label>
+            </section>
+          )}
+
+          {ver.etiquetas && (
+            <section className="tf-tarjeta tf-campos" aria-label="Etiquetas">
+              <label>Etiquetas, separadas por comas
+                <input className="tar-input" aria-label="Etiquetas" defaultValue={t.etiquetas.join(', ')} key={`t-${t.etiquetas.join()}`} placeholder="renta, laboral…"
+                  onBlur={(e) => {
+                    const v = [...new Set(e.target.value.split(',').map((x) => x.trim()).filter(Boolean))]
+                    if (v.join() !== t.etiquetas.join()) void cambiar({ etiquetas: v }, v.length ? `Etiquetas: ${v.join(', ')}.` : 'Sin etiquetas.')
+                  }} />
+              </label>
+            </section>
+          )}
+
+          {ver.visto && (
+            <section className="tf-tarjeta" aria-label="Visto bueno">
+              <label className="tar-check"><input type="checkbox" checked={t.pide_aprobacion} disabled={ocupado}
+                onChange={(e) => void cambiar({ pide_aprobacion: e.target.checked }, e.target.checked ? 'Al terminarla, pasará a revisión de quien la encargó.' : 'Ya no pide aprobación.')} />
+                Al terminarla, {nombreDe(t.creada_por)} tiene que darle el visto bueno</label>
+            </section>
+          )}
+
+          {ver.resultado && (
+            <section className="tf-tarjeta" aria-label="Resultado">
+              <Seccion icono={<CheckCircle2 size={15} />} titulo="Resultado">
+                {resultado && <p className="tf-resultado">{resultado.texto}<span className="tar-gris">{resultado.autor}, {diaHora(resultado.creado_at)}</span></p>}
+                <PonerResultado hay={!!resultado} ocupado={ocupado} alGuardar={(texto) => hacer(async () => { await api.comentar(cuenta, 'tarea', id, texto, { datos: { resultado: true } }); return 'Resultado guardado. También queda en la conversación.' })} />
+              </Seccion>
+            </section>
+          )}
         </main>
 
         {/* La conversación, siempre al lado */}
@@ -424,75 +495,60 @@ function Marco({ barra, alCerrar, children }: { barra?: React.ReactNode; alCerra
   )
 }
 
-/** Lo que la maqueta no enseña de entrada y la ficha de antes sí tenía: nada se pierde. */
-function MasCampos(props: {
-  t: api.TareaEntera; estado: EstadoTarea; ocupado: boolean; id: string; enMarcha: boolean; cuenta: string
-  cambiar: (c: Parameters<typeof api.cambiarTarea>[1], texto: string) => Promise<void>
-  hacer: (f: () => Promise<string | void>) => Promise<void>; nombreDe: (u: string | null) => string
-  gentes: api.PersonaTarea[]; personas: PersonaChat[]
-}) {
-  const { t, estado, ocupado, id, enMarcha, cuenta, cambiar, hacer, nombreDe, gentes, personas } = props
+/** Lo de una tarea que se enseña o se guarda con un botón. Lo que tiene datos sale abierto de entrada. */
+type Trozo = 'listas' | 'archivos' | 'subtareas' | 'avisos' | 'personas' | 'tiempo' | 'etiquetas' | 'visto' | 'resultado'
+
+const extension = (nombre: string): string => /\.([a-z0-9]{1,5})$/i.exec(nombre)?.[1].toLowerCase() ?? ''
+
+/** El tiempo de la tarea: lo apuntado más lo que corre, y el botón de empezar o parar. */
+function Cronometro({ minutos, previstos, desde, ocupado, alPulsar }: { minutos: number; previstos: number | null; desde: string | null; ocupado: boolean; alPulsar: () => void }) {
+  const [ahora, setAhora] = useState(() => Date.now())
+  useEffect(() => {
+    if (!desde) return
+    const r = setInterval(() => setAhora(Date.now()), 1000)
+    return () => clearInterval(r)
+  }, [desde])
+  const s = desde ? Math.max(0, Math.floor((ahora - Date.parse(desde)) / 1000)) : 0
+  const dos = (n: number) => String(n).padStart(2, '0')
+  const total = minutos * 60 + s
   return (
-    <div className="tf-mas">
-      <div className="tar-campos">
-        <label>Termina
-          <input type="datetime-local" className="tar-input" aria-label="Vence" defaultValue={aCampoFecha(t.vence_at)} key={`v-${t.vence_at}`}
-            onBlur={(e) => { const v = deCampoFecha(e.target.value); if (v !== t.vence_at) void cambiar({ vence_at: v }, v ? 'Fecha límite cambiada.' : 'Sin fecha límite.') }} />
-        </label>
-        <label>Empieza
-          <input type="datetime-local" className="tar-input" aria-label="Empieza" defaultValue={aCampoFecha(t.empieza_at)} key={`e-${t.empieza_at}`}
-            onBlur={(e) => { const v = deCampoFecha(e.target.value); if (v !== t.empieza_at) void cambiar({ empieza_at: v }, 'Inicio cambiado.') }} />
-        </label>
-        <label>Prioridad
-          <select className="tar-select" aria-label="Prioridad" value={t.prioridad} disabled={ocupado}
-            onChange={(e) => void cambiar({ prioridad: Number(e.target.value) }, `Prioridad: ${PRIORIDADES[Number(e.target.value)]}.`)}>
-            {PRIORIDADES.map((p, i) => <option key={p} value={i}>{p}</option>)}
-          </select>
-        </label>
-        <label>Etiquetas
-          <input className="tar-input" defaultValue={t.etiquetas.join(', ')} key={`t-${t.etiquetas.join()}`} placeholder="renta, urgente…"
-            onBlur={(e) => {
-              const v = [...new Set(e.target.value.split(',').map((x) => x.trim()).filter(Boolean))]
-              if (v.join() !== t.etiquetas.join()) void cambiar({ etiquetas: v }, 'Etiquetas guardadas.')
-            }} />
-        </label>
-        <label>Estimado (minutos)
-          <input type="number" min={0} className="tar-input" aria-label="Estimado" defaultValue={t.estimado_min ?? ''} key={`m-${t.estimado_min}`}
-            onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Number(e.target.value)); if (v !== t.estimado_min) void cambiar({ estimado_min: v }, v === null ? 'Sin estimación.' : `Estimado: ${tiempo(v)}.`) }} />
-        </label>
-      </div>
-      {estado === 'esperando' && (
-        <label className="tar-fila-campo">Esperando a…
-          <input className="tar-input" defaultValue={t.esperando_motivo ?? ''} key={`m-${t.esperando_motivo}`} placeholder="El cliente manda el certificado"
-            onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== t.esperando_motivo) void cambiar({ esperando_motivo: v }, 'Apuntado a qué se espera.') }} />
-        </label>
-      )}
-      <div className="tar-fila-opciones">
-        <label className="tar-check"><input type="checkbox" checked={t.pide_aprobacion} disabled={ocupado}
-          onChange={(e) => void cambiar({ pide_aprobacion: e.target.checked }, e.target.checked ? 'Al terminarla, pasará a revisión de quien la encargó.' : 'Ya no pide aprobación.')} />
-          Pide aprobación al terminar</label>
-        <span className="tar-gris">Encargada por {nombreDe(t.creada_por)}</span>
-        <button className="tar-boton" style={{ marginLeft: 'auto' }} disabled={ocupado}
-          onClick={() => void hacer(async () => {
-            const m = await api.cronometro(enMarcha ? null : id, enMarcha ? 'parar' : 'empezar')
-            return enMarcha ? `Cronómetro parado: ${tiempo(m ?? 0)} apuntados.` : 'Cronómetro en marcha en esta tarea.'
-          })}>
-          {enMarcha ? <><Pause size={14} />Parar</> : <><Play size={14} />Empezar a contar</>}
-        </button>
-      </div>
-      <Seccion icono={<Users size={15} />} titulo="Personas">
-        <ul className="tar-puntos">
-          {gentes.map((g) => (
-            <li key={g.user_id}>
-              <span className="tar-persona-cara"><CaraDeUsuario userId={g.user_id} nombre={nombreDe(g.user_id)} tam={20} />{nombreDe(g.user_id)}</span>
-              <span className="tar-gris">{g.papel === 'colaborador' ? 'Ayuda' : 'Observa'}</span>
-              <button className="tar-icono" aria-label="Quitar" onClick={() => void hacer(async () => { await api.quitarPersona(id, g.user_id); return `${nombreDe(g.user_id)} ya no está en la tarea.` })}><X size={13} /></button>
-            </li>
-          ))}
-        </ul>
-        <PonerPersona personas={personas.filter((p) => p.user_id !== t.responsable_id && !gentes.some((g) => g.user_id === p.user_id))}
-          alPoner={(u, papel) => hacer(async () => { await api.ponerPersona(cuenta, id, u, papel); return `${nombreDe(u)} ${papel === 'colaborador' ? 'ayuda' : 'observa'} en la tarea.` })} />
-      </Seccion>
+    <span className="tf-crono" data-corre={!!desde}>
+      <b>{desde ? `${Math.floor(total / 3600)}:${dos(Math.floor(total / 60) % 60)}:${dos(total % 60)}` : tiempo(minutos)}</b>
+      {previstos ? <span>de {tiempo(previstos)}</span> : null}
+      <button type="button" disabled={ocupado} onClick={alPulsar}>{desde ? <><Pause size={13} aria-hidden />Parar</> : <><Play size={13} aria-hidden />Empezar a contar</>}</button>
+    </span>
+  )
+}
+
+/** Una lista nueva nace con su primer punto: una lista vacía no existe en la base. */
+function NuevaLista({ usadas, alCrear }: { usadas: string[]; alCrear: (lista: string, texto: string) => Promise<unknown> }) {
+  const [abierta, setAbierta] = useState(false)
+  const [nombre, setNombre] = useState('')
+  const [punto, setPunto] = useState('')
+  if (!abierta) return <button type="button" className="tf-nueva-lista" onClick={() => setAbierta(true)}><Plus size={14} aria-hidden />Nueva lista</button>
+  const repetida = usadas.includes(nombre.trim())
+  return (
+    <form className="tf-nueva-lista-campos" onSubmit={(e) => {
+      e.preventDefault()
+      if (!nombre.trim() || !punto.trim() || repetida) return
+      void alCrear(nombre.trim(), punto.trim())
+      setNombre(''); setPunto(''); setAbierta(false)
+    }}>
+      <input className="tar-input" autoFocus maxLength={80} aria-label="Nombre de la lista" placeholder="Nombre de la lista" value={nombre} onChange={(e) => setNombre(e.target.value)} />
+      <input className="tar-input" maxLength={500} aria-label="Primer punto" placeholder="Su primer punto" value={punto} onChange={(e) => setPunto(e.target.value)} />
+      <button type="submit" className="tar-boton principal" disabled={!nombre.trim() || !punto.trim() || repetida}>Crear lista</button>
+      <button type="button" className="tar-boton" onClick={() => setAbierta(false)}>Cancelar</button>
+      {repetida && <span className="tar-rojo">Ya hay una lista con ese nombre.</span>}
+    </form>
+  )
+}
+
+function PonerResultado({ hay, ocupado, alGuardar }: { hay: boolean; ocupado: boolean; alGuardar: (texto: string) => Promise<unknown> }) {
+  const [v, setV] = useState('')
+  return (
+    <div className="tf-poner-resultado">
+      <textarea className="tar-input" rows={2} aria-label="Escribir el resultado" placeholder={hay ? 'Escribir otro resultado, que pasa a ser el que vale' : 'Qué se ha entregado o en qué ha quedado'} value={v} onChange={(e) => setV(e.target.value)} />
+      <button type="button" className="tar-boton" disabled={ocupado || !v.trim()} onClick={() => { const x = v.trim(); setV(''); void alGuardar(x) }}>Guardar resultado</button>
     </div>
   )
 }

@@ -64,8 +64,9 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   { id: 'clientes', etiqueta: 'Clientes', ruta: 'crm/clientes', prefijos: ['crm/clientes'] },
   { id: 'bandeja', etiqueta: 'Bandeja', ruta: 'crm', prefijos: ['crm'], exacto: true },
   { id: 'tareas', etiqueta: 'Tareas', ruta: 'crm/tareas', prefijos: ['crm/tareas'] },
-  // CIR1 · El tablero de constituciones de sociedades por CIRCE.
-  { id: 'constituciones', etiqueta: 'Constituciones', ruta: 'crm/constituciones', prefijos: ['crm/constituciones'] },
+  // EMB1 · Los embudos juntos, uno por pestaña: Constituciones (CIR1) y Cobros (C7a, con la cobranza de fin de mes en sus
+  // ajustes). Las direcciones de antes, crm/constituciones y crm/cobros, llevan a su pestaña.
+  { id: 'embudos', etiqueta: 'Embudos', ruta: 'crm/embudos', prefijos: ['crm/embudos', 'crm/constituciones', 'crm/cobros'] },
   // CRM20 · El chat interno del equipo (directos, grupos y departamentos), con el espacio de cada departamento.
   { id: 'chat', etiqueta: 'Chat', ruta: 'crm/chat', prefijos: ['crm/chat'] },
   // IAN4 · Agentes: preguntar lo que sea del despacho y pedir informes, sin salir de Sumied.
@@ -74,9 +75,6 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   // CRM11 (mapa del CRM, regla 3): es la pantalla de prueba del motor y no se enseña en el menú; las fichas y los
   // embudos de verdad llegan en los módulos 4 y 5.
   { id: 'motor', etiqueta: 'Fichas y reglas', ruta: 'crm?vista=motor', prefijos: [], enMenu: false },
-  // C7a · El embudo «Cobros» (una tarjeta por nota de cargo, se mueve sola) y la tarjeta «Cobranza de fin de mes».
-  // Sale en el menú como «Cobros y cobranza» (a Julio le costaba encontrarla).
-  { id: 'cobros', etiqueta: 'Cobros y cobranza', ruta: 'crm/cobros', prefijos: ['crm/cobros'] },
   // IND0 · Dirección › Indicadores: el panel del primer año (docs/conta/despacho/indicadores_diseno_v2.md §5.2).
   { id: 'indicadores', etiqueta: 'Indicadores', ruta: 'crm/indicadores', prefijos: ['crm/indicadores'] },
   { id: 'informes', etiqueta: 'Informes', ruta: 'crm/informes', prefijos: ['crm/informes'] },

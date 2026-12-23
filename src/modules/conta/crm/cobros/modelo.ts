@@ -3,8 +3,7 @@
 // C7a · El tablero del embudo «Cobros» (plan «Enero de Anny desde Sumied», maqueta aprobada por Julio el 17/12). Una tarjeta
 // por nota de cargo; la mueve la base (20261217T0920_02yr8f_c7a_embudo_cobros) con lo que ya pasa en Cobros. Aquí solo se
 // ordena lo leído: columnas por paso, cifras de arriba y tarjetas paradas. Núcleo puro: se prueba sin base ni navegador
-// (tests/unit/modules/conta/crm/cobros/modelo.test.ts). Es el tablero pequeño hasta que el CRM tenga su pantalla de
-// embudos (módulo 4): los datos ya viven en el embudo del CRM y esa pantalla los verá sin tocar nada.
+// (tests/unit/modules/conta/crm/cobros/modelo.test.ts). La pantalla es la pestaña «Cobros» de «Embudos» (EMB1).
 
 export interface PasoCobro { id: string; clave: string; nombre: string; orden: number; color: string | null; dias_max: number | null; cierre: 'ganado' | 'perdido' | null }
 
@@ -13,7 +12,7 @@ export interface TarjetaCobro {
   datos: { recibo_id?: string; company_id?: string; numero?: string; mes?: string; cargo_el?: string | null; motivo?: string | null }
 }
 
-export interface TareaDeTarjeta { registro_id: string; responsable_id: string | null; vence_at: string | null }
+export interface TareaDeTarjeta { registro_id: string; titulo: string; responsable_id: string | null; vence_at: string | null }
 
 export interface Columna { paso: PasoCobro; tarjetas: (TarjetaCobro & { dias: number; parada: boolean; tarea: TareaDeTarjeta | null })[]; totalCent: number }
 
@@ -26,10 +25,17 @@ const cobrada = (p: PasoCobro | undefined) => p?.cierre === 'ganado'
 /** El grupo del recobro: lo que se ha devuelto y aún no se ha cobrado. */
 export const RECOBRO = ['devuelto', 'aviso_1', 'aviso_2_3', 'suspendido'] as const
 
+/** La próxima tarea de cada tarjeta: la que antes vence; las que no tienen fecha, detrás. */
+export function proximas(tareas: readonly TareaDeTarjeta[]): Map<string, TareaDeTarjeta> {
+  const r = new Map<string, TareaDeTarjeta>()
+  const cuando = (t: TareaDeTarjeta) => (t.vence_at ? new Date(t.vence_at).getTime() : Infinity)
+  for (const t of tareas) { const otra = r.get(t.registro_id); if (!otra || cuando(t) < cuando(otra)) r.set(t.registro_id, t) }
+  return r
+}
+
 /** Las tarjetas de una empresa y un mes, por paso y en orden; dentro de cada columna, primero la que más días lleva. */
 export function columnas(pasos: readonly PasoCobro[], tarjetas: readonly TarjetaCobro[], tareas: readonly TareaDeTarjeta[], ahora: Date): Columna[] {
-  const tareaDe = new Map<string, TareaDeTarjeta>()
-  for (const t of tareas) if (!tareaDe.has(t.registro_id)) tareaDe.set(t.registro_id, t)
+  const tareaDe = proximas(tareas)
   return [...pasos].sort((a, b) => a.orden - b.orden).map((paso) => {
     const suyas = tarjetas.filter((t) => t.paso_id === paso.id).map((t) => {
       const dias = Math.max(0, Math.floor((ahora.getTime() - new Date(t.paso_desde).getTime()) / DIA))
@@ -64,7 +70,7 @@ const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', '
 export const nombreMes = (m: string) => (/^\d{4}-\d{2}$/.test(m) ? `${MESES[Number(m.slice(5)) - 1]} ${m.slice(0, 4)}` : m)
 
 /** «53,00 €». */
-export const euros = (c: number) => `${(c / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} €`
+export const euros = (c: number) => `${(c / 100).toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' })} €`
 
 /** El cliente, sin el número de la nota del título («NC-2027-00012 · Cliente» → «Cliente»). */
 export const clienteDe = (t: Pick<TarjetaCobro, 'titulo' | 'datos'>) =>

@@ -1,0 +1,17 @@
+// Capturas de EMB1 (Embudos): la pantalla REAL con una base inventada en memoria. Las hace capturar.mjs.
+import { createRoot } from 'react-dom/client'
+import { BrowserRouter, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import '@fontsource-variable/inter'
+import '@/index.css'
+import '@/modules/conta/diseno/tokens.css'
+import EmbudosPage from '@/modules/conta/crm/embudos/EmbudosPage'
+import IrAlEmbudo from '@/modules/conta/crm/embudos/IrAlEmbudo'
+
+createRoot(document.getElementById('raiz')!).render(
+  <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BrowserRouter><div className="cx"><Routes>
+    <Route path="/conta/crm/cobros" element={<IrAlEmbudo embudo="cobros" />} />
+    <Route path="/conta/crm/embudos" element={<EmbudosPage />} />
+    <Route path="*" element={<p>otra pantalla</p>} />
+  </Routes></div></BrowserRouter></QueryClientProvider>,
+)

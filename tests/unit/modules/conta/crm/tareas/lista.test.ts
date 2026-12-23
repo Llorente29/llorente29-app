@@ -4,8 +4,8 @@
 // los grupos; y, de la ficha, número de paso, hitos, ruta que existe y resumen.
 import { describe, expect, it } from 'vitest'
 import {
-  agruparPorColumna, columna, COLUMNAS, diaDeColumna, diaMadrid, fechaDeFila, filtrarTareas, gruposDe, hitosDe, NADIE, opcionesDeFecha, pasosNumerados,
-  resumenPlazo, rutaExiste, venceElDia, VISTAS_LISTA, type FiltroLista, type TareaFila,
+  agruparPorColumna, columna, COLUMNAS, diaDeColumna, diaMadrid, fechaDeFila, filtrarTareas, gruposDe, hitosDe, NADIE, opcionesDeFecha, opcionesDeRecordatorio, opcionesDeRepetir, pasosNumerados,
+  resumenPlazo, rutaExiste, textoRepetir, venceElDia, VISTAS_LISTA, vistaDeDireccion, type FiltroLista, type TareaFila,
 } from '@/modules/conta/crm/tareas/modelo'
 
 const AHORA = new Date('2026-12-09T09:00:00Z') // miércoles 9/12 10:00 Madrid
@@ -128,6 +128,28 @@ describe('resumenPlazo y vistas', () => {
     expect(resumenPlazo(null, null, AHORA)).toBe('Todo hecho')
   })
   it('las vistas son las cinco de la maqueta, en su orden', () => {
-    expect(VISTAS_LISTA.map((v) => v.clave)).toEqual(['hago', 'encargue', 'observo', 'sin_asignar', 'todas'])
+    expect(VISTAS_LISTA.map((v) => v.clave)).toEqual(['hago', 'encargue', 'ayudo', 'observo', 'sin_asignar', 'todas'])
   })
+})
+
+describe('TAR4 · repetir y recordar', () => {
+  const ahora = new Date('2026-12-23T10:00:00Z')
+  it('dice cada cuánto y conserva lo que trae la tarea aunque no se ofrezca', () => {
+    expect([null, { cada: 'semana' as const }, { cada: 'semana' as const, intervalo: 2 }, { cada: 'mes' as const, intervalo: 3 }].map(textoRepetir)).toEqual(['No se repite', 'Cada semana', 'Cada 2 semanas', 'Cada trimestre'])
+    expect(textoRepetir({ cada: 'anio', hasta: '2028-01-12' })).toMatch(/^Cada año, hasta el .*12 ene/)
+    expect(opcionesDeRepetir({ cada: 'mes', intervalo: 1 })).toHaveLength(7)
+    expect(opcionesDeRepetir({ cada: 'dia', intervalo: 10 }).at(-1)).toEqual({ clave: 'dia-10-', nombre: 'Cada 10 días', valor: { cada: 'dia', intervalo: 10 } })
+  })
+  it('ofrece solo momentos que no han pasado, en hora de Madrid', () => {
+    expect(opcionesDeRecordatorio(null, ahora).map((o) => o.nombre)).toEqual(['Dentro de una hora', 'Mañana a las 9:00'])
+    expect(opcionesDeRecordatorio('2026-12-29T17:00:00Z', ahora).slice(2)).toEqual([
+      { nombre: 'El día antes, a las 9:00', at: '2026-12-28T08:00:00.000Z' }, { nombre: 'Ese día, a las 9:00', at: '2026-12-29T08:00:00.000Z' }, { nombre: 'Una hora antes', at: '2026-12-29T16:00:00.000Z' }])
+    // Vence hoy a las 12:00 de Madrid: ni «el día antes» ni «ese día a las 9» ni «una hora antes» valen ya.
+    expect(opcionesDeRecordatorio('2026-12-23T11:00:00Z', ahora)).toHaveLength(2)
+  })
+})
+
+it('TAR5 · la vista que se escribe en la dirección se vuelve a leer', () => {
+  for (const v of VISTAS_LISTA) expect(vistaDeDireccion(`?vista=${v.clave}`)).toBe(v.clave)
+  expect(vistaDeDireccion('?vista=otra')).toBeNull()
 })

@@ -11,7 +11,8 @@ import { rutaConta } from '@/config/navegacion'
 import * as canal from '@/modules/conta/crm/canal'
 import { conMotivoSiSuspendido } from '@/modules/conta/crm/suspension/pedirMotivo'
 import * as api from '@/modules/conta/crm/tareas/api'
-import { diaCorto, fechaDeFila, opcionesDeFecha, venceElDia } from '@/modules/conta/crm/tareas/modelo'
+import { ElegirRecordatorio, ElegirRepetir } from '@/modules/conta/crm/tareas/Vuelve'
+import { diaCorto, fechaDeFila, opcionesDeFecha, textoRepetir, venceElDia, type Repetir } from '@/modules/conta/crm/tareas/modelo'
 
 export default function NuevaTarea({ cuenta, yo, personas, esAdmin, cerrar, alCrear }: {
   cuenta: string; yo: string | null; personas: canal.Persona[]; esAdmin: boolean; cerrar: () => void
@@ -23,6 +24,8 @@ export default function NuevaTarea({ cuenta, yo, personas, esAdmin, cerrar, alCr
   const [ficha, setFicha] = useState<canal.FichaCorta | null>(null)
   const [para, setPara] = useState(yo ?? '')
   const [vence, setVence] = useState<string | null>(null)
+  const [repetir, setRepetir] = useState<Repetir | null>(null)
+  const [recordar, setRecordar] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const plantillasQ = useQuery({ queryKey: ['crm', 'tareas', 'plantillas', cuenta], queryFn: () => api.leerPlantillas(cuenta), staleTime: 300_000 })
@@ -40,9 +43,9 @@ export default function NuevaTarea({ cuenta, yo, personas, esAdmin, cerrar, alCr
     const t = titulo.trim()
     if (!t || ocupado) return
     void hacer(async () => {
-      await api.crearTarea(cuenta, { titulo: t, responsable_id: para || undefined, vence_at: vence ?? undefined, registro_id: ficha?.id })
+      await api.crearTarea(cuenta, { titulo: t, responsable_id: para || undefined, vence_at: vence ?? undefined, registro_id: ficha?.id, repetir: repetir ?? undefined, recordatorio_at: recordar ?? undefined })
       const quien = !para ? 'sin responsable' : para === yo ? 'para ti' : `para ${personas.find((p) => p.user_id === para)?.nombre ?? 'esa persona'} (avisada)`
-      alCrear(`Tarea creada ${quien}: «${t}»${vence ? `, ${fechaDeFila(vence).toLowerCase()}` : ''}.`)
+      alCrear(`Tarea creada ${quien}: «${t}»${vence ? `, ${fechaDeFila(vence).toLowerCase()}` : ''}${repetir ? `, ${textoRepetir(repetir).toLowerCase()}` : ''}.`)
     })
   }
 
@@ -92,6 +95,11 @@ export default function NuevaTarea({ cuenta, yo, personas, esAdmin, cerrar, alCr
           </div>
         </div>
 
+        <div className="tn-dos">
+          <label className="tn-campo"><span>Se repite</span><ElegirRepetir valor={repetir} alElegir={setRepetir} /></label>
+          <label className="tn-campo"><span>Recordármelo a mí</span><ElegirRecordatorio valor={recordar} vence={vence} alElegir={setRecordar} /></label>
+        </div>
+
         {error && <div className="tar-aviso" data-tono="falta" role="alert">{error}</div>}
         <footer>
           <div className="tn-plantillas">
@@ -103,6 +111,7 @@ export default function NuevaTarea({ cuenta, yo, personas, esAdmin, cerrar, alCr
                   void hacer(async () => {
                     const id = await conMotivoSiSuspendido({ cuenta, que: 'tarea', registro: ficha?.id, detalle: `«${pl.nombre}»` }, () => api.crearDesdePlantilla(pl.id, {
                       responsable_id: para || undefined, ...(titulo.trim() ? { titulo: titulo.trim() } : {}), ...(ficha ? { registro_id: ficha.id } : {}), ...(vence ? { vence_at: vence } : {}),
+                      ...(repetir ? { repetir } : {}), ...(recordar ? { recordatorio_at: recordar } : {}),
                     }))
                     alCrear(`Creada desde «${pl.nombre}», con su lista y sus subtareas.`, id)
                   })

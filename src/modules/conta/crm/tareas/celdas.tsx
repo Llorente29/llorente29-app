@@ -7,7 +7,7 @@ import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import { columna, diaHora, estaAbierta, fechaDeFila, nombreEstado, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
 
 /** Lo justo de una tarea para pintarla y cambiarla: vale una fila de la lista y la tarea entera del panel. */
-export type TareaCorta = Pick<TareaFila, 'id' | 'titulo' | 'estado' | 'vence_at' | 'responsable_id' | 'creada_por' | 'pide_aprobacion' | 'repetir'>
+export type TareaCorta = Pick<TareaFila, 'id' | 'titulo' | 'estado' | 'vence_at' | 'empieza_at' | 'responsable_id' | 'creada_por' | 'pide_aprobacion' | 'repetir'>
 export type CampoCelda = 'fecha' | 'persona' | 'estado'
 export type AbrirCelda = (campo: CampoCelda, t: TareaCorta, ancla: HTMLElement) => void
 

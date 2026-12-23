@@ -69,3 +69,6 @@
 .cmt-confirmar p svg { flex: none; margin-top: 3px; color: var(--s-accion-encima); }
 .cmt-confirmar .cmt-pie { justify-content: flex-end; }
 .cmt-confirmar .cmt-confirmar-aviso { display: block; padding: 6px 10px; border-radius: var(--s-radio-boton); background: var(--s-duda-fondo); color: var(--s-tinta); font-size: var(--s-t-xs); }
+/* La cara solo sale donde la conversación va en globos (la tarea a pantalla completa, tareas.css). */
+.cmt-cara { display: none; }
+.tf-chat .cmt-cara { display: block; }

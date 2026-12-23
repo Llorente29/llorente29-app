@@ -111,7 +111,7 @@ Rutas de pantalla (sin parámetro), con sus caminos. B = barra lateral, C = cint
 | Usuarios | Ajustes › Usuarios **y** Administración (cinta): dos sitios | ajustes/personas, administracion/* |
 | Configuración del despacho | solo Administración (cinta) | administracion/configuracion |
 | CRM · correo, WhatsApp, buzones, número inteligente | **diálogo dentro de la Bandeja**, sin ruta | crm (botón «Ajustes del correo») |
-| CRM · cobranza de fin de mes | dentro de CRM › Cobros y cobranza | crm/cobros |
+| CRM · cobranza de fin de mes | dentro de CRM › Embudos › Cobros › Ajustes | crm/embudos?embudo=cobros&ajustes=1 |
 | CRM · campos de la ficha | **sin camino** | crm/clientes/campos |
 | Bitrix24 · copia y reparto | CRM › Copia de Bitrix24, Reparto y usuarios | crm/copia-bitrix, crm/responsables-bitrix |
 | Laboral, Renta | no tienen ajustes | — |
@@ -144,7 +144,7 @@ Así, todo ajuste sale en Ajustes y en Ctrl K.
   de `mapa.ts`, con `botonVisible()`.
 - Órdenes: «Remesas de pagos», «Subir liquidación».
 - **Ctrl K del CRM** (`crm/buscar/modelo.ts`) solo va a Hoy, Bandeja, Tareas, Informes,
-  Equipo y Copia. Le faltan Clientes, Chat, Cobros y cobranza, Reparto y usuarios,
+  Equipo y Copia. Le faltan Clientes, Chat, Embudos, Reparto y usuarios,
   Duplicados, Importar clientes, Campos de la ficha y «Ajustes del correo». Lo mejor es que
   salga de `PAGINAS_CRM`, como el menú, para que no se vuelva a quedar atrás.
 
@@ -167,7 +167,7 @@ Ahora se llega por…
 | Parámetros, Series, Análisis, Conciliar, Banco sin justificante, Qué esperas, Expedida a mano, Administración (7), Despacho › Empresas, Novedades y las 10 de estimación | solo la cinta | la cinta **y Ctrl K**: busca por el nombre del botón o el de su pantalla (`marco/nuevo/buscar.ts` lee `nucleo/mapa.ts` y el menú de la persona) |
 | Remesas de pagos | botón «Remesas» de Pagos | también Ctrl K («remesa», «sepa») |
 | Certificados y notificaciones del despacho | escribiendo la dirección | **Despacho › Despacho › Certificados** (cinta) y Ctrl K |
-| CRM: Clientes, Chat, Cobros y cobranza, Reparto y usuarios | solo el menú del CRM | también el Ctrl K del CRM, que sale del menú (`PAGINAS_CRM_EN_MENU`) |
+| CRM: Clientes, Chat, Embudos, Reparto y usuarios | solo el menú del CRM | también el Ctrl K del CRM, que sale del menú (`PAGINAS_CRM_EN_MENU`) |
 | CRM: Duplicados e Importar clientes | botones de Clientes | también el Ctrl K del CRM |
 | CRM: Campos de la ficha | escribiendo la dirección | **botón «Campos de la ficha» en CRM › Clientes** y Ctrl K del CRM |
 | «Ficha proveedor» de una factura recibida | llevaba a `/conta/proveedores/:id` (no existe; caía en la portada) | `rutaFichaProveedor(id)`: la ficha del proveedor |
