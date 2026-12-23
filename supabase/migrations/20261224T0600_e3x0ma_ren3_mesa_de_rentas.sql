@@ -93,7 +93,11 @@ begin
   if not exists (select 1 from public.conta_renta_persona x where x.declaracion_id = d.id and x.papel = 'declarante') then
     insert into public.conta_renta_persona (account_id, declaracion_id, papel, party_id, nombre) values (d.account_id, d.id, 'declarante', d.titular_party_id, left(v_nombre, 200));
   end if;
-  if d.crm_registro_id is not null then return; end if;
+  if d.crm_registro_id is not null then
+    -- Si alguien quitó la ficha desde el CRM, vuelve: una renta abierta no se queda sin sitio en la mesa.
+    update public.conta_crm_registro set archivado_at = null where id = d.crm_registro_id and archivado_at is not null;
+    return;
+  end if;
 
   insert into public.conta_crm_objeto (account_id, clave, nombre, nombre_plural, modulo, icono)
   values (d.account_id, 'renta', 'Renta', 'Rentas', 'renta', 'file-text') on conflict (account_id, clave) do nothing;
@@ -306,10 +310,8 @@ declare d public.conta_renta_declaracion; v_clave text; v_emb uuid;
 begin
   select * into d from public.conta_renta_declaracion where id = p_declaracion for update;
   if d.id is null or not public.conta_renta_puedo(d.account_id) then raise exception 'RENTA · esta declaración no existe o no es de este despacho.' using errcode = '42501'; end if;
-  if d.crm_registro_id is null then
-    perform public._conta_renta_montar(d.id);
-    select * into d from public.conta_renta_declaracion where id = p_declaracion;
-  end if;
+  perform public._conta_renta_montar(d.id);
+  select * into d from public.conta_renta_declaracion where id = p_declaracion;
   select s.clave, s.embudo_id into v_clave, v_emb from public.conta_crm_paso s join public.conta_crm_registro r on r.id = d.crm_registro_id and r.embudo_id = s.embudo_id
    where s.id = p_paso and s.archivado_at is null;
   if v_clave is null then raise exception 'RENTA · ese paso no es del embudo de Renta.' using errcode = '22023'; end if;
@@ -335,10 +337,8 @@ begin
   select * into d from public.conta_renta_declaracion where id = p_declaracion;
   if d.id is null or not public.conta_renta_puedo(d.account_id) then raise exception 'RENTA · esta declaración no existe o no es de este despacho.' using errcode = '42501'; end if;
   if p_quien is not null and not public._conta_crm_usuario_activo(d.account_id, p_quien) then raise exception 'RENTA · esa persona no está activa en el despacho.' using errcode = '22023'; end if;
-  if d.crm_registro_id is null then
-    perform public._conta_renta_montar(d.id);
-    select * into d from public.conta_renta_declaracion where id = p_declaracion;
-  end if;
+  perform public._conta_renta_montar(d.id);
+  select * into d from public.conta_renta_declaracion where id = p_declaracion;
   update public.conta_crm_registro set responsable_id = p_quien where id = d.crm_registro_id;
 end $$;
 
