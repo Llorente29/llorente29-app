@@ -1,8 +1,8 @@
 {
- "_que": "«Eliminar empresa» sin cortarse · contexto medido en PRODUCCIÓN en solo lectura (filas estimadas de pg_class): la 2000 añade doce índices parciales y cambia el límite de tiempo de conta_empresa_eliminar. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "«Eliminar empresa» sin cortarse · contexto medido en PRODUCCIÓN en solo lectura (filas estimadas de pg_class): la 2000 añade once índices parciales y cambia el límite de tiempo de conta_empresa_eliminar. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T07:20Z",
  "tanda": {
-  "supabase/migrations/20261223T2000_naajzb_eliminar_empresa_tiempo.sql": "2cad92a6194ff915310cadb62e480dd8"
+  "supabase/migrations/20261223T2000_naajzb_eliminar_empresa_tiempo.sql": "8a7e88671e880aae5a9634568e6ca9f8"
  },
  "contexto": {
   "tablas": [
@@ -13,7 +13,6 @@
    "public.tax_return_line",
    "public.customer_invoice_payment",
    "public.supplier_invoice_payment",
-   "public.sales_day_summary",
    "public.external_send",
    "public.bank_match",
    "public.conta_gc_asiento",
@@ -30,7 +29,6 @@
    "public.tax_return_line": 1974,
    "public.customer_invoice_payment": 1924,
    "public.supplier_invoice_payment": 469,
-   "public.sales_day_summary": 350,
    "public.external_send": 1114,
    "public.bank_match": 909,
    "public.conta_gc_asiento": 589,

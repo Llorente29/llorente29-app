@@ -2,7 +2,7 @@
 --
 -- SOLO STAGING. Prueba de la 20261223T2000 («Eliminar empresa» no se corta a los 8 s), con \i dentro de la transacción y ROLLBACK.
 --   0. public.conta_empresa_eliminar: mismo cuerpo, misma guarda (SECURITY DEFINER, search_path) y mismos permisos; solo cambia su límite de tiempo.
---   1. Los doce índices están, son parciales y válidos; y la búsqueda de la clave ajena los usa.
+--   1. Los once índices están, son parciales y válidos; y la búsqueda de la clave ajena los usa.
 --   2. Una empresa importada con 600 asientos traídos se elimina entera, y otra empresa de la misma cuenta sigue igual.
 
 \set ON_ERROR_STOP 1
@@ -37,7 +37,7 @@ begin
   for r in select * from (values
       ('journal_entry', 'voided_by_entry_id'), ('supplier_invoice', 'payment_entry_id'), ('vat_book_entry', 'voided_by_entry_id'),
       ('document_activity', 'journal_entry_id'), ('tax_return_line', 'journal_line_id'), ('customer_invoice_payment', 'entry_id'),
-      ('supplier_invoice_payment', 'entry_id'), ('sales_day_summary', 'entry_id'), ('external_send', 'entry_id'),
+      ('supplier_invoice_payment', 'entry_id'), ('external_send', 'entry_id'),
       ('bank_match', 'journal_entry_id'), ('conta_gc_asiento', 'entry_id'), ('conta_erp10_salida_partida', 'entry_id')) x(t, c)
   loop
     if not exists (select 1 from pg_index i where i.indexrelid = to_regclass(format('public.idx_fk_%s__%s', r.t, r.c))
@@ -56,7 +56,7 @@ begin
     v_n := v_n + 1;
   end loop;
   set local enable_seqscan = on; set local plan_cache_mode = auto;
-  if v_n <> 12 then raise exception 'NAAJZB 1: % índices', v_n; end if;
+  if v_n <> 11 then raise exception 'NAAJZB 1: % índices', v_n; end if;
 end $$;
 
 -- 2 · Eliminar una de 600 asientos ─────────────────────────────────────────
