@@ -1,19 +1,12 @@
 {
- "_que": "EMB6 · La respuesta del cliente al presupuesto · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T16:45Z",
+ "_que": "EMB7 · Firmar un documento desde un enlace · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T18:50Z",
  "tanda": {
-  "supabase/migrations/20261224T0130_fpf90x_emb6_respuesta_presupuesto.sql": "2fabea4f97df44d9f4e99be061a36c1c"
+  "supabase/migrations/20261224T0230_fpf90x_emb7_firma_documento.sql": "1588ae8e4768e7e05c41f6b0310c9800"
  },
  "contexto": {
-  "tablas": [
-   "conta_crm_presupuesto"
-  ],
-  "funciones": [
-   "public.conta_enlace_pago_ver(text)",
-   "public.conta_crm_presupuestos(uuid)",
-   "public.conta_crm_presupuesto_preparar(uuid,uuid,text,integer,text)",
-   "public._emb5_cobrado(uuid,integer,text)"
-  ],
+  "tablas": [],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {
