@@ -1,7 +1,7 @@
 # Frango · Segunda tanda de las facturas de 2026 (23/12). Rama claude/project-thread-a40k8c. Se ensaya y se aplica desde main, antes de fusionar.
 #
-#   0230  DATOS de Frango: 26 asientos. Lleva 7 meses de renting de gastos excepcionales a arrendamientos (sin IVA, en su fecha), anula 4 compras
-#         repetidas y 2 que eran ventas (IVA 129,17 €), apunta 7 ventas a la plataforma (IVA 90,41 €) y contabiliza 6 facturas de Reino Unido.
+#   0230  DATOS de Frango: 27 asientos. Lleva 7 meses de renting de gastos excepcionales a arrendamientos (sin IVA, en su fecha), anula 4 compras
+#         repetidas y 2 que eran ventas (IVA 129,17 €), apunta 7 ventas a la plataforma (IVA 90,41 €) y contabiliza 6 facturas de Reino Unido y una reparación.
 #         Lo que lleva IVA, con fecha del 4T. AUTORIZO con su nombre. Para si algo no está como se midió el 23/12. Encargo de Julio, 23/12 16:22.
 # EL REAL ESPERA a la copia de la 1557 en Cegid (Julio, 23/12 16:24). Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
 cuenta: scripts/conta/produccion/cuentas/frango-segunda-a40k8c.sql
@@ -10,5 +10,5 @@ sin-vuelta-atras: supabase/migrations/20261224T0230_a40k8c_frango_segunda_tanda.
 esperado: frango-segunda-a40k8c · meses de renting en gastos excepcionales, de 7 = 0
 esperado: frango-segunda-a40k8c · compras de más sin anular, de 6 = 0
 esperado: frango-segunda-a40k8c · ventas a la plataforma sin apuntar, de 7 = 0
-esperado: frango-segunda-a40k8c · compras de Reino Unido sin contabilizar, de 6 = 0
+esperado: frango-segunda-a40k8c · compras sin contabilizar, de 7 = 0
 esperado: frango-segunda-a40k8c · asientos de Frango de antes del 01/10/2026 · cuántos · debe = como antes
