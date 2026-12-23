@@ -27,6 +27,8 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   await expect(page.getByText('Ordenadas por uso · se ven todas')).toBeVisible()
   // El submenú propio «Ajustes · Plantillas» (maqueta) y el botón que explica las de serie.
   const lado = page.getByRole('navigation', { name: /^Menú del / })
+  // El menú va plegado y así un enlace con contador se llama solo «2»; además «Claro / Oscuro» no se ve: se deja abierto.
+  await page.getByRole('button', { name: 'Dejar el menú abierto' }).click()
   await expect(lado.getByText('Ajustes · Plantillas')).toBeVisible()
   for (const et of ['Biblioteca', 'Editor de proceso', 'De serie', 'Mercado', 'Respuesta', 'Medidas']) {
     await expect(lado.getByRole('link', { name: new RegExp(`^${et}`) })).toHaveCount(1)
@@ -70,8 +72,6 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   await expect(fila).toContainText('A los 5 días')
   await expect(fila).toContainText('Sin usar todavía')
 
-  // «Claro / Oscuro» está en el menú, que ahora va plegado: se deja abierto.
-  await page.getByRole('button', { name: 'Dejar el menú abierto' }).click()
   // Capturas de la biblioteca en claro y en oscuro.
   await page.screenshot({ path: `docs/conta/capturas/crm/plantillas-claro-${info.project.name}.png`, fullPage: true })
   await page.getByRole('radio', { name: 'Oscuro' }).click()
