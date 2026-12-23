@@ -1,6 +1,7 @@
-# EMB7 · Firmar un documento de la ficha desde un enlace (Julio, 23/12). Rama claude/project-thread-fpf90x.
+# EMB8 · Formularios que crean o mueven la ficha, y correos que se repiten hasta que conteste (Julio, 23/12). Rama claude/project-thread-fpf90x.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   0230  AÑADE la tabla conta_crm_firma y sus seis funciones. No cambia ninguna función ni tabla que ya exista. Ninguna fila cambia.
+#   1000  AÑADE tres tablas de formularios y seis funciones. CAMBIA en caliente tres funciones del motor de automatizaciones (misma firma, con
+#         respaldo). Ninguna fila cambia. Los mensajes automáticos siguen con su interruptor, apagado de serie. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/migrations/20261224T0230_fpf90x_emb7_firma_documento.sql
+supabase/migrations/20261224T1000_fpf90x_emb8_formularios_y_repetir.sql
