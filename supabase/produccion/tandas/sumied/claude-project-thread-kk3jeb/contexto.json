@@ -1,34 +1,40 @@
 {
- "_que": "QBO · los documentos de la carpeta de gastos: 23 compras que se contabilizan y 31 que se descartan · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T07:25Z",
+ "_que": "QBO · los 103 movimientos claros del banco · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T14:05Z",
  "tanda": {
-  "supabase/migrations/20261223T2000_kk3jeb_compras_qbo_de_drive.sql": "3f1c18173d8761816ea0ac5e72305398"
+  "supabase/migrations/20261223T2300_kk3jeb_banco_qbo_claros.sql": "38698b89c8f86f42697db205c534403f"
  },
  "contexto": {
   "tablas": [
+   "public.bank_match",
+   "public.bank_match_item",
+   "public.bank_movement",
    "public.company",
    "public.company_account",
-   "public.company_account_link",
-   "public.company_purchase_setting",
-   "public.conta_proveedor_solo",
-   "public.document_activity",
+   "public.company_account_log",
+   "public.conta_erp10_salida_empresa",
+   "public.customer_invoice",
    "public.journal_entry",
    "public.journal_line",
-   "public.supplier_invoice",
-   "public.supplier_invoice_tax"
+   "public.party",
+   "public.supplier",
+   "public.supplier_invoice"
   ],
   "funciones": [],
   "filas": {
+   "public.bank_match": 962,
+   "public.bank_match_item": 142,
+   "public.bank_movement": 3721,
    "public.company": 218,
    "public.company_account": 6431,
-   "public.company_account_link": 1959,
-   "public.company_purchase_setting": 0,
-   "public.conta_proveedor_solo": 355,
-   "public.document_activity": 3657,
+   "public.company_account_log": 442,
+   "public.conta_erp10_salida_empresa": 257,
+   "public.customer_invoice": 10220,
    "public.journal_entry": 58491,
    "public.journal_line": 145996,
-   "public.supplier_invoice": 29103,
-   "public.supplier_invoice_tax": 30203
+   "public.party": 5466,
+   "public.supplier": 3234,
+   "public.supplier_invoice": 29103
   },
   "otras": {},
   "camino": {

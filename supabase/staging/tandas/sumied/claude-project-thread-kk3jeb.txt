@@ -1,2 +1,3 @@
-# QBO · Los documentos de la carpeta de gastos. En ROLLBACK, con su prueba: la 2000 no hace nada en staging, son datos de producción.
-supabase/staging/sql/20261223_kk3jeb_compras_qbo_de_drive_prueba.sql
+cuenta: scripts/conta/produccion/cuentas/qbo-banco-kk3jeb.sql
+# QBO · Los 103 movimientos claros del banco. En ROLLBACK, con su prueba: la 2300 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261223_kk3jeb_banco_qbo_claros_prueba.sql
