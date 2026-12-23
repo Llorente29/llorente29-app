@@ -1,3 +1,4 @@
-# CN5e · El cuadre de cada noche aguanta una noche mala de ERP10: desde la rama, en ROLLBACK, con su prueba.
-supabase/migrations/20261223T1700_wdpn13_cn5e_noche_mala.sql
-supabase/staging/sql/20261223_wdpn13_cn5e_noche_mala_prueba.sql
+# CN5f · 41 fichas de QBO como en ERP10 y el NIF heredado: desde la rama, en ROLLBACK, con su prueba.
+supabase/migrations/20261223T1900_wdpn13_cn5f_nif_de_la_ficha.sql
+supabase/migrations/20261223T1910_wdpn13_cn5f_fichas_como_erp10.sql
+supabase/staging/sql/20261223_wdpn13_cn5f_fichas_como_erp10_prueba.sql

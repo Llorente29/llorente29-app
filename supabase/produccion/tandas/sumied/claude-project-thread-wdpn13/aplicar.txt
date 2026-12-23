@@ -1,6 +1,10 @@
-# CN5e · El cuadre de cada noche con ERP10 aguanta una noche mala: más intentos, y los PDF esperan a que acabe. Rama claude/project-thread-wdpn13.
-# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. (Las de CN5b, CN5c y CN5d ya están aplicadas.)
+# CN5f · Lo que sacó la primera pasada del cuadre de QBO con ERP10: 41 fichas de recibidas como en ERP10. Rama claude/project-thread-wdpn13.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. (Las de CN5b a CN5e ya están aplicadas.)
 #
-#   1700  CAMBIA en caliente, con su respaldo, tres funciones (sociedades por cuadrar, su reserva y reclamar PDF) y añade una. No toca filas.
-cuenta: scripts/conta/produccion/cuentas/cn5c-faltan-en-los-dos.sql
-supabase/migrations/20261223T1700_wdpn13_cn5e_noche_mala.sql
+#   1900  CAMBIA en caliente, con su respaldo, la función que da las recibidas al cuadre (dice si el NIF es el del proveedor). No toca filas.
+#   1910  DATOS de QBO: la retención en 37 fichas y la fecha en 4. Ni asientos ni libro de IVA. AUTORIZO con su nombre. Para si algo no está como se
+#         midió el 23/12 o si el 303 o el 347 se mueven.
+# En ERP10 no se toca nada. Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/cn5f-fichas-como-erp10.sql
+supabase/migrations/20261223T1900_wdpn13_cn5f_nif_de_la_ficha.sql
+supabase/migrations/20261223T1910_wdpn13_cn5f_fichas_como_erp10.sql
