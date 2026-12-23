@@ -1,0 +1,12 @@
+# FRANGO 2026 · Bloque 3: los dos bancos (agosto a 22 de diciembre) y la nómina de octubre (24/12).
+# Rama claude/project-thread-3870ds. Se ensaya y se aplica desde main, antes de fusionar.
+#   0530  DATOS de Frango: 386 asientos nuevos y 42 facturas que quedan pagadas. AUTORIZO con su nombre. Salen solos a ERP10.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/frango-bloque3-3870ds.sql
+supabase/migrations/20261224T0530_3870ds_frango_bancos_y_nomina_octubre.sql
+sin-vuelta-atras: supabase/migrations/20261224T0530_3870ds_frango_bancos_y_nomina_octubre.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace con otro asiento.
+esperado: frango-bloque3-3870ds · Sabadell, libros menos extracto = 0.00
+esperado: frango-bloque3-3870ds · CaixaBank, libros menos extracto = 0.00
+esperado: frango-bloque3-3870ds · nómina de octubre = 11038.81
+esperado: frango-bloque3-3870ds · facturas recibidas pagadas = 42
+esperado: frango-bloque3-3870ds · lo traído de ERP10 en 2026 · cuántos · debe = como antes
