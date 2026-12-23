@@ -20,7 +20,8 @@ import { diaCorto, estaAbierta, fechaDeFila, plazo } from '@/modules/conta/crm/t
 import { tamano } from '@/modules/conta/crm/bandejaModelo'
 import type { Hacer } from '../PanelEmbudo'
 import { BotonQuien, type AbrirPersona } from '../piezas'
-import type { PasoEmbudo } from '../modelo'
+import { siguientePaso, type PasoEmbudo } from '../modelo'
+import { elegibles, loQueFalta, MOTIVO } from './pide'
 import * as api from './api'
 import EscribirFicha from './EscribirFicha'
 import { eur, historialDe, leerImporte, opcionesDe, tiempoEnPaso, type Campo, type ColumnaClientes, type Fuente, type IconoHecho, type Prospecto, type TarjetaCliente } from './modelo'
@@ -31,9 +32,11 @@ const PESTANAS = [['datos', 'Datos'], ['equipo', 'Equipo'], ['documentos', 'Docu
 type Pestana = (typeof PESTANAS)[number][0]
 const ESTADO_EJECUCION: Record<string, string> = { pendiente: 'A punto de empezar', esperando: 'Esperando', hecha: 'Hecha', revisar: 'Ha fallado, hay que mirarla', cancelada: 'Cancelada' }
 
-export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, personas, nombreDe, ocupado, hacer, escribir, ponerEscribir, alMover, abrirPersona, alVolver, decir }: {
+export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, personas, nombreDe, ocupado, hacer, escribir, ponerEscribir, alMover, abrirPersona, alCambiarEmbudo, embudo, alVolver, decir }: {
   cuenta: string; t: TarjetaCliente; cols: ColumnaClientes[]; campos: readonly Campo[]; fuente: Fuente; yo: string | null; personas: PersonaChat[]; nombreDe: (u: string | null) => string
   ocupado: boolean; hacer: Hacer; escribir: Escribir; ponerEscribir: (e: Escribir) => void; alMover: ((t: TarjetaCliente, a: PasoEmbudo) => void) | null; abrirPersona: AbrirPersona | null
+  /** Abre el menú con los pasos de los demás embudos; null si no hay otro. */
+  alCambiarEmbudo: ((ancla: HTMLElement) => void) | null; embudo: string
   alVolver: () => void; decir: (ok: boolean, texto: string) => void
 }) {
   const [pestana, setPestana] = useState<Pestana>('datos')
@@ -56,6 +59,10 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
   const aqui = camino.findIndex((c) => c.paso.id === t.paso.id)
   const color = cols.find((c) => c.paso.id === t.paso.id)?.color
   const perdido = cols.find((c) => c.paso.cierre === 'perdido')?.paso
+  // EMB3 · Lo que pide el paso para seguir, dicho en su sitio antes de intentar moverlo.
+  const sigue = alMover && siguientePaso(pasos, t.paso)
+  const pide = new Set(sigue ? loQueFalta(f, pasos, t.paso, sigue, campos).obligatorios : [])
+  const falta = (campo: string) => (sigue && pide.has(campo) ? `hace falta para pasar a «${sigue.nombre}»` : undefined)
   const cifra: Record<Pestana, number> = { datos: 0, equipo: 0, documentos: archivos.length, automatizaciones: ejecuciones.length }
   const guardar = (cambios: Parameters<typeof api.guardar>[1], frase: string) => hacer(async () => { await api.guardar(f, cambios); return frase })
 
@@ -71,7 +78,7 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
       <header className="cln-cab">
         <div className="cln-cab-linea">
           <button type="button" className="tar-icono tf-cuadro" aria-label="Volver al embudo" title="Volver al embudo (Esc)" onClick={alVolver}><ArrowLeft size={17} /></button>
-          <div className="cln-cab-nombre"><h1>{t.nombre}</h1><span>{[t.tipo, `en ${fuente.deBitrix ? `${fuente.nombre}, de Bitrix24` : 'Clientes nuevos'}`].filter(Boolean).join(', ')}</span></div>
+          <div className="cln-cab-nombre"><h1>{t.nombre}</h1><span>{[t.tipo, `en ${fuente.deBitrix ? `${fuente.nombre}, de Bitrix24` : embudo}`].filter(Boolean).join(', ')}</span></div>
           {t.telefono ? <a className="tar-boton" href={`tel:${t.telefono}`} onClick={() => ponerEscribir('llamada')}><Phone size={15} aria-hidden />Llamar</a> : null}
           {t.correo && <button type="button" className="tar-boton" onClick={() => ponerEscribir('correo')}><Mail size={15} aria-hidden />Correo</button>}
           {(t.telefono || t.sinContestar) && <button type="button" className="tar-boton" onClick={() => ponerEscribir('whatsapp')}><MessageCircle size={15} aria-hidden />WhatsApp</button>}
@@ -103,21 +110,23 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
                   return guardar({ importe: n }, n === null ? 'Importe quitado.' : `Importe guardado: ${eur(Math.round(n * 100))}.`)
                 }} />
               <span data-parado={t.parada}>{t.paso.cierre ? t.paso.nombre : tiempoEnPaso(t)}{t.parada && `, lo normal son ${t.paso.dias_max}`}<small>Entró el {diaCorto(f.creado_at)}</small></span>
+              {falta('importe') && <p className="cln-falta">El importe {falta('importe')}</p>}
             </section>
             <section className="cln-tarjeta" aria-label="Datos">
               {soloLectura && <p className="tar-gris">Estos datos vienen de Bitrix24 y se cambian allí. Aquí puedes escribirle, apuntar notas y crear tareas.</p>}
               <div className="cln-datos">
                 <Dato nombre="Nombre"><CajaTexto key={f.titulo} nombre="Nombre" valor={f.titulo} fijo={soloLectura || ocupado} alGuardar={(v) => (v ? guardar({ titulo: v }, 'Nombre guardado.') : (decir(false, 'El nombre no puede quedarse vacío.'), Promise.resolve(false)))} /></Dato>
-                <Dato nombre="Lo lleva">{abrirPersona ? <BotonQuien t={t} yo={yo} nombreDe={nombreDe} abrir={abrirPersona} /> : <span className="cln-fijo">{nombreDe(t.responsableId)}</span>}</Dato>
-                <Dato nombre="Teléfono"><CajaTexto key={`t${f.telefono}`} nombre="Teléfono" tipo="tel" valor={f.telefono ?? ''} fijo={soloLectura || ocupado} alGuardar={(v) => guardar({ telefono: v || null }, v ? 'Teléfono guardado.' : 'Teléfono quitado.')} /></Dato>
+                <Dato nombre="Lo lleva" falta={falta('responsable_id')}>{abrirPersona ? <BotonQuien t={t} yo={yo} nombreDe={nombreDe} abrir={abrirPersona} /> : <span className="cln-fijo">{nombreDe(t.responsableId)}</span>}</Dato>
+                <Dato nombre="Teléfono" falta={falta('contacto') && `${falta('contacto')}, o el correo`}><CajaTexto key={`t${f.telefono}`} nombre="Teléfono" tipo="tel" valor={f.telefono ?? ''} fijo={soloLectura || ocupado} alGuardar={(v) => guardar({ telefono: v || null }, v ? 'Teléfono guardado.' : 'Teléfono quitado.')} /></Dato>
                 <Dato nombre="Correo"><CajaTexto key={`c${f.correo}`} nombre="Correo" tipo="email" valor={f.correo ?? ''} fijo={soloLectura || ocupado} alGuardar={(v) => guardar({ correo: v || null }, v ? 'Correo guardado.' : 'Correo quitado.')} /></Dato>
-                <Dato nombre="NIF"><CajaTexto key={`n${f.nif}`} nombre="NIF" valor={f.nif ?? ''} fijo={soloLectura || ocupado} alGuardar={(v) => guardar({ nif: v || null }, v ? 'NIF guardado.' : 'NIF quitado.')} /></Dato>
-                {campos.filter((c) => !c.clave.startsWith('proximo_paso')).map((c) => <Dato key={c.clave} nombre={c.nombre}><CampoPropio c={c} f={f} fijo={soloLectura || ocupado} guardar={guardar} /></Dato>)}
+                <Dato nombre="NIF" falta={falta('nif')}><CajaTexto key={`n${f.nif}`} nombre="NIF" valor={f.nif ?? ''} fijo={soloLectura || ocupado} alGuardar={(v) => guardar({ nif: v || null }, v ? 'NIF guardado.' : 'NIF quitado.')} /></Dato>
+                {campos.filter((c) => !c.clave.startsWith('proximo_paso') && (`datos.${c.clave}` !== MOTIVO || t.paso.cierre === 'perdido')).map((c) => <Dato key={c.clave} nombre={c.nombre} falta={falta(`datos.${c.clave}`)}><CampoPropio c={c} f={f} fijo={soloLectura || ocupado} guardar={guardar} /></Dato>)}
               </div>
             </section>
             {!soloLectura && (
               <div className="emb-quitar">
                 {perdido && !t.paso.cierre && <button type="button" className="tar-boton" disabled={ocupado} onClick={() => alMover!(t, perdido)}>Marcar como «{perdido.nombre}»</button>}
+                {alCambiarEmbudo && <button type="button" className="tar-boton" disabled={ocupado} aria-haspopup="menu" onClick={(e) => alCambiarEmbudo(e.currentTarget)}>Pasar a otro embudo</button>}
                 {quitando ? <>
                   <span>Se quita del tablero y un administrador puede recuperarlo durante 30 días.</span>
                   <button type="button" className="tar-boton" disabled={ocupado} onClick={() => void hacer(async () => { await api.quitar(t.id); return `${t.nombre} se ha quitado del tablero.` }).then((ok) => { setQuitando(false); if (ok) alVolver() })}>Sí, quitarlo</button>
@@ -158,7 +167,7 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
               {ejecuciones.map((e) => (
                 <div key={e.id} className="cln-regla"><b>{reglasQ.data?.find((r) => r.id === e.regla_id)?.nombre ?? 'Automatización'}</b>
                   <span className="tar-gris">{ESTADO_EJECUCION[e.estado] ?? e.estado}{e.estado === 'esperando' ? ` hasta el ${diaYHora(e.despertar_at)}` : `, ${diaYHora(e.creado_at)}`}</span>
-                  {e.error && <span className="tar-error">{e.error}</span>}</div>
+                  {e.error && <span className={e.estado === 'cancelada' ? 'tar-gris' : 'tar-error'}>{e.error}</span>}</div>
               ))}
               {ejecucionesQ.isSuccess && !ejecuciones.length && <p className="tar-gris">Ninguna automatización ha actuado con {t.nombre}.</p>}
             </section>
@@ -199,8 +208,8 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
   )
 }
 
-function Dato({ nombre, children }: { nombre: string; children: ReactNode }) {
-  return <div className="cln-dato"><span>{nombre}</span>{children}</div>
+function Dato({ nombre, falta, children }: { nombre: string; falta?: string; children: ReactNode }) {
+  return <div className="cln-dato" data-falta={!!falta}><span>{nombre}{falta && `, ${falta}`}</span>{children}</div>
 }
 
 /** Una caja que se guarda al salir o con Intro, y vuelve atrás con Esc. Si no se guarda, lo escrito se queda. */
@@ -218,7 +227,7 @@ function CajaTexto({ nombre, valor, tipo = 'text', hueco = 'Sin apuntar', fijo, 
 function CampoPropio({ c, f, fijo, guardar }: { c: Campo; f: Prospecto; fijo: boolean; guardar: (cambios: { datos: Record<string, unknown> }, frase: string) => Promise<boolean> }) {
   const valor = f.datos?.[c.clave]
   const poner = (v: unknown) => guardar({ datos: { ...f.datos, [c.clave]: v === '' ? null : v } }, `${c.nombre}: guardado.`)
-  const opciones = opcionesDe([c], c.clave)
+  const todas = opcionesDe([c], c.clave), opciones = todas.filter((o) => o.clave === valor || elegibles([o]).length > 0)
   if (opciones.length) {
     return (
       <select className="cln-caja" aria-label={c.nombre} value={typeof valor === 'string' ? valor : ''} disabled={fijo} onChange={(e) => void poner(e.target.value)}>

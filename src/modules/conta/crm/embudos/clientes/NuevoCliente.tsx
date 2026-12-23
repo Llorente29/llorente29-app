@@ -9,8 +9,8 @@ import type { PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
 import * as api from './api'
 import { eur, leerImporte, opcionesDe, type Campo } from './modelo'
 
-export default function NuevoCliente({ cuenta, campos, yo, personas, cerrar, alCrear, alAbrir }: {
-  cuenta: string; campos: readonly Campo[]; yo: string | null; personas: PersonaChat[]; cerrar: () => void
+export default function NuevoCliente({ titulo = 'Nuevo cliente', cuenta, campos, yo, personas, cerrar, alCrear, alAbrir }: {
+  titulo?: string; cuenta: string; campos: readonly Campo[]; yo: string | null; personas: PersonaChat[]; cerrar: () => void
   /** Devuelve por qué no se ha creado; null si ha ido bien. */
   alCrear: (n: api.NuevoCliente) => Promise<string | null>; alAbrir: (id: string) => void
 }) {
@@ -41,8 +41,8 @@ export default function NuevoCliente({ cuenta, campos, yo, personas, cerrar, alC
   }
   return (
     <div className="tn-velo" onMouseDown={(e) => { if (e.target === e.currentTarget && !nombre.trim()) cerrar() }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') cerrar() }}>
-      <form className="tn" role="dialog" aria-modal="true" aria-label="Nuevo cliente" onSubmit={(e) => { e.preventDefault(); void enviar() }}>
-        <header><h2>Nuevo cliente</h2><button type="button" className="tar-icono tf-cuadro" aria-label="Cerrar sin crearlo" onClick={cerrar}><X size={16} /></button></header>
+      <form className="tn" role="dialog" aria-modal="true" aria-label={titulo} onSubmit={(e) => { e.preventDefault(); void enviar() }}>
+        <header><h2>{titulo}</h2><button type="button" className="tar-icono tf-cuadro" aria-label="Cerrar sin crearlo" onClick={cerrar}><X size={16} /></button></header>
         <input autoFocus className="tn-titulo" value={nombre} maxLength={200} onChange={(e) => { setNombre(e.target.value); setError(null) }} placeholder="Nombre de la persona o de la empresa" aria-label="Nombre" autoComplete="off" />
         <div className="emb-dos">
           <label className="tn-campo"><span>Teléfono</span><input className="tar-input" type="tel" value={telefono} maxLength={30} onChange={(e) => setTelefono(e.target.value)} /></label>
@@ -72,7 +72,7 @@ export default function NuevoCliente({ cuenta, campos, yo, personas, cerrar, alC
             {parecidosQ.data!.map((p) => <button key={p.id} type="button" className="tar-enlace cln-parecida" onClick={() => alAbrir(p.id)}>{p.titulo}</button>)}</span></div>
         )}
         {error && <div className="tar-aviso" data-tono="falta" role="alert">{error}</div>}
-        <footer><button type="submit" className="tar-boton principal" disabled={ocupado}>{ocupado ? 'Creando…' : 'Crear cliente'}</button></footer>
+        <footer><button type="submit" className="tar-boton principal" disabled={ocupado}>{ocupado ? 'Creando…' : titulo === 'Nuevo cliente' ? 'Crear cliente' : 'Crear'}</button></footer>
       </form>
     </div>
   )

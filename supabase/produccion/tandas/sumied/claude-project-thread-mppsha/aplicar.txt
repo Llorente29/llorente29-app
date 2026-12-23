@@ -1,0 +1,8 @@
+# EMB3 · Embudos propios con automatizaciones y datos obligatorios por paso (Julio, 23/12). Rama claude/project-thread-mppsha.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2100  AÑADE conta_crm_paso.exige (vacío en todos los pasos de hoy) y dos funciones para guardar y quitar un embudo. CAMBIA en
+#         caliente cuatro funciones del motor de automatizaciones (misma firma, con respaldo) y pone un aviso al pasar de paso, que
+#         solo mira a personas y solo si el paso pide algo. Ninguna fila cambia. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-mppsha.sql
+supabase/migrations/20261223T2100_mppsha_emb3_embudos_propios.sql

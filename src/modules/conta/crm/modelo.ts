@@ -20,6 +20,8 @@ export interface Paso {
   color: string | null
   dias_max: number | null
   cierre: 'ganado' | 'perdido' | null
+  /** EMB3 · Los datos que pide el paso; solo lo leen los embudos de clientes. */
+  exige?: { campo: string; modo: 'obligatorio' | 'avisar' }[]
 }
 
 export interface Ficha {
@@ -49,7 +51,7 @@ export interface Actividad {
 }
 
 export type Disparador =
-  | { tipo: 'entra_paso'; paso_id: string }
+  | { tipo: 'entra_paso'; paso_id: string; solo_si_sigue?: boolean }
   | { tipo: 'cambia_campo'; campo: string }
   | { tipo: 'dias_sin_actividad'; dias: number }
   | { tipo: 'llega_fecha'; campo: string; dias_antes?: number }
@@ -62,6 +64,7 @@ export type Accion =
   | { tipo: 'crear_tarea'; titulo: string; dias_vence?: number; responsable?: string }
   | { tipo: 'mover'; paso_id: string }
   | { tipo: 'asignar'; user_id: string }
+  | { tipo: 'cambiar_dato'; campo: string; valor: string }
   | { tipo: 'esperar'; dias: number }
   | { tipo: 'avisar'; texto: string; user_id?: string }
   | { tipo: 'mandar_mensaje'; canal: 'whatsapp' | 'correo'; texto?: string; plantilla?: unknown }
@@ -146,6 +149,7 @@ export function fraseDeRegla(r: Pick<Regla, 'disparador' | 'condiciones' | 'acci
       case 'crear_tarea': return `crear la tarea «${a.titulo}»${a.dias_vence ? ` para dentro de ${dias(a.dias_vence)}` : ''}`
       case 'mover': return `mover a «${n.paso(a.paso_id) ?? '?'}»`
       case 'asignar': return `asignar a ${n.persona(a.user_id) ?? 'otra persona'}`
+      case 'cambiar_dato': return `poner ${campo(a.campo)}: «${a.valor}»`
       case 'esperar': return `esperar ${dias(a.dias)}`
       case 'avisar': return `avisar a ${a.user_id ? n.persona(a.user_id) ?? 'una persona' : 'su responsable'}`
       case 'mandar_mensaje': return `mandar un ${a.canal === 'whatsapp' ? 'WhatsApp' : 'correo'}`
