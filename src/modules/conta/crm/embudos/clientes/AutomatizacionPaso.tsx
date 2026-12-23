@@ -6,6 +6,8 @@ import { ChevronDown, Plus, X } from 'lucide-react'
 import type { Condicion } from '@/modules/conta/crm/modelo'
 import type { PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
 import { cuandoLoHace, OPERADORES, queHace, type Automatizacion, type Cuando, type Nombres, type Que, type ReglaBorrador } from './editorModelo'
+import ListaDeTarea, { VariasPersonas } from './ListaDeTarea'
+import type { ListaParaTarea } from './listaTarea'
 import { opcionesDe, type Campo } from './modelo'
 import { elegibles, MOTIVO, pedibles } from './pide'
 
@@ -14,12 +16,16 @@ const QUE: [Que, string][] = [['crear_tarea', 'Crear una tarea'], ['avisar', 'Av
 const entero = (v: string) => (/^\d+$/.test(v.trim()) ? Number(v) : NaN)
 const numero = (n: number) => (Number.isNaN(n) ? '' : String(n))
 
-export default function AutomatizacionPaso({ r, abierta, aqui, nombres, campos, personas, destinos, frase, alAbrir, alCambiar, alQuitar }: {
+export default function AutomatizacionPaso({ r, abierta, aqui, nombres, campos, personas, destinos, listas, crearLista, frase, alAbrir, alCambiar, alQuitar }: {
   r: ReglaBorrador; abierta: boolean; aqui: string; nombres: Nombres; campos: readonly Campo[]; personas: PersonaChat[]; destinos: { ref: string; nombre: string }[]; frase: string
+  /** EMB4 · Las plantillas de tarea del despacho, y cómo guardar una nueva (devuelve su id; null si no se pudo). */
+  listas: readonly ListaParaTarea[] | 'cargando' | 'error'; crearLista: (nombre: string, puntos: string[], vistoBueno: boolean) => Promise<string | null>
   alAbrir: () => void; alCambiar: (r: ReglaBorrador) => void; alQuitar: () => void
 }) {
   const f = r.forma
   const poner = (c: Partial<Automatizacion>) => alCambiar({ ...r, forma: { ...f!, ...c } })
+  const plazoDe = (id: string): number | null => (typeof listas === 'string' ? null : listas.find((l) => l.id === id && !l.archivado_at)?.dias_vence ?? null)
+  const plazo = f ? plazoDe(f.plantilla) : null
   const titulo = f ? queHace(f, nombres) : r.original!.nombre
   const datos = pedibles(campos).filter((x) => x.campo !== 'contacto' && x.campo !== 'responsable_id' && x.campo !== 'nif')
   const paraSi = [...pedibles(campos).filter((x) => x.campo !== 'contacto'), { campo: 'telefono', nombre: 'Teléfono' }, { campo: 'correo', nombre: 'Correo' }]
@@ -44,8 +50,13 @@ export default function AutomatizacionPaso({ r, abierta, aqui, nombres, campos, 
           {f.que === 'crear_tarea' && <>
             <label className="tn-campo"><span>Qué hay que hacer</span><input autoFocus={!f.titulo} className="tar-input" value={f.titulo} maxLength={160} placeholder="Por ejemplo, Llamar a {nombre}" onChange={(e) => poner({ titulo: e.target.value })} /></label>
             <div className="tn-dos">
-              <label className="tn-campo"><span>Para dentro de cuántos días</span><input className="tar-input" inputMode="numeric" value={f.vence === null ? '' : numero(f.vence)} placeholder="Sin fecha" onChange={(e) => poner({ vence: e.target.value.trim() ? entero(e.target.value) : null })} /></label>
+              <label className="tn-campo"><span>Para dentro de cuántos días</span><input className="tar-input" inputMode="numeric" value={f.vence === null ? '' : numero(f.vence)} placeholder={plazo === null ? 'Sin fecha' : `${plazo}, el de la lista`} onChange={(e) => poner({ vence: e.target.value.trim() ? entero(e.target.value) : null })} /></label>
               {persona(f.para, (v) => poner({ para: v }), 'Para quién', true)}
+            </div>
+            <ListaDeTarea valor={f.plantilla} listas={listas} titulo={f.titulo} poner={(plantilla) => poner({ plantilla, ...(f.vence === 0 && plazoDe(plantilla) !== null && { vence: null }) })} crear={crearLista} />
+            <div className="tn-dos">
+              <VariasPersonas nombre="También participan" elegidas={f.participan} fuera={[f.para, ...f.siguen]} personas={personas} poner={(participan) => poner({ participan })} />
+              <VariasPersonas nombre="La siguen, sin hacerla" elegidas={f.siguen} fuera={[f.para, ...f.participan]} personas={personas} poner={(siguen) => poner({ siguen })} />
             </div>
           </>}
           {f.que === 'avisar' && <>

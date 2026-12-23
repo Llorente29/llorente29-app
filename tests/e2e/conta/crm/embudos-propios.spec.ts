@@ -7,7 +7,7 @@ import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 
 test('embudos propios: crear uno, lo que pide cada paso, perder con motivo y quitarlo', async ({ page }, info) => {
-  test.setTimeout(150_000)
+  test.setTimeout(180_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
@@ -23,6 +23,19 @@ test('embudos propios: crear uno, lo que pide cada paso, perder con motivo y qui
   await page.getByRole('textbox', { name: 'Nombre del embudo' }).fill(embudo)
   await page.getByRole('button', { name: 'Automatización', exact: true }).click()
   await page.getByRole('textbox', { name: 'Qué hay que hacer' }).fill('Llamar a {nombre}')
+  // EMB4 · Con su lista de puntos: la de la vez anterior si ya está (una por tamaño de pantalla), para no llenar la cuenta de plantillas.
+  const lista = page.getByRole('combobox', { name: 'Lista de puntos' }), suya = `Lista inventada ${info.project.name}`
+  await expect(lista).toBeEnabled({ timeout: 15_000 })
+  const yaEsta = lista.locator('option', { hasText: suya })
+  if (await yaEsta.count()) await lista.selectOption((await yaEsta.first().getAttribute('value'))!)
+  else {
+    await lista.selectOption('nueva')
+    await page.getByRole('textbox', { name: 'Nombre de la lista' }).fill(suya)
+    await page.getByRole('textbox', { name: 'Puntos, uno por línea' }).fill('1. Pedir el DNI inventado\n2. Avisar al terminar')
+    await page.getByRole('button', { name: 'Guardar 2 puntos' }).click()
+    await expect(aviso).toContainText(`Lista «${suya}» guardada, con 2 puntos.`)
+  }
+  await expect(page.getByText(/a quien lo lleve, con 2 puntos/)).toBeVisible()
   await page.getByRole('combobox', { name: 'NIF', exact: true }).selectOption('obligatorio')
   await page.screenshot({ path: `docs/conta/capturas/crm/embudos-propios-crear-${info.project.name}.png` })
   await page.getByRole('button', { name: 'Crear embudo' }).click()
@@ -44,6 +57,11 @@ test('embudos propios: crear uno, lo que pide cada paso, perder con motivo y qui
   await expect(aviso).toContainText(`${nombre} está ahora en «En marcha».`)
   // La tarea la pone el motor, que pasa cada minuto.
   await expect(async () => { await page.reload(); await expect(page.locator('.cln-hacer', { hasText: `Llamar a ${nombre}` })).toBeVisible({ timeout: 8_000 }) }).toPass({ timeout: 80_000 })
+  const ficha = page.url()
+  await page.locator('.cln-hacer', { hasText: `Llamar a ${nombre}` }).getByRole('link', { name: 'Abrir' }).click()
+  await expect(page.getByText('Pedir el DNI inventado').first()).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText('Avisar al terminar').first()).toBeVisible()
+  await page.goto(ficha)
 
   await page.getByRole('button', { name: 'Marcar como «Perdido»' }).click()
   const motivo = page.getByRole('dialog', { name: `¿Por qué se pierde ${nombre}?` })
