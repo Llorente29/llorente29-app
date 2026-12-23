@@ -85,6 +85,10 @@ select clave, valor from (
   union all select 0, 33, 0, 'en los clientes que sí están, ese código es el suyo', count(distinct bcod.p)::text from bcod join erp on erp.party_id = bcod.p and ltrim(erp.codigo, '0') = ltrim(btrim(bcod.v), '0')
   union all select 0, 40, 0, 'códigos de ERP10 · el más alto', max(codigo::int)::text from erp where codigo ~ '^\d{1,5}$'
   union all select 0, 41, 0, 'códigos de ERP10 · huecos desde el 900', (select count(*) from generate_series(900, (select max(codigo::int) from erp where codigo ~ '^\d{1,5}$')) g where not exists (select 1 from erp where ltrim(codigo, '0') = g::text))::text
+  -- Cuándo se dio de alta lo que hay en ERP10: por mes desde 2025 (año y mes), y la primera factura de los que no salen.
+  union all select 0, 50 + row_number() over (order by g)::int, 0, 'altas en ERP10 · ' || to_char(g, 'YYYY-MM'), (select count(*) from erp where left(erp10->>'alta', 7) = to_char(g, 'YYYY-MM'))::text from generate_series('2025-07-01'::date, '2026-12-01', '1 month') g
+  union all select 0, 80 + row_number() over (order by g)::int, 0, 'sin ninguno · primera factura en ' || to_char(g, 'YYYY-MM'),
+      (select count(*) from sale s where s.orden = 1 and s.via is null and (select to_char(min(i.issue_date), 'YYYY-MM') from public.customer_invoice i where i.party_id = s.p and i.status = 'emitida') = to_char(g, 'YYYY-MM'))::text from generate_series('2026-01-01'::date, '2026-12-01', '1 month') g
   -- Por cliente: su id; y hasta tres códigos: camino, código de cinco cifras, con empresa en Sumied, de baja, con contabilidad, con laboral, emisor (1 QBO), servicio y facturas.
   union all select 1, cn::int, 0, 'cliente ' || cn, replace(p::text, '-', '') from sale where orden = 1
   union all select 1, cn::int, orden::int, 'cliente ' || cn || ' · ' || orden, concat(coalesce(via, 0), lpad(coalesce(substring(codigo from '^\d{1,5}$'), '0'), 5, '0'), (company_id is not null)::int, ((erp10->>'baja') is not null)::int,
