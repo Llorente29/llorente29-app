@@ -1,26 +1,22 @@
 {
- "_que": "AUD1 · la 0540: protección por filas en cuatro registros internos. Medido en la copia local; el contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T05:35Z",
+ "_que": "AUD1 · la 0720: protección por filas en la base del vigía de modificadores. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-23T07:10Z",
  "tanda": {
-  "supabase/migrations/20261223T0540_00e0or_registros_internos_rls.sql": "a75dbed37c6e1afa89322476dfe594de"
+  "supabase/migrations/20261223T0720_00e0or_base_del_vigia_rls.sql": "c7ea98f6c7c27b86521fbb30ce4293a5"
  },
  "contexto": {
   "tablas": [
-   "public._backup_20260906_modifier_recipe_impact",
-   "public._backup_gsc_20260916_fv001",
-   "public.r03_entrega_relleno",
-   "public.sello_listo_recuperado_log"
+   "public.modifier_zero_cost_baseline"
   ],
   "funciones": [],
   "filas": {
-   "public._backup_20260906_modifier_recipe_impact": 0,
-   "public._backup_gsc_20260916_fv001": 0,
-   "public.r03_entrega_relleno": 0,
-   "public.sello_listo_recuperado_log": 0
+   "public.modifier_zero_cost_baseline": 0
   },
   "otras": {},
   "camino": {
-   "tablas": [],
+   "tablas": [
+    "public.modifier_zero_cost_baseline"
+   ],
    "funciones": []
   },
   "usos": {},
