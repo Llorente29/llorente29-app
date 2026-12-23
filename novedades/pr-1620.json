@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1620-1",
+  "pr": 1620,
+  "fecha": "2026-12-23T14:29:46Z",
+  "producto": "sumied",
+  "apartado": "Embudos propios",
+  "frase": "crea los tuyos con sus pasos, los datos que pide cada uno y lo que se hace solo. Cada uno sale en su pestaña.",
+  "ruta": null
+ },
+ {
+  "id": "1620-2",
+  "pr": 1620,
+  "fecha": "2026-12-23T14:29:46Z",
+  "producto": "sumied",
+  "apartado": "Varias tarjetas a la vez",
+  "frase": "pásalas de paso o de embudo, cambia quién las lleva, ponles una tarea o quítalas.",
+  "ruta": null
+ }
+]
