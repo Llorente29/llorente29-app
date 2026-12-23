@@ -1,15 +1,15 @@
 {
- "_que": "EMC2 · emitidas del despacho a ERP10. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T18:45Z",
+ "_que": "EMC3 · ocho códigos de ERP10 a la ficha a la que se factura. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T21:20Z",
  "tanda": {
-  "supabase/migrations/20261224T0330_f2g5nn_emitida_a_erp10.sql": "ae90f3df1159ec89f97f81879571d9bf"
+  "supabase/migrations/20261224T0400_f2g5nn_cliente_con_su_codigo.sql": "b074867da5f0c95c2dac9ebd9c133c7d"
  },
  "contexto": {
   "tablas": [
    "public.accounts",
    "public.company",
-   "public.customer_invoice",
-   "public.supplier_invoice"
+   "public.conta_despacho_empresa",
+   "public.party"
   ],
   "funciones": [],
   "filas": {},

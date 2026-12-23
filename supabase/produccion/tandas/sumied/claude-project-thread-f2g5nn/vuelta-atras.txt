@@ -1,3 +1,3 @@
-# EMC2 · la vuelta atrás: quita la tabla.
-cuenta: scripts/conta/produccion/cuentas/claude-project-thread-f2g5nn.sql
-supabase/vuelta-atras/20261224T0330_f2g5nn_emitida_a_erp10.down.sql
+# EMC3 · la vuelta atrás: cada código, a la ficha de antes.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-f2g5nn-unir.sql
+supabase/vuelta-atras/20261224T0400_f2g5nn_cliente_con_su_codigo.down.sql

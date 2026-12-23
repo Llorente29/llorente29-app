@@ -28,4 +28,14 @@ select clave, valor from (
       where i.party_id = x.p and i.status = 'emitida' and i.pdf_path is not null and i.issue_date between '2026-10-01' and '2026-12-31' and h.emitida_id is null and i.company_id in ('58e574ec-012a-4483-9f5b-3501cc023ba4', 'dc43e21d-2992-4eb3-a378-c867f86d6644'))::text from x
   union all
   select 9999, 1, 'filas del despacho sin cliente, sin empresa y sin código', count(*)::text from public.conta_despacho_empresa where account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655' and party_id is null and company_id is null and codigo is null
+  union all
+  select 9999, 2, 'emitidas que pasarían solas ahora, de estos ocho', count(*)::text from public.conta_emitidas_a_clientes_pendientes(50) q join public.customer_invoice i on i.id = q.emitida_id join x on x.p = i.party_id
+  union all
+  select 9999, 3, 'emitidas que pasarían solas ahora, todas (hasta 50)', count(*)::text from public.conta_emitidas_a_clientes_pendientes(50)
+  union all
+  select 9999, 4, 'códigos ya en la ficha a la que se factura', count(*) filter (where e = p)::text from x
+  union all
+  select 9999, 5, 'huella de los N.I.F. de la cuenta (no cambia)', md5(string_agg(id::text || coalesce(tax_id, ''), ',' order by id)) from public.party where account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655'
+  union all
+  select 9999, 6, 'huella de los N.I.F. de las empresas (no cambia)', md5(string_agg(id::text || coalesce(tax_id, ''), ',' order by id)) from public.company where account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655'
 ) t order by n, k;
