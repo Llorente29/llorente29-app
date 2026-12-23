@@ -5,12 +5,11 @@
 -- MIG1e (Julio, 23/12, sí a lanzar la lectura de Drive) · Las carpetas de los clientes se empiezan a leer por partes: primero tres empresas. Se mira cómo
 -- salen (lecturas, marcas, repetidas y coste) y entonces se abre al resto poniendo «leer_solo» a null.
 --
--- AÑADE una columna y la pone a 3 en los despachos conectados. CAMBIA una función, con su respaldo y la misma firma. Nada en el camino del pedido.
+-- AÑADE una columna, con 3 por defecto: cada despacho empieza por partes, también los que conecten Drive después. CAMBIA una función, con su respaldo y la misma firma. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261224T0460_clyhw4_mig1e_drive_por_partes.down.sql
 
-alter table public.conta_drive_conexion add column if not exists leer_solo integer check (leer_solo >= 0);
-comment on column public.conta_drive_conexion.leer_solo is 'Cuántas empresas leen solas su carpeta de Drive, como mucho. Sin poner: todas.';
-update public.conta_drive_conexion set leer_solo = 3 where estado = 'conectada' and leer_solo is null;
+alter table public.conta_drive_conexion add column if not exists leer_solo integer default 3 check (leer_solo >= 0);
+comment on column public.conta_drive_conexion.leer_solo is 'Cuántas empresas leen solas su carpeta de Drive, como mucho. Null: todas.';
 
 select public._respaldar_funcion('public.conta_drive_por_buscar(integer)', '20261224T0460_clyhw4_mig1e_drive_por_partes');
 create or replace function public.conta_drive_por_buscar(p_limite integer default 100)
