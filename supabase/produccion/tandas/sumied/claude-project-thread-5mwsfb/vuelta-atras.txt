@@ -1,0 +1,3 @@
+# DIF10 · la vuelta atrás: la función como estaba, del respaldo byte a byte; la columna se queda (sin ella la pantalla no leería).
+cuenta: scripts/conta/produccion/cuentas/dif10-suplido-que-no-computa.sql
+supabase/vuelta-atras/20261223T2210_5mwsfb_traer_suplido_que_no_computa.down.sql
