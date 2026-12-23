@@ -1,13 +1,15 @@
 {
- "_que": "CN5d (1300) · cambia con su respaldo la función que lee las recibidas para el cuadre. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-22T22:15Z",
+ "_que": "CN5e (1700) · cambia con su respaldo tres funciones (por cuadrar, reserva y reclamar PDF) y añade una de lectura. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T02:50Z",
  "tanda": {
-  "supabase/migrations/20261223T1300_wdpn13_cn5d_recibidas_sin_iva.sql": "294f92eccb8ee0a672c1dd7870c94bad"
+  "supabase/migrations/20261223T1700_wdpn13_cn5e_noche_mala.sql": "6a5e5d8e145c350b20a8968899c06d31"
  },
  "contexto": {
   "tablas": [],
   "funciones": [
-   "public.conta_erp10_cuadre_sociedad_recibidas(uuid,date,date)"
+   "public.conta_erp10_cuadre_sociedades_pendientes(date)",
+   "public.conta_erp10_cuadre_sociedad_reservar(uuid)",
+   "public.conta_estimacion_erp10_pdf_reclamar(integer)"
   ],
   "filas": {},
   "otras": {},
