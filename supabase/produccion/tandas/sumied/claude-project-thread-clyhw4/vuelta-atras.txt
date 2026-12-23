@@ -1,6 +1,5 @@
 # MIG1 · la vuelta atrás: apaga la subida, devuelve las reglas, quita el cron, las funciones y la tabla, y apaga las carpetas que encontró Sumied.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4-b.sql
-supabase/vuelta-atras/20261224T0450_clyhw4_mig1_comprobar.down.sql
 supabase/vuelta-atras/20261224T0430_clyhw4_mig1b_suben_los_que_cuadran.down.sql
 supabase/vuelta-atras/20261224T0440_clyhw4_mig1c_parecidas_a_una_persona.down.sql
 supabase/vuelta-atras/20261224T0410_clyhw4_mig1_cliente_a_punto.down.sql
