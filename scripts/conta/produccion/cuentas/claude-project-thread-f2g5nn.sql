@@ -20,6 +20,15 @@ nadie as materialized (
                         where x.account_id = f.account_id and x.party_id is distinct from f.party_id and length(f.nif) >= 8 and f.nif in (public._conta_nif_clave(x.erp10->>'nif'), public._conta_nif_clave(c.tax_id))
                         order by x.company_id is null, x.codigo is null limit 1) o on true
    where f.cli is null and f.codigo is null),
+-- La lista de ERP10 por nombre, con las palabras en orden alfabético (ERP10 y la factura no ponen los apellidos igual).
+porn as materialized (
+  select x.account_id, (select string_agg(w, ' ' order by w) from regexp_split_to_table(regexp_replace(lower(translate(lower(n.v), 'áéíóúüàèìòùñç', 'aeiouuaeiounc')), '[^a-z0-9]+', ' ', 'g'), ' ') w where length(w) > 2) clave, x.company_id, x.erp10
+    from public.conta_despacho_empresa x cross join lateral (values (x.erp10->>'nombre'), (x.erp10->>'comercial')) n(v) where x.codigo is not null and n.v is not null),
+nom as materialized (
+  select n.*, exists (select 1 from porn p where p.account_id = n.account_id and p.clave = n.clave) en_lista, exists (select 1 from porn p where p.account_id = n.account_id and p.clave = n.clave and p.company_id is not null) con_empresa,
+         exists (select 1 from public.customer_invoice v where v.account_id = n.account_id and v.party_id = n.party_id and v.issue_date < '2026-10-01' and v.status = 'emitida') antes
+    from (select f.*, (select string_agg(w, ' ' order by w) from regexp_split_to_table(regexp_replace(lower(translate(lower(i.customer->>'nombre'), 'áéíóúüàèìòùñç', 'aeiouuaeiounc')), '[^a-z0-9]+', ' ', 'g'), ' ') w where length(w) > 2) clave
+            from nadie f join public.customer_invoice i on i.id = f.id) n),
 cods as (select row_number() over (order by count(*) desc, codigo) n, codigo from fin where cli is null and codigo ~ '^[0-9]+$' and conta is not null and baja is null and falta is null group by codigo)
 select clave, valor from (
   select l.e, m.k, l.e || ' · ' || m.que clave, (select case m.k
@@ -44,6 +53,15 @@ select clave, valor from (
       when 8 then count(*) filter (where txt ~ 'gestor[ií]a|contab|aut[oó]nom|fiscal|impuesto') when 9 then count(*) filter (where txt !~ 'laboral|n[oó]mina|seguridad social|renta|irpf|gestor[ií]a|contab|aut[oó]nom|fiscal|impuesto')
       when 10 then count(distinct nif) filter (where txt ~ 'gestor[ií]a|contab|aut[oó]nom|fiscal|impuesto|laboral|n[oó]mina|seguridad social') end from nadie where nadie.e = l.e)::text
     from lados l cross join (values (1, 'facturas'), (2, 'clientes'), (3, 'su N.I.F. sí tiene código'), (4, 'su N.I.F. sí tiene empresa'), (5, 'sociedades'), (6, 'laboral'), (7, 'renta'), (8, 'gestoría o contabilidad'), (9, 'otra cosa'), (10, 'clientes con gestoría, contabilidad o laboral')) m(k, que)
+  union all
+  select l.e, 200 + m.k, l.e || ' · en ninguno · ' || m.que, (select case m.k when 1 then count(distinct nif) filter (where en_lista) when 2 then count(distinct nif) filter (where con_empresa) when 3 then count(distinct nif) filter (where antes)
+      when 4 then count(*) filter (where nif is null or length(nif) < 9) when 5 then count(distinct nif) filter (where clave is null) end from nom where nom.e = l.e)::text
+    from lados l cross join (values (1, 'su nombre está en ERP10'), (2, 'su nombre está, con empresa en Sumied'), (3, 'ya se le facturaba antes de octubre'), (4, 'facturas sin N.I.F. bueno'), (5, 'sin nombre')) m(k, que)
+  union all
+  select 'y', m.k, 'lista · ' || m.que, (select case m.k when 1 then count(*) filter (where codigo is not null) when 2 then count(*) filter (where codigo is not null and erp10->>'nif' is null) when 3 then count(*) filter (where codigo is not null and party_id is null)
+      when 4 then coalesce(round(extract(epoch from now() - max(erp10_leida_en)) / 3600), -1) when 5 then count(*) filter (where codigo is not null and company_id is null and erp10->>'baja' is null and erp10_falta_desde is null)
+      when 6 then count(*) filter (where codigo is not null and erp10->>'laboral' = 'true' and erp10->>'contabilidad' is null and company_id is null and erp10->>'baja' is null) end from public.conta_despacho_empresa where account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655')::text
+    from (values (1, 'códigos'), (2, 'sin N.I.F.'), (3, 'sin cliente unido'), (4, 'horas desde la última lectura'), (5, 'sin empresa en Sumied y sin baja'), (6, 'solo laboral, sin empresa y sin baja')) m(k, que)
   union all
   -- Los códigos de ERP10 con facturas esperando, los que más tienen primero (al final: cuántos hay cambia cuántas filas salen).
   select 'z', n::int, 'código ' || n, codigo from cods
