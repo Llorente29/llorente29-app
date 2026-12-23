@@ -7,6 +7,8 @@
 --    4. por el enlace de una ficha, va a ella y sus datos mandan; no retrocede; apagado no deja; un robot no guarda nada; hay tope;
 --    5. el correo se repite por el reloj, con su asunto y su enlace, y se para en cuanto contesta;
 --    6. con los mensajes apagados no sale nada; el tope por hora cuenta; nadie lee las tablas.
+-- Las tres del motor que cambian: _conta_crm_regla_antes (5: no deja guardar un mensaje con un formulario que no es suyo), _conta_crm_hacer
+-- (5 y 6: manda con su asunto y su enlace, y respeta el interruptor y el tope) y _conta_crm_ejecutar (5: repite por el reloj y para al contestar).
 begin;
 do $$
 declare
