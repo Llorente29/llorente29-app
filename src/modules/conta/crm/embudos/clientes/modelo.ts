@@ -160,7 +160,7 @@ export const tiempoEnPaso = (t: Pick<TarjetaEmbudo, 'dias' | 'parada'>) =>
 /** Pasados 24 horas desde lo último que escribió el cliente, WhatsApp solo deja mandar una plantilla aprobada. */
 export const dejaWhatsApp = (ultimaEntrada: string | null | undefined, ahora: Date) => !!ultimaEntrada && ahora.getTime() - Date.parse(ultimaEntrada) < DIA
 
-export type IconoHecho = 'whatsapp' | 'correo' | 'llamada' | 'nota' | 'tarea' | 'paso' | 'cambio'
+export type IconoHecho = 'whatsapp' | 'correo' | 'llamada' | 'nota' | 'tarea' | 'paso' | 'cambio' | 'pago' | 'firma'
 export interface Hecho { id: string; at: string; icono: IconoHecho; clase: 'conversacion' | 'cambio'; titulo: string; texto: string | null; quien: string | null }
 const CAMPOS: Record<string, string> = { titulo: 'Nombre', telefono: 'Teléfono', correo: 'Correo', nif: 'NIF', importe: 'Importe', responsable_id: 'Quién lo lleva', party_id: 'Su ficha de cliente', archivado_at: 'Archivado', origen: 'Origen' }
 
@@ -178,6 +178,9 @@ export function historialDe(actividad: readonly Actividad[], n: { pasos: readonl
     const base = { id: a.id, at: a.at, quien, texto: null as string | null }
     const texto = typeof a.datos?.texto === 'string' ? a.datos.texto : null
     if (a.tipo === 'llamada') return { ...base, icono: 'llamada', clase: 'conversacion', titulo: 'Llamada', texto }
+    if (a.tipo === 'pago') return { ...base, icono: 'pago', clase: 'cambio', titulo: 'Ha pagado', texto }
+    if (a.tipo === 'sistema' && a.datos?.firma) return { ...base, icono: 'firma', clase: 'conversacion', titulo: 'Documento firmado', texto }
+    if (a.tipo === 'sistema' && a.datos?.respuesta) return { ...base, icono: a.datos.respuesta === 'acepta' ? 'pago' : 'cambio', clase: 'conversacion', titulo: a.datos.respuesta === 'acepta' ? 'Acepta el presupuesto' : 'No le interesa el presupuesto', texto }
     if (a.tipo === 'cambio') {
       const c = (a.datos?.cambios ?? {}) as Record<string, { antes?: unknown; despues?: unknown }>
       const resto = Object.keys(c).filter((k) => k !== 'paso_id' && !(k === 'embudo_id' && 'paso_id' in c) && !k.startsWith('externo_'))

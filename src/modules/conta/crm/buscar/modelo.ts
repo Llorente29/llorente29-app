@@ -49,9 +49,13 @@ export const MINIMO_BASE = 2
 /** Sin tildes ni mayúsculas, como guarda la base `conta_crm_registro.busca` (lower(unaccent(...))). */
 export const normal = (t: string): string => t.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es-ES').trim()
 
-/** Lo escrito, listo para un ilike de PostgREST: sin comodines ni lo que rompe un `or(...)`, y los espacios juntos. */
+/** Los signos que rompen el filtro, por un comodín; los que escriba la persona, fuera, y nada suelto en los extremos. */
+export const signosSueltos = (t: string): string => t.replace(/[%_*]/g, ' ').replace(/[,()\\"]/g, '%').replace(/\s+/g, ' ').replace(/^[\s%]+|[\s%]+$/g, '')
+
+/** Lo escrito, listo para un ilike de PostgREST: sin comodines, y lo que rompe un `or(...)`, por un comodín, para que
+    «Bar Sol, S.L.» se encuentre por su nombre entero, con la coma o sin ella. */
 export function paraBuscar(texto: string): string {
-  return normal(texto).replace(/[%_*,()\\"]/g, ' ').replace(/\s+/g, ' ').trim()
+  return signosSueltos(normal(texto))
 }
 
 /** Si lo escrito parece un teléfono (6 o más cifras con espacios, puntos o guiones), sus cifras; si no, null. */

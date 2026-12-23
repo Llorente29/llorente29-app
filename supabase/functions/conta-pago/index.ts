@@ -37,10 +37,11 @@ const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const DOMINIOS = Object.values(MARCAS).flatMap((m) => m.dominios);
 
-/** Lo que se paga, con las palabras de la pasarela: una factura, un recibo («Recibo 12/2026») o la nota de un trabajo extra (TE3d). */
+/** Lo que se paga, con las palabras de la pasarela: una factura, un recibo («Recibo 12/2026») la nota de un trabajo extra (TE3d) o un presupuesto del CRM (EMB5). */
 function nombreDelCobro(d: Record<string, unknown>): string {
   if (d.tipo === "recibo") return String(d.factura);
   if (d.tipo === "extra") return `Trabajo extra ${d.factura}`;
+  if (d.tipo === "presupuesto") return `Presupuesto ${d.factura}`;
   return `Factura ${d.factura}`;
 }
 
@@ -127,6 +128,8 @@ Deno.serve(async (req) => {
   if (d.factura_id) { campos["metadata[factura]"] = String(d.factura_id); campos["payment_intent_data[metadata][factura]"] = String(d.factura_id); }
   // TE3d · El enlace de la nota de un trabajo extra: se lleva la nota en el metadato.
   if (d.extra_nota_id) { campos["metadata[extra]"] = String(d.extra_nota_id); campos["payment_intent_data[metadata][extra]"] = String(d.extra_nota_id); }
+  // EMB5 · El presupuesto de una ficha del CRM.
+  if (d.presupuesto_id) { campos["metadata[presupuesto]"] = String(d.presupuesto_id); campos["payment_intent_data[metadata][presupuesto]"] = String(d.presupuesto_id); }
   if (d.recibo_id) { campos["metadata[recibo]"] = String(d.recibo_id); campos["payment_intent_data[metadata][recibo]"] = String(d.recibo_id); }
   if (d.bizum === "activo") campos["payment_method_types[1]"] = "bizum";
   if (typeof d.correo === "string" && d.correo) campos.customer_email = d.correo;

@@ -1,0 +1,2 @@
+# Frango · Las compras pendientes de 2026. En ROLLBACK, con su prueba: la 2330 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261223_nfn1xc_compras_frango_prueba.sql

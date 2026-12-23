@@ -38,7 +38,8 @@ const tablas: Record<string, Fila[]> = {
     { id: 'ven', account_id: 'c', objeto_id: 'o3', clave: 'ventas', nombre: 'Ventas', archivado_at: null }, { id: 'ren', account_id: 'c', objeto_id: 'o3', clave: 'rentas', nombre: 'Rentas', archivado_at: null }, { id: 'bxe', account_id: 'c', objeto_id: 'o4', clave: 'bx_1', nombre: 'Prospectos', archivado_at: null }],
   conta_crm_atributo: [lista('servicio', 'Servicio', [['alta_autonomo', 'Alta autónomo', 48.4], ['sociedad', 'Creación de sociedad', 1000], ['asesoria_online', 'Asesoría mensual', 60.5], ['renta', 'Renta', 78.65]]),
     lista('canal', 'Canal', [['whatsapp', 'WhatsApp'], ['web', 'Web'], ['llamada', 'Llamada'], ['recomendacion', 'Recomendación']]), lista('motivo_perdida', 'Motivo de pérdida', [['precio', 'Le parece caro'], ['otra', 'Ya tiene otra asesoría'], ['no_contesta', 'No contesta'], ['no_necesita', 'Ya no lo necesita']]), { ...lista('actividad', 'Actividad', []), tipo: 'texto', opciones: {} }],
-  conta_crm_archivo: [{ id: 'f1', objeto: 'registro', objeto_id: 'v6', nombre: 'Propuesta de servicios.pdf', ruta: 'x', bytes: 184000, subido_por: 'u1', creado_at: dia(-2), borrado_at: null }],
+  conta_crm_archivo: [{ id: 'f2', objeto: 'registro', objeto_id: 'v4', nombre: 'Hoja_de_encargo_2026.pdf', ruta: 'c/registro/v4/2-Hoja.pdf', tipo_mime: 'application/pdf', bytes: 93000, subido_por: 'u1', creado_at: dia(-3), borrado_at: null },
+    { id: 'f1', objeto: 'registro', objeto_id: 'v6', nombre: 'Propuesta de servicios.pdf', ruta: 'c/registro/v6/1-Propuesta.pdf', tipo_mime: 'application/pdf', bytes: 184000, subido_por: 'u1', creado_at: dia(-2), borrado_at: null }],
   conta_crm_tarea_plantilla: [
     { id: 'pl1', account_id: 'c', nombre: 'Alta de autónomo', titulo: 'Alta de autónomo', dias_vence: 2, pide_aprobacion: true, subtareas: [], archivado_at: null, listas: [{ nombre: 'Alta', puntos: ['Revisar el formulario', 'Llamar para confirmar los datos', 'Pedir el certificado electrónico', 'Autorizar en Sistema RED', 'Alta en Hacienda, modelo 037', 'Alta en la Seguridad Social', 'Crear la ficha y guardar los documentos', 'Mandar la bienvenida'] }] },
     { id: 'pl2', account_id: 'c', nombre: 'Alta de empleado', titulo: 'Alta de empleado', dias_vence: null, pide_aprobacion: false, subtareas: [], archivado_at: null, listas: [{ nombre: 'Alta', puntos: ['Contrato', 'Alta en la Seguridad Social', 'Contestar al cliente'] }] },
@@ -72,6 +73,7 @@ const tablas: Record<string, Fila[]> = {
     bx('b1', 'Óptica Inventada SL', 'a', 2, 500), bx('b2', 'Librería Hipotética SL', 'b', 6, 1200), bx('b3', 'Imprenta Imaginaria SL', 'c', 1, 900),
   ].filter(() => !vacia),
   conta_crm_actividad: [
+    { id: 'h0', registro_id: 'v6', tipo: 'sistema', datos: { respuesta: 'acepta', texto: 'Ha aceptado el presupuesto P-NPQ234: Asesoría mensual, 3.600,00 €' }, origen: 'presupuesto', autor_id: null, at: dia(0, 9) },
     { id: 'h1', registro_id: 'v6', tipo: 'wa_entrada', datos: { texto: 'Lo estoy mirando con mi socio, mañana os digo.' }, origen: 'whatsapp', autor_id: null, at: dia(-1, 17) },
     { id: 'h2', registro_id: 'v6', tipo: 'cambio', datos: { cambios: { paso_id: { antes: 'v-en_conversacion', despues: 'v-propuesta_enviada' }, importe: { antes: null, despues: 3600 } } }, origen: 'pantalla', autor_id: 'u1', at: dia(-2, 10) },
     { id: 'h3', registro_id: 'v6', tipo: 'correo_salida', datos: { asunto: 'Propuesta', texto: 'Os adjunto la propuesta para poner al día la contabilidad.' }, origen: 'pantalla', autor_id: 'u1', at: dia(-2, 9) },
@@ -86,6 +88,8 @@ const tablas: Record<string, Fila[]> = {
 }
 const mensaje = (id: string, autor_id: string, autor: string, texto: string) => ({ id, tipo: 'mensaje', autor_id, autor, texto, menciones: [], menciona_equipos: [], respuesta_a: null, reacciones: {}, datos: {}, editado_at: null, borrado_at: null, creado_at: dia(-1), archivos: [], objeto: 'registro', objeto_id: 'r1', leido_hasta: null })
 const tocar = (id: unknown, cambios: Fila) => { const f = tablas.conta_crm_registro.find((r) => r.id === id)!; Object.assign(f, cambios, { actualizado_at: new Date().toISOString() }) }
+let borrador: Fila | null = null
+const FIRMA: Fila = { ruta: 'x', archivo_nombre: 'Hoja_de_encargo_2026.pdf', titulo: 'Hoja de encargo 2026', huella: 'ab'.repeat(32), empresa: 'Asesoría Inventada SL', canales: ['correo'], caduca_at: dia(58), token: null, aperturas: 0, abierto_at: null, firmado_at: null, nombre: null, documento: null, cargo: null, ip: null, navegador: null }
 const RPC: Record<string, (a: Fila) => unknown> = {
   conta_crm_canal_personas: () => PERSONAS,
   conta_crm_mover: ({ p_registro, p_paso }) => { if (p_registro === falla) throw new Error('CRM: no puedes mover esa ficha.'); tocar(p_registro, { paso_id: p_paso, embudo_id: tablas.conta_crm_paso.find((s) => s.id === p_paso)!.embudo_id, paso_desde: new Date().toISOString() }); return null },
@@ -96,6 +100,41 @@ const RPC: Record<string, (a: Fila) => unknown> = {
     if (f.embudo === 'ventas') { tablas.conta_crm_registro.push({ ...v(id, f.titulo as string, 'nuevos', 0, null, null, null, null, { telefono: null, correo: null }), ...f }); return id } tablas.conta_crm_registro.push({ ...c(id, 'x', 'datos', 0, null, 0), ...f }); return id },
   conta_crm_registrar_actividad: ({ p_registro, p_tipo, p_datos }) => { const id = `h${100 + tablas.conta_crm_actividad.length}`; tablas.conta_crm_actividad.unshift({ id, registro_id: p_registro, tipo: p_tipo, datos: p_datos, origen: 'pantalla', autor_id: 'u1', at: dia(0) }); return id },
   conta_crm_respuesta_destino: ({ p_registro }) => [{ conversacion_id: null, contacto: tablas.conta_crm_registro.find((r) => r.id === p_registro)?.correo ?? null, asunto: '', en_hilo: false, puedes: true }],
+  // EMB5 · El presupuesto. ?sintpv=1: ninguna cobra con enlace. v4 ya tiene uno mandado y abierto; v8, uno pagado y otro sin valor.
+  conta_crm_presupuesto_formas: () => [{ id: 'e1', nombre: 'Asesoría Inventada', titular: 'Asesoría Inventada SL', enlace: !p.has('sintpv'), metodos: p.has('sintpv') ? [] : ['tarjeta', 'bizum'], iban: 'ES0000000000000000000000' }, { id: 'e2', nombre: 'Gestoría de Mentira', titular: 'Gestoría de Mentira SL', enlace: false, metodos: [], iban: null }],
+  conta_crm_presupuestos: ({ p_registro }) => (tablas.presupuestos ??= [
+    { id: 'pr1', registro_id: 'v4', referencia: 'P-ABC234', concepto: 'Asesoría mensual', importe_cent: 72600, forma: 'enlace', estado: 'enviado', canales: ['correo'], enviado_at: dia(-1, 10), pagado_at: null, pagado_cent: null, metodo: null, token: 'f'.repeat(64), aperturas: 2, abierto_at: dia(0, 9), aceptado_at: null, rechazado_at: null, rechazo_motivo: null },
+    { id: 'pr4', registro_id: 'v6', referencia: 'P-NPQ234', concepto: 'Asesoría mensual', importe_cent: 360000, forma: 'transferencia', estado: 'enviado', canales: ['correo'], enviado_at: dia(-2, 9), pagado_at: null, pagado_cent: null, metodo: null, token: 'c'.repeat(64), aperturas: 3, abierto_at: dia(0, 9), aceptado_at: dia(0, 9), rechazado_at: null, rechazo_motivo: null },
+    { id: 'pr5', registro_id: 'v7', referencia: 'P-RST678', concepto: 'Creación de sociedad', importe_cent: 100000, forma: 'enlace', estado: 'enviado', canales: ['whatsapp'], enviado_at: dia(-4, 9), pagado_at: null, pagado_cent: null, metodo: null, token: 'd'.repeat(64), aperturas: 1, abierto_at: dia(-1, 9), aceptado_at: null, rechazado_at: dia(-1, 9), rechazo_motivo: 'Me lo hace un conocido' },
+    { id: 'pr2', registro_id: 'v8', referencia: 'P-DEF567', concepto: 'Asesoría mensual', importe_cent: 210000, forma: 'enlace', estado: 'pagado', canales: ['correo', 'whatsapp'], enviado_at: dia(-3, 10), pagado_at: dia(-1, 12), pagado_cent: 210000, metodo: 'bizum', token: null, aperturas: 1, abierto_at: dia(-1, 12) },
+    { id: 'pr3', registro_id: 'v8', referencia: 'P-GHJ892', concepto: 'Asesoría mensual', importe_cent: 240000, forma: 'enlace', estado: 'anulado', canales: ['correo'], enviado_at: dia(-6, 10), pagado_at: null, pagado_cent: null, metodo: null, token: null, aperturas: 0, abierto_at: null }]).filter((x) => x.registro_id === p_registro),
+  conta_crm_presupuesto_preparar: ({ p_registro, p_concepto, p_importe_cent, p_forma }) => { borrador = { id: `pr${Date.now()}`, registro_id: p_registro, referencia: 'P-KLM345', concepto: p_concepto, importe_cent: p_importe_cent, forma: p_forma, token: 'a'.repeat(64) }
+    return { id: borrador.id, referencia: 'P-KLM345', enlace: borrador.token, iban: p_forma === 'enlace' ? null : 'ES0000000000000000000000', titular: 'Asesoría Inventada SL' } },
+  conta_crm_presupuesto_mandar: ({ p_canales, p_texto, p_paso }) => {
+    const b = borrador!
+    if (b.token && !String(p_texto).includes(String(b.token))) throw new Error('Al mensaje le falta el enlace del presupuesto.')
+    for (const x of tablas.presupuestos) if (x.registro_id === b.registro_id && x.estado === 'enviado') x.estado = 'anulado'
+    tablas.presupuestos.unshift({ ...b, estado: 'enviado', canales: p_canales, enviado_at: new Date().toISOString(), pagado_at: null, pagado_cent: null, metodo: null, aperturas: 0, abierto_at: null })
+    tocar(b.registro_id, { importe: Number(b.importe_cent) / 100, ...(p_paso ? { paso_id: p_paso, paso_desde: new Date().toISOString() } : {}) })
+    return { referencia: b.referencia, no_pasa: null } },
+  conta_crm_presupuesto_pagado: ({ p_presupuesto, p_metodo }) => {
+    const x = tablas.presupuestos.find((y) => y.id === p_presupuesto)!, f = tablas.conta_crm_registro.find((r) => r.id === x.registro_id)!
+    Object.assign(x, { estado: 'pagado', pagado_at: new Date().toISOString(), pagado_cent: x.importe_cent, metodo: p_metodo }); tocar(f.id, { paso_id: 'v-pagado', paso_desde: new Date().toISOString() })
+    tablas.conta_crm_actividad.unshift({ id: `h${Date.now()}`, registro_id: f.id, tipo: 'pago', datos: { texto: `${Number(x.importe_cent) / 100} € con ${p_metodo}: ${x.concepto} (${x.referencia})` }, origen: 'presupuesto', autor_id: 'u1', at: new Date().toISOString() })
+    tablas.conta_crm_tarea.push(tarea(`tp${Date.now()}`, `Hacer la factura de ${f.titulo}: ${x.concepto}`, f.id as string, dia(1, 23))); return null },
+  conta_crm_presupuesto_sin_efecto: ({ p_presupuesto }) => { tablas.presupuestos.find((y) => y.id === p_presupuesto)!.estado = 'anulado'; return null },
+  // EMB7 · La firma. v4 tiene una hoja firmada y otra sin valor; en v6 se manda.
+  conta_crm_firmas: ({ p_registro }) => (tablas.firmas ??= [
+    { ...FIRMA, id: 'fi1', registro_id: 'v4', archivo_id: 'f2', estado: 'firmado', enviado_at: dia(-2, 10), aperturas: 2, abierto_at: dia(-1, 12), firmado_at: dia(-1, 12), nombre: 'Persona Inventada', documento: '00000000T', cargo: 'Administradora', ip: '203.0.113.7', navegador: 'Navegador inventado 1.0' },
+    { ...FIRMA, id: 'fi2', registro_id: 'v4', archivo_id: 'f2', estado: 'anulado', enviado_at: dia(-3, 10) }]).filter((x) => x.registro_id === p_registro),
+  conta_crm_firma_preparar: ({ p_archivo, p_titulo, p_huella, p_descarga }) => {
+    if (!/^[0-9a-f]{64}$/.test(String(p_huella)) || p_descarga !== 'a.b.c') throw new Error('Huella o llave mal.')
+    borrador = { ...FIRMA, id: `fi${Date.now()}`, registro_id: 'v6', archivo_id: p_archivo, titulo: p_titulo, token: 'b'.repeat(64) }; return { id: borrador.id, token: borrador.token, caduca_at: borrador.caduca_at } },
+  conta_crm_firma_mandar: ({ p_canales, p_texto }) => {
+    if (!String(p_texto).includes(`/firmar.html?t=${borrador!.token}`)) throw new Error('Al mensaje le falta el enlace para firmar.')
+    for (const x of tablas.firmas) if (x.archivo_id === borrador!.archivo_id && x.estado === 'enviado') Object.assign(x, { estado: 'anulado', token: null })
+    tablas.firmas.unshift({ ...borrador!, estado: 'enviado', canales: p_canales, enviado_at: new Date().toISOString() }); return { no_pasa: null } },
+  conta_crm_firma_sin_efecto: ({ p_firma }) => { Object.assign(tablas.firmas.find((y) => y.id === p_firma)!, { estado: 'anulado', token: null }); return null },
   conta_crm_mandar_mensaje: ({ p_canal }) => { if (p_canal === 'correo') throw new Error('No tienes un correo conectado al CRM.'); return 'm9' },
   conta_crm_tareas: ({ p_filtro }) => tablas.conta_crm_tarea.filter((t) => t.registro_id === (p_filtro as Fila).registro_id && t.estado !== 'hecha'),
   conta_crm_tarea_crear: ({ p_datos }) => { const x = p_datos as Fila; const id = `t${tablas.conta_crm_tarea.length + 1}`; tablas.conta_crm_tarea.push(tarea(id, x.titulo as string, x.registro_id as string, x.vence_at as string)); return id },
@@ -158,6 +197,6 @@ export const supabase = {
   from: consulta,
   rpc: async (nombre: string, a: Fila) => { if (p.has('lento') && nombre === 'conta_crm_cobro_ajuste_leer') await new Promise((r) => setTimeout(r, 3000)); if (p.has('mover') && nombre === 'conta_crm_mover') await new Promise((r) => setTimeout(r, 900)); try { return { data: RPC[nombre] ? RPC[nombre](a) : null, error: null } } catch (e) { return { data: null, error: { message: (e as Error).message } } } },
   auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }), getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
-  storage: { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }) }) },
+  storage: { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'http://base.invalid/x?token=a.b.c' }, error: null }), download: async () => ({ data: new Blob(['pdf inventado']), error: null }) }) },
   channel: () => { const x = { on: () => x, subscribe: () => x, unsubscribe: () => undefined }; return x }, removeChannel: () => undefined,
 }

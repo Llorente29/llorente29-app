@@ -1,0 +1,41 @@
+{
+ "_que": "Frango · las compras pendientes de 2026 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T15:55Z",
+ "tanda": {
+  "supabase/migrations/20261223T2330_nfn1xc_compras_frango.sql": "c137225e91acc9f3bc4906f12d4a40cb"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company",
+   "public.company_account",
+   "public.company_account_link",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.party_role",
+   "public.supplier",
+   "public.supplier_invoice",
+   "public.supplier_invoice_tax",
+   "public.vat_book_entry"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.company": 218,
+   "public.company_account": 6431,
+   "public.company_account_link": 1959,
+   "public.journal_entry": 58491,
+   "public.journal_line": 145996,
+   "public.party_role": 5017,
+   "public.supplier": 3234,
+   "public.supplier_invoice": 29103,
+   "public.supplier_invoice_tax": 30203,
+   "public.vat_book_entry": 15184
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
