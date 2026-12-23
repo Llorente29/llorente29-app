@@ -34,6 +34,10 @@ describe('CN4 · vista del cuadre', () => {
     expect(valorEnPalabras('12100', 'solo_sumied', 1)).toContain('121,00')
     expect(dondeSeCorrige(d({ campo: 'solo_sumied', factura: 'CN5/1' }))).toContain('Salida a ERP10')
     expect(dondeSeCorrige(d({ campo: 'sin_libro', factura: 'CN5/2' }))).toBe('En Sumied: ponerla en el libro de emitidas')
+    // CN5c · Las que faltan en los dos lados.
+    expect(dondeSeCorrige(d({ campo: 'solo_cegid', factura: '2026/4/12' }))).toBe('En ERP10: pasarla de la facturación a la contabilidad')
+    expect(dondeSeCorrige(d({ campo: 'salto', factura: '2026/1/2' }))).toBe('Buscar qué pasó con ese número')
+    expect(nombreDeCampo('solo_cegid')).toContain('ni en ERP10 ni en Sumied')
     expect(dondeSeCorrige(d({ campo: 'sin_asiento', factura: 'CN5/3' }))).toContain('asiento')
     expect(dondeSeCorrige(d({ campo: 'solo_sumied', origen: 'sumied' }))).toBe('En Sumied')
   })

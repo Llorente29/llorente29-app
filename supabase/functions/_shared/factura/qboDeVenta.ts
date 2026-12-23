@@ -107,3 +107,19 @@ export function guardadoEsLaFactura(g: DatosFacturaQbo, d: DatosFacturaPdf): boo
   const deLaFactura = d.lineas.map((l) => `${l.concepto}|${cts(l.importe)}`).sort()
   return deLoGuardado.length === deLaFactura.length && deLoGuardado.every((x, i) => x === deLaFactura[i])
 }
+
+/** La frase que lleva el PDF por qué va sin IVA, con su artículo (la «referencia» que pide el reglamento). La pantalla la toma de aquí. */
+export const MENCION_SIN_IVA = {
+  N2: 'Operación no sujeta a IVA en España por reglas de localización (arts. 69 y 70 de la Ley 37/1992).',
+  E2: 'Exportación exenta de IVA (art. 21 de la Ley 37/1992).',
+  E5: 'Entrega intracomunitaria exenta de IVA (art. 25 de la Ley 37/1992).',
+  E1: 'Operación exenta de IVA (art. 20 de la Ley 37/1992).',
+} as const
+
+/** Lo que cambia en una rectificativa de importes: por línea (su concepto), lo que debe ser menos lo que era; las que no cambian, fuera. */
+export function diferenciasDeLineas(nuevas: readonly { concepto: string; tipo: number; importe: number }[], viejas: readonly { concepto: string; tipo: number; importe: number }[]): { concepto: string; importe: number; tipo: number }[] {
+  const por = new Map<string, { importe: number; tipo: number }>()
+  const sumar = (l: { concepto: string; tipo: number; importe: number }, signo: 1 | -1) => { const a = por.get(l.concepto) ?? { importe: 0, tipo: l.tipo }; por.set(l.concepto, { importe: Math.round((a.importe + signo * l.importe) * 100) / 100, tipo: a.tipo }) }
+  nuevas.forEach((l) => sumar(l, 1)); viejas.forEach((l) => sumar(l, -1))
+  return [...por.entries()].filter(([, v]) => v.importe !== 0).map(([concepto, v]) => ({ concepto, importe: v.importe, tipo: v.tipo }))
+}

@@ -64,6 +64,8 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   { id: 'clientes', etiqueta: 'Clientes', ruta: 'crm/clientes', prefijos: ['crm/clientes'] },
   { id: 'bandeja', etiqueta: 'Bandeja', ruta: 'crm', prefijos: ['crm'], exacto: true },
   { id: 'tareas', etiqueta: 'Tareas', ruta: 'crm/tareas', prefijos: ['crm/tareas'] },
+  // CIR1 · El tablero de constituciones de sociedades por CIRCE.
+  { id: 'constituciones', etiqueta: 'Constituciones', ruta: 'crm/constituciones', prefijos: ['crm/constituciones'] },
   // CRM20 · El chat interno del equipo (directos, grupos y departamentos), con el espacio de cada departamento.
   { id: 'chat', etiqueta: 'Chat', ruta: 'crm/chat', prefijos: ['crm/chat'] },
   // IAN4 · Agentes: preguntar lo que sea del despacho y pedir informes, sin salir de Sumied.

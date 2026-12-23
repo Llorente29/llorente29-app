@@ -55,6 +55,13 @@ export interface RecibidaCorta {
   gasto?: number | null
   /** PRO1 · La marca ProrrataIva de ERP10: con prorrata especial, deduce el % del año (303). */
   prorrata?: boolean
+  /** CAJ1 · La marca CriterioCaja de ERP10: el proveedor está en el criterio de caja y su I.V.A. se deduce al pagarla (303). */
+  criterio_caja?: boolean
+  /** TRE1 · Las demás recibidas que ERP10 tiene con su mismo proveedor, número y total («2026|1|31» y su fecha), miradas entre TODAS las
+   *  leídas y no solo en su lote. Vacía: ERP10 no tiene otra. Ausente: sin NIF o sin número, no se compara. */
+  iguales?: { clave: string; fecha: string | null }[]
+  /** TRE1 · Las que coinciden en dos de esas tres cosas: ERP10 las sigue teniendo (corregidas), así que no son una renumerada. */
+  vivas?: string[]
 }
 
 export interface OtroCorto {
@@ -205,6 +212,7 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
       recargo_eq: f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1',
       gasto: gastoErp10(tramos, fueraDelGasto !== 0 ? grupos : todos),
       prorrata: f.ProrrataIva === true || f.ProrrataIva === 1 || f.ProrrataIva === '1',
+      criterio_caja: f.CriterioCaja === true || f.CriterioCaja === 1 || f.CriterioCaja === '1',
     },
     aviso: null,
   }
@@ -222,6 +230,29 @@ export function otroCorto(o: Fila): { fila: OtroCorto | null; aviso: string | nu
     },
     aviso: null,
   }
+}
+
+/** El n.º de factura y el NIF para comparar, como conta_clave_numero y _conta_nif_clave en la base. */
+const soloLetras = (x: string) => x.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+const claveNumero = (x: string) => { const k = soloLetras(x); return /^(SN|SINNUMERO|SINNMERO|SINNUM|0+)$/.test(k) ? '' : k }
+const claveNif = (x: string) => soloLetras(x).replace(/^(EUVAT|NIFIVA|VATNO|VAT|NIF|CIF|TVA)/, '').replace(/^ES(?=[A-Z0-9]{9}$)/, '')
+
+/** TRE1 · A cada recibida, las otras de ERP10 con su proveedor, número y total. Con eso la base no une dos facturas distintas. */
+export function conIguales(rs: readonly RecibidaCorta[]): RecibidaCorta[] {
+  const clave = (r: RecibidaCorta) => `${r.ejercicio}|${r.actividad}|${r.numero}`
+  const partes = rs.map((r) => ({ nif: claveNif(r.nif), n: claveNumero(r.factura), t: r.total == null ? null : c100(r.total) }))
+  // Por parejas de datos: NIF y número, NIF y total, número y total.
+  const de = (p: (typeof partes)[number]) => [`a|${p.nif}|${p.n}`, `b|${p.nif}|${p.t}`, `c|${p.n}|${p.t}`]
+  const grupos = new Map<string, number[]>()
+  partes.forEach((p, i) => { for (const k of de(p)) { const g = grupos.get(k); if (g) g.push(i); else grupos.set(k, [i]) } })
+  return rs.map((r, i) => {
+    const p = partes[i]
+    if (!p.nif || !p.n || p.t == null) return r
+    const otras = [...new Set(de(p).flatMap((k) => grupos.get(k)!))].filter((x) => x !== i)
+    const igual = (x: number) => partes[x].nif === p.nif && partes[x].n === p.n && partes[x].t === p.t
+    const vivas = otras.filter((x) => !igual(x)).map((x) => clave(rs[x]))
+    return { ...r, iguales: otras.filter(igual).map((x) => ({ clave: clave(rs[x]), fecha: rs[x].fecha })), ...(vivas.length ? { vivas } : {}) }
+  })
 }
 
 /**
@@ -246,7 +277,7 @@ export function paraLaBase(recibidas: readonly Fila[], otros: readonly Fila[], e
     if (x.aviso) avisos.push(x.aviso)
     if (x.fila) os.push(x.fila)
   }
-  return { recibidas: rs, otros: os, avisos, deOtroAnio }
+  return { recibidas: conIguales(rs), otros: os, avisos, deOtroAnio }
 }
 
 /** Lo que «Mirar qué entraría» enseña año a año: lo de la base. */

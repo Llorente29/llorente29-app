@@ -1,23 +1,25 @@
 {
- "_que": "QBO · las 394 emitidas que no cuadraban con ERP10 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-22T18:01Z",
+ "_que": "QBO · las 7 facturas que solo estaban en la facturación de Cegid y el PDF que falta · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T21:45Z",
  "tanda": {
-  "supabase/migrations/20261223T0900_i2azfe_cn5a_solo_suplidos.sql": "a1695f8ba0322359cdf7b8c16c748f44",
-  "supabase/migrations/20261223T0910_i2azfe_emitidas_fuera_del_libro.sql": "7e988c46f2795efbb138573e9b67cb74"
+  "supabase/migrations/20261223T1230_i2azfe_siete_de_cegid.sql": "46f6567255686c83d1982f88da7db162",
+  "supabase/migrations/20261223T1240_i2azfe_pdf_que_falta.sql": "2e4a239d558c8c4b84ce358e1fd14477"
  },
  "contexto": {
   "tablas": [
    "public.customer_invoice",
+   "public.customer_invoice_payment",
    "public.journal_entry",
-   "public.journal_line"
+   "public.journal_line",
+   "public.vat_book_entry"
   ],
-  "funciones": [
-   "public.conta_erp10_cuadre_sociedad_emitidas(uuid,date,date)"
-  ],
+  "funciones": [],
   "filas": {
-   "public.customer_invoice": 10221,
-   "public.journal_entry": 45734,
-   "public.journal_line": 110858
+   "public.customer_invoice": 10220,
+   "public.customer_invoice_payment": 1926,
+   "public.journal_entry": 46038,
+   "public.journal_line": 117566,
+   "public.vat_book_entry": 15071
   },
   "otras": {},
   "camino": {

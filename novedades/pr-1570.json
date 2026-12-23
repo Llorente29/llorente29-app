@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1570-1",
+  "pr": 1570,
+  "fecha": "2026-12-22T21:42:45Z",
+  "producto": "sumied",
+  "apartado": "Pagos",
+  "frase": "en QBO, las facturas de proveedor traídas de ERP10 que ya estaban pagadas dejan de salir por pagar.",
+  "ruta": null
+ }
+]

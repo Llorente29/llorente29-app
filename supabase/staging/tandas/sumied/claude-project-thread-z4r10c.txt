@@ -1,0 +1,3 @@
+# QBO · Las 91 compras que no estaban como en ERP10. La prueba crea la empresa con todo inventado dentro de la transacción, aplica la 1240, mira lo
+# que deja (y que para si algo no es lo medido) y ejecuta la vuelta atrás, en ROLLBACK. La 1240 no hace nada en staging: son datos de producción.
+supabase/staging/sql/20261223_z4r10c_recibidas_fuera_del_libro_prueba.sql

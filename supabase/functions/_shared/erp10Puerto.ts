@@ -8,7 +8,8 @@ import { clienteErp10 } from './erp10Despacho.ts'
 import { carpetaDe, type BaseCruda } from './erp10DesdeLaBase.ts'
 import { marcarIspInterior } from './erp10IspInterior.ts'
 import { contenidoDeAsiento, huellaAsiento } from './erp10Huella.ts'
-import type { Envio, PuertoEscribir, Subclase } from './erp10Escribir.ts'
+import { todas } from './erp10LibroLeer.ts'
+import { numeroErp10, type Envio, type PuertoEscribir, type Subclase } from './erp10Escribir.ts'
 import type { Probada, PuertoApuntar } from './erp10Sacar.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -35,6 +36,17 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
   ])
   // A30 · Las ISP, si son de España (las únicas que salen por la conexión).
   return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, abonosSolos: ab?.abonos_solos === true, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
+}
+
+/**
+ * Los números de ERP10 que ya son de otro asiento de Sumied (numeroErp10: con su ejercicio), TODOS: la base corta en 1.000 filas sin avisar,
+ * y al pasar QBO de 1.000 envíos (22/12) lo que la propia salida había metido parecía de otro y los cobros quedaban en duda. Si no se
+ * pueden leer, lanza: sin saber cuáles son nuestros no se decide si un asiento ya está.
+ */
+export async function numerosUsados(srv: Db, o: { accountId: string; companyId: string }, entryId: string): Promise<Set<string>> {
+  const filas = await todas((a, b) => srv.from('conta_erp10_envio').select('erp10_ejercicio, erp10_serie, erp10_documento, cobro_serie, cobro_documento').eq('company_id', o.companyId).eq('account_id', o.accountId)
+    .eq('estado', 'en_erp10').neq('entry_id', entryId).order('id').range(a, b), 'los números de ERP10 que ya son de Sumied')
+  return new Set(filas.flatMap((x) => [numeroErp10(x.erp10_ejercicio, x.erp10_serie, x.erp10_documento), ...(x.cobro_documento ? [numeroErp10(x.erp10_ejercicio, x.cobro_serie, x.cobro_documento)] : [])]))
 }
 
 /**
@@ -76,12 +88,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       altaApunte: (ap) => c.cliente.altaApunte(ap),
     },
     // Los números de ERP10 que ya son de otro asiento de Sumied (y el cobro de un día de un solo asiento): un asiento no se enlaza a su gemelo.
-    usados: async (entryId) => {
-      const { data } = await srv.from('conta_erp10_envio').select('erp10_serie, erp10_documento, cobro_serie, cobro_documento').eq('company_id', o.companyId).eq('account_id', o.accountId)
-        .eq('estado', 'en_erp10').neq('entry_id', entryId)
-      type U = { erp10_serie: string | null; erp10_documento: number | null; cobro_serie: string | null; cobro_documento: number | null }
-      return new Set(((data ?? []) as U[]).flatMap((x) => [`${x.erp10_serie ?? ''}/${x.erp10_documento ?? ''}`, ...(x.cobro_documento ? [`${x.cobro_serie ?? ''}/${x.cobro_documento}`] : [])]))
-    },
+    usados: (entryId) => numerosUsados(srv, o, entryId),
     apuntar: async (partidas, huellaLote) => {
       const { data, error } = await o.apuntaCon.rpc('conta_erp10_lote_apuntar', {
         p_company: o.companyId, p_mes: mes, p_partidas: partidas, p_quien_nombre: o.quien,

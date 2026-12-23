@@ -53,6 +53,7 @@ import { POR_ASIGNAR, type ResolucionActividad } from './actividad'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
+import VentanaTraer from './VentanaTraer'
 import { PdfDeLaFactura } from './PdfDeLaFactura'
 import { fraseSinPdfErp10, leerPdfDeErp10 } from './pdfDeErp10'
 import './estimacion.css'
@@ -621,9 +622,12 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
               {!lasMarcadas.length && !emitidas && !(r.datos?.noFacturas.length) && <span className="au-leyenda"><i aria-hidden /> Propuesto por Sumied</span>}
             </div>
             {traer && (
-              <div className="au-caja au-confirmar au-traer" data-tono="prop" role="dialog" aria-label="Traer de ERP10" data-prueba="traer-erp10">
-                <span className="au-ic">S</span>
-                <div>
+              <VentanaTraer ocupada={traer.fase === 'mirando' || traer.fase === 'trayendo'} alCerrar={() => setTraer(null)} botones={<>
+                  <button type="button" className="au-hb" disabled={traer.fase === 'mirando' || traer.fase === 'trayendo'} onClick={() => setTraer(null)}>Cancelar</button>
+                  {(traer.fase === 'pedir' || traer.fase === 'mirando')
+                    ? <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'mirando'} onClick={() => void mirarErp10(true)}>{traer.fase === 'mirando' ? 'Mirando ERP10…' : 'Mirar qué entraría'}</button>
+                    : <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'trayendo' || nTraer + nCorregir === 0} onClick={() => void mirarErp10(false)}>{traer.fase === 'trayendo' ? 'Trayendo…' : nTraer + nCorregir === 0 ? 'Nada que traer' : nTraer === 0 ? `Corregir ${nCorregir}` : nCorregir === 0 ? `Traer ${nTraer}` : `Traer ${nTraer} y corregir ${nCorregir}`}</button>}
+                </>}>
                   {traer.fase === 'pedir' || traer.fase === 'mirando' ? (
                     <>Traer de ERP10 las facturas recibidas y los otros gastos de <b>todo el histórico</b> (todos los ejercicios). Entran <b>guardadas</b>, con su grupo y su número de ERP10 (ya las aprobó el despacho allí), una sola vez, y cada una en la actividad de Sumied con su mismo epígrafe. Primero miro qué entraría: no entra nada hasta que pulses «Traer».</>
                   ) : traer.res ? (
@@ -637,17 +641,10 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                         </table>
                       )}
                       {traer.res.actividades.length > 0 && <ul className="au-lista-avisos au-actividades" aria-label="Actividades de ERP10">{traer.res.actividades.map((x) => <li key={x.numero} data-atada={x.atada ? 'si' : 'no'}>{x.texto}</li>)}</ul>}
-                      {traer.res.avisos.length > 0 && <ul className="au-lista-avisos">{traer.res.avisos.slice(0, 8).map((x) => <li key={x}>{x}</li>)}{traer.res.avisos.length > 8 && <li>y {traer.res.avisos.length - 8} más.</li>}</ul>}</>
+                      {traer.res.avisos.length > 0 && <ul className="au-lista-avisos">{traer.res.avisos.map((x) => <li key={x}>{x}</li>)}</ul>}</>
                   ) : null}
                   {traer.error && <div className="au-error-linea" role="alert">{traer.error}</div>}
-                </div>
-                <div className="au-propuesta-botones">
-                  <button type="button" className="au-hb" disabled={traer.fase === 'mirando' || traer.fase === 'trayendo'} onClick={() => setTraer(null)}>Cancelar</button>
-                  {(traer.fase === 'pedir' || traer.fase === 'mirando')
-                    ? <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'mirando'} onClick={() => void mirarErp10(true)}>{traer.fase === 'mirando' ? 'Mirando ERP10…' : 'Mirar qué entraría'}</button>
-                    : <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'trayendo' || nTraer + nCorregir === 0} onClick={() => void mirarErp10(false)}>{traer.fase === 'trayendo' ? 'Trayendo…' : nTraer + nCorregir === 0 ? 'Nada que traer' : nTraer === 0 ? `Corregir ${nCorregir}` : nCorregir === 0 ? `Traer ${nTraer}` : `Traer ${nTraer} y corregir ${nCorregir}`}</button>}
-                </div>
-              </div>
+              </VentanaTraer>
             )}
             {confirmando && lasMarcadas.length > 0 && (
               <div className="au-caja au-confirmar" data-tono="prop" role="alertdialog" aria-label="Guardar las marcadas" data-prueba="confirmar-bloque">

@@ -1061,6 +1061,1671 @@ export const DR303E26V101 = {
       ],
       "total": 1581
     },
+    "DP30302": {
+      "campos": [
+        {
+          "n": 1,
+          "pos": 1,
+          "lon": 2,
+          "tipo": "An",
+          "descripcion": "Inicio del identificador de modelo y página.",
+          "casilla": null,
+          "constante": "<T",
+          "validacion": "Obligatorio Constante \"<T\""
+        },
+        {
+          "n": 2,
+          "pos": 3,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Modelo.",
+          "casilla": null,
+          "constante": "303",
+          "validacion": "Obligatorio Constante \"303\""
+        },
+        {
+          "n": 3,
+          "pos": 6,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Página.",
+          "casilla": null,
+          "constante": "02000",
+          "validacion": "Obligatorio Constante \"02000\""
+        },
+        {
+          "n": 4,
+          "pos": 11,
+          "lon": 1,
+          "tipo": "An",
+          "descripcion": "Fin de identificador de modelo.",
+          "casilla": null,
+          "constante": ">",
+          "validacion": "Obligatorio Constante \">\""
+        },
+        {
+          "n": 5,
+          "pos": 12,
+          "lon": 1,
+          "tipo": "A",
+          "descripcion": "Indicador de página complementaria. Blanco (No complementaria) o \"C\" (Complementaria)",
+          "casilla": null,
+          "constante": null,
+          "validacion": "Nota 1"
+        },
+        {
+          "n": 6,
+          "pos": 13,
+          "lon": 2,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 1 - Código",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 7,
+          "pos": 15,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 1 - Volumen de ingresos",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 8,
+          "pos": 32,
+          "lon": 6,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 1 - Índice de cuota",
+          "casilla": null,
+          "constante": null,
+          "validacion": "1 entero y 5 decimales"
+        },
+        {
+          "n": 9,
+          "pos": 38,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 1 - Cuota devengada",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 10,
+          "pos": 55,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 1 - 1T/2T/3T - Porcentaje ingreso a cuenta",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros y 2 decimales"
+        },
+        {
+          "n": 11,
+          "pos": 60,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 1 - 1T/2T/3T - Ingreso a cuenta [A]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 12,
+          "pos": 77,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 1 - 4T - Cuota soportada operaciones corrientes",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 13,
+          "pos": 94,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 1 - 4T - Cuota anual derivada del regimen simplificado [B]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 14,
+          "pos": 111,
+          "lon": 2,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 2 - Código",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 15,
+          "pos": 113,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 2 - Volumen de ingresos",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 16,
+          "pos": 130,
+          "lon": 6,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 2 - Índice de cuota",
+          "casilla": null,
+          "constante": null,
+          "validacion": "1 entero y 5 decimales"
+        },
+        {
+          "n": 17,
+          "pos": 136,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 2 - Cuota devengada",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 18,
+          "pos": 153,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 2 - 1T/2T/3T - Porcentaje ingreso a cuenta",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros y 2 decimales"
+        },
+        {
+          "n": 19,
+          "pos": 158,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 2 - 1T/2T/3T - Ingreso a cuenta [A]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 20,
+          "pos": 175,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 2 - 4T - Cuota soportada operaciones corrientes",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 21,
+          "pos": 192,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 2 - 4T - Cuota anual derivada del regimen simplificado [B]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 22,
+          "pos": 209,
+          "lon": 4,
+          "tipo": "An",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Epigrafe IAE",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 23,
+          "pos": 213,
+          "lon": 1,
+          "tipo": "An",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Epigrafe IAE - Indicador auxiliar de actividad en el caso de epígrafes 691.9 y 722",
+          "casilla": null,
+          "constante": null,
+          "validacion": "blanco, \"1\" o \"2\" (Nota 3)"
+        },
+        {
+          "n": 24,
+          "pos": 214,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 1 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 25,
+          "pos": 224,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 1 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 26,
+          "pos": 241,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 2 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 27,
+          "pos": 251,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 2 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 28,
+          "pos": 268,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 3 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 29,
+          "pos": 278,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 3 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 30,
+          "pos": 295,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 4 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 31,
+          "pos": 305,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 4 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 32,
+          "pos": 322,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 5 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 33,
+          "pos": 332,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 5 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 34,
+          "pos": 349,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 6 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 35,
+          "pos": 359,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 6 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 36,
+          "pos": 376,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 7 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 37,
+          "pos": 386,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo 7 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 38,
+          "pos": 403,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Cuota devengada operaciones corrientes [C]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 39,
+          "pos": 420,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Reducciones [D]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 40,
+          "pos": 437,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - 1T/2T/3T - Indice corrector activ. de temporada [Z]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "1 entero y 2 decimales"
+        },
+        {
+          "n": 41,
+          "pos": 440,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - 1T/2T/3T - Porcentaje ingreso a cuenta [E]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros y 2 decimales"
+        },
+        {
+          "n": 42,
+          "pos": 445,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - 1T/2T/3T - Ingreso a cuenta ( ([C] - [D] ) x [E]) [F]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 43,
+          "pos": 462,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - 4T - Cuotas soportadas operaciones corrientes [G]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 44,
+          "pos": 479,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - 4T - Índice corrector de actividades de temporada [H]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "1 entero y 2 decimales"
+        },
+        {
+          "n": 45,
+          "pos": 482,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - 4T - RESULTADO (( [C] - [D] - [G] ) x [H]) [I]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 46,
+          "pos": 499,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - 4T - Porcentaje cuota mínima [J]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros y 2 decimales"
+        },
+        {
+          "n": 47,
+          "pos": 504,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - 4T - Devolución cuotas soportadas otros países [K]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 48,
+          "pos": 521,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - 4T - Cuota mínima [L]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 49,
+          "pos": 538,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - 4T - Cuota anual derivada RS [M]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 50,
+          "pos": 555,
+          "lon": 4,
+          "tipo": "An",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Epigrafe IAE",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 51,
+          "pos": 559,
+          "lon": 1,
+          "tipo": "An",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Epigrafe IAE - Indicador auxiliar de actividad en el caso de epígrafes 691.9 y 722",
+          "casilla": null,
+          "constante": null,
+          "validacion": "blanco, \"1\" o \"2\" (Nota 3)"
+        },
+        {
+          "n": 52,
+          "pos": 560,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 1 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 53,
+          "pos": 570,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 1 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 54,
+          "pos": 587,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 2 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 55,
+          "pos": 597,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 2 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 56,
+          "pos": 614,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 3 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 57,
+          "pos": 624,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 3 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 58,
+          "pos": 641,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 4 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 59,
+          "pos": 651,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 4 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 60,
+          "pos": 668,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 5 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 61,
+          "pos": 678,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 5 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 62,
+          "pos": 695,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 6 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 63,
+          "pos": 705,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 6 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 64,
+          "pos": 722,
+          "lon": 10,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 7 - Nº Unidades",
+          "casilla": null,
+          "constante": null,
+          "validacion": "8 enteros y 2 decimales"
+        },
+        {
+          "n": 65,
+          "pos": 732,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo 7 - Importe",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 66,
+          "pos": 749,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Cuota devengada operaciones corrientes [C]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 67,
+          "pos": 766,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Reducciones [D]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 68,
+          "pos": 783,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - 1T/2T/3T - Indice corrector activ. de temporada [Z]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "1 entero y 2 decimales"
+        },
+        {
+          "n": 69,
+          "pos": 786,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - 1T/2T/3T - Porcentaje ingreso a cuenta [E]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros y 2 decimales"
+        },
+        {
+          "n": 70,
+          "pos": 791,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - 1T/2T/3T - Ingreso a cuenta ( ([C] - [D] ) x [E]) [F]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 71,
+          "pos": 808,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - 4T - Cuotas soportadas operaciones corrientes [G]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 72,
+          "pos": 825,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - 4T - Índice corrector de actividades de temporada [H]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "1 entero y 2 decimales"
+        },
+        {
+          "n": 73,
+          "pos": 828,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - 4T - RESULTADO (( [C] - [D] - [G] ) x [H]) [I]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 74,
+          "pos": 845,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - 4T - Porcentaje cuota mínima [J]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros y 2 decimales"
+        },
+        {
+          "n": 75,
+          "pos": 850,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - 4T - Devolución cuotas soportadas otros países [K]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 76,
+          "pos": 867,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - 4T - Cuota mínima [L]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 77,
+          "pos": 884,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - 4T - Cuota anual derivada RS [M]",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 78,
+          "pos": 901,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS - 1T/2T/3T - Suma de ingresos a cuenta del conjunto de actividades (A1 + A2 + A3 + … + F1 + F2 + F3 + ...) [47]",
+          "casilla": "47",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 79,
+          "pos": 918,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - (A+B) Actividades en RS - 4T - Suma de cuotas derivadas RS del conjunto de actividades ( B1 + B2 + ... + M1 + M2 + ... ) [48]",
+          "casilla": "48",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 80,
+          "pos": 935,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A+B) Actividades en RS - 4T - Suma de ingresos a cuenta realizados en el ejercicio [49]",
+          "casilla": "49",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 81,
+          "pos": 952,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - (A+B) Actividades en RS - 4T - Resultado ( [48] - [49] ) [50]",
+          "casilla": "50",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 82,
+          "pos": 969,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - Cuotas devengadas - Adquisiciones intracomunitarias de bienes [51]",
+          "casilla": "51",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 83,
+          "pos": 986,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - Cuotas devengadas - Entregas de activos fijos [52]",
+          "casilla": "52",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 84,
+          "pos": 1003,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - Cuotas devengadas - IVA devengado por inversión del sujeto pasivo [53]",
+          "casilla": "53",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 85,
+          "pos": 1020,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - Cuotas devengadas - Total cuota resultante Si 1T, 2T, 3T: ( [47] + [51] + [52] + [53] ) [54] Si 4T: ( [50] + [51] + [52] + [53] ) [54]",
+          "casilla": "54",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 86,
+          "pos": 1037,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - IVA deducible - Adquisición o importación de activos fijos [55]",
+          "casilla": "55",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 87,
+          "pos": 1054,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - IVA deducible - Regularización bienes de inversión [56]",
+          "casilla": "56",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 88,
+          "pos": 1071,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - IVA deducible - Total IVA deducible ( [55] + [56] ) [57]",
+          "casilla": "57",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 89,
+          "pos": 1088,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Liquidación (3) - RS - Resultado RS ( [54] - [57] ) [58]",
+          "casilla": "58",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 90,
+          "pos": 1105,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - ACTIVIDAD DE TEMPORADA: nº de días en los que se ejerció la actividad en el año anterior - 1T/2T/3T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 91,
+          "pos": 1108,
+          "lon": 2,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Número de días de ejercicio de la actividad en el trimestre - 1T/2T/3T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "2 enteros"
+        },
+        {
+          "n": 92,
+          "pos": 1110,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Reservado para la AEAT",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 93,
+          "pos": 1113,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Actividad de temporada. Número de días de ejercicio - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 94,
+          "pos": 1116,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Reservado para la AEAT",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 95,
+          "pos": 1120,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Cuotas soportadas - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 96,
+          "pos": 1137,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Compensaciones satisfechas a sujetos pasivos en R.E.A.G.P. - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 97,
+          "pos": 1154,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Personal Empleado - Personal Asalariado - Horas anuales - Mayores de 19 años",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 98,
+          "pos": 1161,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Personal Empleado - Personal Asalariado - Horas anuales - Menores de 19 años y trabajadores con contratos de aprendizaje o formación que no sean personas con discapacidad",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 99,
+          "pos": 1168,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Personal Empleado - Personal Asalariado - Horas anuales - Personas con discapacidad con grado de discapacidad igual o superior al 33 por 100",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 100,
+          "pos": 1175,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Personal Empleado - Personal Asalariado - Horas anuales - Horas anuales fijadas en el convenio colectivo vigente",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros"
+        },
+        {
+          "n": 101,
+          "pos": 1179,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Personal Empleado - Personal No Asalariado - Horas anuales: titular",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros. Nota 6"
+        },
+        {
+          "n": 102,
+          "pos": 1183,
+          "lon": 1,
+          "tipo": "An",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Personal Empleado - Personal No Asalariado - El titular es una persona con discapacidad en grado igual o superior al 33 por 100",
+          "casilla": null,
+          "constante": null,
+          "validacion": "X o blanco"
+        },
+        {
+          "n": 103,
+          "pos": 1184,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Personal Empleado - Personal No Asalariado - Horas anuales: cónyuge",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros. Nota 6"
+        },
+        {
+          "n": 104,
+          "pos": 1188,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Personal Empleado - Personal No Asalariado - Horas anuales: hijos menores de 18 años",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros. Nota 6"
+        },
+        {
+          "n": 105,
+          "pos": 1195,
+          "lon": 2,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Mesas - Capacidad",
+          "casilla": null,
+          "constante": null,
+          "validacion": "2 enteros"
+        },
+        {
+          "n": 106,
+          "pos": 1197,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Mesas - Mesas",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros"
+        },
+        {
+          "n": 107,
+          "pos": 1201,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Mesas - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 108,
+          "pos": 1204,
+          "lon": 2,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Mesas - Capacidad",
+          "casilla": null,
+          "constante": null,
+          "validacion": "2 enteros"
+        },
+        {
+          "n": 109,
+          "pos": 1206,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Mesas - Mesas",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros"
+        },
+        {
+          "n": 110,
+          "pos": 1210,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Mesas - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 111,
+          "pos": 1213,
+          "lon": 2,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Mesas - Capacidad",
+          "casilla": null,
+          "constante": null,
+          "validacion": "2 enteros"
+        },
+        {
+          "n": 112,
+          "pos": 1215,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Mesas - Mesas",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros"
+        },
+        {
+          "n": 113,
+          "pos": 1219,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Mesas - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 114,
+          "pos": 1222,
+          "lon": 2,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Mesas - Capacidad",
+          "casilla": null,
+          "constante": null,
+          "validacion": "2 enteros"
+        },
+        {
+          "n": 115,
+          "pos": 1224,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Mesas - Mesas",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros"
+        },
+        {
+          "n": 116,
+          "pos": 1228,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Mesas - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 117,
+          "pos": 1231,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - ACTIVIDAD DE TEMPORADA: nº de días en los que se ejerció la actividad en el año anterior - 1T/2T/3T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 118,
+          "pos": 1234,
+          "lon": 2,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Número de días de ejercicio de la actividad en el trimestre - 1T/2T/3T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "2 enteros"
+        },
+        {
+          "n": 119,
+          "pos": 1236,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Reservado para la AEAT",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 120,
+          "pos": 1239,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Actividad de temporada. Número de días de ejercicio - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 121,
+          "pos": 1242,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Reservado para la AEAT",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 122,
+          "pos": 1246,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Cuotas soportadas - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 123,
+          "pos": 1263,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Compensaciones satisfechas a sujetos pasivos en R.E.A.G.P. - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 124,
+          "pos": 1280,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Personal Empleado - Personal Asalariado - Horas anuales - Mayores de 19 años",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 125,
+          "pos": 1287,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Personal Empleado - Personal Asalariado - Horas anuales - Menores de 19 años y trabajadores con contratos de aprendizaje o formación que no sean personas con discapacidad",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 126,
+          "pos": 1294,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Personal Empleado - Personal Asalariado - Horas anuales - Personas con discapacidad con grado de discapacidad igual o superior al 33 por 100",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 127,
+          "pos": 1301,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Personal Empleado - Personal Asalariado - Horas anuales - Horas anuales fijadas en el convenio colectivo vigente",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros"
+        },
+        {
+          "n": 128,
+          "pos": 1305,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Personal Empleado - Personal No Asalariado - Horas anuales: titular",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros. Nota 6"
+        },
+        {
+          "n": 129,
+          "pos": 1309,
+          "lon": 1,
+          "tipo": "An",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Personal Empleado - Personal No Asalariado - El titular es una persona con discapacidad en grado igual o superior al 33 por 100",
+          "casilla": null,
+          "constante": null,
+          "validacion": "X o blanco"
+        },
+        {
+          "n": 130,
+          "pos": 1310,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Personal Empleado - Personal No Asalariado - Horas anuales: cónyuge",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros. Nota 6"
+        },
+        {
+          "n": 131,
+          "pos": 1314,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Personal Empleado - Personal No Asalariado - Horas anuales: hijos menores de 18 años",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros. Nota 6"
+        },
+        {
+          "n": 132,
+          "pos": 1321,
+          "lon": 2,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Mesas - Capacidad",
+          "casilla": null,
+          "constante": null,
+          "validacion": "2 enteros"
+        },
+        {
+          "n": 133,
+          "pos": 1323,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Mesas - Mesas",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros"
+        },
+        {
+          "n": 134,
+          "pos": 1327,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Mesas - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 135,
+          "pos": 1330,
+          "lon": 2,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Mesas - Capacidad",
+          "casilla": null,
+          "constante": null,
+          "validacion": "2 enteros"
+        },
+        {
+          "n": 136,
+          "pos": 1332,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Mesas - Mesas",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros"
+        },
+        {
+          "n": 137,
+          "pos": 1336,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Mesas - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 138,
+          "pos": 1339,
+          "lon": 2,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Mesas - Capacidad",
+          "casilla": null,
+          "constante": null,
+          "validacion": "2 enteros"
+        },
+        {
+          "n": 139,
+          "pos": 1341,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Mesas - Mesas",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros"
+        },
+        {
+          "n": 140,
+          "pos": 1345,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Mesas - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 141,
+          "pos": 1348,
+          "lon": 2,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Mesas - Capacidad",
+          "casilla": null,
+          "constante": null,
+          "validacion": "2 enteros"
+        },
+        {
+          "n": 142,
+          "pos": 1350,
+          "lon": 4,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Mesas - Mesas",
+          "casilla": null,
+          "constante": null,
+          "validacion": "4 enteros"
+        },
+        {
+          "n": 143,
+          "pos": 1354,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Mesas - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 144,
+          "pos": 1357,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 1 - Cuotas soportadas - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 145,
+          "pos": 1374,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 1 - Compensaciones satisfechas a sujetos pasivos en R.E.A.G.P. - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 146,
+          "pos": 1391,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 2 - Cuotas soportadas - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 147,
+          "pos": 1408,
+          "lon": 17,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (A) Actividades agrícolas, ganaderas y forestales - Actividad 2 - Compensaciones satisfechas a sujetos pasivos en R.E.A.G.P. - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 148,
+          "pos": 1425,
+          "lon": 110,
+          "tipo": "Num",
+          "descripcion": "Reservado para la AEAT",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 149,
+          "pos": 1535,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Superficie de horno - Superficie - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 150,
+          "pos": 1542,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Superficie de horno - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 151,
+          "pos": 1545,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Superficie de horno - Superficie - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 152,
+          "pos": 1552,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Superficie de horno - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 153,
+          "pos": 1555,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Superficie de horno - Superficie - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 154,
+          "pos": 1562,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Superficie de horno - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 155,
+          "pos": 1565,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Superficie de horno - Superficie - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 156,
+          "pos": 1572,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 1 - Módulo Superficie de horno - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 157,
+          "pos": 1575,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Superficie de horno - Superficie - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 158,
+          "pos": 1582,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Superficie de horno - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 159,
+          "pos": 1585,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Superficie de horno - Superficie - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 160,
+          "pos": 1592,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Superficie de horno - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 161,
+          "pos": 1595,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Superficie de horno - Superficie - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 162,
+          "pos": 1602,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Superficie de horno - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 163,
+          "pos": 1605,
+          "lon": 7,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Superficie de horno - Superficie - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "7 enteros"
+        },
+        {
+          "n": 164,
+          "pos": 1612,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Liquidación (3) - RS - (B) Actividades en RS (exc. a, g y f) - Actividad 2 - Módulo Superficie de horno - Días - 4T",
+          "casilla": null,
+          "constante": null,
+          "validacion": "3 enteros"
+        },
+        {
+          "n": 165,
+          "pos": 1615,
+          "lon": 274,
+          "tipo": "An",
+          "descripcion": "Reservado para la AEAT",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 166,
+          "pos": 1889,
+          "lon": 12,
+          "tipo": "An",
+          "descripcion": "Indicador de fin de registro",
+          "casilla": null,
+          "constante": "</T30302000>",
+          "validacion": "Obligatorio Constante \"</T30302000>\""
+        }
+      ],
+      "total": 1900
+    },
     "DP30303": {
       "campos": [
         {
@@ -1445,6 +3110,441 @@ export const DR303E26V101 = {
         }
       ],
       "total": 1017
+    },
+    "DP30304": {
+      "campos": [
+        {
+          "n": 1,
+          "pos": 1,
+          "lon": 2,
+          "tipo": "An",
+          "descripcion": "Inicio del identificador de modelo y página.",
+          "casilla": null,
+          "constante": "<T",
+          "validacion": "Obligatorio Constante \"<T\""
+        },
+        {
+          "n": 2,
+          "pos": 3,
+          "lon": 3,
+          "tipo": "Num",
+          "descripcion": "Modelo.",
+          "casilla": null,
+          "constante": "303",
+          "validacion": "Obligatorio Constante \"303\""
+        },
+        {
+          "n": 3,
+          "pos": 6,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Página.",
+          "casilla": null,
+          "constante": "04000",
+          "validacion": "Obligatorio Constante \"04000\""
+        },
+        {
+          "n": 4,
+          "pos": 11,
+          "lon": 1,
+          "tipo": "An",
+          "descripcion": "Fin de identificador de modelo.",
+          "casilla": null,
+          "constante": ">",
+          "validacion": "Obligatorio Constante \">\""
+        },
+        {
+          "n": 5,
+          "pos": 12,
+          "lon": 1,
+          "tipo": "A",
+          "descripcion": "Indicador de página complementaria.",
+          "casilla": null,
+          "constante": null,
+          "validacion": "En blanco"
+        },
+        {
+          "n": 6,
+          "pos": 13,
+          "lon": 3,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: B - Código de actividad - Principal",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 7,
+          "pos": 16,
+          "lon": 4,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: C - Epígrafe IAE - Principal",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 8,
+          "pos": 20,
+          "lon": 3,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: B - Código de actividad - Otras - 1ª",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 9,
+          "pos": 23,
+          "lon": 4,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: C - Epígrafe IAE - Otras - 1ª",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 10,
+          "pos": 27,
+          "lon": 3,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: B - Código de actividad - Otras - 2ª",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 11,
+          "pos": 30,
+          "lon": 4,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: C - Epígrafe IAE - Otras - 2ª",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 12,
+          "pos": 34,
+          "lon": 3,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: B - Código de actividad - Otras - 3ª",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 13,
+          "pos": 37,
+          "lon": 4,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: C - Epígrafe IAE - Otras - 3ª",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 14,
+          "pos": 41,
+          "lon": 3,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: B - Código de actividad - Otras - 4ª",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 15,
+          "pos": 44,
+          "lon": 4,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: C - Epígrafe IAE - Otras - 4ª",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 16,
+          "pos": 48,
+          "lon": 3,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: B - Código de actividad - Otras - 5ª",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 17,
+          "pos": 51,
+          "lon": 4,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: C - Epígrafe IAE - Otras - 5ª",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 18,
+          "pos": 55,
+          "lon": 1,
+          "tipo": "An",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA: D - Marque si ha efectuado operaciones por las que tenga obligación de presentar la declaración anual de operaciones con terceras personas.",
+          "casilla": null,
+          "constante": null,
+          "validacion": "X o blanco"
+        },
+        {
+          "n": 19,
+          "pos": 56,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Información de la tributación por razón de territorio: Álava [89]",
+          "casilla": "89",
+          "constante": null,
+          "validacion": "3 enteros y 2 decimales"
+        },
+        {
+          "n": 20,
+          "pos": 61,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Información de la tributación por razón de territorio: Guipuzcoa [90]",
+          "casilla": "90",
+          "constante": null,
+          "validacion": "3 enteros y 2 decimales"
+        },
+        {
+          "n": 21,
+          "pos": 66,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Información de la tributación por razón de territorio: Vizcaya [91]",
+          "casilla": "91",
+          "constante": null,
+          "validacion": "3 enteros y 2 decimales"
+        },
+        {
+          "n": 22,
+          "pos": 71,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Información de la tributación por razón de territorio: Navarra [92]",
+          "casilla": "92",
+          "constante": null,
+          "validacion": "3 enteros y 2 decimales"
+        },
+        {
+          "n": 23,
+          "pos": 76,
+          "lon": 5,
+          "tipo": "Num",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Información de la tributación por razón de territorio: Territorio común [107]",
+          "casilla": "107",
+          "constante": null,
+          "validacion": "3 enteros y 2 decimales"
+        },
+        {
+          "n": 24,
+          "pos": 81,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Operaciones en régimen general [80]",
+          "casilla": "80",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 25,
+          "pos": 98,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Operaciones en régimen especial del criterio de caja conforme art. 75 LIVA [81]",
+          "casilla": "81",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 26,
+          "pos": 115,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Entregas intracomunitarias de bienes y servicios [93]",
+          "casilla": "93",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 27,
+          "pos": 132,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Exportaciones y otras operaciones exentas con derecho a deducción [94]",
+          "casilla": "94",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 28,
+          "pos": 149,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Operaciones exentas sin derecho a deducción [83]",
+          "casilla": "83",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 29,
+          "pos": 166,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Operaciones no sujetas por reglas de localización (excepto las incluidas en la casilla 126) [84]",
+          "casilla": "84",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 30,
+          "pos": 183,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones sujetas con inversión del sujeto pasivo [125]",
+          "casilla": "125",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 31,
+          "pos": 200,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones no sujetas por reglas de localización acogidas a los regímenes especiales de ventanilla única [126]",
+          "casilla": "126",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 32,
+          "pos": 217,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - OSS. Operaciones sujetas y acogidas a los regímenes especiales de ventanilla única [127]",
+          "casilla": "127",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 33,
+          "pos": 234,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones intragrupo valoradas conforme a lo dispuesto en los arts. 78 y 79 LIVA [128]",
+          "casilla": "128",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 34,
+          "pos": 251,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Operaciones en régimen simplificado [86]",
+          "casilla": "86",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 35,
+          "pos": 268,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Operaciones en régimen especial de la agricultura, ganadería y pesca [95]",
+          "casilla": "95",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 36,
+          "pos": 285,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Operaciones realizadas por sujetos pasivos acogidos al régimen especial del recargo de equivalencia [96]",
+          "casilla": "96",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 37,
+          "pos": 302,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Operaciones en Régimen especial de bienes usados, objetos de arte, antigüedades y objetos de colección [97]",
+          "casilla": "97",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 38,
+          "pos": 319,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Operaciones en régimen especial de Agencias de Viajes [98]",
+          "casilla": "98",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 39,
+          "pos": 336,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Entregas de bienes inmuebles, operaciones financieras y relativas al oro de inversión no habituales [79]",
+          "casilla": "79",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 40,
+          "pos": 353,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Entregas de bienes de inversión [99]",
+          "casilla": "99",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 41,
+          "pos": 370,
+          "lon": 17,
+          "tipo": "N",
+          "descripcion": "Exclusivamente a cumplimentar en el último periodo por sujetos pasivos exonerados de la Declaración-resumen anual del IVA - Operaciones realizadas en el ejercicio - Total volumen de operaciones ([80]+[81]+[93]+[94]+[83]+[84]+[125]+[126]+[127]+[128]+[86]+[95]+[96]+[97]+[98]-[79]-[99]) [88]",
+          "casilla": "88",
+          "constante": null,
+          "validacion": "15 enteros y 2 decimales"
+        },
+        {
+          "n": 42,
+          "pos": 387,
+          "lon": 600,
+          "tipo": "An",
+          "descripcion": "Reservado para la AEAT",
+          "casilla": null,
+          "constante": null,
+          "validacion": null
+        },
+        {
+          "n": 43,
+          "pos": 987,
+          "lon": 12,
+          "tipo": "An",
+          "descripcion": "Indicador de fin de registro",
+          "casilla": null,
+          "constante": "</T30304000>",
+          "validacion": "Obligatorio Constante \"</T30304000>\""
+        }
+      ],
+      "total": 998
     },
     "DP303DID": {
       "campos": [

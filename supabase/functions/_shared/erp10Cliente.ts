@@ -694,8 +694,12 @@ export class ClienteErp10 {
     let r = await this.get<Paginada<Record<string, unknown>> | Record<string, unknown>[]>(ruta)
     for (let k = 1; r.status !== 200 && r.status >= 400 && k < 3; k++) { await espera(1500 * k); r = await this.get(ruta) }
     if (r.status !== 200) throw new ErrorErp10(`ERP10 contesta ${r.status} al leer los bienes de inversión: ${motivoDe(r.json, r.txt)}`, r.status)
-    const filas = Array.isArray(r.json) ? r.json : r.json?.Datos
-    return Array.isArray(filas) ? filas : []
+    // Una forma rara o una lista a medias no es «no tiene bienes»: se daría de alta otra vez lo que ya está.
+    const j = r.json as { Datos?: unknown; ResultadosTotales?: unknown } | null
+    const filas = Array.isArray(r.json) ? r.json : j?.Datos
+    if (!Array.isArray(filas)) throw new ErrorErp10('ERP10 no ha dado la lista de bienes de inversión en la forma esperada: no se manda nada', r.status)
+    if (Number(j?.ResultadosTotales ?? 0) > filas.length) throw new ErrorErp10('ERP10 solo ha dado una parte de los bienes de inversión: no se manda nada', r.status)
+    return filas as Record<string, unknown>[]
   }
   /** API3 · Da de alta un bien de inversión (Inmovilizado). El Codigo lo pone quien llama; ERP10 no deja borrarlo por la API. */
   async altaInmovilizadoEstimacion(cuerpo: Record<string, unknown>): Promise<{ status: number; json: unknown }> {

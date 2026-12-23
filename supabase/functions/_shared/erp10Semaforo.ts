@@ -16,7 +16,11 @@ export const SITUACIONES: readonly ClaveSituacion[] = [
   'ue_compras', 'ue_ventas', 'bienes_usados', 'agricola', 'venta_distancia', 'alquiler_cobra',
 ]
 
-export type Evidencia = { n: number; por_ejercicio: Record<string, number>; detalle: string }
+export type Evidencia = {
+  n: number; por_ejercicio: Record<string, number>; detalle: string
+  /** CAJ1 · Criterio de caja: solo en recibidas. No está acogido él, sino un proveedor suyo. */
+  solo_proveedor?: boolean
+}
 export type ActividadLeida = { codigo: string; epigrafe: string }
 export type EvidenciasDeUnaEmpresa = {
   tipoContabilidad: number | null
@@ -95,7 +99,13 @@ export function evidenciasDeUnaEmpresa(o: {
     poner('recargo', d.n + a, d.por, frase({ ...d.partes, ...(a ? { 'actividades con recargo': a } : {}) }))
   }
   // Criterio de caja: cualquier documento.
-  { const d = contar(todos, { 'documentos con criterio de caja': (f) => distinto0(f.CriterioCaja) }); poner('caja', d.n, d.por, frase(d.partes)) }
+  {
+    const d = contar(todos, { 'documentos con criterio de caja': (f) => distinto0(f.CriterioCaja) }); poner('caja', d.n, d.por, frase(d.partes))
+    // CAJ1 · Solo recibidas: el autónomo no está acogido, lo está un proveedor suyo (se deduce al pagarle), y eso Sumied lo hace.
+    if (ev.caja && ev.caja.n === o.recibidas.filter((f) => distinto0(f.CriterioCaja)).length) {
+      ev.caja = { ...ev.caja, solo_proveedor: true, detalle: `${ev.caja.n} ${ev.caja.n === 1 ? 'recibida' : 'recibidas'} de un proveedor en criterio de caja` }
+    }
+  }
   // Prorrata: recibidas y otros gastos.
   { const d = contar(gastos, { 'gastos con prorrata': (f) => distinto0(f.ProrrataIva) }); poner('prorrata', d.n, d.por, frase(d.partes)) }
   // Trabajadores: la lista del despacho dice laboral, o gastos de sueldos (4) o indemnizaciones (5). El 8 (RETA del titular) no cuenta.
@@ -147,7 +157,7 @@ export function evidenciasDeUnaEmpresa(o: {
   // Lo que ya dice el perfil fiscal de Sumied (solo los true): suma una prueba a la situación.
   const sumar = (k: ClaveSituacion, texto: string) => {
     const e = ev[k]
-    ev[k] = e ? { ...e, n: e.n + 1, detalle: e.detalle ? `${e.detalle} · ${texto}` : texto } : { n: 1, por_ejercicio: {}, detalle: texto }
+    ev[k] = e ? { n: e.n + 1, por_ejercicio: e.por_ejercicio, detalle: e.detalle ? `${e.detalle} · ${texto}` : texto } : { n: 1, por_ejercicio: {}, detalle: texto }
   }
   if (o.perfilSumied?.vat_cash_basis === true) sumar('caja', 'Sumied: la empresa está en criterio de caja')
   if (o.perfilSumied?.vat_surcharge === true) sumar('recargo', 'Sumied: la empresa tiene recargo de equivalencia')

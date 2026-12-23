@@ -1,11 +1,10 @@
-# QBO · Las 394 emitidas que no cuadraban con ERP10 (22/12). Rama claude/project-thread-i2azfe. Se ensaya y se aplica desde main, antes de fusionar.
+# QBO · Las 7 facturas que solo estaban en la facturación de Cegid, y el PDF que falta se hace solo (22/12). Rama claude/project-thread-i2azfe.
+# Se ensaya y se aplica desde main, antes de fusionar. (La 0900 y la 0910 de esta rama ya están aplicadas: #1558.)
 #
-#   0900  CAMBIA, con su respaldo, la lectura del lado de Sumied del cuadre de cada noche: cuenta las facturas que solo llevan suplidos y no
-#         tapa el NIF que ERP10 da vacío. Solo lee.
-#   0910  DATOS de QBO: 386 asientos traídos de ERP10 al libro de emitidas (382) y con su factura (386); 7 números; el cliente de la
-#         2026/1/2729; y la cadena de huellas vuelta a encadenar. AUTORIZO con su nombre. Para si algo no está como se midió el 22/12.
-#         El libro de los trimestres ya presentados sube 5.386,74 € de cuota, que ERP10 ya liquidó: solo se aplica con el sí de Julio.
-# En ERP10 no se toca nada. Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
-cuenta: scripts/conta/produccion/cuentas/qbo-emitidas-i2azfe.sql
-supabase/migrations/20261223T0900_i2azfe_cn5a_solo_suplidos.sql
-supabase/migrations/20261223T0910_i2azfe_emitidas_fuera_del_libro.sql
+#   1230  DATOS de QBO: 7 facturas de noviembre y diciembre con su número de Cegid, su asiento y su libro (+301,20 € de IVA del 4T, sin
+#         presentar), y sus 6 cobros, que ya existían, enlazados. Para si algo no está como se midió. No envía nada a nadie. AUTORIZO con su nombre.
+#   1240  Dos funciones que solo llama el servidor y su cron: hacen el PDF de la factura emitida que se quedó sin él, para que salga a ERP10.
+# Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta (se niega si alguna ya salió a ERP10).
+cuenta: scripts/conta/produccion/cuentas/qbo-siete-de-cegid-i2azfe.sql
+supabase/migrations/20261223T1230_i2azfe_siete_de_cegid.sql
+supabase/migrations/20261223T1240_i2azfe_pdf_que_falta.sql

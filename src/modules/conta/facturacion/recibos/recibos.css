@@ -318,3 +318,8 @@
 /* SEL3 · lo que sale hoy */
 .marcas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
 .marcas b { margin-right: 4px; }
+.e9 .semaforo{margin:4px 0 2px;display:flex;flex-direction:column;gap:4px;font-weight:400}
+.e9 .semaforo .hara li{font-size:12px}
+.e9 .semaforo .hara li[data-ok="false"] svg{color:var(--rojo, #b91c1c)}
+.e9 .semaforo input{flex:1;min-width:0;border:1px solid var(--borde, #d4d4d8);border-radius:6px;padding:3px 7px;font:inherit;background:transparent;color:inherit}
+.e9 .apag .sinrec{color:var(--rojo, #b91c1c)}

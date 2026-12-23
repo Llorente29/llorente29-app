@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1582-1",
+  "pr": 1582,
+  "fecha": "2026-12-22T22:55:30Z",
+  "producto": "sumied",
+  "apartado": "Compras",
+  "frase": "al revisar una compra, si ya hay en el libro de Cegid un asiento con el mismo total y fecha parecida, avisa «Ya está en Cegid» antes de validar.",
+  "ruta": null
+ }
+]

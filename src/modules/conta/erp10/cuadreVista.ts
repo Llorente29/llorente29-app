@@ -91,9 +91,10 @@ export const GRAVEDAD: Record<number, { titulo: string; apoyo: string }> = {
 const CAMPOS: Record<string, string> = {
   solo_sumied: 'Está en Sumied y no en ERP10', solo_erp10: 'Está en ERP10 y no en Sumied', sin_numero: 'Sin número de ERP10',
   sin_clave_erp10: 'Sin clave de ERP10', base_total: 'Base total', cuota_total: 'Cuota total', tipo_factura: 'Tipo de factura', clave340: 'Clave 340',
-  recargo_eq: 'Marca de recargo de equivalencia', prorrata: 'Marca de prorrata del I.V.A.', gasto: 'Lo que va al gasto',
+  recargo_eq: 'Marca de recargo de equivalencia', prorrata: 'Marca de prorrata del I.V.A.', criterio_caja: 'Marca de criterio de caja', gasto: 'Lo que va al gasto',
   fecha: 'Fecha', nif: 'NIF', factura: 'N.º de factura', grupo: 'Grupo', grupos: 'Grupos', suplido: 'Suplido', importe_grupos: 'Importe de los grupos',
   sin_asiento: 'Emitida sin su asiento validado en el libro', distinta: 'No coincide', sin_libro: 'Su asiento está en Sumied, pero no está en el libro de emitidas', sin_saber: 'En ERP10, sin saber si es emitida o recibida',
+  solo_cegid: 'Está en la facturación de Cegid, y ni en ERP10 ni en Sumied', salto: 'Falta ese número: no está ni en Sumied ni en ERP10',
   'retencion.base': 'Retención: base', 'retencion.cuota': 'Retención: cuota', 'retencion.pct': 'Retención: %',
 }
 export function nombreDeCampo(c: string, libro?: string): string {
@@ -157,6 +158,8 @@ export function dondeSeCorrige(d: Pick<DiferenciaVista, 'campo' | 'origen' | 'fa
   if (d.campo === 'solo_sumied' && d.factura) return 'En «Salida a ERP10»: mandarla, o meterla a mano en ERP10'
   if (d.campo === 'solo_erp10' && d.factura) return 'En «Traer lo nuevo de ERP10»'
   if (d.campo === 'sin_libro') return `En Sumied: ponerla en el libro de ${d.libro === 'recibida' ? 'recibidas' : 'emitidas'}`
+  if (d.campo === 'solo_cegid') return 'En ERP10: pasarla de la facturación a la contabilidad'
+  if (d.campo === 'salto') return 'Buscar qué pasó con ese número'
   if (d.campo === 'sin_asiento') return d.libro === 'cobro' ? 'En Sumied: hacer su asiento' : 'En Sumied: validar su asiento'
   return d.origen === 'erp10' ? 'En ERP10' : d.origen === 'sumied' ? 'En Sumied' : 'según el caso'
 }

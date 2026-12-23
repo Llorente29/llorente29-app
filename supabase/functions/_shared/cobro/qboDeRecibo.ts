@@ -37,7 +37,9 @@ export function datosQboDeRecibo(d: DatosFacturaSumied, emisor: DatosFacturaQbo[
     frasePeriodo: d.cuota?.frases ?? null,
     cliente: { nombre: d.cliente.nombre, nif: d.cliente.nif || null, direccion: d.cliente.direccion ? d.cliente.direccion.split(' · ').filter(Boolean) : [], codigo: d.cliente.codigo },
     filas,
-    pago: { forma: 'Domiciliación bancaria SEPA', detalle: d.pago.cuenta ? d.pago.cuenta.replace(/^Cuenta /, 'IBAN ') : null },
+    // TE3e · Pagada por enlace: la forma es la del pago («Tarjeta», «Bizum»), sin cuenta.
+    pago: d.pago.forma !== 'Domiciliación SEPA' ? { forma: d.pago.forma, detalle: 'Enlace de pago' }
+      : { forma: 'Domiciliación bancaria SEPA', detalle: d.pago.cuenta ? d.pago.cuenta.replace(/^Cuenta /, 'IBAN ') : null },
     porTipo: d.porTipo, baseCent: d.baseCent, ivaCent: d.ivaCent, retencion: d.retencion, suplidos: [], totalCent: d.totalCent,
     pagado: d.pagadaEl ? { fecha: d.pagadaEl.slice(0, 10), cent: d.totalCent } : null,
     pie: { registro: null, datos: null },

@@ -1,0 +1,9 @@
+# TRE1 · «Traer de ERP10» no une facturas distintas: mira la fecha, y la que ya es de otra clave de ERP10 no vale.
+# Rama claude/project-thread-3r3336. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1300  CAMBIA en caliente (cabecera «-- cambia:», con su prueba y su respaldo) conta_estimacion_traer_erp10, misma firma. Sin tablas ni
+#         filas. Nada en el camino del pedido.
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-3r3336.sql
+supabase/migrations/20261223T1300_3r3336_tre1_traer_no_une_distintas.sql

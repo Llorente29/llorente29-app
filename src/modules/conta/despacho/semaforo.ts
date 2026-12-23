@@ -42,6 +42,7 @@ export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: 
   // REQ1 (19/12) el 303, REQ2 (21/12) el 390 y facturar con recargo, y REQ3 (21/12) las COMPRAS de un minorista en recargo (lo que
   // tienen los autónomos de ERP10 con recargo: la marca de la recibida no se deduce en el 303, y el 130 cuenta lo que ERP10 lleva al gasto).
   recargo: { soporte: 'hecho', cubre: null },
+  // CAJ1 (22/12): las facturas de un PROVEEDOR acogido sí (evidencia «solo_proveedor», abajo); el autónomo acogido, no: no lo usa nadie.
   caja: { soporte: 'no', cubre: 'Criterio de caja (fase C)' },
   prorrata: { soporte: 'hecho', cubre: null },   // PRO1: general o especial en el 303 y el 390, con su regularización en el 4T
   trabajadores: { soporte: 'hecho', cubre: null },   // TRA1a/b: personal, ficha por trabajador, 111 y 190
@@ -49,14 +50,18 @@ export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: 
   alquiler_paga: { soporte: 'hecho', cubre: null },   // RET2a/b: 115 desde los libros
   profesionales_paga: { soporte: 'hecho', cubre: null },   // RET2a/b: 111 desde los libros y 190
   ue_compras: { soporte: 'hecho', cubre: null },   // 349a2: el 349 con su fichero y «Ya lo presenté fuera»
-  ue_ventas: { soporte: 'hecho', cubre: null },   // UEV1: 303 a la [59] como ERP10; UEV2: 349 con clave E/S por la actividad
+  ue_ventas: { soporte: 'plan', cubre: 'el dato de Julio: en qué casilla del 303 pone ERP10 estas ventas' },   // UEV1+UEV2 hechos; en rojo (y fuera del alta en bloque) hasta confirmar la [59] con ERP10
   bienes_usados: { soporte: 'no', cubre: 'Bienes usados (fase C)' },
   agricola: { soporte: 'no', cubre: null },
   venta_distancia: { soporte: 'no', cubre: null },
   alquiler_cobra: { soporte: 'no', cubre: null },
 }
 
-export type Evidencia = { n: number; por_ejercicio?: Record<string, number>; detalle?: string }
+export type Evidencia = {
+  n: number; por_ejercicio?: Record<string, number>; detalle?: string
+  /** CAJ1 · Criterio de caja: solo en recibidas. No está acogido él, sino un proveedor suyo. */
+  solo_proveedor?: boolean
+}
 export type Lectura = {
   ejercicios?: number[]
   evidencias?: Partial<Record<SituacionMarcable, Evidencia>>
@@ -116,6 +121,10 @@ export function estadoDeSituacion(
   const ev = a.lectura?.evidencias?.[clave]
   const hayPrueba = !!ev && ev.n > 0
   const prueba = hayPrueba ? (ev!.detalle?.trim() || `${ev!.n} documento${ev!.n === 1 ? '' : 's'}`) : null
+  // CAJ1 · Solo recibe facturas de un proveedor en criterio de caja: Sumied lo hace (salvo que una persona diga que él también lo está).
+  if (clave === 'caja' && hayPrueba && ev!.solo_proveedor === true && marca?.valor !== 'si') {
+    return { ...base, color: 'verde', texto: 'Solo un proveedor suyo · Sumied lo hace', prueba }
+  }
   // 2 · Hay prueba de que lo usa, o una persona marcó «sí».
   if (hayPrueba || marca?.valor === 'si') {
     const u = textoUsa(clave)

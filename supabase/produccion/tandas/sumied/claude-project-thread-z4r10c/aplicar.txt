@@ -1,0 +1,10 @@
+# QBO · Las 91 compras de 2025 y 2026 que no estaban como en ERP10 (22/12). Rama claude/project-thread-z4r10c. Se ensaya y se aplica desde main,
+# antes de fusionar. (La 1000 y la 1130 de esta rama ya están aplicadas y en main.)
+#
+#   1240  DATOS de QBO: 91 asientos traídos de ERP10 con su factura (71 enlazadas, 4 pasadas a su asiento, 5 nuevas, 11 ya la tenían); 79 al
+#         libro de recibidas; y la cadena de huellas vuelta a encadenar. AUTORIZO con su nombre. Para si algo no está como se midió el 22/12.
+#         El libro de los trimestres ya presentados sube 3.697,36 € de IVA a deducir, que ERP10 ya dedujo: Julio dijo sí el 22/12 («Sí, 2025 y
+#         2026»).
+# En ERP10 no se toca nada. Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/qbo-recibidas-z4r10c.sql
+supabase/migrations/20261223T1240_z4r10c_recibidas_fuera_del_libro.sql

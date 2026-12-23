@@ -41,13 +41,13 @@ export const modalidadPorDefecto = (tramo: number | undefined): Modalidad | '' =
 
 /** La frase exacta que se confirma y que queda guardada con el OK (la misma que enseña la ventana). */
 export const fraseDeConfirmacion = (n: number): string =>
-  `Se darán de alta ${n} autónomo${n === 1 ? '' : 's'} en prueba, empezando esta noche (00:00–02:45; los que no quepan siguen las noches siguientes): entran con sus facturas, otros gastos/ingresos, bienes y PDF, y no sale nada a ERP10. ` +
+  `Se darán de alta ${n} autónomo${n === 1 ? '' : 's'} en prueba, empezando enseguida (de 07:30 a 02:45; los que no quepan siguen los días siguientes): entran con sus facturas, otros gastos/ingresos, bienes y PDF, y no sale nada a ERP10. ` +
   'A las 03:00 se cuadran; los que cuadren al céntimo se quedan en prueba hasta que un administrador pulse «Pasar a salida real» (la salida a ERP10 no se enciende sola). Se para solo si más de 3 (o más del 10 %) fallan por lo mismo.'
 
 export const textoDelBoton = (n: number): string => `Dar de alta ${n === 1 ? 'el' : 'los'} ${n} que ${n === 1 ? 'puede' : 'pueden'} pasar`
 
 export const NOMBRE_ESTADO_LOTE: Record<EstadoLote, string> = {
-  esperando: 'Esperando a esta noche', en_marcha: 'En marcha', frenado: 'Parado', acabado: 'Acabado', anulado: 'Anulado',
+  esperando: 'Esperando para empezar', en_marcha: 'En marcha', frenado: 'Parado', acabado: 'Acabado', anulado: 'Anulado',
 }
 export const NOMBRE_ESTADO_ITEM: Record<EstadoItem, string> = {
   pendiente: 'Esperando su turno', en_curso: 'Dándose de alta', en_prueba: 'En prueba', en_salida: 'En salida a ERP10', saltado: 'Saltado', fallo: 'Falló', anulado: 'Anulado',

@@ -5,7 +5,7 @@
 // PDF) se simulan por la red con datos inventados en memoria: nada se escribe en staging ni se da de alta a nadie (T11). Recorrido:
 //   1. Con tres autónomos en verde, el botón dice «…los 3 que pueden pasar». La confirmación lista código, nombre, tramo y modalidad
 //      (simplificada por defecto; en «Más de 300.000 €» hay que elegirla) y la frase exacta.
-//   2. «Sí, dar de alta esta noche» manda el lote con la frase y responde con contenido (regla 8): «Lote preparado: 3 autónomos…».
+//   2. «Sí, dar de alta ya» manda el lote con la frase y responde con contenido (regla 8): «Lote preparado: 3 autónomos…».
 //   3. El panel enseña el lote (parado) con su causa en palabras, los ítems con paso, documentos, PDF «n de m» y cuadre.
 //   4. «Seguir» y «Pasar a salida real» responden con contenido.
 // Captura en el artefacto del run (docs/conta/capturas/alt7d, sin commitear).
@@ -99,13 +99,13 @@ test('ALT7d · desde el semáforo: confirmar el lote, ver el panel, seguir y pas
   await expect(dialogo).toBeVisible()
   await expect(dialogo.getByLabel('Modalidad de 9001')).toHaveValue('simplificada')
   await expect(dialogo.getByLabel('Modalidad de 9003')).toHaveValue('')
-  await expect(dialogo.getByRole('button', { name: 'Sí, dar de alta esta noche' })).toBeDisabled()
-  await expect(dialogo.getByTestId('alta-frase')).toContainText('Se darán de alta 3 autónomos en prueba, empezando esta noche (00:00–02:45; los que no quepan siguen las noches siguientes)')
+  await expect(dialogo.getByRole('button', { name: 'Sí, dar de alta ya' })).toBeDisabled()
+  await expect(dialogo.getByTestId('alta-frase')).toContainText('Se darán de alta 3 autónomos en prueba, empezando enseguida (de 07:30 a 02:45; los que no quepan siguen los días siguientes)')
   await expect(dialogo.getByTestId('alta-frase')).toContainText('no sale nada a ERP10')
   await dialogo.getByLabel('Modalidad de 9003').selectOption('normal')
   await page.mouse.move(0, 0)
   await page.screenshot({ path: `${DIR}/1_confirmacion_${info.project.name}.png` })
-  await dialogo.getByRole('button', { name: 'Sí, dar de alta esta noche' }).click()
+  await dialogo.getByRole('button', { name: 'Sí, dar de alta ya' }).click()
 
   // 2 · Responde con contenido y manda el lote con la frase.
   await expect(page.getByRole('status').filter({ hasText: 'Lote preparado: 3 autónomos' })).toBeVisible()

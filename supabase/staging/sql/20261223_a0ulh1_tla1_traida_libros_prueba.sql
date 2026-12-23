@@ -181,12 +181,12 @@ begin
         perform public.conta_erp10_traida_libros_meter(emp, format('recibida|%s|1|956', an), pg_temp.doc('recibida', 957, 'S-957'), act, '{}'); raise exception 'PRUEBA TLA1 · 5h: mete otro documento.';
   exception when invalid_parameter_value then null; end;
 
-  -- i) El botón la casaría con la de otro año, o de un trimestre cerrado: no se toca, y se aparta. (El proveedor que numera desde 1 cada año.)
+  -- i) El proveedor que numera desde 1 cada año: la del año pasado no se toca y la de este entra aparte (TRE1, 20261223T1300; antes el botón las unía y se apartaba).
   insert into public.supplier_invoice (account_id, company_id, invoice_number, invoice_date, issuer_tax_id, tax_base_total, tax_total, grand_total, status, doc_kind)
-  values (a, emp, 'T7', make_date(an - 1, 12, 1), 'B00000000', 200, 42, 242, 'aprobada', 'invoice') returning id into v_inv;
+  values (a, emp, 'T7', h - 400, 'B00000000', 200, 42, 242, 'aprobada', 'invoice') returning id into v_inv;
   n := pg_temp.libros();
   g := pg_temp.pasa('recibida', pg_temp.doc('recibida', 700, 'T7', 200));
-  if g->>'estado' <> 'retenido' or g->>'motivo' not like '%mismo total, pero del 01/12/%' or pg_temp.libros() <> n or exists (select 1 from public.conta_estimacion_grupo where documento_id = v_inv) then raise exception 'PRUEBA TLA1 · 5i: %', g; end if;
+  if g->>'estado' <> 'entrado' or pg_temp.libros() <> n + 2 or exists (select 1 from public.conta_estimacion_grupo where documento_id = v_inv) then raise exception 'PRUEBA TLA1 · 5i: %', g; end if;
   -- j) Un gasto que Sumied mandó a ERP10 (n.º 10, vivo) y otro igual allí (n.º 11): no se casan en uno.
   insert into public.conta_otro_movimiento (account_id, company_id, tipo, ejercicio, numero, fecha) values (a, emp, 'gasto', an, 7002, h) returning id into v_inv;
   insert into public.conta_otro_movimiento_linea (movimiento_id, account_id, posicion, grupo, concepto, importe) values (v_inv, a, 1, '14', 'TAXI', 20);
@@ -234,9 +234,9 @@ begin
     raise exception 'PRUEBA TLA1 · 5o: lo descartado vuelve.'; end if;
   -- p) Los mismos casos en «mirar»: se dicen igual, y no se escribe.
   update public.conta_erp10_traida_libros_cuenta set modo = 'mirar' where account_id = a;
-  update public.conta_erp10_traida_libros_doc set mirado_en = null where company_id = emp and clave in (format('recibida|%s|1|700', an), format('otro_gasto|%s|1|11', an));
+  update public.conta_erp10_traida_libros_doc set mirado_en = null where company_id = emp and clave in (format('recibida|%s|1|82', an), format('otro_gasto|%s|1|11', an));
   n := pg_temp.libros();
-  if public.conta_erp10_traida_libros_meter(emp, format('recibida|%s|1|700', an), pg_temp.doc('recibida', 700, 'T7', 200), act, '{}')->>'estado' <> 'retenido'
+  if public.conta_erp10_traida_libros_meter(emp, format('recibida|%s|1|82', an), pg_temp.doc('recibida', 82, 'L-2', -82), act, '{}')->>'estado' <> 'retenido'
      or public.conta_erp10_traida_libros_meter(emp, format('otro_gasto|%s|1|11', an), pg_temp.doc('otro_gasto', 11, 'TAXI', 20), act, '{}')->>'estado' <> 'retenido' or pg_temp.libros() <> n then raise exception 'PRUEBA TLA1 · 5p: «mirar» no los ve.'; end if;
   update public.conta_erp10_traida_libros_cuenta set modo = 'encendido' where account_id = a;
 

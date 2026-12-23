@@ -1,4 +1,4 @@
-# QBO · la vuelta atrás de las 394 emitidas: primero los datos (0910) y después la función (0900).
-cuenta: scripts/conta/produccion/cuentas/qbo-emitidas-i2azfe.sql
-supabase/vuelta-atras/20261223T0910_i2azfe_emitidas_fuera_del_libro.down.sql
-supabase/vuelta-atras/20261223T0900_i2azfe_cn5a_solo_suplidos.down.sql
+# QBO · la vuelta atrás: primero el PDF que falta (1240) y después las 7 facturas (1230).
+cuenta: scripts/conta/produccion/cuentas/qbo-siete-de-cegid-i2azfe.sql
+supabase/vuelta-atras/20261223T1240_i2azfe_pdf_que_falta.down.sql
+supabase/vuelta-atras/20261223T1230_i2azfe_siete_de_cegid.down.sql

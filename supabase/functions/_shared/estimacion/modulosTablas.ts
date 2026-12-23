@@ -8,8 +8,7 @@
 //   · Anexo II, «Transporte de mercancías por carretera», epígrafe IAE 722 (IRPF): personal asalariado 2.728,59 €/persona,
 //     personal no asalariado 10.090,99 €/persona, carga de vehículos 126,21 €/tonelada.
 //   · Anexo II, instrucción 2.3 b.3) índice de exceso: «Transporte de mercancías por carretera» 33.640,86 €.
-//   · Anexo II, IVA, «Transporte de mercancías por carretera, excepto residuos», 722: personal empleado 4.149,99 €, carga
-//     388,55 €/t; cuota mínima 10 %; ingreso a cuenta de los tres primeros trimestres (instrucción 3 del IVA): 5 %.
+//   · Las del I.V.A. simplificado van aparte, en modulosIva.ts (M303S).
 //   · Disposición adicional primera: reducción del rendimiento neto de módulos de 2026 del 5 %, también en los pagos fraccionados.
 // Importes en céntimos.
 
@@ -26,8 +25,6 @@ export interface TablaEpigrafe {
   /** IRPF: cuantía del índice corrector de exceso (instrucción 2.3 b.3), o null si el epígrafe no lo tiene. */
   exceso: number | null
   indicesEspeciales: FamiliaIndices
-  /** IVA simplificado: cuota devengada anual por unidad (M303S); 'empleado' = asalariados + no asalariados. */
-  iva: { modulos: readonly { clave: 'empleado' | 'carga'; importe: number }[]; cuotaMinimaPct: number; ingresoCuentaPct: number } | null
   fuente: string
 }
 
@@ -45,7 +42,6 @@ export const TABLAS_MODULOS: Readonly<Record<number, Readonly<Record<string, Tab
       ],
       exceso: 3364086,
       indicesEspeciales: 'transporte_mercancias',
-      iva: { modulos: [{ clave: 'empleado', importe: 414999 }, { clave: 'carga', importe: 38855 }], cuotaMinimaPct: 10, ingresoCuentaPct: 5 },
       fuente: `${ORDEN_2026}, epígrafe 722`,
     },
   },
@@ -61,8 +57,9 @@ export const TRAMOS_EMPLEO: readonly { hasta: number; coef: number }[] = [
 /** Coeficiente por incremento de personas asalariadas frente al año anterior (instrucción 2.2 a 1.º), en centésimas. */
 export const COEF_INCREMENTO_EMPLEO = 40
 
+/** M303S · Sin la letra de ERP10 («722A» es el 722 de la Orden): con ella, el 131 decía «falta la tabla». */
 export function tablaDe(ejercicio: number, epigrafe: string): TablaEpigrafe | null {
-  return TABLAS_MODULOS[ejercicio]?.[epigrafe.trim()] ?? null
+  return TABLAS_MODULOS[ejercicio]?.[epigrafe.trim().replace(/[A-Za-z]$/, '').trim()] ?? null
 }
 
 /**

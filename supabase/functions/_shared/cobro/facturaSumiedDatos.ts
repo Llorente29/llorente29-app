@@ -25,7 +25,7 @@ export interface FacturaParaSumied {
 export interface EntradaSumied {
   factura: FacturaParaSumied
   /** conta_recibo: el mes, sus líneas (factura->lineas) y el día del cobro. */
-  recibo: { mes: string; factura: Fila | null; confirmado_el: string | null; numero?: string | null; /** El día del cargo (conta_recibo.cargo_el). */ cargo_el?: string | null; /** Las líneas de la nota (conta_recibo.lineas): solo ellas dicen si una es anual. */ lineas?: unknown; /** TE3c · el texto del periodo, si no es «Servicios de <mes>» (un trabajo extra). */ periodo?: string | null }
+  recibo: { mes: string; factura: Fila | null; confirmado_el: string | null; numero?: string | null; /** El día del cargo (conta_recibo.cargo_el). */ cargo_el?: string | null; /** Las líneas de la nota (conta_recibo.lineas): solo ellas dicen si una es anual. */ lineas?: unknown; /** TE3c · el texto del periodo, si no es «Servicios de <mes>» (un trabajo extra). */ periodo?: string | null; /** TE3e · «Tarjeta» o «Bizum» si se pagó por enlace; sin él, domiciliación. */ formaPago?: string | null }
   /** company: nombre, NIF, dirección fiscal y contacto. */
   empresa: Fila
   codigoCliente: number | null
@@ -106,7 +106,8 @@ export function montarDatosSumied(e: EntradaSumied): DatosFacturaSumied {
     numero: f.numero ?? '', fecha: f.fecha, pagadaEl: pagada, periodo: s(e.recibo.periodo) ?? `Servicios de ${MESES[Number(m) - 1]} de ${anio}`,
     cliente: { nombre: cli.nombre ?? '', nif: cli.nif ?? '', codigo: e.codigoCliente,
       direccion: [[cli.calle].filter(Boolean).join(''), [cli.cp, cli.ciudad].filter(Boolean).join(' ') + (cli.provincia && cli.provincia !== cli.ciudad ? ` (${cli.provincia})` : '')].filter(Boolean).join(' · ') || null },
-    pago: { forma: 'Domiciliación SEPA', cuenta: cuentaEnmascarada(e.cuenta?.pais ?? null, e.cuenta?.final ?? null), texto: `${pagada ? `Cargada el ${fechaLargaSumied(pagada, false)} · pagada` : 'Pendiente de cargo'}${s(e.recibo.numero) ? ` · nota de cargo ${s(e.recibo.numero)}` : ''}` },
+    pago: e.recibo.formaPago ? { forma: e.recibo.formaPago, cuenta: null, texto: `${pagada ? `Pagada el ${fechaLargaSumied(pagada, false)}` : 'Pagada'} por enlace de pago${s(e.recibo.numero) ? ` · nota de cargo ${s(e.recibo.numero)}` : ''}` }
+      : { forma: 'Domiciliación SEPA', cuenta: cuentaEnmascarada(e.cuenta?.pais ?? null, e.cuenta?.final ?? null), texto: `${pagada ? `Cargada el ${fechaLargaSumied(pagada, false)} · pagada` : 'Pendiente de cargo'}${s(e.recibo.numero) ? ` · nota de cargo ${s(e.recibo.numero)}` : ''}` },
     lineas,
     porTipo: porTipoGuardado(f.lineas),
     baseCent: cent(f.base), ivaCent: cent(f.iva), retencion: f.retencion ? { pct: retPct, cent: cent(f.retencion) } : null, totalCent: cent(f.total),

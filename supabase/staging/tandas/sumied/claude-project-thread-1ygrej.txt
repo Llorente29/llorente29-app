@@ -1,0 +1,3 @@
+# RS3 · Semáforo antes de suspender (la 20261222T1910_rs3_semaforo_suspension, con su prueba).
+supabase/migrations/20261222T1910_rs3_semaforo_suspension.sql
+supabase/staging/sql/20261222_rs3_semaforo_suspension_prueba.sql
