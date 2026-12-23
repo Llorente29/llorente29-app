@@ -1,0 +1,23 @@
+{
+ "_que": "EMB4 · Tarea automática con su lista de puntos · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T14:00Z",
+ "tanda": {
+  "supabase/migrations/20261223T2300_fpf90x_emb4_tarea_con_lista.sql": "179302aef89e3f676b45894ec6c5f559"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_crm_regla_antes()",
+   "public._conta_crm_hacer(public.conta_crm_ejecucion,public.conta_crm_regla,jsonb)",
+   "public.conta_crm_probar_regla(uuid,jsonb)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
