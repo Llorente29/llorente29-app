@@ -7,15 +7,14 @@ import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, X } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
-import { leerDestinoRespuesta } from '@/modules/conta/crm/tareas/api'
 import { urlPago } from '@/modules/conta/crm/suspension/modelo'
 import type { Hacer } from '../PanelEmbudo'
 import type { PasoEmbudo } from '../modelo'
 import * as api from './api'
-import { dejaWhatsApp, eur, leerImporte, type Campo, type TarjetaCliente } from './modelo'
+import { eur, leerImporte, type Campo, type TarjetaCliente } from './modelo'
+import { PorDonde } from './PorDonde'
+import { usePorDonde } from './usePorDonde'
 import { conQue, formaDe, ibanSeparado, mensajeDe, pasoPropuesto, porDonde, propuesta, puedeCobrar, type Forma } from './presupuesto'
-
-type Canal = 'correo' | 'whatsapp'
 
 export default function MandarPresupuesto({ cuenta, t, pasos, campos, conversaciones, hayOtro, ocupado, hacer, cerrar }: {
   cuenta: string; t: TarjetaCliente; pasos: readonly PasoEmbudo[]; campos: readonly Campo[]; conversaciones: api.ConversacionDeFicha[] | undefined
@@ -23,14 +22,12 @@ export default function MandarPresupuesto({ cuenta, t, pasos, campos, conversaci
   hayOtro: boolean; ocupado: boolean; hacer: Hacer; cerrar: () => void
 }) {
   const formasQ = useQuery({ queryKey: ['crm', cuenta, 'presupuesto-formas'], queryFn: () => api.leerFormas(cuenta), staleTime: 60_000 })
-  const destinoQ = useQuery({ queryKey: ['crm', 'ficha', t.id, 'destino-correo'], queryFn: () => leerDestinoRespuesta(t.id) })
   const [inicio] = useState(() => propuesta(t, campos))
   const [concepto, setConcepto] = useState(inicio.concepto)
   const [importe, setImporte] = useState(inicio.importe)
   const [empresaId, setEmpresaId] = useState<string | null>(null)
   const [formaElegida, setForma] = useState<Forma | null>(null)
   const [mensaje, setMensaje] = useState<{ id: string; asunto: string; texto: string; cent: number } | null>(null)
-  const [canales, setCanales] = useState<readonly Canal[] | null>(null)
   const [paso, setPaso] = useState(() => pasoPropuesto(pasos, t.paso))
   const [error, setError] = useState<string | null>(null)
   const [preparando, setPreparando] = useState(false)
@@ -38,14 +35,7 @@ export default function MandarPresupuesto({ cuenta, t, pasos, campos, conversaci
   const empresas = formasQ.data ?? []
   const empresa = empresas.find((e) => e.id === empresaId) ?? empresas.find(puedeCobrar) ?? null
   const forma = empresa ? (formaElegida === 'enlace' && empresa.enlace ? 'enlace' : formaElegida === 'transferencia' && empresa.iban ? 'transferencia' : formaDe(empresa)) : null
-  const destino = destinoQ.data
-  const wa = (conversaciones ?? []).filter((c) => c.canal === 'whatsapp').sort((a, b) => (b.ultima_entrada_at ?? '').localeCompare(a.ultima_entrada_at ?? ''))[0]
-  const porque: Record<Canal, string | null> = {
-    correo: destino?.contacto ? (destino.puedes ? null : 'Esa conversación la lleva otra persona.') : 'Falta su correo en la ficha.',
-    whatsapp: dejaWhatsApp(wa?.ultima_entrada_at, new Date()) ? null : wa?.ultima_entrada_at ? 'Han pasado más de 24 horas desde su último mensaje.' : 'Aún no te ha escrito por WhatsApp.',
-  }
-  const elegidos = (canales ?? (porque.correo ? (porque.whatsapp ? [] : ['whatsapp']) : ['correo'])) as readonly Canal[]
-  const listos = destinoQ.isFetched && conversaciones !== undefined
+  const via = usePorDonde(t.id, conversaciones), { elegidos, listos } = via
 
   const preparar = async () => {
     const n = leerImporte(importe)
@@ -102,11 +92,7 @@ export default function MandarPresupuesto({ cuenta, t, pasos, campos, conversaci
           )}
           {hayOtro && <div className="tar-aviso" data-tono="accion">Ya tiene un presupuesto sin pagar. Al mandar este, el anterior deja de valer.</div>}
         </> : <>
-          <fieldset className="pre-canales"><legend>Por dónde</legend>
-            {(['correo', 'whatsapp'] as const).map((c) => (
-              <label key={c} data-puesto={elegidos.includes(c)} data-apagado={!!porque[c]}><input type="checkbox" checked={elegidos.includes(c)} disabled={!!porque[c]} onChange={(e) => { setCanales(e.target.checked ? [...elegidos, c] : elegidos.filter((x) => x !== c)); setError(null) }} />
-                <span>{c === 'correo' ? 'Correo' : 'WhatsApp'}<small>{listos ? porque[c] ?? (c === 'correo' ? destino!.contacto : wa!.contacto) : 'Un momento…'}</small></span></label>
-            ))}</fieldset>
+          <PorDonde via={via} alCambiar={() => setError(null)} />
           {elegidos.includes('correo') && <label className="tn-campo"><span>Asunto del correo</span><input className="tar-input" maxLength={200} value={mensaje.asunto} onChange={(e) => setMensaje({ ...mensaje, asunto: e.target.value })} /></label>}
           <label className="tn-campo"><span>Mensaje</span><textarea className="tar-input pre-texto" rows={17} maxLength={4000} value={mensaje.texto} onChange={(e) => { setMensaje({ ...mensaje, texto: e.target.value }); setError(null) }} /></label>
           <label className="tn-campo"><span>Después, pasar a</span><select className="tar-select" value={paso} onChange={(e) => setPaso(e.target.value)}>

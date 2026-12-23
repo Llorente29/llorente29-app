@@ -1,7 +1,6 @@
-# EMB6 · El cliente contesta al presupuesto desde su enlace (Julio, 23/12). Rama claude/project-thread-fpf90x.
+# EMB7 · Firmar un documento de la ficha desde un enlace (Julio, 23/12). Rama claude/project-thread-fpf90x.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   0130  AÑADE cuatro columnas a conta_crm_presupuesto y la función con la que contesta el cliente. CAMBIA en caliente tres funciones del
-#         presupuesto y la que lee la página de pago (misma firma, con respaldo). Ninguna fila cambia. Nada en el camino del pedido.
+#   0230  AÑADE la tabla conta_crm_firma y sus seis funciones. No cambia ninguna función ni tabla que ya exista. Ninguna fila cambia.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/migrations/20261224T0130_fpf90x_emb6_respuesta_presupuesto.sql
+supabase/migrations/20261224T0230_fpf90x_emb7_firma_documento.sql

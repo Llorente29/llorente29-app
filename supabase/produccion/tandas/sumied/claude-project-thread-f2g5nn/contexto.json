@@ -1,0 +1,24 @@
+{
+ "_que": "EMC1 · emitidas del despacho a sus clientes. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T18:45Z",
+ "tanda": {
+  "supabase/migrations/20261224T0230_f2g5nn_emitida_a_su_cliente.sql": "dd4fb388cec4b3329063687b44381956"
+ },
+ "contexto": {
+  "tablas": [
+   "public.accounts",
+   "public.company",
+   "public.customer_invoice",
+   "public.supplier_invoice"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -3,13 +3,16 @@
 // EMB2 · Lo que lee y escribe «Clientes nuevos». Todo con el núcleo del CRM que ya está en la base (RLS de quien llama): no
 // hace falta base nueva. El embudo de Sumied es «Ventas», de los prospectos (plantilla «asesoria»); los de Bitrix24, sus
 // prospectos y sus negociaciones copiados, que se leen y no se cambian: la copia volvería a pisarlos.
+import { supabase } from '@/lib/supabase'
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import type { Paso } from '@/modules/conta/crm/modelo'
 import { normalizarCorreo, normalizarTelefono } from '@/modules/conta/crm/modelo'
 import { crearPlantilla } from '@/modules/conta/crm/plantillas/api'
 import { borradorVacio } from '@/modules/conta/crm/plantillas/modelo'
+import { BUCKET } from '@/modules/conta/crm/tareas/api'
 import type { ListaParaTarea } from './listaTarea'
 import type { Campo, Fuente, Prospecto } from './modelo'
+import { llaveDe, type Firma } from './firma'
 import type { EmpresaCobro, Forma, Metodo, Preparado, Presupuesto } from './presupuesto'
 
 export const OBJETO = 'prospecto'
@@ -145,3 +148,18 @@ export const mandarPresupuesto = (id: string, canales: readonly ('correo' | 'wha
   rpc<{ referencia: string; no_pasa: string | null }>('conta_crm_presupuesto_mandar', { p_presupuesto: id, p_canales: [...canales], p_asunto: asunto, p_texto: texto, p_paso: paso })
 export const presupuestoPagado = (id: string, metodo: Metodo) => rpc<void>('conta_crm_presupuesto_pagado', { p_presupuesto: id, p_metodo: metodo })
 export const presupuestoSinEfecto = (id: string) => rpc<void>('conta_crm_presupuesto_sin_efecto', { p_presupuesto: id })
+
+// ── EMB7 · Firmar un documento de la ficha ──
+const DIAS_FIRMA = 60
+export const leerFirmas = (registro: string) => rpc<Firma[]>('conta_crm_firmas', { p_registro: registro })
+/** Lee el PDF tal y como está guardado, saca su huella y deja listo su enlace. No manda nada. */
+export async function prepararFirma(archivo: { id: string; ruta: string }, empresa: string, titulo: string): Promise<{ id: string; token: string; caduca_at: string }> {
+  const almacen = supabase!.storage.from(BUCKET)
+  const [pdf, enlace] = await Promise.all([almacen.download(archivo.ruta), almacen.createSignedUrl(archivo.ruta, DIAS_FIRMA * 86_400)])
+  if (pdf.error || !pdf.data || enlace.error || !enlace.data) throw new Error('No se ha podido leer el documento. Vuelve a intentarlo.')
+  const huella = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await pdf.data.arrayBuffer()))].map((x) => x.toString(16).padStart(2, '0')).join('')
+  return rpc('conta_crm_firma_preparar', { p_archivo: archivo.id, p_empresa: empresa, p_titulo: titulo, p_huella: huella, p_descarga: llaveDe(enlace.data.signedUrl) })
+}
+export const mandarFirma = (id: string, canales: readonly ('correo' | 'whatsapp')[], asunto: string, texto: string, pasoAlFirmar: string | null) =>
+  rpc<{ no_pasa: string | null }>('conta_crm_firma_mandar', { p_firma: id, p_canales: [...canales], p_asunto: asunto, p_texto: texto, p_paso: null, p_paso_al_firmar: pasoAlFirmar })
+export const firmaSinEfecto = (id: string) => rpc<void>('conta_crm_firma_sin_efecto', { p_firma: id })
