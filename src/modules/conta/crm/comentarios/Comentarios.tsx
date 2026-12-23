@@ -16,6 +16,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, CornerUpLeft, Mail, Paperclip, Pencil, Send, SmilePlus, StickyNote, Trash2, X } from 'lucide-react'
 import * as api from '@/modules/conta/crm/tareas/api'
+import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import {
   candidatas, mencionEnCurso, mencionesVigentes, primeroSinLeer, trozosConMenciones, type Comentario, type Objeto,
 } from '@/modules/conta/crm/tareas/modelo'
@@ -218,10 +219,12 @@ export default function Comentarios(props: {
               <div className="cmt-sistema">{c.texto} · {horaLarga(c.creado_at)}</div>
             ) : (
               <article className="cmt-msg" data-mio={c.autor_id === yo}>
+                {c.autor_id && <span className="cmt-cara"><CaraDeUsuario userId={c.autor_id} nombre={c.autor} tam={30} /></span>}
                 <header>
                   <strong>{c.autor}</strong>
                   <time dateTime={c.creado_at}>{horaLarga(c.creado_at)}</time>
                   {typeof c.datos?.punto_id === 'string' && props.numerosDePaso?.[c.datos.punto_id] && <span className="cmt-paso">Paso {props.numerosDePaso[c.datos.punto_id]}</span>}
+                  {!!c.datos?.resultado && <span className="cmt-paso">Resultado</span>}
                   {!!c.datos?.bitrix_id && <span className="cmt-gris">traído de Bitrix24</span>}
                   {c.editado_at && !c.borrado_at && <span className="cmt-gris">(editado)</span>}
                   {!c.borrado_at && (

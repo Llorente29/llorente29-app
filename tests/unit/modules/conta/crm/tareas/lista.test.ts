@@ -5,7 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   agruparPorColumna, columna, COLUMNAS, diaDeColumna, diaMadrid, fechaDeFila, filtrarTareas, gruposDe, hitosDe, NADIE, opcionesDeFecha, opcionesDeRecordatorio, opcionesDeRepetir, pasosNumerados,
-  resumenPlazo, rutaExiste, textoRepetir, venceElDia, VISTAS_LISTA, type FiltroLista, type TareaFila,
+  resumenPlazo, rutaExiste, textoRepetir, venceElDia, VISTAS_LISTA, vistaDeDireccion, type FiltroLista, type TareaFila,
 } from '@/modules/conta/crm/tareas/modelo'
 
 const AHORA = new Date('2026-12-09T09:00:00Z') // miércoles 9/12 10:00 Madrid
@@ -128,7 +128,7 @@ describe('resumenPlazo y vistas', () => {
     expect(resumenPlazo(null, null, AHORA)).toBe('Todo hecho')
   })
   it('las vistas son las cinco de la maqueta, en su orden', () => {
-    expect(VISTAS_LISTA.map((v) => v.clave)).toEqual(['hago', 'encargue', 'observo', 'sin_asignar', 'todas'])
+    expect(VISTAS_LISTA.map((v) => v.clave)).toEqual(['hago', 'encargue', 'ayudo', 'observo', 'sin_asignar', 'todas'])
   })
 })
 
@@ -147,4 +147,9 @@ describe('TAR4 · repetir y recordar', () => {
     // Vence hoy a las 12:00 de Madrid: ni «el día antes» ni «ese día a las 9» ni «una hora antes» valen ya.
     expect(opcionesDeRecordatorio('2026-12-23T11:00:00Z', ahora)).toHaveLength(2)
   })
+})
+
+it('TAR5 · la vista que se escribe en la dirección se vuelve a leer', () => {
+  for (const v of VISTAS_LISTA) expect(vistaDeDireccion(`?vista=${v.clave}`)).toBe(v.clave)
+  expect(vistaDeDireccion('?vista=otra')).toBeNull()
 })

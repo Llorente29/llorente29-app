@@ -3,6 +3,8 @@
 // CRM05 · Las tareas del CRM y los comentarios internos (20261211T2010): los tipos de lo que devuelve la base y las
 // cuentas de la pantalla, sin tocar la base (se prueban en tests/unit/modules/conta/crm/tareas/modelo.test.ts).
 
+import type { Horarios } from '@/modules/conta/crm/equipo/horarios'
+
 export type EstadoTarea = 'pendiente' | 'en_curso' | 'esperando' | 'revision' | 'hecha' | 'cancelada'
 export type Vista = 'hago' | 'ayudo' | 'encargue' | 'observo' | 'sin_asignar' | 'cola_bandeja' | 'todas' | 'ficha' | 'conversacion' | 'subtareas'
 export type Objeto = 'tarea' | 'conversacion' | 'registro' | 'chat' | 'cliente'
@@ -128,7 +130,7 @@ export const VISTAS: { clave: Vista; nombre: string }[] = [
 /** BCH · La vista se puede abrir desde la dirección (?vista=cola_bandeja), p. ej. desde el buscador. */
 export function vistaDeDireccion(busqueda: string): Vista | null {
   const v = new URLSearchParams(busqueda).get('vista')
-  return VISTAS.some((x) => x.clave === v) ? (v as Vista) : null
+  return [...VISTAS, ...VISTAS_LISTA].some((x) => x.clave === v) ? (v as Vista) : null
 }
 
 export const nombreEstado = (e: EstadoTarea): string => ESTADOS.find((x) => x.clave === e)?.nombre ?? e
@@ -329,10 +331,11 @@ export function deCampoFecha(valor: string): string | null {
 
 // ── TAR2 · La lista y la ficha de escritorio ────────────────────────────────────────────────────────────────────────
 
-/** Las vistas de la lista (en la dirección: `?vista=`). `ayudo` y `cola_bandeja` siguen abriéndose por dirección. */
+/** Las vistas de la lista (en la dirección: `?vista=`). `cola_bandeja` sigue abriéndose por dirección. */
 export const VISTAS_LISTA: { clave: Vista; nombre: string }[] = [
   { clave: 'hago', nombre: 'Mías' },
   { clave: 'encargue', nombre: 'Encargué' },
+  { clave: 'ayudo', nombre: 'Ayudo' },
   { clave: 'observo', nombre: 'Sigo' },
   { clave: 'sin_asignar', nombre: 'Sin responsable' },
   { clave: 'todas', nombre: 'Todo el equipo' },
@@ -434,11 +437,11 @@ export function fechaDeFila(vence: string | null, ahora: Date = new Date()): str
   return rel === 'hoy' || rel === 'mañana' || rel === 'ayer' ? rel[0].toUpperCase() + rel.slice(1) : diaCorto(vence)
 }
 
-export interface FiltroLista { texto: string; ficha: string; persona: string; vencidas: boolean; sinLeer: boolean; cerradas: boolean }
+export interface FiltroLista { texto: string; ficha: string; persona: string; vencidas: boolean; sinLeer: boolean; cerradas: boolean; estado?: EstadoTarea | '' }
 /** En `persona`, las que no lleva nadie. */
 export const NADIE = 'nadie'
 
-/** Lo que se ve de lo leído: por texto (título, cliente o etiqueta, sin tildes), cliente, persona, vencidas y sin leer. */
+/** Lo que se ve de lo leído: por texto (título, cliente o etiqueta, sin tildes), cliente, persona, vencidas, sin leer y estado. */
 export function filtrarTareas(tareas: TareaFila[], f: FiltroLista, ahora: Date = new Date()): TareaFila[] {
   const palabras = sinTildes(f.texto).split(/\s+/).filter(Boolean)
   return tareas.filter((t) => {
@@ -447,6 +450,7 @@ export function filtrarTareas(tareas: TareaFila[], f: FiltroLista, ahora: Date =
     if (f.persona && (f.persona === NADIE ? t.responsable_id !== null : t.responsable_id !== f.persona)) return false
     if (f.vencidas && plazo(t, ahora) !== 'vencidas') return false
     if (f.sinLeer && !t.sin_leer) return false
+    if (f.estado && t.estado !== f.estado) return false
     if (!palabras.length) return true
     const donde = sinTildes([t.titulo, t.registro_titulo ?? '', ...t.etiquetas].join(' '))
     return palabras.every((p) => donde.includes(p))
@@ -540,4 +544,104 @@ export function opcionesDeRecordatorio(vence: string | null, ahora: Date = new D
     r.push({ nombre: 'El día antes, a las 9:00', at: instanteMadrid(sumarDias(dia, -1), '09:00') }, { nombre: 'Ese día, a las 9:00', at: instanteMadrid(dia, '09:00') }, { nombre: 'Una hora antes', at: new Date(new Date(vence).getTime() - 3_600_000).toISOString() })
   }
   return r.filter((o, i) => new Date(o.at) > ahora && r.findIndex((x) => x.at === o.at) === i)
+}
+
+// ── TAR5 · Alta rápida y plan del equipo ───────────────────────────────────────────────────────────────────────────
+
+const DIAS_SEMANA = ['domingo', 'lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado']
+
+/**
+ * Lo que se escribe de un tirón: «Llamar a Hacienda mañana @Ana» → título, día y persona. Solo se entiende la fecha si va
+ * al FINAL (antes o después de la persona): «Preparar la reunión del lunes con Ana» se queda como está.
+ */
+export function entenderRapida<P extends { user_id: string; nombre: string }>(texto: string, personas: readonly P[], ahora: Date = new Date()): { titulo: string; dia: string | null; persona: P | null } {
+  let titulo = texto.trim().replace(/\s+/g, ' ')
+  let dia: string | null = null
+  let persona: P | null = null
+  const hoy = diaMadrid(ahora)
+  for (let vuelta = 0; vuelta < 2; vuelta++) {
+    const arroba = / @(\S+)$/.exec(titulo)
+    if (arroba && !persona) {
+      const busca = sinTildes(arroba[1])
+      const suyas = personas.filter((p) => sinTildes(p.nombre).split(' ')[0] === busca)
+      // Con dos personas del mismo nombre no se elige por nadie: se queda escrito.
+      if (suyas.length === 1) { persona = suyas[0]; titulo = titulo.slice(0, arroba.index) }
+    }
+    const fecha = / (?:(pasado mañana|mañana|hoy)|(?:el )?(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo))$/i.exec(titulo)
+    if (fecha && !dia) {
+      if (fecha[1]) dia = sumarDias(hoy, { hoy: 0, mañana: 1, 'pasado mañana': 2 }[fecha[1].toLowerCase()] ?? 0)
+      else {
+        const faltan = (DIAS_SEMANA.indexOf(sinTildes(fecha[2])) - new Date(`${hoy}T12:00:00Z`).getUTCDay() + 7) % 7
+        dia = sumarDias(hoy, faltan || 7)
+      }
+      titulo = titulo.slice(0, fecha.index)
+    }
+  }
+  return { titulo, dia, persona }
+}
+
+/** Los próximos `n` días laborables (de lunes a viernes) desde hoy; si hoy es fin de semana, desde el lunes. */
+export function diasDelPlan(n = 10, ahora: Date = new Date()): string[] {
+  const dias: string[] = []
+  for (let d = diaMadrid(ahora); dias.length < n; d = sumarDias(d, 1)) if (![0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay())) dias.push(d)
+  return dias
+}
+
+export interface BarraPlan { t: TareaFila; desde: number; hasta: number; fila: number; vencida: boolean; sigue: boolean }
+export interface PersonaPlan { userId: string | null; barras: BarraPlan[]; filas: number; fuera: TareaFila[]; sinFecha: TareaFila[]; previstos: number; sinPrever: number }
+
+/**
+ * El plan: por persona, sus tareas abiertas como barras de «empieza» a «vence» sobre los días dados. Sin inicio, la barra
+ * ocupa solo el día en que vence; una vencida, el primero. Lo que cae después de los días (`fuera`) y lo que no tiene
+ * fecha se cuentan aparte, para que nada se esconda (regla 7). `previstos`: los minutos que faltan de lo que se ve.
+ */
+export function planDe(tareas: readonly TareaFila[], dias: readonly string[], ahora: Date = new Date()): PersonaPlan[] {
+  const personas = new Map<string | null, PersonaPlan>()
+  for (const t of tareas) {
+    if (!estaAbierta(t.estado)) continue
+    const p = personas.get(t.responsable_id) ?? { userId: t.responsable_id, barras: [], filas: 0, fuera: [], sinFecha: [], previstos: 0, sinPrever: 0 }
+    personas.set(t.responsable_id, p)
+    if (!t.vence_at) { p.sinFecha.push(t); continue }
+    const vence = diaMadrid(new Date(t.vence_at))
+    const empieza = t.empieza_at ? diaMadrid(new Date(t.empieza_at)) : vence
+    const primero = dias.findIndex((d) => d >= empieza)
+    if (primero < 0) { p.fuera.push(t); continue }
+    let ultimo = dias.length - 1
+    while (ultimo > 0 && dias[ultimo] > vence) ultimo--
+    // Un vencimiento en sábado o domingo se ve el viernes de antes, nunca antes del primer día.
+    const hasta = Math.max(0, ultimo)
+    p.barras.push({ t, desde: Math.min(primero, hasta), hasta, fila: 0, vencida: plazo(t, ahora) === 'vencidas', sigue: vence > dias[dias.length - 1] })
+    if (t.estimado_min) p.previstos += Math.max(0, t.estimado_min - t.minutos)
+    else p.sinPrever++
+  }
+  for (const p of personas.values()) {
+    p.barras.sort((a, b) => a.desde - b.desde || b.hasta - a.hasta || a.t.titulo.localeCompare(b.t.titulo, 'es'))
+    const finales: number[] = []
+    for (const b of p.barras) {
+      let f = finales.findIndex((x) => x < b.desde)
+      if (f < 0) f = finales.length
+      finales[f] = b.hasta
+      b.fila = f
+    }
+    p.filas = finales.length
+  }
+  return [...personas.values()]
+}
+
+/** Soltar una tarea en un día del plan: empieza ahí y dura lo mismo; sin inicio, vence ese día. */
+export function moverEnPlan(t: Pick<TareaFila, 'vence_at' | 'empieza_at'>, dia: string): { vence_at: string; empieza_at?: string } {
+  if (!t.empieza_at || !t.vence_at) return { vence_at: venceElDia(t.vence_at, dia) }
+  const dias = Math.max(0, Math.round((Date.parse(`${diaMadrid(new Date(t.vence_at))}T12:00:00Z`) - Date.parse(`${diaMadrid(new Date(t.empieza_at))}T12:00:00Z`)) / 86_400_000))
+  return { empieza_at: moverAlDia(t.empieza_at, dia), vence_at: moverAlDia(t.vence_at, sumarDias(dia, dias)) }
+}
+
+/** Los minutos que una persona tiene cada uno de esos días: su horario, y cero si está fuera o el despacho cierra. */
+export function capacidadDe(userId: string, dias: readonly string[], h: Pick<Horarios, 'despacho' | 'propios' | 'ausencias'>): number[] {
+  const tramos = h.propios[userId] ?? h.despacho
+  const minutos = (hora: string) => Number(hora.slice(0, 2)) * 60 + Number(hora.slice(3, 5))
+  return dias.map((d) => {
+    if (h.ausencias.some((a) => (a.user_id === null || a.user_id === userId) && a.desde <= d && a.hasta >= d)) return 0
+    const semana = new Date(`${d}T12:00:00Z`).getUTCDay() || 7
+    return tramos.filter((t) => t.dia === semana).reduce((s, t) => s + minutos(t.hasta) - minutos(t.desde), 0)
+  })
 }

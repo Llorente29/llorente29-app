@@ -229,8 +229,9 @@ export const leerPuntos = (tarea: string) =>
   leer<Punto[]>(tabla('conta_crm_tarea_punto').select('id, lista, orden, texto, responsable_id, vence_at, hecho_at, donde_texto, donde_ruta, rojo_si, quien_texto, a_clientes')
     .eq('tarea_id', tarea).order('lista').order('orden').order('creado_at'), 'la lista de verificación')
 
-export async function ponerPunto(cuenta: string, tarea: string, texto: string, orden: number): Promise<void> {
-  const { error } = await tabla('conta_crm_tarea_punto').insert({ account_id: cuenta, tarea_id: tarea, texto, orden })
+/** Sin `lista`, va a la de fábrica («Lista de verificación»). */
+export async function ponerPunto(cuenta: string, tarea: string, texto: string, orden: number, lista?: string): Promise<void> {
+  const { error } = await tabla('conta_crm_tarea_punto').insert({ account_id: cuenta, tarea_id: tarea, texto, orden, ...(lista ? { lista } : {}) })
   if (error) throw new Error(mensaje('No se pudo añadir el punto', error))
 }
 
@@ -294,6 +295,13 @@ export async function miCronometro(yo: string): Promise<{ tarea_id: string; inic
   const filas = await leer<{ tarea_id: string; inicio_at: string }[]>(
     tabla('conta_crm_tarea_tiempo').select('tarea_id, inicio_at').eq('user_id', yo).is('fin_at', null).limit(1), 'el cronómetro')
   return filas[0] ?? null
+}
+
+/** Los minutos ya apuntados en una tarea, de todos, sin contar los cronómetros en marcha. */
+export async function leerMinutos(tarea: string): Promise<number> {
+  const ts = await leer<{ inicio_at: string; fin_at: string | null; minutos: number | null }[]>(
+    tabla('conta_crm_tarea_tiempo').select('inicio_at, fin_at, minutos').eq('tarea_id', tarea), 'el tiempo de la tarea')
+  return ts.reduce((s, x) => s + (x.minutos ?? (x.fin_at ? Math.max(0, Math.round((Date.parse(x.fin_at) - Date.parse(x.inicio_at)) / 60_000)) : 0)), 0)
 }
 
 export const leerPlantillas = (cuenta: string) =>

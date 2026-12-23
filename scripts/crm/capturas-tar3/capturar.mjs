@@ -27,7 +27,7 @@ const abrir = async (ancho, alto, ruta = '/', x = {}) => {
 }
 const foto = async (p, n) => {
   await p.screenshot({ path: path.join(salida, `tar3-${n}.png`) })
-  if (await p.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1)) errores.push(`${n}: desborda`)
+  if (await p.evaluate(() => [document.documentElement, document.querySelector('.crm-principal')].some((e) => e && e.scrollWidth > e.clientWidth + 1))) errores.push(`${n}: desborda`)
 }
 const dice = async (p, texto) => { await p.locator('.tar-tostada').filter({ hasText: texto }).waitFor(); console.log('✓', texto) }
 try {
@@ -43,7 +43,7 @@ try {
   await p.locator('.tl-titulo', { hasText: 'Enviar el borrador' }).click()
   await p.getByText('El inmovilizado ya cuadra').waitFor()
   await p.locator('.tp-paso', { hasText: 'Generar el borrador' }).click()
-  await dice(p, 'Paso 2 hecho. Se avisa a Ana Ejemplo.')
+  await dice(p, /Paso 2 hecho\. Se avisa a .*Ana Ejemplo/)
   // TAR4 · Repetir y recordar, desde el panel.
   await p.getByRole('combobox', { name: 'Se repite' }).selectOption({ label: 'Cada mes' })
   await dice(p, 'Cada mes: al marcarla hecha nace la siguiente.')
@@ -52,7 +52,25 @@ try {
   await p.waitForFunction(() => /09:00/.test(document.querySelector('.tp select[aria-label="Recordármelo"]')?.selectedOptions[0]?.textContent ?? ''))
   await foto(p, 'al-lado-ordenador')
   await p.getByRole('button', { name: 'Abrir entera' }).click()
-  await p.getByRole('region', { name: 'Tarea', exact: true }).waitFor()
+  const entera = p.getByRole('region', { name: 'Tarea', exact: true })
+  await entera.waitFor()
+  // TAR5 · La tarea entera: la conversación, en más de la mitad; las listas, los trozos que se enseñan y el resultado.
+  await p.locator('.tf-chat .cmt-msg').first().waitFor()
+  const [chat, todo] = await Promise.all([p.locator('.tf-chat').boundingBox(), entera.boundingBox()])
+  assert.ok(chat.width / todo.width > 0.5, `la conversación ocupa ${Math.round((100 * chat.width) / todo.width)} %`)
+  await foto(p, 'entera-ordenador')
+  await p.getByRole('button', { name: 'Nueva lista' }).click()
+  await p.getByRole('textbox', { name: 'Nombre de la lista' }).fill('Papeles del cliente')
+  await p.getByRole('textbox', { name: 'Primer punto' }).fill('Escritura firmada')
+  await p.getByRole('button', { name: 'Crear lista' }).click()
+  await dice(p, 'Lista «Papeles del cliente» creada, con «Escritura firmada».')
+  await p.getByRole('button', { name: /^Papeles del cliente/ }).waitFor()
+  await p.getByRole('button', { name: 'Resultado', exact: true }).click()
+  await p.getByRole('textbox', { name: 'Escribir el resultado' }).fill('Borrador enviado y aceptado por el cliente.')
+  await p.getByRole('button', { name: 'Guardar resultado' }).click()
+  await dice(p, 'Resultado guardado. También queda en la conversación.')
+  await p.locator('.tf-resultado').scrollIntoViewIfNeeded()
+  await foto(p, 'resultado-ordenador')
   await p.getByRole('button', { name: 'Cerrar la tarea y volver a la lista' }).click()
   await p.getByRole('tab', { name: /Todo el equipo/ }).click()
   await p.locator('.tl-fila', { hasText: 'Reclamar las facturas' }).getByRole('checkbox').check()
@@ -77,7 +95,26 @@ try {
   await p.getByRole('button', { name: 'Calendario', exact: true }).click()
   await p.waitForTimeout(300)
   await foto(p, 'calendario-ordenador')
+  // TAR5 · El plan: soltar una tarea en otro día y otra persona.
+  await p.getByRole('button', { name: 'Plan', exact: true }).click()
+  await p.getByRole('button', { name: 'Ver el plan de todo el equipo' }).click()
+  await p.getByRole('region', { name: 'Marta Supuesta' }).waitFor()
+  await p.waitForTimeout(400)
+  await foto(p, 'plan-ordenador')
+  await p.locator('.plan-tarea', { hasText: 'Dar de alta' }).dragTo(p.getByRole('region', { name: 'Marta Supuesta' }).locator('.plan-hueco').nth(3))
+  await dice(p, /«Dar de alta a dos trabajadores»: vence .*, y la lleva Marta Supuesta \(avisado\)\./)
+  await p.getByRole('region', { name: 'Marta Supuesta' }).locator('.plan-tarea', { hasText: 'Dar de alta' }).waitFor()
+  await p.getByRole('tab', { name: /Mías/ }).click()
   await p.keyboard.press('1')
+  // TAR5 · Alta rápida.
+  const rapida = p.getByRole('textbox', { name: 'Alta rápida' })
+  await rapida.fill('Llamar a la notaría mañana @Ana')
+  await p.getByText('Mañana, para Ana Ejemplo').waitFor()
+  await foto(p, 'rapida-ordenador')
+  await rapida.press('Enter')
+  await dice(p, 'Tarea creada para Ana Ejemplo (avisado): «Llamar a la notaría», mañana.')
+  assert.equal(await rapida.inputValue(), '')
+  await rapida.blur()
   await p.keyboard.press('n')
   await p.getByRole('textbox', { name: 'Nueva tarea' }).fill('Pedir el certificado')
   await p.getByRole('textbox', { name: 'Cliente' }).fill('academia')
@@ -109,6 +146,17 @@ try {
   await o.locator('.crm-piel').first().evaluate((e) => e.setAttribute('data-tema', 'oscuro'))
   await o.waitForTimeout(500)
   await foto(o, 'al-lado-oscuro')
+  await o.getByRole('button', { name: 'Abrir entera' }).click()
+  await o.locator('.tf-chat .cmt-msg').first().waitFor()
+  await o.locator('.crm-piel').first().evaluate((e) => e.setAttribute('data-tema', 'oscuro'))
+  await foto(o, 'entera-oscuro')
+  await o.getByRole('button', { name: 'Cerrar la tarea y volver a la lista' }).click()
+  for (const forma of ['Lista', 'Plazos', 'Plan']) {
+    await o.getByRole('button', { name: forma, exact: true }).click()
+    await o.locator('.crm-piel').first().evaluate((e) => e.setAttribute('data-tema', 'oscuro'))
+    await o.waitForTimeout(300)
+    await foto(o, `${forma.toLowerCase()}-oscuro`)
+  }
 
   const m = await abrir(390, 844, '/', { hasTouch: true, isMobile: true })
   await foto(m, 'lista-movil')
@@ -118,6 +166,12 @@ try {
   await m.getByRole('button', { name: 'Cerrar el panel' }).click()
   await m.getByRole('button', { name: 'Plazos', exact: true }).click()
   await foto(m, 'plazos-movil')
+  await m.getByRole('button', { name: 'Plan', exact: true }).click()
+  await m.waitForTimeout(300)
+  await foto(m, 'plan-movil')
+  await m.goto('http://localhost:5199/?tarea=t3')
+  await m.locator('.tf-chat .cmt-msg').first().waitFor()
+  await foto(m, 'entera-movil')
   console.log('errores:', errores)
   process.exitCode = errores.length ? 1 : 0
 } finally { await navegador.close(); await servidor.close() }
