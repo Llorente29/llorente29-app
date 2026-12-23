@@ -729,7 +729,7 @@ async function sacarPartes(partes: readonly ParteParaApi[], fds: readonly Record
   return { hechas, mal }
 }
 type ParteHecha = ParteEnviada & { ejercicio: string; serie: string; documento: number }
-/** El mismo ERP10, con cada mes de facturas leído una sola vez. */
+/** El mismo ERP10, con cada mes de facturas leído una sola vez. Solo para facturaEnErp10: de un cliente de verdad, `...` no copia sus métodos. */
 function conMeses(erp10: PuertoEscribir['erp10'], meses: Map<string, Promise<Record<string, unknown>[]>>): PuertoEscribir['erp10'] {
   return {
     ...erp10,
