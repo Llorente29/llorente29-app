@@ -67,3 +67,44 @@ export async function verEliminarEmpresa(companyId: string): Promise<VistaElimin
 export async function eliminarEmpresa(companyId: string, nombreEscrito: string): Promise<Eliminada> {
   try { return await rpc<Eliminada>('conta_empresa_eliminar', { p_company: companyId, p_confirmacion_nombre: nombreEscrito }) } catch (e) { throw sinPrefijo(e) }
 }
+
+/** La base dice que esa empresa no está (ni en esta cuenta ni para quien mira). */
+export const yaNoEsta = (mensaje: string): boolean => /^Esa empresa no está\.?/.test(mensaje)
+
+export const TEXTO_YA_NO_ESTA = 'Esa empresa ya no está en esta cuenta de Sumied: se ha eliminado o es de otra cuenta. Aquí no queda nada que eliminar.'
+
+/**
+ * Eliminar, y si algo falla (también si se corta la conexión y no llega la respuesta), mirar en la base cómo ha quedado
+ * antes de decir nada: la eliminación es entera o nada. Devuelve la frase de lo que ha pasado de verdad.
+ */
+export async function eliminarYComprobar(v: Pick<VistaEliminar, 'id' | 'nombre'>, escrito: string): Promise<{ eliminada: boolean; texto: string }> {
+  try { return { eliminada: true, texto: (await eliminarEmpresa(v.id, escrito)).texto } } catch (e) {
+    const motivo = (e as Error).message
+    try { await verEliminarEmpresa(v.id) } catch (e2) {
+      if (yaNoEsta((e2 as Error).message)) return { eliminada: true, texto: `${v.nombre} eliminada.` }
+      return { eliminada: false, texto: `No se sabe si se ha eliminado: ${motivo} Vuelve a abrir esta pantalla para comprobarlo.` }
+    }
+    return { eliminada: false, texto: `No se ha eliminado: la empresa sigue entera. ${motivo}` }
+  }
+}
+
+/** En qué está la eliminación, dicho siempre: antes de pulsar, mientras y si no se ha podido. */
+export function estadoEliminar(trabajando: boolean, error: string | null): string {
+  if (trabajando) return 'Eliminando… Puede tardar hasta un minuto. No cierres esta ventana.'
+  return error ?? 'Sin eliminar: la empresa sigue en Sumied.'
+}
+
+/** Por qué está apagado «Eliminar», junto a la casilla del nombre; null si está encendido. */
+export function ayudaNombre(escrito: string, nombre: string): string | null {
+  if (nombreCoincide(escrito, nombre)) return null
+  return escrito ? 'El nombre no es igual: «Eliminar» se enciende cuando coincida letra a letra.' : '«Eliminar» se enciende al escribir el nombre.'
+}
+
+/** El enlace nombra una empresa que no es de la cuenta abierta: no se elige otra ni se enseña lo que tiene. */
+export const esDeOtraCuenta = (id: string, empresas: EmpresaDelDespacho[] | null, leidas: boolean): boolean =>
+  !!id && leidas && empresas !== null && !empresas.some((c) => c.id === id)
+
+export function textoOtraCuenta(nombre: string | null, cuentaAbierta: string | null): string {
+  if (!nombre) return TEXTO_YA_NO_ESTA
+  return `«${nombre}» es de otra cuenta, no de la que tienes abierta${cuentaAbierta ? ` («${cuentaAbierta}»)` : ''}. No se ha eliminado nada. Para verla aquí, abre antes una empresa de su cuenta en «Selección de empresa».`
+}

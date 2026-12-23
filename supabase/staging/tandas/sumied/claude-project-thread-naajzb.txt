@@ -1,3 +1,3 @@
-# «Eliminar empresa» no se corta a los 8 s: la 2000; la prueba, detrás.
-supabase/migrations/20261223T2000_naajzb_eliminar_empresa_tiempo.sql
-supabase/staging/sql/20261223_naajzb_eliminar_empresa_tiempo_prueba.sql
+# La copia repetida de una empresa: la 2130 (sin esa empresa, no hace nada); la prueba, detrás.
+supabase/migrations/20261223T2130_naajzb_eliminar_copia_repetida.sql
+supabase/staging/sql/20261223_naajzb_eliminar_copia_repetida_prueba.sql
