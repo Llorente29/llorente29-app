@@ -184,6 +184,20 @@ export async function subclaseProbada(db: Db, o: { accountId: string; companyId:
   if (e2) throw new Error(`no se ha podido leer el paso 3: ${e2.message}`)
   return { primera, igualada: ((ig ?? []) as unknown[]).length > 0 }
 }
+/**
+ * R16b · ¿Ha salido ya a ERP10 un día del TPV de esta sociedad y se ha dado por igualada después en el paso 3? Es la misma puerta que
+ * pone el botón al primer día (conta-erp10-escribir): sin ella, la cola sacaría sola la primera de una forma que nadie ha comprobado.
+ */
+export async function diaProbado(db: Db, o: { accountId: string; companyId: string }): Promise<boolean> {
+  const { data, error } = await db.from('conta_erp10_envio').select('creado_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
+    .eq('clase', 'emitida').eq('dia', true).eq('estado', 'en_erp10').order('creado_en', { ascending: true }).limit(1)
+  if (error) throw new Error(`no se ha podido leer qué días del TPV han salido ya a ERP10: ${error.message}`)
+  const primero = ((data ?? []) as { creado_en: string }[])[0]?.creado_en
+  if (!primero) return false
+  const { data: ig, error: e2 } = await db.from('conta_erp10_igualado').select('id').eq('company_id', o.companyId).eq('account_id', o.accountId).gt('igualado_en', primero).limit(1)
+  if (e2) throw new Error(`no se ha podido leer el paso 3: ${e2.message}`)
+  return ((ig ?? []) as unknown[]).length > 0
+}
 
 
 /**

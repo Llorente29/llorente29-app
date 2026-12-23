@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { sacarUno, type Envio, type PuertoEscribir, type Resultado } from '../../../supabase/functions/_shared/erp10Escribir'
+import { pasadaDeLaCola, PARADO_PRIMER_DIA, type Partida, type PuertoApuntar } from '../../../supabase/functions/_shared/erp10Sacar'
 import { loQueSaleDesdeLaBase, type BaseCruda } from '../../../supabase/functions/_shared/erp10DesdeLaBase'
 import { ClienteErp10, type AlmacenToken } from '../../../supabase/functions/_shared/erp10Cliente'
 import { armarSalida, fueraEnPalabras, paraElExcel, prepararDescarga } from '@/modules/conta/erp10/salida'
@@ -221,5 +222,142 @@ describe('R16b · lo que no cabe en el Excel', () => {
     const pantalla = (await prepararDescarga(armar(b))).partidas.find((p) => p.entry_id === DIA)!
     const [x] = (await loQueSaleDesdeLaBase(b, [DIA])).salen
     expect(x.huella).toBe(pantalla.huella)
+  })
+})
+
+// ── Lo que encontró la revisión (23/12) ──────────────────────────────────────────────
+
+type Suelta = Record<string, unknown>
+const elDia = (b: BaseCruda) => (b.dias as unknown as { dias: Suelta[] }).dias[0]
+const suLibro = (b: BaseCruda) => (b.libroDias as unknown as { dias: Record<string, Suelta[]> }).dias
+/** El mismo día, con 100 € de los tickets al 21 %: la serie viene en dos filas, una F4 y otra F2, con el mismo rango. */
+function dosTipos(): BaseCruda {
+  const b = base()
+  const [t, ...otras] = suLibro(b)[DIA]
+  suLibro(b)[DIA] = [{ ...t, documentos: 8, base: 400, cuota: 40, total: 440 }, { ...t, tipo: 'F2', documentos: 2, pct: 21, base: 100, cuota: 21, total: 121 }, ...otras]
+  elDia(b).lineas = [L('43000099', 561, 0), L('62700001', 11, 0), L('47700000', 0, 41, [10, 410]), L('47700000', 0, 21, [21, 100]), L('70500000', 0, 120), L('70500001', 0, 90), ...VENTAS.slice(2).map((k) => L(k, 0, 100))]
+  const cobro = (b.asientos as unknown as { asientos: { lineas: { debe: number; haber: number }[] }[] }).asientos[0].lineas
+  cobro[0].debe = 561; cobro[1].haber = 561
+  Object.assign(b.ventasDias!, { tickets: { [DIA]: [{ serie: 'Facturas', tickets: 8 }] } })
+  return b
+}
+
+describe('R16b · revisión: ninguna factura de un día se pierde ni se repite', () => {
+  it('con dos tipos de I.V.A., los tickets de la serie son una sola factura con los dos, y su recuento, el de verdad', async () => {
+    const m = mundo()
+    expect((await sacar(m, [DIA], dosTipos())).resultados.map((r) => r.estado)).toEqual(['en_erp10', 'en_erp10'])
+    expect(facturas(m)).toEqual([['5001-5010', '43000099', 561], ['5005', '43000101', 22], ['5008', '43000099', -11]])
+    expect(m.empresa.facturas![0]).toMatchObject({ NumeroFacturasIncluidas340: 8 })
+    const tipos = [1, 2].map((n) => [m.empresa.facturas![0][`BaseImponible${n}`], m.empresa.facturas![0][`CuotaIVA${n}`]])
+    expect(tipos.sort()).toEqual([[100, 21], [400, 40]])
+  })
+
+  it('dos contadores con el mismo número al mismo cliente: el día no sale y lo dice, sin meter nada', async () => {
+    const b = base({ ventas: [...VENTAS_DEL_DIA.slice(0, 6), { tipo: 'R5', serie: 'Facturas', numero: '5008', cuenta: '70500001', base: -5 }, { tipo: 'R5', serie: 'Otra', numero: '5008', cuenta: '70500001', base: -5 }] })
+    const [t, n, d] = suLibro(b)[DIA]
+    suLibro(b)[DIA] = [t, n, { ...d, base: -5, cuota: -0.5, total: -5.5 }, { ...d, serie: 'Otra', base: -5, cuota: -0.5, total: -5.5 }]
+    const r = await loQueSaleDesdeLaBase(b, [DIA])
+    expect(r.salen).toEqual([])
+    expect(r.noSalen[0].porque).toMatch(/^Dos facturas del día llevan el mismo número, 5008, a Clientes de contado/)
+  })
+
+  it('un día cuyo libro no llega no sale como una sola factura', async () => {
+    const b = base()
+    delete suLibro(b)[DIA]
+    const r = await loQueSaleDesdeLaBase(b, [DIA])
+    expect(r.salen).toEqual([])
+    expect(r.noSalen[0].porque).toMatch(/^No se ha podido leer su libro de I\.V\.A\./)
+  })
+
+  it('si el día cambia después de empezar, no se manda nada más', async () => {
+    const m = mundo({ cif: 'B00000000', apuntes: [], fallaFactura: '5005' })
+    await sacar(m, [DIA])
+    delete m.empresa.fallaFactura
+    const b = base()
+    elDia(b).ultimo = '5011'; suLibro(b)[DIA][0].hasta = '5011'
+    const n = m.altas()
+    const [r] = (await sacar(m, [DIA], b)).resultados
+    expect(r.estado).toBe('no_pudo')
+    expect(r.porque).toMatch(/^El día ha cambiado desde que se empezó a sacar: la factura 5001-5010 \(en ERP10, serie 1, asiento \d+\) ya no es la misma/)
+    expect(m.altas()).toBe(n)
+  })
+
+  it('un día empezado por partes que luego llega como una sola factura tampoco se manda', async () => {
+    const m = mundo({ cif: 'B00000000', apuntes: [], fallaFactura: '5005' })
+    await sacar(m, [DIA])
+    const n = m.altas()
+    const x = await loQueSaleDesdeLaBase(base(), [DIA])
+    const dia = structuredClone(x.salen[0]) as Extract<(typeof x.salen)[number], { clase: 'dia' }>
+    delete dia.api.partes
+    const [r] = await sacarUno(dia, x.cuentasNuevas, m.p)
+    expect(r.porque).toMatch(/^Parte de las facturas de este día ya está en ERP10/)
+    expect(m.altas()).toBe(n)
+  })
+
+  it('una pedida que no entró, y mientras alguien mete otra con su número y otro importe: no se enlaza', async () => {
+    const m = mundo({ cif: 'B00000000', apuntes: [], fallaFactura: '5005' })
+    await sacar(m, [DIA])
+    delete m.empresa.fallaFactura
+    m.empresa.facturas!.push({ Ejercicio: '2026', Serie: '1', Documento: 77, NumeroFactura: '5005', CuentaCliente: '43000101', CifCliente: '00000000T', Fecha: 20261005, FechaFactura: 20261005, TotalFactura: 99 })
+    expect((await sacar(m, [DIA])).resultados[0].porque).toMatch(/La factura 5005 de ese día ya está en ERP10 \(serie 1, asiento 77\)/)
+  })
+
+  it('un día de una sola factura con invitación, cortado entre la factura y su asiento: al volver, ni se repite ni pregunta', async () => {
+    const b = base({ ventas: VENTAS.map((cuenta) => ({ tipo: null, serie: 'Facturas', numero: null, cuenta, base: 100 })) })
+    suLibro(b)[DIA] = [suLibro(b)[DIA][0]]
+    elDia(b).facturas = 8
+    elDia(b).lineas = [L('43000099', 539, 0), L('62700001', 11, 0), L('47700000', 0, 50, [10, 500]), ...VENTAS.map((k) => L(k, 0, 100))]
+    const cobro = (b.asientos as unknown as { asientos: { lineas: { debe: number; haber: number }[] }[] }).asientos[0].lineas
+    cobro[0].debe = 539; cobro[1].haber = 539
+    const m = mundo({ cif: 'B00000000', apuntes: [], fallaAsiento: 'TPV' })
+    m.empresa.fallaAsiento = ''
+    const alta = m.p.erp10.altaApunte!.bind(m.p.erp10)
+    let corta = true
+    m.p.erp10.altaApunte = async (a) => { const r = await alta(a); if (corta) { corta = false; throw new Error('se ha cortado (inventado)') } return r }
+    expect((await sacar(m, [DIA], b)).resultados[0].estado).toBe('no_pudo')
+    expect((await sacar(m, [DIA], b)).resultados.map((r) => r.estado)).toEqual(['en_erp10', 'en_erp10'])
+    expect(facturas(m)).toEqual([['5001-5010', '43000099', 550]])
+    expect(saldos(m)).toEqual({ 47700000: -5000, 57000000: 53900, 62700001: 1100, ...Object.fromEntries(VENTAS.map((k) => [k, -10000])) })
+  })
+})
+
+describe('R16b · la cola y los días del TPV', () => {
+  const EMPRESA = 'sociedad-a'
+  function cola(o: { diaProbado: boolean; empresa?: EmpresaSimulada }) {
+    const m = mundo(o.empresa)
+    const lotes: Partida[][] = []
+    const puerto = { ...m.p, apuntar: async (ps: Partida[]) => { lotes.push(ps); return { lote: `lote-${lotes.length}` } },
+      apuntado: async (lote: string, r: Resultado) => { m.filas.get(r.entryId)!.lote_id = lote } } as PuertoEscribir & PuertoApuntar
+    const pasada = () => pasadaDeLaCola({
+      pendientes: async () => [{ entry_id: DIA, account_id: 'c', company_id: EMPRESA, entry_date: '2026-10-05' }],
+      empresa: async () => ({ base: async () => base(), puerto: () => puerto, diaProbado: async () => o.diaProbado }),
+    })
+    return { m, lotes, pasada }
+  }
+  it('el primer día no sale solo: se queda parado diciendo que lo saque una persona', async () => {
+    const { m, pasada } = cola({ diaProbado: false })
+    expect(await pasada()).toMatchObject({ en_erp10: 0, parados: 1 })
+    expect(m.altas()).toBe(0)
+    expect(m.filas.get(DIA)).toMatchObject({ estado: 'no_pudo', motivo: PARADO_PRIMER_DIA, intentos: 3 })
+  })
+  it('probado, sale solo, con su cobro, y se apuntan los dos', async () => {
+    const { m, lotes, pasada } = cola({ diaProbado: true })
+    await pasada()
+    expect(facturas(m)).toEqual(TODAS)
+    expect(lotes.flat().map((x) => x.entry_id)).toEqual([DIA, COBRO])
+  })
+  it('si el cobro falla, el día no se da por apuntado y el cobro sale en la siguiente; a la tercera, espera a una persona', async () => {
+    const { m, lotes, pasada } = cola({ diaProbado: true, empresa: { cif: 'B00000000', apuntes: [], fallaAsiento: 'Cobr' } })
+    await pasada()
+    expect(facturas(m)).toEqual(TODAS)
+    expect(lotes).toEqual([])
+    expect(m.filas.get(DIA)).toMatchObject({ estado: 'en_erp10', lote_id: null, intentos: 2 })
+    await pasada()
+    await pasada()
+    expect(m.filas.get(DIA)).toMatchObject({ intentos: 4, como: 'excel' })
+    delete m.empresa.fallaAsiento
+    await pasada()
+    expect(facturas(m)).toEqual(TODAS)
+    expect(lotes.flat().map((x) => x.entry_id)).toEqual([DIA, COBRO])
   })
 })

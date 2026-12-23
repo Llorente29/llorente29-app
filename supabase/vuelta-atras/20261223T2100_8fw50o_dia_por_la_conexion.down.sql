@@ -1,6 +1,10 @@
 -- supabase/vuelta-atras/20261223T2100_8fw50o_dia_por_la_conexion.down.sql
--- Vuelta atrás de la 20261223T2100: las siete funciones, de sus respaldos, y fuera las dos nuevas. La columna `partes` se queda: si algún día ya salió
+-- Vuelta atrás de la 20261223T2100: las once funciones, de sus respaldos, y fuera las dos nuevas. La columna `partes` se queda: si algún día ya salió
 -- repartido, es lo único que dice qué facturas suyas hay en ERP10 (antes de volver atrás, mirar que no haya ninguno: volverían a traerse como nuevas).
+select public._restaurar_funcion('public.conta_erp10_clientes_tpv(uuid,date,text)', '20261223T2100_8fw50o_dia_por_la_conexion');
+select public._restaurar_funcion('public.conta_erp10_dias_tpv_libro(uuid,date)', '20261223T2100_8fw50o_dia_por_la_conexion');
+select public._restaurar_funcion('public.conta_erp10_lote_apuntar(uuid,date,jsonb,jsonb,text)', '20261223T2100_8fw50o_dia_por_la_conexion');
+select public._restaurar_funcion('public.journal_entry_anular(uuid,text,date,text)', '20261223T2100_8fw50o_dia_por_la_conexion');
 select public._restaurar_funcion('public.conta_asiento_por_que_no_borrar(uuid)', '20261223T2100_8fw50o_dia_por_la_conexion');
 select public._restaurar_funcion('public.conta_erp10_cuadre_sociedad_asientos(uuid,date,date)', '20261223T2100_8fw50o_dia_por_la_conexion');
 select public._restaurar_funcion('public.conta_erp10_cambios_comparar(uuid,date,date,jsonb,text[])', '20261223T2100_8fw50o_dia_por_la_conexion');

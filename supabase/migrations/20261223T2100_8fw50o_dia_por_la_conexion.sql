@@ -6,6 +6,10 @@
 -- cambia: public.conta_erp10_cambios_comparar · prueba: supabase/staging/sql/20261223_8fw50o_dia_por_la_conexion_prueba.sql
 -- cambia: public.conta_erp10_cuadre_sociedad_asientos · prueba: supabase/staging/sql/20261223_8fw50o_dia_por_la_conexion_prueba.sql
 -- cambia: public.conta_asiento_por_que_no_borrar · prueba: supabase/staging/sql/20261223_8fw50o_dia_por_la_conexion_prueba.sql
+-- cambia: public.journal_entry_anular · prueba: supabase/staging/sql/20261223_8fw50o_dia_por_la_conexion_prueba.sql
+-- cambia: public.conta_erp10_lote_apuntar · prueba: supabase/staging/sql/20261223_8fw50o_dia_por_la_conexion_prueba.sql
+-- cambia: public.conta_erp10_dias_tpv_libro · prueba: supabase/staging/sql/20261223_8fw50o_dia_por_la_conexion_prueba.sql
+-- cambia: public.conta_erp10_clientes_tpv · prueba: supabase/staging/sql/20261223_8fw50o_dia_por_la_conexion_prueba.sql
 --
 -- R16b · UN DÍA DE VENTAS DEL TPV SALE A ERP10 POR LA CONEXIÓN COMO SU LIBRO DE IVA (23/12).
 --
@@ -17,18 +21,22 @@
 --   2 · conta_erp10_dias_tpv_ventas (nueva, solo lee): cuánto vende cada factura del día en cada cuenta, por el canal de cada ticket; y los días que
 --       se quedaron a medias, que no pueden ir en el Excel (se duplicarían).
 --   3 · _conta_erp10_es_parte (nueva): si un documento de ERP10 es una de esas facturas. La usan los que miran si algo de ERP10 ya está en Sumied
---       (traer lo nuevo, la traída sola, los cambios): sin esto, volverían a entrar como nuevas. Un día repartido no se compara asiento a asiento en
---       los cambios: en ERP10 son varios asientos y en Sumied, uno.
+--       (traer lo nuevo, la traída sola, los cambios): sin esto, volverían a entrar como nuevas. Un día del TPV no se compara asiento a asiento en
+--       los cambios: en ERP10 son varios asientos (sus facturas, su cobro, sus invitaciones) y en Sumied, uno o dos.
 --   4 · conta_erp10_por_salir: una recibida con más de dos cuentas de gasto y un día del TPV con más de cuatro de ventas dejan de estar parados.
 --       Lo que no quepa en el Excel lo aparta la pantalla y sale solo por la conexión.
---   5 · conta_asiento_por_que_no_borrar: un día con alguna factura ya en ERP10 no se borra en Sumied.
+--   5 · conta_asiento_por_que_no_borrar y journal_entry_anular: un día con alguna factura ya en ERP10 no se borra ni se anula en Sumied (al volver a
+--       contabilizarlo, sus tickets entrarían dos veces en ERP10).
+--   6 · conta_erp10_lote_apuntar: un día que se está pasando por la conexión no se apunta a la vez en el Excel.
+--   7 · conta_erp10_dias_tpv_libro y conta_erp10_clientes_tpv: los días que salen con el botón son los del mes y los de antes sin sacar. Las dos solo
+--       miraban los del mes: uno atrasado llegaba sin su libro de I.V.A. y salía como una sola factura.
 --
 -- No toca filas. Se puede pasar dos veces. Vuelta atrás: supabase/vuelta-atras/20261223T2100_8fw50o_dia_por_la_conexion.down.sql
 
 -- 1 ----------------------------------------------------------------------------------------------------------------------------------------
 alter table public.conta_erp10_envio add column if not exists partes jsonb;
 comment on column public.conta_erp10_envio.partes is
-  'R16b · Las facturas de un día del TPV repartido: [{clase, numero, pedida_en, ejercicio, serie, documento, mal}]. Sin documento: se pidió el alta y no se sabe si entró. Nulo en todo lo demás.';
+  'R16b · Las facturas de un día del TPV repartido: [{clase, tpv, numero, total (céntimos), pedida_en, ejercicio, serie, documento, leida, mal}]. Sin documento: se pidió el alta y no se sabe si entró. Nulo en todo lo demás.';
 
 -- 3 ----------------------------------------------------------------------------------------------------------------------------------------
 create or replace function public._conta_erp10_es_parte(p_company uuid, p_clave text)
@@ -55,7 +63,11 @@ begin
   with d as (
     select t.id, t.entry_id from public.conta_tpv_dia t
      where t.company_id = p_company and t.account_id = v_c.account_id and t.estado = 'contabilizado' and t.entry_id is not null
-       and t.dia >= date_trunc('month', p_mes)::date and t.dia < (date_trunc('month', p_mes) + interval '1 month')::date
+       -- R16b · Los mismos días que salen: los del mes y los de antes sin sacar.
+       and t.dia < (date_trunc('month', p_mes) + interval '1 month')::date
+       and (t.dia >= date_trunc('month', p_mes)::date
+            or (t.dia >= (select z.desde from public.conta_erp10_salida_empresa z where z.company_id = p_company)
+                and not exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = t.entry_id and p.estado = 'salida')))
   ), sueltas as (
     -- Las que van solas en el libro: con NIF (F1) y devoluciones (R). El resto de los tickets van en la de su serie.
     select distinct v.entry_id, v.invoice_type, v.series, v.number
@@ -80,8 +92,15 @@ begin
         select t.entry_id::text as e, jsonb_agg(jsonb_build_object('tipo', t.tipo, 'serie', t.contador, 'numero', t.numero, 'cuenta', t.cuenta, 'base', t.base)
                                                 order by t.contador, t.numero nulls first, t.cuenta) as filas
           from t where t.cuenta is not null group by t.entry_id) z), '{}'::jsonb),
+    'tickets', coalesce((select jsonb_object_agg(z.e, z.filas) from (
+        -- Cuántos tickets van en la factura de cada serie: con dos tipos de I.V.A., los de sus filas del libro no se pueden sumar.
+        select y.entry_id::text as e, jsonb_agg(jsonb_build_object('serie', y.contador, 'tickets', y.n) order by y.contador) as filas
+          from (select d.entry_id, o.contador, count(*) as n from d join public.conta_tpv_documento o on o.dia_id = d.id and o.account_id = v_c.account_id
+                 where exists (select 1 from public.conta_tpv_impuesto i where i.documento_id = o.id)
+                   and not exists (select 1 from sueltas s where s.entry_id = d.entry_id and s.number = o.numero::text and coalesce(s.series, o.contador) = o.contador)
+                 group by 1, 2) y group by y.entry_id) z), '{}'::jsonb),
     'aMedias', coalesce((select jsonb_agg(d.entry_id) from d join public.conta_erp10_envio v on v.entry_id = d.entry_id and v.company_id = p_company
-                          where v.partes is not null and v.estado <> 'en_erp10'), '[]'::jsonb)
+                          where v.estado <> 'en_erp10' and (v.partes is not null or v.alta_pedida_en is not null or (v.estado = 'enviando' and v.cambiado_en > now() - interval '10 minutes'))), '[]'::jsonb)
   ) into v_r;
   return v_r;
 end $$;
@@ -98,6 +117,10 @@ select public._respaldar_funcion('public._conta_erp10_traida_sola_esta(uuid,text
 select public._respaldar_funcion('public.conta_erp10_cambios_comparar(uuid,date,date,jsonb,text[])', '20261223T2100_8fw50o_dia_por_la_conexion');
 select public._respaldar_funcion('public.conta_erp10_cuadre_sociedad_asientos(uuid,date,date)', '20261223T2100_8fw50o_dia_por_la_conexion');
 select public._respaldar_funcion('public.conta_asiento_por_que_no_borrar(uuid)', '20261223T2100_8fw50o_dia_por_la_conexion');
+select public._respaldar_funcion('public.journal_entry_anular(uuid,text,date,text)', '20261223T2100_8fw50o_dia_por_la_conexion');
+select public._respaldar_funcion('public.conta_erp10_lote_apuntar(uuid,date,jsonb,jsonb,text)', '20261223T2100_8fw50o_dia_por_la_conexion');
+select public._respaldar_funcion('public.conta_erp10_dias_tpv_libro(uuid,date)', '20261223T2100_8fw50o_dia_por_la_conexion');
+select public._respaldar_funcion('public.conta_erp10_clientes_tpv(uuid,date,text)', '20261223T2100_8fw50o_dia_por_la_conexion');
 
 do $do$
 declare c record; v_def text; v_n int;
@@ -135,15 +158,16 @@ $n$),
      $v$         and j.external_program is null
 $v$,
      $n$         and j.external_program is null
-         and e.partes is null   -- R16b · un día repartido son varios asientos en ERP10 y uno en Sumied: no se compara así
+         and e.dia is not true   -- R16b · un día del TPV son varios asientos en ERP10 (facturas, cobro, invitaciones): no se compara así
 $n$),
     ('public.conta_erp10_cuadre_sociedad_asientos(uuid,date,date)',
      $v$v.cobro_documento)) else '[]'::jsonb end
 $v$,
      $n$v.cobro_documento)) else '[]'::jsonb end
-                               -- R16b · Las demás facturas de un día repartido (la primera es la de arriba).
+                               -- R16b · Las demás facturas de un día repartido (la del envío es la de arriba).
                                || coalesce((select jsonb_agg(concat_ws('|', q->>'ejercicio', coalesce(q->>'serie', ''), q->>'documento') order by o)
-                                              from jsonb_array_elements(v.partes) with ordinality z(q, o) where o > 1 and q->>'documento' is not null), '[]'::jsonb)
+                                              from jsonb_array_elements(v.partes) with ordinality z(q, o)
+                                             where q->>'documento' is not null and (q->>'documento', btrim(q->>'serie')) is distinct from (v.erp10_documento::text, btrim(v.erp10_serie))), '[]'::jsonb)
 $n$),
     ('public.conta_asiento_por_que_no_borrar(uuid)',
      $v$  if exists (select 1 from public.external_send s where s.entry_id = v_e.id and s.status in ('enviado', 'enlazado')) then
@@ -153,6 +177,45 @@ $v$,
     return 'Parte de las facturas de este día ya está en ERP10: bórralas primero allí y después aquí, para que los dos sigan iguales.';
   end if;
   if exists (select 1 from public.external_send s where s.entry_id = v_e.id and s.status in ('enviado', 'enlazado')) then
+$n$),
+    ('public.journal_entry_anular(uuid,text,date,text)',
+     $v$  -- V01 entrega 2 (Julio, 24/10): el asiento de una factura emitida, o el de
+$v$,
+     $n$  -- R16b · Un día del TPV con facturas suyas en ERP10: anulado y vuelto a contabilizar, sus tickets entrarían allí dos veces.
+  if exists (select 1 from public.conta_erp10_envio x where x.entry_id = v_e.id and x.partes is not null) then
+    raise exception 'Este día de ventas ya tiene facturas en ERP10: anularlo aquí no las quita allí, y al contabilizarlo otra vez se repetirían.' using errcode = '23514';
+  end if;
+  -- V01 entrega 2 (Julio, 24/10): el asiento de una factura emitida, o el de
+$n$),
+    ('public.conta_erp10_lote_apuntar(uuid,date,jsonb,jsonb,text)',
+     $v$    if exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = v_id and p.estado = 'salida') then
+$v$,
+     $n$    -- R16b · Un día del TPV que está saliendo por la conexión, o que se quedó a medias, no va también en el Excel.
+    if exists (select 1 from public.conta_erp10_envio v join public.journal_entry e on e.id = v.entry_id
+                where v.entry_id = v_id and e.source_type in ('sales_day', 'sales_day_payment') and v.estado <> 'en_erp10'
+                  and (v.partes is not null or v.alta_pedida_en is not null or (v.estado = 'enviando' and v.cambiado_en > now() - interval '10 minutes'))) then
+      raise exception 'El día de ventas %/% se está pasando a ERP10 por la conexión y puede tener ya algo allí: en el Excel se repetiría. Termínalo con el botón. No se apunta nada.',
+        (select series from public.journal_entry where id = v_id), (select number from public.journal_entry where id = v_id) using errcode = '23505';
+    end if;
+    if exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = v_id and p.estado = 'salida') then
+$n$),
+    ('public.conta_erp10_dias_tpv_libro(uuid,date)',
+     $v$       and t.dia >= date_trunc('month', p_mes)::date and t.dia < (date_trunc('month', p_mes) + interval '1 month')::date
+$v$,
+     $n$       -- R16b · Los mismos días que salen: los del mes y los de antes sin sacar.
+       and t.dia < (date_trunc('month', p_mes) + interval '1 month')::date
+       and (t.dia >= date_trunc('month', p_mes)::date
+            or (t.dia >= (select z.desde from public.conta_erp10_salida_empresa z where z.company_id = p_company)
+                and not exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = t.entry_id and p.estado = 'salida')))
+$n$),
+    ('public.conta_erp10_clientes_tpv(uuid,date,text)',
+     $v$       and d.dia >= date_trunc('month', p_mes)::date and d.dia < (date_trunc('month', p_mes) + interval '1 month')::date
+$v$,
+     $n$       -- R16b · Los mismos días que salen: los del mes y los de antes sin sacar.
+       and d.dia < (date_trunc('month', p_mes) + interval '1 month')::date
+       and (d.dia >= date_trunc('month', p_mes)::date
+            or (d.dia >= (select z.desde from public.conta_erp10_salida_empresa z where z.company_id = p_company)
+                and not exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = d.entry_id and p.estado = 'salida')))
 $n$)) t(que, viejo, nuevo)
   loop
     v_def := pg_get_functiondef(c.que::regprocedure);

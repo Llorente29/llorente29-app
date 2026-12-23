@@ -337,7 +337,7 @@ export async function leerEnviosErp10(accountId: string, companyId: string): Pro
     .map((x) => ({ entryId: String(x.entry_id), clase: x.dia === true ? 'dia' : String(x.clase), serie: String(x.erp10_serie ?? ''), documento: Number(x.erp10_documento),
       ...(x.cobro_documento != null ? { cobro: { serie: String(x.cobro_serie ?? ''), documento: Number(x.cobro_documento) } } : {}),
       // R16b · Un día repartido: todas sus facturas en ERP10 (la primera es la de arriba).
-      ...(Array.isArray(x.partes) && x.partes.length > 1 ? { mas: (x.partes as Fila[]).slice(1).filter((q) => q.documento != null).map((q) => ({ serie: String(q.serie ?? ''), documento: Number(q.documento) })) } : {}) }))
+      ...(Array.isArray(x.partes) && x.partes.length > 1 ? { mas: (x.partes as Fila[]).filter((q) => q.documento != null && !(Number(q.documento) === Number(x.erp10_documento) && String(q.serie ?? '') === String(x.erp10_serie ?? ''))).map((q) => ({ serie: String(q.serie ?? ''), documento: Number(q.documento) })) } : {}) }))
 }
 
 // ── X10f · Lo validado sale solo a ERP10: lo que dicen la ficha, la barra y la lista de hoy ──────────

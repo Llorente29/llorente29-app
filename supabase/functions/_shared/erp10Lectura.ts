@@ -169,6 +169,7 @@ export function aDias(r: Record<string, unknown>, libro?: Record<string, unknown
   const delLibro = (libro?.dias ?? {}) as Record<string, Record<string, unknown>[]>
   // Las de una factura suelta (con NIF o devolución), por su número; las de los tickets de una serie, sin número.
   const deVentas = (ventas?.dias ?? {}) as Record<string, Record<string, unknown>[]>
+  const ventasDeSerie = (ventas?.tickets ?? {}) as Record<string, Record<string, unknown>[]>
   const aMedias = new Set(((ventas?.aMedias ?? []) as unknown[]).map(String))
   const ventasDe = (id: string, f: Record<string, unknown>) => {
     const suelta = f.tipo === 'F1' || /^R/.test(String(f.tipo))
@@ -178,7 +179,7 @@ export function aDias(r: Record<string, unknown>, libro?: Record<string, unknown
   const filasLibro = (id: string): FilaLibroErp10[] | null => (delLibro[id] ? delLibro[id].map((f) => ({
     tipo: String(f.tipo), serie: s(f.serie), numero: s(f.numero), hasta: s(f.hasta), documentos: n(f.documentos),
     nif: s(f.nif), nombre: s(f.nombre), pct: n(f.pct), base: n(f.base), cuota: n(f.cuota), total: n(f.total), cliente: s(f.cliente),
-    ventas: ventasDe(id, f),
+    ventas: ventasDe(id, f), tickets: num((ventasDeSerie[id] ?? []).find((t) => f.serie == null || t.serie === f.serie)?.tickets),
   })) : null)
   const deClientes = ((libro?.cuentas ?? []) as Record<string, unknown>[]).map((c) => ({
     codigo: String(c.codigo), plantilla: String(c.plantilla), nombre: String(c.nombre ?? ''), nif: s(c.nif), gastoHabitual: null,
@@ -193,6 +194,7 @@ export function aDias(r: Record<string, unknown>, libro?: Record<string, unknown
         tipoIva: num(l.tipoIva), baseIva: num(l.baseIva), libro: s(l.libro),
       })),
       libro: filasLibro(String(d.entryId)), ...(aMedias.has(String(d.entryId)) ? { aMedias: true } : {}),
+      ...(libro && d.origen === 'revo' && !delLibro[String(d.entryId)] ? { sinLibro: true } : {}),
     })),
     contado: ((r.contado ?? []) as Record<string, unknown>[]).map((c) => ({ codigo: String(c.codigo), plantilla: String(c.plantilla), nombre: String(c.nombre ?? '') })),
     cuentas: [...((r.cuentas ?? []) as Record<string, unknown>[]).map((c) => ({

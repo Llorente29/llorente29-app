@@ -5,11 +5,13 @@
 --
 -- Monta lo mismo que la prueba del R16 (la empresa T sube el día del ejemplo INVENTADO de Revo, con dos series, dos facturas con
 -- NIF y una devolución), con una cuenta de ventas para Glovo y otra para Uber Eats, y comprueba:
---   1. Lo que crea, los permisos, y que las siete funciones llevan lo suyo.
+--   1. Lo que crea, los permisos, y que las once funciones llevan lo suyo.
 --   2. El día, contabilizado.
 --   3. conta_erp10_dias_tpv_ventas: lo que vende cada factura por cuenta suma lo de su fila del libro y lo del asiento.
 --   4. conta_erp10_por_salir: un día con más de cuatro cuentas de ventas y una recibida con tres de gasto dejan de estar parados.
---   5. Un envío a medias, con una factura ya en ERP10: el día sale como «a medias», no se borra, y su factura no se vuelve a traer.
+--   4b. Un día atrasado, desde el mes siguiente: con su mismo libro, ventas y clientes (sin él saldría como una sola factura).
+--   5. Un envío a medias, con una factura ya en ERP10: el día sale como «a medias», no se borra, no se anula, no va en el Excel, y su
+--      factura no se vuelve a traer.
 --   6. Con el día entero en ERP10, los cambios de ERP10 no lo comparan y el cuadre da la clave de todas sus facturas.
 --   7. La vuelta atrás.
 
@@ -278,9 +280,10 @@ do $$ declare n int; begin
   if has_function_privilege('anon', 'public.conta_erp10_dias_tpv_ventas(uuid, date)', 'execute') or has_function_privilege('authenticated', 'public._conta_erp10_es_parte(uuid, text)', 'execute')
      or not has_function_privilege('authenticated', 'public.conta_erp10_dias_tpv_ventas(uuid, date)', 'execute') then raise exception 'PRUEBA R16b · 1: los permisos no son los esperados.'; end if;
   select count(*) into n from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%R16b%'
-    and proname in ('conta_erp10_por_salir', '_conta_traer_lo_nuevo_conocidos', '_conta_traer_lo_nuevo', '_conta_erp10_traida_sola_esta', 'conta_erp10_cambios_comparar', 'conta_erp10_cuadre_sociedad_asientos', 'conta_asiento_por_que_no_borrar');
-  if n <> 7 then raise exception 'PRUEBA R16b · 1: cambian % de las siete funciones.', n; end if;
-  raise notice '1 OK: lo que crea, los permisos y las siete funciones.';
+    and proname in ('conta_erp10_por_salir', '_conta_traer_lo_nuevo_conocidos', '_conta_traer_lo_nuevo', '_conta_erp10_traida_sola_esta', 'conta_erp10_cambios_comparar', 'conta_erp10_cuadre_sociedad_asientos', 'conta_asiento_por_que_no_borrar',
+                    'journal_entry_anular', 'conta_erp10_lote_apuntar', 'conta_erp10_dias_tpv_libro', 'conta_erp10_clientes_tpv');
+  if n <> 11 then raise exception 'PRUEBA R16b · 1: cambian % de las once funciones.', n; end if;
+  raise notice '1 OK: lo que crea, los permisos y las once funciones.';
 end $$;
 update public.company set sector = 'hosteleria' where id = 'ae16b000-0000-4000-8000-000000000012';
 -- Una cuenta de ventas para cada canal.
@@ -370,6 +373,34 @@ begin
   raise notice '4 OK: el día sale, y los topes del Excel no paran ni las recibidas ni los días (las emitidas, igual que antes).';
 end $$;
 
+-- 4b · Un día atrasado, visto desde el mes siguiente: sale con su libro, sus ventas y sus clientes, igual que en el suyo ---------------------------
+select set_config('request.jwt.claims', json_build_object('sub', 'ae16b000-0000-4000-8000-000000000001', 'role', 'authenticated')::text, true);
+do $$
+declare
+  t constant uuid := 'ae16b000-0000-4000-8000-000000000012'; k constant text := 'ae16b000-0000-4000-8000-0000000000e2'; a jsonb; b jsonb; f text;
+begin
+  if not exists (select 1 from jsonb_array_elements(public.conta_erp10_por_salir(t, date '2026-12-01') -> 'partidas') p where p ->> 'entry_id' = k and (p ->> 'de_otro_mes')::boolean) then
+    raise exception 'PRUEBA R16b · 4b: el día de noviembre no sale en diciembre, y la prueba no prueba nada.';
+  end if;
+  foreach f in array array['conta_erp10_dias_tpv_libro', 'conta_erp10_dias_tpv_ventas'] loop
+    execute format('select public.%I($1, $2) -> ''dias'' -> $3', f) into a using t, date '2026-11-01', k;
+    execute format('select public.%I($1, $2) -> ''dias'' -> $3', f) into b using t, date '2026-12-01', k;
+    if a is null or b is distinct from a then raise exception 'PRUEBA R16b · 4b: %, desde el mes siguiente: % y no %', f, b, a; end if;
+  end loop;
+  if jsonb_array_length(public.conta_erp10_clientes_tpv(t, date '2026-12-01')) <> jsonb_array_length(public.conta_erp10_clientes_tpv(t, date '2026-11-01')) then
+    raise exception 'PRUEBA R16b · 4b: desde el mes siguiente no da los mismos clientes.';
+  end if;
+  if public.conta_erp10_dias_tpv_libro(t, date '2026-10-01') -> 'dias' ? k then raise exception 'PRUEBA R16b · 4b: un mes no trae los días de después.'; end if;
+  -- Los tickets de cada serie: los del libro.
+  a := public.conta_erp10_dias_tpv_ventas(t, date '2026-11-01') -> 'tickets' -> k;
+  if a is null or exists (select 1 from public.vat_book_entry v where v.entry_id = k::uuid and v.invoice_type = 'F4' and v.voided_at is null
+                           and not exists (select 1 from jsonb_array_elements(a) x where x ->> 'serie' = v.series and (x ->> 'tickets')::int >= v.documents_count)) then
+    raise exception 'PRUEBA R16b · 4b: los tickets de cada serie no son los del libro: %', a;
+  end if;
+  raise notice '4b OK: un día atrasado llega con su libro y sus ventas; tickets por serie: %', a;
+end $$;
+select set_config('request.jwt.claims', '', true);
+
 -- 5 · A medias -----------------------------------------------------------------------------------------------------
 insert into public.conta_erp10_envio (account_id, company_id, entry_id, clase, estado, dia, partes)
 values ('ae16b000-0000-4000-8000-000000000010', 'ae16b000-0000-4000-8000-000000000012', 'ae16b000-0000-4000-8000-0000000000e2', 'emitida', 'no_pudo', true,
@@ -390,6 +421,21 @@ select set_config('request.jwt.claims', json_build_object('sub', 'ae16b000-0000-
 do $$ declare v text := public.conta_asiento_por_que_no_borrar('ae16b000-0000-4000-8000-0000000000e2'); begin
   if v is null or v not like 'Parte de las facturas de este día ya está en ERP10%' then raise exception 'PRUEBA R16b · 5: deja borrar un día a medias: %', v; end if;
   raise notice '5 OK: un día a medias no se borra: «%»', v;
+end $$;
+do $$ begin
+  perform public.journal_entry_anular('ae16b000-0000-4000-8000-0000000000e2', 'Prueba');
+  raise exception 'PRUEBA R16b · 5: deja anular un día con facturas en ERP10.';
+exception when check_violation then
+  if sqlerrm not like 'Este día de ventas ya tiene facturas en ERP10%' then raise; end if;
+  raise notice '5 OK: tampoco se anula: «%»', sqlerrm;
+end $$;
+do $$ begin
+  perform public.conta_erp10_lote_apuntar('ae16b000-0000-4000-8000-000000000012', date '2026-11-01', '[{"nombre":"x","huella":"x","filas":1}]',
+    '[{"entry_id":"ae16b000-0000-4000-8000-0000000000e2","clase":"emitida","huella":"x"}]');
+  raise exception 'PRUEBA R16b · 5: deja apuntar en el Excel un día a medias por la conexión.';
+exception when unique_violation then
+  if sqlerrm not like 'El día de ventas % se está pasando a ERP10 por la conexión%' then raise; end if;
+  raise notice '5 OK: y no va en el Excel: «%»', sqlerrm;
 end $$;
 select set_config('request.jwt.claims', '', true);
 
@@ -421,7 +467,7 @@ do $$ begin
      or exists (select 1 from pg_proc where pronamespace = 'public'::regnamespace and prosrc like '%R16b%') then
     raise exception 'PRUEBA R16b · 7: la vuelta atrás deja algo.';
   end if;
-  raise notice '7 OK: la vuelta atrás deja las siete funciones como estaban y quita las dos nuevas.';
+  raise notice '7 OK: la vuelta atrás deja las once funciones como estaban y quita las dos nuevas.';
 end $$;
 
 rollback;

@@ -927,6 +927,8 @@ export type DiaParaErp10 = {
   libro?: FilaLibroErp10[] | null
   /** R16b · Una salida por la conexión se cortó con parte de sus facturas ya en ERP10: en el Excel se repetirían. */
   aMedias?: boolean
+  /** R16b · Su libro de I.V.A. no ha llegado: sin él no se sabe si son varias facturas. */
+  sinLibro?: boolean
 }
 export type CuentaContado = { codigo: string; plantilla: string; nombre: string }
 
@@ -938,6 +940,8 @@ export type FilaLibroErp10 = {
   cliente: string | null
   /** R16b · Las ventas de esa factura por cuenta (conta_erp10_dias_tpv_ventas); las mismas en todas las filas de la factura. */
   ventas?: { cuenta: string; importe: number }[] | null
+  /** R16b · Los tickets de esa serie en el día (con dos tipos de I.V.A., los de cada fila no se pueden sumar). */
+  tickets?: number | null
 }
 
 /**
@@ -947,6 +951,8 @@ export type FilaLibroErp10 = {
  */
 export type ParteDia = {
   clase: 'serie' | 'nif' | 'devolucion'
+  /** R16b · El contador del TPV de su número. */
+  tpv: string
   numero: string; primero: string | null; ultimo: string | null; facturas: number
   cliente: { codigo: string; nombre: string; nif: string | null }
   ingresos: { cuenta: string; importe: number }[]
@@ -981,6 +987,7 @@ export const rangoDe = (d: Pick<DiaParaErp10, 'primero' | 'ultimo'>) => (d.prime
 /** Lee un día del TPV. Lo que no puede ir al fichero devuelve su porqué. */
 export function leerDia(d: DiaParaErp10, contado: readonly CuentaContado[], xml = XML_EXPEDIDAS): DiaLeido | NoSale {
   const no = (porque: string): NoSale => ({ entryId: d.entryId, numero: rangoDe(d) || `${d.serie}/${d.numero ?? ''}`, porque })
+  if (d.sinLibro) return no('No se ha podido leer su libro de I.V.A., y sin él no se sabe qué facturas lleva. No sale.')
   const primero = String(d.primero ?? '').trim(), ultimo = String(d.ultimo ?? '').trim()
   if (!primero || !ultimo) return no(FRASE_SIN_RANGO)
   const repartir = seReparte(d.libro)
@@ -1056,7 +1063,9 @@ export function seReparte(libro: readonly FilaLibroErp10[] | null | undefined): 
   if (!libro?.length) return false
   return new Set(libro.map(claveFactura)).size > 1 || libro.some((f) => f.tipo === 'F1' || /^R/.test(f.tipo))
 }
-const claveFactura = (f: FilaLibroErp10) => `${f.tipo}|${f.serie ?? ''}|${f.numero ?? ''}|${f.hasta ?? ''}`
+const claseDe = (f: FilaLibroErp10): ParteDia['clase'] => (f.tipo === 'F1' ? 'nif' : /^R/.test(f.tipo) ? 'devolucion' : 'serie')
+// R16b · Por su clase y no por su tipo: con dos tipos de I.V.A., los tickets de una misma serie vienen en una fila F4 y otra F2.
+const claveFactura = (f: FilaLibroErp10) => `${claseDe(f)}|${f.serie ?? ''}|${f.numero ?? ''}|${f.hasta ?? ''}`
 
 /**
  * R16 · Las facturas del día en ERP10, como su libro de IVA: cada serie, cada factura con NIF (a su cliente) y cada devolución
@@ -1071,7 +1080,7 @@ export function partesDelDia(libro: readonly FilaLibroErp10[], x: Pick<DiaLeido,
   const partes: ParteDia[] = []
   for (const fs of grupos.values()) {
     const f = fs[0]
-    const clase: ParteDia['clase'] = f.tipo === 'F1' ? 'nif' : /^R/.test(f.tipo) ? 'devolucion' : 'serie'
+    const clase = claseDe(f)
     if (clase === 'nif' && !f.cliente) return { porque: `La factura ${f.numero ?? ''} (${f.nombre ?? 'sin nombre'}, ${f.nif ?? 'sin NIF'}) no tiene la cuenta de su cliente: abre otra vez la salida para darlo de alta.` }
     const ivaPorPct = new Map<number, { base: number; cuota: number }>()
     for (const y of fs) { const v = ivaPorPct.get(Number(y.pct)) ?? { base: 0, cuota: 0 }; v.base += c(y.base); v.cuota += c(y.cuota); ivaPorPct.set(Number(y.pct), v) }
@@ -1083,11 +1092,18 @@ export function partesDelDia(libro: readonly FilaLibroErp10[], x: Pick<DiaLeido,
     const ventas = ingresos.reduce((t, g) => t + g.importe, 0)
     if (ventas !== base) return { porque: `La factura ${numero} vende ${euros(ventas)} según sus tickets y ${euros(base)} según el libro.` }
     partes.push({
-      clase, numero, primero: clase === 'serie' ? f.numero : null, ultimo: clase === 'serie' ? (f.hasta ?? f.numero) : null,
-      facturas: clase === 'serie' ? Math.max(1, Number(f.documentos) || 1) : 1,
+      clase, tpv: f.serie ?? '', numero, primero: clase === 'serie' ? f.numero : null, ultimo: clase === 'serie' ? (f.hasta ?? f.numero) : null,
+      facturas: clase === 'serie' ? Math.max(1, f.tickets ?? Math.max(...fs.map((y) => Number(y.documentos) || 1))) : 1,
       cliente: clase === 'nif' ? { codigo: f.cliente!, nombre: (f.nombre ?? '').trim() || f.cliente!, nif: f.nif } : { codigo: x.contado.codigo, nombre: x.contado.nombre, nif: null },
       ingresos, iva, total,
     })
+  }
+  // R16b · ERP10 conoce una factura por su número y su cliente: dos iguales (de dos contadores del TPV) no caben las dos.
+  const vistas = new Set<string>()
+  for (const p of partes) {
+    const k = `${p.cliente.codigo}|${p.numero.replace(/[^0-9A-Za-z]/g, '').toUpperCase()}`
+    if (vistas.has(k)) return { porque: `Dos facturas del día llevan el mismo número, ${p.numero}, a ${p.cliente.nombre} (de dos contadores del TPV), y ERP10 no admite las dos.` }
+    vistas.add(k)
   }
   // Regla 31: el total y el I.V.A. de cada tipo, los del día.
   const suma = partes.reduce((t, p) => t + p.total, 0)
@@ -1222,20 +1238,23 @@ export type DiaParaApi = EmitidaParaApi & {
   gasto?: AsientoParaApi
 }
 /** R16b · Una factura del día para la conexión: la de los tickets de una serie (con su resumen), una con NIF o una devolución. */
-export type ParteParaApi = EmitidaParaApi & { clase: ParteDia['clase']; facturas: number; primero: string; ultimo: string }
+export type ParteParaApi = EmitidaParaApi & { clase: ParteDia['clase']; tpv: string; facturas: number; primero: string; ultimo: string }
 export function diaParaApi(x: DiaLeido, erp: ReadonlyMap<string, string>): DiaParaApi {
   const a = (k: string) => erp.get(k) ?? k
   const partes = x.partes?.map((p): ParteParaApi => ({
-    entryId: x.entryId, fechaFactura: x.fecha, fechaAsiento: x.fecha, clase: p.clase, numero: p.numero,
+    entryId: x.entryId, fechaFactura: x.fecha, fechaAsiento: x.fecha, clase: p.clase, tpv: p.tpv, numero: p.numero,
     nif: p.cliente.nif ?? '', nombre: p.cliente.nombre, cliente: a(p.cliente.codigo),
     ingresos: p.ingresos.map((g) => ({ cuenta: a(g.cuenta), importe: g.importe })), iva: p.iva, total: p.total,
     facturas: p.facturas, primero: p.primero ?? '', ultimo: p.ultimo ?? '', ...(p.clase === 'devolucion' ? { devolucion: true as const } : {}),
   }))
-  return {
-    entryId: x.entryId, numero: x.primero === x.ultimo ? x.primero : `${x.primero}-${x.ultimo}`, fechaFactura: x.fecha, fechaAsiento: x.fecha,
+  const numero = x.primero === x.ultimo ? x.primero : `${x.primero}-${x.ultimo}`
+  const entero = {
+    entryId: x.entryId, numero, fechaFactura: x.fecha, fechaAsiento: x.fecha,
     nif: '', nombre: x.contado.nombre, cliente: a(x.contado.codigo), ingresos: x.ingresos.map((g) => ({ cuenta: a(g.cuenta), importe: g.importe })),
-    iva: x.iva, total: x.total, facturas: x.facturas, primero: x.primero, ultimo: x.ultimo, ...(partes ? { partes } : {}),
+    iva: x.iva, total: x.total, facturas: x.facturas, primero: x.primero, ultimo: x.ultimo,
   }
+  // Un día de una sola factura con una invitación también va por partes: así su número queda apuntado antes que el asiento del gasto.
+  return { ...entero, ...(partes ? { partes } : x.gastos.length ? { partes: [{ ...entero, clase: 'serie' as const, tpv: '' }] } : {}) }
 }
 
 export type SalidaDias = {
