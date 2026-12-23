@@ -28,7 +28,7 @@
 
 import { descripcionRecibida, textoDiez } from './diezTexto.ts'
 import { pdfLigero } from './pdfLigero.ts'
-import type { AsientoParaApi, DiaParaApi, EmitidaParaApi, RecibidaParaApi } from './erp10Ficheros.ts'
+import type { AsientoParaApi, DiaParaApi, EmitidaParaApi, ParteParaApi, RecibidaParaApi } from './erp10Ficheros.ts'
 import { RETENCIONES_RECIBIDAS, retencionMedida } from './erp10Ficheros.ts'
 
 // X10c: la recibida y la emitida, como las lee la salida a ERP10 (erp10Ficheros.ts), con las cuentas
@@ -196,7 +196,10 @@ export function facturaEmitidaErp10(x: EmitidaParaApi, o: { hoy: string }): { fa
   const rec = x.rectifica ?? null
   if (rec && (!rec.numero.trim() || !/^\d{4}-\d{2}-\d{2}/.test(rec.fecha))) return { porque: 'Es una rectificativa sin el número o la fecha de la factura que corrige. No sale.' }
   if (rec && ret) return { porque: 'Es una rectificativa con retención, y por aquí no está medido. Métela a mano en ERP10.' }
-  if (rec ? x.total === 0 : x.total <= 0) return { porque: rec ? 'Es una rectificativa de importe cero. Métela a mano en ERP10.' : 'El total no es positivo, y por aquí no está medido. Sácala con el Excel.' }
+  // R16b · Una devolución del TPV: en negativo, sin la factura que corrige (el TPV no la dice y no se inventa). Medida en la C0009
+  // (1/1969, 23/12): la acepta, guarda igual los importes y su asiento cuadra (43 al haber, ventas y 477 al debe).
+  if (x.devolucion && (rec || ret || x.total >= 0)) return { porque: 'Es una devolución del TPV y no está en negativo, o lleva lo que una devolución no lleva. No sale.' }
+  if (x.devolucion ? false : rec ? x.total === 0 : x.total <= 0) return { porque: rec ? 'Es una rectificativa de importe cero. Métela a mano en ERP10.' : 'El total no es positivo, y por aquí no está medido. Sácala con el Excel.' }
   const descripcion = descripcionRecibida(numero, x.nombre)
   const fecha = aaaammdd(x.fechaAsiento)
   const tipos: Record<string, number> = {}
@@ -273,7 +276,15 @@ export type Envio = {
   alta_pedida_en?: string | null
   /** ESP5 · Lo que ERP10 no guardó como se mandó en una rectificativa: hasta que se mire y se dé el mes por igualado, no sale otra. */
   por_mirar?: string | null
+  /** R16b · Un día que va como su libro de IVA: cada una de sus facturas en ERP10, apuntada en cuanto entra. */
+  partes?: ParteEnviada[] | null
 }
+
+/**
+ * R16b · Una factura de un día repartido: su número y, cuando ha entrado, el que le dio ERP10. Se apunta antes de pedir el alta
+ * (`pedida_en`): si se corta a la mitad, al volver las que ya entraron no se repiten, y la que quedó en el aire se busca y se enlaza.
+ */
+export type ParteEnviada = { clase: 'serie' | 'nif' | 'devolucion'; numero: string; pedida_en: string; ejercicio?: string; serie?: string; documento?: number; mal?: string }
 
 /** X31 · 2 · Lo que la búsqueda en ERP10 necesita del envío: si ya pidió el alta antes (es lo suyo) y apuntarlo antes de escribir. */
 type DelEnvio = { propia: boolean; entryId: string; antes: () => Promise<void> }
@@ -473,10 +484,10 @@ async function rectificativaMal(fd: Record<string, unknown>, numero: string, d: 
   for (const k of ['TotalFactura', 'BaseImponible1', 'CuotaIVA1', 'TotalGastosIngresos']) if (cent(f[k]) !== cent(fd[k])) fuera.push(`${k} ${String(f[k] ?? 'vacío')} en vez de ${String(fd[k])}`)
   // Las fechas, por sus cifras: ERP10 las da como aaaammdd o como aaaa-mm-dd.
   const cifras = (v: unknown) => String(v ?? '').replace(/\D/g, '').slice(0, 8)
-  const rect = fd.TipoRectificativa != null
+  const rect = fd.TipoRectificativa != null, venta = fd.TipoAsiento === 1
   if (rect) for (const k of ['TipoRectificativa', 'FechaFacturaRectificativa']) if (cifras(f[k]) !== cifras(fd[k])) fuera.push(`${k} ${String(f[k] ?? 'vacío')} en vez de ${String(fd[k])}`)
   if (rect && numeroComparable(f.NumeroFacturaRectificativa) !== numeroComparable(fd.NumeroFacturaRectificativa)) fuera.push(`la factura que corrige, ${String(f.NumeroFacturaRectificativa || 'vacía')} en vez de ${String(fd.NumeroFacturaRectificativa)}`)
-  return fuera.length ? `ERP10 no ha guardado bien ${rect ? 'la rectificativa' : 'el abono'} ${numero} (serie ${d.serie}, asiento ${d.documento}): ${fuera.join('; ')}. No sale ${rect ? 'ninguna otra rectificativa hasta que la' : 'ningún otro abono hasta que lo'} corrijas en ERP10 y des el mes por igualado en el paso 3.` : null
+  return fuera.length ? `ERP10 no ha guardado bien ${rect ? 'la rectificativa' : venta ? 'la devolución' : 'el abono'} ${numero} (serie ${d.serie}, asiento ${d.documento}): ${fuera.join('; ')}. No sale ${venta ? 'ninguna otra rectificativa hasta que la' : 'ningún otro abono hasta que lo'} corrijas en ERP10 y des el mes por igualado en el paso 3.` : null
 }
 
 /** El PDF de una factura a su asiento de ERP10. A20v · La copia que sube, comprimida sin perder nada (el logo sin comprimir
@@ -681,8 +692,56 @@ export function facturaDiaErp10(x: DiaParaApi, o: { hoy: string }): { factura: R
   return { factura: { ...h.factura, NumeroFacturasIncluidas340: x.facturas, PrimerNumeroFactura340: x.primero.trim(), UltimoNumeroFactura340: x.ultimo.trim() } }
 }
 
+/** R16b · Una factura de un día repartido: la de los tickets de una serie, con su resumen; con NIF o devolución, como cualquier emitida. */
+export const facturaParteErp10 = (x: ParteParaApi, o: { hoy: string }) => (x.clase === 'serie' ? facturaDiaErp10(x, o) : facturaEmitidaErp10(x, o))
+
+/**
+ * R16b · Mete las facturas de un día repartido, una a una, y apunta cada una en su envío: antes de pedir el alta y en cuanto entra.
+ * Las que ya entraron en un intento anterior no se tocan. Si una ya está en ERP10 y no la escribió este envío, se para: no se
+ * enlaza sola (X31) y no se mete otra. Devuelve todas, en su orden, y si ERP10 no guardó bien una devolución.
+ */
+async function sacarPartes(partes: readonly ParteParaApi[], fds: readonly Record<string, unknown>[], v: Envio, p: PuertoEscribir): Promise<{ hechas: ParteHecha[]; mal: string | null }> {
+  // Los meses se leen una vez para todo el día: sus facturas tienen números distintos.
+  const meses = new Map<string, Promise<Record<string, unknown>[]>>()
+  const leeUnaVez: PuertoEscribir = { ...p, erp10: conMeses(p.erp10, meses) }
+  const lista: ParteEnviada[] = [...(v.partes ?? [])]
+  const hechas: ParteHecha[] = []
+  let mal: string | null = null
+  for (const [i, x] of partes.entries()) {
+    const k = lista.findIndex((q) => q.clase === x.clase && q.numero === x.numero)
+    const antes = k < 0 ? null : lista[k]
+    if (antes?.documento) { hechas.push(antes as ParteHecha); mal ??= antes.mal ?? null; continue }
+    const poner = async (q: ParteEnviada) => {
+      const n = lista.findIndex((y) => y.clase === q.clase && y.numero === q.numero)
+      if (n < 0) lista.push(q); else lista[n] = q
+      await p.poner(v.id, { partes: [...lista] })
+    }
+    const pedida: ParteEnviada = { clase: x.clase, numero: x.numero, pedida_en: new Date().toISOString() }
+    const r = await facturaEnErp10(fds[i], { clase: 'emitida', numero: x.numero, fechaAsiento: x.fechaAsiento }, leeUnaVez, { propia: !!antes, entryId: x.entryId, antes: () => poner(pedida) })
+    if ('duda' in r) throw new Error(`La factura ${x.numero} de ese día ya está en ERP10 (serie ${r.duda.serie}, asiento ${r.duda.documento}) y no la ha metido Sumied: no se mete otra vez ni sigue el día. Míralo en ERP10.`)
+    const hecha: ParteHecha = { ...pedida, ejercicio: r.ejercicio, serie: r.serie, documento: r.documento }
+    await poner(hecha)
+    hechas.push(hecha)
+    // Una devolución se lee de vuelta. Si está mal se apunta en ella: si luego se corta el día, al volver se sabe.
+    const suMal = x.clase === 'devolucion' ? await rectificativaMal(fds[i], x.numero, r, p) : null
+    if (suMal) { await poner({ ...hecha, mal: suMal }); mal ??= suMal }
+  }
+  return { hechas, mal }
+}
+type ParteHecha = ParteEnviada & { ejercicio: string; serie: string; documento: number }
+/** El mismo ERP10, con cada mes de facturas leído una sola vez. */
+function conMeses(erp10: PuertoEscribir['erp10'], meses: Map<string, Promise<Record<string, unknown>[]>>): PuertoEscribir['erp10'] {
+  return {
+    ...erp10,
+    altaFactura: (fd) => erp10.altaFactura(fd),
+    facturasDelMes: (m) => { const ya = meses.get(m) ?? erp10.facturasDelMes(m); meses.set(m, ya); return ya },
+  }
+}
+
 /**
  * X10e · Saca un día del TPV a ERP10: su factura del día y su cobro, con las mismas protecciones.
+ *   · R16b · Un día repartido, con todas las facturas de su libro de IVA (sacarPartes) en vez de una; el número del envío es el
+ *     de la primera, y todas van en `partes`. Lo que la factura del día lleva a gasto, en su asiento, como el cobro de abajo.
  *   · Un día de UN solo asiento (los de antes del R07): un solo envío para los dos. Se coge el asiento, se busca o se
  *     escribe la factura, después el cobro, y solo entonces queda «en ERP10» con los dos números (el del cobro, en
  *     cobro_serie y cobro_documento). Otro clic a la vez lo ve «en marcha»; si se corta a la mitad, al volver la
@@ -692,8 +751,14 @@ export function facturaDiaErp10(x: DiaParaApi, o: { hoy: string }): { factura: R
  */
 export async function sacarDia(x: DiaParaApi, cobro: { api: AsientoParaApi; aparte: boolean }, cuentasNuevas: readonly CuentaNueva[], p: PuertoEscribir): Promise<Resultado[]> {
   const base = { entryId: x.entryId, numero: x.numero, clase: 'dia' as const }
-  const hf = facturaDiaErp10(x, { hoy: p.hoy })
-  if ('porque' in hf) return [{ ...base, estado: 'no_pudo', porque: hf.porque }]
+  const partes = x.partes ?? null
+  const fds: Record<string, unknown>[] = []
+  for (const h of partes ? partes.map((q) => facturaParteErp10(q, { hoy: p.hoy })) : [facturaDiaErp10(x, { hoy: p.hoy })]) {
+    if ('porque' in h) return [{ ...base, estado: 'no_pudo', porque: h.porque }]
+    fds.push(h.factura)
+  }
+  const hg = x.gasto ? asientoErp10(x.gasto) : null
+  if (hg && 'porque' in hg) return [{ ...base, estado: 'no_pudo', porque: `Sus invitaciones: ${hg.porque}` }]
   const hc = asientoErp10(cobro.api)
   if ('porque' in hc) return [{ ...base, estado: 'no_pudo', porque: `Su cobro: ${hc.porque}` }]
   if (!p.erp10.apuntesDelMes || !p.erp10.altaApunte) return [{ ...base, estado: 'no_pudo', porque: 'Esta conexión no sabe escribir asientos, y el cobro del día es uno.' }]
@@ -711,16 +776,27 @@ export async function sacarDia(x: DiaParaApi, cobro: { api: AsientoParaApi; apar
     if (v.estado === 'duda') return [{ ...base, estado: 'duda', porque: v.motivo ?? undefined, ...(v.duda ? { duda: v.duda } : {}) }]
     return [{ ...base, estado: 'en_marcha', porque: 'Otro envío lo está metiendo en ERP10 ahora mismo (otra pestaña u otro clic). Espera un momento y vuelve a mirar.' }]
   }
-  const detallesCobro = hc.apunte.Detalles as { Cuenta: string }[]
-  let f: EnErp10, c: EnErp10 | null = null
+  // El asiento que va con la factura en el mismo envío: el cobro de un día de un solo asiento, o lo que el día lleva a gasto.
+  const suyo = cobro.aparte ? hg?.apunte ?? null : hc.apunte
+  let f: EnErp10, c: EnErp10 | null = null, mal: string | null = null
   try {
-    await altasDeCuentas([x.cliente, ...x.ingresos.map((g) => g.cuenta), ...(cobro.aparte ? [] : detallesCobro.map((l) => l.Cuenta))], cuentasNuevas, p)
-    const rf = await facturaEnErp10(hf.factura, { clase: 'emitida', numero: x.numero, fechaAsiento: x.fechaAsiento }, p, delEnvio(v, p))
-    if ('duda' in rf) return [await enDuda(v.id, base, rf.duda, p, { dia: true })]
-    f = rf
-    if (!cobro.aparte) {
-      const rc = await apunteEnErp10(hc.apunte, x.entryId, p, v.decision === 'otro', delEnvio(v, p))
-      if ('duda' in rc) return [await enDuda(v.id, base, rc.duda, p, { dia: true })]
+    await altasDeCuentas([...(partes ?? [x]).flatMap((q) => [q.cliente, ...q.ingresos.map((g) => g.cuenta)]), ...((suyo?.Detalles ?? []) as { Cuenta: string }[]).map((l) => l.Cuenta)], cuentasNuevas, p)
+    if (partes) {
+      const r = await sacarPartes(partes, fds, v, p)
+      mal = r.mal
+      f = { ...r.hechas[0], enlazada: false }
+    } else {
+      const rf = await facturaEnErp10(fds[0], { clase: 'emitida', numero: x.numero, fechaAsiento: x.fechaAsiento }, p, delEnvio(v, p))
+      if ('duda' in rf) return [await enDuda(v.id, base, rf.duda, p, { dia: true })]
+      f = rf
+    }
+    if (suyo) {
+      const rc = await apunteEnErp10(suyo, x.entryId, p, v.decision === 'otro', delEnvio(v, p))
+      if ('duda' in rc) {
+        // R16b · Con las facturas del día ya dentro no hay duda que resolver en la pantalla («es la misma» es para una factura).
+        if (partes) throw new Error(`En ERP10 ya hay un asiento (serie ${rc.duda.serie}, ${rc.duda.documento}) como el de las invitaciones de ese día, y no lo ha metido Sumied. Míralo en ERP10.`)
+        return [await enDuda(v.id, base, rc.duda, p, { dia: true })]
+      }
       c = rc
     }
   } catch (err) {
@@ -728,9 +804,10 @@ export async function sacarDia(x: DiaParaApi, cobro: { api: AsientoParaApi; apar
     await p.poner(v.id, { estado: 'no_pudo', motivo: porque, dia: true })
     return [{ ...base, estado: 'no_pudo', porque }]
   }
-  await p.poner(v.id, { estado: 'en_erp10', erp10_ejercicio: f.ejercicio, erp10_serie: f.serie, erp10_documento: f.documento, enlazada: f.enlazada, motivo: null, dia: true,
+  await p.poner(v.id, { estado: 'en_erp10', erp10_ejercicio: f.ejercicio, erp10_serie: f.serie, erp10_documento: f.documento, enlazada: f.enlazada, motivo: null, dia: true, ...(mal ? { por_mirar: mal } : {}),
     ...(c ? { cobro_serie: c.serie, cobro_documento: c.documento } : {}) })
   return conCobro({ ...base, estado: 'en_erp10', ejercicio: f.ejercicio, serie: f.serie, documento: f.documento, enlazada: f.enlazada, pdf: null, sinApuntar: true,
+    ...(mal ? { porque: mal, pararRectificativas: true } : {}),
     ...(c ? { cobro: { serie: c.serie, documento: c.documento, enlazado: c.enlazada } } : {}) })
 }
 

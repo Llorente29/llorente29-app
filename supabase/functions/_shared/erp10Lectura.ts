@@ -160,15 +160,25 @@ export const SIN_DIAS: DiasPorSalir = { dias: [], contado: [], cuentas: [], yaSa
 
 /**
  * Los días del TPV por salir. R16: con `libro` (conta_erp10_dias_tpv_libro: las filas del libro de IVA de cada día, con la 430
- * del cliente de cada factura con NIF, y esas 430 con su NIF), cada día lleva su libro y las cuentas, las de sus clientes.
+ * del cliente de cada factura con NIF, y esas 430 con su NIF), cada día lleva su libro y las cuentas, las de sus clientes. R16b:
+ * con `ventas` (conta_erp10_dias_tpv_ventas), cada factura lleva cuánto vende en cada cuenta.
  */
-export function aDias(r: Record<string, unknown>, libro?: Record<string, unknown> | null): DiasPorSalir {
+export function aDias(r: Record<string, unknown>, libro?: Record<string, unknown> | null, ventas?: Record<string, unknown> | null): DiasPorSalir {
   const o = (x: unknown) => (x === 'revo' || x === 'folvy' ? x : null)
   const num = (x: unknown) => (x == null ? null : Number(x))
   const delLibro = (libro?.dias ?? {}) as Record<string, Record<string, unknown>[]>
+  // Las de una factura suelta (con NIF o devolución), por su número; las de los tickets de una serie, sin número.
+  const deVentas = (ventas?.dias ?? {}) as Record<string, Record<string, unknown>[]>
+  const aMedias = new Set(((ventas?.aMedias ?? []) as unknown[]).map(String))
+  const ventasDe = (id: string, f: Record<string, unknown>) => {
+    const suelta = f.tipo === 'F1' || /^R/.test(String(f.tipo))
+    const suyas = (deVentas[id] ?? []).filter((v) => (f.serie == null || v.serie === f.serie) && (suelta ? v.tipo === f.tipo && String(v.numero) === String(f.numero) : v.numero == null))
+    return suyas.length ? suyas.map((v) => ({ cuenta: String(v.cuenta), importe: n(v.base) })) : null
+  }
   const filasLibro = (id: string): FilaLibroErp10[] | null => (delLibro[id] ? delLibro[id].map((f) => ({
     tipo: String(f.tipo), serie: s(f.serie), numero: s(f.numero), hasta: s(f.hasta), documentos: n(f.documentos),
     nif: s(f.nif), nombre: s(f.nombre), pct: n(f.pct), base: n(f.base), cuota: n(f.cuota), total: n(f.total), cliente: s(f.cliente),
+    ventas: ventasDe(id, f),
   })) : null)
   const deClientes = ((libro?.cuentas ?? []) as Record<string, unknown>[]).map((c) => ({
     codigo: String(c.codigo), plantilla: String(c.plantilla), nombre: String(c.nombre ?? ''), nif: s(c.nif), gastoHabitual: null,
@@ -182,7 +192,7 @@ export function aDias(r: Record<string, unknown>, libro?: Record<string, unknown
         cuenta: String(l.cuenta), plantilla: String(l.plantilla), nombre: String(l.nombre ?? ''), debe: n(l.debe), haber: n(l.haber),
         tipoIva: num(l.tipoIva), baseIva: num(l.baseIva), libro: s(l.libro),
       })),
-      libro: filasLibro(String(d.entryId)),
+      libro: filasLibro(String(d.entryId)), ...(aMedias.has(String(d.entryId)) ? { aMedias: true } : {}),
     })),
     contado: ((r.contado ?? []) as Record<string, unknown>[]).map((c) => ({ codigo: String(c.codigo), plantilla: String(c.plantilla), nombre: String(c.nombre ?? '') })),
     cuentas: [...((r.cuentas ?? []) as Record<string, unknown>[]).map((c) => ({

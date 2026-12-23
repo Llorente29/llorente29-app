@@ -330,12 +330,14 @@ async function invocarUnaVez(body: Fila): Promise<Fila> {
 /** X10c · Lo que salió por la conexión (en ERP10, con su número): para casarlo en el paso 3. */
 export async function leerEnviosErp10(accountId: string, companyId: string): Promise<EnvioErp10[]> {
   hayBase()
-  const filas = await leerTodas<Fila>((a, b) => tabla('conta_erp10_envio').select('entry_id, clase, dia, erp10_serie, erp10_documento, cobro_serie, cobro_documento').eq('account_id', accountId).eq('company_id', companyId)
+  const filas = await leerTodas<Fila>((a, b) => tabla('conta_erp10_envio').select('entry_id, clase, dia, erp10_serie, erp10_documento, cobro_serie, cobro_documento, partes').eq('account_id', accountId).eq('company_id', companyId)
     .eq('estado', 'en_erp10').order('id').range(a, b), 'lo que salió por la conexión')
   // X10e · Un día del TPV (su factura, o su cobro aparte) se casa como día; el de un solo asiento, con los dos números.
   return filas.filter((x) => x.erp10_documento != null)
     .map((x) => ({ entryId: String(x.entry_id), clase: x.dia === true ? 'dia' : String(x.clase), serie: String(x.erp10_serie ?? ''), documento: Number(x.erp10_documento),
-      ...(x.cobro_documento != null ? { cobro: { serie: String(x.cobro_serie ?? ''), documento: Number(x.cobro_documento) } } : {}) }))
+      ...(x.cobro_documento != null ? { cobro: { serie: String(x.cobro_serie ?? ''), documento: Number(x.cobro_documento) } } : {}),
+      // R16b · Un día repartido: todas sus facturas en ERP10 (la primera es la de arriba).
+      ...(Array.isArray(x.partes) && x.partes.length > 1 ? { mas: (x.partes as Fila[]).slice(1).filter((q) => q.documento != null).map((q) => ({ serie: String(q.serie ?? ''), documento: Number(q.documento) })) } : {}) }))
 }
 
 // ── X10f · Lo validado sale solo a ERP10: lo que dicen la ficha, la barra y la lista de hoy ──────────

@@ -15,10 +15,14 @@
 
 import type { Comprobar } from '@/modules/conta/erp10/comparar'
 
-export type EnvioErp10 = { entryId: string; clase: string; serie: string; documento: number; cobro?: { serie: string; documento: number } }
+export type EnvioErp10 = {
+  entryId: string; clase: string; serie: string; documento: number; cobro?: { serie: string; documento: number }
+  /** R16b · Un día que fue como su libro de IVA: sus otras facturas en ERP10. */
+  mas?: { serie: string; documento: number }[]
+}
 
 /** Los números de ERP10 que hay que leer para casar: el de cada envío y, en un día de un solo asiento, el de su cobro. */
-export const documentosACasar = (envios: readonly EnvioErp10[]) => envios.flatMap((e) => [{ serie: e.serie, documento: e.documento }, ...(e.cobro ? [e.cobro] : [])])
+export const documentosACasar = (envios: readonly EnvioErp10[]) => envios.flatMap((e) => [{ serie: e.serie, documento: e.documento }, ...(e.mas ?? []), ...(e.cobro ? [e.cobro] : [])])
 export type DocumentoErp10 = { serie: string; documento: number; lineas: { cuenta: string; importe: number }[] }
 export type Casada = {
   entryId: string; numero: string; serie: string; documento: number
@@ -36,6 +40,21 @@ const porCuenta = (ls: readonly { cuenta: string; importe: number }[]) => {
   for (const [k, v] of m) if (v === 0) m.delete(k)
   return m
 }
+/**
+ * R16b · Las 430 que solo están en ERP10 (los clientes con NIF de un día) se suman a la única 43 del día en Sumied que no casa: si
+ * con eso queda igual, es el mismo dinero con otro detalle. Si no hay una sola, o no da al céntimo, se queda como está (y se dice).
+ */
+function conSusClientes(sumied: ReadonlyMap<string, number>, erp10: ReadonlyMap<string, number>): ReadonlyMap<string, number> {
+  const solas = [...erp10].filter(([k]) => /^43/.test(k) && !sumied.has(k))
+  const noCasan = [...sumied].filter(([k, v]) => /^43/.test(k) && (erp10.get(k) ?? 0) !== v)
+  if (!solas.length || noCasan.length !== 1) return erp10
+  const [contado, importe] = noCasan[0]
+  const junto = (erp10.get(contado) ?? 0) + solas.reduce((t, [, v]) => t + v, 0)
+  if (junto !== importe) return erp10
+  const m = new Map(erp10)
+  for (const [k] of solas) m.delete(k)
+  return m.set(contado, junto)
+}
 const debe = (m: ReadonlyMap<string, number>) => [...m.values()].reduce((t, v) => t + Math.max(v, 0), 0)
 
 /** Cada factura salida por la conexión, casada con lo que ERP10 tiene con su número. Las de fuera de la comparación (otra fecha) no salen. */
@@ -47,17 +66,23 @@ export function casarFacturas(envios: readonly EnvioErp10[], docs: readonly Docu
     const a = base.asientos.find((x) => x.entryId === e.entryId)
     if (!a) continue
     const numero = e.clase === 'asiento' || e.clase === 'dia' ? `${a.serie}/${a.numero ?? '—'}` : a.factura ?? `${a.serie}/${a.numero ?? '—'}`
-    const num = e.cobro ? `${e.serie}/${e.documento} y su cobro ${e.cobro.serie}/${e.cobro.documento}` : `${e.serie}/${e.documento}`
+    const suyo = e.cobro ? `${e.cobro.serie}/${e.cobro.documento}` : ''
+    const num = e.mas?.length ? `${e.serie}/${e.documento} y ${e.mas.length} ${e.mas.length === 1 ? 'factura' : 'facturas'} más${suyo ? `, y sus invitaciones ${suyo}` : ''}`
+      : suyo ? `${e.serie}/${e.documento} y su cobro ${suyo}` : `${e.serie}/${e.documento}`
     const comun = { entryId: e.entryId, numero, serie: e.serie, documento: e.documento, clase: e.clase }
     const d = doc.get(`${e.serie}/${e.documento}`)
     const dc = e.cobro ? doc.get(`${e.cobro.serie}/${e.cobro.documento}`) : null
     const la = e.clase === 'asiento' || e.clase === 'dia' ? 'lo' : 'la'
-    if (!d || (e.cobro && !dc)) {
-      const falta = !d ? `${e.serie}/${e.documento}` : `${e.cobro!.serie}/${e.cobro!.documento}`
-      r.push({ ...comun, estado: 'no_esta', detalle: `Salió como ${num} y ERP10 ya no tiene ${e.cobro ? `el ${falta}` : 'ese número'}: ${la} han borrado o cambiado allí.` }); continue
+    const mas = (e.mas ?? []).map((q) => ({ num: `${q.serie}/${q.documento}`, doc: doc.get(`${q.serie}/${q.documento}`) }))
+    const sinMas = mas.find((q) => !q.doc)
+    if (!d || sinMas || (e.cobro && !dc)) {
+      const falta = !d ? `${e.serie}/${e.documento}` : sinMas ? sinMas.num : suyo
+      r.push({ ...comun, estado: 'no_esta', detalle: `Salió como ${num} y ERP10 ya no tiene ${e.cobro || mas.length ? `el ${falta}` : 'ese número'}: ${la} han borrado o cambiado allí.` }); continue
     }
     const sumied = porCuenta(a.lineas.map((l) => ({ cuenta: aErp.get(l.cuenta) ?? l.cuenta, importe: c(l.importe) })))
-    const erp10 = porCuenta([...d.lineas, ...(dc?.lineas ?? [])])
+    const deErp10 = porCuenta([...d.lineas, ...mas.flatMap((q) => q.doc!.lineas), ...(dc?.lineas ?? [])])
+    // R16b · En ERP10 cada factura con NIF va a su cliente, y en el diario de Sumied todo el día va a «Clientes de contado».
+    const erp10 = e.clase === 'dia' ? conSusClientes(sumied, deErp10) : deErp10
     const [ts, te] = [debe(sumied), debe(erp10)]
     if (ts !== te) { r.push({ ...comun, estado: 'distinta', detalle: `En ERP10 ${e.cobro ? `el ${num}` : `la ${num}`} suma ${eur(te)} y en Sumied ${eur(ts)}.` }); continue }
     const cuentas = [...new Set([...sumied.keys(), ...erp10.keys()])].sort()

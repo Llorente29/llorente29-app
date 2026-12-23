@@ -9,7 +9,7 @@ import { carpetaDe, type BaseCruda } from './erp10DesdeLaBase.ts'
 import { marcarIspInterior } from './erp10IspInterior.ts'
 import { contenidoDeAsiento, huellaAsiento } from './erp10Huella.ts'
 import { todas } from './erp10LibroLeer.ts'
-import { numeroErp10, type Envio, type PuertoEscribir, type Subclase } from './erp10Escribir.ts'
+import { numeroErp10, type Envio, type ParteEnviada, type PuertoEscribir, type Subclase } from './erp10Escribir.ts'
 import type { Probada, PuertoApuntar } from './erp10Sacar.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -30,12 +30,13 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
   const { data: ab } = await db.from('conta_erp10_salida_empresa').select('abonos_solos').eq('company_id', companyId).maybeSingle()
   // R16 · Y el libro de IVA de cada día del TPV (conta_erp10_dias_tpv_libro, de la 20261122T0810): un día repartido no sale por
   // la conexión como una sola factura (Julio, 22/11).
-  const [porSalir, recibidas, emitidas, asientos, dias, libroDias] = await Promise.all([
+  // R16b · Y cuánto vende cada una de sus facturas en cada cuenta.
+  const [porSalir, recibidas, emitidas, asientos, dias, libroDias, ventasDias] = await Promise.all([
     leer('conta_erp10_por_salir'), leer('conta_erp10_recibidas_por_salir'), leer('conta_erp10_emitidas_por_salir'),
-    leer('conta_erp10_asientos_por_salir'), leer('conta_erp10_dias_tpv_por_salir'), leer('conta_erp10_dias_tpv_libro'),
+    leer('conta_erp10_asientos_por_salir'), leer('conta_erp10_dias_tpv_por_salir'), leer('conta_erp10_dias_tpv_libro'), leer('conta_erp10_dias_tpv_ventas'),
   ])
   // A30 · Las ISP, si son de España (las únicas que salen por la conexión).
-  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, abonosSolos: ab?.abonos_solos === true, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
+  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, ventasDias, abonosSolos: ab?.abonos_solos === true, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
 }
 
 /**
@@ -46,9 +47,10 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
  * que se rehace puede ser ese mismo. Queda en duda para una persona, no se manda otra vez.
  */
 export async function numerosUsados(srv: Db, o: { accountId: string; companyId: string }, entryId: string): Promise<Set<string>> {
-  const filas = await todas((a, b) => srv.from('conta_erp10_envio').select('erp10_ejercicio, erp10_serie, erp10_documento, cobro_serie, cobro_documento, journal_entry!inner(status)').eq('company_id', o.companyId).eq('account_id', o.accountId)
+  const filas = await todas((a, b) => srv.from('conta_erp10_envio').select('erp10_ejercicio, erp10_serie, erp10_documento, cobro_serie, cobro_documento, partes, journal_entry!inner(status)').eq('company_id', o.companyId).eq('account_id', o.accountId)
     .eq('estado', 'en_erp10').eq('journal_entry.status', 'validado').neq('entry_id', entryId).order('id').range(a, b), 'los números de ERP10 que ya son de Sumied')
-  return new Set(filas.flatMap((x) => [numeroErp10(x.erp10_ejercicio, x.erp10_serie, x.erp10_documento), ...(x.cobro_documento ? [numeroErp10(x.erp10_ejercicio, x.cobro_serie, x.cobro_documento)] : [])]))
+  return new Set(filas.flatMap((x) => [numeroErp10(x.erp10_ejercicio, x.erp10_serie, x.erp10_documento), ...(x.cobro_documento ? [numeroErp10(x.erp10_ejercicio, x.cobro_serie, x.cobro_documento)] : []),
+    ...((x.partes ?? []) as ParteEnviada[]).filter((q) => q.documento).map((q) => numeroErp10(q.ejercicio, q.serie, q.documento))]))
 }
 
 /**

@@ -1,0 +1,43 @@
+{
+ "_que": "R16b · Un día del TPV por la conexión con ERP10 · contexto medido en PRODUCCIÓN en solo lectura (filas estimadas de pg_class): la 2100 añade una columna y dos funciones y cambia siete. El de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-23T08:08Z",
+ "tanda": {
+  "supabase/migrations/20261223T2100_8fw50o_dia_por_la_conexion.sql": "6cc7ca8b8d7696f61ca05acd18991131"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_erp10_envio",
+   "public.conta_tpv_dia",
+   "public.conta_tpv_documento",
+   "public.conta_tpv_impuesto",
+   "public.vat_book_entry",
+   "public.company_account",
+   "public.company"
+  ],
+  "funciones": [
+   "public.conta_erp10_por_salir",
+   "public._conta_traer_lo_nuevo_conocidos",
+   "public._conta_traer_lo_nuevo",
+   "public._conta_erp10_traida_sola_esta",
+   "public.conta_erp10_cambios_comparar",
+   "public.conta_erp10_cuadre_sociedad_asientos",
+   "public.conta_asiento_por_que_no_borrar"
+  ],
+  "filas": {
+   "public.conta_erp10_envio": 1104,
+   "public.conta_tpv_dia": 31,
+   "public.conta_tpv_documento": 2674,
+   "public.conta_tpv_impuesto": 2674,
+   "public.vat_book_entry": 15184,
+   "public.company_account": 6431,
+   "public.company": 218
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -28,6 +28,8 @@ export interface PuertoApuntar {
 export type Corrige = 'emitida' | 'recibida'
 export function corrige(x: ParaEscribir): Corrige | null {
   if (x.clase === 'emitida') return x.api.rectifica ? 'emitida' : null
+  // R16b · Un día del TPV con una devolución: va en negativo y se vigila igual que una rectificativa de venta.
+  if (x.clase === 'dia') return x.api.partes?.some((q) => q.clase === 'devolucion') ? 'emitida' : null
   return x.clase === 'recibida' && x.api.abonoPorApi ? 'recibida' : null
 }
 
