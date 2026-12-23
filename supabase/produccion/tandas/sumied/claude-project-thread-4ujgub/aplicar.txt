@@ -1,0 +1,7 @@
+# MSN1 · Lo que manda MsNotifica (Julio, 23/12). Rama claude/project-thread-4ujgub.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2330  Solo añade: dos tablas del servidor (la dirección de cada despacho y lo recibido) y tres funciones. Ninguna fila cambia. Nada en
+#         el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4ujgub.sql
+supabase/migrations/20261223T2330_4ujgub_msn1_msnotifica.sql

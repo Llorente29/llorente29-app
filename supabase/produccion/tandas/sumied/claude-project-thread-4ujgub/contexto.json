@@ -1,0 +1,19 @@
+{
+ "_que": "MSN1 · Lo que manda MsNotifica · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T15:00Z",
+ "tanda": {
+  "supabase/migrations/20261223T2330_4ujgub_msn1_msnotifica.sql": "04d27957921cd76c9e522249995f8063"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
