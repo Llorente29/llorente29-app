@@ -1,0 +1,17 @@
+# FRANGO 2026 · Bloque 1: fuera el banco de la otra sociedad, la tarjeta de octubre, los traspasos y el ajuste 4/2 (23/12).
+# Rama claude/project-thread-jqgk4a. Se ensaya y se aplica desde main, antes de fusionar. EN DOS PASOS: primero la 2340 sola (64 asientos, los primeros
+# con fecha anterior al 01/10 que van a ERP10); cuando ERP10 los tiene, se añaden aquí la 2345 y la 2350.
+#
+#   2340  DATOS de Frango: 64 asientos nuevos, la cuenta 43000098, la forma «Tarjeta» del TPV y la salida a ERP10 desde el 01/01/2026. AUTORIZO con su
+#         nombre. Para si algo no está como se midió el 23/12. Salen después solos a ERP10.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/frango-bloque1-jqgk4a.sql
+supabase/migrations/20261223T2340_jqgk4a_frango_tarjeta_traspasos_ajuste.sql
+sin-vuelta-atras: supabase/migrations/20261223T2340_jqgk4a_frango_tarjeta_traspasos_ajuste.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace con otro asiento. El respaldo guarda los ajustes de antes.
+esperado: frango-bloque1-jqgk4a · tarjeta de octubre en el banco de la otra sociedad = 0.00
+esperado: frango-bloque1-jqgk4a · traspasos propios sin corregir = 0.00
+esperado: frango-bloque1-jqgk4a · ajuste 4/2 sin anular = 0.00
+esperado: frango-bloque1-jqgk4a · cobros de la otra sociedad sin sacar = como antes
+esperado: frango-bloque1-jqgk4a · pagos de la otra sociedad sin sacar = como antes
+esperado: frango-bloque1-jqgk4a · gasto de la otra sociedad sin sacar = como antes
+esperado: frango-bloque1-jqgk4a · lo traído de ERP10 en 2026 · cuántos · debe = como antes

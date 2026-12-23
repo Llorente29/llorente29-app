@@ -1,0 +1,31 @@
+{
+ "_que": "Frango · bloque 1, primer paso · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T15:54Z",
+ "tanda": {
+  "supabase/migrations/20261223T2340_jqgk4a_frango_tarjeta_traspasos_ajuste.sql": "d81dd02881f3112fc3158865d1d41f3d"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company_account",
+   "public.company_account_log",
+   "public.conta_erp10_salida_empresa",
+   "public.conta_tpv_forma_cuenta",
+   "public.fiscal_year"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.company_account": 6431,
+   "public.company_account_log": 442,
+   "public.conta_erp10_salida_empresa": 251,
+   "public.conta_tpv_forma_cuenta": 0,
+   "public.fiscal_year": 12
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
