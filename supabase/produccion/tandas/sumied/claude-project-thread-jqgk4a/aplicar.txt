@@ -1,16 +1,15 @@
-# FRANGO 2026 · Bloque 1: fuera el banco de la otra sociedad, la tarjeta de octubre, y los traspasos (23/12).
-# Rama claude/project-thread-jqgk4a. Se ensaya y se aplica desde main, antes de fusionar. EN DOS PASOS: primero la 2340 sola (63 asientos, los primeros
-# con fecha anterior al 01/10 que van a ERP10); cuando ERP10 los tiene, van la 2345 y la 2350; la 2355 (el 4/2), solo con el sí de Julio.
-#
-#   2340  DATOS de Frango: 63 asientos nuevos, la cuenta 43000098, la forma «Tarjeta» del TPV y la salida a ERP10 desde el 01/01/2026. AUTORIZO con su
-#         nombre. Para si algo no está como se midió el 23/12. Salen después solos a ERP10.
+# FRANGO 2026 · Bloque 1: fuera el banco de la otra sociedad, la tarjeta de octubre, los traspasos y el ajuste 4/2 (23/12).
+# Rama claude/project-thread-jqgk4a. Se ensaya y se aplica desde main, antes de fusionar. POR PASOS, cada uno solo:
+#   hecho  2340  63 asientos (tarjeta de octubre y traspasos).
+#   ahora  2355  DATOS de Frango: 1 asiento, anula el ajuste 4/2 del 31/03 menos su IVA. AUTORIZO con su nombre: Julio, 23/12 17:06, «Sí, anularlo».
+#   luego  2345 y 2350 (los 1.633 movimientos del banco de la otra sociedad).
 # Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
 cuenta: scripts/conta/produccion/cuentas/frango-bloque1-jqgk4a.sql
-supabase/migrations/20261223T2340_jqgk4a_frango_tarjeta_y_traspasos.sql
-sin-vuelta-atras: supabase/migrations/20261223T2340_jqgk4a_frango_tarjeta_y_traspasos.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace con otro asiento. El respaldo guarda los ajustes de antes.
-esperado: frango-bloque1-jqgk4a · tarjeta de octubre en el banco de la otra sociedad = 0.00
-esperado: frango-bloque1-jqgk4a · traspasos propios sin corregir = 0.00
-esperado: frango-bloque1-jqgk4a · ajuste 4/2 sin anular = como antes
+supabase/migrations/20261223T2355_jqgk4a_frango_ajuste_4_2.sql
+sin-vuelta-atras: supabase/migrations/20261223T2355_jqgk4a_frango_ajuste_4_2.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace con otro asiento.
+esperado: frango-bloque1-jqgk4a · tarjeta de octubre en el banco de la otra sociedad = como antes
+esperado: frango-bloque1-jqgk4a · traspasos propios sin corregir = como antes
+esperado: frango-bloque1-jqgk4a · ajuste 4/2 sin anular = 0.00
 esperado: frango-bloque1-jqgk4a · cobros de la otra sociedad sin sacar = como antes
 esperado: frango-bloque1-jqgk4a · pagos de la otra sociedad sin sacar = como antes
 esperado: frango-bloque1-jqgk4a · gasto de la otra sociedad sin sacar = como antes

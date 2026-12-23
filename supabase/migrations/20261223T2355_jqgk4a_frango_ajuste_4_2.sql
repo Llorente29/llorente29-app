@@ -1,12 +1,12 @@
 -- supabase/migrations/20261223T2355_jqgk4a_frango_ajuste_4_2.sql
 --
 -- FRANGO 2026 · BLOQUE 1 · EL AJUSTE 4/2 DEL 31/03, SIN DOCUMENTO. Solo la empresa bd73d3ae-… (1557 en ERP10).
--- NO SE APLICA SIN EL SÍ DE JULIO a su tarjeta del 23/12 («¿Anulo en Frango el ajuste de la otra gestoría del 31/03?»).
+-- CON EL SÍ DE JULIO, 23/12 17:06: «Sí, anularlo», a su tarjeta «¿Anulo en Frango el ajuste de la otra gestoría del 31/03?».
 --
 -- Se anula, en su fecha, lo que no es IVA. Parecía un arreglo global de los traspasos del primer trimestre: con ellos corregidos uno a uno (2340), quedarían
 -- arreglados dos veces. Su parte de IVA (3.744,88 entre la 472 y la 477) no se toca aquí: queda en la 55500000 y se resuelve con el IVA del 4T.
 --
--- autorizo: 20261223T2355_jqgk4a_frango_ajuste_4_2.sql (pendiente del sí de Julio).
+-- autorizo: 20261223T2355_jqgk4a_frango_ajuste_4_2.sql (Julio, 23/12 17:06, «Sí, anularlo»).
 -- destruye: nada. Un asiento nuevo. Nada en el camino del pedido.
 -- SIN VUELTA ATRÁS, a propósito: un asiento validado no se borra, y a los minutos está en ERP10.
 
