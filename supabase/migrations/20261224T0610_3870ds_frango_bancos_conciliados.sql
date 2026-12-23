@@ -235,24 +235,27 @@ begin
   -- 1 · Cada movimiento con su asiento. ---------------------------------------------------------------------------------------------
   create temp table _fr_mov on commit drop as
   select z.b, z.n, to_date('2026' || split_part(z.t, ' ', 1), 'YYYYMMDD') as dia, split_part(z.t, ' ', 2)::bigint as cent, split_part(z.t, ' ', 3) as clave,
-         null::uuid as entry_id, null::date as dia_libro, null::text as concepto, null::text as huella, null::text as suave
+         case z.b when 'S' then '57200002' else '57200001' end as cta, null::uuid as entry_id, null::date as dia_libro, null::uuid as mov, null::text as concepto, null::text as huella, null::text as suave
     from (select 'S' as b, n, t from regexp_split_to_table(btrim(v_s, E' \n'), E',\\s*') with ordinality x(t, n)
           union all
           select 'C', n, t from regexp_split_to_table(btrim(v_c, E' \n'), E',\\s*') with ordinality x(t, n)) z;
-  update _fr_mov f set entry_id = e.id, dia_libro = e.entry_date
-    from public.journal_entry e join public.fiscal_year y on y.id = e.fiscal_year_id and y.code = '2026'
-   where f.clave like 'm%' and e.company_id = v_e and e.source_type = 'migrated' and e.series = 3 and e.number = substr(f.clave, 2)::int and e.status = 'validado';
-  update _fr_mov f set entry_id = e.id, dia_libro = e.entry_date
-    from public.conta_respaldo_3870ds_frango k join public.journal_entry e on e.id = k.entry_id and e.company_id = v_e and e.status = 'validado'
-   where f.clave like 'r%' and k.que = 'banco'
-     and ((k.banco = f.b and k.linea = substr(f.clave, 2)::int) or (f.b = 'C' and k.banco = 'S' and k.linea_par = substr(f.clave, 2)::int));
-  -- El texto, el del apunte del banco en su asiento: y de paso, que lleve ese banco por ese importe, en su lado.
-  update _fr_mov f set concepto = coalesce(nullif(trim(l.concept), ''), 'Movimiento del banco')
-    from public.journal_line l join public.company_account a on a.id = l.company_account_id
-   where l.entry_id = f.entry_id and a.code = case f.b when 'S' then '57200002' else '57200001' end and l.debit - l.credit = f.cent / 100.0;
+  -- (Cada dato, por su índice y fila a fila: así no depende de lo que el planificador suponga de una tabla recién hecha.)
+  update _fr_mov f set entry_id = (select e.id from public.journal_entry e
+                                    where e.company_id = v_e and e.fiscal_year_id = (select y.id from public.fiscal_year y where y.company_id = v_e and y.code = '2026')
+                                      and e.series = 3 and e.number = substr(f.clave, 2)::int and e.source_type = 'migrated' and e.status = 'validado')
+   where f.clave like 'm%';
+  update _fr_mov f set entry_id = (select k.entry_id from public.conta_respaldo_3870ds_frango k
+                                    where k.que = 'banco' and ((k.banco = f.b and k.linea = substr(f.clave, 2)::int) or (f.b = 'C' and k.banco = 'S' and k.linea_par = substr(f.clave, 2)::int)))
+   where f.clave like 'r%';
+  update _fr_mov f set dia_libro = (select e.entry_date from public.journal_entry e where e.id = f.entry_id and e.company_id = v_e and e.status = 'validado'),
+    -- El texto, el del apunte del banco en su asiento: y de paso, que lleve ese banco por ese importe, en su lado.
+         concepto = (select coalesce(nullif(trim(l.concept), ''), 'Movimiento del banco') from public.journal_line l join public.company_account a on a.id = l.company_account_id
+                      where l.entry_id = f.entry_id and a.company_id = v_e and a.code = f.cta and l.debit - l.credit = f.cent / 100.0);
   update _fr_mov f set huella = to_char(f.dia, 'YYYY-MM-DD') || '|' || f.cent || '||||' || q.k, suave = to_char(f.dia, 'YYYY-MM-DD') || '|' || f.cent || '|' || q.k
     from (select b, n, row_number() over (partition by b, dia, cent order by n) as k from _fr_mov) q where q.b = f.b and q.n = f.n;
-  select count(*) into v_n from _fr_mov where entry_id is null or concepto is null;
+  create index on _fr_mov (entry_id);
+  analyze _fr_mov;
+  select count(*) into v_n from _fr_mov where entry_id is null or dia_libro is null or concepto is null;
   if v_n > 0 then raise exception 'Frango · Bancos: % movimientos sin su asiento por ese importe. No se toca nada.', v_n; end if;
   if (select count(*) filter (where b = 'S') || ' ' || count(*) filter (where b = 'C') || ' ' || count(distinct (b, entry_id)) || ' ' || count(distinct entry_id)
              || ' ' || count(*) filter (where dia <> dia_libro) from _fr_mov) <> '968 784 1752 1739 1' then
@@ -262,7 +265,7 @@ begin
   select count(*) into v_n from public.journal_line l join public.journal_entry e on e.id = l.entry_id join public.company_account a on a.id = l.company_account_id
    where e.company_id = v_e and a.code in ('57200001', '57200002') and e.entry_date between date '2026-01-01' and date '2026-12-22' and e.series <> 9
      and e.status in ('validado', 'propuesto', 'borrador', 'anulado')
-     and not exists (select 1 from _fr_mov f where f.entry_id = e.id and case f.b when 'S' then '57200002' else '57200001' end = a.code);
+     and not exists (select 1 from _fr_mov f where f.entry_id = e.id and f.cta = a.code);
   if v_n > 0 then raise exception 'Frango · Bancos: % apuntes del libro no están en el extracto. No se toca nada.', v_n; end if;
 
   -- 2 · Las dos cuentas, con su IBAN y su 572. ----------------------------------------------------------------------------------------
@@ -302,11 +305,9 @@ begin
   end loop;
 
   -- 4 · Cada movimiento, con su asiento. ----------------------------------------------------------------------------------------------
-  for r in
-    select f.*, b.id as mov, count(*) over (partition by f.entry_id) as lados
-      from _fr_mov f join public.bank_movement b on b.company_id = v_e and b.fingerprint = f.huella and b.treasury_account_id = case f.b when 'S' then v_ts else v_tc end
-     order by f.dia, f.b, f.n
-  loop
+  update _fr_mov f set mov = (select b.id from public.bank_movement b where b.treasury_account_id = case f.b when 'S' then v_ts else v_tc end and b.fingerprint = f.huella);
+  if exists (select 1 from _fr_mov where mov is null) then raise exception 'Frango · Bancos: hay movimientos que no han entrado.'; end if;
+  for r in select f.*, count(*) over (partition by f.entry_id) as lados from _fr_mov f order by f.dia, f.b, f.n loop
     if r.lados = 1 then
       v_porque := case when r.dia = r.dia_libro then 'Mismo día y mismo importe que su asiento.'
                        else 'Mismo importe que su asiento, que en el libro es del ' || to_char(r.dia_libro, 'DD/MM/YYYY') || '.' end;
@@ -317,10 +318,8 @@ begin
   -- Los traspasos entre los dos bancos: un asiento con las dos 572, y sus dos lados casados con él, como los deja Bancos.
   v_n := 0;
   for r in
-    select s.entry_id, s.cent, s.dia, bs.id as ms, bc.id as mc
+    select s.entry_id, s.cent, s.mov as ms, c.mov as mc
       from _fr_mov s join _fr_mov c on c.entry_id = s.entry_id and c.b = 'C' and c.cent = -s.cent and c.dia = s.dia
-      join public.bank_movement bs on bs.treasury_account_id = v_ts and bs.fingerprint = s.huella
-      join public.bank_movement bc on bc.treasury_account_id = v_tc and bc.fingerprint = c.huella
      where s.b = 'S'
   loop
     v_n := v_n + 1;

@@ -2,7 +2,7 @@
  "_que": "Frango · los dos extractos en Bancos, conciliados · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T23:30Z",
  "tanda": {
-  "supabase/migrations/20261224T0610_3870ds_frango_bancos_conciliados.sql": "67f3ef98dc1e301841864d2ca4549da1"
+  "supabase/migrations/20261224T0610_3870ds_frango_bancos_conciliados.sql": "dac7c0abb0ea4586a66447bb1745c9e6"
  },
  "contexto": {
   "tablas": [
