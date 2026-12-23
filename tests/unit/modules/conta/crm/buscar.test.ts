@@ -22,7 +22,9 @@ describe('lo escrito', () => {
     expect(normal('  Ánxela PÉREZ ')).toBe('anxela perez')
   })
   it('sin comodines ni lo que rompe un or() de PostgREST', () => {
-    expect(paraBuscar('50% (S.L.), "x"_y*')).toBe('50 s.l. x y')
+    expect(paraBuscar('50% (S.L.), "x"_y*')).toBe('50 %s.l.%% %x% y')
+    expect(paraBuscar('Bar Sol, S.L.')).toBe('bar sol% s.l.')
+    expect(paraBuscar('Bar Sol,')).toBe('bar sol')
   })
   it('un teléfono escrito con espacios o guiones da sus cifras; un nombre, no', () => {
     expect(cifrasDeTelefono('600 00-00 00')).toBe('600000000')

@@ -11,7 +11,7 @@ import { mensaje, tabla } from '@/modules/conta/services/bd'
 import { leerTareas } from '@/modules/conta/crm/tareas/api'
 import type { TareaFila } from '@/modules/conta/crm/tareas/modelo'
 import type { Conversacion } from '@/modules/conta/crm/canal'
-import { cifrasDeTelefono, paraBuscar, POR_GRUPO } from '@/modules/conta/crm/buscar/modelo'
+import { cifrasDeTelefono, paraBuscar, POR_GRUPO, signosSueltos } from '@/modules/conta/crm/buscar/modelo'
 
 export interface FichaBuscada {
   id: string; titulo: string; importe: number | null; telefono: string | null; correo: string | null; nif: string | null
@@ -67,7 +67,7 @@ export async function leerFicha(cuenta: string, id: string): Promise<FichaBuscad
 
 /** Conversaciones por el nombre, el contacto (teléfono o correo) o el cliente que ya existe. */
 export async function buscarConversaciones(cuenta: string, texto: string): Promise<Conversacion[]> {
-  const t = texto.trim().replace(/[%_*,()\\"]/g, ' ').replace(/\s+/g, ' ').trim()
+  const t = signosSueltos(texto)
   if (!t) return []
   const cifras = cifrasDeTelefono(texto)
   const ors = [`nombre.ilike.*${t}*`, `contacto.ilike.*${t}*`, `cliente_nombre.ilike.*${t}*`]

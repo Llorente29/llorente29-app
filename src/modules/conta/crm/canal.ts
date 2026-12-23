@@ -8,6 +8,7 @@ import { supabase } from '@/lib/supabase'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 import type { Leidos } from '@/modules/conta/crm/leidoModelo'
 import type { Firma } from '@/modules/conta/crm/firmaModelo'
+import { signosSueltos } from '@/modules/conta/crm/buscar/modelo'
 
 export interface Buzon {
   id: string; user_id: string; correo: string | null; estado: 'sin_conectar' | 'conectada' | 'reconectar'
@@ -156,7 +157,7 @@ export async function clasificar(conversacion: string, accion: 'prospecto' | 'fi
 
 /** CW5 · Fichas vivas por nombre o correo, para «es de esta ficha». */
 export async function buscarFichas(cuenta: string, texto: string): Promise<FichaCorta[]> {
-  const t = texto.trim().replace(/[%,()]/g, ' ')
+  const t = signosSueltos(texto)
   if (t.length < 2) return []
   const { data, error } = await tabla('conta_crm_registro').select('id, titulo, correo')
     .eq('account_id', cuenta).is('archivado_at', null).or(`titulo.ilike.%${t}%,correo.ilike.%${t}%`)

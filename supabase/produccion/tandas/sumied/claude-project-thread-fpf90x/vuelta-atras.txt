@@ -1,3 +1,3 @@
-# EMB6 · la vuelta atrás: el presupuesto como estaba. Se niega si algún cliente ya ha contestado o tiene su enlace.
+# EMB7 · la vuelta atrás: fuera la firma de documentos. Se niega si ya se ha mandado alguno a un cliente.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/vuelta-atras/20261224T0130_fpf90x_emb6_respuesta_presupuesto.down.sql
+supabase/vuelta-atras/20261224T0230_fpf90x_emb7_firma_documento.down.sql
