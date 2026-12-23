@@ -48,6 +48,9 @@ begin
   if v_c.id is null then raise notice 'QBO · compras de Drive: aquí no está la empresa de QBO: nada que hacer.'; return; end if;
   if exists (select 1 from public.conta_respaldo_kk3jeb_drive) then raise exception 'QBO · compras de Drive: el respaldo ya tiene filas (¿ya aplicada?). No se toca nada.'; end if;
 
+  -- Como proceso del servidor: validar una recibida pregunta de quién es (conta_de_quien_es), y sin sesión solo contesta a ese.
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
   -- Las 23. «cuenta» es la de gasto que se pone en la ficha si no tiene. «arregla»: qué lectura se corrige.
   create temp table _kk_si on commit drop as
   select * from (values
