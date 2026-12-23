@@ -1,8 +1,8 @@
 {
- "_que": "Una línea (el orden) de conta_erp10_cuadre_reservar. El contexto de verdad lo mide el workflow en el ensayo.",
+ "_que": "conta_alta_bloque_crear, una función nueva y la regla de la modalidad de conta_alta_bloque_item. El contexto de verdad lo mide el workflow en el ensayo.",
  "medido": "2026-12-22T12:39Z",
  "tanda": {
-  "supabase/migrations/20261223T0740_ca48ee_cuadre_por_turno.sql": "9cf87b87029d6f9acbfd4ef9b80f5c91"
+  "supabase/migrations/20261223T2130_ca48ee_alta_bloque_todos.sql": "df08efb376f705a4a36d43c77fa9fa94"
  },
  "contexto": {
   "tablas": [],
