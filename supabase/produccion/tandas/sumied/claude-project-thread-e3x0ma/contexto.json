@@ -1,0 +1,31 @@
+{
+ "_que": "REN3 · La mesa de rentas · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T23:40Z",
+ "tanda": {
+  "supabase/migrations/20261224T0600_e3x0ma_ren3_mesa_de_rentas.sql": "e01412ff1f9bae476f161b9aa7db01e1"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_renta_declaracion",
+   "public.conta_renta_persona",
+   "public.conta_renta_dato",
+   "public.conta_renta_dato_cambio",
+   "public.conta_renta_inmueble",
+   "public.conta_renta_valor_operacion",
+   "public.conta_renta_arrastre",
+   "public.conta_renta_calculo",
+   "public.conta_renta_caso_prueba"
+  ],
+  "funciones": [
+   "public.conta_renta_pasar_libros(uuid,uuid,integer,jsonb)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -1,0 +1,8 @@
+# REN3 · La mesa de rentas: la base (Julio, 23/12: «Todas en Sumied, Renta WEB de apoyo»). Rama claude/project-thread-e3x0ma.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0600  AÑADE las funciones de la mesa (abrir, quitar, leer, familia, paso y quién la lleva) y una política restrictiva en las nueve tablas
+#         conta_renta_* de cuenta: solo entra el administrador del CRM y quien tenga el área «Renta». CAMBIA conta_renta_pasar_libros (misma
+#         firma, con respaldo). Ninguna fila cambia. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-e3x0ma.sql
+supabase/migrations/20261224T0600_e3x0ma_ren3_mesa_de_rentas.sql
