@@ -1,3 +1,0 @@
-# LOT1 · Drive se lee por lotes, a mitad de precio (sí de Julio, 23/12). Solo añade: una tabla y una función. Rama claude/project-thread-7f2cvj.
-cuenta: scripts/conta/produccion/cuentas/claude-project-thread-7f2cvj.sql
-supabase/migrations/20261224T0500_7f2cvj_lot1_lotes_de_drive.sql
