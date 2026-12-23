@@ -1,20 +1,15 @@
 {
- "_que": "CN5f · la función de las recibidas del cuadre (1900) y 41 fichas de QBO como en ERP10 (1910) · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T05:10Z",
+ "_que": "CN5g (1930) · cambia con su respaldo la función de los cobros sin asiento del cuadre. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T05:30Z",
  "tanda": {
-  "supabase/migrations/20261223T1900_wdpn13_cn5f_nif_de_la_ficha.sql": "aef40e00784b7075a3d34883555c4998",
-  "supabase/migrations/20261223T1910_wdpn13_cn5f_fichas_como_erp10.sql": "2ed1d2a81adbf4a37ca25ed8874cb505"
+  "supabase/migrations/20261223T1930_wdpn13_cn5g_devuelto_sin_factura.sql": "21ccae516f841d2e7411e0afe770cd07"
  },
  "contexto": {
-  "tablas": [
-   "public.supplier_invoice"
-  ],
+  "tablas": [],
   "funciones": [
-   "public.conta_erp10_cuadre_sociedad_recibidas(uuid, date, date)"
+   "public.conta_erp10_cuadre_sociedad_cobros(uuid, date, date)"
   ],
-  "filas": {
-   "public.supplier_invoice": 27464
-  },
+  "filas": {},
   "otras": {},
   "camino": {
    "tablas": [],
