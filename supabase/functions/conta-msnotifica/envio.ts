@@ -1,15 +1,16 @@
 // supabase/functions/conta-msnotifica/envio.ts
 //
-// MSN1 · Lo puro de un envío de MsNotifica (lo prueban las unitarias). MsNotifica dice que manda un JSON con metadatos y un ZIP en
-// base64 (https://msnotifica.com/integraciones/), pero no publica los nombres de los campos. Por eso nada depende de un nombre: el
-// ZIP se reconoce por cómo empieza y los NIF por su forma. Cuando haya un envío de ejemplo, se leerán sus campos por su nombre.
+// MSN1 · Lo puro de un envío de MsNotifica (lo prueban las unitarias). El ejemplo de https://msnotifica.com/integraciones/ (una
+// simulación de 2024) es {"mensaje": {"ID", "Emisor", "Notificado", "Asunto", "Cuerpo", "Fecha", "Estado", "Plataforma"},
+// "adjunto": {"Base64", "Extension": "zip"}}. Los campos del mensaje los lee la base (conta_msnotifica_apuntar). Aquí el ZIP se
+// reconoce por cómo empieza y los NIF por su forma, estén donde estén: si un envío real trae algo más, no se pierde.
 
 /** Un ZIP en base64 empieza siempre así: «PK\x03\x04», o «PK\x05\x06» si está vacío. */
 const ZIP_B64 = /^(data:[^,]{0,100},)?\s*UEs(DB|FB)/
 const NIF = /^([0-9]{8}[A-Z]|[XYZKLM][0-9]{7}[A-Z]|[A-HJNP-SUVW][0-9]{7}[0-9A-J])$/
 export const MARCA_ZIP = '(ZIP guardado aparte)'
 
-export interface Envio { cuerpo: unknown; zips: string[]; nifs: string[] }
+export interface Envio { cuerpo: unknown; zips: string[]; nifs: string[]; sueltos: { nombre: string; base64: string }[] }
 
 /** Separa los ZIP del resto del JSON y recoge los valores que tienen forma de NIF. */
 export function leerEnvio(datos: unknown): Envio {
@@ -29,7 +30,15 @@ export function leerEnvio(datos: unknown): Envio {
     return v
   }
   const cuerpo = ver(datos)
-  return { cuerpo, zips, nifs: [...nifs] }
+  // Un adjunto que no es un ZIP («Extension»: "pdf"): es el documento mismo.
+  const sueltos: Envio['sueltos'] = []
+  const adjunto = (cuerpo as { adjunto?: { Base64?: unknown; Extension?: unknown } } | null)?.adjunto
+  if (typeof adjunto?.Base64 === 'string' && adjunto.Base64 && adjunto.Base64 !== MARCA_ZIP) {
+    const ext = String(adjunto.Extension ?? '').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 5)
+    sueltos.push({ nombre: ext ? `documento.${ext}` : 'documento', base64: adjunto.Base64.replace(/\s/g, '') })
+    adjunto.Base64 = '(guardado aparte)'
+  }
+  return { cuerpo, zips, nifs: [...nifs], sueltos }
 }
 
 const MIME: Record<string, string> = {
@@ -45,4 +54,10 @@ export const nombreVisible = (ruta: string): string => (ruta.split(/[\\/]/).pop(
 export function rutaDocumento(cuenta: string, huella: string, orden: number, nombre: string): string {
   const seguro = nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9._-]+/g, '-').slice(-100)
   return `${cuenta}/msnotifica/${huella}/${orden}-${seguro}`
+}
+
+/** Lo que identifica un envío: todo menos los documentos, si trae el ID del mensaje (reenviado a mano, el ZIP puede venir hecho otra vez). */
+export function identidad(cuerpo: unknown): string | null {
+  const id = (cuerpo as { mensaje?: { ID?: unknown } } | null)?.mensaje?.ID
+  return (typeof id === 'number' || (typeof id === 'string' && id.trim())) ? JSON.stringify((cuerpo as { mensaje: unknown }).mensaje) : null
 }

@@ -1,3 +1,3 @@
-# MSN1 · la vuelta atrás: quita las dos tablas y las tres funciones. Se niega si ya ha llegado algún envío.
+# MSN1 · la vuelta atrás: quita las dos tablas y sus funciones. Se niega si ya ha llegado algún envío.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4ujgub.sql
 supabase/vuelta-atras/20261223T2330_4ujgub_msn1_msnotifica.down.sql

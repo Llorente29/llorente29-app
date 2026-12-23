@@ -2,8 +2,9 @@
 --
 -- SOLO STAGING (y la base local del W09). Prueba de MSN1 (20261223T2330_4ujgub_msn1_msnotifica), que el ensayo pone delante en la
 -- misma sesión. Todo en una transacción con ROLLBACK. Nombra lo que añade: public.conta_msnotifica_direccion,
--- public.conta_msnotifica_entrada, public.conta_msnotifica_direccion_crear(uuid), public._conta_msnotifica_cliente(uuid, text[]) y
--- public.conta_msnotifica_apuntar(uuid, text, jsonb, text[], jsonb, text[]).
+-- public.conta_msnotifica_entrada, public.conta_msnotifica_direccion_crear(uuid), public._conta_msnotifica_cliente(uuid, text[]),
+-- public.conta_msnotifica_apuntar(uuid, text, jsonb, text[], jsonb, text[]), public._conta_msnotifica_clave_nombre(text),
+-- public._conta_msnotifica_cliente_nombre(uuid, text) y public._conta_msnotifica_colgar(uuid, uuid, jsonb).
 --
 -- Cuenta A de la semilla C01 (administradora a1, empleada a6) y la B (b1). Datos inventados.
 --   1 · La dirección: la crea la administradora; la clave no se guarda, solo su huella; otra anula la anterior. La empleada y la
@@ -12,6 +13,8 @@
 --   3 · El mismo envío otra vez: ni otra tarea ni otros documentos; suma en «veces».
 --   4 · Sin NIF, con dos clientes posibles, con el de un proveedor o con el de un cliente de otra cuenta: tarea sin cliente, para el
 --       responsable del ajuste.
+--   7 · El ejemplo de la web de MsNotifica: el cliente sale por su nombre, con otro orden, tildes y forma jurídica; con dos del mismo
+--       nombre, ninguno. Reenviado con un documento que faltaba, lo cuelga.
 --   5 · Una ruta de otra cuenta no entra y no deja nada a medias.
 --   6 · Seguridad: una persona no apunta envíos ni lee las dos tablas; B no ve la tarea ni los documentos de A.
 
@@ -117,6 +120,31 @@ begin
     raise exception 'PRUEBA MSN1 · 5a: ha entrado una ruta de otra cuenta';
   exception when insufficient_privilege then null; end;
   if exists (select 1 from public.conta_msnotifica_entrada where huella = repeat('5', 64)) then raise exception 'PRUEBA MSN1 · 5b: ha quedado a medias'; end if;
+end $$;
+
+-- ── 7 · El ejemplo de la web ──
+do $$
+declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; p uuid; p2 uuid; j jsonb; t public.conta_crm_tarea; v_doc jsonb;
+  m jsonb := '{"mensaje": {"ID": 5318, "Emisor": "Agencia Tributaria", "Notificado": "INVENTADA PRUEBA ANGELES", "Asunto": "Notificacion administrativa (SIMULACION)", "Cuerpo": "", "Fecha": "05/05/2024 10:56:28", "Estado": "ACEPTADA", "Plataforma": 5}, "adjunto": {"Extension": "zip"}}';
+begin
+  insert into public.party (account_id, name, source) values (a, 'Ángeles Inventada Prueba', 'manual') returning id into p;
+  insert into public.conta_gestoria_cliente (account_id, party_id) values (a, p);
+  j := public.conta_msnotifica_apuntar(a, repeat('7', 64), m, '{}', '[]');
+  select * into t from public.conta_crm_tarea where id = (j ->> 'tarea_id')::uuid;
+  if t.party_id is distinct from p or t.titulo <> 'Revisar notificación · Agencia Tributaria · Ángeles Inventada Prueba'
+     or t.detalle not like '%Estado en MsNotifica: ACEPTADA%' or t.detalle not like '%por su nombre%' or t.detalle not like '%05/05/2024 10:56:28%' then
+    raise exception 'PRUEBA MSN1 · 7a: %', to_jsonb(t); end if;
+  v_doc := jsonb_build_array(jsonb_build_object('ruta', a::text || '/msnotifica/7/1-n.pdf', 'nombre', 'n.pdf', 'tipo_mime', 'application/pdf', 'bytes', 1));
+  perform public.conta_msnotifica_apuntar(a, repeat('7', 64), m, '{}', v_doc);
+  perform public.conta_msnotifica_apuntar(a, repeat('7', 64), m, '{}', v_doc);
+  if (select count(*) from public.conta_crm_archivo where objeto = 'tarea' and objeto_id = t.id) <> 1 then raise exception 'PRUEBA MSN1 · 7b: el documento que faltaba tenía que colgarse una vez'; end if;
+  if public._conta_msnotifica_clave_nombre('Bar Inventado, S.L.') <> public._conta_msnotifica_clave_nombre('BAR INVENTADO SOCIEDAD LIMITADA') then raise exception 'PRUEBA MSN1 · 7c: la forma jurídica no cuenta'; end if;
+  insert into public.party (account_id, name, source) values (a, 'Prueba Inventada Angeles', 'manual') returning id into p2;
+  insert into public.conta_gestoria_cliente (account_id, party_id) values (a, p2);
+  j := public.conta_msnotifica_apuntar(a, repeat('8', 64), m, '{}', '[]');
+  select * into t from public.conta_crm_tarea where id = (j ->> 'tarea_id')::uuid;
+  if t.party_id is not null or t.titulo <> 'Revisar notificación · Agencia Tributaria · INVENTADA PRUEBA ANGELES · cliente por identificar' then
+    raise exception 'PRUEBA MSN1 · 7d: con dos iguales no se elige: %', to_jsonb(t); end if;
 end $$;
 
 -- ── 6 · B no ve nada de A; a1 sí ──

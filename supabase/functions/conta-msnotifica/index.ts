@@ -6,12 +6,12 @@
 // sepa, se comprueba también la firma.
 //
 // Se contesta 200 SOLO cuando el envío está guardado y su tarea creada. Si algo falla, 500: MsNotifica lo repite cada hora, hasta
-// cinco veces. Un envío repetido no crea otra tarea (la huella del cuerpo es única por cuenta).
+// cinco veces. Un envío repetido no crea otra tarea (la huella del mensaje es única por cuenta).
 // En ningún registro va la clave, un NIF ni el contenido de una notificación.
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
 import { unzipSync } from 'npm:fflate@0.8.2'
-import { leerEnvio, nombreVisible, rutaDocumento, tipoMime } from './envio.ts'
+import { identidad, leerEnvio, nombreVisible, rutaDocumento, tipoMime } from './envio.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -64,11 +64,16 @@ Deno.serve(async (req) => {
   let datos: unknown
   try { datos = JSON.parse(new TextDecoder().decode(bruto)) } catch { return json(400, { error: 'No es JSON.' }) }
 
-  const huella = await sha256(bruto)
   const envio = leerEnvio(datos)
+  const quien = identidad(envio.cuerpo)
+  const huella = await sha256(quien === null ? bruto : new TextEncoder().encode(quien))
   const avisos: string[] = []
+  const documentos = envio.zips.flatMap((z) => abrir(z, avisos))
+  for (const s of envio.sueltos) {
+    try { documentos.push({ nombre: s.nombre, bytes: deB64(s.base64) }) } catch { avisos.push('El documento ha llegado dañado: descárgalo en MsNotifica.') }
+  }
   const archivos: { ruta: string; nombre: string; tipo_mime: string; bytes: number }[] = []
-  for (const d of envio.zips.flatMap((z) => abrir(z, avisos))) {
+  for (const d of documentos) {
     if (d.bytes.length > MAX_DOCUMENTO) { avisos.push(`«${d.nombre}» pasa de 25 MB y no se ha guardado: descárgalo en MsNotifica.`); continue }
     const ruta = rutaDocumento(cuenta, huella, archivos.length + 1, d.nombre)
     const tipo = tipoMime(d.nombre)
