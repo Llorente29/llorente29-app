@@ -79,7 +79,7 @@ export default function MandarPresupuesto({ cuenta, t, pasos, campos, conversaci
         {!mensaje ? <>
           <LineasPresupuesto filas={filas} poner={(f) => { setFilas(f); setError(null) }} tarifa={tarifaQ.data?.find((x) => x.empresa_id === empresa?.id) ?? null}
             leyendo={tarifaQ.isPending || formasQ.isPending} fallo={tarifaQ.isError} reintentar={() => void tarifaQ.refetch()} />
-          <div className="lin-total"><span>Total, IVA incluido{despues && <small>{despues}</small>}</span><b>{'cent' in leidas ? eur(leidas.cent) : '—'}</b></div>
+          <div className="pre-lin-total"><span>Total, IVA incluido{despues && <small>{despues}</small>}</span><b>{'cent' in leidas ? eur(leidas.cent) : '—'}</b></div>
           {(filas.length > 1 || empresas.length > 1) && <div className="tn-dos">
             {filas.length > 1 && <label className="tn-campo"><span>Cómo se llama</span><input className="tar-input" maxLength={200} value={titulo ?? conceptoDe(filas.map((f) => f.nombre))} onChange={(e) => setTitulo(e.target.value)} /></label>}
             {empresas.length > 1 && <label className="tn-campo"><span>Lo cobra</span><select className="tar-select" value={empresa?.id ?? ''} onChange={(e) => { setEmpresaId(e.target.value); setForma(null) }}>

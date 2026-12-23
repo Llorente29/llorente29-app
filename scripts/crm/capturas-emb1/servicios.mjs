@@ -53,7 +53,7 @@ const documento = async (p) => { await p.getByRole('tab', { name: 'Documentos' }
 try {
   // Dos servicios de la tarifa: 50 € al mes y 40 € una vez con el 50 %, más IVA.
   const p = await abrir(1440, 1000, ficha('v1'), '.cln-ficha'), d = await llenar(p)
-  assert.equal(await d.locator('.lin li').count(), 2)
+  assert.equal(await d.locator('.pre-lin li').count(), 2)
   await d.getByText('84,70 €', { exact: true }).waitFor(); await d.getByText('Incluye el primer mes. Después, 60,50 € al mes.').waitFor(); await foto(p, 'presupuesto')
   // Por tramos no hay precio: lo dice y no sigue.
   await d.getByRole('combobox', { name: 'Añadir de tu tarifa' }).selectOption('s3'); await d.getByRole('button', { name: 'Ver el mensaje' }).click(); await d.getByRole('alert').getByText('Escribe el precio de «Nóminas»').waitFor()
