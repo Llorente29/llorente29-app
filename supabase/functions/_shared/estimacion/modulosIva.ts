@@ -47,7 +47,7 @@ export function tablaIvaDe(ejercicio: number, epigrafe: string): TablaIva | null
 
 /** Las unidades que hay que teclear además del personal asalariado: las del I.R.P.F. y las del I.V.A., cada una una vez. */
 export function unidadesQueTeclear(irpf: readonly { clave: string; texto: string; unidad: string }[] | null, iva: TablaIva | null): { clave: string; texto: string; unidad: string }[] {
-  const salida = (irpf ?? []).filter((m) => m.clave !== 'asalariado').map((m) => ({ clave: m.clave, texto: m.texto, unidad: `${m.unidad}s` }))
+  const salida = (irpf ?? []).filter((m) => m.clave !== 'asalariado').map((m) => ({ clave: m.clave, texto: m.texto, unidad: m.unidad }))
   if (iva && !salida.some((m) => m.clave === 'no_asalariado')) salida.push({ clave: 'no_asalariado', texto: 'Personal no asalariado', unidad: 'personas' })
   for (const m of iva?.modulos ?? []) if (m.clave !== 'empleado' && !salida.some((x) => x.clave === m.clave)) salida.push({ clave: m.clave, texto: m.texto, unidad: m.unidad })
   return salida

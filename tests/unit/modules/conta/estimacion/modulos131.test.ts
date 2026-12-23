@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   anioDeInicio, calcular131, coeficienteEmpleo, diasActivos, minoracion131, negativosPendientes131, porcentajePago131,
-  reduccionGeneral, rendimientoModulos, tablaDe, type DatosModulos, type Entrada131,
+  reduccionGeneral, rendimientoModulos, tablaDe, epigrafeEnLaOrden, POBLACIONES, TABLAS_IVA, TABLAS_MODULOS, type DatosModulos, type Entrada131,
 } from '@/modules/conta/estimacion/modulos'
 
 const base: DatosModulos = {
@@ -20,7 +20,23 @@ describe('tablas 2026 (Orden HAC/1425/2025)', () => {
     expect(t.exceso).toBe(3364086)
     expect(tablaDe(2026, '722A')).toBe(t)
   })
-  it('un epígrafe sin tabla no da cero: falta', () => expect(rendimientoModulos({ ...base, epigrafe: '721.2' }, 1)).toEqual({ ok: false, falta: 'Falta la tabla de módulos del epígrafe 721.2 para 2026' }))
+  it('un epígrafe de la Orden sin tabla no da cero: falta', () => expect(rendimientoModulos({ ...base, epigrafe: '671.5' }, 1)).toEqual({ ok: false, falta: 'Falta la tabla de módulos del epígrafe 671.5 para 2026' }))
+  it('un epígrafe que la Orden no admite no «falta»: no puede ir en módulos', () => {
+    for (const e of ['501.1', '665', '654.1', '854.1']) {
+      expect([tablaDe(2026, e), epigrafeEnLaOrden(2026, e)]).toEqual([null, false])
+      const r = rendimientoModulos({ ...base, epigrafe: e }, 1)
+      expect(r.ok ? '' : r.falta).toMatch(/no está en la Orden de módulos de 2026/)
+    }
+    expect([epigrafeEnLaOrden(2026, ''), epigrafeEnLaOrden(2027, '665')]).toEqual([null, null])
+  })
+  it('toda tabla cargada, del 131 o del I.V.A., es de un epígrafe de la Orden, y las unidades se piden igual en las dos', () => {
+    for (const e of [...Object.keys(TABLAS_MODULOS[2026]), ...Object.keys(TABLAS_IVA[2026])]) expect([e, epigrafeEnLaOrden(2026, e)]).toEqual([e, true])
+    for (const [e, iva] of Object.entries(TABLAS_IVA[2026])) {
+      const irpf = new Map(TABLAS_MODULOS[2026][e].modulos.map((m) => [m.clave as string, `${m.texto} (${m.unidad})`]))
+      for (const m of iva.modulos.filter((x) => x.clave !== 'empleado')) expect([e, irpf.get(m.clave)]).toEqual([e, `${m.texto} (${m.unidad})`])
+    }
+  })
+
   it('un año sin Orden cargada: falta', () => expect(rendimientoModulos({ ...base, ejercicio: 2027 }, 1).ok).toBe(false))
 })
 
@@ -142,5 +158,43 @@ describe('modelo 131', () => {
   it('Ceuta y Melilla: porcentaje × 0,4, en enteros', () => {
     expect(calcular131({ ...e, ceutaMelilla: true })['02']).toBe(Math.round((910794 * 8) / 1000))
     expect(calcular131({ ...e, ceutaMelilla: true, actividades: [{ ...e.actividades[0], asalariados: 1, rendimiento: 125 }] })['02']).toBe(2)
+  })
+})
+
+// Las cuentas, hechas a mano con las cuantías del manual de la AEAT (una página por epígrafe).
+describe('M131T · los epígrafes que faltaban', () => {
+  const de = (epigrafe: string, unidades: DatosModulos['unidades'], o: Partial<DatosModulos> = {}) => ok(rendimientoModulos({ ...base, transporte: null, epigrafe, unidades, ...o }, 1, false))
+  it('849.5, titular y furgoneta de 0,80 t: 10.191,96; pequeña dimensión en más de 5.000 hab. × 0,80 = 8.153,57; − 5 % = 7.745,89', () => {
+    const r = de('849.5', { no_asalariado: 1, carga: 0.8 }, { pequena: 'mas_de_5000' })
+    expect([r.previo, r.modulos, r.neto]).toEqual([1019196, 815357, 774589])
+  })
+  it('849.5: no lleva el índice de un único vehículo, que es solo del 722', () => {
+    expect(de('849.5', { no_asalariado: 1, carga: 0.8 }, { transporte: 'un_vehiculo' }).indices).toEqual([])
+  })
+  it('699, titular y 100 m²: 24.048,03, y el exceso sobre 23.607,18 = 24.180,29; con pequeña dimensión, sin exceso', () => {
+    const u = { no_asalariado: 1, superficie: 100 }
+    expect([de('699', u).previo, de('699', u).modulos]).toEqual([2404803, 2418029])
+    expect(de('699', u, { pequena: 'con_asalariados' }).indices.map((i) => i.factor)).toEqual(['0,90'])
+  })
+  it('691.2, titular y 100 m²: 19.802,42', () => expect(de('691.2', { no_asalariado: 1, superficie: 100 }).previo).toBe(1980242))
+  it('721.2, titular y 60.000 km: 10.361,69, por la población, y nunca exceso ni pequeña dimensión', () => {
+    const u = { no_asalariado: 1, distancia: 60 }
+    const factor = (poblacion: DatosModulos['poblacion']) => de('721.2', u, { poblacion, pequena: 'hasta_2000' }).indices.map((i) => i.factor)
+    expect(POBLACIONES.map(factor)).toEqual([['0,75'], ['0,80'], ['0,80'], ['0,85'], ['0,90'], ['1,00']])
+    expect([de('721.2', u, { poblacion: 'mas_de_100000' }).neto, de('721.2', u, { poblacion: 'de_10001_a_50000' }).modulos]).toEqual([984361, 880744])
+    expect(de('721.2', { no_asalariado: 9 }, { poblacion: 'mas_de_100000' }).modulos).toBe(6891201)
+  })
+  it('721.2 sin población: falta', () => expect(rendimientoModulos({ ...base, epigrafe: '721.2' }, 1)).toEqual({ ok: false, falta: 'Falta la población del municipio (índice de los autotaxis)' }))
+  it('673.2, titular, 10 kW, 8 mesas, 5 m de barra y una máquina B: 17.081,79', () => {
+    expect(de('673.2', { no_asalariado: 1, potencia: 10, mesas: 8, barra: 5, maquinas_a: 0, maquinas_b: 1 }).previo).toBe(1708179)
+    expect(de('673.2', { maquinas_a: 2 }).previo).toBe(161246)
+  })
+  it('642.1 a 4, titular, 30 m² independientes y 5.000 kWh: 14.020,57', () => {
+    for (const e of ['642.1', '642.2', '642.3', '642.4']) expect(de(e, { no_asalariado: 1, superficie_independiente: 30, superficie_no_independiente: 0, energia: 50 }).previo).toBe(1402057)
+    expect(tablaDe(2026, '642.5')).toBeNull()
+  })
+  it('el importe del asalariado y la cuantía de exceso de cada uno', () => {
+    const t = (e: string) => [tablaDe(2026, e)!.modulos[0].importe, tablaDe(2026, e)!.exceso]
+    expect(['849.5', '699', '691.2', '721.2', '673.2', '642.1'].map(t)).toEqual([[272859, 3364086], [370358, 2360718], [415708, 3372904], [134627, null], [164393, 1908478], [235568, 2163571]])
   })
 })

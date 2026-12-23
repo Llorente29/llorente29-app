@@ -10,7 +10,7 @@ import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { leerEmitidas } from '@/modules/conta/services/estimacionService'
 import { documentoVigente, type ModeloGuardado } from '@/modules/conta/services/modelo130Service'
 import { casillas131AEuros, casillas131DeEuros, type FilaModulos } from '@/modules/conta/estimacion/modelo131Pantalla'
-import type { Casillas131, Trimestre131 } from '@/modules/conta/estimacion/modulos'
+import { POBLACIONES, type Casillas131, type Trimestre131 } from '@/modules/conta/estimacion/modulos'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -35,6 +35,7 @@ export async function leerModulos(accountId: string, companyId: string, ejercici
       sinDatosBase: x.sin_datos_base === true, viviendaDt18: x.vivienda_dt18 === true, gastosExtraordinarios: cent(x.gastos_extraordinarios),
       reduccionesIva: cent(x.reducciones_iva), cuotasOtrosPaises: cent(x.cuotas_otros_paises),
       indiceTransporte: x.indice_transporte === 'un_vehiculo' || x.indice_transporte === 'tractocamiones_sin_semirremolques' || x.indice_transporte === 'un_tractocamion_sin_semirremolques' ? x.indice_transporte : null,
+      pequenaDimension: typeof x.pequena_dimension === 'boolean' ? x.pequena_dimension : null, poblacion: POBLACIONES.find((p) => p === x.poblacion) ?? null,
       temporadaDesde: txt(x.temporada_desde), temporadaHasta: txt(x.temporada_hasta), inicioNueva: x.inicio_nueva === true, inicioDiscapacidad: x.inicio_discapacidad === true,
       cambiadoEn: String(x.cambiado_en ?? ''), cambiadoPor: txt(x.cambiado_por_nombre),
     })),
@@ -46,7 +47,7 @@ export interface DatoBaseTecleado {
   actividadId: string; ejercicio: number; momento: 'inicio' | 'anual'
   unidades: Record<string, string>; vehiculos: string; asalariados: string; porcentajePago: string
   sinDatosBase: boolean; viviendaDt18: boolean; gastosExtraordinarios: string; reduccionesIva: string; cuotasOtrosPaises: string
-  indiceTransporte: string; temporadaDias: string; temporadaDesde: string; temporadaHasta: string; inicioNueva: boolean; inicioDiscapacidad: boolean
+  indiceTransporte: string; /** '' sin contestar, 'si' o 'no'. */ pequenaDimension: string; poblacion: string; temporadaDias: string; temporadaDesde: string; temporadaHasta: string; inicioNueva: boolean; inicioDiscapacidad: boolean
 }
 const numDec = (s: string) => { const v = s.trim(); return v.includes(',') ? v.replace(/\./g, '').replace(',', '.') : v }
 
@@ -63,7 +64,7 @@ export async function guardarModulos(companyId: string, d: DatoBaseTecleado): Pr
     p_dato: {
       actividad_id: d.actividadId, ejercicio: d.ejercicio, momento: d.momento, unidades, vehiculos: d.vehiculos.trim() || '0', asalariados: numDec(d.asalariados) || '0',
       porcentaje_pago: numDec(d.porcentajePago) || null, sin_datos_base: d.sinDatosBase, vivienda_dt18: d.viviendaDt18, gastos_extraordinarios: numDec(d.gastosExtraordinarios) || '0',
-      indice_transporte: d.indiceTransporte || null, temporada_dias: d.temporadaDias.trim() || null, temporada_desde: d.temporadaDesde || null, temporada_hasta: d.temporadaHasta || null,
+      indice_transporte: d.indiceTransporte || null, pequena_dimension: d.pequenaDimension ? d.pequenaDimension === 'si' : null, poblacion: d.poblacion || null, temporada_dias: d.temporadaDias.trim() || null, temporada_desde: d.temporadaDesde || null, temporada_hasta: d.temporadaHasta || null,
       inicio_nueva: d.inicioNueva, inicio_discapacidad: d.inicioDiscapacidad,
       reducciones_iva: numDec(d.reduccionesIva) || '0', cuotas_otros_paises: numDec(d.cuotasOtrosPaises) || '0',
     },
