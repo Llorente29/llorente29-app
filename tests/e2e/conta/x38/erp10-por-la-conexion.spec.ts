@@ -113,7 +113,8 @@ async function servidorDeMentira(page: Page, s: Sesion, empresa: EmpresaSimulada
         const r = await c.facturaConSuAsiento(String(b.ejercicio), String(b.serie), Number(b.documento))
         return responder(200, { ok: true, texto: `Empresa 7 de ERP10 · asiento ${b.ejercicio}/${b.serie}/${b.documento}\n${facturaEnTexto(r.factura, r.asiento)}` })
       }
-      if (b.accion === 'intercalados') return responder(200, { ok: true, aviso: null })
+      // R16c · Como la función de verdad: el mes, AAAA-MM. La pantalla mandaba AAAA-MM-DD y aquí se le decía que sí.
+      if (b.accion === 'intercalados') return /^\d{4}-\d{2}$/.test(String(b.mes)) ? responder(200, { ok: true, aviso: null }) : responder(400, { error: 'falta mes (AAAA-MM)' })
       return responder(200, { ok: true, frase: 'Conectada con ERP10.', enErp10: [], pdf: [], deSumied: [], ultimoConApuntes: null, filas: [], lineas: 0, documentos: [] })
     } catch (e) { return responder(409, { error: e instanceof Error ? e.message : String(e) }) }
   })

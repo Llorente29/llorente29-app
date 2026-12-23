@@ -270,7 +270,7 @@ export function SalidaErp10() {
       // X08 · Los asientos que se cuentan son los del X07; el cobro de cada día va con su día.
       const nA = s.listas.asientos.length
       const nD = s.ficheros.dias.length
-      const partes = [`${cuentas} ${cuentas === 1 ? 'cuenta nueva' : 'cuentas nuevas'}`, `${facturas(nE, 'emitida')} (${importe(s.totalEmitidas)} €)`, `${facturas(nR, 'recibida')} (${importe(s.totalRecibidas)} €)`]
+      const partes = [`${cuentas} ${cuentas === 1 ? 'cuenta' : 'cuentas'}`, `${facturas(nE, 'emitida')} (${importe(s.totalEmitidas)} €)`, `${facturas(nR, 'recibida')} (${importe(s.totalRecibidas)} €)`]
       if (nD) partes.push(`${facturas(nD, 'dia')} (${importe(s.totalDias)} €)`)
       if (nA) partes.push(`${facturas(nA, 'asiento')} (${importe(s.totalAsientos)} €)`)
       const texto = `Descargado: ${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}.`
@@ -390,7 +390,7 @@ export function SalidaErp10() {
   // X10b · Lo que sale por la conexión: las recibidas medidas (interior, hasta tres IVA; A28, y con una retención medida); X10c, y las emitidas
   // (hasta tres IVA). Por clase, la primera vez una sola; las demás, después de comprobarla. El servidor arma cada factura
   // desde la base: aquí solo se dice cuáles.
-  type PorLaConexion = { clase: ClaseConexion; entryId: string; numero: string; tercero: string; total: number; serie?: string; retencion?: boolean; pdf?: boolean }
+  type PorLaConexion = { clase: ClaseConexion; entryId: string; numero: string; tercero: string; total: number; serie?: string; retencion?: boolean; pdf?: boolean; facturas?: number }
   const recibidasConexion: PorLaConexion[] = (s?.ficheros.recibidas ?? []).filter((f) => f.api && salePorLaConexion(f.api))
     .map((f) => ({ clase: 'recibida', entryId: f.entryId, numero: f.api!.numero, tercero: f.api!.nombre, total: f.api!.total }))
   const emitidasConexion: PorLaConexion[] = (s?.ficheros.expedidas ?? []).filter((f) => f.api && f.api.iva.length <= 3)
@@ -400,7 +400,7 @@ export function SalidaErp10() {
     .map((f) => ({ clase: 'asiento', entryId: f.entryId, numero: f.api!.numero, tercero: f.api!.apuntes.find((l) => l.concepto.trim())?.concepto ?? '', total: f.api!.apuntes.reduce((t, l) => t + l.debe, 0) }))
   // X10e · Los días del TPV: su factura del día y su cobro (el servidor los arma con la misma pieza que el Excel).
   const diasConexion: PorLaConexion[] = (s?.ficheros.dias ?? []).filter((d) => d.api && d.cobro)
-    .map((d) => ({ clase: 'dia', entryId: d.entryId, numero: d.api!.numero, tercero: `el día ${d.api!.fechaFactura.slice(8, 10)}/${d.api!.fechaFactura.slice(5, 7)}`, total: d.api!.total }))
+    .map((d) => ({ clase: 'dia', entryId: d.entryId, numero: d.api!.numero, tercero: `el día ${d.api!.fechaFactura.slice(8, 10)}/${d.api!.fechaFactura.slice(5, 7)}`, total: d.api!.total, facturas: s?.listas.tpv.find((x) => x.entryId === d.entryId)?.partes?.length }))
   const porClase: Record<ClaseConexion, PorLaConexion[]> = { recibida: recibidasConexion, emitida: emitidasConexion, asiento: asientosConexion, dia: diasConexion }
   const nPorExcel = (s?.ficheros.recibidas.length ?? 0) - recibidasConexion.length + (s?.ficheros.expedidas.length ?? 0) - emitidasConexion.length
   // Regla 7 · Un día que sale en el Excel pero no por la conexión (no debería: lo arma la misma pieza) y los días que no salen de ninguna forma, dichos.
@@ -522,7 +522,7 @@ export function SalidaErp10() {
           <p>{queVaAEntrar({
             recibidas: aSacar.filter((x) => x.clase === 'recibida').length, emitidas: aSacar.filter((x) => x.clase === 'emitida').length,
             asientos: aSacar.filter((x) => x.clase === 'asiento').length, dias: aSacar.filter((x) => x.clase === 'dia').length, mes: mesEnPalabras(mes),
-            prueba: pruebaPrimero && aSacar[0] ? { clase: aSacar[0].clase, numero: aSacar[0].numero, tercero: aSacar[0].tercero, total: aSacar[0].total, ...(aSacar[0].serie ? { serie: aSacar[0].serie } : {}) } : null,
+            prueba: pruebaPrimero && aSacar[0] ? { clase: aSacar[0].clase, numero: aSacar[0].numero, tercero: aSacar[0].tercero, total: aSacar[0].total, ...(aSacar[0].serie ? { serie: aSacar[0].serie } : {}), ...(aSacar[0].facturas ? { facturas: aSacar[0].facturas } : {}) } : null,
             empresa: empresaErp10.datos ?? null,
             seriesEmitidas: aSacar.filter((x) => x.clase === 'emitida').map((x) => x.serie ?? '1'),
             conRetencion: aSacar.some((x) => x.retencion),
@@ -587,7 +587,7 @@ export function SalidaErp10() {
             {/* R16 · Los clientes con NIF de los días del TPV que la salida acaba de dar de alta en Sumied: salen primero, en las fichas nuevas. */}
             {(datos.datos?.ds.altas?.length ?? 0) > 0 && (
               <p className="cxe-pie-gris" role="status" data-prueba="altas-clientes">
-                Dados de alta en Sumied, para sus facturas con NIF del TPV: {datos.datos!.ds.altas!.map((x) => `${x.nombre} (${x.nif}) con la ${x.codigo}`).join(', ')}. Salen primero, en las cuentas nuevas.
+                Dados de alta en Sumied, para sus facturas con NIF del TPV: {datos.datos!.ds.altas!.map((x) => `${x.nombre} (${x.nif}) con la ${x.codigo}`).join(', ')}. Salen primero, en «Cuentas que usan».
               </p>
             )}
           </div>
@@ -671,7 +671,7 @@ export function SalidaErp10() {
                   <thead><tr><th>Hecho</th><th>Fichero</th><th>Botón de ERP10</th><th>Qué lleva</th></tr></thead>
                   <tbody>
                     {[
-                      ...(hecho.cuentas ? [{ f: 'subcuentas.xlsx', b: 'Subcuentas', q: `${hecho.cuentas} ${hecho.cuentas === 1 ? 'cuenta nueva' : 'cuentas nuevas'}` }] : []),
+                      ...(hecho.cuentas ? [{ f: 'subcuentas.xlsx', b: 'Subcuentas', q: `${hecho.cuentas} ${hecho.cuentas === 1 ? 'cuenta' : 'cuentas'}` }] : []),
                       // X36c · Un libro por serie: cada uno se importa en la serie de sus facturas.
                       ...hecho.expedidas.map((l) => ({ f: l.nombre,
                         b: serieDelLibro(l.nombre) ? `Facturas, eligiendo «Facturas emitidas», en la serie ${serieDelLibro(l.nombre)}` : 'Facturas, eligiendo «Facturas emitidas»',
@@ -752,7 +752,7 @@ function Lista({ s, fila }: { s: Salida; fila: FilaQueSale['id'] }) {
         <table className="cxe-tabla cxe-sub" aria-label={titulo}>
           <thead><tr><th>Cuenta</th><th>En ERP10</th><th>Nombre</th><th>NIF</th></tr></thead>
           <tbody>{s.listas.cuentas.length ? s.listas.cuentas.map((c) => <tr key={c.codigo}><td>{c.codigo}</td><td>{c.codigoErp10}</td><td>{c.nombre}</td><td>{c.nif ?? ''}</td></tr>)
-            : <tr><td colSpan={4}>Ninguna: todas las que usan ya están en ERP10.</td></tr>}</tbody>
+            : <tr><td colSpan={4}>Ninguna: todas las que usan han salido ya antes.</td></tr>}</tbody>
         </table>
       )}
       {(fila === 'recibidas' || fila === 'emitidas') && (

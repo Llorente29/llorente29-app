@@ -161,8 +161,8 @@ test('a 1456 × 816: el día sale a ERP10 como su libro de IVA, con sus facturas
   await page.screenshot({ path: `${DIR}/salida-dia-repartido-1456.png` })
 
   // «Primero, las fichas nuevas»: el cliente, con su NIF.
-  await tabla.getByRole('row').filter({ hasText: 'Cuentas nuevas' }).click()
-  const cuentas = zona.getByRole('table', { name: 'Cuentas nuevas' })
+  await tabla.getByRole('row').filter({ hasText: 'Cuentas que usan' }).click()
+  const cuentas = zona.getByRole('table', { name: 'Cuentas que usan' })
   await expect(cuentas.getByRole('row').filter({ hasText: 'B00000000' })).toContainText(/4300\d{4}/, { timeout: 30_000 })
   await cuentas.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${DIR}/salida-cuentas-nuevas-1456.png` })
