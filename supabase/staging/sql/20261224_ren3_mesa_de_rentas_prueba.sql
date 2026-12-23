@@ -8,7 +8,9 @@
 --    4. la familia: un declarante, un cónyuge, conjunta con alguien, fechas del ejercicio, y no se quita a quien ya tiene datos;
 --    5. mover: «Presentada» pide día y resultado y sella; al salir, se quita el sello; un paso de otro embudo no vale;
 --    6. quitar: solo las vacías; su ficha del CRM se archiva;
---    7. los libros: quien no lleva Renta sigue pasándolos, y la declaración nace con su ficha; otra cuenta no puede.
+--    7. los libros: quien no lleva Renta sigue pasándolos, y la declaración nace con su ficha; otra cuenta no puede;
+--    8. la RLS de las nueve tablas, como usuario;
+--    9. la vuelta atrás, con datos.
 begin;
 do $$
 declare
@@ -106,6 +108,9 @@ begin
   if r.estado <> 'borrador' or r.resultado_cents is not null or r.presentada_at is not null or r.paso_id <> paso then raise exception 'PRUEBA REN3 · 5: al volver: %', r; end if;
   perform public.conta_renta_responsable(d2, yo);
   if (select l.responsable_id from public.conta_renta_lista(c, 2025) l where l.id = d2) <> yo then raise exception 'PRUEBA REN3 · 5: no cambia quién la lleva.'; end if;
+  update public.conta_crm_registro set archivado_at = now() where id = (select x.crm_registro_id from public.conta_renta_declaracion x where x.id = d2);
+  perform public.conta_renta_responsable(d2, yo);
+  if (select l.registro_id from public.conta_renta_lista(c, 2025) l where l.id = d2) is null then raise exception 'PRUEBA REN3 · 5: quitada desde el CRM, no vuelve.'; end if;
 
   -- 6
   begin perform public.conta_renta_quitar(c, array[d1]); raise exception 'PRUEBA REN3 · 6: quita una con datos.'; exception when others then if sqlerrm not like '%ya tiene datos%' then raise; end if; end;
@@ -125,6 +130,33 @@ begin
     raise exception 'PRUEBA REN3 · 7: la de los libros nace sin su ficha.'; end if;
   begin perform public.conta_renta_pasar_libros(aj, co, 2025, '[]'); raise exception 'PRUEBA REN3 · 7: pasa a otra cuenta.'; exception when insufficient_privilege then null; end;
   if has_function_privilege('anon', 'public.conta_renta_lista(uuid, integer)', 'execute') or has_function_privilege('authenticated', 'public._conta_renta_montar(uuid)', 'execute') then raise exception 'PRUEBA REN3 · 7: permisos de más.'; end if;
+end $$;
+
+-- 8 · La RLS, como usuario, tabla a tabla: quien no lleva Renta no ve ninguna fila; quien la lleva, sí ve las declaraciones y las personas.
+set local role authenticated;
+do $$
+declare
+  t text; n int; c constant uuid := 'c01a0000-0000-4000-8000-00000000000a';
+  tablas constant text[] := array['conta_renta_declaracion', 'conta_renta_persona', 'conta_renta_dato', 'conta_renta_dato_cambio', 'conta_renta_inmueble',
+                                  'conta_renta_valor_operacion', 'conta_renta_arrastre', 'conta_renta_calculo', 'conta_renta_caso_prueba'];
+begin
+  perform set_config('request.jwt.claims', '{"sub":"c01a0000-0000-4000-8000-0000000000a6","role":"authenticated"}', true);
+  foreach t in array tablas loop
+    if not exists (select 1 from pg_policies q where q.schemaname = 'public' and q.tablename = t and q.policyname = 'renta_quien' and q.permissive = 'RESTRICTIVE' and q.cmd = 'ALL') then raise exception 'PRUEBA REN3 · 8: % sin su política.', t; end if;
+    execute format('select count(*) from public.%I where account_id = $1', t) into n using c;
+    if n <> 0 then raise exception 'PRUEBA REN3 · 8: sin llevar Renta se ven % filas de %.', n, t; end if;
+  end loop;
+  perform set_config('request.jwt.claims', '{"sub":"c01a0000-0000-4000-8000-0000000000a1","role":"authenticated"}', true);
+  if (select count(*) from public.conta_renta_declaracion where account_id = c) <> 2 or not exists (select 1 from public.conta_renta_persona where account_id = c) then raise exception 'PRUEBA REN3 · 8: quien lleva Renta no ve las suyas.'; end if;
+end $$;
+reset role;
+
+-- 9 · La vuelta atrás, con datos: las declaraciones y sus fichas se quedan, y los libros siguen pasando.
+\i supabase/vuelta-atras/20261224T0600_e3x0ma_ren3_mesa_de_rentas.down.sql
+do $$
+begin
+  if (select count(*) from public.conta_renta_declaracion where account_id = 'c01a0000-0000-4000-8000-00000000000a' and crm_registro_id is not null) <> 2 then raise exception 'PRUEBA REN3 · 9: la vuelta atrás se lleva rentas.'; end if;
+  if exists (select 1 from pg_policies where policyname = 'renta_quien') or to_regprocedure('public.conta_renta_lista(uuid,integer)') is not null or to_regprocedure('public.conta_renta_pasar_libros(uuid,uuid,integer,jsonb)') is null then raise exception 'PRUEBA REN3 · 9: la vuelta atrás no deja lo de antes.'; end if;
   raise notice 'PRUEBA REN3: todo bien.';
 end $$;
 rollback;
