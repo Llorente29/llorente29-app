@@ -9,7 +9,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, ExternalLink, Mail, MessageCircle, Phone, Settings2, StickyNote, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Euro, ExternalLink, FileText, Mail, MessageCircle, Phone, Settings2, StickyNote, type LucideIcon } from 'lucide-react'
 import { diaYHora } from '@/lib/fechas'
 import { rutaConta } from '@/config/navegacion'
 import { useEjecuciones, useHistorial, useReglas } from '@/modules/conta/crm/useCrm'
@@ -25,9 +25,11 @@ import { elegibles, loQueFalta, MOTIVO } from './pide'
 import * as api from './api'
 import EscribirFicha from './EscribirFicha'
 import { eur, historialDe, leerImporte, opcionesDe, tiempoEnPaso, type Campo, type ColumnaClientes, type Fuente, type IconoHecho, type Prospecto, type TarjetaCliente } from './modelo'
+import MandarPresupuesto from './MandarPresupuesto'
+import PresupuestosFicha from './PresupuestosFicha'
 import type { Escribir } from './piezas'
 
-const ICONO: Record<IconoHecho, LucideIcon> = { whatsapp: MessageCircle, correo: Mail, llamada: Phone, nota: StickyNote, tarea: CheckCircle2, paso: ArrowRight, cambio: Settings2 }
+const ICONO: Record<IconoHecho, LucideIcon> = { whatsapp: MessageCircle, correo: Mail, llamada: Phone, nota: StickyNote, tarea: CheckCircle2, paso: ArrowRight, cambio: Settings2, pago: Euro }
 const PESTANAS = [['datos', 'Datos'], ['equipo', 'Equipo'], ['documentos', 'Documentos'], ['automatizaciones', 'Automatizaciones']] as const
 type Pestana = (typeof PESTANAS)[number][0]
 const ESTADO_EJECUCION: Record<string, string> = { pendiente: 'A punto de empezar', esperando: 'Esperando', hecha: 'Hecha', revisar: 'Ha fallado, hay que mirarla', cancelada: 'Cancelada' }
@@ -42,12 +44,15 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
   const [pestana, setPestana] = useState<Pestana>('datos')
   const [filtro, setFiltro] = useState<'' | 'conversacion' | 'cambio'>('')
   const [quitando, setQuitando] = useState(false)
+  const [presupuesto, setPresupuesto] = useState(false)
   const f = t.ficha
   const soloLectura = fuente.deBitrix
   const tareasQ = useQuery({ queryKey: ['crm', 'tareas', cuenta, 'ficha', t.id], queryFn: () => tareas.leerTareas(cuenta, 'ficha', { registro_id: t.id }) })
   const historialQ = useHistorial(t.id)
   const archivosQ = useQuery({ queryKey: ['crm', 'ficha', t.id, 'archivos'], queryFn: () => tareas.leerArchivos('registro', t.id) })
   const conversacionesQ = useQuery({ queryKey: ['crm', 'ficha', t.id, 'conversaciones'], queryFn: () => api.leerConversaciones(cuenta, t.id) })
+  const presupuestosQ = useQuery({ queryKey: ['crm', 'ficha', t.id, 'presupuestos'], queryFn: () => api.leerPresupuestos(t.id), refetchInterval: 60_000 })
+  const presupuestos = presupuestosQ.data ?? []
   const ejecucionesQ = useEjecuciones(t.id)
   const reglasQ = useReglas(cuenta, fuente.objetoId)
   const abiertas = (tareasQ.data ?? []).filter((x) => estaAbierta(x.estado) && !x.padre_id)
@@ -82,6 +87,7 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
           {t.telefono ? <a className="tar-boton" href={`tel:${t.telefono}`} onClick={() => ponerEscribir('llamada')}><Phone size={15} aria-hidden />Llamar</a> : null}
           {t.correo && <button type="button" className="tar-boton" onClick={() => ponerEscribir('correo')}><Mail size={15} aria-hidden />Correo</button>}
           {(t.telefono || t.sinContestar) && <button type="button" className="tar-boton" onClick={() => ponerEscribir('whatsapp')}><MessageCircle size={15} aria-hidden />WhatsApp</button>}
+          {!soloLectura && <button type="button" className="tar-boton" onClick={() => setPresupuesto(true)}><FileText size={15} aria-hidden />Presupuesto</button>}
           {f.party_id && <Link className="tar-boton" to={rutaConta(`crm/clientes/${f.party_id}`)}>Su ficha de cliente</Link>}
           {soloLectura && t.url && <a className="tar-boton principal" href={t.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} aria-hidden />Abrir en Bitrix24</a>}
         </div>
@@ -112,6 +118,8 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
               <span data-parado={t.parada}>{t.paso.cierre ? t.paso.nombre : tiempoEnPaso(t)}{t.parada && `, lo normal son ${t.paso.dias_max}`}<small>Entró el {diaCorto(f.creado_at)}</small></span>
               {falta('importe') && <p className="cln-falta">El importe {falta('importe')}</p>}
             </section>
+            {presupuestosQ.isError && <p className="tar-error" role="alert">No se han podido leer sus presupuestos.</p>}
+            {presupuestos.length > 0 && <PresupuestosFicha lista={presupuestos} nombre={t.nombre} fijo={soloLectura} ocupado={ocupado} hacer={hacer} decir={decir} />}
             <section className="cln-tarjeta" aria-label="Datos">
               {soloLectura && <p className="tar-gris">Estos datos vienen de Bitrix24 y se cambian allí. Aquí puedes escribirle, apuntar notas y crear tareas.</p>}
               <div className="cln-datos">
@@ -204,6 +212,7 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
           {hechos.length >= 200 && <p className="tar-gris">Se ven los 200 últimos.</p>}
         </section>
       </div>
+      {presupuesto && <MandarPresupuesto cuenta={cuenta} t={t} pasos={pasos} campos={campos} conversaciones={conversacionesQ.data} hayOtro={presupuestos.some((p) => p.estado === 'enviado')} ocupado={ocupado} hacer={hacer} cerrar={() => setPresupuesto(false)} />}
     </div>
   )
 }

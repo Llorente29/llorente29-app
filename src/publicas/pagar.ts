@@ -27,8 +27,8 @@ interface Enlace {
   empresa?: string | null
   color?: string | null
   /** FP2a · «recibo» si el enlace es de un recibo impagado; la «factura» es entonces «Recibo 12/2026». */
-  tipo?: 'factura' | 'recibo' | 'extra'
-  /** TE3d · La nota de un trabajo extra: `factura` es su número (NC-…) y `concepto` lo que se cobra. */
+  tipo?: 'factura' | 'recibo' | 'extra' | 'presupuesto'
+  /** TE3d · La nota de un trabajo extra: `factura` es su número (NC-…) y `concepto` lo que se cobra. EMB5 · En un presupuesto, `factura` es su referencia (P-…). */
   concepto?: string | null
   factura?: string | null
   fecha?: string | null
@@ -70,6 +70,7 @@ function el<K extends keyof HTMLElementTagNameMap>(etiqueta: K, texto?: string |
 function estaCosa(e: Enlace): { este: string; pagado: string } {
   if (e.tipo === 'recibo') return { este: 'Este recibo', pagado: 'pagado' }
   if (e.tipo === 'extra') return { este: 'Esta nota', pagado: 'pagada' }
+  if (e.tipo === 'presupuesto') return { este: 'Este presupuesto', pagado: 'pagado' }
   return { este: 'Esta factura', pagado: 'pagada' }
 }
 
@@ -81,6 +82,8 @@ function cabecera(e: Enlace, raiz: HTMLElement) {
     ? [['Recibo', e.factura?.replace(/^Recibo /, '')], ['A pagar', e.total != null ? euros(e.total) : null]]
     : e.tipo === 'extra'
     ? [['Nota', e.factura], ['Trabajo extra', e.concepto], ['A pagar', e.total != null ? euros(e.total) : null]]
+    : e.tipo === 'presupuesto'
+    ? [['Presupuesto', e.factura], ['Concepto', e.concepto], ['Total', e.total != null ? euros(e.total) : null]]
     : [['Factura', e.factura], ['Fecha', fecha(e.fecha)], ['Vence', fecha(e.vence)], ['Total', e.total != null ? euros(e.total) : null]]) as [string, string | null | undefined][]
   for (const [k, v] of filas) {
     dl.append(el('dt', k), el('dd', v || '—'))
@@ -99,7 +102,7 @@ async function arrancar() {
   if (!/^[0-9a-f]{64}$/.test(token)) { solo('Este enlace no está completo. Ábrelo otra vez desde el correo.'); return }
   try {
     const e = await llamar<Enlace>('/rest/v1/rpc/conta_enlace_pago_ver', { p_token: token })
-    const cosa = e.tipo === 'recibo' ? 'el recibo' : e.tipo === 'extra' ? 'la nota' : 'la factura'
+    const cosa = e.tipo === 'recibo' ? 'el recibo' : e.tipo === 'extra' ? 'la nota' : e.tipo === 'presupuesto' ? 'el presupuesto' : 'la factura'
     raiz.replaceChildren(el('h1', `Pagar ${cosa}`))
     if (e.estado === 'no_existe') { solo('Este enlace no existe. Ábrelo otra vez desde el correo.'); return }
     if (e.estado === 'pagado' || (vuelta === 'ok' && e.estado !== 'abierto')) {

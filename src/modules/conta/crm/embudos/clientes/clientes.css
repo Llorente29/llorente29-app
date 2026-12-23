@@ -145,6 +145,22 @@ select.cln-caja { padding-left: 4px; }
 .ped-motivos label { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 0 12px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; cursor: pointer; } .ped-motivos label:hover { background: var(--s-suave); }
 .ped-motivos label[data-puesto='true'] { border-color: var(--s-accion); background: var(--s-accion-suave); } .ped-motivos input { accent-color: var(--s-accion); }
 
+/* ── EMB5 · El presupuesto ── */
+.pre header { flex-wrap: nowrap; align-items: flex-start; } .pre header button { flex: none; } .pre h2 { padding-top: 6px; overflow-wrap: anywhere; }
+.pre .ped-motivos legend, .pre-canales legend { margin-bottom: 5px; padding: 0; color: var(--s-apoyo); font-size: var(--s-t-s); }
+.pre .ped-motivos label, .pre-canales label { padding-block: 8px; } .pre small { display: block; color: var(--s-apoyo); font-size: var(--s-t-s); overflow-wrap: anywhere; }
+.pre label[data-apagado='true'] { cursor: default; background: var(--s-suave); color: var(--s-apoyo); }
+.pre-canales { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 6px; margin: 0; padding: 0; border: 0; } .pre-canales legend { grid-column: 1 / -1; }
+.pre-canales label { display: flex; align-items: center; gap: 10px; min-height: 42px; padding-inline: 12px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; cursor: pointer; } .pre-canales label > span { min-width: 0; }
+.pre-canales label[data-puesto='true'] { border-color: var(--s-accion); background: var(--s-accion-suave); } .pre-canales input { accent-color: var(--s-accion); }
+.tn .pre-texto { padding: 10px 12px; font: inherit; line-height: 1.45; resize: vertical; }
+.pre-lista { display: grid; gap: 14px; } .pre-lista article + article { padding-top: 14px; border-top: 1px solid var(--s-borde-decorativo); } .pre-lista small { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.pre-linea { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; } .pre-linea b { font-weight: var(--s-peso-medio); overflow-wrap: anywhere; } .pre-linea .pre-cifra { margin-left: auto; font-weight: var(--s-peso-fuerte); }
+.pre-estado { padding: 2px 9px; border-radius: 99px; background: var(--s-duda-fondo); color: var(--s-duda); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); }
+.pre-lista [data-estado='pagado'] .pre-estado { background: var(--s-ok-fondo); color: var(--s-ok); } .pre-lista [data-estado='anulado'] .pre-estado { background: var(--s-neutro-fondo); color: var(--s-apoyo); } .pre-lista [data-estado='anulado'] .pre-linea b { font-weight: 400; color: var(--s-apoyo); }
+.pre-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--s-t-s); }
+.cln-hist [data-icono='pago'] { --tono: var(--crm-c-verde, var(--s-ok)); }
+
 /* ── EMB3 · Crear y cambiar un embudo ── */
 .emb-mas-embudo { display: inline-flex; align-items: center; gap: 5px; } .emb-punto { width: 11px; height: 11px; border-radius: 3px; flex: none; }
 .ede { display: grid; gap: 16px; align-content: start; min-height: 100dvh; padding-bottom: 96px; background: color-mix(in srgb, var(--s-accion) 7%, var(--s-suave)); container: editor / inline-size; }

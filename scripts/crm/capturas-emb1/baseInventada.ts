@@ -86,6 +86,7 @@ const tablas: Record<string, Fila[]> = {
 }
 const mensaje = (id: string, autor_id: string, autor: string, texto: string) => ({ id, tipo: 'mensaje', autor_id, autor, texto, menciones: [], menciona_equipos: [], respuesta_a: null, reacciones: {}, datos: {}, editado_at: null, borrado_at: null, creado_at: dia(-1), archivos: [], objeto: 'registro', objeto_id: 'r1', leido_hasta: null })
 const tocar = (id: unknown, cambios: Fila) => { const f = tablas.conta_crm_registro.find((r) => r.id === id)!; Object.assign(f, cambios, { actualizado_at: new Date().toISOString() }) }
+let borrador: Fila | null = null
 const RPC: Record<string, (a: Fila) => unknown> = {
   conta_crm_canal_personas: () => PERSONAS,
   conta_crm_mover: ({ p_registro, p_paso }) => { if (p_registro === falla) throw new Error('CRM: no puedes mover esa ficha.'); tocar(p_registro, { paso_id: p_paso, embudo_id: tablas.conta_crm_paso.find((s) => s.id === p_paso)!.embudo_id, paso_desde: new Date().toISOString() }); return null },
@@ -96,6 +97,27 @@ const RPC: Record<string, (a: Fila) => unknown> = {
     if (f.embudo === 'ventas') { tablas.conta_crm_registro.push({ ...v(id, f.titulo as string, 'nuevos', 0, null, null, null, null, { telefono: null, correo: null }), ...f }); return id } tablas.conta_crm_registro.push({ ...c(id, 'x', 'datos', 0, null, 0), ...f }); return id },
   conta_crm_registrar_actividad: ({ p_registro, p_tipo, p_datos }) => { const id = `h${100 + tablas.conta_crm_actividad.length}`; tablas.conta_crm_actividad.unshift({ id, registro_id: p_registro, tipo: p_tipo, datos: p_datos, origen: 'pantalla', autor_id: 'u1', at: dia(0) }); return id },
   conta_crm_respuesta_destino: ({ p_registro }) => [{ conversacion_id: null, contacto: tablas.conta_crm_registro.find((r) => r.id === p_registro)?.correo ?? null, asunto: '', en_hilo: false, puedes: true }],
+  // EMB5 · El presupuesto. ?sintpv=1: ninguna cobra con enlace. v4 ya tiene uno mandado y abierto; v8, uno pagado y otro sin valor.
+  conta_crm_presupuesto_formas: () => [{ id: 'e1', nombre: 'Asesoría Inventada', titular: 'Asesoría Inventada SL', enlace: !p.has('sintpv'), metodos: p.has('sintpv') ? [] : ['tarjeta', 'bizum'], iban: 'ES0000000000000000000000' }, { id: 'e2', nombre: 'Gestoría de Mentira', titular: 'Gestoría de Mentira SL', enlace: false, metodos: [], iban: null }],
+  conta_crm_presupuestos: ({ p_registro }) => (tablas.presupuestos ??= [
+    { id: 'pr1', registro_id: 'v4', referencia: 'P-ABC234', concepto: 'Asesoría mensual', importe_cent: 72600, forma: 'enlace', estado: 'enviado', canales: ['correo'], enviado_at: dia(-1, 10), pagado_at: null, pagado_cent: null, metodo: null, token: 'f'.repeat(64), aperturas: 2, abierto_at: dia(0, 9) },
+    { id: 'pr2', registro_id: 'v8', referencia: 'P-DEF567', concepto: 'Asesoría mensual', importe_cent: 210000, forma: 'enlace', estado: 'pagado', canales: ['correo', 'whatsapp'], enviado_at: dia(-3, 10), pagado_at: dia(-1, 12), pagado_cent: 210000, metodo: 'bizum', token: null, aperturas: 1, abierto_at: dia(-1, 12) },
+    { id: 'pr3', registro_id: 'v8', referencia: 'P-GHJ892', concepto: 'Asesoría mensual', importe_cent: 240000, forma: 'enlace', estado: 'anulado', canales: ['correo'], enviado_at: dia(-6, 10), pagado_at: null, pagado_cent: null, metodo: null, token: null, aperturas: 0, abierto_at: null }]).filter((x) => x.registro_id === p_registro),
+  conta_crm_presupuesto_preparar: ({ p_registro, p_concepto, p_importe_cent, p_forma }) => { borrador = { id: `pr${Date.now()}`, registro_id: p_registro, referencia: 'P-KLM345', concepto: p_concepto, importe_cent: p_importe_cent, forma: p_forma, token: p_forma === 'enlace' ? 'a'.repeat(64) : null }
+    return { id: borrador.id, referencia: 'P-KLM345', token: borrador.token, iban: p_forma === 'enlace' ? null : 'ES0000000000000000000000', titular: 'Asesoría Inventada SL' } },
+  conta_crm_presupuesto_mandar: ({ p_canales, p_texto, p_paso }) => {
+    const b = borrador!
+    if (b.token && !String(p_texto).includes(String(b.token))) throw new Error('Al mensaje le falta el enlace de pago.')
+    for (const x of tablas.presupuestos) if (x.registro_id === b.registro_id && x.estado === 'enviado') x.estado = 'anulado'
+    tablas.presupuestos.unshift({ ...b, estado: 'enviado', canales: p_canales, enviado_at: new Date().toISOString(), pagado_at: null, pagado_cent: null, metodo: null, aperturas: 0, abierto_at: null })
+    tocar(b.registro_id, { importe: Number(b.importe_cent) / 100, ...(p_paso ? { paso_id: p_paso, paso_desde: new Date().toISOString() } : {}) })
+    return { referencia: b.referencia, no_pasa: null } },
+  conta_crm_presupuesto_pagado: ({ p_presupuesto, p_metodo }) => {
+    const x = tablas.presupuestos.find((y) => y.id === p_presupuesto)!, f = tablas.conta_crm_registro.find((r) => r.id === x.registro_id)!
+    Object.assign(x, { estado: 'pagado', pagado_at: new Date().toISOString(), pagado_cent: x.importe_cent, metodo: p_metodo }); tocar(f.id, { paso_id: 'v-pagado', paso_desde: new Date().toISOString() })
+    tablas.conta_crm_actividad.unshift({ id: `h${Date.now()}`, registro_id: f.id, tipo: 'pago', datos: { texto: `${Number(x.importe_cent) / 100} € con ${p_metodo}: ${x.concepto} (${x.referencia})` }, origen: 'presupuesto', autor_id: 'u1', at: new Date().toISOString() })
+    tablas.conta_crm_tarea.push(tarea(`tp${Date.now()}`, `Hacer la factura de ${f.titulo}: ${x.concepto}`, f.id as string, dia(1, 23))); return null },
+  conta_crm_presupuesto_sin_efecto: ({ p_presupuesto }) => { tablas.presupuestos.find((y) => y.id === p_presupuesto)!.estado = 'anulado'; return null },
   conta_crm_mandar_mensaje: ({ p_canal }) => { if (p_canal === 'correo') throw new Error('No tienes un correo conectado al CRM.'); return 'm9' },
   conta_crm_tareas: ({ p_filtro }) => tablas.conta_crm_tarea.filter((t) => t.registro_id === (p_filtro as Fila).registro_id && t.estado !== 'hecha'),
   conta_crm_tarea_crear: ({ p_datos }) => { const x = p_datos as Fila; const id = `t${tablas.conta_crm_tarea.length + 1}`; tablas.conta_crm_tarea.push(tarea(id, x.titulo as string, x.registro_id as string, x.vence_at as string)); return id },
