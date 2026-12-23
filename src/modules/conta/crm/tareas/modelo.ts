@@ -135,9 +135,13 @@ export const nombreEstado = (e: EstadoTarea): string => ESTADOS.find((x) => x.cl
 export const nombrePrioridad = (p: number): string => PRIORIDADES[Math.max(0, Math.min(4, p))]
 export const estaAbierta = (e: EstadoTarea): boolean => e !== 'hecha' && e !== 'cancelada'
 
+// Se crean una vez: hacerlo en cada llamada es lo que tarda, y una lista larga pregunta el día de cada tarea varias veces.
+const FORMATO_DIA = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' })
+const FORMATO_HORA = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+
 /** El día (AAAA-MM-DD) de un instante en Madrid. */
 export function diaMadrid(instante: Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(instante)
+  return FORMATO_DIA.format(instante)
 }
 
 const sumarDias = (dia: string, n: number): string => {
@@ -291,7 +295,7 @@ export function diasDelMes(anio: number, mes: number): { dia: string; delMes: bo
 /** Al mover una tarea a otro día en el calendario, conserva su hora de Madrid (o las 18:00 si no tenía). */
 export function moverAlDia(venceAt: string | null, dia: string): string {
   const hora = venceAt
-    ? new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(venceAt))
+    ? FORMATO_HORA.format(new Date(venceAt))
     : '18:00'
   return instanteMadrid(dia, hora)
 }
@@ -299,7 +303,7 @@ export function moverAlDia(venceAt: string | null, dia: string): string {
 /** «2026-12-14» + «18:00» de Madrid a un instante ISO (con el horario de verano que toque ese día). */
 export function instanteMadrid(dia: string, hora: string): string {
   const supuesto = new Date(`${dia}T${hora}:00Z`)
-  const enMadrid = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(supuesto)
+  const enMadrid = FORMATO_HORA.format(supuesto)
   const [h1, m1] = hora.split(':').map(Number)
   const [h2, m2] = enMadrid.split(':').map(Number)
   let dif = (h2 * 60 + m2) - (h1 * 60 + m1)
@@ -312,7 +316,7 @@ export function instanteMadrid(dia: string, hora: string): string {
 export function aCampoFecha(iso: string | null): string {
   if (!iso) return ''
   const d = new Date(iso)
-  const hora = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d)
+  const hora = FORMATO_HORA.format(d)
   return `${diaMadrid(d)}T${hora}`
 }
 
@@ -325,35 +329,146 @@ export function deCampoFecha(valor: string): string | null {
 
 // ── TAR2 · La lista y la ficha de escritorio ────────────────────────────────────────────────────────────────────────
 
-/** Las cinco vistas de la lista (en la dirección: `?vista=`). `ayudo` y `cola_bandeja` siguen abriéndose por dirección. */
+/** Las vistas de la lista (en la dirección: `?vista=`). `ayudo` y `cola_bandeja` siguen abriéndose por dirección. */
 export const VISTAS_LISTA: { clave: Vista; nombre: string }[] = [
-  { clave: 'hago', nombre: 'Lo hago yo' },
-  { clave: 'sin_asignar', nombre: 'Sin responsable' },
-  { clave: 'encargue', nombre: 'Encargadas por mí' },
+  { clave: 'hago', nombre: 'Mías' },
+  { clave: 'encargue', nombre: 'Encargué' },
   { clave: 'observo', nombre: 'Sigo' },
-  { clave: 'todas', nombre: 'Todas' },
+  { clave: 'sin_asignar', nombre: 'Sin responsable' },
+  { clave: 'todas', nombre: 'Todo el equipo' },
 ]
 
 /** Cuántas filas se enseñan de cada grupo antes de «Ver N más» (que las enseña todas: regla 7). */
-export const FILAS_POR_GRUPO = 8
+export const FILAS_POR_GRUPO = 25
 
-/** Los grupos de la lista: Vencidas, Esta semana (con «hoy»), Más adelante y Sin fecha. Las cerradas van aparte. */
-export const GRUPOS_LISTA: { clave: 'vencidas' | 'semana' | 'despues' | 'sin_fecha' | 'cerradas'; nombre: string }[] = [
+// ── TAR3 · Plazos de un vistazo: los grupos de la lista y las columnas del tablero por plazos ───────────────────────
+
+export type Columna = 'vencidas' | 'hoy' | 'manana' | 'semana' | 'proxima' | 'despues' | 'sin_fecha' | 'cerradas'
+export const COLUMNAS: { clave: Columna; nombre: string }[] = [
   { clave: 'vencidas', nombre: 'Vencidas' },
+  { clave: 'hoy', nombre: 'Hoy' },
+  { clave: 'manana', nombre: 'Mañana' },
   { clave: 'semana', nombre: 'Esta semana' },
+  { clave: 'proxima', nombre: 'Próxima semana' },
   { clave: 'despues', nombre: 'Más adelante' },
   { clave: 'sin_fecha', nombre: 'Sin fecha' },
   { clave: 'cerradas', nombre: 'Cerradas' },
 ]
 
-export function agruparLista<T extends Pick<TareaFila, 'estado' | 'vence_at'>>(tareas: T[], ahora: Date = new Date()) {
-  const grupos = new Map<string, T[]>()
+/** El domingo de la semana de un día (AAAA-MM-DD). */
+const domingoDe = (dia: string): string => {
+  const n = new Date(`${dia}T12:00:00Z`).getUTCDay()
+  return sumarDias(dia, n === 0 ? 0 : 7 - n)
+}
+
+/** La columna de una tarea, en días de Madrid. Vencida es la que pasó su hora, también si era hoy. */
+export function columna(t: Pick<TareaFila, 'estado' | 'vence_at'>, ahora: Date = new Date()): Columna {
+  const p = plazo(t, ahora)
+  if (p !== 'semana' && p !== 'despues') return p
+  const hoy = diaMadrid(ahora)
+  const dia = diaMadrid(new Date(t.vence_at!))
+  if (dia === sumarDias(hoy, 1)) return 'manana'
+  if (p === 'semana') return 'semana'
+  return dia <= sumarDias(domingoDe(hoy), 7) ? 'proxima' : 'despues'
+}
+
+/** Las tareas por columna, en el orden de COLUMNAS y sin columnas vacías. */
+export function agruparPorColumna<T extends Pick<TareaFila, 'estado' | 'vence_at'>>(tareas: T[], ahora: Date = new Date()) {
+  const grupos = new Map<Columna, T[]>()
   for (const t of tareas) {
-    const p = plazo(t, ahora)
-    const g = p === 'hoy' ? 'semana' : p
-    grupos.set(g, [...(grupos.get(g) ?? []), t])
+    const c = columna(t, ahora)
+    grupos.set(c, [...(grupos.get(c) ?? []), t])
   }
-  return GRUPOS_LISTA.filter((g) => grupos.has(g.clave)).map((g) => ({ ...g, tareas: grupos.get(g.clave)! }))
+  return COLUMNAS.filter((c) => grupos.has(c.clave)).map((c) => ({ ...c, tareas: grupos.get(c.clave)! }))
+}
+
+/**
+ * El día que se pone al soltar una tarea en una columna: null quita la fecha; undefined, ahí no se puede soltar
+ * (Vencidas, Cerradas y «Esta semana» cuando ya no le quedan días después de mañana).
+ */
+export function diaDeColumna(c: Columna, ahora: Date = new Date()): string | null | undefined {
+  const hoy = diaMadrid(ahora)
+  const manana = sumarDias(hoy, 1)
+  const domingo = domingoDe(hoy)
+  switch (c) {
+    case 'hoy': return hoy
+    case 'manana': return manana
+    case 'semana': {
+      const viernes = sumarDias(domingo, -2)
+      return viernes > manana ? viernes : domingo > manana ? domingo : undefined
+    }
+    case 'proxima': return sumarDias(domingo, 1) > manana ? sumarDias(domingo, 1) : sumarDias(domingo, 2)
+    case 'despues': return sumarDias(domingo, 8)
+    case 'sin_fecha': return null
+    default: return undefined
+  }
+}
+
+/** La fecha límite al llevar una tarea a un día: conserva su hora; si hoy esa hora ya pasó, el final del día. */
+export function venceElDia(venceAt: string | null, dia: string, ahora: Date = new Date()): string {
+  const vence = moverAlDia(venceAt, dia)
+  return dia === diaMadrid(ahora) && new Date(vence).getTime() <= ahora.getTime() ? instanteMadrid(dia, '23:59') : vence
+}
+
+/** Las fechas de un clic: hoy, mañana, el viernes y los dos lunes que vienen (sin repetir días) y sin fecha. */
+export function opcionesDeFecha(ahora: Date = new Date()): { nombre: string; dia: string | null }[] {
+  const hoy = diaMadrid(ahora)
+  const manana = sumarDias(hoy, 1)
+  const domingo = domingoDe(hoy)
+  const viernes = sumarDias(domingo, -2)
+  const lunes = sumarDias(domingo, 1)
+  return [
+    { nombre: 'Hoy', dia: hoy },
+    { nombre: 'Mañana', dia: manana },
+    ...(viernes > manana ? [{ nombre: 'El viernes', dia: viernes }] : []),
+    ...(lunes > manana ? [{ nombre: 'El lunes', dia: lunes }] : []),
+    { nombre: 'El lunes siguiente', dia: sumarDias(lunes, 7) },
+    { nombre: 'Sin fecha', dia: null },
+  ]
+}
+
+/** La fecha de una fila: «Ayer», «Hoy», «Mañana», «mar 12 ene» o «Sin fecha». */
+export function fechaDeFila(vence: string | null, ahora: Date = new Date()): string {
+  if (!vence) return 'Sin fecha'
+  const rel = relativoDias(vence, ahora)
+  return rel === 'hoy' || rel === 'mañana' || rel === 'ayer' ? rel[0].toUpperCase() + rel.slice(1) : diaCorto(vence)
+}
+
+export interface FiltroLista { texto: string; ficha: string; persona: string; vencidas: boolean; sinLeer: boolean; cerradas: boolean }
+/** En `persona`, las que no lleva nadie. */
+export const NADIE = 'nadie'
+
+/** Lo que se ve de lo leído: por texto (título, cliente o etiqueta, sin tildes), cliente, persona, vencidas y sin leer. */
+export function filtrarTareas(tareas: TareaFila[], f: FiltroLista, ahora: Date = new Date()): TareaFila[] {
+  const palabras = sinTildes(f.texto).split(/\s+/).filter(Boolean)
+  return tareas.filter((t) => {
+    if (!f.cerradas && !estaAbierta(t.estado)) return false
+    if (f.ficha && t.registro_id !== f.ficha) return false
+    if (f.persona && (f.persona === NADIE ? t.responsable_id !== null : t.responsable_id !== f.persona)) return false
+    if (f.vencidas && plazo(t, ahora) !== 'vencidas') return false
+    if (f.sinLeer && !t.sin_leer) return false
+    if (!palabras.length) return true
+    const donde = sinTildes([t.titulo, t.registro_titulo ?? '', ...t.etiquetas].join(' '))
+    return palabras.every((p) => donde.includes(p))
+  })
+}
+
+export type Agrupar = 'plazo' | 'cliente' | 'persona'
+export interface GrupoTareas { clave: string; nombre: string; tareas: TareaFila[] }
+
+/** Los grupos de la lista, en su orden: por plazo, por cliente (alfabético, «Sin cliente» al final) o por persona («Sin responsable» primero). */
+export function gruposDe(tareas: TareaFila[], agrupar: Agrupar, nombreDe: (u: string | null) => string): GrupoTareas[] {
+  if (agrupar === 'plazo') return agruparPorColumna(tareas)
+  const grupos = new Map<string, GrupoTareas>()
+  for (const t of tareas) {
+    const clave = (agrupar === 'cliente' ? t.registro_id : t.responsable_id) ?? ''
+    const nombre = agrupar === 'cliente' ? (t.registro_id ? t.registro_titulo ?? 'Cliente sin nombre' : 'Sin cliente') : nombreDe(t.responsable_id)
+    const g = grupos.get(clave) ?? { clave, nombre, tareas: [] }
+    g.tareas.push(t)
+    grupos.set(clave, g)
+  }
+  const sinNada = agrupar === 'cliente' ? 1 : -1
+  return [...grupos.values()].sort((a, b) => (!a.clave ? sinNada : !b.clave ? -sinNada : a.nombre.localeCompare(b.nombre, 'es')))
 }
 
 /** «mar 12 ene»: el día corto en Madrid. */
@@ -365,13 +480,6 @@ export const diaCorto = (iso: string | null): string => (iso
 export const diaHora = (iso: string | null): string => (iso
   ? `${diaCorto(iso)}, ${new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(new Date(iso))}`
   : '')
-
-/** «12 dic · hace 8 días» para la lista, o «mar 12 ene» si no está vencida. */
-export function plazoDeLista(t: Pick<TareaFila, 'estado' | 'vence_at'>, ahora: Date = new Date()): string {
-  if (!t.vence_at) return ''
-  const rel = relativoDias(t.vence_at, ahora)
-  return plazo(t, ahora) === 'vencidas' ? `${diaCorto(t.vence_at)} · ${rel}` : diaCorto(t.vence_at)
-}
 
 /** Los pasos con su número (el de la pantalla: fases en su orden y, dentro, por `orden`). */
 export function pasosNumerados<P extends { lista: string; orden: number; hecho_at: string | null }>(puntos: P[]): (P & { numero: number })[] {

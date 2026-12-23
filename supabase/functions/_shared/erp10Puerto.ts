@@ -42,10 +42,12 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
  * Los números de ERP10 que ya son de otro asiento de Sumied (numeroErp10: con su ejercicio), TODOS: la base corta en 1.000 filas sin avisar,
  * y al pasar QBO de 1.000 envíos (22/12) lo que la propia salida había metido parecía de otro y los cobros quedaban en duda. Si no se
  * pueden leer, lanza: sin saber cuáles son nuestros no se decide si un asiento ya está.
+ * Solo los de asientos que siguen validados: si uno se anuló en Sumied, el suyo sigue en ERP10 (el contraasiento no viaja) y el cobro
+ * que se rehace puede ser ese mismo. Queda en duda para una persona, no se manda otra vez.
  */
 export async function numerosUsados(srv: Db, o: { accountId: string; companyId: string }, entryId: string): Promise<Set<string>> {
-  const filas = await todas((a, b) => srv.from('conta_erp10_envio').select('erp10_ejercicio, erp10_serie, erp10_documento, cobro_serie, cobro_documento').eq('company_id', o.companyId).eq('account_id', o.accountId)
-    .eq('estado', 'en_erp10').neq('entry_id', entryId).order('id').range(a, b), 'los números de ERP10 que ya son de Sumied')
+  const filas = await todas((a, b) => srv.from('conta_erp10_envio').select('erp10_ejercicio, erp10_serie, erp10_documento, cobro_serie, cobro_documento, journal_entry!inner(status)').eq('company_id', o.companyId).eq('account_id', o.accountId)
+    .eq('estado', 'en_erp10').eq('journal_entry.status', 'validado').neq('entry_id', entryId).order('id').range(a, b), 'los números de ERP10 que ya son de Sumied')
   return new Set(filas.flatMap((x) => [numeroErp10(x.erp10_ejercicio, x.erp10_serie, x.erp10_documento), ...(x.cobro_documento ? [numeroErp10(x.erp10_ejercicio, x.cobro_serie, x.cobro_documento)] : [])]))
 }
 
