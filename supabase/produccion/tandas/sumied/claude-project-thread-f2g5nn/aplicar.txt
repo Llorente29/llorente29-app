@@ -7,5 +7,3 @@ cuenta: scripts/conta/produccion/cuentas/claude-project-thread-f2g5nn-dos.sql
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-f2g5nn-pares.sql
 supabase/migrations/20261224T0400_f2g5nn_cliente_con_su_codigo.sql
 supabase/migrations/20261224T0410_f2g5nn_dos_en_los_libros.sql
-supabase/migrations/20261224T0420_f2g5nn_emitida_a_erp10.sql
-cuenta: scripts/conta/produccion/cuentas/claude-project-thread-f2g5nn.sql
