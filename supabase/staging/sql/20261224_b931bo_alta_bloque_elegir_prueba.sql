@@ -1,5 +1,6 @@
 -- supabase/staging/sql/20261224_b931bo_alta_bloque_elegir_prueba.sql
 --
+-- sin usuario: la identidad se pone con request.jwt.claims; los datos de partida necesitan al dueño de las tablas.
 -- SOLO STAGING (y una base local). Todo en una transacción con ROLLBACK, con la asesoría de la semilla P01 y datos INVENTADOS. Prueba de
 -- 20261224T0600_b931bo_alta_bloque_elegir:
 --   a. cuántas facturas esperan a cada código, y que solo lo pregunte el administrador;
