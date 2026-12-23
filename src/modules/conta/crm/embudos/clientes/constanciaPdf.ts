@@ -2,10 +2,11 @@
 //
 // EMB7 · La constancia de una firma, en PDF: quién firmó, cuándo, desde dónde y qué documento, con su huella. Se carga solo al pedirla.
 import { jsPDF } from 'jspdf'
+import { letrasSeguras } from '../../../../../../supabase/functions/_shared/pdfLetras'
 import { filasConstancia, type Firma } from './firma'
 
 export function bajarConstancia(f: Firma): string {
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' }), izq = 20, ancho = 170
+  const doc = letrasSeguras(new jsPDF({ unit: 'mm', format: 'a4' })), izq = 20, ancho = 170
   doc.setFont('helvetica', 'bold').setFontSize(16).text('Constancia de firma electrónica', izq, 26)
   let y = 38
   for (const [k, v] of filasConstancia(f)) {
