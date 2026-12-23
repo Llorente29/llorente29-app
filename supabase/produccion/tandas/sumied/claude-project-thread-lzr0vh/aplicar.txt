@@ -1,5 +1,7 @@
-# BTAR · Traer muchas tareas de Bitrix24. Rama claude/project-thread-lzr0vh. Se ensaya y se aplica desde main, antes de fusionar.
-#   0200  Cambia una función propia de la BTAR (solo service_role): conta_crm_tarea_traer. Ninguna fila cambia al aplicarla.
+# Permisos · las tablas nuevas de Sumied reciben solas su límite. Rama claude/project-thread-lzr0vh. Se ensaya y se aplica desde main,
+# antes de fusionar.
+#   0130  Solo AÑADE un cron (conta-acceso-politicas, cada diez minutos) que llama a public._acc_politicas_poner(), que ya existe:
+#         pone acc_limite a las tablas propias de Sumied que no la tienen, tabla a tabla. Ninguna fila ni función cambia.
 #   Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lzr0vh.sql
-supabase/migrations/20261222T0200_lzr0vh_btar_traer_lote.sql
+supabase/migrations/20261223T0130_lzr0vh_acc_politicas_solas.sql
