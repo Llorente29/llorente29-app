@@ -1,0 +1,7 @@
+# «Eliminar empresa» no se corta a los 8 segundos con una empresa grande (23/12). Rama claude/project-thread-naajzb. Se ensaya y se aplica desde
+# main nombrando esta rama, antes de fusionar.
+#
+#   2000  AÑADE once índices parciales y CAMBIA en caliente el límite de tiempo de conta_empresa_eliminar (55 s; el cuerpo, igual).
+#         No toca filas ni elimina ninguna empresa. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/naajzb-eliminar-empresa-tiempo.sql
+supabase/migrations/20261223T2000_naajzb_eliminar_empresa_tiempo.sql

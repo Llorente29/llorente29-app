@@ -102,10 +102,13 @@ Deno.serve(async (req) => {
       return out;
     },
     clavesAsientos: async (companyId) => {
+      // Con orden: sin él, cada página de 1.000 podía repetir asientos y saltarse otros, y la comprobación daba por perdidos
+      // unos que sí estaban (23/12: «5458 de 6222», con los 6.222 dentro).
       const claves = new Set<string>();
       for (let desdeFila = 0; ; desdeFila += 1000) {
         const { data, error } = await srv.from("journal_entry").select("external_year, external_series, external_number")
-          .eq("account_id", cuenta).eq("company_id", companyId).eq("external_program", "diez").range(desdeFila, desdeFila + 999);
+          .eq("account_id", cuenta).eq("company_id", companyId).eq("external_program", "diez")
+          .order("id").range(desdeFila, desdeFila + 999);
         if (error) throw new ErrorExportacion(`No se han podido contar los asientos: ${error.message}`);
         for (const r of (data ?? []) as Record<string, unknown>[]) claves.add(`${r.external_year}/${r.external_series}/${r.external_number}`);
         if ((data ?? []).length < 1000) break;

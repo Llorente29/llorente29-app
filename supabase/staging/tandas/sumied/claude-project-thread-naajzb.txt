@@ -1,0 +1,3 @@
+# «Eliminar empresa» no se corta a los 8 s: la 2000; la prueba, detrás.
+supabase/migrations/20261223T2000_naajzb_eliminar_empresa_tiempo.sql
+supabase/staging/sql/20261223_naajzb_eliminar_empresa_tiempo_prueba.sql
