@@ -18991,6 +18991,27 @@ COMMENT ON FUNCTION public._conta_erp10_emitidas_sin_entrar(p_hace interval) IS 
 
 
 --
+-- Name: _conta_erp10_es_parte(uuid, text); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public._conta_erp10_es_parte(p_company uuid, p_clave text) RETURNS boolean
+    LANGUAGE sql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+  select exists (select 1 from public.conta_erp10_envio v cross join lateral jsonb_array_elements(v.partes) q
+                  where v.company_id = p_company and jsonb_typeof(v.partes) = 'array'
+                    and q->>'documento' is not null and concat_ws('|', q->>'ejercicio', btrim(q->>'serie'), q->>'documento') = p_clave)
+$$;
+
+
+--
+-- Name: FUNCTION _conta_erp10_es_parte(p_company uuid, p_clave text); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public._conta_erp10_es_parte(p_company uuid, p_clave text) IS 'R16b · Si «ejercicio|serie|documento» de ERP10 es una de las facturas de un día del TPV que Sumied mandó repartido (aunque el día se quedara a medias).';
+
+
+--
 -- Name: _conta_erp10_factura_frenada(uuid, uuid); Type: FUNCTION; Schema: public; Owner: -
 --
 
@@ -19294,6 +19315,7 @@ CREATE FUNCTION public._conta_erp10_traida_sola_esta(p_company uuid, p_clave tex
     AS $$
   select exists (select 1 from public.journal_entry j where j.company_id = p_company and j.external_program = 'ERP10' and j.external_year = split_part(p_clave, '|', 1)
                     and btrim(j.external_series) = split_part(p_clave, '|', 2) and j.external_number = split_part(p_clave, '|', 3))
+      or public._conta_erp10_es_parte(p_company, p_clave)   -- R16b
       or exists (select 1 from public.conta_erp10_envio v where v.company_id = p_company and v.estado = 'en_erp10' and v.erp10_ejercicio::text = split_part(p_clave, '|', 1)
                     and btrim(v.erp10_serie) = split_part(p_clave, '|', 2) and v.erp10_documento::text = split_part(p_clave, '|', 3))
 $$;
@@ -31173,6 +31195,7 @@ begin
                      and coalesce(e.erp10_ejercicio, to_char(j.entry_date, 'YYYY')) = left(a->>'fecha', 4)
                      and ((btrim(e.erp10_serie) = btrim(a->>'serie') and e.erp10_documento::text = a->>'documento')
                           or (btrim(e.cobro_serie) = btrim(a->>'serie') and e.cobro_documento::text = a->>'documento')))
+       or public._conta_erp10_es_parte(p_company, concat_ws('|', left(a->>'fecha', 4), btrim(a->>'serie'), a->>'documento'))   -- R16b
        or exists (select 1 from public.conta_erp10_salida_partida p join public.journal_entry j on j.id = p.entry_id
                    where p.company_id = p_company and to_char(j.entry_date, 'YYYY') = left(a->>'fecha', 4)
                      and btrim(p.erp10_serie) = btrim(a->>'serie') and p.erp10_documento::text = a->>'documento') then
@@ -31503,6 +31526,11 @@ begin
         select coalesce(e.erp10_ejercicio, to_char(j.entry_date, 'YYYY')) || '|' || btrim(e.cobro_serie) || '|' || e.cobro_documento
           from public.conta_erp10_envio e left join public.journal_entry j on j.id = e.entry_id
          where e.company_id = p_company and e.account_id = v_c.account_id and e.estado = 'en_erp10' and e.cobro_documento is not null
+        union all
+        -- R16b · Las facturas de un día repartido, aunque el día se quedara a medias.
+        select concat_ws('|', q->>'ejercicio', btrim(q->>'serie'), q->>'documento')
+          from public.conta_erp10_envio e cross join lateral jsonb_array_elements(e.partes) q
+         where e.company_id = p_company and e.account_id = v_c.account_id and jsonb_typeof(e.partes) = 'array' and q->>'documento' is not null
         union all
         select to_char(j.entry_date, 'YYYY') || '|' || btrim(p.erp10_serie) || '|' || p.erp10_documento
           from public.conta_erp10_salida_partida p join public.journal_entry j on j.id = p.entry_id
@@ -60159,6 +60187,10 @@ begin
     return format('Ya está en ERP10 (%s/%s): bórralo primero en ERP10 y después aquí, para que los dos sigan iguales.',
                   coalesce(v_erp.erp10_serie::text, '?'), coalesce(v_erp.erp10_documento::text, '?'));
   end if;
+  -- R16b · Un día del TPV que se quedó a medias: parte de sus facturas ya está en ERP10.
+  if exists (select 1 from public.conta_erp10_envio x where x.entry_id = v_e.id and x.partes is not null) then
+    return 'Este día de ventas se ha empezado a pasar a ERP10 y puede tener ya facturas allí: si lo borras aquí, al contabilizarlo otra vez se repetirían.';
+  end if;
   if exists (select 1 from public.external_send s where s.entry_id = v_e.id and s.status in ('enviado', 'enlazado')) then
     return 'Ya salió a Diez: bórralo primero allí y después aquí, para que los dos sigan iguales.';
   end if;
@@ -86562,6 +86594,7 @@ begin
         from public.conta_erp10_envio e join public.journal_entry j on j.id = e.entry_id
        where e.company_id = p_company and e.estado = 'en_erp10' and e.erp10_documento is not null and e.cambiado_en < now() - interval '30 minutes'
          and j.external_program is null
+         and e.dia is not true   -- R16b · un día del TPV son varios asientos en ERP10 (facturas, cobro, invitaciones): no se compara así
          and case when p_claves is null then j.entry_date between p_desde and p_hasta
                   else coalesce(e.erp10_ejercicio, to_char(j.entry_date, 'YYYY')) || '|' || btrim(e.erp10_serie) || '|' || e.erp10_documento = any (p_claves) end
     ), lineas as (
@@ -86827,7 +86860,11 @@ begin
       from public.conta_tpv_dia d
       join public.vat_book_entry v on v.entry_id = d.entry_id and v.account_id = d.account_id and v.book = 'issued' and v.voided_at is null
      where d.company_id = p_company and d.account_id = v_c.account_id and d.estado = 'contabilizado'
-       and d.dia >= date_trunc('month', p_mes)::date and d.dia < (date_trunc('month', p_mes) + interval '1 month')::date
+       -- R16b · Los mismos días que salen: los del mes y los de antes sin sacar.
+       and d.dia < (date_trunc('month', p_mes) + interval '1 month')::date
+       and (d.dia >= date_trunc('month', p_mes)::date
+            or (d.dia >= (select z.desde from public.conta_erp10_salida_empresa z where z.company_id = p_company)
+                and not exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = d.entry_id and p.estado = 'salida')))
        and v.invoice_type = 'F1' and nullif(btrim(coalesce(v.counterpart_tax_id, '')), '') is not null
      order by upper(regexp_replace(v.counterpart_tax_id, '[^0-9A-Za-z]', '', 'g')), d.dia
   loop
@@ -87645,6 +87682,10 @@ CREATE FUNCTION public.conta_erp10_cuadre_sociedad_asientos(p_company uuid, p_de
            'claves', case when e.external_number is not null then jsonb_build_array(concat_ws('|', coalesce(nullif(e.external_year, ''), extract(year from e.entry_date)::text), coalesce(e.external_series, ''), e.external_number))
                           when v.erp10_documento is not null then jsonb_build_array(concat_ws('|', v.erp10_ejercicio, coalesce(v.erp10_serie, ''), v.erp10_documento))
                                || case when v.cobro_documento is not null then jsonb_build_array(concat_ws('|', v.erp10_ejercicio, coalesce(v.cobro_serie, ''), v.cobro_documento)) else '[]'::jsonb end
+                               -- R16b · Las demás facturas de un día repartido (la del envío es la de arriba).
+                               || coalesce((select jsonb_agg(concat_ws('|', q->>'ejercicio', coalesce(q->>'serie', ''), q->>'documento') order by o)
+                                              from jsonb_array_elements(v.partes) with ordinality z(q, o)
+                                             where q->>'documento' is not null and (q->>'documento', btrim(q->>'serie')) is distinct from (v.erp10_documento::text, btrim(v.erp10_serie))), '[]'::jsonb)
                           else '[]'::jsonb end,
            'origen', case when e.external_number is not null then 'erp10' else 'sumied' end, 'deshace', e.reverses_entry_id, 'facturaId', f.id,
            'emitidaEn', case when e.external_number is null then coalesce(e.validated_at, e.created_at) end, 'entroEn', v.cambiado_en, 'lineas', coalesce(l.ls, '[]'::jsonb))), '[]'::jsonb)
@@ -87747,8 +87788,11 @@ CREATE FUNCTION public.conta_erp10_cuadre_sociedad_cobros(p_company uuid, p_desd
            coalesce(nullif(array_to_string(g.pendiente, ' · '), ''), 'Todavía no tiene su asiento.'), cardinality(coalesce(g.pendiente, '{}')) = 0
       from public.conta_gc_asiento g where g.company_id = p_company and g.entry_id is null and nullif(btrim(g.nota), '') is null
     union all
-    select 'gc:cobro:' || c.gc_id, 'Cobro de GoCardless', c.fecha, c.importe, null, true
+    -- CN5g · El que GoCardless devolvió (charged_back) y no paga ninguna factura no lleva asiento en ningún lado: se dice aparte, no falta.
+    select 'gc:cobro:' || c.gc_id, 'Cobro de GoCardless', c.fecha, c.importe,
+           case when d.devuelto then 'GoCardless lo devolvió y no paga ninguna factura: entró y volvió a salir.' end, not d.devuelto
       from public.conta_gc_cobro c
+      cross join lateral (select c.estado = 'charged_back' and not exists (select 1 from public.conta_gc_cobro_factura cf where cf.company_id = p_company and cf.gc_id = c.gc_id) as devuelto) d
      where c.company_id = p_company and c.estado in ('paid_out', 'charged_back')
        and not exists (select 1 from public.conta_gc_asiento g where g.company_id = p_company and g.gc_id = c.gc_id)
     union all
@@ -87779,7 +87823,7 @@ $$;
 -- Name: FUNCTION conta_erp10_cuadre_sociedad_cobros(p_company uuid, p_desde date, p_hasta date); Type: COMMENT; Schema: public; Owner: -
 --
 
-COMMENT ON FUNCTION public.conta_erp10_cuadre_sociedad_cobros(p_company uuid, p_desde date, p_hasta date) IS 'CN5b · Los cobros de una sociedad que Sumied conoce y que todavía no tienen asiento, con su porqué, y cuáles ya tendrían que tenerlo. Solo lee.';
+COMMENT ON FUNCTION public.conta_erp10_cuadre_sociedad_cobros(p_company uuid, p_desde date, p_hasta date) IS 'CN5b y CN5g · Los cobros de una sociedad que Sumied conoce y que todavía no tienen asiento, con su porqué, y cuáles ya tendrían que tenerlo. Solo lee.';
 
 
 --
@@ -88142,7 +88186,11 @@ begin
   with d as (
     select t.entry_id from public.conta_tpv_dia t
      where t.company_id = p_company and t.account_id = v_c.account_id and t.estado = 'contabilizado' and t.entry_id is not null
-       and t.dia >= date_trunc('month', p_mes)::date and t.dia < (date_trunc('month', p_mes) + interval '1 month')::date
+       -- R16b · Los mismos días que salen: los del mes y los de antes sin sacar.
+       and t.dia < (date_trunc('month', p_mes) + interval '1 month')::date
+       and (t.dia >= date_trunc('month', p_mes)::date
+            or (t.dia >= (select z.desde from public.conta_erp10_salida_empresa z where z.company_id = p_company)
+                and not exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = t.entry_id and p.estado = 'salida')))
   ), l as (
     select v.entry_id, v.invoice_type, v.series, v.number, v.number_to, v.documents_count, v.counterpart_tax_id, v.counterpart_name,
            v.tax_rate, v.tax_base, v.tax_amount, v.total,
@@ -88285,6 +88333,75 @@ end $$;
 --
 
 COMMENT ON FUNCTION public.conta_erp10_dias_tpv_por_salir(p_company uuid, p_mes date) IS 'X08 · De cada día de ventas que sale a ERP10 ese mes (los de conta_erp10_por_salir de clase «emitida» y origen «sales_day» que salen): de dónde viene (Revo o el TPV de Folvy), su local, su rango de facturas (primero, último, cuántas) y sus contadores, cada apunte de su asiento con su cuenta, plantilla, nombre, debe, haber y su I.V.A.; las cuentas «Clientes de contado» (430 que dicen «contado»); las cuentas que usan con su NIF; y las ya salidas. Solo lee.';
+
+
+--
+-- Name: conta_erp10_dias_tpv_ventas(uuid, date); Type: FUNCTION; Schema: public; Owner: -
+--
+
+CREATE FUNCTION public.conta_erp10_dias_tpv_ventas(p_company uuid, p_mes date) RETURNS jsonb
+    LANGUAGE plpgsql STABLE SECURITY DEFINER
+    SET search_path TO 'public'
+    AS $$
+declare v_c public.company; v_r jsonb;
+begin
+  select * into v_c from public.company where id = p_company;
+  if v_c.id is null or (auth.uid() is not null and not public.belongs_to_account(v_c.account_id)) then
+    raise exception 'Esa empresa no está.' using errcode = 'P0002';
+  end if;
+  if p_mes is null then raise exception 'Falta el mes.' using errcode = '22023'; end if;
+  with d as (
+    select t.id, t.entry_id from public.conta_tpv_dia t
+     where t.company_id = p_company and t.account_id = v_c.account_id and t.estado = 'contabilizado' and t.entry_id is not null
+       -- R16b · Los mismos días que salen: los del mes y los de antes sin sacar.
+       and t.dia < (date_trunc('month', p_mes) + interval '1 month')::date
+       and (t.dia >= date_trunc('month', p_mes)::date
+            or (t.dia >= (select z.desde from public.conta_erp10_salida_empresa z where z.company_id = p_company)
+                and not exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = t.entry_id and p.estado = 'salida')))
+  ), sueltas as (
+    -- Las que van solas en el libro: con NIF (F1) y devoluciones (R). El resto de los tickets van en la de su serie.
+    select distinct v.entry_id, v.invoice_type, v.series, v.number
+      from d join public.vat_book_entry v on v.entry_id = d.entry_id and v.account_id = v_c.account_id and v.book = 'issued' and v.voided_at is null
+     where v.number_to is null and (v.invoice_type = 'F1' or v.invoice_type like 'R%')
+  ), canales as (
+    -- La cuenta de cada canal, con la regla con que se contabiliza el día (F03, _conta_tpv_propuesta): la suya y, sin ella, la 700 de la hoja.
+    select c.canal, coalesce((select a.code from public.company_account a where a.id = public._conta_tpv_canal_cuenta_de(p_company, c.canal)),
+                             (select min(a.code) from public.company_account a where a.company_id = p_company and a.kind = 'template' and a.template_code = '700' and a.status is distinct from 'cerrada')) as cuenta
+      from (select distinct coalesce(o.canal, 'local') as canal from d join public.conta_tpv_documento o on o.dia_id = d.id) c
+  ), t as (
+    select d.entry_id, o.contador, s.invoice_type as tipo, s.number as numero, k.cuenta, sum(i.base) as base
+      from d
+      join public.conta_tpv_documento o on o.dia_id = d.id and o.account_id = v_c.account_id
+      join public.conta_tpv_impuesto i on i.documento_id = o.id
+      join canales k on k.canal = coalesce(o.canal, 'local')
+      left join sueltas s on s.entry_id = d.entry_id and s.number = o.numero::text and coalesce(s.series, o.contador) = o.contador
+     group by 1, 2, 3, 4, 5
+  )
+  select jsonb_build_object(
+    'dias', coalesce((select jsonb_object_agg(z.e, z.filas) from (
+        select t.entry_id::text as e, jsonb_agg(jsonb_build_object('tipo', t.tipo, 'serie', t.contador, 'numero', t.numero, 'cuenta', t.cuenta, 'base', t.base)
+                                                order by t.contador, t.numero nulls first, t.cuenta) as filas
+          from t where t.cuenta is not null group by t.entry_id) z), '{}'::jsonb),
+    'tickets', coalesce((select jsonb_object_agg(z.e, z.filas) from (
+        -- Cuántos tickets van en la factura de cada serie: con dos tipos de I.V.A., los de sus filas del libro no se pueden sumar.
+        select y.entry_id::text as e, jsonb_agg(jsonb_build_object('serie', y.contador, 'tickets', y.n) order by y.contador) as filas
+          from (select d.entry_id, o.contador, count(*) as n from d join public.conta_tpv_documento o on o.dia_id = d.id and o.account_id = v_c.account_id
+                 where exists (select 1 from public.conta_tpv_impuesto i where i.documento_id = o.id)
+                   and not exists (select 1 from sueltas s where s.entry_id = d.entry_id and s.number = o.numero::text and coalesce(s.series, o.contador) = o.contador)
+                 group by 1, 2) y group by y.entry_id) z), '{}'::jsonb),
+    'aMedias', coalesce((select jsonb_agg(d.entry_id) from d join public.conta_erp10_envio v on v.entry_id = d.entry_id and v.company_id = p_company
+                          where (v.estado = 'en_erp10' and v.lote_id is null)   -- dentro, y su cobro (o su apunte) sin terminar
+                             or v.estado <> 'en_erp10' and (v.partes is not null or v.alta_pedida_en is not null or (v.estado = 'enviando' and v.cambiado_en > now() - interval '10 minutes'))), '[]'::jsonb)
+  ) into v_r;
+  return v_r;
+end $$;
+
+
+--
+-- Name: FUNCTION conta_erp10_dias_tpv_ventas(p_company uuid, p_mes date); Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON FUNCTION public.conta_erp10_dias_tpv_ventas(p_company uuid, p_mes date) IS 'R16b · Cuánto vende cada factura de cada día del TPV del mes en cada cuenta (el canal de cada ticket), para mandarla a ERP10; y los días que se quedaron a medias. Solo lee.';
 
 
 --
@@ -89143,6 +89260,17 @@ begin
     if not exists (select 1 from public.journal_entry e where e.id = v_id and e.company_id = v_c.id and e.account_id = v_c.account_id) then
       raise exception 'Un asiento del lote no es de esta empresa: no se apunta nada.' using errcode = '23514';
     end if;
+    -- R16b · Un día del TPV que está saliendo por la conexión, o que se quedó a medias, no va también en el Excel.
+    if exists (select 1 from public.conta_erp10_envio v join public.journal_entry e on e.id = v.entry_id
+                where v.entry_id = v_id and e.source_type in ('sales_day', 'sales_day_payment') and v.estado <> 'en_erp10'
+                  and (v.partes is not null or v.alta_pedida_en is not null or (v.estado = 'enviando' and v.cambiado_en > now() - interval '10 minutes')))
+       -- Con su factura dentro y el cobro sin entrar: la conexión no lo apunta hasta que entran los dos.
+       or exists (select 1 from public.conta_dia_cobro k join public.conta_erp10_envio v on v.entry_id = k.factura_entry_id and v.estado = 'en_erp10'
+                   where k.factura_entry_id = v_id and k.company_id = v_c.id
+                     and not exists (select 1 from public.conta_erp10_envio w where w.entry_id = k.cobro_entry_id and w.estado = 'en_erp10')) then
+      raise exception 'El día de ventas %/% se está pasando a ERP10 por la conexión y puede tener ya algo allí: en el Excel se repetiría. Termínalo con el botón. No se apunta nada.',
+        (select series from public.journal_entry where id = v_id), (select number from public.journal_entry where id = v_id) using errcode = '23505';
+    end if;
     if exists (select 1 from public.conta_erp10_salida_partida p where p.entry_id = v_id and p.estado = 'salida') then
       raise exception 'El asiento %/% ya salió a ERP10: no se apunta nada.',
         (select series from public.journal_entry where id = v_id), (select number from public.journal_entry where id = v_id) using errcode = '23505';
@@ -89410,9 +89538,8 @@ begin
                               translate(to_char(coalesce(lb.cuota_sop, 0) + coalesce(lb.cuota_rep, 0), 'FM999,999,990.00'), ',.', '.,')) end,
              case when lb.entry_id is not null and public.conta_iva_presentado(v_c.id, b.entry_date) is not null
                   then 'Cae en un trimestre de IVA ya presentado: no sale.' end,
-             case when lb.entry_id is not null and lb.rec and li.cuentas_base > 2
-                  then format('Esta factura reparte el gasto en %s cuentas y ERP10 admite 2 al importar. Métela a mano en ERP10.', li.cuentas_base)
-                  when lb.entry_id is not null and not lb.rec and li.cuentas_base > 4
+             -- R16b: una recibida con más de dos cuentas y un día del TPV con más de cuatro salen por la conexión (en el Excel no caben).
+             case when lb.entry_id is not null and not lb.rec and b.source_type <> 'sales_day' and li.cuentas_base > 4
                   then format('Esta factura reparte el ingreso en %s cuentas y ERP10 admite 4 al importar. Métela a mano en ERP10.', li.cuentas_base) end,
              case when m.entry_id is not null
                   then format('Usa la cuenta %s, que no se puede pasar a ERP10: no sale.', m.cuentas) end,
@@ -92763,7 +92890,7 @@ begin
       end if;
       insert into public.conta_estimacion_emitida (account_id, company_id, ejercicio, numero, factura, fecha, actividad_id, actividad_erp10,
         cliente_nombre, cliente_nif, grupo, concepto, tramos, base, iva, recargo, retencion_pct, retencion, retencion_tipo_erp10, retencion_base, total,
-        cobro_fecha, cobro_importe, cobro_datos, creado_por, creado_por_nombre, suplido, tipo_factura_erp10)  -- UEV1
+        cobro_fecha, cobro_importe, cobro_datos, creado_por, creado_por_nombre, suplido, tipo_factura_erp10, suplido_no_computa)  -- UEV1, DIF10
       values (v_account, p_company, (r->>'ejercicio')::int, (r->>'numero')::int, nullif(btrim(coalesce(r->>'factura', '')), ''), v_fecha, v_act, (r->>'actividad')::int,
         nullif(left(btrim(coalesce(r->>'cliente', '')), 120), ''), nullif(left(upper(btrim(coalesce(r->>'nif', ''))), 20), ''), v_grupo,
         nullif(left(btrim(coalesce(r->>'concepto', '')), 200), ''), coalesce(r->'tramos', '[]'::jsonb),
@@ -92773,7 +92900,8 @@ begin
         nullif(r->'retencion'->>'tipo', '')::smallint, nullif(r->'retencion'->>'base', '')::numeric, v_total,
         nullif(r->>'cobrada', '')::date, case when nullif(r->>'cobrada', '') is not null then coalesce(nullif(r->>'importe_cobrado', '')::numeric, v_total) end,
         case when nullif(r->>'cobrada', '') is not null then 'Cobrada en ERP10' end, auth.uid(), coalesce(v_quien, 'ERP10'), nullif(v_supl, 0),
-        case when coalesce(r->>'tipo_factura', '') ~ '^[0-9]{1,3}$' then (r->>'tipo_factura')::smallint end)
+        case when coalesce(r->>'tipo_factura', '') ~ '^[0-9]{1,3}$' then (r->>'tipo_factura')::smallint end,
+        v_supl <> 0 and coalesce((r->>'suplido_no_computa')::boolean, false))
       returning id into v_id;
       -- GRP1 · La repartida, con todas sus líneas (la base de cada grupo; I.V.A., recargo y retención en proporción).
       if v_lineas is not null then perform public._conta_estimacion_lineas_escribir(null, v_id, v_lineas); e_repartidas := e_repartidas + 1; end if;
@@ -140445,6 +140573,10 @@ begin
   end if;
   if v_e.source_type = 'reversal' then
     raise exception 'Un contraasiento no se anula: si hace falta, se hace el asiento bueno.' using errcode = '23514';
+  end if;
+  -- R16b · Un día del TPV con facturas suyas en ERP10: anulado y vuelto a contabilizar, sus tickets entrarían allí dos veces.
+  if exists (select 1 from public.conta_erp10_envio x where x.entry_id = v_e.id and x.partes is not null) then
+    raise exception 'Este día de ventas se ha empezado a pasar a ERP10 y puede tener ya facturas allí: anularlo aquí no las quita, y al contabilizarlo otra vez se repetirían.' using errcode = '23514';
   end if;
   -- V01 entrega 2 (Julio, 24/10): el asiento de una factura emitida, o el de
   -- un cierre con su factura resumen, no se anula desde aquí: la factura
@@ -189706,6 +189838,7 @@ CREATE TABLE public.conta_erp10_envio (
     alta_pedida_en timestamp with time zone,
     codigo_erp10 text,
     por_mirar text,
+    partes jsonb,
     CONSTRAINT conta_erp10_envio_check CHECK (((estado = 'en_erp10'::text) = (erp10_documento IS NOT NULL))),
     CONSTRAINT conta_erp10_envio_clase_check CHECK ((clase = ANY (ARRAY['recibida'::text, 'emitida'::text, 'asiento'::text]))),
     CONSTRAINT conta_erp10_envio_decision_valores CHECK (((decision IS NULL) OR (decision = ANY (ARRAY['la_misma'::text, 'otro'::text])))),
@@ -189784,6 +189917,13 @@ COMMENT ON COLUMN public.conta_erp10_envio.codigo_erp10 IS 'X38 · El código de
 --
 
 COMMENT ON COLUMN public.conta_erp10_envio.por_mirar IS 'ESP5 · Una rectificativa que está en ERP10 pero no se guardó como se mandó. Mientras no se dé por igualado después, no sale otra.';
+
+
+--
+-- Name: COLUMN conta_erp10_envio.partes; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_erp10_envio.partes IS 'R16b · Las facturas de un día del TPV repartido: [{clase, tpv, numero, total (céntimos), pedida_en, ejercicio, serie, documento, leida, mal}]. Sin documento: se pidió el alta y no se sabe si entró. Nulo en todo lo demás.';
 
 
 --
@@ -190772,6 +190912,7 @@ CREATE TABLE public.conta_estimacion_emitida (
     retencion_tipo_erp10 smallint,
     retencion_base numeric,
     tipo_factura_erp10 smallint,
+    suplido_no_computa boolean DEFAULT false NOT NULL,
     CONSTRAINT conta_estimacion_emitida_actividad_erp10_check CHECK (((actividad_erp10 >= 0) AND (actividad_erp10 <= 9999))),
     CONSTRAINT conta_estimacion_emitida_check CHECK ((((EXTRACT(year FROM fecha))::integer >= (ejercicio - 1)) AND ((EXTRACT(year FROM fecha))::integer <= (ejercicio + 1)))),
     CONSTRAINT conta_estimacion_emitida_ejercicio_check CHECK (((ejercicio >= 2000) AND (ejercicio <= 2100))),
@@ -190814,6 +190955,13 @@ COMMENT ON COLUMN public.conta_estimacion_emitida.retencion_base IS 'RET2b · Ba
 --
 
 COMMENT ON COLUMN public.conta_estimacion_emitida.tipo_factura_erp10 IS 'UEV1 · El TipoFactura de ERP10 de la emitida traída (1 normal, 5 intracomunitaria…). Nulo si se trajo antes del 21/12/2026 o del fichero.';
+
+
+--
+-- Name: COLUMN conta_estimacion_emitida.suplido_no_computa; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.conta_estimacion_emitida.suplido_no_computa IS 'DIF10 · ERP10 lleva el suplido de esta emitida en un grupo que no computa (el 10): no es ingreso en la 01 del 130; solo sale en el listado de suplidos.';
 
 
 --
@@ -273984,6 +274132,14 @@ GRANT ALL ON FUNCTION public._conta_erp10_emitidas_sin_entrar(p_hace interval) T
 
 
 --
+-- Name: FUNCTION _conta_erp10_es_parte(p_company uuid, p_clave text); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public._conta_erp10_es_parte(p_company uuid, p_clave text) FROM PUBLIC;
+GRANT ALL ON FUNCTION public._conta_erp10_es_parte(p_company uuid, p_clave text) TO service_role;
+
+
+--
 -- Name: FUNCTION _conta_erp10_factura_frenada(p_company uuid, p_entry uuid); Type: ACL; Schema: public; Owner: -
 --
 
@@ -288345,6 +288501,15 @@ GRANT ALL ON FUNCTION public.conta_erp10_dias_tpv_libro(p_company uuid, p_mes da
 REVOKE ALL ON FUNCTION public.conta_erp10_dias_tpv_por_salir(p_company uuid, p_mes date) FROM PUBLIC;
 GRANT ALL ON FUNCTION public.conta_erp10_dias_tpv_por_salir(p_company uuid, p_mes date) TO authenticated;
 GRANT ALL ON FUNCTION public.conta_erp10_dias_tpv_por_salir(p_company uuid, p_mes date) TO service_role;
+
+
+--
+-- Name: FUNCTION conta_erp10_dias_tpv_ventas(p_company uuid, p_mes date); Type: ACL; Schema: public; Owner: -
+--
+
+REVOKE ALL ON FUNCTION public.conta_erp10_dias_tpv_ventas(p_company uuid, p_mes date) FROM PUBLIC;
+GRANT ALL ON FUNCTION public.conta_erp10_dias_tpv_ventas(p_company uuid, p_mes date) TO authenticated;
+GRANT ALL ON FUNCTION public.conta_erp10_dias_tpv_ventas(p_company uuid, p_mes date) TO service_role;
 
 
 --
