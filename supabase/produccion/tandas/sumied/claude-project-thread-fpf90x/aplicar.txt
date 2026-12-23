@@ -1,7 +1,7 @@
-# EMB4 · La tarea de una automatización, con su lista de puntos (Julio, 23/12). Rama claude/project-thread-fpf90x.
+# EMB5 · El presupuesto de una ficha del CRM, con su enlace de pago (Julio, 23/12). Rama claude/project-thread-fpf90x.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   2300  CAMBIA en caliente tres funciones del motor de automatizaciones (misma firma, con respaldo): «crear una tarea» admite una
-#         plantilla del despacho, quién participa y quién la sigue. Ninguna fila cambia. Nada en el camino del pedido.
+#   0030  AÑADE la tabla conta_crm_presupuesto, una columna en conta_enlace_pago y sus funciones. CAMBIA en caliente las tres funciones
+#         del enlace de pago (misma firma, con respaldo): aprenden el tipo «presupuesto». Ninguna fila cambia. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/migrations/20261223T2300_fpf90x_emb4_tarea_con_lista.sql
+supabase/migrations/20261224T0030_fpf90x_emb5_presupuesto.sql
