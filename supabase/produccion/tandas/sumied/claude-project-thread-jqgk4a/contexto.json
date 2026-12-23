@@ -1,17 +1,13 @@
 {
- "_que": "Frango · bloque 1, el ajuste 4/2 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T16:18Z",
+ "_que": "Frango · bloque 1, conta_modelo_pagado · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T20:48Z",
  "tanda": {
-  "supabase/migrations/20261223T2355_jqgk4a_frango_ajuste_4_2.sql": "bcbac1586bb8f3777772614d35b6fd9c"
+  "supabase/migrations/20261223T2345_jqgk4a_pago_de_modelo_sin_persona.sql": "78bbaf5dcfba3150f785cddd7ac2b617"
  },
  "contexto": {
-  "tablas": [
-   "public.conta_respaldo_jqgk4a_frango"
-  ],
+  "tablas": [],
   "funciones": [],
-  "filas": {
-   "public.conta_respaldo_jqgk4a_frango": 67
-  },
+  "filas": {},
   "otras": {},
   "camino": {
    "tablas": [],

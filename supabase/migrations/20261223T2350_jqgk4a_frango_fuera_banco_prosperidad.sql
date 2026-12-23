@@ -31,8 +31,8 @@ begin
   if v_c.id is null then raise notice 'Frango · banco: aquí no está la empresa: nada que hacer.'; return; end if;
   if not exists (select 1 from public.conta_respaldo_jqgk4a_frango where paso = 'tarjeta') then raise exception 'Frango · banco: falta la 2340, que va antes.'; end if;
   if exists (select 1 from public.conta_respaldo_jqgk4a_frango where paso in ('banco', 'gasto')) then raise exception 'Frango · banco: ya está sacado. No se toca nada.'; end if;
-  if not exists (select 1 from public.conta_erp10_salida_empresa where company_id = v_e and encendida and desde = date '2026-01-01') then
-    raise exception 'Frango · banco: la salida a ERP10 no está encendida desde el 01/01/2026.';
+  if not exists (select 1 from public.conta_erp10_salida_empresa where company_id = v_e and codigo_erp10 = '1557' and desde = date '2026-01-01') then
+    raise exception 'Frango · banco: la salida a ERP10 no es desde el 01/01/2026.';
   end if;
   -- Los del primer paso, todos dentro de ERP10: si no los hubiera admitido con su fecha, estos tampoco entrarían y quedarían distintos.
   select count(distinct b.entry_id) into v_n from public.conta_respaldo_jqgk4a_frango b

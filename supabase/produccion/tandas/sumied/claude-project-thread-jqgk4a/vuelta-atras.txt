@@ -1,2 +1,3 @@
-# FRANGO 2026 · bloque 1: la 2355 no tiene vuelta atrás (se declara en aplicar.txt): su asiento validado no se borra y sube a ERP10.
+# FRANGO 2026 · bloque 1: la 2345 vuelve a la función de antes.
 cuenta: scripts/conta/produccion/cuentas/frango-bloque1-jqgk4a.sql
+supabase/vuelta-atras/20261223T2345_jqgk4a_pago_de_modelo_sin_persona.down.sql
