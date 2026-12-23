@@ -8,13 +8,13 @@ import { eurosExactos } from '@/modules/conta/lib/formato'
 
 /** Un operador del 349 tal como lo dejó el cálculo (tax_return_line.frozen). */
 export interface Operador349 {
-  tipo: 'operador'; pais: string | null; nif: string | null; numero: string | null; nombre: string | null; clave: 'A' | 'I' | null
-  base: number; documentos: number; numeros?: (string | null)[]; sin_enlace?: boolean; de_donde?: 'documento' | 'inversion' | 'marcada' | 'proveedor' | null
+  tipo: 'operador'; pais: string | null; nif: string | null; numero: string | null; nombre: string | null; clave: 'A' | 'I' | 'E' | 'S' | null
+  base: number; documentos: number; numeros?: (string | null)[]; sin_enlace?: boolean; de_donde?: 'documento' | 'inversion' | 'marcada' | 'proveedor' | 'actividad' | null
 }
 
 /** Una rectificación del 349: un abono de una factura de otro periodo. */
 export interface Rectificacion349 {
-  tipo: 'rectificacion'; pais: string | null; nif: string | null; nombre: string | null; clave: 'A' | 'I' | null
+  tipo: 'rectificacion'; pais: string | null; nif: string | null; nombre: string | null; clave: 'A' | 'I' | 'E' | 'S' | null
   ejercicio_orig: number; periodo_orig: string; base_anterior: number; base: number; documentos: number; numeros?: (string | null)[]
 }
 
@@ -48,13 +48,14 @@ export function cabecera349(ejercicio: number, periodo: string, vence: string): 
 }
 
 /** La clave en palabras. */
-export function claveEnPalabras349(clave: 'A' | 'I' | null): string {
-  return clave === 'A' ? 'Bienes que compras (A)' : clave === 'I' ? 'Servicios que te prestan (I)' : 'Sin decir (bienes o servicios)'
+export function claveEnPalabras349(clave: 'A' | 'I' | 'E' | 'S' | null): string {
+  return clave === 'A' ? 'Bienes que compras (A)' : clave === 'I' ? 'Servicios que te prestan (I)'
+    : clave === 'E' ? 'Bienes que vendes (E)' : clave === 'S' ? 'Servicios que prestas (S)' : 'Sin decir (bienes o servicios)'
 }
 
 /** De dónde sale la clave, para la fila. */
 export function origenDeClave349(d: Operador349['de_donde']): string | null {
-  return d === 'documento' ? 'de la factura' : d === 'inversion' ? 'bien de inversión' : d === 'marcada' ? 'la marcaste tú' : d === 'proveedor' ? 'como las facturas anteriores de este proveedor' : null
+  return d === 'documento' ? 'de la factura' : d === 'inversion' ? 'bien de inversión' : d === 'marcada' ? 'la marcaste tú' : d === 'proveedor' ? 'como las facturas anteriores de este proveedor' : d === 'actividad' ? 'por la actividad (epígrafe)' : null
 }
 
 /** Operadores primero (por país y NIF), rectificaciones después (por periodo corregido). */

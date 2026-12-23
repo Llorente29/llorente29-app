@@ -17,6 +17,16 @@ describe('303 según ERP10', () => {
     ], [], 2026, 4)
     expect(c).toEqual({ '01': 1000, '03': 40, '04': 2000, '06': 200, '07': 10000, '09': 2100, '150': -5000 })
   })
+  it('UEV1 · la venta a la UE (TipoFactura 5) al 0 % y sin cuota va a la [59]; con cuota, o con otro tipo, como siempre', () => {
+    const c = casillas303Libro([
+      emit({ nif: 'DE000000001', tipoFactura: 5, tramos: [{ base: 50000, pct: 0, cuota: 0, recargo: 0 }] }),
+      emit({ numero: 2, nif: 'DE000000001', tipoFactura: 5 }),
+      emit({ numero: 3, nif: 'DE000000001', tipoFactura: 1, tramos: [{ base: 30000, pct: 0, cuota: 0, recargo: 0 }] }),
+      emit({ numero: 4, nif: 'DE000000001', tipoFactura: 5, tramos: [{ base: -2000, pct: 0, cuota: 0, recargo: 0 }] }),
+      emit({ numero: 5, nif: '000000001', tipoFactura: 5, tramos: [{ base: 700, pct: 0, cuota: 0, recargo: 0 }] }),
+    ], [], 2026, 4)
+    expect(c).toEqual({ '59': 48000, '07': 10000, '09': 2100, '150': 30700 })
+  })
   it('otro trimestre u otro ejercicio no cuentan; un recargo que no casa o un tipo raro, tampoco', () => {
     const c = casillas303Libro([
       emit({ fecha: '2026-09-30' }), emit({ ejercicio: 2025, fecha: '2025-11-01' }),
