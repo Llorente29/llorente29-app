@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1609-1",
+  "pr": 1609,
+  "fecha": "2026-12-23T07:33:45Z",
+  "producto": "sumied",
+  "apartado": "Eliminar empresa",
+  "frase": "una empresa importada con miles de asientos ya se puede eliminar; antes se cortaba con «Está tardando más de lo normal».",
+  "ruta": null
+ },
+ {
+  "id": "1609-2",
+  "pr": 1609,
+  "fecha": "2026-12-23T07:33:45Z",
+  "producto": "sumied",
+  "apartado": "Importación empresa",
+  "frase": "la comprobación cuenta bien los asientos en empresas de más de 1.000 (daba por perdidos algunos que sí estaban).",
+  "ruta": null
+ }
+]
