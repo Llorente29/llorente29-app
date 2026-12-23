@@ -1,12 +1,16 @@
 {
- "_que": "EMB7 · Firmar un documento desde un enlace · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T18:50Z",
+ "_que": "EMB8 · Formularios y correos que se repiten · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T23:30Z",
  "tanda": {
-  "supabase/migrations/20261224T0230_fpf90x_emb7_firma_documento.sql": "1588ae8e4768e7e05c41f6b0310c9800"
+  "supabase/migrations/20261224T1000_fpf90x_emb8_formularios_y_repetir.sql": "f9399b52fc94346c9fad4b48fff6e3b5"
  },
  "contexto": {
   "tablas": [],
-  "funciones": [],
+  "funciones": [
+   "public._conta_crm_regla_antes()",
+   "public._conta_crm_hacer(public.conta_crm_ejecucion,public.conta_crm_regla,jsonb)",
+   "public._conta_crm_ejecutar(uuid)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {
