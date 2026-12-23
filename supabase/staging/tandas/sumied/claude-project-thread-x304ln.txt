@@ -1,0 +1,3 @@
+# MODT1 · «Traer de ERP10» y el alta en módulos: la 1700; la prueba, detrás.
+supabase/migrations/20261223T1700_x304ln_traer_modulos.sql
+supabase/staging/sql/20261223_x304ln_traer_modulos_prueba.sql

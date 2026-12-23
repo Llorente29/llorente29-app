@@ -1,0 +1,31 @@
+{
+ "_que": "MODT1 · «Traer de ERP10» y el alta en módulos · contexto sin medir en producción para la tanda: la 1700 añade una fila a tax_form y cambia en caliente nueve funciones (misma firma). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T00:30Z",
+ "tanda": {
+  "supabase/migrations/20261223T1700_x304ln_traer_modulos.sql": "50808bf07e80dd7d632975a15c46adc7"
+ },
+ "contexto": {
+  "tablas": [
+   "public.tax_form"
+  ],
+  "funciones": [
+   "public.conta_estimacion_traer_erp10",
+   "public.conta_estimacion_traer_erp10_ingresos",
+   "public.conta_alta_erp10_codigo",
+   "public.conta_impuesto_reglas",
+   "public.conta_impuesto_cadencia_de",
+   "public._conta_traida_libros_vivas",
+   "public._conta_traida_libros_presentado",
+   "public.conta_erp10_traida_libros_ver",
+   "public.conta_erp10_cuadre_por_cuadrar"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

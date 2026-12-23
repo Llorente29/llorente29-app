@@ -179,7 +179,7 @@ Deno.serve(async (req) => {
         }), corto.recibidas, corto.otros, ensayo)).data;
       } catch (e) {
         const m = e instanceof Error ? e.message : String(e);
-        return json({ error: `No ha entrado nada: ${m}` }, /permission|42501/.test(m) ? 403 : /22023|estimación directa/.test(m) ? 409 : 500);
+        return json({ error: `No ha entrado nada: ${m}` }, /permission|42501/.test(m) ? 403 : /22023|no lleva estimación/.test(m) ? 409 : 500);
       }
       const res = r as { avisos?: string[]; texto?: string; por_ejercicio?: Record<string, Record<string, number>> };
       // En el registro, solo recuentos (nada de nombres, NIF ni importes).

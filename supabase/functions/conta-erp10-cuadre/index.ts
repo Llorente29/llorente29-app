@@ -44,7 +44,7 @@ const RUTA_ERP10: Record<LibroCuadre, string> = {
 };
 
 type Reserva = { company_id: string; account_id: string; codigo_erp10: string; noche: string; intento: number };
-type Resultado = { estado: "cuadra" | "no_cuadra" | "no_se_pudo"; diferencias: number; recuentos: Record<string, number>; motivo?: string };
+type Resultado = { estado: "cuadra" | "no_cuadra" | "no_se_pudo"; diferencias: number; recuentos: Record<string, number>; motivo?: string; modulos?: boolean };
 
 /** Una causa que se dice tal cual en «no se pudo cuadrar» (sin datos de nadie). */
 class NoSePudo extends Error {}
@@ -65,6 +65,10 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
     const actividad = actividadDelCuadre(ctx0);
     if (actividad == null) throw new NoSePudo("La empresa no lleva el libro de ingresos en ERP10 (falta el modo o la actividad en Salida a ERP10) ni tiene una actividad principal con su número de ERP10.");
     const ctx = { ...ctx0, modo: { ...ctx0.modo, actividad: String(actividad) } };
+    // En módulos (estimación objetiva) se cuadran los libros, no las casillas: su 303 y su 131 salen de los datos-base, que ERP10 no da.
+    const { data: perfil, error: ep } = await srv.from("company_tax_profile").select("tax_regime").eq("account_id", accountId).eq("company_id", companyId).maybeSingle();
+    if (ep) throw new Error("No se ha podido leer el régimen de la empresa.");
+    const modulos = (perfil as { tax_regime?: string | null } | null)?.tax_regime === "objetiva";
     const puerto = await clienteErp10(srv, accountId, companyId, { escribir: false });
     if (!puerto) throw new NoSePudo("No hay conexión con ERP10 para esta empresa.");
 
@@ -100,24 +104,30 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
     }
 
     // CN3b · Nivel 2: las casillas del 303 y del 130 de cada trimestre (Sumied frente a «según ERP10»).
-    const cas = await cuadrarCasillas({
+    const cas = modulos ? { difs: [], casillas303: 0, casillas130: 0, presentados303: new Set<string>() } : await cuadrarCasillas({
       srv, accountId, companyId, ejercicios, hoy, sumied: todasSumied, erp10: todasErp10, presentados130,
       actividadPorDefectoId: ctx.reglas.actividadPorDefecto?.id ?? null, actividadesIds: ctx.actividades.map((x) => x.id), inicios: ctx.actividades.map((x) => x.inicio || null), hayTiempo,
     });
     difs.push(...cas.difs);
 
-    // Trimestres ya presentados (130 y 303): la diferencia en uno de ellos es la más grave.
+    // Trimestres ya presentados (130 y 303; en módulos, el 131): la diferencia en uno de ellos es la más grave.
     const presentados = new Set<string>();
+    if (modulos) {
+      const { data: p131, error: e131 } = await srv.from("conta_modelo_fraccionado").select("ejercicio, trimestre").eq("account_id", accountId).eq("company_id", companyId)
+        .eq("modelo", "131").eq("estado", "presentado").in("ejercicio", ejercicios);
+      if (e131) throw new Error("No se han podido leer los 131 presentados.");
+      for (const p of (p131 ?? []) as { ejercicio: number; trimestre: number }[]) presentados.add(`${p.ejercicio}-${p.trimestre}`);
+    }
     for (const p of presentados130) presentados.add(`${p.ejercicio}-${p.trimestre}`);
 
-    const rec = { ...recuentos(todasSumied, todasErp10, difs), "modelo303.casillas": cas.casillas303, "modelo130.casillas": cas.casillas130 };
+    const rec = { ...recuentos(todasSumied, todasErp10, difs), ...(modulos ? {} : { "modelo303.casillas": cas.casillas303, "modelo130.casillas": cas.casillas130 }) };
     const { data: g, error: eg } = await srv.rpc("conta_erp10_cuadre_guardar", {
-      p_pasada: { company_id: companyId, noche: r.noche, origen, ejercicios, niveles: [1, 2], libros: [...LIBROS_CUADRE, "modelo303", "modelo130"], recuentos: rec, intento: r.intento, empezado_en: empezado },
+      p_pasada: { company_id: companyId, noche: r.noche, origen, ejercicios, niveles: modulos ? [1] : [1, 2], libros: modulos ? [...LIBROS_CUADRE] : [...LIBROS_CUADRE, "modelo303", "modelo130"], recuentos: rec, intento: r.intento, empezado_en: empezado },
       p_filas: filasParaGuardar(difs, presentados, cas.presentados303),
     });
     if (eg) throw new NoSePudo(`No se ha podido guardar la pasada: ${eg.message}`);
     const estado = (g as { estado: Resultado["estado"] }).estado;
-    return { estado, diferencias: difs.length, recuentos: rec };
+    return { estado, diferencias: difs.length, recuentos: rec, modulos };
   } catch (e) {
     // Al motivo (y al correo) solo van los textos propios; de cualquier otro fallo, una frase genérica (el detalle, al registro sin datos).
     const motivo = e instanceof NoSePudo ? e.message : "Error leyendo ERP10 o Sumied (mira el registro de la función).";
@@ -162,7 +172,7 @@ Deno.serve(async (req) => {
     const lado = (l: string) => LIBROS_CUADRE.reduce((n, x) => n + (out.recuentos[`${x}.${l}`] ?? 0), 0);
     const docs = lado("sumied") + lado("erp10");
     const texto = out.estado === "no_se_pudo" ? `No se ha podido cuadrar: ${out.motivo}`
-      : out.estado === "cuadra" ? `Cuadrado de nuevo: 0 diferencias en ${lado("sumied")} documentos de Sumied y ${lado("erp10")} de ERP10 (emitidas, recibidas y otros) y sus casillas del 303 y del 130.`
+      : out.estado === "cuadra" ? `Cuadrado de nuevo: 0 diferencias en ${lado("sumied")} documentos de Sumied y ${lado("erp10")} de ERP10 (emitidas, recibidas y otros)${out.modulos ? ". Su 303 y su 131 de módulos no se comparan con ERP10: ERP10 no da sus datos-base" : " y sus casillas del 303 y del 130"}.`
       : `No cuadra: ${out.diferencias} diferencias (${docs} documentos mirados).`;
     console.log(`conta-erp10-cuadre · ahora ${JSON.stringify({ estado: out.estado, diferencias: out.diferencias })}`);
     return json({ ...out, texto });

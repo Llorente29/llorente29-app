@@ -84,6 +84,7 @@ const NOMBRES: Record<string, string> = {
   '111': 'Retenciones de nóminas y profesionales',
   '115': 'Retenciones del alquiler',
   '130': 'Pago a cuenta del IRPF',
+  '131': 'Pago a cuenta del IRPF en módulos',
   '180': 'Resumen anual del alquiler',
   '190': 'Resumen anual de retenciones',
   '200': 'Impuesto de sociedades',
@@ -103,11 +104,11 @@ export function nombreDeOficina(modelo: string, cadencia: Cadencia | undefined, 
 
 /** El nombre corto de la maqueta: «IVA (303)», «Retenciones (111)», «Sociedades (200 y 202)». */
 const CORTOS: Record<string, string> = {
-  '303': 'IVA', '130': 'IRPF', '111': 'Retenciones', '115': 'Alquiler', '200': 'Sociedades', '202': 'Sociedades',
+  '303': 'IVA', '130': 'IRPF', '131': 'IRPF en módulos', '111': 'Retenciones', '115': 'Alquiler', '200': 'Sociedades', '202': 'Sociedades',
   '347': 'Terceros', '349': 'Operaciones con la UE', '390': 'Resumen del IVA', '190': 'Resumen de retenciones', '180': 'Resumen del alquiler',
 }
 /** El orden de la maqueta; lo que no está, detrás, por número. */
-const ORDEN_PORQUE = ['303', '130', '111', '115', '200', '202', '347', '349', '390', '190', '180']
+const ORDEN_PORQUE = ['303', '130', '131', '111', '115', '200', '202', '347', '349', '390', '190', '180']
 
 /** «Vendes con IVA…» → «vendes con IVA…»; «IVA…» se queda como está. */
 const minuscula = (s: string) => (/^\p{Lu}\p{Ll}/u.test(s) ? s.charAt(0).toLowerCase() + s.slice(1) : s)

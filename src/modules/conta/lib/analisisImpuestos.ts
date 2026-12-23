@@ -84,7 +84,7 @@ export interface ImpuestosAnalisis { cifras: CifraImpuesto[]; filas: FilaImpuest
 
 /** El nombre corto de la lista (el de la maqueta); lo que no está, con el del catálogo. */
 const NOMBRE: Record<string, string> = {
-  '303': 'IVA', '111': 'Retenciones', '115': 'Alquileres', '130': 'Pago a cuenta IRPF', '200': 'Sociedades', '202': 'Pago a cuenta',
+  '303': 'IVA', '111': 'Retenciones', '115': 'Alquileres', '130': 'Pago a cuenta IRPF', '131': 'Pago a cuenta IRPF en módulos', '200': 'Sociedades', '202': 'Pago a cuenta',
   '390': 'Resumen IVA', '190': 'Resumen retenciones', '180': 'Resumen alquileres', '347': 'Operaciones con terceros', '349': 'Operaciones con la UE',
 }
 const nombreModelo = (modelo: string, catalogo: string) => NOMBRE[modelo] ?? catalogo
@@ -231,7 +231,7 @@ export function impuestosDelAnalisis(e: {
   }
 }
 
-const ORDEN_MODELOS = ['303', '130', '111', '115', '202', '200', '390', '190', '180', '347', '349']
+const ORDEN_MODELOS = ['303', '130', '131', '111', '115', '202', '200', '390', '190', '180', '347', '349']
 function ORDEN(m: string): number { const i = ORDEN_MODELOS.indexOf(m); return i < 0 ? ORDEN_MODELOS.length : i }
 
 export const TEXTO_ESTADO: Record<FilaImpuesto['estado'], string> = { presentado: 'Presentado', por_presentar: 'Por presentar', no_hace_falta: 'No hace falta' }

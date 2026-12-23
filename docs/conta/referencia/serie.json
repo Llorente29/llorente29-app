@@ -354,6 +354,23 @@
      ]
     },
     {
+     "code": "131",
+     "name": "Pago a cuenta del IRPF en módulos",
+     "description": null,
+     "legal_ref": "Orden EHA/672/2007, de 19 de marzo, por la que se aprueban los modelos 130 y 131 para la autoliquidación de los pagos fraccionados a cuenta del Impuesto sobre la Renta de las Personas Físicas correspondientes, respectivamente, a actividades económicas en estimacion directa y a actividades económicas en estimación objetiva, el modelo 310 de declaración ordinaria para la autoliquidaciòn del régimen simplificado del Impuesto sobre el Valor Añadido, se determinan el lugar y forma de presentación de los mismos y se modifica en materia de domiciliación bancaria la Orden EHA/3398/2006, de 26 de octubre",
+     "migracion": "20261223T1700_x304ln_traer_modulos",
+     "fuenteOrden": "orden-modelo-130",
+     "source_key": "orden-modelo-130",
+     "verified_at": "2026-10-03",
+     "pruebas": [
+      {
+       "fuente": "orden-modelo-130",
+       "bloque": "*",
+       "literal": "Se aprueba el modelo 131. Impuesto sobre la Renta de las Personas Físicas. Actividades económicas en estimación objetiva. Pago fraccionado."
+      }
+     ]
+    },
+    {
      "code": "200",
      "name": "Impuesto sobre Sociedades",
      "description": "En julio declaras el Impuesto sobre Sociedades del año.",
