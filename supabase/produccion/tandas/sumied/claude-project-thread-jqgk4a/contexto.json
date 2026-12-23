@@ -1,13 +1,17 @@
 {
- "_que": "Frango · bloque 1, conta_modelo_pagado · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T20:48Z",
+ "_que": "Frango · bloque 1, el banco de la otra sociedad · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T21:07Z",
  "tanda": {
-  "supabase/migrations/20261223T2345_jqgk4a_pago_de_modelo_sin_persona.sql": "78bbaf5dcfba3150f785cddd7ac2b617"
+  "supabase/migrations/20261223T2350_jqgk4a_frango_fuera_banco_prosperidad.sql": "ec343cf7b09cd5d74acb24a260336049"
  },
  "contexto": {
-  "tablas": [],
+  "tablas": [
+   "public.conta_respaldo_jqgk4a_frango"
+  ],
   "funciones": [],
-  "filas": {},
+  "filas": {
+   "public.conta_respaldo_jqgk4a_frango": 67
+  },
   "otras": {},
   "camino": {
    "tablas": [],

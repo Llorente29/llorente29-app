@@ -2,8 +2,17 @@
 # Rama claude/project-thread-jqgk4a. Se ensaya y se aplica desde main, antes de fusionar. POR PASOS, cada uno solo:
 #   hecho  2340  63 asientos (tarjeta de octubre y traspasos).
 #   hecho  2355  el ajuste 4/2 del 31/03, anulado menos su IVA.
-#   ahora  2345  conta_modelo_pagado contesta también cuando valida el servidor sin una persona delante. En caliente, con vuelta atrás. La usa la 2350.
-#   luego  2350  los 1.633 movimientos del banco de la otra sociedad.
-# Nada en el camino del pedido. Ninguna medida se mueve.
+#   hecho  2345  conta_modelo_pagado contesta también cuando valida el servidor.
+#   ahora  2350  DATOS de Frango: 186 asientos, los 1.633 movimientos del banco de la otra sociedad fuera de los libros. AUTORIZO con su nombre.
+#          La salida de Frango a ERP10 está parada hasta que haya copia: salen cuando se encienda.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
 cuenta: scripts/conta/produccion/cuentas/frango-bloque1-jqgk4a.sql
-supabase/migrations/20261223T2345_jqgk4a_pago_de_modelo_sin_persona.sql
+supabase/migrations/20261223T2350_jqgk4a_frango_fuera_banco_prosperidad.sql
+sin-vuelta-atras: supabase/migrations/20261223T2350_jqgk4a_frango_fuera_banco_prosperidad.sql · motivo: un asiento validado no se borra y sale a ERP10 cuando la salida se encienda; uno mal puesto se deshace con otro asiento.
+esperado: frango-bloque1-jqgk4a · tarjeta de octubre en el banco de la otra sociedad = como antes
+esperado: frango-bloque1-jqgk4a · traspasos propios sin corregir = como antes
+esperado: frango-bloque1-jqgk4a · ajuste 4/2 sin anular = como antes
+esperado: frango-bloque1-jqgk4a · cobros de la otra sociedad sin sacar = 0.00
+esperado: frango-bloque1-jqgk4a · pagos de la otra sociedad sin sacar = 0.00
+esperado: frango-bloque1-jqgk4a · gasto de la otra sociedad sin sacar = 0.00
+esperado: frango-bloque1-jqgk4a · lo traído de ERP10 en 2026 · cuántos · debe = como antes
