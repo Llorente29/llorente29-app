@@ -126,6 +126,12 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
       p_filas: filasParaGuardar(difs, presentados, cas.presentados303),
     });
     if (eg) throw new NoSePudo(`No se ha podido guardar la pasada: ${eg.message}`);
+    // En módulos nadie vuelve a mirar las casillas: lo que quedara abierto de cuando iba en directa se cierra, o saldría cada noche.
+    if (modulos) {
+      const { error: ec } = await srv.from("conta_erp10_cuadre_diferencia").update({ resuelta_en: r.noche }).eq("account_id", accountId).eq("company_id", companyId)
+        .in("libro", ["modelo303", "modelo130"]).is("resuelta_en", null);
+      if (ec) console.error(`conta-erp10-cuadre · no se han podido cerrar las casillas de antes de módulos (${ec.code ?? "?"})`);
+    }
     const estado = (g as { estado: Resultado["estado"] }).estado;
     return { estado, diferencias: difs.length, recuentos: rec, modulos };
   } catch (e) {

@@ -18,7 +18,8 @@
 --     no estaba en la tabla de modelos: se añade, como el 130 (tampoco tiene plazos en tax_form_deadline: los pone la pantalla).
 --   · la noche: la traída sola (TLA1, hoy en «solo mirar») y el cuadre de los libros los miran también. Las casillas del 303 y del 131 en
 --     módulos no se comparan con ERP10 (dependen de los datos-base, que ERP10 no da): lo dice la función conta-erp10-cuadre.
--- FUERA: el alta en bloque de noche y la importación por fichero siguen solo con la estimación directa.
+-- FUERA: el alta en bloque de noche y la importación por fichero siguen solo con la estimación directa; y las obligaciones de la ficha del CRM
+-- (conta_crm_cliente_modelo) no conocen el 131.
 --
 -- AÑADE una fila a tax_form (131). CAMBIA en caliente nueve funciones, misma firma (regla 2), por sustitución de texto medido en producción el
 -- 23/12 (cada trozo, las veces dichas; si no, para) y con respaldo. Para quien no está en objetiva, las nueve hacen lo mismo que hoy.

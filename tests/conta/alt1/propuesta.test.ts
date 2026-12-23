@@ -46,6 +46,12 @@ describe('ALT1 · propuesta', () => {
     expect(r.perfil).toMatchObject({ tax_regime_propuesto: 'modulos', vat_scheme_code: 'recargo_equivalencia' })
     expect(r.modelos).toEqual(['131', '111', '190'])
     expect(r.avisos.join(' ')).toMatch(/epígrafe 665\): Sumied aún no tiene su tabla de módulos de 2026 para el 131, y no lo calcula/)
+    expect(r.avisos.join(' ')).toMatch(/el 131 no da resultado/)
+    // Una en recargo y otra no, también si una se cerró este año: el 303 no se puede calcular, y se dice.
+    for (const fin of [0, 20260331]) {
+      const m = proponerAlta(entrada({ parametros: par(2), actividades: [act(1, '722', 1, 20180101, fin), act(2, '665', 1, 20180101, 0, { RecargoEquivalencia: 1 })] }))
+      expect(m.avisos.join(' ')).toMatch(/no calcula el 303 con las dos cosas/)
+    }
     const s = proponerAlta(entrada({ parametros: par(2), actividades: [act(1, '654.1', 1, 20180101)] }))
     expect(s.avisos.join(' ')).toMatch(/para el 131 ni el 303/)
   })

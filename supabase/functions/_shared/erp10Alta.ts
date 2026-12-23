@@ -179,8 +179,12 @@ export function territorioPorCodigosPostales(cps: readonly CodigoPostal[]): { te
 }
 
 /** Lo que queda por hacer tras dar de alta a un autónomo en módulos: ERP10 no da sus datos-base, y de algún epígrafe Sumied no tiene la tabla. */
-export function avisosDeModulos(vivas: readonly ActividadPropuesta[], ejercicio: number): string[] {
-  const avisos = ['Está en módulos. ERP10 no da sus datos-base (personal, vehículos, metros…): hay que ponerlos en «Modelo 131». Hasta entonces, ni el 131 ni el 303 dan resultado.']
+export function avisosDeModulos(actividades: readonly ActividadPropuesta[], ejercicio: number): string[] {
+  const vivas = actividades.filter((a) => !a.ended_on)
+  const delAnio = actividades.filter((a) => !a.ended_on || Number(a.ended_on.slice(0, 4)) >= ejercicio)
+  const enRecargo = delAnio.filter((a) => a.vat_regime === 'recargo_equivalencia').length
+  const avisos = [`Está en módulos. ERP10 no da sus datos-base (personal, vehículos, metros…): hay que ponerlos en «Modelo 131». Hasta entonces, ${enRecargo === delAnio.length && enRecargo > 0 ? 'el 131 no da' : 'ni el 131 ni el 303 dan'} resultado.`]
+  if (enRecargo > 0 && enRecargo < delAnio.length) avisos.push(`En ${ejercicio} tiene actividades en recargo de equivalencia y otras que no: Sumied todavía no calcula el 303 con las dos cosas. Los libros sí entran.`)
   for (const a of vivas) {
     const faltan = [...(tablaDe(ejercicio, a.erp10_epigrafe) ? [] : ['131']), ...(a.vat_regime === 'recargo_equivalencia' || tablaIvaDe(ejercicio, a.erp10_epigrafe) ? [] : ['303'])]
     if (faltan.length) avisos.push(`Actividad ${a.erp10_number} (epígrafe ${a.erp10_epigrafe}): Sumied aún no tiene su tabla de módulos de ${ejercicio} para el ${faltan.join(' ni el ')}, y no lo calcula.`)
@@ -289,7 +293,7 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
   const todoRecargo = cuentan.every((a) => a.vat_regime === 'recargo_equivalencia')
   const deRenta = !enModulos ? ['303', '390', '130'] : todoRecargo ? ['131'] : ['303', '131']
   const modelos = [...deRenta, ...(e.resumen.recibidasConRetencion > 0 ? ['111', '190'] : [])]
-  if (enModulos) avisos.push(...avisosDeModulos(vivas, e.resumen.ejercicio))
+  if (enModulos) avisos.push(...avisosDeModulos(actividades, e.resumen.ejercicio))
 
   return {
     ok: true,

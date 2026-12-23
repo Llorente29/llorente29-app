@@ -116,6 +116,13 @@ describe('ALT7c1 · hacerAlta', () => {
     expect((s.body as { frenos: string[] }).frenos).toEqual(s.resultado.frenosPropuesta)
     expect(rpcs).toEqual([]); expect(traer).toEqual([])
   })
+  it('módulos en el lote de la noche, con otro freno además: la causa sigue siendo la de módulos', async () => {
+    const c = { ...(cliente({ tipo: 2 }) as unknown as Record<string, unknown>), todas: async (ruta: string) => ruta.includes('/actividades') ? [{ Codigo: 1, Epigrafe: '000', TipoActividad: 1, NombreFiscal: '', FechaInicio: 20180101, FechaFin: 0 }] : [] } as never
+    const s = await hacerAlta(contexto([], [], { cliente: c }), pedido)
+    expect(s.status).toBe(409)
+    expect(s.resultado.frenosPropuesta.length).toBeGreaterThan(1)
+    expect(s.resultado.frenosPropuesta).toContain('Está en módulos en ERP10: se da de alta en módulos.')
+  })
   it('módulos elegido y en ERP10: se da de alta con su I.V.A. y se trae como a los demás', async () => {
     const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
     const s = await hacerAlta(contexto(rpcs, traer, { cliente: cliente({ tipo: 2 }) }), { ...pedido, regimen: 'modulos' })

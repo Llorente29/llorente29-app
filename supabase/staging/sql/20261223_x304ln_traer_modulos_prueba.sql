@@ -110,7 +110,9 @@ begin
   reset role;
   if (select count(*) from public.supplier_invoice where company_id = emp and grand_total = 121) <> 1 or (select count(*) from public.conta_otro_movimiento where company_id = emp) <> 1 then
     raise exception 'PRUEBA MODT1 · c: las recibidas y los otros gastos no han entrado: %', x; end if;
+  set local role authenticated;
   x := public.conta_estimacion_traer_erp10_ingresos(emp, emitidas, '[]'::jsonb, acts, false, 'Prueba MODT1');
+  reset role;
   if (select count(*) from public.conta_estimacion_emitida where company_id = emp) <> 1 then raise exception 'PRUEBA MODT1 · c: la emitida no ha entrado: %', x; end if;
   select count(*) into n from public.conta_estimacion_erp10 where company_id = emp;
   perform public.conta_estimacion_traer_erp10(emp, recibidas, otros, acts, false, 'Prueba MODT1');
@@ -136,6 +138,9 @@ begin
   perform public.conta_impuesto_obligaciones_calcular(dir);
   if (select string_agg(form_code, ',' order by form_code) from public.tax_obligation where company_id = emp and valid_to is null and active and form_code in ('130', '131', '303', '390')) is distinct from '131,303' then
     raise exception 'PRUEBA MODT1 · d: al recalcular, sus modelos: %', (select jsonb_agg(to_jsonb(o)) from public.tax_obligation o where o.company_id = emp and o.valid_to is null); end if;
+  perform public.conta_impuesto_obligaciones_calcular(rec);
+  if (select string_agg(form_code, ',' order by form_code) from public.tax_obligation where company_id = rec and valid_to is null and active) is distinct from '131' then
+    raise exception 'PRUEBA MODT1 · d: el de recargo, solo el 131: %', (select jsonb_agg(to_jsonb(o)) from public.tax_obligation o where o.company_id = rec and o.valid_to is null); end if;
   -- El de directa pasa a módulos, y vuelve: el 130 y el 131 se cambian el sitio.
   update public.company_tax_profile set tax_regime = 'objetiva', vat_scheme_code = 'simplificado' where company_id = dir;
   perform public.conta_impuesto_obligaciones_calcular(dir);
@@ -158,6 +163,8 @@ begin
   if (public.conta_erp10_traida_libros_ver(soc)->>'autonomo')::boolean then raise exception 'PRUEBA MODT1 · e: una sociedad sale como autónomo.'; end if;
   if not exists (select 1 from public.conta_erp10_cuadre_por_cuadrar(current_date) c where c.company_id = emp) then raise exception 'PRUEBA MODT1 · e: el cuadre no lo mira.'; end if;
   if exists (select 1 from public.conta_erp10_cuadre_por_cuadrar(current_date) c where c.company_id = soc) then raise exception 'PRUEBA MODT1 · e: el cuadre de autónomos mira a una sociedad.'; end if;
+  x := public.conta_erp10_cuadre_guardar(jsonb_build_object('company_id', emp, 'origen', 'ahora', 'ejercicios', '[2026]'::jsonb, 'niveles', '[1]'::jsonb, 'libros', '["emitida","recibida","otro_ingreso","otro_gasto"]'::jsonb, 'recuentos', '{"emitida.sumied":1}'::jsonb), '[]'::jsonb);
+  if x->>'estado' is distinct from 'cuadra' then raise exception 'PRUEBA MODT1 · e: una pasada solo de libros no se guarda: %', x; end if;
   if public._conta_traida_libros_presentado(emp, '2026-02-03', '2026-03-01') is not null then raise exception 'PRUEBA MODT1 · e: el 1T parece presentado sin estarlo.'; end if;
   insert into public.conta_modelo_fraccionado (account_id, company_id, modelo, ejercicio, trimestre, estado, origen, casillas, presentado_el, presentado_en)
   values (d, emp, '131', 2026, 1, 'presentado', 'erp10', '{"15": 0}', '2026-04-10', '2026-04-10');

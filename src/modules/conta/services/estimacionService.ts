@@ -28,6 +28,7 @@ import { numeroLibro } from '@/modules/conta/erp10/libroIngresos'
 import { origenDe, type CargoBanco } from '@/modules/conta/estimacion/recibidas'
 import type { ContextoActividad } from '@/modules/conta/estimacion/actividad'
 import { esEstimacion } from '@/modules/conta/estimacion/regimen'
+import { calcularObligaciones } from '@/modules/conta/services/impuestosService'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -40,13 +41,24 @@ export async function leerRegimen(accountId: string, companyId: string): Promise
   return aRegimen((data as Fila | null)?.tax_regime)
 }
 
-/** Lo cambia. Devuelve la frase de lo que ha quedado (regla 8). */
-export async function guardarRegimen(accountId: string, companyId: string, userId: string | null, r: Regimen, texto: string): Promise<string> {
+/**
+ * Lo cambia. Devuelve la frase de lo que ha quedado (regla 8). Al entrar en módulos o salir de ellos cambian sus modelos (el 131 en vez del
+ * 130, o al revés): se recalculan aquí, y se dice que su I.V.A. se cambia aparte.
+ */
+export async function guardarRegimen(accountId: string, companyId: string, userId: string | null, r: Regimen, texto: string, antes: Regimen | null = null): Promise<string> {
   const { data, error } = await tabla('company_tax_profile').update({ tax_regime: r, updated_by: userId })
     .eq('account_id', accountId).eq('company_id', companyId).select('tax_regime')
   if (error) throw new Error(mensaje('No se ha guardado el régimen', error))
   if (!((data ?? []) as Fila[]).length) throw new Error('No se ha guardado el régimen: la empresa aún no tiene sus impuestos puestos. Ponlos en «Tus impuestos».')
-  return `Guardado: tipo de régimen «${texto}».`
+  const hecho = `Guardado: tipo de régimen «${texto}».`
+  if (antes === r || (antes !== 'objetiva' && r !== 'objetiva')) return hecho
+  const iva = r === 'objetiva' ? 'En módulos, su I.V.A. es el simplificado (o el recargo de equivalencia): míralo en «Tus impuestos».' : 'Si su I.V.A. era el simplificado, cámbialo en «Tus impuestos».'
+  try {
+    const { modelos } = await calcularObligaciones(companyId)
+    return `${hecho} Sus modelos ahora: ${modelos.join(', ') || 'ninguno'}. ${iva}`
+  } catch (e) {
+    return `${hecho} No se han podido recalcular sus modelos (${e instanceof Error ? e.message : String(e)}): cámbialos en «Tus impuestos». ${iva}`
+  }
 }
 
 /** El catálogo de grupos de un tipo, en orden. */

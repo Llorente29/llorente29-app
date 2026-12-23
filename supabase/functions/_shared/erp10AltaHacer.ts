@@ -196,6 +196,10 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     return fin(200, { ok: true, propuesta, empresaYa: ya, empresaConEseNif: nifEnCuenta, ejercicio: ej });
   }
 
+  // En módulos y pedida en directa (el lote de la noche), con otro freno además: la causa que manda es la de módulos, como antes.
+  if (!propuesta.ok && !yaDeAlta && !atando && Number((parametros as Fila | null)?.TipoContabilidad) === 2 && regimen !== "modulos") {
+    propuesta.frenos.push("Está en módulos en ERP10: se da de alta en módulos.");
+  }
   if (!propuesta.ok && !yaDeAlta) return fin(409, { error: propuesta.frenos.join(" "), frenos: propuesta.frenos, empresaYa: ya, empresaConEseNif: nifEnCuenta });
   // Módulos lo dice ERP10: ni se elige directa para quien está en ellos (el lote de la noche la trae elegida de antes), ni al revés.
   const enModulos = propuesta.perfil?.tax_regime_propuesto === "modulos";
@@ -239,7 +243,7 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     const { data: pf, error: ep } = await srv.from("company_tax_profile").select("tax_regime").eq("company_id", res.company_id).maybeSingle();
     const fichaEnModulos = (pf as { tax_regime?: string | null } | null)?.tax_regime === "objetiva";
     if (ep) propuesta.avisos.push(`No se ha podido mirar el régimen de su ficha: ${ep.message}`);
-    else if (fichaEnModulos !== enModulos) propuesta.avisos.push(`ERP10 ${enModulos ? "la lleva" : "no la lleva"} en módulos y su ficha de Sumied ${enModulos ? "no" : "sí"}: cambia su régimen en Tu empresa.`);
+    else if (fichaEnModulos !== enModulos) propuesta.avisos.push(`ERP10 ${enModulos ? "la lleva" : "no la lleva"} en módulos y su ficha de Sumied ${enModulos ? "no" : "sí"}: cambia su régimen (y con él, sus modelos) en «Tipo de régimen», y su I.V.A. en «Tus impuestos».`);
   }
 
   // ── Traer a la empresa nueva las recibidas y los otros gastos (REC1), del ejercicio abierto y el anterior ──
