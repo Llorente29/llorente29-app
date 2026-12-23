@@ -1,0 +1,3 @@
+# LOT1 · Drive por lotes. En ROLLBACK.
+supabase/migrations/20261224T0500_7f2cvj_lot1_lotes_de_drive.sql
+supabase/staging/sql/20261224_7f2cvj_lot1_lotes_de_drive_prueba.sql
