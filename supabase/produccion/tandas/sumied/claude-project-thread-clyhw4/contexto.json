@@ -2,14 +2,26 @@
  "_que": "MIG1 · cada cliente de ERP10, a punto. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T21:00Z",
  "tanda": {
-  "supabase/migrations/20261224T0430_clyhw4_mig1b_suben_los_que_cuadran.sql": "114612c4df02d23f6495f202f0eda572"
+  "supabase/migrations/20261224T0440_clyhw4_mig1c_parecidas_a_una_persona.sql": "9e3f1f8921580ac2d0a2f7276c011069"
  },
  "contexto": {
-  "tablas": ["public.accounts", "public.company", "public.company_purchase_setting", "public.conta_drive_carpeta", "public.conta_erp10_salida_empresa"],
-  "funciones": ["public._conta_estimacion_recibida_segura(uuid)", "public._conta_drive_factura_desde_lectura(uuid,uuid,uuid)"],
+  "tablas": [
+   "public.accounts",
+   "public.company",
+   "public.company_purchase_setting",
+   "public.conta_drive_carpeta",
+   "public.conta_erp10_salida_empresa"
+  ],
+  "funciones": [
+   "public._conta_estimacion_recibida_segura(uuid)",
+   "public._conta_drive_factura_desde_lectura(uuid,uuid,uuid)"
+  ],
   "filas": {},
   "otras": {},
-  "camino": {"tablas": [], "funciones": []},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
   "usos": {},
   "registro": []
  }

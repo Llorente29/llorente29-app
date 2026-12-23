@@ -91,8 +91,9 @@ begin
   values (v_acc, v_e, p1, 'ocr', 'en_revision', 'SOL1-0006', '2026-11-09', 100, 21, 150, 'seguro', false) returning id into f6;
   s := public._conta_estimacion_recibida_segura(f6);
   if (s->>'segura')::boolean or s->>'motivo' !~ 'cuadran' then raise exception 'PRUEBA SOL1 · 2e: no cuadra (%)', s; end if;
+  -- Con otro importe que f1: desde MIG1c, una traída del mismo proveedor y total en esos días para a f1 (lo prueba MIG1c).
   insert into public.supplier_invoice (account_id, company_id, supplier_id, source, status, invoice_number, invoice_date, tax_base_total, tax_total, grand_total, reading_confidence, needs_review)
-  values (v_acc, v_e, p1, 'traida', 'en_revision', 'SOL1-0007', '2026-11-09', 100, 21, 121, 'seguro', false) returning id into f7;
+  values (v_acc, v_e, p1, 'traida', 'en_revision', 'SOL1-0007', '2026-11-09', 200, 42, 242, 'seguro', false) returning id into f7;
   if (public._conta_estimacion_recibida_segura(f7)->>'segura')::boolean then raise exception 'PRUEBA SOL1 · 2f: una traída'; end if;
   insert into public.supplier_invoice (account_id, company_id, supplier_id, source, status, invoice_number, invoice_date, tax_base_total, tax_total, grand_total, reading_confidence, needs_review)
   values (v_acc, v_e, p1, 'ocr', 'en_revision', 'SOL1-0008', '2026-11-10', 100, 21, 121, 'seguro', false) returning id into f8;
