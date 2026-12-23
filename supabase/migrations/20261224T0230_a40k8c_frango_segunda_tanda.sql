@@ -21,20 +21,25 @@
 --       las leyó como abonos. Julio, 23/12 20:19: «Sí, es un gasto en las dos». Se corrige el signo de la factura y se apunta solo la comisión, en la
 --       cuenta de su ficha, como la de noviembre. Los vales (300,27 y 208,80 €) no se apuntan aquí: van con los cobros.
 --
+-- LA SALIDA A CEGID, PARADA. Julio, 23/12 21:21: «se puede trabajar en frango sumied y cuando este la copia de erp10 ya se actualiza este». En la misma
+-- transacción se apaga la salida a ERP10 de esta empresa, y solo de esta: lo que se apunta se queda validado y esperando. Antes de acabar se
+-- comprueba con la cola de verdad: apagada no saca nada; encendida sacaría los 29, una vez cada uno, y nada de lo que ya entró. Se vuelve a
+-- encender en Ajustes › Salida a ERP10, con el mismo código y la misma fecha, cuando la copia esté hecha.
+--
 -- PARA, sin tocar nada, si algo no es lo medido el 23/12: un asiento original con otras cuentas o importes, una factura con otro estado o importe,
 -- una que ya esté en Cegid o en Sumied, o si los 29 no suman lo de arriba, cuenta a cuenta.
 --
 -- autorizo: 20261224T0230_a40k8c_frango_segunda_tanda.sql (el encargo de Julio, 23/12 16:22).
--- destruye: update en supplier_invoice, supplier_invoice_tax, supplier y company_account_link. Por eso pide autorizo. Con su respaldo (conta_respaldo_a40k8c_frango).
+-- destruye: update en supplier_invoice, supplier_invoice_tax, supplier, company_account_link y conta_erp10_salida_empresa. Por eso pide autorizo. Con su respaldo (conta_respaldo_a40k8c_frango).
 -- Nada en el camino del pedido.
--- SIN VUELTA ATRÁS, a propósito: un asiento validado no se borra, y a los minutos está en Cegid. Uno mal puesto se anula con otro.
+-- SIN VUELTA ATRÁS, a propósito: un asiento validado no se borra. Uno mal puesto se anula con otro. La salida sí se vuelve a encender.
 
 create table if not exists public.conta_respaldo_a40k8c_frango (
   clave       text primary key,
-  que         text not null check (que in ('renting', 'repetida', 'compra_era_venta', 'venta', 'reino_unido', 'reparacion', 'comision', 'ficha')),
+  que         text not null check (que in ('renting', 'repetida', 'compra_era_venta', 'venta', 'reino_unido', 'reparacion', 'comision', 'ficha', 'salida')),
   original_id uuid,           -- el asiento que corrige
   invoice_id  uuid,
-  antes       jsonb,          -- la factura, la ficha o el enlace, como estaban
+  antes       jsonb,          -- la factura, la ficha, el enlace o la salida a ERP10, como estaban
   entry_id    uuid,           -- el asiento nuevo
   at          timestamptz not null default now()
 );
@@ -59,7 +64,7 @@ declare
   v_4     constant uuid := '5e2ab5fe-d803-4c51-9924-e8c95b21911d';
   v_isp   constant uuid := 'a3f86362-83c8-4fc5-b50b-351d0a1adf13';   -- inversión del sujeto pasivo, 21 %
   v_c public.company; r record; v_n int; v_r jsonb; v_entry uuid; v_lineas jsonb; v_l jsonb;
-  v_debe0 numeric; v_debe1 numeric; v_n0 int; v_n1 int; v_txt text; v_series int; v_fecha date; v_concepto text; v_porque text; v_doc text; v_party uuid;
+  v_debe0 numeric; v_debe1 numeric; v_n0 int; v_n1 int; v_txt text; v_series int; v_fecha date; v_concepto text; v_porque text; v_doc text; v_party uuid; v_fuera int;
 begin
   select * into v_c from public.company where id = v_e;
   if v_c.id is null then raise notice 'Frango · segunda tanda: aquí no está la empresa: nada que hacer.'; return; end if;
@@ -67,6 +72,16 @@ begin
 
   -- Como proceso del servidor: validar una recibida pregunta de quién es (conta_de_quien_es), y sin sesión solo contesta a ese.
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+
+  -- LA SALIDA A CEGID se para antes que nada. Con algo a medio salir o esperando, no: primero que acabe.
+  perform 1 from public.conta_erp10_salida_empresa z where z.company_id = v_e and z.encendida and z.codigo_erp10 = '1557' and z.desde = date '2026-01-01' for update;
+  if not found then raise exception 'Frango · segunda tanda: la salida a ERP10 no está como el 23/12 (encendida, 1557, desde el 01/01/2026).'; end if;
+  if exists (select 1 from public.conta_erp10_envio v where v.company_id = v_e and v.estado in ('enviando', 'duda'))
+     or exists (select 1 from public.conta_erp10_cola(50) q where q.company_id = v_e) then
+    raise exception 'Frango · segunda tanda: hay algo saliendo o esperando para salir a ERP10. No se para a medias.';
+  end if;
+  insert into public.conta_respaldo_a40k8c_frango (clave, que, antes) select 'salida', 'salida', to_jsonb(z) from public.conta_erp10_salida_empresa z where z.company_id = v_e;
+  update public.conta_erp10_salida_empresa set encendida = false, cambiado_en = now(), cambiado_por_nombre = v_quien where company_id = v_e;
 
   -- LO QUE SE CORRIGE: el asiento original, con su número en Cegid, sus cuentas y sus importes. `queda` es la copia buena de una repetida.
   create temp table _a40_orig on commit drop as
@@ -407,6 +422,25 @@ begin
   select count(distinct j.id), sum(l.debit) into v_n1, v_debe1 from public.journal_entry j join public.journal_line l on l.entry_id = j.id
    where j.company_id = v_e and j.status = 'validado' and j.entry_date < date '2026-10-01';
   if v_n1 - v_n0 <> 7 or v_debe1 - v_debe0 <> 2573.55 then raise exception 'Frango · segunda tanda: antes del 01/10 hay % asientos más (%), y eran 7 (2.573,55).', v_n1 - v_n0, v_debe1 - v_debe0; end if;
+  -- LO QUE ESPERA. Apagada, la cola no saca nada de Frango. Encendida un momento (dentro de esta transacción: nadie más lo ve), saca los 29, una vez
+  -- cada uno, y nada más: ni se pierde uno ni vuelve a salir lo que ya entró. Y se deja apagada.
+  if exists (select 1 from public.conta_erp10_cola(50) q where q.company_id = v_e) then raise exception 'Frango · segunda tanda: con la salida apagada, la cola sigue sacando.'; end if;
+  update public.conta_erp10_salida_empresa set encendida = true where company_id = v_e;
+  if (select count(*) from public.conta_erp10_cola(50)) >= 50 then raise exception 'Frango · segunda tanda: la cola va llena con otras empresas y no se puede comprobar. Se repite luego.'; end if;
+  select count(*), count(distinct q.entry_id), count(*) filter (where b.entry_id is null) into v_n, v_n1, v_fuera
+    from public.conta_erp10_cola(50) q left join public.conta_respaldo_a40k8c_frango b on b.entry_id = q.entry_id where q.company_id = v_e;
+  if v_n <> 29 or v_n1 <> 29 or v_fuera <> 0 then
+    select string_agg(b.clave, ', ' order by b.clave) into v_txt from public.conta_respaldo_a40k8c_frango b
+     where b.entry_id is not null and not exists (select 1 from public.conta_erp10_cola(50) q where q.entry_id = b.entry_id);
+    raise exception 'Frango · segunda tanda: al encenderla saldrían % (% distintos, % que no son de aquí), y son 29. No saldrían: %.', v_n, v_n1, v_fuera, coalesce(v_txt, 'ninguno');
+  end if;
+  update public.conta_erp10_salida_empresa set encendida = false where company_id = v_e;
+  if not exists (select 1 from public.conta_erp10_salida_empresa z join public.conta_respaldo_a40k8c_frango b on b.clave = 'salida'
+                  where z.company_id = v_e and not z.encendida
+                    and to_jsonb(z) - 'encendida' - 'cambiado_en' - 'cambiado_por_nombre' = b.antes - 'encendida' - 'cambiado_en' - 'cambiado_por_nombre') then
+    raise exception 'Frango · segunda tanda: la salida no queda apagada o ha cambiado algo más.';
+  end if;
+  raise notice 'Frango · salida a ERP10 apagada: los 29 esperan y saldrían una vez cada uno.';
   raise notice 'Frango · segunda tanda: 29 asientos (renting 7, repetidas 4, compras que eran venta 2, ventas 7, Reino Unido 6, una reparación y 2 comisiones).';
 end $$;
 

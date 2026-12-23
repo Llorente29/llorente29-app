@@ -2,16 +2,17 @@
  "_que": "Frango · la segunda tanda de facturas de 2026 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T16:53Z",
  "tanda": {
-  "supabase/migrations/20261224T0230_a40k8c_frango_segunda_tanda.sql": "a93496f14b9c8081c5497c6d14b43ad7"
+  "supabase/migrations/20261224T0230_a40k8c_frango_segunda_tanda.sql": "4fd9224152a9e35222d7543caceceda7"
  },
  "contexto": {
-  "tablas": ["public.company", "public.company_account", "public.company_account_link", "public.company_account_log", "public.document_activity", "public.journal_entry", "public.journal_line", "public.party_role", "public.supplier", "public.supplier_invoice", "public.supplier_invoice_change", "public.supplier_invoice_tax", "public.vat_book_entry"],
+  "tablas": ["public.company", "public.company_account", "public.company_account_link", "public.company_account_log", "public.conta_erp10_salida_empresa", "public.document_activity", "public.journal_entry", "public.journal_line", "public.party_role", "public.supplier", "public.supplier_invoice", "public.supplier_invoice_change", "public.supplier_invoice_tax", "public.vat_book_entry"],
   "funciones": [],
   "filas": {
    "public.company": 218,
    "public.company_account": 6431,
    "public.company_account_link": 1959,
    "public.company_account_log": 442,
+   "public.conta_erp10_salida_empresa": 257,
    "public.document_activity": 3680,
    "public.journal_entry": 52292,
    "public.journal_line": 132279,

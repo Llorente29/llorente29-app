@@ -3,12 +3,15 @@
 #   0230  DATOS de Frango: 29 asientos. Lleva 7 meses de renting de gastos excepcionales a arrendamientos (sin IVA, en su fecha), anula 4 compras
 #         repetidas y 2 que eran ventas (IVA 129,17 €), apunta 7 ventas a la plataforma (IVA 90,41 €) y contabiliza 6 facturas de Reino Unido, una reparación y 2 comisiones de vales.
 #         Lo que lleva IVA, con fecha del 4T. AUTORIZO con su nombre. Para si algo no está como se midió el 23/12. Encargo de Julio, 23/12 16:22.
-# EL REAL ESPERA a la copia de la 1557 en Cegid (Julio, 23/12 16:24). Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+#         Antes, en la misma transacción, APAGA la salida a ERP10 de Frango, y solo la suya: lo apuntado espera en Sumied a que esté la copia de la 1557
+#         (Julio, 23/12 21:21). Comprueba con la cola que al encenderla saldrían los 29, una vez cada uno, y nada de lo ya enviado.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
 cuenta: scripts/conta/produccion/cuentas/frango-segunda-a40k8c.sql
 supabase/migrations/20261224T0230_a40k8c_frango_segunda_tanda.sql
-sin-vuelta-atras: supabase/migrations/20261224T0230_a40k8c_frango_segunda_tanda.sql · motivo: un asiento validado no se borra y a los minutos está en Cegid; uno mal puesto se anula con otro. El respaldo guarda cómo estaban las facturas y la ficha.
+sin-vuelta-atras: supabase/migrations/20261224T0230_a40k8c_frango_segunda_tanda.sql · motivo: un asiento validado no se borra; uno mal puesto se anula con otro. El respaldo guarda cómo estaban las facturas, la ficha y la salida a ERP10, que se vuelve a encender en Ajustes.
 esperado: frango-segunda-a40k8c · meses de renting en gastos excepcionales, de 7 = 0
 esperado: frango-segunda-a40k8c · compras de más sin anular, de 6 = 0
 esperado: frango-segunda-a40k8c · ventas a la plataforma sin apuntar, de 7 = 0
 esperado: frango-segunda-a40k8c · compras sin contabilizar, de 9 = 0
 esperado: frango-segunda-a40k8c · asientos de Frango de antes del 01/10/2026 · cuántos · debe = como antes
+esperado: frango-segunda-a40k8c · salida de Frango a ERP10 = apagada · 1557 · desde 2026-01-01

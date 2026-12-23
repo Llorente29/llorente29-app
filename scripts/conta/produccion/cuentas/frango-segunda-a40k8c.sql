@@ -45,4 +45,8 @@ select clave, valor from (
   select 5, 'asientos de Frango de antes del 01/10/2026 · cuántos · debe', count(distinct j.id) || ' · ' || coalesce(sum(l.debit), 0)
     from public.journal_entry j join public.journal_line l on l.entry_id = j.id
    where j.company_id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065' and j.status = 'validado' and j.entry_date < date '2026-10-01' and j.source_type = 'migrated'
+  union all
+  -- quieta: la salida de una sola empresa, que solo cambia con esta tanda o si una persona la enciende en Ajustes
+  select 6, 'salida de Frango a ERP10', (case when z.encendida then 'encendida' else 'apagada' end) || ' · ' || coalesce(z.codigo_erp10, 'sin código') || ' · desde ' || z.desde
+    from public.conta_erp10_salida_empresa z where z.company_id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065'
 ) z order by o, clave;
