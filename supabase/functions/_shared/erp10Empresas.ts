@@ -195,8 +195,10 @@ export class ClienteDiezErp {
   async lista(): Promise<{ empresas: EmpresaErp10[]; total: number | null; descartadas: number }> {
     const vistas = new Map<string, EmpresaErp10>()
     let descartadas = 0
+    let leidas = 0
     const meter = (fs: Fila[]) => {
       let nuevas = 0
+      leidas += fs.length
       for (const f of fs) {
         const e = empresaErp10(f)
         if (!e) { descartadas++; continue }
@@ -220,14 +222,17 @@ export class ClienteDiezErp {
       }
     } else {
       if (meter(p1.filas) > 0) {
-        const ultima = p0.paginas ?? MAX_PAGINAS
-        for (let k = 2; k < Math.min(ultima, MAX_PAGINAS); k++) {
-          if (total !== null && vistas.size + descartadas >= total) break
+        // Manda el total, no numeroDePaginas: si viene corto, la última página se queda sin leer (23/12: 1.400
+        // empresas justas y ninguna de los códigos 1411 a 1556, los clientes de 2026).
+        for (let k = 2; k < MAX_PAGINAS; k++) {
+          if (total !== null ? leidas >= total : p0.paginas !== null && k > p0.paginas) break
           const p = await this.pagina(k)
           if (meter(p.filas) === 0) break
         }
       }
     }
+    // Media lista no se guarda: lo que falta saldría como «ya no está en ERP10».
+    if (total !== null && leidas < total) throw new FalloDiezErp(`ERP10 dice que tiene ${total} empresas y solo ha dado ${leidas}: no se ha cambiado nada. Vuelve a intentarlo en un rato.`)
     return { empresas: [...vistas.values()], total, descartadas }
   }
 }
