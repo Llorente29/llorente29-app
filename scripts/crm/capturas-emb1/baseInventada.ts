@@ -1,6 +1,34 @@
 // Una base de mentira, en memoria, con lo justo para la pantalla de Embudos. Todo inventado (T11).
+import { totalDe, type LineaPresupuesto } from '@/modules/conta/crm/embudos/clientes/lineas'
 import { PASOS } from '@/modules/conta/crm/constituciones/modelo'
 type Fila = Record<string, unknown>
+/** Escrita aquí y no importada: documento.ts acaba importando esta base, y la página se quedaría en blanco. */
+const ENCARGO = `# Hoja de encargo de servicios
+
+En la fecha {hoy}, {nombre}, con NIF {nif}, encarga a {empresa}, con NIF {empresa_nif} y domicilio en {empresa_direccion}, los servicios que se detallan a continuación.
+
+## Servicios y honorarios
+
+{presupuesto}
+
+## Lo que hace {empresa}
+
+- Prestar los servicios encargados con la diligencia debida y dentro de plazo.
+- Avisar al cliente de lo que falte para poder hacerlo.
+- Guardar secreto de todo lo que conozca por este encargo.
+
+## Lo que hace el cliente
+
+- Entregar la documentación completa y a tiempo.
+- Pagar los honorarios en la fecha acordada.
+
+## Duración
+
+El encargo empieza al firmar esta hoja. Los servicios que se cobran al mes o al año se renuevan solos, y cualquiera de las dos partes puede terminarlos avisando con un mes.
+
+## Contacto
+
+Para cualquier cosa de este encargo, el cliente habla con {responsable}. Los avisos se le mandan a {correo}.`
 const dia = (n: number, h?: number) => { const d = new Date(); d.setDate(d.getDate() + n); if (h != null) d.setHours(h, 0, 0, 0); return d.toISOString() }
 const PERSONAS = [['u1', 'Eva Inventada'], ['u2', 'Ana Ejemplo'], ['u3', 'Luis Ficticio'], ['u4', 'Marta Supuesta']].map(([user_id, nombre]) => ({ user_id, nombre, correo: `${user_id}@ejemplo.invalid` }))
 /** ?mover=1: cambiar de paso tarda. ?lento=1: el ajuste de Cobros tarda. ?vacia=1: sin tablero de constituciones ni notas. ?falla=<id>: esa tarjeta no se deja cambiar. */
@@ -38,6 +66,10 @@ const tablas: Record<string, Fila[]> = {
     { id: 'ven', account_id: 'c', objeto_id: 'o3', clave: 'ventas', nombre: 'Ventas', archivado_at: null }, { id: 'ren', account_id: 'c', objeto_id: 'o3', clave: 'rentas', nombre: 'Rentas', archivado_at: null }, { id: 'bxe', account_id: 'c', objeto_id: 'o4', clave: 'bx_1', nombre: 'Prospectos', archivado_at: null }],
   conta_crm_atributo: [lista('servicio', 'Servicio', [['alta_autonomo', 'Alta autónomo', 48.4], ['sociedad', 'Creación de sociedad', 1000], ['asesoria_online', 'Asesoría mensual', 60.5], ['renta', 'Renta', 78.65]]),
     lista('canal', 'Canal', [['whatsapp', 'WhatsApp'], ['web', 'Web'], ['llamada', 'Llamada'], ['recomendacion', 'Recomendación']]), lista('motivo_perdida', 'Motivo de pérdida', [['precio', 'Le parece caro'], ['otra', 'Ya tiene otra asesoría'], ['no_contesta', 'No contesta'], ['no_necesita', 'Ya no lo necesita']]), { ...lista('actividad', 'Actividad', []), tipo: 'texto', opciones: {} }],
+  conta_crm_documento_plantilla: p.has('sinplantillas') ? [] : [{ id: 'dp1', account_id: 'c', nombre: 'Hoja de encargo', cuerpo: ENCARGO, cambiado_at: dia(-2), archivado_at: null }],
+  company: [{ id: 'e1', account_id: 'c', is_active: true, legal_name: 'Asesoría Inventada SL', trade_name: 'Asesoría Inventada', tax_id: 'B00000000', fiscal_street_type: 'Calle', fiscal_street: 'de Mentira', fiscal_number: '1', fiscal_extra: null, fiscal_postal_code: '00000', fiscal_city: 'Ciudad Inventada' }],
+  conta_crm_presupuesto: [{ id: 'pr1', registro_id: 'v4', company_id: 'e1', concepto: 'Asesoría y alta', importe_cent: 72600, estado: 'enviado', enviado_at: dia(-1, 10), lineas: [
+    { nombre: 'Asesoría de sociedad', detalle: 'Impuestos, contabilidad y nóminas', cantidad: 1, precio_cent: 20000, con_iva: false, iva: 21, descuento: 0, periodo: 'mes' }, { nombre: 'Alta de trabajadores', detalle: null, cantidad: 8, precio_cent: 5000, con_iva: false, iva: 21, descuento: 0, periodo: 'vez' }] }],
   conta_crm_archivo: [{ id: 'f2', objeto: 'registro', objeto_id: 'v4', nombre: 'Hoja_de_encargo_2026.pdf', ruta: 'c/registro/v4/2-Hoja.pdf', tipo_mime: 'application/pdf', bytes: 93000, subido_por: 'u1', creado_at: dia(-3), borrado_at: null },
     { id: 'f1', objeto: 'registro', objeto_id: 'v6', nombre: 'Propuesta de servicios.pdf', ruta: 'c/registro/v6/1-Propuesta.pdf', tipo_mime: 'application/pdf', bytes: 184000, subido_por: 'u1', creado_at: dia(-2), borrado_at: null }],
   conta_crm_tarea_plantilla: [
@@ -108,8 +140,14 @@ const RPC: Record<string, (a: Fila) => unknown> = {
     { id: 'pr5', registro_id: 'v7', referencia: 'P-RST678', concepto: 'Creación de sociedad', importe_cent: 100000, forma: 'enlace', estado: 'enviado', canales: ['whatsapp'], enviado_at: dia(-4, 9), pagado_at: null, pagado_cent: null, metodo: null, token: 'd'.repeat(64), aperturas: 1, abierto_at: dia(-1, 9), aceptado_at: null, rechazado_at: dia(-1, 9), rechazo_motivo: 'Me lo hace un conocido' },
     { id: 'pr2', registro_id: 'v8', referencia: 'P-DEF567', concepto: 'Asesoría mensual', importe_cent: 210000, forma: 'enlace', estado: 'pagado', canales: ['correo', 'whatsapp'], enviado_at: dia(-3, 10), pagado_at: dia(-1, 12), pagado_cent: 210000, metodo: 'bizum', token: null, aperturas: 1, abierto_at: dia(-1, 12) },
     { id: 'pr3', registro_id: 'v8', referencia: 'P-GHJ892', concepto: 'Asesoría mensual', importe_cent: 240000, forma: 'enlace', estado: 'anulado', canales: ['correo'], enviado_at: dia(-6, 10), pagado_at: null, pagado_cent: null, metodo: null, token: null, aperturas: 0, abierto_at: null }]).filter((x) => x.registro_id === p_registro),
-  conta_crm_presupuesto_preparar: ({ p_registro, p_concepto, p_importe_cent, p_forma }) => { borrador = { id: `pr${Date.now()}`, registro_id: p_registro, referencia: 'P-KLM345', concepto: p_concepto, importe_cent: p_importe_cent, forma: p_forma, token: 'a'.repeat(64) }
-    return { id: borrador.id, referencia: 'P-KLM345', enlace: borrador.token, iban: p_forma === 'enlace' ? null : 'ES0000000000000000000000', titular: 'Asesoría Inventada SL' } },
+  // EMB9 · Con líneas. ?sintarifa=1: el despacho aún no ha puesto la suya.
+  conta_crm_tarifa: () => [{ empresa_id: 'e1', con_iva: false, iva: 21, servicios: p.has('sintarifa') ? [] : [
+    ['n1', 'servicio', 'Asesoría autónomo · Básica', 'IVA, IRPF y dudas por correo', 'fijo', 5000, 'mes'], ['n2', 'servicio', 'Asesoría autónomo · Completa', 'IVA, IRPF, renta y llamadas', 'fijo', 7500, 'mes'], ['s2', 'servicio', 'Alta de autónomo', null, 'fijo', 4000, 'vez'],
+    ['s3', 'servicio', 'Nóminas', null, 'tramos', null, 'mes'], ['k1', 'paquete', 'Sociedad, todo incluido', 'Asesoría de sociedad, Nóminas, Cuentas anuales', 'fijo', 180000, 'anio']]
+    .map(([clave, tipo, nombre, detalle, forma, precio_cent, periodo]) => ({ clave, tipo, nombre, detalle, forma, precio_cent, periodo })) }, { empresa_id: 'e2', con_iva: true, iva: 21, servicios: [] }],
+  conta_crm_presupuesto_preparar_lineas: ({ p_registro, p_empresa, p_concepto, p_lineas, p_forma }) => { const cent = totalDe(p_lineas as LineaPresupuesto[])
+    borrador = { id: `pr${Date.now()}`, registro_id: p_registro, company_id: p_empresa, referencia: 'P-KLM345', concepto: p_concepto, importe_cent: cent, lineas: p_lineas, forma: p_forma, token: 'a'.repeat(64) }
+    return { id: borrador.id, referencia: 'P-KLM345', enlace: borrador.token, iban: p_forma === 'enlace' ? null : 'ES0000000000000000000000', titular: 'Asesoría Inventada SL', importe_cent: cent } },
   conta_crm_presupuesto_mandar: ({ p_canales, p_texto, p_paso }) => {
     const b = borrador!
     if (b.token && !String(p_texto).includes(String(b.token))) throw new Error('Al mensaje le falta el enlace del presupuesto.')
@@ -146,6 +184,11 @@ const RPC: Record<string, (a: Fila) => unknown> = {
     const ya = l.find((y) => y.id === f.id); if (ya) { Object.assign(ya, f); return f.id }
     l.push({ token: 'c'.repeat(32), envios: 0, ultimo_at: null, ...f, id: `fo${l.length + 1}` }); return `fo${l.length}` },
   conta_crm_formulario_para: () => `/formulario.html?t=${'a'.repeat(32)}&f=${'d'.repeat(32)}`,
+  // EMB9 · Las plantillas de documento. ?sinplantillas=1: aún no hay ninguna.
+  conta_crm_documento_plantilla_guardar: ({ p: x }) => { const f = x as Fila, l = tablas.conta_crm_documento_plantilla, ya = l.find((y) => y.id === f.id)
+    if (f.quitar) { ya!.archivado_at = dia(0); return f.id }
+    if (ya) { Object.assign(ya, f, { cambiado_at: dia(0) }); return f.id }
+    l.push({ account_id: 'c', cambiado_at: dia(0), archivado_at: null, ...f, id: `dp${l.length + 1}` }); return `dp${l.length}` },
   conta_crm_mandar_mensaje: ({ p_canal }) => { if (p_canal === 'correo') throw new Error('No tienes un correo conectado al CRM.'); return 'm9' },
   conta_crm_tareas: ({ p_filtro }) => tablas.conta_crm_tarea.filter((t) => t.registro_id === (p_filtro as Fila).registro_id && t.estado !== 'hecha'),
   conta_crm_tarea_crear: ({ p_datos }) => { const x = p_datos as Fila; const id = `t${tablas.conta_crm_tarea.length + 1}`; tablas.conta_crm_tarea.push(tarea(id, x.titulo as string, x.registro_id as string, x.vence_at as string)); return id },
@@ -209,6 +252,6 @@ export const supabase = {
   from: consulta,
   rpc: async (nombre: string, a: Fila) => { if (p.has('lento') && nombre === 'conta_crm_cobro_ajuste_leer') await new Promise((r) => setTimeout(r, 3000)); if (p.has('mover') && nombre === 'conta_crm_mover') await new Promise((r) => setTimeout(r, 900)); try { return { data: RPC[nombre] ? RPC[nombre](a) : null, error: null } } catch (e) { return { data: null, error: { message: (e as Error).message } } } },
   auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }), getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
-  storage: { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'http://base.invalid/x?token=a.b.c' }, error: null }), download: async () => ({ data: new Blob(['pdf inventado']), error: null }) }) },
+  storage: { from: () => ({ upload: async (_: string, a: File) => { (window as unknown as { subidos: File[] }).subidos = [...((window as unknown as { subidos?: File[] }).subidos ?? []), a]; return { error: null } }, createSignedUrls: async () => ({ data: [], error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'http://base.invalid/x?token=a.b.c' }, error: null }), download: async () => ({ data: new Blob(['pdf inventado']), error: null }) }) },
   channel: () => { const x = { on: () => x, subscribe: () => x, unsubscribe: () => undefined }; return x }, removeChannel: () => undefined,
 }

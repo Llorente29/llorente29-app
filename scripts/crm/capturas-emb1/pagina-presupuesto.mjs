@@ -24,6 +24,7 @@ const abrir = async (datos, x = {}) => {
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: CORS })
     const u = r.request().url(), c = r.request().postDataJSON()
     if (u.endsWith('conta_enlace_pago_ver')) return r.fulfill({ json: datos, headers: CORS })
+    if (u.endsWith('conta_crm_presupuesto_detalle')) return r.fulfill({ json: datos.lineas ?? [], headers: CORS })
     dichos.push([u.split('/').pop(), c.p_respuesta, c.p_motivo])
     if (u.endsWith('conta-pago')) return r.fulfill({ json: { ok: false, texto: 'No se ha podido abrir el pago.' }, headers: CORS })
     if (datos.falla) return r.fulfill({ status: 400, json: { message: 'Este presupuesto ya no se puede contestar.' }, headers: CORS })
@@ -47,6 +48,9 @@ try {
   const f = await abrir({ ...PRE, falla: true }); await f.b('Aceptar y pagar más tarde').click(); await f.p.getByRole('alert').getByText('ya no se puede contestar').waitFor(); await f.b('No me interesa').waitFor()
   const g = await abrir({ ...PRE, estado: 'cobrada' }); await g.p.getByText('Este presupuesto no tiene nada pendiente de pagar.').waitFor()
   const o = await abrir({ ...PRE, tipo: 'factura', factura: 'F-1', fecha: '2026-12-01', vence: '2026-12-31' }); await o.p.getByRole('heading', { name: 'Pagar la factura' }).waitFor(); await o.b('Pagar 1.210,00 €').click(); await o.p.getByRole('alert').getByText('No se ha podido abrir el pago.').waitFor(); assert.deepEqual(o.dichos.map((x) => x[0]), ['conta-pago'])
+  // EMB9 · Con sus líneas: 60,50 € al mes y 48,40 € una vez.
+  const LINEAS = [{ nombre: 'Asesoría autónomo', detalle: 'IVA, IRPF y dudas por correo', cantidad: 1, precio_cent: 5000, con_iva: false, iva: 21, descuento: 0, periodo: 'mes' }, { nombre: 'Alta de autónomo', detalle: null, cantidad: 1, precio_cent: 5000, con_iva: false, iva: 21, descuento: 20, periodo: 'vez' }]
+  const li = await abrir({ ...PRE, concepto: 'Asesoría autónomo y Alta de autónomo', total: 108.9, pendiente: 108.9, lineas: LINEAS }); await li.p.getByText('60,50 € al mes', { exact: true }).waitFor(); await li.p.getByText('Incluye el primer mes. Después, 60,50 € al mes.').waitFor(); await li.p.getByText('20 % de descuento').waitFor(); await foto(li.p, 'lineas')
   const w = await abrir(PRE, { viewport: { width: 1280, height: 820 } }); await foto(w.p, 'ordenador')
   console.log('errores:', errores); process.exitCode = errores.length ? 1 : 0
 } finally { await navegador.close(); await servidor.close() }

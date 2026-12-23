@@ -215,3 +215,25 @@ select.cln-caja { padding-left: 4px; }
 .for-pasa { display: grid; gap: 8px; list-style: disc; margin: 0; padding-left: 18px; color: var(--s-apoyo); font-size: var(--s-t-s); }
 .for-tres textarea, .ede-correo { resize: vertical; line-height: 1.5; padding-block: 8px; } .cln-poner { max-width: 220px; }
 @media (max-width: 640px) { .for-lista { padding: 0 12px; } .for-vacio { margin: 0 12px; } }
+
+/* EMB9 · Las líneas de un presupuesto */
+.tn.pre[data-ancho='true'] { width: min(820px, 100%); }
+.lin { display: grid; gap: 10px; min-width: 0; margin: 0; padding: 0; border: 0; } .lin legend { margin-bottom: 5px; padding: 0; color: var(--s-apoyo); font-size: var(--s-t-s); }
+.lin ol { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; } .lin li { display: grid; gap: 8px; min-width: 0; padding: 12px; border-radius: 10px; background: var(--s-suave); }
+.lin-uno { display: flex; align-items: center; gap: 6px; } .lin-uno .tar-input { flex: 1; min-width: 0; min-height: 38px; font-weight: var(--s-peso-medio); }
+.lin-dos { display: grid; grid-template-columns: 72px 100px minmax(150px, 1fr) 104px 96px minmax(104px, auto); gap: 8px; align-items: end; }
+.lin-dos label { display: grid; gap: 4px; min-width: 0; } .lin-dos label > span { color: var(--s-apoyo); font-size: var(--s-t-xs); } .lin-dos .tar-input, .lin-dos .tar-select { width: 100%; min-width: 0; min-height: 36px; }
+.lin-dos output { align-self: center; padding-top: 16px; text-align: right; color: var(--s-apoyo); font-size: var(--s-t-s); } .lin-dos output b { color: var(--s-tinta); font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); }
+.lin-mas { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; font-size: var(--s-t-s); } .lin-mas .tar-select { max-width: 100%; min-height: 36px; }
+.lin-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 12px; } .lin-total b { font-size: 22px; font-weight: var(--s-peso-fuerte); white-space: nowrap; }
+@media (max-width: 640px) { .lin-dos { grid-template-columns: 1fr 1fr; } .lin-dos output { padding-top: 0; } }
+/* EMB9 · Plantillas de documento */
+.tn.doc { width: min(820px, 100%); } .doc-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.doc-hoja { max-height: 52dvh; overflow-y: auto; padding: 28px clamp(16px, 5vw, 44px); border: 1px solid var(--s-borde-decorativo); border-radius: 8px; background: #fff; color: #1b1f2a; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.doc-hoja h3 { margin: 0 0 14px; font-size: 21px; font-weight: 700; } .doc-hoja h4 { margin: 18px 0 6px; font-size: 15px; font-weight: 700; } .doc-hoja p { margin: 0 0 10px; white-space: pre-line; } .doc-hoja p[data-punto='true'] { position: relative; margin-bottom: 4px; padding-left: 18px; } .doc-hoja p[data-punto='true']::before { content: '•'; position: absolute; left: 4px; }
+.doc-hoja table { width: 100%; margin: 4px 0 14px; border-collapse: collapse; } .doc-hoja td { padding: 8px 0; border-top: 1px solid #d5d9e2; vertical-align: top; } .doc-hoja td + td { padding-left: 16px; text-align: right; white-space: nowrap; } .doc-hoja tfoot td { font-weight: 700; }
+.doc-hoja small { display: block; color: #5a6172; font-size: 12.5px; font-weight: 400; } .doc-hoja .tar-gris { color: #5a6172; }
+.doc-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; padding: 0 24px 24px; } .doc-dos > section { display: grid; gap: 12px; align-content: start; } .doc-dos .doc-hoja { max-height: none; }
+.doc-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; } .doc-dos .tar-input.doc-texto { width: 100%; height: auto; min-height: 62dvh; padding: 12px; line-height: 1.55; resize: vertical; }
+.doc-serie { display: grid; gap: 12px; } .doc-serie > h2 { margin: 0 24px; font-size: var(--s-t-l); } .doc-serie h3 { margin: 0; font-size: 15px; font-weight: var(--s-peso-medio); }
+@media (max-width: 900px) { .doc-dos { grid-template-columns: minmax(0, 1fr); padding: 0 12px 16px; } .doc-dos .tar-input.doc-texto { min-height: 40dvh; } .doc-serie > h2 { margin: 0 12px; } }

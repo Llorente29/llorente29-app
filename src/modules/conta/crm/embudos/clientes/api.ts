@@ -14,6 +14,8 @@ import type { ListaParaTarea } from './listaTarea'
 import type { Campo, Fuente, Prospecto } from './modelo'
 import { llaveDe, type Firma } from './firma'
 import type { Formulario } from './formularios'
+import type { EmpresaDoc, Plantilla, PresupuestoDoc } from './documento'
+import type { LineaPresupuesto, TarifaEmpresa } from './lineas'
 import type { EmpresaCobro, Forma, Metodo, Preparado, Presupuesto } from './presupuesto'
 
 export const OBJETO = 'prospecto'
@@ -142,8 +144,10 @@ export const mandarCorreo = (registro: string, texto: string, asunto: string | n
 export const leerFormas = (cuenta: string) => rpc<EmpresaCobro[]>('conta_crm_presupuesto_formas', { p_cuenta: cuenta })
 export const leerPresupuestos = (registro: string) => rpc<Presupuesto[]>('conta_crm_presupuestos', { p_registro: registro })
 /** Deja el borrador con su referencia y su enlace. No manda nada. */
-export const prepararPresupuesto = (registro: string, empresa: string, concepto: string, cent: number, forma: Forma) =>
-  rpc<Preparado>('conta_crm_presupuesto_preparar', { p_registro: registro, p_empresa: empresa, p_concepto: concepto, p_importe_cent: cent, p_forma: forma })
+export const prepararPresupuesto = (registro: string, empresa: string, concepto: string, lineas: LineaPresupuesto[], forma: Forma) =>
+  rpc<Preparado>('conta_crm_presupuesto_preparar_lineas', { p_registro: registro, p_empresa: empresa, p_concepto: concepto, p_lineas: lineas, p_forma: forma })
+/** EMB9 · La tarifa del despacho, por empresa: servicios, niveles y paquetes con su precio general de este mes. */
+export const leerTarifa = (cuenta: string) => rpc<TarifaEmpresa[]>('conta_crm_tarifa', { p_cuenta: cuenta })
 /** Manda justo ese texto. `no_pasa`: ha salido, pero la ficha no ha podido cambiar de paso, y por qué. */
 export const mandarPresupuesto = (id: string, canales: readonly ('correo' | 'whatsapp')[], asunto: string, texto: string, paso: string | null) =>
   rpc<{ referencia: string; no_pasa: string | null }>('conta_crm_presupuesto_mandar', { p_presupuesto: id, p_canales: [...canales], p_asunto: asunto, p_texto: texto, p_paso: paso })
@@ -170,3 +174,16 @@ export const leerFormularios = (cuenta: string) => rpc<Formulario[]>('conta_crm_
 export const guardarFormulario = (cuenta: string, f: Record<string, unknown>) => rpc<string>('conta_crm_formulario_guardar', { p_cuenta: cuenta, p: f })
 /** El enlace de una ficha: lo que conteste va a ella. Devuelve la ruta, sin el origen. */
 export const formularioPara = (formulario: string, registro: string) => rpc<string>('conta_crm_formulario_para', { p_formulario: formulario, p_registro: registro })
+
+// ── EMB9 · Las plantillas de documento ──
+export const leerPlantillasDoc = (cuenta: string) => filas<Plantilla>(tabla('conta_crm_documento_plantilla').select('id, nombre, cuerpo, cambiado_at')
+  .eq('account_id', cuenta).is('archivado_at', null).order('nombre'), 'Las plantillas de documento')
+export const guardarPlantillaDoc = (cuenta: string, x: Record<string, unknown>) => rpc<string>('conta_crm_documento_plantilla_guardar', { p_cuenta: cuenta, p: x })
+export const leerEmpresasDoc = (cuenta: string) => filas<EmpresaDoc>(tabla('company')
+  .select('id, legal_name, trade_name, tax_id, fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city').eq('account_id', cuenta).eq('is_active', true).order('legal_name'), 'Tus empresas')
+/** El último presupuesto mandado que sigue valiendo, con sus líneas; null si no hay. */
+export async function leerPresupuestoDoc(registro: string): Promise<(PresupuestoDoc & { company_id: string }) | null> {
+  const l = await filas<PresupuestoDoc & { company_id: string }>(tabla('conta_crm_presupuesto').select('company_id, concepto, importe_cent, lineas, enviado_at')
+    .eq('registro_id', registro).in('estado', ['enviado', 'pagado']).order('enviado_at', { ascending: false }).limit(1), 'Su presupuesto')
+  return l[0] ? { ...l[0], lineas: l[0].lineas ?? [] } : null
+}

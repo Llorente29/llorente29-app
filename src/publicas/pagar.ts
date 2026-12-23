@@ -17,7 +17,8 @@
 //     cobro lo apunta el aviso del banco (conta-redsys-aviso).
 // Todo lo que viene de la base se pinta como TEXTO (textContent), nunca como HTML.
 
-import { pintarPresupuesto, type DatosPresupuesto, type Respuesta } from './presupuesto'
+import type { LineaPresupuesto } from '@/modules/conta/crm/embudos/clientes/lineas'
+import { lineasDelPresupuesto, pintarPresupuesto, type DatosPresupuesto, type Respuesta } from './presupuesto'
 import { dondeSePaga, irARedsys, metodosEnFrase, quienConfirma } from './pagarPuro'
 
 const URL_BASE = import.meta.env.VITE_SUPABASE_URL as string | undefined
@@ -132,7 +133,10 @@ async function arrancar() {
     }
     const comoSePaga = `Pagas en ${dondeSePaga(e.proveedor)}, con ${metodosEnFrase(e.metodos)}. ${e.empresa ?? 'La empresa'} no ve los datos de tu tarjeta.`
     if (e.tipo === 'presupuesto') {
-      caja.append(el('p', euros(Number(e.pendiente ?? 0)), { class: 'importe' }), el('p', 'IVA incluido', { class: 'ayuda' }))
+      // EMB9 · Lo que lleva, línea a línea. Si no se puede leer, quedan el concepto y el total, que son los que valen.
+      const lineas = await llamar<LineaPresupuesto[]>('/rest/v1/rpc/conta_crm_presupuesto_detalle', { p_token: token }).catch(() => [])
+      const { lista, despues } = lineasDelPresupuesto(Array.isArray(lineas) ? lineas : [], euros)
+      caja.append(...lista, el('p', euros(Number(e.pendiente ?? 0)), { class: 'importe' }), el('p', ['IVA incluido.', despues].filter(Boolean).join(' '), { class: 'ayuda' }))
       pintarPresupuesto(e, { caja, euros, fecha, pagar: abrirPago, comoSePaga, responder: (respuesta, motivo) => llamar<Respuesta>('/rest/v1/rpc/conta_crm_presupuesto_responder', { p_token: token, p_respuesta: respuesta, p_motivo: motivo }) })
       return
     }
