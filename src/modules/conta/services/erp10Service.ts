@@ -269,8 +269,17 @@ export async function leerAsientosPorSalir(companyId: string, mes: string): Prom
 // R16 · Nombres dentro de cadena (regla 40), de la migración 20261122T0810_r16_erp10_dia_por_serie_anade y cruzados con su prueba
 // de staging: conta_erp10_clientes_tpv (nif, nombre, codigo, nuevo) y conta_erp10_dias_tpv_libro (dias: {entryId: filas}; cuentas).
 // Antes de leer los días, la salida da de alta en Sumied a los clientes con NIF que no tienen su 430 (y lo dice).
+// R16c · De una en una por empresa: al cambiar de mes nada más abrir, los dos meses daban de alta al mismo cliente a la vez y
+// una lectura caía por repetida («party_role_party_id_role_key»). La segunda espera y ya se lo encuentra.
+const altasEnMarcha = new Map<string, Promise<unknown>>()
+function altasDeUnaEnUna<T>(companyId: string, hacer: () => Promise<T>): Promise<T> {
+  const r = (altasEnMarcha.get(companyId) ?? Promise.resolve()).catch(() => undefined).then(hacer)
+  altasEnMarcha.set(companyId, r)
+  return r
+}
+
 export async function leerDiasTpvPorSalir(companyId: string, mes: string, quien: string | null = null): Promise<DiasPorSalir> {
-  const altas = await rpc<{ nif: string; nombre: string; codigo: string; nuevo: boolean }[] | null>('conta_erp10_clientes_tpv', { p_company: companyId, p_mes: mes, p_quien_nombre: quien })
+  const altas = await altasDeUnaEnUna(companyId, () => rpc<{ nif: string; nombre: string; codigo: string; nuevo: boolean }[] | null>('conta_erp10_clientes_tpv', { p_company: companyId, p_mes: mes, p_quien_nombre: quien }))
   const [dias, libro, ventas] = await Promise.all([
     rpc<Record<string, unknown>>('conta_erp10_dias_tpv_por_salir', { p_company: companyId, p_mes: mes }),
     rpc<Record<string, unknown>>('conta_erp10_dias_tpv_libro', { p_company: companyId, p_mes: mes }),

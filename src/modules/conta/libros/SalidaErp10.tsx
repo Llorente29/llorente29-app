@@ -83,6 +83,9 @@ const facturas = (n: number, clase: Clase | 'dia') => clase === 'asiento' ? `${n
   : `${n} ${n === 1 ? 'factura' : 'facturas'} ${clase === 'emitida' ? (n === 1 ? 'emitida' : 'emitidas') : (n === 1 ? 'recibida' : 'recibidas')}`
 const CLASES: (Clase | 'dia')[] = ['emitida', 'dia', 'recibida', 'asiento']
 
+/** R16c · Lo que se dice al dar por buena la de prueba: el mes todavía no está igual. */
+const PRUEBA_BUENA = 'La prueba está bien: es igual en Sumied y en ERP10. Lo demás del mes sale ahora solo; el mes todavía no queda igual. Cuando acabe, vuelve a comparar.'
+
 export function SalidaErp10() {
   const L = useLibros()
   const hoy = hoyEnMadrid()
@@ -360,7 +363,9 @@ export function SalidaErp10() {
     if (!mes || !subido || !fecha || !comparacion || (!comparacion.igualable && !pruebaIgual) || haciendo) return
     setFallo(null); setDicho(null); setHaciendo('Apuntando…')
     try {
-      setDicho(await ponerIgualado(L.companyId, { mes, fichero: subido.nombre, fecha, cuentas: comparacion.cuentas.length, conDiferencia: comparacion.noIgual.length, quien: L.quien }))
+      const texto = await ponerIgualado(L.companyId, { mes, fichero: subido.nombre, fecha, cuentas: comparacion.cuentas.length, conDiferencia: comparacion.noIgual.length, quien: L.quien })
+      // R16c · Con el mes aún con diferencias solo se ha dado por buena la prueba: la frase de la base («queda igual») no vale.
+      setDicho(comparacion.igualable ? texto : PRUEBA_BUENA)
       setVueltaC((v) => v + 1)
     } catch (e) {
       setFallo(`No se ha dado por igualado: ${e instanceof Error ? e.message : 'no ha contestado'}`)
@@ -484,7 +489,7 @@ export function SalidaErp10() {
           </>}
           {paso === 3 && <>
             {yaIgualado
-              ? <button type="button" className="cxe-grande cxe-igualado-hecho" disabled>✓ Igualado</button>
+              ? <button type="button" className="cxe-grande cxe-igualado-hecho" disabled>{comparacion && !comparacion.igualable ? '✓ Prueba buena' : '✓ Igualado'}</button>
               : <button type="button" className="cxe-grande cxe-igualar" disabled={!!porQueNoIgualar || !!haciendo} title={porQueNoIgualar} onClick={() => { void igualar() }}>
                   {pruebaIgual && comparacion && !comparacion.igualable ? 'Dar por buena la de prueba' : 'Darlo por igualado'} <kbd className="cxe-kbd">Intro</kbd>
                 </button>}
