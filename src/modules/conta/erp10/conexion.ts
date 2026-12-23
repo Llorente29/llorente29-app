@@ -52,7 +52,8 @@ export function emitidasPorSerie(series: readonly string[]): string {
 /** Antes de escribir (regla 8, y lo de la respuesta X10 · 2): qué va a entrar, y que no se puede borrar. X10c: recibidas y emitidas. */
 export function queVaAEntrar(o: {
   recibidas: number; emitidas: number; asientos?: number; dias?: number; mes: string
-  prueba?: { clase: 'recibida' | 'emitida' | 'asiento' | 'dia'; numero: string; tercero: string; total: number; serie?: string } | null
+  /** R16c · `facturas`: en un día que va como su libro de IVA, cuántas entran (cada una es un asiento). */
+  prueba?: { clase: 'recibida' | 'emitida' | 'asiento' | 'dia'; numero: string; tercero: string; total: number; serie?: string; facturas?: number } | null
   /** X38 · A qué empresa de ERP10 va (código y nombre que da ERP10). */
   empresa?: { codigo: string; nombre: string | null } | null
   /** X38 · La serie de cada emitida que va (para decir cuántas de cada una). */
@@ -63,7 +64,7 @@ export function queVaAEntrar(o: {
   const a = o.empresa ? ` (${empresaEnPalabras(o.empresa)})` : ''
   const con = [o.conRetencion ? 'su retención' : '', o.conPdf ? 'su PDF' : ''].filter(Boolean)
   const lleva = con.length ? `, con ${con.join(' y ')}` : ''
-  if (o.prueba?.clase === 'dia') return `Va a entrar en ERP10${a} un solo día del TPV de ${o.mes}, para probar: ${o.prueba.tercero}, las facturas ${o.prueba.numero} (${eur(o.prueba.total)} €), con su factura del día y su cobro. ${NO_SE_BORRA}`
+  if (o.prueba?.clase === 'dia') return `Va a entrar en ERP10${a} un solo día del TPV de ${o.mes}, para probar: ${o.prueba.tercero}, las facturas ${o.prueba.numero} (${eur(o.prueba.total)} €), con ${(o.prueba.facturas ?? 1) > 1 ? `las ${o.prueba.facturas} facturas de su libro de IVA` : 'su factura del día'} y su cobro. ${NO_SE_BORRA}`
   if (o.prueba?.clase === 'asiento') return `Va a entrar en ERP10${a} un solo asiento de ${o.mes}, para probar: el ${o.prueba.numero} de Sumied, ${o.prueba.tercero} (${eur(o.prueba.total)} €). ${NO_SE_BORRA}`
   if (o.prueba) return `Va a entrar en ERP10${a} una sola factura ${o.prueba.clase} de ${o.mes}, para probar: la ${o.prueba.numero} de ${o.prueba.tercero} (${eur(o.prueba.total)} €)${o.prueba.serie ? `, de la serie ${o.prueba.serie}` : ''}${lleva}. ${NO_SE_BORRA}`
   // X38 · Solo emitidas, con su serie: «58 facturas de la serie 1 y 1 de la serie 3 de noviembre, con su retención y su PDF».

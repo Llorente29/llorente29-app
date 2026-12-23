@@ -428,7 +428,9 @@ export async function leerDudasErp10(accountId: string, companyId: string): Prom
 
 /** X31 · 2 · Antes de mandar: el aviso si en ERP10 hay asientos del mes que no ha escrito Sumied (null si no hay). */
 export async function leerIntercalados(companyId: string, mes: string): Promise<string | null> {
-  const d = await invocar({ company_id: companyId, accion: 'intercalados', mes })
+  // R16c · La pantalla lleva el mes como su día 1 (AAAA-MM-DD) y conta-erp10-leer lo pide AAAA-MM: sin recortarlo, decía
+  // «falta mes (AAAA-MM)» y no se miraba nunca.
+  const d = await invocar({ company_id: companyId, accion: 'intercalados', mes: mes.slice(0, 7) })
   return str(d.aviso)
 }
 

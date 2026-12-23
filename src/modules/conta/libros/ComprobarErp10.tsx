@@ -117,7 +117,10 @@ export function ComprobarErp10(p: {
   const c = p.comparacion
   // X07 · Lo igualado de esta comparación (el mes, el fichero y la fecha): la pantalla se ve acabada.
   const g = p.base?.igualado
-  const igualado = g && g.mes === p.mes && g.fichero === p.subido.nombre && g.fechaSaldos === p.subido.fecha ? g : null
+  const dado = g && g.mes === p.mes && g.fichero === p.subido.nombre && g.fechaSaldos === p.subido.fecha ? g : null
+  // R16c · Si al mes le quedan diferencias por mirar, lo que se dio por bueno fue la prueba: el mes no está igualado y se sigue viendo así.
+  const igualado = dado && c?.igualable !== false ? dado : null
+  const soloPrueba = !!dado && !igualado
   const pendientes = c ? c.noIgual.filter((x) => x.bloquea).length : 0
   const elegida = c?.cuentas.find((x) => x.cuenta === p.elegida) ?? c?.noIgual[0] ?? c?.noSale[0] ?? null
   const ultimoLote = p.base?.lotes.length ? p.base.lotes[p.base.lotes.length - 1].id : null
@@ -206,6 +209,7 @@ export function ComprobarErp10(p: {
               <p><strong>Igualado: no queda nada por mirar.</strong> Lo dio por igualado {igualado.quien ?? 'alguien de la cuenta'} el {fechaLarga(hoyDe(igualado.cuando))}, con {igualado.fichero} a {dm(igualado.fechaSaldos)}.</p>
             </div>
           )}
+          {soloPrueba && <div className="cxe-nota" role="note"><p><strong>La prueba está dada por buena.</strong> Lo demás del mes sale solo; cuando acabe, vuelve a comparar.</p></div>}
           {!elegida && c && <div className="cxe-nota"><p><strong>Todo queda igual.</strong> Las {c.cuentas.length} cuentas tienen el mismo saldo en Sumied y en ERP10.</p></div>}
           {elegida && <PorQue x={elegida} c={c!} ultimoLote={ultimoLote} aMano={p.aMano} volver={p.volver} ocupado={p.ocupado} />}
         </div>

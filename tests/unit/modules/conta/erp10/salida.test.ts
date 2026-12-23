@@ -87,7 +87,7 @@ describe('Lo que sale de un mes', () => {
 
   it('las filas de «Qué sale», con sus cifras de verdad; las emitidas salen como las recibidas; los asientos, sin sus apuntes (aquí no los trae), no van; X08: un día del TPV sin sus datos se cuenta y no sale', () => {
     expect(s.filas.map((f) => [f.que, f.cuantos, f.importe, f.estado, f.texto, f.sale])).toEqual([
-      ['Cuentas nuevas', 4, null, 'Listo', 'ERP10 no las tiene todavía; van las primeras', true],
+      ['Cuentas que usan', 4, null, 'Listo', 'Primera vez que salen; por la conexión, solo se crean las que falten en ERP10', true],
       ['Facturas recibidas', 2, 242, 'Mira esto', '1 sin PDF · 2 no pueden salir', true],
       ['Facturas emitidas', 2, 231, 'Mira esto', '1 sin PDF · 1 no puede salir', true],
       ['Asientos', 0, 0, 'Nada', 'Ninguno este mes', true],

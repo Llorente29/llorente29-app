@@ -255,8 +255,9 @@ export function armarSalida(ps: PorSalir, rs: RecibidasPorSalir, em: EmitidasPor
     }
   }
   const filas: FilaQueSale[] = [
-    { id: 'cuentas', que: 'Cuentas nuevas', cuantos: nuevas.length, importe: null, sale: true,
-      estado: nuevas.length ? 'Listo' : 'Nada', texto: nuevas.length ? 'ERP10 no las tiene todavía; van las primeras' : 'Todas las que usan ya están en ERP10' },
+    // R16c · Son las que Sumied no ha mandado nunca, no las que le faltan a ERP10: muchas ya las tiene (Frango, 23/12: 106, y le faltaban 78).
+    { id: 'cuentas', que: 'Cuentas que usan', cuantos: nuevas.length, importe: null, sale: true,
+      estado: nuevas.length ? 'Listo' : 'Nada', texto: nuevas.length ? 'Primera vez que salen; por la conexión, solo se crean las que falten en ERP10' : 'Todas han salido ya antes' },
     filaFacturas('recibidas', 'Facturas recibidas', 'recibida', recibidas, totalRecibidas),
     filaFacturas('emitidas', 'Facturas emitidas', 'emitida', emitidas, totalEmitidas),
     { id: 'asientos', que: 'Asientos', cuantos: asientos.length, importe: totalAsientos, sale: true,
