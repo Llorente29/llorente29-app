@@ -3,7 +3,8 @@
  "medido": "2026-12-23T21:20Z",
  "tanda": {
   "supabase/migrations/20261224T0400_f2g5nn_cliente_con_su_codigo.sql": "99b1fc25bee3bf024ad1ee7a414ae217",
-  "supabase/migrations/20261224T0410_f2g5nn_dos_en_los_libros.sql": "8d08c77641d463f5915ab82d710abd67"
+  "supabase/migrations/20261224T0410_f2g5nn_dos_en_los_libros.sql": "8d08c77641d463f5915ab82d710abd67",
+  "supabase/migrations/20261224T0420_f2g5nn_emitida_a_erp10.sql": "8a8f6eac85c4971e3e0e36fe672f37df"
  },
  "contexto": {
   "tablas": [
