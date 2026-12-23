@@ -1,3 +1,3 @@
-# Los que la subida aún no ha tocado vuelven a su fallo, y el índice fuera.
-cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ca48ee.sql
-supabase/vuelta-atras/20261223T0610_ca48ee_alta_recibidas_a_medias.down.sql
+# lectura provisional
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ca48ee-lectura.sql
+supabase/vuelta-atras/20261223T0725_ca48ee_alta_bloque_comentarios.down.sql
