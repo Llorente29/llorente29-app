@@ -2,6 +2,7 @@
 --
 -- MIG1 · Los clientes que vienen de ERP10 y cómo está cada uno. SOLO LEE. Solo recuentos (T11), siempre las mismas filas.
 -- La misma regla que conta_clientes_a_punto (que aún no existe al medir el antes).
+-- quieta: solo se cuentan empresas y sus ajustes, que cambian al dar de alta o al decidir una persona, y el ensayo dura un par de minutos.
 with z as materialized (
   select s.company_id, s.account_id, s.encendida, coalesce(p.tax_regime, 'sin') regimen,
          p.tax_regime in ('directa_normal', 'directa_simplificada', 'objetiva') autonomo,
