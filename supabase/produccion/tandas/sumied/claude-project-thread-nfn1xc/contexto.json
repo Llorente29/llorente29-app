@@ -2,7 +2,7 @@
  "_que": "Frango · las compras pendientes de 2026 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T15:55Z",
  "tanda": {
-  "supabase/migrations/20261223T2330_nfn1xc_compras_frango.sql": "fd4885a1addb07f5bbbe0e9b86cc9291"
+  "supabase/migrations/20261223T2330_nfn1xc_compras_frango.sql": "c137225e91acc9f3bc4906f12d4a40cb"
  },
  "contexto": {
   "tablas": [

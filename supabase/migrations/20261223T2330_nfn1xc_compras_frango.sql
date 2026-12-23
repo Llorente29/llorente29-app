@@ -140,6 +140,20 @@ begin
               group by i.supplier_id, public._conta_numero_clave(i.invoice_number) having count(*) > 1) then
     raise exception 'Frango · compras: hay dos con el mismo proveedor y número entre las 64.';
   end if;
+  -- Nadie las ha confirmado a mano como no repetidas (con eso, la comprobación de arriba calla), ninguna lleva un IVA que no se deduzca entero, otra clase de
+  -- operación o un día propio para deducirla, ninguna corrige a otra, y los abonos y la fianza están leídos como abonos.
+  select count(*) into v_n from _nf k join public.supplier_invoice i on i.id = k.id
+   where k.que <> 'ya_estaba' and (i.not_duplicate_confirmed_at is not null or coalesce(i.vat_non_deductible, false) or coalesce(i.vat_deductible_pct, 100) <> 100
+     or coalesce(i.vat_operation, 'interior') <> 'interior' or i.deduct_from is not null or i.corrects_invoice_id is not null
+     or (i.grand_total < 0) <> (coalesce(i.doc_kind, '') = 'credit_note') or (i.grand_total < 0) <> (k.que in ('abono', 'fianza')));
+  if v_n <> 0 then raise exception 'Frango · compras: % de las 64 tienen algo que no estaba el 23/12.', v_n; end if;
+  -- Ninguna llevada ya entera a gasto sin pasar por su proveedor (como los dos recibos de la luz, que suman dos facturas y se arreglan en el punto 4).
+  select count(*) into v_n from _nf k join public.supplier_invoice i on i.id = k.id
+   where k.que = 'compra' and k.id not in ('c48333c8-c1aa-4385-8e45-486bb966df4a', 'bf4f41e3-8077-4661-98f8-4b391fa9488a') and exists (
+     select 1 from public.journal_line l join public.journal_entry j on j.id = l.entry_id and j.status = 'validado' and j.voided_at is null
+       join public.company_account a on a.id = l.company_account_id
+      where l.company_id = v_e and a.code ~ '^6' and l.debit = i.grand_total and i.tax_total <> 0 and j.entry_date >= i.invoice_date - 5);
+  if v_n <> 0 then raise exception 'Frango · compras: % de las 64 podrían estar ya en gasto por su total.', v_n; end if;
   -- El reparto de las de la plataforma suma sus bases.
   if exists (select 1 from (select id, sum(importe) s from _nf_reparto group by id) x join public.supplier_invoice i on i.id = x.id where i.tax_base_total <> x.s) then
     raise exception 'Frango · compras: un reparto de la plataforma no suma su base.';
@@ -260,6 +274,13 @@ begin
     from public.conta_respaldo_nfn1xc_compras b join public.journal_entry j on j.id = b.entry_id and j.status = 'validado'
     join public.journal_line l on l.entry_id = j.id join public.company_account a on a.id = l.company_account_id;
   if v_n <> 64 or v_suma <> 53150.83 or v_x <> 8253.88 then raise exception 'Frango · compras: salen % asientos, % en proveedores y % de IVA.', v_n, v_suma, v_x; end if;
+  -- El gasto, cuenta a cuenta.
+  select string_agg(code || ' ' || saldo, ' · ' order by code) into v_gasto from (
+    select a.code, sum(l.debit - l.credit)::numeric(14,2) saldo from public.conta_respaldo_nfn1xc_compras b join public.journal_line l on l.entry_id = b.entry_id
+      join public.company_account a on a.id = l.company_account_id where a.code !~ '^4' group by a.code) x;
+  if v_gasto <> '26000000 -700.51 · 60000000 11672.64 · 60200000 1718.87 · 62100000 -98.86 · 62200000 165.00 · 62300000 12856.43 · 62300001 3505.07 · 62300011 403.65 · 62400001 6849.77 · 62700011 3416.42 · 62800000 3849.00 · 62800003 524.23 · 62900001 684.00 · 62900002 171.24' then
+    raise exception 'Frango · compras: el gasto sale en otras cuentas: %', v_gasto;
+  end if;
   select count(distinct v.entry_id), sum(v.deductible_amount) into v_n, v_x from public.conta_respaldo_nfn1xc_compras b join public.vat_book_entry v on v.entry_id = b.entry_id and v.voided_at is null and v.book = 'received';
   if v_n <> 63 or v_x <> 8253.88 then raise exception 'Frango · compras: en el libro de recibidas hay % facturas y % de IVA.', v_n, v_x; end if;
   if exists (select 1 from public.conta_respaldo_nfn1xc_compras b join public.journal_entry j on j.id = b.entry_id join public.supplier_invoice i on i.id = b.invoice_id
