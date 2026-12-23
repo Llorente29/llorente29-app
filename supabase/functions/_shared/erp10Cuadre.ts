@@ -23,7 +23,7 @@
 //
 // Lo prueban tests/conta/cuadre/erp10Cuadre.test.ts (datos inventados).
 
-import { fechaIso, grupoSumied, gruposRepartidos, sinSuplidoRecibida, suplidoDeErp10 } from './erp10EstimacionTraer.ts'
+import { fechaIso, grupoDeAnulada, grupoSumied, gruposRepartidos, sinSuplidoQueNoComputa, sinSuplidoRecibida, suplidoDeErp10 } from './erp10EstimacionTraer.ts'
 
 export type LibroCuadre = 'emitida' | 'recibida' | 'otro_ingreso' | 'otro_gasto'
 export const LIBROS_CUADRE: readonly LibroCuadre[] = ['emitida', 'recibida', 'otro_ingreso', 'otro_gasto']
@@ -64,6 +64,8 @@ export interface DocCuadre {
    * cuenta; lo que le sobra al total lleva además el céntimo de redondeo). Sin él (grupos sin importe o que el total no confirma), total − bases − cuotas − recargos + retención.
    */
   suplido?: number
+  /** DIF10 · Emitidas: el suplido no es ingreso (ERP10 lo lleva en un grupo que no computa): fuera de la 01 del 130. */
+  suplidoNoComputa?: true
   /** LOTE22 · Solo ERP10, emitidas: lo que suman sus grupos, si ni es la base ni lo explica el total. Es una diferencia por sí sola. */
   gruposDescuadrados?: number
   /** CN3b · Solo Sumied, recibidas y otros gastos: la fecha con la que cuenta en el 130 (llegada y trimestre ya presentado: fechaRecibida130 / fechaGasto130). Sin ella, `fecha`. */
@@ -148,27 +150,29 @@ export function deFilaErp10(libro: LibroCuadre, f: Fila): DocCuadre | null {
   // LOTE22 · El suplido de una recibida, fuera del reparto (como lo guarda el alta); el de una emitida, lo que sus grupos pasan de la base.
   const bases = tramos.reduce((s, t) => s + t.base, 0)
   const resto = cent(f.Total) - tramos.reduce((s, t) => s + t.base + t.cuota + t.recargo, 0) + cuotaRet
-  const { grupos, fueraDelGasto } = emitida ? { grupos: todos, fueraDelGasto: 0 } : sinSuplidoRecibida(todos, bases, resto)
   const sumaGrupos = todos.reduce((s, x) => s + cent(x.imp), 0)
-  const suplido = emitida ? suplidoDeErp10(bases, sumaGrupos, resto) : null
+  // DIF10 · El suplido de una emitida en un grupo que no computa, fuera del reparto (como lo guarda la traída).
+  const fuera = sinSuplidoQueNoComputa(todos, bases)
+  const suplido = emitida ? fuera.suplido ?? suplidoDeErp10(bases, sumaGrupos, resto) : null
+  const { grupos, fueraDelGasto } = emitida ? { grupos: fuera.grupos, fueraDelGasto: 0 } : sinSuplidoRecibida(todos, bases, resto)
   // Un abono con sus grupos en positivo es la misma factura (así lo admite la traída); lo demás que no confirma el total, se dice.
   const descuadrados = emitida && suplido === null && sumaGrupos !== 0 && sumaGrupos !== -bases
   // El grupo de la factura es el de su base, aunque el suplido vaya en el principal.
-  const delSuplido = suplido ? grupos.map((x) => cent(x.imp)).lastIndexOf(suplido) : -1
+  const delSuplido = suplido && fuera.suplido === null ? grupos.map((x) => cent(x.imp)).lastIndexOf(suplido) : -1
   const conImporte = grupos.filter((x, i) => x.imp !== 0 && i !== delSuplido)
   const repartidos = gruposRepartidos(grupos)
   return {
     ...base,
     nif: nifLimpio(emitida ? f.CifCliente : f.CifProveedor), factura: facturaDe(f.NumeroFactura),
     tramos: ordenarTramos(tramos), retencion, total: centONull(f.Total),
-    grupo: conImporte[0]?.g ?? grupos[0]?.g ?? null,
+    grupo: conImporte[0]?.g ?? grupos[0]?.g ?? (emitida ? grupoDeAnulada([cent(f.Total), cuotaRet, ...tramos.flatMap((t) => [t.base, t.cuota, t.recargo])]) : null),
     ...(repartidos ? { grupos: repartidos.map((r) => ({ grupo: r.grupo, importe: cent(r.importe) })).sort((a, b) => a.grupo.localeCompare(b.grupo)) } : {}),
     tipoFactura: entero(f.TipoFactura), clave340: emitida ? entero(f.Clave340) : null,
     ...(!emitida && (f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1') ? { recargoEq: true } : {}),
     ...(!emitida && (f.ProrrataIva === true || f.ProrrataIva === 1 || f.ProrrataIva === '1') ? { prorrata: true } : {}),
     ...(!emitida && (f.CriterioCaja === true || f.CriterioCaja === 1 || f.CriterioCaja === '1') ? { criterioCaja: true } : {}),
     ...(!emitida ? gastoDe(tramos, fueraDelGasto !== 0 ? grupos : todos) : {}),
-    ...(suplido !== null ? { suplido } : {}), ...(descuadrados ? { gruposDescuadrados: sumaGrupos } : {}),
+    ...(suplido !== null ? { suplido } : {}), ...(emitida && fuera.suplido !== null ? { suplidoNoComputa: true as const } : {}), ...(descuadrados ? { gruposDescuadrados: sumaGrupos } : {}),
   }
 }
 

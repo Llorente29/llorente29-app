@@ -1,0 +1,9 @@
+# DIF10 · El suplido que ERP10 lleva en un grupo que no computa (el 10): la emitida entra y ese suplido no cuenta en la 01 del 130.
+# Rama claude/project-thread-5mwsfb. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. No trae ni mueve ninguna factura.
+#
+#   2200  AÑADE una columna con valor por defecto a conta_estimacion_emitida.
+#   2210  CAMBIA en caliente una función (misma firma, por sustitución de texto medido, con respaldo). Va encima de MODT1. Nada en el camino
+#         del pedido.
+cuenta: scripts/conta/produccion/cuentas/dif10-suplido-que-no-computa.sql
+supabase/migrations/20261223T2200_5mwsfb_suplido_que_no_computa.sql
+supabase/migrations/20261223T2210_5mwsfb_traer_suplido_que_no_computa.sql
