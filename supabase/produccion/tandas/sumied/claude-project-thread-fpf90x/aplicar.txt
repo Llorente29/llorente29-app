@@ -1,7 +1,7 @@
-# EMB8 · Formularios que crean o mueven la ficha, y correos que se repiten hasta que conteste (Julio, 23/12). Rama claude/project-thread-fpf90x.
+# EMB9 · El presupuesto por servicios, con los precios de la tarifa, y plantillas de documento (Julio, 23/12). Rama claude/project-thread-fpf90x.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   1000  AÑADE tres tablas de formularios y seis funciones. CAMBIA en caliente tres funciones del motor de automatizaciones (misma firma, con
-#         respaldo). Ninguna fila cambia. Los mensajes automáticos siguen con su interruptor, apagado de serie. Nada en el camino del pedido.
+#   1100  AÑADE una columna con valor de serie a los presupuestos del CRM, una tabla de plantillas y cinco funciones. No cambia ninguna función de
+#         hoy ni ninguna fila. No manda nada. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/migrations/20261224T1000_fpf90x_emb8_formularios_y_repetir.sql
+supabase/migrations/20261224T1100_fpf90x_emb9_presupuesto_por_servicios_y_plantillas.sql

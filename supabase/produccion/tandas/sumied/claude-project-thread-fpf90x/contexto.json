@@ -1,16 +1,14 @@
 {
- "_que": "EMB8 · Formularios y correos que se repiten · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T23:30Z",
+ "_que": "EMB9 · Presupuesto por servicios y plantillas de documento · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T00:00Z",
  "tanda": {
-  "supabase/migrations/20261224T1000_fpf90x_emb8_formularios_y_repetir.sql": "f9399b52fc94346c9fad4b48fff6e3b5"
+  "supabase/migrations/20261224T1100_fpf90x_emb9_presupuesto_por_servicios_y_plantillas.sql": "66852eb718eef715e8aa0e33fe926531"
  },
  "contexto": {
-  "tablas": [],
-  "funciones": [
-   "public._conta_crm_regla_antes()",
-   "public._conta_crm_hacer(public.conta_crm_ejecucion,public.conta_crm_regla,jsonb)",
-   "public._conta_crm_ejecutar(uuid)"
+  "tablas": [
+   "public.conta_crm_presupuesto"
   ],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {
