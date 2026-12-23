@@ -36,10 +36,10 @@ v(o, clave, valor) as (
   union all select 63, 'autónomos con alguna de 2026', (select count(distinct co) from r where f between '2026-01-01' and '2026-12-31')
   union all select 64, 'recibidas del 3T de 2026', (select count(*) from r where f between '2026-07-01' and '2026-09-30')
   union all select 65, 'recibidas del 4T de 2026', (select count(*) from r where f between '2026-10-01' and '2026-12-31')
-  union all select 70, 'ficheros vistos en Drive', (select count(*) from public.conta_drive_fichero, corte where visto_at < corte.t)
-  union all select 71, 'guardados en Drive', (select count(*) from public.conta_drive_guardado, corte where creado_at < corte.t)
-  union all select 72, 'de ellos, últimos 30 días', (select count(*) from public.conta_drive_guardado, corte where creado_at < corte.t and creado_at >= corte.t - interval '30 days')
-  union all select 73, 'clientes con algo guardado', (select count(distinct party_id) from public.conta_drive_guardado, corte where creado_at < corte.t)
+  union all select 70, 'ficheros vistos en Drive', (select count(*) from public.conta_drive_fichero where visto_at < timestamptz '2026-12-23 21:00+00')
+  union all select 71, 'guardados en Drive', (select count(*) from public.conta_drive_guardado where creado_at < timestamptz '2026-12-23 21:00+00')
+  union all select 72, 'de ellos, últimos 30 días', (select count(*) from public.conta_drive_guardado where creado_at < timestamptz '2026-12-23 21:00+00' and creado_at >= timestamptz '2026-11-23 21:00+00')
+  union all select 73, 'clientes con algo guardado', (select count(distinct party_id) from public.conta_drive_guardado where creado_at < timestamptz '2026-12-23 21:00+00')
   union all select 80, 'recibidas guardadas solas', (select count(*) from r where au)
   union all select 81, 'recibidas por guardar que no son de ERP10', (select count(*) from r where not gu and coalesce(source, '') <> 'traida')
   union all select 82, 'parejas parecidas', (select count(*) from p)
@@ -50,7 +50,7 @@ v(o, clave, valor) as (
   union all select 87, 'guardada sola con pareja', (select count(*) from r x where x.au and exists (select 1 from p where x.id in (p.id) or (p.co = x.co and p.t = x.t and p.f2 = x.f)))
   union all select 88, 'sin número', (select count(*) from r where n is null)
   union all select 89, 'sin proveedor ni NIF', (select count(*) from r where s is null and nif is null)
-  union all select 90, 'recibida y otro gasto iguales', (select count(*) from r join public.conta_otro_movimiento o on o.company_id = r.co and o.tipo = 'gasto' and o.fecha between r.f - 3 and r.f + 3
+  union all select 90, 'recibida y otro gasto iguales', (select count(*) from r join public.conta_otro_movimiento o on o.company_id = r.co and o.creado_en < timestamptz '2026-12-23 21:00+00' and o.tipo = 'gasto' and o.fecha between r.f - 3 and r.f + 3
                                               and round((select sum(q.importe) from public.conta_otro_movimiento_linea q where q.movimiento_id = o.id) * 100) = r.t and r.t <> 0)
   union all select 91, 'mismo proveedor y número, otro total', (select count(*) from r a join r b on b.co = a.co and b.id > a.id and (a.s = b.s or a.nif = b.nif) and a.n = b.n and a.t <> b.t and abs(a.f - b.f) <= 5))
 select clave, valor from v order by o;
