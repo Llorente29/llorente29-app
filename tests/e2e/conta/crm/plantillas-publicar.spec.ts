@@ -63,6 +63,7 @@ test('plantillas: publicar versiones con su aviso y pasar lo no empezado', async
   // Una tarea en curso, creada desde la plantilla en Tareas.
   await page.goto('/conta/crm/tareas')
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Nueva tarea', exact: true }).click()
   const elegir = page.getByRole('combobox', { name: 'Desde una plantilla' })
   const valor = await elegir.locator('option', { hasText: nombre }).getAttribute('value')
   await elegir.selectOption(valor!)

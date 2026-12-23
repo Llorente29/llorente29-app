@@ -27,6 +27,8 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   await expect(page.getByText('Ordenadas por uso · se ven todas')).toBeVisible()
   // El submenú propio «Ajustes · Plantillas» (maqueta) y el botón que explica las de serie.
   const lado = page.getByRole('navigation', { name: /^Menú del / })
+  // El menú va plegado y así un enlace con contador se llama solo «2»; además «Claro / Oscuro» no se ve: se deja abierto.
+  await page.getByRole('button', { name: 'Dejar el menú abierto' }).click()
   await expect(lado.getByText('Ajustes · Plantillas')).toBeVisible()
   for (const et of ['Biblioteca', 'Editor de proceso', 'De serie', 'Mercado', 'Respuesta', 'Medidas']) {
     await expect(lado.getByRole('link', { name: new RegExp(`^${et}`) })).toHaveCount(1)
@@ -90,6 +92,7 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
   // Se llega también desde el menú del CRM.
   await expect(page.getByRole('navigation', { name: /^Menú del / }).getByRole('link', { name: /Plantillas/ })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Nueva tarea', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Desde una plantilla' }).locator('option', { hasText: nombre })).toHaveCount(1)
   await page.getByRole('link', { name: 'Gestionar plantillas' }).click()
   await expect(page).toHaveURL(/\/conta\/crm\/plantillas$/)
@@ -105,6 +108,7 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   await expect(archivadas).toContainText(nombre)
   await page.goto('/conta/crm/tareas')
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await page.getByRole('button', { name: 'Nueva tarea', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Desde una plantilla' }).locator('option', { hasText: nombre })).toHaveCount(0)
   expect(errores, errores.join('\n')).toEqual([])
 })
@@ -140,6 +144,8 @@ test('plantillas T1b: cada vista del submenú y el editor de una tarea, en claro
     ['biblioteca', 'Biblioteca', 'Plantillas'], ['editor', 'Editor de proceso', 'Editor de proceso'], ['serie', 'De serie', 'De serie'],
     ['mercado', 'Mercado', 'Mercado'], ['respuesta', 'Respuesta', 'Respuesta'], ['medidas', 'Medidas', 'Medidas'],
   ] as const
+  // «Claro / Oscuro» y los nombres del submenú solo se ven con el menú abierto.
+  await page.getByRole('button', { name: 'Dejar el menú abierto' }).click()
   for (const tema of ['Claro', 'Oscuro'] as const) {
     await page.getByRole('radio', { name: tema }).click()
     for (const [id, et, h1] of vistas) {

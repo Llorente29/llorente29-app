@@ -1,24 +1,102 @@
 // tests/unit/modules/conta/crm/tareas/lista.test.ts
 //
-// TAR2 · Las cuentas de la lista y la ficha de escritorio: grupos por plazo, número de paso, hitos, ruta que existe y resumen.
+// TAR2 / TAR3 · Las cuentas de la lista y la ficha: columnas por plazo, el día que se pone al soltar, las fechas de un clic, los filtros y
+// los grupos; y, de la ficha, número de paso, hitos, ruta que existe y resumen.
 import { describe, expect, it } from 'vitest'
-import { agruparLista, hitosDe, pasosNumerados, plazoDeLista, resumenPlazo, rutaExiste, VISTAS_LISTA } from '@/modules/conta/crm/tareas/modelo'
+import {
+  agruparPorColumna, columna, COLUMNAS, diaDeColumna, diaMadrid, fechaDeFila, filtrarTareas, gruposDe, hitosDe, NADIE, opcionesDeFecha, pasosNumerados,
+  resumenPlazo, rutaExiste, venceElDia, VISTAS_LISTA, type FiltroLista, type TareaFila,
+} from '@/modules/conta/crm/tareas/modelo'
 
 const AHORA = new Date('2026-12-09T09:00:00Z') // miércoles 9/12 10:00 Madrid
 
-describe('agruparLista', () => {
-  it('Vencidas, Esta semana (con las de hoy), Más adelante y Sin fecha; sin grupos vacíos y sin esconder filas', () => {
-    const t = (vence_at: string | null, estado: 'pendiente' | 'hecha' = 'pendiente') => ({ estado, vence_at })
-    const g = agruparLista([t('2026-12-08T10:00:00Z'), t('2026-12-09T20:00:00Z'), t('2026-12-11T10:00:00Z'), t('2026-12-30T10:00:00Z'), t(null), t(null, 'hecha')], AHORA)
-    expect(g.map((x) => [x.clave, x.tareas.length])).toEqual([['vencidas', 1], ['semana', 2], ['despues', 1], ['sin_fecha', 1], ['cerradas', 1]])
+const V = (vence_at: string | null, estado: TareaFila['estado'] = 'pendiente') => ({ estado, vence_at })
+const DOMINGO = new Date('2026-12-13T09:00:00Z')
+
+describe('las columnas por plazo', () => {
+  it('de Vencidas a Sin fecha, sin columnas vacías y sin perder ninguna', () => {
+    const g = agruparPorColumna([
+      V('2026-12-08T10:00:00Z'), V('2026-12-09T08:00:00Z'), V('2026-12-09T20:00:00Z'), V('2026-12-10T10:00:00Z'), V('2026-12-11T10:00:00Z'), V('2026-12-13T22:30:00Z'),
+      V('2026-12-14T10:00:00Z'), V('2026-12-20T10:00:00Z'), V('2026-12-21T10:00:00Z'), V(null), V(null, 'hecha'),
+    ], AHORA)
+    expect(g.map((x) => [x.clave, x.tareas.length])).toEqual([
+      ['vencidas', 2], ['hoy', 1], ['manana', 1], ['semana', 2], ['proxima', 2], ['despues', 1], ['sin_fecha', 1], ['cerradas', 1]])
+  })
+  it('en domingo, el lunes es «Mañana» y no «Próxima semana»', () => {
+    expect(columna(V('2026-12-14T10:00:00Z'), DOMINGO)).toBe('manana')
+    expect(columna(V('2026-12-15T10:00:00Z'), DOMINGO)).toBe('proxima')
   })
 })
 
-describe('plazoDeLista', () => {
-  it('una vencida dice hace cuánto; una futura, solo el día', () => {
-    expect(plazoDeLista({ estado: 'pendiente', vence_at: '2026-12-01T10:00:00Z' }, AHORA)).toBe('mar 1 dic · hace 8 días')
-    expect(plazoDeLista({ estado: 'pendiente', vence_at: '2026-12-22T10:00:00Z' }, AHORA)).toBe('mar 22 dic')
-    expect(plazoDeLista({ estado: 'pendiente', vence_at: null }, AHORA)).toBe('')
+describe('soltar en una columna', () => {
+  it('cualquier día del año, la tarea se queda en la columna donde se suelta', () => {
+    for (let d = 0; d < 366; d++) {
+      for (const h of ['06:30', '12:00', '21:40']) {
+        const ahora = new Date(Date.parse(`2026-01-01T${h}:00Z`) + d * 86_400_000)
+        for (const c of COLUMNAS) {
+          const dia = diaDeColumna(c.clave, ahora)
+          if (dia === undefined) continue
+          const vence = dia ? venceElDia('2026-05-05T06:00:00Z', dia, ahora) : null
+          expect([ahora.toISOString(), columna(V(vence), ahora)]).toEqual([ahora.toISOString(), c.clave])
+        }
+      }
+    }
+  })
+  it('en Vencidas y en Cerradas no se suelta; en Sin fecha se quita', () => {
+    expect(diaDeColumna('vencidas', AHORA)).toBeUndefined()
+    expect(diaDeColumna('cerradas', AHORA)).toBeUndefined()
+    expect(diaDeColumna('sin_fecha', AHORA)).toBeNull()
+  })
+})
+
+describe('las fechas de un clic', () => {
+  it('ningún día sale dos veces, sea el día que sea', () => {
+    for (let d = 0; d < 14; d++) {
+      const dias = opcionesDeFecha(new Date(AHORA.getTime() + d * 86_400_000)).map((o) => o.dia)
+      expect(new Set(dias).size).toBe(dias.length)
+    }
+  })
+  it('«Hoy» no la deja vencida: conserva su hora y, si ya pasó, el final del día', () => {
+    expect(venceElDia('2026-12-01T19:00:00Z', '2026-12-09', AHORA)).toBe('2026-12-09T19:00:00.000Z')
+    expect(venceElDia('2026-12-01T07:00:00Z', '2026-12-09', AHORA)).toBe('2026-12-09T22:59:00.000Z')
+    expect(diaMadrid(new Date(venceElDia(null, '2026-12-10', AHORA)))).toBe('2026-12-10')
+  })
+  it('la fila dice Ayer, Hoy, Mañana, el día o Sin fecha', () => {
+    expect(['2026-12-08T10:00:00Z', '2026-12-09T20:00:00Z', '2026-12-10T10:00:00Z', '2026-12-22T10:00:00Z', null].map((x) => fechaDeFila(x, AHORA)))
+      .toEqual(['Ayer', 'Hoy', 'Mañana', 'mar 22 dic', 'Sin fecha'])
+  })
+})
+
+const T = (id: string, x: Partial<TareaFila> = {}) => ({
+  id, titulo: id, estado: 'pendiente', vence_at: null, responsable_id: null, registro_id: null, registro_titulo: null, etiquetas: [], sin_leer: 0, ...x,
+}) as unknown as TareaFila
+const F: FiltroLista = { texto: '', ficha: '', persona: '', vencidas: false, sinLeer: false, cerradas: false }
+
+describe('filtrar y agrupar la lista', () => {
+  const tareas = [
+    T('Presentar el IVA', { registro_id: 'r1', registro_titulo: 'Óptica Inventada', responsable_id: 'u1', vence_at: '2026-12-01T10:00:00Z', sin_leer: 2 }),
+    T('Llamar', { registro_id: 'r2', registro_titulo: 'Bar de Mentira', responsable_id: 'u2', etiquetas: ['renta'] }),
+    T('Ordenar', {}), T('Vieja', { estado: 'hecha', responsable_id: 'u1' }),
+  ]
+  const ids = (f: Partial<FiltroLista>) => filtrarTareas(tareas, { ...F, ...f }, AHORA).map((t) => t.id)
+  it('busca por título, cliente o etiqueta, sin tildes y con las palabras en cualquier orden', () => {
+    expect(ids({ texto: 'optica iva' })).toEqual(['Presentar el IVA'])
+    expect(ids({ texto: 'RENTA' })).toEqual(['Llamar'])
+    expect(ids({ texto: 'no está' })).toEqual([])
+  })
+  it('por cliente, persona, nadie, vencidas y sin leer; las cerradas, solo si se piden', () => {
+    expect(ids({ ficha: 'r2' })).toEqual(['Llamar'])
+    expect(ids({ persona: 'u1' })).toEqual(['Presentar el IVA'])
+    expect(ids({ persona: NADIE })).toEqual(['Ordenar'])
+    expect(ids({ vencidas: true })).toEqual(['Presentar el IVA'])
+    expect(ids({ sinLeer: true })).toEqual(['Presentar el IVA'])
+    expect(ids({})).toHaveLength(3)
+    expect(ids({ cerradas: true })).toHaveLength(4)
+  })
+  it('por cliente, alfabético y «Sin cliente» al final; por persona, «Sin responsable» primero', () => {
+    const nombre = (u: string | null) => (u ? { u1: 'Zoe', u2: 'Ana' }[u] ?? '—' : 'Sin responsable')
+    expect(gruposDe(tareas, 'cliente', nombre).map((g) => [g.nombre, g.tareas.length])).toEqual([['Bar de Mentira', 1], ['Óptica Inventada', 1], ['Sin cliente', 2]])
+    expect(gruposDe(tareas, 'persona', nombre).map((g) => [g.nombre, g.tareas.length])).toEqual([['Sin responsable', 1], ['Ana', 1], ['Zoe', 2]])
   })
 })
 
@@ -49,7 +127,7 @@ describe('resumenPlazo y vistas', () => {
     expect(resumenPlazo({ numero: 3, vence_at: '2026-12-10T10:00:00Z' }, '2027-01-12T17:00:00Z', AHORA)).toBe('Siguiente: paso 3, mañana · Termina el 12 ene')
     expect(resumenPlazo(null, null, AHORA)).toBe('Todo hecho')
   })
-  it('las vistas son las cinco de la especificación', () => {
-    expect(VISTAS_LISTA.map((v) => v.clave)).toEqual(['hago', 'sin_asignar', 'encargue', 'observo', 'todas'])
+  it('las vistas son las cinco de la maqueta, en su orden', () => {
+    expect(VISTAS_LISTA.map((v) => v.clave)).toEqual(['hago', 'encargue', 'observo', 'sin_asignar', 'todas'])
   })
 })

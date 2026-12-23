@@ -11,6 +11,7 @@
 //   · al acabar se cancela (no queda abierta en staging).
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, STAGING_URL, anonKey, entrarComo, type Sesion } from '../sesion'
+import { abrirEntera, crearTarea } from './tareas-comun'
 
 async function rpc(s: Sesion, nombre: string, args: Record<string, unknown>) {
   const r = await fetch(`${STAGING_URL}/rest/v1/rpc/${nombre}`, {
@@ -73,14 +74,8 @@ test('cobranza viva: generar de verdad y la lista viva en el panel de la tarea',
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
   const aviso = page.locator('.tar-tostada')
   const titulo = `Prueba e2e cobranza ${info.project.name} ${Date.now()}`
-  const nueva = page.getByRole('textbox', { name: 'Nueva tarea' })
-  await nueva.fill(titulo)
-  await nueva.press('Enter')
-  await expect(aviso).toContainText(`Tarea creada para ti: «${titulo}»`)
-  const fila = page.locator('.tl-titulo').filter({ hasText: titulo })
-  await fila.click()
-  const panel = page.getByRole('region', { name: 'Tarea', exact: true })
-  await expect(panel.getByRole('textbox', { name: 'Título de la tarea' })).toHaveValue(titulo)
+  await crearTarea(page, titulo)
+  const panel = await abrirEntera(page, titulo)
   await expect(panel.getByRole('region', { name: 'Cobranza' })).toHaveCount(0)
   await panel.getByRole('button', { name: 'Cerrar la tarea y volver a la lista' }).click()
   await expect(panel).toHaveCount(0)
@@ -89,7 +84,7 @@ test('cobranza viva: generar de verdad y la lista viva en el panel de la tarea',
   await servirCobranza(page)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
-  await fila.click()
+  await abrirEntera(page, titulo)
   const cobranza = panel.getByRole('region', { name: 'Cobranza' })
   await expect(cobranza.getByRole('heading', { name: 'Cobranza de diciembre de 2026' })).toBeVisible()
   await expect(cobranza.getByTestId('cobranza-resumen')).toHaveText('2 clientes · 605,00 € · 1 cobrado desde el 31/12')

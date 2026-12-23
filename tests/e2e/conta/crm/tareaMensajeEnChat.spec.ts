@@ -18,6 +18,7 @@
 // nota, ni respuesta, ni cambio en la tarea.
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, enCarril, entrarComo } from '../sesion'
+import { abrirEntera } from './tareas-comun'
 
 const TITULO = 'Preparar el modelo 303 del cuarto trimestre (Reenvío Inventado Cinco)'
 const CLIENTE = 'reenvio.cinco@ejemplo.invalid'
@@ -88,11 +89,8 @@ async function abrirTarea(page: Page, titulo: string) {
   await entrarComo(page, CUENTA_A.email)
   await page.goto('/conta/crm/tareas')
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
-  await page.locator('.tl-titulo').filter({ hasText: titulo }).first().click()
-  // TAR2: la ficha es una página a dos columnas (región «Tarea»), con la conversación siempre al lado.
-  const panel = page.getByRole('region', { name: 'Tarea', exact: true })
-  await expect(panel.getByRole('textbox', { name: 'Título de la tarea' })).toHaveValue(titulo)
-  return panel
+  // TAR2: la ficha entera es una página a dos columnas (región «Tarea»), con la conversación siempre al lado.
+  return abrirEntera(page, titulo)
 }
 
 test('la tarea que nace de un correo lo enseña entero en su chat y deja contestar al cliente, con confirmación', async ({ page }) => {

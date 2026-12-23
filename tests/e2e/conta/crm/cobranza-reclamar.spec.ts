@@ -13,6 +13,7 @@
 //   · al acabar se cancela la tarea (no queda abierta en staging).
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, STAGING_URL, anonKey, entrarComo, type Sesion } from '../sesion'
+import { abrirEntera, crearTarea } from './tareas-comun'
 
 async function rpc(s: Sesion, nombre: string, args: Record<string, unknown>) {
   const r = await fetch(`${STAGING_URL}/rest/v1/rpc/${nombre}`, {
@@ -114,10 +115,7 @@ test('cobranza viva · reclamar: el aviso de Recibos y cobros desde la fila, y l
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
   const aviso = page.locator('.tar-tostada')
   const titulo = `Prueba e2e reclamar cobranza ${info.project.name} ${Date.now()}`
-  const nueva = page.getByRole('textbox', { name: 'Nueva tarea' })
-  await nueva.fill(titulo)
-  await nueva.press('Enter')
-  await expect(aviso).toContainText(`Tarea creada para ti: «${titulo}»`)
+  await crearTarea(page, titulo)
 
   const gestiones: Record<string, unknown>[] = []
   const guardadas: Guardada[] = []
@@ -125,8 +123,7 @@ test('cobranza viva · reclamar: el aviso de Recibos y cobros desde la fila, y l
   await servir(page, gestiones, guardadas, envios)
   await page.reload()
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
-  await page.locator('.tl-titulo').filter({ hasText: titulo }).click()
-  const panel = page.getByRole('region', { name: 'Tarea', exact: true })
+  const panel = await abrirEntera(page, titulo)
   const cobranza = panel.getByRole('region', { name: 'Cobranza' })
   const filas = cobranza.getByTestId('cobranza-fila')
   await expect(filas).toHaveCount(3)
