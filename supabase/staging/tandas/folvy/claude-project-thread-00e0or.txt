@@ -1,0 +1,3 @@
+# AUD1 · registros internos con su protección; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261223T0540_00e0or_registros_internos_rls.sql
+supabase/staging/sql/20261223_registros_internos_rls_prueba.sql

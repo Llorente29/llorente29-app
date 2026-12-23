@@ -24,6 +24,8 @@
 
 /* El botón grande a la Bandeja. */
 .shm-bandeja { display: flex; flex-direction: column; justify-content: center; min-height: calc(var(--s-tactil) + var(--s-3)); padding: var(--s-2) var(--s-4); border-radius: var(--s-radio-bloque); background: var(--s-accion); color: var(--s-sobre-accion); font-weight: var(--s-peso-fuerte); text-decoration: none; }
+/* AUD1 · Es un enlace: sin esto gana el color de enlace del marco (azul sobre azul, no se lee). */
+.cx a.shm-bandeja, a.shm-bandeja:link, a.shm-bandeja:visited { color: var(--s-sobre-accion); }
 .shm-bandeja-apoyo { font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); opacity: 0.9; }
 .shm-bandeja:focus-visible { outline: none; box-shadow: var(--s-foco); }
 

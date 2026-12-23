@@ -1,0 +1,6 @@
+# AUD1 · Registros internos, con su protección por filas. Rama claude/project-thread-00e0or. Se ensaya y se aplica desde main,
+# antes de fusionar.
+#   0540  Protección por filas y sin permisos de anon ni authenticated en cinco tablas internas. Ninguna fila cambia.
+#   Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-00e0or.sql
+supabase/migrations/20261223T0540_00e0or_registros_internos_rls.sql

@@ -36,7 +36,7 @@ describe('las rutas', () => {
   })
   it('la Bandeja se abre en el móvil antes de mandar a la puerta', () => {
     const i = bandeja.indexOf('if (movil) return')
-    const j = bandeja.indexOf("if (piel !== 'barra' && cinta !== 'cinta') return <Navigate")
+    const j = bandeja.indexOf("if (piel !== 'barra' && cinta !== 'cinta') return <CuandoSeSepaLaPiel><Navigate")
     expect(i).toBeGreaterThan(0)
     expect(j).toBeGreaterThan(i)
   })

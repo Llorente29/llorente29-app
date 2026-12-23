@@ -41,6 +41,9 @@ describe('N10 · Libros › Diario por su área y su acción', () => {
     expect(gana('libros/diario/libro-diario')?.linea).toContain(`hoy={${hoy}}`)
     expect(gana('libros/diario/diario-resumido')?.linea).toContain(`hoy={${hoy}}`)
   })
+  it('AUD1 · libros/diario/diario-detallado va al Diario detallado, no al asiento', () => {
+    expect(gana('libros/diario/diario-detallado')?.linea).toContain('<ListadoSegun que="detallado"')
+  })
   it('un asiento sigue siendo un asiento, y el diario y el resumido, los suyos', () => {
     expect(gana('libros/diario/123')?.path).toBe(R.asiento)
     expect(gana('libros/diario')?.path).toBe(R.libroDiario)

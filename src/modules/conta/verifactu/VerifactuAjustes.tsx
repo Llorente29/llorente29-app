@@ -26,7 +26,7 @@ import { leerCertificados } from '@/modules/conta/services/impuestosService'
 import {
   autorizarCertificado, cambiarModo, guardarOtrosProgramas, leerVerifactu, retirarAutorizacion, type DatosVerifactu,
 } from '@/modules/conta/services/verifactuService'
-import { OTROS_PROGRAMAS, avisoOtrosProgramas, obligaDesde } from '@/modules/conta/lib/verifactu/estado'
+import { OTROS_PROGRAMAS, VERIFACTU_OBLIGA, avisoOtrosProgramas, obligaDesde } from '@/modules/conta/lib/verifactu/estado'
 import { CadenaYExportar } from './CadenaYExportar'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -52,7 +52,7 @@ export function VerifactuAjustes() {
     <div className="cxvf-alta" data-prueba="verifactu-alta">
       <header className="cxvf-alta-cabeza">
         <h1 className="cxvf-alta-titulo">Verifactu: tus facturas, directas a Hacienda</h1>
-        <p className="s-apoyo">Desde el 1 de enero de 2027 cada factura que emitas tiene que llegar a Hacienda en el momento. Sumied lo hace solo. Lo dejas listo en tres pasos.</p>
+        <p className="s-apoyo">Es obligatorio antes del {VERIFACTU_OBLIGA.texto}: cada factura que emitas llegará a Hacienda en el momento. Sumied lo hace solo, y puedes dejarlo listo ya en tres pasos.</p>
       </header>
       {d.fabricantePuesto === false && (
         <p className="s-aviso-lista" data-tono="falta" role="status" data-prueba="aviso-fabricante">
@@ -90,7 +90,7 @@ function PasoDatos({ razon, nif }: { razon: string; nif: string | null }) {
   return (
     <Paso n={1} estado={nif ? 'hecho' : 'ahora'} titulo="Tus datos">
       {nif
-        ? <p className="s-apoyo">{razon} · {nif} · {o.quien === 'sociedad' ? 'sociedad' : 'autónomo'}: te obliga desde el <strong>{o.texto}</strong></p>
+        ? <p className="s-apoyo">{razon} · {nif} · {o.quien === 'sociedad' ? 'sociedad' : 'autónomo'}: te obliga antes del <strong>{o.texto}</strong></p>
         : <p className="s-aviso-lista" data-tono="falta">Tu empresa no tiene NIF: ponlo en Ajustes › Tu empresa. Sin él, Hacienda no recibe nada.</p>}
     </Paso>
   )
