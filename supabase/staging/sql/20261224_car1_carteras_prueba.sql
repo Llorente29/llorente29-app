@@ -3,7 +3,8 @@
 -- SOLO STAGING (y la base local del W09). Prueba del CAR1 (20261224T0300_f69uny_car1_carteras y
 -- 20261224T0301_f69uny_car1_carteras_enlace), que van delante en la misma sesión. Todo en una transacción con ROLLBACK.
 -- Nombra lo que cambia: public.conta_crm_persona (dos disparadores), public.conta_crm_cliente_responsable_proponer(uuid),
--- public._conta_crm_persona_fundir(uuid, uuid, uuid) y public.conta_crm_persona_separar(uuid, uuid).
+-- public._conta_crm_persona_fundir(uuid, uuid, uuid), public.conta_crm_persona_separar(uuid, uuid) y
+-- public._conta_crm_bch_t_cliente_responsable() (en silencio no reparte la cola: punto 1f).
 --
 -- Cuenta A de la semilla C01 (administradora a1, empleadas a6, a7 y a8) y la B (b1). Gente y clientes inventados.
 --   1 · Titular con usuario: sus clientes, vigentes con la cartera, y el general también.
