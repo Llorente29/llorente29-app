@@ -1,3 +1,3 @@
-# EMB5 · el presupuesto de una ficha con su enlace de pago; la prueba, detrás. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261224T0030_fpf90x_emb5_presupuesto.sql
-supabase/staging/sql/20261224_emb5_presupuesto_prueba.sql
+# EMB6 · el cliente contesta al presupuesto desde su enlace; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261224T0130_fpf90x_emb6_respuesta_presupuesto.sql
+supabase/staging/sql/20261224_emb6_respuesta_presupuesto_prueba.sql

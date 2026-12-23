@@ -1,17 +1,18 @@
 {
- "_que": "EMB5 · El presupuesto con su enlace de pago · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T16:00Z",
+ "_que": "EMB6 · La respuesta del cliente al presupuesto · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T16:45Z",
  "tanda": {
-  "supabase/migrations/20261224T0030_fpf90x_emb5_presupuesto.sql": "e78dae2e2be7cf4a00510630f6f46332"
+  "supabase/migrations/20261224T0130_fpf90x_emb6_respuesta_presupuesto.sql": "2fabea4f97df44d9f4e99be061a36c1c"
  },
  "contexto": {
   "tablas": [
-   "conta_enlace_pago"
+   "conta_crm_presupuesto"
   ],
   "funciones": [
    "public.conta_enlace_pago_ver(text)",
-   "public.conta_enlace_pago_datos(text)",
-   "public._s01_enlace_cobrar(uuid,numeric,text,text,text,date)"
+   "public.conta_crm_presupuestos(uuid)",
+   "public.conta_crm_presupuesto_preparar(uuid,uuid,text,integer,text)",
+   "public._emb5_cobrado(uuid,integer,text)"
   ],
   "filas": {},
   "otras": {},
