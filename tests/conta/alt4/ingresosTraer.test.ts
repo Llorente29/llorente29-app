@@ -23,6 +23,10 @@ describe('ALT4 · emitidaDeApi', () => {
     expect(fila?.tramos).toEqual([{ base: 100, pct: 21, cuota: 21, recargo: 5.2 }, { base: 50, pct: 10, cuota: 5 }])
     expect(fila).toMatchObject({ cobrada: '2026-04-01', importe_cobrado: 181.2, retencion: null })
   })
+  it('UEV1 · guarda el TipoFactura de ERP10 (5 = venta a la UE); sin él, nulo', () => {
+    expect(emitidaDeApi({ ...base, CifCliente: 'DE000000000', TipoFactura: 5, Base1: 500, Iva1: 0, Cuota1: 0, Total: 500 }).fila?.tipo_factura).toBe(5)
+    expect(emitidaDeApi({ ...base, Base1: 100, Iva1: 21, Cuota1: 21, Total: 121 }).fila?.tipo_factura).toBeNull()
+  })
   it('repartida en dos grupos', () => {
     const { fila } = emitidaDeApi({ ...base, ImporteIngreso1: 60, GrupoIngresos2: '02', ImporteIngreso2: 40, Base1: 100, Iva1: 21, Cuota1: 21, Total: 121 })
     expect(fila?.grupos).toEqual([{ grupo: '01', importe: 60 }, { grupo: '02', importe: 40 }])

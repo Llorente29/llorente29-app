@@ -3,18 +3,20 @@
 //
 // I01a · 5 · EL DISEÑO DE REGISTRO DEL 303 DE 2026, sacado del Excel oficial de
 // la AEAT (DR303e26v101.xlsx) y nunca escrito a mano. De cada hoja que hace
-// falta para un 303 de régimen general se leen, fila a fila, el número, la
+// falta para un 303 de régimen general o simplificado se leen, fila a fila, el número, la
 // posición, la longitud, el tipo, la descripción, la casilla ([NN]) y la
 // constante si la hay:
 //
 //   · DP30300 · la cabecera (<T3030…> <AUX> … </AUX> … </T3030…>);
 //   · DP30301 · la página 01 (identificación y régimen general);
+//   · DP30302 · la página 02 (régimen simplificado, M303S);
 //   · DP30303 · la página 03 (información adicional y resultado);
+//   · DP30304 · la página 04 (exonerados del 390, M303S: el último periodo del
+//     que solo está en el simplificado);
 //   · DP303DID · la cuenta (domiciliación o devolución).
 //
-// Las páginas 02 (régimen simplificado), 04 (exonerados del 390) y 05
-// (prorrata) no se generan: quien las necesite, de momento, no presenta desde
-// Sumied (lo dice la comprobación del 303).
+// La página 05 (prorrata) no se genera: quien la necesite, de momento, no
+// presenta desde Sumied (lo dice la comprobación del 303).
 //
 // Escribe:
 //   · docs/conta/referencia/dr303e26v101.json — el diseño, con la huella del
@@ -36,7 +38,7 @@ export const URL_EXCEL = 'https://sede.agenciatributaria.gob.es/static_files/Sed
 export const INDICE = 'https://sede.agenciatributaria.gob.es/Sede/ayuda/disenos-registro/modelos-300-399.html'
 export const REFERENCIA = 'docs/conta/referencia/dr303e26v101.json'
 export const MODULO = 'supabase/functions/_shared/impuestos/dr303e26v101.ts'
-export const HOJAS = ['DP30300', 'DP30301', 'DP30303', 'DP303DID']
+export const HOJAS = ['DP30300', 'DP30301', 'DP30302', 'DP30303', 'DP30304', 'DP303DID']
 
 const entidades = (s) => s.replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, '&')
 const texto = (xml) => entidades([...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => m[1]).join(''))

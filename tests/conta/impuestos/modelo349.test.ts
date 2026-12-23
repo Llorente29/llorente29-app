@@ -117,7 +117,7 @@ describe('lo que no vale', () => {
     expect(() => generar349(base({ operadores: [{ ...base().operadores[0], base: -1 }] }))).toThrow(FicheroNoVale349)
     expect(validarEntrada349(base({ operadores: [{ ...base().operadores[0], pais: 'US' }] })).join(' ')).toContain('no es un Estado miembro')
     expect(validarEntrada349(base({ operadores: [{ ...base().operadores[0], pais: 'GR' }] })).join(' ')).toContain('Grecia es EL')
-    expect(validarEntrada349(base({ operadores: [{ ...base().operadores[0], clave: 'E' as 'A' }] })).join(' ')).toContain('ni la I')
+    expect(validarEntrada349(base({ operadores: [{ ...base().operadores[0], clave: 'X' as 'A' }] })).join(' ')).toContain('ni la S')
     expect(validarEntrada349(base({ operadores: [], rectificaciones: [] })).join(' ')).toContain('nada que presentar')
     expect(validarEntrada349(base({ numero: '123' })).join(' ')).toContain('349')
     expect(validarEntrada349(base({ periodo: '5T' })).join(' ')).toContain('no es un trimestre')
@@ -134,6 +134,17 @@ describe('lo que no vale', () => {
     r[0] = r[0].slice(0, 137) + '000000009' + r[0].slice(146)   // dice 9 operadores
     expect(comprobar349(r.map((x) => x + SALTO).join('')).fallos.join(' ')).toContain('dice 9 operadores')
     expect(comprobar349(f.replace(/\r\n/g, '\n')).ok).toBe(false)
+  })
+  it('UEV2: las ventas van con la clave E o S en la posición 133', () => {
+    const ventas = [
+      { pais: 'DE', numero: '000000001', nombre: 'Cliente Inventado GmbH', clave: 'S' as const, base: 450 },
+      { pais: 'FR', numero: '00000000001', nombre: 'Cliente Inventado SAS', clave: 'E' as const, base: 300 },
+    ]
+    expect(validarEntrada349(base({ operadores: ventas }))).toEqual([])
+    const r = registros(generar349(base({ operadores: ventas })))
+    expect(en(r[1], 133, 133)).toBe('S')
+    expect(en(r[2], 133, 133)).toBe('E')
+    expect(comprobar349(generar349(base({ operadores: ventas }))).ok).toBe(true)
   })
   it('un operador repetido con la misma clave no pasa', () => {
     const o = base().operadores[0]

@@ -273,7 +273,9 @@ sql.push(`insert into public.legal_form (code, name, entity_kind, nif_letter, le
 
 sql.push('', '-- ── Regímenes de IVA y modelos ───────────────────────────────────────────────')
 if (cargadas.vat_scheme.length) sql.push(`insert into public.vat_scheme (code, name, description, legal_ref, verified_at, source_key, sort_order) values\n${cargadas.vat_scheme.map((r) => `  (${q(r.code)}, ${q(r.name)}, ${q(r.description)}, ${q(r.legal_ref)}, ${q(r.verified_at)}, ${q(r.source_key)}, ${n(r.sort_order)})`).join(',\n')}\non conflict (code) do nothing;`)
-if (cargadas.tax_form.length) sql.push(`insert into public.tax_form (code, name, description, legal_ref, verified_at, source_key) values\n${cargadas.tax_form.map((r) => `  (${q(r.code)}, ${q(r.name)}, ${q(r.description)}, ${q(r.legal_ref)}, ${q(r.verified_at)}, ${q(r.source_key)})`).join(',\n')}\non conflict (code) do nothing;`)
+// Una fila con «migracion» llegó después, con la suya: va en la referencia y no en esta, que ya está aplicada.
+const formasC00 = cargadas.tax_form.filter((r) => !r.migracion)
+if (formasC00.length) sql.push(`insert into public.tax_form (code, name, description, legal_ref, verified_at, source_key) values\n${formasC00.map((r) => `  (${q(r.code)}, ${q(r.name)}, ${q(r.description)}, ${q(r.legal_ref)}, ${q(r.verified_at)}, ${q(r.source_key)})`).join(',\n')}\non conflict (code) do nothing;`)
 
 sql.push('', '-- ── Impuestos ────────────────────────────────────────────────────────────────')
 for (const r of cargadas.tax_rate) {

@@ -91,6 +91,8 @@ async function simular(page: Page, Q: string) {
     const comun = { ok: true, ejercicio: null, porEjercicio: [
         { ejercicio: 2026, recibidas: { nuevas: 2, casadas: 1, ya: 0, no_entran: 0, sin_actividad: 1 }, otros: { nuevos: 2, casados: 0, ya: 0, no_entran: 0, sin_actividad: 0 } },
         { ejercicio: 2025, recibidas: { nuevas: 1, casadas: 0, ya: 0, no_entran: 0, sin_actividad: 0 }, otros: { nuevos: 0, casados: 0, ya: 0, no_entran: 0, sin_actividad: 0 } },
+        // Un histórico largo (22/12): con tantos ejercicios, «Traer N» quedaba fuera de la pantalla.
+        ...[2024, 2023, 2022, 2021, 2020, 2019, 2018].map((ejercicio) => ({ ejercicio, recibidas: { nuevas: 0, casadas: 0, ya: 12, no_entran: 0, sin_actividad: 0 }, otros: { nuevos: 0, casados: 0, ya: 3, no_entran: 0, sin_actividad: 0 } })),
       ], recibidas: { nuevas: 3, casadas: 1, ya: 0, no_entran: 1, proveedores_nuevos: 2, repartidas: 1 }, otros: { nuevos: 2, ya: 0, casados: 0, renumerados: 0, no_entran: 0, repartidos: 0 },
       actividades: { atadas: 2, numeradas: 2, documentos_sin_atar: 1 },
       actividadesAtadas: [
@@ -98,7 +100,8 @@ async function simular(page: Page, Q: string) {
         { numero: 2, atada: true, texto: 'Actividad 2 de ERP10 (epígrafe 722, TRANSPORTE DE EJEMPLO) → 722 Transporte de ejemplo.' },
         { numero: 3, atada: false, texto: 'Actividad 3 de ERP10 (epígrafe 659): no se ata porque ninguna actividad viva de Sumied tiene el epígrafe 659; lo suyo no se trae.' },
       ],
-      avisos: ['Actividad 3 de ERP10: 1 documento no entra porque esa actividad no está atada a ninguna de Sumied.'] }
+      avisos: ['Actividad 3 de ERP10: 1 documento no entra porque esa actividad no está atada a ninguna de Sumied.',
+        ...Array.from({ length: 14 }, (_, i) => `Recibida n.º ${i + 2} del 2026 (actividad 1): en los libros de Sumied lleva el número ${i + 40} (el ${i + 2} ya lo tiene otra de ese año); se ven los dos juntos.`)] }
     return json(r, b.ensayo ? { ...comun, ensayo: true, texto: 'Entrarían 4 facturas recibidas (1 ya estaba en Sumied: se guardan con lo de ERP10, sin duplicar) y 2 otros gastos. No entran: 1 (abajo, por qué).' }
       : { ...comun, ensayo: false, texto: 'Traídas 4 facturas recibidas (1 ya estaba en Sumied: guardadas con lo de ERP10, sin duplicar) y 2 otros gastos. No entran: 1 (abajo, por qué).' })
   })
@@ -234,13 +237,29 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   expect(await fichaEntera(), 'con «Traer de ERP10» abierto, la ficha sigue entera').toBe(true)
   await medir('3_traer-mirar-1366')
   await page.screenshot({ path: `${DIR}/3_traer-mirar-1366.png` })
+  // 22/12 · El botón, entero en la pantalla y sin nada encima (nueve ejercicios y quince avisos), también en una ventana baja y maximizada.
+  for (const [ancho, alto] of [[1366, 768], [1366, 600], [1920, 1080]] as const) {
+    await page.setViewportSize({ width: ancho, height: alto })
+    const aLaVistaEntero = await caja.getByRole('button', { name: 'Traer 6' }).evaluate((b) => {
+      const r = b.getBoundingClientRect()
+      return r.top >= 0 && r.left >= 0 && r.bottom <= window.innerHeight && r.right <= window.innerWidth && b.contains(document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2))
+    })
+    expect(aLaVistaEntero, `a ${ancho}×${alto}, «Traer 6» se ve entero y se puede pulsar`).toBe(true)
+  }
+  await expect(caja.getByText('Recibida n.º 15 del 2026')).toHaveCount(1)
+  // Esc la cierra también después de mirar (el botón pulsado se apagó mientras miraba); se abre otra vez y se mira de nuevo.
+  await page.keyboard.press('Escape')
+  await expect(caja).toHaveCount(0)
+  await rec.getByRole('button', { name: 'Traer de ERP10' }).click()
+  await caja.getByRole('button', { name: 'Mirar qué entraría' }).click()
+  await expect(caja).toContainText('Entrarían 4 facturas recibidas')
   await page.setViewportSize({ width: 1920, height: 1080 })
   await medir('3_traer-mirar-1920')
   await page.screenshot({ path: `${DIR}/3_traer-mirar-1920.png` })
   await page.setViewportSize({ width: 1366, height: 768 })
   await caja.getByRole('button', { name: 'Traer 6' }).click()
   await expect(rec.getByRole('status')).toContainText('Traídas 4 facturas recibidas')
-  expect((sim.erp10[1] as { ensayo: boolean }).ensayo).toBe(false)
+  expect((sim.erp10.at(-1) as { ensayo: boolean }).ensayo).toBe(false)
   await medir('4_traer-hecho-1366')
   await page.screenshot({ path: `${DIR}/4_traer-hecho-1366.png` })
   await page.setViewportSize({ width: 1920, height: 1080 })

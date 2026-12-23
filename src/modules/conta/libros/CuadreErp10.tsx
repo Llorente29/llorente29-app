@@ -188,7 +188,7 @@ export function CuadreErp10() {
       <div className="cxl-seccion">
         <div><Migas migas={[{ etiqueta: 'Libros' }, { etiqueta: 'Cierre' }]} /><h2>Cuadre con ERP10</h2></div>
       </div>
-      <p className="cxl-apoyo">Cada noche, de 03:00 a 06:55, Sumied compara con ERP10 los libros y los modelos 303 y 130 de los autónomos, y de las sociedades, las facturas, los cobros y pagos, los demás asientos y el saldo de cada cuenta. Aquí se ve qué empresa cuadra y qué no.</p>
+      <p className="cxl-apoyo">Cada noche, de 03:00 a 06:55, Sumied compara con ERP10 los libros y los modelos 303 y 130 de los autónomos (de los que van en módulos, solo los libros), y de las sociedades, las facturas, los cobros y pagos, los demás asientos y el saldo de cada cuenta. Aquí se ve qué empresa cuadra y qué no.</p>
       {empresas.error ? <ErrorConReintento mensaje={empresas.error} reintentar={empresas.recargar} /> : !lista ? <Hueso alto={80} /> : lista.length === 0 ? (
         <Vacio titulo="Ninguna empresa tiene la salida a ERP10 encendida" explicacion="El cuadre solo mira las empresas con la salida encendida (Ajustes › Ejercicio)." />
       ) : (

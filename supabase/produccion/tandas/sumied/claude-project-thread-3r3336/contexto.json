@@ -1,0 +1,8 @@
+{
+ "_que": "TRE1 · la 1300 cambia conta_estimacion_traer_erp10 (misma firma); sin tablas ni filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T22:35Z",
+ "tanda": {
+  "supabase/migrations/20261223T1300_3r3336_tre1_traer_no_une_distintas.sql": "4dc06e89ab9f6d6b85dfc1938127dfae"
+ },
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

@@ -108,12 +108,34 @@ describe('ALT7c1 · hacerAlta', () => {
     expect(s.resultado.pasos.recibidas).toEqual({ ok: true, n: 5 })
   })
 
-  it('módulos (el 51): freno de la propuesta, no escribe y no es error de ERP10', async () => {
+  it('módulos (el 51), con directa elegida de antes (el lote de la noche): no escribe y dice por qué', async () => {
     const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
     const s = await hacerAlta(contexto(rpcs, traer, { cliente: cliente({ tipo: 2 }) }), pedido)
     expect(s.status).toBe(409)
-    expect(s.resultado.frenosPropuesta.join(' ')).toMatch(/módulos/)
+    expect(s.resultado.frenosPropuesta).toEqual(['Está en módulos en ERP10: se da de alta en módulos.'])
+    expect((s.body as { frenos: string[] }).frenos).toEqual(s.resultado.frenosPropuesta)
     expect(rpcs).toEqual([]); expect(traer).toEqual([])
+  })
+  it('módulos en el lote de la noche, con otro freno además: la causa sigue siendo la de módulos', async () => {
+    const c = { ...(cliente({ tipo: 2 }) as unknown as Record<string, unknown>), todas: async (ruta: string) => ruta.includes('/actividades') ? [{ Codigo: 1, Epigrafe: '000', TipoActividad: 1, NombreFiscal: '', FechaInicio: 20180101, FechaFin: 0 }] : [] } as never
+    const s = await hacerAlta(contexto([], [], { cliente: c }), pedido)
+    expect(s.status).toBe(409)
+    expect(s.resultado.frenosPropuesta.length).toBeGreaterThan(1)
+    expect(s.resultado.frenosPropuesta).toContain('Está en módulos en ERP10: se da de alta en módulos.')
+  })
+  it('módulos elegido y en ERP10: se da de alta con su I.V.A. y se trae como a los demás', async () => {
+    const rpcs: { fn: string; args: Fila }[] = []; const traer: { fn: string; args: Fila }[] = []
+    const s = await hacerAlta(contexto(rpcs, traer, { cliente: cliente({ tipo: 2 }) }), { ...pedido, regimen: 'modulos' })
+    expect(s.status).toBe(200)
+    expect(rpcs[0].args.p_propuesta).toMatchObject({ perfil: { tax_regime_propuesto: 'modulos', vat_scheme_code: 'simplificado' }, elegido: { regimen: 'modulos', modelos: ['303', '131'] } })
+    expect(traer.map((t) => t.fn)).toEqual(['traer_erp10', 'traer_erp10_ingresos', 'importar_empresa_erp10_bienes'])
+  })
+  it('módulos elegido y ERP10 la lleva en directa: no', async () => {
+    const rpcs: { fn: string; args: Fila }[] = []
+    const s = await hacerAlta(contexto(rpcs, []), { ...pedido, regimen: 'modulos' })
+    expect(s.status).toBe(409)
+    expect((s.body as { error: string }).error).toMatch(/no la lleva en módulos/)
+    expect(rpcs).toEqual([])
   })
 
   it('retomar con el alta hecha pero sin empresa: error claro, no repite el alta', async () => {

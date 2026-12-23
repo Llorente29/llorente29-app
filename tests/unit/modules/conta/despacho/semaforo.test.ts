@@ -67,7 +67,7 @@ describe('reglas de color', () => {
   })
   it('régimen: 1 verde, 2 rojo, nulo ámbar; sin marca', () => {
     expect(col(fila({ tipo_contabilidad: 1 }), [], 'regimen')).toMatchObject({ color: 'verde', texto: 'Estimación directa' })
-    expect(col(fila({ tipo_contabilidad: 2 }), [], 'regimen')).toMatchObject({ color: 'rojo', texto: 'Módulos · 131 (fase C)' })
+    expect(col(fila({ tipo_contabilidad: 2 }), [], 'regimen')).toMatchObject({ color: 'rojo', texto: 'Módulos · alta a mano, sin cuadrar aún' })
     expect(col(fila({ tipo_contabilidad: null }), [], 'regimen').color).toBe('ambar')
   })
   it('existencias: pista de comercio (epígrafe 61–66) sin cambiar el color', () => {
@@ -201,5 +201,17 @@ describe('orden por lo que mueve y propuesta', () => {
   it('un rojo nunca se propone aunque facture más', () => {
     const x = calcular([{ ...con('51', 6, 999), tipo_contabilidad: 2 }, con('22', 1, 1)], nos('51', '22'), new Set(), HOY)
     expect(preseleccion(x.activos)).toEqual(['22'])
+  })
+})
+
+describe('UEV · freno de las ventas a la UE hasta el dato de Julio', () => {
+  it('un autónomo con ventas a la UE sale en rojo y no entra en el alta en bloque', async () => {
+    const { candidatosDelLote } = await import('@/modules/conta/despacho/altaBloque')
+    const a = fila({ codigo: '623', lectura: { evidencias: { ue_ventas: { n: 9 } }, actividades: [] } })
+    const e = col(a, [], 'ue_ventas')
+    expect(e.color).toBe('rojo'); expect(e.texto).toContain('dato de Julio')
+    const activos = calcular([a], [], new Set(), HOY).activos
+    expect(activos[0].v.color).toBe('rojo')
+    expect(candidatosDelLote(activos)).toEqual([])
   })
 })

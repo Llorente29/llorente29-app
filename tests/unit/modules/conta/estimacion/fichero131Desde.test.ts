@@ -25,6 +25,12 @@ describe('fichero 131 desde el cálculo', () => {
     expect(r.datos.detalle?.[0].modulos?.[0]).toEqual({ unidades: 150, rendimiento: 150 })
     expect(fichero131(r.datos).length).toBe(328 + 831 + 598 + 18)
   })
+  it('otro epígrafe que no sea el 722: no sale, porque llevaría a cero su local, sus mesas o su municipio', () => {
+    const c = calculo(40000)
+    c.actividades[0].actividad = { ...c.actividades[0].actividad, epigrafe: '673.2' }
+    const r = datosFichero131(e(c))
+    expect(r.ok ? '' : r.falta).toMatch(/solo sale para el epígrafe 722: el 673\.2/)
+  })
   it('si la 02 no coincide con la suma, no hay fichero y dice por qué', () => {
     const r = datosFichero131(e(calculo(39000)))
     expect(r.ok).toBe(false)

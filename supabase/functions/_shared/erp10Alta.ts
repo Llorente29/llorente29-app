@@ -5,12 +5,15 @@
 
 import { cifDeParametros, nifLimpio, nombreDeParametros } from './erp10Cliente.ts'
 import { epigrafeCifras, epigrafeTalCual } from './erp10Libros.ts'
+import { epigrafeEnLaOrden, porqueSinTabla, tablaDe } from './estimacion/modulosTablas.ts'
+import { tablaIvaDe } from './estimacion/modulosIva.ts'
 
 type Fila = Record<string, unknown>
 
 export const LIMITE_SIMPLIFICADA = 600_000
 
-export type Modalidad = 'simplificada' | 'normal'
+/** «modulos» (estimación objetiva) la dice ERP10 (TipoContabilidad 2); entre simplificada y normal elige la persona. */
+export type Modalidad = 'simplificada' | 'normal' | 'modulos'
 export type ActividadKind = 'business' | 'professional'
 
 export interface ResumenEjercicio {
@@ -70,7 +73,9 @@ export interface Propuesta {
   frenos: string[]
   avisos: string[]
   ficha: null | { legal_name: string; trade_name: string | null; tax_id: string; tax_id_type: 'nif_es'; entity_kind: 'self_employed'; fiscal_country: 'ES'; is_active: true; setup_step: 'hecho'; poblacion: string | null; provincia: string | null; falta_direccion: boolean }
-  perfil: null | { tax_regime_propuesto: Modalidad; puede_elegir_simplificada: boolean; chart_kind: 'pymes'; account_digits: 8; vat_period: 'quarterly'; sii: false; tax_territory: 'peninsula_baleares' | null; territorio_a_elegir: boolean }
+  perfil: null | { tax_regime_propuesto: Modalidad; puede_elegir_simplificada: boolean; chart_kind: 'pymes'; account_digits: 8; vat_period: 'quarterly'; sii: false; tax_territory: 'peninsula_baleares' | null; territorio_a_elegir: boolean;
+    /** En módulos, su I.V.A.: el simplificado va con ellos; si todo lo que tiene vivo va en recargo de equivalencia, ese. En directa, nulo (como siempre). */
+    vat_scheme_code: 'simplificado' | 'recargo_equivalencia' | null }
   actividades: ActividadPropuesta[]
   modelos: string[]
   /** §2.6 · Documentos del ejercicio que entrarían con su PDF de ERP10 (para decir «PDF N de M» en la comprobación). */
@@ -173,6 +178,21 @@ export function territorioPorCodigosPostales(cps: readonly CodigoPostal[]): { te
   return { territorio: 'peninsula_baleares', aviso: `Territorio: península y Baleares, por su código postal (${fuentes}).` }
 }
 
+/** Lo que queda por hacer tras dar de alta a un autónomo en módulos: ERP10 no da sus datos-base, y de algún epígrafe Sumied no tiene la tabla. */
+export function avisosDeModulos(actividades: readonly ActividadPropuesta[], ejercicio: number): string[] {
+  const vivas = actividades.filter((a) => !a.ended_on)
+  const delAnio = actividades.filter((a) => !a.ended_on || Number(a.ended_on.slice(0, 4)) >= ejercicio)
+  const enRecargo = delAnio.filter((a) => a.vat_regime === 'recargo_equivalencia').length
+  const avisos = [`Está en módulos. ERP10 no da sus datos-base (personal, vehículos, metros…): hay que ponerlos en «Modelo 131». Hasta entonces, ${enRecargo === delAnio.length && enRecargo > 0 ? 'el 131 no da' : 'ni el 131 ni el 303 dan'} resultado.`]
+  if (enRecargo > 0 && enRecargo < delAnio.length) avisos.push(`En ${ejercicio} tiene actividades en recargo de equivalencia y otras que no: Sumied todavía no calcula el 303 con las dos cosas. Los libros sí entran.`)
+  for (const a of vivas) {
+    if (epigrafeEnLaOrden(ejercicio, a.erp10_epigrafe) === false) { avisos.push(`Actividad ${a.erp10_number}: ${porqueSinTabla(ejercicio, a.erp10_epigrafe)}.`); continue }
+    const faltan = [...(tablaDe(ejercicio, a.erp10_epigrafe) ? [] : ['131']), ...(a.vat_regime === 'recargo_equivalencia' || tablaIvaDe(ejercicio, a.erp10_epigrafe) ? [] : ['303'])]
+    if (faltan.length) avisos.push(`Actividad ${a.erp10_number} (epígrafe ${a.erp10_epigrafe}): Sumied aún no tiene su tabla de módulos de ${ejercicio} para el ${faltan.join(' ni el ')}, y no lo calcula.`)
+  }
+  return avisos
+}
+
 export function proponerAlta(e: EntradaAlta): Propuesta {
   const frenos: string[] = []
   const avisos: string[] = []
@@ -186,8 +206,8 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
   // Freno 3: régimen
   const p = (e.parametros ?? {}) as Fila
   const tipoCont = ent(p.TipoContabilidad)
-  if (tipoCont === 2) frenos.push('Está en módulos en ERP10; Sumied aún no lleva módulos (131 ni IVA simplificado).')
-  else if (tipoCont !== 1) frenos.push(`ERP10 trae un tipo de contabilidad que Sumied no conoce (${tipoCont ?? 'vacío'}).`)
+  const enModulos = tipoCont === 2
+  if (tipoCont !== 1 && !enModulos) frenos.push(`ERP10 trae un tipo de contabilidad que Sumied no conoce (${tipoCont ?? 'vacío'}).`)
 
   // Freno 5: CIF y nombre
   const cif = cifDeParametros(e.parametros)
@@ -240,9 +260,9 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
 
   if (frenos.length) return vacia()
 
-  // Modalidad (§2.1): simplificada salvo > 600.000 € el año anterior; nunca se pone sola (lo confirma la persona)
-  const superaLimite = e.resumen.emitidasAnteriorImporte > LIMITE_SIMPLIFICADA
-  const modalidad: Modalidad = superaLimite ? 'normal' : 'simplificada'
+  // Modalidad (§2.1): simplificada salvo > 600.000 € el año anterior; nunca se pone sola (lo confirma la persona). Módulos: la dice ERP10.
+  const superaLimite = !enModulos && e.resumen.emitidasAnteriorImporte > LIMITE_SIMPLIFICADA
+  const modalidad: Modalidad = enModulos ? 'modulos' : superaLimite ? 'normal' : 'simplificada'
   if (superaLimite) avisos.push('Más de 600.000 € de cifra de negocios el año anterior: modalidad normal obligatoria.')
 
   // Resto de la ficha (§2.4)
@@ -269,7 +289,12 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
   }
   const territorioAElegir = terr.territorio == null
   if (terr.aviso) avisos.push(terr.aviso)
-  const modelos = ['303', '390', '130', ...(e.resumen.recibidasConRetencion > 0 ? ['111', '190'] : [])]
+  // Módulos: el 131 en vez del 130, y sin 390 (su resumen va en el 303 del 4T); todo en recargo de equivalencia, tampoco el 303.
+  const cuentan = vivas.length ? vivas : actividades
+  const todoRecargo = cuentan.every((a) => a.vat_regime === 'recargo_equivalencia')
+  const deRenta = !enModulos ? ['303', '390', '130'] : todoRecargo ? ['131'] : ['303', '131']
+  const modelos = [...deRenta, ...(e.resumen.recibidasConRetencion > 0 ? ['111', '190'] : [])]
+  if (enModulos) avisos.push(...avisosDeModulos(actividades, e.resumen.ejercicio))
 
   return {
     ok: true,
@@ -278,13 +303,14 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
     ficha,
     perfil: {
       tax_regime_propuesto: modalidad,
-      puede_elegir_simplificada: !superaLimite,
+      puede_elegir_simplificada: !enModulos && !superaLimite,
       chart_kind: 'pymes',
       account_digits: 8,
       vat_period: 'quarterly',
       sii: false,
       tax_territory: terr.territorio,
       territorio_a_elegir: territorioAElegir,
+      vat_scheme_code: !enModulos ? null : todoRecargo ? 'recargo_equivalencia' : 'simplificado',
     },
     actividades,
     modelos,

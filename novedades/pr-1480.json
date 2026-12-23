@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1480-1",
+  "pr": 1480,
+  "fecha": "2026-12-23T00:25:38Z",
+  "producto": "sumied",
+  "apartado": "Autónomos",
+  "frase": "las ventas a clientes de la UE de un autónomo traído de ERP10 salen en el 303 en la casilla 59, como en ERP10, en vez de en la del 0 %.",
+  "ruta": null
+ },
+ {
+  "id": "1480-2",
+  "pr": 1480,
+  "fecha": "2026-12-23T00:25:38Z",
+  "producto": "sumied",
+  "apartado": "Impuestos",
+  "frase": "el 349 (Operaciones con la UE) de un autónomo lleva también sus ventas a la UE, con clave E (bienes) o S (servicios) según su actividad, y comprueba que suman la casilla 59 del 303.",
+  "ruta": null
+ },
+ {
+  "id": "1480-3",
+  "pr": 1480,
+  "fecha": "2026-12-23T00:25:38Z",
+  "producto": "sumied",
+  "apartado": "Semáforo de autónomos",
+  "frase": "«Ventas en la UE» sigue en rojo, a la espera de confirmar la casilla con ERP10; esos autónomos no entran en el alta en bloque.",
+  "ruta": null
+ }
+]

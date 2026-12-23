@@ -364,6 +364,6 @@ export const limpiarTitulo = (t: string): string => t.replace(/­/g, '').replace
 /** «303 IVA», «111 Retenciones»: como en la maqueta. El nombre largo sale en el título. */
 export const NOMBRE_CORTO_MODELO: Record<string, string> = {
   '303': 'IVA', '390': 'Resumen del IVA', '111': 'Retenciones', '115': 'Alquiler', '123': 'Capital',
-  '130': 'IRPF', '180': 'Resumen del alquiler', '190': 'Resumen de retenciones', '200': 'Sociedades',
+  '130': 'IRPF', '131': 'IRPF en módulos', '180': 'Resumen del alquiler', '190': 'Resumen de retenciones', '200': 'Sociedades',
   '202': 'Sociedades', '347': 'Terceros', '349': 'Europa',
 }

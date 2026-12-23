@@ -24,7 +24,7 @@ import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { type ClienteErp10, FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { apunteT, facturaT } from "../_shared/erp10Traer.ts";
 import { ejerciciosACuadrar } from "../_shared/erp10CuadreNoche.ts";
-import { claveErp10, cuadrarEmitidas, cuadrarFacturas, deFacturaT, repartirFacturas, trozosDeLectura, type EmitidaSumied } from "../_shared/erp10CuadreSociedad.ts";
+import { claveErp10, cuadrarEmitidas, cuadrarFacturas, deFacturaT, empezandoPor, repartirFacturas, trozosDeLectura, type EmitidaSumied } from "../_shared/erp10CuadreSociedad.ts";
 import { faltanEnLosDos, type FacturaDeCegid } from "../_shared/erp10CuadreSaltos.ts";
 import { ponerCopiaAlDia } from "../_shared/cegidCopia.ts";
 import { cuadrarAsientos, deApunteT, emparejarAsientos, fraseDelCuadre, type AsientoSumied, type CobroSinAsiento, type TrozoConAsientos } from "../_shared/erp10CuadreAsientos.ts";
@@ -125,7 +125,7 @@ async function cuadrarSociedad(srv: any, r: Reserva, origen: "noche" | "ahora", 
       // sigue con los demás y se vuelve a él mientras quede tiempo. Solo si en toda la vuelta no se lee nada se dice que no se ha podido.
       let fallo = "";
       const facturas = new Map<string, Facturas>(); // las de un trozo cuyos asientos han fallado: no se vuelven a pedir en esta vuelta
-      let pendientes = faltan;
+      let pendientes = empezandoPor(faltan, Math.floor(t0 / 60_000)); // cada vuelta, por otro: uno que no contesta no tapa a los demás
       while (pendientes.length && LIMITE_MS - (Date.now() - t0) > MINIMO_MS) {
         const otraVez: typeof faltan = [];
         for (const t of pendientes) {

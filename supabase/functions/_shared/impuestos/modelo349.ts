@@ -9,7 +9,7 @@
 // mayúsculas sin acentos, numéricos a la derecha y a ceros, alfanuméricos a la izquierda y a blancos.
 //
 // Lo que se genera (349a): el registro de declarante, un registro de operador por NIF-IVA y clave (A compras de bienes,
-// I servicios que te prestan) y un registro de rectificación por operador, clave y periodo corregido. Importes siempre
+// I servicios que te prestan; desde UEV2 también E bienes que vendes y S servicios que prestas) y un registro de rectificación por operador, clave y periodo corregido. Importes siempre
 // positivos (el 349 no tiene signo). Sin complementaria ni sustitutiva, sin cambio de periodicidad (campo 186 en blanco).
 
 import { alfanumerico, nif, nifValido, SALTO } from './modelo190.ts'
@@ -44,17 +44,21 @@ export const CAMPOS_RECT: readonly Campo349[] = [
   c('baseRectificada', 153, 165), c('baseAnterior', 166, 178), c('blancos179', 179, 500),
 ]
 
+/** A compras de bienes, I servicios que te prestan, E entregas de bienes, S servicios que prestas. */
+export const CLAVES_349 = ['A', 'I', 'E', 'S'] as const
+export type Clave349 = typeof CLAVES_349[number]
+
 export interface Operador349 {
   /** Código de país de la UE (GR → EL), dos letras. */
   pais: string
   /** El número de IVA sin el prefijo del país (hasta 15 posiciones). */
   numero: string
   nombre: string
-  clave: 'A' | 'I'
+  clave: Clave349
   base: number
 }
 export interface Rectificacion349 {
-  pais: string; numero: string; nombre: string; clave: 'A' | 'I'
+  pais: string; numero: string; nombre: string; clave: Clave349
   ejercicio: number
   periodo: string
   /** La base que debía haberse declarado (la de antes más el abono). */
@@ -170,7 +174,7 @@ export function validarEntrada349(d: Datos349): string[] {
     if (!PAISES_UE.includes(o.pais) || o.pais === 'ES') f.push(`${q}: el país «${o.pais}» no es un Estado miembro de la UE (Grecia es EL).`)
     if (!/^[0-9A-Z]{1,15}$/.test(o.numero.toUpperCase().replace(/[^0-9A-Z]/g, ''))) f.push(`${q}: el NIF-IVA «${o.numero}» no cabe en 15 letras o cifras.`)
     if (!alfanumerico(o.nombre, 40).trim()) f.push(`${q}: falta el nombre.`)
-    if (o.clave !== 'A' && o.clave !== 'I') f.push(`${q}: la clave «${o.clave}» no es la A ni la I.`)
+    if (!CLAVES_349.includes(o.clave)) f.push(`${q}: la clave «${o.clave}» no es la A, la I, la E ni la S.`)
   }
   d.operadores.forEach((o, i) => {
     const q = quien(o, `Operador ${i + 1}`)
@@ -262,7 +266,7 @@ export function comprobar349(fichero: string, d?: Pick<Datos349, 'ejercicio' | '
     if (!PAISES_UE.includes(g('pais')) || g('pais') === 'ES') fallos.push(`El registro ${n} no lleva el código de un país de la UE.`)
     if (g('numeroOperador').trim() === '') fallos.push(`El registro ${n} no lleva NIF-IVA del operador.`)
     if (g('nombre').trim() === '') fallos.push(`El registro ${n} no lleva el nombre del operador.`)
-    if (g('clave') !== 'A' && g('clave') !== 'I') fallos.push(`El registro ${n} no lleva la clave A ni la I.`)
+    if (!(CLAVES_349 as readonly string[]).includes(g('clave'))) fallos.push(`El registro ${n} no lleva la clave A, I, E ni S.`)
     const esRect = reg.slice(146, 150).trim() !== ''   // 147–150: ejercicio corregido; en el operador, blancos
     if (!esRect) {
       if (!/^\d{13}$/.test(g('base'))) fallos.push(`La base del registro ${n} solo admite 13 cifras.`)

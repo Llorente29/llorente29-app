@@ -7,9 +7,9 @@
 //   Fase 1 · rendimiento neto previo = Σ unidades × rendimiento anual por unidad (unidades con dos decimales).
 //   Fase 2 · menos el incentivo al empleo (2.2 a: 0,40 × aumento de asalariados frente al año anterior + coeficientes por tramos
 //            de las demás unidades, × el importe del módulo «personal asalariado») y la amortización (2.2 b) = minorado.
-//   Fase 3 · índices correctores, en su orden y solo si el minorado es positivo (2.3): especiales (a.4 transporte de mercancías:
+//   Fase 3 · índices correctores, en su orden y solo si el minorado es positivo (2.3): especiales (a.2 autotaxis, por la población; a.4 transporte de mercancías:
 //            0,80 un único vehículo; 0,90 tractocamiones sin semirremolques; 0,75 un único tractocamión sin semirremolques);
-//            generales: b.1 pequeña dimensión (nunca con a.4; quita b.3), b.2 temporada, b.3 exceso (1,30 sobre lo que pase de
+//            generales: b.1 pequeña dimensión (nunca con a.2 ni a.4; quita b.3), b.2 temporada, b.3 exceso (1,30 sobre lo que pase de
 //            la cuantía), b.4 inicio de nuevas actividades desde el 1/1/2025 (0,80 / 0,90; 0,60 / 0,70 con discapacidad; no con
 //            b.2) = rendimiento neto de módulos.
 //   Fase 4 · menos la reducción general (disposición adicional primera: 5 % en 2026; RDL 43/2026: 10 %) y los gastos
@@ -22,13 +22,21 @@
 
 import type { Bien } from './bienes.ts'
 import { RDL_43_2026_CONVALIDADO } from './pagoFraccionado130.ts'
-import { AMORTIZACION_ORDEN, COEF_INCREMENTO_EMPLEO, LIBRE_AMORTIZACION_ANUAL, LIBRE_AMORTIZACION_BIEN, REDUCCION_GENERAL_ORDEN, TRAMOS_EMPLEO, tablaDe, type ClaveModulo, type TablaEpigrafe } from './modulosTablas.ts'
+import { AMORTIZACION_ORDEN, COEF_INCREMENTO_EMPLEO, LIBRE_AMORTIZACION_ANUAL, LIBRE_AMORTIZACION_BIEN, REDUCCION_GENERAL_ORDEN, TRAMOS_EMPLEO, porqueSinTabla, tablaDe, type ClaveModulo, type TablaEpigrafe } from './modulosTablas.ts'
 
 export type Trimestre131 = 1 | 2 | 3 | 4
 /** a.4: transporte de mercancías por carretera y mudanzas. */
 export type IndiceTransporte = 'un_vehiculo' | 'tractocamiones_sin_semirremolques' | 'un_tractocamion_sin_semirremolques' | null
 /** b.1: población del municipio, o «con asalariados» (hasta 2: 0,90 en cualquier municipio). */
 export type PequenaDimension = 'hasta_2000' | 'de_2001_a_5000' | 'mas_de_5000' | 'con_asalariados' | null
+
+/** Tramo de población del municipio donde se ejerce (el mayor, si son varios): lo piden a.2 (autotaxis) y b.1 (pequeña dimensión). */
+export const POBLACIONES = ['hasta_2000', 'de_2001_a_5000', 'de_5001_a_10000', 'de_10001_a_50000', 'de_50001_a_100000', 'mas_de_100000'] as const
+export type Poblacion = (typeof POBLACIONES)[number]
+/** a.2: transporte por autotaxis, en centésimas. */
+export const INDICE_AUTOTAXIS: Readonly<Record<Poblacion, number>> = {
+  hasta_2000: 75, de_2001_a_5000: 80, de_5001_a_10000: 80, de_10001_a_50000: 85, de_50001_a_100000: 90, mas_de_100000: 100,
+}
 
 export interface DatosModulos {
   ejercicio: number
@@ -40,6 +48,8 @@ export interface DatosModulos {
   /** Amortización del año (fase 2 b), en céntimos. */
   amortizacion: number
   transporte: IndiceTransporte
+  /** Solo para los autotaxis (a.2). */
+  poblacion?: Poblacion | null
   pequena: PequenaDimension
   /** Días de la temporada (≤ 180) si es actividad de temporada. */
   temporadaDias: number | null
@@ -121,6 +131,11 @@ function indices(minorado: number, d: DatosModulos, tabla: TablaEpigrafe): { val
     else if (d.transporte === 'un_vehiculo') aplicar('a.4 un único vehículo', 80, '0,80')
     else if (d.transporte === 'tractocamiones_sin_semirremolques') aplicar('a.4 tractocamiones sin semirremolques', 90, '0,90')
   }
+  // Se enseña también con × 1,00: es el índice de la Orden, y el fichero tiene que saber que lo hay.
+  if (tabla.indicesEspeciales === 'autotaxis' && d.poblacion) {
+    const f = INDICE_AUTOTAXIS[d.poblacion]
+    aplicar('a.2 autotaxis, por la población', f, f === 100 ? '1,00' : `0,${f}`)
+  }
   // b.1 pequeña dimensión: nunca en actividades con índices especiales de transporte.
   const pequena = d.pequena !== null && tabla.indicesEspeciales === null
   if (pequena) {
@@ -151,7 +166,8 @@ function indices(minorado: number, d: DatosModulos, tabla: TablaEpigrafe): { val
 /** Fases 1 a 4. `pago` = el trimestre si es para el 131 (datos-base a 1 de enero), null para el anual (Renta). */
 export function rendimientoModulos(d: DatosModulos, pago: Trimestre131 | null, convalidado = RDL_43_2026_CONVALIDADO): ResultadoRendimiento {
   const tabla = tablaDe(d.ejercicio, d.epigrafe)
-  if (!tabla) return { ok: false, falta: `Falta la tabla de módulos del epígrafe ${d.epigrafe} para ${d.ejercicio}` }
+  if (!tabla) return { ok: false, falta: porqueSinTabla(d.ejercicio, d.epigrafe) }
+  if (tabla.indicesEspeciales === 'autotaxis' && !d.poblacion) return { ok: false, falta: 'Falta la población del municipio (índice de los autotaxis)' }
   const red = reduccionGeneral(d.ejercicio, { pago }, convalidado)
   if (!red) return { ok: false, falta: `Falta la reducción general de ${d.ejercicio}` }
   const lineas = tabla.modulos.map((m) => {

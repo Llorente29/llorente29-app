@@ -120,6 +120,16 @@ export function trozosDeLectura(ejercicios: readonly number[], hoy: string): { d
   return out
 }
 
+/**
+ * CN5e · Los que faltan por leer, empezando cada vuelta por uno distinto. Con ERP10 lento, un trozo que no contesta se come la vuelta entera; si
+ * siempre se empieza por el mismo, los demás no se leen nunca (23/12: cuatro vueltas seguidas en el 16/03/2025, con 44 por leer).
+ */
+export function empezandoPor<T>(faltan: readonly T[], vuelta: number): T[] {
+  if (!faltan.length) return []
+  const n = Math.abs(Math.trunc(vuelta)) % faltan.length
+  return [...faltan.slice(n), ...faltan.slice(0, n)]
+}
+
 export const euros = (c: number) => `${c < 0 ? '-' : ''}${Math.floor(Math.abs(c) / 100)},${String(Math.abs(c) % 100).padStart(2, '0')} €`
 export const dia = (f: string | null) => (f ? `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}` : 'sin fecha')
 const sumar = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0)
