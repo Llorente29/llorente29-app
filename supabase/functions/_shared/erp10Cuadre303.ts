@@ -9,7 +9,7 @@
 //   · emitida: por tramo, 4 % → [01]/[03], 10 % → [04]/[06], 21 % → [07]/[09], 0 % → [150]/[152] (base y cuota). REQ1: un tramo con
 //     recargo de equivalencia lleva además el recargo a la casilla de su tipo ([22]/[24] 5,2 %, [156]/[158] 1,75 %, [19]/[21] 1,4 %,
 //     [168]/[170] 0,5 %), como conta_impuesto_303_cajas; si el tipo del recargo no casa con el del I.V.A., el tramo no entra (Sumied:
-//     «recargo»); un tipo que no es ninguno de esos, tampoco;
+//     «recargo»); un tipo que no es ninguno de esos, tampoco. UEV1: con TipoFactura 5 (venta a la UE) a un NIF de otro país, al 0 % y sin cuota, a la [59];
 //   · recibida por su TipoFactura: 7 (inversión del sujeto pasivo) → [12]/[13] y [28]/[29]; 5 o 3 (intracomunitaria) → [10]/[11] y [36]/[37];
 //     cualquier otro → [28]/[29] (base y cuota). Sin cuota, no entra; con recargo o con la marca de recargo (REQ3), tampoco: es de una actividad en recargo y no se
 //     deduce (REQ1, como Sumied);
@@ -63,6 +63,9 @@ const trimestreDe = (fecha: string | null): number | null => {
 /** Una ficha de bien de inversión: la factura de compra y su fecha (como conta_impuesto_303_apuntes: misma factura y misma fecha). */
 export interface CompraBien { factura: string; fecha: string }
 
+/** UEV1 · NIF con prefijo de dos letras de otro país (no ES), como conta_impuesto_303_apuntes. */
+const nifOtroPais = (nif: string | null | undefined) => { const p = (nif ?? '').trim().slice(0, 2).toUpperCase(); return /^[A-Z]{2}$/.test(p) && p !== 'ES' }
+
 /** PRO1 · La prorrata del año, como la dice conta_prorrata_de: general (todas las recibidas) o especial (las marcadas), y sus % (60 = 60 %). */
 export interface Prorrata303 { tipo: 'G' | 'E'; provisional: number; definitiva: number | null }
 
@@ -105,6 +108,8 @@ export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: read
       // REQ1: un tramo con recargo lleva el recargo a su casilla; si no casa, el tramo entero no entra (Sumied: «recargo»).
       const re = cajasRecargo(t)
       if (t.recargo !== 0 && !re) continue
+      // UEV1 (21/12) · La venta a la UE (TipoFactura 5), al 0 % y sin cuota: a la [59], solo la base (como conta_impuesto_303_apuntes).
+      if (d.tipoFactura === 5 && nifOtroPais(d.nif) && t.pct === 0 && t.cuota === 0 && t.recargo === 0) { suma(c, '59', t.base); continue }
       const cajas = t.pct === 400 ? ['01', '03'] : t.pct === 1000 ? ['04', '06'] : t.pct === 2100 ? ['07', '09'] : t.pct === 0 ? ['150', '152'] : null
       if (!cajas) continue
       suma(c, cajas[0], t.base); suma(c, cajas[1], t.cuota)

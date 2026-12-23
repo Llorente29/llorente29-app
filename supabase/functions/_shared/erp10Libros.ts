@@ -48,6 +48,8 @@ export interface EmitidaCorta {
   retencion: { base: number; pct: number; cuota: number; tipo?: number | null } | null; total: number | null; cobrada: string | null; importe_cobrado: number | null
   /** IMP4 · El suplido (SUPLI): fuera de la base, dentro del total; no es ingreso. 0 si no lleva. */
   suplido: number
+  /** UEV1 · El TipoFactura de ERP10 (5 = venta a la UE: al 0 % y sin cuota, a la [59]). Solo por la API; del fichero, no viene. */
+  tipo_factura?: number | null
 }
 export interface OtroGastoCorto { ejercicio: number; actividad: number; numero: number; fecha: string | null; proveedor: string; nif: string; grupo: string | null; /** GRP1 · Repartido: sus líneas. */ lineas?: GrupoImporte[]; concepto: string; importe: number | null; pagada: string | null }
 export interface OtroIngresoCorto { ejercicio: number; actividad: number; numero: number; fecha: string | null; cliente: string; nif: string; grupo: string | null; /** GRP1 · Repartido: sus líneas. */ lineas?: GrupoImporte[]; concepto: string; importe: number | null; cobrada: string | null }

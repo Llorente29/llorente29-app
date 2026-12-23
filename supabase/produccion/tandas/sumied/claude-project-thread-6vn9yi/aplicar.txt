@@ -1,0 +1,11 @@
+# UEV2 · Las ventas a la UE de un autónomo traído de ERP10 (las de la [59] tras UEV1), en el 349 con clave E o S según su actividad.
+# Rama claude-project-thread-6vn9yi. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+# La 1130 (UEV1) ya está aplicada en producción (real 50789829523): la tanda lleva solo la 1900.
+#
+#   1900  CAMBIA en caliente (cabecera «-- cambia:», con su prueba y su respaldo) _conta_349_lineas, conta_impuesto_349_calcular y
+#         conta_impuesto_349_fichero, misma firma. Sin filas. Nada en el camino del pedido. Ningún 349 calculado cambia al aplicarse:
+#         solo al volver a pulsar «Calcular».
+#
+# El ensayo y el real los lanza el hilo (regla 7 del proyecto).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-6vn9yi.sql
+supabase/migrations/20261222T1900_6vn9yi_uev2_349_ventas.sql
