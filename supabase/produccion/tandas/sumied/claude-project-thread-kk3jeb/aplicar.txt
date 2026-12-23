@@ -6,10 +6,9 @@
 cuenta: scripts/conta/produccion/cuentas/qbo-drive-kk3jeb.sql
 supabase/migrations/20261223T2000_kk3jeb_compras_qbo_de_drive.sql
 sin-vuelta-atras: supabase/migrations/20261223T2000_kk3jeb_compras_qbo_de_drive.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; una compra mal puesta se anula en su ficha y una descartada se recupera en la suya. El respaldo guarda cómo estaban.
-esperado: qbo-drive-kk3jeb · los 54 documentos · en_revision = 0
-esperado: qbo-drive-kk3jeb · los 54 documentos · aprobada = 23
-esperado: qbo-drive-kk3jeb · los 54 documentos · descartada = 31
-esperado: qbo-drive-kk3jeb · sus asientos · en proveedores = 23 · 3600.83
-esperado: qbo-drive-kk3jeb · su IVA soportado = 518.19
+esperado: qbo-drive-kk3jeb · compras sin contabilizar, de 23 = 0
+esperado: qbo-drive-kk3jeb · lo que falta en sus proveedores = 0.00
+esperado: qbo-drive-kk3jeb · lo que falta de su IVA soportado = 0.00
+esperado: qbo-drive-kk3jeb · documentos sin descartar, de 31 = 0
 esperado: qbo-drive-kk3jeb · asientos de QBO hasta el 31/10/2026 · cuántos · debe = como antes
 esperado: qbo-drive-kk3jeb · QBO con «apuntar solo» = 0
