@@ -23,7 +23,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { falloDeLlamada, type ClaseFallo } from "../_shared/lecturaFallo.ts";
 import { accesoDrive, bajarDeDrive, carpetaDelEnlace, claveDeServicio, FalloDrive, listarCarpeta, nombreDeCarpeta } from "../_shared/drive/lector.ts";
-import { acceso as accesoDespacho, subcarpetas } from "../_shared/drive/escritor.ts";
+import { acceso as accesoDespacho, renombrar, subcarpetas } from "../_shared/drive/escritor.ts";
 import { buscarParaLeer, porQueNoSeLee, type PorBuscar } from "../_shared/drive/aPunto.ts";
 import { pasarCarpeta, type Carpeta, type PuertoDrive, type Visto } from "./pasada.ts";
 
@@ -45,7 +45,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const hex = (b: ArrayBuffer) => [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 
 // deno-lint-ignore no-explicit-any
-function puerto(sb: any, acceso: string): PuertoDrive {
+function puerto(sb: any, acceso: string, marca: boolean): PuertoDrive {
   const rpc = async <T>(f: string, a: Record<string, unknown>): Promise<T> => {
     const { data, error } = await sb.rpc(f, a);
     if (error) throw new Error(`${f}: ${error.message}`);
@@ -54,9 +54,15 @@ function puerto(sb: any, acceso: string): PuertoDrive {
   return {
     listar: (id) => listarCarpeta(fetch, acceso, id),
     vistos: async (carpetaId) => {
-      const { data, error } = await sb.from("conta_drive_fichero").select("drive_id, md5, estado, intentos").eq("carpeta_id", carpetaId);
-      if (error) throw new Error(`vistos: ${error.message}`);
-      return ((data ?? []) as { drive_id: string; md5: string; estado: Visto["estado"]; intentos: number }[])
+      // De mil en mil: la base no da más filas por consulta, y una que faltara se volvería a bajar.
+      const filas: { drive_id: string; md5: string; estado: Visto["estado"]; intentos: number }[] = [];
+      for (let d = 0; ; d += 1000) {
+        const { data, error } = await sb.from("conta_drive_fichero").select("drive_id, md5, estado, intentos").eq("carpeta_id", carpetaId).order("id").range(d, d + 999);
+        if (error) throw new Error(`vistos: ${error.message}`);
+        filas.push(...(data ?? []));
+        if ((data ?? []).length < 1000) break;
+      }
+      return filas
         .map((v) => ({ clave: `${v.drive_id}:${v.md5 ?? ""}`, estado: v.estado, intentos: v.intentos }));
     },
     bajar: (id) => bajarDeDrive(fetch, acceso, id),
@@ -108,6 +114,7 @@ function puerto(sb: any, acceso: string): PuertoDrive {
         p: { drive_id: x.driveId, md5: x.md5, nombre: x.nombre, ruta: x.ruta, creado: x.creado, inbox_id: x.inboxId, estado: x.estado, texto: x.texto },
       });
     },
+    ...(marca ? { renombrar: (id: string, nombre: string) => renombrar(fetch, acceso, id, nombre) } : {}),
     ahora: () => Date.now(),
   };
 }
@@ -161,7 +168,7 @@ async function pasar(sb: any, c: FilaCarpeta, por: "reloj" | "persona", hastaMs:
     if (!c.automatica && !CLAVE) throw new FalloDrive("sin_clave", SIN_CLAVE);
     const acceso = c.automatica ? await permiso(c.account_id) : await accesoDrive(fetch, CLAVE!);
     const carpeta: Carpeta = { id: c.id, accountId: c.account_id, folderId: c.folder_id, desde: c.desde, ...(c.automatica ? { saltar: porQueNoSeLee } : {}) };
-    const r = await pasarCarpeta(carpeta, puerto(sb, acceso), { limite: c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
+    const r = await pasarCarpeta(carpeta, puerto(sb, acceso, c.automatica), { limite: c.automatica ? TOPE_FICHEROS_AUTOMATICA : TOPE_FICHEROS, hastaMs });
     await sb.rpc("_conta_drive_acabar", { p_pasada: pasada, p: {
       en_drive: r.enDrive, nuevos: r.nuevos, facturas: r.facturas, repetidas: r.repetidas, fuera: r.fuera, otros: r.otros,
       fallos: r.fallos, quedan: r.quedan, texto: r.texto, fallo: null } });

@@ -27,6 +27,8 @@ export interface PuertoDrive {
   llegada(carpetaId: string, x: { ruta: string; nombre: string; tipo: string; bytes: number; sha256: string; driveId: string; rutaDrive: string; creado: string | null }): Promise<{ id: string; yaEstaba: boolean; estado?: string | null }>
   leer(carpetaId: string, inboxId: string): Promise<{ estado: string; texto: string }>
   apuntar(carpetaId: string, x: { driveId: string; md5: string | null; nombre: string; ruta: string; creado: string | null; inboxId: string | null; estado: EstadoFichero; texto: string }): Promise<void>
+  /** MIG1 · Cambia el nombre en Drive. Solo en las carpetas que se leen con el permiso del despacho; en las demás no está. */
+  renombrar?(driveId: string, nombre: string): Promise<void>
   ahora(): number
 }
 
@@ -34,6 +36,20 @@ export type Resumen = { enDrive: number; nuevos: number; facturas: number; repet
 
 export const MAX_INTENTOS = 3
 export const clave = (f: Pick<FicheroDrive, 'id' | 'md5'>) => `${f.id}:${f.md5 ?? ''}`
+
+const MARCA: Partial<Record<EstadoFichero, string>> = { factura: '[LEÍDA]', repetida: '[REPETIDA]', repetido: '[REPETIDA]' }
+const MAX_MARCAS = 20
+
+/**
+ * MIG1 (Julio, 23/12) · El nombre con su marca, delante de la extensión, o null si no lleva o ya la tiene. La marca es para las personas: Sumied no
+ * se fía de ella para saltarse un fichero, sabe los que ha visto por su id y su contenido, aunque les cambien el nombre o la carpeta.
+ */
+export function conMarca(nombre: string, estado: EstadoFichero): string | null {
+  const m = MARCA[estado]
+  if (!m || /\[(LEÍDA|REPETIDA)\]/u.test(nombre.normalize('NFC'))) return null
+  const ext = /\.[A-Za-z0-9]{1,5}$/.exec(nombre)?.[0] ?? ''
+  return `${nombre.slice(0, nombre.length - ext.length)} ${m}${ext}`
+}
 
 /** El tipo con el que se lee, o null si no es un PDF ni una foto. */
 export function tipoLeible(f: Pick<FicheroDrive, 'tipo' | 'nombre'>): string | null {
@@ -70,11 +86,13 @@ const ESTADO: Record<string, EstadoFichero> = {
 
 export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: number; hastaMs: number }): Promise<Resumen> {
   const lista = await p.listar(c.folderId)
-  const { leer, apartar } = repartir(lista, await p.vistos(c.id), c.desde, c.saltar)
+  const vistos = await p.vistos(c.id)
+  const { leer, apartar } = repartir(lista, vistos, c.desde, c.saltar)
   const r: Resumen = { enDrive: lista.length, nuevos: 0, facturas: 0, repetidas: 0, fuera: 0, otros: apartar.length, fallos: 0, quedan: 0, texto: '' }
   for (const a of apartar) {
     await p.apuntar(c.id, { driveId: a.f.id, md5: a.f.md5, nombre: a.f.nombre, ruta: a.f.ruta, creado: a.f.creado, inboxId: null, estado: a.estado, texto: a.texto })
   }
+  const ahora = new Map<string, EstadoFichero>()
   let hechos = 0
   for (const f of leer) {
     if (hechos >= o.limite || p.ahora() >= o.hastaMs) { r.quedan = leer.length - hechos; break }
@@ -95,12 +113,14 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
       inboxId = l.id
       if (l.yaEstaba && !['recibido', 'leyendo', 'error'].includes(l.estado ?? '')) {
         await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado: 'repetido', texto: 'Ya estaba: el mismo fichero llegó antes.' })
+        ahora.set(clave(f), 'repetido')
         r.repetidas++
         continue
       }
       const x = await p.leer(c.id, l.id)
       const estado = ESTADO[x.estado] ?? 'factura'
       await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado, texto: x.texto })
+      ahora.set(clave(f), estado)
       if (estado === 'factura') r.facturas++
       else if (estado === 'repetida') r.repetidas++
       else if (estado === 'fuera') r.fuera++
@@ -111,8 +131,22 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
       await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado: 'error', texto: (e as Error).message.slice(0, 300) })
     }
   }
+  await marcar(lista, new Map([...vistos.map((v) => [v.clave, v.estado] as const), ...ahora]), p, o.hastaMs)
   r.texto = textoResumen(r)
   return r
+}
+
+/** Pone la marca a las leídas que no la tengan, unas pocas por pasada. Si Drive no deja, se queda como estaba: la contabilidad no depende de ella. */
+async function marcar(lista: readonly FicheroDrive[], estados: ReadonlyMap<string, EstadoFichero>, p: PuertoDrive, hastaMs: number): Promise<void> {
+  if (!p.renombrar) return
+  let k = 0
+  for (const f of lista) {
+    const estado = estados.get(clave(f))
+    const nombre = estado ? conMarca(f.nombre, estado) : null
+    if (!nombre) continue
+    if (k++ >= MAX_MARCAS || p.ahora() >= hastaMs) return
+    try { await p.renombrar(f.id, nombre) } catch (e) { console.error(`conta-drive-gastos · marcar ${f.id} · ${(e as Error).message}`) }
+  }
 }
 
 const n = (k: number, uno: string, varios: string) => `${k} ${k === 1 ? uno : varios}`

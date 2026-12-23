@@ -141,6 +141,13 @@ export async function hayNombre(f: Fetch, token: string, padre: string, nombre: 
   return ((await llamar<{ files?: { id: string }[] }>(f, token, `${API}/files?${q}`)).files ?? []).length > 0
 }
 
+/** Cambia el nombre de un fichero. Su id y su contenido siguen igual: Sumied lo reconoce como el mismo. */
+export async function renombrar(f: Fetch, token: string, id: string, nombre: string): Promise<void> {
+  await llamar(f, token, `${API}/files/${encodeURIComponent(id)}?fields=id&${COMUN}`, {
+    method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: nombre }),
+  })
+}
+
 /** Sube un fichero (multipart) a una carpeta. Devuelve su id y su md5. */
 export async function subirFichero(f: Fetch, token: string, padre: string, nombre: string, bytes: Uint8Array, tipo: string, sha256 = ''): Promise<{ id: string; md5: string }> {
   const lim = `gdr1-${crypto.randomUUID()}`
