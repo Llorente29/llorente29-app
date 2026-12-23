@@ -11,7 +11,7 @@
 with e as (
   select id from public.company where id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065'
 ), a as (
-  -- quieta: los apuntes de los asientos hechos a mano por el servidor en la serie 4 y la 1, que solo hace esta tanda con esas cuentas y esos importes
+  -- quieta: lo hecho a mano en esta empresa; las medidas solo buscan las cuentas, los importes y los números de esta tanda
   select j.id, j.entry_date, j.document_ref doc, c.code, l.debit, l.credit
     from e join public.journal_entry j on j.company_id = e.id and j.status = 'validado' and j.voided_at is null and j.source_type = 'manual'
     join public.journal_line l on l.entry_id = j.id join public.company_account c on c.id = l.company_account_id
@@ -36,8 +36,9 @@ select clave, valor from (
   select 2, 'compras de más sin anular, de 6', count(*)::text from anular
   union all
   select 3, 'ventas a la plataforma sin apuntar, de 7', count(*)::text from papeles p
-   where not p.es_compra and not (p.status = 'descartada' and exists (select 1 from a where a.doc = p.invoice_number and a.code = '43000000' and a.debit = p.grand_total))
+   where not p.es_compra and not (p.status = 'descartada' and exists (select 1 from a where a.doc = p.invoice_number and a.code = '43000003' and a.debit = p.grand_total))
   union all
+  -- quieta: los asientos de seis facturas fijas, que solo hace esta tanda
   select 4, 'compras de Reino Unido sin contabilizar, de 6', count(*)::text from papeles p
    where p.es_compra and not (p.status = 'aprobada' and exists (select 1 from public.journal_entry j where j.source_type = 'supplier_invoice' and j.source_id = p.id and j.status = 'validado'))
   union all

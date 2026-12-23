@@ -2,7 +2,7 @@
  "_que": "Frango · la segunda tanda de facturas de 2026 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T16:53Z",
  "tanda": {
-  "supabase/migrations/20261224T0230_a40k8c_frango_segunda_tanda.sql": "0c8113dadb248ac7fc380da78b9c8759"
+  "supabase/migrations/20261224T0230_a40k8c_frango_segunda_tanda.sql": "993f24bba324e8cb8dfe758769a2f4d6"
  },
  "contexto": {
   "tablas": ["public.company", "public.company_account", "public.company_account_link", "public.document_activity", "public.journal_entry", "public.journal_line", "public.party_role", "public.supplier", "public.supplier_invoice", "public.vat_book_entry"],

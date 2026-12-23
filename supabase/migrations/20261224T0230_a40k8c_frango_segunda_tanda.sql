@@ -8,10 +8,12 @@
 --   2 · REPETIDAS, 4 (3.007,86 €; IVA 111,11 €): cuatro compras apuntadas dos veces en Cegid. Se anula la segunda, el 01/10/2026. Una no lleva IVA:
 --       a la segunda copia le faltaban sus dos líneas de inversión del sujeto pasivo, y la primera, que es la que queda, las tiene.
 --   3 · VENTAS PUESTAS COMO COMPRA, 2 (104,04 €; IVA 18,06 €): facturas que EMITE Frango a la plataforma. Se anula la compra, el 01/10/2026.
---   4 · VENTAS A LA PLATAFORMA, 7 (520,88 €; IVA 90,41 €): esas dos, el 01/10/2026, y cinco del 4T en su fecha. Al libro de emitidas. Sus papeles
+--   4 · VENTAS A LA PLATAFORMA, 7 (520,88 €; IVA 90,41 €): esas dos, el 01/10/2026, y cinco del 4T en su fecha. Al libro de emitidas y a la cuenta
+--       de la plataforma (43000003), donde Sumied lleva todo lo suyo del 4T y donde se casará su cobro semanal, que llega neto. Sus papeles
 --       salen de «Por revisar» como «no es una compra», para que nadie las apruebe como gasto.
 --   5 · REINO UNIDO, 6 (579,05 €): inversión del sujeto pasivo, 121,61 € de IVA que se declaran y se deducen. Dos de septiembre, el 01/10/2026.
 --       Su ficha decía España y mercaderías: pasa a Reino Unido y a otros servicios, la cuenta que usan sus facturas en Cegid.
+--       La ficha la comparten otras dos empresas de la cuenta, con cinco facturas sin aprobar: también para ellas es de Reino Unido. Su cuenta, no.
 --
 -- PARA, sin tocar nada, si algo no es lo medido el 23/12: un asiento original con otras cuentas o importes, una factura con otro estado o importe,
 -- una que ya esté en Cegid o en Sumied, o si los 26 no suman lo de arriba, cuenta a cuenta.
@@ -151,6 +153,14 @@ begin
               where f.que = 'venta') then
     raise exception 'Frango · segunda tanda: una de las ventas ya está en clientes por su total.';
   end if;
+  -- Ni como compra, salvo las dos que se anulan aquí.
+  if exists (select 1 from _a40_fac f join public.supplier_invoice i on i.id = f.id
+               join public.journal_line l on l.company_id = v_e and l.credit = f.base + f.cuota
+               join public.company_account a on a.id = l.company_account_id and a.code = '41000010'
+               join public.journal_entry j on j.id = l.entry_id and j.status = 'validado' and j.voided_at is null and j.entry_date between i.invoice_date - 30 and i.invoice_date + 60
+              where f.que = 'venta' and j.id not in (select o.id from _a40_orig o where o.que = 'compra_era_venta')) then
+    raise exception 'Frango · segunda tanda: una de las ventas está además como compra.';
+  end if;
   if exists (select 1 from _a40_fac f where f.que = 'reino_unido' and public.conta_recibida_repetida(f.id) is not null) then
     raise exception 'Frango · segunda tanda: una de las de Reino Unido ya está en Cegid o en Sumied.';
   end if;
@@ -250,7 +260,7 @@ begin
       v_porque := format('Venta a la plataforma: la factura la emite la empresa. Su papel es %s, del %s.%s', r.code, to_char(r.fecha, 'DD/MM/YYYY'),
                          case when r.fecha < date '2026-10-01' then ' Entra el 01/10/2026 porque el 3T está presentado.' else '' end);
       v_lineas := jsonb_build_array(
-        v_l || jsonb_build_object('cuenta', '43000000', 'debe', r.base + r.cuota, 'haber', 0, 'tercero_id', v_party),
+        v_l || jsonb_build_object('cuenta', '43000003', 'debe', r.base + r.cuota, 'haber', 0, 'tercero_id', v_party),
         v_l || jsonb_build_object('cuenta', '70500000', 'debe', 0, 'haber', r.base),
         v_l || jsonb_build_object('cuenta', '47700021', 'debe', 0, 'haber', r.cuota, 'iva', jsonb_build_object('tipo_id', v_21, 'base', r.base, 'libro', 'issued', 'facturas', 1)));
 
@@ -292,7 +302,7 @@ begin
   select string_agg(code || ' ' || saldo, ' · ' order by code) into v_txt from (
     select a.code, sum(l.debit - l.credit)::numeric(14,2) saldo from public.conta_respaldo_a40k8c_frango b join public.journal_line l on l.entry_id = b.entry_id
       join public.company_account a on a.id = l.company_account_id group by a.code) x;
-  if v_txt is distinct from '40000091 119.00 · 40000127 -579.05 · 40000163 2888.86 · 41000010 104.04 · 43000000 520.88 · 47200004 -111.11 · 47200021 103.55 · 47700021 -212.02 · 60000000 -2896.75 · 62100000 2573.55 · 62900000 493.07 · 67800000 -2573.55 · 70500000 -430.47' then
+  if v_txt is distinct from '40000091 119.00 · 40000127 -579.05 · 40000163 2888.86 · 41000010 104.04 · 43000003 520.88 · 47200004 -111.11 · 47200021 103.55 · 47700021 -212.02 · 60000000 -2896.75 · 62100000 2573.55 · 62900000 493.07 · 67800000 -2573.55 · 70500000 -430.47' then
     raise exception 'Frango · segunda tanda: sale en otras cuentas: %', v_txt;
   end if;
   -- Las fechas: el renting en la suya; lo demás, nunca antes del 01/10.
