@@ -67,7 +67,7 @@ caminos as (
   union all select x.p, e.id, 8 from via x join pocas on pocas.v = x.v join via y on y.v = x.v and y.p <> x.p join erp e on e.party_id = y.p),
 mejor as materialized (select k.p, k.id, min(k.via) via from caminos k join cli on cli.p = k.p where k.via is not null group by 1, 2),
 sale as materialized (
-  select c.p, c.q, c.n, c.servicio, m.via, e.codigo, e.company_id, e.erp10, row_number() over (partition by c.p order by m.via nulls last, e.company_id is null, (e.erp10->>'baja') is not null, e.codigo) orden,
+  select c.p, c.q, c.n, c.servicio, m.via, e.codigo, e.company_id, e.party_id ep, e.erp10, row_number() over (partition by c.p order by m.via nulls last, e.company_id is null, (e.erp10->>'baja') is not null, e.codigo) orden,
          dense_rank() over (order by c.q desc, c.p) cn
     from cli c left join mejor m on m.p = c.p left join erp e on e.id = m.id)
 select clave, valor from (
@@ -83,8 +83,12 @@ select clave, valor from (
   union all select 0, 31, 0, 'de los que se buscan, con ese código relleno', count(distinct cli.p)::text from bcod join cli using (p)
   union all select 0, 32, 0, 'y es un código de ERP10', count(distinct cli.p)::text from bcod join cli using (p) join erp on ltrim(erp.codigo, '0') = ltrim(btrim(bcod.v), '0')
   union all select 0, 33, 0, 'en los clientes que sí están, ese código es el suyo', count(distinct bcod.p)::text from bcod join erp on erp.party_id = bcod.p and ltrim(erp.codigo, '0') = ltrim(btrim(bcod.v), '0')
+  union all select 0, 40, 0, 'códigos de ERP10 · el más alto', max(codigo::int)::text from erp where codigo ~ '^\d{1,5}$'
+  union all select 0, 41, 0, 'códigos de ERP10 · huecos desde el 900', (select count(*) from generate_series(900, (select max(codigo::int) from erp where codigo ~ '^\d{1,5}$')) g where not exists (select 1 from erp where ltrim(codigo, '0') = g::text))::text
   -- Por cliente: su id; y hasta tres códigos: camino, código de cinco cifras, con empresa en Sumied, de baja, con contabilidad, con laboral, emisor (1 QBO), servicio y facturas.
   union all select 1, cn::int, 0, 'cliente ' || cn, replace(p::text, '-', '') from sale where orden = 1
   union all select 1, cn::int, orden::int, 'cliente ' || cn || ' · ' || orden, concat(coalesce(via, 0), lpad(coalesce(substring(codigo from '^\d{1,5}$'), '0'), 5, '0'), (company_id is not null)::int, ((erp10->>'baja') is not null)::int,
          ((erp10->>'contabilidad') is not null)::int, coalesce((erp10->>'laboral')::boolean, false)::int, q::int, coalesce(servicio, false)::int, lpad(least(n, 99)::text, 2, '0')) from sale where orden <= 3 and via is not null
+  -- La ficha de Sumied de cada código encontrado (o 0 si no tiene).
+  union all select 1, cn::int, 10 + orden::int, 'cliente ' || cn || ' · ' || orden || ' · su ficha', coalesce(replace(ep::text, '-', ''), '0') from sale where orden <= 3 and via is not null
 ) t order by a, b, c;
