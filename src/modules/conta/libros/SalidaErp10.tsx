@@ -457,6 +457,8 @@ export function SalidaErp10() {
 
   const ultima = datos.datos?.lotes[0] ?? null
   const nCambiadas = (datos.datos?.cambiadas.length ?? 0) + (s?.corregidas.length ?? 0)
+  // R16c · Los clientes dados de alta aquí, mientras sus cuentas sigan sin salir.
+  const altasSinSalir = (datos.datos?.ds.altas ?? []).filter((x) => s?.listas.cuentas.some((c) => c.codigo === x.codigo))
   const nMirar = s ? CLASES.reduce((t, k) => t + (s.sinPdf.some((x) => x.clase === k) && !sinPdfAceptadas ? 1 : 0) + (s.noPuedenSalir.some((x) => x.clase === k) ? 1 : 0), 0) + (nCambiadas ? 1 : 0) + (dudas.datos?.length ? 1 : 0) : 0
 
   const irALaConexion = () => {
@@ -590,9 +592,9 @@ export function SalidaErp10() {
             </div>
             {s.comprobaciones.length > 0 && <ul className="cxe-comprobaciones" aria-label="Comprobaciones">{s.comprobaciones.map((c) => <li key={c}>{c}</li>)}</ul>}
             {/* R16 · Los clientes con NIF de los días del TPV que la salida acaba de dar de alta en Sumied: salen primero, en las fichas nuevas. */}
-            {(datos.datos?.ds.altas?.length ?? 0) > 0 && (
+            {altasSinSalir.length > 0 && (
               <p className="cxe-pie-gris" role="status" data-prueba="altas-clientes">
-                Dados de alta en Sumied, para sus facturas con NIF del TPV: {datos.datos!.ds.altas!.map((x) => `${x.nombre} (${x.nif}) con la ${x.codigo}`).join(', ')}. Salen primero, en «Cuentas que usan».
+                Dados de alta en Sumied, para sus facturas con NIF del TPV: {altasSinSalir.map((x) => `${x.nombre} (${x.nif}) con la ${x.codigo}`).join(', ')}. Salen primero, en «Cuentas que usan».
               </p>
             )}
           </div>

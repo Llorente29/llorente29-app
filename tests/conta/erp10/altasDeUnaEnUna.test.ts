@@ -30,6 +30,16 @@ describe('las altas de clientes del TPV', () => {
     await Promise.all([leerDiasTpvPorSalir('e1', '2026-12-01'), leerDiasTpvPorSalir('e1', '2026-10-01')])
     expect(max.e1).toBe(1)
   })
+  it('la que dio de alta la lectura de otro mes también se dice, y la de otro mes que no es de este, no', async () => {
+    const dadas = new Set<string>()
+    h.rpc.mockImplementation(async (fn: string, a: { p_mes: string }) => fn !== 'conta_erp10_clientes_tpv' ? {}
+      : (a.p_mes === '2026-12-01' ? ['43000005', '43000006'] : ['43000005']).map((codigo) => {
+          const nuevo = !dadas.has(codigo); dadas.add(codigo)
+          return { nif: 'B00000000', nombre: `Cliente ${codigo}`, codigo, nuevo }
+        }))
+    const [, oct] = await Promise.all([leerDiasTpvPorSalir('e3', '2026-12-01'), leerDiasTpvPorSalir('e3', '2026-10-01')])
+    expect(oct.altas).toEqual([{ nif: 'B00000000', nombre: 'Cliente 43000005', codigo: '43000005' }])
+  })
   it('si una falla, lo dice, y la siguiente sigue', async () => {
     const [a, b] = await Promise.allSettled([leerDiasTpvPorSalir('e2', 'falla'), leerDiasTpvPorSalir('e2', '2026-10-01')])
     expect([a.status, b.status]).toEqual(['rejected', 'fulfilled'])

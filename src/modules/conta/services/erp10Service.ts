@@ -278,6 +278,9 @@ function altasDeUnaEnUna<T>(companyId: string, hacer: () => Promise<T>): Promise
   return r
 }
 
+/** R16c · Los que ha dado de alta esta pantalla, por empresa: si los dio la lectura de otro mes (u otra vez), también se dicen. */
+const altasDadas = new Map<string, Map<string, { nif: string; nombre: string; codigo: string }>>()
+
 export async function leerDiasTpvPorSalir(companyId: string, mes: string, quien: string | null = null): Promise<DiasPorSalir> {
   const altas = await altasDeUnaEnUna(companyId, () => rpc<{ nif: string; nombre: string; codigo: string; nuevo: boolean }[] | null>('conta_erp10_clientes_tpv', { p_company: companyId, p_mes: mes, p_quien_nombre: quien }))
   const [dias, libro, ventas] = await Promise.all([
@@ -286,7 +289,11 @@ export async function leerDiasTpvPorSalir(companyId: string, mes: string, quien:
     // R16b · Cuánto vende cada factura en cada cuenta (de la 20261223T2100_8fw50o_dia_por_la_conexion).
     rpc<Record<string, unknown>>('conta_erp10_dias_tpv_ventas', { p_company: companyId, p_mes: mes }),
   ])
-  return { ...aDias(dias, libro, ventas), altas: (altas ?? []).filter((x) => x.nuevo).map((x) => ({ nif: x.nif, nombre: x.nombre, codigo: x.codigo })) }
+  const dadas = altasDadas.get(companyId) ?? new Map<string, { nif: string; nombre: string; codigo: string }>()
+  altasDadas.set(companyId, dadas)
+  for (const x of altas ?? []) if (x.nuevo) dadas.set(x.codigo, { nif: x.nif, nombre: x.nombre, codigo: x.codigo })
+  // Solo las de este mes (las que devuelve la base para él).
+  return { ...aDias(dias, libro, ventas), altas: (altas ?? []).flatMap((x) => dadas.get(x.codigo) ?? []) }
 }
 
 // ── X33 · QBO a ERP10: «Las facturas las emite Cegid» y los asientos de GoCardless ─────────────────────────────────
