@@ -160,6 +160,8 @@ select.cln-caja { padding-left: 4px; }
 .pre-estado[data-tono='ok'] { background: var(--s-ok-fondo); color: var(--s-ok); } .pre-estado[data-tono='gris'] { background: var(--s-neutro-fondo); color: var(--s-apoyo); }
 .pre-estado[data-tono='falta'] { background: var(--s-falta-fondo); color: var(--s-falta); } .pre-estado[data-tono='accion'] { background: var(--s-accion-suave); color: var(--s-accion-encima); } .pre-lista [data-estado='anulado'] .pre-linea b { font-weight: 400; color: var(--s-apoyo); }
 .pre-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; font-size: var(--s-t-s); }
+.cln-tarjeta .tf-archivos { grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); }
+.fir-lista { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--s-borde-decorativo); } .fir-lista h3 { margin: 0; font-size: var(--s-t-s); color: var(--s-apoyo); font-weight: var(--s-peso-medio); }
 .cln-hist [data-icono='pago'] { --tono: var(--crm-c-verde, var(--s-ok)); }
 
 /* ── EMB3 · Crear y cambiar un embudo ── */
