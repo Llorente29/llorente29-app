@@ -63,7 +63,7 @@ test('el alta (tablero 25): tres pasos, el candado dicho antes, otros programas 
   const otros = alta.locator('[data-prueba="otros-programas"]')
   await otros.getByRole('radio', { name: /Sí, también con/ }).check()
   await otros.getByRole('checkbox', { name: 'Excel, Word o a mano' }).check()
-  await expect(otros.locator('[data-prueba="aviso-otros-programas"]')).toContainText('no cumple desde 2027')
+  await expect(otros.locator('[data-prueba="aviso-otros-programas"]')).toContainText('no cumplirá cuando Verifactu sea obligatorio (6 de octubre de 2028)')
   if (CARRIL !== null && lado(page) === 'ordenador') {
     await otros.getByRole('button', { name: 'Guardar' }).click()
     const dicho = otros.getByRole('status').filter({ hasText: /Guardado:|verifactu_otros_programas|function/ })
