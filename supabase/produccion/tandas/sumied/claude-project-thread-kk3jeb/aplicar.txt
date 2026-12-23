@@ -1,14 +1,11 @@
-# QBO · Los documentos de la carpeta de gastos (23/12). Rama claude/project-thread-kk3jeb. Se ensaya y se aplica desde main, antes de fusionar.
+# QBO · Los 103 movimientos claros del banco (23/12). Rama claude/project-thread-kk3jeb. Se ensaya y se aplica desde main, antes de fusionar.
 #
-#   2000  DATOS de QBO: contabiliza 23 compras (3.600,83 €) y descarta 31 documentos que ya están en Cegid o no son facturas. AUTORIZO con su
-#         nombre. Para si algo no está como se midió el 23/12. Con el sí de Julio (tarjeta, 23/12 8:21). Las 23 salen después solas a ERP10.
+#   2300  DATOS de QBO: concilia y contabiliza 103 movimientos del banco (−18.388,12 €) y abre la salida a ERP10 desde el 26/10. AUTORIZO con su
+#         nombre. Para si algo no está como se midió el 23/12. Con el sí de Julio (tarjeta, 23/12 14:38). Salen después solos a ERP10.
 # Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
-cuenta: scripts/conta/produccion/cuentas/qbo-drive-kk3jeb.sql
-supabase/migrations/20261223T2000_kk3jeb_compras_qbo_de_drive.sql
-sin-vuelta-atras: supabase/migrations/20261223T2000_kk3jeb_compras_qbo_de_drive.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; una compra mal puesta se anula en su ficha y una descartada se recupera en la suya. El respaldo guarda cómo estaban.
-esperado: qbo-drive-kk3jeb · compras sin contabilizar, de 23 = 0
-esperado: qbo-drive-kk3jeb · lo que falta en sus proveedores = 0.00
-esperado: qbo-drive-kk3jeb · lo que falta de su IVA soportado = 0.00
-esperado: qbo-drive-kk3jeb · documentos sin descartar, de 31 = 0
-esperado: qbo-drive-kk3jeb · asientos de QBO hasta el 31/10/2026 · cuántos · debe = como antes
-esperado: qbo-drive-kk3jeb · QBO con «apuntar solo» = 0
+cuenta: scripts/conta/produccion/cuentas/qbo-banco-kk3jeb.sql
+supabase/migrations/20261223T2300_kk3jeb_banco_qbo_claros.sql
+sin-vuelta-atras: supabase/migrations/20261223T2300_kk3jeb_banco_qbo_claros.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace en Bancos. El respaldo guarda cómo estaban.
+esperado: qbo-banco-kk3jeb · movimientos sin conciliar, de 103 = 0
+esperado: qbo-banco-kk3jeb · lo que falta en el banco del libro = 0.00
+esperado: qbo-banco-kk3jeb · lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe = como antes

@@ -353,7 +353,8 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
           <Cabecera titulo="Embudos" derecha={esClientes ? (
             N.fuente && !N.fuente.deBitrix && <>
               {esAdmin && <button type="button" className="tar-boton" onClick={() => poner({ editar: N.fuente!.id, ficha: null })}><Settings size={14} aria-hidden />Pasos y automatizaciones</button>}
-              <button type="button" className="tar-boton principal tar3-nueva" onClick={() => setCreando(true)}><Plus size={15} aria-hidden />{propio ? `Añadir a ${propio.nombre}` : 'Nuevo cliente'}</button>
+              {/* Sin los pasos leídos no se sabe en cuál entra: el botón los espera. */}
+              <button type="button" className="tar-boton principal tar3-nueva" disabled={!N.pasos.length} onClick={() => setCreando(true)}><Plus size={15} aria-hidden />{propio ? `Añadir a ${propio.nombre}` : 'Nuevo cliente'}</button>
             </>
           ) : esCobros ? (
             <>
