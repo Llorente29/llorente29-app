@@ -1,10 +1,8 @@
-# QBO · Las 7 facturas que solo estaban en la facturación de Cegid, y el PDF que falta se hace solo (22/12). Rama claude/project-thread-i2azfe.
-# Se ensaya y se aplica desde main, antes de fusionar. (La 0900 y la 0910 de esta rama ya están aplicadas: #1558.)
+# QBO · Tres emitidas con un céntimo de base, al 21 % como en ERP10 (23/12). Rama claude/project-thread-i2azfe.
+# Se ensaya y se aplica desde main, antes de fusionar. (La 0900, la 0910, la 1230 y la 1240 de esta rama ya están aplicadas: #1558 y #1580.)
 #
-#   1230  DATOS de QBO: 7 facturas de noviembre y diciembre con su número de Cegid, su asiento y su libro (+301,20 € de IVA del 4T, sin
-#         presentar), y sus 6 cobros, que ya existían, enlazados. Para si algo no está como se midió. No envía nada a nadie. AUTORIZO con su nombre.
-#   1240  Dos funciones que solo llama el servidor y su cron: hacen el PDF de la factura emitida que se quedó sin él, para que salga a ERP10.
-# Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta (se niega si alguna ya salió a ERP10).
-cuenta: scripts/conta/produccion/cuentas/qbo-siete-de-cegid-i2azfe.sql
-supabase/migrations/20261223T1230_i2azfe_siete_de_cegid.sql
-supabase/migrations/20261223T1240_i2azfe_pdf_que_falta.sql
+#   1900  DATOS de QBO: la 2026/1/466, la 522 y la 2070 pasan de exentas a sujetas al 21 % en el libro, con su apunte de IVA a cero, y la cadena
+#         de huellas se vuelve a encadenar. Ni un céntimo de cuota. Para si algo no está como se midió. AUTORIZO con su nombre.
+# Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/qbo-centimo-al-21-i2azfe.sql
+supabase/migrations/20261223T1900_i2azfe_centimo_al_21.sql
