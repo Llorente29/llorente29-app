@@ -18,6 +18,10 @@ begin
   insert into public.company_purchase_setting (company_id, account_id, receives_goods, post_safe_invoices, updated_by_name) values (c[2], a, false, false, 'Una persona');
   insert into public.conta_drive_carpeta (account_id, company_id, folder_id, desde) values (a, c[4], 'carpetaPuestaAMano01', '2026-11-01');
   insert into public.conta_drive_conexion (account_id, estado, carpeta_madre_id, activa) values (a, 'conectada', 'carpetaClientes0001', true);
+  -- Sin el tope de MIG1e, si ya está: aquí se prueba con todas.
+  if exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'conta_drive_conexion' and column_name = 'leer_solo') then
+    execute format('update public.conta_drive_conexion set leer_solo = null where account_id = %L', a);
+  end if;
   insert into public.supplier (id, account_id, name, tax_id) values (s, a, 'Luz Inventada SL', 'B99999997');
 
   perform public.conta_clientes_a_punto(500);
