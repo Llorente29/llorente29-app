@@ -4,3 +4,8 @@ select public._restaurar_funcion('public.conta_alta_bloque_crear(uuid,jsonb,text
 drop function if exists public._conta_alta_bloque_facturas(uuid, text);
 alter table public.conta_alta_bloque_item drop constraint if exists conta_alta_bloque_item_regimen_check;
 alter table public.conta_alta_bloque_item add constraint conta_alta_bloque_item_regimen_check check (regimen in ('simplificada', 'normal')) not valid;
+do $$ begin
+  if not exists (select 1 from public.conta_alta_bloque_item where regimen = 'modulos') then
+    alter table public.conta_alta_bloque_item validate constraint conta_alta_bloque_item_regimen_check;   -- sin ninguno en módulos, como estaba
+  end if;
+end $$;
