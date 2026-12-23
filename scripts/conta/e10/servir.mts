@@ -29,6 +29,7 @@ async function clave(cuerpo: { messages: { content: { type: string; source?: { d
 globalThis.fetch = async (entrada: RequestInfo | URL, init?: RequestInit) => {
   const url = typeof entrada === 'string' ? entrada : entrada instanceof URL ? entrada.href : entrada.url
   if (!url.startsWith('https://api.anthropic.com/')) return original(entrada, init)
+  if (url.includes('/v1/messages/batches')) return original(entrada, init) // LOT1: los lotes, siempre de verdad
   const cuerpo = JSON.parse(String(init?.body ?? '{}'))
   const k = await clave(cuerpo)
   if (modo === 'falso') {

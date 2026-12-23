@@ -11,6 +11,7 @@
 
 import { leerFactura, type Lectura, type LecturaModelo } from './lecturaFactura.ts';
 import { esCortada } from './lecturaPorPartes.ts';
+import { EsperaLote } from './lecturaLote.ts';
 import { motivosDeRepaso, type MotivoRepaso, type Uso } from './lecturaEscalado.ts';
 import { validate, type ParsedDoc } from './ocrAlbaranNucleo.ts';
 
@@ -63,7 +64,10 @@ export async function leerConRepaso(x: { leer: (modelo: string, que: Que) => Pro
       const r = await x.leer(modelo, que);
       llamadas.push({ modelo, que, usage: 'raw' in r ? (r.raw as { usage?: Uso } | null)?.usage ?? null : null });
       return r;
-    } catch (e) { caida = e; return { error: String(e), status: 0 }; }
+    } catch (e) {
+      if (e instanceof EsperaLote) throw e; // LOT1: no ha fallado, aún no ha llegado
+      caida = e; return { error: String(e), status: 0 };
+    }
   };
 
   const [entera, cabecera] = await Promise.all([leer(x.primero, 'entera'), leer(x.primero, 'cabecera')]);
