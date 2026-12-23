@@ -2,6 +2,7 @@
 --
 -- SOLO STAGING (y una base local). Prueba de la 20261223T2000 en ROLLBACK. Son datos de producción: aquí se comprueba que, sin la empresa de QBO,
 -- no hace nada, dos veces, y que su vuelta atrás tampoco. Lo demás (los importes, los asientos y las guardas) lo mira el ensayo de producción.
+-- sin usuario: la 2000 son datos que se ponen como dueño de la base; no crea nada que use una persona.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
