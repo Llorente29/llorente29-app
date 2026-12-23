@@ -1,0 +1,7 @@
+# M131T · Autónomos · Las tablas del 131 de módulos que faltaban piden dos datos-base más: pequeña dimensión y población del municipio.
+# Rama claude/project-thread-ukuwkh. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1800  AÑADE dos columnas vacías a conta_estimacion_modulos (0 filas hoy) y CAMBIA en caliente conta_estimacion_modulos_guardar (misma firma,
+#         por sustitución de texto medido, con respaldo). No toca filas. Va encima de M303S. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/m131t-modulos-indices-b1.sql
+supabase/migrations/20261223T1800_ukuwkh_modulos_indices_b1.sql

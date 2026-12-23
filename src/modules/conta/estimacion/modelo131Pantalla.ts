@@ -6,8 +6,8 @@
 // Regla de la casa: nada se adivina. Una actividad sin datos-base, sin tabla de su epígrafe o de temporada (sin sus fechas) NO calcula: el 131
 // entero dice qué falta y no enseña casillas, en vez de un cero que parezca bueno.
 import {
-  CASILLAS_131, amortizacionOrden, calcular131, diasActivos, negativosPendientes131, porcentajePago131, rendimientoModulos, tablaDe,
-  type Casilla131, type Casillas131, type DatosModulos, type ResultadoRendimiento, type Trimestre131,
+  CASILLAS_131, amortizacionOrden, calcular131, diasActivos, epigrafeEnLaOrden, negativosPendientes131, porcentajePago131, porqueSinTabla, rendimientoModulos, tablaDe,
+  type Casilla131, type Casillas131, type DatosModulos, type PequenaDimension, type Poblacion, type ResultadoRendimiento, type TablaEpigrafe, type Trimestre131,
 } from './modulos'
 import type { Bien } from './bienes'
 import { RDL_43_2026_CONVALIDADO } from './pagoFraccionado130'
@@ -31,6 +31,10 @@ export interface FilaModulos {
   cuotasOtrosPaises: number
   /** Índice a.4 del transporte (tractocamión); null = el de «un vehículo» si hay uno solo. */
   indiceTransporte: 'un_vehiculo' | 'tractocamiones_sin_semirremolques' | 'un_tractocamion_sin_semirremolques' | null
+  /** b.1 pequeña dimensión: persona física, un solo local y como mucho un vehículo de hasta 1.000 kg; null = sin contestar. */
+  pequenaDimension: boolean | null
+  /** Población del municipio (el mayor, si son varios): autotaxis y pequeña dimensión sin asalariados. */
+  poblacion: Poblacion | null
   /** Fechas de la temporada de este año (días ≤ 180 en `temporadaDias`, los de actividad del año anterior). */
   temporadaDesde: string | null
   temporadaHasta: string | null
@@ -41,7 +45,7 @@ export interface FilaModulos {
   cambiadoPor: string | null
 }
 
-export interface ActividadModulos { id: string; descripcion: string; epigrafe: string | null; inicio: string | null; fin: string | null }
+export interface ActividadModulos { id: string; descripcion: string; epigrafe: string | null; inicio: string | null; fin: string | null; /** Sección 2 o 3 del I.A.E.: no puede ir en módulos. */ profesional?: boolean }
 
 export interface Presentado131 { trimestre: Trimestre131; casillas: Casillas131 }
 
@@ -91,6 +95,21 @@ export function actividadesDelTrimestre(actividades: readonly ActividadModulos[]
   return actividades.filter((a) => (!a.inicio || a.inicio <= hasta) && (!a.fin || a.fin >= desde))
 }
 
+/**
+ * b.1, pequeña dimensión. Nunca con índice especial (transporte, autotaxis). Lo que se ve en los datos (más de dos asalariados, más de un
+ * vehículo o más de 1.000 kg) la descarta sola; si no, hay que contestarlo: callarlo cambiaría la cuota sin que nadie lo viera.
+ */
+export function pequenaDimensionDe(fila: FilaModulos, tabla: TablaEpigrafe): { valor: PequenaDimension } | { falta: string } {
+  if (tabla.indicesEspeciales !== null) return { valor: null }
+  const no = fila.asalariados > 2 ? 'hay más de dos personas asalariadas' : fila.vehiculos > 1 ? 'hay más de un vehículo' : (fila.unidades.carga ?? 0) > 1 ? 'la carga pasa de 1.000 kg' : null
+  if (fila.pequenaDimension === false || (fila.pequenaDimension === null && no)) return { valor: null }
+  if (fila.pequenaDimension === null) return { falta: 'di en sus datos-base si es una empresa de pequeña dimensión (índice b.1 de la Orden)' }
+  if (no) return { falta: `está marcada como de pequeña dimensión y no puede serlo: ${no}` }
+  if (fila.asalariados > 0) return { valor: 'con_asalariados' }
+  if (!fila.poblacion) return { falta: 'pon la población del municipio: de ella depende el índice de pequeña dimensión' }
+  return { valor: fila.poblacion === 'hasta_2000' || fila.poblacion === 'de_2001_a_5000' ? fila.poblacion : 'mas_de_5000' }
+}
+
 export function armar131(e: Entrada131Pantalla): Resultado131 {
   const convalidado = e.convalidado ?? RDL_43_2026_CONVALIDADO
   const activas = actividadesDelTrimestre(e.actividades, e.ejercicio, e.trimestre)
@@ -102,10 +121,17 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
     const sin = (falta: string): ActividadResuelta => ({ actividad: a, fila, rendimiento: null, falta, porcentaje: null })
     if (!fila) return sin(`Faltan los datos-base de ${nombre} para ${e.ejercicio} (a 1 de enero o al alta).`)
     if (fila.temporadaDias !== null && (!fila.temporadaDesde || !fila.temporadaHasta)) return sin(`${nombre} es de temporada: pon las fechas de la temporada de ${e.ejercicio} para repartir el 131 por días. No se calcula.`)
+    if (a.profesional) return sin(`${nombre} es una actividad profesional: en módulos solo van las empresariales de la Orden. Mira su tipo en la ficha.`)
+    if (a.epigrafe && epigrafeEnLaOrden(e.ejercicio, a.epigrafe) === false) return sin(`${nombre}: ${porqueSinTabla(e.ejercicio, a.epigrafe)}. No se calcula.`)
     if (fila.sinDatosBase) return { actividad: a, fila, rendimiento: null, falta: null, porcentaje: null }
     if (!a.epigrafe) return sin(`${nombre} no tiene epígrafe: sin él no hay tabla de módulos.`)
     const tabla = tablaDe(e.ejercicio, a.epigrafe)
-    if (!tabla) return sin(`Falta la tabla de módulos del epígrafe ${a.epigrafe} para ${e.ejercicio}: no se calcula con un cero.`)
+    if (!tabla) return sin(`${nombre}: ${porqueSinTabla(e.ejercicio, a.epigrafe)}. No se calcula con un cero.`)
+    const sinUnidad = tabla.modulos.filter((m) => m.clave !== 'asalariado' && fila.unidades[m.clave] === undefined)
+    if (sinUnidad.length) return sin(`${nombre}: falta en sus datos-base ${sinUnidad.map((m) => `«${m.texto}»`).join(', ')} (pon 0 si no hay).`)
+    if (tabla.indicesEspeciales === 'autotaxis' && !fila.poblacion) return sin(`${nombre}: pon la población del municipio: de ella depende el índice de los autotaxis.`)
+    const pequena = pequenaDimensionDe(fila, tabla)
+    if ('falta' in pequena) return sin(`${nombre}: ${pequena.falta}.`)
     // El personal del año anterior: lo definitivo («anual»); si no hay, lo de 1 de enero.
     const anterior = e.filas.find((f) => f.actividadId === a.id && f.ejercicio === e.ejercicio - 1 && f.momento === 'anual')
       ?? e.filas.find((f) => f.actividadId === a.id && f.ejercicio === e.ejercicio - 1 && f.momento === 'inicio') ?? null
@@ -118,7 +144,7 @@ export function armar131(e: Entrada131Pantalla): Resultado131 {
       // Incentivo a la inversión: la tabla de la Orden sobre los bienes de esta actividad (o los sin actividad si es la única) a 1 de enero.
       amortizacion: amortizacionOrden((e.bienes ?? []).filter((b) => b.actividadId === a.id || (b.actividadId === null && activas.length === 1)), e.ejercicio, true),
       transporte: tabla.indicesEspeciales === 'transporte_mercancias' ? (fila.indiceTransporte ?? (fila.vehiculos === 1 ? 'un_vehiculo' : null)) : null,
-      pequena: null, temporadaDias: fila.temporadaDias,
+      poblacion: fila.poblacion, pequena: pequena.valor, temporadaDias: fila.temporadaDias,
       inicio: fila.inicioNueva && a.inicio ? { fecha: a.inicio, discapacidad: fila.inicioDiscapacidad } : null,
       gastosExtraordinarios: 0, otrasPercepciones: 0,
     }

@@ -5,7 +5,7 @@
 
 import { cifDeParametros, nifLimpio, nombreDeParametros } from './erp10Cliente.ts'
 import { epigrafeCifras, epigrafeTalCual } from './erp10Libros.ts'
-import { tablaDe } from './estimacion/modulosTablas.ts'
+import { epigrafeEnLaOrden, porqueSinTabla, tablaDe } from './estimacion/modulosTablas.ts'
 import { tablaIvaDe } from './estimacion/modulosIva.ts'
 
 type Fila = Record<string, unknown>
@@ -186,6 +186,7 @@ export function avisosDeModulos(actividades: readonly ActividadPropuesta[], ejer
   const avisos = [`Está en módulos. ERP10 no da sus datos-base (personal, vehículos, metros…): hay que ponerlos en «Modelo 131». Hasta entonces, ${enRecargo === delAnio.length && enRecargo > 0 ? 'el 131 no da' : 'ni el 131 ni el 303 dan'} resultado.`]
   if (enRecargo > 0 && enRecargo < delAnio.length) avisos.push(`En ${ejercicio} tiene actividades en recargo de equivalencia y otras que no: Sumied todavía no calcula el 303 con las dos cosas. Los libros sí entran.`)
   for (const a of vivas) {
+    if (epigrafeEnLaOrden(ejercicio, a.erp10_epigrafe) === false) { avisos.push(`Actividad ${a.erp10_number}: ${porqueSinTabla(ejercicio, a.erp10_epigrafe)}.`); continue }
     const faltan = [...(tablaDe(ejercicio, a.erp10_epigrafe) ? [] : ['131']), ...(a.vat_regime === 'recargo_equivalencia' || tablaIvaDe(ejercicio, a.erp10_epigrafe) ? [] : ['303'])]
     if (faltan.length) avisos.push(`Actividad ${a.erp10_number} (epígrafe ${a.erp10_epigrafe}): Sumied aún no tiene su tabla de módulos de ${ejercicio} para el ${faltan.join(' ni el ')}, y no lo calcula.`)
   }

@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { fechaIso, iaeDe, proponerAlta, type EntradaAlta, type ResumenEjercicio } from '../../../supabase/functions/_shared/erp10Alta'
 import { ClienteErp10, FrenoErp10 } from '../../../supabase/functions/_shared/erp10Cliente'
 
-const CATALOGO = new Set(['1_844', '1_8495', '1_722', '2_799', '1_799', '1_665', '1_6541', '1_834', '2_834'])
+const CATALOGO = new Set(['1_844', '1_8495', '1_722', '2_799', '1_799', '1_665', '1_6541', '1_834', '2_834', '1_6715'])
 const par = (tipo: number, cif = 'X1234567L') => ({ CIF: cif, NombreFiscal: 'Ficticia Uno', NombreComercial: 'Ficticia Uno', TipoContabilidad: tipo, DigitosPlanContable: 0 })
 const act = (Codigo: number, Epigrafe: string, TipoActividad: number, FechaInicio: number, FechaFin = 0, extra = {}) => ({ Codigo, Epigrafe, TipoActividad, NombreFiscal: '', FechaInicio, FechaFin, GrupoIngresos: 0, GrupoGastos: 0, RecargoEquivalencia: 0, ...extra })
 const resumen = (o: Partial<ResumenEjercicio> = {}): ResumenEjercicio => ({ ejercicio: 2026, emitidasPorActividad: { 1: 19 }, emitidasAnteriorImporte: 40_000, emitidasConIva: 19, recibidasConRetencion: 0, ...o })
@@ -45,15 +45,15 @@ describe('ALT1 · propuesta', () => {
     const r = proponerAlta(entrada({ parametros: par(2), actividades: [act(1, '665', 1, 20180101, 0, { RecargoEquivalencia: 1 })], resumen: resumen({ recibidasConRetencion: 2 }) }))
     expect(r.perfil).toMatchObject({ tax_regime_propuesto: 'modulos', vat_scheme_code: 'recargo_equivalencia' })
     expect(r.modelos).toEqual(['131', '111', '190'])
-    expect(r.avisos.join(' ')).toMatch(/epígrafe 665\): Sumied aún no tiene su tabla de módulos de 2026 para el 131, y no lo calcula/)
+    expect(r.avisos.join(' ')).toMatch(/Actividad 1: El epígrafe 665 no está en la Orden de módulos de 2026/)
     expect(r.avisos.join(' ')).toMatch(/el 131 no da resultado/)
     // Una en recargo y otra no, también si una se cerró este año: el 303 no se puede calcular, y se dice.
     for (const fin of [0, 20260331]) {
       const m = proponerAlta(entrada({ parametros: par(2), actividades: [act(1, '722', 1, 20180101, fin), act(2, '665', 1, 20180101, 0, { RecargoEquivalencia: 1 })] }))
       expect(m.avisos.join(' ')).toMatch(/no calcula el 303 con las dos cosas/)
     }
-    const s = proponerAlta(entrada({ parametros: par(2), actividades: [act(1, '654.1', 1, 20180101)] }))
-    expect(s.avisos.join(' ')).toMatch(/para el 131 ni el 303/)
+    const s = proponerAlta(entrada({ parametros: par(2), actividades: [act(1, '671.5', 1, 20180101)] }))
+    expect(s.avisos.join(' ')).toMatch(/epígrafe 671\.5\): Sumied aún no tiene su tabla de módulos de 2026 para el 131 ni el 303/)
   })
 
   it('en directa, el I.V.A. no se pone (como siempre)', () => {
@@ -97,7 +97,7 @@ describe('ALT1 · propuesta', () => {
 
   it('un epígrafe que no está en el catálogo, o que está en varias secciones sin acertar, para con el porqué', () => {
     expect(proponerAlta(entrada({ actividades: [act(1, '999', 1, 20180101)] })).frenos[0]).toMatch(/no está en el catálogo/)
-    const dos = new Set(['1_834', '2_834'])
+    const dos = new Set(['1_834', '2_834', '1_6715'])
     expect(proponerAlta(entrada({ actividades: [act(1, '834', 3, 20180101)], catalogoIae: dos })).frenos[0]).toMatch(/varias secciones/)
   })
 

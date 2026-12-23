@@ -31,6 +31,8 @@ export function datosFichero131(e: EntradaFichero131): { ok: true; datos: DatosF
   for (const a of conDatos) {
     const ep = (a.actividad.epigrafe ?? '').replace(/[^0-9]/g, '')
     if (ep.startsWith('6594') || ep.startsWith('6919')) return { ok: false, falta: `El epígrafe ${a.actividad.epigrafe} exige la marca auxiliar de la Nota 2 del diseño (1 o 2), que Sumied no guarda todavía: no se genera.` }
+    // Solo el 722: los demás llevan en su página el local, las mesas o el municipio, que el fichero todavía dejaría a cero.
+    if (ep !== '722') return { ok: false, falta: `El fichero oficial todavía solo sale para el epígrafe 722: el ${a.actividad.epigrafe} lleva en su página datos (local, mesas, municipio) que Sumied no traslada. Copia las casillas en la Sede.` }
     const r = a.rendimiento as { ok: true; indices: unknown[] }
     if (r.indices.length > 0) return { ok: false, falta: `«${a.actividad.descripcion}» lleva índices correctores que el fichero aún no traslada a su casilla (B1): no se genera para no declarar un detalle distinto de la página 01.` }
   }
