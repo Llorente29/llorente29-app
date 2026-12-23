@@ -1,0 +1,7 @@
+# QBO · Los cobros en duda que se confundieron con otro de Sumied (22/12). Rama claude/project-thread-ms37h7. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   1400  DATOS de QBO: los envíos a ERP10 en duda por un asiento que es de otro envío de Sumied se vuelven a mirar. La salida lee ERP10 otra vez y solo
+#         escribe si todo lo parecido es suyo. AUTORIZO con su nombre. Necesita el #1586 desplegado antes.
+# Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/qbo-dudas-ms37h7.sql
+supabase/migrations/20261223T1400_ms37h7_cobros_en_duda_que_son_nuestros.sql
