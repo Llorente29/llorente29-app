@@ -33,9 +33,10 @@ with d(id) as (
   ]::uuid[])
 )
 select clave, valor from (
-  select 1 o, 'los 54 documentos · ' || i.status clave, count(*)::text valor
-    from public.supplier_invoice i join d on d.id = i.id -- quieta: solo los 54 de «d»
-   group by i.status
+  select 1 o, 'los 54 documentos · ' || e.status clave, count(i.id)::text valor -- quieta: solo los 54 de «d»
+    from (values ('en_revision'), ('aprobada'), ('descartada')) e(status)
+    left join (public.supplier_invoice i join d on d.id = i.id) on i.status = e.status
+   group by e.status
   union all
   select 2, 'sus asientos · en proveedores', count(distinct j.id) || ' · ' || coalesce(sum(l.credit - l.debit), 0) -- quieta: solo los de «d»
     from d join public.journal_entry j on j.source_type = 'supplier_invoice' and j.source_id = d.id and j.status = 'validado'

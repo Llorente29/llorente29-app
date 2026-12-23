@@ -1,3 +1,2 @@
-# QBO · la vuelta atrás de los documentos de la carpeta de gastos: las 31 descartadas vuelven a «Por revisar».
+# QBO · los documentos de la carpeta de gastos: la 2000 no tiene vuelta atrás (se declara en aplicar.txt): sus asientos validados no se borran y suben a ERP10.
 cuenta: scripts/conta/produccion/cuentas/qbo-drive-kk3jeb.sql
-supabase/vuelta-atras/20261223T2000_kk3jeb_compras_qbo_de_drive.down.sql

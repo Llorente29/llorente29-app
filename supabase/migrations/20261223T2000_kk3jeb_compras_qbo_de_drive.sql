@@ -20,7 +20,8 @@
 -- autorizo: 20261223T2000_kk3jeb_compras_qbo_de_drive.sql (el sí de Julio, 23/12 8:21, para las 23 y las 31).
 -- destruye: update en supplier_invoice y supplier_invoice_tax, y delete en company_purchase_setting (la fila que esta misma pone).
 -- Por eso pide autorizo. Con su respaldo (conta_respaldo_kk3jeb_drive). Nada en el camino del pedido.
--- Vuelta atrás: supabase/vuelta-atras/20261223T2000_kk3jeb_compras_qbo_de_drive.down.sql
+-- SIN VUELTA ATRÁS, a propósito: un asiento validado no se borra, y a los minutos está en ERP10. Una compra mal puesta se anula en su ficha, y una
+-- descartada se recupera en la suya. Cómo estaban las 54 queda en el respaldo.
 
 create table if not exists public.conta_respaldo_kk3jeb_drive (
   invoice_id uuid primary key,

@@ -1,7 +1,7 @@
 -- supabase/staging/sql/20261223_kk3jeb_compras_qbo_de_drive_prueba.sql
 --
 -- SOLO STAGING (y una base local). Prueba de la 20261223T2000 en ROLLBACK. Son datos de producción: aquí se comprueba que, sin la empresa de QBO,
--- no hace nada, dos veces, y que su vuelta atrás tampoco. Lo demás (los importes, los asientos y las guardas) lo mira el ensayo de producción.
+-- no hace nada, dos veces (va sin vuelta atrás, y lo declara su tanda). Lo demás (los importes, los asientos y las guardas) lo mira el ensayo de producción.
 -- sin usuario: la 2000 son datos que se ponen como dueño de la base; no crea nada que use una persona.
 \set ON_ERROR_STOP 1
 begin;
@@ -17,9 +17,7 @@ do $$ begin
     raise exception 'PRUEBA kk3jeb: sin la empresa de QBO ha tocado algo.';
   end if;
 end $$;
-\i supabase/vuelta-atras/20261223T2000_kk3jeb_compras_qbo_de_drive.down.sql
 do $$ begin
-  if to_regclass('public.conta_respaldo_kk3jeb_drive') is not null then raise exception 'PRUEBA kk3jeb: la vuelta atrás no quita su respaldo.'; end if;
   raise notice 'PRUEBA kk3jeb · OK';
 end $$;
 rollback;
