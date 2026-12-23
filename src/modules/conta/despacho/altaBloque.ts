@@ -3,7 +3,7 @@
 // ALT7d · Las reglas de la pantalla «Alta en bloque» (ALT7_especificacion.md §7). PURAS: reciben lo que guardan ALT7a–c
 // (conta_alta_bloque, conta_alta_bloque_item) y el semáforo, y devuelven textos y listas. Sin base, sin pantalla.
 // Regla 7: el panel enseña todos los lotes y todos los ítems; nada se oculta.
-import type { FilaCalculada } from '@/modules/conta/despacho/semaforo'
+import { diasDesde, NOMBRE_SITUACION, type FilaCalculada } from '@/modules/conta/despacho/semaforo'
 
 /** Solo un límite de cordura (Julio 21/12: entran todos los que puedan; lo que no cabe una noche sigue la siguiente). */
 export const TOPE_LOTE = 2000
@@ -29,12 +29,45 @@ export type Item = {
 export const LOTE_ABIERTO: readonly EstadoLote[] = ['esperando', 'en_marcha', 'frenado']
 export const hayLoteAbierto = (lotes: readonly Lote[]): boolean => lotes.some((l) => LOTE_ABIERTO.includes(l.estado))
 
+export type Eleccion = {
+  fila: FilaCalculada; facturas: number; aplazado: boolean
+  /** Por qué no se puede marcar; vacío si se puede. */
+  porQueNo: string
+}
+
+/** Por qué no se puede marcar. 23/12 (Julio): los de módulos se ven, pero todavía no entran en bloque; el color no deja a nadie fuera. */
+export function porQueNoSePuede(x: FilaCalculada, hoy: Date): string {
+  const f = x.fila
+  if (!f.leido_en) return 'Sin leer de ERP10'
+  if (f.error) return 'La última lectura de ERP10 falló'
+  if (f.tipo_contabilidad === 2) return 'Módulos: todavía no se dan de alta en bloque'
+  if (f.tipo_contabilidad !== 1) return 'ERP10 no dice si va en directa o en módulos'
+  if ((diasDesde(f.leido_en, hoy) ?? 99) >= 30) return 'Leído hace 30 días o más: hay que volver a leerlo'
+  return ''
+}
+
 /**
- * Los del lote: verdes que no están en Sumied, todos, en el orden del semáforo. 21/12 (Julio): también los que tienen todas
- * las actividades de baja (se conservan sus datos); el alta los deja como empresa no activa.
+ * La lista para elegir: TODOS los que no están en Sumied (regla 7), más facturas del despacho esperando primero y después por código.
  */
-export const candidatosDelLote = (activos: readonly FilaCalculada[]): FilaCalculada[] =>
-  activos.filter((x) => x.v.color === 'verde' && !x.enSumied).slice(0, TOPE_LOTE)
+export function paraElegir(activos: readonly FilaCalculada[], facturas: Readonly<Record<string, number>>, hoy: Date = new Date()): Eleccion[] {
+  return activos.filter((x) => !x.enSumied)
+    .map((x) => ({ fila: x, facturas: facturas[x.fila.codigo] ?? 0, aplazado: !!x.fila.aplazado_en, porQueNo: porQueNoSePuede(x, hoy) }))
+    .sort((a, b) => b.facturas - a.facturas || a.fila.fila.codigo.localeCompare(b.fila.fila.codigo, 'es', { numeric: true }))
+}
+
+/** La cifra y su desglose, que suma exactamente la cifra (regla 9 del proyecto). */
+export function resumenDeEleccion(l: readonly Eleccion[]): string {
+  const despues = l.filter((e) => e.aplazado).length
+  const no = l.filter((e) => !e.aplazado && e.porQueNo).length
+  return `${l.length} fuera de Sumied: ${l.length - despues - no} se pueden marcar · ${no} todavía no · ${despues} para mirar después`
+}
+
+/** Lo que habrá que mirar de uno que no está en verde: lo que usa y Sumied no hace, y lo que falta confirmar. */
+export function porMirar(x: FilaCalculada): string {
+  const de = (c: 'rojo' | 'ambar') => x.estados.filter((e) => e.color === c).map((e) => NOMBRE_SITUACION[e.clave]).join(', ')
+  const rojo = de('rojo'), ambar = de('ambar')
+  return [rojo && `Sumied aún no lo hace: ${rojo}`, ambar && `por confirmar: ${ambar}`].filter(Boolean).join('; ')
+}
 
 /** Modalidad por defecto: simplificada; en el tramo de más de 300.000 € no hay valor por defecto (§7). */
 export const modalidadPorDefecto = (tramo: number | undefined): Modalidad | '' => (tramo === TRAMO_SIN_DEFECTO ? '' : 'simplificada')
@@ -44,7 +77,7 @@ export const fraseDeConfirmacion = (n: number): string =>
   `Se darán de alta ${n} autónomo${n === 1 ? '' : 's'} en prueba, empezando enseguida (de 07:30 a 02:45; los que no quepan siguen los días siguientes): entran con sus facturas, otros gastos/ingresos, bienes y PDF, y no sale nada a ERP10. ` +
   'A las 03:00 se cuadran; los que cuadren al céntimo se quedan en prueba hasta que un administrador pulse «Pasar a salida real» (la salida a ERP10 no se enciende sola). Se para solo si más de 3 (o más del 10 %) fallan por lo mismo.'
 
-export const textoDelBoton = (n: number): string => `Dar de alta ${n === 1 ? 'el' : 'los'} ${n} que ${n === 1 ? 'puede' : 'pueden'} pasar`
+export const textoDelBoton = (n: number): string => (n ? `Dar de alta ${n === 1 ? 'el marcado' : `los ${n} marcados`}` : 'Marca a quién dar de alta')
 
 export const NOMBRE_ESTADO_LOTE: Record<EstadoLote, string> = {
   esperando: 'Esperando para empezar', en_marcha: 'En marcha', frenado: 'Parado', acabado: 'Acabado', anulado: 'Anulado',

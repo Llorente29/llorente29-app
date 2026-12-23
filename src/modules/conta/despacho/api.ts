@@ -24,7 +24,7 @@ async function leerTodo<T>(pagina: (desde: number, hasta: number) => PromiseLike
 }
 
 export const leerLista = (cuenta: string) => leerTodo<FilaAutonomo>(
-  (d, h) => tabla('conta_semaforo_autonomo').select('codigo, nombre, nif, origen, tipo_contabilidad, lectura, leido_en, error, quitado_en, quitado_motivo').eq('account_id', cuenta).order('codigo').range(d, h),
+  (d, h) => tabla('conta_semaforo_autonomo').select('codigo, nombre, nif, origen, tipo_contabilidad, lectura, leido_en, error, quitado_en, quitado_motivo, aplazado_en').eq('account_id', cuenta).order('codigo').range(d, h),
   'No se ha podido leer la lista del semáforo')
 
 export const leerMarcas = (cuenta: string) => leerTodo<Marca>(
@@ -91,6 +91,13 @@ export const leerLotes = (cuenta: string) => leer<Lote[]>(
   tabla('conta_alta_bloque').select('id, estado, n_items, ok_por_nombre, ok_en, ok_texto, frenado_causa, frenado_n, frenado_en, acabado_en, creado_en')
     .eq('account_id', cuenta).order('creado_en', { ascending: false }),
   'No se han podido leer los lotes del alta en bloque')
+
+/** Facturas emitidas por el despacho que esperan a cada código. */
+export const leerEsperando = async (cuenta: string): Promise<Record<string, number>> =>
+  Object.fromEntries((await rpc<{ codigo: string; n: number }[]>('conta_alta_bloque_esperando', { p_despacho: cuenta })).map((x) => [x.codigo, x.n]))
+
+export const aplazar = (cuenta: string, codigo: string, si: boolean) =>
+  rpc<{ texto: string }>('conta_alta_bloque_aplazar', { p_despacho: cuenta, p_codigo: codigo, p_aplazar: si })
 
 export const leerItemsDeLotes = (cuenta: string) => leer<Item[]>(
   tabla('conta_alta_bloque_item').select('id, lote_id, codigo, orden, regimen, estado, pasos, causa, causa_texto, company_id, cuadre_estado, cuadre_diferencias, en_salida_en')
