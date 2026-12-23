@@ -1,0 +1,7 @@
+# R16b · Un día de ventas del TPV sale a ERP10 por la conexión como su libro de IVA, y una recibida con más de dos cuentas de gasto, también (23/12).
+# Rama claude/project-thread-8fw50o. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2100  AÑADE la columna conta_erp10_envio.partes y dos funciones (conta_erp10_dias_tpv_ventas y _conta_erp10_es_parte). CAMBIA en caliente once
+#         funciones de la salida a ERP10, de lo que se trae de allí y de anular un asiento. No toca filas ni manda nada a ERP10. Con AUTORIZO: algunas las llama un cron.
+cuenta: scripts/conta/produccion/cuentas/8fw50o-dia-por-la-conexion.sql
+supabase/migrations/20261223T2100_8fw50o_dia_por_la_conexion.sql

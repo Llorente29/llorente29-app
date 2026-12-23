@@ -1,0 +1,41 @@
+{
+ "_que": "QBO · los documentos de la carpeta de gastos: 23 compras que se contabilizan y 31 que se descartan · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T07:25Z",
+ "tanda": {
+  "supabase/migrations/20261223T2000_kk3jeb_compras_qbo_de_drive.sql": "3f1c18173d8761816ea0ac5e72305398"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company",
+   "public.company_account",
+   "public.company_account_link",
+   "public.company_purchase_setting",
+   "public.conta_proveedor_solo",
+   "public.document_activity",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.supplier_invoice",
+   "public.supplier_invoice_tax"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.company": 218,
+   "public.company_account": 6431,
+   "public.company_account_link": 1959,
+   "public.company_purchase_setting": 0,
+   "public.conta_proveedor_solo": 355,
+   "public.document_activity": 3657,
+   "public.journal_entry": 58491,
+   "public.journal_line": 145996,
+   "public.supplier_invoice": 29103,
+   "public.supplier_invoice_tax": 30203
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

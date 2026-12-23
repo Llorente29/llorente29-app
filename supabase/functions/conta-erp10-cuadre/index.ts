@@ -27,11 +27,13 @@ import { actividadDelCuadre, leerEmitidasSumied, leerReglasEmitidas } from "../_
 import { rutaDelEjercicio } from "../_shared/erp10EstimacionTraer.ts";
 import { ejerciciosACuadrar, filasParaGuardar } from "../_shared/erp10CuadreNoche.ts";
 import { cuadrarCasillas, leerPara130 } from "../_shared/erp10CuadreCasillas.ts";
+import { ErrorErp10 } from "../_shared/erp10Cliente.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
-const TOPE_MS = 40_000; // no se empieza otra empresa pasados 40 s
+const TOPE_MS = 60_000; // no se empieza otra empresa pasados 60 s (la función muere a los 150 s; 23/12: con 40 s solo cabían 1–3 empresas por vuelta de 5 min y no llegaban las ~230 de la noche)
+const CAIDAS_SEGUIDAS = 2; // 23/12: con ERP10 caído cada empresa gastaba ~90 s en sus timeouts; a la segunda caída seguida se corta la vuelta y se reintenta en la siguiente
 const LIMITE_MS = 135_000; // la función muere a los 150 s: antes, se corta con su motivo
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
@@ -44,13 +46,14 @@ const RUTA_ERP10: Record<LibroCuadre, string> = {
 };
 
 type Reserva = { company_id: string; account_id: string; codigo_erp10: string; noche: string; intento: number };
-type Resultado = { estado: "cuadra" | "no_cuadra" | "no_se_pudo"; diferencias: number; recuentos: Record<string, number>; motivo?: string; modulos?: boolean };
+type Resultado = { estado: "cuadra" | "no_cuadra" | "no_se_pudo"; diferencias: number; recuentos: Record<string, number>; motivo?: string; modulos?: boolean; erp10Caido?: boolean };
 
 /** Una causa que se dice tal cual en «no se pudo cuadrar» (sin datos de nadie). */
 class NoSePudo extends Error {}
 
 // deno-lint-ignore no-explicit-any
-async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): Promise<Resultado> {
+async function cuadrarEmpresa(srv: any, r0: Reserva, origen: "noche" | "ahora"): Promise<Resultado> {
+  let r = r0;
   const t0 = Date.now();
   const hayTiempo = (donde: string) => { if (Date.now() - t0 > LIMITE_MS) throw new NoSePudo(`Se acabó el tiempo (${donde}).`); };
   const companyId = r.company_id, accountId = r.account_id;
@@ -143,8 +146,11 @@ async function cuadrarEmpresa(srv: any, r: Reserva, origen: "noche" | "ahora"): 
       const donde = e instanceof Error && e.stack ? e.stack.split("\n").slice(1, 5).map((l) => l.trim()).join(" | ") : "";
       console.error(`conta-erp10-cuadre · ${e instanceof Error ? e.name : "error"} · ${donde}`);
     }
+    // 23/12 · Si ERP10 no contesta (500, timeout), no es culpa de la empresa: no gasta uno de sus 3 intentos (si no, una mala hora de ERP10 la dejaba sin cuadrar toda la noche).
+    const erp10Caido = e instanceof ErrorErp10 || (e instanceof Error && e.name === "TimeoutError");
+    if (erp10Caido) r = { ...r, intento: 1 };
     await guardarCaida(motivo);
-    return { estado: "no_se_pudo", diferencias: 0, recuentos: {}, motivo };
+    return { estado: "no_se_pudo", diferencias: 0, recuentos: {}, motivo, erp10Caido };
   } finally {
     await srv.rpc("conta_erp10_cuadre_liberar", { p_company: companyId });
   }
@@ -186,15 +192,19 @@ Deno.serve(async (req) => {
 
   // ── La noche ──
   const t0 = Date.now();
-  const r = { cuadran: 0, no_cuadran: 0, no_se_pudo: 0, aviso: "" };
+  const r = { cuadran: 0, no_cuadran: 0, no_se_pudo: 0, aviso: "", erp10_caido: false };
   try {
+    let caidas = 0;
     for (let i = 0; i < 20 && Date.now() - t0 < TOPE_MS; i++) {
       const { data: res, error } = await srv.rpc("conta_erp10_cuadre_reservar", {});
       if (error) throw new Error(`no se ha podido reservar: ${error.message}`);
       if (!res) break;
       const out = await cuadrarEmpresa(srv, res as Reserva, "noche");
+      caidas = out.erp10Caido ? caidas + 1 : 0;
+      if (caidas >= CAIDAS_SEGUIDAS) { r.erp10_caido = true; console.log("conta-erp10-cuadre · ERP10 no contesta: se corta la vuelta y se reintenta en la siguiente"); }
       if (out.estado === "cuadra") r.cuadran++; else if (out.estado === "no_cuadra") r.no_cuadran++; else r.no_se_pudo++;
       console.log(`conta-erp10-cuadre · noche ${JSON.stringify({ estado: out.estado, diferencias: out.diferencias, ...out.recuentos })}`);
+      if (r.erp10_caido) break;
     }
     // El correo de la noche: la base solo lo manda si ya no queda ninguna empresa por cuadrar, una vez, y con diferencias o caídas.
     const { data: av, error: ea } = await srv.rpc("conta_erp10_cuadre_avisar", {});

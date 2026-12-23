@@ -40,11 +40,11 @@ export interface Libro130 { ingresosComputables: number; retenciones: number; ga
 /** El documento partido por grupos: uno solo, o los de su reparto (GRP1). El suplido que no esté ya en un grupo (A1), al principal. */
 function partes(d: DocCuadre): { grupo: string | null; base: number; suplido: number }[] {
   if (d.grupos && d.grupos.length > 1) {
-    const fuera = suplidoFueraDeGrupos(d)
+    const fuera = d.suplidoNoComputa ? 0 : suplidoFueraDeGrupos(d)
     return d.grupos.map((g) => ({ grupo: g.grupo, base: g.importe, suplido: g.grupo === d.grupo ? fuera : 0 }))
   }
   // REQ3 · Una recibida cuenta lo que va al gasto (ImporteGasto de ERP10) si no es su base, como ERP10.
-  return [{ grupo: d.grupo, base: d.libro === 'recibida' && d.gasto !== undefined ? d.gasto : baseDe(d), suplido: suplidoDe(d) }]
+  return [{ grupo: d.grupo, base: d.libro === 'recibida' && d.gasto !== undefined ? d.gasto : baseDe(d), suplido: d.suplidoNoComputa ? 0 : suplidoDe(d) }]
 }
 
 /** Lo que cuenta de un lado: ingresos (emitidas y otros ingresos) y gastos (recibidas y otros gastos) del trimestre, acumulado desde el 1 de enero. */

@@ -84,7 +84,7 @@ export function traidaParaElLibro(f: Fila): FacturaParaLibro {
     ivas: tramos.map((t) => ({ pct: Number(t.pct ?? 0), base: c100(t.base ?? 0), cuota: c100(t.cuota ?? 0) })).sort((a, b) => b.pct - a.pct),
     retencionPct: f.retencion_pct == null ? null : Number(f.retencion_pct),
     emitida: { origen: 'erp10' as const, erp10: { ejercicio: Number(f.ejercicio), actividad: Number(f.actividad_erp10), numero: Number(f.numero) } },
-    suplido: c100(f.suplido),
+    ...(f.suplido_no_computa === true ? { suplidoFuera: c100(f.suplido) } : { suplido: c100(f.suplido) }),
   }
 }
 
@@ -154,7 +154,7 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
       fecha: f.fecha, nif: nifLimpio(f.nif), factura: facturaDe(f.numero), tramos,
       // A1 · También la que lleva su % y 0 € (una anulada a 0 con el 15 %): ERP10 la lleva igual (deFilaErp10).
       retencion: cuota !== 0 || pctRet !== 0 ? { base: tramos.reduce((s, x) => s + x.base, 0), pct: pctRet, cuota } : null,
-      total: c100(t.total), suplido: f.suplido ?? 0, ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, sinBaseRetencion: true, docId: id, origen: 'erp10',
+      total: c100(t.total), suplido: f.suplido ?? f.suplidoFuera ?? 0, ...(f.suplidoFuera ? { suplidoNoComputa: true as const } : {}), ...gruposDe(id), tipoFactura: null, clave340: null, sinMarcas: true, sinBaseRetencion: true, docId: id, origen: 'erp10',
     })
   }
   return out
@@ -162,7 +162,7 @@ export function docsEmitidasSumied(e: EntradaEmitidas): DocCuadre[] {
 
 // ── Lectora ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-const COLUMNAS_TRAIDA = 'id, ejercicio, numero, factura, fecha, actividad_id, actividad_erp10, cliente_nombre, cliente_nif, grupo, concepto, tramos, base, iva, retencion_pct, retencion, total, cobro_fecha, cobro_importe, cobro_datos, creado_por_nombre, creado_en, suplido'
+const COLUMNAS_TRAIDA = 'id, ejercicio, numero, factura, fecha, actividad_id, actividad_erp10, cliente_nombre, cliente_nif, grupo, concepto, tramos, base, iva, retencion_pct, retencion, total, cobro_fecha, cobro_importe, cobro_datos, creado_por_nombre, creado_en, suplido, suplido_no_computa'
 
 // deno-lint-ignore no-explicit-any
 type Srv = any

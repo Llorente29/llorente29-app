@@ -28,6 +28,8 @@ export interface PuertoApuntar {
 export type Corrige = 'emitida' | 'recibida'
 export function corrige(x: ParaEscribir): Corrige | null {
   if (x.clase === 'emitida') return x.api.rectifica ? 'emitida' : null
+  // R16b · Un día del TPV con una devolución: va en negativo y se vigila igual que una rectificativa de venta.
+  if (x.clase === 'dia') return x.api.partes?.some((q) => q.clase === 'devolucion') ? 'emitida' : null
   return x.clase === 'recibida' && x.api.abonoPorApi ? 'recibida' : null
 }
 
@@ -61,7 +63,10 @@ export async function sacarYApuntar(base: Awaited<ReturnType<typeof loQueSaleDes
     paradaDe.recibida ??= rs.find((r) => r.pararAbonos)?.porque ?? null
   }
   // Lo que ha entrado (o ya estaba) y no está apuntado en la salida de Sumied: un lote, con la huella de su fila (de la base).
-  const porApuntar = resultados.filter((r) => (r.estado === 'en_erp10' || r.estado === 'ya_estaba') && r.sinApuntar)
+  // R16b · Un día no se apunta hasta que ha entrado también su cobro: apuntado, dejaría de salir y el cobro se quedaría solo.
+  const entrado = (r: Resultado) => r.estado === 'en_erp10' || r.estado === 'ya_estaba'
+  const sinCobro = new Set(resultados.filter((r) => r.cobroDe && !entrado(r)).map((r) => r.cobroDe))
+  const porApuntar = resultados.filter((r) => entrado(r) && r.sinApuntar && !sinCobro.has(r.entryId))
   let sinApuntar: string | null = null
   if (porApuntar.length) {
     const deLaBase = partidasDeLoQueSale(base.salen)
@@ -106,6 +111,9 @@ export const PARADA_SUBCLASE: Record<Subclase, string> = {
   recibida_isp: 'Es de inversión del sujeto pasivo y es de las primeras de esta sociedad: no sale sola. Sácala con «Salida a ERP10» (la primera, sola), compruébala en el paso 3 y después saca las demás con el botón; las siguientes ya saldrán solas.',
 }
 
+/** R16b · Lo que la cola deja parado hasta que se comprueba el primer día. */
+export const PARADO_PRIMER_DIA = 'Es de los primeros días de ventas del TPV de esta sociedad: no sale solo. Sácalo con «Salida a ERP10» (el primero, solo), compruébalo en el paso 3 y después saca los demás con el botón; los siguientes ya saldrán solos.'
+
 // ── La cola ─────────────────────────────────────────────────────────────────────────
 
 export type EnCola = { entry_id: string; account_id: string; company_id: string; entry_date: string }
@@ -115,6 +123,8 @@ export type EmpresaEnCola = {
   base(mes: string): Promise<BaseCruda>; puerto(mes: string): PuertoEscribir & PuertoApuntar
   /** A28 · Si la subclase ya está probada (salió una y se igualó después). Sin esto, ninguna subclase sale sola. */
   probada?(sub: Subclase): Promise<Probada>
+  /** R16b · Si el primer día del TPV ya salió (con el botón, solo) y se igualó después. */
+  diaProbado?(): Promise<boolean>
   /** ESP5 · El aviso de una rectificativa (ESP7: o de un abono) que ERP10 no guardó como se mandó: mientras esté sin mirar, no sale ninguna otra de su clase. */
   rectificativaSinMirar?(clase: Corrige): Promise<string | null>
 }
@@ -164,6 +174,7 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
       if (p.turno && !(turno = await p.turno(g.companyId))) { r.ocupadas += [...g.meses.values()].flat().length; continue }
       // ESP5 · ¿Hay una rectificativa que ERP10 guardó mal y nadie ha mirado? Se mira una vez, y solo si sale alguna.
       const sinMirar = new Map<Corrige, string | null>()
+      let diaProbado: boolean | null = null
       for (const [mes, ids] of g.meses) {
         if (tope()) { r.para_la_siguiente += ids.length; continue }
         const base = await loQueSaleDesdeLaBase(await e.base(mes), ids)
@@ -198,6 +209,17 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
               continue
             }
           }
+          // R16b · El primer día del TPV lo saca una persona, solo, y lo comprueba en el paso 3, como con el botón.
+          if (x.clase === 'dia' && e.diaProbado) {
+            diaProbado ??= await e.diaProbado()
+            if (!diaProbado) {
+              const t = await puerto.tomar(x.entryId, 'emitida')
+              if (t.tomado) { await puerto.poner(t.envio.id, { estado: 'no_pudo', motivo: PARADO_PRIMER_DIA, intentos: Math.max(3, t.envio.intentos) }); r.parados++ }
+              // Con la factura dentro y el cobro sin entrar: también espera a una persona (el botón lo termina).
+              else if (t.envio.estado === 'en_erp10' && !t.envio.lote_id) await puerto.poner(t.envio.id, { intentos: Math.max(3, t.envio.intentos), como: 'excel' })
+              continue
+            }
+          }
           const sub = subclaseDe(x)
           if (!sub) { salen.push(x); continue }
           if (!probadas.has(sub)) { const pr = e.probada ? await e.probada(sub) : null; probadas.set(sub, !!pr?.primera && pr.igualada) }
@@ -212,11 +234,19 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
         const hecho = await sacarYApuntar({ ...base, salen, noSalen: [] }, puerto, tope)
         // ESP4 · Lo que al armarlo no cabe por la conexión (un abono): parado con su porqué, y la cola no lo vuelve a coger.
         for (const x of hecho.resultados) {
-          if (!x.noSale || (x.clase !== 'recibida' && x.clase !== 'emitida')) continue
-          const t = await puerto.tomar(x.entryId, x.clase)
+          if (!x.noSale || (x.clase !== 'recibida' && x.clase !== 'emitida' && x.clase !== 'dia')) continue
+          const t = await puerto.tomar(x.entryId, x.clase === 'dia' ? 'emitida' : x.clase)
           if (!t.tomado) continue
           await puerto.poner(t.envio.id, { estado: 'no_pudo', motivo: x.porque ?? null, como: 'excel' })
           r.parados++
+        }
+        // R16b · Un día con su factura dentro y el cobro sin entrar se vuelve a intentar, tres veces; después espera a una persona.
+        for (const x of hecho.resultados) {
+          if (!x.cobroDe || x.estado === 'en_erp10' || x.estado === 'ya_estaba') continue
+          const t = await puerto.tomar(x.cobroDe, 'emitida')
+          if (t.tomado) continue
+          const intentos = t.envio.intentos + 1
+          await puerto.poner(t.envio.id, { intentos, ...(intentos > 3 ? { como: 'excel' } : {}) })
         }
         r.en_erp10 += hecho.resultados.filter((x) => x.estado === 'en_erp10').length
         r.ya_estaban += hecho.resultados.filter((x) => x.estado === 'ya_estaba').length

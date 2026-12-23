@@ -9,7 +9,7 @@ import { carpetaDe, type BaseCruda } from './erp10DesdeLaBase.ts'
 import { marcarIspInterior } from './erp10IspInterior.ts'
 import { contenidoDeAsiento, huellaAsiento } from './erp10Huella.ts'
 import { todas } from './erp10LibroLeer.ts'
-import { numeroErp10, type Envio, type PuertoEscribir, type Subclase } from './erp10Escribir.ts'
+import { numeroErp10, type Envio, type ParteEnviada, type PuertoEscribir, type Subclase } from './erp10Escribir.ts'
 import type { Probada, PuertoApuntar } from './erp10Sacar.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -30,12 +30,13 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
   const { data: ab } = await db.from('conta_erp10_salida_empresa').select('abonos_solos').eq('company_id', companyId).maybeSingle()
   // R16 · Y el libro de IVA de cada día del TPV (conta_erp10_dias_tpv_libro, de la 20261122T0810): un día repartido no sale por
   // la conexión como una sola factura (Julio, 22/11).
-  const [porSalir, recibidas, emitidas, asientos, dias, libroDias] = await Promise.all([
+  // R16b · Y cuánto vende cada una de sus facturas en cada cuenta.
+  const [porSalir, recibidas, emitidas, asientos, dias, libroDias, ventasDias] = await Promise.all([
     leer('conta_erp10_por_salir'), leer('conta_erp10_recibidas_por_salir'), leer('conta_erp10_emitidas_por_salir'),
-    leer('conta_erp10_asientos_por_salir'), leer('conta_erp10_dias_tpv_por_salir'), leer('conta_erp10_dias_tpv_libro'),
+    leer('conta_erp10_asientos_por_salir'), leer('conta_erp10_dias_tpv_por_salir'), leer('conta_erp10_dias_tpv_libro'), leer('conta_erp10_dias_tpv_ventas'),
   ])
   // A30 · Las ISP, si son de España (las únicas que salen por la conexión).
-  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, abonosSolos: ab?.abonos_solos === true, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
+  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, ventasDias, abonosSolos: ab?.abonos_solos === true, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
 }
 
 /**
@@ -46,9 +47,10 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
  * que se rehace puede ser ese mismo. Queda en duda para una persona, no se manda otra vez.
  */
 export async function numerosUsados(srv: Db, o: { accountId: string; companyId: string }, entryId: string): Promise<Set<string>> {
-  const filas = await todas((a, b) => srv.from('conta_erp10_envio').select('erp10_ejercicio, erp10_serie, erp10_documento, cobro_serie, cobro_documento, journal_entry!inner(status)').eq('company_id', o.companyId).eq('account_id', o.accountId)
+  const filas = await todas((a, b) => srv.from('conta_erp10_envio').select('erp10_ejercicio, erp10_serie, erp10_documento, cobro_serie, cobro_documento, partes, journal_entry!inner(status)').eq('company_id', o.companyId).eq('account_id', o.accountId)
     .eq('estado', 'en_erp10').eq('journal_entry.status', 'validado').neq('entry_id', entryId).order('id').range(a, b), 'los números de ERP10 que ya son de Sumied')
-  return new Set(filas.flatMap((x) => [numeroErp10(x.erp10_ejercicio, x.erp10_serie, x.erp10_documento), ...(x.cobro_documento ? [numeroErp10(x.erp10_ejercicio, x.cobro_serie, x.cobro_documento)] : [])]))
+  return new Set(filas.flatMap((x) => [numeroErp10(x.erp10_ejercicio, x.erp10_serie, x.erp10_documento), ...(x.cobro_documento ? [numeroErp10(x.erp10_ejercicio, x.cobro_serie, x.cobro_documento)] : []),
+    ...((x.partes ?? []) as ParteEnviada[]).filter((q) => q.documento).map((q) => numeroErp10(q.ejercicio, q.serie, q.documento))]))
 }
 
 /**
@@ -134,7 +136,8 @@ export async function soltarTurno(srv: Db, companyId: string, turno: string): Pr
  */
 export async function rectificativaSinMirar(srv: Db, o: { accountId: string; companyId: string; clase: 'emitida' | 'recibida' }): Promise<string | null> {
   const { data, error } = await srv.from('conta_erp10_envio').select('por_mirar, creado_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
-    .eq('clase', o.clase).eq('estado', 'en_erp10').not('por_mirar', 'is', null).order('creado_en', { ascending: false }).limit(1)
+    // R16b · Sin mirar el estado: la devolución de un día que se cortó después también cuenta.
+    .eq('clase', o.clase).not('por_mirar', 'is', null).order('creado_en', { ascending: false }).limit(1)
   if (error) throw new Error(`no se ha podido mirar cómo quedaron ${o.clase === 'emitida' ? 'las rectificativas' : 'los abonos'} en ERP10: ${error.message}`)
   const ultima = ((data ?? []) as { por_mirar: string; creado_en: string }[])[0]
   if (!ultima) return null
@@ -181,6 +184,20 @@ export async function subclaseProbada(db: Db, o: { accountId: string; companyId:
   const { data: ig, error: e2 } = await db.from('conta_erp10_igualado').select('id').eq('company_id', o.companyId).eq('account_id', o.accountId).gt('igualado_en', primera).limit(1)
   if (e2) throw new Error(`no se ha podido leer el paso 3: ${e2.message}`)
   return { primera, igualada: ((ig ?? []) as unknown[]).length > 0 }
+}
+/**
+ * R16b · ¿Ha salido ya a ERP10 un día del TPV de esta sociedad y se ha dado por igualada después en el paso 3? Es la misma puerta que
+ * pone el botón al primer día (conta-erp10-escribir): sin ella, la cola sacaría sola la primera de una forma que nadie ha comprobado.
+ */
+export async function diaProbado(db: Db, o: { accountId: string; companyId: string }): Promise<boolean> {
+  const { data, error } = await db.from('conta_erp10_envio').select('creado_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
+    .eq('clase', 'emitida').eq('dia', true).eq('estado', 'en_erp10').order('creado_en', { ascending: true }).limit(1)
+  if (error) throw new Error(`no se ha podido leer qué días del TPV han salido ya a ERP10: ${error.message}`)
+  const primero = ((data ?? []) as { creado_en: string }[])[0]?.creado_en
+  if (!primero) return false
+  const { data: ig, error: e2 } = await db.from('conta_erp10_igualado').select('id').eq('company_id', o.companyId).eq('account_id', o.accountId).gt('igualado_en', primero).limit(1)
+  if (e2) throw new Error(`no se ha podido leer el paso 3: ${e2.message}`)
+  return ((ig ?? []) as unknown[]).length > 0
 }
 
 

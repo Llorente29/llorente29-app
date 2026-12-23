@@ -271,11 +271,13 @@ export async function leerAsientosPorSalir(companyId: string, mes: string): Prom
 // Antes de leer los días, la salida da de alta en Sumied a los clientes con NIF que no tienen su 430 (y lo dice).
 export async function leerDiasTpvPorSalir(companyId: string, mes: string, quien: string | null = null): Promise<DiasPorSalir> {
   const altas = await rpc<{ nif: string; nombre: string; codigo: string; nuevo: boolean }[] | null>('conta_erp10_clientes_tpv', { p_company: companyId, p_mes: mes, p_quien_nombre: quien })
-  const [dias, libro] = await Promise.all([
+  const [dias, libro, ventas] = await Promise.all([
     rpc<Record<string, unknown>>('conta_erp10_dias_tpv_por_salir', { p_company: companyId, p_mes: mes }),
     rpc<Record<string, unknown>>('conta_erp10_dias_tpv_libro', { p_company: companyId, p_mes: mes }),
+    // R16b · Cuánto vende cada factura en cada cuenta (de la 20261223T2100_8fw50o_dia_por_la_conexion).
+    rpc<Record<string, unknown>>('conta_erp10_dias_tpv_ventas', { p_company: companyId, p_mes: mes }),
   ])
-  return { ...aDias(dias, libro), altas: (altas ?? []).filter((x) => x.nuevo).map((x) => ({ nif: x.nif, nombre: x.nombre, codigo: x.codigo })) }
+  return { ...aDias(dias, libro, ventas), altas: (altas ?? []).filter((x) => x.nuevo).map((x) => ({ nif: x.nif, nombre: x.nombre, codigo: x.codigo })) }
 }
 
 // ── X33 · QBO a ERP10: «Las facturas las emite Cegid» y los asientos de GoCardless ─────────────────────────────────
