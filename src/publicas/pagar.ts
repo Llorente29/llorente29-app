@@ -17,12 +17,13 @@
 //     cobro lo apunta el aviso del banco (conta-redsys-aviso).
 // Todo lo que viene de la base se pinta como TEXTO (textContent), nunca como HTML.
 
+import { pintarPresupuesto, type DatosPresupuesto, type Respuesta } from './presupuesto'
 import { dondeSePaga, irARedsys, metodosEnFrase, quienConfirma } from './pagarPuro'
 
 const URL_BASE = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const CLAVE = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
-interface Enlace {
+interface Enlace extends Pick<DatosPresupuesto, 'forma' | 'transferencia' | 'aceptado' | 'rechazado'> {
   estado: 'abierto' | 'pagado' | 'cobrada' | 'anulado' | 'sin_cobro' | 'no_existe'
   empresa?: string | null
   color?: string | null
@@ -83,7 +84,7 @@ function cabecera(e: Enlace, raiz: HTMLElement) {
     : e.tipo === 'extra'
     ? [['Nota', e.factura], ['Trabajo extra', e.concepto], ['A pagar', e.total != null ? euros(e.total) : null]]
     : e.tipo === 'presupuesto'
-    ? [['Presupuesto', e.factura], ['Concepto', e.concepto], ['Total', e.total != null ? euros(e.total) : null]]
+    ? [['Presupuesto', e.factura], ['Concepto', e.concepto]]
     : [['Factura', e.factura], ['Fecha', fecha(e.fecha)], ['Vence', fecha(e.vence)], ['Total', e.total != null ? euros(e.total) : null]]) as [string, string | null | undefined][]
   for (const [k, v] of filas) {
     dl.append(el('dt', k), el('dd', v || '—'))
@@ -98,12 +99,15 @@ async function arrancar() {
   const q = new URLSearchParams(window.location.search)
   const token = q.get('t') ?? ''
   const vuelta = q.get('vuelta')
-  const solo = (texto: string, tono: 'bien' | 'mal' = 'mal') => raiz.replaceChildren(el('h1', 'Pagar la factura'), el('p', texto, { class: 'aviso', 'data-tono': tono, role: tono === 'mal' ? 'alert' : 'status' }))
+  let titulo = 'Pagar la factura'
+  const solo = (texto: string, tono: 'bien' | 'mal' = 'mal') => raiz.replaceChildren(el('h1', titulo), el('p', texto, { class: 'aviso', 'data-tono': tono, role: tono === 'mal' ? 'alert' : 'status' }))
   if (!/^[0-9a-f]{64}$/.test(token)) { solo('Este enlace no está completo. Ábrelo otra vez desde el correo.'); return }
   try {
     const e = await llamar<Enlace>('/rest/v1/rpc/conta_enlace_pago_ver', { p_token: token })
-    const cosa = e.tipo === 'recibo' ? 'el recibo' : e.tipo === 'extra' ? 'la nota' : e.tipo === 'presupuesto' ? 'el presupuesto' : 'la factura'
-    raiz.replaceChildren(el('h1', `Pagar ${cosa}`))
+    const cosa = e.tipo === 'recibo' ? 'el recibo' : e.tipo === 'extra' ? 'la nota' : 'la factura'
+    titulo = e.tipo === 'presupuesto' ? 'Tu presupuesto' : `Pagar ${cosa}`
+    document.title = titulo
+    raiz.replaceChildren(el('h1', titulo))
     if (e.estado === 'no_existe') { solo('Este enlace no existe. Ábrelo otra vez desde el correo.'); return }
     if (e.estado === 'pagado' || (vuelta === 'ok' && e.estado !== 'abierto')) {
       raiz.append(el('p', e.pagado?.importe != null
@@ -120,6 +124,18 @@ async function arrancar() {
     if (e.estado === 'sin_cobro') { solo(`${e.empresa ?? 'La empresa'} aún no cobra con tarjeta por aquí. Pregúntale cómo pagar.`); return }
     if (vuelta === 'no') raiz.append(el('p', 'No se ha hecho ningún pago. Puedes intentarlo otra vez.', { class: 'aviso', 'data-tono': 'mal', role: 'status' }))
     const caja = cabecera(e, raiz)
+    const abrirPago = async () => {
+      const r = await llamar<{ ok: boolean; url?: string; texto?: string; redsys?: { url: string; campos: Record<string, string> } }>('/functions/v1/conta-pago', { token, origen: window.location.origin })
+      if (r.ok && r.redsys) { irARedsys(r.redsys).submit(); return }
+      if (!r.ok || !r.url) throw new Error(r.texto || 'No se ha podido abrir el pago.')
+      window.location.assign(r.url)
+    }
+    const comoSePaga = `Pagas en ${dondeSePaga(e.proveedor)}, con ${metodosEnFrase(e.metodos)}. ${e.empresa ?? 'La empresa'} no ve los datos de tu tarjeta.`
+    if (e.tipo === 'presupuesto') {
+      caja.append(el('p', euros(Number(e.pendiente ?? 0)), { class: 'importe' }), el('p', 'IVA incluido', { class: 'ayuda' }))
+      pintarPresupuesto(e, { caja, euros, fecha, pagar: abrirPago, comoSePaga, responder: (respuesta, motivo) => llamar<Respuesta>('/rest/v1/rpc/conta_crm_presupuesto_responder', { p_token: token, p_respuesta: respuesta, p_motivo: motivo }) })
+      return
+    }
     caja.append(el('p', euros(Number(e.pendiente ?? 0)), { class: 'importe' }), el('p', 'Pendiente de pagar', { class: 'ayuda' }))
     const metodos = el('ul', null, { class: 'metodos', 'aria-label': 'Puedes pagar con' })
     for (const m of e.metodos ?? []) metodos.append(el('li', m === 'bizum' ? 'Bizum' : 'Tarjeta'))
@@ -129,16 +145,13 @@ async function arrancar() {
     boton.addEventListener('click', async () => {
       fallo.hidden = true; boton.disabled = true; boton.textContent = 'Abriendo el pago…'
       try {
-        const r = await llamar<{ ok: boolean; url?: string; texto?: string; redsys?: { url: string; campos: Record<string, string> } }>('/functions/v1/conta-pago', { token, origen: window.location.origin })
-        if (r.ok && r.redsys) { irARedsys(r.redsys).submit(); return }
-        if (!r.ok || !r.url) throw new Error(r.texto || 'No se ha podido abrir el pago.')
-        window.location.assign(r.url)
+        await abrirPago()
       } catch (x) {
         fallo.textContent = (x as Error).message; fallo.hidden = false
         boton.disabled = false; boton.textContent = `Pagar ${euros(Number(e.pendiente ?? 0))}`
       }
     })
-    caja.append(fallo, boton, el('p', `Pagas en ${dondeSePaga(e.proveedor)}, con ${metodosEnFrase(e.metodos)}. ${e.empresa ?? 'La empresa'} no ve los datos de tu tarjeta.`, { class: 'ayuda' }))
+    caja.append(fallo, boton, el('p', comoSePaga, { class: 'ayuda' }))
   } catch (x) {
     solo((x as Error).message)
   }

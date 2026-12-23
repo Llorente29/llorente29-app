@@ -61,7 +61,7 @@ try {
   assert.match(dicho, /Creación de sociedad: 1\.210 €, IVA incluido/); assert.match(dicho, /pagar\.html\?t=a{64}/)
   await foto(p, 'mensaje')
   await texto.fill('Sin enlace'); await l.getByRole('button', { name: 'Mandar presupuesto de 1.210 €' }).click()
-  await l.getByRole('alert').getByText('Al mensaje le falta el enlace de pago.').waitFor()
+  await l.getByRole('alert').getByText('Al mensaje le falta el enlace del presupuesto.').waitFor()
   await callar(p); await texto.fill(dicho)
   await l.getByRole('button', { name: 'Mandar presupuesto de 1.210 €' }).click()
   await dice(p, 'Presupuesto de 1.210 € en camino a Panadería Inventada SL, por correo y WhatsApp. Está ahora en «Propuesta enviada».')
@@ -76,6 +76,10 @@ try {
   await dice(a, 'Apuntado: Estudio Hipotético SL ha pagado 726 €. Queda la tarea de hacer su factura.')
   await a.getByText('Hacer la factura de Estudio Hipotético SL').first().waitFor(); await a.getByText('Ha pagado', { exact: true }).waitFor(); await callar(a); await foto(a, 'pagado')
   const b = await abrir(1440, 900, `${ficha('v8')}`, '.pre-lista'); await b.getByText('Pagado con Bizum').waitFor(); await b.getByText('Sin valor').waitFor()
+
+  // EMB6 · Lo que ha contestado el cliente.
+  const ac = await abrir(1440, 1000, ficha('v6'), '.pre-lista'); await ac.getByText('Aceptado, sin pagar').waitFor(); await ac.getByText('Falta su transferencia, con el concepto P-NPQ234').waitFor(); await ac.getByText('Acepta el presupuesto', { exact: true }).waitFor(); await foto(ac, 'aceptado')
+  const re = await abrir(1440, 1000, ficha('v7'), '.pre-lista'); await re.getByText('dijo que no le interesa: «Me lo hace un conocido»').waitFor(); await foto(re, 'no-le-interesa')
 
   // Sin tarjeta por enlace: transferencia. Lo de Bitrix24 no tiene botón.
   const s = await abrir(1440, 1000, ficha('v5', '&sintpv=1'), '.cln-ficha'); await boton(s).click()

@@ -72,6 +72,7 @@ const tablas: Record<string, Fila[]> = {
     bx('b1', 'Óptica Inventada SL', 'a', 2, 500), bx('b2', 'Librería Hipotética SL', 'b', 6, 1200), bx('b3', 'Imprenta Imaginaria SL', 'c', 1, 900),
   ].filter(() => !vacia),
   conta_crm_actividad: [
+    { id: 'h0', registro_id: 'v6', tipo: 'sistema', datos: { respuesta: 'acepta', texto: 'Ha aceptado el presupuesto P-NPQ234: Asesoría mensual, 3.600,00 €' }, origen: 'presupuesto', autor_id: null, at: dia(0, 9) },
     { id: 'h1', registro_id: 'v6', tipo: 'wa_entrada', datos: { texto: 'Lo estoy mirando con mi socio, mañana os digo.' }, origen: 'whatsapp', autor_id: null, at: dia(-1, 17) },
     { id: 'h2', registro_id: 'v6', tipo: 'cambio', datos: { cambios: { paso_id: { antes: 'v-en_conversacion', despues: 'v-propuesta_enviada' }, importe: { antes: null, despues: 3600 } } }, origen: 'pantalla', autor_id: 'u1', at: dia(-2, 10) },
     { id: 'h3', registro_id: 'v6', tipo: 'correo_salida', datos: { asunto: 'Propuesta', texto: 'Os adjunto la propuesta para poner al día la contabilidad.' }, origen: 'pantalla', autor_id: 'u1', at: dia(-2, 9) },
@@ -100,14 +101,16 @@ const RPC: Record<string, (a: Fila) => unknown> = {
   // EMB5 · El presupuesto. ?sintpv=1: ninguna cobra con enlace. v4 ya tiene uno mandado y abierto; v8, uno pagado y otro sin valor.
   conta_crm_presupuesto_formas: () => [{ id: 'e1', nombre: 'Asesoría Inventada', titular: 'Asesoría Inventada SL', enlace: !p.has('sintpv'), metodos: p.has('sintpv') ? [] : ['tarjeta', 'bizum'], iban: 'ES0000000000000000000000' }, { id: 'e2', nombre: 'Gestoría de Mentira', titular: 'Gestoría de Mentira SL', enlace: false, metodos: [], iban: null }],
   conta_crm_presupuestos: ({ p_registro }) => (tablas.presupuestos ??= [
-    { id: 'pr1', registro_id: 'v4', referencia: 'P-ABC234', concepto: 'Asesoría mensual', importe_cent: 72600, forma: 'enlace', estado: 'enviado', canales: ['correo'], enviado_at: dia(-1, 10), pagado_at: null, pagado_cent: null, metodo: null, token: 'f'.repeat(64), aperturas: 2, abierto_at: dia(0, 9) },
+    { id: 'pr1', registro_id: 'v4', referencia: 'P-ABC234', concepto: 'Asesoría mensual', importe_cent: 72600, forma: 'enlace', estado: 'enviado', canales: ['correo'], enviado_at: dia(-1, 10), pagado_at: null, pagado_cent: null, metodo: null, token: 'f'.repeat(64), aperturas: 2, abierto_at: dia(0, 9), aceptado_at: null, rechazado_at: null, rechazo_motivo: null },
+    { id: 'pr4', registro_id: 'v6', referencia: 'P-NPQ234', concepto: 'Asesoría mensual', importe_cent: 360000, forma: 'transferencia', estado: 'enviado', canales: ['correo'], enviado_at: dia(-2, 9), pagado_at: null, pagado_cent: null, metodo: null, token: 'c'.repeat(64), aperturas: 3, abierto_at: dia(0, 9), aceptado_at: dia(0, 9), rechazado_at: null, rechazo_motivo: null },
+    { id: 'pr5', registro_id: 'v7', referencia: 'P-RST678', concepto: 'Creación de sociedad', importe_cent: 100000, forma: 'enlace', estado: 'enviado', canales: ['whatsapp'], enviado_at: dia(-4, 9), pagado_at: null, pagado_cent: null, metodo: null, token: 'd'.repeat(64), aperturas: 1, abierto_at: dia(-1, 9), aceptado_at: null, rechazado_at: dia(-1, 9), rechazo_motivo: 'Me lo hace un conocido' },
     { id: 'pr2', registro_id: 'v8', referencia: 'P-DEF567', concepto: 'Asesoría mensual', importe_cent: 210000, forma: 'enlace', estado: 'pagado', canales: ['correo', 'whatsapp'], enviado_at: dia(-3, 10), pagado_at: dia(-1, 12), pagado_cent: 210000, metodo: 'bizum', token: null, aperturas: 1, abierto_at: dia(-1, 12) },
     { id: 'pr3', registro_id: 'v8', referencia: 'P-GHJ892', concepto: 'Asesoría mensual', importe_cent: 240000, forma: 'enlace', estado: 'anulado', canales: ['correo'], enviado_at: dia(-6, 10), pagado_at: null, pagado_cent: null, metodo: null, token: null, aperturas: 0, abierto_at: null }]).filter((x) => x.registro_id === p_registro),
-  conta_crm_presupuesto_preparar: ({ p_registro, p_concepto, p_importe_cent, p_forma }) => { borrador = { id: `pr${Date.now()}`, registro_id: p_registro, referencia: 'P-KLM345', concepto: p_concepto, importe_cent: p_importe_cent, forma: p_forma, token: p_forma === 'enlace' ? 'a'.repeat(64) : null }
-    return { id: borrador.id, referencia: 'P-KLM345', token: borrador.token, iban: p_forma === 'enlace' ? null : 'ES0000000000000000000000', titular: 'Asesoría Inventada SL' } },
+  conta_crm_presupuesto_preparar: ({ p_registro, p_concepto, p_importe_cent, p_forma }) => { borrador = { id: `pr${Date.now()}`, registro_id: p_registro, referencia: 'P-KLM345', concepto: p_concepto, importe_cent: p_importe_cent, forma: p_forma, token: 'a'.repeat(64) }
+    return { id: borrador.id, referencia: 'P-KLM345', enlace: borrador.token, iban: p_forma === 'enlace' ? null : 'ES0000000000000000000000', titular: 'Asesoría Inventada SL' } },
   conta_crm_presupuesto_mandar: ({ p_canales, p_texto, p_paso }) => {
     const b = borrador!
-    if (b.token && !String(p_texto).includes(String(b.token))) throw new Error('Al mensaje le falta el enlace de pago.')
+    if (b.token && !String(p_texto).includes(String(b.token))) throw new Error('Al mensaje le falta el enlace del presupuesto.')
     for (const x of tablas.presupuestos) if (x.registro_id === b.registro_id && x.estado === 'enviado') x.estado = 'anulado'
     tablas.presupuestos.unshift({ ...b, estado: 'enviado', canales: p_canales, enviado_at: new Date().toISOString(), pagado_at: null, pagado_cent: null, metodo: null, aperturas: 0, abierto_at: null })
     tocar(b.registro_id, { importe: Number(b.importe_cent) / 100, ...(p_paso ? { paso_id: p_paso, paso_desde: new Date().toISOString() } : {}) })

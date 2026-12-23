@@ -57,7 +57,7 @@ export default function MandarPresupuesto({ cuenta, t, pasos, campos, conversaci
     try {
       const cent = Math.round(n * 100)
       const p = await api.prepararPresupuesto(t.id, empresa.id, concepto.trim(), cent, forma)
-      setMensaje({ id: p.id, cent, ...mensajeDe({ empresa, concepto: concepto.trim(), cent, preparado: p, url: p.token ? urlPago(window.location.origin, p.token) : null }) })
+      setMensaje({ id: p.id, cent, ...mensajeDe({ empresa, concepto: concepto.trim(), cent, preparado: p, url: urlPago(window.location.origin, p.enlace) }) })
     } catch (e) { setError((e as Error).message) } finally { setPreparando(false) }
   }
   const mandar = async () => {

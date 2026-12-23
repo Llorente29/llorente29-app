@@ -8,21 +8,19 @@ import { urlPago } from '@/modules/conta/crm/suspension/modelo'
 import type { Hacer } from '../PanelEmbudo'
 import * as api from './api'
 import { eur } from './modelo'
-import { comoVa, METODOS, type Metodo, type Presupuesto } from './presupuesto'
-
-const ESTADO = { enviado: 'Sin pagar', pagado: 'Pagado', anulado: 'Sin valor' } as const
+import { comoVa, etiqueta, METODOS, type Metodo, type Presupuesto } from './presupuesto'
 
 export default function PresupuestosFicha({ lista, nombre, fijo, ocupado, hacer, decir }: {
   lista: readonly Presupuesto[]; nombre: string; fijo: boolean; ocupado: boolean; hacer: Hacer; decir: (ok: boolean, texto: string) => void
 }) {
   const [abierto, setAbierto] = useState<'pagado' | 'quitar' | null>(null)
   const copiar = (p: Presupuesto) => void navigator.clipboard.writeText(urlPago(window.location.origin, p.token!))
-    .then(() => decir(true, `Copiado el enlace de pago de ${eur(p.importe_cent)}.`), () => decir(false, 'El navegador no ha dejado copiar el enlace.'))
+    .then(() => decir(true, `Copiado el enlace del presupuesto de ${eur(p.importe_cent)}.`), () => decir(false, 'El navegador no ha dejado copiar el enlace.'))
   return (
     <section className="cln-tarjeta pre-lista" aria-label="Presupuestos">
       {lista.map((p) => (
         <article key={p.id} data-estado={p.estado}>
-          <div className="pre-linea"><b>{p.concepto}</b><b className="pre-cifra">{eur(p.pagado_cent ?? p.importe_cent)}</b><span className="pre-estado">{ESTADO[p.estado]}</span></div>
+          <div className="pre-linea"><b>{p.concepto}</b><b className="pre-cifra">{eur(p.pagado_cent ?? p.importe_cent)}</b><span className="pre-estado" data-tono={etiqueta(p).tono}>{etiqueta(p).texto}</span></div>
           <small>{comoVa(p)}</small>
           {p.estado === 'enviado' && !fijo && (
             <div className="pre-botones">
@@ -31,7 +29,7 @@ export default function PresupuestosFicha({ lista, nombre, fijo, ocupado, hacer,
                 {METODOS.map((m) => <button key={m.clave} type="button" className="tar-boton" disabled={ocupado} onClick={() => void hacer(async () => { await api.presupuestoPagado(p.id, m.clave as Metodo); return `Apuntado: ${nombre} ha pagado ${eur(p.importe_cent)}. Queda la tarea de hacer su factura.` }).then(() => setAbierto(null))}>{m.nombre}</button>)}
                 <button type="button" className="tar-enlace" onClick={() => setAbierto(null)}>Volver</button>
               </> : abierto === 'quitar' ? <>
-                <span>{p.forma === 'enlace' ? 'El enlace dejará de funcionar.' : 'Quedará sin valor.'} A {nombre} no se le avisa.</span>
+                <span>El enlace dejará de funcionar. A {nombre} no se le avisa.</span>
                 <button type="button" className="tar-boton" disabled={ocupado} onClick={() => void hacer(async () => { await api.presupuestoSinEfecto(p.id); return `El presupuesto de ${eur(p.importe_cent)} ya no vale.` }).then(() => setAbierto(null))}>Sí, dejarlo sin valor</button>
                 <button type="button" className="tar-enlace" onClick={() => setAbierto(null)}>Volver</button>
               </> : <>

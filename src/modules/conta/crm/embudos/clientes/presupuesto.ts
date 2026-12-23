@@ -10,12 +10,14 @@ export type Forma = 'enlace' | 'transferencia'
 export type Metodo = 'tarjeta' | 'bizum' | 'transferencia' | 'efectivo'
 /** Con qué puede cobrar una empresa (conta_crm_presupuesto_formas). */
 export interface EmpresaCobro { id: string; nombre: string; titular: string; enlace: boolean; metodos: ('tarjeta' | 'bizum')[]; iban: string | null }
-/** Lo que devuelve prepararlo: con enlace, su token; por transferencia, el IBAN. */
-export interface Preparado { id: string; referencia: string; token: string | null; iban: string | null; titular: string }
+/** Lo que devuelve prepararlo: `enlace`, el token de su enlace, y, por transferencia, el IBAN. */
+export interface Preparado { id: string; referencia: string; enlace: string; iban: string | null; titular: string }
 /** Uno ya mandado (conta_crm_presupuestos). */
 export interface Presupuesto {
   id: string; referencia: string; concepto: string; importe_cent: number; forma: Forma; estado: 'enviado' | 'pagado' | 'anulado'; canales: ('correo' | 'whatsapp')[]
   enviado_at: string; pagado_at: string | null; pagado_cent: number | null; metodo: Metodo | null; token: string | null; aperturas: number; abierto_at: string | null
+  /** EMB6 · Lo que ha contestado el cliente desde el enlace. Como mucho uno de los dos. */
+  aceptado_at: string | null; rechazado_at: string | null; rechazo_motivo: string | null
 }
 
 export const puedeCobrar = (e: EmpresaCobro) => e.enlace || !!e.iban
@@ -37,11 +39,11 @@ export function pasoPropuesto(pasos: readonly PasoEmbudo[], ahora: PasoEmbudo): 
 
 export const ibanSeparado = (iban: string) => iban.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ')
 
-export function mensajeDe(x: { empresa: EmpresaCobro; concepto: string; cent: number; preparado: Preparado; url: string | null }): { asunto: string; texto: string } {
+export function mensajeDe(x: { empresa: EmpresaCobro; concepto: string; cent: number; preparado: Preparado; url: string }): { asunto: string; texto: string } {
   const { empresa, concepto, cent, preparado: p, url } = x
-  const pagar = url
-    ? `Puedes pagarlo con ${conQue(empresa.metodos)} en este enlace:\n${url}`
-    : `Puedes pagarlo por transferencia:\nTitular: ${p.titular}\nIBAN: ${ibanSeparado(p.iban ?? '')}\nConcepto: ${p.referencia}`
+  const pagar = !p.iban
+    ? `Puedes aceptarlo y pagarlo con ${conQue(empresa.metodos)} en este enlace:\n${url}`
+    : `Puedes verlo y aceptarlo en este enlace:\n${url}\n\nSe paga por transferencia:\nTitular: ${p.titular}\nIBAN: ${ibanSeparado(p.iban)}\nConcepto: ${p.referencia}`
   return {
     asunto: `Tu presupuesto: ${concepto}`.slice(0, 200),
     texto: `Hola:\n\nTe mandamos el presupuesto que nos has pedido.\n\n${concepto}: ${eur(cent)}, IVA incluido.\n\n${pagar}\n\nEn cuanto recibamos el pago nos ponemos con ello. Si tienes cualquier duda, contesta a este mensaje.\n\nUn saludo,\n${empresa.nombre}`,
@@ -58,6 +60,14 @@ export function comoVa(p: Presupuesto): string {
   if (p.estado === 'pagado') return `Pagado con ${METODOS.find((m) => m.clave === p.metodo)?.nombre.replace(/^[TE]/, (l) => l.toLowerCase()) ?? 'otra forma'} el ${diaYHora(p.pagado_at!)}`
   const enviado = `Enviado por ${porDonde(p.canales)} el ${diaYHora(p.enviado_at)}`
   if (p.estado === 'anulado') return `${enviado}. Ya no vale`
-  if (p.forma === 'transferencia') return `${enviado}. Lo paga por transferencia, con el concepto ${p.referencia}`
+  if (p.aceptado_at) return `Lo aceptó el ${diaYHora(p.aceptado_at)}. ${p.forma === 'transferencia' ? `Falta su transferencia, con el concepto ${p.referencia}` : 'Falta que lo pague'}`
+  if (p.rechazado_at) return `El ${diaYHora(p.rechazado_at)} dijo que no le interesa${p.rechazo_motivo ? `: «${p.rechazo_motivo}»` : ''}`
   return `${enviado}. ${p.aperturas ? `Ha abierto el enlace ${p.aperturas === 1 ? 'una vez' : `${p.aperturas} veces`}, la última el ${diaYHora(p.abierto_at!)}` : 'Aún no ha abierto el enlace'}`
+}
+/** La etiqueta y su tono: lo que ha contestado manda mientras no se pague. */
+export function etiqueta(p: Pick<Presupuesto, 'estado' | 'aceptado_at' | 'rechazado_at'>): { texto: string; tono: 'ok' | 'duda' | 'falta' | 'gris' | 'accion' } {
+  if (p.estado === 'pagado') return { texto: 'Pagado', tono: 'ok' }
+  if (p.estado === 'anulado') return { texto: 'Sin valor', tono: 'gris' }
+  if (p.aceptado_at) return { texto: 'Aceptado, sin pagar', tono: 'accion' }
+  return p.rechazado_at ? { texto: 'No le interesa', tono: 'falta' } : { texto: 'Sin contestar', tono: 'duda' }
 }
