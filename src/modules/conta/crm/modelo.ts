@@ -61,7 +61,7 @@ export type Operador = 'igual' | 'distinto' | 'vacio' | 'no_vacio' | 'mayor' | '
 export interface Condicion { campo: string; op: Operador; valor?: string | number | null }
 
 export type Accion =
-  | { tipo: 'crear_tarea'; titulo: string; dias_vence?: number; responsable?: string }
+  | { tipo: 'crear_tarea'; titulo: string; dias_vence?: number; responsable?: string; plantilla_id?: string; colaboradores?: string[]; observadores?: string[] }
   | { tipo: 'mover'; paso_id: string }
   | { tipo: 'asignar'; user_id: string }
   | { tipo: 'cambiar_dato'; campo: string; valor: string }

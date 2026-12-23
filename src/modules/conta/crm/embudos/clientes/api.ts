@@ -6,6 +6,9 @@
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import type { Paso } from '@/modules/conta/crm/modelo'
 import { normalizarCorreo, normalizarTelefono } from '@/modules/conta/crm/modelo'
+import { crearPlantilla } from '@/modules/conta/crm/plantillas/api'
+import { borradorVacio } from '@/modules/conta/crm/plantillas/modelo'
+import type { ListaParaTarea } from './listaTarea'
 import type { Campo, Fuente, Prospecto } from './modelo'
 
 export const OBJETO = 'prospecto'
@@ -57,6 +60,17 @@ export async function leerResumen(cuenta: string, embudos: readonly string[]): P
   return { pasos, fichas }
 }
 export const guardarEmbudo = (cuenta: string, embudo: Record<string, unknown>) => rpc<string>('conta_crm_guardar_embudo', { p_cuenta: cuenta, p_embudo: embudo })
+
+/** EMB4 · Las plantillas de tarea del despacho, también las archivadas: una automatización puede tener puesta una que ya no está. */
+export async function leerListas(cuenta: string): Promise<ListaParaTarea[]> {
+  const { data, error } = await tabla('conta_crm_tarea_plantilla').select('id, nombre, dias_vence, pide_aprobacion, listas, subtareas, archivado_at').eq('account_id', cuenta).order('nombre')
+  if (error) throw new Error('No se han podido leer las listas de puntos. Vuelve a intentarlo.')
+  return (data ?? []) as unknown as ListaParaTarea[]
+}
+/** Guarda una lista nueva como plantilla de tarea (CRM › Plantillas) y devuelve su id. */
+export const crearLista = (cuenta: string, nombre: string, puntos: string[], vistoBueno: boolean) => crearPlantilla(cuenta, {
+  nombre, titulo: nombre, detalle: null, prioridad: borradorVacio().prioridad, dias_vence: null, estimado_min: null, pide_aprobacion: vistoBueno, etiquetas: [], listas: [{ nombre, puntos }], subtareas: [],
+})
 export const quitarEmbudo = (cuenta: string, embudo: string) => rpc<void>('conta_crm_quitar_embudo', { p_cuenta: cuenta, p_embudo: embudo })
 
 export const leerCampos = (cuenta: string, objeto: string) =>

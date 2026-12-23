@@ -14,6 +14,7 @@ describe('una automatización', () => {
   it('va y vuelve de la base sin cambiar, en sus tres momentos y sus cinco acciones', () => {
     const todas = [auto({}), auto({ vence: null, para: 'u2' }), auto({ cuando: 'despues', dias: 5, que: 'avisar', titulo: '', texto: 'Ojo' }), auto({ cuando: 'sin_actividad', dias: 7, que: 'mover', titulo: '', paso: 'dos' }),
       auto({ que: 'asignar', titulo: '', persona: 'u2' }), auto({ que: 'cambiar_dato', titulo: '', campo: 'importe', valor: '48.40', si: [{ campo: 'nif', op: 'igual', valor: 'x' }] })]
+    todas.push(auto({ vence: null, plantilla: 'pl1', participan: ['u2'], siguen: ['u3'] }))
     for (const f of todas) expect(formaDe(reglaDe(f, 'uno'), 'uno')).toEqual({ ...f, ...(f.cuando === 'entrar' && { dias: 3 }) })
   })
   it('la que tiene otra forma no se rellena: se queda como estaba', () => {
@@ -23,6 +24,14 @@ describe('una automatización', () => {
   it('se lee en una frase', () => {
     expect([queHace(auto({}), N), cuandoLoHace(auto({}), N)]).toEqual(['Llamar', 'Al entrar, para el mismo día, a quien lo lleve'])
     expect(cuandoLoHace(auto({ cuando: 'despues', dias: 1, vence: 2, si: [{ campo: 'importe', op: 'vacio' }] }), N)).toBe('A los 1 día, si sigue aquí, a 2 días, a quien lo lleve. Solo si Importe está vacío')
+  })
+  it('EMB4: con su lista, la frase dice cuántos puntos y, si no hay plazo puesto, el de la lista; sin lista no se manda nada de más', () => {
+    const con = { ...N, lista: () => ({ texto: 'con 17 puntos', dias: 2 }) }
+    expect(cuandoLoHace(auto({ plantilla: 'pl1', vence: null }), con)).toBe('Al entrar, a 2 días, a quien lo lleve, con 17 puntos')
+    expect(cuandoLoHace(auto({ plantilla: 'pl1' }), con)).toBe('Al entrar, para el mismo día, a quien lo lleve, con 17 puntos')
+    expect(cuandoLoHace(auto({ plantilla: 'pl1' }), N)).toContain('con su lista de puntos')
+    expect(reglaDe(auto({}), 'uno').acciones).toEqual([{ tipo: 'crear_tarea', titulo: 'Llamar', dias_vence: 0, responsable: 'responsable' }])
+    expect(reglaDe(auto({ plantilla: 'pl1', participan: ['u2'], siguen: ['u3'] }), 'uno').acciones[0]).toMatchObject({ plantilla_id: 'pl1', colaboradores: ['u2'], observadores: ['u3'] })
   })
   it('a medias no se guarda, y dice qué falta', () => {
     expect([faltaEn(auto({ titulo: ' ' }), 'uno'), faltaEn(auto({ que: 'mover', paso: 'uno' }), 'uno'), faltaEn(auto({ cuando: 'despues', dias: NaN }), 'uno'), faltaEn(auto({ que: 'cambiar_dato', campo: 'importe', valor: 'mucho' }), 'uno'), faltaEn(auto({}), 'uno')])

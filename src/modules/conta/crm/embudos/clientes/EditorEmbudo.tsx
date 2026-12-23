@@ -17,6 +17,7 @@ import {
   anadirPaso, automatizacionNueva, borradorDe, claveNueva, COLORES, embudoNuevo, motivosDe, moverPaso, paraGuardar, pasoDeRegla, problema, quitarPaso, refPaso,
   type Borrador, type Nombres, type PasoBorrador,
 } from './editorModelo'
+import { frasePuntos } from './listaTarea'
 import { colorDePaso, opcionesDe, type Campo, type Fuente } from './modelo'
 import { MOTIVO, nombreCampo, pedibles } from './pide'
 
@@ -53,6 +54,7 @@ function Editor({ cuenta, fuente, pasos, campos, personas, enPaso, otros, reglas
   const [saliendo, setSaliendo] = useState(false)
   const [borrando, setBorrando] = useState(false)
   const ajusteQ = useQuery({ queryKey: ['crm', cuenta, 'ajuste'], queryFn: () => leerAjuste(cuenta) })
+  const listasQ = useQuery({ queryKey: ['crm', cuenta, 'listas-de-tarea'], queryFn: () => api.leerListas(cuenta) })
   const p = b.pasos.find((x) => x.clave === elegido) ?? b.pasos[0]
   const i = b.pasos.indexOf(p)
   const abiertos = b.pasos.filter((x) => !x.cierre)
@@ -66,7 +68,17 @@ function Editor({ cuenta, fuente, pasos, campos, personas, enPaso, otros, reglas
     paso: (r) => b.pasos.find((x) => refPaso(x) === r)?.nombre ?? otros.find((o) => o.ref === r)?.nombre ?? null,
     campo: (c) => nombreCampo(c, campos),
     valor: (c, v) => opcionesDe(campos, c.replace(/^datos\./, '')).find((o) => o.clave === v)?.nombre ?? (c === 'responsable_id' ? personas.find((x) => x.user_id === v)?.nombre ?? v : v),
-  }), [b.pasos, campos, otros, personas])
+    lista: (id) => { const l = listasQ.data?.find((x) => x.id === id); return !l ? null : l.archivado_at ? { texto: 'sin su lista, que está archivada', dias: null } : { texto: `con ${frasePuntos(l)}`, dias: l.dias_vence } },
+  }), [b.pasos, campos, listasQ.data, otros, personas])
+  const crearLista = async (nombre: string, puntos: string[], vistoBueno: boolean): Promise<string | null> => {
+    let id = ''
+    const ok = await hacer(async () => {
+      id = await api.crearLista(cuenta, nombre, puntos, vistoBueno)
+      await listasQ.refetch()
+      return `Lista «${nombre}» guardada, con ${puntos.length === 1 ? '1 punto' : `${puntos.length} puntos`}. La tienes también en Plantillas.`
+    })
+    return ok ? id : null
+  }
   const deTodos = reglas.filter((r) => !pasoDeRegla(r))
 
   const guardar = () => {
@@ -154,7 +166,7 @@ function Editor({ cuenta, fuente, pasos, campos, personas, enPaso, otros, reglas
         <section className="cln-tarjeta" aria-label="Automatizaciones del paso">
           <h2>Se hace solo</h2>
           {p.reglas.map((r) => (
-            <AutomatizacionPaso key={r.clave} r={r} abierta={abierta === r.clave} aqui={refPaso(p)} nombres={nombres} campos={campos} personas={personas}
+            <AutomatizacionPaso key={r.clave} r={r} abierta={abierta === r.clave} aqui={refPaso(p)} nombres={nombres} campos={campos} personas={personas} listas={listasQ.data ?? (listasQ.isError ? 'error' : 'cargando')} crearLista={crearLista}
               frase={r.original ? fraseDeRegla(r.original, { paso: (x) => nombres.paso(x) ?? undefined, campo: (c) => nombres.campo(c) ?? undefined, persona: nombres.persona }) : ''}
               destinos={[...b.pasos.filter((x) => x !== p).map((x) => ({ ref: refPaso(x), nombre: x.nombre })), ...otros]}
               alAbrir={() => setAbierta(abierta === r.clave ? null : r.clave)} alCambiar={(n) => cambiarPaso({ reglas: p.reglas.map((x) => (x === r ? n : x)) })}

@@ -15,6 +15,8 @@ export type Que = 'crear_tarea' | 'avisar' | 'asignar' | 'mover' | 'cambiar_dato
 export interface Automatizacion {
   cuando: Cuando; dias: number; que: Que
   titulo: string; vence: number | null; para: string; texto: string; persona: string; paso: string; campo: string; valor: string
+  /** EMB4 · De «crear una tarea»: la plantilla de la que sale su lista ('' = sin lista), quién más participa y quién la sigue. */
+  plantilla: string; participan: string[]; siguen: string[]
   si: Condicion[]
 }
 export interface ReglaBorrador { clave: string; id?: string; activa: boolean; forma: Automatizacion | null; original?: Regla }
@@ -30,7 +32,7 @@ let cuenta = 0
 export const claveNueva = (): string => `n${++cuenta}`
 export const refPaso = (p: Pick<PasoBorrador, 'id' | 'clave'>): string => p.id ?? `nuevo:${p.clave}`
 
-export const automatizacionNueva = (): Automatizacion => ({ cuando: 'entrar', dias: 3, que: 'crear_tarea', titulo: '', vence: 0, para: 'responsable', texto: '', persona: 'responsable', paso: '', campo: '', valor: '', si: [] })
+export const automatizacionNueva = (): Automatizacion => ({ cuando: 'entrar', dias: 3, que: 'crear_tarea', titulo: '', vence: 0, para: 'responsable', texto: '', persona: 'responsable', paso: '', campo: '', valor: '', plantilla: '', participan: [], siguen: [], si: [] })
 const pasoNuevo = (nombre: string, color: string, x: Partial<PasoBorrador> = {}): PasoBorrador => ({ clave: claveNueva(), nombre, color, dias: '', cierre: null, exige: [], reglas: [], ...x })
 const PIDE_MOTIVO: Exige[] = [{ campo: MOTIVO, modo: 'obligatorio' }]
 
@@ -69,7 +71,7 @@ export function formaDe(r: Pick<Regla, 'disparador' | 'condiciones' | 'acciones'
   const a = acciones[0]
   base.si = si
   switch (a.tipo) {
-    case 'crear_tarea': return { ...base, que: a.tipo, titulo: a.titulo, vence: a.dias_vence ?? null, para: a.responsable ?? 'responsable' }
+    case 'crear_tarea': return { ...base, que: a.tipo, titulo: a.titulo, vence: a.dias_vence ?? null, para: a.responsable ?? 'responsable', plantilla: a.plantilla_id ?? '', participan: a.colaboradores ?? [], siguen: a.observadores ?? [] }
     case 'avisar': return { ...base, que: a.tipo, texto: a.texto, persona: a.user_id ?? 'responsable' }
     case 'asignar': return { ...base, que: a.tipo, persona: a.user_id }
     case 'mover': return { ...base, que: a.tipo, paso: a.paso_id }
@@ -80,7 +82,7 @@ export function formaDe(r: Pick<Regla, 'disparador' | 'condiciones' | 'acciones'
 
 function accionDe(f: Automatizacion): Accion {
   switch (f.que) {
-    case 'crear_tarea': return { tipo: 'crear_tarea', titulo: f.titulo.trim(), ...(f.vence !== null && { dias_vence: f.vence }), responsable: f.para }
+    case 'crear_tarea': return { tipo: 'crear_tarea', titulo: f.titulo.trim(), ...(f.vence !== null && { dias_vence: f.vence }), responsable: f.para, ...(f.plantilla && { plantilla_id: f.plantilla }), ...(f.participan.length > 0 && { colaboradores: f.participan }), ...(f.siguen.length > 0 && { observadores: f.siguen }) }
     case 'avisar': return { tipo: 'avisar', texto: f.texto.trim(), ...(f.persona !== 'responsable' && { user_id: f.persona }) }
     case 'asignar': return { tipo: 'asignar', user_id: f.persona }
     case 'mover': return { tipo: 'mover', paso_id: f.paso }
@@ -106,7 +108,9 @@ export function borradorDe(e: { id: string; nombre: string }, pasos: readonly Pa
 }
 
 // ── Lo que se lee de cada una ──────────────────────────────────────────────────────────────────────────────────────
-export interface Nombres { persona: (u: string) => string; paso: (ref: string) => string | null; campo: (c: string) => string | null; valor: (campo: string, v: string) => string }
+export interface Nombres { persona: (u: string) => string; paso: (ref: string) => string | null; campo: (c: string) => string | null; valor: (campo: string, v: string) => string; 
+  /** EMB4 · La lista de puntos de una tarea: «con 17 puntos», y su plazo, que vale cuando la automatización no pone otro. */
+  lista?: (id: string) => { texto: string; dias: number | null } | null }
 const dias = (n: number) => (n === 1 ? '1 día' : `${n} días`)
 const OP: Record<Condicion['op'], string> = { igual: 'es', distinto: 'no es', vacio: 'está vacío', no_vacio: 'está puesto', mayor: 'es mayor que', menor: 'es menor que', contiene: 'contiene' }
 export const OPERADORES = Object.entries(OP) as [Condicion['op'], string][]
@@ -121,9 +125,11 @@ export function queHace(f: Automatizacion, n: Nombres): string {
   }
 }
 export function cuandoLoHace(f: Automatizacion, n: Nombres): string {
+  const lista = f.plantilla ? n.lista?.(f.plantilla) : null, vence = f.vence ?? lista?.dias ?? null
   const cuando = f.cuando === 'entrar' ? 'Al entrar' : f.cuando === 'despues' ? `A los ${dias(f.dias)}, si sigue aquí` : `Con ${dias(f.dias)} sin actividad`
   const detalle = f.que === 'crear_tarea'
-    ? [f.vence === null ? null : f.vence === 0 ? 'para el mismo día' : f.vence === 1 ? 'para el día siguiente' : `a ${dias(f.vence)}`, f.para === 'responsable' ? 'a quien lo lleve' : `a ${n.persona(f.para)}`]
+    ? [vence === null ? null : vence === 0 ? 'para el mismo día' : vence === 1 ? 'para el día siguiente' : `a ${dias(vence)}`, f.para === 'responsable' ? 'a quien lo lleve' : `a ${n.persona(f.para)}`,
+      f.plantilla ? lista?.texto ?? 'con su lista de puntos' : null]
     : f.que === 'avisar' ? [`«${f.texto.trim()}»`] : []
   const si = f.si.map((c) => `${n.campo(c.campo) ?? c.campo} ${OP[c.op]}${c.op === 'vacio' || c.op === 'no_vacio' ? '' : ` ${n.valor(c.campo, String(c.valor ?? ''))}`}`)
   return [cuando, ...detalle].filter(Boolean).join(', ') + (si.length ? `. Solo si ${si.join(' y ')}` : '')
