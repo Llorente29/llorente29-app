@@ -9,4 +9,7 @@ select clave, valor from (
   union all
   select 3, 'funciones ' || p.proname, count(*)::text from pg_proc p where p.pronamespace = 'public'::regnamespace
      and p.proname in ('conta_alta_bloque_reservar', 'conta_alta_bloque_despertar', 'conta_alta_bloque_crear') group by p.proname
+  union all
+  select 4, 'todas las cuentas · recibidas con código de la cuenta que más tiene', coalesce(max(n), 0)::text
+    from (select count(*) n from public.supplier_invoice s where s.code ~ '^FAC-' and s.created_at < timestamptz '2026-12-23 05:30:00+01' group by s.account_id) x
 ) t order by o, clave;
