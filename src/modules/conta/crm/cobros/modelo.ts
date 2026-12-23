@@ -12,7 +12,7 @@ export interface TarjetaCobro {
   datos: { recibo_id?: string; company_id?: string; numero?: string; mes?: string; cargo_el?: string | null; motivo?: string | null }
 }
 
-export interface TareaDeTarjeta { registro_id: string; titulo: string; responsable_id: string | null; vence_at: string | null }
+export interface TareaDeTarjeta { id?: string; registro_id: string; titulo: string; responsable_id: string | null; vence_at: string | null }
 
 export interface Columna { paso: PasoCobro; tarjetas: (TarjetaCobro & { dias: number; parada: boolean; tarea: TareaDeTarjeta | null })[]; totalCent: number }
 

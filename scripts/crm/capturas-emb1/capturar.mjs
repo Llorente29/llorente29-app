@@ -14,7 +14,7 @@ const servidor = await createServer({ configFile: path.join(aqui, 'vite.config.m
 await servidor.listen()
 const navegador = await chromium.launch()
 const errores = []
-const abrir = async (ancho, alto, q = '', x = {}, espera = '.emb-tarjeta') => {
+const abrir = async (ancho, alto, q = '?embudo=constituciones', x = {}, espera = '.emb-tarjeta') => {
   const p = await navegador.newPage({ viewport: { width: ancho, height: alto }, deviceScaleFactor: 2, timezoneId: 'Europe/Madrid', locale: 'es-ES', ...x })
   p.setDefaultTimeout(15_000)
   p.on('pageerror', (e) => errores.push(e.message))
@@ -134,11 +134,23 @@ try {
   await b.getByRole('region', { name: 'Talleres Supuestos SL, al lado' }).waitFor()
   await b.goto('http://localhost:5198/conta/crm/embudos?ficha=otra')
   await b.waitForURL(/\/conta\/crm\?ficha=otra/)
-  const f = await abrir(1440, 900, '?falla=r1')
+  // Dos acciones seguidas que acaban casi a la vez: las dos frases se leen, ninguna borra a la otra.
+  const s = await abrir(1440, 900, '?embudo=constituciones&ficha=r2&mover=1')
+  await s.evaluate(() => { window.dicho = []; new MutationObserver(() => { const t = document.querySelector('.tar-tostada')?.textContent; if (t && window.dicho.at(-1)?.[0] !== t) window.dicho.push([t, performance.now()]) }).observe(document.body, { childList: true, subtree: true, characterData: true }) })
+  await s.getByRole('button', { name: 'Pasar a Nombre' }).click()
+  await s.waitForTimeout(780)
+  await s.getByPlaceholder('Nueva tarea para mañana, y pulsar Intro').fill('Pedir la certificación')
+  await s.keyboard.press('Enter')
+  await s.waitForTimeout(3500)
+  const dicho = await s.evaluate(() => window.dicho)
+  console.log(dicho.map(([t, a]) => `${Math.round(a - dicho[0][1])} ms ${t.slice(0, 60)}`))
+  assert.equal(dicho.length, 2)
+  assert.ok(dicho[1][1] - dicho[0][1] > 1200)
+  const f = await abrir(1440, 900, '?embudo=constituciones&falla=r1')
   await enColumna(f, 'datos', 'Reformas').dragTo(f.locator('[data-columna=nombre]'))
   await dice(f, 'no puedes mover esa ficha')
   await enColumna(f, 'datos', 'Reformas').getByText('Parada 8 días').waitFor()
-  const v = await abrir(1440, 900, '?vacia=1', {}, '.crm-vacio')
+  const v = await abrir(1440, 900, '?embudo=constituciones&vacia=1', {}, '.crm-vacio')
   await foto(v, 'sin-tablero-ordenador')
 
   const o = await abrir(1440, 900, '?embudo=constituciones&ficha=r6')
@@ -148,7 +160,7 @@ try {
   const t = await abrir(1024, 768)
   await foto(t, 'constituciones-tableta')
 
-  const m = await abrir(390, 844, '', { hasTouch: true, isMobile: true })
+  const m = await abrir(390, 844, undefined, { hasTouch: true, isMobile: true })
   await foto(m, 'constituciones-movil')
   await enColumna(m, 'datos', 'Reformas').locator('.emb-abrir').click()
   const enMovil = m.getByRole('region', { name: 'Reformas de Ejemplo SL, al lado' })

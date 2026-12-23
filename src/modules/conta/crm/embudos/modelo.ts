@@ -8,8 +8,9 @@ import { puntosDe, hechosDe, nombreDe, type Columna as ColumnaCons } from '@/mod
 import { clienteDe, diaMes, euros, proximas, RECOBRO, type Columna as ColumnaCobro, type TareaDeTarjeta } from '@/modules/conta/crm/cobros/modelo'
 import { plazo, type Plazo } from '@/modules/conta/crm/tareas/modelo'
 
-export type ClaveEmbudo = 'constituciones' | 'cobros'
+export type ClaveEmbudo = 'clientes' | 'constituciones' | 'cobros'
 export const EMBUDOS: readonly { clave: ClaveEmbudo; nombre: string }[] = [
+  { clave: 'clientes', nombre: 'Clientes nuevos' },
   { clave: 'constituciones', nombre: 'Constituciones' },
   { clave: 'cobros', nombre: 'Cobros' },
 ]
@@ -27,14 +28,14 @@ export interface TarjetaEmbudo {
   /** Hay que avisar si no tiene ninguna tarea: en lo que mueve una persona, no en lo que se mueve solo. */
   pideTarea: boolean
 }
-export interface TareaProxima { titulo: string; responsableId: string | null; vence: string | null; plazo: Plazo }
+export interface TareaProxima { id?: string; titulo: string; responsableId: string | null; vence: string | null; plazo: Plazo }
 export interface ColumnaEmbudo { paso: PasoEmbudo; tarjetas: TarjetaEmbudo[]; total: string | null }
 
 /** Primero los pasos vivos y al final los que cierran, cada grupo en el orden de la base. */
 const cerradosAlFinal = <T extends { paso: PasoEmbudo }>(cols: readonly T[]): T[] => [...cols.filter((c) => !c.paso.cierre), ...cols.filter((c) => c.paso.cierre)]
 
-const tareaProxima = (t: TareaDeTarjeta | null | undefined, ahora: Date): TareaProxima | null =>
-  (t ? { titulo: t.titulo, responsableId: t.responsable_id, vence: t.vence_at, plazo: plazo({ estado: 'pendiente', vence_at: t.vence_at }, ahora) } : null)
+export const tareaProxima = (t: TareaDeTarjeta | null | undefined, ahora: Date): TareaProxima | null =>
+  (t ? { id: t.id, titulo: t.titulo, responsableId: t.responsable_id, vence: t.vence_at, plazo: plazo({ estado: 'pendiente', vence_at: t.vence_at }, ahora) } : null)
 
 /** `tareas` sin definir: aún no se han leído, y la tarjeta no dice nada de ellas. */
 export function deConstituciones(cols: readonly ColumnaCons[], tareas: readonly TareaDeTarjeta[] | undefined, ahora: Date): ColumnaEmbudo[] {
