@@ -1,3 +1,3 @@
-# lectura provisional
-cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ca48ee-lectura.sql
-supabase/migrations/20261223T2050_ca48ee_alta_bloque_comentarios.sql
+# 2130: el alta en bloque admite a los de módulos, y pone primero a los que tienen facturas del despacho esperando.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ca48ee.sql
+supabase/migrations/20261223T2130_ca48ee_alta_bloque_todos.sql

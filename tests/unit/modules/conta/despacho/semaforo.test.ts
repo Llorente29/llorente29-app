@@ -65,9 +65,9 @@ describe('reglas de color', () => {
     expect(viejo).toMatchObject({ color: 'ambar', texto: 'Confirmado hace más de un año: vuelve a mirarlo' })
     expect(col(fila(), [marca('caja', 'no', 365)], 'caja').color).toBe('verde')
   })
-  it('régimen: 1 verde, 2 rojo, nulo ámbar; sin marca', () => {
+  it('régimen: 1 y 2 (módulos) verdes, nulo ámbar; sin marca', () => {
     expect(col(fila({ tipo_contabilidad: 1 }), [], 'regimen')).toMatchObject({ color: 'verde', texto: 'Estimación directa' })
-    expect(col(fila({ tipo_contabilidad: 2 }), [], 'regimen')).toMatchObject({ color: 'rojo', texto: 'Módulos · alta a mano, sin cuadrar aún' })
+    expect(col(fila({ tipo_contabilidad: 2 }), [], 'regimen')).toMatchObject({ color: 'verde', texto: 'Módulos · pon sus datos-base en «Modelo 131»' })
     expect(col(fila({ tipo_contabilidad: null }), [], 'regimen').color).toBe('ambar')
   })
   it('existencias: pista de comercio (epígrafe 61–66) sin cambiar el color', () => {
@@ -120,7 +120,7 @@ describe('lista, resumen y «lo que hace falta»', () => {
   const a1 = fila({ codigo: '1', lectura: { evidencias: { caja: { n: 23 } } } })
   const a22 = fila({ codigo: '22' })
   const a9 = fila({ codigo: '9', leido_en: null })
-  const a51 = fila({ codigo: '51', tipo_contabilidad: 2 })
+  const a51 = fila({ codigo: '51', lectura: { evidencias: { agricola: { n: 4 } } } })
   const q = fila({ codigo: '5', quitado_en: hace(1), quitado_motivo: 'a_mano' })
   const r = calcular([a22, q, a9, a51, a1], [], new Set(['1']), HOY)
   it('ordena verde, ámbar, rojo, por código; los quitados aparte y sin perderse', () => {
@@ -131,7 +131,7 @@ describe('lista, resumen y «lo que hace falta»', () => {
   it('resumen y filas de «lo que hace falta» (con quiénes)', () => {
     expect(resumen(r.activos)).toEqual({ total: 4, sinLibros: 0, pasan: 0, esperan: 2, porConfirmar: 2 })
     const f = loQueHaceFalta(r.activos)
-    expect(f.map((x) => x.clave).sort()).toEqual(['caja', 'regimen'])
+    expect(f.map((x) => x.clave).sort()).toEqual(['agricola', 'caja'])
     expect(f.find((x) => x.clave === 'caja')).toMatchObject({ cubre: 'Criterio de caja (fase C)', autonomos: [{ codigo: '1' }] })
   })
   it('«No usa nada de lo que falta»: solo las ámbar marcables', () => {
@@ -199,7 +199,7 @@ describe('orden por lo que mueve y propuesta', () => {
     expect(preseleccion(s.activos)).toEqual(['8', '6', '7'])
   })
   it('un rojo nunca se propone aunque facture más', () => {
-    const x = calcular([{ ...con('51', 6, 999), tipo_contabilidad: 2 }, con('22', 1, 1)], nos('51', '22'), new Set(), HOY)
+    const x = calcular([con('51', 6, 999), con('22', 1, 1)], [...nos('51', '22'), marca('agricola', 'si', 1, '51')], new Set(), HOY)
     expect(preseleccion(x.activos)).toEqual(['22'])
   })
 })

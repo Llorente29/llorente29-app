@@ -3,14 +3,14 @@
 // ALT7d · Las reglas de la pantalla «Alta en bloque» (ALT7_especificacion.md §7). PURAS: reciben lo que guardan ALT7a–c
 // (conta_alta_bloque, conta_alta_bloque_item) y el semáforo, y devuelven textos y listas. Sin base, sin pantalla.
 // Regla 7: el panel enseña todos los lotes y todos los ítems; nada se oculta.
-import type { FilaCalculada } from '@/modules/conta/despacho/semaforo'
+import { diasDesde, NOMBRE_SITUACION, type FilaCalculada } from '@/modules/conta/despacho/semaforo'
 
 /** Solo un límite de cordura (Julio 21/12: entran todos los que puedan; lo que no cabe una noche sigue la siguiente). */
 export const TOPE_LOTE = 2000
 /** Tramo de facturación «Más de 300.000 €» (semaforo.ts NOMBRE_TRAMO[6]): sin modalidad por defecto, la elige una persona. */
 export const TRAMO_SIN_DEFECTO = 6
 
-export type Modalidad = 'simplificada' | 'normal'
+export type Modalidad = 'simplificada' | 'normal' | 'modulos'
 export type EstadoLote = 'esperando' | 'en_marcha' | 'frenado' | 'acabado' | 'anulado'
 export type EstadoItem = 'pendiente' | 'en_curso' | 'en_prueba' | 'en_salida' | 'saltado' | 'fallo' | 'anulado'
 
@@ -30,14 +30,25 @@ export const LOTE_ABIERTO: readonly EstadoLote[] = ['esperando', 'en_marcha', 'f
 export const hayLoteAbierto = (lotes: readonly Lote[]): boolean => lotes.some((l) => LOTE_ABIERTO.includes(l.estado))
 
 /**
- * Los del lote: verdes que no están en Sumied, todos, en el orden del semáforo. 21/12 (Julio): también los que tienen todas
- * las actividades de baja (se conservan sus datos); el alta los deja como empresa no activa.
+ * Los del lote: todos los que ERP10 deja leer (directa o módulos) y no están en Sumied, en el orden del semáforo. 23/12 (Julio:
+ * «si está en ERP10 tiene que estar en Sumied»): el color ya no deja a nadie fuera; lo que no está en verde se dice en la
+ * confirmación (`porMirar`) y se mira después, con la empresa en prueba. 21/12: también los que tienen todas las actividades de
+ * baja; el alta los deja como empresa no activa. Los leídos hace más de 30 días se vuelven a leer antes (la base no los admite).
  */
-export const candidatosDelLote = (activos: readonly FilaCalculada[]): FilaCalculada[] =>
-  activos.filter((x) => x.v.color === 'verde' && !x.enSumied).slice(0, TOPE_LOTE)
+export const candidatosDelLote = (activos: readonly FilaCalculada[], hoy: Date = new Date()): FilaCalculada[] =>
+  activos.filter((x) => !x.enSumied && !!x.fila.leido_en && !x.fila.error && (x.fila.tipo_contabilidad === 1 || x.fila.tipo_contabilidad === 2)
+    && (diasDesde(x.fila.leido_en, hoy) ?? 99) < 30).slice(0, TOPE_LOTE)
 
-/** Modalidad por defecto: simplificada; en el tramo de más de 300.000 € no hay valor por defecto (§7). */
-export const modalidadPorDefecto = (tramo: number | undefined): Modalidad | '' => (tramo === TRAMO_SIN_DEFECTO ? '' : 'simplificada')
+/** Lo que habrá que mirar de uno que no está en verde: lo que usa y Sumied no hace, y lo que falta confirmar. */
+export function porMirar(x: FilaCalculada): string {
+  const de = (c: 'rojo' | 'ambar') => x.estados.filter((e) => e.color === c).map((e) => NOMBRE_SITUACION[e.clave]).join(', ')
+  const rojo = de('rojo'), ambar = de('ambar')
+  return [rojo && `Sumied aún no lo hace: ${rojo}`, ambar && `por confirmar: ${ambar}`].filter(Boolean).join('; ')
+}
+
+/** Modalidad por defecto: módulos si ERP10 lo lleva así; si no, simplificada; en más de 300.000 € no hay valor por defecto (§7). */
+export const modalidadPorDefecto = (tramo: number | undefined, tipo?: number | null): Modalidad | '' =>
+  (tipo === 2 ? 'modulos' : tramo === TRAMO_SIN_DEFECTO ? '' : 'simplificada')
 
 /** La frase exacta que se confirma y que queda guardada con el OK (la misma que enseña la ventana). */
 export const fraseDeConfirmacion = (n: number): string =>

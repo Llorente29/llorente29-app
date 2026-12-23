@@ -14,7 +14,7 @@ import * as api from '@/modules/conta/despacho/api'
 import { NOMBRE_TRAMO, type FilaCalculada } from '@/modules/conta/despacho/semaforo'
 import {
   candidatosDelLote, causaEnPalabras, documentosTraidos, fraseDeConfirmacion, hayLoteAbierto, itemsDe, modalidadPorDefecto, NOMBRE_ESTADO_ITEM, NOMBRE_ESTADO_LOTE,
-  pasoActual, recuentos, textoDelBoton, textoDelCuadre, textoDelFreno, textoDePdf, type Item, type Lote, type Modalidad,
+  pasoActual, porMirar, recuentos, textoDelBoton, textoDelCuadre, textoDelFreno, textoDePdf, type Item, type Lote, type Modalidad,
 } from '@/modules/conta/despacho/altaBloque'
 
 type Aviso = { tono: 'bien' | 'mal'; texto: string } | null
@@ -55,12 +55,12 @@ export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: reado
     <section className="s-sem-caja" aria-label="Alta en bloque" data-testid="alta-bloque">
       <h2>Alta en bloque</h2>
       <p className="s-sem-apoyo">
-        Los autónomos en verde que aún no están en Sumied se dan de alta solos (de 07:30 a 02:45), en prueba y sin que salga nada a ERP10; los que cuadran al céntimo esperan a que un administrador pulse «Pasar a salida real».
+        Los autónomos que ERP10 deja leer y aún no están en Sumied se dan de alta solos (de 07:30 a 02:45), en prueba y sin que salga nada a ERP10; los que cuadran al céntimo esperan a que un administrador pulse «Pasar a salida real».
       </p>
       <div className="s-sem-barra" style={{ margin: 'var(--s-2) 0' }}>
         <button type="button" className={clasesBoton({ variante: 'principal' })} disabled={!candidatos.length || abierto || crear.isPending} onClick={() => { setAviso(null); setConfirmar(true) }}
-          title={abierto ? 'Ya hay un lote abierto: espera a que acabe o anúlalo.' : candidatos.length ? undefined : 'No hay ningún autónomo en verde fuera de Sumied.'}>
-          {candidatos.length ? textoDelBoton(candidatos.length) : 'No hay autónomos en verde que dar de alta'}
+          title={abierto ? 'Ya hay un lote abierto: espera a que acabe o anúlalo.' : candidatos.length ? undefined : 'No hay ningún autónomo leído fuera de Sumied.'}>
+          {candidatos.length ? textoDelBoton(candidatos.length) : 'No hay autónomos que dar de alta'}
         </button>
         {abierto && <span className="s-sem-apoyo">Ya hay un lote abierto.</span>}
       </div>
@@ -86,14 +86,14 @@ export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: reado
 function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
   candidatos: FilaCalculada[]; ocupado: boolean; alCerrar: () => void; alConfirmar: (items: { codigo: string; regimen: Modalidad }[]) => void
 }) {
-  const [reg, setReg] = useState<Record<string, Modalidad | ''>>(() => Object.fromEntries(candidatos.map((c) => [c.fila.codigo, modalidadPorDefecto(c.fila.lectura?.actividad?.tramo)])))
+  const [reg, setReg] = useState<Record<string, Modalidad | ''>>(() => Object.fromEntries(candidatos.map((c) => [c.fila.codigo, modalidadPorDefecto(c.fila.lectura?.actividad?.tramo, c.fila.tipo_contabilidad)])))
   const sinElegir = candidatos.filter((c) => !reg[c.fila.codigo])
   return (
     <Dialogo titulo={`Dar de alta ${candidatos.length} autónomo${candidatos.length === 1 ? '' : 's'}`} alCerrar={alCerrar} cerrable>
       <div className="s-sem-ancho">
         <div className="s-sem-tabla-envoltura">
           <table className="s-sem-tabla">
-            <thead><tr><th>Código</th><th>Nombre</th><th>Tramo</th><th>Modalidad</th></tr></thead>
+            <thead><tr><th>Código</th><th>Nombre</th><th>Tramo</th><th>Modalidad</th><th>Para mirar después</th></tr></thead>
             <tbody>
               {candidatos.map((c) => (
                 <tr key={c.fila.codigo}>
@@ -101,13 +101,14 @@ function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
                   <td>{c.fila.nombre ?? '(sin nombre)'}</td>
                   <td>{NOMBRE_TRAMO[c.fila.lectura?.actividad?.tramo ?? -1] ?? '—'}</td>
                   <td>
-                    <select className="s-sem-campo" aria-label={`Modalidad de ${c.fila.codigo}`} value={reg[c.fila.codigo] ?? ''}
+                    {c.fila.tipo_contabilidad === 2 ? 'Módulos' : <select className="s-sem-campo" aria-label={`Modalidad de ${c.fila.codigo}`} value={reg[c.fila.codigo] ?? ''}
                       onChange={(e) => setReg({ ...reg, [c.fila.codigo]: e.target.value as Modalidad | '' })}>
                       <option value="">Elige…</option>
                       <option value="simplificada">Simplificada</option>
                       <option value="normal">Normal</option>
-                    </select>
+                    </select>}
                   </td>
+                  <td>{porMirar(c) || '—'}</td>
                 </tr>
               ))}
             </tbody>
