@@ -30,7 +30,7 @@ export function causaDeFreno(freno: string): Veredicto {
   const f = freno.trim();
   if (/^Ya está:/.test(f)) return saltado("ya_en_sumied", "Ese código ya tiene empresa en Sumied: hazlo a mano en «Dar de alta desde ERP10».");
   if (/^El NIF ya está en una empresa/.test(f)) return saltado("nif_en_cuenta", "El NIF ya está en una empresa de la cuenta: atarla se hace a mano en «Dar de alta desde ERP10».");
-  if (/^Está en módulos/.test(f)) return saltado("modulos", "Está en módulos en ERP10: Sumied aún no los lleva.");
+  if (/^Está en módulos/.test(f)) return saltado("modulos", "Está en módulos en ERP10: se da de alta a mano, en «Dar de alta desde ERP10».");
   const tabla: [RegExp, string][] = [
     [/tipo de contabilidad que Sumied no conoce/, "propuesta_tipo_contabilidad"],
     [/no da el CIF/, "propuesta_sin_cif"],

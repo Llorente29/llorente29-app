@@ -25,7 +25,7 @@ describe('causaDe', () => {
     const casos: [string, string, string][] = [
       ['Ya está: 9301 es Fulano.', 'saltado', 'ya_en_sumied'],
       ['El NIF ya está en una empresa de la cuenta (Mengano). ¿Es esta? Atarla al código 9301.', 'saltado', 'nif_en_cuenta'],
-      ['Está en módulos en ERP10; Sumied aún no lleva módulos (131 ni IVA simplificado).', 'saltado', 'modulos'],
+      ['Está en módulos en ERP10: se da de alta en módulos.', 'saltado', 'modulos'],
       ['ERP10 trae un tipo de contabilidad que Sumied no conoce (7).', 'fallo', 'propuesta_tipo_contabilidad'],
       ['ERP10 no da el CIF de la empresa.', 'fallo', 'propuesta_sin_cif'],
       ['ERP10 no trae ninguna actividad.', 'fallo', 'propuesta_sin_actividad'],
@@ -37,7 +37,7 @@ describe('causaDe', () => {
       expect([v.tipo, 'causa' in v ? v.causa : '']).toEqual([tipo, causa])
     }
     // Con varios frenos manda el que necesita una persona.
-    const v = causaDe(salida(409, { error: 'x', frenos: ['ERP10 no da el CIF de la empresa.', 'Está en módulos en ERP10; Sumied aún no lleva módulos (131 ni IVA simplificado).'] }))
+    const v = causaDe(salida(409, { error: 'x', frenos: ['ERP10 no da el CIF de la empresa.', 'Está en módulos en ERP10: se da de alta en módulos.'] }))
     expect(v).toMatchObject({ tipo: 'saltado', causa: 'modulos' })
   })
 

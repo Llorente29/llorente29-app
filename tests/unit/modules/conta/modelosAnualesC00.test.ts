@@ -37,7 +37,9 @@ describe('la regla está en la tabla, con su norma', () => {
     expect(t347.normaPorDefecto).toContain(NORMAS.operacionesConTerceros.cita)
   })
   it('la migración 0190 pone en la base exactamente las filas de la serie', () => {
-    for (const f of FILAS) {
+    // Las de después traen su migración (el 131, la 20261223T1700): las pone ella.
+    expect(FILAS.filter((f) => 'migracion' in f).map((f) => f.code)).toEqual(['131'])
+    for (const f of FILAS.filter((x) => !('migracion' in x))) {
       const q = (v: unknown) => (v === null || v === undefined ? 'null' : `'${String(v).replace(/'/g, "''")}'`)
       const linea = `update public.tax_form set description = ${q(f.description)}, annual_form_code = ${q(f.annual_form_code)}, annual_legal_ref = ${q(f.annual_legal_ref)}, default_for = ${q(f.default_for)}, default_legal_ref = ${q(f.default_legal_ref)} where code = ${q(f.code)};`
       expect(M0190, String(f.code)).toContain(linea)

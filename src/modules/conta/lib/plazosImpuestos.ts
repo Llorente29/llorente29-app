@@ -48,7 +48,7 @@ export function sinFinDeSemana(fecha: string): string {
 
 const TRIMESTRE = ['1.er', '2.º', '3.er', '4.º'] as const
 const MES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'] as const
-const NOMBRE: Record<string, string> = { '303': 'IVA', '111': 'Retenciones', '115': 'Retenciones del alquiler', '130': 'Pago fraccionado del IRPF', '202': 'Pago fraccionado del Impuesto sobre Sociedades' }
+const NOMBRE: Record<string, string> = { '303': 'IVA', '111': 'Retenciones', '115': 'Retenciones del alquiler', '130': 'Pago fraccionado del IRPF', '131': 'Pago fraccionado del IRPF en módulos', '202': 'Pago fraccionado del Impuesto sobre Sociedades' }
 
 function plazo(modelo: string, que: string, y: number, m: number, ultimo: number, domiciliado: number | null): AvisoImpuesto {
   return { modelo, que, desde: d(y, m, 1), hasta: sinFinDeSemana(d(y, m, ultimo)), domiciliado: domiciliado === null ? null : d(y, m, domiciliado) }
@@ -58,7 +58,7 @@ function plazo(modelo: string, que: string, y: number, m: number, ultimo: number
 export function plazosDelAnio(p: PerfilFiscal, y: number): AvisoImpuesto[] {
   const tiene = new Set(p.modelos)
   const fuera: AvisoImpuesto[] = []
-  for (const mod of ['303', '111', '115', '130']) {
+  for (const mod of ['303', '111', '115', '130', '131']) {
     if (!tiene.has(mod)) continue
     if (mod === '303' && p.periodoIva === 'monthly') {
       for (let m = 1; m <= 12; m++) {
@@ -68,7 +68,7 @@ export function plazosDelAnio(p: PerfilFiscal, y: number): AvisoImpuesto[] {
       }
       continue
     }
-    const enero = mod === '303' || mod === '130' ? 30 : 20
+    const enero = mod === '303' || mod === '130' || mod === '131' ? 30 : 20
     fuera.push(plazo(mod, `${NOMBRE[mod]} del ${TRIMESTRE[3]} trimestre de ${y - 1}`, y, 1, enero, enero === 30 ? 25 : 15))
     for (const [m, t] of [[4, 0], [7, 1], [10, 2]] as const) fuera.push(plazo(mod, `${NOMBRE[mod]} del ${TRIMESTRE[t]} trimestre de ${y}`, y, m, 20, 15))
   }

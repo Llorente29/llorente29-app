@@ -31,11 +31,33 @@ describe('ALT1 · propuesta', () => {
     expect(r.modelos).toEqual(['303', '390', '130', '111', '190'])
   })
 
-  it('51: módulos (TipoContabilidad 2) → freno, no propone nada', () => {
-    const r = proponerAlta(entrada({ codigo: '51', parametros: par(2), actividades: [act(1, '849.5', 1, 20180101, 20231231), act(2, '722', 1, 20240101)] }))
-    expect(r.ok).toBe(false)
-    expect(r.frenos.join(' ')).toMatch(/módulos/)
-    expect(r.ficha).toBeNull()
+  it('51: módulos (TipoContabilidad 2) → objetiva con el I.V.A. simplificado, 303 y 131, y dice que faltan sus datos-base', () => {
+    const r = proponerAlta(entrada({ codigo: '51', parametros: par(2), actividades: [act(1, '849.5', 1, 20180101, 20231231), act(2, '722', 1, 20240101)], resumen: resumen({ emitidasAnteriorImporte: 700_000 }) }))
+    expect(r.ok).toBe(true)
+    expect(r.frenos).toEqual([])
+    expect(r.perfil).toMatchObject({ tax_regime_propuesto: 'modulos', puede_elegir_simplificada: false, vat_scheme_code: 'simplificado' })
+    expect(r.modelos).toEqual(['303', '131'])
+    expect(r.avisos.join(' ')).toMatch(/datos-base/)
+    expect(r.avisos.join(' ')).not.toMatch(/600\.000|tabla de módulos/)
+  })
+
+  it('en módulos: con retenciones, 111 y 190; todo en recargo de equivalencia, sin 303; un epígrafe sin tabla se avisa', () => {
+    const r = proponerAlta(entrada({ parametros: par(2), actividades: [act(1, '665', 1, 20180101, 0, { RecargoEquivalencia: 1 })], resumen: resumen({ recibidasConRetencion: 2 }) }))
+    expect(r.perfil).toMatchObject({ tax_regime_propuesto: 'modulos', vat_scheme_code: 'recargo_equivalencia' })
+    expect(r.modelos).toEqual(['131', '111', '190'])
+    expect(r.avisos.join(' ')).toMatch(/epígrafe 665\): Sumied aún no tiene su tabla de módulos de 2026 para el 131, y no lo calcula/)
+    expect(r.avisos.join(' ')).toMatch(/el 131 no da resultado/)
+    // Una en recargo y otra no, también si una se cerró este año: el 303 no se puede calcular, y se dice.
+    for (const fin of [0, 20260331]) {
+      const m = proponerAlta(entrada({ parametros: par(2), actividades: [act(1, '722', 1, 20180101, fin), act(2, '665', 1, 20180101, 0, { RecargoEquivalencia: 1 })] }))
+      expect(m.avisos.join(' ')).toMatch(/no calcula el 303 con las dos cosas/)
+    }
+    const s = proponerAlta(entrada({ parametros: par(2), actividades: [act(1, '654.1', 1, 20180101)] }))
+    expect(s.avisos.join(' ')).toMatch(/para el 131 ni el 303/)
+  })
+
+  it('en directa, el I.V.A. no se pone (como siempre)', () => {
+    expect(proponerAlta(entrada({})).perfil?.vat_scheme_code).toBeNull()
   })
 
   it('un tipo de contabilidad desconocido para', () => {

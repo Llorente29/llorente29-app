@@ -67,7 +67,7 @@ describe('reglas de color', () => {
   })
   it('régimen: 1 verde, 2 rojo, nulo ámbar; sin marca', () => {
     expect(col(fila({ tipo_contabilidad: 1 }), [], 'regimen')).toMatchObject({ color: 'verde', texto: 'Estimación directa' })
-    expect(col(fila({ tipo_contabilidad: 2 }), [], 'regimen')).toMatchObject({ color: 'rojo', texto: 'Módulos · 131 (fase C)' })
+    expect(col(fila({ tipo_contabilidad: 2 }), [], 'regimen')).toMatchObject({ color: 'rojo', texto: 'Módulos · alta a mano, sin cuadrar aún' })
     expect(col(fila({ tipo_contabilidad: null }), [], 'regimen').color).toBe('ambar')
   })
   it('existencias: pista de comercio (epígrafe 61–66) sin cambiar el color', () => {

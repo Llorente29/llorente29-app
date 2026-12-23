@@ -32,6 +32,13 @@ describe('S01 · Los plazos de impuestos del Inicio (dos plazos: domiciliado el 
     expect([julio.hasta, julio.domiciliado]).toEqual(['2027-07-20', '2027-07-15'])
   })
 
+  it('un autónomo en módulos: el 131 vence como el 130 (enero, el 30; los demás, el 20)', () => {
+    const de = (m: string) => plazosDelAnio({ modelos: [m], periodoIva: 'quarterly', sii: false }, 2027)
+    expect(de('131').map((x) => [x.desde, x.hasta, x.domiciliado])).toEqual(de('130').map((x) => [x.desde, x.hasta, x.domiciliado]))
+    expect(de('131')).toHaveLength(4)
+    expect(de('131')[0]).toMatchObject({ hasta: '2027-02-01', que: 'Pago fraccionado del IRPF en módulos del 4.º trimestre de 2026' })
+  })
+
   it('el 200 en julio (25; domiciliado el 20) y el 347 todo febrero', () => {
     const a = plazosDelAnio(FOODINT, 2028)
     expect(a.find((x) => x.modelo === '200')).toMatchObject({ desde: '2028-07-01', hasta: '2028-07-25', domiciliado: '2028-07-20' })

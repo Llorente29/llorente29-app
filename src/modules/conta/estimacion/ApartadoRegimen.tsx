@@ -39,7 +39,7 @@ export function ApartadoRegimen({ accountId, companyId, userId }: { accountId: s
     if (!actual || valor === actual) return
     setGuardando(true); setAviso(null)
     try {
-      const t = await guardarRegimen(accountId, companyId, userId, valor, textoRegimen(valor))
+      const t = await guardarRegimen(accountId, companyId, userId, valor, textoRegimen(valor), actual)
       setAviso({ tono: 'ok', texto: `${t} ${esEstimacion(valor) ? 'Contabilidad enseña ahora los libros de ingresos y de gastos (Ficheros, Ingresos / Gastos, Listados); los asientos que tenga se quedan guardados.' : 'Contabilidad vuelve a enseñar el plan de cuentas y los asientos.'}` })
       setElegido(null); setVuelta((v) => v + 1)
       refrescarContextoEsqueleto()

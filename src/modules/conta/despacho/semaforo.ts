@@ -38,7 +38,7 @@ export const NOMBRE_SITUACION: Record<ClaveSemaforo, string> = {
  * Una entrada `hecho` no cita PR (ya está hecho).
  */
 export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: string | null }> = {
-  regimen: { soporte: 'no', cubre: '131 de módulos (fase C)' },
+  regimen: { soporte: 'no', cubre: 'cuadrar un 131 de módulos con ERP10' },
   // REQ1 (19/12) el 303, REQ2 (21/12) el 390 y facturar con recargo, y REQ3 (21/12) las COMPRAS de un minorista en recargo (lo que
   // tienen los autónomos de ERP10 con recargo: la marca de la recibida no se deduce en el 303, y el 130 cuenta lo que ERP10 lleva al gasto).
   recargo: { soporte: 'hecho', cubre: null },
@@ -115,7 +115,7 @@ export function estadoDeSituacion(
   if (!a.leido_en || a.error) return { ...base, color: 'ambar', texto: 'Sin leer de ERP10', prueba: a.error }
   if (clave === 'regimen') {
     if (a.tipo_contabilidad === 1) return { ...base, color: 'verde', texto: 'Estimación directa', prueba: null }
-    if (a.tipo_contabilidad === 2) return { ...base, color: 'rojo', texto: 'Módulos · 131 (fase C)', prueba: 'ERP10 la lleva por módulos' }
+    if (a.tipo_contabilidad === 2) return { ...base, color: 'rojo', texto: 'Módulos · alta a mano, sin cuadrar aún', prueba: 'ERP10 la lleva por módulos' }
     return { ...base, color: 'ambar', texto: 'Sin dato · confírmalo', prueba: null }
   }
   const ev = a.lectura?.evidencias?.[clave]
