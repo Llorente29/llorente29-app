@@ -21,7 +21,8 @@
 .agt-tarjeta { width: min(760px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); margin: auto; padding: 0; overflow: auto; border: 0; border-radius: 16px; background: var(--crm-fondo); color: var(--crm-tinta); box-shadow: var(--crm-sombra-alta); }
 .agt-tarjeta::backdrop { background: rgba(24, 24, 27, .45); }
 .agt-tarjeta-dentro { position: relative; display: grid; grid-template-columns: 280px minmax(0, 1fr); }
-.agt-tarjeta-retrato { width: 100%; height: 100%; object-fit: cover; object-position: 50% 30%; }
+/* Entero y sin estirar aunque la tarjeta sea larga; al bajar, se queda arriba. */
+.agt-tarjeta-retrato { position: sticky; top: 0; align-self: start; width: 100%; aspect-ratio: 480 / 528; object-fit: cover; object-position: 50% 30%; }
 .agt-tarjeta-texto { min-width: 0; padding: 24px 28px 26px; }
 .agt-tarjeta h2 { margin: 0; padding-right: 36px; font-size: 22px; font-weight: 650; line-height: 1.25; } .agt-tarjeta h3 { margin: 16px 0 4px; font-size: 13.5px; font-weight: 650; }
 .agt-tarjeta p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--crm-tinta-2); } .agt-tarjeta .agt-puesto { margin-top: 2px; font-size: 13px; color: var(--crm-apoyo); }
@@ -119,5 +120,5 @@
   .agt { padding: 16px; } .agt-pregunta { max-width: 92%; } .agt-respuesta { padding: 14px; }
   .agt-agentes { display: flex; margin: 0 -16px; padding: 2px 16px; overflow-x: auto; } .agt-agentes button { flex: 0 0 132px; } .agt-agentes-fila button { flex: 0 0 auto; }
   .agt-equipo > li { grid-template-columns: 40px minmax(0, 1fr); } .agt-equipo img { width: 40px; height: 40px; } .agt-equipo > li > button { grid-column: 2; justify-self: start; }
-  .agt-tarjeta-dentro { grid-template-columns: minmax(0, 1fr); } .agt-tarjeta-retrato { height: 220px; } .agt-tarjeta-texto { padding: 18px 18px 22px; }
+  .agt-tarjeta-dentro { grid-template-columns: minmax(0, 1fr); } .agt-tarjeta-retrato { position: static; height: 260px; object-position: 50% 15%; } .agt-tarjeta-texto { padding: 18px 18px 22px; }
 }
