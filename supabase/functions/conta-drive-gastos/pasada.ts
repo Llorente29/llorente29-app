@@ -15,7 +15,7 @@ import { nombreSeguro, TIPOS_ADMITIDOS, MAX_BYTES } from '../_shared/facturasEnt
 import type { FicheroDrive } from '../_shared/drive/lector.ts'
 
 export type EstadoFichero = 'factura' | 'repetida' | 'repetido' | 'fuera' | 'no_es_factura' | 'error' | 'antiguo' | 'no_se_lee'
-export type Carpeta = { id: string; accountId: string; folderId: string; desde: string }
+export type Carpeta = { id: string; accountId: string; folderId: string; desde: string; /** MIG1 · Qué ficheros no se leen, por su nombre o su ruta. */ saltar?: (f: FicheroDrive) => string | null }
 export type Visto = { clave: string; estado: EstadoFichero; intentos: number }
 
 export interface PuertoDrive {
@@ -44,7 +44,7 @@ export function tipoLeible(f: Pick<FicheroDrive, 'tipo' | 'nombre'>): string | n
 }
 
 /** Lo que toca hacer con cada fichero de la lista. */
-export function repartir(lista: readonly FicheroDrive[], vistos: readonly Visto[], desde: string) {
+export function repartir(lista: readonly FicheroDrive[], vistos: readonly Visto[], desde: string, saltar?: Carpeta['saltar']) {
   const ya = new Map(vistos.map((v) => [v.clave, v]))
   const leer: (FicheroDrive & { tipoLeido: string })[] = []
   const apartar: { f: FicheroDrive; estado: EstadoFichero; texto: string }[] = []
@@ -56,6 +56,8 @@ export function repartir(lista: readonly FicheroDrive[], vistos: readonly Visto[
     if (!tipo) { apartar.push({ f, estado: 'no_se_lee', texto: 'No es un PDF ni una foto: no se lee.' }); continue }
     if (f.bytes != null && f.bytes > MAX_BYTES) { apartar.push({ f, estado: 'no_se_lee', texto: 'Pasa de 10 MB: no se lee.' }); continue }
     if (f.creado && Date.parse(f.creado) < desdeMs) { apartar.push({ f, estado: 'antiguo', texto: 'Se subió a Drive antes de la fecha desde la que se carga.' }); continue }
+    const no = saltar?.(f)
+    if (no) { apartar.push({ f, estado: 'no_se_lee', texto: no }); continue }
     leer.push({ ...f, tipoLeido: tipo })
   }
   leer.sort((a, b) => (a.creado ?? '').localeCompare(b.creado ?? '') || a.id.localeCompare(b.id))
@@ -68,7 +70,7 @@ const ESTADO: Record<string, EstadoFichero> = {
 
 export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: number; hastaMs: number }): Promise<Resumen> {
   const lista = await p.listar(c.folderId)
-  const { leer, apartar } = repartir(lista, await p.vistos(c.id), c.desde)
+  const { leer, apartar } = repartir(lista, await p.vistos(c.id), c.desde, c.saltar)
   const r: Resumen = { enDrive: lista.length, nuevos: 0, facturas: 0, repetidas: 0, fuera: 0, otros: apartar.length, fallos: 0, quedan: 0, texto: '' }
   for (const a of apartar) {
     await p.apuntar(c.id, { driveId: a.f.id, md5: a.f.md5, nombre: a.f.nombre, ruta: a.f.ruta, creado: a.f.creado, inboxId: null, estado: a.estado, texto: a.texto })

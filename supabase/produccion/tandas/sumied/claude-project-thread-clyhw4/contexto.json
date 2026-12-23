@@ -1,12 +1,12 @@
 {
- "_que": "MIG1 · lectura provisional. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T20:30Z",
+ "_que": "MIG1 · cada cliente de ERP10, a punto. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T21:00Z",
  "tanda": {
-  "supabase/migrations/20261224T0400_clyhw4_mig1_lectura.sql": "a1f8cae1905e8668e312c0cee2756a90"
+  "supabase/migrations/20261224T0410_clyhw4_mig1_cliente_a_punto.sql": "17397f9c054e37a47e681eed178f7693"
  },
  "contexto": {
-  "tablas": ["public.accounts", "public.company", "public.conta_drive_carpeta"],
-  "funciones": [],
+  "tablas": ["public.accounts", "public.company", "public.company_purchase_setting", "public.conta_drive_carpeta", "public.conta_erp10_salida_empresa"],
+  "funciones": ["public._conta_estimacion_recibida_segura(uuid)", "public._conta_drive_factura_desde_lectura(uuid,uuid,uuid)", "public._conta_drive_despertar()"],
   "filas": {},
   "otras": {},
   "camino": {"tablas": [], "funciones": []},

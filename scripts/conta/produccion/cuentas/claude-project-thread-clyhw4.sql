@@ -1,38 +1,34 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-clyhw4.sql
 --
--- MIG1 · Cómo está cada cliente que viene de ERP10: Drive, contabilizar solo y espejo con ERP10. SOLO LEE. Solo recuentos (T11).
-with s as (
-  select z.*, c.is_active, p.tax_regime, d.party_id,
-         exists (select 1 from public.conta_drive_carpeta k where k.company_id = z.company_id and k.activa) drive,
-         (select ps.post_safe_invoices from public.company_purchase_setting ps where ps.company_id = z.company_id) solas,
-         case when z.company_id in ('58e574ec-012a-4483-9f5b-3501cc023ba4') then 'qbo' when z.company_id = 'dc43e21d-2992-4eb3-a378-c867f86d6644' then 'anny'
-              when p.tax_regime in ('directa_normal', 'directa_simplificada') then 'directa' else 'otro' end g
-    from public.conta_erp10_salida_empresa z join public.company c on c.id = z.company_id
-    left join public.company_tax_profile p on p.company_id = z.company_id
-    left join lateral (select x.party_id from public.conta_despacho_empresa x where x.company_id = z.company_id and x.party_id is not null limit 1) d on true
-   where not coalesce(z.es_pruebas, false) and nullif(btrim(z.codigo_erp10), '') is not null and public.cuenta_puede_salir(z.account_id)),
-u as (
-  select s.*, (select q.estado from public.conta_erp10_cuadre q where q.company_id = s.company_id and q.origen = 'noche' order by q.noche desc limit 1) cuadre,
-         (select count(*) from public.supplier_invoice i where i.company_id = s.company_id and i.status = 'en_revision' and i.discarded_at is null and coalesce(i.source, '') <> 'traida') porver
-    from s)
-select clave, valor from (
-  select g.o * 100 + m.k o, g.g || ' · ' || m.que clave, (select case m.k
-      when 1 then count(*) when 2 then count(*) filter (where u.encendida) when 3 then count(*) filter (where u.en_prueba_item is not null)
-      when 4 then count(*) filter (where u.libro_sola) when 5 then count(*) filter (where u.recibidas_solas) when 6 then count(*) filter (where u.solas)
-      when 7 then count(*) filter (where u.solas is false) when 8 then count(*) filter (where u.drive) when 9 then count(*) filter (where u.party_id is not null)
-      when 10 then count(*) filter (where exists (select 1 from public.conta_drive_cliente k where k.party_id = u.party_id and k.account_id = u.account_id))
-      when 11 then count(*) filter (where u.cuadre = 'cuadra') when 12 then count(*) filter (where u.cuadre = 'no_cuadra') when 13 then count(*) filter (where u.cuadre = 'no_se_pudo')
-      when 14 then count(*) filter (where u.cuadre is null) when 15 then coalesce(sum(u.porver), 0) when 16 then count(*) filter (where u.porver > 0)
-      when 17 then count(*) filter (where exists (select 1 from public.conta_erp10_traida_libros t where t.company_id = u.company_id and t.ultima_bien_en is not null)) end
-     from u where u.g = g.g)::text valor
-    from (values (1, 'directa'), (2, 'otro'), (3, 'anny'), (4, 'qbo')) g(o, g)
-    cross join (values (1, 'empresas con código'), (2, 'salida encendida'), (3, 'en prueba'), (4, 'emitidas solas a ERP10'), (5, 'recibidas solas a ERP10'), (6, 'apunta solo lo seguro'),
-      (7, 'apagado a mano'), (8, 'carpeta de Drive encendida'), (9, 'unidas a su cliente'), (10, 'su cliente tiene carpeta de Drive'), (11, 'último cuadre cuadra'), (12, 'último cuadre no cuadra'),
-      (13, 'último cuadre no se pudo'), (14, 'nunca cuadrada'), (15, 'recibidas por revisar'), (16, 'empresas con recibidas por revisar'), (17, 'traída sola leída bien')) m(k, que)
-  union all select 1001, 'traída sola de autónomos: ' || t.modo, count(*)::text from public.conta_erp10_traida_libros_cuenta t group by t.modo
-  union all select 1010, 'Drive de guardar: ' || x.estado || case when x.activa then ' encendida' else ' apagada' end || case when x.carpeta_madre_id is null then ' sin CLIENTES' else ' con CLIENTES' end, count(*)::text
-              from public.conta_drive_conexion x group by x.estado, x.activa, x.carpeta_madre_id is null
-  union all select 1020, 'carpetas de cliente apuntadas · ' || k.origen, count(*)::text from public.conta_drive_cliente k group by k.origen
-  union all select 1030, 'carpetas de gastos · ' || case when k.activa then 'encendida' else 'apagada' end || case when k.ultimo_fallo is null then '' else ' con fallo' end, count(*)::text from public.conta_drive_carpeta k group by k.activa, k.ultimo_fallo is null
-  union all select 1040, 'ficheros de Drive · ' || f.estado, count(*)::text from public.conta_drive_fichero f group by f.estado
-) t order by o, clave;
+-- MIG1 · Los clientes que vienen de ERP10 y cómo está cada uno. SOLO LEE. Solo recuentos (T11), siempre las mismas filas.
+-- La misma regla que conta_clientes_a_punto (que aún no existe al medir el antes).
+with z as materialized (
+  select s.company_id, s.account_id, s.encendida, coalesce(p.tax_regime, 'sin') regimen,
+         p.tax_regime in ('directa_normal', 'directa_simplificada', 'objetiva') autonomo,
+         coalesce((select x.estado from public.conta_alta_bloque_item x where x.company_id = s.company_id or x.id = s.en_prueba_item
+                    order by x.creado_en desc, x.id = s.en_prueba_item desc limit 1), '') not in ('pendiente', 'en_curso', 'fallo') acabada,
+         (select ps.post_safe_invoices from public.company_purchase_setting ps where ps.company_id = s.company_id) solas,
+         exists (select 1 from public.conta_drive_carpeta k where k.company_id = s.company_id) carpeta,
+         (select d.party_id from public.conta_despacho_empresa d where d.company_id = s.company_id and d.account_id = s.account_id and d.party_id is not null limit 1) party,
+         (select q.estado || case when q.diferencias = 0 then '' else '+' end from public.conta_erp10_cuadre q where q.company_id = s.company_id order by q.empezado_en desc limit 1) cuadre
+    from public.conta_erp10_salida_empresa s join public.company c on c.id = s.company_id and c.is_active left join public.company_tax_profile p on p.company_id = s.company_id
+   where nullif(btrim(s.codigo_erp10), '') is not null and not coalesce(s.es_pruebas, false) and public.cuenta_puede_salir(s.account_id)),
+dd as (select count(*) filter (where estado = 'conectada') con, count(*) filter (where estado = 'conectada' and carpeta_madre_id is not null) madre from public.conta_drive_conexion)
+select clave, valor from (values
+  (1, 'con código de ERP10', (select count(*) from z)),
+  (2, 'con su alta acabada', (select count(*) from z where acabada)),
+  (3, 'autónomos, alta acabada, sin decidir: se encienden', (select count(*) from z where acabada and autonomo and solas is null)),
+  (4, 'autónomos en módulos', (select count(*) from z where regimen = 'objetiva')),
+  (5, 'ya decidido: encendido', (select count(*) from z where solas)),
+  (6, 'ya decidido: apagado', (select count(*) from z where not solas)),
+  (7, 'se les busca carpeta', (select count(*) from z where acabada and not carpeta)),
+  (8, 'de ellos, con carpeta de cliente apuntada', (select count(*) from z where acabada and not carpeta and exists (select 1 from public.conta_drive_cliente k where k.account_id = z.account_id and k.party_id = z.party))),
+  (9, 'de ellos, sin cliente unido', (select count(*) from z where acabada and not carpeta and party is null)),
+  (10, 'despachos con Drive conectado', (select con from dd)), (11, 'y con CLIENTES', (select madre from dd)),
+  (12, 'traída sola encendida', (select count(*) from public.conta_erp10_traida_libros_cuenta where modo = 'encendido')),
+  (13, 'traída sola en mirar', (select count(*) from public.conta_erp10_traida_libros_cuenta where modo = 'mirar')),
+  (14, 'autónomos con la salida encendida', (select count(*) from z where encendida and autonomo)),
+  (15, 'de ellos, su último cuadre cuadra', (select count(*) from z where encendida and autonomo and cuadre = 'cuadra')),
+  (16, 'de ellos, no cuadra', (select count(*) from z where encendida and autonomo and cuadre like 'no_cuadra%')),
+  (17, 'de ellos, no se pudo o nunca', (select count(*) from z where encendida and autonomo and (cuadre is null or cuadre like 'no_se_pudo%')))
+) v(o, clave, valor) order by o;
