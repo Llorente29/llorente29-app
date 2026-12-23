@@ -7,6 +7,7 @@
 //     cuotas − recargo + retención). En céntimos solo si es menos de 1 €; si no, «grande»;
 //   · las de TipoFactura 6 y las que no casan: sus grupos y a qué suma cada una (base, base + resto, otra cosa).
 //   · los grupos de gastos desde el 28 (de qué hablan); con LEER_EMITIDAS=0, solo eso.
+//   · DIF10 (23/12): los grupos de ingresos desde el 10 (los que Sumied no tiene) y las emitidas sin grupo.
 //   ERP10_PRUEBAS='{…}' LEER_EMPRESA=160,680 [EJERCICIOS=2025,2026] npx tsx scripts/conta/erp10/prueba-lote22-99999.ts
 
 import { createHash } from 'node:crypto'
@@ -66,6 +67,16 @@ for (const cod of CODIGOS) {
       for (const [c, v] of Object.entries(g)) if (typeof v === 'boolean' || typeof v === 'number') sal(`c${cod}.grupo${clave}.${c.toLowerCase().slice(0, 20)}`, Number(v))
     }
   } catch (e) { sal(`c${cod}.grupos_fallo`, Number((e as { status?: number })?.status ?? 0)) }
+  // DIF10 (23/12) · Los grupos de ingresos que no están en el catálogo de Sumied (01…09): de qué hablan y sus marcas, sin su texto.
+  try {
+    for (const g of await l.todas<Fila>('/api/grupoingresos?$orderby=Clave')) {
+      const clave = String(g.Clave ?? '').replace(/[^0-9]/g, ''), d = String(g.Descripcion ?? '')
+      if (Number(clave) < 10) continue
+      sal(`c${cod}.ingreso${clave}`, /supl/i.test(d) ? 'suplido' : /exent/i.test(d) ? 'exento' : /iva|i\.v\.a/i.test(d) ? 'iva' : /rebu|margen/i.test(d) ? 'rebu' : 'otro')
+      sal(`c${cod}.ingreso${clave}.letras`, d.length)
+      for (const [c, v] of Object.entries(g)) if (typeof v === 'boolean' || typeof v === 'number') sal(`c${cod}.ingreso${clave}.${c.toLowerCase().slice(0, 20)}`, Number(v))
+    }
+  } catch (e) { sal(`c${cod}.ingresos_fallo`, Number((e as { status?: number })?.status ?? 0)) }
   if (String(process.env.LEER_EMITIDAS ?? '').trim() === '0') continue
   for (const ej of EJS) for (const [lib, ruta, gr, im] of [
     ['e', '/api/facturasestimaciones/emitidas', 'GrupoIngresos', 'ImporteIngreso'], ['r', '/api/facturasestimaciones/recibidas', 'GrupoGastos', 'ImporteGasto']] as const) {
@@ -89,13 +100,15 @@ for (const cod of CODIGOS) {
         if (Math.abs(resto) < 100) uno(`t${q}.cent_resto`, resto)
         const pct = cent(f.PorcentajeRetencion); if (pct !== 0) uno(`ret${pct}`)
         const tf = Math.trunc(num(f.TipoFactura)); if (lib === 'r') uno(`tf${tf}`)
-        if ((Math.abs(resto) >= 100 || (lib === 'r' && tf === 6) || clase === 'g_otro') && detalles < 12) {
+        const sinGrupo = lib === 'e' && String(f[gr] ?? '').trim() === ''
+        if ((sinGrupo || Math.abs(resto) >= 100 || (lib === 'r' && tf === 6) || clase === 'g_otro') && detalles < 12) {
           detalles++
           const n = Math.trunc(num(f.Numero))
           for (const i of i5) {
             const cod2 = String(f[i === 1 ? gr : `${gr}${i}`] ?? '').replace(/[^0-9A-Za-z]/g, '').slice(0, 3), x = cent(f[`${im}${i}`])
             if (cod2 || x) sal(`${p}.n${n}.g${i}`, `${cod2 || 'vacio'}_${x === 0 ? 'cero' : x === b ? 'base' : x === resto ? 'resto' : x === b + resto ? 'base_resto' : x === b + c ? 'base_iva' : x === cent(f.Total) ? 'total' : 'otro'}`)
           }
+          if (sinGrupo) sal(`${p}.n${n}.sin_grupo`, cent(f.Total) === 0 && b === 0 && c === 0 ? 'todo_cero' : 'con_importe')
           sal(`${p}.n${n}.tf`, tf); sal(`${p}.n${n}.clase`, clase)
           for (const campo of Object.keys(f)) if (/suplid/i.test(campo)) sal(`${p}.n${n}.campo_${campo.toLowerCase()}`, cent(f[campo]) === 0 ? 'cero' : cent(f[campo]) === resto ? 'resto' : 'otro')
         }
