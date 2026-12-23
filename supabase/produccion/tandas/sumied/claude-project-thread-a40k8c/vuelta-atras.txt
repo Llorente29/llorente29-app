@@ -1,2 +1,3 @@
-# Frango · la segunda tanda: la 0230 no tiene vuelta atrás (se declara en aplicar.txt): sus asientos validados no se borran. La salida a ERP10 se vuelve a encender en Ajustes.
-cuenta: scripts/conta/produccion/cuentas/frango-segunda-a40k8c.sql
+# Frango · la vuelta atrás de la 0400: la salida a ERP10, apagada otra vez. Lo que ya haya entrado en Cegid se queda.
+cuenta: scripts/conta/produccion/cuentas/frango-encender-a40k8c.sql
+supabase/vuelta-atras/20261224T0400_a40k8c_frango_encender_salida.down.sql
