@@ -1,0 +1,3 @@
+# La vuelta atrás: conta_empresa_eliminar con el límite de la sesión y fuera los doce índices. No toca filas.
+cuenta: scripts/conta/produccion/cuentas/naajzb-eliminar-empresa-tiempo.sql
+supabase/vuelta-atras/20261223T2000_naajzb_eliminar_empresa_tiempo.down.sql
