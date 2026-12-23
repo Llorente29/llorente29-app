@@ -1,8 +1,8 @@
 {
- "_que": "EMC1 · emitidas del despacho a sus clientes. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "EMC2 · emitidas del despacho a ERP10. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T18:45Z",
  "tanda": {
-  "supabase/migrations/20261224T0230_f2g5nn_emitida_a_su_cliente.sql": "dd4fb388cec4b3329063687b44381956"
+  "supabase/migrations/20261224T0330_f2g5nn_emitida_a_erp10.sql": "ae90f3df1159ec89f97f81879571d9bf"
  },
  "contexto": {
   "tablas": [
