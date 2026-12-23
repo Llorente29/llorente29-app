@@ -1,3 +1,4 @@
 # MIG1b · Dos interruptores en los pocos autónomos encendidos que cuadran con ERP10: sus facturas empiezan a subir solas (sí de Julio, 23/12). La 0410 ya está puesta.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4-b.sql
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4-c.sql
 supabase/migrations/20261224T0430_clyhw4_mig1b_suben_los_que_cuadran.sql
