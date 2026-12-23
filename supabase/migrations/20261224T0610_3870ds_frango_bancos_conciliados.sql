@@ -250,7 +250,8 @@ begin
   update _fr_mov f set dia_libro = (select e.entry_date from public.journal_entry e where e.id = f.entry_id and e.company_id = v_e and e.status = 'validado'),
     -- El texto, el del apunte del banco en su asiento: y de paso, que lleve ese banco por ese importe, en su lado.
          concepto = (select coalesce(nullif(trim(l.concept), ''), 'Movimiento del banco') from public.journal_line l join public.company_account a on a.id = l.company_account_id
-                      where l.entry_id = f.entry_id and a.company_id = v_e and a.code = f.cta and l.debit - l.credit = f.cent / 100.0);
+                      where l.entry_id = f.entry_id and a.company_id = v_e and a.code = f.cta and l.debit - l.credit = f.cent / 100.0)
+   where f.entry_id is not null;
   update _fr_mov f set huella = to_char(f.dia, 'YYYY-MM-DD') || '|' || f.cent || '||||' || q.k, suave = to_char(f.dia, 'YYYY-MM-DD') || '|' || f.cent || '|' || q.k
     from (select b, n, row_number() over (partition by b, dia, cent order by n) as k from _fr_mov) q where q.b = f.b and q.n = f.n;
   create index on _fr_mov (entry_id);
@@ -305,7 +306,8 @@ begin
   end loop;
 
   -- 4 · Cada movimiento, con su asiento. ----------------------------------------------------------------------------------------------
-  update _fr_mov f set mov = (select b.id from public.bank_movement b where b.treasury_account_id = case f.b when 'S' then v_ts else v_tc end and b.fingerprint = f.huella);
+  update _fr_mov f set mov = (select b.id from public.bank_movement b where b.treasury_account_id = case f.b when 'S' then v_ts else v_tc end and b.fingerprint = f.huella)
+   where f.huella is not null;
   if exists (select 1 from _fr_mov where mov is null) then raise exception 'Frango · Bancos: hay movimientos que no han entrado.'; end if;
   for r in select f.*, count(*) over (partition by f.entry_id) as lados from _fr_mov f order by f.dia, f.b, f.n loop
     if r.lados = 1 then
