@@ -149,6 +149,31 @@ export function gastoErp10(tramos: readonly { base: number }[], grupos: readonly
 /** Los grupos de gastos de ERP10 que no van al 130: I.V.A. soportado, y los que cada empresa numera desde el 29 (suplidos, bien de inversión). */
 const NO_COMPUTA_GASTO = new Set(['19', '29', '30'])
 
+/**
+ * DIF10 (23/12) · Los grupos de INGRESOS que en ERP10 no computan y Sumied no tiene (su catálogo es el oficial, 01…09): el 10 «SUPLIDOS», no
+ * deducible en ERP10 (medido en el 1357: 43 emitidas de 2025). Solo se admite para apuntar el suplido de una emitida: fuera de la 01 del 130.
+ */
+const SUPLIDO_NO_COMPUTA = new Set(['10'])
+
+/**
+ * DIF10 · El suplido que ERP10 lleva en los grupos que no computan, si los demás suman la base (en un abono, también con los grupos en
+ * positivo). Lo dice el propio grupo: no hace falta que el total lo confirme. Devuelve el suplido en céntimos y los grupos sin él; una factura
+ * solo de suplido queda en el 01 a 0 €. Si no lo hay, `suplido` null y los grupos tal cual.
+ */
+export function sinSuplidoQueNoComputa<G extends { g: string | null; imp: number }>(grupos: readonly G[], baseCent: number): { grupos: (G | { g: string; imp: number })[]; suplido: number | null } {
+  const suma = (xs: readonly G[]) => xs.reduce((s, x) => s + c100(x.imp), 0)
+  const quedan = grupos.filter((x) => !SUPLIDO_NO_COMPUTA.has(x.g ?? ''))
+  const suplido = suma(grupos) - suma(quedan), resto = suma(quedan)
+  if (suplido === 0 || Math.abs(resto) !== Math.abs(baseCent)) return { grupos: [...grupos], suplido: null }
+  return { grupos: quedan.length ? quedan : [{ g: '01', imp: 0 }], suplido: resto === baseCent ? suplido : -suplido }
+}
+
+/**
+ * DIF10 · El grupo de una emitida sin grupo en ERP10 y con todo a 0 (anulada; el 1371, n.º 40 de 2026): el 01, como las demás a 0 €, que
+ * ERP10 sí lleva con su grupo. No mueve ninguna cifra. Con algún importe, null: sigue sin entrar y se dice.
+ */
+export const grupoDeAnulada = (importesCent: readonly number[]): string | null => (importesCent.every((x) => x === 0) ? '01' : null)
+
 /** Lo que el total de una factura de ERP10 puede bailar por el redondeo de sus cuotas (medido: hasta 3 céntimos). */
 const REDONDEO_TOTAL = 5
 
@@ -160,6 +185,9 @@ const REDONDEO_TOTAL = 5
 export function suplidoDeErp10(baseCent: number, gruposCent: number, restoCent: number): number | null {
   if (gruposCent === 0) return null
   const s = gruposCent - baseCent
+  // DIF10 (23/12) · Los grupos suman justo la base: no hay suplido, le sobre lo que le sobre al total. ERP10 cuenta los grupos, no el total
+  // (medido: 388 n.º 45 y 57 de 2026, 530 n.º 24 de 2025 y 1344 n.º 17 de 2026, con el total mal puesto).
+  if (s === 0) return 0
   return Math.abs(s - restoCent) <= REDONDEO_TOTAL ? s : null
 }
 

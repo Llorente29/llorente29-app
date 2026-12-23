@@ -64,6 +64,8 @@ export interface Anotacion {
   /** CUA1 (18/12) · Los suplidos de una emitida (fuera de la base y del I.V.A.): ERP10 los cuenta como ingreso en la casilla 01 del 130
    *  («Otros ingresos» de su libro), y Julio decidió que Sumied igual (regla 1, espejos). En céntimos; en la primera línea si va repartida. */
   suplido?: number
+  /** DIF10 (23/12) · El suplido que ERP10 lleva en un grupo que NO computa (el 10): no es ingreso en ningún cálculo; solo sale en el listado de suplidos. */
+  suplidoFuera?: number
   /** REQ3 · Una recibida traída de ERP10: lo que ERP10 lleva al gasto si no es su base (base + I.V.A. + recargo que no se deducen). El 130,
    *  la Renta y la cuenta de resultados cuentan esto (computaDe); `base` sigue siendo la base imponible (libro de IVA). En céntimos, con signo. */
   gasto?: number
@@ -105,6 +107,8 @@ export interface FacturaParaLibro {
   conceptos?: string[]
   /** CUA1 · Los suplidos de una emitida, en céntimos (cuentan en la 01 del 130, como en ERP10). */
   suplido?: number
+  /** DIF10 · El suplido que no computa (ERP10 lo lleva en un grupo que no computa). Va en este o en `suplido`, nunca en los dos. */
+  suplidoFuera?: number
   importada?: boolean
   /** REQ3 · Una recibida traída de ERP10 cuyo gasto en ERP10 no es la base (ImporteGasto): lo que va al gasto, en céntimos, con el signo
    *  de la factura. Una compra de un minorista en recargo: base + I.V.A. + recargo, que no se deducen. El libro de gastos y el 130 cuentan esto. */
@@ -282,6 +286,7 @@ export function armarLibro(o: {
         actividadId: actId, grupo: x.linea.grupo, grupoDe: `${g.de} · repartida en ${xs.length} grupos`, concepto: x.linea.concepto ?? f.concepto,
         base: x.base, iva: x.iva, retencion: x.retencion, total: x.total, parte: { i: i + 1, n: xs.length }, ...deAct,
         ...(o.tipo === 'ingresos' && i === 0 && f.suplido ? { suplido: f.suplido } : {}),
+        ...(o.tipo === 'ingresos' && i === 0 && f.suplidoFuera ? { suplidoFuera: f.suplidoFuera } : {}),
       }))
       continue
     }
@@ -292,6 +297,7 @@ export function armarLibro(o: {
       actividadId: actId, grupo: g.grupo, grupoDe: gastoErp10 === null ? g.de : `${g.de} · con el I.V.A. no deducible, como ERP10`, concepto: f.concepto,
       base: f.base, iva: f.iva, retencion: f.retencion, total: f.total, ...deAct, ...(gastoErp10 !== null ? { gasto: gastoErp10 } : {}),
       ...(o.tipo === 'ingresos' && f.suplido ? { suplido: f.suplido } : {}),
+      ...(o.tipo === 'ingresos' && f.suplidoFuera ? { suplidoFuera: f.suplidoFuera } : {}),
     })
   }
   for (const m of o.otros) {

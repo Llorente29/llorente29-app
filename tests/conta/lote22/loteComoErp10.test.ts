@@ -119,6 +119,49 @@ describe('LOTE22 · el suplido y los céntimos de una emitida', () => {
     expect(gruposSinSuplido(deFilaErp10('emitida', f)!)).toHaveLength(2)
     expect(ingresos(f)).toBe(10000)
   })
+  it('DIF10 · si los grupos suman justo la base, no hay suplido aunque el total esté mal puesto', () => {
+    expect(suplidoDeErp10(10000, 10000, 14)).toBe(0)
+    const malTotal = { ...EMITIDA, Total: 121.25 }, abonoMal = { ...EMITIDA, Total: -121 }
+    for (const f of [malTotal, abonoMal]) {
+      expect(emitidaDeApi(f).fila?.suplido).toBe(0)
+      expect(deFilaErp10('emitida', f)).toMatchObject({ suplido: 0 })
+      expect(ingresos(f)).toBe(10000)
+    }
+  })
+  it('DIF10 · el suplido en el grupo 10 no es ingreso, pero se guarda y se compara', () => {
+    const f = { ...EMITIDA, GrupoIngresos2: '10', ImporteIngreso2: 30, Total: 151 }
+    const fila = emitidaDeApi(f).fila!
+    expect(fila).toMatchObject({ grupo: '01', suplido: 30, suplido_no_computa: true })
+    expect(fila.grupos).toBeUndefined()
+    expect(emitidaDeApi(conSuplido).fila).not.toHaveProperty('suplido_no_computa')
+    const erp = deFilaErp10('emitida', f)!
+    expect(erp).toMatchObject({ grupo: '01', suplido: 3000, suplidoNoComputa: true })
+    expect(gruposSinSuplido(erp)).toBeUndefined()
+    expect(ingresos(f)).toBe(10000)
+    const sumied: DocCuadre = { ...erp, docId: 'x' }
+    expect(comparar([sumied], [erp])).toEqual([])
+    expect(comparar([{ ...sumied, suplido: 0 }], [erp]).map((d) => [d.campo, d.diferencia])).toEqual([['suplido', -3000]])
+    // Primero el suplido y detrás la base: el grupo de la factura es el de la base.
+    expect(emitidaDeApi({ ...EMITIDA, GrupoIngresos: '10', ImporteIngreso1: 30, GrupoIngresos2: '01', ImporteIngreso2: 100, Total: 151 }).fila?.grupo).toBe('01')
+    // Con el total mal puesto, en dos huecos, en un abono con los grupos en positivo y solo de suplido: lo dice el grupo.
+    expect(emitidaDeApi({ ...f, Total: 121 }).fila).toMatchObject({ suplido: 30, suplido_no_computa: true })
+    expect(ingresos({ ...f, Total: 151.14 })).toBe(10000)
+    expect(emitidaDeApi({ ...f, ImporteIngreso2: 20, GrupoIngresos3: '10', ImporteIngreso3: 10 }).fila).toMatchObject({ grupo: '01', suplido: 30 })
+    const abono = { ...f, Base1: -100, Cuota1: -21, Total: -151 }
+    expect(emitidaDeApi(abono).fila).toMatchObject({ suplido: -30, suplido_no_computa: true })
+    expect(ingresos(abono)).toBe(-10000)
+    const solo = { ...EMITIDA, Base1: 0, Cuota1: 0, GrupoIngresos: '10', ImporteIngreso1: 30, Total: 30 }
+    expect(emitidaDeApi(solo).fila).toMatchObject({ grupo: '01', suplido: 30, suplido_no_computa: true })
+    expect(ingresos(solo)).toBe(0)
+    // El 10 con la base dentro no es un suplido: sigue con su grupo, y la traída dice que no existe.
+    expect(emitidaDeApi({ ...EMITIDA, GrupoIngresos: '10' }).fila?.grupo).toBe('10')
+  })
+  it('DIF10 · una emitida anulada (todo a 0) y sin grupo entra en el 01; con algún importe, sigue sin grupo', () => {
+    const anulada = { ...EMITIDA, Base1: 0, Cuota1: 0, GrupoIngresos: '', ImporteIngreso1: 0, Total: 0 }
+    expect(emitidaDeApi(anulada).fila?.grupo).toBe('01')
+    expect(deFilaErp10('emitida', anulada)?.grupo).toBe('01')
+    expect(emitidaDeApi({ ...EMITIDA, GrupoIngresos: '', ImporteIngreso1: 0 }).fila?.grupo).toBeNull()
+  })
   it('un abono con su grupo en positivo resta, como siempre; con suplido y el signo bien, también', () => {
     const abono = { ...EMITIDA, Base1: -100, Cuota1: -21, Total: -121 }
     expect(emitidaDeApi(abono).fila?.suplido).toBe(0)

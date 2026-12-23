@@ -55,10 +55,10 @@ export function libroIva(ingresos: Libro, gastos: Libro): LibroIva {
 }
 
 export interface FilaSuplido { fecha: string; numero: string; tercero: string; nif: string; suplido: number }
-/** Los suplidos de las emitidas (fuera de la base y del I.V.A.; cuentan en la 01 del 130, como ERP10). */
+/** Los suplidos de las emitidas (fuera de la base y del I.V.A.; cuentan en la 01 del 130, como ERP10, salvo los `suplidoFuera`, que ERP10 lleva en un grupo que no computa). */
 export function libroSuplidos(ingresos: Libro): { filas: FilaSuplido[]; total: number } {
-  const filas = ingresos.anotaciones.filter((a) => a.origen === 'emitida' && (a.suplido ?? 0) !== 0)
-    .map((a) => ({ fecha: a.fecha, numero: a.numero, tercero: a.tercero, nif: a.nif, suplido: a.suplido ?? 0 }))
+  const filas = ingresos.anotaciones.filter((a) => a.origen === 'emitida' && (a.suplido ?? a.suplidoFuera ?? 0) !== 0)
+    .map((a) => ({ fecha: a.fecha, numero: a.numero, tercero: a.tercero, nif: a.nif, suplido: a.suplido ?? a.suplidoFuera ?? 0 }))
   return { filas, total: filas.reduce((s, f) => s + f.suplido, 0) }
 }
 

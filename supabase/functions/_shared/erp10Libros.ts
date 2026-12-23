@@ -48,6 +48,8 @@ export interface EmitidaCorta {
   retencion: { base: number; pct: number; cuota: number; tipo?: number | null } | null; total: number | null; cobrada: string | null; importe_cobrado: number | null
   /** IMP4 · El suplido (SUPLI): fuera de la base, dentro del total; no es ingreso. 0 si no lleva. */
   suplido: number
+  /** DIF10 · ERP10 lleva ese suplido en un grupo que no computa (el 10): no va a la 01 del 130. Solo si es así. */
+  suplido_no_computa?: true
   /** UEV1 · El TipoFactura de ERP10 (5 = venta a la UE: al 0 % y sin cuota, a la [59]). Solo por la API; del fichero, no viene. */
   tipo_factura?: number | null
 }
