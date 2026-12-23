@@ -16,7 +16,9 @@ export const EMBUDOS: readonly { clave: ClaveEmbudo; nombre: string }[] = [
 ]
 export const esEmbudo = (v: unknown): v is ClaveEmbudo => EMBUDOS.some((e) => e.clave === v)
 
-export interface PasoEmbudo { id: string; clave: string; nombre: string; orden: number; dias_max: number | null; cierre: 'ganado' | 'perdido' | null }
+/** Un dato que pide un paso (EMB3, conta_crm_paso.exige). «obligatorio» no deja pasar sin él; «avisar» deja y lo recuerda. */
+export interface Exige { campo: string; modo: 'obligatorio' | 'avisar' }
+export interface PasoEmbudo { id: string; clave: string; nombre: string; orden: number; dias_max: number | null; cierre: 'ganado' | 'perdido' | null; exige?: Exige[] }
 export interface PuntoTarjeta { clave: string; texto: string; hecho: boolean }
 export interface TarjetaEmbudo {
   id: string; nombre: string; paso: PasoEmbudo; pasoDesde: string; dias: number; parada: boolean

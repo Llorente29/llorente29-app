@@ -13,10 +13,13 @@ import { Contactar, Siguiente, type AbrirCliente } from './piezas'
 const POR_COLUMNA = 50
 const COLOR_PLAZO: Record<ColumnaPlazo['clave'], string> = { vencidas: '#b3231b', hoy: '#157f4e', manana: '#0b7c9c', semana: '#2f5fe8', proxima: '#6b4be0', despues: '#5a6172', sin_fecha: '#5a6172', nada: '#8a5200' }
 
-interface Comun { yo: string | null; nombreDe: (u: string | null) => string; abrir: AbrirCliente; abrirPersona: AbrirPersona | null }
+/** EMB3 · Elegir varias tarjetas; null si aquí no se cambian. */
+export interface Eleccion { elegidos: ReadonlySet<string>; alElegir: (ids: string[], poner: boolean) => void }
+interface Comun { eleccion: Eleccion | null; yo: string | null; nombreDe: (u: string | null) => string; abrir: AbrirCliente; abrirPersona: AbrirPersona | null }
 interface Columna { clave: string; nombre: string; color: string; tarjetas: TarjetaCliente[]; totalCent: number; soltar: ((t: TarjetaCliente) => void) | null; arriba?: ReactNode; vacia: string; plegable: boolean }
 
-export function TableroPorPaso({ cols, alMover, alCrear, abrirCerrados, ...comun }: Comun & {
+export function TableroPorPaso({ titulo, cols, alMover, alCrear, abrirCerrados, ...comun }: Comun & {
+  titulo: string
   cols: ColumnaClientes[]
   /** null: se mueve en Bitrix24. */
   alMover: ((t: TarjetaCliente, a: PasoEmbudo) => void) | null
@@ -25,7 +28,7 @@ export function TableroPorPaso({ cols, alMover, alCrear, abrirCerrados, ...comun
 }) {
   const pasos = cols.map((c) => c.paso)
   return (
-    <Columnas {...comun} nombre="Tablero de Clientes nuevos" abiertas={abrirCerrados} arrastra={!!alMover} pasos={pasos} alMover={alMover}
+    <Columnas {...comun} nombre={`Tablero de ${titulo}`} abiertas={abrirCerrados} arrastra={!!alMover} pasos={pasos} alMover={alMover}
       cols={cols.map((c, i) => ({
         clave: c.paso.clave, nombre: c.paso.nombre, color: c.color, tarjetas: c.tarjetas, totalCent: c.totalCent, plegable: !!c.paso.cierre,
         soltar: alMover && c.paso.id !== 'sin-paso' ? (t) => { if (t.paso.id !== c.paso.id) alMover(t, c.paso) } : null,
@@ -34,11 +37,12 @@ export function TableroPorPaso({ cols, alMover, alCrear, abrirCerrados, ...comun
   )
 }
 
-export function TableroPorPlazo({ cols, alDia, alMover, pasos, ...comun }: Comun & {
+export function TableroPorPlazo({ titulo, cols, alDia, alMover, pasos, ...comun }: Comun & {
+  titulo: string
   cols: ColumnaPlazo[]; pasos: PasoEmbudo[]; alDia: (t: TarjetaCliente, dia: string | null) => void; alMover: ((t: TarjetaCliente, a: PasoEmbudo) => void) | null
 }) {
   return (
-    <Columnas {...comun} nombre="Clientes nuevos, por lo siguiente que toca" abiertas arrastra pasos={pasos} alMover={alMover} conPaso
+    <Columnas {...comun} nombre={`${titulo}, por lo siguiente que toca`} abiertas arrastra pasos={pasos} alMover={alMover} conPaso
       cols={cols.map((c) => ({
         clave: c.clave, nombre: c.nombre, color: COLOR_PLAZO[c.clave], tarjetas: c.tarjetas, totalCent: c.totalCent, plegable: false,
         soltar: c.dia === undefined ? null : (t) => { if (!c.tarjetas.includes(t)) alDia(t, c.dia!) }, vacia: c.dia === undefined ? 'Nadie' : 'Suelta aquí',
@@ -46,7 +50,7 @@ export function TableroPorPlazo({ cols, alDia, alMover, pasos, ...comun }: Comun
   )
 }
 
-function Columnas({ nombre, cols, pasos, arrastra, abiertas, conPaso = false, alMover, yo, nombreDe, abrir, abrirPersona }: Comun & {
+function Columnas({ nombre, cols, pasos, arrastra, abiertas, conPaso = false, alMover, eleccion, yo, nombreDe, abrir, abrirPersona }: Comun & {
   nombre: string; cols: Columna[]; pasos: PasoEmbudo[]; arrastra: boolean; abiertas: boolean; conPaso?: boolean; alMover: ((t: TarjetaCliente, a: PasoEmbudo) => void) | null
 }) {
   const [llevando, setLlevando] = useState<string | null>(null)
@@ -55,7 +59,7 @@ function Columnas({ nombre, cols, pasos, arrastra, abiertas, conPaso = false, al
   const [enteras, setEnteras] = useState<ReadonlySet<string>>(new Set())
   const alternar = (clave: string) => setCambiadas((s) => { const n = new Set(s); if (!n.delete(clave)) n.add(clave); return n })
   return (
-    <div className="cln-tb" role="list" aria-label={nombre}>
+    <div className="cln-tb" role="list" aria-label={nombre} data-eligiendo={!!eleccion?.elegidos.size}>
       {cols.map((c) => {
         const plegada = c.plegable && (!c.tarjetas.length || cambiadas.has(c.clave) === abiertas)
         const pintadas = enteras.has(c.clave) ? c.tarjetas : c.tarjetas.slice(0, POR_COLUMNA)
@@ -80,10 +84,11 @@ function Columnas({ nombre, cols, pasos, arrastra, abiertas, conPaso = false, al
               {pintadas.map((t) => {
                 const sig = alMover ? siguientePaso(pasos, t.paso) : null
                 return (
-                  <article key={t.id} className="cln-tj" draggable={arrastra}
+                  <article key={t.id} className="cln-tj" data-elegida={!!eleccion?.elegidos.has(t.id)} draggable={arrastra}
                     onDragStart={(e) => { e.dataTransfer.setData('text/plain', t.id); e.dataTransfer.effectAllowed = 'move'; setLlevando(t.id) }}
                     onDragEnd={() => { setLlevando(null); setSobre(null) }}>
                     <div className="cln-tj-arriba">
+                      {eleccion && <input type="checkbox" className="cln-elegir" aria-label={`Elegir ${t.nombre}`} checked={eleccion.elegidos.has(t.id)} onChange={(e) => eleccion.alElegir([t.id], e.target.checked)} />}
                       <button type="button" className="cln-nombre" onClick={() => abrir(t.id)}>{t.nombre}</button>
                       {t.sinContestar && <span className="cln-nuevo" title="Te ha escrito y nadie le ha contestado">Sin contestar</span>}
                     </div>

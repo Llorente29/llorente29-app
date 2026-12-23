@@ -17,10 +17,12 @@ export interface Prospecto {
   importe: number | string | null; origen: string | null; datos: Record<string, unknown> | null; externo_crm: string | null; externo_url: string | null
 }
 /** Un embudo que se puede ver aquí: el de Sumied o uno copiado de Bitrix24. */
-export interface Fuente { id: string; objetoId: string; nombre: string; deBitrix: boolean }
+export interface Fuente { id: string; objetoId: string; clave: string; nombre: string; deBitrix: boolean }
+/** EMB3 · Un embudo creado en el despacho: tiene su pestaña. «Ventas» y los de Bitrix24 comparten la de «Clientes nuevos». */
+export const esPropio = (f: Pick<Fuente, 'clave' | 'deBitrix'>) => !f.deBitrix && f.clave !== 'ventas'
 /** Un campo de la ficha (conta_crm_atributo); los de lista traen sus opciones y, si lo tienen, su precio. */
 export interface Campo { clave: string; nombre: string; tipo: string; opciones: Record<string, unknown> }
-export interface Opcion { clave: string; nombre: string; precio?: number }
+export interface Opcion { clave: string; nombre: string; precio?: number; /** Se quitó de la lista: solo sirve para leer lo que ya lo tenía. */ fuera?: boolean }
 
 export const opcionesDe = (campos: readonly Campo[], clave: string): Opcion[] => {
   const l = campos.find((c) => c.clave === clave)?.opciones?.opciones
@@ -92,6 +94,13 @@ export function columnasClientes(pasos: readonly (PasoEmbudo & { color?: string 
     })
     return { paso, tarjetas, totalCent: tarjetas.reduce((s, t) => s + t.importeCent, 0), color: colorDePaso(paso, i) }
   })
+}
+
+/** EMB3 · Cuántas fichas sin cerrar hay en un embudo y cuántas pasan de los días de su paso. */
+export function cifrasDe(r: { pasos: readonly { id: string; embudo_id: string; dias_max: number | null }[]; fichas: readonly { embudo_id: string; paso_id: string | null; paso_desde: string }[] } | null, embudo: string, ahora: number): { vivas: number; paradas: number } {
+  const max = new Map((r?.pasos ?? []).filter((p) => p.embudo_id === embudo).map((p) => [p.id, p.dias_max]))
+  const suyas = (r?.fichas ?? []).filter((f) => f.paso_id && max.has(f.paso_id))
+  return { vivas: suyas.length, paradas: suyas.filter((f) => { const d = max.get(f.paso_id!); return d != null && Math.floor((ahora - Date.parse(f.paso_desde)) / DIA) > d }).length }
 }
 
 // ── Buscar y filtrar ───────────────────────────────────────────────────────────────────────────────────────────────
