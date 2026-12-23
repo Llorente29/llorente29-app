@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1614-1",
+  "pr": 1614,
+  "fecha": "2026-12-23T08:24:02Z",
+  "producto": "sumied",
+  "apartado": "Eliminar empresa",
+  "frase": "la pantalla dice siempre si la empresa está eliminada o no, y por qué está apagado el botón.",
+  "ruta": null
+ },
+ {
+  "id": "1614-2",
+  "pr": 1614,
+  "fecha": "2026-12-23T08:24:02Z",
+  "producto": "sumied",
+  "apartado": "Eliminar empresa",
+  "frase": "un enlace a una empresa de otra cuenta lo dice, en vez de dejarte delante de otra distinta.",
+  "ruta": null
+ }
+]

@@ -2,12 +2,13 @@
 //
 // EMB1 · «Embudos», en /conta/crm/embudos (maqueta «Tareas y embudos», aprobada por Julio el 23/12): todos los embudos en una
 // pantalla, uno por pestaña, con lo que sigue vivo y lo que está parado.
+//   · CLIENTES NUEVOS (EMB2): el embudo de ventas, con sus cuatro vistas y su ficha a pantalla completa (carpeta clientes/).
 //   · CONSTITUCIONES (CIR1): se arrastran o se pasan con un botón, con «Deshacer». Pasar con algo sin marcar avisa y no bloquea.
 //   · COBROS (C7a): una tarjeta por nota de cargo, que mueve la base con lo que pasa en el banco. Aquí no se arrastra: se mira,
 //     se cambia quién la lleva y se va a Revisar el cobro. Sus ajustes y la cobranza de fin de mes, en «Ajustes».
 //   · Al pulsar una tarjeta se abre AL LADO (PanelEmbudo). Tablero o lista. Buscar, solo paradas, persona y orden.
 //   · Cada tarjeta dice su próxima tarea: en rojo si va tarde, y si una constitución no tiene ninguna, también.
-//   · ?embudo= la pestaña; ?ficha= la tarjeta abierta (sin ?embudo= se busca de cuál es); ?empresa=, ?mes= y ?ajustes=1, de Cobros.
+//   · ?de= el embudo de clientes elegido; ?embudo= la pestaña; ?ficha= la tarjeta abierta (sin ?embudo= se busca de cuál es); ?empresa=, ?mes= y ?ajustes=1, de Cobros.
 // Atajos: / buscar, Esc cerrar. Todo cambio dice en pantalla lo que ha pasado (regla 8).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
@@ -33,14 +34,23 @@ import TableroEmbudo from './TableroEmbudo'
 import ListaEmbudo from './ListaEmbudo'
 import PanelEmbudo, { type Hacer } from './PanelEmbudo'
 import { claveFichas, useCobros, useConstituciones } from './useTableros'
+import ClientesNuevos from './clientes/ClientesNuevos'
+import FichaCliente from './clientes/FichaCliente'
+import NuevoCliente from './clientes/NuevoCliente'
+import { crear as crearCliente } from './clientes/api'
+import { todosClientes, type Prospecto, type TarjetaCliente } from './clientes/modelo'
+import { claveClientes, useClientes } from './clientes/useClientes'
+import type { Escribir } from './clientes/piezas'
 import { cuenta as cuentaDe, EMBUDOS, enLista, esEmbudo, esOrden, filtrando, filtrar, fraseDeMover, NADIE, ordenar, ORDENES, SIN_FILTRO, todas, type ClaveEmbudo, type FiltroEmbudo, type Orden, type PasoEmbudo, type TarjetaEmbudo } from './modelo'
 import type { AbrirPersona } from './piezas'
 import '@/modules/conta/crm/tareas/tareas.css'
 import '@/modules/conta/crm/tareas/lista.css'
 import './embudos.css'
+import './clientes/clientes.css'
 
 type Forma = 'tablero' | 'lista'
 const CLAVE_EMBUDO = 'sumied.embudos.cual'
+const CLAVE_FUENTE = 'sumied.embudos.clientes.de'
 const CLAVE_FORMA = 'sumied.embudos.forma'
 const CLAVE_ORDEN = 'sumied.embudos.orden'
 const leer = (clave: string) => { try { return window.localStorage.getItem(clave) } catch { return null } }
@@ -70,8 +80,9 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
 
   const [recordado] = useState(() => leer(CLAVE_EMBUDO))
   const pedido = params.get('embudo')
-  const cual: ClaveEmbudo = esEmbudo(pedido) ? pedido : esEmbudo(recordado) ? recordado : 'constituciones'
+  const cual: ClaveEmbudo = esEmbudo(pedido) ? pedido : esEmbudo(recordado) ? recordado : 'clientes'
   const esCobros = cual === 'cobros'
+  const esClientes = cual === 'clientes'
   const nombreEmbudo = EMBUDOS.find((e) => e.clave === cual)!.nombre
   const empresa = empresas.find((e) => e.id === params.get('empresa')) ?? activa ?? empresas[0] ?? null
   const fichaPedida = params.get('ficha')
@@ -85,19 +96,24 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
 
   const C = useConstituciones(cuenta)
   const K = useCobros(cuenta, empresa?.id ?? null, params.get('mes'))
+  const [fuenteRecordada] = useState(() => leer(CLAVE_FUENTE))
+  const [todosCerrados, setTodosCerrados] = useState(false)
+  const [escribir, setEscribir] = useState<Escribir>('nota')
+  const N = useClientes(cuenta, { embudo: params.get('de') ?? fuenteRecordada, ficha: esClientes && esEmbudo(pedido) ? params.get('ficha') : null, todos: todosCerrados, delante: esClientes })
   const T = esCobros ? K : C
-  const cifras = { constituciones: cuentaDe(C.cols), cobros: cuentaDe(K.cols) }
+  const cifras = { clientes: cuentaDe(N.cols.map((c) => ({ ...c, total: null }))), constituciones: cuentaDe(C.cols), cobros: cuentaDe(K.cols) }
 
   // Un aviso trae la tarjeta y no de qué embudo es: se mira, y si no es de ninguno de estos, a la pantalla de fichas.
   const sinEmbudo = !!fichaPedida && !esEmbudo(pedido)
   const dondeQ = useQuery({ queryKey: ['crm', cuenta, 'donde-esta', fichaPedida], queryFn: () => cons.dondeEsta(cuenta, fichaPedida!), enabled: sinEmbudo, staleTime: 60_000 })
   useEffect(() => {
-    if (!sinEmbudo || !dondeQ.isSuccess) return
+    if (!sinEmbudo || !dondeQ.isSuccess || !N.fuentesListas) return
     const d = dondeQ.data
     if (d?.embudo === 'constitucion_circe') poner({ embudo: 'constituciones' })
     else if (d?.embudo === 'cobros') poner({ embudo: 'cobros', empresa: d.empresa })
+    else if (d?.embudoId && N.fuentes.some((f) => f.id === d.embudoId)) poner({ embudo: 'clientes', de: d.embudoId })
     else navegar(`${rutaConta('crm')}?ficha=${fichaPedida}`, { replace: true })
-  }, [sinEmbudo, dondeQ.isSuccess, dondeQ.data, fichaPedida, navegar, poner])
+  }, [sinEmbudo, dondeQ.isSuccess, dondeQ.data, fichaPedida, navegar, poner, N.fuentesListas, N.fuentes])
 
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000 })
   const personas = useMemo(() => personasQ.data ?? [], [personasQ.data])
@@ -108,15 +124,16 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   const vistas = useMemo(() => ordenar(filtrar(T.cols, filtro), orden), [T.cols, filtro, orden])
   const filas = useMemo(() => enLista(vistas, orden), [vistas, orden])
   const pasos = T.cols.map((c) => c.paso)
-  const abierta = fichaPedida && !sinEmbudo ? todas(T.cols).find((t) => t.id === fichaPedida) ?? null : null
+  const abierta = fichaPedida && !sinEmbudo && !esClientes ? todas(T.cols).find((t) => t.id === fichaPedida) ?? null : null
   const constitucion = !esCobros && abierta ? C.fichas.find((f) => f.id === abierta.id) ?? null : null
   const nota = esCobros && abierta ? K.notas.find((n) => n.id === abierta.id) ?? null : null
-  const hay = todas(T.cols).length > 0
+  const cliente = esClientes && fichaPedida && !sinEmbudo ? todosClientes(N.cols).find((t) => t.id === fichaPedida) ?? null : null
+  const hay = !esClientes && todas(T.cols).length > 0
   const { cerrar, alternar } = { cerrar: () => poner({ ficha: null }), alternar: (id: string) => poner({ embudo: cual, ficha: fichaPedida === id ? null : id }) }
 
   // Primero se corta lo que se esté leyendo: react-query no repite una primera lectura a medias (visto en Tareas).
   const releer = useCallback(async () => {
-    const claves = [['crm', cuenta, 'constituciones'], ['crm', cuenta, 'cobros'], ['crm', 'tareas'], ['crm', 'ficha']]
+    const claves = [[...claveClientes(cuenta)], ['crm', cuenta, 'constituciones'], ['crm', cuenta, 'cobros'], ['crm', 'tareas'], ['crm', 'ficha']]
     await Promise.all(claves.map((queryKey) => qc.cancelQueries({ queryKey })))
     await Promise.all(claves.map((queryKey) => qc.invalidateQueries({ queryKey })))
   }, [qc, cuenta])
@@ -142,10 +159,15 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
     await qc.cancelQueries({ queryKey })
     qc.setQueryData<Constitucion[]>(queryKey, (l) => l?.map((x) => (x.id === id ? { ...x, ...cambios } : x)))
   }
+  const clienteAlMomento = async (id: string, cambios: Partial<Prospecto>) => {
+    const queryKey = [...claveClientes(cuenta), 'fichas']
+    await qc.cancelQueries({ queryKey })
+    qc.setQueriesData<Prospecto[]>({ queryKey }, (l) => l?.map((x) => (x.id === id ? { ...x, ...cambios } : x)))
+  }
   const mover = (t: TarjetaEmbudo, a: PasoEmbudo) => {
     if (ocupado) return
     void hacer(async () => {
-      await alMomento(t.id, { paso_id: a.id, paso_desde: new Date().toISOString() })
+      await (esClientes ? clienteAlMomento : alMomento)(t.id, { paso_id: a.id, paso_desde: new Date().toISOString() })
       await moverFicha(cuenta, t.id, a.id, a.nombre)
       return {
         texto: fraseDeMover(t, a),
@@ -162,7 +184,8 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
     const opcion = (u: string, nombre: string) => ({ clave: u, nombre, nodo: <CaraDeUsuario userId={u} nombre={nombreDe(u)} tam={22} /> })
     const elegir = (u: string | null) => {
       if (u === t.responsableId) return
-      const frase = (x: string | null) => (!x ? `${t.nombre}: sin responsable.` : x === yo ? `${t.nombre}: ahora la llevas tú.` : `${t.nombre}: ahora la lleva ${nombreDe(x)}.`)
+      const lo = esClientes ? 'lo' : 'la'
+      const frase = (x: string | null) => (!x ? `${t.nombre}: sin responsable.` : x === yo ? `${t.nombre}: ahora ${lo} llevas tú.` : `${t.nombre}: ahora ${lo} lleva ${nombreDe(x)}.`)
       void hacer(async () => {
         await cons.ponerResponsable(t.id, u)
         return { texto: frase(u), deshacer: async () => { await cons.ponerResponsable(t.id, t.responsableId); return frase(t.responsableId) } }
@@ -197,8 +220,21 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
     return () => window.removeEventListener('keydown', tecla)
   }, [menu, creando, fichaPedida, poner])
 
+  /** Abre un cliente a pantalla completa, con la caja de escribir ya en lo que se ha pulsado. */
+  const abrirCliente = (id: string, que: Escribir = 'nota') => { setEscribir(que); poner({ embudo: 'clientes', de: N.fuente?.id ?? null, ficha: id }) }
+  const crearNuevo = async (n: Parameters<typeof crearCliente>[1]): Promise<string | null> => {
+    try {
+      const id = await crearCliente(cuenta, n)
+      setCreando(false)
+      decir(true, `${n.titulo} está en «${N.pasos[0]?.nombre ?? 'el primer paso'}».`)
+      await releer()
+      abrirCliente(id, 'tarea')
+      return null
+    } catch (e) { return mensaje(e) }
+  }
+
   const paradas = cifras[cual].paradas
-  const vacio = T.cargando || T.error || hay ? null
+  const vacio = esClientes || T.cargando || T.error || hay ? null
     : !esCobros ? (C.sinTablero ? (
       <Vacio icono={Building2} titulo="El tablero de constituciones aún no está puesto">
         {esAdmin ? 'Crea sus ocho pasos, con los días máximos de cada uno. No cambia nada de lo que ya hay en el CRM.' : 'Lo pone un administrador del despacho.'}
@@ -217,10 +253,18 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
     ) : <Vacio icono={Euro} titulo="Aún no hay notas de cargo">Salen aquí en cuanto se emiten en Revisar el cobro.</Vacio>
 
   return (
-    <MarcoCrm actual="embudos" cifras={{ embudos: cifras.constituciones.paradas + cifras.cobros.paradas }}>
+    <MarcoCrm actual="embudos" cifras={{ embudos: cifras.clientes.paradas + cifras.constituciones.paradas + cifras.cobros.paradas }}>
+      {cliente && N.fuente ? (
+        <div className="tar emb">
+          <FichaCliente key={cliente.id} cuenta={cuenta} t={cliente} cols={N.cols} campos={N.campos} fuente={N.fuente} yo={yo} personas={personas} nombreDe={nombreDe} ocupado={ocupado} hacer={hacer} decir={decir}
+            escribir={escribir} ponerEscribir={setEscribir} alMover={N.fuente.deBitrix ? null : mover} abrirPersona={N.fuente.deBitrix ? null : abrirPersona} alVolver={cerrar} />
+        </div>
+      ) : (
       <div className="tar3 emb" data-lado={!!abierta}>
         <div className="tar3-principal">
-          <Cabecera titulo="Embudos" derecha={esCobros ? (
+          <Cabecera titulo="Embudos" derecha={esClientes ? (
+            N.fuente && !N.fuente.deBitrix && <button type="button" className="tar-boton principal tar3-nueva" onClick={() => setCreando(true)}><Plus size={15} aria-hidden />Nuevo cliente</button>
+          ) : esCobros ? (
             <>
               <button type="button" className="tar-boton" aria-expanded={ajustes} onClick={() => poner({ embudo: cual, ajustes: ajustes ? null : '1' })}><Settings size={14} aria-hidden />Ajustes</button>
               <Link className="tar-boton" to={rutaCobroGestoria(empresa?.id ?? null, K.mes)}>Revisar el cobro</Link>
@@ -232,7 +276,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
                 const n = cifras[e.clave]
                 return (
                   <button key={e.clave} role="tab" aria-selected={cual === e.clave} onClick={() => elegirEmbudo(e.clave)}>
-                    {e.nombre}{n.vivas > 0 && <span className="tar-num">{n.vivas}</span>}{n.paradas > 0 && <span className="tar-num" data-tono="duda">{n.paradas} {n.paradas === 1 ? 'parada' : 'paradas'}</span>}
+                    {e.nombre}{n.vivas > 0 && <span className="tar-num">{n.vivas}</span>}{n.paradas > 0 && <span className="tar-num" data-tono="duda">{n.paradas} {e.clave === 'clientes' ? (n.paradas === 1 ? 'parado' : 'parados') : n.paradas === 1 ? 'parada' : 'paradas'}</span>}
                   </button>
                 )
               })}
@@ -276,14 +320,23 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
               </div>
             )}
 
-            {T.error && <div className="tar-aviso" data-tono="falta" role="alert">{T.error.message}</div>}
+            {esClientes && N.error && <div className="tar-aviso" data-tono="falta" role="alert">{N.error.message}</div>}
+            {esClientes && fichaPedida && !sinEmbudo && !N.cargando && !N.error && (
+              <div className="tar-aviso" data-tono="duda" role="status"><span>Ese cliente ya no está en este embudo, o no lo puedes ver.</span><button type="button" className="tar-boton" onClick={cerrar}>Entendido</button></div>
+            )}
+            {esClientes && (
+              <ClientesNuevos key={N.fuente?.id ?? ''} cuenta={cuenta} yo={yo} esAdmin={esAdmin} C={N} nombreDe={nombreDe} ocupado={ocupado} hacer={hacer} abrir={abrirCliente} alMover={mover as (t: TarjetaCliente, a: PasoEmbudo) => void} abrirPersona={abrirPersona}
+                elegirFuente={(id) => { recordar(CLAVE_FUENTE, id); poner({ embudo: 'clientes', de: id, ficha: null }) }} alNuevo={() => setCreando(true)} todos={todosCerrados} verTodos={() => setTodosCerrados(true)} buscar={buscar} />
+            )}
+
+            {!esClientes && T.error && <div className="tar-aviso" data-tono="falta" role="alert">{T.error.message}</div>}
             {dondeQ.isError && <div className="tar-aviso" data-tono="falta" role="alert">{mensaje(dondeQ.error)}</div>}
-            {T.cargando && !T.error && <p className="tar-gris">Cargando el embudo…</p>}
-            {fichaPedida && !sinEmbudo && !abierta && !T.cargando && !T.error && (
+            {!esClientes && T.cargando && !T.error && <p className="tar-gris">Cargando el embudo…</p>}
+            {!esClientes && fichaPedida && !sinEmbudo && !abierta && !T.cargando && !T.error && (
               <div className="tar-aviso" data-tono="duda" role="status"><span>La tarjeta que buscas ya no está en este embudo, o no la puedes ver.</span><button type="button" className="tar-boton" onClick={cerrar}>Entendido</button></div>
             )}
 
-            {!esCobros && deAntes.length > 0 && (
+            {cual === 'constituciones' && deAntes.length > 0 && (
               <section className="emb-antes" aria-label="Del embudo anterior">
                 <b>Siguen en el embudo anterior</b>
                 {deAntes.map(({ f, paso }) => (
@@ -311,7 +364,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
             {hay && !filas.length && (
               <div className="tar-vacio"><p>Nada en {nombreEmbudo} con lo que has elegido.</p><button type="button" className="tar-boton" onClick={() => setFiltro(SIN_FILTRO)}>Quitar los filtros</button></div>
             )}
-            {filas.length > 0 && (forma === 'tablero' ? (
+            {!esClientes && filas.length > 0 && (forma === 'tablero' ? (
               <TableroEmbudo key={cual} nombre={nombreEmbudo} cols={vistas} yo={yo} nombreDe={nombreDe} abierta={abierta?.id ?? null} alAbrir={alternar} alMover={esCobros ? null : mover} abrirPersona={abrirPersona} abrirCerradas={filtrando(filtro)} />
             ) : (
               <ListaEmbudo key={cual} nombre={nombreEmbudo} filas={filas} yo={yo} nombreDe={nombreDe} abierta={abierta?.id ?? null} alAbrir={alternar} abrirPersona={abrirPersona} />
@@ -341,9 +394,13 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
           </PanelEmbudo>
         )}
       </div>
+      )}
 
       <div className="tar tar3-encima">
-        {creando && (
+        {creando && esClientes && (
+          <NuevoCliente cuenta={cuenta} campos={N.campos} yo={yo} personas={personas} cerrar={() => setCreando(false)} alCrear={crearNuevo} alAbrir={(id) => { setCreando(false); poner({ embudo: null, de: null, ficha: id }) }} />
+        )}
+        {creando && !esClientes && (
           <NuevaConstitucion cuenta={cuenta} yo={yo} personas={personas} cerrar={() => setCreando(false)}
             alAbrir={(id, nombre) => { setCreando(false); decir(true, `Constitución de ${nombre} abierta en «${pasos[0]?.nombre}».`); void releer().then(() => poner({ embudo: 'constituciones', ficha: id })) }} />
         )}

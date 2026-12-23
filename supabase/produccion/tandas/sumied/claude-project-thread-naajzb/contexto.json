@@ -1,45 +1,8 @@
 {
- "_que": "«Eliminar empresa» sin cortarse · contexto medido en PRODUCCIÓN en solo lectura (filas estimadas de pg_class): la 2000 añade once índices parciales y cambia el límite de tiempo de conta_empresa_eliminar. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T07:20Z",
+ "_que": "Eliminar la copia repetida de una empresa · contexto de producción en SOLO LECTURA: la 2130 no crea ni cambia ningún objeto; llama a conta_empresa_eliminar para una empresa inactiva.",
+ "medido": "2026-12-23T08:10Z",
  "tanda": {
-  "supabase/migrations/20261223T2000_naajzb_eliminar_empresa_tiempo.sql": "8a7e88671e880aae5a9634568e6ca9f8"
+  "supabase/migrations/20261223T2130_naajzb_eliminar_copia_repetida.sql": "776b8dad04b19aa2908e1697e5c86586"
  },
- "contexto": {
-  "tablas": [
-   "public.journal_entry",
-   "public.supplier_invoice",
-   "public.vat_book_entry",
-   "public.document_activity",
-   "public.tax_return_line",
-   "public.customer_invoice_payment",
-   "public.supplier_invoice_payment",
-   "public.external_send",
-   "public.bank_match",
-   "public.conta_gc_asiento",
-   "public.conta_erp10_salida_partida"
-  ],
-  "funciones": [
-   "public.conta_empresa_eliminar"
-  ],
-  "filas": {
-   "public.journal_entry": 52269,
-   "public.supplier_invoice": 29103,
-   "public.vat_book_entry": 14395,
-   "public.document_activity": 3657,
-   "public.tax_return_line": 1974,
-   "public.customer_invoice_payment": 1924,
-   "public.supplier_invoice_payment": 469,
-   "public.external_send": 1114,
-   "public.bank_match": 909,
-   "public.conta_gc_asiento": 589,
-   "public.conta_erp10_salida_partida": 1031
-  },
-  "otras": {},
-  "camino": {
-   "tablas": [],
-   "funciones": []
-  },
-  "usos": {},
-  "registro": []
- }
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
 }

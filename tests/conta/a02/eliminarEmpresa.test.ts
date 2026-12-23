@@ -10,7 +10,7 @@ const rpc = vi.fn()
 vi.mock('@/modules/conta/services/bd', () => ({ rpc: (...a: unknown[]) => rpc(...a), tabla: vi.fn() }))
 
 import {
-  eliminarEmpresa, filasEnPalabras, nombreCoincide, nombreTabla, sePuedeEliminar, sinPrefijo, verEliminarEmpresa, type VistaEliminar,
+  ayudaNombre, eliminarEmpresa, eliminarYComprobar, esDeOtraCuenta, estadoEliminar, filasEnPalabras, nombreCoincide, nombreTabla, sePuedeEliminar, sinPrefijo, textoOtraCuenta, verEliminarEmpresa, type VistaEliminar,
 } from '@/modules/conta/services/eliminarEmpresaService'
 import { MODULOS, sitioDe } from '@/modules/conta/nucleo/mapa'
 
@@ -71,5 +71,52 @@ describe('A02 · en la cinta de Administración', () => {
     expect(g.botones[2].apagado).toBeFalsy()
     const s = sitioDe('administracion/eliminar-empresa')
     expect(s?.tipo === 'cinta' && s.boton.id).toBe('eliminarEmpresa')
+  })
+})
+
+describe('A02 · la pantalla dice siempre si se ha eliminado o no', () => {
+  it('va bien: la frase de la base', async () => {
+    rpc.mockReset(); rpc.mockResolvedValueOnce({ id: 'c1', nombre: VISTA.nombre, filas: {}, total: 11, texto: 'X eliminada: 11 filas.' })
+    expect(await eliminarYComprobar(VISTA, VISTA.nombre)).toEqual({ eliminada: true, texto: 'X eliminada: 11 filas.' })
+    expect(rpc).toHaveBeenCalledTimes(1)
+  })
+  it('falla y la empresa sigue: lo dice, con el motivo', async () => {
+    rpc.mockReset(); rpc.mockRejectedValueOnce(new Error('Está tardando más de lo normal.')).mockResolvedValueOnce(VISTA)
+    expect(await eliminarYComprobar(VISTA, VISTA.nombre)).toEqual({ eliminada: false, texto: 'No se ha eliminado: la empresa sigue entera. Está tardando más de lo normal.' })
+  })
+  it('se corta la conexión pero la base la ha eliminado: eliminada', async () => {
+    rpc.mockReset(); rpc.mockRejectedValueOnce(new Error('No llega la respuesta del servidor.')).mockRejectedValueOnce(new Error('conta_empresa_eliminar_ver: Esa empresa no está.'))
+    expect(await eliminarYComprobar(VISTA, VISTA.nombre)).toEqual({ eliminada: true, texto: `${VISTA.nombre} eliminada.` })
+  })
+  it('sin conexión para comprobarlo: no afirma ni una cosa ni la otra', async () => {
+    rpc.mockReset(); rpc.mockRejectedValue(new Error('No llega la respuesta del servidor.'))
+    const x = await eliminarYComprobar(VISTA, VISTA.nombre)
+    expect(x.eliminada).toBe(false); expect(x.texto).toMatch(/^No se sabe si se ha eliminado/)
+  })
+  it('antes de pulsar y mientras; y por qué está apagado el botón', () => {
+    expect(estadoEliminar(false, null)).toBe('Sin eliminar: la empresa sigue en Sumied.')
+    expect(estadoEliminar(true, null)).toMatch(/^Eliminando…/)
+    expect(ayudaNombre('', VISTA.nombre)).toMatch(/al escribir el nombre/)
+    expect(ayudaNombre('otra', VISTA.nombre)).toMatch(/no es igual/)
+    expect(ayudaNombre(VISTA.nombre, VISTA.nombre)).toBeNull()
+  })
+})
+
+describe('A02 · un enlace a una empresa de otra cuenta', () => {
+  const lista = [{ id: 'c1', nombre: 'UNA A02, S.L.', nif: null, activa: true }]
+  it('lo dice solo con la lista leída, y nunca si la empresa es de la cuenta', () => {
+    expect(esDeOtraCuenta('c9', lista, true)).toBe(true)
+    expect(esDeOtraCuenta('c9', [], true)).toBe(true)
+    expect(esDeOtraCuenta('c1', lista, true)).toBe(false)
+    expect(esDeOtraCuenta('', lista, true)).toBe(false)
+    expect(esDeOtraCuenta('c9', null, false)).toBe(false)
+    expect(esDeOtraCuenta('c9', [], false)).toBe(false) // la lista no se ha podido leer
+  })
+  it('la nombra, nombra la cuenta abierta y dice que no se ha eliminado nada', () => {
+    const t = textoOtraCuenta('OTRA A02, S.L.', 'Cuenta A')
+    expect(t).toContain('«OTRA A02, S.L.» es de otra cuenta, no de la que tienes abierta («Cuenta A»)')
+    expect(t).toContain('No se ha eliminado nada.')
+    expect(textoOtraCuenta('OTRA A02, S.L.', null)).toContain('abierta. No se')
+    expect(textoOtraCuenta(null, 'Cuenta A')).toContain('ya no está en esta cuenta')
   })
 })

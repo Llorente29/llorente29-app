@@ -70,11 +70,11 @@ export async function ponerResponsable(id: string, quien: string | null): Promis
 }
 
 /** En qué embudo está una tarjeta (para abrirla desde un aviso): su clave y, si es de Cobros, su empresa. Null si no la ves. */
-export async function dondeEsta(cuenta: string, id: string): Promise<{ embudo: string | null; empresa: string | null } | null> {
+export async function dondeEsta(cuenta: string, id: string): Promise<{ embudo: string | null; embudoId?: string; empresa: string | null } | null> {
   const r = await filas<{ embudo_id: string | null; datos: { company_id?: string } | null }>(
     tabla('conta_crm_registro').select('embudo_id, datos').eq('account_id', cuenta).eq('id', id).limit(1), 'La tarjeta')
   if (!r[0]) return null
   if (!r[0].embudo_id) return { embudo: null, empresa: null }
   const e = await filas<{ clave: string }>(tabla('conta_crm_embudo').select('clave').eq('account_id', cuenta).eq('id', r[0].embudo_id).limit(1), 'Su embudo')
-  return { embudo: e[0]?.clave ?? null, empresa: r[0].datos?.company_id ?? null }
+  return { embudo: e[0]?.clave ?? null, embudoId: r[0].embudo_id, empresa: r[0].datos?.company_id ?? null }
 }
