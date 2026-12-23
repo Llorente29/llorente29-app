@@ -19,7 +19,7 @@ const abrir = async (ancho, alto, q = '', espera = '.cln-tj', x = {}) => {
   const p = await navegador.newPage({ viewport: { width: ancho, height: alto }, deviceScaleFactor: 2, timezoneId: 'Europe/Madrid', locale: 'es-ES', ...x })
   p.setDefaultTimeout(10_000)
   p.on('pageerror', (e) => errores.push(e.message))
-  await p.goto(`http://localhost:5197/conta/crm/embudos${q}`)
+  await p.goto(`http://localhost:5197/conta/crm/embudos${q}`, { timeout: 60_000 })
   await p.waitForSelector(espera, { timeout: 60_000 })
   await p.mouse.move(ancho / 2, alto - 5)
   await p.waitForTimeout(600)
