@@ -89,6 +89,12 @@ select clave, valor from (
   union all select 0, 50 + row_number() over (order by g)::int, 0, 'altas en ERP10 · ' || to_char(g, 'YYYY-MM'), (select count(*) from erp where left(erp10->>'alta', 7) = to_char(g, 'YYYY-MM'))::text from generate_series('2025-07-01'::date, '2026-12-01', '1 month') g
   union all select 0, 80 + row_number() over (order by g)::int, 0, 'sin ninguno · primera factura en ' || to_char(g, 'YYYY-MM'),
       (select count(*) from sale s where s.orden = 1 and s.via is null and (select to_char(min(i.issue_date), 'YYYY-MM') from public.customer_invoice i where i.party_id = s.p and i.status = 'emitida') = to_char(g, 'YYYY-MM'))::text from generate_series('2026-01-01'::date, '2026-12-01', '1 month') g
+  -- Los 25 huecos más largos de los códigos de ERP10: el primero que falta y, en las tres últimas cifras, cuántos seguidos.
+  union all select 0, 100 + n::int, 0, 'hueco ' || n, coalesce((select (desde::bigint * 1000 + largo)::text from (select row_number() over (order by largo desc, desde) r, desde, largo from (
+      select min(g) desde, count(*) largo from (select g, g - row_number() over (order by g) i from generate_series(1, (select max(codigo::int) from erp where codigo ~ '^\d{1,5}$')) g where not exists (select 1 from erp where ltrim(codigo, '0') = g::text)) h group by i) j) z where z.r = n), '0')
+    from generate_series(1, 25) n
+  union all select 0, 130, 0, 'altas en ERP10 · sin fecha', count(*)::text from erp where erp10->>'alta' is null
+  union all select 0, 131, 0, 'el código más alto con alta antes de 2026', max(codigo::int)::text from erp where codigo ~ '^\d{1,5}$' and erp10->>'alta' < '2026-01-01'
   -- Por cliente: su id; y hasta tres códigos: camino, código de cinco cifras, con empresa en Sumied, de baja, con contabilidad, con laboral, emisor (1 QBO), servicio y facturas.
   union all select 1, cn::int, 0, 'cliente ' || cn, replace(p::text, '-', '') from sale where orden = 1
   union all select 1, cn::int, orden::int, 'cliente ' || cn || ' · ' || orden, concat(coalesce(via, 0), lpad(coalesce(substring(codigo from '^\d{1,5}$'), '0'), 5, '0'), (company_id is not null)::int, ((erp10->>'baja') is not null)::int,
