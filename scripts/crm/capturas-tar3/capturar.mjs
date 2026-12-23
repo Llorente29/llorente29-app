@@ -88,6 +88,16 @@ try {
   await dice(f, 'no se ha cambiado')
   await f.locator('.tl-fila', { hasText: 'Llamar por la nómina' }).waitFor()
 
+  // Crear mientras la lista aún se está leyendo por primera vez: la nueva tiene que salir.
+  const l = await navegador.newPage({ viewport: { width: 1440, height: 900 } })
+  await l.goto('http://localhost:5199/?lenta=1')
+  await l.getByRole('button', { name: 'Nueva tarea', exact: true }).click()
+  await l.getByRole('textbox', { name: 'Nueva tarea' }).fill('Creada con prisa')
+  await l.getByRole('textbox', { name: 'Nueva tarea' }).press('Enter')
+  await dice(l, 'Tarea creada para ti: «Creada con prisa»')
+  await l.waitForTimeout(4500)
+  assert.equal(await l.locator('.tl-titulo', { hasText: 'Creada con prisa' }).count(), 1, 'la tarea recién creada no sale en la lista')
+
   const o = await abrir(1440, 900, '/?lado=t3')
   await o.locator('.crm-piel').first().evaluate((e) => e.setAttribute('data-tema', 'oscuro'))
   await o.waitForTimeout(500)

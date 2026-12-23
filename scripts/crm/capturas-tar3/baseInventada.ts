@@ -29,6 +29,8 @@ const tablas: Record<string, Fila[]> = {
 }
 /** ?falla=<id>: esa tarea no se deja cambiar. */
 const falla = new URLSearchParams(location.search).get('falla')
+/** ?lenta=1: la primera lectura de la lista tarda, y trae lo que había al pedirla. */
+let lentas = new URLSearchParams(location.search).has('lenta') ? 1 : 0
 const comentario = (id: string, autor_id: string, autor: string, texto: string) => ({ id, tipo: 'mensaje', autor_id, autor, texto, menciones: [], menciona_equipos: [], respuesta_a: null, reacciones: {}, datos: {}, editado_at: null, borrado_at: null, creado_at: dia(-1), archivos: [], objeto: 'tarea', objeto_id: 't3', leido_hasta: null })
 const cerrada = (t: Fila) => t.estado === 'hecha' || t.estado === 'cancelada'
 const fila = (t: Fila) => {
@@ -66,7 +68,12 @@ function consulta(nombre: string) {
 export const isSupabaseEnabled = true
 export const supabase = {
   from: consulta,
-  rpc: (n: string, a: Record<string, unknown>) => Promise.resolve({ data: RPC[n] ? RPC[n](a) : null, error: null }),
+  rpc: (n: string, a: Record<string, unknown>) => {
+    const r = { data: RPC[n] ? RPC[n](a) : null, error: null }
+    if (n !== 'conta_crm_tareas' || a.p_vista !== 'hago' || !lentas) return Promise.resolve(r)
+    lentas = 0
+    return new Promise((ok) => { setTimeout(() => ok(r), 4000) })
+  },
   auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }), getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
   storage: { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }) }) },
   channel: () => { const c = { on: () => c, subscribe: () => c, unsubscribe: () => undefined }; return c }, removeChannel: () => undefined,

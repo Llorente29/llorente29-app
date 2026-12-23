@@ -142,9 +142,13 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   const elegidasVistas = useMemo(() => visibles.filter((t) => elegidas.has(t.id)), [visibles, elegidas])
   const filtrando = !!(filtro.texto.trim() || filtro.ficha || filtro.persona || filtro.vencidas || filtro.sinLeer)
 
-  const releer = useCallback(() => Promise.all([
-    qc.invalidateQueries({ queryKey: ['crm', 'tareas'] }), qc.invalidateQueries({ queryKey: ['crm', 'comentarios', 'tarea'] }),
-  ]), [qc])
+  // Primero se corta lo que se esté leyendo: react-query no repite una PRIMERA lectura a medias, así que una tarea creada
+  // antes de que acabara de cargar la lista no salía hasta recargar la página (e2e 51248527812).
+  const releer = useCallback(async () => {
+    const claves = [['crm', 'tareas'], ['crm', 'comentarios', 'tarea']]
+    await Promise.all(claves.map((queryKey) => qc.cancelQueries({ queryKey })))
+    await Promise.all(claves.map((queryKey) => qc.invalidateQueries({ queryKey })))
+  }, [qc])
 
   /** Hace algo y lo dice: su frase, o la frase y cómo deshacerlo. Si falla, el porqué. Al acabar, vuelve a leer. */
   const hacer = useCallback(async (f: () => Promise<Resultado>): Promise<void> => {
