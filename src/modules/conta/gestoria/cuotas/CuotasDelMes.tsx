@@ -9,6 +9,7 @@ import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { mesEnPalabras } from '../../../../../supabase/functions/_shared/cobro/recibo'
 import { BloqueAprobar, PersonasQueAprueban } from './AprobarCuotas'
 import type { Aprobadores, CambioCuota, FueraDelMes, VistaAprobacion } from './datos'
+import { informePrevisto } from './resumenPrevisto'
 import {
   ESTADOS, ESTADO_EN_PALABRAS, SIN_FILTRO, filtrarCuotas, igualables, resumirCuotas,
   type EstadoCuota, type Filtro, type FilaCuota, type MesAnteriorGc,
@@ -36,7 +37,8 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
   empresas: readonly { id: string; nombre: string }[]
   empresaId: string
   alCambiarEmpresa: (id: string) => void
-  alDescargar: (visibles: readonly FilaCuota[]) => string
+  /** PREV4 · El informe del mes entero (sin filtros): Excel (resumen, por cliente, por cuota) o PDF de resumen. */
+  alDescargar: (formato: 'excel' | 'pdf') => string
   alIgualar: (cuotas: readonly FilaCuota[]) => Promise<string>
   /** CUO2 · lo aprobado, quién aprueba y el historial de cada cuota. */
   aprobacion: VistaAprobacion
@@ -71,8 +73,6 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
   const fueraDe = new Map(fuera.map((x) => [x.partyId, x]))
   const marcar = (id: string) => setMarcadas((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n })
   const nombreDe = (id: string) => filas.find((x) => x.clienteId === id)?.cliente ?? 'Cliente'
-  const dejadas = filas.filter((x) => x.clienteId && fueraDe.has(x.clienteId))
-  const dejadasClientes = new Set(dejadas.map((x) => x.clienteId))
   const lanzarFuera = async () => {
     if (!dialogoFuera) return
     setTrabajando(true)
@@ -86,6 +86,14 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
   }
   const visibles = filtrarCuotas(filas, f)
   const todo = resumirCuotas(filas)
+  const mesTexto = mesEnPalabras(mes)
+  const mesCorto = mesTexto.split(' ')[0]
+  const casillas = informePrevisto(filas, fuera, null, mesTexto).casillas
+  const casilla = (k: string) => casillas.find((c) => c.clave === k)!
+  const aCobrar = casilla('a_cobrar')
+  const desglose = [casilla('cuotas'), casilla('sueltos'), ...(casilla('fuera').cent ? [casilla('fuera')] : [])]
+  const deClientes = (n: number) => `${n} ${n === 1 ? 'cliente' : 'clientes'}`
+  const deCargos = (n: number) => `${n} ${n === 1 ? 'cargo' : 'cargos'}`
   const mostradas = resumirCuotas(visibles)
   const hayFiltro = f.q || f.concepto || f.estado || f.figura || f.desde || f.hasta
   const figuras = [...new Set(filas.map((x) => x.figura))].sort()
@@ -116,40 +124,35 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
           )}
           <label className="g5-apoyo">Mes <input className="g4-campo" type="month" aria-label="Mes" value={mes} onChange={(e) => { if (/^\d{4}-(0[1-9]|1[0-2])$/.test(e.target.value)) alCambiarMes(e.target.value) }} /></label>
           <Link className="g4-boton" to={rutaRevisar}>Revisar el cobro</Link>
-          <button type="button" className="g4-boton" disabled={!visibles.length} onClick={() => setAviso({ tono: 'bien', texto: alDescargar(visibles) })}>Descargar el informe (Excel)</button>
+          <button type="button" className="g4-boton" disabled={!filas.length} onClick={() => setAviso({ tono: 'bien', texto: alDescargar('excel') })}>Descargar el informe (Excel)</button>
+          <button type="button" className="g4-boton" disabled={!filas.length} onClick={() => setAviso({ tono: 'bien', texto: alDescargar('pdf') })}>Resumen en PDF</button>
         </div>
       </header>
 
-      <section className="g4-cifras" aria-label="Las cifras del mes" data-prueba="cuotas-cifras">
-        <div className="g4-cifra"><span className="g4-cifra-t">Previsto en GoCardless</span><strong>{euros(todo.gcCent)}</strong><span data-prueba="cuotas-previsto-texto">{todo.cobros} cargos: {todo.cobros - todo.sueltos} de cuotas ({euros(todo.gcCent - todo.sueltosCent)}){todo.sueltos ? ` + ${todo.sueltos} ${todo.sueltos === 1 ? 'suelto' : 'sueltos'} (${euros(todo.sueltosCent)})` : ''} · {fechasDe(todo.primera, todo.ultima)}</span></div>
-        {mesAnterior && (
-          <div className="g4-cifra" data-prueba="cuotas-mes-anterior">
-            <span className="g4-cifra-t">GoCardless en {mesEnPalabras(mesAnterior.mes).split(' ')[0]}</span>
-            <strong>{euros(mesAnterior.cent)}</strong>
-            <span>{mesAnterior.cargos} cargos · {euros(mesAnterior.deCuotasCent)} de cuotas</span>
-          </div>
-        )}
-        <div className="g4-cifra" data-tono={todo.distintas ? 'mal' : 'bien'}>
-          <span className="g4-cifra-t">Cuadran con Sumied</span>
-          <strong>{todo.porEstado.cuadra}</strong>
-          <span data-prueba="cuotas-cuadran-texto">{todo.distintas ? `de ${todo.cuotas - todo.sueltos} cuotas de Sumied · ${todo.distintas} distintas, ${euros(todo.distintasCent)}` : `Las ${todo.cuotas - todo.sueltos} cuotas cuadran`}</span>
-        </div>
-        <div className="g4-cifra" data-tono={todo.sinFicha ? 'aviso' : 'neutro'} data-prueba="cuotas-sin-ficha">
-          <span className="g4-cifra-t">Sin ficha en Sumied</span>
-          <strong>{todo.sinFicha}</strong>
-          <span>{euros(todo.sinFichaCent)} · no se pueden facturar solos</span>
-        </div>
-        <div className="g4-cifra"><span className="g4-cifra-t">Fuera este mes</span><strong>{todo.porEstado.solo_sumied}</strong><span>GoCardless no las cobra en {mesEnPalabras(mes).split(' ')[0]}</span></div>
-        <div className="g4-cifra" data-tono={dejadas.length ? 'aviso' : 'neutro'} data-prueba="cuotas-dejadas-fuera">
-          <span className="g4-cifra-t">Dejadas fuera con motivo</span>
-          <strong>{dejadasClientes.size}</strong>
-          <span>{euros(suma(dejadas))} en GoCardless · no entran en el cobro ni en la emisión sola</span>
-        </div>
-        <div className="g4-cifra" data-tono={aprobacion.frenan ? 'mal' : aprobacion.aprobacion ? 'bien' : 'neutro'}>
-          <span className="g4-cifra-t">Aprobado</span>
-          <strong>{aprobacion.aprobacion ? euros(aprobacion.aprobacion.total_cent) : 'Sin aprobar'}</strong>
-          <span>{aprobacion.aprobacion ? (aprobacion.frenan ? `${aprobacion.frenan} clientes ya no coinciden` : `${aprobacion.aprobacion.n} clientes · ${aprobacion.aprobacion.n_cuotas} cuotas`) : 'Se aprueba abajo'}</span>
-        </div>
+      {/* PREV4 · UNA cifra (lo que se cobra) y un solo desglose que la suma a la vista; el resto, en frases que no compiten con ella
+          (Julio, 21/12: «no hay una cifra que hable el mismo lenguaje»). Las mismas casillas que el Excel y el PDF (informePrevisto). */}
+      <section className="g4-bloque" aria-label="Lo que se cobrará" data-prueba="cuotas-cifras">
+        <p className="g4-cifra-t" style={{ margin: 0 }}>A cobrar en {mesTexto}</p>
+        <p style={{ margin: '4px 0', fontSize: 28, fontWeight: 700 }} data-prueba="cuotas-total">{euros(aCobrar.cent)}</p>
+        <p className="g5-apoyo" style={{ margin: 0 }} data-prueba="cuotas-total-texto">{deClientes(aCobrar.clientes ?? 0)} · {deCargos(aCobrar.n ?? 0)} · {fechasDe(todo.primera, todo.ultima)}</p>
+        <table className="g5-tabla" aria-label="De dónde sale" style={{ marginTop: 12, maxWidth: 720 }}>
+          <thead><tr><th>De dónde sale</th><th className="g5-num">Clientes</th><th className="g5-num">Cargos</th><th className="g5-num">Importe</th></tr></thead>
+          <tbody>
+            {desglose.map((c) => (
+              <tr key={c.clave} data-prueba={`cuotas-desglose-${c.clave}`}>
+                <td>{c.clave === 'fuera' ? '− ' : ''}{c.titulo}</td><td className="g5-num">{c.clientes ?? ''}</td><td className="g5-num">{c.n ?? ''}</td><td className="g5-num">{euros(c.cent)}</td>
+              </tr>
+            ))}
+            <tr style={{ fontWeight: 700 }}><td>Total a cobrar</td><td className="g5-num">{aCobrar.clientes}</td><td className="g5-num">{aCobrar.n}</td><td className="g5-num">{euros(aCobrar.cent)}</td></tr>
+          </tbody>
+        </table>
+        <ul className="g5-apoyo" style={{ margin: '12px 0 0', paddingLeft: 18 }} data-prueba="cuotas-control">
+          <li data-tono={todo.distintas ? 'mal' : 'bien'} data-prueba="cuotas-cuadran-texto">{todo.distintas ? `${todo.distintas} de ${todo.cuotas - todo.sueltos} cuotas no cuadran con GoCardless (${euros(todo.distintasCent)}): se arreglan antes de aprobar.` : `Sumied y GoCardless coinciden al céntimo en las ${todo.cuotas - todo.sueltos} cuotas.`}</li>
+          {todo.sinFicha > 0 && <li data-tono="aviso" data-prueba="cuotas-sin-ficha">{todo.sinFicha} {todo.sinFicha === 1 ? 'cargo es' : 'cargos son'} de clientes sin ficha en Sumied ({euros(todo.sinFichaCent)}, dentro del total): no se pueden facturar hasta crearla.</li>}
+          {todo.porEstado.solo_sumied > 0 && <li>{todo.porEstado.solo_sumied} {todo.porEstado.solo_sumied === 1 ? 'cuota de Sumied no tiene' : 'cuotas de Sumied no tienen'} cargo en {mesCorto} (anuales de otro mes, pausadas o canceladas): no suman.</li>}
+          {mesAnterior && <li data-prueba="cuotas-mes-anterior">Para comparar: en {mesEnPalabras(mesAnterior.mes)} GoCardless intentó cobrar {euros(mesAnterior.cent)} en {deCargos(mesAnterior.cargos)}.</li>}
+          <li>{aprobacion.aprobacion ? (aprobacion.frenan ? `Aprobado, pero ${aprobacion.frenan} clientes ya no coinciden con lo aprobado.` : 'Aprobado.') : 'Sin aprobar: se aprueba abajo.'}</li>
+        </ul>
       </section>
 
       {aviso && <p className="g5-frase" data-tono={aviso.tono} role="status">{aviso.texto}</p>}
@@ -277,7 +280,7 @@ export function CuotasDelMes({ filas, mes, empresa, puedeCambiar, rutaFicha, rut
         </table>
       </div>
 
-      <PersonasQueAprueban datos={aprobadores} alPoner={alPonerAprobador} alQuitar={alQuitarAprobador} />
+      <PersonasQueAprueban datos={aprobadores} exige={aprobacion.exige} alPoner={alPonerAprobador} alQuitar={alQuitarAprobador} />
     </div>
   )
 }

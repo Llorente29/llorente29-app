@@ -21,6 +21,10 @@ export type EmpresaSimulada = {
   /** X10b · Lo que se escribe: las subcuentas que tiene, las facturas y los PDF subidos. */
   subcuentas?: string[]
   facturas?: Record<string, unknown>[]
+  /** ESP5 · Guarda las rectificativas sin decir que lo son (para probar que se lee de vuelta). */
+  pierdeRectificativa?: boolean
+  /** ESP7 · Para probar la lectura de vuelta de un abono: ERP10 guarda su cuota en positivo. */
+  abonoEnPositivo?: boolean
   pdfs?: { Ejercicio: string; Serie: string; Documento: number; NombreArchivo: string; bytes: number }[]
   /** Para probar que no se sube: el upload contesta 500 «container does not exist», como Diez. */
   sinAlmacen?: boolean
@@ -139,7 +143,10 @@ export function erp10Simulado(o: { empresas: Record<string, EmpresaSimulada>; cl
       // X38 · Una serie que la empresa no tiene, 400 (si se dicen sus series); y si ERP10 «ignora» la serie, la suya.
       if (e.series && !e.ignoraSerie && !e.series.includes(String(b.Serie))) return r(400, { Message: `No existe la serie ${b.Serie}` })
       if (e.ignoraSerie) b.Serie = e.ignoraSerie
-      const f = { ...b, Documento: documento }
+      const f: Record<string, unknown> = { ...b, Documento: documento }
+      // ESP5 · Un ERP10 que admite la rectificativa pero no guarda que lo es.
+      if (e.abonoEnPositivo && Number(b.TotalFactura) < 0) f.CuotaIVA1 = Math.abs(Number(b.CuotaIVA1))
+      if (e.pierdeRectificativa) for (const k of ['TipoRectificativa', 'NumeroFacturaRectificativa', 'FechaFacturaRectificativa']) delete f[k]
       ;(e.facturas ??= []).push(f)
       // Como ERP10: el asiento de la factura, con el gasto al debe, el IVA (una sola 472) y el proveedor al haber.
       // X10e · Una emitida (serie 1), al revés: el cliente al debe; los ingresos y el IVA repercutido (una sola 477), al haber.

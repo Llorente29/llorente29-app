@@ -48,6 +48,10 @@
   --crm-c-cobre: #C2410C;
   /* IND0 · Dirección › Indicadores: el índigo de la maqueta ya es de Cobros; ciruela, el primero libre. */
   --crm-c-ciruela: #86198F;
+  /* IAN4 · Agentes. */
+  --crm-c-pino: #115E59;
+  /* CIR1 · Constituciones. */
+  --crm-c-marron: #78350F;
   /* Los chips: fondo, texto y aro de cada tono. */
   --crm-t-cielo: #F0F9FF; --crm-t-cielo-tx: #0369A1; --crm-t-cielo-aro: #BAE6FD;
   --crm-t-violeta: #F5F3FF; --crm-t-violeta-tx: #6D28D9; --crm-t-violeta-aro: #DDD6FE;
@@ -128,7 +132,7 @@
 .crm-c-azul { background: var(--crm-c-azul); } .crm-c-verde { background: var(--crm-c-verde); } .crm-c-violeta { background: var(--crm-c-violeta); }
 .crm-c-ambar { background: var(--crm-c-ambar); } .crm-c-rosa { background: var(--crm-c-rosa); } .crm-c-turquesa { background: var(--crm-c-turquesa); }
 .crm-c-gris { background: var(--crm-c-gris); } .crm-c-oliva { background: var(--crm-c-oliva); }
-.crm-c-indigo { background: var(--crm-c-indigo); } .crm-c-ladrillo { background: var(--crm-c-ladrillo); } .crm-c-cobre { background: var(--crm-c-cobre); } .crm-c-ciruela { background: var(--crm-c-ciruela); }
+.crm-c-indigo { background: var(--crm-c-indigo); } .crm-c-ladrillo { background: var(--crm-c-ladrillo); } .crm-c-cobre { background: var(--crm-c-cobre); } .crm-c-ciruela { background: var(--crm-c-ciruela); } .crm-c-pino { background: var(--crm-c-pino); } .crm-c-marron { background: var(--crm-c-marron); }
 
 /* ── La cabecera de cada pantalla ── */
 .crm-cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 24px 32px 18px;
@@ -307,4 +311,24 @@ button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm
   .crm-marco[data-menu] .crm-lado .crm-volver { padding: 0 8px; }
   /* En la ficha ya hay un «← Clientes»: no hacen falta dos volver. */
   .crm-marco:has(.f4) .crm-lado .crm-volver { display: none; }
+}
+
+/* AVI1 · La campana (avisos/Campana.tsx) en el menú: una entrada más, pero botón. */
+.crm-nav-boton { border: 0; background: none; width: 100%; font-family: inherit; color: inherit; cursor: pointer; text-align: left; }
+@media (max-width: 900px) { .crm-nav-boton { width: auto; } }
+
+/* 21/12 · Dentro de la cinta (cinta360/EnLaCinta.tsx): ocupa el hueco que deja, y sin «Volver a Sumied» ni la marca, que ya están arriba. */
+:root[data-cinta='si'] .crm-raiz { height: 100%; min-height: 0; }
+:root[data-cinta='si'] .crm-lado :is(.crm-volver, .crm-marca) { display: none; }
+/* AVI1 · Ni su campana: la de la franja de la cinta es la misma. */
+:root[data-cinta='si'] .crm-lado .crm-nav-boton { display: none; }
+/* Y sus neutros de día, con el tono del color de la cinta (los azules ya lo llevan: gama.css). */
+@supports (color: oklch(from red l c h)) {
+  :root[data-cinta='si'] .crm-piel[data-tema='claro'] {
+    --crm-lado: oklch(from var(--c360-marca) 0.98 calc(min(c, 0.05) * 0.12) h);
+    --crm-suave: oklch(from var(--c360-marca) 0.97 calc(min(c, 0.05) * 0.16) h);
+    --crm-suave-2: oklch(from var(--c360-marca) 0.94 calc(min(c, 0.05) * 0.3) h);
+    --crm-linea: oklch(from var(--c360-marca) 0.92 calc(min(c, 0.05) * 0.3) h);
+    --crm-linea-2: oklch(from var(--c360-marca) 0.86 calc(min(c, 0.05) * 0.4) h);
+  }
 }

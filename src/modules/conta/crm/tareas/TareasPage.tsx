@@ -8,7 +8,7 @@
 //   · En cada tarea: hecha de un clic, prioridad, ficha, etiquetas, progreso de su lista, subtareas, archivos, mensajes
 //     sin leer, si está bloqueada por otra y quién la lleva.
 //   · Crear: escribir y pulsar Intro (para mí, o para quien elija, con fecha), o desde una plantilla del despacho.
-//   · ?tarea=<id> abre esa tarea (lo usan los avisos y la bandeja).
+//   · ?tarea=<id> abre esa tarea (lo usan los avisos y la bandeja); ?avisos=1, «Avisos» (lo usa la campana).
 // Atajos: n nueva, / buscar, 1-3 cambiar de forma, Esc cerrar. Todo cambio dice en pantalla lo que ha pasado (regla 8).
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type RefObject } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -54,7 +54,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   const [abierta, setAbierta] = useState<string | null>(() => new URLSearchParams(window.location.search).get('tarea'))
   const [mes, setMes] = useState(() => { const d = diaMadrid(new Date()); return { anio: Number(d.slice(0, 4)), mes: Number(d.slice(5, 7)) } })
   const [tostada, setTostada] = useState<{ ok: boolean; texto: string; deshacer?: () => void } | null>(null)
-  const [avisos, setAvisos] = useState(0)
+  const [avisos, setAvisos] = useState(() => (new URLSearchParams(window.location.search).get('avisos') === '1' ? 1 : 0))
   const buscar = useRef<HTMLInputElement>(null)
   const nueva = useRef<HTMLInputElement>(null)
   // CRM14 · «Nueva tarea» desde el buscador (?nueva=1): el cursor ya puesto en el campo de la tarea nueva.

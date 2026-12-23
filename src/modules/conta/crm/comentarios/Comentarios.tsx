@@ -222,6 +222,7 @@ export default function Comentarios(props: {
                   <strong>{c.autor}</strong>
                   <time dateTime={c.creado_at}>{horaLarga(c.creado_at)}</time>
                   {typeof c.datos?.punto_id === 'string' && props.numerosDePaso?.[c.datos.punto_id] && <span className="cmt-paso">Paso {props.numerosDePaso[c.datos.punto_id]}</span>}
+                  {!!c.datos?.bitrix_id && <span className="cmt-gris">traído de Bitrix24</span>}
                   {c.editado_at && !c.borrado_at && <span className="cmt-gris">(editado)</span>}
                   {!c.borrado_at && (
                     <span className="cmt-acciones">

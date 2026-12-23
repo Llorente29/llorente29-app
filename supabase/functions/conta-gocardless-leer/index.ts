@@ -415,6 +415,10 @@ async function pasadaDespues(db: SupabaseClient, empresa: string): Promise<Pasad
   // TE3c · Después, las notas de los trabajos extra (aparte del mes): un error suyo se apunta y NO rompe la lectura ni el seguimiento del mes.
   const { error: eExtra } = await db.rpc('conta_extra_nota_seguir', { p_company: empresa })
   if (eExtra) console.error('[conta-gocardless-leer] seguir las notas extra:', eExtra.message)
+  // TE3d · Y las de los trabajos extra por enlace de pago: emite la nota del plazo que ya toca y reintenta facturas pendientes. No manda ningún aviso.
+  const { data: dDia, error: eDia } = await db.rpc('conta_extra_notas_del_dia', { p_company: empresa })
+  if (eDia) console.error('[conta-gocardless-leer] notas extra del día:', eDia.message)
+  else if (Number((dDia as { fallos?: number } | null)?.fallos ?? 0) > 0) console.error('[conta-gocardless-leer] notas extra del día con fallos:', JSON.stringify(dDia))
   return partes.length ? { ok: false, frase: `Leído, pero ${partes.join(', ')}.` } : { ok: true, frase: 'Banco cruzado y recibos al día.' }
 }
 

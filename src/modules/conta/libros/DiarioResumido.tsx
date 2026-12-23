@@ -82,7 +82,7 @@ export function DiarioResumido() {
               </tbody>
               <tfoot><tr><td colSpan={2} className="cxl-total">Total del mes</td><td className="cxl-der cxl-total" data-titulo="Debe">{eurosExactos(m.debe)}</td><td className="cxl-der cxl-total" data-titulo="Haber">{eurosExactos(m.haber)}</td></tr></tfoot>
             </table>
-            <p className={cuadra ? 'cxl-pie' : 'cxl-sin-sitio'} role="status">{cuadra ? `Cuadra: Debe = Haber · ✓ ${eurosExactos(m.debe)}` : `No cuadra: ${eurosExactos(Math.abs(m.debe - m.haber))} de diferencia entre Debe y Haber. Un asiento validado siempre cuadra: avisa, es un fallo.`}</p>
+            <p className={cuadra ? 'cxl-pie' : 'cxl-sin-sitio'} role="status">{cuadra ? `Cuadra: Debe = Haber · ✓ ${eurosExactos(m.debe)}` : `No cuadra: ${eurosExactos(Math.abs(m.debe - m.haber))} de diferencia entre Debe y Haber. Los asientos de Sumied siempre cuadran: si son céntimos, pueden venir de ERP10 (marca «descuadre-de-diez» en el asiento); si no, avisa, es un fallo.`}</p>
           </div>
         )
       })}

@@ -92,6 +92,12 @@ async function preparar(page: Page) {
     expect(b.despacho).toBe(NUCLEO.id)
     if (b.accion === 'ver') {
       if (b.codigo === '31') return json(r, { error: 'Ya está: 31 es EMPRESA DE PRUEBA. Abrirla.', frenos: ['Ya está: 31 es EMPRESA DE PRUEBA. Abrirla.'], empresaYa: { nombre: 'EMPRESA DE PRUEBA' }, empresaConEseNif: null }, 409)
+      if (b.codigo === '51') return json(r, { ok: true, ejercicio: 2026, empresaYa: null, empresaConEseNif: null, propuesta: {
+        ok: true, frenos: [], avisos: ['Está en módulos. ERP10 no da sus datos-base (personal, vehículos, metros…): hay que ponerlos en «Modelo 131».'],
+        ficha: { legal_name: 'TRANSPORTISTA DE PRUEBA, LEO', trade_name: null, tax_id: '00000051T', poblacion: null, provincia: null, falta_direccion: true },
+        perfil: { tax_regime_propuesto: 'modulos', puede_elegir_simplificada: false, vat_scheme_code: 'simplificado', tax_territory: 'peninsula_baleares', territorio_a_elegir: false },
+        actividades: [{ erp10_number: 2, description: 'Transporte de prueba', iae_code: '1_722', started_on: '2024-01-01', ended_on: null, is_main: true }],
+        modelos: ['303', '131'], documentos: { emitidas: 9, recibidas: 108 } } })
       return json(r, { ok: true, ejercicio: 2026, empresaYa: null, empresaConEseNif: null, propuesta: {
         ok: true, frenos: [], avisos: ['Falta la dirección: no impide el alta.'],
         ficha: { legal_name: 'AUTÓNOMO DE PRUEBA, ÁNGEL', trade_name: null, tax_id: '00000022T', poblacion: null, provincia: null, falta_direccion: true },
@@ -134,6 +140,18 @@ test('ALT5 · «Dar de alta desde ERP10»: pie de Selección, vista previa, eleg
   await t.locator('[data-prueba="alta-ver"]').click()
   await expect(t.locator('[data-prueba="alta-frenos"]')).toContainText('Ya está: 31 es EMPRESA DE PRUEBA')
   expect(estado.altas).toHaveLength(0)
+  // Uno en módulos: la única modalidad es la de ERP10, se confirma, y lleva el 131 en vez del 130.
+  await t.getByLabel('Código en ERP10').fill('51')
+  await t.locator('[data-prueba="alta-ver"]').click()
+  await expect(t.locator('[data-prueba="alta-vista-previa"]')).toContainText('TRANSPORTISTA DE PRUEBA, LEO')
+  await expect(t.locator('[data-prueba="alta-regimen"]').getByRole('radio')).toHaveCount(1)
+  await expect(t.getByLabel('131', { exact: true })).toBeChecked()
+  await expect(t.getByLabel('130', { exact: true })).toHaveCount(0)
+  await expect(t.locator('[data-prueba="alta-dar"]')).toBeDisabled()
+  await t.getByLabel('Módulos (estimación objetiva), con el I.V.A. simplificado').check()
+  await expect(t.locator('[data-prueba="alta-dar"]')).toBeEnabled()
+  await page.mouse.move(0, 0)
+  await page.screenshot({ path: `${DIR}/alt5_1b_modulos.png` })
   // Un código nuevo: vista previa; sin elegir la modalidad no se da de alta.
   await t.getByLabel('Código en ERP10').fill('22')
   await t.locator('[data-prueba="alta-ver"]').click()

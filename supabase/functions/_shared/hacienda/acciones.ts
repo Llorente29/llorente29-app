@@ -110,7 +110,9 @@ export async function probar(d: Dependencias, a: { usuario: string; confirmacion
 // ── Presentar el 303 ───────────────────────────────────────────────────────
 interface DatosFichero {
   ejercicio: number; periodo: string; nif: string; nombre: string; tipo: Datos303['tipo']; redeme: boolean; sii: boolean
-  iban: string | null; sin_actividad: boolean; casillas: Record<string, number>; declaracion: string; cuenta: string
+  iban: string | null; sin_actividad: boolean; casillas: Record<string, number>
+  /** M303S · Solo en el régimen simplificado (nulo o sin venir en los demás). */
+  simplificado?: Datos303['simplificado']; declaracion: string; cuenta: string
 }
 
 export async function presentar303(d: Dependencias, a: { usuario: string; confirmacion: string; declaracion: string }): Promise<Salida> {
@@ -128,7 +130,7 @@ export async function presentar303(d: Dependencias, a: { usuario: string; confir
   let fichero: string
   const d303: Datos303 = {
     ejercicio: datos.ejercicio, periodo: datos.periodo, nif: datos.nif, nombre: datos.nombre, tipo: datos.tipo, redeme: datos.redeme,
-    sii: datos.sii, casillas: datos.casillas, iban: datos.iban, sinActividad: datos.sin_actividad, programa: d.programa,
+    sii: datos.sii, casillas: datos.casillas, iban: datos.iban, sinActividad: datos.sin_actividad, simplificado: datos.simplificado, programa: d.programa,
   }
   try {
     fichero = generar303(d303)
@@ -311,7 +313,7 @@ export async function fichero303(base: ClienteBase, programa: Dependencias['prog
     const datos = await rpc<Omit<DatosFichero, 'declaracion' | 'cuenta'>>(base, 'conta_impuesto_303_fichero', { p_return: a.declaracion })
     const d303: Datos303 = {
       ejercicio: datos.ejercicio, periodo: datos.periodo, nif: datos.nif, nombre: datos.nombre, tipo: datos.tipo, redeme: datos.redeme,
-      sii: datos.sii, casillas: datos.casillas, iban: datos.iban, sinActividad: datos.sin_actividad, programa,
+      sii: datos.sii, casillas: datos.casillas, iban: datos.iban, sinActividad: datos.sin_actividad, simplificado: datos.simplificado, programa,
     }
     let fichero: string
     try {
@@ -391,11 +393,14 @@ export async function fichero390(base: ClienteBase, programa: Dependencias['prog
     const x = await rpc<{
       ejercicio: number; nif: string; nombre: string; nombre_pila: string | null; redeme: boolean; criterio_caja: boolean
       actividades: { descripcion: string; codigo: string; epigrafe: string }[]; casillas: Record<string, number>
+      prorrata?: { tipo: 'G' | 'E'; definitiva: number; con_derecho: number; sin_derecho: number; cnae: string | null } | null
     }>(base, 'conta_impuesto_390_fichero', { p_return: a.declaracion, p_user: a.usuario })
     // «D · Declaración anual 347»: sí cuando el 347 de ese año tiene declarados (los mismos que saldrían en su fichero).
     const t347 = await rpc<{ terceros: unknown[] }>(base, 'conta_347_desde_los_libros', { p_company: a.empresa, p_anio: x.ejercicio })
     const d: Datos390 = {
       ejercicio: x.ejercicio, nif: x.nif, nombre: x.nombre, nombrePila: x.nombre_pila, redeme: x.redeme, criterioCaja: x.criterio_caja, concurso: false,
+      ...(x.prorrata ? { prorrata: { tipo: x.prorrata.tipo, definitiva: Number(x.prorrata.definitiva), conDerecho: Number(x.prorrata.con_derecho), cnae: x.prorrata.cnae ?? '',
+        operaciones: Math.round((Number(x.prorrata.con_derecho) + Number(x.prorrata.sin_derecho)) * 100) / 100 } } : {}),
       actividades: x.actividades, presenta347: (t347?.terceros?.length ?? 0) > 0,
       casillas: Object.fromEntries(Object.entries(x.casillas).map(([k, v]) => [k, Number(v)])), programa,
     }
@@ -472,8 +477,8 @@ export async function fichero349(base: ClienteBase, a: { usuario: string; declar
     if (puede !== true) return { ok: false, motivo: 'no_deja', mensaje: 'No puedes bajar el fichero de los impuestos de esta empresa.' }
     const x = await rpc<{
       ejercicio: number; periodo: string; nif: string; nombre: string; numero: string; contacto: { telefono: string; nombre: string }
-      operadores: { pais: string; numero: string; nombre: string | null; clave: 'A' | 'I'; base: number }[]
-      rectificaciones: { pais: string; numero: string; nombre: string | null; clave: 'A' | 'I'; ejercicio: number; periodo: string; baseRectificada: number; baseAnterior: number }[]
+      operadores: { pais: string; numero: string; nombre: string | null; clave: 'A' | 'I' | 'E' | 'S'; base: number }[]
+      rectificaciones: { pais: string; numero: string; nombre: string | null; clave: 'A' | 'I' | 'E' | 'S'; ejercicio: number; periodo: string; baseRectificada: number; baseAnterior: number }[]
     }>(base, 'conta_impuesto_349_fichero', { p_return: a.declaracion, p_user: a.usuario })
     const d: Datos349 = {
       ejercicio: x.ejercicio, periodo: x.periodo, nif: x.nif, nombre: x.nombre, numero: x.numero, contacto: x.contacto,

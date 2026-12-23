@@ -1,0 +1,4 @@
+# QBO · la vuelta atrás: primero el PDF que falta (1240) y después las 7 facturas (1230).
+cuenta: scripts/conta/produccion/cuentas/qbo-siete-de-cegid-i2azfe.sql
+supabase/vuelta-atras/20261223T1240_i2azfe_pdf_que_falta.down.sql
+supabase/vuelta-atras/20261223T1230_i2azfe_siete_de_cegid.down.sql

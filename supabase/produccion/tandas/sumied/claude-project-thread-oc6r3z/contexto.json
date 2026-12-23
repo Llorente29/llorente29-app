@@ -1,0 +1,23 @@
+{
+ "_que": "QBO · lo que Cobros enseña pendiente y no se debe · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T18:50Z",
+ "tanda": {
+  "supabase/migrations/20261223T1000_oc6r3z_cobros_pendientes_repetidos.sql": "6c54c11da4170138219fc5178f9db88f"
+ },
+ "contexto": {
+  "tablas": [
+   "public.customer_invoice"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.customer_invoice": 10221
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

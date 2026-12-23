@@ -64,8 +64,12 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   { id: 'clientes', etiqueta: 'Clientes', ruta: 'crm/clientes', prefijos: ['crm/clientes'] },
   { id: 'bandeja', etiqueta: 'Bandeja', ruta: 'crm', prefijos: ['crm'], exacto: true },
   { id: 'tareas', etiqueta: 'Tareas', ruta: 'crm/tareas', prefijos: ['crm/tareas'] },
+  // CIR1 · El tablero de constituciones de sociedades por CIRCE.
+  { id: 'constituciones', etiqueta: 'Constituciones', ruta: 'crm/constituciones', prefijos: ['crm/constituciones'] },
   // CRM20 · El chat interno del equipo (directos, grupos y departamentos), con el espacio de cada departamento.
   { id: 'chat', etiqueta: 'Chat', ruta: 'crm/chat', prefijos: ['crm/chat'] },
+  // IAN4 · Agentes: preguntar lo que sea del despacho y pedir informes, sin salir de Sumied.
+  { id: 'agentes', etiqueta: 'Agentes', ruta: 'crm/agentes', prefijos: ['crm/agentes'] },
   // La misma pantalla que Bandeja, en su otra pestaña: no es dueña de ninguna dirección (se marca Bandeja).
   // CRM11 (mapa del CRM, regla 3): es la pantalla de prueba del motor y no se enseña en el menú; las fichas y los
   // embudos de verdad llegan en los módulos 4 y 5.

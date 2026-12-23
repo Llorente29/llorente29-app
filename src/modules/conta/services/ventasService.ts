@@ -26,11 +26,11 @@ import { jsPDF } from 'jspdf'
 import { facturaVentaPdf, type DatosFacturaPdf } from '../../../../supabase/functions/_shared/facturaVentaPdf.ts'
 import { facturaSumiedPdf, type DatosFacturaSumied } from '../../../../supabase/functions/_shared/facturaSumiedPdf.ts'
 import { comprobarFacturaQbo, facturaQboPdf, type DatosFacturaQbo } from '../../../../supabase/functions/_shared/facturaQboPdf.ts'
-import { datosQboDeVenta, direccionQbo, guardadoEsLaFactura, pagadoDeCobros } from '../../../../supabase/functions/_shared/factura/qboDeVenta.ts'
+import { datosQboDeVenta, diferenciasDeLineas, direccionQbo, guardadoEsLaFactura, pagadoDeCobros } from '../../../../supabase/functions/_shared/factura/qboDeVenta.ts'
 import { emisorQbo } from '../../../../supabase/functions/_shared/factura/emisorQbo.ts'
 import { datosDeEmitida, emitidaDeLaBase } from '../../../../supabase/functions/_shared/factura/loteQbo/lote.ts'
 import { datosQboDeRecibo } from '../../../../supabase/functions/_shared/cobro/qboDeRecibo.ts'
-import { montarDatosSumied } from '../../../../supabase/functions/_shared/cobro/facturaSumiedDatos.ts'
+import { idsDeLinea, montarDatosSumied } from '../../../../supabase/functions/_shared/cobro/facturaSumiedDatos.ts'
 import { modulosQr } from '@/modules/conta/lib/verifactu/qr'
 import { MENCION_SIN_IVA, aTipoVenta, dePorque, type PorqueSinIva } from '@/modules/conta/lib/ventasSinIva'
 
@@ -358,13 +358,7 @@ export async function empresaDelPdf(accountId: string, companyId: string): Promi
   }
 }
 
-/** Lo que cambia en una rectificativa de importes: por línea (su concepto), lo que debe ser menos lo que era; las que no cambian, fuera. */
-export function diferenciasDeLineas(nuevas: readonly LineaGuardada[], viejas: readonly LineaGuardada[]): { concepto: string; importe: number; tipo: number }[] {
-  const por = new Map<string, { importe: number; tipo: number }>()
-  const sumar = (l: LineaGuardada, signo: 1 | -1) => { const a = por.get(l.concepto) ?? { importe: 0, tipo: l.tipo }; por.set(l.concepto, { importe: Math.round((a.importe + signo * l.importe) * 100) / 100, tipo: a.tipo }) }
-  nuevas.forEach((l) => sumar(l, 1)); viejas.forEach((l) => sumar(l, -1))
-  return [...por.entries()].filter(([, v]) => v.importe !== 0).map(([concepto, v]) => ({ concepto, importe: v.importe, tipo: v.tipo }))
-}
+export { diferenciasDeLineas }
 
 /** Lo que pinta el PDF, de la factura guardada (las cifras, las de la base). */
 export function datosDelPdf(empresa: DatosFacturaPdf['empresa'], f: FacturaGuardada, original: FacturaGuardada | null, formaCobro: string | null): DatosFacturaPdf {
@@ -429,7 +423,7 @@ export async function verifactuDelPdf(accountId: string, invoiceId: string): Pro
  * demostración. Null si la factura no sale de un recibo (sigue el PDF de la V01).
  */
 export async function datosSumied(accountId: string, f: FacturaGuardada): Promise<DatosFacturaSumied | null> {
-  const [r] = await leer(tabla('conta_recibo').select('company_id, party_id, mes, factura, confirmado_el, mandato_gc_id, numero').eq('account_id', accountId).eq('invoice_id', f.id), 'su recibo')
+  const [r] = await leer(tabla('conta_recibo').select('company_id, party_id, mes, factura, confirmado_el, mandato_gc_id, numero, cargo_el, lineas').eq('account_id', accountId).eq('invoice_id', f.id), 'su recibo')
   if (!r) return null
   const companyId = String(r.company_id)
   const lineasRecibo = Array.isArray((r.factura as Fila | null)?.lineas) ? ((r.factura as Fila).lineas as Fila[]) : []
@@ -449,11 +443,14 @@ export async function datosSumied(accountId: string, f: FacturaGuardada): Promis
   const sale = await rpc<boolean>('cuenta_puede_salir', { p_account_id: accountId })
   const verifactu = await verifactuDelPdf(accountId, f.id)
   // G05 · T4 · Lo arma la pieza común: el mismo PDF que hace el servidor al emitir (cobro/facturaRecibo.ts).
+  const idsLinea = idsDeLinea([...lineasRecibo, ...((Array.isArray(r.lineas) ? r.lineas : []) as Fila[])])
+  const sueltos = idsLinea.length ? (await leer(tabla('conta_linea').select('id').eq('company_id', companyId).eq('tipo', 'suelto').in('id', idsLinea), 'los cargos sueltos')).map((x) => String(x.id)) : []
   return montarDatosSumied({
+    sueltos,
     factura: { numero: f.numero, fecha: f.fecha, base: f.base, iva: f.iva, retencion: f.retencion, total: f.total,
       cliente: { nombre: f.cliente.nombre, nif: f.cliente.nif, calle: f.cliente.calle, cp: f.cliente.cp, ciudad: f.cliente.ciudad, provincia: f.cliente.provincia },
       lineas: f.lineas.map((l) => ({ tipo: l.tipo, importe: l.importe, cuota: l.cuota })) },
-    recibo: { mes: String(r.mes), factura: (r.factura as Fila | null) ?? null, confirmado_el: s(r.confirmado_el), numero: s(r.numero) },
+    recibo: { mes: String(r.mes), factura: (r.factura as Fila | null) ?? null, confirmado_el: s(r.confirmado_el), numero: s(r.numero), cargo_el: s(r.cargo_el), lineas: r.lineas },
     empresa: emp, codigoCliente: cc?.codigo_cliente == null ? null : Number(cc.codigo_cliente),
     asignaciones: asig, niveles, servicios, paquetes,
     cuenta: cuenta ? { pais: s(cuenta.cuenta_pais), final: s(cuenta.cuenta_final) } : null,

@@ -1,5 +1,6 @@
 /* src/modules/conta/despacho/semaforo.css · SEM1b · Despacho › Empresas › Semáforo de autónomos. Solo tokens --s-* (claro y oscuro). */
 .s-sem { display: grid; gap: var(--s-4); padding: var(--s-5); max-width: var(--s-ancho-pantalla); min-width: 0; color: var(--s-tinta); font-size: var(--s-t-m); }
+:root[data-cinta='si'] .s-sem { align-content: start; padding: 0; }
 .s-sem h1 { margin: 0; font-size: var(--s-t-titulo); font-weight: var(--s-peso-titulo); line-height: 1.2; }
 .s-sem h2 { margin: 0 0 var(--s-2); font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); }
 .s-sem p { margin: 0; }
@@ -32,8 +33,8 @@
 .s-sem-situacion strong { font-weight: var(--s-peso-fuerte); }
 .s-sem-acciones { display: flex; flex-wrap: wrap; gap: var(--s-2); align-items: center; margin-top: var(--s-1); }
 .s-sem-campo { height: var(--s-alto-control); border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); padding: 0 var(--s-2); font: inherit; background: var(--s-superficie); color: var(--s-tinta); min-width: 0; }
-.s-sem-ancho { min-width: min(560px, 80vw); }
-.s-sem-area { width: 100%; min-height: 96px; border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); padding: var(--s-2); font: inherit; background: var(--s-superficie); color: var(--s-tinta); box-sizing: border-box; }
+.s-sem-ancho { min-width: 0; }
+.s-sem-area { box-sizing: border-box; width: 100%; min-height: 96px; border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-campo); padding: var(--s-2); font: inherit; background: var(--s-superficie); color: var(--s-tinta); box-sizing: border-box; }
 @media (max-width: 767px) {
   .s-sem { padding: var(--s-3); }
   .s-sem h1 { font-size: var(--s-t-xl); }

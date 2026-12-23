@@ -1,0 +1,12 @@
+# RS4 · Sistema de recobro: pago a plazos (Julio, 19/12, OK al plan RS1–RS10). APAGADO DE SERIE por empresa.
+# Rama claude/project-thread-vacf4t. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2100  AÑADE seis columnas nulas en conta_recobro_ajuste (apagado), dos tablas vacías, funciones y tres disparadores (en
+#         conta_recobro_aviso, conta_recobro_suspension y conta_enlace_pago) que sin planes no frenan nada. CAMBIA en caliente, con
+#         respaldo, _conta_recobro_auto_motivo, _conta_recibo_devuelto_opciones, _conta_portal_devueltos y
+#         conta_portal_avisos_pendientes (un bloque más cada una; sin planes, lo mismo que antes).
+#         Ninguna fila cambia, nada se manda ni se cobra. Prueba: supabase/staging/sql/20261222_rs4_plazos_prueba.sql.
+#
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/rs4-plazos.sql
+supabase/migrations/20261222T2100_rs4_plazos.sql

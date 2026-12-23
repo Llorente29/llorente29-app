@@ -1,0 +1,9 @@
+# MODT1 · «Traer de ERP10» y el alta admiten a los autónomos en módulos (estimación objetiva); les toca el 131 y no el 130; y la noche los mira.
+# No da de alta ni trae a nadie. Hoy no hay ninguna empresa en módulos.
+# Rama claude/project-thread-x304ln. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1700  AÑADE una fila a tax_form (el 131, con la misma orden que el 130). CAMBIA en caliente nueve funciones (misma firma, por sustitución de
+#         texto medido, con respaldo): las dos de traer, el alta por código, los modelos de la empresa y su cadencia, y las cuatro de la
+#         traída sola y el cuadre de noche. Va encima de TRE1 y de M303S. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/modt1-traer-modulos.sql
+supabase/migrations/20261223T1700_x304ln_traer_modulos.sql

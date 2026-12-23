@@ -1,0 +1,3 @@
+# ESP7 · Los cobros a ERP10 cada día, cobro a cobro: desde la rama, en ROLLBACK, con su prueba.
+supabase/migrations/20261222T2350_oh4kyy_cobros_a_erp10_al_dia.sql
+supabase/staging/sql/20261222_oh4kyy_cobros_a_erp10_al_dia_prueba.sql

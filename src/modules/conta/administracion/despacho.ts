@@ -14,7 +14,7 @@ import type { UsuarioDespacho } from './usuarios'
 
 export type IdApartado =
   | 'datos' | 'certificados' | 'modelos' | 'automatico' | 'valores' | 'agenda'
-  | 'correo' | 'avisos' | 'pantalla'
+  | 'correo' | 'avisos' | 'pantalla' | 'ia'
   | 'asistente'
 
 export interface Apartado { id: IdApartado; nombre: string; titulo: string; listo: boolean }
@@ -34,6 +34,7 @@ export const MENU: readonly GrupoMenu[] = [
     { id: 'correo', nombre: 'Correo y firma', titulo: 'Correo y firma', listo: false },
     { id: 'avisos', nombre: 'Avisos', titulo: 'Avisos', listo: false },
     { id: 'pantalla', nombre: 'Pantalla y favoritos', titulo: 'Pantalla y favoritos', listo: false },
+    { id: 'ia', nombre: 'Conexión con tu IA', titulo: 'Conexión con tu IA', listo: true },
   ] },
   { nombre: 'Puesta en marcha', apartados: [
     { id: 'asistente', nombre: 'Asistente', titulo: 'Asistente de puesta en marcha', listo: false },

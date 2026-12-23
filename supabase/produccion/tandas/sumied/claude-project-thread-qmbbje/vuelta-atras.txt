@@ -1,0 +1,3 @@
+# CAJ1 · la vuelta atrás: las siete funciones como estaban, del respaldo byte a byte; fuera las cuatro nuevas, la columna y la clave.
+cuenta: scripts/conta/produccion/cuentas/caj1-proveedor-en-caja.sql
+supabase/vuelta-atras/20261223T0010_qmbbje_caj1_proveedor_en_caja.down.sql

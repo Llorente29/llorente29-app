@@ -5,7 +5,7 @@
 // de verdad los arma la base: sus pruebas son supabase/staging/sql/20261129_x36_sumied_a_erp10_prueba.sql y (2005, con la
 // relación de verdad) supabase/staging/sql/20261130_x36_casos_de_noviembre_prueba.sql.
 import { describe, expect, it } from 'vitest'
-import { aDelMesX36, cobrosEnOrden, comoEstaCobro, lineaDelMes, queEsCobro, resumenCobros, seriesQueNoCuadran } from '@/modules/conta/erp10/x36'
+import { aDelMesX36, cobrosEnOrden, comoEstaCobro, emitidasQueParanElMes, lineaDelMes, queEsCobro, resumenCobros, seriesQueNoCuadran } from '@/modules/conta/erp10/x36'
 
 // Lo de la prueba de staging de la 2005: X36 (2), 3 (1) y S (1); 1.336,75 € cobrados, el suplido recibido incluido.
 const porSerie = { X36: { n: 2, cent: 21940 }, 3: { n: 1, cent: 1210 }, S: { n: 1, cent: 2500 } }
@@ -98,5 +98,33 @@ describe('X36 · los cobros por el banco y con tarjeta', () => {
     expect(resumenCobros(d, 'noviembre')).toEqual({ fuerte: 'Cobros por el banco y con tarjeta de noviembre · 7',
       resto: '4 preparados · 1 en «Pendiente de revisar» · 2 por preparar. Se preparan por revisar: no sale ninguno hasta que se valida.' })
     expect(resumenCobros(aDelMesX36(base), 'noviembre')).toBeNull()
+  })
+})
+
+// ESP1 (22/12) · Con «facturas al emitir», las facturas salen solas y lo que espera al cuadre son los cobros.
+describe('ESP1 · facturas al emitir', () => {
+  it('con cobros sin resolver: las facturas salen solas y no sale ningún cobro, con cuántos y cuánto', () => {
+    const d = aDelMesX36({ ...base, cuadra: false, lo_del_mes: { ...lo, pendientes: 45, importe_pendientes: 5896.25 } })
+    expect(lineaDelMes(d, 'diciembre', true)).toEqual({ tono: 'ambar', resolver: true,
+      texto: 'Diciembre: 13 asientos, 1.825,15 €. Las facturas salen solas a ERP10 al emitirse. No sale ningún cobro de diciembre a ERP10: quedan 45 cobros sin resolver (5.896,25 €). Di de quién es cada uno.' })
+  })
+  it('sin relación o sin cuadrar: tampoco dice que no sale nada', () => {
+    const sin = lineaDelMes(aDelMesX36({ ...base, hay_relacion: false, cuadra: false, relacion: null }), 'diciembre', true)
+    const mal = lineaDelMes(aDelMesX36({ ...base, cuadra: false, relacion: { ...rel, cobrado_cent: 133674 } }), 'diciembre', true)
+    expect(sin?.texto).toContain('hasta que la haya y cuadre, no sale ningún cobro de diciembre.')
+    expect(mal?.texto).toContain('Hasta que cuadre, no sale ningún cobro de diciembre.')
+    for (const l of [sin, mal]) { expect(l?.texto).toContain('Las facturas salen solas'); expect(l?.texto).not.toContain('no sale nada') }
+  })
+  it('ESP7 · con «cobros al día», los casados salen solos y solo espera lo que queda por casar', () => {
+    const d = aDelMesX36({ ...base, cuadra: false, lo_del_mes: { ...lo, pendientes: 45, importe_pendientes: 5896.25 } })
+    expect(lineaDelMes(d, 'diciembre', true, true)?.texto).toBe('Diciembre: 13 asientos, 1.825,15 €. Las facturas salen solas a ERP10 al emitirse. Los cobros con su cliente y su factura salen solos cada día. No sale lo que queda por casar de diciembre a ERP10: quedan 45 cobros sin resolver (5.896,25 €). Di de quién es cada uno.')
+  })
+  it('cuadrado: la línea de siempre', () => {
+    expect(lineaDelMes(aDelMesX36(base), 'diciembre', true)).toEqual(lineaDelMes(aDelMesX36(base), 'diciembre'))
+  })
+  it('una factura que no puede ir no para a las demás; sin el interruptor, sí', () => {
+    const malas = [{ clase: 'emitida', numero: '2026/2/38', porque: 'es una rectificativa' }]
+    expect(emitidasQueParanElMes({ facturaSumied: true }, malas, true)).toBeNull()
+    expect(emitidasQueParanElMes({ facturaSumied: true }, malas)).toContain('2026/2/38')
   })
 })

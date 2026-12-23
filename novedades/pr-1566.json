@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1566-1",
+  "pr": 1566,
+  "fecha": "2026-12-22T20:08:55Z",
+  "producto": "sumied",
+  "apartado": "Cobros",
+  "frase": "en QBO, las facturas traídas de ERP10 que ya estaban cobradas dejan de salir como pendientes, y desaparecen las que salían repetidas.",
+  "ruta": null
+ }
+]

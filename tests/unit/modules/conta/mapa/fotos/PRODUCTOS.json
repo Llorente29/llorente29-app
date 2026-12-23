@@ -751,12 +751,30 @@
     ]
    },
    {
+    "id": "crm.constituciones",
+    "etiqueta": "Constituciones",
+    "icono": "clientes",
+    "ruta": "crm/constituciones",
+    "prefijos": [
+     "crm/constituciones"
+    ]
+   },
+   {
     "id": "crm.chat",
     "etiqueta": "Chat",
     "icono": "clientes",
     "ruta": "crm/chat",
     "prefijos": [
      "crm/chat"
+    ]
+   },
+   {
+    "id": "crm.agentes",
+    "etiqueta": "Agentes",
+    "icono": "clientes",
+    "ruta": "crm/agentes",
+    "prefijos": [
+     "crm/agentes"
     ]
    },
    {

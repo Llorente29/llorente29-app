@@ -7,7 +7,7 @@ import { armar131, actividadesDelTrimestre, casillas131AEuros, casillas131DeEuro
 const act: ActividadModulos = { id: 'a1', descripcion: 'Transporte', epigrafe: '722', inicio: '2020-03-01', fin: null }
 const fila = (o: Partial<FilaModulos> = {}): FilaModulos => ({
   id: 'f1', actividadId: 'a1', ejercicio: 2026, momento: 'inicio', unidades: { no_asalariado: 1, carga: 15 }, vehiculos: 1, asalariados: 0, porcentajePago: null, temporadaDias: null,
-  sinDatosBase: false, viviendaDt18: false, gastosExtraordinarios: 0, indiceTransporte: null, temporadaDesde: null, temporadaHasta: null, inicioNueva: false, inicioDiscapacidad: false, cambiadoEn: '2026-01-01T00:00:00Z', cambiadoPor: null, ...o,
+  sinDatosBase: false, viviendaDt18: false, gastosExtraordinarios: 0, indiceTransporte: null, pequenaDimension: null, poblacion: null, temporadaDesde: null, temporadaHasta: null, inicioNueva: false, inicioDiscapacidad: false, cambiadoEn: '2026-01-01T00:00:00Z', cambiadoPor: null, ...o,
 })
 const entrada = (o: Partial<Entrada131Pantalla> = {}): Entrada131Pantalla => ({
   ejercicio: 2026, trimestre: 1, actividades: [act], filas: [fila()], retenciones: 0, ingresosTrimestre: 0, rendimientoAnterior: 1500000, presentados: [], convalidado: false, ...o,
@@ -30,7 +30,7 @@ describe('armar131 · camión de 15 t, sin asalariados (el ejemplo de M131a)', (
     expect(a['01']).toBeLessThan(b['01'])
   })
   it('más de una persona asalariada: 4 %', () => {
-    const r = armar131(entrada({ filas: [fila({ asalariados: 2, unidades: { carga: 15 } })] }))
+    const r = armar131(entrada({ filas: [fila({ asalariados: 2, unidades: { no_asalariado: 0, carga: 15 } })] }))
     expect(r.actividades[0].porcentaje).toBe(4)
   })
   it('[11] sale de la [13] negativa de un 131 presentado', () => {
@@ -50,10 +50,18 @@ describe('armar131 · lo que falta no se calcula con ceros', () => {
   it('los datos de otro momento («anual») no valen para el 131', () => {
     expect(armar131(entrada({ filas: [fila({ momento: 'anual' })] })).casillas).toBeNull()
   })
-  it('epígrafe sin tabla: falta la tabla', () => {
-    const r = armar131(entrada({ actividades: [{ ...act, epigrafe: '721.2' }] }))
-    expect(r.casillas).toBeNull()
-    expect(r.faltas[0]).toMatch(/Falta la tabla de módulos del epígrafe 721\.2/)
+  it('epígrafe sin tabla: falta la tabla; fuera de la Orden, lo dice', () => {
+    const de = (epigrafe: string) => armar131(entrada({ actividades: [{ ...act, epigrafe }] }))
+    expect(de('671.5').casillas).toBeNull()
+    expect(de('671.5').faltas[0]).toMatch(/Falta la tabla de módulos del epígrafe 671\.5/)
+    expect(de('665').faltas[0]).toMatch(/665 no está en la Orden de módulos de 2026/)
+  })
+  it('un módulo sin poner no es un cero: lo pide', () => {
+    expect(armar131(entrada({ filas: [fila({ unidades: { no_asalariado: 1 } })] })).faltas[0]).toMatch(/«Carga de vehículos» \(pon 0 si no hay\)/)
+    expect(armar131(entrada({ filas: [fila({ unidades: { no_asalariado: 1, carga: 0 } })] })).faltas).toEqual([])
+  })
+  it('profesional con las mismas cifras que uno de la Orden (699 de la sección 2): no es de módulos', () => {
+    expect(armar131(entrada({ actividades: [{ ...act, epigrafe: '699', profesional: true }] })).faltas[0]).toMatch(/actividad profesional/)
   })
   it('sin epígrafe: falta', () => expect(armar131(entrada({ actividades: [{ ...act, epigrafe: null }] })).casillas).toBeNull())
   it('de temporada: no se calcula', () => expect(armar131(entrada({ filas: [fila({ temporadaDias: 90 })] })).faltas[0]).toMatch(/temporada/))
@@ -235,5 +243,39 @@ describe('armar131 · temporada con alta dentro del trimestre', () => {
     const a = armar131(entrada({ trimestre: 3, actividades: [{ ...act, inicio: '2026-07-15' }], filas: [f] })).casillas!
     const b = armar131(entrada({ trimestre: 3, filas: [f] })).casillas!
     expect(a['02']).toBe(b['02'])
+  })
+})
+
+describe('M131T · pequeña dimensión (b.1) y población', () => {
+  const con = (epigrafe: string, o: Partial<FilaModulos>) => armar131(entrada({ actividades: [{ ...act, epigrafe }], filas: [fila({ unidades: { no_asalariado: 1, carga: 0.8 }, ...o })] }))
+  const factores = (r: ReturnType<typeof armar131>) => { const x = r.actividades[0].rendimiento; return x?.ok ? x.indices.map((i) => i.factor) : r.faltas }
+  it('sin contestar, lo pide; «no», sin índice; «sí», por la población o por los asalariados', () => {
+    expect(con('849.5', {}).faltas[0]).toMatch(/pequeña dimensión \(índice b\.1/)
+    expect(factores(con('849.5', { pequenaDimension: false }))).toEqual([])
+    expect(con('849.5', { pequenaDimension: true }).faltas[0]).toMatch(/población del municipio/)
+    expect(factores(con('849.5', { pequenaDimension: true, poblacion: 'hasta_2000' }))).toEqual(['0,70'])
+    expect(factores(con('849.5', { pequenaDimension: true, poblacion: 'de_2001_a_5000' }))).toEqual(['0,75'])
+    expect(factores(con('849.5', { pequenaDimension: true, poblacion: 'mas_de_100000' }))).toEqual(['0,80'])
+    expect(factores(con('849.5', { pequenaDimension: true, asalariados: 2 }))).toEqual(['0,90'])
+  })
+  it('si los datos la descartan, no se pregunta; y marcada, se para', () => {
+    for (const o of [{ vehiculos: 2 }, { asalariados: 2.5 }, { unidades: { no_asalariado: 1, carga: 1.2 } }] as Partial<FilaModulos>[]) {
+      expect(factores(con('849.5', o))).toEqual([])
+      expect(con('849.5', { ...o, pequenaDimension: true }).faltas[0]).toMatch(/no puede serlo/)
+    }
+  })
+  it('el taxi pide la población y no la pequeña dimensión', () => {
+    const u = { unidades: { no_asalariado: 1, distancia: 60 } }
+    expect(con('721.2', u).faltas[0]).toMatch(/índice de los autotaxis/)
+    expect(factores(con('721.2', { ...u, poblacion: 'mas_de_100000' }))).toEqual(['1,00'])
+  })
+})
+
+describe('M131T · «no se pueden determinar los datos-base» no salva a quien no puede ir en módulos', () => {
+  const con = (a: Partial<ActividadModulos>) => armar131(entrada({ actividades: [{ ...act, ...a }], filas: [fila({ sinDatosBase: true })], ingresosTrimestre: 1000000 }))
+  it('profesional o fuera de la Orden: no se calcula; un epígrafe de la Orden sin tabla, sí: el 2 % no la necesita', () => {
+    expect(con({ epigrafe: '699', profesional: true }).casillas).toBeNull()
+    expect(con({ epigrafe: '665' }).casillas).toBeNull()
+    expect(con({ epigrafe: '671.5' }).casillas).toMatchObject({ '03': 1000000, '04': 20000 })
   })
 })

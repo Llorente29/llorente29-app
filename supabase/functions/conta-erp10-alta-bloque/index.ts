@@ -15,13 +15,15 @@
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
+import { FRASES, FrenoErp10 } from "../_shared/erp10Cliente.ts";
 import { clienteErp10Alta } from "../_shared/erp10Despacho.ts";
 import { hacerAlta, type FuncionTraer, type NombrePaso, type PasoHecho, type SalidaAlta } from "../_shared/erp10AltaHacer.ts";
-import { causaDe, causaDeError, type Veredicto } from "../_shared/erp10AltaCausa.ts";
+import { causaDe, causaDeError, siLasClavesValen, type Veredicto } from "../_shared/erp10AltaCausa.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const TOPE_MS = 40_000; // no se empieza otro ítem pasados 40 s
+const TOPE_OTRO_MS = 15_000; // lo que se espera a que abra otro código del despacho (LOTE22)
 const LIMITE_MS = 135_000; // la función muere a los 150 s: antes, se corta y se apunta «cortada»
 const LECTURA_MS = 90_000; // el día tiene 120 s; de noche 90 para que las escrituras quepan
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
@@ -33,6 +35,27 @@ const NOMBRES: NombrePaso[] = ["alta", "recibidas", "ingresos", "bienes"];
 function pasosNuevos(antes: Partial<Record<NombrePaso, PasoHecho>>, ahora: Record<NombrePaso, PasoHecho>) {
   const r: Partial<Record<NombrePaso, PasoHecho>> = {};
   for (const p of NOMBRES) if (ahora[p].ok || !antes[p]?.ok) r[p] = ahora[p];
+  return r;
+}
+
+/**
+ * ¿Abre ERP10 otro código del despacho, de los que ya están en Sumied, con las mismas claves? Solo entra y lee su NIF; prueba dos, con tope:
+ * va fuera del reloj del ítem y no puede dejarlo sin apuntar. «no» solo si ERP10 dice también de ese que las claves no valen.
+ */
+// deno-lint-ignore no-explicit-any
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function otroCodigoAbre(srv: any, it: Reserva, t0: number): Promise<"abre" | "no" | "no_se_sabe"> {
+  const { data, error } = await srv.from("conta_erp10_salida_empresa").select("codigo_erp10").eq("account_id", it.despacho).not("codigo_erp10", "is", null).neq("codigo_erp10", it.codigo).order("codigo_erp10").limit(2);
+  let r: "no" | "no_se_sabe" = error ? "no_se_sabe" : "no";
+  for (const f of (data ?? []) as { codigo_erp10: string }[]) {
+    if (Date.now() - t0 > LIMITE_MS - TOPE_OTRO_MS) return "no_se_sabe";
+    const prueba = clienteErp10Alta(srv, it.despacho, String(f.codigo_erp10).trim())
+      .then(async (c) => { if (!c) return "no" as const; await c.empresaAbierta(); return "abre" as const; })
+      .catch((e: unknown) => (e instanceof FrenoErp10 && e.message === FRASES.claves ? "no" as const : "no_se_sabe" as const));
+    const x = await Promise.race([prueba, new Promise<"no_se_sabe">((ok) => setTimeout(() => ok("no_se_sabe"), TOPE_OTRO_MS))]);
+    if (x === "abre") return x;
+    if (x === "no_se_sabe") r = x;
+  }
   return r;
 }
 
@@ -78,6 +101,8 @@ async function vuelta(srv: any, it: Reserva, t0: number): Promise<{ estado: stri
     veredicto = causaDeError(e);
     console.error(`conta-erp10-alta-bloque · ${e instanceof Error ? e.name : "error"}`);
   } finally { clearTimeout(reloj); }
+  // LOTE22 · Antes de decir que no valen las claves (frena el lote entero), se prueba con otro código del despacho que ya está en Sumied.
+  if (veredicto.tipo === "fallo" && veredicto.causa === "erp10_claves") veredicto = siLasClavesValen(veredicto, await otroCodigoAbre(srv, it, t0));
   const resultado: Record<string, unknown> = { pasos: nuevos, ...(company ? { company_id: company } : {}) };
   if (veredicto.tipo === "fallo") resultado.fallo = { causa: veredicto.causa, texto: veredicto.texto, pasajero: veredicto.pasajero };
   if (veredicto.tipo === "saltado") resultado.saltado = { causa: veredicto.causa, texto: veredicto.texto };

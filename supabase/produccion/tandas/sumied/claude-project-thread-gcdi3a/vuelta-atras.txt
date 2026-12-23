@@ -1,0 +1,3 @@
+# gcdi3a · la vuelta atrás: conta_recibida_repetida como estaba (solo facturas de Sumied).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-gcdi3a.sql
+supabase/vuelta-atras/20261223T0010_gcdi3a_recibida_repetida_en_cegid.down.sql

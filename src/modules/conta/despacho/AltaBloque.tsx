@@ -1,10 +1,10 @@
 // src/modules/conta/despacho/AltaBloque.tsx
 //
 // ALT7d · Despacho › Semáforo de autónomos › «Alta en bloque» (ALT7_especificacion.md §7). Solo administradores.
-//   · Botón «Dar de alta esta noche los N que pueden pasar» → ventana de confirmación (tabla con la modalidad, la frase exacta, «Sí» / «Cancelar»).
+//   · Botón «Dar de alta los N que pueden pasar» → ventana de confirmación (tabla con la modalidad, la frase exacta, «Sí» / «Cancelar»).
 //   · Panel con TODOS los lotes (regla 7), el último arriba, y por ítem su estado, paso, causa, documentos, PDF y cuadre.
 //   · «Anular lo que falta», «Seguir» (lote parado) y «Pasar a salida real» (ítem en prueba). Cada botón confirma con contenido (regla 8).
-// Esta pantalla NO crea nada sola: crear el lote es siempre el «Sí, dar de alta esta noche» de una persona.
+// Esta pantalla NO crea nada sola: crear el lote es siempre el «Sí, dar de alta ya» de una persona.
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { clasesBoton } from '@/modules/conta/diseno/valores'
@@ -44,7 +44,7 @@ export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: reado
   })
   const seguir = useMutation({
     mutationFn: (l: string) => api.seguirLote(l),
-    onSuccess: async () => { await recargar(); setAviso({ tono: 'bien', texto: 'Lote reanudado con tu OK: seguirá esta noche entre las 00:00 y las 02:45.' }) }, onError: fallo,
+    onSuccess: async () => { await recargar(); setAviso({ tono: 'bien', texto: 'Lote reanudado con tu OK: sigue enseguida (de 07:30 a 02:45).' }) }, onError: fallo,
   })
   const encender = useMutation({
     mutationFn: (i: Item) => api.encenderItem(i.id).then(() => i),
@@ -55,7 +55,7 @@ export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: reado
     <section className="s-sem-caja" aria-label="Alta en bloque" data-testid="alta-bloque">
       <h2>Alta en bloque</h2>
       <p className="s-sem-apoyo">
-        Los autónomos en verde que aún no están en Sumied se dan de alta de noche, en prueba y sin que salga nada a ERP10; los que cuadran al céntimo esperan a que un administrador pulse «Pasar a salida real».
+        Los autónomos en verde que aún no están en Sumied se dan de alta solos (de 07:30 a 02:45), en prueba y sin que salga nada a ERP10; los que cuadran al céntimo esperan a que un administrador pulse «Pasar a salida real».
       </p>
       <div className="s-sem-barra" style={{ margin: 'var(--s-2) 0' }}>
         <button type="button" className={clasesBoton({ variante: 'principal' })} disabled={!candidatos.length || abierto || crear.isPending} onClick={() => { setAviso(null); setConfirmar(true) }}
@@ -89,7 +89,7 @@ function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
   const [reg, setReg] = useState<Record<string, Modalidad | ''>>(() => Object.fromEntries(candidatos.map((c) => [c.fila.codigo, modalidadPorDefecto(c.fila.lectura?.actividad?.tramo)])))
   const sinElegir = candidatos.filter((c) => !reg[c.fila.codigo])
   return (
-    <Dialogo titulo={`Dar de alta esta noche ${candidatos.length} autónomo${candidatos.length === 1 ? '' : 's'}`} alCerrar={alCerrar} cerrable>
+    <Dialogo titulo={`Dar de alta ${candidatos.length} autónomo${candidatos.length === 1 ? '' : 's'}`} alCerrar={alCerrar} cerrable>
       <div className="s-sem-ancho">
         <div className="s-sem-tabla-envoltura">
           <table className="s-sem-tabla">
@@ -119,7 +119,7 @@ function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
           <button type="button" className="cx-boton-sec" onClick={alCerrar}>Cancelar</button>
           <button type="button" className="cx-boton" disabled={ocupado || sinElegir.length > 0}
             onClick={() => alConfirmar(candidatos.map((c) => ({ codigo: c.fila.codigo, regimen: reg[c.fila.codigo] as Modalidad })))}>
-            {ocupado ? 'Preparando…' : 'Sí, dar de alta esta noche'}
+            {ocupado ? 'Preparando…' : 'Sí, dar de alta ya'}
           </button>
         </div>
       </div>

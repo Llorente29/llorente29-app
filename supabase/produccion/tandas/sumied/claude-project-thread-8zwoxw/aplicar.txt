@@ -1,0 +1,11 @@
+# CUO4 · Aprobar y bloquear todo lo que se cobra. Rama claude-project-thread-8zwoxw. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2300  AÑADE la tabla conta_cobro_exige_aprobacion (dos filas: Anny y QBO, desde enero de 2027), la columna nula conta_cuota_aprobacion.desglose, 16
+#         funciones internas solo del servidor y un cron nocturno (QBO) y un disparador BEFORE INSERT en conta_gc_cobro_factura (un cobro de GoCardless solo se factura aprobado).
+#         CAMBIA EN CALIENTE ocho funciones, misma firma y con respaldo (cabecera «-- cambia:»): aprobar, frenar y ver la aprobación (CUO2), la vigilancia
+#         nocturna (CUO3), emitir y cargar un trabajo extra aparte (TE3), la comprobación de QBO y la frase de «Dejar fuera este mes».
+#
+# No cobra, no avisa y no factura. Diciembre de 2026 no cambia: la exigencia empieza en enero de 2027. Hasta que la fusión despliegue conta-cobro, nadie puede
+# aprobar en esas dos empresas (la pantalla de antes no lleva el detalle de todo). Desde la noche del 22/12, el correo interno de vigilancia también llega de QBO.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-8zwoxw.sql
+supabase/migrations/20261221T2300_8zwoxw_cuo4_aprobar_todo.sql

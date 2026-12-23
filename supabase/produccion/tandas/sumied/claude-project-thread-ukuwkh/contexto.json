@@ -1,0 +1,23 @@
+{
+ "_que": "M131T · Pequeña dimensión y población en los datos-base de módulos · contexto sin medir en producción para la tanda: la 1800 añade dos columnas vacías a conta_estimacion_modulos (0 filas) y cambia en caliente conta_estimacion_modulos_guardar (misma firma). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T02:10Z",
+ "tanda": {
+  "supabase/migrations/20261223T1800_ukuwkh_modulos_indices_b1.sql": "2aea5a8f75fab0c9bb8459940d316d32"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_estimacion_modulos"
+  ],
+  "funciones": [
+   "public.conta_estimacion_modulos_guardar"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

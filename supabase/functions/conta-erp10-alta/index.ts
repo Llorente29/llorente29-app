@@ -4,10 +4,10 @@
 // Las llamadas a ERP10 y la escritura salen solo de aquí (el servidor): las claves nunca llegan al navegador.
 //   · { despacho, codigo, accion: 'ver' }: lee ERP10 (solo GET: /api/parametros, actividades, emitidas y recibidas del ejercicio y
 //     el anterior), lo cuenta y devuelve la PROPUESTA de ALT1 (ficha, actividades, modalidad, modelos, frenos, avisos). No escribe nada.
-//   · { despacho, codigo, accion: 'dar_de_alta', regimen: 'simplificada'|'normal', modelos?, territorio?, atar_empresa? }:
+//   · { despacho, codigo, accion: 'dar_de_alta', regimen: 'simplificada'|'normal'|'modulos', modelos?, territorio?, atar_empresa? }:
 //     recalcula la propuesta y llama a conta_alta_erp10_codigo (ALT2, una transacción); si entra, trae a la empresa nueva las
 //     RECIBIDAS y los OTROS GASTOS del ejercicio abierto y el anterior (conta_estimacion_traer_erp10, con la sesión de quien llama).
-//     La modalidad la elige la persona: nunca se pone sola. Con atar_empresa (el sí al freno 2) solo completa lo que falte.
+//     La modalidad la elige la persona: nunca se pone sola (módulos, solo si ERP10 lo lleva así). Con atar_empresa (el sí al freno 2) solo completa lo que falte.
 // Solo el administrador del despacho. En una cuenta de demostración, no se entra (puerta.ts). Sin las claves de ERP10 del despacho, 409.
 // Contesta 200 con el resultado o { error } en palabras (regla 8). En el registro, solo recuentos: nada de nombres, NIF ni importes.
 //
@@ -46,8 +46,8 @@ Deno.serve(async (req) => {
   if (!despacho || !accion) return json({ error: "faltan despacho o accion (ver o dar_de_alta)" }, 400);
   if (!codigo) return json({ error: "Pon el código de la empresa en ERP10 (un número)." }, 400);
   const atarEmpresa = typeof b.atar_empresa === "string" && /^[0-9a-f-]{36}$/i.test(b.atar_empresa) ? b.atar_empresa : "";
-  const regimen = b.regimen === "simplificada" || b.regimen === "normal" ? b.regimen : "";
-  if (accion === "dar_de_alta" && !regimen && !atarEmpresa) return json({ error: "Elige la modalidad (simplificada o normal): ERP10 no la dice y no se pone sola." }, 400);
+  const regimen = b.regimen === "simplificada" || b.regimen === "normal" || b.regimen === "modulos" ? b.regimen : "";
+  if (accion === "dar_de_alta" && !regimen && !atarEmpresa) return json({ error: "Elige la modalidad: no se pone sola." }, 400);
 
   const { data: admin } = await sb.rpc("current_user_es_admin_de", { p_account: despacho });
   if (admin !== true) return json({ error: "Solo el administrador del despacho da de alta empresas desde ERP10." }, 403);

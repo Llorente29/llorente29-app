@@ -24,12 +24,15 @@ import { usePlantillaElegida } from './plantilla'
 import { signOut } from '@/services/authService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
+import { Campana } from '@/modules/conta/avisos/Campana'
 import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
 import { BotonCambiarEmpresa, SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
 import { iniciales } from '@/modules/conta/piel/marco'
 import { MarcoContexto } from '@/modules/conta/marco/nuevo/contexto'
 import { AccionesDePagina } from '@/modules/conta/marco/AccionesDePagina'
 import { FueraDeLaPiel } from '@/modules/conta/piel/useAspecto'
+import { gruposQueSalen } from '@/modules/conta/cinta360/queSale'
+import type { Contexto } from '@/modules/conta/mapa/condiciones'
 import { useMarcoDeLaCinta } from '@/modules/conta/cinta360/useMarcoDeLaCinta'
 import { MODULOS_CINTA } from '@/modules/conta/cinta360/mapaCinta'
 import { SECCIONES_BARRA, seccionDeLaRuta } from './mapaBarra'
@@ -52,7 +55,7 @@ function Marco({ children }: { children: ReactNode }) {
   const [buscando, setBuscando] = useState(false)
   const abrirBuscador = useCallback(() => setBuscando(true), [])
   // Lo que el marco de siempre deja a sus pantallas (fila de acciones, periodo, empresa, nivel): el mismo que usa la cinta.
-  const { marco, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio } = useMarcoDeLaCinta({ densidad: 'comoda', abrirBuscador })
+  const { ctx, marco, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio } = useMarcoDeLaCinta({ densidad: 'comoda', abrirBuscador })
   const activa = seccionDeLaRuta(pathname, rutaConta)
 
   // Ctrl K (⌘K en Mac) abre «Busca o pide algo» desde cualquier sitio.
@@ -82,10 +85,11 @@ function Marco({ children }: { children: ReactNode }) {
             ))}
         </nav>
         <div className="sb-derecha">
-          <TodoSumied />
+          <TodoSumied ctx={ctx} />
           <button type="button" className="sb-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts="Control+K">
             <Search size={15} aria-hidden="true" /><span>Busca o pide algo</span><kbd>Ctrl K</kbd>
           </button>
+          <Campana clase="sb-campana" />
           <Persona nombre={userName} />
         </div>
       </header>
@@ -114,14 +118,14 @@ function Marco({ children }: { children: ReactNode }) {
         </FueraDeLaPiel.Provider>
       </div>
 
-      {buscando && <Buscador cerrar={() => setBuscando(false)} solo={soloContabilidad} conPregunta={false} />}
+      {buscando && <Buscador cerrar={() => setBuscando(false)} solo={soloContabilidad} conPregunta={false} ctx={ctx} />}
     </div>
     </MarcoContexto.Provider>
   )
 }
 
 /** «Todo Sumied»: todas las pantallas de hoy, por módulo, para que la barra no deje nada fuera mientras se adaptan. */
-function TodoSumied() {
+function TodoSumied({ ctx }: { ctx: Contexto }) {
   const [abierto, setAbierto] = useState(false)
   const caja = useRef<HTMLDivElement>(null)
   const navegar = useNavigate()
@@ -142,7 +146,7 @@ function TodoSumied() {
           {MODULOS_CINTA.map((m) => (
             <div key={m.id} className="sb-todo-modulo">
               <span className="sb-menu-titulo">{m.nombre}</span>
-              {m.grupos.flatMap((g) => g.botones).map((b) => {
+              {gruposQueSalen(m, ctx).flatMap((g) => [...g.botones, ...(g.mas ?? [])]).map((b) => {
                 const nombre = b.numero ? `${b.numero} · ${b.nombre}` : b.nombre
                 return b.ruta === null
                   ? <span key={b.id} role="menuitem" aria-disabled="true" title={AUN_NO}>{nombre}</span>

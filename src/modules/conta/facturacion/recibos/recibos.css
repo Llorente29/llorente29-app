@@ -16,6 +16,11 @@
 .e9 .wt h1{font-size:13px;font-weight:600;letter-spacing:-.01em;margin:0}
 .e9 .wt .chip{font-size:11px;font-weight:500;padding:1px 8px;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;white-space:nowrap}
 .e9 .wt .wbtns{margin-left:auto;display:flex}
+/* Con la cinta (21/12), el título de las demás pantallas en vez de la barra de ventana de ERP10. */
+:root[data-cinta='si'] .e9 .wt{height:auto;padding:12px 12px 10px;background:none;color:var(--tinta)}
+:root[data-cinta='si'] .e9 .wt .ico{display:none}
+:root[data-cinta='si'] .e9 .wt h1{font-size:20px;letter-spacing:-.3px}
+:root[data-cinta='si'] .e9 .wt .chip{background:var(--azul-suave);color:var(--azul)}
 .e9 .tb{height:40px;flex-shrink:0;display:flex;align-items:center;gap:2px;padding:0 8px;border-bottom:1px solid var(--linea);background:#FAFBFC}
 .e9 .tbtn{height:30px;min-width:30px;padding:0 7px;display:inline-flex;align-items:center;justify-content:center;gap:6px;border-radius:6px;color:#2E3B4C;font-size:12.5px;white-space:nowrap}
 .e9 .tbtn:hover{background:#E9EEF4}
@@ -313,3 +318,8 @@
 /* SEL3 · lo que sale hoy */
 .marcas { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 4px 0; }
 .marcas b { margin-right: 4px; }
+.e9 .semaforo{margin:4px 0 2px;display:flex;flex-direction:column;gap:4px;font-weight:400}
+.e9 .semaforo .hara li{font-size:12px}
+.e9 .semaforo .hara li[data-ok="false"] svg{color:var(--rojo, #b91c1c)}
+.e9 .semaforo input{flex:1;min-width:0;border:1px solid var(--borde, #d4d4d8);border-radius:6px;padding:3px 7px;font:inherit;background:transparent;color:inherit}
+.e9 .apag .sinrec{color:var(--rojo, #b91c1c)}

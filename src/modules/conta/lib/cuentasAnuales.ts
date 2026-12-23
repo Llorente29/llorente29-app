@@ -204,7 +204,7 @@ export function cuadreBalance(r: ResultadoEstado): { activo: number; pnPasivo: n
   const porque = cuadra ? null
     : r.sinSitio.length
       ? `No cuadra por ${fmt(Math.abs(diferencia))}: ${r.sinSitio.length === 1 ? 'una cuenta no tiene' : `${r.sinSitio.length} cuentas no tienen`} sitio en el modelo (${r.sinSitio.map((s) => s.code).join(', ')}, ${fmt(sin)}).`
-      : `No cuadra por ${fmt(Math.abs(diferencia))}. Un asiento descuadrado no puede haber: revisa el mapeo propio de la empresa.`
+      : `No cuadra por ${fmt(Math.abs(diferencia))}. Un asiento de Sumied nunca descuadra: si son céntimos, pueden venir de ERP10 (marca «descuadre-de-diez»); si no, revisa el mapeo propio de la empresa.`
   return { activo, pnPasivo, diferencia, cuadra, porque }
 }
 

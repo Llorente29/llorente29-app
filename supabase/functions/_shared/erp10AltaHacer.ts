@@ -9,7 +9,7 @@
 
 import { traerPorLotes } from "./erp10TraerLotes.ts";
 import { cifDeParametros, codigoLimpio, nifLimpio, type ClienteErp10 } from "./erp10Cliente.ts";
-import { proponerAlta, todasDeBaja, type EntradaAlta, type Propuesta } from "./erp10Alta.ts";
+import { proponerAlta, todasDeBaja, type CodigoPostal, type EntradaAlta, type Propuesta } from "./erp10Alta.ts";
 import { fraseAlta, resumenDeLoLeido } from "./erp10AltaLeer.ts";
 import { ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "./erp10IngresosTraer.ts";
 import { bienesParaLaBase, filasDeBienes, RUTA_TRAER_BIENES } from "./erp10BienesTraer.ts";
@@ -182,7 +182,13 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     codigoYaEnDespacho: ya ? { nombre: ya.nombre } : null,
     nifEnCuenta: nifEnCuenta && !atando ? { nombre: nifEnCuenta.nombre } : null,
   };
-  const propuesta: Propuesta = proponerAlta(entrada);
+  let propuesta: Propuesta = proponerAlta(entrada);
+  // 22/12 · Sin territorio claro: los códigos postales que Sumied ya tiene de él. Si no se pueden leer, se elige a mano como antes.
+  if (propuesta.perfil?.territorio_a_elegir && !pedido.territorio && !yaDeAlta) {
+    const { data: cps, error: ecp } = await srv.rpc("conta_alta_erp10_codigos_postales", { p_despacho: despacho, p_codigo: codigo, p_nif: cif });
+    if (ecp) console.error(`conta_alta_erp10_codigos_postales · ${ecp.code ?? "?"}`);
+    else if (Array.isArray(cps) && cps.length) propuesta = proponerAlta({ ...entrada, codigosPostales: cps as CodigoPostal[] });
+  }
   res.frenosPropuesta = propuesta.frenos;
   console.log(JSON.stringify({ accion, codigo, ok: propuesta.ok, frenos: propuesta.frenos.length, avisos: propuesta.avisos.length, actividades: propuesta.actividades.length, emitidas: emitidas.length, recibidas: recibidas.length }));
 
@@ -190,7 +196,18 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     return fin(200, { ok: true, propuesta, empresaYa: ya, empresaConEseNif: nifEnCuenta, ejercicio: ej });
   }
 
+  // En módulos y pedida en directa (el lote de la noche), con otro freno además: la causa que manda es la de módulos, como antes.
+  if (!propuesta.ok && !yaDeAlta && !atando && Number((parametros as Fila | null)?.TipoContabilidad) === 2 && regimen !== "modulos") {
+    propuesta.frenos.push("Está en módulos en ERP10: se da de alta en módulos.");
+  }
   if (!propuesta.ok && !yaDeAlta) return fin(409, { error: propuesta.frenos.join(" "), frenos: propuesta.frenos, empresaYa: ya, empresaConEseNif: nifEnCuenta });
+  // Módulos lo dice ERP10: ni se elige directa para quien está en ellos (el lote de la noche la trae elegida de antes), ni al revés.
+  const enModulos = propuesta.perfil?.tax_regime_propuesto === "modulos";
+  if (!atando && !yaDeAlta && enModulos !== (regimen === "modulos")) {
+    const error = enModulos ? "Está en módulos en ERP10: se da de alta en módulos." : "ERP10 no la lleva en módulos: elige simplificada o normal.";
+    res.frenosPropuesta = [error];
+    return fin(409, { error, frenos: [error] });
+  }
   if (!atando && !yaDeAlta && propuesta.perfil?.puede_elegir_simplificada === false && regimen === "simplificada") {
     return fin(409, { error: "Más de 600.000 € de cifra de negocios el año anterior: la modalidad es la normal." });
   }
@@ -219,6 +236,14 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     const { error: ei } = await srv.from("company").update({ is_active: false }).eq("id", res.company_id).eq("is_active", true);
     if (ei) res.avisos.push(`No se ha podido marcar la empresa como no activa: ${ei.message}`);
     else res.avisos.push("Todas sus actividades están de baja en ERP10: queda como empresa no activa.");
+  }
+
+  // Al atar no se toca la ficha: si no dice lo mismo que ERP10 sobre los módulos, sus impuestos saldrían por donde no son.
+  if (atando && res.company_id) {
+    const { data: pf, error: ep } = await srv.from("company_tax_profile").select("tax_regime").eq("company_id", res.company_id).maybeSingle();
+    const fichaEnModulos = (pf as { tax_regime?: string | null } | null)?.tax_regime === "objetiva";
+    if (ep) propuesta.avisos.push(`No se ha podido mirar el régimen de su ficha: ${ep.message}`);
+    else if (fichaEnModulos !== enModulos) propuesta.avisos.push(`ERP10 ${enModulos ? "la lleva" : "no la lleva"} en módulos y su ficha de Sumied ${enModulos ? "no" : "sí"}: cambia su régimen (y con él, sus modelos) en «Tipo de régimen», y su I.V.A. en «Tus impuestos».`);
   }
 
   // ── Traer a la empresa nueva las recibidas y los otros gastos (REC1), del ejercicio abierto y el anterior ──

@@ -4,16 +4,18 @@
 // justificante (imagen o PDF) y confirmar cobro. Todo es una MARCA DE GESTIÓN del CRM: «confirmar» no apunta ningún cobro
 // ni toca Recibos y cobros (regla 8: cada botón confirma o falla en pantalla, con contenido).
 import { useEffect, useRef, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { CalendarClock, CheckCircle2, ExternalLink, FileUp, Loader2, Mail, MoreHorizontal, PhoneCall, X } from 'lucide-react'
 import { rutaClienteGestoria } from '@/config/navegacion'
+import { leerCaminoMotivo } from '@/modules/conta/services/cobrosService'
 import { apuntarGestion, subirJustificante } from '@/modules/conta/crm/cobranza/api'
 import { centDeTexto, diaDeMadrid, euros, textoDeCent, type FilaCobranza } from '@/modules/conta/crm/cobranza/modelo'
 import { frasePromesa } from '@/modules/conta/crm/cobranza/reclamar'
 
 export type Accion = 'promesa' | 'llamada' | 'justificante' | 'confirmar'
 /** CBV3 · «Reclamar» abre su propio diálogo (ReclamarFila): manda el aviso con el sistema de Recibos y cobros. */
-export type AccionMenu = Accion | 'reclamar'
+export type AccionMenu = Accion | 'reclamar' | 'llamada_guiada'
 
 const MAX_BYTES = 10 * 1024 * 1024
 const TIPOS_ARCHIVO = 'image/*,application/pdf'
@@ -22,6 +24,8 @@ const TIPOS_ARCHIVO = 'image/*,application/pdf'
 export function MenuGestion({ fila, alElegir }: { fila: FilaCobranza; alElegir: (a: AccionMenu) => void }) {
   const [abierto, setAbierto] = useState(false)
   const caja = useRef<HTMLDivElement>(null)
+  // RS2 · La llamada guiada va con el interruptor «Según el motivo de la devolución» (RS1, apagado de serie, lo enciende un administrador por empresa).
+  const caminoQ = useQuery({ queryKey: ['crm', 'cobranza', 'camino-motivo', fila.empresaId], queryFn: () => leerCaminoMotivo(fila.empresaId!), enabled: !!fila.empresaId, staleTime: 60_000 })
   useEffect(() => {
     if (!abierto) return
     const fuera = (e: MouseEvent) => { if (caja.current && !caja.current.contains(e.target as Node)) setAbierto(false) }
@@ -40,6 +44,9 @@ export function MenuGestion({ fila, alElegir }: { fila: FilaCobranza; alElegir: 
       {abierto && (
         <div className="cbz-opciones" role="menu">
           <button role="menuitem" onClick={() => elegir('reclamar')} data-testid="cobranza-menu-reclamar"><Mail size={14} />Reclamar (aviso de impagado)</button>
+          {caminoQ.data === true && (
+            <button role="menuitem" onClick={() => elegir('llamada_guiada')} data-testid="cobranza-menu-llamada-guiada"><PhoneCall size={14} />Llamada guiada (con guion)</button>
+          )}
           <button role="menuitem" onClick={() => elegir('promesa')}><CalendarClock size={14} />Promesa de pago</button>
           <button role="menuitem" onClick={() => elegir('llamada')}><PhoneCall size={14} />Registrar llamada o gestión</button>
           <button role="menuitem" onClick={() => elegir('justificante')}><FileUp size={14} />Subir justificante</button>

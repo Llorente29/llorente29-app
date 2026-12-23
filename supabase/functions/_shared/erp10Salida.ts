@@ -335,6 +335,27 @@ export function soloUna(x: Salida, entryId: string): Salida | null {
   }
 }
 
+/**
+ * ESP5 · Lo que va al Excel: todo menos las rectificativas, que solo salen por la conexión (el Excel de ERP10 no tiene columna
+ * para la factura que corrigen, y entrarían como una factura negativa cualquiera). `fuera`: las que se quedan, para decirlo.
+ */
+export function paraElExcel(x: Salida): { salida: Salida; fuera: string[] } {
+  const son = x.ficheros.expedidas.filter((f) => f.api?.rectifica)
+  if (!son.length) return { salida: x, fuera: [] }
+  const ids = new Set(son.map((f) => f.entryId))
+  const emitidas = x.listas.emitidas.filter((f) => !ids.has(f.entryId))
+  const nombres = new Set(x.ficheros.pdfs.filter((p) => ids.has(p.entryId)).map((p) => p.nombre))
+  return {
+    salida: {
+      ...x,
+      listas: { ...x.listas, emitidas, pdf: x.listas.pdf.filter((p) => !nombres.has(p.nombre)) },
+      ficheros: { ...x.ficheros, expedidas: x.ficheros.expedidas.filter((f) => !ids.has(f.entryId)), pdfs: x.ficheros.pdfs.filter((p) => !ids.has(p.entryId)) },
+      totalEmitidas: emitidas.reduce((t, f) => t + c(f.importe), 0) / 100,
+    },
+    fuera: son.map((f) => f.api!.numero),
+  }
+}
+
 /** El mes en palabras: «noviembre de 2026». */
 export function mesEnPalabras(aaaamm01: string): string {
   const [a, m] = aaaamm01.split('-').map(Number)

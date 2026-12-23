@@ -33,7 +33,7 @@ import { fechaLarga, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { diaYHora } from '@/lib/fechas'
 import { ErrorConReintento, Hueso } from '@/modules/conta/ui/piezas'
 import { XML_ASIENTOS, XML_RECIBIDAS, XML_SUBCUENTAS } from '@/modules/conta/erp10/configuracion'
-import { armarSalida, comprimirPdfs, importe, mesEnPalabras, mesesDesde, prepararDescarga, queLlevanLosDias, soloUna, type Clase, type FilaQueSale, type Salida } from '@/modules/conta/erp10/salida'
+import { armarSalida, comprimirPdfs, importe, mesEnPalabras, mesesDesde, paraElExcel, prepararDescarga, queLlevanLosDias, soloUna, type Clase, type FilaQueSale, type Salida } from '@/modules/conta/erp10/salida'
 import { comparar, fechaDelSumas } from '@/modules/conta/erp10/comparar'
 import { abrirExcel, leerSumasYSaldos, reconocer, texto as textoDe, type FilaSumas } from '@/modules/conta/lib/traer'
 import { ComprobarErp10, type Subido } from '@/modules/conta/libros/ComprobarErp10'
@@ -46,6 +46,7 @@ import { ConexionErp10Tarjeta } from '@/modules/conta/libros/ConexionErp10'
 import { YaEstaEnErp10 } from '@/modules/conta/libros/YaEstaEnErp10'
 import { AsientosGocardless } from '@/modules/conta/libros/AsientosGocardless'
 import { CobrosDelMes } from '@/modules/conta/libros/CobrosDelMes'
+import { salenCobrosDelMes } from '@/modules/conta/erp10/cobrosAlDia'
 import { aDelMesX36, emitidasQueParanElMes, lineaDelMes } from '@/modules/conta/erp10/x36'
 import { aFacturasFuera, notaFacturasFuera } from '@/modules/conta/erp10/qbo'
 import {
@@ -55,6 +56,8 @@ import {
 import { cuentaUrls, XML_EXPEDIDAS_CON_URL } from '@/modules/conta/erp10/urlDocumento'
 import { leerModoSalida } from '@/modules/conta/services/libroIngresosService'
 import { diaDeInicio } from '@/modules/conta/services/traerService'
+import { TraidaSolaErp10 } from '@/modules/conta/libros/TraidaSolaErp10'
+import { CambiosErp10 } from '@/modules/conta/libros/CambiosErp10'
 import { TraerLoNuevo } from '@/modules/conta/libros/TraerLoNuevo'
 import { SalidaLibroIngresos } from '@/modules/conta/libros/SalidaLibroIngresos'
 
@@ -163,7 +166,7 @@ export function SalidaErp10() {
   const [vueltaX36, setVueltaX36] = useState(0)
   const x36 = useLeer(encendida && planGeneral && mes ? () => leerDelMesX36(L.companyId, mes) : null, `${L.companyId}:x36:${mes}:${vuelta}:${vueltaX36}:${L.vuelta}`)
   const delMes = x36.datos ? aDelMesX36(x36.datos) : null
-  const lineaX36 = delMes && mes ? lineaDelMes(delMes, mesEnPalabras(mes)) : null
+  const lineaX36 = delMes && mes ? lineaDelMes(delMes, mesEnPalabras(mes), salida.datos?.facturasAlEmitir, salenCobrosDelMes(salida.datos?.cobrosAlDiaDesde, mes)) : null
   const [confirmar, setConfirmar] = useState(false)
   // X31 · 2 · Al ir a mandar: si en la serie de ERP10 hay asientos del mes metidos a mano, se avisa antes.
   const intercalados = useLeer(confirmar && mes ? () => leerIntercalados(L.companyId, mes) : null, `${L.companyId}:inter:${mes}:${confirmar}`)
@@ -222,7 +225,7 @@ export function SalidaErp10() {
   /** Prepara los libros y los PDF de una salida, la apunta y, solo si se apunta, entrega los ficheros. */
   async function sacar(sx: Salida, m: string) {
     // X36c · Un mes que factura Sumied sale entero o no sale: si una emitida no puede ir, se dice cuál y no se baja nada.
-    const para = emitidasQueParanElMes(delMes, sx.noPuedenSalir)
+    const para = emitidasQueParanElMes(delMes, sx.noPuedenSalir, salida.datos?.facturasAlEmitir)
     if (para) throw new Error(para)
     // X36b · Cada emitida, con la dirección de su PDF («Url documento»): sin enlaces, no se baja nada.
     setHaciendo('Preparando el enlace del PDF de cada factura emitida…')
@@ -249,10 +252,15 @@ export function SalidaErp10() {
   /** X36c · La serie de un libro de emitidas por su nombre («expedidas-serie-3.xlsx» → «3»); null en expedidas.xlsx. */
   const serieDelLibro = (nombre: string) => /^expedidas-serie-(.+)\.xlsx$/.exec(nombre)?.[1] ?? null
 
-  async function descargar() {
-    if (!s || !mes) return
+  async function descargar(entera: Salida) {
+    if (!mes) return
     setFallo(null); setHecho(null)
+    // ESP5 · Las rectificativas salen solo por la conexión: no van al Excel, ni se apuntan como salidas con él.
+    const { salida: s, fuera } = paraElExcel(entera)
     try {
+      if (fuera.length && !(s.ficheros.recibidas.length + s.ficheros.expedidas.length + s.ficheros.asientos.length + s.ficheros.dias.length)) {
+        throw new Error(`${fuera.length === 1 ? `la ${fuera[0]} es una rectificativa, y sale` : `las ${fuera.length} que quedan son rectificativas, y salen`} solo por la conexión, con «Sacar a ERP10» o sola.`)
+      }
       setHaciendo('Preparando los ficheros…')
       const { libros, zips, pdfs, conUrl } = await sacar(s, mes)
       const expedidas = libros.filter((l) => l.nombre.startsWith('expedidas')).map((l) => ({ nombre: l.nombre, filas: l.filas }))
@@ -268,6 +276,7 @@ export function SalidaErp10() {
       const texto = `Descargado: ${partes.slice(0, -1).join(', ')} y ${partes[partes.length - 1]}.`
         + (zips.length ? ` Los PDF, en ${zips.length === 1 ? 'un fichero comprimido' : `${zips.length} ficheros comprimidos`}.` : '')
         + (nE ? ` Emitidas: ${conUrl.con} con su PDF por «Url documento»${conUrl.sin.length ? `; ${conUrl.sin.length} sin su PDF en Sumied (${conUrl.sin.slice(0, 5).join(', ')}${conUrl.sin.length > 5 ? '…' : ''}): adjúntalo en ERP10` : ''}.` : '')
+        + (fuera.length ? ` ${fuera.length === 1 ? `La rectificativa ${fuera[0]} no va en el Excel: sale` : `Las rectificativas ${fuera.join(', ')} no van en el Excel: salen`} por la conexión.` : '')
         + ' Queda apuntado.'
       setHecho({ cuentas, emitidas: nE, expedidas, recibidas: nR, asientos: s.ficheros.asientos.length, dias: nD, diasComoLibro: s.listas.tpv.some((d) => !!d.partes), pdfs: pdfs.length, zips: zips.map((z) => z.nombre), texto })
       setPaso(2)
@@ -335,6 +344,7 @@ export function SalidaErp10() {
       const [ps, rs, es, as, ds] = await Promise.all([leerPorSalir(L.companyId, mes), leerRecibidasPorSalir(L.companyId, mes), leerEmitidasPorSalir(L.companyId, mes),
         leerAsientosPorSalir(L.companyId, mes), leerDiasTpvPorSalir(L.companyId, mes, L.quien)])
       const una = soloUna(armarSalida(ps, rs, es, carpeta, as, ds), entryId)
+      if (una && paraElExcel(una).fuera.length) throw new Error('es una rectificativa, y el Excel de ERP10 no la admite: lo que haya que cambiar, cámbialo a mano en ERP10.')
       if (!una) throw new Error('ha vuelto a lo que sale, pero su fila no se puede preparar: mírala en el paso 1.')
       const { libros, pdfs } = await sacar(una, mes)
       const nombre = [...una.listas.emitidas, ...una.listas.recibidas][0]?.numero ?? 'la factura'
@@ -463,7 +473,7 @@ export function SalidaErp10() {
         {pasos}
         <div className="cxe-botones">
           {paso === 1 && <>
-            <button type="button" className="cxe-enlace" disabled={!s || !!haciendo || !(s.ficheros.recibidas.length + s.ficheros.expedidas.length + s.ficheros.asientos.length)} onClick={() => { void descargar() }}>Descargar los ficheros (Excel)</button>
+            <button type="button" className="cxe-enlace" disabled={!s || !!haciendo || !(s.ficheros.recibidas.length + s.ficheros.expedidas.length + s.ficheros.asientos.length)} onClick={() => { if (s) void descargar(s) }}>Descargar los ficheros (Excel)</button>
             <button type="button" className="cxe-grande" disabled={!!porQueNoSacar || !!haciendo || confirmar} title={porQueNoSacar ?? undefined} onClick={() => { setFallo(null); setHecho(null); setConfirmar(true) }}>
               {pruebaPrimero ? 'Sacar una para probar' : 'Sacar a ERP10'}
             </button>
@@ -711,6 +721,8 @@ export function SalidaErp10() {
         </div>
       )}
 
+      {s && paso === 3 && <TraidaSolaErp10 key={`sola:${L.companyId}:${subido?.fecha ?? ''}:${dicho ?? ''}`} companyId={L.companyId} />}
+      {s && paso === 3 && <CambiosErp10 key={`cambios:${L.companyId}`} companyId={L.companyId} quien={L.quien} />}
       {s && paso === 3 && (
         <ComprobarErp10 loNuevo={loNuevoDesde && subido && comparacion && comparacion.noIgual.length > 0 && !faltaErp10 && conexion.datos
           ? <TraerLoNuevo key={`${L.companyId}:${subido.fecha}`} companyId={L.companyId} quien={L.quien} desde={loNuevoDesde} hasta={subido.fecha} alTraer={recomparar} ocupado={!!haciendo} />

@@ -31,12 +31,12 @@ describe('el menú de la izquierda, el de la maqueta', () => {
     expect(MENU.map((g) => g.nombre)).toEqual(['Despacho', 'Mi usuario', 'Puesta en marcha'])
     expect(MENU.map((g) => g.apartados.map((a) => a.nombre))).toEqual([
       ['Datos e imagen', 'Certificados digitales', 'Modelos y depósito', 'Lo que se contabiliza solo', 'Valores para las empresas', 'Agenda'],
-      ['Correo y firma', 'Avisos', 'Pantalla y favoritos'],
+      ['Correo y firma', 'Avisos', 'Pantalla y favoritos', 'Conexión con tu IA'],
       ['Asistente'],
     ])
   })
-  it('funcionan «Datos e imagen» y «Modelos y depósito» (lo de la ventana de antes); lo demás, apagado', () => {
-    expect(APARTADOS.filter((a) => a.listo).map((a) => a.id)).toEqual(['datos', 'modelos'])
+  it('funcionan «Datos e imagen», «Modelos y depósito» (lo de la ventana de antes) y «Conexión con tu IA» (IAN1); lo demás, apagado', () => {
+    expect(APARTADOS.filter((a) => a.listo).map((a) => a.id)).toEqual(['datos', 'modelos', 'ia'])
   })
   it('se abre «Datos e imagen»; uno apagado o que no existe, también', () => {
     expect(apartadoQueSeAbre(null)).toBe('datos')

@@ -294,6 +294,21 @@
    "fuenteOrden": "orden-modelo-130"
   },
   {
+   "code": "131",
+   "name": "Pago a cuenta del IRPF en módulos",
+   "description": null,
+   "legal_ref": null,
+   "pruebas": [
+    {
+     "fuente": "orden-modelo-130",
+     "bloque": "*",
+     "literal": "Se aprueba el modelo 131. Impuesto sobre la Renta de las Personas Físicas. Actividades económicas en estimación objetiva. Pago fraccionado."
+    }
+   ],
+   "migracion": "20261223T1700_x304ln_traer_modulos",
+   "fuenteOrden": "orden-modelo-130"
+  },
+  {
    "code": "200",
    "name": "Impuesto sobre Sociedades",
    "description": "En julio declaras el Impuesto sobre Sociedades del año.",

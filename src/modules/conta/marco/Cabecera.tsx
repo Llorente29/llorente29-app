@@ -17,6 +17,7 @@ import { Link } from 'react-router-dom'
 import { rutaAltaEmpresa, rutaConta, rutaNovedades } from '@/config/navegacion'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { Campana } from '@/modules/conta/avisos/Campana'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { Icono, Tecla } from '@/modules/conta/diseno'
 import { colorDeEmpresa, inicialDeEmpresa } from './colorEmpresa'
@@ -132,6 +133,7 @@ export function Cabecera({ movil, logoEmpresa, colorEmpresa, huecoPeriodo, abrir
                 <Icono nombre="buscar" /><span className="s-cab-buscar-texto">Buscar o hacer algo</span><Tecla>Ctrl K</Tecla>
               </button>
             )}
+          <Campana clase="s-cab-icono" />
           {!movil && <Ayuda />}
           {!movil && usuario}
         </div>

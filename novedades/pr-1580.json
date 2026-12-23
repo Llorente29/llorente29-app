@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1580-1",
+  "pr": 1580,
+  "fecha": "2026-12-22T22:21:48Z",
+  "producto": "sumied",
+  "apartado": "Facturación",
+  "frase": "una factura emitida que se queda sin PDF, por ejemplo si se cierra el navegador al emitir, ahora lo recibe sola a los pocos minutos y pasa a ERP10.",
+  "ruta": null
+ }
+]

@@ -1,0 +1,5 @@
+# TRE1 · La 1300 cambia «Traer de ERP10» (con respaldo): desde la rama, en ROLLBACK. Su prueba (ROLLBACK): la «7» de cada año entra
+# aparte, dos iguales de ERP10 entran las dos y la que se parece a una sin aprobar espera, dicho. La del TLA1 va detrás: la usa.
+supabase/migrations/20261223T1300_3r3336_tre1_traer_no_une_distintas.sql
+supabase/staging/sql/20261223_3r3336_tre1_traer_no_une_distintas_prueba.sql
+supabase/staging/sql/20261223_a0ulh1_tla1_traida_libros_prueba.sql

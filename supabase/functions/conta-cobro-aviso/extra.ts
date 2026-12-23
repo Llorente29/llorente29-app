@@ -16,10 +16,14 @@ import { accesoDeLaEmpresa, type Piezas as PiezasGmail } from '../_shared/gmail/
 import { CID_LOGO, logoDeLaFirma, type LogoAviso } from '../_shared/cobros/avisoCorreo.ts'
 import { hoyEnMadrid, plantillaDe } from '../_shared/cobros/plantillaAviso.ts'
 import { avisoRealAbierto, componerAvisoDeCargo, ddmm, errorDeCuadre, euros, type DatosAviso } from '../_shared/cobro/avisoDeCargo.ts'
+import { dejaMargenDeCargo } from '../_shared/cobro/diaSepa.ts'
+import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null)
 const UUID = /^[0-9a-f-]{36}$/i
+/** Desde dónde se paga (la página pagar.html de la app de Sumied), como el recobro y los recordatorios. */
+const WEB = 'https://app.sumied.com'
 
 // deno-lint-ignore no-explicit-any
 export async function avisoDelExtra(admin: any, persona: any, usuario: { id: string; email?: string | null }, empresa: string, emp: Fila, c: Fila): Promise<Fila> {
@@ -43,13 +47,23 @@ export async function avisoDelExtra(admin: any, persona: any, usuario: { id: str
     .select('id, party_id, cargo_extra_id, numero, medio, total_cent, cargo_el, estado, lineas').eq('id', nota).eq('company_id', empresa).maybeSingle()
   if (eN) throw new Error(`No se ha podido leer la nota extra: ${eN.message}`)
   if (!n) return dilo('Esa nota extra no está en esta empresa.')
-  if (!n.numero || !n.cargo_el) return dilo('La nota extra aún no está emitida (sin número ni día de cargo): primero se emite.')
+  const porEnlace = n.medio === 'enlace'
+  if (!n.numero || (!porEnlace && !n.cargo_el)) return dilo(porEnlace ? 'La nota extra aún no está emitida (sin número): primero se emite.' : 'La nota extra aún no está emitida (sin número ni día de cargo): primero se emite.')
   if (!['emitida', 'avisada'].includes(String(n.estado))) return dilo(`No ha salido nada: la nota ${n.numero} está «${n.estado}», ya no se avisa.`)
-  if (n.medio !== 'domiciliacion') return dilo('Esta nota se cobra por enlace de pago: su aviso llega con el enlace (TE3d).')
+  // Nunca un aviso de un cargo que ya no se puede crear: el mismo margen que pide el candado del cargo (la prueba sí sale).
+  if (!prueba && !porEnlace && !dejaMargenDeCargo(hoyEnMadrid(), String(n.cargo_el))) {
+    return dilo(`No ha salido nada: el día de cargo de ${n.numero} (${ddmm(String(n.cargo_el))}) ya no deja los dos días hábiles de margen. Quita el trabajo y apúntalo otra vez.`)
+  }
   const { data: e, error: eE } = await admin.from('conta_cargo_extra')
     .select('concepto, base_cent, iva_pct, iva_cent, retencion_pct, retencion_cent, total_cent, anulado_at, pausado_at, estado_aprobacion').eq('id', n.cargo_extra_id).maybeSingle()
   if (eE || !e) throw new Error(`No se ha podido leer el trabajo extra${eE ? `: ${eE.message}` : ''}`)
   if (e.anulado_at || e.pausado_at || !['no_hace_falta', 'aprobado'].includes(String(e.estado_aprobacion))) return dilo('No ha salido nada: ese trabajo extra está quitado, en pausa o espera visto bueno.')
+  // CUO4 · Donde se exige aprobar el cobro, no se avisa a un cliente de un extra sin aprobar o que no cuadra (la prueba, que solo llega a quien la pide, sí).
+  if (!prueba) {
+    const { data: porque, error: eA } = await admin.rpc('_conta_extra_sin_aprobar', { p_extra: n.cargo_extra_id })
+    if (eA) throw new Error(`No se ha podido comprobar si el trabajo extra está aprobado: ${eA.message}`)
+    if (porque) return dilo(`No ha salido nada: ${String(porque)}.`)
+  }
 
   // Quién lo recibe: el correo de la ficha, GoCardless o Bitrix (el mismo de los demás avisos).
   const party = String(n.party_id)
@@ -80,17 +94,30 @@ export async function avisoDelExtra(admin: any, persona: any, usuario: { id: str
   // La cuenta domiciliada: las últimas cifras del mandato del cliente (GoCardless da 2).
   let cuentaFinal: string | null = null
   const { data: cc } = await admin.from('conta_cobro_cliente').select('gc_cliente_id').eq('company_id', empresa).eq('party_id', party).maybeSingle()
-  if (cc?.gc_cliente_id) {
+  if (!porEnlace && cc?.gc_cliente_id) {
     const { data: m } = await admin.from('conta_gc_mandato').select('cuenta_final').eq('company_id', empresa).eq('gc_cliente_id', String(cc.gc_cliente_id))
       .in('estado', ['pending_customer_approval', 'pending_submission', 'submitted', 'active']).order('creado', { ascending: false }).limit(1).maybeSingle()
     cuentaFinal = txt(m?.cuenta_final)
   }
   const { data: bancos } = await admin.from('treasury_account').select('iban, is_default').eq('company_id', empresa).eq('kind', 'bank').eq('is_active', true).not('iban', 'is', null).order('is_default', { ascending: false })
   const iban = txt((bancos ?? [])[0]?.iban)
-  const esPersona = ['individual', 'self_employed', 'autonomo'].includes(String(cf?.entity_kind ?? ''))
+  const esPersona = tratoDe(cf?.entity_kind) === 'tu'
   const hoy = hoyEnMadrid()
-  const cargoEl = String(n.cargo_el)
+  const cargoEl = porEnlace ? hoy : String(n.cargo_el)
   const base = Number(e.base_cent), iva = Number(e.iva_cent), ret = Number(e.retencion_cent)
+  // TE3d · Por enlace: el botón de pago de la nota (tarjeta y, si la pasarela lo tiene, Bizum). Sin pasarela lista no hay aviso: no se manda uno sin forma de pagar.
+  let enlace: string | null = null
+  let bizum = false
+  if (porEnlace) {
+    const { data: tok, error: eT } = await admin.rpc('conta_enlace_pago_extra', { p_nota: nota })
+    if (eT) return dilo(`No ha salido nada: no se ha podido preparar el enlace de pago: ${eT.message}`)
+    if (typeof tok !== 'string' || !tok) return dilo('No ha salido nada: la empresa no tiene tarjeta ni Bizum listos (Ajustes › Pagos y TPV): no hay con qué pagar por enlace.')
+    enlace = `${WEB}/pagar.html?t=${tok}`
+    // «datos» y no «ver»: ver cuenta una apertura del enlace como si el cliente lo hubiera abierto.
+    const { data: dat } = await admin.rpc('conta_enlace_pago_datos', { p_token: tok })
+    const dd = (dat ?? {}) as Fila
+    bizum = dd.proveedor === 'redsys' ? (dd.redsys as Fila | null)?.bizum === true : dd.bizum === 'activo'
+  }
   const datos: DatosAviso = {
     empresa: plantilla.nombre || nombreEmpresa, firma: plantilla.firma || nombreEmpresa, actividad: txt(fi?.lema), telefonos: plantilla.telefonos || null,
     correoContacto: plantilla.correo || null, direccion: txt(fi?.direccion), color: plantilla.color || txt(emp.color) || '#17324A',
@@ -100,8 +127,9 @@ export async function avisoDelExtra(admin: any, persona: any, usuario: { id: str
     lineas: [{ texto: String(e.concepto), cantidad: 1, precioCent: base, importeCent: base }],
     fiscal: { baseCent: base, ivaCent: iva, retencionCent: ret, retencionPct: Number(e.retencion_pct ?? 0), ivaPct: Number(e.iva_pct ?? 0) },
     totalCent: Number(n.total_cent), cargoEl, cuentaFinal, pendientes: [], recargo: null,
-    pago: { domiciliacion: true, transferencia: false, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
-    extra: { concepto: String(e.concepto) },
+    pago: porEnlace ? { domiciliacion: false, transferencia: false, iban: null, titular: nombreEmpresa, tarjeta: true, bizum, enlace }
+      : { domiciliacion: true, transferencia: false, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
+    extra: { concepto: String(e.concepto), porEnlace },
   }
   if (datos.totalCent !== Number(e.total_cent)) return dilo(`No ha salido nada: la nota pide ${euros(datos.totalCent)} y el trabajo extra ${euros(Number(e.total_cent))}.`)
   const mal = errorDeCuadre(datos)
@@ -132,8 +160,8 @@ export async function avisoDelExtra(admin: any, persona: any, usuario: { id: str
   })
   if (!r.ok) return dilo(`No ha salido: Gmail: ${r.porque}.`)
   if (prueba) return { ok: true, texto: `Prueba enviada a ${correoDeQuien} (${n.numero}, desde ${desde}). No le ha llegado nada al cliente.`, enviados: 1, prueba: true }
-  const { error: eA } = await admin.rpc('conta_extra_nota_avisada', { p_nota: nota, p_total_cent: datos.totalCent, p_cargo_el: cargoEl, p_para: para, p_gmail: r.id ?? null, p_por_name: quien })
+  const { error: eA } = await admin.rpc('conta_extra_nota_avisada', { p_nota: nota, p_total_cent: datos.totalCent, p_cargo_el: porEnlace ? null : cargoEl, p_para: para, p_gmail: r.id ?? null, p_por_name: quien })
   // El correo ya salió: si no se pudo apuntar, se dice (no se repite el envío a ciegas).
   if (eA) return { ok: false, texto: `El aviso de ${n.numero} salió a ${para} pero no se ha podido apuntar (${eA.message}). No lo repitas: avisa a quien lleve el sistema.`, enviados: 1 }
-  return { ok: true, texto: `Aviso de cargo ${n.numero} enviado a ${para}: ${euros(datos.totalCent)}, se cargan el ${ddmm(cargoEl)}.`, enviados: 1, numero: n.numero, para, total_cent: datos.totalCent, cargo_el: cargoEl }
+  return { ok: true, texto: porEnlace ? `Aviso de ${n.numero} con el enlace de pago enviado a ${para}: ${euros(datos.totalCent)}, con tarjeta${bizum ? ' o Bizum' : ''}.` : `Aviso de cargo ${n.numero} enviado a ${para}: ${euros(datos.totalCent)}, se cargan el ${ddmm(cargoEl)}.`, enviados: 1, numero: n.numero, para, total_cent: datos.totalCent, cargo_el: porEnlace ? null : cargoEl }
 }

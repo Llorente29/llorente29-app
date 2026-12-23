@@ -7,6 +7,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'
+import { CONTA, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useProductoSolo } from '@/modules/conta/cuenta/useProductoSolo'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -69,6 +70,8 @@ export function useMarcoDeLaCinta({ densidad, abrirBuscador }: { densidad: Densi
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [densidad, prefs.nivel, prefs.documentoOculto, cambiar, huecoAcciones, huecoPeriodo, listo, ctx.hosteleria, ctx.ventasPorDia, ctx.gestoria, ctx.analitica, ctx.diez, ctx.colorEmpresa, clave, ejercicios, activa?.id, abrirBuscador, sinNada])
 
+  // Documentos y Qué esperas son del producto Inicio, pero son pantallas de siempre: con su marco y sus márgenes (22/12).
+  const esDocumentos = pathname.startsWith(rutaConta(CONTA.rutas.puerta))
   const nombrePagina = pestana?.etiqueta ?? producto?.etiqueta ?? 'la página'
-  return { marco, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio: producto?.id === 'inicio' }
+  return { ctx, marco, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio: producto?.id === 'inicio' && !esDocumentos }
 }

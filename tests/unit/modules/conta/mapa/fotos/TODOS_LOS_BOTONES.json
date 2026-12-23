@@ -1929,6 +1929,16 @@
   "pestana": "CRM · Tareas"
  },
  {
+  "id": "crm.constituciones",
+  "etiqueta": "Constituciones",
+  "icono": "clientes",
+  "ruta": "crm/constituciones",
+  "prefijos": [
+   "crm/constituciones"
+  ],
+  "pestana": "CRM · Constituciones"
+ },
+ {
   "id": "crm.chat",
   "etiqueta": "Chat",
   "icono": "clientes",
@@ -1937,6 +1947,16 @@
    "crm/chat"
   ],
   "pestana": "CRM · Chat"
+ },
+ {
+  "id": "crm.agentes",
+  "etiqueta": "Agentes",
+  "icono": "clientes",
+  "ruta": "crm/agentes",
+  "prefijos": [
+   "crm/agentes"
+  ],
+  "pestana": "CRM · Agentes"
  },
  {
   "id": "crm.cobros",

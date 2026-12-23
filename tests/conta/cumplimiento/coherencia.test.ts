@@ -39,9 +39,9 @@ function ficheros(dir: string): { ruta: string; texto: string }[] {
 }
 
 describe('el agente y la app dicen lo mismo (toda la población, no ejemplos)', () => {
-  it('modelos: los 2.048 juegos posibles de los 11 modelos de la tabla, sociedad o autónomo, con y sin SII', () => {
+  it('modelos: los 4.096 juegos posibles de los 12 modelos de la tabla, sociedad o autónomo, con y sin SII', () => {
     const codigos = TAX_FORM.map((f) => String(f.code))
-    expect(codigos.length).toBe(11)
+    expect(codigos.length).toBe(12)
     let vistos = 0
     for (let mascara = 0; mascara < 1 << codigos.length; mascara++) {
       const modelos = codigos.filter((_, i) => mascara & (1 << i))
@@ -52,7 +52,7 @@ describe('el agente y la app dicen lo mismo (toda la población, no ejemplos)', 
         vistos++
       }
     }
-    expect(vistos).toBe(8192)
+    expect(vistos).toBe(16384)
   })
   it('hostelería: todos los códigos del IAE y de la CNAE-2025 cargados', () => {
     expect(IAE.length).toBeGreaterThan(1000)

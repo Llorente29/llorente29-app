@@ -1,0 +1,15 @@
+// src/modules/conta/cinta360/EnLaCinta.tsx
+//
+// Sumied (Julio, 21/12: «empieza con todas las pantallas») · El CRM, que trae su propio marco, dentro de la cinta y con su
+// color. Con la cinta apagada, en el móvil o con `?piel=siempre`, tal cual era.
+
+import type { ReactNode } from 'react'
+import { MarcoCinta } from './MarcoCinta'
+import { VolverALaCinta } from './VolverALaCinta'
+import { useVaEnLaCinta } from './useVaEnLaCinta'
+
+export function EnLaCinta({ children }: { children: ReactNode }) {
+  const piel = useVaEnLaCinta()
+  if (piel === 'cinta') return <MarcoCinta entera>{children}</MarcoCinta>
+  return <>{children}{piel === 'comparando' && <VolverALaCinta />}</>
+}

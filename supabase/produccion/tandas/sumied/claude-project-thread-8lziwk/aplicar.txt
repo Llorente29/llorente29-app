@@ -1,0 +1,8 @@
+# AVI1 · Avisar a quien se incluye en cualquier proceso. Rama claude-project-thread-8lziwk. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2215  AÑADE una tabla de paso (vacía), tres columnas (conta_crm_aviso.url, nula; alta_inmediata y alta, con valor de serie), tres funciones y un disparador AFTER en
+#         doce tablas donde se incluye a alguien. CAMBIA EN CALIENTE cuatro funciones, misma firma y con respaldo, y el check del tipo de correo (admite «alta»).
+#
+# No cambia ninguna fila ni avisa de nada de antes: solo de lo que se incluya desde entonces. Los correos los reparte la función que ya hay (conta-crm-correo).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-8lziwk.sql
+supabase/migrations/20261221T2215_8lziwk_avi1_aviso_al_incluir.sql

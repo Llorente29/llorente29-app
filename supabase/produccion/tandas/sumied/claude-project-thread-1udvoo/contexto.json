@@ -1,0 +1,19 @@
+{
+ "_que": "ESP7c (1400) · cambia una función de la comparación con ERP10. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T23:20Z",
+ "tanda": {
+  "supabase/migrations/20261223T1400_1udvoo_esp7c_mientras_sale.sql": "4e91cac04d6b7953c3a03cbb5fc1e478"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

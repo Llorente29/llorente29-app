@@ -14,8 +14,12 @@ export type Veredicto =
 const fallo = (causa: string, texto: string, pasajero = false): Veredicto => ({ tipo: "fallo", causa, texto, pasajero });
 const saltado = (causa: string, texto: string): Veredicto => ({ tipo: "saltado", causa, texto });
 
-/** Una causa de HTTP de ERP10: 429 y 5xx, pasajeros; 400 y 404, el código no existe; 401 y 403, las claves. */
+/**
+ * Una causa de HTTP de ERP10: 429 y 5xx, pasajeros; 404, el código no existe; 401 y 403, las claves. LOTE22 (22/12) · El 400, pasajero: el
+ * 1180 dio 400 en el lote y abrió bien antes y después (es la base de ERP10 que a ratos no abre, no que falte el código).
+ */
 function deHttp(h: number): Veredicto {
+  if (h === 400) return fallo("erp10_5xx", "ERP10 no abrió ese código (un 400 de los que da a ratos).", true);
   if (h === 429 || h >= 500) return fallo("erp10_5xx", "ERP10 contestó con un error de su lado o pidió esperar.", true);
   if (h === 401 || h === 403) return fallo("erp10_claves", "ERP10 no admite las claves del despacho.");
   return fallo("erp10_no_existe", "ERP10 no encuentra ese código o ese dato.");
@@ -26,7 +30,7 @@ export function causaDeFreno(freno: string): Veredicto {
   const f = freno.trim();
   if (/^Ya está:/.test(f)) return saltado("ya_en_sumied", "Ese código ya tiene empresa en Sumied: hazlo a mano en «Dar de alta desde ERP10».");
   if (/^El NIF ya está en una empresa/.test(f)) return saltado("nif_en_cuenta", "El NIF ya está en una empresa de la cuenta: atarla se hace a mano en «Dar de alta desde ERP10».");
-  if (/^Está en módulos/.test(f)) return saltado("modulos", "Está en módulos en ERP10: Sumied aún no los lleva.");
+  if (/^Está en módulos/.test(f)) return saltado("modulos", "Está en módulos en ERP10: se da de alta a mano, en «Dar de alta desde ERP10».");
   const tabla: [RegExp, string][] = [
     [/tipo de contabilidad que Sumied no conoce/, "propuesta_tipo_contabilidad"],
     [/no da el CIF/, "propuesta_sin_cif"],
@@ -38,6 +42,16 @@ export function causaDeFreno(freno: string): Veredicto {
   ];
   const causa = tabla.find(([r]) => r.test(f))?.[1] ?? "propuesta_otro";
   return fallo(causa, "ERP10 da una ficha que Sumied no puede dar de alta sola (mira el motivo en «Dar de alta desde ERP10»).");
+}
+
+/**
+ * LOTE22 · «Las claves no valen» para UN código, cuando con las mismas claves otro código del despacho sí abre: no son las claves (una causa
+ * que frena el lote entero), es ERP10 que ha rechazado ese código en ese momento. Pasajero: se reintenta y, si sigue, falla solo ese ítem.
+ */
+export function siLasClavesValen(v: Veredicto, otroAbre: "abre" | "no" | "no_se_sabe"): Veredicto {
+  if (v.tipo !== "fallo" || v.causa !== "erp10_claves" || otroAbre === "no") return v;
+  if (otroAbre === "no_se_sabe") return fallo("erp10_5xx", "ERP10 rechazó ese código y no dio tiempo a comprobar si las claves del despacho valen.", true);
+  return fallo("erp10_5xx", "ERP10 rechazó ese código, aunque las claves del despacho valen (otro código sí abre).", true);
 }
 
 const PASOS_TRAER: NombrePaso[] = ["recibidas", "ingresos", "bienes"];

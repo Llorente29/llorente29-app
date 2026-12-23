@@ -53,6 +53,15 @@ export interface RecibidaCorta {
   /** REQ3 · Lo que ERP10 lleva al gasto (ImporteGasto1..5), solo si no es la base: el 130 cuenta eso, como ERP10 (p. ej. base + I.V.A. +
    *  recargo de una compra en recargo). null o ausente = la base. */
   gasto?: number | null
+  /** PRO1 · La marca ProrrataIva de ERP10: con prorrata especial, deduce el % del año (303). */
+  prorrata?: boolean
+  /** CAJ1 · La marca CriterioCaja de ERP10: el proveedor está en el criterio de caja y su I.V.A. se deduce al pagarla (303). */
+  criterio_caja?: boolean
+  /** TRE1 · Las demás recibidas que ERP10 tiene con su mismo proveedor, número y total («2026|1|31» y su fecha), miradas entre TODAS las
+   *  leídas y no solo en su lote. Vacía: ERP10 no tiene otra. Ausente: sin NIF o sin número, no se compara. */
+  iguales?: { clave: string; fecha: string | null }[]
+  /** TRE1 · Las que coinciden en dos de esas tres cosas: ERP10 las sigue teniendo (corregidas), así que no son una renumerada. */
+  vivas?: string[]
 }
 
 export interface OtroCorto {
@@ -69,6 +78,7 @@ const cero = (x: unknown) => num(x) ?? 0
 const txt = (x: unknown) => (typeof x === 'string' ? x.trim() : x == null ? '' : String(x).trim())
 /** Dos decimales, sin el ruido del double de ERP10 (0.1 + 0.2). */
 const e2 = (n: number) => Math.round(n * 100) / 100
+const c100 = (n: number) => Math.round(n * 100)
 const ent = (x: unknown) => { const n = num(x); return n != null && Number.isInteger(n) ? n : null }
 
 /** 20261004 → «2026-10-04»; 0, vacío o una fecha que no existe → null. */
@@ -136,6 +146,40 @@ export function gastoErp10(tramos: readonly { base: number }[], grupos: readonly
   return g === 0 || g === b ? null : g / 100
 }
 
+/** Los grupos de gastos de ERP10 que no van al 130: I.V.A. soportado, y los que cada empresa numera desde el 29 (suplidos, bien de inversión). */
+const NO_COMPUTA_GASTO = new Set(['19', '29', '30'])
+
+/** Lo que el total de una factura de ERP10 puede bailar por el redondeo de sus cuotas (medido: hasta 3 céntimos). */
+const REDONDEO_TOTAL = 5
+
+/**
+ * LOTE22 · El SUPLIDO de una factura de ERP10, en céntimos: ERP10 lo apunta como un grupo más, así que sus grupos suman la base MÁS el suplido.
+ * Manda lo que dicen los grupos, y solo vale si el total lo confirma (lo que le sobra: total − bases − cuotas − recargos + retención, salvo el
+ * céntimo de redondeo). null = no se sabe: los grupos van sin importe, con el signo cambiado, o descuadrados. Lo usan el alta y el cuadre.
+ */
+export function suplidoDeErp10(baseCent: number, gruposCent: number, restoCent: number): number | null {
+  if (gruposCent === 0) return null
+  const s = gruposCent - baseCent
+  return Math.abs(s - restoCent) <= REDONDEO_TOTAL ? s : null
+}
+
+/**
+ * LOTE22 · Una recibida con un SUPLIDO (medido en el 388, n.º 122 de 2025: grupo 29 «SUPLIDOS», no deducible). Se quita ese grupo del reparto,
+ * como el suplido de las emitidas (IMP4): lo demás suma la base. Lo que va al gasto (REQ3) no lo cuenta si su grupo no computa; si computa,
+ * sí. Si no es ese caso, los grupos tal cual. Importes en céntimos.
+ */
+export function sinSuplidoRecibida<G extends { g: string | null; imp: number }>(grupos: readonly G[], baseCent: number, restoCent: number): { grupos: G[]; fueraDelGasto: number } {
+  const igual = { grupos: [...grupos], fueraDelGasto: 0 }
+  const s = suplidoDeErp10(baseCent, grupos.reduce((n, x) => n + c100(x.imp), 0), restoCent)
+  if (!s || grupos.filter((x) => x.imp !== 0).length < 2) return igual
+  // Si dos grupos llevan justo ese importe, el que no computa; si no, el último.
+  const noComputa = (x: G) => NO_COMPUTA_GASTO.has(x.g ?? '')
+  const suyos = grupos.flatMap((x, i) => (c100(x.imp) === s ? [i] : []))
+  const quita = suyos.filter((i) => noComputa(grupos[i])).at(-1) ?? suyos.at(-1)
+  if (quita === undefined) return igual
+  return { grupos: grupos.filter((_, j) => j !== quita), fueraDelGasto: noComputa(grupos[quita]) ? s : 0 }
+}
+
 /** Una recibida de ERP10 en la forma corta, con sus avisos; si va repartida en varios grupos, con todos ellos. */
 export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: string | null } {
   const k = clave(f)
@@ -149,10 +193,12 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
   const pctRet = e2(cero(f.PorcentajeRetencion)), baseRet = e2(cero(f.BaseRetencion))
   const retencion = cuotaRet !== 0 || pctRet !== 0 || baseRet !== 0 ? { base: baseRet, pct: pctRet, cuota: cuotaRet } : null
   // Los grupos: el principal (GrupoGastos con ImporteGasto1) y hasta cuatro más.
-  const grupos = [
+  const todos = [
     { g: grupoSumied(f.GrupoGastos), imp: cero(f.ImporteGasto1) },
     ...[2, 3, 4, 5].map((i) => ({ g: grupoSumied(f[`GrupoGastos${i}`]), imp: cero(f[`ImporteGasto${i}`]) })),
   ].filter((x) => x.g)
+  const { grupos, fueraDelGasto } = sinSuplidoRecibida(todos, c100(tramos.reduce((s, t) => s + t.base, 0)),
+    c100(cero(f.Total)) - c100(tramos.reduce((s, t) => s + t.base + t.cuota, 0)) - c100(recargo) + c100(cuotaRet))
   const conImporte = grupos.filter((x) => x.imp !== 0)
   const repartida = gruposRepartidos(grupos)
   const grupo = conImporte[0]?.g ?? grupos[0]?.g ?? null
@@ -164,7 +210,9 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
       importe_pagado: pagada && num(f.ImporteCobrado) ? e2(cero(f.ImporteCobrado)) : null,
       tipo_factura: ent(f.TipoFactura),
       recargo_eq: f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1',
-      gasto: gastoErp10(tramos, grupos),
+      gasto: gastoErp10(tramos, fueraDelGasto !== 0 ? grupos : todos),
+      prorrata: f.ProrrataIva === true || f.ProrrataIva === 1 || f.ProrrataIva === '1',
+      criterio_caja: f.CriterioCaja === true || f.CriterioCaja === 1 || f.CriterioCaja === '1',
     },
     aviso: null,
   }
@@ -182,6 +230,29 @@ export function otroCorto(o: Fila): { fila: OtroCorto | null; aviso: string | nu
     },
     aviso: null,
   }
+}
+
+/** El n.º de factura y el NIF para comparar, como conta_clave_numero y _conta_nif_clave en la base. */
+const soloLetras = (x: string) => x.replace(/[^A-Za-z0-9]/g, '').toUpperCase()
+const claveNumero = (x: string) => { const k = soloLetras(x); return /^(SN|SINNUMERO|SINNMERO|SINNUM|0+)$/.test(k) ? '' : k }
+const claveNif = (x: string) => soloLetras(x).replace(/^(EUVAT|NIFIVA|VATNO|VAT|NIF|CIF|TVA)/, '').replace(/^ES(?=[A-Z0-9]{9}$)/, '')
+
+/** TRE1 · A cada recibida, las otras de ERP10 con su proveedor, número y total. Con eso la base no une dos facturas distintas. */
+export function conIguales(rs: readonly RecibidaCorta[]): RecibidaCorta[] {
+  const clave = (r: RecibidaCorta) => `${r.ejercicio}|${r.actividad}|${r.numero}`
+  const partes = rs.map((r) => ({ nif: claveNif(r.nif), n: claveNumero(r.factura), t: r.total == null ? null : c100(r.total) }))
+  // Por parejas de datos: NIF y número, NIF y total, número y total.
+  const de = (p: (typeof partes)[number]) => [`a|${p.nif}|${p.n}`, `b|${p.nif}|${p.t}`, `c|${p.n}|${p.t}`]
+  const grupos = new Map<string, number[]>()
+  partes.forEach((p, i) => { for (const k of de(p)) { const g = grupos.get(k); if (g) g.push(i); else grupos.set(k, [i]) } })
+  return rs.map((r, i) => {
+    const p = partes[i]
+    if (!p.nif || !p.n || p.t == null) return r
+    const otras = [...new Set(de(p).flatMap((k) => grupos.get(k)!))].filter((x) => x !== i)
+    const igual = (x: number) => partes[x].nif === p.nif && partes[x].n === p.n && partes[x].t === p.t
+    const vivas = otras.filter((x) => !igual(x)).map((x) => clave(rs[x]))
+    return { ...r, iguales: otras.filter(igual).map((x) => ({ clave: clave(rs[x]), fecha: rs[x].fecha })), ...(vivas.length ? { vivas } : {}) }
+  })
 }
 
 /**
@@ -206,7 +277,7 @@ export function paraLaBase(recibidas: readonly Fila[], otros: readonly Fila[], e
     if (x.aviso) avisos.push(x.aviso)
     if (x.fila) os.push(x.fila)
   }
-  return { recibidas: rs, otros: os, avisos, deOtroAnio }
+  return { recibidas: conIguales(rs), otros: os, avisos, deOtroAnio }
 }
 
 /** Lo que «Mirar qué entraría» enseña año a año: lo de la base. */

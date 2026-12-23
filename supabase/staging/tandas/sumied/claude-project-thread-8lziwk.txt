@@ -1,0 +1,3 @@
+# AVI1 · Avisar a quien se incluye en cualquier proceso · la 2215 y su prueba detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261221T2215_8lziwk_avi1_aviso_al_incluir.sql
+supabase/staging/sql/20261221_8lziwk_avi1_aviso_al_incluir_prueba.sql

@@ -131,7 +131,7 @@ function mundo(o: { ponerFallaEnErp10?: boolean } = {}) {
       Object.assign([...filas.values()].find((x) => x.id === id)!, cambios, { cambiado: reloj })
     },
     pdf: async () => new Uint8Array(),
-    usados: async (entryId) => new Set([...filas.values()].filter((x) => x.estado === 'en_erp10' && x.entry_id !== entryId).map((x) => `${x.erp10_serie}/${x.erp10_documento}`)),
+    usados: async (entryId) => new Set([...filas.values()].filter((x) => x.estado === 'en_erp10' && x.entry_id !== entryId).map((x) => `${x.erp10_ejercicio}|${x.erp10_serie}/${x.erp10_documento}`)),
     erp10: {
       tieneSubcuenta: async () => true, crearSubcuenta: async () => {}, facturasDelMes: async () => [], altaFactura: async () => ({}), subirDocumento: async () => ({ status: 200, motivo: null }),
       apuntesDelMes: async (m) => apuntes.filter((a) => String(a.Fecha).startsWith(m.replace('-', ''))),

@@ -98,7 +98,7 @@ import { crearProveedor, NifRepetidoError } from '@/modules/conta/services/prove
 import { revisarAlta, textoNifRepetido, type ProveedorExistente } from '@/modules/conta/lib/altaProveedor'
 import { tipoEntidadPorNif } from '@/modules/conta/lib/nif'
 import { casillasVacias, comprobacionesDe, dondeVaElFoco, dudaDelGasto, emisorDesconocido, estadoDeLaFicha, etiquetaDelAsiento, franjaProveedorSolo, gastoEnAmbar, nombreDePestana, puedeGuardar, trimestreDe } from './estado'
-import { calendarioDe, cuentasAMano, delProveedor, deshacerProveedorSolo, gastoAprendido, gastoPropuesto as leerGastoPropuesto, cabeceraDeLaFactura, guardarCabecera, marcasParaPoner, catalogosDeLaRecibida, guardarOtrosDatos, otrosDatosDeLaFactura, trimestresPresentados, mayorDelProveedor, noEsLaMisma, otrasDelProveedor, proveedorSolo, subcuentasDeProveedores, textoOperacion, cuentasDeContrapartida, codigosDeProveedores, leerCodigosCortos } from './servicio'
+import { calendarioDe, cuentasAMano, delProveedor, deshacerProveedorSolo, gastoAprendido, gastoPropuesto as leerGastoPropuesto, cabeceraDeLaFactura, guardarCabecera, marcasParaPoner, catalogosDeLaRecibida, guardarOtrosDatos, otrosDatosDeLaFactura, trimestresPresentados, mayorDelProveedor, noEsLaMisma, yaEstaEnCegid, otrasDelProveedor, proveedorSolo, subcuentasDeProveedores, textoOperacion, cuentasDeContrapartida, codigosDeProveedores, leerCodigosCortos } from './servicio'
 import { cuentaDelProveedorEnElAsiento } from './proveedorEnAsiento'
 import { faltasParaValidar, laRepetida, textoNoSeValida, textoRepetida } from './validarSoloLoCompleto'
 import { avisoInmovilizado } from './contrapartida'
@@ -348,6 +348,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   // ── K09 · La repetida: otra ya contabilizada del mismo proveedor con su número (y si ya se dijo que no es la misma) ──
   const otrasL = useLeer(accountId && id && provId && modo === 'escribir' ? () => otrasDelProveedor(accountId, id, provId) : null, `${accountId}:${id}:${provId}:otras:${modo}:${vuelta}`).datos ?? null
   const [noEs, setNoEs] = useState<{ de: string; motivo: string } | null>(null)
+  /** gcdi3a · lo que ya está en el libro de Cegid sin ser factura de Sumied (la base lo para al validar). */
+  const enCegid = useLeer(id && modo === 'escribir' ? () => yaEstaEnCegid(id) : null, `${id}:cegid:${modo}:${vuelta}`).datos ?? null
   const [anotando, setAnotando] = useState(false)
   // K09 · Lo que falta y la repetida, lo mismo que dirá la base.
   const faltas = !aMano && modo === 'escribir' && fac ? faltasParaValidar(b) : []
@@ -1608,6 +1610,16 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                       {noEs?.de === invoiceId && <>
                         <input aria-label="Por qué no es la misma" placeholder="por qué (otro ejercicio…)" value={noEs.motivo} onChange={(e) => setNoEs({ de: invoiceId, motivo: e.target.value })} />
                         <button type="button" className="kf-enlace" disabled={anotando || !noEs.motivo.trim()} onClick={() => void anotarNoEsLaMisma(repetida.id, noEs.motivo)}>{anotando ? 'Anotando…' : 'Anotarlo'}</button>
+                      </>}
+                    </p>
+                  )}
+                  {enCegid && !repetida && (
+                    <p className="kf-aviso kf-repetida" data-tono="falta" data-prueba="repetida-cegid">
+                      <strong>Mira esto ·</strong> {enCegid.texto}
+                      <label className="kf-no-es"><input type="checkbox" checked={noEs?.de === invoiceId} onChange={(e) => setNoEs(e.target.checked ? { de: invoiceId, motivo: '' } : null)} /> No es la misma:</label>
+                      {noEs?.de === invoiceId && <>
+                        <input aria-label="Por qué no es la misma" placeholder="por qué (otro ejercicio…)" value={noEs.motivo} onChange={(e) => setNoEs({ de: invoiceId, motivo: e.target.value })} />
+                        <button type="button" className="kf-enlace" disabled={anotando || !noEs.motivo.trim()} onClick={() => void anotarNoEsLaMisma(enCegid.id, noEs.motivo)}>{anotando ? 'Anotando…' : 'Anotarlo'}</button>
                       </>}
                     </p>
                   )}

@@ -86,7 +86,7 @@ function Panel({ t, responsable, alCerrar }: { t: Tramite; responsable: string |
             {t.estado === 'abierto' && <><dt>Plazo del paso</dt><dd>{lineaParado(t)}</dd></>}
             <dt>Responsable</dt><dd>{responsable ?? 'Bitrix24 no lo trae en esta copia'}</dd>
             <dt>Importe</dt><dd>{t.importe != null ? t.importe.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' }) : 'Sin importe'}</dd>
-            <dt>En Bitrix24</dt><dd>{t.tipo} · nº {t.externoId}</dd>
+            {t.externoId && <><dt>En Bitrix24</dt><dd>{t.tipo} · nº {t.externoId}</dd></>}
           </dl>
           {t.url && <a className="eq-boton eq-boton-chico" href={t.url} target="_blank" rel="noreferrer noopener"><ExternalLink size={12} aria-hidden />Abrir en Bitrix24</a>}
           <p className="ftr-nota">Solo lectura: Sumied copia este trámite de Bitrix24 cada 10 minutos y no lo cambia. Para moverlo de paso, hazlo allí.</p>

@@ -1,0 +1,3 @@
+# MODT1 · la vuelta atrás: las nueve funciones como estaban, del respaldo byte a byte; el 131 sale de la tabla de modelos si nadie lo usa.
+cuenta: scripts/conta/produccion/cuentas/modt1-traer-modulos.sql
+supabase/vuelta-atras/20261223T1700_x304ln_traer_modulos.down.sql

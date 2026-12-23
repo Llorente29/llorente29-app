@@ -56,6 +56,7 @@ import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { medidaEnTexto, medirParaTraer } from "../_shared/erp10Medir.ts";
 import { FalloAlTraer, pedidaDelCuerpo, traerUnaPagina } from "../_shared/erp10Traer.ts";
+import { todas } from "../_shared/erp10LibroLeer.ts";
 import { atarActividades, clavesRepetidas, TEXTO_REPETIDAS, paraLaBase, porEjercicio, RUTAS_TRAER_ESTIMACION, rutaDelEjercicio, textoActividad, type ActividadSumied } from "../_shared/erp10EstimacionTraer.ts";
 import { contarRetenciones, ingresosParaLaBase, RUTAS_TRAER_INGRESOS } from "../_shared/erp10IngresosTraer.ts";
 import { bienesParaLaBase, filasDeBienes, RUTA_TRAER_BIENES } from "../_shared/erp10BienesTraer.ts";
@@ -178,7 +179,7 @@ Deno.serve(async (req) => {
         }), corto.recibidas, corto.otros, ensayo)).data;
       } catch (e) {
         const m = e instanceof Error ? e.message : String(e);
-        return json({ error: `No ha entrado nada: ${m}` }, /permission|42501/.test(m) ? 403 : /22023|estimación directa/.test(m) ? 409 : 500);
+        return json({ error: `No ha entrado nada: ${m}` }, /permission|42501/.test(m) ? 403 : /22023|no lleva estimación/.test(m) ? 409 : 500);
       }
       const res = r as { avisos?: string[]; texto?: string; por_ejercicio?: Record<string, Record<string, number>> };
       // En el registro, solo recuentos (nada de nombres, NIF ni importes).
@@ -363,8 +364,8 @@ async function probar(srv: any, cliente: ClienteErp10, accountId: string, compan
 
   // Lo que salió de Sumied esos meses, para ver si en ERP10 hay cosas metidas a mano.
   const enErp = new Set(apuntes.map((a) => `${a.Serie ?? ""}/${a.Documento ?? ""}`));
-  const { data: ps } = await srv.from("conta_erp10_salida_partida").select("entry_id, clase, estado, erp10_serie, erp10_documento").eq("account_id", accountId).eq("company_id", companyId);
-  const partidas = (ps ?? []) as { entry_id: string; clase: string; estado: string; erp10_serie: string | null; erp10_documento: number | null }[];
+  const ps = await todas((a, b) => srv.from("conta_erp10_salida_partida").select("entry_id, clase, estado, erp10_serie, erp10_documento").eq("account_id", accountId).eq("company_id", companyId).order("id").range(a, b), "lo que salió de Sumied");
+  const partidas = ps as { entry_id: string; clase: string; estado: string; erp10_serie: string | null; erp10_documento: number | null }[];
   const fechas = new Map<string, string>();
   for (let i = 0; i < partidas.length; i += 200) {
     const { data: js } = await srv.from("journal_entry").select("id, entry_date").eq("account_id", accountId).in("id", partidas.slice(i, i + 200).map((p) => p.entry_id));

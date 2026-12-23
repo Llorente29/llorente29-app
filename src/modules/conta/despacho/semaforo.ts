@@ -38,25 +38,30 @@ export const NOMBRE_SITUACION: Record<ClaveSemaforo, string> = {
  * Una entrada `hecho` no cita PR (ya está hecho).
  */
 export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: string | null }> = {
-  regimen: { soporte: 'no', cubre: '131 de módulos (fase C)' },
+  regimen: { soporte: 'no', cubre: 'cuadrar un 131 de módulos con ERP10' },
   // REQ1 (19/12) el 303, REQ2 (21/12) el 390 y facturar con recargo, y REQ3 (21/12) las COMPRAS de un minorista en recargo (lo que
   // tienen los autónomos de ERP10 con recargo: la marca de la recibida no se deduce en el 303, y el 130 cuenta lo que ERP10 lleva al gasto).
   recargo: { soporte: 'hecho', cubre: null },
+  // CAJ1 (22/12): las facturas de un PROVEEDOR acogido sí (evidencia «solo_proveedor», abajo); el autónomo acogido, no: no lo usa nadie.
   caja: { soporte: 'no', cubre: 'Criterio de caja (fase C)' },
-  prorrata: { soporte: 'no', cubre: 'Prorrata (fase C)' },
+  prorrata: { soporte: 'hecho', cubre: null },   // PRO1: general o especial en el 303 y el 390, con su regularización en el 4T
   trabajadores: { soporte: 'hecho', cubre: null },   // TRA1a/b: personal, ficha por trabajador, 111 y 190
   existencias: { soporte: 'hecho', cubre: null },   // ENT1/EXI1: existencias en el 130
   alquiler_paga: { soporte: 'hecho', cubre: null },   // RET2a/b: 115 desde los libros
   profesionales_paga: { soporte: 'hecho', cubre: null },   // RET2a/b: 111 desde los libros y 190
   ue_compras: { soporte: 'hecho', cubre: null },   // 349a2: el 349 con su fichero y «Ya lo presenté fuera»
-  ue_ventas: { soporte: 'no', cubre: null },
+  ue_ventas: { soporte: 'plan', cubre: 'el dato de Julio: en qué casilla del 303 pone ERP10 estas ventas' },   // UEV1+UEV2 hechos; en rojo (y fuera del alta en bloque) hasta confirmar la [59] con ERP10
   bienes_usados: { soporte: 'no', cubre: 'Bienes usados (fase C)' },
   agricola: { soporte: 'no', cubre: null },
   venta_distancia: { soporte: 'no', cubre: null },
   alquiler_cobra: { soporte: 'no', cubre: null },
 }
 
-export type Evidencia = { n: number; por_ejercicio?: Record<string, number>; detalle?: string }
+export type Evidencia = {
+  n: number; por_ejercicio?: Record<string, number>; detalle?: string
+  /** CAJ1 · Criterio de caja: solo en recibidas. No está acogido él, sino un proveedor suyo. */
+  solo_proveedor?: boolean
+}
 export type Lectura = {
   ejercicios?: number[]
   evidencias?: Partial<Record<SituacionMarcable, Evidencia>>
@@ -75,7 +80,15 @@ export type FilaAutonomo = {
   error: string | null
   quitado_en: string | null
   quitado_motivo: 'a_mano' | 'no_es_autonomo' | null
+  /** La lista de ERP10 dice que no se le llevan obligaciones ni facturación. */
+  sinServicios?: boolean
 }
+
+/**
+ * ERP10 no lleva sus libros: al abrirla contestó error 500 (no tiene parámetros de estimación) y en la lista del despacho no
+ * tiene obligaciones ni facturación (medido 21/12: ni una de esas se ha podido leer como autónomo). No se vuelve a leer.
+ */
+export const sinLibros = (f: FilaAutonomo) => !!f.sinServicios && !f.leido_en && /\(500\)/.test(f.error ?? '')
 export type Marca = { codigo: string; situacion: SituacionMarcable; valor: 'si' | 'no'; nota: string | null; marcado_por: string | null; marcado_en: string }
 
 export type Estado = { clave: ClaveSemaforo; color: Color; texto: string; prueba: string | null; marca: Marca | null; cubre: string | null }
@@ -102,12 +115,16 @@ export function estadoDeSituacion(
   if (!a.leido_en || a.error) return { ...base, color: 'ambar', texto: 'Sin leer de ERP10', prueba: a.error }
   if (clave === 'regimen') {
     if (a.tipo_contabilidad === 1) return { ...base, color: 'verde', texto: 'Estimación directa', prueba: null }
-    if (a.tipo_contabilidad === 2) return { ...base, color: 'rojo', texto: 'Módulos · 131 (fase C)', prueba: 'ERP10 la lleva por módulos' }
+    if (a.tipo_contabilidad === 2) return { ...base, color: 'rojo', texto: 'Módulos · alta a mano, sin cuadrar aún', prueba: 'ERP10 la lleva por módulos' }
     return { ...base, color: 'ambar', texto: 'Sin dato · confírmalo', prueba: null }
   }
   const ev = a.lectura?.evidencias?.[clave]
   const hayPrueba = !!ev && ev.n > 0
   const prueba = hayPrueba ? (ev!.detalle?.trim() || `${ev!.n} documento${ev!.n === 1 ? '' : 's'}`) : null
+  // CAJ1 · Solo recibe facturas de un proveedor en criterio de caja: Sumied lo hace (salvo que una persona diga que él también lo está).
+  if (clave === 'caja' && hayPrueba && ev!.solo_proveedor === true && marca?.valor !== 'si') {
+    return { ...base, color: 'verde', texto: 'Solo un proveedor suyo · Sumied lo hace', prueba }
+  }
   // 2 · Hay prueba de que lo usa, o una persona marcó «sí».
   if (hayPrueba || marca?.valor === 'si') {
     const u = textoUsa(clave)
@@ -173,11 +190,13 @@ const porCodigo = (x: string, y: string) => (Number(x) - Number(y)) || x.localeC
 /** La lista: verdes primero, luego ámbar y rojo; dentro de cada color, más facturación (tramo de ERP10), luego más movimientos, luego código. Los quitados, aparte y al final. NO se oculta nada (regla 7). */
 export function calcular(
   filas: readonly FilaAutonomo[], marcas: readonly Marca[], enSumied: ReadonlySet<string>, hoy: Date, quien?: (id: string | null) => string,
-): { activos: FilaCalculada[]; quitados: FilaAutonomo[] } {
+): { activos: FilaCalculada[]; quitados: FilaAutonomo[]; sinLibros: FilaAutonomo[] } {
   const activos: FilaCalculada[] = []
   const quitados: FilaAutonomo[] = []
+  const aparte: FilaAutonomo[] = []
   for (const fila of filas) {
     if (fila.quitado_en) { quitados.push(fila); continue }
+    if (sinLibros(fila)) { aparte.push(fila); continue }
     const estados = estadosDe(fila, marcas, hoy, quien)
     const es = enSumied.has(fila.codigo)
     activos.push({ fila, estados, v: veredicto(fila, estados, hoy, es), enSumied: es, puesto: 0 })
@@ -185,12 +204,15 @@ export function calcular(
   activos.sort((x, y) => PESO[x.v.color] - PESO[y.v.color] || tramoDe(y.fila) - tramoDe(x.fila) || movsDe(y.fila) - movsDe(x.fila) || porCodigo(x.fila.codigo, y.fila.codigo))
   activos.forEach((x, i) => { x.puesto = i + 1 })
   quitados.sort((x, y) => porCodigo(x.codigo, y.codigo))
-  return { activos, quitados }
+  aparte.sort((x, y) => porCodigo(x.codigo, y.codigo))
+  return { activos, quitados, sinLibros: aparte }
 }
 
-export type Resumen = { total: number; pasan: number; esperan: number; porConfirmar: number }
-export const resumen = (a: readonly FilaCalculada[]): Resumen => ({
-  total: a.length,
+export type Resumen = { total: number; pasan: number; esperan: number; porConfirmar: number; sinLibros: number }
+/** Una cifra (total) y su desglose, que la suma exactamente. */
+export const resumen = (a: readonly FilaCalculada[], sinLibrosN = 0): Resumen => ({
+  total: a.length + sinLibrosN,
+  sinLibros: sinLibrosN,
   pasan: a.filter((x) => x.v.color === 'verde').length,
   esperan: a.filter((x) => x.v.color === 'rojo').length,
   porConfirmar: a.filter((x) => x.v.color === 'ambar').length,
@@ -231,12 +253,14 @@ export function textoDeAnadir(r: ResultadoAnadir): string {
 }
 
 /**
- * Los códigos que «Leer de ERP10» lee: los marcados; si no hay marcas, primero los que aún no se han leído o dieron error
- * (así una lectura cortada se retoma donde quedó) y, si ya están todos leídos, todos.
+ * Los códigos que «Leer de ERP10» lee: los marcados; si no hay marcas, los que aún no se han leído o dieron error (así una
+ * lectura cortada se retoma donde quedó) y, si ya están todos leídos, todos. Primero los nunca intentados a los que se les
+ * lleva algo, luego los que fallaron y al final los nunca intentados sin obligaciones ni facturación (casi nunca tienen libros).
  */
 export function codigosALeer(activos: readonly FilaCalculada[], marcados: ReadonlySet<string>): string[] {
   if (marcados.size) return [...marcados]
-  const pendientes = activos.filter((x) => !x.fila.leido_en || !!x.fila.error).map((x) => x.fila.codigo)
+  const turno = (f: FilaAutonomo) => (f.error ? 1 : f.sinServicios ? 2 : 0)
+  const pendientes = activos.filter((x) => !x.fila.leido_en || !!x.fila.error).map((x) => x.fila).sort((a, b) => turno(a) - turno(b)).map((f) => f.codigo)
   return pendientes.length ? pendientes : activos.map((x) => x.fila.codigo)
 }
 

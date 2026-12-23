@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1546-1",
+  "pr": 1546,
+  "fecha": "2026-12-22T14:55:00Z",
+  "producto": "sumied",
+  "apartado": "Agentes",
+  "frase": "al abrir a Alma, «Para hoy» enseña quién lleva a cada cliente, los datos que faltan en las fichas y con quién hace 90 días que no se habla, para resolverlo de una vez.",
+  "ruta": null
+ },
+ {
+  "id": "1546-2",
+  "pr": 1546,
+  "fecha": "2026-12-22T14:55:00Z",
+  "producto": "sumied",
+  "apartado": "Agentes",
+  "frase": "en la tarjeta de cada agente, un administrador elige qué trabajos hace solo, cuáles pregunta antes y cuáles no hace. Todos empiezan preguntando.",
+  "ruta": null
+ }
+]

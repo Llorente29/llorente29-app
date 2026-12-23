@@ -296,7 +296,7 @@ function ConexionErp10Despacho({ despacho, cerrar, recargar }: { despacho: Despa
             <label key={k}>{rotulo}
               <input aria-label={rotulo} type={k === 'username' ? 'text' : 'password'} autoComplete={k === 'username' ? 'off' : 'new-password'} value={claves[k]} spellCheck={false}
                 aria-describedby={`e7-con10-${k}`} onChange={(e) => setClaves((c) => ({ ...c, [k]: e.target.value }))} />
-              <small id={`e7-con10-${k}`} style={{ color: '#8A95A3', fontSize: 11 }}>{ayuda}</small>
+              <small id={`e7-con10-${k}`} style={{ color: 'var(--g-8a95a3, #8A95A3)', fontSize: 11 }}>{ayuda}</small>
             </label>
           ))}
           <div className="e7-con10-acc">

@@ -14,6 +14,8 @@ export type EnvioDeUnAsiento = {
   motivo: string | null
   intentos: number
   como: 'sola' | 'a_mano' | 'excel' | null
+  /** ESP5 · Está en ERP10, pero ERP10 no la guardó como se mandó (una rectificativa). */
+  porMirar?: string | null
 }
 
 export type DatosLinea = {
@@ -37,6 +39,7 @@ const sinPunto = (x: string) => x.trim().replace(/\.$/, '')
 export function lineaErp10(d: DatosLinea): Linea | null {
   if (!d.validado) return null
   const v = d.envio
+  if (v?.estado === 'en_erp10' && v.porMirar) return { tono: 'ambar', texto: v.porMirar, reintentar: false, vigilar: false }
   if (v?.estado === 'en_erp10') return { tono: 'verde', texto: `En ERP10 · asiento ${v.documento}`, reintentar: false, vigilar: false }
   if (d.conElExcel) return { tono: 'verde', texto: d.conElExcel.documento ? `En ERP10 · asiento ${d.conElExcel.documento}` : 'En ERP10 · salió con el Excel', reintentar: false, vigilar: false }
   if (v?.estado === 'enviando') return { tono: 'gris', texto: 'Saliendo a ERP10…', reintentar: false, vigilar: true }
@@ -68,6 +71,8 @@ export type SalidoHoy = {
   como: 'sola' | 'a_mano' | 'excel' | null
   /** Cuándo cambió por última vez (ISO). */
   cuando: string
+  /** ESP5 · Está en ERP10, pero ERP10 no la guardó como se mandó (una rectificativa). */
+  porMirar?: string | null
 }
 
 /**
@@ -80,7 +85,7 @@ export function aSalidoHoy(x: Record<string, unknown>): SalidoHoy {
   return {
     entryId: String(x.entry_id), numero: je && je.series != null ? `${je.series}/${je.number ?? '—'}` : '—', concepto: txt(je?.concept) ?? '',
     estado: x.estado as SalidoHoy['estado'], documento: x.erp10_documento == null ? null : Number(x.erp10_documento), motivo: txt(x.motivo),
-    intentos: Number(x.intentos ?? 1), como: (x.como as SalidoHoy['como']) ?? null, cuando: txt(x.cambiado_en) ?? '',
+    intentos: Number(x.intentos ?? 1), como: (x.como as SalidoHoy['como']) ?? null, cuando: txt(x.cambiado_en) ?? '', porMirar: txt(x.por_mirar),
   }
 }
 
@@ -94,11 +99,11 @@ const hora = (iso: string | null | undefined) => {
 
 /** Lo que no ha salido, arriba (lo más reciente primero); después lo de hoy, de lo más reciente a lo más antiguo. Nada se esconde (regla 7). */
 export function listaDeHoy(xs: readonly SalidoHoy[]): FilaHoy[] {
-  const orden = (x: SalidoHoy) => (x.estado === 'no_pudo' || x.estado === 'duda' ? 0 : x.estado === 'enviando' ? 1 : 2)
+  const orden = (x: SalidoHoy) => (x.estado === 'no_pudo' || x.estado === 'duda' || x.porMirar ? 0 : x.estado === 'enviando' ? 1 : 2)
   return [...xs].sort((a, b) => orden(a) - orden(b) || String(b.cuando ?? '').localeCompare(String(a.cuando ?? ''))).map((x) => ({
     entryId: x.entryId, hora: hora(x.cuando), numero: x.numero, concepto: x.concepto,
-    tono: x.estado === 'en_erp10' ? 'verde' : x.estado === 'no_pudo' || x.estado === 'duda' ? 'ambar' : 'gris',
-    estado: x.estado === 'en_erp10' ? `En ERP10 · asiento ${x.documento}` : x.estado === 'enviando' ? 'Saliendo a ERP10…'
+    tono: x.porMirar ? 'ambar' : x.estado === 'en_erp10' ? 'verde' : x.estado === 'no_pudo' || x.estado === 'duda' ? 'ambar' : 'gris',
+    estado: x.porMirar ? sinPunto(x.porMirar) : x.estado === 'en_erp10' ? `En ERP10 · asiento ${x.documento}` : x.estado === 'enviando' ? 'Saliendo a ERP10…'
       : x.estado === 'duda' ? sinPunto(x.motivo ?? 'Ya está en ERP10') : `No ha salido: ${sinPunto(x.motivo ?? 'sin motivo')}`,
     como: x.como === 'sola' ? 'Sola' : x.como === 'a_mano' ? 'A mano' : x.como === 'excel' ? 'Con el Excel' : '—',
   }))

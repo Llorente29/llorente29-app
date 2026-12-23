@@ -1,0 +1,8 @@
+{
+ "_que": "CUO4 · una tabla nueva con dos filas, una columna nula, dieciséis funciones internas nuevas, un cron nocturno y un disparador en conta_gc_cobro_factura; ocho funciones cambiadas en caliente, misma firma y con respaldo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T21:08Z",
+ "tanda": {
+  "supabase/migrations/20261221T2300_8zwoxw_cuo4_aprobar_todo.sql": "09789cc0e32dc73b713045dd6e51ee66"
+ },
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

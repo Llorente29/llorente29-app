@@ -19,6 +19,7 @@
 import { normalizarNif, validarNifEs } from '@/modules/conta/lib/nif'
 import { normalizarIban, validarIban } from '@/modules/conta/lib/iban'
 import { MARCA } from '../cuenta/marca'
+import { limpiar } from '../../../../supabase/functions/_shared/traer/textos.ts'
 
 export type Programa = 'diez' | 'sage50' | 'contasol' | 'holded' | 'otro'
 
@@ -76,7 +77,7 @@ export interface Lectura {
 }
 
 /** «  GLOVO   SPAIN  » → «GLOVO SPAIN». No corrige palabras: eso lo hace el lector con la posición de cada letra. */
-export const limpiar = (s: string): string => s.replace(/\s+/g, ' ').trim()
+export { limpiar }
 
 const sinAcentos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
 

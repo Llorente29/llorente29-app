@@ -8,7 +8,8 @@ import { clienteErp10 } from './erp10Despacho.ts'
 import { carpetaDe, type BaseCruda } from './erp10DesdeLaBase.ts'
 import { marcarIspInterior } from './erp10IspInterior.ts'
 import { contenidoDeAsiento, huellaAsiento } from './erp10Huella.ts'
-import type { Envio, PuertoEscribir, Subclase } from './erp10Escribir.ts'
+import { todas } from './erp10LibroLeer.ts'
+import { numeroErp10, type Envio, type PuertoEscribir, type Subclase } from './erp10Escribir.ts'
 import type { Probada, PuertoApuntar } from './erp10Sacar.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -25,6 +26,8 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
     return (data ?? {}) as Record<string, unknown>
   }
   const { data: sal } = await db.from('conta_erp10_salida_empresa').select('carpeta_pdf, codigo_erp10').eq('company_id', companyId).maybeSingle()
+  // ESP7 · Si los abonos de proveedor suben por la conexión. Aparte: si no se puede leer (staging antes de la tanda), siguen con el Excel.
+  const { data: ab } = await db.from('conta_erp10_salida_empresa').select('abonos_solos').eq('company_id', companyId).maybeSingle()
   // R16 · Y el libro de IVA de cada día del TPV (conta_erp10_dias_tpv_libro, de la 20261122T0810): un día repartido no sale por
   // la conexión como una sola factura (Julio, 22/11).
   const [porSalir, recibidas, emitidas, asientos, dias, libroDias] = await Promise.all([
@@ -32,7 +35,18 @@ export async function leerLaBase(db: Db, companyId: string, mes: string): Promis
     leer('conta_erp10_asientos_por_salir'), leer('conta_erp10_dias_tpv_por_salir'), leer('conta_erp10_dias_tpv_libro'),
   ])
   // A30 · Las ISP, si son de España (las únicas que salen por la conexión).
-  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
+  return { porSalir, recibidas: await marcarIspInterior(db, companyId, recibidas), emitidas, asientos, dias, libroDias, abonosSolos: ab?.abonos_solos === true, carpeta: carpetaDe(sal?.carpeta_pdf ?? null, sal?.codigo_erp10 ?? null) }
+}
+
+/**
+ * Los números de ERP10 que ya son de otro asiento de Sumied (numeroErp10: con su ejercicio), TODOS: la base corta en 1.000 filas sin avisar,
+ * y al pasar QBO de 1.000 envíos (22/12) lo que la propia salida había metido parecía de otro y los cobros quedaban en duda. Si no se
+ * pueden leer, lanza: sin saber cuáles son nuestros no se decide si un asiento ya está.
+ */
+export async function numerosUsados(srv: Db, o: { accountId: string; companyId: string }, entryId: string): Promise<Set<string>> {
+  const filas = await todas((a, b) => srv.from('conta_erp10_envio').select('erp10_ejercicio, erp10_serie, erp10_documento, cobro_serie, cobro_documento').eq('company_id', o.companyId).eq('account_id', o.accountId)
+    .eq('estado', 'en_erp10').neq('entry_id', entryId).order('id').range(a, b), 'los números de ERP10 que ya son de Sumied')
+  return new Set(filas.flatMap((x) => [numeroErp10(x.erp10_ejercicio, x.erp10_serie, x.erp10_documento), ...(x.cobro_documento ? [numeroErp10(x.erp10_ejercicio, x.cobro_serie, x.cobro_documento)] : [])]))
 }
 
 /**
@@ -66,6 +80,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       crearSubcuenta: (sc) => c.cliente.crearSubcuenta(sc),
       facturasDelMes: (m) => c.cliente.facturasDelMes(m),
       altaFactura: (fd) => c.cliente.altaFactura(fd),
+      facturaSuelta: (e, s, d) => c.cliente.facturaSuelta(e, s, d),
       series: () => c.cliente.series(),
       subirDocumento: (d) => c.cliente.subirDocumento(d),
       apuntesDelMes: (m) => c.cliente.apuntesDelMes(m),
@@ -73,12 +88,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       altaApunte: (ap) => c.cliente.altaApunte(ap),
     },
     // Los números de ERP10 que ya son de otro asiento de Sumied (y el cobro de un día de un solo asiento): un asiento no se enlaza a su gemelo.
-    usados: async (entryId) => {
-      const { data } = await srv.from('conta_erp10_envio').select('erp10_serie, erp10_documento, cobro_serie, cobro_documento').eq('company_id', o.companyId).eq('account_id', o.accountId)
-        .eq('estado', 'en_erp10').neq('entry_id', entryId)
-      type U = { erp10_serie: string | null; erp10_documento: number | null; cobro_serie: string | null; cobro_documento: number | null }
-      return new Set(((data ?? []) as U[]).flatMap((x) => [`${x.erp10_serie ?? ''}/${x.erp10_documento ?? ''}`, ...(x.cobro_documento ? [`${x.cobro_serie ?? ''}/${x.cobro_documento}`] : [])]))
-    },
+    usados: (entryId) => numerosUsados(srv, o, entryId),
     apuntar: async (partidas, huellaLote) => {
       const { data, error } = await o.apuntaCon.rpc('conta_erp10_lote_apuntar', {
         p_company: o.companyId, p_mes: mes, p_partidas: partidas, p_quien_nombre: o.quien,
@@ -94,6 +104,41 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       await vincularAsiento(srv, o, r)
     },
   })
+}
+
+/** ESP5 · Cuánto vale un turno sin soltar (la función se cortó): más de lo que puede vivir una función (150 s). */
+export const TURNO_S = 200
+
+/**
+ * ESP5 · El turno de una empresa para escribir en ERP10: uno solo a la vez, sea la cola o el botón (22/12: dos pasadas a la vez
+ * pidieron número con 0,08 s de diferencia y ERP10 echó atrás la 2026/1/3127). Nulo si lo tiene otro. Si la base falla, lanza:
+ * sin turno no se escribe.
+ */
+export async function tomarTurno(srv: Db, companyId: string, quien: 'cola' | 'boton'): Promise<string | null> {
+  const { data, error } = await srv.rpc('conta_erp10_turno_tomar', { p_company: companyId, p_quien: quien, p_segundos: TURNO_S })
+  if (error) throw new Error(`no se ha podido coger el turno para escribir en ERP10: ${error.message}`)
+  return typeof data === 'string' ? data : null
+}
+/** Suelta el turno. Si falla, caduca solo. */
+export async function soltarTurno(srv: Db, companyId: string, turno: string): Promise<void> {
+  const { error } = await srv.rpc('conta_erp10_turno_soltar', { p_company: companyId, p_turno: turno })
+  if (error) console.error(`turno de ERP10 sin soltar (caduca solo): ${error.message}`)
+}
+
+/**
+ * ESP5 · El aviso de la última rectificativa de la empresa que ERP10 no guardó como se mandó, o null: mientras esté, no sale otra.
+ * ESP7 · Las de venta (emitida) y los abonos de proveedor (recibida), cada uno por su lado: uno no para al otro.
+ * Se libera como la prueba de una clase: al dar por igualado en el paso 3 después de esa.
+ */
+export async function rectificativaSinMirar(srv: Db, o: { accountId: string; companyId: string; clase: 'emitida' | 'recibida' }): Promise<string | null> {
+  const { data, error } = await srv.from('conta_erp10_envio').select('por_mirar, creado_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
+    .eq('clase', o.clase).eq('estado', 'en_erp10').not('por_mirar', 'is', null).order('creado_en', { ascending: false }).limit(1)
+  if (error) throw new Error(`no se ha podido mirar cómo quedaron ${o.clase === 'emitida' ? 'las rectificativas' : 'los abonos'} en ERP10: ${error.message}`)
+  const ultima = ((data ?? []) as { por_mirar: string; creado_en: string }[])[0]
+  if (!ultima) return null
+  const { data: ig, error: e2 } = await srv.from('conta_erp10_igualado').select('id').eq('company_id', o.companyId).eq('account_id', o.accountId).gt('igualado_en', ultima.creado_en).limit(1)
+  if (e2) throw new Error(`no se ha podido leer el paso 3: ${e2.message}`)
+  return ((ig ?? []) as unknown[]).length ? null : ultima.por_mirar
 }
 
 /**

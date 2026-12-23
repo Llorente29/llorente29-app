@@ -20,6 +20,7 @@ import {
   ETIQUETA_PERFIL, MODULOS_ACCESO, NIVELES, PERFILES, dePerfil, guardarAcceso, leerDe, leerEmpresas, leerPersonas, nivelEn,
   perfilQueEs, resumen, sinRepetidos, type Acceso, type EmpresaAcceso, type IdModuloAcceso, type IdPerfil, type Nivel, type PersonaAcceso,
 } from './permisos'
+import { Dibujo } from './dibujos'
 import './usuarios.css'
 import './permisos.css'
 
@@ -131,7 +132,7 @@ export default function ControlAccesosPage() {
     <div className="adu acc" data-pantalla="permisos-usuario">
       <div className="adu-titulo">Control de accesos del usuario</div>
       <div className="adu-barra" role="toolbar" aria-label="Permisos por usuario">
-        <button type="button" className="adu-ico" title="Guardar" aria-label="Guardar" disabled={soloVer || !cambiado} onClick={() => { void guardar() }}>💾</button>
+        <button type="button" className="adu-icono" title="Guardar" aria-label="Guardar" disabled={soloVer || !cambiado} onClick={() => { void guardar() }}><Dibujo d="guardar" tam={24} /></button>
         <span className="adu-sep" />
         <label className="acc-copiar">Copiar los permisos de otro usuario
           <select value={copiarDe} disabled={soloVer} onChange={(e) => setCopiarDe(e.target.value)}>

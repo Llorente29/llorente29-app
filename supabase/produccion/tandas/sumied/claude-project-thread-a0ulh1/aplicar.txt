@@ -1,0 +1,9 @@
+# TLA1 · Lo que se mete en los libros de un autónomo en ERP10 entra solo en Sumied. Rama claude/project-thread-a0ulh1.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0010  AÑADE tres tablas, sus funciones y dos crons: conta-erp10-traer-libros (cada 5 minutos, de día) y conta-erp10-traer-libros-avisar (dos veces al
+#         día). No cambia ninguna función ni toca filas que existan. Nada en el camino del pedido. Nace en «mirar»: lee ERP10 y prueba qué entraría, sin
+#         escribir en los libros; encenderla lo hace un administrador en Ajustes. La función conta-erp10-traer-libros la despliega la fusión: hasta
+#         entonces, el cron llama a una función que no está y no pasa nada.
+cuenta: scripts/conta/produccion/cuentas/tla1-traida-libros.sql
+supabase/migrations/20261223T0010_a0ulh1_tla1_traida_libros.sql

@@ -27,6 +27,7 @@
 // Si las cifras no cuadran con las líneas, NO hay PDF: lanza y dice qué.
 // Sin dependencias de Node ni de Deno: jsPDF se pasa desde fuera.
 
+import type { CuotaEnFactura } from './cobro/periodoServicios.ts'
 import { INTER_400, INTER_600, INTER_700, SPACE_GROTESK_700 } from './fuentes/sumied.ts'
 import { letrasSeguras } from './pdfLetras.ts'
 
@@ -61,6 +62,8 @@ export interface DatosFacturaSumied {
   pagadaEl: string | null
   /** «Servicios de diciembre de 2026». */
   periodo: string
+  /** Julio, 22/12 · En una cuota mensual nueva, lo que se imprime en vez del periodo. */
+  cuota?: CuotaEnFactura | null
   cliente: { nombre: string; nif: string; codigo: number | null; direccion: string | null }
   pago: { forma: string; cuenta: string | null; texto: string | null }
   lineas: LineaSumied[]
@@ -234,7 +237,7 @@ export function facturaSumiedPdf(JsPDF: JsPdfCtor, d: DatosFacturaSumied): Uint8
   // ── «Factura» y su número, sobre su línea ─────────────────────────────────
   const T = Math.max(finEmisor, finVf) + 26 * PX // 26 px entre bloques, como la maqueta
   texto('Factura', IZQ, T, 'SpaceGrotesk', 30, TINTA)
-  texto(d.periodo, IZQ, T + 12.5, 'Inter', 12, APOYO)
+  ;(d.cuota?.frases ?? [d.periodo]).forEach((l, i) => texto(l, IZQ, T + (d.cuota ? 11.4 : 12.5) + i * 4.2, 'Inter', 12, APOYO))
   const datos: [string, string][] = [['Número', d.numero], ['Fecha', fechaLarga(d.fecha)], ...(d.pagadaEl ? [['Pagada', fechaLarga(d.pagadaEl)] as [string, string]] : [])]
   const anchoValor = Math.max(...datos.map(([, v]) => ancho(v, 'InterBold', 12)))
   const xValor = DER - anchoValor, xEtiqueta = xValor - 16 * PX - Math.max(...datos.map(([e]) => ancho(e, 'Inter', 12)))

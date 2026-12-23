@@ -1,0 +1,6 @@
+{
+ "_que": "ESP4 (1900) · solo añade: una tabla vacía, cinco funciones y dos cron. Medido en producción el 22/12: las emitidas de QBO que faltan por entrar en ERP10 son las que dice la consulta nueva (y Anny, ninguna). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T14:51Z",
+ "tanda": {"supabase/migrations/20261222T1900_lhr7j7_aviso_de_emitidas_sin_entrar.sql": "f881698e1427d82dda71bd502b4a53f3"},
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

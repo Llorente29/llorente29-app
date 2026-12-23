@@ -27,7 +27,9 @@ interface Enlace {
   empresa?: string | null
   color?: string | null
   /** FP2a · «recibo» si el enlace es de un recibo impagado; la «factura» es entonces «Recibo 12/2026». */
-  tipo?: 'factura' | 'recibo'
+  tipo?: 'factura' | 'recibo' | 'extra'
+  /** TE3d · La nota de un trabajo extra: `factura` es su número (NC-…) y `concepto` lo que se cobra. */
+  concepto?: string | null
   factura?: string | null
   fecha?: string | null
   vence?: string | null
@@ -64,12 +66,21 @@ function el<K extends keyof HTMLElementTagNameMap>(etiqueta: K, texto?: string |
   return e
 }
 
+/** «Este recibo ya está pagado» / «Esta nota…» / «Esta factura…»: lo que se paga, con su género. */
+function estaCosa(e: Enlace): { este: string; pagado: string } {
+  if (e.tipo === 'recibo') return { este: 'Este recibo', pagado: 'pagado' }
+  if (e.tipo === 'extra') return { este: 'Esta nota', pagado: 'pagada' }
+  return { este: 'Esta factura', pagado: 'pagada' }
+}
+
 function cabecera(e: Enlace, raiz: HTMLElement) {
   if (e.color && /^#[0-9a-f]{6}$/i.test(e.color)) document.documentElement.style.setProperty('--marca', e.color)
   const caja = el('section', null, { class: 'caja' })
   const dl = el('dl')
   const filas = (e.tipo === 'recibo'
     ? [['Recibo', e.factura?.replace(/^Recibo /, '')], ['A pagar', e.total != null ? euros(e.total) : null]]
+    : e.tipo === 'extra'
+    ? [['Nota', e.factura], ['Trabajo extra', e.concepto], ['A pagar', e.total != null ? euros(e.total) : null]]
     : [['Factura', e.factura], ['Fecha', fecha(e.fecha)], ['Vence', fecha(e.vence)], ['Total', e.total != null ? euros(e.total) : null]]) as [string, string | null | undefined][]
   for (const [k, v] of filas) {
     dl.append(el('dt', k), el('dd', v || '—'))
@@ -88,20 +99,20 @@ async function arrancar() {
   if (!/^[0-9a-f]{64}$/.test(token)) { solo('Este enlace no está completo. Ábrelo otra vez desde el correo.'); return }
   try {
     const e = await llamar<Enlace>('/rest/v1/rpc/conta_enlace_pago_ver', { p_token: token })
-    const cosa = e.tipo === 'recibo' ? 'el recibo' : 'la factura'
+    const cosa = e.tipo === 'recibo' ? 'el recibo' : e.tipo === 'extra' ? 'la nota' : 'la factura'
     raiz.replaceChildren(el('h1', `Pagar ${cosa}`))
     if (e.estado === 'no_existe') { solo('Este enlace no existe. Ábrelo otra vez desde el correo.'); return }
     if (e.estado === 'pagado' || (vuelta === 'ok' && e.estado !== 'abierto')) {
       raiz.append(el('p', e.pagado?.importe != null
         ? `Pagado: ${euros(e.pagado.importe)} con ${e.pagado.con === 'bizum' ? 'Bizum' : 'tarjeta'}${e.pagado.el ? ` el ${fecha(e.pagado.el.slice(0, 10))}` : ''}. Gracias.`
-        : `${e.tipo === 'recibo' ? 'Este recibo' : 'Esta factura'} ya está ${e.tipo === 'recibo' ? 'pagado' : 'pagada'}. Gracias.`, { class: 'aviso', 'data-tono': 'bien', role: 'status' }))
+        : `${estaCosa(e).este} ya está ${estaCosa(e).pagado}. Gracias.`, { class: 'aviso', 'data-tono': 'bien', role: 'status' }))
       cabecera(e, raiz); return
     }
     if (vuelta === 'ok') {
       raiz.append(el('p', `Pago recibido: ${quienConfirma(e.proveedor)} lo está confirmando. Si has pagado con Bizum, termina de aceptarlo en el móvil. No hace falta que hagas nada más.`, { class: 'aviso', 'data-tono': 'bien', role: 'status' }))
       cabecera(e, raiz); return
     }
-    if (e.estado === 'cobrada') { raiz.append(el('p', `${e.tipo === 'recibo' ? 'Este recibo' : 'Esta factura'} no tiene nada pendiente de pagar. Gracias.`, { class: 'aviso', 'data-tono': 'bien', role: 'status' })); cabecera(e, raiz); return }
+    if (e.estado === 'cobrada') { raiz.append(el('p', `${estaCosa(e).este} no tiene nada pendiente de pagar. Gracias.`, { class: 'aviso', 'data-tono': 'bien', role: 'status' })); cabecera(e, raiz); return }
     if (e.estado === 'anulado') { solo('Este enlace ya no vale. Pide otro a quien te lo mandó.'); return }
     if (e.estado === 'sin_cobro') { solo(`${e.empresa ?? 'La empresa'} aún no cobra con tarjeta por aquí. Pregúntale cómo pagar.`); return }
     if (vuelta === 'no') raiz.append(el('p', 'No se ha hecho ningún pago. Puedes intentarlo otra vez.', { class: 'aviso', 'data-tono': 'mal', role: 'status' }))

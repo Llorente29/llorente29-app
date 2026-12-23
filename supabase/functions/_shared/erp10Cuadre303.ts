@@ -9,13 +9,20 @@
 //   · emitida: por tramo, 4 % → [01]/[03], 10 % → [04]/[06], 21 % → [07]/[09], 0 % → [150]/[152] (base y cuota). REQ1: un tramo con
 //     recargo de equivalencia lleva además el recargo a la casilla de su tipo ([22]/[24] 5,2 %, [156]/[158] 1,75 %, [19]/[21] 1,4 %,
 //     [168]/[170] 0,5 %), como conta_impuesto_303_cajas; si el tipo del recargo no casa con el del I.V.A., el tramo no entra (Sumied:
-//     «recargo»); un tipo que no es ninguno de esos, tampoco;
+//     «recargo»); un tipo que no es ninguno de esos, tampoco. UEV1: con TipoFactura 5 (venta a la UE) a un NIF de otro país, al 0 % y sin cuota, a la [59];
 //   · recibida por su TipoFactura: 7 (inversión del sujeto pasivo) → [12]/[13] y [28]/[29]; 5 o 3 (intracomunitaria) → [10]/[11] y [36]/[37];
 //     cualquier otro → [28]/[29] (base y cuota). Sin cuota, no entra; con recargo o con la marca de recargo (REQ3), tampoco: es de una actividad en recargo y no se
 //     deduce (REQ1, como Sumied);
 //   · un bien de inversión (una ficha de Inmovilizado con su factura y fecha de compra) va a [30]/[31] ([38]/[39] si es intracomunitaria);
 //   · regularización (solo 2T a 4T): lo que dice HOY el libro de ERP10 de los trimestres anteriores del año que están presentados en
 //     Sumied, menos lo presentado, por casilla (misma lista de casillas que conta_impuesto_303_regularizacion).
+//   · PRO1 · con prorrata (la de Sumied: el % de ERP10 no sale por su API), la cuota deducible es su % provisional, con la base entera; general,
+//     todas las recibidas; especial, las que llevan la marca. En el 4T, con la definitiva puesta, la [44] lleva lo del año a la definitiva
+//     menos lo deducido (como conta_impuesto_303_prorrata). Mismo redondeo que la base: por recibida, al céntimo, la mitad hacia fuera.
+//     El % deducible propio de una recibida (supplier_invoice.vat_deductible_pct) no está en ERP10: si la lleva, sale como diferencia.
+//   · CAJ1 · una recibida en criterio de caja (la marca CriterioCaja: su proveedor está acogido): en su trimestre, base y cuota a la [74] y la
+//     [75], y nada a la [28]/[29]. Se deduce al pagarla, y ERP10 no da esa fecha (medido 22/12: las 15 marcadas vienen sin pago) ni su 303:
+//     cuáles van en caja y lo deducido es lo que dice Sumied, así que aquí el cuadre solo contrasta la marca, la base y la cuota.
 // Los importes, en céntimos.
 //
 // Lo prueba tests/conta/cuadre/erp10Cuadre303.test.ts (datos inventados).
@@ -56,8 +63,43 @@ const trimestreDe = (fecha: string | null): number | null => {
 /** Una ficha de bien de inversión: la factura de compra y su fecha (como conta_impuesto_303_apuntes: misma factura y misma fecha). */
 export interface CompraBien { factura: string; fecha: string }
 
+/** UEV1 · NIF con prefijo de dos letras de otro país (no ES), como conta_impuesto_303_apuntes. */
+const nifOtroPais = (nif: string | null | undefined) => { const p = (nif ?? '').trim().slice(0, 2).toUpperCase(); return /^[A-Z]{2}$/.test(p) && p !== 'ES' }
+
+/** PRO1 · La prorrata del año, como la dice conta_prorrata_de: general (todas las recibidas) o especial (las marcadas), y sus % (60 = 60 %). */
+export interface Prorrata303 { tipo: 'G' | 'E'; provisional: number; definitiva: number | null }
+
+/** El % de una cuota, al céntimo y con la mitad hacia fuera del cero, como round() de la base. */
+export const parteDe = (cent: number, pct: number): number => Math.sign(cent) * Math.round((Math.abs(cent) * Math.round(pct * 100)) / 10000)
+const conProrrata = (d: DocCuadre, p: Prorrata303 | null): p is Prorrata303 => !!p && (p.tipo === 'G' || d.prorrata === true)
+
+/** La [44] del 4T: las recibidas del año con prorrata, a la definitiva menos lo que se dedujo a la provisional. */
+export function regularizacionProrrata(recibidas: readonly DocCuadre[], ejercicio: number, p: Prorrata303 | null, enCaja: (d: DocCuadre) => boolean = () => false): number {
+  if (!p || p.definitiva == null) return 0
+  const def = p.definitiva
+  return recibidas.reduce((s, d) => {
+    if (d.ejercicio !== ejercicio || d.fecha?.slice(0, 4) !== String(ejercicio) || !seDeduce(d) || !conProrrata(d, p) || enCaja(d)) return s
+    const cuota = d.tramos.reduce((x, t) => x + t.cuota, 0)
+    return s + parteDe(cuota, def) - parteDe(cuota, p.provisional)
+  }, 0)
+}
+
+// Sumied deja fuera del 303 una recibida sin cuota, y una con recargo («recargo»).
+// REQ3 · Y una con la marca de recargo aunque no lleve cuota de recargo: es de un minorista en recargo, no se deduce.
+const seDeduce = (d: DocCuadre): boolean => d.tramos.reduce((s, t) => s + t.cuota, 0) !== 0 && !d.tramos.some((t) => t.recargo !== 0) && !d.recargoEq
+
+/**
+ * CAJ1 · Lo que dice Sumied (conta_impuesto_303_desde_libro) de las facturas en criterio de caja: las claves de ERP10 de las que van en caja
+ * y lo que se deduce en cada trimestre. Cuáles van en caja depende de lo que llevó cada 303 presentado: se decide una vez, en la base.
+ */
+export interface Caja303 { claves: ReadonlySet<string>; deducido: ReadonlyMap<number, Casillas303> }
+export const SIN_CAJA: Caja303 = { claves: new Set(), deducido: new Map() }
+
+/** CAJ1 · ¿Va en caja? Lo dice Sumied; si ERP10 no la tiene marcada, la diferencia sale en su documento. */
+export const enCriterioDeCaja = (d: DocCuadre, caja: Caja303): boolean => caja.claves.has(`${d.ejercicio}/${d.actividad}/${d.numero}`)
+
 /** Las casillas de un trimestre del libro de ERP10, sin la regularización. */
-export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: readonly DocCuadre[], ejercicio: number, trimestre: number, compras: readonly CompraBien[] = []): Casillas303 {
+export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: readonly DocCuadre[], ejercicio: number, trimestre: number, compras: readonly CompraBien[] = [], prorrata: Prorrata303 | null = null, caja: Caja303 = SIN_CAJA): Casillas303 {
   const inversion = (d: DocCuadre) => !!d.factura && compras.some((b) => b.fecha === d.fecha && b.factura === d.factura)
   const c: Casillas303 = {}
   for (const d of emitidas) {
@@ -66,6 +108,8 @@ export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: read
       // REQ1: un tramo con recargo lleva el recargo a su casilla; si no casa, el tramo entero no entra (Sumied: «recargo»).
       const re = cajasRecargo(t)
       if (t.recargo !== 0 && !re) continue
+      // UEV1 (21/12) · La venta a la UE (TipoFactura 5), al 0 % y sin cuota: a la [59], solo la base (como conta_impuesto_303_apuntes).
+      if (d.tipoFactura === 5 && nifOtroPais(d.nif) && t.pct === 0 && t.cuota === 0 && t.recargo === 0) { suma(c, '59', t.base); continue }
       const cajas = t.pct === 400 ? ['01', '03'] : t.pct === 1000 ? ['04', '06'] : t.pct === 2100 ? ['07', '09'] : t.pct === 0 ? ['150', '152'] : null
       if (!cajas) continue
       suma(c, cajas[0], t.base); suma(c, cajas[1], t.cuota)
@@ -77,16 +121,17 @@ export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: read
     // ALT8c (20/12, 303 1T 2026 del 22 en ERP10): un tramo exento (0 % y sin cuota) de una recibida con I.V.A. no suma su base en
     // la [28]: ERP10 da 2.078,14 donde la suma de todas las bases da 2.088,49 (los 1,80 + 8,55 de dos tramos al 0 %).
     const base = d.tramos.reduce((s, t) => s + (t.pct === 0 && t.cuota === 0 ? 0 : t.base), 0), cuota = d.tramos.reduce((s, t) => s + t.cuota, 0)
-    // Sumied deja fuera del 303 una recibida sin cuota, y una con recargo («recargo»). 
-    // REQ3 · Y una con la marca de recargo aunque no lleve cuota de recargo: es de un minorista en recargo, no se deduce.
-    if (cuota === 0 || d.tramos.some((t) => t.recargo !== 0) || d.recargoEq) continue
+    if (!seDeduce(d)) continue
+    if (enCriterioDeCaja(d, caja)) { suma(c, '74', base); suma(c, '75', cuota); continue }
+    const ded = conProrrata(d, prorrata) ? parteDe(cuota, prorrata!.provisional) : cuota
     // Un bien de inversión (su ficha lleva esta factura y fecha) va a [30]/[31] (autoliquidado, [38]/[39]) en lugar de [28]/[29] ([36]/[37]).
     const [bb, bc] = inversion(d) ? ['30', '31'] : ['28', '29']
-    if (d.tipoFactura === 7) { suma(c, '12', base); suma(c, '13', cuota); suma(c, bb, base); suma(c, bc, cuota) }
+    if (d.tipoFactura === 7) { suma(c, '12', base); suma(c, '13', cuota); suma(c, bb, base); suma(c, bc, ded) }
     // ALT8c: el TipoFactura 3 de ERP10 (las de Stripe, de Irlanda) también es intracomunitaria: [10]/[11] y [36]/[37] (303 1T 2026 del 22).
-    else if (d.tipoFactura === 5 || d.tipoFactura === 3) { const [ib, ic] = inversion(d) ? ['38', '39'] : ['36', '37']; suma(c, '10', base); suma(c, '11', cuota); suma(c, ib, base); suma(c, ic, cuota) }
-    else { suma(c, bb, base); suma(c, bc, cuota) }
+    else if (d.tipoFactura === 5 || d.tipoFactura === 3) { const [ib, ic] = inversion(d) ? ['38', '39'] : ['36', '37']; suma(c, '10', base); suma(c, '11', cuota); suma(c, ib, base); suma(c, ic, ded) }
+    else { suma(c, bb, base); suma(c, bc, ded) }
   }
+  for (const k of ['28', '29', '30', '31']) suma(c, k, caja.deducido.get(trimestre)?.[k] ?? 0)   // CAJ1
   return c
 }
 
@@ -104,10 +149,11 @@ export function regularizacion303(libroDe: (trimestre: number) => Casillas303, p
 }
 
 /** Las casillas del trimestre según ERP10: su libro más la regularización, con [27], [45] y [46] como las suma Sumied. */
-export function casillas303SegunErp10(emitidas: readonly DocCuadre[], recibidas: readonly DocCuadre[], ejercicio: number, trimestre: number, presentados: ReadonlyMap<number, Casillas303>, compras: readonly CompraBien[] = []): Casillas303 {
-  const libroDe = (q: number) => casillas303Libro(emitidas, recibidas, ejercicio, q, compras)
+export function casillas303SegunErp10(emitidas: readonly DocCuadre[], recibidas: readonly DocCuadre[], ejercicio: number, trimestre: number, presentados: ReadonlyMap<number, Casillas303>, compras: readonly CompraBien[] = [], prorrata: Prorrata303 | null = null, caja: Caja303 = SIN_CAJA): Casillas303 {
+  const libroDe = (q: number) => casillas303Libro(emitidas, recibidas, ejercicio, q, compras, prorrata, caja)
   const c: Casillas303 = { ...libroDe(trimestre) }
   for (const [k, v] of Object.entries(regularizacion303(libroDe, presentados, trimestre))) suma(c, k, v)
+  if (trimestre === 4) suma(c, '44', regularizacionProrrata(recibidas, ejercicio, prorrata, (d) => enCriterioDeCaja(d, caja)))
   return conTotales303(c)
 }
 

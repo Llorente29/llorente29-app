@@ -1,0 +1,8 @@
+# QBO · QF3: las cuotas de enero de 2027 de seis clientes cobran exactamente lo que cobra GoCardless (Julio, reglas del 19/12 22:17 y 22:39).
+# Rama claude/project-thread-n36bdu. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Guarda: si alguna cuota o
+# suscripción no está como se midió, o después no cuadra al céntimo, para sin cambiar nada. Crea solo su respaldo (conta_qf3_respaldo).
+# Y en Anny (2030) junta las dos fichas de un cliente (la cuota en una, el CRM y el cobro en otra) con «Juntar con…».
+# Nada va a clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/qf3-qbo-enero.sql
+supabase/migrations/20261221T2015_n36bdu_qf3_qbo_enero_como_gocardless.sql
+supabase/migrations/20261221T2030_n36bdu_anny_mme_una_ficha.sql

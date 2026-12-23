@@ -30,6 +30,8 @@ export interface AccionesFicha {
 }
 
 export interface PropsFicha {
+  /** TE3e · El botón «Trabajo extra» (el de la ficha del CRM). */
+  trabajoExtra?: ReactNode
   modelo: ModeloFicha
   crm: string
   datosCrm: DatosDelCrm
@@ -135,6 +137,7 @@ export function Ficha(p: PropsFicha) {
         </div>
       </header>
 
+      {p.trabajoExtra}
       {panel === 'trabajador' && <AltaTrabajador servicios={p.catalogo.servicios.filter((s) => s.porTrabajador)} desde={desde} alCerrar={() => setPanel(null)} h={h} alta={p.acciones.altaTrabajador} />}
       {h.texto}
 
@@ -293,7 +296,7 @@ export function Ficha(p: PropsFicha) {
             {m.servicios.map((s) => (
               <div key={`${s.texto}-${s.lineaId}`} className="g4-renglon">
                 <span className="g4-cliente-textos"><b>{s.texto}</b>
-                  <span className="g4-pequeno" style={s.especial ? { color: '#1747AE', fontWeight: 600 } : undefined}>{s.detalle}
+                  <span className="g4-pequeno" style={s.especial ? { color: 'var(--g-1747ae, #1747AE)', fontWeight: 600 } : undefined}>{s.detalle}
                     {nivelEnSumied && s.tieneNiveles && s.lineaId && <> · <button type="button" className="g4-enlace g4-enlace-linea" onClick={() => { h.limpiar(); setPanel({ nivel: s.lineaId! }) }}>Cambiar de nivel</button></>}</span>
                   {nivelEnSumied && typeof panel === 'object' && panel?.nivel === s.lineaId && (
                     <CambiarNivel niveles={p.catalogo.servicios.find((x) => x.id === s.servicioId)?.niveles ?? []} desde={desde} h={h} alCerrar={() => setPanel(null)}

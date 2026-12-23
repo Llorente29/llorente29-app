@@ -144,7 +144,7 @@ export default function TrabajadoresPage() {
             </div>
             <div className="au-fila" style={{ flexWrap: 'wrap' }}>
               {CAMPOS.map((c) => (
-                <label key={c.campo} className="au-campo" style={{ width: 190 }} title={c.ayuda}><span>{c.texto}</span>
+                <label key={c.campo} className="au-campo" style={{ width: 215 }} title={c.ayuda}><span>{c.texto}</span>
                   <input className="au-control au-num" aria-label={c.texto} inputMode="decimal" placeholder="0,00" value={String(ficha[c.campo] ?? '')} onChange={(x) => pon({ [c.campo]: x.target.value } as Partial<PersonalAGuardar>)} /></label>
               ))}
             </div>

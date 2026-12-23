@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1542-1",
+  "pr": 1542,
+  "fecha": "2026-12-22T23:14:42Z",
+  "producto": "sumied",
+  "apartado": "Alta en bloque",
+  "frase": "los autónomos de ERP10 se dan de alta de 07:30 a 02:45 (antes, solo de 00:00 a 02:45), así que se termina antes. En horario de trabajo se para sola si Sumied o ERP10 van mal.",
+  "ruta": null
+ },
+ {
+  "id": "1542-2",
+  "pr": 1542,
+  "fecha": "2026-12-22T23:14:42Z",
+  "producto": "sumied",
+  "apartado": "Alta desde ERP10",
+  "frase": "si ERP10 no aclara el territorio, Sumied lo propone por el código postal que ya tiene del cliente y dice de dónde sale.",
+  "ruta": null
+ }
+]

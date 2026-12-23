@@ -22,7 +22,7 @@ import type { Presentado } from '@/modules/conta/services/impuestosService'
 import { cifra } from './analisis'
 
 /** Lo que devuelve conta_impuesto_303_desde_libro: las casillas del libro de IVA del periodo; [46] = [27] − [45]. */
-export interface Iva303DelLibro { desde: string; hasta: string; apuntes: number; '27': number; '45': number; '46': number }
+export interface Iva303DelLibro { desde: string; hasta: string; apuntes: number; '27': number; '45': number; '46': number; /** M303S · En módulos: la 27 es la [54]; la 45, la [57]; y la 46, la [58]. */ simplificado?: boolean }
 
 /** Lo leído para un dato que puede fallar sin tirar la pestaña (p. ej. sin permiso para ver el libro de IVA). */
 export type Leido<T> = { ok: true; datos: T } | { ok: false; error: string }
@@ -84,7 +84,7 @@ export interface ImpuestosAnalisis { cifras: CifraImpuesto[]; filas: FilaImpuest
 
 /** El nombre corto de la lista (el de la maqueta); lo que no está, con el del catálogo. */
 const NOMBRE: Record<string, string> = {
-  '303': 'IVA', '111': 'Retenciones', '115': 'Alquileres', '130': 'Pago a cuenta IRPF', '200': 'Sociedades', '202': 'Pago a cuenta',
+  '303': 'IVA', '111': 'Retenciones', '115': 'Alquileres', '130': 'Pago a cuenta IRPF', '131': 'Pago a cuenta IRPF en módulos', '200': 'Sociedades', '202': 'Pago a cuenta',
   '390': 'Resumen IVA', '190': 'Resumen retenciones', '180': 'Resumen alquileres', '347': 'Operaciones con terceros', '349': 'Operaciones con la UE',
 }
 const nombreModelo = (modelo: string, catalogo: string) => NOMBRE[modelo] ?? catalogo
@@ -142,7 +142,8 @@ export function impuestosDelAnalisis(e: {
         const compensar = previo && previo.resultado === 'to_offset' && previo.importe ? Math.abs(previo.importe) : 0
         ivaValor = Math.round((e.iva.datos['46'] - compensar) * 100) / 100
         ivaDetalle = compensar > 0
-          ? `Libro de IVA: ${cifra(e.iva.datos['46'])}, menos ${cifra(compensar)} a compensar del ${periodoEnPalabras(previo!.periodo)} de ${previo!.ejercicio}`
+          ? `${e.iva.datos.simplificado ? 'Régimen simplificado' : 'Libro de IVA'}: ${cifra(e.iva.datos['46'])}, menos ${cifra(compensar)} a compensar del ${periodoEnPalabras(previo!.periodo)} de ${previo!.ejercicio}`
+          : e.iva.datos.simplificado ? `Régimen simplificado: ${cifra(e.iva.datos['27'])} de tus módulos y autoliquidaciones, menos ${cifra(e.iva.datos['45'])} de bienes de inversión`
           : `Libro de IVA: ${cifra(e.iva.datos['27'])} devengado menos ${cifra(e.iva.datos['45'])} deducible`
         if (ivaValor < 0) ivaNota += ' · a compensar'
       } else if (e.iva && !e.iva.ok) {
@@ -230,7 +231,7 @@ export function impuestosDelAnalisis(e: {
   }
 }
 
-const ORDEN_MODELOS = ['303', '130', '111', '115', '202', '200', '390', '190', '180', '347', '349']
+const ORDEN_MODELOS = ['303', '130', '131', '111', '115', '202', '200', '390', '190', '180', '347', '349']
 function ORDEN(m: string): number { const i = ORDEN_MODELOS.indexOf(m); return i < 0 ? ORDEN_MODELOS.length : i }
 
 export const TEXTO_ESTADO: Record<FilaImpuesto['estado'], string> = { presentado: 'Presentado', por_presentar: 'Por presentar', no_hace_falta: 'No hace falta' }

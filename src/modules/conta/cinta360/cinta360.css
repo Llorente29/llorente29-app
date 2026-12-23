@@ -58,6 +58,8 @@
 .c360 { display: flex; flex-direction: column; height: 100vh; background: var(--c360-fondo); color: var(--c360-tinta); font-family: var(--c360-letra); }
 .c360 *, .c360 *::before, .c360 *::after { box-sizing: border-box; }
 .c360-cuerpo { flex: 1 1 auto; overflow: auto; min-height: 0; }
+/* Una pantalla con su propio marco (el CRM): todo el hueco, y rueda ella por dentro. */
+.c360-entera { height: 100%; }
 
 /* 1 · La franja: marca, pestañas de módulo, buscar, avisos y la persona */
 .c360-franja { background: var(--c360-marca); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px; padding: 8px 20px 0; }
@@ -90,10 +92,28 @@
 .c360-boton[aria-disabled='true']:hover { background: transparent; }
 .c360-numero { font-size: 16px; font-weight: 800; letter-spacing: -0.5px; line-height: 20px; color: var(--c360-primario); }
 
+/* «Más» (22/12): lo del grupo que no es de cada día. La lista se pinta en la raíz del marco, fuera de la cinta, para que en la
+   tableta (la cinta se desliza de lado) no se corte. */
+.c360-mas { min-width: 44px; }
+.c360-mas[aria-expanded='true'] { background: var(--c360-papel); }
+.c360-mas-lista { position: fixed; right: auto; z-index: 40; max-width: min(320px, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto; }
+.c360-mas-lista button[aria-current='page'] { background: var(--c360-cinta-fondo); font-weight: 600; }
+.c360-mas-lista button[aria-disabled='true'] { color: var(--c360-tinta-suave); cursor: default; }
+.c360-mas-lista button[aria-disabled='true']:hover { background: transparent; }
+.c360-mas-lista button:focus-visible { outline: 2px solid var(--c360-primario); outline-offset: -2px; }
+
+/* En un portátil pequeño, los mismos botones más juntos: que la cinta siga en una sola línea. */
+@media (min-width: 1181px) and (max-width: 1420px) {
+  .c360-grupo { padding: 0 5px; }
+  .c360-grupo-botones { gap: 1px; }
+  .c360-grupo-botones .c360-boton { min-width: 52px; padding: 2px 5px; font-size: 11.5px; }
+  .c360-grupo-botones .c360-mas { min-width: 36px; }
+}
+
 /* 3 · La barra de contexto: empresa · periodo, recientes y densidad */
 .c360-contexto { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; padding: 7px 20px; background: var(--c360-contexto); border-bottom: 1px solid var(--c360-contexto-borde); font-size: 13px; }
 .c360-contexto-empresa { display: flex; align-items: center; gap: 8px; }
-.c360-recientes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 420px; justify-content: center; }
+.c360-recientes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1 1 280px; justify-content: center; }
 .c360-recientes-titulo { font-size: 12px; color: var(--c360-tinta-suave); }
 .c360-chip-reciente { font-size: 12.5px; color: var(--c360-marca); text-decoration: none; background: var(--c360-papel); border: 1px solid var(--c360-contexto-borde); border-radius: 999px; padding: 3px 10px; }
 .c360-densidad { display: flex; border: 1px solid var(--c360-contexto-borde); border-radius: 999px; overflow: hidden; background: var(--c360-papel); }
@@ -157,7 +177,13 @@
   min-height: 100%;
 }
 .c360-periodo:empty { display: none; }
-.c360-periodo { display: inline-flex; align-items: center; gap: 6px; }
+/* Aquí fuera no hay fichas del sistema: las que usa el selector de periodo (marco/marco.css), con lo de la cinta. */
+.c360-periodo {
+  display: inline-flex; align-items: center; gap: 6px;
+  --s-2: 6px; --s-3: 10px; --s-linea: 1px; --s-radio-campo: 999px; --s-t-s: 12.5px; --s-t-xs: 11.5px; --s-peso-fuerte: 600;
+  --s-borde-decorativo: var(--c360-contexto-borde); --s-borde-control: var(--c360-primario); --s-superficie: var(--c360-papel);
+  --s-tinta: var(--c360-tinta); --s-apoyo: var(--c360-tinta-suave); --s-foco: 0 0 0 2px var(--c360-primario);
+}
 
 /* 4 · Tableta (Julio, 21/12: «a la vez para ordenador, móvil y tableta»). Por debajo de 768 px manda el móvil de siempre
    (useIsMobile); de 768 a 1180, la misma cinta, sin partirse en dos líneas: las pestañas y la cinta se deslizan de lado,
@@ -191,5 +217,6 @@
 @media (pointer: coarse) {
   .c360-pestana { height: 40px; }
   .c360-boton { min-height: 44px; }
+  .c360-menu button, .c360-menu a { min-height: 44px; display: flex; align-items: center; }
   .c360-chip-reciente, .c360-densidad button { min-height: 36px; display: inline-flex; align-items: center; }
 }

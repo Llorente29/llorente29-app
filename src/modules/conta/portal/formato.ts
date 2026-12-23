@@ -152,7 +152,7 @@ export function documentoLimpio(x: string): string | null {
 
 /** Qué es cada impuesto, para el cliente. */
 export function nombreImpuesto(modelo: string, periodo: string | null, ejercicio: number | null, hoy: Date = new Date()): string {
-  const que: Record<string, string> = { '303': 'IVA', '111': 'Retenciones', '115': 'Retenciones del alquiler', '130': 'Pago a cuenta del IRPF', '202': 'Pago a cuenta de sociedades', '200': 'Impuesto de sociedades', '390': 'Resumen anual del IVA', '190': 'Resumen anual de retenciones', '180': 'Resumen anual del alquiler', '347': 'Operaciones con terceros', '100': 'Renta' }
+  const que: Record<string, string> = { '303': 'IVA', '111': 'Retenciones', '115': 'Retenciones del alquiler', '130': 'Pago a cuenta del IRPF', '131': 'Pago a cuenta del IRPF en módulos', '202': 'Pago a cuenta de sociedades', '200': 'Impuesto de sociedades', '390': 'Resumen anual del IVA', '190': 'Resumen anual de retenciones', '180': 'Resumen anual del alquiler', '347': 'Operaciones con terceros', '100': 'Renta' }
   const nombre = que[modelo] ?? `Modelo ${modelo}`
   // Lo anual, como en la maqueta: «Impuesto de sociedades 2025», sin el modelo.
   if (!periodo || periodo === '0A') return `${nombre}${ejercicio ? ` ${ejercicio}` : ''}`

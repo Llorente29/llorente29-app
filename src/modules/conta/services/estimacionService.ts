@@ -40,13 +40,26 @@ export async function leerRegimen(accountId: string, companyId: string): Promise
   return aRegimen((data as Fila | null)?.tax_regime)
 }
 
-/** Lo cambia. Devuelve la frase de lo que ha quedado (regla 8). */
-export async function guardarRegimen(accountId: string, companyId: string, userId: string | null, r: Regimen, texto: string): Promise<string> {
+/**
+ * Lo cambia. Devuelve la frase de lo que ha quedado (regla 8). Al entrar en módulos o salir de ellos cambian sus modelos (el 131 en vez del
+ * 130, o al revés): se recalculan aquí, y se dice que su I.V.A. se cambia aparte.
+ */
+export async function guardarRegimen(accountId: string, companyId: string, userId: string | null, r: Regimen, texto: string, antes: Regimen | null = null): Promise<string> {
   const { data, error } = await tabla('company_tax_profile').update({ tax_regime: r, updated_by: userId })
     .eq('account_id', accountId).eq('company_id', companyId).select('tax_regime')
   if (error) throw new Error(mensaje('No se ha guardado el régimen', error))
   if (!((data ?? []) as Fila[]).length) throw new Error('No se ha guardado el régimen: la empresa aún no tiene sus impuestos puestos. Ponlos en «Tus impuestos».')
-  return `Guardado: tipo de régimen «${texto}».`
+  const hecho = `Guardado: tipo de régimen «${texto}».`
+  if (antes === r || (antes !== 'objetiva' && r !== 'objetiva')) return hecho
+  const iva = r === 'objetiva' ? 'En módulos, su I.V.A. es el simplificado (o el recargo de equivalencia): míralo en «Tus impuestos».' : 'Si su I.V.A. era el simplificado, cámbialo en «Tus impuestos».'
+  try {
+    // Sin pasar por impuestosService: importarlo aquí hace un ciclo entre trozos del build y la app no arranca (e2e 51210357280).
+    const filas = await rpc<{ modelo: string; presenta: boolean }[]>('conta_impuesto_obligaciones_calcular', { p_company: companyId })
+    const modelos = filas.filter((f) => f.presenta).map((f) => f.modelo).sort()
+    return `${hecho} Sus modelos ahora: ${modelos.join(', ') || 'ninguno'}. ${iva}`
+  } catch (e) {
+    return `${hecho} No se han podido recalcular sus modelos (${e instanceof Error ? e.message : String(e)}): cámbialos en «Tus impuestos». ${iva}`
+  }
 }
 
 /** El catálogo de grupos de un tipo, en orden. */
@@ -323,7 +336,7 @@ export async function leerEmitidasErp10(accountId: string, companyId: string, de
  * abono, en negativo.
  */
 export async function leerRecibidas(accountId: string, companyId: string, desde: string, hasta: string): Promise<FacturaParaLibro[]> {
-  const columnas = 'id, status, doc_kind, invoice_number, code, invoice_date, issuer_name, issuer_tax_id, tax_base_total, tax_total, withholding_amount, grand_total, discarded_at, created_at, approved_at, due_date, paid_at, paid_method, payment_method, raw_document_url, supplier_id, surcharge_total, source, inbox_id'
+  const columnas = 'id, status, doc_kind, invoice_number, code, invoice_date, issuer_name, issuer_tax_id, tax_base_total, tax_total, withholding_amount, grand_total, discarded_at, created_at, approved_at, due_date, paid_at, paid_method, payment_method, raw_document_url, supplier_id, surcharge_total, source, inbox_id, vat_prorrata'
   // LEC1 · Por páginas: un autónomo con más de 1.000 recibidas en el periodo las tiene todas.
   const [conFecha, sinFecha] = await Promise.all([
     paginas<Fila>((a, b) => tabla('supplier_invoice').select(columnas).eq('account_id', accountId).eq('company_id', companyId).gte('invoice_date', desde).lte('invoice_date', hasta).order('invoice_date').order('id').range(a, b)),
@@ -363,7 +376,7 @@ export async function leerRecibidas(accountId: string, companyId: string, desde:
       recibida: {
         introducida: txt(f.created_at)?.slice(0, 10) ?? null, aprobada: txt(f.approved_at)?.slice(0, 10) ?? null, vence: txt(f.due_date), pagada: txt(f.paid_at),
         medio: txt(f.paid_method) ?? txt(f.payment_method), documento: txt(f.raw_document_url), proveedorId: txt(f.supplier_id), recargo: s(f.surcharge_total),
-        origen: origenDe(txt(f.source)), erp10: claves.get(String(f.id)) ?? null, archivo: f.inbox_id ? archivo.get(String(f.inbox_id)) ?? null : null, sinFecha: sinFechaLeida,
+        origen: origenDe(txt(f.source)), erp10: claves.get(String(f.id)) ?? null, archivo: f.inbox_id ? archivo.get(String(f.inbox_id)) ?? null : null, sinFecha: sinFechaLeida, prorrata: f.vat_prorrata === true,
       },
     }
   })

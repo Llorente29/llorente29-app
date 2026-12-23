@@ -227,14 +227,22 @@
 .au-in-ficha > .au-fila > .au-campo { min-width: 0; }
 @media (max-width: 1500px) { .au-in-tabla td.au-corta { max-width: 126px; } .au-in-tabla th, .au-in-tabla td { padding: 0 5px; font-size: 12px; } .au-in-tabla th.au-marca, .au-in-tabla td.au-marca { padding-left: 12px !important; width: 30px; } }
 .au-emitida { padding: 6px 10px; align-items: center; }
-/* REC1 · «Traer de ERP10» dentro de la ficha (el mismo aviso que «Guardar las marcadas»), sus avisos y lo que no es factura. */
+/* REC1 · «Guardar las marcadas» dentro de la ficha, los avisos de «Traer de ERP10» (en su ventana) y lo que no es factura. */
 .au-in-ficha .au-confirmar { margin: 0 0 6px; }
 .au-control-corto { width: 76px; height: 24px !important; display: inline-block; vertical-align: baseline; }
 .au-lista-avisos { margin: 4px 0 0; padding-left: 16px; font-size: 12px; line-height: 16px; max-height: 96px; overflow: auto; }
 .au-error-linea { margin-top: 4px; color: var(--au-mal, #B42318); font-weight: 600; }
 .au-in-lista > .au-caja { margin: 0 16px 6px; padding-top: 6px; padding-bottom: 6px; }
 .au-in-tabla .au-chip + .au-chip { margin-left: 4px; }
-.au-in-lista > .au-traer { margin: 0 16px 6px; }
+/* Título y botones, siempre a la vista; lo que crece (ejercicios, actividades, avisos) se desplaza en medio. */
+.au-traer { width: min(760px, calc(100vw - 32px)); max-width: none; max-height: calc(100vh - 32px); margin: auto; padding: 0; border: 1px solid var(--au-prop-b); border-radius: 10px; background: #fff; color: var(--au-tinta); font-size: 13px; line-height: 1.45; overflow: hidden; box-shadow: 0 10px 40px rgba(0, 0, 0, .3); }
+.au-traer[open] { display: flex; flex-direction: column; }
+.au-traer::backdrop { background: rgba(15, 25, 45, .45); }
+.au-traer b { font-weight: 650; }
+.au-traer > h2 { flex: none; margin: 0; padding: 12px 18px; font-size: 15px; font-weight: 650; color: var(--au-titulo); border-bottom: 1px solid var(--au-borde); }
+.au-traer-cuerpo { flex: 0 1 auto; min-height: 0; overflow: auto; padding: 12px 18px; }
+.au-traer-cuerpo .au-lista-avisos { max-height: none; margin-top: 8px; }
+.au-traer > .au-propuesta-botones { flex: none; margin: 0; padding: 10px 18px; justify-content: flex-end; border-top: 1px solid var(--au-borde); }
 .au-actividades li[data-atada='no'] { color: var(--au-rev); font-weight: 600; }
 /* Lo que no es factura, en una línea encima de la lista: no quita filas a «Últimas facturas». */
 .au-caja-linea { padding-top: 3px !important; padding-bottom: 3px !important; align-items: center; }

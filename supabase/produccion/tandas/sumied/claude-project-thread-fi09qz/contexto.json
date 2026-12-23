@@ -1,0 +1,22 @@
+{
+ "_que": "ESP6 (2330) · añade tres tablas vacías, funciones y dos crons, y cambia con su respaldo las dos funciones del botón «Traer lo nuevo de ERP10». No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-22T16:53Z",
+ "tanda": {
+  "supabase/migrations/20261222T2330_fi09qz_esp6_traida_sola.sql": "17aa17bf8d1f0287878a782f1b8e8631"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_traer_lo_nuevo(uuid,date,date,jsonb,text)",
+   "public.conta_traer_lo_nuevo_conocidos(uuid,date,date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

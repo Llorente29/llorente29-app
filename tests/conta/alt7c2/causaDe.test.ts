@@ -25,7 +25,7 @@ describe('causaDe', () => {
     const casos: [string, string, string][] = [
       ['Ya está: 9301 es Fulano.', 'saltado', 'ya_en_sumied'],
       ['El NIF ya está en una empresa de la cuenta (Mengano). ¿Es esta? Atarla al código 9301.', 'saltado', 'nif_en_cuenta'],
-      ['Está en módulos en ERP10; Sumied aún no lleva módulos (131 ni IVA simplificado).', 'saltado', 'modulos'],
+      ['Está en módulos en ERP10: se da de alta en módulos.', 'saltado', 'modulos'],
       ['ERP10 trae un tipo de contabilidad que Sumied no conoce (7).', 'fallo', 'propuesta_tipo_contabilidad'],
       ['ERP10 no da el CIF de la empresa.', 'fallo', 'propuesta_sin_cif'],
       ['ERP10 no trae ninguna actividad.', 'fallo', 'propuesta_sin_actividad'],
@@ -37,7 +37,7 @@ describe('causaDe', () => {
       expect([v.tipo, 'causa' in v ? v.causa : '']).toEqual([tipo, causa])
     }
     // Con varios frenos manda el que necesita una persona.
-    const v = causaDe(salida(409, { error: 'x', frenos: ['ERP10 no da el CIF de la empresa.', 'Está en módulos en ERP10; Sumied aún no lleva módulos (131 ni IVA simplificado).'] }))
+    const v = causaDe(salida(409, { error: 'x', frenos: ['ERP10 no da el CIF de la empresa.', 'Está en módulos en ERP10: se da de alta en módulos.'] }))
     expect(v).toMatchObject({ tipo: 'saltado', causa: 'modulos' })
   })
 
@@ -46,12 +46,12 @@ describe('causaDe', () => {
     expect(causaDe(salida(409, { error: 'x', pideTerritorio: true }))).toMatchObject({ tipo: 'saltado', causa: 'territorio' })
   })
 
-  it('lecturas de ERP10: tarde y 5xx pasajeros; no existe, repetidas y claves fijos', () => {
+  it('lecturas de ERP10: tarde, 5xx y 400 (LOTE22) pasajeros; no existe, repetidas y claves fijos', () => {
     expect(causaDe(salida(504, { error: 'ERP10 tarda más de 2 minutos' }))).toMatchObject({ tipo: 'fallo', causa: 'erp10_tarde', pasajero: true })
     expect(causaDe(salida(502, { error: 'ERP10 contesta 503 al leer la empresa 9301: ¿es el código correcto?' }))).toMatchObject({ causa: 'erp10_5xx', pasajero: true })
     expect(causaDe(salida(502, { error: 'ERP10 contesta 429 al leer la empresa 9301: ¿es el código correcto?' }))).toMatchObject({ causa: 'erp10_5xx', pasajero: true })
     expect(causaDe(salida(502, { error: 'ERP10 contesta 404 al leer la empresa 9301: ¿es el código correcto?' }))).toMatchObject({ causa: 'erp10_no_existe', pasajero: false })
-    expect(causaDe(salida(502, { error: 'ERP10 contesta 400 al leer la empresa 9301: ¿es el código correcto?' }))).toMatchObject({ causa: 'erp10_no_existe', pasajero: false })
+    expect(causaDe(salida(502, { error: 'ERP10 contesta 400 al leer la empresa 9301: ¿es el código correcto?' }))).toMatchObject({ causa: 'erp10_5xx', pasajero: true })
     expect(causaDe(salida(502, { error: 'ERP10 ha dado filas repetidas al paginar (así que puede faltar alguna): no se ha traído nada. Vuelve a intentarlo.' }))).toMatchObject({ causa: 'erp10_repetidas', pasajero: false })
     expect(causaDe(salida(502, { error: 'ERP10 contesta 401 al leer la empresa 9301: ¿es el código correcto?' }))).toMatchObject({ causa: 'erp10_claves' })
   })

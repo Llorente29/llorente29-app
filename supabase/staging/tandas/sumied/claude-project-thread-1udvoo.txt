@@ -1,0 +1,3 @@
+# ESP7c · Igualar no espera a que acabe de salir todo a ERP10: desde la rama, en ROLLBACK, con su prueba.
+supabase/migrations/20261223T1400_1udvoo_esp7c_mientras_sale.sql
+supabase/staging/sql/20261223_1udvoo_esp7c_mientras_sale_prueba.sql

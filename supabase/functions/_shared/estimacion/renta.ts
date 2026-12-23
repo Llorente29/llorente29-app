@@ -195,7 +195,7 @@ export function rendimientoRenta(e: EntradaRenta): ResultadoRenta {
     const id = actDe(a)
     const b = bloque(id)
     if (!a.grupo || !g || !g.casilla130) {
-      fuera({ casilla: '—', tipo: 'gastos', grupo: a.grupo, descripcion: g?.descripcion ?? (a.grupo ? `Grupo ${a.grupo} (no está en el catálogo)` : 'Sin grupo'), como: g?.noComputa ? 'No deducible (como en el 130)' : a.grupo === '29' ? 'Bien de inversión: se amortiza (grupos 22 y 23)' : 'Sin grupo que compute: no entra en el 130 ni en la Renta' }, computaDe(a))
+      fuera({ casilla: '—', tipo: 'gastos', grupo: a.grupo, descripcion: g?.descripcion ?? (a.grupo ? `Grupo ${a.grupo} (no está en el catálogo)` : 'Sin grupo'), como: g?.noComputa ? 'No deducible (como en el 130)' : a.grupo === '30' ? 'Bien de inversión: se amortiza (grupos 22 y 23)' : a.grupo === '29' ? 'Suplido, o bien de inversión que se amortiza (grupos 22 y 23)' : 'Sin grupo que compute: no entra en el 130 ni en la Renta' }, computaDe(a))
       continue
     }
     if (a.grupo === '28' && modalidad === 'simplificada') {

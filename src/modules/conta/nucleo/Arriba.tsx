@@ -25,6 +25,7 @@ import { rutaAltaEmpresa, rutaConta } from '@/config/navegacion'
 import { signOut } from '@/services/authService'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { fraseInactiva } from '@/modules/conta/services/empresasInactivasService'
+import { Campana } from '@/modules/conta/avisos/Campana'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { BotonCambiarEmpresa } from '@/modules/conta/seleccion/SeleccionEmpresa'
 import { useSeleccionEmpresa } from '@/modules/conta/seleccion/contexto'
@@ -232,6 +233,7 @@ export function Arriba({ marca, ejercicios, ejercicio, elegirEjercicio, abrirBus
         <button type="button" className="k-buscador" onClick={abrirBuscador} aria-keyshortcuts="Control+K">
           <span>Buscar un proveedor, un número de factura, un importe…</span>
         </button>
+        <Campana clase="k-campana" />
         <Persona nombre={nombre} prefs={prefs} cambiar={cambiar} solo={solo} ctx={ctx} abrirBuscador={abrirBuscador} />
       </div>
     </header>

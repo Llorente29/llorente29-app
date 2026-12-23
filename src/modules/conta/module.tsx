@@ -15,6 +15,7 @@ import type { ModuleDefinition } from '@/shell/types'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import '@/modules/conta/estilo'
 import { MarcoSegun } from '@/modules/conta/nucleo/MarcoSegun'
+import { EnLaCinta } from '@/modules/conta/cinta360/EnLaCinta'
 import { registrarRutasDelNucleo } from '@/modules/conta/nucleo/rutas'
 import { EmpresasProveedor } from '@/modules/conta/empresa/EmpresasProveedor'
 import AjustesPage from '@/modules/conta/pages/AjustesPage'
@@ -123,7 +124,9 @@ import IndicadoresPage from '@/modules/conta/crm/indicadores/IndicadoresPage'
 import CrmCobrosPage from '@/modules/conta/crm/cobros/CobrosPage'
 import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
 import CrmRepartoPage from '@/modules/conta/crm/reparto/RepartoPage'
+import CrmConstitucionesPage from '@/modules/conta/crm/constituciones/ConstitucionesPage'
 import CrmPlantillasPage from '@/modules/conta/crm/plantillas/PlantillasPage'
+import AgentesPage from '@/modules/conta/crm/agentes/AgentesPage'
 import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
 import CrmClientesPage from '@/modules/conta/crm/clientes/ClientesPage'
 import CrmFichaClientePage from '@/modules/conta/crm/clientes/ficha/FichaPage'
@@ -168,7 +171,8 @@ const enMarco = (pagina: ReactNode, _ejemplo: string, sinPregunta = true) => (
 )
 // CRM11 (módulo 1 del mapa del CRM, aprobado por Julio el 12/12) · El CRM, a pantalla completa con su propio marco
 // (MarcoCrm, con «Volver a Sumied»): fuera de las ventanas de Sumied, que se recuperan tal cual al volver.
-const enCrm = (pagina: ReactNode) => <EmpresasProveedor>{pagina}</EmpresasProveedor>
+// 21/12 · Con `sumied_cinta`, dentro de la cinta y con su color (cinta360/EnLaCinta).
+const enCrm = (pagina: ReactNode) => <EmpresasProveedor><EnLaCinta>{pagina}</EnLaCinta></EmpresasProveedor>
 // Paso 2 de Sumied (20/12) · La piel de la cinta (maqueta «ERP 360 del despacho»), detrás de `sumied_cinta`: el marco lo
 // elige MarcoSegun para todas las pantallas de `enMarco`; el Inicio, además, cambia su contenido (SegunCinta).
 
@@ -400,9 +404,13 @@ export const contaModule: ModuleDefinition = {
     // IND0 · Dirección › Indicadores (fase 0 de los indicadores del despacho).
     { path: 'crm/indicadores', element: enCrm(<IndicadoresPage />) },
     { path: 'crm/cobros', element: enCrm(<CrmCobrosPage />) },
+    // CIR1 · El tablero de constituciones por CIRCE.
+    { path: 'crm/constituciones', element: enCrm(<CrmConstitucionesPage />) },
     { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
     { path: 'crm/responsables-bitrix', element: enCrm(<CrmRepartoPage />) },
     { path: 'crm/plantillas', element: enCrm(<CrmPlantillasPage />) },
+    // IAN4 · Agentes: preguntar lo que sea del despacho y pedir informes.
+    { path: 'crm/agentes', element: enCrm(<AgentesPage />) },
     { path: 'crm/tareas', element: enCrm(<CrmTareasPage />) },
     { path: 'crm/clientes', element: enCrm(<CrmClientesPage />) },
     // CRM25 · La bandeja de duplicados y relaciones (módulo 3, PR 4).

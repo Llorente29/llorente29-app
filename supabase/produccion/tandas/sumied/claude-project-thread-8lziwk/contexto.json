@@ -1,0 +1,8 @@
+{
+ "_que": "AVI1 · una tabla de paso vacía, tres columnas, tres funciones y doce disparadores AFTER; cuatro funciones cambiadas en caliente, misma firma y con respaldo. Ninguna fila cambia. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-21T22:15Z",
+ "tanda": {
+  "supabase/migrations/20261221T2215_8lziwk_avi1_aviso_al_incluir.sql": "53ba89ab872174b0b21dbfd84814fbee"
+ },
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

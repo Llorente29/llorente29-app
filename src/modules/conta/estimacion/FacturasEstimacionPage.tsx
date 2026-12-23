@@ -45,6 +45,7 @@ import {
   guardarFactura, guardarVarias, importeParaLaBase, leerCargosBanco, leerEmitidas, leerExtrasEmitidas, leerGruposPuestos, leerNoFacturas, leerRecibidas, quitarDeLosLibros, quitarVarias,
   type CobroAGuardar, type ExtraEmitida, type LineaAGuardar, type NoFactura,
 } from '@/modules/conta/services/estimacionService'
+import { guardarProrrataRecibida, leerProrrataDelAnio } from '@/modules/conta/services/prorrataService'
 import { traerEstimacionDeErp10, type TraidoDeErp10 } from '@/modules/conta/services/erp10ApiService'
 import { cargoQuePaga, datosDelCargo, gruposPorProveedor, medioDelCargo, nifClave, operacionRecibida, pareceFactura, CORTO_ORIGEN, TEXTO_ORIGEN, type CargoBanco } from './recibidas'
 import { actividadParaGrupo, actividadPropuesta, contextoDe, eur, fechaEs, grupoDeFactura, historialDeFacturas, repartida, type FacturaParaLibro, type GrupoPuesto, type TipoLibro } from './libro'
@@ -52,6 +53,7 @@ import { POR_ASIGNAR, type ResolucionActividad } from './actividad'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
+import VentanaTraer from './VentanaTraer'
 import { PdfDeLaFactura } from './PdfDeLaFactura'
 import { fraseSinPdfErp10, leerPdfDeErp10 } from './pdfDeErp10'
 import './estimacion.css'
@@ -248,6 +250,19 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     const url = emitidas || rutaErp10 ? await urlDelPdf(rutaPdf) : await getReceiptFileUrl(rutaPdf)
     return url ? { url, foto: !emitidas && !rutaErp10 && !/\.pdf($|\?)/i.test(rutaPdf) } : null
   } : null, `pdf:${rutaPdf}`)
+
+  // PRO1 · Con prorrata ESPECIAL, cada recibida dice si la lleva (en la general la llevan todas; en las traídas manda la marca de ERP10).
+  const prorrata = useLeer(!emitidas && f && e.companyId ? () => leerProrrataDelAnio(e.companyId!, Number(f.fecha.slice(0, 4))) : null, `prorrata:${e.companyId}:${emitidas}:${f?.fecha.slice(0, 4)}`)
+  const conCasillaProrrata = !!f?.recibida && f.recibida.origen !== 'erp10' && prorrata.datos?.tipo === 'E'
+  const marcarProrrata = async (si: boolean) => {
+    if (!f) return
+    setGuardando(true)
+    try {
+      await guardarProrrataRecibida(f.id, si, null)
+      setAviso({ tono: 'ok', texto: si ? `Guardado: la ${f.numero} lleva prorrata; en el 303 se deduce el % del año de su I.V.A.` : `Guardado: la ${f.numero}, sin prorrata; en el 303 se deduce todo su I.V.A.` })
+      setVuelta((v) => v + 1)
+    } catch (err) { setAviso({ tono: 'mal', texto: `No se ha guardado la prorrata: ${err instanceof Error ? err.message : String(err)}` }) } finally { setGuardando(false) }
+  }
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que={titulo} />
@@ -459,6 +474,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                   <div className="au-bloque au-b-iva">
                     <div className="au-bloque-cab"><h3>I.V.A.</h3>
                       <span className="au-bloque-pie">
+                        {conCasillaProrrata && <label className="au-check" title="Prorrata especial: esta factura deduce el % del año"><input type="checkbox" checked={f.recibida?.prorrata === true} disabled={guardando} onChange={(x) => void marcarProrrata(x.target.checked)} /> Prorrata I.V.A.</label>}
                         {filasIva < 4 && <button type="button" className="au-enlace" onClick={() => setMasIva((n) => n + 1)}>+ otra línea</button>}
                         {!verRecargo && <button type="button" className="au-enlace" onClick={() => setConRecargo(true)}>+ Recargo eq.</button>}
                       </span>
@@ -606,9 +622,12 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
               {!lasMarcadas.length && !emitidas && !(r.datos?.noFacturas.length) && <span className="au-leyenda"><i aria-hidden /> Propuesto por Sumied</span>}
             </div>
             {traer && (
-              <div className="au-caja au-confirmar au-traer" data-tono="prop" role="dialog" aria-label="Traer de ERP10" data-prueba="traer-erp10">
-                <span className="au-ic">S</span>
-                <div>
+              <VentanaTraer ocupada={traer.fase === 'mirando' || traer.fase === 'trayendo'} alCerrar={() => setTraer(null)} botones={<>
+                  <button type="button" className="au-hb" disabled={traer.fase === 'mirando' || traer.fase === 'trayendo'} onClick={() => setTraer(null)}>Cancelar</button>
+                  {(traer.fase === 'pedir' || traer.fase === 'mirando')
+                    ? <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'mirando'} onClick={() => void mirarErp10(true)}>{traer.fase === 'mirando' ? 'Mirando ERP10…' : 'Mirar qué entraría'}</button>
+                    : <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'trayendo' || nTraer + nCorregir === 0} onClick={() => void mirarErp10(false)}>{traer.fase === 'trayendo' ? 'Trayendo…' : nTraer + nCorregir === 0 ? 'Nada que traer' : nTraer === 0 ? `Corregir ${nCorregir}` : nCorregir === 0 ? `Traer ${nTraer}` : `Traer ${nTraer} y corregir ${nCorregir}`}</button>}
+                </>}>
                   {traer.fase === 'pedir' || traer.fase === 'mirando' ? (
                     <>Traer de ERP10 las facturas recibidas y los otros gastos de <b>todo el histórico</b> (todos los ejercicios). Entran <b>guardadas</b>, con su grupo y su número de ERP10 (ya las aprobó el despacho allí), una sola vez, y cada una en la actividad de Sumied con su mismo epígrafe. Primero miro qué entraría: no entra nada hasta que pulses «Traer».</>
                   ) : traer.res ? (
@@ -622,17 +641,10 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                         </table>
                       )}
                       {traer.res.actividades.length > 0 && <ul className="au-lista-avisos au-actividades" aria-label="Actividades de ERP10">{traer.res.actividades.map((x) => <li key={x.numero} data-atada={x.atada ? 'si' : 'no'}>{x.texto}</li>)}</ul>}
-                      {traer.res.avisos.length > 0 && <ul className="au-lista-avisos">{traer.res.avisos.slice(0, 8).map((x) => <li key={x}>{x}</li>)}{traer.res.avisos.length > 8 && <li>y {traer.res.avisos.length - 8} más.</li>}</ul>}</>
+                      {traer.res.avisos.length > 0 && <ul className="au-lista-avisos">{traer.res.avisos.map((x) => <li key={x}>{x}</li>)}</ul>}</>
                   ) : null}
                   {traer.error && <div className="au-error-linea" role="alert">{traer.error}</div>}
-                </div>
-                <div className="au-propuesta-botones">
-                  <button type="button" className="au-hb" disabled={traer.fase === 'mirando' || traer.fase === 'trayendo'} onClick={() => setTraer(null)}>Cancelar</button>
-                  {(traer.fase === 'pedir' || traer.fase === 'mirando')
-                    ? <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'mirando'} onClick={() => void mirarErp10(true)}>{traer.fase === 'mirando' ? 'Mirando ERP10…' : 'Mirar qué entraría'}</button>
-                    : <button type="button" className="au-hb" data-tipo="pri" disabled={traer.fase === 'trayendo' || nTraer + nCorregir === 0} onClick={() => void mirarErp10(false)}>{traer.fase === 'trayendo' ? 'Trayendo…' : nTraer + nCorregir === 0 ? 'Nada que traer' : nTraer === 0 ? `Corregir ${nCorregir}` : nCorregir === 0 ? `Traer ${nTraer}` : `Traer ${nTraer} y corregir ${nCorregir}`}</button>}
-                </div>
-              </div>
+              </VentanaTraer>
             )}
             {confirmando && lasMarcadas.length > 0 && (
               <div className="au-caja au-confirmar" data-tono="prop" role="alertdialog" aria-label="Guardar las marcadas" data-prueba="confirmar-bloque">

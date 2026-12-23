@@ -1,0 +1,5 @@
+# ALM1 y CFG1 · El parte de clientes de Alma y qué hace cada agente solo: solo añaden; sus pruebas detrás, en ROLLBACK y con datos inventados.
+supabase/migrations/20261222T1800_alm1_parte_clientes.sql
+supabase/migrations/20261222T1900_cfg1_trabajos_de_agentes.sql
+supabase/staging/sql/20261222_alm1_parte_clientes_prueba.sql
+supabase/staging/sql/20261222_cfg1_trabajos_de_agentes_prueba.sql
