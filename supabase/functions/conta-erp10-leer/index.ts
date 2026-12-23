@@ -309,11 +309,11 @@ Deno.serve(async (req) => {
 async function conocidosDeSumied(srv: any, accountId: string, companyId: string): Promise<Conocido[]> {
   const r: Conocido[] = [];
   for (let i = 0; ; i += 1000) {
-    const { data, error } = await srv.from("conta_erp10_envio").select("erp10_serie, erp10_documento, cobro_serie, cobro_documento")
+    const { data, error } = await srv.from("conta_erp10_envio").select("erp10_serie, erp10_documento, cobro_serie, cobro_documento, partes")
       .eq("account_id", accountId).eq("company_id", companyId).eq("estado", "en_erp10").order("id").range(i, i + 999);
     if (error) throw new Error(`No se ha podido leer lo que salió de Sumied: ${error.message}`);
-    const xs = (data ?? []) as { erp10_serie: string | null; erp10_documento: number | null; cobro_serie: string | null; cobro_documento: number | null }[];
-    for (const x of xs) { r.push({ serie: x.erp10_serie, documento: x.erp10_documento }); if (x.cobro_documento != null) r.push({ serie: x.cobro_serie, documento: x.cobro_documento }); }
+    const xs = (data ?? []) as { erp10_serie: string | null; erp10_documento: number | null; cobro_serie: string | null; cobro_documento: number | null; partes: { serie?: string; documento?: number }[] | null }[];
+    for (const x of xs) { r.push({ serie: x.erp10_serie, documento: x.erp10_documento }); if (x.cobro_documento != null) r.push({ serie: x.cobro_serie, documento: x.cobro_documento }); for (const q of x.partes ?? []) if (q.documento != null) r.push({ serie: q.serie ?? null, documento: q.documento }); }
     if (xs.length < 1000) break;
   }
   for (let i = 0; ; i += 1000) {

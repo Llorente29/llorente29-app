@@ -39,8 +39,8 @@ export interface DiaQueSale {
   entryId: string; fecha: string; local: string | null; rango: string; facturas: number; importe: number
   /** R16 · Repartido como su libro de IVA: cada factura (serie, con NIF o devolución), a quién y cuánto. Null: una sola factura. */
   partes: { clase: 'serie' | 'nif' | 'devolucion'; numero: string; cliente: string; nif: string | null; total: number }[] | null
-  /** R16 · Por qué no sale por la conexión con ERP10 (un día repartido sale por el fichero). */
-  porLaConexion: string | null
+  /** R16b · Alguna de sus facturas no cabe en el Excel (más de cuatro cuentas de ventas): sale solo por la conexión con ERP10. */
+  soloConexion: boolean
 }
 
 export interface Salida {
@@ -73,13 +73,15 @@ export interface Salida {
     /** X10c · Con la emitida para la conexión con ERP10 y su PDF (ruta guardada y nombre). */
     expedidas: { entryId: string; fila: Fila; api?: EmitidaParaApi; pdf?: { ruta: string; nombre: string } | null }[]
     /** X10b · Con la recibida para la conexión con ERP10 y su PDF (ruta guardada y nombre). */
-    recibidas: { entryId: string; fila: Fila; api?: RecibidaParaApi; pdf?: { ruta: string; nombre: string } | null }[]
+    recibidas: { entryId: string; fila: Fila; api?: RecibidaParaApi; pdf?: { ruta: string; nombre: string } | null; soloConexion?: boolean }[]
     /** X07 · Cada asiento, con sus filas (una por apunte, numeradas en A). X08: también el cobro de cada día. */
     asientos: { entryId: string; filas: Fila[]; api?: AsientoParaApi }[]
     /** X08 · Cada día del TPV, su fila de expedidas (el resumen del día). R07: con el asiento de su cobro, si va en dos.
      *  X10e · Con la factura del día para la conexión (`api`) y su cobro: el asiento armado (mismo asiento que el día)
      *  o el del cobro del día (`cobroId`), con su forma para la conexión y sus filas. */
-    dias: { entryId: string; filas: Fila[]; cobroId?: string; api?: DiaParaApi; porLaConexion?: string; cobro?: { entryId: string; api: AsientoParaApi; filas: Fila[] } }[]
+    dias: { entryId: string; filas: Fila[]; cobroId?: string; api?: DiaParaApi; cobro?: { entryId: string; api: AsientoParaApi; filas: Fila[] }
+      /** R16b · En un día de dos asientos, lo que la factura del día lleva a gasto (una invitación), en su asiento; y si solo sale por la conexión. */
+      gasto?: { api: AsientoParaApi; filas: Fila[] }; soloConexion?: boolean }[]
     pdfs: { nombre: string; ruta: string; entryId: string }[]
   }
   /** Lo que suma lo que sale (para la confirmación). */
@@ -151,7 +153,7 @@ export function armarSalida(ps: PorSalir, rs: RecibidasPorSalir, em: EmitidasPor
   const prepA1 = cruce.size ? prepararAsientos([...as.asientos, ...armados(filasD0)], { plan, largo: ps.largo, yaSalidas, noCaben: cruce }) : prepA0
   // Un día sale con su cobro o no sale (si su cobro no pudiera ir al fichero de asientos).
   const conCobro = new Set(prepA1.asientos.map((a) => a.entryId))
-  const filasD = filasD0.filter((d) => conCobro.has(d.cobroId ?? d.entryId))
+  const filasD = filasD0.filter((d) => conCobro.has(d.cobroId ?? d.entryId) && (!d.cobro || conCobro.has(d.entryId)))
   // R07 · Y un cobro del día no sale sin su factura del día (se dice, regla 7): los asientos se numeran otra vez sin él.
   const salenCobros = new Set(filasD.map((d) => d.cobroId).filter((k): k is string => !!k))
   const cobrosSolos = prepA1.asientos.filter((a) => cobrosDelDiario.has(a.entryId) && !salenCobros.has(a.entryId)).map((a) => a.entryId)
@@ -237,7 +239,7 @@ export function armarSalida(ps: PorSalir, rs: RecibidasPorSalir, em: EmitidasPor
   const totalAsientos = sumaP(asientos)
   const npA = noPuedenSalir.filter((x) => x.clase === 'asiento').length
   // X08 · Los días del TPV que salen, y lo que suman.
-  const tpv: DiaQueSale[] = filasD.map((d) => ({ entryId: d.entryId, fecha: d.fecha, local: d.local, rango: d.numero, facturas: d.facturas, importe: d.total, partes: d.partes, porLaConexion: d.porLaConexion }))
+  const tpv: DiaQueSale[] = filasD.map((d) => ({ entryId: d.entryId, fecha: d.fecha, local: d.local, rango: d.numero, facturas: d.facturas, importe: d.total, partes: d.partes, soloConexion: d.soloConexion }))
   const totalDias = tpv.reduce((t, d) => t + c(d.importe), 0) / 100
   const facturasDias = tpv.reduce((t, d) => t + d.facturas, 0)
   const npD = noPuedenSalir.filter((x) => x.clase === 'dia').length
@@ -291,14 +293,16 @@ export function armarSalida(ps: PorSalir, rs: RecibidasPorSalir, em: EmitidasPor
         pdf: f.pdf && porId.get(f.entryId)?.pdf ? { ruta: porId.get(f.entryId)!.pdf!.ruta, nombre: f.pdf } : null,
       })),
       recibidas: filasR.map((f) => ({
-        entryId: f.entryId, fila: f.fila, api: f.api,
+        entryId: f.entryId, fila: f.fila, api: f.api, ...(f.soloConexion ? { soloConexion: true } : {}),
         pdf: f.pdf && porId.get(f.entryId)?.pdf ? { ruta: porId.get(f.entryId)!.pdf!.ruta, nombre: f.pdf } : null,
       })),
       // X10d · El asiento para la conexión con ERP10; los cobros de los días del TPV, no sueltos: salen con su día (X10e).
       asientos: prepA.asientos.map((a) => ({ entryId: a.entryId, filas: a.filas, ...(esDia.has(a.entryId) ? {} : { api: a.api }) })),
       dias: filasD.map((d) => {
         const cobro = prepA.asientos.find((a) => a.entryId === (d.cobroId ?? d.entryId))
-        return { entryId: d.entryId, filas: d.filas, ...(d.cobroId ? { cobroId: d.cobroId } : {}), ...(d.api ? { api: d.api } : {}), ...(d.porLaConexion ? { porLaConexion: d.porLaConexion } : {}),
+        const gasto = d.cobroId && d.cobro ? prepA.asientos.find((a) => a.entryId === d.entryId) : undefined
+        return { entryId: d.entryId, filas: d.filas, ...(d.cobroId ? { cobroId: d.cobroId } : {}), api: d.api, ...(d.soloConexion ? { soloConexion: true } : {}),
+          ...(gasto ? { gasto: { api: gasto.api, filas: gasto.filas } } : {}),
           ...(cobro ? { cobro: { entryId: cobro.entryId, api: cobro.api, filas: cobro.filas } } : {}) }
       }),
       pdfs,
@@ -336,24 +340,47 @@ export function soloUna(x: Salida, entryId: string): Salida | null {
 }
 
 /**
- * ESP5 · Lo que va al Excel: todo menos las rectificativas, que solo salen por la conexión (el Excel de ERP10 no tiene columna
- * para la factura que corrigen, y entrarían como una factura negativa cualquiera). `fuera`: las que se quedan, para decirlo.
+ * ESP5 · Lo que va al Excel: todo menos lo que solo sale por la conexión. `fuera`, lo que se queda, para decirlo:
+ *   · las rectificativas (el Excel de ERP10 no tiene columna para la factura que corrigen);
+ *   · R16b · lo que lleva más cuentas de las que caben en su fila: una recibida con más de dos de gasto y un día de ventas con
+ *     más de cuatro de ventas en una factura, con su cobro. Los asientos que quedan se numeran otra vez desde el 1.
  */
-export function paraElExcel(x: Salida): { salida: Salida; fuera: string[] } {
-  const son = x.ficheros.expedidas.filter((f) => f.api?.rectifica)
-  if (!son.length) return { salida: x, fuera: [] }
-  const ids = new Set(son.map((f) => f.entryId))
-  const emitidas = x.listas.emitidas.filter((f) => !ids.has(f.entryId))
+export type FueraDelExcel = { rectificativas: string[]; recibidas: string[]; dias: string[] }
+export const cuantosFuera = (f: FueraDelExcel) => f.rectificativas.length + f.recibidas.length + f.dias.length
+export function paraElExcel(x: Salida): { salida: Salida; fuera: FueraDelExcel } {
+  const rect = x.ficheros.expedidas.filter((f) => f.api?.rectifica)
+  const rec = x.ficheros.recibidas.filter((f) => f.soloConexion)
+  const dias = x.ficheros.dias.filter((d) => d.soloConexion)
+  const fuera: FueraDelExcel = { rectificativas: rect.map((f) => f.api!.numero), recibidas: rec.map((f) => f.api!.numero), dias: dias.map((d) => d.api!.fechaFactura) }
+  if (!cuantosFuera(fuera)) return { salida: x, fuera }
+  const ids = new Set([...rect, ...rec, ...dias].map((f) => f.entryId).concat(dias.flatMap((d) => (d.cobroId ? [d.cobroId] : []))))
+  const quedan = <T extends { entryId: string }>(fs: readonly T[]) => fs.filter((f) => !ids.has(f.entryId))
   const nombres = new Set(x.ficheros.pdfs.filter((p) => ids.has(p.entryId)).map((p) => p.nombre))
+  const colA = columnasAsientos()['001'] - 1
+  const asientos = quedan(x.ficheros.asientos)
+  const suma = (fs: readonly { importe: number }[]) => fs.reduce((t, f) => t + c(f.importe), 0) / 100
+  const emitidas = quedan(x.listas.emitidas), recibidas = quedan(x.listas.recibidas), tpv = quedan(x.listas.tpv)
   return {
     salida: {
       ...x,
-      listas: { ...x.listas, emitidas, pdf: x.listas.pdf.filter((p) => !nombres.has(p.nombre)) },
-      ficheros: { ...x.ficheros, expedidas: x.ficheros.expedidas.filter((f) => !ids.has(f.entryId)), pdfs: x.ficheros.pdfs.filter((p) => !ids.has(p.entryId)) },
-      totalEmitidas: emitidas.reduce((t, f) => t + c(f.importe), 0) / 100,
+      listas: { ...x.listas, emitidas, recibidas, tpv, pdf: x.listas.pdf.filter((p) => !nombres.has(p.nombre)) },
+      ficheros: {
+        ...x.ficheros, expedidas: quedan(x.ficheros.expedidas), recibidas: quedan(x.ficheros.recibidas), dias: quedan(x.ficheros.dias), pdfs: quedan(x.ficheros.pdfs),
+        asientos: asientos.length === x.ficheros.asientos.length ? asientos
+          : asientos.map((a, n) => ({ ...a, filas: a.filas.map((f) => f.map((v, i) => (i === colA ? n + 1 : v))) })),
+      },
+      totalEmitidas: suma(emitidas), totalRecibidas: suma(recibidas), totalDias: suma(tpv),
     },
-    fuera: son.map((f) => f.api!.numero),
+    fuera,
   }
+}
+
+/** R16b · Lo que no va en el Excel, en palabras: «la rectificativa R-1, las recibidas A y B y 3 días de ventas». */
+export function fueraEnPalabras(f: FueraDelExcel): string {
+  const lista = (uno: string, varios: string, xs: string[]) => (!xs.length ? [] : [xs.length === 1 ? `${uno} ${xs[0]}` : `${varios} ${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`])
+  const dma = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`
+  const t = [...lista('la rectificativa', 'las rectificativas', f.rectificativas), ...lista('la recibida', 'las recibidas', f.recibidas), ...lista('las ventas del', 'las ventas del', f.dias.map(dma))]
+  return t.length > 1 ? `${t.slice(0, -1).join(', ')} y ${t[t.length - 1]}` : t[0] ?? ''
 }
 
 /** El mes en palabras: «noviembre de 2026». */

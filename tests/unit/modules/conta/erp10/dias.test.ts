@@ -124,10 +124,12 @@ describe('El número: el rango del día, en sus campos', () => {
 })
 
 describe('Las contrapartidas: las cuentas de ventas del asiento del día', () => {
-  it('hasta cuatro; con cinco, no sale y lo dice', () => {
+  it('hasta cuatro, en el Excel; con cinco (R16b), sale solo por la conexión, con las cinco', () => {
     const cinco = [1, 2, 3, 4, 5].map((k) => L(`7000000${k}`, 0, 100))
-    expect(leerDia(dia(10, { lineas: [L('57000000', 550, 0), L('47700000', 0, 50, [10, 500]), ...cinco] }), CONTADO))
-      .toMatchObject({ porque: 'Reparte las ventas en 5 cuentas y ERP10 admite 4 al importar. No sale.' })
+    const plan = new Map([...PLAN, ...cinco.map((l) => [l.cuenta, '700'] as [string, string])])
+    const con = (ks: typeof cinco) => prepararDiasTpv([dia(10, { lineas: [L('57000000', 550, 0), L('47700000', 0, 50, [10, 500]), ...ks] })], CONTADO, { ...OPC, plan }).dias[0]
+    expect(con(cinco)).toMatchObject({ soloConexion: true, api: { ingresos: cinco.map((l) => ({ cuenta: l.cuenta, importe: 10000 })) } })
+    expect(con([L('70000001', 0, 200), ...cinco.slice(1, 4)]).soloConexion).toBe(false)
   })
   it('las ventas que no suman la base del I.V.A. no salen', () => {
     expect(leerDia(dia(11, { lineas: [L('57000000', 550, 0), L('47700000', 0, 50, [10, 400]), L('70000000', 0, 500)] }), CONTADO))
@@ -157,7 +159,7 @@ describe('En la salida del mes (armarSalida)', () => {
   it('la fila de los días: cuántos salen, cuántas facturas del TPV, su importe, y los que no pueden salir', () => {
     expect(s.filas.find((f) => f.id === 'tpv')).toEqual({ id: 'tpv', que: 'Días de ventas del TPV', cuantos: 1, importe: 550, sale: true, estado: 'Mira esto',
       texto: '48 facturas del TPV, una factura por día · 2 no pueden salir' })
-    expect(s.listas.tpv).toEqual([{ entryId: id(1), fecha: '2026-10-05', local: 'Revo', rango: '5001–5048', facturas: 48, importe: 550, partes: null, porLaConexion: null }])
+    expect(s.listas.tpv).toEqual([{ entryId: id(1), fecha: '2026-10-05', local: 'Revo', rango: '5001–5048', facturas: 48, importe: 550, partes: null, soloConexion: false }])
     expect(s.noPuedenSalir.filter((x) => x.clase === 'dia').map((x) => [x.fecha, x.quien, x.porque])).toEqual([
       ['2026-10-06', 'Local inventado', 'Falta el rango de facturas del día.'],
       ['2026-10-07', 'Día de ventas', 'Cae en un trimestre de IVA ya presentado: no sale.'],

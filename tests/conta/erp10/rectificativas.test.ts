@@ -9,7 +9,7 @@ import { loQueSaleDesdeLaBase, type BaseCruda } from '../../../supabase/function
 import type { Envio, PuertoEscribir } from '../../../supabase/functions/_shared/erp10Escribir'
 import { RECTIFICATIVA_NO_SALE } from '../../../supabase/functions/_shared/erp10Ficheros'
 import { aEmitidas, aPorSalir, aRecibidas } from '../../../supabase/functions/_shared/erp10Lectura'
-import { armarSalida, paraElExcel } from '../../../supabase/functions/_shared/erp10Salida'
+import { armarSalida, fueraEnPalabras, paraElExcel } from '../../../supabase/functions/_shared/erp10Salida'
 import { pasadaDeLaCola, type EnCola, type Partida, type PuertoApuntar } from '../../../supabase/functions/_shared/erp10Sacar'
 import { erp10Simulado, type EmpresaSimulada } from './simulado'
 
@@ -204,7 +204,8 @@ describe('ESP5 · el Excel no lleva rectificativas', () => {
     const s = armarSalida(aPorSalir(b.porSalir), aRecibidas(b.recibidas), aEmitidas(b.emitidas), b.carpeta)
     expect(s.ficheros.expedidas).toHaveLength(3)
     const { salida, fuera } = paraElExcel(s)
-    expect(fuera).toEqual(['2026/2/902', '2026/2/903'])
+    expect(fuera).toEqual({ rectificativas: ['2026/2/902', '2026/2/903'], recibidas: [], dias: [] })
+    expect(fueraEnPalabras(fuera)).toBe('las rectificativas 2026/2/902 y 2026/2/903')
     expect(salida.ficheros.expedidas.map((f) => f.entryId)).toEqual([id(1)])
     expect(salida.ficheros.pdfs.map((p) => p.entryId)).toEqual([id(1)])
     expect([salida.totalEmitidas, salida.listas.emitidas.length, salida.listas.pdf.length]).toEqual([121, 1, 1])

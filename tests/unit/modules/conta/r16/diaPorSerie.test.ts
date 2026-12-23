@@ -10,10 +10,10 @@ import { describe, expect, it } from 'vitest'
 import * as XLSX from 'xlsx'
 import { columnas } from '../../../../../supabase/functions/_shared/diezExcel.ts'
 import {
-  FRASE_SALE_POR_EL_FICHERO, columnasAsientos, prepararDiasTpv, seReparte, type CuentaContado, type DiaParaErp10, type FilaLibroErp10, type LineaDia,
+  columnasAsientos, prepararDiasTpv, seReparte, type CuentaContado, type DiaParaErp10, type FilaLibroErp10, type LineaDia,
 } from '@/modules/conta/erp10/ficheros'
 import { XML_EXPEDIDAS } from '@/modules/conta/erp10/configuracion'
-import { armarSalida, queLlevanLosDias } from '@/modules/conta/erp10/salida'
+import { armarSalida, paraElExcel, queLlevanLosDias } from '@/modules/conta/erp10/salida'
 import { aAsientos, aDias, aEmitidas, aPorSalir, aRecibidas } from '@/modules/conta/services/erp10Service'
 
 const PLAN = new Map(Object.entries({
@@ -79,9 +79,18 @@ describe('un día con dos series, dos facturas con NIF y una devolución', () =>
   it('la devolución, en negativo y con su número, a Clientes de contado', () => {
     expect(celdas(d.filas[4])).toMatchObject({ [letraE('004')]: '43000099', [letraE('006')]: '5047', [letraE('045')]: -11, [letraE('010')]: -10, [letraE('012')]: -1 })
   })
-  it('no sale por la conexión: «Sale por el fichero»', () => {
-    expect(d.api).toBeNull()
-    expect(d.porLaConexion).toBe(FRASE_SALE_POR_EL_FICHERO)
+  it('R16b: por la conexión salen las mismas cinco facturas, cada una a su cliente y con sus ventas; en el Excel también cabe', () => {
+    expect(d.soloConexion).toBe(false)
+    expect(d.api!.partes!.map((p) => [p.clase, p.numero, p.cliente, p.total, p.ingresos])).toEqual([
+      ['serie', '5001-5030', '43000099', 67355, [{ cuenta: '70000000', importe: 61232 }]],
+      ['serie', '5031-5048', '43000099', 38024, [{ cuenta: '70000000', importe: 34566 }]],
+      ['nif', '5007', '43000101', 4008, [{ cuenta: '70000000', importe: 3644 }]],
+      ['nif', '5020', '43000102', 1713, [{ cuenta: '70000000', importe: 1557 }]],
+      ['devolucion', '5047', '43000099', -1100, [{ cuenta: '70000000', importe: -1000 }]],
+    ])
+    // La devolución no dice qué factura corrige: el TPV no lo da y no se inventa.
+    expect(d.api!.partes![4]).toMatchObject({ devolucion: true })
+    expect(d.api!.partes![4].rectifica).toBeUndefined()
   })
   it('lo que debe cada cliente con NIF, para su cobro', () => {
     expect(d.clientes).toEqual([{ cuenta: '43000101', nombre: 'Cliente de ejemplo 7', importe: 4008 }, { cuenta: '43000102', nombre: 'Cliente de ejemplo 20', importe: 1713 }])
@@ -141,8 +150,8 @@ describe('en la salida del mes: el cobro repartido y los clientes en las fichas 
   it('el día sale con sus cinco facturas, y lo dice en la lista', () => {
     expect(s.noPuedenSalir).toEqual([])
     expect(s.ficheros.dias[0].filas).toHaveLength(5)
-    expect(s.ficheros.dias[0].api).toBeUndefined()
-    expect(s.ficheros.dias[0].porLaConexion).toBe(FRASE_SALE_POR_EL_FICHERO)
+    expect(s.ficheros.dias[0].api!.partes).toHaveLength(5)
+    expect(paraElExcel(s).fuera).toEqual({ rectificativas: [], recibidas: [], dias: [] })
     expect(s.listas.tpv[0].partes?.map((p) => p.numero)).toEqual(['5001-5030', '5031-5048', '5007', '5020', '5047'])
     expect(s.filas.find((f) => f.id === 'tpv')?.texto).toBe('48 facturas del TPV, cada día como su libro de IVA')
   })

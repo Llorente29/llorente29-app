@@ -176,7 +176,7 @@ describe('La fila de una recibida, celda a celda', () => {
 
 describe('Lo que no puede salir, con su frase', () => {
   const casos: [string, RecibidaParaErp10, string][] = [
-    ['tres cuentas de gasto', recibida([L('60000000', 50, 0), L('62900000', 30, 0), L('62800000', 20, 0), L('47200000', 21, 0, [21, 100]), L('40000001', 0, 121)]),
+    ['tres cuentas de gasto en un abono, que no sale solo por la conexión', recibida([L('60000000', 0, 50), L('62900000', 0, 30), L('62800000', 0, 20), L('47200000', 0, 21, [21, -100]), L('40000001', 121, 0)]),
       'Esta factura reparte el gasto en 3 cuentas y ERP10 admite 2 al importar. Métela a mano en ERP10.'],
     ['cinco tipos de IVA', recibida([L('60000000', 500, 0), ...[0, 2, 4, 10, 21].map((p) => L('47200000', p, 0, [p, 100])), L('40000001', 0, 537)]),
       'Esta factura lleva 5 tipos de IVA y ERP10 admite 4 al importar. Métela a mano en ERP10.'],
