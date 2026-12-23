@@ -1,6 +1,6 @@
-# ESP7c · Igualar no espera a que acabe de salir todo a ERP10. Rama claude/project-thread-1udvoo.
-# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. La 1300 y la 1310 (#1581) ya están aplicadas.
+# ESP7d · Lo que está en un 303 en borrador también se iguala con ERP10. Rama claude/project-thread-1udvoo.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. La 1300, la 1310 (#1581) y la 1400 (#1589) ya están aplicadas.
 #
-#   1400  CAMBIA en caliente una función que solo usa la comparación con ERP10. No escribe en filas.
+#   1500  CAMBIA en caliente una función que solo usa la comparación con ERP10, y vuelve a pedir un documento de QBO (una fila): pide «autorizo».
 cuenta: scripts/conta/produccion/cuentas/esp7-cambios-erp10.sql
-supabase/migrations/20261223T1400_1udvoo_esp7c_mientras_sale.sql
+supabase/migrations/20261223T1500_1udvoo_esp7d_303_en_borrador.sql

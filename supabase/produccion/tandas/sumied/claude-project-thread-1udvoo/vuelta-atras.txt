@@ -1,3 +1,3 @@
-# ESP7c · la vuelta atrás: mientras sale algo a ERP10, no se iguala nada, como en la 1300.
+# ESP7d · la vuelta atrás: lo que está en un 303 en borrador se consulta, como en la 1300.
 cuenta: scripts/conta/produccion/cuentas/esp7-cambios-erp10.sql
-supabase/vuelta-atras/20261223T1400_1udvoo_esp7c_mientras_sale.down.sql
+supabase/vuelta-atras/20261223T1500_1udvoo_esp7d_303_en_borrador.down.sql
