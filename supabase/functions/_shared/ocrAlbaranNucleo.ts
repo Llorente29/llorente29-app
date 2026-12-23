@@ -12,8 +12,9 @@
 // El modelo de visión por defecto (VISION_MODEL lo cambia en la función). Aquí
 // desde el D01 R2 para que la prueba de lectura con el modelo use el MISMO.
 export const MODELO_VISION = 'claude-opus-4-8';
-// MIG1d (23/12) · Las FACTURAS se leen con el barato y, si algo no cuadra, otra vez con el de repaso (lecturaConRepaso.ts). Medido en el H55 (09/12): 37
-// facturas reales, 0,017 $ cada una frente a unos 0,07 $. Los albaranes de Cocina, los cuadros y «Leer las que faltan» siguen con MODELO_VISION.
+// MIG1d (23/12) · Las FACTURAS (modo factura: subir, correo, Drive y portal) se leen con el barato, dos veces, y con el de
+// repaso solo si no coinciden o algo no cuadra (lecturaConRepaso.ts). Los albaranes de Cocina, los cuadros y «Leer las que
+// faltan» siguen con MODELO_VISION.
 export const MODELO_FACTURA = 'claude-haiku-5-5';
 export const MODELO_FACTURA_REPASO = 'claude-sonnet-5-5';
 

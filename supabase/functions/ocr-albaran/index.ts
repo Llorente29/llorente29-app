@@ -71,8 +71,8 @@ import { falloDeContenido, falloDeExcepcion, falloDeRespuesta, paraGuardar, type
 import { baseDeLaCabecera, esCortada, estadoVisto, leerCabecera, leerLasLineas, lineasSinLeer, seLeenLasLineas, type EstadoLineas, type Fichero, type LineaLeida } from '../_shared/lecturaPorPartes.ts';
 import { revisarClave } from '../conta-bitrix-leer/clave.ts';
 import { costeDe, modelosDeLectura, motivosDeRepaso, PRECIOS, type Uso } from '../_shared/lecturaEscalado.ts';
-import { leerConRepaso, type Primera } from '../_shared/lecturaConRepaso.ts';
-import { comparar, referenciaDeFactura, referenciaDeLectura, type Aciertos } from '../_shared/lecturaComparar.ts';
+import { conLoNoConfirmado, leerConRepaso, type Leida, type Que, type Resultado } from '../_shared/lecturaConRepaso.ts';
+import { comparar, referenciaDeFactura, referenciaDeLectura, type Aciertos, type Referencia } from '../_shared/lecturaComparar.ts';
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
 
 const ANTHROPIC_ENDPOINT = 'https://api.anthropic.com/v1/messages';
@@ -261,14 +261,23 @@ async function completarLineas(x: Base & {
   return r.estado;
 }
 
+/** MIG1d · Una lectura de una factura: entera, o solo su cabecera. */
+const leerUna = (anthropicKey: string, bloques: unknown[], esFactura: boolean) => (modelo: string, que: Que): Promise<Leida> => que === 'cabecera'
+  ? leerCabecera((b, p) => leerConIa(anthropicKey, modelo, b, p), bloques)
+  : leerConIa(anthropicKey, modelo, bloques, esFactura ? buildPrompt() + PROMPT_FACTURA : buildPrompt());
+const cabeceraDe = (d: Resultado): Awaited<ReturnType<typeof leerCabecera>> => ('error' in d.r ? d.r : { parsed: d.r.parsed, raw: d.r.raw, esperadas: d.r.esperadas ?? null, paginas: d.r.paginas ?? null });
+/** Lo que se guarda en la sesión de las lecturas hechas: qué modelos, cuánto gastaron y por qué subió al repaso. */
+const apunteDe = (d: Resultado) => ({ llamadas: d.llamadas, motivos: d.motivos, distintos: d.distintos, sin_confirmar: d.sinConfirmar });
+
 /**
  * Llegó cortada: la cabecera (siempre corta) y la sesión como siempre, para que la factura
  * entre ya con sus bases; las líneas, después de contestar.
  */
-async function facturaLarga(x: Base & { esFactura: boolean; inputFiles: { path: string; bucket: string }[]; contentBlocks: unknown[]; ficheros: Fichero[]; t0: number; primera: unknown; barata: Primera | null }): Promise<Response> {
+async function facturaLarga(x: Base & { esFactura: boolean; inputFiles: { path: string; bucket: string }[]; contentBlocks: unknown[]; ficheros: Fichero[]; t0: number; primera: unknown; doble: Resultado | null }): Promise<Response> {
   let cab: Awaited<ReturnType<typeof leerCabecera>>;
   try {
-    cab = await leerCabecera(llamarCon(x), x.contentBlocks);
+    // MIG1d · Con doble lectura, la cabecera ya viene leída y confirmada.
+    cab = x.doble ? cabeceraDe(x.doble) : await leerCabecera(llamarCon(x), x.contentBlocks);
   } catch (e) {
     const fallo = falloDeExcepcion(e);
     const sesion_fallo = await guardarFallo(x.sb, { account_id: x.accountId, files: x.inputFiles, model: x.model, latencyMs: Date.now() - x.t0, fallo });
@@ -288,7 +297,8 @@ async function facturaLarga(x: Base & { esFactura: boolean; inputFiles: { path: 
   const parsed = cab.parsed;
   const validation = validate(parsed);
   // Solo en modo factura (la guarda del E2b: Cocina, sin modo, nunca pasa por la lectura de facturas).
-  const factura = x.esFactura ? leerFactura(parsed as unknown as LecturaModelo, { hoy: new Date().toISOString().slice(0, 10) }) : null;
+  const leida = x.esFactura ? leerFactura(parsed as unknown as LecturaModelo, { hoy: new Date().toISOString().slice(0, 10) }) : null;
+  const factura = leida && x.doble ? conLoNoConfirmado(leida, x.doble) : leida;
   // E10b · Las líneas solo se leen si la empresa recibe la mercancía con Folvy: son de Folvy, no de Sumied.
   const conFolvy = seLeenLasLineas(await recibeMercancia(x.sb, x.accountId, x.inputFiles.map((f) => f.path)));
   const desde = new Date().toISOString();
@@ -302,7 +312,7 @@ async function facturaLarga(x: Base & { esFactura: boolean; inputFiles: { path: 
     kind,
     input_files: x.inputFiles as unknown,
     // La cabecera, y de la primera (la cortada) solo por qué paró y lo que gastó.
-    raw_response: { ...(cab.raw as Record<string, unknown>), e10_primera: { stop_reason: p1?.stop_reason ?? null, usage: p1?.usage ?? null }, ...(x.barata ? { primera_lectura: x.barata } : {}) } as unknown,
+    raw_response: { ...(cab.raw as Record<string, unknown>), e10_primera: { stop_reason: p1?.stop_reason ?? null, usage: p1?.usage ?? null }, ...(x.doble ? { lecturas: apunteDe(x.doble) } : {}) } as unknown,
     parsed_result: parsed as unknown,
     validation: { ...validation, factura, lineas } as unknown,
     ai_model: x.model,
@@ -438,6 +448,28 @@ async function leerComoDeVerdad(anthropicKey: string, model: string, b: { blocks
   return { parsed, uso, llamadas, cortada, ms: Date.now() - t0 };
 }
 
+/** La doble lectura, medida: el coste de cada modelo, los aciertos y si lo que sale se guardaría solo («segura»). */
+async function intentoDoble(anthropicKey: string, bloques: unknown[], esFactura: boolean, m: { primero: string; repaso: string }, ref: Referencia, hoy: string) {
+  const t0 = Date.now();
+  let l: Resultado;
+  try { l = await leerConRepaso({ leer: leerUna(anthropicKey, bloques, esFactura), ...m, hoy }); } catch { return { error: 'la lectura ha fallado' }; }
+  const ms = Date.now() - t0;
+  const parsed = 'error' in l.r || !l.r.parsed?.document ? null : l.r.parsed;
+  const leida = parsed && esFactura ? leerFactura(parsed as unknown as LecturaModelo, { hoy }) : null;
+  const lectura = leida ? conLoNoConfirmado(leida, l) : null;
+  const aciertos = parsed ? comparar(referenciaDeLectura(parsed, lectura), ref) : null;
+  const de = (modelo: string): Intento | null => {
+    const us = l.llamadas.filter((x) => x.modelo === modelo);
+    if (!us.length) return null;
+    const suma = (k: keyof Uso) => us.reduce((t, x) => t + (x.usage?.[k] ?? 0), 0);
+    return {
+      modelo, tokens_entrada: suma('input_tokens'), tokens_salida: suma('output_tokens'), coste_usd: us.reduce((t, x) => t + (costeDe(modelo, x.usage) ?? 0), 0),
+      ms: modelo === l.modelo ? ms : 0, llamadas: us.length, cortada: !!l.cortada, motivos: modelo === m.primero ? l.motivos : [], aciertos: modelo === l.modelo ? aciertos : null,
+    };
+  };
+  return { primero: de(m.primero), repaso: de(m.repaso), aciertos, segura: lectura?.confianza === 'seguro', distintos: l.distintos };
+}
+
 async function compararModelos(sb: Sb, anthropicKey: string, accountId: string, c: { sesiones: string[]; modelo: string; repaso?: string | null }): Promise<Response> {
   const ids = c.sesiones ?? [];
   if (!ids.length || ids.length > COMPARAR_MAX) return jsonResponse(400, { error: `Entre 1 y ${COMPARAR_MAX} sesiones por llamada` });
@@ -454,7 +486,7 @@ async function compararModelos(sb: Sb, anthropicKey: string, accountId: string, 
     if ('error' in b) { resultados.push({ sesion: s.id, error: 'no se pudo leer el fichero' }); continue; }
     // La referencia: la factura aprobada por la persona; si no, lo guardado.
     const { data: fs } = await sb.from('supplier_invoice')
-      .select('id, approved_at, issuer_tax_id, invoice_number, invoice_date, tax_base_total, tax_total, grand_total, surcharge_total')
+      .select('id, approved_at, supplier_id, issuer_tax_id, invoice_number, invoice_date, tax_base_total, tax_total, grand_total, surcharge_total')
       .eq('account_id', accountId).eq('ai_session_id', s.id).is('discarded_at', null).limit(1);
     const f = (fs ?? [])[0] as Record<string, unknown> | undefined;
     const esFactura = !!f;
@@ -465,6 +497,11 @@ async function compararModelos(sb: Sb, anthropicKey: string, accountId: string, 
         sb.from('supplier_invoice_tax').select('vat_pct, base, vat_amount').eq('supplier_invoice_id', f.id),
         sb.from('supplier_invoice_line').select('raw_text, qty, unit_price, line_amount').eq('supplier_invoice_id', f.id).order('position'),
       ]);
+      // El NIF de una factura aprobada está en la ficha de su proveedor cuando la factura no lo lleva.
+      if (!f.issuer_tax_id && f.supplier_id) {
+        const { data: p } = await sb.from('supplier').select('tax_id').eq('account_id', accountId).eq('id', f.supplier_id).limit(1);
+        f.issuer_tax_id = (p as { tax_id: string | null }[] | null)?.[0]?.tax_id ?? null;
+      }
       const validada = referenciaDeFactura(f as Parameters<typeof referenciaDeFactura>[0], tipos ?? [], lineas ?? []);
       // Si la persona no tocó las líneas (no hay), las de lo guardado.
       ref = { ...validada, lineas: validada.lineas.length ? validada.lineas : ref.lineas };
@@ -479,6 +516,8 @@ async function compararModelos(sb: Sb, anthropicKey: string, accountId: string, 
         aciertos: r.parsed?.document ? comparar(referenciaDeLectura(r.parsed, lectura), ref) : null,
       };
     };
+    // MIG1d · Una factura con repaso se compara como se lee de verdad: dos lecturas baratas y el repaso si hace falta.
+    if (esFactura && c.repaso) { resultados.push({ sesion: s.id, referencia, factura: true, ...await intentoDoble(anthropicKey, b.blocks, esFactura, { primero: c.modelo, repaso: c.repaso }, ref, hoy) }); continue; }
     const primero = await intento(c.modelo);
     const repaso = c.repaso && primero.motivos.length ? await intento(c.repaso) : null;
     // Lo que se guardaría: lo del repaso si leyó algo; si no, lo primero.
@@ -560,15 +599,17 @@ Deno.serve(async (req) => {
     : modelosDeLectura({ primero: elegido, repaso: Deno.env.get('LECTURA_FACTURA_REPASO') ?? (elegido ? null : MODELO_FACTURA_REPASO) }, MODELO_FACTURA);
   const hoy = new Date().toISOString().slice(0, 10);
   let usado = modelos.repaso ?? modelos.primero;
-  let barata: Primera | null = null;
+  let doble: Resultado | null = null;
   const t0 = Date.now();
   let parsed: ParsedDoc | null = null;
   let rawResponse: unknown = null;
   try {
-    const prompt = esFactura ? buildPrompt() + PROMPT_FACTURA : buildPrompt();
-    const l = await leerConRepaso({ leer: (m) => leerConIa(anthropicKey, m, contentBlocks, prompt), ...modelos, hoy });
-    const r = l.r;
-    usado = l.modelo; barata = l.primera;
+    // MIG1d · Una factura con modelo de repaso se lee dos veces con el barato; lo demás, una, como siempre.
+    if (esFactura && modelos.repaso) {
+      doble = await leerConRepaso({ leer: leerUna(anthropicKey, contentBlocks, esFactura), primero: modelos.primero, repaso: modelos.repaso, hoy });
+      usado = doble.modelo;
+    }
+    const r = doble ? doble.r : await leerConIa(anthropicKey, modelos.primero, contentBlocks, esFactura ? buildPrompt() + PROMPT_FACTURA : buildPrompt());
     if ('error' in r) {
       // E02 · La clase y la causa (caída o este documento), y la sesión con qué falló.
       const fallo = falloDeRespuesta(r.status, r.error);
@@ -587,8 +628,9 @@ Deno.serve(async (req) => {
 
   // E10 · Cortada en modo factura (trae más líneas de las que caben en una respuesta): la
   // cabecera ahora y las líneas por páginas después. Lo que no llega cortado sigue igual.
-  if (esFactura && esCortada(rawResponse)) {
-    return await facturaLarga({ sb, anthropicKey, model: usado, accountId: account_id, esFactura, inputFiles, contentBlocks, ficheros: b.ficheros, t0, primera: rawResponse, barata });
+  const cortada = doble ? doble.cortada : esCortada(rawResponse) ? rawResponse : null;
+  if (esFactura && cortada) {
+    return await facturaLarga({ sb, anthropicKey, model: usado, accountId: account_id, esFactura, inputFiles, contentBlocks, ficheros: b.ficheros, t0, primera: cortada, doble });
   }
 
   if (!parsed || !parsed.document) {
@@ -602,7 +644,8 @@ Deno.serve(async (req) => {
   // ── 3) Validación por base imponible ──
   const validation = validate(parsed);
   // D01 · modo factura: la lectura comprobada va dentro de la validación de la sesión.
-  const lecturaFactura = esFactura ? leerFactura(parsed as unknown as LecturaModelo, { hoy }) : null;
+  const leida = esFactura ? leerFactura(parsed as unknown as LecturaModelo, { hoy }) : null;
+  const lecturaFactura = leida && doble ? conLoNoConfirmado(leida, doble) : leida;
   const validacionGuardada = lecturaFactura ? { ...validation, factura: lecturaFactura } : validation;
 
   // ── 4) Guardar la sesión IA (pending_review) ──
@@ -611,7 +654,7 @@ Deno.serve(async (req) => {
     account_id,
     kind,
     input_files: inputFiles as unknown,
-    raw_response: (barata ? { ...(rawResponse as Record<string, unknown>), primera_lectura: barata } : rawResponse) as unknown,
+    raw_response: (doble ? { ...(rawResponse as Record<string, unknown>), lecturas: apunteDe(doble) } : rawResponse) as unknown,
     parsed_result: parsed as unknown,
     validation: validacionGuardada as unknown,
     ai_model: usado,
