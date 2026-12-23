@@ -1,5 +1,6 @@
 # EMC1 · Las facturas emitidas de QBO y de la autónoma, a los gastos de cada cliente. Rama claude/project-thread-f2g5nn. Se ensaya y se aplica desde main.
 #
-#   0230  AÑADE la tabla conta_emitida_a_cliente (vacía). No cambia filas. Nada en el camino del pedido.
+#   0230  AÑADE dos tablas (y sus dos filas: QBO y la autónoma, 4T de 2026), cuatro funciones y un cron que despierta a conta-emitidas-a-clientes. No cambia
+#         ninguna fila que exista. La función solo pasa facturas cuando está desplegada (al fusionar). Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-f2g5nn.sql
 supabase/migrations/20261224T0230_f2g5nn_emitida_a_su_cliente.sql
