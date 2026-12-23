@@ -1,0 +1,3 @@
+# LOT1 · la vuelta atrás: quita la función y la tabla.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-7f2cvj.sql
+supabase/vuelta-atras/20261224T0500_7f2cvj_lot1_lotes_de_drive.down.sql
