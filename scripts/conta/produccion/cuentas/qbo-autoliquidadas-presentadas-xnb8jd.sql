@@ -4,7 +4,7 @@
 -- SOLO LEE. Solo números, códigos y huellas (T11: ni nombres ni NIF).
 --   1. Las recibidas traídas de ERP10 que son autoliquidadas (su asiento lleva 477), por trimestre: con el tipo corriente y con el suyo. Del 1T de
 --      2025 al 3T de 2026 pasan de 85 · 5.623,01 a 0; las del 4T de 2026 no se mueven.
---   2. Esas compras en el libro, por trimestre: lo que devengan (sube), lo que se deduce (igual) y lo de la UE.
+--   2. Esas compras en el libro, por trimestre: lo que devengan (sube), lo que se deduce (igual) y lo de la UE (nada).
 --   3. Los asientos de 2025 a octubre de 2026: cuántos, sus apuntes y su debe. No se mueven.
 --   4. Lo que devengó cada liquidación de I.V.A. de ERP10, y la 477 de ese trimestre: iguales, y no se mueven.
 --   5. La cadena de huellas: eslabones que no cuadran (0 siempre).

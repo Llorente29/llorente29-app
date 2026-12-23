@@ -11,15 +11,16 @@
 -- I.V.A. devengado de cada uno de los siete trimestres es, al céntimo, el de la liquidación de ERP10. ERP10 y lo presentado no cambian.
 --
 -- Son asientos de la serie 2 de ERP10 que llevan la 472 y la 477 por lo mismo, pero el apunte de la 472 entró con el tipo corriente. Cambia:
---   1 · Ese apunte: su tipo pasa a «Inversión del sujeto pasivo», y el del proveedor de otro país de la UE con NIF-IVA (el 347 de 2026), a
---       «Compra en otro país de la UE», según su ficha (conta_proveedor_iva_clase), como entra desde la 1400 lo que se trae.
---   2 · Su línea del libro de recibidas: autoliquidada (y clave 09 la de la UE; sin el tipo de recargo del corriente), como la escribe
---       conta_vat_book_desde_asiento.
+--   1 · Ese apunte: su tipo pasa a «Inversión del sujeto pasivo». El 347 de 2026 es de un proveedor de otro país de la UE: va igual que sus otras 13
+--       compras de 2025 y 2026, que ya están así desde la 20261223T1240. Por la casilla [12]/[13] o por la [10]/[11] el 303 da lo mismo, y así el
+--       349 de esos trimestres no se mueve.
+--   2 · Su línea del libro de recibidas: autoliquidada (sin el tipo de recargo del corriente), como la escribe conta_vat_book_desde_asiento.
 --   3 · La cadena de huellas de los asientos, vuelta a encadenar desde el primero que cambia hasta el último, con la función de siempre.
--- Ni el número, ni la fecha, ni las cuentas, ni los importes de ningún asiento o factura cambian. Lo que se deduce y el 347, tampoco.
+-- Ni el número, ni la fecha, ni las cuentas, ni los importes de ningún asiento o factura cambian. Lo que se deduce, el 347 y el 349, tampoco.
 --
 -- PARA, sin tocar nada, si no son las 85 medidas el 23/12 (fecha, número, base y cuota, una a una), si queda alguna otra así en esos trimestres, si
--- Sumied tiene presentado alguno de sus 303, o si la cadena, el 303, el 347 o la liquidación de ERP10 no cuadran.
+-- Sumied tiene presentado alguno de sus 303, o si la cadena, el 303, el 347, el 349 o la liquidación de
+-- ERP10 no cuadran.
 --
 -- destruye: update en journal_entry, journal_line y vat_book_entry. Por eso pide autorizo. Con su respaldo
 -- (conta_respaldo_xnb8jd_presentados) para la vuelta atrás. Nada en el camino del pedido.
@@ -39,7 +40,7 @@ revoke all on public.conta_respaldo_xnb8jd_presentados from public, anon, authen
 
 -- Los candados de lo que trae solo de ERP10 (ESP6), en su orden: que no entre un asiento a medias.
 select pg_advisory_xact_lock(hashtextextended('conta_traer:58e574ec-012a-4483-9f5b-3501cc023ba4', 0));
--- Las tablas antes que el número, como quien contabiliza: al revés, se podrían esperar el uno al otro.
+-- Las tablas antes que el número, como la 1410. Si alguien valida o cambia un asiento de QBO en ese instante, uno de los dos se corta y se deshace entero.
 lock table public.journal_entry, public.journal_line in share row exclusive mode;
 select pg_advisory_xact_lock(hashtextextended('journal_entry_numero:58e574ec-012a-4483-9f5b-3501cc023ba4', 0));
 
@@ -52,8 +53,7 @@ declare
   v_e     constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4';
   v_acc   constant uuid := 'f4e8032d-510a-4e57-914c-4b67732d8655';
   v_isp   constant uuid := (select id from public.tax_rate where code = 'isp' and is_system and rate = 21 and treatment = 'reverse_charge' and valid_to is null);
-  v_ue    constant uuid := (select id from public.tax_rate where code = 'ue_compra' and is_system and rate = 21 and treatment = 'intra_eu' and valid_to is null);
-  v_x record; r record; q record; v_seq bigint; v_prev text; v_303d jsonb; v_c jsonb; v_d jsonb; v_347 jsonb;
+  v_x record; r record; q record; v_seq bigint; v_prev text; v_303d jsonb; v_c jsonb; v_d jsonb; v_347 jsonb; v_349 text;
   v_otras_e text; v_otras_l text; v_otras_v text;
 begin
   if not exists (select 1 from public.company where id = v_e and account_id = v_acc) then
@@ -62,8 +62,8 @@ begin
   if exists (select 1 from public.conta_respaldo_xnb8jd_presentados) then
     raise exception 'QBO autoliquidadas · 1900: el respaldo ya tiene filas (¿ya aplicada?). No se toca nada.';
   end if;
-  if v_isp is null or v_ue is null then
-    raise exception 'QBO autoliquidadas · 1900: no encuentro los tipos de una autoliquidada. No se toca nada.';
+  if v_isp is null then
+    raise exception 'QBO autoliquidadas · 1900: no encuentro el tipo de una autoliquidada. No se toca nada.';
   end if;
   if exists (select 1 from generate_series(date '2025-01-01', date '2026-07-01', interval '3 months') d where public.conta_iva_presentado(v_e, d::date) is not null) then
     raise exception 'QBO autoliquidadas · 1900: Sumied tiene presentado un 303 de esos trimestres. No se toca nada.';
@@ -129,15 +129,16 @@ begin
     raise exception 'QBO autoliquidadas · 1900: la cadena de huellas de los asientos ya no cuadra antes de empezar. No se toca nada.';
   end if;
   select min(chain_seq) into v_seq from _x8_plan;
-  -- Los siete 303 de antes, con lo que tiene que subir cada uno; el del 4T de 2026, que no se mueve; y el 347 de los dos años.
+  -- Los siete 303 de antes, con lo que tiene que subir cada uno; el del 4T de 2026, que no se mueve; y el 347 y el 349 de los dos años.
   create temp table _x8_303 on commit drop as
-  select p.anio, p.trim, sum(p.base) filter (where not p.de_la_ue) as base_isp, sum(p.cuota) filter (where not p.de_la_ue) as cuota_isp,
-         coalesce(sum(p.base) filter (where p.de_la_ue), 0) as base_ue, coalesce(sum(p.cuota) filter (where p.de_la_ue), 0) as cuota_ue, sum(p.cuota) as cuota,
+  select p.anio, p.trim, sum(p.base) as base, sum(p.cuota) as cuota,
          public.conta_impuesto_303_desde_libro(v_e, p.anio, p.trim || 'T') as antes
     from _x8_plan p group by p.anio, p.trim
-  union all select 2026, 4, 0, 0, 0, 0, 0, public.conta_impuesto_303_desde_libro(v_e, 2026, '4T');
+  union all select 2026, 4, 0, 0, public.conta_impuesto_303_desde_libro(v_e, 2026, '4T');
   select jsonb_agg(to_jsonb(z) order by z.anio, z.book) into v_347 from (select a.anio, x.book, count(*) as n, sum(x.total) as total, count(*) filter (where x.reverse_charge) as auto
     from (values (2025), (2026)) a(anio) cross join lateral public.conta_libro_apuntes_347(v_e, a.anio) x group by a.anio, x.book) z;
+  select md5(coalesce(string_agg(to_jsonb(x)::text, ';' order by a.anio, a.trim, x.doc), '')) into v_349
+    from (select distinct anio, trim from _x8_303) a cross join lateral public._conta_349_lineas(v_e, a.anio, a.trim || 'T') x;
 
   -- Lo demás, para ver al final que no se ha movido.
   select md5(coalesce(string_agg(md5((to_jsonb(e) - 'updated_at' - case when e.chain_seq >= v_seq then array['hash', 'prev_hash'] else '{}'::text[] end)::text), '' order by e.id), ''))
@@ -158,8 +159,8 @@ begin
     from public.journal_entry e where e.company_id = v_e and e.chain_seq >= v_seq;
 
   -- 1 y 2 · LOS APUNTES Y EL LIBRO. ----------------------------------------------------------------------------------------
-  update public.journal_line l set tax_rate_id = case when p.de_la_ue then v_ue else v_isp end from _x8_plan p where l.id = p.line_id;
-  update public.vat_book_entry v set reverse_charge = true, operation_key = case when p.de_la_ue then '09' else '01' end, qualification = 'S2', surcharge_rate = null
+  update public.journal_line l set tax_rate_id = v_isp from _x8_plan p where l.id = p.line_id;
+  update public.vat_book_entry v set reverse_charge = true, operation_key = '01', qualification = 'S2', surcharge_rate = null
     from _x8_plan p where v.id = p.libro_id;
 
   -- 3 · LA CADENA, desde el primero que cambia hasta el último, con la función de siempre. -----------------------------------
@@ -178,9 +179,9 @@ begin
     v_c := q.antes->'casillas'; v_d := v_303d->'casillas';
     if (v_303d->>'27')::numeric - (q.antes->>'27')::numeric <> q.cuota or (v_303d->>'45')::numeric <> (q.antes->>'45')::numeric
        or (v_303d->>'46')::numeric - (q.antes->>'46')::numeric <> q.cuota
-       or exists (select 1 from (values ('10', q.base_ue), ('11', q.cuota_ue), ('12', q.base_isp), ('13', q.cuota_isp), ('28', -q.base_ue), ('29', -q.cuota_ue), ('36', q.base_ue), ('37', q.cuota_ue)) k(caja, mas)
+       or exists (select 1 from (values ('12', q.base), ('13', q.cuota)) k(caja, mas)
                    where coalesce((v_d->>k.caja)::numeric, 0) - coalesce((v_c->>k.caja)::numeric, 0) <> k.mas)
-       or v_d - array['10', '11', '12', '13', '28', '29', '36', '37'] is distinct from v_c - array['10', '11', '12', '13', '28', '29', '36', '37'] then
+       or v_d - array['12', '13'] is distinct from v_c - array['12', '13'] then
       raise exception 'QBO autoliquidadas · 1900 · comprobación: el 303 del %T de % no se mueve como debe: % → %. No se cambia nada.', q.trim, q.anio, q.antes, v_303d;
     end if;
     if (q.anio, q.trim) <> (2026, 4) and (v_303d->>'27')::numeric is distinct from
@@ -194,6 +195,10 @@ begin
     from (values (2025), (2026)) a(anio) cross join lateral public.conta_libro_apuntes_347(v_e, a.anio) x group by a.anio, x.book) z) then
     raise exception 'QBO autoliquidadas · 1900 · comprobación: el 347 de 2025 o el de 2026 se ha movido. No se cambia nada.';
   end if;
+  if v_349 is distinct from (select md5(coalesce(string_agg(to_jsonb(x)::text, ';' order by a.anio, a.trim, x.doc), ''))
+    from (select distinct anio, trim from _x8_303) a cross join lateral public._conta_349_lineas(v_e, a.anio, a.trim || 'T') x) then
+    raise exception 'QBO autoliquidadas · 1900 · comprobación: el 349 de esos trimestres se ha movido. No se cambia nada.';
+  end if;
   if (select md5(coalesce(string_agg(md5((to_jsonb(e) - 'updated_at' - case when e.chain_seq >= v_seq then array['hash', 'prev_hash'] else '{}'::text[] end)::text), '' order by e.id), ''))
         from public.journal_entry e where e.company_id = v_e) <> v_otras_e
      or (select md5(coalesce(string_agg(md5((to_jsonb(l) - case when p.line_id is not null then array['tax_rate_id'] else '{}'::text[] end)::text), '' order by l.id), ''))
@@ -203,7 +208,7 @@ begin
     raise exception 'QBO autoliquidadas · 1900 · comprobación: se ha movido algo que no es de estas compras. No se cambia nada.';
   end if;
 
-  raise notice 'QBO autoliquidadas · 1900: 85 compras del 1T de 2025 al 3T de 2026, autoliquidadas (1 de la UE): 5.623,01 € más devengados, como en ERP10; % asientos vueltos a encadenar desde el %.',
+  raise notice 'QBO autoliquidadas · 1900: 85 compras del 1T de 2025 al 3T de 2026, autoliquidadas: 5.623,01 € más devengados, como en ERP10; % asientos vueltos a encadenar desde el %.',
     (select count(*) from public.conta_respaldo_xnb8jd_presentados where tabla = 'journal_entry'), v_seq;
 end $$;
 

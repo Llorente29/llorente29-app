@@ -2,7 +2,7 @@
  "_que": "QBO · las 85 autoliquidadas de los trimestres presentados · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T04:49Z",
  "tanda": {
-  "supabase/migrations/20261223T1900_xnb8jd_qbo_autoliquidadas_presentadas.sql": "2cd9b1feab76969e569236230e38c83f"
+  "supabase/migrations/20261223T1900_xnb8jd_qbo_autoliquidadas_presentadas.sql": "1177113d994010e23f33f7339ab0f7a2"
  },
  "contexto": {
   "tablas": [

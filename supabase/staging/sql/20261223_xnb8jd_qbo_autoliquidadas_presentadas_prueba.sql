@@ -8,7 +8,7 @@
 --   2. Las guardas: PARA sin tocar nada con una autoliquidada de más, con un importe distinto, con un proveedor que ya no es de la UE, con la
 --      cadena rota, con un 303 de esos trimestres presentado y si el devengado no es el de la liquidación de ERP10.
 --   3. La 1900: los apuntes, el libro igual que lo escribiría conta_vat_book_desde_asiento, el 303, y sin tocar la normal, la que ya estaba bien
---      ni la del 4T de 2026. El 347, igual.
+--      ni la del 4T de 2026. El 347 y el 349, igual.
 --   4. Otra vez: PARA (el respaldo ya tiene filas).
 --   5. La vuelta atrás: PARA con un 303 presentado; y, sin eso, todo como en el paso 0.
 --
@@ -204,7 +204,7 @@ begin
     from (select t.code || ':' || v1.reverse_charge || ':' || v1.operation_key || ':' || v1.qualification || ':' || (v1.surcharge_rate is null) as que, count(*) as n
             from _a a join public.journal_line l on l.entry_id = a.id and l.vat_book = 'received' join public.tax_rate t on t.id = l.tax_rate_id join public.vat_book_entry v1 on v1.line_id = l.id
            where a.clase = 'mal' and a.dia < date '2026-10-01' group by 1) k;
-  if v <> 'isp:true:01:S2:true=84 ue_compra:true:09:S2:true=1' then raise exception 'PRUEBA xnb8jd · 3: los apuntes no han quedado bien: %', v; end if;
+  if v <> 'isp:true:01:S2:true=85' then raise exception 'PRUEBA xnb8jd · 3: los apuntes no han quedado bien: %', v; end if;
   if (select h from _quietas) <> (select md5(string_agg(to_jsonb(v1)::text || to_jsonb(l)::text, ';' order by v1.id)) from public.vat_book_entry v1 join public.journal_line l on l.id = v1.line_id join _a a on a.id = v1.entry_id where (a.clase <> 'mal' or a.dia >= date '2026-10-01')) then
     raise exception 'PRUEBA xnb8jd · 3: ha tocado la normal, la que ya estaba bien o la del 4T de 2026.';
   end if;
@@ -215,9 +215,10 @@ begin
     raise exception 'PRUEBA xnb8jd · 3: los 303 no suben lo suyo: %', v;
   end if;
   x := public.conta_impuesto_303_desde_libro(v_e, 2026, '3T')->'casillas';
-  if (x->>'10')::numeric <> 364.23 or (x->>'11')::numeric <> 76.49 or (x->>'37')::numeric <> 76.49 or (x->>'13')::numeric <> 120.56 or (x->>'29')::numeric <> 120.56 then
+  if x ? '10' or (x->>'12')::numeric <> 938.29 or (x->>'13')::numeric <> 197.05 or (x->>'29')::numeric <> 197.05 then
     raise exception 'PRUEBA xnb8jd · 3: el 303 del 3T de 2026 no sale bien: %', x;
   end if;
+  if exists (select 1 from public._conta_349_lineas(v_e, 2026, '3T')) then raise exception 'PRUEBA xnb8jd · 3: el 349 del 3T de 2026 se ha movido.'; end if;
   if public._conta_cadena_rota(v_e) <> 0 then raise exception 'PRUEBA xnb8jd · 3: la cadena no cuadra.'; end if;
   raise notice 'PRUEBA xnb8jd · 3: las 85, autoliquidadas; cada 303, lo suyo más; el 4T de 2026 y las demás, sin tocar; la cadena, entera.';
 end $$;
