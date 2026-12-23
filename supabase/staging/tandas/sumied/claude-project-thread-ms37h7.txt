@@ -1,0 +1,3 @@
+# QBO · Los cobros en duda que se confundieron con otro de Sumied. La prueba crea la empresa con todo inventado dentro de la transacción, aplica la 1400, mira
+# lo que deja y ejecuta la vuelta atrás, en ROLLBACK. La 1400 no hace nada en staging: son datos de producción.
+supabase/staging/sql/20261223_ms37h7_cobros_en_duda_prueba.sql
