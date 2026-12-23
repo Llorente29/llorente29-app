@@ -61,6 +61,7 @@ test('mandar a firmar un documento de la ficha: prepararlo y ver lo que le llega
   await llega.getByRole('button', { name: 'Cerrar sin mandar nada' }).click()
   await expect(documentos.getByText('Mandados a firmar')).toHaveCount(0)
 
+  await page.getByRole('tab', { name: 'Datos' }).click()
   await page.getByRole('button', { name: 'Quitar del tablero' }).click()
   await page.getByRole('button', { name: 'Sí, quitarlo' }).click()
   await expect(aviso).toContainText(`${nombre} se ha quitado del tablero.`)
