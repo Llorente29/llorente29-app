@@ -1,0 +1,3 @@
+# QBO · la vuelta atrás de los documentos de la carpeta de gastos: las 31 descartadas vuelven a «Por revisar».
+cuenta: scripts/conta/produccion/cuentas/qbo-drive-kk3jeb.sql
+supabase/vuelta-atras/20261223T2000_kk3jeb_compras_qbo_de_drive.down.sql

@@ -1,0 +1,7 @@
+# QBO · Los documentos de la carpeta de gastos (23/12). Rama claude/project-thread-kk3jeb. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   2000  DATOS de QBO: contabiliza 23 compras (3.600,83 €) y descarta 31 documentos que ya están en Cegid o no son facturas. AUTORIZO con su
+#         nombre. Para si algo no está como se midió el 23/12. Con el sí de Julio (tarjeta, 23/12 8:21). Las 23 salen después solas a ERP10.
+# Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta (solo las descartadas).
+cuenta: scripts/conta/produccion/cuentas/qbo-drive-kk3jeb.sql
+supabase/migrations/20261223T2000_kk3jeb_compras_qbo_de_drive.sql
