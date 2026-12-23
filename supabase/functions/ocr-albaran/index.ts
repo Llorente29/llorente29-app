@@ -64,14 +64,13 @@
 
 import { corsHeaders } from '../_shared/cors.ts';
 import { createClient } from '@supabase/supabase-js';
-import { MODELO_FACTURA, MODELO_FACTURA_REPASO, MODELO_VISION, buildPrompt, extractJson, validate, type ParsedDoc } from '../_shared/ocrAlbaranNucleo.ts';
+import { MODELO_VISION, buildPrompt, extractJson, validate, type ParsedDoc } from '../_shared/ocrAlbaranNucleo.ts';
 import { PROMPT_CUADRO, comprobarCuadro } from '../_shared/lecturaCuadro.ts';
 import { leerFactura, PROMPT_FACTURA, type LecturaModelo } from '../_shared/lecturaFactura.ts';
 import { falloDeContenido, falloDeExcepcion, falloDeRespuesta, paraGuardar, type FalloLectura } from '../_shared/lecturaFallo.ts';
 import { baseDeLaCabecera, esCortada, estadoVisto, leerCabecera, leerLasLineas, lineasSinLeer, seLeenLasLineas, type EstadoLineas, type Fichero, type LineaLeida } from '../_shared/lecturaPorPartes.ts';
 import { revisarClave } from '../conta-bitrix-leer/clave.ts';
-import { costeDe, modelosDeLectura, motivosDeRepaso, PRECIOS, type Uso } from '../_shared/lecturaEscalado.ts';
-import { leerConRepaso, type Primera } from '../_shared/lecturaConRepaso.ts';
+import { costeDe, motivosDeRepaso, PRECIOS, type Uso } from '../_shared/lecturaEscalado.ts';
 import { comparar, referenciaDeFactura, referenciaDeLectura, type Aciertos } from '../_shared/lecturaComparar.ts';
 import { PDFDocument } from 'npm:pdf-lib@1.17.1';
 
@@ -265,7 +264,7 @@ async function completarLineas(x: Base & {
  * Llegó cortada: la cabecera (siempre corta) y la sesión como siempre, para que la factura
  * entre ya con sus bases; las líneas, después de contestar.
  */
-async function facturaLarga(x: Base & { esFactura: boolean; inputFiles: { path: string; bucket: string }[]; contentBlocks: unknown[]; ficheros: Fichero[]; t0: number; primera: unknown; barata: Primera | null }): Promise<Response> {
+async function facturaLarga(x: Base & { esFactura: boolean; inputFiles: { path: string; bucket: string }[]; contentBlocks: unknown[]; ficheros: Fichero[]; t0: number; primera: unknown }): Promise<Response> {
   let cab: Awaited<ReturnType<typeof leerCabecera>>;
   try {
     cab = await leerCabecera(llamarCon(x), x.contentBlocks);
@@ -302,7 +301,7 @@ async function facturaLarga(x: Base & { esFactura: boolean; inputFiles: { path: 
     kind,
     input_files: x.inputFiles as unknown,
     // La cabecera, y de la primera (la cortada) solo por qué paró y lo que gastó.
-    raw_response: { ...(cab.raw as Record<string, unknown>), e10_primera: { stop_reason: p1?.stop_reason ?? null, usage: p1?.usage ?? null }, ...(x.barata ? { primera_lectura: x.barata } : {}) } as unknown,
+    raw_response: { ...(cab.raw as Record<string, unknown>), e10_primera: { stop_reason: p1?.stop_reason ?? null, usage: p1?.usage ?? null } } as unknown,
     parsed_result: parsed as unknown,
     validation: { ...validation, factura, lineas } as unknown,
     ai_model: x.model,
@@ -553,26 +552,16 @@ Deno.serve(async (req) => {
     return jsonResponse(200, { cuadro, ai_model: model });
   }
 
-  // ── 2) Leer: una factura, con el modelo barato y su repaso (MIG1d); lo demás, con el de siempre ──
-  // Para volver al de antes sin desplegar: LECTURA_FACTURA_MODELO = claude-opus-4-8 (sin LECTURA_FACTURA_REPASO, una sola lectura).
-  const elegido = Deno.env.get('LECTURA_FACTURA_MODELO')?.trim();
-  const modelos = !esFactura ? { primero: model, repaso: null }
-    : modelosDeLectura({ primero: elegido, repaso: Deno.env.get('LECTURA_FACTURA_REPASO') ?? (elegido ? null : MODELO_FACTURA_REPASO) }, MODELO_FACTURA);
-  const hoy = new Date().toISOString().slice(0, 10);
-  let usado = modelos.repaso ?? modelos.primero;
-  let barata: Primera | null = null;
+  // ── 2) Llamar a Opus visión ──
   const t0 = Date.now();
   let parsed: ParsedDoc | null = null;
   let rawResponse: unknown = null;
   try {
-    const prompt = esFactura ? buildPrompt() + PROMPT_FACTURA : buildPrompt();
-    const l = await leerConRepaso({ leer: (m) => leerConIa(anthropicKey, m, contentBlocks, prompt), ...modelos, hoy });
-    const r = l.r;
-    usado = l.modelo; barata = l.primera;
+    const r = await leerConIa(anthropicKey, model, contentBlocks, esFactura ? buildPrompt() + PROMPT_FACTURA : buildPrompt());
     if ('error' in r) {
       // E02 · La clase y la causa (caída o este documento), y la sesión con qué falló.
       const fallo = falloDeRespuesta(r.status, r.error);
-      const sesion_fallo = await guardarFallo(sb, { account_id, files: inputFiles, model: usado, latencyMs: Date.now() - t0, fallo });
+      const sesion_fallo = await guardarFallo(sb, { account_id, files: inputFiles, model, latencyMs: Date.now() - t0, fallo });
       return jsonResponse(502, { error: 'Error del servicio de IA', detail: r.error, clase: fallo.clase, causa: fallo.causa, sesion_fallo });
     }
     parsed = r.parsed;
@@ -580,7 +569,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     console.error('[ocr-albaran] error IA:', String(e));
     const fallo = falloDeExcepcion(e);
-    const sesion_fallo = await guardarFallo(sb, { account_id, files: inputFiles, model: usado, latencyMs: Date.now() - t0, fallo });
+    const sesion_fallo = await guardarFallo(sb, { account_id, files: inputFiles, model, latencyMs: Date.now() - t0, fallo });
     return jsonResponse(502, { error: 'Fallo llamando a la IA', clase: fallo.clase, causa: fallo.causa, sesion_fallo });
   }
   const latencyMs = Date.now() - t0;
@@ -588,21 +577,21 @@ Deno.serve(async (req) => {
   // E10 · Cortada en modo factura (trae más líneas de las que caben en una respuesta): la
   // cabecera ahora y las líneas por páginas después. Lo que no llega cortado sigue igual.
   if (esFactura && esCortada(rawResponse)) {
-    return await facturaLarga({ sb, anthropicKey, model: usado, accountId: account_id, esFactura, inputFiles, contentBlocks, ficheros: b.ficheros, t0, primera: rawResponse, barata });
+    return await facturaLarga({ sb, anthropicKey, model, accountId: account_id, esFactura, inputFiles, contentBlocks, ficheros: b.ficheros, t0, primera: rawResponse });
   }
 
   if (!parsed || !parsed.document) {
     // E02 · Cortada (max_tokens), rechazada, sin JSON o sin el documento: este documento no se ha podido leer.
     // La condición es la de siempre: una lectura que hoy sale bien sigue saliendo igual.
     const fallo = falloDeContenido(rawResponse, parsed) ?? falloDeContenido(rawResponse, null)!;
-    const sesion_fallo = await guardarFallo(sb, { account_id, files: inputFiles, model: usado, latencyMs, fallo });
+    const sesion_fallo = await guardarFallo(sb, { account_id, files: inputFiles, model, latencyMs, fallo });
     return jsonResponse(422, { error: 'La IA no devolvió un albarán legible', raw: rawResponse, clase: fallo.clase, causa: fallo.causa, sesion_fallo });
   }
 
   // ── 3) Validación por base imponible ──
   const validation = validate(parsed);
   // D01 · modo factura: la lectura comprobada va dentro de la validación de la sesión.
-  const lecturaFactura = esFactura ? leerFactura(parsed as unknown as LecturaModelo, { hoy }) : null;
+  const lecturaFactura = esFactura ? leerFactura(parsed as unknown as LecturaModelo, { hoy: new Date().toISOString().slice(0, 10) }) : null;
   const validacionGuardada = lecturaFactura ? { ...validation, factura: lecturaFactura } : validation;
 
   // ── 4) Guardar la sesión IA (pending_review) ──
@@ -611,10 +600,10 @@ Deno.serve(async (req) => {
     account_id,
     kind,
     input_files: inputFiles as unknown,
-    raw_response: (barata ? { ...(rawResponse as Record<string, unknown>), primera_lectura: barata } : rawResponse) as unknown,
+    raw_response: rawResponse as unknown,
     parsed_result: parsed as unknown,
     validation: validacionGuardada as unknown,
-    ai_model: usado,
+    ai_model: model,
     ai_latency_ms: latencyMs,
     status: 'pending_review',
   }).select('id').single();
@@ -630,7 +619,7 @@ Deno.serve(async (req) => {
     parsed,
     validation,
     lines_extracted: (parsed.lines ?? []).length,
-    ai_model: usado,
+    ai_model: model,
     ai_latency_ms: latencyMs,
     ...(lecturaFactura ? { factura: lecturaFactura } : {}),
   });
