@@ -204,14 +204,10 @@ describe('orden por lo que mueve y propuesta', () => {
   })
 })
 
-describe('UEV · freno de las ventas a la UE hasta el dato de Julio', () => {
-  it('un autónomo con ventas a la UE sale en rojo y no entra en el alta en bloque', async () => {
-    const { candidatosDelLote } = await import('@/modules/conta/despacho/altaBloque')
+describe('UEV · ventas a la UE (Julio 23/12: ERP10 las pone en la [59], como Sumied)', () => {
+  it('un autónomo con ventas a la UE ya no sale en rojo por ellas', () => {
     const a = fila({ codigo: '623', lectura: { evidencias: { ue_ventas: { n: 9 } }, actividades: [] } })
     const e = col(a, [], 'ue_ventas')
-    expect(e.color).toBe('rojo'); expect(e.texto).toContain('dato de Julio')
-    const activos = calcular([a], [], new Set(), HOY).activos
-    expect(activos[0].v.color).toBe('rojo')
-    expect(candidatosDelLote(activos)).toEqual([])
+    expect(e.color).toBe('verde'); expect(e.texto).toBe('Lo usa · Sumied lo hace')
   })
 })
