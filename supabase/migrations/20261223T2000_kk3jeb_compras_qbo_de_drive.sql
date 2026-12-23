@@ -65,7 +65,7 @@ begin
     ('bf33a023-256d-4948-9753-57d9a42fe173'::uuid,  937.75, '62900002', null),
     ('6318db57-5bd6-4372-ac9c-dbe8c9a8e7c9'::uuid,   89.85, '62900016', null),
     ('f154cd24-3723-4012-950c-ef51f10967ce'::uuid,   15.75, '62900008', null),
-    ('636d1c7c-65a4-4998-a5d3-5fdd9a61f8b1'::uuid,  152.79, '62900002', 'misma_subcuenta'),
+    ('636d1c7c-65a4-4998-a5d3-5fdd9a61f8b1'::uuid,  152.79, '62900002', null),
     ('9642a063-f0ed-4f4a-8482-9cefba46b878'::uuid,   36.30, '62300001', null),
     ('410a016d-3023-4874-b566-5c8eec59907d'::uuid,   20.04, '62900015', 'proveedor'),
     ('58104269-baaf-472d-b467-058fd73d26e1'::uuid,   27.29, '62900015', 'proveedor'),
@@ -154,12 +154,6 @@ begin
   -- 2 · LOS PROVEEDORES --------------------------------------------------------------------------------------------------
   for r in select k.*, i.supplier_id, i.account_id from _kk_si k join public.supplier_invoice i on i.id = k.id order by i.invoice_date, i.id loop
     v_s := r.supplier_id;
-    if r.arregla is not distinct from 'misma_subcuenta' then
-      -- Es el proveedor que ERP10 lleva en la 40000241 con otro nombre: la misma subcuenta, no otra.
-      insert into public.company_account_link (account_id, company_id, company_account_id, entity, entity_id, role, source)
-      select r.account_id, v_e, a.id, 'supplier', v_s::text, 'principal', 'manual' from public.company_account a where a.company_id = v_e and a.code = '40000241'
-      on conflict (company_id, entity, entity_id, role) do nothing;
-    end if;
     if v_s is null or not exists (select 1 from public.company_account_link l where l.company_id = v_e and l.entity = 'supplier' and l.entity_id = v_s::text and l.role = 'principal') then
       update public.supplier_invoice set supplier_id = null where id = r.id and supplier_id is not null;
       v_r := public._conta_proveedor_solo(r.id, 'al_aplicar');
