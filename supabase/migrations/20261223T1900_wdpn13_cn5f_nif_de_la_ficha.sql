@@ -3,7 +3,8 @@
 --
 -- CN5f · UNA FACTURA SIN NIF EN LOS DOS LADOS ES IGUAL. Cuando la factura recibida no trae NIF, el cuadre enseña el de la ficha del proveedor; si
 -- en ERP10 tampoco lo tiene, salía como distinta sin serlo (4 en QBO en la primera pasada, 23/12). Ahora la función dice cuándo el NIF es
--- heredado («nifHeredado») y el cuadre no lo da por diferencia si ERP10 está vacío. Si ERP10 tiene otro, sigue saliendo.
+-- heredado («nifHeredado») y el cuadre no lo da por diferencia si ERP10 está vacío. Si ERP10 tiene otro, sigue saliendo. Solo en las traídas
+-- de ERP10: una nacida en Sumied que llega allí sin NIF lo ha perdido por el camino, y sale.
 --
 -- CAMBIA, con su respaldo: conta_erp10_cuadre_sociedad_recibidas, que solo la usa ese cuadre. Solo lee. Nada en el camino del pedido.
 --
@@ -48,8 +49,9 @@ as $$
              'serie', case when e.doc is not null then e.external_series when v.id is not null then v.erp10_serie end,
              'documento', case when e.doc is not null then e.doc when v.id is not null then v.erp10_documento end,
              'fecha', e.entry_date, 'fechaFactura', coalesce(f.invoice_date, e.document_date, e.entry_date), 'nif', coalesce(f.nif, lb.nif, ''),
-             -- CN5f · La factura no trae NIF (ni su ficha ni el libro) y se enseña el del proveedor.
-             'nifHeredado', coalesce(f.sin_nif, false) and nullif(btrim(coalesce(lb.nif, '')), '') is null,
+             -- CN5f · Traída de ERP10 sin NIF (ni en su ficha ni en el libro): se enseña el del proveedor. En una nacida en Sumied, ese es el suyo:
+             -- si no llega a ERP10, es una diferencia.
+             'nifHeredado', e.traido and coalesce(f.sin_nif, false) and nullif(btrim(coalesce(lb.nif, '')), '') is null,
              'tramos', coalesce(f.ts, t.ts, '[]'::jsonb), 'retencion', round(coalesce(f.withholding_amount, lb.retencion, 0) * 100)::bigint,
              'total', round(coalesce(f.grand_total, t.suma - coalesce(lb.retencion, 0)) * 100)::bigint,
              'facturaId', f.id, 'asientoId', e.id, 'origen', case when e.traido then 'erp10' else 'sumied' end,

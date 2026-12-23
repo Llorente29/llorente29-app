@@ -48,7 +48,7 @@ export interface EmitidaSumied extends EmitidaSociedad {
    * de una factura de ERP10 que falta en el libro que su asiento sí está (medido el 22/12: 92 de QBO en 2026).
    */
   fueraDelLibro?: boolean
-  /** CN5f · La factura no trae NIF y el que va aquí es el de la ficha del proveedor. Si ERP10 tampoco lo tiene, las dos dicen lo mismo. */
+  /** CN5f · Traída de ERP10 sin NIF: el que va aquí es el de la ficha del proveedor. Si ERP10 tampoco lo tiene, las dos dicen lo mismo. */
   nifHeredado?: boolean
   /** Cuándo se emitió (o se contabilizó, una recibida) y cuándo entró en ERP10 (nacidas en Sumied). */
   emitidaEn: string | null; entroEn: string | null

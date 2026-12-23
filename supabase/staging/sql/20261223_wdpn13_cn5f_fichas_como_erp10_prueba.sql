@@ -4,7 +4,7 @@
 -- ERP10), con \i dentro de la transacción y ROLLBACK: staging no cambia. La 1910 solo actúa en la empresa de QBO; aquí, DENTRO de la
 -- transacción, se crean la cuenta y la empresa con esos ids y, en ellas, todo INVENTADO (T11), con los recuentos y la suma medidos el 23/12.
 --   1. Sin la empresa de QBO, la 1910 no hace nada.
---   2. La función dice «nifHeredado» solo cuando la factura no trae su NIF; y sigue siendo solo del servicio.
+--   2. La función dice «nifHeredado» solo en una traída de ERP10 que no trae su NIF; y sigue siendo solo del servicio.
 --   3. Las guardas: PARA sin tocar nada con una retención que no es el 1 %, o con una fecha que ya no es la medida.
 --   4. La 1910: 37 con su retención, 4 con su fecha, y ni un asiento ni una línea del libro distintos. Otra vez: PARA.
 --   5. La vuelta atrás: PARA si alguien ha cambiado una después; y, sin eso, todo como estaba, y la función también.
@@ -86,6 +86,13 @@ begin
   select string_agg((x ->> 'documento') || '=' || (x ->> 'nif') || '=' || (x ->> 'nifHeredado'), ' ' order by (x ->> 'documento')::int) into k
     from jsonb_array_elements(public.conta_erp10_cuadre_sociedad_recibidas(v_e, '2025-01-01', '2026-12-31')) x where x ->> 'documento' in ('11', '30', '77');
   if k is distinct from '11=B00000010=true 30=B00000010=true 77=B00000010=false' then raise exception 'PRUEBA CN5f · 2: %', k; end if;
+  -- La misma, como si hubiera nacido en Sumied: su NIF es el del proveedor, y si ERP10 no lo tiene, se ha perdido.
+  set local session_replication_role = replica;
+  update public.journal_entry set external_number = null where id = (select id from _f where n = 101);
+  select x ->> 'nifHeredado' into k from jsonb_array_elements(public.conta_erp10_cuadre_sociedad_recibidas(v_e, '2025-01-01', '2025-01-01')) x where x ->> 'factura' = 'F-101';
+  update public.journal_entry set external_number = '11' where id = (select id from _f where n = 101);
+  set local session_replication_role = origin;
+  if k is distinct from 'false' then raise exception 'PRUEBA CN5f · 2: una nacida en Sumied no hereda el NIF: %', k; end if;
   if has_function_privilege('anon', 'public.conta_erp10_cuadre_sociedad_recibidas(uuid, date, date)', 'execute') or has_function_privilege('authenticated', 'public.conta_erp10_cuadre_sociedad_recibidas(uuid, date, date)', 'execute')
      or not has_function_privilege('service_role', 'public.conta_erp10_cuadre_sociedad_recibidas(uuid, date, date)', 'execute') then raise exception 'PRUEBA CN5f · 2: solo del servicio.'; end if;
   raise notice 'PRUEBA CN5f · 2 OK';
