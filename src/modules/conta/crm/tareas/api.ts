@@ -299,3 +299,21 @@ export async function miCronometro(yo: string): Promise<{ tarea_id: string; inic
 export const leerPlantillas = (cuenta: string) =>
   leer<{ id: string; nombre: string; sector: string | null }[]>(
     tabla('conta_crm_tarea_plantilla').select('id, nombre, sector').eq('account_id', cuenta).is('archivado_at', null).order('nombre'), 'las plantillas')
+
+// ── TAR4 · El recordatorio de una tarea: cada persona ve y cambia solo los suyos ──
+export interface Recordatorio { id: string; at: string }
+
+/** Los míos que aún no han sonado, el primero antes. */
+export const leerRecordatorios = (tarea: string) =>
+  leer<Recordatorio[]>(tabla('conta_crm_tarea_recordatorio').select('id, at').eq('tarea_id', tarea).is('enviado_at', null).order('at'), 'tus recordatorios')
+
+/** Deja uno solo, a esa hora; null los quita. Primero se pone el nuevo: si falla, el de antes sigue. */
+export async function ponerRecordatorio(cuenta: string, tarea: string, at: string | null, antes: Recordatorio[]): Promise<void> {
+  if (at) {
+    const { error } = await tabla('conta_crm_tarea_recordatorio').insert({ account_id: cuenta, tarea_id: tarea, at })
+    if (error) throw new Error(mensaje('No se ha podido poner el recordatorio', error))
+  }
+  if (!antes.length) return
+  const { error } = await tabla('conta_crm_tarea_recordatorio').delete().in('id', antes.map((r) => r.id))
+  if (error) throw new Error(mensaje('No se ha podido quitar el recordatorio de antes', error))
+}

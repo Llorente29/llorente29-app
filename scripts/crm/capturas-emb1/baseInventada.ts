@@ -3,7 +3,7 @@ import { PASOS } from '@/modules/conta/crm/constituciones/modelo'
 type Fila = Record<string, unknown>
 const dia = (n: number, h?: number) => { const d = new Date(); d.setDate(d.getDate() + n); if (h != null) d.setHours(h, 0, 0, 0); return d.toISOString() }
 const PERSONAS = [['u1', 'Eva Inventada'], ['u2', 'Ana Ejemplo'], ['u3', 'Luis Ficticio'], ['u4', 'Marta Supuesta']].map(([user_id, nombre]) => ({ user_id, nombre, correo: `${user_id}@ejemplo.invalid` }))
-/** ?vacia=1: sin tablero de constituciones ni notas. ?falla=<id>: esa tarjeta no se deja cambiar. */
+/** ?lento=1: el ajuste de Cobros tarda. ?vacia=1: sin tablero de constituciones ni notas. ?falla=<id>: esa tarjeta no se deja cambiar. */
 const p = new URLSearchParams(location.search)
 const vacia = p.has('vacia'), falla = p.get('falla')
 const c = (id: string, nombre: string, paso: string, dias: number, responsable_id: string | null, marcados: number, x: Fila = {}): Fila => ({
@@ -76,7 +76,7 @@ function consulta(nombre: string) {
 export const isSupabaseEnabled = true
 export const supabase = {
   from: consulta,
-  rpc: async (nombre: string, a: Fila) => { try { return { data: RPC[nombre] ? RPC[nombre](a) : null, error: null } } catch (e) { return { data: null, error: { message: (e as Error).message } } } },
+  rpc: async (nombre: string, a: Fila) => { if (p.has('lento') && nombre === 'conta_crm_cobro_ajuste_leer') await new Promise((r) => setTimeout(r, 3000)); try { return { data: RPC[nombre] ? RPC[nombre](a) : null, error: null } } catch (e) { return { data: null, error: { message: (e as Error).message } } } },
   auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }), getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
   storage: { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }) }) },
   channel: () => { const x = { on: () => x, subscribe: () => x, unsubscribe: () => undefined }; return x }, removeChannel: () => undefined,

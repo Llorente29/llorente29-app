@@ -65,7 +65,8 @@ export default function AjustesCobros({ cuenta, empresa, ajuste, personas, alGua
       {ajuste && empresa && (
         <div className="crm-tarjeta">
           <h3>Embudo de Cobros{empresa.nombre ? ` de ${empresa.nombre}` : ''}</h3>
-          <Ajuste empresa={empresa.id} a={ajuste} personas={personas} alGuardar={alGuardar} />
+          {/* Se rehace al cambiar lo guardado, no en cada lectura: volver a leer no borra lo que se está escribiendo. */}
+          <Ajuste key={[empresa.id, ajuste.encendido, ajuste.tarea_para, ajuste.tarea_dias].join()} empresa={empresa.id} a={ajuste} personas={personas} alGuardar={alGuardar} />
         </div>
       )}
       <AjusteCobranza cuenta={cuenta} />

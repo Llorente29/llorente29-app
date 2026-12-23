@@ -238,7 +238,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
               })}
             </div>
 
-            {ajustes && <AjustesCobros key={`${empresa?.id}:${K.ajusteAt}`} cuenta={cuenta} empresa={empresa} ajuste={K.ajuste} personas={personas} alGuardar={(t) => { decir(true, t); void releer() }} />}
+            {ajustes && <AjustesCobros cuenta={cuenta} empresa={empresa} ajuste={K.ajuste} personas={personas} alGuardar={(t) => { decir(true, t); void releer() }} />}
 
             {(hay || (esCobros && empresas.length > 1)) && (
               <div className="tar-herramientas">

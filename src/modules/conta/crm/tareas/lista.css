@@ -144,6 +144,7 @@ button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok);
 .tn-campo { display: grid; gap: 5px; }
 .tn-campo > span:first-child { color: var(--s-apoyo); font-size: var(--s-t-s); }
 .tn-campo .tar-input, .tn-campo .tar-select { min-height: 38px; width: 100%; }
+.tn-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; }
 .tn-ficha { display: inline-flex; align-items: center; gap: 6px; justify-self: start; min-height: 38px; padding: 0 6px 0 12px; border-radius: 9px; background: var(--s-accion-suave); color: var(--s-accion-encima); font-weight: var(--s-peso-medio); }
 .tn .tar-resultados { max-height: 180px; overflow-y: auto; }
 .tn .tar-resultados span { padding: 6px var(--s-2); }

@@ -11,6 +11,7 @@ import { cobranzaDeTarea } from '@/modules/conta/crm/cobranza/api'
 import { enPausaPorImpago } from '@/modules/conta/crm/suspension/motivo'
 import type { PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
 import ChatDeLaTarea from '@/modules/conta/crm/tareas/ChatDeLaTarea'
+import { MiRecordatorio, Repeticion } from '@/modules/conta/crm/tareas/Vuelve'
 import TareaCreadaSola from '@/modules/conta/crm/tareas/TareaCreadaSola'
 import { esAutomatica } from '@/modules/conta/crm/tareas/automatica'
 import { BotonEstado, BotonFecha, BotonPersona, type AbrirCelda, type TareaCorta } from '@/modules/conta/crm/tareas/celdas'
@@ -85,6 +86,10 @@ export default function PanelTarea({ cuenta, id, yo, personas, nombreDe, ocupado
           <dt>Cuándo</dt><dd><BotonFecha t={corta} abrir={abrirCelda} /></dd>
           <dt>La lleva</dt><dd><BotonPersona t={corta} yo={yo} nombreDe={nombreDe} abrir={abrirCelda} /></dd>
           <dt>Estado</dt><dd><BotonEstado t={corta} abrir={abrirCelda} /></dd>
+          {estaAbierta(estado) && <>
+            <dt>Se repite</dt><dd><Repeticion t={t} ocupado={ocupado} hacer={hacer} /></dd>
+            <dt>Recordármelo</dt><dd><MiRecordatorio cuenta={cuenta} t={t} ocupado={ocupado} hacer={hacer} /></dd>
+          </>}
           {registro && <><dt>Cliente</dt><dd><a className="tar-enlace" href={`/conta/crm?ficha=${registro}`}>{fichaQ.data ?? 'Ver la ficha'}</a></dd></>}
           {t.creada_por && <><dt>La encargó</dt><dd>{t.creada_por === yo ? 'Tú' : nombreDe(t.creada_por)}</dd></>}
         </dl>

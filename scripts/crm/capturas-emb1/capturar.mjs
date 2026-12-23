@@ -120,6 +120,12 @@ try {
   await p.getByRole('combobox', { name: 'Empresa' }).selectOption('e2')
   await p.getByText('El embudo de Cobros está apagado para esta empresa').waitFor()
 
+  // Lo que se escribe en los ajustes sigue ahí aunque el embudo termine de leerse después.
+  const l = await abrir(1440, 900, '/conta/crm/cobros?ajustes=1&lento=1', {}, '[data-testid=cobranza-ajuste-dias]')
+  await l.getByTestId('cobranza-ajuste-dias').fill('12')
+  await l.getByRole('heading', { name: /^Embudo de Cobros de/ }).waitFor()
+  assert.equal(await l.getByTestId('cobranza-ajuste-dias').inputValue(), '12')
+  assert.ok(await l.getByTestId('cobranza-ajuste-guardar').isEnabled())
   // La dirección de antes, con su mes; un aviso, sin decir de qué embudo es; un cambio que la base no deja; y sin nada puesto.
   const a = await abrir(1440, 900, '/conta/crm/cobros?empresa=e1&mes=2026-11')
   assert.match(a.url(), /embudos\?.*mes=2026-11/)

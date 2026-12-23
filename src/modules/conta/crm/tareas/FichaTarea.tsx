@@ -28,6 +28,7 @@ import { tamano } from '@/modules/conta/crm/bandejaModelo'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import PasoTarea from '@/modules/conta/crm/tareas/PasoTarea'
 import ChatDeLaTarea from '@/modules/conta/crm/tareas/ChatDeLaTarea'
+import { MiRecordatorio, Repeticion } from '@/modules/conta/crm/tareas/Vuelve'
 import TareaCreadaSola from '@/modules/conta/crm/tareas/TareaCreadaSola'
 import { esAutomatica } from '@/modules/conta/crm/tareas/automatica'
 import CobranzaTarea from '@/modules/conta/crm/cobranza/CobranzaTarea'
@@ -456,6 +457,10 @@ function MasCampos(props: {
               if (v.join() !== t.etiquetas.join()) void cambiar({ etiquetas: v }, 'Etiquetas guardadas.')
             }} />
         </label>
+        {estaAbierta(estado) && <>
+          <label>Se repite<Repeticion t={t} ocupado={ocupado} hacer={hacer} /></label>
+          <label>Recordármelo<MiRecordatorio cuenta={cuenta} t={t} ocupado={ocupado} hacer={hacer} /></label>
+        </>}
         <label>Estimado (minutos)
           <input type="number" min={0} className="tar-input" aria-label="Estimado" defaultValue={t.estimado_min ?? ''} key={`m-${t.estimado_min}`}
             onBlur={(e) => { const v = e.target.value === '' ? null : Math.max(0, Number(e.target.value)); if (v !== t.estimado_min) void cambiar({ estimado_min: v }, v === null ? 'Sin estimación.' : `Estimado: ${tiempo(v)}.`) }} />

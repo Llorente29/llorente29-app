@@ -508,3 +508,36 @@ export function resumenPlazo(siguiente: { numero: number; vence_at: string | nul
   const sig = `Siguiente: paso ${siguiente.numero}${siguiente.vence_at ? `, ${relativoDias(siguiente.vence_at, ahora)}` : ''}`
   return termina ? `${sig} · Termina el ${new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'short' }).format(new Date(termina)).replace(/\./g, '')}` : sig
 }
+
+// ── TAR4 · Repetir y recordar ───────────────────────────────────────────────────────────────────────────────────────
+
+const PERIODO: Record<Repetir['cada'], [string, string]> = { dia: ['día', 'días'], semana: ['semana', 'semanas'], mes: ['mes', 'meses'], anio: ['año', 'años'] }
+
+/** «Cada semana», «Cada 2 semanas», «Cada trimestre»… con su final si lo tiene. */
+export function textoRepetir(r: Repetir | null | undefined): string {
+  if (!r) return 'No se repite'
+  const n = Math.max(1, r.intervalo ?? 1)
+  const [uno, varios] = PERIODO[r.cada] ?? ['vez', 'veces']
+  const texto = r.cada === 'mes' && n === 3 ? 'Cada trimestre' : n === 1 ? `Cada ${uno}` : `Cada ${n} ${varios}`
+  return r.hasta ? `${texto}, hasta el ${diaCorto(`${r.hasta}T12:00:00Z`)}` : texto
+}
+const claveRepetir = (r: Repetir | null | undefined) => (r ? `${r.cada}-${Math.max(1, r.intervalo ?? 1)}-${r.hasta ?? ''}` : '')
+
+/** Lo que se ofrece al elegir cada cuánto; si la tarea trae otra cosa (de una plantilla o de antes), también sale. */
+export function opcionesDeRepetir(actual?: Repetir | null): { clave: string; nombre: string; valor: Repetir | null }[] {
+  const valores: (Repetir | null)[] = [null, { cada: 'dia' }, { cada: 'semana' }, { cada: 'semana', intervalo: 2 }, { cada: 'mes' }, { cada: 'mes', intervalo: 3 }, { cada: 'anio' }]
+  if (actual && !valores.some((v) => claveRepetir(v) === claveRepetir(actual))) valores.push(actual)
+  return valores.map((valor) => ({ clave: claveRepetir(valor), nombre: textoRepetir(valor), valor }))
+}
+export { claveRepetir }
+
+/** Cuándo avisar, con un clic: solo lo que aún no ha pasado. */
+export function opcionesDeRecordatorio(vence: string | null, ahora: Date = new Date()): { nombre: string; at: string }[] {
+  const hoy = diaMadrid(ahora)
+  const r = [{ nombre: 'Dentro de una hora', at: new Date(ahora.getTime() + 3_600_000).toISOString() }, { nombre: 'Mañana a las 9:00', at: instanteMadrid(sumarDias(hoy, 1), '09:00') }]
+  if (vence) {
+    const dia = diaMadrid(new Date(vence))
+    r.push({ nombre: 'El día antes, a las 9:00', at: instanteMadrid(sumarDias(dia, -1), '09:00') }, { nombre: 'Ese día, a las 9:00', at: instanteMadrid(dia, '09:00') }, { nombre: 'Una hora antes', at: new Date(new Date(vence).getTime() - 3_600_000).toISOString() })
+  }
+  return r.filter((o, i) => new Date(o.at) > ahora && r.findIndex((x) => x.at === o.at) === i)
+}

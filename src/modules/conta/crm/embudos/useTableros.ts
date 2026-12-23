@@ -46,7 +46,7 @@ export function useCobros(cuenta: string, empresa: string | null, mesPedido: str
   const ahora = tarjetasQ.dataUpdatedAt
   const cols = useMemo(() => deCobros(columnasCob(pasos, delMes, tareasQ.data ?? [], new Date(ahora)), new Date(ahora)), [pasos, delMes, tareasQ.data, ahora])
   return {
-    ajuste: ajusteQ.data ?? null, ajusteAt: ajusteQ.dataUpdatedAt, notas, meses, mes, cols, cifras: useMemo(() => cifrasCob(pasos, delMes), [pasos, delMes]),
+    ajuste: ajusteQ.data ?? null, notas, meses, mes, cols, cifras: useMemo(() => cifrasCob(pasos, delMes), [pasos, delMes]),
     cargando: embQ.isPending || (!!emb && !!empresa && tarjetasQ.isPending), error: (ajusteQ.error ?? embQ.error ?? tarjetasQ.error ?? tareasQ.error) as Error | null,
   }
 }
