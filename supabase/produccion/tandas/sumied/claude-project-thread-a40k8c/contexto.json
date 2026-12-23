@@ -2,10 +2,10 @@
  "_que": "Frango · la segunda tanda de facturas de 2026 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T16:53Z",
  "tanda": {
-  "supabase/migrations/20261224T0230_a40k8c_frango_segunda_tanda.sql": "7f3e8e0ea1ab12c645eca2ef1ecb6579"
+  "supabase/migrations/20261224T0230_a40k8c_frango_segunda_tanda.sql": "a93496f14b9c8081c5497c6d14b43ad7"
  },
  "contexto": {
-  "tablas": ["public.company", "public.company_account", "public.company_account_link", "public.company_account_log", "public.document_activity", "public.journal_entry", "public.journal_line", "public.party_role", "public.supplier", "public.supplier_invoice", "public.vat_book_entry"],
+  "tablas": ["public.company", "public.company_account", "public.company_account_link", "public.company_account_log", "public.document_activity", "public.journal_entry", "public.journal_line", "public.party_role", "public.supplier", "public.supplier_invoice", "public.supplier_invoice_change", "public.supplier_invoice_tax", "public.vat_book_entry"],
   "funciones": [],
   "filas": {
    "public.company": 218,
@@ -18,6 +18,8 @@
    "public.party_role": 5017,
    "public.supplier": 3234,
    "public.supplier_invoice": 29103,
+   "public.supplier_invoice_change": 183,
+   "public.supplier_invoice_tax": 30203,
    "public.vat_book_entry": 15184
   },
   "otras": {},
