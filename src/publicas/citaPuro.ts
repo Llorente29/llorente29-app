@@ -1,6 +1,6 @@
 // src/publicas/citaPuro.ts
 //
-// EMB11 · Los huecos libres, por días y en la hora del despacho. Sin nada de la página: tests/unit/publicas/cita.test.ts.
+// EMB11 · Los huecos libres, por días y en la hora del despacho. Sin nada de la página: tests/unit/modules/conta/crm/embudos/paginaCita.test.ts.
 export interface Dia { clave: string; semana: string; numero: string; mes: string; huecos: { iso: string; hora: string }[] }
 
 export function porDias(huecos: readonly string[], zona: string): Dia[] {
