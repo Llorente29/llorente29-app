@@ -26,6 +26,7 @@ import * as api from './api'
 import EscribirFicha from './EscribirFicha'
 import { eur, historialDe, leerImporte, opcionesDe, tiempoEnPaso, type Campo, type ColumnaClientes, type Fuente, type IconoHecho, type Prospecto, type TarjetaCliente } from './modelo'
 import FirmasFicha from './FirmasFicha'
+import HacerDocumento from './HacerDocumento'
 import MandarFirma from './MandarFirma'
 import MandarPresupuesto from './MandarPresupuesto'
 import PresupuestosFicha from './PresupuestosFicha'
@@ -36,17 +37,20 @@ const PESTANAS = [['datos', 'Datos'], ['equipo', 'Equipo'], ['documentos', 'Docu
 type Pestana = (typeof PESTANAS)[number][0]
 const ESTADO_EJECUCION: Record<string, string> = { pendiente: 'A punto de empezar', esperando: 'Esperando', hecha: 'Hecha', revisar: 'Ha fallado, hay que mirarla', cancelada: 'Cancelada' }
 
-export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, personas, nombreDe, ocupado, hacer, escribir, ponerEscribir, alMover, abrirPersona, alCambiarEmbudo, embudo, alVolver, decir }: {
+export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, personas, nombreDe, ocupado, hacer, escribir, ponerEscribir, alMover, abrirPersona, alCambiarEmbudo, embudo, alVolver, decir, aPlantillas }: {
   cuenta: string; t: TarjetaCliente; cols: ColumnaClientes[]; campos: readonly Campo[]; fuente: Fuente; yo: string | null; personas: PersonaChat[]; nombreDe: (u: string | null) => string
   ocupado: boolean; hacer: Hacer; escribir: Escribir; ponerEscribir: (e: Escribir) => void; alMover: ((t: TarjetaCliente, a: PasoEmbudo) => void) | null; abrirPersona: AbrirPersona | null
   /** Abre el menú con los pasos de los demás embudos; null si no hay otro. */
   alCambiarEmbudo: ((ancla: HTMLElement) => void) | null; embudo: string
+  /** EMB9 · A las plantillas de documento del despacho. */
+  aPlantillas: () => void
   alVolver: () => void; decir: (ok: boolean, texto: string) => void
 }) {
   const [pestana, setPestana] = useState<Pestana>('datos')
   const [filtro, setFiltro] = useState<'' | 'conversacion' | 'cambio'>('')
   const [quitando, setQuitando] = useState(false)
   const [presupuesto, setPresupuesto] = useState(false)
+  const [documento, setDocumento] = useState(false)
   const [firmar, setFirmar] = useState<ArchivoAdjunto | null>(null)
   const f = t.ficha
   const soloLectura = fuente.deBitrix
@@ -156,6 +160,7 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
 
           {pestana === 'documentos' && (
             <section className="cln-tarjeta" aria-label="Documentos">
+              {!soloLectura && <button type="button" className="tar-boton" style={{ justifySelf: 'start' }} onClick={() => setDocumento(true)}><FileText size={14} aria-hidden />Hacer desde una plantilla</button>}
               <SubirArchivo alSubir={(fs) => hacer(async () => {
                 for (const a of fs) await tareas.subirArchivo(cuenta, 'registro', t.id, a)
                 return fs.length === 1 ? `Subido «${fs[0].name}».` : `Subidos ${fs.length} archivos.`
@@ -219,6 +224,7 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
         </section>
       </div>
       {presupuesto && <MandarPresupuesto cuenta={cuenta} t={t} pasos={pasos} campos={campos} conversaciones={conversacionesQ.data} hayOtro={presupuestos.some((p) => p.estado === 'enviado')} ocupado={ocupado} hacer={hacer} cerrar={() => setPresupuesto(false)} />}
+      {documento && <HacerDocumento cuenta={cuenta} t={t} campos={campos} responsable={nombreDe(t.responsableId)} ocupado={ocupado} hacer={hacer} cerrar={() => setDocumento(false)} alFirmar={(a) => { setDocumento(false); setFirmar(a) }} aPlantillas={aPlantillas} />}
       {firmar && <MandarFirma cuenta={cuenta} t={t} archivo={firmar} pasos={pasos} conversaciones={conversacionesQ.data} hayOtro={(firmasQ.data ?? []).some((f) => f.archivo_id === firmar.id && f.estado === 'enviado')} ocupado={ocupado} hacer={hacer} cerrar={() => setFirmar(null)} />}
     </div>
   )

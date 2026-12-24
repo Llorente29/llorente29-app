@@ -4,6 +4,8 @@
 // dice que no le interesa, y lo paga con tarjeta o Bizum, o encuentra el IBAN. Puede cambiar de idea hasta que se paga.
 // La recorre entera scripts/crm/capturas-emb1/pagina-presupuesto.mjs.
 
+import { alPeriodo, centDeLinea, cuantas, fraseDespues, type LineaPresupuesto } from '@/modules/conta/crm/embudos/clientes/lineas'
+
 export interface DatosPresupuesto {
   empresa?: string | null; pendiente?: number | null; forma?: 'enlace' | 'transferencia'; factura?: string | null
   transferencia?: { titular: string; iban: string } | null; aceptado?: string | null; rechazado?: string | null
@@ -25,6 +27,19 @@ const el = <K extends keyof HTMLElementTagNameMap>(etiqueta: K, texto = '', atri
   return e
 }
 export const ibanSeparado = (iban: string) => iban.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ')
+
+/** EMB9 · Lo que lleva el presupuesto. Uno de un solo trabajo, sin nada que contar, no necesita lista: ya lo dice el concepto. */
+export function lineasDelPresupuesto(lineas: readonly LineaPresupuesto[], euros: (x: number) => string): { lista: HTMLElement[]; despues: string | null } {
+  const eur = (cent: number) => euros(cent / 100), despues = fraseDespues(lineas, eur)
+  if (!lineas.length || (lineas.length === 1 && !despues && !lineas[0].detalle && !cuantas(lineas[0], eur))) return { lista: [], despues }
+  const ul = el('ul', '', { class: 'lineas', 'aria-label': 'Qué incluye' })
+  for (const l of lineas) {
+    const li = el('li'), que = el('span', l.nombre), mas = [l.detalle, cuantas(l, eur)].filter(Boolean).join('. ')
+    if (mas) que.append(el('small', mas))
+    li.append(que, el('b', `${eur(centDeLinea(l))}${alPeriodo(l.periodo)}`)); ul.append(li)
+  }
+  return { lista: [ul], despues }
+}
 
 export function pintarPresupuesto(inicial: DatosPresupuesto, p: Piezas): void {
   let e = inicial
