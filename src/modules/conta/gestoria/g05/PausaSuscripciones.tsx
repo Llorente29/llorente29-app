@@ -77,7 +77,7 @@ export function PausaSuscripciones({ emisor, nombre }: { emisor: string; nombre:
 
       <div data-bloque="aviso-cambio">
         <strong>1 · Avisar a los clientes antes</strong>
-        <p className="cxg-apoyo">Al pausar, GoCardless manda a cada cliente «Tu suscripción se ha pausado». Este correo, desde el Gmail de {nombre}, le explica antes que el cargo sigue igual: mismo banco y mismo día. {v.avisados ? `Ya lo tienen ${v.avisados} clientes${v.avisadosUltimo ? ` (el último, ${fechaHora(v.avisadosUltimo)})` : ''}.` : 'Aún no lo tiene nadie.'}</p>
+        <p className="cxg-apoyo">Al pausar, GoCardless manda a cada cliente «Tu suscripción se ha pausado». Este correo, desde el Gmail de {nombre}, le explica antes que el cargo lo hace {nombre}: misma cuenta bancaria, misma domiciliación y qué día se carga. {v.avisados ? `Ya lo tienen ${v.avisados} clientes${v.avisadosUltimo ? ` (el último, ${fechaHora(v.avisadosUltimo)})` : ''}.` : 'Aún no lo tiene nadie.'}</p>
         <div className="cxg-fila-botones" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <Boton disabled={!!ocupado} onClick={() => void hacer('cambio-prueba', async () => { const r = await avisoDelCambio(emisor, 'prueba'); setCambio({ texto: r.texto, pendientes: r.pendientes, confirmando: false }); setAviso({ ok: r.ok, texto: r.texto }) })}>
             {ocupado === 'cambio-prueba' ? 'Mandando la prueba…' : 'Mandarme una prueba del aviso'}

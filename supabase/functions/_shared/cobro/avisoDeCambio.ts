@@ -3,7 +3,7 @@
 // C4 (16/12/2026) · EL AVISO DEL CAMBIO, antes de pausar las suscripciones de GoCardless. Julio (16/12, tarjeta «¿Avisamos
 // a los clientes de Anny antes de pausar…?»: «Avisar antes y pausar el 22/12»): al pausar, GoCardless manda a cada cliente
 // «Tu suscripción … se ha pausado»; sin explicarlo, una semana de dudas. Este correo sale antes, desde el Gmail de la
-// empresa: desde enero el cargo lo hace la empresa, mismo banco y mismo día, y no tiene que hacer nada.
+// empresa: desde enero el cargo lo hace la empresa, mismo banco, y no tiene que hacer nada.
 // Puro: lo usa conta-cobro-aviso y lo prueba tests/unit/modules/conta/c4/avisoDeCambio.test.ts.
 
 import { AVISO_LEGAL } from './avisoDeCargo.ts'
@@ -41,7 +41,7 @@ export function parrafosCambio(d: DatosCambio): { entrada: string; puntos: strin
     entrada: `A partir de ${mesDe(d.desde)}, el cargo de ${tu ? 'tu' : 'vuestra'} cuota lo hacemos directamente desde ${d.empresa}, en lugar de la suscripción automática de GoCardless. ${tu ? 'No tienes' : 'No tenéis'} que hacer nada:`,
     puntos: [
       `Se carga en la misma cuenta bancaria y con la misma domiciliación de siempre.`,
-      d.dia ? `El día de cargo es el de siempre: el ${d.dia} de cada mes (o el siguiente día hábil).` : `El día de cargo es el de siempre.`,
+      d.dia ? `El cargo será el ${d.dia} de cada mes (o el siguiente día hábil).` : `El día de cada cargo va en su aviso.`,
       `Unos días antes de cada cargo ${tu ? 'te llegará' : 'os llegará'} por correo un aviso con el detalle y su número de nota.`,
     ],
     pausa: `En los próximos días GoCardless ${tu ? 'te mandará' : 'os mandará'} un correo diciendo que ${tu ? 'tu' : 'vuestra'} suscripción se ha pausado: es por este cambio. La domiciliación sigue activa y no se ha cancelado nada.`,

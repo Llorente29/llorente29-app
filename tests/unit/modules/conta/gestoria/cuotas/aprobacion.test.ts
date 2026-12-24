@@ -89,6 +89,20 @@ describe('loQueSeAprueba · todo lo que se cobra (CUO4)', () => {
   })
 })
 
+describe('loQueSeAprueba · un cargo suelto que repite la cuota (EP1)', () => {
+  it('avisa de ese cliente, no impide aprobar y no cambia el total', () => {
+    const a = loQueSeAprueba('2027-01', [recibo('a', 5300), recibo('b', 8480)], [], clientes, todo(
+      [cuota('S1', 'a', 5300, { concepto: 'Servicios Mensuales' }), suelto('P1', 'a', 5300, { concepto: 'SERVICIOS MENSUALES' }), cuota('S2', 'b', 8480), suelto('P2', 'b', 4840)]))
+    expect(a.problemas).toEqual([])
+    expect(motivos(a.avisos)).toEqual([expect.stringMatching(/^Ana Inventada: En GoCardless ya hay un cargo suelto de 53,00 € el 04\/01.*dos veces/)])
+    expect(a.totalCent).toBe(5300 * 2 + 8480 + 4840)
+  })
+  it('con la suscripción pausada a mano solo queda el suelto: un cargo y ningún aviso', () => {
+    const a = loQueSeAprueba('2027-01', [], [], clientes, todo([suelto('P1', 'a', 5300, { concepto: 'SERVICIOS MENSUALES' })]))
+    expect([a.avisos, a.n, a.totalCent]).toEqual([[], 1, 5300])
+  })
+})
+
 describe('loQueSeAprueba · una sola cifra (regla 9)', () => {
   it('el total es lo que cobra GoCardless, cuadre o no, con ficha o sin ella; los dejados fuera no cuentan', () => {
     const gc = [cuota('S1', 'a', 2000), cuota('S2', 'a', 500), suelto('P1', 'b', 5300), cuota('S9', null, 700, { gc_cliente: 'CU9' }), cuota('S3', 'c', 9900)]

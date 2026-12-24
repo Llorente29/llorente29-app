@@ -1,3 +1,0 @@
-# REN6 · la vuelta atrás: fuera la tabla de confirmados y las tres funciones. Las rentas se quedan como están.
-cuenta: scripts/conta/produccion/cuentas/claude-project-thread-19mokp.sql
-supabase/vuelta-atras/20261224T1000_19mokp_ren6_guia.down.sql

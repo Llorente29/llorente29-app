@@ -32,9 +32,9 @@ describe('emisionDeLoMarcado', () => {
 })
 
 describe('notasMarcadas', () => {
-  const n = (id: string, clave: string, anulada: string | null = null): FilaNota => ({ id, clave, numero: `NC-2027-0000${id}`, cliente: id, importe: '', anulada, puedeAnular: true })
-  it('solo las emitidas, marcadas y sin anular reciben aviso y cargo', () => {
-    const r = notasMarcadas([n('1', 'k1'), n('2', 'k2'), n('3', 'k3', 'duplicada')], new Set(['k1', 'k3']))
+  const n = (id: string, clave: string, anulada: string | null = null, porEnviar = true): FilaNota => ({ id, clave, numero: `NC-2027-0000${id}`, cliente: id, importe: '', anulada, puedeAnular: true, cent: 100, porEnviar })
+  it('solo las emitidas, por enviar, marcadas y sin anular reciben aviso y cargo', () => {
+    const r = notasMarcadas([n('1', 'k1'), n('2', 'k2'), n('3', 'k3', 'duplicada'), n('4', 'k4', null, false)], new Set(['k1', 'k3', 'k4']))
     expect(r.map((x) => x.id)).toEqual(['1'])
   })
 })
