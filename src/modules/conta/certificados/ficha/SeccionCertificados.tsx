@@ -3,6 +3,7 @@
 // conta_cyn_ficha del módulo Certificados. Regla 7: cada fila sale siempre (sin dato, dice «Sin dato»), caducado en rojo y arriba.
 import { useMemo } from 'react'
 import { Link } from 'react-router-dom'
+import { rutaConta } from '@/config/navegacion'
 import { useQuery } from '@tanstack/react-query'
 import { Esqueleto, TablaFicha, Tarjeta, VacioConAccion, type ColumnaFicha } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { leerFicha } from '@/modules/conta/certificados/api'
@@ -15,7 +16,7 @@ const ESTADO: ColumnaFicha<FilaEstado>[] = [
   { id: 'dato', titulo: 'Dato', tipo: 'texto', valor: (f) => f.dato },
 ]
 const NOTIFICACIONES: ColumnaFicha<FilaNotificacion>[] = [
-  { id: 'cual', titulo: 'Notificación', tipo: 'texto', valor: (f) => <b>{f.titulo}</b> },
+  { id: 'cual', titulo: 'Notificación', tipo: 'texto', valor: (f) => <Link to={`${rutaConta('despacho/notificaciones')}?n=${f.id}`}><b>{f.titulo}</b></Link> },
   { id: 'estado', titulo: 'Estado', tipo: 'chip', valor: (f) => f.estado, tono: (f) => f.tono },
   { id: 'plazo', titulo: 'Plazo', tipo: 'texto', valor: (f) => f.plazo },
 ]
@@ -25,7 +26,7 @@ export default function SeccionCertificados({ ctx }: { ctx: ContextoFicha }) {
   const q = useQuery({ queryKey: ['crm', cuenta, 'certificados', partyId], staleTime: 60_000, queryFn: () => leerFicha(cuenta, partyId) })
   const estado = useMemo(() => (q.data ? filasEstado(q.data, ctx.ahora) : []), [q.data, ctx.ahora])
   const notif = useMemo(() => (q.data ? ultimasNotificaciones(q.data, ctx.ahora) : null), [q.data, ctx.ahora])
-  const enlace = <Link className="eq-boton eq-boton-chico" to="/conta/despacho/certificados">Abrir Certificados</Link>
+  const enlace = <><Link className="eq-boton eq-boton-chico" to={rutaConta('despacho/notificaciones')}>Abrir Notificaciones</Link> <Link className="eq-boton eq-boton-chico" to={rutaConta('despacho/certificados')}>Abrir Certificados</Link></>
 
   if (q.isLoading) return <Tarjeta titulo="Certificados y notificaciones" etiqueta="Detalle de certificados"><Esqueleto filas={3} /></Tarjeta>
   if (q.isError) return <Tarjeta titulo="Certificados y notificaciones" etiqueta="Detalle de certificados"><div className="ftr-aviso" role="alert">No se ha podido leer: {(q.error as Error).message}</div></Tarjeta>

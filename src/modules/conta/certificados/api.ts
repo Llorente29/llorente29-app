@@ -6,7 +6,7 @@
 import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import type {
-  Ajuste, FichaCliente, FilaApoderamientoPendiente, FilaBandeja, FilaCaducidad,
+  Ajuste, FichaCliente, FilaApoderamientoPendiente, FilaCaducidad,
 } from '@/modules/conta/certificados/modelo'
 
 export interface Cliente { party_id: string; nombre: string; nif: string | null }
@@ -18,20 +18,11 @@ async function ok<T>(p: PromiseLike<{ data: unknown; error: { message: string } 
   return data as T
 }
 
-export const leerBandeja = (cuenta: string) => rpc<FilaBandeja[]>('conta_cyn_bandeja', { p_cuenta: cuenta })
 export const leerCaducidades = (cuenta: string, dias = 90) => rpc<FilaCaducidad[]>('conta_cyn_caducidades', { p_cuenta: cuenta, p_dias: dias })
 export const leerPendientes = (cuenta: string) => rpc<FilaApoderamientoPendiente[]>('conta_cyn_apoderamientos_pendientes', { p_cuenta: cuenta })
 export const leerFicha = (cuenta: string, party: string) => rpc<FichaCliente>('conta_cyn_ficha', { p_cuenta: cuenta, p_party: party })
-export const plazoPropuesto = (notificacion: string) =>
-  rpc<{ dias: number; habiles: boolean; hasta: string }>('conta_cyn_plazo_propuesto', { p_notificacion: notificacion })
-export const abrir = (notificacion: string, hasta: string | null, origen: 'tabla' | 'persona') =>
-  rpc<string>('conta_cyn_abrir', { p_notificacion: notificacion, p_plazo_hasta: hasta, p_plazo_origen: origen })
-export const contestar = (notificacion: string) => rpc<string>('conta_cyn_contestar', { p_notificacion: notificacion })
 export const pedirApoderamiento = (cuenta: string, party: string) =>
   rpc<string>('conta_cyn_pedir_apoderamiento', { p_cuenta: cuenta, p_party: party, p_organismo: 'aeat' })
-export const altaNotificacion = (cuenta: string, datos: {
-  party_id: string; organismo: string; via: string; tipo: string; asunto: string; referencia?: string; puesta_at: string
-}) => rpc<string>('conta_cyn_notificacion_alta', { p_cuenta: cuenta, p_datos: { ...datos, origen: 'manual' } })
 
 /** Los clientes del despacho (su ficha de party), por nombre. */
 export async function leerClientes(cuenta: string): Promise<Cliente[]> {
