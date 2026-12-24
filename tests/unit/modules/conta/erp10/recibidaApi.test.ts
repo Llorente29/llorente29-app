@@ -1,8 +1,9 @@
 // tests/unit/modules/conta/erp10/recibidaApi.test.ts
 // SYN2b · De la recibida de Sumied al cuerpo de ERP10 (medido el 18/12 en la empresa de la autónoma y en la 99999), su TipoFactura
-// y el envío de una (no sale dos veces; un número del libro ocupado no se pisa).
+// y el envío de una (no sale dos veces; con su número del libro ocupado, el siguiente).
 import { describe, expect, it } from 'vitest'
 import { cuerpoRecibida, diferenciasDoc, mandarRecibida, numeroFacturaErp10, porQueNoVaRecibida, totalRecibida, type RecibidaLibro } from '../../../../../supabase/functions/_shared/erp10RecibidaApi'
+import { numeroCorto } from '../../../../../supabase/functions/_shared/erp10Estimacion'
 import { esAutoliquidada, ivaAlGasto, noSuma, paisDelNif, recibidasPorSalir, signoDe, tipoDe } from '../../../../../supabase/functions/_shared/erp10RecibidasLeer'
 
 const r: RecibidaLibro = {
@@ -93,12 +94,14 @@ describe('mandarRecibida', () => {
     const e = erp10Falso([{ Numero: 10, NumeroFactura: 'F-0001', CifProveedor: 'B11111111' }])
     expect((await mandarRecibida(e, r, { actividad: 2, empresa: 1, pdf: async () => null })).r.estado).toBe('escrita')
   })
-  it('si su número del libro ya es de otra en ERP10, no escribe', async () => {
+  it('si su número del libro ya es de otra en ERP10, va con el siguiente libre', async () => {
     const e = erp10Falso([{ Numero: 78, NumeroFactura: 'OTRA', CifProveedor: 'B22222222' }])
-    const m = await mandarRecibida(e, r, { actividad: 2, empresa: 1, pdf: async () => null })
-    expect(m.r.estado).toBe('no_pudo')
-    expect(m.entro).toBe(false)
-    expect(e.altas).toHaveLength(0)
+    const o = { actividad: 2, empresa: 1, pdf: async () => null }
+    expect((await mandarRecibida(e, r, o)).r).toMatchObject({ estado: 'escrita', numeroErp10: 79 })
+    expect(e.altas).toEqual([expect.objectContaining({ Numero: 79 })])
+    // Si se cortó ahí, el intento siguiente la reconoce y no escribe otra.
+    expect((await mandarRecibida(e, r, { ...o, propia: true })).r).toEqual(expect.objectContaining({ estado: 'ya_estaba', numeroErp10: 79, cortada: true }))
+    expect(e.altas).toHaveLength(1)
   })
 })
 
@@ -189,11 +192,23 @@ describe('ESP7 · lo que ya está en ERP10 escrito a mano', () => {
     expect(m.r.motivo).toContain('nº 90, «0001»')
     expect(e.altas).toHaveLength(0)
   })
-  it('sin N.I.F. en ERP10, por el nombre; de otro proveedor, no', async () => {
+  it('sin N.I.F. en ERP10, por el nombre; de otro proveedor, el mismo día y el mismo importe: tampoco se escribe', async () => {
     const e = erp10Falso([{ ...deErp10, CifProveedor: '' }])
     expect((await mandarRecibida(e, r, { ...o, conocidas: new Set() })).entro).toBe(false)
     const otro = erp10Falso([{ ...deErp10, CifProveedor: 'B11111111' }])
-    expect((await mandarRecibida(otro, r, { ...o, conocidas: new Set() })).r.estado).toBe('escrita')
+    expect((await mandarRecibida(otro, r, { ...o, conocidas: new Set() })).entro).toBe(false)
+    const otroDia = erp10Falso([{ ...deErp10, CifProveedor: 'B11111111', Fecha: '2026-11-21T00:00:00' }])
+    expect((await mandarRecibida(otroDia, r, { ...o, conocidas: new Set() })).r.estado).toBe('escrita')
+  })
+  it('SUB1 · del mismo proveedor: con el número abreviado o con el mismo importe en un mes, no se escribe; la cuota del mes pasado ya conocida no la frena', async () => {
+    const con = async (mas: Record<string, unknown>, conocidas = new Set<string>()) => { const e = erp10Falso([{ ...deErp10, NumeroFactura: 'X-77', Fecha: '2026-10-25T00:00:00', ...mas }]); const m = await mandarRecibida(e, r, { ...o, conocidas }); return m.entro ? 'escrita' : `${m.decidido} ${e.altas.length}` }
+    expect(await con({})).toBe('true 0')                                             // 26 días antes, el mismo importe
+    expect(await con({ Total: -121.59 })).toBe('true 0')                             // con el signo cambiado
+    expect(await con({ NumeroFactura: '001', Total: 90 })).toBe('true 0')            // el número abreviado, otro importe
+    expect(await con({}, new Set(['2026/2/90']))).toBe('escrita')                    // ya es de otra factura de Sumied
+    expect(await con({ Fecha: '2026-09-20T00:00:00' })).toBe('escrita')              // de hace dos meses
+    expect(await con({ Total: 90 })).toBe('escrita')
+    expect([numeroCorto('4229', 'AP26014229'), numeroCorto('INV-0442', '0442'), numeroCorto('29', 'AP26014229'), numeroCorto('0442', '0442'), numeroCorto('', 'A1')]).toEqual([true, true, false, false, false])
   })
   it('si esa ya es de otra factura de Sumied (dos iguales el mismo día), sale', async () => {
     const e = erp10Falso([{ ...deErp10 }])

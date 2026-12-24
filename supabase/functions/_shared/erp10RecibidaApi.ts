@@ -19,7 +19,7 @@
 // importes nuevos, sin la fecha de introducción, solo el concepto, una sin PDF, el cuerpo del alta: seis formas; con solo la clave
 // y los importes, 400 porque falta la fecha). Lo que ya está en ERP10 no se puede corregir por la API: se corrige allí a mano.
 
-import { aaaammdd } from './erp10Estimacion.ts'
+import { aaaammdd, numeroCorto } from './erp10Estimacion.ts'
 import type { ClienteErp10 } from './erp10Cliente.ts'
 import { base64, TOPE_PDF_BYTES } from './erp10LibroApi.ts'
 import { comprimirPdf } from './pdfComprimir.ts'
@@ -139,7 +139,7 @@ export function diferenciasDoc(mandado: Record<string, unknown>, guardado: Recor
   return d
 }
 
-export type ResultadoRecibida = { numero: string; estado: 'escrita' | 'ya_estaba' | 'no_pudo' | 'no_cuadra'; numeroErp10?: number; pdf?: 'subido' | 'fallo'; motivo?: string }
+export type ResultadoRecibida = { numero: string; estado: 'escrita' | 'ya_estaba' | 'no_pudo' | 'no_cuadra'; numeroErp10?: number; pdf?: 'subido' | 'fallo'; motivo?: string; /** Ya estaba porque la escribió Sumied en un intento que se cortó. */ cortada?: boolean }
 
 /** Comprime y sube el PDF de una recibida ya dada de alta, con hasta 3 intentos (ERP10 falla a ratos). */
 export async function subirPdfRecibida(
@@ -157,22 +157,31 @@ export async function subirPdfRecibida(
 const cifras = (v: unknown) => String(v ?? '').replace(/\D/g, '').slice(0, 8)
 const letras = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
+const dia = (v: unknown) => { const c = cifras(v); return Date.UTC(Number(c.slice(0, 4)), Number(c.slice(4, 6)) - 1, Number(c.slice(6, 8))) / 86_400_000 }
+
 /**
- * ESP7 · ¿Está ya en ERP10 escrita a mano con otro número de factura (abreviado, como las de Glovo de Anny)? La que lleva la misma
- * fecha y el mismo total, del mismo proveedor (su N.I.F.; sin él, su nombre), y que no es de ninguna otra factura de Sumied.
+ * ESP7 y SUB1 · ¿Puede estar ya en ERP10, escrita a mano con otro número? La que no es de ninguna otra factura de Sumied y lleva la misma
+ * fecha y el mismo importe (de quien sea), o es del mismo proveedor (su N.I.F.; sin él, su nombre) con el mismo importe a 31 días o
+ * menos, o con el número abreviado. El importe, sin signo: un abono se teclea de las dos maneras. Con la duda no se escribe.
  */
 export function gemelaEnErp10(r: RecibidaLibro, filas: readonly Record<string, unknown>[], conocidas: ReadonlySet<string>): Record<string, unknown> | null {
-  const fecha = String(aaaammdd(r.fecha))
+  const fecha = dia(r.fecha)
   const nombre = letras(r.proveedor.nombre).slice(0, 6)
-  return filas.find((f) => cifras(f.Fecha) === fecha && cent(f.Total) === totalRecibida(r)
-    && !conocidas.has(claveRecibida(Number(f.Ejercicio ?? r.fecha.slice(0, 4)), Number(f.Actividad ?? 0), Number(f.Numero)))
-    && (letras(f.CifProveedor) ? letras(f.CifProveedor) === letras(r.proveedor.nif) : !!nombre && letras(f.NombreProveedor).startsWith(nombre))) ?? null
+  const total = Math.abs(totalRecibida(r))
+  return filas.find((f) => {
+    if (conocidas.has(claveRecibida(Number(f.Ejercicio ?? r.fecha.slice(0, 4)), Number(f.Actividad ?? 0), Number(f.Numero)))) return false
+    const suyo = letras(f.CifProveedor) ? letras(f.CifProveedor) === letras(r.proveedor.nif) : !!nombre && letras(f.NombreProveedor).startsWith(nombre)
+    const mismoTotal = Math.abs(cent(f.Total)) === total
+    const dias = Math.abs(dia(f.Fecha) - fecha)
+    return (mismoTotal && (dias === 0 || (suyo && dias <= 31))) || (suyo && numeroCorto(f.NumeroFactura, r.numeroFactura))
+  }) ?? null
 }
 const CUANTAS_MIRA = 100
 
 /**
  * Manda UNA recibida: 1 · la busca en ERP10 por su número de factura Y el N.I.F. del proveedor (si ya está, no escribe otra: es la
- * clave de «no sale dos veces»; con otro total no se une ni se escribe: se dice) o escrita a mano con otro número (`conocidas`); 2 · mira que su número del libro esté libre en ERP10 (si lo tiene otra, no escribe); 3 · el alta
+ * clave de «no sale dos veces»; con otro total no se une ni se escribe: se dice) o escrita a mano con otro número (`conocidas`; con la duda, no escribe); 2 · con su número del libro o, si allí lo
+ * tiene otra, el siguiente libre (SUB1: el vínculo guarda el de ERP10); 3 · el alta
  * y la lectura de vuelta; 4 · su PDF. `entro`: si ha entrado en ERP10 (también la que no cuadra), para que quien llama la apunte.
  * `propia`: Sumied ya empezó a mandarla y se cortó; si está con su número, se compara entera, como la recién escrita.
  * `decidido`: no se ha mandado por lo que dice la factura o lo que hay en ERP10, no por un fallo: repetirlo ahora da lo mismo.
@@ -196,31 +205,38 @@ export async function mandarRecibida(
       return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 ya hay una con ese número (nº ${libres[0].Numero}) y otro total: ${euros(cent(libres[0].Total))} € allí y ${euros(totalRecibida(r))} € en Sumied. No se ha tocado: iguala la que esté mal.` }, entro: false, decidido: true }
     }
     if (ya) {
-      const dif = o.propia && Number(ya.Numero) === r.numeroLibro ? diferenciasDoc(cuerpoRecibida(r, { empresa: o.empresa, actividad: o.actividad, numero: r.numeroLibro }), ya) : []
-      if (dif.length) return { r: { numero: etiqueta, estado: 'no_cuadra', numeroErp10: r.numeroLibro, motivo: `ERP10 guarda distinto: ${dif.join(', ')}` }, entro: true, fila: ya }
-      return { r: { numero: etiqueta, estado: 'ya_estaba', numeroErp10: Number(ya.Numero) || undefined }, entro: true, fila: ya }
+      const suNumero = Number(ya.Numero)
+      // La escribió Sumied: lleva su número del libro o, si ese es de otra, uno de los siguientes.
+      const cortada = o.propia === true && (suNumero === r.numeroLibro || (suNumero > r.numeroLibro && (await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero: r.numeroLibro, top: 1 })).length > 0))
+      const dif = cortada ? diferenciasDoc(cuerpoRecibida(r, { empresa: o.empresa, actividad: o.actividad, numero: suNumero }), ya) : []
+      if (dif.length) return { r: { numero: etiqueta, estado: 'no_cuadra', numeroErp10: suNumero, motivo: `ERP10 guarda distinto: ${dif.join(', ')}` }, entro: true, fila: ya }
+      return { r: { numero: etiqueta, estado: 'ya_estaba', numeroErp10: suNumero || undefined, ...(cortada ? { cortada } : {}) }, entro: true, fila: ya }
     }
-    const ocupado = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero: r.numeroLibro, top: 1 })
-    if (ocupado.length) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 el número ${r.numeroLibro} de las recibidas ya es de otra factura (${String(ocupado[0].NumeroFactura ?? '').trim()}).` }, entro: false, decidido: true }
     const delProveedor = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, nif: r.proveedor.nif, top: CUANTAS_MIRA })
     const previa = delProveedor[0]
     if (o.conocidas) {
       const gemela = gemelaEnErp10(r, [...delProveedor, ...await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, top: CUANTAS_MIRA })], o.conocidas)
-      if (gemela) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 hay una del mismo día y el mismo importe con otro número (nº ${gemela.Numero}, «${String(gemela.NumeroFactura ?? '').trim()}»). Si es esta, ponle allí el número ${numeroFacturaErp10(r.numeroFactura)}; si es otra, tráela con «Traer de ERP10». Después sale sola o con el botón.` }, entro: false, decidido: true }
+      if (gemela) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 hay una que puede ser esta con otro número (nº ${gemela.Numero}, «${String(gemela.NumeroFactura ?? '').trim()}», ${euros(cent(gemela.Total))} €). No se ha escrito otra. Si es la misma, ponle allí el número ${numeroFacturaErp10(r.numeroFactura)}; si es otra, tráela con «Traer de ERP10». Después sale sola o con el botón.` }, entro: false, decidido: true }
     }
     const deErp10 = previa ? { codigoProveedor: Number(previa.CodigoProveedor) || null, pais: String(previa.Pais ?? '').trim() || null } : undefined
-    const cuerpo = cuerpoRecibida(r, { empresa: o.empresa, actividad: o.actividad, numero: r.numeroLibro, deErp10 })
+    let numero = r.numeroLibro
+    if ((await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero, top: 1 })).length) {
+      const ultima = (await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, top: 1 })).map((f) => Number(f.Numero))[0]
+      if (!(ultima >= numero)) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 el número ${numero} de las recibidas ya es de otra factura y no se ha podido saber cuál es el siguiente libre.` }, entro: false }
+      numero = ultima + 1
+    }
+    const cuerpo = cuerpoRecibida(r, { empresa: o.empresa, actividad: o.actividad, numero, deErp10 })
     await erp10.altaRecibidaEstimacion(cuerpo)
-    const vuelta = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero: r.numeroLibro, top: 1 })
+    const vuelta = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero, top: 1 })
     const dif = vuelta.length ? diferenciasDoc(cuerpo, vuelta[0]) : ['no se lee de vuelta']
-    const res: ResultadoRecibida = { numero: etiqueta, estado: dif.length ? 'no_cuadra' : 'escrita', numeroErp10: r.numeroLibro, ...(dif.length ? { motivo: `ERP10 guarda distinto: ${dif.join(', ')}` } : {}) }
+    const res: ResultadoRecibida = { numero: etiqueta, estado: dif.length ? 'no_cuadra' : 'escrita', numeroErp10: numero, ...(dif.length ? { motivo: `ERP10 guarda distinto: ${dif.join(', ')}` } : {}) }
     let bytes: Uint8Array | null = null
     try { bytes = await o.pdf() } catch (err) {
       res.pdf = 'fallo'
       res.motivo = `${res.motivo ? res.motivo + ' · ' : ''}No se ha podido leer su PDF: ${err instanceof Error ? err.message : String(err)}`
     }
     if (bytes) {
-      const s = await subirPdfRecibida(erp10, { ejercicio, empresa: o.empresa, actividad: o.actividad, numero: r.numeroLibro, nombre: r.numeroFactura, bytes }, o.pausaMs)
+      const s = await subirPdfRecibida(erp10, { ejercicio, empresa: o.empresa, actividad: o.actividad, numero, nombre: r.numeroFactura, bytes }, o.pausaMs)
       res.pdf = s.pdf
       if (s.motivo) res.motivo = `${res.motivo ? res.motivo + ' · ' : ''}${s.motivo}`
     }

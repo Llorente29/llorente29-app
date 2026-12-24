@@ -1,0 +1,48 @@
+{
+ "_que": "SUB1 · lo de los autónomos sube solo a Cegid sin duplicar · medido en SOLO LECTURA en producción el 24/12/2026 a las 15:40Z, ANTES de la tanda. Cambia seis funciones con su respaldo (huellas de producción iguales a las de la prueba en local) y crea siete, solo del servicio; añade cuatro columnas, enciende la traída de los libros de Cegid (estaba en «mirar») y elige nueve clientes. La tanda no mete, casa ni sube ninguna factura: lo hacen después las pasadas, una a una y con sus frenos. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-24T15:40Z",
+ "tanda": {
+  "supabase/migrations/20261225T0200_37z6yz_sub1_subida_sola_sin_duplicar.sql": "c03d4a67a2d3a704cf2bd09893b609e0"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_erp10_salida_empresa",
+   "public.conta_erp10_traida_libros_cuenta",
+   "public.conta_erp10_traida_libros",
+   "public.conta_erp10_traida_libros_doc",
+   "public.conta_erp10_libro_ingresos",
+   "public.conta_erp10_vinculo",
+   "public.conta_erp10_recibida_cola",
+   "public.conta_estimacion_grupo",
+   "public.conta_estimacion_erp10",
+   "public.conta_otro_movimiento",
+   "public.conta_otro_movimiento_linea",
+   "public.conta_alta_bloque_item",
+   "public.supplier_invoice",
+   "public.supplier",
+   "public.company",
+   "public.company_tax_profile",
+   "public.company_activity",
+   "public.account_connector",
+   "public.connector",
+   "public.conta_erp10_cuadre",
+   "public.conta_erp10_cuadre_diferencia"
+  ],
+  "funciones": [
+   "public._conta_traida_libros_parecido(uuid,text,jsonb,text[],uuid)",
+   "public.conta_erp10_traida_libros_meter(uuid,text,jsonb,jsonb,text[])",
+   "public._conta_traida_libros_vivas()",
+   "public.conta_erp10_recibidas_pendientes(integer)",
+   "public._conta_erp10_gastos_sin_entrar(interval)",
+   "public.conta_erp10_recibidas_solas_poner(uuid,boolean)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

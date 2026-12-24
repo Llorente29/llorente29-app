@@ -23,6 +23,7 @@
 //
 // Lo prueban tests/conta/cuadre/erp10Cuadre.test.ts (datos inventados).
 
+import { numeroCorto } from './erp10Estimacion.ts'
 import { fechaIso, grupoDeAnulada, grupoSumied, gruposRepartidos, sinIvaAlGasto, sinSuplidoQueNoComputa, sinSuplidoRecibida, suplidoDeErp10 } from './erp10EstimacionTraer.ts'
 
 export type LibroCuadre = 'emitida' | 'recibida' | 'otro_ingreso' | 'otro_gasto'
@@ -380,6 +381,8 @@ export function comparar(sumied: readonly DocCuadre[], erp10: readonly DocCuadre
       const vaN = va ?? (campo.startsWith('tramo.') ? '0' : null), vbN = vb ?? (campo.startsWith('tramo.') ? '0' : null)
       // Los valores numéricos se miran por su valor, no por su texto («−0» frente a «0»).
       if (vaN === vbN) continue
+      // SUB1 · En ERP10 se teclean a menudo solo las últimas cifras del número de una recibida: es la misma factura.
+      if (campo === 'factura' && p.libro === 'recibida' && numeroCorto(va, vb)) continue
       const noNum = ['fecha', 'nif', 'factura', 'grupo', 'grupos']
       const numa = va != null && /^-?\d+$/.test(va) && !noNum.includes(campo)
       const numb = vb != null && /^-?\d+$/.test(vb) && !noNum.includes(campo)
