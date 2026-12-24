@@ -4,13 +4,15 @@
 // repositorio es público. De cada código de LEER_EMPRESA (varios, con coma) y ejercicio:
 //   · cuántas recibidas suman la base, y de las que no: en qué grupos van (códigos), a qué es igual cada grupo (la base, la cuota, el
 //     recargo, un trozo) y a qué la suma (base + I.V.A., + recargo, el total…), con su TipoFactura y sus marcas;
-//   · si vende con I.V.A. (emitidas con cuota) y el catálogo de grupos de gasto de ERP10: cuáles no computan.
+//   · si vende con I.V.A. (emitidas con cuota) y el catálogo de grupos de gasto de ERP10: cuáles no computan (LEER_EMITIDAS=catalogo, solo eso).
 //   ERP10_PRUEBAS='{…}' LEER_EMPRESA=1522,1370 [EJERCICIOS=2025,2026] npx tsx scripts/conta/erp10/prueba-com1-99999.ts
 
 import { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente.ts'
 
 const CODIGOS = String(process.env.LEER_EMPRESA ?? '').split(',').map((x) => x.trim()).filter((x) => /^\d{1,6}$/.test(x))
 const EJS = String(process.env.EJERCICIOS || '2025,2026').split(',').map(Number).filter((x) => x >= 2000 && x <= 2100)
+/** LEER_EMITIDAS=catalogo: solo los grupos de gasto de cada empresa. */
+const SOLO_CATALOGO = process.env.LEER_EMITIDAS === 'catalogo'
 /** La puerta (salida-segura.mjs) solo deja pasar claves y enteros. */
 const sal = (clave: string, valor: number) => console.log(`@@ ${clave.toLowerCase().replace(/[^a-z0-9_.]/g, '_')} ${Math.trunc(valor)}`)
 
@@ -40,15 +42,13 @@ for (const cod of CODIGOS) {
   try {
     const gs = await leer('/api/grupogastos')
     uno(`c${cod}.cat.n`, gs.length)
-    // Su código es el primer campo que es un número entero; de cada uno, lo que no es texto. «iva» y «deducible», si su nombre lo dice.
-    for (const [i, g] of gs.entries()) {
-      if (i < 1) for (const [x, v] of Object.entries(g)) sal(`c${cod}.cat.campo.${x}.${typeof v}`.slice(0, 48), 1)
-      const t = JSON.stringify(g)
-      if (!/iva|suplid|tribut|deducib/i.test(t.replace(/"[^"]*":/g, ''))) continue
-      for (const [x, v] of Object.entries(g)) sal(`c${cod}.cat.f${i}.${x}`.slice(0, 48), typeof v === 'string' && !/^\s*\d{1,3}\s*$/.test(v) ? -v.trim().length : num(v))
-      sal(`c${cod}.cat.f${i}.dice_iva_soportado`, /iva soportado/i.test(t) ? 1 : 0)
+    // Los que ERP10 marca «No deducible», y el 19 (I.V.A. soportado) aunque no lo esté: 1 = no deducible, 0 = sí va al gasto.
+    for (const g of gs) {
+      const clave = String(g.Clave ?? '').trim()
+      if (num(g.NoDeducible) || clave === '019' || clave === '19') sal(`c${cod}.cat.g${num(clave)}.tipo${num(g.TipoOficial)}.no_deducible`, num(g.NoDeducible))
     }
   } catch (e) { fallo('grupos', e) }
+  if (SOLO_CATALOGO) { for (const [x, n] of [...cuenta].sort()) sal(x, n); continue }
   for (const ej of EJS) {
     const filtro = `$filter=${encodeURIComponent(`Ejercicio eq ${ej}`)}&$orderby=Numero`
     const p = `c${cod}.y${ej}`
