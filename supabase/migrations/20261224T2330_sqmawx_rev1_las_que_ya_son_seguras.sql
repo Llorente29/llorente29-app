@@ -3,62 +3,63 @@
 -- cambia: public._conta_estimacion_recibidas_solas(uuid) · prueba: supabase/staging/sql/20261224_sqmawx_rev1_las_que_ya_son_seguras_prueba.sql
 --
 -- REV1 (Julio, 24/12: «lo de revisar no me gusta y más en esa cantidad, pasa de automático a algo manual»).
--- Medido el 24/12: de 183 facturas leídas desde ayer y por revisar, 22 no necesitan a nadie:
---   · 14 del propio despacho a clientes recién dados de alta, paradas por «la primera vez que llega este proveedor»: 197 de 244 clientes la llevan al mismo grupo;
---   · 6 leídas bien: la duda era que su proveedor no estaba dado de alta (ya lo está), o que «el papel no se lee del todo bien» con todas las comprobaciones bien y dos
---     lecturas por separado iguales en NIF, número, fecha y total;
---   · 2 que ya estaban en los libros y seguían en «Por revisar».
--- La primera de cualquier otro proveedor se guarda sola si 5 clientes o más del despacho lo llevan y 9 de cada 10 en el mismo grupo (comprobado con lo ya guardado:
--- acierta 9 de cada 10). El grupo no cambia lo que se deduce. Con varias actividades, o si el cliente no deduce el IVA (COM1), sigue esperando a una persona.
--- Y una puerta más, que antes no estaba y vale para todas: si en el Cegid del cliente hay algo sin entrar en Sumied que pueda ser ella, o si no se ha leído bien en
--- día y medio, no se guarda (regla de oro, 22/12).
+-- Medido el 24/12 en las 183 facturas leídas desde el día antes y por revisar. Se resuelven solas:
+--   · la primera del propio despacho en los libros de un cliente recién dado de alta (14), con el grupo que lleva en la mayoría de los demás. La primera de cualquier
+--     otro proveedor sigue esperando a una persona (decisión de Julio pendiente);
+--   · la bien leída que solo dudaba porque su proveedor no estaba dado de alta (ya lo está), o porque «el papel no se lee del todo bien» con todas las comprobaciones
+--     bien y dos lecturas por separado iguales en N.I.F., número, fecha y total. Siempre a nombre del cliente y con el N.I.F. de la ficha;
+--   · la que ya está en los libros y seguía por revisar (2).
+-- Y más frenos que antes, para todas (revisión Opus del 24/12): no se guarda si puede estar en el Cegid del cliente sin entrar en Sumied o si no consta leído (regla de
+-- oro, 22/12); ni de un trimestre con el plazo pasado, aunque se presentara fuera; ni del cliente que lleva el IVA al gasto (COM1); ni la que una persona quitó.
 --
 -- CAMBIA dos funciones, con su respaldo y la misma firma, y crea dos, solo del servicio. No escribe en ninguna fila: lo hace la pasada de siempre (cada media hora),
--- y cada una se puede deshacer. Nada en el camino del pedido; nada va a clientes ni a ERP10.
+-- y cada una se puede deshacer. Nada en el camino del pedido; nada va a clientes, y la
+-- tanda no manda nada a ERP10.
 -- Vuelta atrás: supabase/vuelta-atras/20261224T2330_sqmawx_rev1_las_que_ya_son_seguras.down.sql
 
-CREATE OR REPLACE FUNCTION public._conta_lectura_vale(p_invoice uuid)
- RETURNS boolean
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
+create or replace function public._conta_lectura_vale(p_invoice uuid)
+returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((
     select case
       when v.reading_confidence = 'seguro' and not coalesce(v.needs_review, false) then true
-      -- Lo que sigue es para la que se quedó marcada: solo sin ningún aviso apuntado (posible repetida, retención sin tipo) y ya con su proveedor.
-      when v.supplier_id is null or nullif(btrim(coalesce(v.notes, '')), '') is not null then false
+      -- Lo que sigue es para la que se quedó marcada: leída de un papel suelto (no de un lote), sin ningún aviso apuntado (posible repetida, retención sin tipo)…
+      when coalesce(v.source, '') <> 'ocr' or coalesce(v.reading, '{}'::jsonb) ? 'cruce' or nullif(btrim(coalesce(v.notes, '')), '') is not null then false
+      -- … con el N.I.F. leído igual al de la ficha de su proveedor, y que no sea el del propio cliente…
+      when public._conta_nif_clave(v.reading -> 'factura' -> 'proveedor' ->> 'nif') is null
+        or public._conta_nif_clave(v.reading -> 'factura' -> 'proveedor' ->> 'nif') is distinct from (select public._conta_nif_clave(s.tax_id) from public.supplier s where s.id = v.supplier_id and s.account_id = v.account_id)
+        or public._conta_nif_clave(v.reading -> 'factura' -> 'proveedor' ->> 'nif') = (select public._conta_nif_clave(c.tax_id) from public.company c where c.id = v.company_id) then false
+      -- … y a nombre del cliente: con otro nombre, o sin leerlo, la mira una persona.
+      when coalesce((public._conta_de_quien(v.id) ->> 'pregunta')::boolean, true) then false
       -- 1 · Se leyó bien y la única duda era que su proveedor no estaba dado de alta. Ya lo está.
       when v.reading ->> 'confianza' = 'seguro' then true
-      -- 2 · «El papel no se lee del todo bien», pero todas las comprobaciones salen bien y dos lecturas por separado dan el mismo NIF, número, fecha y total.
-      when v.reading ->> 'confianza' = 'probable' then
-        jsonb_array_length(coalesce(v.reading -> 'comprobaciones', '[]'::jsonb)) > 0
-        and not exists (select 1 from jsonb_array_elements(v.reading -> 'comprobaciones') c where not coalesce((c ->> 'ok')::boolean, false))
+      -- 2 · «El papel no se lee del todo bien», pero todas las comprobaciones salen bien y dos lecturas por separado dan el mismo N.I.F., número, fecha y total.
+      when v.reading ->> 'confianza' = 'probable' and jsonb_typeof(v.reading -> 'comprobaciones') = 'array' then
+        jsonb_array_length(v.reading -> 'comprobaciones') > 0
+        and not exists (select 1 from jsonb_array_elements(v.reading -> 'comprobaciones') c where (c ->> 'ok') is distinct from 'true')
         and exists (select 1 from public.goods_receipt_ai_session s
-                     where s.id = v.ai_session_id and s.raw_response -> 'lecturas' ->> 'sin_confirmar' = 'false'
+                     where s.id = v.ai_session_id and s.account_id = v.account_id and s.raw_response -> 'lecturas' ->> 'sin_confirmar' = 'false'
                        and s.raw_response -> 'lecturas' -> 'distintos' = '[]'::jsonb)
       else false end
       from public.supplier_invoice v where v.id = p_invoice), false)
-$function$;
+$$;
 
-CREATE OR REPLACE FUNCTION public._conta_grupo_de_primera(p_invoice uuid, p_del_despacho boolean)
- RETURNS text
- LANGUAGE plpgsql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
+create or replace function public._conta_grupo_del_despacho(p_invoice uuid)
+returns text language plpgsql stable security definer set search_path = public as $$
 declare v public.supplier_invoice; v_clave text; v_grupo text; v_con int; v_total int;
 begin
   select * into v from public.supplier_invoice where id = p_invoice;
-  v_clave := public._conta_nif_clave(coalesce(nullif(v.issuer_tax_id, ''), (select s.tax_id from public.supplier s where s.id = v.supplier_id)));
+  v_clave := public._conta_nif_clave(coalesce(nullif(v.issuer_tax_id, ''), (select s.tax_id from public.supplier s where s.id = v.supplier_id and s.account_id = v.account_id)));
   if v_clave is null then return null; end if;
-  -- El cliente que no deduce el IVA lo lleva al grupo 19 (COM1): su primera la reparte una persona.
-  if exists (select 1 from public.conta_estimacion_linea l join public.conta_estimacion_grupo g on g.id = l.grupo_id
-              where g.company_id = v.company_id and g.documento = 'recibida' and l.grupo = '19')
+  -- El cliente que no se deduce el IVA, o no entero (al gasto, recargo o prorrata; COM1 lo deja apuntado en conta_estimacion_erp10_tipo): su primera la reparte una persona.
+  if exists (select 1 from public.conta_estimacion_erp10_tipo t where t.company_id = v.company_id and t.ejercicio >= extract(year from v.invoice_date)::int - 1
+              and (t.iva_gasto is not null or t.recargo_eq or t.prorrata))
+     or exists (select 1 from public.company_tax_profile t where t.company_id = v.company_id and (t.vat_surcharge or t.vat_prorata))
+     or exists (select 1 from public.conta_estimacion_linea l join public.conta_estimacion_grupo g on g.id = l.grupo_id
+                 where g.company_id = v.company_id and g.documento = 'recibida' and l.grupo = '19')
      or exists (select 1 from public.conta_estimacion_grupo g where g.company_id = v.company_id and g.documento = 'recibida' and g.grupo = '19') then
     return null;
   end if;
-  -- Un voto por cliente del despacho: el grupo de la última que tiene guardada de ese proveedor.
+  -- Un voto por cliente del despacho: el grupo de la última que tiene guardada de él.
   with ultimas as (
     select distinct on (g.company_id) g.company_id, g.grupo
       from public.supplier s
@@ -68,17 +69,17 @@ begin
      order by g.company_id, i.invoice_date desc nulls last, g.id
   ), votos as (select grupo, count(*)::int n from ultimas group by grupo)
   select grupo, n, (select sum(n)::int from votos) into v_grupo, v_con, v_total from votos order by n desc, grupo limit 1;
-  -- La factura del propio despacho: la mayoría basta (es siempre el mismo servicio). La de otro proveedor: 5 clientes o más y 9 de cada 10 en el mismo grupo.
-  if v_total >= 5 and ((p_del_despacho and v_con * 2 > v_total) or v_con * 10 >= v_total * 9) then return v_grupo; end if;
+  -- Es siempre el mismo servicio: con cinco clientes o más, el de la mayoría.
+  if v_total >= 5 and v_con * 2 > v_total then return v_grupo; end if;
   return null;
-end $function$;
+end $$;
 
 revoke all on function public._conta_lectura_vale(uuid) from public, anon, authenticated;
 grant execute on function public._conta_lectura_vale(uuid) to service_role;
-revoke all on function public._conta_grupo_de_primera(uuid, boolean) from public, anon, authenticated;
-grant execute on function public._conta_grupo_de_primera(uuid, boolean) to service_role;
+revoke all on function public._conta_grupo_del_despacho(uuid) from public, anon, authenticated;
+grant execute on function public._conta_grupo_del_despacho(uuid) to service_role;
 comment on function public._conta_lectura_vale(uuid) is 'REV1 · ¿Vale la lectura de esta recibida sin que la mire nadie? Pura lectura.';
-comment on function public._conta_grupo_de_primera(uuid, boolean) is 'REV1 · El grupo de la primera factura de un proveedor en un cliente: el que se le pone en el despacho, o null si hay duda. Pura lectura.';
+comment on function public._conta_grupo_del_despacho(uuid) is 'REV1 · El grupo de la primera factura del despacho en los libros de un cliente: el que lleva en la mayoría de los demás, o null si hay duda. Pura lectura.';
 
 select public._respaldar_funcion('public._conta_estimacion_recibida_segura(uuid)', '20261224T2330_sqmawx_rev1_las_que_ya_son_seguras');
 CREATE OR REPLACE FUNCTION public._conta_estimacion_recibida_segura(p_invoice uuid)
@@ -95,6 +96,7 @@ declare
   v_grupo text; v_act uuid; v_acts int; v_nombre text; v_cuadra boolean;
   v_total numeric; v_num text;
   v_emitida uuid;                 -- EMC8 · la que el despacho emitió en Sumied, si es una de esas
+  v_en_cegid boolean; v_leido timestamptz; v_no_deduce boolean;  -- REV1
 begin
   select * into v from public.supplier_invoice where id = p_invoice;
   if v.id is null then return jsonb_build_object('segura', false, 'motivo', 'No está.'); end if;
@@ -111,6 +113,10 @@ begin
   end if;
   if exists (select 1 from public.supplier_invoice_auto a where a.invoice_id = v.id and a.estado = 'deshecha') then
     return jsonb_build_object('segura', false, 'motivo', 'Una persona la devolvió a revisar: no se guarda sola otra vez.');
+  end if;
+  -- REV1 · La guardó Sumied y ya no está en los libros: la quitó una persona. No vuelve sola.
+  if exists (select 1 from public.supplier_invoice_auto a where a.invoice_id = v.id and a.estado = 'apuntada' and a.regla = 'estimacion') then
+    return jsonb_build_object('segura', false, 'motivo', 'Una persona la quitó de los libros: no se guarda sola otra vez.');
   end if;
   -- b · Lectura segura
   if not public._conta_lectura_vale(v.id) then
@@ -149,8 +155,8 @@ begin
    where g.documento = 'recibida' and g.company_id = v.company_id and hh.id <> v.id
      and (hh.supplier_id = v.supplier_id or (v_clave is not null and public._conta_nif_clave(hh.issuer_tax_id) = v_clave));
   if v_n = 0 then
-    -- REV1 · La primera de este proveedor: el grupo que ya se le pone en el despacho, si no hay duda de cuál es.
-    v_grupo := public._conta_grupo_de_primera(v.id, v_emitida is not null);
+    -- REV1 · La primera del despacho, emitida en Sumied a este cliente: el grupo que lleva en los demás. La primera de cualquier otro la mira una persona.
+    if v_emitida is not null then v_grupo := public._conta_grupo_del_despacho(v.id); end if;
     if v_grupo is null then
       return jsonb_build_object('segura', false, 'motivo', 'Es la primera vez que llega este proveedor: la mira una persona.');
     end if;
@@ -205,29 +211,44 @@ begin
       return jsonb_build_object('segura', false, 'motivo', 'Hay un gasto apuntado sin factura con el mismo importe y casi el mismo día: puede ser su recibo.');
     end if;
   end if;
-  -- f4 · REV1 · Ni nada en el Cegid del cliente, aún sin entrar en Sumied, que pueda ser ella (regla de oro, 22/12): el mismo número, o el mismo total a 20 días
-  -- o menos. La del despacho ya lo ha mirado arriba, con más detalle (EMC8).
-  if v_emitida is null and v.not_duplicate_confirmed_at is null and exists (
-       select 1 from (select t.factura, t.importe, t.fecha from public.conta_erp10_traida_libros_doc t
-                       where t.company_id = v.company_id and t.tipo in ('recibida', 'otro_gasto') and t.estado in ('espera', 'retenido', 'descartado')
-                      union all
-                      select t.factura, t.importe, t.fecha from public.conta_erp10_traida_sola_doc t where t.company_id = v.company_id and t.estado in ('espera', 'retenido', 'descartado')) d
-        where public.conta_clave_numero(d.factura) = v_num
-           or (abs(abs(d.importe) - abs(v.grand_total)) <= 0.02 and abs(coalesce(d.fecha, v.invoice_date) - v.invoice_date) <= 20)) then
-    return jsonb_build_object('segura', false, 'motivo', 'Puede estar ya en el Cegid del cliente, sin entrar en Sumied: espera a que entre.');
+  -- f4 · REV1 · Ni nada en el Cegid del cliente, aún sin entrar en Sumied, que pueda ser ella (regla de oro, 22/12): el mismo número (ERP10 guarda las 20 últimas
+  -- letras), o el mismo total a 20 días o menos. «No es repetida» no lo salta: habla de las de Sumied. La del despacho ya lo ha mirado arriba (EMC8).
+  if v_emitida is null then
+    if exists (
+         select 1 from (select t.factura, t.importe, t.fecha from public.conta_erp10_traida_libros_doc t
+                         where t.company_id = v.company_id and t.tipo in ('recibida', 'otro_gasto', 'bien') and t.estado in ('espera', 'retenido', 'descartado')
+                        union all
+                        select t.factura, t.importe, t.fecha from public.conta_erp10_traida_sola_doc t where t.company_id = v.company_id and t.estado in ('espera', 'retenido', 'descartado')) d
+           cross join lateral (select public.conta_clave_numero(d.factura) as num) q
+          where q.num = v_num or (length(q.num) >= 12 and right(v_num, length(q.num)) = q.num)
+             or (abs(abs(d.importe) - abs(v.grand_total)) <= 0.02 and abs(coalesce(d.fecha, v.invoice_date) - v.invoice_date) <= 20)) then
+      return jsonb_build_object('segura', false, 'motivo', 'Puede estar ya en el Cegid del cliente, sin entrar en Sumied: espera a que entre.');
+    end if;
+    -- … y para saberlo, Cegid leído bien y entero hace menos de día y medio, y su última alta acabada.
+    v_en_cegid := exists (select 1 from public.conta_despacho_empresa k where k.company_id = v.company_id and nullif(btrim(k.codigo), '') is not null)
+               or exists (select 1 from public.conta_erp10_salida_empresa k where k.company_id = v.company_id and nullif(btrim(k.codigo_erp10), '') is not null)
+               or exists (select 1 from public.conta_estimacion_erp10 k where k.company_id = v.company_id);
+    v_leido := greatest((select t.ultima_bien_en from public.conta_erp10_traida_libros t where t.company_id = v.company_id
+                          and not exists (select 1 from jsonb_each_text(t.sin_leer) x where split_part(x.key, '|', 1) in ('recibida', 'otro_gasto') and x.value <> '0')),
+                        (select t.ultima_bien_en from public.conta_erp10_traida_sola t where t.company_id = v.company_id));
+    if v_en_cegid and (coalesce(v_leido, '-infinity') < now() - interval '36 hours'
+         or coalesce((select b.estado from public.conta_alta_bloque_item b where b.company_id = v.company_id order by b.creado_en desc limit 1), '') in ('pendiente', 'en_curso', 'fallo')) then
+      return jsonb_build_object('segura', false, 'motivo', 'No consta leído el Cegid del cliente en el último día y medio: no se guarda sin saber si ya está allí.');
+    end if;
   end if;
-  -- … y para saberlo, Cegid leído bien hace menos de día y medio (EMC8). Se vuelve a mirar sola en la pasada siguiente.
-  if v_emitida is null and v.not_duplicate_confirmed_at is null
-     and exists (select 1 from public.conta_despacho_empresa k where k.company_id = v.company_id and nullif(btrim(k.codigo), '') is not null)
-     and not coalesce(greatest((select t.ultima_bien_en from public.conta_erp10_traida_libros t where t.company_id = v.company_id),
-                               (select t.ultima_bien_en from public.conta_erp10_traida_sola t where t.company_id = v.company_id)) > now() - interval '36 hours', false) then
-    return jsonb_build_object('segura', false, 'motivo', 'Falta leer el Cegid del cliente para saber si ya está allí: se vuelve a mirar sola.');
+  -- f5 · REV1 · El cliente que en Cegid lleva el IVA al gasto en la mayoría de sus compras del año (COM1): guardada sola se lo deduciría. La reparte una persona.
+  select count(*) > 0 and 2 * count(*) filter (where t.iva_gasto is not null or t.recargo_eq) > count(*) into v_no_deduce
+    from public.conta_estimacion_erp10_tipo t where t.company_id = v.company_id and t.ejercicio = extract(year from v.invoice_date)::int;
+  if v_no_deduce and coalesce(v.tax_total, 0) <> 0 then
+    return jsonb_build_object('segura', false, 'motivo', 'Este cliente no se deduce el IVA de sus compras: la reparte una persona.');
   end if;
   -- g · Su mes abierto y su 303 sin presentar (la misma vara que el aviso de «mes bloqueado» de Drive)
   if public.conta_mes_cerrado(v.company_id, v.invoice_date)
      or exists (select 1 from public.fiscal_period_lock l where l.company_id = v.company_id
                  and l.month = date_trunc('month', v.invoice_date)::date and l.reopened_at is null)
-     or public.conta_iva_presentado(v.company_id, v.invoice_date) is not null then
+     or public.conta_iva_presentado(v.company_id, v.invoice_date) is not null
+     -- REV1 · … ni con su plazo pasado (se presentó fuera), ni de antes de 2026: la misma vara que la traída de Cegid.
+     or public._conta_traida_libros_presentado(v.company_id, v.invoice_date) is not null then
     return jsonb_build_object('segura', false, 'motivo', 'Es de un mes ya bloqueado (trimestre presentado o cerrado): la mira una persona.');
   end if;
   -- h · Cuadra: base + IVA + recargo − retención = total, o autoliquidada (IVA ≠ 0 y total = base − retención)
@@ -238,7 +259,7 @@ begin
 
   select coalesce(nullif(s.name, ''), 'El proveedor') into v_nombre from public.supplier s where s.id = v.supplier_id;
   return jsonb_build_object('segura', true, 'motivo', null, 'grupo', v_grupo, 'actividad', v_act,
-    'porque', case when v_n = 0 then format('Primera de %s: grupo %s, el que se le pone en el despacho; lectura segura, cuadra al céntimo y su mes está abierto', coalesce(v_nombre, 'este proveedor'), v_grupo)
+    'porque', case when v_n = 0 then format('Primera de %s: grupo %s, el que lleva en los demás clientes del despacho; lectura segura, cuadra al céntimo y su mes está abierto', coalesce(v_nombre, 'este proveedor'), v_grupo)
       else format('%s ya tiene %s en los libros (grupo %s); lectura segura, cuadra al céntimo y su mes está abierto',
       coalesce(v_nombre, 'El proveedor'), case when v_n = 1 then '1 factura' else v_n || ' facturas' end, v_grupo) end);
 end $function$;
@@ -258,13 +279,15 @@ begin
   -- REV1 · La que ya está en los libros no está por revisar (el alta en bloque enlaza las que encuentra y las dejaba así). Cada una en su bloque.
   for x in
     select si.id from public.supplier_invoice si
-     where si.company_id = p_company and si.status = 'en_revision' and si.discarded_at is null and public.conta_iva_presentado(si.company_id, si.invoice_date) is null
+     where si.company_id = p_company and si.status = 'en_revision' and si.discarded_at is null and not public.conta_mes_cerrado(si.company_id, si.invoice_date)
+       and public._conta_traida_libros_presentado(si.company_id, si.invoice_date) is null
+       and not exists (select 1 from public.fiscal_period_lock l where l.company_id = si.company_id and l.month = date_trunc('month', si.invoice_date)::date and l.reopened_at is null)
        and exists (select 1 from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = si.id and g.company_id = si.company_id)
        and not exists (select 1 from public.supplier_invoice_auto a where a.invoice_id = si.id and a.estado = 'deshecha')
   loop
     begin
       update public.supplier_invoice
-         set status = 'aprobada', approved_at = coalesce(approved_at, now()), approved_by_name = coalesce(approved_by_name, v_quien), updated_at = now()
+         set status = 'aprobada', approved_at = coalesce(approved_at, now()), approved_by_name = coalesce(approved_by_name, 'Sumied (ya estaba en los libros)'), updated_at = now()
        where id = x.id and status = 'en_revision';
     exception when others then null;  -- se queda como estaba, por revisar
     end;

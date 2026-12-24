@@ -1,14 +1,16 @@
 -- supabase/staging/sql/20261224_sqmawx_rev1_las_que_ya_son_seguras_prueba.sql
 --
--- REV1 · Lo que ya es seguro no espera a nadie: la primera factura de un proveedor que el despacho lleva siempre igual, la que solo dudaba por su proveedor o por el papel, y
--- la que ya está en los libros. Y lo que puede estar ya en el Cegid del cliente, no se guarda. Todo inventado, en ROLLBACK.
+-- REV1 · Lo que ya es seguro no espera a nadie: la primera del despacho, la que solo dudaba por su proveedor o por el papel, y la que ya está en los libros. Y no se guarda lo
+-- que puede estar ya en el Cegid del cliente, lo de un trimestre pasado, lo de quien lleva el IVA al gasto ni lo que quitó una persona. Todo inventado, en ROLLBACK.
 -- sin usuario: son funciones solo del servicio (las llama el cron), sin permiso para la app.
 begin;
 do $$
 declare
   a uuid := gen_random_uuid(); d uuid := gen_random_uuid(); c uuid := gen_random_uuid(); s uuid := gen_random_uuid(); s2 uuid := gen_random_uuid(); s3 uuid := gen_random_uuid(); p uuid := gen_random_uuid();
   ses uuid := gen_random_uuid(); em uuid := gen_random_uuid(); dic uuid := gen_random_uuid(); luz uuid := gen_random_uuid(); ya uuid := gen_random_uuid(); dev uuid := gen_random_uuid();
-  otros uuid[] := '{}'; o uuid; f uuid; k int; r jsonb; x record; bien constant jsonb := '{"confianza":"probable","comprobaciones":[{"ok":true,"que":"cuadra"},{"ok":true,"que":"nif"}]}';
+  otros uuid[] := '{}'; o uuid; f uuid; k int; r jsonb; x record; ante uuid := gen_random_uuid(); iguales constant jsonb := '{"lecturas":{"sin_confirmar":false,"distintos":[]}}';
+  seg constant jsonb := '{"confianza":"seguro","factura":{"proveedor":{"nif":"A99999998"},"destinatario":{"nif":"B00000001"}}}';
+  bien constant jsonb := seg || '{"confianza":"probable","comprobaciones":[{"ok":true,"que":"cuadra"},{"ok":true,"que":"nif"}]}';
 begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   insert into public.conta_grupo_estimacion (tipo, codigo, descripcion, tipo_oficial, casilla_130)
@@ -44,56 +46,87 @@ begin
   r := public._conta_estimacion_recibida_segura(dic);
   if not (r ->> 'segura')::boolean or r ->> 'grupo' <> '18' or r ->> 'porque' !~ '^Primera de' then raise exception 'REV1 · 1: la primera del despacho da %', r; end if;
 
-  -- 2 · La primera de otro proveedor: cinco clientes o más y nueve de cada diez en el mismo grupo.
-  insert into public.supplier_invoice (id, account_id, company_id, supplier_id, doc_kind, invoice_number, invoice_date, status, source, tax_base_total, tax_total, grand_total, reading_confidence)
-  values (luz, a, c, s2, 'invoice', 'LUZ-900', '2026-12-05', 'en_revision', 'ocr', 40, 8.4, 48.4, 'seguro');
+  -- … el que lleva el IVA al gasto en Cegid (COM1), el del recargo y el de la prorrata: a una persona.
+  insert into public.conta_estimacion_erp10_tipo (account_id, company_id, ejercicio, actividad, numero, tipo_factura, iva_gasto) values (a, c, 2026, 1, 1, 1, 21), (a, c, 2026, 1, 2, 1, null), (a, c, 2026, 1, 3, 1, null);
+  if public._conta_estimacion_recibida_segura(dic) ->> 'motivo' !~ 'primera vez' then raise exception 'REV1 · 1: con IVA al gasto se guardaría sola'; end if;
+  update public.conta_estimacion_erp10_tipo set iva_gasto = null, prorrata = true where company_id = c and numero = 1;
+  if public._conta_estimacion_recibida_segura(dic) ->> 'motivo' !~ 'primera vez' then raise exception 'REV1 · 1: con prorrata se guardaría sola'; end if;
+  delete from public.conta_estimacion_erp10_tipo where company_id = c;
+  update public.company_tax_profile set vat_surcharge = true where company_id = c;
+  if public._conta_estimacion_recibida_segura(dic) ->> 'motivo' !~ 'primera vez' then raise exception 'REV1 · 1: con recargo se guardaría sola'; end if;
+  update public.company_tax_profile set vat_surcharge = false where company_id = c;
+  -- … con el grupo repartido a medias entre los demás, también.
+  update public.conta_estimacion_grupo set grupo = '01' where company_id = otros[1] and grupo = '18';
+  if public._conta_estimacion_recibida_segura(dic) ->> 'motivo' !~ 'primera vez' then raise exception 'REV1 · 1: con 3 de 6 se guardaría sola'; end if;
+  update public.conta_estimacion_grupo set grupo = '18' where company_id = otros[1] and numero = 1;
+
+  -- 2 · La primera de otro proveedor, aunque seis clientes la lleven en el mismo grupo: a una persona. Con una suya ya guardada, sola.
+  insert into public.supplier_invoice (id, account_id, company_id, supplier_id, doc_kind, invoice_number, invoice_date, status, source, tax_base_total, tax_total, grand_total, reading_confidence, reading)
+  values (luz, a, c, s2, 'invoice', 'FE-2026-MAD-000000000123456', '2026-12-05', 'en_revision', 'ocr', 40, 8.4, 48.4, 'seguro', seg),
+         (ante, a, c, s2, 'invoice', 'LUZ-800', '2026-11-02', 'aprobada', 'ocr', 30, 6.3, 36.3, 'seguro', seg);
+  if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'primera vez' then raise exception 'REV1 · 2: la primera de la luz se guardaría sola'; end if;
+  insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, grupo, numero) values (a, c, 'recibida', ante, '15', 9);
   r := public._conta_estimacion_recibida_segura(luz);
-  if not (r ->> 'segura')::boolean or r ->> 'grupo' <> '15' then raise exception 'REV1 · 2: la primera de la luz da %', r; end if;
-  update public.conta_estimacion_grupo set grupo = '01' where company_id = otros[1] and grupo = '15';
-  if (public._conta_estimacion_recibida_segura(luz) ->> 'segura')::boolean then raise exception 'REV1 · 2: con 5 de 6 se guardaría sola'; end if;
-  delete from public.conta_estimacion_grupo where company_id in (otros[1], otros[2]) and numero = 2;
-  if (public._conta_estimacion_recibida_segura(luz) ->> 'segura')::boolean then raise exception 'REV1 · 2: con 4 clientes se guardaría sola'; end if;
-  insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, grupo, numero)
-  select a, i.company_id, 'recibida', i.id, '15', 2 from public.supplier_invoice i where i.company_id in (otros[1], otros[2]) and i.supplier_id = s2;
-  if not (public._conta_estimacion_recibida_segura(luz) ->> 'segura')::boolean then raise exception 'REV1 · 2: otra vez los seis y no pasa'; end if;
-  -- … y un proveedor que nadie lleva, tampoco.
-  update public.supplier_invoice set supplier_id = s3 where id = luz;
-  if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'primera vez' then raise exception 'REV1 · 2: un proveedor que nadie lleva se guardaría solo'; end if;
-  update public.supplier_invoice set supplier_id = s2 where id = luz;
+  if not (r ->> 'segura')::boolean or r ->> 'grupo' <> '15' then raise exception 'REV1 · 2: la segunda de la luz da %', r; end if;
 
   -- 3 · La lectura. La que solo dudaba porque su proveedor no estaba dado de alta, pasa; con un aviso apuntado, no.
-  update public.supplier_invoice set reading_confidence = 'duda', needs_review = true, reading = '{"confianza":"seguro"}' where id = luz;
+  update public.supplier_invoice set reading_confidence = 'duda', needs_review = true, reading = seg where id = luz;
   if not (public._conta_estimacion_recibida_segura(luz) ->> 'segura')::boolean then raise exception 'REV1 · 3: bien leída y con su proveedor ya dado de alta, no pasa'; end if;
   update public.supplier_invoice set notes = 'Aviso inventado' where id = luz;
   if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'lectura dudó' then raise exception 'REV1 · 3: con un aviso apuntado pasa'; end if;
   update public.supplier_invoice set notes = null where id = luz;
   -- … la que no se lee del todo bien, solo con todas las comprobaciones bien y dos lecturas iguales.
-  insert into public.goods_receipt_ai_session (id, account_id, raw_response) values (ses, a, '{"lecturas":{"sin_confirmar":false,"distintos":[]}}');
+  insert into public.goods_receipt_ai_session (id, account_id, raw_response) values (ses, a, iguales);
   update public.supplier_invoice set reading = bien, ai_session_id = ses where id = luz;
   if not (public._conta_estimacion_recibida_segura(luz) ->> 'segura')::boolean then raise exception 'REV1 · 3: con dos lecturas iguales y todo bien, no pasa'; end if;
-  for x in select * from (values ('una comprobación mal', jsonb_set(bien, '{comprobaciones,1,ok}', 'false'), '{"lecturas":{"sin_confirmar":false,"distintos":[]}}'::jsonb),
-      ('sin comprobaciones', '{"confianza":"probable","comprobaciones":[]}', '{"lecturas":{"sin_confirmar":false,"distintos":[]}}'),
-      ('dos lecturas distintas', bien, '{"lecturas":{"sin_confirmar":false,"distintos":["total"]}}'),
+  for x in select * from (values ('una comprobación mal', jsonb_set(bien, '{comprobaciones,1,ok}', 'false'), iguales),
+      ('sin comprobaciones', jsonb_set(bien, '{comprobaciones}', '[]'), iguales), ('las comprobaciones a nulo', jsonb_set(bien, '{comprobaciones}', 'null'), iguales),
+      ('dos lecturas distintas', bien, '{"lecturas":{"sin_confirmar":false,"distintos":["total"]}}'::jsonb),
       ('una sola lectura', bien, '{"lecturas":{"sin_confirmar":true,"distintos":[]}}'), ('sin segunda lectura', bien, '{}'),
-      ('la lectura en duda', jsonb_set(bien, '{confianza}', '"duda"'), '{"lecturas":{"sin_confirmar":false,"distintos":[]}}')) t(que, leido, crudo) loop
+      ('la lectura en duda', jsonb_set(bien, '{confianza}', '"duda"'), iguales),
+      ('el N.I.F. de otro proveedor', jsonb_set(seg, '{factura,proveedor,nif}', '"B11111111"'), iguales), ('sin N.I.F. leído', seg #- '{factura,proveedor,nif}', iguales),
+      ('a nombre de otra empresa', jsonb_set(seg, '{factura,destinatario,nif}', '"B00000012"'), iguales), ('un lote por aclarar', seg || '{"cruce":{"aclarar":2}}', iguales)) t(que, leido, crudo) loop
     update public.supplier_invoice set reading = x.leido where id = luz; update public.goods_receipt_ai_session set raw_response = x.crudo where id = ses;
     if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'lectura dudó' then raise exception 'REV1 · 3: con % pasa', x.que; end if;
   end loop;
-  update public.supplier_invoice set reading = '{"confianza":"seguro"}' where id = luz;
+  update public.supplier_invoice set reading = seg where id = luz;
 
   -- 4 · La regla de oro: lo que puede estar ya en el Cegid del cliente no se guarda, y sin haberlo leído tampoco.
   insert into public.conta_erp10_traida_libros_doc (account_id, company_id, tipo, clave, numero, estado, factura, tercero, importe, fecha)
-  values (a, c, 'recibida', 'rev1', '1', 'espera', 'LUZ-900', 'LUZ INVENTADA', 99, '2026-10-01');
-  for x in select * from (values ('su número', 'LUZ-900', 99.0, date '2026-10-01', false), ('su importe, a 15 días y con el número corto', '900', 48.4, date '2026-12-20', false),
+  values (a, c, 'recibida', 'rev1', '1', 'espera', 'X', 'LUZ INVENTADA', 99, '2026-10-01');
+  for x in select * from (values ('su número', 'FE-2026-MAD-000000000123456', 99.0, date '2026-10-01', false), ('sus 20 últimas letras', right('FE2026MAD000000000123456', 20), 99.0, date '2026-10-01', false), ('su importe, a 15 días y con el número corto', '900', 48.4, date '2026-12-20', false),
       ('su importe, un céntimo arriba', 'S/N', 48.41, date '2026-12-05', false), ('su importe, dos meses antes', '555', 48.4, date '2026-10-05', true), ('otra cosa', '555', 12.0, date '2026-12-05', true)) t(que, num, imp, dia, pasa) loop
     update public.conta_erp10_traida_libros_doc set factura = x.num, importe = x.imp, fecha = x.dia where company_id = c;
     r := public._conta_estimacion_recibida_segura(luz);
     if (r ->> 'segura')::boolean <> x.pasa or (not x.pasa and r ->> 'motivo' !~ 'Cegid del cliente') then raise exception 'REV1 · 4: en Cegid con %, da %', x.que, r; end if;
   end loop;
+  -- … «no es repetida» no salta lo que hay en Cegid.
+  update public.conta_erp10_traida_libros_doc set factura = 'FE-2026-MAD-000000000123456' where company_id = c;
+  update public.supplier_invoice set not_duplicate_confirmed_at = now() where id = luz;
+  if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'Cegid del cliente' then raise exception 'REV1 · 4: «no es repetida» salta Cegid'; end if;
+  update public.supplier_invoice set not_duplicate_confirmed_at = null where id = luz;
   delete from public.conta_erp10_traida_libros_doc where company_id = c;
   insert into public.conta_despacho_empresa (account_id, codigo, origen, company_id, party_id) values (a, '9001', 'sumied', c, p);
-  if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ '^Falta leer el Cegid' then raise exception 'REV1 · 4: sin leer Cegid se guardaría sola'; end if;
+  if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ '^No consta leído el Cegid' then raise exception 'REV1 · 4: sin leer Cegid se guardaría sola'; end if;
+  insert into public.conta_erp10_traida_libros (company_id, account_id, ultima_bien_en, sin_leer) values (c, a, now(), '{"recibida|2026": 0, "bien|0": 1}');
+  if not (public._conta_estimacion_recibida_segura(luz) ->> 'segura')::boolean then raise exception 'REV1 · 4: leído Cegid y sin nada suyo, no pasa'; end if;
+  update public.conta_erp10_traida_libros set sin_leer = '{"recibida|2026": 3}' where company_id = c;
+  if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ '^No consta leído el Cegid' then raise exception 'REV1 · 4: leído a medias y se guardaría sola'; end if;
+  delete from public.conta_erp10_traida_libros where company_id = c;
   delete from public.conta_despacho_empresa where company_id = c;
+
+  -- … ni de un trimestre con el plazo pasado (se presentó fuera), ni de 2025.
+  for x in select * from (values (date '2026-08-05'), (date '2025-11-05')) t(dia) loop
+    update public.supplier_invoice set invoice_date = x.dia where id = luz;
+    if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'mes ya bloqueado' then raise exception 'REV1 · 4: la del % se guardaría sola', x.dia; end if;
+  end loop;
+  update public.supplier_invoice set invoice_date = '2026-12-05' where id = luz;
+  -- … ni la de quien lleva el IVA al gasto en la mayoría de sus compras; en una suelta, sí.
+  insert into public.conta_estimacion_erp10_tipo (account_id, company_id, ejercicio, actividad, numero, tipo_factura, iva_gasto) values (a, c, 2026, 1, 1, 1, 21), (a, c, 2026, 1, 2, 1, 5), (a, c, 2026, 1, 3, 1, null);
+  if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'no se deduce el IVA' then raise exception 'REV1 · 4: con el IVA al gasto se guardaría sola'; end if;
+  update public.conta_estimacion_erp10_tipo set iva_gasto = null where company_id = c and numero = 1;
+  if not (public._conta_estimacion_recibida_segura(luz) ->> 'segura')::boolean then raise exception 'REV1 · 4: con una suelta al gasto no pasa'; end if;
+  delete from public.conta_estimacion_erp10_tipo where company_id = c;
 
   -- 5 · La pasada: con el interruptor apagado no toca nada; encendido, guarda las dos, y la que ya estaba en los libros deja de estar por revisar. La devuelta por una persona, no.
   insert into public.supplier_invoice (id, account_id, company_id, supplier_id, doc_kind, invoice_number, invoice_date, status, source, tax_base_total, tax_total, grand_total, reading_confidence)
@@ -112,15 +145,13 @@ begin
   r := public._conta_estimacion_recibidas_solas(c);
   if (r ->> 'guardadas')::int <> 0 then raise exception 'REV1 · 5: la segunda pasada guarda otra vez: %', r; end if;
 
-  -- 6 · El cliente que lleva su IVA al gasto (grupo 19): la primera de un proveedor la reparte una persona.
-  delete from public.conta_estimacion_grupo where documento_id in (luz);
-  update public.supplier_invoice set status = 'en_revision' where id = luz; delete from public.supplier_invoice_auto where invoice_id = luz;
-  if not (public._conta_estimacion_recibida_segura(luz) ->> 'segura')::boolean then raise exception 'REV1 · 6: sin el 19 tenía que pasar'; end if;
-  update public.conta_estimacion_grupo set grupo = '19' where documento_id = ya;
-  if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'primera vez' then raise exception 'REV1 · 6: con el IVA al gasto se guardaría sola'; end if;
+  -- 6 · La que una persona quita de los libros no vuelve sola a la media hora.
+  delete from public.conta_estimacion_grupo where documento_id = luz;
+  r := public._conta_estimacion_recibidas_solas(c);
+  if (r ->> 'guardadas')::int <> 0 or public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'la quitó de los libros' then raise exception 'REV1 · 6: vuelve sola: %', r; end if;
 
   -- 7 · Nadie de fuera las llama.
-  if has_function_privilege('authenticated', 'public._conta_lectura_vale(uuid)', 'execute') or has_function_privilege('anon', 'public._conta_grupo_de_primera(uuid, boolean)', 'execute')
+  if has_function_privilege('authenticated', 'public._conta_lectura_vale(uuid)', 'execute') or has_function_privilege('anon', 'public._conta_grupo_del_despacho(uuid)', 'execute')
      or has_function_privilege('authenticated', 'public._conta_estimacion_recibida_segura(uuid)', 'execute') or has_function_privilege('authenticated', 'public._conta_estimacion_recibidas_solas(uuid)', 'execute') then
     raise exception 'REV1 · 7: la app puede llamar a una función del servicio';
   end if;
@@ -130,7 +161,7 @@ end $$;
 -- 8 · La vuelta atrás deja las dos de antes y quita las nuevas.
 \i supabase/vuelta-atras/20261224T2330_sqmawx_rev1_las_que_ya_son_seguras.down.sql
 do $$ begin
-  if to_regprocedure('public._conta_lectura_vale(uuid)') is not null or to_regprocedure('public._conta_grupo_de_primera(uuid, boolean)') is not null
+  if to_regprocedure('public._conta_lectura_vale(uuid)') is not null or to_regprocedure('public._conta_grupo_del_despacho(uuid)') is not null
      or pg_get_functiondef('public._conta_estimacion_recibida_segura(uuid)'::regprocedure) ~ 'REV1' or pg_get_functiondef('public._conta_estimacion_recibidas_solas(uuid)'::regprocedure) ~ 'REV1' then
     raise exception 'REV1 · 8: la vuelta atrás no la deja como estaba';
   end if;
