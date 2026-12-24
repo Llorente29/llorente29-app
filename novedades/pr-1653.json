@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1653-1",
+  "pr": 1653,
+  "fecha": "2026-12-24T00:31:40Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "la mesa de rentas enseña en un tablero o en una lista la campaña entera, con el paso de cada declaración, quién la lleva y cómo está la familia.",
+  "ruta": null
+ },
+ {
+  "id": "1653-2",
+  "pr": 1653,
+  "fecha": "2026-12-24T00:31:40Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "se abren las rentas de la campaña eligiendo clientes de una lista, se apunta la familia de cada uno y se da por presentada con su resultado.",
+  "ruta": null
+ },
+ {
+  "id": "1653-3",
+  "pr": 1653,
+  "fecha": "2026-12-24T00:31:40Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "una ficha de renta abre la mesa de rentas en su cliente.",
+  "ruta": null
+ }
+]

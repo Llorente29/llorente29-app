@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ClipboardList, Building2, Columns3, Euro, List, Plus, Search, Settings } from 'lucide-react'
+import { ClipboardList, FileText, Building2, Columns3, Euro, List, Plus, Search, Settings } from 'lucide-react'
 import { rutaCobroGestoria, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -41,6 +41,7 @@ import FichaCliente from './clientes/FichaCliente'
 import NuevoCliente from './clientes/NuevoCliente'
 import EditorEmbudo from './clientes/EditorEmbudo'
 import Formularios from './clientes/Formularios'
+import Plantillas from './clientes/Plantillas'
 import PedirDatos, { type Pregunta } from './clientes/PedirDatos'
 import { crear as crearCliente, guardar as guardarCliente, type Cambios } from './clientes/api'
 import { cifrasDe, esPropio, todosClientes, type Prospecto, type TarjetaCliente } from './clientes/modelo'
@@ -124,6 +125,8 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   const editando = editar === 'nuevo' || !!aEditar
   // EMB8 · Los formularios: la lista o el que se edita. Como el editor de un embudo, a pantalla completa.
   const formularios = deSumied && !editando ? params.get('formularios') : null
+  // EMB9 · Las plantillas de documento, igual.
+  const plantillas = deSumied && !editando && !formularios ? params.get('plantillas') : null
   const otrosPasos = (menos: string | undefined) => (N.resumen?.pasos ?? []).filter((p) => p.embudo_id !== menos && !p.cierre)
     .flatMap((p) => { const f = N.fuentes.find((x) => x.id === p.embudo_id); return f ? [{ p, f }] : [] })
 
@@ -136,7 +139,8 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
     if (d?.embudo === 'constitucion_circe') poner({ embudo: 'constituciones' })
     else if (d?.embudo === 'cobros') poner({ embudo: 'cobros', empresa: d.empresa })
     else if (d?.embudoId && N.fuentes.some((f) => f.id === d.embudoId)) poner({ embudo: 'clientes', de: d.embudoId })
-    else navegar(`${rutaConta('crm')}?ficha=${fichaPedida}`, { replace: true })
+    // REN3 · Las rentas tienen su mesa, fuera del CRM.
+    else navegar(`${rutaConta(d?.embudo === 'renta' ? 'renta' : 'crm')}?ficha=${fichaPedida}`, { replace: true })
   }, [sinEmbudo, dondeQ.isSuccess, dondeQ.data, fichaPedida, navegar, poner, N.fuentesListas, N.fuentes])
 
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000 })
@@ -288,7 +292,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   /** Una pestaña: su embudo y, si es uno propio, cuál. */
   const elegirEmbudo = (e: ClaveEmbudo, suyo: string | null = null) => {
     recordar(CLAVE_EMBUDO, e); recordar(CLAVE_PROPIO, suyo ?? ''); setFiltro(SIN_FILTRO); setCreando(false)
-    poner({ embudo: e, de: e === 'clientes' ? suyo ?? deVentas?.id ?? null : null, ficha: null, ajustes: null, editar: null, formularios: null })
+    poner({ embudo: e, de: e === 'clientes' ? suyo ?? deVentas?.id ?? null : null, ficha: null, ajustes: null, editar: null, formularios: null, plantillas: null })
   }
   const elegirForma = (f: Forma) => { setForma(f); recordar(CLAVE_FORMA, f) }
 
@@ -349,10 +353,12 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
           <Formularios cuenta={cuenta} objetoId={deSumied!.objetoId} esAdmin={esAdmin} personas={personas} cual={formularios} abrir={(f) => poner({ formularios: f })} hacer={hacer} ocupado={ocupado}
             pasos={otrosPasos(undefined).map(({ p, f }) => ({ id: p.id, embudo_id: f.id, nombre: p.nombre, embudo: f.nombre }))} />
         </div>
+      ) : plantillas ? (
+        <div className="tar emb"><Plantillas cuenta={cuenta} objetoId={deSumied!.objetoId} esAdmin={esAdmin} cual={plantillas} abrir={(x) => poner({ plantillas: x })} hacer={hacer} ocupado={ocupado} /></div>
       ) : cliente && N.fuente ? (
         <div className="tar emb">
           <FichaCliente key={cliente.id} cuenta={cuenta} t={cliente} cols={N.cols} campos={N.campos} fuente={N.fuente} yo={yo} personas={personas} nombreDe={nombreDe} ocupado={ocupado} hacer={hacer} decir={decir}
-            escribir={escribir} ponerEscribir={setEscribir} alMover={N.fuente.deBitrix ? null : (t, a) => moverClientes([t], a)} abrirPersona={N.fuente.deBitrix ? null : abrirPersona} alVolver={cerrar}
+            escribir={escribir} ponerEscribir={setEscribir} alMover={N.fuente.deBitrix ? null : (t, a) => moverClientes([t], a)} abrirPersona={N.fuente.deBitrix ? null : abrirPersona} alVolver={cerrar} aPlantillas={() => poner({ plantillas: 'lista', ficha: null })}
             embudo={nombreEmbudo} alCambiarEmbudo={N.fuente.deBitrix || !otrosPasos(N.fuente.id).length ? null : (ancla) => menuPasos([cliente], ancla, undefined, true)} />
         </div>
       ) : (
@@ -361,6 +367,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
           <Cabecera titulo="Embudos" derecha={esClientes ? (
             N.fuente && !N.fuente.deBitrix && <>
               <button type="button" className="tar-boton" onClick={() => poner({ formularios: 'lista', ficha: null })}><ClipboardList size={14} aria-hidden />Formularios</button>
+              <button type="button" className="tar-boton" onClick={() => poner({ plantillas: 'lista', ficha: null })}><FileText size={14} aria-hidden />Plantillas</button>
               {esAdmin && <button type="button" className="tar-boton" onClick={() => poner({ editar: N.fuente!.id, ficha: null })}><Settings size={14} aria-hidden />Pasos y automatizaciones</button>}
               {/* Sin los pasos leídos no se sabe en cuál entra: el botón los espera. */}
               <button type="button" className="tar-boton principal tar3-nueva" disabled={!N.pasos.length} onClick={() => setCreando(true)}><Plus size={15} aria-hidden />{propio ? `Añadir a ${propio.nombre}` : 'Nuevo cliente'}</button>

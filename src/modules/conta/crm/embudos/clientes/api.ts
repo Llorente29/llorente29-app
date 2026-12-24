@@ -14,6 +14,8 @@ import type { ListaParaTarea } from './listaTarea'
 import type { Campo, Fuente, Prospecto } from './modelo'
 import { llaveDe, type Firma } from './firma'
 import type { Formulario } from './formularios'
+import { colorDeHoja, type ClienteDoc, type EmpresaDoc, type FirmaEmpresa, type Membrete, type Plantilla, type PresupuestoDoc } from './documento'
+import type { LineaPresupuesto, TarifaEmpresa } from './lineas'
 import type { EmpresaCobro, Forma, Metodo, Preparado, Presupuesto } from './presupuesto'
 
 export const OBJETO = 'prospecto'
@@ -142,8 +144,10 @@ export const mandarCorreo = (registro: string, texto: string, asunto: string | n
 export const leerFormas = (cuenta: string) => rpc<EmpresaCobro[]>('conta_crm_presupuesto_formas', { p_cuenta: cuenta })
 export const leerPresupuestos = (registro: string) => rpc<Presupuesto[]>('conta_crm_presupuestos', { p_registro: registro })
 /** Deja el borrador con su referencia y su enlace. No manda nada. */
-export const prepararPresupuesto = (registro: string, empresa: string, concepto: string, cent: number, forma: Forma) =>
-  rpc<Preparado>('conta_crm_presupuesto_preparar', { p_registro: registro, p_empresa: empresa, p_concepto: concepto, p_importe_cent: cent, p_forma: forma })
+export const prepararPresupuesto = (registro: string, empresa: string, concepto: string, lineas: LineaPresupuesto[], forma: Forma) =>
+  rpc<Preparado>('conta_crm_presupuesto_preparar_lineas', { p_registro: registro, p_empresa: empresa, p_concepto: concepto, p_lineas: lineas, p_forma: forma })
+/** EMB9 · La tarifa del despacho, por empresa: servicios, niveles y paquetes con su precio general de este mes. */
+export const leerTarifa = (cuenta: string) => rpc<TarifaEmpresa[]>('conta_crm_tarifa', { p_cuenta: cuenta })
 /** Manda justo ese texto. `no_pasa`: ha salido, pero la ficha no ha podido cambiar de paso, y por qué. */
 export const mandarPresupuesto = (id: string, canales: readonly ('correo' | 'whatsapp')[], asunto: string, texto: string, paso: string | null) =>
   rpc<{ referencia: string; no_pasa: string | null }>('conta_crm_presupuesto_mandar', { p_presupuesto: id, p_canales: [...canales], p_asunto: asunto, p_texto: texto, p_paso: paso })
@@ -170,3 +174,32 @@ export const leerFormularios = (cuenta: string) => rpc<Formulario[]>('conta_crm_
 export const guardarFormulario = (cuenta: string, f: Record<string, unknown>) => rpc<string>('conta_crm_formulario_guardar', { p_cuenta: cuenta, p: f })
 /** El enlace de una ficha: lo que conteste va a ella. Devuelve la ruta, sin el origen. */
 export const formularioPara = (formulario: string, registro: string) => rpc<string>('conta_crm_formulario_para', { p_formulario: formulario, p_registro: registro })
+
+// ── EMB9 · Las plantillas de documento ──
+export const leerPlantillasDoc = (cuenta: string) => filas<Plantilla>(tabla('conta_crm_documento_plantilla').select('id, nombre, cuerpo, cambiado_at')
+  .eq('account_id', cuenta).is('archivado_at', null).order('nombre'), 'Las plantillas de documento')
+export const guardarPlantillaDoc = (cuenta: string, x: Record<string, unknown>) => rpc<string>('conta_crm_documento_plantilla_guardar', { p_cuenta: cuenta, p: x })
+export const leerEmpresasDoc = (cuenta: string) => filas<EmpresaDoc>(tabla('company')
+  .select('id, legal_name, trade_name, tax_id, fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city, phone, email, logo_path, color').eq('account_id', cuenta).eq('is_active', true).order('legal_name'), 'Tus empresas')
+/** Quién firma por cada empresa, y su firma. */
+export const leerFirmasEmpresa = (cuenta: string) => filas<FirmaEmpresa & { company_id: string }>(tabla('conta_crm_documento_firma').select('company_id, nombre, documento, cargo, imagen').eq('account_id', cuenta), 'La firma de tu empresa')
+export const guardarFirmaEmpresa = (empresa: string, x: Record<string, unknown>) => rpc<void>('conta_crm_documento_firma_guardar', { p_empresa: empresa, p: x })
+/** La hoja de la empresa: su logo, sus datos y su color, los de Ajustes. La que factura con el modelo de QBO, con su verde. */
+export async function leerMembrete(cuenta: string, e: EmpresaDoc): Promise<Membrete> {
+  const [{ logoParaPdf, modeloQboDeLaEmpresa }, { emisorQbo }] = await Promise.all([import('@/modules/conta/services/ventasService'), import('../../../../../../supabase/functions/_shared/factura/emisorQbo')])
+  const [modelo, firmas] = await Promise.all([modeloQboDeLaEmpresa(cuenta, e.id), leerFirmasEmpresa(cuenta)])
+  const m = modelo?.emisor ?? emisorQbo({ ...e }, e.logo_path ? await logoParaPdf(e.logo_path) : null)
+  return { nombre: m.nombre, nif: m.nif, direccion: m.direccion, contacto: m.contacto, logo: m.logo, color: colorDeHoja(e.color, !!modelo), firma: firmas.find((f) => f.company_id === e.id) ?? null }
+}
+/** El recuadro del cliente: su dirección si ya es cliente; si no, cómo localizarlo. */
+export async function leerClienteDoc(f: Pick<Prospecto, 'titulo' | 'nif' | 'correo' | 'telefono' | 'party_id'>): Promise<ClienteDoc> {
+  const [c] = f.party_id ? await filas<{ legal_name: string | null; fiscal_street: string | null; fiscal_postal_code: string | null; fiscal_city: string | null }>(tabla('customer_fiscal').select('legal_name, fiscal_street, fiscal_postal_code, fiscal_city').eq('party_id', f.party_id).limit(1), 'Su dirección') : []
+  const direccion = c ? [c.fiscal_street, [c.fiscal_postal_code, c.fiscal_city].filter(Boolean).join(' ')].filter((x): x is string => !!x) : []
+  return { nombre: c?.legal_name || f.titulo, nif: f.nif, lineas: direccion.length ? direccion : [f.telefono, f.correo].filter((x): x is string => !!x) }
+}
+/** El último presupuesto mandado que sigue valiendo, con sus líneas; null si no hay. */
+export async function leerPresupuestoDoc(registro: string): Promise<(PresupuestoDoc & { company_id: string }) | null> {
+  const l = await filas<PresupuestoDoc & { company_id: string }>(tabla('conta_crm_presupuesto').select('company_id, concepto, importe_cent, lineas, enviado_at')
+    .eq('registro_id', registro).in('estado', ['enviado', 'pagado']).order('enviado_at', { ascending: false }).limit(1), 'Su presupuesto')
+  return l[0] ? { ...l[0], lineas: l[0].lineas ?? [] } : null
+}

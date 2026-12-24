@@ -28,13 +28,17 @@ describe('lo que se propone', () => {
 })
 
 describe('el mensaje', () => {
-  const base = { empresa, concepto: 'Renta', cent: 7865 }
+  const base = { empresa, concepto: 'Renta', cent: 7865, lineas: [{ nombre: 'Renta', detalle: null, cantidad: 1, precio_cent: 7865, con_iva: true, iva: 21 as const, descuento: 0, periodo: 'vez' as const }] }
   it('con enlace lleva el importe y el enlace, y no el IBAN', () => {
     const m = mensajeDe({ ...base, preparado: { id: '1', referencia: 'P-ABC234', enlace: 'a', iban: null, titular: 'x' }, url: 'https://ejemplo.invalid/pagar.html?t=a' })
     expect(m.asunto).toBe('Tu presupuesto: Renta')
     expect(m.texto).toContain('Renta: 78,65 €, IVA incluido.')
     expect(m.texto).toContain('Puedes aceptarlo y pagarlo con tarjeta o Bizum en este enlace:\nhttps://ejemplo.invalid/pagar.html?t=a')
     expect(m.texto).not.toContain('IBAN')
+  })
+  it('EMB9 · con varios servicios, uno por línea, el total y lo que se repite', () => {
+    const m = mensajeDe({ ...base, concepto: 'Asesoría y Renta', cent: 18755, lineas: [{ ...base.lineas[0], nombre: 'Asesoría', cantidad: 2, precio_cent: 5000, con_iva: false, descuento: 10, periodo: 'mes' }, ...base.lineas], preparado: { id: '1', referencia: 'P-ABC234', enlace: 'a', iban: null, titular: 'x' }, url: 'u' })
+    expect(m.texto).toContain('- Asesoría (2 × 50 € + IVA, 10 % de descuento): 108,90 € al mes\n- Renta: 78,65 €\n\nTotal: 187,55 €, IVA incluido. Incluye el primer mes. Después, 108,90 € al mes.')
   })
   it('por transferencia, el titular, el IBAN y la referencia', () => {
     const m = mensajeDe({ ...base, preparado: { id: '1', referencia: 'P-ABC234', enlace: 'a', iban: IBAN, titular: 'Asesoría Inventada SL' }, url: 'https://ejemplo.invalid/pagar.html?t=a' })

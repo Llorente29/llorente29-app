@@ -1,7 +1,7 @@
 // src/modules/conta/crm/embudos/clientes/MandarPresupuesto.tsx
 //
 // EMB5 · Mandar un presupuesto desde la ficha, en dos pasos: qué se presupuesta y cómo se paga; y el mensaje entero, tal y como
-// le va a llegar, que se puede retocar. No sale nada hasta el último botón, y lo pulsa siempre una persona (regla 8).
+// le va a llegar, que se puede retocar. EMB9 · Con uno o varios servicios, de la tarifa o escritos a mano (LineasPresupuesto). No sale nada hasta el último botón, y lo pulsa siempre una persona (regla 8).
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -11,6 +11,8 @@ import { urlPago } from '@/modules/conta/crm/suspension/modelo'
 import type { Hacer } from '../PanelEmbudo'
 import type { PasoEmbudo } from '../modelo'
 import * as api from './api'
+import LineasPresupuesto from './LineasPresupuesto'
+import { conceptoDe, filaNueva, fraseDespues, leerFilas, type FilaLinea, type LineaPresupuesto } from './lineas'
 import { eur, leerImporte, type Campo, type TarjetaCliente } from './modelo'
 import { PorDonde } from './PorDonde'
 import { usePorDonde } from './usePorDonde'
@@ -23,11 +25,13 @@ export default function MandarPresupuesto({ cuenta, t, pasos, campos, conversaci
 }) {
   const formasQ = useQuery({ queryKey: ['crm', cuenta, 'presupuesto-formas'], queryFn: () => api.leerFormas(cuenta), staleTime: 60_000 })
   const [inicio] = useState(() => propuesta(t, campos))
-  const [concepto, setConcepto] = useState(inicio.concepto)
-  const [importe, setImporte] = useState(inicio.importe)
+  const tarifaQ = useQuery({ queryKey: ['crm', cuenta, 'presupuesto-tarifa'], queryFn: () => api.leerTarifa(cuenta), staleTime: 60_000 })
+  // El importe de la ficha ya lleva el IVA: así se propone.
+  const [filas, setFilas] = useState<FilaLinea[]>(() => [filaNueva(1, { nombre: inicio.concepto, precio: inicio.importe })])
+  const [titulo, setTitulo] = useState<string | null>(null)
   const [empresaId, setEmpresaId] = useState<string | null>(null)
   const [formaElegida, setForma] = useState<Forma | null>(null)
-  const [mensaje, setMensaje] = useState<{ id: string; asunto: string; texto: string; cent: number } | null>(null)
+  const [mensaje, setMensaje] = useState<{ id: string; asunto: string; texto: string; cent: number; lineas: LineaPresupuesto[] } | null>(null)
   const [paso, setPaso] = useState(() => pasoPropuesto(pasos, t.paso))
   const [error, setError] = useState<string | null>(null)
   const [preparando, setPreparando] = useState(false)
@@ -37,17 +41,17 @@ export default function MandarPresupuesto({ cuenta, t, pasos, campos, conversaci
   const forma = empresa ? (formaElegida === 'enlace' && empresa.enlace ? 'enlace' : formaElegida === 'transferencia' && empresa.iban ? 'transferencia' : formaDe(empresa)) : null
   const via = usePorDonde(t.id, conversaciones), { elegidos, listos } = via
 
+  const concepto = (filas.length > 1 && titulo?.trim()) || conceptoDe(filas.map((f) => f.nombre))
+  const leidas = leerFilas(filas, leerImporte), despues = 'lineas' in leidas ? fraseDespues(leidas.lineas, eur) : null
+
   const preparar = async () => {
-    const n = leerImporte(importe)
-    if (!concepto.trim()) return setError('Escribe qué se presupuesta.')
-    if (n === null || Number.isNaN(n) || n < 0.5) return setError('Escribe el importe, por ejemplo 60 o 48,40.')
-    if (n > 100_000) return setError('El importe no puede pasar de 100.000 €.')
+    const l = leerFilas(filas, leerImporte)
+    if ('mal' in l) return setError(l.mal)
     if (!empresa || !forma) return
     setError(null); setPreparando(true)
     try {
-      const cent = Math.round(n * 100)
-      const p = await api.prepararPresupuesto(t.id, empresa.id, concepto.trim(), cent, forma)
-      setMensaje({ id: p.id, cent, ...mensajeDe({ empresa, concepto: concepto.trim(), cent, preparado: p, url: urlPago(window.location.origin, p.enlace) }) })
+      const p = await api.prepararPresupuesto(t.id, empresa.id, concepto, l.lineas, forma)
+      setMensaje({ id: p.id, cent: p.importe_cent, lineas: l.lineas, ...mensajeDe({ empresa, concepto, cent: p.importe_cent, lineas: l.lineas, preparado: p, url: urlPago(window.location.origin, p.enlace) }) })
     } catch (e) { setError((e as Error).message) } finally { setPreparando(false) }
   }
   const mandar = async () => {
@@ -66,19 +70,21 @@ export default function MandarPresupuesto({ cuenta, t, pasos, campos, conversaci
     if (ok) cerrar(); else setError(fallo ?? 'No se ha mandado. Vuelve a intentarlo.')
   }
 
-  const titulo = mensaje ? `Esto le llega a ${t.nombre}` : `Presupuesto para ${t.nombre}`
+  const cabecera = mensaje ? `Esto le llega a ${t.nombre}` : `Presupuesto para ${t.nombre}`
   const ajustes = <Link className="tar-enlace" to={rutaConta('ajustes/pagos')}>Ajustes, en Formas de pago y TPV</Link>
   return (
     <div className="tn-velo" onMouseDown={(e) => { if (e.target === e.currentTarget && !mensaje) cerrar() }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') cerrar() }}>
-      <form className="tn pre" role="dialog" aria-modal="true" aria-label={titulo} onSubmit={(e) => { e.preventDefault(); if (!ocupado && !preparando) void (mensaje ? mandar() : preparar()) }}>
-        <header><h2>{titulo}</h2><button type="button" className="tar-icono tf-cuadro" aria-label="Cerrar sin mandar nada" onClick={cerrar}><X size={16} /></button></header>
+      <form className="tn pre" data-ancho={!mensaje} role="dialog" aria-modal="true" aria-label={cabecera} onSubmit={(e) => { e.preventDefault(); if (!ocupado && !preparando) void (mensaje ? mandar() : preparar()) }}>
+        <header><h2>{cabecera}</h2><button type="button" className="tar-icono tf-cuadro" aria-label="Cerrar sin mandar nada" onClick={cerrar}><X size={16} /></button></header>
         {!mensaje ? <>
-          <label className="tn-campo"><span>Qué se presupuesta</span><input autoFocus className="tar-input" maxLength={200} value={concepto} onChange={(e) => { setConcepto(e.target.value); setError(null) }} /></label>
-          <div className="tn-dos">
-            <label className="tn-campo"><span>Importe en euros, IVA incluido</span><input className="tar-input" inputMode="decimal" maxLength={12} value={importe} onChange={(e) => { setImporte(e.target.value); setError(null) }} /></label>
+          <LineasPresupuesto filas={filas} poner={(f) => { setFilas(f); setError(null) }} tarifa={tarifaQ.data?.find((x) => x.empresa_id === empresa?.id) ?? null}
+            leyendo={tarifaQ.isPending || formasQ.isPending} fallo={tarifaQ.isError} reintentar={() => void tarifaQ.refetch()} />
+          <div className="pre-lin-total"><span>Total, IVA incluido{despues && <small>{despues}</small>}</span><b>{'cent' in leidas ? eur(leidas.cent) : '—'}</b></div>
+          {(filas.length > 1 || empresas.length > 1) && <div className="tn-dos">
+            {filas.length > 1 && <label className="tn-campo"><span>Cómo se llama</span><input className="tar-input" maxLength={200} value={titulo ?? conceptoDe(filas.map((f) => f.nombre))} onChange={(e) => setTitulo(e.target.value)} /></label>}
             {empresas.length > 1 && <label className="tn-campo"><span>Lo cobra</span><select className="tar-select" value={empresa?.id ?? ''} onChange={(e) => { setEmpresaId(e.target.value); setForma(null) }}>
               {!empresa && <option value="">Elegir</option>}{empresas.map((e) => <option key={e.id} value={e.id} disabled={!puedeCobrar(e)}>{e.nombre}{puedeCobrar(e) ? '' : ' (sin forma de cobro)'}</option>)}</select></label>}
-          </div>
+          </div>}
           {formasQ.isPending && <p className="tar-gris">Mirando cómo se puede cobrar…</p>}
           {formasQ.isError && <div className="tar-aviso" data-tono="falta" role="alert">No se ha podido mirar cómo cobra tu despacho. <button type="button" className="tar-enlace" onClick={() => void formasQ.refetch()}>Volver a intentarlo</button></div>}
           {formasQ.isSuccess && !empresa && <div className="tar-aviso" data-tono="falta">Ninguna empresa puede cobrar todavía: hace falta el cobro con tarjeta por enlace o un banco con su IBAN. Se pone en {ajustes}.</div>}
@@ -100,7 +106,7 @@ export default function MandarPresupuesto({ cuenta, t, pasos, campos, conversaci
         </>}
         {error && <div className="tar-aviso" data-tono="falta" role="alert">{error}</div>}
         <footer>
-          {mensaje && <button type="button" className="tar-boton" disabled={ocupado} onClick={() => { setMensaje(null); setError(null) }}><ArrowLeft size={14} aria-hidden />Cambiar el importe</button>}
+          {mensaje && <button type="button" className="tar-boton" disabled={ocupado} onClick={() => { setMensaje(null); setError(null) }}><ArrowLeft size={14} aria-hidden />Cambiar el presupuesto</button>}
           {mensaje ? <button type="submit" className="tar-boton principal" disabled={ocupado || !listos}>{ocupado ? 'Mandando…' : `Mandar presupuesto de ${eur(mensaje.cent)}`}</button>
             : <button type="submit" className="tar-boton principal" disabled={preparando || !empresa}>{preparando ? 'Un momento…' : 'Ver el mensaje'}</button>}
         </footer>

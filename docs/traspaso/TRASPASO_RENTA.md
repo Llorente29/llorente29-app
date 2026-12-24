@@ -1,10 +1,16 @@
-# Traspaso — Módulo de Renta (IRPF) de Sumied (estado a 16/12/2026)
+# Traspaso — Módulo de Renta (IRPF) de Sumied (estado a 24/12/2026)
 
 Autosuficiente. Repo `Llorente29/llorente29-app`; manda `CLAUDE.md` (reglas T/C; detalle en `docs/reglas_completas.md`). Usuario: **Julio** (tutear, español, corto).
 
 ## Qué es y para qué
 Módulo de **Renta aparte** del CRM (usa embudos, fichas y tareas del CRM como cualquier módulo) para la **campaña de abril de 2027**: QBO hace 300–500 rentas a mano. Código: `src/modules/conta/renta/` (motor en `motor/`), tablas `conta_renta_*`, ramas `renta/…`. Cobro por la facturación existente (sin facturas sueltas). Multi-despacho: nada a medida de QBO.
 Listón de Julio: **«tiene que estar completo, no puede quedar una declaración que no se pueda hacer»; ser mejor que los líderes** (Renta WEB de la AEAT y software del mercado). Validar **al céntimo** contra Renta WEB.
+
+## Plan para abril de 2027 (Julio, 24/12: «Todas en Sumied, Renta WEB de apoyo»)
+Las 7 entregas: https://claude.ai/artifact/1B9W8HuSVHNL9gbRDJFibY. **Entrega 1, la mesa de rentas (REN3), hecha:** `src/modules/conta/renta/mesa/`, en `/conta/renta`; los ejemplos pasan a `/conta/renta/ejemplos`.
+- Base: `20261224T0600_e3x0ma_ren3_mesa_de_rentas.sql`. Entra el administrador del CRM o quien tenga el área «Renta» en Equipo (`conta_renta_puedo` y una política restrictiva por tabla). Cada declaración tiene su ficha en el embudo `renta` del CRM: de ella cuelgan tareas y conversación. En la ficha no va ningún importe.
+- El motor solo tiene Madrid: con otra comunidad la mesa avisa de que va en Renta WEB. **Entrega 2: que el cálculo se niegue, no que calle.**
+- La familia se escribe a mano. Siguiente: leerla de la renta del año anterior (PDF) y un formulario del CRM ya relleno para que el cliente confirme.
 
 ## Estado: motor de cálculo (todo fusionado y en producción)
 Validación: **50/50 rentas reales al céntimo, ~4.992 casillas; conjuntas 510/510**. Muestra de 60 PDF de Bitrix (casillas sin datos personales) en `/mnt/project-files/renta_muestra/` (LEEME.md). Las ~357 restantes se leen en **febrero**.

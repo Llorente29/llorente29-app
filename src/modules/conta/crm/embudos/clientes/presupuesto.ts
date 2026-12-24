@@ -4,6 +4,7 @@
 // puro: tests/unit/modules/conta/crm/embudos/presupuesto.test.ts.
 import { diaYHora } from '@/lib/fechas'
 import type { PasoEmbudo } from '../modelo'
+import { alPeriodo, centDeLinea, cuantas, fraseDespues, type LineaPresupuesto } from './lineas'
 import { eur, opcionesDe, type Campo, type TarjetaCliente } from './modelo'
 
 export type Forma = 'enlace' | 'transferencia'
@@ -11,7 +12,7 @@ export type Metodo = 'tarjeta' | 'bizum' | 'transferencia' | 'efectivo'
 /** Con qué puede cobrar una empresa (conta_crm_presupuesto_formas). */
 export interface EmpresaCobro { id: string; nombre: string; titular: string; enlace: boolean; metodos: ('tarjeta' | 'bizum')[]; iban: string | null }
 /** Lo que devuelve prepararlo: `enlace`, el token de su enlace, y, por transferencia, el IBAN. */
-export interface Preparado { id: string; referencia: string; enlace: string; iban: string | null; titular: string }
+export interface Preparado { id: string; referencia: string; enlace: string; iban: string | null; titular: string; importe_cent: number }
 /** Uno ya mandado (conta_crm_presupuestos). */
 export interface Presupuesto {
   id: string; referencia: string; concepto: string; importe_cent: number; forma: Forma; estado: 'enviado' | 'pagado' | 'anulado'; canales: ('correo' | 'whatsapp')[]
@@ -39,14 +40,18 @@ export function pasoPropuesto(pasos: readonly PasoEmbudo[], ahora: PasoEmbudo): 
 
 export const ibanSeparado = (iban: string) => iban.replace(/\s/g, '').replace(/(.{4})(?=.)/g, '$1 ')
 
-export function mensajeDe(x: { empresa: EmpresaCobro; concepto: string; cent: number; preparado: Preparado; url: string }): { asunto: string; texto: string } {
-  const { empresa, concepto, cent, preparado: p, url } = x
+export function mensajeDe(x: { empresa: EmpresaCobro; concepto: string; cent: number; lineas: readonly LineaPresupuesto[]; preparado: Omit<Preparado, 'importe_cent'>; url: string }): { asunto: string; texto: string } {
+  const { empresa, concepto, cent, lineas, preparado: p, url } = x
+  const sola = lineas.length === 1 && lineas[0].periodo === 'vez' && !cuantas(lineas[0], eur)
+  const que = sola ? `${concepto}: ${eur(cent)}, IVA incluido.` : [
+    ...lineas.map((l) => { const c = cuantas(l, eur); return `- ${l.nombre}${c && ` (${c})`}: ${eur(centDeLinea(l))}${alPeriodo(l.periodo)}` }),
+    '', [`Total: ${eur(cent)}, IVA incluido.`, fraseDespues(lineas, eur)].filter(Boolean).join(' ')].join('\n')
   const pagar = !p.iban
     ? `Puedes aceptarlo y pagarlo con ${conQue(empresa.metodos)} en este enlace:\n${url}`
     : `Puedes verlo y aceptarlo en este enlace:\n${url}\n\nSe paga por transferencia:\nTitular: ${p.titular}\nIBAN: ${ibanSeparado(p.iban)}\nConcepto: ${p.referencia}`
   return {
     asunto: `Tu presupuesto: ${concepto}`.slice(0, 200),
-    texto: `Hola:\n\nTe mandamos el presupuesto que nos has pedido.\n\n${concepto}: ${eur(cent)}, IVA incluido.\n\n${pagar}\n\nEn cuanto recibamos el pago nos ponemos con ello. Si tienes cualquier duda, contesta a este mensaje.\n\nUn saludo,\n${empresa.nombre}`,
+    texto: `Hola:\n\nTe mandamos el presupuesto que nos has pedido.\n\n${que}\n\n${pagar}\n\nEn cuanto recibamos el pago nos ponemos con ello. Si tienes cualquier duda, contesta a este mensaje.\n\nUn saludo,\n${empresa.nombre}`,
   }
 }
 
