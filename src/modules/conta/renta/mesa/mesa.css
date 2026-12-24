@@ -1,0 +1,29 @@
+/* src/modules/conta/renta/mesa/mesa.css
+ *
+ * REN3 · Lo propio de la mesa de rentas: elegir a quién se le abre y la familia. Lo demás es de Tareas y Embudos. Solo tokens (--s-*).
+ */
+.mesa-aparte { padding: 24px 32px; }
+.mesa-aparte a { color: var(--s-accion); }
+.mesa-abrir { width: min(680px, 100%); }
+.mesa-abrir .mesa-busca { min-height: 40px; } .mesa-abrir .mesa-busca input { flex: 1; width: 100%; }
+.mesa-abrir header { flex-wrap: nowrap; align-items: flex-start; } .mesa-abrir h2 { min-width: 0; overflow-wrap: anywhere; }
+.mesa-filtros { display: flex; flex-wrap: wrap; gap: 6px; }
+.mesa-gente { display: grid; border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); max-height: min(380px, 44dvh); overflow-y: auto; }
+.mesa-gente ul, .mesa-familia ul { list-style: none; margin: 0; padding: 0; }
+.mesa-gente label { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 44px; padding: 6px 12px; cursor: pointer; font-size: var(--s-t-s); }
+.mesa-gente li + li { border-top: 1px solid var(--s-borde-decorativo); }
+.mesa-gente li label:hover { background: var(--s-suave); }
+.mesa-gente li label[data-abierta='true'] { cursor: default; color: var(--s-apoyo); }
+.mesa-gente b { display: block; font-weight: var(--s-peso-medio); overflow-wrap: anywhere; }
+.mesa-gente small, .mesa-familia small { color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.mesa-gente .mesa-todos { position: sticky; top: 0; z-index: 1; background: var(--s-superficie); border-bottom: 1px solid var(--s-borde-decorativo); font-weight: var(--s-peso-medio); }
+.mesa-familia { display: grid; gap: 8px; justify-items: start; }
+.mesa-familia ul { display: grid; gap: 6px; width: 100%; font-size: var(--s-t-s); }
+.mesa-familia li b { display: block; font-weight: var(--s-peso-medio); overflow-wrap: anywhere; }
+.mesa-persona { position: relative; margin: 0; padding: 10px 14px 14px; border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); min-width: 0; }
+.mesa-persona legend { padding: 0 6px; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); }
+.mesa-persona > .mesa-quitar { position: absolute; top: -4px; right: 8px; }
+.mesa-persona .mesa-nombre { grid-column: 1 / -1; }
+.mesa-persona:has(> .mesa-quitar) .mesa-nombre { padding-right: 36px; }
+@media (max-width: 560px) { .mesa-gente label > small { grid-column: 2; } .mesa-aparte { padding: 16px; } }
+.mesa-abrir:focus { outline: none; }

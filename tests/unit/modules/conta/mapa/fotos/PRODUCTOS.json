@@ -845,12 +845,21 @@
   "grupo": "operaciones",
   "pestanas": [
    {
-    "id": "renta.ejemplos",
-    "etiqueta": "Ejemplos inventados",
+    "id": "renta.mesa",
+    "etiqueta": "Declaraciones",
     "icono": "impuestos",
     "ruta": "renta",
     "prefijos": [
      "renta"
+    ]
+   },
+   {
+    "id": "renta.ejemplos",
+    "etiqueta": "Ejemplos inventados",
+    "icono": "impuestos",
+    "ruta": "renta/ejemplos",
+    "prefijos": [
+     "renta/ejemplos"
     ]
    }
   ]

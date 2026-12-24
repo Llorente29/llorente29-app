@@ -2021,12 +2021,23 @@
   "pestana": "CRM · Plantillas"
  },
  {
-  "id": "renta.ejemplos",
-  "etiqueta": "Ejemplos inventados",
+  "id": "renta.mesa",
+  "etiqueta": "Declaraciones",
   "icono": "impuestos",
   "ruta": "renta",
   "prefijos": [
    "renta"
+  ],
+  "pestana": "Renta · Declaraciones",
+  "exacto": true
+ },
+ {
+  "id": "renta.ejemplos",
+  "etiqueta": "Ejemplos inventados",
+  "icono": "impuestos",
+  "ruta": "renta/ejemplos",
+  "prefijos": [
+   "renta/ejemplos"
   ],
   "pestana": "Renta · Ejemplos inventados"
  }

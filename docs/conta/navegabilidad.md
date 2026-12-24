@@ -74,7 +74,8 @@ Rutas de pantalla (sin parámetro), con sus caminos. B = barra lateral, C = cint
 | crm/clientes/importar | — | — | **no** | Clientes del CRM («Importar») |
 | crm/clientes/campos | — | — | **no** | **ninguno** |
 | despacho/certificados | — | — | **no** | **ninguno** («sin menú todavía», CRT02) |
-| renta | Renta [renta] | sí | sí | — |
+| renta (la mesa, REN3) | Renta › Declaraciones [renta] | sí | sí | Ficha del cliente › Renta; un aviso del CRM sobre una renta |
+| renta/ejemplos | Renta › Ejemplos inventados [renta] | sí | sí | La mesa, para quien no lleva Renta |
 
 ## 2 · Huérfanas (sin menú ni Ctrl K)
 

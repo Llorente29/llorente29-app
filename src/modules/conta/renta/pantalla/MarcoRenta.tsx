@@ -1,8 +1,8 @@
 // src/modules/conta/renta/pantalla/MarcoRenta.tsx
 //
 // Renta · P1 · El marco mínimo de Renta: pone la piel del CRM (las variables `--crm-*`, claro/oscuro y cómodo/compacto) a
-// una pantalla que va en el marco de Sumied, SIN el menú del CRM (diseño de la primera pantalla, §5). Lleva siempre, arriba,
-// la banda ámbar de «inventados, no se guardan» (§2.6) y, a la derecha, «Tu forma de verlo».
+// una pantalla que va en el marco de Sumied, SIN el menú del CRM (diseño de la primera pantalla, §5). Arriba, «Tu forma de
+// verlo» y, solo en los ejemplos (REN3), la banda ámbar de «inventados, no se guardan» (§2.6).
 import type { ReactNode } from 'react'
 import { FlaskConical } from 'lucide-react'
 import { useForma, type Densidad, type Tema } from '@/modules/conta/crm/piel/forma'
@@ -29,7 +29,7 @@ export function BandaInventados() {
   )
 }
 
-export function MarcoRenta({ children }: { children: ReactNode }) {
+export function MarcoRenta({ actual = 'ejemplos', children }: { actual?: 'mesa' | 'ejemplos'; children: ReactNode }) {
   const [forma, cambiarForma] = useForma()
   return (
     // `cx` trae los tokens del patrón (--s-*, entre ellos --s-letra), como el CRM en Piel.tsx:97. Sin él, `.crm-piel`
@@ -39,7 +39,7 @@ export function MarcoRenta({ children }: { children: ReactNode }) {
     <div className="cx"><div className="crm-piel renta-marco" data-tema={forma.tema} data-densidad={forma.densidad}>
       <div className="renta-panel">
       <header className="renta-barra">
-        <nav className="renta-miga" aria-label="Estás en"><b>Renta</b><span aria-hidden>/</span><span>Ejemplos inventados</span></nav>
+        <nav className="renta-miga" aria-label="Estás en"><b>Renta</b><span aria-hidden>/</span><span>{actual === 'mesa' ? 'Declaraciones' : 'Ejemplos inventados'}</span></nav>
       <div className="renta-forma" aria-label="Tu forma de verlo">
         <Par<Densidad> nombre="Espacio" valor={forma.densidad} alCambiar={(v) => cambiarForma({ densidad: v })}
           opciones={[{ v: 'comodo', et: 'Cómodo' }, { v: 'compacto', et: 'Compacto' }]} />
@@ -47,7 +47,7 @@ export function MarcoRenta({ children }: { children: ReactNode }) {
           opciones={[{ v: 'claro', et: 'Claro' }, { v: 'oscuro', et: 'Oscuro' }]} />
       </div>
       </header>
-      <BandaInventados />
+      {actual === 'ejemplos' && <BandaInventados />}
       {children}
       </div>
     </div></div>
