@@ -137,7 +137,7 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
     { titulo: 'Periódicas', botones: [modelo('111', 'Retenciones', TRIMESTRE), modelo('115', 'Alquileres', TRIMESTRE), s(modelo('130', 'IRPF', R.estModelo130)), modelo('303', 'IVA', TRIMESTRE)],
       mas: [p('m131', '131 · IRPF en módulos', R.estModelo131), p('ajustes130', 'Existencias y ajustes del 130', R.estAjustes130), f('m349', '349 · Operaciones con la UE', R.impuestoUe349.replace(':ejercicio', 'actual').replace(':periodo', 'actual'))] },
     { titulo: 'Informativas', botones: [modelo('190', 'Resumen ret.', anual('190')), modelo('347', 'Terceros', anual('347')), modelo('390', 'IVA anual', anual('390'))], mas: [f('m180', '180 · Alquileres del año', anual('180'))] },
-    { titulo: 'Campañas', botones: [b('renta', 'Renta', 'gente', 'renta'), s(modelo('200', 'Sociedades', `${R.impuestos}/sociedades`))], mas: [p('rentaEjemplos', 'Ejemplos inventados de Renta', 'renta/ejemplos'), p('estRenta', 'Rendimiento para la Renta', R.estRenta), f('campana', 'Campaña', null)] },
+    { titulo: 'Campañas', botones: [b('renta', 'Renta', 'gente', 'renta'), s(modelo('200', 'Sociedades', `${R.impuestos}/sociedades`))], mas: [p('rentaClientes', 'Clientes de Renta', 'renta/clientes'), p('rentaDeclaraciones', 'Declaraciones de Renta', 'renta/declaraciones'), p('rentaEjemplos', 'Ejemplos inventados de Renta', 'renta/ejemplos'), p('estRenta', 'Rendimiento para la Renta', R.estRenta), f('campana', 'Campaña', null)] },
     { titulo: 'Hacienda', botones: [s(b('certificadosHacienda', 'Certificados', 'llave', `${R.impuestos}/certificados`)), b('presentar', 'Presentar', 'nube', null), b('notificaciones', 'Notificaciones', 'campana', null)] },
   ] },
   { id: 'laboral', nombre: 'Laboral', icono: 'nomina', grupos: [
