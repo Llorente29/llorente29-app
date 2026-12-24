@@ -44,6 +44,54 @@ export function mesesDesde(primerMes: string, n: number): string[] {
   })
 }
 
+// ── El mes en que entra (Julio, 24/12/2026) ───────────────────────────────────────────────────────────────────
+// Se elige en pantalla y viaja a la base (p_primer_mes). Antes iba null y la base cogía el primer mes sin nota emitida DESDE HOY: el 24 de
+// diciembre era diciembre, cuyo cargo del día 4 ya había pasado, y no se cobraba nunca. Aquí un mes solo vale si su cargo aún está por hacer.
+export interface CalendarioCobro {
+  /** El día de cargo del cliente si lo tiene; si no, manda el del mes ya preparado y, si no lo hay, el de la empresa. */
+  diaPropio: number | null
+  diaEmpresa: number
+  cargoDelMes: Readonly<Record<string, string>>
+  /** Las notas (recibos) que ya tiene el cliente, emitidas o no. */
+  notas: readonly { mes: string; numero: string | null; estado: string; decision: string | null }[]
+  /** Los meses con el cobro ya aprobado: al apuntar algo más, hay que volver a aprobarlos. */
+  aprobados: readonly string[]
+}
+export interface MesElegible { mes: string; cargoEl: string; /** Por qué no se puede elegir; null si se puede. */ porque: string | null }
+
+/** El día en que se carga la nota de un mes: lo mismo que decide conta_cobro_para_enviar. */
+export function cargoDelMes(mes: string, c: CalendarioCobro): string {
+  const delMes = c.cargoDelMes[mes]
+  if (c.diaPropio === null && delMes) return delMes
+  const ultimo = new Date(Date.UTC(Number(mes.slice(0, 4)), Number(mes.slice(5, 7)), 0)).getUTCDate()
+  return `${mes}-${String(Math.min(c.diaPropio ?? c.diaEmpresa, ultimo)).padStart(2, '0')}`
+}
+
+/** Los meses que se ofrecen, desde el de hoy. Los que no valen se enseñan con su porqué (regla 7). Por enlace no hay nota del mes ni día de cargo: valen todos. */
+export function mesesElegibles(hoy: string, c: CalendarioCobro, medio: 'domiciliacion' | 'enlace', cuantos = 18): MesElegible[] {
+  return mesesDesde(hoy.slice(0, 7), cuantos).map((mes) => {
+    const cargoEl = cargoDelMes(mes, c)
+    if (medio === 'enlace') return { mes, cargoEl, porque: null }
+    const nota = c.notas.find((n) => n.mes === mes)
+    const porque = nota && (nota.numero !== null || nota.estado !== 'preparado') ? 'su nota ya está emitida'
+      : nota?.decision === 'este_mes_no' ? 'su nota está en «este mes no»'
+        : cargoEl < hoy ? 'su cargo ya ha pasado'
+          : !dejaMargenDeCargo(hoy, cargoEl) ? 'ya no da tiempo a cargarlo' : null
+    return { mes, cargoEl, porque }
+  })
+}
+
+/** Los `n` meses seguidos desde `primero`; `mal` es el primero que no vale (o null). Vacío si no está en la lista. */
+export function mesesDelTrabajo(meses: readonly MesElegible[], primero: string, n: number): { meses: MesElegible[]; mal: MesElegible | null } {
+  const i = meses.findIndex((m) => m.mes === primero)
+  const suyos = i < 0 ? [] : meses.slice(i, i + n)
+  return { meses: suyos, mal: suyos.find((m) => m.porque !== null) ?? null }
+}
+
+/** El que sale puesto: el primero desde el que caben todos los plazos; null si no hay ninguno. */
+export const primerMesLibre = (meses: readonly MesElegible[], n: number): string | null =>
+  meses.find((m) => { const x = mesesDelTrabajo(meses, m.mes, n); return x.meses.length === n && !x.mal })?.mes ?? null
+
 export const totalConIvaCent = (baseCent: number, ivaPct: number): number => baseCent + Math.round((baseCent * ivaPct) / 100)
 
 /** ¿Pedirá visto bueno? Solo donde hay aprobadores: «otro trabajo» o un total con IVA por encima del umbral (lo decide el servidor; esto solo avisa). */

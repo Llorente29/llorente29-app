@@ -10,12 +10,13 @@
 //   · «importe distinto»: los dos cobran, cada uno una cosa;
 //   · «sin atar a su ficha»: lo que cobra GoCardless a un cliente que no está
 //     atado a ninguna ficha (no se puede comparar con nada).
+// Solo se comparan las cuotas: un trabajo extra lo cobra Sumied en la nota del mes y nunca está en una suscripción de GoCardless; va aparte.
 // Sin pintar y sin base: lo prueba tests/unit/modules/conta/q08/frenteAGocardless.test.ts.
 // Con los datos reales, Sumied solo lee: esto no cobra ni envía nada.
 
 import { nombreDelMes } from '../../../../../supabase/functions/_shared/cobro/recibo'
 
-export interface ReciboSumied { partyId: string; cliente: string; totalCent: number; decision?: string }
+export interface ReciboSumied { partyId: string; cliente: string; totalCent: number; decision?: string; /** De totalCent, lo que son trabajos extra. */ extrasCent?: number }
 export interface SuscripcionGc { gcClienteId: string; nombre: string; importe: number; fecha: string | null; estado: string }
 export interface ClienteGc { gcId: string; nombre: string | null; partyId: string | null }
 export interface EnlaceGc { gcClienteId: string; partyId: string | null; estado: string }
@@ -42,6 +43,8 @@ export interface Frente {
   iguales: FilaFrente[]
   totalSumiedCent: number
   totalGcCent: number
+  /** Los trabajos extra que cobra Sumied, aparte de lo comparado: a cuántos clientes y cuánto. */
+  extras: { n: number; cent: number }
   cuantas: Record<Motivo, number>
 }
 
@@ -55,6 +58,10 @@ export function motivoEnPalabras(m: Motivo, mes: string): string {
   if (m === 'importe_distinto') return 'Importe distinto'
   return 'Sin atar a su ficha'
 }
+
+/** Lo que suman los trabajos extra de una nota (sus líneas llevan extraId: las pone la base, _conta_cargo_extra_fusionar). */
+export const extrasDeLasLineas = (lineas: readonly unknown[] | null | undefined): number =>
+  (lineas ?? []).reduce<number>((s, l) => { const x = l as { extraId?: unknown; importeCent?: unknown }; return x.extraId ? s + Number(x.importeCent ?? 0) : s }, 0)
 
 const cent = (n: number) => Math.round(n * 100)
 const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}`
@@ -77,9 +84,13 @@ export function frenteAGocardless(mes: string, recibos: readonly ReciboSumied[],
     if (!f) { f = { clave, cliente, partyId, sumiedCent: 0, gcCent: 0, fechas: [], suscripciones: [], motivo: null }; porClave.set(clave, f) }
     return f
   }
+  const extras = { n: 0, cent: 0 }
   for (const r of recibos) {
     if (r.decision === 'este_mes_no') continue
-    fila(`p:${r.partyId}`, r.cliente, r.partyId).sumiedCent += r.totalCent
+    const extra = r.extrasCent ?? 0
+    if (extra > 0) { extras.n++; extras.cent += extra }
+    if (r.totalCent - extra === 0 && extra > 0) continue // solo trabajos extra: no hay cuota que comparar
+    fila(`p:${r.partyId}`, r.cliente, r.partyId).sumiedCent += r.totalCent - extra
   }
   for (const s of suscripciones) {
     if (s.estado !== 'active' || !s.fecha || s.fecha.slice(0, 7) !== mes) continue
@@ -100,7 +111,7 @@ export function frenteAGocardless(mes: string, recibos: readonly ReciboSumied[],
   const iguales = filas.filter((f) => !f.motivo).sort((a, b) => a.cliente.localeCompare(b.cliente, 'es'))
   const cuantas = Object.fromEntries(ORDEN.map((m) => [m, diferencias.filter((f) => f.motivo === m).length])) as Record<Motivo, number>
   return {
-    mes, filas: [...diferencias, ...iguales], diferencias, iguales, cuantas,
+    mes, filas: [...diferencias, ...iguales], diferencias, iguales, cuantas, extras,
     totalSumiedCent: filas.reduce((x, f) => x + f.sumiedCent, 0), totalGcCent: filas.reduce((x, f) => x + f.gcCent, 0),
   }
 }

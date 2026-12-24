@@ -5,7 +5,7 @@
 // Datos inventados (T11).
 
 import { describe, expect, it } from 'vitest'
-import { CABECERA_EXCEL, filasExcel, frenteAGocardless, motivoEnPalabras } from '@/modules/conta/gestoria/g05/frenteAGocardless'
+import { CABECERA_EXCEL, extrasDeLasLineas, filasExcel, frenteAGocardless, motivoEnPalabras } from '@/modules/conta/gestoria/g05/frenteAGocardless'
 
 const MES = '2026-12'
 const susc = (gcClienteId: string, importe: number, fecha = '2026-12-04', nombre = 'GESTORIA MENSUAL', estado = 'active') => ({ gcClienteId, nombre, importe, fecha, estado })
@@ -64,5 +64,25 @@ describe('Q08 · frente a GoCardless: cada diferencia con su motivo', () => {
     expect(x).toHaveLength(f.filas.length)
     expect(x[3]).toEqual(['Cliente Distinto SL', 'Importe distinto', 150, 161, 11, '04/12, 07/12', 'GESTORIA MENSUAL | Vigilancia de notificaciones'])
     expect(CABECERA_EXCEL).toHaveLength(x[0].length)
+  })
+})
+
+describe('Los trabajos extra no están en GoCardless y no son una diferencia', () => {
+  it('se suman por sus líneas (las que llevan extraId)', () => {
+    expect(extrasDeLasLineas([{ importeCent: 12100 }, { importeCent: 2120, extraId: 'e1' }])).toBe(2120)
+    expect(extrasDeLasLineas(null)).toBe(0)
+  })
+  it('cuota y extra: se compara solo la cuota; solo extra: no sale en la comparación; el total cuadra a la vista', () => {
+    const f = frenteAGocardless(MES, [
+      { partyId: 'p-igual', cliente: 'Cliente Igual SL', totalCent: 14220, extrasCent: 2120 },
+      { partyId: 'p-solo', cliente: 'Cliente Solo Extra SL', totalCent: 6360, extrasCent: 6360 },
+    ], [susc('CU-IGUAL', 121)], CLIENTES, ENLACES)
+    expect(f.diferencias).toEqual([])
+    expect(f.iguales).toHaveLength(1)
+    expect(f).toMatchObject({ totalSumiedCent: 12100, totalGcCent: 12100, extras: { n: 2, cent: 8480 } })
+  })
+  it('una cuota distinta sigue saliendo aunque el extra tape la diferencia', () => {
+    const f = frenteAGocardless(MES, [{ partyId: 'p-igual', cliente: 'Cliente Igual SL', totalCent: 12100, extrasCent: 2120 }], [susc('CU-IGUAL', 121)], CLIENTES, ENLACES)
+    expect(f.diferencias).toMatchObject([{ motivo: 'importe_distinto', sumiedCent: 9980, gcCent: 12100 }])
   })
 })
