@@ -1,0 +1,10 @@
+# CAR3 · La carga de las carteras de QBO (Julio, 23/12). Rama claude/project-thread-hj9bzu.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0600  CAMBIA EN CALIENTE (declarado, con respaldo): tres funciones de carteras, para que nombren a quien viene de la copia.
+#   0601  AUTORIZO: datos de la cuenta de QBO. 7 carteras, 263 clientes, 4 personas sin usuario; las propuestas de Bitrix24
+#         de esas áreas pasan a «sustituida». Ninguna fila vigente cambia; sin avisos, correos ni altas. Aborta si no cuadra.
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-hj9bzu.sql
+supabase/migrations/20261224T0600_hj9bzu_car3_nombre_titular.sql
+supabase/migrations/20261224T0601_hj9bzu_car3_carga_qbo.sql
