@@ -10,7 +10,7 @@
 // gocardless.ts): aquí solo se traduce la fila de la base a su forma.
 // Lo prueba tests/unit/modules/conta/gestoria/g05/modeloCobro.test.ts.
 
-import { avisoDeEnvio, revision, type AvisoDeEnvio, type Revision, type ReciboEnRevision, type SinReciboEnRevision } from '../../../../../supabase/functions/_shared/cobro/revision'
+import { revision, type Revision, type ReciboEnRevision, type SinReciboEnRevision } from '../../../../../supabase/functions/_shared/cobro/revision'
 import { ESTADO_EN_PALABRAS, type EstadoDelRecibo } from '../../../../../supabase/functions/_shared/cobro/gocardless'
 import { nombreDelMes, type Cambio, type LineaDeRecibo } from '../../../../../supabase/functions/_shared/cobro/recibo'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
@@ -67,7 +67,9 @@ export type Tono = 'neutro' | 'aviso' | 'bien' | 'mal'
 export interface FilaSeguimiento { id: string; cliente: string; importe: string; estado: string; detalle: string; tono: Tono; factura: string; nota: string }
 
 /** C1 · Una nota de cargo emitida, en «Notas de cargo». */
-export interface FilaNota { id: string; clave: string; numero: string; cliente: string; importe: string; anulada: string | null; puedeAnular: boolean }
+export interface FilaNota { id: string; clave: string; numero: string; cliente: string; importe: string; anulada: string | null; puedeAnular: boolean
+  /** Lo que se carga, en céntimos. */ cent: number
+  /** EP1 · Aprobada, sin cargo y sin nada que la pare: es la que se avisa y se carga (lo mismo que mira conta_cobro_para_enviar). */ porEnviar: boolean }
 
 /** C1 · Las notas de cargo del mes: las emitidas, las que se pueden emitir y su frase. */
 export interface NotasDelMes {
@@ -81,14 +83,28 @@ export interface NotasDelMes {
   texto: string
 }
 
+/** EP1 · «58 cargos · 5.988,20 €» = enviados + por enviar + parados (+ cancelados en GoCardless). Los dejados fuera van aparte: no se cobran. */
+export interface Reparto {
+  n: number
+  cent: number
+  partes: { clave: 'enviados' | 'por_enviar' | 'parados' | 'cancelados'; texto: string; n: number; cent: number }[]
+  fuera: { n: number; cent: number }
+}
+
 export interface ModeloCobro {
   mes: string
   /** «Cobro de diciembre · aviso al cliente el día 2 · cargo el día 4». */
   antetitulo: string
   /** Sin nada preparado: hay que pulsar «Preparar el cobro». */
   vacio: boolean
-  /** Ya se ha enviado (hay algún recibo fuera de «preparado»). */
+  /** EP1 · Ya no queda ninguno por enviar: solo se enseña cómo va cada recibo. */
   enviado: boolean
+  /** EP1 · Hay al menos uno enviado. Con `enviado` en false, se ven las dos cosas: lo enviado y lo que falta, con sus casillas y su botón. */
+  algunoEnviado: boolean
+  /** EP1 · La cifra del mes y su reparto, que la suma exacta (regla 9). */
+  reparto: Reparto
+  /** EP1 · Los clientes que ya tienen su cargo: su ficha ya no frena nada este mes. */
+  clientesEnviados: Set<string>
   /** «Enviado el 1 de diciembre a las 10:42 por Julio · cargo el día 4». */
   enviadoTexto: string | null
   revision: Revision
@@ -101,7 +117,8 @@ export interface ModeloCobro {
   /** C1 · La clave de cada recibo → su número de nota, si ya está emitida (una nota emitida no se vuelve a decidir). */
   numeroDe: Record<string, string>
   notas: NotasDelMes
-  aviso: AvisoDeEnvio | null
+  /** El día de cargo del mes, para confirmar el envío; a quién y cuánto lo dice lo marcado (avisoDeEnvio). */
+  cargoEl: string
   /** La conexión de GoCardless no es de pruebas: por ahora no se envía (lo dice la función). */
   soloPruebas: boolean
   cifras: { titulo: string; valor: string; detalle: string; tono: Tono }[]
@@ -116,12 +133,30 @@ const importeDe = (f: FilaRecibo) => f.cobrar_cent ?? f.total_cent
 /** C1 · Una nota anulada: cancelada por la gestoría antes de cargarse, con su motivo. No es un cobro enviado. */
 export const anulada = (f: FilaRecibo) => f.estado === 'cancelado' && !!f.anulada_motivo
 
+/** EP1 · Aún no tiene cargo y nada lo para. */
+const porEnviar = (f: FilaRecibo) => f.estado === 'preparado' && f.decision !== 'este_mes_no' && (f.parado ?? []).length === 0
+
+/** EP1 · La cifra del mes y las partes que la suman, sin dejar ninguna fuera de la cuenta. */
+export function repartoDelMes(filas: readonly FilaRecibo[]): Reparto {
+  const vivas = filas.filter((f) => !anulada(f))
+  const fuera = vivas.filter((f) => f.estado === 'preparado' && f.decision === 'este_mes_no')
+  const parte = (clave: Reparto['partes'][number]['clave'], textos: [string, string], xs: FilaRecibo[]) =>
+    ({ clave, texto: textos[xs.length === 1 ? 0 : 1], n: xs.length, cent: xs.reduce((s, f) => s + importeDe(f), 0) })
+  const partes = [
+    parte('enviados', ['enviado', 'enviados'], vivas.filter((f) => f.estado !== 'preparado' && f.estado !== 'cancelado')),
+    parte('por_enviar', ['por enviar', 'por enviar'], vivas.filter(porEnviar)),
+    parte('parados', ['parado', 'parados'], vivas.filter((f) => f.estado === 'preparado' && f.decision !== 'este_mes_no' && !porEnviar(f))),
+    parte('cancelados', ['cancelado en GoCardless', 'cancelados en GoCardless'], vivas.filter((f) => f.estado === 'cancelado')),
+  ].filter((x) => x.n > 0)
+  return { n: partes.reduce((s, x) => s + x.n, 0), cent: partes.reduce((s, x) => s + x.cent, 0), partes, fuera: { n: fuera.length, cent: fuera.reduce((s, f) => s + importeDe(f), 0) } }
+}
+
 /** C1 · Las notas de cargo del mes, en orden de número. */
 export function notasDelMes(filas: FilaRecibo[]): NotasDelMes {
   const emitidas = filas.filter((f) => !!f.numero).sort((a, b) => String(a.numero).localeCompare(String(b.numero)))
     .map((f) => ({
       id: f.id, clave: f.clave, numero: String(f.numero), cliente: f.cliente, importe: euros(importeDe(f)), anulada: anulada(f) ? String(f.anulada_motivo) : null,
-      puedeAnular: f.estado === 'preparado',
+      puedeAnular: f.estado === 'preparado', cent: importeDe(f), porEnviar: porEnviar(f) && f.decision === 'aprobado' && f.cobrar_cent !== null,
     }))
   const por = filas.filter((f) => !f.numero && f.estado === 'preparado' && f.decision === 'aprobado' && (f.parado ?? []).length === 0 && f.cobrar_cent !== null)
   const porEmitirCent = por.reduce((s, f) => s + importeDe(f), 0)
@@ -172,21 +207,22 @@ export function modeloCobro(d: DatosCobro, empresa: { id: string; nombre: string
   const diaCargo = Number(d.ajustes?.dia_cargo ?? 4)
   const antetitulo = `Cobro de ${nombreDelMes(mes)} · aviso al cliente el día ${diaAviso} · cargo el día ${diaCargo}`
   const filas = d.recibos ?? []
-  const enviado = filas.some((f) => f.estado !== 'preparado' && !anulada(f))
-  const entran = filas.filter((f) => f.decision !== 'este_mes_no')
+  // EP1 · Se envía por partes: con el primer cargo no se cierra la pantalla. Lo que se revisa es solo lo que aún no tiene cargo.
+  const algunoEnviado = filas.some((f) => f.estado !== 'preparado' && !anulada(f))
+  const entran = filas.filter((f) => f.estado === 'preparado' && f.decision !== 'este_mes_no')
+  const enviado = algunoEnviado && entran.length === 0
   const xs = entran.map((f) => enRevision(f, empresa.id, mes))
-  const fueraDeEsteCobro = filas.filter((f) => f.decision === 'este_mes_no').map((f) => enRevision(f, empresa.id, mes))
+  const fueraDeEsteCobro = filas.filter((f) => f.estado === 'preparado' && f.decision === 'este_mes_no').map((f) => enRevision(f, empresa.id, mes))
   const sinRecibo = d.mes?.sin_recibo ?? []
   const r = revision(xs, sinRecibo, !!d.mes?.iguales_aprobados)
-  const avisoEl = d.mes?.aviso_el ?? `${mes}-${String(diaAviso).padStart(2, '0')}`
   const cargoEl = d.mes?.cargo_el ?? `${mes}-${String(diaCargo).padStart(2, '0')}`
-  const aviso = enviado ? null : avisoDeEnvio(r, mes, empresa.nombre, avisoEl, cargoEl, filas.length)
 
   const enviados = filas.filter((f) => f.estado !== 'preparado' && !anulada(f))
   const cuenta = (es: EstadoDelRecibo[]) => enviados.filter((f) => es.includes(f.estado))
   const cobrados = cuenta(['cobrado', 'facturado'])
   const banco = cuenta(['enviado', 'en_el_banco'])
   const devueltos = cuenta(['devuelto', 'retrocedido'])
+  const cancelados = cuenta(['cancelado'])
   const facturas = enviados.filter((f) => f.factura)
   const suma = (fs: FilaRecibo[]) => fs.reduce((s, f) => s + importeDe(f), 0)
   const cifras: ModeloCobro['cifras'] = [
@@ -194,6 +230,7 @@ export function modeloCobro(d: DatosCobro, empresa: { id: string; nombre: string
     { titulo: 'Facturas', valor: String(facturas.length), detalle: 'con Verifactu', tono: 'neutro' },
     { titulo: 'En el banco', valor: String(banco.length), detalle: euros(suma(banco)), tono: 'neutro' },
     { titulo: 'Devueltos', valor: String(devueltos.length), detalle: devueltos.length ? euros(suma(devueltos)) : 'ninguno', tono: devueltos.length ? 'mal' : 'neutro' },
+    ...(cancelados.length ? [{ titulo: 'Cancelados', valor: String(cancelados.length), detalle: euros(suma(cancelados)), tono: 'aviso' as const }] : []),
   ]
   const seguimiento: FilaSeguimiento[] = enviados
     .slice().sort((a, b) => a.cliente.localeCompare(b.cliente, 'es'))
@@ -203,15 +240,16 @@ export function modeloCobro(d: DatosCobro, empresa: { id: string; nombre: string
     }))
 
   let enviadoTexto: string | null = null
-  if (enviado && d.mes?.enviado_at) {
+  if (algunoEnviado && d.mes?.enviado_at) {
     const t = new Date(d.mes.enviado_at)
     const madrid = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false }).format(t)
-    enviadoTexto = `Enviado el ${fechaLarga(madrid.slice(0, 10))} a las ${madrid.slice(11, 16)}${d.mes.enviado_por_name ? ` por ${d.mes.enviado_por_name}` : ''} · cargo el día ${diaCargo}`
+    enviadoTexto = `${enviado ? 'Enviado' : 'Primer envío'} el ${fechaLarga(madrid.slice(0, 10))} a las ${madrid.slice(11, 16)}${d.mes.enviado_por_name ? ` por ${d.mes.enviado_por_name}` : ''} · cargo el día ${diaCargo}`
   }
-  const pasosHechos = !enviado ? 0 : cobrados.length + devueltos.length === enviados.length && enviados.length > 0 ? 4 : 2
+  const pasosHechos = !enviado ? (algunoEnviado ? 1 : 0) : cobrados.length + devueltos.length === enviados.length && enviados.length > 0 ? 4 : 2
 
   return {
-    mes, antetitulo, vacio: filas.length === 0 && !d.mes, enviado, enviadoTexto, revision: r, fueraDeEsteCobro, aviso,
+    mes, antetitulo, vacio: filas.length === 0 && !d.mes, enviado, algunoEnviado, enviadoTexto, revision: r, fueraDeEsteCobro, cargoEl,
+    reparto: repartoDelMes(filas), clientesEnviados: new Set(enviados.map((f) => f.cliente_id)),
     igualesAprobados: !!d.mes?.iguales_aprobados, idDe: Object.fromEntries(filas.map((f) => [f.clave, f.id])),
     numeroDe: Object.fromEntries(filas.filter((f) => f.numero).map((f) => [f.clave, String(f.numero)])), notas: notasDelMes(filas),
     soloPruebas: !!d.conexion && d.conexion.entorno !== 'pruebas' && d.conexion.cobro_real !== true, cifras, seguimiento, pasosHechos,

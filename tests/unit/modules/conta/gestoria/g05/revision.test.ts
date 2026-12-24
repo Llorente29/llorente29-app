@@ -55,13 +55,13 @@ describe('G05 · Revisar el cobro', () => {
       ['Sin cuota, S.L.', 'Activa en el CRM, pero sin cuota en Sumied.', 'Ponerle la cuota'],
     ])
   })
-  it('el aviso antes de enviar: a cuántos, cuánto, desde dónde, el aviso al cliente y el cargo', () => {
-    const v = revision([r('a', 14520), r('b', 9680, conCambio(7260), { decision: 'este_mes_no' })], [], true)
-    expect(avisoDeEnvio(v, '2026-12', 'Gestoría Demo, S.L.', '2026-12-02', '2026-12-04', 2)).toEqual({
+  it('el aviso antes de enviar: solo de lo marcado, a cuántos, cuánto, desde dónde y el cargo; y cuántos quedan', () => {
+    expect(avisoDeEnvio([{ cent: 14520 }], 2, '2026-12', 'Gestoría Demo, S.L.', '2026-12-04')).toEqual({
       titulo: '¿Enviamos el cobro de diciembre?', seCobraA: '1 cliente', enTotal: '145,20 €', desde: 'Gestoría Demo, S.L. · GoCardless',
-      avisoAlCliente: '2 de diciembre, por correo', cargo: '4 de diciembre',
-      nota: '1 recibo que has dejado fuera no se cobra este mes. Cada cliente recibe el aviso con el detalle de lo que se le cobra. Mientras GoCardless no lo mande al banco, cualquier cobro se puede parar desde la ficha del cliente.',
+      avisoAlCliente: 'El que ya se le mandó con su nota: sin él no se carga', cargo: '4 de diciembre',
+      nota: 'Quedan 2 recibos por enviar: los puedes enviar después desde aquí. Mientras GoCardless no lo mande al banco, cualquier cobro se puede parar desde la ficha del cliente.',
     })
-    expect(avisoDeEnvio(revision([r('a', 100)], [], false), '2026-12', 'X', '2026-12-02', '2026-12-04', 1)).toBeNull()
+    expect(avisoDeEnvio([{ cent: 100 }, { cent: 200 }], 0, '2026-12', 'X', '2026-12-04')).toMatchObject({ seCobraA: '2 clientes', enTotal: '3,00 €', nota: expect.stringMatching(/^Mientras/) })
+    expect(avisoDeEnvio([], 3, '2026-12', 'X', '2026-12-04')).toBeNull()
   })
 })

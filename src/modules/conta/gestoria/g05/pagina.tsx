@@ -22,6 +22,7 @@ import { modeloCobro, type DatosCobro } from './modeloCobro'
 import { Cobro } from './Cobro'
 import { cuadreCobro } from './cuadreCobro'
 import { CuadreDelCobro } from './CuadreDelCobro'
+import { repetidosDelCobro } from './repetidosCobro'
 
 /** Como useLeer, pero al recargar sigue enseñando lo de antes hasta que llega lo nuevo (no se pierde la frase de lo hecho). */
 function useLeer<T>(leer: (() => Promise<T>) | null, clave: string) {
@@ -63,6 +64,8 @@ export function CobroG05Page() {
     : frente && (frente.filas.length > 0 || d.datos.conexion)
       ? <FrenteAGocardless frente={frente} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)} alDescargar={descargar} preparado={!!d.datos.mes?.preparado_at} />
       : null
+  // EP1 · Los clientes cuya cuota repite un cargo suelto de GoCardless. Si no se han podido leer (se dice abajo), los para el servidor.
+  const repetidos = cu.datos ? repetidosDelCobro(mes, d.datos.recibos, cu.datos) : cu.error ? [] : 'leyendo' as const
   const cuadre = cu.datos ? cuadreCobro(cu.datos) : null
   const bloqueCuadre = cu.error
     ? <p className="g5-frase" data-tono="mal" role="alert">No se ha podido leer el cuadre del cobro: {cu.error}</p>
@@ -89,6 +92,6 @@ export function CobroG05Page() {
       alAnular={(id, motivo) => yRecargar(() => anularNota(id, motivo))()}
       alAvisar={(prueba, ids) => yRecargar(() => avisarDelCargo(empresa.id, mes, prueba, ids))()}
       alEnviar={(confirmar, ids) => yRecargar(() => enviarCobro(empresa.id, mes, confirmar, ids))()}
-      alComprobar={(ids) => comprobarCobro(empresa.id, mes, ids)} frenteDatos={frente} frente={<>{bloqueFrente}{bloqueCuadre}{enlaceEmbudo}</>} />
+      alComprobar={(ids) => comprobarCobro(empresa.id, mes, ids)} frenteDatos={frente} repetidos={repetidos} frente={<>{bloqueFrente}{bloqueCuadre}{enlaceEmbudo}</>} />
   )
 }

@@ -17,7 +17,7 @@
 //     Un umbral ordena, no esconde (regla 7): salen todos.
 //   · «Enviar el cobro» no se puede pulsar mientras falte algo («Falta: 3
 //     cambios por revisar y aprobar los 22 iguales.»). Antes de enviar, el
-//     aviso dice a cuántos, cuánto, desde dónde y qué días.
+//     aviso dice a cuántos, cuánto, desde dónde y qué día, solo de lo marcado (EP1).
 //
 // Lo prueban tests/unit/modules/conta/gestoria/g05/revision.test.ts.
 
@@ -146,18 +146,20 @@ export interface AvisoDeEnvio {
   nota: string
 }
 
-/** Lo que dice el aviso de «Enviar el cobro» antes de enviar: a cuántos, cuánto, desde dónde y qué días. Null si aún no se puede enviar. */
-export function avisoDeEnvio(r: Revision, mes: string, empresa: string, avisoEl: string, cargoEl: string, recibosDelMes: number): AvisoDeEnvio | null {
-  if (!r.puedeEnviar) return null
-  const fuera = recibosDelMes - r.listos.n
+/**
+ * Lo que dice el aviso de «Enviar el cobro» antes de enviar: a cuántos, cuánto, desde dónde y qué día. EP1 (24/12) · Habla SOLO de las notas
+ * marcadas (se puede empezar por un cliente y seguir después con el resto); `quedan`: las demás que siguen por enviar. Null sin ninguna marcada.
+ */
+export function avisoDeEnvio(marcadas: readonly { cent: number }[], quedan: number, mes: string, empresa: string, cargoEl: string): AvisoDeEnvio | null {
+  if (!marcadas.length) return null
   return {
     titulo: `¿Enviamos el cobro de ${nombreDelMes(mes)}?`,
-    seCobraA: `${miles(r.listos.n)} ${r.listos.n === 1 ? 'cliente' : 'clientes'}`,
-    enTotal: euros(r.listos.cent),
+    seCobraA: `${miles(marcadas.length)} ${marcadas.length === 1 ? 'cliente' : 'clientes'}`,
+    enTotal: euros(marcadas.reduce((s, x) => s + x.cent, 0)),
     desde: `${empresa} · GoCardless`,
-    avisoAlCliente: `${fechaLarga(avisoEl)}, por correo`,
+    avisoAlCliente: 'El que ya se le mandó con su nota: sin él no se carga',
     cargo: fechaLarga(cargoEl),
-    nota: `${fuera > 0 ? `${recibos(fuera)} que has dejado fuera no se ${fuera === 1 ? 'cobra' : 'cobran'} este mes. ` : ''}`
-      + 'Cada cliente recibe el aviso con el detalle de lo que se le cobra. Mientras GoCardless no lo mande al banco, cualquier cobro se puede parar desde la ficha del cliente.',
+    nota: `${quedan > 0 ? `${quedan === 1 ? 'Queda 1 recibo' : `Quedan ${miles(quedan)} recibos`} por enviar: ${quedan === 1 ? 'lo puedes' : 'los puedes'} enviar después desde aquí. ` : ''}`
+      + 'Mientras GoCardless no lo mande al banco, cualquier cobro se puede parar desde la ficha del cliente.',
   }
 }

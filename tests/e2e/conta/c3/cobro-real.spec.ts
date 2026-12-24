@@ -49,7 +49,10 @@ const COMPROBADO = {
   frase: 'Comprobado: 1 cargo nuevo por 53,00 €; 1 nota se une a un cargo que ya estaba en GoCardless; 1 parada, con su porqué.',
 }
 
-async function simular(page: Page, E: string, enviados: Record<string, unknown>[]) {
+/** EP1 · El cobro por partes: tres notas y un cliente (p3) con un cargo suelto en GoCardless que repite su cuota. Lo enviado cambia de estado. */
+interface PorPartes { enviadas: Set<string> }
+
+async function simular(page: Page, E: string, enviados: Record<string, unknown>[], partes?: PorPartes) {
   const json = (r: Route, cuerpo: unknown, status = 200) => r.fulfill({ status, contentType: 'application/json', headers: { 'content-range': '*/*', 'access-control-allow-origin': '*' }, body: JSON.stringify(cuerpo) })
   await page.route(/\/rest\/v1\/company\?/, async (r) => {
     if (r.request().method() !== 'GET') return r.continue()
@@ -62,11 +65,22 @@ async function simular(page: Page, E: string, enviados: Record<string, unknown>[
   await page.route(/\/rest\/v1\/rpc\/conta_pantalla_cobro/, (r) => json(r, {
     mes: { mes: MES, sin_recibo: [], iguales_aprobados: true, aviso_el: null, cargo_el: '2027-01-04', preparado_at: '2026-12-28T10:00:00Z', preparado_por_name: 'Persona de Prueba', enviado_at: null, enviado_por_name: null },
     ajustes: { dia_aviso: 2, dia_cargo: 4 }, conexion: { entorno: 'real', cobro_real: true, clave_cobro: true },
-    recibos: [nota('n1', 'p1', 'Cliente Uno de Prueba', 5300, 'NC-2027-00001'), nota('n2', 'p2', 'Cliente Dos de Prueba', 5300, 'NC-2027-00002'), nota('n3', 'p3', 'Cliente Tres de Prueba', 2120, 'NC-2027-00003')],
+    recibos: [nota('n1', 'p1', 'Cliente Uno de Prueba', 5300, 'NC-2027-00001'), nota('n2', 'p2', 'Cliente Dos de Prueba', 5300, 'NC-2027-00002'), nota('n3', 'p3', 'Cliente Tres de Prueba', 2120, 'NC-2027-00003')]
+      .map((x) => (partes?.enviadas.has(x.id) ? { ...x, estado: 'enviado', cargo_el: '2027-01-04' } : x)),
   }))
+  if (partes) await page.route(/\/rest\/v1\/rpc\/conta_pantalla_cuadre_cobro/, (r) => json(r, { mes: MES, hoy: '2026-12-29', banco: null, banco_hasta: null, cobro_real: true, notas: [], payouts: [], ingresos_gc: [],
+    cargos: [{ id: 'PM0000SUELTO', fecha: '2027-01-04', importe: 21.2, estado: 'pending_submission', suscripcion: null, payout: null, devuelto_el: null, motivo: null, descripcion: 'SERVICIOS MENSUALES', cliente: 'Cliente Tres de Prueba', cliente_id: 'p3' }] }))
   await page.route(/\/functions\/v1\/conta-cobro$/, async (r) => {
     if (r.request().method() === 'OPTIONS') return json(r, 'ok')
     const cuerpo = (r.request().postDataJSON() ?? {}) as Record<string, unknown>
+    if (partes) {
+      const ids = (cuerpo.ids ?? []) as string[]
+      const cent = ids.length * 5300
+      if (cuerpo.accion === 'comprobar') return json(r, { ...COMPROBADO, resumen: { salen: ids.length, seUnen: 0, parados: 0, cargosCent: cent, frase: '' }, notas: COMPROBADO.notas.filter((x) => ids.includes(x.id)), frase: `Comprobado: ${ids.length}.` })
+      enviados.push(cuerpo)
+      ids.forEach((x) => partes.enviadas.add(x))
+      return json(r, { ok: true, enviados: ids.length, unidos: 0, euros_cent: cent, fallos: 0, frase: `Creados ${ids.length} en GoCardless.` })
+    }
     if (cuerpo.accion === 'comprobar') return json(r, COMPROBADO)
     if (cuerpo.accion === 'enviar') {
       enviados.push(cuerpo)
@@ -120,5 +134,55 @@ test('C3 · «Revisar el cobro» con el cobro real encendido: comprobar los fren
   expect(enviados).toHaveLength(1)
   expect(enviados[0]).toMatchObject({ accion: 'enviar', mes: MES, confirmar: { salen: 1, cargos_cent: 5300 } })
 
+  expect(errores).toEqual([])
+})
+
+test('EP1 · Enviar el cobro por partes: primero un cliente, después el resto; el que ya tiene un cargo igual queda parado', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'La revisión del cobro, en el ordenador')
+  test.setTimeout(180_000)
+  await page.setViewportSize({ width: 1366, height: 900 })
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  const s = await entrarComo(page, CUENTA_A.email)
+  const E = await empresa(s)
+  const enviados: Record<string, unknown>[] = []
+  await simular(page, E, enviados, { enviadas: new Set() })
+  await page.goto(`/conta/ventas/clientes-y-cuotas/cobro?empresa=${E}&mes=${MES}`, { timeout: 30_000 })
+  const pantalla = page.locator('[data-pantalla="cobro-g05"]')
+  const barra = pantalla.getByRole('region', { name: 'Enviar el cobro' })
+  const casilla = (n: string) => pantalla.getByRole('checkbox', { name: `Marcar ${n}` })
+
+  // El que repite la cuota: dicho arriba, con su casilla bloqueada, y nadie más.
+  await expect(pantalla.locator('[data-prueba="repetidos"]')).toContainText('Cliente Tres de Prueba', { timeout: 30_000 })
+  await expect(pantalla.locator('[data-prueba="repetidos"]')).toContainText('cargo suelto de 21,20 € el 04/01')
+  await expect(pantalla.locator('[data-prueba="repetidos"] li')).toHaveCount(1)
+  await expect(casilla('Cliente Tres de Prueba')).toBeDisabled()
+  await expect(barra).toContainText('Marcados para enviar: 2 recibos · 106,00 €')
+
+  // Solo el primero.
+  const enviar = async (boton: string) => {
+    await barra.getByRole('button', { name: 'Enviar el cobro' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: boton }).click()
+  }
+  await casilla('Cliente Dos de Prueba').uncheck()
+  await expect(barra).toContainText('Marcados para enviar: 1 recibo · 53,00 €')
+  await enviar('Sí, crear 1 cargo por 53,00 €')
+
+  // Se ven las dos cosas: lo enviado y lo que falta, con su reparto exacto.
+  const reparto = pantalla.locator('[data-prueba="reparto"]')
+  await expect(reparto).toContainText('3 cargos · 127,20 €')
+  await expect(reparto).toContainText('= 1 enviado (53,00 €) + 2 por enviar (74,20 €).')
+  const seguimiento = pantalla.getByRole('region', { name: 'Cómo va cada recibo' })
+  await expect(seguimiento.locator('tbody tr')).toHaveCount(1)
+  await expect(casilla('Cliente Uno de Prueba')).toHaveCount(0)
+  mkdirSync(DIR, { recursive: true })
+  await page.screenshot({ path: `${DIR}/por-partes-1366.png`, fullPage: true })
+
+  // Y el segundo, después.
+  await casilla('Cliente Dos de Prueba').check()
+  await enviar('Sí, crear 1 cargo por 53,00 €')
+  await expect(seguimiento.locator('tbody tr')).toHaveCount(2)
+  await expect(reparto).toContainText('= 2 enviados (106,00 €) + 1 por enviar (21,20 €).')
+  expect(enviados.map((x) => x.ids)).toEqual([['n1'], ['n2']])
   expect(errores).toEqual([])
 })

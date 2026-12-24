@@ -28,9 +28,9 @@ export function emisionDeLoMarcado(notas: Pick<NotasDelMes, 'porEmitirLista'>, m
   }
 }
 
-/** Las notas ya emitidas (y no anuladas) cuyo recibo está marcado: a ellas va el aviso y, solo si lo avisado cuadra, el cargo. */
+/** Las notas ya emitidas, por enviar (sin cargo, sin anular, aprobadas y sin nada que las pare) y marcadas: a ellas va el aviso y, solo si lo avisado cuadra, el cargo. */
 export function notasMarcadas(emitidas: readonly FilaNota[], marcadas: ReadonlySet<string>): FilaNota[] {
-  return emitidas.filter((n) => !n.anulada && marcadas.has(n.clave))
+  return emitidas.filter((n) => n.porEnviar && !n.anulada && marcadas.has(n.clave))
 }
 
 /** «6.065,40» o «6065,40» o «6065.40» = ese total en céntimos. La confirmación se escribe a mano: no vale un clic. */

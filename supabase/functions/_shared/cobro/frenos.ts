@@ -17,6 +17,8 @@
 // creado en GoCardless (sin suscripción y sin clave de una nota de Sumied, p. ej.
 // los de 53 € y 48,40 € del 4/01) es un cobro aparte que GoCardless hace tal cual:
 // no se une a la nota, no la para y no se repite. Va en «aparte», para que se vea.
+// EP1 (24/12/2026) · Salvo que ese suelto REPITA la cuota (mismo importe y mismo
+// concepto, repetido.ts): entonces la nota de ese cliente se para.
 //   · «parado»: con su porqué, en palabras. Una suscripción activa que aún
 //                cobraría en ese mes; un cargo vivo de otro importe; varios
 //                cargos vivos; un día de cargo fuera del mes o ya pasado.
@@ -33,14 +35,19 @@
 // tests/unit/modules/conta/c3/frenos.test.ts.
 
 import { euros } from '../tarifa/precio.ts'
+import { sueltoRepetido } from './repetido.ts'
 
 /** Los estados de un cargo que siguen vivos: se van a cobrar o ya se cobraron. */
 export const CARGO_VIVO = ['pending_customer_approval', 'pending_submission', 'submitted', 'confirmed', 'paid_out'] as const
 
 export interface SuscripcionEnVivo { id: string; estado: string; importeCent: number; proximos: string[] }
-export interface CargoEnVivo { id: string; estado: string; importeCent: number; fecha: string | null; recibo: string | null; suscripcion: string | null }
+export interface CargoEnVivo { id: string; estado: string; importeCent: number; fecha: string | null; recibo: string | null; suscripcion: string | null
+  /** Lo que ve el cliente (description). */ concepto?: string | null
+  /** Lo creó Sumied para un trabajo extra (metadata.extra): nunca es la cuota. */ extra?: boolean }
 
-export interface NotaParaCargar { clave: string; numero: string; mes: string; importeCent: number; cargoEl: string | null }
+export interface NotaParaCargar { clave: string; numero: string; mes: string; importeCent: number; cargoEl: string | null
+  /** Las líneas de la nota (con impuestos) y su cliente, para ver si un cargo suelto la repite. */
+  lineas?: readonly { texto: string; importeCent: number | null }[]; cliente?: string | null }
 
 /** Lo que GoCardless cobra aparte ese mes (cargos sueltos ya creados): no se toca ni se repite; se enseña. */
 export interface Aparte { aparte?: CargoEnVivo[] }
@@ -79,9 +86,10 @@ export function leerCargos(cuerpo: unknown): CargoEnVivo[] {
   const lista = (cuerpo as { payments?: unknown[] } | null)?.payments
   if (!Array.isArray(lista)) throw new Error('GoCardless no ha devuelto los cargos del cliente.')
   return lista.map((x) => {
-    const p = x as { id?: string; status?: string; amount?: number; charge_date?: string | null; metadata?: Record<string, string>; links?: { subscription?: string } }
+    const p = x as { id?: string; status?: string; amount?: number; charge_date?: string | null; description?: string | null; metadata?: Record<string, string>; links?: { subscription?: string } }
     return { id: String(p.id ?? ''), estado: String(p.status ?? ''), importeCent: Number(p.amount ?? 0), fecha: p.charge_date ?? null,
-      recibo: p.metadata?.recibo ?? null, suscripcion: p.links?.subscription ?? null }
+      recibo: p.metadata?.recibo ?? null, suscripcion: p.links?.subscription ?? null,
+      ...(p.description ? { concepto: p.description } : {}), ...(p.metadata?.extra ? { extra: true } : {}) }
   })
 }
 
@@ -109,6 +117,9 @@ export function frenoDeLaNota(n: NotaParaCargar, subs: readonly SuscripcionEnViv
   const delMesVivos = cargos.filter((c) => (CARGO_VIVO as readonly string[]).includes(c.estado) && delMes(c.fecha))
   const aparte = delMesVivos.filter(esSuelto)
   const v = decidir(n, delMesVivos.filter((c) => !esSuelto(c)))
+  // EP1 · Un suelto que repite la cuota: no se crea ni se une nada. Si el cargo de la nota ya está hecho, no hay nada que parar.
+  const repetido = v.tipo === 'sale' || v.tipo === 'se_une' ? sueltoRepetido({ mes: n.mes, importeCent: n.importeCent, lineas: n.lineas ?? [], cliente: n.cliente }, aparte.filter((c) => !c.extra)) : null
+  if (repetido) return { tipo: 'parado', porque: repetido.porque, ...(aparte.length > 1 ? { aparte: aparte.filter((c) => c !== repetido.suelto) } : {}) }
   return aparte.length ? { ...v, aparte } : v
 }
 
