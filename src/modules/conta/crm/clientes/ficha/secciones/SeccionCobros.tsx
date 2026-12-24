@@ -82,7 +82,7 @@ export default function SeccionCobros({ ctx }: { ctx: ContextoFicha }) {
   return (
     <div className="fc-cobros">
       <AsiSeCobra ctx={ctx} />
-      <TrabajoExtra cuenta={ctx.cuenta} partyId={ctx.partyId} empresa={m?.fila.empresaId ?? null} ahora={ctx.ahora} />
+      <TrabajoExtra cuenta={ctx.cuenta} partyId={ctx.partyId} empresa={m?.fila.empresaId ?? null} />
       <EntregasACuenta cuenta={ctx.cuenta} partyId={ctx.partyId} empresa={m?.fila.empresaId ?? null} hoy={hoy} />
       <p className="fc-solo-lectura">Solo lectura. Enviar enlaces de pago, cobrar o cambiar la forma de pago{' '}<Link to={aCobros}>se hace desde Cobros</Link>.</p>
       {estado && (

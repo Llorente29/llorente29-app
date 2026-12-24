@@ -83,7 +83,7 @@ describe('TE3e · «Cobrar ahora»', () => {
 })
 
 describe('El mes en que entra un trabajo extra', () => {
-  const cal = (o: Partial<CalendarioCobro> = {}): CalendarioCobro => ({ diaPropio: null, diaEmpresa: 4, cargoDelMes: {}, notas: [], aprobados: [], ...o })
+  const cal = (o: Partial<CalendarioCobro> = {}): CalendarioCobro => ({ diaPropio: null, diaEmpresa: 4, cargoDelMes: {}, notas: [], fuera: [], aprobados: [], ...o })
   const nota = (mes: string, o: Partial<CalendarioCobro['notas'][number]> = {}) => ({ mes, numero: null, estado: 'preparado', decision: null, ...o })
   const porque = (c: CalendarioCobro, mes: string, hoy = '2026-12-24') => mesesElegibles(hoy, c, 'domiciliacion').find((m) => m.mes === mes)?.porque
   it('el 24 de diciembre sale enero: el cargo de diciembre ya ha pasado y se dice', () => {
@@ -101,7 +101,8 @@ describe('El mes en que entra un trabajo extra', () => {
     expect(porque(cal({ notas: [nota('2027-01')] }), '2027-01')).toBeNull()
     expect(porque(cal({ notas: [nota('2027-01', { numero: 'NC-2027-00001' })] }), '2027-01')).toBe('su nota ya está emitida')
     expect(porque(cal({ notas: [nota('2027-01', { estado: 'enviado' })] }), '2027-01')).toBe('su nota ya está emitida')
-    expect(porque(cal({ notas: [nota('2027-01', { decision: 'este_mes_no' })] }), '2027-01')).toBe('su nota está en «este mes no»')
+    expect(porque(cal({ notas: [nota('2027-01', { decision: 'este_mes_no' })] }), '2027-01')).toBe('este mes no se le cobra')
+    expect(porque(cal({ fuera: ['2027-01'] }), '2027-01')).toBe('este mes no se le cobra') // dejado fuera sin tener nota todavía
   })
   it('el día de cargo: el del cliente, el del mes preparado y el de la empresa, en ese orden', () => {
     expect(cargoDelMes('2027-02', cal({ diaPropio: 31, cargoDelMes: { '2027-02': '2027-02-05' } }))).toBe('2027-02-28')

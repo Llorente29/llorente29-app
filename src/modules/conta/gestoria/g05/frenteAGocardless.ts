@@ -43,8 +43,8 @@ export interface Frente {
   iguales: FilaFrente[]
   totalSumiedCent: number
   totalGcCent: number
-  /** Los trabajos extra que cobra Sumied, aparte de lo comparado: a cuántos clientes y cuánto. */
-  extras: { n: number; cent: number }
+  /** Los trabajos extra que cobra Sumied, aparte de lo comparado: a cuántos clientes, cuánto y de quién. */
+  extras: { n: number; cent: number; clientes: { partyId: string; cliente: string; cent: number }[] }
   cuantas: Record<Motivo, number>
 }
 
@@ -84,11 +84,11 @@ export function frenteAGocardless(mes: string, recibos: readonly ReciboSumied[],
     if (!f) { f = { clave, cliente, partyId, sumiedCent: 0, gcCent: 0, fechas: [], suscripciones: [], motivo: null }; porClave.set(clave, f) }
     return f
   }
-  const extras = { n: 0, cent: 0 }
+  const extras: Frente['extras'] = { n: 0, cent: 0, clientes: [] }
   for (const r of recibos) {
     if (r.decision === 'este_mes_no') continue
     const extra = r.extrasCent ?? 0
-    if (extra > 0) { extras.n++; extras.cent += extra }
+    if (extra > 0) { extras.n++; extras.cent += extra; extras.clientes.push({ partyId: r.partyId, cliente: r.cliente, cent: extra }) }
     if (r.totalCent - extra === 0 && extra > 0) continue // solo trabajos extra: no hay cuota que comparar
     fila(`p:${r.partyId}`, r.cliente, r.partyId).sumiedCent += r.totalCent - extra
   }
@@ -116,9 +116,12 @@ export function frenteAGocardless(mes: string, recibos: readonly ReciboSumied[],
   }
 }
 
-/** Las filas del Excel para QBO: lo mismo que la pantalla, una por cliente, las diferencias primero. */
+/** Las filas del Excel para QBO: lo mismo que la pantalla, una por cliente, las diferencias primero; al final, quien solo tiene trabajos extra. */
 export function filasExcel(f: Frente): (string | number | null)[][] {
-  return f.filas.map((x) => [x.cliente, x.motivo ? motivoEnPalabras(x.motivo, f.mes) : 'Igual', x.sumiedCent / 100, x.gcCent / 100, (x.gcCent - x.sumiedCent) / 100, x.fechas.join(', '), x.suscripciones.join(' | ')])
+  const deExtra = new Map(f.extras.clientes.map((x) => [x.partyId, x.cent]))
+  const conCuota = new Set(f.filas.map((x) => x.partyId))
+  return [...f.filas.map((x) => [x.cliente, x.motivo ? motivoEnPalabras(x.motivo, f.mes) : 'Igual', x.sumiedCent / 100, x.gcCent / 100, (x.gcCent - x.sumiedCent) / 100, x.fechas.join(', '), x.suscripciones.join(' | '), (deExtra.get(x.partyId ?? '') ?? 0) / 100]),
+    ...f.extras.clientes.filter((x) => !conCuota.has(x.partyId)).map((x) => [x.cliente, 'Solo trabajo extra', 0, 0, 0, '', '', x.cent / 100])]
 }
 
-export const CABECERA_EXCEL = ['Cliente', 'Qué pasa', 'Cobraría Sumied (€)', 'Cobrará GoCardless (€)', 'Diferencia (€)', 'Día del cargo en GoCardless', 'Qué cobra GoCardless']
+export const CABECERA_EXCEL = ['Cliente', 'Qué pasa', 'Cuotas en Sumied (€)', 'Cobrará GoCardless (€)', 'Diferencia (€)', 'Día del cargo en GoCardless', 'Qué cobra GoCardless', 'Aparte, trabajos extra de Sumied (€)']

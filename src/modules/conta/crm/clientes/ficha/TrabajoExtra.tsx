@@ -22,7 +22,7 @@ const OTRO = '__otro__'
 const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const TONO = { pendiente: 'ambar', rechazado: 'rojo', quitado: 'gris', pausado: 'ambar', en_curso: 'verde' } as const
 
-export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuenta: string; partyId: string; empresa: string | null; ahora: Date }) {
+export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: string; partyId: string; empresa: string | null }) {
   const qc = useQueryClient()
   const avisar = useAviso()
   const opciones = useOpcionesExtra(cuenta, empresa)
@@ -42,7 +42,7 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
   const [ocupado, setOcupado] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
 
-  const hoy = hoyEnMadrid(ahora)
+  const hoy = hoyEnMadrid() // el de ahora, no el de cuando se abrió la ficha: decide en qué mes puede entrar
   const baseCent = centimosDe(base)
   const ivaPct = opciones.data?.ivaPct ?? 21
   const n = forma === 'plazos' ? plazos : 1
@@ -76,11 +76,16 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
   ])
   const guardar = async () => {
     if (!puede || !empresa || baseCent == null) return
+    if (conMes && calendario.data) { // la ficha pudo quedarse abierta de un día para otro
+      const x = mesesDelTrabajo(mesesElegibles(hoyEnMadrid(), calendario.data, medio), primerMes ?? '', n)
+      if (x.meses.length !== n || x.mal) { setFallo(`No se ha apuntado: en ${mesLargo(x.mal?.mes ?? primerMes ?? hoy.slice(0, 7))} ya no puede entrar${x.mal ? ` (${x.mal.porque})` : ''}. Elige otro mes.`); return }
+    }
     setOcupado(true); setFallo(null)
     try {
       const r = await apuntarTrabajoExtra({ empresa, partyId, servicioId: servicio === OTRO ? null : servicio, concepto: concepto.trim(), baseCent, forma, plazos, primerMes, pedidoPor: pedido, medio, clave: clave.current })
       setRecien(r.plazos?.find((p) => p.nota)?.nota ?? null)
-      avisar(conMes && r.estado_aprobacion === 'pendiente' && primerMes ? `${r.frase} Cuando se apruebe, ${n > 1 ? 'empieza' : 'entra'} en ${mesLargo(primerMes)}.` : r.frase)
+      const suMes = r.plazos?.[0]?.mes // el que ha guardado la base: en un intento repetido puede no ser el de la pantalla
+      avisar(conMes && r.estado_aprobacion === 'pendiente' && suMes ? `${r.frase} Cuando se apruebe, ${(r.plazos?.length ?? 1) > 1 ? 'empieza' : 'entra'} en ${mesLargo(suMes)}.` : r.frase)
       clave.current = claveNueva()
       setServicio(''); setConcepto(''); setBase(''); setPedido(''); setForma('cuota'); setMedio(null); setMes(null); setAbierto(false)
       await refrescar()

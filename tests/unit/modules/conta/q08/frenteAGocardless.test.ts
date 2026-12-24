@@ -62,7 +62,7 @@ describe('Q08 · frente a GoCardless: cada diferencia con su motivo', () => {
   it('el Excel, con lo mismo que la pantalla', () => {
     const x = filasExcel(f)
     expect(x).toHaveLength(f.filas.length)
-    expect(x[3]).toEqual(['Cliente Distinto SL', 'Importe distinto', 150, 161, 11, '04/12, 07/12', 'GESTORIA MENSUAL | Vigilancia de notificaciones'])
+    expect(x[3]).toEqual(['Cliente Distinto SL', 'Importe distinto', 150, 161, 11, '04/12, 07/12', 'GESTORIA MENSUAL | Vigilancia de notificaciones', 0])
     expect(CABECERA_EXCEL).toHaveLength(x[0].length)
   })
 })
@@ -80,6 +80,7 @@ describe('Los trabajos extra no están en GoCardless y no son una diferencia', (
     expect(f.diferencias).toEqual([])
     expect(f.iguales).toHaveLength(1)
     expect(f).toMatchObject({ totalSumiedCent: 12100, totalGcCent: 12100, extras: { n: 2, cent: 8480 } })
+    expect(filasExcel(f).map((x) => [x[0], x[1], x[2], x[7]])).toEqual([['Cliente Igual SL', 'Igual', 121, 21.2], ['Cliente Solo Extra SL', 'Solo trabajo extra', 0, 63.6]])
   })
   it('una cuota distinta sigue saliendo aunque el extra tape la diferencia', () => {
     const f = frenteAGocardless(MES, [{ partyId: 'p-igual', cliente: 'Cliente Igual SL', totalCent: 12100, extrasCent: 2120 }], [susc('CU-IGUAL', 121)], CLIENTES, ENLACES)

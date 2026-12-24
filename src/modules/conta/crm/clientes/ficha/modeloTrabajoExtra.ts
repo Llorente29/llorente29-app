@@ -54,6 +54,8 @@ export interface CalendarioCobro {
   cargoDelMes: Readonly<Record<string, string>>
   /** Las notas (recibos) que ya tiene el cliente, emitidas o no. */
   notas: readonly { mes: string; numero: string | null; estado: string; decision: string | null }[]
+  /** Los meses en que se le ha dejado fuera («Lo previsto del mes»): aunque aún no tenga nota, la suya nacería en «este mes no». */
+  fuera: readonly string[]
   /** Los meses con el cobro ya aprobado: al apuntar algo más, hay que volver a aprobarlos. */
   aprobados: readonly string[]
 }
@@ -74,7 +76,7 @@ export function mesesElegibles(hoy: string, c: CalendarioCobro, medio: 'domicili
     if (medio === 'enlace') return { mes, cargoEl, porque: null }
     const nota = c.notas.find((n) => n.mes === mes)
     const porque = nota && (nota.numero !== null || nota.estado !== 'preparado') ? 'su nota ya está emitida'
-      : nota?.decision === 'este_mes_no' ? 'su nota está en «este mes no»'
+      : nota?.decision === 'este_mes_no' || c.fuera.includes(mes) ? 'este mes no se le cobra'
         : cargoEl < hoy ? 'su cargo ya ha pasado'
           : !dejaMargenDeCargo(hoy, cargoEl) ? 'ya no da tiempo a cargarlo' : null
     return { mes, cargoEl, porque }
