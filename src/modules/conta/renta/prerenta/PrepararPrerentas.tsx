@@ -1,13 +1,13 @@
 // src/modules/conta/renta/prerenta/PrepararPrerentas.tsx
 //
-// REN4 · «Preparar pre-rentas»: los autónomos del despacho con libros en Sumied, todos marcados de salida. Al acabar se ve uno a uno lo que
+// REN4 · «Preparar pre-rentas»: los autónomos del despacho con libros en Sumied, marcados de salida los que son clientes activos. Al acabar se ve uno a uno lo que
 // ha salido y, si no hay cifra, por qué. Los de módulos y los ya presentados salen sin marcar (regla 7). No avisa a nadie.
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Search, X } from 'lucide-react'
 import { claveRenta } from '@/modules/conta/renta/mesa/useMesa'
 import * as api from './api'
-import { fraseDePrerentas, textoAproximado, type HechaPrerenta } from './modelo'
+import { fraseDePrerentas, textoAproximado, type CandidatoPrerenta, type HechaPrerenta } from './modelo'
 
 const llano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 
@@ -16,8 +16,9 @@ export default function PrepararPrerentas({ cuenta, ejercicio, alAcabar, cerrar 
 }) {
   const q = useQuery({ queryKey: [...claveRenta(cuenta), 'prerenta-candidatos', ejercicio], queryFn: () => api.leerCandidatos(cuenta, ejercicio), staleTime: 0, gcTime: 0, refetchOnWindowFocus: false })
   const [texto, setTexto] = useState('')
-  // Se guarda lo desmarcado: así, de salida, están todos.
-  const [fuera, setFuera] = useState<ReadonlySet<string>>(new Set())
+  // Solo lo que se ha tocado: de salida, marcados los clientes activos; los demás se ven y se pueden marcar.
+  const [tocados, setTocados] = useState<ReadonlyMap<string, boolean>>(new Map())
+  const marcado = (c: CandidatoPrerenta) => !c.noSePuede && (tocados.get(c.cliente) ?? c.activo)
   const [hechas, setHechas] = useState<readonly HechaPrerenta[]>([])
   const [fase, setFase] = useState<'elegir' | 'haciendo' | 'hecho'>('elegir')
   const [total, setTotal] = useState(0)
@@ -25,12 +26,12 @@ export default function PrepararPrerentas({ cuenta, ejercicio, alAcabar, cerrar 
   const parar = useRef(false)
   const todos = useMemo(() => q.data ?? [], [q.data])
   const pueden = todos.filter((c) => !c.noSePuede)
-  const elegidos = pueden.filter((c) => !fuera.has(c.cliente))
+  const elegidos = pueden.filter(marcado)
   const salen = todos.filter((c) => !texto.trim() || llano(c.nombre).includes(llano(texto.trim())))
   const libres = salen.filter((c) => !c.noSePuede)
-  const todosMarcados = libres.length > 0 && libres.every((c) => !fuera.has(c.cliente))
+  const todosMarcados = libres.length > 0 && libres.every(marcado)
 
-  const alternar = (ids: readonly string[], quitar: boolean) => setFuera((s) => { const x = new Set(s); for (const id of ids) if (quitar) x.add(id); else x.delete(id); return x })
+  const marcar = (ids: readonly string[], si: boolean) => setTocados((s) => new Map([...s, ...ids.map((id) => [id, si] as const)]))
   const empezar = async () => {
     if (fase !== 'elegir' || !elegidos.length) return
     parar.current = false
@@ -56,12 +57,12 @@ export default function PrepararPrerentas({ cuenta, ejercicio, alAcabar, cerrar 
           {todos.length > 0 && <>
             <label className="tar-buscar mesa-busca"><Search size={14} aria-hidden /><input autoFocus type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre" aria-label="Buscar autónomo" /></label>
             <div className="mesa-gente">
-              {libres.length > 1 && <label className="mesa-todos"><input type="checkbox" checked={todosMarcados} onChange={() => alternar(libres.map((c) => c.cliente), todosMarcados)} />{todosMarcados ? `Desmarcar los ${libres.length.toLocaleString('es-ES')}` : `Marcar los ${libres.length.toLocaleString('es-ES')} que salen`}</label>}
+              {libres.length > 1 && <label className="mesa-todos"><input type="checkbox" checked={todosMarcados} onChange={() => marcar(libres.map((c) => c.cliente), !todosMarcados)} />{todosMarcados ? `Desmarcar los ${libres.length.toLocaleString('es-ES')}` : `Marcar los ${libres.length.toLocaleString('es-ES')} que salen`}</label>}
               <ul aria-label="Autónomos del despacho">
                 {salen.map((c) => (
                   <li key={c.cliente}>
                     <label data-abierta={!!c.noSePuede}>
-                      <input type="checkbox" disabled={!!c.noSePuede} checked={!c.noSePuede && !fuera.has(c.cliente)} onChange={(e) => alternar([c.cliente], !e.target.checked)} />
+                      <input type="checkbox" disabled={!!c.noSePuede} checked={marcado(c)} onChange={(e) => marcar([c.cliente], e.target.checked)} />
                       <span><b>{c.nombre}</b>{!c.activo && <small>sin cliente activo</small>}</span>
                       <small>{c.noSePuede ?? (c.abierta ? 'Renta abierta' : '')}</small>
                     </label>
