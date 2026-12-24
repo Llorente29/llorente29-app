@@ -1,0 +1,8 @@
+# A22c · Bancos › Sin justificante: lo revisado uno a uno, y lo de Frango. Rama claude/project-thread-pvt87t.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1400  AÑADE la tabla de las revisiones y CAMBIA en caliente, con su respaldo, la lectura de esa pantalla y de su parte. Solo lee.
+#   1410  AÑADE las 1.752 revisiones de los dos bancos de Frango (2026). Ningún asiento ni movimiento cambia: nada sale a ERP10.
+cuenta: scripts/conta/produccion/cuentas/a22c-banco-revisado-uno-a-uno.sql
+supabase/migrations/20261224T1400_pvt87t_banco_revisado_uno_a_uno.sql
+supabase/migrations/20261224T1410_pvt87t_frango_banco_revisado.sql
