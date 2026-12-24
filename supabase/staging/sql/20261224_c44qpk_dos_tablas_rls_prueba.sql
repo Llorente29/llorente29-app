@@ -8,6 +8,7 @@
 --   3. La vuelta atrás de la S01q sigue devolviendo la tienda a su local, y quita la copia.
 --   4. La vuelta atrás de la 1052 deja las dos como estaban.
 --   5. Si una función usa alguna de las dos, la 1052 para.
+-- sin usuario: prueba los permisos de los tres roles (anon, authenticated y service_role), no la sesión de nadie.
 begin;
 do $$ begin
   if exists (select 1 from public.accounts where id in ('51ad1792-6629-4ef7-833a-b57b09a86710', '00000000-0000-0000-0000-000000000001')) then
