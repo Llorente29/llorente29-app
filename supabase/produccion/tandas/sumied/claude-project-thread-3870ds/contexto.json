@@ -1,19 +1,13 @@
 {
- "_que": "Frango · los dos extractos en Bancos, conciliados · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T23:30Z",
+ "_que": "Frango · siete pagos al tercero que es · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T00:20Z",
  "tanda": {
-  "supabase/migrations/20261224T0610_3870ds_frango_bancos_conciliados.sql": "18f07dd87ee3f0299c1c6035aced9295"
+  "supabase/migrations/20261224T0830_3870ds_frango_terceros_bien_puestos.sql": "7c7780b1a2bf74d62283e90bc2fba5f6"
  },
  "contexto": {
-  "tablas": [
-   "public.supplier_invoice",
-   "public.supplier_invoice_payment"
-  ],
+  "tablas": [],
   "funciones": [],
-  "filas": {
-   "public.supplier_invoice": 38238,
-   "public.supplier_invoice_payment": 507
-  },
+  "filas": {},
   "otras": {},
   "camino": {
    "tablas": [],

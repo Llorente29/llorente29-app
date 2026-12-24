@@ -1,3 +1,2 @@
-# FRANGO 2026 · bancos conciliados: la 0610 se deshace entera; el diario no se toca.
-cuenta: scripts/conta/produccion/cuentas/frango-bancos-3870ds.sql
-supabase/vuelta-atras/20261224T0610_3870ds_frango_bancos_conciliados.down.sql
+# FRANGO 2026 · siete pagos al tercero que es: la 0830 no tiene vuelta atrás (se declara en aplicar.txt): sus asientos validados no se borran.
+cuenta: scripts/conta/produccion/cuentas/frango-terceros-3870ds.sql
