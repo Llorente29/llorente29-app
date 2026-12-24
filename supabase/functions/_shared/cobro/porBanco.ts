@@ -113,8 +113,15 @@ export function viaDe(concepto: string): Via {
   if (u.startsWith('TRANSF') || u.startsWith('TRANSFER')) return 'transferencia'
   if (u.startsWith('INGRESO CAJERO') || u.startsWith('INGRESO EN EFECTIVO')) return 'cajero'
   // CSF1 · El banco en línea escribe «Pago gestoría diciembre · NOMBRE»: alguien que paga es una transferencia.
-  return pagadorEnLinea(concepto) ? 'transferencia' : 'otra'
+  // Una devolución de una compra, unos intereses o un organismo también traen un nombre detrás: esos siguen siendo «otra».
+  return pagadorEnLinea(concepto) && !NO_ES_TRANSFERENCIA.test(concepto.slice(0, concepto.lastIndexOf(' · '))) ? 'transferencia' : 'otra'
 }
+
+/**
+ * CSF1 · Lo que el banco abona y no es un pago de un cliente: compras devueltas, intereses, comisiones, organismos. Solo por cómo EMPIEZA el
+ * texto del banco: un cliente puede escribir «Pago comisión» o «Abono factura 12», y un cobro suyo no puede quedar escondido.
+ */
+const NO_ES_TRANSFERENCIA = /^\s*(((ABONO|DEVOLUCI[OÓ]N|RETROCESI[OÓ]N|REEMBOLSO|LIQUIDACI[OÓ]N|ANULACI[OÓ]N)( DE)?( LA| EL)? (COMPRAS?|TARJETAS?|INTERES(ES)?|COMISI[OÓ]N(ES)?|RECIBOS?|ADEUDOS?))|INTERESES|COMPRA|DEH[UÚ]?|AEAT|TGSS)\b/i
 
 /**
  * CSF1 (24/12) · El banco leído en línea no separa con comas: escribe «texto · quien paga» («TRANSFER INMEDIATA · NOMBRE»,
@@ -276,7 +283,7 @@ const unir = (a: readonly Encaje[], b: readonly Encaje[]) => {
   const mejor = new Map<string, Encaje>()
   for (const x of [...a, ...b]) {
     const y = mejor.get(x.partyId)
-    if (!y || (seguro(x) && !seguro(y)) || (seguro(x) === seguro(y) && x.palabras > y.palabras)) mejor.set(x.partyId, x)
+    if (!y || (seguro(x) && !seguro(y)) || (seguro(x) === seguro(y) && (x.palabras > y.palabras || (x.palabras === y.palabras && x.completo && !y.completo)))) mejor.set(x.partyId, x)
   }
   return [...mejor.values()].sort((p, q) => Number(seguro(q)) - Number(seguro(p)) || q.palabras - p.palabras || q.distintivas - p.distintivas)
 }

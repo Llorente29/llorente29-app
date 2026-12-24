@@ -114,6 +114,16 @@ describe('K14 · de qué cliente es', () => {
     expect(viaDe('Tienda.inventada')).toBe('otra')
   })
 
+  it('CSF1 · en línea, lo que no paga un cliente sigue en «otra»; lo que escribe un cliente, no', () => {
+    for (const c of ['ABONO COMPRA TARJETA · TIENDA INVENTADA', 'DEVOLUCIÓN DE COMPRA 1234 · TIENDA INVENTADA', 'LIQUIDACION INTERESES · BANCO INVENTADO', 'DEH NOTIFICACION. 001 · ORGANISMO INVENTADO']) expect(viaDe(c), c).toBe('otra')
+    for (const c of ['Abono factura 12 · ZARZAMORIX SL', 'Pago comision apertura · ZARZAMORIX SL', 'Declaracion AEAT · ZARZAMORIX SL', 'Nominas noviembre · ZARZAMORIX SL']) expect(viaDe(c), c).toBe('transferencia')
+  })
+
+  it('CSF1 · la ficha entera dentro del nombre de quien paga se propone, sin casar, aunque sean palabras comunes', () => {
+    const jose: ClienteBanco = { partyId: 'p-comun', nombre: 'JOSE GARCIA', nif: null, nombresGc: [], ibans: [] }
+    expect(quienEs(ent('1', '2026-11-04', 50, inmediata('JOSE GARCIA INVENTADO', 'x')), [jose])).toMatchObject({ estado: 'por_confirmar', partyId: 'p-comun' })
+  })
+
   it('el mismo nombre en dos fichas: casa con la que tiene un recibo sin cobrar de ese importe; si no, por confirmar', () => {
     const e = ent('1', '2026-11-20', 62.5, inmediata('Tienda Inventada de Pruebas Sl.', 'Mes'))
     expect(quienEs(e, CLIENTES).estado).toBe('por_confirmar')

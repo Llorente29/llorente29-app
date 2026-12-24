@@ -52,6 +52,12 @@ describe('F3c-1 · propuestas', () => {
     // «Encaja con 5; solo uno tiene recibos sin cobrar de este importe» sí es seguro.
     expect(proponerBanco(banco({ porque: 'El que paga: «X» encaja con 5 clientes; solo uno tiene recibos sin cobrar de este importe' }), { ...base, facturas })).toMatchObject({ seguro: true })
   })
+  it('CSF1 · el porqué dice de dónde sale el cliente: el nombre, el texto, el NIF o la cuenta', () => {
+    expect(porqueDelMotor('El que paga: «X»')).toBe('el nombre de quien paga coincide con su ficha')
+    expect(porqueDelMotor('El texto: «X»')).toBe('el concepto del banco lleva el nombre de su ficha')
+    expect(porqueDelMotor('El NIF X es de 2 clientes')).toBe('⚠ el NIF del concepto es el de varios clientes: comprueba cuál es')
+    expect(porqueDelMotor('El IBAN ····1234 es de 2 clientes')).toBe('⚠ la cuenta del banco es la de varios clientes: comprueba cuál es')
+  })
   it('cita de factura y nombre parecido', () => {
     expect(citaFactura('PAGO FRA 2099/1/2516')).toBe('2099/1/2516')
     expect(citaFactura('CUOTA DICIEMBRE')).toBeNull()

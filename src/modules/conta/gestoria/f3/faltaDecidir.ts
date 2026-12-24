@@ -142,7 +142,10 @@ export function porqueDelMotor(t: string | null | undefined): string {
   const x = String(t ?? '').trim()
   if (/^NIF\b.*concepto/i.test(x)) return 'su NIF está en el concepto del banco'
   if (/^Lo confirmó una persona/i.test(x)) return 'lo confirmó una persona otra vez'
+  if (motorDuda(x) && /^El NIF\b/i.test(x)) return '⚠ el NIF del concepto es el de varios clientes: comprueba cuál es'
+  if (motorDuda(x) && /^El IBAN\b/i.test(x)) return '⚠ la cuenta del banco es la de varios clientes: comprueba cuál es'
   if (motorDuda(x)) return /encaja con|es de \d+ clientes/i.test(x) ? '⚠ el nombre de quien paga es el de varios clientes: comprueba cuál es' : '⚠ el nombre de quien paga se parece al de su ficha, pero no es igual: compruébalo'
+  if (/^El texto:/i.test(x)) return 'el concepto del banco lleva el nombre de su ficha'
   return 'el nombre de quien paga coincide con su ficha'
 }
 
