@@ -242,15 +242,46 @@ describe('REV2 · el I.V.A. que va al gasto no sale como si se dedujera', () => 
   const base = (tablas: Record<string, unknown[]>) => ({
     from: (t: string) => { const q: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'in', 'gte', 'lte', 'order']) q[m] = () => q; q.range = async () => ({ data: tablas[t] ?? [], error: null }); return q },
   })
-  it('un ticket se aparta con su motivo y lo demás sale', async () => {
-    const facturas = [fila('a'), fila('b', { vat_non_deductible: true, vat_non_deductible_reason: 'ticket_sin_nif' })]
-    const r2 = await recibidasPorSalir(base({
-      supplier_invoice: facturas, supplier: [{ id: 'p1', name: 'PROVEEDOR INVENTADO SL', tax_id: 'B00000000' }],
-      conta_estimacion_grupo: facturas.map((f, i) => ({ id: `g${f.id}`, documento_id: f.id, grupo: '15', numero: i + 1, actividad_id: null })),
-      supplier_invoice_tax: facturas.map((f) => ({ id: `t${f.id}`, supplier_invoice_id: f.id, vat_pct: 21, base: 50, vat_amount: 10.5, surcharge_amount: 0 })),
-    }), 'c', 'e', '2026-12-01')
-    expect(r2.lista.map((k) => k.id)).toEqual(['a'])
-    expect(r2.noSalen).toEqual([{ id: 'b', numero: 'F-b', porque: expect.stringMatching(/no se deduce.*grupo 19/) }])
+  const leidas = (facturas: ReturnType<typeof fila>[], llave: unknown[] = [], signo = 1) => recibidasPorSalir(base({
+    supplier_invoice: facturas, supplier: [{ id: 'p1', name: 'PROVEEDOR INVENTADO SL', tax_id: 'B00000000' }], conta_erp10_traida_libros_cuenta: llave,
+    conta_estimacion_grupo: facturas.map((f, i) => ({ id: `g${f.id}`, documento_id: f.id, grupo: '15', numero: i + 1, actividad_id: null })),
+    supplier_invoice_tax: facturas.map((f) => ({ id: `t${f.id}`, supplier_invoice_id: f.id, vat_pct: 21, base: signo * 50, vat_amount: signo * 10.5, surcharge_amount: 0 })),
+  }), 'c', 'e', '2026-12-01')
+  const ticket = { vat_non_deductible: true, vat_non_deductible_reason: 'ticket_sin_nif' }
+  it('un ticket se aparta con su motivo y lo demás sale, mientras no se encienda', async () => {
+    for (const llave of [[], [{ account_id: 'c', iva_gasto_sube_en: null }], [{ account_id: 'c', iva_gasto_sube_en: '2999-01-01T00:00:00+00:00' }]]) {
+      const r2 = await leidas([fila('a'), fila('b', ticket)], llave)
+      expect(r2.lista.map((k) => k.id)).toEqual(['a'])
+      expect(r2.noSalen).toEqual([{ id: 'b', numero: 'F-b', porque: expect.stringMatching(/no se deduce.*grupo 19/) }])
+    }
+  })
+  it('REV3 · encendido, sale con su I.V.A. aparte; la que se deduce, sin él', async () => {
+    const llave = [{ account_id: 'c', iva_gasto_sube_en: '2026-12-01T00:00:00+00:00' }]
+    const r2 = await leidas([fila('a'), fila('b', ticket)], llave)
+    expect(r2.noSalen).toEqual([])
+    expect(r2.lista.map((k) => [k.id, k.ivaGasto])).toEqual([['a', undefined], ['b', 1050]])
+    // Un abono, en negativo se guarde como se guarde.
+    const abono = { ...ticket, doc_kind: 'credit_note' }
+    expect((await leidas([fila('c', abono)], llave)).lista[0]).toMatchObject({ ivaGasto: -1050, tramos: [{ base: -5000, cuota: -1050 }] })
+    expect((await leidas([fila('d', { ...abono, tax_base_total: -50, tax_total: -10.5, grand_total: -60.5 })], llave, -1)).lista[0]).toMatchObject({ ivaGasto: -1050, tramos: [{ base: -5000, cuota: -1050 }] })
+  })
+  it('REV3 · va como la teclea el despacho: la base en su grupo y el I.V.A. en el 19 (medido en la 99999)', () => {
+    const o = { empresa: 1, actividad: 2, numero: 78 }
+    const t = { ...r, ivaGasto: 2110 }
+    expect(cuerpoRecibida(t, o)).toMatchObject({ GrupoGastos: '15', ImporteGasto1: 100.49, GrupoGastos2: '19', ImporteGasto2: 21.1, Base1: 100.49, Cuota1: 21.1, TotalCuota: 21.1, Total: 121.59, TipoFactura: 1 })
+    expect(cuerpoRecibida(r, o)).not.toHaveProperty('GrupoGastos2')
+    expect(porQueNoVaRecibida(t)).toBeNull()
+    expect(porQueNoVaRecibida({ ...t, ivaGasto: 2100 })).toMatch(/no es el de sus tipos/)
+    expect(porQueNoVaRecibida({ ...intra, ivaGasto: 2432 })).toMatch(/autoliquida/)
+    expect(porQueNoVaRecibida({ ...t, prorrata: true })).toMatch(/prorrata/)
+  })
+  it('REV3 · si ERP10 no guarda el grupo 19 (la deduciría), se dice', async () => {
+    const c = cuerpoRecibida({ ...r, ivaGasto: 2110 }, { empresa: 1, actividad: 2, numero: 78 })
+    expect(diferenciasDoc(c, { ...c, GrupoGastos2: 19 })).toEqual([])
+    expect(diferenciasDoc(c, { ...c, GrupoGastos2: '', ImporteGasto1: 121.59, ImporteGasto2: 0 })).toEqual(['GrupoGastos2', 'ImporteGasto1', 'ImporteGasto2'])
+    const e = erp10Falso([])
+    expect((await mandarRecibida(e, { ...r, ivaGasto: 2110 }, { actividad: 2, empresa: 1, pdf: async () => null })).r.estado).toBe('escrita')
+    expect(e.altas).toEqual([expect.objectContaining({ GrupoGastos2: '19', ImporteGasto2: 21.1 })])
   })
   it('«sin ROI» se autoliquida, sin I.V.A. no hay nada que llevar al gasto y lo de antes del 4T de 2026 no cambia', () => {
     const f = { invoice_date: '2026-10-01', vat_non_deductible: true, vat_non_deductible_reason: 'no_a_nombre', tax_total: 21 }

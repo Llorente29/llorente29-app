@@ -1,7 +1,5 @@
-# REV2 · las de proveedor nuevo y los tickets se guardan solos (20261225T0030). Las de REV1, EMC8 y SOL1, porque cambia sus funciones; la de COM1 y la de UE1, sus lecturas.
-supabase/migrations/20261225T0030_yg4p2r_rev2_nuevos_y_tickets.sql
+# REV3 · los tickets a Cegid, con la llave apagada (20261225T0300). Las de REV2 y SUB1, porque cambia sus dos funciones.
+supabase/migrations/20261225T0300_yg4p2r_rev3_tickets_a_cegid.sql
+supabase/staging/sql/20261225_yg4p2r_rev3_tickets_a_cegid_prueba.sql
 supabase/staging/sql/20261225_yg4p2r_rev2_nuevos_y_tickets_prueba.sql
-supabase/staging/sql/20261224_sqmawx_rev1_las_que_ya_son_seguras_prueba.sql
-supabase/staging/sql/20261224_vxkh92_emc8_la_del_mes_siguiente_prueba.sql
-supabase/staging/sql/20261217_0fcbzz_sol1_recibidas_solas_prueba.sql
-supabase/staging/sql/20261224_2vxxo8_com1_iva_al_gasto_prueba.sql
+supabase/staging/sql/20261225_37z6yz_sub1_subida_sola_sin_duplicar_prueba.sql

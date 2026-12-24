@@ -45,6 +45,8 @@ export type RecibidaLibro = {
   pais?: string | null
   /** PRO1 · La casilla «Prorrata I.V.A.» de Sumied: sale con la marca ProrrataIva de ERP10. */
   prorrata?: boolean
+  /** REV3 · El I.V.A. que no se deduce y va al gasto (con su signo): sale en el grupo 19, aparte de la base, y así ERP10 no lo deduce. */
+  ivaGasto?: number
 }
 
 const e = (cent: number) => Math.round(cent) / 100
@@ -92,11 +94,18 @@ export function porQueNoVaRecibida(r: RecibidaLibro): string | null {
   if (r.retencion && tipoRetencionErp10(r.retencion.pct) == null) return `Lleva una retención del ${r.retencion.pct} % que aún no está medida en ERP10: sale con el Excel, no por la API.`
   if (new Set(r.tramos.map((x) => x.pct)).size !== r.tramos.length) return 'Lleva dos tramos con el mismo tipo de I.V.A.'
   if (r.tipo !== 1 && r.tramos.some((x) => x.pct === 0 || x.cuota === 0)) return 'Una autoliquidada sin cuota: no se sabe cómo la quiere ERP10.'
+  // REV3 · Medido en la 99999 solo así: una normal, con todo su I.V.A. en el grupo 19.
+  if (r.ivaGasto && r.tipo !== 1) return 'Su I.V.A. va al gasto y a la vez se autoliquida: no se sabe cómo la quiere ERP10.'
+  if (r.ivaGasto && r.prorrata) return 'Su I.V.A. va al gasto y a la vez lleva la marca de prorrata: quítale una de las dos.'
+  if (r.ivaGasto && r.ivaGasto !== suma(r.tramos, 'cuota')) return 'El I.V.A. que va al gasto no es el de sus tipos: corrígela en Sumied y vuelve a guardarla en los libros.'
   return null
 }
 
 /** Céntimos en euros, como se leen (1.234,56). */
 export const euros = (cts: number) => `${cts < 0 ? '-' : ''}${String(Math.floor(Math.abs(cts) / 100)).replace(/\B(?=(\d{3})+$)/g, '.')},${String(Math.abs(cts) % 100).padStart(2, '0')}`
+
+/** REV3 · El grupo de gastos de ERP10 del I.V.A. que no se deduce («IVA soportado»). */
+const GRUPO_IVA_AL_GASTO = '19'
 
 /** El cuerpo de POST /api/facturasestimaciones/add/recibida, como guarda ERP10 las suyas. */
 export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad: number; numero: number; deErp10?: { codigoProveedor?: number | null; pais?: string | null } }): Record<string, unknown> {
@@ -111,6 +120,8 @@ export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad
     TipoFactura: r.tipo, Clave340: 1, IncluirEn347: false,
     ...(r.pais ? { Pais: r.pais } : {}),
     ...(r.prorrata ? { ProrrataIva: true } : {}),
+    // REV3 · Como las teclea el despacho (COM1): la base en su grupo y el I.V.A. en el 19. Admitido y leído igual en la 99999 (24/12, run 51622017227).
+    ...(r.ivaGasto ? { GrupoGastos2: GRUPO_IVA_AL_GASTO, ImporteGasto2: e(r.ivaGasto) } : {}),
     // El proveedor como lo tiene ERP10 (su código y su país, de su última recibida del mismo N.I.F.), para que sea el mismo.
     ...(o.deErp10?.codigoProveedor ? { CodigoProveedor: o.deErp10.codigoProveedor } : {}),
     ...(o.deErp10?.pais ? { Pais: o.deErp10.pais } : {}),
@@ -132,6 +143,11 @@ const IMPORTES = ['Base1', 'Cuota1', 'Base2', 'Cuota2', 'Base3', 'Cuota3', 'Base
 export function diferenciasDoc(mandado: Record<string, unknown>, guardado: Record<string, unknown>): string[] {
   const d: string[] = []
   for (const k of IMPORTES) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
+  // REV3 · Con el I.V.A. al gasto, su reparto: sin el grupo 19, ERP10 lo deduciría.
+  if (mandado.GrupoGastos2 != null) {
+    if (Number(mandado.GrupoGastos2) !== Number(guardado.GrupoGastos2 ?? 0)) d.push('GrupoGastos2')
+    for (const k of ['ImporteGasto1', 'ImporteGasto2'] as const) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
+  }
   for (const k of ['TipoFactura', 'Clave340', 'Fecha'] as const) if (mandado[k] != null && Number(mandado[k]) !== Number(guardado[k] ?? 0)) d.push(k)
   for (const k of ['GrupoGastos', 'GrupoIngresos', 'NumeroFactura', 'CifProveedor', 'CifCliente'] as const) {
     if (mandado[k] != null && String(mandado[k]).trim() !== String(guardado[k] ?? '').trim()) d.push(k)
