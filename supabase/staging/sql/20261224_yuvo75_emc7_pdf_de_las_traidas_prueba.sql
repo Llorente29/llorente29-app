@@ -1,14 +1,21 @@
 -- sin usuario: solo la llaman las funciones de servicio; la app no llega a nada de esto, y se comprueba abajo.
--- EMC7 · El PDF de las emitidas traídas de ERP10 y su pase al cliente sin que ninguna quede dos veces. Todo inventado, en ROLLBACK.
+-- EMC7 · El PDF de las emitidas traídas de ERP10 y su pase al cliente sin que ninguna quede dos veces. Todo inventado, en una transacción con ROLLBACK.
+begin;
+-- Aquí el cuadre de la noche no está en marcha, sea la hora que sea.
+create or replace function public.conta_erp10_cuadre_en_marcha(p_ahora timestamptz default now()) returns boolean language sql stable security definer set search_path = public as 'select false';
 do $$
 declare
   a uuid := gen_random_uuid(); em uuid := gen_random_uuid(); c uuid[] := '{}'; f uuid[] := '{}'; j uuid; v uuid; s uuid := gen_random_uuid(); fy uuid := gen_random_uuid();
   r uuid[] := array[gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), gen_random_uuid()]; k int; n int; e text; q record; x public.supplier_invoice; v_ruta text;
+  -- Las tablas en las que se escriben los datos de partida. En staging no se puede cambiar session_replication_role: se apagan sus disparadores.
+  tablas text[] := array['accounts', 'company', 'fiscal_year', 'journal_entry', 'vat_book_entry', 'customer_invoice', 'supplier', 'supplier_invoice', 'conta_erp10_traida_libros_doc', 'conta_erp10_traida_sola_doc',
+                         'conta_emisor_a_clientes', 'conta_estimacion_erp10', 'conta_emitida_a_cliente', 'conta_despacho_empresa', 'conta_union_codigo_mano', 'party'];
   espero text[] := array['nueva', 'pdf_puesto', 'ya_estaba', 'espera', 'duda', 'nueva', 'nueva'];
 begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   -- Los datos de partida, sin disparadores: lo que se prueba es la cola y el pase.
-  perform set_config('session_replication_role', 'replica', true);
+  set constraints all immediate;
+  foreach e in array tablas loop execute format('alter table public.%I disable trigger user', e); end loop;
   insert into public.accounts (id, name, slug) values (a, 'Despacho inventado', 'emc7-' || left(a::text, 8));
   insert into public.company (id, account_id, legal_name, tax_id, is_active) values (em, a, 'Gestoría Inventada SL', 'B99999997', true);
   insert into public.fiscal_year (id, account_id, company_id, code, starts_on, ends_on) values (fy, a, em, '2026', '2026-01-01', '2026-12-31');
@@ -33,11 +40,12 @@ begin
     (r[4], a, c[6], s, 'invoice', '2026/1/8001', '2026-09-15', 'aprobada', 'traida', 72.6);   -- mismo importe, de otra que sí emitió
   insert into public.conta_erp10_traida_libros_doc (company_id, account_id, clave, tipo, fecha, numero, factura, importe, estado) values (c[4], a, 'x', 'recibida', '2026-10-19', '12', '2026/1/9104', 72.6, 'retenido');
   insert into public.conta_emisor_a_clientes (company_id, account_id, desde, hasta) values (em, a, '2026-10-01', '2026-12-31');
-  perform set_config('session_replication_role', 'origin', true);
+  set constraints all immediate;
+  foreach e in array tablas loop execute format('alter table public.%I enable trigger user', e); end loop;
+  set constraints all deferred;
 
   -- 1 · La cola: las siete, con su documento de ERP10; la de septiembre, no. Reclamadas, no salen dos veces.
   select count(*), min(z.documento), max(z.documento) into q from public.conta_emitida_erp10_pdf_reclamar(50) z where z.account_id = a and z.ejercicio = '2026' and z.serie = '1';
-  if public.conta_erp10_cuadre_en_marcha() then raise exception 'EMC7: la prueba no vale con el cuadre de la noche en marcha'; end if;
   if (q.count, q.min, q.max) is distinct from (7::bigint, 9301, 9307) then raise exception 'EMC7: la cola: %', q; end if;
   if exists (select 1 from public.conta_emitida_erp10_pdf_reclamar(50) z where z.account_id = a) then raise exception 'EMC7: salen dos veces'; end if;
   if (select count(*) from public.conta_emitida_erp10_pdf where account_id = a) <> 7 then raise exception 'EMC7: sobra alguna en la cola'; end if;
@@ -63,10 +71,13 @@ begin
   end loop;
 
   -- 3 · El pase. Con lo del cliente en Cegid sin leer desde hace dos días, espera.
-  perform set_config('session_replication_role', 'replica', true);
+  set constraints all immediate;
+  foreach e in array tablas loop execute format('alter table public.%I disable trigger user', e); end loop;
   update public.customer_invoice set updated_at = now() - interval '1 hour' where id = any (f);
   insert into public.conta_estimacion_erp10 (account_id, company_id, tipo, ejercicio, actividad, numero, documento_id, como, traida_en) values (a, c[1], 'recibida', 2026, 1, 1, gen_random_uuid(), 'nueva', now() - interval '2 days');
-  perform set_config('session_replication_role', 'origin', true);
+  set constraints all immediate;
+  foreach e in array tablas loop execute format('alter table public.%I enable trigger user', e); end loop;
+  set constraints all deferred;
   select count(*) into n from public.conta_emitidas_a_clientes_pendientes(50) p where p.emitida_id = any (f);
   if n <> 5 then raise exception 'EMC7: esperaba 5 (una espera a leer Cegid y otra está allí) y hay %', n; end if;
   insert into public.conta_erp10_traida_libros (company_id, account_id, ultima_bien_en) values (c[1], a, now()) on conflict (company_id) do update set ultima_bien_en = now();
@@ -82,7 +93,8 @@ begin
   e := public.conta_emitida_a_cliente_apuntar(f[4], c[4], a || '/del-despacho/' || c[4] || '/' || f[4] || '.pdf', 10);
   if e <> 'pdf_puesto' then raise exception 'EMC7: al entrar de Cegid sale «%»', e; end if;
   -- Otras formas de estar en Cegid: en el diario de una sociedad, sin fecha, con «No hace falta», sin los suplidos, o doce días después y sin número. Y lo que no lo es.
-  perform set_config('session_replication_role', 'replica', true);
+  set constraints all immediate;
+  foreach e in array tablas loop execute format('alter table public.%I disable trigger user', e); end loop;
   delete from public.conta_erp10_traida_libros_doc where company_id = c[7];
   for q in select * from (values (1, '2026/1/9107', null::text, 100.0, date '2026-10-19', 'retenido', true), (2, '2026/1/9107', null, 100, null, 'retenido', true), (3, '9107', null, 100, '2026-10-19', 'descartado', true),
              (4, '9107', null, 72.6, '2026-10-19', 'espera', true), (5, null, 'GESTORIA INVENTADA', 100, '2026-10-31', 'espera', false), (6, null, 'GESTORÍA INVENTADA', 100, '2026-10-31', 'espera', true),
@@ -95,12 +107,15 @@ begin
   -- A una empresa con otro N.I.F. que el de la factura, no.
   delete from public.conta_emitida_a_cliente where emitida_id = f[6];
   update public.company set tax_id = 'B00000009' where id = c[6];
+  insert into public.party (id, account_id, name) values (s, a, 'Cliente Inventado 6');
   insert into public.conta_despacho_empresa (account_id, codigo, party_id, company_id) values (a, null, s, c[6]);
   update public.customer_invoice set party_id = s where id = f[6];
   if exists (select 1 from public.conta_emitidas_a_clientes_pendientes(50) p where p.emitida_id = f[6]) then raise exception 'EMC7: pasa a una empresa con otro N.I.F.'; end if;
   insert into public.conta_union_codigo_mano (account_id, codigo, fila_id, party_ahora) values (a, '0', gen_random_uuid(), s);
   if not exists (select 1 from public.conta_emitidas_a_clientes_pendientes(50) p where p.emitida_id = f[6]) then raise exception 'EMC7: no pasa a la que se dijo que es la misma'; end if;
-  perform set_config('session_replication_role', 'origin', true);
+  set constraints all immediate;
+  foreach e in array tablas loop execute format('alter table public.%I enable trigger user', e); end loop;
+  set constraints all deferred;
   set constraints all immediate;
   if (select count(*) from public.supplier_invoice where company_id = any (c)) <> 8 then raise exception 'EMC7: sobran o faltan compras'; end if;
   select * into x from public.supplier_invoice where company_id = c[1];
@@ -127,3 +142,5 @@ begin
   if (select count(*) from public.conta_emitida_a_cliente h join public.accounts a on a.id = h.account_id where a.slug like 'emc7-%') <> 6 then raise exception 'EMC7: la vuelta atrás toca lo que ya pasó'; end if;
   raise notice 'EMC7: la vuelta atrás, bien.';
 end $$;
+
+rollback;
