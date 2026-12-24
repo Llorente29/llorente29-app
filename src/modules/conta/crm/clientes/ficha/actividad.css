@@ -47,3 +47,8 @@
 .fc-act-mes-grupo .fc-momento::before { content: ""; position: absolute; left: 15.5px; top: 44px; bottom: -8px; width: 1px; background: var(--crm-linea); }
 .fc-act-mes-grupo .fc-momento:last-child::before { display: none; }
 .fc-momento-llano { color: var(--crm-apoyo); }
+
+/* CRML1 · Los cambios repetidos, en una línea que se despliega. */
+.fc-act-veces { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; padding: 1px 8px; border: 1px solid var(--s-borde-decorativo); border-radius: 999px; background: transparent; color: var(--s-apoyo); font: inherit; font-size: var(--s-t-xs); cursor: pointer; }
+.fc-act-veces:hover { color: var(--s-tinta); border-color: var(--s-borde-control); }
+.fc-act-repetidos { list-style: none; margin: 6px 0 0; padding: 0; } .fc-act-repetidos li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; border-top: 1px solid var(--s-borde-decorativo); font-size: var(--s-t-s); }

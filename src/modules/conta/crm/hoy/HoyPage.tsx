@@ -278,12 +278,12 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
       <div className="hoy-cuerpo">
         <section className="hoy-izq" aria-label="Lo de hoy">
           <div className="hoy-cifras">
-            <Cifra etiqueta="Para hoy" cifra={t.paraHoy.toLocaleString('es-ES')} sub={`${t.urgentes.toLocaleString('es-ES')} urgentes`} tono="ambar" />
+            <Cifra etiqueta="Para hoy" cifra={t.paraHoy.toLocaleString('es-ES')} sub={`${t.urgentes.toLocaleString('es-ES')} ${t.urgentes === 1 ? 'urgente' : 'urgentes'}`} tono="ambar" />
             <Cifra etiqueta="Mensajes sin contestar" cifra={t.mensajes.toLocaleString('es-ES')} sub="WhatsApp y correo" tono="azul"
               alAbrir={() => ir('/conta/crm')} />
             <Cifra etiqueta="Hechas hoy" cifra={t.hechasHoy.toLocaleString('es-ES')} sub={`Mañana: ${t.manana.toLocaleString('es-ES')}`} tono="verde"
               alAbrir={() => ir('/conta/crm/tareas')} />
-            <Cifra etiqueta="En juego" cifra={euros(t.enJuego >= 10_000 ? Math.round(t.enJuego) : t.enJuego)} sub={`${t.abiertas.toLocaleString('es-ES')} fichas abiertas`} tono="violeta" />
+            <Cifra etiqueta="En juego" cifra={euros(t.enJuego >= 10_000 ? Math.round(t.enJuego) : t.enJuego)} sub={`${t.abiertas.toLocaleString('es-ES')} ${t.abiertas === 1 ? 'ficha abierta' : 'fichas abiertas'}`} tono="violeta" />
           </div>
           <FueraHoy cuenta={cuenta} yo={yo} equipo={equipo} alAbrir={() => ir('/conta/crm/equipo?pestana=horarios')} />
           {ayuda && (

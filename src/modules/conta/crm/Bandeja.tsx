@@ -25,7 +25,7 @@ import {
   ListTodo, Paperclip, RotateCcw, Search, Send, Settings, Share2, StickyNote, Tag, User, UserX, Users, X,
 } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
-import {
+import { nombresDeEtiqueta,
   colorAvatar, cuentas, espera, filtrar, horaCorta, horaLarga, iniciales, seLlevaFuera, sinCitar, VISTAS,
   type FiltroCanal, type Vista,
 } from '@/modules/conta/crm/bandejaModelo'
@@ -112,6 +112,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const sinLeer = useMemo(() => sinLeerPorVista(lista, yo, canalF, ixLeido), [lista, yo, canalF, ixLeido])
   const filasSinLeer = useMemo(() => filas.filter((c) => noLeida(c, ixLeido)), [filas, ixLeido])
   const etiquetas = useMemo(() => [...new Set(lista.flatMap((c) => c.etiquetas ?? []))].sort(), [lista])
+  const nombreEtiqueta = useMemo(() => nombresDeEtiqueta(etiquetas), [etiquetas])
   const abierta = lista.find((c) => c.id === sel) ?? null
   // CRM05 · Las notas internas sin leer de cada conversación de la lista (como mucho las 300 primeras).
   const idsVisibles = useMemo(() => filas.slice(0, 300).map((c) => c.id), [filas])
@@ -286,8 +287,8 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
             <div className="bdj-grupo">
               <div className="bdj-grupo-titulo">Etiquetas de Gmail</div>
               {etiquetas.map((e) => (
-                <button key={e} className="bdj-vista" aria-current={etiqueta === e} onClick={() => setEtiqueta(etiqueta === e ? null : e)}>
-                  <Tag size={ICONO} /><span>{e}</span>
+                <button key={e} className="bdj-vista" aria-current={etiqueta === e} title={e} onClick={() => setEtiqueta(etiqueta === e ? null : e)}>
+                  <Tag size={ICONO} /><span>{nombreEtiqueta.get(e)}</span>
                 </button>
               ))}
             </div>
@@ -331,7 +332,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
               {busca ? <button className="bdj-boton fantasma" aria-label="Borrar la búsqueda" onClick={() => setBusca('')}><X size={ICONO} /></button> : <kbd>/</kbd>}
             </label>
             <div className="bdj-lista-cabecera">
-              <span>{VISTAS.find((v) => v.clave === vista)?.nombre}{etiqueta ? ` · ${etiqueta}` : ''}{colaF ? ` · ${colas.find((q) => q.id === colaF)?.nombre ?? ''}` : ''} · {filas.length}
+              <span>{VISTAS.find((v) => v.clave === vista)?.nombre}{etiqueta ? ` · ${nombreEtiqueta.get(etiqueta) ?? etiqueta}` : ''}{colaF ? ` · ${colas.find((q) => q.id === colaF)?.nombre ?? ''}` : ''} · {filas.length}
                 {filasSinLeer.length > 0 && <strong className="bdj-sin-leer"> · {filasSinLeer.length} sin leer</strong>}</span>
               <span className="bdj-lista-acciones">
                 {listaQ.isFetching && <span>Actualizando…</span>}
@@ -348,7 +349,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
             {listaQ.error ? <div className="bdj-vacio"><div className="bdj-aviso" data-tono="falta">{(listaQ.error as Error).message}</div></div>
               : listaQ.isPending ? <div className="bdj-vacio">Cargando la bandeja…</div>
               : filas.length === 0 ? <Vacio vista={vista} busca={busca} hayCorreo={conectados.length > 0} alAjustes={() => setAjustes(true)} />
-              : filas.map((c) => <FilaLista key={c.id} c={c} activa={c.id === sel} sinLeer={noLeida(c, ixLeido)} borrador={borradores.has(c.id)} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} responsableId={c.responsable ?? c.ficha_responsable ?? null}
+              : filas.map((c) => <FilaLista nombreEtiqueta={nombreEtiqueta} key={c.id} c={c} activa={c.id === sel} sinLeer={noLeida(c, ixLeido)} borrador={borradores.has(c.id)} alElegir={() => setSel(c.id)} responsable={nombreDe(c.responsable ?? c.ficha_responsable)} responsableId={c.responsable ?? c.ficha_responsable ?? null}
                   notas={notasSinLeer.get(c.id) ?? 0} suspendido={!!c.registro_id && suspendidos.indice.porFicha.has(c.registro_id)}
                   revisar={revisarQ.data?.get(c.id) ?? 0} />)}
           </div>
@@ -422,13 +423,14 @@ function Avatar({ nombre, contacto, canalDe, peq }: { nombre: string | null; con
   )
 }
 
-function FilaLista({ c, activa, sinLeer, borrador, alElegir, responsable, responsableId, notas, suspendido, revisar = 0 }: {
-  c: canal.FilaBandeja; activa: boolean; sinLeer: boolean; borrador: boolean; alElegir: () => void; responsable: string | null; responsableId: string | null; notas: number
+function FilaLista({ c, nombreEtiqueta, activa, sinLeer, borrador, alElegir, responsable, responsableId, notas, suspendido, revisar = 0 }: {
+  c: canal.FilaBandeja; nombreEtiqueta: ReadonlyMap<string, string>; activa: boolean; sinLeer: boolean; borrador: boolean; alElegir: () => void; responsable: string | null; responsableId: string | null; notas: number
   suspendido?: boolean
   /** BCH · Con cuántos clientes coincide su correo (0: ninguno o uno). */
   revisar?: number
 }) {
   const e = espera(c)
+  const suyas = c.etiquetas ?? []
   const quien = c.ficha_titulo ?? c.cliente_nombre ?? c.nombre ?? c.contacto
   const texto = c.ultimo_texto ? sinCitar(c.ultimo_texto).nuevo : ''
   return (
@@ -457,8 +459,8 @@ function FilaLista({ c, activa, sinLeer, borrador, alElegir, responsable, respon
           {c.ficha_paso && <span className="bdj-marca" data-tono="accion">{c.ficha_paso}</span>}
           {c.adjuntos && <span className="bdj-marca" title="Trae adjuntos"><Paperclip size={11} /></span>}
           {notas > 0 && <span className="bdj-marca" data-tono="nota" title="Notas internas sin leer"><StickyNote size={11} />{notas}</span>}
-          {(c.etiquetas ?? []).slice(0, 2).map((t) => <span key={t} className="bdj-marca"><Tag size={11} />{t}</span>)}
-          {responsable && <span className="bdj-marca bdj-marca-cara" title={`Responsable: ${responsable}`}>{responsableId ? <CaraDeUsuario userId={responsableId} nombre={responsable} tam={14} /> : <User size={11} />}{responsable.split(/[\s@]/)[0]}</span>}
+          {suyas.length > 0 && <span className="bdj-marca bdj-marca-etiqueta" title={`Etiquetas de Gmail: ${suyas.join(', ')}`}><Tag size={11} /><span>{nombreEtiqueta.get(suyas[0]) ?? suyas[0]}{suyas.length > 1 ? ` +${suyas.length - 1}` : ''}</span></span>}
+          {responsable && <span className="bdj-marca bdj-marca-cara" title={`Responsable: ${responsable}`}>{responsableId ? <CaraDeUsuario userId={responsableId} nombre={responsable} tam={18} /> : <User size={11} />}<span className="bdj-solo-lee">{responsable}</span></span>}
         </span>
       </span>
     </button>
@@ -618,8 +620,8 @@ function Conversacion(props: {
       <BandaSuspendido cuenta={cuenta} registroId={c.registro_id} compacta />
       <div className="bdj-conv-cabecera">
         <div className="bdj-conv-titulo">
-          <div style={{ minWidth: 0, flex: 1 }}>
-            <h3>{asunto ?? c.ficha_titulo ?? c.nombre ?? c.contacto}</h3>
+          <div className="bdj-conv-quien">
+            <h3 title={asunto ?? undefined}>{asunto ?? c.ficha_titulo ?? c.nombre ?? c.contacto}</h3>
             <div className="bdj-sub">{c.nombre ? `${c.nombre} · ` : ''}{c.contacto} · {c.canal === 'whatsapp' ? 'WhatsApp' : 'Correo'}</div>
             {motivo && <div className="bdj-sub" title="Por qué la lleva quien la lleva">Asignada: {motivo}</div>}
           </div>

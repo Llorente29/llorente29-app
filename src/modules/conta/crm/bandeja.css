@@ -6,7 +6,7 @@
 
 .bdj {
   display: grid;
-  grid-template-columns: 216px minmax(300px, 380px) minmax(0, 1fr) 280px;
+  grid-template-columns: 220px minmax(320px, 400px) minmax(0, 1fr) 280px;
   height: calc(100vh - 112px);
   min-height: 560px;
   background: var(--s-superficie);
@@ -19,19 +19,23 @@
 }
 .bdj, .bdj *, .bdj-ajustes, .bdj-ajustes * { box-sizing: border-box; }
 .bdj > * { min-height: 0; }
-.bdj.sin-ficha { grid-template-columns: 216px minmax(300px, 380px) minmax(0, 1fr); }
+.bdj.sin-ficha { grid-template-columns: 220px minmax(320px, 400px) minmax(0, 1fr); }
+/* CRML1 · En el CRM ocupa toda la pantalla, sin marco. */
+.bdj-entera { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); }
+.bdj-entera > .bdj { height: 100%; min-height: 0; border: 0; border-radius: 0; }
 .bdj button { font: inherit; }
 .bdj :focus-visible { outline: 2px solid var(--s-accion); outline-offset: 1px; }
 
 /* ── Columna 1: vistas ───────────────────────────────────────────────── */
-.bdj-vistas { background: var(--s-fondo); border-right: 1px solid var(--s-borde-decorativo); display: flex; flex-direction: column; overflow-y: auto; }
+.bdj-vistas { background: var(--s-fondo); border-right: 1px solid var(--s-borde-decorativo); display: flex; flex-direction: column; min-width: 0; overflow: hidden auto; }
 .bdj-vistas h2 { font-size: var(--s-t-l); font-weight: var(--s-peso-titulo); margin: 0; padding: var(--s-4) var(--s-4) var(--s-2); }
-.bdj-grupo { padding: var(--s-1) var(--s-2); display: grid; gap: 2px; }
+.bdj-grupo { padding: var(--s-1) var(--s-2); display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
+.bdj-vista > svg { flex: none; } .bdj-vista > span:first-of-type { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bdj-grupo + .bdj-grupo { border-top: 1px solid var(--s-borde-decorativo); margin-top: var(--s-1); padding-top: var(--s-2); }
 .bdj-grupo-titulo { font-size: var(--s-t-xs); color: var(--s-apoyo); text-transform: uppercase; letter-spacing: var(--s-espaciado-mayus); padding: var(--s-1) var(--s-2); }
 .bdj-vista {
   display: flex; align-items: center; gap: var(--s-2); width: 100%; text-align: left;
-  padding: 7px var(--s-2); border: 0; border-radius: var(--s-radio-boton); background: transparent; color: var(--s-tinta); cursor: pointer;
+  padding: 5px var(--s-2); border: 0; border-radius: var(--s-radio-boton); background: transparent; color: var(--s-tinta); cursor: pointer;
 }
 .bdj-vista:hover { background: var(--s-suave); }
 .bdj-vista[aria-current='true'] { background: var(--s-accion-suave); color: var(--s-accion-encima); font-weight: var(--s-peso-fuerte); }
@@ -39,8 +43,8 @@
 .bdj-vista[data-sin-leer='true'] > span:first-of-type { font-weight: var(--s-peso-titulo); color: var(--s-tinta); }
 .bdj-vista .bdj-num[data-tono='sin-leer'] { color: var(--s-tinta); font-weight: var(--s-peso-titulo); }
 .bdj-vista .bdj-num[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); border-radius: var(--s-radio-pildora); padding: 0 7px; font-weight: var(--s-peso-fuerte); }
-.bdj-canales { display: flex; gap: var(--s-1); padding: var(--s-2) var(--s-3); }
-.bdj-canal { flex: 1 1 auto; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); border-radius: var(--s-radio-boton); padding: 4px 6px; font-size: var(--s-t-xs); cursor: pointer; color: var(--s-apoyo); }
+.bdj-canales { display: flex; gap: 3px; padding: var(--s-1) var(--s-3) var(--s-2); }
+.bdj-canal { flex: 1 1 auto; min-width: 0; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); border-radius: var(--s-radio-boton); padding: 4px 6px; font-size: var(--s-t-xs); cursor: pointer; color: var(--s-apoyo); }
 .bdj-canal[aria-pressed='true'] { border-color: var(--s-accion-borde); background: var(--s-accion-suave); color: var(--s-accion-encima); font-weight: var(--s-peso-fuerte); }
 .bdj-pie { margin-top: auto; padding: var(--s-3); border-top: 1px solid var(--s-borde-decorativo); display: grid; gap: var(--s-1); font-size: var(--s-t-xs); color: var(--s-apoyo); }
 .bdj-pie .bdj-estado-buzon { display: flex; gap: 6px; align-items: center; }
@@ -61,7 +65,7 @@
 .bdj-filas { overflow-y: auto; flex: 1; }
 .bdj-fila {
   display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: var(--s-3); width: 100%; text-align: left;
-  padding: var(--s-3); border: 0; border-bottom: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); cursor: pointer; color: inherit;
+  padding: 9px var(--s-3); border: 0; border-bottom: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); cursor: pointer; color: inherit;
   border-left: 3px solid transparent;
 }
 .bdj-fila:hover { background: var(--s-suave); }
@@ -80,6 +84,11 @@
 .bdj-asunto { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--s-t-s); }
 .bdj-resumen { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--s-t-s); color: var(--s-apoyo); }
 .bdj-marcas { display: flex; gap: var(--s-1); align-items: center; flex-wrap: wrap; margin-top: 4px; }
+/* CRML1 · En la fila, una sola línea de marcas: la etiqueta cede el sitio y la cara de quien la lleva va a la derecha. */
+.bdj-fila .bdj-marcas { flex-wrap: nowrap; overflow: hidden; min-height: 20px; } .bdj-fila .bdj-marca { flex: none; }
+.bdj-fila .bdj-marca-etiqueta { flex: 0 1 auto; min-width: 34px; } .bdj-marca-etiqueta > svg { flex: none; } .bdj-marca-etiqueta > span { overflow: hidden; text-overflow: ellipsis; }
+.bdj-fila .bdj-marca-cara { margin-left: auto; padding: 0; background: none; }
+.bdj-solo-lee { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 .bdj-marca { display: inline-flex; align-items: center; gap: 3px; font-size: var(--s-t-xs); border-radius: var(--s-radio-pildora); padding: 0 7px; line-height: 18px; background: var(--s-neutro-fondo); color: var(--s-apoyo); white-space: nowrap; }
 .bdj-marca[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); }
 .bdj-marca[data-tono='falta'] { background: var(--s-falta-fondo); color: var(--s-falta); }
@@ -102,7 +111,8 @@
 /* ── Columna 3: conversación ─────────────────────────────────────────── */
 .bdj-conv { display: flex; flex-direction: column; min-width: 0; background: var(--s-fondo); }
 .bdj-conv-cabecera { background: var(--s-superficie); border-bottom: 1px solid var(--s-borde-decorativo); padding: var(--s-3) var(--s-4); display: grid; gap: var(--s-2); }
-.bdj-conv-titulo { display: flex; align-items: center; gap: var(--s-3); min-width: 0; }
+.bdj-conv-titulo { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2) var(--s-3); min-width: 0; }
+.bdj-conv-quien { min-width: 0; flex: 1 1 340px; } /* el asunto se lee: si no cabe con los botones, bajan ellos */
 .bdj-conv-titulo h3 { margin: 0; font-size: var(--s-t-xl); font-weight: var(--s-peso-titulo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bdj-conv-titulo .bdj-sub { font-size: var(--s-t-s); color: var(--s-apoyo); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bdj-acciones { display: flex; gap: var(--s-2); align-items: center; flex-wrap: wrap; }
@@ -195,7 +205,8 @@
 .bdj-tabla td { padding: 6px; border-bottom: 1px solid var(--s-borde-decorativo); vertical-align: middle; }
 
 @media (max-width: 1280px) {
-  .bdj { grid-template-columns: 200px minmax(280px, 340px) minmax(0, 1fr); }
+  .bdj, .bdj.sin-ficha { grid-template-columns: 212px minmax(280px, 340px) minmax(0, 1fr); }
+  .bdj-canales { padding-inline: var(--s-2); }
   .bdj .bdj-ficha { display: none; }
 }
 @media (max-width: 900px) {
@@ -248,3 +259,15 @@ a.bdj-marca { text-decoration: none; }
 .bdj-copia-error { font-size: var(--s-t-xs); color: var(--s-falta); }
 /* 21/12 · Dentro de la cinta, lo que dejan la franja, los botones y la barra de contexto. */
 @media (min-width: 1025px) { :root[data-cinta='si'] .bdj { height: calc(100vh - 186px); } }
+@media (max-width: 900px) { .bdj-entera, .bdj-entera > .bdj { display: block; height: auto; } }
+@media (min-width: 901px) { :root[data-cinta='si'] .bdj-entera > .bdj { height: 100%; } }
+/* CRML1 · En el móvil, las vistas van en dos tiras que se deslizan: la lista empieza arriba y no después de una pantalla entera. */
+@media (max-width: 900px) {
+  .bdj-vistas > h2, .bdj-vistas .bdj-grupo-titulo { display: none; }
+  .bdj-vistas { padding: var(--s-2) 0; }
+  .bdj-vistas .bdj-grupo, .bdj-vistas .bdj-grupo + .bdj-grupo { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; border: 0; margin: 0; padding: 4px var(--s-3); }
+  .bdj-vistas .bdj-vista { width: auto; flex: none; min-height: 40px; padding: 0 12px; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); }
+  .bdj-vistas .bdj-vista[aria-current='true'] { background: var(--s-accion-suave); border-color: var(--s-accion-borde); }
+  .bdj-vistas .bdj-canal { min-height: 40px; }
+  .bdj-vistas .bdj-pie { display: flex; justify-content: space-between; align-items: center; padding: 4px var(--s-3) 0; border: 0; }
+}

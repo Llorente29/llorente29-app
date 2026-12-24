@@ -19,6 +19,10 @@ import EnlaceCobranza from '@/modules/conta/crm/cobranza/EnlaceCobranza'
 import FichaTarea from '@/modules/conta/crm/tareas/FichaTarea'
 import PanelTarea from '@/modules/conta/crm/tareas/PanelTarea'
 import NuevaTarea from '@/modules/conta/crm/tareas/NuevaTarea'
+import { BotonColumnas, BotonExcel } from '@/modules/conta/crm/listas/BotonesLista'
+import { sacarAExcel } from '@/modules/conta/crm/listas/sacar'
+import { useColumnas } from '@/modules/conta/crm/listas/useColumnas'
+import { CLAVE_COLUMNAS_TAREAS, COLUMNAS_TAREAS, excelDeTareas } from '@/modules/conta/crm/tareas/columnasTareas'
 import ListaTareas from '@/modules/conta/crm/tareas/ListaTareas'
 import TableroTareas from '@/modules/conta/crm/tareas/TableroTareas'
 import PlanEquipo from '@/modules/conta/crm/tareas/PlanEquipo'
@@ -140,6 +144,11 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   // Solo cuentan las elegidas que se ven: nada se cambia fuera de la vista.
   const elegidasVistas = useMemo(() => visibles.filter((t) => elegidas.has(t.id)), [visibles, elegidas])
   const filtrando = !!(filtro.texto.trim() || filtro.ficha || filtro.persona || filtro.vencidas || filtro.sinLeer || filtro.estado)
+
+  // CRML1 · Las columnas de la lista y el Excel: las elegidas o, si no hay ninguna, lo que se ve y en su orden.
+  const columnas = useColumnas(CLAVE_COLUMNAS_TAREAS, COLUMNAS_TAREAS)
+  const enOrden = useMemo(() => grupos.flatMap((g) => g.tareas), [grupos])
+  const aExcel = elegidasVistas.length ? enOrden.filter((t) => elegidas.has(t.id)) : enOrden
 
   // Primero se corta lo que se esté leyendo: react-query no repite una PRIMERA lectura a medias, así que una tarea creada
   // antes de que acabara de cargar la lista no salía hasta recargar la página (e2e 51248527812).
@@ -355,6 +364,8 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
                   <option value="persona">Juntas por persona</option>
                 </select>
               )}
+              {forma === 'lista' && <BotonColumnas columnas={columnas} />}
+              {(forma === 'lista' || forma === 'plazos' || forma === 'estados') && <BotonExcel cuantas={aExcel.length} elegidas={elegidasVistas.length > 0} alBajar={() => void sacarAExcel(excelDeTareas(`Tareas ${VISTAS.find((v) => v.clave === vista)?.nombre ?? ''}`, aExcel, columnas.visibles, nombreDe), 'tarea', 'tareas').then((x) => decir(true, x), (e) => decir(false, `No se ha podido sacar el Excel: ${e instanceof Error ? e.message : String(e)}`))} />}
             </div>
 
             {vista === 'cola_bandeja' && (
@@ -376,7 +387,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
               </div>
             )}
             {tareasQ.isSuccess && visibles.length > 0 && forma === 'lista' && (
-              <ListaTareas grupos={grupos} yo={yo} nombreDe={nombreDe} abierta={lado} elegidas={elegidas} alAbrir={alternarLado} alMarcar={marcar}
+              <ListaTareas grupos={grupos} columnas={columnas.visibles} yo={yo} nombreDe={nombreDe} abierta={lado} elegidas={elegidas} alAbrir={alternarLado} alMarcar={marcar}
                 alCoger={(t) => ponerPersona([t], yo)} abrirCelda={abrirCelda}
                 alElegir={(ids, poner) => setElegidas((s) => { const n = new Set(s); for (const id of ids) { if (poner) n.add(id); else n.delete(id) } return n })} />
             )}
