@@ -54,7 +54,7 @@ export function porVia(filas: readonly CobroSinFactura[]): { via: string; n: num
   return [...m.values()].sort((a, b) => b.cent - a.cent || a.via.localeCompare(b.via))
 }
 
-/** Quien no es administrador ni encargado no la ve: para esa persona no es un fallo. */
-export const noEsParaTi = (fallo: string | null | undefined) => /Solo un administrador o un encargado/.test(fallo ?? '')
+/** Quien no es administrador ni encargado, o no lleva esta empresa, no la ve: para esa persona no es un fallo. */
+export const noEsParaTi = (fallo: string | null | undefined) => /Solo un administrador o un encargado|No tienes permiso para esta empresa/.test(fallo ?? '')
 
 export const leerSinFactura = async (empresa: string) => aSinFactura(await rpc<Fila>('conta_cobrado_sin_factura', { p_company: empresa }))

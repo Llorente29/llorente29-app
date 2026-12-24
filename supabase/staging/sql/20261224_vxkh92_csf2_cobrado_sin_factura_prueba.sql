@@ -5,6 +5,7 @@
 --   1 · la lista: solo lo cobrado sin factura (ni lo fallido, ni lo que ya la tiene, tampoco por partes, ni lo que no paga un cliente), con su porqué.
 --   2 · una factura suya sin cobro atado se dice («puede ser»); la que ya paga otro cobro, no.   3 · la pantalla: las mismas filas; suman la cifra.
 --   4 · el correo: solo lo de más de tres días, UNO al día; sin nada nuevo no hay otro.   5 · los lunes se recuerda, desde «lunes_desde».
+--   9 · a medias, anulada, a cuenta de otra, «no se factura», tarjeta decidida, banco sin cruzar y el encargado de otras empresas.
 --   6 · con factura deja la lista y lo avisado.   7 · si el control falla, el correo lo dice.   8 · permisos y otra cuenta.
 \set ON_ERROR_STOP 1
 begin;
@@ -52,9 +53,10 @@ begin
   end loop;
   insert into public.customer_invoice (id, account_id, company_id, status, doc_type, origin, series_code, fiscal_year, number, number_text, issue_date, party_id, base, tax, total) values
     ('c5f20000-0000-4000-8000-0000000000d1', a, e, 'emitida', 'factura', 'automatica', 'CSF2', 2026, 1, 'CSF2/1', '2026-12-04', p1, 30, 0, 30),
-    ('c5f20000-0000-4000-8000-0000000000d2', a, e, 'emitida', 'factura', 'automatica', 'CSF2', 2026, 2, 'CSF2/2', '2026-12-04', p2, 100, 0, 100);
+    ('c5f20000-0000-4000-8000-0000000000d2', a, e, 'emitida', 'factura', 'automatica', 'CSF2', 2026, 2, 'CSF2/2', '2026-12-04', p2, 100, 0, 100),
+    ('c5f20000-0000-4000-8000-0000000000d3', a, e, 'emitida', 'factura', 'automatica', 'CSF2', 2026, 3, 'CSF2/3', '2026-12-04', p2, 500, 0, 500);
   insert into public.conta_gc_cobro_factura (company_id, account_id, gc_id, invoice_id) values
-    (e, a, 'PM-CSF2-1', 'c5f20000-0000-4000-8000-0000000000d1'), (e, a, 'PM-CSF2-2:l2', 'c5f20000-0000-4000-8000-0000000000d1'), (e, a, 'mov:c5f20000-0000-4000-8000-0000000001a5', 'c5f20000-0000-4000-8000-0000000000d1');
+    (e, a, 'PM-CSF2-1', 'c5f20000-0000-4000-8000-0000000000d1'), (e, a, 'PM-CSF2-2:l2', 'c5f20000-0000-4000-8000-0000000000d1'), (e, a, 'mov:c5f20000-0000-4000-8000-0000000001a5', 'c5f20000-0000-4000-8000-0000000000d3');
   insert into public.conta_cobro_emision (company_id, account_id, clave, mes, tipo, entra, motivo) values (e, a, 'PM-CSF2-3', '2026-12', 'gc', false, 'Le falta la dirección en su ficha.');
 
   -- 1 y 2 · la lista
@@ -115,6 +117,51 @@ begin
     perform public.conta_cobrado_sin_factura(e);
     raise exception 'PRUEBA CSF2 · 8b: otra cuenta la ve.';
   exception when no_data_found then reset role; end;
+  reset role;
+
+  -- 9 · los casos que se escapaban: a medias, anulada, a cuenta de otra, «no se factura», tarjeta decidida y el banco sin cruzar
+  insert into public.customer_invoice (id, account_id, company_id, status, doc_type, origin, series_code, fiscal_year, number, number_text, issue_date, party_id, base, tax, total) values
+    ('c5f20000-0000-4000-8000-0000000000e1', a, e, 'emitida', 'factura', 'automatica', 'CSF2', 2026, 11, 'CSF2/11', '2027-01-04', p2, 40, 0, 40),
+    ('c5f20000-0000-4000-8000-0000000000e2', a, e, 'anulada', 'factura', 'automatica', 'CSF2', 2026, 12, 'CSF2/12', '2027-01-04', p1, 71, 0, 71),
+    ('c5f20000-0000-4000-8000-0000000000e3', a, e, 'emitida', 'factura', 'automatica', 'CSF2', 2026, 13, 'CSF2/13', '2027-01-04', p2, 20, 0, 20);
+  insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, estado, importe, fecha) values
+    (e, 'PM-CSF2-A', a, 'MD-CSF2', 'paid_out', 100, '2027-01-04'), (e, 'PM-CSF2-B', a, 'MD-CSF2', 'paid_out', 71, '2027-01-04'), (e, 'PM-CSF2-C', a, 'MD-CSF2', 'paid_out', 72, '2027-01-04');
+  insert into public.conta_cegid_incidencia (company_id, account_id, gc_cobro_id, mes, cliente, concepto, serie, texto, base, total, estado) values
+    (e, a, 'PM-CSF2-A', '2027-01', 1, 'p', '1', 'prueba CSF2', 60, 60, 'mandada'), (e, a, 'PM-CSF2-A:reparto', '2027-01', 2, 'p', '1', 'prueba CSF2', 40, 40, 'mandada');
+  insert into public.conta_factura_correccion (account_id, company_id, mes, cliente, serie, clave, tipo, datos, quien) values (a, e, '2027-01-01', 1, '1', 'PM-CSF2-C', 'no_se_factura', '{"motivo": "ya_facturado", "factura": "2026/1/1"}', 'Prueba CSF2');
+  for r in select * from (values (7, 'transferencia', 50), (8, 'tarjeta', 90), (9, '', 91)) x(n, via, euros) loop
+    insert into public.bank_movement (id, account_id, company_id, treasury_account_id, statement_id, op_date, value_date, amount, fingerprint, soft_fingerprint, bank_concept)
+    values (('c5f20000-0000-4000-8000-0000000001a' || r.n)::uuid, a, e, t, st, '2027-01-04', '2027-01-04', r.euros, 'csf2-' || r.n, 'csf2-' || r.n, 'PRUEBA CSF2 ' || r.n);
+    if r.via <> '' then
+      insert into public.conta_banco_cobro (movement_id, account_id, company_id, fecha, importe, via, estado, porque, mes, motor, party_id, recargo, cobro, decidido_ninguno)
+      values (('c5f20000-0000-4000-8000-0000000001a' || r.n)::uuid, a, e, '2027-01-04', r.euros, r.via, case when r.via = 'tarjeta' then 'tarjeta' else 'casado' end, 'prueba CSF2', '2027-01-01', 'prueba', case when r.via <> 'tarjeta' then p2 end, 0, 0, false)
+      on conflict (movement_id) do update set via = excluded.via, estado = excluded.estado, party_id = excluded.party_id;
+    end if;
+  end loop;
+  insert into public.conta_banco_cobro_tarjeta (company_id, account_id, pagado_en, importe, movement_id, estado, porque, crm_id, etapa) values
+    (e, a, '2027-01-04T10:00:00Z', 90, 'c5f20000-0000-4000-8000-0000000001a8', 'por_confirmar', 'prueba CSF2', '1', 'factura_final');
+  insert into public.conta_banco_decision (company_id, account_id, clave, decision, concepto, cliente, quien) values
+    (e, a, 'mov:c5f20000-0000-4000-8000-0000000001a7', 'facturar', '0001', 2, 'Prueba CSF2');
+  insert into public.conta_banco_decision_parte (company_id, account_id, clave, factura, cent) values (e, a, 'mov:c5f20000-0000-4000-8000-0000000001a7', '1/99', 3000);
+  insert into public.conta_gc_cobro_factura (company_id, account_id, gc_id, invoice_id) values (e, a, 'PM-CSF2-A:reparto', 'c5f20000-0000-4000-8000-0000000000e1'),
+    (e, a, 'PM-CSF2-B', 'c5f20000-0000-4000-8000-0000000000e2'), (e, a, 'mov:c5f20000-0000-4000-8000-0000000001a7', 'c5f20000-0000-4000-8000-0000000000e3');
+  select string_agg(format('%s=%s %s', replace(replace(x.clave, 'c5f20000-0000-4000-8000-0000000001a', ''), 'PM-CSF2-', 'gc'), x.cent, x.motivo), ' | ' order by x.clave collate "C") into m
+    from public._conta_cobrado_sin_factura(e, '2027-01-01') x;
+  if m is distinct from 'gcA=6000 Falta por facturar una parte: 60,00 € de 100,00 €. | gcB=7100 Aún no se ha preparado su factura. | mov:9=9100 El cruce del banco aún no la ha mirado.' then
+    raise exception 'PRUEBA CSF2 · 9a: %', m; end if;
+  insert into public.conta_banco_decision (company_id, account_id, clave, decision, concepto, cliente, quien) values (e, a, public._conta_qbo_clave_tpv('2027-01-04T10:00:00Z', 90), 'facturar', '0001', 2, 'Prueba CSF2');
+  if (select x.motivo from public._conta_cobrado_sin_factura(e, '2027-01-01') x where x.cent = 9000) is distinct from 'Decidido: falta emitir su factura.' then raise exception 'PRUEBA CSF2 · 9b: la tarjeta decidida.'; end if;
+  -- Un encargado que solo lleva otras empresas no la ve.
+  perform set_config('request.jwt.claims', '', true); perform set_config('request.jwt.claim.sub', '', true);
+  update public.user_profiles set role = 'manager' where user_id = u;
+  insert into public.conta_acceso (account_id, user_id, perfil, todas_empresas, empresas) values (a, u, 'contable', false, '{}');
+  perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true); perform set_config('request.jwt.claim.sub', u::text, true);
+  perform set_config('folvy.cuenta_activa', '', true);
+  begin
+    set local role authenticated;
+    perform public.conta_cobrado_sin_factura(e);
+    raise exception 'PRUEBA CSF2 · 9c: el encargado de otras empresas la ve.';
+  exception when insufficient_privilege then reset role; if sqlerrm not like 'No tienes permiso para esta empresa%' then raise exception 'PRUEBA CSF2 · 9c: %', sqlerrm; end if; end;
   raise notice 'PRUEBA CSF2: todo bien.';
 end $$;
 rollback;

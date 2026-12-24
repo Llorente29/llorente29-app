@@ -25,6 +25,7 @@ describe('CSF2 · cobrado sin factura', () => {
   })
   it('quien no es administrador ni encargado no ve un fallo; lo demás, sí', () => {
     expect(noEsParaTi('conta_cobrado_sin_factura: Solo un administrador o un encargado de la cuenta ve lo cobrado sin factura.')).toBe(true)
+    expect(noEsParaTi('No tienes permiso para esta empresa. Pídeselo al administrador de tu despacho.')).toBe(true)
     expect(noEsParaTi('La base no contesta')).toBe(false)
     expect(noEsParaTi(null)).toBe(false)
   })

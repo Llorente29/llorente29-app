@@ -1,8 +1,8 @@
 {
- "_que": "CSF2 · el control diario «cobrado sin factura» de QBO y Anny · medido en SOLO LECTURA en producción el 24/12/2026 a las 10:51Z, ANTES de la tanda: no existen sus dos tablas, sus tres funciones ni su cron. Solo añade. No escribe en ninguna fila de cobros ni de facturas, no hace ninguna factura y su correo es interno. Nada en el camino del pedido; nada va a clientes ni a ERP10.",
- "medido": "2026-12-24T10:51Z",
+ "_que": "CSF2 · el control diario «cobrado sin factura» de QBO y Anny · medido en SOLO LECTURA en producción el 24/12/2026 a las 11:05Z, ANTES de la tanda: no existen sus dos tablas, sus tres funciones ni su cron. Solo añade. No escribe en ninguna fila de cobros ni de facturas, no hace ninguna factura y su correo es interno. Nada en el camino del pedido; nada va a clientes ni a ERP10.",
+ "medido": "2026-12-24T11:05Z",
  "tanda": {
-  "supabase/migrations/20261224T2200_vxkh92_csf2_cobrado_sin_factura.sql": "6a5c8c91d12a9862ffa96e884a8ae6fb"
+  "supabase/migrations/20261224T2200_vxkh92_csf2_cobrado_sin_factura.sql": "639350f378343bf2e387287cc4f6bf6b"
  },
  "contexto": {
   "tablas": [
@@ -13,8 +13,11 @@
    "public.conta_banco_cobro_recibo",
    "public.conta_banco_cobro_tarjeta",
    "public.conta_banco_decision",
+   "public.conta_banco_decision_parte",
+   "public.conta_cegid_incidencia",
    "public.conta_cobro_cliente",
    "public.conta_cobro_emision",
+   "public.conta_factura_correccion",
    "public.conta_gc_cliente",
    "public.conta_gc_cobro",
    "public.conta_gc_cobro_factura",
@@ -24,6 +27,7 @@
    "public.party"
   ],
   "funciones": [
+   "public._acc_empresa_ok(uuid)",
    "public._conta_qbo_clave_tpv(timestamptz,numeric)",
    "public._conta_qbo_eur(bigint)",
    "public.belongs_to_account(uuid)",
