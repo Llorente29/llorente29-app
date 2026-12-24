@@ -2,7 +2,7 @@
  "_que": "EJE1 · abrir el ejercicio que sigue y las series desde el 1 · medido en SOLO LECTURA en producción el 24/12/2026 a las 09:05Z, ANTES de la tanda: 12 empresas activas con ejercicio y ninguna con 2027; 9 series por año que no empiezan en el 1; 9 series de QBO y de la autónoma sin contador de 2027. Crea la tabla conta_ano_nuevo_hecho (respaldo, sin acceso desde fuera), tres funciones solo del servicio y el cron conta-ano-nuevo (2:15 UTC). Los contadores de 2026 no cambian. No emite, no hace asientos, no cierra ejercicios, no toca ERP10. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-24T09:05Z",
  "tanda": {
-  "supabase/migrations/20261224T1010_vxkh92_eje1_abrir_el_ano.sql": "501ccdc29890c158d2fc19f01837cb63"
+  "supabase/migrations/20261224T1010_vxkh92_eje1_abrir_el_ano.sql": "6dba2977e9628773d15c6f6bd74745c3"
  },
  "contexto": { "tablas": ["public.fiscal_year", "public.invoice_series", "public.customer_invoice_counter"], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }

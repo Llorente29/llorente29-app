@@ -10,7 +10,7 @@
 --      su contador de este año (el que tenga, o el de su «Empieza en» si aún no ha emitido) y le pone «Empieza en» 1. Lo de este año sigue en
 --      su número siguiente; lo del que viene, desde el 1. Y a las series con la numeración de QBO de quien factura con Sumied les abre el
 --      contador del año que viene, a 0: sin él, «Facturar el mes» no emite («no tiene contador del 2027»).
---   3. conta_ano_nuevo(): las dos cosas para todas, una empresa que falle no para a las demás. Su cron, cada noche. Y se pasa ya.
+--   3. conta_ano_nuevo(): las dos cosas para todas, una empresa que falle no para a las demás, ni las series a los ejercicios. Su cron, cada noche. Y se pasa ya.
 -- No cierra ningún ejercicio, no hace asientos y no emite nada. ERP10 no se toca.
 -- cambia: public.fiscal_year · prueba: supabase/staging/sql/20261224_vxkh92_eje1_abrir_el_ano_prueba.sql
 -- cambia: public.invoice_series · prueba: supabase/staging/sql/20261224_vxkh92_eje1_abrir_el_ano_prueba.sql
@@ -70,10 +70,10 @@ begin
   for s in select i.id, i.account_id, i.company_id, i.code, i.starts_at from public.invoice_series i
             where coalesce(i.reset_yearly, true) and i.starts_at > 1 order by i.company_id, i.code for update of i loop
     select c.last_number into v_antes from public.customer_invoice_counter c where c.company_id = s.company_id and c.series_code = s.code and c.fiscal_year = v_anio;
-    -- El de este año no baja nunca: el que tenga, o el anterior a su «Empieza en».
-    insert into public.customer_invoice_counter as c (company_id, account_id, series_code, fiscal_year, last_number)
+    -- El de este año, el que tenga; si aún no ha emitido, el anterior a su «Empieza en».
+    insert into public.customer_invoice_counter (company_id, account_id, series_code, fiscal_year, last_number)
     values (s.company_id, s.account_id, s.code, v_anio, s.starts_at - 1)
-    on conflict (company_id, series_code, fiscal_year) do update set last_number = excluded.last_number where c.last_number < excluded.last_number;
+    on conflict (company_id, series_code, fiscal_year) do nothing;
     update public.invoice_series set starts_at = 1 where id = s.id;
     insert into public.conta_ano_nuevo_hecho (account_id, company_id, que, codigo, empezaba_en, contador_antes) values (s.account_id, s.company_id, 'serie', s.code, s.starts_at, v_antes);
     n := n + 1;
@@ -106,7 +106,13 @@ begin
       raise warning 'EJE1 · el ejercicio siguiente de % no se ha abierto: %', e.company_id, sqlerrm;
     end;
   end loop;
-  v_s := public.conta_series_empezar_de_nuevo();
+  -- Aparte: si las series fallan, los ejercicios abiertos se quedan.
+  begin
+    v_s := public.conta_series_empezar_de_nuevo();
+  exception when others then
+    m := m + 1;
+    raise warning 'EJE1 · las series no se han dejado para empezar en el 1: %', sqlerrm;
+  end;
   return jsonb_build_object('ejercicios', n, 'mal', m, 'series', v_s);
 end $$;
 revoke all on function public.conta_ano_nuevo() from public, anon, authenticated;
@@ -122,4 +128,10 @@ begin
   end if;
 end $$;
 
-select public.conta_ano_nuevo();
+-- Al aplicarla, si algo falla se para la tanda entera.
+do $$
+declare r jsonb := public.conta_ano_nuevo();
+begin
+  if (r->>'mal')::int > 0 then raise exception 'EJE1: % han fallado al abrir el año: no se aplica nada.', r->>'mal'; end if;
+  raise notice 'EJE1 · %', r;
+end $$;

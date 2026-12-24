@@ -3,7 +3,7 @@
 -- SOLO STAGING. Prueba de la EJE1 (20261224T1010), que el ensayo de staging pone delante en la misma sesión. Todo en una transacción con ROLLBACK.
 -- Nombra lo que toca: public.fiscal_year, public.invoice_series, public.customer_invoice_counter y public.conta_venta_emitir(uuid,text).
 -- En la empresa A de la cuenta de prueba, como su administrador a1, con las series 1 (relevo de ERP10 en la 2750) y 2 inventadas y «Facturar con
--- Sumied» encendido. El año que acaba y el que viene se calculan sobre hoy; la fecha de la noche se pasa a mano (el 20 de diciembre).
+-- Sumied» encendido; la 3, con el contador (90) por debajo de su «Empieza en» (500): no se salta ninguno. El año que acaba y el que viene se calculan sobre hoy; la fecha de la noche se pasa a mano (el 20 de diciembre).
 --   1. Sin abrir el año, la factura del 4 de enero no se emite: «No hay ejercicio».
 --   2. Fuera de fecha (30 de junio) no se abre ni se cambia nada.
 --   3. La noche del 20 de diciembre: el ejercicio que sigue, con su código, sus fechas y colgado del anterior; las series, en el 1.
@@ -35,11 +35,12 @@ begin
     insert into public.fiscal_year (account_id, company_id, code, starts_on, ends_on) values (v_acc, v_e, v_anio::text, make_date(v_anio, 1, 1), make_date(v_anio, 12, 31)) returning id into v_y;
   end if;
   update public.invoice_series set is_active = false where company_id = v_e;
-  delete from public.invoice_series where company_id = v_e and code in ('1', '2');
+  delete from public.invoice_series where company_id = v_e and code in ('1', '2', '3');
   insert into public.invoice_series (account_id, company_id, code, name, doc_type, digits, reset_yearly, starts_at, is_active, formato)
-  values (v_acc, v_e, '1', 'Serie 1', 'invoice', 6, true, 2750, true, '{año}/{serie}/{número}'), (v_acc, v_e, '2', 'Serie 2', 'invoice', 6, true, 37, true, '{año}/{serie}/{número}');
-  delete from public.customer_invoice_counter where company_id = v_e and series_code in ('1', '2');
-  insert into public.customer_invoice_counter (company_id, account_id, series_code, fiscal_year, last_number) values (v_e, v_acc, '1', v_anio, 2952);
+  values (v_acc, v_e, '1', 'Serie 1', 'invoice', 6, true, 2750, true, '{año}/{serie}/{número}'), (v_acc, v_e, '2', 'Serie 2', 'invoice', 6, true, 37, true, '{año}/{serie}/{número}'),
+    (v_acc, v_e, '3', 'Serie 3', 'invoice', 6, true, 500, true, '{año}/{serie}/{número}');
+  delete from public.customer_invoice_counter where company_id = v_e and series_code in ('1', '2', '3');
+  insert into public.customer_invoice_counter (company_id, account_id, series_code, fiscal_year, last_number) values (v_e, v_acc, '1', v_anio, 2952), (v_e, v_acc, '3', v_anio, 90);
   delete from public.conta_estimacion_emitida where company_id = v_e;
   delete from public.conta_cegid_factura where company_id = v_e;
   delete from public.conta_cegid_serie_leida where company_id = v_e;
@@ -82,8 +83,8 @@ begin
   if y.code is distinct from (v_anio + 1)::text or y.starts_on <> make_date(v_anio + 1, 1, 1) or y.ends_on <> make_date(v_anio + 1, 12, 31) or y.status <> 'open' or y.origin <> 'folvy'
      or y.previous_year_id is distinct from (select v::uuid from _ej where k = 'ejercicio') then raise exception 'PRUEBA eje1 · 3: el ejercicio abierto es %.', to_jsonb(y); end if;
   n := public.conta_series_empezar_de_nuevo(make_date(v_anio, 12, 20));
-  if (select jsonb_object_agg(code, starts_at) from public.invoice_series where company_id = v_e and is_active) <> '{"1": 1, "2": 1}' then raise exception 'PRUEBA eje1 · 3: las series no empiezan en el 1.'; end if;
-  if (select jsonb_object_agg(series_code || '/' || fiscal_year - v_anio, last_number) from public.customer_invoice_counter where company_id = v_e and series_code in ('1', '2')) <> '{"1/0": 2952, "1/1": 0, "2/0": 36, "2/1": 0}' then
+  if (select jsonb_object_agg(code, starts_at) from public.invoice_series where company_id = v_e and is_active) <> '{"1": 1, "2": 1, "3": 1}' then raise exception 'PRUEBA eje1 · 3: las series no empiezan en el 1.'; end if;
+  if (select jsonb_object_agg(series_code || '/' || fiscal_year - v_anio, last_number) from public.customer_invoice_counter where company_id = v_e and series_code in ('1', '2', '3')) <> '{"1/0": 2952, "1/1": 0, "2/0": 36, "2/1": 0, "3/0": 90, "3/1": 0}' then
     raise exception 'PRUEBA eje1 · 3: los contadores quedan en %.', (select jsonb_object_agg(series_code || '/' || fiscal_year, last_number) from public.customer_invoice_counter where company_id = v_e);
   end if;
   raise notice '3 · abierto el % y las series en el 1 (% cambios)', y.code, n;
@@ -120,8 +121,8 @@ declare v_e uuid := (select v::uuid from _ej where k = 'empresa'); v_anio int :=
 begin
   if to_regclass('public.conta_ano_nuevo_hecho') is not null or to_regprocedure('public.conta_ano_nuevo()') is not null then raise exception 'PRUEBA eje1 · 7: la vuelta atrás deja algo.'; end if;
   if exists (select 1 from public.fiscal_year where company_id = v_e and starts_on > make_date(v_anio, 12, 31))
-     or exists (select 1 from public.customer_invoice_counter where company_id = v_e and fiscal_year = v_anio + 1 and series_code in ('1', '2')) then raise exception 'PRUEBA eje1 · 7: sigue abierto el año nuevo.'; end if;
-  if (select jsonb_object_agg(code, starts_at) from public.invoice_series where company_id = v_e and is_active) <> '{"1": 2750, "2": 37}' then raise exception 'PRUEBA eje1 · 7: las series no vuelven a su «Empieza en».'; end if;
+     or exists (select 1 from public.customer_invoice_counter where company_id = v_e and fiscal_year = v_anio + 1 and series_code in ('1', '2', '3')) then raise exception 'PRUEBA eje1 · 7: sigue abierto el año nuevo.'; end if;
+  if (select jsonb_object_agg(code, starts_at) from public.invoice_series where company_id = v_e and is_active) <> '{"1": 2750, "2": 37, "3": 500}' then raise exception 'PRUEBA eje1 · 7: las series no vuelven a su «Empieza en».'; end if;
   if (select last_number from public.customer_invoice_counter where company_id = v_e and series_code = '1' and fiscal_year = v_anio) <> 2952 then raise exception 'PRUEBA eje1 · 7: el contador de este año ha cambiado.'; end if;
   raise notice 'PRUEBA eje1: bien.';
 end $$;
