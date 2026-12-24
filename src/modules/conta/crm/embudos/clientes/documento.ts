@@ -175,7 +175,7 @@ El cliente responde de que la documentación y los datos que entrega son complet
 **Las dos partes aceptan estas condiciones y firman a {hoy}.**
 
 {firmas}` },
-  { nombre: 'Carta de presupuesto', que: 'El presupuesto en un PDF, para quien lo pide en papel.', cuerpo: `# Presupuesto
+  { nombre: 'Carta de presupuesto', que: 'El presupuesto en un PDF, para quien lo prefiere impreso.', cuerpo: `# Presupuesto
 
 Este es el presupuesto de lo que nos has pedido.
 
