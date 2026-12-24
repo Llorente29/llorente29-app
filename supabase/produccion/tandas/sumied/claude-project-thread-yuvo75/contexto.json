@@ -2,7 +2,7 @@
  "_que": "EMC7 · el PDF de las emitidas que vinieron de ERP10. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-24T04:00Z",
  "tanda": {
-  "supabase/migrations/20261224T0505_yuvo75_emc7_pdf_de_las_traidas.sql": "d437e139e15b264ef5ddf771011c6c47"
+  "supabase/migrations/20261224T0505_yuvo75_emc7_pdf_de_las_traidas.sql": "adfef0c6164a1488e0ab08952021c238"
  },
  "contexto": {
   "tablas": [

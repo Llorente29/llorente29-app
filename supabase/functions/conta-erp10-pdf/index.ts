@@ -14,8 +14,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
-import { getDocumentProxy } from "npm:unpdf@1.8.1";
-import { pasadaPdfFacturas, type FacturaSinPdf } from "../_shared/erp10PdfFacturas.ts";
+import { pasadaPdfFacturas, type FacturaSinPdf, type ResumenPdfFacturas } from "../_shared/erp10PdfFacturas.ts";
 import { pasadaPdfErp10, type DocPdf, type PuertoPdfErp10 } from "../_shared/erp10PdfCola.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -80,7 +79,7 @@ Deno.serve(async (req) => {
 
   // EMC7 · Las emitidas del despacho, primero y con su propio tope. Si esto falla, los de los autónomos siguen.
   const t0 = Date.now();
-  let despacho: unknown = null;
+  let despacho: ResumenPdfFacturas | null = null;
   try {
     const f = await pasadaPdfFacturas({
       async reclamar(limite) {
@@ -94,6 +93,8 @@ Deno.serve(async (req) => {
         return c ? await c.cliente.bajarPdfFactura(d.ejercicio, d.serie, d.documento) : null;
       },
       async texto(pdf) {
+        // Solo cuando hace falta: la función tiene 2 s de CPU y cargarlo en cada despertar se los comería.
+        const { getDocumentProxy } = await import("npm:unpdf@1.8.1");
         const doc = await getDocumentProxy(pdf.slice(), { verbosity: 0, useSystemFonts: false, disableFontFace: true });
         let t = "";
         for (let i = 1; i <= Math.min(doc.numPages, 5); i++) {
@@ -116,7 +117,7 @@ Deno.serve(async (req) => {
   } catch (e) { console.error(`conta-erp10-pdf · del despacho: ${String((e as Error).message).slice(0, 120)}`); }
 
   try {
-    const r = await pasadaPdfErp10(puerto, { topeMs: Math.max(10_000, 100_000 - (Date.now() - t0)) });
+    const r = await pasadaPdfErp10(puerto, { limite: despacho?.reclamadas ? 15 : 40, topeMs: Math.max(10_000, 100_000 - (Date.now() - t0)) });
     console.log(`conta-erp10-pdf · reclamados ${r.reclamados}, guardados ${r.guardados}, sin PDF ${r.sin_pdf}, fallos ${r.fallos}${r.cortado ? ", cortada por tiempo" : ""}`);
     return json({ ...r, despacho });
   } catch (e) {

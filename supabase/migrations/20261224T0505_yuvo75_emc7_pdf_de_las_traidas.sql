@@ -9,11 +9,11 @@
 --      con el cuadre en marcha, o con una salida de asientos de esa empresa en marcha, espera.
 --   3. conta_emitida_erp10_pdf_despertar y su cron, cada diez minutos: esa función ya se despierta cada minuto mientras quede algo de los autónomos;
 --      esto la despierta cuando de aquello no queda nada y falta alguna de estas.
---   4. conta_emitidas_a_clientes_pendientes: una traída solo pasa si lo del cliente en Cegid está leído de hace menos de día y medio.
---   5. conta_emitida_a_cliente_apuntar: para que NINGUNA quede dos veces, casa la serie de las traídas, mira más lejos una del mismo importe, y no mete la
---      que está en Cegid y aún no en Sumied. Sus bases salen del libro de expedidas, porque no tienen líneas. La que el cliente tiene con
---      fecha de antes del 01/10 no se toca.
--- AÑADE una tabla, cuatro funciones y un cron. CAMBIA, con su respaldo, dos funciones (misma firma). No cambia ninguna fila. NO se manda nada a nadie ni se escribe
+--   4. _conta_emitida_espera_a_cegid: la que está en Cegid y aún no en Sumied, o la traída cuyo cliente no se ha leído en Cegid hace menos de día y medio, espera.
+--   5. conta_emitidas_a_clientes_pendientes: no saca las que esperan, ni una traída para una empresa con otro N.I.F. (salvo las que Julio dijo que son la misma).
+--   6. conta_emitida_a_cliente_apuntar: para que NINGUNA quede dos veces, casa la serie de las traídas y mira más lejos una del mismo importe. Sus bases salen
+--      del libro de expedidas, porque no tienen líneas. La que el cliente tiene con fecha de antes del 01/10 no se toca.
+-- AÑADE una tabla, cinco funciones y un cron. CAMBIA, con su respaldo, dos funciones (misma firma). No cambia ninguna fila. NO se manda nada a nadie ni se escribe
 -- en ERP10. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261224T0505_yuvo75_emc7_pdf_de_las_traidas.down.sql
 
@@ -44,7 +44,7 @@ returns table (invoice_id uuid, account_id uuid, company_id uuid) language sql s
     from public.conta_emisor_a_clientes m
     join public.customer_invoice i on i.company_id = m.company_id and i.account_id = m.account_id
     join public.journal_entry e on e.id = i.entry_id and e.company_id = i.company_id
-   where i.status = 'emitida' and i.origin = 'traida' and i.pdf_path is null and i.issue_date between m.desde and m.hasta
+   where i.status = 'emitida' and i.origin = 'traida' and not coalesce(i.import_repeated, false) and i.pdf_path is null and i.issue_date between m.desde and m.hasta
      and e.external_program = 'ERP10' and e.external_year ~ '^[0-9]{4}$' and nullif(btrim(e.external_series), '') is not null and e.external_number ~ '^[0-9]{1,9}$'
      and not exists (select 1 from public.conta_emitida_erp10_pdf p where p.invoice_id = i.id)
 $$;
@@ -61,6 +61,9 @@ begin
   insert into public.conta_emitida_erp10_pdf (invoice_id, account_id, company_id, siguiente_intento)
   select f.invoice_id, f.account_id, f.company_id, now() from public._conta_emitida_erp10_pdf_faltan() f
   on conflict (invoice_id) do nothing;
+  -- El intento se cuenta al reclamar: si la función se corta a medias, también cuenta. Seis seguidos y después uno al día; a los doce, «fallo».
+  update public.conta_emitida_erp10_pdf p set estado = 'fallo', motivo = coalesce(p.motivo, 'La lectura se corta antes de acabar.'), cambiado_en = now()
+   where p.estado = 'pendiente' and p.intentos >= 12 and p.siguiente_intento <= now();
   return query
   with c as (
     select p.invoice_id from public.conta_emitida_erp10_pdf p
@@ -70,7 +73,7 @@ begin
      order by p.creado_en, p.invoice_id limit greatest(1, least(coalesce(p_limite, 15), 50))
      for update skip locked),
   u as (
-    update public.conta_emitida_erp10_pdf p set siguiente_intento = now() + interval '10 minutes', cambiado_en = now()
+    update public.conta_emitida_erp10_pdf p set intentos = p.intentos + 1, siguiente_intento = now() + case when p.intentos >= 5 then interval '1 day' else interval '10 minutes' end, cambiado_en = now()
       from c where p.invoice_id = c.invoice_id returning p.invoice_id)
   select i.id, i.account_id, i.company_id, e.external_year, btrim(e.external_series), e.external_number::integer, i.number_text, i.customer->>'nif'
     from u join public.customer_invoice i on i.id = u.invoice_id join public.journal_entry e on e.id = i.entry_id
@@ -83,7 +86,7 @@ comment on function public.conta_emitida_erp10_pdf_reclamar(integer) is
 
 create or replace function public.conta_emitida_erp10_pdf_apuntar(p_invoice uuid, p_estado text, p_ruta text default null, p_sha256 text default null, p_bytes integer default null, p_motivo text default null)
 returns text language plpgsql security definer set search_path = public as $$
-declare v public.conta_emitida_erp10_pdf; v_n integer;
+declare v public.conta_emitida_erp10_pdf;
 begin
   if p_estado not in ('guardado', 'sin_pdf', 'no_es', 'fallo') then raise exception 'Estado no válido: %.', p_estado using errcode = '22023'; end if;
   select * into v from public.conta_emitida_erp10_pdf where invoice_id = p_invoice for update;
@@ -94,11 +97,11 @@ begin
     -- El mismo camino que el PDF de cualquier factura: comprueba su ruta y que está subido, y lo pone también junto a su asiento.
     perform public.conta_venta_pdf_guardar(p_invoice, p_ruta, p_sha256, p_bytes);
   end if;
-  -- Un fallo se prueba otra vez a los 10, 20, 30… minutos; a los 6 se queda en «fallo».
-  v_n := v.intentos + case when p_estado = 'fallo' then 1 else 0 end;
-  update public.conta_emitida_erp10_pdf set estado = case when p_estado = 'fallo' and v_n < 6 then 'pendiente' else p_estado end, intentos = v_n, motivo = left(p_motivo, 200),
-         siguiente_intento = case when p_estado = 'fallo' and v_n < 6 then now() + make_interval(mins => 10 * v_n) end, cambiado_en = now()
-   where invoice_id = p_invoice returning * into v;
+  -- Un fallo se prueba otra vez a los 10, 20, 30… minutos y, desde el sexto, una vez al día; a los doce se queda en «fallo».
+  update public.conta_emitida_erp10_pdf p set estado = case when p_estado = 'fallo' and p.intentos < 12 then 'pendiente' else p_estado end, motivo = left(p_motivo, 200),
+         siguiente_intento = case when p_estado = 'fallo' and p.intentos < 12 then now() + case when p.intentos >= 6 then interval '1 day' else make_interval(mins => 10 * greatest(p.intentos, 1)) end end,
+         cambiado_en = now()
+   where p.invoice_id = p_invoice returning * into v;
   return v.estado;
 end $$;
 revoke all on function public.conta_emitida_erp10_pdf_apuntar(uuid, text, text, text, integer, text) from public, anon, authenticated;
@@ -122,6 +125,42 @@ end $$;
 revoke all on function public.conta_emitida_erp10_pdf_despertar() from public, anon, authenticated;
 grant execute on function public.conta_emitida_erp10_pdf_despertar() to service_role;
 
+-- ¿Hay que esperar a Cegid antes de pasar esta factura a los libros de este cliente? Sí, si está en Cegid y aún no en Sumied, o si es una traída y no se sabe
+-- qué tiene el cliente en Cegid. Espera, no se descarta: cuando entre de allí, el pase le pone el PDF. Julio, 22/12: antes de contabilizar cualquier factura,
+-- comprobar que no existe ya en Cegid ni en Sumied.
+create or replace function public._conta_emitida_espera_a_cegid(p_emitida uuid, p_company uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  with i as (
+    select f.*, public._conta_nif_clave(f.customer->>'nif') nif, upper(split_part(regexp_replace(em.legal_name, '[^[:alnum:]]+', ' ', 'g'), ' ', 1)) emisor
+      from public.customer_invoice f join public.company em on em.id = f.company_id where f.id = p_emitida
+  ), visto as (
+    -- Lo que la traída ha visto en Cegid y no ha entrado: en los libros de un autónomo y en el diario de una sociedad.
+    select d.factura, d.tercero, d.importe, d.fecha from public.conta_erp10_traida_libros_doc d
+     where d.company_id = p_company and d.tipo in ('recibida', 'otro_gasto') and d.estado in ('espera', 'retenido', 'descartado')
+    union all
+    select d.factura, d.tercero, d.importe, d.fecha from public.conta_erp10_traida_sola_doc d
+     where d.company_id = p_company and d.estado in ('espera', 'retenido', 'descartado')
+  )
+  select exists (
+      select 1 from i join visto d on extract(year from coalesce(d.fecha, i.issue_date)) = extract(year from i.issue_date)
+       where public._conta_numero_final(d.factura) = i.number and (upper(d.tercero) like '%' || i.emisor || '%' or least(abs(abs(d.importe) - abs(i.total)), abs(abs(d.importe) - abs(i.base + i.tax))) <= 0.02)
+          or least(abs(abs(d.importe) - abs(i.total)), abs(abs(d.importe) - abs(i.base + i.tax))) <= 0.02 and (nullif(btrim(d.tercero), '') is null or upper(d.tercero) like '%' || i.emisor || '%')
+             and abs(coalesce(d.fecha, i.issue_date) - i.issue_date) <= case when i.origin = 'traida' then 45 else 3 end
+             -- y su número no es el de otra que el despacho emitió ese año a ese cliente.
+             and not exists (select 1 from public.customer_invoice o where o.company_id = i.company_id and o.id <> i.id and o.status <> 'borrador' and o.number = public._conta_numero_final(d.factura)
+                               and o.fiscal_year = i.fiscal_year and (o.party_id = i.party_id or public._conta_nif_clave(o.customer->>'nif') = i.nif)))
+    or exists (
+      select 1 from i where i.origin = 'traida'
+         and (exists (select 1 from public.conta_despacho_empresa e where e.company_id = p_company and nullif(btrim(e.codigo), '') is not null)
+              or exists (select 1 from public.conta_erp10_salida_empresa e where e.company_id = p_company and nullif(btrim(e.codigo_erp10), '') is not null)
+              or exists (select 1 from public.conta_estimacion_erp10 k where k.company_id = p_company))
+         -- Está en Cegid: sus libros (o su diario), leídos bien de hace menos de día y medio, y su última alta acabada.
+         and (coalesce(greatest((select t.ultima_bien_en from public.conta_erp10_traida_libros t where t.company_id = p_company),
+                                (select t.ultima_bien_en from public.conta_erp10_traida_sola t where t.company_id = p_company)), '-infinity') < now() - interval '36 hours'
+              or coalesce((select b.estado from public.conta_alta_bloque_item b where b.company_id = p_company order by b.creado_en desc limit 1), '') in ('pendiente', 'en_curso', 'fallo')))
+$$;
+revoke all on function public._conta_emitida_espera_a_cegid(uuid, uuid) from public, anon, authenticated;
+
 select public._respaldar_funcion('public.conta_emitidas_a_clientes_pendientes(integer)', '20261224T0505_yuvo75_emc7_pdf_de_las_traidas');
 create or replace function public.conta_emitidas_a_clientes_pendientes(p_limite integer default 10)
 returns table (emitida_id uuid, account_id uuid, company_id uuid, pdf_ruta text, pdf_sha256 text, destino text)
@@ -144,10 +183,10 @@ language sql stable security definer set search_path = public as $$
   select x.id, c.account_id, c.id, x.pdf_path, x.pdf_sha256, c.account_id || '/del-despacho/' || c.id || '/' || x.id || '.pdf'
     from cli x join public.company c on c.id = x.cliente and c.account_id = x.account_id and c.is_active and c.id <> x.company_id
    where not public.conta_mes_cerrado(c.id, x.issue_date) and public._conta_iva_trimestre_cerrado(c.id, x.issue_date) is null
-     -- EMC7 · Una traída de ERP10, solo si se sabe qué tiene el cliente en Cegid: sus libros, leídos de hace menos de día y medio (o traídos en su alta).
-     and (x.origin <> 'traida' or not exists (select 1 from public.conta_estimacion_erp10 k where k.company_id = c.id)
-          or greatest((select t.ultima_bien_en from public.conta_erp10_traida_libros t where t.company_id = c.id),
-                      (select max(k.traida_en) from public.conta_estimacion_erp10 k where k.company_id = c.id)) > now() - interval '36 hours')
+     -- EMC7 · La que está en Cegid y aún no en Sumied, o la traída de un cliente sin leer allí, espera.
+     and not public._conta_emitida_espera_a_cegid(x.id, c.id)
+     -- EMC7 · Una traída, solo a la empresa con el N.I.F. de la factura, o a la que Julio dijo que es la misma (EMC3): el PDF de uno no acaba en otro.
+     and (x.origin <> 'traida' or public._conta_nif_clave(c.tax_id) = x.nif or exists (select 1 from public.conta_union_codigo_mano u where u.account_id = x.account_id and u.party_ahora = x.party_id and u.deshecho_en is null))
    order by x.issue_date, x.id
    limit greatest(1, least(coalesce(p_limite, 10), 50))
 $$;
@@ -181,27 +220,31 @@ begin
   v_nif := public._conta_nif_clave(em.tax_id);
 
   -- EMC7 · Su serie es la de su número («2026/1/2737», la 1): la traída de ERP10 la guarda junto al año («20261»), y así no casaba con la del cliente.
-  v_serie := coalesce(split_part(substring(i.number_text from '([0-9]+/[0-9]+)$'), '/', 1), i.series_code);
+  v_serie := case when i.origin = 'traida' then coalesce(split_part(substring(i.number_text from '([0-9]+/[0-9]+)$'), '/', 1), i.series_code) else i.series_code end;
   select m.desde into v_desde from public.conta_emisor_a_clientes m where m.company_id = i.company_id;
+
+  -- EMC7 · Está en Cegid y aún no en Sumied: espera a que entre, sin apuntar nada.
+  if public._conta_emitida_espera_a_cegid(i.id, c.id) then return 'espera'; end if;
 
   -- ¿La tiene ya? El mismo número (sea cual sea la serie con que se escribió) y total; si no, una parecida, que no se toca.
   select s.* into v from public.supplier_invoice s left join public.supplier p on p.id = s.supplier_id
    where s.company_id = c.id and s.account_id = c.account_id and s.discarded_at is null and s.status not in ('anulada', 'descartada')
      and public._conta_nif_clave(coalesce(p.tax_id, s.issuer_tax_id, s.reading->'factura'->'proveedor'->>'nif')) = v_nif
-     and (public._conta_numero_final(s.invoice_number) = i.number and extract(year from s.invoice_date) = extract(year from i.issue_date)
-          and coalesce(split_part(substring(s.invoice_number from '([0-9]+/[0-9]+)$'), '/', 1), v_serie) in (v_serie, extract(year from i.issue_date)::text)
-          or abs(abs(s.grand_total) - abs(i.total)) <= 0.02 and s.invoice_date between i.issue_date - 3 and i.issue_date + 3
+     and (public._conta_numero_final(s.invoice_number) = i.number and extract(year from coalesce(s.invoice_date, i.issue_date)) = extract(year from i.issue_date)
+          and coalesce(split_part(substring(s.invoice_number from '([0-9]+/[0-9]+)$'), '/', 1), v_serie) in (v_serie, case when i.origin = 'traida' then extract(year from i.issue_date)::text end)
+          or abs(abs(s.grand_total) - abs(i.total)) <= 0.02 and coalesce(s.invoice_date, i.issue_date) between i.issue_date - 3 and i.issue_date + 3
              and not exists (select 1 from public.conta_emitida_a_cliente h where h.recibida_id = s.id and h.estado in ('nueva', 'pdf_puesto', 'ya_estaba'))
-          -- EMC7 · Una traída: también la del mismo importe a mes y medio, si su número no es el de otra que sí emitió el despacho por ese importe.
-          or i.origin = 'traida' and abs(abs(s.grand_total) - abs(i.total)) <= 0.02 and s.invoice_date between i.issue_date - 45 and i.issue_date + 45
+          -- EMC7 · Una traída: también la del mismo importe a mes y medio, si su número no es el de otra que el despacho le emitió a él por ese importe.
+          or i.origin = 'traida' and abs(abs(s.grand_total) - abs(i.total)) <= 0.02 and coalesce(s.invoice_date, i.issue_date) between i.issue_date - 45 and i.issue_date + 45
              and not exists (select 1 from public.conta_emitida_a_cliente h where h.recibida_id = s.id and h.estado in ('nueva', 'pdf_puesto', 'ya_estaba'))
              and not exists (select 1 from public.customer_invoice o where o.company_id = i.company_id and o.id <> i.id and o.status <> 'borrador'
-                               and o.number = public._conta_numero_final(s.invoice_number) and abs(abs(o.total) - abs(s.grand_total)) <= 0.02))
+                               and o.number = public._conta_numero_final(s.invoice_number) and abs(abs(o.total) - abs(s.grand_total)) <= 0.02
+                               and o.fiscal_year = extract(year from coalesce(s.invoice_date, i.issue_date)) and (o.party_id = i.party_id or public._conta_nif_clave(o.customer->>'nif') = public._conta_nif_clave(i.customer->>'nif'))))
    order by (public._conta_numero_final(s.invoice_number) = i.number and abs(abs(s.grand_total) - abs(i.total)) <= 0.02) desc nulls last, s.created_at limit 1;
   if v.id is not null then
     if public._conta_numero_final(v.invoice_number) = i.number and abs(abs(v.grand_total) - abs(i.total)) <= 0.02 then
       -- EMC7 · La que el cliente tiene con fecha de antes del primer día del pase es de un trimestre presentado: no se toca.
-      if v.raw_document_url is null and v.invoice_date >= v_desde then
+      if v.raw_document_url is null and coalesce(v.invoice_date, i.issue_date) >= v_desde then
         update public.supplier_invoice set raw_document_url = p_ruta, no_document_at = null, no_document_reason = null, no_document_by_name = null, updated_at = now() where id = v.id;
         delete from public.conta_recibida_pdf r where r.invoice_id = v.id;
         insert into public.supplier_invoice_change (account_id, supplier_invoice_id, by_name, what, cambios)
@@ -215,16 +258,6 @@ begin
                   and public._conta_nif_clave(b.counterpart_tax_id) = v_nif and public._conta_numero_final(coalesce(b.received_number, b.number)) = i.number
                   and extract(year from b.issue_date) = extract(year from i.issue_date)) then
     v_estado := 'duda'; v_motivo := 'Está en su libro de I.V.A. con ese número, sin factura en Compras.';
-  end if;
-  -- EMC7 · ¿Está en Cegid y aún no en Sumied? Lo que la traída de los libros ha visto allí y no ha entrado. Julio, 22/12: antes de contabilizar
-  -- cualquier factura, comprobar que no existe ya en Cegid ni en Sumied.
-  if v_estado is null and exists (
-       select 1 from public.conta_erp10_traida_libros_doc d
-        where d.company_id = c.id and d.account_id = c.account_id and d.tipo in ('recibida', 'otro_gasto') and d.estado in ('espera', 'retenido')
-          and extract(year from d.fecha) = extract(year from i.issue_date)
-          and (public._conta_numero_final(d.factura) = i.number and abs(abs(d.importe) - abs(i.total)) <= 0.02
-               or abs(abs(d.importe) - abs(i.total)) <= 0.02 and d.fecha between i.issue_date - 3 and i.issue_date + 3)) then
-    v_estado := 'duda'; v_motivo := 'Está en Cegid y aún no en Sumied: entrará de allí.';
   end if;
   -- El mismo papel, que ya llegó por otro lado (la cuenta no admite dos veces el mismo PDF): no entra otra vez.
   if v_estado is null and exists (select 1 from public.document_inbox d where d.account_id = c.account_id and d.sha256 = i.pdf_sha256) then

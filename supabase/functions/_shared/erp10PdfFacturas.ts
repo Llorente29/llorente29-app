@@ -38,7 +38,8 @@ export function noEsElSuyo(texto: string, f: { numero: string; nif: string | nul
 
 export async function pasadaPdfFacturas(p: PuertoPdfFacturas, o: { limite?: number; topeMs?: number } = {}): Promise<ResumenPdfFacturas> {
   const t0 = p.ahora()
-  const lote = await p.reclamar(o.limite ?? 15)
+  // Pocas: a cada una se le lee el texto, y la función tiene 2 s de CPU.
+  const lote = await p.reclamar(o.limite ?? 4)
   const r: ResumenPdfFacturas = { reclamadas: lote.length, porEstado: {}, cortado: false }
   for (const f of lote) {
     if (p.ahora() - t0 > (o.topeMs ?? 40_000)) { r.cortado = true; break }
