@@ -4,15 +4,17 @@
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
+import ElegirMes from '@/modules/conta/crm/clientes/ficha/ElegirMes'
 import NotasExtra from '@/modules/conta/crm/clientes/ficha/NotasExtra'
+import { useMesDelCobro } from '@/modules/conta/crm/clientes/ficha/useMesDelCobro'
 import { sumarHabiles } from '@/modules/conta/gestoria/g05/cuadreCobro'
 import '@/modules/conta/crm/clientes/ficha/trabajoExtra.css'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import { Esqueleto, useAviso } from '@/modules/conta/crm/clientes/ficha/piezas'
-import { apuntarTrabajoExtra, quitarTrabajoExtra, useCalendarioCobro, useMediosExtra, useOpcionesExtra, useTrabajosExtra } from '@/modules/conta/crm/clientes/ficha/datosTrabajoExtra'
+import { apuntarTrabajoExtra, quitarTrabajoExtra, useMediosExtra, useOpcionesExtra, useTrabajosExtra } from '@/modules/conta/crm/clientes/ficha/datosTrabajoExtra'
 import { centimosDe } from '@/modules/conta/crm/clientes/ficha/modeloCargoExtra'
 import {
-  agruparTrabajos, claveNueva, mesesDelTrabajo, mesesElegibles, pideVistoBueno, primerMesLibre, repartoPlazos, TEXTO_ESTADO, textoPlazo, totalConIvaCent, type Trabajo,
+  agruparTrabajos, claveNueva, pideVistoBueno, repartoPlazos, TEXTO_ESTADO, textoPlazo, totalConIvaCent, type Trabajo,
 } from '@/modules/conta/crm/clientes/ficha/modeloTrabajoExtra'
 import { eur2 } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { mesLargo } from '@/modules/conta/crm/clientes/ficha/modeloNotas'
@@ -38,24 +40,21 @@ export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: str
   const [medioElegido, setMedio] = useState<'domiciliacion' | 'enlace' | null>(null)
   const [recien, setRecien] = useState<string | null>(null)
   const [plazos, setPlazos] = useState(3)
-  const [mesElegido, setMes] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
 
-  const hoy = hoyEnMadrid() // el de ahora, no el de cuando se abrió la ficha: decide en qué mes puede entrar
+  const hoy = hoyEnMadrid()
   const baseCent = centimosDe(base)
   const ivaPct = opciones.data?.ivaPct ?? 21
   const n = forma === 'plazos' ? plazos : 1
   const hay = (x: 'domiciliacion' | 'enlace') => !!medios.data?.disponibles.some((m) => m.medio === x && m.ofrecido)
   const medio = medioElegido ?? (medios.data?.por_defecto === 'enlace' ? 'enlace' : 'domiciliacion')
   const reparto = baseCent != null ? repartoPlazos(baseCent, n) : null
-  const calendario = useCalendarioCobro(cuenta, empresa, partyId, hoy.slice(0, 7), abierto)
   const conMes = forma !== 'aparte'
-  const meses = calendario.data ? mesesElegibles(hoy, calendario.data, medio) : []
-  const primerMes = mesElegido ?? primerMesLibre(meses, n)
-  const suyos = mesesDelTrabajo(meses, primerMes ?? '', n)
-  const mesVale = !conMes || (suyos.meses.length === n && !suyos.mal)
-  const reaprobar = conMes && medio === 'domiciliacion' ? suyos.meses.filter((m) => calendario.data?.aprobados.includes(m.mes)) : []
+  const mes = useMesDelCobro({ cuenta, empresa, partyId, abierto, medio, plazos: n })
+  const { primerMes, suyos } = mes
+  const mesVale = !conMes || mes.vale
+  const reaprobar = conMes ? mes.reaprobar : []
   const totalIva = baseCent != null ? totalConIvaCent(baseCent, ivaPct) : null
   const visto = totalIva != null && medios.data ? pideVistoBueno(servicio === OTRO ? null : (servicio || null), totalIva, medios.data.umbral_visto_bueno_cent, medios.data.hay_aprobadores) : false
   const puede = !!empresa && servicio !== '' && concepto.trim() !== '' && baseCent != null && mesVale && !ocupado
@@ -76,10 +75,8 @@ export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: str
   ])
   const guardar = async () => {
     if (!puede || !empresa || baseCent == null) return
-    if (conMes && calendario.data) { // la ficha pudo quedarse abierta de un día para otro
-      const x = mesesDelTrabajo(mesesElegibles(hoyEnMadrid(), calendario.data, medio), primerMes ?? '', n)
-      if (x.meses.length !== n || x.mal) { setFallo(`No se ha apuntado: en ${mesLargo(x.mal?.mes ?? primerMes ?? hoy.slice(0, 7))} ya no puede entrar${x.mal ? ` (${x.mal.porque})` : ''}. Elige otro mes.`); return }
-    }
+    const yaNo = conMes ? mes.yaNoVale() : null
+    if (yaNo) { setFallo(`No se ha apuntado: ${yaNo}`); return }
     setOcupado(true); setFallo(null)
     try {
       const r = await apuntarTrabajoExtra({ empresa, partyId, servicioId: servicio === OTRO ? null : servicio, concepto: concepto.trim(), baseCent, forma, plazos, primerMes, pedidoPor: pedido, medio, clave: clave.current })
@@ -87,7 +84,7 @@ export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: str
       const suMes = r.plazos?.[0]?.mes // el que ha guardado la base: en un intento repetido puede no ser el de la pantalla
       avisar(conMes && r.estado_aprobacion === 'pendiente' && suMes ? `${r.frase} Cuando se apruebe, ${(r.plazos?.length ?? 1) > 1 ? 'empieza' : 'entra'} en ${mesLargo(suMes)}.` : r.frase)
       clave.current = claveNueva()
-      setServicio(''); setConcepto(''); setBase(''); setPedido(''); setForma('cuota'); setMedio(null); setMes(null); setAbierto(false)
+      setServicio(''); setConcepto(''); setBase(''); setPedido(''); setForma('cuota'); setMedio(null); mes.elegir(null); setAbierto(false)
       await refrescar()
     } catch (e) {
       setFallo(`No se ha apuntado el trabajo: ${(e as Error).message}`)
@@ -129,18 +126,7 @@ export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: str
                   <select value={plazos} disabled={forma !== 'plazos'} onChange={(e) => setPlazos(Number(e.target.value))} aria-label="Número de plazos">{[2, 3, 4, 5, 6].map((k) => <option key={k} value={k}>{k}</option>)}</select></label>{' '}
                 <label><input type="radio" name="te-forma" checked={forma === 'aparte'} onChange={() => setForma('aparte')} /> Ahora, aparte</label>
               </fieldset>
-              {conMes && (calendario.isError ? <p className="eq-error" role="alert">{(calendario.error as Error).message}</p>
-                : !calendario.data ? <p className="fc-tenue">Mirando en qué meses se puede cobrar…</p> : (
-                  <label>{n > 1 ? 'Primer mes' : 'Mes en que entra'}{' '}
-                    <select className="fc-esc-caja" value={primerMes ?? ''} onChange={(e) => setMes(e.target.value)} aria-label="Mes en que entra">
-                      {primerMes === null && <option value="">Elige…</option>}
-                      {meses.map((m) => <option key={m.mes} value={m.mes} disabled={m.porque !== null}>{mesLargo(m.mes)}{m.porque ? ` · ${m.porque}` : ''}</option>)}
-                    </select>
-                  </label>
-                ))}
-              {conMes && calendario.data && !mesVale && (
-                <p className="eq-error" role="alert">{suyos.mal ? `En ${mesLargo(suyos.mal.mes)} no puede entrar: ${suyos.mal.porque}. Elige otro mes.` : 'No hay meses libres para cobrarlo así. Elige otro mes o menos plazos.'}</p>
-              )}
+              {conMes && <ElegirMes mes={mes} plazos={n} />}
               {hay('enlace') ? (
                 <fieldset className="fc-esc-forma">
                   <legend>Con qué paga</legend>

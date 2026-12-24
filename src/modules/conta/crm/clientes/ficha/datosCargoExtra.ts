@@ -18,9 +18,10 @@ export async function leerCargosExtra(cuenta: string, partyId: string): Promise<
 export const useCargosExtra = (cuenta: string, partyId: string) =>
   useQuery({ queryKey: ['ficha-cargos-extra', cuenta, partyId], queryFn: () => leerCargosExtra(cuenta, partyId), staleTime: 30_000 })
 
-export interface ResultadoCargo { id: string; mes: string; total_cent: number; frase: string }
+export interface ResultadoCargo { id: string; mes: string; total_cent: number; frase: string; estado_aprobacion?: string }
 
-export const anadirCargoExtra = (empresa: string, partyId: string, concepto: string, baseCent: number, ivaPct: number | null, conRetencion: boolean) =>
-  rpc<ResultadoCargo>('conta_cargo_extra_anadir', { p_company: empresa, p_party: partyId, p_concepto: concepto, p_base_cent: baseCent, p_iva_pct: ivaPct, p_con_retencion: conRetencion, p_mes: null })
+/** `mes` (AAAA-MM) va siempre: sin él la base coge el primero sin nota emitida desde hoy, que puede ser uno cuyo cargo ya ha pasado. */
+export const anadirCargoExtra = (empresa: string, partyId: string, concepto: string, baseCent: number, ivaPct: number | null, conRetencion: boolean, mes: string) =>
+  rpc<ResultadoCargo>('conta_cargo_extra_anadir', { p_company: empresa, p_party: partyId, p_concepto: concepto, p_base_cent: baseCent, p_iva_pct: ivaPct, p_con_retencion: conRetencion, p_mes: mes })
 
 export const quitarCargoExtra = (id: string, motivo: string | null) => rpc<{ frase: string }>('conta_cargo_extra_anular', { p_id: id, p_motivo: motivo })
