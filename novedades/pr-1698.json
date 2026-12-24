@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1698-1",
+  "pr": 1698,
+  "fecha": "2026-12-24T17:40:51Z",
+  "producto": "sumied",
+  "apartado": "Certificados",
+  "frase": "Trae de una vez la lista de certificados de tus clientes desde el ordenador donde los guardas, y Sumied avisa antes de que caduquen.",
+  "ruta": "/conta/despacho/certificados"
+ },
+ {
+  "id": "1698-2",
+  "pr": 1698,
+  "fecha": "2026-12-24T17:40:51Z",
+  "producto": "sumied",
+  "apartado": "Certificados",
+  "frase": "Apunta qué clientes han autorizado al despacho a recoger sus notificaciones de la DEHú, quién falta y con qué certificado pueden firmar.",
+  "ruta": "/conta/despacho/certificados"
+ }
+]
