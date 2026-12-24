@@ -6,10 +6,9 @@ import { useState } from 'react'
 import { X } from 'lucide-react'
 import type { TarjetaCliente } from './modelo'
 
-export default function VariasClientes({ elegidas, ocupado, alMover, alPersona, alTarea, alEscribir, alQuitar, alNada }: {
+export default function VariasClientes({ elegidas, ocupado, alMover, alPersona, alTarea, alQuitar, alNada }: {
   elegidas: TarjetaCliente[]; ocupado: boolean; alMover: (ancla: HTMLElement) => void; alPersona: (ancla: HTMLElement) => void
-  alTarea: (titulo: string, dia: string | null) => Promise<boolean>; /** EMB10 · Un envío a los elegidos; null si no es administrador. */
-  alEscribir: (() => void) | null; alQuitar: () => void; alNada: () => void
+  alTarea: (titulo: string, dia: string | null) => Promise<boolean>; alQuitar: () => void; alNada: () => void
 }) {
   const [que, setQue] = useState<'' | 'tarea' | 'quitar'>('')
   const [titulo, setTitulo] = useState('')
@@ -26,7 +25,6 @@ export default function VariasClientes({ elegidas, ocupado, alMover, alPersona, 
           <button type="button" disabled={ocupado} onClick={(e) => alMover(e.currentTarget)}>Pasar a…</button>
           <button type="button" disabled={ocupado} onClick={(e) => alPersona(e.currentTarget)}>Quién lo lleva</button>
           <button type="button" disabled={ocupado} onClick={() => setQue('tarea')}>Poner tarea</button>
-          {alEscribir && <button type="button" disabled={ocupado} onClick={alEscribir}>Escribirles un correo</button>}
           <button type="button" disabled={ocupado} onClick={() => setQue('quitar')}>Quitar</button>
         </>}
         <button type="button" aria-label="No elegir ninguno" title="No elegir ninguno (Esc)" onClick={alNada}><X size={15} /></button>

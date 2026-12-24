@@ -9,7 +9,7 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ArrowRight, CalendarClock, Check, CheckCircle2, Euro, ExternalLink, FileText, Mail, MessageCircle, PenLine, Phone, Settings2, StickyNote, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, CheckCircle2, Euro, ExternalLink, FileText, Mail, MessageCircle, PenLine, Phone, Settings2, StickyNote, type LucideIcon } from 'lucide-react'
 import { diaYHora } from '@/lib/fechas'
 import { rutaConta } from '@/config/navegacion'
 import { useEjecuciones, useHistorial, useReglas } from '@/modules/conta/crm/useCrm'
@@ -29,7 +29,6 @@ import FirmasFicha from './FirmasFicha'
 import HacerDocumento from './HacerDocumento'
 import MandarFirma from './MandarFirma'
 import MandarPresupuesto from './MandarPresupuesto'
-import PonerCita from './PonerCita'
 import PresupuestosFicha from './PresupuestosFicha'
 import type { Escribir } from './piezas'
 
@@ -52,7 +51,6 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
   const [quitando, setQuitando] = useState(false)
   const [presupuesto, setPresupuesto] = useState(false)
   const [documento, setDocumento] = useState(false)
-  const [cita, setCita] = useState(false)
   const [firmar, setFirmar] = useState<ArchivoAdjunto | null>(null)
   const f = t.ficha
   const soloLectura = fuente.deBitrix
@@ -98,7 +96,6 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
           {t.correo && <button type="button" className="tar-boton" onClick={() => ponerEscribir('correo')}><Mail size={15} aria-hidden />Correo</button>}
           {(t.telefono || t.sinContestar) && <button type="button" className="tar-boton" onClick={() => ponerEscribir('whatsapp')}><MessageCircle size={15} aria-hidden />WhatsApp</button>}
           {!soloLectura && <button type="button" className="tar-boton" onClick={() => setPresupuesto(true)}><FileText size={15} aria-hidden />Presupuesto</button>}
-          {!soloLectura && <button type="button" className="tar-boton" onClick={() => setCita(true)}><CalendarClock size={15} aria-hidden />Cita</button>}
           {f.party_id && <Link className="tar-boton" to={rutaConta(`crm/clientes/${f.party_id}`)}>Su ficha de cliente</Link>}
           {soloLectura && t.url && <a className="tar-boton principal" href={t.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={14} aria-hidden />Abrir en Bitrix24</a>}
         </div>
@@ -227,7 +224,6 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
         </section>
       </div>
       {presupuesto && <MandarPresupuesto cuenta={cuenta} t={t} pasos={pasos} campos={campos} conversaciones={conversacionesQ.data} hayOtro={presupuestos.some((p) => p.estado === 'enviado')} ocupado={ocupado} hacer={hacer} cerrar={() => setPresupuesto(false)} />}
-      {cita && <PonerCita cuenta={cuenta} ficha={{ id: t.id, nombre: t.nombre, responsableId: t.responsableId }} yo={yo} personas={personas} hacer={hacer} ocupado={ocupado} cerrar={() => setCita(false)} alAcabar={async () => undefined} />}
       {documento && <HacerDocumento cuenta={cuenta} t={t} campos={campos} responsable={nombreDe(t.responsableId)} ocupado={ocupado} hacer={hacer} cerrar={() => setDocumento(false)} alFirmar={(a) => { setDocumento(false); setFirmar(a) }} aPlantillas={aPlantillas} />}
       {firmar && <MandarFirma cuenta={cuenta} t={t} archivo={firmar} pasos={pasos} conversaciones={conversacionesQ.data} hayOtro={(firmasQ.data ?? []).some((f) => f.archivo_id === firmar.id && f.estado === 'enviado')} ocupado={ocupado} hacer={hacer} cerrar={() => setFirmar(null)} />}
     </div>

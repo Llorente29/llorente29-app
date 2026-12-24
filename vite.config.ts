@@ -44,10 +44,6 @@ export default defineConfig({
         firmar: path.resolve(__dirname, 'firmar.html'),
         // EMB8 · La de rellenar un formulario del despacho, sin cuenta (formulario.html).
         formulario: path.resolve(__dirname, 'formulario.html'),
-        // EMB10 · La de no recibir más envíos, desde el enlace del correo (baja.html).
-        baja: path.resolve(__dirname, 'baja.html'),
-        // EMB11 · La de reservar, cambiar o anular una cita, sin cuenta (cita.html).
-        cita: path.resolve(__dirname, 'cita.html'),
         // B01 Revolut · La vuelta de Revolut (/bancos/revolut/vuelta, por vercel.json): devuelve a Bancos.
         revolutVuelta: path.resolve(__dirname, 'revolut-vuelta.html'),
         googleVuelta: path.resolve(__dirname, 'google-vuelta.html'),

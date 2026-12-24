@@ -13,8 +13,6 @@ import { BUCKET } from '@/modules/conta/crm/tareas/api'
 import type { ListaParaTarea } from './listaTarea'
 import type { Campo, Fuente, Prospecto } from './modelo'
 import { llaveDe, type Firma } from './firma'
-import type { Agenda, Cita, MiCalendario } from './citas'
-import type { AQuien, DetalleEnvio, Envio, Publico } from './envios'
 import type { Formulario } from './formularios'
 import { colorDeHoja, type ClienteDoc, type EmpresaDoc, type FirmaEmpresa, type Membrete, type Plantilla, type PresupuestoDoc } from './documento'
 import type { LineaPresupuesto, TarifaEmpresa } from './lineas'
@@ -205,18 +203,3 @@ export async function leerPresupuestoDoc(registro: string): Promise<(Presupuesto
     .eq('registro_id', registro).in('estado', ['enviado', 'pagado']).order('enviado_at', { ascending: false }).limit(1), 'Su presupuesto')
   return l[0] ? { ...l[0], lineas: l[0].lineas ?? [] } : null
 }
-
-// ── EMB10 · El mismo correo a muchos clientes ──
-export const aQuienVa = (cuenta: string, a: Publico) => rpc<AQuien[]>('conta_crm_envio_a_quien', { p_cuenta: cuenta, p: a })
-export const mandarEnvio = (cuenta: string, x: Record<string, unknown>) => rpc<{ id: string; van: number; repetido: boolean }>('conta_crm_envio_mandar', { p_cuenta: cuenta, p: x })
-export const accionEnvio = (id: string, que: 'parar' | 'seguir' | 'cancelar') => rpc<string>('conta_crm_envio_accion', { p_envio: id, p_que: que })
-export const leerEnvios = (cuenta: string) => rpc<{ bajas: number; envios: Envio[] }>('conta_crm_envios', { p_cuenta: cuenta })
-export const leerEnvio = (id: string) => rpc<DetalleEnvio>('conta_crm_envio_detalle', { p_envio: id })
-
-// ── EMB11 · Las citas ──
-export const leerAgendas = (cuenta: string) => rpc<Agenda[]>('conta_crm_agendas', { p_cuenta: cuenta })
-export const guardarAgenda = (cuenta: string, x: Record<string, unknown>) => rpc<string>('conta_crm_agenda_guardar', { p_cuenta: cuenta, p: x })
-export const leerCitas = (cuenta: string, desde: string, hasta: string) => rpc<Cita[]>('conta_crm_citas', { p_cuenta: cuenta, p_desde: desde, p_hasta: hasta })
-/** Pone, cambia o anula una. Si esa persona está ocupada no la pone, y dice en qué. */
-export const guardarCita = (cuenta: string, x: Record<string, unknown>) => rpc<{ id: string; correo: boolean } | { ocupada: string }>('conta_crm_cita_guardar', { p_cuenta: cuenta, p: x })
-export const miCalendario = (cuenta: string, x: { url?: string; quitar?: boolean; enlace_nuevo?: boolean } = {}) => rpc<MiCalendario>('conta_crm_calendario_mio', { p_cuenta: cuenta, p: x })

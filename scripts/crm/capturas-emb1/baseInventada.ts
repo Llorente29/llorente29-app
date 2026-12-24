@@ -146,20 +146,6 @@ const mensaje = (id: string, autor_id: string, autor: string, texto: string) => 
 const tocar = (id: unknown, cambios: Fila) => { const f = tablas.conta_crm_registro.find((r) => r.id === id)!; Object.assign(f, cambios, { actualizado_at: new Date().toISOString() }) }
 let borrador: Fila | null = null
 const FIRMA: Fila = { ruta: 'x', archivo_nombre: 'Hoja_de_encargo_2026.pdf', titulo: 'Hoja de encargo 2026', huella: 'ab'.repeat(32), empresa: 'Asesoría Inventada SL', canales: ['correo'], caduca_at: dia(58), token: null, aperturas: 0, abierto_at: null, firmado_at: null, nombre: null, documento: null, cargo: null, ip: null, navegador: null }
-let calendario: Fila | null = null
-const ENVIO: Fila = { porque: null, por_hora: 60, en_horario: true, creado_at: dia(0, 9), terminado_at: null }
-const envios = () => (tablas.envios ??= p.has('sinenvios') ? [] : [
-  { ...ENVIO, id: 'en1', nombre: 'Campaña de renta', asunto: '¿Te hacemos la renta, {nombre}?', estado: 'en_marcha', empieza_at: dia(0, 0), cuantos: 214, enviados: 126, faltan: 85, fallos: 3, contestados: 19, bajas: 1 },
-  { ...ENVIO, id: 'en2', nombre: 'Ayudas para autónomos', asunto: 'Una ayuda que te puede tocar', estado: 'parado', porque: 'Tu correo se ha desconectado. Vuelve a conectarlo en Canales y pulsa Seguir.', empieza_at: dia(-1, 9), cuantos: 60, enviados: 22, faltan: 38, fallos: 0, contestados: 2, bajas: 0 },
-  { ...ENVIO, id: 'en3', nombre: 'Horario de Navidad', asunto: 'Nuestro horario estos días', estado: 'terminado', empieza_at: dia(-9, 9), terminado_at: dia(-9, 12), cuantos: 180, enviados: 178, faltan: 0, fallos: 2, contestados: 11, bajas: 1 }])
-const AGENDA: Fila = { empresa_id: 'e1', embudo_id: 'ven', paso_id: 'v-en_conversacion', minutos: 30, margen: 10, antelacion_horas: 12, dias_vista: 30, sitio: 'llamada', donde: null, confirmar: true, recordar: true, activa: true,
-  horario: [1, 2, 3, 4, 5].map((d) => ({ dia: d, desde: '09:30', hasta: '14:00' })) }
-const CITA: Fila = { nota: null, telefono: null, correo: null, donde: null, origen: 'despacho', agenda: null, anulada_at: null, anulada_por: null }
-/** Las de esta semana: el lunes, a esa hora de aquí. */
-const enSemana = (d: number, h: number, m = 0) => { const x = new Date(); x.setDate(x.getDate() - ((x.getDay() + 6) % 7) + d); x.setHours(h, m, 0, 0); return x.toISOString() }
-const citas = () => (tablas.citas ??= ([['Bar Imaginario', 0, 10, 0, 30, 'u1'], ['Comercio Ficticio', 1, 9, 30, 60, 'u3', 1], ['Persona Inventada', 1, 10, 0, 30, 'u1', 1], ['Taller Supuesto', 2, 12, 0, 45, 'u4'], ['Reformas Ejemplo', 3, 9, 30, 30, 'u1', 1], ['Clínica de Mentira', 3, 9, 30, 30, 'u3'], ['Hostal Inventado', 3, 16, 30, 90, 'u2'], ['Panadería Ficticia', 4, 11, 0, 15, 'u1', 1]] as [string, number, number, number, number, string, 1?][])
-  .map(([titulo, d, h, m, largo, user_id, suya], i) => ({ ...CITA, id: `ci${i + 1}`, registro_id: `v${i + 1}`, user_id, titulo, desde: enSemana(d, h, m), hasta: enSemana(d, h, m + largo), sitio: 'llamada', ...(suya && { origen: 'cliente', agenda: 'Primera consulta', telefono: '600 000 001', correo: 'cliente@ejemplo.invalid' }) }))
-  .concat([{ ...CITA, id: 'ci99', registro_id: null, user_id: 'u1', titulo: 'Kiosco de Prueba', desde: enSemana(2, 10), hasta: enSemana(2, 10, 30), sitio: 'llamada', origen: 'cliente', agenda: 'Primera consulta', anulada_at: dia(0), anulada_por: 'cliente' } as never]))
 const RPC: Record<string, (a: Fila) => unknown> = {
   conta_crm_canal_personas: () => PERSONAS,
   conta_crm_mover: ({ p_registro, p_paso }) => { if (p_registro === falla) throw new Error('CRM: no puedes mover esa ficha.'); tocar(p_registro, { paso_id: p_paso, embudo_id: tablas.conta_crm_paso.find((s) => s.id === p_paso)!.embudo_id, paso_desde: new Date().toISOString() }); return null },
@@ -228,35 +214,6 @@ const RPC: Record<string, (a: Fila) => unknown> = {
     if (f.quitar) { ya!.archivado_at = dia(0); return f.id }
     if (ya) { Object.assign(ya, f, { cambiado_at: dia(0) }); return f.id }
     l.push({ account_id: 'c', cambiado_at: dia(0), archivado_at: null, ...f, id: `dp${l.length + 1}` }); return `dp${l.length}` },
-  // EMB10 · Los envíos. ?sinenvios=1: aún no hay ninguno.
-  conta_crm_envio_a_quien: ({ p: a }) => { const x = a as { registros?: string[]; embudo_id?: string; pasos?: string[]; responsable_id?: string | null }, vistos = new Set<unknown>()
-    return tablas.conta_crm_registro.filter((r) => !r.archivado_at && (x.registros ? x.registros.includes(r.id as string) : r.embudo_id === x.embudo_id && x.pasos!.includes(r.paso_id as string) && (!x.responsable_id || r.responsable_id === x.responsable_id)))
-      .map((r) => { const contacto = (r.correo as string | null) ?? null, motivo = !contacto ? 'sin_correo' : r.id === 'v3' ? 'baja' : vistos.has(contacto) ? 'repetido' : null; vistos.add(contacto); return { registro_id: r.id, nombre: r.titulo, contacto, motivo } }) },
-  conta_crm_envio_mandar: ({ p: x }) => { const f = x as Fila; envios().unshift({ ...ENVIO, id: f.id, nombre: f.nombre, asunto: f.asunto, estado: 'en_marcha', empieza_at: f.empieza_at ?? dia(0), cuantos: f.cuantos, enviados: 0, faltan: f.cuantos, fallos: 0, contestados: 0, bajas: 0 }); return { id: f.id, van: f.cuantos, repetido: false } },
-  conta_crm_envio_accion: ({ p_envio, p_que }) => { const e = envios().find((x) => x.id === p_envio)!; e.estado = { parar: 'parado', seguir: 'en_marcha', cancelar: 'cancelado' }[p_que as string]; return e.estado },
-  conta_crm_envios: () => ({ bajas: p.has('sinenvios') ? 0 : 2, envios: envios() }),
-  conta_crm_envio_detalle: ({ p_envio }) => { const e = envios().find((x) => x.id === p_envio)!
-    return { id: e.id, nombre: e.nombre, asunto: e.asunto, texto: 'Hola, {nombre}:\n\nEl 8 de abril empieza la campaña de la renta. Si quieres que te la hagamos, contesta a este correo y te decimos qué necesitamos.\n\nUn saludo.', empresa_id: 'e1',
-      destinos: ['Persona Inventada', 'Comercio Ficticio', 'Bar Imaginario', 'Taller Supuesto', 'Clínica de Mentira', 'Reformas Ejemplo', 'Hostal Inventado', 'Panadería Ficticia'].map((nombre, i) => ({ registro_id: `v${i + 1}`, nombre, contacto: `cliente${i + 1}@ejemplo.invalid`,
-        como: i < 5 ? 'enviado' : i === 5 ? 'fallo' : 'pendiente', motivo: i === 5 ? 'El buzón no existe' : null, at: i < 6 ? dia(0, 10) : null, contesto: i === 1 || i === 3, baja: false })) } },
-  // EMB11 · Las citas. ?sinagendas=1: aún no hay ninguna agenda.
-  conta_crm_agendas: () => (tablas.agendas ??= p.has('sinagendas') ? [] : [
-    { ...AGENDA, id: 'ag1', nombre: 'Primera consulta', titulo: 'Reserva tu primera consulta', texto: 'Te llamamos y te decimos qué necesitas. Es gratis.', personas: ['u1', 'u3'], token: 'a'.repeat(32), citas: 9 },
-    { ...AGENDA, id: 'ag2', nombre: 'Firma en la oficina', titulo: 'Ven a firmar', texto: null, sitio: 'oficina', donde: 'Calle Inventada, 1', minutos: 45, personas: ['u4'], token: 'b'.repeat(32), activa: false, citas: 1 }]),
-  conta_crm_agenda_guardar: ({ p: x }) => { const f = x as Fila, l = tablas.agendas, ya = l.find((y) => y.id === f.id)
-    if (f.quitar) { tablas.agendas = l.filter((y) => y.id !== f.id); return f.id }
-    if (ya) { Object.assign(ya, f); return f.id }
-    l.push({ ...AGENDA, token: 'c'.repeat(32), citas: 0, ...f, id: `ag${l.length + 1}` }); return `ag${l.length}` },
-  conta_crm_citas: ({ p_desde, p_hasta }) => citas().filter((x) => String(x.desde) >= String(p_desde) && String(x.desde) < String(p_hasta)),
-  conta_crm_cita_guardar: ({ p: x }) => { const f = x as Fila, ya = citas().find((y) => y.id === f.id)
-    if (f.anular) { Object.assign(ya!, { anulada_at: dia(0), anulada_por: 'despacho' }); return { id: f.id, correo: f.avisar } }
-    const hasta = new Date(Date.parse(f.desde as string) + Number(f.minutos) * 60_000).toISOString()
-    const choca = citas().find((y) => y !== ya && !y.anulada_at && y.user_id === f.user_id && String(y.desde) < hasta && String(y.hasta) > String(f.desde))
-    if (choca && !f.encima) return { ocupada: `A esa hora ya hay una cita con ${choca.titulo}` }
-    if (ya) Object.assign(ya, { ...f, id: ya.id, registro_id: ya.registro_id, hasta }); else citas().push({ ...CITA, ...f, id: `ci${citas().length + 1}`, registro_id: f.registro_id ?? null, hasta })
-    return { id: 'ci', correo: f.avisar } },
-  conta_crm_calendario_mio: ({ p: x }) => { const f = x as Fila, y = (calendario ??= { token: 'e'.repeat(32), de: p.has('concalendario') ? 'Google' : null, leido_at: p.has('concalendario') ? dia(0, 10) : null, error: null, ocupado: p.has('concalendario') ? 31 : 0 })
-    if (f.url) Object.assign(y, { de: 'Google', leido_at: dia(0, 10), ocupado: 31 }); if (f.quitar) Object.assign(y, { de: null, leido_at: null, ocupado: 0 }); if (f.enlace_nuevo) y.token = 'f'.repeat(32); return y },
   conta_crm_mandar_mensaje: ({ p_canal }) => { if (p_canal === 'correo') throw new Error('No tienes un correo conectado al CRM.'); return 'm9' },
   conta_crm_tareas: ({ p_filtro }) => tablas.conta_crm_tarea.filter((t) => t.registro_id === (p_filtro as Fila).registro_id && t.estado !== 'hecha'),
   conta_crm_tarea_crear: ({ p_datos }) => { const x = p_datos as Fila; const id = `t${tablas.conta_crm_tarea.length + 1}`; tablas.conta_crm_tarea.push(tarea(id, x.titulo as string, x.registro_id as string, x.vence_at as string)); return id },
