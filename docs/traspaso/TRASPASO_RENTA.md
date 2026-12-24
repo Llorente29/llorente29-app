@@ -35,7 +35,8 @@ Autónomos con libros en Sumied: rendimiento, 130 y retenciones salen de Sumied 
 «Preparar pre-rentas» en la mesa (`/conta/renta/declaraciones`): pasa los libros en bloque (`conta_renta_pasar_libros`, con 0599 y 0604), calcula con el motor en el navegador y guarda el resultado aproximado aparte (`conta_renta_prerenta`). Código en `src/modules/conta/renta/prerenta/`; lo que sale de los libros, en `estimacion/librosRenta.ts`.
 - Con las cifras de 2025 hasta que se carguen las de 2026. Sin fecha de nacimiento, como menor de 65; hijos menores de 25, a medias; sin comunidad apuntada, por el domicilio (empresa, ficha de cliente o provincia de ERP10); fuera de Madrid no da cifra.
 - Medido el 24/12 en el despacho: 154 autónomos activos en directa, 135 de Madrid y con libros de 2026, 18 de fuera. **En módulos, ninguno dado de alta en Sumied, pero en ERP10 hay 88** (65 sin baja, 26 clientes activos): esta campaña, en Renta WEB; el motor, después (propuesto a Julio, sin decidir).
-- **Los 130 de 2026 casi no están en Sumied (1 autónomo).** La API de ERP10 no los da: solo vienen en el fichero de empresa (tabla 192, `modelos130DelFichero`). Hasta tenerlos, la cifra dice «sin contar ningún 130» y no se enseña a clientes.
+- **Los 130 (REN7):** en Sumied casi no consta ninguno de 2026 y la API de ERP10 no los da. Los trimestres de 1T a 3T ya cerrados y no presentados se calculan con los mismos libros y la calculadora del 130 (`calcularLibrosRenta`). La cifra los descuenta y pide comprobarlos; a la declaración (0604) solo va lo que consta pagado. Con el 70 % o más de los ingresos con retención no se supone ninguno.
+- **Casas y alquileres (REN7):** salen de `conta_renta_anterior.datos.casas` (`imputada`, casilla 0089; `neto`, 0154), solo las del titular, y la pre-renta pide confirmar que siguen igual. Comprobado el 24/12 con los PDF: suman lo mismo que 0155 (37 de 37) y 0156 (16 de 16). Una casa sin importe leído se dice y no se cuenta.
 
 ## La guía de la campaña (REN6, 24/12)
 Se entra por el **inicio** (`/conta/renta`): la cuenta atrás, el plan de la campaña en seis pasos con lo que toca ahora, y las próximas rentas. **Clientes** (`/conta/renta/clientes`): potenciales con su porqué, confirmados y los que no la hacen. La mesa pasa a `/conta/renta/declaraciones`; un enlace viejo con `?ficha=` va solo a ella.
@@ -47,7 +48,7 @@ Se entra por el **inicio** (`/conta/renta`): la cuenta atrás, el plan de la cam
 ## La renta del año anterior (REN5, 24/12)
 «Traer rentas de 2025» en la mesa y en el inicio: se eligen los PDF del modelo 100 presentado (o un fichero de lote con las ya leídas, `TIPO_LOTE` en `anterior/lote.ts`), se ve qué trae cada uno y de quién es, y solo al confirmar se guardan en `conta_renta_anterior` (NIF + ejercicio). El PDF se lee en el navegador. Código en `src/modules/conta/renta/anterior/`.
 - Al abrir la renta siguiente, un disparador pone la familia y la comunidad con `datos.origen = 'renta_anterior'`. Nunca pisa lo de una persona: solo rellena si está el declarante solo, sin fecha ni comunidad. Lo guardado a mano lleva `origen = 'persona'`.
-- Casas, alquiler, actividad y resultado se guardan, pero **aún no pasan a los datos de la renta nueva**.
+- Casas, alquiler, actividad y resultado se guardan, pero **aún no pasan a los datos de la renta nueva** (sí a la pre-renta).
 - El lector busca cada dato por casilla **y** rótulo, porque los números se repiten entre apartados. Medido con los 378 PDF de Bitrix: 302 rentas de 2025 y 5 de 2024; 56 sin texto (seguramente escaneados) y 14 que no se reconocen.
 
 ## Reglas de cálculo aprendidas (de la muestra)
