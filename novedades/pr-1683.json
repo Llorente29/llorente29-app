@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1683-1",
+  "pr": 1683,
+  "fecha": "2026-12-24T11:08:12Z",
+  "producto": "sumied",
+  "apartado": "Revisar el cobro",
+  "frase": "puedes enviar el cobro por partes, empezando por un cliente; lo enviado y lo que falta se ven a la vez. Si un cargo suelto de GoCardless repite la cuota, ese cliente se para y te avisa.",
+  "ruta": null
+ }
+]

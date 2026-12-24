@@ -101,6 +101,8 @@ export interface ParteDelTotal { n: number; cent: number }
 export interface DesgloseDelCobro { cuotas: ParteDelTotal; sueltos: ParteDelTotal; extras: ParteDelTotal }
 /** Lo que se aprobaría ahora (conta-cobro). */
 export interface ParaAprobar { n: number; n_cuotas: number; total_cent: number; problemas: ProblemaAprobar[]; fuera: ProblemaAprobar[]; pausada: boolean; clientes: ClienteParaAprobar[]
+  /** EP1 · Hay que mirarlo antes de aprobar, pero no lo impide: un cargo suelto que repite la cuota (al enviar se para solo ese cliente). */
+  avisos?: ProblemaAprobar[]
   /** n: clientes; n_cargos: cuotas + sueltos + extras. Lo mismo que cuenta la cabecera de «Lo previsto del mes» (sin los dejados fuera). */
   n_cargos?: number; comparada?: boolean; desglose?: DesgloseDelCobro; extras_esperan?: number }
 export interface CambioTrasAprobar { cuando: string; quien: string | null; origen: string; tabla: string; party_id: string | null; cliente: string | null; motivo: string | null }

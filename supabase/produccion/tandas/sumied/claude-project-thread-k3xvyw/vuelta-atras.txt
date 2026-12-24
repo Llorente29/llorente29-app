@@ -1,3 +1,3 @@
-# REN5 · la vuelta atrás: quitar como estaba y fuera las rentas del año anterior. Las familias ya puestas se quedan.
+# REN6 · la vuelta atrás: fuera la tabla de confirmados y las tres funciones. Las rentas se quedan como están.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-k3xvyw.sql
-supabase/vuelta-atras/20261224T0915_k3xvyw_ren5_renta_anterior.down.sql
+supabase/vuelta-atras/20261224T1000_19mokp_ren6_guia.down.sql
