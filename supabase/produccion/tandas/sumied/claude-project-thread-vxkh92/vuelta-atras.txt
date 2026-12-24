@@ -1,0 +1,3 @@
+# EJE1 · la vuelta atrás: quita los ejercicios abiertos (si nadie los ha usado) y devuelve a cada serie su «Empieza en».
+cuenta: scripts/conta/produccion/cuentas/eje1-abrir-el-ano.sql
+supabase/vuelta-atras/20261224T1010_vxkh92_eje1_abrir_el_ano.down.sql
