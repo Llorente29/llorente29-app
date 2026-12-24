@@ -93,7 +93,7 @@ function Clientes({ cuenta }: { cuenta: string }) {
           {situacion === 'potencial' && (
             <div className="rcl-varios" data-hay={marcados.length > 0}>
               <label><input type="checkbox" checked={todos} onChange={() => setElegidos(todos ? new Set() : new Set(lista.map(clave)))} />{marcados.length ? `${num(marcados.length)} ${marcados.length === 1 ? 'marcado' : 'marcados'}` : `Marcar ${lista.length === 1 ? 'el que sale' : `los ${num(lista.length)} que salen`}`}</label>
-              {marcados.length > 0 && <button type="button" className="tar-boton principal" disabled={ocupado} onClick={() => confirmar(marcados)}><Check size={14} aria-hidden />Confirmar {num(marcados.length)}</button>}
+              {marcados.length > 0 && <button type="button" className="tar-boton ren-boton principal" disabled={ocupado} onClick={() => confirmar(marcados)}><Check size={14} aria-hidden />Confirmar {num(marcados.length)}</button>}
             </div>
           )}
           <ul className="rcl-lista">
@@ -114,14 +114,14 @@ function Clientes({ cuenta }: { cuenta: string }) {
                   </div>
                   <div className="rcl-botones">
                     {c.situacion === 'potencial' && <>
-                      <button type="button" className="tar-boton" disabled={ocupado} aria-label={`Confirmar a ${c.nombre}`} onClick={() => confirmar([c])}><Check size={14} aria-hidden />Confirmar</button>
-                      <button type="button" className="tar-boton rcl-no" disabled={ocupado} aria-label={`${c.nombre} no la hace`} onClick={() => void di(() => noLaHace(cuenta, ejercicio, c, r))}><UserX size={14} aria-hidden />No la hace</button>
+                      <button type="button" className="tar-boton ren-boton" disabled={ocupado} aria-label={`Confirmar a ${c.nombre}`} onClick={() => confirmar([c])}><Check size={14} aria-hidden />Confirmar</button>
+                      <button type="button" className="tar-boton ren-boton rcl-no" disabled={ocupado} aria-label={`${c.nombre} no la hace`} onClick={() => void di(() => noLaHace(cuenta, ejercicio, c, r))}><UserX size={14} aria-hidden />No la hace</button>
                     </>}
                     {c.situacion === 'confirmado' && <>
-                      {c.ficha && <Link className="tar-boton" to={ficha(c)} aria-label={`Abrir la renta de ${c.nombre}`}>{c.paso?.nombre ?? 'Abrir'}<ArrowRight size={14} aria-hidden /></Link>}
+                      {c.ficha && <Link className="tar-boton ren-boton" to={ficha(c)} aria-label={`Abrir la renta de ${c.nombre}`}>{c.paso?.nombre ?? 'Abrir'}<ArrowRight size={14} aria-hidden /></Link>}
                       {c.sabe?.confirmada_at && c.paso && !c.paso.cierre && <button type="button" className="tar-enlace" disabled={ocupado} aria-label={`Quitar la confirmación de ${c.nombre}`} onClick={() => void di(() => dejarDeConfirmar(cuenta, c))}>Quitar la confirmación</button>}
                     </>}
-                    {c.situacion === 'no' && <button type="button" className="tar-boton" disabled={ocupado} aria-label={`${c.nombre} sí la hace`} onClick={() => void di(() => volverAPotencial(cuenta, c))}>Al final sí</button>}
+                    {c.situacion === 'no' && <button type="button" className="tar-boton ren-boton" disabled={ocupado} aria-label={`${c.nombre} sí la hace`} onClick={() => void di(() => volverAPotencial(cuenta, c))}>Al final sí</button>}
                   </div>
                 </li>
               )

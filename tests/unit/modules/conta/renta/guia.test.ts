@@ -88,7 +88,7 @@ describe('REN6 · qué toca con cada renta', () => {
     expect(accion({ libros: true, pre: { resultado_cents: 1, vieja: true } })).toEqual(['calcular', 'Vuelve a calcular su pre-renta'])
     expect(accion({ situacion: 'potencial' })?.[0]).toBe('confirmar')
     expect(accion({ personal: { faltan: ['nacimiento'], propone: { nacimiento: null, comunidad: null } } })).toEqual(['completar', 'Falta su fecha de nacimiento'])
-    expect(accion({})).toEqual(['mover', 'Pídele los papeles'])
+    expect(accion({})).toEqual(['mover', 'Pídele la documentación'])
   })
   it('antes de la campaña no se manda a hacer ni a presentar; una vez abierta, sí; cerrada, nada', () => {
     for (const p of [PASOS[2], PASOS[4]]) { expect(accion({ paso: p })?.[0]).toBe('esperar'); expect(accion({ paso: p, empezada: true })?.[0]).toBe('mover') }

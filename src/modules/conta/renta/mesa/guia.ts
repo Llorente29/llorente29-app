@@ -38,7 +38,7 @@ export function comunidadDe(codigoPostal: string | null, provincia: string | nul
 
 // ── Potencial o confirmado ──
 export type Situacion = 'confirmado' | 'potencial' | 'no'
-/** Confirmado si alguien lo marcó, o si la renta ya pasó del primer paso: a quien no la quiere no se le piden los papeles. */
+/** Confirmado si alguien lo marcó, o si la renta ya pasó del primer paso: a quien no la quiere no se le pide la documentación. */
 export function situacionDe(paso: PasoEmbudo, primero: PasoEmbudo | undefined, confirmada: boolean): Situacion {
   if (paso.cierre === 'perdido') return 'no'
   return confirmada || paso.cierre === 'ganado' || (!!primero && paso.orden > primero.orden) ? 'confirmado' : 'potencial'
@@ -130,8 +130,8 @@ export function siguienteDe(x: ParaGuiar): Siguiente | null {
     }
   }
   switch (x.paso.clave) {
-    case 'por_pedir': return { accion: 'mover', titulo: 'Pídele los papeles', porque: 'Lo suyo ya está apuntado. Abajo tienes lo que falta.', boton: 'Ya se los he pedido', corto: 'Pedir los papeles' }
-    case 'pedidos': return { accion: 'mover', titulo: 'Espera sus papeles', porque: x.dias ? `Se le pidieron hace ${x.dias === 1 ? '1 día' : `${x.dias} días`}.` : 'Se le han pedido hoy.', boton: 'Ya han llegado', corto: 'Esperando sus papeles' }
+    case 'por_pedir': return { accion: 'mover', titulo: 'Pídele la documentación', porque: 'Lo suyo ya está apuntado. Abajo tienes lo que falta.', boton: 'Ya se la he pedido', corto: 'Pedir la documentación' }
+    case 'pedidos': return { accion: 'mover', titulo: 'Espera su documentación', porque: x.dias ? `Se le pidió hace ${x.dias === 1 ? '1 día' : `${x.dias} días`}.` : 'Se le ha pedido hoy.', boton: 'Ya ha llegado', corto: 'Esperando su documentación' }
     case 'preparar': return x.empezada
       ? { accion: 'mover', titulo: 'Hazla y mándasela', porque: 'Contrástala con los datos fiscales de Hacienda antes de enseñársela.', boton: 'Ya se la he mandado', corto: 'Hacerla' }
       : { accion: 'esperar', titulo: 'Lista para cuando empiece la campaña', porque: `${x.empieza ? `Hacienda abre el ${x.empieza}` : 'Hacienda aún no ha abierto la campaña'}: ese día se contrasta con sus datos fiscales.`, boton: null, corto: 'Lista para la campaña' }
@@ -156,7 +156,7 @@ export function siguientesDe(e: { clientes: readonly ClienteRenta[]; rentas: rea
 }
 
 // ── El plan de la campaña ──
-export type ClavePlan = 'quien' | 'calcular' | 'personal' | 'papeles' | 'hacienda' | 'presentar'
+export type ClavePlan = 'quien' | 'calcular' | 'personal' | 'documentacion' | 'hacienda' | 'presentar'
 export interface PasoPlan { clave: ClavePlan; titulo: string; hechas: number; total: number; estado: 'hecho' | 'ahora' | 'luego' | 'espera'; explica: string; boton: string | null }
 export interface EntradaPlan { clientes: readonly ClienteRenta[]; rentas: readonly RentaMesa[]; cols: readonly ColumnaEmbudo[]; autonomos: readonly CandidatoPrerenta[]; empezada: boolean; empieza: string | null }
 const n = (x: number, uno: string, varios: string) => `${x.toLocaleString('es-ES')} ${x === 1 ? uno : varios}`
@@ -184,8 +184,8 @@ export function planDe(e: EntradaPlan): { pasos: PasoPlan[]; completables: strin
       explica: !calc.length ? 'Ningún autónomo activo con libros en Sumied.' : calculadas === calc.length ? 'Todas las que salen de los libros están calculadas.' : `De sus libros y retenciones sale un resultado aproximado: ${n(calc.length - calculadas, 'autónomo', 'autónomos')} sin calcular.` },
     { clave: 'personal', titulo: 'Completar los datos personales', hechas: vivas.length - sinPersonal.length, total: vivas.length, boton: completables.length ? `Completar ${completables.length.toLocaleString('es-ES')}` : 'Ver las rentas',
       explica: !vivas.length ? SIN_NADIE : !sinPersonal.length ? 'Fecha de nacimiento y comunidad, apuntadas en todas las confirmadas.' : `${n(sinPersonal.length, 'confirmada sin', 'confirmadas sin')} nacimiento o comunidad.${completables.length ? ` En ${completables.length.toLocaleString('es-ES')} ya ${completables.length === 1 ? 'está' : 'están'} en su ficha.` : ''}` },
-    { clave: 'papeles', titulo: 'Pedir los papeles', hechas: vivas.length - porPedir, total: vivas.length, boton: 'Ver a quién',
-      explica: !vivas.length ? SIN_NADIE : porPedir ? `${n(porPedir, 'confirmada', 'confirmadas')} sin pedir nada todavía.` : 'Pedidos a todos los confirmados.' },
+    { clave: 'documentacion', titulo: 'Pedir la documentación', hechas: vivas.length - porPedir, total: vivas.length, boton: 'Ver a quién',
+      explica: !vivas.length ? SIN_NADIE : porPedir ? `${n(porPedir, 'confirmada', 'confirmadas')} sin pedir nada todavía.` : 'Pedida a todos los confirmados.' },
     { clave: 'hacienda', titulo: 'Contrastar con los datos de Hacienda', hechas: apoderados, total: vivas.length, boton: 'Ver los apoderamientos', espera: true,
       explica: `Sumied todavía no trae solo los datos fiscales.${e.empezada ? '' : e.empieza ? ` Hacienda abre la campaña el ${e.empieza}.` : ''}${vivas.length ? ` Tenéis apoderamiento de ${apoderados.toLocaleString('es-ES')} de ${n(vivas.length, 'confirmado', 'confirmados')}.` : ''}` },
     { clave: 'presentar', titulo: 'Hacer, aprobar y presentar', hechas: presentadas, total: conf.length, boton: 'Ir a las declaraciones', espera: !e.empezada,

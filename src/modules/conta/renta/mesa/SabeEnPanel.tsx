@@ -11,7 +11,7 @@ export function TocaEnPanel({ s, ocupado, alHacer }: { s: Siguiente; ocupado: bo
     <section className="mesa-toca" aria-label="Lo que toca ahora">
       <h3>Lo que toca ahora</h3>
       <b>{s.titulo}</b><p>{s.porque}</p>
-      {s.boton && <button type="button" className="tar-boton principal" disabled={ocupado} onClick={() => alHacer(s)}>{ocupado ? 'Un momento…' : s.boton}<ArrowRight size={14} aria-hidden /></button>}
+      {s.boton && <button type="button" className="tar-boton ren-boton principal" disabled={ocupado} onClick={() => alHacer(s)}>{ocupado ? 'Un momento…' : s.boton}<ArrowRight size={14} aria-hidden /></button>}
     </section>
   )
 }

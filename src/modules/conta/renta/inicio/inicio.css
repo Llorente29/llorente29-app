@@ -51,7 +51,7 @@
 .rin-toca li:first-child { border-top: 0; padding-top: 2px; } .rin-toca li:last-child { padding-bottom: 0; }
 .rin-icono { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 11px; background: var(--s-accion-suave); color: var(--s-accion); } .rin-toca [data-urgente='true'] .rin-icono { background: var(--s-duda-fondo); color: var(--s-duda); }
 .rin-toca h3 { font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); } .rin-toca p { color: var(--s-apoyo); font-size: var(--s-t-s); }
-.rin-quienes { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px !important; } .rin a.tar-boton { min-height: 36px; box-sizing: border-box; padding: 0 12px; } .rin-quienes a { color: var(--s-accion); } .rin-quienes a:hover { text-decoration: underline; }
+.rin-quienes { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 4px !important; } .rin .ren-boton { min-height: 36px; box-sizing: border-box; padding: 0 12px; } .rin-quienes a { color: var(--s-accion); } .rin-quienes a:hover { text-decoration: underline; }
 
 .rin-reparto a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; margin: 0 -10px; padding: 9px 10px; border-radius: 10px; } .rin-reparto a:hover { background: var(--s-suave); }
 .rin-persona { display: grid; gap: 6px; } .rin-persona b { font-weight: var(--s-peso-medio); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -73,18 +73,18 @@
 .rin-plan p { color: var(--s-apoyo); font-size: var(--s-t-s); } .rin-plan [data-estado='ahora'] p { color: var(--s-tinta); }
 .rin-avance { grid-column: 3; display: grid; gap: 6px; color: var(--s-apoyo); font-size: var(--s-t-s); font-variant-numeric: tabular-nums; } .rin-avance b { color: var(--s-tinta); }
 .rin-avance > i { display: block; height: 6px; border-radius: 3px; background: var(--s-neutro-fondo); overflow: hidden; } .rin-avance > i > i { display: block; height: 100%; border-radius: 3px; background: var(--s-accion); } [data-estado='hecho'] .rin-avance > i > i { background: var(--s-ok); }
-.rin-plan .tar-boton { grid-column: 4; justify-self: end; min-height: 36px; }
+.rin-plan .ren-boton { grid-column: 4; justify-self: end; min-height: 36px; }
 .rin-proximas a { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) 14px; align-items: center; gap: 2px 14px; margin: 0 -10px; padding: 10px; border-radius: 10px; } .rin-proximas a:hover { background: var(--s-suave); }
 .rin-proximas b { margin-right: 8px; font-weight: var(--s-peso-medio); } .rin-proximas span + span { font-size: var(--s-t-s); } .rin-proximas small { color: var(--s-apoyo); font-size: var(--s-t-xs); } .rin-proximas svg { color: var(--s-apoyo); }
 
-@container rin (max-width: 980px) { .rin-plan > li { grid-template-columns: 34px minmax(0, 1fr) 150px; } .rin-plan .tar-boton { grid-column: 2; justify-self: start; margin-top: 6px; }  .rin-dos { grid-template-columns: minmax(0, 1fr); } .rin-pasos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container rin (max-width: 980px) { .rin-plan > li { grid-template-columns: 34px minmax(0, 1fr) 150px; } .rin-plan .ren-boton { grid-column: 2; justify-self: start; margin-top: 6px; }  .rin-dos { grid-template-columns: minmax(0, 1fr); } .rin-pasos { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 900px) { .rin { padding: 16px 16px 32px; } }
 @container rin (max-width: 620px) {
   .rin-cabeza { padding: 22px 20px; } .rin-hola, .rin-plazo { flex: 1 1 100%; } .rin-hola h1 { font-size: 28px; } .rin .rin-boton { flex: 1 1 100%; justify-content: center; box-sizing: border-box; }
   .rin-plazo dl { justify-content: space-between; gap: 10px; }
   .rin-caja { padding: 16px; } .rin-pasos { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .rin-plan > li { grid-template-columns: 34px minmax(0, 1fr); align-items: start; } .rin-avance { grid-column: 2; } .rin-plan .tar-boton { min-height: 42px; }
+  .rin-plan > li { grid-template-columns: 34px minmax(0, 1fr); align-items: start; } .rin-avance { grid-column: 2; } .rin-plan .ren-boton { min-height: 42px; }
   .rin-proximas a { grid-template-columns: minmax(0, 1fr) auto; min-height: 44px; } .rin-proximas span, .rin-proximas small { grid-column: 1; } .rin-proximas svg { grid-column: 2; grid-row: 1; }
-  .rin-toca li { grid-template-columns: auto minmax(0, 1fr); align-items: start; } .rin-toca li > a.tar-boton { grid-column: 2; justify-self: start; min-height: 42px; }
+  .rin-toca li { grid-template-columns: auto minmax(0, 1fr); align-items: start; } .rin-toca li > .ren-boton { grid-column: 2; justify-self: start; min-height: 42px; }
   .rin-quienes a { display: inline-flex; align-items: center; min-height: 32px; }
 }

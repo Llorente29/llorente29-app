@@ -74,7 +74,7 @@ function Inicio({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nom
   const botonDe = (x: PasoPlan, clase: string) => {
     if (!x.boton) return null
     if (x.clave === 'personal' && plan.completables.length) return <button type="button" className={clase} disabled={ocupado} onClick={completar}>{completando != null ? `Completando ${completando} de ${plan.completables.length}…` : x.boton}</button>
-    const a = { quien: clientesDeRenta(), calcular: mesa({ preparar: '1' }), personal: mesa(), papeles: mesa({ paso: 'por_pedir' }), hacienda: rutaConta('despacho/certificados'), presentar: mesa() }[x.clave]
+    const a = { quien: clientesDeRenta(), calcular: mesa({ preparar: '1' }), personal: mesa(), documentacion: mesa({ paso: 'por_pedir' }), hacienda: rutaConta('despacho/certificados'), presentar: mesa() }[x.clave]
     return <Link className={clase} to={a}>{x.boton}<ArrowRight size={14} aria-hidden /></Link>
   }
   const actual = plan.pasos.find((x) => x.estado === 'ahora') ?? null
@@ -113,7 +113,7 @@ function Inicio({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nom
                 <span className="rin-numero" aria-hidden>{x.estado === 'hecho' ? <Check size={16} /> : x.estado === 'espera' ? <Hourglass size={14} /> : i + 1}</span>
                 <div><h3>{x.titulo}{x.estado === 'ahora' && <em>Ahora</em>}</h3><p>{x.explica}</p></div>
                 {x.total > 0 && <div className="rin-avance"><span><b>{x.hechas.toLocaleString('es-ES')}</b> de {x.total.toLocaleString('es-ES')}</span><i aria-hidden><i style={{ width: `${(x.hechas / x.total) * 100}%` }} /></i></div>}
-                {x.estado !== 'hecho' && (x.total > 0 || x.clave === 'quien') && botonDe(x, 'tar-boton')}
+                {x.estado !== 'hecho' && (x.total > 0 || x.clave === 'quien') && botonDe(x, 'tar-boton ren-boton')}
               </li>
             ))}
           </ol>
@@ -160,7 +160,7 @@ function Inicio({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nom
                     <div><h3>{t.titulo}</h3><p>{t.porque}</p>
                       {t.quienes.length > 0 && <p className="rin-quienes">{t.quienes.map((q) => <Link key={q.id} to={mesa({ ficha: q.id })}>{q.nombre}</Link>)}{mas > 0 && <span>y {mas.toLocaleString('es-ES')} más</span>}</p>}
                     </div>
-                    <Link className="tar-boton" to={mesa(t.ver)} aria-label={`${t.boton}: ${t.titulo}`}>{t.boton}<ArrowRight size={14} aria-hidden /></Link>
+                    <Link className="tar-boton ren-boton" to={mesa(t.ver)} aria-label={`${t.boton}: ${t.titulo}`}>{t.boton}<ArrowRight size={14} aria-hidden /></Link>
                   </li>
                 )
               })}

@@ -6,9 +6,9 @@ import type { PasoEmbudo } from '@/modules/conta/crm/embudos/modelo'
 
 export type TonoPaso = 'gris' | 'ambar' | 'cielo' | 'violeta' | 'azul' | 'verde'
 const VISTA: Readonly<Record<string, { tono: TonoPaso; vacia: string }>> = {
-  por_pedir: { tono: 'gris', vacia: 'Rentas recién abiertas, sin pedir aún los papeles.' },
-  pedidos: { tono: 'ambar', vacia: 'Las que esperan papeles del cliente.' },
-  preparar: { tono: 'cielo', vacia: 'Con los papeles aquí, haciéndose.' },
+  por_pedir: { tono: 'gris', vacia: 'Rentas recién abiertas, sin pedir aún la documentación.' },
+  pedidos: { tono: 'ambar', vacia: 'Las que esperan la documentación del cliente.' },
+  preparar: { tono: 'cielo', vacia: 'Con la documentación aquí, haciéndose.' },
   aprobar: { tono: 'violeta', vacia: 'Hechas, a la espera del visto bueno del cliente.' },
   presentar: { tono: 'azul', vacia: 'Aprobadas, listas para enviar a Hacienda.' },
   presentada: { tono: 'verde', vacia: 'Las que ya están en Hacienda.' },

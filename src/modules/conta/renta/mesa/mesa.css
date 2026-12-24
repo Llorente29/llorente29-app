@@ -76,11 +76,11 @@
 .mesa-ver { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
 .mesa-ver strong { display: block; font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); line-height: 1.3; overflow-wrap: anywhere; }
 .mesa-ver small { display: block; margin-top: 2px; color: var(--s-apoyo); font-size: var(--s-t-xs); line-height: 1.4; }
-.mesa-ver > .mesa-importe, .mesa-ver > .emb-proxima { grid-column: 1 / -1; }
+.mesa-ver > :nth-child(n+3) { grid-column: 1 / -1; }
 .mesa-importe { padding: 6px 10px; border-radius: 8px; background: var(--s-neutro-fondo); font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); font-variant-numeric: tabular-nums; }
 .mesa-importe[data-sentido='devolver'] { background: var(--r-devolver-suave); color: var(--r-devolver); } .mesa-importe[data-sentido='ingresar'] { background: var(--r-ingresar-suave); color: var(--r-ingresar); }
-.mesa-pie { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 28px; } .mesa-pie .tar-gris { font-size: var(--s-t-xs); }
-.mesa-pie .tl-persona { flex: none; padding: 0; } .mesa-pie .tl-persona > span:last-child:not(.tl-nadie):not([class]) { display: none; }
+.mesa-pie { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 28px; } .mesa-pie > :first-child { font-size: var(--s-t-xs); }
+.mesa-pie .tl-persona { flex: none; padding: 0; } .mesa-pie .tl-persona > span:last-child:not([class]) { display: none; }
 .mesa-pasar { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 8px; background: var(--s-accion-suave); color: var(--s-accion-encima); font-size: var(--s-t-s) !important; font-weight: var(--s-peso-medio) !important; line-height: 1.25; text-align: left; cursor: pointer; }
 .mesa-pasar:hover { background: var(--s-accion); color: var(--s-sobre-accion); } .mesa-pasar svg, .mesa-atras svg { flex: none; }
 .mesa-atras { display: flex; align-items: center; gap: 6px; min-height: 28px; margin-top: -4px; padding: 2px 4px; border: 0; border-radius: 6px; background: transparent; color: var(--s-apoyo); font-size: var(--s-t-xs) !important; line-height: 1.25; text-align: left; cursor: pointer; }
@@ -91,7 +91,7 @@
 .mesa-potencial { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 99px; background: var(--s-duda-fondo); color: var(--s-duda); font-size: var(--s-t-xs); font-style: normal; font-weight: var(--s-peso-medio); }
 .mesa-corto { grid-column: 1 / -1; display: flex; gap: 6px; font-size: var(--s-t-s); line-height: 1.35; } .mesa-corto svg { flex: none; margin-top: 2px; color: var(--s-accion); }
 .mesa-toca { display: grid; gap: 4px; justify-items: start; padding: 14px 16px; border-radius: 12px; background: var(--s-accion-suave); color: var(--s-tinta); }
-.mesa-toca h3 { margin: 0; color: var(--s-accion-encima); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); } .mesa-toca b { font-size: var(--s-t-m); } .mesa-toca p { margin: 0; font-size: var(--s-t-s); } .mesa-toca .tar-boton { margin-top: 8px; min-height: 36px; }
+.mesa-toca h3 { margin: 0; color: var(--s-accion-encima); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); } .mesa-toca b { font-size: var(--s-t-m); } .mesa-toca p { margin: 0; font-size: var(--s-t-s); } .mesa-toca .ren-boton { margin-top: 8px; min-height: 36px; }
 .mesa-sabe { display: grid; gap: 10px; } .mesa-sabe h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); } .mesa-sabe h3 svg { color: var(--s-accion); }
 .mesa-sabe dl { display: grid; gap: 8px; margin: 0; } .mesa-sabe dl > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; font-size: var(--s-t-s); } .mesa-sabe dt { color: var(--s-apoyo); overflow-wrap: anywhere; } .mesa-sabe dd { margin: 0; overflow-wrap: anywhere; } .mesa-sabe dd small { display: block; color: var(--s-apoyo); font-size: var(--s-t-xs); }
 .mesa-sabe summary { cursor: pointer; font-size: var(--s-t-s); font-weight: var(--s-peso-medio); } .mesa-sabe ul { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 18px; font-size: var(--s-t-s); }
