@@ -2,7 +2,7 @@
  "_que": "REN5 · La renta del año anterior · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-24T07:50Z",
  "tanda": {
-  "supabase/migrations/20261224T0915_k3xvyw_ren5_renta_anterior.sql": "fc07551b4604794f10ed763655388f15"
+  "supabase/migrations/20261224T0915_k3xvyw_ren5_renta_anterior.sql": "f88b42c144d1e3ed23fcb21a9210b8ec"
  },
  "contexto": {
   "tablas": [

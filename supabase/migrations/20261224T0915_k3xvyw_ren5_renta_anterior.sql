@@ -1,6 +1,7 @@
 -- supabase/migrations/20261224T0915_k3xvyw_ren5_renta_anterior.sql
 --
 -- cambia: public.conta_renta_quitar(uuid,uuid[]) · prueba: supabase/staging/sql/20261224_ren5_renta_anterior_prueba.sql
+-- cambia: public.conta_renta_persona · prueba: supabase/staging/sql/20261224_ren5_renta_anterior_prueba.sql
 --
 -- REN5 · LA RENTA DEL AÑO ANTERIOR (Julio, 24/12: «Sí, con vista previa antes de guardar»).
 -- Lo personal del modelo 100 ya presentado (familia, comunidad, casas, alquiler) se guarda una vez y rellena la renta del año siguiente.
