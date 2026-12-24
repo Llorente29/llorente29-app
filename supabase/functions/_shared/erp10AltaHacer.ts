@@ -235,7 +235,7 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
   res.company_id = alta.company_id ?? null;
 
   // 21/12 · Todas sus actividades de baja en ERP10: se pasa, pero como empresa no activa (Julio: «diferenciación clara de activos y no activos»).
-  if (res.company_id && todasDeBaja(propuesta.actividades)) {
+  if (res.company_id && todasDeBaja(propuesta.actividades, new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Madrid" }).format(new Date()))) {
     const { error: ei } = await srv.from("company").update({ is_active: false }).eq("id", res.company_id).eq("is_active", true);
     if (ei) res.avisos.push(`No se ha podido marcar la empresa como no activa: ${ei.message}`);
     else res.avisos.push("Todas sus actividades están de baja en ERP10: queda como empresa no activa.");
