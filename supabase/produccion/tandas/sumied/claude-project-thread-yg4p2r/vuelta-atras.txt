@@ -1,3 +1,3 @@
-# REV2 · la vuelta atrás: las nueve funciones, como estaban, y fuera el disparador y las nuevas. Los tickets que guardó Sumied vuelven a «Por revisar».
-cuenta: scripts/conta/produccion/cuentas/rev2-nuevos-y-tickets.sql
-supabase/vuelta-atras/20261225T0030_yg4p2r_rev2_nuevos_y_tickets.down.sql
+# REV3 · la vuelta atrás: las dos funciones, como estaban, y fuera la llave.
+cuenta: scripts/conta/produccion/cuentas/rev3-tickets-a-cegid.sql
+supabase/vuelta-atras/20261225T0300_yg4p2r_rev3_tickets_a_cegid.down.sql

@@ -183,6 +183,7 @@ begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   insert into public.conta_erp10_salida_empresa (company_id, account_id, encendida, codigo_erp10, largo_subcuenta, desde, recibidas_solas) values (c, a, true, '9001', 8, '2026-10-01', true);
   insert into public.conta_erp10_libro_ingresos (company_id, account_id, modo, actividad) values (c, a, 'libro_ingresos', 1);
+  insert into public.conta_erp10_traida_libros (company_id, account_id, ultima_bien_en, entera_en) values (c, a, now(), now()) on conflict (company_id) do update set ultima_bien_en = now(), entera_en = now();   -- SUB1: con su Cegid recién leído
   insert into public.account_connector (account_id, connector_id, scope, company_id, status, external_account_id) select a, k.id, 'company', c, 'connected', '9001' from public.connector k where k.code = 'erp10';
   if exists (select 1 from public.connector where code = 'erp10') then
     set local session_replication_role = replica;
@@ -193,7 +194,7 @@ begin
     if (select count(*) from public._conta_erp10_gastos_sin_entrar() q where q.doc_id in (w, u) and q.porque ~ 'el IVA en el 19') <> 2 then raise exception 'REV2 · 6c: el aviso no dice por qué no sube un ticket'; end if;
     raise notice 'REV2: la cola de Cegid, comprobada';
   end if;
-  delete from public.account_connector where company_id = c; delete from public.conta_erp10_libro_ingresos where company_id = c; delete from public.conta_erp10_salida_empresa where company_id = c;
+  delete from public.account_connector where company_id = c; delete from public.conta_erp10_traida_libros where company_id = c; delete from public.conta_erp10_libro_ingresos where company_id = c; delete from public.conta_erp10_salida_empresa where company_id = c;
   perform set_config('request.jwt.claims', json_build_object('sub', adm, 'role', 'authenticated')::text, true);
 
   -- 7 · En los libros, a la de la UE no se le quita la marca: deduciría un I.V.A. que no es deducible.
