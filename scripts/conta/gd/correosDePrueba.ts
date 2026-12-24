@@ -135,6 +135,10 @@ async function actuar() {
 }
 
 async function ver() {
+  // Si la cuenta avisa ella misma a sus pagadores, GoCardless no manda nada: la prueba no diría nada de un cliente real.
+  for (const cr of (await gc('GET', '/creditors')).creditors as Fila[]) {
+    console.log(`Cuenta de pruebas: avisa ella misma ${String(cr.merchant_responsible_for_notifications)} · verificación ${String(cr.verification_status)} · páginas propias ${String(cr.custom_payment_pages_enabled)}`)
+  }
   const ya = await clientes()
   for (const c of CASOS) {
     const cliente = ya.get(c.id)
