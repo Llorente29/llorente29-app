@@ -76,3 +76,6 @@ export function etiqueta(p: Pick<Presupuesto, 'estado' | 'aceptado_at' | 'rechaz
   if (p.aceptado_at) return { texto: 'Aceptado, sin pagar', tono: 'accion' }
   return p.rechazado_at ? { texto: 'No le interesa', tono: 'falta' } : { texto: 'Sin contestar', tono: 'duda' }
 }
+
+/** La empresa del despacho, la primera: es la que se propone. Las demás, en su orden. */
+export const propiaPrimero = <T extends { id: string }>(l: readonly T[], propia: string | null): T[] => [...l.filter((x) => x.id === propia), ...l.filter((x) => x.id !== propia)]

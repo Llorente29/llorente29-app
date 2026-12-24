@@ -183,7 +183,7 @@ function Redactar({ cuenta, personas, pasos, abrir, hacer, ocupado, empresas, in
           <label className="tn-campo"><span>Ritmo</span><select className="tar-select" value={b.por_hora} onChange={(e) => poner({ por_hora: Number(e.target.value) })}>{RITMOS.map((r) => <option key={r.valor} value={r.valor}>{r.nombre}</option>)}</select></label>
           <label className="ede-visto"><input type="checkbox" checked={b.en_horario} onChange={(e) => poner({ en_horario: e.target.checked })} />Solo de lunes a viernes, de 9 a 20</label>
           <h2>Así lo recibe {primero?.nombre ?? 'cada cliente'}</h2>
-          <div className="env-muestra"><b>{conNombre(b.asunto, primero?.nombre ?? '') || 'Sin asunto'}</b><p>{conNombre(b.texto, primero?.nombre ?? '')}</p>
+          <div className="env-muestra"><b>{conNombre(b.asunto, primero?.nombre ?? '{nombre}') || 'Sin asunto'}</b><p>{conNombre(b.texto, primero?.nombre ?? '{nombre}')}</p>
             <small>{empresas.find((e) => e.id === b.empresa_id)?.nombre}<br />Si no quieres recibir más correos como este: <u>darme de baja</u></small></div>
         </section>
       </div>
