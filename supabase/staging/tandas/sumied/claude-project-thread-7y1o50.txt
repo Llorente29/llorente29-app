@@ -1,0 +1,4 @@
+# NOC1 · lo que no es una compra (0400) y las fichas de QBO (0410: en staging no está esa empresa y no hace nada).
+supabase/migrations/20261225T0400_7y1o50_noc1_no_es_compra.sql
+supabase/migrations/20261225T0410_7y1o50_noc1_fichas_qbo.sql
+supabase/staging/sql/20261225_7y1o50_noc1_no_es_compra_prueba.sql
