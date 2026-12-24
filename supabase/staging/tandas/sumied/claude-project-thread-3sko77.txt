@@ -1,0 +1,2 @@
+supabase/migrations/20261224T2350_3sko77_bitrix_chat433.sql
+supabase/staging/sql/20261224_3sko77_chat433_prueba.sql

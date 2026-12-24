@@ -11,6 +11,10 @@
 
 import type { Parametros, Tramo } from './parametros2025'
 import { Libro, type Pendiente, type ResultadoArrastres } from './arrastres'
+import { calcularAgraria, type ActividadAgraria } from './agrarias'
+import { calcularMadrid, CASILLAS_MADRID, LIMITES_MADRID, soloPorEdad, type DeduccionesMadrid } from './deduccionesMadrid'
+import { tablaRenta } from './modulos2026'
+import { rendimientoModulos, type DatosModulos } from '../../../../../supabase/functions/_shared/estimacion/modulos.ts'
 
 export type Casillas = Record<string, number>
 
@@ -21,7 +25,8 @@ export interface ConDiscapacidad {
   ayuda?: boolean
 }
 export interface ACargo {
-  tipo: 'numerosa' | 'monoparental' | 'descendiente' | 'ascendiente'
+  /** `conyuge`: con discapacidad, rentas de hasta 8.000 € y sin dar derecho a otro por descendiente o ascendiente. `monoparental`: con dos hijos y sin anualidades. */
+  tipo: 'numerosa' | 'monoparental' | 'descendiente' | 'ascendiente' | 'conyuge'
   meses: number
   parte?: number
   /** Familia numerosa de categoría especial. */
@@ -30,6 +35,42 @@ export interface ACargo {
   hijosDeMas?: number
   /** Cotizado a la Seguridad Social o mutualidad en el año: tope de la deducción sin sus incrementos. Sin tope para quien cobra pensión o paro. */
   cotizado?: number
+}
+
+/** Una actividad en módulos (Anexo II de la Orden). Lo que no se pone, no hay. */
+export type ActividadModulos = Pick<DatosModulos, 'epigrafe' | 'unidades'> & Partial<Omit<DatosModulos, 'ejercicio' | 'epigrafe' | 'unidades'>> & {
+  reintegroSubvenciones?: number
+  irregulares?: number
+  titular?: number
+}
+
+/** Lo pagado en el año (menos lo subvencionado) por cada deducción estatal de la cuota. */
+export interface DeduccionesEstatales {
+  /** Alquiler de la vivienda habitual (art. 68.6, desde 2026). */
+  alquilerVivienda?: number
+  /** Acciones de empresas de nueva o reciente creación. */
+  nuevasEmpresas?: number
+  /** Obras de eficiencia energética: las que bajan la demanda de calefacción y refrigeración, las que bajan el consumo, y las del edificio (con lo que quedó por deducir de años anteriores). */
+  eficienciaDemanda?: number
+  eficienciaConsumo?: number
+  eficienciaEdificio?: number
+  eficienciaEdificioPendiente?: number
+  /** Precio del coche eléctrico, y la instalación del punto de recarga. */
+  vehiculoElectrico?: number
+  puntoRecarga?: number
+  /** Placas solares y otro autoconsumo (solo 2026). */
+  autoconsumoPropio?: number
+  autoconsumoEdificio?: number
+}
+
+/** Rentas netas obtenidas en Ceuta, Melilla o La Palma (art. 68.4 y DA 57.ª), las de cada base. */
+export interface RentasDeCeuta {
+  zona: 'ceuta_melilla' | 'la_palma'
+  general?: number
+  ahorro?: number
+  /** Las de fuera que también valen: tres años de residencia y un tercio del patrimonio allí. El motor las deja en lo obtenido dentro. */
+  fueraGeneral?: number
+  fueraAhorro?: number
 }
 
 export interface Datos {
@@ -50,6 +91,15 @@ export interface Datos {
    * justificación, que es por contribuyente. `modalidad`: la de su titular
    * (art. 28.1 RIRPF: todas las de un contribuyente en la misma); si falta, la de `datos.modalidad`.
    */
+  /** Actividades en módulos, y agrícolas, ganaderas o forestales en módulos. */
+  modulos?: ActividadModulos[]
+  agrarias?: ActividadAgraria[]
+  /** Sus actividades en estimación directa se hacen en Ceuta (otra difícil justificación en 2026). */
+  actividadEnCeuta?: boolean
+  deduccionesEstatales?: DeduccionesEstatales
+  ceutaMelilla?: RentasDeCeuta
+  /** Las deducciones de la Comunidad de Madrid, menos el alquiler (1129) y los ascendientes. */
+  deduccionesMadrid?: DeduccionesMadrid
   actividades?: { casillas: Casillas; inicio?: boolean; titular?: number; modalidad?: 'normal' | 'simplificada' }[]
   /**
    * Rendimientos del trabajo irregulares del art. 18.2 (incluidos ya en
@@ -83,8 +133,9 @@ export interface Datos {
   /**
    * Ganancias que no vienen de vender nada (art. 33.1), a la base general: lo ganado y lo perdido en el
    * juego (lo perdido solo resta hasta lo ganado, art. 33.5.d) y las demás (ayudas, subvenciones, premios…), ya sin las exentas.
+   * `perdidas`: las demás pérdidas que no vienen de una venta (0419); restan de las ganancias y, después, hasta el 25 % de los rendimientos (art. 48).
    */
-  otrasGanancias?: { juego?: { ganado: number; perdido: number }; demas?: number }
+  otrasGanancias?: { juego?: { ganado: number; perdido: number }; demas?: number; perdidas?: number }
   /**
    * Inmuebles a disposición del titular (art. 85): valor catastral que le
    * corresponde, porcentaje (2, o 1,1 si el valor se revisó y entró en vigor
@@ -117,7 +168,9 @@ export interface Datos {
    * titular. `gastos` sin la amortización del inmueble, que sale del 3 % de
    * `baseAmortizacion`. `reduccion` en % (art. 23.2): 60 si el contrato es de
    * antes del 26/05/2023, 50 general, 70 o 90 en los casos de la Ley 12/2023;
-   * 0 si no es vivienda.
+   * 0 si no es vivienda. Los contratos desde el 1/12/2026 van con la escala
+   * nueva (RDL 29/2026; DT 38.ª): del 15 al 100 según la renta y el inquilino,
+   * y 80 en la prórroga tácita.
    */
   /**
    * Transmisiones del ahorro (arts. 33–35 y 49): fondos, acciones, otros
@@ -127,7 +180,7 @@ export interface Datos {
    * que no se integra (recompra en 2 meses, art. 33.5).
    */
   transmisiones?: { tipo: 'fondo' | 'accion' | 'otro' | 'inmueble'; transmision: number; adquisicion: number; noComputable?: boolean }[]
-  inmueblesAlquilados?: { ingresos: number; gastos: number; baseAmortizacion?: number; reduccion: 0 | 50 | 60 | 70 | 90; referencia?: string; financiacionReparacion?: number }[]
+  inmueblesAlquilados?: { ingresos: number; gastos: number; baseAmortizacion?: number; reduccion: ReduccionAlquiler; referencia?: string; financiacionReparacion?: number }[]
   /**
    * Importes pendientes de años anteriores al empezar el ejercicio (paso 7).
    * Mejor dicho: lo que se pudo arrastrar. Sin esta lista el motor calcula
@@ -136,6 +189,8 @@ export interface Datos {
    */
   arrastres?: Pendiente[]
 }
+
+export type ReduccionAlquiler = 0 | 15 | 20 | 25 | 30 | 40 | 50 | 60 | 70 | 80 | 85 | 90 | 95 | 100
 
 export interface Prevision {
   propias: number
@@ -162,9 +217,18 @@ export interface Resultado {
   traza: Paso[]
   /** Casillas calculadas de las actividades además de la primera. */
   actividades?: Casillas[]
+  /** Casillas de cada actividad en módulos (1465–1481) y de cada agraria (1536–1555). */
+  modulos?: Casillas[]
+  agrarias?: Casillas[]
+  /** Rendimiento neto de todas las actividades antes de sus reducciones: el del 30 % de la previsión social. */
+  rendimientoActividades?: number
   /** Arrastres del año: lo aplicado, lo que queda para el siguiente y lo que caduca (§2). */
   arrastres?: ResultadoArrastres
 }
+
+/** Dos deducciones de 2026 que aún no tienen casilla: la AEAT publica el modelo hacia marzo de 2027. Aquí llevan el artículo que las crea. */
+export const ALQUILER_2026 = 'art. 68.6'
+export const AUTOCONSUMO_2026 = 'DA 62.ª'
 
 /** Redondeo al céntimo, mitad hacia arriba (sobre el valor absoluto). */
 export function redondear(x: number): number {
@@ -210,6 +274,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   const libro = new Libro(datos.arrastres, p.ejercicio, p)
   // La misma partida no puede entrar dos veces: como casilla (dato) y en la lista.
   if (datos.arrastres?.some((x) => x.tipo === 'perdida_ahorro') && v('0439') !== 0) throw new Error('Pérdidas del ahorro: llegan como casilla (0439) y en `arrastres`; usa una sola')
+  if (datos.arrastres?.some((x) => x.tipo === 'perdida_general') && suma('0431', '0434') !== 0) throw new Error('Pérdidas de la base general: llegan como casillas (0431 y 0434) y en `arrastres`; usa una sola')
   if (datos.arrastres?.some((x) => x.tipo === 'base_general_negativa') && suma('1380', '1382', '1385', '1388') !== 0) throw new Error('Bases liquidables negativas: llegan como casillas (1380–1388) y en `arrastres`; usa una sola')
 
   // ── Actividades económicas en estimación directa (arts. 28–32) ──
@@ -237,7 +302,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   const hayActividad = bloques.length > 0
   const actividades: Casillas[] = []
   if (hayActividad) {
-    const dj = p.dificilJustificacion
+    const dj = { ...p.dificilJustificacion, porcentaje: datos.actividadEnCeuta ? p.dificilJustificacion.porcentajeCeuta ?? p.dificilJustificacion.porcentaje : p.dificilJustificacion.porcentaje }
     // Primera pasada: ingresos, gastos y (0221) de cada actividad.
     for (const [n, b] of bloques.entries()) {
       const g = (k: string) => b.cc[k] ?? 0
@@ -293,9 +358,39 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     pon('0231', sumaAct('0226'), bloques.length > 1 ? 'Suma de los rendimientos netos de todas las actividades' : 'Suma de rendimientos netos reducidos')
     if (bloques.length > 1 || !bloques[0].principal) pon('0234', sumaAct('0234'), 'Inicio de actividad: suma de todas las actividades')
   }
+  // ── Actividades en estimación objetiva: módulos (Anexo II de la Orden) y agrarias (Anexo I) ──
+  const enModulos: Casillas[] = (datos.modulos ?? []).map((a, k) => {
+    const x = rendimientoModulos({
+      asalariadosAnterior: null, amortizacion: 0, transporte: null, pequena: null, temporadaDias: null, inicio: null, gastosExtraordinarios: 0, otrasPercepciones: 0,
+      ...a, ejercicio: p.ejercicio,
+    }, null, undefined, tablaRenta(p.ejercicio, a.epigrafe))
+    if (!x.ok) throw new Error(`Módulos, epígrafe ${a.epigrafe}: ${x.falta}`)
+    const cc: Casillas = {
+      '1465': x.previo, '1466': x.empleo.importe, '1467': x.amortizacion, '1468': x.minorado, '1474': x.modulos, '1475': x.reduccion.importe,
+      '0238': a.reintegroSubvenciones ?? 0, '1477': x.gastosExtraordinarios, '1478': x.otrasPercepciones,
+    }
+    cc['1479'] = x.neto - cc['0238']
+    cc['1480'] = a.irregulares ?? 0
+    cc['1481'] = cc['1479'] - cc['1480']
+    const que = `Módulos ${k + 1} (${a.epigrafe})`
+    for (const l of x.lineas) if (l.unidades) traza.push({ casilla: '1465', importe: l.cuantia, como: `${que}: ${l.texto}, ${l.unidades} × ${l.importe / 100} €` })
+    for (const i of x.indices) traza.push({ casilla: '1474', importe: i.despues, como: `${que}: índice ${i.indice}, ${i.factor}` })
+    traza.push({ casilla: '1479', importe: cc['1479'], como: `${que}: ${x.modulos / 100} € − ${x.reduccion.pct} % de reducción general ${x.reduccion.importe / 100} € (${x.reduccion.norma})` })
+    return cc
+  })
+  if (enModulos.length) pon('1482', enModulos.reduce((a, x) => a + x['1481'], 0), 'Módulos: suma de los rendimientos netos reducidos de las actividades')
+  if (datos.agrarias?.length && p.ejercicio !== 2026) throw new Error(`Faltan los índices de agricultura y ganadería en módulos de ${p.ejercicio}`)
+  const enAgrarias: Casillas[] = (datos.agrarias ?? []).map((a, k) => {
+    const x = calcularAgraria(a)
+    for (const como of x.pasos) traza.push({ casilla: '1553', importe: x.casillas['1553'], como: `Agraria ${k + 1}: ${como}` })
+    return x.casillas
+  })
+  if (enAgrarias.length) pon('1558', enAgrarias.reduce((a, x) => a + x['1555'], 0), 'Agrarias en módulos: suma de los rendimientos netos reducidos')
+  const objetivas = suma('1482', '1558')
+  const hayObjetiva = enModulos.length + enAgrarias.length > 0
   // Rendimiento neto de todas las actividades antes de reducciones, y (0224) total (para la previsión social).
-  const netoActividades = hayActividad ? v('0231') : 0
-  const neto224 = bloques.reduce((a, b) => a + (b.cc['0224'] ?? 0), 0)
+  const netoActividades = (hayActividad ? v('0231') : 0) + objetivas
+  const neto224 = bloques.reduce((a, b) => a + (b.cc['0224'] ?? 0), 0) + enModulos.reduce((a, x) => a + x['1479'], 0) + enAgrarias.reduce((a, x) => a + x['1553'], 0)
 
   // ── Rendimientos del trabajo (arts. 17–20) ──
   const hayTrabajo = suma('0003', '0004', '0008', '0009', '0010', '0024') !== 0
@@ -374,11 +469,13 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     pon('0425', Math.max(0, v('0423') - v('0422')), 'Saldo negativo de ganancias y pérdidas del ahorro (art. 49.1.b)')
   }
   if (datos.otrasGanancias) {
-    const { juego, demas = 0 } = datos.otrasGanancias
+    const { juego, demas = 0, perdidas = 0 } = datos.otrasGanancias
     if (juego) pon('0290', Math.max(0, juego.ganado - juego.perdido), 'Juego: lo ganado menos lo perdido, sin bajar de cero (art. 33.5.d)')
     if (demas) pon('0306', demas, 'Otras ganancias que no vienen de una venta')
     pon('0418', suma('0290', '0306'), 'Ganancias de la base general')
-    pon('0420', v('0418'), 'Saldo de ganancias y pérdidas de la base general')
+    if (perdidas) pon('0419', perdidas, 'Pérdidas de la base general')
+    pon('0420', Math.max(0, v('0418') - v('0419')), 'Saldo positivo de ganancias y pérdidas de la base general')
+    if (v('0419') > v('0418')) pon('0421', v('0419') - v('0418'), 'Saldo negativo de ganancias y pérdidas de la base general')
   }
   const otrasRentas = [netoActividades, v('0038'), v('0149'), v('0155'), v('0420'), v('0424'), v('1605')]
     .filter((x) => x > 0)
@@ -399,18 +496,30 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   }
 
   // Reducción del art. 32.2.3.º, que mira todas las rentas no exentas.
-  if (hayActividad) {
+  if (hayActividad || hayObjetiva) {
     const ra = p.reduccionActividad
-    const rentas = v('0231') + Math.max(0, v('0022')) + otrasRentas - Math.max(0, netoActividades)
+    const rentas = netoActividades + Math.max(0, v('0022')) + otrasRentas - Math.max(0, netoActividades)
     let red = 0
     // No se suma a la del trabajo: si ya se aplicó la del art. 20, esta no
     // (lo confirma la muestra de 2025: renta #8).
-    if (v('0231') > 0 && rentas < ra.tope && v('0023') === 0) {
+    if (netoActividades > 0 && rentas < ra.tope && v('0023') === 0) {
       red = rentas <= ra.umbral ? ra.maxima : ra.maxima - redondear(ra.pendiente * (rentas - ra.umbral))
     }
-    red = Math.max(0, Math.min(red, v('0231') - v('0234')))
-    pon('0233', red, 'Reducción por rentas bajas de actividades (art. 32.2.3.º)')
-    pon('0235', v('0231') - v('0233') - v('0234'), '(0231) − (0233) − (0234)')
+    // Es una sola para todas las actividades: primero en las de directa, luego en módulos y luego en las agrarias, sin dejar ninguna en negativo.
+    red = Math.max(0, Math.min(red, netoActividades - v('0234')))
+    const cabe = (x: number) => { const y = Math.max(0, Math.min(red, x)); red -= y; return y }
+    if (hayActividad) {
+      pon('0233', cabe(v('0231') - v('0234')), 'Reducción por rentas bajas de actividades (art. 32.2.3.º)')
+      pon('0235', v('0231') - v('0233') - v('0234'), '(0231) − (0233) − (0234)')
+    }
+    if (enModulos.length) {
+      pon('1483', cabe(v('1482')), 'Reducción por rentas bajas de actividades, en módulos (art. 32.2.3.º)')
+      pon('1484', v('1482') - v('1483'), '(1482) − (1483)')
+    }
+    if (enAgrarias.length) {
+      pon('1559', cabe(v('1558')), 'Reducción por rentas bajas de actividades, en las agrarias (art. 32.2.3.º)')
+      pon('1560', v('1558') - v('1559'), '(1558) − (1559)')
+    }
   }
 
   // ── Capital mobiliario (arts. 21–26) ──
@@ -422,7 +531,20 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   }
 
   // ── Integración y compensación (arts. 45–49) ──
-  pon('0432', suma('0025', '0156', '0155', '0235', '1605'), 'Trabajo + inmuebles + imputaciones + actividades + atribuciones')
+  pon('0432', suma('0025', '0156', '0155', '0235', '1484', '1560', '1605'), 'Trabajo + inmuebles + imputaciones + actividades + atribuciones')
+  // Compensación en la base general (art. 48.b): lo pendiente de años anteriores, primero contra las ganancias del año; y contra los
+  // rendimientos, primero lo negativo del año y luego lo que quede pendiente, sin pasar entre los dos del 25 % de (0432).
+  {
+    const previas = libro.aplicar('perdida_general', Math.max(0, v('0420')))
+    if (previas > 0) pon('0431', previas, 'Pérdidas de la base general de años anteriores contra las ganancias del año (art. 48)')
+    const tope = redondear((Math.max(0, v('0432')) * p.compensacionGeneral) / 100)
+    if (v('0421') > 0) {
+      pon('0433', Math.min(v('0421'), tope), `Pérdidas del año de la base general, hasta el ${p.compensacionGeneral} % de (0432) (art. 48)`)
+      libro.nuevo('perdida_general', v('0421') - v('0433'))
+    }
+    const resto = libro.aplicar('perdida_general', Math.max(0, tope - v('0433')))
+    if (resto > 0) pon('0434', resto, `Pérdidas de la base general de años anteriores contra los rendimientos, dentro del mismo ${p.compensacionGeneral} % (art. 48)`)
+  }
   pon('0435', v('0420') - v('0431') + v('0432') - v('0433') - v('0434'), '(0420) − (0431) + (0432) − (0433) − (0434)')
 
   const rcm = v('0041')
@@ -618,14 +740,16 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
 
     if (auto.alquiler && v('1129') > 0) {
       const a = auto.alquiler
-      pon('1130', Math.min(redondear((v('1129') * a.porcentaje) / 100), a.tope), `Alquiler de vivienda: ${a.porcentaje} %, máximo ${a.tope / 100} €`)
+      const base = Math.max(0, v('0435')) + v('0460'), l = LIMITES_MADRID.acogidosYAlquiler[datos.conjunta ? 'conjunta' : 'individual'], u = datos.deduccionesMadrid?.unidad
+      // Arts. 8 y 18.1: la edad en una conjunta la mira quien la prepara, porque puede ser la del otro.
+      const no = !datos.conjunta && datos.edad >= 40 ? 'es para menores de 40 años' : base > l ? `su base imponible pasa de ${l / 100} €`
+        : u && base + u.otrasBases > LIMITES_MADRID.unidad ? `las bases de la unidad familiar pasan de ${LIMITES_MADRID.unidad / 100} €` : v('1129') * 5 <= base ? 'lo pagado no pasa del 20 % de su base imponible' : null
+      pon('1130', no ? 0 : Math.min(redondear((v('1129') * a.porcentaje) / 100), a.tope), no ? `Alquiler de vivienda: no le corresponde, ${no}` : `Alquiler de vivienda: ${a.porcentaje} %, máximo ${a.tope / 100} €`)
     }
     if (auto.cuidadoAscendientes && datos.ascendientes?.length) {
       const imp = auto.cuidadoAscendientes
       pon('1115', datos.ascendientes.reduce((a, d) => a + redondear(imp * (d.parte ?? 1)), 0), `Cuidado de ascendientes: ${imp / 100} € por cada uno, a partes iguales si son varios (${auto.cita})`)
     }
-    // Las demás deducciones autonómicas aún son dato (casilla «otrasAutonomicas» = 9564).
-    pon('0564', suma('1130', '1115', '9564'), 'Suma de deducciones autonómicas')
   }
 
   // ── Deducciones y cuota líquida (arts. 67–70, 77–78) ──
@@ -643,11 +767,65 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   }
   if (v('0698') > 0) pon('0547', v('0698'), 'Vivienda habitual, parte estatal')
   if (v('0699') > 0) pon('0548', v('0699'), 'Vivienda habitual, parte autonómica')
-  pon('0570', Math.max(0, v('0545') - suma('0547', '0552')), 'Cuota líquida estatal')
-  pon('0585', v('0570'), 'Cuota líquida estatal incrementada')
+  if (datos.deduccionesEstatales) {
+    const d = datos.deduccionesEstatales
+    /** Un porcentaje de lo pagado, hasta la base máxima. */
+    const de = (k: string, pagado: number | undefined, t: { porcentaje: number; baseMaxima: number }, que: string) => {
+      if (pagado) pon(k, redondear((Math.min(pagado, t.baseMaxima) * t.porcentaje) / 100), `${que}: ${t.porcentaje} % de lo pagado, base máxima ${t.baseMaxima / 100} €`)
+    }
+    de('0549', d.nuevasEmpresas, p.nuevasEmpresas, 'Empresas de nueva o reciente creación (art. 68.1)')
+    de('1662', d.eficienciaDemanda, p.eficiencia.demanda, 'Obras que bajan la demanda de calefacción y refrigeración (DA 50.ª)')
+    de('1670', d.eficienciaConsumo, p.eficiencia.consumo, 'Obras que bajan el consumo de energía (DA 50.ª)')
+    const edificio = (d.eficienciaEdificioPendiente ?? 0) + (d.eficienciaEdificio ?? 0)
+    de('1679', edificio, p.eficiencia.edificio, 'Rehabilitación energética del edificio (DA 50.ª)')
+    if (edificio > p.eficiencia.edificio.baseMaxima) traza.push({ casilla: '1680', importe: edificio - p.eficiencia.edificio.baseMaxima, como: 'Rehabilitación del edificio que no cabe en la base de este año: se puede deducir en los 4 siguientes, sin pasar de 15.000 € entre todos' })
+    if (suma('1662', '1670', '1679')) pon('0567', suma('1662', '1670', '1679'), 'Obras de eficiencia energética: (1662) + (1670) + (1679)')
+    de('0607', d.vehiculoElectrico, p.electrico.vehiculo, 'Vehículo eléctrico (DA 58.ª)')
+    de('0608', d.puntoRecarga, p.electrico.recarga, 'Punto de recarga (DA 58.ª)')
+    const alq = p.alquilerVivienda
+    if (d.alquilerVivienda) {
+      if (!alq) throw new Error(`La deducción estatal por alquiler no existe en ${p.ejercicio}: empieza en 2026 (la de contratos anteriores a 2015 va en las casillas 0562 y 0563)`)
+      const base = Math.max(0, v('0435')) + v('0460')
+      const maxima = base >= alq.hasta ? 0 : alq.baseMaxima - (base > alq.desde ? redondear(alq.pendiente * (base - alq.desde)) : 0)
+      pon(ALQUILER_2026, redondear((Math.min(d.alquilerVivienda, maxima) * alq.porcentaje) / 100), `Alquiler de la vivienda habitual (art. 68.6): ${alq.porcentaje} % de lo pagado, base máxima ${maxima / 100} € con una base imponible de ${base / 100} €`)
+    }
+    const auc = p.autoconsumo
+    if (d.autoconsumoPropio || d.autoconsumoEdificio) {
+      if (!auc) throw new Error(`La deducción por autoconsumo no existe en ${p.ejercicio}: es solo de 2026`)
+      const comun = Math.min(d.autoconsumoEdificio ?? 0, auc.baseMaxima), propio = Math.min(d.autoconsumoPropio ?? 0, auc.baseMaxima - comun)
+      pon(AUTOCONSUMO_2026, redondear((comun * auc.edificio) / 100) + redondear((propio * auc.propio) / 100), `Autoconsumo renovable (DA 62.ª): ${auc.edificio} % en el edificio y ${auc.propio} % en un inmueble propio, base máxima ${auc.baseMaxima / 100} € entre las dos`)
+    }
+  }
+  if (datos.ceutaMelilla) {
+    // Cada base con sus cuotas (manual de Renta 2025, capítulo 16, ejemplo de Ceuta): 60 % × cuotas ÷ base × rentas de allí, truncado al céntimo como en el ejemplo.
+    const z = datos.ceutaMelilla
+    const dentro = [Math.max(0, z.general ?? 0), Math.max(0, z.ahorro ?? 0)]
+    let fuera = dentro[0] + dentro[1]
+    const con = (de: number, x: number | undefined) => { const y = Math.min(fuera, Math.max(0, x ?? 0)); fuera -= y; return de + y }
+    const parte = (cuotas: number, base: number, rentas: number) => (base > 0 ? Math.floor((cuotas * Math.min(base, rentas) * p.ceutaMelilla) / (base * 100) + 1e-6) : 0)
+    const total = parte(suma('0532', '0533'), bLG, con(dentro[0], z.fueraGeneral)) + parte(suma('0540', '0541'), v('0510'), con(dentro[1], z.fueraAhorro))
+    const [e, a] = z.zona === 'la_palma' ? ['0544', '0584'] : ['0560', '0561']
+    const como = z.zona === 'la_palma' ? 'Residencia en La Palma (DA 57.ª)' : 'Rentas obtenidas en Ceuta o Melilla (art. 68.4)'
+    pon(e, total - Math.floor(total / 2), `${como}: ${p.ceutaMelilla} % de las cuotas que corresponden a esas rentas, mitad estatal`)
+    pon(a, Math.floor(total / 2), `${como}: mitad autonómica`)
+  }
+  if (datos.deduccionesMadrid && datos.ccaa !== 'MADRID') throw new Error('Las deducciones de Madrid son solo para quien vive en Madrid')
   if (auto) {
-    pon('0571', Math.max(0, v('0546') - suma('0548', '0553', '0564')), 'Cuota líquida autonómica')
-    pon('0586', v('0571'), 'Cuota líquida autonómica incrementada')
+    if (datos.deduccionesMadrid) {
+      const suyas = calcularMadrid(datos.conjunta ? datos.deduccionesMadrid : soloPorEdad(datos.deduccionesMadrid, datos.edad), {
+        ejercicio: p.ejercicio, conjunta: !!datos.conjunta, descendientes: datos.descendientes?.length ?? 0, baseImponible: Math.max(0, v('0435')) + v('0460'), baseLiquidable: bLG + v('0510'),
+        cuotaIntegra: v('0546'), otrasDeducciones: suma('0548', '0551', '0553', '0555', '0557', '0503', '0559', '0509', '0561', '0584', '0563', '0566', '1130', '1115', '9564'),
+      })
+      for (const x of suyas) pon(x.casilla, x.importe, x.como)
+    }
+    // Las de las demás comunidades aún son dato: su importe total (9564).
+    pon('0564', suma('1130', '1115', '9564', ...CASILLAS_MADRID), 'Suma de deducciones autonómicas')
+  }
+  pon('0570', Math.max(0, v('0545') - suma('0547', '0549', '0550', '0552', '0554', '0556', '0502', '0558', '0508', '0560', '0544', '0562', ALQUILER_2026, '0567', '0607', '0608', AUTOCONSUMO_2026, '0565')), 'Cuota líquida estatal')
+  pon('0585', suma('0570', '0568', '0582', '0572', '0573', '0574', '0576'), 'Cuota líquida estatal incrementada')
+  if (auto) {
+    pon('0571', Math.max(0, v('0546') - suma('0548', '0551', '0553', '0555', '0557', '0503', '0559', '0509', '0561', '0584', '0563', '0564', '0566')), 'Cuota líquida autonómica')
+    pon('0586', suma('0571', '0569', '0583', '0577', '0578', '0579', '0581', '0504'), 'Cuota líquida autonómica incrementada')
     pon('0671', v('0586'), 'Cuota líquida autonómica incrementada')
     pon('0675', v('0586'), 'IRPF que corresponde a la comunidad')
   }
@@ -687,12 +865,15 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     const cita = '(art. 81 bis)'
     if (de('descendiente')) pon('0623', de('descendiente'), `Deducción por descendientes con discapacidad a cargo ${cita}`)
     if (de('ascendiente')) pon('0636', de('ascendiente'), `Deducción por ascendientes con discapacidad a cargo ${cita}`)
-    if (de('numerosa', 'monoparental')) pon('0660', de('numerosa', 'monoparental'), `Deducción por familia numerosa o monoparental con dos hijos ${cita}`)
+    if (de('conyuge')) pon('0248', de('conyuge'), `Deducción por cónyuge con discapacidad a cargo ${cita}`)
+    if (de('numerosa')) pon('0660', de('numerosa'), `Deducción por familia numerosa ${cita}`)
+    if (de('monoparental')) pon('0662', de('monoparental'), `Deducción por ascendiente con dos hijos sin anualidades por alimentos ${cita}`)
   }
   // Cada deducción y, sumando, lo ya cobrado por adelantado de ella.
-  pon('0670', v('0610') - v('0611') + v('0612') - v('0613') - v('0623') + v('0624') - v('0636') + v('0637') - v('0660') + v('0661'), 'Resultado de la declaración')
+  pon('0670', v('0610') - v('0611') + v('0612') - v('0613') - v('0623') + v('0624') - v('0636') + v('0637') - v('0248') + v('0249') - v('0660') + v('0661') - v('0662') + v('0663') + suma('0664', '0666', '0669'), 'Resultado de la declaración')
 
   const arrastres = libro.hayAlgo() ? libro.cerrar() : undefined
   for (const a of libro.avisos) traza.push({ casilla: '', importe: 0, como: a })
-  return { casillas: c, traza, ...(actividades.length ? { actividades } : {}), ...(arrastres ? { arrastres } : {}) }
+  return { casillas: c, traza, ...(actividades.length ? { actividades } : {}), ...(enModulos.length ? { modulos: enModulos } : {}), ...(enAgrarias.length ? { agrarias: enAgrarias } : {}),
+    ...(hayActividad || hayObjetiva ? { rendimientoActividades: neto224 } : {}), ...(arrastres ? { arrastres } : {}) }
 }

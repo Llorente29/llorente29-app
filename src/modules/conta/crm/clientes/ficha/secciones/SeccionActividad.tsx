@@ -6,7 +6,7 @@ import { borrarNota, fijarNota } from '@/modules/conta/crm/clientes/ficha/api'
 import { Escribir } from '@/modules/conta/crm/clientes/ficha/Escribir'
 import { datosClave, haceCuanto, type ClaseMomento, type Momento } from '@/modules/conta/crm/clientes/ficha/modelo'
 import {
-  cuentas, fechaDeFila, filtrar, filtrosActivos, gruposTiempo, quitar, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad,
+  cuentas, fechaDeFila, filtrar, filtrosActivos, gruposTiempo, juntarRepetidos, quitar, SIN_FILTRO, TIPOS_ACTIVIDAD, type FiltroActividad, type MomentoJunto,
 } from '@/modules/conta/crm/clientes/ficha/modeloActividad'
 import { Esqueleto, useAviso, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { ElegirOpcion } from '@/modules/conta/crm/clientes/ficha/v4/ElegirOpcion'
@@ -51,7 +51,10 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
   // El ruido de importación de Bitrix24, plegado en una línea (se despliega al pulsarla; con el filtro «Bitrix24», tal cual).
   const [verImportados, setVerImportados] = useState(false)
   const plegado = useMemo(() => plegarImportacion(vistos.filter((m) => !m.nota?.fijada), verImportados || filtro.tipo === 'crm'), [vistos, verImportados, filtro.tipo])
-  const resto = plegado.resto
+  // CRML1 · Los cambios iguales y seguidos del mismo día, en una línea que se despliega.
+  const resto = useMemo(() => juntarRepetidos(plegado.resto), [plegado.resto])
+  const [desplegados, setDesplegados] = useState<ReadonlySet<string>>(new Set())
+  const desplegar = (id: string) => setDesplegados((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n })
   // Revisión 3 · Como la maqueta: «Esta semana» y los meses, sin cabecera por día (la fecha va a la derecha de cada fila).
   const grupos = useMemo(() => gruposTiempo(resto.slice(0, limite), ahora), [resto, limite, ahora])
   const activos = filtrosActivos(filtro)
@@ -73,7 +76,7 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
       avisar(`No se ha podido: ${(e as Error).message}`, { mal: true })
     }
   }
-  const pintar = (m: Momento, enFijada = false) => {
+  const pintar = (m: MomentoJunto, enFijada = false) => {
     const I = enFijada ? Pin : iconoDe(m)
     const n = m.nota
     return (
@@ -88,6 +91,14 @@ export default function SeccionActividad({ ctx }: { ctx: ContextoFicha }) {
           {m.de && m.id.startsWith('cobro:') && <div className="fc-tenue">{m.de}</div>}
           {/* Revisión 3 · Caja solo para lo que escribe el cliente (mensajes) y la nota fijada; notas, llamadas y lo demás, llano. */}
           {m.texto && (enFijada || m.clase === 'conversacion' ? <p className={`fc-momento-cuerpo${n ? ' fc-momento-nota' : ''}`}>{m.texto}</p> : <div className="fc-momento-llano">{m.texto}</div>)}
+          {m.repetidos && (
+            <>
+              <button type="button" className="fc-act-veces" aria-expanded={desplegados.has(m.id)} onClick={() => desplegar(m.id)}>
+                {num(m.repetidos.length)} veces<ChevronDown size={12} aria-hidden className={desplegados.has(m.id) ? 'f4-girado' : undefined} />
+              </button>
+              {desplegados.has(m.id) && <ul className="fc-act-repetidos">{m.repetidos.map((r) => <li key={r.id}><span>{r.de ?? 'Sin nombre de ficha'}</span><span className="fc-tenue">{fechaDeFila(r.at, ahora)}</span></li>)}</ul>}
+            </>
+          )}
           {n && n.tipo !== 'sistema' && (
             <div className="fc-momento-acc">
               <button className="eq-boton eq-boton-chico" onClick={() => void sobreNota(m, n.fijada ? 'soltar' : 'fijar')}>

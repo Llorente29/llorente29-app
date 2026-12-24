@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1693-1",
+  "pr": 1693,
+  "fecha": "2026-12-24T13:40:22Z",
+  "producto": "sumied",
+  "apartado": "CRM",
+  "frase": "las listas de Embudos, Tareas y Clientes salen a Excel, y en Embudos y Tareas eliges qué columnas ves y en qué orden.",
+  "ruta": null
+ },
+ {
+  "id": "1693-2",
+  "pr": 1693,
+  "fecha": "2026-12-24T13:40:22Z",
+  "producto": "sumied",
+  "apartado": "Bandeja",
+  "frase": "ocupa toda la pantalla, caben más conversaciones y en el móvil la lista empieza arriba.",
+  "ruta": null
+ },
+ {
+  "id": "1693-3",
+  "pr": 1693,
+  "fecha": "2026-12-24T13:40:22Z",
+  "producto": "sumied",
+  "apartado": "Ficha del cliente",
+  "frase": "los cambios iguales de Bitrix24 van en una sola línea, que se abre para verlos todos.",
+  "ruta": null
+ }
+]

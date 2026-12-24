@@ -15,6 +15,8 @@ import type { DatosEstimacion } from './useEstimacion'
 
 /** Lo ya pagado de la renta del año: las retenciones de los libros y los 130. */
 export interface PagosDelAnio {
+  /** El pago fraccionado que presenta: sin poner, el 130; en módulos, el 131. */
+  modelo?: '131'
   /** Lo retenido por sus clientes en el año (0599). Nunca negativo. */
   retenciones: number
   /** La suma de los 130 presentados que salieron a ingresar (0604). */

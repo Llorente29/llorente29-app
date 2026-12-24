@@ -49,7 +49,7 @@ export function resumenCyn(filas: readonly FilaEstado[], pendientes: number): { 
   if (rojas) return { texto: `${rojas} ${rojas === 1 ? 'caducado' : 'caducados'}`, rojo: true }
   const sinDato = filas.filter((x) => x.estado === 'Sin dato').length
   if (sinDato) return { texto: `${sinDato} sin dato`, rojo: false }
-  return { texto: pendientes ? `${pendientes} notificaciones por abrir` : 'Todo en orden', rojo: false }
+  return { texto: pendientes ? `${pendientes} ${pendientes === 1 ? 'notificación' : 'notificaciones'} por mirar` : 'Todo en orden', rojo: false }
 }
 
 export interface FilaNotificacion { id: string; titulo: string; estado: string; tono: TonoChip; plazo: string }
@@ -58,10 +58,10 @@ export interface FilaNotificacion { id: string; titulo: string; estado: string; 
 export function ultimasNotificaciones(f: FichaCliente, ahora: Date, max = 5): { filas: FilaNotificacion[]; total: number; sinAbrir: number } {
   const orden = [...f.notificaciones].sort((a, b) => b.puesta_at.localeCompare(a.puesta_at))
   const filas = orden.slice(0, max).map((n): FilaNotificacion => {
-    const tono: TonoChip = n.estado_ver === 'sin_abrir' ? 'ambar' : n.estado_ver === 'caducada' ? 'rojo' : n.estado_ver === 'abierta' ? 'azul' : 'gris'
-    const plazo = n.estado_ver === 'sin_abrir' ? `Abrir antes del ${fecha(n.abrir_hasta)}`
+    const tono: TonoChip = n.estado_ver === 'sin_abrir' || n.estado_ver === 'por_revisar' ? 'ambar' : n.estado_ver === 'caducada' ? 'rojo' : n.estado_ver === 'abierta' ? 'azul' : 'gris'
+    const plazo = n.estado_ver === 'por_revisar' ? 'Falta ponerlo: puede estar corriendo' : n.estado_ver === 'sin_abrir' ? `Abrir antes del ${fecha(n.abrir_hasta)}`
       : n.plazo_hasta ? `Contestar antes del ${fecha(n.plazo_hasta)}${diasHasta(n.plazo_hasta, ahora) < 0 ? ' · vencido' : ''}` : '—'
     return { id: n.id, titulo: `${TIPOS_NOTIFICACION[n.tipo] ?? n.tipo} · ${n.asunto}`, estado: ESTADOS[n.estado_ver] ?? n.estado_ver, tono, plazo }
   })
-  return { filas, total: orden.length, sinAbrir: orden.filter((n) => n.estado_ver === 'sin_abrir').length }
+  return { filas, total: orden.length, sinAbrir: orden.filter((n) => n.estado_ver === 'sin_abrir' || n.estado_ver === 'por_revisar').length }
 }

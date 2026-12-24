@@ -1,0 +1,6 @@
+# SUB1 · lo de los autónomos sube solo a Cegid, y de Cegid a Sumied, sin duplicar (Julio, 24/12: «sí, hazlo… para todos y para los futuros… NO SE VA A DUPLICAR»).
+# Rama claude-project-thread-37z6yz. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. CAMBIA 6 funciones con su respaldo; crea 7 y un cron, solo del servicio.
+# Enciende la traída de los libros de Cegid (en «mirar» desde el 22/12) y elige los nueve primeros clientes. No mete, casa ni sube ninguna factura: lo hacen después las pasadas, una a una.
+# Solo lo del 01/10/2026 en adelante y con el trimestre abierto. Nada va a clientes y nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/sub1-subida-sola.sql
+supabase/migrations/20261225T0200_37z6yz_sub1_subida_sola_sin_duplicar.sql

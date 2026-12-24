@@ -49,6 +49,9 @@ export type FacturaModelo = {
   store_address?: string | null
   period_from?: string | null
   period_to?: string | null
+  /** NOC1 · Qué es el documento de verdad (no todo lo que llega es una factura) y, si es un justificante de pago, qué factura paga. */
+  document_kind?: string | null
+  paid_invoice_number?: string | null
 }
 
 /** Lo que devuelve el modelo con el modo factura: lo de siempre y «factura». */
@@ -105,6 +108,19 @@ export type FacturaLeida = {
   tienda?: { nombre: string | null; direccion: string | null } | null
   /** S01i · El periodo que factura (una semana, una quincena), si el papel lo dice. */
   periodo?: { desde: string | null; hasta: string | null } | null
+  /** NOC1 · Qué es de verdad. Null si no lo dice la lectura: se trata como una factura. Lo mira la base (_conta_no_es_compra). */
+  queEs?: QueEsLeido | null
+  /** NOC1 · Si es el justificante de un pago, el número de la factura que paga, tal cual aparece en su concepto. */
+  pagaLa?: string | null
+}
+
+/** NOC1 · Lo que puede ser un documento que llega como factura recibida. */
+export type QueEsLeido = 'factura' | 'justificante_pago' | 'nomina' | 'pedido' | 'presupuesto'
+const QUE_ES_LEIDO = new Set<string>(['factura', 'justificante_pago', 'nomina', 'pedido', 'presupuesto'])
+/** NOC1 · Solo una de las cinco claves; cualquier otra cosa es «no lo dice». */
+export function queEsLeido(clave: string | null | undefined): QueEsLeido | null {
+  const k = (clave ?? '').trim().toLowerCase()
+  return QUE_ES_LEIDO.has(k) ? k as QueEsLeido : null
 }
 
 /** PC01 · E2b · Las formas de pago que puede traer una factura (las de supplier_invoice.payment_method). */
@@ -249,6 +265,7 @@ export function leerFactura(m: LecturaModelo, o: { hoy: string; minConfianza?: n
   const vencimiento = fechaIso(txt(f.due_date))
   const clase: FacturaLeida['clase'] = esAbono ? 'rectificativa' : f.invoice_kind === 'simplificada' ? 'simplificada' : 'completa'
   const nif = normalizarNif(d.supplier_tax_id)
+  const queEs = queEsLeido(f.document_kind)
   const factura: FacturaLeida = {
     proveedor: { nombre: txt(d.supplier_name), nif, email: txt(d.supplier_email), direccion: txt(d.supplier_address), telefono: txt(f.supplier_phone) ?? txt(d.supplier_phone), web: txt(f.supplier_website) },
     destinatario: { nombre: txt(d.bill_to_name), nif: normalizarNif(d.bill_to_tax_id) },
@@ -257,6 +274,7 @@ export function leerFactura(m: LecturaModelo, o: { hoy: string; minConfianza?: n
     forma: formaDePago(txt(f.payment_method), txt(f.payment_terms_text)), desgloseDe,
     tienda: txt(f.store_name) || txt(f.store_address) ? { nombre: txt(f.store_name), direccion: txt(f.store_address) } : null,
     periodo: fechaIso(txt(f.period_to)) ? { desde: fechaIso(txt(f.period_from)), hasta: fechaIso(txt(f.period_to)) } : null,
+    queEs, pagaLa: queEs === 'justificante_pago' ? txt(f.paid_invoice_number) : null,
   }
 
   // ── Comprobaciones ───────────────────────────────────────────────────────
@@ -368,7 +386,9 @@ export const PROMPT_FACTURA =
   `    "store_name": "<la tienda o el local del CLIENTE al que va la factura, tal cual aparece, o null>",\n` +
   `    "store_address": "<la dirección de esa tienda o local del cliente, tal cual aparece, o null>",\n` +
   `    "period_from": "<primer día del periodo que factura YYYY-MM-DD si lo dice, o null>",\n` +
-  `    "period_to": "<último día del periodo que factura YYYY-MM-DD si lo dice, o null>"\n` +
+  `    "period_to": "<último día del periodo que factura YYYY-MM-DD si lo dice, o null>",\n` +
+  `    "document_kind": "<factura|justificante_pago|nomina|pedido|presupuesto>",\n` +
+  `    "paid_invoice_number": "<si es un justificante de pago, el número de la factura que paga tal cual aparece, o null>"\n` +
   `  }\n` +
   `REGLAS DEL MODO FACTURA:\n` +
   `- "tax_breakdown" es el CUADRO DE IMPUESTOS del pie (una fila por tipo de IVA), tal cual aparece. Si el papel\n` +
@@ -387,4 +407,13 @@ export const PROMPT_FACTURA =
   `  No es la dirección fiscal del cliente si la factura trae las dos: va la de la tienda.\n` +
   `- "period_from" y "period_to" son el periodo que se factura («Periodo», «del … al …», una semana o una quincena),\n` +
   `  no la fecha de la factura.\n` +
+  `- "document_kind" dice QUÉ ES el documento de verdad:\n` +
+  `  · "factura": una factura, un ticket, una factura simplificada o un abono. Ante la duda, "factura".\n` +
+  `  · "justificante_pago": lo emite un banco o un datáfono y solo prueba que se pagó (una transferencia, un adeudo\n` +
+  `    o recibo domiciliado, un ingreso, el recibo de un pago con tarjeta), sin ser la factura de quien cobra.\n` +
+  `  · "nomina": una nómina o el justificante de su pago (el concepto dice nómina, salario, paga o finiquito).\n` +
+  `  · "pedido": la confirmación de un pedido o una compra por internet que no es su factura.\n` +
+  `  · "presupuesto": un presupuesto, una oferta o una proforma.\n` +
+  `- Una factura con el sello de PAGADO, o que dice cómo se pagó, sigue siendo "factura".\n` +
+  `- "paid_invoice_number" sale del concepto del pago («Pago fra. 2026/15» → "2026/15"). Si no cita ninguna, null.\n` +
   `- NO inventes NADA: lo que no esté, null.`

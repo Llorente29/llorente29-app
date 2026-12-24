@@ -2,16 +2,16 @@
 //
 // CRT02 · Certificados y notificaciones (Despacho), las cuentas de las pantallas: los tipos de lo que devuelve la base
 // (20261211T2125_crt01_certificados, prefijo conta_cyn_), los textos de cada estado, «quedan N días» en hora de Madrid,
-// las cifras de la bandeja (salen de las mismas filas que la lista) y el correo para pedir el apoderamiento. No lee
+// y el correo para pedir el apoderamiento. No lee
 // nada: así se prueba con datos inventados.
 
-export type EstadoNotificacion = 'sin_abrir' | 'abierta' | 'contestada' | 'archivada' | 'caducada'
+export type EstadoNotificacion = 'por_revisar' | 'sin_abrir' | 'abierta' | 'contestada' | 'archivada' | 'caducada'
 
 export interface FilaBandeja {
   id: string; party_id: string; cliente: string | null; nif: string | null; organismo: string; via: string; tipo: string
   asunto: string; referencia: string | null; puesta_at: string; abrir_hasta: string; estado: EstadoNotificacion
   abierta_at: string | null; abierta_por: string | null; plazo_hasta: string | null; responsable_id: string | null
-  responsable: string | null; tarea_id: string | null; origen: 'manual' | 'agente'
+  responsable: string | null; tarea_id: string | null; origen: 'manual' | 'agente' | 'msnotifica'
 }
 
 export interface FilaCaducidad {
@@ -46,6 +46,8 @@ export interface Ajuste {
   account_id: string; aviso_dias: number[]; correo_un_dia: boolean; margen_dias: number
   plazos: Record<string, { dias: number; habiles: boolean }>; servicios_vigilancia: string[]; servicios_emision: string[]
   responsable_id: string | null
+  /** DEH1 · Si Sumied consulta cada día la DEHú. */
+  dehu_activa?: boolean
 }
 
 export const TIPOS_CERTIFICADO: Record<string, string> = {
@@ -91,6 +93,7 @@ export const TIPOS_NOTIFICACION: Record<string, string> = {
 }
 
 export const ESTADOS: Record<EstadoNotificacion, string> = {
+  por_revisar: 'Falta el plazo',
   sin_abrir: 'Sin abrir',
   abierta: 'Abierta, por contestar',
   contestada: 'Contestada',
@@ -118,25 +121,6 @@ export function fecha(x: string | null | undefined): string {
   const dia = x.length > 10 ? diaMadrid(new Date(x)) : x
   const [y, m, d] = dia.split('-')
   return `${d}/${m}/${y}`
-}
-
-/** «Para abrirla»: lo que queda de los 10 días, con su color. */
-export function paraAbrirla(f: Pick<FilaBandeja, 'estado' | 'abrir_hasta' | 'abierta_at' | 'abierta_por'>, ahora: Date = new Date()):
-  { texto: string; detalle: string; color: 'rojo' | 'ambar' | 'normal' | 'gris' } {
-  if (f.estado === 'sin_abrir') {
-    const q = diasHasta(diaMadrid(new Date(f.abrir_hasta)), ahora)
-    const texto = q <= 0 ? 'Caduca hoy' : q === 1 ? 'Caduca mañana' : `Quedan ${q} días`
-    return { texto, detalle: `hasta el ${fecha(f.abrir_hasta)}`, color: q <= 1 ? 'rojo' : q <= 3 ? 'ambar' : 'normal' }
-  }
-  if (f.estado === 'caducada') return { texto: `Caducó el ${fecha(f.abrir_hasta)}`, detalle: 'se dio por notificada', color: 'gris' }
-  return { texto: `Abierta el ${fecha(f.abierta_at)}`, detalle: f.abierta_por ? `por ${f.abierta_por}` : '', color: 'gris' }
-}
-
-/** Las cifras de arriba de la bandeja: salen de las mismas filas (si una cifra dice 7, hay 7 filas). */
-export function cifras(filas: Pick<FilaBandeja, 'estado' | 'abrir_hasta'>[], ahora: Date = new Date()) {
-  const cuenta = (e: EstadoNotificacion) => filas.filter((f) => f.estado === e).length
-  const urgentes = filas.filter((f) => f.estado === 'sin_abrir' && diasHasta(diaMadrid(new Date(f.abrir_hasta)), ahora) <= 3).length
-  return { sin_abrir: cuenta('sin_abrir'), urgentes, abierta: cuenta('abierta'), contestada: cuenta('contestada'), caducada: cuenta('caducada'), todas: filas.length }
 }
 
 /** Qué pasa con un apoderamiento pendiente, en palabras. */

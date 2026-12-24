@@ -1,9 +1,9 @@
 // BTAR · El recuento de las tareas de Bitrix24: solo lee, solo números, y avanza por tramos sin repetir ni saltarse ninguna.
 import { describe, expect, it } from 'vitest'
 import {
-  CAMPOS, METODOS_DEL_RECUENTO_DE_TAREAS, contarTramo, fichaDeEnlace, permisosDeTareas, porQueNoVale, recuentoVacio, repartidas, sumarTareas,
+  CAMPOS, METODOS_DEL_RECUENTO_DE_TAREAS, contarCertificados, contarTramo, fichaDeEnlace, permisosDeTareas, porQueNoVale, recuentoVacio, repartidas, sumarTareas,
 } from '../../../../../supabase/functions/conta-bitrix-leer/recuentoTareas'
-import { recontar } from '../../../../../scripts/conta/crm/recuento-tareas.mjs'
+import { recontar, recontarCertificados } from '../../../../../scripts/conta/crm/recuento-tareas.mjs'
 import { filtrar } from '../../../../../scripts/conta/lib/salidaSegura.mjs'
 
 const URL_PRUEBA = 'https://prueba.example/rest/1/clave/'
@@ -111,5 +111,29 @@ describe('recuento de tareas de Bitrix24', () => {
     expect(porQueNoVale({ permisos: todos, administrador: false, faltan: [] })).toMatch(/administrador/)
     // Si Bitrix24 no dice si lo es, no se da por bueno.
     expect(porQueNoVale({ permisos: todos, administrador: null, faltan: [] })).toMatch(/administrador/)
+  })
+})
+
+describe('recuento de las tareas de certificados (NOT3)', () => {
+  const tareas = [
+    tarea(1, { title: 'Renovar certificado digital · Cliente Inventado', description: 'Caduca el 12/03/2027. Clave: secreta', ufCrmTask: ['CO_12'], ufTaskWebdavFiles: [4] }),
+    tarea(2, { title: 'Certificado de retenciones · Otro Inventado', status: '5', groupId: '8', ufCrmTask: ['CO_12', 'C_3'] }),
+  ]
+  const o = { esperar: sinEsperar, fichasEnSumied: async () => new Set(['company:12']), hayTiempo: () => true }
+
+  it('pide solo las del título y las separa por lo que dicen', async () => {
+    const r = await contarCertificados(portal(tareas).pedir as never, URL_PRUEBA, o)
+    expect(r).toMatchObject({ tareas: 2, abiertas: 1, hechas: 1, conFicha: 2, conFichaEnSumied: 2, fichasDistintas: 2, conArchivos: 1, fin: true,
+      porProyecto: { ninguno: 1, 8: 1 }, titulo: { digital: 1, renovar: 1, otro_papel: 1 }, descripcion: { caduca: 1, fecha: 1, clave: 1 } })
+  })
+
+  it('fuera solo salen números: ni un nombre ni una clave', async () => {
+    const certificados = await contarCertificados(portal(tareas).pedir as never, URL_PRUEBA, o)
+    const { lineas, bien } = await recontarCertificados(async () => ({ status: 200, datos: { permisos: { permisos: [], administrador: true, faltan: [] }, certificados } }))
+    expect(bien).toBe(true)
+    expect(lineas).toContain('@@ titulo_renovar 1')
+    expect(lineas.every((l) => /^@@ [a-z0-9_]+ \d+$/.test(l))).toBe(true)
+    expect(JSON.stringify(certificados)).not.toMatch(/inventado|secreta/i)
+    expect(filtrar(lineas.join('\n'))).toBeTruthy()
   })
 })

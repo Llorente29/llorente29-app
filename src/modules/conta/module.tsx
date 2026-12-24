@@ -145,6 +145,7 @@ import RentaMesaPage from '@/modules/conta/renta/mesa/MesaPage'
 import RentaClientesPage from '@/modules/conta/renta/clientes/ClientesPage'
 import RentaInicioPage from '@/modules/conta/renta/inicio/InicioPage'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
+import NotificacionesPage from '@/modules/conta/notificaciones/NotificacionesPage'
 import SemaforoPage from '@/modules/conta/despacho/SemaforoPage'
 import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
 import InmovilizadoPage from '@/modules/conta/estimacion/InmovilizadoPage'
@@ -442,6 +443,8 @@ export const contaModule: ModuleDefinition = {
     { path: 'renta', element: enMarco(<RentaInicioPage />, '') },
     // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).
     { path: 'despacho/certificados', element: enMarco(<CertificadosPage />, '') },
+    // NOT1 (24/12) · El buzón de notificaciones oficiales de todos los clientes.
+    { path: 'despacho/notificaciones', element: enMarco(<NotificacionesPage />, '') },
     { path: 'despacho/semaforo-autonomos', element: enMarco(<SemaforoPage />, '') },
     { path: '*', element: <Portada /> },
   ],

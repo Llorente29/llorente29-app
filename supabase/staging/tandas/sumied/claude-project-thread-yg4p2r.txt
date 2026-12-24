@@ -1,0 +1,5 @@
+# REV3 · los tickets a Cegid, con la llave apagada (20261225T0300). Las de REV2 y SUB1, porque cambia sus dos funciones.
+supabase/migrations/20261225T0300_yg4p2r_rev3_tickets_a_cegid.sql
+supabase/staging/sql/20261225_yg4p2r_rev3_tickets_a_cegid_prueba.sql
+supabase/staging/sql/20261225_yg4p2r_rev2_nuevos_y_tickets_prueba.sql
+supabase/staging/sql/20261225_37z6yz_sub1_subida_sola_sin_duplicar_prueba.sql

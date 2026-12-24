@@ -4,7 +4,7 @@
 // importes de los mínimos»), leídos el 24/12/2026. Comprobado con las rentas de 2025 presentadas: la escala da al céntimo la
 // (0529) y la (0531) en las 44 de fuera de Madrid (13 de estas 14 comunidades; de Baleares no hay ninguna).
 //
-// Las deducciones de cada comunidad NO están: entran como dato (9564) y la pantalla lo dice. Ceuta y Melilla tampoco, por su deducción propia.
+// Las deducciones de cada comunidad, salvo las dos de Madrid, entran aún como importe (9564). Ceuta y Melilla llevan la escala del art. 65 de la ley estatal (DA 32.ª).
 
 import type { ParametrosAutonomicos, Tramo } from './parametros2025'
 
@@ -16,12 +16,15 @@ const minimos = (contribuyente: number, mayor65: number, mayor75: number, import
 const ESTATALES = minimos(5_550_00, 1_150_00, 1_400_00, [2_400_00, 2_700_00, 4_000_00, 4_500_00], 2_800_00, 3_000_00, 9_000_00, 3_000_00)
 
 /** «[desde, tipo]»: cada tramo acaba donde empieza el siguiente. */
-const escala = (...tramos: [number, number][]): Tramo[] => tramos.map(([, tipo], i) => ({ hasta: tramos[i + 1]?.[0] ?? null, tipo }))
+export const escala = (...tramos: [number, number][]): Tramo[] => tramos.map(([, tipo], i) => ({ hasta: tramos[i + 1]?.[0] ?? null, tipo }))
 
 export const autonomicos2025 = (escalaAhorro: Tramo[]): Record<string, ParametrosAutonomicos> => {
   const de = (cita: string, escalaGeneral: Tramo[], suyos: Partial<ParametrosAutonomicos> = {}): ParametrosAutonomicos =>
     ({ ...ESTATALES, escalaGeneral, escalaAhorro, alquiler: null, cuidadoAscendientes: null, viviendaHabitual: 7.5, cita, ...suyos })
+  const ART_65 = escala([0, 9.5], [12_450_00, 12], [20_200_00, 15], [35_200_00, 18.5], [60_000_00, 22.5])
   return {
+    CEUTA: de('Ley 35/2006, DA 32.ª y art. 65', ART_65),
+    MELILLA: de('Ley 35/2006, DA 32.ª y art. 65', ART_65),
     ANDALUCIA: de('Ley 5/2021 de Andalucía, art. 23', escala([0, 9.5], [13_000_00, 12], [21_100_00, 15], [35_200_00, 18.5], [60_000_00, 22.5]), { ...minimos(5_790_00, 1_200_00, 1_460_00, [2_510_00, 2_820_00, 4_170_00, 4_700_00], 2_920_00, 3_130_00, 9_390_00, 3_130_00) }),
     ARAGON: de('DLeg 1/2005 de Aragón, art. 110-1', escala([0, 9.5], [13_072_50, 12], [21_210_00, 15], [36_960_00, 18.5], [52_500_00, 20.5], [60_000_00, 23], [80_000_00, 24], [90_000_00, 25], [130_000_00, 25.5])),
     ASTURIAS: de('DLeg 2/2014 de Asturias, art. 2', escala([0, 9], [12_450_00, 12], [17_707_20, 14], [33_007_20, 19.2], [53_407_20, 21.5], [70_000_00, 22.5], [90_000_00, 25], [175_000_00, 26]), { ...minimos(6_105_00, 1_265_00, 1_540_00, [2_640_00, 2_970_00, 4_400_00, 4_950_00], 3_080_00, 3_300_00, 9_900_00, 3_300_00) }),

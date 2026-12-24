@@ -1,9 +1,10 @@
 // tests/unit/modules/conta/erp10/recibidaApi.test.ts
 // SYN2b · De la recibida de Sumied al cuerpo de ERP10 (medido el 18/12 en la empresa de la autónoma y en la 99999), su TipoFactura
-// y el envío de una (no sale dos veces; un número del libro ocupado no se pisa).
+// y el envío de una (no sale dos veces; con su número del libro ocupado, el siguiente).
 import { describe, expect, it } from 'vitest'
 import { cuerpoRecibida, diferenciasDoc, mandarRecibida, numeroFacturaErp10, porQueNoVaRecibida, totalRecibida, type RecibidaLibro } from '../../../../../supabase/functions/_shared/erp10RecibidaApi'
-import { esAutoliquidada, noSuma, paisDelNif, signoDe, tipoDe } from '../../../../../supabase/functions/_shared/erp10RecibidasLeer'
+import { numeroCorto } from '../../../../../supabase/functions/_shared/erp10Estimacion'
+import { esAutoliquidada, ivaAlGasto, noSuma, paisDelNif, recibidasPorSalir, signoDe, tipoDe } from '../../../../../supabase/functions/_shared/erp10RecibidasLeer'
 
 const r: RecibidaLibro = {
   id: 'r1', numeroLibro: 78, fecha: '2026-11-20', proveedor: { nombre: 'PROVEEDOR INVENTADO SL', nif: 'B00000000' }, numeroFactura: 'F-0001',
@@ -93,12 +94,14 @@ describe('mandarRecibida', () => {
     const e = erp10Falso([{ Numero: 10, NumeroFactura: 'F-0001', CifProveedor: 'B11111111' }])
     expect((await mandarRecibida(e, r, { actividad: 2, empresa: 1, pdf: async () => null })).r.estado).toBe('escrita')
   })
-  it('si su número del libro ya es de otra en ERP10, no escribe', async () => {
+  it('si su número del libro ya es de otra en ERP10, va con el siguiente libre', async () => {
     const e = erp10Falso([{ Numero: 78, NumeroFactura: 'OTRA', CifProveedor: 'B22222222' }])
-    const m = await mandarRecibida(e, r, { actividad: 2, empresa: 1, pdf: async () => null })
-    expect(m.r.estado).toBe('no_pudo')
-    expect(m.entro).toBe(false)
-    expect(e.altas).toHaveLength(0)
+    const o = { actividad: 2, empresa: 1, pdf: async () => null }
+    expect((await mandarRecibida(e, r, o)).r).toMatchObject({ estado: 'escrita', numeroErp10: 79 })
+    expect(e.altas).toEqual([expect.objectContaining({ Numero: 79 })])
+    // Si se cortó ahí, el intento siguiente la reconoce y no escribe otra.
+    expect((await mandarRecibida(e, r, { ...o, propia: true })).r).toEqual(expect.objectContaining({ estado: 'ya_estaba', numeroErp10: 79, cortada: true }))
+    expect(e.altas).toHaveLength(1)
   })
 })
 
@@ -189,11 +192,23 @@ describe('ESP7 · lo que ya está en ERP10 escrito a mano', () => {
     expect(m.r.motivo).toContain('nº 90, «0001»')
     expect(e.altas).toHaveLength(0)
   })
-  it('sin N.I.F. en ERP10, por el nombre; de otro proveedor, no', async () => {
+  it('sin N.I.F. en ERP10, por el nombre; de otro proveedor, el mismo día y el mismo importe: tampoco se escribe', async () => {
     const e = erp10Falso([{ ...deErp10, CifProveedor: '' }])
     expect((await mandarRecibida(e, r, { ...o, conocidas: new Set() })).entro).toBe(false)
     const otro = erp10Falso([{ ...deErp10, CifProveedor: 'B11111111' }])
-    expect((await mandarRecibida(otro, r, { ...o, conocidas: new Set() })).r.estado).toBe('escrita')
+    expect((await mandarRecibida(otro, r, { ...o, conocidas: new Set() })).entro).toBe(false)
+    const otroDia = erp10Falso([{ ...deErp10, CifProveedor: 'B11111111', Fecha: '2026-11-21T00:00:00' }])
+    expect((await mandarRecibida(otroDia, r, { ...o, conocidas: new Set() })).r.estado).toBe('escrita')
+  })
+  it('SUB1 · del mismo proveedor: con el número abreviado o con el mismo importe en un mes, no se escribe; la cuota del mes pasado ya conocida no la frena', async () => {
+    const con = async (mas: Record<string, unknown>, conocidas = new Set<string>()) => { const e = erp10Falso([{ ...deErp10, NumeroFactura: 'X-77', Fecha: '2026-10-25T00:00:00', ...mas }]); const m = await mandarRecibida(e, r, { ...o, conocidas }); return m.entro ? 'escrita' : `${m.decidido} ${e.altas.length}` }
+    expect(await con({})).toBe('true 0')                                             // 26 días antes, el mismo importe
+    expect(await con({ Total: -121.59 })).toBe('true 0')                             // con el signo cambiado
+    expect(await con({ NumeroFactura: '001', Total: 90 })).toBe('true 0')            // el número abreviado, otro importe
+    expect(await con({}, new Set(['2026/2/90']))).toBe('escrita')                    // ya es de otra factura de Sumied
+    expect(await con({ Fecha: '2026-09-20T00:00:00' })).toBe('escrita')              // de hace dos meses
+    expect(await con({ Total: 90 })).toBe('escrita')
+    expect([numeroCorto('4229', 'AP26014229'), numeroCorto('INV-0442', '0442'), numeroCorto('29', 'AP26014229'), numeroCorto('0442', '0442'), numeroCorto('', 'A1')]).toEqual([true, true, false, false, false])
   })
   it('si esa ya es de otra factura de Sumied (dos iguales el mismo día), sale', async () => {
     const e = erp10Falso([{ ...deErp10 }])
@@ -216,5 +231,86 @@ describe('ESP7 · lo que se manda suma lo que dice la factura', () => {
   it('con recargo, o si falta un tramo, no sale y se dice', () => {
     expect(noSuma(base, { grand_total: 126.2 }, [{ surcharge_amount: 5.2 }])).toMatch(/recargo de equivalencia/)
     expect(noSuma(base, { grand_total: 1210 }, [{}])).toContain('suman 121,00 € y la factura dice 1.210,00 €')
+  })
+})
+
+describe('REV2 · el I.V.A. que va al gasto no sale como si se dedujera', () => {
+  const fila = (id: string, mas: Record<string, unknown> = {}) => ({
+    id, supplier_id: 'p1', invoice_number: `F-${id}`, invoice_date: '2026-12-10', doc_kind: 'invoice', issuer_tax_id: 'B00000000', tax_base_total: 50, tax_total: 10.5, grand_total: 60.5, status: 'aprobada', ...mas,
+  })
+  /** Una base de mentira: cada tabla devuelve sus filas, filtre lo que filtre. */
+  const base = (tablas: Record<string, unknown[]>) => ({
+    from: (t: string) => { const q: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'in', 'gte', 'lte', 'order']) q[m] = () => q; q.range = async () => ({ data: tablas[t] ?? [], error: null }); return q },
+  })
+  const leidas = (facturas: ReturnType<typeof fila>[], llave: unknown[] = [], signo = 1) => recibidasPorSalir(base({
+    supplier_invoice: facturas, supplier: [{ id: 'p1', name: 'PROVEEDOR INVENTADO SL', tax_id: 'B00000000' }], conta_erp10_traida_libros_cuenta: llave,
+    conta_estimacion_grupo: facturas.map((f, i) => ({ id: `g${f.id}`, documento_id: f.id, grupo: '15', numero: i + 1, actividad_id: null })),
+    supplier_invoice_tax: facturas.map((f) => ({ id: `t${f.id}`, supplier_invoice_id: f.id, vat_pct: 21, base: signo * 50, vat_amount: signo * 10.5, surcharge_amount: 0 })),
+  }), 'c', 'e', '2026-12-01')
+  const ticket = { vat_non_deductible: true, vat_non_deductible_reason: 'ticket_sin_nif' }
+  it('un ticket se aparta con su motivo y lo demás sale, mientras no se encienda', async () => {
+    for (const llave of [[], [{ account_id: 'c', iva_gasto_sube_en: null }], [{ account_id: 'c', iva_gasto_sube_en: '2999-01-01T00:00:00+00:00' }]]) {
+      const r2 = await leidas([fila('a'), fila('b', ticket)], llave)
+      expect(r2.lista.map((k) => k.id)).toEqual(['a'])
+      expect(r2.noSalen).toEqual([{ id: 'b', numero: 'F-b', porque: expect.stringMatching(/no se deduce.*grupo 19/) }])
+    }
+  })
+  it('REV3 · encendido, sale con su I.V.A. aparte; la que se deduce, sin él', async () => {
+    const llave = [{ account_id: 'c', iva_gasto_sube_en: '2026-12-01T00:00:00+00:00' }]
+    const r2 = await leidas([fila('a'), fila('b', ticket)], llave)
+    expect(r2.noSalen).toEqual([])
+    expect(r2.lista.map((k) => [k.id, k.ivaGasto])).toEqual([['a', undefined], ['b', 1050]])
+    // Lo que no está medido, aparte y sin parar a las demás: un abono (se guarde como se guarde) y la marca de prorrata.
+    const abono = { ...ticket, doc_kind: 'credit_note' }
+    for (const [f, signo, motivo] of [[fila('c', abono), 1, /es un abono/], [fila('d', { ...abono, tax_base_total: -50, tax_total: -10.5, grand_total: -60.5 }), -1, /es un abono/], [fila('e', { ...ticket, vat_prorrata: true }), 1, /prorrata/]] as const) {
+      const x = await leidas([f], llave, signo)
+      expect([x.lista, x.noSalen[0]?.porque]).toEqual([[], expect.stringMatching(motivo)])
+    }
+  })
+  it('REV3 · la marcada como que no se deduce no sale nunca como si se dedujera', async () => {
+    const llave = [{ account_id: 'c', iva_gasto_sube_en: '2026-12-01T00:00:00+00:00' }]
+    for (const mas of [{ ...ticket, vat_non_deductible_reason: null }, { ...ticket, tax_total: 0 }, { ...ticket, vat_non_deductible_reason: 'sin_roi' }]) {
+      const x = await leidas([fila('a'), fila('b', mas)], llave)
+      expect([x.lista.map((k) => k.id), x.noSalen[0]?.porque]).toEqual([['a'], expect.stringMatching(/Cegid lo deduciría/)])
+    }
+    // La «sin ROI» autoliquidada sale como siempre.
+    expect((await leidas([fila('b', { ...ticket, vat_non_deductible_reason: 'sin_roi', grand_total: 50 })], llave)).lista.map((k) => k.tipo)).toEqual([7])
+  })
+  it('REV3 · sin poder leer la llave, apagada: las demás salen', async () => {
+    const b = base({
+      supplier_invoice: [fila('a'), fila('b', ticket)], supplier: [{ id: 'p1', name: 'PROVEEDOR INVENTADO SL', tax_id: 'B00000000' }],
+      conta_estimacion_grupo: ['a', 'b'].map((id, i) => ({ id: `g${id}`, documento_id: id, grupo: '15', numero: i + 1, actividad_id: null })),
+      supplier_invoice_tax: ['a', 'b'].map((id) => ({ id: `t${id}`, supplier_invoice_id: id, vat_pct: 21, base: 50, vat_amount: 10.5, surcharge_amount: 0 })),
+    })
+    const rota = { from: (t: string) => { const q = b.from(t); if (t === 'conta_erp10_traida_libros_cuenta') q.range = async () => ({ data: null, error: { message: 'no existe la columna' } }); return q } }
+    const x = await recibidasPorSalir(rota, 'c', 'e', '2026-12-01')
+    expect([x.lista.map((k) => k.id), x.noSalen.map((k) => k.id)]).toEqual([['a'], ['b']])
+  })
+  it('REV3 · va como la teclea el despacho: la base en su grupo y el I.V.A. en el 19 (medido en la 99999)', () => {
+    const o = { empresa: 1, actividad: 2, numero: 78 }
+    const t = { ...r, ivaGasto: 2110 }
+    expect(cuerpoRecibida(t, o)).toMatchObject({ GrupoGastos: '15', ImporteGasto1: 100.49, GrupoGastos2: '19', ImporteGasto2: 21.1, Base1: 100.49, Cuota1: 21.1, TotalCuota: 21.1, Total: 121.59, TipoFactura: 1 })
+    expect(cuerpoRecibida(r, o)).not.toHaveProperty('GrupoGastos2')
+    expect(porQueNoVaRecibida(t)).toBeNull()
+    expect(porQueNoVaRecibida({ ...t, ivaGasto: 2100 })).toMatch(/no es el de sus tipos/)
+    expect(porQueNoVaRecibida({ ...intra, ivaGasto: 2432 })).toMatch(/autoliquida/)
+    expect(porQueNoVaRecibida({ ...t, prorrata: true })).toMatch(/prorrata/)
+    expect(porQueNoVaRecibida({ ...t, retencion: { base: 10049, pct: 15, cuota: 1507 } })).toMatch(/retención/)
+    for (const grupo of ['19', '29', '30']) expect(porQueNoVaRecibida({ ...t, grupo })).toMatch(/gasto corriente/)
+  })
+  it('REV3 · si ERP10 no guarda el grupo 19 (la deduciría), se dice', async () => {
+    const c = cuerpoRecibida({ ...r, ivaGasto: 2110 }, { empresa: 1, actividad: 2, numero: 78 })
+    expect(diferenciasDoc(c, { ...c, GrupoGastos2: 19 })).toEqual([])
+    expect(diferenciasDoc(c, { ...c, GrupoGastos2: '', ImporteGasto1: 121.59, ImporteGasto2: 0 })).toEqual(['GrupoGastos2', 'ImporteGasto1', 'ImporteGasto2'])
+    // Se cortó a medias y entre tanto le han quitado la marca: allí sigue al gasto.
+    expect(diferenciasDoc(cuerpoRecibida(r, { empresa: 1, actividad: 2, numero: 78 }), c)).toEqual(['GrupoGastos2'])
+    const e = erp10Falso([])
+    expect((await mandarRecibida(e, { ...r, ivaGasto: 2110 }, { actividad: 2, empresa: 1, pdf: async () => null })).r.estado).toBe('escrita')
+    expect(e.altas).toEqual([expect.objectContaining({ GrupoGastos2: '19', ImporteGasto2: 21.1 })])
+  })
+  it('«sin ROI» se autoliquida, sin I.V.A. no hay nada que llevar al gasto y lo de antes del 4T de 2026 no cambia', () => {
+    const f = { invoice_date: '2026-10-01', vat_non_deductible: true, vat_non_deductible_reason: 'no_a_nombre', tax_total: 21 }
+    expect(ivaAlGasto(f)).toBe(true)
+    for (const mas of [{ vat_non_deductible_reason: 'sin_roi' }, { tax_total: 0 }, { vat_non_deductible: false }, { invoice_date: '2026-09-30' }]) expect(ivaAlGasto({ ...f, ...mas })).toBe(false)
   })
 })

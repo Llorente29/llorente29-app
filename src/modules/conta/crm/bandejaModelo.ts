@@ -135,3 +135,15 @@ export function sinCitar(texto: string): { nuevo: string; citado: string | null 
   if (!m || m.index === undefined || m.index < 1) return { nuevo: texto, citado: null }
   return { nuevo: texto.slice(0, m.index).trimEnd(), citado: texto.slice(m.index).trim() }
 }
+
+/**
+ * CRML1 · Las etiquetas que son direcciones del despacho se leen por lo de delante de la arroba («laboral», no
+ * «laboral@despacho.es» cortado a la mitad): el dominio que más se repite se calla. Las de otros dominios salen enteras.
+ */
+export function nombresDeEtiqueta(etiquetas: readonly string[]): Map<string, string> {
+  const dominio = (e: string) => e.match(/^[^@\s]+@([^@\s]+)$/)?.[1].toLowerCase() ?? null
+  const veces = new Map<string, number>()
+  for (const e of etiquetas) { const d = dominio(e); if (d) veces.set(d, (veces.get(d) ?? 0) + 1) }
+  const comun = [...veces].sort((a, b) => b[1] - a[1])[0]
+  return new Map(etiquetas.map((e) => [e, comun && comun[1] > 1 && dominio(e) === comun[0] ? e.slice(0, e.indexOf('@')) : e]))
+}

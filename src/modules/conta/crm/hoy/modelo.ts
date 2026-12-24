@@ -170,7 +170,7 @@ export function nombreDePila(nombre: string | null | undefined): string | null {
 
 /** Euros a la española: «1.465,85 €». */
 export function euros(n: number | null | undefined): string {
-  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: n != null && Number.isInteger(n) ? 0 : 2 }).format(n ?? 0)
+  return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: n != null && Number.isInteger(n) ? 0 : 2, useGrouping: 'always' }).format(n ?? 0)
 }
 
 /** La frase de debajo del saludo. */

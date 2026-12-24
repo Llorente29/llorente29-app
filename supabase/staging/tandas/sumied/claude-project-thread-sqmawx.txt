@@ -1,0 +1,5 @@
+# REV1 · las facturas leídas que ya son seguras no esperan a nadie (2330).
+supabase/migrations/20261224T2330_sqmawx_rev1_las_que_ya_son_seguras.sql
+supabase/staging/sql/20261224_sqmawx_rev1_las_que_ya_son_seguras_prueba.sql
+supabase/staging/sql/20261224_vxkh92_emc8_la_del_mes_siguiente_prueba.sql
+supabase/staging/sql/20261217_0fcbzz_sol1_recibidas_solas_prueba.sql

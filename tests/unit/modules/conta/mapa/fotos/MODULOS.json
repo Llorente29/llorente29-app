@@ -2373,6 +2373,16 @@
       "titulo": "Certificados",
       "botones": [
        {
+        "id": "notificacionesDespacho",
+        "etiqueta": "Notificaciones",
+        "icono": "certificados",
+        "ruta": "despacho/notificaciones",
+        "prefijos": [
+         "despacho/notificaciones"
+        ],
+        "pestana": "Notificaciones"
+       },
+       {
         "id": "certificadosDespacho",
         "etiqueta": "Certificados y notificaciones",
         "icono": "certificados",

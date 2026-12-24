@@ -1,0 +1,4 @@
+# CHAT433 · leer el chat 433 de Bitrix24 (Julio, 24/12). Rama claude-project-thread-3sko77. Se ensaya y se aplica desde main nombrando esta rama,
+# antes de fusionar. Solo AÑADE una tabla, del servicio. Nada en el camino del pedido; nada va a clientes ni escribe en Bitrix24.
+cuenta: scripts/conta/produccion/cuentas/chat433.sql
+supabase/migrations/20261224T2350_3sko77_bitrix_chat433.sql

@@ -497,6 +497,14 @@ verify_jwt = false
 [functions.conta-crm-wa-webhook]
 verify_jwt = false
 
+# MSN1 · Las notificaciones que recoge MsNotifica: llama MsNotifica, sin sesión. La puerta es la clave de la dirección
+# (?k=…), una por despacho, de la que solo se guarda la huella; sin ella, 401.
+[functions.conta-msnotifica]
+verify_jwt = false
+
+[functions.conta-dehu]
+verify_jwt = false
+
 [functions.conta-crm-wa-enviar]
 verify_jwt = false
 

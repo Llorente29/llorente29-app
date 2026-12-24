@@ -73,7 +73,8 @@ Rutas de pantalla (sin parámetro), con sus caminos. B = barra lateral, C = cint
 | crm/clientes/duplicados | — | — | **no** | Clientes del CRM, ficha («Unir con…») |
 | crm/clientes/importar | — | — | **no** | Clientes del CRM («Importar») |
 | crm/clientes/campos | — | — | **no** | **ninguno** |
-| despacho/certificados | — | — | **no** | **ninguno** («sin menú todavía», CRT02) |
+| despacho/notificaciones (NOT1) | Despacho › Certificados › Notificaciones | sí | sí | Inicio › Avisos, Fiscal › Hacienda, ficha del cliente y sus avisos |
+| despacho/certificados | — | — | **no** | Notificaciones («Certificados y apoderamientos») y ficha del cliente |
 | renta (la mesa, REN3) | Renta › Declaraciones [renta] | sí | sí | Ficha del cliente › Renta; un aviso del CRM sobre una renta |
 | renta/ejemplos | Renta › Ejemplos inventados [renta] | sí | sí | La mesa, para quien no lleva Renta |
 
@@ -82,7 +83,7 @@ Rutas de pantalla (sin parámetro), con sus caminos. B = barra lateral, C = cint
 | Ruta | Qué hacer |
 |---|---|
 | **crm/clientes/campos** (Campos de la ficha) | Al menú del CRM, en Clientes: botón «Campos de la ficha» junto a «Duplicados» e «Importar», y al Ctrl K del CRM. |
-| **despacho/certificados** (Certificados y notificaciones) | A la cinta de Despacho y a la barra (Clientes del despacho). Hoy dice «sin menú todavía»: con la norma nueva, Julio decide si sale ya o queda en excepciones. |
+| **despacho/certificados** (Certificados y apoderamientos) | Desde NOT1 se llega por el botón de «Notificaciones», que sí está en el menú, y por la ficha del cliente. |
 | **ventas/facturas/revisar** (Emitidas por revisar) | Cuenta A (Facturación): propuesta, entrada en Ventas › Facturas o en la cinta de Facturación. |
 | ventas/clientes-y-cuotas/cobro (Cuadre del cobro) | Cuenta A: se llega por enlaces; propuesta, una página en Clientes y cuotas. |
 | ventas/clientes-y-cuotas/datos-de-los-clientes | Cuenta A: se llega desde Clientes; propuesta, al Ctrl K. |

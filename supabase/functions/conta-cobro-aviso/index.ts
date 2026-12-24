@@ -7,13 +7,14 @@
 //   { accion: 'prueba', empresa, mes, recibo? }  → UN correo al correo de quien pulsa («[PRUEBA]»); no cuenta ni se apunta como enviado.
 //   { accion: 'enviar', empresa, mes }            → a cada cliente con nota numerada, aprobada y sin parar que no tenga ya su aviso.
 //   TE3b · { accion: 'extra_prueba' | 'extra_enviar', empresa, nota, confirmar? } → el aviso de la nota de un trabajo extra (./extra.ts).
-//   C4 · { accion: 'cambio_prueba' | 'cambio_enviar', empresa, confirmar? } → el aviso del cambio antes de pausar las
-//        suscripciones de GoCardless (./cambio.ts; a clientes, solo lo manda Julio).
+//   PAU1 (24/12) · Ya no hay un correo aparte del cambio (cambio_prueba / cambio_enviar): el mes en que Sumied pasa a cobrar, este mismo
+//        aviso explica la pausa de GoCardless (./pausas.ts). Por eso se manda ANTES de pausar.
 //
-// TRES CERROJOS para un cliente de verdad (Julio, 16/12: «nada a clientes sin mi OK»; los reales salen el 29/12 tras su sí):
+// CUATRO CERROJOS para un cliente de verdad (Julio, 16/12: «nada a clientes sin mi OK»; los reales salen el 29/12 tras su sí):
 //   1) la empresa tiene que estar en el secreto AVISO_CARGO_REAL (ids separados por comas; lo pone Julio);
-//   2) lo pulsa una persona, con «confirmar: true» (la pantalla lo pide con su confirmación);
-//   3) la cuenta no es de demo (cuentaPuedeSalir; en la demo, solo al buzón de pruebas).
+//   2) lo pulsa una persona con su sesión, con «confirmar: true» (la pantalla lo pide con su confirmación): ningún proceso programado puede;
+//   3) esa persona es Julio (./autoriza.ts; 24/12: «antes de cualquier correo al cliente tengo que autorizar ese envío»);
+//   4) la cuenta no es de demo (cuentaPuedeSalir; en la demo, solo al buzón de pruebas).
 // Contesta siempre 200 con { ok, texto, enviados, ... } en palabras (regla 8), salvo sesión (401), permiso (403) o datos (400).
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2'
@@ -29,8 +30,9 @@ import { cuotasDeLaBase, desgloseDelCliente, leerExtrasDesglose, pagadasOtraViaD
 import { avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, ddmm, domiciliacionEnUso, errorDeCuadre, euros, fechaDeCargo, lineaAparte, type DatosAviso, type LineaAviso } from '../_shared/cobro/avisoDeCargo.ts'
 import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
 import { MANDATO_QUE_COBRA } from '../_shared/cobro/gocardless.ts'
-import { avisoDelCambio } from './cambio.ts'
+import { SOLO_JULIO, puedeAutorizar } from './autoriza.ts'
 import { avisoDelExtra } from './extra.ts'
+import { suscripcionesQueSePausan } from './pausas.ts'
 import { notasRepetidas } from './repetidos.ts'
 
 const URL = Deno.env.get('SUPABASE_URL')!
@@ -54,15 +56,9 @@ Deno.serve(async (req) => {
 
   let c: Fila = {}
   try { c = (await req.json()) as Fila } catch { /* vacío */ }
-  if ((c.accion === 'cambio_prueba' || c.accion === 'cambio_enviar') && UUID.test(String(c.empresa ?? ''))) {
-    const empresaC = String(c.empresa)
-    const adminC = createClient(URL, SERVICIO, { auth: { persistSession: false } })
-    const { data: empC } = await adminC.from('company').select('account_id, legal_name, trade_name, color, logo_path').eq('id', empresaC).maybeSingle()
-    if (!empC) return json({ error: 'No se encuentra la empresa.' }, 400)
-    const { data: puedeC } = await persona.rpc('current_user_is_admin_or_manager_of', { p_account_id: String(empC.account_id) })
-    if (puedeC !== true) return json({ error: 'Solo un administrador o un encargado de la cuenta manda el aviso del cambio.' }, 403)
-    try { return json(await avisoDelCambio(adminC, u.user, empresaC, empC as Fila, c)) }
-    catch (e) { return json({ ok: false, texto: `No se sabe si ha salido: ${e instanceof Error ? e.message : String(e)}. Mira en «Enviados» del Gmail de la empresa antes de repetirlo.`, enviados: 0 }) }
+  // PAU1 · Una pantalla abierta de antes todavía puede pedirlo: no sale nada.
+  if (c.accion === 'cambio_prueba' || c.accion === 'cambio_enviar') {
+    return json({ ok: false, texto: 'No ha salido nada: el aviso del cambio ya no se manda aparte. Lo explica el aviso de cargo del mes. Actualiza la página.', enviados: 0 })
   }
   // TE3b · El aviso de cargo de la nota de un trabajo extra (./extra.ts): mismos cerrojos, nada del mes.
   if ((c.accion === 'extra_prueba' || c.accion === 'extra_enviar') && UUID.test(String(c.empresa ?? ''))) {
@@ -100,6 +96,7 @@ Deno.serve(async (req) => {
     if (!prueba) {
       if (c.confirmar !== true) return dilo('No ha salido nada: falta la confirmación de una persona.')
       if (deVerdad && !avisoRealAbierto(Deno.env.get('AVISO_CARGO_REAL'), empresa)) return dilo('No ha salido nada: los avisos de cargo a clientes de esta empresa aún están cerrados (los abre Julio). Puedes mandarte una prueba.')
+      if (deVerdad && !(await puedeAutorizar(admin, u.user.id))) return dilo(SOLO_JULIO)
     }
     if (prueba && !correoDeQuien) return dilo('No ha salido: no consta tu correo para mandarte la prueba.')
     if (!deVerdad && !buzon) return dilo('No ha salido: en la demo solo va al buzón de pruebas, y no hay ninguno puesto.')
@@ -179,6 +176,10 @@ Deno.serve(async (req) => {
     const frenaCuota = (frenaCuo ?? {}) as Record<string, string>
     // EP1 · Ni de una nota cuya cuota ya repite un cargo suelto de GoCardless.
     const repetidas = prueba ? new Map<string, string>() : await notasRepetidas(admin, empresa, mes, lista)
+    // PAU1 · A quién se le van a pausar ahora sus suscripciones de GoCardless: su aviso lo explica, y en el evento
+    // queda de qué suscripciones (la pantalla de pausar lo mira antes de pausar).
+    const sePausan = await suscripcionesQueSePausan(admin, empresa, mes, lista.map((r) => String(r.party_id)))
+    let explican = 0
 
     for (const r of lista) {
       const recibo = String(r.id), numero = String(r.numero), party = String(r.party_id)
@@ -262,12 +263,14 @@ Deno.serve(async (req) => {
         totalCent, cargoEl, cuentaFinal, pendientes: conPlan ? [] : pendientes,
         recargo: !conPlan && des.recargoCent > 0 ? { n: des.devueltosConRecargo, importeCent: des.recargoCent } : null,
         pago: { domiciliacion: conMandato, transferencia: vias.transferencia && !!iban, iban, titular: nombreEmpresa, tarjeta: false, bizum: false, enlace: null },
+        sePausa: sePausan.has(party),
       }
       const mal = errorDeCuadre(datos)
       if (mal) { falla(`no cuadra: ${mal}`); continue }
       if (!datos.pago.domiciliacion && !datos.pago.transferencia) { falla('no tiene mandato vivo ni otra forma de pago que decirle'); continue }
 
       const corr = componerAvisoDeCargo(datos)
+      const explicaPausa = conMandato ? sePausan.get(party) ?? [] : []
       const para = prueba || !deVerdad ? (prueba ? correoDeQuien! : buzon!) : correoCliente!
       const asunto = prueba ? `[PRUEBA] ${corr.asunto}` : corr.asunto
       const aviso = prueba ? `<p style="margin:0 0 12px;padding:8px 12px;background:#FFF4D6;border-radius:6px;font-family:Arial,sans-serif;font-size:13px">PRUEBA: este correo solo te llega a ti. De verdad iría a ${correoCliente ?? 'el correo de su ficha'}.</p>` : ''
@@ -285,9 +288,10 @@ Deno.serve(async (req) => {
       })
       if (!r2.ok) { falla(`Gmail: ${r2.porque}`); if (r2.tipo === 'limite' || r2.tipo === 'permiso') break; continue }
       if (!prueba) {
-        const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id, total_cent: totalCent, cargo_el: cargoEl }, p_quien: quien })
+        const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id, total_cent: totalCent, cargo_el: cargoEl, ...(explicaPausa.length ? { explica_pausa: explicaPausa } : {}) }, p_quien: quien })
         if (eE) console.error(`conta-cobro-aviso · apuntar ${numero} · ${eE.message}`)
       }
+      if (explicaPausa.length) explican++
       resultado.push({ numero, cliente, ok: true, texto: `enviado a ${para}` })
     }
 
@@ -295,8 +299,8 @@ Deno.serve(async (req) => {
     const yaTenian = resultado.filter((x) => x.texto === 'ya tenía su aviso').length
     const mal = resultado.filter((x) => !x.ok)
     const texto = prueba
-      ? (bien ? `Prueba enviada a ${correoDeQuien} (${resultado[0].numero}, desde ${desde}). No le ha llegado nada al cliente.` : `No ha salido la prueba: ${mal[0]?.texto ?? 'sin motivo'}.`)
-      : `Avisos de cargo de ${mes}: ${bien} enviados${yaTenian ? `, ${yaTenian} ya tenían el suyo` : ''}${mal.length ? `, ${mal.length} sin enviar (${mal.slice(0, 5).map((x) => `${x.numero}: ${x.texto}`).join('; ')}${mal.length > 5 ? '…' : ''})` : ''}.`
+      ? (bien ? `Prueba enviada a ${correoDeQuien} (${resultado[0].numero}, desde ${desde}).${explican ? ' Explica la pausa de GoCardless.' : ''} No le ha llegado nada al cliente.` : `No ha salido la prueba: ${mal[0]?.texto ?? 'sin motivo'}.`)
+      : `Avisos de cargo de ${mes}: ${bien} enviados${explican ? ` (${explican} explican la pausa de GoCardless)` : ''}${yaTenian ? `, ${yaTenian} ya tenían el suyo` : ''}${mal.length ? `, ${mal.length} sin enviar (${mal.slice(0, 5).map((x) => `${x.numero}: ${x.texto}`).join('; ')}${mal.length > 5 ? '…' : ''})` : ''}.`
     return json({ ok: mal.length === 0 && bien + yaTenian > 0, texto, enviados: bien, ya_tenian: yaTenian, fallos: mal, prueba })
   } catch (e) {
     return json({ ok: false, texto: `No se sabe si ha salido: ${e instanceof Error ? e.message : String(e)}. Mira en «Enviados» del Gmail de la empresa antes de repetirlo.`, enviados: 0 })
