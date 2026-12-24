@@ -3,14 +3,14 @@
 // REN4 · La pre-renta de un autónomo: de sus libros y de la familia apuntada en la mesa, un resultado APROXIMADO y lo que falta para el de
 // verdad. Sin red ni pantalla (tests/unit/modules/conta/renta/prerenta.test.ts). Reglas de la casa:
 //   · se calcula con el motor de Renta y las cifras de 2025, y se dice: las de 2026 aún no están cargadas;
-//   · solo con la comunidad que el motor conoce (Madrid). Con otra, o sin saberla, no hay cifra: se dice por qué;
+//   · con las comunidades que el motor conoce (todas menos Ceuta y Melilla). Sin saberla, no hay cifra: se dice por qué;
 //   · lo que no se sabe no se inventa: va a la lista de lo que falta. Ante la duda, lo que menos devuelve (los hijos, a medias).
 import type { PagosDelAnio } from '@/modules/conta/estimacion/librosRenta'
 import { entradaMotor, type ActividadRenta } from '@/modules/conta/estimacion/renta'
 import { calcular, type Casillas, type Datos } from '@/modules/conta/renta/motor/calcular'
 import { PARAMETROS_2025 } from '@/modules/conta/renta/motor/parametros2025'
 import type { CasaAnterior } from '@/modules/conta/renta/anterior/modelo100'
-import { MADRID, nombreComunidad } from '@/modules/conta/renta/mesa/comunidades'
+import { calculaSumied, comunidadDe, MADRID, nombreComunidad } from '@/modules/conta/renta/mesa/comunidades'
 import { edadAlCierre, textoResultado, type PersonaRenta } from '@/modules/conta/renta/mesa/modelo'
 
 /** El primer ejercicio que se puede estimar: antes de 2025 las cifras eran otras. */
@@ -46,13 +46,10 @@ export interface ResultadoPrerenta { resultado: number | null; reglas: number; d
 
 const enLista = (xs: readonly string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`)
 
-/** La comunidad, y de dónde sale. Del domicilio solo se sabe si es Madrid o no. */
-export function dondeVive(familia: readonly PersonaRenta[], codigoPostal: string | null, provincia: string | null): { madrid: boolean | null; apuntada: string | null } {
+/** La comunidad, y de dónde sale: la apuntada en su familia manda sobre su domicilio. `foral`: su domicilio está en el País Vasco o Navarra. */
+export function dondeVive(familia: readonly PersonaRenta[], codigoPostal: string | null, provincia: string | null): { comunidad: string | null; apuntada: boolean; foral: boolean } {
   const c = familia.find((p) => p.papel === 'declarante')?.comunidad || null
-  if (c) return { madrid: c === MADRID, apuntada: c }
-  if (codigoPostal && /^\d{5}$/.test(codigoPostal)) return { madrid: codigoPostal.startsWith('28'), apuntada: null }
-  const p = provincia?.trim()
-  return { madrid: p ? p === '28' || /\bmadrid\b/i.test(p) : null, apuntada: null }
+  return { comunidad: c ?? comunidadDe(codigoPostal, provincia), apuntada: !!c, foral: !c && /^(01|20|31|48)\d{3}$/.test(codigoPostal?.trim() ?? '') }
 }
 
 /** Lo que sale de las casas del año anterior, solo las suyas. `sinCifra`: las que tenían importe y no se leyó. La vivienda habitual no cuenta aquí. */
@@ -99,7 +96,8 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   if (casas?.imputado) notas.push(`Sus otras casas cuentan como en ${antes}: ${importe(casas.imputado)} de renta imputada.`)
   if (casas?.alquileres) notas.push(`Sus alquileres cuentan como en ${antes}: ${importe(casas.alquileres)} netos.`)
   if (previsto4T) notas.push('El 130 del 4T no está presentado: se cuenta lo que saldría hoy.')
-  if (!vive.apuntada && vive.madrid) notas.push('Se toma Madrid por su domicilio fiscal.')
+  if (!vive.apuntada && vive.comunidad) notas.push(`Se toma ${nombreComunidad(vive.comunidad)} por su domicilio fiscal.`)
+  if (vive.comunidad && vive.comunidad !== MADRID && calculaSumied(vive.comunidad)) faltan.push(`Las deducciones propias de ${nombreComunidad(vive.comunidad)}: no se cuentan`)
   if (!yo?.nacimiento) notas.push('Sin su edad, se calcula como si tuviera menos de 65 años.')
   const hijos = e.familia.filter((x) => x.papel === 'descendiente')
   const conEdad = hijos.flatMap((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio); const grado = (x.discapacidad ?? 0) >= 33 ? x.discapacidad! : undefined; return n != null && n >= 0 && (n < 25 || grado) && !x.fallecimiento ? [{ edad: n, ...(grado ? { grado } : {}) }] : [] })
@@ -119,14 +117,15 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   // ── El cálculo ──
   const base = { rendimiento: 0, cuota: null as number | null, retenciones, pagado, previsto4T, estimado, imputado: casas?.imputado ?? 0, alquileres: casas?.alquileres ?? 0, sin130, faltan, notas }
   const nada = (porque: string, rendimiento = actividades.reduce((s, a) => s + (a.casillas['0224'] ?? 0), 0)): ResultadoPrerenta => ({ resultado: null, reglas: p.ejercicio, detalle: { ...base, porque, rendimiento } })
-  if (vive.madrid === null) return nada('No se sabe en qué comunidad vive. Apúntala en su familia y vuelve a calcular.')
-  if (!vive.madrid) return nada(`${vive.apuntada ? `Vive en ${nombreComunidad(vive.apuntada)}` : 'Su domicilio fiscal no está en Madrid'}, y Sumied de momento solo calcula Madrid.${vive.apuntada ? '' : ' Si vive en Madrid, apúntalo en su familia.'}`)
+  if (vive.foral) return nada('Su domicilio fiscal está en el País Vasco o Navarra, que tienen su propia renta. Si vive en otra comunidad, apúntala en su familia.')
+  if (!vive.comunidad) return nada('No se sabe en qué comunidad vive. Apúntala en su familia y vuelve a calcular.')
+  if (!calculaSumied(vive.comunidad)) return nada(`Vive en ${nombreComunidad(vive.comunidad)}, y Sumied todavía no calcula su deducción propia.`)
   if (yo?.fallecimiento) return nada('Consta un fallecimiento: esa renta se hace a mano.')
   const [primera, ...resto] = actividades
   if (!primera) return nada('No hay ingresos ni gastos que calcular.')
   const entrada: Casillas = { ...entradaMotor(primera), '0599': retenciones, '0604': pagado + estimado + (previsto4T ?? 0), ...(casas?.imputado ? { '0155': casas.imputado } : {}), ...(casas?.alquileres ? { '0156': casas.alquileres } : {}) }
   const datos: Datos = {
-    edad: (yo && edadAlCierre(yo.nacimiento, e.ejercicio)) ?? 40, ccaa: 'MADRID', modalidad: primera.modalidad,
+    edad: (yo && edadAlCierre(yo.nacimiento, e.ejercicio)) ?? 40, ccaa: vive.comunidad.toUpperCase(), modalidad: primera.modalidad,
     ...((yo?.discapacidad ?? 0) >= 33 ? { discapacidad: { grado: yo!.discapacidad! } } : {}),
     ...(resto.length ? { actividades: resto.map((a) => ({ casillas: entradaMotor(a), modalidad: a.modalidad })) } : {}),
     ...(conEdad.length ? { descendientes: conEdad.map((x) => ({ ...x, parte: 0.5 })) } : {}),

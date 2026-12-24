@@ -1,4 +1,5 @@
 // REN6 · La guía de Renta, sin red ni pantalla: potenciales y confirmados, qué toca con cada renta, el plan, lo que se sabe y los clientes. Datos inventados.
+import { comunidadDe } from '@/modules/conta/renta/mesa/comunidades'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { PasoEmbudo } from '@/modules/conta/crm/embudos/modelo'
@@ -6,7 +7,7 @@ import type { CandidatoPrerenta } from '@/modules/conta/renta/prerenta/modelo'
 import { pestanaDe, salen, yaHay } from '@/modules/conta/renta/clientes/modelo'
 import { campania, empezo, loPresentado, loQueToca, porCiento, reparto } from '@/modules/conta/renta/inicio/modelo'
 import {
-  clientesDe, comunidadDe, conLoPropuesto, cuantos, loQueSabe, personalDe, planDe, quePedirle, seCompletaSola, siguienteDe, siguientesDe, type Conocido, type Mirado, type ParaGuiar, type Sabe,
+  clientesDe, conLoPropuesto, cuantos, loQueSabe, personalDe, planDe, quePedirle, seCompletaSola, siguienteDe, siguientesDe, type Conocido, type Mirado, type ParaGuiar, type Sabe,
 } from '@/modules/conta/renta/mesa/guia'
 import { columnas, type Candidato, type PersonaRenta, type RentaMesa } from '@/modules/conta/renta/mesa/modelo'
 import { pasoAnterior } from '@/modules/conta/renta/mesa/pasos'

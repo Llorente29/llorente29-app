@@ -7,7 +7,6 @@ import type { ColumnaEmbudo, PasoEmbudo, TarjetaEmbudo } from '@/modules/conta/c
 import { tareaProxima } from '@/modules/conta/crm/embudos/modelo'
 import { proximas, type TareaDeTarjeta } from '@/modules/conta/crm/cobros/modelo'
 import { ETIQUETA_SENTIDO, euros, sentido } from '@/modules/conta/renta/pantalla/formato'
-import { MADRID } from './comunidades'
 
 export type Modalidad = 'individual' | 'conjunta'
 export type Papel = 'declarante' | 'conyuge' | 'descendiente' | 'ascendiente'
@@ -143,8 +142,7 @@ export const paraGuardar = (ps: readonly PersonaRenta[]) => ps.map((p) => ({
 }))
 /** La edad al acabar el ejercicio: es la que mira Hacienda para los mínimos. */
 export const edadAlCierre = (nacimiento: string, ejercicio: number): number | null => (/^\d{4}-/.test(nacimiento) ? ejercicio - Number(nacimiento.slice(0, 4)) : null)
-/** Hasta la entrega de los tipos de cada comunidad, el cálculo de Sumied es el de Madrid. */
-export const calculaSumied = (comunidad: string | null) => !comunidad || comunidad === MADRID
+export { calculaSumied } from './comunidades'
 
 // ── Presentada ──
 /** «1.234,56» → 123456; null si no es un importe. */

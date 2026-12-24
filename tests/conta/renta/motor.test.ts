@@ -260,3 +260,24 @@ describe('Discapacidad (art. 60) y personas a cargo (art. 81 bis)', () => {
     expect('datos' in c && calcular(c.entrada, c.datos, P).casillas['0517']).toBe(15_000_00)
   })
 })
+
+describe('Las demás comunidades de régimen común (2025)', () => {
+  // La cuota al final de cada tramo, tal como la publica la AEAT en su manual.
+  const CUOTAS: Record<string, [number, number]> = {
+    ANDALUCIA: [60_000_00, 8_910_00], ARAGON: [130_000_00, 25_993_29], ASTURIAS: [175_000_00, 37_127_62], BALEARES: [175_000_00, 35_077_50], CANARIAS: [123_745_00, 24_213_10],
+    CANTABRIA: [90_000_00, 15_258_00], CASTILLA_LA_MANCHA: [60_000_00, 8_950_75], CASTILLA_Y_LEON: [53_407_20, 7_518_83], CATALUNA: [175_000_00, 36_415_00], EXTREMADURA: [120_200_00, 23_996_00],
+    GALICIA: [60_000_00, 8_779_16], MURCIA: [60_000_00, 8_540_15], LA_RIOJA: [120_000_00, 23_141_90], VALENCIANA: [200_000_00, 47_700_00],
+  }
+  it.each(Object.entries(CUOTAS))('%s: la escala da la cuota del manual', (clave, [base, cuota]) => {
+    expect(Math.abs(aplicarEscala(base, P.autonomicos[clave].escalaGeneral) - cuota)).toBeLessThanOrEqual(1)
+  })
+  it('están todas menos Ceuta y Melilla, y solo con lo suyo', () => {
+    expect(Object.keys(P.autonomicos).sort()).toEqual([...Object.keys(CUOTAS), 'MADRID'].sort())
+    const min = (ccaa: string, d: Partial<Datos> = {}) => { const c = calcular({ '0003': 30_000_00 }, { edad: 45, ccaa, ...d }, P).casillas; return [c['0512'], c['0514'], c['0518']] }
+    expect(min('CATALUNA')[0]).toBe(5_550_00)
+    expect(min('VALENCIANA', { descendientes: [{ edad: 8 }] })).toEqual([6_105_00, 2_640_00, undefined])
+    expect(min('BALEARES', { edad: 70 })[0]).toBe(7_370_00)
+    // La Rioja solo cambia la discapacidad de los hijos.
+    expect(min('LA_RIOJA', { discapacidad: { grado: 33 }, descendientes: [{ edad: 8, grado: 33 }] })[2]).toBe(6_300_00)
+  })
+})

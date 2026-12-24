@@ -557,15 +557,16 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   if (datos.ascendientes?.length) pon('0515', minAsc(p.ascendientes), 'Mínimo por ascendientes, estatal (art. 59)')
   const conDisc = (datos.discapacidad?.grado ?? 0) >= 33 || (datos.conjunta === 'matrimonio' && (datos.discapacidadConyuge?.grado ?? 0) >= 33)
     || [...(datos.descendientes ?? []), ...(datos.ascendientes ?? [])].some((d) => (d.grado ?? 0) >= 33)
-  const minDisc = (m: { desde33: number; desde65: number; ayuda: number }) => {
-    const de = (d: ConDiscapacidad | undefined, parte = 1) => {
+  type Disc = { desde33: number; desde65: number; ayuda: number }
+  const minDisc = (suyo: Disc, hijos: Disc = suyo) => {
+    const de = (d: ConDiscapacidad | undefined, parte = 1, m = suyo) => {
       const g = d?.grado ?? 0
       if (g < 33) return 0
       // Como en los demás mínimos, cada importe se prorratea y se redondea aparte.
       return redondear((g >= 65 ? m.desde65 : m.desde33) * parte) + (g >= 65 || d?.ayuda ? redondear(m.ayuda * parte) : 0)
     }
     return de(datos.discapacidad) + (datos.conjunta === 'matrimonio' ? de(datos.discapacidadConyuge) : 0)
-      + [...(datos.descendientes ?? []), ...(datos.ascendientes ?? [])].reduce((a, d) => a + de(d, d.parte ?? 1), 0)
+      + (datos.descendientes ?? []).reduce((a, d) => a + de(d, d.parte ?? 1, hijos), 0) + (datos.ascendientes ?? []).reduce((a, d) => a + de(d, d.parte ?? 1), 0)
   }
   if (conDisc) pon('0517', minDisc(p.discapacidad), 'Mínimo por discapacidad, estatal (art. 60)')
   pon('0519', suma('0511', '0513', '0515', '0517'), 'Mínimo personal y familiar, estatal')
@@ -586,10 +587,10 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
 
   // ── Gravamen autonómico (arts. 74–76 y ley de la comunidad) ──
   if (auto) {
-    pon('0512', auto.minimoContribuyente + incr(auto.incrementoMayor65, auto.incrementoMayor75), `Mínimo del contribuyente, autonómico (${auto.cita})`)
+    pon('0512', (datos.edad >= 65 ? auto.minimoMayor65 ?? auto.minimoContribuyente : auto.minimoContribuyente) + incr(auto.incrementoMayor65, auto.incrementoMayor75), `Mínimo del contribuyente, autonómico (${auto.cita})`)
     if (datos.descendientes?.length) pon('0514', minDesc(auto.descendientes), `Mínimo por descendientes, autonómico (${auto.cita})`)
     if (datos.ascendientes?.length) pon('0516', minAsc(auto.ascendientes), `Mínimo por ascendientes, autonómico (${auto.cita})`)
-    if (conDisc) pon('0518', minDisc(auto.discapacidad), `Mínimo por discapacidad, autonómico (${auto.cita})`)
+    if (conDisc) pon('0518', minDisc(auto.discapacidad, auto.discapacidadDescendientes), `Mínimo por discapacidad, autonómico (${auto.cita})`)
     pon('0520', suma('0512', '0514', '0516', '0518'), 'Mínimo personal y familiar, autonómico')
     pon('0523', Math.min(v('0520'), bLG), 'Parte del mínimo autonómico a la base general')
     pon('0524', Math.min(v('0520') - v('0523'), v('0510')), 'Resto del mínimo autonómico, al ahorro')

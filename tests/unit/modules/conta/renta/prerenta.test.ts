@@ -108,21 +108,21 @@ describe('REN4 · el cálculo', () => {
     // La parte de la comunidad está dentro.
     expect(m['0546']).toBeGreaterThan(0)
   })
-  it('sin Madrid no hay cifra, y dice por qué; el código postal vale si nadie ha apuntado la comunidad', () => {
-    const con = (comunidad: string, codigoPostal: string | null) => calcularPrerenta(entrada({ familia: [yo({ comunidad })], codigoPostal }))
-    expect(con('', '28013').resultado).not.toBeNull()
-    expect(con('', '28013').detalle.notas.join()).toContain('domicilio fiscal')
-    expect(con('', '45001')).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('solo calcula Madrid') } })
+  it('cada comunidad con lo suyo; el código postal vale si nadie la ha apuntado, y sin saberla no hay cifra', () => {
+    const con = (comunidad: string, codigoPostal: string | null, provincia: string | null = null) => calcularPrerenta(entrada({ familia: [yo({ comunidad })], codigoPostal, provincia }))
+    expect(con('', '28013').detalle.notas).toContain('Se toma Madrid por su domicilio fiscal.')
+    expect(con('', '45001').detalle.notas).toContain('Se toma Castilla-La Mancha por su domicilio fiscal.')
+    expect(con('', '45001').detalle.faltan).toContain('Las deducciones propias de Castilla-La Mancha: no se cuentan')
+    expect(con('madrid', null).detalle.faltan.join()).not.toContain('deducciones propias')
     expect(con('', null)).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('No se sabe en qué comunidad') } })
-    // Sin código postal, la provincia de su ficha; con los dos, el código postal.
-    const porProvincia = (provincia: string, codigoPostal: string | null = null) => calcularPrerenta(entrada({ familia: [yo({ comunidad: '' })], codigoPostal, provincia })).resultado
-    expect(porProvincia('MADRID')).not.toBeNull()
-    expect(porProvincia('28')).not.toBeNull()
-    expect(porProvincia('Toledo')).toBeNull()
-    expect(porProvincia('Madrid', '45001')).toBeNull()
-    // Lo apuntado manda sobre el código postal.
-    expect(con('andalucia', '28013')).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('Andalucía') } })
-    expect(con('madrid', '45001').resultado).not.toBeNull()
+    expect(con('', '48001')).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('su propia renta') } })
+    expect(con('ceuta', null)).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('Vive en Ceuta') } })
+    // Sin código postal, la provincia de su ficha; con los dos, el código postal. Lo apuntado manda sobre los dos.
+    expect(con('', null, 'MADRID').resultado).toBe(con('madrid', null).resultado)
+    expect(con('', '45001', 'Madrid').resultado).toBe(con('castilla_la_mancha', null).resultado)
+    expect(con('andalucia', '28013').resultado).toBe(con('andalucia', null).resultado)
+    expect(con('andalucia', null).resultado).not.toBe(con('madrid', null).resultado)
+    expect(con('', null, 'Toledo').resultado).toBeNull()
   })
   it('los hijos menores de 25 con fecha cuentan a medias; sin fecha se pide', () => {
     const hijo = (nacimiento: string): PersonaRenta => ({ ...personaNueva('descendiente'), nombre: 'Leo Inventado', nacimiento })

@@ -4,6 +4,7 @@
 // será otro fichero (o la tabla conta_renta_parametro, que los cargará tal
 // cual) con lo que cambie la orden de 2026. Todos los importes en céntimos.
 
+import { autonomicos2025 } from './autonomicas2025'
 import type { PlazosArrastre } from './arrastres'
 import { dificilJustificacionDe } from '../../estimacion/dificilJustificacion'
 
@@ -20,6 +21,8 @@ export interface ParametrosAutonomicos {
   /** Escala autonómica del ahorro (la complementaria del art. 66, igual en todas). */
   escalaAhorro: Tramo[]
   minimoContribuyente: number
+  /** Si es otro para quien tiene más de 65 años (Illes Balears). */
+  minimoMayor65?: number
   incrementoMayor65: number
   incrementoMayor75: number
   /** Mínimo por descendientes (art. 58): 1.º, 2.º, 3.º y 4.º y siguientes, y el aumento por menor de 3 años. */
@@ -28,6 +31,8 @@ export interface ParametrosAutonomicos {
   ascendientes: { importe: number; mayor75: number }
   /** Mínimo por discapacidad (art. 60): del 33 al 64 %, del 65 % en adelante, y el aumento por ayuda de terceros o movilidad reducida. */
   discapacidad: { desde33: number; desde65: number; ayuda: number }
+  /** Si por los descendientes es otro (La Rioja). */
+  discapacidadDescendientes?: { desde33: number; desde65: number; ayuda: number }
   /** Deducción por arrendamiento de vivienda habitual: porcentaje y tope. */
   alquiler: { porcentaje: number; tope: number } | null
   /** Tramo autonómico de la deducción por vivienda habitual del régimen transitorio, en %. */
@@ -185,6 +190,7 @@ export const PARAMETROS_2025: Parametros = {
   },
   smi: { importe: 340_00, desde: 16_576_00, hasta: 18_276_00, pendiente: 0.2, otrasRentasMax: 6_500_00 },
   autonomicos: {
+    ...autonomicos2025(ESCALA_AHORRO),
     // Texto Refundido de Madrid (DLeg 1/2010), arts. 1, 2 y 8, en su
     // redacción para 2025 (mínimos un 7,33 % por encima de los estatales).
     MADRID: {

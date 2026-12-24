@@ -1,9 +1,9 @@
 // src/modules/conta/renta/clientes/modelo.ts
 //
 // REN6 · Qué clientes salen en cada pestaña y qué se sabe de cada uno en una línea. Sin red ni pantalla (tests/unit/modules/conta/renta/clientes.test.ts).
-import { comunidadDe, type ClienteRenta, type Fuerza, type Situacion } from '@/modules/conta/renta/mesa/guia'
+import { type ClienteRenta, type Fuerza, type Situacion } from '@/modules/conta/renta/mesa/guia'
 import { textoResultado } from '@/modules/conta/renta/mesa/modelo'
-import { nombreComunidad } from '@/modules/conta/renta/mesa/comunidades'
+import { comunidadDe, nombreComunidad } from '@/modules/conta/renta/mesa/comunidades'
 
 export const PESTANAS: readonly { clave: Situacion; nombre: string; ver: string }[] = [
   { clave: 'potencial', nombre: 'Potenciales', ver: 'potenciales' }, { clave: 'confirmado', nombre: 'Confirmados', ver: 'confirmados' }, { clave: 'no', nombre: 'No la hacen', ver: 'no' },
