@@ -1,4 +1,4 @@
-# QBO · Las 7 facturas que solo estaban en la facturación de Cegid. La prueba crea la empresa con todo inventado dentro de la transacción,
-# aplica la 1230 y la 1240, mira lo que dejan (y que paran si algo no es lo medido) y ejecuta las vueltas atrás, en ROLLBACK. La 1230 no
-# hace nada en staging: son datos de producción.
-supabase/staging/sql/20261223_i2azfe_siete_de_cegid_prueba.sql
+# QBO · Tres emitidas con un céntimo de base, al 21 % como en ERP10. La prueba crea la empresa con todo inventado dentro de la transacción,
+# aplica la 1900, mira lo que deja (y que para si algo no es lo medido) y ejecuta su vuelta atrás, en ROLLBACK. La 1900 no hace nada en
+# staging: son datos de producción.
+supabase/staging/sql/20261223_i2azfe_centimo_al_21_prueba.sql
