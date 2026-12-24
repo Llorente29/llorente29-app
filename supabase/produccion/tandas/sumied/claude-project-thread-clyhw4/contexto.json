@@ -2,23 +2,14 @@
  "_que": "MIG1 · cada cliente de ERP10, a punto. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T21:00Z",
  "tanda": {
-  "supabase/migrations/20261224T0410_clyhw4_mig1_cliente_a_punto.sql": "855fc1d80d5568d86af6f30afa7799e4",
-  "supabase/migrations/20261224T0440_clyhw4_mig1c_parecidas_a_una_persona.sql": "9e3f1f8921580ac2d0a2f7276c011069",
-  "supabase/migrations/20261224T0430_clyhw4_mig1b_suben_los_que_cuadran.sql": "114612c4df02d23f6495f202f0eda572",
-  "supabase/migrations/20261224T0460_clyhw4_mig1e_drive_por_partes.sql": "c0802b3fd71e8cb7186feda766a75d4a"
+  "supabase/migrations/20261224T0520_clyhw4_mig1f_drive_todas.sql": "1772bd4012df6a05b3814b1d94e0d7b4",
+  "supabase/migrations/20261224T0740_clyhw4_mig1g_buscar_rapido.sql": "477b9e146d5989051f41ba14cbe9b95c"
  },
  "contexto": {
   "tablas": [
-   "public.accounts",
-   "public.company",
-   "public.company_purchase_setting",
-   "public.conta_drive_carpeta",
-   "public.conta_erp10_salida_empresa",
    "public.conta_drive_conexion"
   ],
   "funciones": [
-   "public._conta_estimacion_recibida_segura(uuid)",
-   "public._conta_drive_factura_desde_lectura(uuid,uuid,uuid)",
    "public.conta_drive_por_buscar(integer)"
   ],
   "filas": {},

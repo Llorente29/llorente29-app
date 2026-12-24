@@ -1,9 +1,6 @@
-# MIG1 · Cada empresa que entra desde ERP10 queda preparada sola. Rama claude/project-thread-clyhw4.
-#   0410  La puesta a punto (aplicada el 23/12).
-#   0440  Contabilizar solo es más estricto: lo que se parece a otra espera a una persona (aplicada el 23/12; sí de Julio).
-#   0430  Los pocos autónomos encendidos que cuadran con ERP10 empiezan a subir solos (sí de Julio, 23/12).
-cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4-b.sql
-supabase/migrations/20261224T0410_clyhw4_mig1_cliente_a_punto.sql
-supabase/migrations/20261224T0440_clyhw4_mig1c_parecidas_a_una_persona.sql
-supabase/migrations/20261224T0430_clyhw4_mig1b_suben_los_que_cuadran.sql
-supabase/migrations/20261224T0460_clyhw4_mig1e_drive_por_partes.sql
+# MIG1 · La lectura de Drive.
+#   0520  Abierta a todas las empresas (aplicada el 24/12).
+#   0740  La consulta que dice qué carpetas buscar, en su tiempo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4-d.sql
+supabase/migrations/20261224T0520_clyhw4_mig1f_drive_todas.sql
+supabase/migrations/20261224T0740_clyhw4_mig1g_buscar_rapido.sql
