@@ -15,7 +15,9 @@ select clave, valor from (
   -- quieta: la tanda no enciende ninguna
   select 3, 'Con la subida de recibidas encendida', (select count(*) from public.conta_erp10_salida_empresa z where z.recibidas_solas)::text
   union all
+  -- quieta: solo la pone la tanda; ningún proceso la escribe
   select 4, 'Elegidos para empezar', (select count(*) from public.conta_erp10_salida_empresa z where (to_jsonb(z) ->> 'subida_elegida')::boolean)::text
   union all
+  -- quieta: el interruptor de la cuenta, uno por gestoría; solo lo cambia la tanda o un administrador a mano
   select 5, 'Cuentas con la traída encendida', (select count(*) from public.conta_erp10_traida_libros_cuenta c where c.modo = 'encendido')::text
 ) x order by o;
