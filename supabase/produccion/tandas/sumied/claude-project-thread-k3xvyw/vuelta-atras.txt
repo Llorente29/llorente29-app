@@ -1,0 +1,3 @@
+# REN4 · la vuelta atrás: las dos funciones como estaban y fuera las pre-rentas. Las rentas y sus datos se quedan.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-k3xvyw.sql
+supabase/vuelta-atras/20261224T0900_k3xvyw_ren4_prerentas.down.sql
