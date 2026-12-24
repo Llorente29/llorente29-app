@@ -18,6 +18,7 @@ import type { DatosAusencia, Horarios, Tramo } from '@/modules/conta/crm/equipo/
 import { conDepartamentosPropios, type AsignacionDepartamento, type Departamento, type DepartamentoBitrix } from '@/modules/conta/crm/equipo/departamentos'
 import type { Area, FichaPersona, Organigrama, Papel } from '@/modules/conta/crm/equipo/organigrama'
 import type { DatosMontar, Plan, ResultadoMontar } from '@/modules/conta/crm/equipo/montar'
+import type { AMano, AreaCartera, Carteras, ClienteCartera, RestoA } from '@/modules/conta/crm/equipo/carteras'
 
 const BUCKET = 'conta-crm'
 const UNA_HORA = 3600
@@ -266,4 +267,69 @@ export function unirFicha(cuenta: string, persona: string, a: string): Promise<{
 /** CRMORG5 B · Deshace una fusión de fichas: devuelve a la ficha lo que pasó a la otra y la reactiva (20261219T2232). */
 export function separarFicha(cuenta: string, persona: string): Promise<{ frase: string }> {
   return rpc('conta_crm_persona_separar', { p_cuenta: cuenta, p_persona: persona })
+}
+
+// ── CAR2 · Carteras (20261224T0301) ──────────────────────────────────────────────────────────────────────────────
+
+export function leerCarteras(cuenta: string): Promise<Carteras> {
+  return rpc<Carteras>('conta_crm_carteras', { p_cuenta: cuenta })
+}
+
+/** Los clientes de una cartera o, sin cartera (null), los activos sin cartera en esa área con la sugerida. */
+export function leerClientesCartera(cuenta: string, cartera: string | null, area: AreaCartera | null): Promise<ClienteCartera[]> {
+  return rpc<ClienteCartera[]>('conta_crm_cartera_clientes', { p_cuenta: cuenta, p_cartera: cartera, p_area: area }).then((r) => r ?? [])
+}
+
+/** Lo puesto a mano en esos clientes (lo que una cartera respeta). Por tandas, para no pasar de la dirección ni de 1.000 filas. */
+export async function leerAMano(cuenta: string, parties: string[], areas: string[]): Promise<AMano[]> {
+  const todo: AMano[] = []
+  for (let i = 0; i < parties.length; i += 100) {
+    const r = await tabla('conta_crm_cliente_responsable').select('party_id, area, persona_id, user_id, estado, aceptada_at')
+      .eq('account_id', cuenta).eq('origen', 'sumied').is('cartera_id', null).in('estado', ['vigente', 'propuesta'])
+      .in('area', areas).in('party_id', parties.slice(i, i + 100))
+    if (r.error) throw new Error(r.error.message)
+    for (const f of (r.data ?? []) as (AMano & { estado: string; aceptada_at: string | null })[]) {
+      if (f.estado === 'vigente' || f.aceptada_at) todo.push(f)
+    }
+  }
+  return todo
+}
+
+/** En qué cartera está un cliente, por área (para su ficha). */
+export async function leerCarterasDeCliente(cuenta: string, partyId: string): Promise<{ area: AreaCartera; id: string; nombre: string }[]> {
+  const m = await tabla('conta_crm_cartera_cliente').select('area, cartera_id').eq('account_id', cuenta).eq('party_id', partyId)
+  if (m.error) throw new Error(m.error.message)
+  const filas = (m.data ?? []) as { area: AreaCartera; cartera_id: string }[]
+  if (!filas.length) return []
+  const c = await tabla('conta_crm_cartera').select('id, nombre').eq('account_id', cuenta).in('id', filas.map((f) => f.cartera_id))
+  if (c.error) throw new Error(c.error.message)
+  const nombres = new Map(((c.data ?? []) as { id: string; nombre: string }[]).map((x) => [x.id, x.nombre]))
+  return filas.map((f) => ({ area: f.area, id: f.cartera_id, nombre: nombres.get(f.cartera_id) ?? '' })).filter((x) => x.nombre)
+}
+
+export interface CambioCartera { cambio: string | null; frase: string; id?: string; clientes?: number }
+
+export function guardarCartera(cuenta: string, id: string | null, datos: { nombre?: string; area?: AreaCartera; lleva_general?: boolean }): Promise<CambioCartera> {
+  return rpc<CambioCartera>('conta_crm_cartera_guardar', { p_cuenta: cuenta, p_cartera: id, p_datos: datos })
+}
+
+export function ponerTitular(cuenta: string, cartera: string, persona: string | null, excepciones: boolean, avisar: boolean): Promise<CambioCartera> {
+  return rpc<CambioCartera>('conta_crm_cartera_titular', { p_cuenta: cuenta, p_cartera: cartera, p_persona: persona, p_excepciones: excepciones, p_avisar: avisar })
+}
+
+/** Poner o mover clientes; con cartera null, sacarlos de la de su área. Sin avisar a nadie. */
+export function moverClientes(cuenta: string, parties: string[], area: AreaCartera, cartera: string | null): Promise<CambioCartera> {
+  return rpc<CambioCartera>('conta_crm_cartera_mover', { p_cuenta: cuenta, p_parties: parties, p_area: area, p_cartera: cartera, p_avisar: false })
+}
+
+export function borrarCartera(cuenta: string, cartera: string): Promise<CambioCartera> {
+  return rpc<CambioCartera>('conta_crm_cartera_borrar', { p_cuenta: cuenta, p_cartera: cartera })
+}
+
+export function deshacerCartera(cuenta: string, cambio: string): Promise<CambioCartera> {
+  return rpc<CambioCartera>('conta_crm_cartera_deshacer', { p_cuenta: cuenta, p_cambio: cambio })
+}
+
+export function guardarAjusteCarteras(cuenta: string, datos: { sociedades_a: string; resto_a: RestoA }): Promise<CambioCartera> {
+  return rpc<CambioCartera>('conta_crm_cartera_ajuste_guardar', { p_cuenta: cuenta, p_datos: datos })
 }
