@@ -72,6 +72,14 @@ function familiaUnidad(lista: Familiar[] | undefined): DelMinimo[] | undefined {
   return r.length ? r : undefined
 }
 
+/** Las ganancias que no vienen de una venta, sumadas: el juego de los dos se junta antes de restar lo perdido (art. 84). */
+function juntaGanancias(ms: readonly Miembro[]): Datos['otrasGanancias'] {
+  const l = ms.flatMap((m) => m.datos.otrasGanancias ?? [])
+  if (!l.length) return undefined
+  const j = l.flatMap((x) => x.juego ?? []), de = (k: 'ganado' | 'perdido') => j.reduce((a, x) => a + x[k], 0)
+  return { ...(j.length ? { juego: { ganado: de('ganado'), perdido: de('perdido') } } : {}), demas: l.reduce((a, x) => a + (x.demas ?? 0), 0) }
+}
+
 /** Datos de la individual de un miembro. */
 export function datosIndividual(u: Unidad, i: number): Datos {
   return {
@@ -140,6 +148,7 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
     ascendientes: familiaUnidad(u.ascendientes),
     maternidad: junta((d) => d.maternidad),
     aCargo: junta((d) => d.aCargo),
+    otrasGanancias: juntaGanancias(ms),
     inmueblesImputados: junta((d) => d.inmueblesImputados),
     inmueblesAlquilados: junta((d) => d.inmueblesAlquilados),
     transmisiones: junta((d) => d.transmisiones),

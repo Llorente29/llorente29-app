@@ -81,6 +81,11 @@ export interface Datos {
    */
   aCargo?: ACargo[]
   /**
+   * Ganancias que no vienen de vender nada (art. 33.1), a la base general: lo ganado y lo perdido en el
+   * juego (lo perdido solo resta hasta lo ganado, art. 33.5.d) y las demás (ayudas, subvenciones, premios…), ya sin las exentas.
+   */
+  otrasGanancias?: { juego?: { ganado: number; perdido: number }; demas?: number }
+  /**
    * Inmuebles a disposición del titular (art. 85): valor catastral que le
    * corresponde, porcentaje (2, o 1,1 si el valor se revisó y entró en vigor
    * desde 1994 o no tiene valor y se usa el 50 % del de adquisición) y días.
@@ -367,6 +372,13 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     pon('0423', suma('0325', '0340', '1813', '1844', '9423'), 'Suma de pérdidas por transmisiones')
     pon('0424', Math.max(0, v('0422') - v('0423')), 'Saldo positivo de ganancias y pérdidas del ahorro (art. 49.1.b)')
     pon('0425', Math.max(0, v('0423') - v('0422')), 'Saldo negativo de ganancias y pérdidas del ahorro (art. 49.1.b)')
+  }
+  if (datos.otrasGanancias) {
+    const { juego, demas = 0 } = datos.otrasGanancias
+    if (juego) pon('0290', Math.max(0, juego.ganado - juego.perdido), 'Juego: lo ganado menos lo perdido, sin bajar de cero (art. 33.5.d)')
+    if (demas) pon('0306', demas, 'Otras ganancias que no vienen de una venta')
+    pon('0418', suma('0290', '0306'), 'Ganancias de la base general')
+    pon('0420', v('0418'), 'Saldo de ganancias y pérdidas de la base general')
   }
   const otrasRentas = [netoActividades, v('0038'), v('0149'), v('0155'), v('0420'), v('0424'), v('1605')]
     .filter((x) => x > 0)

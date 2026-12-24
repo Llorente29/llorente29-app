@@ -281,3 +281,19 @@ describe('Las demás comunidades de régimen común (2025)', () => {
     expect(min('LA_RIOJA', { discapacidad: { grado: 33 }, descendientes: [{ edad: 8, grado: 33 }] })[2]).toBe(6_300_00)
   })
 })
+
+describe('Ganancias que no vienen de una venta (arts. 33 y 45)', () => {
+  const con = (otrasGanancias: Datos['otrasGanancias']) => calcular({ '0003': 30_000_00 }, { edad: 45, ccaa: 'MADRID', otrasGanancias }, P).casillas
+  it('van a la base general; en el juego no se puede perder más de lo ganado', () => {
+    const sin = con(undefined)
+    const c = con({ juego: { ganado: 500_00, perdido: 200_00 }, demas: 960_00 })
+    expect([c['0290'], c['0306'], c['0420']]).toEqual([300_00, 960_00, 1_260_00])
+    expect(c['0435'] - sin['0435']).toBe(1_260_00)
+    expect(con({ juego: { ganado: 100_00, perdido: 900_00 } })['0435']).toBe(sin['0435'])
+  })
+  it('en la conjunta se suma lo de los dos', () => {
+    const m = (otrasGanancias: Datos['otrasGanancias']): Miembro => ({ entrada: { '0003': 25_000_00 }, datos: { edad: 40, ccaa: 'MADRID', otrasGanancias } })
+    const c = armarConjunta({ miembros: [m({ juego: { ganado: 300_00, perdido: 0 } }), m({ juego: { ganado: 0, perdido: 100_00 }, demas: 50_00 })] }, P)
+    expect('datos' in c && c.datos.otrasGanancias).toEqual({ juego: { ganado: 300_00, perdido: 100_00 }, demas: 50_00 })
+  })
+})
