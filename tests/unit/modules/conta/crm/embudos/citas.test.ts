@@ -1,6 +1,8 @@
 // EMB11 · Las agendas y la semana de citas.
 import { describe, expect, it } from 'vitest'
 import { agendaNueva, cabenEnLaSemana, faltaEnAgenda, lunesDe, momento, nombreSemana, paraGuardarAgenda, semana, semanaMas, type Cita } from '@/modules/conta/crm/embudos/clientes/citas'
+import { historialDe } from '@/modules/conta/crm/embudos/clientes/modelo'
+import { momentoDe } from '@/modules/conta/crm/clientes/ficha/modelo'
 
 const b = { ...agendaNueva('e1', 'p1', 'yo'), nombre: 'Consulta', titulo: 'Reserva' }
 const cita = (id: string, desde: string, hasta: string, x: Partial<Cita> = {}): Cita => ({ id, registro_id: null, user_id: 'yo', desde, hasta, titulo: id, sitio: 'llamada', donde: null, telefono: null, correo: null, nota: null, origen: 'despacho', agenda: null, anulada_at: null, anulada_por: null, ...x })
@@ -44,4 +46,10 @@ describe('la semana', () => {
     const t = semana('2027-01-11', [cita('s', '2027-01-16T06:30:00Z', '2027-01-16T07:00:00Z')])
     expect([t.dias.length, t.primera, t.ultima]).toEqual([6, 7, 19])
   })
+})
+it('la cita se lee en el historial de la ficha, no como «Cambio: ficha»', () => {
+  const texto = 'Cita el viernes 22 de enero a las 10:00 con Persona Inventada, reservada por el cliente.'
+  const a = { id: 'h', registro_id: 'r', tipo: 'sistema', datos: { cita: 'c1', texto }, origen: 'cita', autor_id: null, at: '2027-01-13T09:00:00Z' } as never
+  expect(historialDe([a], { pasos: [], campos: [], persona: (u) => u })[0]).toMatchObject({ titulo: texto, texto: null, clase: 'conversacion' })
+  expect(momentoDe(a, new Map()).titulo).toBe(texto)
 })
