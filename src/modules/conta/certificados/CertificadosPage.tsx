@@ -1,7 +1,7 @@
 // src/modules/conta/certificados/CertificadosPage.tsx
 //
 // CRT02 · Despacho › Certificados y notificaciones (/conta/despacho/certificados), fase 1 (maqueta y plan en
-// /mnt/project-files/certificados/). Cinco vistas (las notificaciones están en su buzón, NOT1, /conta/despacho/notificaciones): los certificados que caducan, los apoderamientos pendientes, la ficha de un cliente, traer la lista del ordenador (NOT4) y el ajuste del
+// /mnt/project-files/certificados/). Seis vistas (las notificaciones están en su buzón, NOT1, /conta/despacho/notificaciones): los certificados que caducan, los apoderamientos pendientes, la ficha de un cliente, traer la lista del ordenador (NOT4), quién ha firmado para la DEHú (DEH1) y el ajuste del
 // despacho. Reglas: nada se abre solo (abrir lo confirma una persona y dice qué plazo empieza); lo que no llega también
 // se ve (vigilancia sin apoderamiento, caducadas sin abrir); cada botón dice qué ha hecho (regla 8); Sumied nunca
 // guarda una clave ni un fichero de certificado.
@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom'
 import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta, leerDatosDeLaCuenta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as api from '@/modules/conta/certificados/api'
+import { Dehu } from '@/modules/conta/certificados/Dehu'
 import { TraerLista } from '@/modules/conta/certificados/TraerLista'
 import {
   correoApoderamiento, DONDE, enlaceCorreo, ESTADOS, fecha, gruposCaducidad, ORGANISMOS_APODERAMIENTO, PARA,
@@ -32,7 +33,7 @@ const boton = (principal = false): CSSProperties => ({
 })
 const ESTADO_COLOR: Record<EstadoNotificacion, string> = { por_revisar: COLOR.ambar, sin_abrir: COLOR.ambar, abierta: AZUL, contestada: COLOR.verde, archivada: COLOR.gris, caducada: 'var(--g-3b4656, #3B4656)' }
 
-type Vista = 'caducidades' | 'lista' | 'apoderamientos' | 'cliente' | 'ajustes'
+type Vista = 'caducidades' | 'lista' | 'dehu' | 'apoderamientos' | 'cliente' | 'ajustes'
 type Aviso = { ok: boolean; texto: string } | null
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -75,6 +76,7 @@ export default function CertificadosPage() {
         {pest('apoderamientos', `Apoderamientos pendientes${pendientes.data?.length ? ` · ${pendientes.data.length}` : ''}`)}
         {pest('cliente', 'Por cliente')}
         {pest('lista', 'Traer la lista')}
+        {pest('dehu', 'DEHú')}
         {pest('ajustes', 'Ajustes')}
         <Link to={rutaConta('despacho/notificaciones')} style={{ marginLeft: 'auto', padding: '8px 12px', fontSize: 13, color: AZUL }}>Notificaciones</Link>
       </nav>
@@ -83,6 +85,7 @@ export default function CertificadosPage() {
       {vista === 'apoderamientos' && <Pendientes cuenta={cuenta} setAviso={setAviso} irACliente={irACliente} />}
       {vista === 'cliente' && <Cliente cuenta={cuenta} clientes={clientes.data ?? []} cliente={cliente} setCliente={setCliente} setAviso={setAviso} />}
       {vista === 'lista' && <TraerLista cuenta={cuenta} irACliente={irACliente} />}
+      {vista === 'dehu' && <Dehu cuenta={cuenta} irACliente={irACliente} />}
       {vista === 'ajustes' && <Ajustes cuenta={cuenta} setAviso={setAviso} />}
     </div>
   )

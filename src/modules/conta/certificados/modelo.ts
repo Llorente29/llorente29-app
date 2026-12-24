@@ -46,6 +46,8 @@ export interface Ajuste {
   account_id: string; aviso_dias: number[]; correo_un_dia: boolean; margen_dias: number
   plazos: Record<string, { dias: number; habiles: boolean }>; servicios_vigilancia: string[]; servicios_emision: string[]
   responsable_id: string | null
+  /** DEH1 · Si Sumied consulta cada día la DEHú. */
+  dehu_activa?: boolean
 }
 
 export const TIPOS_CERTIFICADO: Record<string, string> = {

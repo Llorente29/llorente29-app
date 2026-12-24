@@ -1,3 +1,3 @@
-# NOT2 · los permisos del buzón, detrás de lo que ya está en producción. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261224T2310_4ujgub_not2_permisos.sql
-supabase/staging/sql/20261224_not2_permisos_prueba.sql
+# DEH1 · la recogida de la DEHú, apagada. Solo añade y se puede pasar dos veces.
+supabase/migrations/20261224T2350_4ujgub_deh1_dehu.sql
+supabase/staging/sql/20261224_deh1_dehu_prueba.sql
