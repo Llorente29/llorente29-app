@@ -8,6 +8,7 @@
 //     entre sus últimas facturas, de la más nueva a la más antigua (decisión 3 del N01):
 //     si el saldo no cae justo en el borde de una factura, «no cuadra exacto».
 
+import { aPagar } from './casarPagos.ts'
 import { cifra } from './textos.ts'
 import type { Asiento, DiarioLeido, Factura, FacturaCasada, Pendiente, Tercero } from './tipos.ts'
 export type { Pendiente }
@@ -71,10 +72,6 @@ export function aprenderProveedores(diario: DiarioLeido, proveedores: readonly T
   }
   return out
 }
-
-
-/** Lo que se debe de una factura: su total menos la retención (la retención no se paga al proveedor). */
-const aPagar = (f: Factura) => f.total - (f.retencion?.importe ?? 0)
 
 export function pendientesPorSaldo(diario: DiarioLeido, terceros: readonly { t: Tercero; clase: 'proveedor' | 'cliente' }[], facturas: readonly Factura[]): Pendiente[] {
   const saldos = new Map<string, number>()
