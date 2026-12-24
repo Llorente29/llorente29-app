@@ -4,6 +4,7 @@
 --    1. la tarifa: servicio, nivel y paquete con su precio general de hoy; ni el de un cliente ni uno que ya acabó; por tramos, sin precio;
 --    2. las líneas se suman en la base, con descuento e IVA; una mal puesta no pasa; se guardan en el borrador;
 --    3. el cliente las lee con su enlace, y no si ya no suman lo que se cobra;
+--    5. la firma de la empresa: solo la pone un administrador, solo una imagen, y otra cuenta no la ve;
 --    4. las plantillas: solo las cambia un administrador; otra cuenta no las ve; quitadas, no salen.
 begin;
 do $$
@@ -82,6 +83,22 @@ begin
   if has_table_privilege('authenticated', 'public.conta_crm_documento_plantilla', 'insert') then raise exception 'PRUEBA EMB9 · 4: se puede escribir sin la función.'; end if;
   perform public.conta_crm_documento_plantilla_guardar(c, jsonb_build_object('id', t, 'quitar', true));
   if exists (select 1 from public.conta_crm_documento_plantilla where id = t and archivado_at is null) then raise exception 'PRUEBA EMB9 · 4: no se quita.'; end if;
+
+  -- 5
+  perform public.conta_crm_documento_firma_guardar(em, '{"nombre": " Persona Inventada ", "cargo": "Administradora", "imagen": "data:image/png;base64,AAAA"}');
+  perform public.conta_crm_documento_firma_guardar(em, '{"nombre": "Persona Inventada", "cargo": "Administradora", "documento": "inventado", "imagen": "data:image/png;base64,BBBB"}');
+  if not exists (select 1 from public.conta_crm_documento_firma where company_id = em and account_id = c and nombre = 'Persona Inventada' and imagen like '%BBBB' and cambiado_por = yo) then raise exception 'PRUEBA EMB9 · 5: la firma no se guarda.'; end if;
+  foreach j in array array['{"nombre": ""}'::jsonb, '{"nombre": "X", "imagen": "https://ejemplo.invalid/x.png"}', '{"nombre": "X", "imagen": "data:image/svg+xml;base64,AAAA"}'] loop
+    begin perform public.conta_crm_documento_firma_guardar(em, j); raise exception 'PRUEBA EMB9 · 5: vale %.', j; exception when others then if sqlerrm like 'PRUEBA%' then raise; end if; end;
+  end loop;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', ajeno, 'role', 'authenticated')::text, true);
+  begin perform public.conta_crm_documento_firma_guardar(em, '{"nombre": "X"}'); raise exception 'PRUEBA EMB9 · 5: la cambia otra cuenta.'; exception when others then if sqlerrm like 'PRUEBA%' then raise; end if; end;
+  set local role authenticated; select count(*) into n from public.conta_crm_documento_firma where company_id = em; reset role;
+  if n <> 0 then raise exception 'PRUEBA EMB9 · 5: otra cuenta ve la firma.'; end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', yo, 'role', 'authenticated')::text, true);
+  if has_table_privilege('authenticated', 'public.conta_crm_documento_firma', 'insert') then raise exception 'PRUEBA EMB9 · 5: se puede escribir sin la función.'; end if;
+  perform public.conta_crm_documento_firma_guardar(em, '{"quitar": true}');
+  if exists (select 1 from public.conta_crm_documento_firma where company_id = em) then raise exception 'PRUEBA EMB9 · 5: no se quita.'; end if;
   raise notice 'PRUEBA EMB9: bien.';
 end $$;
 rollback;

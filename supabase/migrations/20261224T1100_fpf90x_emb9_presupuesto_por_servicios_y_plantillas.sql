@@ -8,6 +8,8 @@
 --     El total lo suma la base (_emb9_total), nunca la pantalla. Preparar sigue siendo la de EMB6: conta_crm_presupuesto_preparar_lineas suma y la llama.
 --   · La página del cliente lee las líneas con el enlace (conta_crm_presupuesto_detalle), sin sesión y solo si suman lo que se cobra.
 --   · conta_crm_documento_plantilla: textos del despacho con huecos («{nombre}», «{nif}»…). El PDF lo hace la pantalla y va a Documentos de la ficha.
+--   · conta_crm_documento_firma: quién firma por cada empresa y su firma, para que la hoja de encargo salga con ella (Julio, 24/12: «es obligatorio
+--     que salga en el formato, colores, logos y firmas de QBO»). La pone un administrador del CRM. El logo y los datos son los de Ajustes.
 -- Solo AÑADE. No cambia ninguna función de hoy ni ninguna fila; un presupuesto de antes queda sin líneas. No manda nada. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261224T1100_fpf90x_emb9_presupuesto_por_servicios_y_plantillas.down.sql
 
@@ -139,6 +141,43 @@ begin
 end $$;
 revoke all on function public.conta_crm_documento_plantilla_guardar(uuid, jsonb) from public, anon;
 grant execute on function public.conta_crm_documento_plantilla_guardar(uuid, jsonb) to authenticated;
+
+-- ── 3 · Quién firma por la empresa ──
+create table if not exists public.conta_crm_documento_firma (
+  company_id uuid primary key references public.company(id) on delete cascade,
+  account_id uuid not null references public.accounts(id) on delete cascade,
+  nombre text not null check (length(btrim(nombre)) between 1 and 120),
+  documento text check (length(documento) <= 30),
+  cargo text check (length(cargo) <= 80),
+  imagen text check (length(imagen) <= 400000 and imagen ~ '^data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+$'),
+  cambiado_por uuid,
+  cambiado_at timestamptz not null default now()
+);
+comment on table public.conta_crm_documento_firma is 'EMB9 · Quién firma los documentos del CRM por cada empresa, y su firma en una imagen. Se escribe solo por su función.';
+create index if not exists conta_crm_documento_firma_cuenta on public.conta_crm_documento_firma (account_id);
+alter table public.conta_crm_documento_firma enable row level security;
+drop policy if exists conta_crm_documento_firma_ver on public.conta_crm_documento_firma;
+create policy conta_crm_documento_firma_ver on public.conta_crm_documento_firma for select to authenticated using (account_id = any ((select public.current_user_account_ids())::uuid[]));
+revoke all on public.conta_crm_documento_firma from public, anon, authenticated;
+grant select on public.conta_crm_documento_firma to authenticated;
+grant all on public.conta_crm_documento_firma to service_role;
+
+create or replace function public.conta_crm_documento_firma_guardar(p_empresa uuid, p jsonb) returns void
+language plpgsql security definer set search_path = public as $$
+declare v_cuenta uuid; v_nombre text := btrim(coalesce(p ->> 'nombre', '')); v_img text := nullif(p ->> 'imagen', '');
+begin
+  select account_id into v_cuenta from public.company where id = p_empresa;
+  if v_cuenta is null or not public._conta_crm_es_admin(v_cuenta) then raise exception 'Solo un administrador del CRM cambia la firma de la empresa.' using errcode = '42501'; end if;
+  if coalesce((p ->> 'quitar')::boolean, false) then delete from public.conta_crm_documento_firma where company_id = p_empresa; return; end if;
+  if length(v_nombre) not between 1 and 120 then raise exception 'Escribe quién firma por la empresa.' using errcode = '22023'; end if;
+  if length(coalesce(p ->> 'documento', '')) > 30 or length(coalesce(p ->> 'cargo', '')) > 80 then raise exception 'El DNI o el cargo son demasiado largos.' using errcode = '22023'; end if;
+  if v_img is not null and (length(v_img) > 400000 or v_img !~ '^data:image/(png|jpeg);base64,[A-Za-z0-9+/=]+$') then raise exception 'La firma tiene que ser una imagen PNG o JPG más pequeña.' using errcode = '22023'; end if;
+  insert into public.conta_crm_documento_firma (company_id, account_id, nombre, documento, cargo, imagen, cambiado_por)
+    values (p_empresa, v_cuenta, v_nombre, nullif(btrim(coalesce(p ->> 'documento', '')), ''), nullif(btrim(coalesce(p ->> 'cargo', '')), ''), v_img, auth.uid())
+    on conflict (company_id) do update set nombre = excluded.nombre, documento = excluded.documento, cargo = excluded.cargo, imagen = excluded.imagen, cambiado_por = excluded.cambiado_por, cambiado_at = now();
+end $$;
+revoke all on function public.conta_crm_documento_firma_guardar(uuid, jsonb) from public, anon;
+grant execute on function public.conta_crm_documento_firma_guardar(uuid, jsonb) to authenticated;
 
 do $$ begin
   if to_regprocedure('public._acc_clasificar()') is not null then perform public._acc_clasificar(); end if;
