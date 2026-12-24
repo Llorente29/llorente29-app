@@ -16,7 +16,7 @@ export const leerCandidatos = (cuenta: string, ejercicio: number) => rpc<FilaCan
 
 /** La pre-renta de una persona: lee sus libros, los pasa a su declaración (la abre si no la tenía), calcula y lo guarda. No lanza: dice el porqué. */
 export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPrerenta): Promise<HechaPrerenta> {
-  const hecha: HechaPrerenta = { cliente: c.cliente, nombre: c.nombre, declaracion: null, creada: false, resultado: null, porque: c.noSePuede }
+  const hecha: HechaPrerenta = { cliente: c.cliente, nombre: c.nombre, declaracion: null, creada: false, resultado: null, sin130: false, porque: c.noSePuede }
   if (c.noSePuede) return hecha
   try {
     const hoy = hoyEnMadrid()
@@ -41,7 +41,7 @@ export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPr
       empresas: empresas.map((x) => ({ actividades: x.renta.actividades, pagos: x.pagos, reciente: x.reciente })),
     })
     await rpc<void>('conta_renta_prerenta_guardar', { p_declaracion: hecha.declaracion, p_resultado_cents: r.resultado, p_reglas: r.reglas, p_detalle: r.detalle })
-    return { ...hecha, resultado: r.resultado, porque: r.detalle.porque }
+    return { ...hecha, resultado: r.resultado, sin130: r.detalle.sin130, porque: r.detalle.porque }
   } catch (x) { return { ...hecha, porque: x instanceof Error ? x.message : String(x) } }
 }
 

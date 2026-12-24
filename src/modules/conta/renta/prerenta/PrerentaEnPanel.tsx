@@ -13,7 +13,7 @@ export default function PrerentaEnPanel({ p, ocupado, alCalcular }: { p: Prerent
       <h3>Pre-renta</h3>
       {!p || !d ? <p className="tar-gris">Un resultado aproximado, con sus libros, sus retenciones y sus pagos del 130. Solo para autónomos con libros en Sumied.</p> : <>
         {p.vieja && <div className="tar-aviso" data-tono="duda" role="status">Algo ha cambiado en esta renta después de calcularla. Vuelve a calcularla.</div>}
-        {p.resultado_cents == null ? <p>{d.porque}</p> : <p className="mesa-pre-cifra">{textoAproximado(p.resultado_cents)}</p>}
+        {p.resultado_cents == null ? <p>{d.porque}</p> : <p className="mesa-pre-cifra">{textoAproximado(p.resultado_cents, d.sin130)}</p>}
         <dl className="tp-hechos">
           <dt>Rendimiento neto</dt><dd>{euros(d.rendimiento)}</dd>
           {d.cuota != null && <><dt>Lo que le toca</dt><dd>{euros(d.cuota)}</dd></>}

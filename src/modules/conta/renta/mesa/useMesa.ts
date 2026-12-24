@@ -35,7 +35,7 @@ export function useMesa(cuenta: string, ejercicio: number, puedo: boolean) {
   const prerentas = useMemo(() => new Map((preQ.data ?? []).map((p) => [p.declaracion_id, p])), [preQ.data])
   const leido = rentasQ.dataUpdatedAt
   const cols = useMemo(() => columnas(pasos, rentas, tareasQ.data, new Date(leido), (id) => {
-    const cents = prerentas.get(id)?.resultado_cents ?? null, texto = textoAproximado(cents)
+    const p = prerentas.get(id), cents = p?.resultado_cents ?? null, texto = textoAproximado(cents, p?.detalle.sin130)
     return cents == null || !texto ? null : { texto, cents }
   }), [pasos, rentas, tareasQ.data, leido, prerentas])
   return {

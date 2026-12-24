@@ -106,12 +106,13 @@ describe('REN4 · en bloque y en la mesa', () => {
     expect(l.map((c) => [c.cliente, c.empresas.length, c.noSePuede])).toEqual([['c1', 2, null], ['c0', 1, 'En módulos: aún no se calcula'], ['c3', 1, 'Ya está presentada']])
   })
   it('dice cuántas y cuántas sin cifra (regla 8)', () => {
-    const h = { cliente: 'c', nombre: 'x', declaracion: null, creada: false, porque: null }
+    const h = { cliente: 'c', nombre: 'x', declaracion: null, creada: false, sin130: false, porque: null }
     expect(fraseDePrerentas([{ ...h, resultado: 1 }, { ...h, resultado: 0 }, { ...h, resultado: null }])).toBe('Calculadas 2 pre-rentas. Una se ha quedado sin cifra: mira el porqué.')
     expect(fraseDePrerentas([])).toBe('Ninguna pre-renta calculada.')
   })
   it('en la tarjeta sale «Aprox.» y sin céntimos; si está presentada, manda lo presentado', () => {
-    expect([-131249, 5060, 0, null].map(textoAproximado)).toEqual(['Aprox. a devolver 1.312 €', 'Aprox. a ingresar 51 €', 'Aprox. ni a pagar ni a devolver', null])
+    expect(textoAproximado(5060, true)).toBe('Aprox. a ingresar 51 €, sin contar ningún 130')
+    expect([-131249, 5060, 0, null].map((x) => textoAproximado(x))).toEqual(['Aprox. a devolver 1.312 €', 'Aprox. a ingresar 51 €', 'Aprox. ni a pagar ni a devolver', null])
     const paso = { id: 'p1', clave: 'por_pedir', nombre: 'Por pedir', orden: 1, dias_max: null, cierre: null }
     const r: RentaMesa = { id: 'd1', estado: 'borrador', modalidad: 'individual', titular_party_id: 'c1', quien: 'Ana Inventada', conyuge: null, hijos: 0, mayores: 0, comunidad: null, registro_id: 'r1', paso_id: 'p1',
       paso_desde: null, responsable_id: null, datos: 0, resultado_cents: null, calculado_at: null, presentada_at: null, justificante: null, creado_at: '2027-01-01T10:00:00Z' }

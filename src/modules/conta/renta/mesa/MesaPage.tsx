@@ -185,7 +185,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
     if (!c) throw new Error(`${nombreRenta(r)} no tiene libros de autónomo en Sumied.`)
     const h = await pre.preparar(cuenta, ejercicio, c)
     if (h.resultado == null) throw new Error(`${nombreRenta(r)}, sin cifra: ${h.porque ?? 'no se ha podido calcular.'}`)
-    return `${nombreRenta(r)}: ${textoAproximado(h.resultado)!.toLowerCase()}.`
+    return `${nombreRenta(r)}: ${textoAproximado(h.resultado, h.sin130)!.toLowerCase()}.`
   })
   const guardarFamilia = async (r: RentaMesa, modalidad: RentaMesa['modalidad'], ps: PersonaRenta[]): Promise<string | null> => {
     try {

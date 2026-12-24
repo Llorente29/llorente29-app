@@ -31,6 +31,8 @@ export interface EntradaPrerenta {
 export interface DetallePrerenta {
   porque: string | null
   rendimiento: number; cuota: number | null; retenciones: number; pagado: number; previsto4T: number | null
+  /** No hay ningún 130 del año en Sumied: la cifra no descuenta ningún pago, y se dice donde sale. */
+  sin130: boolean
   faltan: string[]; notas: string[]
 }
 export interface ResultadoPrerenta { resultado: number | null; reglas: number; detalle: DetallePrerenta }
@@ -84,7 +86,7 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   }
 
   // ── El cálculo ──
-  const base = { rendimiento: 0, cuota: null as number | null, retenciones, pagado, previsto4T, faltan, notas }
+  const base = { rendimiento: 0, cuota: null as number | null, retenciones, pagado, previsto4T, sin130: sin.length === 4, faltan, notas }
   const nada = (porque: string, rendimiento = actividades.reduce((s, a) => s + (a.casillas['0224'] ?? 0), 0)): ResultadoPrerenta => ({ resultado: null, reglas: p.ejercicio, detalle: { ...base, porque, rendimiento } })
   if (vive.madrid === null) return nada('No se sabe en qué comunidad vive. Apúntala en su familia y vuelve a calcular.')
   if (!vive.madrid) return nada(`${vive.apuntada ? `Vive en ${nombreComunidad(vive.apuntada)}` : 'Su domicilio fiscal no está en Madrid'}, y Sumied de momento solo calcula Madrid.${vive.apuntada ? '' : ' Si vive en Madrid, apúntalo en su familia.'}`)
@@ -104,10 +106,10 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
 }
 
 /** «Aprox. a devolver 1.312 €»: sin céntimos, para que no parezca el resultado de verdad. */
-export function textoAproximado(cents: number | null): string | null {
+export function textoAproximado(cents: number | null, sin130 = false): string | null {
   if (cents == null) return null
   const e = Math.round(cents / 100) * 100
-  return `Aprox. ${textoResultado(e)!.toLowerCase().replace(/,00 €$/, ' €')}`
+  return `Aprox. ${textoResultado(e)!.toLowerCase().replace(/,00 €$/, ' €')}${sin130 ? ', sin contar ningún 130' : ''}`
 }
 
 // ── En bloque ──
@@ -126,7 +128,7 @@ export function porPersona(filas: readonly FilaCandidato[]): CandidatoPrerenta[]
   })).sort((a, b) => Number(!!a.noSePuede) - Number(!!b.noSePuede) || a.nombre.localeCompare(b.nombre, 'es'))
 }
 
-export interface HechaPrerenta { cliente: string; nombre: string; declaracion: string | null; creada: boolean; resultado: number | null; porque: string | null }
+export interface HechaPrerenta { cliente: string; nombre: string; declaracion: string | null; creada: boolean; resultado: number | null; sin130: boolean; porque: string | null }
 /** Lo que se dice al acabar (regla 8). */
 export function fraseDePrerentas(hs: readonly HechaPrerenta[]): string {
   const con = hs.filter((h) => h.resultado != null).length, sin = hs.length - con
