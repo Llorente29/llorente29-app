@@ -32,8 +32,11 @@ const F = (md: string) => `${ANIO}-${md}`
 const GI = [['01', 'INGRESOS DE EXPLOTACIÓN', '01'], ['07', 'OTROS INGRESOS', '01']]
 const GG = [['08', 'SEGURIDAD SOCIAL EMPRESA', '02'], ['15', 'SUMINISTROS', '02'], ['18', 'OTROS SERVICIOS EXTERIORES', '02'], ['22', 'AMORTIZACIÓN INMOV. MATERIAL', '02']]
 
+// La difícil justificación del 4T: el 10 % en 2026 (RDL 43/2026, BOE-A-2026-27040) y el 5 % los demás años. Con el 10 % sube la 02 y baja
+// la 04; la retención del 4T se ajusta para que la 07 siga siendo la de la maqueta (89,20).
+const CUARTO = ANIO === 2026 ? { retencion: 356.44, c02: '10.480,17', c06: '4.076,44' } : { retencion: 624.75, c02: '9.138,61', c06: '4.344,75' }
 // Las facturas expedidas (traídas de ERP10): base y retención por trimestre, para que el 3T y el 4T sean los de la maqueta.
-const EMITIDAS: [number, string, number, number][] = [[1, F('02-15'), 9000, 1200], [2, F('05-15'), 11558.12, 1367.25], [3, F('08-15'), 8565, 1152.75], [4, F('11-15'), 5405, 624.75]]
+const EMITIDAS: [number, string, number, number][] = [[1, F('02-15'), 9000, 1200], [2, F('05-15'), 11558.12, 1367.25], [3, F('08-15'), 8565, 1152.75], [4, F('11-15'), 5405, CUARTO.retencion]]
 // Los otros gastos [n, fecha, grupo, importe, cuándo entró]. El 4 (papelería del 12/05) entró el 03/08, después de presentar el 2T.
 const GASTOS: [number, string, string, number, string][] = [
   [1, F('02-10'), '08', 1406.19, F('02-10')], [2, F('05-10'), '18', 2518.27, F('05-10')], [3, F('08-10'), '15', 1905.43, F('08-10')],
@@ -208,9 +211,9 @@ test('M130 · El modelo 130: las cifras de la maqueta, de dónde sale cada casil
   // 4 · El 4T en borrador, con el aviso del banco (avisa, no bloquea).
   await abrir(4)
   await expect(casilla('01')).toHaveText('34.628,12')
-  await expect(casilla('02')).toHaveText('9.138,61')
+  await expect(casilla('02')).toHaveText(CUARTO.c02)
   await expect(casilla('05')).toHaveText('663,95')
-  await expect(casilla('06')).toHaveText('4.344,75')
+  await expect(casilla('06')).toHaveText(CUARTO.c06)
   await expect(casilla('07')).toHaveText('89,20')
   await expect(casilla('19')).toHaveText('89,20')
   const banco = m.locator('[data-prueba="aviso-banco-130"]')

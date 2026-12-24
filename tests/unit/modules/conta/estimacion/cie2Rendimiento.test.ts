@@ -8,7 +8,7 @@ import { CASILLAS_130, calcular130, rendimientoAnterior130, type Casillas, type 
 
 const cero = (): Casillas => Object.fromEntries(CASILLAS_130.map((k) => [k, 0])) as Casillas
 const cuarto = (c03: number, origen: 'sumied' | 'erp10' = 'erp10'): Presentado => ({ trimestre: 4, casillas: { ...cero(), '03': c03 }, origen, presentadoEl: '2027-01-29', presentadoEn: '2027-01-29T10:00:00Z' })
-const base = (x: Partial<Entrada130>): Entrada130 => ({ regimen: 'directa_simplificada', trimestre: 1, ingresosComputables: 0, retenciones: 0, gastosComputables: 0, amortizacionAnual: 0, anteriores: [], rendimientoAnterior: null, ...x })
+const base = (x: Partial<Entrada130>): Entrada130 => ({ regimen: 'directa_simplificada', ejercicio: 2025, trimestre: 1, ingresosComputables: 0, retenciones: 0, gastosComputables: 0, amortizacionAnual: 0, anteriores: [], rendimientoAnterior: null, ...x })
 
 describe('CIE2 · rendimiento del año anterior', () => {
   it('sin teclear, es la 03 del 4T del año anterior presentado, y lo dice', () => {

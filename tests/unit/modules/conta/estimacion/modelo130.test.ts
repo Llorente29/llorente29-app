@@ -12,7 +12,7 @@ import {
 
 const cero = (): Casillas => Object.fromEntries(CASILLAS_130.map((k) => [k, 0])) as Casillas
 const pres = (trimestre: 1 | 2 | 3, c: Partial<Casillas>): Presentado => ({ trimestre, casillas: { ...cero(), ...c }, origen: 'sumied', presentadoEl: '2026-04-15', presentadoEn: '2026-04-15T10:00:00Z' })
-const base = (x: Partial<Entrada130>): Entrada130 => ({ regimen: 'directa_simplificada', trimestre: 1, ingresosComputables: 0, retenciones: 0, gastosComputables: 0, amortizacionAnual: 0, anteriores: [], rendimientoAnterior: null, ...x })
+const base = (x: Partial<Entrada130>): Entrada130 => ({ regimen: 'directa_simplificada', ejercicio: 2025, trimestre: 1, ingresosComputables: 0, retenciones: 0, gastosComputables: 0, amortizacionAnual: 0, anteriores: [], rendimientoAnterior: null, ...x })
 
 // La maqueta: el portátil amortiza 337,74 € en 2026 (NOTAS.md, libro de bienes de inversión), 253,31 acumulado al 3T.
 const AMORT = 33774
@@ -48,6 +48,45 @@ describe('modelo 130 · las cifras de la maqueta aprobada', () => {
     expect(r.casillas['03']).toBe(2548951)
     expect(r.casillas['04']).toBe(509790)
     expect(r.casillas['07']).toBe(8920)
+  })
+})
+
+describe('modelo 130 · DJ1, la difícil justificación por ejercicio', () => {
+  // Rendimiento previo 40.000 €: 5 % = 2.000 (justo el tope general), 10 % = 4.000 → 3.000 de tope en 2026.
+  const e = { ingresosComputables: 6000000, gastosComputables: 2000000 }
+  it('2026, 4T con la llave de 2026: 10 % con tope de 3.000 €', () => {
+    const r = calcular130(base({ ...e, ejercicio: 2026, trimestre: 4, llave2026: true }))
+    expect(r.desglose.dificil).toBe(300000)
+    expect(r.desglose.dificilTopado).toBe(true)
+    expect(r.desglose.dificilRegla.porcentaje).toBe(10)
+    expect(r.casillas['02']).toBe(2300000)
+  })
+  it('2026, 4T por debajo del tope: el 10 % entero', () => {
+    const r = calcular130(base({ ingresosComputables: 4000000, gastosComputables: 2000000, ejercicio: 2026, trimestre: 4, llave2026: true }))
+    expect(r.desglose.dificil).toBe(200000)
+    expect(r.desglose.dificilTopado).toBe(false)
+  })
+  it('2026, 1T a 3T: siguen con el 5 % y 2.000 € (la norma solo vale desde el pago del 4T)', () => {
+    for (const trimestre of [1, 2, 3] as const) {
+      const r = calcular130(base({ ...e, ejercicio: 2026, trimestre, llave2026: true }))
+      expect(r.desglose.dificilRegla.porcentaje).toBe(5)
+      expect(r.desglose.dificil).toBe(200000)
+    }
+  })
+  it('2026, 4T con la llave de 2026 apagada: 5 % y 2.000 €', () => {
+    const r = calcular130(base({ ...e, ejercicio: 2026, trimestre: 4, llave2026: false }))
+    expect(r.desglose.dificil).toBe(200000)
+    expect(r.casillas['02']).toBe(2200000)
+  })
+  it('2025 y 2027: regla general, 5 % y 2.000 €', () => {
+    for (const ejercicio of [2025, 2027]) {
+      const r = calcular130(base({ ingresosComputables: 3000000, gastosComputables: 1000000, ejercicio, trimestre: 4 }))
+      expect(r.desglose.dificil).toBe(100000)
+    }
+  })
+  it('2023: 7 % (Ley de Presupuestos de 2023) en todos los trimestres', () => {
+    const r = calcular130(base({ ingresosComputables: 3000000, gastosComputables: 1000000, ejercicio: 2023, trimestre: 1 }))
+    expect(r.desglose.dificil).toBe(140000)
   })
 })
 

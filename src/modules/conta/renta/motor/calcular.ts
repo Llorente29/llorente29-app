@@ -224,7 +224,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
         put('0221', g('0180') - g('0218'), '(0180) − (0218)')
       }
     }
-    // Difícil justificación (art. 30.2.4.ª RIRPF): 5 % de cada (0221) positiva,
+    // Difícil justificación (art. 30.2.4.ª RIRPF; DJ1: porcentaje y tope del ejercicio): % de cada (0221) positiva,
     // con el tope por contribuyente repartido entre sus actividades en proporción.
     {
       const titulares = [...new Set(bloques.filter((b) => b.modalidad !== 'normal').map((b) => b.titular))]
