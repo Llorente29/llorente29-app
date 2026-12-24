@@ -148,9 +148,9 @@ export interface AvisoDeEnvio {
 
 /**
  * Lo que dice el aviso de «Enviar el cobro» antes de enviar: a cuántos, cuánto, desde dónde y qué día. EP1 (24/12) · Habla SOLO de las notas
- * marcadas (se puede empezar por un cliente y seguir después con el resto); `quedan`: las demás que siguen por enviar. Null sin ninguna marcada.
+ * marcadas (se puede empezar por un cliente y seguir después con el resto); `quedan`: las demás que se pueden enviar; `parados`: las que antes hay que arreglar. Null sin ninguna marcada.
  */
-export function avisoDeEnvio(marcadas: readonly { cent: number }[], quedan: number, mes: string, empresa: string, cargoEl: string): AvisoDeEnvio | null {
+export function avisoDeEnvio(marcadas: readonly { cent: number }[], quedan: number, mes: string, empresa: string, cargoEl: string, parados = 0): AvisoDeEnvio | null {
   if (!marcadas.length) return null
   return {
     titulo: `¿Enviamos el cobro de ${nombreDelMes(mes)}?`,
@@ -160,6 +160,7 @@ export function avisoDeEnvio(marcadas: readonly { cent: number }[], quedan: numb
     avisoAlCliente: 'El que ya se le mandó con su nota: sin él no se carga',
     cargo: fechaLarga(cargoEl),
     nota: `${quedan > 0 ? `${quedan === 1 ? 'Queda 1 recibo' : `Quedan ${miles(quedan)} recibos`} por enviar: ${quedan === 1 ? 'lo puedes' : 'los puedes'} enviar después desde aquí. ` : ''}`
+      + `${parados > 0 ? `${parados === 1 ? 'Hay 1 parado' : `Hay ${miles(parados)} parados`}: no se cobra${parados === 1 ? '' : 'n'} hasta arreglarlo${parados === 1 ? '' : 's'}. ` : ''}`
       + 'Mientras GoCardless no lo mande al banco, cualquier cobro se puede parar desde la ficha del cliente.',
   }
 }

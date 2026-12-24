@@ -182,8 +182,10 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
     if (total <= 0) continue
     if (cuotasCent > 0) {
       const lineas = conserva ? conserva.lineas : r && !parada ? r.lineas : []
-      const repetido = sueltoRepetido({ mes, importeCent: cuotasCent, cliente: nombre, conceptos: cuotas.map((g) => g.concepto), lineas: [...lineas, ...cuotas.map((g) => ({ texto: g.concepto, importeCent: g.cent }))] },
-        sueltos.filter((g) => g.tipo === 'suelto').map((g) => ({ importeCent: g.cent, fecha: g.fecha, concepto: g.concepto })))
+      // Con las líneas de su nota y con sus suscripciones, por separado: juntas, cada importe estaría dos veces.
+      const deGc = sueltos.filter((g) => g.tipo === 'suelto').map((g) => ({ importeCent: g.cent, fecha: g.fecha, concepto: g.concepto }))
+      const n = { mes, importeCent: cuotasCent, cliente: nombre, conceptos: cuotas.map((g) => g.concepto) }
+      const repetido = sueltoRepetido({ ...n, lineas }, deGc) ?? sueltoRepetido({ ...n, lineas: cuotas.map((g) => ({ texto: g.concepto, importeCent: g.cent })) }, deGc)
       if (repetido) avisos.push({ cliente: nombre, concepto: null, motivo: repetido.porque })
     }
     aprobados.push({

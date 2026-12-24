@@ -134,10 +134,11 @@ const importeDe = (f: FilaRecibo) => f.cobrar_cent ?? f.total_cent
 export const anulada = (f: FilaRecibo) => f.estado === 'cancelado' && !!f.anulada_motivo
 
 /** EP1 · Aún no tiene cargo y nada lo para. */
-const porEnviar = (f: FilaRecibo) => f.estado === 'preparado' && f.decision !== 'este_mes_no' && (f.parado ?? []).length === 0
+const sinNadaQueLaPare = (f: FilaRecibo) => f.estado === 'preparado' && f.decision !== 'este_mes_no' && (f.parado ?? []).length === 0
 
 /** EP1 · La cifra del mes y las partes que la suman, sin dejar ninguna fuera de la cuenta. */
-export function repartoDelMes(filas: readonly FilaRecibo[]): Reparto {
+export function repartoDelMes(filas: readonly FilaRecibo[], repetidas: ReadonlySet<string> = new Set()): Reparto {
+  const porEnviar = (f: FilaRecibo) => sinNadaQueLaPare(f) && !repetidas.has(f.clave)
   const vivas = filas.filter((f) => !anulada(f))
   const fuera = vivas.filter((f) => f.estado === 'preparado' && f.decision === 'este_mes_no')
   const parte = (clave: Reparto['partes'][number]['clave'], textos: [string, string], xs: FilaRecibo[]) =>
@@ -152,11 +153,11 @@ export function repartoDelMes(filas: readonly FilaRecibo[]): Reparto {
 }
 
 /** C1 · Las notas de cargo del mes, en orden de número. */
-export function notasDelMes(filas: FilaRecibo[]): NotasDelMes {
+export function notasDelMes(filas: FilaRecibo[], repetidas: ReadonlySet<string> = new Set()): NotasDelMes {
   const emitidas = filas.filter((f) => !!f.numero).sort((a, b) => String(a.numero).localeCompare(String(b.numero)))
     .map((f) => ({
       id: f.id, clave: f.clave, numero: String(f.numero), cliente: f.cliente, importe: euros(importeDe(f)), anulada: anulada(f) ? String(f.anulada_motivo) : null,
-      puedeAnular: f.estado === 'preparado', cent: importeDe(f), porEnviar: porEnviar(f) && f.decision === 'aprobado' && f.cobrar_cent !== null,
+      puedeAnular: f.estado === 'preparado', cent: importeDe(f), porEnviar: sinNadaQueLaPare(f) && !repetidas.has(f.clave) && f.decision === 'aprobado' && f.cobrar_cent !== null,
     }))
   const por = filas.filter((f) => !f.numero && f.estado === 'preparado' && f.decision === 'aprobado' && (f.parado ?? []).length === 0 && f.cobrar_cent !== null)
   const porEmitirCent = por.reduce((s, f) => s + importeDe(f), 0)
@@ -201,8 +202,8 @@ function facturaDe(f: FilaRecibo): string {
   return 'Cuando se cobre'
 }
 
-/** El cobro de un mes de una empresa, para pintar. `ahora`: para «Enviado el … a las …» (hora de Madrid). */
-export function modeloCobro(d: DatosCobro, empresa: { id: string; nombre: string }, mes: string): ModeloCobro {
+/** El cobro de un mes de una empresa, para pintar. `repetidas`: las claves cuya cuota repite un cargo suelto (repetidosCobro.ts), que van con los parados. */
+export function modeloCobro(d: DatosCobro, empresa: { id: string; nombre: string }, mes: string, repetidas: ReadonlySet<string> = new Set()): ModeloCobro {
   const diaAviso = Number(d.ajustes?.dia_aviso ?? 2)
   const diaCargo = Number(d.ajustes?.dia_cargo ?? 4)
   const antetitulo = `Cobro de ${nombreDelMes(mes)} · aviso al cliente el día ${diaAviso} · cargo el día ${diaCargo}`
@@ -249,9 +250,9 @@ export function modeloCobro(d: DatosCobro, empresa: { id: string; nombre: string
 
   return {
     mes, antetitulo, vacio: filas.length === 0 && !d.mes, enviado, algunoEnviado, enviadoTexto, revision: r, fueraDeEsteCobro, cargoEl,
-    reparto: repartoDelMes(filas), clientesEnviados: new Set(enviados.map((f) => f.cliente_id)),
+    reparto: repartoDelMes(filas, repetidas), clientesEnviados: new Set(enviados.map((f) => f.cliente_id)),
     igualesAprobados: !!d.mes?.iguales_aprobados, idDe: Object.fromEntries(filas.map((f) => [f.clave, f.id])),
-    numeroDe: Object.fromEntries(filas.filter((f) => f.numero).map((f) => [f.clave, String(f.numero)])), notas: notasDelMes(filas),
+    numeroDe: Object.fromEntries(filas.filter((f) => f.numero).map((f) => [f.clave, String(f.numero)])), notas: notasDelMes(filas, repetidas),
     soloPruebas: !!d.conexion && d.conexion.entorno !== 'pruebas' && d.conexion.cobro_real !== true, cifras, seguimiento, pasosHechos,
   }
 }

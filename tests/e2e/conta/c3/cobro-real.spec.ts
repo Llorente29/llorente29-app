@@ -171,7 +171,7 @@ test('EP1 · Enviar el cobro por partes: primero un cliente, después el resto; 
   // Se ven las dos cosas: lo enviado y lo que falta, con su reparto exacto.
   const reparto = pantalla.locator('[data-prueba="reparto"]')
   await expect(reparto).toContainText('3 cargos · 127,20 €')
-  await expect(reparto).toContainText('= 1 enviado (53,00 €) + 2 por enviar (74,20 €).')
+  await expect(reparto).toContainText('= 1 enviado (53,00 €) + 1 por enviar (53,00 €) + 1 parado (21,20 €).')
   const seguimiento = pantalla.getByRole('region', { name: 'Cómo va cada recibo' })
   await expect(seguimiento.locator('tbody tr')).toHaveCount(1)
   await expect(casilla('Cliente Uno de Prueba')).toHaveCount(0)
@@ -182,7 +182,7 @@ test('EP1 · Enviar el cobro por partes: primero un cliente, después el resto; 
   await casilla('Cliente Dos de Prueba').check()
   await enviar('Sí, crear 1 cargo por 53,00 €')
   await expect(seguimiento.locator('tbody tr')).toHaveCount(2)
-  await expect(reparto).toContainText('= 2 enviados (106,00 €) + 1 por enviar (21,20 €).')
+  await expect(reparto).toContainText('= 2 enviados (106,00 €) + 1 parado (21,20 €).')
   expect(enviados.map((x) => x.ids)).toEqual([['n1'], ['n2']])
   expect(errores).toEqual([])
 })

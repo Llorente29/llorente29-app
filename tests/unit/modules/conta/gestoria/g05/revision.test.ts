@@ -62,6 +62,7 @@ describe('G05 · Revisar el cobro', () => {
       nota: 'Quedan 2 recibos por enviar: los puedes enviar después desde aquí. Mientras GoCardless no lo mande al banco, cualquier cobro se puede parar desde la ficha del cliente.',
     })
     expect(avisoDeEnvio([{ cent: 100 }, { cent: 200 }], 0, '2026-12', 'X', '2026-12-04')).toMatchObject({ seCobraA: '2 clientes', enTotal: '3,00 €', nota: expect.stringMatching(/^Mientras/) })
+    expect(avisoDeEnvio([{ cent: 100 }], 0, '2026-12', 'X', '2026-12-04', 1)?.nota).toMatch(/^Hay 1 parado: no se cobra hasta arreglarlo\. Mientras/)
     expect(avisoDeEnvio([], 3, '2026-12', 'X', '2026-12-04')).toBeNull()
   })
 })

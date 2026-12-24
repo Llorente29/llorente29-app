@@ -23,6 +23,7 @@ import { Cobro } from './Cobro'
 import { cuadreCobro } from './cuadreCobro'
 import { CuadreDelCobro } from './CuadreDelCobro'
 import { repetidosDelCobro } from './repetidosCobro'
+import { leerGocardless } from '@/modules/conta/services/gestoriaService'
 
 /** Como useLeer, pero al recargar sigue enseñando lo de antes hasta que llega lo nuevo (no se pierde la frase de lo hecho). */
 function useLeer<T>(leer: (() => Promise<T>) | null, clave: string) {
@@ -48,7 +49,10 @@ export function CobroG05Page() {
   const cb = useLeer(!cargando && accountId && empresa ? () => leerComprobacion(empresa.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:g05-comprobar:${d.datos?.mes?.preparado_at ?? ''}:${d.datos?.recibos.length ?? 0}`)
   if (d.error) return <ErrorConReintento mensaje={`No se ha podido leer el cobro: ${d.error}`} reintentar={d.recargar} />
   if (!d.datos || !empresa) return <TarjetaCargando />
-  const modelo = modeloCobro(d.datos, { id: empresa.id, nombre: empresa.nombre }, mes)
+  // EP1 · Los clientes cuya cuota repite un cargo suelto de GoCardless. Si no se han podido leer (se dice abajo), los para el servidor.
+  const suscripciones = fr.datos ? fr.datos.suscripciones.map((s) => ({ partyId: fr.datos!.clientes.find((c) => c.gcId === s.gcClienteId)?.partyId ?? null, nombre: s.nombre })) : []
+  const repetidos = cu.error ? [] : cu.datos && (fr.datos || fr.error) ? repetidosDelCobro(mes, d.datos.recibos, cu.datos, suscripciones) : 'leyendo' as const
+  const modelo = modeloCobro(d.datos, { id: empresa.id, nombre: empresa.nombre }, mes, new Set(repetidos === 'leyendo' ? [] : repetidos.map((x) => x.clave)))
   const frente = fr.datos ? frenteAGocardless(mes, fr.datos.recibos, fr.datos.suscripciones, fr.datos.clientes, fr.datos.enlaces) : null
   const descargar = () => {
     if (!frente) return 'Aún se está leyendo lo de GoCardless.'
@@ -64,8 +68,6 @@ export function CobroG05Page() {
     : frente && (frente.filas.length > 0 || d.datos.conexion)
       ? <FrenteAGocardless frente={frente} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)} alDescargar={descargar} preparado={!!d.datos.mes?.preparado_at} />
       : null
-  // EP1 · Los clientes cuya cuota repite un cargo suelto de GoCardless. Si no se han podido leer (se dice abajo), los para el servidor.
-  const repetidos = cu.datos ? repetidosDelCobro(mes, d.datos.recibos, cu.datos) : cu.error ? [] : 'leyendo' as const
   const cuadre = cu.datos ? cuadreCobro(cu.datos) : null
   const bloqueCuadre = cu.error
     ? <p className="g5-frase" data-tono="mal" role="alert">No se ha podido leer el cuadre del cobro: {cu.error}</p>
@@ -92,6 +94,7 @@ export function CobroG05Page() {
       alAnular={(id, motivo) => yRecargar(() => anularNota(id, motivo))()}
       alAvisar={(prueba, ids) => yRecargar(() => avisarDelCargo(empresa.id, mes, prueba, ids))()}
       alEnviar={(confirmar, ids) => yRecargar(() => enviarCobro(empresa.id, mes, confirmar, ids))()}
-      alComprobar={(ids) => comprobarCobro(empresa.id, mes, ids)} frenteDatos={frente} repetidos={repetidos} frente={<>{bloqueFrente}{bloqueCuadre}{enlaceEmbudo}</>} />
+      alComprobar={(ids) => comprobarCobro(empresa.id, mes, ids)} frenteDatos={frente} repetidos={repetidos}
+      alLeerGc={async () => { const f = await leerGocardless(empresa.id); cu.recargar(); fr.recargar(); cb.recargar(); return f }} frente={<>{bloqueFrente}{bloqueCuadre}{enlaceEmbudo}</>} />
   )
 }

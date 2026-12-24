@@ -95,11 +95,17 @@ describe('G05 · T4 · Revisar el cobro, sin pintar', () => {
       expect(partes(m)).toEqual(['2 por enviar 10600', '1 cancelado en GoCardless 5300'])
       expect(m.cifras.map((c) => c.titulo)).toContain('Cancelados')
     })
-    it('lo dejado fuera no se suma: va aparte, y no deja abierta la pantalla', () => {
+    it('uno con la cuota repetida cuenta como parado, no como por enviar', () => {
+      const m = modeloCobro(datos([nota('1', 5300, { estado: 'enviado' }), nota('2', 8480), nota('3', 2120)], true), E, '2026-12', new Set([nota('3', 2120).clave]))
+      expect([m.enviado, porMandar(m)]).toEqual([false, ['2']])
+      expect(partes(m)).toEqual(['1 enviado 5300', '1 por enviar 8480', '1 parado 2120'])
+    })
+    it('lo dejado fuera no se suma: va aparte, y se puede volver a incluir', () => {
       const m = modeloCobro(datos([nota('1', 5300, { estado: 'cobrado' }), fila('2', 'Cliente 2', 3025, 3025, { decision: 'este_mes_no' })], true), E, '2026-12')
       expect(m.enviado).toBe(true)
       expect(partes(m)).toEqual(['1 enviado 5300'])
       expect(m.reparto.fuera).toEqual({ n: 1, cent: 3025 })
+      expect(m.fueraDeEsteCobro.map((x) => x.cliente)).toEqual(['Cliente 2'])
     })
   })
 })

@@ -40,7 +40,8 @@ import { sueltoRepetido } from './repetido.ts'
 /** Los estados de un cargo que siguen vivos: se van a cobrar o ya se cobraron. */
 export const CARGO_VIVO = ['pending_customer_approval', 'pending_submission', 'submitted', 'confirmed', 'paid_out'] as const
 
-export interface SuscripcionEnVivo { id: string; estado: string; importeCent: number; proximos: string[] }
+export interface SuscripcionEnVivo { id: string; estado: string; importeCent: number; proximos: string[]
+  /** Cómo se llama en GoCardless. */ nombre?: string | null }
 export interface CargoEnVivo { id: string; estado: string; importeCent: number; fecha: string | null; recibo: string | null; suscripcion: string | null
   /** Lo que ve el cliente (description). */ concepto?: string | null
   /** Lo creó Sumied para un trabajo extra (metadata.extra): nunca es la cuota. */ extra?: boolean }
@@ -70,14 +71,17 @@ export function limitesDelMes(mes: string): { desde: string; hasta: string } {
   return { desde: `${mes}-01`, hasta: `${mes}-${String(ultimo).padStart(2, '0')}` }
 }
 
+/** EP1 · Cómo se llama su cuota en GoCardless: los nombres de sus suscripciones, también las ya pausadas (la pausa es de Sumied). */
+const nombresDeSuCuota = (subs: readonly SuscripcionEnVivo[]) => subs.filter((s) => s.estado === 'active' || s.estado === 'paused').flatMap((s) => (s.nombre ? [s.nombre] : []))
+
 /** Lee la lista de suscripciones que contesta GoCardless. */
 export function leerSuscripciones(cuerpo: unknown): SuscripcionEnVivo[] {
   const lista = (cuerpo as { subscriptions?: unknown[] } | null)?.subscriptions
   if (!Array.isArray(lista)) throw new Error('GoCardless no ha devuelto las suscripciones del cliente.')
   return lista.map((x) => {
-    const s = x as { id?: string; status?: string; amount?: number; upcoming_payments?: { charge_date?: string }[] }
+    const s = x as { id?: string; status?: string; amount?: number; name?: string | null; upcoming_payments?: { charge_date?: string }[] }
     return { id: String(s.id ?? ''), estado: String(s.status ?? ''), importeCent: Number(s.amount ?? 0),
-      proximos: (s.upcoming_payments ?? []).map((p) => String(p.charge_date ?? '')).filter(Boolean) }
+      proximos: (s.upcoming_payments ?? []).map((p) => String(p.charge_date ?? '')).filter(Boolean), ...(s.name ? { nombre: s.name } : {}) }
   })
 }
 
@@ -118,7 +122,8 @@ export function frenoDeLaNota(n: NotaParaCargar, subs: readonly SuscripcionEnViv
   const aparte = delMesVivos.filter(esSuelto)
   const v = decidir(n, delMesVivos.filter((c) => !esSuelto(c)))
   // EP1 · Un suelto que repite la cuota: no se crea ni se une nada. Si el cargo de la nota ya está hecho, no hay nada que parar.
-  const repetido = v.tipo === 'sale' || v.tipo === 'se_une' ? sueltoRepetido({ mes: n.mes, importeCent: n.importeCent, lineas: n.lineas ?? [], cliente: n.cliente }, aparte.filter((c) => !c.extra)) : null
+  const repetido = v.tipo === 'sale' || v.tipo === 'se_une' ? sueltoRepetido({ mes: n.mes, importeCent: n.importeCent, lineas: n.lineas ?? [], cliente: n.cliente, conceptos: nombresDeSuCuota(subs) },
+    aparte.filter((c) => !c.extra)) : null
   if (repetido) return { tipo: 'parado', porque: repetido.porque, ...(aparte.length > 1 ? { aparte: aparte.filter((c) => c !== repetido.suelto) } : {}) }
   return aparte.length ? { ...v, aparte } : v
 }

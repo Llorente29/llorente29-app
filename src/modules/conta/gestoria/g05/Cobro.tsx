@@ -63,6 +63,8 @@ export interface PropsCobro {
   frenteDatos?: Frente | null
   /** EP1 · Los clientes cuya cuota repite un cargo suelto de GoCardless: no se pueden marcar. 'leyendo' mientras no se sabe: no se numera nada. */
   repetidos?: Repetido[] | 'leyendo'
+  /** EP1 · «Volver a leer GoCardless»: tras cancelar allí el que sobraba, para que el cliente deje de estar parado. */
+  alLeerGc?: () => Promise<string>
 }
 
 const PASOS: [string, string][] = [['Revisar', 'Lo que cambia'], ['Enviar el cobro', 'Aviso el día 2'], ['Cobrado', 'Cargo el día 4'], ['Facturado', 'Sale solo']]
@@ -96,8 +98,13 @@ export function Cobro(p: PropsCobro) {
   const conNota = notasMarcadas(m.notas.emitidas, marcadas)
   const idsConNota = conNota.map((n) => n.id)
   // EP1 · Se envía lo marcado que tenga nota; el resto sigue por enviar.
-  const pendientes = m.reparto.partes.filter((x) => x.clave === 'por_enviar' || x.clave === 'parados').reduce((s, x) => s + x.n, 0)
-  const avisoEnvio = avisoDeEnvio(conNota, pendientes - conNota.length, m.mes, p.empresa, m.cargoEl)
+  const nDe = (clave: 'por_enviar' | 'parados') => m.reparto.partes.find((x) => x.clave === clave)?.n ?? 0
+  const quedan = nDe('por_enviar') - conNota.length
+  const parados = nDe('parados')
+  // C3 · Con lo comprobado en vivo, el aviso habla de lo que de verdad sale: sin las que ha parado GoCardless.
+  const paradasEnVivo = new Set((comprobado?.notas ?? []).filter((n) => n.veredicto === 'parado').map((n) => n.id))
+  const salen = conNota.filter((n) => !paradasEnVivo.has(n.id))
+  const avisoEnvio = avisoDeEnvio(salen.length ? salen : conNota, quedan, m.mes, p.empresa, m.cargoEl, parados + conNota.length - salen.length)
   const [confirmandoEmision, setConfirmandoEmision] = useState(false)
   const [tecleado, setTecleado] = useState('')
   const comprobar = async (): Promise<Comprobacion | null> => {
@@ -153,6 +160,10 @@ export function Cobro(p: PropsCobro) {
         <div className="g5-frase" data-tono="mal" role="alert" data-prueba="repetidos">
           <b>{repetidos.length === 1 ? 'Parado 1 cliente: su cuota ya está en GoCardless' : `Parados ${repetidos.length} clientes: su cuota ya está en GoCardless`}</b>
           <ul>{repetidos.map((x) => <li key={x.clave}><Link to={p.rutaFicha(x.clienteId)}>{x.cliente}</Link>. {x.porque}</li>)}</ul>
+          {p.alLeerGc && (() => {
+            const leer = p.alLeerGc
+            return <p>Si ya lo has arreglado allí: <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => hacer('leer-gc', leer)}>{ocupado === 'leer-gc' ? 'Leyendo GoCardless…' : 'Volver a leer GoCardless'}</button></p>
+          })()}
         </div>
       )}
       {m.algunoEnviado && <RepartoDelMes m={m} />}
@@ -171,7 +182,7 @@ export function Cobro(p: PropsCobro) {
           <section className="g4-banda" aria-labelledby="g5-cabeza">
             <div className="g4-banda-textos">
               <div className="g4-banda-ante">{m.antetitulo}</div>
-              <h2 id="g5-cabeza" className="g4-banda-cifra">{m.algunoEnviado ? 'Falta por enviar: ' : ''}{r.titulo.split(' · ').slice(0, 2).join(' · ')}</h2>
+              <h2 id="g5-cabeza" className="g4-banda-cifra">{m.algunoEnviado ? `Falta por enviar: ${r.titulo.split(' · ')[0]} · ${euros(r.totalCent)}` : r.titulo.split(' · ').slice(0, 2).join(' · ')}</h2>
               {r.frente && !m.algunoEnviado && <div className="g4-banda-linea">{r.frente}</div>}
             </div>
             <div className="g5-grupos">
@@ -404,7 +415,7 @@ export function Cobro(p: PropsCobro) {
           )}
 
           {!m.soloPruebas && <section className="g5-barra" aria-label="Enviar el cobro">
-            <div className="g5-barra-textos"><b>{conNota.length === 0 ? 'Nada marcado con nota para enviar' : `Marcados para enviar: ${conNota.length} ${conNota.length === 1 ? 'recibo' : 'recibos'} · ${euros(conNota.reduce((s, n) => s + n.cent, 0))}`}</b><span>{conNota.length === 0 ? `Emite antes sus notas. ${r.falta}` : pendientes > conNota.length ? `${pendientes - conNota.length === 1 ? 'Queda 1' : `Quedan ${pendientes - conNota.length}`} sin enviar: se ${pendientes - conNota.length === 1 ? 'puede' : 'pueden'} enviar después desde aquí.` : 'Es todo lo que falta por enviar.'}</span></div>
+            <div className="g5-barra-textos"><b>{conNota.length === 0 ? 'Nada marcado con nota para enviar' : `Marcados para enviar: ${conNota.length} ${conNota.length === 1 ? 'recibo' : 'recibos'} · ${euros(conNota.reduce((s, n) => s + n.cent, 0))}`}</b><span>{conNota.length === 0 ? `Emite antes sus notas. ${r.falta}` : [quedan > 0 ? `${quedan === 1 ? 'Queda 1' : `Quedan ${quedan}`} sin enviar: se ${quedan === 1 ? 'puede' : 'pueden'} enviar después desde aquí.` : 'Es todo lo que se puede enviar.', parados > 0 ? `${parados} ${parados === 1 ? 'parado' : 'parados'} hasta que se arregle${parados === 1 ? '' : 'n'}.` : ''].filter(Boolean).join(' ')}</span></div>
             <button type="button" className="g5-enviar" disabled={conNota.length === 0 || leyendo || !!ocupado}
               onClick={async () => { if (!p.alComprobar || (await comprobar())) setAvisoAbierto(true) }}>{ocupado === 'comprobar' ? 'Comprobando…' : 'Enviar el cobro'}</button>
           </section>}
@@ -433,7 +444,29 @@ export function Cobro(p: PropsCobro) {
             </div>
           )}
         </>
-      ) : null}
+      ) : (m.fueraDeEsteCobro.length > 0 || r.noEntran.length > 0) && (
+        // EP1 · Todo enviado, pero alguien quedó fuera: se puede volver a meter, y entonces se revisa y se envía como los demás.
+        <section className="g4-bloque" aria-labelledby="g5-sin-cobrar" data-prueba="sin-cobrar">
+          <div className="g4-bloque-cabecera">
+            <h2 id="g5-sin-cobrar" className="g4-bloque-titulo">Sin cobrar este mes · {m.fueraDeEsteCobro.length + r.noEntran.length}</h2>
+            <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => hacer('preparar', p.alPreparar)}>{ocupado === 'preparar' ? 'Recalculando…' : 'Volver a calcular'}</button>
+          </div>
+          <ul className="g5-lista">
+            {m.fueraDeEsteCobro.map((x) => {
+              const id = m.idDe[idDe(x)]
+              return (
+                <li key={idDe(x)} className="g5-fuera">
+                  <div className="g5-cambio-textos"><Link to={p.rutaFicha(x.recibo.clienteId)} className="g5-cambio-nombre">{x.cliente}</Link><span className="g5-cambio-porque">Dejado fuera de este cobro · {euros(x.recibo.totalCent)}</span></div>
+                  {!m.numeroDe[idDe(x)] && <button type="button" className="g4-boton" disabled={!!ocupado} onClick={() => hacer(id, () => p.alDecidir(id, 'pendiente'))}>Volver a incluir</button>}
+                </li>
+              )
+            })}
+            {r.noEntran.map((z, i) => (
+              <li key={`${z.cliente}-${i}`} className="g5-fuera"><div className="g5-cambio-textos"><span className="g5-cambio-nombre">{z.cliente}</span><span className="g5-cambio-porque">{z.porque}</span></div></li>
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }

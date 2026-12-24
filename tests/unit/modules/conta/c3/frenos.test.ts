@@ -47,6 +47,11 @@ describe('C3 · frenos del cargo', () => {
       const v = frenoDeLaNota(nota(), [], [s], HOY)
       expect(v).toEqual({ tipo: 'parado', porque: 'En GoCardless ya hay un cargo suelto de 53,00 € el 04/01 («SERVICIOS MENSUALES»), igual que su cuota: se le cobraría dos veces. Cancela en GoCardless el que sobre o deja fuera a este cliente este mes.' })
     })
+    it('EP1 · se llama como su suscripción pausada, aunque la línea tenga otro nombre: se para', () => {
+      const subs = leerSuscripciones({ subscriptions: [{ id: 'SB1', status: 'paused', amount: 5300, name: 'Alta Emprende' }] })
+      expect(frenoDeLaNota(nota(), subs, [cargo({ id: 'PM1', concepto: 'ALTA EMPRENDE' })], HOY).tipo).toBe('parado')
+      expect(frenoDeLaNota(nota(), [], [cargo({ id: 'PM1', concepto: 'ALTA EMPRENDE' })], HOY).tipo).toBe('sale')
+    })
     it('EP1 · mismo importe y otro concepto (un certificado): sale y el suelto va aparte', () => {
       const s = cargo({ id: 'PM000SUELTO', concepto: 'RENOVACION CERTIFICADO DIGITAL' })
       expect(frenoDeLaNota(nota(), [], [s], HOY)).toEqual({ tipo: 'sale', aparte: [s] })
