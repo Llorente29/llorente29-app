@@ -42,3 +42,73 @@
 .mesa-pre small { color: var(--s-apoyo); font-size: var(--s-t-xs); }
 .mesa-pre-cifra { font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); }
 .mesa-pre dl { width: 100%; }
+
+/* ── REN6 · El color de cada paso, el mismo en el inicio y en la mesa ── */
+.renta-marco [data-tono='gris'] { --paso: var(--r-e-gris); } .renta-marco [data-tono='ambar'] { --paso: var(--r-e-ambar); } .renta-marco [data-tono='cielo'] { --paso: var(--r-e-cielo); }
+.renta-marco [data-tono='violeta'] { --paso: var(--r-e-violeta); } .renta-marco [data-tono='azul'] { --paso: var(--r-e-azul); } .renta-marco [data-tono='verde'] { --paso: var(--r-e-verde); }
+
+/* El camino: todos los pasos con su cifra; pulsar uno deja solo ese. */
+.mesa-camino { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); overflow: hidden; border: 1px solid var(--s-borde-decorativo); border-radius: 14px; background: var(--s-superficie); box-shadow: var(--r-sombra); }
+.mesa-camino button { position: relative; display: grid; gap: 1px; padding: 14px 16px 12px; border: 0; background: transparent; color: var(--s-tinta); text-align: left; cursor: pointer; }
+.mesa-camino button + button { border-left: 1px solid var(--s-borde-decorativo); }
+.mesa-camino button::before { content: ''; position: absolute; inset: 0 0 auto; height: 4px; background: var(--paso); }
+.mesa-camino b { font-size: 24px; font-weight: var(--s-peso-fuerte); line-height: 1.15; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.mesa-camino span { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.mesa-camino button[data-cero='true'] b { color: var(--s-apoyo); font-weight: var(--s-peso-medio); }
+.mesa-camino button:hover { background: var(--s-suave); }
+.mesa-camino button[aria-pressed='true'] { background: color-mix(in srgb, var(--paso) 12%, var(--s-superficie)); } .mesa-camino button[aria-pressed='true'] span { color: var(--s-tinta); font-weight: var(--s-peso-medio); }
+.mesa-camino button:focus-visible { outline-offset: -3px; border-radius: 12px; }
+
+/* El tablero. */
+.mesa-tb { display: flex; gap: 12px; align-items: stretch; min-height: min(480px, 56vh); padding-bottom: 8px; overflow-x: auto; }
+.mesa-col { flex: 1 1 0; min-width: 208px; display: flex; flex-direction: column; gap: 10px; padding: 0 10px 12px; border: 1px solid color-mix(in srgb, var(--paso) 18%, var(--s-borde-decorativo)); border-radius: 14px;
+  background: color-mix(in srgb, var(--paso) 6%, var(--s-superficie)); }
+.mesa-col h2 { display: flex; align-items: center; gap: 8px; margin: 0; min-height: 44px; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); }
+.mesa-col h2 i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--paso); }
+.mesa-n { margin-left: auto; min-width: 24px; padding: 1px 7px; border-radius: 99px; background: var(--s-superficie); border: 1px solid color-mix(in srgb, var(--paso) 25%, var(--s-borde-decorativo)); font-size: var(--s-t-xs); text-align: center; font-variant-numeric: tabular-nums; }
+.mesa-hueco { margin: 0; padding: 18px 12px; border: 1px dashed color-mix(in srgb, var(--paso) 40%, var(--s-borde-decorativo)); border-radius: 10px; color: var(--s-apoyo); font-size: var(--s-t-s); line-height: 1.4; text-align: center; text-wrap: balance; }
+.mesa-col[data-sobre='true'] { border-color: var(--paso); background: color-mix(in srgb, var(--paso) 16%, var(--s-superficie)); }
+.mesa-col[data-estrecha='true'] { flex: 0 0 44px; min-width: 44px; padding: 0; }
+.mesa-col[data-estrecha='true'] .mesa-hueco { display: none; }
+.mesa-col[data-estrecha='true'] h2 { flex-direction: column; padding: 14px 0; font-weight: var(--s-peso-medio); color: var(--s-apoyo); } .mesa-col[data-estrecha='true'] h2 > span:not(.mesa-n) { writing-mode: vertical-rl; white-space: nowrap; }
+.mesa-col[data-estrecha='true'] .mesa-n { margin: 0; }
+
+.mesa-tarjeta { display: grid; gap: 10px; padding: 12px; border: 1px solid var(--s-borde-decorativo); border-radius: 12px; background: var(--s-superficie); box-shadow: var(--r-sombra); cursor: grab; transition: box-shadow .15s, border-color .15s; }
+.mesa-tarjeta:hover { border-color: var(--paso); box-shadow: 0 6px 18px rgba(16, 24, 40, .1); }
+.mesa-tarjeta[data-abierta='true'] { border-color: var(--s-accion); box-shadow: 0 0 0 1px var(--s-accion); }
+.mesa-ver { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; padding: 0; border: 0; background: transparent; color: inherit; text-align: left; cursor: pointer; }
+.mesa-ver strong { display: block; font-size: var(--s-t-m); font-weight: var(--s-peso-fuerte); line-height: 1.3; overflow-wrap: anywhere; }
+.mesa-ver small { display: block; margin-top: 2px; color: var(--s-apoyo); font-size: var(--s-t-xs); line-height: 1.4; }
+.mesa-ver > :nth-child(n+3) { grid-column: 1 / -1; }
+.mesa-importe { padding: 6px 10px; border-radius: 8px; background: var(--s-neutro-fondo); font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); font-variant-numeric: tabular-nums; }
+.mesa-importe[data-sentido='devolver'] { background: var(--r-devolver-suave); color: var(--r-devolver); } .mesa-importe[data-sentido='ingresar'] { background: var(--r-ingresar-suave); color: var(--r-ingresar); }
+.mesa-pie { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 28px; } .mesa-pie > :first-child { font-size: var(--s-t-xs); }
+.mesa-pie .tl-persona { flex: none; padding: 0; } .mesa-pie .tl-persona > span:last-child:not([class]) { display: none; }
+.mesa-pasar { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 36px; padding: 6px 12px; border: 0; border-radius: 8px; background: var(--s-accion-suave); color: var(--s-accion-encima); font-size: var(--s-t-s) !important; font-weight: var(--s-peso-medio) !important; line-height: 1.25; text-align: left; cursor: pointer; }
+.mesa-pasar:hover { background: var(--s-accion); color: var(--s-sobre-accion); } .mesa-pasar svg, .mesa-atras svg { flex: none; }
+.mesa-atras { display: flex; align-items: center; gap: 6px; min-height: 28px; margin-top: -4px; padding: 2px 4px; border: 0; border-radius: 6px; background: transparent; color: var(--s-apoyo); font-size: var(--s-t-xs) !important; line-height: 1.25; text-align: left; cursor: pointer; }
+.mesa-atras:hover { color: var(--s-tinta); text-decoration: underline; } .mesa-pasar:disabled, .mesa-atras:disabled { opacity: .55; cursor: default; }
+.mesa-volver { justify-content: center; width: 100%; min-height: 36px; }
+
+/* REN6 · La guía: lo que toca con cada una y lo que Sumied ya sabe. */
+.mesa-potencial { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 99px; background: var(--s-duda-fondo); color: var(--s-duda); font-size: var(--s-t-xs); font-style: normal; font-weight: var(--s-peso-medio); }
+.mesa-corto { grid-column: 1 / -1; display: flex; gap: 6px; font-size: var(--s-t-s); line-height: 1.35; } .mesa-corto svg { flex: none; margin-top: 2px; color: var(--s-accion); }
+.mesa-toca { display: grid; gap: 4px; justify-items: start; padding: 14px 16px; border-radius: 12px; background: var(--s-accion-suave); color: var(--s-tinta); }
+.mesa-toca h3 { margin: 0; color: var(--s-accion-encima); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); } .mesa-toca b { font-size: var(--s-t-m); } .mesa-toca p { margin: 0; font-size: var(--s-t-s); } .mesa-toca .ren-boton { margin-top: 8px; min-height: 36px; }
+.mesa-sabe { display: grid; gap: 10px; } .mesa-sabe h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); } .mesa-sabe h3 svg { color: var(--s-accion); }
+.mesa-sabe dl { display: grid; gap: 8px; margin: 0; } .mesa-sabe dl > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; font-size: var(--s-t-s); } .mesa-sabe dt { color: var(--s-apoyo); overflow-wrap: anywhere; } .mesa-sabe dd { margin: 0; overflow-wrap: anywhere; } .mesa-sabe dd small { display: block; color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.mesa-sabe summary { cursor: pointer; font-size: var(--s-t-s); font-weight: var(--s-peso-medio); } .mesa-sabe ul { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 18px; font-size: var(--s-t-s); }
+
+@container tareas (max-width: 860px) {
+  .mesa-camino { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mesa-camino button { padding: 12px 12px 10px; } .mesa-camino button:nth-child(3n+1) { border-left: 0; } .mesa-camino b { font-size: 20px; }
+}
+@container tareas (max-width: 560px) {
+  .mesa-tb { scroll-snap-type: x proximity; }
+  .mesa-col { flex: 0 0 80cqw; scroll-snap-align: start; }
+  /* En el móvil lo vacío va en una tira: si no, la primera pantalla sería un hueco. */
+  .mesa-col[data-vacia='true'] { flex: 0 0 44px; min-width: 44px; padding: 0; } .mesa-col[data-vacia='true'] .mesa-hueco { display: none; }
+  .mesa-col[data-vacia='true'] h2 { flex-direction: column; padding: 14px 0; font-weight: var(--s-peso-medio); color: var(--s-apoyo); } .mesa-col[data-vacia='true'] h2 > span:not(.mesa-n) { writing-mode: vertical-rl; white-space: nowrap; } .mesa-col[data-vacia='true'] .mesa-n { margin: 0; }
+  .mesa-pasar { min-height: 42px; } .mesa-atras { min-height: 40px; margin-top: -6px; }
+}
+@media (prefers-reduced-motion: reduce) { .mesa-tarjeta { transition: none; } }

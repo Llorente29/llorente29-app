@@ -142,6 +142,8 @@ import CrmChatPage from '@/modules/conta/crm/chat/ChatPage'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import RentaPage from '@/modules/conta/renta/pantalla/RentaPage'
 import RentaMesaPage from '@/modules/conta/renta/mesa/MesaPage'
+import RentaClientesPage from '@/modules/conta/renta/clientes/ClientesPage'
+import RentaInicioPage from '@/modules/conta/renta/inicio/InicioPage'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import SemaforoPage from '@/modules/conta/despacho/SemaforoPage'
 import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
@@ -434,7 +436,10 @@ export const contaModule: ModuleDefinition = {
     // Renta P1 · «Ejemplos inventados»: solo lectura, el motor calcula en el navegador. La ruta abre siempre (la protege la RLS); el interruptor `?renta=encendido` solo decide si sale en el menú.
     { path: 'renta/ejemplos', element: enMarco(<RentaPage />, '') },
     // REN3 · La mesa de rentas: la base dice quién entra (conta_renta_puedo).
-    { path: 'renta', element: enMarco(<RentaMesaPage />, '') },
+    { path: 'renta/declaraciones', element: enMarco(<RentaMesaPage />, '') },
+    { path: 'renta/clientes', element: enMarco(<RentaClientesPage />, '') },
+    // REN6 · Se entra por el inicio; con ?ficha= (avisos y tareas ya enviados) sigue yendo a la mesa.
+    { path: 'renta', element: enMarco(<RentaInicioPage />, '') },
     // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).
     { path: 'despacho/certificados', element: enMarco(<CertificadosPage />, '') },
     { path: 'despacho/semaforo-autonomos', element: enMarco(<SemaforoPage />, '') },

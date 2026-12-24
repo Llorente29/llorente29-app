@@ -38,7 +38,7 @@ describe('Renta P1 · en el menú, solo si está encendido', () => {
       expect(modulosVisibles(base).map((m) => m.id)).not.toContain('renta')
     }
   })
-  it('con el interruptor sale en los dos marcos, con «Declaraciones» y «Ejemplos inventados»', () => {
+  it('con el interruptor sale en los dos marcos, con sus cuatro pantallas', () => {
     for (const base of [NADA, TODO]) {
       const ctx = { ...base, renta: true }
       const producto = productosVisibles(ctx).find((p) => p.id === 'renta')
@@ -46,7 +46,7 @@ describe('Renta P1 · en el menú, solo si está encendido', () => {
       expect(pestanasVisibles(producto!, ctx).map((t) => t.etiqueta)).toEqual(PAGINAS_RENTA.map((x) => x.etiqueta))
       const modulo = modulosVisibles(ctx).find((m) => m.id === 'renta')
       expect(modulo?.etiqueta).toBe(MARCA_RENTA.nombre)
-      expect(cintaVisible(modulo!, ctx).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.etiqueta)))).toEqual(['Declaraciones', 'Ejemplos inventados'])
+      expect(cintaVisible(modulo!, ctx).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.etiqueta)))).toEqual(['Inicio de Renta', 'Clientes de Renta', 'Declaraciones', 'Ejemplos inventados'])
     }
   })
   it('el interruptor de Renta no enciende el CRM ni al revés', () => {
@@ -58,7 +58,7 @@ describe('Renta P1 · en el menú, solo si está encendido', () => {
 describe('Renta P1 · la ruta existe y abre sin el interruptor', () => {
   it('«renta» está montada en module.tsx, sin condición', () => {
     const modulo = readFileSync('src/modules/conta/module.tsx', 'utf8')
-    expect(modulo).toMatch(/path: 'renta', element: enMarco\(<RentaMesaPage \/>/)
+    expect(modulo).toMatch(/path: 'renta', element: enMarco\(<RentaInicioPage \/>/)
     for (const x of PAGINAS_RENTA) expect(modulo, x.ruta).toContain(`path: '${x.ruta.split('?')[0]}'`)
   })
   it('al entrar por la dirección se marca su pestaña, en los dos marcos', () => {

@@ -30,7 +30,7 @@ test('rentas del año anterior: vista previa, guardar y la familia puesta en la 
   expect(await rest(sesion, `party?id=eq.${cliente}`, 'PATCH', { tax_id: nif })).toHaveLength(1)
   await rest(sesion, 'rpc/conta_renta_abrir', 'POST', { p_cuenta: CUENTA_A.id, p_ejercicio: ANO, p_clientes: [cliente] })
   await entrarComo(page, CUENTA_A.email)
-  await page.goto(`/conta/renta?ano=${ANO}`)
+  await page.goto(`/conta/renta/declaraciones?ano=${ANO}`)
   await page.getByRole('button', { name: `Traer rentas de ${ANO - 1}` }).click({ timeout: 30_000 })
   const dialogo = page.getByRole('dialog', { name: `Traer rentas de ${ANO - 1}` })
   await dialogo.getByLabel('Ficheros de las rentas').setInputFiles([

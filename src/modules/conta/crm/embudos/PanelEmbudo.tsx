@@ -20,9 +20,13 @@ import { BotonQuien, type AbrirPersona } from './piezas'
 /** Hace algo, dice la frase que devuelva (con «Deshacer» si la trae) y vuelve a leer. Devuelve si ha ido bien. */
 export type Hacer = (f: () => Promise<string | { texto: string; deshacer: () => Promise<string> } | void>) => Promise<boolean>
 
-export default function PanelEmbudo({ cuenta, t, pasos, yo, personas, nombreDe, ocupado, hacer, alMover, alMarcar, abrirPersona, datos, children, pie, alCerrar }: {
+export default function PanelEmbudo({ cuenta, t, pasos, yo, personas, nombreDe, ocupado, hacer, alMover, alMarcar, abrirPersona, toca, bajoSiguiente, datos, children, pie, alCerrar }: {
   cuenta: string; t: TarjetaEmbudo; pasos: readonly PasoEmbudo[]; yo: string | null; personas: PersonaChat[]; nombreDe: (u: string | null) => string; ocupado: boolean; hacer: Hacer
   alMover: ((t: TarjetaEmbudo, a: PasoEmbudo) => void) | null; alMarcar?: (clave: string, hecho: boolean) => void; abrirPersona: AbrirPersona
+  /** Encima de «Pasar a…»: en Renta, lo que toca ahora. */
+  toca?: ReactNode
+  /** Justo debajo de «Pasar a…»: en Renta, volver al paso anterior. */
+  bajoSiguiente?: ReactNode
   /** Más filas del resumen (<dt>/<dd>). */
   datos?: ReactNode; children?: ReactNode; pie?: ReactNode; alCerrar: () => void
 }) {
@@ -81,7 +85,9 @@ export default function PanelEmbudo({ cuenta, t, pasos, yo, personas, nombreDe, 
             ))}
           </section>
         )}
-        {sig && <button type="button" className="tar-boton principal emb-siguiente" disabled={ocupado} onClick={() => alMover!(t, sig)}>Pasar a {sig.nombre}<ArrowRight size={14} aria-hidden /></button>}
+        {toca}
+        {sig && <button type="button" className={`tar-boton emb-siguiente${toca ? '' : ' principal'}`} disabled={ocupado} onClick={() => alMover!(t, sig)}>Pasar a {sig.nombre}<ArrowRight size={14} aria-hidden /></button>}
+        {bajoSiguiente}
 
         <dl className="tp-hechos">
           <dt>La lleva</dt><dd><BotonQuien t={t} yo={yo} nombreDe={nombreDe} abrir={abrirPersona} /></dd>
