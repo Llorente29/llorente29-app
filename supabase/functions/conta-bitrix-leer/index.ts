@@ -35,7 +35,7 @@ import type { MapaContactos } from './contactosClientes.ts'
 /** G01c · Este adaptador es el de Bitrix24: su CRM en conta_crm. */
 const CRM = 'bitrix24'
 import { gruposValidos } from './recuento.ts'
-import { contarTramo, permisosDeTareas, porQueNoVale } from './recuentoTareas.ts'
+import { contarCertificados, contarTramo, permisosDeTareas, porQueNoVale } from './recuentoTareas.ts'
 import { BYTES_MAX, dondeSeBaja, embudoDe, leerTarea, rutaDe, tareasSinTerminar, tipoDe } from './traerTarea.ts'
 import { revisarClave } from './clave.ts'
 import { puedeLeer, type Entorno } from './salida.ts'
@@ -202,20 +202,25 @@ Deno.serve(async (req) => {
       const url = (deTareas as string | null) ?? s.url
       const permisos = await permisosDeTareas(fetch, url, esperar)
       if (permisos.faltan.includes('task')) return json(200, { ok: true, permisos, tramo: null })
+      const fichasEnSumied = async (ids: string[]) => {
+        const hay = new Set<string>()
+        for (let i = 0; i < ids.length; i += 100) {
+          const { data, error } = await admin.from('conta_crm_registro').select('externo_id').eq('account_id', cuenta).eq('externo_crm', CRM).in('externo_id', ids.slice(i, i + 100))
+          if (error) throw new Error(`No se han podido leer las fichas: ${error.message}`)
+          for (const f of data as { externo_id: string }[]) hay.add(f.externo_id)
+        }
+        return hay
+      }
+      // NOT3 · Solo las tareas que hablan de certificados: también solo números.
+      if (cuerpo.solo === 'certificados') {
+        return json(200, { ok: true, permisos, certificados: await contarCertificados(fetch, url, { esperar, fichasEnSumied, hayTiempo: () => Date.now() < hasta }) })
+      }
       const { data: us, error: eUs } = await admin.from('conta_crm_bitrix_usuario').select('bitrix_id').eq('account_id', cuenta).not('user_id', 'is', null)
       if (eUs) throw new Error(`No se han podido leer los usuarios: ${eUs.message}`)
       const tramo = await contarTramo(fetch, url, {
         desde, esperar, conChat: !permisos.faltan.includes('im'), hayTiempo: () => Date.now() < hasta,
         usuarios: new Set((us as { bitrix_id: string }[]).map((u) => u.bitrix_id)),
-        fichasEnSumied: async (ids) => {
-          const hay = new Set<string>()
-          for (let i = 0; i < ids.length; i += 100) {
-            const { data, error } = await admin.from('conta_crm_registro').select('externo_id').eq('account_id', cuenta).eq('externo_crm', CRM).in('externo_id', ids.slice(i, i + 100))
-            if (error) throw new Error(`No se han podido leer las fichas: ${error.message}`)
-            for (const f of data as { externo_id: string }[]) hay.add(f.externo_id)
-          }
-          return hay
-        },
+        fichasEnSumied,
       })
       return json(200, { ok: true, permisos, tramo })
     } catch (e) {

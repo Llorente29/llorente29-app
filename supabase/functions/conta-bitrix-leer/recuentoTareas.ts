@@ -23,7 +23,7 @@ const ESPERA_MS = 500
 const POR_PAGINA = 50
 /** Tareas por tramo de las que se miran la lista de pasos y los comentarios. */
 export const MUESTRA_POR_TRAMO = 5
-/** No se piden título ni descripción: para contar no hacen falta. */
+/** No se piden título ni descripción: para contar no hacen falta (el recuento de certificados, abajo, sí los mira, y no salen). */
 export const CAMPOS = ['ID', 'PARENT_ID', 'GROUP_ID', 'STATUS', 'CREATED_DATE', 'DEADLINE', 'RESPONSIBLE_ID', 'ACCOMPLICES', 'AUDITORS',
   'COMMENTS_COUNT', 'UF_CRM_TASK', 'UF_TASK_WEBDAV_FILES', 'TIME_SPENT_IN_LOGS', 'REPLICATE']
 
@@ -201,4 +201,64 @@ export async function contarTramo(pedir: Pedir, url: string, o: {
     else if (numero(t.commentsCount) > 0) m.sinPoderLeer++
   }
   return { ...r, hasta, fin, total, peticiones: c.peticiones }
+}
+
+// ── NOT3 (24/12) · Las tareas que hablan de certificados (Julio, 24/12: «en Bitrix hay tareas relativas a qué certificados tenemos»). El
+// título y la descripción se miran AQUÍ dentro y no salen: fuera, solo cuántas hay de cada clase, para saber si se pueden pasar a Sumied.
+
+/** De qué certificado hablan y qué dato traen. Se cuentan sin acentos ni mayúsculas. */
+const PISTAS: Record<string, RegExp> = {
+  digital: /digital|electronic|fnmt/, renovar: /renov/, caduca: /caduc|venc|valid[eo]/, representante: /representante|administrador/, persona_fisica: /persona fisica|autonom|ciudadano/,
+  sello: /sello/, instalar: /instal/, clave: /clave|contrasen|password|\bpin\b/, fecha: /\b\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}\b|\b20\d{2}-\d{2}-\d{2}\b/, nif: /\b([a-z]\d{7}[a-z0-9]|\d{8}[a-z])\b/,
+  otro_papel: /retencion|corriente|titularidad|empadron|residencia fiscal|ingresos/,
+}
+export interface RecuentoCertificados {
+  tareas: number; abiertas: number; hechas: number; conFicha: number; conFichaEnSumied: number; fichasDistintas: number; conArchivos: number; conFecha: number; repetidas: number
+  porAnio: Record<string, number>; porProyecto: Record<string, number>; titulo: Record<string, number>; descripcion: Record<string, number>
+}
+const llanoDe = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+export function sumarCertificados(tareas: Fila[], fichas: ReadonlySet<string>): RecuentoCertificados {
+  const r: RecuentoCertificados = { tareas: 0, abiertas: 0, hechas: 0, conFicha: 0, conFichaEnSumied: 0, fichasDistintas: 0, conArchivos: 0, conFecha: 0, repetidas: 0,
+    porAnio: {}, porProyecto: {}, titulo: {}, descripcion: {} }
+  const distintas = new Set<string>()
+  for (const t of tareas) {
+    const estado = ESTADOS[String(t.status)] ?? 'otro', enlaces = enlacesDe(t)
+    r.tareas++
+    if (estado === 'hecha') r.hechas++
+    else if (estado !== 'rechazada') r.abiertas++
+    if (enlaces.length) r.conFicha++
+    if (enlaces.some((e) => fichas.has(e))) r.conFichaEnSumied++
+    for (const e of enlaces) distintas.add(e)
+    if (lista(t.ufTaskWebdavFiles).filter(Boolean).length) r.conArchivos++
+    if (t.deadline) r.conFecha++
+    if (t.replicate === 'Y' || t.replicate === true) r.repetidas++
+    suma(r.porAnio, /^(\d{4})/.exec(String(t.createdDate ?? ''))?.[1] ?? 'sin fecha')
+    suma(r.porProyecto, numero(t.groupId) > 0 ? String(numero(t.groupId)) : 'ninguno')
+    for (const [k, re] of Object.entries(PISTAS)) {
+      if (re.test(llanoDe(t.title))) suma(r.titulo, k)
+      if (re.test(llanoDe(t.description))) suma(r.descripcion, k)
+    }
+  }
+  r.fichasDistintas = distintas.size
+  return r
+}
+
+/** Las lee todas de una vez (un filtro por el título: son pocas) y devuelve solo números. */
+export async function contarCertificados(pedir: Pedir, url: string, o: {
+  esperar: (ms: number) => Promise<void>; fichasEnSumied: (ids: string[]) => Promise<ReadonlySet<string>>; hayTiempo: () => boolean
+}): Promise<RecuentoCertificados & { fin: boolean; peticiones: number }> {
+  const c = cliente(pedir, url, o.esperar)
+  const leidas: Fila[] = []
+  let hasta = 0, fin: boolean
+  do {
+    const d = await c.bien('tasks.task.list', { order: { ID: 'asc' }, filter: { '>ID': hasta, '%TITLE': 'certificado' }, select: [...CAMPOS, 'TITLE', 'DESCRIPTION'], start: 0 })
+    const tareas = lista((d.result as { tasks?: unknown } | undefined)?.tasks) as Fila[]
+    const ultima = tareas.reduce((m, t) => Math.max(m, numero(t.id)), hasta)
+    if (tareas.length && ultima <= hasta) throw new Error('Bitrix24 repite las mismas tareas: el recuento se para.')
+    leidas.push(...tareas)
+    hasta = ultima
+    fin = tareas.length < POR_PAGINA
+  } while (!fin && o.hayTiempo())
+  return { ...sumarCertificados(leidas, await o.fichasEnSumied([...new Set(leidas.flatMap(enlacesDe))])), fin, peticiones: c.peticiones }
 }
