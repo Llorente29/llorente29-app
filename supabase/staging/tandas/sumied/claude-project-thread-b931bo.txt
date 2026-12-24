@@ -1,0 +1,2 @@
+supabase/migrations/20261224T0600_b931bo_alta_bloque_elegir.sql
+supabase/staging/sql/20261224_b931bo_alta_bloque_elegir_prueba.sql
