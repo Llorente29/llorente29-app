@@ -1,0 +1,29 @@
+{
+ "_que": "EMC7 · el PDF de las emitidas que vinieron de ERP10. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T04:00Z",
+ "tanda": {
+  "supabase/migrations/20261224T0505_yuvo75_emc7_pdf_de_las_traidas.sql": "adfef0c6164a1488e0ab08952021c238"
+ },
+ "contexto": {
+  "tablas": [
+   "public.accounts",
+   "public.company",
+   "public.customer_invoice",
+   "public.journal_entry",
+   "public.vat_book_entry",
+   "public.conta_emisor_a_clientes"
+  ],
+  "funciones": [
+   "public.conta_emitida_a_cliente_apuntar(uuid,uuid,text,integer,text)",
+   "public.conta_emitidas_a_clientes_pendientes(integer)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
