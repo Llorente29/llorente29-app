@@ -1,0 +1,5 @@
+# EJE1 · se abre solo el ejercicio del año que viene de cada empresa y las series vuelven a empezar en el 1 (Julio 24/12: el cobro de enero, sin fisuras).
+# Rama claude-project-thread-vxkh92. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. No emite, no hace asientos, no cierra ejercicios y no toca ERP10.
+# Los números de este año siguen donde están. Nada va a clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/eje1-abrir-el-ano.sql
+supabase/migrations/20261224T1010_vxkh92_eje1_abrir_el_ano.sql
