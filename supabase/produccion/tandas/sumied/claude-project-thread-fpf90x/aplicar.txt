@@ -1,7 +1,10 @@
-# EMB9 · El presupuesto por servicios, con los precios de la tarifa, y plantillas de documento (Julio, 23/12). Rama claude/project-thread-fpf90x.
+# EMB10 y EMB11 · Envíos a muchos clientes, citas que se reservan desde un enlace y calendarios (Julio, 23/12). Rama claude/project-thread-fpf90x.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   1100  AÑADE una columna con valor de serie a los presupuestos del CRM, dos tablas (plantillas y firma de la empresa) y seis funciones. No cambia ninguna función de
-#         hoy ni ninguna fila. No manda nada. Nada en el camino del pedido.
+#   1200  AÑADE tres tablas, siete funciones, un reloj de cada minuto y un disparador en las conversaciones del CRM que solo actúa con los mensajes de un envío. No hay
+#         ningún envío: no sale nada.
+#   1210  AÑADE cuatro tablas, sus funciones y un reloj de cada cinco minutos. No hay ninguna agenda abierta: nadie puede reservar.
+#   No cambia ninguna función de hoy ni ninguna fila. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/migrations/20261224T1100_fpf90x_emb9_presupuesto_por_servicios_y_plantillas.sql
+supabase/migrations/20261224T1200_fpf90x_emb10_envios.sql
+supabase/migrations/20261224T1210_fpf90x_emb11_citas.sql
