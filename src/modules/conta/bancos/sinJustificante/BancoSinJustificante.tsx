@@ -8,7 +8,7 @@
 //     que la mide (más de 7 días sin justificante, documentos sin contabilizar de más de 2 días hábiles) y hasta cuándo
 //     se presenta el IVA del trimestre.
 //   · Estar contabilizado no basta (Julio, 24/12): si el asiento va contra un proveedor, un cliente o una nómina sin su
-//     documento, también falta. Lo que está en los libros sin el papel se ve aparte: «Apuntado, falta el papel».
+//     documento, también falta. Lo que está en los libros sin el papel se ve aparte: «Apuntado, falta el PDF».
 //   · La lista: fecha, concepto del banco, importe, IVA en riesgo, días que lleva y estado. Primero lo que falta (más IVA
 //     en riesgo arriba). Nada se esconde (regla 7): los filtros los elige la persona.
 //   · Por fila: «No lleva factura» (con su motivo, de una lista; y si quiere, para siempre con ese texto) y «Pedir la
@@ -37,11 +37,11 @@ import { borradorDeCorreo, sitioConocido } from '../../../../../supabase/functio
 const fecha = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-type Filtro = 'todos' | 'faltan' | 'papel' | 'casar' | 'documento' | 'no_lleva' | 'justificado'
+type Filtro = 'todos' | 'faltan' | 'apuntado' | 'casar' | 'documento' | 'no_lleva' | 'justificado'
 const FILTROS: { id: Filtro; nombre: string; vale: (e: Estado) => boolean }[] = [
   { id: 'todos', nombre: 'Todos', vale: () => true },
   { id: 'faltan', nombre: 'Falta el justificante', vale: esPendiente },
-  { id: 'papel', nombre: 'Apuntado, falta el papel', vale: (e) => e === 'sin_papel' },
+  { id: 'apuntado', nombre: 'Apuntado, falta el PDF', vale: (e) => e === 'sin_papel' },
   { id: 'casar', nombre: 'Falta casar', vale: (e) => e === 'falta_casar' },
   { id: 'documento', nombre: 'Factura sin contabilizar', vale: (e) => e === 'documento' },
   { id: 'no_lleva', nombre: 'No lleva factura', vale: (e) => e === 'no_lleva' },

@@ -7,7 +7,7 @@
 //   1. Ya casado o ya contabilizado: casado en Bancos, o un apunte del banco (57…) del mismo importe y fecha cercana. Tener
 //      asiento no basta (Julio, 24/12: conciliar es movimiento, asiento, tercero Y documento; sirve para ver el que falta):
 //      · contra un proveedor, un cliente o una nómina (40, 41, 43, 44, 465, 476), hace falta su documento en el libro de esa
-//        cuenta (documentosDelLibro): la factura, la nómina o el cierre del día. Si está sin su papel, «apuntado, falta el papel»;
+//        cuenta (documentosDelLibro): la factura, la nómina o el cierre del día. Si está sin su papel, «apuntado, falta el PDF»;
 //        si no está, «falta el documento»;
 //      · un impuesto, su modelo presentado; un préstamo, su contrato; los socios y el efectivo retirado, su explicación;
 //      · una comisión del banco o un traspaso entre cuentas propias no necesitan documento;
@@ -72,7 +72,7 @@ export type Estado = 'justificado' | 'sin_papel' | 'falta_casar' | 'documento' |
 /** El nombre de cada estado, en palabras de oficina. */
 export const NOMBRE_ESTADO: Record<Estado, string> = {
   justificado: 'Tiene su documento',
-  sin_papel: 'Apuntado, falta el papel',
+  sin_papel: 'Apuntado, falta el PDF',
   falta_casar: 'Tiene factura, falta casarla',
   documento: 'Factura sin contabilizar',
   no_lleva: 'No lleva factura',
@@ -362,9 +362,9 @@ export function porCuentas(cuentas: readonly string[], factura = false, x: Conte
     if (d.q === 'devuelto') return { estado: 'no_lleva', porque: 'El cargo y su devolución, en 7 días o menos.', motivo: 'Cargo devuelto' }
     const n = d.numero ? ` ${d.numero}` : ''
     return d.q === 'papel' ? { estado: 'justificado', porque: `Contabilizado con su ${que}${n}.` }
-      : { estado: 'sin_papel', porque: `Su ${que}${n} está en los libros, pero no el papel.` }
+      : { estado: 'sin_papel', porque: `Su ${que}${n} está en los libros, pero no su PDF.` }
   }
-  if (factura) return x.sinPapel ? { estado: 'sin_papel', porque: 'Su factura está en los libros, pero no el papel.' } : { estado: 'justificado', porque: 'Contabilizado con su factura.' }
+  if (factura) return x.sinPapel ? { estado: 'sin_papel', porque: 'Su factura está en los libros, pero no su PDF.' } : { estado: 'justificado', porque: 'Contabilizado con su factura.' }
   if (x.traspaso) return { estado: 'no_lleva', porque: 'Va con otro movimiento igual en otro banco de la empresa.', motivo: 'Traspaso entre cuentas propias' }
   if (c.some((y) => /^4[34]/.test(y) && !y.startsWith('438'))) {
     return cubierto('factura') ?? falta(entra ? 'Contabilizado contra el cliente, pero falta la factura o la liquidación.' : 'Devuelto a un cliente: falta la factura rectificativa.')
@@ -507,7 +507,7 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
     // 1 · Casado en Bancos.
     const k = casados.get(m.id)
     if (k) {
-      if (k.recibida || k.emitida) return k.sin_papel ? { estado: 'sin_papel', porque: 'Casado con su factura, pero falta el papel.' } : { estado: 'justificado', porque: 'Casado con su factura.' }
+      if (k.recibida || k.emitida) return k.sin_papel ? { estado: 'sin_papel', porque: 'Casado con su factura, pero falta su PDF.' } : { estado: 'justificado', porque: 'Casado con su factura.' }
       if (k.liquidacion) return { estado: 'justificado', porque: 'Casado con su liquidación.' }
       if (k.impuesto) return { estado: 'no_lleva', porque: 'Casado con el impuesto.', motivo: 'Impuestos (Hacienda)' }
       if (k.tipo === 'traspaso' || k.otro_mov) return { estado: 'no_lleva', porque: 'Casado como traspaso.', motivo: 'Traspaso entre cuentas propias' }
