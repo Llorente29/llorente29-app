@@ -148,20 +148,23 @@ end $$;
 
 -- ── 4 · Leer y guardar ──
 -- Las personas del despacho con una empresa en estimación (directa o módulos): una fila por empresa. Los de módulos salen para decir que no se
--- calculan (regla 7), no para calcularlos.
+-- calculan (regla 7), no para calcularlos. El domicilio sirve para suponer la comunidad si nadie la apuntó: el de la empresa, el de su ficha de
+-- cliente y, si no hay, la provincia de la lista de ERP10 (el ensayo del 24/12: de 343 en directa, solo 1 empresa tiene su código postal).
 create or replace function public.conta_renta_prerenta_candidatos(p_cuenta uuid, p_ejercicio integer)
-returns table (cliente uuid, nombre text, company_id uuid, regimen text, codigo_postal text, activo boolean, declaracion_id uuid, estado text)
+returns table (cliente uuid, nombre text, company_id uuid, regimen text, codigo_postal text, provincia text, activo boolean, declaracion_id uuid, estado text)
 language plpgsql stable security definer set search_path = public as $$
 #variable_conflict use_column
 begin
   perform public._conta_renta_exigir(p_cuenta);
   return query
-    select distinct on (btrim(p.name), p.id, c.id) p.id, btrim(p.name), c.id, t.tax_regime, nullif(btrim(c.fiscal_postal_code), ''),
+    select distinct on (btrim(p.name), p.id, c.id) p.id, btrim(p.name), c.id, t.tax_regime, coalesce(nullif(btrim(c.fiscal_postal_code), ''), nullif(btrim(f.fiscal_postal_code), '')),
+           coalesce(nullif(btrim(c.fiscal_province), ''), nullif(btrim(f.fiscal_province), ''), nullif(btrim(e.erp10 ->> 'provincia'), '')),
            coalesce(s.estado = 'activo', false), d.id, d.estado
       from public.conta_despacho_empresa e
       join public.party p on p.id = e.party_id and p.account_id = e.account_id
       join public.company c on c.id = e.company_id and c.account_id = e.account_id
       join public.company_tax_profile t on t.company_id = c.id and t.account_id = e.account_id
+      left join public.customer_fiscal f on f.party_id = p.id and f.account_id = e.account_id
       left join public.conta_crm_cliente_estado s on s.party_id = p.id and s.account_id = e.account_id
       left join lateral (select x.id, x.estado from public.conta_renta_declaracion x where x.account_id = p_cuenta and x.titular_party_id = p.id and x.ejercicio = p_ejercicio
                           order by x.creado_at desc limit 1) d on true
