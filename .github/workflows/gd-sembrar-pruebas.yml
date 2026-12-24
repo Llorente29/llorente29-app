@@ -25,7 +25,7 @@ on:
         description: 'plan = solo lee; sembrar = borra lo de antes y siembra la demo; tocar = un cambio pequeño en cada uno, para probar «Al instante»'
         required: true
         type: choice
-        options: [plan, sembrar, tocar, correos-crear, correos-actuar, correos-ver, correos-limpiar]
+        options: [plan, sembrar, tocar, correos-crear, correos-actuar, correos-control, correos-ver, correos-limpiar]
       correo:
         description: 'Solo para correos-crear: el buzón de la prueba. No se escribe en el registro.'
         required: false

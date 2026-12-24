@@ -55,7 +55,7 @@ function buzon(caso: string): string {
   const m = /^([^@+\s]+)@([^@\s]+)$/.exec((e.inputs?.correo ?? '').trim())
   if (!m) return fallo('Falta el correo de la prueba.')
   console.log(`::add-mask::${m[0]}`)
-  const suyo = `${m[1]}+gc-${caso}@${m[2]}`
+  const suyo = caso ? `${m[1]}+gc-${caso}@${m[2]}` : m[0]
   console.log(`::add-mask::${suyo}`)
   return suyo
 }
@@ -158,6 +158,32 @@ async function limpiar() {
   }
 }
 
-const modos: Record<string, () => Promise<void>> = { crear, actuar, ver, limpiar }
-const hacer = modos[process.argv[2]] ?? fallo('uso: correosDePrueba.ts crear | actuar | ver | limpiar')
+/** Lo que sin duda da correo, a la dirección tal cual: si tampoco llega, este entorno no manda correos y la prueba no vale. */
+async function control() {
+  const paso = async (que: string, f: () => Promise<Fila>) => {
+    try { const r = await f(); console.log(`✓ ${new Date().toISOString()} · control: ${que}`); return r }
+    catch (e) { console.log(`::warning::control: ${que}: ${e instanceof Error ? e.message : String(e)}`); return null }
+  }
+  const correo = buzon('')
+  const direccion = { address_line1: 'Calle Mayor, 1', city: 'Madrid', postal_code: '28001', country_code: 'ES' }
+  // 1. GoCardless manda él mismo el enlace para firmar: un correo pedido a propósito.
+  const br = await paso('petición de domiciliación', () => gc('POST', '/billing_requests', { billing_requests: { mandate_request: { currency: 'EUR', scheme: 'sepa_core' } } }, 'l-br'))
+  const id = String((br?.billing_requests as Fila | undefined)?.id)
+  if (br) {
+    await paso('datos del cliente', () => gc('POST', `/billing_requests/${id}/actions/collect_customer_details`, { data: {
+      customer: { email: correo, given_name: 'Prueba', family_name: 'Control', language: 'es', metadata: { prueba: MARCA, caso: 'l' } }, customer_billing_detail: direccion } }))
+    await paso('correo con el enlace para firmar', () => gc('POST', `/billing_requests/${id}/actions/notify`, { data: { notification_type: 'email' } }))
+  }
+  // 2. Un cliente con el mandato ya activo («Successful»): alta, pausa, cargo suelto y mandato cancelado.
+  const cu = (await gc('POST', '/customers', { customers: { email: correo, given_name: 'Successful', family_name: 'Control', ...direccion, language: 'es', metadata: { prueba: MARCA, caso: 'm' } } }, 'm-cu')).customers as Fila
+  const ba = (await gc('POST', '/customer_bank_accounts', { customer_bank_accounts: { account_holder_name: 'Prueba Control', iban: ibanDePrueba(720), links: { customer: cu.id } } }, 'm-ba')).customer_bank_accounts as Fila
+  const md = (await gc('POST', '/mandates', { mandates: { scheme: 'sepa_core', links: { customer_bank_account: ba.id } } }, 'm-md')).mandates as Fila
+  const su = await paso('suscripción', () => gc('POST', '/subscriptions', { subscriptions: { amount: 1000, currency: 'EUR', name: 'Control', interval_unit: 'monthly', start_date: '2027-02-04', links: { mandate: md.id } } }, 'm-su'))
+  await paso('cargo para el primer día posible', () => gc('POST', '/payments', { payments: { amount: 1000, currency: 'EUR', charge_date: md.next_possible_charge_date, description: 'Control', links: { mandate: md.id } } }, 'm-pm'))
+  if (su) await paso('pausa', () => gc('POST', `/subscriptions/${String((su.subscriptions as Fila).id)}/actions/pause`, {}, 'm-pausa'))
+  await paso('mandato cancelado', () => gc('POST', `/mandates/${String(md.id)}/actions/cancel`, {}, 'm-fin'))
+}
+
+const modos: Record<string, () => Promise<void>> = { crear, actuar, control, ver, limpiar }
+const hacer = modos[process.argv[2]] ?? fallo('uso: correosDePrueba.ts crear | actuar | control | ver | limpiar')
 try { await hacer() } catch (e) { fallo(e instanceof Error ? e.message : String(e)) }
