@@ -1,0 +1,3 @@
+# A22b · Bancos › Sin justificante: el documento que falta. Desde la rama, en ROLLBACK, con su prueba.
+supabase/migrations/20261224T1200_lm07nm_banco_falta_el_documento.sql
+supabase/staging/sql/20261224_lm07nm_banco_falta_el_documento_prueba.sql

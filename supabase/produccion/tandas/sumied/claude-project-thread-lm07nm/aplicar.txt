@@ -1,0 +1,6 @@
+# A22b · Bancos › Sin justificante: estar contabilizado no basta, hace falta su documento. Rama claude/project-thread-lm07nm.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1200  CAMBIA en caliente, con su respaldo, la lectura de esa pantalla y de su parte. Solo lee: no toca filas.
+cuenta: scripts/conta/produccion/cuentas/a22b-banco-falta-el-documento.sql
+supabase/migrations/20261224T1200_lm07nm_banco_falta_el_documento.sql
