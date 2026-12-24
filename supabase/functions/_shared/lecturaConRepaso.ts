@@ -9,7 +9,7 @@
 // La cortada (más líneas de las que caben) no se paga entera otra vez: se queda en su cabecera, leída dos veces igual.
 // Puro: la llamada a la IA entra por parámetro (tests/conta/mig1/lecturaConRepaso.test.ts).
 
-import { leerFactura, type Lectura, type LecturaModelo } from './lecturaFactura.ts';
+import { leerFactura, queEsLeido, type Lectura, type LecturaModelo } from './lecturaFactura.ts';
 import { esCortada } from './lecturaPorPartes.ts';
 import { EsperaLote } from './lecturaLote.ts';
 import { motivosDeRepaso, type MotivoRepaso, type Uso } from './lecturaEscalado.ts';
@@ -48,6 +48,14 @@ function clavesDe(r: Buena, hoy: string): Claves {
   // El signo del abono lo pone la app: no es una diferencia de lectura.
   return { nif: f.proveedor.nif, numero: f.numeroClave, fecha: f.fecha, total: f.total == null ? null : Math.abs(Math.round(f.total * 100)) };
 }
+/** NOC1 · Que algo NO es una factura lo tienen que decir dos lecturas: si no, no lo dice ninguna (y se trata como una factura). */
+function conClaseConfirmada(r: Leida, otras: (Leida | null)[]): Leida {
+  const b = buena(r);
+  const f = (b?.parsed as unknown as LecturaModelo | undefined)?.factura;
+  const clase = queEsLeido(f?.document_kind);
+  if (!b || !clase || clase === 'factura' || otras.some((o) => queEsLeido((buena(o)?.parsed as unknown as LecturaModelo | undefined)?.factura?.document_kind) === clase)) return r;
+  return { ...b, parsed: { ...b.parsed, factura: { ...f, document_kind: null } } as unknown as ParsedDoc };
+}
 const distintosDe = (a: Claves, otras: Claves[]): Campo[] => CAMPOS.filter((k) => !otras.some((o) => o[k] === a[k]));
 
 function motivosDe(r: Leida, hoy: string): Motivo[] {
@@ -81,7 +89,7 @@ export async function leerConRepaso(x: { leer: (modelo: string, que: Que) => Pro
   const distintos = baratas.length === 2 ? distintosDe(baratas[0], [baratas[1]]) : [];
   if (distintos.length) motivos.push('no_coincide');
   else if (buena(una) && !buena(dos)) motivos.push('no_coincide');
-  if (!motivos.length) return { r: una, modelo: x.primero, cortada, motivos, distintos: [], sinConfirmar: false, llamadas };
+  if (!motivos.length) return { r: conClaseConfirmada(una, [dos]), modelo: x.primero, cortada, motivos, distintos: [], sinConfirmar: false, llamadas };
 
   const otra = await leer(x.repaso, cortada ? 'cabecera' : 'entera');
   // Con el de repaso también puede no caber: entonces, su cabecera.
@@ -90,10 +98,10 @@ export async function leerConRepaso(x: { leer: (modelo: string, que: Que) => Pro
   const b = buena(ultima);
   if (b) {
     const c = clavesDe(b, x.hoy);
-    return { r: ultima, modelo: x.repaso, cortada: cortada ?? cortadaDos, motivos, distintos: baratas.length ? distintosDe(c, baratas) : [], sinConfirmar: !baratas.length, llamadas };
+    return { r: conClaseConfirmada(ultima, [una, dos]), modelo: x.repaso, cortada: cortada ?? cortadaDos, motivos, distintos: baratas.length ? distintosDe(c, baratas) : [], sinConfirmar: !baratas.length, llamadas };
   }
   // El repaso no ha podido: vale la barata si la hay, con lo que no coincidía a la vista.
-  if (buena(una)) return { r: una, modelo: x.primero, cortada, motivos, distintos, sinConfirmar: baratas.length < 2, llamadas };
+  if (buena(una)) return { r: conClaseConfirmada(una, [dos]), modelo: x.primero, cortada, motivos, distintos, sinConfirmar: baratas.length < 2, llamadas };
   if (caida && 'error' in ultima && ultima.status === 0) throw caida;
   return { r: ultima, modelo: x.repaso, cortada: null, motivos, distintos: [], sinConfirmar: true, llamadas };
 }

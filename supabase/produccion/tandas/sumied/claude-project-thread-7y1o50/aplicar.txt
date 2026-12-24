@@ -1,0 +1,8 @@
+# NOC1 · lo que no es una compra de la empresa sale solo de «Por revisar», con su motivo, y las fichas a medias de QBO (Julio, 24/12).
+# Rama claude-project-thread-7y1o50. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#   0400  CAMBIA 3 funciones con su respaldo y crea 2, solo del servicio. No escribe en ninguna fila: aparta la pasada siguiente (:09 y :39), y se recupera en «Apartadas».
+#   0410  DATOS de QBO, con su respaldo (autorizo): qué es cada uno de 11 documentos, la razón social de su ficha y la cuenta de gasto y la dirección de 5 proveedores.
+# No contabiliza nada. Nada va a clientes ni a Cegid y nada en el camino del pedido. Solo desde el 01/10/2026.
+cuenta: scripts/conta/produccion/cuentas/noc1-no-es-compra.sql
+supabase/migrations/20261225T0400_7y1o50_noc1_no_es_compra.sql
+supabase/migrations/20261225T0410_7y1o50_noc1_fichas_qbo.sql
