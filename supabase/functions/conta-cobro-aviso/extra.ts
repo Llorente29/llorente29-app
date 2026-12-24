@@ -2,12 +2,12 @@
 //
 // TE3b (20/12/2026) · EL AVISO DE CARGO DE UNA NOTA EXTRA (trabajo «ahora, aparte»), antes de crear su cargo en GoCardless.
 // Mismo correo que el del mes (_shared/cobro/avisoDeCargo.ts, con `extra`): «Aviso de cargo · NC-… · trabajo extra · total», con el día del
-// cargo y la cuenta. Por el Gmail de la empresa, igual que cambio.ts. No toca nada del aviso del mes.
+// cargo y la cuenta. Por el Gmail de la empresa. No toca nada del aviso del mes.
 //
 //   { accion: 'extra_prueba', empresa, nota }                  → UN correo al correo de quien pulsa («[PRUEBA]»); no se apunta como enviado.
 //   { accion: 'extra_enviar', empresa, nota, confirmar: true } → al cliente de la nota; apunta aviso_at y estado «avisada» (conta_extra_nota_avisada).
 //
-// MISMOS TRES CERROJOS que el aviso del mes: la empresa en AVISO_CARGO_REAL (lo pone Julio), lo pulsa una persona con «confirmar: true»
+// MISMOS CERROJOS que el aviso del mes: la empresa en AVISO_CARGO_REAL (lo pone Julio), lo pulsa Julio (./autoriza.ts) con «confirmar: true»
 // y la cuenta no es de demo (en la demo, solo al buzón de pruebas). Quien llama ya está comprobado (administrador o encargado) en index.ts.
 
 import { cuentaPuedeSalir } from '../_shared/puerta.ts'
@@ -18,6 +18,7 @@ import { hoyEnMadrid, plantillaDe } from '../_shared/cobros/plantillaAviso.ts'
 import { avisoRealAbierto, componerAvisoDeCargo, ddmm, errorDeCuadre, euros, type DatosAviso } from '../_shared/cobro/avisoDeCargo.ts'
 import { dejaMargenDeCargo } from '../_shared/cobro/diaSepa.ts'
 import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
+import { SOLO_JULIO, puedeAutorizar } from './autoriza.ts'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown): string | null => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -38,6 +39,7 @@ export async function avisoDelExtra(admin: any, persona: any, usuario: { id: str
   if (!prueba) {
     if (c.confirmar !== true) return dilo('No ha salido nada: falta la confirmación de una persona.')
     if (deVerdad && !avisoRealAbierto(Deno.env.get('AVISO_CARGO_REAL'), empresa)) return dilo('No ha salido nada: los avisos de cargo a clientes de esta empresa aún están cerrados (los abre Julio). Puedes mandarte una prueba.')
+    if (deVerdad && !(await puedeAutorizar(admin, usuario.id))) return dilo(SOLO_JULIO)
   }
   if (prueba && !correoDeQuien) return dilo('No ha salido: no consta tu correo para mandarte la prueba.')
   if (!deVerdad && !buzon) return dilo('No ha salido: en la demo solo va al buzón de pruebas, y no hay ninguno puesto.')

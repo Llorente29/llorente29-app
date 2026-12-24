@@ -9,6 +9,7 @@
 //   · si debe algo: «tenéis pendiente» nota a nota (+ recargo) y el total pendiente; si no, ese bloque NO sale;
 //   · cómo pagar: domiciliación (fecha y cuenta), transferencia (IBAN y concepto = nº de nota), tarjeta o Bizum si hay;
 //   · firma, «Este documento no es una factura…» y el aviso de confidencialidad.
+//   · PAU1 (24/12, Julio: «un solo correo nuestro»): el mes en que Sumied pasa a cobrar, un párrafo explica el correo de pausa de GoCardless.
 // Cada nota se carga por separado y cada pago se aplica a la más antigua. Aplazamientos: no salen de serie.
 
 import { mesAnterior } from './recibo.ts'
@@ -62,6 +63,8 @@ export interface DatosAviso {
   pendientes: PendienteAviso[]
   recargo: { n: number; importeCent: number } | null
   pago: { domiciliacion: boolean; transferencia: boolean; iban: string | null; titular: string; tarjeta: boolean; bizum: boolean; enlace: string | null }
+  /** PAU1 · Tiene suscripciones de GoCardless que se van a pausar justo después de este aviso (sePausaAhora): se le explica. */
+  sePausa?: boolean
   /** TE3b · Si es el aviso de la nota de un trabajo extra (no de la cuota del mes): lo que cambia es el asunto, la entrada y el título de la tabla. */
   extra?: { concepto: string; /** TE3d · Se paga por el enlace (tarjeta o Bizum): no hay día de cargo ni cuenta; el enlace va en `pago.enlace`. */ porEnlace?: boolean }
 }
@@ -137,6 +140,28 @@ function entrada(d: DatosAviso): string[] {
   return [`${envio} ${lo} cargaremos ese día en ${tu ? 'tu' : 'vuestra'} cuenta${cuenta}.`]
 }
 
+/**
+ * PAU1 · Al pausar una suscripción, GoCardless le manda al cliente un correo por cada una, sin más explicación. Texto aprobado por Julio el
+ * 24/12 (tarjeta «un solo correo nuestro»): no se cambia sin él. Nunca en un trabajo extra ni si no se le carga en cuenta.
+ */
+function parrafoPausa(d: DatosAviso): string | null {
+  if (!d.sePausa || d.extra || !d.pago.domiciliacion) return null
+  const mes = nombreMes(d.mes)
+  return d.trato === 'tu'
+    ? `Desde ${mes}, el cargo de tu cuota lo hacemos directamente nosotros. Por eso vas a recibir de GoCardless un correo diciendo que tu suscripción se ha puesto en pausa (uno por cada cuota, si tienes varias) y otro con tu próximo pago. Son por este cambio: no tienes que hacer nada, y se carga en la misma cuenta de siempre.`
+    : `Desde ${mes}, el cargo de vuestra cuota lo hacemos directamente nosotros. Por eso vais a recibir de GoCardless un correo diciendo que vuestra suscripción se ha puesto en pausa (uno por cada cuota, si tenéis varias) y otro con vuestro próximo pago. Son por este cambio: no tenéis que hacer nada, y se carga en la misma cuenta de siempre.`
+}
+
+/** Una suscripción de la copia de GoCardless (conta_gc_suscripcion). */
+export interface SuscripcionDelAviso { estado: string | null; intervalo: string | null; cada: number | null; proximo: string | null }
+
+/** PAU1 · ¿Se va a pausar para que este mes cobre Sumied? Solo si está activa; una anual (o de varios meses) solo el mes en que cobra. */
+export function sePausaAhora(s: SuscripcionDelAviso, mes: string): boolean {
+  if (s.estado !== 'active') return false
+  const cadaMes = s.intervalo !== 'yearly' && (s.cada ?? 1) <= 1
+  return cadaMes || (s.proximo ?? '').slice(0, 7) === mes
+}
+
 /** Trabajos extra, sueltos y anuales no son la cuota mensual del mes anterior: se nombran aparte. */
 function loQueSeCobra(d: DatosAviso): string {
   const aparte = d.lineas.filter((l) => l.aparte).length
@@ -173,6 +198,8 @@ function formasDePago(d: DatosAviso): string[] {
 export function textoAviso(d: DatosAviso): string {
   const L: string[] = []
   L.push(`AVISO DE CARGO · Nota de cargo ${d.numero}`, `${d.lugar}, ${fechaLarga(d.hoy)}`, '', d.cliente.nombre + (d.cliente.nif ? ` · NIF ${d.cliente.nif}` : ''), '', saludo(d), '', ...entrada(d), '')
+  const pausa = parrafoPausa(d)
+  if (pausa) L.push(pausa, '')
   L.push(`${tituloDelDetalle(d).toUpperCase()} · ${d.numero}`)
   for (const l of d.lineas) L.push(`· ${l.texto}: ${l.cantidad} × ${euros(l.precioCent)} = ${euros(l.importeCent)}`)
   if (d.fiscal) {
@@ -225,6 +252,8 @@ export function htmlAviso(d: DatosAviso): string {
     const resto = m ? esc(m[2]).replace(/(https:\/\/[^\s<]+)/g, '<a href="$1">$1</a>') : esc(x)
     return `<div>· ${m ? `<strong>${esc(m[1])}:</strong> ` : ''}${resto}</div>`
   }).join('')}</div>` : ''
+  const pausa = parrafoPausa(d)
+  const bloquePausa = pausa ? `<p style="margin:0 0 10px;background:#EEF6F7;border-radius:4px;padding:8px 10px">${esc(pausa)}</p>` : ''
   const logo = d.logo ? `<img src="${esc(d.logo)}" alt="${esc(d.empresa)}" height="72" style="height:72px;width:auto;border:0;display:block">` : `<strong style="font-size:18px;color:${c}">${esc(d.empresa)}</strong>`
   const contacto = [d.actividad, [d.telefonos, d.correoContacto].filter(Boolean).join(' · ') || null, d.direccion].filter(Boolean).map((x) => esc(String(x))).join('<br>')
   const duda = d.trato === 'tu' ? 'Si tienes cualquier duda sobre el detalle, escríbenos y lo revisamos contigo.' : 'Si tenéis cualquier duda sobre el detalle, escribidnos y lo revisamos con vosotros.'
@@ -232,7 +261,7 @@ export function htmlAviso(d: DatosAviso): string {
     + `<table style="width:100%;border-collapse:collapse"><tr><td style="vertical-align:top">${logo}</td><td style="text-align:right;vertical-align:top">`
     + `<div style="font-size:21px;font-weight:700;color:${c}">Aviso de cargo</div><div style="color:#4E5E6B">Nota de cargo <strong style="color:#1C2B38">${esc(d.numero)}</strong></div><div style="color:#4E5E6B">${esc(d.lugar)}, ${fechaLarga(d.hoy)}</div></td></tr></table>`
     + `<div style="margin:14px 0"><div style="font-weight:700;font-size:15px">${esc(d.cliente.nombre.toUpperCase())}</div><div style="color:#4E5E6B;font-size:12.5px">${[d.cliente.atencion ? `A la atención de ${esc(d.cliente.atencion)}` : null, d.cliente.nif ? `NIF ${esc(d.cliente.nif)}` : null].filter(Boolean).join(' · ')}</div></div>`
-    + `<p style="margin:0 0 10px">${esc(saludo(d))}</p>${entrada(d).map((x) => `<p style="margin:0 0 10px">${esc(x)}</p>`).join('')}`
+    + `<p style="margin:0 0 10px">${esc(saludo(d))}</p>${entrada(d).map((x) => `<p style="margin:0 0 10px">${esc(x)}</p>`).join('')}${bloquePausa}`
     + `<table style="width:100%;border-collapse:collapse;font-size:13px;margin:8px 0"><thead><tr><th style="${TH(c)};width:58%">${esc(tituloDelDetalle(d))} · ${esc(d.numero)}</th><th style="${TH(c)};${der}">Cantidad</th><th style="${TH(c)};${der}">Precio</th><th style="${TH(c)};${der}">Importe</th></tr></thead>`
     + `<tbody>${lineas}${fis}</tbody><tfoot><tr><td colspan="3" style="${TH(c)}">TOTAL A CARGAR</td><td style="${TH(c)};${der}">${euros(d.totalCent)}</td></tr></tfoot></table>`
     + bloquePendiente + bloquePago

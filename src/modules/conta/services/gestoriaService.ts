@@ -374,7 +374,7 @@ export interface FilaRegistroPausa {
   porque: string | null; quien: string | null; creadoAt: string; cargosYaCreados: number; entorno: string
 }
 export interface ListaPausa {
-  entorno: 'real' | 'pruebas'; puedeReal: boolean; avisados: number; avisadosUltimo: string | null
+  entorno: 'real' | 'pruebas'; puedeReal: boolean
   suscripciones: SuscripcionPausable[]; registro: FilaRegistroPausa[]
 }
 export interface PlanPausa {
@@ -388,7 +388,7 @@ export async function leerPausas(empresa: string): Promise<ListaPausa | null> {
   if (!r) return null
   const filas = (x: unknown) => (Array.isArray(x) ? (x as Fila[]) : [])
   return {
-    entorno: r.entorno === 'pruebas' ? 'pruebas' : 'real', puedeReal: r.puede_real === true, avisados: Number(r.avisados ?? 0), avisadosUltimo: str(r.avisados_ultimo),
+    entorno: r.entorno === 'pruebas' ? 'pruebas' : 'real', puedeReal: r.puede_real === true,
     suscripciones: filas(r.suscripciones).map((x) => {
       const u = x.ultimo as Fila | null
       return { gcId: String(x.gc_id), cliente: str(x.cliente) ?? String(x.gc_id), nombre: str(x.nombre), importeCent: Number(x.importe_cent ?? 0),
@@ -426,19 +426,6 @@ export async function comprobarPausa(empresa: string, accion: 'pausar' | 'reanud
 export async function hacerPausa(empresa: string, accion: 'pausar' | 'reanudar', suscripciones: string[], confirmar: { n: number; cent: number }): Promise<string> {
   const r = await llamarCobro<Fila>({ accion, empresa, suscripciones, confirmar }, accion === 'pausar' ? 'pausar' : 'reanudar')
   return String(r.frase ?? 'Hecho.')
-}
-
-/** C4 · El aviso del cambio: «prueba» a quien pulsa; «enviar» a los clientes (lo manda Julio), con cuántos confirmó. */
-export async function avisoDelCambio(empresa: string, que: 'prueba' | 'enviar', confirmar?: number): Promise<{ ok: boolean; texto: string; pendientes: number }> {
-  hayBase()
-  const { data, error } = await supabase!.functions.invoke('conta-cobro-aviso', { body: { accion: que === 'prueba' ? 'cambio_prueba' : 'cambio_enviar', empresa, confirmar } })
-  if (error) {
-    const ctx = (error as { context?: Response }).context
-    const c = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as Fila | null : null
-    throw new Error(str(c?.error) ?? `No ha salido el aviso del cambio: ${error.message}`)
-  }
-  const d = (data ?? {}) as Fila
-  return { ok: d.ok === true, texto: String(d.texto ?? ''), pendientes: Number(d.pendientes ?? 0) }
 }
 
 // ── ACT1 (14/12) · La actividad de un servicio del catálogo ──────────────────────────────────────────────────────────

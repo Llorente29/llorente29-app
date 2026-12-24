@@ -239,7 +239,7 @@ export function TarjetaGocardless({ emisor, nombre, c, acciones }: { emisor: str
           <div><Boton onClick={() => void hacer(() => acciones.leerGc(emisor))} disabled={ocupado}>{ocupado ? 'Leyendo…' : 'Leer ahora'}</Boton></div>
           <AlInstante origen="gocardless" empresa={emisor} nombre={`GoCardless de ${nombre}`} entorno={c?.entorno} />
           {c?.entorno === 'real' && <CobroReal emisor={emisor} nombre={nombre} />}
-          {/* C4 · Pasar las suscripciones a Sumied: el aviso del cambio, pausar por tandas, reanudar y el registro. */}
+          {/* C4 · Pasar las suscripciones a Sumied: pausar por tandas, reanudar y el registro. */}
           <PausaSuscripciones emisor={emisor} nombre={nombre} />
         </div>
       )}
