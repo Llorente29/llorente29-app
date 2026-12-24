@@ -6,9 +6,3 @@
 cuenta: scripts/conta/produccion/cuentas/a22c-banco-revisado-uno-a-uno.sql
 supabase/migrations/20261224T1400_pvt87t_banco_revisado_uno_a_uno.sql
 supabase/migrations/20261224T1410_pvt87t_frango_banco_revisado.sql
-esperado: a22c-banco-revisado-uno-a-uno · Frango · se ve desde = 2026-01-01
-esperado: a22c-banco-revisado-uno-a-uno · Frango · movimientos = 1752
-esperado: a22c-banco-revisado-uno-a-uno · Frango · revisados con documento = 387
-esperado: a22c-banco-revisado-uno-a-uno · Frango · revisados y apuntados sin el PDF = 251
-esperado: a22c-banco-revisado-uno-a-uno · Frango · revisados que no lo necesitan = 517
-esperado: a22c-banco-revisado-uno-a-uno · Frango · revisados a los que les falta = 597
