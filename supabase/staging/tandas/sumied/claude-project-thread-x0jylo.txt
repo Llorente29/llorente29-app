@@ -1,0 +1,3 @@
+# QBO · CF8, las cuotas de ocho clientes a su ficha (1430; datos declarados con «-- cambia:» y el respaldo nuevo). Staging no tiene a QBO: la guarda para sin tocar nada.
+supabase/migrations/20261224T1430_x0jylo_cf8_qbo_cuotas_a_su_ficha.sql
+supabase/staging/sql/20261224_cf8_qbo_prueba.sql
