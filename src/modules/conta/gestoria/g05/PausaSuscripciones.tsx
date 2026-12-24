@@ -4,8 +4,8 @@
 // Plan «Enero de Anny desde Sumied»: desde enero el cargo de cada cliente lo crea Sumied (C3), así que las suscripciones
 // de GoCardless se pausan antes de que GoCardless cree los cargos del mes.
 //
-//   1. El aviso del cambio (Julio, 16/12: «Avisar antes y pausar»): «Mandarme una prueba» a quien pulsa; a los clientes,
-//      solo Julio y con cuántos correos salen.
+//   1. Primero, los avisos de cargo: explican al cliente el correo de pausa de GoCardless (Julio, 24/12: «un solo correo nuestro»;
+//      antes había aquí un correo aparte). Se mandan en «Revisar el cobro», no aquí.
 //   2. Las suscripciones activas y pausadas, para marcar una tanda (de 2 para la prueba, o todas).
 //   3. «Comprobar en GoCardless»: lee en vivo cada una y dice qué se hará y qué se salta, con su porqué. Luego «Sí,
 //      pausar N (X € al mes)»: el servidor no toca nada si ya no es lo mismo. En real, solo Julio.
@@ -16,9 +16,10 @@
 import { diaYHora } from '@/lib/fechas'
 import { useEffect, useMemo, useState } from 'react'
 import { Boton } from '@/modules/conta/diseno'
-import { avisoDelCambio, comprobarPausa, hacerPausa, leerPausas, type ListaPausa, type PlanPausa, type SuscripcionPausable } from '@/modules/conta/services/gestoriaService'
+import { comprobarPausa, hacerPausa, leerPausas, type ListaPausa, type PlanPausa, type SuscripcionPausable } from '@/modules/conta/services/gestoriaService'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
-import { estadoDeSuscripcion, pausadaPorSumied } from './pausaVista'
+import { mesEnPalabras } from '@/modules/conta/gestoria/g04/enlaces'
+import { estadoDeSuscripcion, lasQueSePausan, pausadaPorSumied, sinExplicar } from './pausaVista'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const fechaHora = (iso: string | null) => (iso ? diaYHora(iso) : '')
@@ -30,7 +31,6 @@ export function PausaSuscripciones({ emisor, nombre }: { emisor: string; nombre:
   const [plan, setPlan] = useState<{ accion: 'pausar' | 'reanudar'; ids: string[]; p: PlanPausa } | null>(null)
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [aviso, setAviso] = useState<{ ok: boolean; texto: string } | null>(null)
-  const [cambio, setCambio] = useState<{ texto: string; pendientes: number; confirmando: boolean } | null>(null)
   const [verRegistro, setVerRegistro] = useState(false)
 
   useEffect(() => {
@@ -61,6 +61,9 @@ export function PausaSuscripciones({ emisor, nombre }: { emisor: string; nombre:
     const f = await hacerPausa(emisor, plan.accion, plan.ids, { n: plan.p.resumen.n, cent: plan.p.resumen.cent })
     setAviso({ ok: true, texto: f }); setPlan(null); setMarcadas(new Set()); setVuelta((n) => n + 1)
   })
+  const tocan = lasQueSePausan(activas)
+  const mesQueToca = tocan.mes ? mesEnPalabras(tocan.mes) : ''
+  const pendientes = plan?.accion === 'pausar' ? sinExplicar(plan.p.filas, v.explicadas) : []
   const sumaActivas = activas.reduce((s, x) => s + x.importeCent, 0)
 
   return (
@@ -76,32 +79,15 @@ export function PausaSuscripciones({ emisor, nombre }: { emisor: string; nombre:
       </div>
 
       <div data-bloque="aviso-cambio">
-        <strong>1 · Avisar a los clientes antes</strong>
-        <p className="cxg-apoyo">Al pausar, GoCardless manda a cada cliente «Tu suscripción se ha pausado». Este correo, desde el Gmail de {nombre}, le explica antes que el cargo lo hace {nombre}: misma cuenta bancaria, misma domiciliación y qué día se carga. {v.avisados ? `Ya lo tienen ${v.avisados} clientes${v.avisadosUltimo ? ` (el último, ${fechaHora(v.avisadosUltimo)})` : ''}.` : 'Aún no lo tiene nadie.'}</p>
-        <div className="cxg-fila-botones" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <Boton disabled={!!ocupado} onClick={() => void hacer('cambio-prueba', async () => { const r = await avisoDelCambio(emisor, 'prueba'); setCambio({ texto: r.texto, pendientes: r.pendientes, confirmando: false }); setAviso({ ok: r.ok, texto: r.texto }) })}>
-            {ocupado === 'cambio-prueba' ? 'Mandando la prueba…' : 'Mandarme una prueba del aviso'}
-          </Boton>
-          {cambio && cambio.pendientes > 0 && (v.puedeReal || !real) && !cambio.confirmando && (
-            <Boton disabled={!!ocupado} onClick={() => setCambio({ ...cambio, confirmando: true })}>Mandar el aviso a {cambio.pendientes} clientes…</Boton>
-          )}
-          {cambio?.confirmando && (
-            <>
-              <Boton variante="principal" disabled={!!ocupado} data-prueba="confirmar-aviso-cambio"
-                onClick={() => void hacer('cambio-enviar', async () => { const r = await avisoDelCambio(emisor, 'enviar', cambio.pendientes); setAviso({ ok: r.ok, texto: r.texto }); setCambio(null); setVuelta((n) => n + 1) })}>
-                {ocupado === 'cambio-enviar' ? 'Mandando…' : `Sí, mandar ${cambio.pendientes} correos`}
-              </Boton>
-              <Boton disabled={!!ocupado} onClick={() => setCambio({ ...cambio, confirmando: false })}>Todavía no</Boton>
-            </>
-          )}
-        </div>
+        <strong>1 · Mandar antes los avisos de cargo</strong>
+        <p className="cxg-apoyo">Al pausar, GoCardless manda a cada cliente un correo por cada suscripción pausada. El aviso de cargo del mes ya se lo explica, así que manda los avisos en «Revisar el cobro» antes de pausar: si pausas primero, esa explicación no sale. {v.explicadas.size ? `Ya está explicada la pausa de ${v.explicadas.size} suscripciones.` : 'Aún no se ha explicado ninguna.'}</p>
       </div>
 
       <div data-bloque="tanda">
         <strong>2 · Pausar por tandas</strong>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>
-          <Boton disabled={!!ocupado || !activas.length} onClick={() => marcar(activas.slice(0, 2))}>Marcar 2 para la prueba</Boton>
-          <Boton disabled={!!ocupado || !activas.length} onClick={() => marcar(activas)}>Marcar todas las activas ({activas.length})</Boton>
+          <Boton disabled={!!ocupado || !tocan.subs.length} onClick={() => marcar(tocan.subs.slice(0, 2))}>Marcar 2 para la prueba</Boton>
+          <Boton disabled={!!ocupado || !tocan.subs.length} onClick={() => marcar(tocan.subs)}>{tocan.mes ? `Marcar las que cobran en ${mesQueToca} (${tocan.subs.length})` : 'Ninguna activa que cobre'}</Boton>
           <Boton disabled={!!ocupado || !deSumied.length} onClick={() => marcar(deSumied)}>Marcar las pausadas por Sumied ({deSumied.length})</Boton>
           {marcadas.size > 0 && <Boton disabled={!!ocupado} onClick={() => marcar([])}>Quitar marcas</Boton>}
         </div>
@@ -135,6 +121,11 @@ export function PausaSuscripciones({ emisor, nombre }: { emisor: string; nombre:
                 <li key={f.id} data-hacer={f.hacer}>{f.cliente} · {euros(f.importeCent)}: {f.hacer ? (plan.accion === 'pausar' ? 'se pausa' : 'se reanuda') : `se salta. ${f.porque ?? ''}`}</li>
               ))}
             </ul>
+            {pendientes.length > 0 && (
+              <p className="cxg-nota" role="alert" data-prueba="pausa-sin-explicar">
+                {pendientes.length === 1 ? 'Hay 1 cliente sin el aviso de cargo que explica la pausa' : `Hay ${pendientes.length} clientes sin el aviso de cargo que explica la pausa`}: {pendientes.join(', ')}. GoCardless le{pendientes.length === 1 ? '' : 's'} escribirá igual: manda antes su aviso o díselo por otra vía.
+              </p>
+            )}
             {plan.p.resumen.n > 0 && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <Boton variante="principal" disabled={!!ocupado || (real && !v.puedeReal)} data-prueba="confirmar-pausa" onClick={() => void confirmar()}>

@@ -313,8 +313,10 @@ export function Cobro(p: PropsCobro) {
                         onClick={async () => {
                           await hacer('emitir', async () => {
                             const f1 = await alEmitir({ ids: emision.ids, totalCent: emision.totalCent })
-                            const f2 = alAvisar ? await alAvisar(false, emision.ids) : null
-                            return f2 ? `${f1} ${f2}` : f1
+                            if (!alAvisar) return f1
+                            // PAU1 · Si los avisos no salen, lo emitido se dice igual: las notas ya tienen número.
+                            try { return `${f1} ${await alAvisar(false, emision.ids)}` }
+                            catch (e) { throw new Error(`${f1} Pero los avisos, no: ${e instanceof Error ? e.message : String(e)}`, { cause: e }) }
                           })
                           setConfirmandoEmision(false)
                         }}>
