@@ -400,7 +400,7 @@ async function leerEnVivo(entorno: Entorno, token: string, gcCliente: string, me
 }
 
 /** C3 · Los frenos de cada nota del mes, de cinco en cinco. Si no se puede leer a un cliente, su nota se para (nunca «sale» a ciegas). */
-async function frenosDelMes(entorno: Entorno, token: string, lista: ParaEnviar[], mes: string): Promise<{ n: ParaEnviar; veredicto: Veredicto }[]> {
+async function frenosDelMes(entorno: Entorno, token: string, lista: ParaEnviar[], mes: string, lineas: Map<string, LineaDeRecibo[]>): Promise<{ n: ParaEnviar; veredicto: Veredicto }[]> {
   const hoy = hoyEnMadrid()
   const out: { n: ParaEnviar; veredicto: Veredicto }[] = []
   for (let i = 0; i < lista.length; i += 5) {
@@ -408,7 +408,7 @@ async function frenosDelMes(entorno: Entorno, token: string, lista: ParaEnviar[]
       if (!n.mandato || !n.gcCliente) return { n, veredicto: { tipo: 'parado', porque: 'Sin mandato SEPA que cobre en GoCardless.' } as Veredicto }
       try {
         const v = await leerEnVivo(entorno, token, n.gcCliente, mes)
-        return { n, veredicto: frenoDeLaNota({ clave: n.clave, numero: n.numero, mes, importeCent: n.cobrarCent, cargoEl: n.cargoEl }, v.subs, v.cargos, hoy, entorno === 'pruebas') }
+        return { n, veredicto: frenoDeLaNota({ clave: n.clave, numero: n.numero, mes, importeCent: n.cobrarCent, cargoEl: n.cargoEl, cliente: n.cliente, lineas: lineas.get(n.id) ?? [] }, v.subs, v.cargos, hoy, entorno === 'pruebas') }
       } catch (e) {
         return { n, veredicto: { tipo: 'parado', porque: `${e instanceof Error ? e.message : String(e)}: no se crea el cargo sin mirar antes.` } as Veredicto }
       }
@@ -583,7 +583,7 @@ Deno.serve(async (req) => {
     if (accion === 'aprobar_vista' || accion === 'aprobar') {
       const a = await todoLoQueSeAprueba(admin, persona, empresa, cuenta, mes)
       if (accion === 'aprobar_vista') {
-        return json(200, { ok: true, n: a.n, n_cargos: a.nCargos, n_cuotas: a.nCuotas, total_cent: a.totalCent, problemas: a.problemas, fuera: a.fuera, pausada: a.pausada, comparada: a.comparada,
+        return json(200, { ok: true, n: a.n, n_cargos: a.nCargos, n_cuotas: a.nCuotas, total_cent: a.totalCent, problemas: a.problemas, fuera: a.fuera, avisos: a.avisos, pausada: a.pausada, comparada: a.comparada,
           desglose: a.desglose, extras_esperan: a.extrasEsperan,
           clientes: a.clientes.map((c) => ({ party_id: c.party_id, cliente: c.cliente, cobrar_cent: c.cobrar_cent, gc_cent: c.gc_cent, pausada: c.pausada, conceptos: c.lineas.map((l) => l.texto),
             sueltos: c.gc.filter((g) => g.tipo !== 'cuota'), extras: c.extras, total_cent: c.total_cent })) })
@@ -622,8 +622,12 @@ Deno.serve(async (req) => {
       const { data: cand, error: eC } = await admin.rpc('conta_cobro_candado', { p_company: empresa, p_mes: mes })
       if (eC) throw new Error(`No se ha podido leer el candado del cargo: ${eC.message}`)
       const candado = new Map(((cand ?? []) as Fila[]).map((x) => [String(x.recibo_id), x]))
+      // EP1 · Las líneas de cada nota: para ver si un cargo suelto de GoCardless repite la cuota.
+      const { data: conLineas, error: eL } = await admin.from('conta_recibo').select('id, lineas').eq('company_id', empresa).eq('mes', mes).not('numero', 'is', null)
+      if (eL) throw new Error(`No se han podido leer las líneas de las notas: ${eL.message}`)
+      const lineas = new Map(((conLineas ?? []) as Fila[]).map((x) => [String(x.id), (x.lineas as LineaDeRecibo[]) ?? []]))
       // C3 · Los frenos, leyendo en vivo lo que GoCardless tiene de cada cliente en el mes.
-      const frenos = (await frenosDelMes(lectura.entorno, lectura.token, notas, mes)).map((f) => {
+      const frenos = (await frenosDelMes(lectura.entorno, lectura.token, notas, mes, lineas)).map((f) => {
         const c = candado.get(f.n.id)
         // Si el servidor ya sabe que el cargo existe en GoCardless, se une como siempre; lo que se bloquea es CREAR uno nuevo sin aviso o con otro importe.
         if (f.veredicto.tipo === 'sale' && (!c || c.ok !== true)) return { n: f.n, veredicto: { tipo: 'parado', porque: String(c?.motivo ?? 'La nota no tiene su aviso de cargo.') } as Veredicto }
