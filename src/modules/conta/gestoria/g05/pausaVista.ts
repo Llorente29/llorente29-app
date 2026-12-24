@@ -21,3 +21,16 @@ export function estadoDeSuscripcion(s: SuscripcionPausable): { texto: string; to
 /** La pausó Sumied y sigue pausada: es de las que «Reanudar» devuelve. */
 export const pausadaPorSumied = (s: SuscripcionPausable) => s.estado === 'paused' && s.ultimo?.accion === 'pausar' && s.ultimo.estado === 'hecha'
 
+/**
+ * PAU1 · Las activas que cobran en el próximo mes con cargos, que son las que se pausan: una anual que cobra más adelante no (GoCardless
+ * escribiría a su cliente sin que nadie se lo haya explicado).
+ */
+export function lasQueSePausan(activas: readonly SuscripcionPausable[]): { mes: string | null; subs: SuscripcionPausable[] } {
+  const mes = activas.flatMap((s) => (s.proximo ? [s.proximo.slice(0, 7)] : [])).sort()[0] ?? null
+  return { mes, subs: activas.filter((s) => mes !== null && s.proximo?.slice(0, 7) === mes) }
+}
+
+/** PAU1 · Los clientes de la tanda a los que ningún aviso de cargo les ha explicado la pausa, una vez cada uno. */
+export function sinExplicar(filas: readonly { id: string; cliente: string; hacer: boolean }[], explicadas: ReadonlySet<string>): string[] {
+  return [...new Set(filas.filter((f) => f.hacer && !explicadas.has(f.id)).map((f) => f.cliente))]
+}

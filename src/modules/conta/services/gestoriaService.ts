@@ -364,7 +364,7 @@ export async function quitarClaveCobro(empresa: string, quien: string | null): P
   return r.frase
 }
 
-// ── C4 (16/12) · Pausar y reanudar por tandas las suscripciones de GoCardless, y el aviso del cambio ─────────────────────
+// ── C4 (16/12) · Pausar y reanudar por tandas las suscripciones de GoCardless ─────────────────────
 export interface SuscripcionPausable {
   gcId: string; cliente: string; nombre: string | null; importeCent: number; estado: string; proximo: string | null
   ultimo: { accion: 'pausar' | 'reanudar'; estado: string; cuando: string | null; quien: string | null } | null
@@ -376,6 +376,8 @@ export interface FilaRegistroPausa {
 export interface ListaPausa {
   entorno: 'real' | 'pruebas'; puedeReal: boolean
   suscripciones: SuscripcionPausable[]; registro: FilaRegistroPausa[]
+  /** PAU1 · Las suscripciones cuya pausa ya se le explicó al cliente en su aviso de cargo (el evento «aviso_cargo»). */
+  explicadas: ReadonlySet<string>
 }
 export interface PlanPausa {
   resumen: { n: number; cent: number; saltadas: number; frase: string }
@@ -387,7 +389,10 @@ export async function leerPausas(empresa: string): Promise<ListaPausa | null> {
   const r = await rpc<Record<string, unknown> | null>('conta_cobro_pausa_lista', { p_company: empresa })
   if (!r) return null
   const filas = (x: unknown) => (Array.isArray(x) ? (x as Fila[]) : [])
+  const { data: avisos, error } = await tabla('conta_recibo_evento').select('detalle').eq('company_id', empresa).eq('tipo', 'aviso_cargo').not('detalle->explica_pausa', 'is', null)
+  if (error) throw new Error(mensaje('No se ha podido leer a quién se le ha explicado la pausa', error))
   return {
+    explicadas: new Set(filas(avisos).flatMap((x) => { const e = (x.detalle as Fila | null)?.explica_pausa; return Array.isArray(e) ? e.map(String) : [] })),
     entorno: r.entorno === 'pruebas' ? 'pruebas' : 'real', puedeReal: r.puede_real === true,
     suscripciones: filas(r.suscripciones).map((x) => {
       const u = x.ultimo as Fila | null

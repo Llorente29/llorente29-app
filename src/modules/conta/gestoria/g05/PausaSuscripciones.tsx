@@ -18,7 +18,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { Boton } from '@/modules/conta/diseno'
 import { comprobarPausa, hacerPausa, leerPausas, type ListaPausa, type PlanPausa, type SuscripcionPausable } from '@/modules/conta/services/gestoriaService'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
-import { estadoDeSuscripcion, pausadaPorSumied } from './pausaVista'
+import { mesEnPalabras } from '@/modules/conta/gestoria/g04/enlaces'
+import { estadoDeSuscripcion, lasQueSePausan, pausadaPorSumied, sinExplicar } from './pausaVista'
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const fechaHora = (iso: string | null) => (iso ? diaYHora(iso) : '')
@@ -60,6 +61,9 @@ export function PausaSuscripciones({ emisor, nombre }: { emisor: string; nombre:
     const f = await hacerPausa(emisor, plan.accion, plan.ids, { n: plan.p.resumen.n, cent: plan.p.resumen.cent })
     setAviso({ ok: true, texto: f }); setPlan(null); setMarcadas(new Set()); setVuelta((n) => n + 1)
   })
+  const tocan = lasQueSePausan(activas)
+  const mesQueToca = tocan.mes ? mesEnPalabras(tocan.mes) : ''
+  const pendientes = plan?.accion === 'pausar' ? sinExplicar(plan.p.filas, v.explicadas) : []
   const sumaActivas = activas.reduce((s, x) => s + x.importeCent, 0)
 
   return (
@@ -76,14 +80,14 @@ export function PausaSuscripciones({ emisor, nombre }: { emisor: string; nombre:
 
       <div data-bloque="aviso-cambio">
         <strong>1 · Mandar antes los avisos de cargo</strong>
-        <p className="cxg-apoyo">Al pausar, GoCardless manda a cada cliente un correo por cada suscripción pausada. El aviso de cargo del mes ya se lo explica, así que manda los avisos en «Revisar el cobro» antes de pausar: si pausas primero, esa explicación no sale.</p>
+        <p className="cxg-apoyo">Al pausar, GoCardless manda a cada cliente un correo por cada suscripción pausada. El aviso de cargo del mes ya se lo explica, así que manda los avisos en «Revisar el cobro» antes de pausar: si pausas primero, esa explicación no sale. {v.explicadas.size ? `Ya está explicada la pausa de ${v.explicadas.size} suscripciones.` : 'Aún no se ha explicado ninguna.'}</p>
       </div>
 
       <div data-bloque="tanda">
         <strong>2 · Pausar por tandas</strong>
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', margin: '6px 0' }}>
-          <Boton disabled={!!ocupado || !activas.length} onClick={() => marcar(activas.slice(0, 2))}>Marcar 2 para la prueba</Boton>
-          <Boton disabled={!!ocupado || !activas.length} onClick={() => marcar(activas)}>Marcar todas las activas ({activas.length})</Boton>
+          <Boton disabled={!!ocupado || !tocan.subs.length} onClick={() => marcar(tocan.subs.slice(0, 2))}>Marcar 2 para la prueba</Boton>
+          <Boton disabled={!!ocupado || !tocan.subs.length} onClick={() => marcar(tocan.subs)}>{tocan.mes ? `Marcar las que cobran en ${mesQueToca} (${tocan.subs.length})` : 'Ninguna activa que cobre'}</Boton>
           <Boton disabled={!!ocupado || !deSumied.length} onClick={() => marcar(deSumied)}>Marcar las pausadas por Sumied ({deSumied.length})</Boton>
           {marcadas.size > 0 && <Boton disabled={!!ocupado} onClick={() => marcar([])}>Quitar marcas</Boton>}
         </div>
@@ -117,6 +121,11 @@ export function PausaSuscripciones({ emisor, nombre }: { emisor: string; nombre:
                 <li key={f.id} data-hacer={f.hacer}>{f.cliente} · {euros(f.importeCent)}: {f.hacer ? (plan.accion === 'pausar' ? 'se pausa' : 'se reanuda') : `se salta. ${f.porque ?? ''}`}</li>
               ))}
             </ul>
+            {pendientes.length > 0 && (
+              <p className="cxg-nota" role="alert" data-prueba="pausa-sin-explicar">
+                {pendientes.length === 1 ? 'Hay 1 cliente sin el aviso de cargo que explica la pausa' : `Hay ${pendientes.length} clientes sin el aviso de cargo que explica la pausa`}: {pendientes.join(', ')}. GoCardless le{pendientes.length === 1 ? '' : 's'} escribirá igual: manda antes su aviso o díselo por otra vía.
+              </p>
+            )}
             {plan.p.resumen.n > 0 && (
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                 <Boton variante="principal" disabled={!!ocupado || (real && !v.puedeReal)} data-prueba="confirmar-pausa" onClick={() => void confirmar()}>

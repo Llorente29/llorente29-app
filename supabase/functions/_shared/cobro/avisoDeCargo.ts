@@ -63,7 +63,7 @@ export interface DatosAviso {
   pendientes: PendienteAviso[]
   recargo: { n: number; importeCent: number } | null
   pago: { domiciliacion: boolean; transferencia: boolean; iban: string | null; titular: string; tarjeta: boolean; bizum: boolean; enlace: string | null }
-  /** PAU1 · Tiene suscripciones de GoCardless que se van a pausar justo después de este aviso (sePausaAhora): se le explica. */
+  /** PAU1 · Tiene suscripciones de GoCardless que se van a pausar justo después de este aviso (conta-cobro-aviso/pausas.ts): se le explica. */
   sePausa?: boolean
   /** TE3b · Si es el aviso de la nota de un trabajo extra (no de la cuota del mes): lo que cambia es el asunto, la entrada y el título de la tabla. */
   extra?: { concepto: string; /** TE3d · Se paga por el enlace (tarjeta o Bizum): no hay día de cargo ni cuenta; el enlace va en `pago.enlace`. */ porEnlace?: boolean }
@@ -150,16 +150,6 @@ function parrafoPausa(d: DatosAviso): string | null {
   return d.trato === 'tu'
     ? `Desde ${mes}, el cargo de tu cuota lo hacemos directamente nosotros. Por eso vas a recibir de GoCardless un correo diciendo que tu suscripción se ha puesto en pausa (uno por cada cuota, si tienes varias) y otro con tu próximo pago. Son por este cambio: no tienes que hacer nada, y se carga en la misma cuenta de siempre.`
     : `Desde ${mes}, el cargo de vuestra cuota lo hacemos directamente nosotros. Por eso vais a recibir de GoCardless un correo diciendo que vuestra suscripción se ha puesto en pausa (uno por cada cuota, si tenéis varias) y otro con vuestro próximo pago. Son por este cambio: no tenéis que hacer nada, y se carga en la misma cuenta de siempre.`
-}
-
-/** Una suscripción de la copia de GoCardless (conta_gc_suscripcion). */
-export interface SuscripcionDelAviso { estado: string | null; intervalo: string | null; cada: number | null; proximo: string | null }
-
-/** PAU1 · ¿Se va a pausar para que este mes cobre Sumied? Solo si está activa; una anual (o de varios meses) solo el mes en que cobra. */
-export function sePausaAhora(s: SuscripcionDelAviso, mes: string): boolean {
-  if (s.estado !== 'active') return false
-  const cadaMes = s.intervalo !== 'yearly' && (s.cada ?? 1) <= 1
-  return cadaMes || (s.proximo ?? '').slice(0, 7) === mes
 }
 
 /** Trabajos extra, sueltos y anuales no son la cuota mensual del mes anterior: se nombran aparte. */

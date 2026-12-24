@@ -1,7 +1,7 @@
 // PAU1 (24/12) · A quién se le explica la pausa (conta-cobro-aviso/pausas.ts) y quién autoriza el envío (autoriza.ts), con una base de
 // mentira que filtra de verdad por lo que se le pide. Datos inventados.
 import { describe, expect, it } from 'vitest'
-import { clientesQueSePausan } from '../../../../../supabase/functions/conta-cobro-aviso/pausas'
+import { sePausaAhora, suscripcionesQueSePausan } from '../../../../../supabase/functions/conta-cobro-aviso/pausas'
 import { puedeAutorizar } from '../../../../../supabase/functions/conta-cobro-aviso/autoriza'
 
 type Fila = Record<string, unknown>
@@ -26,7 +26,8 @@ function base(tablas: Record<string, Fila[]>, rota?: string) {
     },
   }
 }
-const sub = (cliente: string, o: Fila = {}) => ({ company_id: 'E1', gc_cliente_id: cliente, estado: 'active', intervalo: 'monthly', cada: 1, proximo_cobro_fecha: '2027-01-04', ...o })
+let n = 0
+const sub = (cliente: string, o: Fila = {}) => ({ company_id: 'E1', gc_id: `SB${++n}`, gc_cliente_id: cliente, estado: 'active', intervalo: 'monthly', cada: 1, proximo_cobro_fecha: '2027-01-04', inicio: null, ...o })
 const tablas = (o: Record<string, Fila[]> = {}) => ({
   conta_recibo: [],
   conta_gc_suscripcion: [sub('CU1'), sub('CU2'), sub('CU2'), sub('CU3', { estado: 'paused' }), sub('CU4', { intervalo: 'yearly', proximo_cobro_fecha: '2027-02-04' }), sub('CU5', { company_id: 'E2' }), sub('CU6')],
@@ -38,25 +39,42 @@ const TODOS = ['P1', 'P2', 'P3', 'P4', 'P5', 'P7', 'P8']
 
 describe('PAU1 · a quién se le explica la pausa', () => {
   it('con una activa, con varias y con la ficha casada; ni pausada, ni anual de otro mes, ni la de otra empresa, ni sin suscripción', async () => {
-    expect([...await clientesQueSePausan(base(tablas()), 'E1', '2027-01', TODOS)].sort()).toEqual(['P1', 'P2', 'P7'])
+    const m = await suscripcionesQueSePausan(base(tablas()), 'E1', '2027-01', TODOS)
+    expect([...m.keys()].sort()).toEqual(['P1', 'P2', 'P7'])
+    expect([m.get('P1')!.length, m.get('P2')!.length]).toEqual([1, 2])
   })
-  it('los meses siguientes, a nadie, aunque quede alguna activa', async () => {
-    const conEnero = tablas({ conta_recibo: [{ id: 'r1', company_id: 'E1', mes: '2027-01', numero: 'NC-2027-00001', gc_cobro_id: 'PM1' }] })
-    expect((await clientesQueSePausan(base(conEnero), 'E1', '2027-02', TODOS)).size).toBe(0)
-    // El mismo mes, por partes: el primer cliente ya cargado no quita la explicación a los demás.
-    expect((await clientesQueSePausan(base(conEnero), 'E1', '2027-01', TODOS)).size).toBe(3)
+  it('los meses siguientes, a quien ya cobró Sumied no se le repite; a quien se pausa más tarde, sí se le explica', async () => {
+    const conEnero = tablas({ conta_recibo: [{ party_id: 'P1', company_id: 'E1', mes: '2027-01', numero: 'NC-2027-00001', gc_cobro_id: 'PM1', entorno: 'real' }] })
+    expect([...(await suscripcionesQueSePausan(base(conEnero), 'E1', '2027-02', TODOS)).keys()].sort()).toEqual(['P2', 'P4', 'P7'])
+    // El mismo mes, por partes: el cargo de enero no quita la explicación de enero.
+    expect((await suscripcionesQueSePausan(base(conEnero), 'E1', '2027-01', TODOS)).size).toBe(3)
   })
-  it('un recibo de diciembre sin nota, o el de otra empresa, no cuenta como mes ya cobrado', async () => {
-    const t = tablas({ conta_recibo: [{ id: 'r0', company_id: 'E1', mes: '2026-12', numero: null, gc_cobro_id: 'PM0' }, { id: 'r9', company_id: 'E2', mes: '2026-12', numero: 'NC-2026-00001', gc_cobro_id: 'PM9' }] })
-    expect((await clientesQueSePausan(base(t), 'E1', '2027-01', TODOS)).size).toBe(3)
+  it('un recibo de diciembre sin nota, uno de pruebas o el de otra empresa no cuentan como mes ya cobrado', async () => {
+    const r = { party_id: 'P1', company_id: 'E1', mes: '2026-12', numero: 'NC-2026-00001', gc_cobro_id: 'PM0', entorno: 'real' }
+    const t = tablas({ conta_recibo: [{ ...r, numero: null }, { ...r, entorno: 'pruebas' }, { ...r, company_id: 'E2' }] })
+    expect((await suscripcionesQueSePausan(base(t), 'E1', '2027-01', TODOS)).has('P1')).toBe(true)
   })
   it('más de mil suscripciones: se leen todas', async () => {
     const t = tablas({ conta_gc_suscripcion: [...Array.from({ length: 1000 }, (_, i) => sub(`X${i}`)), sub('CU1')] })
-    expect([...await clientesQueSePausan(base(t), 'E1', '2027-01', TODOS)]).toEqual(['P1'])
+    expect([...(await suscripcionesQueSePausan(base(t), 'E1', '2027-01', TODOS)).keys()]).toEqual(['P1'])
   })
   it('si no se puede leer, falla: no sale un aviso sin la explicación', async () => {
     for (const t of ['conta_recibo', 'conta_gc_suscripcion', 'conta_cobro_cliente', 'conta_gc_cliente'])
-      await expect(clientesQueSePausan(base(tablas(), t), 'E1', '2027-01', TODOS)).rejects.toThrow(/No se han podido leer/)
+      await expect(suscripcionesQueSePausan(base(tablas(), t), 'E1', '2027-01', TODOS)).rejects.toThrow(/No se han podido leer/)
+  })
+})
+
+describe('PAU1 · qué suscripción se pausa ahora', () => {
+  const s = { estado: 'active', intervalo: 'monthly', cada: 1, proximo: '2027-01-04', inicio: null }
+  it('la mensual activa, siempre; la anual o trimestral, solo el mes en que cobra; pausada o cancelada, no', () => {
+    expect(sePausaAhora(s, '2027-01')).toBe(true)
+    expect(sePausaAhora({ ...s, proximo: '2027-02-04' }, '2027-01')).toBe(true) // GoCardless ya creó el cargo de enero
+    expect(sePausaAhora({ ...s, estado: 'paused' }, '2027-01')).toBe(false)
+    expect(sePausaAhora({ ...s, estado: 'cancelled' }, '2027-01')).toBe(false)
+    expect(sePausaAhora({ ...s, intervalo: 'yearly', proximo: '2027-02-04' }, '2027-01')).toBe(false)
+    expect(sePausaAhora({ ...s, intervalo: 'yearly', proximo: '2027-01-04' }, '2027-01')).toBe(true)
+    expect(sePausaAhora({ ...s, cada: 3, proximo: '2027-04-04' }, '2027-01')).toBe(true) // ya creó el de enero
+    expect(sePausaAhora({ ...s, cada: 3, proximo: '2027-03-04' }, '2027-01')).toBe(false)
   })
 })
 

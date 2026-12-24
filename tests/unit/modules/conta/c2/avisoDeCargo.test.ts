@@ -1,7 +1,7 @@
 // C2 · El aviso de cargo (supabase/functions/_shared/cobro/avisoDeCargo.ts): asunto, bloque de pendiente solo si hay deuda, retención
 // solo si la nota la lleva, cuadre de la nota y cerrojo de la empresa. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
-import { asuntoAviso, avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, domiciliacionEnUso, errorDeCuadre, fechaDeCargo, lineaAparte, sePausaAhora, type DatosAviso } from '../../../../../supabase/functions/_shared/cobro/avisoDeCargo'
+import { asuntoAviso, avisoRealAbierto, cantidadYPrecio, componerAvisoDeCargo, domiciliacionEnUso, errorDeCuadre, fechaDeCargo, lineaAparte, type DatosAviso } from '../../../../../supabase/functions/_shared/cobro/avisoDeCargo'
 
 const base: DatosAviso = {
   empresa: 'Despacho Demo', firma: 'Ana Demo', actividad: 'Asesoría', telefonos: '600 000 000', correoContacto: 'demo@ejemplo.test', direccion: 'Calle Falsa 1 · Madrid',
@@ -144,15 +144,5 @@ describe('PAU1 · el aviso explica la pausa de GoCardless', () => {
   it('nunca en un trabajo extra ni si no se le carga en cuenta', () => {
     expect(componerAvisoDeCargo({ ...base, sePausa: true, extra: { concepto: 'Alta' } }).html).not.toContain('GoCardless')
     expect(componerAvisoDeCargo({ ...base, sePausa: true, pago: { ...base.pago, domiciliacion: false } }).texto).not.toContain('GoCardless')
-  })
-  it('cuenta la mensual activa; la anual, solo el mes en que cobra; la pausada o cancelada, no', () => {
-    const s = { estado: 'active', intervalo: 'monthly', cada: 1, proximo: '2027-01-04' }
-    expect(sePausaAhora(s, '2027-01')).toBe(true)
-    expect(sePausaAhora({ ...s, proximo: '2027-02-04' }, '2027-01')).toBe(true) // GoCardless ya creó el cargo de enero
-    expect(sePausaAhora({ ...s, estado: 'paused' }, '2027-01')).toBe(false)
-    expect(sePausaAhora({ ...s, estado: 'cancelled' }, '2027-01')).toBe(false)
-    expect(sePausaAhora({ ...s, intervalo: 'yearly', proximo: '2027-02-04' }, '2027-01')).toBe(false)
-    expect(sePausaAhora({ ...s, intervalo: 'yearly', proximo: '2027-01-04' }, '2027-01')).toBe(true)
-    expect(sePausaAhora({ ...s, cada: 3, proximo: '2027-03-04' }, '2027-01')).toBe(false)
   })
 })

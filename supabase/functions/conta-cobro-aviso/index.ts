@@ -32,7 +32,7 @@ import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
 import { MANDATO_QUE_COBRA } from '../_shared/cobro/gocardless.ts'
 import { SOLO_JULIO, puedeAutorizar } from './autoriza.ts'
 import { avisoDelExtra } from './extra.ts'
-import { clientesQueSePausan } from './pausas.ts'
+import { suscripcionesQueSePausan } from './pausas.ts'
 import { notasRepetidas } from './repetidos.ts'
 
 const URL = Deno.env.get('SUPABASE_URL')!
@@ -176,8 +176,9 @@ Deno.serve(async (req) => {
     const frenaCuota = (frenaCuo ?? {}) as Record<string, string>
     // EP1 · Ni de una nota cuya cuota ya repite un cargo suelto de GoCardless.
     const repetidas = prueba ? new Map<string, string>() : await notasRepetidas(admin, empresa, mes, lista)
-    // PAU1 · A quién se le van a pausar ahora sus suscripciones de GoCardless: su aviso lo explica.
-    const sePausan = await clientesQueSePausan(admin, empresa, mes, lista.map((r) => String(r.party_id)))
+    // PAU1 · A quién se le van a pausar ahora sus suscripciones de GoCardless: su aviso lo explica, y en el evento
+    // queda de qué suscripciones (la pantalla de pausar lo mira antes de pausar).
+    const sePausan = await suscripcionesQueSePausan(admin, empresa, mes, lista.map((r) => String(r.party_id)))
     let explican = 0
 
     for (const r of lista) {
@@ -269,7 +270,7 @@ Deno.serve(async (req) => {
       if (!datos.pago.domiciliacion && !datos.pago.transferencia) { falla('no tiene mandato vivo ni otra forma de pago que decirle'); continue }
 
       const corr = componerAvisoDeCargo(datos)
-      const explicaPausa = conMandato && sePausan.has(party)
+      const explicaPausa = conMandato ? sePausan.get(party) ?? [] : []
       const para = prueba || !deVerdad ? (prueba ? correoDeQuien! : buzon!) : correoCliente!
       const asunto = prueba ? `[PRUEBA] ${corr.asunto}` : corr.asunto
       const aviso = prueba ? `<p style="margin:0 0 12px;padding:8px 12px;background:#FFF4D6;border-radius:6px;font-family:Arial,sans-serif;font-size:13px">PRUEBA: este correo solo te llega a ti. De verdad iría a ${correoCliente ?? 'el correo de su ficha'}.</p>` : ''
@@ -287,10 +288,10 @@ Deno.serve(async (req) => {
       })
       if (!r2.ok) { falla(`Gmail: ${r2.porque}`); if (r2.tipo === 'limite' || r2.tipo === 'permiso') break; continue }
       if (!prueba) {
-        const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id, total_cent: totalCent, cargo_el: cargoEl, explica_pausa: explicaPausa }, p_quien: quien })
+        const { error: eE } = await admin.rpc('_conta_cobro_evento', { p_recibo: recibo, p_tipo: 'aviso_cargo', p_texto: `Aviso de cargo ${numero} enviado a ${para} (${euros(totalCent)}, cargo el ${ddmm(cargoEl)})`, p_detalle: { para, desde, asunto, gmail: r2.id, total_cent: totalCent, cargo_el: cargoEl, ...(explicaPausa.length ? { explica_pausa: explicaPausa } : {}) }, p_quien: quien })
         if (eE) console.error(`conta-cobro-aviso · apuntar ${numero} · ${eE.message}`)
       }
-      if (explicaPausa) explican++
+      if (explicaPausa.length) explican++
       resultado.push({ numero, cliente, ok: true, texto: `enviado a ${para}` })
     }
 
