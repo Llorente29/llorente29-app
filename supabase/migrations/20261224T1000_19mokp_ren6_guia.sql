@@ -20,7 +20,8 @@ end $$;
 
 create table if not exists public.conta_renta_confirmada (
   declaracion_id uuid primary key references public.conta_renta_declaracion(id) on delete cascade,
-  account_id uuid not null references public.accounts(id) on delete cascade,
+  -- Sin apuntar a accounts: la cuenta ya la ata la declaración, y así ni ponerla ni quitarla cierra accounts.
+  account_id uuid not null,
   confirmada_por uuid default auth.uid(),
   confirmada_at timestamptz not null default clock_timestamp()
 );

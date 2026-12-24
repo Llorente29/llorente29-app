@@ -2,7 +2,7 @@
  "_que": "REN6 · La guía de la campaña · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-24T08:10Z",
  "tanda": {
-  "supabase/migrations/20261224T1000_19mokp_ren6_guia.sql": "2d8f77b94853814b6c9c0ddd1f42d7ea"
+  "supabase/migrations/20261224T1000_19mokp_ren6_guia.sql": "38b4d061de429a1f9baa259514f27d46"
  },
  "contexto": {
   "tablas": [
