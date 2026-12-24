@@ -50,7 +50,8 @@ function Conexion({ cuenta, hacer, ocupado }: { cuenta: string; hacer: Hacer; oc
   const releer = () => { setSeguro(null); void qc.invalidateQueries({ queryKey: clave }) }
   const m = q.data
   if (q.isError) return <p role="alert">{(q.error as Error).message}</p>
-  if (!m) return null
+  // Descartada (Julio, 24/12: cuesta 300 € al año). Solo sale donde siga encendida, para poder apagarla.
+  if (!m || (!m.encendida_desde && !direccion)) return null
   const crear = () => void hacer(async () => {
     setDireccion(direccionMsNotifica(String(import.meta.env.VITE_SUPABASE_URL ?? ''), await crearDireccion(cuenta)))
     return 'Dirección creada. Cópiala ahora: no se vuelve a enseñar.'

@@ -1,6 +1,7 @@
-# NOT2 · Los permisos del buzón de notificaciones (Julio, 24/12). Rama claude/project-thread-4ujgub.
-# NOT1 y MSN1 ya están en producción (tanda anterior de esta rama, 24/12).
+# DEH1 · La recogida de la DEHú, apagada (Julio, 24/12). Rama claude/project-thread-4ujgub.
+# NOT1, MSN1 y NOT2 ya están en producción (tandas anteriores de esta rama, 24/12).
 #
-#   2310  Una regla de permisos nueva: el buzón, en Despacho › Clientes. Vuelve a clasificar. Nada en el camino del pedido.
+#   2350  Una tabla nueva (quién ha firmado), una columna con valor de serie en el ajuste del despacho, sus funciones y un cron que no llama
+#         a nadie mientras esté apagada. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4ujgub.sql
-supabase/migrations/20261224T2310_4ujgub_not2_permisos.sql
+supabase/migrations/20261224T2350_4ujgub_deh1_dehu.sql

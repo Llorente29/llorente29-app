@@ -40,7 +40,7 @@ export function PanelNotificacion({ cuenta, n, clientes, personas, hacer, ocupad
         {n.referencia && <><dt>Referencia</dt><dd>{n.referencia}</dd></>}
         {n.abierta_at && <><dt>Abierta</dt><dd>{fecha(n.abierta_at)}{n.abierta_por ? ` · la apuntó ${n.abierta_por}` : ''}</dd></>}
         {n.notificado && <><dt>Va dirigida a</dt><dd>{n.notificado}</dd></>}
-        <dt>Cómo llegó</dt><dd>{ORIGEN[n.origen]} el {fecha(n.creado_at)}</dd>
+        <dt>Cómo llegó</dt><dd>{ORIGEN[n.origen]} el {fecha(n.creado_at)}{n.origen === 'agente' && n.estado_origen ? `. ${n.estado_origen}` : ''}</dd>
       </dl>
 
       {moviendo ? (

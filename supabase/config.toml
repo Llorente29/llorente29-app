@@ -502,6 +502,9 @@ verify_jwt = false
 [functions.conta-msnotifica]
 verify_jwt = false
 
+[functions.conta-dehu]
+verify_jwt = false
+
 [functions.conta-crm-wa-enviar]
 verify_jwt = false
 
