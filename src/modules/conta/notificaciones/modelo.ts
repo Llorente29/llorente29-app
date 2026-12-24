@@ -26,7 +26,7 @@ export const ESTADO: Record<Estado, { nombre: string; tono: TonoChip }> = {
   contestada: { nombre: 'Contestada', tono: 'seguro' },
   archivada: { nombre: 'Archivada', tono: 'neutro' },
 }
-export const VIAS: Record<string, string> = { dehu: 'DEHú', seg_social: 'Seguridad Social', otra: 'Otra sede o papel' }
+export const VIAS: Record<string, string> = { dehu: 'DEHú', seg_social: 'Seguridad Social', otra: 'Otra sede o por correo postal' }
 export const ORIGEN: Record<Notificacion['origen'], string> = { manual: 'Apuntada a mano', agente: 'Recogida por Sumied', msnotifica: 'Recibida de MsNotifica' }
 export const ORGANISMOS = ['Agencia Tributaria', 'Seguridad Social (TGSS)', 'INSS', 'Inspección de Trabajo', 'SEPE', 'Ayuntamiento', 'Comunidad autónoma', 'Dirección General de Tráfico', 'Registro Mercantil']
 /** Los organismos cuyas notificaciones llegan por la sede de la Seguridad Social. */

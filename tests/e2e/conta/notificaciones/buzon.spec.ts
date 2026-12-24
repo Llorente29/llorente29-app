@@ -29,6 +29,8 @@ test('El buzón: apuntar una, ponerle el plazo, contestarla y verla en la ficha'
   const suyas = `conta_cyn_notificacion?account_id=eq.${CUENTA_A.id}&asunto=eq.${encodeURIComponent(asunto)}`
   try {
     const [cliente] = await pedir<{ name: string; tax_id: string | null }[]>(s, 'GET', `party?select=name,tax_id&id=eq.${CLIENTE}`)
+    // La lista de clientes la llena el CRM y en staging no se escribe a mano: solo esa lectura va sembrada. Lo demás es de verdad.
+    await page.route(/\/rest\/v1\/conta_crm_cliente_estado\?.*party_id/, (r) => r.fulfill({ json: [{ party_id: CLIENTE, party: { ...cliente, archived_at: null } }] }))
 
     await page.goto('/conta/despacho/notificaciones')
     await expect(page.getByRole('heading', { name: 'Notificaciones', exact: true })).toBeVisible({ timeout: 45_000 })

@@ -25,12 +25,24 @@ export const pedirApoderamiento = (cuenta: string, party: string) =>
   rpc<string>('conta_cyn_pedir_apoderamiento', { p_cuenta: cuenta, p_party: party, p_organismo: 'aeat' })
 
 /** Los clientes del despacho (su ficha de party), por nombre. */
+/** Los clientes del despacho: los de la gestoría y los del CRM, una vez cada uno y sin los archivados. De 1.000 en 1.000, el tope de la API. */
 export async function leerClientes(cuenta: string): Promise<Cliente[]> {
-  const filas = await ok<{ party_id: string; party: { name: string; tax_id: string | null } | null }[]>(
-    tabla('conta_gestoria_cliente').select('party_id, party:party_id(name, tax_id)').eq('account_id', cuenta),
-    'No se han podido leer los clientes')
-  return filas.map((f) => ({ party_id: f.party_id, nombre: f.party?.name ?? 'Sin nombre', nif: f.party?.tax_id ?? null }))
-    .sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
+  type Fila = { party_id: string; party: { name: string; tax_id: string | null; archived_at: string | null } | null }
+  const todas = async (de: 'conta_gestoria_cliente' | 'conta_crm_cliente_estado'): Promise<Fila[]> => {
+    const fuera: Fila[] = []
+    for (;;) {
+      const filas = await ok<Fila[]>(
+        tabla(de).select('party_id, party:party_id(name, tax_id, archived_at)').eq('account_id', cuenta).order('party_id').range(fuera.length, fuera.length + 999),
+        'No se han podido leer los clientes')
+      fuera.push(...filas)
+      if (filas.length < 1000) return fuera
+    }
+  }
+  const unicos = new Map<string, Cliente>()
+  for (const f of (await Promise.all([todas('conta_gestoria_cliente'), todas('conta_crm_cliente_estado')])).flat()) {
+    if (f.party && !f.party.archived_at) unicos.set(f.party_id, { party_id: f.party_id, nombre: f.party.name, nif: f.party.tax_id })
+  }
+  return [...unicos.values()].sort((a, b) => a.nombre.localeCompare(b.nombre, 'es'))
 }
 
 export const leerServicios = (cuenta: string) =>
