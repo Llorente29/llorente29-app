@@ -91,7 +91,7 @@ test('pre-rentas: preparar varias, ver lo que falta, volver a calcular y el enla
   await expect(pre).toContainText('1.500,00 €')
   await expect(pre).toContainText('2.100,00 €')
   await expect(pre).toContainText('Su fecha de nacimiento')
-  await expect(pre).toContainText('Se toma Madrid por el código postal')
+  await expect(pre).toContainText('Se toma Madrid por su domicilio fiscal')
   await pre.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `docs/conta/capturas/renta/prerenta-panel-${info.project.name}.png` })
 
