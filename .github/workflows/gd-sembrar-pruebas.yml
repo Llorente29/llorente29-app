@@ -25,11 +25,7 @@ on:
         description: 'plan = solo lee; sembrar = borra lo de antes y siembra la demo; tocar = un cambio pequeño en cada uno, para probar «Al instante»'
         required: true
         type: choice
-        options: [plan, sembrar, tocar, correos-crear, correos-actuar, correos-control, correos-ver, correos-limpiar]
-      correo:
-        description: 'Solo para correos-crear: el buzón de la prueba. No se escribe en el registro.'
-        required: false
-        type: string
+        options: [plan, sembrar, tocar]
 
 concurrency:
   group: gd-sembrar-pruebas
@@ -66,18 +62,8 @@ jobs:
           [ -n "${GC:-}" ] && echo "✓ GD_GC_SANDBOX_RW_TOKEN: está." || echo "::warning::Falta GD_GC_SANDBOX_RW_TOKEN."
 
       - name: GD · ${{ inputs.paso }}
-        if: ${{ !startsWith(inputs.paso, 'correos-') }}
         timeout-minutes: 15
         env:
           G01D_B24_ENTRANTE_URL: ${{ secrets.G01D_B24_ENTRANTE_URL }}
           GD_GC_SANDBOX_RW_TOKEN: ${{ secrets.GD_GC_SANDBOX_RW_TOKEN }}
         run: npx tsx scripts/conta/gd/sembrarPruebas.ts "${{ inputs.paso }}" | tee -a "$GITHUB_STEP_SUMMARY"
-
-      # Prueba del 24/12: qué correos manda GoCardless al pagador (solo sandbox, clientes inventados).
-      - name: Correos de GoCardless · ${{ inputs.paso }}
-        if: ${{ startsWith(inputs.paso, 'correos-') }}
-        timeout-minutes: 10
-        env:
-          GD_GC_SANDBOX_RW_TOKEN: ${{ secrets.GD_GC_SANDBOX_RW_TOKEN }}
-          PASO: ${{ inputs.paso }}
-        run: npx tsx scripts/conta/gd/correosDePrueba.ts "${PASO#correos-}"
