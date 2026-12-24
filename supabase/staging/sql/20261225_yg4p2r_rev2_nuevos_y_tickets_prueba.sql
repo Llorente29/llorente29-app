@@ -275,13 +275,19 @@ begin
     if has_function_privilege('authenticated', 'public.' || x.fn, 'execute') or has_function_privilege('anon', 'public.' || x.fn, 'execute') then raise exception 'REV2 · 11: la app puede llamar a %', x.fn; end if;
   end loop;
   if not has_function_privilege('authenticated', 'public.conta_estimacion_gasto_erp10(uuid)', 'execute') then raise exception 'REV2 · 11: la app ya no lee el gasto'; end if;
-  -- 12 · Lo que la vuelta atrás tiene que deshacer: un ticket de la UE y uno de aquí, guardados solos.
+  -- 12 · Lo que la vuelta atrás tiene que deshacer: un ticket de la UE y uno de aquí, guardados solos, y otro de la UE que la tanda corrigió (ya estaba en los libros).
   delete from public.conta_estimacion_grupo where company_id = c and numero = 200;
   update public.supplier_invoice set discarded_at = now() where company_id = c and invoice_number = 'B-0';
   k := (public._conta_estimacion_recibidas_solas(c) ->> 'guardadas')::int;
   o := pg_temp.recibida(a, c, ue, 'UE-9', '2026-12-20', 30, pg_temp.leida(null, null, 'LU99999999'));
   if (public._conta_estimacion_recibidas_solas(c) ->> 'guardadas')::int <> 1 or k < 1 then raise exception 'REV2 · 12: no guarda los tickets'; end if;
   perform set_config('prueba.empresa', c::text, true); perform set_config('prueba.ue', o::text, true);
+  o := pg_temp.recibida(a, c, ue, 'UE-10', '2026-12-21', 20, pg_temp.leida(null, null, 'LU99999999'));
+  perform public._conta_estimacion_recibidas_solas(c);
+  update public.supplier_invoice_auto set porque = 'Como antes. No lleva el N.I.F. del cliente: su IVA va al gasto y no se deduce (corregido el 24/12)' where invoice_id = o and estado = 'apuntada';
+  if not found or (select si.vat_operation from public.supplier_invoice si where si.id = o) is not null then raise exception 'REV2 · 12: el corregido no está con los importes de su papel'; end if;
+  perform set_config('prueba.corregida', o::text, true);
+  perform set_config('prueba.corregida_grupo', (select to_jsonb(g)::text from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = o), true);
   raise notice 'REV2: todo bien';
 end $$;
 
@@ -297,5 +303,9 @@ do $$ declare f text; begin
               where v.company_id = current_setting('prueba.empresa')::uuid and v.vat_non_deductible and v.vat_non_deductible_reason = 'ticket_sin_nif')
      or (select concat_ws('|', v.status, v.vat_operation, v.tax_base_total::numeric(14,2), v.vat_non_deductible) from public.supplier_invoice v where v.id = current_setting('prueba.ue')::uuid) is distinct from 'en_revision|intra_servicios|36.30|f' then
     raise exception 'REV2 · 12: queda un ticket en los libros que el 303 de antes deduciría'; end if;
+  if (select concat_ws('|', v.status, v.vat_operation, v.tax_base_total::numeric(14,2), v.tax_total::numeric(14,2), v.vat_non_deductible, x.estado, x.porque) from public.supplier_invoice v join public.supplier_invoice_auto x on x.invoice_id = v.id
+       where v.id = current_setting('prueba.corregida')::uuid) is distinct from 'aprobada|intra_servicios|24.20|5.08|f|apuntada|Como antes'
+     or (select to_jsonb(g)::text from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = current_setting('prueba.corregida')::uuid) is distinct from current_setting('prueba.corregida_grupo') then
+    raise exception 'REV2 · 12: el que la tanda corrigió no vuelve a como estaba en los libros'; end if;
 end $$;
 rollback;
