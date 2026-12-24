@@ -84,7 +84,7 @@ export function BarraFiltroCobro({ filas, rutaFicha, marcadas, alCambiarMarcadas
                   <td><Link to={rutaFicha(f.partyId)}>{f.cliente}</Link>{f.nif && <span className="g5-detalle"> {f.nif}</span>}</td>
                   <td>{f.conceptos.join(' · ') || '—'}</td>
                   <td className="g5-num">{f.gcCent !== null ? euros(f.gcCent) : '—'}</td>
-                  <td className="g5-num">{euros(f.sumiedCent)}</td>
+                  <td className="g5-num">{euros(f.sumiedCent)}{!!f.extrasCent && f.extrasCent !== f.sumiedCent && <span className="g5-detalle"> con {euros(f.extrasCent)} de trabajo extra</span>}</td>
                   <td>{f.estados.map((e) => <span key={e} className="g5-etiqueta" data-tono={e === 'frena' || e === 'no_cuadra' || e === 'repetido' ? 'mal' : e === 'aviso' ? 'aviso' : e === 'igual' ? 'bien' : undefined}>{ESTADOS.find((x) => x.id === e)?.texto}</span>)}</td>
                 </tr>
               ))}

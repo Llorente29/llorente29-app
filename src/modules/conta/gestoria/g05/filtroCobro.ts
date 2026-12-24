@@ -7,7 +7,7 @@
 
 import type { ReciboEnRevision } from '../../../../../supabase/functions/_shared/cobro/revision'
 import type { FichaCobro } from '@/modules/conta/crm/clientes/ficha/modeloAsiSeCobra'
-import type { Frente } from './frenteAGocardless'
+import { extrasDeLasLineas, type Frente } from './frenteAGocardless'
 
 export type Estado = 'igual' | 'cambios' | 'nuevo' | 'aviso' | 'frena' | 'no_cuadra' | 'repetido'
 export const ESTADOS: { id: Estado; texto: string }[] = [
@@ -30,6 +30,8 @@ export interface FilaCobro {
   sumiedCent: number
   /** Lo que cobra GoCardless (céntimos); null si no hay lectura de GoCardless para este cliente. */
   gcCent: number | null
+  /** De lo que cobra Sumied, lo que son trabajos extra: van en su nota y nunca están en las suscripciones de GoCardless, así que no se comparan. */
+  extrasCent?: number
   baseCent: number
   ivaCent: number
   estados: Estado[]
@@ -55,10 +57,10 @@ export function aCentimos(txt: string): number | null {
   return Math.round(Number(t) * 100)
 }
 
-/** El importe que manda: el de GoCardless si lo hay; si no, el de Sumied. */
-export const importeQueManda = (f: FilaCobro): number => f.gcCent ?? f.sumiedCent
+/** El importe que manda: el de GoCardless si lo hay (más sus trabajos extra, que solo cobra Sumied); si no, el de Sumied. */
+export const importeQueManda = (f: FilaCobro): number => (f.gcCent === null ? f.sumiedCent : f.gcCent + (f.extrasCent ?? 0))
 
-export const noCuadra = (f: FilaCobro): boolean => f.gcCent !== null && f.gcCent !== f.sumiedCent
+export const noCuadra = (f: FilaCobro): boolean => f.gcCent !== null && importeQueManda(f) !== f.sumiedCent
 
 export function filtrar(filas: readonly FilaCobro[], fl: Filtro): FilaCobro[] {
   const q = sinTildes(fl.q.trim())
@@ -165,11 +167,12 @@ export function filasDelCobro(recibos: readonly ReciboEnRevision[], frente: Fren
     if (r.anteriorCent === null) estados.push('nuevo')
     if (fc?.estado === 'aviso') estados.push('aviso')
     if (r.parado.length || !x.mandato.vale || fc?.estado === 'frena') estados.push('frena')
-    if (gcCent !== null && gcCent !== r.totalCent) estados.push('no_cuadra')
+    const extrasCent = extrasDeLasLineas(r.lineas)
+    if (gcCent !== null && gcCent + extrasCent !== r.totalCent) estados.push('no_cuadra')
     if (repetidos.has(r.clave)) estados.push('repetido')
     filas.push({
       clave: r.clave, partyId: r.clienteId, cliente: x.cliente, nif: fc?.nif ?? null, codigo: null, tipo: fc?.tipo ?? null,
-      conceptos: r.lineas.map((l) => l.texto), sumiedCent: r.totalCent, gcCent, baseCent, ivaCent, estados,
+      conceptos: r.lineas.map((l) => l.texto), sumiedCent: r.totalCent, gcCent, extrasCent, baseCent, ivaCent, estados,
     })
   }
   return filas.sort((a, b) => a.cliente.localeCompare(b.cliente, 'es'))

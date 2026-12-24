@@ -14,7 +14,7 @@ import { rpc, tabla } from '@/modules/conta/services/bd'
 import { supabase } from '@/lib/supabase'
 import type { DatosCobro } from './modeloCobro'
 import type { DatosFichaRecibo } from './modeloFicha'
-import type { ClienteGc, EnlaceGc, ReciboSumied, SuscripcionGc } from './frenteAGocardless'
+import { extrasDeLasLineas, type ClienteGc, type EnlaceGc, type ReciboSumied, type SuscripcionGc } from './frenteAGocardless'
 import type { DatosCuadre, MovC } from './cuadreCobro'
 import type { FichaCobro } from '@/modules/conta/crm/clientes/ficha/modeloAsiSeCobra'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -164,14 +164,14 @@ async function todasLasFilas(consulta: (desde: number, hasta: number) => Promise
 
 export async function leerFrente(cuenta: string, empresa: string, mes: string): Promise<DatosFrente> {
   const [recibos, susc, clientes, enlaces] = await Promise.all([
-    todasLasFilas((a, b) => tabla('conta_recibo').select('id, party_id, total_cent, decision, party(name)').eq('account_id', cuenta).eq('company_id', empresa).eq('mes', mes).order('id').range(a, b), 'los recibos de Sumied'),
+    todasLasFilas((a, b) => tabla('conta_recibo').select('id, party_id, total_cent, lineas, decision, party(name)').eq('account_id', cuenta).eq('company_id', empresa).eq('mes', mes).order('id').range(a, b), 'los recibos de Sumied'),
     todasLasFilas((a, b) => tabla('conta_gc_suscripcion').select('gc_id, gc_cliente_id, nombre, proximo_cobro_importe, proximo_cobro_fecha, estado').eq('account_id', cuenta).eq('company_id', empresa)
       .gte('proximo_cobro_fecha', `${mes}-01`).lte('proximo_cobro_fecha', finDeMes(mes)).order('gc_id').range(a, b), 'los cobros de GoCardless'),
     todasLasFilas((a, b) => tabla('conta_gc_cliente').select('gc_id, nombre, party_id').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'los clientes de GoCardless'),
     todasLasFilas((a, b) => tabla('conta_gc_enlace').select('gc_cliente_id, party_id, estado').eq('account_id', cuenta).eq('company_id', empresa).order('gc_cliente_id').range(a, b), 'los enlaces con las fichas'),
   ])
   return {
-    recibos: recibos.map((r) => ({ partyId: String(r.party_id), cliente: String((r.party as { name?: string } | null)?.name ?? ''), totalCent: Number(r.total_cent ?? 0), decision: String(r.decision ?? '') })),
+    recibos: recibos.map((r) => ({ partyId: String(r.party_id), cliente: String((r.party as { name?: string } | null)?.name ?? ''), totalCent: Number(r.total_cent ?? 0), extrasCent: extrasDeLasLineas(r.lineas as unknown[] | null), decision: String(r.decision ?? '') })),
     suscripciones: susc.map((s) => ({ gcClienteId: String(s.gc_cliente_id), nombre: String(s.nombre ?? ''), importe: Number(s.proximo_cobro_importe ?? 0), fecha: (s.proximo_cobro_fecha as string | null) ?? null, estado: String(s.estado) })),
     clientes: clientes.map((c) => ({ gcId: String(c.gc_id), nombre: (c.nombre as string | null) ?? null, partyId: (c.party_id as string | null) ?? null })),
     enlaces: enlaces.map((e) => ({ gcClienteId: String(e.gc_cliente_id), partyId: (e.party_id as string | null) ?? null, estado: String(e.estado) })),
