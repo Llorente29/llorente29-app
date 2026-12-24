@@ -1,5 +1,4 @@
 # MIG1 · la vuelta atrás: la consulta de antes y el tope de tres.
-cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4-f.sql
-supabase/vuelta-atras/20261224T1200_clyhw4_mig1_comprobar.down.sql
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4-d.sql
 supabase/vuelta-atras/20261224T0740_clyhw4_mig1g_buscar_rapido.down.sql
 supabase/vuelta-atras/20261224T0520_clyhw4_mig1f_drive_todas.down.sql

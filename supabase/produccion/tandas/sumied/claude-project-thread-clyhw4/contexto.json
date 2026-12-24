@@ -3,8 +3,7 @@
  "medido": "2026-12-23T21:00Z",
  "tanda": {
   "supabase/migrations/20261224T0520_clyhw4_mig1f_drive_todas.sql": "1772bd4012df6a05b3814b1d94e0d7b4",
-  "supabase/migrations/20261224T0740_clyhw4_mig1g_buscar_rapido.sql": "477b9e146d5989051f41ba14cbe9b95c",
-  "supabase/migrations/20261224T1200_clyhw4_mig1_comprobar.sql": "13e6d693434697d0e1a0b6b5162f91aa"
+  "supabase/migrations/20261224T0740_clyhw4_mig1g_buscar_rapido.sql": "477b9e146d5989051f41ba14cbe9b95c"
  },
  "contexto": {
   "tablas": [
