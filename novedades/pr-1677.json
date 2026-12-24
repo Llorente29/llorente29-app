@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1677-1",
+  "pr": 1677,
+  "fecha": "2026-12-24T09:15:29Z",
+  "producto": "sumied",
+  "apartado": "Libros de autónomos",
+  "frase": "las compras cuyo IVA no se deduce llevan ese IVA al gasto, en el grupo 19, igual que en ERP10.",
+  "ruta": null
+ },
+ {
+  "id": "1677-2",
+  "pr": 1677,
+  "fecha": "2026-12-24T09:15:29Z",
+  "producto": "sumied",
+  "apartado": "Alta desde ERP10",
+  "frase": "si alguna compra no entra, el alta no se da por buena y dice por qué. Se repite con el botón «Volver a traer».",
+  "ruta": null
+ }
+]

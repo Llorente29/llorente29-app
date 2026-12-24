@@ -1,3 +1,5 @@
-# EMB4 · la tarea de una automatización con su lista de puntos; la prueba, detrás. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261223T2300_fpf90x_emb4_tarea_con_lista.sql
-supabase/staging/sql/20261223_emb4_tarea_con_lista_prueba.sql
+# EMB10 y EMB11 · envíos a muchos clientes, citas y calendarios; cada prueba, detrás de lo suyo. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261224T1200_fpf90x_emb10_envios.sql
+supabase/staging/sql/20261224_emb10_envios_prueba.sql
+supabase/migrations/20261224T1210_fpf90x_emb11_citas.sql
+supabase/staging/sql/20261224_emb11_citas_prueba.sql

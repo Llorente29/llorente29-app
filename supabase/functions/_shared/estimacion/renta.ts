@@ -9,9 +9,9 @@
 // Cada grupo de ERP10 (conta_grupo_estimacion: su «tipo oficial» es la línea del modelo 100) va a su casilla:
 //   ingresos 01→0171 · 02→0172 · 03→0173 · 04→0174 · 05→0175 · 07→0178 · 08→0179 · 09→0177 · 06 (IVA devengado) no computa;
 //   gastos   01→0181 · 02→0182 · 03→0183 · 04→0184 · 05→0187 · 06→0188 · 07→0189 · 08→0185/0186 · 09→0186 · 10→0190 ·
-//            11→0191 · 12→0192 · 13→0193 · 14→0199 · 15→0194 · 16→0198 · 17→0200 · 18→0202 · 20→0206 · 21→0203 · 22→0208 ·
-//            23→0227 · 24→0214 · 25→0215 · 26→0216 · 27→0217 · 28→0219 (solo normal) · 19 (IVA soportado) y 29 (bien de
-//            inversión) no computan, como en el 130.
+//            11→0191 · 12→0192 · 13→0193 · 14→0199 · 15→0194 · 16→0198 · 17→0200 · 18→0202 · 19→0205 · 20→0206 · 21→0203 · 22→0208 ·
+//            23→0227 · 24→0214 · 25→0215 · 26→0216 · 27→0217 · 28→0219 (solo normal) · 29 (bien de
+//            inversión) no computa, como en el 130. COM1 (24/12): el 19 (IVA soportado que no se deduce) sí, como en ERP10.
 // Los suplidos de las emitidas cuentan como «Otros ingresos» (0178), como en la casilla 01 del 130 y en ERP10 (CUA1, Julio 18/12).
 // Grupo 08 («Seguridad social a cargo de la empresa»): en los despachos ahí va la cuota de autónomos del titular (medido 19/12:
 // 195 apuntes «CUOTA AUTÓNOMO…», «SEGURIDAD SOCIAL…»). Va a (0186) salvo que sea del personal del mes (nóminas, BIE1) o la
@@ -19,18 +19,16 @@
 //
 // REGLA 1 (espejo de ERP10): la suma de los ingresos (0180) de todas las actividades es la casilla 01 del 130 del 4T, y la de
 // los gastos antes de la difícil justificación es su casilla 02 sin el 5 %. Se comprueba (`cuadre130`) y la pantalla lo dice.
-// La difícil justificación va por actividad (art. 30.2.4.ª RIRPF: 5 % del rendimiento positivo de cada una, tope de 2.000 € por
+// La difícil justificación va por actividad (art. 30.2.4.ª RIRPF: un % del rendimiento positivo de cada una, con un tope por
 // contribuyente repartido en proporción, como el motor de Renta); el 130 la calcula sobre el total: con una sola actividad, o
-// todas en positivo, es la misma. El porcentaje y el tope, los del 130 (TOPE_DIFICIL): cuando DJ1 (#1327) ponga el del año,
-// cambian los dos a la vez.
+// todas en positivo, es la misma. DJ1: el porcentaje y el tope del ejercicio salen de la misma tabla que el 130
+// (dificilJustificacion.ts), y la Renta usa los del año entero (los del 4T del 130).
 //
 // Importes en céntimos. Puro: sin red ni base.
 
-import { computaDe, eur, type ActividadLibro, type Anotacion, type Grupo } from './libro.ts'
-import { TOPE_DIFICIL } from './modelo130.ts'
+import { computaDe, computaPorGrupo, eur, type ActividadLibro, type Anotacion, type Grupo } from './libro.ts'
+import { dificilJustificacionDe, type DificilJustificacion } from './dificilJustificacion.ts'
 import type { Regimen } from './regimen.ts'
-
-export const PORCENTAJE_DIFICIL = 5
 
 /** Grupo de ingresos de ERP10 → casilla del modelo 100. */
 export const CASILLA_INGRESOS: Readonly<Record<string, string>> = {
@@ -40,7 +38,7 @@ export const CASILLA_INGRESOS: Readonly<Record<string, string>> = {
 export const CASILLA_GASTOS: Readonly<Record<string, string>> = {
   '01': '0181', '02': '0182', '03': '0183', '04': '0184', '05': '0187', '06': '0188', '07': '0189', '08': '0185', '09': '0186',
   '10': '0190', '11': '0191', '12': '0192', '13': '0193', '14': '0199', '15': '0194', '16': '0198', '17': '0200', '18': '0202',
-  '20': '0206', '21': '0203', '22': '0208', '23': '0227', '24': '0214', '25': '0215', '26': '0216', '27': '0217', '28': '0219',
+  '19': '0205', '20': '0206', '21': '0203', '22': '0208', '23': '0227', '24': '0214', '25': '0215', '26': '0216', '27': '0217', '28': '0219',
 }
 
 /** Lo que dice cada casilla (modelo 100, apartado de actividades en estimación directa). */
@@ -73,6 +71,7 @@ export const TEXTO_CASILLA: Readonly<Record<string, string>> = {
   '0200': 'Primas de seguros',
   '0202': 'Otros servicios exteriores',
   '0203': 'Gastos financieros',
+  '0205': 'IVA soportado',
   '0206': 'Otros tributos fiscalmente deducibles',
   '0208': 'Dotaciones del ejercicio para amortización del inmovilizado material',
   '0214': 'Pérdidas por insolvencias de deudores',
@@ -115,12 +114,16 @@ export interface ResultadoRenta {
   noComputan: LineaRenta[]
   avisos: AvisoRenta[]
   totales: { ingresos: number; gastos: number; dificil: number; rendimiento: number }
+  /** DJ1 · El porcentaje, el tope y la norma de la difícil justificación del año. */
+  dificilRegla: DificilJustificacion
   /** REGLA 1 · Lo mismo que el 130 del 4T: ingresos = su 01; gastos antes del 5 % = su 02 sin el 5 %. */
   cuadre130: { ingresos: number; gastos: number; ingresosRenta: number; gastosRenta: number; cuadra: boolean }
 }
 
 export interface EntradaRenta {
   regimen: Regimen
+  /** DJ1 · El año de la Renta: decide el porcentaje y el tope de la difícil justificación. */
+  ejercicio: number
   actividades: readonly ActividadLibro[]
   /** Las anotaciones del libro de ingresos del año (todo el año: el 130 del 4T acumulado). */
   ingresos: readonly Anotacion[]
@@ -190,7 +193,9 @@ export function rendimientoRenta(e: EntradaRenta): ResultadoRenta {
 
   // Gastos. Primero, qué actividades tienen sueldos (grupo 04): decide el 08.
   const conSueldos = new Set(e.gastos.filter((a) => a.grupo === '04' && a.base !== 0).map((a) => actDe(a) ?? '—'))
-  for (const a of e.gastos) {
+  // COM1 · El I.V.A. que va al gasto, como un apunte más en su grupo (el 19), igual que ERP10.
+  const gastos: Anotacion[] = e.gastos.flatMap((a) => (a.ivaGasto ? computaPorGrupo(a).map((c) => ({ ...a, grupo: c.grupo, gasto: c.importe, ivaGasto: undefined })) : [a]))
+  for (const a of gastos) {
     const g = a.grupo ? catG.get(a.grupo) : undefined
     const id = actDe(a)
     const b = bloque(id)
@@ -244,14 +249,15 @@ export function rendimientoRenta(e: EntradaRenta): ResultadoRenta {
     if (modalidad === 'normal') { c['0220'] = c['0218'] + (c['0219'] ?? 0); c['0224'] = c['0180'] - c['0220'] }
     else c['0221'] = c['0180'] - c['0218']
   }
-  // Difícil justificación (simplificada): 5 % de cada (0221) positiva, tope por contribuyente repartido en proporción.
+  // Difícil justificación (simplificada): el % del año de cada (0221) positiva, tope por contribuyente repartido en proporción.
+  const dj = dificilJustificacionDe(e.ejercicio)
   if (modalidad === 'simplificada') {
-    const brutos = lista.map((b) => (b.casillas['0221'] > 0 ? Math.round((b.casillas['0221'] * PORCENTAJE_DIFICIL) / 100) : 0))
+    const brutos = lista.map((b) => (b.casillas['0221'] > 0 ? Math.round((b.casillas['0221'] * dj.porcentaje) / 100) : 0))
     const total = brutos.reduce((s, x) => s + x, 0)
-    let resto = Math.min(total, TOPE_DIFICIL)
+    let resto = Math.min(total, dj.tope)
     const ultima = brutos.reduce((u, x, k) => (x > 0 ? k : u), -1)
     lista.forEach((b, k) => {
-      const parte = total <= TOPE_DIFICIL || brutos[k] === 0 ? brutos[k] : k === ultima ? resto : Math.round((TOPE_DIFICIL * brutos[k]) / total)
+      const parte = total <= dj.tope || brutos[k] === 0 ? brutos[k] : k === ultima ? resto : Math.round((dj.tope * brutos[k]) / total)
       resto -= parte
       b.casillas['0222'] = parte
       b.casillas['0223'] = b.casillas['0218'] + parte
@@ -263,12 +269,13 @@ export function rendimientoRenta(e: EntradaRenta): ResultadoRenta {
   // El 130 cuenta las provisiones (grupo 28) en la 02 también en simplificada: el cuadre las suma para comparar igual.
   const gastosRenta = tot('0218') + tot('0219') + nProv.reduce((s, l) => s + l.importe, 0)
   const cuadra = ingresosRenta === e.del130.ingresos && gastosRenta === e.del130.gastosSinDificil
-  if (!cuadra) avisos.unshift({ tono: 'mal', texto: `No cuadra con el 130 del 4T: ingresos ${eur(ingresosRenta)} € frente a ${eur(e.del130.ingresos)} € de su 01; gastos ${eur(gastosRenta)} € frente a ${eur(e.del130.gastosSinDificil)} € de su 02 sin el 5 %.` })
+  if (!cuadra) avisos.unshift({ tono: 'mal', texto: `No cuadra con el 130 del 4T: ingresos ${eur(ingresosRenta)} € frente a ${eur(e.del130.ingresos)} € de su 01; gastos ${eur(gastosRenta)} € frente a ${eur(e.del130.gastosSinDificil)} € de su 02 sin la difícil justificación.` })
   return {
     actividades: lista,
     noComputan,
     avisos,
     totales: { ingresos: ingresosRenta, gastos: tot('0218') + tot('0219'), dificil: tot('0222'), rendimiento: tot('0224') },
+    dificilRegla: dj,
     cuadre130: { ingresos: e.del130.ingresos, gastos: e.del130.gastosSinDificil, ingresosRenta, gastosRenta, cuadra },
   }
 }

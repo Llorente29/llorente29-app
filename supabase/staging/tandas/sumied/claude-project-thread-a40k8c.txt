@@ -1,0 +1,2 @@
+# Frango · Encender otra vez su salida a ERP10. En ROLLBACK, con su prueba: la 0400 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261224_a40k8c_frango_encender_prueba.sql

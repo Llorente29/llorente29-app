@@ -1,0 +1,3 @@
+# CAR4 · Ningún correo del CRM a quien no ha hecho la bienvenida. En ROLLBACK.
+supabase/migrations/20261224T1300_jzj6ay_car4_correo_solo_con_bienvenida.sql
+supabase/staging/sql/20261224_jzj6ay_car4_correo_solo_con_bienvenida_prueba.sql

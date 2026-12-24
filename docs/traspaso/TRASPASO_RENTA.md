@@ -1,10 +1,16 @@
-# Traspaso — Módulo de Renta (IRPF) de Sumied (estado a 16/12/2026)
+# Traspaso — Módulo de Renta (IRPF) de Sumied (estado a 24/12/2026)
 
 Autosuficiente. Repo `Llorente29/llorente29-app`; manda `CLAUDE.md` (reglas T/C; detalle en `docs/reglas_completas.md`). Usuario: **Julio** (tutear, español, corto).
 
 ## Qué es y para qué
 Módulo de **Renta aparte** del CRM (usa embudos, fichas y tareas del CRM como cualquier módulo) para la **campaña de abril de 2027**: QBO hace 300–500 rentas a mano. Código: `src/modules/conta/renta/` (motor en `motor/`), tablas `conta_renta_*`, ramas `renta/…`. Cobro por la facturación existente (sin facturas sueltas). Multi-despacho: nada a medida de QBO.
 Listón de Julio: **«tiene que estar completo, no puede quedar una declaración que no se pueda hacer»; ser mejor que los líderes** (Renta WEB de la AEAT y software del mercado). Validar **al céntimo** contra Renta WEB.
+
+## Plan para abril de 2027 (Julio, 24/12: «Todas en Sumied, Renta WEB de apoyo»)
+Las 7 entregas: https://claude.ai/artifact/1B9W8HuSVHNL9gbRDJFibY. **Entrega 1, la mesa de rentas (REN3), hecha:** `src/modules/conta/renta/mesa/`, en `/conta/renta`; los ejemplos pasan a `/conta/renta/ejemplos`.
+- Base: `20261224T0600_e3x0ma_ren3_mesa_de_rentas.sql`. Entra el administrador del CRM o quien tenga el área «Renta» en Equipo (`conta_renta_puedo` y una política restrictiva por tabla). Cada declaración tiene su ficha en el embudo `renta` del CRM: de ella cuelgan tareas y conversación. En la ficha no va ningún importe.
+- El motor solo tiene Madrid: con otra comunidad la mesa avisa de que va en Renta WEB. **Entrega 2: que el cálculo se niegue, no que calle.**
+- La familia se escribe a mano. Siguiente: leerla de la renta del año anterior (PDF) y un formulario del CRM ya relleno para que el cliente confirme.
 
 ## Estado: motor de cálculo (todo fusionado y en producción)
 Validación: **50/50 rentas reales al céntimo, ~4.992 casillas; conjuntas 510/510**. Muestra de 60 PDF de Bitrix (casillas sin datos personales) en `/mnt/project-files/renta_muestra/` (LEEME.md). Las ~357 restantes se leen en **febrero**.
@@ -24,6 +30,18 @@ Validación: **50/50 rentas reales al céntimo, ~4.992 casillas; conjuntas 510/5
 12. Importación de datos fiscales de la AEAT.
 Luego: **pantallas** (embudo de Renta sobre el CRM con etapas por declaración, portal del cliente «Le hemos pedido» con enlace sin contraseña, cobro por la facturación existente), «solo renta» identificado en la ficha (ya existe `conta_crm_cliente_estado.solo_renta`, los clientes «solo renta»), resultado de la renta visible con permiso, y **manual de uso muy profesional** cuando Renta esté terminada (salvo febrero).
 Autónomos con libros en Sumied: rendimiento, 130 y retenciones salen de Sumied (zona de la otra cuenta; pídelo por escrito).
+
+## Pre-rentas (REN4, 24/12)
+«Preparar pre-rentas» en la mesa (`/conta/renta`): pasa los libros en bloque (`conta_renta_pasar_libros`, con 0599 y 0604), calcula con el motor en el navegador y guarda el resultado aproximado aparte (`conta_renta_prerenta`). Código en `src/modules/conta/renta/prerenta/`; lo que sale de los libros, en `estimacion/librosRenta.ts`.
+- Con las cifras de 2025 hasta que se carguen las de 2026. Sin fecha de nacimiento, como menor de 65; hijos menores de 25, a medias; sin comunidad apuntada, por el domicilio (empresa, ficha de cliente o provincia de ERP10); fuera de Madrid no da cifra.
+- Medido el 24/12 en el despacho: 154 autónomos activos en directa, 135 de Madrid y con libros de 2026, 18 de fuera. **En módulos, ninguno dado de alta en Sumied, pero en ERP10 hay 88** (65 sin baja, 26 clientes activos): esta campaña, en Renta WEB; el motor, después (propuesto a Julio, sin decidir).
+- **Los 130 de 2026 casi no están en Sumied (1 autónomo).** La API de ERP10 no los da: solo vienen en el fichero de empresa (tabla 192, `modelos130DelFichero`). Hasta tenerlos, la cifra dice «sin contar ningún 130» y no se enseña a clientes.
+
+## La renta del año anterior (REN5, 24/12)
+«Traer rentas de 2025» en la mesa: se eligen los PDF del modelo 100 presentado (o un fichero de lote con las ya leídas, `TIPO_LOTE` en `anterior/lote.ts`), se ve qué trae cada uno y de quién es, y solo al confirmar se guardan en `conta_renta_anterior` (NIF + ejercicio). El PDF se lee en el navegador. Código en `src/modules/conta/renta/anterior/`.
+- Al abrir la renta siguiente, un disparador pone la familia y la comunidad con `datos.origen = 'renta_anterior'`. Nunca pisa lo de una persona: solo rellena si está el declarante solo, sin fecha ni comunidad. Lo guardado a mano lleva `origen = 'persona'`.
+- Casas, alquiler, actividad y resultado se guardan, pero **aún no pasan a los datos de la renta nueva**.
+- El lector busca cada dato por casilla **y** rótulo, porque los números se repiten entre apartados. Medido con los 378 PDF de Bitrix: 302 rentas de 2025 y 5 de 2024; 56 sin texto (seguramente escaneados) y 14 que no se reconocen.
 
 ## Reglas de cálculo aprendidas (de la muestra)
 0197 (RETA a devolver) resta de gastos; el 32.2.3.º no se aplica si hay reducción del art. 20; tipos medios truncados; donativos por mitades redondeando cada mitad; mínimos prorrateados: cada importe se redondea aparte; guardería 1.000 €/año prorrateado por meses; difícil justificación 5 % en simplificada; SMI Ley 5/2025 (340 € hasta 16.576 €, a cero en 18.276 €, otras rentas ≤ 6.500 €); Madrid 2025 mínimos 2.575,85/2.897,83/4.400/4.950 (+3.005,16 el 3.º; ascendientes 1.234,26; +75 años 1.502,58); en conjunta los 2.000 € (art. 19.2.f) y la reducción del art. 20 van UNA vez sobre la suma; pensiones: límite por partícipe. **Datos fiscales siempre con cita** (parámetro por ejercicio y ámbito). Comprueba en la AEAT cualquier cifra antes de usarla.

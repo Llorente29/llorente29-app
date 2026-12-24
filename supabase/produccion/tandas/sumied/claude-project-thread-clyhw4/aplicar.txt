@@ -1,0 +1,6 @@
+# MIG1 · La lectura de Drive.
+#   0520  Abierta a todas las empresas (aplicada el 24/12).
+#   0740  La consulta que dice qué carpetas buscar, en su tiempo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4-d.sql
+supabase/migrations/20261224T0520_clyhw4_mig1f_drive_todas.sql
+supabase/migrations/20261224T0740_clyhw4_mig1g_buscar_rapido.sql

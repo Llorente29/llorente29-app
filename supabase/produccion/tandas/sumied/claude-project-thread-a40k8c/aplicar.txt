@@ -1,0 +1,7 @@
+# Frango · Las facturas de 2026 y su salida a ERP10. Rama claude/project-thread-a40k8c. Se ensaya y se aplica desde main, antes de fusionar. POR PASOS:
+#   hecho  0230  29 asientos de la segunda tanda, con la salida de Frango a ERP10 apagada (#1631).
+#   ahora  0400  ENCIENDE la salida a ERP10 de Frango, y solo la suya, con el mismo código y la misma fecha: Julio ya tiene la copia de la 1557
+#                (23/12 22:53). Para si espera algo que no son los 216 asientos de las dos tandas buscadas en la copia. AUTORIZO con su nombre.
+# Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta (la apaga).
+cuenta: scripts/conta/produccion/cuentas/frango-encender-a40k8c.sql
+supabase/migrations/20261224T0400_a40k8c_frango_encender_salida.sql

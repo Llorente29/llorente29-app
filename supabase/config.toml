@@ -256,6 +256,10 @@ verify_jwt = false
 [functions.conta-erp10-traer-sola]
 verify_jwt = false
 
+# (24/12) conta-erp10-alta-sociedades · SOC2. Da de alta en Sumied las sociedades de ERP10 de la cola (cron, x-cron-secret, que se comprueba dentro). Solo lee de ERP10.
+[functions.conta-erp10-alta-sociedades]
+verify_jwt = false
+
 # (22/12) conta-erp10-traer-libros · TLA1. Lo mismo con los libros de los autónomos (cron, x-cron-secret, que se comprueba dentro). Solo lee de ERP10.
 [functions.conta-erp10-traer-libros]
 verify_jwt = false
@@ -620,6 +624,11 @@ verify_jwt = false
 [functions.conta-crm-push]
 verify_jwt = false
 
+# EMB11 · El calendario de cada persona: sus citas para su Google, Outlook o iPhone (por un enlace secreto) y leer cuándo
+# está ocupada (solo con x-cron-secret; lo despierta el reloj conta-crm-citas).
+[functions.conta-crm-calendario]
+verify_jwt = false
+
 # C2 (16/12) conta-cobro-aviso · el aviso de cargo (con su nota NC-…) por el Gmail de la empresa. verify_jwt = true: lo llama una
 # persona administradora o encargada; las pruebas, solo a su correo; a clientes solo con la empresa en AVISO_CARGO_REAL.
 [functions.conta-cobro-aviso]
@@ -676,6 +685,11 @@ verify_jwt = false
 # (22/12) conta-factura-pdf-falta · El PDF que le falta a una factura emitida para pasar a ERP10. Solo con x-cron-secret (lo despierta la
 # base cada diez minutos, conta_facturas_sin_pdf_despertar). No envía nada a nadie.
 [functions.conta-factura-pdf-falta]
+verify_jwt = false
+
+# EMC1 (23/12) conta-emitidas-a-clientes · Las facturas que emite el despacho, a los gastos de cada cliente, con su PDF. Solo con x-cron-secret (la
+# despierta la base cada diez minutos, conta_emitidas_a_clientes_despertar). No envía correos ni escribe en ERP10.
+[functions.conta-emitidas-a-clientes]
 verify_jwt = false
 
 # IAN1 (21/12) conta-conector · El conector de Sumied para la IA de cada usuario (su Claude o su ChatGPT), solo lee. La IA no

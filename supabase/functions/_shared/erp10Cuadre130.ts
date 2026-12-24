@@ -9,11 +9,13 @@
 // anterior, amortización, personal, 130 presentados de los trimestres anteriores) se toman de Sumied en los dos lados.
 
 import { baseDe, suplidoDe, suplidoFueraDeGrupos, type DiferenciaCuadre, type DocCuadre } from './erp10Cuadre.ts'
+import { GRUPO_IVA_SOPORTADO } from './erp10EstimacionTraer.ts'
 import { calcular130, CASILLAS_130, type Casillas, type Presentado } from './estimacion/modelo130.ts'
 import { anotacionesExistencias, type Existencias } from './estimacion/existencias.ts'
 import { amortizacionFichas, anotacionesPersonal, type Bien, type Personal } from './estimacion/bienes.ts'
 import { limitesTrimestre, type Trimestre } from './estimacion/libro.ts'
 import type { Regimen } from './estimacion/regimen.ts'
+import { porcentaje130, type Referencia130 } from './estimacion/pagoFraccionado130.ts'
 
 /** El catálogo de grupos: código → si computa para una casilla del 130 (casilla130 no vacía). */
 export type CatalogoComputa = ReadonlyMap<string, boolean>
@@ -33,12 +35,22 @@ export interface Datos130 {
   existencias?: readonly Existencias[]
   /** Los 130 presentados del año (cualquier trimestre; se usan los anteriores al calculado). */
   presentados: readonly Presentado[]
+  /** P27 · La Renta de dos años antes (cifra de negocios…): decide el 19 % o el 20 % de la casilla 04, como en la pantalla. */
+  renta?: Referencia130 | null
+  /** P27 · La llave de 2027 del RDL 43/2026. Sin poner: RDL_43_2026_CONVALIDADO (lo cambian las pruebas). */
+  llave2027?: boolean
 }
 
 export interface Libro130 { ingresosComputables: number; retenciones: number; gastosComputables: number }
 
 /** El documento partido por grupos: uno solo, o los de su reparto (GRP1). El suplido que no esté ya en un grupo (A1), al principal. */
 function partes(d: DocCuadre): { grupo: string | null; base: number; suplido: number }[] {
+  // COM1 · El I.V.A. que va al gasto, en su grupo (el 19), como ERP10; lo demás, como si no lo llevara.
+  if (d.libro === 'recibida' && d.ivaGasto !== undefined) {
+    const { ivaGasto, gasto, ...resto } = d
+    const sinIva = (gasto ?? baseDe(d) + ivaGasto) - ivaGasto
+    return [...partes(sinIva === baseDe(d) ? resto : { ...resto, gasto: sinIva }), { grupo: GRUPO_IVA_SOPORTADO, base: ivaGasto, suplido: 0 }]
+  }
   if (d.grupos && d.grupos.length > 1) {
     const fuera = d.suplidoNoComputa ? 0 : suplidoFueraDeGrupos(d)
     return d.grupos.map((g) => ({ grupo: g.grupo, base: g.importe, suplido: g.grupo === d.grupo ? fuera : 0 }))
@@ -73,9 +85,10 @@ export function libro130(docs: readonly DocCuadre[], d: Datos130, ejercicio: num
 export function casillas130De(docs: readonly DocCuadre[], d: Datos130, ejercicio: number, trimestre: Trimestre): Casillas {
   const l = libro130(docs, d, ejercicio, trimestre)
   return calcular130({
-    regimen: d.regimen, trimestre, ingresosComputables: l.ingresosComputables, retenciones: l.retenciones, gastosComputables: l.gastosComputables,
+    regimen: d.regimen, ejercicio, trimestre, ingresosComputables: l.ingresosComputables, retenciones: l.retenciones, gastosComputables: l.gastosComputables,
     amortizacionAnual: d.amortizacionAnual, amortizacionFichas: amortizacionFichas(d.bienes, ejercicio, trimestre, d.anioEnCurso),
     anteriores: d.presentados.filter((p) => p.trimestre < trimestre), rendimientoAnterior: d.rendimientoAnterior,
+    porcentajePago: porcentaje130(ejercicio, d.renta ?? null, d.llave2027).porcentaje,
   }).casillas
 }
 

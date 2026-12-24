@@ -231,7 +231,7 @@ export function momentoDe(a: FilaActividad, titulos: ReadonlyMap<string, string>
     case 'sistema': {
       const desdeCrm = a.origen === 'copia_bitrix'
       const accion = txt(d.accion)
-      return { ...base, clase: desdeCrm ? 'crm' : 'cambio', titulo: `${accion === 'creada' ? 'Creada' : 'Cambio'}${desdeCrm ? ' en Bitrix24' : ''}: ${txt(d.titulo) ?? de ?? 'ficha'}`, texto: null,
+      return { ...base, clase: desdeCrm ? 'crm' : 'cambio', titulo: (!accion && txt(d.texto)) || `${accion === 'creada' ? 'Creada' : 'Cambio'}${desdeCrm ? ' en Bitrix24' : ''}: ${txt(d.titulo) ?? de ?? 'ficha'}`, texto: null,
         ...(desdeCrm && accion === 'creada' ? { importado: true } : {}) }
     }
     case 'cambio': {

@@ -1,0 +1,3 @@
+# ACT1 · la vuelta atrás: la empresa, otra vez no activa.
+cuenta: scripts/conta/produccion/cuentas/act1-empresa-con-baja-futura.sql
+supabase/vuelta-atras/20261224T1130_vxkh92_act1_empresa_con_baja_futura.down.sql

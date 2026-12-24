@@ -21,6 +21,9 @@ const ac = Object.fromEntries([...CAMPOS, ...LINEAS].map((k) => [k, 0]))
 const acPrimero = Object.fromEntries(CAMPOS.map((k) => [k, 0]))
 const conTipos = { n: 0 }
 const motivos = {}
+// MIG1d · Lo que de verdad importa: de las que se guardarían solas («segura»), cuántas llevan mal algo de lo que distingue una factura.
+const seguras = { n: 0, con_error: 0, distintas: 0 }
+const CLAVES = ['nif', 'numero', 'fecha', 'total']
 medidas.forEach((m, i) => {
   const s = `s${String(i + 1).padStart(2, '0')}`
   tot.sesiones++
@@ -45,11 +48,18 @@ medidas.forEach((m, i) => {
   if (!a) return
   tot.leidas++
   if (a.tipos != null) conTipos.n++
+  if (m.segura != null) {
+    di(`${s}.segura`, m.segura)
+    if (m.segura) seguras.n++
+    if (m.segura && CLAVES.some((k) => a[k] === 0)) seguras.con_error++
+    if (m.distintos?.length) seguras.distintas++
+  }
   for (const k of [...CAMPOS, ...LINEAS]) { if (a[k] == null) continue; di(`${s}.${k}`, a[k]); ac[k] += a[k] }
 })
 console.log('@@ # total')
 for (const [k, v] of Object.entries(tot)) di(k, v)
 di('con_tipos_en_la_referencia', conTipos.n)
+for (const [k, v] of Object.entries(seguras)) di(`seguras.${k}`, v)
 for (const k of [...CAMPOS, ...LINEAS]) di(`aciertos.${k}`, ac[k])
 for (const k of CAMPOS) di(`aciertos_sin_repaso.${k}`, acPrimero[k])
 for (const [k, v] of Object.entries(motivos)) di(`motivo.${k}`, v)

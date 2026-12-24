@@ -101,7 +101,7 @@ export default function Modelo130Page() {
       rendimiento, pago, exoneracion,
       amortizacionAnual, fichas, nBienes: d.datos.bienes.length, tecleadaIgnorada: tecleadaIgnorada.map((x) => ({ descripcion: x.descripcion, importe: d.datos!.ajustes.amortizaciones.get(x.id) ?? 0 })),
       r: calcular130({
-        regimen: e.datos.regimen, trimestre: t, ingresosComputables: d.datos.libros.ingresos.computable, retenciones: d.datos.libros.ingresos.totales.retencion,
+        regimen: e.datos.regimen, ejercicio: anio, trimestre: t, ingresosComputables: d.datos.libros.ingresos.computable, retenciones: d.datos.libros.ingresos.totales.retencion,
         gastosComputables: d.datos.libros.gastos.computable, amortizacionAnual, amortizacionFichas: fichas, anteriores: presentadosDe(d.datos.mods.modelos),
         rendimientoAnterior: rendimiento?.importe ?? null, porcentajePago: pago.porcentaje,
       }),
@@ -182,7 +182,7 @@ export default function Modelo130Page() {
       comps.push(ok ? ['ok', `${txt} = casilla ${k} (${eur(v[k])} €)`] : ['mal', `${txt} da hoy ${eur(hoyC[k])} €; ${presentado ? 'se presentó' : 'se revisó'} ${eur(v[k])} € en la casilla ${k}`])
     }
     cmp('01', `Libro de ingresos acumulado al ${t}T`)
-    cmp('02', e.datos?.regimen === 'directa_simplificada' ? 'Libro de gastos + amortización + 5 %' : 'Libro de gastos + amortización')
+    cmp('02', e.datos?.regimen === 'directa_simplificada' ? `Libro de gastos + amortización + ${dz.dificilRegla.porcentaje} %` : 'Libro de gastos + amortización')
     cmp('06', 'Retenciones del libro de ingresos')
     if (t > 1) {
       if (dz.faltanAnteriores.length) comps.push(['mal', `Casilla 05: ${dz.faltanAnteriores.map((x) => `el ${x}T`).join(' y ')} no ${dz.faltanAnteriores.length === 1 ? 'está presentado' : 'están presentados'} en Sumied ni traído${dz.faltanAnteriores.length === 1 ? '' : 's'} de ERP10, y la casilla 05 no ${dz.faltanAnteriores.length === 1 ? 'lo' : 'los'} cuenta`])
@@ -464,12 +464,12 @@ function DeDonde({ n, t, anio, v, presentado, calc, libros, rendimiento, alCerra
       <div className="au-lr" data-tot="si"><span>Casilla 01</span><b>{eur(v['01'])}</b></div></>
   }
   if (n === '02') {
-    tit = 'Casilla 02 · Gastos deducibles'; nota = `Libro de gastos acumulado al ${fin}, más la amortización${dz.dificil ? ' y el 5 % de difícil justificación' : ''}`; ruta = rutaConta(CONTA.rutas.estLibroGastos)
+    tit = 'Casilla 02 · Gastos deducibles'; nota = `Libro de gastos acumulado al ${fin}, más la amortización${dz.dificil ? ` y el ${dz.dificilRegla.porcentaje} % de difícil justificación` : ''}`; ruta = rutaConta(CONTA.rutas.estLibroGastos)
     cuerpo = <>{filas(libros.gastos.porGrupo, '02')}
       {calc.nBienes > 0 && <div className="au-lr"><span>22 y 23 · Amortización de las fichas de Inmovilizado ({calc.nBienes} {calc.nBienes === 1 ? 'bien' : 'bienes'}, acumulada al {t}T)</span><b>{eur(dz.amortizacionFichas)}</b></div>}
       {(calc.amortizacionAnual > 0 || calc.nBienes === 0) && <div className="au-lr"><span>22 · Amortización (tecleada en la ficha: {eur(calc.amortizacionAnual)} € al año, {t}/4)</span><b>{eur(dz.amortizacionTecleada)}</b></div>}
       <div className="au-lr" style={{ borderTop: '1px solid var(--au-borde)' }}><span>Diferencia (01 − gastos − amortización)</span><b>{eur(dz.diferencia)}</b></div>
-      <div className="au-lr"><span>5 % gastos de difícil justificación (máx. 2.000 €){dz.dificilTopado ? ' · en el tope' : ''}</span><b>{eur(dz.dificil)}</b></div>
+      <div className="au-lr"><span>{dz.dificilRegla.porcentaje} % gastos de difícil justificación (máx. {eur(dz.dificilRegla.tope)} €, {dz.dificilRegla.norma}){dz.dificilTopado ? ' · en el tope' : ''}</span><b>{eur(dz.dificil)}</b></div>
       <div className="au-lr" data-tot="si"><span>Casilla 02</span><b>{eur(v['02'])}</b></div></>
   }
   if (n === '03' || n === '04') {

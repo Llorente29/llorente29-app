@@ -1,0 +1,3 @@
+# A22b · la vuelta atrás: la función, de su respaldo.
+cuenta: scripts/conta/produccion/cuentas/a22b-banco-falta-el-documento.sql
+supabase/vuelta-atras/20261224T1200_lm07nm_banco_falta_el_documento.down.sql

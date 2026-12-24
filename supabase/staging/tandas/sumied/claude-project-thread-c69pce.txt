@@ -1,0 +1,4 @@
+# SOC4 · las tres primeras sociedades; la prueba, detrás. Desde la rama, solo en ROLLBACK. La 1910 no hace nada en staging: son datos de producción.
+supabase/migrations/20261224T1900_c69pce_soc4_compra_en_otra_empresa.sql
+supabase/migrations/20261224T1910_c69pce_soc4_primeras_tres.sql
+supabase/staging/sql/20261224_c69pce_soc4_primeras_sociedades_prueba.sql

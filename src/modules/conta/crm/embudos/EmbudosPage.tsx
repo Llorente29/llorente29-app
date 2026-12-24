@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, Columns3, Euro, List, Plus, Search, Settings } from 'lucide-react'
+import { CalendarClock, ClipboardList, FileText, Building2, Columns3, Euro, List, Plus, Search, Send, Settings } from 'lucide-react'
 import { rutaCobroGestoria, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -40,6 +40,10 @@ import ClientesNuevos from './clientes/ClientesNuevos'
 import FichaCliente from './clientes/FichaCliente'
 import NuevoCliente from './clientes/NuevoCliente'
 import EditorEmbudo from './clientes/EditorEmbudo'
+import Formularios from './clientes/Formularios'
+import Plantillas from './clientes/Plantillas'
+import Citas from './clientes/Citas'
+import Envios from './clientes/Envios'
 import PedirDatos, { type Pregunta } from './clientes/PedirDatos'
 import { crear as crearCliente, guardar as guardarCliente, type Cambios } from './clientes/api'
 import { cifrasDe, esPropio, todosClientes, type Prospecto, type TarjetaCliente } from './clientes/modelo'
@@ -81,6 +85,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   const [creando, setCreando] = useState(false)
   const [pregunta, setPregunta] = useState<(Pregunta & { alAcabar?: () => void }) | null>(null)
   const [quitando, setQuitando] = useState<string | null>(null)
+  const [paraEnvio, setParaEnvio] = useState<string[] | null>(null)
   const [menu, setMenu] = useState<MenuAbierto | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const { tostada, decir, callar } = useTostada()
@@ -121,6 +126,13 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   const editar = esAdmin && deSumied ? params.get('editar') : null
   const aEditar = editar && editar !== 'nuevo' ? N.fuentes.find((f) => f.id === editar && !f.deBitrix) ?? null : null
   const editando = editar === 'nuevo' || !!aEditar
+  // EMB8 · Los formularios: la lista o el que se edita. Como el editor de un embudo, a pantalla completa.
+  const formularios = deSumied && !editando ? params.get('formularios') : null
+  // EMB9 · Las plantillas de documento, igual.
+  const plantillas = deSumied && !editando && !formularios ? params.get('plantillas') : null
+  // EMB10 y EMB11 · Los envíos (solo un administrador) y las citas, igual.
+  const envios = esAdmin && deSumied && !editando && !formularios && !plantillas ? params.get('envios') : null
+  const citas = deSumied && !editando && !formularios && !plantillas && !envios ? params.get('citas') : null
   const otrosPasos = (menos: string | undefined) => (N.resumen?.pasos ?? []).filter((p) => p.embudo_id !== menos && !p.cierre)
     .flatMap((p) => { const f = N.fuentes.find((x) => x.id === p.embudo_id); return f ? [{ p, f }] : [] })
 
@@ -133,7 +145,8 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
     if (d?.embudo === 'constitucion_circe') poner({ embudo: 'constituciones' })
     else if (d?.embudo === 'cobros') poner({ embudo: 'cobros', empresa: d.empresa })
     else if (d?.embudoId && N.fuentes.some((f) => f.id === d.embudoId)) poner({ embudo: 'clientes', de: d.embudoId })
-    else navegar(`${rutaConta('crm')}?ficha=${fichaPedida}`, { replace: true })
+    // REN3 · Las rentas tienen su mesa, fuera del CRM.
+    else navegar(`${rutaConta(d?.embudo === 'renta' ? 'renta' : 'crm')}?ficha=${fichaPedida}`, { replace: true })
   }, [sinEmbudo, dondeQ.isSuccess, dondeQ.data, fichaPedida, navegar, poner, N.fuentesListas, N.fuentes])
 
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000 })
@@ -285,7 +298,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   /** Una pestaña: su embudo y, si es uno propio, cuál. */
   const elegirEmbudo = (e: ClaveEmbudo, suyo: string | null = null) => {
     recordar(CLAVE_EMBUDO, e); recordar(CLAVE_PROPIO, suyo ?? ''); setFiltro(SIN_FILTRO); setCreando(false)
-    poner({ embudo: e, de: e === 'clientes' ? suyo ?? deVentas?.id ?? null : null, ficha: null, ajustes: null, editar: null })
+    poner({ embudo: e, de: e === 'clientes' ? suyo ?? deVentas?.id ?? null : null, ficha: null, ajustes: null, editar: null, formularios: null, plantillas: null, envios: null, citas: null })
   }
   const elegirForma = (f: Forma) => { setForma(f); recordar(CLAVE_FORMA, f) }
 
@@ -341,10 +354,23 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
             enPaso={enPaso} otros={otrosPasos(aEditar?.id).map(({ p, f }) => ({ ref: p.id, nombre: `${f.nombre}: ${p.nombre}` }))}
             alVolver={() => poner({ editar: null })} alGuardar={(id) => { const suyo = id && id !== deVentas?.id ? id : null; elegirEmbudo('clientes', suyo) }} />
         </div>
+      ) : formularios ? (
+        <div className="tar emb">
+          <Formularios cuenta={cuenta} objetoId={deSumied!.objetoId} esAdmin={esAdmin} personas={personas} cual={formularios} abrir={(f) => poner({ formularios: f })} hacer={hacer} ocupado={ocupado}
+            pasos={otrosPasos(undefined).map(({ p, f }) => ({ id: p.id, embudo_id: f.id, nombre: p.nombre, embudo: f.nombre }))} />
+        </div>
+      ) : plantillas ? (
+        <div className="tar emb"><Plantillas cuenta={cuenta} objetoId={deSumied!.objetoId} esAdmin={esAdmin} cual={plantillas} abrir={(x) => poner({ plantillas: x })} hacer={hacer} ocupado={ocupado} /></div>
+      ) : envios ? (
+        <div className="tar emb"><Envios cuenta={cuenta} personas={personas} elegidos={paraEnvio} cual={envios} abrir={(x) => { if (x !== 'nuevo') setParaEnvio(null); poner({ envios: x }) }} hacer={hacer} ocupado={ocupado}
+          pasos={(N.resumen?.pasos ?? []).flatMap((s) => { const f = N.fuentes.find((x) => x.id === s.embudo_id && !x.deBitrix); return f ? [{ id: s.id, embudo_id: f.id, nombre: s.nombre, embudo: f.nombre, cierre: !!s.cierre }] : [] })} /></div>
+      ) : citas ? (
+        <div className="tar emb"><Citas cuenta={cuenta} esAdmin={esAdmin} yo={yo} personas={personas} cual={citas} abrir={(x) => poner({ citas: x })} hacer={hacer} ocupado={ocupado} abrirFicha={(id) => poner({ citas: null, embudo: null, de: null, ficha: id })}
+          pasos={otrosPasos(undefined).map(({ p, f }) => ({ id: p.id, embudo_id: f.id, nombre: p.nombre, embudo: f.nombre }))} /></div>
       ) : cliente && N.fuente ? (
         <div className="tar emb">
           <FichaCliente key={cliente.id} cuenta={cuenta} t={cliente} cols={N.cols} campos={N.campos} fuente={N.fuente} yo={yo} personas={personas} nombreDe={nombreDe} ocupado={ocupado} hacer={hacer} decir={decir}
-            escribir={escribir} ponerEscribir={setEscribir} alMover={N.fuente.deBitrix ? null : (t, a) => moverClientes([t], a)} abrirPersona={N.fuente.deBitrix ? null : abrirPersona} alVolver={cerrar}
+            escribir={escribir} ponerEscribir={setEscribir} alMover={N.fuente.deBitrix ? null : (t, a) => moverClientes([t], a)} abrirPersona={N.fuente.deBitrix ? null : abrirPersona} alVolver={cerrar} aPlantillas={() => poner({ plantillas: 'lista', ficha: null })}
             embudo={nombreEmbudo} alCambiarEmbudo={N.fuente.deBitrix || !otrosPasos(N.fuente.id).length ? null : (ancla) => menuPasos([cliente], ancla, undefined, true)} />
         </div>
       ) : (
@@ -352,6 +378,10 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
         <div className="tar3-principal">
           <Cabecera titulo="Embudos" derecha={esClientes ? (
             N.fuente && !N.fuente.deBitrix && <>
+              <button type="button" className="tar-boton" onClick={() => poner({ citas: 'semana', ficha: null })}><CalendarClock size={14} aria-hidden />Citas</button>
+              {esAdmin && <button type="button" className="tar-boton" onClick={() => poner({ envios: 'lista', ficha: null })}><Send size={14} aria-hidden />Envíos</button>}
+              <button type="button" className="tar-boton" onClick={() => poner({ formularios: 'lista', ficha: null })}><ClipboardList size={14} aria-hidden />Formularios</button>
+              <button type="button" className="tar-boton" onClick={() => poner({ plantillas: 'lista', ficha: null })}><FileText size={14} aria-hidden />Plantillas</button>
               {esAdmin && <button type="button" className="tar-boton" onClick={() => poner({ editar: N.fuente!.id, ficha: null })}><Settings size={14} aria-hidden />Pasos y automatizaciones</button>}
               {/* Sin los pasos leídos no se sabe en cuál entra: el botón los espera. */}
               <button type="button" className="tar-boton principal tar3-nueva" disabled={!N.pasos.length} onClick={() => setCreando(true)}><Plus size={15} aria-hidden />{propio ? `Añadir a ${propio.nombre}` : 'Nuevo cliente'}</button>
@@ -420,7 +450,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
             )}
             {esClientes && (
               <ClientesNuevos key={N.fuente?.id ?? ''} cuenta={cuenta} yo={yo} esAdmin={esAdmin} C={N} nombreDe={nombreDe} ocupado={ocupado} hacer={hacer} abrir={abrirCliente} alMover={(t, a) => moverClientes([t], a)} abrirPersona={abrirPersona}
-                nombre={nombreEmbudo} moverVarias={menuPasos} personaVarias={elegirPersona}
+                nombre={nombreEmbudo} moverVarias={menuPasos} personaVarias={elegirPersona} escribirVarias={esAdmin && deSumied && !N.fuente?.deBitrix ? (ts) => { setParaEnvio(ts.map((t) => t.id)); poner({ envios: 'nuevo', ficha: null }) } : null}
                 elegirFuente={(id) => { recordar(CLAVE_FUENTE, id); poner({ embudo: 'clientes', de: id, ficha: null }) }} alNuevo={() => setCreando(true)} todos={todosCerrados} verTodos={() => setTodosCerrados(true)} buscar={buscar} />
             )}
 

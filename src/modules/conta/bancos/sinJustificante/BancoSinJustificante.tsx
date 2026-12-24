@@ -7,6 +7,10 @@
 //   · Arriba, una línea: «Todo al día» o «Faltan 12 justificantes · 5.120,00 € · 1.020,00 € de IVA en riesgo», con lo
 //     que la mide (más de 7 días sin justificante, documentos sin contabilizar de más de 2 días hábiles) y hasta cuándo
 //     se presenta el IVA del trimestre.
+//   · Estar contabilizado no basta (Julio, 24/12): si el asiento va contra un proveedor, un cliente o una nómina sin su
+//     documento, también falta. Lo que está en los libros sin el papel se ve aparte: «Apuntado, falta el PDF».
+//   · Lo que una persona revisó uno a uno contra sus documentos sale con lo que encontró (A22c), también lo de antes del día
+//     de inicio: qué documento es o cuál falta, y su número en la lista del cliente.
 //   · La lista: fecha, concepto del banco, importe, IVA en riesgo, días que lleva y estado. Primero lo que falta (más IVA
 //     en riesgo arriba). Nada se esconde (regla 7): los filtros los elige la persona.
 //   · Por fila: «No lleva factura» (con su motivo, de una lista; y si quiere, para siempre con ese texto) y «Pedir la
@@ -33,20 +37,22 @@ import { parteDelDia, TITULO_TAREA } from '../../../../../supabase/functions/_sh
 import { borradorDeCorreo, sitioConocido } from '../../../../../supabase/functions/_shared/justificantes/pedir.ts'
 
 const fecha = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
+const miles = (n: number) => n.toLocaleString('es-ES', { useGrouping: 'always' } as Intl.NumberFormatOptions)
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
-type Filtro = 'todos' | 'faltan' | 'casar' | 'documento' | 'no_lleva' | 'justificado'
+type Filtro = 'todos' | 'faltan' | 'apuntado' | 'casar' | 'documento' | 'no_lleva' | 'justificado'
 const FILTROS: { id: Filtro; nombre: string; vale: (e: Estado) => boolean }[] = [
   { id: 'todos', nombre: 'Todos', vale: () => true },
   { id: 'faltan', nombre: 'Falta el justificante', vale: esPendiente },
+  { id: 'apuntado', nombre: 'Apuntado, falta el PDF', vale: (e) => e === 'sin_papel' },
   { id: 'casar', nombre: 'Falta casar', vale: (e) => e === 'falta_casar' },
   { id: 'documento', nombre: 'Factura sin contabilizar', vale: (e) => e === 'documento' },
   { id: 'no_lleva', nombre: 'No lleva factura', vale: (e) => e === 'no_lleva' },
-  { id: 'justificado', nombre: 'Tiene su factura', vale: (e) => e === 'justificado' },
+  { id: 'justificado', nombre: 'Tiene su documento', vale: (e) => e === 'justificado' },
 ]
 
 const TONO: Record<Estado, 'mal' | 'duda' | 'bien' | 'neutro'> = {
-  sin_justificante: 'mal', sin_factura: 'mal', documento: 'duda', falta_casar: 'duda', no_lleva: 'neutro', justificado: 'bien',
+  sin_justificante: 'mal', sin_factura: 'mal', sin_papel: 'duda', documento: 'duda', falta_casar: 'duda', no_lleva: 'neutro', justificado: 'bien',
 }
 
 export default function BancoSinJustificantePage() {
@@ -70,6 +76,7 @@ export function Vista({ datos, quien, recargar, leyendo }: { datos: DatosPantall
   const [frase, setFrase] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
   const [noLleva, setNoLleva] = useState<FilaJustificante | null>(null)
   const [pedir, setPedir] = useState<FilaJustificante | null>(null)
+  const revisados = datos.revisiones?.length ?? 0
   const visibles = filas.filter((f) => FILTROS.find((x) => x.id === filtro)!.vale(f.estado))
   const cuantos = (x: (typeof FILTROS)[number]) => filas.filter((f) => x.vale(f.estado)).length
   const hecho = (texto: string) => { setFrase({ tono: 'bien', texto }); recargar() }
@@ -79,7 +86,7 @@ export function Vista({ datos, quien, recargar, leyendo }: { datos: DatosPantall
     <div className="a22" data-prueba="banco-sin-justificante">
       <p className="a22-migas">Bancos</p>
       <h1 className="a22-titulo">Banco sin justificante</h1>
-      <p className="a22-intro">Cada movimiento del banco tiene que tener su factura o un documento que lo justifique. Desde el {fecha(datos.desde)}.</p>
+      <p className="a22-intro">Cada movimiento del banco tiene que tener su asiento y su documento: la factura, la nómina, el modelo o el contrato. Una comisión o un traspaso no lo necesitan. Desde el {fecha(datos.desde)}.{revisados ? ` ${miles(revisados)} están revisados uno a uno con sus documentos.` : ''}</p>
 
       <section className="a22-estado" data-tono={resumen.alDia ? 'bien' : 'mal'} aria-label="Cómo vamos" data-prueba="a22-estado">
         <p className="a22-linea" role="status">{resumen.linea}</p>
@@ -123,7 +130,7 @@ export function Vista({ datos, quien, recargar, leyendo }: { datos: DatosPantall
                 <td className="a22-acciones">
                   {esPendiente(f.estado) && <>
                     <button type="button" className="a22-boton" onClick={() => { setFrase(null); setNoLleva(f) }}>No lleva factura</button>
-                    {f.importe < 0 && <button type="button" className="a22-boton" data-principal="si" onClick={() => { setFrase(null); setPedir(f) }}>Pedir la factura</button>}
+                    {f.importe < 0 && !f.otroPapel && <button type="button" className="a22-boton" data-principal="si" onClick={() => { setFrase(null); setPedir(f) }}>Pedir la factura</button>}
                   </>}
                   {f.estado === 'no_lleva' && f.aMano && <button type="button" className="a22-boton" onClick={() => { deshacerNoLleva(f.id).then(hecho, fallo) }}>Deshacer</button>}
                   {f.estado === 'falta_casar' && <Link className="a22-enlace" to={rutaConta(CONTA.rutas.conciliar)}>Casarla en Bancos</Link>}

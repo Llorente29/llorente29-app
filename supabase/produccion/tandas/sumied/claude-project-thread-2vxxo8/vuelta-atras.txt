@@ -1,0 +1,3 @@
+# COM1 · la vuelta atrás: las seis funciones y el catálogo como estaban, sin las funciones nuevas (la columna se queda: la lee el cuadre). Las compras que hayan entrado se quedan.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-2vxxo8.sql
+supabase/vuelta-atras/20261224T2000_2vxxo8_com1_iva_al_gasto.down.sql

@@ -1,0 +1,4 @@
+# CAR3 · carga de carteras; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261224T0600_hj9bzu_car3_nombre_titular.sql
+supabase/migrations/20261224T0601_hj9bzu_car3_carga_qbo.sql
+supabase/staging/sql/20261224_car3_carga_prueba.sql

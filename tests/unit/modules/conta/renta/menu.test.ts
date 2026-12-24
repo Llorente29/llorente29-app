@@ -38,7 +38,7 @@ describe('Renta P1 · en el menú, solo si está encendido', () => {
       expect(modulosVisibles(base).map((m) => m.id)).not.toContain('renta')
     }
   })
-  it('con el interruptor sale en los dos marcos, con su pestaña «Ejemplos inventados»', () => {
+  it('con el interruptor sale en los dos marcos, con «Declaraciones» y «Ejemplos inventados»', () => {
     for (const base of [NADA, TODO]) {
       const ctx = { ...base, renta: true }
       const producto = productosVisibles(ctx).find((p) => p.id === 'renta')
@@ -46,7 +46,7 @@ describe('Renta P1 · en el menú, solo si está encendido', () => {
       expect(pestanasVisibles(producto!, ctx).map((t) => t.etiqueta)).toEqual(PAGINAS_RENTA.map((x) => x.etiqueta))
       const modulo = modulosVisibles(ctx).find((m) => m.id === 'renta')
       expect(modulo?.etiqueta).toBe(MARCA_RENTA.nombre)
-      expect(cintaVisible(modulo!, ctx).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.etiqueta)))).toEqual(['Ejemplos inventados'])
+      expect(cintaVisible(modulo!, ctx).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.etiqueta)))).toEqual(['Declaraciones', 'Ejemplos inventados'])
     }
   })
   it('el interruptor de Renta no enciende el CRM ni al revés', () => {
@@ -58,13 +58,15 @@ describe('Renta P1 · en el menú, solo si está encendido', () => {
 describe('Renta P1 · la ruta existe y abre sin el interruptor', () => {
   it('«renta» está montada en module.tsx, sin condición', () => {
     const modulo = readFileSync('src/modules/conta/module.tsx', 'utf8')
-    expect(modulo).toMatch(/path: 'renta', element: enMarco\(<RentaPage \/>/)
+    expect(modulo).toMatch(/path: 'renta', element: enMarco\(<RentaMesaPage \/>/)
     for (const x of PAGINAS_RENTA) expect(modulo, x.ruta).toContain(`path: '${x.ruta.split('?')[0]}'`)
   })
   it('al entrar por la dirección se marca su pestaña, en los dos marcos', () => {
-    expect(dondeEsta('/conta/renta')?.pestana?.id).toBe('renta.ejemplos')
-    const s = sitioDe('renta')
-    expect(s?.tipo === 'cinta' && [s.modulo.id, s.boton.id]).toEqual(['renta', 'renta.ejemplos'])
+    for (const x of PAGINAS_RENTA) {
+      expect(dondeEsta(`/conta/${x.ruta}`)?.pestana?.id).toBe(`renta.${x.id}`)
+      const s = sitioDe(x.ruta)
+      expect(s?.tipo === 'cinta' && [s.modulo.id, s.boton.id]).toEqual(['renta', `renta.${x.id}`])
+    }
     expect(MODULOS.filter((m) => m.id === 'renta')).toHaveLength(1)
   })
   it('el interruptor no importa nada del CRM', () => {

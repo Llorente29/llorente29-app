@@ -18,7 +18,7 @@
 //     posicion, grupo, concepto, base, iva, recargo, retencion) y conta_estimacion_guardar_lineas(p_company, p_documento,
 //     p_documento_id, p_lineas, p_actividad, p_cobro, p_quien_nombre), de la migración 20261214T0850.
 
-import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { mensaje, rpc, rpcFilas, tabla } from '@/modules/conta/services/bd'
 import { paginas, porTrozos } from '@/modules/conta/lib/leerTodas'
 import { epigrafeQueSeEnsena } from '@/modules/conta/empresa/datosEmpresa'
 import { leerFacturasLibroEntre, leerModoSalida } from '@/modules/conta/services/libroIngresosService'
@@ -373,7 +373,9 @@ export async function leerRecibidas(accountId: string, companyId: string, desde:
       tercero: txt(f.issuer_name) ?? p?.nombre ?? '', nif: txt(f.issuer_tax_id) ?? p?.nif ?? '',
       base: s(f.tax_base_total), iva: s(f.tax_total), retencion: s(f.withholding_amount), total: s(f.grand_total), concepto: '',
       // REQ3 · Lo que ERP10 lleva al gasto de una traída, si no es la base (compra en recargo: base + I.V.A. + recargo).
-      ...(gastoErp10.has(String(f.id)) ? { gastoErp10: conSignoDeAbono(f.doc_kind === 'credit_note', Math.abs(gastoErp10.get(String(f.id))!)) } : {}),
+      ...(gastoErp10.has(String(f.id)) ? { gastoErp10: conSignoDeAbono(f.doc_kind === 'credit_note', Math.abs(gastoErp10.get(String(f.id))!.gasto)) } : {}),
+      // COM1 · Y la parte que es su I.V.A., que ERP10 lleva en el grupo 19.
+      ...(gastoErp10.get(String(f.id))?.iva ? { ivaGasto: conSignoDeAbono(f.doc_kind === 'credit_note', Math.abs(gastoErp10.get(String(f.id))!.iva)) } : {}),
       recibida: {
         introducida: txt(f.created_at)?.slice(0, 10) ?? null, aprobada: txt(f.approved_at)?.slice(0, 10) ?? null, vence: txt(f.due_date), pagada: txt(f.paid_at),
         medio: txt(f.paid_method) ?? txt(f.payment_method), documento: txt(f.raw_document_url), proveedorId: txt(f.supplier_id), recargo: s(f.surcharge_total),
@@ -386,11 +388,19 @@ export async function leerRecibidas(accountId: string, companyId: string, desde:
 /**
  * REQ3 · De las recibidas traídas de ERP10, lo que ERP10 lleva al gasto cuando no es la base (en céntimos, sin signo), por documento
  * (conta_estimacion_gasto_erp10). En una base sin la 20261221T1000, nada: el 130 cuenta la base, como antes.
+ * COM1 · Con la parte que es su I.V.A. (conta_estimacion_iva_al_gasto_erp10); si no se puede leer, 0: el total del gasto es el mismo.
  */
-export async function leerGastoErp10(companyId: string): Promise<Map<string, number>> {
+export async function leerGastoErp10(companyId: string): Promise<Map<string, { gasto: number; iva: number }>> {
   try {
-    const filas = await rpc<Fila[]>('conta_estimacion_gasto_erp10', { p_company: companyId })
-    return new Map((filas ?? []).filter((x) => x.gasto !== null && x.gasto !== undefined).map((x) => [String(x.documento_id), cent(Number(x.gasto))]))
+    // Por páginas: un minorista pasa de las 1.000 filas que da la base de una vez.
+    const leer = (fn: string, campo: string) => paginas<Fila>((a, b) => rpcFilas(fn, { p_company: companyId }).select(`documento_id, ${campo}`).order('documento_id').range(a, b))
+    const g = await leer('conta_estimacion_gasto_erp10', 'gasto')
+    if (g.error) return new Map()
+    const filas = g.filas.filter((x) => x.gasto !== null && x.gasto !== undefined)
+    if (!filas.length) return new Map()
+    const i = await leer('conta_estimacion_iva_al_gasto_erp10', 'iva_gasto')
+    const iva = new Map((i.error ? [] : i.filas).map((x) => [String(x.documento_id), cent(Number(x.iva_gasto))]))
+    return new Map(filas.map((x) => [String(x.documento_id), { gasto: cent(Number(x.gasto)), iva: iva.get(String(x.documento_id)) ?? 0 }]))
   } catch {
     return new Map()
   }

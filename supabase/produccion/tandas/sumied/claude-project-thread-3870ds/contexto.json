@@ -1,0 +1,19 @@
+{
+ "_que": "Frango · siete pagos al tercero que es · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T00:20Z",
+ "tanda": {
+  "supabase/migrations/20261224T0830_3870ds_frango_terceros_bien_puestos.sql": "7c7780b1a2bf74d62283e90bc2fba5f6"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

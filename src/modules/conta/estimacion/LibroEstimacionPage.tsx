@@ -168,13 +168,19 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
           <aside className="au-lado" aria-label="Totales por grupo">
             <h2>Totales por grupo</h2>
             <div>
-              {libro?.porGrupo.map((g) => (
+              {libro?.porGrupo.filter((g) => g.n > 0).map((g) => (
                 <div className="au-lr" key={g.grupo ?? 'sin'}>
                   <span>{g.grupo ? `${g.grupo} · ${g.descripcion}` : 'Sin grupo'}{g.noComputa && <span className="au-chip" data-tono="gris" style={{ marginLeft: 6 }}>no computa</span>}</span>
                   <b>{eur(g.base)}</b>
                 </div>
               ))}
               {libro && <div className="au-lr" data-tot="si"><span>Total {tipo}</span><b>{eur(libro.totales.base)}</b></div>}
+              {/* COM1 · El I.V.A. que no se deduce va al gasto en su grupo (19), sin base: se dice aparte para que lo de arriba sume su total. */}
+              {libro?.porGrupo.filter((g) => g.computa !== g.base).map((g) => (
+                <div className="au-lr" key={`gasto-${g.grupo ?? 'sin'}`} data-prueba="iva-al-gasto">
+                  <span>I.V.A. que no se deduce, además, al gasto{g.grupo ? ` (grupo ${g.grupo})` : ''}</span><b>{eur(g.computa - g.base)}</b>
+                </div>
+              ))}
             </div>
             {libro && libro.porTrimestre.length > 1 && (
               <div>
@@ -201,7 +207,7 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
             )}
             {libro && (
               <div className="au-caja" data-tono="info"><span className="au-ic">i</span>
-                <div>{tipo === 'ingresos' ? 'Ingresos computables' : 'Gastos deducibles'} del periodo: <b>{eur(libro.computable)} €</b> (los grupos que van a la casilla {tipo === 'ingresos' ? '01' : '02'} del 130{tipo === 'gastos' ? ', sin el 5 % de difícil justificación' : ''}).{' '}
+                <div>{tipo === 'ingresos' ? 'Ingresos computables' : 'Gastos deducibles'} del periodo: <b>{eur(libro.computable)} €</b> (los grupos que van a la casilla {tipo === 'ingresos' ? '01' : '02'} del 130{tipo === 'gastos' ? ', sin la difícil justificación' : ''}).{' '}
                   <button type="button" className="au-enlace" onClick={() => navegar(`${rutaConta(CONTA.rutas.estModelo130)}?anio=${anio}&t=${t}`)}>Ver el 130</button></div>
               </div>
             )}

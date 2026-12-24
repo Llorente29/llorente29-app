@@ -20,7 +20,7 @@ describe('filtroCobro', () => {
     expect(filtrar(filas, { ...FILTRO_VACIO, desde: '120', hasta: '120' }).map((x) => x.clave)).toEqual(['b'])
     expect(filtrar(filas, { ...FILTRO_VACIO, estados: ['nuevo', 'no_cuadra'] }).map((x) => x.clave)).toEqual(['b', 'c'])
   })
-  it('cuenta estados', () => { expect(contarEstados(filas)).toEqual({ igual: 1, cambios: 1, nuevo: 1, aviso: 1, frena: 0, no_cuadra: 1 }) })
+  it('cuenta estados', () => { expect(contarEstados(filas)).toEqual({ igual: 1, cambios: 1, nuevo: 1, aviso: 1, frena: 0, no_cuadra: 1, repetido: 0 }) })
   it('marcar las que se ven no marca las bloqueadas', () => {
     const s = marcarLasQueSeVen(new Set(), filas, true)
     expect([...s].sort()).toEqual(['a', 'c'])

@@ -1,0 +1,14 @@
+# Frango · Las compras pendientes de 2026 que están claras (23/12). Rama claude/project-thread-nfn1xc. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   2330  DATOS de Frango: contabiliza 61 compras, 2 abonos y la devolución de una fianza (53.150,83 €; IVA 8.253,88 €), todo con fecha del 4T, y dice
+#         de 9 que ya estaban en Cegid. AUTORIZO con su nombre. Para si algo no está como se midió el 23/12. Encargo de Julio, 23/12 16:22.
+#         Las compras salen después solas a Cegid; los dos abonos y la fianza, a mano.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/frango-compras-nfn1xc.sql
+supabase/migrations/20261223T2330_nfn1xc_compras_frango.sql
+sin-vuelta-atras: supabase/migrations/20261223T2330_nfn1xc_compras_frango.sql · motivo: un asiento validado no se borra y a los minutos está en Cegid; una compra mal puesta se anula en su ficha. El respaldo guarda cómo estaban.
+esperado: frango-compras-nfn1xc · compras sin contabilizar, de 64 = 0
+esperado: frango-compras-nfn1xc · lo que falta en sus proveedores = 0.00
+esperado: frango-compras-nfn1xc · lo que falta de su IVA soportado = 0.00
+esperado: frango-compras-nfn1xc · las que ya estaban en Cegid y no lo dicen, de 9 = 0
+esperado: frango-compras-nfn1xc · asientos de Frango de antes del 01/10/2026 · cuántos · debe = como antes

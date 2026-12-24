@@ -160,9 +160,14 @@ export const tiempoEnPaso = (t: Pick<TarjetaEmbudo, 'dias' | 'parada'>) =>
 /** Pasados 24 horas desde lo último que escribió el cliente, WhatsApp solo deja mandar una plantilla aprobada. */
 export const dejaWhatsApp = (ultimaEntrada: string | null | undefined, ahora: Date) => !!ultimaEntrada && ahora.getTime() - Date.parse(ultimaEntrada) < DIA
 
-export type IconoHecho = 'whatsapp' | 'correo' | 'llamada' | 'nota' | 'tarea' | 'paso' | 'cambio'
+export type IconoHecho = 'whatsapp' | 'correo' | 'llamada' | 'nota' | 'tarea' | 'paso' | 'cambio' | 'pago' | 'firma'
 export interface Hecho { id: string; at: string; icono: IconoHecho; clase: 'conversacion' | 'cambio'; titulo: string; texto: string | null; quien: string | null }
 const CAMPOS: Record<string, string> = { titulo: 'Nombre', telefono: 'Teléfono', correo: 'Correo', nif: 'NIF', importe: 'Importe', responsable_id: 'Quién lo lleva', party_id: 'Su ficha de cliente', archivado_at: 'Archivado', origen: 'Origen' }
+
+/** EMB8 · Lo contestado en un formulario, una pregunta por línea. */
+function respuestasDe(r: unknown): string | null {
+  return (Array.isArray(r) ? (r as { pregunta?: unknown; dice?: unknown }[]) : []).map((x) => `${String(x.pregunta ?? '')}: ${String(x.dice ?? '')}`).join('\n') || null
+}
 
 /** El historial de una ficha en frases que se entienden: «Pasa a «Propuesta enviada»», «Importe: 1.200 €». */
 export function historialDe(actividad: readonly Actividad[], n: { pasos: readonly PasoEmbudo[]; campos: readonly Campo[]; persona: (u: string) => string }): Hecho[] {
@@ -178,6 +183,11 @@ export function historialDe(actividad: readonly Actividad[], n: { pasos: readonl
     const base = { id: a.id, at: a.at, quien, texto: null as string | null }
     const texto = typeof a.datos?.texto === 'string' ? a.datos.texto : null
     if (a.tipo === 'llamada') return { ...base, icono: 'llamada', clase: 'conversacion', titulo: 'Llamada', texto }
+    if (a.tipo === 'pago') return { ...base, icono: 'pago', clase: 'cambio', titulo: 'Ha pagado', texto }
+    if (a.tipo === 'sistema' && a.datos?.firma) return { ...base, icono: 'firma', clase: 'conversacion', titulo: 'Documento firmado', texto }
+    if (a.tipo === 'sistema' && a.datos?.formulario) return { ...base, icono: 'nota', clase: 'conversacion', titulo: texto ?? 'Ha rellenado un formulario', texto: respuestasDe(a.datos.respuestas) }
+    if (a.tipo === 'sistema' && a.datos?.respuesta) return { ...base, icono: a.datos.respuesta === 'acepta' ? 'pago' : 'cambio', clase: 'conversacion', titulo: a.datos.respuesta === 'acepta' ? 'Acepta el presupuesto' : 'No le interesa el presupuesto', texto }
+    if (a.tipo === 'sistema' && a.origen === 'cita' && texto) return { ...base, icono: 'tarea', clase: 'conversacion', titulo: texto }
     if (a.tipo === 'cambio') {
       const c = (a.datos?.cambios ?? {}) as Record<string, { antes?: unknown; despues?: unknown }>
       const resto = Object.keys(c).filter((k) => k !== 'paso_id' && !(k === 'embudo_id' && 'paso_id' in c) && !k.startsWith('externo_'))

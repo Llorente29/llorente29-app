@@ -1,0 +1,21 @@
+{
+ "_que": "EMC6 · el pase de emitidas a clientes, todo 2027. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T22:45Z",
+ "tanda": {
+  "supabase/migrations/20261224T0437_f2g5nn_emitidas_a_clientes_2027.sql": "06470187665d8ca03d32bf2074373dc2"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_emisor_a_clientes"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

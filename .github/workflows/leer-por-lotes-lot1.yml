@@ -1,0 +1,36 @@
+name: LOT1 · Lectura por lotes, de verdad
+
+# QUÉ HACE (LOT1, 23/12)
+# Sirve el ocr-albaran de la rama en local, con supabase-js de mentira (nada se escribe en ninguna base), y manda cuatro facturas inventadas del D01
+# a leer por lotes a Anthropic (scripts/conta/lot1/medir.mts). Compara cada una con la misma leída en el acto y dice lo que cuesta cada camino.
+#
+#   · Solo a mano: workflow_dispatch o, mientras viva solo en su rama, un commit cuyo mensaje EMPIECE por «[leer-por-lotes-lot1]».
+#   · La clave es el secreto ANTHROPIC_API_KEY; nunca pasa por el chat ni por el repositorio. Cuesta céntimos.
+#   · Todo lo que se lee es inventado (T11). No lee producción ni staging.
+
+on:
+  push:
+    branches: ['claude/project-thread-7f2cvj']
+  workflow_dispatch:
+
+concurrency:
+  group: leer-por-lotes-lot1
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  leer:
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.head_commit.message, '[leer-por-lotes-lot1]')
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Leer por lotes y comparar
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: deno run -A --no-config scripts/conta/lot1/medir.mts

@@ -1,0 +1,28 @@
+{
+ "_que": "ACT1 · la empresa del código 711 vuelve a estar activa · medido en SOLO LECTURA en producción el 24/12/2026 a las 09:50Z, ANTES de la tanda: 2 empresas no activas con la baja en 31/12/2026 (711 y 1322); esta tanda activa solo la 711, por conta_activar_empresa. Una fila de company y su apunte. Nada en el camino del pedido; nada va a clientes ni a ERP10.",
+ "medido": "2026-12-24T09:50Z",
+ "tanda": {
+  "supabase/migrations/20261224T1130_vxkh92_act1_empresa_con_baja_futura.sql": "f1aceb5bafdafbff5f8e7dc59ea3bcfd"
+ },
+ "contexto": {
+  "tablas": [
+   "public.accounts",
+   "public.company",
+   "public.company_activity",
+   "public.conta_empresa_activada",
+   "public.conta_erp10_empresa_importada",
+   "public.supplier_invoice"
+  ],
+  "funciones": [
+   "public.conta_activar_empresa(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

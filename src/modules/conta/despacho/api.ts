@@ -24,7 +24,7 @@ async function leerTodo<T>(pagina: (desde: number, hasta: number) => PromiseLike
 }
 
 export const leerLista = (cuenta: string) => leerTodo<FilaAutonomo>(
-  (d, h) => tabla('conta_semaforo_autonomo').select('codigo, nombre, nif, origen, tipo_contabilidad, lectura, leido_en, error, quitado_en, quitado_motivo').eq('account_id', cuenta).order('codigo').range(d, h),
+  (d, h) => tabla('conta_semaforo_autonomo').select('codigo, nombre, nif, origen, tipo_contabilidad, lectura, leido_en, error, quitado_en, quitado_motivo, aplazado_en').eq('account_id', cuenta).order('codigo').range(d, h),
   'No se ha podido leer la lista del semáforo')
 
 export const leerMarcas = (cuenta: string) => leerTodo<Marca>(
@@ -92,6 +92,13 @@ export const leerLotes = (cuenta: string) => leer<Lote[]>(
     .eq('account_id', cuenta).order('creado_en', { ascending: false }),
   'No se han podido leer los lotes del alta en bloque')
 
+/** Facturas emitidas por el despacho que esperan a cada código. */
+export const leerEsperando = async (cuenta: string): Promise<Record<string, number>> =>
+  Object.fromEntries((await rpc<{ codigo: string; n: number }[]>('conta_alta_bloque_esperando', { p_despacho: cuenta })).map((x) => [x.codigo, x.n]))
+
+export const aplazar = (cuenta: string, codigo: string, si: boolean) =>
+  rpc<{ texto: string }>('conta_alta_bloque_aplazar', { p_despacho: cuenta, p_codigo: codigo, p_aplazar: si })
+
 export const leerItemsDeLotes = (cuenta: string) => leer<Item[]>(
   tabla('conta_alta_bloque_item').select('id, lote_id, codigo, orden, regimen, estado, pasos, causa, causa_texto, company_id, cuadre_estado, cuadre_diferencias, en_salida_en')
     .eq('account_id', cuenta).order('orden', { ascending: true }),
@@ -119,6 +126,8 @@ export const crearLote = (despacho: string, items: { codigo: string; regimen: st
   rpc<ResultadoLote>('conta_alta_bloque_crear', { p_despacho: despacho, p_items: items, p_texto: texto })
 export const anularLote = (lote: string) => rpc<{ texto?: string }>('conta_alta_bloque_anular', { p_lote: lote })
 export const seguirLote = (lote: string) => rpc<{ texto?: string }>('conta_alta_bloque_seguir', { p_lote: lote })
+/** COM1 · Volver a traer las compras de un alta que no quedó completa: vuelve a la cola del alta. */
+export const repetirItem = (item: string) => rpc<{ texto?: string }>('conta_alta_bloque_repetir', { p_item: item })
 export const encenderItem = (item: string) => rpc<{ texto?: string }>('conta_alta_bloque_encender', { p_item: item })
 
 /** Para «Ajustes › Salida a ERP10»: ¿esta empresa está en prueba por un alta en bloque? Devuelve el día del OK (dd/mm) o null. */

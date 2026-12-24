@@ -1,0 +1,33 @@
+{
+ "_que": "Frango · encender otra vez su salida a ERP10 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T21:55Z",
+ "tanda": {
+  "supabase/migrations/20261224T0400_a40k8c_frango_encender_salida.sql": "4c1bc01a911d63770070579dedaf6f49"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company",
+   "public.conta_erp10_envio",
+   "public.conta_erp10_salida_empresa",
+   "public.conta_respaldo_a40k8c_frango",
+   "public.conta_respaldo_jqgk4a_frango",
+   "public.journal_entry"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.company": 317,
+   "public.conta_erp10_envio": 1442,
+   "public.conta_erp10_salida_empresa": 309,
+   "public.conta_respaldo_a40k8c_frango": 32,
+   "public.conta_respaldo_jqgk4a_frango": 2281,
+   "public.journal_entry": 52739
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

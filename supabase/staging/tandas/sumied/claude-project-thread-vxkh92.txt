@@ -1,0 +1,3 @@
+# ACT1 · la empresa con la baja sin llegar vuelve a estar activa (1130; en staging no existe: no hace nada).
+supabase/migrations/20261224T1130_vxkh92_act1_empresa_con_baja_futura.sql
+supabase/staging/sql/20261224_vxkh92_act1_empresa_con_baja_futura_prueba.sql

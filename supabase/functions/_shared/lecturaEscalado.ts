@@ -27,6 +27,8 @@ export type Uso = {
   output_tokens?: number | null;
   cache_creation_input_tokens?: number | null;
   cache_read_input_tokens?: number | null;
+  /** «batch» si vino en un lote: cuesta la mitad (LOT1). */
+  service_tier?: string | null;
 };
 
 /**
@@ -38,7 +40,7 @@ export function costeDe(modelo: string, uso: Uso | null | undefined): number | n
   if (!p || !uso) return null;
   const n = (x: number | null | undefined) => (typeof x === 'number' && x > 0 ? x : 0);
   const entrada = n(uso.input_tokens) + 1.25 * n(uso.cache_creation_input_tokens) + 0.1 * n(uso.cache_read_input_tokens);
-  return (entrada * p.entrada + n(uso.output_tokens) * p.salida) / 1e6;
+  return (entrada * p.entrada + n(uso.output_tokens) * p.salida) * (uso.service_tier === 'batch' ? 0.5 : 1) / 1e6;
 }
 
 export type MotivoRepaso = 'sin_lectura' | 'duda' | 'lineas_no_cuadran' | 'confianza_baja';

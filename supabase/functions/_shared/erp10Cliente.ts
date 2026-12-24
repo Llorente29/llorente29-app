@@ -734,6 +734,16 @@ export class ClienteErp10 {
     const ruta = libro === 'emitida'
       ? `/api/facturasestimaciones/emitida/getfile/${o.ejercicio}/${o.numero}/${o.actividad}`
       : `/api/facturasestimaciones/recibida/getfile/${o.ejercicio}/${o.empresa}/${o.numero}/${o.actividad}`
+    return await this.bajarPdf(ruta)
+  }
+
+  /** EMC7 · BAJA el PDF de una factura de una sociedad (getfile; solo GET), con las mismas respuestas que el de estimación. */
+  async bajarPdfFactura(ejercicio: string, serie: string, documento: number): Promise<{ resultado: 'pdf' | 'sin_pdf' | 'reintentar'; status: number; pdf?: Uint8Array; motivo?: string }> {
+    await this.asegurarToken()
+    return await this.bajarPdf(`/api/facturas/getfile/${encodeURIComponent(ejercicio)}/${encodeURIComponent(serie)}/${documento}`)
+  }
+
+  private async bajarPdf(ruta: string): Promise<{ resultado: 'pdf' | 'sin_pdf' | 'reintentar'; status: number; pdf?: Uint8Array; motivo?: string }> {
     const r = await this.llamar('GET', ruta, undefined, undefined, 45_000, true)
     if (r.status === 200 && r.bytes) {
       const marca = String.fromCharCode(...r.bytes.subarray(0, 5))

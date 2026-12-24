@@ -1,0 +1,123 @@
+// REN4 · Las pre-rentas, sin red ni pantalla: los pagos del año, el cálculo aproximado, cuándo no hay cifra, lo que falta y lo que se dice.
+// Datos inventados.
+import { describe, expect, it } from 'vitest'
+import { pagosDelAnio, porQueNoSePasa } from '@/modules/conta/estimacion/librosRenta'
+import { CASILLAS_130, type Casillas as Casillas130, type Presentado } from '@/modules/conta/estimacion/modelo130'
+import type { ActividadRenta, ResultadoRenta } from '@/modules/conta/estimacion/renta'
+import { pagosParaLaDeclaracion } from '@/modules/conta/services/rentaLibrosService'
+import { calcular } from '@/modules/conta/renta/motor/calcular'
+import { PARAMETROS_2025 } from '@/modules/conta/renta/motor/parametros2025'
+import { columnas, personaNueva, type PersonaRenta, type RentaMesa } from '@/modules/conta/renta/mesa/modelo'
+import { calcularPrerenta, fraseDePrerentas, porPersona, textoAproximado, type EntradaPrerenta, type FilaCandidato } from '@/modules/conta/renta/prerenta/modelo'
+
+const c130 = (x: Partial<Casillas130>): Casillas130 => ({ ...(Object.fromEntries(CASILLAS_130.map((k) => [k, 0])) as Casillas130), ...x })
+const presentado = (trimestre: 1 | 2 | 3 | 4, c19: number): Presentado => ({ trimestre, casillas: c130({ '19': c19 }), origen: 'sumied', presentadoEl: '', presentadoEn: '' })
+const actividad = (ingresos: number, reta: number, modalidad: 'normal' | 'simplificada' = 'simplificada'): ActividadRenta => ({
+  actividadId: 'a', nombre: 'Actividad inventada', modalidad, lineas: [], casillas: { '0171': ingresos, '0186': reta, '0180': ingresos, '0218': reta, '0224': ingresos - reta },
+})
+const yo = (c: Partial<PersonaRenta> = {}): PersonaRenta => ({ ...personaNueva('declarante'), nombre: 'Ana Inventada', nacimiento: '1980-05-01', comunidad: 'madrid', ...c })
+const PAGOS = pagosDelAnio(1_500_00, [presentado(1, 700_00), presentado(2, 700_00), presentado(3, 700_00)], 650_00)
+const entrada = (c: Partial<EntradaPrerenta> = {}): EntradaPrerenta => ({
+  ejercicio: 2026, hoy: '2027-01-20', codigoPostal: null, provincia: null, familia: [yo()], empresas: [{ actividades: [actividad(30_000_00, 3_000_00)], pagos: PAGOS, reciente: false }], ...c,
+})
+
+describe('REN4 · lo ya pagado', () => {
+  it('suma los 130 que salieron a ingresar; un negativo no resta', () => {
+    expect(pagosDelAnio(100, [presentado(1, 500), presentado(2, -300), presentado(3, 200), presentado(4, 50)], 999))
+      .toEqual({ retenciones: 100, pagado: 750, presentados: [1, 2, 3, 4], sinPresentar: [], previsto4T: null })
+  })
+  it('el 4T se prevé si presenta el 130; sin ninguno presentado, no se inventa un pago', () => {
+    expect(PAGOS).toMatchObject({ pagado: 2_100_00, sinPresentar: [4], previsto4T: 650_00 })
+    expect(pagosDelAnio(0, [], 400_00)).toMatchObject({ pagado: 0, previsto4T: null, sinPresentar: [1, 2, 3, 4] })
+    expect(pagosDelAnio(-20, [presentado(1, 5)], -10)).toMatchObject({ retenciones: 0, previsto4T: 0 })
+  })
+  it('a la declaración va lo pagado, no lo previsto', () => {
+    expect(pagosParaLaDeclaracion(PAGOS)).toEqual({ pagos: { '0599': 1_500_00, '0604': 2_100_00 }, de: { trimestres: [1, 2, 3] } })
+  })
+  it('REN2 sigue igual: lo que no cuadra o tiene un aviso en rojo no se pasa', () => {
+    const r = (c: Partial<ResultadoRenta>): ResultadoRenta => ({ actividades: [actividad(1, 0)], noComputan: [], avisos: [], totales: { ingresos: 0, gastos: 0, dificil: 0, rendimiento: 0 }, cuadre130: { ingresos: 0, gastos: 0, ingresosRenta: 0, gastosRenta: 0, cuadra: true }, ...c })
+    expect(porQueNoSePasa(r({}), 2026)).toBeNull()
+    expect(porQueNoSePasa(r({ actividades: [] }), 2026)).toContain('Sin ingresos ni gastos')
+    expect(porQueNoSePasa(r({ cuadre130: { ...r({}).cuadre130, cuadra: false } }), 2026)).toContain('No cuadra')
+    expect(porQueNoSePasa(r({ avisos: [{ tono: 'mal', texto: 'x' }] }), 2026)).toContain('avisos en rojo')
+    expect(porQueNoSePasa(r({ avisos: [{ tono: 'rev', texto: 'x' }] }), 2026)).toBeNull()
+  })
+})
+
+describe('REN4 · el cálculo', () => {
+  it('es el del motor con los libros, las retenciones y los 130 (el previsto del 4T incluido)', () => {
+    const r = calcularPrerenta(entrada())
+    const m = calcular({ '0171': 30_000_00, '0186': 3_000_00, '0599': 1_500_00, '0604': 2_750_00 }, { edad: 46, ccaa: 'MADRID', modalidad: 'simplificada' }, PARAMETROS_2025).casillas
+    expect(r.resultado).toBe(m['0670'])
+    expect(r.detalle).toMatchObject({ porque: null, cuota: m['0595'], rendimiento: m['0231'], retenciones: 1_500_00, pagado: 2_100_00, previsto4T: 650_00 })
+    // Los pagos cuentan céntimo a céntimo.
+    expect(m['0595'] - r.resultado!).toBe(1_500_00 + 2_750_00)
+    // La parte de la comunidad está dentro.
+    expect(m['0546']).toBeGreaterThan(0)
+  })
+  it('sin Madrid no hay cifra, y dice por qué; el código postal vale si nadie ha apuntado la comunidad', () => {
+    const con = (comunidad: string, codigoPostal: string | null) => calcularPrerenta(entrada({ familia: [yo({ comunidad })], codigoPostal }))
+    expect(con('', '28013').resultado).not.toBeNull()
+    expect(con('', '28013').detalle.notas.join()).toContain('domicilio fiscal')
+    expect(con('', '45001')).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('solo calcula Madrid') } })
+    expect(con('', null)).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('No se sabe en qué comunidad') } })
+    // Sin código postal, la provincia de su ficha; con los dos, el código postal.
+    const porProvincia = (provincia: string, codigoPostal: string | null = null) => calcularPrerenta(entrada({ familia: [yo({ comunidad: '' })], codigoPostal, provincia })).resultado
+    expect(porProvincia('MADRID')).not.toBeNull()
+    expect(porProvincia('28')).not.toBeNull()
+    expect(porProvincia('Toledo')).toBeNull()
+    expect(porProvincia('Madrid', '45001')).toBeNull()
+    // Lo apuntado manda sobre el código postal.
+    expect(con('andalucia', '28013')).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('Andalucía') } })
+    expect(con('madrid', '45001').resultado).not.toBeNull()
+  })
+  it('los hijos menores de 25 con fecha cuentan a medias; sin fecha se pide', () => {
+    const hijo = (nacimiento: string): PersonaRenta => ({ ...personaNueva('descendiente'), nombre: 'Leo Inventado', nacimiento })
+    const sin = calcularPrerenta(entrada()).resultado!
+    const con = calcularPrerenta(entrada({ familia: [yo(), hijo('2015-03-01')] }))
+    expect(con.resultado!).toBeLessThan(sin)
+    expect(con.detalle.notas.join()).toContain('a medias')
+    expect(calcularPrerenta(entrada({ familia: [yo(), hijo('1995-03-01')] })).resultado).toBe(sin)
+    const f = calcularPrerenta(entrada({ familia: [yo(), hijo('')] }))
+    expect(f.resultado).toBe(sin)
+    expect(f.detalle.faltan.join()).toContain('algún hijo')
+  })
+  it('dos actividades suman; las de distinta modalidad no se calculan (art. 28.1)', () => {
+    const dos = calcularPrerenta(entrada({ empresas: [{ actividades: [actividad(20_000_00, 3_000_00), actividad(10_000_00, 0)], pagos: PAGOS, reciente: false }] }))
+    expect(dos.resultado).toBe(calcularPrerenta(entrada()).resultado)
+    const mal = calcularPrerenta(entrada({ empresas: [{ actividades: [actividad(1_00, 0), actividad(1_00, 0, 'normal')], pagos: PAGOS, reciente: false }] }))
+    expect(mal).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('misma modalidad') } })
+  })
+  it('dice lo que falta y con qué cifras se ha hecho', () => {
+    const d = calcularPrerenta(entrada({ hoy: '2026-12-24', familia: [yo({ nacimiento: '' })] })).detalle
+    expect(d.faltan).toEqual(expect.arrayContaining(['Lo que quede por apuntar de 2026', 'Presentar el 130 del 4T de 2026', 'Su fecha de nacimiento', 'Si tiene cónyuge, hijos o mayores a cargo']))
+    expect(d.notas.join(' ')).toContain('Con las cifras de 2025')
+    expect(calcularPrerenta(entrada({ ejercicio: 2025 })).detalle.notas.join(' ')).not.toContain('Con las cifras')
+    const sin = calcularPrerenta(entrada({ empresas: [{ actividades: [actividad(30_000_00, 0)], pagos: pagosDelAnio(0, [], 1), reciente: true }] })).detalle
+    expect(sin.faltan.join()).toContain('no hay ninguno presentado en Sumied')
+    expect(sin.notas.join()).toContain('inicio de actividad')
+  })
+})
+
+describe('REN4 · en bloque y en la mesa', () => {
+  const fila = (c: Partial<FilaCandidato>): FilaCandidato => ({ cliente: 'c1', nombre: 'Ana Inventada', company_id: 'e1', regimen: 'directa_simplificada', codigo_postal: '28001', provincia: null, activo: true, declaracion_id: null, estado: null, ...c })
+  it('una persona, una fila; módulos y presentadas salen al final con su porqué (regla 7)', () => {
+    const l = porPersona([fila({ cliente: 'c0', nombre: 'Aarón Supuesto', regimen: 'objetiva' }), fila({}), fila({ company_id: 'e2' }), fila({ cliente: 'c3', nombre: 'Bea Inventada', declaracion_id: 'd', estado: 'presentada' })])
+    expect(l.map((c) => [c.cliente, c.empresas.length, c.noSePuede])).toEqual([['c1', 2, null], ['c0', 1, 'En módulos: aún no se calcula'], ['c3', 1, 'Ya está presentada']])
+  })
+  it('dice cuántas y cuántas sin cifra (regla 8)', () => {
+    const h = { cliente: 'c', nombre: 'x', declaracion: null, creada: false, sin130: false, porque: null }
+    expect(fraseDePrerentas([{ ...h, resultado: 1 }, { ...h, resultado: 0 }, { ...h, resultado: null }])).toBe('Calculadas 2 pre-rentas. Una se ha quedado sin cifra: mira el porqué.')
+    expect(fraseDePrerentas([])).toBe('Ninguna pre-renta calculada.')
+  })
+  it('en la tarjeta sale «Aprox.» y sin céntimos; si está presentada, manda lo presentado', () => {
+    expect(textoAproximado(5060, true)).toBe('Aprox. a ingresar 51 €, sin contar ningún 130')
+    expect([-131249, 5060, 0, null].map((x) => textoAproximado(x))).toEqual(['Aprox. a devolver 1.312 €', 'Aprox. a ingresar 51 €', 'Aprox. ni a pagar ni a devolver', null])
+    const paso = { id: 'p1', clave: 'por_pedir', nombre: 'Por pedir', orden: 1, dias_max: null, cierre: null }
+    const r: RentaMesa = { id: 'd1', estado: 'borrador', modalidad: 'individual', titular_party_id: 'c1', quien: 'Ana Inventada', conyuge: null, hijos: 0, mayores: 0, comunidad: null, registro_id: 'r1', paso_id: 'p1',
+      paso_desde: null, responsable_id: null, datos: 0, resultado_cents: null, calculado_at: null, presentada_at: null, justificante: null, creado_at: '2027-01-01T10:00:00Z' }
+    const una = (x: RentaMesa) => columnas([paso], [x], undefined, new Date('2027-01-20T10:00:00Z'), () => ({ texto: 'Aprox. a devolver 10 €', cents: -1000 }))[0].tarjetas[0]
+    expect(una(r)).toMatchObject({ importe: 'Aprox. a devolver 10 €', importeCent: 1000 })
+    expect(una({ ...r, resultado_cents: 5000 }).importe).toBe('A ingresar 50,00 €')
+  })
+})

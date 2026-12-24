@@ -1,0 +1,5 @@
+# COM1 · Las compras cuyo I.V.A. va al gasto en ERP10 (grupo 19) entran, y el 303 no las deduce. Rama claude/project-thread-2vxxo8.
+#
+#   2000  AÑADE una columna y tres funciones. CAMBIA, con su respaldo, seis funciones. TOCA una fila de catálogo (gastos 19). Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-2vxxo8.sql
+supabase/migrations/20261224T2000_2vxxo8_com1_iva_al_gasto.sql

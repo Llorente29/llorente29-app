@@ -1,0 +1,155 @@
+// tests/conta/erp10/sociedadLeida.test.ts — SOC2 · Lo leído de una sociedad entera, en la forma que recibe la base (_shared/traer/sociedad.ts).
+// Datos inventados (T11). Importes en céntimos.
+
+import { describe, expect, it } from 'vitest'
+import { esApertura, esCierre, SociedadPreparada, type SociedadLeida } from '../../../supabase/functions/_shared/traer/sociedad'
+import type { ApunteT, FacturaT, SubcuentaT } from '../../../supabase/functions/_shared/erp10Traer'
+
+const cuenta = (codigo: string, nif = ''): SubcuentaT => ({ codigo, nombre: `INVENTADA ${codigo}`, nombreComercial: '', nif, direccion: '', codigoPostal: '', poblacion: '', provincia: '', pais: '' })
+const PLAN = [cuenta('40000001', 'B00000000'), cuenta('40000002'), cuenta('43000001', 'A00000000'), cuenta('47200000'), cuenta('47700000'), cuenta('57200000'), cuenta('62900000'), cuenta('70000000'), cuenta('10000000')]
+type L = [string, number, number]
+const asiento = (serie: string, documento: number, fecha: number, lineas: L[], x: Partial<ApunteT> = {}): ApunteT =>
+  ({ serie, documento, fecha, tipo: 1, concepto: 'INVENTADO', lineas: lineas.map(([c, debe, haber]) => ({ cuenta: c, concepto: '', debe, haber })), ...x })
+const compra = (documento: number, fecha: number, base = 10000, x: Partial<ApunteT> = {}) => asiento('2', documento, fecha, [['62900000', base, 0], ['47200000', base * 0.21, 0], ['40000001', 0, base * 1.21]], x)
+const venta = (documento: number, fecha: number, base = 10000) => asiento('1', documento, fecha, [['43000001', base * 1.21, 0], ['70000000', 0, base], ['47700000', 0, base * 0.21]])
+const pago = (documento: number, fecha: number, importe: number, concepto = 'Pago') => asiento('6', documento, fecha, [['40000001', importe, 0], ['57200000', 0, importe]], { concepto })
+const factura = (serie: string, documento: number, fecha: number, base = 10000, x: Partial<FacturaT> = {}): FacturaT => ({
+  serie, documento, fecha, fechaFactura: fecha, fechaOperacion: null, cuenta: serie === '1' ? '43000001' : '40000001', numero: `${serie === '1' ? 'F' : 'P'}-${documento}`, nombre: 'INVENTADO',
+  nif: serie === '1' ? 'A00000000' : 'B00000000', claveTipo: 'F1', tipoErp: 1, tramos: base ? [{ base, tipo: 21, cuota: base * 0.21 }] : [], total: base * 1.21, retencion: null, ...x })
+const sociedad = (apuntes: ApunteT[], facturas: FacturaT[], x: Partial<SociedadLeida> = {}) => new SociedadPreparada({ inicio: '2026-10-01', ejercicios: ['2025', '2026'], subcuentas: PLAN, apuntes, facturas, ...x })
+const quePende = (d: { facturas: { numero: string; pendiente: number | null }[] }) => Object.fromEntries(d.facturas.map((f) => [f.numero, f.pendiente]))
+
+describe('a qué carga va cada factura', () => {
+  it('la de diciembre apuntada en enero entra con su asiento, en enero, y con su fecha', () => {
+    const s = sociedad([compra(1, 20250310), compra(1, 20260110)], [factura('2', 1, 20250310), factura('2', 1, 20260110, 10000, { numero: 'DIC', fechaFactura: 20251228 })])
+    expect(s.ejerciciosDeAntes).toEqual(['2025', '2026'])
+    expect(s.ejercicio('2025').facturas.map((f) => f.numero)).toEqual(['P-1'])
+    expect(s.ejercicio('2026').facturas).toMatchObject([{ numero: 'DIC', fecha: '2025-12-28', asiento: '2.1|2026-01-10' }])
+  })
+  it('hasta el día de inicio, su ejercicio; desde ese día, en trozos', () => {
+    const s = sociedad([compra(1, 20260930), compra(2, 20261001), venta(1, 20261115)], [factura('2', 1, 20260930), factura('2', 2, 20261001), factura('1', 1, 20261115)])
+    expect(s.ejercicio('2026').asientos.map((a) => a.fecha)).toEqual(['2026-09-30'])
+    const [t, ...mas] = s.desdeElInicio(new Set())
+    expect(mas).toEqual([])
+    expect(t.asientos.map((a) => a.fecha)).toEqual(['2026-10-01', '2026-11-15'])
+    expect(t.facturas.map((f) => [f.libro, f.asiento])).toEqual([['recibidas', '2.2|2026-10-01'], ['expedidas', '1.1|2026-11-15']])
+  })
+  it('sin fecha de factura, la de su asiento', () => {
+    const s = sociedad([compra(1, 20260310)], [factura('2', 1, 20260310, 10000, { fechaFactura: 99 })])
+    expect(s.ejercicio('2026').facturas[0].fecha).toBe('2026-03-10')
+  })
+  it('el IVA del asiento lleva el tipo de SU factura, aunque otra del mismo día tenga la misma cuota', () => {
+    const s = sociedad([compra(1, 20260310), compra(2, 20260310)], [factura('2', 1, 20260310, 10000), factura('2', 2, 20260310, 10000, { tramos: [{ base: 5000, tipo: 10, cuota: 500 }, { base: 7619, tipo: 21, cuota: 1600 }] })])
+    const iva = s.ejercicio('2026').asientos.map((a) => a.apuntes.filter((x) => x.iva).map((x) => x.iva!.tipo))
+    expect(iva).toEqual([[21], [10, 21]])
+  })
+})
+
+describe('las cuentas y las fichas', () => {
+  it('con el primer ejercicio va el plan entero; con el siguiente, solo lo que usa', () => {
+    const s = sociedad([compra(1, 20250310), venta(1, 20260310)], [])
+    expect(s.ejercicio('2025').cuentas).toHaveLength(PLAN.length)
+    expect(s.ejercicio('2025').terceros.map((t) => t.codigo)).toEqual(['40000001', '40000002', '43000001'])
+    expect(s.ejercicio('2026').cuentas.map((c) => c.codigo)).toEqual(['43000001', '47700000', '70000000'])
+    expect(s.ejercicio('2026').terceros.map((t) => t.codigo)).toEqual(['43000001'])
+  })
+  it('si el primer año está vacío, el plan entero va con el que tenga algo', () => {
+    const s = sociedad([venta(1, 20260310)], [])
+    expect(s.ejerciciosDeAntes).toEqual(['2026'])
+    expect(s.ejercicio('2026').cuentas).toHaveLength(PLAN.length)
+  })
+})
+
+describe('lo que queda pendiente', () => {
+  const APERTURA = asiento('9', 1, 20260101, [['57200000', 12100, 0], ['40000001', 0, 12100]], { tipo: 3 })
+  const CIERRE = asiento('9', 9, 20251231, [['40000001', 12100, 0], ['57200000', 0, 12100]], { tipo: 5 })
+  it('el cierre y la apertura no son pagos: la de 2025 sin pagar sigue pendiente', () => {
+    const s = sociedad([compra(1, 20250310), CIERRE, APERTURA], [factura('2', 1, 20250310)])
+    expect(quePende(s.ejercicio('2025'))).toEqual({ 'P-1': 12100 })
+  })
+  it('una de 2025 pagada en 2026 está pagada', () => {
+    const s = sociedad([compra(1, 20250310), CIERRE, APERTURA, pago(1, 20260210, 12100, 'Pago P-1')], [factura('2', 1, 20250310)])
+    expect(quePende(s.ejercicio('2025'))).toEqual({ 'P-1': 0 })
+  })
+  it('un pago parcial con su número baja la suya, no la última', () => {
+    const s = sociedad([compra(1, 20260310), compra(2, 20260410), pago(1, 20260420, 2100, 'Pago P-1')], [factura('2', 1, 20260310), factura('2', 2, 20260410)])
+    expect(quePende(s.ejercicio('2026'))).toEqual({ 'P-1': 10000, 'P-2': 12100 })
+  })
+  it('un pago que no se sabe de cuál es: el saldo, entre las más nuevas, y nunca más que el saldo', () => {
+    const s = sociedad([compra(1, 20260310), compra(2, 20260410), pago(1, 20260420, 15000)], [factura('2', 1, 20260310), factura('2', 2, 20260410)])
+    expect(quePende(s.ejercicio('2026'))).toEqual({ 'P-1': 0, 'P-2': 9200 })
+  })
+  it('la deuda de antes de lo leído no se le carga a una factura pagada', () => {
+    const deuda = asiento('9', 1, 20250101, [['57200000', 10000, 0], ['40000001', 0, 10000]], { tipo: 3 })
+    const s = sociedad([deuda, compra(1, 20260310), pago(1, 20260410, 12100, 'Pago P-1')], [factura('2', 1, 20260310)])
+    expect(quePende(s.ejercicio('2026'))).toEqual({ 'P-1': 0 })
+  })
+  it('un pago que no dice qué paga no toca la que ya está pagada por su número', () => {
+    const s = sociedad([compra(1, 20260310), compra(2, 20260311), compra(3, 20260312), pago(1, 20260410, 12100, 'Pago P-3'), pago(2, 20260411, 12100, 'Transferencia')],
+      [factura('2', 1, 20260310), factura('2', 2, 20260311), factura('2', 3, 20260312)])
+    expect(quePende(s.ejercicio('2026'))).toEqual({ 'P-1': 0, 'P-2': 12100, 'P-3': 0 })
+  })
+  it('miles de facturas en una sola cuenta caben en el tiempo del servidor', () => {
+    const n = 4000, dia = (i: number) => 20260101 + (i % 28)
+    const asientos = Array.from({ length: n }, (_, i) => venta(i + 1, dia(i)))
+    const cobros = Array.from({ length: n - 3 }, (_, i) => asiento('4', i + 1, 20260301, [['57200000', 12100, 0], ['43000001', 0, 12100]], { concepto: i % 2 ? `Cobro F-${i + 1}` : 'Cobro' }))
+    const facturas = Array.from({ length: n }, (_, i) => factura('1', i + 1, dia(i)))
+    const t = process.cpuUsage()
+    const s = sociedad([...asientos, ...cobros], facturas)
+    const { user } = process.cpuUsage(t)
+    expect(Object.values(quePende(s.ejercicio('2026'))).reduce((a: number, x) => a + (x ?? 0), 0)).toBe(3 * 12100)
+    expect(user / 1e6).toBeLessThan(2)   // comparando todas con todos eran 8 a 15 s
+  })
+  it('con retención, el total de ERP10 ya es lo que se paga: no se le quita otra vez', () => {
+    const ret = { retencion: { tipo: 15, importe: 1500 }, total: 10600 }
+    const conRet = (documento: number, fecha: number) => asiento('2', documento, fecha, [['62900000', 10000, 0], ['47200000', 2100, 0], ['47510000', 0, 1500], ['40000001', 0, 10600]])
+    const s = sociedad([conRet(1, 20260310), conRet(2, 20260410), pago(1, 20260420, 10600)], [factura('2', 1, 20260310, 10000, ret), factura('2', 2, 20260410, 10000, ret)], { subcuentas: [...PLAN, cuenta('47510000')] })
+    expect(quePende(s.ejercicio('2026'))).toEqual({ 'P-1': 0, 'P-2': 10600 })
+    expect(s.ejercicio('2026').facturas.map((f) => [f.total, f.retencion?.importe])).toEqual([[10600, 1500], [10600, 1500]])
+  })
+  it('un pago posterior al día de inicio también cuenta para la de antes', () => {
+    const s = sociedad([compra(1, 20260310), pago(1, 20261110, 12100, 'Pago P-1')], [factura('2', 1, 20260310)])
+    expect(quePende(s.ejercicio('2026'))).toEqual({ 'P-1': 0 })
+  })
+  it('sin cuenta de tercero no se sabe: nulo, no cero', () => {
+    const s = sociedad([venta(1, 20260310), venta(2, 20260311)], [factura('1', 1, 20260310), factura('1', 2, 20260311, 10000, { cuenta: '' })])
+    expect(quePende(s.ejercicio('2026'))).toEqual({ 'F-1': 12100, 'F-2': null })
+  })
+  it('un cobro del 31 de diciembre que habla de un cierre de caja no es el cierre', () => {
+    expect(esCierre(asiento('6', 1, 20251231, [], { concepto: 'Cierre de caja' }))).toBe(false)
+    expect(esCierre(asiento('9', 1, 20251231, [], { concepto: 'Cierre del ejercicio' }))).toBe(true)
+    expect(esApertura(asiento('9', 1, 20260102, [], { tipo: 3 }))).toBe(false)
+  })
+})
+
+describe('desde el día de inicio', () => {
+  it('sin los que van a cero ni los que ya están, y 40 en cada trozo', () => {
+    const muchos = Array.from({ length: 85 }, (_, i) => compra(i + 1, 20261110))
+    const s = sociedad([...muchos, asiento('5', 1, 20261111, [['62900000', 0, 0], ['57200000', 0, 0]])], [])
+    expect(s.desdeElInicio(new Set()).map((t) => t.asientos.length)).toEqual([40, 40, 5])
+    expect(s.desdeElInicio(new Set(['2026|2|1', '2026|2|85'])).map((t) => t.asientos.length)).toEqual([40, 40, 3])
+    expect(s.desdeElInicio(new Set())[0].cuentas.map((c) => c.codigo)).toEqual(['40000001', '47200000', '62900000'])
+  })
+})
+
+describe('las facturas que no entran, cada una con su motivo', () => {
+  it('lo que no se manda y lo que la base ha apartado', () => {
+    const cero = asiento('2', 3, 20261112, [['62900000', 0, 0], ['40000001', 0, 0]])
+    const s = sociedad([compra(1, 20260310), cero, asiento('8', 1, 20260311, [['62900000', 5, 0], ['57200000', 0, 5]])],
+      [factura('2', 1, 20260310), factura('2', 3, 20261112, 0), factura('2', 77, 20261113), factura('8', 1, 20260311, 100, { cuenta: '' })])
+    const mirar = [
+      { que: 'factura', frase: 'La factura A-1 de INVENTADO ya estaba en Sumied: no se ha traído otra vez.' },
+      { que: 'factura', frase: 'La factura A-2 de INVENTADO ya estaba en Sumied: su asiento ha entrado, la factura no se ha traído otra vez.' },
+      { que: 'factura', frase: 'La factura emitida X no tiene un número que Sumied pueda guardar: no se ha traído.' },
+      { que: 'factura', frase: 'Ya hay en Sumied una factura emitida F-1 del 2026: la F-1 de ERP10 no se ha traído.' },
+      // Esta sí entró, sin su retención; y lo de los terceros no es una factura.
+      { que: 'factura', frase: 'La factura A-3 de INVENTADO lleva una retención de 1,00 € que no sé de qué tipo es: se ha traído sin ella. Pónsela al repasarla.' },
+      { que: 'tercero', frase: 'El proveedor INVENTADO (B00000000) ya estaba en Sumied: se ha enlazado a la cuenta 40000001; lo demás de su ficha no se toca.' },
+    ]
+    const r = s.motivosDeFuera([{ counts: { fuera_facturas: 4 }, mirar }, { counts: {}, mirar: null }])
+    expect(r.map((m) => m.n)).toEqual([1, 2, 4, 1, 1, 2])
+  })
+  it('si ha entrado todo, ninguno', () => {
+    expect(sociedad([compra(1, 20260310)], [factura('2', 1, 20260310)]).motivosDeFuera([{ counts: { fuera_facturas: 0 }, mirar: [] }])).toEqual([])
+  })
+})

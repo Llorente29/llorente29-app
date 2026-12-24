@@ -42,9 +42,37 @@ describe('C3 · frenos del cargo', () => {
     expect(frenoDeLaNota(nota(), [], [cargo({ suscripcion: 'SB1' }), cargo({ id: 'PM2', fecha: '2027-01-11', recibo: 'recibo:otra' })], HOY).tipo).toBe('parado')
   })
   describe('GC1 · un cargo suelto ya creado en GoCardless se cobra aparte: ni se une, ni para, ni se repite', () => {
-    it('suelto del mismo importe (53 € del 4/01): la nota sale y el suelto va aparte', () => {
-      const s = cargo({ id: 'PM000SUELTO' })
+    it('EP1 · suelto que repite la cuota (53 € «SERVICIOS MENSUALES»): se para esa nota y dice cuál es', () => {
+      const s = cargo({ id: 'PM000SUELTO', concepto: 'SERVICIOS MENSUALES' })
+      const v = frenoDeLaNota(nota(), [], [s], HOY)
+      expect(v).toEqual({ tipo: 'parado', porque: 'En GoCardless ya hay un cargo suelto de 53,00 € el 04/01 («SERVICIOS MENSUALES»), igual que su cuota: se le cobraría dos veces. Cancela en GoCardless el que sobre o deja fuera a este cliente este mes.' })
+    })
+    it('EP1 · se llama como su suscripción pausada, aunque la línea tenga otro nombre: se para', () => {
+      const subs = leerSuscripciones({ subscriptions: [{ id: 'SB1', status: 'paused', amount: 5300, name: 'Alta Emprende' }] })
+      expect(frenoDeLaNota(nota(), subs, [cargo({ id: 'PM1', concepto: 'ALTA EMPRENDE' })], HOY).tipo).toBe('parado')
+      expect(frenoDeLaNota(nota(), [], [cargo({ id: 'PM1', concepto: 'ALTA EMPRENDE' })], HOY).tipo).toBe('sale')
+    })
+    it('EP1 · mismo importe y otro concepto (un certificado): sale y el suelto va aparte', () => {
+      const s = cargo({ id: 'PM000SUELTO', concepto: 'RENOVACION CERTIFICADO DIGITAL' })
       expect(frenoDeLaNota(nota(), [], [s], HOY)).toEqual({ tipo: 'sale', aparte: [s] })
+    })
+    it('EP1 · un trabajo extra de Sumied del mismo importe no es la cuota', () => {
+      const s = cargo({ id: 'PM000EXTRA', extra: true })
+      expect(frenoDeLaNota(nota(), [], [s], HOY).tipo).toBe('sale')
+    })
+    it('EP1 · repite una línea de la nota: se para y dice cuál; el otro suelto sigue aparte', () => {
+      const s = cargo({ id: 'PM1', importeCent: 2420, concepto: 'Cuota trabajador' }); const otro = cargo({ id: 'PM2', importeCent: 4840, concepto: 'CERTIFICADO DIGITAL' })
+      const v = frenoDeLaNota(nota({ importeCent: 7720, lineas: [{ texto: 'Autónomos', importeCent: 5300 }, { texto: 'Laboral por trabajador', importeCent: 2420 }] }), [], [s, otro], HOY)
+      expect(v).toMatchObject({ tipo: 'parado', aparte: [otro] })
+      expect(v.tipo === 'parado' && v.porque).toContain('igual que «Laboral por trabajador» de su nota')
+    })
+    it('EP1 · cancelado o de otro mes no cuenta; y si el cargo de la nota ya está hecho, no hay nada que parar', () => {
+      expect(frenoDeLaNota(nota(), [], [cargo({ estado: 'cancelled' }), cargo({ fecha: '2027-02-04' })], HOY)).toEqual({ tipo: 'sale' })
+      const s = cargo({ id: 'PM000SUELTO' }); const suyo = cargo({ id: 'PM000NOTA', recibo: nota().clave })
+      expect(frenoDeLaNota(nota(), [], [s, suyo], HOY)).toEqual({ tipo: 'ya_esta', cargo: suyo, aparte: [s] })
+    })
+    it('EP1 · un cargo de su suscripción ya creado y un suelto igual: tampoco se une, se para', () => {
+      expect(frenoDeLaNota(nota(), [], [cargo({ suscripcion: 'SB1' }), cargo({ id: 'PM2', concepto: 'Cuota enero' })], HOY).tipo).toBe('parado')
     })
     it('suelto de otro importe (48,40 €): la nota de 84,80 € sale, no se para', () => {
       const s = cargo({ id: 'PM000SUELTO', importeCent: 4840 })
@@ -84,6 +112,7 @@ describe('C3 · frenos del cargo', () => {
     expect(leerSuscripciones({ subscriptions: [{ id: 'SB1', status: 'paused', amount: 100, upcoming_payments: [] }] })).toEqual([{ id: 'SB1', estado: 'paused', importeCent: 100, proximos: [] }])
     expect(leerCargos({ payments: [{ id: 'PM1', status: 'submitted', amount: 200, charge_date: '2027-01-04', metadata: { recibo: 'r' }, links: { subscription: 'SB1' } }] }))
       .toEqual([{ id: 'PM1', estado: 'submitted', importeCent: 200, fecha: '2027-01-04', recibo: 'r', suscripcion: 'SB1' }])
+    expect(leerCargos({ payments: [{ id: 'PM2', status: 'submitted', amount: 200, charge_date: '2027-01-04', description: 'Trabajo extra', metadata: { extra: 'extra:1' } }] })[0]).toMatchObject({ concepto: 'Trabajo extra', extra: true })
     expect(() => leerCargos({ error: {} })).toThrow()
     expect(() => leerSuscripciones(null)).toThrow()
   })

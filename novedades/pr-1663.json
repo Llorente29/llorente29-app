@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1663-1",
+  "pr": 1663,
+  "fecha": "2026-12-24T07:34:48Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "«Preparar pre-rentas» calcula de una vez la renta aproximada de los autónomos en estimación directa con sus libros, sus retenciones y sus pagos del 130, y dice qué falta en cada una.",
+  "ruta": "/conta/renta"
+ },
+ {
+  "id": "1663-2",
+  "pr": 1663,
+  "fecha": "2026-12-24T07:34:48Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "el aviso de una ficha de renta abre la mesa de rentas.",
+  "ruta": "/conta/renta"
+ }
+]

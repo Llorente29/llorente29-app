@@ -1,0 +1,22 @@
+{
+ "_que": "A22c (1400 y 1410) · la tabla de lo revisado uno a uno, la lectura de Bancos › Sin justificante y las revisiones de Frango. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T01:30Z",
+ "tanda": {
+  "supabase/migrations/20261224T1400_pvt87t_banco_revisado_uno_a_uno.sql": "919bf64256b76f8b84c03ddfcbc18d88",
+  "supabase/migrations/20261224T1410_pvt87t_frango_banco_revisado.sql": "60d3326091f8356555e2e936bb0c634b"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_banco_justificantes_datos(uuid,date,date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

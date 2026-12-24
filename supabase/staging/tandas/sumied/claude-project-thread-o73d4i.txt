@@ -1,0 +1,3 @@
+# SOC1 · la base del alta de sociedades; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261224T1100_o73d4i_soc1_alta_sociedades.sql
+supabase/staging/sql/20261224_o73d4i_soc1_alta_sociedades_prueba.sql

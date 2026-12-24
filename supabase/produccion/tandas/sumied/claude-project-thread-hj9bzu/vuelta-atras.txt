@@ -1,0 +1,4 @@
+# CAR3 · la vuelta atrás: deshacer la carga y devolver las tres funciones.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-hj9bzu.sql
+supabase/vuelta-atras/20261224T0601_hj9bzu_car3_carga_qbo.down.sql
+supabase/vuelta-atras/20261224T0600_hj9bzu_car3_nombre_titular.down.sql

@@ -1,0 +1,311 @@
+// src/modules/conta/renta/mesa/MesaPage.tsx
+//
+// REN3 · La mesa de rentas (/conta/renta): todas las de un ejercicio, en tablero o en lista, con su familia, el paso en el que van,
+// cuánto llevan ahí y quién las lleva. Se abren de una en una o muchas a la vez. Solo entra quien lleva Renta: lo decide la base
+// (conta_renta_puedo) y a los demás se les dice cómo pedirlo. El tablero, la lista y el panel son los de «Embudos».
+// Cada cambio dice lo que ha hecho y se puede deshacer (regla 8). Nada de aquí escribe a un cliente.
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Calculator, Columns3, FileText, FileUp, List, Lock, Plus, Search } from 'lucide-react'
+import { rutaConta } from '@/config/navegacion'
+import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
+import { Cabecera, Vacio } from '@/modules/conta/crm/piel/Piel'
+import ListaEmbudo from '@/modules/conta/crm/embudos/ListaEmbudo'
+import PanelEmbudo, { type Hacer } from '@/modules/conta/crm/embudos/PanelEmbudo'
+import TableroEmbudo from '@/modules/conta/crm/embudos/TableroEmbudo'
+import { enLista, esOrden, filtrando, filtrar, NADIE, ordenar, ORDENES, SIN_FILTRO, type FiltroEmbudo, type Orden, type PasoEmbudo, type TarjetaEmbudo } from '@/modules/conta/crm/embudos/modelo'
+import type { AbrirPersona } from '@/modules/conta/crm/embudos/piezas'
+import MenuCelda, { type MenuAbierto } from '@/modules/conta/crm/tareas/MenuCelda'
+import Tostada from '@/modules/conta/crm/tareas/Tostada'
+import { useTostada } from '@/modules/conta/crm/tareas/useTostada'
+import { MarcoRenta } from '@/modules/conta/renta/pantalla/MarcoRenta'
+import TraerRentas from '@/modules/conta/renta/anterior/TraerRentas'
+import PrepararPrerentas from '@/modules/conta/renta/prerenta/PrepararPrerentas'
+import PrerentaEnPanel from '@/modules/conta/renta/prerenta/PrerentaEnPanel'
+import * as pre from '@/modules/conta/renta/prerenta/api'
+import { fraseDePrerentas, PRIMER_EJERCICIO, textoAproximado, type HechaPrerenta } from '@/modules/conta/renta/prerenta/modelo'
+import AbrirRentas from './AbrirRentas'
+import DarPorPresentada from './DarPorPresentada'
+import { EditarFamilia, FamiliaEnPanel } from './Familia'
+import * as api from './api'
+import { ejerciciosParaElegir, fraseDeAbrir, idTarjeta, leerEjercicio, nombreDe as nombreRenta, textoResultado, type Abiertas, type PersonaRenta, type RentaMesa } from './modelo'
+import { claveRenta, useMesa, usePuedoRenta } from './useMesa'
+import '@/modules/conta/crm/tareas/tareas.css'
+import '@/modules/conta/crm/tareas/lista.css'
+import '@/modules/conta/crm/embudos/embudos.css'
+import './mesa.css'
+
+type Forma = 'tablero' | 'lista'
+const CLAVE_FORMA = 'sumied.renta.forma'
+const CLAVE_ORDEN = 'sumied.renta.orden'
+const leer = (clave: string) => { try { return window.localStorage.getItem(clave) } catch { return null } }
+const recordar = (clave: string, valor: string) => { try { window.localStorage.setItem(clave, valor) } catch { /* sin almacén: solo se pierde el recuerdo */ } }
+const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e))
+const dia = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
+
+export default function MesaPage() {
+  const { accountId: cuenta, userId: yo } = useCuentaConta()
+  return <MarcoRenta actual="mesa">{cuenta ? <Entrada key={cuenta} cuenta={cuenta} yo={yo ?? null} /> : <p style={{ padding: 24 }}>Cargando la cuenta…</p>}</MarcoRenta>
+}
+
+function Entrada({ cuenta, yo }: { cuenta: string; yo: string | null }) {
+  const q = usePuedoRenta(cuenta)
+  if (q.isPending) return <p className="mesa-aparte">Cargando Renta…</p>
+  if (q.isError) return <div className="tar mesa-aparte"><div className="tar-aviso" data-tono="falta" role="alert">No se ha podido abrir Renta: {mensaje(q.error)}</div></div>
+  if (!q.data) return (
+    <div className="mesa-aparte">
+      <Vacio icono={Lock} titulo="No llevas Renta en este despacho">Te lo puede dar un administrador en CRM, Equipo: el área «Renta» de tu ficha. <Link to={rutaConta('renta/ejemplos')}>Ver los ejemplos inventados</Link></Vacio>
+    </div>
+  )
+  return <Mesa cuenta={cuenta} yo={yo} />
+}
+
+function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
+  const qc = useQueryClient()
+  const [params, setParams] = useSearchParams()
+  const [forma, setForma] = useState<Forma>(() => (leer(CLAVE_FORMA) === 'lista' ? 'lista' : 'tablero'))
+  const [orden, setOrden] = useState<Orden>(() => { const o = leer(CLAVE_ORDEN); return esOrden(o) ? o : 'urgente' })
+  const [filtro, setFiltro] = useState<FiltroEmbudo>(SIN_FILTRO)
+  const [abriendo, setAbriendo] = useState(false)
+  const [preparando, setPreparando] = useState(false)
+  const [trayendo, setTrayendo] = useState(false)
+  const [familia, setFamilia] = useState<{ r: RentaMesa; personas: PersonaRenta[] } | null>(null)
+  const [presentando, setPresentando] = useState<{ r: RentaMesa; a: PasoEmbudo } | null>(null)
+  const [quitando, setQuitando] = useState<string | null>(null)
+  const [menu, setMenu] = useState<MenuAbierto | null>(null)
+  const [ocupado, setOcupado] = useState(false)
+  const { tostada, decir, callar } = useTostada()
+  const buscar = useRef<HTMLInputElement>(null)
+
+  const ahora = useMemo(() => new Date(), [])
+  const ejercicio = leerEjercicio(params.get('ano'), ahora)
+  const fichaPedida = params.get('ficha')
+  const M = useMesa(cuenta, ejercicio, true)
+  const nombreDe = useCallback((u: string | null) => (u ? M.personas.find((p) => p.user_id === u)?.nombre ?? 'Otra persona' : 'Nadie'), [M.personas])
+
+  const poner = useCallback((cambios: Record<string, string | null>) => setParams((p) => {
+    const n = new URLSearchParams(p)
+    for (const [k, v] of Object.entries(cambios)) { if (v) n.set(k, v); else n.delete(k) }
+    return n
+  }, { replace: true }), [setParams])
+
+  const rentaDe = (id: string) => M.rentas.find((r) => idTarjeta(r) === id || r.id === id) ?? null
+  const abierta = fichaPedida ? rentaDe(fichaPedida) : null
+  const tarjeta = abierta ? M.cols.flatMap((c) => c.tarjetas).find((t) => t.id === idTarjeta(abierta)) ?? null : null
+  // Un aviso trae la ficha y no de qué año es: se mira, y se va a ese ejercicio.
+  const buscarla = !!fichaPedida && !abierta && !M.cargando && !M.error
+  const dondeQ = useQuery({ queryKey: [...claveRenta(cuenta), 'donde', fichaPedida], queryFn: () => api.dondeEsta(cuenta, fichaPedida!), enabled: buscarla, staleTime: 0 })
+  const otroAno = buscarla && dondeQ.data && dondeQ.data.ejercicio !== ejercicio ? dondeQ.data.ejercicio : null
+  useEffect(() => { if (otroAno) poner({ ano: String(otroAno) }) }, [otroAno, poner])
+
+  const vistas = useMemo(() => ordenar(filtrar(M.cols, filtro), orden), [M.cols, filtro, orden])
+  const filas = useMemo(() => enLista(vistas, orden), [vistas, orden])
+  const hay = M.rentas.length > 0
+  const cerrar = () => { setQuitando(null); poner({ ficha: null }) }
+  const alternar = (id: string) => { setQuitando(null); poner({ ficha: fichaPedida === id ? null : id }) }
+
+  // Primero se corta lo que se esté leyendo: react-query no repite una primera lectura a medias (visto en Tareas).
+  const releer = useCallback(async () => {
+    const claves = [[...claveRenta(cuenta)], ['crm', 'tareas'], ['crm', 'ficha'], ['crm', cuenta, 'renta']]
+    await Promise.all(claves.map((queryKey) => qc.cancelQueries({ queryKey })))
+    await Promise.all(claves.map((queryKey) => qc.invalidateQueries({ queryKey })))
+  }, [qc, cuenta])
+
+  /** Hace algo y lo dice: su frase, o la frase y cómo deshacerlo. Si falla, el porqué. Al acabar, vuelve a leer. */
+  const hacer = useCallback<Hacer>(async (f) => {
+    const fallo = (e: unknown) => decir(false, mensaje(e))
+    setOcupado(true)
+    try {
+      const r = await f()
+      if (typeof r === 'string') decir(true, r)
+      else if (r) decir(true, r.texto, () => void r.deshacer().then((t) => decir(true, t), fallo).then(releer))
+      return true
+    } catch (e) { fallo(e); return false } finally {
+      await releer()
+      setOcupado(false)
+    }
+  }, [decir, releer])
+
+  const moverYa = async (r: RentaMesa, a: PasoEmbudo, p?: api.Presentacion) => {
+    const nombre = nombreRenta(r), antes = M.pasos.find((x) => x.id === r.paso_id) ?? null
+    const ok = await hacer(async () => {
+      await api.mover(r.id, a.id, p)
+      const texto = p ? `Renta de ${nombre} presentada: ${textoResultado(p.resultadoCents)!.toLowerCase()}.` : `${nombre} está ahora en «${a.nombre}».`
+      if (!antes) return texto
+      return { texto, deshacer: async () => {
+        const conDias = await api.devolver(r, antes.id)
+        return `${nombre} vuelve a «${antes.nombre}».${conDias || antes.cierre ? '' : ' Los días empiezan a contar hoy.'}`
+      } }
+    })
+    if (ok) setPresentando(null)
+  }
+  const mover = (t: TarjetaEmbudo, a: PasoEmbudo) => {
+    const r = rentaDe(t.id)
+    if (ocupado || !r) return
+    if (a.clave === 'presentada') setPresentando({ r, a })
+    else void moverYa(r, a)
+  }
+
+  const abrirPersona: AbrirPersona = (t, ancla) => {
+    const r = rentaDe(t.id)
+    if (!r) return
+    const frase = (u: string | null) => (!u ? `${t.nombre}: sin responsable.` : u === yo ? `${t.nombre}: ahora la llevas tú.` : `${t.nombre}: ahora la lleva ${nombreDe(u)}.`)
+    const opcion = (u: string, nombre: string) => ({ clave: u, nombre, nodo: <CaraDeUsuario userId={u} nombre={nombreDe(u)} tam={22} /> })
+    setMenu({
+      ancla, titulo: 'Persona',
+      alElegir: (x) => {
+        const u = x === NADIE ? null : x
+        if (u === r.responsable_id) return
+        void hacer(async () => {
+          await api.ponerResponsable(r.id, u)
+          return { texto: frase(u), deshacer: async () => { await api.ponerResponsable(r.id, r.responsable_id); return frase(r.responsable_id) } }
+        })
+      },
+      opciones: [...(yo ? [opcion(yo, 'Yo')] : []), ...M.personas.filter((p) => p.user_id !== yo).map((p) => opcion(p.user_id, p.nombre)),
+        { clave: NADIE, nombre: 'Nadie', nodo: <span className="tl-nadie" aria-hidden>?</span> }],
+    })
+  }
+
+  const alAbrir = (r: Abiertas) => {
+    setAbriendo(false)
+    const texto = fraseDeAbrir(r, ejercicio), n = r.abiertas.length
+    void hacer(async () => (n ? { texto, deshacer: async () => { const q = await api.quitar(cuenta, r.abiertas); return q === 1 ? 'La renta que habías abierto se ha quitado.' : `Las ${q.toLocaleString('es-ES')} rentas que habías abierto se han quitado.` } } : texto))
+  }
+  const quitarNuevas = (hs: readonly HechaPrerenta[]) => {
+    const ids = hs.flatMap((h) => (h.creada && h.declaracion ? [h.declaracion] : []))
+    return { n: ids.length, deshacer: async () => { const q = await api.quitar(cuenta, ids); return q === 1 ? 'La renta nueva se ha quitado.' : `Las ${q.toLocaleString('es-ES')} rentas nuevas se han quitado.` } }
+  }
+  const alPreparar = (hs: HechaPrerenta[]) => {
+    const q = quitarNuevas(hs)
+    const texto = `${fraseDePrerentas(hs)}${q.n ? ` ${q.n === 1 ? 'Se ha abierto 1 renta' : `Se han abierto ${q.n.toLocaleString('es-ES')} rentas`} que no estaba${q.n === 1 ? '' : 'n'}.` : ''}`
+    void hacer(async () => (q.n ? { texto, deshacer: q.deshacer } : texto))
+  }
+  const calcularUna = (r: RentaMesa) => void hacer(async () => {
+    const c = (await pre.leerCandidatos(cuenta, ejercicio)).find((x) => x.cliente === r.titular_party_id)
+    if (!c) throw new Error(`${nombreRenta(r)} no tiene libros de autónomo en Sumied.`)
+    const h = await pre.preparar(cuenta, ejercicio, c)
+    if (h.resultado == null) throw new Error(`${nombreRenta(r)}, sin cifra: ${h.porque ?? 'no se ha podido calcular.'}`)
+    return `${nombreRenta(r)}: ${textoAproximado(h.resultado, h.sin130)!.toLowerCase()}.`
+  })
+  const guardarFamilia = async (r: RentaMesa, modalidad: RentaMesa['modalidad'], ps: PersonaRenta[]): Promise<string | null> => {
+    try {
+      await api.guardarFamilia(r.id, modalidad, ps)
+      setFamilia(null)
+      decir(true, `Guardada la familia de ${nombreRenta(r)}: ${ps.length === 1 ? 'solo el declarante' : `${ps.length} personas`}, ${modalidad}.`)
+      await releer()
+      return null
+    } catch (e) { return mensaje(e) }
+  }
+
+  const elegirForma = (f: Forma) => { setForma(f); recordar(CLAVE_FORMA, f) }
+  useEffect(() => {
+    const tecla = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null
+      const escribiendo = !!t && (['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName) || t.isContentEditable)
+      if (menu || document.querySelector('[aria-modal="true"]')) return
+      if (e.key === 'Escape') { if (escribiendo) t!.blur(); else if (fichaPedida) poner({ ficha: null }); return }
+      if (e.key === '/' && !escribiendo && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); buscar.current?.focus() }
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [menu, fichaPedida, poner])
+
+  const nombreMesa = `Rentas de ${ejercicio}`
+  const c = M.cifras
+  return (
+    <>
+      <div className="tar3 emb mesa" data-lado={!!tarjeta}>
+        <div className="tar3-principal">
+          <Cabecera titulo={nombreMesa} sub={`Se presentan en la campaña de ${ejercicio + 1}`} derecha={<>
+            <select className="tar-select" aria-label="Ejercicio" value={ejercicio} onChange={(e) => { setFiltro(SIN_FILTRO); poner({ ano: e.target.value, ficha: null }) }}>
+              {ejerciciosParaElegir([...M.ejercicios.map((x) => x.ejercicio), ejercicio], ahora).map((e) => <option key={e} value={e}>Ejercicio {e}</option>)}
+            </select>
+            {ejercicio >= PRIMER_EJERCICIO && <button type="button" className="tar-boton" onClick={() => setTrayendo(true)}><FileUp size={15} aria-hidden />Traer rentas de {ejercicio - 1}</button>}
+            {ejercicio >= PRIMER_EJERCICIO && <button type="button" className="tar-boton" onClick={() => setPreparando(true)}><Calculator size={15} aria-hidden />Preparar pre-rentas</button>}
+            <button type="button" className="tar-boton principal tar3-nueva" onClick={() => setAbriendo(true)}><Plus size={15} aria-hidden />Abrir rentas</button>
+          </>} />
+          <div className="tar crm-cuerpo">
+            {hay && (
+              <p className="emb-resumen">
+                <span><b>{c.vivas}</b> por presentar</span><span><b>{c.presentadas}</b> {c.presentadas === 1 ? 'presentada' : 'presentadas'}</span>
+                {c.sinResponsable > 0 && <span><b>{c.sinResponsable}</b> sin responsable</span>}
+                {M.prerentas.size > 0 && <span><b>{[...M.prerentas.values()].filter((p) => p.resultado_cents != null).length}</b> con pre-renta</span>}
+              </p>
+            )}
+            {hay && (
+              <div className="tar-herramientas">
+                <label className="tar-buscar"><Search size={14} aria-hidden />
+                  <input ref={buscar} type="search" value={filtro.texto} onChange={(e) => setFiltro({ ...filtro, texto: e.target.value })} placeholder="Buscar cliente" aria-label={`Buscar en ${nombreMesa}`} />
+                </label>
+                <button type="button" className="tl-filtro" aria-pressed={filtro.paradas} onClick={() => setFiltro({ ...filtro, paradas: !filtro.paradas })}>Solo paradas<span className="tar-num" data-tono={c.paradas ? 'duda' : undefined}>{c.paradas}</span></button>
+                <select className="tar-select" aria-label="Persona" value={filtro.persona} onChange={(e) => setFiltro({ ...filtro, persona: e.target.value })}>
+                  <option value="">Cualquier persona</option>
+                  {M.personas.map((p) => <option key={p.user_id} value={p.user_id}>{p.user_id === yo ? 'Yo' : p.nombre}</option>)}
+                  <option value={NADIE}>Sin responsable</option>
+                </select>
+                <select className="tar-select" aria-label="Orden" value={orden} onChange={(e) => { const o = e.target.value as Orden; setOrden(o); recordar(CLAVE_ORDEN, o) }}>
+                  {ORDENES.map((o) => <option key={o.clave} value={o.clave}>{o.nombre}</option>)}
+                </select>
+                <div className="tar-formas" role="group" aria-label="Cómo verlo">
+                  <button type="button" aria-pressed={forma === 'tablero'} title="Tablero" onClick={() => elegirForma('tablero')}><Columns3 size={15} aria-hidden />Tablero</button>
+                  <button type="button" aria-pressed={forma === 'lista'} title="Lista" onClick={() => elegirForma('lista')}><List size={15} aria-hidden />Lista</button>
+                </div>
+              </div>
+            )}
+            {M.error && <div className="tar-aviso" data-tono="falta" role="alert">{M.error.message}</div>}
+            {M.cargando && !M.error && <p className="tar-gris">Cargando las rentas…</p>}
+            {buscarla && dondeQ.isSuccess && !otroAno && (
+              <div className="tar-aviso" data-tono="duda" role="status"><span>La renta que buscas ya no está, o no la puedes ver.</span><button type="button" className="tar-boton" onClick={cerrar}>Entendido</button></div>
+            )}
+            {!hay && !M.cargando && !M.error && (
+              <Vacio icono={FileText} titulo={`Ninguna renta de ${ejercicio} abierta`}>
+                Elige a quién se le hace y salen aquí, de pedir la documentación a presentarla.<button type="button" className="tar-boton principal" onClick={() => setAbriendo(true)}>Abrir las primeras</button>
+              </Vacio>
+            )}
+            {hay && !filas.length && (
+              <div className="tar-vacio"><p>Ninguna renta con lo que has elegido.</p><button type="button" className="tar-boton" onClick={() => setFiltro(SIN_FILTRO)}>Quitar los filtros</button></div>
+            )}
+            {filas.length > 0 && (forma === 'tablero' ? (
+              <TableroEmbudo nombre={nombreMesa} cols={vistas} yo={yo} nombreDe={nombreDe} abierta={tarjeta?.id ?? null} alAbrir={alternar} alMover={mover} abrirPersona={abrirPersona} abrirCerradas={filtrando(filtro)} />
+            ) : (
+              <ListaEmbudo nombre={nombreMesa} filas={filas} yo={yo} nombreDe={nombreDe} abierta={tarjeta?.id ?? null} alAbrir={alternar} abrirPersona={abrirPersona} />
+            ))}
+          </div>
+        </div>
+
+        {tarjeta && abierta && (
+          <PanelEmbudo key={tarjeta.id} cuenta={cuenta} t={tarjeta} pasos={M.pasos} yo={yo} personas={M.personas} nombreDe={nombreDe} ocupado={ocupado} hacer={hacer} alMover={mover} abrirPersona={abrirPersona} alCerrar={cerrar}
+            datos={<>
+              {abierta.presentada_at && <><dt>Presentada</dt><dd>{dia(abierta.presentada_at)}</dd></>}
+              {abierta.justificante && <><dt>Justificante</dt><dd>{abierta.justificante}</dd></>}
+              {abierta.titular_party_id && <><dt>Cliente</dt><dd><Link className="tar-enlace" to={rutaConta(`crm/clientes/${abierta.titular_party_id}`)}>Abrir su ficha</Link></dd></>}
+            </>}
+            pie={abierta.estado !== 'presentada' && abierta.estado !== 'rectificada' && (
+              <div className="emb-quitar">
+                {quitando === abierta.id ? <>
+                  <span>Solo se quita si está vacía. ¿Quitar la renta de {tarjeta.nombre}?</span>
+                  <button type="button" className="tar-boton" disabled={ocupado} onClick={() => void hacer(async () => { await api.quitar(cuenta, [abierta.id]); return `La renta de ${tarjeta.nombre} se ha quitado.` }).then((ok) => { setQuitando(null); if (ok) cerrar() })}>Sí, quitarla</button>
+                  <button type="button" className="tar-boton" onClick={() => setQuitando(null)}>No</button>
+                </> : <button type="button" className="tar-enlace" onClick={() => setQuitando(abierta.id)}>Quitar esta renta</button>}
+              </div>
+            )}>
+            {ejercicio >= PRIMER_EJERCICIO && abierta.estado !== 'presentada' && abierta.estado !== 'rectificada' && <PrerentaEnPanel p={M.prerentas.get(abierta.id) ?? null} ocupado={ocupado} alCalcular={() => calcularUna(abierta)} />}
+            <FamiliaEnPanel cuenta={cuenta} r={abierta} ejercicio={ejercicio} alCambiar={(personas) => setFamilia({ r: abierta, personas })} />
+          </PanelEmbudo>
+        )}
+      </div>
+
+      <div className="tar tar3-encima">
+        {abriendo && <AbrirRentas cuenta={cuenta} ejercicio={ejercicio} nombreDe={nombreDe} alAbrir={alAbrir} cerrar={() => setAbriendo(false)} />}
+        {trayendo && <TraerRentas cuenta={cuenta} ejercicio={ejercicio - 1} alGuardar={() => void releer()} cerrar={() => setTrayendo(false)} />}
+        {preparando && <PrepararPrerentas cuenta={cuenta} ejercicio={ejercicio} alAcabar={alPreparar} cerrar={() => setPreparando(false)} />}
+        {familia && <EditarFamilia nombre={nombreRenta(familia.r)} ejercicio={ejercicio} modalidad={familia.r.modalidad} personas={familia.personas} alGuardar={(m, ps) => guardarFamilia(familia.r, m, ps)} cerrar={() => setFamilia(null)} />}
+        {presentando && <DarPorPresentada nombre={nombreRenta(presentando.r)} ejercicio={ejercicio} ocupado={ocupado} alSeguir={(p) => void moverYa(presentando.r, presentando.a, p)} cerrar={() => setPresentando(null)} />}
+        {menu && <MenuCelda menu={menu} cerrar={() => setMenu(null)} />}
+        {tostada && <Tostada tostada={tostada} cerrar={callar} />}
+      </div>
+    </>
+  )
+}

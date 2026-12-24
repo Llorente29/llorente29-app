@@ -1,6 +1,6 @@
 // src/modules/conta/renta/pantalla/RentaPage.tsx
 //
-// Renta · P1 · La pantalla de Renta (`/conta/renta`): la pestaña «Ejemplos inventados», con la lista de los seis ejemplos y,
+// Renta · P1 · «Ejemplos inventados» (`/conta/renta/ejemplos`; desde REN3, `/conta/renta` es la mesa de rentas), con la lista de los seis ejemplos y,
 // con `?ejemplo=E1`, la ficha de uno. SOLO LECTURA: ni lee la base ni escribe en ella; el motor calcula aquí, en el navegador.
 // La ruta abre igual con el interruptor apagado (renta/menu.ts): el interruptor solo decide si sale en el menú.
 import { useEffect } from 'react'

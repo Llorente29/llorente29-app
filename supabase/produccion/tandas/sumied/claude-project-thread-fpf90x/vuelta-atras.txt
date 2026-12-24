@@ -1,3 +1,4 @@
-# EMB4 · la vuelta atrás: el motor como estaba. Las automatizaciones con lista siguen y crean la tarea sin ella.
+# EMB10 y EMB11 · la vuelta atrás, en orden contrario. Se niega si ya hay envíos o citas.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/vuelta-atras/20261223T2300_fpf90x_emb4_tarea_con_lista.down.sql
+supabase/vuelta-atras/20261224T1210_fpf90x_emb11_citas.down.sql
+supabase/vuelta-atras/20261224T1200_fpf90x_emb10_envios.down.sql

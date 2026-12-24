@@ -32,6 +32,8 @@ export interface ResultadoAlta {
   avisos: string[]
   traida: Traido | null
   ingresos: Traido | null
+  /** COM1 · Compras y otros gastos leídos de ERP10 que no han entrado. */
+  no_entran?: number
 }
 
 /** Los modelos que se ofrecen: en módulos, el 131 en vez del 130. */

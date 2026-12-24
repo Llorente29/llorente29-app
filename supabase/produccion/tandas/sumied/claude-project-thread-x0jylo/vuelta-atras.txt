@@ -1,0 +1,3 @@
+# QBO · CF8 · la vuelta atrás: las cuotas, los precios y las anotaciones a la ficha en que estaban, del respaldo.
+cuenta: scripts/conta/produccion/cuentas/cf8-qbo-cuotas-ficha.sql
+supabase/vuelta-atras/20261224T1430_x0jylo_cf8_qbo_cuotas_a_su_ficha.down.sql

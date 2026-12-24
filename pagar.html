@@ -18,6 +18,8 @@
       dl { display: grid; grid-template-columns: 140px 1fr; gap: 6px 12px; margin: 0; }
       dt { color: var(--suave); } dd { margin: 0; overflow-wrap: anywhere; }
       .importe { font-size: 30px; font-weight: 700; margin: 14px 0 4px; }
+      .lineas { margin: 16px 0 0; padding: 0; list-style: none; border-top: 1px solid var(--linea); } .lineas li { display: flex; justify-content: space-between; gap: 16px; padding: 10px 0; border-bottom: 1px solid var(--linea); }
+      .lineas span { min-width: 0; overflow-wrap: anywhere; } .lineas small { display: block; color: var(--suave); font-size: 13px; } .lineas b { flex: none; font-weight: 600; }
       .metodos { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0 0; padding: 0; list-style: none; }
       .metodos li { border: 1px solid var(--linea); border-radius: 8px; padding: 6px 10px; font-weight: 600; font-size: 14px; }
       button { width: 100%; margin-top: 18px; padding: 14px; font-size: 16px; font-weight: 600; color: #fff; background: var(--marca, var(--azul)); border: 0; border-radius: 10px; cursor: pointer; }
@@ -25,12 +27,17 @@
       .aviso { padding: 12px 14px; border-radius: 10px; margin: 0 0 16px; }
       .aviso[data-tono=bien] { background: #E7F5EC; color: var(--verde); }
       .aviso[data-tono=mal] { background: #FDECEA; color: var(--rojo); }
+      .aviso[data-tono=gris] { background: var(--fondo); color: var(--suave); }
+      .respuesta { margin-top: 18px; } .respuesta .aviso[hidden] { display: none; } .respuesta button + button { margin-top: 10px; }
+      button.segundo { color: var(--tinta); background: #fff; border: 1px solid #8A93A5; }
+      .respuesta label { display: block; margin-bottom: 8px; } textarea { width: 100%; padding: 10px 12px; border: 1px solid #8A93A5; border-radius: 10px; font: inherit; color: inherit; }
+      .transferencia dd { font-weight: 600; }
       .ayuda { font-size: 13px; color: var(--suave); margin-top: 10px; }
       @media (max-width: 480px) { dl { grid-template-columns: 1fr; } dt { margin-top: 6px; } }
     </style>
   </head>
   <body>
-    <main id="pagar" aria-live="polite"><p class="sub">Cargando la factura…</p></main>
+    <main id="pagar" aria-live="polite"><p class="sub">Cargando…</p></main>
     <script type="module" src="/src/publicas/pagar.ts"></script>
   </body>
 </html>

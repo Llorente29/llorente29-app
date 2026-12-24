@@ -13,11 +13,13 @@
 // («facturas»: Sumied y la lectura de ERP10) y lo que decidió una persona en «Facturar el mes» («pagan»); el motor las
 // mira antes de repartir entre recibos, y conta_banco_cobros_guardar guarda qué facturas paga cada entrada
 // (conta_banco_cobro.paga_facturas). La versión del motor sube a k14f-1.
+//
+// CSF1 (24/12) · Sin propuesta cuando el nombre no coincide, y se lee quién paga en el banco en línea («texto · quien paga»). csf1-1.
 
 import { casarExtracto, eurosTexto, RECARGO_CENT, type Casado, type ClienteBanco, type Decision, type EntradaBanco, type FacturaPrevia, type ReciboSinCobrar } from './porBanco.ts'
 
 /** La versión del motor que queda en cada fila (conta_banco_cobro.motor). */
-export const MOTOR_COBROS = 'k14f-1'
+export const MOTOR_COBROS = 'csf1-1'
 
 type Rpc = <T>(nombre: string, args: Record<string, unknown>) => Promise<T>
 type Fila = Record<string, unknown>

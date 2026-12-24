@@ -1,0 +1,3 @@
+# SOC2 · el proceso del alta de sociedades; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261224T1200_tfiyy6_soc2_alta_sociedades_proceso.sql
+supabase/staging/sql/20261224_tfiyy6_soc2_alta_sociedades_proceso_prueba.sql
