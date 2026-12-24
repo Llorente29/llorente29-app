@@ -9,7 +9,7 @@
 // entonces el de la última recibida de ERP10 del mismo N.I.F. (5 o 7) y, sin ninguna, por el país (UE → 5; si no, 7). Lo demás, 1.
 
 import { todas, txt, type Fila } from './erp10LibroLeer.ts'
-import { claveRecibida, euros, tipoRetencionErp10, totalRecibida, type RecibidaLibro, type TipoRecibida } from './erp10RecibidaApi.ts'
+import { claveRecibida, euros, porQueNoVaRecibida, tipoRetencionErp10, totalRecibida, type RecibidaLibro, type TipoRecibida } from './erp10RecibidaApi.ts'
 
 export type RecibidaPorSalir = RecibidaLibro & { actividadErp10: number | null; pdfRuta: string | null }
 export type RecibidaNoSale = { id: string; numero: string; porque: string }
@@ -128,7 +128,8 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
   // REV3 · ¿Está encendido que salgan las que llevan su I.V.A. al gasto? La misma llave que mira la cola (_conta_iva_gasto_sube_en).
   let alGastoSube = false
   if (vivas.some(ivaAlGasto)) {
-    const [llave] = await todas((a, b) => q('conta_erp10_traida_libros_cuenta').select('account_id, iva_gasto_sube_en').eq('account_id', accountId).order('account_id').range(a, b), 'si salen las que llevan su I.V.A. al gasto')
+    // Sin poder leerla (o sin la columna, si se deshace la tanda), apagada: que no paren las demás.
+    const [llave] = await todas((a, b) => q('conta_erp10_traida_libros_cuenta').select('account_id, iva_gasto_sube_en').eq('account_id', accountId).order('account_id').range(a, b), 'si salen las que llevan su I.V.A. al gasto').catch(() => [] as Fila[])
     const desde = txt(llave?.iva_gasto_sube_en)
     alGastoSube = desde != null && Date.parse(desde) <= Date.now()
   }
@@ -166,7 +167,10 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
       actividadErp10: g.actividad_id ? act.get(String(g.actividad_id)) ?? null : null,
       pdfRuta: txt(f.raw_document_url),
     }
-    const porque = noSuma(sale, f, ts)
+    // REV3 · Marcada como que no se deduce y, aun así, con una cuota que Cegid deduciría (sin motivo, o con la cabecera sin I.V.A.): no sale.
+    const deduciria = f.vat_non_deductible === true && !alGasto && !auto && String(f.invoice_date) >= DESDE_AL_GASTO && sale.tramos.some((t) => t.cuota !== 0)
+    const porque = (deduciria ? 'Está marcada como que su I.V.A. no se deduce, pero así Cegid lo deduciría: mira su motivo y sus importes en Sumied.' : null)
+      ?? noSuma(sale, f, ts) ?? (alGasto ? porQueNoVaRecibida(sale) : null)
     if (porque) noSalen.push({ id: sale.id, numero, porque })
     else lista.push(sale)
   }

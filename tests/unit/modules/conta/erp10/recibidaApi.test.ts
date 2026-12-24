@@ -260,10 +260,31 @@ describe('REV2 · el I.V.A. que va al gasto no sale como si se dedujera', () => 
     const r2 = await leidas([fila('a'), fila('b', ticket)], llave)
     expect(r2.noSalen).toEqual([])
     expect(r2.lista.map((k) => [k.id, k.ivaGasto])).toEqual([['a', undefined], ['b', 1050]])
-    // Un abono, en negativo se guarde como se guarde.
+    // Lo que no está medido, aparte y sin parar a las demás: un abono (se guarde como se guarde) y la marca de prorrata.
     const abono = { ...ticket, doc_kind: 'credit_note' }
-    expect((await leidas([fila('c', abono)], llave)).lista[0]).toMatchObject({ ivaGasto: -1050, tramos: [{ base: -5000, cuota: -1050 }] })
-    expect((await leidas([fila('d', { ...abono, tax_base_total: -50, tax_total: -10.5, grand_total: -60.5 })], llave, -1)).lista[0]).toMatchObject({ ivaGasto: -1050, tramos: [{ base: -5000, cuota: -1050 }] })
+    for (const [f, signo, motivo] of [[fila('c', abono), 1, /es un abono/], [fila('d', { ...abono, tax_base_total: -50, tax_total: -10.5, grand_total: -60.5 }), -1, /es un abono/], [fila('e', { ...ticket, vat_prorrata: true }), 1, /prorrata/]] as const) {
+      const x = await leidas([f], llave, signo)
+      expect([x.lista, x.noSalen[0]?.porque]).toEqual([[], expect.stringMatching(motivo)])
+    }
+  })
+  it('REV3 · la marcada como que no se deduce no sale nunca como si se dedujera', async () => {
+    const llave = [{ account_id: 'c', iva_gasto_sube_en: '2026-12-01T00:00:00+00:00' }]
+    for (const mas of [{ ...ticket, vat_non_deductible_reason: null }, { ...ticket, tax_total: 0 }, { ...ticket, vat_non_deductible_reason: 'sin_roi' }]) {
+      const x = await leidas([fila('a'), fila('b', mas)], llave)
+      expect([x.lista.map((k) => k.id), x.noSalen[0]?.porque]).toEqual([['a'], expect.stringMatching(/Cegid lo deduciría/)])
+    }
+    // La «sin ROI» autoliquidada sale como siempre.
+    expect((await leidas([fila('b', { ...ticket, vat_non_deductible_reason: 'sin_roi', grand_total: 50 })], llave)).lista.map((k) => k.tipo)).toEqual([7])
+  })
+  it('REV3 · sin poder leer la llave, apagada: las demás salen', async () => {
+    const b = base({
+      supplier_invoice: [fila('a'), fila('b', ticket)], supplier: [{ id: 'p1', name: 'PROVEEDOR INVENTADO SL', tax_id: 'B00000000' }],
+      conta_estimacion_grupo: ['a', 'b'].map((id, i) => ({ id: `g${id}`, documento_id: id, grupo: '15', numero: i + 1, actividad_id: null })),
+      supplier_invoice_tax: ['a', 'b'].map((id) => ({ id: `t${id}`, supplier_invoice_id: id, vat_pct: 21, base: 50, vat_amount: 10.5, surcharge_amount: 0 })),
+    })
+    const rota = { from: (t: string) => { const q = b.from(t); if (t === 'conta_erp10_traida_libros_cuenta') q.range = async () => ({ data: null, error: { message: 'no existe la columna' } }); return q } }
+    const x = await recibidasPorSalir(rota, 'c', 'e', '2026-12-01')
+    expect([x.lista.map((k) => k.id), x.noSalen.map((k) => k.id)]).toEqual([['a'], ['b']])
   })
   it('REV3 · va como la teclea el despacho: la base en su grupo y el I.V.A. en el 19 (medido en la 99999)', () => {
     const o = { empresa: 1, actividad: 2, numero: 78 }
@@ -274,11 +295,15 @@ describe('REV2 · el I.V.A. que va al gasto no sale como si se dedujera', () => 
     expect(porQueNoVaRecibida({ ...t, ivaGasto: 2100 })).toMatch(/no es el de sus tipos/)
     expect(porQueNoVaRecibida({ ...intra, ivaGasto: 2432 })).toMatch(/autoliquida/)
     expect(porQueNoVaRecibida({ ...t, prorrata: true })).toMatch(/prorrata/)
+    expect(porQueNoVaRecibida({ ...t, retencion: { base: 10049, pct: 15, cuota: 1507 } })).toMatch(/retención/)
+    for (const grupo of ['19', '29', '30']) expect(porQueNoVaRecibida({ ...t, grupo })).toMatch(/gasto corriente/)
   })
   it('REV3 · si ERP10 no guarda el grupo 19 (la deduciría), se dice', async () => {
     const c = cuerpoRecibida({ ...r, ivaGasto: 2110 }, { empresa: 1, actividad: 2, numero: 78 })
     expect(diferenciasDoc(c, { ...c, GrupoGastos2: 19 })).toEqual([])
     expect(diferenciasDoc(c, { ...c, GrupoGastos2: '', ImporteGasto1: 121.59, ImporteGasto2: 0 })).toEqual(['GrupoGastos2', 'ImporteGasto1', 'ImporteGasto2'])
+    // Se cortó a medias y entre tanto le han quitado la marca: allí sigue al gasto.
+    expect(diferenciasDoc(cuerpoRecibida(r, { empresa: 1, actividad: 2, numero: 78 }), c)).toEqual(['GrupoGastos2'])
     const e = erp10Falso([])
     expect((await mandarRecibida(e, { ...r, ivaGasto: 2110 }, { actividad: 2, empresa: 1, pdf: async () => null })).r.estado).toBe('escrita')
     expect(e.altas).toEqual([expect.objectContaining({ GrupoGastos2: '19', ImporteGasto2: 21.1 })])

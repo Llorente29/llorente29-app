@@ -49,7 +49,12 @@ begin
   insert into public.conta_erp10_traida_libros_cuenta (account_id, modo) values (a, 'encendido');
   if pg_temp.salen(c) <> 'NORMAL-1' then raise exception 'REV3 · 1: apagada saldrían %', pg_temp.salen(c); end if;
   select * into r from public._conta_erp10_gastos_sin_entrar() q where q.doc_id = t;
-  if r.porque !~ 'el IVA en el 19' or r.insiste then raise exception 'REV3 · 1: el aviso dice % (insiste %)', r.porque, r.insiste; end if;
+  if r.porque !~ 'el IVA en el 19' or r.insiste is distinct from false then raise exception 'REV3 · 1: el aviso dice % (insiste %)', r.porque, r.insiste; end if;
+  -- … uno que se quedó a medias pudo entrar en Cegid: no se manda apuntar a mano.
+  insert into public.conta_erp10_recibida_cola (invoice_id, account_id, company_id, estado, ultimo_error) values (t, a, c, 'fallo', 'Ha entrado en ERP10 y no ha quedado apuntada en Sumied.');
+  select * into r from public._conta_erp10_gastos_sin_entrar() q where q.doc_id = t;
+  if r.porque !~ '^Ha entrado en ERP10' or pg_temp.salen(c) <> 'NORMAL-1' then raise exception 'REV3 · 1: el que se quedó a medias dice %', r.porque; end if;
+  delete from public.conta_erp10_recibida_cola where invoice_id = t;
 
   -- 2 · La fecha de mañana aún no; la de ahora, sí.
   update public.conta_erp10_traida_libros_cuenta set iva_gasto_sube_en = now() + interval '1 day' where account_id = a;
@@ -57,7 +62,7 @@ begin
   update public.conta_erp10_traida_libros_cuenta set iva_gasto_sube_en = now() where account_id = a;
   if pg_temp.salen(c) <> 'NORMAL-1,TICKET-1' then raise exception 'REV3 · 2: encendida saldrían %', pg_temp.salen(c); end if;
   select * into r from public._conta_erp10_gastos_sin_entrar() q where q.doc_id = t;
-  if r.porque <> 'sigue en la cola de salida' or r.insiste then raise exception 'REV3 · 2: recién encendida dice % (insiste %)', r.porque, r.insiste; end if;
+  if r.porque <> 'sigue en la cola de salida' or r.insiste is distinct from false then raise exception 'REV3 · 2: recién encendida dice % (insiste %)', r.porque, r.insiste; end if;
   update public.conta_erp10_traida_libros_cuenta set iva_gasto_sube_en = now() - interval '2 days' where account_id = a;
   if not (select q.insiste from public._conta_erp10_gastos_sin_entrar() q where q.doc_id = t) then raise exception 'REV3 · 2: atascado dos días y no insiste'; end if;
   if not (select q.insiste from public._conta_erp10_gastos_sin_entrar() q where q.doc_id = n) then raise exception 'REV3 · 2: la normal ya no insiste'; end if;

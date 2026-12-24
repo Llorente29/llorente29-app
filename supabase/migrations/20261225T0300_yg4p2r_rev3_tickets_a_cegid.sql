@@ -33,14 +33,15 @@ begin
       ('public.conta_erp10_recibidas_pendientes(integer)',
        'or public._conta_iva_al_gasto(si.id) is null)',
        'or public._conta_iva_al_gasto(si.id) is null or public._conta_iva_gasto_sube_en(si.account_id) is not null /* REV3 */)'),
+      -- Uno a medias (pudo entrar en Cegid) no se manda apuntar a mano: entraría dos veces.
       ('public._conta_erp10_gastos_sin_entrar(interval)',
        'when public._conta_iva_al_gasto(f.id) is not null /* REV2 */ then',
-       'when public._conta_iva_al_gasto(f.id) is not null /* REV2 */ and public._conta_iva_gasto_sube_en(f.account_id) is null /* REV3 */ then'),
+       'when public._conta_iva_al_gasto(f.id) is not null /* REV2 */ and public._conta_iva_gasto_sube_en(f.account_id) is null and coalesce(q.estado, '''') not in (''enviando'', ''fallo'') /* REV3 */ then'),
       -- Recién encendida, un día para subir lo atrasado (como SUB1).
       ('public._conta_erp10_gastos_sin_entrar(interval)',
        E'and public._conta_iva_al_gasto(f.id) is null /* SUB1: un ticket, una vez */\n',
        E'and public._conta_iva_al_gasto(f.id) is null /* SUB1: un ticket, una vez */\n'
-       || E'           or (not f.cerrado and not f.anterior and f.recibidas_solas and public._conta_iva_gasto_sube_en(f.account_id) < now() - interval ''22 hours'' /* REV3: el que sube, como las demás */)\n')) t(firma, viejo, nuevo) loop
+       || E'           or (not f.cerrado and not f.anterior and f.recibidas_solas and coalesce(public._conta_iva_gasto_sube_en(f.account_id) < now() - interval ''22 hours'', false) /* REV3: el que sube, como las demás */)\n')) t(firma, viejo, nuevo) loop
     v_def := pg_get_functiondef(x.firma::regprocedure);
     if strpos(v_def, x.nuevo) > 0 then continue; end if;   -- ya pasó
     v_n := (length(v_def) - length(replace(v_def, x.viejo, ''))) / length(x.viejo);

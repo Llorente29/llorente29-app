@@ -2,7 +2,7 @@
  "_que": "REV3 · los tickets (IVA al gasto) a Cegid, con la llave apagada · medido en SOLO LECTURA en producción el 24/12/2026 a las 16:19Z, ANTES de la tanda: 27 tickets en los libros, ninguno en Cegid. Cambia dos funciones con su respaldo (huellas de producción iguales a las de la prueba en local: 3bc304ca… y 6698411d…), crea una, solo del servicio, y añade una columna vacía a la fila de la traída (una por gestoría). No sube nada a Cegid. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-24T16:19Z",
  "tanda": {
-  "supabase/migrations/20261225T0300_yg4p2r_rev3_tickets_a_cegid.sql": "7b627bd290e34afac8a320e398210da1"
+  "supabase/migrations/20261225T0300_yg4p2r_rev3_tickets_a_cegid.sql": "5de7043bf32e029a3dda5d3599d47cfb"
  },
  "contexto": {
   "tablas": [

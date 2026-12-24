@@ -94,7 +94,9 @@ export function porQueNoVaRecibida(r: RecibidaLibro): string | null {
   if (r.retencion && tipoRetencionErp10(r.retencion.pct) == null) return `Lleva una retención del ${r.retencion.pct} % que aún no está medida en ERP10: sale con el Excel, no por la API.`
   if (new Set(r.tramos.map((x) => x.pct)).size !== r.tramos.length) return 'Lleva dos tramos con el mismo tipo de I.V.A.'
   if (r.tipo !== 1 && r.tramos.some((x) => x.pct === 0 || x.cuota === 0)) return 'Una autoliquidada sin cuota: no se sabe cómo la quiere ERP10.'
-  // REV3 · Medido en la 99999 solo así: una normal, con todo su I.V.A. en el grupo 19.
+  // REV3 · Medido en la 99999 solo así: una compra normal, en un grupo de gasto corriente y con todo su I.V.A. en el 19. Lo demás no sale: allí no se corrige.
+  if (r.ivaGasto && ['19', '29', '30'].includes(r.grupo)) return `Su I.V.A. va al gasto y está en el grupo ${r.grupo}: ponle uno de gasto corriente, o apúntala en Cegid a mano.`
+  if (r.ivaGasto && (r.retencion || totalRecibida(r) < 0)) return `Su I.V.A. va al gasto y ${r.retencion ? 'lleva retención' : 'es un abono'}: aún no está medida en ERP10. Apúntala en Cegid a mano.`
   if (r.ivaGasto && r.tipo !== 1) return 'Su I.V.A. va al gasto y a la vez se autoliquida: no se sabe cómo la quiere ERP10.'
   if (r.ivaGasto && r.prorrata) return 'Su I.V.A. va al gasto y a la vez lleva la marca de prorrata: quítale una de las dos.'
   if (r.ivaGasto && r.ivaGasto !== suma(r.tramos, 'cuota')) return 'El I.V.A. que va al gasto no es el de sus tipos: corrígela en Sumied y vuelve a guardarla en los libros.'
@@ -147,7 +149,7 @@ export function diferenciasDoc(mandado: Record<string, unknown>, guardado: Recor
   if (mandado.GrupoGastos2 != null) {
     if (Number(mandado.GrupoGastos2) !== Number(guardado.GrupoGastos2 ?? 0)) d.push('GrupoGastos2')
     for (const k of ['ImporteGasto1', 'ImporteGasto2'] as const) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
-  }
+  } else if (Number(guardado.GrupoGastos2 ?? 0) === Number(GRUPO_IVA_AL_GASTO)) d.push('GrupoGastos2') // y al revés: allí al gasto y en Sumied ya no
   for (const k of ['TipoFactura', 'Clave340', 'Fecha'] as const) if (mandado[k] != null && Number(mandado[k]) !== Number(guardado[k] ?? 0)) d.push(k)
   for (const k of ['GrupoGastos', 'GrupoIngresos', 'NumeroFactura', 'CifProveedor', 'CifCliente'] as const) {
     if (mandado[k] != null && String(mandado[k]).trim() !== String(guardado[k] ?? '').trim()) d.push(k)
