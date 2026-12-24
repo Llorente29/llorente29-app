@@ -12,15 +12,17 @@
 // CRM18 · Y «Colas» (?pestana=colas): qué le llega a cada cola y cómo lo reparte entre su gente.
 // CRM19 · Y «Horarios» (?pestana=horarios): el horario del despacho y de cada uno, y las ausencias con su suplente. En
 // cada tarjeta de Personas, quién está fuera ahora y quién le cubre.
+// CAR2 · Y «Carteras» (?pestana=carteras, con &cartera=<id>): grupos de clientes con un titular que puede cambiar.
 // CRMORG3 · «Organigrama» (?pestana=organigrama, con ?vista=arbol|lista|equipos) sustituye a «Departamentos» (D1): el
 // árbol de departamentos de antes sigue dentro, en «Equipos». La dirección vieja ?pestana=departamentos lleva allí.
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Building2, CalendarOff, Camera, CheckCircle2, Clock, Crown, Inbox, Network, KeyRound, Mail, Phone, Search, Shield, Smartphone, Undo2, UserMinus, UserPlus, Users, X } from 'lucide-react'
+import { Building2, CalendarOff, Camera, CheckCircle2, Clock, Crown, Inbox, Network, KeyRound, Mail, Phone, Search, Shield, Smartphone, Undo2, UserMinus, UserPlus, Users, X, Briefcase } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { buscar, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
+import CarterasVista from '@/modules/conta/crm/equipo/CarterasVista'
 import PanelPersona from '@/modules/conta/crm/equipo/PanelPersona'
 import PanelAlta from '@/modules/conta/crm/equipo/PanelAlta'
 import { leerDepartamentos, puedoMontarEquipo } from '@/modules/conta/crm/equipo/api'
@@ -74,6 +76,7 @@ export default function EquipoPage() {
     const u = new URL(window.location.href)
     if (p !== 'personas') u.searchParams.set('pestana', p); else u.searchParams.delete('pestana')
     if (p !== 'organigrama') u.searchParams.delete('vista')
+    if (p !== 'carteras') u.searchParams.delete('cartera')
     window.history.replaceState(window.history.state, '', u)
   }
   const personas = q.equipo.filter((p) => p.grupo === 'equipo')
@@ -110,6 +113,8 @@ export default function EquipoPage() {
             <Users size={15} aria-hidden />Personas <span className="eq-num" title="Todas las del equipo: las de Sumied, las de Bitrix24 y las fichas propias (el organigrama cuenta solo las fichas)">{personas.length}</span></button>
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'organigrama'} onClick={() => setPestana('organigrama')}>
             <Network size={15} aria-hidden />Organigrama</button>
+          <button role="tab" className="eq-pestana" aria-selected={pestana === 'carteras'} onClick={() => setPestana('carteras')}>
+            <Briefcase size={15} aria-hidden />Carteras</button>
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'roles'} onClick={() => setPestana('roles')}>
             <Shield size={15} aria-hidden />Roles <span className="eq-num">{roles.roles.length}</span></button>
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'colas'} onClick={() => setPestana('colas')}>
@@ -124,6 +129,10 @@ export default function EquipoPage() {
 
         {pestana === 'colas' && cuenta && (
           <ColasVista cuenta={cuenta} equipo={q.equipo} departamentos={deps.data?.propios ?? []} alAbrirPersona={setAbierta} alAviso={setHechoAviso} />
+        )}
+
+        {pestana === 'carteras' && cuenta && (
+          <CarterasVista cuenta={cuenta} equipo={q.equipo} alAviso={setHechoAviso} />
         )}
 
         {pestana === 'roles' && cuenta && (

@@ -6,8 +6,12 @@
 // nunca mandan solas y en Bitrix24 no se escribe nunca. El administrador revisa además el mapa de campos de Bitrix24 →
 // áreas y rehace las propuestas. Lo que pinta lo decide la base (conta_crm_cliente_responsables), con la misma regla que
 // usarán las tareas automáticas: el del área, si no el general, si no el de sus fichas del CRM.
+// CAR2 · Y junto al área, la cartera en la que está (con su enlace a Equipo › Carteras).
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { rutaConta } from '@/config/navegacion'
+import { leerCarterasDeCliente } from '@/modules/conta/crm/equipo/api'
 import { Check, ChevronDown, RefreshCw, Search, Settings2, X } from 'lucide-react'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { buscar, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
@@ -34,6 +38,8 @@ export function QuienLoLleva({ cuenta, partyId }: { cuenta: string; partyId: str
   const [ocupado, setOcupado] = useState<string | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [mapa, setMapa] = useState(false)
+  // CAR2 · En qué cartera está en cada área (si no se puede leer, la ficha sigue sin ese dato).
+  const carterasQ = useQuery({ queryKey: ['crm', cuenta, 'carteras', 'de', partyId], staleTime: 60_000, retry: false, queryFn: () => leerCarterasDeCliente(cuenta, partyId) })
   const filas = q.data ?? []
   const puede = filas.some((f) => f.puede_cambiar)
   const puedeMapa = filas.some((f) => f.puede_mapa)
@@ -106,6 +112,9 @@ export function QuienLoLleva({ cuenta, partyId }: { cuenta: string; partyId: str
                         ? <button className="rp-asignar" disabled={ocupado === f.area} onClick={() => { setEditar(true); setAbierta(f.area) }}>＋ Asignar</button>
                         : <span className="rp-vacio">Sin responsable</span>)}
                   {fuente && <span className="rp-fuente">{fuente}</span>}
+                  {carterasQ.data?.filter((c) => c.area === f.area).map((c) => (
+                    <Link key={c.id} className="cl-enlace rp-fuente" to={`${rutaConta('crm/equipo')}?pestana=carteras&cartera=${c.id}`}>Cartera {c.nombre}</Link>
+                  ))}
                   {f.aviso && f.lleva_fuente !== 'area' && f.area === 'general' && <span className="rp-aviso">{f.aviso}</span>}
                   {propNombre && (
                     <div className="rp-propuesta">

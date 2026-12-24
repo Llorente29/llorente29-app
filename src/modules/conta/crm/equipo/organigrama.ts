@@ -254,7 +254,7 @@ export const nombreAusencia = (tipo: string): string => TIPO_AUSENCIA[tipo] ?? '
 
 // ── La dirección de Equipo (D1: el organigrama sustituye a «Departamentos») ──────────────────────────────────────
 
-export type PestanaEquipo = 'personas' | 'organigrama' | 'roles' | 'colas' | 'horarios'
+export type PestanaEquipo = 'personas' | 'organigrama' | 'carteras' | 'roles' | 'colas' | 'horarios'
 /** CRMORG3b · «organigrama» (el clásico, de arriba abajo) es la que se abre por defecto; árbol y lista, las otras. */
 export type VistaOrg = 'organigrama' | 'arbol' | 'lista' | 'equipos'
 
@@ -264,7 +264,7 @@ export function pestanaDeLaDireccion(search: string): { pestana: PestanaEquipo; 
   const p = u.get('pestana'); const v = u.get('vista')
   if (p === 'departamentos') return { pestana: 'organigrama', vista: 'equipos' }
   const vista: VistaOrg = v === 'arbol' || v === 'lista' || v === 'equipos' ? v : 'organigrama'
-  return { pestana: p === 'organigrama' || p === 'roles' || p === 'colas' || p === 'horarios' ? p : 'personas', vista }
+  return { pestana: p === 'organigrama' || p === 'carteras' || p === 'roles' || p === 'colas' || p === 'horarios' ? p : 'personas', vista }
 }
 
 // ── El organigrama clásico (CRMORG3b): cajas de arriba abajo unidas por líneas ortogonales ──────────────────────
