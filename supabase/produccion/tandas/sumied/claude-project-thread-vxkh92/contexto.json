@@ -1,9 +1,9 @@
 {
- "_que": "EMC8 y EMC9 · la factura del despacho en los libros de su cliente · medido en SOLO LECTURA en producción el 24/12/2026 a las 09:28Z, ANTES de la tanda: 56 paradas por parecerse a otra (14 ya se ven en el Cegid del cliente y siguen paradas) y 5 emitidas a 4 empresas enlazadas de otra cuenta. Cambia tres funciones con su respaldo y crea _conta_emitida_su_empresa, solo del servicio. No escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes ni a ERP10.",
+ "_que": "EMC8 y EMC9 · la factura del despacho en los libros de su cliente · medido en SOLO LECTURA en producción el 24/12/2026 a las 09:28Z, ANTES de la tanda: 56 paradas por parecerse a otra (14 tienen algo suyo en el Cegid del cliente y siguen paradas) y 5 emitidas a 4 empresas enlazadas de otra cuenta. Cambia tres funciones con su respaldo y crea _conta_emitida_su_empresa, solo del servicio. No escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes ni a ERP10.",
  "medido": "2026-12-24T09:28Z",
  "tanda": {
-  "supabase/migrations/20261224T1100_vxkh92_emc8_la_del_mes_siguiente.sql": "b876aea35855f7141a5f1f23c0e0df09",
-  "supabase/migrations/20261224T1105_vxkh92_emc9_empresas_de_otra_cuenta.sql": "d9d96aef39a6313fbdf0b54f38b12c28"
+  "supabase/migrations/20261224T1100_vxkh92_emc8_la_del_mes_siguiente.sql": "780d6a4bbbeb86bef511a2e6cafd8c91",
+  "supabase/migrations/20261224T1105_vxkh92_emc9_empresas_de_otra_cuenta.sql": "e17dc8f0259a201c8df742955fcaf021"
  },
  "contexto": {
   "tablas": [

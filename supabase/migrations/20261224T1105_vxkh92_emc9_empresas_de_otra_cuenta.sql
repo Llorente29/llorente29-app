@@ -6,7 +6,7 @@
 -- mira las empresas de la cuenta del despacho. Las que llevan sus libros en Sumied en su propia cuenta (el grupo Piripiri y Foodint, 4 el 24/12, con 5 facturas)
 -- no las recibían. Ahora también, y solo si se cumplen las dos cosas: el despacho la tiene enlazada en Empresas (conta_despacho_empresa, un enlace que pone una
 -- persona) y el N.I.F. de la factura es el de esa empresa. Ninguna otra empresa de otra cuenta. Lo demás del pase, igual: no repite, entra en «Por revisar» con
--- su PDF y no hace asientos.
+-- su PDF y el pase no hace asientos (después sigue la regla de cada empresa, «Apuntar solo lo que Sumied tiene seguro»: solo Foodint la tiene encendida).
 --
 -- CAMBIA dos funciones, con su respaldo y la misma firma, y crea una. No escribe en ninguna fila. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261224T1105_vxkh92_emc9_empresas_de_otra_cuenta.down.sql

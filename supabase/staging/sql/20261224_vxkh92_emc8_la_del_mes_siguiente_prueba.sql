@@ -5,7 +5,7 @@
 begin;
 do $$
 declare
-  a uuid := gen_random_uuid(); d uuid := gen_random_uuid(); c uuid := gen_random_uuid(); s uuid := gen_random_uuid(); p uuid := gen_random_uuid(); r jsonb;
+  a uuid := gen_random_uuid(); d uuid := gen_random_uuid(); c uuid := gen_random_uuid(); s uuid := gen_random_uuid(); p uuid := gen_random_uuid(); r jsonb; x record;
   e_nov uuid := gen_random_uuid(); e_dic uuid := gen_random_uuid(); nov uuid := gen_random_uuid(); dic uuid := gen_random_uuid(); otra uuid := gen_random_uuid();
 begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
@@ -32,16 +32,30 @@ begin
   r := public._conta_estimacion_recibida_segura(dic);
   if not (r ->> 'segura')::boolean or r ->> 'grupo' <> '01' then raise exception 'EMC8 · 2: la del mes siguiente da %', r; end if;
 
-  -- … salvo que ya se vea en el Cegid del cliente, donde alguien la tecleó: a una persona, para no contabilizarla dos veces.
+  -- … con la de noviembre también en Cegid, por su número y su fecha: igual, no es otra.
   insert into public.conta_erp10_traida_libros_doc (account_id, company_id, tipo, clave, numero, estado, factura, tercero, importe, fecha)
-  values (a, c, 'recibida', 'emc8', '1', 'espera', '2026/1/2900', 'DESPACHO INVENTADO SL', 60.5, '2026-12-10');
-  if public._conta_estimacion_recibida_segura(dic) ->> 'motivo' !~ 'Se parece' then raise exception 'EMC8 · 2: ya está en Cegid y se guardaría sola'; end if;
+  values (a, c, 'recibida', 'emc8', '1', 'espera', '2026/1/2700', 'DESPACHO INVENTADO SL', 60.5, '2026-11-30');
+  if not (public._conta_estimacion_recibida_segura(dic) ->> 'segura')::boolean then raise exception 'EMC8 · 2: la de noviembre en Cegid la para'; end if;
+  -- … salvo que en el Cegid del cliente haya algo sin entrar que pueda ser ella, bien o mal tecleado: a una persona, para no contabilizarla dos veces.
+  for x in select * from (values ('su número', '2026/1/2900', date '2026-12-10'), ('el número de noviembre con la fecha de diciembre', '2026/1/2700', date '2026-12-10'),
+      ('sin número, seis días después', 'S/N', date '2026-12-16'), ('sin número, el mismo día', 'S/N', date '2026-12-10')) t(que, num, dia) loop
+    update public.conta_erp10_traida_libros_doc set factura = x.num, fecha = x.dia where company_id = c;
+    if public._conta_estimacion_recibida_segura(dic) ->> 'motivo' !~ 'Se parece' then raise exception 'EMC8 · 2: en Cegid con % y se guardaría sola', x.que; end if;
+  end loop;
   delete from public.conta_erp10_traida_libros_doc where company_id = c;
+  -- … o que lleve sus libros en Cegid y no se haya leído.
+  insert into public.conta_despacho_empresa (account_id, codigo, origen, company_id, party_id) values (a, '9001', 'sumied', c, p);
+  if public._conta_estimacion_recibida_segura(dic) ->> 'motivo' !~ 'Se parece' then raise exception 'EMC8 · 2: sin leer Cegid se guardaría sola'; end if;
+  delete from public.conta_despacho_empresa where company_id = c;
 
   -- 3 · Si la enlazada no dice lo mismo que su emitida (otro número u otro total), vuelve a contar como parecida.
   update public.supplier_invoice set invoice_number = '2026/1/9999' where id = nov;
   if public._conta_estimacion_recibida_segura(dic) ->> 'motivo' !~ 'Se parece' then raise exception 'EMC8 · 3: con el número cambiado la da por buena'; end if;
   update public.supplier_invoice set invoice_number = '2026/1/2700' where id = nov;
+  -- … o si su fecha es la de diciembre (en Cegid teclearon la de diciembre con el número de noviembre): puede ser la misma.
+  update public.supplier_invoice set invoice_date = '2026-12-10' where id = nov;
+  if public._conta_estimacion_recibida_segura(dic) ->> 'motivo' !~ 'Se parece' then raise exception 'EMC8 · 3: con la fecha de diciembre la da por buena'; end if;
+  update public.supplier_invoice set invoice_date = '2026-11-30' where id = nov;
 
   -- 4 · Otra parecida que no es del despacho, traída de ERP10 y sin enlazar: a una persona.
   insert into public.supplier_invoice (id, account_id, company_id, supplier_id, doc_kind, invoice_number, invoice_date, status, source, tax_base_total, tax_total, grand_total, reading_confidence)

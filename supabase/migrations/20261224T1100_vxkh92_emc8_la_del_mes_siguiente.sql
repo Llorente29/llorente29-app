@@ -5,8 +5,8 @@
 -- Medido el 24/12: 56 facturas de diciembre de QBO y de la autónoma, ya en la bandeja de sus clientes, no se guardan solas porque «se parecen a otra que ya
 -- está»: es la del 30 de noviembre, del mismo importe y a menos de 20 días. No son la misma: el despacho emitió las dos, con distinto número, y cada recibida está
 -- enlazada a la suya (conta_emitida_a_cliente). En enero pasaría igual con todas las cuotas.
--- La regla de las parecidas (MIG1c) deja de contar una sola cosa: otra que sea de OTRA factura emitida por el despacho, con otro número y con el número y el total
--- de esa emitida. Si la nueva ya se ve en el Cegid del cliente (14 de las 56), sigue esperando a una persona. Cualquier otra parecida (traída de ERP10 sin enlazar, leída, un recibo) sigue esperando a una persona. Todo lo demás de la función, igual.
+-- La regla de las parecidas (MIG1c) deja de contar una sola cosa: otra que sea de OTRA factura emitida por el despacho, con otro número y con el número, el total
+-- y la fecha de esa emitida. Si en el Cegid del cliente hay algo sin entrar que pueda ser la nueva (14 de las 56), o no se ha leído en día y medio, espera a una persona. Cualquier otra parecida (traída de ERP10 sin enlazar, leída, un recibo) sigue esperando a una persona. Todo lo demás de la función, igual.
 --
 -- CAMBIA una función, con su respaldo y la misma firma. No escribe en ninguna fila: las guarda la pasada de siempre. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261224T1100_vxkh92_emc8_la_del_mes_siguiente.down.sql
@@ -88,10 +88,23 @@ begin
           and public.conta_clave_numero(hh.invoice_number) = public.conta_clave_numero(v.invoice_number)) then
     return jsonb_build_object('segura', false, 'motivo', 'Ya hay una guardada de este proveedor con el mismo número.');
   end if;
+  -- EMC8 · La que el despacho emitió en Sumied: su número, su total y su fecha. Y nada suyo en Cegid sin entrar: ni ella (_conta_emitida_espera_a_cegid) ni otro
+  -- papel del mismo importe a 20 días o menos que no sea, por número y fecha, el de otra emitida; con Cegid leído bien hace menos de día y medio.
   select e.emitida_id into v_emitida from public.conta_emitida_a_cliente e join public.customer_invoice i on i.id = e.emitida_id and i.status = 'emitida'
    where e.recibida_id = v.id and e.company_id = v.company_id and e.estado in ('nueva', 'pdf_puesto', 'ya_estaba')
-     and round(i.total, 2) = round(v.grand_total, 2) and public.conta_clave_numero(i.number_text) = v_num
-     and not public._conta_emitida_espera_a_cegid(e.emitida_id, v.company_id);  -- la que ya se ve en su Cegid, a una persona
+     and round(i.total, 2) = round(v.grand_total, 2) and public.conta_clave_numero(i.number_text) = v_num and abs(v.invoice_date - i.issue_date) <= 3
+     and not public._conta_emitida_espera_a_cegid(e.emitida_id, v.company_id)
+     and not exists (
+       select 1 from (select t.factura, t.importe, t.fecha from public.conta_erp10_traida_libros_doc t
+                       where t.company_id = v.company_id and t.tipo in ('recibida', 'otro_gasto') and t.estado in ('espera', 'retenido', 'descartado')
+                      union all
+                      select t.factura, t.importe, t.fecha from public.conta_erp10_traida_sola_doc t where t.company_id = v.company_id and t.estado in ('espera', 'retenido', 'descartado')) d
+        where least(abs(abs(d.importe) - abs(i.total)), abs(abs(d.importe) - abs(i.base + i.tax))) <= 0.02 and abs(coalesce(d.fecha, i.issue_date) - i.issue_date) <= 20
+          and not exists (select 1 from public.customer_invoice o where o.company_id = i.company_id and o.id <> i.id and o.status = 'emitida' and o.party_id = i.party_id
+                             and o.number = public._conta_numero_final(d.factura) and abs(d.fecha - o.issue_date) <= 3))
+     and (not exists (select 1 from public.conta_despacho_empresa k where k.company_id = v.company_id and nullif(btrim(k.codigo), '') is not null)
+          or greatest((select t.ultima_bien_en from public.conta_erp10_traida_libros t where t.company_id = v.company_id),
+                      (select t.ultima_bien_en from public.conta_erp10_traida_sola t where t.company_id = v.company_id)) > now() - interval '36 hours');
   -- f2 · MIG1c · Ni parecida a una traída de ERP10 o ya guardada. Basta una de estas, porque una lectura puede fallar en el número, en la fecha o en el
   -- proveedor, pero no se le cree a ninguna sola: el mismo número (ERP10 guarda las 20 últimas letras) del mismo proveedor o con el mismo total; el mismo total del
   -- mismo proveedor a 20 días o menos (la de cada mes queda fuera); o el mismo total de cualquiera a 3 días o menos.
@@ -107,7 +120,7 @@ begin
          and not (v_emitida is not null and q.num is distinct from v_num and exists (
                 select 1 from public.conta_emitida_a_cliente e join public.customer_invoice i on i.id = e.emitida_id and i.status = 'emitida'
                  where e.recibida_id = hh.id and e.company_id = v.company_id and e.emitida_id <> v_emitida and e.estado in ('nueva', 'pdf_puesto', 'ya_estaba')
-                   and round(i.total, 2) = round(hh.grand_total, 2) and public.conta_clave_numero(i.number_text) = q.num))
+                   and round(i.total, 2) = round(hh.grand_total, 2) and public.conta_clave_numero(i.number_text) = q.num and abs(hh.invoice_date - i.issue_date) <= 3))
          and (((q.num = v_num or (length(q.num) >= 12 and right(v_num, length(q.num)) = q.num)) and (q.suyo or q.total))
               or (q.total and coalesce(q.dias, 0) <= case when q.suyo then 20 else 3 end))) then
       return jsonb_build_object('segura', false, 'motivo', 'Se parece a otra que ya está: la mira una persona para no apuntarla dos veces.');
