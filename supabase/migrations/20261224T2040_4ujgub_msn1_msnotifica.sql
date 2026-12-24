@@ -1,6 +1,6 @@
--- supabase/migrations/20261223T2330_4ujgub_msn1_msnotifica.sql
+-- supabase/migrations/20261224T2040_4ujgub_msn1_msnotifica.sql
 --
--- MSN1 · Lo que manda MsNotifica entra en Sumied (Julio, 23/12). MsNotifica recoge las notificaciones electrónicas de los clientes
+-- MSN1 · Lo que manda MsNotifica entra en Sumied (Julio, 23 y 24/12). Va detrás del buzón (NOT1, 2030). MsNotifica recoge las notificaciones electrónicas de los clientes
 -- del despacho y, por cada una, hace un POST a una dirección web con un JSON y un ZIP en base64 con los documentos; espera un 200,
 -- reintenta hasta cinco veces (una por hora) y deja reenviar a mano (https://msnotifica.com/integraciones/).
 --
@@ -8,7 +8,7 @@
 --      clave: la dirección entera se enseña una vez, al crearla. Crear otra anula la anterior.
 --   2. conta_msnotifica_entrada: cada envío, tal como llegó (sin el ZIP, que va al bucket privado). Uno repetido no se duplica:
 --      suma en «veces».
---   3. conta_msnotifica_apuntar: en UNA transacción, el envío, la tarea del CRM y sus documentos. Si algo falla no queda nada a
+--   3. conta_msnotifica_apuntar: en UNA transacción, el envío, la notificación en el buzón y sus documentos. Si algo falla no queda nada a
 --      medias, la función contesta 500 y MsNotifica lo repite.
 --
 -- Los campos son los del ejemplo que MsNotifica enseña en esa página (una simulación de 2024; captura de Julio, 23/12):
@@ -16,12 +16,13 @@
 -- No trae el NIF ni el plazo. El cliente se busca por un NIF, si viene en alguna parte, y si no por el nombre de «Notificado»: solo vale
 -- si es de un cliente del despacho y de uno solo.
 --
--- Lo que NO hace, a propósito: la notificación no entra todavía en la bandeja de Certificados y notificaciones. Allí solo la abre una
--- persona y el plazo para abrirla sale de la puesta a disposición, y falta saber con un envío real qué día es «Fecha» y si «ACEPTADA»
--- quiere decir que ya está abierta.
+-- En el buzón entra «por revisar»: Sumied no la abre ni le pone plazo. «ACEPTADA» y la fecha se guardan como las dice MsNotifica; una persona
+-- mira el documento, dice qué día se abrió y pone el plazo. Mientras no lo haga, el aviso sale cada día hábil (NOT1).
+--
+-- APAGADO: hasta que el administrador cree la dirección (conta_msnotifica_direccion_crear) no hay clave viva y todo envío recibe un 401.
 --
 -- Solo añade. Nada se envía a clientes. Nada en el camino del pedido.
--- Vuelta atrás: supabase/vuelta-atras/20261223T2330_4ujgub_msn1_msnotifica.down.sql
+-- Vuelta atrás: supabase/vuelta-atras/20261224T2040_4ujgub_msn1_msnotifica.down.sql
 
 -- ── 1 · La dirección ─────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -46,17 +47,18 @@ create table if not exists public.conta_msnotifica_entrada (
   cuerpo        jsonb not null,
   nifs          text[] not null default '{}',
   party_id      uuid,
-  tarea_id      uuid references public.conta_crm_tarea(id) on delete set null,
+  notificacion_id uuid references public.conta_cyn_notificacion(id) on delete set null,
   recibida_at   timestamptz not null default now(),
   veces         integer not null default 1,
   ultima_at     timestamptz not null default now(),
   unique (account_id, huella)
 );
+create index if not exists conta_msnotifica_entrada_notif_idx on public.conta_msnotifica_entrada (notificacion_id);
 create index if not exists conta_msnotifica_entrada_fecha_idx on public.conta_msnotifica_entrada (account_id, recibida_at desc);
 comment on table public.conta_msnotifica_entrada is
-  'MSN1 · Cada envío de MsNotifica, tal como llegó y sin el ZIP (sus documentos cuelgan de la tarea). huella: sha256 del envío sin el ZIP (con el ID del mensaje dentro); el mismo otra vez solo suma en veces.';
+  'MSN1 · Cada envío de MsNotifica, tal como llegó y sin el ZIP (sus documentos cuelgan de la notificación). huella: sha256 del envío sin el ZIP (con el ID del mensaje dentro); el mismo otra vez solo suma en veces.';
 
--- Las dos son del servidor: los envíos llevan datos fiscales y se ven por su tarea, con los permisos de la tarea.
+-- Las dos son del servidor: los envíos llevan datos fiscales y se ven por su notificación, con los permisos de la notificación.
 alter table public.conta_msnotifica_direccion enable row level security;
 alter table public.conta_msnotifica_entrada enable row level security;
 revoke all on public.conta_msnotifica_direccion, public.conta_msnotifica_entrada from anon, authenticated;
@@ -112,24 +114,34 @@ language sql stable security definer set search_path = public as $$
   having count(*) = 1
 $$;
 
--- Cuelga de la tarea los documentos que todavía no estén.
-create or replace function public._conta_msnotifica_colgar(p_cuenta uuid, p_tarea uuid, p_archivos jsonb) returns void
+-- Cuelga de la notificación los documentos que todavía no estén.
+create or replace function public._conta_msnotifica_colgar(p_cuenta uuid, p_notificacion uuid, p_archivos jsonb) returns void
 language sql security definer set search_path = public as $$
   insert into public.conta_crm_archivo (account_id, objeto, objeto_id, ruta, nombre, tipo_mime, bytes)
-  select p_cuenta, 'tarea', p_tarea, a ->> 'ruta', left(a ->> 'nombre', 255), a ->> 'tipo_mime', (a ->> 'bytes')::bigint
+  select p_cuenta, 'notificacion', p_notificacion, a ->> 'ruta', left(a ->> 'nombre', 255), a ->> 'tipo_mime', (a ->> 'bytes')::bigint
     from jsonb_array_elements(p_archivos) with ordinality x(a, orden)
    where not exists (select 1 from public.conta_crm_archivo y where y.ruta = a ->> 'ruta')
    order by orden
 $$;
+
+-- «05/05/2024 10:56:28», hora de Madrid. Si no se entiende, nulo.
+create or replace function public._conta_msnotifica_fecha(p text) returns timestamptz
+language plpgsql stable set search_path = public as $$
+begin
+  if p !~ '^\s*\d{1,2}/\d{1,2}/\d{4}( \d{1,2}:\d{2}(:\d{2})?)?\s*$' then return null; end if;
+  return to_timestamp(btrim(p), 'DD/MM/YYYY HH24:MI:SS')::timestamp at time zone 'Europe/Madrid';
+exception when others then return null;
+end $$;
 
 -- p_archivos: [{"ruta", "nombre", "tipo_mime", "bytes"}], ya subidos al bucket conta-crm. p_avisos: lo que no se ha podido abrir.
 create or replace function public.conta_msnotifica_apuntar(p_cuenta uuid, p_huella text, p_cuerpo jsonb, p_nifs text[],
                                                           p_archivos jsonb, p_avisos text[] default '{}') returns jsonb
 language plpgsql security definer set search_path = public as $$
 declare
-  v_id uuid; v_nueva boolean; v_party uuid; v_cliente text; v_tarea uuid; v_resp uuid; v_n int := jsonb_array_length(p_archivos);
+  v_id uuid; v_nueva boolean; v_party uuid; v_notif uuid; v_resp uuid; v_n int := jsonb_array_length(p_archivos); v_fecha timestamptz; v_por text := 'NIF';
   v_m jsonb := case when jsonb_typeof(p_cuerpo -> 'mensaje') = 'object' then p_cuerpo -> 'mensaje' else '{}'::jsonb end;
-  v_notificado text := nullif(btrim(v_m ->> 'Notificado'), ''); v_emisor text := nullif(btrim(v_m ->> 'Emisor'), ''); v_por text := 'NIF';
+  v_notificado text := left(nullif(btrim(v_m ->> 'Notificado'), ''), 200); v_emisor text := left(nullif(btrim(v_m ->> 'Emisor'), ''), 120);
+  v_via text := case when v_emisor ~* '(seguridad social|tgss|inss)' then 'seg_social' else 'otra' end;
 begin
   if auth.uid() is not null then raise exception 'Solo el servidor apunta lo que manda MsNotifica.' using errcode = '42501'; end if;
   if exists (select 1 from jsonb_array_elements(p_archivos) a where coalesce(a ->> 'ruta', '') not like p_cuenta::text || '/%') then
@@ -139,58 +151,68 @@ begin
   insert into public.conta_msnotifica_entrada as e (account_id, huella, cuerpo, nifs)
   values (p_cuenta, p_huella, p_cuerpo, coalesce(p_nifs, '{}'))
   on conflict (account_id, huella) do update set veces = e.veces + 1, ultima_at = now()
-  returning e.id, e.veces = 1, e.tarea_id into v_id, v_nueva, v_tarea;
+  returning e.id, e.veces = 1, e.notificacion_id into v_id, v_nueva, v_notif;
   if not v_nueva then
-    -- El mismo envío otra vez: si ahora trae un documento que no llegó, se cuelga de su tarea.
-    if v_tarea is not null then perform public._conta_msnotifica_colgar(p_cuenta, v_tarea, p_archivos); end if;
-    return jsonb_build_object('resultado', 'repetida', 'tarea_id', v_tarea);
+    -- El mismo envío otra vez: si ahora trae un documento que no llegó, se cuelga de su notificación.
+    if v_notif is not null then perform public._conta_msnotifica_colgar(p_cuenta, v_notif, p_archivos); end if;
+    return jsonb_build_object('resultado', 'repetida', 'notificacion_id', v_notif);
   end if;
 
   v_party := public._conta_msnotifica_cliente(p_cuenta, p_nifs);
   if v_party is null then
     v_party := public._conta_msnotifica_cliente_nombre(p_cuenta, v_notificado); v_por := 'nombre';
   end if;
-  if v_party is not null then
-    select p.name into v_cliente from public.party p where p.id = v_party and p.account_id = p_cuenta;
-    select r.user_id into v_resp from public.conta_crm_responsable_de(p_cuenta, v_party, 'fiscal') r;
-  end if;
-  -- Sin cliente o sin quien lo lleve: quien recibe las tareas sin responsable (ajuste de Certificados y notificaciones).
-  if v_resp is null then
-    select a.responsable_id into v_resp from public.conta_cyn_ajuste a
-     where a.account_id = p_cuenta and public._conta_crm_usuario_activo(p_cuenta, a.responsable_id);
-  end if;
+  v_resp := public._conta_cyn_responsable(p_cuenta, v_party, v_via);
+  -- Sin fecha que se entienda, o del futuro: la de recepción.
+  v_fecha := coalesce(least(public._conta_msnotifica_fecha(v_m ->> 'Fecha'), now()), now());
 
-  insert into public.conta_crm_tarea (account_id, party_id, titulo, detalle, vence_at, responsable_id, prioridad, etiquetas,
-                                      origen, auto_clave, auto_motivo)
-  values (p_cuenta, v_party,
-          left(concat_ws(' · ', 'Revisar notificación', left(v_emisor, 80), coalesce(nullif(btrim(v_cliente), ''), left(v_notificado, 80)),
-                         case when v_party is null then 'cliente por identificar' end), 200),
-          concat_ws(E'\n\n',
-            nullif(concat_ws(E'\n', 'Asunto: ' || left(nullif(btrim(v_m ->> 'Asunto'), ''), 500), 'Notificado: ' || left(v_notificado, 200),
-                             'Fecha que da MsNotifica: ' || left(nullif(v_m ->> 'Fecha', ''), 40), 'Estado en MsNotifica: ' || left(nullif(v_m ->> 'Estado', ''), 60)), ''),
-            left(nullif(btrim(v_m ->> 'Cuerpo'), ''), 2000),
-            'La ha mandado MsNotifica con ' || case v_n when 0 then 'ningún documento' when 1 then '1 documento' else v_n || ' documentos' end || '.',
+  insert into public.conta_cyn_notificacion (account_id, party_id, organismo, via, asunto, detalle, puesta_at, abrir_hasta, responsable_id, origen, origen_ref, notificado, estado_origen)
+  values (p_cuenta, v_party, coalesce(v_emisor, 'Organismo sin decir'), v_via, coalesce(left(nullif(btrim(v_m ->> 'Asunto'), ''), 300), 'Notificación sin asunto'),
+          left(concat_ws(E'\n\n',
+            'La ha mandado MsNotifica con ' || case v_n when 0 then 'ningún documento' when 1 then '1 documento' else v_n || ' documentos' end
+              || coalesce(' y la fecha ' || left(nullif(v_m ->> 'Fecha', ''), 40), '') || '.',
             case when v_party is null then 'Sumied no ha podido saber de qué cliente es: míralo en el documento.'
                  else 'Cliente encontrado por su ' || v_por || ': compruébalo con el documento.' end,
-            'Mira el plazo en el documento: puede estar ya corriendo. La fecha de esta tarea es para revisarla, no el plazo del organismo.',
-            nullif(array_to_string(p_avisos, E'\n'), '')),
-          (public._conta_crm_habiles((now() at time zone 'Europe/Madrid')::date, 1) + time '12:00') at time zone 'Europe/Madrid',
-          v_resp, 3, array['notificación', 'MsNotifica'], 'automatica', 'msnotifica:' || v_id::text, 'plazo')
-  returning id into v_tarea;
-
-  perform public._conta_msnotifica_colgar(p_cuenta, v_tarea, p_archivos);
-
-  update public.conta_msnotifica_entrada set party_id = v_party, tarea_id = v_tarea where id = v_id;
-  return jsonb_build_object('resultado', 'creada', 'tarea_id', v_tarea, 'party_id', v_party, 'responsable_id', v_resp);
+            nullif(array_to_string(p_avisos, E'\n'), ''),
+            -- Lo último: si no cabe, se corta (entero está en la entrada). La tabla no admite un certificado pegado.
+            replace(nullif(btrim(v_m ->> 'Cuerpo'), ''), '-----BEGIN', '')), 1000),
+          v_fecha, v_fecha + interval '10 days', v_resp, 'msnotifica', p_huella, v_notificado, left(nullif(btrim(v_m ->> 'Estado'), ''), 60))
+  returning id into v_notif;
+  perform public._conta_msnotifica_colgar(p_cuenta, v_notif, p_archivos);
+  update public.conta_msnotifica_entrada set party_id = v_party, notificacion_id = v_notif where id = v_id;
+  return jsonb_build_object('resultado', 'creada', 'notificacion_id', v_notif, 'party_id', v_party, 'responsable_id', v_resp);
 end $$;
 
-revoke all on function public.conta_msnotifica_direccion_crear(uuid) from public, anon;
-grant execute on function public.conta_msnotifica_direccion_crear(uuid) to authenticated;
+-- ── 5 · Cómo está la conexión, y apagarla ────────────────────────────────────────────────────────────────────────────
+
+create or replace function public.conta_msnotifica_estado(p_cuenta uuid) returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+begin
+  if not coalesce(p_cuenta = any (public.current_user_account_ids()::uuid[]), false) then raise exception 'Esta cuenta no es tuya.' using errcode = '42501'; end if;
+  return jsonb_build_object(
+    'puede', coalesce(public._conta_crm_admin_de(p_cuenta), false),
+    'encendida_desde', (select creada_at from public.conta_msnotifica_direccion where account_id = p_cuenta and anulada_at is null),
+    'recibidas', (select count(*) from public.conta_msnotifica_entrada where account_id = p_cuenta),
+    'ultima_at', (select max(ultima_at) from public.conta_msnotifica_entrada where account_id = p_cuenta));
+end $$;
+
+create or replace function public.conta_msnotifica_apagar(p_cuenta uuid) returns boolean
+language plpgsql security definer set search_path = public as $$
+begin
+  if not coalesce(public._conta_crm_admin_de(p_cuenta), false) then
+    raise exception 'Solo quien cambia los ajustes del despacho apaga MsNotifica.' using errcode = '42501';
+  end if;
+  update public.conta_msnotifica_direccion set anulada_at = now() where account_id = p_cuenta and anulada_at is null;
+  return found;
+end $$;
+
+revoke all on function public.conta_msnotifica_direccion_crear(uuid), public.conta_msnotifica_estado(uuid), public.conta_msnotifica_apagar(uuid) from public, anon;
+grant execute on function public.conta_msnotifica_direccion_crear(uuid), public.conta_msnotifica_estado(uuid), public.conta_msnotifica_apagar(uuid) to authenticated;
 revoke all on function public._conta_msnotifica_cliente(uuid, text[]), public._conta_msnotifica_clave_nombre(text), public._conta_msnotifica_cliente_nombre(uuid, text),
-  public._conta_msnotifica_colgar(uuid, uuid, jsonb) from public, anon, authenticated;
+  public._conta_msnotifica_colgar(uuid, uuid, jsonb), public._conta_msnotifica_fecha(text) from public, anon, authenticated;
 revoke all on function public.conta_msnotifica_apuntar(uuid, text, jsonb, text[], jsonb, text[]) from public, anon, authenticated;
 grant execute on function public._conta_msnotifica_cliente(uuid, text[]), public._conta_msnotifica_clave_nombre(text), public._conta_msnotifica_cliente_nombre(uuid, text),
-  public._conta_msnotifica_colgar(uuid, uuid, jsonb) to service_role;
+  public._conta_msnotifica_colgar(uuid, uuid, jsonb), public._conta_msnotifica_fecha(text) to service_role;
 grant execute on function public.conta_msnotifica_apuntar(uuid, text, jsonb, text[], jsonb, text[]) to service_role;
 
 do $$ begin

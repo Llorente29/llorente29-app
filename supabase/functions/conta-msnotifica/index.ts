@@ -5,8 +5,8 @@
 // de la que solo guarda la huella; sin una clave viva, 401 y no se guarda nada. MsNotifica no dice si firma sus envíos: cuando se
 // sepa, se comprueba también la firma.
 //
-// Se contesta 200 SOLO cuando el envío está guardado y su tarea creada. Si algo falla, 500: MsNotifica lo repite cada hora, hasta
-// cinco veces. Un envío repetido no crea otra tarea (la huella del mensaje es única por cuenta).
+// Se contesta 200 SOLO cuando el envío está guardado y su notificación en el buzón. Si algo falla, 500: MsNotifica lo repite cada hora, hasta
+// cinco veces. Un envío repetido no crea otra notificación (la huella del mensaje es única por cuenta).
 // En ningún registro va la clave, un NIF ni el contenido de una notificación.
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -28,7 +28,7 @@ async function sha256(b: Uint8Array): Promise<string> {
   return [...new Uint8Array(await crypto.subtle.digest('SHA-256', b))].map((x) => x.toString(16).padStart(2, '0')).join('')
 }
 
-/** Los documentos de un ZIP. Uno que no se puede abrir, o que no cabe, no para el envío: se guarda el ZIP y se dice en la tarea. */
+/** Los documentos de un ZIP. Uno que no se puede abrir, o que no cabe, no para el envío: se guarda el ZIP y se dice en la notificación. */
 function abrir(zipB64: string, avisos: string[]): { nombre: string; bytes: Uint8Array }[] {
   let zip: Uint8Array
   try { zip = deB64(zipB64) } catch { avisos.push('Los documentos han llegado dañados: descárgalos en MsNotifica.'); return [] }
