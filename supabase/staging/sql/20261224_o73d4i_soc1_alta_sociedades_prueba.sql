@@ -451,5 +451,5 @@ do $$ begin
   if (select antes from _s1f) <> md5(pg_get_functiondef('public._conta_traer_comparar(uuid)'::regprocedure)) then raise exception 'PRUEBA SOC1 · 9: comparar no vuelve a como estaba.'; end if;
   raise notice 'PRUEBA SOC1 · 9: la vuelta atrás. OK';
 end $$;
-rollback;
 \echo 'PRUEBA SOC1: todo OK, y no queda nada.'
+rollback;
