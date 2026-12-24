@@ -9,6 +9,7 @@
 // con los límites de previsión social de cada partícipe (art. 84.2.2.º) y el
 // mínimo por edad de cada cónyuge (art. 84.2.3.º).
 
+import { soloPorEdad } from './deduccionesMadrid'
 import { calcular, type Casillas, type ConDiscapacidad, type Datos, type Prevision, type Resultado } from './calcular'
 import type { Parametros } from './parametros2025'
 
@@ -89,6 +90,20 @@ function sumaObjetos<T extends object>(xs: (T | undefined)[]): T | undefined {
   return r as T
 }
 
+/** Las de Madrid en la conjunta: cada uno las suyas según su edad, listas seguidas e importes sumados, y nadie más en la unidad con bases aparte. */
+function madridDe(ms: readonly Miembro[]): Datos['deduccionesMadrid'] {
+  const l = ms.flatMap((m) => (m.datos.deduccionesMadrid ? [soloPorEdad(m.datos.deduccionesMadrid, m.datos.edad)] : []))
+  if (!l.length) return undefined
+  const empleada = l.flatMap((x) => x.empleadaDeHogar ?? []), unidad = l.find((x) => x.unidad)?.unidad
+  const r: Record<string, unknown> = { ...sumaObjetos(l) }
+  for (const x of l) for (const [k, y] of Object.entries(x)) if (Array.isArray(y)) r[k] = l.flatMap((z) => (z as Record<string, unknown[] | undefined>)[k] ?? [])
+  if (empleada.length) r.empleadaDeHogar = { cuotas: empleada.reduce((a, x) => a + x.cuotas, 0), numerosa: empleada.some((x) => x.numerosa) }
+  if (unidad) r.unidad = { miembros: unidad.miembros, otrasBases: 0 }
+  // En la suya cada uno puso las bases del otro y de los hijos; en la conjunta van todas en la base de los dos.
+  if (r.dosDescendientes) r.dosDescendientes = { otrasBases: 0 }
+  return r as Datos['deduccionesMadrid']
+}
+
 /** Datos de la individual de un miembro. */
 export function datosIndividual(u: Unidad, i: number): Datos {
   return {
@@ -162,6 +177,7 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
     modulos: ms.flatMap((m, i) => (m.datos.modulos ?? []).map((a) => ({ ...a, titular: i }))),
     agrarias: ms.flatMap((m, i) => (m.datos.agrarias ?? []).map((a) => ({ ...a, titular: i }))),
     actividadEnCeuta: enCeuta > 0 || undefined,
+    deduccionesMadrid: madridDe(ms),
     deduccionesEstatales: sumaObjetos(ms.map((m) => m.datos.deduccionesEstatales)),
     ceutaMelilla: sumaObjetos(ms.map((m) => m.datos.ceutaMelilla)),
     maternidad: junta((d) => d.maternidad),

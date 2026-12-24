@@ -12,6 +12,7 @@
 import type { Parametros, Tramo } from './parametros2025'
 import { Libro, type Pendiente, type ResultadoArrastres } from './arrastres'
 import { calcularAgraria, type ActividadAgraria } from './agrarias'
+import { calcularMadrid, CASILLAS_MADRID, LIMITES_MADRID, soloPorEdad, type DeduccionesMadrid } from './deduccionesMadrid'
 import { tablaRenta } from './modulos2026'
 import { rendimientoModulos, type DatosModulos } from '../../../../../supabase/functions/_shared/estimacion/modulos.ts'
 
@@ -97,6 +98,8 @@ export interface Datos {
   actividadEnCeuta?: boolean
   deduccionesEstatales?: DeduccionesEstatales
   ceutaMelilla?: RentasDeCeuta
+  /** Las deducciones de la Comunidad de Madrid, menos el alquiler (1129) y los ascendientes. */
+  deduccionesMadrid?: DeduccionesMadrid
   actividades?: { casillas: Casillas; inicio?: boolean; titular?: number; modalidad?: 'normal' | 'simplificada' }[]
   /**
    * Rendimientos del trabajo irregulares del art. 18.2 (incluidos ya en
@@ -737,14 +740,16 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
 
     if (auto.alquiler && v('1129') > 0) {
       const a = auto.alquiler
-      pon('1130', Math.min(redondear((v('1129') * a.porcentaje) / 100), a.tope), `Alquiler de vivienda: ${a.porcentaje} %, máximo ${a.tope / 100} €`)
+      const base = Math.max(0, v('0435')) + v('0460'), l = LIMITES_MADRID.acogidosYAlquiler[datos.conjunta ? 'conjunta' : 'individual'], u = datos.deduccionesMadrid?.unidad
+      // Arts. 8 y 18.1: la edad en una conjunta la mira quien la prepara, porque puede ser la del otro.
+      const no = !datos.conjunta && datos.edad >= 40 ? 'es para menores de 40 años' : base > l ? `su base imponible pasa de ${l / 100} €`
+        : u && base + u.otrasBases > LIMITES_MADRID.unidad ? `las bases de la unidad familiar pasan de ${LIMITES_MADRID.unidad / 100} €` : v('1129') * 5 <= base ? 'lo pagado no pasa del 20 % de su base imponible' : null
+      pon('1130', no ? 0 : Math.min(redondear((v('1129') * a.porcentaje) / 100), a.tope), no ? `Alquiler de vivienda: no le corresponde, ${no}` : `Alquiler de vivienda: ${a.porcentaje} %, máximo ${a.tope / 100} €`)
     }
     if (auto.cuidadoAscendientes && datos.ascendientes?.length) {
       const imp = auto.cuidadoAscendientes
       pon('1115', datos.ascendientes.reduce((a, d) => a + redondear(imp * (d.parte ?? 1)), 0), `Cuidado de ascendientes: ${imp / 100} € por cada uno, a partes iguales si son varios (${auto.cita})`)
     }
-    // Las demás deducciones autonómicas aún son dato (casilla «otrasAutonomicas» = 9564).
-    pon('0564', suma('1130', '1115', '9564'), 'Suma de deducciones autonómicas')
   }
 
   // ── Deducciones y cuota líquida (arts. 67–70, 77–78) ──
@@ -803,6 +808,18 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     const como = z.zona === 'la_palma' ? 'Residencia en La Palma (DA 57.ª)' : 'Rentas obtenidas en Ceuta o Melilla (art. 68.4)'
     pon(e, total - Math.floor(total / 2), `${como}: ${p.ceutaMelilla} % de las cuotas que corresponden a esas rentas, mitad estatal`)
     pon(a, Math.floor(total / 2), `${como}: mitad autonómica`)
+  }
+  if (datos.deduccionesMadrid && datos.ccaa !== 'MADRID') throw new Error('Las deducciones de Madrid son solo para quien vive en Madrid')
+  if (auto) {
+    if (datos.deduccionesMadrid) {
+      const suyas = calcularMadrid(datos.conjunta ? datos.deduccionesMadrid : soloPorEdad(datos.deduccionesMadrid, datos.edad), {
+        ejercicio: p.ejercicio, conjunta: !!datos.conjunta, descendientes: datos.descendientes?.length ?? 0, baseImponible: Math.max(0, v('0435')) + v('0460'), baseLiquidable: bLG + v('0510'),
+        cuotaIntegra: v('0546'), otrasDeducciones: suma('0548', '0551', '0553', '0555', '0557', '0503', '0559', '0509', '0561', '0584', '0563', '0566', '1130', '1115', '9564'),
+      })
+      for (const x of suyas) pon(x.casilla, x.importe, x.como)
+    }
+    // Las de las demás comunidades aún son dato: su importe total (9564).
+    pon('0564', suma('1130', '1115', '9564', ...CASILLAS_MADRID), 'Suma de deducciones autonómicas')
   }
   pon('0570', Math.max(0, v('0545') - suma('0547', '0549', '0550', '0552', '0554', '0556', '0502', '0558', '0508', '0560', '0544', '0562', ALQUILER_2026, '0567', '0607', '0608', AUTOCONSUMO_2026, '0565')), 'Cuota líquida estatal')
   pon('0585', suma('0570', '0568', '0582', '0572', '0573', '0574', '0576'), 'Cuota líquida estatal incrementada')
