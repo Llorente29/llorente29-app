@@ -84,6 +84,7 @@
 .bdj-asunto { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--s-t-s); }
 .bdj-resumen { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: var(--s-t-s); color: var(--s-apoyo); }
 .bdj-marcas { display: flex; gap: var(--s-1); align-items: center; flex-wrap: wrap; margin-top: 4px; }
+.bdj-fila { position: relative; } /* lo que solo se lee en voz alta se queda en su fila y no alarga la página */
 /* CRML1 · En la fila, una sola línea de marcas: la etiqueta cede el sitio y la cara de quien la lleva va a la derecha. */
 .bdj-fila .bdj-marcas { flex-wrap: nowrap; overflow: hidden; min-height: 20px; } .bdj-fila .bdj-marca { flex: none; }
 .bdj-fila .bdj-marca-etiqueta { flex: 0 1 auto; min-width: 34px; } .bdj-marca-etiqueta > svg { flex: none; } .bdj-marca-etiqueta > span { overflow: hidden; text-overflow: ellipsis; }
