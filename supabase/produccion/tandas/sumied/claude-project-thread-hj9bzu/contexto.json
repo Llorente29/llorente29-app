@@ -1,0 +1,20 @@
+{
+ "_que": "CAR3 · carga de carteras de QBO · contexto sin medir en producción; el de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T03:10Z",
+ "tanda": {
+  "supabase/migrations/20261224T0600_hj9bzu_car3_nombre_titular.sql": "e42abacf10d03df100cd22f816e84345",
+  "supabase/migrations/20261224T0601_hj9bzu_car3_carga_qbo.sql": "e7d189cd8893f0684e5ce4f99aedd38e"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
