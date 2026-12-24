@@ -3,13 +3,15 @@
  "medido": "2026-12-23T21:00Z",
  "tanda": {
   "supabase/migrations/20261224T0520_clyhw4_mig1f_drive_todas.sql": "1772bd4012df6a05b3814b1d94e0d7b4",
-  "supabase/migrations/20261224T0730_clyhw4_mig1_comprobar.sql": "912153f221747ca7d9ad17136d4d5a75"
+  "supabase/migrations/20261224T0740_clyhw4_mig1g_buscar_rapido.sql": "477b9e146d5989051f41ba14cbe9b95c"
  },
  "contexto": {
   "tablas": [
    "public.conta_drive_conexion"
   ],
-  "funciones": [],
+  "funciones": [
+   "public.conta_drive_por_buscar(integer)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {

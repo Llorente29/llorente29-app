@@ -9,3 +9,5 @@ supabase/migrations/20261224T0460_clyhw4_mig1e_drive_por_partes.sql
 supabase/staging/sql/20261224_clyhw4_mig1e_drive_por_partes_prueba.sql
 supabase/migrations/20261224T0520_clyhw4_mig1f_drive_todas.sql
 supabase/staging/sql/20261224_clyhw4_mig1f_drive_todas_prueba.sql
+supabase/migrations/20261224T0740_clyhw4_mig1g_buscar_rapido.sql
+supabase/staging/sql/20261224_clyhw4_mig1g_buscar_rapido_prueba.sql
