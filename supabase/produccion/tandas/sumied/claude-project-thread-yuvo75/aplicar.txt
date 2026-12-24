@@ -1,0 +1,5 @@
+# EMC7 · El PDF de las facturas que QBO emitió desde Cegid, y su pase al cliente sin repetir. Rama claude/project-thread-yuvo75.
+#
+#   0505  AÑADE la cola, cinco funciones y un cron. CAMBIA, con su respaldo, dos funciones. No toca ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-yuvo75.sql
+supabase/migrations/20261224T0505_yuvo75_emc7_pdf_de_las_traidas.sql

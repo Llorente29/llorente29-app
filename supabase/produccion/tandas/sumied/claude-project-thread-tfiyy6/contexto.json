@@ -1,0 +1,8 @@
+{
+ "_que": "SOC2 · el proceso del alta de sociedades · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T01:15Z",
+ "tanda": {
+  "supabase/migrations/20261224T1200_tfiyy6_soc2_alta_sociedades_proceso.sql": "ac4d4a23c89a4eedbce8e17730b92b68"
+ },
+ "contexto": { "tablas": [], "funciones": ["public.conta_alta_sociedad_traer(uuid,uuid,text,jsonb)", "public.conta_traer_cargar(uuid,text,jsonb,text)"], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}

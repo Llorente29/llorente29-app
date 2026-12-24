@@ -708,7 +708,7 @@ export interface Resumen {
   alDia: boolean
   /** La línea de arriba: «Todo al día» o «Faltan 12 justificantes · 5.120,00 € · 1.020,00 € de IVA en riesgo». */
   linea: string
-  /** El 303 del pendiente más antiguo (o del trimestre de hoy). */
+  /** El 303 del pendiente más antiguo que aún está en plazo (o del trimestre de hoy). */
   plazo: { trimestre: string; hasta: string }
 }
 
@@ -731,7 +731,8 @@ export function resumir(filas: readonly FilaJustificante[], documentos: readonly
   const viejos = pend.filter((f) => f.dias > DIAS_PARA_JUSTIFICAR).length
   const documentosViejos = documentos.filter((x) => diasHabiles(x.llego, hoy) > DIAS_HABILES_PARA_CONTABILIZAR).length
   const alDia = viejos === 0 && documentosViejos === 0
-  const masAntiguo = pend.map((f) => f.fecha).sort()[0] ?? hoy
+  // El plazo que aún corre: un trimestre que ya se presentó no se vuelve a presentar.
+  const masAntiguo = pend.map((f) => f.fecha).sort().find((f) => plazo303(f).hasta >= hoy) ?? hoy
   let linea: string
   if (alDia) {
     linea = pend.length ? `Todo al día · ${plural(pend.length, 'movimiento de esta semana', 'movimientos de esta semana')} aún sin justificante` : 'Todo al día'

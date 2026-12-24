@@ -256,8 +256,8 @@ verify_jwt = false
 [functions.conta-erp10-traer-sola]
 verify_jwt = false
 
-# (23/12) conta-erp10-sociedad-leer · SOC0. Lee una sociedad entera de ERP10 desde el servidor, a pasadas (x-cron-secret, que se comprueba dentro). Solo lee.
-[functions.conta-erp10-sociedad-leer]
+# (24/12) conta-erp10-alta-sociedades · SOC2. Da de alta en Sumied las sociedades de ERP10 de la cola (cron, x-cron-secret, que se comprueba dentro). Solo lee de ERP10.
+[functions.conta-erp10-alta-sociedades]
 verify_jwt = false
 
 # (22/12) conta-erp10-traer-libros · TLA1. Lo mismo con los libros de los autónomos (cron, x-cron-secret, que se comprueba dentro). Solo lee de ERP10.

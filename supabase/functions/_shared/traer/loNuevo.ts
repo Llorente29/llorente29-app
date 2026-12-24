@@ -99,6 +99,24 @@ export function porQueNoSeTrae(a: ApunteT): string | null {
   return null
 }
 
+/** Los trozos para la base (conta_traer_lo_nuevo, 40 asientos como mucho): sus asientos, sus facturas, y solo las cuentas y los terceros que usan. */
+export function trocear(x: { asientos: readonly AsientoParaLaBase[]; facturas: readonly FacturaParaLaBase[]; cuentas: (codigo: string) => string; terceros: TrozoLoNuevo['terceros'] }, porTrozo: number): TrozoLoNuevo[] {
+  const trozos: TrozoLoNuevo[] = []
+  for (let i = 0; i < x.asientos.length; i += porTrozo) {
+    const as = x.asientos.slice(i, i + porTrozo)
+    const claves = new Set(as.map((a) => `${a.clave}|${a.fecha}`))
+    const fs = x.facturas.filter((f) => f.asiento && claves.has(f.asiento))
+    const usadas = new Set(as.flatMap((a) => a.apuntes.map((y) => y.cuenta)).filter((c) => c.trim()))
+    const nifs = new Set(fs.map((f) => f.nif).filter(Boolean))
+    trozos.push({
+      version: 1, asientos: as, facturas: fs,
+      cuentas: [...usadas].sort().map((codigo) => ({ codigo, nombre: x.cuentas(codigo) })),
+      terceros: x.terceros.filter((t) => usadas.has(t.codigo) || (t.nif && nifs.has(t.nif))),
+    })
+  }
+  return trozos
+}
+
 /**
  * Lo nuevo de ERP10 entre dos días (AAAA-MM-DD): lo leído, menos lo conocido, en la forma de la carga.
  * `porTrozo`: cuántos asientos van en cada llamada a la base.
@@ -185,20 +203,7 @@ export function loNuevo(leido: { subcuentas: readonly SubcuentaT[]; apuntes: rea
     for (const t of datos.terceros) terceros.set(t.codigo, t)
   }
 
-  // Los trozos: sus asientos, sus facturas, y solo las cuentas y los terceros que usan.
-  const trozos: TrozoLoNuevo[] = []
-  for (let i = 0; i < asientos.length; i += porTrozo) {
-    const as = asientos.slice(i, i + porTrozo)
-    const claves = new Set(as.map((a) => `${a.clave}|${a.fecha}`))
-    const fs = lasFacturas.filter((f) => f.asiento && claves.has(f.asiento))
-    const usadas = new Set(as.flatMap((a) => a.apuntes.map((x) => x.cuenta)).filter((c) => c.trim()))
-    const nifs = new Set(fs.map((f) => f.nif).filter(Boolean))
-    trozos.push({
-      version: 1, asientos: as, facturas: fs,
-      cuentas: [...usadas].sort().map((codigo) => ({ codigo, nombre: cuentas.get(codigo) ?? nombreSub.get(codigo) ?? '' })),
-      terceros: [...terceros.values()].filter((t) => usadas.has(t.codigo) || (t.nif && nifs.has(t.nif))),
-    })
-  }
+  const trozos = trocear({ asientos, facturas: lasFacturas, cuentas: (c) => cuentas.get(c) ?? nombreSub.get(c) ?? '', terceros: [...terceros.values()] }, porTrozo)
   return { filas, noSe: noSeDocs.map((x) => x.motivo), noSeDocs, saltados, trozos, total: filas.reduce((s, f) => s + f.importe, 0) }
 }
 

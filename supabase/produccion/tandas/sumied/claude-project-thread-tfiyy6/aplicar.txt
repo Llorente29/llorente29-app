@@ -1,0 +1,6 @@
+# SOC2 · Lo que le falta a la base para que las sociedades de la cola entren solas. Rama claude/project-thread-tfiyy6. Se ensaya y se aplica desde main, antes de fusionar.
+#   1200  CAMBIA conta_alta_sociedad_traer, con su respaldo (no la llama nadie todavía). AÑADE conta_alta_sociedad_despertar y su cron: con la cola vacía, no hace nada.
+#         CAMBIA conta_traer_cargar, con su respaldo: un tercero sin NIF que ya dejó otra carga en esa cuenta no se repite en cada ejercicio.
+# No escribe en ninguna fila que ya exista. Nada en el camino del pedido. En ERP10 solo se lee.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-tfiyy6.sql
+supabase/migrations/20261224T1200_tfiyy6_soc2_alta_sociedades_proceso.sql
