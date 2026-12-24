@@ -142,7 +142,7 @@ export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: str
                     : conMes ? (medio === 'enlace' ? `En ${mesLargo(suyos.meses[0].mes)} se prepara su nota y el enlace se envía desde aquí.` : `Entra en la nota de ${mesLargo(suyos.meses[0].mes)}, que se carga el ${diaMes(suyos.meses[0].cargoEl)}.`)
                     : medio === 'enlace' ? 'Lleva su propia nota y se le manda ahora con el enlace de pago.'
                     : `Lleva su propia nota: se le avisa y se carga a la cuenta de su mandato el ${diaMes(sumarHabiles(hoy, 3))}.`}
-                  {visto ? ' Pedirá el visto bueno de un autorizado.' : ''}
+                  {visto ? ` Pedirá el visto bueno de un autorizado.${conMes && medio === 'domiciliacion' ? ' Si lo da tarde, pasa al siguiente mes sin cobrar.' : ''}` : ''}
                   {reaprobar.length > 0 ? ` El cobro de ${reaprobar.map((m) => mesLargo(m.mes)).join(' y ')} ya está aprobado: al apuntarlo, hay que volver a aprobarlo.` : ''}
                 </p>
               )}
