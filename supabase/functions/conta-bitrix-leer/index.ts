@@ -19,6 +19,7 @@
 //   · BTAR · { accion: 'clave_tareas', cuenta, url } — una persona pega el
 //     webhook aparte para leer las tareas (de un administrador de Bitrix24,
 //     con task, im y disk). Se comprueba y se guarda en Vault, aparte.
+//   · CHAT433 · chat_leer (con la clave de servicio): copia el chat 433 (altas y bajas), solo para el servicio (chat.ts).
 //   · tarea_traer (BTAR, con la clave de servicio): trae una tarea de Bitrix24 como tarea de Sumied (traerTarea.ts).
 //
 // La cuenta de demostración solo lee el Bitrix24 de pruebas (salida.ts).
@@ -39,6 +40,7 @@ import { contarCertificados, contarTramo, permisosDeTareas, porQueNoVale } from 
 import { BYTES_MAX, dondeSeBaja, embudoDe, leerTarea, rutaDe, tareasSinTerminar, tipoDe } from './traerTarea.ts'
 import { revisarClave } from './clave.ts'
 import { puedeLeer, type Entorno } from './salida.ts'
+import { CHAT, CUENTA_DEL_CHAT, RELEIDOS, leerChat, type Mensaje } from './chat.ts'
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
@@ -226,6 +228,53 @@ Deno.serve(async (req) => {
     } catch (e) {
       console.error('[conta-bitrix-leer] recuento_tareas', e instanceof Error ? e.message : String(e))
       return json(500, { error: e instanceof Error ? e.message : 'No se ha podido contar.' })
+    }
+  }
+
+  // CHAT433 (24/12) · El chat de altas y bajas de QBO. Con la clave de servicio, desde su workflow en main. De Bitrix24 solo
+  // lee ese chat, con el webhook de tareas (permiso «im»); lo guarda para el servicio y devuelve solo números.
+  if (cuerpo.accion === 'chat_leer') {
+    const clave = revisarClave(req.headers.get('x-internal-key'), {
+      antigua: Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '', nuevas: Deno.env.get('SUPABASE_SECRET_KEYS') ?? '',
+    })
+    if (!clave.vale) return json(403, { error: `El chat solo se lee desde su workflow, con la clave de servicio: ${clave.porque}.` })
+    if (cuenta !== CUENTA_DEL_CHAT) return json(400, { error: 'Ese chat es de otra cuenta.' })
+    const pedido = cuerpo.desde ? Number(cuerpo.desde) : null
+    if (pedido !== null && (!Number.isInteger(pedido) || pedido <= 0)) return json(400, { error: '«desde» es el id de un mensaje.' })
+    try {
+      const hasta = Date.now() + 80_000
+      const { data: sec, error: secErr } = await admin.rpc('conta_crm_secreto', { p_account: cuenta, p_crm: CRM })
+      if (secErr) throw new Error('No se ha podido leer la conexión.')
+      const s = (sec as { entorno: Entorno; url: string }[] | null)?.[0]
+      if (!s?.url) return json(400, { error: 'Esta cuenta no tiene conectado Bitrix24.' })
+      const puerta = await puedeLeer(admin, cuenta, s.entorno)
+      if (!puerta.lee) return json(400, { error: puerta.porque })
+      const { data: url, error: eClave } = await admin.rpc('conta_crm_tareas_clave_secreto', { p_account: cuenta })
+      if (eClave || typeof url !== 'string' || !url) return json(400, { error: 'Falta el webhook de tareas en «Copia de Bitrix24».' })
+      const delChat = () => admin.from('conta_bitrix_chat_mensaje').select('mensaje_id', { count: 'exact' }).eq('account_id', cuenta).eq('chat_id', CHAT)
+      // Sin «desde», se empieza unos mensajes antes del mayor guardado; con «todo» o sin nada guardado, por el principio.
+      let desde = pedido
+      if (desde === null) {
+        const { data, error } = await delChat().order('mensaje_id', { ascending: false }).limit(RELEIDOS)
+        if (error) throw new Error(`No se ha podido mirar lo guardado (${error.code}).`)
+        desde = cuerpo.todo === true ? 1 : Number((data as { mensaje_id: number }[]).at(-1)?.mensaje_id ?? 1)
+      }
+      const tramo = await leerChat(fetch, url, {
+        desde, esperar, hayTiempo: () => Date.now() < hasta,
+        guardar: async (mensajes: Mensaje[]) => {
+          const ahora = new Date().toISOString()
+          const { error } = await admin.from('conta_bitrix_chat_mensaje')
+            .upsert(mensajes.map((m) => ({ ...m, account_id: cuenta, chat_id: CHAT, leido_at: ahora })), { onConflict: 'account_id,chat_id,mensaje_id' })
+          if (error) throw new Error(`No se ha podido guardar (${error.code}).`)
+        },
+      })
+      const { count, error: eCuenta } = await delChat().limit(1)
+      if (eCuenta) throw new Error(`No se ha podido contar lo guardado (${eCuenta.code}).`)
+      return json(200, { ok: true, ...tramo, guardados: count ?? 0 })
+    } catch (e) {
+      const porque = e instanceof Error ? e.message : 'No se ha podido leer el chat.'
+      console.error('[conta-bitrix-leer] chat', porque)
+      return json(500, { error: porque })
     }
   }
 

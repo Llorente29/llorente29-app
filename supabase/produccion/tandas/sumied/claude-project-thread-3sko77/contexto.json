@@ -1,0 +1,16 @@
+{
+ "_que": "CHAT433 · solo añade una tabla del servicio para la copia del chat 433 de Bitrix24. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-24T15:00Z",
+ "tanda": {
+  "supabase/migrations/20261224T2350_3sko77_bitrix_chat433.sql": "dc64acc9a3fc6c1253d8c9b37644de76"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}
