@@ -14,7 +14,7 @@
 
 import type { ApunteT, FacturaT, SubcuentaT } from '../erp10Traer.ts'
 import { aprenderProveedores } from './aprender.ts'
-import { aPagar, casarLosDeUno, enOrden, type ApunteDelTercero } from './casarPagos.ts'
+import { casarLosDeUno, enOrden, type ApunteDelTercero } from './casarPagos.ts'
 import { clasificarFacturas, diarioDeLaConexion, facturaDeLaConexion, iso, libroDeLaConexion, planDeLaConexion, tercerosDeLaConexion, type Libro } from './conexion.ts'
 import { claveErp10, trocear, type TrozoLoNuevo } from './loNuevo.ts'
 import { paraLaBase, type CargaParaLaBase, type DatosDeLaCarga } from './paraLaBase.ts'
@@ -48,8 +48,10 @@ export const esCierre = (a: ApunteT) => a.fecha % 10000 === 1231 && (a.tipo === 
 const claseDe = (cuenta: string): 'proveedor' | 'cliente' | null => (/^4[01]/.test(cuenta) ? 'proveedor' : /^4[34]/.test(cuenta) ? 'cliente' : null)
 
 /**
- * Lo que le queda a cada factura, en céntimos: sus pagos casados si lo que queda da el saldo de su cuenta; si no, el saldo repartido entre sus
- * facturas, de la más nueva a la más antigua. Nunca suma más que el saldo. Las que no tienen cuenta de tercero no salen: no se sabe.
+ * Lo que le queda a cada factura, en céntimos: lo que dejan sus pagos casados. Si eso suma más que el saldo de su cuenta, hay pagos que no dicen qué
+ * pagan: el saldo se reparte entre las que quedaban, de la más nueva a la más antigua. Si suma menos, el resto es deuda de facturas que no se han leído
+ * (de antes del primer ejercicio): no se le carga a ninguna, que una pagada saldría a pagar otra vez. Nunca suma más que el saldo. Las que no tienen
+ * cuenta de tercero no salen: no se sabe.
  */
 export function pendientes(apuntes: readonly ApunteT[], facturas: readonly { f: FacturaT; factura: Factura }[]): Map<Factura, number> {
   const deCuenta = new Map<string, Factura[]>()
@@ -74,10 +76,8 @@ export function pendientes(apuntes: readonly ApunteT[], facturas: readonly { f: 
     const saldo = Math.max(clase === 'cliente' ? saldos.get(cuenta) ?? 0 : -(saldos.get(cuenta) ?? 0), 0)
     if (saldo === 0) { for (const f of suyas) out.set(f, 0); continue }
     const { pend } = casarLosDeUno(suyas, lineas.get(cuenta) ?? [], clase)
-    const casado = suyas.map((f) => Math.max(pend.get(f) ?? 0, 0))
-    if (casado.reduce((s, x) => s + x, 0) === saldo) { suyas.forEach((f, i) => out.set(f, casado[i])); continue }
     let resto = saldo
-    for (const f of [...suyas].reverse()) { const p = Math.min(resto, Math.max(aPagar(f), 0)); out.set(f, p); resto -= p }
+    for (const f of [...suyas].reverse()) { const p = Math.min(resto, Math.max(pend.get(f) ?? 0, 0)); out.set(f, p); resto -= p }
   }
   return out
 }

@@ -8,7 +8,7 @@
 // escribe únicamente por conta_alta_sociedad_*, que comprueba el turno en cada llamada. Todo lo hecho queda en la base: si la pasada se corta, la
 // siguiente mira cómo está (la carga a medias se sigue, lo que ya entró no se repite) y continúa.
 //
-// No hay red, reloj ni base de verdad dentro: llegan en `Contexto`. Lo prueba tests/conta/erp10/altaSociedad.test.ts.
+// No hay red ni base de verdad dentro: llegan en `Contexto`. Lo prueba tests/conta/erp10/altaSociedad.test.ts.
 
 import { causaDeError } from './erp10AltaCausa.ts'
 import { fichaDeParametros, leerResumen, leerSociedad, periodoDelIva, type Cursor, type LectorSociedad } from './erp10LeerSociedad.ts'
@@ -48,7 +48,7 @@ export const LIMITE_MS = 135_000
 const TOPE_PAGINA_MS = 55_000, MS_PAGINA = 78_000
 /** Las llamadas a la base que pueden llegar a su tope de 55 s, y las cortas (seguir una carga o meter 40 asientos son unos 4 s). */
 const LARGA_MS = 58_000, CORTA_MS = 25_000
-const ESPERA_MS = 5_000
+const ESPERA_MS = 5_000, EN_COLA_MS = 45 * 60_000
 
 export interface Resultado {
   /** «sigue»: ha avanzado y le queda. «espera»: los libros se están dando por buenos en segundo plano. */
@@ -65,7 +65,9 @@ class Fallo extends Error {
 class ErrorDeLaBase extends Error {
   constructor(readonly code: string, m: string, readonly hint: string) { super(m); this.name = 'ErrorDeLaBase' }
 }
-const PASAJEROS = new Set(['57014', '55P03', '40001', '40P01', '53300', '57P01', 'PGRST002', 'PGRST003'])
+const PASAJEROS = new Set(['57014', '55P03', '40001', '40P01', '53300', '53400', '57P01', '57P02', '57P03', 'PGRST000', 'PGRST001', 'PGRST002', 'PGRST003'])
+/** Una conexión que se corta a media respuesta no siempre llega como TypeError. */
+const DE_RED = /fetch|network|connect|connection|request|closed|reset|eof|broken pipe|timed? ?out|no se ha podido preguntar si la cuenta puede salir/i
 
 /** De un error a lo que se apunta. Lo de la base lleva su aviso (hint) como causa; su texto se queda en la cola, nunca en el registro. */
 export function falloDe(e: unknown): { causa: string; texto: string; pasajero: boolean } {
@@ -79,10 +81,16 @@ export function falloDe(e: unknown): { causa: string; texto: string; pasajero: b
   const o = (e ?? {}) as { name?: string; status?: number }
   if (o.name === 'LecturaCambiada') return { causa: 'lectura_cambiada', texto: (e as Error).message, pasajero: true }
   if (o.name === 'ErrorErp10' && !o.status) return { causa: 'erp10_tarde', texto: 'ERP10 tarda demasiado en contestar.', pasajero: true }
-  // Un fallo de programación también es un TypeError: no es ERP10, y no se reintenta.
-  if (e instanceof TypeError && !/fetch|network|connect|request/i.test(e.message)) { console.error(`erp10AltaSociedad · ${e.stack}`); return { causa: 'alta_00000', texto: 'Fallo inesperado del servidor (mira el registro de la función).', pasajero: false } }
-  const v = causaDeError(e)
-  if (v.tipo !== 'fallo') return { causa: 'alta_00000', texto: 'Fallo inesperado del servidor.', pasajero: false }
+  // Un 200 que no es una lista (una página de mantenimiento, una respuesta cortada) no dice que el código no exista.
+  if (o.name === 'FalloAlTraer' && o.status === 200) return { causa: 'erp10_5xx', texto: 'ERP10 ha contestado algo que no se entiende.', pasajero: true }
+  const v = causaDeError(e), deRed = e instanceof Error && !o.status && DE_RED.test(`${e.name} ${e.message}`)
+  const raro = v.tipo !== 'fallo' || v.causa === 'alta_00000'
+  if (raro && deRed) return { causa: 'red_cortada', texto: 'Se ha cortado la conexión a media respuesta.', pasajero: true }
+  // Un fallo de programación también es un TypeError: no es ERP10, y no se reintenta. Al registro va dónde, no el texto, que puede llevar nombres.
+  if (v.tipo !== 'fallo' || raro || (e instanceof TypeError && !deRed)) {
+    console.error(`erp10AltaSociedad · ${o.name ?? 'error'} ${e instanceof Error ? (e.stack ?? '').split('\n').filter((l) => /^\s+at /.test(l)).slice(0, 6).join(' ') : ''}`)
+    return { causa: 'alta_00000', texto: 'Fallo inesperado del servidor (mira el registro de la función).', pasajero: false }
+  }
   // ERP10 dice a ratos que las claves de UN código no valen y al momento abre (LOTE22): se vuelve a intentar antes de darlo por fallido.
   return { causa: v.causa, texto: v.texto, pasajero: v.pasajero || v.causa === 'erp10_claves' }
 }
@@ -178,7 +186,7 @@ export async function pasadaAlta(ctx: Contexto, it: TurnoSociedad): Promise<Resu
     }
     if (carga.status !== 'en_prueba') throw new Fallo('carga_rara', `La carga de ${y} está «${carga.status}».`)
 
-    type Avance = { estado: string; texto?: string; motivo?: string; terminado_en?: string }
+    type Avance = { estado: string; texto?: string; motivo?: string; pedido_en?: string; terminado_en?: string }
     let a = await traer<Avance>('avance', { carga: carga.id })
     if (a.estado === 'fallo') {
       // Falló antes del último «Seguir» de un administrador, o se cortó en el servidor: se pide otra vez. Cada corte cuenta como un intento.
@@ -200,6 +208,8 @@ export async function pasadaAlta(ctx: Contexto, it: TurnoSociedad): Promise<Resu
     // Lo hace el servidor en segundo plano, empezando antes de medio minuto. Mientras quepa, se le espera aquí.
     while (a.estado !== 'hecho') {
       if (a.estado === 'fallo') throw new Fallo('libros', a.texto ?? 'Los libros no se han podido dar por buenos.')
+      // Pedido hace mucho y nadie lo ha cogido: el servidor que da los libros por buenos no trabaja. Se dice, en vez de tapar la cola esperando.
+      if (a.estado === 'en_cola' && a.pedido_en && Date.now() - Date.parse(a.pedido_en) > EN_COLA_MS) throw new Fallo('libros_sin_coger', `Dar por buenos los libros de ${y} lleva más de 45 minutos sin empezar.`, true)
       if (!cabe(ESPERA_MS + CORTA_MS)) return 'espera'
       await ctx.espera(ESPERA_MS)
       a = await traer<Avance>('avance', { carga: carga.id })

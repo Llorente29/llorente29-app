@@ -1,5 +1,6 @@
 -- supabase/migrations/20261224T1200_tfiyy6_soc2_alta_sociedades_proceso.sql
 -- cambia: public.conta_alta_sociedad_traer(uuid,uuid,text,jsonb) · prueba: supabase/staging/sql/20261224_tfiyy6_soc2_alta_sociedades_proceso_prueba.sql
+-- cambia: public.conta_traer_cargar · prueba: supabase/staging/sql/20261224_tfiyy6_soc2_alta_sociedades_proceso_prueba.sql
 --
 -- SOC2 · Dar de alta las SOCIEDADES de ERP10 leyendo por la conexión: EL PROCESO (SOC_especificacion.md, §10 y §12). Lo que hace el trabajo es la función
 -- conta-erp10-alta-sociedades; aquí va lo que le falta a la base que dejó SOC1. Con la cola vacía no hace nada, y la cola solo la llena un administrador.
@@ -8,7 +9,9 @@
 -- CAMBIA, con su respaldo, conta_alta_sociedad_traer (no la llama nadie todavía):
 --   · «cargar» reparte por el año del ASIENTO, no por la fecha de la factura: una de diciembre apuntada en enero se perdía sin decirlo.
 --   · Tiene 55 segundos, como _comprobar y _activar: con los 8 de siempre, el plan y las fichas de una sociedad grande no caben.
--- AÑADE conta_alta_sociedad_despertar() y su cron: cada minuto de las 19:00 a las 02:45 de Madrid, si hay una sociedad esperando y nadie tiene el turno,
+-- CAMBIA, con su respaldo, conta_traer_cargar (la carga por ejercicios, también la de la pantalla): un tercero SIN NIF que otra carga de la misma empresa
+--   ya dejó en esa cuenta es el mismo. Antes nacía otra ficha igual con cada ejercicio, y la primera se quedaba sin cuenta. Con NIF, como siempre.
+-- AÑADE conta_alta_sociedad_despertar() y su cron: cada minuto de las 19:00 (en verano, de las 20:00) a las 02:45 de Madrid, si hay una sociedad esperando y nadie tiene el turno,
 --   llama a la función. De día, a mano: select public.conta_alta_sociedad_despertar();
 --
 -- No escribe en ninguna fila que ya exista. Nada en el camino del pedido.
@@ -72,7 +75,37 @@ begin
   return r;
 end $$;
 
--- 2 · Despertar a la función ───────────────────────────────────────────────────────────────────────────────────────────
+-- 2 · Un tercero sin NIF no se repite en cada ejercicio ───────────────────────────────────────────────────────────────
+select public._respaldar_funcion('public.conta_traer_cargar(uuid,text,jsonb,text)', '20261224T1200_tfiyy6_soc2_alta_sociedades_proceso');
+do $do$
+declare v_def text := pg_get_functiondef('public.conta_traer_cargar(uuid,text,jsonb,text)'::regprocedure); v_viejo text[]; v_nuevo text[]; v_n int;
+begin
+  if strpos(v_def, 'SOC2') > 0 then return; end if;   -- ya pasada
+  v_viejo := array[$v$      if v_sup is not null then
+        n_enlazados := n_enlazados + 1;$v$, $v$      if v_party is not null then
+        n_enlazados := n_enlazados + 1;$v$];
+  v_nuevo := array[$n$      -- SOC2 · Sin NIF: el que otra carga ya dejó en esa cuenta de esta empresa.
+      if v_nif is null then
+        select s.id into v_sup from public.company_account_link k join public.supplier s on s.id::text = k.entity_id
+         where k.company_id = p_company and k.company_account_id = v_cta and k.entity = 'supplier' and k.role = 'principal' and k.source = 'migrated'
+           and s.account_id = v_cuenta and s.import_run_id is not null and s.archived_at is null and nullif(public.party_nif(s.tax_id), '') is null limit 1;
+      end if;
+$n$ || v_viejo[1], $n$      -- SOC2 · Sin NIF: el que otra carga ya dejó en esa cuenta de esta empresa.
+      if v_nif is null then
+        select p.id into v_party from public.company_account_link k join public.party p on p.id::text = k.entity_id
+         where k.company_id = p_company and k.company_account_id = v_cta and k.entity = 'customer' and k.role = 'principal' and k.source = 'migrated'
+           and p.account_id = v_cuenta and p.import_run_id is not null and p.archived_at is null and nullif(p.tax_id, '') is null limit 1;
+      end if;
+$n$ || v_viejo[2]];
+  for i in 1 .. 2 loop
+    v_n := (length(v_def) - length(replace(v_def, v_viejo[i], ''))) / length(v_viejo[i]);
+    if v_n <> 1 then raise exception 'SOC2: conta_traer_cargar no es la medida (el trozo % que cambia está % veces, no una): no se toca.', i, v_n; end if;
+    v_def := replace(v_def, v_viejo[i], v_nuevo[i]);
+  end loop;
+  execute v_def;
+end $do$;
+
+-- 3 · Despertar a la función ───────────────────────────────────────────────────────────────────────────────────────────
 -- Las mismas condiciones que conta_alta_sociedad_reservar, sin dar el turno: solo ahorra despertarla para nada. Quien decide es reservar.
 create or replace function public.conta_alta_sociedad_despertar()
 returns boolean language plpgsql security definer set search_path = public as $$
@@ -101,6 +134,7 @@ do $$ begin
     if exists (select 1 from vault.secrets where name = 'cron_secret') then
       if exists (select 1 from cron.job where jobname = 'conta-alta-sociedad-despertar') then perform cron.unschedule('conta-alta-sociedad-despertar'); end if;
       perform cron.schedule('conta-alta-sociedad-despertar', '* 18-23,0,1 * * *', $cron$select public.conta_alta_sociedad_despertar()$cron$);
+    else raise notice 'SOC2: falta cron_secret en el Vault. No se crea el cron: la cola de sociedades no se despierta sola.';
     end if;
   end if;
 end $$;

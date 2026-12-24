@@ -3,6 +3,7 @@
 
 import { describe, expect, it, vi } from 'vitest'
 import { falloDe, LIMITE_MS, pasadaAlta, type Contexto, type TurnoSociedad } from '../../../supabase/functions/_shared/erp10AltaSociedad'
+import { FalloAlTraer } from '../../../supabase/functions/_shared/erp10Traer'
 import { ErrorErp10, FrenoErp10 } from '../../../supabase/functions/_shared/erp10Cliente'
 
 type Fila = Record<string, unknown>
@@ -183,6 +184,11 @@ describe('dar por buenos los libros, si ya falló', () => {
     expect(m.que()).toContain('traer:dar_por_bueno')
     expect(m.fallo()?.valueOf() ?? null).not.toMatchObject({ causa: 'libros' })
   })
+  it('si nadie lo coge en 45 minutos, se dice en vez de esperar siempre', async () => {
+    const m = montar({ rpc: (que) => (que === 'traer:avance' ? { estado: 'en_cola', pedido_en: new Date(Date.now() - 46 * 60_000).toISOString() } : null) })
+    m.poner('2025', 'en_prueba'); await m.pasa(x)
+    expect(m.fallo()).toMatchObject({ causa: 'libros_sin_coger', pasajero: true })
+  })
   it('si se cortó en el servidor, se pide otra vez y cuenta como un intento', async () => {
     const m = con({ estado: 'fallo', motivo: 'cortado', terminado_en: '2026-12-24T10:00:00Z' }, '2026-12-24T09:00:00Z')
     await m.pasa(x)
@@ -200,6 +206,17 @@ describe('de un error a su causa', () => {
   })
   it('las claves que ERP10 rechaza a ratos se vuelven a probar', () => {
     expect(falloDe(new FrenoErp10('ERP10 no reconoce las claves'))).toMatchObject({ causa: 'erp10_claves', pasajero: true })
+  })
+  it('un corte que se arregla solo no para la sociedad', () => {
+    expect(falloDe(new FalloAlTraer('ERP10 ha contestado algo que no es una lista', 200))).toMatchObject({ causa: 'erp10_5xx', pasajero: true })
+    expect(falloDe(Object.assign(new Error('peer closed connection without sending TLS close_notify'), { name: 'UnexpectedEof' }))).toMatchObject({ causa: 'red_cortada', pasajero: true })
+    expect(falloDe(new Error('No se ha podido preguntar si la cuenta puede salir: upstream'))).toMatchObject({ causa: 'red_cortada', pasajero: true })
+  })
+  it('lo que no se sabe qué es queda en el registro sin su texto, que puede llevar nombres', () => {
+    const r = vi.spyOn(console, 'error').mockImplementation(() => {})
+    expect(falloDe(new Error('INVENTADO SL no vale'))).toMatchObject({ causa: 'alta_00000', pasajero: false })
+    expect(r).toHaveBeenCalledOnce(); expect(String(r.mock.calls[0][0])).toMatch(/altaSociedad\.test/); expect(String(r.mock.calls[0][0])).not.toContain('INVENTADO')
+    r.mockRestore()
   })
   it('ERP10 que no acaba de contestar', () => { expect(falloDe(new ErrorErp10('tarda', 0))).toMatchObject({ causa: 'erp10_tarde', pasajero: true }) })
 })

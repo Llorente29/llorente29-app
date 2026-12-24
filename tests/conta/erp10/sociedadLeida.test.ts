@@ -79,6 +79,27 @@ describe('lo que queda pendiente', () => {
     const s = sociedad([compra(1, 20260310), compra(2, 20260410), pago(1, 20260420, 15000)], [factura('2', 1, 20260310), factura('2', 2, 20260410)])
     expect(quePende(s.ejercicio('2026'))).toEqual({ 'P-1': 0, 'P-2': 9200 })
   })
+  it('la deuda de antes de lo leído no se le carga a una factura pagada', () => {
+    const deuda = asiento('9', 1, 20250101, [['57200000', 10000, 0], ['40000001', 0, 10000]], { tipo: 3 })
+    const s = sociedad([deuda, compra(1, 20260310), pago(1, 20260410, 12100, 'Pago P-1')], [factura('2', 1, 20260310)])
+    expect(quePende(s.ejercicio('2026'))).toEqual({ 'P-1': 0 })
+  })
+  it('un pago que no dice qué paga no toca la que ya está pagada por su número', () => {
+    const s = sociedad([compra(1, 20260310), compra(2, 20260311), compra(3, 20260312), pago(1, 20260410, 12100, 'Pago P-3'), pago(2, 20260411, 12100, 'Transferencia')],
+      [factura('2', 1, 20260310), factura('2', 2, 20260311), factura('2', 3, 20260312)])
+    expect(quePende(s.ejercicio('2026'))).toEqual({ 'P-1': 0, 'P-2': 12100, 'P-3': 0 })
+  })
+  it('miles de facturas en una sola cuenta caben en el tiempo del servidor', () => {
+    const n = 4000, dia = (i: number) => 20260101 + (i % 28)
+    const asientos = Array.from({ length: n }, (_, i) => venta(i + 1, dia(i)))
+    const cobros = Array.from({ length: n - 3 }, (_, i) => asiento('4', i + 1, 20260301, [['57200000', 12100, 0], ['43000001', 0, 12100]], { concepto: i % 2 ? `Cobro F-${i + 1}` : 'Cobro' }))
+    const facturas = Array.from({ length: n }, (_, i) => factura('1', i + 1, dia(i)))
+    const t = process.cpuUsage()
+    const s = sociedad([...asientos, ...cobros], facturas)
+    const { user } = process.cpuUsage(t)
+    expect(Object.values(quePende(s.ejercicio('2026'))).reduce((a: number, x) => a + (x ?? 0), 0)).toBe(3 * 12100)
+    expect(user / 1e6).toBeLessThan(2)   // comparando todas con todos eran 8 a 15 s
+  })
   it('un pago posterior al día de inicio también cuenta para la de antes', () => {
     const s = sociedad([compra(1, 20260310), pago(1, 20261110, 12100, 'Pago P-1')], [factura('2', 1, 20260310)])
     expect(quePende(s.ejercicio('2026'))).toEqual({ 'P-1': 0 })

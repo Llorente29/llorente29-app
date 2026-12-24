@@ -2,7 +2,8 @@
 --
 -- PRUEBA de SOC2 (20261224T1200_tfiyy6_soc2_alta_sociedades_proceso.sql). Todo dentro de una transacción que se deshace. Datos inventados.
 --   1 · se aplica dos veces: el respaldo es el de antes, permisos y los 55 segundos
---   2 · cargar: una factura de diciembre apuntada en enero entra con su asiento de enero; lo que no es del año, o es del día de inicio en adelante, no pasa
+--   2 · cargar: una factura de diciembre apuntada en enero entra con su asiento de enero; lo que no es del año, o es del día de inicio en adelante, no pasa;
+--       y un proveedor y un cliente sin NIF que salen en los dos ejercicios son UNA ficha cada uno, con su cuenta
 --   3 · despertar: con la cola vacía, con el turno dado o fuera de hora no llama; con una esperando, sí
 --   4 · la vuelta atrás
 --
@@ -23,7 +24,9 @@ set local statement_timeout = '180s';
 -- 1 ─────────────────────────────────────────────────────────────────────────────────────
 create temp table _s2 on commit drop as
   select coalesce((select r.huella from public.funcion_respaldo r where r.migracion = '20261224T1200_tfiyy6_soc2_alta_sociedades_proceso' and r.firma like 'public.conta_alta_sociedad_traer%'),
-                  md5(pg_get_functiondef('public.conta_alta_sociedad_traer(uuid, uuid, text, jsonb)'::regprocedure))) as antes;
+                  md5(pg_get_functiondef('public.conta_alta_sociedad_traer(uuid, uuid, text, jsonb)'::regprocedure))) as antes,
+         coalesce((select r.huella from public.funcion_respaldo r where r.migracion = '20261224T1200_tfiyy6_soc2_alta_sociedades_proceso' and r.firma like 'public.conta_traer_cargar%'),
+                  md5(pg_get_functiondef('public.conta_traer_cargar(uuid,text,jsonb,text)'::regprocedure))) as antes_cargar;
 \i supabase/migrations/20261224T1200_tfiyy6_soc2_alta_sociedades_proceso.sql
 \i supabase/migrations/20261224T1200_tfiyy6_soc2_alta_sociedades_proceso.sql
 do $$ declare f text; begin
@@ -54,8 +57,9 @@ create function pg_temp.datos(p_doc int, p_fecha text, p_fecha_factura text) ret
       'apuntes', '[{"cuenta":"62900000","debe":10000,"haber":0},{"cuenta":"47200000","debe":2100,"haber":0,"iva":{"tipo":21,"base":10000,"libro":"received"}},{"cuenta":"41000911","debe":0,"haber":12100}]'::jsonb)),
     'facturas', jsonb_build_array(jsonb_build_object('libro', 'recibidas', 'numero', 'S2-' || left(p_fecha, 4) || p_doc, 'fecha', p_fecha_factura, 'nif', 'B00000000', 'nombre', 'INVENTADO',
       'tramos', '[{"base":10000,"tipo":21,"cuota":2100}]'::jsonb, 'base', 10000, 'cuota', 2100, 'total', 12100, 'retencion', null, 'asiento', '2.' || p_doc || '|' || p_fecha, 'pendiente', 0)),
-    'cuentas', '[{"codigo":"41000911","nombre":"PROVEEDOR INVENTADO SOC2"},{"codigo":"62900000","nombre":"Otros servicios"},{"codigo":"47200000","nombre":"IVA soportado"}]'::jsonb,
-    'terceros', '[{"clase":"proveedor","codigo":"41000911","nombre":"PROVEEDOR INVENTADO SOC2","nombreComercial":"","nif":"B00000000"}]'::jsonb) $f$;
+    'cuentas', '[{"codigo":"41000911","nombre":"PROVEEDOR INVENTADO SOC2"},{"codigo":"41000912","nombre":"PROVEEDOR INVENTADO SIN NIF"},{"codigo":"43000912","nombre":"CLIENTE INVENTADO SIN NIF"},{"codigo":"62900000","nombre":"Otros servicios"},{"codigo":"47200000","nombre":"IVA soportado"}]'::jsonb,
+    'terceros', '[{"clase":"proveedor","codigo":"41000911","nombre":"PROVEEDOR INVENTADO SOC2","nombreComercial":"","nif":"B00000000"},
+      {"clase":"proveedor","codigo":"41000912","nombre":"PROVEEDOR INVENTADO SIN NIF","nombreComercial":"","nif":""},{"clase":"cliente","codigo":"43000912","nombre":"CLIENTE INVENTADO SIN NIF","nombreComercial":"","nif":null}]'::jsonb) $f$;
 -- Que falle, y con ese aviso (hint) o ese código.
 create function pg_temp.falla(p_sql text, p_que text) returns void language plpgsql as $f$
 declare v_hint text; v_estado text; v_msg text;
@@ -107,6 +111,9 @@ begin
   reset role;
   select concat_ws(' ', f.invoice_date, j.entry_date) into v from public.supplier_invoice f join public.journal_entry j on j.id = f.journal_entry_id where f.company_id = v_empresa and j.entry_date >= '2026-01-01';
   if v is distinct from '2025-12-28 2026-01-10' then raise exception 'PRUEBA SOC2 · 2: la de diciembre no está en enero: %', v; end if;
+  select concat_ws(' ', (select count(*) from public.supplier where legal_name = 'PROVEEDOR INVENTADO SIN NIF'), (select count(*) from public.party where name = 'CLIENTE INVENTADO SIN NIF'),
+    (select count(*) from public.company_account_link k join public.company_account c on c.id = k.company_account_id where k.company_id = v_empresa and k.role = 'principal' and c.code in ('41000912', '43000912'))) into v;
+  if v <> '1 1 2' then raise exception 'PRUEBA SOC2 · 2: los que no tienen NIF se repiten o se quedan sin cuenta (proveedores, clientes, enlaces): %', v; end if;
   raise notice 'PRUEBA SOC2 · 2: %. OK', r->>'texto';
 end $$;
 
@@ -136,6 +143,7 @@ end $$;
 do $$ begin
   if to_regprocedure('public.conta_alta_sociedad_despertar()') is not null then raise exception 'PRUEBA SOC2 · 4: la vuelta atrás deja la que despierta.'; end if;
   if md5(pg_get_functiondef('public.conta_alta_sociedad_traer(uuid, uuid, text, jsonb)'::regprocedure)) is distinct from (select antes from _s2) then raise exception 'PRUEBA SOC2 · 4: traer no vuelve a ser la de antes.'; end if;
+  if md5(pg_get_functiondef('public.conta_traer_cargar(uuid,text,jsonb,text)'::regprocedure)) is distinct from (select antes_cargar from _s2) then raise exception 'PRUEBA SOC2 · 4: cargar no vuelve a ser la de antes.'; end if;
   if has_function_privilege('authenticated', 'public.conta_alta_sociedad_traer(uuid, uuid, text, jsonb)', 'execute') then raise exception 'PRUEBA SOC2 · 4: la vuelta atrás la abre.'; end if;
   raise notice 'PRUEBA SOC2 · 4: la vuelta atrás. OK';
 end $$;

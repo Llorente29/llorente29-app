@@ -91,29 +91,65 @@ export function apuntesPorCuenta(diario: Pick<DiarioLeido, 'asientos'>, cuentas:
 /** Las facturas de un tercero, en el orden en que se casan: por fecha y número. */
 export const enOrden = (fs: readonly Factura[]): Factura[] => [...fs].sort((a, b) => a.expedicion.localeCompare(b.expedicion) || a.numero.localeCompare(b.numero))
 
-/** Lo que le queda a cada factura de UN tercero, descontándole sus pagos (o cobros), y los pagos que no se casan. `suyas`, enOrden. */
+const NI_LETRA_NI_CIFRA = /[^A-Z0-9]/
+
+/** Las facturas que nombra un concepto (llevaNumero), sin mirarlas una a una: los trozos del concepto se buscan en un índice de sus números. */
+function porSuNumero(suyas: readonly Factura[]): (concepto: string) => number[] {
+  const deNumero = new Map<string, number[]>(), largos = new Set<number>()
+  suyas.forEach((f, i) => {
+    const n = sinAcentos(f.numero).trim()
+    if (!n) return
+    const ya = deNumero.get(n)
+    if (ya) ya.push(i); else { deNumero.set(n, [i]); largos.add(n.length) }
+  })
+  return (concepto) => {
+    const c = sinAcentos(concepto), son = new Set<number>()
+    const linde = (i: number) => i < 0 || i >= c.length || NI_LETRA_NI_CIFRA.test(c[i])
+    for (let i = 0; i < c.length; i++) {
+      if (!linde(i - 1)) continue
+      for (const l of largos) if (i + l <= c.length && linde(i + l)) for (const k of deNumero.get(c.slice(i, i + l)) ?? []) son.add(k)
+    }
+    return [...son].sort((x, y) => x - y)
+  }
+}
+
+/**
+ * Lo que le queda a cada factura de UN tercero, descontándole sus pagos (o cobros), y los pagos que no se casan. `suyas`, enOrden.
+ * Con índices por número y por importe (SOC2): una cuenta de «clientes varios» con miles de facturas y otros tantos cobros, comparándolos todos con
+ * todas, no cabe en los 2 s de CPU del servidor.
+ */
 export function casarLosDeUno(suyas: readonly Factura[], apuntes: readonly ApunteDelTercero[], clase: 'proveedor' | 'cliente'): { pend: Map<Factura, number>; sinCasar: PagoSinCasar[] } {
   const pend = new Map(suyas.map((f) => [f, aPagar(f)]))
   const pagos = apuntes.filter((x) => (clase === 'proveedor' ? x.debe : x.haber) > 0).sort((a, b) => a.fecha.localeCompare(b.fecha))
   const sinCasar: PagoSinCasar[] = []
+  if (!pagos.length) return { pend, sinCasar }
+  const queNombra = porSuNumero(suyas)
+  // Las que tienen algo pendiente, por lo que les queda.
+  const vivasDe = new Map<number, Set<Factura>>()
+  const poner = (f: Factura, queda: number) => {
+    vivasDe.get(pend.get(f)!)?.delete(f)
+    pend.set(f, queda)
+    if (queda > 0) { const ya = vivasDe.get(queda); if (ya) ya.add(f); else vivasDe.set(queda, new Set([f])) }
+  }
+  for (const f of suyas) poner(f, pend.get(f)!)
   for (const p of pagos) {
     const m = clase === 'proveedor' ? p.debe : p.haber
-    const vivas = suyas.filter((f) => (pend.get(f) ?? 0) > 0)
-    const nombradas = vivas.filter((f) => llevaNumero(p.concepto, f.numero))
+    const suNumero = queNombra(p.concepto).map((i) => suyas[i])
+    const nombradas = suNumero.filter((f) => pend.get(f)! > 0)
     if (nombradas.length === 1) {
       const f = nombradas[0]
-      if (m <= pend.get(f)!) { pend.set(f, pend.get(f)! - m); continue }
+      if (m <= pend.get(f)!) { poner(f, pend.get(f)! - m); continue }
       sinCasar.push({ fecha: p.fecha, importe: m, concepto: p.concepto, porque: `es de más que lo que le queda a la ${f.numero}` }); continue
     }
     if (nombradas.length > 1) {
       const suma = nombradas.reduce((s, f) => s + pend.get(f)!, 0)
-      if (m === suma) { for (const f of nombradas) pend.set(f, 0); continue }
+      if (m === suma) { for (const f of nombradas) poner(f, 0); continue }
       sinCasar.push({ fecha: p.fecha, importe: m, concepto: p.concepto, porque: `nombra ${nombradas.map((f) => f.numero).join(' y ')} y no es lo que les queda a todas` }); continue
     }
-    const porImporte = vivas.filter((f) => pend.get(f) === m)
-    if (porImporte.length === 1 && !suyas.some((f) => llevaNumero(p.concepto, f.numero))) { pend.set(porImporte[0], 0); continue }
+    const porImporte = vivasDe.get(m)
+    if (porImporte?.size === 1 && !suNumero.length) { poner([...porImporte][0], 0); continue }
     sinCasar.push({ fecha: p.fecha, importe: m, concepto: p.concepto,
-      porque: porImporte.length > 1 ? `hay ${porImporte.length} facturas suyas de ese importe` : 'no nombra ninguna factura suya y no es lo que le queda a ninguna' })
+      porque: porImporte && porImporte.size > 1 ? `hay ${porImporte.size} facturas suyas de ese importe` : 'no nombra ninguna factura suya y no es lo que le queda a ninguna' })
   }
   return { pend, sinCasar }
 }
