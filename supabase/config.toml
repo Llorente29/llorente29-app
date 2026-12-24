@@ -619,6 +619,11 @@ verify_jwt = false
 [functions.conta-crm-push]
 verify_jwt = false
 
+# EMB11 · El calendario de cada persona: sus citas para su Google, Outlook o iPhone (por un enlace secreto) y leer cuándo
+# está ocupada (solo con x-cron-secret; lo despierta el reloj conta-crm-citas).
+[functions.conta-crm-calendario]
+verify_jwt = false
+
 # C2 (16/12) conta-cobro-aviso · el aviso de cargo (con su nota NC-…) por el Gmail de la empresa. verify_jwt = true: lo llama una
 # persona administradora o encargada; las pruebas, solo a su correo; a clientes solo con la empresa en AVISO_CARGO_REAL.
 [functions.conta-cobro-aviso]
