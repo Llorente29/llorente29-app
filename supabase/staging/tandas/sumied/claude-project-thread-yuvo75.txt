@@ -1,0 +1,3 @@
+# EMC7 · El PDF de las emitidas que vinieron de ERP10, y su pase al cliente sin repetir. En ROLLBACK.
+supabase/migrations/20261224T0505_yuvo75_emc7_pdf_de_las_traidas.sql
+supabase/staging/sql/20261224_yuvo75_emc7_pdf_de_las_traidas_prueba.sql
