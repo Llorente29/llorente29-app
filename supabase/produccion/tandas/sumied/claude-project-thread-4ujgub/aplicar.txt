@@ -1,0 +1,9 @@
+# NOT1 y MSN1 · El buzón de notificaciones oficiales (Julio, 24/12). Rama claude/project-thread-4ujgub.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2030  El buzón: alta a mano, plazo, responsable, documentos y avisos antes de vencer. Cambia cuatro funciones, con respaldo. Ninguna fila cambia.
+#   2040  Solo añade: lo que manda MsNotifica, apagado hasta que se cree su dirección.
+#   Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4ujgub.sql
+supabase/migrations/20261224T2030_4ujgub_not1_buzon.sql
+supabase/migrations/20261224T2040_4ujgub_msn1_msnotifica.sql

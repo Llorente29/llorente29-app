@@ -1,0 +1,3 @@
+# AUD1 · dos tablas abiertas sin sesión, cerradas (1052); la prueba, detrás.
+supabase/migrations/20261224T1052_c44qpk_dos_tablas_rls.sql
+supabase/staging/sql/20261224_c44qpk_dos_tablas_rls_prueba.sql

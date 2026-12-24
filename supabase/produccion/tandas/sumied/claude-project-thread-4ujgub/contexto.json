@@ -1,0 +1,33 @@
+{
+ "_que": "NOT1 y MSN1 · El buzón de notificaciones · contexto medido en la base local de staging, sin filas. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T11:50Z",
+ "tanda": {
+  "supabase/migrations/20261224T2030_4ujgub_not1_buzon.sql": "6046c594ec1626bdaa4cfa91e2e8efcd",
+  "supabase/migrations/20261224T2040_4ujgub_msn1_msnotifica.sql": "1d7d24c5e3c1b5dfa378be8925463a11"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_archivo",
+   "public.conta_cyn_ajuste",
+   "public.conta_cyn_notificacion"
+  ],
+  "funciones": [
+   "public._conta_crm_alta_apuntar()",
+   "public._conta_crm_cuenta_de(text,uuid)",
+   "public._conta_crm_veo(text,uuid)",
+   "public.conta_cyn_ficha(uuid,uuid)"
+  ],
+  "filas": {
+   "public.conta_crm_archivo": 0,
+   "public.conta_cyn_ajuste": 0,
+   "public.conta_cyn_notificacion": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
