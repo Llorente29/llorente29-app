@@ -79,6 +79,8 @@ export type FilaAutonomo = {
   leido_en: string | null
   error: string | null
   quitado_en: string | null
+  /** Apartado a «Para mirar después» del alta en bloque. */
+  aplazado_en?: string | null
   quitado_motivo: 'a_mano' | 'no_es_autonomo' | null
   /** La lista de ERP10 dice que no se le llevan obligaciones ni facturación. */
   sinServicios?: boolean
