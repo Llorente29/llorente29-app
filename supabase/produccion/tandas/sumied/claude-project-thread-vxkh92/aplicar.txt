@@ -1,5 +1,6 @@
-# EJE1 · se abre solo el ejercicio del año que viene de cada empresa y las series vuelven a empezar en el 1 (Julio 24/12: el cobro de enero, sin fisuras).
-# Rama claude-project-thread-vxkh92. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. No emite, no hace asientos, no cierra ejercicios y no toca ERP10.
-# Los números de este año siguen donde están. Nada va a clientes. Nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/eje1-abrir-el-ano.sql
-supabase/migrations/20261224T1010_vxkh92_eje1_abrir_el_ano.sql
+# EMC8 y EMC9 · la factura del despacho acaba en los libros del cliente (Julio 24/12): la del mes siguiente se guarda sola, y llegan a las empresas enlazadas de otra cuenta.
+# Rama claude-project-thread-vxkh92. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Cambia tres funciones con su respaldo y crea una. No escribe en ninguna fila.
+# Nada va a clientes (ni correos ni cargos), nada a ERP10 y nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/emc8-emc9-del-despacho-a-sus-clientes.sql
+supabase/migrations/20261224T1100_vxkh92_emc8_la_del_mes_siguiente.sql
+supabase/migrations/20261224T1105_vxkh92_emc9_empresas_de_otra_cuenta.sql
