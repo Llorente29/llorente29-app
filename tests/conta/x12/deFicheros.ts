@@ -32,12 +32,13 @@ export function erp10DeLosFicheros(c: Carga, cif = 'B00000000'): EmpresaSimulada
     Descripcion: a.apuntes[0]?.concepto ?? '',
     Detalles: a.apuntes.map((x) => ({ Cuenta: x.subcuenta, Debe: eur(x.debe), Haber: eur(x.haber), Descripcion: x.concepto })),
   }))
+  // Con retención, la conexión da el total ya sin ella (medido en QBO, 129 de 129); el libro en Excel lo da entero.
   const facturas = casadas.map(({ factura: f, asiento: a }) => {
     const cuenta = a.apuntes.map((x) => x.subcuenta).find((k) => /^4[0134]/.test(k) && terceros.has(k)) ?? ''
     const x: Record<string, unknown> = {
       Ejercicio: a.fecha.slice(0, 4), Serie: a.serie, Documento: Number(a.documento), TipoAsiento: 1, Fecha: num(a.fecha),
       FechaFactura: num(f.expedicion), FechaOperacion: num(f.operacion), CuentaCliente: cuenta, NumeroFactura: f.numero,
-      NombreCliente: f.nombre, CifCliente: f.nif ?? '', ClaveTipoFactura: f.tipoFactura ?? '', TipoFactura: 1, TotalFactura: eur(f.total),
+      NombreCliente: f.nombre, CifCliente: f.nif ?? '', ClaveTipoFactura: f.tipoFactura ?? '', TipoFactura: 1, TotalFactura: eur(f.total - (f.retencion?.importe ?? 0)),
     }
     f.tramos.forEach((t, i) => { x[`BaseImponible${i + 1}`] = eur(t.base); x[`PorcentajeIVA${i + 1}`] = t.tipo; x[`CuotaIVA${i + 1}`] = eur(t.cuota) })
     if (f.retencion) { x.CuotaRetencion = eur(f.retencion.importe); x.PorcentajeRetencion = f.retencion.tipo; x.BaseRetencion = eur(f.base) }

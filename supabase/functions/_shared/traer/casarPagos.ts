@@ -60,8 +60,8 @@ export interface TerceroCasado {
   conMovimientos: boolean
 }
 
-/** Lo que se debe de una factura: su total menos la retención (la retención no se paga al tercero). */
-export const aPagar = (f: Factura) => f.total - (f.retencion?.importe ?? 0)
+/** Lo que se debe de una factura: su total menos la retención, que no se paga al tercero. Si el total ya viene sin ella (la conexión), no se quita dos veces. */
+export const aPagar = (f: Factura) => f.total - (f.totalSinRetencion ? 0 : f.retencion?.importe ?? 0)
 
 const sinAcentos = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
 

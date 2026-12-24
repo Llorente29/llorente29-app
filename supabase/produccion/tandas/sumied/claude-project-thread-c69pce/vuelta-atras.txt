@@ -1,0 +1,4 @@
+# SOC4 · los datos de las tres vuelven a como los dejó el alta y conta_alta_sociedad_empresa, a su respaldo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c69pce.sql
+supabase/vuelta-atras/20261224T1910_c69pce_soc4_primeras_tres.down.sql
+supabase/vuelta-atras/20261224T1900_c69pce_soc4_compra_en_otra_empresa.down.sql
