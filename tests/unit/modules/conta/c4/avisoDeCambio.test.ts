@@ -12,7 +12,9 @@ describe('C4 · aviso del cambio', () => {
     const c = componerAvisoDeCambio(d())
     expect(c.asunto).toBe('Asesoría Inventada: desde enero, el cargo de tu cuota lo hacemos nosotros')
     expect(c.texto).toContain('No tienes que hacer nada')
-    expect(c.texto).toContain('el 4 de cada mes')
+    expect(c.texto).toContain('El cargo será el 4 de cada mes (o el siguiente día hábil).')
+    // EP1 · Quien pagaba otro día leería algo falso: ni «el de siempre» ni «mismo día».
+    expect(c.texto).not.toMatch(/día de cargo es el de siempre|mismo día/)
     expect(c.texto).toContain('GoCardless te mandará un correo diciendo que tu suscripción se ha pausado')
     expect(c.texto).toContain('no se ha cancelado nada')
     expect(c.texto).toContain('escríbenos a hola@inventada.test o al 600 000 000')
@@ -21,7 +23,7 @@ describe('C4 · aviso del cambio', () => {
     const c = componerAvisoDeCambio(d({ trato: 'vosotros', dia: null }))
     expect(c.asunto).toContain('vuestra cuota')
     expect(c.texto).toContain('No tenéis que hacer nada')
-    expect(c.texto).toContain('El día de cargo es el de siempre.')
+    expect(c.texto).toContain('El día de cada cargo va en su aviso.')
   })
   it('el HTML escapa lo que viene de la base', () => {
     const c = componerAvisoDeCambio(d({ empresa: 'A<b>' , firma: 'A<b>' }))
