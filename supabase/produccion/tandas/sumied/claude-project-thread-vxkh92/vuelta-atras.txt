@@ -1,3 +1,4 @@
-# EJE1 · la vuelta atrás: quita los ejercicios abiertos (si nadie los ha usado) y devuelve a cada serie su «Empieza en».
-cuenta: scripts/conta/produccion/cuentas/eje1-abrir-el-ano.sql
-supabase/vuelta-atras/20261224T1010_vxkh92_eje1_abrir_el_ano.down.sql
+# EMC8 y EMC9 · la vuelta atrás: las tres funciones, como estaban.
+cuenta: scripts/conta/produccion/cuentas/emc8-emc9-del-despacho-a-sus-clientes.sql
+supabase/vuelta-atras/20261224T1105_vxkh92_emc9_empresas_de_otra_cuenta.down.sql
+supabase/vuelta-atras/20261224T1100_vxkh92_emc8_la_del_mes_siguiente.down.sql

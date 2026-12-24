@@ -1,3 +1,5 @@
-# EJE1 · abrir solo el ejercicio que sigue y las series desde el 1 (1010; datos declarados con «-- cambia:»).
-supabase/migrations/20261224T1010_vxkh92_eje1_abrir_el_ano.sql
-supabase/staging/sql/20261224_vxkh92_eje1_abrir_el_ano_prueba.sql
+# EMC8 y EMC9 · la factura del despacho en los libros de su cliente (1100 y 1105; funciones con respaldo).
+supabase/migrations/20261224T1100_vxkh92_emc8_la_del_mes_siguiente.sql
+supabase/migrations/20261224T1105_vxkh92_emc9_empresas_de_otra_cuenta.sql
+supabase/staging/sql/20261224_vxkh92_emc8_la_del_mes_siguiente_prueba.sql
+supabase/staging/sql/20261224_vxkh92_emc9_empresas_de_otra_cuenta_prueba.sql

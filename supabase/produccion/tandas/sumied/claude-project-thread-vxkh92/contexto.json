@@ -1,8 +1,32 @@
 {
- "_que": "EJE1 · abrir el ejercicio que sigue y las series desde el 1 · medido en SOLO LECTURA en producción el 24/12/2026 a las 09:05Z, ANTES de la tanda: 12 empresas activas con ejercicio y ninguna con 2027; 9 series por año que no empiezan en el 1; 9 series de QBO y de la autónoma sin contador de 2027. Crea la tabla conta_ano_nuevo_hecho (respaldo, sin acceso desde fuera), tres funciones solo del servicio y el cron conta-ano-nuevo (2:15 UTC). Los contadores de 2026 no cambian. No emite, no hace asientos, no cierra ejercicios, no toca ERP10. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-24T09:05Z",
+ "_que": "EMC8 y EMC9 · la factura del despacho en los libros de su cliente · medido en SOLO LECTURA en producción el 24/12/2026 a las 09:28Z, ANTES de la tanda: 56 paradas por parecerse a otra (14 tienen algo suyo en el Cegid del cliente y siguen paradas) y 5 emitidas a 4 empresas enlazadas de otra cuenta. Cambia tres funciones con su respaldo y crea _conta_emitida_su_empresa, solo del servicio. No escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes ni a ERP10.",
+ "medido": "2026-12-24T09:28Z",
  "tanda": {
-  "supabase/migrations/20261224T1010_vxkh92_eje1_abrir_el_ano.sql": "6dba2977e9628773d15c6f6bd74745c3"
+  "supabase/migrations/20261224T1100_vxkh92_emc8_la_del_mes_siguiente.sql": "780d6a4bbbeb86bef511a2e6cafd8c91",
+  "supabase/migrations/20261224T1105_vxkh92_emc9_empresas_de_otra_cuenta.sql": "e17dc8f0259a201c8df742955fcaf021"
  },
- "contexto": { "tablas": ["public.fiscal_year", "public.invoice_series", "public.customer_invoice_counter"], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+ "contexto": {
+  "tablas": [
+   "public.accounts",
+   "public.company",
+   "public.customer_invoice",
+   "public.supplier_invoice",
+   "public.conta_emitida_a_cliente",
+   "public.conta_emisor_a_clientes",
+   "public.conta_despacho_empresa"
+  ],
+  "funciones": [
+   "public._conta_estimacion_recibida_segura(uuid)",
+   "public.conta_emitidas_a_clientes_pendientes(integer)",
+   "public.conta_emitida_a_cliente_apuntar(uuid,uuid,text,integer,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
 }
