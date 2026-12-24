@@ -1,0 +1,57 @@
+{
+ "_que": "REV2 · las facturas de proveedor nuevo y los tickets se guardan solos · medido en SOLO LECTURA en producción el 24/12/2026 a las 13:33Z, ANTES de la tanda. Cambia siete funciones con su respaldo y crea siete y un disparador en supplier_invoice, solo del servicio. Corrige los tickets que Sumied ya guardó solo deduciendo su IVA (8 medidos, tope 40; trimestre abierto y fuera de Cegid). Nada en el camino del pedido; nada va a clientes, y la tanda no manda nada a ERP10.",
+ "medido": "2026-12-24T13:33Z",
+ "tanda": {
+  "supabase/migrations/20261225T0030_yg4p2r_rev2_nuevos_y_tickets.sql": "31561d0f88ee518b46a3680121573b3a"
+ },
+ "contexto": {
+  "tablas": [
+   "public.supplier_invoice",
+   "public.supplier_invoice_auto",
+   "public.supplier",
+   "public.company",
+   "public.company_activity",
+   "public.company_purchase_setting",
+   "public.conta_estimacion_grupo",
+   "public.conta_estimacion_linea",
+   "public.conta_emitida_a_cliente",
+   "public.customer_invoice",
+   "public.conta_despacho_empresa",
+   "public.conta_erp10_traida_libros",
+   "public.conta_erp10_traida_libros_doc",
+   "public.conta_erp10_traida_sola",
+   "public.conta_erp10_traida_sola_doc",
+   "public.conta_otro_movimiento",
+   "public.conta_otro_movimiento_linea",
+   "public.fiscal_period_lock",
+   "public.goods_receipt_ai_session",
+   "public.conta_estimacion_erp10_tipo",
+   "public.conta_estimacion_erp10",
+   "public.conta_erp10_salida_empresa",
+   "public.conta_alta_bloque_item",
+   "public.company_tax_profile",
+   "public.supplier_invoice_tax",
+   "public.supplier_invoice_change",
+   "public.conta_recibida_ue",
+   "public.conta_erp10_vinculo",
+   "public.conta_grupo_estimacion"
+  ],
+  "funciones": [
+   "public._conta_lectura_vale(uuid)",
+   "public._conta_estimacion_recibida_segura(uuid)",
+   "public._conta_estimacion_recibidas_solas(uuid)",
+   "public._conta_recibida_ue(uuid)",
+   "public.conta_estimacion_gasto_erp10(uuid)",
+   "public.conta_estimacion_iva_al_gasto_erp10(uuid)",
+   "public.conta_impuesto_303_apuntes(uuid,integer,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

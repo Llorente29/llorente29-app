@@ -28,6 +28,15 @@ export function paisDelNif(nif: string | null | undefined): string {
 export const esAutoliquidada = (si: { tax_total?: unknown; grand_total?: unknown; tax_base_total?: unknown; withholding_amount?: unknown }) =>
   c(si.tax_total) !== 0 && Math.abs(c(si.grand_total) - (c(si.tax_base_total) - c(si.withholding_amount))) < 2
 
+/** REV2 · Los motivos por los que el I.V.A. de una recibida nacida en Sumied va al gasto (los mismos que _conta_iva_al_gasto en la base). «sin_roi» no: esa se autoliquida. */
+const MOTIVOS_AL_GASTO = new Set(['ticket_sin_nif', 'no_a_nombre', 'otro'])
+
+/** REV2 · ¿Su I.V.A. va al gasto (y no lo deduce el 303)? */
+export const ivaAlGasto = (f: { vat_non_deductible?: unknown; vat_non_deductible_reason?: unknown; tax_total?: unknown; surcharge_total?: unknown }) =>
+  f.vat_non_deductible === true && MOTIVOS_AL_GASTO.has(String(f.vat_non_deductible_reason ?? '')) && c(f.tax_total) + c(f.surcharge_total) !== 0
+
+const AL_GASTO_NO_SALE = 'Su I.V.A. no se deduce y va al gasto (grupo 19 de Cegid): aún no sale sola. Apúntala en Cegid a mano, con la base en su grupo y el I.V.A. en el 19.'
+
 /** El TipoFactura de ERP10: 1 si no es autoliquidada; si lo es, el de su proveedor en ERP10 (5 o 7) o, sin él, por el país. */
 export function tipoDe(autoliquidada: boolean, nif: string | null, deErp10: number | null | undefined): TipoRecibida {
   if (!autoliquidada) return 1
@@ -75,7 +84,7 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
 
   const facturas: Fila[] = []
   for (let i = 0; i < ids.length; i += 100) {
-    facturas.push(...await todas((a, b) => q('supplier_invoice').select('id, supplier_id, invoice_number, invoice_date, doc_kind, issuer_tax_id, issuer_name, tax_base_total, tax_total, grand_total, withholding_amount, withholding_base, raw_document_url, status, discarded_at, vat_prorrata')
+    facturas.push(...await todas((a, b) => q('supplier_invoice').select('id, supplier_id, invoice_number, invoice_date, doc_kind, issuer_tax_id, issuer_name, tax_base_total, tax_total, surcharge_total, grand_total, withholding_amount, withholding_base, raw_document_url, status, discarded_at, vat_prorrata, vat_non_deductible, vat_non_deductible_reason')
       .eq('account_id', accountId).eq('company_id', companyId).in('id', ids.slice(i, i + 100)).gte('invoice_date', mes).lte('invoice_date', fin(mes)).order('id').range(a, b), 'las recibidas del mes'))
   }
   const vivas = facturas.filter((f) => !f.discarded_at && !['anulada', 'descartada'].includes(String(f.status)))
@@ -119,6 +128,8 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
     const numero = String(f.invoice_number ?? '').trim()
     const ls = lineas.filter((l) => String(l.grupo_id) === String(g.id))
     if (new Set(ls.map((l) => String(l.grupo))).size > 1) { noSalen.push({ id: String(f.id), numero, porque: 'Está repartida en varios grupos de gasto: aún no sale por la API.' }); continue }
+    // REV2 · El I.V.A. que no se deduce va en Cegid al grupo 19, aparte de la base. Por la API no está medido: mandada como las demás, Cegid lo deduciría.
+    if (ivaAlGasto(f)) { noSalen.push({ id: String(f.id), numero, porque: AL_GASTO_NO_SALE }); continue }
     // RET2b · Una retención que ERP10 aún no tiene medida (alquiler 19 %, 7 %…) se aparta aquí con su motivo: no frena a las demás.
     const retPct = c(f.withholding_amount) ? Math.round(Math.abs(c(f.withholding_amount) / (c(f.withholding_base ?? f.tax_base_total) || 1)) * 10000) / 100 : 0
     if (c(f.withholding_amount) && tipoRetencionErp10(retPct) == null) { noSalen.push({ id: String(f.id), numero, porque: `Lleva una retención del ${retPct} % que aún no está medida en ERP10: sale con el Excel, no por la API.` }); continue }

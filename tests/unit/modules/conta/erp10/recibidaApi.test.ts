@@ -3,7 +3,7 @@
 // y el envío de una (no sale dos veces; un número del libro ocupado no se pisa).
 import { describe, expect, it } from 'vitest'
 import { cuerpoRecibida, diferenciasDoc, mandarRecibida, numeroFacturaErp10, porQueNoVaRecibida, totalRecibida, type RecibidaLibro } from '../../../../../supabase/functions/_shared/erp10RecibidaApi'
-import { esAutoliquidada, noSuma, paisDelNif, signoDe, tipoDe } from '../../../../../supabase/functions/_shared/erp10RecibidasLeer'
+import { esAutoliquidada, ivaAlGasto, noSuma, paisDelNif, recibidasPorSalir, signoDe, tipoDe } from '../../../../../supabase/functions/_shared/erp10RecibidasLeer'
 
 const r: RecibidaLibro = {
   id: 'r1', numeroLibro: 78, fecha: '2026-11-20', proveedor: { nombre: 'PROVEEDOR INVENTADO SL', nif: 'B00000000' }, numeroFactura: 'F-0001',
@@ -216,5 +216,31 @@ describe('ESP7 · lo que se manda suma lo que dice la factura', () => {
   it('con recargo, o si falta un tramo, no sale y se dice', () => {
     expect(noSuma(base, { grand_total: 126.2 }, [{ surcharge_amount: 5.2 }])).toMatch(/recargo de equivalencia/)
     expect(noSuma(base, { grand_total: 1210 }, [{}])).toContain('suman 121,00 € y la factura dice 1.210,00 €')
+  })
+})
+
+describe('REV2 · el I.V.A. que va al gasto no sale como si se dedujera', () => {
+  const fila = (id: string, mas: Record<string, unknown> = {}) => ({
+    id, supplier_id: 'p1', invoice_number: `F-${id}`, invoice_date: '2026-12-10', doc_kind: 'invoice', issuer_tax_id: 'B00000000', tax_base_total: 50, tax_total: 10.5, grand_total: 60.5, status: 'aprobada', ...mas,
+  })
+  /** Una base de mentira: cada tabla devuelve sus filas, filtre lo que filtre. */
+  const base = (tablas: Record<string, unknown[]>) => ({
+    from: (t: string) => { const q: Record<string, unknown> = {}; for (const m of ['select', 'eq', 'in', 'gte', 'lte', 'order']) q[m] = () => q; q.range = async () => ({ data: tablas[t] ?? [], error: null }); return q },
+  })
+  it('un ticket se aparta con su motivo y lo demás sale', async () => {
+    const facturas = [fila('a'), fila('b', { vat_non_deductible: true, vat_non_deductible_reason: 'ticket_sin_nif' })]
+    const r2 = await recibidasPorSalir(base({
+      supplier_invoice: facturas, supplier: [{ id: 'p1', name: 'PROVEEDOR INVENTADO SL', tax_id: 'B00000000' }],
+      conta_estimacion_grupo: facturas.map((f, i) => ({ id: `g${f.id}`, documento_id: f.id, grupo: '15', numero: i + 1, actividad_id: null })),
+      supplier_invoice_tax: facturas.map((f) => ({ id: `t${f.id}`, supplier_invoice_id: f.id, vat_pct: 21, base: 50, vat_amount: 10.5, surcharge_amount: 0 })),
+    }), 'c', 'e', '2026-12-01')
+    expect(r2.lista.map((k) => k.id)).toEqual(['a'])
+    expect(r2.noSalen).toEqual([{ id: 'b', numero: 'F-b', porque: expect.stringMatching(/no se deduce.*grupo 19/) }])
+  })
+  it('«sin ROI» se autoliquida, y sin I.V.A. no hay nada que llevar al gasto', () => {
+    expect(ivaAlGasto({ vat_non_deductible: true, vat_non_deductible_reason: 'sin_roi', tax_total: 21 })).toBe(false)
+    expect(ivaAlGasto({ vat_non_deductible: true, vat_non_deductible_reason: 'ticket_sin_nif', tax_total: 0 })).toBe(false)
+    expect(ivaAlGasto({ vat_non_deductible: false, vat_non_deductible_reason: 'otro', tax_total: 21 })).toBe(false)
+    expect(ivaAlGasto({ vat_non_deductible: true, vat_non_deductible_reason: 'no_a_nombre', tax_total: 21 })).toBe(true)
   })
 })
