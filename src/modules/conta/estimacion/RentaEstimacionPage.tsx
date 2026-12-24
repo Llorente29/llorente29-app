@@ -13,14 +13,11 @@ import { rutaConta, CONTA } from '@/config/navegacion'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { excelTabla } from '@/modules/conta/libros/exportar'
-import { leerAjustes130, leerLibros130, leerModelos } from '@/modules/conta/services/modelo130Service'
-import { leerGrupos } from '@/modules/conta/services/estimacionService'
-import { leerBienes } from '@/modules/conta/services/bienesService'
 import { pasarLibrosALaRenta } from '@/modules/conta/services/rentaLibrosService'
-import { amortizacionFichas, anotacionesAmortizacion } from './bienes'
 import { eur } from './libro'
-import { TOPE_DIFICIL, calcular130 } from './modelo130'
-import { PORCENTAJE_DIFICIL, rendimientoRenta, TEXTO_CASILLA, type ActividadRenta } from './renta'
+import { calcularLibrosRenta, leerLibrosRenta, porQueNoSePasa } from './librosRenta'
+import { TOPE_DIFICIL } from './modelo130'
+import { PORCENTAJE_DIFICIL, TEXTO_CASILLA, type ActividadRenta } from './renta'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
@@ -39,38 +36,20 @@ export default function RentaEstimacionPage() {
   const [pasando, setPasando] = useState(false)
 
   const d = useLeer(e.accountId && e.companyId && e.datos ? async () => {
-    const a = e.accountId!, c = e.companyId!
-    const [mods, modsAnterior, ajustes, gi, bienes] = await Promise.all([leerModelos(a, c, anio), leerModelos(a, c, anio - 1), leerAjustes130(a, c, anio), leerGrupos('ingresos'), leerBienes(a, c)])
-    const libros = await leerLibros130({ accountId: a, companyId: c, ejercicio: anio, trimestre: 4, presentados: mods.modelos, presentadosAnterior: modsAnterior.modelos,
-      actividades: e.datos!.actividades, reglas: e.datos!.reglas, gruposIngresos: gi, gruposGastos: e.datos!.grupos })
-    return { ajustes, libros, gi, bienes: bienes.bienes }
+    return leerLibrosRenta(e.accountId!, e.companyId!, anio, e.datos!)
   } : null, `${e.companyId}:renta-libros:${anio}:${e.datos ? 'si' : 'no'}`)
 
   const calc = useMemo(() => {
     if (!d.datos || !e.datos || !esEstimacion(e.datos.regimen) || e.datos.regimen === 'objetiva') return null
-    // Como el 130: una actividad con fichas de bienes amortiza por sus fichas; sin fichas, la tecleada en su ficha.
-    const porDefecto = e.datos.reglas.actividadPorDefecto?.id ?? null
-    const conFichas = new Set(d.datos.bienes.map((b) => b.actividadId ?? porDefecto))
-    const tecleada = new Map(e.datos.actividades.filter((x) => !conFichas.has(x.id)).map((x) => [x.id, d.datos!.ajustes.amortizaciones.get(x.id) ?? 0] as [string, number]))
-    const fichas = amortizacionFichas(d.datos.bienes, anio, 4, ht.anio)
-    const r130 = calcular130({ regimen: e.datos.regimen, trimestre: 4, ingresosComputables: d.datos.libros.ingresos.computable, retenciones: 0,
-      gastosComputables: d.datos.libros.gastos.computable, amortizacionAnual: [...tecleada.values()].reduce((s, x) => s + x, 0), amortizacionFichas: fichas, anteriores: [], rendimientoAnterior: null })
-    try {
-      return rendimientoRenta({
-        regimen: e.datos.regimen, actividades: e.datos.actividades,
-        ingresos: d.datos.libros.ingresos.anotaciones,
-        gastos: [...d.datos.libros.gastos.anotaciones, ...anotacionesAmortizacion(d.datos.bienes, anio, [1, 2, 3, 4], ht.anio, porDefecto)],
-        gruposIngresos: d.datos.gi, gruposGastos: e.datos.grupos, amortizacionTecleada: tecleada,
-        del130: { ingresos: r130.casillas['01'], gastosSinDificil: r130.casillas['02'] - r130.desglose.dificil },
-      })
-    } catch (x) { return { error: (x as Error).message } }
-  }, [d.datos, e.datos, anio, ht.anio])
+    try { return calcularLibrosRenta(e.datos, d.datos, anio) } catch (x) { return { error: (x as Error).message } }
+  }, [d.datos, e.datos, anio])
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que="El rendimiento para la Renta" />
   if (e.datos && e.datos.regimen === 'objetiva') return <SinEstimacion que="El rendimiento para la Renta (en módulos sale de signos e índices, no de los libros)" />
 
-  const r = calc && !('error' in calc) ? calc : null
+  const r = calc && !('error' in calc) ? calc.renta : null
+  const pagos = calc && !('error' in calc) ? calc.pagos : null
   const empresa = e.empresa?.razonSocial ?? e.empresa?.nombre ?? ''
   const normal = e.datos?.regimen === 'directa_normal'
   const calculadas = normal ? CALCULADAS_NORMAL : CALCULADAS_SIMPLIFICADA
@@ -85,14 +64,12 @@ export default function RentaEstimacionPage() {
   }
 
   // REN2 · No se pasa lo que no cuadra con el 130 ni lo que tiene una actividad por asignar (aviso en rojo).
-  const sinPasar = !r ? 'Aún no hay rendimiento calculado.' : r.actividades.length === 0 ? `Sin ingresos ni gastos en ${anio}: no hay nada que pasar.`
-    : !r.cuadre130.cuadra ? 'No cuadra con el 130 del 4T: no se pasa a la declaración hasta que cuadre.'
-    : r.avisos.some((x) => x.tono === 'mal') ? 'Hay avisos en rojo (actividad por asignar…): corrígelos antes de pasar.' : null
+  const sinPasar = !r ? 'Aún no hay rendimiento calculado.' : porQueNoSePasa(r, anio)
   const pasar = async () => {
-    if (!r || !e.companyId || !e.accountId || sinPasar || pasando) return
+    if (!r || !pagos || !e.companyId || !e.accountId || sinPasar || pasando) return
     setPasando(true)
     try {
-      const x = await pasarLibrosALaRenta(e.accountId, e.companyId, anio, r.actividades)
+      const x = await pasarLibrosALaRenta(e.accountId, e.companyId, anio, r.actividades, pagos)
       setAviso({ tono: 'ok', texto: `Pasado a la declaración de ${anio} de ${empresa}: ${x.casillas} casillas de ${x.actividades} ${x.actividades === 1 ? 'actividad' : 'actividades'}${x.creada ? ' (declaración nueva, en borrador)' : x.sustituidas > 0 ? ` (sustituyen a ${x.sustituidas} de la vez anterior)` : ''}. Lo tecleado a mano no se ha tocado.` })
     } catch (x) { setAviso({ tono: 'mal', texto: (x as Error).message }) } finally { setPasando(false) }
   }
@@ -156,6 +133,10 @@ export default function RentaEstimacionPage() {
               <div className="au-lr"><span>Gastos deducibles</span><b>{eur(r.totales.gastos)}</b></div>
               {!normal && <div className="au-lr"><span>Difícil justificación</span><b>{eur(r.totales.dificil)}</b></div>}
               <div className="au-lr" data-tot="si"><span>Rendimiento neto</span><b>{eur(r.totales.rendimiento)}</b></div>
+              {pagos && <>
+                <div className="au-lr" title="Casilla 0599: lo que le han retenido sus clientes en el año"><span>Retenciones de sus clientes</span><b>{eur(pagos.retenciones)}</b></div>
+                <div className="au-lr" title={pagos.presentados.length ? `Casilla 0604: los 130 presentados (${pagos.presentados.map((t) => `${t}T`).join(', ')}) que salieron a ingresar` : 'Casilla 0604: ningún 130 presentado en Sumied'}><span>Pagado con los 130</span><b>{eur(pagos.pagado)}</b></div>
+              </>}
               {r.avisos.map((x, i) => <div key={i} className="au-caja" data-tono={x.tono} role={x.tono === 'mal' ? 'alert' : undefined}><span className="au-ic">!</span><div>{x.texto}</div></div>)}
               {r.noComputan.length > 0 && <>
                 <h2>No computan</h2>

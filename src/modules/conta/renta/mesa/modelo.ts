@@ -64,7 +64,7 @@ export const idTarjeta = (r: Pick<RentaMesa, 'id' | 'registro_id'>) => r.registr
 export const nombreDe = (r: Pick<RentaMesa, 'quien'>) => r.quien ?? 'Sin nombre'
 
 /** Una renta sin ficha del CRM, o en un paso que ya no existe, sale en el primer paso: nunca se esconde (regla 7). */
-export function columnas(pasos: readonly PasoEmbudo[], rentas: readonly RentaMesa[], tareas: readonly TareaDeTarjeta[] | undefined, ahora: Date): ColumnaEmbudo[] {
+export function columnas(pasos: readonly PasoEmbudo[], rentas: readonly RentaMesa[], tareas: readonly TareaDeTarjeta[] | undefined, ahora: Date, aproximado: (id: string) => { texto: string; cents: number } | null = () => null): ColumnaEmbudo[] {
   const orden = [...pasos].sort((a, b) => a.orden - b.orden)
   const enOrden = [...orden.filter((p) => !p.cierre), ...orden.filter((p) => p.cierre)]
   const suya = tareas && proximas(tareas)
@@ -74,9 +74,10 @@ export function columnas(pasos: readonly PasoEmbudo[], rentas: readonly RentaMes
     tarjetas: rentas.filter((r) => (r.paso_id && conocidos.has(r.paso_id) ? r.paso_id === paso.id : i === 0)).map((r): TarjetaEmbudo => {
       const desde = r.paso_desde ?? r.creado_at
       const dias = diasDesde(desde, ahora)
+      const pre = r.resultado_cents == null ? aproximado(r.id) : null
       return {
         id: idTarjeta(r), nombre: nombreDe(r), paso, pasoDesde: desde, dias, parada: !paso.cierre && paso.dias_max != null && dias > paso.dias_max,
-        responsableId: r.responsable_id, partyId: r.titular_party_id, puntos: [], importe: textoResultado(r.resultado_cents), importeCent: Math.abs(r.resultado_cents ?? 0), apoyo: lineaFamilia(r),
+        responsableId: r.responsable_id, partyId: r.titular_party_id, puntos: [], importe: textoResultado(r.resultado_cents) ?? pre?.texto ?? null, importeCent: Math.abs(r.resultado_cents ?? pre?.cents ?? 0), apoyo: lineaFamilia(r),
         tarea: suya && r.registro_id ? tareaProxima(suya.get(r.registro_id), ahora) : undefined, pideTarea: false,
       }
     }),

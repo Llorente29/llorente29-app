@@ -27,3 +27,15 @@
 .mesa-persona:has(> .mesa-quitar) .mesa-nombre { padding-right: 36px; }
 @media (max-width: 560px) { .mesa-gente label > small { grid-column: 2; } .mesa-aparte { padding: 16px; } }
 .mesa-abrir:focus { outline: none; }
+.mesa-explica { margin: 0; font-size: var(--s-t-s); }
+.mesa-nadie { padding: 10px 12px; margin: 0; }
+.mesa-progreso { width: 100%; accent-color: var(--s-accion); }
+.mesa-gente .mesa-salida { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 12px; font-size: var(--s-t-s); }
+.mesa-salida small[data-tono='duda'] { flex-basis: 100%; }
+.mesa-pre { display: grid; gap: 8px; justify-items: start; font-size: var(--s-t-s); }
+.mesa-pre p, .mesa-pre ul, .mesa-pre h4 { margin: 0; }
+.mesa-pre ul { list-style: disc; padding-left: 18px; display: grid; gap: 2px; }
+.mesa-pre h4 { font-size: var(--s-t-s); font-weight: var(--s-peso-medio); }
+.mesa-pre small { color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.mesa-pre-cifra { font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); }
+.mesa-pre dl { width: 100%; }

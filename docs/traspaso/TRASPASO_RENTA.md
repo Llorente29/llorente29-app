@@ -31,6 +31,12 @@ Validación: **50/50 rentas reales al céntimo, ~4.992 casillas; conjuntas 510/5
 Luego: **pantallas** (embudo de Renta sobre el CRM con etapas por declaración, portal del cliente «Le hemos pedido» con enlace sin contraseña, cobro por la facturación existente), «solo renta» identificado en la ficha (ya existe `conta_crm_cliente_estado.solo_renta`, los clientes «solo renta»), resultado de la renta visible con permiso, y **manual de uso muy profesional** cuando Renta esté terminada (salvo febrero).
 Autónomos con libros en Sumied: rendimiento, 130 y retenciones salen de Sumied (zona de la otra cuenta; pídelo por escrito).
 
+## Pre-rentas (REN4, 24/12)
+«Preparar pre-rentas» en la mesa (`/conta/renta`): pasa los libros en bloque (`conta_renta_pasar_libros`, con 0599 y 0604), calcula con el motor en el navegador y guarda el resultado aproximado aparte (`conta_renta_prerenta`). Código en `src/modules/conta/renta/prerenta/`; lo que sale de los libros, en `estimacion/librosRenta.ts`.
+- Con las cifras de 2025 hasta que se carguen las de 2026. Sin fecha de nacimiento, como menor de 65; hijos menores de 25, a medias; sin comunidad apuntada, por el domicilio (empresa, ficha de cliente o provincia de ERP10); fuera de Madrid no da cifra.
+- Medido el 24/12 en el despacho: 154 autónomos activos en directa, 135 de Madrid y con libros de 2026, 18 de fuera. **En módulos, ninguno**: no hace falta que el motor los calcule.
+- **Los 130 de 2026 casi no están en Sumied (1 autónomo).** La API de ERP10 no los da: solo vienen en el fichero de empresa (tabla 192, `modelos130DelFichero`). Hasta tenerlos, la cifra dice «sin contar ningún 130» y no se enseña a clientes.
+
 ## Reglas de cálculo aprendidas (de la muestra)
 0197 (RETA a devolver) resta de gastos; el 32.2.3.º no se aplica si hay reducción del art. 20; tipos medios truncados; donativos por mitades redondeando cada mitad; mínimos prorrateados: cada importe se redondea aparte; guardería 1.000 €/año prorrateado por meses; difícil justificación 5 % en simplificada; SMI Ley 5/2025 (340 € hasta 16.576 €, a cero en 18.276 €, otras rentas ≤ 6.500 €); Madrid 2025 mínimos 2.575,85/2.897,83/4.400/4.950 (+3.005,16 el 3.º; ascendientes 1.234,26; +75 años 1.502,58); en conjunta los 2.000 € (art. 19.2.f) y la reducción del art. 20 van UNA vez sobre la suma; pensiones: límite por partícipe. **Datos fiscales siempre con cita** (parámetro por ejercicio y ámbito). Comprueba en la AEAT cualquier cifra antes de usarla.
 
