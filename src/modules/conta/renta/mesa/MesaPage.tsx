@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Calculator, Columns3, FileText, List, Lock, Plus, Search } from 'lucide-react'
+import { Calculator, Columns3, FileText, FileUp, List, Lock, Plus, Search } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
@@ -21,6 +21,7 @@ import MenuCelda, { type MenuAbierto } from '@/modules/conta/crm/tareas/MenuCeld
 import Tostada from '@/modules/conta/crm/tareas/Tostada'
 import { useTostada } from '@/modules/conta/crm/tareas/useTostada'
 import { MarcoRenta } from '@/modules/conta/renta/pantalla/MarcoRenta'
+import TraerRentas from '@/modules/conta/renta/anterior/TraerRentas'
 import PrepararPrerentas from '@/modules/conta/renta/prerenta/PrepararPrerentas'
 import PrerentaEnPanel from '@/modules/conta/renta/prerenta/PrerentaEnPanel'
 import * as pre from '@/modules/conta/renta/prerenta/api'
@@ -69,6 +70,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   const [filtro, setFiltro] = useState<FiltroEmbudo>(SIN_FILTRO)
   const [abriendo, setAbriendo] = useState(false)
   const [preparando, setPreparando] = useState(false)
+  const [trayendo, setTrayendo] = useState(false)
   const [familia, setFamilia] = useState<{ r: RentaMesa; personas: PersonaRenta[] } | null>(null)
   const [presentando, setPresentando] = useState<{ r: RentaMesa; a: PasoEmbudo } | null>(null)
   const [quitando, setQuitando] = useState<string | null>(null)
@@ -220,6 +222,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
             <select className="tar-select" aria-label="Ejercicio" value={ejercicio} onChange={(e) => { setFiltro(SIN_FILTRO); poner({ ano: e.target.value, ficha: null }) }}>
               {ejerciciosParaElegir([...M.ejercicios.map((x) => x.ejercicio), ejercicio], ahora).map((e) => <option key={e} value={e}>Ejercicio {e}</option>)}
             </select>
+            {ejercicio >= PRIMER_EJERCICIO && <button type="button" className="tar-boton" onClick={() => setTrayendo(true)}><FileUp size={15} aria-hidden />Traer rentas de {ejercicio - 1}</button>}
             {ejercicio >= PRIMER_EJERCICIO && <button type="button" className="tar-boton" onClick={() => setPreparando(true)}><Calculator size={15} aria-hidden />Preparar pre-rentas</button>}
             <button type="button" className="tar-boton principal tar3-nueva" onClick={() => setAbriendo(true)}><Plus size={15} aria-hidden />Abrir rentas</button>
           </>} />
@@ -296,6 +299,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
 
       <div className="tar tar3-encima">
         {abriendo && <AbrirRentas cuenta={cuenta} ejercicio={ejercicio} nombreDe={nombreDe} alAbrir={alAbrir} cerrar={() => setAbriendo(false)} />}
+        {trayendo && <TraerRentas cuenta={cuenta} ejercicio={ejercicio - 1} alGuardar={() => void releer()} cerrar={() => setTrayendo(false)} />}
         {preparando && <PrepararPrerentas cuenta={cuenta} ejercicio={ejercicio} alAcabar={alPreparar} cerrar={() => setPreparando(false)} />}
         {familia && <EditarFamilia nombre={nombreRenta(familia.r)} ejercicio={ejercicio} modalidad={familia.r.modalidad} personas={familia.personas} alGuardar={(m, ps) => guardarFamilia(familia.r, m, ps)} cerrar={() => setFamilia(null)} />}
         {presentando && <DarPorPresentada nombre={nombreRenta(presentando.r)} ejercicio={ejercicio} ocupado={ocupado} alSeguir={(p) => void moverYa(presentando.r, presentando.a, p)} cerrar={() => setPresentando(null)} />}
