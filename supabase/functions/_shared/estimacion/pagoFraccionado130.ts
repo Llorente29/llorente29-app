@@ -17,14 +17,24 @@
 //   · Fuera de este PR (spec /mnt/project-files/autonomos/p27/P27_especificacion.md): la opción por el tipo medio de gravamen
 //     (modelo 036, la regula un reglamento aún sin publicar).
 //
-// APAGADO: el RDL se convalida o se deroga el 22/12/2026, y Julio quiere los cambios fiscales solo cuando sean obligatorios y
-// estén 100 % aprobados. Hasta que se ponga RDL_43_2026_CONVALIDADO = true, todo año da el 20 % y nadie queda exonerado.
-// Si se deroga, se borra este fichero y su uso.
+// ENCENDIDO el 24/12/2026: el RDL se convalidó el 22/12/2026 y la Resolución del Congreso que lo publica salió en el BOE núm. 318
+// del 24/12/2026 (BOE-A-2026-27040). Con las llaves apagadas, todo año da el 20 % y nadie queda exonerado.
 //
 // Importes en céntimos. Puro: sin red ni base.
 
-/** Se pone a true cuando la Diputación Permanente convalide el RDL 43/2026 (votación del 22/12/2026), con su BOE. */
-export const RDL_43_2026_CONVALIDADO = false
+/**
+ * LLAVE DE 2027 (P27): el 19 % y la exoneración del 130. Encendida con el RDL 43/2026 convalidado y publicado
+ * en el BOE del 24/12/2026 (BOE-A-2026-27040). No toca ninguna cifra de 2026.
+ */
+export const RDL_43_2026_CONVALIDADO = true
+
+/**
+ * LLAVE DE 2026 (DJ1 y módulos): el 10 % de difícil justificación (130 del 4T y Renta 2026, dificilJustificacion.ts) y el 10 %
+ * de reducción general de módulos (131 del 4T y Renta 2026, modulos.ts). Encendida con la convalidación en el
+ * BOE (BOE-A-2026-27040) por decisión de Julio del 23/12, aunque ERP10 aún no lo aplique: el 22/12 ERP10 daba el 5 % en el 4T de
+ * 2026, así que el cuadre con ERP10 de ese trimestre puede marcar esa diferencia hasta que ERP10 se actualice.
+ */
+export const RDL_43_2026_EN_2026 = true
 
 /** El primer ejercicio del 130 con las reglas nuevas. */
 export const DESDE_EJERCICIO = 2027
@@ -45,6 +55,19 @@ export interface Referencia130 {
   cuotaDiferencial?: number | null
   /** Suma de los pagos fraccionados (130/131) de ese año, en céntimos. */
   pagosFraccionados?: number | null
+}
+
+/**
+ * La Renta de referencia desde su fila de conta_estimacion_ejercicio (columnas renta_*, en euros). null: no hay fila. La usan el
+ * cuadre con ERP10 y, con el mismo resultado, la pantalla (modelo130Service.leerRentaReferencia).
+ */
+export function referenciaDeFila(f: Readonly<Record<string, unknown>> | null, aCentimos: (v: unknown) => number): Referencia130 | null {
+  if (!f) return null
+  const c = (v: unknown) => (v == null ? null : aCentimos(v))
+  return {
+    cifraNegocios: c(f.renta_cifra_negocios), diasActividad: f.renta_dias_actividad == null ? null : Number(f.renta_dias_actividad),
+    sinActividad: f.renta_sin_actividad === true, cuotaDiferencial: c(f.renta_cuota_diferencial), pagosFraccionados: c(f.renta_pagos_fraccionados),
+  }
 }
 
 /** La Renta que hace de período de referencia para el 130 de un ejercicio. */

@@ -59,7 +59,7 @@ export function calcularLibrosRenta(e: DatosEstimacion, d: LibrosRenta, anio: nu
   const tecleada = new Map(e.actividades.filter((x) => !conFichas.has(x.id)).map((x) => [x.id, d.ajustes.amortizaciones.get(x.id) ?? 0] as [string, number]))
   const presentados = presentadosDe(d.mods.modelos)
   const r130 = calcular130({
-    regimen: e.regimen, trimestre: 4, ingresosComputables: d.libros.ingresos.computable, retenciones: d.libros.ingresos.totales.retencion,
+    regimen: e.regimen, ejercicio: anio, trimestre: 4, ingresosComputables: d.libros.ingresos.computable, retenciones: d.libros.ingresos.totales.retencion,
     gastosComputables: d.libros.gastos.computable, amortizacionAnual: [...tecleada.values()].reduce((s, x) => s + x, 0),
     amortizacionFichas: amortizacionFichas(d.bienes, anio, 4, anioHoy), anteriores: presentados,
     rendimientoAnterior: rendimientoAnterior130({
@@ -68,7 +68,7 @@ export function calcularLibrosRenta(e: DatosEstimacion, d: LibrosRenta, anio: nu
     })?.importe ?? null,
   })
   const renta = rendimientoRenta({
-    regimen: e.regimen, actividades: e.actividades, ingresos: d.libros.ingresos.anotaciones,
+    regimen: e.regimen, ejercicio: anio, actividades: e.actividades, ingresos: d.libros.ingresos.anotaciones,
     gastos: [...d.libros.gastos.anotaciones, ...anotacionesAmortizacion(d.bienes, anio, [1, 2, 3, 4], anioHoy, porDefecto)],
     gruposIngresos: d.gi, gruposGastos: e.grupos, amortizacionTecleada: tecleada,
     del130: { ingresos: r130.casillas['01'], gastosSinDificil: r130.casillas['02'] - r130.desglose.dificil },

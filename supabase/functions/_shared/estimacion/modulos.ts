@@ -21,7 +21,7 @@
 // Modelo 131: instrucciones de la AEAT, casillas 01 a 15.
 
 import type { Bien } from './bienes.ts'
-import { RDL_43_2026_CONVALIDADO } from './pagoFraccionado130.ts'
+import { RDL_43_2026_EN_2026 } from './pagoFraccionado130.ts'
 import { AMORTIZACION_ORDEN, COEF_INCREMENTO_EMPLEO, LIBRE_AMORTIZACION_ANUAL, LIBRE_AMORTIZACION_BIEN, REDUCCION_GENERAL_ORDEN, TRAMOS_EMPLEO, porqueSinTabla, tablaDe, type ClaveModulo, type TablaEpigrafe } from './modulosTablas.ts'
 
 export type Trimestre131 = 1 | 2 | 3 | 4
@@ -111,8 +111,8 @@ export function anioDeInicio(ejercicio: number, fecha: string): 1 | 2 | null {
   return d === 0 ? 1 : d === 1 ? 2 : null
 }
 
-/** La reducción general del año: la de la Orden, o el 10 % de 2026 con el RDL 43/2026 convalidado (Renta y 131 del 4T). */
-export function reduccionGeneral(ejercicio: number, uso: { pago: Trimestre131 | null }, convalidado = RDL_43_2026_CONVALIDADO): { pct: number; norma: string } | null {
+/** La reducción general del año: la de la Orden, o el 10 % de 2026 con la llave de 2026 del RDL 43/2026 (Renta y 131 del 4T). */
+export function reduccionGeneral(ejercicio: number, uso: { pago: Trimestre131 | null }, convalidado = RDL_43_2026_EN_2026): { pct: number; norma: string } | null {
   const orden = REDUCCION_GENERAL_ORDEN[ejercicio]
   if (orden === undefined) return null
   if (ejercicio === 2026 && convalidado && (uso.pago === null || uso.pago === 4)) return { pct: 10, norma: 'RDL 43/2026 (10 % en 2026)' }
@@ -164,7 +164,7 @@ function indices(minorado: number, d: DatosModulos, tabla: TablaEpigrafe): { val
 }
 
 /** Fases 1 a 4. `pago` = el trimestre si es para el 131 (datos-base a 1 de enero), null para el anual (Renta). */
-export function rendimientoModulos(d: DatosModulos, pago: Trimestre131 | null, convalidado = RDL_43_2026_CONVALIDADO): ResultadoRendimiento {
+export function rendimientoModulos(d: DatosModulos, pago: Trimestre131 | null, convalidado = RDL_43_2026_EN_2026): ResultadoRendimiento {
   const tabla = tablaDe(d.ejercicio, d.epigrafe)
   if (!tabla) return { ok: false, falta: porqueSinTabla(d.ejercicio, d.epigrafe) }
   if (tabla.indicesEspeciales === 'autotaxis' && !d.poblacion) return { ok: false, falta: 'Falta la población del municipio (índice de los autotaxis)' }

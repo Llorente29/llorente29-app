@@ -1,6 +1,6 @@
 // tests/unit/modules/conta/estimacion/pagoFraccionado130.test.ts
 //
-// P27 · El porcentaje del 130 (20/19) y su exoneración desde 2027 (RDL 43/2026), apagados hasta la convalidación.
+// P27 · El porcentaje del 130 (20/19) y su exoneración desde 2027 (RDL 43/2026), encendidos con la convalidación en el BOE (BOE-A-2026-27040).
 import { describe, expect, it } from 'vitest'
 import { RDL_43_2026_CONVALIDADO, cifraAnual, ejercicioDeReferencia, exoneracion130, porcentaje130 } from '@/modules/conta/estimacion/pagoFraccionado130'
 import { calcular130, type Entrada130 } from '@/modules/conta/estimacion/modelo130'
@@ -8,11 +8,17 @@ import { calcular130, type Entrada130 } from '@/modules/conta/estimacion/modelo1
 const ON = true
 const bajo = { cifraNegocios: 6000000, cuotaDiferencial: -50000, pagosFraccionados: 0 }
 
-describe('apagado hasta la convalidación del RDL 43/2026', () => {
-  it('el interruptor está apagado', () => expect(RDL_43_2026_CONVALIDADO).toBe(false))
-  it('apagado: 2027 sigue al 20 % y nadie queda exonerado', () => {
-    expect(porcentaje130(2027, bajo).porcentaje).toBe(20)
-    expect(exoneracion130(2027, bajo).exento).toBe(false)
+describe('encendido: RDL 43/2026 convalidado, BOE-A-2026-27040 del 24/12/2026', () => {
+  it('el interruptor está encendido', () => expect(RDL_43_2026_CONVALIDADO).toBe(true))
+  it('sin decir nada, 2027 va al 19 % y con exoneración; 2026 no se mueve', () => {
+    expect(porcentaje130(2027, bajo).porcentaje).toBe(19)
+    expect(exoneracion130(2027, bajo).exento).toBe(true)
+    expect(porcentaje130(2026, bajo).porcentaje).toBe(20)
+    expect(exoneracion130(2026, bajo).exento).toBe(false)
+  })
+  it('con la llave apagada, 2027 da el 20 % y nadie queda exonerado', () => {
+    expect(porcentaje130(2027, bajo, false).porcentaje).toBe(20)
+    expect(exoneracion130(2027, bajo, {}, false).exento).toBe(false)
   })
 })
 
