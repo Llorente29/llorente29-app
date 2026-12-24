@@ -1,7 +1,7 @@
 // src/modules/conta/certificados/CertificadosPage.tsx
 //
 // CRT02 · Despacho › Certificados y notificaciones (/conta/despacho/certificados), fase 1 (maqueta y plan en
-// /mnt/project-files/certificados/). Cuatro vistas (las notificaciones están en su buzón, NOT1, /conta/despacho/notificaciones): los certificados que caducan, los apoderamientos pendientes, la ficha de un cliente y el ajuste del
+// /mnt/project-files/certificados/). Cinco vistas (las notificaciones están en su buzón, NOT1, /conta/despacho/notificaciones): los certificados que caducan, los apoderamientos pendientes, la ficha de un cliente, traer la lista del ordenador (NOT4) y el ajuste del
 // despacho. Reglas: nada se abre solo (abrir lo confirma una persona y dice qué plazo empieza); lo que no llega también
 // se ve (vigilancia sin apoderamiento, caducadas sin abrir); cada botón dice qué ha hecho (regla 8); Sumied nunca
 // guarda una clave ni un fichero de certificado.
@@ -11,6 +11,7 @@ import { Link } from 'react-router-dom'
 import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta, leerDatosDeLaCuenta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as api from '@/modules/conta/certificados/api'
+import { TraerLista } from '@/modules/conta/certificados/TraerLista'
 import {
   correoApoderamiento, DONDE, enlaceCorreo, ESTADOS, fecha, gruposCaducidad, ORGANISMOS_APODERAMIENTO, PARA,
   pareceClave, quePasa, TIPOS_CERTIFICADO, type EstadoNotificacion,
@@ -31,7 +32,7 @@ const boton = (principal = false): CSSProperties => ({
 })
 const ESTADO_COLOR: Record<EstadoNotificacion, string> = { por_revisar: COLOR.ambar, sin_abrir: COLOR.ambar, abierta: AZUL, contestada: COLOR.verde, archivada: COLOR.gris, caducada: 'var(--g-3b4656, #3B4656)' }
 
-type Vista = 'caducidades' | 'apoderamientos' | 'cliente' | 'ajustes'
+type Vista = 'caducidades' | 'lista' | 'apoderamientos' | 'cliente' | 'ajustes'
 type Aviso = { ok: boolean; texto: string } | null
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -61,7 +62,7 @@ export default function CertificadosPage() {
   )
 
   return (
-    <div style={{ padding: 20, display: 'grid', gap: 12, color: TINTA, maxWidth: 1280 }}>
+    <div style={{ padding: 20, display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 12, color: TINTA, maxWidth: 1280 }}>
       <header>
         <h1 style={{ fontSize: 20, fontWeight: 600, letterSpacing: -.3, margin: 0 }}>Certificados y apoderamientos</h1>
         <p style={{ fontSize: 13, color: GRIS, margin: '4px 0 0' }}>
@@ -69,10 +70,11 @@ export default function CertificadosPage() {
           Sumied no guarda la clave ni el archivo de ningún certificado: solo apunta cuál es, dónde está y cuándo caduca.
         </p>
       </header>
-      <nav role="tablist" style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--g-dce3eb, #DCE3EB)' }}>
+      <nav role="tablist" style={{ display: 'flex', flexWrap: 'wrap', gap: 2, borderBottom: '1px solid var(--g-dce3eb, #DCE3EB)' }}>
         {pest('caducidades', 'Certificados que caducan')}
         {pest('apoderamientos', `Apoderamientos pendientes${pendientes.data?.length ? ` · ${pendientes.data.length}` : ''}`)}
         {pest('cliente', 'Por cliente')}
+        {pest('lista', 'Traer la lista')}
         {pest('ajustes', 'Ajustes')}
         <Link to={rutaConta('despacho/notificaciones')} style={{ marginLeft: 'auto', padding: '8px 12px', fontSize: 13, color: AZUL }}>Notificaciones</Link>
       </nav>
@@ -80,6 +82,7 @@ export default function CertificadosPage() {
       {vista === 'caducidades' && <Caducidades cuenta={cuenta} irACliente={irACliente} />}
       {vista === 'apoderamientos' && <Pendientes cuenta={cuenta} setAviso={setAviso} irACliente={irACliente} />}
       {vista === 'cliente' && <Cliente cuenta={cuenta} clientes={clientes.data ?? []} cliente={cliente} setCliente={setCliente} setAviso={setAviso} />}
+      {vista === 'lista' && <TraerLista cuenta={cuenta} irACliente={irACliente} />}
       {vista === 'ajustes' && <Ajustes cuenta={cuenta} setAviso={setAviso} />}
     </div>
   )
