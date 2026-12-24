@@ -60,7 +60,7 @@ interface Terna { casilla: string; valor: string; rotulo: string }
 /** `paginas`: los trozos de texto de cada página, en el orden del PDF. */
 export function leerModelo100(paginas: readonly (readonly string[])[]): RentaAnterior {
   const todo = paginas.flatMap((p) => p.map((s) => s.trim()).filter(Boolean))
-  if (todo.length < 20) throw new Modelo100NoLeido('No tiene texto: será un papel escaneado.')
+  if (todo.length < 20) throw new Modelo100NoLeido('No tiene texto: estará escaneado.')
   if (!todo.some((s) => /^Impuesto sobre la Renta de las/.test(s))) throw new Modelo100NoLeido('No es una declaración de la renta (modelo 100).')
   const ejercicio = Number(/Ejercicio (20\d\d)/.exec(todo.join('\n'))?.[1] ?? 0)
   if (!ejercicio) throw new Modelo100NoLeido('No dice de qué ejercicio es.')
