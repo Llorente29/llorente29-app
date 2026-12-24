@@ -55,6 +55,20 @@ describe('recibidas: lo que se compara', () => {
     // Con el libro igual a sus tramos, no se repite la diferencia del tramo.
     expect(docsRecibidasSumied(entrada())[0].totalesLibro).toBeUndefined()
   })
+  it('REV2 · un ticket nacido en Sumied lleva su I.V.A. al gasto, igual que el grupo 19 de ERP10', () => {
+    const ticket = { vat_non_deductible: true, vat_non_deductible_reason: 'ticket_sin_nif' }
+    const [d] = docsRecibidasSumied(entrada({ facturas: [rec(ticket)] }))
+    expect([d.gasto, d.ivaGasto]).toEqual([12100, 2100])
+    const conEl19 = filaRec({ GrupoGastos2: '19', ImporteGasto2: 21 })
+    expect(campos([d], [conEl19])).toEqual([])
+    // Si allí se dedujera, el cuadre lo dice.
+    expect(campos([d], [filaRec()])).not.toEqual([])
+    // «Sin ROI» se autoliquida: no va al gasto. Y de la leída de ERP10 manda su marca.
+    expect(docsRecibidasSumied(entrada({ facturas: [rec({ ...ticket, vat_non_deductible_reason: 'sin_roi' })] }))[0].ivaGasto).toBeUndefined()
+    expect(docsRecibidasSumied(entrada({ facturas: [rec(ticket)], marcas: new Map([['r1', { recargoEq: false, gasto: null, ivaGasto: null }]]) }))[0].ivaGasto).toBeUndefined()
+    // El abono, en negativo.
+    expect(docsRecibidasSumied(entrada({ facturas: [rec({ ...ticket, doc_kind: 'credit_note' })] }))[0].ivaGasto).toBe(-2100)
+  })
   it('n.º de factura: los 20 caracteres que van a ERP10 (los últimos)', () => {
     const e = entrada({ facturas: [rec({ invoice_number: 'ES2026-B000000000012345678' })] })
     expect(docsRecibidasSumied(e)[0].factura).toBe('B000000000012345678')
