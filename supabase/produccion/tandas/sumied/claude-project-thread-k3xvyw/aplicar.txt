@@ -1,0 +1,7 @@
+# REN4 · Las pre-rentas: la base (Julio, 24/12). Rama claude/project-thread-k3xvyw. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0900  AÑADE la tabla conta_renta_prerenta (el resultado aproximado, aparte del de verdad) y tres funciones para leerla y guardarla, solo para
+#         quien lleva Renta. CAMBIA, con la misma firma y con respaldo, conta_renta_pasar_libros (admite las retenciones y los pagos del 130) y
+#         conta_renta_quitar (lo sacado de los libros no impide quitar una renta). Ninguna fila cambia. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-k3xvyw.sql
+supabase/migrations/20261224T0900_k3xvyw_ren4_prerentas.sql
