@@ -3,7 +3,8 @@
 --
 -- CAR4 · Los usuarios del equipo se crean sin invitar (Julio decide cuándo se les manda el enlace). Hasta que cada uno termine su bienvenida no
 -- le sale ningún correo del CRM: ni el resumen de la mañana, ni el aviso al vencer, ni el de «te han incluido». Todos entran a la cola por
--- _conta_crm_correo_poner, así que basta con mirarlo ahí. El aviso dentro de Sumied se guarda igual y lo ve al entrar.
+-- _conta_crm_correo_poner, así que basta con mirarlo ahí. Los avisos dentro de Sumied se guardan igual, salvo el de «ha vencido un paso», que
+-- conta_crm_correo_ciclo solo apunta cuando el correo entra en la cola: a quien no ha hecho la bienvenida le falta también (ciclo de 48 h).
 -- CAMBIA EN CALIENTE una función (misma firma, respaldada). No toca ninguna fila. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261224T1300_jzj6ay_car4_correo_solo_con_bienvenida.down.sql
 
