@@ -18,6 +18,9 @@
 //   4. Las reglas de «no lleva factura» (las de serie y las de la empresa) y lo dicho a mano. Una nómina, un impuesto o un
 //      préstamo sin contabilizar no lleva factura, pero sí su papel: se dice cuál falta (PAPELES).
 //   5. Lo demás: «sin justificante».
+// Antes que todo eso manda lo dicho a mano y, después, lo revisado uno a uno por una persona (Revision): el cierre de caja de
+// otro programa o el PDF que guarda otra gestoría no están en Sumied, y ninguna regla los puede ver. Una revisión deja de
+// mandar si el movimiento se casa con otro asiento o si después llega el documento que faltaba.
 // Ningún asiento se crea: esto solo mira.
 
 // ── Lo que da la base (conta_banco_justificantes_datos) ──────────────────────────────────────────────────────────────────
@@ -29,6 +32,8 @@ export interface MovimientoBanco {
 export interface Casado { mov: string; tipo: string; asiento: string | null; recibida: boolean; emitida: boolean; liquidacion: boolean; otro_mov: boolean; impuesto: boolean; cuentas: string[]
   /** Un cobro o un pago de una factura con este mismo movimiento o asiento. */
   enlazada?: boolean
+  /** Cuándo se enlazó por última vez con una factura. */
+  enlazada_el?: string | null
   /** Su factura está en los libros, pero sin el papel en Sumied. */
   sin_papel?: boolean
   /** Efectivo que sale del banco a la caja. */
@@ -36,12 +41,26 @@ export interface Casado { mov: string; tipo: string; asiento: string | null; rec
 export interface Apunte { asiento: string; fecha: string; importe: number; concepto: string | null; cuentas: string[]; factura: boolean; sin_papel?: boolean; caja?: boolean }
 /** Una línea del libro de un tercero: asiento (solo los del banco), cuenta, fecha, importe (debe menos haber), qué es, número de la factura y texto. */
 export interface LineaLibro { a?: string | null; c: string; f: string; i: number; q: 'banco' | 'papel' | 'apuntado'; n?: string | null; t?: string | null }
-export interface ModeloPresentado { modelo: string; periodo: string; importe: number }
-export interface FacturaCandidata { id: string; fecha: string; total: number; retencion: number; nombre: string; numero?: string | null; contabilizada: boolean; pagada?: boolean }
+export interface ModeloPresentado { modelo: string; periodo: string; importe: number; llego?: string | null }
+export interface FacturaCandidata { id: string; fecha: string; total: number; retencion: number; nombre: string; numero?: string | null; contabilizada: boolean; pagada?: boolean; llego?: string | null; pdf?: boolean }
 export interface Documento { id: string; tipo: 'factura' | 'correo'; llego: string; fecha: string | null; importe: number | null; nombre: string; estado: string }
 export interface Proveedor { nombre: string; base: number; iva: number; facturas?: number; correo?: string | null }
 export interface FacturaDelMes { n: string; m: string; t: number }
 export interface Decision { mov: string; motivo: string; quien: string; el: string }
+/** Lo que encontró una persona al revisar un movimiento contra sus documentos, uno a uno. */
+export interface Revision {
+  mov: string; estado: 'con_documento' | 'apuntado' | 'no_lleva' | 'falta'
+  /** Qué documento es o cuál falta, en una frase. */
+  documento: string
+  motivo?: string | null
+  /** Lo que falta es una factura. */
+  pide_factura?: boolean
+  /** El número en la lista de lo que se pide al cliente. */
+  lista?: number | null
+  /** El asiento con el que estaba casado entonces. */
+  asiento?: string | null
+  el: string
+}
 export interface ReglaEmpresa { id: string; contiene: string; motivo: string; activa: boolean; quien?: string | null; el?: string }
 export interface CargoAntiguo { f: string; i: number; c: string }
 
@@ -55,6 +74,9 @@ export interface DatosJustificantes {
   impuestos?: ModeloPresentado[]
   /** Las cuentas de los préstamos con su contrato guardado. */
   contratos?: string[]
+  /** De cada una de esas cuentas, cuándo se guardó su contrato. */
+  contratos_llego?: Record<string, string>
+  revisiones?: Revision[]
   recibidas?: FacturaCandidata[]
   emitidas?: FacturaCandidata[]
   documentos?: Documento[]
@@ -444,6 +466,7 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
   const movs = d.movimientos ?? []
   const decisiones = new Map((d.decisiones ?? []).map((x) => [x.mov, x]))
   const casados = new Map((d.casados ?? []).map((x) => [x.mov, x]))
+  const revisiones = new Map((d.revisiones ?? []).map((x) => [x.mov, x]))
   const reglas = reglasVivas(d.reglas ?? [])
   const proveedores = d.proveedores ?? []
   const usadosApunte = new Set<number>()
@@ -504,8 +527,12 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
     if (dicho) return { estado: 'no_lleva', porque: `Lo dijo ${dicho.quien}.`, motivo: dicho.motivo, aMano: { quien: dicho.quien, el: dicho.el } }
     if (m.estado === 'ignorado') return { estado: 'no_lleva', porque: 'Ignorado en Bancos.', motivo: m.ignorado || 'Ignorado en Bancos' }
 
-    // 1 · Casado en Bancos.
     const k = casados.get(m.id)
+    const r = revisiones.get(m.id)
+    const visto = r && (r.asiento ?? null) === (k?.asiento ?? null) ? revisado(m, r, k) : null
+    if (visto) return visto
+
+    // 1 · Casado en Bancos.
     if (k) {
       if (k.recibida || k.emitida) return k.sin_papel ? { estado: 'sin_papel', porque: 'Casado con su factura, pero falta su PDF.' } : { estado: 'justificado', porque: 'Casado con su factura.' }
       if (k.liquidacion) return { estado: 'justificado', porque: 'Casado con su liquidación.' }
@@ -538,6 +565,35 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
         : { estado: 'documento', porque: 'Ha llegado la factura, pero falta contabilizarla.', factura }
     }
     return null
+  }
+
+  /** Lo que dice la revisión de una persona, si después no ha llegado lo que faltaba. */
+  function revisado(m: MovimientoBanco, r: Revision, k: Casado | undefined): Veredicto2 {
+    if (r.estado === 'con_documento') return { estado: 'justificado', porque: frase(r.documento) }
+    if (r.estado === 'no_lleva') return { estado: 'no_lleva', porque: frase(r.documento), motivo: r.motivo ?? 'No necesita documento' }
+    const luego = (el: string | null | undefined) => !!el && Date.parse(el) > Date.parse(r.el)
+    if (k && !k.sin_papel && luego(k.enlazada_el)) return { estado: 'justificado', porque: 'Casado con su factura.' }
+    // Lo que falta puede ser otra cosa (un contrato, un pago repetido): entonces, una factura no lo arregla.
+    const nuevas = r.estado === 'falta' && !r.pide_factura ? [] : (m.importe < 0 ? (d.recibidas ?? []) : (d.emitidas ?? [])).filter((f) => f.pdf !== false && luego(f.llego))
+    // La factura que nombra la revisión, por su número (todas, si nombra varias); si no, la del mismo importe y tercero.
+    const nombra = nuevas.filter((f) => llano(f.numero).length >= 4 && sueltas(r.documento.replace(/\([^)]*\)/g, ' ')).includes(sueltas(f.numero)))
+    const f = nombra.length >= r.documento.split(' + ').length ? nombra[0] : buscarFactura(m, nuevas.map((x) => ({ ...x, pagada: false })), usadasFactura)
+    if (f) {
+      if (!nombra.includes(f)) usadasFactura.add(f.id)
+      const factura = { id: f.id, nombre: f.nombre, fecha: f.fecha, numero: f.numero ?? null }
+      return f.contabilizada || r.estado === 'apuntado' ? { estado: 'justificado', porque: 'Ha llegado su factura.', factura }
+        : { estado: 'documento', porque: 'Ha llegado la factura, pero falta contabilizarla.', factura }
+    }
+    if (r.estado === 'falta') {
+      const cuentas = k?.cuentas ?? []
+      if (cuentas.some((c) => luego(d.contratos_llego?.[c]))) return { estado: 'justificado', porque: 'Con el contrato de su préstamo.' }
+      if (cuentas.some((c) => /^(47|63)/.test(c))) {
+        const i = (d.impuestos ?? []).findIndex((t, n) => !usadoModelo.has(n) && luego(t.llego) && cent(t.importe) === -cent(m.importe))
+        if (i >= 0) { usadoModelo.add(i); return { estado: 'justificado', porque: `Con su modelo ${d.impuestos![i].modelo} presentado (${d.impuestos![i].periodo}).` } }
+      }
+      return { estado: 'sin_factura', porque: frase(r.documento) + enLaLista(r), ...(r.pide_factura ? {} : { otroPapel: true }) }
+    }
+    return { estado: 'sin_papel', porque: frase(r.documento) + enLaLista(r) }
   }
 
   /** Lo contabilizado sin su documento, si una regla dice que ese texto no lleva factura, no la lleva (antes y después del asiento). */
@@ -599,6 +655,11 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
     return { estado: 'sin_justificante', porque: m.importe < 0 ? 'No hay factura ni documento de este pago.' : 'No hay factura de este cobro.' }
   }
 }
+
+const frase = (x: string) => (/[.!?]$/.test(x.trim()) ? x.trim() : `${x.trim()}.`)
+/** Letras y cifras, cada trozo entre espacios: así «253» no está en «2253817», pero «MT 26066» sí está en «Factura MT 26066». */
+const sueltas = (x: string | null | undefined) => ` ${normal(x).replace(/[^A-Z0-9]+/g, ' ').trim()} `
+const enLaLista = (r: Revision) => (r.lista ? ` Nº ${r.lista} de la lista del cliente.` : '')
 
 type Veredicto2 = Omit<FilaJustificante, 'id' | 'fecha' | 'concepto' | 'importe' | 'banco' | 'dias' | 'clave' | 'iva' | 'tipoIva' | 'proveedor' | 'correo'>
 

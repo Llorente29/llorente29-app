@@ -37,7 +37,7 @@ export type DatosPantalla = DatosJustificantes & {
   ultimo_parte: ParteGuardado | null
 }
 
-/** Todo lo de la pantalla, de una vez (desde el día de inicio y como mucho los cuatro últimos meses). */
+/** Todo lo de la pantalla, de una vez (desde el día de inicio y como mucho los cuatro últimos meses; con movimientos revisados uno a uno, desde el primero). */
 export const leerJustificantes = (companyId: string) =>
   rpc<DatosPantalla>('conta_banco_justificantes_datos', { p_company: companyId, p_desde: null, p_hasta: null })
 

@@ -1,0 +1,4 @@
+# A22c · Bancos › Sin justificante: lo revisado uno a uno. Desde la rama, en ROLLBACK, con su prueba. (La 1410 es de Frango: en staging no hace nada.)
+supabase/migrations/20261224T1400_pvt87t_banco_revisado_uno_a_uno.sql
+supabase/migrations/20261224T1410_pvt87t_frango_banco_revisado.sql
+supabase/staging/sql/20261224_pvt87t_banco_revisado_uno_a_uno_prueba.sql
