@@ -5,7 +5,7 @@
 //   · cuántas recibidas suman la base, y de las que no: en qué grupos van (códigos), a qué es igual cada grupo (la base, la cuota, el
 //     recargo, un trozo) y a qué la suma (base + I.V.A., + recargo, el total…), con su TipoFactura y sus marcas;
 //   · si vende con I.V.A. (emitidas con cuota) y el catálogo de grupos de gasto de ERP10: cuáles no computan (LEER_EMITIDAS=catalogo, solo eso).
-//   ERP10_PRUEBAS='{…}' LEER_EMPRESA=1522,1370 [EJERCICIOS=2025,2026] npx tsx scripts/conta/erp10/prueba-com1-99999.ts
+//   ERP10_PRUEBAS='{…}' LEER_EMPRESA=1522,1370 [LEER_EMITIDAS=catalogo] [EJERCICIOS=2025,2026] npx tsx scripts/conta/erp10/prueba-com1-99999.ts
 
 import { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente.ts'
 
@@ -48,6 +48,13 @@ for (const cod of CODIGOS) {
       if (num(g.NoDeducible) || clave === '019' || clave === '19') sal(`c${cod}.cat.g${num(clave)}.tipo${num(g.TipoOficial)}.no_deducible`, num(g.NoDeducible))
     }
   } catch (e) { fallo('grupos', e) }
+  // Sus actividades (régimen de I.V.A., recargo…): lo que no es texto, y los textos solo por su largo.
+  try {
+    for (const a of await leer('/api/actividades?$orderby=Codigo')) for (const [x, v] of Object.entries(a)) {
+      if (/^(codigo|epigrafe|nombre|descrip|direcc|calle|telef|poblac|cp|cod.*post|provin|refer|obser)/i.test(x) || v == null || v === '' || v === 0 || v === false) continue
+      if (typeof v === 'boolean' || (typeof v === 'number' && Number.isInteger(v)) || /^\s*\d{1,3}\s*$/.test(String(v)) || /fecha/i.test(x)) sal(`c${cod}.act${num(a.Codigo)}.${x}`.slice(0, 48), num(v))
+    }
+  } catch (e) { fallo('actividades', e) }
   if (SOLO_CATALOGO) { for (const [x, n] of [...cuenta].sort()) sal(x, n); continue }
   for (const ej of EJS) {
     const filtro = `$filter=${encodeURIComponent(`Ejercicio eq ${ej}`)}&$orderby=Numero`
@@ -58,13 +65,17 @@ for (const cod of CODIGOS) {
         const base = suma(f, 'Base', 4), iva = suma(f, 'Cuota', 4), rec = suma(f, 'CuotaRecargo', 4), tot = c(f.Total)
         const gs = [1, 2, 3, 4, 5].map((i) => ({ g: Math.trunc(num(f[i === 1 ? 'GrupoGastos' : `GrupoGastos${i}`])), imp: c(f[`ImporteGasto${i}`]) })).filter((x) => x.g && x.imp)
         const s = gs.reduce((a, x) => a + x.imp, 0)
+        // Las marcas enteras de la factura, por trimestre y actividad, según lleve o no el I.V.A. al gasto (grupo 19).
+        const al = gs.some((x) => x.g === 19) ? 'g19' : 'no19'
+        const q = Math.floor((Math.floor(num(f.Fecha) / 100) % 100 - 1) / 3) + 1
+        uno(`${p}.marca.${al}.t${q}.act${num(f.Actividad)}`)
+        for (const [x, v] of Object.entries(f)) if ((typeof v === 'boolean' && v) || (typeof v === 'number' && Number.isInteger(v) && v !== 0 && Math.abs(v) < 100 && !/base|cuota|import|total|numero|porcent|grupo|^iva\d|recargo\d|ejercicio|actividad|codigo/i.test(x))) uno(`c${cod}.y${ej % 100}.m.${al}.${x}_${num(v)}`.slice(0, 48))
         if (s === base) { uno(`${p}.suma_base.${gs.length}g`); continue }
         const que = (x: number) => (x === base ? 'b' : x === iva + rec && rec ? 'ir' : x === iva ? 'i' : x === rec ? 'r' : x === base + iva + rec ? 't' : 'x')
         const de = s === base + iva + rec ? (rec ? 'biva_rec' : 'biva') : s === base + iva ? 'biva_sin_rec' : s === tot ? 'total' : Math.abs(s - base - iva - rec) <= 3 ? 'biva_por_centimos' : s === 0 ? 'sin_grupos' : 'otra'
         const m = `${num(f.RecargoEquivalencia) ? 'req' : 'noreq'}.tf${Math.trunc(num(f.TipoFactura))}`
         uno(`${p}.no.${gs.length}g.${de}.${gs.map((x) => `${x.g}${que(x.imp)}`).join('_')}`)
         uno(`${p}.no.marca.${m}`)
-        for (const [x, v] of Object.entries(f)) if (typeof v === 'boolean' && v && !/pagada/i.test(x)) uno(`${p}.no.con.${x}`)
         if (tot !== base + iva + rec - c(f.CuotaRetencion)) uno(`${p}.no.total_no_cuadra`)
         if (base < 0) uno(`${p}.no.abono`)
       }
