@@ -1,5 +1,3 @@
-# NOT1 y MSN1 · el buzón de notificaciones; cada prueba, detrás de lo suyo. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261224T2030_4ujgub_not1_buzon.sql
-supabase/staging/sql/20261224_not1_buzon_prueba.sql
-supabase/migrations/20261224T2040_4ujgub_msn1_msnotifica.sql
-supabase/staging/sql/20261224_msn1_msnotifica_prueba.sql
+# NOT2 · los permisos del buzón, detrás de lo que ya está en producción. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261224T2310_4ujgub_not2_permisos.sql
+supabase/staging/sql/20261224_not2_permisos_prueba.sql

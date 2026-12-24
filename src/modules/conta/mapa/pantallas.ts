@@ -734,6 +734,11 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Empresas', orden: 20 },
     ] },
+  // NOT1 (24/12) · El buzón de notificaciones oficiales de todos los clientes.
+  { id: 'notificacionesDespacho', tipo: 'pantalla', nombre: 'Notificaciones', icono: 'certificados', ruta: 'despacho/notificaciones', prefijos: ['despacho/notificaciones'], pestanaTrabajo: 'Notificaciones',
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 5 },
+    ] },
   { id: 'certificadosDespacho', tipo: 'pantalla', nombre: 'Certificados y notificaciones', icono: 'certificados', ruta: 'despacho/certificados', prefijos: ['despacho/certificados'], pestanaTrabajo: 'Certificados y notificaciones',
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Certificados', orden: 10 },

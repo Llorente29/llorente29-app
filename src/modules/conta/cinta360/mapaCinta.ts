@@ -70,7 +70,7 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
     // Julio, 21/12: la cinta es la plantilla para vender, con la forma de trabajar de la barra clara dentro: Hoy (lo hecho
     // y lo que espera tu sí) es el Inicio, y la Bandeja (aprobar en bloque, una a una, Corregir) tiene su botón.
     { titulo: 'Hoy', botones: [b('hoy', 'Hoy', 'casa', R.inicio), b('resumen', 'Resumen', 'grafica', R.resumenCinta), b('vence', 'Vencimientos', 'reloj', R.impuestos)] },
-    { titulo: 'Avisos', botones: [b('bandeja', 'Bandeja', 'buzon', R.bandeja), s(b('hecho', 'Hecho por Sumied', 'check', R.bancosPestana.replace(':pestana', 'hecho'))), b('notif', 'Notificaciones', 'campana', null)] },
+    { titulo: 'Avisos', botones: [b('bandeja', 'Bandeja', 'buzon', R.bandeja), s(b('hecho', 'Hecho por Sumied', 'check', R.bancosPestana.replace(':pestana', 'hecho'))), b('notif', 'Notificaciones', 'campana', 'despacho/notificaciones')] },
     { titulo: 'Documentos', botones: [b('documentos', 'Documentos', 'carpeta', R.puerta), b('esperas', 'Qué esperas', 'reloj', R.queEsperas)] },
     { titulo: 'Sumied', botones: [b('novedades', 'Novedades', 'campana', R.novedades), b('mapa', 'Mapa de módulos', 'mapa', null)] },
   ] },
@@ -138,7 +138,7 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
       mas: [p('m131', '131 · IRPF en módulos', R.estModelo131), p('ajustes130', 'Existencias y ajustes del 130', R.estAjustes130), f('m349', '349 · Operaciones con la UE', R.impuestoUe349.replace(':ejercicio', 'actual').replace(':periodo', 'actual'))] },
     { titulo: 'Informativas', botones: [modelo('190', 'Resumen ret.', anual('190')), modelo('347', 'Terceros', anual('347')), modelo('390', 'IVA anual', anual('390'))], mas: [f('m180', '180 · Alquileres del año', anual('180'))] },
     { titulo: 'Campañas', botones: [b('renta', 'Renta', 'gente', 'renta'), s(modelo('200', 'Sociedades', `${R.impuestos}/sociedades`))], mas: [p('rentaClientes', 'Clientes de Renta', 'renta/clientes'), p('rentaDeclaraciones', 'Declaraciones de Renta', 'renta/declaraciones'), p('rentaEjemplos', 'Ejemplos inventados de Renta', 'renta/ejemplos'), p('estRenta', 'Rendimiento para la Renta', R.estRenta), f('campana', 'Campaña', null)] },
-    { titulo: 'Hacienda', botones: [s(b('certificadosHacienda', 'Certificados', 'llave', `${R.impuestos}/certificados`)), b('presentar', 'Presentar', 'nube', null), b('notificaciones', 'Notificaciones', 'campana', null)] },
+    { titulo: 'Hacienda', botones: [s(b('certificadosHacienda', 'Certificados', 'llave', `${R.impuestos}/certificados`)), b('presentar', 'Presentar', 'nube', null), b('notificaciones', 'Notificaciones', 'campana', 'despacho/notificaciones')] },
   ] },
   { id: 'laboral', nombre: 'Laboral', icono: 'nomina', grupos: [
     { titulo: 'Equipo', botones: [b('equipo', 'Equipo', 'gente', R.laboral), s(b('ahora', 'Ahora mismo', 'reloj', lab('ahora-mismo'))), s(b('revisar', 'Para revisar', 'campana', lab('para-revisar')))] },

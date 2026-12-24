@@ -1,4 +1,3 @@
-# NOT1 y MSN1 · la vuelta atrás, de la última a la primera. Se niega si ya ha llegado algún envío o hay documentos en el buzón.
+# NOT2 · la vuelta atrás: el buzón vuelve a la última regla de permisos.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4ujgub.sql
-supabase/vuelta-atras/20261224T2040_4ujgub_msn1_msnotifica.down.sql
-supabase/vuelta-atras/20261224T2030_4ujgub_not1_buzon.down.sql
+supabase/vuelta-atras/20261224T2310_4ujgub_not2_permisos.down.sql

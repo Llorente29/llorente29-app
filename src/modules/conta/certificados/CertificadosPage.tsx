@@ -1,18 +1,19 @@
 // src/modules/conta/certificados/CertificadosPage.tsx
 //
 // CRT02 · Despacho › Certificados y notificaciones (/conta/despacho/certificados), fase 1 (maqueta y plan en
-// /mnt/project-files/certificados/). Cinco vistas: la bandeja de notificaciones del despacho (con alta a mano hasta que
-// llegue el agente), los certificados que caducan, los apoderamientos pendientes, la ficha de un cliente y el ajuste del
+// /mnt/project-files/certificados/). Cuatro vistas (las notificaciones están en su buzón, NOT1, /conta/despacho/notificaciones): los certificados que caducan, los apoderamientos pendientes, la ficha de un cliente y el ajuste del
 // despacho. Reglas: nada se abre solo (abrir lo confirma una persona y dice qué plazo empieza); lo que no llega también
 // se ve (vigilancia sin apoderamiento, caducadas sin abrir); cada botón dice qué ha hecho (regla 8); Sumied nunca
 // guarda una clave ni un fichero de certificado.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useMemo, useState, type CSSProperties, type ReactNode } from 'react'
+import { useState, type CSSProperties, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
+import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta, leerDatosDeLaCuenta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as api from '@/modules/conta/certificados/api'
 import {
-  cifras, correoApoderamiento, DONDE, enlaceCorreo, ESTADOS, fecha, gruposCaducidad, ORGANISMOS_APODERAMIENTO, PARA,
-  paraAbrirla, pareceClave, quePasa, TIPOS_CERTIFICADO, TIPOS_NOTIFICACION, type EstadoNotificacion, type FilaBandeja,
+  correoApoderamiento, DONDE, enlaceCorreo, ESTADOS, fecha, gruposCaducidad, ORGANISMOS_APODERAMIENTO, PARA,
+  pareceClave, quePasa, TIPOS_CERTIFICADO, type EstadoNotificacion,
 } from '@/modules/conta/certificados/modelo'
 
 const TINTA = 'var(--g-16202e, #16202E)'
@@ -28,9 +29,9 @@ const boton = (principal = false): CSSProperties => ({
   border: principal ? 0 : '1px solid var(--g-dce3eb, #DCE3EB)', background: principal ? AZUL : '#fff', color: principal ? '#fff' : TINTA,
   borderRadius: 6, padding: '6px 11px', fontSize: 13, fontWeight: principal ? 600 : 500, cursor: 'pointer', whiteSpace: 'nowrap',
 })
-const ESTADO_COLOR: Record<EstadoNotificacion, string> = { sin_abrir: COLOR.ambar, abierta: AZUL, contestada: COLOR.verde, archivada: COLOR.gris, caducada: 'var(--g-3b4656, #3B4656)' }
+const ESTADO_COLOR: Record<EstadoNotificacion, string> = { por_revisar: COLOR.ambar, sin_abrir: COLOR.ambar, abierta: AZUL, contestada: COLOR.verde, archivada: COLOR.gris, caducada: 'var(--g-3b4656, #3B4656)' }
 
-type Vista = 'bandeja' | 'caducidades' | 'apoderamientos' | 'cliente' | 'ajustes'
+type Vista = 'caducidades' | 'apoderamientos' | 'cliente' | 'ajustes'
 type Aviso = { ok: boolean; texto: string } | null
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
@@ -45,7 +46,7 @@ function Campo({ etiqueta, children }: { etiqueta: string; children: ReactNode }
 
 export default function CertificadosPage() {
   const { accountId: cuenta } = useCuentaConta()
-  const [vista, setVista] = useState<Vista>('bandeja')
+  const [vista, setVista] = useState<Vista>('caducidades')
   const [cliente, setCliente] = useState<string>('')
   const [aviso, setAviso] = useState<Aviso>(null)
   const clientes = useQuery({ queryKey: ['cyn-clientes', cuenta], queryFn: () => api.leerClientes(cuenta!), enabled: !!cuenta })
@@ -62,164 +63,25 @@ export default function CertificadosPage() {
   return (
     <div style={{ padding: 20, display: 'grid', gap: 12, color: TINTA, maxWidth: 1280 }}>
       <header>
-        <h1 style={{ fontSize: 20, fontWeight: 600, letterSpacing: -.3, margin: 0 }}>Certificados y notificaciones</h1>
+        <h1 style={{ fontSize: 20, fontWeight: 600, letterSpacing: -.3, margin: 0 }}>Certificados y apoderamientos</h1>
         <p style={{ fontSize: 13, color: GRIS, margin: '4px 0 0' }}>
-          Las notificaciones de todos los clientes, sus certificados y sus apoderamientos al despacho. Una notificación nunca se abre sola.
+          Los certificados de todos los clientes y sus apoderamientos al despacho.
           Sumied no guarda la clave ni el archivo de ningún certificado: solo apunta cuál es, dónde está y cuándo caduca.
         </p>
       </header>
       <nav role="tablist" style={{ display: 'flex', gap: 2, borderBottom: '1px solid var(--g-dce3eb, #DCE3EB)' }}>
-        {pest('bandeja', 'Notificaciones')}
         {pest('caducidades', 'Certificados que caducan')}
         {pest('apoderamientos', `Apoderamientos pendientes${pendientes.data?.length ? ` · ${pendientes.data.length}` : ''}`)}
         {pest('cliente', 'Por cliente')}
         {pest('ajustes', 'Ajustes')}
+        <Link to={rutaConta('despacho/notificaciones')} style={{ marginLeft: 'auto', padding: '8px 12px', fontSize: 13, color: AZUL }}>Notificaciones</Link>
       </nav>
       {aviso && <p role={aviso.ok ? 'status' : 'alert'} style={{ margin: 0, fontSize: 13, color: aviso.ok ? COLOR.verde : COLOR.rojo }}>{aviso.texto}</p>}
-      {vista === 'bandeja' && <Bandeja cuenta={cuenta} clientes={clientes.data ?? []} pendientes={pendientes.data?.length ?? 0}
-        verPendientes={() => setVista('apoderamientos')} irACliente={irACliente} setAviso={setAviso} />}
       {vista === 'caducidades' && <Caducidades cuenta={cuenta} irACliente={irACliente} />}
       {vista === 'apoderamientos' && <Pendientes cuenta={cuenta} setAviso={setAviso} irACliente={irACliente} />}
       {vista === 'cliente' && <Cliente cuenta={cuenta} clientes={clientes.data ?? []} cliente={cliente} setCliente={setCliente} setAviso={setAviso} />}
       {vista === 'ajustes' && <Ajustes cuenta={cuenta} setAviso={setAviso} />}
     </div>
-  )
-}
-
-// ── Notificaciones ───────────────────────────────────────────────────────────────────────────────────────────────────
-
-function Bandeja({ cuenta, clientes, pendientes, verPendientes, irACliente, setAviso }: {
-  cuenta: string; clientes: api.Cliente[]; pendientes: number; verPendientes: () => void; irACliente: (p: string) => void; setAviso: (a: Aviso) => void
-}) {
-  const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['cyn-bandeja', cuenta], queryFn: () => api.leerBandeja(cuenta) })
-  const [filtro, setFiltro] = useState<EstadoNotificacion | ''>('')
-  const [busca, setBusca] = useState('')
-  const [abriendo, setAbriendo] = useState<FilaBandeja | null>(null)
-  const [alta, setAlta] = useState(false)
-  const recargar = () => { qc.invalidateQueries({ queryKey: ['cyn-bandeja', cuenta] }) }
-  const contestar = useMutation({ mutationFn: (id: string) => api.contestar(id), onSuccess: (t) => { setAviso({ ok: true, texto: t }); recargar() }, onError: (e) => setAviso({ ok: false, texto: msg(e) }) })
-
-  const filas = useMemo(() => q.data ?? [], [q.data])
-  const c = cifras(filas)
-  const vistas = filas.filter((f) => (!filtro || f.estado === filtro) && (!busca || `${f.cliente ?? ''} ${f.nif ?? ''} ${f.asunto}`.toLowerCase().includes(busca.toLowerCase())))
-  const cifra = (k: EstadoNotificacion | '', t: string, n: number, sub: string, color: string) => (
-    <button type="button" aria-pressed={filtro === k} onClick={() => setFiltro(filtro === k ? '' : k)}
-      style={{ ...caja, padding: '8px 12px', textAlign: 'left', cursor: 'pointer', borderColor: filtro === k ? AZUL : 'var(--g-dce3eb, #DCE3EB)', background: filtro === k ? 'var(--g-e7f0f7, #E7F0F7)' : '#fff' }}>
-      <span style={{ fontSize: 12, color: GRIS }}>{t}</span>
-      <b style={{ display: 'block', fontSize: 20, color }}>{n}</b><span style={peque}>{sub}</span>
-    </button>
-  )
-
-  if (q.isLoading) return <p style={{ color: GRIS }}>Cargando…</p>
-  if (q.isError) return <p role="alert" style={{ color: COLOR.rojo }}>{msg(q.error)}</p>
-  return (
-    <section style={{ display: 'grid', gap: 10 }}>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 8 }}>
-        {cifra('sin_abrir', 'Sin abrir', c.sin_abrir, `${c.urgentes} caducan en 3 días o menos`, COLOR.ambar)}
-        {cifra('abierta', 'Abiertas, por contestar', c.abierta, 'con plazo en marcha', AZUL)}
-        {cifra('contestada', 'Contestadas', c.contestada, 'últimos 90 días', COLOR.verde)}
-        {cifra('caducada', 'Caducadas sin abrir', c.caducada, 'se dieron por notificadas', COLOR.rojo)}
-        {cifra('', 'Todas', c.todas, 'en la lista', GRIS)}
-      </div>
-      <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-        <input aria-label="Buscar cliente, NIF o asunto" placeholder="Cliente, NIF o asunto" value={busca} onChange={(e) => setBusca(e.target.value)} style={{ ...campo, width: 260 }} />
-        <button type="button" style={boton(true)} onClick={() => setAlta(!alta)}>{alta ? 'Cerrar' : 'Apuntar una notificación'}</button>
-        {pendientes > 0 && (
-          <button type="button" onClick={verPendientes} style={{ ...boton(), marginLeft: 'auto', color: COLOR.ambar, borderColor: '#F0D49A', background: '#FFF9EC' }}>
-            {pendientes} {pendientes === 1 ? 'cliente' : 'clientes'} con vigilancia no llegan a esta bandeja: falta el apoderamiento
-          </button>
-        )}
-      </div>
-      {alta && <AltaNotificacion cuenta={cuenta} clientes={clientes} hecho={(t) => { setAviso({ ok: true, texto: t }); setAlta(false); recargar() }} fallo={(t) => setAviso({ ok: false, texto: t })} />}
-      {abriendo && <AbrirNotificacion fila={abriendo} cerrar={() => setAbriendo(null)}
-        hecho={(t) => { setAviso({ ok: true, texto: t }); setAbriendo(null); recargar() }} fallo={(t) => setAviso({ ok: false, texto: t })} />}
-      <div style={{ ...caja, padding: 0, overflow: 'auto' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-          <thead><tr><th style={th}>Cliente</th><th style={th}>Organismo</th><th style={th}>Asunto</th><th style={th}>Puesta a disposición</th>
-            <th style={th}>Para abrirla</th><th style={th}>Estado</th><th style={th}>Responsable</th><th style={th} /></tr></thead>
-          <tbody>
-            {vistas.length === 0 && <tr><td colSpan={8} style={{ ...td, textAlign: 'center', color: GRIS, height: 60 }}>
-              {filas.length === 0 ? 'Todavía no hay notificaciones apuntadas.' : 'Ninguna notificación encaja con lo que buscas.'}</td></tr>}
-            {vistas.map((f) => {
-              const p = paraAbrirla(f)
-              return (
-                <tr key={f.id} data-testid="cyn-fila">
-                  <td style={td}><button type="button" onClick={() => irACliente(f.party_id)} style={{ border: 0, background: 'none', padding: 0, cursor: 'pointer', color: TINTA, fontWeight: 500, textAlign: 'left' }}>{f.cliente ?? '—'}</button><span style={peque}>{f.nif ?? ''}</span></td>
-                  <td style={td}>{f.organismo}</td>
-                  <td style={{ ...td, whiteSpace: 'normal', maxWidth: 340 }}>{f.asunto}<span style={peque}>{TIPOS_NOTIFICACION[f.tipo] ?? f.tipo}{f.referencia ? ` · ${f.referencia}` : ''}</span></td>
-                  <td style={td}>{fecha(f.puesta_at)}</td>
-                  <td style={td}><span style={{ fontWeight: 600, color: COLOR[p.color] }}>{p.texto}</span><span style={peque}>{p.detalle}</span></td>
-                  <td style={td}><Etiqueta color={ESTADO_COLOR[f.estado]}>{ESTADOS[f.estado]}</Etiqueta>
-                    {f.plazo_hasta && f.estado === 'abierta' && <span style={peque}>contestar hasta el {fecha(f.plazo_hasta)}</span>}</td>
-                  <td style={td}>{f.responsable ?? <i style={{ color: COLOR.gris }}>Sin asignar</i>}</td>
-                  <td style={{ ...td, textAlign: 'right' }}>
-                    {f.estado === 'sin_abrir' && <button type="button" style={boton(true)} onClick={() => setAbriendo(f)}>Abrir…</button>}
-                    {f.estado === 'abierta' && <button type="button" style={boton()} disabled={contestar.isPending} onClick={() => contestar.mutate(f.id)}>Marcar contestada</button>}
-                  </td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
-      <p style={{ fontSize: 11, color: COLOR.gris, margin: 0 }}>
-        Hasta que el agente del despacho lea la DEHú, las notificaciones se apuntan a mano. «Abrir» aquí apunta que alguien la ha abierto (en la DEHú o en la sede): empieza el plazo para contestar.
-      </p>
-    </section>
-  )
-}
-
-function AltaNotificacion({ cuenta, clientes, hecho, fallo }: { cuenta: string; clientes: api.Cliente[]; hecho: (t: string) => void; fallo: (t: string) => void }) {
-  const [d, setD] = useState({ party_id: '', organismo: 'Agencia Tributaria', via: 'dehu', tipo: 'requerimiento', asunto: '', referencia: '', puesta: new Date().toISOString().slice(0, 10) })
-  const m = useMutation({
-    mutationFn: () => api.altaNotificacion(cuenta, { party_id: d.party_id, organismo: d.organismo, via: d.via, tipo: d.tipo, asunto: d.asunto, referencia: d.referencia || undefined, puesta_at: `${d.puesta}T09:00:00+01:00` }),
-    onSuccess: () => hecho(`Apuntada: ${d.asunto} de ${clientes.find((c) => c.party_id === d.party_id)?.nombre ?? 'el cliente'}. Sin abrir: tiene 10 días para abrirla desde el ${fecha(d.puesta)}.`),
-    onError: (e) => fallo(msg(e)),
-  })
-  const listo = d.party_id && d.asunto.trim() && d.organismo.trim()
-  return (
-    <form onSubmit={(e) => { e.preventDefault(); if (listo) m.mutate() }} style={{ ...caja, display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 10 }}>
-      <Campo etiqueta="Cliente"><select style={campo} value={d.party_id} onChange={(e) => setD({ ...d, party_id: e.target.value })}>
-        <option value="">Elige…</option>{clientes.map((c) => <option key={c.party_id} value={c.party_id}>{c.nombre}</option>)}</select></Campo>
-      <Campo etiqueta="Organismo"><input style={campo} value={d.organismo} onChange={(e) => setD({ ...d, organismo: e.target.value })} /></Campo>
-      <Campo etiqueta="Llega por"><select style={campo} value={d.via} onChange={(e) => setD({ ...d, via: e.target.value })}>
-        <option value="dehu">DEHú</option><option value="seg_social">Sede de la Seguridad Social</option><option value="otra">Otra</option></select></Campo>
-      <Campo etiqueta="Puesta a disposición"><input type="date" style={campo} value={d.puesta} onChange={(e) => setD({ ...d, puesta: e.target.value })} /></Campo>
-      <Campo etiqueta="Tipo"><select style={campo} value={d.tipo} onChange={(e) => setD({ ...d, tipo: e.target.value })}>
-        {Object.entries(TIPOS_NOTIFICACION).map(([k, v]) => <option key={k} value={k}>{v}</option>)}</select></Campo>
-      <div style={{ gridColumn: 'span 2' }}><Campo etiqueta="Asunto"><input style={{ ...campo, width: '100%' }} value={d.asunto} onChange={(e) => setD({ ...d, asunto: e.target.value })} /></Campo></div>
-      <Campo etiqueta="Referencia (opcional)"><input style={campo} value={d.referencia} onChange={(e) => setD({ ...d, referencia: e.target.value })} /></Campo>
-      <div style={{ gridColumn: '1 / -1', display: 'flex', justifyContent: 'flex-end' }}>
-        <button type="submit" style={boton(true)} disabled={!listo || m.isPending}>{m.isPending ? 'Apuntando…' : 'Apuntar sin abrir'}</button>
-      </div>
-    </form>
-  )
-}
-
-function AbrirNotificacion({ fila, cerrar, hecho, fallo }: { fila: FilaBandeja; cerrar: () => void; hecho: (t: string) => void; fallo: (t: string) => void }) {
-  const prop = useQuery({ queryKey: ['cyn-plazo', fila.id], queryFn: () => api.plazoPropuesto(fila.id) })
-  const [hasta, setHasta] = useState<string | null>(null)
-  const valor = hasta ?? prop.data?.hasta ?? ''
-  const m = useMutation({
-    mutationFn: () => api.abrir(fila.id, valor || null, hasta !== null && hasta !== prop.data?.hasta ? 'persona' : 'tabla'),
-    onSuccess: hecho, onError: (e) => fallo(msg(e)),
-  })
-  return (
-    <section role="dialog" aria-label="Abrir la notificación" style={{ ...caja, borderColor: '#F0D49A', background: '#FFFBF2', display: 'grid', gap: 8 }}>
-      <b>¿Abrir esta notificación?</b>
-      <span style={{ fontSize: 13 }}>{fila.asunto} · {fila.cliente} · {fila.organismo} · puesta a disposición el {fecha(fila.puesta_at)}</span>
-      <span style={{ fontSize: 13, color: '#5B3A00' }}>
-        <b>Al abrirla empieza a contar el plazo para contestar.</b>{' '}
-        {prop.data ? `Para este tipo, el despacho tiene ${prop.data.dias} días ${prop.data.habiles ? 'hábiles' : 'naturales'}.` : ''} Cámbialo si el documento dice otro.
-      </span>
-      <div style={{ display: 'flex', gap: 10, alignItems: 'end', flexWrap: 'wrap' }}>
-        <Campo etiqueta="Plazo para contestar hasta"><input type="date" style={campo} value={valor} onChange={(e) => setHasta(e.target.value)} /></Campo>
-        <span style={{ fontSize: 12, color: GRIS, flex: 1 }}>Queda anotado que la abres tú, ahora. Se crea la tarea del CRM para {fila.responsable ?? 'ti'}, con margen antes del final. No se avisa al cliente.</span>
-        <button type="button" style={boton()} onClick={cerrar}>Volver</button>
-        <button type="button" style={boton(true)} disabled={m.isPending} onClick={() => m.mutate()}>Abrir y empezar el plazo</button>
-      </div>
-    </section>
   )
 }
 
@@ -495,9 +357,8 @@ function Ajustes({ cuenta, setAviso }: { cuenta: string; setAviso: (a: Aviso) =>
           <input type="number" min={0} max={30} style={{ ...campo, width: 80 }} value={margen} onChange={(e) => setCambios({ ...cambios, margen: Number(e.target.value) })} /></Campo>
         <label style={{ fontSize: 13, display: 'flex', gap: 8, alignItems: 'center' }}>
           <input type="checkbox" checked={correo} onChange={(e) => setCambios({ ...cambios, correo: e.target.checked })} />
-          Avisar por correo al responsable cuando a una notificación le quede 1 día para abrirla
+          Avisar también por correo, el último día, a quien lleva una notificación
         </label>
-        <span style={peque}>El correo al responsable llega con el envío de correos del módulo (siguiente paso); hoy lo dice la bandeja en rojo.</span>
       </div>
       <div style={caja}>
         <h2 style={{ fontSize: 14, margin: '0 0 4px', color: AZUL }}>Qué servicios de tu catálogo son cada cosa</h2>
