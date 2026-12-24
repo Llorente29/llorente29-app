@@ -235,7 +235,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
             )}
             {!hay && !M.cargando && !M.error && (
               <Vacio icono={FileText} titulo={`Ninguna renta de ${ejercicio} abierta`}>
-                Elige a quién se le hace y salen aquí, de pedir los papeles a presentarla.<button type="button" className="tar-boton principal" onClick={() => setAbriendo(true)}>Abrir las primeras</button>
+                Elige a quién se le hace y salen aquí, de pedir la documentación a presentarla.<button type="button" className="tar-boton principal" onClick={() => setAbriendo(true)}>Abrir las primeras</button>
               </Vacio>
             )}
             {hay && !filas.length && (

@@ -41,7 +41,7 @@ export default function AbrirRentas({ cuenta, ejercicio, nombreDe, alAbrir, cerr
     <div className="tn-velo" onMouseDown={(e) => { if (e.target === e.currentTarget && !n) cerrar() }} onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') cerrar() }}>
       <form className="tn mesa-abrir" role="dialog" tabIndex={-1} aria-modal="true" aria-label={`Abrir rentas de ${ejercicio}`} onSubmit={(e) => { e.preventDefault(); void enviar() }}>
         <header><h2>Abrir rentas de {ejercicio}</h2><button type="button" className="tar-icono tf-cuadro" aria-label="Cerrar sin abrir ninguna" onClick={cerrar}><X size={16} /></button></header>
-        <label className="tar-buscar"><Search size={14} aria-hidden />
+        <label className="tar-buscar mesa-busca"><Search size={14} aria-hidden />
           <input autoFocus type="search" value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre o NIF" aria-label="Buscar a quién abrírsela" />
         </label>
         <div className="mesa-filtros" role="group" aria-label="Cuáles salen">

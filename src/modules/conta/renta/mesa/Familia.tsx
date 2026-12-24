@@ -68,7 +68,7 @@ export function EditarFamilia({ nombre, ejercicio, modalidad: de, personas, alGu
         {ps.map((p) => (
           <fieldset key={p.clave} className="mesa-persona">
             <legend>{PAPELES[p.papel]}</legend>
-            {p.papel !== 'declarante' && <button type="button" className="tar-icono tf-cuadro" aria-label={`Quitar a ${p.nombre.trim() || PAPELES[p.papel].toLowerCase()}`} onClick={() => { tocar(); setPs((l) => l.filter((x) => x.clave !== p.clave)) }}><Trash2 size={15} /></button>}
+            {p.papel !== 'declarante' && <button type="button" className="tar-icono tf-cuadro mesa-quitar" aria-label={`Quitar a ${p.nombre.trim() || PAPELES[p.papel].toLowerCase()}`} onClick={() => { tocar(); setPs((l) => l.filter((x) => x.clave !== p.clave)) }}><Trash2 size={15} /></button>}
             <div className="emb-dos">
               <label className="tn-campo mesa-nombre"><span>Nombre y apellidos</span><input className="tar-input" value={p.nombre} maxLength={200} autoComplete="off" onChange={(e) => poner(p.clave, { nombre: e.target.value })} /></label>
               <label className="tn-campo"><span>Fecha de nacimiento</span><input className="tar-input" type="date" value={p.nacimiento} max={`${ejercicio}-12-31`} onChange={(e) => poner(p.clave, { nacimiento: e.target.value })} /></label>
