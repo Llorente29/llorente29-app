@@ -1,7 +1,7 @@
 // src/modules/conta/renta/prerenta/PrepararPrerentas.tsx
 //
 // REN4 · «Preparar pre-rentas»: los autónomos del despacho con libros en Sumied, marcados de salida los que son clientes activos. Al acabar se ve uno a uno lo que
-// ha salido y, si no hay cifra, por qué. Los de módulos y los ya presentados salen sin marcar (regla 7). No avisa a nadie.
+// ha salido y, si no hay cifra, por qué. Los ya presentados, y los de módulos antes de 2026, salen sin marcar (regla 7). No avisa a nadie.
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Search, X } from 'lucide-react'
@@ -50,7 +50,7 @@ export default function PrepararPrerentas({ cuenta, ejercicio, alAcabar, cerrar 
       <form className="tn mesa-abrir" role="dialog" tabIndex={-1} aria-modal="true" aria-label={`Preparar pre-rentas de ${ejercicio}`} onSubmit={(e) => { e.preventDefault(); void empezar() }}>
         <header><h2>Preparar pre-rentas de {ejercicio}</h2><button type="button" className="tar-icono tf-cuadro" aria-label="Cerrar" disabled={fase === 'haciendo'} onClick={salir}><X size={16} /></button></header>
         {fase === 'elegir' && <>
-          <p className="tar-gris mesa-explica">De cada autónomo se pasan sus libros, sus retenciones y sus pagos del 130, y sale un resultado aproximado con lo que falta. Si no tiene la renta abierta, se abre.</p>
+          <p className="tar-gris mesa-explica">De cada autónomo se pasan sus libros, sus retenciones y sus pagos del 130 (o sus módulos y sus 131), y sale un resultado aproximado con lo que falta. Si no tiene la renta abierta, se abre.</p>
           {q.isPending && <p className="tar-gris">Buscando a los autónomos del despacho…</p>}
           {q.isError && <div className="tar-aviso" data-tono="falta" role="alert">{(q.error as Error).message}</div>}
           {q.isSuccess && !todos.length && <p className="tar-gris">No hay ningún autónomo con libros en Sumied y ficha de cliente.</p>}
@@ -79,7 +79,7 @@ export default function PrepararPrerentas({ cuenta, ejercicio, alAcabar, cerrar 
           {vistas.length > 0 && (
             <div className="mesa-gente">
               <ul aria-label="Lo que ha salido">
-                {vistas.map((h) => <li key={h.cliente} className="mesa-salida"><b>{h.nombre}</b><small data-tono={h.resultado == null ? 'duda' : undefined}>{textoAproximado(h.resultado, h.sin130) ?? h.porque}</small></li>)}
+                {vistas.map((h) => <li key={h.cliente} className="mesa-salida"><b>{h.nombre}</b><small data-tono={h.resultado == null ? 'duda' : undefined}>{textoAproximado(h.resultado, h.sin130, h.modelo) ?? h.porque}</small></li>)}
               </ul>
             </div>
           )}

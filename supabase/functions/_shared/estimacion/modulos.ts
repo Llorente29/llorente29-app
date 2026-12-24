@@ -45,11 +45,15 @@ export interface DatosModulos {
   unidades: Partial<Record<ClaveModulo, number>>
   /** Unidades de «personal asalariado» del año anterior (incentivo al empleo); null = no se sabe, sin coeficiente de aumento. */
   asalariadosAnterior: number | null
+  /** Lo mismo del «resto del personal asalariado», en los epígrafes que lo separan del de fabricación (644): cada módulo se computa aparte. */
+  asalariadosRestoAnterior?: number | null
   /** Amortización del año (fase 2 b), en céntimos. */
   amortizacion: number
   transporte: IndiceTransporte
   /** Solo para los autotaxis (a.2). */
   poblacion?: Poblacion | null
+  /** Solo para los quioscos de prensa (a.1). */
+  quiosco?: 'madrid_barcelona' | 'mas_de_100000' | 'resto' | null
   pequena: PequenaDimension
   /** Días de la temporada (≤ 180) si es actividad de temporada. */
   temporadaDias: number | null
@@ -58,6 +62,8 @@ export interface DatosModulos {
   /** Fase 4: gastos extraordinarios comunicados (Anexo III.2) y otras percepciones (Anexo III.3), en céntimos; 0 en el pago. */
   gastosExtraordinarios: number
   otrasPercepciones: number
+  /** Actividad de Ceuta con derecho a la deducción del art. 68.4: en la Renta de 2026 la reducción es del 15 % (DA 64.ª, 10 %, más 5 puntos de la DA 67.ª). */
+  ceuta?: boolean
 }
 
 export interface PasoIndice { indice: string; factor: string; antes: number; despues: number }
@@ -136,8 +142,13 @@ function indices(minorado: number, d: DatosModulos, tabla: TablaEpigrafe): { val
     const f = INDICE_AUTOTAXIS[d.poblacion]
     aplicar('a.2 autotaxis, por la población', f, f === 100 ? '1,00' : `0,${f}`)
   }
-  // b.1 pequeña dimensión: nunca en actividades con índices especiales de transporte.
-  const pequena = d.pequena !== null && tabla.indicesEspeciales === null
+  if (tabla.indicesEspeciales === 'quioscos_prensa' && d.quiosco) {
+    const f = d.quiosco === 'madrid_barcelona' ? 100 : d.quiosco === 'mas_de_100000' ? 95 : 80
+    aplicar('a.1 quioscos de prensa, por la población', f, f === 100 ? '1,00' : `0,${f}`)
+  }
+  if (tabla.indicesEspeciales === 'viajeros' && d.transporte === 'un_vehiculo') aplicar('a.3 viajeros por carretera, un único vehículo', 80, '0,80')
+  // b.1 pequeña dimensión: nunca en actividades con índices especiales de transporte (con el de los quioscos, sí).
+  const pequena = d.pequena !== null && (tabla.indicesEspeciales === null || tabla.indicesEspeciales === 'quioscos_prensa')
   if (pequena) {
     const f = d.pequena === 'hasta_2000' ? 70 : d.pequena === 'de_2001_a_5000' ? 75 : d.pequena === 'mas_de_5000' ? 80 : 90
     aplicar('b.1 empresa de pequeña dimensión', f, `0,${f}`)
@@ -163,21 +174,24 @@ function indices(minorado: number, d: DatosModulos, tabla: TablaEpigrafe): { val
   return { valor: v, pasos }
 }
 
-/** Fases 1 a 4. `pago` = el trimestre si es para el 131 (datos-base a 1 de enero), null para el anual (Renta). */
-export function rendimientoModulos(d: DatosModulos, pago: Trimestre131 | null, convalidado = RDL_43_2026_EN_2026): ResultadoRendimiento {
-  const tabla = tablaDe(d.ejercicio, d.epigrafe)
+/** Fases 1 a 4. `pago` = el trimestre si es para el 131 (datos-base a 1 de enero), null para el anual (Renta). `tabla`: la Renta trae la suya, con todos los epígrafes. */
+export function rendimientoModulos(d: DatosModulos, pago: Trimestre131 | null, convalidado = RDL_43_2026_EN_2026, tabla: TablaEpigrafe | null = tablaDe(d.ejercicio, d.epigrafe)): ResultadoRendimiento {
   if (!tabla) return { ok: false, falta: porqueSinTabla(d.ejercicio, d.epigrafe) }
   if (tabla.indicesEspeciales === 'autotaxis' && !d.poblacion) return { ok: false, falta: 'Falta la población del municipio (índice de los autotaxis)' }
-  const red = reduccionGeneral(d.ejercicio, { pago }, convalidado)
+  if (tabla.indicesEspeciales === 'quioscos_prensa' && !d.quiosco) return { ok: false, falta: 'Falta dónde está el quiosco (índice de los quioscos de prensa)' }
+  const general = reduccionGeneral(d.ejercicio, { pago }, convalidado)
+  const red = general && d.ceuta && d.ejercicio === 2026 && pago === null && convalidado ? { pct: 15, norma: 'RDL 22/2026 y RDL 43/2026 (15 % en Ceuta en 2026)' } : general
   if (!red) return { ok: false, falta: `Falta la reducción general de ${d.ejercicio}` }
   const lineas = tabla.modulos.map((m) => {
     const u = d.unidades[m.clave] ?? 0
     return { clave: m.clave, texto: m.texto, unidades: u, importe: m.importe, cuantia: Math.round((m.importe * cent(u)) / 100) }
   })
   const previo = lineas.reduce((s, l) => s + l.cuantia, 0)
-  const asal = tabla.modulos.find((m) => m.clave === 'asalariado')
-  const coef = asal ? coeficienteEmpleo(d.unidades.asalariado ?? 0, d.asalariadosAnterior) : 0
-  const empleo = { coeficiente: coef, importe: asal ? Math.round((asal.importe * coef) / 10000) : 0 }
+  const asal = tabla.modulos.find((m) => m.clave === 'asalariado' || m.clave === 'asalariado_fabricacion')
+  const coef = asal ? coeficienteEmpleo(d.unidades[asal.clave] ?? 0, d.asalariadosAnterior) : 0
+  const resto = tabla.modulos.find((m) => m.clave === 'asalariado_resto')
+  const coefResto = resto ? coeficienteEmpleo(d.unidades.asalariado_resto ?? 0, d.asalariadosRestoAnterior ?? null) : 0
+  const empleo = { coeficiente: coef, importe: (asal ? Math.round((asal.importe * coef) / 10000) : 0) + (resto ? Math.round((resto.importe * coefResto) / 10000) : 0) }
   const minorado = previo - empleo.importe - d.amortizacion
   const ind = indices(minorado, d, tabla)
   const modulos = ind.valor

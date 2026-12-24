@@ -6,14 +6,13 @@ import { useQuery } from '@tanstack/react-query'
 import { Plus, Trash2, X } from 'lucide-react'
 import * as api from './api'
 import { COMUNIDADES, nombreComunidad } from './comunidades'
-import { calculaSumied, edadAlCierre, errorFamilia, PAPELES, personaNueva, type Modalidad, type Papel, type PersonaRenta, type RentaMesa } from './modelo'
+import { edadAlCierre, errorFamilia, PAPELES, personaNueva, type Modalidad, type Papel, type PersonaRenta, type RentaMesa } from './modelo'
 import { claveRenta } from './useMesa'
 
 export function FamiliaEnPanel({ cuenta, r, ejercicio, alCambiar }: { cuenta: string; r: RentaMesa; ejercicio: number; alCambiar: (ps: PersonaRenta[]) => void }) {
   const q = useQuery({ queryKey: [...claveRenta(cuenta), 'familia', r.id], queryFn: () => api.leerFamilia(cuenta, r.id) })
   const ps = q.data ?? []
   const cerrada = r.estado === 'presentada' || r.estado === 'rectificada'
-  const comunidad = ps.find((p) => p.papel === 'declarante')?.comunidad ?? null
   return (
     <section className="mesa-familia" aria-label="La familia">
       <h3>La familia<span className="tar-num">{r.modalidad === 'conjunta' ? 'Conjunta' : 'Individual'}</span></h3>
@@ -26,7 +25,6 @@ export function FamiliaEnPanel({ cuenta, r, ejercicio, alCambiar }: { cuenta: st
             p.papel === 'declarante' ? (p.comunidad ? nombreComunidad(p.comunidad) : 'falta la comunidad') : null].filter(Boolean).join(' · ')}</small></li>
         })}
       </ul>
-      {!calculaSumied(comunidad) && <div className="tar-aviso" data-tono="duda" role="note"><span>Sumied todavía no calcula los tipos de {nombreComunidad(comunidad)}: esta, en Renta WEB.</span></div>}
       {q.isSuccess && !cerrada && <button type="button" className="tar-boton" onClick={() => alCambiar(ps)}>{ps.length > 1 ? 'Cambiar la familia' : 'Apuntar cónyuge e hijos'}</button>}
       {cerrada && <p className="tar-gris">Ya está presentada: la familia no se cambia.</p>}
     </section>
