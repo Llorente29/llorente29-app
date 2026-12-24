@@ -1,12 +1,13 @@
 {
- "_que": "EMB9 · Presupuesto por servicios y plantillas de documento · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-24T00:00Z",
+ "_que": "EMB10 y EMB11 · Envíos, citas y calendarios · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T01:30Z",
  "tanda": {
-  "supabase/migrations/20261224T1100_fpf90x_emb9_presupuesto_por_servicios_y_plantillas.sql": "b669c6948c85036660312289eea50b8c"
+  "supabase/migrations/20261224T1200_fpf90x_emb10_envios.sql": "6999b37298f9282ee27caf890477f3d6",
+  "supabase/migrations/20261224T1210_fpf90x_emb11_citas.sql": "ab513a9fbf36132c19efbdca7ee94b48"
  },
  "contexto": {
   "tablas": [
-   "public.conta_crm_presupuesto"
+   "public.conta_crm_canal_conversacion"
   ],
   "funciones": [],
   "filas": {},

@@ -1,3 +1,4 @@
-# EMB9 · la vuelta atrás. Se niega si ya se ha mandado un presupuesto con líneas o hay plantillas escritas.
+# EMB10 y EMB11 · la vuelta atrás, en orden contrario. Se niega si ya hay envíos o citas.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/vuelta-atras/20261224T1100_fpf90x_emb9_presupuesto_por_servicios_y_plantillas.down.sql
+supabase/vuelta-atras/20261224T1210_fpf90x_emb11_citas.down.sql
+supabase/vuelta-atras/20261224T1200_fpf90x_emb10_envios.down.sql
