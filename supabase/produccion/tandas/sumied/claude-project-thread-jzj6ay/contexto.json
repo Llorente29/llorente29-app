@@ -1,0 +1,16 @@
+{
+ "_que": "CAR4 · el filtro de la bienvenida en el correo del CRM. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T08:30Z",
+ "tanda": {
+  "supabase/migrations/20261224T1300_jzj6ay_car4_correo_solo_con_bienvenida.sql": "5f6ec06989d7e2b6b316d964ee31785a"
+ },
+ "contexto": {
+  "tablas": ["public.conta_crm_correo_cola", "public.user_profiles"],
+  "funciones": ["public._conta_crm_correo_poner(uuid,uuid,text,text,text,text)"],
+  "filas": {},
+  "otras": {},
+  "camino": {"tablas": [], "funciones": []},
+  "usos": {},
+  "registro": []
+ }
+}
