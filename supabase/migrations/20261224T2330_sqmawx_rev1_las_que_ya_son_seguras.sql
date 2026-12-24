@@ -21,6 +21,9 @@ create or replace function public._conta_lectura_vale(p_invoice uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select coalesce((
     select case
+      -- Va a nombre de otra empresa de la cuenta, o ya se ha dicho que su IVA no se deduce: la mira una persona, se lea como se lea.
+      when v.recipient_answer = 'no_deduce' or coalesce(v.vat_non_deductible, false)
+        or (v.recipient_answer is null and public._conta_de_quien(v.id) ->> 'caso' = 'otra_sociedad') then false
       when v.reading_confidence = 'seguro' and not coalesce(v.needs_review, false) then true
       -- Lo que sigue es para la que se quedó marcada: leída de un papel suelto (no de un lote), sin ningún aviso apuntado (posible repetida, retención sin tipo)…
       when coalesce(v.source, '') <> 'ocr' or coalesce(v.reading, '{}'::jsonb) ? 'cruce' or nullif(btrim(coalesce(v.notes, '')), '') is not null then false
@@ -29,7 +32,7 @@ returns boolean language sql stable security definer set search_path = public as
         or public._conta_nif_clave(v.reading -> 'factura' -> 'proveedor' ->> 'nif') is distinct from (select public._conta_nif_clave(s.tax_id) from public.supplier s where s.id = v.supplier_id and s.account_id = v.account_id)
         or public._conta_nif_clave(v.reading -> 'factura' -> 'proveedor' ->> 'nif') = (select public._conta_nif_clave(c.tax_id) from public.company c where c.id = v.company_id) then false
       -- … y a nombre del cliente: con otro nombre, o sin leerlo, la mira una persona.
-      when coalesce((public._conta_de_quien(v.id) ->> 'pregunta')::boolean, true) then false
+      when coalesce(public._conta_de_quien(v.id) ->> 'caso', '') <> 'empresa' and coalesce(v.recipient_answer, '') not in ('es_de_esta', 'deduce') then false
       -- 1 · Se leyó bien y la única duda era que su proveedor no estaba dado de alta. Ya lo está.
       when v.reading ->> 'confianza' = 'seguro' then true
       -- 2 · «El papel no se lee del todo bien», pero todas las comprobaciones salen bien y dos lecturas por separado dan el mismo N.I.F., número, fecha y total.
@@ -96,7 +99,7 @@ declare
   v_grupo text; v_act uuid; v_acts int; v_nombre text; v_cuadra boolean;
   v_total numeric; v_num text;
   v_emitida uuid;                 -- EMC8 · la que el despacho emitió en Sumied, si es una de esas
-  v_en_cegid boolean; v_leido timestamptz; v_no_deduce boolean;  -- REV1
+  v_en_cegid boolean; v_no_deduce boolean;  -- REV1
 begin
   select * into v from public.supplier_invoice where id = p_invoice;
   if v.id is null then return jsonb_build_object('segura', false, 'motivo', 'No está.'); end if;
@@ -139,7 +142,7 @@ begin
      and not public._conta_emitida_espera_a_cegid(e.emitida_id, v.company_id)
      and not exists (
        select 1 from (select t.factura, t.importe, t.fecha from public.conta_erp10_traida_libros_doc t
-                       where t.company_id = v.company_id and t.tipo in ('recibida', 'otro_gasto') and t.estado in ('espera', 'retenido', 'descartado')
+                       where t.company_id = v.company_id and t.tipo in ('recibida', 'otro_gasto', 'bien') and t.estado in ('espera', 'retenido', 'descartado')
                       union all
                       select t.factura, t.importe, t.fecha from public.conta_erp10_traida_sola_doc t where t.company_id = v.company_id and t.estado in ('espera', 'retenido', 'descartado')) d
         where least(abs(abs(d.importe) - abs(i.total)), abs(abs(d.importe) - abs(i.base + i.tax))) <= 0.02 and abs(coalesce(d.fecha, i.issue_date) - i.issue_date) <= 20
@@ -161,7 +164,7 @@ begin
       return jsonb_build_object('segura', false, 'motivo', 'Es la primera vez que llega este proveedor: la mira una persona.');
     end if;
   end if;
-  select g.grupo, g.actividad_id, hh.invoice_date, hh.supplier_id into h
+  select g.grupo, g.actividad_id, hh.invoice_date, hh.supplier_id, g.id, g.numero into h
     from public.conta_estimacion_grupo g join public.supplier_invoice hh on hh.id = g.documento_id
    where g.documento = 'recibida' and g.company_id = v.company_id and hh.id <> v.id
      and (hh.supplier_id = v.supplier_id or (v_clave is not null and public._conta_nif_clave(hh.issuer_tax_id) = v_clave))
@@ -224,23 +227,27 @@ begin
              or (abs(abs(d.importe) - abs(v.grand_total)) <= 0.02 and abs(coalesce(d.fecha, v.invoice_date) - v.invoice_date) <= 20)) then
       return jsonb_build_object('segura', false, 'motivo', 'Puede estar ya en el Cegid del cliente, sin entrar en Sumied: espera a que entre.');
     end if;
-    -- … y para saberlo, Cegid leído bien y entero hace menos de día y medio, y su última alta acabada.
-    v_en_cegid := exists (select 1 from public.conta_despacho_empresa k where k.company_id = v.company_id and nullif(btrim(k.codigo), '') is not null)
-               or exists (select 1 from public.conta_erp10_salida_empresa k where k.company_id = v.company_id and nullif(btrim(k.codigo_erp10), '') is not null)
-               or exists (select 1 from public.conta_estimacion_erp10 k where k.company_id = v.company_id);
-    v_leido := greatest((select t.ultima_bien_en from public.conta_erp10_traida_libros t where t.company_id = v.company_id
-                          and not exists (select 1 from jsonb_each_text(t.sin_leer) x where split_part(x.key, '|', 1) in ('recibida', 'otro_gasto') and x.value <> '0')),
-                        (select t.ultima_bien_en from public.conta_erp10_traida_sola t where t.company_id = v.company_id));
-    if v_en_cegid and (coalesce(v_leido, '-infinity') < now() - interval '36 hours'
-         or coalesce((select b.estado from public.conta_alta_bloque_item b where b.company_id = v.company_id order by b.creado_en desc limit 1), '') in ('pendiente', 'en_curso', 'fallo')) then
-      return jsonb_build_object('segura', false, 'motivo', 'No consta leído el Cegid del cliente en el último día y medio: no se guarda sin saber si ya está allí.');
-    end if;
   end if;
-  -- f5 · REV1 · El cliente que en Cegid lleva el IVA al gasto en la mayoría de sus compras del año (COM1): guardada sola se lo deduciría. La reparte una persona.
+  -- … y para saberlo (también la del despacho), sus libros de Cegid leídos bien y enteros hace menos de día y medio, y su última alta acabada.
+  v_en_cegid := exists (select 1 from public.conta_despacho_empresa k where k.company_id = v.company_id and nullif(btrim(k.codigo), '') is not null)
+             or exists (select 1 from public.conta_erp10_salida_empresa k where k.company_id = v.company_id and nullif(btrim(k.codigo_erp10), '') is not null)
+             or exists (select 1 from public.conta_estimacion_erp10 k where k.company_id = v.company_id);
+  if v_en_cegid and (not exists (select 1 from public.conta_erp10_traida_libros t where t.company_id = v.company_id and t.ultima_bien_en > now() - interval '36 hours' and t.sin_leer <> '{}'::jsonb
+                                    and coalesce(t.sin_leer ->> ('recibida|' || extract(year from v.invoice_date)::int), '0') = '0'
+                                    and coalesce(t.sin_leer ->> ('otro_gasto|' || extract(year from v.invoice_date)::int), '0') = '0')
+       or coalesce((select b.estado from public.conta_alta_bloque_item b where b.company_id = v.company_id order by b.creado_en desc limit 1), '') in ('pendiente', 'en_curso', 'fallo')) then
+    return jsonb_build_object('segura', false, 'motivo', 'No consta leído el Cegid del cliente en el último día y medio: no se guarda sin saber si ya está allí.');
+  end if;
+  -- f5 · REV1 · El cliente que no se deduce el IVA (COM1): en recargo, o con el IVA al gasto en Cegid en la mayoría de sus compras de este año y el anterior, o en la
+  -- última de este proveedor. Guardada sola se lo deduciría: la reparte una persona.
   select count(*) > 0 and 2 * count(*) filter (where t.iva_gasto is not null or t.recargo_eq) > count(*) into v_no_deduce
-    from public.conta_estimacion_erp10_tipo t where t.company_id = v.company_id and t.ejercicio = extract(year from v.invoice_date)::int;
-  if v_no_deduce and coalesce(v.tax_total, 0) <> 0 then
-    return jsonb_build_object('segura', false, 'motivo', 'Este cliente no se deduce el IVA de sus compras: la reparte una persona.');
+    from public.conta_estimacion_erp10_tipo t where t.company_id = v.company_id and t.ejercicio >= extract(year from v.invoice_date)::int - 1;
+  if coalesce(v.tax_total, 0) <> 0 and (v_no_deduce
+       or exists (select 1 from public.company_tax_profile t where t.company_id = v.company_id and t.vat_surcharge)
+       or exists (select 1 from public.conta_estimacion_erp10_tipo t where t.company_id = v.company_id and t.ejercicio = extract(year from h.invoice_date)::int and t.numero = h.numero
+                    and (t.iva_gasto is not null or t.recargo_eq))
+       or h.grupo = '19' or exists (select 1 from public.conta_estimacion_linea l where l.grupo_id = h.id and l.grupo = '19')) then
+    return jsonb_build_object('segura', false, 'motivo', 'Este cliente no se deduce el IVA de sus compras, o no el de este proveedor: la reparte una persona.');
   end if;
   -- g · Su mes abierto y su 303 sin presentar (la misma vara que el aviso de «mes bloqueado» de Drive)
   if public.conta_mes_cerrado(v.company_id, v.invoice_date)

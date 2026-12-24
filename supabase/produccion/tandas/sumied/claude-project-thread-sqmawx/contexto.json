@@ -1,8 +1,8 @@
 {
- "_que": "REV1 · las facturas leídas que ya son seguras no esperan a nadie · medido en SOLO LECTURA en producción el 24/12/2026 a las 13:20Z, ANTES de la tanda. Cambia dos funciones con su respaldo (huella de producción igual a la de staging) y crea _conta_lectura_vale y _conta_grupo_del_despacho, solo del servicio. No escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes, y la tanda no manda nada a ERP10.",
- "medido": "2026-12-24T13:20Z",
+ "_que": "REV1 · las facturas leídas que ya son seguras no esperan a nadie · medido en SOLO LECTURA en producción el 24/12/2026 a las 13:35Z, ANTES de la tanda. Cambia dos funciones con su respaldo (huella de producción igual a la de staging) y crea _conta_lectura_vale y _conta_grupo_del_despacho, solo del servicio. No escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes, y la tanda no manda nada a ERP10.",
+ "medido": "2026-12-24T13:35Z",
  "tanda": {
-  "supabase/migrations/20261224T2330_sqmawx_rev1_las_que_ya_son_seguras.sql": "67c8128b13080bf3c7b42b69b787214e"
+  "supabase/migrations/20261224T2330_sqmawx_rev1_las_que_ya_son_seguras.sql": "ac963361232d56cc6319b9c5cdd41199"
  },
  "contexto": {
   "tablas": [

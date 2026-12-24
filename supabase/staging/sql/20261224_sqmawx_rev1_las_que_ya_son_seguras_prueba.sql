@@ -55,6 +55,13 @@ begin
   update public.company_tax_profile set vat_surcharge = true where company_id = c;
   if public._conta_estimacion_recibida_segura(dic) ->> 'motivo' !~ 'primera vez' then raise exception 'REV1 · 1: con recargo se guardaría sola'; end if;
   update public.company_tax_profile set vat_surcharge = false where company_id = c;
+  -- … con sus libros en Cegid sin leer nunca, o con un bien de su importe en Cegid: tampoco.
+  insert into public.conta_estimacion_erp10 (account_id, company_id, tipo, ejercicio, actividad, numero, documento_id, como) values (a, c, 'recibida', 2026, 1, 1, ante, 'nueva');
+  if public._conta_estimacion_recibida_segura(dic) ->> 'motivo' !~ '^No consta leído el Cegid' then raise exception 'REV1 · 1: sin leer Cegid se guardaría sola: %', public._conta_estimacion_recibida_segura(dic); end if;
+  delete from public.conta_estimacion_erp10 where company_id = c;
+  insert into public.conta_erp10_traida_libros_doc (account_id, company_id, tipo, clave, numero, estado, factura, tercero, importe, fecha) values (a, c, 'bien', 'rev1b', '1', 'espera', '2026/1/2900', 'DESPACHO', 60.5, '2026-12-10');
+  if (public._conta_estimacion_recibida_segura(dic) ->> 'segura')::boolean then raise exception 'REV1 · 1: con un bien suyo en Cegid se guardaría sola'; end if;
+  delete from public.conta_erp10_traida_libros_doc where company_id = c;
   -- … con el grupo repartido a medias entre los demás, también.
   update public.conta_estimacion_grupo set grupo = '01' where company_id = otros[1] and grupo = '18';
   if public._conta_estimacion_recibida_segura(dic) ->> 'motivo' !~ 'primera vez' then raise exception 'REV1 · 1: con 3 de 6 se guardaría sola'; end if;
@@ -91,6 +98,13 @@ begin
   end loop;
   update public.supplier_invoice set reading = seg where id = luz;
 
+  -- … y bien leída, pero a nombre de otra empresa de la cuenta o con el IVA que ya se dijo que no se deduce: tampoco.
+  update public.supplier_invoice set reading_confidence = 'seguro', needs_review = false, reading = jsonb_set(seg, '{factura,destinatario,nif}', '"B00000012"') where id = luz;
+  if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'lectura dudó' then raise exception 'REV1 · 3: la de otra empresa de la cuenta pasa'; end if;
+  update public.supplier_invoice set reading = seg, recipient_answer = 'no_deduce' where id = luz;
+  if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'lectura dudó' then raise exception 'REV1 · 3: con el IVA que no se deduce pasa'; end if;
+  update public.supplier_invoice set recipient_answer = null, vat_non_deductible = false, vat_non_deductible_reason = null, reading_confidence = 'duda', needs_review = true where id = luz;
+
   -- 4 · La regla de oro: lo que puede estar ya en el Cegid del cliente no se guarda, y sin haberlo leído tampoco.
   insert into public.conta_erp10_traida_libros_doc (account_id, company_id, tipo, clave, numero, estado, factura, tercero, importe, fecha)
   values (a, c, 'recibida', 'rev1', '1', 'espera', 'X', 'LUZ INVENTADA', 99, '2026-10-01');
@@ -126,7 +140,13 @@ begin
   if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'no se deduce el IVA' then raise exception 'REV1 · 4: con el IVA al gasto se guardaría sola'; end if;
   update public.conta_estimacion_erp10_tipo set iva_gasto = null where company_id = c and numero = 1;
   if not (public._conta_estimacion_recibida_segura(luz) ->> 'segura')::boolean then raise exception 'REV1 · 4: con una suelta al gasto no pasa'; end if;
+  -- … salvo que la suelta sea la última de este proveedor, o que el cliente esté en recargo.
+  update public.conta_estimacion_erp10_tipo set numero = 9 where company_id = c and numero = 2;
+  if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'no se deduce el IVA' then raise exception 'REV1 · 4: con la última de este proveedor al gasto se guardaría sola'; end if;
   delete from public.conta_estimacion_erp10_tipo where company_id = c;
+  update public.company_tax_profile set vat_surcharge = true where company_id = c;
+  if public._conta_estimacion_recibida_segura(luz) ->> 'motivo' !~ 'no se deduce el IVA' then raise exception 'REV1 · 4: en recargo se guardaría sola'; end if;
+  update public.company_tax_profile set vat_surcharge = false where company_id = c;
 
   -- 5 · La pasada: con el interruptor apagado no toca nada; encendido, guarda las dos, y la que ya estaba en los libros deja de estar por revisar. La devuelta por una persona, no.
   insert into public.supplier_invoice (id, account_id, company_id, supplier_id, doc_kind, invoice_number, invoice_date, status, source, tax_base_total, tax_total, grand_total, reading_confidence)
