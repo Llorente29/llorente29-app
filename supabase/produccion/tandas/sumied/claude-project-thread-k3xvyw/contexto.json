@@ -1,17 +1,16 @@
 {
- "_que": "REN4 · Las pre-rentas · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-24T01:10Z",
+ "_que": "REN5 · La renta del año anterior · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T07:50Z",
  "tanda": {
-  "supabase/migrations/20261224T0900_k3xvyw_ren4_prerentas.sql": "6d63ed6d01ee02e83d681c73be19ee2b"
+  "supabase/migrations/20261224T0915_k3xvyw_ren5_renta_anterior.sql": "f88b42c144d1e3ed23fcb21a9210b8ec"
  },
  "contexto": {
   "tablas": [
    "public.conta_renta_declaracion",
-   "public.conta_renta_dato",
+   "public.conta_renta_persona",
    "public.conta_acceso_recurso"
   ],
   "funciones": [
-   "public.conta_renta_pasar_libros(uuid,uuid,integer,jsonb)",
    "public.conta_renta_quitar(uuid,uuid[])"
   ],
   "filas": {},
