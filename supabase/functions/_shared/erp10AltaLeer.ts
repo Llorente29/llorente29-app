@@ -58,10 +58,12 @@ export function resumenDeLoLeido(o: { ejercicio: number; emitidas: readonly Fila
 }
 
 /** El texto del resultado de «Dar de alta» (regla 8: con contenido). ALT4: con las emitidas y los otros ingresos. */
-export function fraseAlta(o: { codigo: string; nombre: string; actividades: number; recibidas: number; otros: number; emitidas?: number; otrosIngresos?: number; ejercicios: number[]; avisos: number }): string {
+export function fraseAlta(o: { codigo: string; nombre: string; actividades: number; recibidas: number; otros: number; emitidas?: number; otrosIngresos?: number; ejercicios: number[]; avisos: number; noEntran?: number }): string {
   const ej = o.ejercicios.length ? ` (${o.ejercicios.join(' y ')})` : ''
   const trae = `${o.emitidas ?? 0} emitidas, ${o.otrosIngresos ?? 0} otros ingresos, ${o.recibidas} recibidas y ${o.otros} otros gastos${ej}`
-  return `Dada de alta: ${o.codigo} · ${o.nombre} · ${o.actividades} ${o.actividades === 1 ? 'actividad' : 'actividades'} · traídas ${trae}`
+  // COM1 · Lo leído no es lo que entra: con alguna fuera, se dice lo primero.
+  const fuera = o.noEntran ? `OJO: ${o.noEntran} ${o.noEntran === 1 ? 'compra u otro gasto de ERP10 no ha entrado' : 'compras u otros gastos de ERP10 no han entrado'}; mira por qué en los avisos. ` : ''
+  return `${fuera}Dada de alta: ${o.codigo} · ${o.nombre} · ${o.actividades} ${o.actividades === 1 ? 'actividad' : 'actividades'} · ${o.noEntran ? 'leídas en ERP10' : 'traídas'} ${trae}`
     + (o.avisos ? ` · ${o.avisos} ${o.avisos === 1 ? 'aviso' : 'avisos'}` : '')
     + '. Los bienes de inversión y los PDF llegan en los siguientes pasos.'
 }

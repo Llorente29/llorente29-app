@@ -7,7 +7,7 @@
 // actividades (leerActividades) y los pasos ya hechos (pasos), que se saltan.
 // Solo GET a ERP10 (el cliente que llega es clienteErp10Alta). En el registro, solo recuentos.
 
-import { traerPorLotes } from "./erp10TraerLotes.ts";
+import { cuantasNoEntran, traerPorLotes } from "./erp10TraerLotes.ts";
 import { cifDeParametros, codigoLimpio, nifLimpio, type ClienteErp10 } from "./erp10Cliente.ts";
 import { proponerAlta, todasDeBaja, type CodigoPostal, type EntradaAlta, type Propuesta } from "./erp10Alta.ts";
 import { fraseAlta, resumenDeLoLeido } from "./erp10AltaLeer.ts";
@@ -20,7 +20,10 @@ import { atarActividades, clavesRepetidas, TEXTO_REPETIDAS, paraLaBase, RUTAS_TR
 export type Srv = any;
 export type Fila = Record<string, unknown>;
 
-export type PasoHecho = { ok: boolean; n: number; sqlstate?: string; http?: number };
+/** COM1 · `no_entran` y `avisos`: lo que se leyó de ERP10 y no entró, y por qué (los avisos de la base: el n.º de ERP10, sin nombres ni NIF). */
+export type PasoHecho = { ok: boolean; n: number; sqlstate?: string; http?: number; no_entran?: number; avisos?: string[] };
+/** COM1 · Los avisos que se guardan con el paso (los demás salen al traer). */
+const AVISOS_GUARDADOS = 40;
 export type NombrePaso = "alta" | "recibidas" | "ingresos" | "bienes";
 export type FuncionTraer = "traer_erp10" | "traer_erp10_ingresos" | "importar_empresa_erp10_bienes";
 export type RespuestaRpc = { data: unknown; error: { message: string; code?: string } | null };
@@ -249,6 +252,7 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
   // ── Traer a la empresa nueva las recibidas y los otros gastos (REC1), del ejercicio abierto y el anterior ──
   let traida: Fila | null = null;
   let avisoTraida: string | null = null;
+  let noEntran = 0;
   let ingresosTraidos: Fila | null = null;
   let avisoIngresos: string | null = null;
   // Las actividades de ERP10 atadas a las de la empresa nueva (las usan los dos pasos).
@@ -270,8 +274,13 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     const corto = paraLaBase(recibidas, otros, null);
     const t = (await traerPorLotes(({ recibidas: pr, otros: po }) => ctx.rpcTraer("traer_erp10", { p_company: alta.company_id, p_recibidas: pr, p_otros: po, p_actividades: mapa, p_ensayo: false, p_quien_nombre: ctx.quienNombre }), corto.recibidas, corto.otros, false)).data;
     traida = { ...((t ?? {}) as Fila), leidas: { recibidas: corto.recibidas.length, otros: corto.otros.length }, avisos: [...corto.avisos, ...(((t as { avisos?: string[] } | null)?.avisos) ?? [])] };
-    res.pasos.recibidas = { ok: true, n: corto.recibidas.length + corto.otros.length };
-    console.log(JSON.stringify({ accion, traida: true, recibidas: corto.recibidas.length, otros: corto.otros.length }));
+    // COM1 · Lo leído no es lo que entra: con alguna fuera, el paso no está hecho (así el alta no sale como buena) y se guarda cuántas y por qué.
+    const leidasGastos = corto.recibidas.length + corto.otros.length;
+    // Las que ni se han podido mandar (sin su número o sin su año en ERP10), también.
+    const sinClave = recibidas.length + otros.length - leidasGastos;
+    noEntran = cuantasNoEntran(t) + sinClave;
+    res.pasos.recibidas = { ok: noEntran === 0, n: leidasGastos + sinClave - noEntran, ...(noEntran ? { no_entran: noEntran, avisos: [...corto.avisos, ...((t.avisos as string[] | undefined) ?? [])].filter((a) => /no entra|no se reparte/i.test(a)).slice(0, AVISOS_GUARDADOS) } : {}) };
+    console.log(JSON.stringify({ accion, traida: true, recibidas: corto.recibidas.length, otros: corto.otros.length, noEntran }));
   } catch (x) {
     if (x instanceof SaltadoPaso) { res.pasos.recibidas = ctx.pasos.recibidas!; } else {
     res.pasos.recibidas = fallaDe(x);
@@ -322,10 +331,10 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     ...(avisoTraida ? [avisoTraida] : []), ...(avisoIngresos ? [avisoIngresos] : []), ...(avisoBienes ? [avisoBienes] : [])];
   res.avisos = avisos;
   return fin(200, {
-    ok: true, company_id: alta.company_id, texto: alta.texto ?? null, traida, ingresos: ingresosTraidos, bienes: bienesTraidos, avisos,
+    ok: true, company_id: alta.company_id, texto: alta.texto ?? null, traida, ingresos: ingresosTraidos, bienes: bienesTraidos, avisos, no_entran: noEntran,
     frase: avisoBienes && !avisoTraida && !avisoIngresos ? avisoBienes : avisoTraida && avisoIngresos ? `${avisoTraida} ${avisoIngresos}` : avisoTraida ? avisoTraida : avisoIngresos ? avisoIngresos : fraseAlta({
       codigo, nombre: propuesta.ficha?.trade_name ?? propuesta.ficha?.legal_name ?? "", actividades: propuesta.actividades.length,
-      recibidas: leidas.recibidas, otros: leidas.otros, emitidas: leidasIng.emitidas, otrosIngresos: leidasIng.otros, ejercicios: [ej - 1, ej], avisos: avisos.length,
+      recibidas: leidas.recibidas, otros: leidas.otros, noEntran, emitidas: leidasIng.emitidas, otrosIngresos: leidasIng.otros, ejercicios: [ej - 1, ej], avisos: avisos.length,
     }),
   });
 }

@@ -18,7 +18,8 @@ export type Lote = {
   id: string; estado: EstadoLote; n_items: number; ok_por_nombre: string; ok_en: string; ok_texto: string
   frenado_causa: string | null; frenado_n: number | null; frenado_en: string | null; acabado_en: string | null; creado_en: string
 }
-export type Paso = { ok?: boolean; n?: number }
+/** COM1 · `no_entran`: lo leído de ERP10 que no entró (entonces el paso no está hecho). */
+export type Paso = { ok?: boolean; n?: number; no_entran?: number; avisos?: string[] }
 export type Item = {
   id: string; lote_id: string; codigo: string; orden: number; regimen: Modalidad; estado: EstadoItem
   pasos: Partial<Record<'alta' | 'recibidas' | 'ingresos' | 'bienes', Paso>> | null
@@ -100,6 +101,7 @@ export function causaEnPalabras(causa: string | null, texto?: string | null): st
   if (CAUSAS[causa]) return CAUSAS[causa]
   if (/^propuesta_/.test(causa)) return 'ERP10 no dio lo necesario para proponer el alta'
   if (/^alta_/.test(causa)) return `el alta falló (ref. ${causa.slice(5)})`
+  if (/^traer_recibidas_fuera$/.test(causa)) return texto?.trim() || 'hay compras de ERP10 que no han entrado'
   const t = /^traer_(recibidas|ingresos|bienes)_/.exec(causa)
   if (t) return `no se pudieron traer ${t[1] === 'recibidas' ? 'las recibidas' : t[1] === 'ingresos' ? 'las emitidas y otros ingresos' : 'los bienes'}`
   if (/^cuadre_/.test(causa)) return 'el cuadre de la noche no se pudo hacer'
@@ -132,7 +134,8 @@ export function pasoActual(i: Pick<Item, 'estado' | 'pasos'>): string {
 export function documentosTraidos(pasos: Item['pasos']): string {
   const p = pasos ?? {}
   const t: string[] = []
-  if (p.recibidas?.ok) t.push(`recibidas ${p.recibidas.n ?? 0}`)
+  if (p.recibidas?.no_entran) t.push(`recibidas ${p.recibidas.n ?? 0} (${p.recibidas.no_entran} sin entrar)`)
+  else if (p.recibidas?.ok) t.push(`recibidas ${p.recibidas.n ?? 0}`)
   if (p.ingresos?.ok) t.push(`emitidas y otros ingresos ${p.ingresos.n ?? 0}`)
   if (p.bienes?.ok) t.push(`bienes ${p.bienes.n ?? 0}`)
   return t.length ? t.join(' · ') : 'Nada traído aún'

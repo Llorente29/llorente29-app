@@ -9,6 +9,7 @@
 // anterior, amortización, personal, 130 presentados de los trimestres anteriores) se toman de Sumied en los dos lados.
 
 import { baseDe, suplidoDe, suplidoFueraDeGrupos, type DiferenciaCuadre, type DocCuadre } from './erp10Cuadre.ts'
+import { GRUPO_IVA_SOPORTADO } from './erp10EstimacionTraer.ts'
 import { calcular130, CASILLAS_130, type Casillas, type Presentado } from './estimacion/modelo130.ts'
 import { anotacionesExistencias, type Existencias } from './estimacion/existencias.ts'
 import { amortizacionFichas, anotacionesPersonal, type Bien, type Personal } from './estimacion/bienes.ts'
@@ -44,6 +45,12 @@ export interface Libro130 { ingresosComputables: number; retenciones: number; ga
 
 /** El documento partido por grupos: uno solo, o los de su reparto (GRP1). El suplido que no esté ya en un grupo (A1), al principal. */
 function partes(d: DocCuadre): { grupo: string | null; base: number; suplido: number }[] {
+  // COM1 · El I.V.A. que va al gasto, en su grupo (el 19), como ERP10; lo demás, como si no lo llevara.
+  if (d.libro === 'recibida' && d.ivaGasto !== undefined) {
+    const { ivaGasto, gasto, ...resto } = d
+    const sinIva = (gasto ?? baseDe(d) + ivaGasto) - ivaGasto
+    return [...partes(sinIva === baseDe(d) ? resto : { ...resto, gasto: sinIva }), { grupo: GRUPO_IVA_SOPORTADO, base: ivaGasto, suplido: 0 }]
+  }
   if (d.grupos && d.grupos.length > 1) {
     const fuera = d.suplidoNoComputa ? 0 : suplidoFueraDeGrupos(d)
     return d.grupos.map((g) => ({ grupo: g.grupo, base: g.importe, suplido: g.grupo === d.grupo ? fuera : 0 }))

@@ -412,6 +412,8 @@ export type FilaLibroTrimestre = {
   surcharge_amount?: number | null
   /** REQ1: su base, para saber si el recargo del 21 % es el 5,2 % o el 1,75 % del tabaco. */
   tax_base?: number | null
+  /** COM1: una compra que no se deduce (minorista en recargo, o su I.V.A. va al gasto): no cuenta en lo deducible. */
+  no_deducible?: boolean
 }
 export type LineaCuadre = { casilla: string; texto: string; libro: number; presentado: number; casa: boolean }
 
@@ -439,8 +441,8 @@ export function cuadreLibro303(filas: FilaLibroTrimestre[], casillas: CasillaTri
     ['158', 'Recargo de equivalencia del tabaco (1,75 %)', (x) => x.book === 'issued' && Number(x.tax_rate) === 21 && !x.reverse_charge && esTabaco(x), 'surcharge_amount'],
     ['11', 'IVA de las adquisiciones intracomunitarias', intra],
     ['13', 'IVA de otras compras con inversión del sujeto pasivo', (x) => recibida(x) && x.reverse_charge && x.operation_key !== '09'],
-    ['29', 'IVA deducible de compras y gastos corrientes', (x) => recibida(x) && !x.investment_good && (!x.reverse_charge || x.operation_key !== '09')],
-    ['37', 'IVA deducible de las adquisiciones intracomunitarias', intra],
+    ['29', 'IVA deducible de compras y gastos corrientes', (x) => recibida(x) && !x.no_deducible && !x.investment_good && (!x.reverse_charge || x.operation_key !== '09')],
+    ['37', 'IVA deducible de las adquisiciones intracomunitarias', (x) => intra(x) && !x.no_deducible],
   ]
   const pres = new Map(casillas.map((c) => [c.casilla.padStart(2, '0'), cent(c.valor)]))
   return reglas.flatMap(([casilla, texto, f, campo]) => {

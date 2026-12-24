@@ -134,7 +134,7 @@ export function AltaErp10({ despacho, nombreDespacho, codigoInicial = '', cerrar
 
       {hecho && (
         <div data-prueba="alta-resultado" role="status">
-          <p className="e7-con10-dicho" data-tono="bien" data-prueba="alta-frase">{hecho.frase}</p>
+          <p className="e7-con10-dicho" data-tono={hecho.no_entran ? 'mal' : 'bien'} data-prueba="alta-frase">{hecho.frase}</p>
           <table className="imp2-tabla" aria-label="Lo traído de ERP10, por libro">
             <thead><tr><th>Libro</th><th>Leídas en ERP10</th></tr></thead>
             <tbody>{lineasDeComprobacion(hecho).map((l) => <tr key={l.libro}><td>{l.libro}</td><td>{l.erp10}</td></tr>)}</tbody>

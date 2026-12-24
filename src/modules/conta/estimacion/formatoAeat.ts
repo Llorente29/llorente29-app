@@ -57,7 +57,7 @@ export function anotacionesAeat(libro: Libro, facturas: readonly FacturaParaLibr
         partyId: null, counterpartTaxId: a.nif || null, counterpartIdType: tipo, counterpartCountry: pais, counterpartName: a.tercero || null,
         operationKey: '01', qualification: emitidas && (l.tipo ?? 0) > 0 ? 'S1' : null, exemptCause: null,
         taxBase: euros(l.base), taxRate: l.tipo, taxAmount: euros(l.cuota), surchargeRate: null, surchargeAmount: null,
-        total: euros(a.total), deductibleAmount: emitidas ? null : euros(l.cuota), deductibleLater: false, reverseCharge: false, investmentGood: false,
+        total: euros(a.total), deductibleAmount: emitidas ? null : f?.ivaGasto ? 0 : euros(l.cuota) /* COM1: el I.V.A. que va al gasto no se deduce */, deductibleLater: false, reverseCharge: false, investmentGood: false,
         withholdingRate: retencion !== 0 ? (f?.retencionPct ?? null) : null, withholdingAmount: retencion !== 0 ? euros(retencion) : null,
         activityCode: act.code, activityType: act.tipo, activityIae: act.iae,
         correctsRef: null, sourceType: emitidas ? 'issued_invoice' : 'supplier_invoice', sourceId: idFactura, voidedAt: null,

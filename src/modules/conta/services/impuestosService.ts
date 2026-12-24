@@ -228,7 +228,8 @@ export async function libroIvaDelTrimestre(_cuenta: string, empresa: string, eje
   const enCaja = caja.filter((c) => c.caja === '29').map((c): FilaLibroTrimestre =>
     ({ book: 'received', tax_rate: null, tax_amount: Number(c.valor), reverse_charge: false, operation_key: '01', investment_good: false }))
   return [...filas.filter((f) => (f.book === 'issued' || f.book === 'received') && f.deduction_reason !== 'criterio_caja'), ...enCaja]
-    .map((f) => ({ ...f, tax_rate: f.tax_rate === null ? null : Number(f.tax_rate), tax_base: Number(f.tax_base ?? 0), tax_amount: Number(f.tax_amount), surcharge_amount: Number(f.surcharge_amount ?? 0), reverse_charge: f.reverse_charge === true, investment_good: f.investment_good === true }))
+    .map((f) => ({ ...f, tax_rate: f.tax_rate === null ? null : Number(f.tax_rate), tax_base: Number(f.tax_base ?? 0), tax_amount: Number(f.tax_amount), surcharge_amount: Number(f.surcharge_amount ?? 0), reverse_charge: f.reverse_charge === true, investment_good: f.investment_good === true,
+      ...('deduction_reason' in f && (f.deduction_reason === 'iva_al_gasto' || f.deduction_reason === 'recargo_equivalencia') ? { no_deducible: true } : {}) }))   // COM1
 }
 
 /** Lo que mueve el diario (validado o anulado) en cada cuenta de unos prefijos en unas fechas, con su nombre. */

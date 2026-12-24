@@ -7,7 +7,7 @@
 // contra sus PDF/Excel. En céntimos.
 
 import { operacionRecibida } from './recibidas'
-import { computaDe, trimestreDe, type ActividadLibro, type Grupo, type Libro, type Trimestre } from './libro'
+import { computaDe, computaPorGrupo, trimestreDe, type ActividadLibro, type Anotacion, type Grupo, type Libro, type Trimestre } from './libro'
 
 export interface FilaIva { clase: 'expedida' | 'recibida'; fecha: string; numero: string; tercero: string; nif: string; base: number; iva: number; total: number; trimestre: Trimestre }
 export interface LibroIva {
@@ -68,7 +68,11 @@ export function cuentaResultados(ingresos: Libro, gastos: Libro): { porTrimestre
   const computan = (l: Libro) => new Set(l.porGrupo.filter((g) => g.casilla130).map((g) => g.grupo))
   const porQ = (l: Libro) => {
     const ok = computan(l); const m = new Map<Trimestre, number>()
-    for (const a of l.anotaciones) if (a.grupo && ok.has(a.grupo)) m.set(trimestreDe(a.fecha), (m.get(trimestreDe(a.fecha)) ?? 0) + computaDe(a) + (a.suplido ?? 0))  // REQ3
+    const sumar = (a: Anotacion, x: number) => m.set(trimestreDe(a.fecha), (m.get(trimestreDe(a.fecha)) ?? 0) + x)
+    for (const a of l.anotaciones) {
+      for (const c of computaPorGrupo(a)) if (c.grupo && ok.has(c.grupo)) sumar(a, c.importe)  // REQ3, COM1
+      if (a.suplido && a.grupo && ok.has(a.grupo)) sumar(a, a.suplido)
+    }
     return m
   }
   const i = porQ(ingresos), g = porQ(gastos)
@@ -126,7 +130,9 @@ const GRUPO_SUPLIDOS = '07'
 function porMeses(l: Libro, grupos: readonly Grupo[]) {
   const mapa = new Map<string, number[]>(); const sin = MESES_12()
   const cat = new Map(grupos.map((g) => [g.codigo, g]))
-  for (const a of l.anotaciones) {
+  // COM1 · El I.V.A. que va al gasto, en su línea (el grupo 19), como ERP10.
+  const apuntes = l.anotaciones.flatMap((a) => (a.ivaGasto ? computaPorGrupo(a).map((c) => ({ ...a, grupo: c.grupo, gasto: c.importe, ivaGasto: undefined })) : [a]))
+  for (const a of apuntes) {
     const g = a.grupo ? cat.get(a.grupo) : undefined
     const m = Number(a.fecha.slice(5, 7)) - 1
     // Los suplidos van a «Otros ingresos» (grupo 07), como ERP10; la base, a su grupo.
@@ -149,7 +155,7 @@ function porMeses(l: Libro, grupos: readonly Grupo[]) {
 
 /**
  * Cuenta de resultados como la de ERP10: todos los conceptos oficiales (también a cero) y los doce meses. Los grupos que no
- * computan (IVA) salen a cero como en ERP10; el bien de inversión (29) no es una línea. Incluye amortización, personal y
+ * computan (el I.V.A. devengado) salen a cero como en ERP10; el bien de inversión (29) no es una línea. Incluye amortización, personal y
  * existencias (grupos 02 y 09) si vienen en los libros como anotaciones.
  */
 export function cuentaResultadosMensual(ingresos: Libro, gastos: Libro, gruposI: readonly Grupo[], gruposG: readonly Grupo[]): ResultadosMensual {

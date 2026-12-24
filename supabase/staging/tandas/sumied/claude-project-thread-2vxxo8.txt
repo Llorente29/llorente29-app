@@ -1,0 +1,3 @@
+# COM1 · Las compras cuyo I.V.A. va al gasto en ERP10 (grupo 19) entran, y el 303 no las deduce. En ROLLBACK.
+supabase/migrations/20261224T2000_2vxxo8_com1_iva_al_gasto.sql
+supabase/staging/sql/20261224_2vxxo8_com1_iva_al_gasto_prueba.sql

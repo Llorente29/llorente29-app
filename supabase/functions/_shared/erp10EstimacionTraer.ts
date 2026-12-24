@@ -53,6 +53,9 @@ export interface RecibidaCorta {
   /** REQ3 · Lo que ERP10 lleva al gasto (ImporteGasto1..5), solo si no es la base: el 130 cuenta eso, como ERP10 (p. ej. base + I.V.A. +
    *  recargo de una compra en recargo). null o ausente = la base. */
   gasto?: number | null
+  /** COM1 · El I.V.A. (y el recargo) que ERP10 lleva al gasto en su propio grupo, el 19 «IVA soportado»: es parte de `gasto`, y no se
+   *  deduce en el 303 (no puede ser gasto y deducirse a la vez). null o ausente = no lo lleva. */
+  iva_gasto?: number | null
   /** PRO1 · La marca ProrrataIva de ERP10: con prorrata especial, deduce el % del año (303). */
   prorrata?: boolean
   /** CAJ1 · La marca CriterioCaja de ERP10: el proveedor está en el criterio de caja y su I.V.A. se deduce al pagarla (303). */
@@ -146,8 +149,24 @@ export function gastoErp10(tramos: readonly { base: number }[], grupos: readonly
   return g === 0 || g === b ? null : g / 100
 }
 
-/** Los grupos de gastos de ERP10 que no van al 130: I.V.A. soportado, y los que cada empresa numera desde el 29 (suplidos, bien de inversión). */
-const NO_COMPUTA_GASTO = new Set(['19', '29', '30'])
+/** Los grupos de gastos de ERP10 que no van al 130: los que cada empresa numera desde el 29 (suplidos, bien de inversión). */
+const NO_COMPUTA_GASTO = new Set(['29', '30'])
+
+/** COM1 · El grupo de gastos «IVA SOPORTADO»: ERP10 lo cuenta en la 02 del 130 (deducible en las 20 empresas medidas el 24/12) y es la 0205 de la Renta. */
+export const GRUPO_IVA_SOPORTADO = '19'
+
+/**
+ * COM1 (24/12) · Una recibida cuyo I.V.A. no se deduce: ERP10 la reparte en el grupo de su gasto (justo la base) y el 19 (justo sus cuotas,
+ * con el recargo). Medido en las 245 que el alta no metió. El 19 no es base: se quita del reparto y se devuelve aparte, en céntimos. Solo si
+ * cuadra al céntimo; si no, los grupos tal cual (la base dice que no suman y la factura no entra). Va antes de mirar el suplido.
+ */
+export function sinIvaAlGasto<G extends { g: string | null; imp: number }>(grupos: readonly G[], baseCent: number, cuotasCent: number): { grupos: G[]; ivaGasto: number | null } {
+  const suma = (xs: readonly G[]) => xs.reduce((n, x) => n + c100(x.imp), 0)
+  const resto = grupos.filter((x) => x.g !== GRUPO_IVA_SOPORTADO)
+  const iva = suma(grupos) - suma(resto)
+  if (iva === 0 || iva !== cuotasCent || suma(resto) !== baseCent || !resto.some((x) => x.imp !== 0)) return { grupos: [...grupos], ivaGasto: null }
+  return { grupos: resto, ivaGasto: iva }
+}
 
 /**
  * DIF10 (23/12) · Los grupos de INGRESOS que en ERP10 no computan y Sumied no tiene (su catálogo es el oficial, 01…09): el 10 «SUPLIDOS», no
@@ -225,7 +244,9 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
     { g: grupoSumied(f.GrupoGastos), imp: cero(f.ImporteGasto1) },
     ...[2, 3, 4, 5].map((i) => ({ g: grupoSumied(f[`GrupoGastos${i}`]), imp: cero(f[`ImporteGasto${i}`]) })),
   ].filter((x) => x.g)
-  const { grupos, fueraDelGasto } = sinSuplidoRecibida(todos, c100(tramos.reduce((s, t) => s + t.base, 0)),
+  const baseCent = c100(tramos.reduce((s, t) => s + t.base, 0))
+  const { grupos: sinIva, ivaGasto } = sinIvaAlGasto(todos, baseCent, c100(tramos.reduce((s, t) => s + t.cuota, 0)) + c100(recargo))
+  const { grupos, fueraDelGasto } = sinSuplidoRecibida(sinIva, baseCent,
     c100(cero(f.Total)) - c100(tramos.reduce((s, t) => s + t.base + t.cuota, 0)) - c100(recargo) + c100(cuotaRet))
   const conImporte = grupos.filter((x) => x.imp !== 0)
   const repartida = gruposRepartidos(grupos)
@@ -239,6 +260,7 @@ export function recibidaCorta(f: Fila): { fila: RecibidaCorta | null; aviso: str
       tipo_factura: ent(f.TipoFactura),
       recargo_eq: f.RecargoEquivalencia === true || f.RecargoEquivalencia === 1 || f.RecargoEquivalencia === '1',
       gasto: gastoErp10(tramos, fueraDelGasto !== 0 ? grupos : todos),
+      ...(ivaGasto !== null ? { iva_gasto: ivaGasto / 100 } : {}),
       prorrata: f.ProrrataIva === true || f.ProrrataIva === 1 || f.ProrrataIva === '1',
       criterio_caja: f.CriterioCaja === true || f.CriterioCaja === 1 || f.CriterioCaja === '1',
     },

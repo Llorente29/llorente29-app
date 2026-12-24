@@ -1,0 +1,32 @@
+{
+ "_que": "COM1 · las compras de ERP10 cuyo I.V.A. va al gasto. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T08:30Z",
+ "tanda": {
+  "supabase/migrations/20261224T2000_2vxxo8_com1_iva_al_gasto.sql": "b96b86341bdcd0e0b8100cc7ac030cbd"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_estimacion_erp10_tipo",
+   "public.conta_grupo_estimacion",
+   "public.conta_alta_bloque",
+   "public.conta_alta_bloque_item",
+   "public.conta_alta_bloque_ok"
+  ],
+  "funciones": [
+   "public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)",
+   "public.conta_impuesto_303_apuntes(uuid,integer,text)",
+   "public._conta_303_caja_docs(uuid)",
+   "public.conta_impuesto_303_calcular(uuid,integer,text)",
+   "public._conta_390_lineas(uuid,integer,jsonb,boolean,jsonb)",
+   "public._conta_alta_bloque_freno(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

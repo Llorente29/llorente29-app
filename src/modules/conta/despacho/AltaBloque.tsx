@@ -59,6 +59,10 @@ export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: reado
     mutationFn: (i: Item) => api.encenderItem(i.id).then(() => i),
     onSuccess: async (i) => { await recargar(); setAviso({ tono: 'bien', texto: `El ${i.codigo} pasa a salida real: ya sale a ERP10 lo que contabilices.` }) }, onError: fallo,
   })
+  const repetir = useMutation({
+    mutationFn: (i: Item) => api.repetirItem(i.id),
+    onSuccess: async (r) => { await recargar(); setAviso({ tono: 'bien', texto: r?.texto ?? 'Vuelve a la cola del alta.' }) }, onError: fallo,
+  })
 
   return (
     <section className="s-sem-caja" aria-label="Alta en bloque" data-testid="alta-bloque">
@@ -83,8 +87,8 @@ export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: reado
         ? <p className="s-sem-apoyo">Todavía no se ha preparado ningún lote.</p>
         : (lotes.data ?? []).map((l, k) => (
           <LoteVista key={l.id} lote={l} cuenta={cuenta} items={itemsDe(items.data ?? [], l.id)} nombres={nombresPorCodigo} abiertoAlPrincipio={k === 0}
-            ocupado={anular.isPending || seguir.isPending || encender.isPending}
-            alAnular={() => anular.mutate(l.id)} alSeguir={() => seguir.mutate(l.id)} alEncender={(i) => encender.mutate(i)} />
+            ocupado={anular.isPending || seguir.isPending || encender.isPending || repetir.isPending}
+            alAnular={() => anular.mutate(l.id)} alSeguir={() => seguir.mutate(l.id)} alEncender={(i) => encender.mutate(i)} alRepetir={(i) => repetir.mutate(i)} />
         ))}
 
       {confirmar && (
@@ -184,9 +188,9 @@ function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
   )
 }
 
-function LoteVista({ lote, cuenta, items, nombres, abiertoAlPrincipio, ocupado, alAnular, alSeguir, alEncender }: {
+function LoteVista({ lote, cuenta, items, nombres, abiertoAlPrincipio, ocupado, alAnular, alSeguir, alEncender, alRepetir }: {
   lote: Lote; cuenta: string; items: Item[]; nombres: Map<string, string>; abiertoAlPrincipio: boolean; ocupado: boolean
-  alAnular: () => void; alSeguir: () => void; alEncender: (i: Item) => void
+  alAnular: () => void; alSeguir: () => void; alEncender: (i: Item) => void; alRepetir: (i: Item) => void
 }) {
   const [abierto, setAbierto] = useState(abiertoAlPrincipio)
   const empresas = items.map((i) => i.company_id).filter((c): c is string => !!c)
@@ -221,11 +225,17 @@ function LoteVista({ lote, cuenta, items, nombres, abiertoAlPrincipio, ocupado, 
                   <td>{NOMBRE_ESTADO_ITEM[i.estado]}</td>
                   <td>{pasoActual(i)}</td>
                   <td>{causaEnPalabras(i.causa, i.causa_texto) || '—'}</td>
-                  <td>{documentosTraidos(i.pasos)}</td>
+                  <td>{documentosTraidos(i.pasos)}
+                    {!!i.pasos?.recibidas?.avisos?.length && (
+                      <details data-prueba="alta-no-entran"><summary>Por qué no han entrado</summary>
+                        <ul>{i.pasos.recibidas.avisos.map((a) => <li key={a}>{a}</li>)}</ul></details>
+                    )}</td>
                   <td>{i.company_id ? (pdf.isLoading ? 'Contando…' : textoDePdf(pdf.data?.[i.company_id])) : '—'}</td>
                   <td>{textoDelCuadre(i)}</td>
                   <td>{i.estado === 'en_prueba' && (
                     <button type="button" className={clasesBoton({})} disabled={ocupado} onClick={() => alEncender(i)}>Pasar a salida real</button>
+                  )}{i.estado === 'fallo' && i.company_id && (
+                    <button type="button" className={clasesBoton({})} disabled={ocupado} onClick={() => alRepetir(i)}>Volver a traer</button>
                   )}</td>
                 </tr>
               ))}
