@@ -22,6 +22,14 @@ export async function dondeEsta(cuenta: string, id: string): Promise<{ id: strin
   return r[0] ?? null
 }
 
+/** ¿La ficha del CRM es de una renta? Se mira en su embudo, que lo ve cualquiera del CRM, no en la declaración, que solo la ve quien lleva Renta. */
+export async function esFichaDeRenta(ficha: string): Promise<boolean> {
+  const r = await filas<{ embudo_id: string }>(tabla('conta_crm_registro').select('embudo_id').eq('id', ficha).limit(1), 'La ficha')
+  if (!r[0]?.embudo_id) return false
+  const e = await filas<{ clave: string }>(tabla('conta_crm_embudo').select('clave').eq('id', r[0].embudo_id).limit(1), 'Su embudo')
+  return e[0]?.clave === 'renta'
+}
+
 /** Los pasos del embudo «Renta» de la cuenta. Vacío hasta que se abre la primera renta (la base lo crea entonces). */
 export async function leerPasos(cuenta: string): Promise<PasoEmbudo[]> {
   const e = await filas<{ id: string }>(tabla('conta_crm_embudo').select('id').eq('account_id', cuenta).eq('clave', 'renta').is('archivado_at', null).limit(1), 'El embudo de Renta')

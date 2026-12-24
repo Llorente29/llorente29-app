@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Columns3, FileText, List, Lock, Plus, Search } from 'lucide-react'
+import { Calculator, Columns3, FileText, List, Lock, Plus, Search } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
@@ -21,6 +21,10 @@ import MenuCelda, { type MenuAbierto } from '@/modules/conta/crm/tareas/MenuCeld
 import Tostada from '@/modules/conta/crm/tareas/Tostada'
 import { useTostada } from '@/modules/conta/crm/tareas/useTostada'
 import { MarcoRenta } from '@/modules/conta/renta/pantalla/MarcoRenta'
+import PrepararPrerentas from '@/modules/conta/renta/prerenta/PrepararPrerentas'
+import PrerentaEnPanel from '@/modules/conta/renta/prerenta/PrerentaEnPanel'
+import * as pre from '@/modules/conta/renta/prerenta/api'
+import { fraseDePrerentas, PRIMER_EJERCICIO, textoAproximado, type HechaPrerenta } from '@/modules/conta/renta/prerenta/modelo'
 import AbrirRentas from './AbrirRentas'
 import DarPorPresentada from './DarPorPresentada'
 import { EditarFamilia, FamiliaEnPanel } from './Familia'
@@ -64,6 +68,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   const [orden, setOrden] = useState<Orden>(() => { const o = leer(CLAVE_ORDEN); return esOrden(o) ? o : 'urgente' })
   const [filtro, setFiltro] = useState<FiltroEmbudo>(SIN_FILTRO)
   const [abriendo, setAbriendo] = useState(false)
+  const [preparando, setPreparando] = useState(false)
   const [familia, setFamilia] = useState<{ r: RentaMesa; personas: PersonaRenta[] } | null>(null)
   const [presentando, setPresentando] = useState<{ r: RentaMesa; a: PasoEmbudo } | null>(null)
   const [quitando, setQuitando] = useState<string | null>(null)
@@ -166,6 +171,22 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
     const texto = fraseDeAbrir(r, ejercicio), n = r.abiertas.length
     void hacer(async () => (n ? { texto, deshacer: async () => { const q = await api.quitar(cuenta, r.abiertas); return q === 1 ? 'La renta que habías abierto se ha quitado.' : `Las ${q.toLocaleString('es-ES')} rentas que habías abierto se han quitado.` } } : texto))
   }
+  const quitarNuevas = (hs: readonly HechaPrerenta[]) => {
+    const ids = hs.flatMap((h) => (h.creada && h.declaracion ? [h.declaracion] : []))
+    return { n: ids.length, deshacer: async () => { const q = await api.quitar(cuenta, ids); return q === 1 ? 'La renta nueva se ha quitado.' : `Las ${q.toLocaleString('es-ES')} rentas nuevas se han quitado.` } }
+  }
+  const alPreparar = (hs: HechaPrerenta[]) => {
+    const q = quitarNuevas(hs)
+    const texto = `${fraseDePrerentas(hs)}${q.n ? ` ${q.n === 1 ? 'Se ha abierto 1 renta' : `Se han abierto ${q.n.toLocaleString('es-ES')} rentas`} que no estaba${q.n === 1 ? '' : 'n'}.` : ''}`
+    void hacer(async () => (q.n ? { texto, deshacer: q.deshacer } : texto))
+  }
+  const calcularUna = (r: RentaMesa) => void hacer(async () => {
+    const c = (await pre.leerCandidatos(cuenta, ejercicio)).find((x) => x.cliente === r.titular_party_id)
+    if (!c) throw new Error(`${nombreRenta(r)} no tiene libros de autónomo en Sumied.`)
+    const h = await pre.preparar(cuenta, ejercicio, c)
+    if (h.resultado == null) throw new Error(`${nombreRenta(r)}, sin cifra: ${h.porque ?? 'no se ha podido calcular.'}`)
+    return `${nombreRenta(r)}: ${textoAproximado(h.resultado)!.toLowerCase()}.`
+  })
   const guardarFamilia = async (r: RentaMesa, modalidad: RentaMesa['modalidad'], ps: PersonaRenta[]): Promise<string | null> => {
     try {
       await api.guardarFamilia(r.id, modalidad, ps)
@@ -199,6 +220,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
             <select className="tar-select" aria-label="Ejercicio" value={ejercicio} onChange={(e) => { setFiltro(SIN_FILTRO); poner({ ano: e.target.value, ficha: null }) }}>
               {ejerciciosParaElegir([...M.ejercicios.map((x) => x.ejercicio), ejercicio], ahora).map((e) => <option key={e} value={e}>Ejercicio {e}</option>)}
             </select>
+            {ejercicio >= PRIMER_EJERCICIO && <button type="button" className="tar-boton" onClick={() => setPreparando(true)}><Calculator size={15} aria-hidden />Preparar pre-rentas</button>}
             <button type="button" className="tar-boton principal tar3-nueva" onClick={() => setAbriendo(true)}><Plus size={15} aria-hidden />Abrir rentas</button>
           </>} />
           <div className="tar crm-cuerpo">
@@ -206,6 +228,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
               <p className="emb-resumen">
                 <span><b>{c.vivas}</b> por presentar</span><span><b>{c.presentadas}</b> {c.presentadas === 1 ? 'presentada' : 'presentadas'}</span>
                 {c.sinResponsable > 0 && <span><b>{c.sinResponsable}</b> sin responsable</span>}
+                {M.prerentas.size > 0 && <span><b>{[...M.prerentas.values()].filter((p) => p.resultado_cents != null).length}</b> con pre-renta</span>}
               </p>
             )}
             {hay && (
@@ -265,6 +288,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
                 </> : <button type="button" className="tar-enlace" onClick={() => setQuitando(abierta.id)}>Quitar esta renta</button>}
               </div>
             )}>
+            {ejercicio >= PRIMER_EJERCICIO && abierta.estado !== 'presentada' && abierta.estado !== 'rectificada' && <PrerentaEnPanel p={M.prerentas.get(abierta.id) ?? null} ocupado={ocupado} alCalcular={() => calcularUna(abierta)} />}
             <FamiliaEnPanel cuenta={cuenta} r={abierta} ejercicio={ejercicio} alCambiar={(personas) => setFamilia({ r: abierta, personas })} />
           </PanelEmbudo>
         )}
@@ -272,6 +296,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
 
       <div className="tar tar3-encima">
         {abriendo && <AbrirRentas cuenta={cuenta} ejercicio={ejercicio} nombreDe={nombreDe} alAbrir={alAbrir} cerrar={() => setAbriendo(false)} />}
+        {preparando && <PrepararPrerentas cuenta={cuenta} ejercicio={ejercicio} alAcabar={alPreparar} cerrar={() => setPreparando(false)} />}
         {familia && <EditarFamilia nombre={nombreRenta(familia.r)} ejercicio={ejercicio} modalidad={familia.r.modalidad} personas={familia.personas} alGuardar={(m, ps) => guardarFamilia(familia.r, m, ps)} cerrar={() => setFamilia(null)} />}
         {presentando && <DarPorPresentada nombre={nombreRenta(presentando.r)} ejercicio={ejercicio} ocupado={ocupado} alSeguir={(p) => void moverYa(presentando.r, presentando.a, p)} cerrar={() => setPresentando(null)} />}
         {menu && <MenuCelda menu={menu} cerrar={() => setMenu(null)} />}

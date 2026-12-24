@@ -5,6 +5,8 @@ import { useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import * as canal from '@/modules/conta/crm/canal'
 import { leerTareas } from '@/modules/conta/crm/cobros/api'
+import { leerPrerentas } from '@/modules/conta/renta/prerenta/api'
+import { PRIMER_EJERCICIO, textoAproximado } from '@/modules/conta/renta/prerenta/modelo'
 import * as api from './api'
 import { cifras, columnas, idTarjeta } from './modelo'
 
@@ -28,10 +30,16 @@ export function useMesa(cuenta: string, ejercicio: number, puedo: boolean) {
     return rentas.filter((r) => r.registro_id && !(r.paso_id && cerrados.has(r.paso_id))).map(idTarjeta).sort()
   }, [pasos, rentas])
   const tareasQ = useQuery({ queryKey: [...k, 'tareas', vivas.join()], queryFn: () => leerTareas(cuenta, vivas), enabled: vivas.length > 0 })
+  // REN4 · Las pre-rentas, aparte: si no se pueden leer, la mesa sigue y lo dice.
+  const preQ = useQuery({ queryKey: [...k, 'prerentas', ejercicio], queryFn: () => leerPrerentas(cuenta, ejercicio), enabled: puedo && ejercicio >= PRIMER_EJERCICIO })
+  const prerentas = useMemo(() => new Map((preQ.data ?? []).map((p) => [p.declaracion_id, p])), [preQ.data])
   const leido = rentasQ.dataUpdatedAt
-  const cols = useMemo(() => columnas(pasos, rentas, tareasQ.data, new Date(leido)), [pasos, rentas, tareasQ.data, leido])
+  const cols = useMemo(() => columnas(pasos, rentas, tareasQ.data, new Date(leido), (id) => {
+    const cents = prerentas.get(id)?.resultado_cents ?? null, texto = textoAproximado(cents)
+    return cents == null || !texto ? null : { texto, cents }
+  }), [pasos, rentas, tareasQ.data, leido, prerentas])
   return {
-    pasos, rentas, cols, cifras: useMemo(() => cifras(cols), [cols]), ejercicios: ejerciciosQ.data ?? [], personas: useMemo(() => personasQ.data ?? [], [personasQ.data]),
-    cargando: puedo && (pasosQ.isPending || rentasQ.isPending), error: (pasosQ.error ?? rentasQ.error ?? ejerciciosQ.error ?? personasQ.error ?? tareasQ.error) as Error | null,
+    pasos, rentas, cols, prerentas, cifras: useMemo(() => cifras(cols), [cols]), ejercicios: ejerciciosQ.data ?? [], personas: useMemo(() => personasQ.data ?? [], [personasQ.data]),
+    cargando: puedo && (pasosQ.isPending || rentasQ.isPending), error: (pasosQ.error ?? rentasQ.error ?? ejerciciosQ.error ?? personasQ.error ?? tareasQ.error ?? preQ.error) as Error | null,
   }
 }

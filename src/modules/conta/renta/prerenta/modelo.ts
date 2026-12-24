@@ -1,0 +1,130 @@
+// src/modules/conta/renta/prerenta/modelo.ts
+//
+// REN4 · La pre-renta de un autónomo: de sus libros y de la familia apuntada en la mesa, un resultado APROXIMADO y lo que falta para el de
+// verdad. Sin red ni pantalla (tests/unit/modules/conta/renta/prerenta.test.ts). Reglas de la casa:
+//   · se calcula con el motor de Renta y las cifras de 2025, y se dice: las de 2026 aún no están cargadas;
+//   · solo con la comunidad que el motor conoce (Madrid). Con otra, o sin saberla, no hay cifra: se dice por qué;
+//   · lo que no se sabe no se inventa: va a la lista de lo que falta. Ante la duda, lo que menos devuelve (los hijos, a medias).
+import type { PagosDelAnio } from '@/modules/conta/estimacion/librosRenta'
+import { entradaMotor, type ActividadRenta } from '@/modules/conta/estimacion/renta'
+import { calcular, type Casillas, type Datos } from '@/modules/conta/renta/motor/calcular'
+import { PARAMETROS_2025 } from '@/modules/conta/renta/motor/parametros2025'
+import { MADRID, nombreComunidad } from '@/modules/conta/renta/mesa/comunidades'
+import { edadAlCierre, textoResultado, type PersonaRenta } from '@/modules/conta/renta/mesa/modelo'
+
+/** El primer ejercicio que se puede estimar: antes de 2025 las cifras eran otras. */
+export const PRIMER_EJERCICIO = 2025
+
+export interface EmpresaPrerenta { actividades: readonly ActividadRenta[]; pagos: PagosDelAnio; /** Alguna actividad empezó ese año o el anterior. */ reciente: boolean }
+export interface EntradaPrerenta {
+  ejercicio: number
+  empresas: readonly EmpresaPrerenta[]
+  familia: readonly PersonaRenta[]
+  /** El código postal del domicilio fiscal: dice la comunidad si nadie la ha apuntado. */
+  codigoPostal: string | null
+  /** Hoy en Madrid, AAAA-MM-DD. */
+  hoy: string
+}
+/** Lo que se guarda en conta_renta_prerenta.detalle. Importes en céntimos. */
+export interface DetallePrerenta {
+  porque: string | null
+  rendimiento: number; cuota: number | null; retenciones: number; pagado: number; previsto4T: number | null
+  faltan: string[]; notas: string[]
+}
+export interface ResultadoPrerenta { resultado: number | null; reglas: number; detalle: DetallePrerenta }
+
+const enLista = (xs: readonly string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`)
+
+/** La comunidad, y de dónde sale. Del código postal solo se sabe si es Madrid (28) o no. */
+export function dondeVive(familia: readonly PersonaRenta[], codigoPostal: string | null): { madrid: boolean | null; apuntada: string | null } {
+  const c = familia.find((p) => p.papel === 'declarante')?.comunidad || null
+  if (c) return { madrid: c === MADRID, apuntada: c }
+  return { madrid: codigoPostal && /^\d{5}$/.test(codigoPostal) ? codigoPostal.startsWith('28') : null, apuntada: null }
+}
+
+export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
+  const p = PARAMETROS_2025
+  const suma = (f: (x: EmpresaPrerenta) => number) => e.empresas.reduce((s, x) => s + f(x), 0)
+  const actividades = e.empresas.flatMap((x) => x.actividades)
+  const retenciones = suma((x) => x.pagos.retenciones), pagado = suma((x) => x.pagos.pagado)
+  const previstos = e.empresas.flatMap((x) => (x.pagos.previsto4T == null ? [] : [x.pagos.previsto4T]))
+  const previsto4T = previstos.length ? previstos.reduce((s, x) => s + x, 0) : null
+  const yo = e.familia.find((x) => x.papel === 'declarante')
+  const vive = dondeVive(e.familia, e.codigoPostal)
+
+  // ── Lo que falta ──
+  const faltan: string[] = [], notas: string[] = []
+  if (e.hoy <= `${e.ejercicio}-12-31`) faltan.push(`Lo que quede por apuntar de ${e.ejercicio}`)
+  const sin = [...new Set(e.empresas.flatMap((x) => x.pagos.sinPresentar))].sort()
+  if (sin.length === 4) faltan.push(`Los 130 de ${e.ejercicio}: no hay ninguno presentado en Sumied y no se cuenta ningún pago`)
+  else if (sin.length) faltan.push(`Presentar el 130 del ${enLista(sin.map((t) => `${t}T`))} de ${e.ejercicio}`)
+  if (!yo?.nacimiento) faltan.push('Su fecha de nacimiento')
+  if (e.familia.length < 2) faltan.push('Si tiene cónyuge, hijos o mayores a cargo')
+  faltan.push('Sueldos, pensiones y otros ingresos fuera de la actividad', 'Casas, alquileres, bancos e inversiones', 'Planes de pensiones, donativos y otras deducciones')
+
+  // ── Lo que se ha supuesto ──
+  if (previsto4T) notas.push('El 130 del 4T no está presentado: se cuenta lo que saldría hoy.')
+  if (!vive.apuntada && vive.madrid) notas.push('Se toma Madrid por el código postal de su domicilio fiscal.')
+  if (!yo?.nacimiento) notas.push('Sin su edad, se calcula como si tuviera menos de 65 años.')
+  const hijos = e.familia.filter((x) => x.papel === 'descendiente')
+  const conEdad = hijos.flatMap((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio); return n != null && n >= 0 && n < 25 && !x.fallecimiento ? [n] : [] })
+  if (conEdad.length) notas.push('Los hijos menores de 25 años cuentan a medias con el otro progenitor.')
+  if (hijos.some((x) => !x.nacimiento)) faltan.push('La fecha de nacimiento de algún hijo: sin ella no cuenta')
+  if (e.familia.some((x) => x.papel === 'ascendiente')) notas.push('Los mayores a cargo aún no se cuentan.')
+  if (e.familia.some((x) => x.discapacidad)) notas.push('La discapacidad aún no se cuenta.')
+  if (e.familia.some((x) => x.papel === 'conyuge')) notas.push('Es la individual: sin los ingresos del cónyuge no se puede comparar con la conjunta.')
+  if (e.empresas.some((x) => x.reciente)) notas.push('Empezó hace poco: si le toca la reducción por inicio de actividad, saldrá mejor.')
+  if (e.ejercicio !== p.ejercicio) {
+    notas.push(`Con las cifras de ${p.ejercicio}: las de ${e.ejercicio} aún no están cargadas.`)
+    if (e.ejercicio === 2026 && actividades.some((a) => a.modalidad === 'simplificada')) notas.push('En 2026 suben los gastos de difícil justificación, así que por ahí saldrá algo mejor.')
+  }
+
+  // ── El cálculo ──
+  const base = { rendimiento: 0, cuota: null as number | null, retenciones, pagado, previsto4T, faltan, notas }
+  const nada = (porque: string, rendimiento = actividades.reduce((s, a) => s + (a.casillas['0224'] ?? 0), 0)): ResultadoPrerenta => ({ resultado: null, reglas: p.ejercicio, detalle: { ...base, porque, rendimiento } })
+  if (vive.madrid === null) return nada('No se sabe en qué comunidad vive. Apúntala en su familia y vuelve a calcular.')
+  if (!vive.madrid) return nada(`${vive.apuntada ? `Vive en ${nombreComunidad(vive.apuntada)}` : 'Su domicilio fiscal no está en Madrid'}, y Sumied de momento solo calcula Madrid.${vive.apuntada ? '' : ' Si vive en Madrid, apúntalo en su familia.'}`)
+  if (yo?.fallecimiento) return nada('Consta un fallecimiento: esa renta se hace a mano.')
+  const [primera, ...resto] = actividades
+  if (!primera) return nada('No hay ingresos ni gastos que calcular.')
+  const entrada: Casillas = { ...entradaMotor(primera), '0599': retenciones, '0604': pagado + (previsto4T ?? 0) }
+  const datos: Datos = {
+    edad: (yo && edadAlCierre(yo.nacimiento, e.ejercicio)) ?? 40, ccaa: 'MADRID', modalidad: primera.modalidad,
+    ...(resto.length ? { actividades: resto.map((a) => ({ casillas: entradaMotor(a), modalidad: a.modalidad })) } : {}),
+    ...(conEdad.length ? { descendientes: conEdad.map((edad) => ({ edad, parte: 0.5 })) } : {}),
+  }
+  try {
+    const c = calcular(entrada, datos, p).casillas
+    return { resultado: c['0670'] ?? 0, reglas: p.ejercicio, detalle: { ...base, porque: null, rendimiento: c['0231'] ?? 0, cuota: c['0595'] ?? 0 } }
+  } catch (x) { return nada((x as Error).message) }
+}
+
+/** «Aprox. a devolver 1.312 €»: sin céntimos, para que no parezca el resultado de verdad. */
+export function textoAproximado(cents: number | null): string | null {
+  if (cents == null) return null
+  const e = Math.round(cents / 100) * 100
+  return `Aprox. ${textoResultado(e)!.toLowerCase().replace(/,00 €$/, ' €')}`
+}
+
+// ── En bloque ──
+/** Una fila de conta_renta_prerenta_candidatos: una por empresa de la persona. */
+export interface FilaCandidato { cliente: string; nombre: string; company_id: string; regimen: string; codigo_postal: string | null; activo: boolean; declaracion_id: string | null; estado: string | null }
+export interface CandidatoPrerenta { cliente: string; nombre: string; empresas: string[]; codigoPostal: string | null; activo: boolean; abierta: boolean; /** Por qué no se puede; null si se puede. */ noSePuede: string | null }
+
+export function porPersona(filas: readonly FilaCandidato[]): CandidatoPrerenta[] {
+  const m = new Map<string, FilaCandidato[]>()
+  for (const f of filas) m.set(f.cliente, [...(m.get(f.cliente) ?? []), f])
+  return [...m.values()].map((fs) => ({
+    cliente: fs[0].cliente, nombre: fs[0].nombre, empresas: fs.map((f) => f.company_id), codigoPostal: fs.find((f) => f.codigo_postal)?.codigo_postal ?? null,
+    activo: fs.some((f) => f.activo), abierta: !!fs[0].declaracion_id,
+    noSePuede: fs[0].estado === 'presentada' || fs[0].estado === 'rectificada' ? 'Ya está presentada' : fs.some((f) => f.regimen === 'objetiva') ? 'En módulos: aún no se calcula' : null,
+  })).sort((a, b) => Number(!!a.noSePuede) - Number(!!b.noSePuede) || a.nombre.localeCompare(b.nombre, 'es'))
+}
+
+export interface HechaPrerenta { cliente: string; nombre: string; declaracion: string | null; creada: boolean; resultado: number | null; porque: string | null }
+/** Lo que se dice al acabar (regla 8). */
+export function fraseDePrerentas(hs: readonly HechaPrerenta[]): string {
+  const con = hs.filter((h) => h.resultado != null).length, sin = hs.length - con
+  return [con === 0 ? 'Ninguna pre-renta calculada.' : con === 1 ? 'Calculada 1 pre-renta.' : `Calculadas ${con.toLocaleString('es-ES')} pre-rentas.`,
+    sin ? `${sin === 1 ? 'Una se ha quedado' : `${sin.toLocaleString('es-ES')} se han quedado`} sin cifra: mira el porqué.` : null].filter(Boolean).join(' ')
+}

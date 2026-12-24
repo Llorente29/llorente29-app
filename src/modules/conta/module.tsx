@@ -118,6 +118,7 @@ import { ClienteSegun, ProveedorSegun } from '@/modules/conta/nucleo/terceros/Te
 import { Portada } from '@/modules/conta/marco/Portada'
 import { MARCA, CON_MARCA } from '@/modules/conta/cuenta/marca'
 import PatronPage from '@/modules/conta/muestra/PatronPage'
+import AbrirFichaDelCrm from '@/modules/conta/renta/mesa/AbrirFichaDelCrm'
 import CrmPruebaPage from '@/modules/conta/crm/CrmPruebaPage'
 import CrmInformesPage from '@/modules/conta/crm/informes/InformesPage'
 import IndicadoresPage from '@/modules/conta/crm/indicadores/IndicadoresPage'
@@ -400,7 +401,7 @@ export const contaModule: ModuleDefinition = {
     // El alta va sin el menú del módulo, como la maqueta N1: es una conversación a pantalla completa.
     { path: CONTA.rutas.alta, element: <EmpresasProveedor><AltaPage /></EmpresasProveedor> },
     // CRM · paso 2 del motor: pantalla mínima para probarlo, sin menú (Julio, 10/12).
-    { path: 'crm', element: enCrm(<CrmPruebaPage />) },
+    { path: 'crm', element: enCrm(<AbrirFichaDelCrm><CrmPruebaPage /></AbrirFichaDelCrm>) },
     // CRM · informes v1 (encargo 3): pantalla mínima, sin menú, como la de prueba.
     { path: 'crm/hoy', element: enCrm(<CrmHoyPage />) },
     { path: 'crm/informes', element: enCrm(<CrmInformesPage />) },
