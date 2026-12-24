@@ -323,3 +323,8 @@
 .e9 .semaforo .hara li[data-ok="false"] svg{color:var(--rojo, #b91c1c)}
 .e9 .semaforo input{flex:1;min-width:0;border:1px solid var(--borde, #d4d4d8);border-radius:6px;padding:3px 7px;font:inherit;background:transparent;color:inherit}
 .e9 .apag .sinrec{color:var(--rojo, #b91c1c)}
+/* CSF2 · «Cobrado sin factura»: más ancho (el porqué es una frase) y la factura que puede ser la suya, debajo. */
+.e9 .dlg-sinfac{width:980px}
+.e9 .dlg-sinfac .nchip.bien{background:var(--ok-f);color:var(--ok);padding:2px 9px}
+.e9 .dlg-sinfac .puede{display:flex;gap:4px;align-items:center;color:#8A4B00}
+.e9 .dlg-sinfac .puede svg{width:12px;height:12px;flex-shrink:0}

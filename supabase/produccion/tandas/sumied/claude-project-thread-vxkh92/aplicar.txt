@@ -1,5 +1,5 @@
-# ACT1 · la empresa del código 711 vuelve a estar activa: su baja en ERP10 es del 31/12/2026 (Julio, 24/12).
-# Rama claude-project-thread-vxkh92. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Una fila de company y su apunte.
-# Nada va a clientes (ni correos ni cargos), nada a ERP10 y nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/act1-empresa-con-baja-futura.sql
-supabase/migrations/20261224T1130_vxkh92_act1_empresa_con_baja_futura.sql
+# CSF2 · el control diario «cobrado sin factura» de QBO y Anny (Julio, 24/12: «no puede faltar nada»).
+# Rama claude-project-thread-vxkh92. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. SOLO AÑADE: 2 tablas, 3 funciones y 1 cron.
+# Nada va a clientes (el correo es interno), no hace ninguna factura, nada a ERP10 y nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/csf2-cobrado-sin-factura.sql
+supabase/migrations/20261224T2200_vxkh92_csf2_cobrado_sin_factura.sql

@@ -1,20 +1,38 @@
 {
- "_que": "ACT1 · la empresa del código 711 vuelve a estar activa · medido en SOLO LECTURA en producción el 24/12/2026 a las 09:50Z, ANTES de la tanda: 2 empresas no activas con la baja en 31/12/2026 (711 y 1322); esta tanda activa solo la 711, por conta_activar_empresa. Una fila de company y su apunte. Nada en el camino del pedido; nada va a clientes ni a ERP10.",
- "medido": "2026-12-24T09:50Z",
+ "_que": "CSF2 · el control diario «cobrado sin factura» de QBO y Anny · medido en SOLO LECTURA en producción el 24/12/2026 a las 11:05Z, ANTES de la tanda: no existen sus dos tablas, sus tres funciones ni su cron. Solo añade. No escribe en ninguna fila de cobros ni de facturas, no hace ninguna factura y su correo es interno. Nada en el camino del pedido; nada va a clientes ni a ERP10.",
+ "medido": "2026-12-24T11:05Z",
  "tanda": {
-  "supabase/migrations/20261224T1130_vxkh92_act1_empresa_con_baja_futura.sql": "f1aceb5bafdafbff5f8e7dc59ea3bcfd"
+  "supabase/migrations/20261224T2200_vxkh92_csf2_cobrado_sin_factura.sql": "639350f378343bf2e387287cc4f6bf6b"
  },
  "contexto": {
   "tablas": [
    "public.accounts",
+   "public.bank_movement",
    "public.company",
-   "public.company_activity",
-   "public.conta_empresa_activada",
-   "public.conta_erp10_empresa_importada",
-   "public.supplier_invoice"
+   "public.conta_banco_cobro",
+   "public.conta_banco_cobro_recibo",
+   "public.conta_banco_cobro_tarjeta",
+   "public.conta_banco_decision",
+   "public.conta_banco_decision_parte",
+   "public.conta_cegid_incidencia",
+   "public.conta_cobro_cliente",
+   "public.conta_cobro_emision",
+   "public.conta_factura_correccion",
+   "public.conta_gc_cliente",
+   "public.conta_gc_cobro",
+   "public.conta_gc_cobro_factura",
+   "public.conta_gc_mandato",
+   "public.conta_qbo_simplificada_emitida",
+   "public.customer_invoice",
+   "public.party"
   ],
   "funciones": [
-   "public.conta_activar_empresa(uuid)"
+   "public._acc_empresa_ok(uuid)",
+   "public._conta_qbo_clave_tpv(timestamptz,numeric)",
+   "public._conta_qbo_eur(bigint)",
+   "public.belongs_to_account(uuid)",
+   "public.current_user_is_admin_or_manager_of(uuid)",
+   "public.encolar_alerta(text,text,text,text,interval,uuid,uuid,uuid,text)"
   ],
   "filas": {},
   "otras": {},
