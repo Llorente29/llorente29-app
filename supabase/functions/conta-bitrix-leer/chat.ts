@@ -41,40 +41,54 @@ export function mensajesDe(result: Crudo): Mensaje[] {
 
 export interface Tramo {
   leidos: number
-  /** El mensaje más antiguo de este tramo, para seguir hacia atrás; null si ya no queda nada por leer. */
+  /** El mensaje por el que seguir hacia delante; null si ya se ha llegado al último. */
   sigue: number | null
 }
 
+/** Cuántos mensajes ya guardados se releen cada vez: recoge lo corregido hace poco. */
+export const RELEIDOS = 50
+
+/** Una página, con reintento si Bitrix24 pide ir más despacio. Del error solo sale su código: nunca la dirección ni el chat. */
+async function pagina(pedir: typeof fetch, url: string, desde: number, esperar: (ms: number) => Promise<void>): Promise<Crudo> {
+  for (let intento = 0; ; intento++) {
+    let r: Response
+    try {
+      r = await pedir(`${url.trim().replace(/\/?$/, '/')}${METODO}.json`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ DIALOG_ID: `chat${CHAT}`, LIMIT: POR_PAGINA, FIRST_ID: desde }),
+      })
+    } catch {
+      // El error de red de Deno lleva la dirección entera, con la clave: no se copia.
+      throw new Error('No se ha podido conectar con Bitrix24.')
+    }
+    const d = await r.json().catch(() => null) as { result?: Crudo; error?: string } | null
+    if ((r.status === 503 || d?.error === 'QUERY_LIMIT_EXCEEDED') && intento < 3) { await esperar(2000); continue }
+    if (!r.ok || !d?.result || d.error) throw new Error(`Bitrix24 no deja leer el chat: ${String(d?.error ?? `HTTP ${r.status}`).replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 60)}.`)
+    return d.result
+  }
+}
+
 /**
- * Lee de lo más nuevo hacia atrás y va guardando. Para al llegar a lo que ya estaba (`conocido`, el mayor guardado antes
- * de empezar) o al principio del chat. La primera página se relee siempre: recoge lo corregido hace poco.
+ * Lee hacia delante desde `desde` y va guardando, hasta que no llega nada nuevo. Hacia delante (FIRST_ID) por dos cosas:
+ * sin él, Bitrix24 empieza por el primer no leído (y aquí no se marca nada como leído), y una lectura cortada no deja
+ * huecos, porque el mayor guardado es siempre un punto seguro por el que seguir.
  */
 export async function leerChat(pedir: typeof fetch, url: string, o: {
-  antes: number | null
-  conocido: number
+  desde: number
   guardar: (m: Mensaje[]) => Promise<void>
   esperar: (ms: number) => Promise<void>
   hayTiempo: () => boolean
 }): Promise<Tramo> {
-  let antes = o.antes
+  let desde = o.desde
   let leidos = 0
-  for (let pagina = 0; ; pagina++) {
-    if (pagina > 0) await o.esperar(ESPERA_MS)
-    const r = await pedir(`${url.trim().replace(/\/?$/, '/')}${METODO}.json`, {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ DIALOG_ID: `chat${CHAT}`, LIMIT: POR_PAGINA, ...(antes ? { LAST_ID: antes } : {}) }),
-    })
-    const d = await r.json().catch(() => null) as { result?: Crudo; error?: string } | null
-    // Del error solo sale su código: nunca la dirección ni lo que diga el chat.
-    if (!r.ok || !d?.result || d.error) throw new Error(`Bitrix24 no deja leer el chat: ${String(d?.error ?? `HTTP ${r.status}`).replace(/[^A-Za-z0-9_ ]/g, '').slice(0, 60)}.`)
-    const mensajes = mensajesDe(d.result)
-    if (!mensajes.length) return { leidos, sigue: null }
-    const masAntiguo = Math.min(...mensajes.map((m) => m.mensaje_id))
-    if (antes && masAntiguo >= antes) throw new Error('Bitrix24 repite los mismos mensajes: la lectura se para.')
+  for (;;) {
+    const mensajes = mensajesDe(await pagina(pedir, url, desde, o.esperar)).sort((a, b) => a.mensaje_id - b.mensaje_id)
+    const ultimo = mensajes.at(-1)?.mensaje_id ?? 0
+    if (ultimo <= desde) return { leidos, sigue: null }
     await o.guardar(mensajes)
     leidos += mensajes.length
-    antes = masAntiguo
-    if (masAntiguo <= o.conocido || mensajes.length < POR_PAGINA) return { leidos, sigue: null }
-    if (!o.hayTiempo()) return { leidos, sigue: antes }
+    desde = ultimo
+    if (!o.hayTiempo()) return { leidos, sigue: desde }
+    await o.esperar(ESPERA_MS)
   }
 }

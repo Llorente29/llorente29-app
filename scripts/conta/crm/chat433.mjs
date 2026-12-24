@@ -9,13 +9,12 @@ const { REF, KEY, CUENTA, TODO } = process.env
 if (!REF || !KEY || !/^[0-9a-f-]{36}$/.test(CUENTA ?? '')) { console.log('@@ faltan_datos 1'); process.exit(1) }
 const acceso = KEY.startsWith('sb_secret_') ? { apikey: KEY } : { Authorization: `Bearer ${KEY}` }
 
-let antes = null
-let conocido = null
+let desde = null
 let leidos = 0
 for (let i = 0; i < 100; i++) {
   const r = await fetch(`https://${REF}.supabase.co/functions/v1/conta-bitrix-leer`, {
     method: 'POST', headers: { ...acceso, 'x-internal-key': KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ accion: 'chat_leer', cuenta: CUENTA, todo: TODO === 'true', ...(antes ? { antes, conocido } : {}) }),
+    body: JSON.stringify({ accion: 'chat_leer', cuenta: CUENTA, todo: TODO === 'true', ...(desde ? { desde } : {}) }),
   })
   const d = await r.json().catch(() => null)
   if (r.status !== 200 || !d?.ok) {
@@ -24,9 +23,8 @@ for (let i = 0; i < 100; i++) {
     process.exit(1)
   }
   leidos += d.leidos
-  antes = d.sigue
-  conocido = d.conocido
-  if (!antes) {
+  desde = d.sigue
+  if (!desde) {
     console.log('@@ completo 1')
     console.log(`@@ leidos ${leidos}`)
     console.log(`@@ guardados ${d.guardados}`)

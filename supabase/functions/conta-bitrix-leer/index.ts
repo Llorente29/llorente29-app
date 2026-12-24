@@ -40,7 +40,7 @@ import { contarCertificados, contarTramo, permisosDeTareas, porQueNoVale } from 
 import { BYTES_MAX, dondeSeBaja, embudoDe, leerTarea, rutaDe, tareasSinTerminar, tipoDe } from './traerTarea.ts'
 import { revisarClave } from './clave.ts'
 import { puedeLeer, type Entorno } from './salida.ts'
-import { CHAT, CUENTA_DEL_CHAT, leerChat, type Mensaje } from './chat.ts'
+import { CHAT, CUENTA_DEL_CHAT, RELEIDOS, leerChat, type Mensaje } from './chat.ts'
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
@@ -239,8 +239,8 @@ Deno.serve(async (req) => {
     })
     if (!clave.vale) return json(403, { error: `El chat solo se lee desde su workflow, con la clave de servicio: ${clave.porque}.` })
     if (cuenta !== CUENTA_DEL_CHAT) return json(400, { error: 'Ese chat es de otra cuenta.' })
-    const antes = cuerpo.antes ? Number(cuerpo.antes) : null
-    if (antes !== null && (!Number.isInteger(antes) || antes <= 0)) return json(400, { error: '«antes» es el id de un mensaje.' })
+    const pedido = cuerpo.desde ? Number(cuerpo.desde) : null
+    if (pedido !== null && (!Number.isInteger(pedido) || pedido <= 0)) return json(400, { error: '«desde» es el id de un mensaje.' })
     try {
       const hasta = Date.now() + 80_000
       const { data: sec, error: secErr } = await admin.rpc('conta_crm_secreto', { p_account: cuenta, p_crm: CRM })
@@ -252,15 +252,15 @@ Deno.serve(async (req) => {
       const { data: url, error: eClave } = await admin.rpc('conta_crm_tareas_clave_secreto', { p_account: cuenta })
       if (eClave || typeof url !== 'string' || !url) return json(400, { error: 'Falta el webhook de tareas en «Copia de Bitrix24».' })
       const delChat = () => admin.from('conta_bitrix_chat_mensaje').select('mensaje_id', { count: 'exact' }).eq('account_id', cuenta).eq('chat_id', CHAT)
-      // «conocido» lo fija la primera llamada y las siguientes lo devuelven: si no, lo recién guardado cortaría la lectura.
-      let conocido = Number(cuerpo.conocido ?? NaN)
-      if (!Number.isInteger(conocido)) {
-        const { data, error } = await delChat().order('mensaje_id', { ascending: false }).limit(1)
+      // Sin «desde», se empieza unos mensajes antes del mayor guardado; con «todo» o sin nada guardado, por el principio.
+      let desde = pedido
+      if (desde === null) {
+        const { data, error } = await delChat().order('mensaje_id', { ascending: false }).limit(RELEIDOS)
         if (error) throw new Error(`No se ha podido mirar lo guardado (${error.code}).`)
-        conocido = cuerpo.todo === true ? 0 : Number((data as { mensaje_id: number }[])[0]?.mensaje_id ?? 0)
+        desde = cuerpo.todo === true ? 1 : Number((data as { mensaje_id: number }[]).at(-1)?.mensaje_id ?? 1)
       }
       const tramo = await leerChat(fetch, url, {
-        antes, conocido, esperar, hayTiempo: () => Date.now() < hasta,
+        desde, esperar, hayTiempo: () => Date.now() < hasta,
         guardar: async (mensajes: Mensaje[]) => {
           const ahora = new Date().toISOString()
           const { error } = await admin.from('conta_bitrix_chat_mensaje')
@@ -270,7 +270,7 @@ Deno.serve(async (req) => {
       })
       const { count, error: eCuenta } = await delChat().limit(1)
       if (eCuenta) throw new Error(`No se ha podido contar lo guardado (${eCuenta.code}).`)
-      return json(200, { ok: true, ...tramo, conocido, guardados: count ?? 0 })
+      return json(200, { ok: true, ...tramo, guardados: count ?? 0 })
     } catch (e) {
       const porque = e instanceof Error ? e.message : 'No se ha podido leer el chat.'
       console.error('[conta-bitrix-leer] chat', porque)
