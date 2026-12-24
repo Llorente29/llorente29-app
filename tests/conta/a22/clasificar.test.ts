@@ -7,7 +7,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   claveDe, clasificar, diasHabiles, documentosDelLibro, esPendiente, euros, fijosPrevistos, ivaDentro, mismoTercero, ordenar, palabras, plazo303, porCuentas,
-  reglasVivas, resumir, tipoDelHistorial, type DatosJustificantes, type FilaJustificante, type LineaLibro,
+  reglasVivas, resumir, tipoDelHistorial, type Casado, type DatosJustificantes, type FacturaCandidata, type FilaJustificante, type LineaLibro, type Revision,
 } from '../../../supabase/functions/_shared/justificantes/clasificar.ts'
 import { MOVIMIENTOS, PROVEEDORES, RECIBIDAS } from './noviembre'
 
@@ -301,5 +301,71 @@ describe('5 · Estar contabilizado no basta: hace falta su documento (Julio, 24/
     const movimientos = [m('a', '2026-10-20', -578.01, 'IMPUESTOS'), m('b', '2026-10-21', -578.01, 'IMPUESTOS')]
     const casados = [casado('a', 'e1', ['47510000']), casado('b', 'e2', ['47510000'])]
     expect(clasificar({ movimientos, casados, impuestos: [{ modelo: '111', periodo: '3T 2026', importe: 578.01 }] }, HOY).map((f) => f.estado)).toEqual(['justificado', 'sin_factura'])
+  })
+})
+
+describe('Lo revisado uno a uno (Julio, 24/12: que la pantalla diga lo mismo que la revisión)', () => {
+  const EL = '2026-12-24T00:20:00+00:00'
+  const LUEGO = '2026-12-28T09:00:00+00:00'
+  const mov = (id: string, importe: number, concepto = 'RECIBO DE PRUEBA', fecha = '2026-03-10') => ({ id, banco: 'b1', fecha, importe, concepto })
+  const casado = (id: string, cuentas: string[], x: Partial<Casado> = {}): Casado =>
+    ({ mov: id, tipo: 'asiento', asiento: `a-${id}`, recibida: false, emitida: false, liquidacion: false, otro_mov: false, impuesto: false, cuentas, ...x })
+  const rev = (id: string, estado: Revision['estado'], documento: string, x: Partial<Revision> = {}): Revision => ({ mov: id, estado, documento, asiento: `a-${id}`, el: EL, ...x })
+  const uno = (d: DatosJustificantes) => clasificar(d, '2026-12-30')[0]
+
+  it('manda sobre la regla: con documento, apuntado, no lo necesita y falta', () => {
+    const f = clasificar({
+      movimientos: [mov('1', 353.96), mov('2', -100), mov('3', -2.19), mov('4', -60)],
+      casados: [casado('1', ['43000000']), casado('2', ['40000001']), casado('3', ['40000002']), casado('4', ['40000003'], { enlazada: true })],
+      revisiones: [
+        rev('1', 'con_documento', 'Cierre de caja del 09/03: tarjeta 353,96 €'), rev('2', 'apuntado', 'Factura A-1 (ERP10 2/7)'),
+        rev('3', 'no_lleva', 'Comisión del banco: basta el extracto', { motivo: 'Comisión o bonificación del banco' }),
+        rev('4', 'falta', 'Falta la factura', { pide_factura: true, lista: 38 }),
+      ],
+      proveedores: [{ nombre: 'Prueba', base: 100, iva: 21 }],
+    }, '2026-12-30')
+    expect(f.map((x) => [x.estado, x.porque])).toEqual([
+      ['justificado', 'Cierre de caja del 09/03: tarjeta 353,96 €.'], ['sin_papel', 'Factura A-1 (ERP10 2/7).'],
+      ['no_lleva', 'Comisión del banco: basta el extracto.'], ['sin_factura', 'Falta la factura. Nº 38 de la lista del cliente.'],
+    ])
+    expect(f[2].motivo).toBe('Comisión o bonificación del banco')
+    expect(f[3]).toMatchObject({ tipoIva: 21, iva: 10.41 })
+    expect(resumir(f, [], '2026-12-30')).toMatchObject({ pendientes: 1, importe: 60 })
+  })
+  it('si falta otro documento, ni se pide la factura ni pone IVA en riesgo', () => {
+    expect(uno({ movimientos: [mov('1', -60)], casados: [casado('1', ['17000000'])], revisiones: [rev('1', 'falta', 'Falta el contrato')], proveedores: [{ nombre: 'Prueba', base: 100, iva: 21 }] }))
+      .toMatchObject({ estado: 'sin_factura', otroPapel: true, iva: null })
+  })
+  it('lo dicho a mano manda sobre la revisión, y al deshacerlo vuelve ella', () => {
+    const d: DatosJustificantes = { movimientos: [mov('1', -60)], casados: [casado('1', ['40000001'])], revisiones: [rev('1', 'falta', 'Falta la factura')] }
+    expect(uno({ ...d, decisiones: [{ mov: '1', motivo: 'Nómina', quien: 'Ana', el: LUEGO }] })).toMatchObject({ estado: 'no_lleva', motivo: 'Nómina' })
+    expect(uno(d).estado).toBe('sin_factura')
+  })
+  it('casado después con otro asiento, vuelve a decidir la regla', () => {
+    const d = { movimientos: [mov('1', -60)], revisiones: [rev('1', 'con_documento', 'Cierre de caja')] }
+    expect(uno({ ...d, casados: [casado('1', ['40000001'], { asiento: 'otro' })] })).toMatchObject({ estado: 'sin_factura', porque: 'Contabilizado contra el proveedor, pero falta la factura.' })
+  })
+  it('llega la factura que faltaba: por su número, por su importe y tercero, o enlazada; la que ya estaba al revisar no cuenta', () => {
+    const d: DatosJustificantes = { movimientos: [mov('1', -60, 'RECIBO FRUTAS LOPEZ')], casados: [casado('1', ['40000001'])], revisiones: [rev('1', 'falta', 'Falta la factura 2713990365')] }
+    const fac = (x: Partial<FacturaCandidata>): FacturaCandidata => ({ id: 'f', fecha: '2026-03-08', total: 60, retencion: 0, nombre: 'Frutas López', numero: 'X-1', contabilizada: true, llego: LUEGO, pdf: true, ...x })
+    expect(uno({ ...d, recibidas: [fac({ numero: '2713990365', total: 25, nombre: 'Otro nombre' })] })).toMatchObject({ estado: 'justificado', factura: { numero: '2713990365' } })
+    expect(uno({ ...d, recibidas: [fac({ pagada: true })] }).estado).toBe('justificado')
+    expect(uno({ ...d, recibidas: [fac({ contabilizada: false })] }).estado).toBe('documento')
+    expect(uno({ ...d, recibidas: [fac({ llego: '2026-12-20T00:00:00+00:00' })] }).estado).toBe('sin_factura')
+    expect(uno({ ...d, recibidas: [fac({ pdf: false })] }).estado).toBe('sin_factura')
+    expect(uno({ ...d, casados: [casado('1', ['40000001'], { enlazada: true, enlazada_el: LUEGO })] }).estado).toBe('justificado')
+    expect(uno({ ...d, casados: [casado('1', ['40000001'], { enlazada: true, enlazada_el: '2026-12-01T00:00:00+00:00' })] }).estado).toBe('sin_factura')
+  })
+  it('apuntado sin su PDF: cuando llegan todas las facturas que nombra, está; con una de dos, no', () => {
+    const d: DatosJustificantes = { movimientos: [mov('1', -90)], casados: [casado('1', ['40000001'])], revisiones: [rev('1', 'apuntado', 'Factura FV26-0001 (2/7) + FV26-0002 (2/8)')] }
+    const fac = (n: string): FacturaCandidata => ({ id: n, fecha: '2026-03-08', total: 45, retencion: 0, nombre: 'Otro', numero: n, contabilizada: false, llego: LUEGO, pdf: true })
+    expect(uno({ ...d, recibidas: [fac('FV26-0001')] }).estado).toBe('sin_papel')
+    expect(uno({ ...d, recibidas: [fac('FV26-0001'), fac('FV26-0002')] }).estado).toBe('justificado')
+  })
+  it('llega después el contrato del préstamo o el modelo presentado', () => {
+    const d: DatosJustificantes = { movimientos: [mov('1', -578.01)], revisiones: [rev('1', 'falta', 'Falta')] }
+    expect(uno({ ...d, casados: [casado('1', ['17000000'])], contratos: ['17000000'], contratos_llego: { 17000000: LUEGO } })).toMatchObject({ estado: 'justificado', porque: 'Con el contrato de su préstamo.' })
+    expect(uno({ ...d, casados: [casado('1', ['17000000'])], contratos: ['17000000'], contratos_llego: { 17000000: '2026-01-01T00:00:00Z' } }).estado).toBe('sin_factura')
+    expect(uno({ ...d, casados: [casado('1', ['47510000'])], impuestos: [{ modelo: '111', periodo: '1T 2026', importe: 578.01, llego: LUEGO }] })).toMatchObject({ estado: 'justificado', porque: 'Con su modelo 111 presentado (1T 2026).' })
   })
 })
