@@ -55,18 +55,29 @@ export async function recontar(pedir) {
   return { lineas, bien: fin }
 }
 
+/** NOT3 · Solo las tareas que hablan de certificados. `pedir()` → { status, datos }. */
+export async function recontarCertificados(pedir) {
+  const { status, datos } = await pedir()
+  if (status !== 200 || !datos?.certificados) return { lineas: [...(datos?.permisos ? lineasDePermisos(datos.permisos) : []), `@@ error_http ${status}`], bien: false }
+  const { fin, ...resto } = datos.certificados
+  return { lineas: [`@@ completo ${fin ? 1 : 0}`, ...Object.entries(sumarTramos([resto])).map(([k, v]) => `@@ ${k} ${v}`)], bien: fin }
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const { REF, KEY, CUENTA } = process.env
   if (!REF || !KEY || !/^[0-9a-f-]{36}$/.test(CUENTA ?? '')) { console.log('@@ faltan_datos 1'); process.exit(1) }
   // La clave nueva (sb_secret_…) no es un JWT: va en «apikey», no en «Authorization».
   const acceso = KEY.startsWith('sb_secret_') ? { apikey: KEY } : { Authorization: `Bearer ${KEY}` }
-  const { lineas, bien } = await recontar(async (desde) => {
+  const llamar = async (cuerpo) => {
     const r = await fetch(`https://${REF}.supabase.co/functions/v1/conta-bitrix-leer`, {
       method: 'POST', headers: { ...acceso, 'x-internal-key': KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accion: 'recuento_tareas', cuenta: CUENTA, desde }),
+      body: JSON.stringify({ accion: 'recuento_tareas', cuenta: CUENTA, ...cuerpo }),
     })
     return { status: r.status, datos: await r.json().catch(() => null) }
-  })
+  }
+  const { lineas, bien } = process.env.SOLO === 'certificados'
+    ? await recontarCertificados(() => llamar({ solo: 'certificados' }))
+    : await recontar((desde) => llamar({ desde }))
   console.log(lineas.join('\n'))
   process.exitCode = bien ? 0 : 1
 }
