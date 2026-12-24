@@ -1,4 +1,5 @@
 # MIG1f · La lectura de Drive se abre a todas las empresas, vistas las tres primeras (sí de Julio, 23/12).
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4-d.sql
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4-e.sql
 supabase/migrations/20261224T0520_clyhw4_mig1f_drive_todas.sql
 supabase/migrations/20261224T0730_clyhw4_mig1_comprobar.sql
