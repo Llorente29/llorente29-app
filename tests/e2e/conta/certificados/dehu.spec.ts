@@ -16,7 +16,15 @@ test('La DEHú: apuntar quién ha firmado', async ({ page }, info) => {
     expect(r.status, `${ruta}: ${t.slice(0, 300)}`).toBeLessThan(300)
     return (t ? JSON.parse(t) : null) as T
   }
-  const nombre = `Firma Inventada ${info.project.name} ${Date.now()}`
+  const raiz = `Firma Inventada ${info.project.name}`, nombre = `${raiz} ${Date.now()}`
+  // Los que dejara una pasada cortada, de hace más de una hora: no los de otra que esté en marcha.
+  const viejos = await pedir<{ id: string }[]>('GET', `party?select=id&account_id=eq.${CUENTA_A.id}&name=like.${encodeURIComponent(`${raiz} *`)}&created_at=lt.${new Date(Date.now() - 3_600_000).toISOString()}`)
+  const quitar = async (id: string) => {
+    await pedir('POST', 'rpc/conta_cyn_dehu_marcar', { p_cuenta: CUENTA_A.id, p_clientes: [id], p_estado: 'sin_pedir', p_fecha: null })
+    await pedir('DELETE', `conta_gestoria_cliente?account_id=eq.${CUENTA_A.id}&party_id=eq.${id}`)
+    await pedir('DELETE', `party?id=eq.${id}`)
+  }
+  for (const v of viejos) await quitar(v.id)
   const [cliente] = await pedir<{ id: string }[]>('POST', 'party', { account_id: CUENTA_A.id, name: nombre, source: 'manual' })
   try {
     await pedir('POST', 'conta_gestoria_cliente', { account_id: CUENTA_A.id, party_id: cliente.id })
@@ -33,9 +41,7 @@ test('La DEHú: apuntar quién ha firmado', async ({ page }, info) => {
     await expect(page.getByText(nombre).first()).toBeVisible({ timeout: 30_000 })
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), 'no se sale a lo ancho').toBe(true)
   } finally {
-    await pedir('POST', 'rpc/conta_cyn_dehu_marcar', { p_cuenta: CUENTA_A.id, p_clientes: [cliente.id], p_estado: 'sin_pedir', p_fecha: null })
-    await pedir('DELETE', `conta_gestoria_cliente?account_id=eq.${CUENTA_A.id}&party_id=eq.${cliente.id}`)
-    await pedir('DELETE', `party?id=eq.${cliente.id}`)
+    await quitar(cliente.id)
   }
   expect(errores).toEqual([])
 })
