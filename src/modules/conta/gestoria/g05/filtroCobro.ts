@@ -9,10 +9,11 @@ import type { ReciboEnRevision } from '../../../../../supabase/functions/_shared
 import type { FichaCobro } from '@/modules/conta/crm/clientes/ficha/modeloAsiSeCobra'
 import type { Frente } from './frenteAGocardless'
 
-export type Estado = 'igual' | 'cambios' | 'nuevo' | 'aviso' | 'frena' | 'no_cuadra'
+export type Estado = 'igual' | 'cambios' | 'nuevo' | 'aviso' | 'frena' | 'no_cuadra' | 'repetido'
 export const ESTADOS: { id: Estado; texto: string }[] = [
   { id: 'igual', texto: 'Igual' }, { id: 'cambios', texto: 'Con cambios' }, { id: 'nuevo', texto: 'Nuevo' },
   { id: 'aviso', texto: 'Con aviso' }, { id: 'frena', texto: 'Frena' }, { id: 'no_cuadra', texto: 'No cuadra con GoCardless' },
+  { id: 'repetido', texto: 'Cargo repetido' },
 ]
 
 export type TipoCliente = 'company' | 'self_employed' | null
@@ -77,13 +78,13 @@ export function filtrar(filas: readonly FilaCobro[], fl: Filtro): FilaCobro[] {
 
 /** Cuántas filas hay con cada estado (sobre todas, para que el chip diga siempre su número). */
 export function contarEstados(filas: readonly FilaCobro[]): Record<Estado, number> {
-  const n = { igual: 0, cambios: 0, nuevo: 0, aviso: 0, frena: 0, no_cuadra: 0 } as Record<Estado, number>
+  const n = { igual: 0, cambios: 0, nuevo: 0, aviso: 0, frena: 0, no_cuadra: 0, repetido: 0 } as Record<Estado, number>
   for (const f of filas) for (const e of f.estados) n[e]++
   return n
 }
 
-/** Se puede marcar: lo que no cuadra con GoCardless queda bloqueado. */
-export const sePuedeMarcar = (f: FilaCobro): boolean => !f.estados.includes('no_cuadra')
+/** Se puede marcar: lo que no cuadra con GoCardless, o ya se cobra allí con un cargo suelto igual (EP1), queda bloqueado. */
+export const sePuedeMarcar = (f: FilaCobro): boolean => !f.estados.includes('no_cuadra') && !f.estados.includes('repetido')
 
 /** Marcar o desmarcar las que se ven (las bloqueadas ni se marcan). Devuelve la nueva marca. */
 export function marcarLasQueSeVen(marcadas: ReadonlySet<string>, vistas: readonly FilaCobro[], marcar: boolean): Set<string> {
@@ -144,7 +145,7 @@ export function filtroDeUrl(p: URLSearchParams): Filtro {
  * Una fila por recibo del mes. GoCardless viene del «frente» (por ficha); el aviso y lo que frena, de la comprobación de CB1;
  * base e IVA, del desglose de las líneas (o de la nota de la ficha, o, sin desglose, todo base).
  */
-export function filasDelCobro(recibos: readonly ReciboEnRevision[], frente: Frente | null, comprobacion: readonly FichaCobro[] | undefined): FilaCobro[] {
+export function filasDelCobro(recibos: readonly ReciboEnRevision[], frente: Frente | null, comprobacion: readonly FichaCobro[] | undefined, repetidos: ReadonlySet<string> = new Set()): FilaCobro[] {
   const gc = new Map<string, number>()
   if (frente) for (const f of frente.filas) if (f.partyId && f.gcCent > 0) gc.set(f.partyId, f.gcCent)
   const ficha = new Map((comprobacion ?? []).map((f) => [f.party_id, f]))
@@ -165,6 +166,7 @@ export function filasDelCobro(recibos: readonly ReciboEnRevision[], frente: Fren
     if (fc?.estado === 'aviso') estados.push('aviso')
     if (r.parado.length || !x.mandato.vale || fc?.estado === 'frena') estados.push('frena')
     if (gcCent !== null && gcCent !== r.totalCent) estados.push('no_cuadra')
+    if (repetidos.has(r.clave)) estados.push('repetido')
     filas.push({
       clave: r.clave, partyId: r.clienteId, cliente: x.cliente, nif: fc?.nif ?? null, codigo: null, tipo: fc?.tipo ?? null,
       conceptos: r.lineas.map((l) => l.texto), sumiedCent: r.totalCent, gcCent, baseCent, ivaCent, estados,

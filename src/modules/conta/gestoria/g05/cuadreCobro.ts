@@ -25,6 +25,8 @@ export interface NotaC {
 export interface CargoC {
   id: string; fecha: string; importeCent: number; estado: string; suscripcion: string | null; payout: string | null
   devueltoEl: string | null; motivo: string | null; cliente: string | null; clienteId: string | null
+  /** Lo que ve el cliente en su banco. */
+  concepto?: string | null
 }
 export interface MovC { id: string; fecha: string; importeCent: number; concepto: string }
 export interface PartidaC { tipo: string; pago: string | null; cent: number }

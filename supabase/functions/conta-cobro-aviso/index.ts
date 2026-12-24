@@ -31,6 +31,7 @@ import { tratoDe } from '../_shared/cobro/periodoServicios.ts'
 import { MANDATO_QUE_COBRA } from '../_shared/cobro/gocardless.ts'
 import { avisoDelCambio } from './cambio.ts'
 import { avisoDelExtra } from './extra.ts'
+import { notasRepetidas } from './repetidos.ts'
 
 const URL = Deno.env.get('SUPABASE_URL')!
 const ANON = Deno.env.get('SUPABASE_ANON_KEY')!
@@ -176,6 +177,8 @@ Deno.serve(async (req) => {
     // Tras una vuelta atrás de CUO2 la función ya no existe: entonces no hay candado que mirar (como antes de CUO2).
     if (eCuo && !/conta_cuota_frenan_mapa/.test(eCuo.message)) throw new Error(`no se ha podido comprobar lo aprobado: ${eCuo.message}`)
     const frenaCuota = (frenaCuo ?? {}) as Record<string, string>
+    // EP1 · Ni de una nota cuya cuota ya repite un cargo suelto de GoCardless.
+    const repetidas = prueba ? new Map<string, string>() : await notasRepetidas(admin, empresa, mes, lista)
 
     for (const r of lista) {
       const recibo = String(r.id), numero = String(r.numero), party = String(r.party_id)
@@ -185,6 +188,8 @@ Deno.serve(async (req) => {
       const cliente = txt(cf?.legal_name) ?? txt(p?.name) ?? 'cliente'
       const falla = (texto: string) => { resultado.push({ numero, cliente, ok: false, texto }) }
       if (!prueba && frenaCuota[party]) { falla(`no sale: ${frenaCuota[party]}`); continue }
+      const repetida = repetidas.get(recibo)
+      if (repetida) { falla(`no sale: ${repetida}`); continue }
 
       // El correo del cliente: el de la ficha, GoCardless o Bitrix (el mismo de los avisos de impagado).
       const { data: cor } = await admin.rpc('_conta_recobro_correo_de', { p_party: party, p_company: empresa })

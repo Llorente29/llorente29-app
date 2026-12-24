@@ -17,6 +17,7 @@
 // Puro: lo prueban tests/unit/modules/conta/gestoria/cuotas/aprobacion.test.ts.
 
 import { euros } from '../tarifa/precio.ts'
+import { sueltoRepetido } from './repetido.ts'
 
 /** Un recibo tal como lo calcula conta-cobro (lo mismo que guarda conta_cobro_guardar). */
 export interface ReciboCalculado {
@@ -79,6 +80,8 @@ export interface LoQueSeAprueba {
   problemas: ProblemaAprobar[]
   /** Lo que queda fuera sin impedir aprobar: no se cobra ni se factura desde Sumied. */
   fuera: ProblemaAprobar[]
+  /** EP1 · Se puede aprobar, pero hay que mirarlo: un cargo suelto que repite la cuota. Al enviar el cobro se para solo ese cliente. */
+  avisos: ProblemaAprobar[]
   pausada: boolean
   comparada: boolean
   extrasEsperan: number
@@ -103,6 +106,7 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
   const cerrados = new Map(todo.cerrados.map((c) => [c.party_id, c]))
   const problemas: ProblemaAprobar[] = []
   const fuera: ProblemaAprobar[] = []
+  const avisos: ProblemaAprobar[] = []
   const aprobados: ClienteAprobado[] = []
 
   const partes = { n: 0, cuotas: { n: 0, cent: 0 }, sueltos: { n: 0, cent: 0 }, extras: { n: 0, cent: 0 } }
@@ -176,6 +180,14 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
     const sueltosCent = suma(sueltos), extrasCent = suma(susExtras)
     const total = cobrar + sueltosCent + extrasCent
     if (total <= 0) continue
+    if (cuotasCent > 0) {
+      const lineas = conserva ? conserva.lineas : r && !parada ? r.lineas : []
+      // Con las líneas de su nota y con sus suscripciones, por separado: juntas, cada importe estaría dos veces.
+      const deGc = sueltos.filter((g) => g.tipo === 'suelto').map((g) => ({ importeCent: g.cent, fecha: g.fecha, concepto: g.concepto }))
+      const n = { mes, importeCent: cuotasCent, cliente: nombre, conceptos: cuotas.map((g) => g.concepto) }
+      const repetido = sueltoRepetido({ ...n, lineas }, deGc) ?? sueltoRepetido({ ...n, lineas: cuotas.map((g) => ({ texto: g.concepto, importeCent: g.cent })) }, deGc)
+      if (repetido) avisos.push({ cliente: nombre, concepto: null, motivo: repetido.porque })
+    }
     aprobados.push({
       party_id: id, cliente: nombre, cobrar_cent: cobrar, gc_cent: compara && !conserva ? gcCent : null, pausada: !compara || !!conserva,
       lineas: conserva ? conserva.lineas : r && !parada ? r.lineas.map((l) => ({ asignacionId: l.asignacionId, texto: l.texto, importeCent: l.importeCent })) : [],
@@ -192,8 +204,8 @@ export function loQueSeAprueba(mes: string, recibos: readonly ReciboCalculado[],
     if (cobra) problemas.push({ cliente: suyos[0]!.cliente || `Cliente de GoCardless ${k}`, concepto: null, motivo: `GoCardless le cobra ${euros(cobra)} y no está atado a ninguna ficha de Sumied` })
   }
   const orden = (a: { cliente: string | null }, b: { cliente: string | null }) => (a.cliente ?? '').localeCompare(b.cliente ?? '', 'es')
-  aprobados.sort(orden); problemas.sort(orden); fuera.sort(orden)
+  aprobados.sort(orden); problemas.sort(orden); fuera.sort(orden); avisos.sort(orden)
   const { n, ...desglose } = partes
-  return { clientes: aprobados, problemas, fuera, pausada: todo.pausada, comparada: todo.comparada, extrasEsperan: todo.extras_esperan, desglose,
+  return { clientes: aprobados, problemas, fuera, avisos, pausada: todo.pausada, comparada: todo.comparada, extrasEsperan: todo.extras_esperan, desglose,
     n, nCuotas: desglose.cuotas.n, nCargos: desglose.cuotas.n + desglose.sueltos.n + desglose.extras.n, totalCent: desglose.cuotas.cent + desglose.sueltos.cent + desglose.extras.cent }
 }

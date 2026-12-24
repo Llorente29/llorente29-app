@@ -24,17 +24,14 @@ describe('G05 · T4 · Revisar el cobro, sin pintar', () => {
     expect(m.revision.conCambios.map((x) => x.cliente)).toEqual(['Cliente Nuevo'])
     expect(m.revision.noEntran.map((x) => x.cliente)).toEqual(['Cliente Parado', 'Cliente de Baja'])
     expect(m.revision.falta).toBe('Falta: 1 cambio por revisar y aprobar el que no cambia.')
-    expect(m.aviso).toBeNull()
   })
 
-  it('todo revisado: el aviso dice a cuántos, cuánto y qué días; «Este mes no» queda aparte', () => {
+  it('todo revisado; «Este mes no» queda aparte', () => {
     const m = modeloCobro(datos([fila('a', 'Cliente Igual', 6050, 6050), fila('b', 'Cliente Nuevo', 9680, null, { decision: 'aprobado' }), fila('d', 'Cliente Fuera', 3025, 2420, { decision: 'este_mes_no' })], true), E, '2026-12')
     expect(m.revision.falta).toBe('Todo revisado. Puedes enviarlo.')
     expect(m.revision.listos.texto).toBe('Listos para cobrar: 2 recibos · 157,30 €')
     expect(m.fueraDeEsteCobro.map((x) => x.cliente)).toEqual(['Cliente Fuera'])
-    expect(m.aviso).toMatchObject({ titulo: '¿Enviamos el cobro de diciembre?', seCobraA: '2 clientes', enTotal: '157,30 €', desde: 'Gestoría Demo, S.L. · GoCardless',
-      avisoAlCliente: '2 de diciembre, por correo', cargo: '4 de diciembre' })
-    expect(m.aviso?.nota).toMatch(/^1 recibo que has dejado fuera no se cobra este mes\./)
+    expect(m.cargoEl).toBe('2026-12-04')
   })
 
   it('después de enviar: cómo va cada recibo, con su factura; las cuatro cifras', () => {
@@ -56,5 +53,59 @@ describe('G05 · T4 · Revisar el cobro, sin pintar', () => {
 
   it('sin nada preparado, vacío; con una conexión real, solo pruebas', () => {
     expect(modeloCobro({ mes: null, ajustes: null, conexion: { entorno: 'real' }, recibos: [] }, E, '2026-12')).toMatchObject({ vacio: true, soloPruebas: true })
+  })
+
+  describe('EP1 · enviar por partes', () => {
+    const nota = (i: string, cent: number, x: Partial<FilaRecibo> = {}) => fila(i, `Cliente ${i}`, cent, cent, { decision: 'aprobado', numero: `NC-2026-0000${i}`, ...x })
+    const suma = (m: ReturnType<typeof modeloCobro>) => { expect(m.reparto.partes.reduce((t, x) => t + x.cent, 0)).toBe(m.reparto.cent); expect(m.reparto.partes.reduce((t, x) => t + x.n, 0)).toBe(m.reparto.n) }
+    const partes = (m: ReturnType<typeof modeloCobro>) => { suma(m); return m.reparto.partes.map((x) => `${x.n} ${x.texto} ${x.cent}`) }
+    const porMandar = (m: ReturnType<typeof modeloCobro>) => m.notas.emitidas.filter((x) => x.porEnviar).map((x) => x.id)
+
+    it('1 de 3 enviado: se ven el enviado y los otros dos, que se pueden enviar', () => {
+      const m = modeloCobro(datos([nota('1', 5300, { estado: 'enviado' }), nota('2', 8480), nota('3', 2120)], true, '2026-12-01T09:42:00Z'), E, '2026-12')
+      expect([m.enviado, m.algunoEnviado, m.pasosHechos]).toEqual([false, true, 1])
+      expect(m.enviadoTexto).toMatch(/^Primer envío el 1 de diciembre a las 10:42/)
+      expect(m.seguimiento.map((x) => x.id)).toEqual(['1'])
+      expect(m.revision.igual.map((x) => x.cliente).sort()).toEqual(['Cliente 2', 'Cliente 3'])
+      expect(porMandar(m)).toEqual(['2', '3'])
+      expect(partes(m)).toEqual(['1 enviado 5300', '2 por enviar 10600'])
+      expect(m.reparto).toMatchObject({ n: 3, cent: 15900 })
+      expect([...m.clientesEnviados]).toEqual(['c-1'])
+    })
+    it('los 3 enviados: solo el seguimiento', () => {
+      const m = modeloCobro(datos(['1', '2', '3'].map((i) => nota(i, 5300, { estado: 'en_el_banco' })), true), E, '2026-12')
+      expect([m.enviado, m.revision.igual.length, porMandar(m).length]).toEqual([true, 0, 0])
+      expect(partes(m)).toEqual(['3 enviados 15900'])
+    })
+    it('1 anulada y 2 por enviar: no cuenta como enviado ni se suma', () => {
+      const m = modeloCobro(datos([nota('1', 5300, { estado: 'cancelado', decision: 'este_mes_no', anulada_motivo: 'Baja' }), nota('2', 8480), nota('3', 2120)], true), E, '2026-12')
+      expect([m.enviado, m.algunoEnviado, m.fueraDeEsteCobro.length]).toEqual([false, false, 0])
+      expect(partes(m)).toEqual(['2 por enviar 10600'])
+    })
+    it('1 enviado y 1 parado: el parado sigue a la vista, sin poder enviarse hasta arreglarlo', () => {
+      const m = modeloCobro(datos([nota('1', 5300, { estado: 'enviado' }), nota('2', 8480, { parado: ['Sin mandato'] })], true), E, '2026-12')
+      expect(m.enviado).toBe(false)
+      expect(m.revision.noEntran.map((x) => x.cliente)).toContain('Cliente 2')
+      expect(porMandar(m)).toEqual([])
+      expect(partes(m)).toEqual(['1 enviado 5300', '1 parado 8480'])
+    })
+    it('1 cancelado en GoCardless y 2 por enviar: siguen los 2, y el cancelado se dice', () => {
+      const m = modeloCobro(datos([nota('1', 5300, { estado: 'cancelado' }), nota('2', 8480), nota('3', 2120)], true), E, '2026-12')
+      expect([m.enviado, porMandar(m)]).toEqual([false, ['2', '3']])
+      expect(partes(m)).toEqual(['2 por enviar 10600', '1 cancelado en GoCardless 5300'])
+      expect(m.cifras.map((c) => c.titulo)).toContain('Cancelados')
+    })
+    it('uno con la cuota repetida cuenta como parado, no como por enviar', () => {
+      const m = modeloCobro(datos([nota('1', 5300, { estado: 'enviado' }), nota('2', 8480), nota('3', 2120)], true), E, '2026-12', new Set([nota('3', 2120).clave]))
+      expect([m.enviado, porMandar(m)]).toEqual([false, ['2']])
+      expect(partes(m)).toEqual(['1 enviado 5300', '1 por enviar 8480', '1 parado 2120'])
+    })
+    it('lo dejado fuera no se suma: va aparte, y se puede volver a incluir', () => {
+      const m = modeloCobro(datos([nota('1', 5300, { estado: 'cobrado' }), fila('2', 'Cliente 2', 3025, 3025, { decision: 'este_mes_no' })], true), E, '2026-12')
+      expect(m.enviado).toBe(true)
+      expect(partes(m)).toEqual(['1 enviado 5300'])
+      expect(m.reparto.fuera).toEqual({ n: 1, cent: 3025 })
+      expect(m.fueraDeEsteCobro.map((x) => x.cliente)).toEqual(['Cliente 2'])
+    })
   })
 })

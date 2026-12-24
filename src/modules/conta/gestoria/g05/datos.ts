@@ -199,7 +199,7 @@ export async function leerCuadre(cuenta: string, empresa: string, mes: string): 
       enviadoAt: textoONulo(n.enviado_at), anuladaMotivo: textoONulo(n.anulada_motivo), factura: textoONulo(n.factura) })),
     cargos: lista(d.cargos).map((c) => ({ id: String(c.id), fecha: String(c.fecha), importeCent: cent(c.importe), estado: String(c.estado ?? ''),
       suscripcion: textoONulo(c.suscripcion), payout: textoONulo(c.payout), devueltoEl: textoONulo(c.devuelto_el), motivo: textoONulo(c.motivo),
-      cliente: textoONulo(c.cliente), clienteId: textoONulo(c.cliente_id) })),
+      cliente: textoONulo(c.cliente), clienteId: textoONulo(c.cliente_id), concepto: textoONulo(c.descripcion) })),
     payouts: lista(d.payouts).map((p) => ({ id: String(p.id), llegada: textoONulo(p.llegada), netoCent: cent(p.importe), comisionCent: p.comision == null ? null : cent(p.comision),
       estado: String(p.estado ?? ''), referencia: textoONulo(p.referencia),
       cobros: lista(p.cobros).map((c) => ({ id: String(c.id), fecha: String(c.fecha), importeCent: cent(c.importe), estado: String(c.estado ?? '') })),
