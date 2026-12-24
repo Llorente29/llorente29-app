@@ -68,7 +68,7 @@ export default function CrmPruebaPage() {
   if (pestana === 'bandeja') {
     return (
       <MarcoCrm actual="bandeja">
-        <div className="cx" style={{ padding: 16, display: 'grid', gap: 8, minHeight: '100%' }}>
+        <div className="cx bdj-entera">
           <Bandeja cuenta={cuenta} alAbrirFicha={(id) => { setAbierta(id); setPestana('motor') }} />
         </div>
       </MarcoCrm>

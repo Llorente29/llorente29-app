@@ -2,6 +2,7 @@
 //
 // CRM05 + TAR2 · «Tareas» (/conta/crm/tareas) contra staging, en ordenador y en móvil, como la cuenta A:
 //   · crear una tarea con «Nueva tarea»: la pantalla lo dice y sale en «Mías», en «Sin fecha»;
+//   · elegir columnas y bajar la lista en Excel;
 //   · cambiarle la fecha desde su fila («Mañana»), que pasa a ese grupo, y «Deshacer» la devuelve;
 //   · abrirla al lado sin perder la lista; añadir un paso y marcarlo;
 //   · abrirla entera: otro paso, «Marcar paso 2 hecho» → aviso con Deshacer, y Deshacer lo reabre;
@@ -31,6 +32,19 @@ test('crear una tarea, su ficha con pasos y su chat; cogerla; verla en tablero y
   const fila = page.locator('.tl-titulo').filter({ hasText: titulo })
   await expect(fila).toBeVisible()
   await page.screenshot({ path: `docs/conta/capturas/crm/tar3-lista-${info.project.name}.png`, fullPage: true })
+
+  // CRML1 · Las columnas se eligen (y se dejan como venían) y la lista baja en Excel.
+  await page.getByRole('button', { name: 'Columnas', exact: true }).click()
+  const columnas = page.getByRole('dialog', { name: 'Columnas de la lista' })
+  await columnas.getByRole('checkbox', { name: 'Prioridad' }).check()
+  await columnas.getByRole('button', { name: 'Dejarlas como venían' }).click()
+  await expect(columnas.getByRole('checkbox', { name: 'Prioridad' })).not.toBeChecked()
+  await page.keyboard.press('Escape')
+  await expect(columnas).toBeHidden()
+  const bajada = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Excel', exact: true }).click()
+  expect((await bajada).suggestedFilename()).toMatch(/^Tareas .*\.xlsx$/)
+  await expect(aviso).toContainText('en tus descargas')
 
   // La fecha, desde la fila; y deshacer.
   const suFila = page.locator('.tl-fila').filter({ hasText: titulo })

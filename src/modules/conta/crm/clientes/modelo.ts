@@ -9,6 +9,8 @@
 // cuántos son); el orden decide lo que sale primero, nunca lo que existe.
 
 /** Una fila de conta_crm_cliente_estado con su cliente. */
+import type { ListaExcel } from '@/modules/conta/crm/listas/excel'
+
 export interface FilaEstado {
   party_id: string
   estado: 'activo' | 'inactivo'
@@ -178,13 +180,13 @@ export function ordenarClientes(clientes: readonly Cliente[], orden: Orden): Cli
 }
 
 export function euros(n: number): string {
-  return n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 === 0 ? 0 : 2 })
+  return n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', maximumFractionDigits: n % 1 === 0 ? 0 : 2, useGrouping: 'always' })
 }
 
 /** La frase de debajo del título. */
 export function resumenClientes(n: Record<Filtro, number>, cobroAlMes: number): string {
   if (n.todos === 0) return 'Aún no hay clientes en esta cuenta.'
-  const s = (k: number, uno: string, varios: string) => `${k.toLocaleString('es-ES')} ${k === 1 ? uno : varios}`
+  const s = (k: number, uno: string, varios: string) => `${k.toLocaleString('es-ES', { useGrouping: 'always' })} ${k === 1 ? uno : varios}`
   return `${s(n.todos, 'cliente', 'clientes')}: ${s(n.activos, 'activo', 'activos')} (${euros(cobroAlMes)} al mes en cobros activos) y ${s(n.inactivos, 'inactivo', 'inactivos')}. El estado es una estimación.`
 }
 
@@ -192,4 +194,14 @@ export function resumenClientes(n: Record<Filtro, number>, cobroAlMes: number): 
 export function marcarSuspendidos(clientes: readonly Cliente[], suspendidos: ReadonlySet<string>): Cliente[] {
   if (!suspendidos.size) return clientes.map((c) => (c.suspendido ? { ...c, suspendido: false } : c))
   return clientes.map((c) => (suspendidos.has(c.id) ? { ...c, suspendido: true } : c.suspendido ? { ...c, suspendido: false } : c))
+}
+
+/** CRML1 · La lista de clientes en Excel, tal como se ve (con su filtro, su búsqueda y su orden) y entera. */
+export function excelDeListaClientes(nombre: string, lista: readonly Cliente[]): ListaExcel {
+  const si = (v: unknown) => (v ? 'Sí' : null)
+  return {
+    nombre, columnas: ['Cliente', 'NIF', 'Estado', 'Por qué', 'Al mes', 'Teléfono', 'Correo', 'Suspendido', 'Por revisar', 'Solo renta', 'Posible duplicado', 'Archivado'],
+    filas: lista.map((c) => [c.nombre, c.nif, `${c.estado === 'activo' ? 'Activo' : 'Inactivo'}${c.estimado ? ' (estimado)' : ''}`, c.porque, c.cobroAlMes ? { cent: Math.round(c.cobroAlMes * 100) } : null,
+      c.telefono, c.correo, si(c.suspendido), si(c.revisar), si(c.soloRenta), si(c.duplicado), si(c.archivado)]),
+  }
 }
