@@ -367,6 +367,11 @@ describe('Lo revisado uno a uno (Julio, 24/12: que la pantalla diga lo mismo que
     expect(uno({ ...d, recibidas: [fac('FV26-0001')] }).estado).toBe('sin_papel')
     expect(uno({ ...d, recibidas: [fac('FV26-0001'), fac('FV26-0002')] }).estado).toBe('justificado')
   })
+  it('el plazo del IVA es el que aún corre, no el de un trimestre ya presentado', () => {
+    const f = clasificar({ movimientos: [mov('1', -60), mov('2', -70, 'OTRO', '2026-11-10')] }, '2026-12-30')
+    expect(resumir(f, [], '2026-12-30').plazo).toEqual({ trimestre: '4T 2026', hasta: '2027-02-01' })
+    expect(resumir(f.slice(0, 1), [], '2026-12-30').plazo.trimestre).toBe('4T 2026')
+  })
   it('llega después el contrato del préstamo o el modelo presentado', () => {
     const d: DatosJustificantes = { movimientos: [mov('1', -578.01)], revisiones: [rev('1', 'falta', 'Falta')] }
     expect(uno({ ...d, casados: [casado('1', ['17000000'])], contratos: ['17000000'], contratos_llego: { 17000000: LUEGO } })).toMatchObject({ estado: 'justificado', porque: 'Con el contrato de su préstamo.' })
