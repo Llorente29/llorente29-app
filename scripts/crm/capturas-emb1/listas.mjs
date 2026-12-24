@@ -50,6 +50,7 @@ try {
   console.log('✓', y.fichero, y.filas[0].join(' | ')); assert.equal(y.filas.length, 4)
 
   const b = await abrir(1568, 771, '', '.bdj-fila'); await foto(b, 'bandeja')
+  assert.ok(await b.evaluate(() => document.documentElement.scrollHeight <= window.innerHeight), 'la Bandeja alarga la página')
   await b.locator('.bdj-fila').filter({ hasText: 'Facturas de compras' }).click(); await b.locator('.bdj-msg').first().waitFor(); await foto(b, 'bandeja-abierta')
   await b.locator('.crm-piel').first().evaluate((e) => e.setAttribute('data-tema', 'oscuro')); await foto(b, 'bandeja-oscuro'); await b.close()
   const m = await abrir(1200, 800, '', '.bdj-fila'); await foto(m, 'bandeja-estrecha'); await m.close()
