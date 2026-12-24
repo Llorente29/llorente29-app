@@ -41,6 +41,23 @@ describe('F3c-1 · propuestas', () => {
     expect(porqueDelMotor('NIF 00000000T en el concepto')).toBe('su NIF está en el concepto del banco')
     expect(porqueDelMotor(null)).toBe('el nombre de quien paga coincide con su ficha')
   })
+  it('CSF1 · si el motor duda del cliente, lo dice y nunca es «Listo para aceptar»', () => {
+    const facturas = [{ cliente: 7, fecha: '2099-10-03', totalCent: 12100, conceptos: ['0022'] }]
+    const parecido = proponerBanco(banco({ porque: 'El que paga: «X» se parece, pero no basta (2 palabras)' }), { ...base, facturas })
+    expect(parecido).toMatchObject({ cliente: 7, seguro: false })
+    expect(parecido!.porque[0]).toBe('⚠ el nombre de quien paga se parece al de su ficha, pero no es igual: compruébalo')
+    const varios = proponerBanco(banco({ porque: 'El que paga: «X» encaja con 3 clientes' }), { ...base, facturas })
+    expect(varios).toMatchObject({ seguro: false })
+    expect(varios!.porque[0]).toBe('⚠ el nombre de quien paga es el de varios clientes: comprueba cuál es')
+    // «Encaja con 5; solo uno tiene recibos sin cobrar de este importe» sí es seguro.
+    expect(proponerBanco(banco({ porque: 'El que paga: «X» encaja con 5 clientes; solo uno tiene recibos sin cobrar de este importe' }), { ...base, facturas })).toMatchObject({ seguro: true })
+  })
+  it('CSF1 · el porqué dice de dónde sale el cliente: el nombre, el texto, el NIF o la cuenta', () => {
+    expect(porqueDelMotor('El que paga: «X»')).toBe('el nombre de quien paga coincide con su ficha')
+    expect(porqueDelMotor('El texto: «X»')).toBe('el concepto del banco lleva el nombre de su ficha')
+    expect(porqueDelMotor('El NIF X es de 2 clientes')).toBe('⚠ el NIF del concepto es el de varios clientes: comprueba cuál es')
+    expect(porqueDelMotor('El IBAN ····1234 es de 2 clientes')).toBe('⚠ la cuenta del banco es la de varios clientes: comprueba cuál es')
+  })
   it('cita de factura y nombre parecido', () => {
     expect(citaFactura('PAGO FRA 2099/1/2516')).toBe('2099/1/2516')
     expect(citaFactura('CUOTA DICIEMBRE')).toBeNull()

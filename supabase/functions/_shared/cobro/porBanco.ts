@@ -112,15 +112,40 @@ export function viaDe(concepto: string): Via {
   if (u.startsWith('TRASPASO')) return 'traspaso'
   if (u.startsWith('TRANSF') || u.startsWith('TRANSFER')) return 'transferencia'
   if (u.startsWith('INGRESO CAJERO') || u.startsWith('INGRESO EN EFECTIVO')) return 'cajero'
-  return 'otra'
+  // CSF1 · El banco en línea escribe «Pago gestoría diciembre · NOMBRE»: alguien que paga es una transferencia.
+  // Una devolución de una compra, unos intereses o un organismo también traen un nombre detrás: esos siguen siendo «otra».
+  return pagadorEnLinea(concepto) && !NO_ES_TRANSFERENCIA.test(concepto.slice(0, concepto.lastIndexOf(' · '))) ? 'transferencia' : 'otra'
+}
+
+/**
+ * CSF1 · Lo que el banco abona y no es un pago de un cliente: compras devueltas, intereses, comisiones, organismos. Solo por cómo EMPIEZA el
+ * texto del banco: un cliente puede escribir «Pago comisión» o «Abono factura 12», y un cobro suyo no puede quedar escondido.
+ */
+const NO_ES_TRANSFERENCIA = /^\s*(((ABONO|DEVOLUCI[OÓ]N|RETROCESI[OÓ]N|REEMBOLSO|LIQUIDACI[OÓ]N|ANULACI[OÓ]N)( DE)?( LA| EL)? (COMPRAS?|TARJETAS?|INTERES(ES)?|COMISI[OÓ]N(ES)?|RECIBOS?|ADEUDOS?))|INTERESES|COMPRA|DEH[UÚ]?|AEAT|TGSS)\b/i
+
+/**
+ * CSF1 (24/12) · El banco leído en línea no separa con comas: escribe «texto · quien paga» («TRANSFER INMEDIATA · NOMBRE»,
+ * «REC 0013 · EMPRESA SL», y a veces los apellidos con «;»). Hasta hoy no se leía y todo quedaba en «El concepto no dice quién
+ * paga». Null si no tiene esa forma o si detrás no hay un nombre («BIZUM RECIBIDO · BIZUM»).
+ */
+export function pagadorEnLinea(concepto: string): string | null {
+  const i = concepto.lastIndexOf(' · ')
+  if (i < 0) return null
+  const n = concepto.slice(i + 3).replace(/;/g, ' ').replace(/\s+/g, ' ').trim()
+  return /[A-Za-zÀ-ÿ]{2}/.test(n) && !/^BIZUM$/i.test(n) ? n : null
 }
 
 const partes = (concepto: string) => concepto.split(',').map((x) => x.trim())
 
 /** Quién paga y el texto libre, según la forma de cada vía en el extracto. */
 export function ordenanteYTexto(concepto: string): { ordenante: string | null; texto: string } {
+  const enLinea = pagadorEnLinea(concepto)
   const p = partes(concepto)
   const via = viaDe(concepto)
+  if (enLinea && (via === 'transferencia' || via === 'traspaso' || via === 'bizum')) {
+    const antes = concepto.slice(0, concepto.lastIndexOf(' · ')).trim()
+    return { ordenante: enLinea, texto: /^(TRANSFER INMEDIATA|TRANSF\. A SU FAVOR|TRASPASO|BIZUM RECIBIDO)$/i.test(antes) ? '' : antes }
+  }
   const esRef = (x: string) => /^\d{6,}$/.test(x) || /\bORIGEN:/i.test(x) || /[A-Z]{6}[A-Z0-9]{2}XXX$/i.test(x)
   let ord: string | null = null
   if (via === 'transferencia' || via === 'traspaso' || via === 'bizum') {
@@ -258,7 +283,7 @@ const unir = (a: readonly Encaje[], b: readonly Encaje[]) => {
   const mejor = new Map<string, Encaje>()
   for (const x of [...a, ...b]) {
     const y = mejor.get(x.partyId)
-    if (!y || (seguro(x) && !seguro(y)) || (seguro(x) === seguro(y) && x.palabras > y.palabras)) mejor.set(x.partyId, x)
+    if (!y || (seguro(x) && !seguro(y)) || (seguro(x) === seguro(y) && (x.palabras > y.palabras || (x.palabras === y.palabras && x.completo && !y.completo)))) mejor.set(x.partyId, x)
   }
   return [...mejor.values()].sort((p, q) => Number(seguro(q)) - Number(seguro(p)) || q.palabras - p.palabras || q.distintivas - p.distintivas)
 }
@@ -303,7 +328,10 @@ export function quienEs(e: EntradaBanco, clientes: readonly ClienteBanco[], pend
       if (r) return { estado: 'casado', partyId: r.partyId, porque: `${de}: «${nombre}» encaja con ${seguros.length} clientes; solo uno tiene recibos sin cobrar de este importe` }
       return { estado: 'por_confirmar', partyId: seguros[0].partyId, porque: `${de}: «${nombre}» encaja con ${seguros.length} clientes` }
     }
-    return { estado: 'por_confirmar', partyId: es[0].partyId, porque: `${de}: «${nombre}» se parece, pero no basta (${es[0].palabras} ${es[0].palabras === 1 ? 'palabra' : 'palabras'})` }
+    // CSF1 (24/12) · Solo se propone a quien puede ser: un nombre entero dentro del otro, con dos palabras o más. Compartir una palabra («MONICA», «GUSTAVO»)
+    // no es parecerse: así salieron facturas a clientes que no habían pagado (2026/1/3120, 3126, 3127 y 3130). Entonces, sin cliente.
+    const p = es.find((x) => x.completo && x.palabras >= 2)
+    if (p) return { estado: 'por_confirmar', partyId: p.partyId, porque: `${de}: «${nombre}» se parece, pero no basta (${p.palabras} ${p.palabras === 1 ? 'palabra' : 'palabras'})` }
   }
   return { estado: 'sin_cliente', partyId: null, porque: ordenante ? `Ningún cliente se llama «${ordenante}»` : 'El concepto no dice quién paga' }
 }
