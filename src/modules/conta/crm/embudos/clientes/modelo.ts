@@ -187,6 +187,7 @@ export function historialDe(actividad: readonly Actividad[], n: { pasos: readonl
     if (a.tipo === 'sistema' && a.datos?.firma) return { ...base, icono: 'firma', clase: 'conversacion', titulo: 'Documento firmado', texto }
     if (a.tipo === 'sistema' && a.datos?.formulario) return { ...base, icono: 'nota', clase: 'conversacion', titulo: texto ?? 'Ha rellenado un formulario', texto: respuestasDe(a.datos.respuestas) }
     if (a.tipo === 'sistema' && a.datos?.respuesta) return { ...base, icono: a.datos.respuesta === 'acepta' ? 'pago' : 'cambio', clase: 'conversacion', titulo: a.datos.respuesta === 'acepta' ? 'Acepta el presupuesto' : 'No le interesa el presupuesto', texto }
+    if (a.tipo === 'sistema' && a.origen === 'cita' && texto) return { ...base, icono: 'tarea', clase: 'conversacion', titulo: texto }
     if (a.tipo === 'cambio') {
       const c = (a.datos?.cambios ?? {}) as Record<string, { antes?: unknown; despues?: unknown }>
       const resto = Object.keys(c).filter((k) => k !== 'paso_id' && !(k === 'embudo_id' && 'paso_id' in c) && !k.startsWith('externo_'))
