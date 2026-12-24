@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1675-1",
+  "pr": 1675,
+  "fecha": "2026-12-24T11:37:04Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "al entrar, una pantalla de inicio dice qué toca ahora en la campaña y con cada renta.",
+  "ruta": "/conta/renta"
+ },
+ {
+  "id": "1675-2",
+  "pr": 1675,
+  "fecha": "2026-12-24T11:37:04Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "los clientes salen separados en potenciales, confirmados y los que no la hacen, con el porqué de cada uno.",
+  "ruta": "/conta/renta/clientes"
+ },
+ {
+  "id": "1675-3",
+  "pr": 1675,
+  "fecha": "2026-12-24T11:37:04Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "cada tarjeta tiene un botón para volver al paso anterior.",
+  "ruta": "/conta/renta/declaraciones"
+ }
+]
