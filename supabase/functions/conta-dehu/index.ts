@@ -12,6 +12,7 @@
 // verify_jwt = false: la llave del cron o la sesión de la persona se comprueban aquí.
 
 import { createClient } from 'npm:@supabase/supabase-js@2'
+import { cuentaPuedeSalir } from '../_shared/puerta.ts'
 import { abrirLlave, DIRECCION, FalloDehu, localizar, type Entorno, type Llave } from './lema.ts'
 
 const env = (k: string) => (Deno.env.get(k) ?? '').trim()
@@ -33,7 +34,9 @@ const dicho = (e: unknown) => e instanceof FalloDehu ? e.message : e instanceof 
 
 async function recoger(): Promise<Record<string, unknown>> {
   if (!conLlave() || ENTORNO !== 'real') return { apagada: true }
-  const t0 = Date.now(), cuenta = env('DEHU_CUENTA'), llave: Llave = await abrirLlave(env('DEHU_CLAVE_PEM'), env('DEHU_CERT_PEM'))
+  const cuenta = env('DEHU_CUENTA')
+  if (!(await cuentaPuedeSalir(srv, cuenta))) return { apagada: true, demo: true }
+  const t0 = Date.now(), llave: Llave = await abrirLlave(env('DEHU_CLAVE_PEM'), env('DEHU_CERT_PEM'))
   const { data, error } = await srv.rpc('conta_cyn_dehu_toca', { p_cuenta: cuenta })
   if (error) throw new Error(`no se ha podido leer a quién toca (${error.code ?? '?'})`)
   const cola = [...(data as { party_id: string; nif: string }[])], n = { consultados: 0, nuevas: 0, fallos: 0, parada: '' }
@@ -69,7 +72,7 @@ Deno.serve(async (req) => {
     const suya = createClient(env('SUPABASE_URL'), env('SUPABASE_ANON_KEY'), { auth: { persistSession: false }, global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } } })
     const { data: admin, error } = await suya.rpc('conta_cyn_dehu_puede', { p_cuenta: cuenta })
     if (error || admin !== true) return json({ error: 'Lo prueba quien administra los ajustes del despacho.' }, 403)
-    if (!conLlave() || env('DEHU_CUENTA') !== cuenta) return json({ lista: false })
+    if (!conLlave() || env('DEHU_CUENTA') !== cuenta || !(await cuentaPuedeSalir(srv, cuenta))) return json({ lista: false })
     if (!probar) return json({ lista: true, entorno: ENTORNO })
     const { data: p } = await srv.from('party').select('tax_id').eq('id', probar).eq('account_id', cuenta).maybeSingle()
     const nif = String(p?.tax_id ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^ES(?=[A-Z0-9]{9}$)/, '')
