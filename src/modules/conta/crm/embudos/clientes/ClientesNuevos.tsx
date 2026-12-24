@@ -27,10 +27,10 @@ const VISTAS = [['tablero', 'Tablero', Columns3], ['lista', 'Lista', List], ['ac
 const CLAVE_VISTA = 'sumied.embudos.clientes.vista'
 const vistaGuardada = (): Vista => { try { const v = window.localStorage.getItem(CLAVE_VISTA); return VISTAS.find(([k]) => k === v)?.[0] ?? 'tablero' } catch { return 'tablero' } }
 
-export default function ClientesNuevos({ cuenta, yo, esAdmin, C, nombre, nombreDe, ocupado, hacer, abrir, alMover, moverVarias, personaVarias, abrirPersona, elegirFuente, alNuevo, todos, verTodos, buscar }: {
+export default function ClientesNuevos({ cuenta, yo, esAdmin, C, nombre, nombreDe, ocupado, hacer, abrir, alMover, moverVarias, personaVarias, escribirVarias, abrirPersona, elegirFuente, alNuevo, todos, verTodos, buscar }: {
   cuenta: string; yo: string | null; esAdmin: boolean; C: ReturnType<typeof useClientes>; nombre: string; nombreDe: (u: string | null) => string; ocupado: boolean; hacer: Hacer
   /** Abren su menú junto a lo que se pulsa; al acabar, avisan para soltar los elegidos. */
-  moverVarias: (ts: TarjetaCliente[], ancla: HTMLElement, alAcabar: () => void) => void; personaVarias: (ts: TarjetaCliente[], ancla: HTMLElement, alAcabar: () => void) => void
+  moverVarias: (ts: TarjetaCliente[], ancla: HTMLElement, alAcabar: () => void) => void; escribirVarias: ((ts: TarjetaCliente[]) => void) | null; personaVarias: (ts: TarjetaCliente[], ancla: HTMLElement, alAcabar: () => void) => void
   abrir: AbrirCliente; alMover: (t: TarjetaCliente, a: PasoEmbudo) => void; abrirPersona: AbrirPersona; elegirFuente: (id: string) => void; alNuevo: () => void
   todos: boolean; verTodos: () => void; buscar: RefObject<HTMLInputElement | null>
 }) {
@@ -131,7 +131,7 @@ export default function ClientesNuevos({ cuenta, yo, esAdmin, C, nombre, nombreD
             : <ListaClientes {...comun} filas={lista} cols={cols} />}
 
       {(vista === 'tablero' || vista === 'lista') && <p className="emb-resumen"><span>{todos ? 'Se ven todos los cerrados.' : `De los cerrados se ven los últimos ${DIAS_CERRADOS} días.`}</span>{!todos && <button type="button" className="tar-enlace" onClick={verTodos}>Ver todos</button>}</p>}
-      {elegidas.length > 0 && vista !== 'calendario' && <VariasClientes elegidas={elegidas} ocupado={ocupado} alMover={(x) => moverVarias(elegidas, x, soltar)} alPersona={(x) => personaVarias(elegidas, x, soltar)} alTarea={tareaVarias} alQuitar={quitarVarias} alNada={soltar} />}
+      {elegidas.length > 0 && vista !== 'calendario' && <VariasClientes elegidas={elegidas} ocupado={ocupado} alMover={(x) => moverVarias(elegidas, x, soltar)} alPersona={(x) => personaVarias(elegidas, x, soltar)} alTarea={tareaVarias} alEscribir={escribirVarias && (() => escribirVarias(elegidas))} alQuitar={quitarVarias} alNada={soltar} />}
       {(vista === 'actividades' || vista === 'calendario') && <p className="emb-resumen"><span>Aquí salen los abiertos. Los que ya cerraron están en Tablero y en Lista.</span></p>}
     </>
   )
