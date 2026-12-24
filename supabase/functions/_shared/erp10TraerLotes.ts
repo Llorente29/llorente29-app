@@ -52,7 +52,7 @@ export function frase(r: Fila, ensayo: boolean): string {
 /**
  * Llama por lotes de `tam` filas (primero las recibidas, luego los otros gastos). Con un solo lote devuelve lo mismo que la base.
  * Un error en un lote para todo y dice cuántos lotes habían entrado (los que entraron se quedan: repetir no duplica). COM1 · Salvo que la base
- * lo corte por tiempo: ese lote no ha dejado nada, y se manda otra vez en dos mitades.
+ * lo corte por tiempo: ese lote no ha dejado nada, y se manda otra vez en dos mitades (y los siguientes, ya de ese tamaño).
  */
 export async function traerPorLotes(llamar: LlamarTraer, recibidas: unknown[], otros: unknown[], ensayo: boolean, tam = TAM_LOTE):
   Promise<{ data: Fila; lotes: number }> {
@@ -62,11 +62,14 @@ export async function traerPorLotes(llamar: LlamarTraer, recibidas: unknown[], o
   if (!trozos.length) trozos.push({ recibidas: [], otros: [] })
   let acc: Fila | null = null
   const avisos: string[] = []
+  let tope = tam   // COM1 · lo que cabe: tras un corte, los que quedan ya van a ese tamaño
   for (let i = 0; i < trozos.length; i++) {
-    const { data, error } = await llamar(trozos[i])
     const { recibidas: rs, otros: os } = trozos[i]
-    if (error && cortadoPorTiempo(error) && rs.length + os.length > TAM_MINIMO) {
-      const medio = Math.ceil((rs.length + os.length) / 2)
+    const n = rs.length + os.length
+    const { data, error } = n > tope ? { data: null, error: null } : await llamar(trozos[i])
+    if (n > tope || (error && cortadoPorTiempo(error) && n > TAM_MINIMO)) {
+      const medio = Math.ceil(n / 2)
+      tope = Math.min(tope, medio)
       const mitad = (xs: unknown[]) => (xs.length ? [xs.slice(0, medio), xs.slice(medio)] : [[], []])
       const [r1, r2] = mitad(rs), [o1, o2] = mitad(os)
       trozos.splice(i, 1, { recibidas: r1, otros: o1 }, { recibidas: r2, otros: o2 })

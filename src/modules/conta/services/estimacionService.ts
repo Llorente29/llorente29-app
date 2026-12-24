@@ -18,7 +18,7 @@
 //     posicion, grupo, concepto, base, iva, recargo, retencion) y conta_estimacion_guardar_lineas(p_company, p_documento,
 //     p_documento_id, p_lineas, p_actividad, p_cobro, p_quien_nombre), de la migración 20261214T0850.
 
-import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { mensaje, rpc, rpcFilas, tabla } from '@/modules/conta/services/bd'
 import { paginas, porTrozos } from '@/modules/conta/lib/leerTodas'
 import { epigrafeQueSeEnsena } from '@/modules/conta/empresa/datosEmpresa'
 import { leerFacturasLibroEntre, leerModoSalida } from '@/modules/conta/services/libroIngresosService'
@@ -392,10 +392,14 @@ export async function leerRecibidas(accountId: string, companyId: string, desde:
  */
 export async function leerGastoErp10(companyId: string): Promise<Map<string, { gasto: number; iva: number }>> {
   try {
-    const filas = ((await rpc<Fila[]>('conta_estimacion_gasto_erp10', { p_company: companyId })) ?? []).filter((x) => x.gasto !== null && x.gasto !== undefined)
+    // Por páginas: un minorista pasa de las 1.000 filas que da la base de una vez.
+    const leer = (fn: string, campo: string) => paginas<Fila>((a, b) => rpcFilas(fn, { p_company: companyId }).select(`documento_id, ${campo}`).order('documento_id').range(a, b))
+    const g = await leer('conta_estimacion_gasto_erp10', 'gasto')
+    if (g.error) return new Map()
+    const filas = g.filas.filter((x) => x.gasto !== null && x.gasto !== undefined)
     if (!filas.length) return new Map()
-    const ivas = await rpc<Fila[]>('conta_estimacion_iva_al_gasto_erp10', { p_company: companyId }).catch(() => [] as Fila[])
-    const iva = new Map((ivas ?? []).map((x) => [String(x.documento_id), cent(Number(x.iva_gasto))]))
+    const i = await leer('conta_estimacion_iva_al_gasto_erp10', 'iva_gasto')
+    const iva = new Map((i.error ? [] : i.filas).map((x) => [String(x.documento_id), cent(Number(x.iva_gasto))]))
     return new Map(filas.map((x) => [String(x.documento_id), { gasto: cent(Number(x.gasto)), iva: iva.get(String(x.documento_id)) ?? 0 }]))
   } catch {
     return new Map()

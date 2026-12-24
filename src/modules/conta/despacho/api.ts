@@ -126,6 +126,8 @@ export const crearLote = (despacho: string, items: { codigo: string; regimen: st
   rpc<ResultadoLote>('conta_alta_bloque_crear', { p_despacho: despacho, p_items: items, p_texto: texto })
 export const anularLote = (lote: string) => rpc<{ texto?: string }>('conta_alta_bloque_anular', { p_lote: lote })
 export const seguirLote = (lote: string) => rpc<{ texto?: string }>('conta_alta_bloque_seguir', { p_lote: lote })
+/** COM1 · Volver a traer las compras de un alta que no quedó completa: vuelve a la cola del alta. */
+export const repetirItem = (item: string) => rpc<{ texto?: string }>('conta_alta_bloque_repetir', { p_item: item })
 export const encenderItem = (item: string) => rpc<{ texto?: string }>('conta_alta_bloque_encender', { p_item: item })
 
 /** Para «Ajustes › Salida a ERP10»: ¿esta empresa está en prueba por un alta en bloque? Devuelve el día del OK (dd/mm) o null. */

@@ -276,8 +276,10 @@ export async function hacerAlta(ctx: ContextoAlta, pedido: PedidoAlta): Promise<
     traida = { ...((t ?? {}) as Fila), leidas: { recibidas: corto.recibidas.length, otros: corto.otros.length }, avisos: [...corto.avisos, ...(((t as { avisos?: string[] } | null)?.avisos) ?? [])] };
     // COM1 · Lo leído no es lo que entra: con alguna fuera, el paso no está hecho (así el alta no sale como buena) y se guarda cuántas y por qué.
     const leidasGastos = corto.recibidas.length + corto.otros.length;
-    noEntran = cuantasNoEntran(t);
-    res.pasos.recibidas = { ok: noEntran === 0, n: leidasGastos - noEntran, ...(noEntran ? { no_entran: noEntran, avisos: ((t.avisos as string[] | undefined) ?? []).filter((a) => /no entra|no se reparte/i.test(a)).slice(0, AVISOS_GUARDADOS) } : {}) };
+    // Las que ni se han podido mandar (sin su número o sin su año en ERP10), también.
+    const sinClave = recibidas.length + otros.length - leidasGastos;
+    noEntran = cuantasNoEntran(t) + sinClave;
+    res.pasos.recibidas = { ok: noEntran === 0, n: leidasGastos + sinClave - noEntran, ...(noEntran ? { no_entran: noEntran, avisos: [...corto.avisos, ...((t.avisos as string[] | undefined) ?? [])].filter((a) => /no entra|no se reparte/i.test(a)).slice(0, AVISOS_GUARDADOS) } : {}) };
     console.log(JSON.stringify({ accion, traida: true, recibidas: corto.recibidas.length, otros: corto.otros.length, noEntran }));
   } catch (x) {
     if (x instanceof SaltadoPaso) { res.pasos.recibidas = ctx.pasos.recibidas!; } else {

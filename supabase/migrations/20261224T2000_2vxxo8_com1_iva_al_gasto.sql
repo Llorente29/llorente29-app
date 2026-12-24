@@ -3,6 +3,8 @@
 -- cambia: public.conta_impuesto_303_apuntes · prueba: supabase/staging/sql/20261224_2vxxo8_com1_iva_al_gasto_prueba.sql
 -- cambia: public._conta_303_caja_docs · prueba: supabase/staging/sql/20261224_2vxxo8_com1_iva_al_gasto_prueba.sql
 -- cambia: public.conta_impuesto_303_calcular · prueba: supabase/staging/sql/20261224_2vxxo8_com1_iva_al_gasto_prueba.sql
+-- cambia: public._conta_390_lineas · prueba: supabase/staging/sql/20261224_2vxxo8_com1_iva_al_gasto_prueba.sql
+-- cambia: public._conta_alta_bloque_freno · prueba: supabase/staging/sql/20261224_2vxxo8_com1_iva_al_gasto_prueba.sql
 --
 -- COM1 · LAS COMPRAS CUYO I.V.A. VA AL GASTO, COMO ERP10 (REGLA 1). El alta de autónomos leyó 245 compras de 7 empresas y no las metió. Medido en
 -- ERP10 el 24/12 (sonda com1, solo recuentos): ERP10 reparte cada una en el grupo de su gasto (justo la base) y el 19 «IVA soportado» (justo sus
@@ -11,13 +13,17 @@
 --   1. La lectura (erp10EstimacionTraer.ts) quita el 19 del reparto y lo manda aparte, «iva_gasto»; aquí se guarda junto al gasto (REQ3). El control
 --      del GRP1 no cambia: lo que no cuadre al céntimo sigue sin entrar.
 --   2. El 303 no deduce una compra cuyo I.V.A. va al gasto (o es gasto o se deduce). Si es autoliquidada (UE o inversión del sujeto pasivo), su
---      I.V.A. se declara igual, con 0 € deducidos.
+--      I.V.A. se declara igual, con 0 € deducidos. El 390, lo mismo.
 --   3. El grupo 19 de gastos computa en la 02 del 130 y en la Renta (0205), como en ERP10: deducible en las 20 empresas medidas el 24/12. En el
 --      catálogo de Sumied (AUT1) estaba al revés. Hoy solo lo usan facturas de 2018 a 2022 de tres empresas: sus 130 presentados no se tocan.
+--   4. Un alta en bloque con compras sin entrar queda en fallo (traer_recibidas_fuera, erp10AltaCausa.ts). Es de los datos de ese cliente: no para
+--      el lote. Y se puede volver a traer (conta_alta_bloque_repetir): solo repite las compras y lo que falte; lo que ya entró no se repite.
 --
--- AÑADE: la columna iva_gasto a conta_estimacion_erp10_tipo (sin filas) y public.conta_estimacion_iva_al_gasto_erp10(uuid).
+-- AÑADE: la columna iva_gasto a conta_estimacion_erp10_tipo (sin filas), public.conta_estimacion_iva_al_gasto_erp10(uuid),
+-- public._conta_alta_bloque_repetir(uuid) y public.conta_alta_bloque_repetir(uuid).
 -- CAMBIA en caliente, misma firma (regla 2), por sustitución de texto medido en producción el 24/12 (cada trozo, las veces que se dicen; si no, para) y
--- con respaldo (_respaldar_funcion): conta_estimacion_traer_erp10, conta_impuesto_303_apuntes, _conta_303_caja_docs y conta_impuesto_303_calcular.
+-- con respaldo (_respaldar_funcion): conta_estimacion_traer_erp10, conta_impuesto_303_apuntes, _conta_303_caja_docs, conta_impuesto_303_calcular,
+-- _conta_390_lineas y _conta_alta_bloque_freno.
 -- DATOS: una fila de un catálogo (conta_grupo_estimacion, gastos 19). Ni una factura, ni un impuesto. Nada en el camino del pedido.
 -- Se puede pasar dos veces. Vuelta atrás: supabase/vuelta-atras/20261224T2000_2vxxo8_com1_iva_al_gasto.down.sql
 
@@ -94,6 +100,61 @@ select pg_temp.com1_cambiar('public._conta_303_caja_docs(uuid)', array[
 select pg_temp.com1_cambiar('public.conta_impuesto_303_calcular(uuid,integer,text)', array[
   array['not coalesce(k.recargo_eq, false)', 'not coalesce(k.recargo_eq or k.iva_gasto is not null /* COM1 */, false)', '1']
 ]);
+
+-- 3d · El 390 deduce lo mismo que el 303: 0 en la autoliquidada que lleva su I.V.A. al gasto.
+select pg_temp.com1_cambiar('public._conta_390_lineas(uuid,integer,jsonb,boolean,jsonb)', array[
+  array['in (''prorrata'', ''deducible_propio'')', 'in (''prorrata'', ''deducible_propio'', ''iva_al_gasto'' /* COM1 */)', '1']
+]);
+
+-- 3e · El freno del lote: una compra que no entra es de los datos de ese cliente, no un fallo del sistema.
+select pg_temp.com1_cambiar('public._conta_alta_bloque_freno(uuid)', array[
+  array['public._conta_alta_bloque_clase(i.causa) = ''fallo''', 'public._conta_alta_bloque_clase(i.causa) = ''fallo'' and i.causa <> ''traer_recibidas_fuera'' /* COM1 */', '1']
+]);
+
+-- 3f · Volver a traer las compras de un alta que no quedó completa (o de una en prueba). Solo pone el ítem otra vez en la cola: lo hace la misma
+-- función del alta, que se salta lo ya hecho. La factura que ya está en Sumied no entra dos veces (conta_estimacion_traer_erp10).
+create or replace function public._conta_alta_bloque_repetir(p_item uuid) returns public.conta_alta_bloque_item
+language plpgsql security definer set search_path = public as $$
+declare v_it public.conta_alta_bloque_item; v_b public.conta_alta_bloque;
+begin
+  select b.* into v_b from public.conta_alta_bloque b join public.conta_alta_bloque_item i on i.lote_id = b.id where i.id = p_item for update of b;
+  if not found then raise exception 'Ese ítem no existe.' using errcode = '22023'; end if;
+  select * into v_it from public.conta_alta_bloque_item where id = p_item for update;
+  if v_it.estado not in ('fallo', 'en_prueba') or v_it.company_id is null then
+    raise exception 'Solo se vuelve a traer un alta con su empresa creada, en fallo o en prueba (el código % está %).', v_it.codigo, v_it.estado using errcode = '55006';
+  end if;
+  if v_b.estado not in ('esperando', 'en_marcha', 'acabado') then
+    raise exception 'El lote está %: antes hay que seguirlo.', v_b.estado using errcode = '55006';
+  end if;
+  if exists (select 1 from public.conta_alta_bloque b where b.account_id = v_b.account_id and b.id <> v_b.id and b.estado in ('esperando', 'en_marcha', 'frenado')) then
+    raise exception 'Hay otro lote de altas abierto: cuando acabe, vuelve a traer este.' using errcode = '55006';
+  end if;
+  if exists (select 1 from public.conta_alta_bloque_item i where i.account_id = v_it.account_id and i.codigo = v_it.codigo and i.id <> v_it.id and i.estado in ('pendiente', 'en_curso')) then
+    raise exception 'El código % ya está en la cola.', v_it.codigo using errcode = '55006';
+  end if;
+  update public.conta_alta_bloque_item
+     set estado = 'pendiente', pasos = jsonb_set(pasos, '{recibidas}', '{"ok": false, "n": 0}'), intentos = 0, reservado_desde = null, siguiente_intento = null,
+         causa = null, causa_texto = null, cuadre_id = null, cuadre_estado = null, cuadre_diferencias = null, actualizado_en = now()
+   where id = p_item returning * into v_it;
+  update public.conta_alta_bloque set estado = 'en_marcha', acabado_en = null where id = v_b.id and estado = 'acabado';
+  return v_it;
+end $$;
+revoke all on function public._conta_alta_bloque_repetir(uuid) from public, anon, authenticated, service_role;
+
+create or replace function public.conta_alta_bloque_repetir(p_item uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare v_it public.conta_alta_bloque_item; v_nombre text; v_texto text;
+begin
+  select * into v_it from public.conta_alta_bloque_item where id = p_item;
+  if not found then raise exception 'Ese ítem no existe.' using errcode = '22023'; end if;
+  v_nombre := public._conta_alta_bloque_admin(v_it.account_id);
+  v_it := public._conta_alta_bloque_repetir(p_item);
+  v_texto := format('Volver a traer las compras del código %s.', v_it.codigo);
+  insert into public.conta_alta_bloque_ok (lote_id, que, por, por_nombre, texto) values (v_it.lote_id, 'seguir', auth.uid(), v_nombre, v_texto);
+  return jsonb_build_object('item_id', p_item, 'texto', format('El código %s vuelve a la cola: se traen sus compras de ERP10 en las próximas horas de alta. Lo que ya está en Sumied no se repite.', v_it.codigo));
+end $$;
+revoke all on function public.conta_alta_bloque_repetir(uuid) from public, anon;
+grant execute on function public.conta_alta_bloque_repetir(uuid) to authenticated, service_role;
 
 -- 4 · El catálogo: el 19 de gastos computa en la 02, como en ERP10 ───────────────────────────────────────────────────────────
 update public.conta_grupo_estimacion set casilla_130 = '02', no_computa = false

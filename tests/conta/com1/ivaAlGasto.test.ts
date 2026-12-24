@@ -7,6 +7,8 @@ import { casillas303Libro } from '../../../supabase/functions/_shared/erp10Cuadr
 import { libro130, type Datos130 } from '../../../supabase/functions/_shared/erp10Cuadre130'
 import { armarLibro, type FacturaParaLibro, type Grupo } from '../../../supabase/functions/_shared/estimacion/libro'
 import { cuentaResultados } from '../../../src/modules/conta/estimacion/listados'
+import { anotacionesAeat } from '../../../src/modules/conta/estimacion/formatoAeat'
+import { cuadreLibro303, type FilaLibroTrimestre } from '../../../src/modules/conta/impuestos/trimestre'
 
 // 100,00 al 21 %, sin derecho a deducir: ERP10 lleva 100,00 al 18 y 21,00 al 19.
 const fila = (o: Record<string, unknown> = {}) => ({
@@ -89,5 +91,16 @@ describe('COM1 · el libro y la cuenta de resultados', () => {
   it('la cuenta de resultados cuenta lo mismo que el 130', () => {
     const r = cuentaResultados(armar('ingresos', []), armar('gastos', [f]))
     expect(r.porTrimestre.find((x) => x.trimestre === 4)).toMatchObject({ gastos: 12100 })
+  })
+  it('el libro registro para Hacienda no declara deducible ese I.V.A.; el de una corriente, sí', () => {
+    const corriente = { ...f, id: 'r2', gastoErp10: undefined, ivaGasto: undefined }
+    const a = anotacionesAeat(armar('gastos', [f, corriente]), [f, corriente], [{ id: 'a1', code: null, tipo: null, iae: null }] as unknown as Parameters<typeof anotacionesAeat>[2])
+    expect(a.map((x) => [x.taxAmount, x.deductibleAmount])).toEqual([[21, 0], [21, 21]])
+  })
+  it('«Lo comprobado» del 303: la que no se deduce no cuenta en la [29]; si es autoliquidada, sí en la [13]', () => {
+    const fila = (o: Partial<FilaLibroTrimestre>): FilaLibroTrimestre => ({ book: 'received', tax_rate: 21, tax_amount: 21, reverse_charge: false, operation_key: '01', investment_good: false, ...o })
+    const r = cuadreLibro303([fila({}), fila({ tax_amount: 10.5, no_deducible: true }), fila({ tax_amount: 8.4, reverse_charge: true, no_deducible: true })],
+      [{ casilla: '29', valor: 21 }, { casilla: '13', valor: 8.4 }] as Parameters<typeof cuadreLibro303>[1])
+    expect(r.map((x) => [x.casilla, x.libro, x.casa])).toEqual([['13', 8.4, true], ['29', 21, true]])
   })
 })

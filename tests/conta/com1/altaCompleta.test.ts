@@ -21,7 +21,8 @@ describe('COM1 · los lotes', () => {
     expect(vistos).toEqual(filas(100).map((x) => x.numero))
     expect((r.data.recibidas as { nuevas: number }).nuevas).toBe(100)
     expect((r.data.otros as { nuevos: number }).nuevos).toBe(30)
-    expect(tam[0]).toBe(80)
+    // Tras el corte del primero, los demás ya van a la mitad: una sola llamada perdida.
+    expect(tam).toEqual([80, 40, 40, 20, 30])
   })
   it('si sigue cortando con el lote más pequeño, para; y otro error para a la primera', async () => {
     let n = 0
@@ -49,6 +50,11 @@ describe('COM1 · el alta que no está completa', () => {
     expect((v as { causa: string }).causa).toMatch(/^traer_(recibidas|ingresos|bienes)_[0-9a-z]{5}$/)
     expect((v as { texto: string }).texto).toContain('88 compras u otros gastos')
     expect(causaDe(salida({ ok: true, n: 98 }))).toEqual({ tipo: 'ok' })
+  })
+  it('un corte de otro paso va delante: ese se repite solo', () => {
+    const s = salida({ ok: false, n: 10, no_entran: 1 })
+    s.resultado.pasos.ingresos = { ok: false, n: 0, sqlstate: '57014' }
+    expect(causaDe(s)).toMatchObject({ tipo: 'fallo', causa: 'traer_ingresos_57014', pasajero: true })
   })
   it('la pantalla y el resultado del alta lo dicen', () => {
     expect(documentosTraidos({ recibidas: { ok: false, n: 10, no_entran: 88 } })).toBe('recibidas 10 (88 sin entrar)')

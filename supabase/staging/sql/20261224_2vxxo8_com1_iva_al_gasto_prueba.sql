@@ -10,6 +10,8 @@
 --   d. Volver a traer lo mismo no mete nada otra vez.
 --   e. La corriente pasa a llevar su I.V.A. al gasto en ERP10: se corrige y el 303 deja de deducirla.
 --   f. El grupo 19 de gastos computa en la 02 del 130.
+--   g. El alta en bloque (en la asesoría de la semilla P01): las compras que no entran no paran el lote; se vuelve a traer solo con su empresa creada,
+--      por el administrador y sin otro lote abierto, y solo se repiten las compras.
 
 begin;
 do $$ begin
@@ -100,7 +102,54 @@ begin
   raise notice 'COM1 · e · volver a traer corrige el I.V.A. al gasto ✓';
 end $$;
 reset role;
+do $$
+declare emp constant uuid := 'c0e2c031-0000-4000-8000-0000000000e9'; v text;
+begin
+  -- El 390 deduce lo mismo que los 303: nada de la de la UE, que sí se declara.
+  select round(coalesce(sum(l.ded), 0), 2)::text || '|' || round(coalesce(sum(l.cuota), 0), 2)::text into v
+    from public._conta_390_lineas(emp, 2031, null, false, null) l where l.pct = 21 and l.doc = (select si.id from public.supplier_invoice si where si.company_id = emp and si.invoice_number = 'COM1-5');
+  if v !~ '^0.00\|' or v = '0.00|0.00' then raise exception 'PRUEBA COM1 · c: el 390 de la de la UE (deducido|cuota): %', v; end if;
+  raise notice 'COM1 · c · el 390 deduce lo mismo que el 303 ✓';
+end $$;
+
+-- ── g · El alta en bloque ──
+do $$
+declare d constant uuid := 'd5ac0000-0000-4000-8000-0000000000a0'; adm constant uuid := 'd5ac0000-0000-4000-8000-0000000000a1'; emp constant uuid := 'c0e2c031-0000-4000-8000-0000000000d9';
+  l1 uuid := gen_random_uuid(); l2 uuid := gen_random_uuid(); i1 uuid := gen_random_uuid(); i2 uuid := gen_random_uuid(); r jsonb; it public.conta_alta_bloque_item;
+begin
+  if not exists (select 1 from public.accounts where id = d and tax_advisor_since is not null) then raise exception 'PRUEBA COM1 · g: falta la asesoría de la semilla P01.'; end if;
+  delete from public.conta_alta_bloque where account_id = d;
+  insert into public.company (id, account_id, legal_name, tax_id, tax_id_type, entity_kind, is_active) values (emp, d, 'ALTA DE PRUEBA COM1', '00000000T', 'nif_es', 'self_employed', true);
+  insert into public.conta_alta_bloque (id, account_id, estado, n_items, ok_por, ok_por_nombre, ok_en, ok_texto) values (l1, d, 'en_marcha', 2, adm, 'Prueba', now(), 'Prueba COM1');
+  insert into public.conta_alta_bloque_item (id, lote_id, account_id, codigo, orden, regimen, leido_en, estado, company_id, causa, causa_texto, pasos) values
+    (i1, l1, d, '910001', 1, 'simplificada', now(), 'fallo', emp, 'traer_recibidas_fuera', 'Prueba', '{"alta":{"ok":true,"n":1},"recibidas":{"ok":false,"n":10,"no_entran":88},"ingresos":{"ok":true,"n":4},"bienes":{"ok":true,"n":0}}'),
+    (i2, l1, d, '910002', 2, 'simplificada', now(), 'fallo', null, 'erp10_no_existe', 'Prueba', '{}');
+  update public.conta_alta_bloque_item set cuenta_freno = false where id = i2;
+  if public._conta_alta_bloque_freno(l1) then raise exception 'PRUEBA COM1 · g: unas compras que no entran han parado el lote.'; end if;
+  update public.conta_alta_bloque set estado = 'acabado', acabado_en = now() where id = l1;
+
+  perform set_config('request.jwt.claims', json_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
+  begin
+    perform public.conta_alta_bloque_repetir(i1); raise exception 'PRUEBA COM1 · g: quien no es administrador lo ha repetido.' using errcode = 'P0001';
+  exception when sqlstate '42501' then null; end;
+  perform set_config('request.jwt.claims', json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+  begin
+    perform public.conta_alta_bloque_repetir(i2); raise exception 'PRUEBA COM1 · g: ha repetido una sin empresa.' using errcode = 'P0001';
+  exception when sqlstate '55006' then null; end;
+  insert into public.conta_alta_bloque (id, account_id, estado, n_items, ok_por, ok_por_nombre, ok_en, ok_texto) values (l2, d, 'esperando', 1, adm, 'Prueba', now(), 'Prueba COM1');
+  begin
+    perform public.conta_alta_bloque_repetir(i1); raise exception 'PRUEBA COM1 · g: lo ha repetido con otro lote abierto.' using errcode = 'P0001';
+  exception when sqlstate '55006' then null; end;
+  delete from public.conta_alta_bloque where id = l2;
+  r := public.conta_alta_bloque_repetir(i1);
+  select * into it from public.conta_alta_bloque_item where id = i1;
+  if it.estado <> 'pendiente' or it.causa is not null or it.company_id is distinct from emp or (it.pasos #>> '{recibidas,ok}')::boolean or not (it.pasos #>> '{ingresos,ok}')::boolean
+     or r ->> 'texto' not like '%910001 vuelve a la cola%' then raise exception 'PRUEBA COM1 · g: no ha vuelto a la cola: % · %', r, to_jsonb(it); end if;
+  if (select estado from public.conta_alta_bloque where id = l1) <> 'en_marcha' or not exists (select 1 from public.conta_alta_bloque_ok where lote_id = l1 and por = adm and texto like '%910001%') then
+    raise exception 'PRUEBA COM1 · g: el lote no se ha abierto otra vez, o no queda quién lo ha pedido.'; end if;
+  raise notice 'COM1 · g · las compras que no entran no paran el lote y se vuelven a traer ✓';
+end $$;
 do $$ begin
-  raise notice 'PRUEBA COM1: en verde (a, b, c, d, e y f).';
+  raise notice 'PRUEBA COM1: en verde (a a g).';
 end $$;
 rollback;
