@@ -257,6 +257,13 @@ describe('regla 31 · el mismo ejercicio por fichero y por la conexión deja lo 
     await l.traer()
     const porLaConexion = leerCarga([], leidoDeLaConexion(l.estado.datos))
     const a = partes(paraLaBase(porFichero)), b = partes(paraLaBase(porLaConexion))
+    // SOC4 · Lo otro distinto, y a propósito: el total de una factura con retención. El libro lo da entero y la conexión ya
+    // sin la retención. Lo pendiente es el mismo en los dos, y es lo que se compara abajo con el resto de la factura.
+    const conRetencion = b.facturas.filter((f) => f.retencion)
+    expect(conRetencion.map((f) => [f.numero, f.total, f.pendiente])).toEqual(
+      a.facturas.filter((f) => f.retencion).map((f) => [f.numero, f.total - (f.retencion?.importe ?? 0), f.pendiente]))
+    expect(conRetencion.length).toBeGreaterThan(0)
+    b.facturas = b.facturas.map((f) => ({ ...f, total: f.total + (f.retencion?.importe ?? 0) }))
     const cifras = (d: ReturnType<typeof partes>) => ({
       cuentas: d.cuentas.length, terceros: d.terceros.length, asientos: d.asientos.length, apuntes: d.asientos.reduce((s, x) => s + x.apuntes.length, 0),
       debe: d.asientos.reduce((s, x) => s + x.apuntes.reduce((t, y) => t + y.debe, 0), 0), facturas: d.facturas.length, total: d.facturas.reduce((s, x) => s + x.total, 0),
