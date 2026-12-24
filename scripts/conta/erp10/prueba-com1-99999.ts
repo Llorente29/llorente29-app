@@ -38,9 +38,15 @@ for (const cod of CODIGOS) {
   try { await l.asegurarToken() } catch (e) { fallo('abrir', e); continue }
   // El catálogo de grupos de gasto: los campos que no son texto (si computa, casilla…), por código.
   try {
-    for (const g of await leer('/api/grupogastos')) {
-      const id = num(g.Codigo ?? g.Grupo ?? g.CodigoGrupo)
-      if ([18, 19, 20, 27, 29, 30, 31].includes(id)) for (const [x, v] of Object.entries(g)) if (typeof v === 'boolean' || (typeof v === 'number' && Math.abs(v) < 1000)) uno(`c${cod}.cat.g${id}.${x}`, num(v))
+    const gs = await leer('/api/grupogastos')
+    uno(`c${cod}.cat.n`, gs.length)
+    for (const g of gs) {
+      const id = Object.entries(g).find(([x]) => /codigo|^grupo/i.test(x))?.[1]
+      if (![18, 19, 20, 29, 30].includes(num(id))) continue
+      for (const [x, v] of Object.entries(g)) {
+        if (typeof v === 'string' && !/^\d{1,3}$/.test(v.trim())) uno(`c${cod}.cat.g${num(id)}.${x}.texto`, v.trim().length)
+        else uno(`c${cod}.cat.g${num(id)}.${x}`, num(v))
+      }
     }
   } catch (e) { fallo('grupos', e) }
   for (const ej of EJS) {
