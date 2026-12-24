@@ -8,7 +8,7 @@ import { calcular130, CASILLAS_130, type Casillas as Casillas130, type Presentad
 import type { ActividadRenta, ResultadoRenta } from '@/modules/conta/estimacion/renta'
 import { pagosParaLaDeclaracion } from '@/modules/conta/services/rentaLibrosService'
 import { calcular } from '@/modules/conta/renta/motor/calcular'
-import { PARAMETROS_2025 } from '@/modules/conta/renta/motor/parametros2025'
+import { PARAMETROS_2026 } from '@/modules/conta/renta/motor/parametros2026'
 import { columnas, personaNueva, type PersonaRenta, type RentaMesa } from '@/modules/conta/renta/mesa/modelo'
 import { calcularPrerenta, fraseDePrerentas, porPersona, textoAproximado, type EntradaPrerenta, type FilaCandidato } from '@/modules/conta/renta/prerenta/modelo'
 
@@ -100,7 +100,7 @@ describe('REN7 · los 130 que no constan se sacan de los libros', () => {
 describe('REN4 · el cálculo', () => {
   it('es el del motor con los libros, las retenciones y los 130 (el previsto del 4T incluido)', () => {
     const r = calcularPrerenta(entrada())
-    const m = calcular({ '0171': 30_000_00, '0186': 3_000_00, '0599': 1_500_00, '0604': 2_750_00 }, { edad: 46, ccaa: 'MADRID', modalidad: 'simplificada' }, PARAMETROS_2025).casillas
+    const m = calcular({ '0171': 30_000_00, '0186': 3_000_00, '0599': 1_500_00, '0604': 2_750_00 }, { edad: 46, ccaa: 'MADRID', modalidad: 'simplificada' }, PARAMETROS_2026).casillas
     expect(r.resultado).toBe(m['0670'])
     expect(r.detalle).toMatchObject({ porque: null, cuota: m['0595'], rendimiento: m['0231'], retenciones: 1_500_00, pagado: 2_100_00, previsto4T: 650_00 })
     // Los pagos cuentan céntimo a céntimo.
@@ -116,7 +116,10 @@ describe('REN4 · el cálculo', () => {
     expect(con('madrid', null).detalle.faltan.join()).not.toContain('deducciones propias')
     expect(con('', null)).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('No se sabe en qué comunidad') } })
     expect(con('', '48001')).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('su propia renta') } })
-    expect(con('ceuta', null)).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('Vive en Ceuta') } })
+    const ceuta = con('ceuta', null)
+    expect(ceuta.detalle.notas).toContain('Su actividad cuenta como hecha en Ceuta, con su deducción del 60 %.')
+    expect(ceuta.resultado!).toBeLessThan(con('melilla', null).resultado!)
+    expect(con('melilla', null).resultado!).toBeLessThan(con('castilla_la_mancha', null).resultado!)
     // Sin código postal, la provincia de su ficha; con los dos, el código postal. Lo apuntado manda sobre los dos.
     expect(con('', null, 'MADRID').resultado).toBe(con('madrid', null).resultado)
     expect(con('', '45001', 'Madrid').resultado).toBe(con('castilla_la_mancha', null).resultado)
@@ -144,8 +147,11 @@ describe('REN4 · el cálculo', () => {
   it('dice lo que falta y con qué cifras se ha hecho', () => {
     const d = calcularPrerenta(entrada({ hoy: '2026-12-24', familia: [yo({ nacimiento: '' })] })).detalle
     expect(d.faltan).toEqual(expect.arrayContaining(['Lo que quede por apuntar de 2026', 'Presentar el 130 del 4T de 2026', 'Su fecha de nacimiento', 'Si tiene cónyuge, hijos o mayores a cargo']))
-    expect(d.notas.join(' ')).toContain('Con las cifras de 2025')
-    expect(calcularPrerenta(entrada({ ejercicio: 2025 })).detalle.notas.join(' ')).not.toContain('Con las cifras')
+    for (const ejercicio of [2025, 2026]) {
+      const r = calcularPrerenta(entrada({ ejercicio }))
+      expect([r.reglas, r.detalle.notas.join(' ').includes('Con las cifras')]).toEqual([ejercicio, false])
+    }
+    expect(calcularPrerenta(entrada({ ejercicio: 2027 })).detalle.notas).toContain('Con las cifras de 2026: las de 2027 aún no están cargadas.')
     const sin = calcularPrerenta(entrada({ empresas: [{ actividades: [actividad(30_000_00, 0)], pagos: pagosDelAnio(0, [], 1), reciente: true }] })).detalle
     expect(sin.faltan.join()).toContain('no hay ninguno presentado en Sumied')
     expect(sin.notas.join()).toContain('inicio de actividad')
@@ -156,7 +162,7 @@ describe('REN7 · las casas y los alquileres, como en la renta anterior', () => 
   it('suben el resultado lo que dice el motor y se pide confirmarlos', () => {
     const casasAntes = [{ uso: 'habitual' as const, porcentaje: 50 }, { uso: 'disposicion' as const, imputada: 800_00 }, { uso: 'alquilada' as const, neto: 2_400_00 }, { uso: 'disposicion' as const, imputada: 999_00, delConyuge: true as const }]
     const r = calcularPrerenta(entrada({ casasAntes })), sin = calcularPrerenta(entrada())
-    const m = calcular({ '0171': 30_000_00, '0186': 3_000_00, '0155': 800_00, '0156': 2_400_00, '0599': 1_500_00, '0604': 2_750_00 }, { edad: 46, ccaa: 'MADRID', modalidad: 'simplificada' }, PARAMETROS_2025).casillas
+    const m = calcular({ '0171': 30_000_00, '0186': 3_000_00, '0155': 800_00, '0156': 2_400_00, '0599': 1_500_00, '0604': 2_750_00 }, { edad: 46, ccaa: 'MADRID', modalidad: 'simplificada' }, PARAMETROS_2026).casillas
     expect(r.resultado).toBe(m['0670'])
     expect(r.resultado!).toBeGreaterThan(sin.resultado!)
     expect(r.detalle).toMatchObject({ imputado: 800_00, alquileres: 2_400_00 })

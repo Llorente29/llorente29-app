@@ -1,8 +1,7 @@
 // Parámetros del IRPF del ejercicio 2025 (modelo 100), con su cita.
 //
-// Es DATO, no lógica: el motor los recibe como argumento. El ejercicio 2026
-// será otro fichero (o la tabla conta_renta_parametro, que los cargará tal
-// cual) con lo que cambie la orden de 2026. Todos los importes en céntimos.
+// Es DATO, no lógica: el motor los recibe como argumento. Lo que cambia en
+// 2026 está en parametros2026.ts. Todos los importes en céntimos.
 
 import { autonomicos2025 } from './autonomicas2025'
 import type { PlazosArrastre } from './arrastres'
@@ -91,7 +90,20 @@ export interface Parametros {
   /** Art. 32.3: reducción por inicio de actividad. */
   inicioActividad: number
   /** Art. 30.2.4.ª: gastos de difícil justificación en simplificada. */
-  dificilJustificacion: { porcentaje: number; tope: number }
+  dificilJustificacion: { porcentaje: number; tope: number; /** El de las actividades de Ceuta, si es otro (2026). */ porcentajeCeuta?: number }
+  /** Art. 68.6: alquiler de la vivienda habitual (desde 2026). La base máxima baja por encima de `desde` y se acaba en `hasta`. */
+  alquilerVivienda?: { porcentaje: number; baseMaxima: number; desde: number; hasta: number; pendiente: number }
+  /** DA 62.ª: instalación de autoconsumo en un inmueble propio o en el edificio (solo 2026), en %. */
+  autoconsumo?: { propio: number; edificio: number; baseMaxima: number }
+  /** Art. 68.1: acciones de empresas de nueva o reciente creación. */
+  nuevasEmpresas: { porcentaje: number; baseMaxima: number }
+  /** DA 50.ª: obras de eficiencia energética. DA 58.ª: coche eléctrico y punto de recarga. */
+  eficiencia: Record<'demanda' | 'consumo' | 'edificio', { porcentaje: number; baseMaxima: number }>
+  electrico: Record<'vehiculo' | 'recarga', { porcentaje: number; baseMaxima: number }>
+  /** Art. 68.4: rentas de Ceuta, Melilla y La Palma, en %. */
+  ceutaMelilla: number
+  /** Art. 48: lo negativo de las ganancias de la base general contra los rendimientos, en %. */
+  compensacionGeneral: number
   /** Art. 84.2: reducción por tributación conjunta. */
   conjunta: { matrimonio: number; monoparental: number }
   /** Art. 49: compensación cruzada en la base del ahorro. */
@@ -175,6 +187,11 @@ export const PARAMETROS_2025: Parametros = {
   inicioActividad: 20,
   // DJ1 · De la tabla por ejercicio (estimacion/dificilJustificacion.ts), la misma que lee el 130.
   dificilJustificacion: { porcentaje: dificilJustificacionDe(2025).porcentaje, tope: dificilJustificacionDe(2025).tope },
+  nuevasEmpresas: { porcentaje: 50, baseMaxima: 100_000_00 },
+  eficiencia: { demanda: { porcentaje: 20, baseMaxima: 5_000_00 }, consumo: { porcentaje: 40, baseMaxima: 7_500_00 }, edificio: { porcentaje: 60, baseMaxima: 5_000_00 } },
+  electrico: { vehiculo: { porcentaje: 15, baseMaxima: 20_000_00 }, recarga: { porcentaje: 15, baseMaxima: 4_000_00 } },
+  ceutaMelilla: 60,
+  compensacionGeneral: 25,
   conjunta: { matrimonio: 3_400_00, monoparental: 2_150_00 },
   compensacionAhorro: 25,
   arrastres: {

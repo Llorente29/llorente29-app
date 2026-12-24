@@ -17,8 +17,10 @@
 export type ClaveModulo =
   | 'asalariado' | 'no_asalariado' | 'carga' | 'superficie' | 'superficie_independiente' | 'superficie_no_independiente' | 'energia'
   | 'distancia' | 'potencia' | 'mesas' | 'barra' | 'maquinas_a' | 'maquinas_b'
-/** Índices correctores especiales de la instrucción 2.3 a) que puede llevar el epígrafe: a.2 autotaxis, a.4 mercancías. */
-export type FamiliaIndices = 'transporte_mercancias' | 'autotaxis' | null
+  // MOT2 (24/12) · Solo los usa la Renta (src/modules/conta/renta/motor/modulos2026.ts): el 131 no carga aún esos epígrafes.
+  | 'asalariado_fabricacion' | 'asalariado_resto' | 'superficie_fabricacion' | 'superficie_horno' | 'carga_kg' | 'potencia_fiscal' | 'plazas' | 'asientos' | 'vehiculos'
+/** Índices correctores especiales de la instrucción 2.3 a) que puede llevar el epígrafe: a.1 quioscos de prensa, a.2 autotaxis, a.3 viajeros, a.4 mercancías. */
+export type FamiliaIndices = 'transporte_mercancias' | 'autotaxis' | 'quioscos_prensa' | 'viajeros' | null
 
 /** `unidad`: como se enseña al teclear, en plural. */
 export interface ModuloOrden { clave: ClaveModulo; texto: string; unidad: string; importe: number }

@@ -271,8 +271,8 @@ describe('Las demás comunidades de régimen común (2025)', () => {
   it.each(Object.entries(CUOTAS))('%s: la escala da la cuota del manual', (clave, [base, cuota]) => {
     expect(Math.abs(aplicarEscala(base, P.autonomicos[clave].escalaGeneral) - cuota)).toBeLessThanOrEqual(1)
   })
-  it('están todas menos Ceuta y Melilla, y solo con lo suyo', () => {
-    expect(Object.keys(P.autonomicos).sort()).toEqual([...Object.keys(CUOTAS), 'MADRID'].sort())
+  it('están todas, y solo con lo suyo', () => {
+    expect(Object.keys(P.autonomicos).sort()).toEqual([...Object.keys(CUOTAS), 'MADRID', 'CEUTA', 'MELILLA'].sort())
     const min = (ccaa: string, d: Partial<Datos> = {}) => { const c = calcular({ '0003': 30_000_00 }, { edad: 45, ccaa, ...d }, P).casillas; return [c['0512'], c['0514'], c['0518']] }
     expect(min('CATALUNA')[0]).toBe(5_550_00)
     expect(min('VALENCIANA', { descendientes: [{ edad: 8 }] })).toEqual([6_105_00, 2_640_00, undefined])
@@ -294,6 +294,6 @@ describe('Ganancias que no vienen de una venta (arts. 33 y 45)', () => {
   it('en la conjunta se suma lo de los dos', () => {
     const m = (otrasGanancias: Datos['otrasGanancias']): Miembro => ({ entrada: { '0003': 25_000_00 }, datos: { edad: 40, ccaa: 'MADRID', otrasGanancias } })
     const c = armarConjunta({ miembros: [m({ juego: { ganado: 300_00, perdido: 0 } }), m({ juego: { ganado: 0, perdido: 100_00 }, demas: 50_00 })] }, P)
-    expect('datos' in c && c.datos.otrasGanancias).toEqual({ juego: { ganado: 300_00, perdido: 100_00 }, demas: 50_00 })
+    expect('datos' in c && c.datos.otrasGanancias).toEqual({ juego: { ganado: 300_00, perdido: 100_00 }, demas: 50_00, perdidas: 0 })
   })
 })

@@ -142,7 +142,6 @@ export const paraGuardar = (ps: readonly PersonaRenta[]) => ps.map((p) => ({
 }))
 /** La edad al acabar el ejercicio: es la que mira Hacienda para los mínimos. */
 export const edadAlCierre = (nacimiento: string, ejercicio: number): number | null => (/^\d{4}-/.test(nacimiento) ? ejercicio - Number(nacimiento.slice(0, 4)) : null)
-export { calculaSumied } from './comunidades'
 
 // ── Presentada ──
 /** «1.234,56» → 123456; null si no es un importe. */

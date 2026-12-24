@@ -77,7 +77,16 @@ function juntaGanancias(ms: readonly Miembro[]): Datos['otrasGanancias'] {
   const l = ms.flatMap((m) => m.datos.otrasGanancias ?? [])
   if (!l.length) return undefined
   const j = l.flatMap((x) => x.juego ?? []), de = (k: 'ganado' | 'perdido') => j.reduce((a, x) => a + x[k], 0)
-  return { ...(j.length ? { juego: { ganado: de('ganado'), perdido: de('perdido') } } : {}), demas: l.reduce((a, x) => a + (x.demas ?? 0), 0) }
+  return { ...(j.length ? { juego: { ganado: de('ganado'), perdido: de('perdido') } } : {}), demas: l.reduce((a, x) => a + (x.demas ?? 0), 0), perdidas: l.reduce((a, x) => a + (x.perdidas ?? 0), 0) }
+}
+
+/** Objetos de importes (deducciones estatales, rentas de Ceuta…), sumados clave a clave: los límites son los mismos que en la individual (art. 84.1). */
+function sumaObjetos<T extends object>(xs: (T | undefined)[]): T | undefined {
+  const l = xs.filter((x): x is T => !!x)
+  if (!l.length) return undefined
+  const r: Record<string, unknown> = {}
+  for (const x of l) for (const [k, y] of Object.entries(x)) r[k] = typeof y === 'number' ? ((r[k] as number | undefined) ?? 0) + y : y
+  return r as T
 }
 
 /** Datos de la individual de un miembro. */
@@ -101,6 +110,10 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
     if (!(u.descendientes ?? []).some((d) => d.edad < 18)) return { sinConjunta: 'Sin hijos menores no hay unidad familiar monoparental' }
   }
   const conActividad = ms.filter((m) => hayActividad(m.entrada) || m.datos.actividades?.length)
+  const zonas = new Set(ms.flatMap((m) => m.datos.ceutaMelilla?.zona ?? []))
+  if (zonas.size > 1) return { sinConjunta: 'Uno tiene rentas de Ceuta o Melilla y el otro de La Palma: esa conjunta se hace a mano' }
+  const enCeuta = conActividad.filter((m) => m.datos.actividadEnCeuta).length
+  if (enCeuta && enCeuta < conActividad.length) return { sinConjunta: 'Solo uno tiene la actividad en Ceuta, y los gastos de difícil justificación son distintos: esa conjunta se hace a mano' }
 
   // Las rentas se suman, salvo las actividades: la primera que haya va en las
   // casillas de la conjunta y las demás como actividades aparte, cada una con
@@ -127,8 +140,8 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
   ms.forEach((m, i) => {
     const ps = m.datos.previsionSocial
     if (!ps) return
-    const r = calcular(m.entrada, datosIndividual(u, i), p).casillas
-    const rendimientos = Math.max(0, r['0022'] ?? 0) + Math.max(0, r['0224'] ?? 0)
+    const r = calcular(m.entrada, datosIndividual(u, i), p)
+    const rendimientos = Math.max(0, r.casillas['0022'] ?? 0) + Math.max(0, r.rendimientoActividades ?? 0)
     for (const a of Array.isArray(ps) ? ps : [ps]) prevision.push({ ...a, rendimientos: a.rendimientos ?? rendimientos, titular: i })
   })
   const arrastresConjunta = ms.flatMap((m, i) => (m.datos.arrastres ?? []).map((x) => ({ ...x, titular: i })))
@@ -146,6 +159,11 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
     titularActividad: principal >= 0 ? principal : undefined,
     descendientes: familiaUnidad(u.descendientes),
     ascendientes: familiaUnidad(u.ascendientes),
+    modulos: ms.flatMap((m, i) => (m.datos.modulos ?? []).map((a) => ({ ...a, titular: i }))),
+    agrarias: ms.flatMap((m, i) => (m.datos.agrarias ?? []).map((a) => ({ ...a, titular: i }))),
+    actividadEnCeuta: enCeuta > 0 || undefined,
+    deduccionesEstatales: sumaObjetos(ms.map((m) => m.datos.deduccionesEstatales)),
+    ceutaMelilla: sumaObjetos(ms.map((m) => m.datos.ceutaMelilla)),
     maternidad: junta((d) => d.maternidad),
     aCargo: junta((d) => d.aCargo),
     otrasGanancias: juntaGanancias(ms),

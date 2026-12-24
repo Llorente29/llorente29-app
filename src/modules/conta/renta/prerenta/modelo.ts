@@ -2,15 +2,15 @@
 //
 // REN4 · La pre-renta de un autónomo: de sus libros y de la familia apuntada en la mesa, un resultado APROXIMADO y lo que falta para el de
 // verdad. Sin red ni pantalla (tests/unit/modules/conta/renta/prerenta.test.ts). Reglas de la casa:
-//   · se calcula con el motor de Renta y las cifras de 2025, y se dice: las de 2026 aún no están cargadas;
-//   · con las comunidades que el motor conoce (todas menos Ceuta y Melilla). Sin saberla, no hay cifra: se dice por qué;
+//   · se calcula con el motor de Renta y las cifras de su ejercicio; si aún no están cargadas, con las últimas, y se dice;
+//   · sin saber la comunidad no hay cifra: se dice por qué. En Ceuta y Melilla, la actividad cuenta como hecha allí;
 //   · lo que no se sabe no se inventa: va a la lista de lo que falta. Ante la duda, lo que menos devuelve (los hijos, a medias).
 import type { PagosDelAnio } from '@/modules/conta/estimacion/librosRenta'
 import { entradaMotor, type ActividadRenta } from '@/modules/conta/estimacion/renta'
 import { calcular, type Casillas, type Datos } from '@/modules/conta/renta/motor/calcular'
-import { PARAMETROS_2025 } from '@/modules/conta/renta/motor/parametros2025'
+import { parametrosDe } from '@/modules/conta/renta/motor/parametros2026'
 import type { CasaAnterior } from '@/modules/conta/renta/anterior/modelo100'
-import { calculaSumied, comunidadDe, MADRID, nombreComunidad } from '@/modules/conta/renta/mesa/comunidades'
+import { comunidadDe, MADRID, nombreComunidad } from '@/modules/conta/renta/mesa/comunidades'
 import { edadAlCierre, textoResultado, type PersonaRenta } from '@/modules/conta/renta/mesa/modelo'
 
 /** El primer ejercicio que se puede estimar: antes de 2025 las cifras eran otras. */
@@ -64,7 +64,7 @@ export function deLasCasas(casas: readonly CasaAnterior[]): { imputado: number; 
 const importe = (cents: number) => `${Math.round(cents / 100).toLocaleString('es-ES', { useGrouping: 'always' } as Intl.NumberFormatOptions)} €`
 
 export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
-  const p = PARAMETROS_2025
+  const p = parametrosDe(e.ejercicio)
   const suma = (f: (x: EmpresaPrerenta) => number) => e.empresas.reduce((s, x) => s + f(x), 0)
   const actividades = e.empresas.flatMap((x) => x.actividades)
   const retenciones = suma((x) => x.pagos.retenciones), pagado = suma((x) => x.pagos.pagado), estimado = suma((x) => x.pagos.estimado)
@@ -72,6 +72,7 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   const previsto4T = previstos.length ? previstos.reduce((s, x) => s + x, 0) : null
   const yo = e.familia.find((x) => x.papel === 'declarante')
   const vive = dondeVive(e.familia, e.codigoPostal, e.provincia)
+  const enCeutaOMelilla = vive.comunidad === 'ceuta' || vive.comunidad === 'melilla'
 
   const casas = e.casasAntes ? deLasCasas(e.casasAntes) : null, antes = e.ejercicio - 1
 
@@ -97,7 +98,8 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   if (casas?.alquileres) notas.push(`Sus alquileres cuentan como en ${antes}: ${importe(casas.alquileres)} netos.`)
   if (previsto4T) notas.push('El 130 del 4T no está presentado: se cuenta lo que saldría hoy.')
   if (!vive.apuntada && vive.comunidad) notas.push(`Se toma ${nombreComunidad(vive.comunidad)} por su domicilio fiscal.`)
-  if (vive.comunidad && vive.comunidad !== MADRID && calculaSumied(vive.comunidad)) faltan.push(`Las deducciones propias de ${nombreComunidad(vive.comunidad)}: no se cuentan`)
+  if (vive.comunidad && vive.comunidad !== MADRID && !enCeutaOMelilla) faltan.push(`Las deducciones propias de ${nombreComunidad(vive.comunidad)}: no se cuentan`)
+  if (enCeutaOMelilla) notas.push(`Su actividad cuenta como hecha en ${nombreComunidad(vive.comunidad!)}, con su deducción del ${p.ceutaMelilla} %.`)
   if (!yo?.nacimiento) notas.push('Sin su edad, se calcula como si tuviera menos de 65 años.')
   const hijos = e.familia.filter((x) => x.papel === 'descendiente')
   const conEdad = hijos.flatMap((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio); const grado = (x.discapacidad ?? 0) >= 33 ? x.discapacidad! : undefined; return n != null && n >= 0 && (n < 25 || grado) && !x.fallecimiento ? [{ edad: n, ...(grado ? { grado } : {}) }] : [] })
@@ -109,29 +111,28 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   if (conEdad.length > 2) faltan.push('Si tiene título de familia numerosa: son 1.200 € al año o más, y no se cuentan')
   if (e.familia.some((x) => x.papel === 'conyuge')) notas.push('Es la individual: sin los ingresos del cónyuge no se puede comparar con la conjunta.')
   if (e.empresas.some((x) => x.reciente)) notas.push('Empezó hace poco: si le toca la reducción por inicio de actividad, saldrá mejor.')
-  if (e.ejercicio !== p.ejercicio) {
-    notas.push(`Con las cifras de ${p.ejercicio}: las de ${e.ejercicio} aún no están cargadas.`)
-    if (e.ejercicio === 2026 && actividades.some((a) => a.modalidad === 'simplificada')) notas.push('En 2026 suben los gastos de difícil justificación, así que por ahí saldrá algo mejor.')
-  }
+  if (e.ejercicio !== p.ejercicio) notas.push(`Con las cifras de ${p.ejercicio}: las de ${e.ejercicio} aún no están cargadas.`)
 
   // ── El cálculo ──
   const base = { rendimiento: 0, cuota: null as number | null, retenciones, pagado, previsto4T, estimado, imputado: casas?.imputado ?? 0, alquileres: casas?.alquileres ?? 0, sin130, faltan, notas }
   const nada = (porque: string, rendimiento = actividades.reduce((s, a) => s + (a.casillas['0224'] ?? 0), 0)): ResultadoPrerenta => ({ resultado: null, reglas: p.ejercicio, detalle: { ...base, porque, rendimiento } })
   if (vive.foral) return nada('Su domicilio fiscal está en el País Vasco o Navarra, que tienen su propia renta. Si vive en otra comunidad, apúntala en su familia.')
   if (!vive.comunidad) return nada('No se sabe en qué comunidad vive. Apúntala en su familia y vuelve a calcular.')
-  if (!calculaSumied(vive.comunidad)) return nada(`Vive en ${nombreComunidad(vive.comunidad)}, y Sumied todavía no calcula su deducción propia.`)
   if (yo?.fallecimiento) return nada('Consta un fallecimiento: esa renta se hace a mano.')
   const [primera, ...resto] = actividades
   if (!primera) return nada('No hay ingresos ni gastos que calcular.')
   const entrada: Casillas = { ...entradaMotor(primera), '0599': retenciones, '0604': pagado + estimado + (previsto4T ?? 0), ...(casas?.imputado ? { '0155': casas.imputado } : {}), ...(casas?.alquileres ? { '0156': casas.alquileres } : {}) }
   const datos: Datos = {
+    ...(vive.comunidad === 'ceuta' ? { actividadEnCeuta: true } : {}),
     edad: (yo && edadAlCierre(yo.nacimiento, e.ejercicio)) ?? 40, ccaa: vive.comunidad.toUpperCase(), modalidad: primera.modalidad,
     ...((yo?.discapacidad ?? 0) >= 33 ? { discapacidad: { grado: yo!.discapacidad! } } : {}),
     ...(resto.length ? { actividades: resto.map((a) => ({ casillas: entradaMotor(a), modalidad: a.modalidad })) } : {}),
     ...(conEdad.length ? { descendientes: conEdad.map((x) => ({ ...x, parte: 0.5 })) } : {}),
   }
   try {
-    const c = calcular(entrada, datos, p).casillas
+    const sinCeuta = calcular(entrada, datos, p).casillas
+    // La deducción va sobre lo que gana allí: el rendimiento de la actividad ya reducido, que sale del primer cálculo.
+    const c = enCeutaOMelilla ? calcular(entrada, { ...datos, ceutaMelilla: { zona: 'ceuta_melilla', general: sinCeuta['0235'] ?? 0 } }, p).casillas : sinCeuta
     return { resultado: c['0670'] ?? 0, reglas: p.ejercicio, detalle: { ...base, porque: null, rendimiento: c['0231'] ?? 0, cuota: c['0595'] ?? 0 } }
   } catch (x) { return nada((x as Error).message) }
 }

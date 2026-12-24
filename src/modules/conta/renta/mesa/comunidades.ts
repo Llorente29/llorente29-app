@@ -24,5 +24,3 @@ export function comunidadDe(codigoPostal: string | null, provincia: string | nul
   const p = provincia?.trim() ?? ''
   return /^\d{1,2}$/.test(p) ? DE_PROVINCIA[p.padStart(2, '0')] ?? null : /^(comunidad de )?madrid$/i.test(p) ? 'madrid' : null
 }
-/** Ceuta y Melilla tienen su propia deducción, que el motor no hace. */
-export const calculaSumied = (comunidad: string | null) => comunidad !== 'ceuta' && comunidad !== 'melilla'

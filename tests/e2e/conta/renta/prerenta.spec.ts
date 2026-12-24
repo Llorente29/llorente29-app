@@ -95,15 +95,14 @@ test('pre-rentas: preparar varias, ver lo que falta, volver a calcular y el enla
   await pre.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `docs/conta/capturas/renta/prerenta-panel-${info.project.name}.png` })
 
-  // Cambia la familia: la pre-renta es de antes, y con una comunidad que el motor no hace (Ceuta) no hay cifra.
+  // Cambia la familia: la pre-renta es de antes, y al volver a calcular va con lo de la comunidad nueva (Ceuta y su deducción).
   await panel.getByRole('button', { name: 'Apuntar cónyuge e hijos' }).click()
   const familia = page.getByRole('dialog', { name: `La familia de ${ana}` })
   await familia.getByRole('combobox', { name: /^Dónde vivía/ }).selectOption('ceuta')
   await familia.getByRole('button', { name: 'Guardar la familia' }).click()
   await expect(pre).toContainText('Algo ha cambiado en esta renta después de calcularla')
   await pre.getByRole('button', { name: 'Volver a calcular' }).click()
-  await expect(page.locator('.tar-tostada')).toContainText('sin cifra: Vive en Ceuta')
-  await expect(pre).toContainText('Sumied todavía no calcula su deducción propia')
+  await expect(pre).toContainText('Su actividad cuenta como hecha en Ceuta, con su deducción del 60 %')
   await expect(pre).not.toContainText('Algo ha cambiado')
 
   // El enlace de los avisos y las tareas a su ficha del CRM abre la mesa.
