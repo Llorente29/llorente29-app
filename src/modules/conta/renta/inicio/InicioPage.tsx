@@ -20,6 +20,7 @@ import { useGuia } from '@/modules/conta/renta/mesa/useGuia'
 import { useHacer } from '@/modules/conta/renta/mesa/useHacer'
 import { euros } from '@/modules/conta/renta/pantalla/formato'
 import { MarcoRenta } from '@/modules/conta/renta/pantalla/MarcoRenta'
+import { PRIMER_EJERCICIO } from '@/modules/conta/renta/prerenta/modelo'
 import { comparar } from '@/modules/conta/crm/embudos/modelo'
 import { campania, loPresentado, loQueToca, porCiento, reparto, type ClaveToca } from './modelo'
 import '@/modules/conta/crm/tareas/tareas.css'
@@ -87,7 +88,7 @@ function Inicio({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nom
           {leyendo ? <h1>{error ? 'No se ha podido leer todo' : 'Mirando qué toca…'}</h1> : <>
             <h1>{actual ? <><small>Lo siguiente</small>{actual.titulo}</> : 'No queda nada por adelantar'}</h1>
             <p>{actual ? actual.explica : 'Cuando algo cambie, saldrá aquí.'}</p>
-            <div className="rin-botones">{actual && botonDe(actual, 'rin-boton rin-principal')}<Link className="rin-boton" to={mesa()}>Ver las declaraciones</Link></div>
+            <div className="rin-botones">{actual && botonDe(actual, 'rin-boton rin-principal')}<Link className="rin-boton" to={mesa()}>Ver las declaraciones</Link>{ejercicio >= PRIMER_EJERCICIO && <Link className="rin-boton" to={mesa({ traer: '1' })}>Traer rentas de {ejercicio - 1}</Link>}</div>
           </>}
         </div>
         <div className="rin-plazo">

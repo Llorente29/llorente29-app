@@ -9,8 +9,10 @@
 //        (fechaGasto130)—, más la amortización: BIE1, la de las fichas de bienes de inversión de las actividades que las
 //        tienen (bienes.ts, acumulada al trimestre) y, de las que no, la del año tecleada en la ficha (una cuarta parte por
 //        trimestre, acumulada) y,
-//        en directa simplificada, el 5 % de provisiones y gastos de difícil justificación sobre el rendimiento neto
-//        (01 − gastos − amortización, si es positivo), con el límite de 2.000 € al año. En directa normal no existe.
+//        en directa simplificada, las provisiones y gastos de difícil justificación sobre el rendimiento neto
+//        (01 − gastos − amortización, si es positivo): DJ1, el porcentaje y el tope del ejercicio y trimestre
+//        (dificilJustificacion.ts: 5 % y 2.000 € por regla general; 10 % y 3.000 € en el 4T de 2026 con la llave de 2026
+//        del RDL 43/2026 encendida). En directa normal no existe.
 //   03 = 01 − 02 · 04 = 20 % de 03 si es positiva (19 % desde 2027 con el RDL 43/2026: P27) · 05 = suma de las 07 positivas de los trimestres anteriores presentados
 //        (en Sumied o traídos de ERP10), menos sus 16 · 06 = retenciones del libro de ingresos, acumuladas ·
 //   07 = 04 − 05 − 06 · 08–11 (agrícolas): no tiene · 12 = 07 + 11, si es negativa, cero · 13 = minoración del art. 110.3 c)
@@ -24,6 +26,7 @@
 
 import type { Regimen } from './regimen.ts'
 import type { Trimestre } from './libro.ts'
+import { dificilJustificacion130, type DificilJustificacion } from './dificilJustificacion.ts'
 
 export type Casilla = '01' | '02' | '03' | '04' | '05' | '06' | '07' | '08' | '09' | '10' | '11' | '12' | '13' | '14' | '15' | '16' | '17' | '18' | '19'
 export const CASILLAS_130: readonly Casilla[] = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12', '13', '14', '15', '16', '17', '18', '19']
@@ -31,9 +34,6 @@ export const CASILLAS_130: readonly Casilla[] = ['01', '02', '03', '04', '05', '
 export const CASILLAS_AGRICOLAS: readonly Casilla[] = ['08', '09', '10', '11']
 
 export type Casillas = Record<Casilla, number>
-
-/** El límite anual del 5 % de provisiones y gastos de difícil justificación (art. 30.2.4.ª del Reglamento del IRPF), en céntimos. */
-export const TOPE_DIFICIL = 200000
 
 /** Un 130 de un trimestre anterior del mismo año, presentado (en Sumied o en ERP10): sus casillas en céntimos. */
 export interface Presentado { trimestre: Trimestre; casillas: Casillas; origen: 'sumied' | 'erp10'; presentadoEl: string; /** Cuándo se marcó presentado (ISO, con hora): lo que entró después no cambia lo presentado. */ presentadoEn: string }
@@ -57,6 +57,10 @@ export interface Entrada130 {
   anteriores: readonly Presentado[]
   /** El rendimiento neto del año anterior (null: sin poner). */
   rendimientoAnterior: number | null
+  /** DJ1 · El año del 130: decide el porcentaje y el tope de la difícil justificación. */
+  ejercicio: number
+  /** DJ1 · ¿Llave de 2026 del RDL 43/2026 encendida? Sin poner: RDL_43_2026_EN_2026 (lo cambian las pruebas). */
+  llave2026?: boolean
   /** P27 · El porcentaje de la casilla 04 (pagoFraccionado130.ts: 20, o 19 desde 2027 con el RDL 43/2026). Sin poner: 20. */
   porcentajePago?: number
 }
@@ -68,11 +72,13 @@ export interface Desglose {
   /** BIE1 · De ella, la de las fichas de bienes de inversión y la tecleada en la ficha de la actividad. */
   amortizacionFichas: number
   amortizacionTecleada: number
-  /** 01 − gastos − amortización: sobre lo que se calcula el 5 %. */
+  /** 01 − gastos − amortización: sobre lo que se calcula la difícil justificación. */
   diferencia: number
   dificil: number
-  /** El 5 % se quedó en el tope de 2.000 €. */
+  /** La difícil justificación se quedó en el tope del año. */
   dificilTopado: boolean
+  /** DJ1 · El porcentaje, el tope y la norma de la difícil justificación que se aplicaron. */
+  dificilRegla: DificilJustificacion
   /** Las 07 de los anteriores que cuentan en la 05 (y las que no, por negativas). */
   de05: { trimestre: Trimestre; c07: number; c16: number; cuenta: boolean; origen: 'sumied' | 'erp10' }[]
   /** Los trimestres anteriores que no están presentados: la 05 no los cuenta. */
@@ -83,7 +89,6 @@ export interface Desglose {
   porcentajePago: number
 }
 
-const r5 = (c: number) => Math.round((c * 5) / 100)
 
 /** La amortización acumulada al trimestre: una cuarta parte del año por trimestre (la última se queda con el céntimo). */
 export function amortizacionAcumulada(anual: number, t: Trimestre): number {
@@ -136,9 +141,11 @@ export function calcular130(e: Entrada130): { casillas: Casillas; desglose: Desg
   const fichas = e.amortizacionFichas ?? 0
   const amort = tecleada + fichas
   const diferencia = c01 - e.gastosComputables - amort
-  // 5 % en directa simplificada, sobre el rendimiento neto previo positivo; tope anual de 2.000 €.
-  const bruto = e.regimen === 'directa_simplificada' && diferencia > 0 ? r5(diferencia) : 0
-  const dificil = Math.min(bruto, TOPE_DIFICIL)
+  // Difícil justificación en directa simplificada, sobre el rendimiento neto previo positivo, con el porcentaje y el tope del
+  // ejercicio y trimestre (DJ1).
+  const dj = dificilJustificacion130(e.ejercicio, t, e.llave2026)
+  const bruto = e.regimen === 'directa_simplificada' && diferencia > 0 ? Math.round((diferencia * dj.porcentaje) / 100) : 0
+  const dificil = Math.min(bruto, dj.tope)
   const c02 = e.gastosComputables + amort + dificil
   const c03 = c01 - c02
   const pct = e.porcentajePago ?? 20
@@ -164,7 +171,7 @@ export function calcular130(e: Entrada130): { casillas: Casillas; desglose: Desg
   const c19 = c17 - c18
   return {
     casillas: { '01': c01, '02': c02, '03': c03, '04': c04, '05': c05, '06': c06, '07': c07, '08': c08, '09': c09, '10': c10, '11': c11, '12': c12, '13': c13, '14': c14, '15': c15, '16': c16, '17': c17, '18': c18, '19': c19 },
-    desglose: { gastos: e.gastosComputables, amortizacion: amort, amortizacionFichas: fichas, amortizacionTecleada: tecleada, diferencia, dificil, dificilTopado: bruto > TOPE_DIFICIL, de05, faltanAnteriores, minoracion: min, negativosPendientes, porcentajePago: pct },
+    desglose: { gastos: e.gastosComputables, amortizacion: amort, amortizacionFichas: fichas, amortizacionTecleada: tecleada, diferencia, dificil, dificilTopado: bruto > dj.tope, dificilRegla: dj, de05, faltanAnteriores, minoracion: min, negativosPendientes, porcentajePago: pct },
   }
 }
 

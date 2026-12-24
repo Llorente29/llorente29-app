@@ -1,0 +1,38 @@
+{
+ "_que": "SOC4 · las tres primeras sociedades · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T06:46Z",
+ "tanda": {
+  "supabase/migrations/20261224T1900_c69pce_soc4_compra_en_otra_empresa.sql": "c3a07d6fdec7fafda3e3e83f25571334",
+  "supabase/migrations/20261224T1910_c69pce_soc4_primeras_tres.sql": "0654c97be619ae43c23691451b10fca2"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company",
+   "public.conta_alta_sociedad",
+   "public.document_activity",
+   "public.import_run",
+   "public.journal_entry",
+   "public.supplier_invoice",
+   "public.supplier_invoice_tax"
+  ],
+  "funciones": [
+   "public.conta_alta_sociedad_empresa(uuid,uuid,jsonb)"
+  ],
+  "filas": {
+   "public.company": 338,
+   "public.conta_alta_sociedad": 3,
+   "public.document_activity": 4118,
+   "public.import_run": 29,
+   "public.journal_entry": 53130,
+   "public.supplier_invoice": 43907,
+   "public.supplier_invoice_tax": 47601
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

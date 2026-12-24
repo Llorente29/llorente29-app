@@ -85,6 +85,8 @@ export interface Factura {
   /** La suma del «Total Factura» de sus filas (viene repartido por fila). */
   total: number
   retencion: { tipo: number | null; importe: number } | null
+  /** SOC4 · El total ya viene sin la retención: es lo que se paga. Así lo da ERP10 por la conexión; en el libro en Excel, el total va entero. */
+  totalSinRetencion?: boolean
 }
 
 export interface LibroLeido { facturas: Factura[]; filas: number; avisos: string[] }

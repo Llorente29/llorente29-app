@@ -13,4 +13,5 @@ tests/e2e/conta/crm/indicadores.spec.ts
 tests/e2e/conta/renta/inicio.spec.ts
 tests/e2e/conta/renta/mesa.spec.ts
 tests/e2e/conta/renta/prerenta.spec.ts
+tests/e2e/conta/renta/anterior.spec.ts
 tests/e2e/conta/crm/carteras.spec.ts

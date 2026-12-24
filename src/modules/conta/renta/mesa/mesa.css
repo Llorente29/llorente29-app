@@ -28,6 +28,9 @@
 @media (max-width: 560px) { .mesa-gente label > small { grid-column: 2; } .mesa-aparte { padding: 16px; } }
 .mesa-abrir:focus { outline: none; }
 .mesa-explica { margin: 0; font-size: var(--s-t-s); }
+.mesa-ficheros { justify-self: start; position: relative; cursor: pointer; }
+.mesa-ficheros input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.mesa-ficheros:has(input:focus-visible) { outline: 2px solid var(--s-accion); outline-offset: 2px; }
 .mesa-nadie { padding: 10px 12px; margin: 0; }
 .mesa-progreso { width: 100%; accent-color: var(--s-accion); }
 .mesa-gente .mesa-salida { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 12px; font-size: var(--s-t-s); }

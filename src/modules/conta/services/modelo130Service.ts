@@ -22,7 +22,7 @@ import { anotacionesPersonal } from '@/modules/conta/estimacion/bienes'
 import { leerExistencias, leerPersonal } from '@/modules/conta/services/bienesService'
 import { anotacionesExistencias } from '@/modules/conta/estimacion/existencias'
 import { casillasAEuros, casillasDeEuros, fechaGasto130, fechaRecibida130, type Casillas, type Presentado } from '@/modules/conta/estimacion/modelo130'
-import type { Referencia130 } from '@/modules/conta/estimacion/pagoFraccionado130'
+import { referenciaDeFila, type Referencia130 } from '@/modules/conta/estimacion/pagoFraccionado130'
 
 type Fila = Record<string, unknown>
 const txt = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : null)
@@ -323,13 +323,7 @@ export async function leerRentaReferencia(accountId: string, companyId: string, 
     if (noExiste(r.error as { code?: string; message: string })) return null
     throw new Error(mensaje('No se ha podido leer la Renta de referencia del 130', r.error))
   }
-  const f = r.data as Fila | null
-  if (!f) return null
-  const c = (v: unknown) => (v == null ? null : cent(v as number))
-  return {
-    cifraNegocios: c(f.renta_cifra_negocios), diasActividad: f.renta_dias_actividad == null ? null : Number(f.renta_dias_actividad),
-    sinActividad: f.renta_sin_actividad === true, cuotaDiferencial: c(f.renta_cuota_diferencial), pagosFraccionados: c(f.renta_pagos_fraccionados),
-  }
+  return referenciaDeFila(r.data as Fila | null, (v) => cent(v as number))
 }
 
 export interface RentaTecleada { cifraNegocios: string; diasActividad: string; sinActividad: boolean; cuotaDiferencial: string; pagosFraccionados: string }

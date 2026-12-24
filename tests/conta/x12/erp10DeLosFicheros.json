@@ -389,7 +389,7 @@
    "CifCliente": "12345678Z",
    "ClaveTipoFactura": "F1",
    "TipoFactura": 1,
-   "TotalFactura": 1210,
+   "TotalFactura": 1020,
    "BaseImponible1": 1000,
    "PorcentajeIVA1": 21,
    "CuotaIVA1": 210,

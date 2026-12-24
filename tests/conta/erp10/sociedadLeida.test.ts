@@ -100,6 +100,13 @@ describe('lo que queda pendiente', () => {
     expect(Object.values(quePende(s.ejercicio('2026'))).reduce((a: number, x) => a + (x ?? 0), 0)).toBe(3 * 12100)
     expect(user / 1e6).toBeLessThan(2)   // comparando todas con todos eran 8 a 15 s
   })
+  it('con retención, el total de ERP10 ya es lo que se paga: no se le quita otra vez', () => {
+    const ret = { retencion: { tipo: 15, importe: 1500 }, total: 10600 }
+    const conRet = (documento: number, fecha: number) => asiento('2', documento, fecha, [['62900000', 10000, 0], ['47200000', 2100, 0], ['47510000', 0, 1500], ['40000001', 0, 10600]])
+    const s = sociedad([conRet(1, 20260310), conRet(2, 20260410), pago(1, 20260420, 10600)], [factura('2', 1, 20260310, 10000, ret), factura('2', 2, 20260410, 10000, ret)], { subcuentas: [...PLAN, cuenta('47510000')] })
+    expect(quePende(s.ejercicio('2026'))).toEqual({ 'P-1': 0, 'P-2': 10600 })
+    expect(s.ejercicio('2026').facturas.map((f) => [f.total, f.retencion?.importe])).toEqual([[10600, 1500], [10600, 1500]])
+  })
   it('un pago posterior al día de inicio también cuenta para la de antes', () => {
     const s = sociedad([compra(1, 20260310), pago(1, 20261110, 12100, 'Pago P-1')], [factura('2', 1, 20260310)])
     expect(quePende(s.ejercicio('2026'))).toEqual({ 'P-1': 0 })

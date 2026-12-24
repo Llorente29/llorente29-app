@@ -137,7 +137,7 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
                 {e.datos.actividades.map((a) => <div className="au-lr" key={a.id}><span>{a.numero ? `${a.numero} · ` : ''}{a.descripcion}</span><b>{textoMeses(mesesDeActividad(a, anio))}</b></div>)}
                 <p className="au-nota">Por la fecha de inicio y de fin de cada actividad.</p></div>
             )}
-            <p className="au-nota">Sale de los libros de ingresos y de gastos: las mismas anotaciones que el 130. {tipo === 'resultados' ? 'Ingresos (casilla 01, con suplidos) menos gastos (casilla 02), sin el 5 % de difícil justificación. Una línea por concepto y mes, como ERP10; la amortización se reparte en los tres meses de su trimestre y las existencias van el 31/12.' : ''}</p>
+            <p className="au-nota">Sale de los libros de ingresos y de gastos: las mismas anotaciones que el 130. {tipo === 'resultados' ? 'Ingresos (casilla 01, con suplidos) menos gastos (casilla 02), sin la difícil justificación. Una línea por concepto y mes, como ERP10; la amortización se reparte en los tres meses de su trimestre y las existencias van el 31/12.' : ''}</p>
           </aside>
         </div>
       </section>

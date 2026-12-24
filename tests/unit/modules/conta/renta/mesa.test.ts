@@ -77,8 +77,8 @@ describe('REN3 · la familia y lo presentado', () => {
   })
   it('se guarda limpio, y la comunidad solo en el declarante', () => {
     expect(paraGuardar([ana, { ...personaNueva('conyuge'), nombre: 'Marta' }])).toEqual([
-      { id: 'a', papel: 'declarante', nombre: 'Ana Inventada', nacimiento: null, fallecimiento: null, discapacidad: null, datos: { comunidad: 'madrid' } },
-      { papel: 'conyuge', nombre: 'Marta', nacimiento: null, fallecimiento: null, discapacidad: null },
+      { id: 'a', papel: 'declarante', nombre: 'Ana Inventada', nacimiento: null, fallecimiento: null, discapacidad: null, datos: { origen: 'persona', comunidad: 'madrid' } },
+      { papel: 'conyuge', nombre: 'Marta', nacimiento: null, fallecimiento: null, discapacidad: null, datos: { origen: 'persona' } },
     ])
     expect(edadAlCierre('2015-05-04', 2025)).toBe(10)
   })

@@ -61,4 +61,19 @@ describe('130 del cuadre', () => {
     expect(d.every((x) => x.nivel === 2 && x.libro === 'modelo130' && x.clave.startsWith('modelo130|2026|T1|'))).toBe(true)
     expect(d.find((x) => x.campo === '02')!.valor_sumied).not.toBe(d.find((x) => x.campo === '02')!.valor_erp10)
   })
+  it('P27 · el cuadre usa el mismo porcentaje de la 04 que la pantalla: 19 % con la llave de 2027 y la Renta de 2025 baja', () => {
+    // Ingresos 2027 de 10.000 € sin gastos ni difícil justificación (directa normal): 03 = 10.000.
+    const doc = emit({ ejercicio: 2027, fecha: '2027-02-10', retencion: null, total: 121000 })
+    const d = (o: Partial<Datos130>) => datos({ regimen: 'directa_normal', anioEnCurso: 2027, ...o })
+    const baja = { cifraNegocios: 6000000 }
+    expect(casillas130De([doc], d({ renta: baja, llave2027: true }), 2027, 1)['04']).toBe(19000)
+    expect(casillas130De([doc], d({ renta: baja, llave2027: false }), 2027, 1)['04']).toBe(20000)
+    expect(casillas130De([doc], d({ renta: null, llave2027: true }), 2027, 1)['04']).toBe(20000)
+    expect(casillas130De([doc], d({ renta: { cifraNegocios: 30000000 }, llave2027: true }), 2027, 1)['04']).toBe(20000)
+  })
+  it('P27 · sin decir nada, 2027 va al 19 %; con la llave apagada, al 20 %', () => {
+    const doc = emit({ ejercicio: 2027, fecha: '2027-02-10', retencion: null, total: 121000 })
+    expect(casillas130De([doc], datos({ regimen: 'directa_normal', anioEnCurso: 2027, renta: { cifraNegocios: 6000000 } }), 2027, 1)['04']).toBe(19000)
+    expect(casillas130De([doc], datos({ regimen: 'directa_normal', anioEnCurso: 2027, renta: { cifraNegocios: 6000000 }, llave2027: false }), 2027, 1)['04']).toBe(20000)
+  })
 })

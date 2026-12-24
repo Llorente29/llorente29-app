@@ -1,0 +1,6 @@
+# QBO · CF8: las cuotas de ocho clientes pasan a la ficha con la que se les cobra y factura (Julio 24/12: «1 si pasa la cuota a esos 8»).
+# Rama claude/project-thread-x0jylo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Guarda: si alguna cuota, precio o
+# suscripción no está como se midió, o después no cuadra al céntimo, para sin cambiar nada. Crea solo su respaldo (conta_cf8_respaldo).
+# Nada va a clientes ni toca GoCardless. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/cf8-qbo-cuotas-ficha.sql
+supabase/migrations/20261224T1430_x0jylo_cf8_qbo_cuotas_a_su_ficha.sql

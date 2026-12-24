@@ -18,7 +18,7 @@ import type { AQuien, DetalleEnvio, Envio, Publico } from './envios'
 import type { Formulario } from './formularios'
 import { colorDeHoja, type ClienteDoc, type EmpresaDoc, type FirmaEmpresa, type Membrete, type Plantilla, type PresupuestoDoc } from './documento'
 import type { LineaPresupuesto, TarifaEmpresa } from './lineas'
-import type { EmpresaCobro, Forma, Metodo, Preparado, Presupuesto } from './presupuesto'
+import { propiaPrimero, type EmpresaCobro, type Forma, type Metodo, type Preparado, type Presupuesto } from './presupuesto'
 
 export const OBJETO = 'prospecto'
 export const EMBUDO = 'ventas'
@@ -143,7 +143,12 @@ export const mandarCorreo = (registro: string, texto: string, asunto: string | n
   rpc<string>('conta_crm_mandar_mensaje', { p_registro: registro, p_canal: 'correo', p_plantilla: asunto ? { asunto } : null, p_texto: texto })
 
 // ── EMB5 · El presupuesto ──
-export const leerFormas = (cuenta: string) => rpc<EmpresaCobro[]>('conta_crm_presupuesto_formas', { p_cuenta: cuenta })
+/** La empresa del despacho, la de Despacho › Datos e imagen. Una cuenta con las empresas de sus clientes dentro no puede proponer una de ellas para escribir, cobrar o firmar. */
+const leerPropia = async (cuenta: string) => (await filas<{ despacho_empresa_id: string | null }>(tabla('accounts').select('despacho_empresa_id').eq('id', cuenta), 'La empresa del despacho'))[0]?.despacho_empresa_id ?? null
+export async function leerFormas(cuenta: string): Promise<EmpresaCobro[]> {
+  const [l, propia] = await Promise.all([rpc<EmpresaCobro[]>('conta_crm_presupuesto_formas', { p_cuenta: cuenta }), leerPropia(cuenta)])
+  return propiaPrimero(l, propia)
+}
 export const leerPresupuestos = (registro: string) => rpc<Presupuesto[]>('conta_crm_presupuestos', { p_registro: registro })
 /** Deja el borrador con su referencia y su enlace. No manda nada. */
 export const prepararPresupuesto = (registro: string, empresa: string, concepto: string, lineas: LineaPresupuesto[], forma: Forma) =>
@@ -181,8 +186,14 @@ export const formularioPara = (formulario: string, registro: string) => rpc<stri
 export const leerPlantillasDoc = (cuenta: string) => filas<Plantilla>(tabla('conta_crm_documento_plantilla').select('id, nombre, cuerpo, cambiado_at')
   .eq('account_id', cuenta).is('archivado_at', null).order('nombre'), 'Las plantillas de documento')
 export const guardarPlantillaDoc = (cuenta: string, x: Record<string, unknown>) => rpc<string>('conta_crm_documento_plantilla_guardar', { p_cuenta: cuenta, p: x })
-export const leerEmpresasDoc = (cuenta: string) => filas<EmpresaDoc>(tabla('company')
-  .select('id, legal_name, trade_name, tax_id, fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city, phone, email, logo_path, color').eq('account_id', cuenta).eq('is_active', true).order('legal_name'), 'Tus empresas')
+export async function leerEmpresasDoc(cuenta: string): Promise<EmpresaDoc[]> {
+  const pedir = () => tabla('company')
+  .select('id, legal_name, trade_name, tax_id, fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city, phone, email, logo_path, color').eq('account_id', cuenta).eq('is_active', true)
+  // La del despacho se pide aparte: con más de mil empresas, la lista llega cortada.
+  const propia = await leerPropia(cuenta)
+  const [l, suya] = await Promise.all([filas<EmpresaDoc>(pedir().order('legal_name'), 'Tus empresas'), propia ? filas<EmpresaDoc>(pedir().eq('id', propia), 'La empresa del despacho') : []])
+  return [...suya, ...l.filter((x) => x.id !== propia)]
+}
 /** Quién firma por cada empresa, y su firma. */
 export const leerFirmasEmpresa = (cuenta: string) => filas<FirmaEmpresa & { company_id: string }>(tabla('conta_crm_documento_firma').select('company_id, nombre, documento, cargo, imagen').eq('account_id', cuenta), 'La firma de tu empresa')
 export const guardarFirmaEmpresa = (empresa: string, x: Record<string, unknown>) => rpc<void>('conta_crm_documento_firma_guardar', { p_empresa: empresa, p: x })

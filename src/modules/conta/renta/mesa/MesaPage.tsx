@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Calculator, Columns3, FileText, List, Plus, Search, X } from 'lucide-react'
+import { ArrowLeft, Calculator, Columns3, FileText, FileUp, List, Plus, Search, X } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
@@ -19,6 +19,7 @@ import type { AbrirPersona } from '@/modules/conta/crm/embudos/piezas'
 import MenuCelda, { type MenuAbierto } from '@/modules/conta/crm/tareas/MenuCelda'
 import Tostada from '@/modules/conta/crm/tareas/Tostada'
 import { MarcoRenta } from '@/modules/conta/renta/pantalla/MarcoRenta'
+import TraerRentas from '@/modules/conta/renta/anterior/TraerRentas'
 import PrepararPrerentas from '@/modules/conta/renta/prerenta/PrepararPrerentas'
 import PrerentaEnPanel from '@/modules/conta/renta/prerenta/PrerentaEnPanel'
 import * as pre from '@/modules/conta/renta/prerenta/api'
@@ -47,6 +48,8 @@ const CLAVE_FORMA = 'sumied.renta.forma'
 const CLAVE_ORDEN = 'sumied.renta.orden'
 const leer = (clave: string) => { try { return window.localStorage.getItem(clave) } catch { return null } }
 const recordar = (clave: string, valor: string) => { try { window.localStorage.setItem(clave, valor) } catch { /* sin almacén: solo se pierde el recuerdo */ } }
+/** Nada que hacer al entrar: ni persona, ni paradas, ni abrir, ni preparar, ni traer. */
+const SIN_ENCARGO = '||||'
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e))
 const dia = (iso: string) => new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: 'numeric' }).format(new Date(iso))
 
@@ -62,6 +65,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   const [filtro, setFiltro] = useState<FiltroEmbudo>(SIN_FILTRO)
   const [abriendo, setAbriendo] = useState(false)
   const [preparando, setPreparando] = useState(false)
+  const [trayendo, setTrayendo] = useState(false)
   const [familia, setFamilia] = useState<{ r: RentaMesa; personas: PersonaRenta[] } | null>(null)
   const [presentando, setPresentando] = useState<{ r: RentaMesa; a: PasoEmbudo } | null>(null)
   const [quitando, setQuitando] = useState<string | null>(null)
@@ -93,16 +97,17 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   // REN6 · Lo que pide el inicio: un paso o lo que tiene tarea para hoy se quedan en la dirección; lo demás se pone una vez y se quita de ella.
   const pasoPedido = M.pasos.find((p) => p.clave === params.get('paso')) ?? null
   const conTarea = params.get('tareas') === '1'
-  const encargo = ['persona', 'paradas', 'abrir', 'preparar'].map((x) => params.get(x) ?? '').join('|')
-  const [atendido, setAtendido] = useState('|||')
+  const encargo = ['persona', 'paradas', 'abrir', 'preparar', 'traer'].map((x) => params.get(x) ?? '').join('|')
+  const [atendido, setAtendido] = useState(SIN_ENCARGO)
   if (encargo !== atendido) {
-    const [persona, paradas, abrir, prepararlas] = encargo.split('|')
+    const [persona, paradas, abrir, prepararlas, traer] = encargo.split('|')
     setAtendido(encargo)
     if (persona || paradas) setFiltro({ ...SIN_FILTRO, persona, paradas: paradas === '1' })
     if (abrir === '1') setAbriendo(true)
     if (prepararlas === '1') setPreparando(true)
+    if (traer === '1' && ejercicio >= PRIMER_EJERCICIO) setTrayendo(true)
   }
-  useEffect(() => { if (encargo !== '|||') poner({ persona: null, paradas: null, abrir: null, preparar: null }) }, [encargo, poner])
+  useEffect(() => { if (encargo !== SIN_ENCARGO) poner({ persona: null, paradas: null, abrir: null, preparar: null, traer: null }) }, [encargo, poner])
 
   const pedidas = useMemo(() => (pasoPedido || conTarea ? M.cols.map((c) => ({
     ...c, tarjetas: c.tarjetas.filter((t) => (!pasoPedido || t.paso.id === pasoPedido.id) && (!conTarea || (!t.paso.cierre && (t.tarea?.plazo === 'vencidas' || t.tarea?.plazo === 'hoy')))),
@@ -223,6 +228,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
             <select className="tar-select" aria-label="Ejercicio" value={ejercicio} onChange={(e) => { setFiltro(SIN_FILTRO); poner({ ano: e.target.value, ficha: null, paso: null, tareas: null }) }}>
               {ejerciciosParaElegir([...M.ejercicios.map((x) => x.ejercicio), ejercicio], ahora).map((e) => <option key={e} value={e}>Ejercicio {e}</option>)}
             </select>
+            {ejercicio >= PRIMER_EJERCICIO && <button type="button" className="tar-boton" onClick={() => setTrayendo(true)}><FileUp size={15} aria-hidden />Traer rentas de {ejercicio - 1}</button>}
             {ejercicio >= PRIMER_EJERCICIO && <button type="button" className="tar-boton" onClick={() => setPreparando(true)}><Calculator size={15} aria-hidden />Preparar pre-rentas</button>}
             <button type="button" className="tar-boton principal tar3-nueva" onClick={() => setAbriendo(true)}><Plus size={15} aria-hidden />Abrir rentas</button>
           </>} />
@@ -312,6 +318,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
 
       <div className="tar tar3-encima">
         {abriendo && <AbrirRentas cuenta={cuenta} ejercicio={ejercicio} nombreDe={nombreDe} alAbrir={alAbrir} cerrar={() => setAbriendo(false)} />}
+        {trayendo && <TraerRentas cuenta={cuenta} ejercicio={ejercicio - 1} alGuardar={() => void releer()} cerrar={() => setTrayendo(false)} />}
         {preparando && <PrepararPrerentas cuenta={cuenta} ejercicio={ejercicio} alAcabar={alPreparar} cerrar={() => setPreparando(false)} />}
         {familia && <EditarFamilia nombre={nombreRenta(familia.r)} ejercicio={ejercicio} modalidad={familia.r.modalidad} personas={familia.personas} alGuardar={(m, ps) => guardarFamilia(familia.r, m, ps)} cerrar={() => setFamilia(null)} />}
         {presentando && <DarPorPresentada nombre={nombreRenta(presentando.r)} ejercicio={ejercicio} ocupado={ocupado} alSeguir={(p) => void moverYa(presentando.r, presentando.a, p)} cerrar={() => setPresentando(null)} />}

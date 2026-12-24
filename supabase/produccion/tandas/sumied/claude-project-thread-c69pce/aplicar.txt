@@ -1,0 +1,7 @@
+# SOC4 · Lo que enseñaron las tres primeras sociedades. Rama claude/project-thread-c69pce. Se ensaya y se aplica desde main, antes de fusionar.
+#   1900  CAMBIA conta_alta_sociedad_empresa, con su respaldo (solo la llama el alta de sociedades, y la cola está vacía): descarta en la otra empresa la compra que ERP10 ya tiene en la suya.
+#   1910  DATOS, AUTORIZO con su nombre: lo pendiente de 3 compras con retención y una factura de la 1567 que estaba en la bandeja de QBO. Ni un asiento, ni un saldo, ni un modelo.
+# Nada en el camino del pedido. En ERP10 no se toca nada.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c69pce.sql
+supabase/migrations/20261224T1900_c69pce_soc4_compra_en_otra_empresa.sql
+supabase/migrations/20261224T1910_c69pce_soc4_primeras_tres.sql

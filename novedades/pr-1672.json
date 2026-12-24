@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1672-1",
+  "pr": 1672,
+  "fecha": "2026-12-24T08:26:07Z",
+  "producto": "sumied",
+  "apartado": "Modelo 130 del cuarto trimestre de 2026",
+  "frase": "Los gastos de difícil justificación se calculan al 10 %, con un máximo de 3.000 €, como manda la norma publicada en el BOE del 24 de diciembre.",
+  "ruta": null
+ },
+ {
+  "id": "1672-2",
+  "pr": 1672,
+  "fecha": "2026-12-24T08:26:07Z",
+  "producto": "sumied",
+  "apartado": "Modelo 131 y Renta de 2026",
+  "frase": "La reducción general de módulos pasa al 10 %.",
+  "ruta": null
+ },
+ {
+  "id": "1672-3",
+  "pr": 1672,
+  "fecha": "2026-12-24T08:26:07Z",
+  "producto": "sumied",
+  "apartado": "Modelo 130 desde 2027",
+  "frase": "Se aplica el 19 % a quien facturó menos de 250.000 € y se avisa de quién no tiene que presentarlo.",
+  "ruta": null
+ }
+]

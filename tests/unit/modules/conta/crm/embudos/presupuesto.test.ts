@@ -2,7 +2,7 @@
 import { describe, expect, it } from 'vitest'
 import type { PasoEmbudo } from '@/modules/conta/crm/embudos/modelo'
 import { historialDe, type Campo, type TarjetaCliente } from '@/modules/conta/crm/embudos/clientes/modelo'
-import { comoVa, etiqueta, formaDe, ibanSeparado, mensajeDe, pasoPropuesto, porDonde, propuesta, puedeCobrar, type EmpresaCobro, type Presupuesto } from '@/modules/conta/crm/embudos/clientes/presupuesto'
+import { comoVa, etiqueta, formaDe, ibanSeparado, mensajeDe, pasoPropuesto, porDonde, propuesta, puedeCobrar, type EmpresaCobro, type Presupuesto, propiaPrimero } from '@/modules/conta/crm/embudos/clientes/presupuesto'
 
 const IBAN = 'ES0000000000000000000000'
 const empresa: EmpresaCobro = { id: 'e', nombre: 'Asesoría Inventada', titular: 'Asesoría Inventada SL', enlace: true, metodos: ['tarjeta', 'bizum'], iban: IBAN }
@@ -69,5 +69,14 @@ describe('cómo va', () => {
   it('el pago sale en el historial', () => {
     const [h] = historialDe([{ id: 'h', tipo: 'pago', datos: { texto: '78,65 € con Bizum' }, origen: 'presupuesto', autor_id: null, at: '2026-12-23T11:00:00Z' } as never], { pasos: [], campos: [], persona: () => '' })
     expect(h).toMatchObject({ icono: 'pago', titulo: 'Ha pagado', texto: '78,65 € con Bizum' })
+  })
+})
+
+describe('la empresa que se propone', () => {
+  it('es la del despacho, no la primera de sus clientes por orden', () => {
+    const l = [{ id: 'cliente' }, { id: 'despacho' }, { id: 'otra' }]
+    expect(propiaPrimero(l, 'despacho').map((x) => x.id)).toEqual(['despacho', 'cliente', 'otra'])
+    expect(propiaPrimero(l, null)).toEqual(l)
+    expect(propiaPrimero(l, 'no-esta')).toEqual(l)
   })
 })
