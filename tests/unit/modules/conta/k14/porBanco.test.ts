@@ -84,13 +84,44 @@ describe('K14 · de qué cliente es', () => {
     expect(q).toMatchObject({ estado: 'casado', partyId: 'p-empresa' })
   })
 
-  it('un apellido común no casa solo: va a «Por confirmar» con su propuesta', () => {
-    const q = quienEs(ent('1', '2026-11-04', 50, inmediata('GONZALEZ', 'Cuota')), CLIENTES)
-    expect(q.estado).toBe('por_confirmar')
-    expect(q.partyId).not.toBeNull()
+  it('dos palabras muy comunes no casan solas: van a «Por confirmar» con su propuesta', () => {
+    const q = quienEs(ent('2', '2026-11-04', 50, inmediata('MARIA GONZALEZ', 'Cuota')), CLIENTES)
+    expect(q).toMatchObject({ estado: 'por_confirmar', partyId: 'p-gonzalez1' })
     expect(q.porque).toContain('no basta')
-    // Dos palabras muy comunes tampoco.
-    expect(quienEs(ent('2', '2026-11-04', 50, inmediata('MARIA GONZALEZ', 'Cuota')), CLIENTES).estado).toBe('por_confirmar')
+  })
+
+  it('CSF1 · compartir una parte del nombre no es parecerse: sin cliente, y lo dice', () => {
+    // Las formas reales del 4T de 2026, con nombres inventados: solo el nombre de pila, solo un apellido y dos nombres con otro apellido.
+    for (const n of ['GONZALEZ', 'MARIA GONZALEZ INVENTADA', 'NOMBRELARGO OTROAPELLIDO DISTINTO', 'FICTICIA ARALIA FITZINVENTADA', 'SEGUROS INVENTADOS SA']) {
+      expect(quienEs(ent('1', '2026-11-04', 50, inmediata(n, 'Cuota')), CLIENTES)).toEqual({ estado: 'sin_cliente', partyId: null, porque: `Ningún cliente se llama «${n}»` })
+    }
+  })
+
+  it('CSF1 · si quien paga no es cliente, se mira el texto: puede decir por quién paga', () => {
+    expect(quienEs(ent('1', '2026-11-04', 50, inmediata('NOMBRELARGO OTROAPELLIDO', 'Gestoria Talleres Inventados del Norte')), CLIENTES)).toMatchObject({ estado: 'casado', partyId: 'p-empresa' })
+  })
+
+  it('CSF1 · el banco en línea: «texto · quien paga»', () => {
+    expect(viaDe('REC 2099-12/0013 · TALLERES INVENTADOS DEL NORTE SL')).toBe('transferencia')
+    expect(ordenanteYTexto('Pago gestoria · QUIMERA;ARALIA')).toEqual({ ordenante: 'QUIMERA ARALIA', texto: 'Pago gestoria' })
+    expect(ordenanteYTexto('TRANSFER INMEDIATA · ZARZAMORIX SL')).toEqual({ ordenante: 'ZARZAMORIX SL', texto: '' })
+    expect(quienEs(ent('1', '2026-12-18', 50, 'REC 2099-12/0013 · TALLERES INVENTADOS DEL NORTE SL'), CLIENTES)).toMatchObject({ estado: 'casado', partyId: 'p-empresa' })
+    // Sin nombre detrás no hay quien paga, y lo que ya se leía por su vía sigue igual.
+    expect(ordenanteYTexto('BIZUM RECIBIDO · BIZUM').ordenante).toBeNull()
+    expect(viaDe('BIZUM RECIBIDO · BIZUM')).toBe('bizum')
+    expect(viaDe('WEB340941087 2511 · Comercia Global Payments')).toBe('tarjeta')
+    expect(viaDe('REMESA-INVENTADA · GOCARDLESS SAS')).toBe('gocardless')
+    expect(viaDe('Tienda.inventada')).toBe('otra')
+  })
+
+  it('CSF1 · en línea, lo que no paga un cliente sigue en «otra»; lo que escribe un cliente, no', () => {
+    for (const c of ['ABONO COMPRA TARJETA · TIENDA INVENTADA', 'DEVOLUCIÓN DE COMPRA 1234 · TIENDA INVENTADA', 'LIQUIDACION INTERESES · BANCO INVENTADO', 'DEH NOTIFICACION. 001 · ORGANISMO INVENTADO']) expect(viaDe(c), c).toBe('otra')
+    for (const c of ['Abono factura 12 · ZARZAMORIX SL', 'Pago comision apertura · ZARZAMORIX SL', 'Declaracion AEAT · ZARZAMORIX SL', 'Nominas noviembre · ZARZAMORIX SL']) expect(viaDe(c), c).toBe('transferencia')
+  })
+
+  it('CSF1 · la ficha entera dentro del nombre de quien paga se propone, sin casar, aunque sean palabras comunes', () => {
+    const jose: ClienteBanco = { partyId: 'p-comun', nombre: 'JOSE GARCIA', nif: null, nombresGc: [], ibans: [] }
+    expect(quienEs(ent('1', '2026-11-04', 50, inmediata('JOSE GARCIA INVENTADO', 'x')), [jose])).toMatchObject({ estado: 'por_confirmar', partyId: 'p-comun' })
   })
 
   it('el mismo nombre en dos fichas: casa con la que tiene un recibo sin cobrar de ese importe; si no, por confirmar', () => {
@@ -135,7 +166,7 @@ describe('K14 · el extracto entero', () => {
     ent('c', '2026-11-19', 1234.56, 'WEB340941087 1911, Comercia Global Payments'),
     ent('d', '2026-11-06', 19506.48, 'TRANSF. A SU FAVOR, 00000000-GOCARDLESS LTD, GOCARDLESS'),
     ent('e', '2026-11-21', -50, inmediata('Aralia Quimera', 'Salida')),
-    ent('f', '2026-11-22', 30, inmediata('GONZALEZ', 'Cuota')),
+    ent('f', '2026-11-22', 30, inmediata('MARIA GONZALEZ', 'Cuota')),
   ]
   const recibos = [rec('PM-AQ', 'p-persona', '2026-11-04', 72.6)]
   const r = casarExtracto(entradas, CLIENTES, recibos)

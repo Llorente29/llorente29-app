@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1682-1",
+  "pr": 1682,
+  "fecha": "2026-12-24T10:57:55Z",
+  "producto": "sumied",
+  "apartado": "Cobros por el banco",
+  "frase": "Sumied ya no propone un cliente cuando el nombre de quien paga no es el suyo, y avisa si hay varios con el mismo nombre.",
+  "ruta": null
+ },
+ {
+  "id": "1682-2",
+  "pr": 1682,
+  "fecha": "2026-12-24T10:57:55Z",
+  "producto": "sumied",
+  "apartado": "Bancos conectados en línea",
+  "frase": "los pagos por transferencia se casan solos con su cliente y sus recibos.",
+  "ruta": null
+ }
+]
