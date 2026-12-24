@@ -99,7 +99,7 @@ begin
   t := pg_temp.pone('saltos', array[m0]);
   r := public.conta_trabajo_extra_aprobar(t, true);
   if pg_temp.meses(t) <> array[m3] then raise exception 'TE4 · 4: %', pg_temp.meses(t); end if;
-  if r->>'frase' not like '%(ya no da tiempo a cargarlo): pasa a la nota de ' || m3 || ', que se carga el 28/%. Ese cobro ya estaba aprobado: hay que volver a aprobarlo.' then raise exception 'TE4 · 4: frase: %', r->>'frase'; end if;
+  if r->>'frase' not like '%(ya no da tiempo a cargarlo): pasa a la nota de ' || m3 || ', que se carga el 28/%. El cobro de ' || m3 || ' ya estaba aprobado: hay que volver a aprobarlo.' then raise exception 'TE4 · 4: frase: %', r->>'frase'; end if;
   if (select decision from public.conta_recibo where company_id = v_e and party_id = v_p and mes = m3) <> 'pendiente' then raise exception 'TE4 · 4: la nota no queda por aprobar.'; end if;
   update public.conta_cobro_mes set cargo_el = v_hoy - 1 where company_id = v_e and mes = m0;
   raise notice 'TE4 · 4: sin margen, nota emitida y fuera ese mes, se los salta. OK';
@@ -112,6 +112,9 @@ begin
   t := pg_temp.pone('medio', array[m1, m2, m3]);
   r := public.conta_trabajo_extra_aprobar(t, true);
   if pg_temp.meses(t) <> array[m1, m3, pg_temp.mes(4)] or r->'movidos'->0->>'de' <> m2 or jsonb_array_length(r->'movidos') <> 2 then raise exception 'TE4 · 5: el de en medio: % %', pg_temp.meses(t), r; end if;
+  t := pg_temp.pone('viejo', array[m3]);
+  r := public.conta_trabajo_extra_aprobar(t, true);
+  if pg_temp.meses(t) <> array[m3] or r->>'frase' not like '%Entra en las notas de sus meses%. El cobro de ' || m3 || ' ya estaba aprobado: hay que volver a aprobarlo.' then raise exception 'TE4 · 5: a tiempo y con el cobro aprobado: %', r; end if;
   t := pg_temp.pone('viejo', array[pg_temp.mes(-2)]);
   r := public.conta_trabajo_extra_aprobar(t, true);
   if pg_temp.meses(t) <> array[m1] then raise exception 'TE4 · 5: el mes pasado: %', pg_temp.meses(t); end if;

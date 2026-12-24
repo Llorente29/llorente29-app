@@ -82,7 +82,7 @@ export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: str
       const r = await apuntarTrabajoExtra({ empresa, partyId, servicioId: servicio === OTRO ? null : servicio, concepto: concepto.trim(), baseCent, forma, plazos, primerMes, pedidoPor: pedido, medio, clave: clave.current })
       setRecien(r.plazos?.find((p) => p.nota)?.nota ?? null)
       const suMes = r.plazos?.[0]?.mes // el que ha guardado la base: en un intento repetido puede no ser el de la pantalla
-      avisar(conMes && r.estado_aprobacion === 'pendiente' && suMes ? `${r.frase} Cuando se apruebe, ${(r.plazos?.length ?? 1) > 1 ? 'empieza' : 'entra'} en ${mesLargo(suMes)}.` : r.frase)
+      avisar(conMes && r.estado_aprobacion === 'pendiente' && suMes ? `${r.frase} Cuando se apruebe, ${(r.plazos?.length ?? 1) > 1 ? 'empieza' : 'entra'} en ${mesLargo(suMes)}${medio === 'domiciliacion' ? ' o, si ya no llega, en el siguiente mes sin cobrar' : ''}.` : r.frase)
       clave.current = claveNueva()
       setServicio(''); setConcepto(''); setBase(''); setPedido(''); setForma('cuota'); setMedio(null); mes.elegir(null); setAbierto(false)
       await refrescar()

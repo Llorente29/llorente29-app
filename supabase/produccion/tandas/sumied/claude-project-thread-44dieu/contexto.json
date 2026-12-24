@@ -2,7 +2,7 @@
  "_que": "TE4 · cambio en caliente de conta_trabajo_extra_aprobar (misma firma, con respaldo) y dos funciones nuevas solo internas. Huella de producción a7058420cb0cf0968f28a8a11fb48516, igual a la de main. Con 0 trabajos extra no cambia nada. Nada en el camino del pedido.",
  "medido": "2026-12-24T20:12Z",
  "tanda": {
-  "supabase/migrations/20261225T0900_44dieu_te4_visto_bueno_tarde.sql": "71c156ecd6abbd98b62d73d725d2d259"
+  "supabase/migrations/20261225T0900_44dieu_te4_visto_bueno_tarde.sql": "baa46d4a963c7171a7088d449a949b58"
  },
  "contexto": {
   "tablas": [],

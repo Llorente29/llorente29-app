@@ -6,9 +6,19 @@
 -- de ese mes, el cargo entraba en la nota de un mes ya cobrado y no se cobraba nunca. Ahora, al aprobar, si en su mes ya no puede entrar pasa al siguiente que sí, y lo dice.
 --   · AÑADE _conta_extra_mes_cargo (qué día se carga la nota de un cliente en un mes: la misma regla que conta_cobro_para_enviar) y _conta_extra_mes_porque (por qué un cargo no
 --     puede entrar ya en ese mes, o null si puede: nota emitida, fuera ese mes, cargo pasado o sin los dos días hábiles de SEPA). Son las reglas de mesesElegibles() en pantalla.
---   · CAMBIA EN CALIENTE conta_trabajo_extra_aprobar (respaldo antes): con el mes todavía a tiempo hace lo mismo que antes, con la misma frase. En plazos, siguen en orden y uno
+--   · CAMBIA EN CALIENTE conta_trabajo_extra_aprobar (respaldo antes): con el mes todavía a tiempo hace lo mismo que antes, con la misma frase; y si el cobro de
+--     ese mes ya estaba aprobado, añade que hay que volver a aprobarlo. En plazos, siguen en orden y uno
 --     por mes. «Ahora, aparte» y «por enlace» no cambian, y rechazar tampoco.
 -- No cobra, no avisa a nadie y no cambia ninguna fila existente. Vuelta atrás: supabase/vuelta-atras/20261225T0900_44dieu_te4_visto_bueno_tarde.down.sql
+
+-- Se escribió sobre la versión de TE3d. Si otra rama la ha cambiado desde entonces, se para en vez de pisarla.
+do $$
+declare v text := pg_get_functiondef('public.conta_trabajo_extra_aprobar(uuid,boolean,text)'::regprocedure);
+begin
+  if md5(v) <> 'a7058420cb0cf0968f28a8a11fb48516' and v not like '%TE4 · Con la cuota%' then
+    raise exception 'conta_trabajo_extra_aprobar no es la versión sobre la que se escribió TE4: hay que juntar los dos cambios antes de aplicar esto.';
+  end if;
+end $$;
 
 select public._respaldar_funcion('public.conta_trabajo_extra_aprobar(uuid,boolean,text)', '20261225T0900_44dieu_te4_visto_bueno_tarde');
 
@@ -43,7 +53,7 @@ revoke all on function public._conta_extra_mes_porque(uuid, uuid, text) from pub
 create or replace function public.conta_trabajo_extra_aprobar(p_trabajo uuid, p_si boolean, p_motivo text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_x public.conta_cargo_extra; v_company uuid; v_cuenta uuid; v_quien text := public.conta_nombre_actor(); v_n int := 0; v_tot int := 0; v_motivo text := nullif(btrim(coalesce(p_motivo, '')), '');
-  v_mes text; v_previo text; v_porque text; v_nota uuid; v_meses text[] := '{}'; v_movidos jsonb := '[]'::jsonb; v_frase text;
+  v_mes text; v_previo text; v_porque text; v_nota uuid; v_meses text[] := '{}'; v_movidos jsonb := '[]'::jsonb; v_frase text; v_otra_vez text;
 begin
   select company_id, account_id into v_company, v_cuenta from public.conta_cargo_extra where trabajo_id = p_trabajo limit 1;
   if v_company is null or not public.belongs_to_account(v_cuenta) then raise exception 'Ese trabajo no está.' using errcode = 'P0002'; end if;
@@ -96,12 +106,14 @@ begin
   if v_n = 0 then raise exception 'Ese trabajo ya lo ha decidido otra persona.' using errcode = '22023'; end if;
   if jsonb_array_length(v_movidos) > 0 then
     v_frase := format('Aprobado: %s en %s. En %s ya no podía entrar (%s): ', public._conta_gestoria_euros(v_tot / 100.0), case when v_n = 1 then '1 plazo' else v_n || ' plazos' end, v_movidos->0->>'de', v_movidos->0->>'porque')
-      || case when v_n = 1 then format('pasa a la nota de %s, que se carga el %s.', v_meses[1], to_char((v_movidos->0->>'cargo_el')::date, 'DD/MM')) else format('sus plazos quedan en %s.', array_to_string(v_meses, ', ')) end
-      || case when exists (select 1 from public.conta_cuota_aprobacion where company_id = v_company and estado = 'vigente' and mes = any (v_meses)) then ' Ese cobro ya estaba aprobado: hay que volver a aprobarlo.' else '' end;
+      || case when v_n = 1 then format('pasa a la nota de %s, que se carga el %s.', v_meses[1], to_char((v_movidos->0->>'cargo_el')::date, 'DD/MM')) else format('sus plazos quedan en %s.', array_to_string(v_meses, ', ')) end;
   end if;
+  -- El cobro de un mes ya aprobado no lleva este cargo: se dice cuál, se haya movido o no.
+  select string_agg(distinct mes, ' y ' order by mes) into v_otra_vez from public.conta_cuota_aprobacion where company_id = v_company and estado = 'vigente' and mes = any (v_meses);
+  v_otra_vez := coalesce(' El cobro de ' || v_otra_vez || ' ya estaba aprobado: hay que volver a aprobarlo.', '');
   return jsonb_build_object('trabajo_id', p_trabajo, 'aprobado', p_si, 'plazos', v_n, 'total_cent', v_tot, 'movidos', v_movidos,
-    'frase', case when v_frase is not null then v_frase
+    'frase', case when v_frase is not null then v_frase || v_otra_vez
                   when p_si and exists (select 1 from public.conta_cargo_extra where trabajo_id = p_trabajo and forma = 'aparte') then format('Aprobado: %s para cobrar aparte, con su propia nota.', public._conta_gestoria_euros(v_tot / 100.0))
-                  when p_si then format('Aprobado: %s en %s. Entra en las notas de sus meses (o, por enlace, en su mes con su enlace).', public._conta_gestoria_euros(v_tot / 100.0), case when v_n = 1 then '1 plazo' else v_n || ' plazos' end)
+                  when p_si then format('Aprobado: %s en %s. Entra en las notas de sus meses (o, por enlace, en su mes con su enlace).', public._conta_gestoria_euros(v_tot / 100.0), case when v_n = 1 then '1 plazo' else v_n || ' plazos' end) || v_otra_vez
                   else format('Rechazado: %s no se cobrará.', public._conta_gestoria_euros(v_tot / 100.0)) end);
 end $$;
