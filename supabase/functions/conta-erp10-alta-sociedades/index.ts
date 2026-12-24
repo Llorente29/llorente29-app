@@ -13,6 +13,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { clienteErp10Alta } from "../_shared/erp10Despacho.ts";
 import { FrenoErp10 } from "../_shared/erp10Cliente.ts";
+import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { pasadaAlta, type Resultado, type TurnoSociedad } from "../_shared/erp10AltaSociedad.ts";
 
 const srv = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
@@ -36,6 +37,7 @@ Deno.serve(async (req) => {
       const r = await pasadaAlta({
         srv, llevo, espera: (ms) => new Promise((ok) => setTimeout(ok, ms)),
         erp: async () => {
+          if (!(await cuentaPuedeSalir(srv, it.account_id))) throw new FrenoErp10("La cuenta no sale a ERP10 (demo o pausada).");
           const c = await clienteErp10Alta(srv, it.account_id, it.codigo);
           if (!c) throw new FrenoErp10("Faltan las claves de ERP10 del despacho");
           return c;

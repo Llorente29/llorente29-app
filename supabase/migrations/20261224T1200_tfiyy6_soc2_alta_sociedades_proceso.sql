@@ -1,5 +1,5 @@
 -- supabase/migrations/20261224T1200_tfiyy6_soc2_alta_sociedades_proceso.sql
--- cambia: public.conta_alta_sociedad_traer(uuid, uuid, text, jsonb) · prueba: supabase/staging/sql/20261224_tfiyy6_soc2_alta_sociedades_proceso_prueba.sql
+-- cambia: public.conta_alta_sociedad_traer(uuid,uuid,text,jsonb) · prueba: supabase/staging/sql/20261224_tfiyy6_soc2_alta_sociedades_proceso_prueba.sql
 --
 -- SOC2 · Dar de alta las SOCIEDADES de ERP10 leyendo por la conexión: EL PROCESO (SOC_especificacion.md, §10 y §12). Lo que hace el trabajo es la función
 -- conta-erp10-alta-sociedades; aquí va lo que le falta a la base que dejó SOC1. Con la cola vacía no hace nada, y la cola solo la llena un administrador.
