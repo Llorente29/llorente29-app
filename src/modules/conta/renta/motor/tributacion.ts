@@ -9,13 +9,13 @@
 // con los límites de previsión social de cada partícipe (art. 84.2.2.º) y el
 // mínimo por edad de cada cónyuge (art. 84.2.3.º).
 
-import { calcular, type Casillas, type Datos, type Prevision, type Resultado } from './calcular'
+import { calcular, type Casillas, type ConDiscapacidad, type Datos, type Prevision, type Resultado } from './calcular'
 import type { Parametros } from './parametros2025'
 
 /** Lo propio de cada miembro: sus casillas y sus datos, sin la familia ni la modalidad. */
 export interface Miembro {
   entrada: Casillas
-  datos: Omit<Datos, 'conjunta' | 'edadConyuge' | 'descendientes' | 'ascendientes'>
+  datos: Omit<Datos, 'conjunta' | 'edadConyuge' | 'discapacidadConyuge' | 'descendientes' | 'ascendientes'>
 }
 
 /**
@@ -23,7 +23,7 @@ export interface Miembro {
  * uno: 0 = primer miembro, 1 = segundo) y la parte que le toca a la unidad
  * (0,5 si se reparte con alguien de fuera, como el otro progenitor).
  */
-export interface Familiar {
+export interface Familiar extends ConDiscapacidad {
   edad: number
   de: 'ambos' | 0 | 1
   parte?: number
@@ -55,17 +55,20 @@ const ACTIVIDAD = (k: string) => {
 }
 const hayActividad = (c: Casillas) => Object.entries(c).some(([k, x]) => ACTIVIDAD(k) && x !== 0)
 
+type DelMinimo = NonNullable<Datos['descendientes']>[number]
+const suGrado = (f: Familiar): ConDiscapacidad => (f.grado ? { grado: f.grado, ...(f.ayuda ? { ayuda: true } : {}) } : {})
+
 /** La familia que le toca a un miembro en su individual. */
-function familiaDe(lista: Familiar[] | undefined, i: number): { edad: number; parte?: number }[] | undefined {
+function familiaDe(lista: Familiar[] | undefined, i: number): DelMinimo[] | undefined {
   const r = (lista ?? [])
     .filter((f) => f.de === 'ambos' || f.de === i)
-    .map((f) => ({ edad: f.edad, parte: (f.parte ?? 1) * (f.de === 'ambos' ? 0.5 : 1) }))
+    .map((f) => ({ edad: f.edad, parte: (f.parte ?? 1) * (f.de === 'ambos' ? 0.5 : 1), ...suGrado(f) }))
   return r.length ? r : undefined
 }
 
 /** La familia entera, para la conjunta. */
-function familiaUnidad(lista: Familiar[] | undefined): { edad: number; parte?: number }[] | undefined {
-  const r = (lista ?? []).map((f) => ({ edad: f.edad, parte: f.parte ?? 1 }))
+function familiaUnidad(lista: Familiar[] | undefined): DelMinimo[] | undefined {
+  const r = (lista ?? []).map((f) => ({ edad: f.edad, parte: f.parte ?? 1, ...suGrado(f) }))
   return r.length ? r : undefined
 }
 
@@ -125,6 +128,8 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
   const datos: Datos = {
     edad: ms[0].datos.edad,
     edadConyuge: ms[1]?.datos.edad,
+    discapacidad: ms[0].datos.discapacidad,
+    discapacidadConyuge: ms[1]?.datos.discapacidad,
     ccaa: ms[0].datos.ccaa,
     conjunta: ms.length === 2 ? 'matrimonio' : 'monoparental',
     inicioActividad: principal >= 0 ? act.inicioActividad : undefined,
@@ -134,6 +139,7 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
     descendientes: familiaUnidad(u.descendientes),
     ascendientes: familiaUnidad(u.ascendientes),
     maternidad: junta((d) => d.maternidad),
+    aCargo: junta((d) => d.aCargo),
     inmueblesImputados: junta((d) => d.inmueblesImputados),
     inmueblesAlquilados: junta((d) => d.inmueblesAlquilados),
     transmisiones: junta((d) => d.transmisiones),

@@ -1,7 +1,8 @@
 // Motor de Renta con casos INVENTADOS (T11): los reales viven fuera del repo
 // (muestraReal.test.ts). Los números esperados salen de la ley, no del motor.
 import { describe, it, expect } from 'vitest'
-import { calcular, aplicarEscala } from '../../../src/modules/conta/renta/motor/calcular'
+import { calcular, aplicarEscala, type ACargo, type Casillas, type Datos } from '../../../src/modules/conta/renta/motor/calcular'
+import { armarConjunta, datosIndividual, type Miembro } from '../../../src/modules/conta/renta/motor/tributacion'
 import { PARAMETROS_2025 as P } from '../../../src/modules/conta/renta/motor/parametros2025'
 
 const madrid = P.autonomicos.MADRID
@@ -218,5 +219,44 @@ describe('Rendimientos del trabajo irregulares (art. 18.2)', () => {
     const r = calcular({ '0003': 900_000_00 }, { edad: 55, ccaa: 'MADRID', irregulares: [{ importe: 800_000_00, extincion: true }] }, P).casillas
     // tope 300.000 − 100.000 = 200.000 → 60.000
     expect(r['0011']).toBe(60_000_00)
+  })
+})
+
+describe('Discapacidad (art. 60) y personas a cargo (art. 81 bis)', () => {
+  const con = (datos: Partial<Datos>, entrada: Casillas = { '0003': 30_000_00 }) => calcular(entrada, { edad: 45, ccaa: 'MADRID', ...datos }, P).casillas
+  // Los pares estatal/Madrid son los que dio Renta WEB en rentas de 2025.
+  it('el mínimo: 33 %, tres a la vez, la mitad de un 65 % y un 65 % entero', () => {
+    const par = (d: Partial<Datos>) => { const c = con(d); return [c['0517'], c['0518']] }
+    expect(par({ discapacidad: { grado: 33 } })).toEqual([3_000_00, 3_219_81])
+    expect(par({ discapacidad: { grado: 40 }, descendientes: [{ edad: 10, grado: 33 }, { edad: 30, grado: 50 }] })).toEqual([9_000_00, 9_659_43])
+    expect(par({ descendientes: [{ edad: 10, parte: 0.5, grado: 65 }] })).toEqual([6_000_00, 6_439_63])
+    expect(par({ discapacidad: { grado: 70 } })).toEqual([12_000_00, 12_879_25])
+    expect(par({ discapacidad: { grado: 33, ayuda: true } })).toEqual([6_000_00, 6_439_62])
+  })
+  it('entra en el mínimo total, y por debajo del 33 % no hay nada', () => {
+    expect(con({ discapacidad: { grado: 33 } })['0519']).toBe(8_550_00)
+    expect(con({ discapacidad: { grado: 20 } })['0517']).toBeUndefined()
+    expect(con({ discapacidadConyuge: { grado: 65 } })['0517']).toBeUndefined()
+    expect(con({ conjunta: 'matrimonio', edadConyuge: 44, discapacidadConyuge: { grado: 65 } })['0517']).toBe(12_000_00)
+  })
+  it('familia numerosa: general, especial, hijos de más, meses y a medias', () => {
+    const f = (x: Partial<ACargo>) => con({ aCargo: [{ tipo: 'numerosa', meses: 12, ...x }] })['0660']
+    expect([f({}), f({ especial: true }), f({ hijosDeMas: 1 }), f({ meses: 9, parte: 0.5 })]).toEqual([1_200_00, 2_400_00, 1_800_00, 450_00])
+  })
+  it('lo cotizado limita la deducción, pero no sus incrementos', () => {
+    expect(con({ aCargo: [{ tipo: 'numerosa', meses: 12, especial: true, cotizado: 400_00 }] })['0660']).toBe(1_600_00)
+    expect(con({ aCargo: [{ tipo: 'descendiente', meses: 12, cotizado: 400_00 }] })['0623']).toBe(400_00)
+  })
+  it('bajan el resultado, y lo ya cobrado por adelantado lo sube', () => {
+    const sin = con({})['0670']
+    expect(con({ aCargo: [{ tipo: 'descendiente', meses: 12 }, { tipo: 'ascendiente', meses: 12 }] })['0670']).toBe(sin - 2_400_00)
+    expect(con({ aCargo: [{ tipo: 'descendiente', meses: 12 }] }, { '0003': 30_000_00, '0624': 1_200_00 })['0670']).toBe(sin)
+  })
+  it('en la unidad, el hijo va a medias en las individuales y entero en la conjunta', () => {
+    const m = { entrada: { '0003': 25_000_00 }, datos: { edad: 40, ccaa: 'MADRID' } }
+    const u = { miembros: [m, { ...m, datos: { ...m.datos, discapacidad: { grado: 33 } } }] as [Miembro, Miembro], descendientes: [{ edad: 8, de: 'ambos' as const, grado: 65 }] }
+    expect([0, 1].map((i) => calcular(m.entrada, datosIndividual(u, i), P).casillas['0517'])).toEqual([6_000_00, 9_000_00])
+    const c = armarConjunta(u, P)
+    expect('datos' in c && calcular(c.entrada, c.datos, P).casillas['0517']).toBe(15_000_00)
   })
 })

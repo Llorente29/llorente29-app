@@ -102,11 +102,13 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   if (!vive.apuntada && vive.madrid) notas.push('Se toma Madrid por su domicilio fiscal.')
   if (!yo?.nacimiento) notas.push('Sin su edad, se calcula como si tuviera menos de 65 años.')
   const hijos = e.familia.filter((x) => x.papel === 'descendiente')
-  const conEdad = hijos.flatMap((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio); return n != null && n >= 0 && n < 25 && !x.fallecimiento ? [n] : [] })
-  if (conEdad.length) notas.push('Los hijos menores de 25 años cuentan a medias con el otro progenitor.')
+  const conEdad = hijos.flatMap((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio); const grado = (x.discapacidad ?? 0) >= 33 ? x.discapacidad! : undefined; return n != null && n >= 0 && (n < 25 || grado) && !x.fallecimiento ? [{ edad: n, ...(grado ? { grado } : {}) }] : [] })
+  if (conEdad.length) notas.push('Los hijos menores de 25 años, o con discapacidad, cuentan a medias con el otro progenitor.')
   if (hijos.some((x) => !x.nacimiento)) faltan.push('La fecha de nacimiento de algún hijo: sin ella no cuenta')
   if (e.familia.some((x) => x.papel === 'ascendiente')) notas.push('Los mayores a cargo aún no se cuentan.')
-  if (e.familia.some((x) => x.discapacidad)) notas.push('La discapacidad aún no se cuenta.')
+  if (e.familia.some((x) => x.papel !== 'conyuge' && x.papel !== 'ascendiente' && (x.discapacidad ?? 0) >= 33)) notas.push('La discapacidad cuenta en los mínimos.')
+  if (hijos.some((x) => (x.discapacidad ?? 0) >= 33)) faltan.push('Si le corresponde la deducción por hijo con discapacidad a cargo (hasta 1.200 € al año)')
+  if (conEdad.length > 2) faltan.push('Si tiene título de familia numerosa: son 1.200 € al año o más, y no se cuentan')
   if (e.familia.some((x) => x.papel === 'conyuge')) notas.push('Es la individual: sin los ingresos del cónyuge no se puede comparar con la conjunta.')
   if (e.empresas.some((x) => x.reciente)) notas.push('Empezó hace poco: si le toca la reducción por inicio de actividad, saldrá mejor.')
   if (e.ejercicio !== p.ejercicio) {
@@ -125,8 +127,9 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   const entrada: Casillas = { ...entradaMotor(primera), '0599': retenciones, '0604': pagado + estimado + (previsto4T ?? 0), ...(casas?.imputado ? { '0155': casas.imputado } : {}), ...(casas?.alquileres ? { '0156': casas.alquileres } : {}) }
   const datos: Datos = {
     edad: (yo && edadAlCierre(yo.nacimiento, e.ejercicio)) ?? 40, ccaa: 'MADRID', modalidad: primera.modalidad,
+    ...((yo?.discapacidad ?? 0) >= 33 ? { discapacidad: { grado: yo!.discapacidad! } } : {}),
     ...(resto.length ? { actividades: resto.map((a) => ({ casillas: entradaMotor(a), modalidad: a.modalidad })) } : {}),
-    ...(conEdad.length ? { descendientes: conEdad.map((edad) => ({ edad, parte: 0.5 })) } : {}),
+    ...(conEdad.length ? { descendientes: conEdad.map((x) => ({ ...x, parte: 0.5 })) } : {}),
   }
   try {
     const c = calcular(entrada, datos, p).casillas

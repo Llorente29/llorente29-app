@@ -14,6 +14,24 @@ import { Libro, type Pendiente, type ResultadoArrastres } from './arrastres'
 
 export type Casillas = Record<string, number>
 
+export interface ConDiscapacidad {
+  /** Grado reconocido, en %. Por debajo de 33 no cuenta. */
+  grado?: number
+  /** Necesita ayuda de terceras personas o tiene movilidad reducida (con el 65 % o más se da por hecho). */
+  ayuda?: boolean
+}
+export interface ACargo {
+  tipo: 'numerosa' | 'monoparental' | 'descendiente' | 'ascendiente'
+  meses: number
+  parte?: number
+  /** Familia numerosa de categoría especial. */
+  especial?: boolean
+  /** Hijos por encima de los que pide la categoría de la familia. */
+  hijosDeMas?: number
+  /** Cotizado a la Seguridad Social o mutualidad en el año: tope de la deducción sin sus incrementos. Sin tope para quien cobra pensión o paro. */
+  cotizado?: number
+}
+
 export interface Datos {
   /** Edad del declarante el 31/12. */
   edad: number
@@ -50,9 +68,18 @@ export interface Datos {
    * nacimiento (de 0 a 2 da el aumento por menor de 3 años). `parte` = la que
    * corresponde a este declarante (0,5 si se reparte con el otro progenitor).
    */
-  descendientes?: { edad: number; parte?: number }[]
-  /** Ascendientes de 65 o más que conviven al menos la mitad del año; `parte` si se reparte. */
-  ascendientes?: { edad: number; parte?: number }[]
+  descendientes?: ({ edad: number; parte?: number } & ConDiscapacidad)[]
+  /** Ascendientes de 65 o más (o con discapacidad, a cualquier edad) que conviven al menos la mitad del año; `parte` si se reparte. */
+  ascendientes?: ({ edad: number; parte?: number } & ConDiscapacidad)[]
+  /** Discapacidad del declarante y, en una conjunta de matrimonio, la del cónyuge (art. 60.1). */
+  discapacidad?: ConDiscapacidad
+  discapacidadConyuge?: ConDiscapacidad
+  /**
+   * Deducciones del art. 81 bis (familia numerosa y personas con discapacidad a cargo): una por
+   * cada derecho. `meses` en que se cumplen a la vez el derecho y estar de alta (o cobrar pensión
+   * o paro); `parte` si el derecho se reparte (0,5) o entero si se lo han cedido.
+   */
+  aCargo?: ACargo[]
   /**
    * Inmuebles a disposición del titular (art. 85): valor catastral que le
    * corresponde, porcentaje (2, o 1,1 si el valor se revisó y entró en vigor
@@ -528,6 +555,19 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     }, 0)
   if (datos.descendientes?.length) pon('0513', minDesc(p.descendientes), 'Mínimo por descendientes, estatal (art. 58)')
   if (datos.ascendientes?.length) pon('0515', minAsc(p.ascendientes), 'Mínimo por ascendientes, estatal (art. 59)')
+  const conDisc = (datos.discapacidad?.grado ?? 0) >= 33 || (datos.conjunta === 'matrimonio' && (datos.discapacidadConyuge?.grado ?? 0) >= 33)
+    || [...(datos.descendientes ?? []), ...(datos.ascendientes ?? [])].some((d) => (d.grado ?? 0) >= 33)
+  const minDisc = (m: { desde33: number; desde65: number; ayuda: number }) => {
+    const de = (d: ConDiscapacidad | undefined, parte = 1) => {
+      const g = d?.grado ?? 0
+      if (g < 33) return 0
+      // Como en los demás mínimos, cada importe se prorratea y se redondea aparte.
+      return redondear((g >= 65 ? m.desde65 : m.desde33) * parte) + (g >= 65 || d?.ayuda ? redondear(m.ayuda * parte) : 0)
+    }
+    return de(datos.discapacidad) + (datos.conjunta === 'matrimonio' ? de(datos.discapacidadConyuge) : 0)
+      + [...(datos.descendientes ?? []), ...(datos.ascendientes ?? [])].reduce((a, d) => a + de(d, d.parte ?? 1), 0)
+  }
+  if (conDisc) pon('0517', minDisc(p.discapacidad), 'Mínimo por discapacidad, estatal (art. 60)')
   pon('0519', suma('0511', '0513', '0515', '0517'), 'Mínimo personal y familiar, estatal')
   const bLG = Math.max(0, v('0505'))
   pon('0521', Math.min(v('0519'), bLG), 'Parte del mínimo que va a la base general')
@@ -549,6 +589,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     pon('0512', auto.minimoContribuyente + incr(auto.incrementoMayor65, auto.incrementoMayor75), `Mínimo del contribuyente, autonómico (${auto.cita})`)
     if (datos.descendientes?.length) pon('0514', minDesc(auto.descendientes), `Mínimo por descendientes, autonómico (${auto.cita})`)
     if (datos.ascendientes?.length) pon('0516', minAsc(auto.ascendientes), `Mínimo por ascendientes, autonómico (${auto.cita})`)
+    if (conDisc) pon('0518', minDisc(auto.discapacidad), `Mínimo por discapacidad, autonómico (${auto.cita})`)
     pon('0520', suma('0512', '0514', '0516', '0518'), 'Mínimo personal y familiar, autonómico')
     pon('0523', Math.min(v('0520'), bLG), 'Parte del mínimo autonómico a la base general')
     pon('0524', Math.min(v('0520') - v('0523'), v('0510')), 'Resto del mínimo autonómico, al ahorro')
@@ -620,7 +661,23 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     const g = datos.maternidad.reduce((a, h) => a + (h.guarderia ? Math.min(h.guarderia.gastos, redondear((m.guarderia * h.guarderia.meses) / 12)) : 0), 0)
     if (g > 0) pon('0613', g, 'Incremento por guardería: lo pagado, con un máximo de 1.000 € al año por hijo prorrateado por meses (art. 81.2)')
   }
-  pon('0670', v('0610') - v('0611') + v('0612') - v('0613') - v('0660') + v('0661'), 'Resultado de la declaración')
+  if (datos.aCargo?.length) {
+    const q = p.aCargo
+    const una = (x: ACargo) => {
+      const parte = x.parte ?? 1
+      const base = redondear(Math.min(q.mes * x.meses * parte, x.cotizado ?? Infinity))
+      // Los incrementos (categoría especial e hijos de más) no cuentan para el tope de lo cotizado (art. 81 bis.2).
+      const mas = x.tipo === 'numerosa' ? redondear(((x.especial ? q.mes : 0) + q.mesHijoDeMas * (x.hijosDeMas ?? 0)) * x.meses * parte) : 0
+      return base + mas
+    }
+    const de = (...tipos: ACargo['tipo'][]) => datos.aCargo!.filter((x) => tipos.includes(x.tipo)).reduce((a, x) => a + una(x), 0)
+    const cita = '(art. 81 bis)'
+    if (de('descendiente')) pon('0623', de('descendiente'), `Deducción por descendientes con discapacidad a cargo ${cita}`)
+    if (de('ascendiente')) pon('0636', de('ascendiente'), `Deducción por ascendientes con discapacidad a cargo ${cita}`)
+    if (de('numerosa', 'monoparental')) pon('0660', de('numerosa', 'monoparental'), `Deducción por familia numerosa o monoparental con dos hijos ${cita}`)
+  }
+  // Cada deducción y, sumando, lo ya cobrado por adelantado de ella.
+  pon('0670', v('0610') - v('0611') + v('0612') - v('0613') - v('0623') + v('0624') - v('0636') + v('0637') - v('0660') + v('0661'), 'Resultado de la declaración')
 
   const arrastres = libro.hayAlgo() ? libro.cerrar() : undefined
   for (const a of libro.avisos) traza.push({ casilla: '', importe: 0, como: a })

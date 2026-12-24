@@ -26,6 +26,8 @@ export interface ParametrosAutonomicos {
   descendientes: { importes: [number, number, number, number]; menor3: number }
   /** Mínimo por ascendientes (art. 59): mayor de 65 y el aumento por mayor de 75. */
   ascendientes: { importe: number; mayor75: number }
+  /** Mínimo por discapacidad (art. 60): del 33 al 64 %, del 65 % en adelante, y el aumento por ayuda de terceros o movilidad reducida. */
+  discapacidad: { desde33: number; desde65: number; ayuda: number }
   /** Deducción por arrendamiento de vivienda habitual: porcentaje y tope. */
   alquiler: { porcentaje: number; tope: number } | null
   /** Tramo autonómico de la deducción por vivienda habitual del régimen transitorio, en %. */
@@ -46,6 +48,10 @@ export interface Parametros {
   descendientes: { importes: [number, number, number, number]; menor3: number }
   /** Mínimo por ascendientes (art. 59): mayor de 65 y el aumento por mayor de 75. */
   ascendientes: { importe: number; mayor75: number }
+  /** Mínimo por discapacidad (art. 60): del 33 al 64 %, del 65 % en adelante, y el aumento por ayuda de terceros o movilidad reducida. */
+  discapacidad: { desde33: number; desde65: number; ayuda: number }
+  /** Art. 81 bis: lo de cada mes, y lo de cada hijo por encima de los que pide la categoría. */
+  aCargo: { mes: number; mesHijoDeMas: number }
   /** Arts. 51–52: reducción por aportaciones a sistemas de previsión social. */
   previsionSocial: {
     porcentajeRendimientos: number
@@ -146,6 +152,8 @@ export const PARAMETROS_2025: Parametros = {
   // Arts. 58 y 59.
   descendientes: { importes: [2_400_00, 2_700_00, 4_000_00, 4_500_00], menor3: 2_800_00 },
   ascendientes: { importe: 1_150_00, mayor75: 1_400_00 },
+  discapacidad: { desde33: 3_000_00, desde65: 9_000_00, ayuda: 3_000_00 },
+  aCargo: { mes: 100_00, mesHijoDeMas: 50_00 },
   otrosGastosTrabajo: 2_000_00,
   // Art. 20, redacción del RDL 4/2024.
   reduccionTrabajo: {
@@ -195,6 +203,7 @@ export const PARAMETROS_2025: Parametros = {
       incrementoMayor75: 1_502_58,
       descendientes: { importes: [2_575_85, 2_897_83, 4_400_00, 4_950_00], menor3: 3_005_16 },
       ascendientes: { importe: 1_234_26, mayor75: 1_502_58 },
+      discapacidad: { desde33: 3_219_81, desde65: 9_659_44, ayuda: 3_219_81 },
       alquiler: { porcentaje: 30, tope: 1_237_20 },
       // Art. 7 bis del DLeg 1/2010 (manual de deducciones autonómicas 2025 de la AEAT).
       cuidadoAscendientes: 515_50,

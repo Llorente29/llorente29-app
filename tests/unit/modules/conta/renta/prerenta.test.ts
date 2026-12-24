@@ -170,6 +170,16 @@ describe('REN7 · las casas y los alquileres, como en la renta anterior', () => 
   })
 })
 
+describe('REN8 · la discapacidad cuenta en la pre-renta', () => {
+  it('la suya y la de un hijo mayor bajan el resultado, y pregunta por la deducción', () => {
+    const f = (d: number | null) => [{ ...yo(), discapacidad: d }, { ...yo(), papel: 'descendiente' as const, nacimiento: '1996-01-01', discapacidad: d }]
+    const sin = calcularPrerenta(entrada({ familia: f(null) })), con = calcularPrerenta(entrada({ familia: f(33) }))
+    expect(con.resultado!).toBeLessThan(sin.resultado!)
+    expect(con.detalle.notas).toContain('La discapacidad cuenta en los mínimos.')
+    expect(con.detalle.faltan.join()).toContain('hijo con discapacidad a cargo')
+  })
+})
+
 describe('REN4 · en bloque y en la mesa', () => {
   const fila = (c: Partial<FilaCandidato>): FilaCandidato => ({ cliente: 'c1', nombre: 'Ana Inventada', company_id: 'e1', regimen: 'directa_simplificada', codigo_postal: '28001', provincia: null, activo: true, declaracion_id: null, estado: null, ...c })
   it('una persona, una fila; módulos y presentadas salen al final con su porqué (regla 7)', () => {
