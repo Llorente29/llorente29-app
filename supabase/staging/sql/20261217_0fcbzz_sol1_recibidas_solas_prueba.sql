@@ -72,9 +72,9 @@ begin
 
   -- 2 · Los motivos
   insert into public.supplier_invoice (account_id, company_id, supplier_id, source, status, invoice_number, invoice_date, tax_base_total, tax_total, grand_total, reading_confidence, needs_review)
-  values (v_acc, v_e, p2, 'ocr', 'en_revision', 'SOL1-0002', '2026-11-05', 400, 84, 484, 'seguro', false) returning id into f2;   -- más de 300 €: la de menos entra sola desde REV2
+  values (v_acc, v_e, p2, 'ocr', 'en_revision', 'SOL1-0002', '2026-11-05', 100, 21, 121, 'seguro', false) returning id into f2;
   s := public._conta_estimacion_recibida_segura(f2);
-  if (s->>'segura')::boolean or s->>'motivo' !~ 'primera vez.*bien de inversión' then raise exception 'PRUEBA SOL1 · 2a: sin historia (%)', s; end if;
+  if (s->>'segura')::boolean or s->>'motivo' !~ 'primera vez' then raise exception 'PRUEBA SOL1 · 2a: sin historia (%)', s; end if;
   insert into public.supplier_invoice (account_id, company_id, supplier_id, source, status, invoice_number, invoice_date, tax_base_total, tax_total, grand_total, reading_confidence, needs_review)
   values (v_acc, v_e, p1, 'ocr', 'en_revision', 'SOL1-0003', '2026-11-06', 100, 21, 121, 'duda', false) returning id into f3;
   s := public._conta_estimacion_recibida_segura(f3);

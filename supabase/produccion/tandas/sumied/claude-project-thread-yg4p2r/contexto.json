@@ -1,8 +1,8 @@
 {
- "_que": "REV2 · las facturas de proveedor nuevo y los tickets se guardan solos · medido en SOLO LECTURA en producción el 24/12/2026 a las 13:33Z, ANTES de la tanda. Cambia siete funciones con su respaldo y crea siete y un disparador en supplier_invoice, solo del servicio. Corrige los tickets que Sumied ya guardó solo deduciendo su IVA (8 medidos, tope 40; trimestre abierto y fuera de Cegid). Nada en el camino del pedido; nada va a clientes, y la tanda no manda nada a ERP10.",
+ "_que": "REV2 · las facturas de proveedor nuevo y los tickets se guardan solos · medido en SOLO LECTURA en producción el 24/12/2026 a las 13:33Z, ANTES de la tanda. Cambia nueve funciones con su respaldo y crea ocho y un disparador en supplier_invoice, solo del servicio. Corrige los tickets que Sumied ya guardó solo deduciendo su IVA (8 medidos, tope 40; trimestre abierto y fuera de Cegid). Nada en el camino del pedido; nada va a clientes, y la tanda no manda nada a ERP10.",
  "medido": "2026-12-24T13:33Z",
  "tanda": {
-  "supabase/migrations/20261225T0030_yg4p2r_rev2_nuevos_y_tickets.sql": "31561d0f88ee518b46a3680121573b3a"
+  "supabase/migrations/20261225T0030_yg4p2r_rev2_nuevos_y_tickets.sql": "af3ab8a168a8f655a84ee5b785955250"
  },
  "contexto": {
   "tablas": [
@@ -34,7 +34,9 @@
    "public.supplier_invoice_change",
    "public.conta_recibida_ue",
    "public.conta_erp10_vinculo",
-   "public.conta_grupo_estimacion"
+   "public.conta_grupo_estimacion",
+   "public.vat_reopening",
+   "public.conta_erp10_recibida_cola"
   ],
   "funciones": [
    "public._conta_lectura_vale(uuid)",
@@ -43,7 +45,9 @@
    "public._conta_recibida_ue(uuid)",
    "public.conta_estimacion_gasto_erp10(uuid)",
    "public.conta_estimacion_iva_al_gasto_erp10(uuid)",
-   "public.conta_impuesto_303_apuntes(uuid,integer,text)"
+   "public.conta_impuesto_303_apuntes(uuid,integer,text)",
+   "public.conta_erp10_recibidas_pendientes(integer)",
+   "public._conta_erp10_gastos_sin_entrar(interval)"
   ],
   "filas": {},
   "otras": {},

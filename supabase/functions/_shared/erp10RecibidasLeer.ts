@@ -31,9 +31,12 @@ export const esAutoliquidada = (si: { tax_total?: unknown; grand_total?: unknown
 /** REV2 · Los motivos por los que el I.V.A. de una recibida nacida en Sumied va al gasto (los mismos que _conta_iva_al_gasto en la base). «sin_roi» no: esa se autoliquida. */
 const MOTIVOS_AL_GASTO = new Set(['ticket_sin_nif', 'no_a_nombre', 'otro'])
 
+/** … y solo del 4T de 2026 en adelante: lo presentado antes no cambia. */
+const DESDE_AL_GASTO = '2026-10-01'
+
 /** REV2 · ¿Su I.V.A. va al gasto (y no lo deduce el 303)? */
-export const ivaAlGasto = (f: { vat_non_deductible?: unknown; vat_non_deductible_reason?: unknown; tax_total?: unknown; surcharge_total?: unknown }) =>
-  f.vat_non_deductible === true && MOTIVOS_AL_GASTO.has(String(f.vat_non_deductible_reason ?? '')) && c(f.tax_total) + c(f.surcharge_total) !== 0
+export const ivaAlGasto = (f: { vat_non_deductible?: unknown; vat_non_deductible_reason?: unknown; tax_total?: unknown; surcharge_total?: unknown; invoice_date?: unknown }) =>
+  String(f.invoice_date ?? '') >= DESDE_AL_GASTO && f.vat_non_deductible === true && MOTIVOS_AL_GASTO.has(String(f.vat_non_deductible_reason ?? '')) && c(f.tax_total) + c(f.surcharge_total) !== 0
 
 const AL_GASTO_NO_SALE = 'Su I.V.A. no se deduce y va al gasto (grupo 19 de Cegid): aún no sale sola. Apúntala en Cegid a mano, con la base en su grupo y el I.V.A. en el 19.'
 

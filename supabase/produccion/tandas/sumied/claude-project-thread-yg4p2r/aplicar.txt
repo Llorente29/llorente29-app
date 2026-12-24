@@ -1,5 +1,5 @@
 # REV2 · las facturas de proveedor nuevo y los tickets se guardan solos (Julio, 24/12: «Sí, las dos cosas»; el ticket, sin descontar su IVA).
-# Rama claude-project-thread-yg4p2r. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. CAMBIA 7 funciones con su respaldo; crea 7 y un disparador, solo del servicio.
+# Rama claude-project-thread-yg4p2r. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. CAMBIA 9 funciones con su respaldo; crea 8 y un disparador, solo del servicio.
 # Corrige los tickets que Sumied ya guardó solo deduciendo su IVA (8 medidos; tope 40): su marca y, los de la UE, los importes de su papel. Trimestre abierto y fuera de Cegid.
 # Las demás las guarda la pasada de cada media hora. Nada va a clientes ni a ERP10 y nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/rev2-nuevos-y-tickets.sql

@@ -6,6 +6,8 @@
 -- cambia: public._conta_recibida_ue(uuid) · prueba: supabase/staging/sql/20261225_yg4p2r_rev2_nuevos_y_tickets_prueba.sql
 -- cambia: public.conta_estimacion_gasto_erp10(uuid) · prueba: supabase/staging/sql/20261225_yg4p2r_rev2_nuevos_y_tickets_prueba.sql
 -- cambia: public.conta_estimacion_iva_al_gasto_erp10(uuid) · prueba: supabase/staging/sql/20261225_yg4p2r_rev2_nuevos_y_tickets_prueba.sql
+-- cambia: public.conta_erp10_recibidas_pendientes(integer) · prueba: supabase/staging/sql/20261225_yg4p2r_rev2_nuevos_y_tickets_prueba.sql
+-- cambia: public._conta_erp10_gastos_sin_entrar(interval) · prueba: supabase/staging/sql/20261225_yg4p2r_rev2_nuevos_y_tickets_prueba.sql
 -- cambia: public.conta_impuesto_303_apuntes(uuid,integer,text) · prueba: supabase/staging/sql/20261225_yg4p2r_rev2_nuevos_y_tickets_prueba.sql
 --
 -- REV2 · LAS DE PROVEEDOR NUEVO Y LOS TICKETS TAMBIÉN SE GUARDAN SOLOS (Julio, 24/12 14:23: «Sí, las dos cosas»; el ticket sin el N.I.F. del cliente, sin
@@ -13,63 +15,70 @@
 --   1. Proveedor nuevo. El grupo: el que llevan los demás clientes del despacho con ese proveedor (cinco o más y más de la mitad, o de dos a cuatro y todos el
 --      mismo); si no, el que más usa el cliente; si no tiene compras, el 27 «otros gastos». Medido el 24/12 en 3.674 primeras facturas de 2026: acierta el 95 %,
 --      70–76 % y 52 %. El grupo no cambia el total que se deduce (todos van a la 02 del 130); sí la casilla de la Renta. Por eso queda dicho en su porqué.
---      A una persona: con retención, la que puede ser un bien de inversión (más de 300 € de base y sin mayoría) y la del cliente con prorrata, recargo o el
---      I.V.A. al gasto.
+--      A una persona: con retención, la que puede ser un bien de inversión (más de 300 € de base), la de fuera de la UE, la que los demás no llevan como gasto
+--      corriente y la del cliente con prorrata, recargo o el I.V.A. al gasto.
 --   2. Ticket: la que no lleva el N.I.F. del cliente (ni el nombre de otro) y trae I.V.A. español. Su I.V.A. va al gasto, como el grupo 19 de ERP10 (COM1): en
 --      los libros, el 130 y la Renta; el 303 y el 390 no lo deducen. Vale para toda recibida de un autónomo nacida en Sumied y marcada «su I.V.A. no se deduce»
 --      (no va a nombre, ticket sin N.I.F. u otro motivo), que hasta hoy no lo miraba ni el 303 ni el libro. «Sin ROI» no: esa se autoliquida, como en ERP10.
 --   3. El ticket de un proveedor de la UE (Amazon, Uber, Apple) vuelve a los importes de su papel: no se autoliquida lo que cobró su I.V.A. como a un particular.
 --   4. También los de un proveedor ya conocido, que se guardaban solos deduciendo su I.V.A. Los que Sumied guardó así (ocho el 24/12) se corrigen aquí.
---   5. La que va a nombre de otro (otro N.I.F. y otro nombre) no se guarda sola nunca. Con otro N.I.F. pero su mismo nombre (el NIE de antes), sí, como hasta hoy.
+--   5. La que va a nombre de otro no se guarda sola nunca. Con otro N.I.F. pero su mismo nombre entero, solo si uno de los dos es un NIE (el de antes).
+--   6. Un ticket y su factura (el canje, o la que junta varios) no entran los dos: el segundo, a una persona.
+--   7. Nada de antes del 01/10/2026 ni de un trimestre reabierto. Y un ticket no sube solo a Cegid: por la API no está medido cómo entra su grupo 19, y mandado como
+--      los demás lo deduciría.
 --
--- CAMBIA siete funciones con su respaldo y la misma firma (regla 2). La del 303, por sustitución de un trozo medido en producción el 24/12.
+-- CAMBIA nueve funciones con su respaldo y la misma firma (regla 2). Las del 303, la UE, la cola de Cegid y su aviso, por sustitución de un trozo medido en producción el 24/12.
 -- DATOS: solo las recibidas del punto 4, de un trimestre abierto y que no están en Cegid: su marca y, las de la UE, los importes de su papel. Nada va a clientes ni a
 -- ERP10, y nada en el camino del pedido. Se puede pasar dos veces. Vuelta atrás: supabase/vuelta-atras/20261225T0030_yg4p2r_rev2_nuevos_y_tickets.down.sql
 
 -- 1 · El I.V.A. que va al gasto ──────────────────────────────────────────────────────────────────────────────────────────────
--- De una recibida nacida en Sumied: su I.V.A. y su recargo, si está marcada «su I.V.A. no se deduce». null = no lo lleva. De la que ya se ha leído de Cegid manda
+-- De una recibida nacida en Sumied, del 4T de 2026 en adelante: su I.V.A. y su recargo, si está marcada «su I.V.A. no se deduce». null = no lo lleva. De la que ya se ha leído de Cegid manda
 -- lo de Cegid (conta_estimacion_erp10_tipo, COM1).
 create or replace function public._conta_iva_al_gasto(p_invoice uuid)
 returns numeric language sql stable security definer set search_path = public as $$
   select nullif(coalesce(v.tax_total, 0) + coalesce(v.surcharge_total, 0), 0)
     from public.supplier_invoice v
-   where v.id = p_invoice and v.vat_non_deductible and v.vat_non_deductible_reason in ('ticket_sin_nif', 'no_a_nombre', 'otro')
+   where v.id = p_invoice and v.invoice_date >= date '2026-10-01' /* lo presentado no cambia */ and v.vat_non_deductible and v.vat_non_deductible_reason in ('ticket_sin_nif', 'no_a_nombre', 'otro')
      and coalesce(v.source, '') <> 'traida' and public._conta_303_estimacion(v.company_id)
      and not exists (select 1 from public.conta_estimacion_erp10 x
                        join public.conta_estimacion_erp10_tipo k on k.company_id = x.company_id and k.ejercicio = x.ejercicio and k.actividad = x.actividad and k.numero = x.numero
                       where x.company_id = v.company_id and x.tipo = 'recibida' and x.documento_id = v.id)
 $$;
 
--- ¿A nombre de quién va? «suya» (su N.I.F.; o su nombre, si no hay I.V.A. que deducir o el N.I.F. es otro), «ticket» (sin N.I.F. y con I.V.A. español), «dudosa»
--- (no lo dice, y no lleva I.V.A.) u «otro». Los nombres, por sus palabras: sin acentos, en cualquier orden.
+-- Las palabras de un nombre, para compararlo con otro: sin acentos, sin repetir, sin las cortas ni las de un ticket sin cliente («CLIENTE CONTADO»).
+create or replace function public._conta_palabras_nombre(p_nombre text)
+returns text[] language sql immutable set search_path = public as $$
+  select coalesce(array_agg(distinct w), '{}')
+    from regexp_split_to_table(translate(upper(coalesce(p_nombre, '')), 'ÁÉÍÓÚÜÀÈÌÒÙÏÇÑ', 'AEIOUUAEIOUICN'), '[^A-Z0-9]+') w
+   where length(w) >= 3 and w not in ('DEL', 'LAS', 'LOS', 'DON', 'SLU', 'SAU', 'CLIENTE', 'CLIENTES', 'CONTADO', 'VARIOS', 'VENTA', 'VENTAS', 'PUBLICO', 'MOSTRADOR', 'PARTICULAR', 'CONSUMIDOR', 'FINAL', 'GENERICO')
+$$;
+
+-- ¿A nombre de quién va? «suya» (su N.I.F.; o su nombre, si no hay I.V.A. que deducir o el N.I.F. es su NIE de antes), «ticket» (sin N.I.F. y con I.V.A. español),
+-- «dudosa» (no lo dice y no lleva I.V.A., o no hay lectura que mirar) u «otro». Los nombres, por sus palabras, sin acentos y en cualquier orden: con una en el papel que
+-- no sea del cliente, es otro (un familiar comparte los apellidos).
 create or replace function public._conta_recibida_para_quien(p_invoice uuid)
 returns text language plpgsql stable security definer set search_path = public as $$
-declare v public.supplier_invoice; v_caso text; v_n int; v_comun int; v_nif boolean; v_iva boolean;
+declare v public.supplier_invoice; v_caso text; v_papel text[]; v_legal text[]; v_suyas text[]; v_nif text; v_suyo text; v_iva boolean;
 begin
   select * into v from public.supplier_invoice where id = p_invoice;
   if v.recipient_answer in ('es_de_esta', 'deduce') then return 'suya'; end if;
   v_caso := public._conta_de_quien(v.id) ->> 'caso';
-  if v_caso is null or v_caso = 'empresa' then return 'suya'; end if;
+  if v_caso is null then return 'dudosa'; end if;   -- sin lectura, o de un lote: nadie ha mirado a nombre de quién va
+  if v_caso = 'empresa' then return 'suya'; end if;
   if v_caso = 'otra_sociedad' then return 'otro'; end if;
-  v_nif := public._conta_nif_clave(v.reading -> 'factura' -> 'destinatario' ->> 'nif') is not null;
+  v_nif := public._conta_nif_clave(v.reading -> 'factura' -> 'destinatario' ->> 'nif');
   -- El I.V.A. que trae el papel: en la de la UE, el de antes de autoliquidarla.
   v_iva := coalesce((select u.cuota_antes from public.conta_recibida_ue u where u.invoice_id = v.id), v.tax_total, 0) <> 0;
-  with palabras as (
-    select x.que, w from (values ('papel', v.reading -> 'factura' -> 'destinatario' ->> 'nombre'),
-                                 ('cliente', (select concat_ws(' ', c.legal_name, c.trade_name) from public.company c where c.id = v.company_id))) x(que, nombre)
-     cross join lateral regexp_split_to_table(translate(upper(coalesce(x.nombre, '')), 'ÁÉÍÓÚÜÀÈÌÒÙÏÇÑ', 'AEIOUUAEIOUICN'), '[^A-Z0-9]+') w
-     where length(w) >= 3 and w not in ('DEL', 'LAS', 'LOS', 'DON', 'SLU', 'SAU')
-     group by 1, 2
-  )
-  select count(*) filter (where p.que = 'papel'), count(*) filter (where p.que = 'papel' and exists (select 1 from palabras c where c.que = 'cliente' and c.w = p.w))
-    into v_n, v_comun from palabras p;
-  if v_nif then
-    -- Otro N.I.F.: solo si es su nombre, casi entero.
-    return case when v_comun >= 3 or (v_comun = 2 and v_n = 2) then 'suya' else 'otro' end;
+  select public._conta_nif_clave(c.tax_id), public._conta_palabras_nombre(c.legal_name), public._conta_palabras_nombre(concat_ws(' ', c.legal_name, c.trade_name))
+    into v_suyo, v_legal, v_suyas from public.company c where c.id = v.company_id;
+  v_papel := public._conta_palabras_nombre(v.reading -> 'factura' -> 'destinatario' ->> 'nombre');
+  if v_nif is not null then
+    -- Otro N.I.F.: solo si es su nombre entero, ni más ni menos, y uno de los dos es un NIE.
+    return case when cardinality(v_legal) >= 2 and v_papel @> v_legal and v_papel <@ v_legal and (v_nif ~ '^[XYZ]' or v_suyo ~ '^[XYZ]') then 'suya' else 'otro' end;
   end if;
-  if v_n > 0 and v_comun < least(2, v_n) then return 'otro'; end if;
+  if not v_papel <@ v_suyas then return 'otro'; end if;
   if v_iva then return 'ticket'; end if;
-  return case when v_n > 0 then 'suya' else 'dudosa' end;
+  return case when cardinality(v_papel) > 0 then 'suya' else 'dudosa' end;
 end $$;
 
 -- El grupo de la primera factura de un proveedor en los libros de un cliente, con su porqué; o el motivo de que no lo haya. Nunca uno que no sea un gasto corriente.
@@ -77,7 +86,7 @@ create or replace function public._conta_grupo_proveedor_nuevo(p_invoice uuid, p
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
   corrientes constant text[] := array['01', '03', '06', '10', '11', '12', '13', '14', '15', '16', '17', '18', '20', '21', '27'];
-  v public.supplier_invoice; v_clave text; v_grupo text; v_con int; v_total int; v_nombre text; v_bien boolean;
+  v public.supplier_invoice; v_clave text; v_grupo text; v_con int; v_total int; v_raros int; v_nombre text; v_bien boolean; v_nif text; v_pais text; v_base numeric;
 begin
   select * into v from public.supplier_invoice where id = p_invoice;
   if coalesce(v.withholding_amount, 0) <> 0 then return jsonb_build_object('motivo', 'lleva retención'); end if;
@@ -91,7 +100,14 @@ begin
        or exists (select 1 from public.conta_estimacion_grupo g where g.company_id = v.company_id and g.documento = 'recibida' and g.grupo = '19')) then
     return jsonb_build_object('motivo', 'este cliente no se deduce todo el IVA');
   end if;
-  v_clave := public._conta_nif_clave(coalesce(nullif(v.issuer_tax_id, ''), (select s.tax_id from public.supplier s where s.id = v.supplier_id and s.account_id = v.account_id)));
+  select upper(regexp_replace(coalesce(nullif(v.issuer_tax_id, ''), s.tax_id), '[^A-Za-z0-9]', '', 'g')), upper(s.country_code) into v_nif, v_pais
+    from public.supplier s where s.id = v.supplier_id and s.account_id = v.account_id;
+  v_clave := public._conta_nif_clave(v_nif);
+  -- De fuera de la UE: puede tocar autoliquidarla (inversión del sujeto pasivo), y eso no lo hace nadie solo.
+  if public._conta_pais_ue_del_nif(v_nif) is null and (v_nif ~ '^(?!ES)[A-Z]{2}' or coalesce(v_pais, 'ES') not in ('ES', 'AT', 'BE', 'BG', 'CY', 'CZ', 'DE', 'DK', 'EE', 'GR', 'FI', 'FR', 'HR', 'HU',
+       'IE', 'IT', 'LT', 'LU', 'LV', 'MT', 'NL', 'PL', 'PT', 'RO', 'SE', 'SI', 'SK')) then
+    return jsonb_build_object('motivo', 'es de fuera de la UE');
+  end if;
   -- Un voto por cliente: el grupo de la última que tiene guardada de él.
   with ultimas as (
     select distinct on (g.company_id) g.company_id, g.grupo
@@ -101,12 +117,17 @@ begin
      where s.account_id = v.account_id and v_clave is not null and public._conta_nif_clave(s.tax_id) = v_clave and g.company_id <> v.company_id and g.grupo is not null
      order by g.company_id, i.invoice_date desc nulls last, g.id
   ), votos as (select u.grupo, count(*)::int n from ultimas u where u.grupo = any (corrientes) group by 1)
-  select (select x.grupo from votos x order by x.n desc, x.grupo limit 1), (select max(x.n) from votos x), (select sum(x.n)::int from votos x),
-         exists (select 1 from ultimas u where u.grupo in ('29', '30')) into v_grupo, v_con, v_total, v_bien;
+  select (select x.grupo from votos x order by x.n desc, x.grupo limit 1), (select max(x.n) from votos x), (select count(*)::int from ultimas),
+         (select count(*)::int from ultimas u where u.grupo <> all (corrientes)), exists (select 1 from ultimas u where u.grupo in ('29', '30')) into v_grupo, v_con, v_total, v_raros, v_bien;
+  -- Los demás no lo llevan como un gasto corriente (una mutua, un sueldo, un bien): no se inventa otro grupo.
+  if v_raros > 0 and v_raros >= coalesce(v_con, 0) then
+    return jsonb_build_object('motivo', case when v_bien then 'puede ser un bien de inversión' else 'en otros clientes no es un gasto corriente' end);
+  end if;
   if not ((v_total >= 5 and v_con * 2 > v_total) or (v_total between 2 and 4 and v_con = v_total)) then v_grupo := null; end if;
-  -- Un bien de inversión no es un gasto de una vez: más de 300 € de base sin una mayoría clara (o con alguien que lo llevó como bien), a una persona.
-  if abs(coalesce((select u.base_antes from public.conta_recibida_ue u where u.invoice_id = v.id and p_ticket), v.tax_base_total, v.grand_total)) > 300
-     and (v_grupo is null or v_bien) then
+  -- Un bien de inversión no es un gasto de una vez. Con más de 300 € de base, solo si los demás lo llevan en un grupo que no puede ser un bien (alquiler, profesionales,
+  -- suministros, seguros, financieros) o son cinco o más, nadie como bien; y nunca con más de 3.000 €.
+  v_base := abs(coalesce((select u.base_antes from public.conta_recibida_ue u where u.invoice_id = v.id and p_ticket), v.tax_base_total, v.grand_total));
+  if v_base > 300 and (v_grupo is null or v_bien or v_base > 3000 or not (v_grupo in ('12', '14', '15', '17', '21') or v_total >= 5)) then
     return jsonb_build_object('motivo', 'puede ser un bien de inversión');
   end if;
   if v_grupo is not null then
@@ -163,7 +184,7 @@ declare
   v_es boolean := coalesce(new.vat_non_deductible, false) and coalesce(new.vat_non_deductible_reason = any (motivos), false);
   v_era boolean := coalesce(old.vat_non_deductible, false) and coalesce(old.vat_non_deductible_reason = any (motivos), false);
 begin
-  if v_es = v_era or coalesce(new.source, '') = 'traida' or new.company_id is null or not public._conta_303_estimacion(new.company_id) then return null; end if;
+  if v_es = v_era or coalesce(new.source, '') = 'traida' or new.company_id is null or new.invoice_date < date '2026-10-01' or not public._conta_303_estimacion(new.company_id) then return null; end if;
   if exists (select 1 from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = new.id) then
     if public.conta_mes_cerrado(new.company_id, new.invoice_date) or public.conta_iva_presentado(new.company_id, new.invoice_date) is not null
        or public._conta_traida_libros_presentado(new.company_id, new.invoice_date) is not null
@@ -173,6 +194,10 @@ begin
     if exists (select 1 from public.conta_estimacion_erp10 x where x.company_id = new.company_id and x.tipo = 'recibida' and x.documento_id = new.id)
        or exists (select 1 from public.conta_erp10_vinculo k where k.company_id = new.company_id and k.modo = 'estimacion' and k.clase = 'recibida' and k.doc_id = new.id) then
       raise exception 'Ya está en Cegid: cambia allí si su IVA se deduce.' using errcode = '22023';
+    end if;
+    -- La de la UE se autoliquida al entrar, no ya guardada: quitarle la marca aquí deduciría un I.V.A. español que no es deducible.
+    if v_era and exists (select 1 from public.supplier s where s.id = new.supplier_id and s.account_id = new.account_id and (s.tax_id_type = 'vat_eu' or public._conta_pais_ue_del_nif(s.tax_id) is not null)) then
+      raise exception 'Es de un proveedor de la UE: devuélvela antes a «Por revisar» y quítale la marca allí, y se autoliquidará.' using errcode = '22023';
     end if;
   end if;
   if v_es then perform public._conta_recibida_papel(new.id); else perform public._conta_recibida_ue(new.id); end if;
@@ -197,7 +222,7 @@ begin
 end $$;
 
 do $$ declare f text; begin
-  foreach f in array array['_conta_iva_al_gasto(uuid)', '_conta_recibida_para_quien(uuid)', '_conta_grupo_proveedor_nuevo(uuid,boolean)', '_conta_actividad_de_las_compras(uuid,date)',
+  foreach f in array array['_conta_iva_al_gasto(uuid)', '_conta_palabras_nombre(text)', '_conta_recibida_para_quien(uuid)', '_conta_grupo_proveedor_nuevo(uuid,boolean)', '_conta_actividad_de_las_compras(uuid,date)',
                            '_conta_recibida_papel(uuid)', '_conta_ticket_al_gasto(uuid,text)', 'tg_conta_iva_al_gasto()'] loop
     execute format('revoke all on function public.%s from public, anon, authenticated', f);
     execute format('grant execute on function public.%s to service_role', f);
@@ -246,7 +271,7 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- 3b · El 303 (y con él el 390, por su motivo «iva_al_gasto»). La del criterio de caja no cambia: solo mira lo leído de Cegid.
--- 3c · La de la UE: un ticket no se vuelve a autoliquidar.
+-- 3c · La de la UE: un ticket no se vuelve a autoliquidar. 3c2 · La cola de Cegid: un ticket no sale, y su aviso diario dice por qué.
 do $$
 declare x record; v_def text; v_n int;
 begin
@@ -258,7 +283,16 @@ begin
        '                          or (coalesce(si.vat_non_deductible, false) and public._conta_iva_al_gasto(si.id) is not null) as iva_gasto,'),
       ('public._conta_recibida_ue(uuid)',
        'if v.vat_operation is not null or v.source = ''traida''',
-       'if (v.vat_non_deductible and v.vat_non_deductible_reason in (''ticket_sin_nif'', ''no_a_nombre'', ''otro'') and coalesce(v.tax_total, 0) <> 0) /* REV2 */ or v.vat_operation is not null or v.source = ''traida''')) t(firma, viejo, nuevo) loop
+       'if (v.vat_non_deductible and v.vat_non_deductible_reason in (''ticket_sin_nif'', ''no_a_nombre'', ''otro'') and coalesce(v.tax_total, 0) <> 0) /* REV2 */ or v.vat_operation is not null or v.source = ''traida'''),
+      ('public.conta_erp10_recibidas_pendientes(integer)',
+       'and coalesce(si.source, '''') <> ''traida'' and si.import_run_id is null',
+       'and coalesce(si.source, '''') <> ''traida'' and si.import_run_id is null' || chr(10) ||
+       '     -- REV2 · La que lleva su I.V.A. al gasto (grupo 19 de ERP10) no sale sola: mandada como las demás, ERP10 lo deduciría.' || chr(10) ||
+       '     and (not coalesce(si.vat_non_deductible, false) or public._conta_iva_al_gasto(si.id) is null)'),
+      ('public._conta_erp10_gastos_sin_entrar(interval)',
+       'when f.sin_numero then ''le falta su número en el libro de Sumied''',
+       'when f.sin_numero then ''le falta su número en el libro de Sumied''' || chr(10) ||
+       '              when public._conta_iva_al_gasto(f.id) is not null /* REV2 */ then ''su IVA va al gasto y no sube sola: apúntala en Cegid con la base en su grupo y el IVA en el 19''')) t(firma, viejo, nuevo) loop
     v_def := pg_get_functiondef(x.firma::regprocedure);
     if strpos(v_def, 'REV2') > 0 then continue; end if;   -- ya pasó
     v_n := (length(v_def) - length(replace(v_def, x.viejo, ''))) / length(x.viejo);
@@ -292,7 +326,9 @@ returns boolean language sql stable security definer set search_path = public as
       -- 2 · «El papel no se lee del todo bien», pero todas las comprobaciones salen bien y dos lecturas por separado dan el mismo N.I.F., número, fecha y total.
       when v.reading ->> 'confianza' = 'probable' and jsonb_typeof(v.reading -> 'comprobaciones') = 'array' then
         jsonb_array_length(v.reading -> 'comprobaciones') > 0
-        and not exists (select 1 from jsonb_array_elements(v.reading -> 'comprobaciones') c where (c ->> 'ok') is distinct from 'true')
+        and not exists (select 1 from jsonb_array_elements(v.reading -> 'comprobaciones') c where (c ->> 'ok') is distinct from 'true'
+                           -- REV2 · «Es un ticket: para deducir su I.V.A. tiene que traer tu N.I.F.»: es justo lo que se hace, no deducirlo.
+                           and not (c ->> 'clave' = 'simplificada' and public._conta_recibida_para_quien(v.id) = 'ticket'))
         and exists (select 1 from public.goods_receipt_ai_session s
                      where s.id = v.ai_session_id and s.account_id = v.account_id and s.raw_response -> 'lecturas' ->> 'sin_confirmar' = 'false'
                        and s.raw_response -> 'lecturas' -> 'distintos' = '[]'::jsonb)
@@ -446,6 +482,23 @@ begin
               or (q.total and coalesce(q.dias, 0) <= case when q.suyo then 20 else 3 end))) then
       return jsonb_build_object('segura', false, 'motivo', 'Se parece a otra que ya está: la mira una persona para no apuntarla dos veces.');
     end if;
+    -- f2b · REV2 · El ticket y su factura: del mismo proveedor, sin el N.I.F. del cliente el ticket y con él la factura, que llega hasta 92 días después: del
+    -- mismo total, o la que junta los tickets de un mes o de todo ese tiempo.
+    if exists (select 1 from public.supplier_invoice hh
+                where hh.company_id = v.company_id and hh.id <> v.id and hh.discarded_at is null and hh.status not in ('anulada', 'descartada')
+                  and (hh.supplier_id = v.supplier_id or (v_clave is not null and public._conta_nif_clave(hh.issuer_tax_id) = v_clave))
+                  and exists (select 1 from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = hh.id)
+                  and coalesce(hh.vat_non_deductible and hh.vat_non_deductible_reason = 'ticket_sin_nif', false) <> v_ticket
+                  and case when v_ticket then hh.invoice_date - v.invoice_date else v.invoice_date - hh.invoice_date end between 0 and 92 and round(hh.grand_total, 2) = round(v.grand_total, 2))
+       or (not v_ticket and exists (
+            select 1 from public.supplier_invoice hh
+             where hh.company_id = v.company_id and hh.id <> v.id and hh.discarded_at is null and hh.status not in ('anulada', 'descartada')
+               and (hh.supplier_id = v.supplier_id or (v_clave is not null and public._conta_nif_clave(hh.issuer_tax_id) = v_clave))
+               and exists (select 1 from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = hh.id)
+               and hh.vat_non_deductible and hh.vat_non_deductible_reason = 'ticket_sin_nif' and hh.invoice_date between v.invoice_date - 92 and v.invoice_date
+             group by rollup (date_trunc('month', hh.invoice_date)) having abs(sum(hh.grand_total) - v.grand_total) <= 0.02)) then
+      return jsonb_build_object('segura', false, 'motivo', 'Puede ser la factura de un ticket ya guardado, o al revés: la mira una persona para no apuntar el gasto dos veces.');
+    end if;
     -- f3 · MIG1c · Ni a un gasto sin factura ya apuntado (el recibo y su factura): el mismo total a cinco días o menos
     if exists (select 1 from public.conta_otro_movimiento o
                 where o.company_id = v.company_id and o.tipo = 'gasto' and o.fecha between v.invoice_date - 5 and v.invoice_date + 5
@@ -494,7 +547,11 @@ begin
                  and l.month = date_trunc('month', v.invoice_date)::date and l.reopened_at is null)
      or public.conta_iva_presentado(v.company_id, v.invoice_date) is not null
      -- REV1 · … ni con su plazo pasado (se presentó fuera), ni de antes de 2026: la misma vara que la traída de Cegid.
-     or public._conta_traida_libros_presentado(v.company_id, v.invoice_date) is not null then
+     or public._conta_traida_libros_presentado(v.company_id, v.invoice_date) is not null
+     -- REV2 · … ni de antes del 01/10/2026, ni de un trimestre presentado y reabierto para corregirlo: lo corrige una persona.
+     or v.invoice_date < date '2026-10-01'
+     or exists (select 1 from public.vat_reopening o cross join lateral public.conta_impuesto_periodo_fechas(o.fiscal_year, o.period) f
+                 where o.company_id = v.company_id and o.closed_at is null and v.invoice_date between f.desde and f.hasta) then
     return jsonb_build_object('segura', false, 'motivo', 'Es de un mes ya bloqueado (trimestre presentado o cerrado): la mira una persona.');
   end if;
   -- h · Cuadra: base + IVA + recargo − retención = total, o autoliquidada (IVA ≠ 0 y total = base − retención)

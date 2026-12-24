@@ -24,9 +24,9 @@ end $f$;
 
 do $$
 declare
-  a uuid := gen_random_uuid(); c uuid := gen_random_uuid(); otra uuid := gen_random_uuid(); adm uuid := gen_random_uuid(); act uuid := gen_random_uuid(); act2 uuid := gen_random_uuid();
-  luz uuid := gen_random_uuid(); bar uuid := gen_random_uuid(); raro uuid := gen_random_uuid(); ue uuid := gen_random_uuid(); bien uuid := gen_random_uuid(); cons uuid := gen_random_uuid();
-  o uuid; f uuid; t uuid; u uuid; n uuid; w uuid; k int; r jsonb; x record; v public.supplier_invoice; s text; m0 jsonb; m1 jsonb;
+  a uuid := gen_random_uuid(); ses uuid := gen_random_uuid(); c uuid := gen_random_uuid(); otra uuid := gen_random_uuid(); adm uuid := gen_random_uuid(); act uuid := gen_random_uuid(); act2 uuid := gen_random_uuid();
+  luz uuid := gen_random_uuid(); bar uuid := gen_random_uuid(); raro uuid := gen_random_uuid(); ue uuid := gen_random_uuid(); bien uuid := gen_random_uuid(); cons uuid := gen_random_uuid(); otro_pais uuid := gen_random_uuid();
+  o uuid; f uuid; t uuid; u uuid; n uuid; w uuid; fra uuid; k int; r jsonb; x record; v public.supplier_invoice; s text; m0 jsonb; m1 jsonb;
   suya constant jsonb := pg_temp.leida('B00000001', 'INVENTADA PRUEBA', 'A99999998');
 begin
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
@@ -73,6 +73,19 @@ begin
   -- 2 · A una persona: lo que puede ser un bien, la retención, la prorrata y el recargo.
   t := pg_temp.recibida(a, c, bien, 'MAQ-1', '2026-12-07', 900, pg_temp.leida('B00000001', 'INVENTADA PRUEBA', 'B99999993'));
   if coalesce(public._conta_estimacion_recibida_segura(t) ->> 'motivo', '') !~ 'bien de inversión' then raise exception 'REV2 · 2: un bien se guardaría solo: %', public._conta_estimacion_recibida_segura(t); end if;
+  update public.supplier_invoice set tax_base_total = 3001, tax_total = 630.21, grand_total = 3631.21 where id = n;
+  if coalesce(public._conta_estimacion_recibida_segura(n) ->> 'motivo', '') !~ 'bien de inversión' then raise exception 'REV2 · 2: más de 3.000 € se guardaría sola'; end if;
+  update public.supplier_invoice set tax_base_total = 301, tax_total = 63.21, grand_total = 364.21 where id = n;
+  if public._conta_estimacion_recibida_segura(n) ->> 'grupo' is distinct from '15' then raise exception 'REV2 · 2: una luz de más de 300 € no pasa: %', public._conta_estimacion_recibida_segura(n); end if;
+  update public.supplier_invoice set tax_base_total = 40, tax_total = 8.4, grand_total = 48.4 where id = n;
+  -- … lo que los demás no llevan como gasto corriente, aunque haya algún voto que sí.
+  update public.conta_estimacion_grupo g set grupo = '09' from public.supplier_invoice i where i.id = g.documento_id and i.supplier_id = luz and right(i.invoice_number, 1) in ('1', '2', '3');
+  if coalesce(public._conta_estimacion_recibida_segura(n) ->> 'motivo', '') !~ 'no es un gasto corriente' then raise exception 'REV2 · 2: con 3 de 6 en la 09 da %', public._conta_estimacion_recibida_segura(n); end if;
+  update public.conta_estimacion_grupo g set grupo = '15' from public.supplier_invoice i where i.id = g.documento_id and i.supplier_id = luz;
+  -- … y la de fuera de la UE.
+  insert into public.supplier (id, account_id, name, tax_id, tax_id_type, country_code) values (otro_pais, a, 'Isla Inventada Ltd', 'GB999999999', 'foreign', 'GB');
+  t := pg_temp.recibida(a, c, otro_pais, 'GB-1', '2026-12-07', 55, pg_temp.leida('B00000001', 'INVENTADA PRUEBA', 'GB999999999'), false);
+  if coalesce(public._conta_estimacion_recibida_segura(t) ->> 'motivo', '') !~ 'fuera de la UE' then raise exception 'REV2 · 2: la de fuera de la UE da %', public._conta_estimacion_recibida_segura(t); end if;
   update public.supplier_invoice set tax_base_total = 301, tax_total = 63.21, grand_total = 364.21 where id = w;
   if coalesce(public._conta_estimacion_recibida_segura(w) ->> 'motivo', '') !~ 'bien de inversión' then raise exception 'REV2 · 2: más de 300 € sin mayoría se guardaría sola'; end if;
   update public.supplier_invoice set tax_base_total = 50, tax_total = 10.5, withholding_amount = 7.5, withholding_rate_id = (select q.id from public.withholding_rate q order by q.id limit 1), grand_total = 53 where id = w;
@@ -86,9 +99,10 @@ begin
 
   -- 3 · A nombre de quién va.
   for x in select * from (values
-      ('su N.I.F.', 'B00000001', null, true, 'suya'), ('sin nada y con IVA', null, null, true, 'ticket'), ('su nombre y con IVA', null, 'PRUEBA REV, Inventada', true, 'ticket'), ('el nombre de otro', null, 'PERSONA CUALQUIERA', true, 'otro'),
+      ('su N.I.F.', 'B00000001', null, true, 'suya'), ('sin nada y con IVA', null, null, true, 'ticket'), ('su nombre y con IVA', null, 'PRUEBA REV, Inventada', true, 'ticket'), ('cliente contado', null, 'CLIENTE CONTADO', true, 'ticket'), ('un familiar', null, 'Otra Inventada Prueba Rev', true, 'otro'), ('el nombre de otro', null, 'PERSONA CUALQUIERA', true, 'otro'),
       ('una palabra suelta en común', null, 'PRUEBA CUALQUIERA', true, 'otro'), ('sin nada y sin IVA', null, null, false, 'dudosa'), ('su nombre y sin IVA', null, 'Inventada Prueba', false, 'suya'),
-      ('otro N.I.F. y otro nombre', 'B77777777', 'PERSONA CUALQUIERA', true, 'otro'), ('otro N.I.F. y su nombre entero', 'B77777777', 'Inventada Prueba Rev', true, 'suya'),
+      ('otro N.I.F. y otro nombre', 'B77777777', 'PERSONA CUALQUIERA', true, 'otro'), ('su NIE de antes y su nombre entero', 'X0000000T', 'Inventada Prueba Rev', true, 'suya'), ('otro N.I.F., que no es un NIE, y su nombre', 'B77777777', 'Inventada Prueba Rev', true, 'otro'),
+      ('un NIE y medio nombre', 'X0000000T', 'Inventada Prueba', true, 'otro'), ('un NIE y una palabra de más', 'X0000000T', 'Otra Inventada Prueba Rev', true, 'otro'),
       ('el N.I.F. de otra de la cuenta', 'B00000002', 'Inventada Prueba Rev', true, 'otro')) q(que, nif, nombre, iva, sale) loop
     update public.supplier_invoice set reading = pg_temp.leida(x.nif, x.nombre, 'B99999994'), tax_total = case when x.iva then 10.5 else 0 end where id = w;
     update public.supplier_invoice_tax set vat_pct = case when x.iva then 21 else 0 end, vat_amount = case when x.iva then 10.5 else 0 end where supplier_invoice_id = w;
@@ -103,6 +117,17 @@ begin
   update public.supplier_invoice set recipient_answer = 'no_deduce' where id = w;
   if (public._conta_estimacion_recibida_segura(w) ->> 'segura')::boolean then raise exception 'REV2 · 3: dijo que no se deduce y se guardaría sola'; end if;
   update public.supplier_invoice set recipient_answer = null where id = w;
+
+  -- … lo que se leyó como ticket, y solo por eso no era «seguro», pasa; con otra comprobación mal, no. Y con el N.I.F. del cliente, tampoco: eso sí hay que mirarlo.
+  insert into public.goods_receipt_ai_session (id, account_id, raw_response) values (ses, a, '{"lecturas":{"sin_confirmar":false,"distintos":[]}}');
+  update public.supplier_invoice set reading_confidence = 'duda', needs_review = true, ai_session_id = ses,
+         reading = pg_temp.leida(null, null, 'B99999994') || '{"confianza":"probable","comprobaciones":[{"clave":"suma","ok":true},{"clave":"simplificada","ok":false}]}' where id = w;
+  if not (public._conta_estimacion_recibida_segura(w) ->> 'ticket')::boolean then raise exception 'REV2 · 3: el ticket leído como ticket no pasa: %', public._conta_estimacion_recibida_segura(w); end if;
+  update public.supplier_invoice set reading = jsonb_set(reading, '{comprobaciones,0,ok}', 'false') where id = w;
+  if (public._conta_estimacion_recibida_segura(w) ->> 'segura')::boolean then raise exception 'REV2 · 3: un ticket que no cuadra pasa'; end if;
+  update public.supplier_invoice set reading = pg_temp.leida('B00000001', null, 'B99999994') || '{"confianza":"probable","comprobaciones":[{"clave":"simplificada","ok":false}]}' where id = w;
+  if (public._conta_estimacion_recibida_segura(w) ->> 'segura')::boolean then raise exception 'REV2 · 3: simplificada con el N.I.F. del cliente pasa'; end if;
+  update public.supplier_invoice set reading = pg_temp.leida(null, null, 'B99999994'), reading_confidence = 'seguro', needs_review = false where id = w;
 
   -- 4 · El ticket de la UE: autoliquidado al entrar; al guardarlo vuelve a los importes de su papel. Sin IVA en el papel, sigue autoliquidada.
   u := pg_temp.recibida(a, c, ue, 'UE-1', '2026-12-08', 20, pg_temp.leida(null, null, 'LU99999999'));
@@ -140,7 +165,42 @@ begin
     from public.conta_estimacion_gasto_erp10(c) g join public.conta_estimacion_iva_al_gasto_erp10(c) q on q.documento_id = g.documento_id join public.supplier_invoice i on i.id = g.documento_id;
   if s is distinct from 'N-1|60.50|10.50;UE-1|24.20|4.20' then raise exception 'REV2 · 6: lo que leen los libros: %', s; end if;
 
-  -- 7 · Deshacer lo devuelve a revisar y no vuelve solo; quitarle la marca lo vuelve a autoliquidar.
+  -- 6b · El ticket y su factura: la del mismo total que llega después, o la que junta los del mes, a una persona. Otra cualquiera, no.
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  o := pg_temp.recibida(a, c, raro, 'N-2', '2026-11-28', 30, pg_temp.leida(null, null, 'B99999994')); f := pg_temp.recibida(a, c, raro, 'N-3', '2026-11-02', 41, pg_temp.leida(null, null, 'B99999994'));
+  if (public._conta_estimacion_recibidas_solas(c) ->> 'guardadas')::int <> 2 then raise exception 'REV2 · 6b: no guarda los dos tickets'; end if;
+  fra := pg_temp.recibida(a, c, raro, 'FRA-9', '2026-12-28', 41, pg_temp.leida('B00000001', null, 'B99999994'));
+  for x in select * from (values ('el canje', 41.0, true), ('la que junta los del mes', 71.0, true), ('la que junta todos', 121.0, true), ('otra', 90.0, false)) q(que, base, para) loop
+    update public.supplier_invoice set tax_base_total = x.base, tax_total = round(x.base * 0.21, 2), grand_total = x.base + round(x.base * 0.21, 2) where id = fra;
+    r := public._conta_estimacion_recibida_segura(fra);
+    if (r ->> 'segura')::boolean = x.para or (x.para and coalesce(r ->> 'motivo', '') !~ 'dos veces') then raise exception 'REV2 · 6b: % da %', x.que, r; end if;
+  end loop;
+  update public.supplier_invoice set discarded_at = now() where id = fra;
+  delete from public.conta_estimacion_grupo where documento_id in (o, f); update public.supplier_invoice set discarded_at = now() where id in (o, f);
+  perform set_config('request.jwt.claims', json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+
+  -- 6c · La cola de Cegid: con la salida de gastos encendida, la luz sale y los tickets no; el aviso diario dice por qué.
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  insert into public.conta_erp10_salida_empresa (company_id, account_id, encendida, codigo_erp10, largo_subcuenta, desde, recibidas_solas) values (c, a, true, '9001', 8, '2026-10-01', true);
+  insert into public.conta_erp10_libro_ingresos (company_id, account_id, modo, actividad) values (c, a, 'libro_ingresos', 1);
+  insert into public.account_connector (account_id, connector_id, scope, company_id, status, external_account_id) select a, k.id, 'company', c, 'connected', '9001' from public.connector k where k.code = 'erp10';
+  if exists (select 1 from public.connector where code = 'erp10') then
+    set local session_replication_role = replica;
+    update public.supplier_invoice set updated_at = now() - interval '3 hours' where company_id = c; update public.conta_estimacion_grupo set cambiado_en = now() - interval '3 hours' where company_id = c;
+    set local session_replication_role = origin;
+    select string_agg(i.invoice_number, ',' order by i.invoice_number) into s from public.conta_erp10_recibidas_pendientes(50) q join public.supplier_invoice i on i.id = q.invoice_id where i.id in (n, w, u, t);
+    if s is distinct from 'LUZ-801,UE-2' then raise exception 'REV2 · 6c: a Cegid irían %', s; end if;
+    if (select count(*) from public._conta_erp10_gastos_sin_entrar() q where q.doc_id in (w, u) and q.porque ~ 'el IVA en el 19') <> 2 then raise exception 'REV2 · 6c: el aviso no dice por qué no sube un ticket'; end if;
+    raise notice 'REV2: la cola de Cegid, comprobada';
+  end if;
+  delete from public.account_connector where company_id = c; delete from public.conta_erp10_libro_ingresos where company_id = c; delete from public.conta_erp10_salida_empresa where company_id = c;
+  perform set_config('request.jwt.claims', json_build_object('sub', adm, 'role', 'authenticated')::text, true);
+
+  -- 7 · En los libros, a la de la UE no se le quita la marca: deduciría un I.V.A. que no es deducible.
+  begin
+    perform public.conta_recibida_iva_no_deducible(u, false, null, null, 'Prueba REV2'); raise exception 'REV2 · 7: la de la UE, en los libros, ha perdido la marca' using errcode = 'P0001';
+  exception when sqlstate '22023' then if sqlerrm !~ 'proveedor de la UE' then raise; end if; end;
+  -- Deshacer lo devuelve a revisar y no vuelve solo; quitarle la marca lo vuelve a autoliquidar.
   perform public.conta_apuntada_sola_deshacer(u, 'Prueba REV2');
   if (select status from public.supplier_invoice where id = u) <> 'en_revision' or exists (select 1 from public.conta_estimacion_grupo where documento_id = u) then raise exception 'REV2 · 7: deshacer no la devuelve'; end if;
   if exists (select 1 from public.conta_impuesto_303_apuntes(c, 2026, '4T') ap where ap.source_id = u) then raise exception 'REV2 · 7: deshecha y sigue en el 303'; end if;
@@ -164,10 +224,18 @@ begin
     perform public.conta_recibida_iva_no_deducible(w, true, 'ticket_sin_nif', null, 'Prueba REV2'); raise exception 'REV2 · 8: estaba en Cegid y se ha cambiado' using errcode = 'P0001';
   exception when sqlstate '22023' then if sqlerrm !~ 'Cegid' then raise; end if; end;
   delete from public.conta_estimacion_erp10 where company_id = c;
-  update public.supplier_invoice set invoice_date = '2026-08-05' where id = w;
+  insert into public.fiscal_year (account_id, company_id, code, starts_on, ends_on) values (a, c, '2026', '2026-01-01', '2026-12-31');
+  insert into public.fiscal_period_lock (account_id, company_id, fiscal_year_id, month, kind, locked_at) select a, c, y.id, '2026-12-01', 'tax_filed', now() from public.fiscal_year y where y.company_id = c;
   begin
-    perform public.conta_recibida_iva_no_deducible(w, true, 'ticket_sin_nif', null, 'Prueba REV2'); raise exception 'REV2 · 8: de un trimestre pasado y se ha cambiado' using errcode = 'P0001';
+    perform public.conta_recibida_iva_no_deducible(w, true, 'ticket_sin_nif', null, 'Prueba REV2'); raise exception 'REV2 · 8: presentado y se ha cambiado' using errcode = 'P0001';
   exception when sqlstate '22023' then if sqlerrm !~ 'presentado o cerrado' then raise; end if; end;
+  delete from public.fiscal_period_lock where company_id = c;
+  -- … y una marca de antes del 01/10/2026 no cambia ninguna cifra: ni la que ya tenía ni la que se le ponga.
+  update public.supplier_invoice set invoice_date = '2026-08-05' where id = w;
+  perform public.conta_recibida_iva_no_deducible(w, true, 'no_a_nombre', null, 'Prueba REV2');
+  if public._conta_iva_al_gasto(w) is not null or (select sum(ap.deductible_amount) from unnest(array['3T', '4T']) p cross join lateral public.conta_impuesto_303_apuntes(c, 2026, p) ap where ap.source_id = w) is distinct from 10.5
+     or exists (select 1 from public.conta_estimacion_gasto_erp10(c) g where g.documento_id = w) then raise exception 'REV2 · 8: cambia un trimestre de antes'; end if;
+  perform public.conta_recibida_iva_no_deducible(w, false, null, null, 'Prueba REV2');
   update public.supplier_invoice set invoice_date = '2026-12-06' where id = w;
   -- … y la que manda Cegid (COM1) no se suma dos veces.
   perform public.conta_recibida_iva_no_deducible(w, true, 'ticket_sin_nif', null, 'Prueba REV2');
@@ -207,16 +275,27 @@ begin
     if has_function_privilege('authenticated', 'public.' || x.fn, 'execute') or has_function_privilege('anon', 'public.' || x.fn, 'execute') then raise exception 'REV2 · 11: la app puede llamar a %', x.fn; end if;
   end loop;
   if not has_function_privilege('authenticated', 'public.conta_estimacion_gasto_erp10(uuid)', 'execute') then raise exception 'REV2 · 11: la app ya no lee el gasto'; end if;
+  -- 12 · Lo que la vuelta atrás tiene que deshacer: un ticket de la UE y uno de aquí, guardados solos.
+  delete from public.conta_estimacion_grupo where company_id = c and numero = 200;
+  update public.supplier_invoice set discarded_at = now() where company_id = c and invoice_number = 'B-0';
+  k := (public._conta_estimacion_recibidas_solas(c) ->> 'guardadas')::int;
+  o := pg_temp.recibida(a, c, ue, 'UE-9', '2026-12-20', 30, pg_temp.leida(null, null, 'LU99999999'));
+  if (public._conta_estimacion_recibidas_solas(c) ->> 'guardadas')::int <> 1 or k < 1 then raise exception 'REV2 · 12: no guarda los tickets'; end if;
+  perform set_config('prueba.empresa', c::text, true); perform set_config('prueba.ue', o::text, true);
   raise notice 'REV2: todo bien';
 end $$;
 
--- 12 · La vuelta atrás deja las siete de antes y quita las nuevas.
+-- 12 · La vuelta atrás deja las nueve de antes, quita las nuevas y no deja ningún ticket deduciendo.
 \i supabase/vuelta-atras/20261225T0030_yg4p2r_rev2_nuevos_y_tickets.down.sql
 do $$ declare f text; begin
   foreach f in array array['_conta_lectura_vale(uuid)', '_conta_estimacion_recibida_segura(uuid)', '_conta_estimacion_recibidas_solas(uuid)', '_conta_recibida_ue(uuid)', 'conta_estimacion_gasto_erp10(uuid)',
-                           'conta_estimacion_iva_al_gasto_erp10(uuid)', 'conta_impuesto_303_apuntes(uuid,integer,text)'] loop
+                           'conta_estimacion_iva_al_gasto_erp10(uuid)', 'conta_impuesto_303_apuntes(uuid,integer,text)', 'conta_erp10_recibidas_pendientes(integer)', '_conta_erp10_gastos_sin_entrar(interval)'] loop
     if pg_get_functiondef(('public.' || f)::regprocedure) ~ 'REV2' then raise exception 'REV2 · 12: % no vuelve a como estaba', f; end if;
   end loop;
   if to_regprocedure('public._conta_iva_al_gasto(uuid)') is not null or exists (select 1 from pg_trigger where tgname = 'rev2_iva_al_gasto') then raise exception 'REV2 · 12: quedan piezas nuevas'; end if;
+  if exists (select 1 from public.supplier_invoice v join public.conta_estimacion_grupo g on g.documento = 'recibida' and g.documento_id = v.id join public.supplier_invoice_auto x on x.invoice_id = v.id and x.estado = 'apuntada'
+              where v.company_id = current_setting('prueba.empresa')::uuid and v.vat_non_deductible and v.vat_non_deductible_reason = 'ticket_sin_nif')
+     or (select concat_ws('|', v.status, v.vat_operation, v.tax_base_total::numeric(14,2), v.vat_non_deductible) from public.supplier_invoice v where v.id = current_setting('prueba.ue')::uuid) is distinct from 'en_revision|intra_servicios|36.30|f' then
+    raise exception 'REV2 · 12: queda un ticket en los libros que el 303 de antes deduciría'; end if;
 end $$;
 rollback;

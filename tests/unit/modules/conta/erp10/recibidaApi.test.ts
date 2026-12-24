@@ -237,10 +237,9 @@ describe('REV2 · el I.V.A. que va al gasto no sale como si se dedujera', () => 
     expect(r2.lista.map((k) => k.id)).toEqual(['a'])
     expect(r2.noSalen).toEqual([{ id: 'b', numero: 'F-b', porque: expect.stringMatching(/no se deduce.*grupo 19/) }])
   })
-  it('«sin ROI» se autoliquida, y sin I.V.A. no hay nada que llevar al gasto', () => {
-    expect(ivaAlGasto({ vat_non_deductible: true, vat_non_deductible_reason: 'sin_roi', tax_total: 21 })).toBe(false)
-    expect(ivaAlGasto({ vat_non_deductible: true, vat_non_deductible_reason: 'ticket_sin_nif', tax_total: 0 })).toBe(false)
-    expect(ivaAlGasto({ vat_non_deductible: false, vat_non_deductible_reason: 'otro', tax_total: 21 })).toBe(false)
-    expect(ivaAlGasto({ vat_non_deductible: true, vat_non_deductible_reason: 'no_a_nombre', tax_total: 21 })).toBe(true)
+  it('«sin ROI» se autoliquida, sin I.V.A. no hay nada que llevar al gasto y lo de antes del 4T de 2026 no cambia', () => {
+    const f = { invoice_date: '2026-10-01', vat_non_deductible: true, vat_non_deductible_reason: 'no_a_nombre', tax_total: 21 }
+    expect(ivaAlGasto(f)).toBe(true)
+    for (const mas of [{ vat_non_deductible_reason: 'sin_roi' }, { tax_total: 0 }, { vat_non_deductible: false }, { invoice_date: '2026-09-30' }]) expect(ivaAlGasto({ ...f, ...mas })).toBe(false)
   })
 })

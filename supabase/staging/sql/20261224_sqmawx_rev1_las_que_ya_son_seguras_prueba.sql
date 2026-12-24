@@ -39,9 +39,9 @@ begin
   insert into public.supplier_invoice (id, account_id, company_id, supplier_id, doc_kind, invoice_number, invoice_date, status, source, tax_base_total, tax_total, grand_total, reading_confidence)
   values (dic, a, c, s, 'invoice', '2026/1/2900', '2026-12-10', 'en_revision', 'ocr', 50, 10.5, 60.5, 'seguro');
 
-  -- 1 · La primera del propio despacho: la mayoría basta. Sin enlazar con la emitida, igual desde REV2 (20261225T0030), que guarda también las de proveedor nuevo.
+  -- 1 · La primera del propio despacho: la mayoría basta, pero solo si es de las que emitió en Sumied (sin lectura no se sabe a nombre de quién va).
   r := public._conta_estimacion_recibida_segura(dic);
-  if r ->> 'grupo' is distinct from '18' or r ->> 'porque' !~ '4 de 6 clientes' then raise exception 'REV1 · 1: sin enlazar, con 4 de 6, da %', r; end if;
+  if coalesce(r ->> 'motivo', '') !~ 'primera vez' then raise exception 'REV1 · 1: sin enlazar, con 4 de 6, da %', r; end if;
   insert into public.conta_emitida_a_cliente (emitida_id, recibida_id, account_id, company_id, estado) values (em, dic, a, c, 'nueva');
   r := public._conta_estimacion_recibida_segura(dic);
   if not (r ->> 'segura')::boolean or r ->> 'grupo' <> '18' or r ->> 'porque' !~ '^Primera de' then raise exception 'REV1 · 1: la primera del despacho da %', r; end if;
@@ -62,9 +62,9 @@ begin
   insert into public.conta_erp10_traida_libros_doc (account_id, company_id, tipo, clave, numero, estado, factura, tercero, importe, fecha) values (a, c, 'bien', 'rev1b', '1', 'espera', '2026/1/2900', 'DESPACHO', 60.5, '2026-12-10');
   if (public._conta_estimacion_recibida_segura(dic) ->> 'segura')::boolean then raise exception 'REV1 · 1: con un bien suyo en Cegid se guardaría sola'; end if;
   delete from public.conta_erp10_traida_libros_doc where company_id = c;
-  -- … con el grupo repartido a medias entre los demás, ese no vale (REV2: el que más usa el cliente o, sin compras, el 27).
+  -- … con el grupo repartido a medias entre los demás, también.
   update public.conta_estimacion_grupo set grupo = '01' where company_id = otros[1] and grupo = '18';
-  if public._conta_estimacion_recibida_segura(dic) ->> 'grupo' is distinct from '27' then raise exception 'REV1 · 1: con 3 de 6 manda el voto'; end if;
+  if coalesce(public._conta_estimacion_recibida_segura(dic) ->> 'motivo', '') !~ 'primera vez' then raise exception 'REV1 · 1: con 3 de 6 se guardaría sola'; end if;
   update public.conta_estimacion_grupo set grupo = '18' where company_id = otros[1] and numero = 1;
 
   -- 2 · La primera de otro proveedor: desde REV2, sola con el grupo de los demás. Con una suya ya guardada, con el de esa.

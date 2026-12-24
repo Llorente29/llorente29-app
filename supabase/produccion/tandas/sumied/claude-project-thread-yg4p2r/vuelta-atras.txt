@@ -1,3 +1,3 @@
-# REV2 · la vuelta atrás: las siete funciones, como estaban, y fuera el disparador y las nuevas. Los tickets ya marcados conservan su marca.
+# REV2 · la vuelta atrás: las nueve funciones, como estaban, y fuera el disparador y las nuevas. Los tickets que guardó Sumied vuelven a «Por revisar».
 cuenta: scripts/conta/produccion/cuentas/rev2-nuevos-y-tickets.sql
 supabase/vuelta-atras/20261225T0030_yg4p2r_rev2_nuevos_y_tickets.down.sql
