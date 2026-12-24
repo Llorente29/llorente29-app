@@ -9,7 +9,8 @@
 --   · Todo correo lleva su enlace para no recibir más. La baja vale para los envíos, no para lo que se le escribe por su trámite.
 --   · Un envío no da por contestado a un cliente que está esperando respuesta: su conversación sigue «sin contestar».
 -- Aplicar esto no manda nada: un envío lo pone en marcha un administrador del CRM. Solo correo: WhatsApp pide una plantilla aprobada por Meta.
--- No cambia ninguna función de hoy ni ninguna fila. Nada en el camino del pedido.
+-- No cambia ninguna función de hoy ni ninguna fila. Añade un disparador en las conversaciones del CRM. Nada en el camino del pedido.
+-- cambia: public.conta_crm_canal_conversacion · prueba: supabase/staging/sql/20261224_emb10_envios_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261224T1200_fpf90x_emb10_envios.down.sql
 
 -- ── 1 · Las tablas ──
