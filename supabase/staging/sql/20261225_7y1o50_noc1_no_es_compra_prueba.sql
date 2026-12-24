@@ -11,7 +11,8 @@ do $$ begin
   end if;
 end $$;
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
-create temp table _antes as select p.proname, md5(p.prosrc) as h from pg_proc p where p.pronamespace = 'public'::regnamespace
+-- En el ensayo de staging la 0400 ya ha pasado antes que esta prueba: entonces no hay con qué comparar la huella, y basta con que no quede nada de NOC1.
+create temp table _antes as select p.proname, case when p.prosrc not like '%NOC1%' then md5(p.prosrc) end as h from pg_proc p where p.pronamespace = 'public'::regnamespace
   and p.proname in ('_conta_factura_apuntar', '_conta_estimacion_recibidas_solas', '_conta_facturas_apuntar_todas');
 \i supabase/migrations/20261225T0400_7y1o50_noc1_no_es_compra.sql
 \i supabase/migrations/20261225T0400_7y1o50_noc1_no_es_compra.sql
@@ -217,7 +218,7 @@ end $$;
 \i supabase/vuelta-atras/20261225T0400_7y1o50_noc1_no_es_compra.down.sql
 do $$ begin
   if to_regprocedure('public._conta_no_es_compra(uuid)') is not null or to_regprocedure('public._conta_no_compra_apartar(uuid)') is not null then raise exception 'PRUEBA NOC1 · 6 · quedan las funciones nuevas.'; end if;
-  if exists (select 1 from _antes a join pg_proc p on p.pronamespace = 'public'::regnamespace and p.proname = a.proname where md5(p.prosrc) <> a.h) then raise exception 'PRUEBA NOC1 · 6 · las tres pasadas no son las de antes.'; end if;
+  if exists (select 1 from _antes a join pg_proc p on p.pronamespace = 'public'::regnamespace and p.proname = a.proname where p.prosrc like '%NOC1%' or md5(p.prosrc) <> a.h) then raise exception 'PRUEBA NOC1 · 6 · las tres pasadas no son las de antes.'; end if;
   if exists (select 1 from _f f join public.supplier_invoice v on v.id = f.id where v.status = 'descartada') then raise exception 'PRUEBA NOC1 · 6 · quedan apartadas.'; end if;
   raise notice 'PRUEBA NOC1 · 6: las dos vueltas atrás, como estaba.';
 end $$;
