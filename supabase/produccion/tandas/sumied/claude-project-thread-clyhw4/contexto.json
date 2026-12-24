@@ -1,17 +1,15 @@
 {
- "_que": "MIG1 · cada cliente de ERP10, a punto. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T21:00Z",
+ "_que": "DRV2 · rastreo de carpetas de Drive. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T11:40Z",
  "tanda": {
-  "supabase/migrations/20261224T0520_clyhw4_mig1f_drive_todas.sql": "1772bd4012df6a05b3814b1d94e0d7b4",
-  "supabase/migrations/20261224T0740_clyhw4_mig1g_buscar_rapido.sql": "477b9e146d5989051f41ba14cbe9b95c"
+  "supabase/migrations/20261224T1950_clyhw4_drv2_rastreo_de_carpetas.sql": "b323fe58e64b56464307fa953b776b07"
  },
  "contexto": {
   "tablas": [
-   "public.conta_drive_conexion"
+   "public.conta_drive_conexion",
+   "public.conta_cliente_a_punto"
   ],
-  "funciones": [
-   "public.conta_drive_por_buscar(integer)"
-  ],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {
