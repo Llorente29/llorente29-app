@@ -65,7 +65,7 @@ try {
 
   // El documento: relleno, con su presupuesto; retocarlo; guardarlo y mandarlo a firmar.
   const o = await abrir(1440, 1000, ficha('v4'), '.cln-ficha'), h = await documento(o)
-  await h.getByText('Asesoría de sociedad').waitFor(); assert.equal(await h.locator('.doc-hoja').getByText('{').count(), 0); await foto(o, 'documento')
+  await h.getByRole('cell', { name: 'Asesoría de sociedad' }).first().waitFor(); await h.getByRole('img', { name: 'Logo de Asesoría Inventada SL' }).waitFor(); await h.getByRole('img', { name: 'Firma de Persona Inventada' }).waitFor(); assert.equal(await h.locator('.doc-hoja').getByText('{').count(), 0); await foto(o, 'documento')
   await h.getByRole('button', { name: 'Retocar el texto' }).click(); const caja = h.getByRole('textbox'); await caja.fill(`${await caja.inputValue()}\n\nCláusula inventada.`); await foto(o, 'documento-retocar')
   await h.getByRole('button', { name: 'Ver cómo queda' }).click(); await h.getByText('Cláusula inventada.').waitFor()
   await h.getByRole('button', { name: 'Guardar y mandar a firmar' }).click(); await dice(o, 'está en los documentos de Estudio Hipotético SL.')
@@ -79,6 +79,14 @@ try {
   await texto.fill((await texto.inputValue()).replace(' {apellido}', ' ')); await texto.press('Control+End'); await sp.getByRole('combobox', { name: 'Poner un hueco' }).selectOption('nif'); assert.match(await texto.inputValue(), /\{nif\}$/)
   await sp.getByRole('button', { name: 'Crear plantilla' }).click(); await dice(sp, '«Hoja de encargo» creada.'); await foto(sp, 'plantillas')
   await sp.getByRole('button', { name: 'Editar Hoja de encargo' }).click(); await sp.getByRole('button', { name: 'Quitar la plantilla' }).click(); await sp.getByRole('button', { name: 'Sí, quitarla' }).click(); await dice(sp, '«Hoja de encargo» se ha quitado.')
+
+  // Quién firma: sin poner, el documento lo avisa; se pone con su imagen y sale en la lista.
+  const sf = await abrir(1440, 1000, ficha('v4', '&sinfirma=1'), '.cln-ficha'), hf = await documento(sf); await hf.getByText('Falta la firma de Asesoría Inventada SL').waitFor(); await hf.getByRole('button', { name: 'Ponerla en Plantillas' }).click()
+  await sf.getByRole('button', { name: 'Poner la firma de Asesoría Inventada' }).click(); await sf.getByRole('button', { name: 'Guardar la firma' }).click(); await sf.getByRole('alert').getByText('Escribe quién firma.').waitFor()
+  await sf.getByRole('textbox', { name: 'Quién firma' }).fill('Persona Inventada'); await sf.getByRole('textbox', { name: 'Cargo' }).fill('Administradora')
+  const png = await sf.evaluate(() => { const c = document.createElement('canvas'); c.width = 1400; c.height = 500; const g = c.getContext('2d'); g.strokeStyle = '#1b2b6b'; g.lineWidth = 14; g.moveTo(60, 380); g.bezierCurveTo(400, -300, 500, 700, 1300, 180); g.stroke(); return c.toDataURL().split(',')[1] })
+  await sf.locator('input[type=file]').setInputFiles({ name: 'firma.png', mimeType: 'image/png', buffer: Buffer.from(png, 'base64') }); await sf.getByRole('img', { name: 'La firma elegida' }).waitFor(); await foto(sf, 'firma')
+  await sf.getByRole('button', { name: 'Guardar la firma' }).click(); await dice(sf, 'Los documentos de Asesoría Inventada salen con la firma de Persona Inventada.')
 
   // Oscuro y móvil.
   const n = await abrir(1440, 1000, ficha('v1'), '.cln-ficha'); await oscuro(n); await llenar(n); await foto(n, 'presupuesto-oscuro')

@@ -3,32 +3,49 @@ import { totalDe, type LineaPresupuesto } from '@/modules/conta/crm/embudos/clie
 import { PASOS } from '@/modules/conta/crm/constituciones/modelo'
 type Fila = Record<string, unknown>
 /** Escrita aquí y no importada: documento.ts acaba importando esta base, y la página se quedaría en blanco. */
-const ENCARGO = `# Hoja de encargo de servicios
+const ENCARGO = `# Hoja de encargo
+Servicios contratados
 
-En la fecha {hoy}, {nombre}, con NIF {nif}, encarga a {empresa}, con NIF {empresa_nif} y domicilio en {empresa_direccion}, los servicios que se detallan a continuación.
+{nombre} (el cliente) encarga a {empresa} los servicios de esta hoja, con estas condiciones.
 
-## Servicios y honorarios
+## 1. Trabajos que se van a realizar
+
+{trabajos}
+
+## 2. Qué no incluye
+
+- La presentación de declaraciones complementarias o rectificativas, que se presupuestaría aparte.
+- Los impuestos, recargos, intereses o sanciones, la defensa ante una inspección y la auditoría de cuentas.
+
+Cualquier trabajo que no esté en el punto 1 necesita un acuerdo previo por escrito.
+
+## 3. Qué aporta el cliente
+
+- Extractos de todos los bancos.
+- Facturas de ventas, de compras y de gastos, y los tickets pagados en efectivo.
+- Los contratos y documentos que hagan falta para los trabajos del punto 1.
+
+## 4. Plazo
+
+{empresa} hará los trabajos dentro de los plazos de cada impuesto. Para cumplirlos, el cliente entregará la documentación del punto 3 a tiempo. Lo que llegue más tarde alarga el plazo los mismos días.
+
+## 5. Precio y forma de pago
 
 {presupuesto}
 
-## Lo que hace {empresa}
+**Forma de pago:** la que figura en el presupuesto aceptado por el cliente.
 
-- Prestar los servicios encargados con la diligencia debida y dentro de plazo.
-- Avisar al cliente de lo que falte para poder hacerlo.
-- Guardar secreto de todo lo que conozca por este encargo.
+## 6. Responsabilidad de cada parte
 
-## Lo que hace el cliente
+El cliente responde de que la documentación y los datos que entrega son completos y ciertos. {empresa} responde de hacer el trabajo con diligencia y según la normativa. Lo que no tenga justificante no se registrará como gasto deducible.
 
-- Entregar la documentación completa y a tiempo.
-- Pagar los honorarios en la fecha acordada.
+## 7. Confidencialidad y datos personales
 
-## Duración
+{empresa} guardará secreto sobre la información que reciba. Tratará los datos personales solo para este encargo y siguiendo las instrucciones del cliente, como encargado del tratamiento. Si las partes no tienen ya firmado el contrato que exige el artículo 28 del Reglamento (UE) 2016/679, lo firmarán junto con este documento.
 
-El encargo empieza al firmar esta hoja. Los servicios que se cobran al mes o al año se renuevan solos, y cualquiera de las dos partes puede terminarlos avisando con un mes.
+**Las dos partes aceptan estas condiciones y firman a {hoy}.**
 
-## Contacto
-
-Para cualquier cosa de este encargo, el cliente habla con {responsable}. Los avisos se le mandan a {correo}.`
+{firmas}`
 const dia = (n: number, h?: number) => { const d = new Date(); d.setDate(d.getDate() + n); if (h != null) d.setHours(h, 0, 0, 0); return d.toISOString() }
 const PERSONAS = [['u1', 'Eva Inventada'], ['u2', 'Ana Ejemplo'], ['u3', 'Luis Ficticio'], ['u4', 'Marta Supuesta']].map(([user_id, nombre]) => ({ user_id, nombre, correo: `${user_id}@ejemplo.invalid` }))
 /** ?mover=1: cambiar de paso tarda. ?lento=1: el ajuste de Cobros tarda. ?vacia=1: sin tablero de constituciones ni notas. ?falla=<id>: esa tarjeta no se deja cambiar. */
@@ -38,6 +55,10 @@ const c = (id: string, nombre: string, paso: string, dias: number, responsable_i
   id, account_id: 'c', embudo_id: 'circe', titulo: `Constitución de ${nombre}`, paso_id: `c-${paso}`, paso_desde: dia(-dias), creado_at: dia(-dias - 12), actualizado_at: dia(0), responsable_id, party_id: null,
   telefono: null, correo: null, archivado_at: null, importe: null, externo_crm: null,
   datos: { estatutos: 'tipo', capital: 3000, contacto: 'Persona Inventada', hechos: PASOS.find((s) => s.clave === paso)!.puntos.slice(0, marcados).map((q) => q.clave) }, ...x })
+/** Un logo y una firma inventados, dibujados aquí. */
+const lienzo = (w: number, h: number, pinta: (g: CanvasRenderingContext2D) => void) => { const c = document.createElement('canvas'); c.width = w; c.height = h; pinta(c.getContext('2d')!); return c }
+const garabato = () => lienzo(400, 160, (g) => { g.strokeStyle = '#1b2b6b'; g.lineWidth = 5; g.beginPath(); g.moveTo(20, 110); g.bezierCurveTo(90, -40, 110, 220, 170, 70); g.bezierCurveTo(210, 0, 220, 170, 280, 80); g.lineTo(385, 60); g.stroke() }).toDataURL('image/png')
+const logotipo = () => new Promise<Blob | null>((ok) => lienzo(300, 300, (g) => { g.fillStyle = '#00818b'; g.beginPath(); g.arc(150, 150, 150, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 90px sans-serif'; g.textAlign = 'center'; g.fillText('INV', 150, 180) }).toBlob(ok, 'image/png'))
 let nNota = 0
 const n = (id: string, cliente: string, paso: string, dias: number, importe: number, mes = '2026-12', motivo: string | null = null): Fila => {
   const numero = `NC-2026-${String(100 + ++nNota)}`
@@ -67,7 +88,10 @@ const tablas: Record<string, Fila[]> = {
   conta_crm_atributo: [lista('servicio', 'Servicio', [['alta_autonomo', 'Alta autónomo', 48.4], ['sociedad', 'Creación de sociedad', 1000], ['asesoria_online', 'Asesoría mensual', 60.5], ['renta', 'Renta', 78.65]]),
     lista('canal', 'Canal', [['whatsapp', 'WhatsApp'], ['web', 'Web'], ['llamada', 'Llamada'], ['recomendacion', 'Recomendación']]), lista('motivo_perdida', 'Motivo de pérdida', [['precio', 'Le parece caro'], ['otra', 'Ya tiene otra asesoría'], ['no_contesta', 'No contesta'], ['no_necesita', 'Ya no lo necesita']]), { ...lista('actividad', 'Actividad', []), tipo: 'texto', opciones: {} }],
   conta_crm_documento_plantilla: p.has('sinplantillas') ? [] : [{ id: 'dp1', account_id: 'c', nombre: 'Hoja de encargo', cuerpo: ENCARGO, cambiado_at: dia(-2), archivado_at: null }],
-  company: [{ id: 'e1', account_id: 'c', is_active: true, legal_name: 'Asesoría Inventada SL', trade_name: 'Asesoría Inventada', tax_id: 'B00000000', fiscal_street_type: 'Calle', fiscal_street: 'de Mentira', fiscal_number: '1', fiscal_extra: null, fiscal_postal_code: '00000', fiscal_city: 'Ciudad Inventada' }],
+  company: [{ id: 'e1', account_id: 'c', is_active: true, legal_name: 'Asesoría Inventada SL', trade_name: 'Asesoría Inventada', tax_id: 'B00000000', fiscal_street_type: 'Calle', fiscal_street: 'de Mentira', fiscal_number: '1', fiscal_extra: null, fiscal_postal_code: '00000', fiscal_city: 'Ciudad Inventada', phone: '600 000 000', email: 'hola@ejemplo.invalid', logo_path: 'c/e1/logo.png', color: null }],
+  // La que factura con el modelo de QBO sale con su verde. ?sinfirma=1: aún no ha puesto quién firma.
+  conta_factura_sumied_emitida: [{ account_id: 'c', company_id: 'e1', prueba: false, invoice_id: 'f1' }],
+  conta_crm_documento_firma: p.has('sinfirma') ? [] : [{ company_id: 'e1', account_id: 'c', nombre: 'Persona Inventada', documento: '(inventado)', cargo: 'Administradora', imagen: garabato() }],
   conta_crm_presupuesto: [{ id: 'pr1', registro_id: 'v4', company_id: 'e1', concepto: 'Asesoría y alta', importe_cent: 72600, estado: 'enviado', enviado_at: dia(-1, 10), lineas: [
     { nombre: 'Asesoría de sociedad', detalle: 'Impuestos, contabilidad y nóminas', cantidad: 1, precio_cent: 20000, con_iva: false, iva: 21, descuento: 0, periodo: 'mes' }, { nombre: 'Alta de trabajadores', detalle: null, cantidad: 8, precio_cent: 5000, con_iva: false, iva: 21, descuento: 0, periodo: 'vez' }] }],
   conta_crm_archivo: [{ id: 'f2', objeto: 'registro', objeto_id: 'v4', nombre: 'Hoja_de_encargo_2026.pdf', ruta: 'c/registro/v4/2-Hoja.pdf', tipo_mime: 'application/pdf', bytes: 93000, subido_por: 'u1', creado_at: dia(-3), borrado_at: null },
@@ -184,6 +208,7 @@ const RPC: Record<string, (a: Fila) => unknown> = {
     const ya = l.find((y) => y.id === f.id); if (ya) { Object.assign(ya, f); return f.id }
     l.push({ token: 'c'.repeat(32), envios: 0, ultimo_at: null, ...f, id: `fo${l.length + 1}` }); return `fo${l.length}` },
   conta_crm_formulario_para: () => `/formulario.html?t=${'a'.repeat(32)}&f=${'d'.repeat(32)}`,
+  conta_crm_documento_firma_guardar: ({ p_empresa, p: x }) => { const l = tablas.conta_crm_documento_firma.filter((y) => y.company_id !== p_empresa); tablas.conta_crm_documento_firma = (x as Fila).quitar ? l : [...l, { account_id: 'c', company_id: p_empresa, ...(x as Fila) }]; return null },
   // EMB9 · Las plantillas de documento. ?sinplantillas=1: aún no hay ninguna.
   conta_crm_documento_plantilla_guardar: ({ p: x }) => { const f = x as Fila, l = tablas.conta_crm_documento_plantilla, ya = l.find((y) => y.id === f.id)
     if (f.quitar) { ya!.archivado_at = dia(0); return f.id }
@@ -252,6 +277,6 @@ export const supabase = {
   from: consulta,
   rpc: async (nombre: string, a: Fila) => { if (p.has('lento') && nombre === 'conta_crm_cobro_ajuste_leer') await new Promise((r) => setTimeout(r, 3000)); if (p.has('mover') && nombre === 'conta_crm_mover') await new Promise((r) => setTimeout(r, 900)); try { return { data: RPC[nombre] ? RPC[nombre](a) : null, error: null } } catch (e) { return { data: null, error: { message: (e as Error).message } } } },
   auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }), getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
-  storage: { from: () => ({ upload: async (_: string, a: File) => { (window as unknown as { subidos: File[] }).subidos = [...((window as unknown as { subidos?: File[] }).subidos ?? []), a]; return { error: null } }, createSignedUrls: async () => ({ data: [], error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'http://base.invalid/x?token=a.b.c' }, error: null }), download: async () => ({ data: new Blob(['pdf inventado']), error: null }) }) },
+  storage: { from: (cubo: string) => ({ upload: async (_: string, a: File) => { (window as unknown as { subidos: File[] }).subidos = [...((window as unknown as { subidos?: File[] }).subidos ?? []), a]; return { error: null } }, createSignedUrls: async () => ({ data: [], error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'http://base.invalid/x?token=a.b.c' }, error: null }), download: async () => ({ data: cubo === 'company-logos' ? await logotipo() : new Blob(['pdf inventado']), error: null }) }) },
   channel: () => { const x = { on: () => x, subscribe: () => x, unsubscribe: () => undefined }; return x }, removeChannel: () => undefined,
 }
