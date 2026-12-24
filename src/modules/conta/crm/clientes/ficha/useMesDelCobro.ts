@@ -31,10 +31,10 @@ export function useMesDelCobro(d: { cuenta: string; empresa: string | null; part
   const suyos = mesesDelTrabajo(meses, primerMes ?? '', d.plazos)
   return {
     calendario, error: q.isError ? (q.error as Error) : null, meses, primerMes, suyos, elegir,
-    vale: suyos.meses.length === d.plazos && !suyos.mal,
+    vale: !q.isError && suyos.meses.length === d.plazos && !suyos.mal,
     reaprobar: d.medio === 'domiciliacion' ? suyos.meses.filter((m) => calendario?.aprobados.includes(m.mes)) : [],
     yaNoVale: () => {
-      if (!calendario) return null
+      if (!calendario || q.isError) return 'no se ha podido leer en qué meses se puede cobrar. Vuelve a abrir la ficha.'
       const x = mesesDelTrabajo(mesesElegibles(hoyEnMadrid(), calendario, d.medio), primerMes ?? '', d.plazos)
       if (x.meses.length === d.plazos && !x.mal) return null
       return `en ${mesLargo(x.mal?.mes ?? primerMes ?? hoy.slice(0, 7))} ya no puede entrar${x.mal ? ` (${x.mal.porque})` : ''}. Elige otro mes.`

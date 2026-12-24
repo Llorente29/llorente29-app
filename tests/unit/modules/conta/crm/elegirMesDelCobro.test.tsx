@@ -3,6 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { estadoCargo } from '@/modules/conta/crm/clientes/ficha/modeloCargoExtra'
 import type { CalendarioCobro } from '@/modules/conta/crm/clientes/ficha/modeloTrabajoExtra'
 
 const llamadas: { fn: string; args: Record<string, unknown> }[] = []
@@ -17,16 +18,15 @@ const { default: ElegirMes } = await import('@/modules/conta/crm/clientes/ficha/
 type Mes = ReturnType<typeof useMesDelCobro>
 
 const SIN_NADA: CalendarioCobro = { diaPropio: null, diaEmpresa: 4, cargoDelMes: {}, notas: [], fuera: [], aprobados: [] }
-function pinta(c: CalendarioCobro, desde = '2026-12', plazos = 1): { html: string; mes: Mes } {
-  const qc = new QueryClient()
-  qc.setQueryData(['ficha-calendario-cobro', 'a', 'e', 'p', desde], c)
+function pinta(c: CalendarioCobro | null, desde = '2026-12', plazos = 1, qc = new QueryClient()): { html: string; mes: Mes; qc: QueryClient } {
+  if (c) qc.setQueryData(['ficha-calendario-cobro', 'a', 'e', 'p', desde], c)
   let mes: Mes | null = null
   const Prueba = () => {
     mes = useMesDelCobro({ cuenta: 'a', empresa: 'e', partyId: 'p', abierto: true, medio: 'domiciliacion', plazos })
     return <ElegirMes mes={mes} plazos={plazos} />
   }
   const html = renderToStaticMarkup(<QueryClientProvider client={qc}><Prueba /></QueryClientProvider>)
-  return { html, mes: mes! }
+  return { html, mes: mes!, qc }
 }
 
 describe('el mes en que entra un cargo', () => {
@@ -58,6 +58,24 @@ describe('el mes en que entra un cargo', () => {
     expect(mes.yaNoVale()).toBeNull()
     vi.setSystemTime(new Date('2027-01-03T10:00:00Z'))
     expect(mes.yaNoVale()).toMatch(/ya no puede entrar \(ya no da tiempo a cargarlo\)\. Elige otro mes\./)
+  })
+  it('si falla volver a leer el calendario, no vale aunque quede el de antes', async () => {
+    const { qc } = pinta(SIN_NADA)
+    vi.useRealTimers()
+    await qc.fetchQuery({ queryKey: ['ficha-calendario-cobro', 'a', 'e', 'p', '2026-12'], queryFn: () => Promise.reject(new Error('sin red')), retry: false, staleTime: 0 }).catch(() => {})
+    vi.useFakeTimers(); vi.setSystemTime(new Date('2026-12-24T19:00:00Z'))
+    const { html, mes } = pinta(null, '2026-12', 1, qc)
+    expect(mes.calendario).toEqual(SIN_NADA)
+    expect(mes.vale).toBe(false)
+    expect(mes.yaNoVale()).toMatch(/^no se ha podido leer/)
+    expect(html).toContain('sin red')
+  })
+  it('un cargo que espera visto bueno no se da por metido, aunque la nota de su mes ya esté emitida', () => {
+    const x = { mes: '2027-01', esperaVisto: false, pausado: false }, emitida = new Set(['2027-01']), ninguna = new Set<string>()
+    expect(estadoCargo(x, ninguna).texto).toBe('Por aprobar en la nota')
+    expect(estadoCargo(x, emitida).texto).toBe('En una nota emitida')
+    expect(estadoCargo({ ...x, esperaVisto: true }, emitida).texto).toBe('Espera visto bueno: no está en la nota')
+    expect(estadoCargo({ ...x, pausado: true }, emitida).texto).toBe('En pausa: no está en la nota')
   })
   it('sin ningún mes libre no vale, y lo dice', () => {
     const { html, mes } = pinta({ ...SIN_NADA, fuera: Array.from({ length: 24 }, (_, i) => `${2026 + Math.floor((11 + i) / 12)}-${String(((11 + i) % 12) + 1).padStart(2, '0')}`) })

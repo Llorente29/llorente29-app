@@ -15,7 +15,7 @@ import { useNotasFicha } from '@/modules/conta/crm/clientes/ficha/datosNotasFich
 import { anadirCargoExtra, quitarCargoExtra, useCargosExtra } from '@/modules/conta/crm/clientes/ficha/datosCargoExtra'
 import { useMediosExtra } from '@/modules/conta/crm/clientes/ficha/datosTrabajoExtra'
 import { pideVistoBueno } from '@/modules/conta/crm/clientes/ficha/modeloTrabajoExtra'
-import { cargosVivos, centimosDe, desgloseCargo } from '@/modules/conta/crm/clientes/ficha/modeloCargoExtra'
+import { cargosVivos, centimosDe, desgloseCargo, estadoCargo } from '@/modules/conta/crm/clientes/ficha/modeloCargoExtra'
 import { deudaCent, estadoNota, facturaPendiente, facturaTarde, importeNota, mesLargo } from '@/modules/conta/crm/clientes/ficha/modeloNotas'
 import { eur2 } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -76,7 +76,9 @@ export default function SeccionNotasCargo({ ctx }: { ctx: ContextoFicha }) {
       setConcepto(''); setBase(''); mes.elegir(null); setAbierto(false)
       await refrescar()
     } catch (e) {
-      setFallo(`No se ha añadido el cargo: ${(e as Error).message}`)
+      // Si se cortó la respuesta, la base pudo guardarlo: se vuelve a leer la lista para no añadirlo dos veces.
+      setFallo(`No consta que se haya añadido: ${(e as Error).message} Antes de repetirlo, mira si ya sale en la lista de abajo.`)
+      await refrescar()
     } finally {
       setOcupado(false)
     }
@@ -111,7 +113,7 @@ export default function SeccionNotasCargo({ ctx }: { ctx: ContextoFicha }) {
           {previa && <p className="fc-tenue" role="status">Base {eur2(previa.baseCent)} + el IVA de la empresa (por ejemplo, {eur2(previa.ivaCent)} al 21 %){conRet ? ', menos la retención de su ficha si la tiene' : ''}.</p>}
           {mes.vale && (
             <p className="fc-tenue" role="status">
-              {visto ? 'Pide el visto bueno de un autorizado y, con él, entra' : 'Entra'} en la nota de {mesLargo(mes.suyos.meses[0].mes)}, que se carga el {diaMes(mes.suyos.meses[0].cargoEl)}.
+              {!medios.data ? 'Entra (si hay autorizados, antes pide su visto bueno)' : visto ? 'Pide el visto bueno de un autorizado; si lo da antes del cargo, entra' : 'Entra'} en la nota de {mesLargo(mes.suyos.meses[0].mes)}, que se carga el {diaMes(mes.suyos.meses[0].cargoEl)}.
               {mes.reaprobar.length > 0 ? ` El cobro de ${mesLargo(mes.reaprobar[0].mes)} ya está aprobado: al añadirlo, hay que volver a aprobarlo.` : ''}
             </p>
           )}
@@ -125,9 +127,8 @@ export default function SeccionNotasCargo({ ctx }: { ctx: ContextoFicha }) {
           {extras.map((x) => (
             <li key={x.id}>
               Cargo extra · {mesLargo(x.mes)} · {x.concepto} · {eur2(x.totalCent)}{' '}
-              {mesesEmitidos.has(x.mes)
-                ? <Chip tono="cielo">En una nota emitida</Chip>
-                : <><Chip tono="ambar">Por aprobar en la nota</Chip>{' '}<button type="button" className="eq-boton eq-boton-chico" onClick={() => void quitar(x.id, x.concepto)}>Quitar</button></>}
+              <Chip tono={estadoCargo(x, mesesEmitidos).tono}>{estadoCargo(x, mesesEmitidos).texto}</Chip>
+              {!mesesEmitidos.has(x.mes) && <>{' '}<button type="button" className="eq-boton eq-boton-chico" onClick={() => void quitar(x.id, x.concepto)}>Quitar</button></>}
             </li>
           ))}
         </ul>
