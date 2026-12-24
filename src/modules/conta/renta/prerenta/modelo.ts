@@ -31,6 +31,8 @@ export interface EntradaPrerenta {
 export interface DetallePrerenta {
   porque: string | null
   rendimiento: number; cuota: number | null; retenciones: number; pagado: number; previsto4T: number | null
+  /** Los 130 que no constan en Sumied y se han sacado de sus libros. */
+  estimado?: number
   /** No hay ningún 130 del año en Sumied: la cifra no descuenta ningún pago, y se dice donde sale. */
   sin130: boolean
   faltan: string[]; notas: string[]
@@ -52,7 +54,7 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   const p = PARAMETROS_2025
   const suma = (f: (x: EmpresaPrerenta) => number) => e.empresas.reduce((s, x) => s + f(x), 0)
   const actividades = e.empresas.flatMap((x) => x.actividades)
-  const retenciones = suma((x) => x.pagos.retenciones), pagado = suma((x) => x.pagos.pagado)
+  const retenciones = suma((x) => x.pagos.retenciones), pagado = suma((x) => x.pagos.pagado), estimado = suma((x) => x.pagos.estimado)
   const previstos = e.empresas.flatMap((x) => (x.pagos.previsto4T == null ? [] : [x.pagos.previsto4T]))
   const previsto4T = previstos.length ? previstos.reduce((s, x) => s + x, 0) : null
   const yo = e.familia.find((x) => x.papel === 'declarante')
@@ -62,7 +64,11 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   const faltan: string[] = [], notas: string[] = []
   if (e.hoy <= `${e.ejercicio}-12-31`) faltan.push(`Lo que quede por apuntar de ${e.ejercicio}`)
   const sin = [...new Set(e.empresas.flatMap((x) => x.pagos.sinPresentar))].sort()
-  if (sin.length === 4) faltan.push(`Los 130 de ${e.ejercicio}: no hay ninguno presentado en Sumied y no se cuenta ningún pago`)
+  const deLibros = [...new Set(e.empresas.flatMap((x) => x.pagos.estimados))].sort(), casi = e.empresas.some((x) => x.pagos.casiTodoRetenido)
+  const sin130 = sin.length === 4 && !deLibros.length && !casi
+  if (deLibros.length) faltan.push(`Comprobar lo pagado con el 130 del ${enLista(deLibros.map((t) => `${t}T`))}: no consta en Sumied y se cuenta lo que sale de sus libros`)
+  else if (casi) notas.push('Casi todo lo que factura lleva retención, así que se supone que no presenta el 130.')
+  else if (sin.length === 4) faltan.push(`Los 130 de ${e.ejercicio}: no hay ninguno presentado en Sumied y no se cuenta ningún pago`)
   else if (sin.length) faltan.push(`Presentar el 130 del ${enLista(sin.map((t) => `${t}T`))} de ${e.ejercicio}`)
   if (!yo?.nacimiento) faltan.push('Su fecha de nacimiento')
   if (e.familia.length < 2) faltan.push('Si tiene cónyuge, hijos o mayores a cargo')
@@ -86,14 +92,14 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   }
 
   // ── El cálculo ──
-  const base = { rendimiento: 0, cuota: null as number | null, retenciones, pagado, previsto4T, sin130: sin.length === 4, faltan, notas }
+  const base = { rendimiento: 0, cuota: null as number | null, retenciones, pagado, previsto4T, estimado, sin130, faltan, notas }
   const nada = (porque: string, rendimiento = actividades.reduce((s, a) => s + (a.casillas['0224'] ?? 0), 0)): ResultadoPrerenta => ({ resultado: null, reglas: p.ejercicio, detalle: { ...base, porque, rendimiento } })
   if (vive.madrid === null) return nada('No se sabe en qué comunidad vive. Apúntala en su familia y vuelve a calcular.')
   if (!vive.madrid) return nada(`${vive.apuntada ? `Vive en ${nombreComunidad(vive.apuntada)}` : 'Su domicilio fiscal no está en Madrid'}, y Sumied de momento solo calcula Madrid.${vive.apuntada ? '' : ' Si vive en Madrid, apúntalo en su familia.'}`)
   if (yo?.fallecimiento) return nada('Consta un fallecimiento: esa renta se hace a mano.')
   const [primera, ...resto] = actividades
   if (!primera) return nada('No hay ingresos ni gastos que calcular.')
-  const entrada: Casillas = { ...entradaMotor(primera), '0599': retenciones, '0604': pagado + (previsto4T ?? 0) }
+  const entrada: Casillas = { ...entradaMotor(primera), '0599': retenciones, '0604': pagado + estimado + (previsto4T ?? 0) }
   const datos: Datos = {
     edad: (yo && edadAlCierre(yo.nacimiento, e.ejercicio)) ?? 40, ccaa: 'MADRID', modalidad: primera.modalidad,
     ...(resto.length ? { actividades: resto.map((a) => ({ casillas: entradaMotor(a), modalidad: a.modalidad })) } : {}),

@@ -1,8 +1,10 @@
 // REN4 · Las pre-rentas, sin red ni pantalla: los pagos del año, el cálculo aproximado, cuándo no hay cifra, lo que falta y lo que se dice.
 // Datos inventados.
 import { describe, expect, it } from 'vitest'
-import { pagosDelAnio, porQueNoSePasa } from '@/modules/conta/estimacion/librosRenta'
-import { CASILLAS_130, type Casillas as Casillas130, type Presentado } from '@/modules/conta/estimacion/modelo130'
+import { acumuladoHasta, calcularLibrosRenta, casiTodoConRetencion, pagosDelAnio, porQueNoSePasa, type LibrosRenta } from '@/modules/conta/estimacion/librosRenta'
+import { armarLibro, type Anotacion, type Grupo } from '@/modules/conta/estimacion/libro'
+import type { DatosEstimacion } from '@/modules/conta/estimacion/useEstimacion'
+import { calcular130, CASILLAS_130, type Casillas as Casillas130, type Presentado } from '@/modules/conta/estimacion/modelo130'
 import type { ActividadRenta, ResultadoRenta } from '@/modules/conta/estimacion/renta'
 import { pagosParaLaDeclaracion } from '@/modules/conta/services/rentaLibrosService'
 import { calcular } from '@/modules/conta/renta/motor/calcular'
@@ -24,7 +26,7 @@ const entrada = (c: Partial<EntradaPrerenta> = {}): EntradaPrerenta => ({
 describe('REN4 · lo ya pagado', () => {
   it('suma los 130 que salieron a ingresar; un negativo no resta', () => {
     expect(pagosDelAnio(100, [presentado(1, 500), presentado(2, -300), presentado(3, 200), presentado(4, 50)], 999))
-      .toEqual({ retenciones: 100, pagado: 750, presentados: [1, 2, 3, 4], sinPresentar: [], previsto4T: null })
+      .toEqual({ retenciones: 100, pagado: 750, presentados: [1, 2, 3, 4], sinPresentar: [], previsto4T: null, estimados: [], estimado: 0, casiTodoRetenido: false })
   })
   it('el 4T se prevé si presenta el 130; sin ninguno presentado, no se inventa un pago', () => {
     expect(PAGOS).toMatchObject({ pagado: 2_100_00, sinPresentar: [4], previsto4T: 650_00 })
@@ -41,6 +43,57 @@ describe('REN4 · lo ya pagado', () => {
     expect(porQueNoSePasa(r({ cuadre130: { ...r({}).cuadre130, cuadra: false } }), 2026)).toContain('No cuadra')
     expect(porQueNoSePasa(r({ avisos: [{ tono: 'mal', texto: 'x' }] }), 2026)).toContain('avisos en rojo')
     expect(porQueNoSePasa(r({ avisos: [{ tono: 'rev', texto: 'x' }] }), 2026)).toBeNull()
+  })
+})
+
+describe('REN7 · los 130 que no constan se sacan de los libros', () => {
+  const gi = [{ codigo: '01', descripcion: 'Ingresos', casilla130: '01', noComputa: false }] as unknown as Grupo[]
+  const gg = [{ codigo: '08', descripcion: 'Seguridad Social', casilla130: '02', noComputa: false }, { codigo: '99', descripcion: 'No computa', casilla130: null, noComputa: true }] as unknown as Grupo[]
+  const nota = (fecha: string, grupo: string, base: number, retencion = 0): Anotacion => ({ origen: 'otro', id: fecha + grupo, fecha, numero: '1', tercero: '', nif: '', actividadId: 'a', grupo, grupoDe: '', concepto: '', base, iva: 0, retencion, total: base })
+  const libro = (tipo: 'ingresos' | 'gastos', extras: Anotacion[]) => armarLibro({ tipo, facturas: [], otros: [], puestos: new Map(), actividades: [], reglas: {} as never, grupos: tipo === 'ingresos' ? gi : gg, extras })
+  const ingresos = libro('ingresos', [nota('2026-02-10', '01', 10_000_00), nota('2026-05-10', '01', 8_000_00, 1_200_00), nota('2026-08-10', '01', 1_000_00), nota('2026-11-10', '01', 9_000_00)])
+  const gastos = libro('gastos', [nota('2026-01-31', '08', 1_000_00), nota('2026-03-31', '99', 500_00), nota('2026-07-31', '08', 3_000_00)])
+  const e = { regimen: 'directa_simplificada', actividades: [{ id: 'a', inicio: '2015-01-01' }], reglas: { actividadPorDefecto: { id: 'a' } }, grupos: gg } as unknown as DatosEstimacion
+  const datos = (modelos: Map<number, unknown> = new Map(), i = ingresos) => ({ mods: { modelos }, modsAnterior: { modelos: new Map() }, ajustes: { amortizaciones: new Map(), rendimientoAnterior: 20_000_00 }, libros: { ingresos: i, gastos, movidos: [], deErp10: 0 }, gi, bienes: [] }) as unknown as LibrosRenta
+  const pagos = (hoy: string, d = datos()) => calcularLibrosRenta(e, d, 2026, hoy).pagos
+
+  it('acumula como el 130: lo que no computa, fuera, y solo hasta ese día', () => {
+    expect(acumuladoHasta(ingresos, gi, '2026-06-30')).toEqual({ computable: 18_000_00, retencion: 1_200_00 })
+    expect(acumuladoHasta(gastos, gg, '2026-03-31').computable).toBe(1_000_00)
+    expect(acumuladoHasta(ingresos, gi, '2026-12-31').computable).toBe(ingresos.computable)
+    expect(acumuladoHasta(gastos, gg, '2026-12-31').computable).toBe(gastos.computable)
+  })
+  it('encadena los trimestres cerrados, como los haría la pantalla del 130', () => {
+    const p = pagos('2026-12-24')
+    const uno = calcular130({ regimen: 'directa_simplificada', ejercicio: 2026, trimestre: 1, ingresosComputables: 10_000_00, retenciones: 0, gastosComputables: 1_000_00, amortizacionAnual: 0, anteriores: [], rendimientoAnterior: 20_000_00 }).casillas
+    const dos = calcular130({ regimen: 'directa_simplificada', ejercicio: 2026, trimestre: 2, ingresosComputables: 18_000_00, retenciones: 1_200_00, gastosComputables: 1_000_00, amortizacionAnual: 0, anteriores: [{ trimestre: 1, casillas: uno, origen: 'sumied', presentadoEl: '', presentadoEn: '' }], rendimientoAnterior: 20_000_00 }).casillas
+    expect(uno['19']).toBeGreaterThan(0)
+    expect(p.estimados).toEqual([1, 2, 3])
+    // El 3T sale negativo (más gasto que ingreso): no resta de lo pagado.
+    expect(p.estimado).toBe(uno['19'] + dos['19'])
+    expect(p).toMatchObject({ pagado: 0, casiTodoRetenido: false })
+    expect(p.previsto4T).toBeGreaterThan(0)
+  })
+  it('un trimestre sin cerrar no se supone, y el que consta presentado manda', () => {
+    expect(pagos('2026-05-02').estimados).toEqual([1])
+    const p = pagos('2026-12-24', datos(new Map([[1, { trimestre: 1, estado: 'presentado', casillas: c130({ '07': 900_00, '19': 900_00 }), origen: 'sumied', presentadoEl: '2026-04-15', presentadoEn: '2026-04-15T10:00:00Z' }]])))
+    expect(p).toMatchObject({ pagado: 900_00, presentados: [1], estimados: [2, 3] })
+  })
+  it('con el 70 % o más con retención no se supone ningún 130', () => {
+    const casi = libro('ingresos', [nota('2026-02-10', '01', 7_000_00, 1_050_00), nota('2026-05-10', '01', 3_000_00)])
+    expect([casiTodoConRetencion(casi), casiTodoConRetencion(ingresos), casiTodoConRetencion(libro('ingresos', []))]).toEqual([true, false, false])
+    expect(pagos('2026-12-24', datos(new Map(), casi))).toMatchObject({ estimados: [], estimado: 0, previsto4T: null, casiTodoRetenido: true })
+  })
+  it('la pre-renta los descuenta, dice que hay que comprobarlos y ya no dice «sin contar»', () => {
+    const p = pagos('2026-12-24')
+    const con = (pagos: typeof p) => calcularPrerenta(entrada({ hoy: '2026-12-24', empresas: [{ actividades: [actividad(28_000_00, 4_000_00)], pagos, reciente: false }] }))
+    const r = con(p), sin = con({ ...p, estimado: 0 })
+    expect(sin.resultado! - r.resultado!).toBe(p.estimado)
+    expect(r.detalle).toMatchObject({ sin130: false, estimado: p.estimado, pagado: 0 })
+    expect(r.detalle.faltan.join()).toContain('Comprobar lo pagado con el 130 del 1T, 2T y 3T')
+    // A la declaración solo va lo que consta pagado.
+    expect(pagosParaLaDeclaracion(p).pagos['0604'] ?? 0).toBe(0)
+    expect(con(pagosDelAnio(4_200_00, [], 1, [], true)).detalle).toMatchObject({ sin130: false, notas: expect.arrayContaining([expect.stringContaining('se supone que no presenta el 130')]) })
   })
 })
 

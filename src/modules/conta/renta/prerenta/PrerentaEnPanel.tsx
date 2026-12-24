@@ -18,7 +18,8 @@ export default function PrerentaEnPanel({ p, ocupado, alCalcular }: { p: Prerent
           <dt>Rendimiento neto</dt><dd>{euros(d.rendimiento)}</dd>
           {d.cuota != null && <><dt>Lo que le toca</dt><dd>{euros(d.cuota)}</dd></>}
           <dt>Retenciones</dt><dd>{euros(d.retenciones)}</dd>
-          <dt>Pagado con los 130</dt><dd>{euros(d.pagado)}</dd>
+          {(d.pagado > 0 || !d.estimado) && <><dt>Pagado con los 130</dt><dd>{euros(d.pagado)}</dd></>}
+          {!!d.estimado && <><dt>130 según sus libros</dt><dd>{euros(d.estimado)}</dd></>}
           {d.previsto4T != null && <><dt>130 del 4T, previsto</dt><dd>{euros(d.previsto4T)}</dd></>}
         </dl>
         {d.faltan.length > 0 && <><h4>Falta</h4><ul>{d.faltan.map((x) => <li key={x}>{x}</li>)}</ul></>}
