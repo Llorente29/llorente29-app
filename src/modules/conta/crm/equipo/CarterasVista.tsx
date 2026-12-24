@@ -22,8 +22,9 @@ import {
 } from '@/modules/conta/crm/equipo/carteras'
 import { Chip, Vacio } from '@/modules/conta/crm/piel/Piel'
 
-/** Hace un cambio, relee y lo cuenta, con «Deshacer». Devuelve false si la base lo rechaza (y se ve por qué). */
-type Hacer = (f: () => Promise<CambioCartera[]>) => Promise<boolean>
+/** Hace un cambio, relee y lo cuenta, con «Deshacer». Devuelve false si la base lo rechaza (y se ve por qué). Cada
+ *  cambio hecho se apunta en «hechos», para que se pueda deshacer lo que entró aunque otro falle después. */
+type Hacer = (f: (hechos: CambioCartera[]) => Promise<void>) => Promise<boolean>
 
 type Abierto = { cartera: string } | { sin: AreaCartera } | null
 
@@ -45,28 +46,38 @@ export default function CarterasVista({ cuenta, equipo, alAviso }: {
 
   const releer = () => Promise.all([
     qc.invalidateQueries({ queryKey: ['crm', cuenta, 'carteras'] }),
-    qc.invalidateQueries({ queryKey: ['crm', cuenta, 'responsables'] }),
+    qc.invalidateQueries({ queryKey: ['crm', cuenta, 'ficha-responsables'] }),
+    qc.invalidateQueries({ queryKey: ['crm', cuenta, 'organigrama'] }),
   ])
 
+  // El aviso y su «Deshacer» viven en la página: lo que pase se cuenta ahí, aunque ya se esté en otra pestaña.
   const deshacer = async (cambios: string[]) => {
     setOcupado(true); setFallo(null)
+    let ultima = ''
+    let n = 0
     try {
-      let ultima = ''
       // Solo se deshace el último: de atrás adelante.
-      for (const c of [...cambios].reverse()) ultima = (await deshacerCartera(cuenta, c)).frase
+      for (const c of [...cambios].reverse()) { ultima = (await deshacerCartera(cuenta, c)).frase; n++ }
       alAviso({ texto: ultima })
-    } catch (e) { setFallo((e as Error).message) } finally { await releer(); setOcupado(false) }
+    } catch (e) {
+      const parte = n > 0 ? ` Deshechos ${n} de ${cambios.length} cambios.` : ''
+      alAviso({ texto: `No se ha podido deshacer: ${(e as Error).message}${parte}` })
+    } finally { await releer(); setOcupado(false) }
   }
 
   const hacer: Hacer = async (f) => {
     setOcupado(true); setFallo(null); alAviso(null)
-    try {
-      const rs = await f()
-      const cambios = rs.map((r) => r.cambio).filter((c): c is string => !!c)
-      await releer()
-      alAviso({ texto: rs.map((r) => r.frase).join(' '), deshacer: cambios.length ? () => void deshacer(cambios) : undefined })
-      return true
-    } catch (e) { setFallo((e as Error).message); await releer(); return false } finally { setOcupado(false) }
+    const hechos: CambioCartera[] = []
+    let bien = true
+    try { await f(hechos) } catch (e) { bien = false; setFallo((e as Error).message) }
+    await releer()
+    if (hechos.length) {
+      const cambios = hechos.map((r) => r.cambio).filter((c): c is string => !!c)
+      const frases = hechos.map((r) => r.frase).join(' ')
+      alAviso({ texto: bien ? frases : `${frases} Lo demás no se ha hecho.`, deshacer: cambios.length ? () => void deshacer(cambios) : undefined })
+    }
+    setOcupado(false)
+    return bien
   }
 
   if (q.isError) return <p className="eq-error" role="alert">No se han podido leer las carteras: {(q.error as Error).message}</p>
@@ -88,9 +99,9 @@ export default function CarterasVista({ cuenta, equipo, alAviso }: {
         </div>
       )}
       {nueva && <NuevaCartera ocupado={ocupado} areaGeneral={d.ajuste.area_general} alCancelar={() => setNueva(false)}
-        alCrear={async (datos) => { if (await hacer(async () => [await guardarCartera(cuenta, null, datos)])) setNueva(false) }} />}
+        alCrear={async (datos) => { if (await hacer(async (h) => { h.push(await guardarCartera(cuenta, null, datos)) })) setNueva(false) }} />}
       {ajuste && <ClientesNuevos d={d} ocupado={ocupado} alCancelar={() => setAjuste(false)}
-        alGuardar={async (datos) => { if (await hacer(async () => [await guardarAjusteCarteras(cuenta, datos)])) setAjuste(false) }} />}
+        alGuardar={async (datos) => { if (await hacer(async (h) => { h.push(await guardarAjusteCarteras(cuenta, datos)) })) setAjuste(false) }} />}
 
       {d.carteras.length === 0 && !nueva && (
         <Vacio icono={Briefcase} titulo="Aún no hay carteras">
@@ -151,7 +162,7 @@ function TarjetaCartera({ cuenta, c, equipo, puede, ocupado, areaGeneral, abiert
             <button className="eq-panel-cerrar-chico" aria-label={`Renombrar ${c.nombre}`} onClick={() => setModo(modo === 'editar' ? null : 'editar')}><Pencil size={13} /></button>
             <button className="eq-panel-cerrar-chico" aria-label={`Quitar ${c.nombre}`} disabled={ocupado}
               title={sinNada ? 'Quitar la cartera' : 'Solo se quita vacía: mueve antes sus clientes'}
-              onClick={() => void hacer(async () => [await borrarCartera(cuenta, c.id)])}><Trash2 size={13} /></button>
+              onClick={() => void hacer(async (h) => { h.push(await borrarCartera(cuenta, c.id)) })}><Trash2 size={13} /></button>
           </span>
         )}
       </header>
@@ -176,9 +187,9 @@ function TarjetaCartera({ cuenta, c, equipo, puede, ocupado, areaGeneral, abiert
         {puede && <button className="eq-boton eq-boton-chico" aria-expanded={modo === 'titular'} onClick={() => setModo(modo === 'titular' ? null : 'titular')}><ArrowRightLeft size={13} aria-hidden />Cambiar titular</button>}
       </div>
       {modo === 'editar' && <Editar c={c} areaGeneral={areaGeneral} ocupado={ocupado} alCancelar={() => setModo(null)}
-        alGuardar={async (datos) => { if (await hacer(async () => [await guardarCartera(cuenta, c.id, datos)])) setModo(null) }} />}
+        alGuardar={async (datos) => { if (await hacer(async (h) => { h.push(await guardarCartera(cuenta, c.id, datos)) })) setModo(null) }} />}
       {modo === 'titular' && <CambiarTitular cuenta={cuenta} c={c} areaGeneral={areaGeneral} ocupado={ocupado} alCancelar={() => setModo(null)}
-        alConfirmar={async (persona, excepciones, avisar) => { if (await hacer(async () => [await ponerTitular(cuenta, c.id, persona, excepciones, avisar)])) setModo(null) }} />}
+        alConfirmar={async (persona, excepciones, avisar) => { if (await hacer(async (h) => { h.push(await ponerTitular(cuenta, c.id, persona, excepciones, avisar)) })) setModo(null) }} />}
     </li>
   )
 }
@@ -206,7 +217,9 @@ function CambiarTitular({ cuenta, c, areaGeneral, ocupado, alCancelar, alConfirm
   const previa = datos.data && nueva ? previaDeTitular(datos.data.parties, areas, datos.data.aMano, { personaId: nueva.id, userId: nuevoUsuario }, tambien) : null
   const conOtra = datos.data && nueva ? previaDeTitular(datos.data.parties, areas, datos.data.aMano, { personaId: nueva.id, userId: nuevoUsuario }, false) : null
   const nOtra = conOtra ? conOtra.excepciones + conOtra.enParte : 0
-  const frase = quitar && datos.data
+  // Solo con sus clientes recién leídos: mientras se releen, o si falla, no se confirma con la cifra de antes.
+  const alDia = !datos.isFetching && !datos.isError
+  const frase = !alDia ? null : quitar && datos.data
     ? fraseTitular(c.nombre, c.titular?.nombre ?? null, null, { clientes: datos.data.parties.length, excepciones: 0, enParte: 0 })
     : previa && nueva
       ? fraseTitular(c.nombre, c.titular?.nombre ?? null, { nombre: nueva.nombre ?? 'la persona elegida', conUsuario: nueva.con_usuario }, previa)
@@ -322,7 +335,7 @@ function ClientesDeCartera({ cuenta, c, otras, puede, ocupado, hacer, alCerrar }
           <span>{cuantos(marcados.length, 'elegido', 'elegidos')}</span>
           <select className="eq-select" aria-label="Mover a…" value="" disabled={ocupado} onChange={async (e) => {
             const v = e.target.value
-            if (v && await hacer(async () => [await moverClientes(cuenta, marcados, c.area, v === '-' ? null : v)])) setElegidos(new Set())
+            if (v && await hacer(async (h) => { h.push(await moverClientes(cuenta, marcados, c.area, v === '-' ? null : v)) })) setElegidos(new Set())
           }}>
             <option value="">Mover a…</option>
             {otras.map((o) => <option key={o.id} value={o.id}>{o.nombre}</option>)}
@@ -361,10 +374,8 @@ function SinCartera({ cuenta, area, carteras, puede, ocupado, hacer, alCerrar }:
   const nombre = (id: string) => carteras.find((c) => c.id === id)?.nombre ?? 'la cartera'
   const grupos = porSugerida(lista)
   const conSugerida = grupos.reduce((s, g) => s + g.parties.length, 0)
-  const poner = (grupo: { cartera: string; parties: string[] }[]) => hacer(async () => {
-    const rs: CambioCartera[] = []
-    for (const g of grupo) rs.push(await moverClientes(cuenta, g.parties, area, g.cartera))
-    return rs
+  const poner = (grupo: { cartera: string; parties: string[] }[]) => hacer(async (h) => {
+    for (const g of grupo) h.push(await moverClientes(cuenta, g.parties, area, g.cartera))
   })
   return (
     <section className="crm-tarjeta eq-ct-lista" aria-label={`Sin cartera de ${NOMBRE_AREA_CARTERA[area]}`}>

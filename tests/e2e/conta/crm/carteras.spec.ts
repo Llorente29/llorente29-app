@@ -21,14 +21,19 @@ async function rpc<T>(s: Sesion, nombre: string, args: Record<string, unknown>):
   return await r.json() as T
 }
 
-/** Quita las carteras que dejó una pasada a medias de este mismo tamaño y asegura la ficha inventada. */
-async function preparar(s: Sesion, marca: string) {
+/** Quita las carteras de la prueba de este tamaño, con sus clientes. */
+async function limpiar(s: Sesion, marca: string) {
   const d = await rpc<{ carteras: { id: string; nombre: string; area: string }[] }>(s, 'conta_crm_carteras', { p_cuenta: CUENTA_A.id })
   for (const c of d.carteras.filter((x) => x.nombre.startsWith(marca))) {
     const suyos = await rpc<{ party_id: string }[]>(s, 'conta_crm_cartera_clientes', { p_cuenta: CUENTA_A.id, p_cartera: c.id, p_area: null })
     if (suyos.length) await rpc(s, 'conta_crm_cartera_mover', { p_cuenta: CUENTA_A.id, p_parties: suyos.map((x) => x.party_id), p_area: c.area, p_cartera: null, p_avisar: false })
     await rpc(s, 'conta_crm_cartera_borrar', { p_cuenta: CUENTA_A.id, p_cartera: c.id })
   }
+}
+
+/** Lo que dejara una pasada a medias, fuera; y la ficha inventada, puesta. */
+async function preparar(s: Sesion, marca: string) {
+  await limpiar(s, marca)
   const o = await rpc<{ personas: { nombre: string | null }[] }>(s, 'conta_crm_organigrama', { p_cuenta: CUENTA_A.id })
   if (!o.personas.some((p) => p.nombre === PERSONA)) await rpc(s, 'conta_crm_persona_guardar', { p_cuenta: CUENTA_A.id, p_persona: null, p_datos: { nombre: PERSONA } })
 }
@@ -43,55 +48,56 @@ test('carteras: crear, poner dos clientes, cambiar el titular y deshacer', async
   const marca = `E2E ${info.project.name} `
   const nombre = `${marca}${Date.now() % 100000}`
   await preparar(s, marca)
+  try {
+    await page.goto('/conta/crm/equipo?pestana=carteras')
+    await expect(page.getByRole('tab', { name: /Carteras/ })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 })
+    const aviso = page.locator('.eq-hecho')
+    await page.getByRole('button', { name: 'Nueva cartera' }).first().click()
+    await page.getByRole('textbox', { name: 'Nombre de la cartera nueva' }).fill(nombre)
+    await page.getByRole('combobox', { name: 'Área de la cartera nueva' }).selectOption(area.clave)
+    await page.getByRole('button', { name: 'Crear cartera' }).click()
+    await expect(aviso).toContainText(`Cartera ${nombre} creada.`)
 
-  await page.goto('/conta/crm/equipo?pestana=carteras')
-  await expect(page.getByRole('tab', { name: /Carteras/ })).toHaveAttribute('aria-selected', 'true', { timeout: 30_000 })
-  const aviso = page.locator('.eq-hecho')
-  await page.getByRole('button', { name: 'Nueva cartera' }).first().click()
-  await page.getByRole('textbox', { name: 'Nombre de la cartera nueva' }).fill(nombre)
-  await page.getByRole('combobox', { name: 'Área de la cartera nueva' }).selectOption(area.clave)
-  await page.getByRole('button', { name: 'Crear cartera' }).click()
-  await expect(aviso).toContainText(`Cartera ${nombre} creada.`)
+    const bloque = page.getByRole('region', { name: `Carteras de ${area.nombre}` })
+    const tarjeta = bloque.getByRole('listitem', { name: `Cartera ${nombre}` })
+    await bloque.getByRole('button', { name: /^Ver sin cartera/ }).click()
+    const sin = page.getByRole('region', { name: `Sin cartera de ${area.nombre}` })
+    const otras = sin.getByRole('combobox', { name: /en otra cartera$/ })
+    await expect(otras.first()).toBeVisible()
+    const antes = await otras.count()
+    expect(antes, 'la cuenta A tiene al menos dos clientes activos').toBeGreaterThanOrEqual(2)
+    for (let i = 1; i <= 2; i++) {
+      await otras.first().selectOption({ label: nombre })
+      await expect(otras).toHaveCount(antes - i)
+      await expect(aviso).toContainText(`1 cliente pasa a ${nombre}.`)
+    }
+    await expect(bloque.getByText(new RegExp(`= .*2 ${nombre}`))).toBeVisible()
 
-  const bloque = page.getByRole('region', { name: `Carteras de ${area.nombre}` })
-  const tarjeta = bloque.getByRole('listitem', { name: `Cartera ${nombre}` })
-  await bloque.getByRole('button', { name: /^Ver sin cartera/ }).click()
-  const sin = page.getByRole('region', { name: `Sin cartera de ${area.nombre}` })
-  const otras = sin.getByRole('combobox', { name: /en otra cartera$/ })
-  await expect(otras.first()).toBeVisible()
-  const antes = await otras.count()
-  expect(antes, 'la cuenta A tiene al menos dos clientes activos').toBeGreaterThanOrEqual(2)
-  for (let i = 1; i <= 2; i++) {
-    await otras.first().selectOption({ label: nombre })
-    await expect(otras).toHaveCount(antes - i)
-    await expect(aviso).toContainText(`1 cliente pasa a ${nombre}.`)
-  }
-  await expect(bloque.getByText(new RegExp(`= .*2 ${nombre}`))).toBeVisible()
+    await tarjeta.getByRole('button', { name: 'Cambiar titular' }).click()
+    const form = tarjeta.locator('form')
+    await form.getByRole('combobox').selectOption({ label: `${PERSONA} (sin usuario)` })
+    await expect(form.locator('.eq-ct-previa')).toContainText(`2 clientes de ${nombre} pasan a ${PERSONA}. Quedan a la espera`)
+    await form.getByRole('button', { name: 'Cambiar titular' }).click()
+    await expect(aviso).toContainText(`2 clientes de ${nombre} pasan a ${PERSONA}.`)
+    await expect(tarjeta.getByText('A la espera: sin usuario en Sumied')).toBeVisible()
 
-  await tarjeta.getByRole('button', { name: 'Cambiar titular' }).click()
-  const form = tarjeta.locator('form')
-  await form.getByRole('combobox').selectOption({ label: `${PERSONA} (sin usuario)` })
-  await expect(form.locator('.eq-ct-previa')).toContainText(`2 clientes de ${nombre} pasan a ${PERSONA}. Quedan a la espera`)
-  await form.getByRole('button', { name: 'Cambiar titular' }).click()
-  await expect(aviso).toContainText(`2 clientes de ${nombre} pasan a ${PERSONA}.`)
-  await expect(tarjeta.getByText('A la espera: sin usuario en Sumied')).toBeVisible()
+    await aviso.getByRole('button', { name: 'Deshacer' }).click()
+    await expect(aviso).toContainText('Deshecho.')
+    await expect(tarjeta.getByText('Sin titular', { exact: true })).toBeVisible()
 
-  await aviso.getByRole('button', { name: 'Deshacer' }).click()
-  await expect(aviso).toContainText('Deshecho.')
-  await expect(tarjeta.getByText('Sin titular', { exact: true })).toBeVisible()
+    await tarjeta.getByRole('button', { name: 'Clientes' }).click()
+    const lista = page.getByRole('region', { name: `Clientes de ${nombre}` })
+    const marcas = lista.getByRole('checkbox')
+    await expect(marcas).toHaveCount(2)
+    await marcas.nth(0).check(); await marcas.nth(1).check()
+    await lista.getByRole('combobox', { name: 'Mover a…' }).selectOption({ label: 'Sacar de la cartera' })
+    await expect(aviso).toContainText('2 clientes salen de su cartera.')
+    await tarjeta.getByRole('button', { name: `Quitar ${nombre}` }).click()
+    await expect(aviso).toContainText(`Cartera ${nombre} quitada.`)
+    await expect(tarjeta).toHaveCount(0)
 
-  await tarjeta.getByRole('button', { name: 'Clientes' }).click()
-  const lista = page.getByRole('region', { name: `Clientes de ${nombre}` })
-  const marcas = lista.getByRole('checkbox')
-  await expect(marcas).toHaveCount(2)
-  await marcas.nth(0).check(); await marcas.nth(1).check()
-  await lista.getByRole('combobox', { name: 'Mover a…' }).selectOption({ label: 'Sacar de la cartera' })
-  await expect(aviso).toContainText('2 clientes salen de su cartera.')
-  await tarjeta.getByRole('button', { name: `Quitar ${nombre}` }).click()
-  await expect(aviso).toContainText(`Cartera ${nombre} quitada.`)
-  await expect(tarjeta).toHaveCount(0)
-
-  expect(errores).toEqual([])
+    expect(errores).toEqual([])
+  } finally { await limpiar(s, marca) }
 })
 
 // ── La pantalla con un despacho inventado ─────────────────────────────────────────────────────────────────────────

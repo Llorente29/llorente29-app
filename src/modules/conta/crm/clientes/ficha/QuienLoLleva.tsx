@@ -48,12 +48,17 @@ export function QuienLoLleva({ cuenta, partyId }: { cuenta: string; partyId: str
     queryFn: () => leerNombresBitrix(cuenta, idsBitrix) })
 
   const nombre = (id: string | null | undefined) => (id ? persona(id)?.nombre ?? 'Persona sin nombre' : null)
-  const recargar = () => qc.invalidateQueries({ queryKey: claveResponsables(cuenta, partyId) })
+  // CAR2 · Y las carteras: un cambio a mano aquí cambia sus «con otra persona».
+  const recargar = () => Promise.all([
+    qc.invalidateQueries({ queryKey: claveResponsables(cuenta, partyId) }),
+    qc.invalidateQueries({ queryKey: ['crm', cuenta, 'carteras'] }),
+  ])
   const fallo = (e: unknown) => setAviso({ ok: false, texto: `No se ha guardado: ${(e as Error).message}` })
 
   // Tras un cambio, la frase dice quién lo lleva AHORA (si se quitó el del área, el general).
   const confirmar = async (c: CambioResponsable, deshacerA: string | null) => {
     const nuevas = await leerResponsables(cuenta, partyId)
+    void qc.invalidateQueries({ queryKey: ['crm', cuenta, 'carteras'] })
     qc.setQueryData(claveResponsables(cuenta, partyId), nuevas)
     const ahora = nuevas.find((f) => f.area === c.area)?.lleva_user_id ?? null
     if (c.igual) { setAviso({ ok: true, texto: `${nombreArea(c.area)}: ya lo llevaba ${nombre(c.despues) ?? 'nadie'}.` }); return }
