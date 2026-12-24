@@ -1,0 +1,4 @@
+# AUD1 · dos tablas abiertas sin sesión, cerradas: protección por filas y sin permisos de anon ni authenticated (Julio, 24/12). Ninguna fila cambia.
+# Rama claude/project-thread-c44qpk. Se ensaya y se aplica desde main, antes de fusionar. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/c44qpk-dos-tablas-rls.sql
+supabase/migrations/20261224T1052_c44qpk_dos_tablas_rls.sql
