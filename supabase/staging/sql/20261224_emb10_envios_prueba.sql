@@ -99,7 +99,8 @@ begin
   update public.conta_crm_canal_buzon set estado = 'reconectar' where account_id = c;
   perform set_config('request.jwt.claims', '', true); perform public.conta_crm_envio_minuto(); perform set_config('request.jwt.claims', ella, true);
   if not exists (select 1 from public.conta_crm_envio where id = ev2 and estado = 'parado' and porque like '%correo conectado%') then raise exception 'PRUEBA EMB10 · 5: no se para sin correo.'; end if;
-  if public.conta_crm_envio_accion(ev2, 'cancelar') <> 'cancelado' or exists (select 1 from public.conta_crm_envio_destino where envio_id = ev2 and estado = 'pendiente') then raise exception 'PRUEBA EMB10 · 3: cancelar.'; end if;
+  if public.conta_crm_envio_accion(ev2, 'cancelar') <> 'cancelado' then raise exception 'PRUEBA EMB10 · 3: no cancela.'; end if;
+  if exists (select 1 from public.conta_crm_envio_destino where envio_id = ev2 and estado = 'pendiente') then raise exception 'PRUEBA EMB10 · 3: cancelar.'; end if;
   begin perform public.conta_crm_envio_mandar(c, base || jsonb_build_object('id', gen_random_uuid())); raise exception 'PRUEBA EMB10 · 5: se pone en marcha sin correo.'; exception when others then if sqlerrm not like '%ningún correo conectado%' then raise; end if; end;
   if public._emb10_en_horario('2026-12-19 12:00+01') or public._emb10_en_horario('2026-12-21 20:00+01') or not public._emb10_en_horario('2026-12-21 09:00+01') or not public._emb10_en_horario('2026-07-01 19:59+02') then raise exception 'PRUEBA EMB10 · 3: el horario.'; end if;
 
