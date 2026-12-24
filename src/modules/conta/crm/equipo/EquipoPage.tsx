@@ -150,7 +150,7 @@ export default function EquipoPage() {
             <Total icono={Users} color="azul" etiqueta="Personas" cifra={personas.length} sub={`${q.equipo.length - personas.length} de baja, desactivadas o de sistema`} />
             <Total icono={Building2} color="violeta" etiqueta="Departamentos" alAbrir={() => { setVistaOrg('equipos'); setPestana('organigrama') }}
               cifra={deps.data?.propios.length || new Set(personas.map((p) => p.departamento_id).filter(Boolean)).size}
-              sub={`${personas.filter((p) => p.es_jefe).length} con responsable`} />
+              sub={`${new Set(personas.map((p) => p.departamento_id).filter(Boolean)).size} con gente · ${personas.filter((p) => p.es_jefe).length} con responsable`} />
             <Total icono={KeyRound} color="verde" etiqueta="Con acceso a Sumied" cifra={personas.filter((p) => p.con_acceso).length}
               sub={`${personas.filter((p) => !p.con_acceso).length} sin entrada`} />
             <Total icono={Camera} color="rosa" etiqueta="Con foto" cifra={personas.filter((p) => p.foto_ruta).length}
