@@ -1,0 +1,5 @@
+# SOC1 · La base del alta de las sociedades de ERP10 por la conexión. Rama claude/project-thread-o73d4i. Se ensaya y se aplica desde main, antes de fusionar.
+#   1100  AÑADE la cola, lo leído y sus funciones (la usan un administrador y el servidor; hoy no la llama nadie). CAMBIA _conta_traer_comparar con su respaldo.
+# No escribe en ninguna fila que ya exista. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-o73d4i.sql
+supabase/migrations/20261224T1100_o73d4i_soc1_alta_sociedades.sql

@@ -1,0 +1,8 @@
+{
+ "_que": "SOC1 · la base del alta de sociedades · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T00:10Z",
+ "tanda": {
+  "supabase/migrations/20261224T1100_o73d4i_soc1_alta_sociedades.sql": "c6702769945c0dab91067971ba525a3b"
+ },
+ "contexto": { "tablas": [], "funciones": ["public._conta_traer_comparar(uuid)"], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}
