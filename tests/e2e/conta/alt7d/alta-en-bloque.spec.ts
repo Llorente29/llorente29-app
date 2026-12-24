@@ -3,7 +3,8 @@
 // ALT7d · Despacho › Semáforo de autónomos › panel «Alta en bloque». Se llega DESDE EL BOTÓN de la cinta (NAV0). La sesión y el marco
 // son staging y el código de verdad; el semáforo (tablas conta_semaforo_*) y el alta en bloque (conta_alta_bloque*, sus funciones y los
 // PDF) se simulan por la red con datos inventados en memoria: nada se escribe en staging ni se da de alta a nadie (T11). Recorrido:
-//   1. Con tres autónomos en verde, el botón dice «…los 3 que pueden pasar». La confirmación lista código, nombre, tramo y modalidad
+//   1. Nadie viene marcado; sale primero el que tiene facturas esperando; el de módulos no se puede marcar; «Para mirar después» aparta y
+//      devuelve. Con tres marcados, el botón dice «…los 3 marcados». La confirmación lista código, nombre, tramo y modalidad
 //      (simplificada por defecto; en «Más de 300.000 €» hay que elegirla) y la frase exacta.
 //   2. «Sí, dar de alta ya» manda el lote con la frase y responde con contenido (regla 8): «Lote preparado: 3 autónomos…».
 //   3. El panel enseña el lote (parado) con su causa en palabras, los ítems con paso, documentos, PDF «n de m» y cuadre.
@@ -28,6 +29,7 @@ const autonomo = (codigo: string, nombre: string, tramo: number, movimientos: nu
 
 async function simular(page: Page) {
   const lista = [autonomo('9001', 'AUTÓNOMO DE PRUEBA UNO', 2, 40), autonomo('9002', 'AUTÓNOMO DE PRUEBA DOS', 3, 90), autonomo('9003', 'AUTÓNOMO DE PRUEBA TRES', 6, 400)]
+  lista.push({ ...autonomo('9004', 'AUTÓNOMO DE PRUEBA CUATRO', 1, 10), tipo_contabilidad: 2 })
   const marcas: Fila[] = lista.flatMap((a) => SITUACIONES.map((s) => ({ codigo: a.codigo, situacion: s, valor: 'no', nota: null, marcado_por: 'u-prueba', marcado_en: hoy() })))
   const lotes: Fila[] = []
   const items: Fila[] = []
@@ -67,6 +69,16 @@ async function simular(page: Page) {
     if (fn === 'conta_alta_bloque_encender') { items[0].estado = 'en_salida'; return json(r, { texto: 'ok' }) }
     return json(r, { texto: 'ok' })
   })
+  await page.route('**/rest/v1/rpc/conta_alta_bloque_*', async (r) => {
+    const fn = r.request().url().split('/rpc/')[1].split('?')[0]
+    const cuerpo = JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>
+    if (fn === 'conta_alta_bloque_esperando') return json(r, [{ codigo: '9002', n: 5 }])
+    if (fn === 'conta_alta_bloque_aplazar') {
+      lista.find((a) => a.codigo === cuerpo.p_codigo)!.aplazado_en = cuerpo.p_aplazar ? hoy() : null
+      return json(r, { texto: cuerpo.p_aplazar ? `El ${cuerpo.p_codigo} queda «Para mirar después».` : `El ${cuerpo.p_codigo} vuelve a la lista para elegir.` })
+    }
+    return r.fallback()
+  })
   return { llamadas }
 }
 
@@ -94,7 +106,19 @@ test('ALT7d · desde el semáforo: confirmar el lote, ver el panel, seguir y pas
   await expect(panel.getByText('Todavía no se ha preparado ningún lote.')).toBeVisible()
 
   // 1 · La confirmación.
-  await panel.getByRole('button', { name: 'Dar de alta los 3 que pueden pasar' }).click()
+  await expect(panel.getByTestId('alta-resumen')).toHaveText('4 fuera de Sumied: 3 se pueden marcar · 1 todavía no · 0 para mirar después')
+  await expect(panel.getByRole('button', { name: 'Marca a quién dar de alta' })).toBeDisabled()
+  await expect(panel.locator('[data-testid^="alta-elegir-"]').first()).toHaveAttribute('data-testid', 'alta-elegir-9002')
+  await expect(panel.getByLabel('Dar de alta 9004')).toBeDisabled()
+  await panel.getByTestId('alta-elegir-9001').getByRole('button', { name: 'Para mirar después' }).click()
+  await expect(page.getByRole('status').filter({ hasText: 'El 9001 queda' })).toBeVisible()
+  await expect(panel.getByRole('heading', { name: 'Para mirar después (1)' })).toBeVisible()
+  await panel.getByTestId('alta-elegir-9001').getByRole('button', { name: 'Devolver a la lista' }).click()
+  await expect(panel.getByRole('heading', { name: 'Para mirar después (0)' })).toBeVisible()
+  for (const c of ['9001', '9002', '9003']) await panel.getByLabel(`Dar de alta ${c}`).check()
+  await page.mouse.move(0, 0)
+  await page.screenshot({ path: `${DIR}/0_elegir_${info.project.name}.png`, fullPage: true })
+  await panel.getByRole('button', { name: 'Dar de alta los 3 marcados' }).click()
   const dialogo = page.getByRole('dialog', { name: 'Dar de alta 3 autónomos' })
   await expect(dialogo).toBeVisible()
   await expect(dialogo.getByLabel('Modalidad de 9001')).toHaveValue('simplificada')
@@ -110,8 +134,8 @@ test('ALT7d · desde el semáforo: confirmar el lote, ver el panel, seguir y pas
   // 2 · Responde con contenido y manda el lote con la frase.
   await expect(page.getByRole('status').filter({ hasText: 'Lote preparado: 3 autónomos' })).toBeVisible()
   const crear = sim.llamadas.find((x) => x.fn === 'conta_alta_bloque_crear')!
-  // El orden es el del semáforo (más facturación primero).
-  expect(crear.cuerpo.p_items).toEqual([{ codigo: '9003', regimen: 'normal' }, { codigo: '9002', regimen: 'simplificada' }, { codigo: '9001', regimen: 'simplificada' }])
+  // El orden es el de la lista: más facturas esperando primero y después por código.
+  expect(crear.cuerpo.p_items).toEqual([{ codigo: '9002', regimen: 'simplificada' }, { codigo: '9001', regimen: 'simplificada' }, { codigo: '9003', regimen: 'normal' }])
   expect(String(crear.cuerpo.p_texto)).toContain('no sale nada a ERP10')
 
   // 3 · El panel: lote parado, causa en palabras, ítems.

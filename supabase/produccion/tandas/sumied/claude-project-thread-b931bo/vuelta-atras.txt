@@ -1,0 +1,3 @@
+# El alta en bloque, como antes.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b931bo.sql
+supabase/vuelta-atras/20261224T0600_b931bo_alta_bloque_elegir.down.sql
