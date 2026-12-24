@@ -131,6 +131,9 @@ function grupoDe(tipo: string | null, p: PropuestaF3 | null): GrupoF3 {
   return 'duda'
 }
 
+/** CSF1 · El motor no está seguro del cliente: solo se parece, o hay varios con ese nombre, N.I.F. o cuenta. */
+export const motorDuda = (t: string | null | undefined) => /se parece, pero no basta|(encaja con|es de) \d+ clientes$/i.test(String(t ?? '').trim())
+
 /**
  * El porqué del motor del cobro (conta_banco_cobro.porque), dicho para cualquiera: el motor escribe «El que paga: «…»», «NIF … en
  * el concepto» o «Lo confirmó una persona». Lo demás, con la frase de siempre: el cliente lo dio la ficha.
@@ -139,6 +142,7 @@ export function porqueDelMotor(t: string | null | undefined): string {
   const x = String(t ?? '').trim()
   if (/^NIF\b.*concepto/i.test(x)) return 'su NIF está en el concepto del banco'
   if (/^Lo confirmó una persona/i.test(x)) return 'lo confirmó una persona otra vez'
+  if (motorDuda(x)) return /encaja con|es de \d+ clientes/i.test(x) ? '⚠ el nombre de quien paga es el de varios clientes: comprueba cuál es' : '⚠ el nombre de quien paga se parece al de su ficha, pero no es igual: compruébalo'
   return 'el nombre de quien paga coincide con su ficha'
 }
 
@@ -150,7 +154,7 @@ export function proponerBanco(b: CobroBancoF3, e: Pick<EntradaFaltaDecidir, 'dec
   const antes = ord ? e.decisionesAntes.filter((d) => d.decision === 'facturar' && d.cliente != null && d.clave !== b.clave && d.fecha < b.fecha && (d.ordenante ?? '').trim() === ord)
     .sort((x, y) => y.fecha.localeCompare(x.fecha)) : []
   let cliente = b.codigo
-  let delMotor = cliente != null
+  let delMotor = cliente != null && !motorDuda(b.porque)
   if (cliente != null) porque.push(porqueDelMotor(b.porque))
   else if (antes.length) { cliente = antes[0].cliente; delMotor = false }
   if (cliente == null) return null
