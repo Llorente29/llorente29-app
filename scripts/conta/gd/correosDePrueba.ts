@@ -34,14 +34,14 @@ const token = (process.env.GD_GC_SANDBOX_RW_TOKEN ?? '').trim()
 const fallo = (t: string): never => { console.log(`::error::${t}`); process.exit(1) }
 if (!token) fallo('Falta el secreto GD_GC_SANDBOX_RW_TOKEN.')
 
-async function gc(metodo: 'GET' | 'POST' | 'PUT', ruta: string, cuerpo?: Fila, clave?: string): Promise<Fila> {
+async function gc(metodo: 'GET' | 'POST' | 'PUT' | 'DELETE', ruta: string, cuerpo?: Fila, clave?: string): Promise<Fila> {
   const r = await fetch(`${GC_SANDBOX}${ruta}`, {
     method: metodo,
     headers: { Authorization: `Bearer ${token}`, 'GoCardless-Version': '2015-07-06', 'Content-Type': 'application/json', Accept: 'application/json',
       ...(clave ? { 'Idempotency-Key': claveIdempotencia(`${MARCA}-${clave}`) } : {}) },
     body: cuerpo ? JSON.stringify(cuerpo) : undefined,
   })
-  const d = (await r.json().catch(() => ({}))) as Fila
+  const d = (await r.json().catch(() => ({}))) as Fila  // DELETE contesta sin cuerpo
   if (!r.ok) {
     const e = d.error as { message?: string; errors?: { field?: string; reason?: string }[] } | undefined
     throw new Error(`${metodo} ${ruta.split('?')[0]}: ${r.status} · ${e?.message ?? ''} ${(e?.errors ?? []).map((x) => `${x.field ?? ''} ${x.reason ?? ''}`).join(', ')}`)
@@ -152,9 +152,9 @@ async function ver() {
 async function limpiar() {
   for (const [caso, cliente] of await clientes()) {
     const md = await mandatoDe(cliente)
-    if (['cancelled', 'failed', 'expired'].includes(String(md.status))) continue
-    await gc('POST', `/mandates/${String(md.id)}/actions/cancel`, {}, `${caso}-limpiar`)
-    console.log(`✓ ${caso}: mandato cancelado.`)
+    if (md && !['cancelled', 'failed', 'expired'].includes(String(md.status))) await gc('POST', `/mandates/${String(md.id)}/actions/cancel`, {}, `${caso}-limpiar`)
+    await gc('DELETE', `/customers/${cliente}`)
+    console.log(`✓ 2026 ${caso}: quitado.`)
   }
 }
 
