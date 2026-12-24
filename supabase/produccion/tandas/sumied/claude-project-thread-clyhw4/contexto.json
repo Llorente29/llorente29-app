@@ -2,7 +2,8 @@
  "_que": "MIG1 · cada cliente de ERP10, a punto. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-23T21:00Z",
  "tanda": {
-  "supabase/migrations/20261224T0520_clyhw4_mig1f_drive_todas.sql": "1772bd4012df6a05b3814b1d94e0d7b4"
+  "supabase/migrations/20261224T0520_clyhw4_mig1f_drive_todas.sql": "1772bd4012df6a05b3814b1d94e0d7b4",
+  "supabase/migrations/20261224T0730_clyhw4_mig1_comprobar.sql": "912153f221747ca7d9ad17136d4d5a75"
  },
  "contexto": {
   "tablas": [
