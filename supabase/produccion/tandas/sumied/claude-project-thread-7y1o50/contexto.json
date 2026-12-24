@@ -2,8 +2,8 @@
  "_que": "NOC1 · lo que no es una compra sale solo de «Por revisar» y las fichas a medias de QBO · medido en SOLO LECTURA en producción el 24/12/2026 a las 18:10Z, ANTES de la tanda. La 0400 cambia tres funciones con su respaldo (huellas de producción iguales a las de main) y crea dos, solo del servicio. La 0410 cambia datos de la empresa de QBO, con respaldo y autorizo. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
  "medido": "2026-12-24T18:10Z",
  "tanda": {
-  "supabase/migrations/20261225T0400_7y1o50_noc1_no_es_compra.sql": "24f6fa60589674a01cf6b2f8b3339c92",
-  "supabase/migrations/20261225T0410_7y1o50_noc1_fichas_qbo.sql": "95988c327f92ec356f2db34e0434b76b"
+  "supabase/migrations/20261225T0400_7y1o50_noc1_no_es_compra.sql": "be8bcd68f4a486addb317484d7badea1",
+  "supabase/migrations/20261225T0410_7y1o50_noc1_fichas_qbo.sql": "2703fd4c1c3e75c558fddc3974e73a74"
  },
  "contexto": {
   "tablas": [
@@ -24,7 +24,9 @@
    "public.journal_entry",
    "public.journal_line",
    "public.conta_estimacion_grupo",
-   "public.party"
+   "public.party",
+   "public.supplier_invoice_receipt",
+   "public.treasury_account"
   ],
   "funciones": [
    "public._conta_factura_apuntar(uuid)",

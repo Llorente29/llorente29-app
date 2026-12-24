@@ -1,4 +1,4 @@
-# NOC1 · la vuelta atrás: primero las fichas de QBO, como estaban, y luego las tres funciones desde su respaldo. Lo que la pasada ya hubiera apartado se queda en «Apartadas», con su botón de recuperar.
+# NOC1 · la vuelta atrás: primero las fichas de QBO, como estaban, y luego las tres funciones desde su respaldo. Lo que la pasada ya hubiera apartado vuelve a «Por revisar».
 cuenta: scripts/conta/produccion/cuentas/noc1-no-es-compra.sql
 supabase/vuelta-atras/20261225T0410_7y1o50_noc1_fichas_qbo.down.sql
 supabase/vuelta-atras/20261225T0400_7y1o50_noc1_no_es_compra.down.sql

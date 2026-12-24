@@ -3,8 +3,8 @@
 -- NOC1 · LAS FICHAS DE QBO QUE ESTABAN A MEDIAS O MAL (encargo del 24/12). Solo la empresa de QBO (58e574ec-…). Ni nombres de personas ni NIF aquí (T11).
 --
 -- Qué hace:
---   1 · Dice qué es cada uno de 10 documentos leídos antes de que la lectura lo preguntara (los 10 vistos en su PDF el 24/12): 6 justificantes de pago, 2 pagos de
---       nómina y 2 veces el mismo pedido. No aparta ninguno: lo decide la pasada siguiente con la regla de la 0400. Al que se leyó con el N.I.F. de QBO como si
+--   1 · Dice qué es cada uno de 11 documentos leídos antes de que la lectura lo preguntara (los 11 vistos en su PDF el 24/12): 6 justificantes de pago, 2 pagos de
+--       nómina, 2 veces el mismo pedido y lo que QBO le pide pagar a un cliente, sin ser factura. No aparta ninguno: lo decide la pasada siguiente con la regla de la 0400. Al que se leyó con el N.I.F. de QBO como si
 --       fuera el del proveedor (un adeudo del banco) se le quita, y con él la ficha de proveedor equivocada.
 --   2 · La ficha de proveedor de QBO, la que usan sus clientes, llevaba de razón social la de una tienda: venía de una subcuenta de Cegid con el N.I.F. de QBO. Se pone
 --       la suya. Esa subcuenta (40000022) y su gasto pasan a la ficha de la tienda, que ya existía con su N.I.F. Las 6 facturas antiguas, de antes del 01/10/2026,
@@ -48,7 +48,8 @@ begin
       ('18a29be7-ed1f-4c5d-8660-5ddbe48343ba', 1291.12, 'nomina', null),
       ('a7d548f7-02d8-416d-96af-5b8625c80b0f', 1663.42, 'nomina', null),
       ('c314e91e-53e0-4e2b-b67d-eb9fcbfe2346', 117.96, 'pedido', null),
-      ('136de289-589e-4c3a-b2a5-357e1254aebc', null, 'pedido', null)) x(id, total, que, paga) loop
+      ('136de289-589e-4c3a-b2a5-357e1254aebc', null, 'pedido', null),
+      ('8cd48293-9ce6-4c49-808a-8fbb02bbb6a6', 456.23, 'presupuesto', null)) x(id, total, que, paga) loop
     insert into public.conta_respaldo_7y1o50_noc1 (tabla, id, antes)
     select 'supplier_invoice', v.id, jsonb_build_object('supplier_id', v.supplier_id, 'reading', v.reading) from public.supplier_invoice v
      where v.id = r.id and v.company_id = q and v.status = 'en_revision' and v.discarded_at is null and v.journal_entry_id is null and v.reading ? 'factura' and v.grand_total is not distinct from r.total;

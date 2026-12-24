@@ -4,7 +4,7 @@
 --   1. Por revisar (la tanda no aparta ninguna: lo hace la pasada siguiente).
 --   2. De esas, las que apartará la pasada siguiente, por empresa de QBO y las demás (antes de la tanda no existe la regla).
 --   3. De esas, las que se quedan a la vista diciendo que falta su factura.
---   4. Documentos de QBO con lo que son dicho en su lectura (0 → 10).
+--   4. Documentos de QBO con lo que son dicho en su lectura (0 → 11).
 --   5. Proveedores de los 5 de QBO con su cuenta de gasto (0 → 5).
 --   6. La ficha de proveedor de QBO, con su razón social.
 --   7. Facturas recibidas con asiento en QBO: la tanda no apunta ninguna.

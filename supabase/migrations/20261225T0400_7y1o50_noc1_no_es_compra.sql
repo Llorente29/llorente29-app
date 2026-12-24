@@ -7,13 +7,13 @@
 -- hora aparta sola, con su motivo y sin borrarlo (sale en «Apartadas» y se recupera con un botón), solo lo que no lo es:
 --   · la nómina o el justificante de su pago;
 --   · el justificante del pago de una factura que YA está en Sumied por ese mismo importe;
---   · lo que emite la propia empresa, si no lleva número (lo que le pide pagar a un cliente) o si ya está entre sus facturas emitidas;
---   · lo que va a nombre de otro, por su N.I.F. y por su nombre, si no ha salido del banco de la empresa.
+--   · lo que emite la propia empresa, si va a otro sin número (lo que le pide pagar a un cliente) o si ya está entre sus facturas emitidas;
+--   · lo que va a nombre de otro, por su N.I.F. y por su nombre, si no ha salido del banco de la empresa pasado el tiempo de cobrarlo (30 días o su vencimiento).
 -- Y deja A LA VISTA, con lo que falta, lo que no se puede dar por resuelto: el justificante o el pedido sin su factura, el suplido, la venta que no está entre las
 -- emitidas y lo que va a nombre de otro pero ha pagado la empresa (o el banco aún no llega a esos días).
 -- Para todas las empresas con el guardado solo encendido, desde el 01/10/2026. Solo lo que está «Por revisar», sin asiento, sin libro y sin pago casado. Lo que una
 -- persona recupera no se vuelve a apartar. Lo que cada documento es lo dice su lectura (document_kind, lecturaFactura.ts); el resto se mira con lo que ya se leía.
--- Crea dos funciones, solo del servicio, y cambia tres con su respaldo y la misma firma. No escribe en ninguna fila: lo hace la pasada siguiente.
+-- Crea dos funciones, solo del servicio, y un índice, y cambia tres con su respaldo y la misma firma. No escribe en ninguna fila: lo hace la pasada siguiente.
 -- Nada en el camino del pedido; nada va a clientes ni a Cegid.
 -- Vuelta atrás: supabase/vuelta-atras/20261225T0400_7y1o50_noc1_no_es_compra.down.sql
 
@@ -23,11 +23,12 @@ returns jsonb language plpgsql stable security definer set search_path = public 
 declare
   desde constant date := date '2026-10-01';   -- lo anterior no se toca (Julio, 23/12)
   v public.supplier_invoice; c public.company; f record;
-  v_que text; v_paga text; v_num text; v_nif text; v_prov text[]; v_dest text[]; v_suyas text[]; v_nom text; v_dnif text; v_total numeric; v_fecha date; v_pago date; v_hasta date; v_otra boolean;
+  v_que text; v_paga text; v_num text; v_nif text; v_prov text[]; v_dest text[]; v_suyas text[]; v_nom text; v_dnif text; v_total numeric; v_fecha date; v_pago date; v_hasta date; v_tope date; v_otra boolean;
   v_no constant jsonb := '{"seguro": false, "segura": false}';   -- para las dos pasadas: lo que sale de aquí no se apunta solo
 begin
   select * into v from public.supplier_invoice where id = p_invoice;
-  if v.id is null or v.status not in ('en_revision', 'aprobada') or v.discarded_at is not null or coalesce(v.source, '') in ('traida', 'lote', 'liquidacion')
+  -- Solo lo que está por revisar: la que ha aprobado una persona es una compra porque lo ha dicho ella.
+  if v.id is null or v.status <> 'en_revision' or v.discarded_at is not null or coalesce(v.source, '') in ('traida', 'lote', 'liquidacion')
      or not (coalesce(v.reading, '{}'::jsonb) ? 'factura') then return null; end if;
   v_fecha := coalesce(v.invoice_date, (v.created_at at time zone 'Europe/Madrid')::date);
   if v_fecha < desde then return null; end if;
@@ -45,8 +46,8 @@ begin
   v_dnif := public._conta_nif_clave(v.reading -> 'factura' -> 'destinatario' ->> 'nif');
   v_suyas := public._conta_palabras_nombre(concat_ws(' ', c.legal_name, c.trade_name));
 
-  -- 1 · Una nómina, o el justificante de su pago. Con IVA no lo es, se lea lo que se lea.
-  if v_que = 'nomina' and coalesce(v.tax_total, 0) = 0 then
+  -- 1 · Una nómina, o el justificante de su pago. Con IVA no lo es, se lea lo que se lea; ni con número y N.I.F. de otro (la factura de quien hace las nóminas).
+  if v_que = 'nomina' and coalesce(v.tax_total, 0) = 0 and (v_num is null or v_nif is null or v_nif = public._conta_nif_clave(c.tax_id)) then
     return v_no || jsonb_build_object('clase', 'nomina', 'apartar', true, 'motivo', 'Es una nómina o el justificante de su pago: va con las nóminas, no con las compras');
   end if;
 
@@ -59,7 +60,10 @@ begin
         from public.supplier_invoice o left join public.supplier s on s.id = o.supplier_id and s.account_id = o.account_id
        where o.account_id = v.account_id and o.company_id = v.company_id and o.id <> v.id and o.status not in ('anulada', 'descartada') and o.discarded_at is null and o.supplier_id is not null
          and public.conta_clave_numero(o.invoice_number) = coalesce(public.conta_clave_numero(v_paga), v_num)
+         -- Que sea la factura de verdad, no otro justificante leído antes de que se preguntara qué es: lo dice su lectura, lleva IVA o ya está en los libros.
          and coalesce(o.reading -> 'factura' ->> 'queEs', 'factura') = 'factura'
+         and (o.reading -> 'factura' ->> 'queEs' = 'factura' or coalesce(o.tax_total, 0) <> 0 or o.journal_entry_id is not null or o.source = 'traida'
+              or exists (select 1 from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = o.id))
        order by abs(abs(coalesce(o.grand_total, 0)) - v_total), o.created_at limit 1;
       if f.numero is not null and abs(f.total - v_total) <= 0.02 and v_total > 0 then
         return v_no || jsonb_build_object('clase', 'justificante_pago', 'apartar', true,
@@ -77,32 +81,35 @@ begin
       'motivo', 'Falta la factura: esto es solo el justificante de un pago y no dice de cuál es.');
   end if;
 
-  -- 3 · Un pedido o un presupuesto: lo que falta es su factura.
+  -- 3 · La emite la propia empresa: su N.I.F., o su nombre entero si no se lee el N.I.F.
+  if v_nif = public._conta_nif_clave(c.tax_id) or (v_nif is null and cardinality(v_prov) >= 2 and v_prov @> public._conta_palabras_nombre(c.legal_name) and v_prov <@ v_suyas) then
+    if v_num is not null and v_total > 0 and exists (select 1 from public.customer_invoice i where i.account_id = v.account_id and i.company_id = v.company_id and i.status = 'emitida'
+                 and public.conta_clave_numero(i.number_text) = v_num and abs(abs(i.total) - v_total) <= 0.02) then
+      return v_no || jsonb_build_object('clase', 'emitida', 'apartar', true, 'motivo', format('La emite la propia empresa: es su factura %s, que ya está entre las emitidas', v.invoice_number));
+    end if;
+    -- El N.I.F. de quien compra, leído como si fuera el de quien vende: el nombre no es el suyo entero, o la factura va a la propia empresa.
+    if v_dnif = public._conta_nif_clave(c.tax_id) or coalesce(v_dest, '{}') && v_suyas or not coalesce(v_prov @> public._conta_palabras_nombre(c.legal_name) and cardinality(public._conta_palabras_nombre(c.legal_name)) > 0, false) then
+      return v_no || jsonb_build_object('clase', 'nif_propio', 'apartar', false,
+        'motivo', 'El N.I.F. que se ha leído como el del proveedor es el de la propia empresa: mira en el PDF quién la emite.');
+    end if;
+    if v_que = 'presupuesto' or (v_num is null and cardinality(v_dest) >= 1) then
+      return v_no || jsonb_build_object('clase', 'emitida', 'apartar', true, 'motivo', 'La emite la propia empresa y no es una factura: es lo que le pide pagar a un cliente');
+    end if;
+    return v_no || jsonb_build_object('clase', 'emitida', 'apartar', false, 'motivo', case when v_num is null
+      then 'Parece que la emite la propia empresa, y no se lee a quién: míralo en el PDF.'
+      else 'La emite la propia empresa: es una venta, no una compra, y no la encuentro entre sus facturas emitidas.' end);
+  end if;
+
+  -- 4 · Un pedido o un presupuesto: lo que falta es su factura.
   if v_que in ('pedido', 'presupuesto') then
     return v_no || jsonb_build_object('clase', v_que, 'apartar', false, 'falta', true,
       'motivo', format('Falta la factura: esto es %s, no una factura.', case v_que when 'pedido' then 'un pedido' else 'un presupuesto' end));
   end if;
 
-  -- 4 · La emite la propia empresa: su N.I.F. y su nombre, o su nombre entero si no se lee el N.I.F.
-  if v_nif = public._conta_nif_clave(c.tax_id) or (v_nif is null and cardinality(v_prov) >= 2 and v_prov @> public._conta_palabras_nombre(c.legal_name) and v_prov <@ v_suyas) then
-    if v_dnif = public._conta_nif_clave(c.tax_id) or not v_prov && v_suyas then
-      return v_no || jsonb_build_object('clase', 'nif_propio', 'apartar', false,
-        'motivo', 'El N.I.F. que se ha leído como el del proveedor es el de la propia empresa: mira en el PDF quién la emite.');
-    end if;
-    if v_num is null then
-      return v_no || jsonb_build_object('clase', 'emitida', 'apartar', true, 'motivo', 'La emite la propia empresa y no lleva número de factura: es lo que le pide pagar a un cliente');
-    end if;
-    if exists (select 1 from public.customer_invoice i where i.account_id = v.account_id and i.company_id = v.company_id and i.status = 'emitida'
-                 and public.conta_clave_numero(i.number_text) = v_num and abs(abs(i.total) - v_total) <= 0.02) then
-      return v_no || jsonb_build_object('clase', 'emitida', 'apartar', true, 'motivo', format('La emite la propia empresa: es su factura %s, que ya está entre las emitidas', v.invoice_number));
-    end if;
-    return v_no || jsonb_build_object('clase', 'emitida', 'apartar', false,
-      'motivo', 'La emite la propia empresa: es una venta, no una compra, y no la encuentro entre sus facturas emitidas.');
-  end if;
-
   -- 5 · A nombre de otro: ni su N.I.F. ni una sola palabra de su nombre (y que no sea quien la emite, leído dos veces).
   if v.recipient_answer is null and cardinality(v_dest) >= 1 and cardinality(v_suyas) > 0 and not v_dest && v_suyas and not v_dest <@ v_prov
-     and public._conta_recibida_para_quien(v.id) = 'otro' then
+     and (v_dnif is null or v_dnif is distinct from v_nif) and public._conta_recibida_para_quien(v.id) = 'otro'
+     and not exists (select 1 from public.supplier_invoice_receipt x where x.supplier_invoice_id = v.id) then
     -- Lo que se paga por un cliente es un suplido, no un gasto: a la vista. Lo dice su carpeta, o que esa persona o empresa es de la cuenta.
     v_otra := public._conta_de_quien(v.id) ->> 'caso' = 'otra_sociedad';
     if exists (select 1 from public.document_inbox i where i.id = v.inbox_id and concat_ws(' ', i.email_subject, i.file_name) ~* 'suplido')
@@ -116,20 +123,30 @@ begin
     if v_dnif is null and (cardinality(v_dest) < 2 or exists (select 1 from public.company_account_link k where k.company_id = v.company_id and k.entity = 'supplier' and k.entity_id = v.supplier_id::text and k.role = 'gasto')) then
       return null;
     end if;
-    -- ¿La ha pagado la empresa? Se mira en su banco, y si el banco no llega aún a esos días, se espera.
+    -- ¿La ha pagado la empresa? Se mira en su banco, con tiempo para que la cobren, y en todas sus cuentas. Sin total no hay qué buscar.
+    if v_total = 0 then return null; end if;
+    v_tope := greatest(coalesce(v.due_date, v_fecha), v_fecha + 30) + 5;
     select b.op_date into v_pago from public.bank_movement b
-     where b.company_id = v.company_id and v_total > 0 and abs(b.amount + v_total) <= 0.005 and b.op_date between v_fecha - 5 and v_fecha + 30 order by abs(b.op_date - v_fecha) limit 1;
+     where b.company_id = v.company_id and abs(b.amount + v_total) <= 0.005 and b.op_date between v_fecha - 5 and v_tope order by abs(b.op_date - v_fecha) limit 1;
     if v_pago is not null then
+      -- A un proveedor suyo de siempre, y pagada por ella: es suya, y sigue su camino.
+      if exists (select 1 from public.company_account_link k where k.company_id = v.company_id and k.entity = 'supplier' and k.entity_id = v.supplier_id::text and k.role = 'gasto') then return null; end if;
       return v_no || jsonb_build_object('clase', 'de_otro', 'apartar', false,
         'motivo', format('Va a nombre de %s, pero del banco de la empresa salió ese importe el %s: di si el gasto es suyo.', v_nom, to_char(v_pago, 'DD/MM/YYYY')));
     end if;
-    select max(b.op_date) into v_hasta from public.bank_movement b where b.company_id = v.company_id;
-    if v_hasta < v_fecha + 5 then
+    -- Hasta dónde está leída la cuenta que va más atrasada.
+    select min(h) into v_hasta from (select max(b.op_date) h from public.bank_movement b left join public.treasury_account t on t.id = b.treasury_account_id
+      where b.company_id = v.company_id and coalesce(t.is_active, true) group by b.treasury_account_id) x;
+    if v_hasta < v_tope then
       return v_no || jsonb_build_object('clase', 'de_otro', 'apartar', false,
-        'motivo', format('Va a nombre de %s. El banco está leído hasta el %s: espero a ver si lo ha pagado la empresa.', v_nom, to_char(v_hasta, 'DD/MM/YYYY')));
+        'motivo', format('Va a nombre de %s. El banco está leído hasta el %s: espero hasta el %s a ver si lo ha pagado la empresa.', v_nom, to_char(v_hasta, 'DD/MM/YYYY'), to_char(v_tope, 'DD/MM/YYYY')));
     end if;
-    -- Sin banco donde mirar, solo con el N.I.F. del otro.
-    if v_hasta is null and v_dnif is null then return null; end if;
+    -- Solo por el nombre no se aparta nunca (puede ser el nombre comercial, o quien hizo la compra): lo dice, y lo decide una persona.
+    if v_dnif is null then
+      if v_hasta is null then return null; end if;
+      return v_no || jsonb_build_object('clase', 'de_otro', 'apartar', false,
+        'motivo', format('Va a nombre de %s y no ha salido del banco de la empresa: si no es un gasto suyo, apártala.', v_nom));
+    end if;
     return v_no || jsonb_build_object('clase', 'de_otro', 'apartar', true, 'motivo', format('Va a nombre de %s, no de la empresa', v_nom)
       || case when v_hasta is not null then ', y no ha salido de su banco' else '' end);
   end if;
@@ -154,6 +171,9 @@ begin
     continue when not coalesce((r ->> 'apartar')::boolean, false);
     begin
       select * into v from public.supplier_invoice where id = v_id for update;
+      -- Mientras tanto la ha podido contestar una persona: se vuelve a mirar, ya con ella cogida.
+      r := public._conta_no_es_compra(v_id);
+      continue when not coalesce((r ->> 'apartar')::boolean, false);
       -- Con asiento, en los libros o con un pago casado, no: eso lo deshace una persona.
       continue when v.status <> 'en_revision' or v.discarded_at is not null or v.journal_entry_id is not null
         or exists (select 1 from public.journal_entry e where e.account_id = v.account_id and e.source_type = 'supplier_invoice' and e.source_id = v.id and e.status in ('propuesto', 'borrador', 'validado'))
@@ -173,6 +193,9 @@ begin
 end $$;
 revoke all on function public._conta_no_compra_apartar(uuid) from public, anon, authenticated;
 grant execute on function public._conta_no_compra_apartar(uuid) to service_role;
+
+-- Lo que ha recuperado una persona se mira en cada pasada.
+create index if not exists document_activity_deshecha_idx on public.document_activity (supplier_invoice_id) where action = 'deshecha';
 
 -- Las dos pasadas miran primero si es una compra, y la de todas las empresas aparta antes de apuntar. Un cambio de una línea en cada una, sobre la función que corre.
 select public._respaldar_funcion('public._conta_factura_apuntar(uuid)', '20261225T0400_7y1o50_noc1_no_es_compra');

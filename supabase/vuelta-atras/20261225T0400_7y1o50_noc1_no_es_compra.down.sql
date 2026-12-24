@@ -17,3 +17,4 @@ begin
 end $$;
 drop function if exists public._conta_no_compra_apartar(uuid);
 drop function if exists public._conta_no_es_compra(uuid);
+drop index if exists public.document_activity_deshecha_idx;

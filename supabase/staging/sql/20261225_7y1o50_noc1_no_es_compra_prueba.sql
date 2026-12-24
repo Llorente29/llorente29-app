@@ -30,7 +30,7 @@ begin
   insert into public.supplier_invoice (id, account_id, company_id, inbox_id, supplier_id, invoice_number, invoice_date, doc_kind, tax_base_total, tax_total, grand_total, status, source, reading_confidence, reading)
   values (i, a, e, d, p_supplier, p_num, p_f, 'invoice', p_total - p_iva, p_iva, p_total, 'en_revision', 'ocr', 'duda',
           jsonb_build_object('confianza', 'duda', 'factura', jsonb_build_object('proveedor', jsonb_build_object('nombre', p_prov, 'nif', p_provnif), 'destinatario', jsonb_build_object('nombre', p_dest, 'nif', p_destnif)) || p_extra));
-  if p_iva <> 0 then insert into public.supplier_invoice_tax (account_id, supplier_invoice_id, vat_pct, base, vat_amount) values (a, i, 21, p_total - p_iva, p_iva); end if;
+  if coalesce(p_iva, 0) <> 0 then insert into public.supplier_invoice_tax (account_id, supplier_invoice_id, vat_pct, base, vat_amount) values (a, i, 21, p_total - p_iva, p_iva); end if;
   insert into _f values (p_k, i);
 end $$;
 create function pg_temp.c(p_k text) returns text language sql as $$
@@ -68,17 +68,32 @@ select pg_temp.pon('PAGO_NUM',   'B', '2026131', '2026-12-05', 2293.20, null, nu
 select pg_temp.pon('PAGO_OTRO',  'B', null, '2026-12-05', 1000, null, null, null, null, '{"queEs": "justificante_pago", "pagaLa": "2026/1/31"}');
 select pg_temp.pon('PAGO_FALTA', 'B', null, '2026-12-05', 355.82, null, null, null, null, '{"queEs": "justificante_pago", "pagaLa": "LN-77"}');
 select pg_temp.pon('PAGO_SIN',   'B', '003664', '2026-12-05', 200, null, null, null, null, '{"queEs": "justificante_pago"}');
+select pg_temp.pon('NOM_FRA',    'B', 'N-2', '2026-12-01', 120, 'Gestiones Imaginarias, S.L.', 'B00000018', 'Zapatos Ficticios B, S.L.', 'B00000034', '{"queEs": "nomina"}', null);
+select pg_temp.pon('PAGO_VIEJO', 'B', 'LN-900', '2026-12-01', 77, 'Gestiones Imaginarias, S.L.', 'B00000018', 'Zapatos Ficticios B, S.L.', 'B00000034', '{}', 0, 'Facturas / f.pdf', :P);
+select pg_temp.pon('PAGO_DUP',   'B', null, '2026-12-05', 77, null, null, null, null, '{"queEs": "justificante_pago", "pagaLa": "LN-900"}');
+select pg_temp.pon('APROBADA',   'B', 'P-2', '2026-12-05', 118, 'Tienda Falsa', null, 'Zapatos Ficticios B', null, '{"queEs": "pedido"}');
+update public.supplier_invoice set status = 'aprobada' where id = (select id from _f where k = 'APROBADA');
 select pg_temp.pon('PEDIDO',     'B', 'P-1', '2026-12-05', 117.96, 'Tienda Falsa', null, 'Zapatos Ficticios B', null, '{"queEs": "pedido"}');
 -- Lo que emite la propia empresa.
 select pg_temp.pon('PETICION',   'B', null, '2026-12-05', 223.89, 'Zapatos Ficticios B, S.L.', 'B00000034', 'Otro Cualquiera, S.L.', null);
 select pg_temp.pon('VENTA',      'B', 'F-9', '2026-12-05', 50, 'Zapatos Ficticios B, S.L.', 'B00000034', 'Otro Cualquiera, S.L.', null);
 select pg_temp.pon('MAL_LEIDA',  'B', 'F-8', '2026-12-05', 50, 'Seguros Irreales, S.L.', 'B00000034', null, null);
+select pg_temp.pon('PARECIDO',   'B', null, '2026-12-05', 51, 'Suministros Zapatos Norte', 'B00000034', 'Otro Cualquiera, S.L.', null);
+select pg_temp.pon('TICKET',     'B', null, '2026-12-05', 52, 'Zapatos Ficticios B, S.L.', 'B00000034', 'Zapatos Ficticios B', null);
+select pg_temp.pon('SIN_DEST',   'B', null, '2026-12-05', 53, 'Zapatos Ficticios B, S.L.', 'B00000034', null, null);
+select pg_temp.pon('PROFORMA',   'B', null, '2026-12-05', 54, 'Zapatos Ficticios B, S.L.', 'B00000034', null, null, '{"queEs": "presupuesto"}');
 -- A nombre de otro.
 select pg_temp.pon('SUPLIDO',    'B', 'R-1', '2026-12-05', 180, 'Registro Imaginario', 'B00000067', 'Cliente Supuesto, S.L.', 'B00000059');
 select pg_temp.pon('SUPL_CARP',  'B', 'R-2', '2026-12-05', 181, 'Registro Imaginario', 'B00000067', 'Nadie Conocido', '00000001R', '{}', 0, 'Suplidos diciembre / f.pdf');
 select pg_temp.pon('OTRO_PAGO',  'B', 'G-1', '2026-12-08', 19.10, 'Comida Ficticia', 'B00000067', 'Fulana Ejemplo', null);
 select pg_temp.pon('OTRO_ESPERA','B', 'G-2', '2026-12-23', 41.98, 'Comida Ficticia', 'B00000067', 'Fulana Ejemplo', null);
-select pg_temp.pon('OTRO_NO',    'B', 'G-3', '2026-12-02', 33.33, 'Comida Ficticia', 'B00000067', 'Fulana Ejemplo', null);
+select pg_temp.pon('OTRO_NO',    'B', 'G-3', '2026-10-05', 33.33, 'Comida Ficticia', 'B00000067', 'Fulana Ejemplo', '00000001R');
+select pg_temp.pon('OTRO_NOM',   'B', 'G-4', '2026-10-05', 33.34, 'Comida Ficticia', 'B00000067', 'Fulana Ejemplo', null);
+-- Una de las dos cuentas está leída hasta el 09/12 y el plazo de cobro llega al 12/12: se espera, aunque la otra llegue al 16/12.
+select pg_temp.pon('OTRO_CTA',   'B', 'G-5', '2026-11-07', 33.35, 'Comida Ficticia', 'B00000067', 'Fulana Ejemplo', '00000001R');
+select pg_temp.pon('SIN_TOTAL',  'B', 'G-6', '2026-10-05', null, 'Comida Ficticia', 'B00000067', 'Fulana Ejemplo', '00000001R', '{}', null);
+select pg_temp.pon('MISMO_NIF',  'B', 'G-7', '2026-10-05', 33.36, 'Comida Ficticia', 'B00000067', 'Fulana Ejemplo', 'B00000067');
+select pg_temp.pon('SUYA_PAGADA','B', 'S-3', '2026-12-08', 5.00, 'Programas Sueltos', 'B00000026', 'Cuenta Particular Ejemplo', '00000001R', '{}', 0, 'Facturas / f.pdf', :M);
 select pg_temp.pon('SUSCRIP',    'B', 'S-1', '2026-12-02', 14.50, 'Programas Sueltos', 'B00000026', 'Cuenta Particular Ejemplo', null, '{}', 0, 'Facturas / f.pdf', :M);
 select pg_temp.pon('SUYA',       'B', 'S-2', '2026-12-02', 14.50, 'Comida Ficticia', 'B00000067', 'Zapatos Ficticios', 'B00000099');
 select pg_temp.pon('S_OTRO_NIF', 'S', 'T-1', '2026-12-02', 41.31, 'Comida Ficticia', 'B00000067', 'Asociación Irreal', 'G00000000');
@@ -95,12 +110,14 @@ begin
     ('PAGO_OTRO', 'justificante_pago · a la vista'), ('PAGO_FALTA', 'justificante_pago · a la vista'), ('PAGO_SIN', 'justificante_pago · a la vista'), ('PEDIDO', 'pedido · a la vista'),
     ('PETICION', 'emitida · aparta'), ('VENTA', 'emitida · a la vista'), ('MAL_LEIDA', 'nif_propio · a la vista'),
     ('SUPLIDO', 'suplido · a la vista'), ('SUPL_CARP', 'suplido · a la vista'), ('OTRO_PAGO', 'de_otro · a la vista'), ('OTRO_ESPERA', 'de_otro · a la vista'), ('OTRO_NO', 'de_otro · aparta'),
+    ('OTRO_NOM', 'de_otro · a la vista'), ('OTRO_CTA', 'de_otro · a la vista'), ('SIN_TOTAL', 'compra'), ('MISMO_NIF', 'compra'), ('SUYA_PAGADA', 'compra'), ('PARECIDO', 'nif_propio · a la vista'), ('TICKET', 'nif_propio · a la vista'),
+    ('SIN_DEST', 'emitida · a la vista'), ('PROFORMA', 'emitida · aparta'), ('NOM_FRA', 'compra'), ('PAGO_VIEJO', 'compra'), ('PAGO_DUP', 'justificante_pago · a la vista'), ('APROBADA', 'compra'),
     ('SUSCRIP', 'compra'), ('SUYA', 'compra'), ('S_OTRO_NIF', 'de_otro · aparta'), ('S_OTRO_NOM', 'compra'), ('ANTIGUA', 'compra')) x(k, debe) loop
     t := pg_temp.c(r.k);
     if t is distinct from r.debe then raise exception 'PRUEBA NOC1 · 1 · %: «%», y debía «%».', r.k, t, r.debe; end if;
   end loop;
   if (select public._conta_no_es_compra(id) ->> 'motivo' from _f where k = 'PAGO_SIN') not like 'Falta la factura%no dice de cuál%' then raise exception 'PRUEBA NOC1 · 1 · el número de la operación se pide como si fuera el de una factura.'; end if;
-  raise notice 'PRUEBA NOC1 · 1: las 22, cada una lo suyo.';
+  raise notice 'PRUEBA NOC1 · 1: las 35, cada una lo suyo.';
   -- Una emitida con ese número y ese importe: la venta ya está, se aparta.
   insert into public.customer_invoice (id, account_id, company_id, status, number_text, total, issue_date, fiscal_year, number, issued_at) select gen_random_uuid(), v.account_id, v.company_id, 'emitida', 'F 9', 50, '2026-12-05', 2026, 9, now() from public.supplier_invoice v join _f f on f.id = v.id where f.k = 'VENTA';
   if pg_temp.c('VENTA') <> 'emitida · aparta' then raise exception 'PRUEBA NOC1 · 2 · la venta que ya está entre las emitidas: %', pg_temp.c('VENTA'); end if;
@@ -116,26 +133,26 @@ do $$
 declare r record; w public.supplier_invoice; n int;
 begin
   for r in select f.k, v.status, v.discard_reason, v.discarded_by_name, v.status_before_discard, pg_temp.c(f.k) c from _f f join public.supplier_invoice v on v.id = f.id loop
-    if r.k in ('NOMINA', 'PAGO', 'PAGO_NUM', 'PETICION', 'VENTA', 'OTRO_NO', 'S_OTRO_NIF') then
+    if r.k in ('NOMINA', 'PAGO', 'PAGO_NUM', 'PETICION', 'VENTA', 'PROFORMA', 'OTRO_NO', 'S_OTRO_NIF') then
       if r.status <> 'descartada' or r.discarded_by_name <> 'Sumied (apartada sola)' or r.discard_reason is null or r.status_before_discard <> 'en_revision' then raise exception 'PRUEBA NOC1 · 3 · % no se ha apartado bien: % / %', r.k, r.status, r.discard_reason; end if;
     elsif r.status = 'descartada' then raise exception 'PRUEBA NOC1 · 3 · % se ha apartado y no debía: %', r.k, r.discard_reason;
     end if;
   end loop;
   select count(*) into n from public.document_activity a join _f f on f.id = a.supplier_invoice_id where a.action = 'descartada' and a.actor = 'folvy';
-  if n <> 7 then raise exception 'PRUEBA NOC1 · 3 · debía haber 7 apartadas en su historia, y hay %.', n; end if;
+  if n <> 8 then raise exception 'PRUEBA NOC1 · 3 · debía haber 8 apartadas en su historia, y hay %.', n; end if;
   -- Lo que queda a la vista dice lo que le falta.
   for r in select f.k, a.porque from _f f left join public.supplier_invoice_auto a on a.invoice_id = f.id where f.k in ('PAGO_FALTA', 'PAGO_SIN', 'PEDIDO') loop
     if coalesce(r.porque, '') not like 'Falta la factura%' then raise exception 'PRUEBA NOC1 · 3 · % no dice que falta su factura: %', r.k, r.porque; end if;
   end loop;
   if (select a.porque from _f f join public.supplier_invoice_auto a on a.invoice_id = f.id where f.k = 'SUPLIDO') not like '%es un suplido%' then raise exception 'PRUEBA NOC1 · 3 · el suplido no lo dice.'; end if;
-  raise notice 'PRUEBA NOC1 · 3: 7 apartadas con su motivo; las demás, a la vista con lo que les falta; la empresa apagada, sin tocar.';
+  raise notice 'PRUEBA NOC1 · 3: 8 apartadas con su motivo; las demás, a la vista con lo que les falta; la empresa apagada, sin tocar.';
   -- Se recupera, y no vuelve a apartarse.
   select v2.* into w from public.supplier_invoice v2 join _f f on f.id = v2.id where f.k = 'NOMINA';
   update public.supplier_invoice set status = status_before_discard, status_before_discard = null, discarded_at = null, discarded_by = null, discarded_by_name = null, discard_reason = null where id = w.id;
   insert into public.document_activity (account_id, company_id, supplier_invoice_id, actor, actor_name, action, text, detail) values (w.account_id, w.company_id, w.id, 'persona', 'Alguien', 'deshecha', 'Era una factura', '{"vuelve_a": "en_revision"}');
   perform public._conta_facturas_apuntar_todas();
   if pg_temp.st('NOMINA') <> 'en_revision' then raise exception 'PRUEBA NOC1 · 4 · la que recuperó una persona se ha vuelto a apartar.'; end if;
-  if (select count(*) from public.supplier_invoice s join _f f on f.id = s.id where s.status = 'descartada') <> 6 then raise exception 'PRUEBA NOC1 · 4 · la segunda pasada ha cambiado algo.'; end if;
+  if (select count(*) from public.supplier_invoice s join _f f on f.id = s.id where s.status = 'descartada') <> 7 then raise exception 'PRUEBA NOC1 · 4 · la segunda pasada ha cambiado algo.'; end if;
   if has_function_privilege('authenticated', 'public._conta_no_es_compra(uuid)', 'execute') or has_function_privilege('anon', 'public._conta_no_compra_apartar(uuid)', 'execute') then raise exception 'PRUEBA NOC1 · 4 · las nuevas no son solo del servicio.'; end if;
   raise notice 'PRUEBA NOC1 · 4: la recuperada no vuelve a apartarse, y la segunda pasada no cambia nada.';
 end $$;
