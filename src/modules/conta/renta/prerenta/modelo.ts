@@ -22,6 +22,8 @@ export interface EntradaPrerenta {
   familia: readonly PersonaRenta[]
   /** El código postal del domicilio fiscal: dice la comunidad si nadie la ha apuntado. */
   codigoPostal: string | null
+  /** La provincia de su ficha o de la lista de ERP10: solo si no hay código postal. */
+  provincia: string | null
   /** Hoy en Madrid, AAAA-MM-DD. */
   hoy: string
 }
@@ -35,11 +37,13 @@ export interface ResultadoPrerenta { resultado: number | null; reglas: number; d
 
 const enLista = (xs: readonly string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`)
 
-/** La comunidad, y de dónde sale. Del código postal solo se sabe si es Madrid (28) o no. */
-export function dondeVive(familia: readonly PersonaRenta[], codigoPostal: string | null): { madrid: boolean | null; apuntada: string | null } {
+/** La comunidad, y de dónde sale. Del domicilio solo se sabe si es Madrid o no. */
+export function dondeVive(familia: readonly PersonaRenta[], codigoPostal: string | null, provincia: string | null): { madrid: boolean | null; apuntada: string | null } {
   const c = familia.find((p) => p.papel === 'declarante')?.comunidad || null
   if (c) return { madrid: c === MADRID, apuntada: c }
-  return { madrid: codigoPostal && /^\d{5}$/.test(codigoPostal) ? codigoPostal.startsWith('28') : null, apuntada: null }
+  if (codigoPostal && /^\d{5}$/.test(codigoPostal)) return { madrid: codigoPostal.startsWith('28'), apuntada: null }
+  const p = provincia?.trim()
+  return { madrid: p ? p === '28' || /\bmadrid\b/i.test(p) : null, apuntada: null }
 }
 
 export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
@@ -50,7 +54,7 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   const previstos = e.empresas.flatMap((x) => (x.pagos.previsto4T == null ? [] : [x.pagos.previsto4T]))
   const previsto4T = previstos.length ? previstos.reduce((s, x) => s + x, 0) : null
   const yo = e.familia.find((x) => x.papel === 'declarante')
-  const vive = dondeVive(e.familia, e.codigoPostal)
+  const vive = dondeVive(e.familia, e.codigoPostal, e.provincia)
 
   // ── Lo que falta ──
   const faltan: string[] = [], notas: string[] = []
@@ -64,7 +68,7 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
 
   // ── Lo que se ha supuesto ──
   if (previsto4T) notas.push('El 130 del 4T no está presentado: se cuenta lo que saldría hoy.')
-  if (!vive.apuntada && vive.madrid) notas.push('Se toma Madrid por el código postal de su domicilio fiscal.')
+  if (!vive.apuntada && vive.madrid) notas.push('Se toma Madrid por su domicilio fiscal.')
   if (!yo?.nacimiento) notas.push('Sin su edad, se calcula como si tuviera menos de 65 años.')
   const hijos = e.familia.filter((x) => x.papel === 'descendiente')
   const conEdad = hijos.flatMap((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio); return n != null && n >= 0 && n < 25 && !x.fallecimiento ? [n] : [] })
@@ -108,14 +112,15 @@ export function textoAproximado(cents: number | null): string | null {
 
 // ── En bloque ──
 /** Una fila de conta_renta_prerenta_candidatos: una por empresa de la persona. */
-export interface FilaCandidato { cliente: string; nombre: string; company_id: string; regimen: string; codigo_postal: string | null; activo: boolean; declaracion_id: string | null; estado: string | null }
-export interface CandidatoPrerenta { cliente: string; nombre: string; empresas: string[]; codigoPostal: string | null; activo: boolean; abierta: boolean; /** Por qué no se puede; null si se puede. */ noSePuede: string | null }
+export interface FilaCandidato { cliente: string; nombre: string; company_id: string; regimen: string; codigo_postal: string | null; provincia: string | null; activo: boolean; declaracion_id: string | null; estado: string | null }
+export interface CandidatoPrerenta { cliente: string; nombre: string; empresas: string[]; codigoPostal: string | null; provincia: string | null; activo: boolean; abierta: boolean; /** Por qué no se puede; null si se puede. */ noSePuede: string | null }
 
 export function porPersona(filas: readonly FilaCandidato[]): CandidatoPrerenta[] {
   const m = new Map<string, FilaCandidato[]>()
   for (const f of filas) m.set(f.cliente, [...(m.get(f.cliente) ?? []), f])
   return [...m.values()].map((fs) => ({
     cliente: fs[0].cliente, nombre: fs[0].nombre, empresas: fs.map((f) => f.company_id), codigoPostal: fs.find((f) => f.codigo_postal)?.codigo_postal ?? null,
+    provincia: fs.find((f) => f.provincia)?.provincia ?? null,
     activo: fs.some((f) => f.activo), abierta: !!fs[0].declaracion_id,
     noSePuede: fs[0].estado === 'presentada' || fs[0].estado === 'rectificada' ? 'Ya está presentada' : fs.some((f) => f.regimen === 'objetiva') ? 'En módulos: aún no se calcula' : null,
   })).sort((a, b) => Number(!!a.noSePuede) - Number(!!b.noSePuede) || a.nombre.localeCompare(b.nombre, 'es'))

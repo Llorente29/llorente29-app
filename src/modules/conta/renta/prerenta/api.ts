@@ -37,7 +37,7 @@ export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPr
       hecha.creada ||= p.creada
     }
     const r = calcularPrerenta({
-      ejercicio, codigoPostal: c.codigoPostal, hoy, familia: await leerFamilia(cuenta, hecha.declaracion!),
+      ejercicio, codigoPostal: c.codigoPostal, provincia: c.provincia, hoy, familia: await leerFamilia(cuenta, hecha.declaracion!),
       empresas: empresas.map((x) => ({ actividades: x.renta.actividades, pagos: x.pagos, reciente: x.reciente })),
     })
     await rpc<void>('conta_renta_prerenta_guardar', { p_declaracion: hecha.declaracion, p_resultado_cents: r.resultado, p_reglas: r.reglas, p_detalle: r.detalle })

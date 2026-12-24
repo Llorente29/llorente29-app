@@ -18,7 +18,7 @@ const actividad = (ingresos: number, reta: number, modalidad: 'normal' | 'simpli
 const yo = (c: Partial<PersonaRenta> = {}): PersonaRenta => ({ ...personaNueva('declarante'), nombre: 'Ana Inventada', nacimiento: '1980-05-01', comunidad: 'madrid', ...c })
 const PAGOS = pagosDelAnio(1_500_00, [presentado(1, 700_00), presentado(2, 700_00), presentado(3, 700_00)], 650_00)
 const entrada = (c: Partial<EntradaPrerenta> = {}): EntradaPrerenta => ({
-  ejercicio: 2026, hoy: '2027-01-20', codigoPostal: null, familia: [yo()], empresas: [{ actividades: [actividad(30_000_00, 3_000_00)], pagos: PAGOS, reciente: false }], ...c,
+  ejercicio: 2026, hoy: '2027-01-20', codigoPostal: null, provincia: null, familia: [yo()], empresas: [{ actividades: [actividad(30_000_00, 3_000_00)], pagos: PAGOS, reciente: false }], ...c,
 })
 
 describe('REN4 · lo ya pagado', () => {
@@ -58,9 +58,15 @@ describe('REN4 · el cálculo', () => {
   it('sin Madrid no hay cifra, y dice por qué; el código postal vale si nadie ha apuntado la comunidad', () => {
     const con = (comunidad: string, codigoPostal: string | null) => calcularPrerenta(entrada({ familia: [yo({ comunidad })], codigoPostal }))
     expect(con('', '28013').resultado).not.toBeNull()
-    expect(con('', '28013').detalle.notas.join()).toContain('código postal')
+    expect(con('', '28013').detalle.notas.join()).toContain('domicilio fiscal')
     expect(con('', '45001')).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('solo calcula Madrid') } })
     expect(con('', null)).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('No se sabe en qué comunidad') } })
+    // Sin código postal, la provincia de su ficha; con los dos, el código postal.
+    const porProvincia = (provincia: string, codigoPostal: string | null = null) => calcularPrerenta(entrada({ familia: [yo({ comunidad: '' })], codigoPostal, provincia })).resultado
+    expect(porProvincia('MADRID')).not.toBeNull()
+    expect(porProvincia('28')).not.toBeNull()
+    expect(porProvincia('Toledo')).toBeNull()
+    expect(porProvincia('Madrid', '45001')).toBeNull()
     // Lo apuntado manda sobre el código postal.
     expect(con('andalucia', '28013')).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('Andalucía') } })
     expect(con('madrid', '45001').resultado).not.toBeNull()
@@ -94,7 +100,7 @@ describe('REN4 · el cálculo', () => {
 })
 
 describe('REN4 · en bloque y en la mesa', () => {
-  const fila = (c: Partial<FilaCandidato>): FilaCandidato => ({ cliente: 'c1', nombre: 'Ana Inventada', company_id: 'e1', regimen: 'directa_simplificada', codigo_postal: '28001', activo: true, declaracion_id: null, estado: null, ...c })
+  const fila = (c: Partial<FilaCandidato>): FilaCandidato => ({ cliente: 'c1', nombre: 'Ana Inventada', company_id: 'e1', regimen: 'directa_simplificada', codigo_postal: '28001', provincia: null, activo: true, declaracion_id: null, estado: null, ...c })
   it('una persona, una fila; módulos y presentadas salen al final con su porqué (regla 7)', () => {
     const l = porPersona([fila({ cliente: 'c0', nombre: 'Aarón Supuesto', regimen: 'objetiva' }), fila({}), fila({ company_id: 'e2' }), fila({ cliente: 'c3', nombre: 'Bea Inventada', declaracion_id: 'd', estado: 'presentada' })])
     expect(l.map((c) => [c.cliente, c.empresas.length, c.noSePuede])).toEqual([['c1', 2, null], ['c0', 1, 'En módulos: aún no se calcula'], ['c3', 1, 'Ya está presentada']])

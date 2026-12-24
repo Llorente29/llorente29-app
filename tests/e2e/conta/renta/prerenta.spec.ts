@@ -57,7 +57,7 @@ test('pre-rentas: preparar varias, ver lo que falta, volver a calcular y el enla
   await rpc(sesion, 'conta_renta_abrir', { p_cuenta: CUENTA_A.id, p_ejercicio: ANO, p_clientes: [p1, p2] })
   const lista = await rpc<{ id: string; titular_party_id: string; registro_id: string }[]>(sesion, 'conta_renta_lista', { p_cuenta: CUENTA_A.id, p_ejercicio: ANO })
   const r1 = lista.find((x) => x.titular_party_id === p1)!, r2 = lista.find((x) => x.titular_party_id === p2)!
-  const fila = (cliente: string, nombre: string, company_id: string, regimen: string, declaracion_id: string | null) => ({ cliente, nombre, company_id, regimen, codigo_postal: '28001', activo: true, declaracion_id, estado: declaracion_id ? 'borrador' : null })
+  const fila = (cliente: string, nombre: string, company_id: string, regimen: string, declaracion_id: string | null) => ({ cliente, nombre, company_id, regimen, codigo_postal: '28001', provincia: null, activo: true, declaracion_id, estado: declaracion_id ? 'borrador' : null })
   await entrarComo(page, CUENTA_A.email)
   await simular(page, [fila(p1, ana, E1, 'directa_simplificada', r1.id), fila(p2, bea, E2, 'directa_simplificada', r2.id), fila('c3e40000-0000-4000-8000-0000000e2e99', carlos, E2, 'objetiva', null)], { [E1]: r1.id, [E2]: r2.id })
   const cuerpo = page.waitForRequest(/\/rpc\/conta_renta_pasar_libros/, { timeout: 90_000 })
