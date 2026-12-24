@@ -53,8 +53,10 @@
 /* R1b · El panel encajado: el contenido en una tarjeta con borde de 1 px y sombra mínima sobre el fondo zinc-50. */
 .renta-panel { min-height: calc(100vh - 16px); background: var(--r-capa); border: 1px solid var(--r-linea); border-radius: 14px; box-shadow: var(--r-sombra); overflow: clip; }
 .renta-barra { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 8px 32px; border-bottom: 1px solid var(--r-linea); }
-.renta-miga { display: flex; align-items: center; gap: 8px; min-width: 0; color: var(--r-tinta-3); font-size: var(--s-t-s); white-space: nowrap; }
-.renta-miga b { color: var(--r-tinta); font-weight: var(--s-peso-medio); }
+.renta-nav { display: flex; align-self: stretch; gap: 4px; min-width: 0; margin: -8px 0 -8px -12px; font-size: var(--s-t-s); white-space: nowrap; overflow-x: auto; }
+.renta-nav a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 12px; border-bottom: 2px solid transparent; color: var(--r-tinta-3); text-decoration: none; }
+.renta-nav a:hover { color: var(--r-tinta); } .renta-nav a:focus-visible { outline: 2px solid var(--r-accion); outline-offset: -3px; }
+.renta-nav a[aria-current='page'] { border-bottom-color: var(--r-accion); color: var(--r-tinta); font-weight: var(--s-peso-medio); }
 .renta-solo-lector { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* La banda ámbar que no se quita. */

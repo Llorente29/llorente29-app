@@ -140,7 +140,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
     else if (d?.embudo === 'cobros') poner({ embudo: 'cobros', empresa: d.empresa })
     else if (d?.embudoId && N.fuentes.some((f) => f.id === d.embudoId)) poner({ embudo: 'clientes', de: d.embudoId })
     // REN3 · Las rentas tienen su mesa, fuera del CRM.
-    else navegar(`${rutaConta(d?.embudo === 'renta' ? 'renta' : 'crm')}?ficha=${fichaPedida}`, { replace: true })
+    else navegar(`${rutaConta(d?.embudo === 'renta' ? 'renta/declaraciones' : 'crm')}?ficha=${fichaPedida}`, { replace: true })
   }, [sinEmbudo, dondeQ.isSuccess, dondeQ.data, fichaPedida, navegar, poner, N.fuentesListas, N.fuentes])
 
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000 })

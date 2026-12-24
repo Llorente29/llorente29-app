@@ -5,6 +5,9 @@
 // verlo» y, solo en los ejemplos (REN3), la banda ámbar de «inventados, no se guardan» (§2.6).
 import type { ReactNode } from 'react'
 import { FlaskConical } from 'lucide-react'
+import { Link, useSearchParams } from 'react-router-dom'
+import { rutaConta } from '@/config/navegacion'
+import { PAGINAS_RENTA } from '@/modules/conta/renta/menu'
 import { useForma, type Densidad, type Tema } from '@/modules/conta/crm/piel/forma'
 import '@/modules/conta/crm/piel/piel.css'
 import './renta.css'
@@ -29,8 +32,9 @@ export function BandaInventados() {
   )
 }
 
-export function MarcoRenta({ actual = 'ejemplos', children }: { actual?: 'mesa' | 'ejemplos'; children: ReactNode }) {
+export function MarcoRenta({ actual = 'ejemplos', children }: { actual?: 'inicio' | 'mesa' | 'ejemplos'; children: ReactNode }) {
   const [forma, cambiarForma] = useForma()
+  const ano = useSearchParams()[0].get('ano')
   return (
     // `cx` trae los tokens del patrón (--s-*, entre ellos --s-letra), como el CRM en Piel.tsx:97. Sin él, `.crm-piel`
     // pedía `var(--s-letra)` vacía y la letra caía a la del sistema: la serif de las capturas de la P1 (R1).
@@ -39,7 +43,11 @@ export function MarcoRenta({ actual = 'ejemplos', children }: { actual?: 'mesa' 
     <div className="cx"><div className="crm-piel renta-marco" data-tema={forma.tema} data-densidad={forma.densidad}>
       <div className="renta-panel">
       <header className="renta-barra">
-        <nav className="renta-miga" aria-label="Estás en"><b>Renta</b><span aria-hidden>/</span><span>{actual === 'mesa' ? 'Declaraciones' : 'Ejemplos inventados'}</span></nav>
+        <nav className="renta-nav" aria-label="Pantallas de Renta">
+          {PAGINAS_RENTA.map((p) => (
+            <Link key={p.id} to={`${rutaConta(p.ruta)}${ano && p.id !== 'ejemplos' ? `?ano=${ano}` : ''}`} aria-current={p.id === actual ? 'page' : undefined}>{p.id === 'inicio' ? 'Inicio' : p.etiqueta}</Link>
+          ))}
+        </nav>
       <div className="renta-forma" aria-label="Tu forma de verlo">
         <Par<Densidad> nombre="Espacio" valor={forma.densidad} alCambiar={(v) => cambiarForma({ densidad: v })}
           opciones={[{ v: 'comodo', et: 'Cómodo' }, { v: 'compacto', et: 'Compacto' }]} />

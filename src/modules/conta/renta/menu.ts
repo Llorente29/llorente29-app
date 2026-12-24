@@ -46,8 +46,9 @@ export function rentaQueVale({ direccion, perfil, navegador }: { direccion: unkn
 /** Una página de Renta en el menú. Las rutas, relativas al módulo de contabilidad (las de module.tsx). */
 export interface PaginaRenta { id: string; etiqueta: string; ruta: string; prefijos: string[]; exacto?: boolean }
 
-/** Las pantallas de Renta que ya existen. REN3: «Declaraciones» (la mesa de rentas) y los ejemplos del motor. */
+/** Las pantallas de Renta que ya existen. REN5: se entra por el «Inicio»; «Declaraciones» es la mesa de rentas; y los ejemplos del motor. */
 export const PAGINAS_RENTA: readonly PaginaRenta[] = [
-  { id: 'mesa', etiqueta: 'Declaraciones', ruta: 'renta', prefijos: ['renta'], exacto: true },
+  { id: 'inicio', etiqueta: 'Inicio de Renta', ruta: 'renta', prefijos: ['renta'], exacto: true },
+  { id: 'mesa', etiqueta: 'Declaraciones', ruta: 'renta/declaraciones', prefijos: ['renta/declaraciones'] },
   { id: 'ejemplos', etiqueta: 'Ejemplos inventados', ruta: 'renta/ejemplos', prefijos: ['renta/ejemplos'] },
 ]

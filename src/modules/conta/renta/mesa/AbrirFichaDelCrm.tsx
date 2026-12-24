@@ -13,6 +13,6 @@ export default function AbrirFichaDelCrm({ children }: { children: ReactNode }) 
   const ficha = params.get('ficha')
   const q = useQuery({ queryKey: ['renta', 'es-de-renta', ficha], queryFn: () => esFichaDeRenta(ficha!), enabled: !!ficha, staleTime: Infinity, retry: false })
   if (ficha && q.isPending) return <p style={{ padding: 24 }}>Abriendo la ficha…</p>
-  if (ficha && q.data) return <Navigate to={`${rutaConta('renta')}?ficha=${encodeURIComponent(ficha)}`} replace />
+  if (ficha && q.data) return <Navigate to={`${rutaConta('renta/declaraciones')}?ficha=${encodeURIComponent(ficha)}`} replace />
   return <>{children}</>
 }
