@@ -1,0 +1,19 @@
+{
+ "_que": "conta_alta_bloque_crear (solo el orden), tres funciones nuevas y dos columnas en conta_semaforo_autonomo. El contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-23T23:00Z",
+ "tanda": {
+  "supabase/migrations/20261224T0600_b931bo_alta_bloque_elegir.sql": "60d6c1782c988c74a4b50032c96f5ae4"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Building2, Columns3, Euro, List, Plus, Search, Settings } from 'lucide-react'
+import { ClipboardList, Building2, Columns3, Euro, List, Plus, Search, Settings } from 'lucide-react'
 import { rutaCobroGestoria, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -40,6 +40,7 @@ import ClientesNuevos from './clientes/ClientesNuevos'
 import FichaCliente from './clientes/FichaCliente'
 import NuevoCliente from './clientes/NuevoCliente'
 import EditorEmbudo from './clientes/EditorEmbudo'
+import Formularios from './clientes/Formularios'
 import PedirDatos, { type Pregunta } from './clientes/PedirDatos'
 import { crear as crearCliente, guardar as guardarCliente, type Cambios } from './clientes/api'
 import { cifrasDe, esPropio, todosClientes, type Prospecto, type TarjetaCliente } from './clientes/modelo'
@@ -121,6 +122,8 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   const editar = esAdmin && deSumied ? params.get('editar') : null
   const aEditar = editar && editar !== 'nuevo' ? N.fuentes.find((f) => f.id === editar && !f.deBitrix) ?? null : null
   const editando = editar === 'nuevo' || !!aEditar
+  // EMB8 · Los formularios: la lista o el que se edita. Como el editor de un embudo, a pantalla completa.
+  const formularios = deSumied && !editando ? params.get('formularios') : null
   const otrosPasos = (menos: string | undefined) => (N.resumen?.pasos ?? []).filter((p) => p.embudo_id !== menos && !p.cierre)
     .flatMap((p) => { const f = N.fuentes.find((x) => x.id === p.embudo_id); return f ? [{ p, f }] : [] })
 
@@ -285,7 +288,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   /** Una pestaña: su embudo y, si es uno propio, cuál. */
   const elegirEmbudo = (e: ClaveEmbudo, suyo: string | null = null) => {
     recordar(CLAVE_EMBUDO, e); recordar(CLAVE_PROPIO, suyo ?? ''); setFiltro(SIN_FILTRO); setCreando(false)
-    poner({ embudo: e, de: e === 'clientes' ? suyo ?? deVentas?.id ?? null : null, ficha: null, ajustes: null, editar: null })
+    poner({ embudo: e, de: e === 'clientes' ? suyo ?? deVentas?.id ?? null : null, ficha: null, ajustes: null, editar: null, formularios: null })
   }
   const elegirForma = (f: Forma) => { setForma(f); recordar(CLAVE_FORMA, f) }
 
@@ -341,6 +344,11 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
             enPaso={enPaso} otros={otrosPasos(aEditar?.id).map(({ p, f }) => ({ ref: p.id, nombre: `${f.nombre}: ${p.nombre}` }))}
             alVolver={() => poner({ editar: null })} alGuardar={(id) => { const suyo = id && id !== deVentas?.id ? id : null; elegirEmbudo('clientes', suyo) }} />
         </div>
+      ) : formularios ? (
+        <div className="tar emb">
+          <Formularios cuenta={cuenta} objetoId={deSumied!.objetoId} esAdmin={esAdmin} personas={personas} cual={formularios} abrir={(f) => poner({ formularios: f })} hacer={hacer} ocupado={ocupado}
+            pasos={otrosPasos(undefined).map(({ p, f }) => ({ id: p.id, embudo_id: f.id, nombre: p.nombre, embudo: f.nombre }))} />
+        </div>
       ) : cliente && N.fuente ? (
         <div className="tar emb">
           <FichaCliente key={cliente.id} cuenta={cuenta} t={cliente} cols={N.cols} campos={N.campos} fuente={N.fuente} yo={yo} personas={personas} nombreDe={nombreDe} ocupado={ocupado} hacer={hacer} decir={decir}
@@ -352,6 +360,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
         <div className="tar3-principal">
           <Cabecera titulo="Embudos" derecha={esClientes ? (
             N.fuente && !N.fuente.deBitrix && <>
+              <button type="button" className="tar-boton" onClick={() => poner({ formularios: 'lista', ficha: null })}><ClipboardList size={14} aria-hidden />Formularios</button>
               {esAdmin && <button type="button" className="tar-boton" onClick={() => poner({ editar: N.fuente!.id, ficha: null })}><Settings size={14} aria-hidden />Pasos y automatizaciones</button>}
               {/* Sin los pasos leídos no se sabe en cuál entra: el botón los espera. */}
               <button type="button" className="tar-boton principal tar3-nueva" disabled={!N.pasos.length} onClick={() => setCreando(true)}><Plus size={15} aria-hidden />{propio ? `Añadir a ${propio.nombre}` : 'Nuevo cliente'}</button>

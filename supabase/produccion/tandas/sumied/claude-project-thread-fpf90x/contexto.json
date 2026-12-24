@@ -1,11 +1,13 @@
 {
- "_que": "EMB7 · Firmar un documento desde un enlace · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T18:50Z",
+ "_que": "EMB9 · Presupuesto por servicios y plantillas de documento · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T00:00Z",
  "tanda": {
-  "supabase/migrations/20261224T0230_fpf90x_emb7_firma_documento.sql": "1588ae8e4768e7e05c41f6b0310c9800"
+  "supabase/migrations/20261224T1100_fpf90x_emb9_presupuesto_por_servicios_y_plantillas.sql": "b669c6948c85036660312289eea50b8c"
  },
  "contexto": {
-  "tablas": [],
+  "tablas": [
+   "public.conta_crm_presupuesto"
+  ],
   "funciones": [],
   "filas": {},
   "otras": {},

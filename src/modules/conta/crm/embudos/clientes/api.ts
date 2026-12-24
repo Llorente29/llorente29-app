@@ -13,6 +13,7 @@ import { BUCKET } from '@/modules/conta/crm/tareas/api'
 import type { ListaParaTarea } from './listaTarea'
 import type { Campo, Fuente, Prospecto } from './modelo'
 import { llaveDe, type Firma } from './firma'
+import type { Formulario } from './formularios'
 import type { EmpresaCobro, Forma, Metodo, Preparado, Presupuesto } from './presupuesto'
 
 export const OBJETO = 'prospecto'
@@ -163,3 +164,9 @@ export async function prepararFirma(archivo: { id: string; ruta: string }, empre
 export const mandarFirma = (id: string, canales: readonly ('correo' | 'whatsapp')[], asunto: string, texto: string, pasoAlFirmar: string | null) =>
   rpc<{ no_pasa: string | null }>('conta_crm_firma_mandar', { p_firma: id, p_canales: [...canales], p_asunto: asunto, p_texto: texto, p_paso: null, p_paso_al_firmar: pasoAlFirmar })
 export const firmaSinEfecto = (id: string) => rpc<void>('conta_crm_firma_sin_efecto', { p_firma: id })
+
+// ── EMB8 · Los formularios ──
+export const leerFormularios = (cuenta: string) => rpc<Formulario[]>('conta_crm_formularios', { p_cuenta: cuenta })
+export const guardarFormulario = (cuenta: string, f: Record<string, unknown>) => rpc<string>('conta_crm_formulario_guardar', { p_cuenta: cuenta, p: f })
+/** El enlace de una ficha: lo que conteste va a ella. Devuelve la ruta, sin el origen. */
+export const formularioPara = (formulario: string, registro: string) => rpc<string>('conta_crm_formulario_para', { p_formulario: formulario, p_registro: registro })

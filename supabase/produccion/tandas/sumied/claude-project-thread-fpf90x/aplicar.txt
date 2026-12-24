@@ -1,6 +1,7 @@
-# EMB7 · Firmar un documento de la ficha desde un enlace (Julio, 23/12). Rama claude/project-thread-fpf90x.
+# EMB9 · El presupuesto por servicios, con los precios de la tarifa, y plantillas de documento (Julio, 23/12). Rama claude/project-thread-fpf90x.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   0230  AÑADE la tabla conta_crm_firma y sus seis funciones. No cambia ninguna función ni tabla que ya exista. Ninguna fila cambia.
+#   1100  AÑADE una columna con valor de serie a los presupuestos del CRM, dos tablas (plantillas y firma de la empresa) y seis funciones. No cambia ninguna función de
+#         hoy ni ninguna fila. No manda nada. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/migrations/20261224T0230_fpf90x_emb7_firma_documento.sql
+supabase/migrations/20261224T1100_fpf90x_emb9_presupuesto_por_servicios_y_plantillas.sql

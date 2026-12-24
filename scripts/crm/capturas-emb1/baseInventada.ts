@@ -135,6 +135,17 @@ const RPC: Record<string, (a: Fila) => unknown> = {
     for (const x of tablas.firmas) if (x.archivo_id === borrador!.archivo_id && x.estado === 'enviado') Object.assign(x, { estado: 'anulado', token: null })
     tablas.firmas.unshift({ ...borrador!, estado: 'enviado', canales: p_canales, enviado_at: new Date().toISOString() }); return { no_pasa: null } },
   conta_crm_firma_sin_efecto: ({ p_firma }) => { Object.assign(tablas.firmas.find((y) => y.id === p_firma)!, { estado: 'anulado', token: null }); return null },
+  // EMB8 · Los formularios. ?sinformularios=1: aún no hay ninguno.
+  conta_crm_formularios: () => (tablas.formularios ??= p.has('sinformularios') ? [] : [
+    { id: 'fo1', nombre: 'Alta de autónomo', titulo: 'Tus datos para el alta', texto: 'Con esto preparamos tu alta. Son dos minutos.', gracias: null, empresa_id: 'e1', embudo_id: 'ven', paso_id: 'v-en_conversacion', responsable_id: 'u3', token: 'a'.repeat(32), activo: true, envios: 7, ultimo_at: dia(-1, 10),
+      campos: [['titulo', 'Nombre y apellidos', true], ['nif', 'NIF o NIE', true], ['telefono', 'Teléfono', true], ['correo', 'Correo electrónico', false], ['datos.servicio', '¿Qué necesitas?', true], ['mensaje', '¿Algo más?', false]].map(([campo, etiqueta, obligatorio]) => ({ campo, etiqueta, obligatorio })) },
+    { id: 'fo2', nombre: 'Contacto de la web', titulo: 'Cuéntanos qué necesitas', texto: null, gracias: null, empresa_id: 'e1', embudo_id: 'ven', paso_id: 'v-nuevos', responsable_id: null, token: 'b'.repeat(32), activo: false, envios: 0, ultimo_at: null,
+      campos: [['titulo', 'Nombre', true], ['correo', 'Correo electrónico', true], ['mensaje', '¿En qué te podemos ayudar?', true]].map(([campo, etiqueta, obligatorio]) => ({ campo, etiqueta, obligatorio })) }]),
+  conta_crm_formulario_guardar: ({ p: x }) => { const f = x as Fila, l = tablas.formularios
+    if (f.quitar) { tablas.formularios = l.filter((y) => y.id !== f.id); return f.id }
+    const ya = l.find((y) => y.id === f.id); if (ya) { Object.assign(ya, f); return f.id }
+    l.push({ token: 'c'.repeat(32), envios: 0, ultimo_at: null, ...f, id: `fo${l.length + 1}` }); return `fo${l.length}` },
+  conta_crm_formulario_para: () => `/formulario.html?t=${'a'.repeat(32)}&f=${'d'.repeat(32)}`,
   conta_crm_mandar_mensaje: ({ p_canal }) => { if (p_canal === 'correo') throw new Error('No tienes un correo conectado al CRM.'); return 'm9' },
   conta_crm_tareas: ({ p_filtro }) => tablas.conta_crm_tarea.filter((t) => t.registro_id === (p_filtro as Fila).registro_id && t.estado !== 'hecha'),
   conta_crm_tarea_crear: ({ p_datos }) => { const x = p_datos as Fila; const id = `t${tablas.conta_crm_tarea.length + 1}`; tablas.conta_crm_tarea.push(tarea(id, x.titulo as string, x.registro_id as string, x.vence_at as string)); return id },
@@ -180,6 +191,7 @@ function consulta(nombre: string) {
       return Promise.resolve({ data: una ? r[0] ?? null : structuredClone(r), error: null }).then(ok)
     },
     update: (x: Fila) => { cambios = x; return q },
+    upsert: (x: Fila) => { const l = (tablas[nombre] ??= []), ya = l.find((y) => y.account_id === x.account_id); if (ya) Object.assign(ya, x); else l.push({ pausadas: false, mensajes_encendido: false, tope_mensajes_hora: 60, ...x }); return q },
     insert: (x: Fila) => { const f = { id: `nuevo${(tablas[nombre] ??= []).length + 1}`, creado_at: dia(0), archivado_at: null, ...x }; tablas[nombre].push(f); filtros.push((y) => y.id === f.id); return q },
     eq: (k: string, v: unknown) => { filtros.push((f) => valor(f, k) === v); return q },
     in: (k: string, v: unknown[]) => { filtros.push((f) => v.includes(valor(f, k))); return q },
@@ -189,7 +201,7 @@ function consulta(nombre: string) {
     range: (a: number, b: number) => { tramo = [a, b]; return q },
     maybeSingle: () => { una = true; return q }, single: () => { una = true; return q },
   }
-  for (const m of ['select', 'order', 'limit', 'or', 'lte', 'neq', 'contains', 'upsert', 'ilike']) q[m] = () => q
+  for (const m of ['select', 'order', 'limit', 'or', 'lte', 'neq', 'contains', 'ilike']) q[m] = () => q
   return q
 }
 export const isSupabaseEnabled = true

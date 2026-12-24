@@ -204,3 +204,14 @@ select.cln-caja { padding-left: 4px; }
 @container editor (max-width: 980px) { .ede-tres { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .ede-tres > :first-child { grid-column: 1 / -1; } }
 @container editor (max-width: 640px) { .ede-tres { grid-template-columns: minmax(0, 1fr); padding: 0 12px; } .ede-pasos { padding: 4px 12px; } .ede-paso { flex-basis: 132px; } }
 @media (prefers-reduced-motion: reduce) { .ede-switch, .ede-switch::after, .cln-tj .cln-elegir { transition: none; } }
+/* EMB8 · Formularios: la lista y su editor. */
+.for-titulo { flex: 1; margin: 0; font-size: 20px; font-weight: var(--s-peso-fuerte); }
+.for-lista { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); gap: 16px; margin: 0; padding: 0 24px; list-style: none; } .for-lista > li { display: grid; gap: 12px; align-content: start; } .for-lista p, .for-vacio p { margin: 0; }
+.for-lista [data-apagada='true'] h2 { color: var(--s-apoyo); } .for-vacio { display: grid; gap: 12px; justify-items: start; max-width: 620px; margin: 0 24px; }
+.for-cab { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; } .for-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.for-codigo { display: grid; gap: 8px; justify-items: start; } .for-codigo textarea { width: 100%; font: 12px/1.5 ui-monospace, Menlo, Consolas, monospace; resize: vertical; }
+.for-preguntas { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; } .for-preguntas li { display: grid; gap: 4px; padding: 10px; border-radius: 10px; background: var(--s-accion-suave); }
+.for-preguntas li > div { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; } .for-preguntas small { flex: 1; min-width: 80px; color: var(--s-apoyo); font-size: var(--s-t-s); overflow-wrap: anywhere; } .for-preguntas label { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; margin-right: 6px; font-size: var(--s-t-s); }
+.for-pasa { display: grid; gap: 8px; list-style: disc; margin: 0; padding-left: 18px; color: var(--s-apoyo); font-size: var(--s-t-s); }
+.for-tres textarea, .ede-correo { resize: vertical; line-height: 1.5; padding-block: 8px; } .cln-poner { max-width: 220px; }
+@media (max-width: 640px) { .for-lista { padding: 0 12px; } .for-vacio { margin: 0 12px; } }

@@ -1,0 +1,10 @@
+# CAR1 · Carteras en Equipo, la base (Julio, 23/12). Rama claude/project-thread-f69uny.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   0300  SOLO AÑADE: cuatro tablas y la columna conta_crm_cliente_responsable.cartera_id (nula).
+#   0301  Funciones nuevas y CAMBIA EN CALIENTE (declarado en su cabecera, con respaldo): dos disparadores en
+#         conta_crm_persona, conta_crm_cliente_responsable_proponer, _conta_crm_persona_fundir y conta_crm_persona_separar.
+# No cambia ninguna fila al aplicarse. No carga carteras (eso es CAR3). Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-f69uny.sql
+supabase/migrations/20261224T0300_f69uny_car1_carteras.sql
+supabase/migrations/20261224T0301_f69uny_car1_carteras_enlace.sql

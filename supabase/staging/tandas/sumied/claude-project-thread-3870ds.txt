@@ -1,0 +1,2 @@
+# FRANGO 2026 · Siete pagos al tercero que es. En ROLLBACK, con su prueba: la 0830 no hace nada en staging (son datos de producción).
+supabase/staging/sql/20261224_3870ds_frango_terceros_prueba.sql

@@ -3,24 +3,37 @@
 // la frase que se confirma, causas en palabras, recuentos, pasos, cuadre y PDF. Datos inventados (T11).
 import { describe, expect, it } from 'vitest'
 import {
-  candidatosDelLote, causaEnPalabras, documentosTraidos, fraseDeConfirmacion, hayLoteAbierto, itemsDe, modalidadPorDefecto, pasoActual, recuentos,
+  causaEnPalabras, documentosTraidos, fraseDeConfirmacion, hayLoteAbierto, itemsDe, modalidadPorDefecto, paraElegir, pasoActual, porMirar, recuentos, resumenDeEleccion,
   textoDelBoton, textoDelCuadre, textoDelFreno, textoDePdf, textoEnPrueba, TOPE_LOTE, type Item, type Lote,
 } from '../../../src/modules/conta/despacho/altaBloque'
 import type { FilaCalculada } from '../../../src/modules/conta/despacho/semaforo'
 
 const fila = (codigo: string, color: 'verde' | 'ambar' | 'rojo', enSumied = false) =>
-  ({ fila: { codigo }, v: { color }, enSumied }) as unknown as FilaCalculada
+  ({ fila: { codigo, leido_en: new Date().toISOString(), error: null, tipo_contabilidad: 1 }, estados: [], v: { color }, enSumied }) as unknown as FilaCalculada
 const lote = (estado: Lote['estado']): Lote => ({ id: 'l', estado, n_items: 1, ok_por_nombre: 'Marta de Prueba', ok_en: '2026-12-19T17:40:00Z', ok_texto: 'x', frenado_causa: null, frenado_n: null, frenado_en: null, acabado_en: null, creado_en: '' })
 const item = (o: Partial<Item>): Item => ({ id: 'i', lote_id: 'l', codigo: '9001', orden: 1, regimen: 'simplificada', estado: 'pendiente', pasos: null, causa: null, causa_texto: null, company_id: null, cuadre_estado: null, cuadre_diferencias: null, en_salida_en: null, ...o })
 
 describe('ALT7d · candidatos y modalidad', () => {
-  it('solo los verdes que no están en Sumied, todos (Julio 21/12: sin tope de 30), en el orden del semáforo', () => {
-    const activos = [fila('1', 'verde', true), fila('2', 'rojo'), fila('3', 'ambar'), ...Array.from({ length: 35 }, (_, k) => fila(String(100 + k), 'verde'))]
-    const c = candidatosDelLote(activos)
-    expect(c).toHaveLength(35)
+  it('salen todos los que no están en Sumied, más facturas esperando primero y después por código', () => {
+    const l = paraElegir([fila('10', 'verde'), fila('2', 'rojo'), fila('3', 'ambar'), fila('1', 'verde', true)], { '3': 4, '10': 1 })
+    expect(l.map((e) => [e.fila.fila.codigo, e.facturas])).toEqual([['3', 4], ['10', 1], ['2', 0]])
+    expect(l.every((e) => !e.porQueNo)).toBe(true)
     expect(TOPE_LOTE).toBe(2000)
-    expect(c[0].fila.codigo).toBe('100')
-    expect(c.every((x) => x.v.color === 'verde' && !x.enSumied)).toBe(true)
+  })
+  it('módulos y sin leer se ven, pero no se pueden marcar; la cifra y su desglose suman', () => {
+    const con = (codigo: string, o: Record<string, unknown>) => { const f = fila(codigo, 'ambar'); return { ...f, fila: { ...f.fila, ...o } } as FilaCalculada }
+    const l = paraElegir([
+      con('1', { tipo_contabilidad: 2 }), con('2', { leido_en: null }), con('3', { error: 'x' }), con('4', { tipo_contabilidad: null }),
+      con('5', { leido_en: new Date(Date.now() - 31 * 86_400_000).toISOString() }), con('6', {}), con('7', { aplazado_en: new Date().toISOString() }),
+    ], {})
+    expect(l.filter((e) => !e.porQueNo && !e.aplazado).map((e) => e.fila.fila.codigo)).toEqual(['6'])
+    expect(l[0].porQueNo).toBe('Módulos: todavía no se dan de alta en bloque')
+    expect(resumenDeEleccion(l)).toBe('7 fuera de Sumied: 1 se pueden marcar · 5 todavía no · 1 para mirar después')
+  })
+  it('dice qué mirar del que no está en verde', () => {
+    const x = { ...fila('9', 'rojo'), estados: [{ clave: 'caja', color: 'rojo' }, { clave: 'existencias', color: 'ambar' }, { clave: 'prorrata', color: 'verde' }] } as unknown as FilaCalculada
+    expect(porMirar(x)).toBe('Sumied aún no lo hace: Criterio de caja; por confirmar: Existencias')
+    expect(porMirar(fila('1', 'verde'))).toBe('')
   })
   it('simplificada por defecto; en «Más de 300.000 €» (tramo 6) no hay valor por defecto', () => {
     expect(modalidadPorDefecto(2)).toBe('simplificada')
@@ -44,8 +57,9 @@ describe('ALT7d · textos', () => {
     expect(fraseDeConfirmacion(1)).toContain('1 autónomo en prueba')
   })
   it('el botón', () => {
-    expect(textoDelBoton(12)).toBe('Dar de alta los 12 que pueden pasar')
-    expect(textoDelBoton(1)).toBe('Dar de alta el 1 que puede pasar')
+    expect(textoDelBoton(12)).toBe('Dar de alta los 12 marcados')
+    expect(textoDelBoton(1)).toBe('Dar de alta el marcado')
+    expect(textoDelBoton(0)).toBe('Marca a quién dar de alta')
   })
   it('causas del catálogo en palabras, y las familias con sufijo sin enseñar nada técnico', () => {
     expect(causaEnPalabras('erp10_tarde')).toBe('ERP10 tardó más de 90 s')

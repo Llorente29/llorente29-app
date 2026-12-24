@@ -1,3 +1,3 @@
-# EMB7 · firmar un documento desde un enlace; la prueba, detrás. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261224T0230_fpf90x_emb7_firma_documento.sql
-supabase/staging/sql/20261224_emb7_firma_documento_prueba.sql
+# EMB9 · presupuesto por servicios y plantillas de documento; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261224T1100_fpf90x_emb9_presupuesto_por_servicios_y_plantillas.sql
+supabase/staging/sql/20261224_emb9_presupuesto_por_servicios_y_plantillas_prueba.sql

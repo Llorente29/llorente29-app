@@ -1,0 +1,3 @@
+# 0600: elegir quién entra en el alta en bloque, «Para mirar después» y orden por facturas esperando.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-b931bo.sql
+supabase/migrations/20261224T0600_b931bo_alta_bloque_elegir.sql

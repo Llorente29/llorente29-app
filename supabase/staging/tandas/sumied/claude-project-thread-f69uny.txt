@@ -1,0 +1,4 @@
+# CAR1 · carteras, la base; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261224T0300_f69uny_car1_carteras.sql
+supabase/migrations/20261224T0301_f69uny_car1_carteras_enlace.sql
+supabase/staging/sql/20261224_car1_carteras_prueba.sql
