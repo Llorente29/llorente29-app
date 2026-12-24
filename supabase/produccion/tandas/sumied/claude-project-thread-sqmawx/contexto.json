@@ -1,0 +1,42 @@
+{
+ "_que": "REV1 · las facturas leídas que ya son seguras no esperan a nadie · medido en SOLO LECTURA en producción el 24/12/2026 a las 13:05Z, ANTES de la tanda: de 183 leídas desde el 23/12 y por revisar, 20 seguras con la regla nueva y 2 que ya están en los libros. Cambia dos funciones con su respaldo (huella de producción igual a la de staging) y crea _conta_lectura_vale y _conta_grupo_de_primera, solo del servicio. No escribe en ninguna fila. Nada en el camino del pedido; nada va a clientes ni a ERP10.",
+ "medido": "2026-12-24T13:05Z",
+ "tanda": {
+  "supabase/migrations/20261224T2330_sqmawx_rev1_las_que_ya_son_seguras.sql": "ba2bc64ed4064eb67faf9466c4d490f5"
+ },
+ "contexto": {
+  "tablas": [
+   "public.supplier_invoice",
+   "public.supplier_invoice_auto",
+   "public.supplier",
+   "public.company",
+   "public.company_activity",
+   "public.company_purchase_setting",
+   "public.conta_estimacion_grupo",
+   "public.conta_estimacion_linea",
+   "public.conta_emitida_a_cliente",
+   "public.customer_invoice",
+   "public.conta_despacho_empresa",
+   "public.conta_erp10_traida_libros",
+   "public.conta_erp10_traida_libros_doc",
+   "public.conta_erp10_traida_sola",
+   "public.conta_erp10_traida_sola_doc",
+   "public.conta_otro_movimiento",
+   "public.conta_otro_movimiento_linea",
+   "public.fiscal_period_lock",
+   "public.goods_receipt_ai_session"
+  ],
+  "funciones": [
+   "public._conta_estimacion_recibida_segura(uuid)",
+   "public._conta_estimacion_recibidas_solas(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
