@@ -1,6 +1,6 @@
 -- supabase/migrations/20261224T1100_o73d4i_soc1_alta_sociedades.sql
 -- cambia: public._conta_traer_comparar(uuid) · prueba: supabase/staging/sql/20261224_o73d4i_soc1_alta_sociedades_prueba.sql
--- cambia: public.conta_alta_bloque_reservar(timestamp with time zone) · prueba: supabase/staging/sql/20261224_o73d4i_soc1_alta_sociedades_prueba.sql
+-- cambia: public.conta_alta_bloque_reservar(timestamptz) · prueba: supabase/staging/sql/20261224_o73d4i_soc1_alta_sociedades_prueba.sql
 --
 -- SOC1 · Dar de alta las SOCIEDADES de ERP10 leyendo por la conexión: LA BASE (SOC_especificacion.md, §4 y §9). Sin proceso (SOC2) ni pantalla (SOC3):
 -- hasta entonces no la llama nadie y no entra ninguna sociedad. En ERP10 solo se lee.
