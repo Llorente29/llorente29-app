@@ -14,7 +14,8 @@ const FILAS = 100
 export default function AbrirRentas({ cuenta, ejercicio, nombreDe, alAbrir, cerrar }: {
   cuenta: string; ejercicio: number; nombreDe: (u: string | null) => string; alAbrir: (r: Abiertas) => void; cerrar: () => void
 }) {
-  const q = useQuery({ queryKey: [...claveRenta(cuenta), 'candidatos', ejercicio], queryFn: () => api.leerCandidatos(cuenta, ejercicio), staleTime: 0 })
+  // Sin guardar entre una vez y otra: con la lista de antes, a quien se le acaba de quitar la renta salía un momento como «Ya abierta».
+  const q = useQuery({ queryKey: [...claveRenta(cuenta), 'candidatos', ejercicio], queryFn: () => api.leerCandidatos(cuenta, ejercicio), staleTime: 0, gcTime: 0 })
   const [filtro, setFiltro] = useState<FiltroCandidato>('todos')
   const [texto, setTexto] = useState('')
   const [entera, setEntera] = useState(false)
