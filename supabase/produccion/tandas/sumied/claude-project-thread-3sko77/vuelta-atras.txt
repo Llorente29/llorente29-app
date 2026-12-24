@@ -1,0 +1,3 @@
+# CHAT433 · la vuelta atrás: fuera la tabla nueva.
+cuenta: scripts/conta/produccion/cuentas/chat433.sql
+supabase/vuelta-atras/20261224T2350_3sko77_bitrix_chat433.down.sql

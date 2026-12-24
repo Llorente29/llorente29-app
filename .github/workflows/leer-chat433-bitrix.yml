@@ -1,0 +1,57 @@
+name: Leer el chat 433 de Bitrix24
+
+# QUÉ HACE (CHAT433, 24/12)
+# El equipo de QBO apunta altas y bajas en un chat interno de Bitrix24 (Julio, 24/12). Cada hora, de 9 a 21 h de Madrid más o
+# menos, la función conta-bitrix-leer (acción «chat_leer») copia lo nuevo en una tabla que solo abre el servicio.
+#
+# SOLO LEE de Bitrix24: no marca como leído, no escribe y no avisa a nadie. La clave del webhook no sale de la función.
+# QUÉ SALE AQUÍ: solo números. El repositorio es público y este resumen también: ni mensajes ni nombres.
+
+on:
+  schedule:
+    - cron: '7 8-20 * * *'
+  workflow_dispatch:
+    inputs:
+      todo:
+        description: 'Releer el chat entero (si no, solo lo nuevo).'
+        type: boolean
+        default: false
+
+concurrency:
+  group: leer-chat433-bitrix
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  leer:
+    # El secreto vive en el entorno «despliegue», que solo admite ejecuciones de main (W12b).
+    environment: despliegue
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Copiar lo nuevo del chat (solo lee de Bitrix24)
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+          CUENTA: f4e8032d-510a-4e57-914c-4b67732d8655
+          TODO: ${{ inputs.todo }}
+        run: |
+          set -euo pipefail
+          REF=$(grep -E '^\s*project_id\s*=' supabase/config.toml | head -1 | sed -E 's/.*=\s*"?([a-z0-9]+)"?.*/\1/')
+          [ -n "$REF" ] || { echo "::error::No se pudo leer project_id de supabase/config.toml."; exit 1; }
+          curl -sf -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "https://api.supabase.com/v1/projects/$REF/api-keys?reveal=true" > /tmp/claves.json
+          KEY=$(jq -r '[.[] | select(.type == "secret" and (.api_key // "" | startswith("sb_secret_")))] | (map(select(.name == "default")) + .) | .[0].api_key // empty' /tmp/claves.json)
+          [ -n "$KEY" ] || KEY=$(jq -r '[.[] | select(.name == "service_role")] | .[0].api_key // empty' /tmp/claves.json)
+          rm -f /tmp/claves.json
+          [ -n "$KEY" ] || { echo "::error::No se pudo obtener la clave de servicio."; exit 1; }
+          echo "::add-mask::$KEY"
+          export REF KEY
+          FALLO=0
+          node scripts/conta/crm/chat433.mjs > /tmp/numeros.txt 2>/dev/null || FALLO=1
+          echo "## Chat 433 (solo números)" >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/numeros.txt | node scripts/conta/salida-segura.mjs >> "$GITHUB_STEP_SUMMARY"
+          cat /tmp/numeros.txt | node scripts/conta/salida-segura.mjs
+          [ "$FALLO" = "0" ] || { echo "::error::No se ha podido leer: no_es_del_chat 1 es que el usuario del webhook no participa en ese chat."; exit 1; }
