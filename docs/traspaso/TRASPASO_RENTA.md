@@ -32,10 +32,17 @@ Luego: **pantallas** (embudo de Renta sobre el CRM con etapas por declaración, 
 Autónomos con libros en Sumied: rendimiento, 130 y retenciones salen de Sumied (zona de la otra cuenta; pídelo por escrito).
 
 ## Pre-rentas (REN4, 24/12)
-«Preparar pre-rentas» en la mesa (`/conta/renta`): pasa los libros en bloque (`conta_renta_pasar_libros`, con 0599 y 0604), calcula con el motor en el navegador y guarda el resultado aproximado aparte (`conta_renta_prerenta`). Código en `src/modules/conta/renta/prerenta/`; lo que sale de los libros, en `estimacion/librosRenta.ts`.
+«Preparar pre-rentas» en la mesa (`/conta/renta/declaraciones`): pasa los libros en bloque (`conta_renta_pasar_libros`, con 0599 y 0604), calcula con el motor en el navegador y guarda el resultado aproximado aparte (`conta_renta_prerenta`). Código en `src/modules/conta/renta/prerenta/`; lo que sale de los libros, en `estimacion/librosRenta.ts`.
 - Con las cifras de 2025 hasta que se carguen las de 2026. Sin fecha de nacimiento, como menor de 65; hijos menores de 25, a medias; sin comunidad apuntada, por el domicilio (empresa, ficha de cliente o provincia de ERP10); fuera de Madrid no da cifra.
 - Medido el 24/12 en el despacho: 154 autónomos activos en directa, 135 de Madrid y con libros de 2026, 18 de fuera. **En módulos, ninguno**: no hace falta que el motor los calcule.
 - **Los 130 de 2026 casi no están en Sumied (1 autónomo).** La API de ERP10 no los da: solo vienen en el fichero de empresa (tabla 192, `modelos130DelFichero`). Hasta tenerlos, la cifra dice «sin contar ningún 130» y no se enseña a clientes.
+
+## La guía de la campaña (REN6, 24/12)
+Se entra por el **inicio** (`/conta/renta`): la cuenta atrás, el plan de la campaña en seis pasos con lo que toca ahora, y las próximas rentas. **Clientes** (`/conta/renta/clientes`): potenciales con su porqué, confirmados y los que no la hacen. La mesa pasa a `/conta/renta/declaraciones`; un enlace viejo con `?ficha=` va solo a ella.
+- Todo se decide en `renta/mesa/guia.ts`, sin red. Confirmado = marcado (`conta_renta_confirmada`) o ya pasado del primer paso. Casi seguro = se le facturó una renta este año, está guardada la del año anterior o está marcado para Renta.
+- `conta_renta_conocidos` busca «renta» como palabra en las líneas de `conta_cegid_factura`; `conta_renta_sabe` lee la ficha, el CRM y `conta_renta_anterior` (REN5). Lo que sale de una ficha se propone con su origen y una persona lo da por bueno.
+- **La AEAT no trae hoy los datos fiscales a Sumied**, y la pantalla lo dice. La AEAT publica documentación para que un programa los descargue; falta leerla y comprobar qué autorización pide.
+- Fechas de cada campaña: `FECHAS` en `renta/inicio/modelo.ts`. Las de 2026 están; cada año hay que añadir las suyas.
 
 ## Reglas de cálculo aprendidas (de la muestra)
 0197 (RETA a devolver) resta de gastos; el 32.2.3.º no se aplica si hay reducción del art. 20; tipos medios truncados; donativos por mitades redondeando cada mitad; mínimos prorrateados: cada importe se redondea aparte; guardería 1.000 €/año prorrateado por meses; difícil justificación 5 % en simplificada; SMI Ley 5/2025 (340 € hasta 16.576 €, a cero en 18.276 €, otras rentas ≤ 6.500 €); Madrid 2025 mínimos 2.575,85/2.897,83/4.400/4.950 (+3.005,16 el 3.º; ascendientes 1.234,26; +75 años 1.502,58); en conjunta los 2.000 € (art. 19.2.f) y la reducción del art. 20 van UNA vez sobre la suma; pensiones: límite por partícipe. **Datos fiscales siempre con cita** (parámetro por ejercicio y ámbito). Comprueba en la AEAT cualquier cifra antes de usarla.

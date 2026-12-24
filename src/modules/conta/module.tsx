@@ -142,6 +142,7 @@ import CrmChatPage from '@/modules/conta/crm/chat/ChatPage'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import RentaPage from '@/modules/conta/renta/pantalla/RentaPage'
 import RentaMesaPage from '@/modules/conta/renta/mesa/MesaPage'
+import RentaClientesPage from '@/modules/conta/renta/clientes/ClientesPage'
 import RentaInicioPage from '@/modules/conta/renta/inicio/InicioPage'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import SemaforoPage from '@/modules/conta/despacho/SemaforoPage'
@@ -436,7 +437,8 @@ export const contaModule: ModuleDefinition = {
     { path: 'renta/ejemplos', element: enMarco(<RentaPage />, '') },
     // REN3 · La mesa de rentas: la base dice quién entra (conta_renta_puedo).
     { path: 'renta/declaraciones', element: enMarco(<RentaMesaPage />, '') },
-    // REN5 · Se entra por el inicio; con ?ficha= (avisos y tareas ya enviados) sigue yendo a la mesa.
+    { path: 'renta/clientes', element: enMarco(<RentaClientesPage />, '') },
+    // REN6 · Se entra por el inicio; con ?ficha= (avisos y tareas ya enviados) sigue yendo a la mesa.
     { path: 'renta', element: enMarco(<RentaInicioPage />, '') },
     // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).
     { path: 'despacho/certificados', element: enMarco(<CertificadosPage />, '') },

@@ -1,0 +1,6 @@
+# REN6 · La guía de la campaña de Renta (Julio, 24/12). Rama claude/project-thread-19mokp. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1000  AÑADE la tabla conta_renta_confirmada (vacía) y tres funciones: confirmar, lo que Sumied ya sabe y quién repite. Va detrás de REN5
+#         (20261224T0915). Ninguna fila cambia. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-19mokp.sql
+supabase/migrations/20261224T1000_19mokp_ren6_guia.sql

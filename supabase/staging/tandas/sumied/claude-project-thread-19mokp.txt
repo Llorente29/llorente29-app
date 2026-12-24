@@ -1,0 +1,3 @@
+# REN6 · la guía de la campaña de Renta; la prueba, detrás. Va después de REN5 (conta_renta_anterior). Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261224T1000_19mokp_ren6_guia.sql
+supabase/staging/sql/20261224_ren6_guia_prueba.sql

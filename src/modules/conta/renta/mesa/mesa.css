@@ -40,7 +40,7 @@
 .mesa-pre-cifra { font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); }
 .mesa-pre dl { width: 100%; }
 
-/* ── REN5 · El color de cada paso, el mismo en el inicio y en la mesa ── */
+/* ── REN6 · El color de cada paso, el mismo en el inicio y en la mesa ── */
 .renta-marco [data-tono='gris'] { --paso: var(--r-e-gris); } .renta-marco [data-tono='ambar'] { --paso: var(--r-e-ambar); } .renta-marco [data-tono='cielo'] { --paso: var(--r-e-cielo); }
 .renta-marco [data-tono='violeta'] { --paso: var(--r-e-violeta); } .renta-marco [data-tono='azul'] { --paso: var(--r-e-azul); } .renta-marco [data-tono='verde'] { --paso: var(--r-e-verde); }
 
@@ -86,6 +86,15 @@
 .mesa-atras { display: flex; align-items: center; gap: 6px; min-height: 28px; margin-top: -4px; padding: 2px 4px; border: 0; border-radius: 6px; background: transparent; color: var(--s-apoyo); font-size: var(--s-t-xs) !important; line-height: 1.25; text-align: left; cursor: pointer; }
 .mesa-atras:hover { color: var(--s-tinta); text-decoration: underline; } .mesa-pasar:disabled, .mesa-atras:disabled { opacity: .55; cursor: default; }
 .mesa-volver { justify-content: center; width: 100%; min-height: 36px; }
+
+/* REN6 · La guía: lo que toca con cada una y lo que Sumied ya sabe. */
+.mesa-potencial { display: inline-block; margin-top: 4px; padding: 1px 8px; border-radius: 99px; background: var(--s-duda-fondo); color: var(--s-duda); font-size: var(--s-t-xs); font-style: normal; font-weight: var(--s-peso-medio); }
+.mesa-corto { grid-column: 1 / -1; display: flex; gap: 6px; font-size: var(--s-t-s); line-height: 1.35; } .mesa-corto svg { flex: none; margin-top: 2px; color: var(--s-accion); }
+.mesa-toca { display: grid; gap: 4px; justify-items: start; padding: 14px 16px; border-radius: 12px; background: var(--s-accion-suave); color: var(--s-tinta); }
+.mesa-toca h3 { margin: 0; color: var(--s-accion-encima); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); } .mesa-toca b { font-size: var(--s-t-m); } .mesa-toca p { margin: 0; font-size: var(--s-t-s); } .mesa-toca .tar-boton { margin-top: 8px; min-height: 36px; }
+.mesa-sabe { display: grid; gap: 10px; } .mesa-sabe h3 { display: flex; align-items: center; gap: 6px; margin: 0; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); } .mesa-sabe h3 svg { color: var(--s-accion); }
+.mesa-sabe dl { display: grid; gap: 8px; margin: 0; } .mesa-sabe dl > div { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; font-size: var(--s-t-s); } .mesa-sabe dt { color: var(--s-apoyo); overflow-wrap: anywhere; } .mesa-sabe dd { margin: 0; overflow-wrap: anywhere; } .mesa-sabe dd small { display: block; color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.mesa-sabe summary { cursor: pointer; font-size: var(--s-t-s); font-weight: var(--s-peso-medio); } .mesa-sabe ul { display: grid; gap: 4px; margin: 8px 0 0; padding-left: 18px; font-size: var(--s-t-s); }
 
 @container tareas (max-width: 860px) {
   .mesa-camino { grid-auto-flow: row; grid-template-columns: repeat(3, minmax(0, 1fr)); }

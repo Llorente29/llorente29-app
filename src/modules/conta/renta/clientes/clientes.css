@@ -1,0 +1,38 @@
+/* src/modules/conta/renta/clientes/clientes.css
+ *
+ * REN6 · Los clientes de la campaña. Se apoya en inicio.css (.rin, .rin-caja). Solo tokens.
+ */
+.rcl-cabeza { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; }
+.rcl-cabeza h1 { font-size: 26px; font-weight: var(--s-peso-fuerte); letter-spacing: -0.02em; line-height: 1.2; } .rcl-cabeza p { color: var(--s-apoyo); }
+.rcl [data-situacion='potencial'] { --sit: var(--r-e-ambar); } .rcl [data-situacion='confirmado'] { --sit: var(--r-e-verde); } .rcl [data-situacion='no'] { --sit: var(--r-e-gris); }
+.rcl-pestanas { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.rcl-pestanas button { display: grid; gap: 2px; padding: 16px 20px; border: 1px solid var(--s-borde-decorativo); border-radius: 14px; background: var(--s-superficie); color: var(--s-tinta); box-shadow: var(--r-sombra); text-align: left; cursor: pointer; }
+.rcl-pestanas b { font-size: 30px; font-weight: var(--s-peso-fuerte); line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.rcl-pestanas span { display: flex; align-items: baseline; gap: 7px; font-size: var(--s-t-s); } .rcl-pestanas span::before { content: ''; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--sit); }
+.rcl-pestanas button:hover { border-color: var(--sit); }
+.rcl-pestanas button[aria-pressed='true'] { border-color: var(--sit); background: color-mix(in srgb, var(--sit) 10%, var(--s-superficie)); box-shadow: 0 0 0 1px var(--sit); } .rcl-pestanas button[aria-pressed='true'] span { font-weight: var(--s-peso-fuerte); }
+.rcl-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; } .rcl-filtros .tar-buscar { flex: 0 1 280px; }
+.rin .rcl-porque { margin-bottom: 12px; color: var(--s-apoyo); font-size: var(--s-t-s); }
+.rcl-varios { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 44px; margin: 0 -12px; padding: 0 12px; border-radius: 10px; background: var(--s-suave); font-size: var(--s-t-s); }
+.rcl-varios[data-hay='true'] { position: sticky; top: 8px; z-index: 2; background: var(--s-accion-suave); font-weight: var(--s-peso-medio); } .rcl-varios label { display: flex; align-items: center; gap: 12px; min-height: 40px; cursor: pointer; }
+.rcl input[type='checkbox'] { width: 18px; height: 18px; margin: 0; accent-color: var(--s-accion); }
+.rcl-lista > li { display: flex; align-items: center; gap: 12px 16px; padding: 14px 0; border-top: 1px solid var(--s-borde-decorativo); } .rcl-lista > li:first-child { border-top: 0; }
+.rcl-quien { flex: 1.1 1 0; min-width: 0; } .rcl-quien h2 { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 10px; font-size: var(--s-t-m); overflow-wrap: anywhere; } .rcl-quien h2 a:hover { text-decoration: underline; }
+.rcl-quien em { padding: 1px 8px; border-radius: 99px; background: var(--s-neutro-fondo); color: var(--s-apoyo); font-size: var(--s-t-xs); font-style: normal; font-weight: var(--s-peso-medio); white-space: nowrap; }
+.rcl-quien em[data-fuerza='casi_seguro'] { background: var(--s-ok-fondo); color: var(--s-ok); } .rcl-quien em[data-fuerza='posible'] { background: var(--s-duda-fondo); color: var(--s-duda); }
+.rcl-quien p, .rcl-hay p { color: var(--s-apoyo); font-size: var(--s-t-s); }
+.rcl-hay { flex: 1 1 0; display: grid; gap: 4px; justify-items: start; min-width: 0; } .rcl-hay p { display: flex; gap: 6px; } .rcl-hay svg { flex: none; margin-top: 3px; color: var(--s-accion); } .rcl-hay .rcl-toca { color: var(--s-tinta); font-weight: var(--s-peso-medio); }
+.rcl-hay > b { padding: 2px 9px; border-radius: 7px; font-size: var(--s-t-s); font-variant-numeric: tabular-nums; } .rcl-hay [data-sentido='devolver'] { background: var(--r-devolver-suave); color: var(--r-devolver); } .rcl-hay [data-sentido='ingresar'] { background: var(--r-ingresar-suave); color: var(--r-ingresar); }
+.rcl-botones { flex: 0 0 214px; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; } .rcl-lista .tar-boton { min-height: 36px; } .rcl-no { border-color: transparent; background: transparent; color: var(--s-apoyo); } .rcl-no:hover { color: var(--s-tinta); }
+[data-situacion='confirmado'] .rcl-botones { flex-direction: column; align-items: flex-end; }
+.rcl-sin summary { cursor: pointer; font-weight: var(--s-peso-medio); } .rin .rcl-sin p { margin: 8px 0 12px; color: var(--s-apoyo); font-size: var(--s-t-s); }
+.rcl-sin ul { columns: 3 220px; column-gap: 32px; font-size: var(--s-t-s); } .rcl-sin li { display: flex; justify-content: space-between; gap: 10px; padding: 4px 0; break-inside: avoid; } .rcl-sin small { color: var(--s-apoyo); }
+
+@container rin (max-width: 860px) {
+  .rcl-lista > li { flex-wrap: wrap; align-items: start; } .rcl-quien { flex: 1 1 calc(100% - 40px); }
+  .rcl-hay { flex: 1 1 100%; } .rcl-botones, [data-situacion='confirmado'] .rcl-botones { flex: 1 1 100%; flex-direction: row; justify-content: flex-start; align-items: center; }
+}
+@container rin (max-width: 620px) {
+  .rcl-pestanas { gap: 8px; } .rcl-pestanas button { padding: 12px; } .rcl-pestanas b { font-size: 24px; }
+  .rcl-filtros .tar-buscar { flex: 1 1 100%; } .rcl-lista .tar-boton { min-height: 42px; }
+}

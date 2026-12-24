@@ -1,10 +1,10 @@
 // src/modules/conta/renta/inicio/modelo.ts
 //
-// REN5 · El inicio de Renta: en qué momento de la campaña estamos, qué toca ahora, cómo se reparte el trabajo y qué ha salido. Todo se calcula
+// REN6 · El inicio de Renta: en qué momento de la campaña estamos, qué toca ahora, cómo se reparte el trabajo y qué ha salido. Todo se calcula
 // de lo que ya lee la mesa, sin red ni pantalla (tests/unit/modules/conta/renta/inicio.test.ts).
 import type { ColumnaEmbudo, TarjetaEmbudo } from '@/modules/conta/crm/embudos/modelo'
 import { comparar } from '@/modules/conta/crm/embudos/modelo'
-import type { Candidato, RentaMesa } from '@/modules/conta/renta/mesa/modelo'
+import type { RentaMesa } from '@/modules/conta/renta/mesa/modelo'
 
 // ── La campaña ──
 export interface FechasCampania { empieza: string; domiciliar: string; acaba: string }
@@ -30,33 +30,25 @@ export function campania(ejercicio: number, hoy: string): Campania {
 }
 
 // ── Qué toca ──
-export type ClaveToca = 'abrir' | 'tareas' | 'paradas' | 'repartir' | 'presentar' | 'aprobar' | 'preparar' | 'por_pedir'
+export type ClaveToca = 'tareas' | 'paradas' | 'repartir'
 export interface Toca {
   clave: ClaveToca; n: number; titulo: string; porque: string; boton: string
   /** Lo que se le pide a la mesa en la dirección. */
   ver: Record<string, string>; urgente: boolean; quienes: { id: string; nombre: string }[]
 }
+/** ¿Se pueden presentar ya? Un ejercicio pasado sin fechas aquí, sí. */
+export const empezo = (ejercicio: number, hoy: string) => hoy >= (FECHAS[ejercicio]?.empieza ?? `${ejercicio + 1}-07-01`)
 const plural = (n: number, uno: string, varios: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? uno : varios}`
 
-/** Los clientes a los que se les suele hacer la renta y aún no la tienen abierta. */
-export const sinAbrir = (cs: readonly Candidato[]) => cs.filter((c) => !c.abierta && c.activo && (c.el_ano_antes || c.solo_renta || c.renta_erp10))
-
-/** Lo que hay que hacer, lo más urgente primero. Solo sale lo que tiene algo: el camino de arriba ya enseña todos los pasos con su cifra. */
-export function loQueToca(cols: readonly ColumnaEmbudo[], candidatos: readonly Candidato[]): Toca[] {
+/** Lo que se ha quedado atrás, lo más urgente primero. Solo sale lo que tiene algo: lo que toca en cada momento lo dice el plan (mesa/guia.ts). */
+export function loQueToca(cols: readonly ColumnaEmbudo[]): Toca[] {
   const vivas = cols.flatMap((c) => c.tarjetas).filter((t) => !t.paso.cierre).sort(comparar('urgente'))
   const pon = (clave: ClaveToca, ts: readonly TarjetaEmbudo[], uno: string, varios: string, porque: string, boton: string, ver: Record<string, string>, urgente = false): Toca[] =>
     (ts.length ? [{ clave, n: ts.length, titulo: plural(ts.length, uno, varios), porque, boton, ver, urgente, quienes: ts.slice(0, 3).map((t) => ({ id: t.id, nombre: t.nombre })) }] : [])
-  const en = (clave: string) => vivas.filter((t) => t.paso.clave === clave)
-  const faltan = sinAbrir(candidatos)
   return [
     ...pon('tareas', vivas.filter((t) => t.tarea?.plazo === 'vencidas' || t.tarea?.plazo === 'hoy'), 'renta con tarea para hoy', 'rentas con tarea para hoy', 'Tienen una tarea vencida o que vence hoy.', 'Ver', { tareas: '1' }, true),
     ...pon('paradas', vivas.filter((t) => t.parada), 'renta parada', 'rentas paradas', 'Llevan en su paso más días de lo normal.', 'Ver', { paradas: '1' }, true),
-    ...pon('presentar', en('presentar'), 'lista para presentar', 'listas para presentar', 'El cliente ya ha dado el visto bueno.', 'Presentar', { paso: 'presentar' }),
     ...pon('repartir', vivas.filter((t) => !t.responsableId), 'renta sin responsable', 'rentas sin responsable', 'Nadie las lleva todavía.', 'Repartir', { persona: 'nadie' }),
-    ...pon('aprobar', en('aprobar'), 'esperando al cliente', 'esperando al cliente', 'Hechas, falta que el cliente las apruebe.', 'Ver', { paso: 'aprobar' }),
-    ...pon('preparar', en('preparar'), 'renta por hacer', 'rentas por hacer', 'Ya están los papeles.', 'Seguir', { paso: 'preparar' }),
-    ...pon('por_pedir', en('por_pedir'), 'renta sin pedir los papeles', 'rentas sin pedir los papeles', 'Es el primer paso de cada renta.', 'Pedir', { paso: 'por_pedir' }),
-    ...(faltan.length ? [{ clave: 'abrir' as const, n: faltan.length, titulo: plural(faltan.length, 'cliente sin renta abierta', 'clientes sin renta abierta'), porque: 'Se la hicisteis el año pasado, o están marcados para hacerla.', boton: 'Abrir rentas', ver: { abrir: '1' }, urgente: false, quienes: [] }] : []),
   ]
 }
 

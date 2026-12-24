@@ -4,6 +4,7 @@
 // Todas comprueban en la base que quien llama lleva Renta en esa cuenta. Nada de aquí manda nada a un cliente.
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import type { PasoEmbudo } from '@/modules/conta/crm/embudos/modelo'
+import type { Conocido, Sabe } from './guia'
 import { paraGuardar, type Abiertas, type Candidato, type Modalidad, type PersonaRenta, type RentaMesa } from './modelo'
 
 async function filas<T>(q: PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<T[]> {
@@ -45,6 +46,11 @@ export async function leerFamilia(cuenta: string, declaracion: string): Promise<
 }
 
 export const abrir = (cuenta: string, ejercicio: number, clientes: string[]) => rpc<Abiertas>('conta_renta_abrir', { p_cuenta: cuenta, p_ejercicio: ejercicio, p_clientes: clientes })
+/** REN6 · Lo que Sumied sabe de cada renta del ejercicio, y si está confirmada (20261224T1000_19mokp_ren6_guia.sql). */
+export const leerSabe = (cuenta: string, ejercicio: number) => rpc<Sabe[] | null>('conta_renta_sabe', { p_cuenta: cuenta, p_ejercicio: ejercicio }).then((x) => x ?? [])
+/** REN6 · Quién repite: a quién se le facturó una renta en los dos últimos años y de quién está guardada la del año anterior. */
+export const leerConocidos = (cuenta: string, ejercicio: number) => rpc<Conocido[] | null>('conta_renta_conocidos', { p_cuenta: cuenta, p_ejercicio: ejercicio }).then((x) => x ?? [])
+export const confirmar = (cuenta: string, declaraciones: readonly string[], si: boolean) => rpc<number>('conta_renta_confirmar', { p_cuenta: cuenta, p_declaraciones: declaraciones, p_si: si })
 export const quitar = (cuenta: string, declaraciones: string[]) => rpc<number>('conta_renta_quitar', { p_cuenta: cuenta, p_declaraciones: declaraciones })
 export const guardarFamilia = (declaracion: string, modalidad: Modalidad, personas: readonly PersonaRenta[]) =>
   rpc<void>('conta_renta_familia_guardar', { p_declaracion: declaracion, p_modalidad: modalidad, p_personas: paraGuardar(personas) })

@@ -32,7 +32,7 @@ export function BandaInventados() {
   )
 }
 
-export function MarcoRenta({ actual = 'ejemplos', children }: { actual?: 'inicio' | 'mesa' | 'ejemplos'; children: ReactNode }) {
+export function MarcoRenta({ actual = 'ejemplos', children }: { actual?: 'inicio' | 'clientes' | 'mesa' | 'ejemplos'; children: ReactNode }) {
   const [forma, cambiarForma] = useForma()
   const ano = useSearchParams()[0].get('ano')
   return (
@@ -45,7 +45,7 @@ export function MarcoRenta({ actual = 'ejemplos', children }: { actual?: 'inicio
       <header className="renta-barra">
         <nav className="renta-nav" aria-label="Pantallas de Renta">
           {PAGINAS_RENTA.map((p) => (
-            <Link key={p.id} to={`${rutaConta(p.ruta)}${ano && p.id !== 'ejemplos' ? `?ano=${ano}` : ''}`} aria-current={p.id === actual ? 'page' : undefined}>{p.id === 'inicio' ? 'Inicio' : p.etiqueta}</Link>
+            <Link key={p.id} to={`${rutaConta(p.ruta)}${ano && p.id !== 'ejemplos' ? `?ano=${ano}` : ''}`} aria-current={p.id === actual ? 'page' : undefined}>{p.id === 'inicio' ? 'Inicio' : p.id === 'clientes' ? 'Clientes' : p.etiqueta}</Link>
           ))}
         </nav>
       <div className="renta-forma" aria-label="Tu forma de verlo">

@@ -1,9 +1,9 @@
 // src/modules/conta/renta/mesa/TableroRenta.tsx
 //
-// REN5 · El tablero de la mesa de rentas: los pasos siempre a la vista, cada uno con su color, y cada renta con su siguiente paso y con el de
+// REN6 · El tablero de la mesa de rentas: los pasos siempre a la vista, cada uno con su color, y cada renta con su siguiente paso y con el de
 // antes, para volver si se ha avanzado por error. También se arrastra. Una columna vacía dice qué va en ella; al filtrar, se estrecha.
 import { useState } from 'react'
-import { ArrowLeft, ArrowRight } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Sparkles } from 'lucide-react'
 import { siguientePaso, type ColumnaEmbudo, type PasoEmbudo, type TarjetaEmbudo } from '@/modules/conta/crm/embudos/modelo'
 import { BotonQuien, Proxima, Tiempo, type AbrirPersona } from '@/modules/conta/crm/embudos/piezas'
 import { Avatar } from '@/modules/conta/renta/pantalla/piezas/Avatar'
@@ -13,11 +13,13 @@ import { pasoAnterior, quePaso, tonoDelPaso } from './pasos'
 const POR_COLUMNA = 50
 const sentidoDe = (importe: string) => (/devolver/i.test(importe) ? 'devolver' : /ingresar/i.test(importe) ? 'ingresar' : undefined)
 
-export default function TableroRenta({ nombre, cols, yo, nombreDe, abierta, ocupado, alAbrir, alMover, abrirPersona, filtrado }: {
+export default function TableroRenta({ nombre, cols, yo, nombreDe, abierta, ocupado, alAbrir, alMover, abrirPersona, filtrado, guiaDe }: {
   nombre: string; cols: ColumnaEmbudo[]; yo: string | null; nombreDe: (u: string | null) => string; abierta: string | null; ocupado: boolean
   alAbrir: (id: string) => void; alMover: (t: TarjetaEmbudo, a: PasoEmbudo) => void; abrirPersona: AbrirPersona
   /** Hay un filtro puesto: las columnas sin nada que enseñar dejan sitio a las demás. */
   filtrado: boolean
+  /** Lo que toca con cada una, y si es solo potencial. */
+  guiaDe: (id: string) => { corto: string | null; potencial: boolean } | null
 }) {
   const [llevando, setLlevando] = useState<string | null>(null)
   const [sobre, setSobre] = useState<string | null>(null)
@@ -43,6 +45,7 @@ export default function TableroRenta({ nombre, cols, yo, nombreDe, abierta, ocup
             <h2><i aria-hidden /><span>{c.paso.nombre}</span><span className="mesa-n">{c.tarjetas.length}</span></h2>
             {vacia && <p className="mesa-hueco">{quePaso(c.paso.clave)}</p>}
             {pintadas.map((t) => {
+              const guia = guiaDe(t.id)
               const sig = siguientePaso(pasos, t.paso), antes = pasoAnterior(pasos, t.paso)
               return (
                 <article key={t.id} className="mesa-tarjeta" draggable data-abierta={abierta === t.id} data-parada={t.parada}
@@ -50,8 +53,9 @@ export default function TableroRenta({ nombre, cols, yo, nombreDe, abierta, ocup
                   onDragEnd={() => { setLlevando(null); setSobre(null) }}>
                   <button type="button" className="mesa-ver" onClick={() => alAbrir(t.id)}>
                     <Avatar nombres={[t.nombre]} />
-                    <span><strong>{t.nombre}</strong>{t.apoyo && <small>{t.apoyo}</small>}</span>
+                    <span><strong>{t.nombre}</strong>{guia?.potencial && <em className="mesa-potencial">Potencial</em>}{t.apoyo && <small>{t.apoyo}</small>}</span>
                     {t.importe && <span className="mesa-importe" data-sentido={sentidoDe(t.importe)}>{t.importe}</span>}
+                    {guia?.corto && <span className="mesa-corto"><Sparkles size={13} aria-hidden /><span>{guia.corto}</span></span>}
                     <Proxima t={t} nombreDe={nombreDe} />
                   </button>
                   <div className="mesa-pie"><Tiempo t={t} /><BotonQuien t={t} yo={yo} nombreDe={nombreDe} abrir={abrirPersona} /></div>

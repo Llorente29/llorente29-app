@@ -1,6 +1,6 @@
 // src/modules/conta/renta/mesa/pasos.ts
 //
-// REN5 · Cómo se ve cada paso de una renta (el inicio y la mesa usan el mismo color) y a cuál se vuelve. Los pasos son los del embudo «renta»
+// REN6 · Cómo se ve cada paso de una renta (el inicio y la mesa usan el mismo color) y a cuál se vuelve. Los pasos son los del embudo «renta»
 // de la base; uno que aquí no se conozca sale en gris, nunca se esconde.
 import type { PasoEmbudo } from '@/modules/conta/crm/embudos/modelo'
 

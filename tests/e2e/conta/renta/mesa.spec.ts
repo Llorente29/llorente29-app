@@ -1,6 +1,6 @@
 // tests/e2e/conta/renta/mesa.spec.ts
 //
-// REN3 · La mesa de rentas (/conta/renta), contra staging, en ordenador y en móvil, como la administradora de la cuenta A: se abren
+// REN3 · La mesa de rentas (/conta/renta/declaraciones), contra staging, en ordenador y en móvil, como la administradora de la cuenta A: se abren
 // dos rentas de una vez y se deshace, se vuelve a abrir una, se le apunta la familia, se le cambia el paso (y se deshace), se da por
 // presentada con su importe y vuelve atrás; se ve en lista y se busca. Quien no lleva Renta no entra y se le dice cómo pedirlo.
 // Cada botón dice lo que ha hecho (regla 8). Datos inventados (T11). Capturas en el artefacto.
@@ -21,7 +21,7 @@ test('mesa de rentas: abrir, deshacer, familia, pasos y presentada', async ({ pa
   const aviso = page.locator('.tar-tostada')
 
   // Las dos a la vez, y deshacer.
-  await page.goto('/conta/renta?ano=2025')
+  await page.goto('/conta/renta/declaraciones?ano=2025')
   await expect(page.getByRole('heading', { name: 'Rentas de 2025', level: 1 })).toBeVisible({ timeout: 30_000 })
   const abrir = page.getByRole('dialog', { name: 'Abrir rentas de 2025' })
   await page.getByRole('button', { name: 'Abrir rentas' }).click()
@@ -74,6 +74,12 @@ test('mesa de rentas: abrir, deshacer, familia, pasos y presentada', async ({ pa
   await expect(aviso).toContainText('vuelve a «Por pedir».')
   await expect(panel).toContainText('paso 1 de 5')
   await page.screenshot({ path: `docs/conta/capturas/renta/mesa-panel-${info.project.name}.png` })
+
+  // REN6: adelante y atrás desde la tarjeta, sin «Deshacer».
+  await panel.getByRole('button', { name: 'Pasar a Papeles pedidos' }).click()
+  await expect(panel).toContainText('paso 2 de 5')
+  await panel.getByRole('button', { name: 'Volver a Por pedir' }).click()
+  await expect(panel).toContainText('paso 1 de 5')
 
   // Presentada: pide el día y lo que ha salido.
   await panel.getByRole('button', { name: 'Mover a Presentada' }).click()

@@ -1,24 +1,23 @@
 // src/modules/conta/renta/mesa/MesaPage.tsx
 //
-// REN3 · La mesa de rentas (/conta/renta/declaraciones; REN5: en /conta/renta está el inicio): todas las de un ejercicio, en tablero o en lista, con su familia, el paso en el que van,
+// REN3 · La mesa de rentas (/conta/renta/declaraciones; REN6: en /conta/renta está el inicio): todas las de un ejercicio, en tablero o en lista, con su familia, el paso en el que van,
 // cuánto llevan ahí y quién las lleva. Se abren de una en una o muchas a la vez. Solo entra quien lleva Renta: lo decide la base
 // (conta_renta_puedo) y a los demás se les dice cómo pedirlo. El tablero, la lista y el panel son los de «Embudos».
 // Cada cambio dice lo que ha hecho y se puede deshacer (regla 8). Nada de aquí escribe a un cliente.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { useQuery } from '@tanstack/react-query'
 import { ArrowLeft, Calculator, Columns3, FileText, List, Plus, Search, X } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
 import { Cabecera, Vacio } from '@/modules/conta/crm/piel/Piel'
 import ListaEmbudo from '@/modules/conta/crm/embudos/ListaEmbudo'
-import PanelEmbudo, { type Hacer } from '@/modules/conta/crm/embudos/PanelEmbudo'
-import { enLista, esOrden, filtrando, filtrar, NADIE, ordenar, ORDENES, SIN_FILTRO, type FiltroEmbudo, type Orden, type PasoEmbudo, type TarjetaEmbudo } from '@/modules/conta/crm/embudos/modelo'
+import PanelEmbudo from '@/modules/conta/crm/embudos/PanelEmbudo'
+import { enLista, esOrden, filtrando, filtrar, NADIE, ordenar, ORDENES, siguientePaso, SIN_FILTRO, type FiltroEmbudo, type Orden, type PasoEmbudo, type TarjetaEmbudo } from '@/modules/conta/crm/embudos/modelo'
 import type { AbrirPersona } from '@/modules/conta/crm/embudos/piezas'
 import MenuCelda, { type MenuAbierto } from '@/modules/conta/crm/tareas/MenuCelda'
 import Tostada from '@/modules/conta/crm/tareas/Tostada'
-import { useTostada } from '@/modules/conta/crm/tareas/useTostada'
 import { MarcoRenta } from '@/modules/conta/renta/pantalla/MarcoRenta'
 import PrepararPrerentas from '@/modules/conta/renta/prerenta/PrepararPrerentas'
 import PrerentaEnPanel from '@/modules/conta/renta/prerenta/PrerentaEnPanel'
@@ -28,10 +27,15 @@ import AbrirRentas from './AbrirRentas'
 import DarPorPresentada from './DarPorPresentada'
 import { EditarFamilia, FamiliaEnPanel } from './Familia'
 import * as api from './api'
+import { confirmarClientes } from './acciones'
+import { clientesDe, conLoPropuesto, personalDe, siguientesDe, type Siguiente } from './guia'
 import { pasoAnterior, tonoDelPaso } from './pasos'
+import { SabeEnPanel, TocaEnPanel } from './SabeEnPanel'
 import SoloQuienLlevaRenta from './SoloQuienLlevaRenta'
 import TableroRenta from './TableroRenta'
 import { ejerciciosParaElegir, fraseDeAbrir, idTarjeta, leerEjercicio, nombreDe as nombreRenta, textoResultado, type Abiertas, type PersonaRenta, type RentaMesa } from './modelo'
+import { fechasDe } from './useGuia'
+import { useHacer } from './useHacer'
 import { claveRenta, useMesa } from './useMesa'
 import '@/modules/conta/crm/tareas/tareas.css'
 import '@/modules/conta/crm/tareas/lista.css'
@@ -52,7 +56,6 @@ export default function MesaPage() {
 }
 
 function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
-  const qc = useQueryClient()
   const [params, setParams] = useSearchParams()
   const [forma, setForma] = useState<Forma>(() => (leer(CLAVE_FORMA) === 'lista' ? 'lista' : 'tablero'))
   const [orden, setOrden] = useState<Orden>(() => { const o = leer(CLAVE_ORDEN); return esOrden(o) ? o : 'urgente' })
@@ -63,8 +66,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   const [presentando, setPresentando] = useState<{ r: RentaMesa; a: PasoEmbudo } | null>(null)
   const [quitando, setQuitando] = useState<string | null>(null)
   const [menu, setMenu] = useState<MenuAbierto | null>(null)
-  const [ocupado, setOcupado] = useState(false)
-  const { tostada, decir, callar } = useTostada()
+  const { hacer, ocupado, releer, tostada, decir, callar } = useHacer(cuenta)
   const buscar = useRef<HTMLInputElement>(null)
 
   const ahora = useMemo(() => new Date(), [])
@@ -88,48 +90,33 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   const otroAno = buscarla && dondeQ.data && dondeQ.data.ejercicio !== ejercicio ? dondeQ.data.ejercicio : null
   useEffect(() => { if (otroAno) poner({ ano: String(otroAno) }) }, [otroAno, poner])
 
-  // REN5 · Lo que pide el inicio: un paso o lo que tiene tarea para hoy se quedan en la dirección; lo demás se pone una vez y se quita de ella.
+  // REN6 · Lo que pide el inicio: un paso o lo que tiene tarea para hoy se quedan en la dirección; lo demás se pone una vez y se quita de ella.
   const pasoPedido = M.pasos.find((p) => p.clave === params.get('paso')) ?? null
   const conTarea = params.get('tareas') === '1'
-  useEffect(() => {
-    const persona = params.get('persona'), paradas = params.get('paradas') === '1'
-    if (persona || paradas) setFiltro({ ...SIN_FILTRO, persona: persona ?? '', paradas })
-    if (params.get('abrir') === '1') setAbriendo(true)
-    if (params.get('preparar') === '1') setPreparando(true)
-    if (persona || paradas || params.has('abrir') || params.has('preparar')) poner({ persona: null, paradas: null, abrir: null, preparar: null })
-  }, [params, poner])
+  const encargo = ['persona', 'paradas', 'abrir', 'preparar'].map((x) => params.get(x) ?? '').join('|')
+  const [atendido, setAtendido] = useState('|||')
+  if (encargo !== atendido) {
+    const [persona, paradas, abrir, prepararlas] = encargo.split('|')
+    setAtendido(encargo)
+    if (persona || paradas) setFiltro({ ...SIN_FILTRO, persona, paradas: paradas === '1' })
+    if (abrir === '1') setAbriendo(true)
+    if (prepararlas === '1') setPreparando(true)
+  }
+  useEffect(() => { if (encargo !== '|||') poner({ persona: null, paradas: null, abrir: null, preparar: null }) }, [encargo, poner])
 
   const pedidas = useMemo(() => (pasoPedido || conTarea ? M.cols.map((c) => ({
     ...c, tarjetas: c.tarjetas.filter((t) => (!pasoPedido || t.paso.id === pasoPedido.id) && (!conTarea || (!t.paso.cierre && (t.tarea?.plazo === 'vencidas' || t.tarea?.plazo === 'hoy')))),
   })) : M.cols), [M.cols, pasoPedido, conTarea])
+  // REN6 · Lo que toca con cada una. Los clientes sin renta abierta se ven en «Clientes»: aquí solo hacen falta los que la tienen.
+  const { cols, rentas, sabe, prerentas, autonomos, leyendoLoDemas } = M
+  const clientes = useMemo(() => (leyendoLoDemas ? [] : clientesDe({ cols, rentas, sabe, prerentas, candidatos: [], conocidos: [], autonomos, ejercicio })), [leyendoLoDemas, cols, rentas, sabe, prerentas, autonomos, ejercicio])
+  const guia = useMemo(() => siguientesDe({ clientes, rentas, cols, ...fechasDe(ejercicio, ahora) }), [clientes, rentas, cols, ejercicio, ahora])
   const vistas = useMemo(() => ordenar(filtrar(pedidas, filtro), orden), [pedidas, filtro, orden])
   const quitarFiltros = () => { setFiltro(SIN_FILTRO); poner({ paso: null, tareas: null }) }
   const filas = useMemo(() => enLista(vistas, orden), [vistas, orden])
   const hay = M.rentas.length > 0
   const cerrar = () => { setQuitando(null); poner({ ficha: null }) }
   const alternar = (id: string) => { setQuitando(null); poner({ ficha: fichaPedida === id ? null : id }) }
-
-  // Primero se corta lo que se esté leyendo: react-query no repite una primera lectura a medias (visto en Tareas).
-  const releer = useCallback(async () => {
-    const claves = [[...claveRenta(cuenta)], ['crm', 'tareas'], ['crm', 'ficha'], ['crm', cuenta, 'renta']]
-    await Promise.all(claves.map((queryKey) => qc.cancelQueries({ queryKey })))
-    await Promise.all(claves.map((queryKey) => qc.invalidateQueries({ queryKey })))
-  }, [qc, cuenta])
-
-  /** Hace algo y lo dice: su frase, o la frase y cómo deshacerlo. Si falla, el porqué. Al acabar, vuelve a leer. */
-  const hacer = useCallback<Hacer>(async (f) => {
-    const fallo = (e: unknown) => decir(false, mensaje(e))
-    setOcupado(true)
-    try {
-      const r = await f()
-      if (typeof r === 'string') decir(true, r)
-      else if (r) decir(true, r.texto, () => void r.deshacer().then((t) => decir(true, t), fallo).then(releer))
-      return true
-    } catch (e) { fallo(e); return false } finally {
-      await releer()
-      setOcupado(false)
-    }
-  }, [decir, releer])
 
   const moverYa = async (r: RentaMesa, a: PasoEmbudo, p?: api.Presentacion) => {
     const nombre = nombreRenta(r), antes = M.pasos.find((x) => x.id === r.paso_id) ?? null
@@ -192,6 +179,17 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
     if (h.resultado == null) throw new Error(`${nombreRenta(r)}, sin cifra: ${h.porque ?? 'no se ha podido calcular.'}`)
     return `${nombreRenta(r)}: ${textoAproximado(h.resultado, h.sin130)!.toLowerCase()}.`
   })
+  const hacerLoQueToca = (r: RentaMesa, t: TarjetaEmbudo, s: Siguiente) => {
+    if (s.accion === 'calcular') calcularUna(r)
+    else if (s.accion === 'mover') { const a = siguientePaso(M.pasos, t.paso); if (a) mover(t, a) }
+    else if (s.accion === 'confirmar') {
+      const c = clientes.find((x) => x.declaracion === r.id)
+      if (c) void hacer(async () => { const h = await confirmarClientes(cuenta, ejercicio, [c]); return h.deshacer ? { texto: h.texto, deshacer: h.deshacer } : h.texto })
+    } else if (s.accion === 'completar') void hacer(async () => {
+      const ps = conLoPropuesto(await api.leerFamilia(cuenta, r.id), personalDe(r, M.sabe.get(r.id) ?? null).propone)
+      setFamilia({ r, personas: ps })
+    })
+  }
   const guardarFamilia = async (r: RentaMesa, modalidad: RentaMesa['modalidad'], ps: PersonaRenta[]): Promise<string | null> => {
     try {
       await api.guardarFamilia(r.id, modalidad, ps)
@@ -279,7 +277,8 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
               <div className="tar-vacio"><p>Ninguna renta con lo que has elegido.</p><button type="button" className="tar-boton" onClick={quitarFiltros}>Quitar los filtros</button></div>
             )}
             {filas.length > 0 && (forma === 'tablero' ? (
-              <TableroRenta nombre={nombreMesa} cols={vistas} yo={yo} nombreDe={nombreDe} abierta={tarjeta?.id ?? null} ocupado={ocupado} alAbrir={alternar} alMover={mover} abrirPersona={abrirPersona} filtrado={filtrando(filtro) || !!pasoPedido || conTarea} />
+              <TableroRenta nombre={nombreMesa} cols={vistas} yo={yo} nombreDe={nombreDe} abierta={tarjeta?.id ?? null} ocupado={ocupado} alAbrir={alternar} alMover={mover} abrirPersona={abrirPersona} filtrado={filtrando(filtro) || !!pasoPedido || conTarea}
+                guiaDe={(id) => { const g = guia.get(id); return g ? { corto: g.s?.corto ?? null, potencial: g.potencial } : null }} />
             ) : (
               <ListaEmbudo nombre={nombreMesa} filas={filas} yo={yo} nombreDe={nombreDe} abierta={tarjeta?.id ?? null} alAbrir={alternar} abrirPersona={abrirPersona} />
             ))}
@@ -288,6 +287,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
 
         {tarjeta && abierta && (
           <PanelEmbudo key={tarjeta.id} cuenta={cuenta} t={tarjeta} pasos={M.pasos} yo={yo} personas={M.personas} nombreDe={nombreDe} ocupado={ocupado} hacer={hacer} alMover={mover} abrirPersona={abrirPersona} alCerrar={cerrar}
+            toca={guia.get(tarjeta.id)?.s && <TocaEnPanel s={guia.get(tarjeta.id)!.s!} ocupado={ocupado} alHacer={(s) => hacerLoQueToca(abierta, tarjeta, s)} />}
             bajoSiguiente={(() => { const a = pasoAnterior(M.pasos, tarjeta.paso); return a && <button type="button" className="tar-boton mesa-volver" disabled={ocupado} onClick={() => mover(tarjeta, a)}><ArrowLeft size={14} aria-hidden />Volver a {a.nombre}</button> })()}
             datos={<>
               {abierta.presentada_at && <><dt>Presentada</dt><dd>{dia(abierta.presentada_at)}</dd></>}
@@ -303,6 +303,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
                 </> : <button type="button" className="tar-enlace" onClick={() => setQuitando(abierta.id)}>Quitar esta renta</button>}
               </div>
             )}>
+            <SabeEnPanel r={abierta} s={M.sabe.get(abierta.id) ?? null} ejercicio={ejercicio} libros={guia.get(tarjeta.id)?.libros ?? false} />
             {ejercicio >= PRIMER_EJERCICIO && abierta.estado !== 'presentada' && abierta.estado !== 'rectificada' && <PrerentaEnPanel p={M.prerentas.get(abierta.id) ?? null} ocupado={ocupado} alCalcular={() => calcularUna(abierta)} />}
             <FamiliaEnPanel cuenta={cuenta} r={abierta} ejercicio={ejercicio} alCambiar={(personas) => setFamilia({ r: abierta, personas })} />
           </PanelEmbudo>
