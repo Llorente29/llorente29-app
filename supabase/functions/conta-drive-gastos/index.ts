@@ -20,6 +20,9 @@
 // LOT1 (23/12): las carpetas que encontró Sumied se leen por lotes, a mitad de precio (./lotes.ts). Cada vuelta del reloj recoge primero lo que ha
 // llegado y después manda más. Para volver a leerlas en el acto, sin desplegar: DRIVE_SIN_LOTES = 1 (lo ya mandado se sigue recogiendo).
 //
+// DRV2 (24/12): si hay un rastreo pedido (conta_drive_rastreo), esa vuelta del reloj es para él: mira los nombres de todas las carpetas que alcanza el
+// permiso del despacho y apunta las que pueden ser de los clientes sin carpeta (_shared/drive/rastreo.ts). No enciende ninguna lectura.
+//
 // verify_jwt = false (config.toml): el reloj no trae token; a una persona se la comprueba dentro, con su token.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -28,6 +31,7 @@ import { falloDeLlamada, type ClaseFallo } from "../_shared/lecturaFallo.ts";
 import { accesoDrive, bajarDeDrive, carpetaDelEnlace, claveDeServicio, FalloDrive, listarCarpeta, nombreDeCarpeta } from "../_shared/drive/lector.ts";
 import { acceso as accesoDespacho, renombrar, subcarpetas } from "../_shared/drive/escritor.ts";
 import { buscarParaLeer, porQueNoSeLee, type PorBuscar } from "../_shared/drive/aPunto.ts";
+import { ficherosDesde, rastrear, todasLasCarpetas, type SinCarpeta } from "../_shared/drive/rastreo.ts";
 import { estadoNuevo, estadoValido, type EstadoLote } from "../_shared/lecturaLote.ts";
 import { recogerPendientes, type FicheroMandado, type Pendiente, type PuertoLotes, type Vuelta } from "./lotes.ts";
 import { pasarCarpeta, type Carpeta, type EstadoFichero, type PuertoDrive, type Visto } from "./pasada.ts";
@@ -235,6 +239,36 @@ async function buscarCarpetas(sb: Sb, permiso: (cuenta: string) => Promise<strin
   return r;
 }
 
+/** DRV2 · El rastreo pedido, si hay alguno. null: no había. */
+async function hacerRastreo(sb: Sb, permiso: (cuenta: string) => Promise<string>, empezo: number): Promise<Record<string, unknown> | null> {
+  const { data: t, error } = await sb.rpc("_conta_drive_rastreo_tomar");
+  if (error) { console.error(`conta-drive-gastos · tomar el rastreo: ${error.code}`); return null; }
+  if (!t) return null;
+  const x = t as { id: string; account_id: string; madre: string; desde: string; clientes: SinCarpeta[]; ocupadas: string[] };
+  const acabar = async (resumen: unknown, candidatas: unknown, fallo: string | null) => {
+    const { error: e } = await sb.rpc("_conta_drive_rastreo_acabar", { p_id: x.id, p_resumen: resumen, p_candidatas: candidatas, p_fallo: fallo });
+    if (e) throw new Error(`guardar el rastreo: ${e.message}`);
+  };
+  try {
+    const token = await permiso(x.account_id);
+    const carpetas = await todasLasCarpetas(fetch, token, Date.now, empezo + 70_000);
+    const ficheros = await ficherosDesde(fetch, token, x.desde, Date.now, empezo + TOPE_MS);
+    const candidatas = rastrear({ carpetas: carpetas.filas, ficheros, madre: x.madre, ocupadas: new Set(x.ocupadas), clientes: x.clientes });
+    const resumen = {
+      carpetas: carpetas.filas.length, carpetas_completas: carpetas.completa, ficheros: ficheros.filas.length, ficheros_completos: ficheros.completa,
+      sueltas_en_clientes: carpetas.filas.filter((c) => c.padre === x.madre).length, unidades: new Set(carpetas.filas.map((c) => c.unidad).filter(Boolean)).size,
+      clientes: x.clientes.length, con_candidata: new Set(candidatas.map((c) => c.company_id)).size, desde: x.desde, ms: Date.now() - empezo,
+    };
+    await acabar(resumen, candidatas, null);
+    return resumen;
+  } catch (e) {
+    const fallo = (e as Error).message;
+    console.error(`conta-drive-gastos · rastreo · ${fallo}`);
+    await acabar(null, null, fallo).catch(() => { /* se intenta otra vez dentro de diez minutos */ });
+    return { fallo };
+  }
+}
+
 async function pasar(sb: Sb, c: FilaCarpeta, por: "reloj" | "persona", hastaMs: number, permiso: (cuenta: string) => Promise<string>) {
   const pasada = (await sb.rpc("_conta_drive_tomar", { p_carpeta: c.id, p_por: por })).data as string | null;
   if (!pasada) return { carpeta: c.id, ok: true, texto: "Ya se está pasando esta carpeta: espera un momento." };
@@ -267,12 +301,14 @@ Deno.serve(async (req) => {
   // El reloj: todas las carpetas encendidas, por turno, hasta el tope de tiempo.
   if (body.accion === "reloj") {
     if (!CRON || req.headers.get("x-cron-secret") !== CRON) return json({ ok: false, texto: "No." }, 401);
+    const permiso = permisos(srv);
+    const rastreo = await hacerRastreo(srv, permiso, empezo);
+    if (rastreo) return json({ ok: true, rastreo });
     // LOT1 · Primero, lo mandado en vueltas anteriores. Si falla, la pasada sigue.
     let recogidas = null;
     try { recogidas = await recogerPendientes(puertoLotes(srv), { limite: 200, aLaVez: 5, hastaMs: empezo + RECOGER_HASTA_MS }); } catch (e) {
       console.error(`conta-drive-gastos · recoger los lotes · ${(e as Error).message}`);
     }
-    const permiso = permisos(srv);
     const { data, error } = await srv.from("conta_drive_carpeta").select("id, account_id, folder_id, desde, automatica").eq("activa", true)
       .or(`automatica.eq.false,ultima_pasada_at.is.null,ultima_pasada_at.lt.${new Date(empezo - DESCANSO_AUTOMATICA_MS).toISOString()}`)
       .order("automatica", { ascending: true }).order("ultima_pasada_at", { ascending: true, nullsFirst: true });

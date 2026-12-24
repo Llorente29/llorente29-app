@@ -7,7 +7,7 @@
 //
 //   Paso 1 · ingresos íntegros (+ rentas imputadas) − gastos y reducciones = bases liquidables (0505 + 0510)
 //   Paso 2 · cuota íntegra (0545 + 0546) − deducciones = cuota resultante (0595)
-//   Paso 3 · lo que le toca pagar (0595 + 0612 + 0661) frente a lo que ya tiene a su favor (0609 + 0611 + 0613 + 0660);
+//   Paso 3 · lo que le toca pagar (0595 + 0612 + 0624 + 0637 + 0661) frente a lo que ya tiene a su favor (0609 + 0611 + 0613 + 0623 + 0636 + 0660);
 //            la diferencia es (0670)
 //
 // La hipótesis de §9.3 («cuota = 0587») no cuadra cuando hay deducción del SMI (0414) o de (0588)–(0591), que el motor
@@ -104,13 +104,15 @@ function uno({ resultado: r, inmueblesAlquilados }: CalculoCamino) {
   const aPagar = partes([
     { etiqueta: 'Cuota resultante', casillas: ['0595'], importe: v(c, '0595') },
     { etiqueta: 'Abonos anticipados cobrados', casillas: ['0612'], importe: v(c, '0612') },
-    { etiqueta: 'Casilla 0661', casillas: ['0661'], importe: v(c, '0661') },
+    { etiqueta: 'Discapacidad a cargo, ya cobrado', casillas: ['0624', '0637'], importe: suma(c, ['0624', '0637']) },
+    { etiqueta: 'Familia numerosa, ya cobrado', casillas: ['0661'], importe: v(c, '0661') },
   ])
   const aFavor = partes([
     { etiqueta: 'Retenciones y pagos a cuenta', casillas: ['0609'], importe: v(c, '0609') },
     { etiqueta: 'Maternidad', casillas: ['0611'], importe: v(c, '0611') },
     { etiqueta: 'Guardería', casillas: ['0613'], importe: v(c, '0613') },
-    { etiqueta: 'Casilla 0660', casillas: ['0660'], importe: v(c, '0660') },
+    { etiqueta: 'Discapacidad a cargo', casillas: ['0623', '0636'], importe: suma(c, ['0623', '0636']) },
+    { etiqueta: 'Familia numerosa', casillas: ['0660'], importe: v(c, '0660') },
   ])
   // De dónde salen los gastos: lo íntegro de cada fuente menos su neto; lo que queda, reducciones y compensaciones de la base.
   const bruto = (e: string) => ingresos.find((x) => x.etiqueta === e)?.importe ?? 0

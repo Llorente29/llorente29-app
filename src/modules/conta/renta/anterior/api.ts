@@ -4,9 +4,9 @@
 // conta_renta_anterior_* de 20261224T0915_k3xvyw_ren5_renta_anterior.sql. No manda nada a nadie.
 import { paginasTexto, type PdfJsTexto } from '@/modules/conta/estimacion/justificante130'
 import { pdfjs } from '@/modules/conta/plan/leerFicheros'
-import { rpc } from '@/modules/conta/services/bd'
+import { rpc, tabla } from '@/modules/conta/services/bd'
 import { leerLote, type Cargadas, type Mirada, type NoLeido } from './lote'
-import { leerModelo100, sinRepetir, type RentaAnterior } from './modelo100'
+import { leerModelo100, sinRepetir, type CasaAnterior, type RentaAnterior } from './modelo100'
 
 const TROZO = 100
 
@@ -45,4 +45,15 @@ export async function cargar(cuenta: string, rentas: readonly RentaAnterior[]): 
     }
   }
   return t
+}
+
+/** Las casas de su renta de ese ejercicio. Null: no está en Sumied (o el cliente no tiene NIF). */
+export async function leerCasas(cuenta: string, cliente: string, ejercicio: number): Promise<CasaAnterior[] | null> {
+  const p = await tabla('party').select('tax_id').eq('account_id', cuenta).eq('id', cliente).maybeSingle()
+  if (p.error) throw new Error(`El cliente: ${p.error.message}`)
+  const nif = String((p.data as { tax_id?: string | null } | null)?.tax_id ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
+  if (!nif) return null
+  const r = await tabla('conta_renta_anterior').select('datos').eq('account_id', cuenta).eq('nif', nif).eq('ejercicio', ejercicio).maybeSingle()
+  if (r.error) throw new Error(`Su renta de ${ejercicio}: ${r.error.message}`)
+  return r.data ? ((r.data as { datos: { casas?: CasaAnterior[] } }).datos.casas ?? []) : null
 }

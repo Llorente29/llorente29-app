@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1689-1",
+  "pr": 1689,
+  "fecha": "2026-12-24T11:52:39Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "la pre-renta ya cuenta los pagos del 130 que no constan, calculados con los libros, y pide comprobarlos.",
+  "ruta": "/conta/renta/declaraciones"
+ },
+ {
+  "id": "1689-2",
+  "pr": 1689,
+  "fecha": "2026-12-24T11:52:39Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "la pre-renta cuenta las casas y los alquileres de la renta de 2025, y la discapacidad del titular y de sus hijos.",
+  "ruta": "/conta/renta/declaraciones"
+ },
+ {
+  "id": "1689-3",
+  "pr": 1689,
+  "fecha": "2026-12-24T11:52:39Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "el resultado se calcula con los tipos y los mínimos de cada comunidad, menos Ceuta y Melilla.",
+  "ruta": "/conta/renta/declaraciones"
+ }
+]

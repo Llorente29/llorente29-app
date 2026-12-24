@@ -6,6 +6,7 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { rpc } from '@/modules/conta/services/bd'
 import { calcularLibrosRenta, leerDatosEstimacion, leerLibrosRenta, porQueNoSePasa } from '@/modules/conta/estimacion/librosRenta'
 import { pasarLibrosALaRenta } from '@/modules/conta/services/rentaLibrosService'
+import { leerCasas } from '@/modules/conta/renta/anterior/api'
 import { leerFamilia } from '@/modules/conta/renta/mesa/api'
 import { calcularPrerenta, porPersona, type CandidatoPrerenta, type DetallePrerenta, type FilaCandidato, type HechaPrerenta } from './modelo'
 
@@ -37,7 +38,7 @@ export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPr
       hecha.creada ||= p.creada
     }
     const r = calcularPrerenta({
-      ejercicio, codigoPostal: c.codigoPostal, provincia: c.provincia, hoy, familia: await leerFamilia(cuenta, hecha.declaracion!),
+      ejercicio, codigoPostal: c.codigoPostal, provincia: c.provincia, hoy, familia: await leerFamilia(cuenta, hecha.declaracion!), casasAntes: await leerCasas(cuenta, c.cliente, ejercicio - 1),
       empresas: empresas.map((x) => ({ actividades: x.renta.actividades, pagos: x.pagos, reciente: x.reciente })),
     })
     await rpc<void>('conta_renta_prerenta_guardar', { p_declaracion: hecha.declaracion, p_resultado_cents: r.resultado, p_reglas: r.reglas, p_detalle: r.detalle })
