@@ -1,0 +1,5 @@
+# SQB1 · los frenos del guardado solo de las facturas de QBO (Julio, 24/12: «Enciéndelo»).
+# Rama claude-project-thread-yeaaa0. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. CAMBIA 1 función con su respaldo y crea 1, solo del servicio.
+# No escribe en ninguna fila ni enciende ninguna empresa. Nada va a clientes ni a ERP10 y nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/sqb1-frenos-qbo-solas.sql
+supabase/migrations/20261225T0100_yeaaa0_sqb1_frenos_qbo_solas.sql
