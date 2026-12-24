@@ -43,6 +43,14 @@ begin
   perform set_config('request.jwt.claims', ella, true);
   select * into r from public.conta_renta_prerenta_candidatos(c, 2025) x where x.cliente = p1;
   if r.company_id is distinct from co or r.regimen <> 'directa_simplificada' or r.codigo_postal <> '28001' or r.declaracion_id is not null then raise exception 'PRUEBA REN4 · 2: %', r; end if;
+  -- Sin código postal en la empresa, el de su ficha de cliente; y sin provincia en ninguna de las dos, la de ERP10.
+  update public.company set fiscal_postal_code = null, fiscal_province = null where id = co;
+  update public.conta_despacho_empresa set erp10 = '{"provincia": "MADRID"}' where company_id = co and account_id = c;
+  insert into public.customer_fiscal (party_id, account_id, fiscal_postal_code) values (p1, c, '28002')
+    on conflict (party_id) do update set fiscal_postal_code = excluded.fiscal_postal_code, fiscal_province = null;
+  select * into r from public.conta_renta_prerenta_candidatos(c, 2025) x where x.cliente = p1;
+  if r.codigo_postal is distinct from '28002' or r.provincia is distinct from 'MADRID' then raise exception 'PRUEBA REN4 · 2: el domicilio: %', r; end if;
+  update public.company set fiscal_postal_code = '28001' where id = co;
   update public.company_tax_profile set tax_regime = 'objetiva' where company_id = co;
   if (select x.regimen from public.conta_renta_prerenta_candidatos(c, 2025) x where x.cliente = p1) <> 'objetiva' then raise exception 'PRUEBA REN4 · 2: los de módulos no salen.'; end if;
   update public.company_tax_profile set tax_regime = 'plan_general' where company_id = co;
