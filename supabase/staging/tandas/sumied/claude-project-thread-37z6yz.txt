@@ -1,0 +1,3 @@
+# SUB1 · lo de los autónomos sube solo a Cegid sin duplicar (0200).
+supabase/migrations/20261225T0200_37z6yz_sub1_subida_sola_sin_duplicar.sql
+supabase/staging/sql/20261225_37z6yz_sub1_subida_sola_sin_duplicar_prueba.sql

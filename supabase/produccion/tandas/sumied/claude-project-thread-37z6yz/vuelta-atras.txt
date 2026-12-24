@@ -1,0 +1,3 @@
+# SUB1 · la vuelta atrás: las empresas que encendió Sumied, como estaban; la traída, en «mirar»; las seis funciones, como estaban. Lo ya subido o entrado se queda.
+cuenta: scripts/conta/produccion/cuentas/sub1-subida-sola.sql
+supabase/vuelta-atras/20261225T0200_37z6yz_sub1_subida_sola_sin_duplicar.down.sql

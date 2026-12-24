@@ -105,6 +105,8 @@ describe('ESP7 · cómo queda en la cola', () => {
     expect(comoQueda(estaba, x('a', 83), true).estado).toBe('sin_pdf')
     expect(comoQueda(estaba, x('a', 83), false).estado).toBe('hecha')
     expect(comoQueda(entra(90, { estado: 'ya_estaba', pdf: undefined }), x('a', 83), true).estado).toBe('hecha')
+    // SUB1 · Con el siguiente libre, porque el suyo es de otra: también es la que escribió Sumied.
+    expect(comoQueda(entra(90, { estado: 'ya_estaba', pdf: undefined, cortada: true }), x('a', 83), true).estado).toBe('sin_pdf')
   })
 })
 
