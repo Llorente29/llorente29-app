@@ -40,13 +40,13 @@ for (const cod of CODIGOS) {
   try {
     const gs = await leer('/api/grupogastos')
     uno(`c${cod}.cat.n`, gs.length)
-    for (const g of gs) {
-      const id = Object.entries(g).find(([x]) => /codigo|^grupo/i.test(x))?.[1]
-      if (![18, 19, 20, 29, 30].includes(num(id))) continue
-      for (const [x, v] of Object.entries(g)) {
-        if (typeof v === 'string' && !/^\d{1,3}$/.test(v.trim())) uno(`c${cod}.cat.g${num(id)}.${x}.texto`, v.trim().length)
-        else uno(`c${cod}.cat.g${num(id)}.${x}`, num(v))
-      }
+    // Su código es el primer campo que es un número entero; de cada uno, lo que no es texto. «iva» y «deducible», si su nombre lo dice.
+    for (const [i, g] of gs.entries()) {
+      if (i < 1) for (const [x, v] of Object.entries(g)) sal(`c${cod}.cat.campo.${x}.${typeof v}`.slice(0, 48), 1)
+      const t = JSON.stringify(g)
+      if (!/iva|suplid|tribut|deducib/i.test(t.replace(/"[^"]*":/g, ''))) continue
+      for (const [x, v] of Object.entries(g)) sal(`c${cod}.cat.f${i}.${x}`.slice(0, 48), typeof v === 'string' && !/^\s*\d{1,3}\s*$/.test(v) ? -v.trim().length : num(v))
+      sal(`c${cod}.cat.f${i}.dice_iva_soportado`, /iva soportado/i.test(t) ? 1 : 0)
     }
   } catch (e) { fallo('grupos', e) }
   for (const ej of EJS) {
