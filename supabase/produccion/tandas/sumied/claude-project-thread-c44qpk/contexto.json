@@ -1,0 +1,16 @@
+{
+ "_que": "AUD1 · la 1052: protección por filas en dos tablas abiertas sin sesión. No está medido en producción desde aquí: el contexto de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-24T10:52Z",
+ "tanda": {
+  "supabase/migrations/20261224T1052_c44qpk_dos_tablas_rls.sql": "d6c44705260118ec5a5419ff1cfeed83"
+ },
+ "contexto": {
+  "tablas": ["public.conta_s01q_tienda_antes", "public.football_team_city"],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}
