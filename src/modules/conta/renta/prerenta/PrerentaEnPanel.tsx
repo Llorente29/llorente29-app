@@ -16,6 +16,8 @@ export default function PrerentaEnPanel({ p, ocupado, alCalcular }: { p: Prerent
         {p.resultado_cents == null ? <p>{d.porque}</p> : <p className="mesa-pre-cifra">{textoAproximado(p.resultado_cents, d.sin130)}</p>}
         <dl className="tp-hechos">
           <dt>Rendimiento neto</dt><dd>{euros(d.rendimiento)}</dd>
+          {!!d.alquileres && <><dt>Alquileres</dt><dd>{euros(d.alquileres)}</dd></>}
+          {!!d.imputado && <><dt>Otras casas</dt><dd>{euros(d.imputado)}</dd></>}
           {d.cuota != null && <><dt>Lo que le toca</dt><dd>{euros(d.cuota)}</dd></>}
           <dt>Retenciones</dt><dd>{euros(d.retenciones)}</dd>
           {(d.pagado > 0 || !d.estimado) && <><dt>Pagado con los 130</dt><dd>{euros(d.pagado)}</dd></>}

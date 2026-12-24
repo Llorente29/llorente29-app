@@ -152,6 +152,24 @@ describe('REN4 · el cálculo', () => {
   })
 })
 
+describe('REN7 · las casas y los alquileres, como en la renta anterior', () => {
+  it('suben el resultado lo que dice el motor y se pide confirmarlos', () => {
+    const casasAntes = [{ uso: 'habitual' as const, porcentaje: 50 }, { uso: 'disposicion' as const, imputada: 800_00 }, { uso: 'alquilada' as const, neto: 2_400_00 }, { uso: 'disposicion' as const, imputada: 999_00, delConyuge: true as const }]
+    const r = calcularPrerenta(entrada({ casasAntes })), sin = calcularPrerenta(entrada())
+    const m = calcular({ '0171': 30_000_00, '0186': 3_000_00, '0155': 800_00, '0156': 2_400_00, '0599': 1_500_00, '0604': 2_750_00 }, { edad: 46, ccaa: 'MADRID', modalidad: 'simplificada' }, PARAMETROS_2025).casillas
+    expect(r.resultado).toBe(m['0670'])
+    expect(r.resultado!).toBeGreaterThan(sin.resultado!)
+    expect(r.detalle).toMatchObject({ imputado: 800_00, alquileres: 2_400_00 })
+    expect(r.detalle.faltan).toEqual(expect.arrayContaining(['Confirmar que sus casas y alquileres siguen como en 2025', 'Bancos e inversiones']))
+    expect(r.detalle.notas).toContain('Sus alquileres cuentan como en 2025: 2.400 € netos.')
+  })
+  it('una casa sin importe no se inventa, y sin la renta anterior todo sigue pendiente', () => {
+    expect(calcularPrerenta(entrada({ casasAntes: [{ uso: 'alquilada', ingresos: 9_000_00 }] })).detalle.faltan).toContain('Una casa de su renta de 2025 sin importe leído: no se cuenta')
+    expect(calcularPrerenta(entrada({ casasAntes: null })).detalle.faltan).toContain('Casas, alquileres, bancos e inversiones')
+    expect(calcularPrerenta(entrada({ casasAntes: [] })).resultado).toBe(calcularPrerenta(entrada()).resultado)
+  })
+})
+
 describe('REN4 · en bloque y en la mesa', () => {
   const fila = (c: Partial<FilaCandidato>): FilaCandidato => ({ cliente: 'c1', nombre: 'Ana Inventada', company_id: 'e1', regimen: 'directa_simplificada', codigo_postal: '28001', provincia: null, activo: true, declaracion_id: null, estado: null, ...c })
   it('una persona, una fila; módulos y presentadas salen al final con su porqué (regla 7)', () => {

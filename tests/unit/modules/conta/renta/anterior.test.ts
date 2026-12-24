@@ -14,7 +14,8 @@ const HIJOS = [
   'Apellidos y nombre', 'INVENTADO TRES', '0076', 'Fecha de nacimiento', '09/10/2020', '0077']
 const CASAS = [
   'Contribuyente titular', 'Declarante', '0062', 'Porcentaje de propiedad', '50,00', '0063', 'Referencia catastral', '0000000AA0000A0000AA', '0066', 'Dirección del inmueble', 'CL INVENTADA 1', '0069', 'Vivienda habitual', 'X', '0070',
-  'Contribuyente titular', 'Declarante', '0062', 'Porcentaje de propiedad', '100,00', '0063', 'Arrendamiento', 'X', '0075', 'Ingresos íntegros', '7.200,00', '0102']
+  'Contribuyente titular', 'Declarante', '0062', 'Porcentaje de propiedad', '100,00', '0063', 'Arrendamiento', 'X', '0075', 'Ingresos íntegros', '7.200,00', '0102', 'Rendimiento neto reducido.', '2.400,00', '0154',
+  'Contribuyente titular.', 'CÓNYUGE', '0062', 'A disposición de sus titulares', 'X', '0073', 'Renta inmobiliaria imputada.', '310,50', '0089']
 const COMUNIDAD = ['Tributación conjunta', 'X', '0069', 'en 2025', 'CASTILLA-LA MANCHA', '0070']
 const pagina = (n: number, ...t: string[][]) => [...cabecera(n), ...t.flat(), String(n)]
 const PDF = [PORTADA, pagina(2, DECLARANTE, CONYUGE, COMUNIDAD, HIJOS), pagina(3, CASAS, ['Resultado de la declaración', '-1.234,56', '0670'])]
@@ -31,7 +32,7 @@ describe('leerModelo100', () => {
       // Un hijo sin NIF no se queda con el del anterior.
       { papel: 'descendiente', nombre: 'INVENTADO TRES', nacimiento: '2020-10-09' },
     ])
-    expect(r.datos.casas).toEqual([{ uso: 'habitual', porcentaje: 50, referencia: '0000000AA0000A0000AA', direccion: 'CL INVENTADA 1' }, { uso: 'alquilada', porcentaje: 100, ingresos: 720000 }])
+    expect(r.datos.casas).toEqual([{ uso: 'habitual', porcentaje: 50, referencia: '0000000AA0000A0000AA', direccion: 'CL INVENTADA 1' }, { uso: 'alquilada', porcentaje: 100, ingresos: 720000, neto: 240000 }, { uso: 'disposicion', imputada: 31050, delConyuge: true }])
   })
   it('un salto de página entre un rótulo y su valor no lo pierde', () => {
     const r = leerModelo100([PORTADA, pagina(2, DECLARANTE, ['Apellidos y nombre']), pagina(3, ['INVENTADO UNO', '0014', 'Resultado de la declaración', '10,00', '0670'])])
@@ -58,7 +59,7 @@ describe('la vista previa', () => {
     const f = filasDe([r, otra], [{ nif: '00000000T', cliente: 'x', cliente_nombre: 'Ana', activo: true, ya: true, abierta: true }], 2025)
     expect(f.map(quePasa)).toEqual(['Es la de 2024', 'ya estaba: se sustituye · renta abierta'])
     expect(quePasa(filasDe([r], [], 2025)[0])).toBe('sin ficha de cliente')
-    expect(resumenDeRenta(r)).toBe('Conjunta · Castilla-La Mancha · cónyuge, 2 hijos · 2 inmuebles (1 alquilado)')
+    expect(resumenDeRenta(r)).toBe('Conjunta · Castilla-La Mancha · cónyuge, 2 hijos · 3 inmuebles (1 alquilado)')
   })
   it('un fichero de rentas va entero o no va', () => {
     expect(leerLote(JSON.stringify({ tipo: TIPO_LOTE, rentas: [r] }))).toEqual([r])
