@@ -1,3 +1,5 @@
-# EMB9 · presupuesto por servicios y plantillas de documento; la prueba, detrás. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261224T1100_fpf90x_emb9_presupuesto_por_servicios_y_plantillas.sql
-supabase/staging/sql/20261224_emb9_presupuesto_por_servicios_y_plantillas_prueba.sql
+# EMB10 y EMB11 · envíos a muchos clientes, citas y calendarios; cada prueba, detrás de lo suyo. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261224T1200_fpf90x_emb10_envios.sql
+supabase/staging/sql/20261224_emb10_envios_prueba.sql
+supabase/migrations/20261224T1210_fpf90x_emb11_citas.sql
+supabase/staging/sql/20261224_emb11_citas_prueba.sql
