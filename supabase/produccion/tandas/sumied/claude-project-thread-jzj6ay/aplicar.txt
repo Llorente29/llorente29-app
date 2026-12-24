@@ -1,0 +1,5 @@
+# CAR4 · Ningún correo del CRM a quien aún no ha hecho la bienvenida. Rama claude/project-thread-jzj6ay.
+#
+#   1300  CAMBIA, con su respaldo, una función. No toca ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-jzj6ay.sql
+supabase/migrations/20261224T1300_jzj6ay_car4_correo_solo_con_bienvenida.sql
