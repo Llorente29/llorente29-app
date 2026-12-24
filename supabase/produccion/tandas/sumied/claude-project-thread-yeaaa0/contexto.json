@@ -1,0 +1,33 @@
+{
+ "_que": "SQB1 · los frenos del guardado solo de las facturas de QBO · medido en SOLO LECTURA en producción el 24/12/2026 a las 14:45Z, ANTES de la tanda. Cambia una función con su respaldo (huella de producción igual a la de staging) y crea _conta_factura_freno_cegid, solo del servicio. No escribe en ninguna fila ni enciende ninguna empresa. Nada en el camino del pedido; nada va a clientes ni a ERP10.",
+ "medido": "2026-12-24T14:45Z",
+ "tanda": {
+  "supabase/migrations/20261225T0100_yeaaa0_sqb1_frenos_qbo_solas.sql": "2af0c841a12b3a26ccd54f7f2d8884ef"
+ },
+ "contexto": {
+  "tablas": [
+   "public.supplier_invoice",
+   "public.supplier_invoice_tax",
+   "public.supplier",
+   "public.company",
+   "public.company_account",
+   "public.company_account_link",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.conta_erp10_salida_empresa",
+   "public.conta_erp10_traida_sola",
+   "public.conta_erp10_traida_sola_doc"
+  ],
+  "funciones": [
+   "public._conta_factura_segura(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

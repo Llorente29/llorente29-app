@@ -29,6 +29,7 @@ import { gruposRepartidos } from './erp10EstimacionTraer.ts'
 import { facturaDe, nifLimpio, ordenarTramos, type DocCuadre, type LibroCuadre, type TramoCorto } from './erp10Cuadre.ts'
 import { fechaGasto130, fechaRecibida130 } from './estimacion/modelo130.ts'
 import { numeroFacturaErp10 } from './erp10RecibidaApi.ts'
+import { ivaAlGasto } from './erp10RecibidasLeer.ts'
 import { lineasDe, porTrozos, type ClaveVinculo } from './erp10CuadreSumied.ts'
 import { todas, txt, type Fila } from './erp10LibroLeer.ts'
 
@@ -137,6 +138,8 @@ export function docsRecibidasSumied(e: EntradaRecibidas): DocCuadre[] {
     const baseRet = conBase ? s(f.withholding_base) : 0
     const pctTipo = f.withholding_rate_id ? e.pctRetencion.get(String(f.withholding_rate_id)) : undefined
     const pct = pctTipo != null ? Math.round(pctTipo * 100) : conBase && baseRet !== 0 ? Math.round((Math.abs(ret) / Math.abs(baseRet)) * 10000) : null
+    // REV2 · La nacida en Sumied cuyo I.V.A. no se deduce: su base y su I.V.A. van al gasto, como el grupo 19 de ERP10. De la leída de ERP10 manda su marca (COM1).
+    const nacida = !e.marcas?.has(id) && ivaAlGasto(f)
     const nif = e.sinNifErp10?.has(id) ? null : txt(f.issuer_tax_id) ?? (f.supplier_id ? e.nifProveedor.get(String(f.supplier_id)) ?? null : null)
     out.push({
       libro: 'recibida', ejercicio, actividad: k?.actividad ?? (p.actividadId ? numeroAct.get(p.actividadId) : undefined) ?? e.actividadPorDefecto,
@@ -157,6 +160,7 @@ export function docsRecibidasSumied(e: EntradaRecibidas): DocCuadre[] {
       ...(e.marcas?.get(id)?.criterioCaja ? { criterioCaja: true } : {}),   // CAJ1
       ...(e.marcas?.get(id)?.gasto != null ? { gasto: s(Math.abs(e.marcas.get(id)!.gasto!)) } : {}),
       ...(e.marcas?.get(id)?.ivaGasto != null ? { ivaGasto: s(Math.abs(e.marcas.get(id)!.ivaGasto!)) } : {}),   // COM1
+      ...(nacida ? { gasto: base + cuota + recargo, ivaGasto: cuota + recargo } : {}),
       docId: id, origen: k?.origen ?? 'sumied',
     })
   }
@@ -226,7 +230,7 @@ async function leerClaves(srv: Srv, accountId: string, companyId: string, clase:
   return m
 }
 
-const COLUMNAS_RECIBIDA = 'id, status, doc_kind, invoice_number, invoice_date, created_at, issuer_tax_id, supplier_id, tax_base_total, tax_total, surcharge_total, grand_total, withholding_amount, withholding_base, withholding_rate_id, discarded_at, vat_prorrata'
+const COLUMNAS_RECIBIDA = 'id, status, doc_kind, invoice_number, invoice_date, created_at, issuer_tax_id, supplier_id, tax_base_total, tax_total, surcharge_total, grand_total, withholding_amount, withholding_base, withholding_rate_id, discarded_at, vat_prorrata, vat_non_deductible, vat_non_deductible_reason'
 
 /** Las recibidas del libro de gastos de un ejercicio (nacidas aquí y traídas de ERP10), con su clave de ERP10. */
 export async function leerRecibidasSumied(srv: Srv, accountId: string, companyId: string, ejercicio: number, ctx: { actividades: ActividadLibro[]; actividadPorDefecto: number; para130?: Para130 }): Promise<DocCuadre[]> {
