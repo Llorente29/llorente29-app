@@ -37,7 +37,8 @@ export default function MandarPresupuesto({ cuenta, t, pasos, campos, conversaci
   const [preparando, setPreparando] = useState(false)
 
   const empresas = formasQ.data ?? []
-  const empresa = empresas.find((e) => e.id === empresaId) ?? empresas.find(puedeCobrar) ?? null
+  // Se propone solo la primera, la del despacho: si no puede cobrar, se elige; nunca otra por su cuenta.
+  const empresa = empresas.find((e) => e.id === empresaId) ?? empresas.slice(0, 1).find(puedeCobrar) ?? null
   const forma = empresa ? (formaElegida === 'enlace' && empresa.enlace ? 'enlace' : formaElegida === 'transferencia' && empresa.iban ? 'transferencia' : formaDe(empresa)) : null
   const via = usePorDonde(t.id, conversaciones), { elegidos, listos } = via
 

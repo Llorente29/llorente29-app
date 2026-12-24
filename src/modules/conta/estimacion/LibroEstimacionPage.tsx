@@ -207,7 +207,7 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
             )}
             {libro && (
               <div className="au-caja" data-tono="info"><span className="au-ic">i</span>
-                <div>{tipo === 'ingresos' ? 'Ingresos computables' : 'Gastos deducibles'} del periodo: <b>{eur(libro.computable)} €</b> (los grupos que van a la casilla {tipo === 'ingresos' ? '01' : '02'} del 130{tipo === 'gastos' ? ', sin el 5 % de difícil justificación' : ''}).{' '}
+                <div>{tipo === 'ingresos' ? 'Ingresos computables' : 'Gastos deducibles'} del periodo: <b>{eur(libro.computable)} €</b> (los grupos que van a la casilla {tipo === 'ingresos' ? '01' : '02'} del 130{tipo === 'gastos' ? ', sin la difícil justificación' : ''}).{' '}
                   <button type="button" className="au-enlace" onClick={() => navegar(`${rutaConta(CONTA.rutas.estModelo130)}?anio=${anio}&t=${t}`)}>Ver el 130</button></div>
               </div>
             )}

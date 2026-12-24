@@ -35,9 +35,9 @@ function caso(ingresos: Anotacion[], gastos: Anotacion[], o: { regimen?: Entrada
   const lg = armarLibro({ tipo: 'gastos', facturas: [], otros: [], puestos: new Map(), actividades, reglas, grupos: GG, extras: gastos })
   const regimen = o.regimen ?? 'directa_simplificada'
   const tecleada = o.tecleada ?? new Map<string, number>()
-  const r130 = calcular130({ regimen, trimestre: 4, ingresosComputables: li.computable, retenciones: 0, gastosComputables: lg.computable,
+  const r130 = calcular130({ regimen, ejercicio: 2025, trimestre: 4, ingresosComputables: li.computable, retenciones: 0, gastosComputables: lg.computable,
     amortizacionAnual: [...tecleada.values()].reduce((s, x) => s + x, 0), anteriores: [], rendimientoAnterior: null })
-  const r = rendimientoRenta({ regimen, actividades, ingresos: li.anotaciones, gastos: lg.anotaciones, gruposIngresos: GI, gruposGastos: GG,
+  const r = rendimientoRenta({ regimen, ejercicio: 2025, actividades, ingresos: li.anotaciones, gastos: lg.anotaciones, gruposIngresos: GI, gruposGastos: GG,
     amortizacionTecleada: tecleada, del130: { ingresos: r130.casillas['01'], gastosSinDificil: r130.casillas['02'] - r130.desglose.dificil } })
   return { r, r130 }
 }
@@ -179,7 +179,7 @@ describe('REN1 · grupos de ERP10 → casillas del modelo 100', () => {
 
   it('si no cuadra con el 130 lo dice delante, en rojo', () => {
     const e = caso([an({ grupo: '01', base: 1_000_000 })], [])
-    const r = rendimientoRenta({ regimen: 'directa_simplificada', actividades: [A1], ingresos: [an({ grupo: '01', base: 1_000_000 })], gastos: [],
+    const r = rendimientoRenta({ regimen: 'directa_simplificada', ejercicio: 2025, actividades: [A1], ingresos: [an({ grupo: '01', base: 1_000_000 })], gastos: [],
       gruposIngresos: GI, gruposGastos: GG, amortizacionTecleada: new Map(), del130: { ingresos: e.r.cuadre130.ingresos + 1, gastosSinDificil: 0 } })
     expect(r.cuadre130.cuadra).toBe(false)
     expect(r.avisos[0].tono).toBe('mal')
@@ -187,7 +187,7 @@ describe('REN1 · grupos de ERP10 → casillas del modelo 100', () => {
   })
 
   it('en módulos no se calcula desde los libros', () => {
-    expect(() => rendimientoRenta({ regimen: 'objetiva', actividades: [A1], ingresos: [], gastos: [], gruposIngresos: GI, gruposGastos: GG, amortizacionTecleada: new Map(), del130: { ingresos: 0, gastosSinDificil: 0 } }))
+    expect(() => rendimientoRenta({ regimen: 'objetiva', ejercicio: 2025, actividades: [A1], ingresos: [], gastos: [], gruposIngresos: GI, gruposGastos: GG, amortizacionTecleada: new Map(), del130: { ingresos: 0, gastosSinDificil: 0 } }))
       .toThrow(/módulos/)
   })
 })

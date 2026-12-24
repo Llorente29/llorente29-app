@@ -15,6 +15,7 @@ import { anotacionesExistencias, type Existencias } from './estimacion/existenci
 import { amortizacionFichas, anotacionesPersonal, type Bien, type Personal } from './estimacion/bienes.ts'
 import { limitesTrimestre, type Trimestre } from './estimacion/libro.ts'
 import type { Regimen } from './estimacion/regimen.ts'
+import { porcentaje130, type Referencia130 } from './estimacion/pagoFraccionado130.ts'
 
 /** El catálogo de grupos: código → si computa para una casilla del 130 (casilla130 no vacía). */
 export type CatalogoComputa = ReadonlyMap<string, boolean>
@@ -34,6 +35,10 @@ export interface Datos130 {
   existencias?: readonly Existencias[]
   /** Los 130 presentados del año (cualquier trimestre; se usan los anteriores al calculado). */
   presentados: readonly Presentado[]
+  /** P27 · La Renta de dos años antes (cifra de negocios…): decide el 19 % o el 20 % de la casilla 04, como en la pantalla. */
+  renta?: Referencia130 | null
+  /** P27 · La llave de 2027 del RDL 43/2026. Sin poner: RDL_43_2026_CONVALIDADO (lo cambian las pruebas). */
+  llave2027?: boolean
 }
 
 export interface Libro130 { ingresosComputables: number; retenciones: number; gastosComputables: number }
@@ -80,9 +85,10 @@ export function libro130(docs: readonly DocCuadre[], d: Datos130, ejercicio: num
 export function casillas130De(docs: readonly DocCuadre[], d: Datos130, ejercicio: number, trimestre: Trimestre): Casillas {
   const l = libro130(docs, d, ejercicio, trimestre)
   return calcular130({
-    regimen: d.regimen, trimestre, ingresosComputables: l.ingresosComputables, retenciones: l.retenciones, gastosComputables: l.gastosComputables,
+    regimen: d.regimen, ejercicio, trimestre, ingresosComputables: l.ingresosComputables, retenciones: l.retenciones, gastosComputables: l.gastosComputables,
     amortizacionAnual: d.amortizacionAnual, amortizacionFichas: amortizacionFichas(d.bienes, ejercicio, trimestre, d.anioEnCurso),
     anteriores: d.presentados.filter((p) => p.trimestre < trimestre), rendimientoAnterior: d.rendimientoAnterior,
+    porcentajePago: porcentaje130(ejercicio, d.renta ?? null, d.llave2027).porcentaje,
   }).casillas
 }
 

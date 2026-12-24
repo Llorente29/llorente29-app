@@ -19,18 +19,16 @@
 //
 // REGLA 1 (espejo de ERP10): la suma de los ingresos (0180) de todas las actividades es la casilla 01 del 130 del 4T, y la de
 // los gastos antes de la difícil justificación es su casilla 02 sin el 5 %. Se comprueba (`cuadre130`) y la pantalla lo dice.
-// La difícil justificación va por actividad (art. 30.2.4.ª RIRPF: 5 % del rendimiento positivo de cada una, tope de 2.000 € por
+// La difícil justificación va por actividad (art. 30.2.4.ª RIRPF: un % del rendimiento positivo de cada una, con un tope por
 // contribuyente repartido en proporción, como el motor de Renta); el 130 la calcula sobre el total: con una sola actividad, o
-// todas en positivo, es la misma. El porcentaje y el tope, los del 130 (TOPE_DIFICIL): cuando DJ1 (#1327) ponga el del año,
-// cambian los dos a la vez.
+// todas en positivo, es la misma. DJ1: el porcentaje y el tope del ejercicio salen de la misma tabla que el 130
+// (dificilJustificacion.ts), y la Renta usa los del año entero (los del 4T del 130).
 //
 // Importes en céntimos. Puro: sin red ni base.
 
 import { computaDe, computaPorGrupo, eur, type ActividadLibro, type Anotacion, type Grupo } from './libro.ts'
-import { TOPE_DIFICIL } from './modelo130.ts'
+import { dificilJustificacionDe, type DificilJustificacion } from './dificilJustificacion.ts'
 import type { Regimen } from './regimen.ts'
-
-export const PORCENTAJE_DIFICIL = 5
 
 /** Grupo de ingresos de ERP10 → casilla del modelo 100. */
 export const CASILLA_INGRESOS: Readonly<Record<string, string>> = {
@@ -116,12 +114,16 @@ export interface ResultadoRenta {
   noComputan: LineaRenta[]
   avisos: AvisoRenta[]
   totales: { ingresos: number; gastos: number; dificil: number; rendimiento: number }
+  /** DJ1 · El porcentaje, el tope y la norma de la difícil justificación del año. */
+  dificilRegla: DificilJustificacion
   /** REGLA 1 · Lo mismo que el 130 del 4T: ingresos = su 01; gastos antes del 5 % = su 02 sin el 5 %. */
   cuadre130: { ingresos: number; gastos: number; ingresosRenta: number; gastosRenta: number; cuadra: boolean }
 }
 
 export interface EntradaRenta {
   regimen: Regimen
+  /** DJ1 · El año de la Renta: decide el porcentaje y el tope de la difícil justificación. */
+  ejercicio: number
   actividades: readonly ActividadLibro[]
   /** Las anotaciones del libro de ingresos del año (todo el año: el 130 del 4T acumulado). */
   ingresos: readonly Anotacion[]
@@ -247,14 +249,15 @@ export function rendimientoRenta(e: EntradaRenta): ResultadoRenta {
     if (modalidad === 'normal') { c['0220'] = c['0218'] + (c['0219'] ?? 0); c['0224'] = c['0180'] - c['0220'] }
     else c['0221'] = c['0180'] - c['0218']
   }
-  // Difícil justificación (simplificada): 5 % de cada (0221) positiva, tope por contribuyente repartido en proporción.
+  // Difícil justificación (simplificada): el % del año de cada (0221) positiva, tope por contribuyente repartido en proporción.
+  const dj = dificilJustificacionDe(e.ejercicio)
   if (modalidad === 'simplificada') {
-    const brutos = lista.map((b) => (b.casillas['0221'] > 0 ? Math.round((b.casillas['0221'] * PORCENTAJE_DIFICIL) / 100) : 0))
+    const brutos = lista.map((b) => (b.casillas['0221'] > 0 ? Math.round((b.casillas['0221'] * dj.porcentaje) / 100) : 0))
     const total = brutos.reduce((s, x) => s + x, 0)
-    let resto = Math.min(total, TOPE_DIFICIL)
+    let resto = Math.min(total, dj.tope)
     const ultima = brutos.reduce((u, x, k) => (x > 0 ? k : u), -1)
     lista.forEach((b, k) => {
-      const parte = total <= TOPE_DIFICIL || brutos[k] === 0 ? brutos[k] : k === ultima ? resto : Math.round((TOPE_DIFICIL * brutos[k]) / total)
+      const parte = total <= dj.tope || brutos[k] === 0 ? brutos[k] : k === ultima ? resto : Math.round((dj.tope * brutos[k]) / total)
       resto -= parte
       b.casillas['0222'] = parte
       b.casillas['0223'] = b.casillas['0218'] + parte
@@ -266,12 +269,13 @@ export function rendimientoRenta(e: EntradaRenta): ResultadoRenta {
   // El 130 cuenta las provisiones (grupo 28) en la 02 también en simplificada: el cuadre las suma para comparar igual.
   const gastosRenta = tot('0218') + tot('0219') + nProv.reduce((s, l) => s + l.importe, 0)
   const cuadra = ingresosRenta === e.del130.ingresos && gastosRenta === e.del130.gastosSinDificil
-  if (!cuadra) avisos.unshift({ tono: 'mal', texto: `No cuadra con el 130 del 4T: ingresos ${eur(ingresosRenta)} € frente a ${eur(e.del130.ingresos)} € de su 01; gastos ${eur(gastosRenta)} € frente a ${eur(e.del130.gastosSinDificil)} € de su 02 sin el 5 %.` })
+  if (!cuadra) avisos.unshift({ tono: 'mal', texto: `No cuadra con el 130 del 4T: ingresos ${eur(ingresosRenta)} € frente a ${eur(e.del130.ingresos)} € de su 01; gastos ${eur(gastosRenta)} € frente a ${eur(e.del130.gastosSinDificil)} € de su 02 sin la difícil justificación.` })
   return {
     actividades: lista,
     noComputan,
     avisos,
     totales: { ingresos: ingresosRenta, gastos: tot('0218') + tot('0219'), dificil: tot('0222'), rendimiento: tot('0224') },
+    dificilRegla: dj,
     cuadre130: { ingresos: e.del130.ingresos, gastos: e.del130.gastosSinDificil, ingresosRenta, gastosRenta, cuadra },
   }
 }

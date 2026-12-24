@@ -16,8 +16,7 @@ import { excelTabla } from '@/modules/conta/libros/exportar'
 import { pasarLibrosALaRenta } from '@/modules/conta/services/rentaLibrosService'
 import { eur } from './libro'
 import { calcularLibrosRenta, leerLibrosRenta, porQueNoSePasa } from './librosRenta'
-import { TOPE_DIFICIL } from './modelo130'
-import { PORCENTAJE_DIFICIL, TEXTO_CASILLA, type ActividadRenta } from './renta'
+import { TEXTO_CASILLA, type ActividadRenta } from './renta'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
@@ -113,7 +112,7 @@ export default function RentaEstimacionPage() {
                     {calculadas.map((k) => (
                       <tr key={k} className={k === '0224' ? 'au-tot' : undefined}>
                         <td>{k}</td><td>{TEXTO_CASILLA[k]}</td><td className="au-num">{eur(a.casillas[k] ?? 0)}</td>
-                        <td>{k === '0222' ? `${PORCENTAJE_DIFICIL} % de (0221) si es positiva, máximo ${eur(TOPE_DIFICIL)} € por titular (art. 30.2.4.ª RIRPF)` : ''}</td>
+                        <td>{k === '0222' ? `${r.dificilRegla.porcentaje} % de (0221) si es positiva, máximo ${eur(r.dificilRegla.tope)} € por titular (${r.dificilRegla.norma})` : ''}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -125,7 +124,7 @@ export default function RentaEstimacionPage() {
             <h2>Cuadre con el 130</h2>
             {r && (r.cuadre130.cuadra
               ? <div className="au-caja" data-tono="ok" data-prueba="cuadre-renta"><span className="au-ic">✓</span>
-                <div>Lo mismo que el 130 del 4T de {anio}: ingresos {eur(r.cuadre130.ingresos)} € (su 01) y gastos {eur(r.cuadre130.gastos)} € (su 02 sin el 5 %).</div></div>
+                <div>Lo mismo que el 130 del 4T de {anio}: ingresos {eur(r.cuadre130.ingresos)} € (su 01) y gastos {eur(r.cuadre130.gastos)} € (su 02 sin la difícil justificación).</div></div>
               : <div className="au-caja" data-tono="mal" data-prueba="cuadre-renta"><span className="au-ic">!</span>
                 <div>No cuadra con el 130 del 4T: ingresos {eur(r.cuadre130.ingresosRenta)} € frente a {eur(r.cuadre130.ingresos)} €; gastos {eur(r.cuadre130.gastosRenta)} € frente a {eur(r.cuadre130.gastos)} €.</div></div>)}
             {r && <>
