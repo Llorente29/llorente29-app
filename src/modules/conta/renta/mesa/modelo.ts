@@ -138,7 +138,8 @@ export function errorFamilia(modalidad: Modalidad, ps: readonly PersonaRenta[], 
 }
 export const paraGuardar = (ps: readonly PersonaRenta[]) => ps.map((p) => ({
   ...(p.id ? { id: p.id } : {}), papel: p.papel, nombre: p.nombre.trim(), nacimiento: p.nacimiento || null, fallecimiento: p.fallecimiento || null, discapacidad: p.discapacidad,
-  ...(p.papel === 'declarante' ? { datos: { comunidad: p.comunidad || null } } : {}),
+  // «persona»: lo que se guarda a mano deja de ser lo que puso Sumied con la renta anterior, y ya no se quita sin avisar.
+  datos: { origen: 'persona', ...(p.papel === 'declarante' ? { comunidad: p.comunidad || null } : {}) },
 }))
 /** La edad al acabar el ejercicio: es la que mira Hacienda para los mínimos. */
 export const edadAlCierre = (nacimiento: string, ejercicio: number): number | null => (/^\d{4}-/.test(nacimiento) ? ejercicio - Number(nacimiento.slice(0, 4)) : null)
