@@ -1,8 +1,8 @@
 {
- "_que": "Frango · bloque 3, los dos bancos y la nómina de octubre · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T23:05Z",
+ "_que": "Frango · los dos extractos en Bancos, conciliados · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-23T23:30Z",
  "tanda": {
-  "supabase/migrations/20261224T0530_3870ds_frango_bancos_y_nomina_octubre.sql": "b5f632fa67f852e4ca5e52da26315ff8"
+  "supabase/migrations/20261224T0610_3870ds_frango_bancos_conciliados.sql": "18f07dd87ee3f0299c1c6035aced9295"
  },
  "contexto": {
   "tablas": [

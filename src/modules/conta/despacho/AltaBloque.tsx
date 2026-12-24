@@ -1,7 +1,8 @@
 // src/modules/conta/despacho/AltaBloque.tsx
 //
 // ALT7d · Despacho › Semáforo de autónomos › «Alta en bloque» (ALT7_especificacion.md §7). Solo administradores.
-//   · Botón «Dar de alta los N que pueden pasar» → ventana de confirmación (tabla con la modalidad, la frase exacta, «Sí» / «Cancelar»).
+//   · Lista de los que no están en Sumied, con casillas (ninguna marcada de entrada), más facturas esperando primero, y «Para mirar después».
+//   · Botón «Dar de alta los N marcados» → ventana de confirmación (tabla con la modalidad, la frase exacta, «Sí» / «Cancelar»).
 //   · Panel con TODOS los lotes (regla 7), el último arriba, y por ítem su estado, paso, causa, documentos, PDF y cuadre.
 //   · «Anular lo que falta», «Seguir» (lote parado) y «Pasar a salida real» (ítem en prueba). Cada botón confirma con contenido (regla 8).
 // Esta pantalla NO crea nada sola: crear el lote es siempre el «Sí, dar de alta ya» de una persona.
@@ -13,8 +14,8 @@ import { diaYHora } from '@/lib/fechas'
 import * as api from '@/modules/conta/despacho/api'
 import { NOMBRE_TRAMO, type FilaCalculada } from '@/modules/conta/despacho/semaforo'
 import {
-  candidatosDelLote, causaEnPalabras, documentosTraidos, fraseDeConfirmacion, hayLoteAbierto, itemsDe, modalidadPorDefecto, NOMBRE_ESTADO_ITEM, NOMBRE_ESTADO_LOTE,
-  pasoActual, recuentos, textoDelBoton, textoDelCuadre, textoDelFreno, textoDePdf, type Item, type Lote, type Modalidad,
+  causaEnPalabras, documentosTraidos, fraseDeConfirmacion, hayLoteAbierto, itemsDe, modalidadPorDefecto, NOMBRE_ESTADO_ITEM, NOMBRE_ESTADO_LOTE,
+  paraElegir, pasoActual, porMirar, recuentos, resumenDeEleccion, textoDelBoton, textoDelCuadre, textoDelFreno, textoDePdf, type Eleccion, type Item, type Lote, type Modalidad,
 } from '@/modules/conta/despacho/altaBloque'
 
 type Aviso = { tono: 'bien' | 'mal'; texto: string } | null
@@ -30,13 +31,21 @@ export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: reado
   const recargar = () => Promise.all(['alta-lotes', 'alta-items', 'alta-pdf'].map((k) => qc.invalidateQueries({ queryKey: [k, cuenta] })))
   const fallo = (e: unknown) => setAviso({ tono: 'mal', texto: msg(e) })
 
-  const candidatos = useMemo(() => candidatosDelLote(activos), [activos])
+  const esperando = useQuery({ queryKey: ['alta-esperando', cuenta], queryFn: () => api.leerEsperando(cuenta) })
+  const [marcados, setMarcados] = useState<Set<string>>(new Set())
+  const lista = useMemo(() => paraElegir(activos, esperando.data ?? {}), [activos, esperando.data])
+  // Lo marcado que deja de poder marcarse (ya está dentro, apartado…) deja de contar.
+  const candidatos = useMemo(() => lista.filter((e) => !e.aplazado && !e.porQueNo && marcados.has(e.fila.fila.codigo)).map((e) => e.fila), [lista, marcados])
   const abierto = hayLoteAbierto(lotes.data ?? [])
   const nombresPorCodigo = useMemo(() => new Map(activos.map((x) => [x.fila.codigo, x.fila.nombre ?? '(sin nombre)'])), [activos])
 
   const crear = useMutation({
     mutationFn: (a: { items: { codigo: string; regimen: string }[]; texto: string }) => api.crearLote(cuenta, a.items, a.texto),
-    onSuccess: async (r) => { await recargar(); setConfirmar(false); setAviso({ tono: 'bien', texto: r.texto }) }, onError: (e) => { setConfirmar(false); fallo(e) },
+    onSuccess: async (r) => { await recargar(); setConfirmar(false); setMarcados(new Set()); setAviso({ tono: 'bien', texto: r.texto }) }, onError: (e) => { setConfirmar(false); fallo(e) },
+  })
+  const aplazar = useMutation({
+    mutationFn: (a: { codigo: string; si: boolean }) => api.aplazar(cuenta, a.codigo, a.si),
+    onSuccess: async (r) => { await qc.invalidateQueries({ queryKey: ['sem-lista', cuenta] }); setAviso({ tono: 'bien', texto: r.texto }) }, onError: fallo,
   })
   const anular = useMutation({
     mutationFn: (l: string) => api.anularLote(l),
@@ -55,17 +64,20 @@ export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: reado
     <section className="s-sem-caja" aria-label="Alta en bloque" data-testid="alta-bloque">
       <h2>Alta en bloque</h2>
       <p className="s-sem-apoyo">
-        Los autónomos en verde que aún no están en Sumied se dan de alta solos (de 07:30 a 02:45), en prueba y sin que salga nada a ERP10; los que cuadran al céntimo esperan a que un administrador pulse «Pasar a salida real».
+        Marca quién entra. Los marcados se dan de alta solos (de 07:30 a 02:45), en prueba y sin que salga nada a ERP10; los que cuadran al céntimo esperan a que un administrador pulse «Pasar a salida real».
       </p>
+      {aviso && <p className="s-sem-aviso" data-tono={aviso.tono} role={aviso.tono === 'bien' ? 'status' : 'alert'}>{aviso.texto}</p>}
+      {(lotes.isError || items.isError) && <p className="s-sem-aviso" data-tono="mal" role="alert">{msg(lotes.error ?? items.error)}</p>}
+      {esperando.isError && <p className="s-sem-aviso" data-tono="mal" role="alert">{msg(esperando.error)}</p>}
+      {esperando.isLoading ? <p className="s-sem-apoyo">Cargando…</p>
+        : <Elegir lista={lista} marcados={marcados} alMarcar={setMarcados} ocupado={aplazar.isPending} alAplazar={(codigo, si) => aplazar.mutate({ codigo, si })} />}
       <div className="s-sem-barra" style={{ margin: 'var(--s-2) 0' }}>
         <button type="button" className={clasesBoton({ variante: 'principal' })} disabled={!candidatos.length || abierto || crear.isPending} onClick={() => { setAviso(null); setConfirmar(true) }}
-          title={abierto ? 'Ya hay un lote abierto: espera a que acabe o anúlalo.' : candidatos.length ? undefined : 'No hay ningún autónomo en verde fuera de Sumied.'}>
-          {candidatos.length ? textoDelBoton(candidatos.length) : 'No hay autónomos en verde que dar de alta'}
+          title={abierto ? 'Ya hay un lote abierto: espera a que acabe o anúlalo.' : undefined}>
+          {textoDelBoton(candidatos.length)}
         </button>
         {abierto && <span className="s-sem-apoyo">Ya hay un lote abierto.</span>}
       </div>
-      {aviso && <p className="s-sem-aviso" data-tono={aviso.tono} role={aviso.tono === 'bien' ? 'status' : 'alert'}>{aviso.texto}</p>}
-      {(lotes.isError || items.isError) && <p className="s-sem-aviso" data-tono="mal" role="alert">{msg(lotes.error ?? items.error)}</p>}
 
       {lotes.isLoading ? <p className="s-sem-apoyo">Cargando…</p> : (lotes.data ?? []).length === 0
         ? <p className="s-sem-apoyo">Todavía no se ha preparado ningún lote.</p>
@@ -83,6 +95,50 @@ export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: reado
   )
 }
 
+function Elegir({ lista, marcados, alMarcar, ocupado, alAplazar }: {
+  lista: Eleccion[]; marcados: Set<string>; alMarcar: (s: Set<string>) => void; ocupado: boolean; alAplazar: (codigo: string, si: boolean) => void
+}) {
+  const [buscar, setBuscar] = useState('')
+  const q = buscar.trim().toLowerCase()
+  const visibles = q ? lista.filter((e) => e.fila.fila.codigo.toLowerCase().includes(q) || (e.fila.fila.nombre ?? '').toLowerCase().includes(q)) : lista
+  const alternar = (c: string) => { const n = new Set(marcados); if (n.has(c)) n.delete(c); else n.add(c); alMarcar(n) }
+  const tabla = (filas: Eleccion[], despues: boolean) => (
+    <div className="s-sem-tabla-envoltura" style={{ maxHeight: '60vh', overflowY: 'auto' }}>
+      <table className="s-sem-tabla">
+        <thead><tr>{!despues && <th aria-label="Entra" />}<th>Código</th><th>Nombre</th><th>Facturas esperando</th><th>Qué mirar</th><th aria-label="Acciones" /></tr></thead>
+        <tbody>
+          {filas.map((e) => {
+            const c = e.fila.fila.codigo
+            return (
+              <tr key={c} data-testid={`alta-elegir-${c}`}>
+                {!despues && <td><input type="checkbox" aria-label={`Dar de alta ${c}`} disabled={!!e.porQueNo} checked={!e.porQueNo && marcados.has(c)} onChange={() => alternar(c)} /></td>}
+                <td>{c}</td>
+                <td>{e.fila.fila.nombre ?? '(sin nombre)'}</td>
+                <td>{e.facturas || '—'}</td>
+                <td>{e.porQueNo || porMirar(e.fila) || '—'}</td>
+                <td><button type="button" className={clasesBoton({ variante: 'enlace' })} disabled={ocupado} onClick={() => alAplazar(c, !despues)}>{despues ? 'Devolver a la lista' : 'Para mirar después'}</button></td>
+              </tr>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+  const despues = visibles.filter((e) => e.aplazado)
+  return (
+    <div data-testid="alta-elegir">
+      <p className="s-sem-apoyo" data-testid="alta-resumen">{resumenDeEleccion(lista)}</p>
+      <div className="cx-formulario">
+        <input type="search" className="s-sem-campo" aria-label="Buscar a quién dar de alta" placeholder="Buscar por código o nombre" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
+        {marcados.size > 0 && <button type="button" className={clasesBoton({ variante: 'enlace' })} onClick={() => alMarcar(new Set())}>Quitar las marcas</button>}
+      </div>
+      {tabla(visibles.filter((e) => !e.aplazado), false)}
+      <h3>Para mirar después ({lista.filter((e) => e.aplazado).length})</h3>
+      {despues.length ? tabla(despues, true) : <p className="s-sem-apoyo">{q ? 'Ninguno coincide.' : 'No has apartado ninguno.'}</p>}
+    </div>
+  )
+}
+
 function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
   candidatos: FilaCalculada[]; ocupado: boolean; alCerrar: () => void; alConfirmar: (items: { codigo: string; regimen: Modalidad }[]) => void
 }) {
@@ -93,7 +149,7 @@ function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
       <div className="s-sem-ancho">
         <div className="s-sem-tabla-envoltura">
           <table className="s-sem-tabla">
-            <thead><tr><th>Código</th><th>Nombre</th><th>Tramo</th><th>Modalidad</th></tr></thead>
+            <thead><tr><th>Código</th><th>Nombre</th><th>Tramo</th><th>Modalidad</th><th>Qué mirar</th></tr></thead>
             <tbody>
               {candidatos.map((c) => (
                 <tr key={c.fila.codigo}>
@@ -108,6 +164,7 @@ function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
                       <option value="normal">Normal</option>
                     </select>
                   </td>
+                  <td>{porMirar(c) || '—'}</td>
                 </tr>
               ))}
             </tbody>

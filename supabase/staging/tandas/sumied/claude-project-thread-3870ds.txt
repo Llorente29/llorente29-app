@@ -1,2 +1,2 @@
-# FRANGO 2026 · Bloque 3. En ROLLBACK, con su prueba: la 0530 no hace nada en staging (son datos de producción).
-supabase/staging/sql/20261224_3870ds_frango_bloque3_prueba.sql
+# FRANGO 2026 · Los dos extractos conciliados. En ROLLBACK, con su prueba: la 0610 no hace nada en staging (son datos de producción).
+supabase/staging/sql/20261224_3870ds_frango_bancos_prueba.sql
