@@ -1,3 +1,3 @@
-# SOC1 · vuelve _conta_traer_comparar a su respaldo y se quitan la cola y sus funciones. Las empresas que ya hayan entrado se quedan.
+# SOC1 · vuelven _conta_traer_comparar y conta_alta_bloque_reservar a su respaldo y se quitan la cola y sus funciones. Las empresas que ya hayan entrado se quedan; con alguna a medias, se para.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-o73d4i.sql
 supabase/vuelta-atras/20261224T1100_o73d4i_soc1_alta_sociedades.down.sql

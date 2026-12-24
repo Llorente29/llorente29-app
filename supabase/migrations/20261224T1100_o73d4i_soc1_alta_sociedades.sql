@@ -1,5 +1,6 @@
 -- supabase/migrations/20261224T1100_o73d4i_soc1_alta_sociedades.sql
 -- cambia: public._conta_traer_comparar(uuid) · prueba: supabase/staging/sql/20261224_o73d4i_soc1_alta_sociedades_prueba.sql
+-- cambia: public.conta_alta_bloque_reservar(timestamp with time zone) · prueba: supabase/staging/sql/20261224_o73d4i_soc1_alta_sociedades_prueba.sql
 --
 -- SOC1 · Dar de alta las SOCIEDADES de ERP10 leyendo por la conexión: LA BASE (SOC_especificacion.md, §4 y §9). Sin proceso (SOC2) ni pantalla (SOC3):
 -- hasta entonces no la llama nadie y no entra ninguna sociedad. En ERP10 solo se lee.
@@ -10,7 +11,8 @@
 --
 --   Un administrador:  conta_alta_sociedad_crear · _seguir · _anular
 --   Solo el servidor:  _reservar (un turno; una sola a la vez, y nunca mientras haya autónomos por entrar: ERP10 no aguanta dos lecturas)
---                      _empezar → _pagina_guardar… → _comprobar → _empresa → _traer… → _activar, y _apuntar (soltar el turno o decir qué ha fallado)
+--                      _empezar → _pagina_guardar… → _comprobar → _empresa → _traer… → _activar, _sigo (el turno sigue vivo) y _apuntar (soltarlo o
+--                      decir qué ha fallado)
 --
 -- Cómo entra una sociedad:
 --   · La empresa nace INACTIVA y se activa al final: así las facturas de QBO y Anny (EMC1) llegan cuando las de ERP10 ya están.
@@ -21,10 +23,13 @@
 --   · El servidor trabaja con el usuario del administrador que dio el OK, solo dentro de la transacción, como ya hace conta_traer_dar_trabajar: no
 --     se abre ninguna función a nadie más, y si esa persona deja de ser administradora, se para.
 --   · Nada sale a ERP10: la salida queda apagada.
+--   · Una que se queda parada con la empresa ya creada se puede anular: su empresa, que nunca ha estado activa, se elimina con lo cargado y el código
+--     queda libre para empezar de nuevo.
 --
 -- CAMBIA, con su respaldo, _conta_traer_comparar: además del fichero de sumas y saldos vale «lectura_completa», que solo pone conta_alta_sociedad_traer
 -- y solo si la lectura tiene, mes a mes, las líneas que cuenta ERP10. Las sumas salen de las páginas tal como llegaron, no de lo que se apuntó. Para
 -- las cargas a mano no cambia nada: sin fichero no se dan por buenas.
+-- CAMBIA, con su respaldo, conta_alta_bloque_reservar: con una sociedad leyéndose no da turno a un autónomo hasta que esa pasada lo suelta.
 --
 -- No escribe en ninguna fila que ya exista. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261224T1100_o73d4i_soc1_alta_sociedades.down.sql
@@ -45,6 +50,8 @@ create table if not exists public.conta_alta_sociedad (
   ficha jsonb,
   -- Solo recuentos.
   comprobacion jsonb,
+  -- Solo de una persona física con contabilidad general: se elige al ponerla en la cola.
+  regimen text check (regimen is null or regimen in ('plan_general', 'directa_normal')),
   company_id uuid references public.company(id) on delete set null,
   cargas jsonb not null default '{}'::jsonb check (jsonb_typeof(cargas) = 'object'),
   -- Lo que ERP10 no dice y hay que mirar a mano en la ficha.
@@ -52,6 +59,8 @@ create table if not exists public.conta_alta_sociedad (
   turno uuid,
   reservada_en timestamptz,
   intentos smallint not null default 0 check (intentos >= 0),
+  -- Las veces que se ha vuelto a leer desde cero: guardar páginas no las borra, a diferencia de los intentos.
+  relecturas smallint not null default 0 check (relecturas >= 0),
   siguiente_intento timestamptz,
   causa text check (causa is null or causa ~ '^[a-z0-9_]{3,40}$'),
   causa_texto text check (causa_texto is null or char_length(causa_texto) <= 300),
@@ -135,6 +144,38 @@ returns text language sql stable security definer set search_path = public as $$
    group by s.causa having count(*) >= 3 order by count(*) desc, s.causa limit 1
 $$;
 
+-- Si la cola acaba de quedarse parada, avisa. Devuelve la causa, o nulo.
+create or replace function public._conta_alta_sociedad_avisar(p_despacho uuid)
+returns text language plpgsql security definer set search_path = public as $$
+declare v_freno text := public._conta_alta_sociedad_frenada(p_despacho);
+begin
+  if v_freno is null then return null; end if;
+  begin
+    perform public.encolar_alerta('alta_bloque', 'Alta de sociedades parada: tres fallos por «' || v_freno || '»',
+      'Tres sociedades se han parado por la misma causa («' || v_freno || '»). No se da de alta ninguna más hasta que un administrador pulse «Seguir».',
+      'alta_sociedad-freno-' || p_despacho::text || '-' || v_freno, interval '20 hours', p_despacho, null, null, 'critico');
+  exception when others then raise warning 'SOC1 · no se ha podido avisar del freno: %', sqlerrm;
+  end;
+  return v_freno;
+end $$;
+
+-- Los ejercicios que se leen: el anterior al día de inicio y todos hasta hoy.
+create or replace function public._conta_alta_sociedad_ejercicios(p_inicio date, p_hoy date)
+returns text[] language sql immutable set search_path = public as $$
+  select array_agg(y::text order by y) from generate_series(extract(year from p_inicio)::int - 1, extract(year from p_hoy)::int) y
+$$;
+
+-- Un N.I.F. que no empieza por letra de sociedad es de una persona.
+create or replace function public._conta_alta_sociedad_es_persona(p_nif text)
+returns boolean language sql immutable set search_path = public as $$ select p_nif !~ '^[ABCDEFGHJNPQRSUVW]' $$;
+
+-- Ese N.I.F. ya tiene empresa en el despacho.
+create or replace function public._conta_alta_sociedad_nif_dentro(p_despacho uuid, p_nif text)
+returns boolean language sql stable security definer set search_path = public as $$
+  select exists (select 1 from public.company c where public.party_nif(c.tax_id) = p_nif and (c.account_id = p_despacho
+                    or exists (select 1 from public.conta_despacho_empresa d where d.account_id = p_despacho and d.company_id = c.id)))
+$$;
+
 -- La fila de quien tiene el turno, bloqueada. Un turno caducado que ha cogido otra pasada ya no escribe nada.
 create or replace function public._conta_alta_sociedad_de(p_item uuid, p_turno uuid)
 returns public.conta_alta_sociedad language plpgsql security definer set search_path = public as $$
@@ -182,11 +223,13 @@ $$;
 
 -- 4 · El administrador ─────────────────────────────────────────────────────────────────────────────────────────────────
 -- Pone sociedades en la cola, en el orden en que llegan. Todas o ninguna.
-create or replace function public.conta_alta_sociedad_crear(p_despacho uuid, p_codigos text[], p_texto text)
+-- p_regimenes: {código: régimen}, solo para las personas físicas, que lo necesitan.
+create or replace function public.conta_alta_sociedad_crear(p_despacho uuid, p_codigos text[], p_texto text, p_regimenes jsonb default '{}')
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v_quien text := public._conta_alta_bloque_admin(p_despacho);
-  v_inicio date := public._conta_alta_sociedad_inicio((now() at time zone 'Europe/Madrid')::date);
+  v_hoy date := (now() at time zone 'Europe/Madrid')::date;
+  v_inicio date := public._conta_alta_sociedad_inicio(v_hoy);
   v_mal text; v_n integer; v_orden integer;
 begin
   if coalesce(cardinality(p_codigos), 0) not between 1 and 200 then raise exception 'Elige entre 1 y 200 sociedades.' using errcode = '22023'; end if;
@@ -206,6 +249,12 @@ begin
           then 'ya está en la cola.'
         when exists (select 1 from public.conta_alta_bloque_item i where i.account_id = p_despacho and i.codigo = u.c and i.estado in ('pendiente', 'en_curso'))
           then 'está en un alta de autónomos.'
+        when public._conta_alta_sociedad_nif_dentro(p_despacho, public.party_nif(d.erp10->>'nif')) then 'ya hay una empresa con ese N.I.F. en el despacho.'
+        when exists (select 1 from public.conta_despacho_empresa d2 where d2.account_id = p_despacho and d2.codigo <> u.c and public.party_nif(d2.erp10->>'nif') = public.party_nif(d.erp10->>'nif')
+                        and (d2.codigo = any (p_codigos) or exists (select 1 from public.conta_alta_sociedad s where s.account_id = p_despacho and s.codigo = d2.codigo and s.estado in ('pendiente', 'en_curso', 'fallo'))))
+          then 'hay otro código con su mismo N.I.F. en la cola.'
+        when public._conta_alta_sociedad_es_persona(public.party_nif(d.erp10->>'nif')) and coalesce(p_regimenes->>u.c, '') not in ('plan_general', 'directa_normal')
+          then 'es una persona física con contabilidad general: hay que elegir su régimen.'
       end porque
       from unnest(p_codigos) with ordinality u(c, o)
       left join public.conta_despacho_empresa d on d.account_id = p_despacho and d.codigo = u.c) x
@@ -213,11 +262,11 @@ begin
   if v_mal is not null then raise exception 'No se ha puesto ninguna en la cola. La %', v_mal using errcode = '23514'; end if;
 
   select coalesce(max(orden), 0) into v_orden from public.conta_alta_sociedad where account_id = p_despacho and estado in ('pendiente', 'en_curso', 'fallo');
-  insert into public.conta_alta_sociedad (account_id, codigo, orden, inicio, ejercicios, ok_por, ok_por_nombre, ok_texto)
+  insert into public.conta_alta_sociedad (account_id, codigo, orden, inicio, ejercicios, regimen, ok_por, ok_por_nombre, ok_texto)
   select p_despacho, u.c, v_orden + u.o, v_inicio,
-         (select array_agg(y::text order by y) from generate_series(extract(year from v_inicio)::int - 1, extract(year from now() at time zone 'Europe/Madrid')::int) y),
+         public._conta_alta_sociedad_ejercicios(v_inicio, v_hoy), case when public._conta_alta_sociedad_es_persona(public.party_nif(d.erp10->>'nif')) then p_regimenes->>u.c end,
          auth.uid(), v_quien, btrim(p_texto)
-    from unnest(p_codigos) with ordinality u(c, o);
+    from unnest(p_codigos) with ordinality u(c, o) join public.conta_despacho_empresa d on d.account_id = p_despacho and d.codigo = u.c;
   get diagnostics v_n = row_count;
   return jsonb_build_object('en_cola', v_n, 'inicio', v_inicio,
     'texto', case when v_n = 1 then '1 sociedad en la cola.' else v_n || ' sociedades en la cola.' end);
@@ -232,7 +281,7 @@ begin
   delete from public.conta_alta_sociedad_pagina g using public.conta_alta_sociedad s
    where g.item_id = s.id and s.account_id = p_despacho and s.estado = 'fallo' and s.company_id is null and s.id = any (coalesce(p_items, '{}'));
   update public.conta_alta_sociedad s
-     set estado = 'pendiente', intentos = 0, siguiente_intento = null, causa = null, causa_texto = null, turno = null, reservada_en = null,
+     set estado = 'pendiente', intentos = 0, relecturas = 0, siguiente_intento = null, causa = null, causa_texto = null, turno = null, reservada_en = null,
          paso = case when s.company_id is null then 'leer' else s.paso end, cursor_lectura = case when s.company_id is null then null else s.cursor_lectura end,
          resumen = case when s.company_id is null then null else s.resumen end, comprobacion = case when s.company_id is null then null else s.comprobacion end,
          ok_por = auth.uid(), ok_por_nombre = v_quien, ok_en = now(), cambiado_en = now()
@@ -241,28 +290,81 @@ begin
   return jsonb_build_object('otra_vez', v_n, 'texto', case v_n when 0 then 'La cola sigue con las demás.' when 1 then 'Se vuelve a intentar 1 sociedad.' else 'Se vuelven a intentar ' || v_n || ' sociedades.' end);
 end $$;
 
--- Saca de la cola las que aún no tienen empresa en Sumied.
-create or replace function public.conta_alta_sociedad_anular(p_despacho uuid, p_items uuid[])
-returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_mal text; v_n integer;
+-- Elimina la empresa de una sociedad que se ha quedado a medias, con todo lo que cargó: nunca ha estado activa, no ha enviado nada y solo tiene lo traído.
+-- Se borra como conta_empresa_eliminar (mismo registro, mismo orden), que se niega con facturas o con una carga dada por buena.
+create or replace function public._conta_alta_sociedad_empresa_quitar(p_item public.conta_alta_sociedad, p_quien text)
+returns void language plpgsql security definer set search_path = public as $$
+declare
+  c public.company; v_id uuid; v_cargas uuid[]; v_uno uuid; t text; v_filas jsonb;
+  v_orden constant text[] := array['vat_book_entry', 'supplier_invoice', 'customer_invoice', 'journal_line', 'journal_entry', 'conta_traer_dar', 'company_account_link', 'conta_erp10_subcuenta_salida',
+    'conta_ventas_marca', 'entry_template_line', 'entry_template', 'company_account_log', 'company_account', 'fiscal_period_lock', 'fiscal_year', 'conta_erp10_tercero_importado', 'company_chart_import'];
 begin
-  perform public._conta_alta_bloque_admin(p_despacho);
+  select * into c from public.company where id = p_item.company_id for update;
+  if c.id is null then return; end if;
+  if c.is_active or c.account_id <> p_item.account_id
+     or exists (select 1 from public.account_connector k where k.company_id = c.id) or exists (select 1 from public.conta_erp10_salida_empresa s where s.company_id = c.id)
+     or exists (select 1 from public.conta_despacho_empresa d where d.company_id = c.id) or exists (select 1 from public.conta_erp10_envio e where e.company_id = c.id)
+     or exists (select 1 from public.tax_return r where r.company_id = c.id) or exists (select 1 from public.bank_movement m where m.company_id = c.id)
+     or exists (select 1 from public.journal_entry j where j.company_id = c.id and j.source_type is distinct from 'migrated')
+     or exists (select 1 from public.supplier_invoice i where i.company_id = c.id and i.source is distinct from 'traida')
+     or exists (select 1 from public.customer_invoice i where i.company_id = c.id and i.origin is distinct from 'traida') then
+    raise exception 'La % ya tiene en Sumied más que lo traído de ERP10: no se elimina.', p_item.codigo using errcode = '23514';
+  end if;
+  select coalesce(array_agg(i.id), '{}') into v_cargas from public.import_run i where i.company_id = c.id;
+  -- Lo que está en prueba tiene su propio deshacer, que deja las fichas como estaban.
+  for v_uno in select i.id from public.import_run i where i.company_id = c.id and i.kind = 'carga' and i.status in ('cargando', 'en_prueba') order by i.started_at desc loop
+    delete from public.conta_traer_dar where import_run_id = v_uno;
+    perform public.conta_traer_deshacer(v_uno, p_quien);
+  end loop;
+  insert into public.conta_empresa_eliminada (account_id, company_id, nombre, nif, codigo_erp10, txid, filas, total, por, por_nombre)
+  select c.account_id, c.id, c.legal_name, c.tax_id, p_item.codigo::int, txid_current(), f, coalesce((select sum(value::bigint) from jsonb_each_text(f)), 0), auth.uid(), p_quien
+    from public._conta_empresa_filas(c.id) f returning id into v_id;
+  foreach t in array v_orden loop
+    if to_regclass('public.' || t) is not null then execute format('delete from public.%I where company_id = $1', t) using c.id; end if;
+  end loop;
+  -- Las fichas que solo creó esta sociedad y no usa nadie más.
+  for v_uno in select id from public.supplier where import_run_id = any (v_cargas) loop
+    begin delete from public.supplier where id = v_uno; exception when foreign_key_violation or raise_exception or check_violation then null; end;
+  end loop;
+  for v_uno in select id from public.party where import_run_id = any (v_cargas) loop
+    begin delete from public.party where id = v_uno; exception when foreign_key_violation or raise_exception or check_violation then null; end;
+  end loop;
+  update public.conta_alta_sociedad set company_id = null where id = p_item.id;
+  delete from public.import_run where company_id = c.id;
+  delete from public.company_tax_profile where company_id = c.id;
+  delete from public.company where id = c.id;
+  v_filas := public._conta_empresa_filas(c.id);
+  if v_filas <> '{}'::jsonb then raise exception 'La empresa de la % no se ha podido eliminar entera (quedan: %). No se ha borrado nada.', p_item.codigo, v_filas using errcode = '23514'; end if;
+  update public.conta_empresa_eliminada set estado = 'eliminada' where id = v_id;
+end $$;
+
+-- Saca sociedades de la cola: las que esperan y las que se han parado. Si ya tenían empresa (sin activar), se elimina con lo cargado.
+create or replace function public.conta_alta_sociedad_anular(p_despacho uuid, p_items uuid[])
+returns jsonb language plpgsql security definer set search_path = public set statement_timeout = '55s' as $$
+declare v_quien text := public._conta_alta_bloque_admin(p_despacho); v_mal text; v_n integer; v_empresas integer := 0; v public.conta_alta_sociedad;
+begin
   perform 1 from public.conta_alta_sociedad where account_id = p_despacho and id = any (p_items) for update;
-  select string_agg(s.codigo, ', ' order by s.orden) into v_mal from public.conta_alta_sociedad s
-   where s.account_id = p_despacho and s.id = any (p_items) and (s.company_id is not null or s.estado not in ('pendiente', 'fallo'));
-  if v_mal is not null then raise exception 'No se ha sacado ninguna: % ya está entrando o ya ha entrado.', v_mal using errcode = '23514'; end if;
-  update public.conta_alta_sociedad set estado = 'anulada', cursor_lectura = null, resumen = null, ficha = null, cambiado_en = now()
+  select string_agg(s.codigo || case s.estado when 'dentro' then ' ya está en Sumied' when 'anulada' then ' ya estaba fuera' when 'en_curso' then ' se está leyendo ahora' else ' está entrando' end, ', ' order by s.orden)
+    into v_mal from public.conta_alta_sociedad s
+   where s.account_id = p_despacho and s.id = any (p_items) and not (s.estado = 'fallo' or (s.estado = 'pendiente' and s.company_id is null));
+  if v_mal is not null then raise exception 'No se ha sacado ninguna: la %.', v_mal using errcode = '23514'; end if;
+  for v in select * from public.conta_alta_sociedad s where s.account_id = p_despacho and s.id = any (p_items) and s.company_id is not null loop
+    perform public._conta_alta_sociedad_empresa_quitar(v, v_quien);
+    v_empresas := v_empresas + 1;
+  end loop;
+  update public.conta_alta_sociedad set estado = 'anulada', cursor_lectura = null, resumen = null, ficha = null, cargas = '{}', cambiado_en = now()
    where account_id = p_despacho and id = any (p_items);
   get diagnostics v_n = row_count;
   delete from public.conta_alta_sociedad_pagina g using public.conta_alta_sociedad s where g.item_id = s.id and s.account_id = p_despacho and s.id = any (p_items);
-  return jsonb_build_object('anuladas', v_n, 'texto', case when v_n = 1 then '1 sociedad fuera de la cola.' else v_n || ' sociedades fuera de la cola.' end);
+  return jsonb_build_object('anuladas', v_n, 'empresas', v_empresas, 'texto', case when v_n = 1 then '1 sociedad fuera de la cola.' else v_n || ' sociedades fuera de la cola.' end
+    || case v_empresas when 0 then '' when 1 then ' Se ha eliminado la empresa que tenía a medias.' else ' Se han eliminado las ' || v_empresas || ' empresas que tenían a medias.' end);
 end $$;
 
 -- 5 · El servidor ──────────────────────────────────────────────────────────────────────────────────────────────────────
 -- Da el turno de la siguiente, o nada. Una sola a la vez, contando las altas de autónomos.
 create or replace function public.conta_alta_sociedad_reservar(p_ahora timestamptz default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_ahora timestamptz := coalesce(p_ahora, now()); v public.conta_alta_sociedad;
+declare v_ahora timestamptz := coalesce(p_ahora, now()); v_hoy date := (v_ahora at time zone 'Europe/Madrid')::date; v_inicio date; v public.conta_alta_sociedad;
 begin
   if not public._conta_alta_bloque_en_ventana(v_ahora) then return null; end if;
   if not pg_try_advisory_xact_lock(hashtextextended('conta_alta_sociedad:turno', 0)) then return null; end if;
@@ -283,14 +385,24 @@ begin
     if v.estado = 'en_curso' and v.intentos >= 2 then
       update public.conta_alta_sociedad set estado = 'fallo', causa = 'cortada', causa_texto = 'La pasada se ha cortado tres veces seguidas.', cuenta_freno = true,
              intentos = 3, turno = null, reservada_en = null, cambiado_en = now() where id = v.id;
+      perform public._conta_alta_sociedad_avisar(v.account_id);
       continue;
     end if;
     update public.conta_alta_sociedad set intentos = intentos + case when v.estado = 'en_curso' then 1 else 0 end, estado = 'en_curso', turno = gen_random_uuid(),
            reservada_en = v_ahora, siguiente_intento = null, cambiado_en = now() where id = v.id returning * into v;
+    -- Mientras no se ha empezado a leer, el día de inicio y los ejercicios son los de hoy, no los del día en que se puso en la cola.
+    if v.resumen is null and v.company_id is null then
+      v_inicio := public._conta_alta_sociedad_inicio(v_hoy);
+      update public.conta_alta_sociedad set inicio = v_inicio, ejercicios = public._conta_alta_sociedad_ejercicios(v_inicio, v_hoy) where id = v.id returning * into v;
+    end if;
     return jsonb_build_object('item_id', v.id, 'turno', v.turno, 'account_id', v.account_id, 'codigo', v.codigo, 'paso', v.paso, 'inicio', v.inicio, 'ejercicios', to_jsonb(v.ejercicios),
       'cursor', v.cursor_lectura, 'resumen', v.resumen, 'ficha', v.ficha, 'company_id', v.company_id, 'cargas', v.cargas, 'intentos', v.intentos);
   end loop;
 end $$;
+
+-- El turno sigue vivo: se llama mientras ERP10 tarda en contestar.
+create or replace function public.conta_alta_sociedad_sigo(p_item uuid, p_turno uuid)
+returns void language sql security definer set search_path = public as $$ select public._conta_alta_sociedad_de(p_item, p_turno); $$;
 
 -- Empieza a leer (o vuelve a empezar): lo que ERP10 dice de la empresa y las líneas de cada mes. Lo leído antes ya no vale.
 create or replace function public.conta_alta_sociedad_empezar(p_item uuid, p_turno uuid, p_resumen jsonb, p_ficha jsonb)
@@ -334,10 +446,10 @@ begin
   update public.conta_alta_sociedad set cursor_lectura = v_sigue, paso = case when v_sigue is null then 'comprobar' else 'leer' end, intentos = 0, cambiado_en = now() where id = p_item;
 end $$;
 
--- ¿Está entero lo leído, y se puede meter? Las líneas de cada mes son las de ERP10, nada está repetido y todos los asientos cuadran. No arregla nada:
--- devuelve la causa, y las cifras quedan guardadas (solo recuentos).
+-- ¿Está entero lo leído, y se puede meter? Las líneas de cada mes son las de ERP10, se han leído sus facturas, nada está repetido, todos los asientos
+-- cuadran y cada cuenta que usan está en su plan y cuelga del oficial. No arregla nada: devuelve la causa, y las cifras quedan guardadas (solo recuentos).
 create or replace function public.conta_alta_sociedad_comprobar(p_item uuid, p_turno uuid)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public set statement_timeout = '55s' as $$
 declare v public.conta_alta_sociedad := public._conta_alta_sociedad_de(p_item, p_turno); c jsonb; v_causa text;
 begin
   if v.paso not in ('comprobar', 'empresa') then raise exception 'A esa sociedad no le toca comprobarse.' using errcode = '55000', hint = 'paso'; end if;
@@ -353,7 +465,13 @@ begin
     select a->>'serie' serie, a->>'documento' documento, a->>'fecha' fecha
       from public.conta_alta_sociedad_pagina g, jsonb_array_elements(g.filas) a where g.item_id = p_item and g.que = 'facturas'
   ), leido as (select mes, sum(todas) todas, sum(con_algo) con_algo from asiento group by mes),
-  erp as (select (r->>'ejercicio') || '-' || lpad(r->>'mes', 2, '0') mes, sum((r->>'lineas')::int) lineas from jsonb_array_elements(v.resumen) r group by 1)
+  erp as (select (r->>'ejercicio') || '-' || lpad(r->>'mes', 2, '0') mes, sum((r->>'lineas')::int) lineas from jsonb_array_elements(v.resumen) r group by 1),
+  usada as materialized (select distinct btrim(l->>'cuenta') cuenta from public.conta_alta_sociedad_pagina g, jsonb_array_elements(g.filas) a, jsonb_array_elements(a->'lineas') l
+     where g.item_id = p_item and g.que = 'apuntes' and btrim(coalesce(l->>'cuenta', '')) <> ''),
+  suya as materialized (select distinct s->>'codigo' codigo from public.conta_alta_sociedad_pagina g, jsonb_array_elements(g.filas) s where g.item_id = p_item and g.que = 'subcuentas'),
+  cuenta as materialized (select u.cuenta, u.cuenta ~ ('^[0-9]{' || (v.ficha->>'digitos') || '}$') and u.cuenta in (select codigo from suya) en_su_plan,
+      exists (select 1 from public.pgc_account a where a.plan = 'pymes' and a.is_leaf and a.valid_to is null and u.cuenta like a.code || '%') en_pymes,
+      exists (select 1 from public.pgc_account a where a.plan = 'general' and a.is_leaf and a.valid_to is null and u.cuenta like a.code || '%') en_general from usada u)
   select jsonb_build_object(
       'cuentas', (select count(*) from public.conta_alta_sociedad_pagina g, jsonb_array_elements(g.filas) where g.item_id = p_item and g.que = 'subcuentas'),
       'asientos', (select count(*) from asiento), 'lineas', (select coalesce(sum(todas), 0) from asiento), 'facturas', (select count(*) from factura),
@@ -361,19 +479,29 @@ begin
       'meses_mal', (select coalesce(jsonb_agg(coalesce(e.mes, l.mes) order by coalesce(e.mes, l.mes)), '[]') from erp e full join leido l on l.mes = e.mes
                      where coalesce(e.lineas, 0) not in (coalesce(l.todas, 0), coalesce(l.con_algo, 0))),
       'repetidos', (select count(*) - count(distinct (serie, documento, fecha)) from asiento) + (select count(*) - count(distinct (serie, documento, fecha)) from factura),
+      -- ERP10 no resume las facturas: se han tenido que pedir las de cada mes con líneas, aunque no haya ninguna.
+      'meses_sin_facturas', (select coalesce(jsonb_agg(e.mes order by e.mes), '[]') from erp e where e.lineas > 0
+                     and not exists (select 1 from public.conta_alta_sociedad_pagina g where g.item_id = p_item and g.que = 'facturas' and g.mes = e.mes)),
+      'cuentas_fuera', (select coalesce(jsonb_agg(q.cuenta), '[]') from (select u.cuenta from cuenta u
+                     where not u.en_su_plan or not case when (select bool_and(en_pymes) from cuenta) then u.en_pymes else u.en_general end order by 1 limit 20) q),
+      'plan', case when (select coalesce(bool_and(en_pymes), true) from cuenta) then 'pymes' else 'normal' end,
       'descuadrados', (select count(*) from asiento where descuadre <> 0), 'descuadre_mayor', (select coalesce(max(abs(descuadre)), 0) from asiento),
       'sin_cuenta', (select count(*) from asiento where sin_cuenta > 0))
     into c;
-  v_causa := case when jsonb_array_length(c->'meses_mal') > 0 or (c->>'repetidos')::int > 0 then 'lectura_cambiada'
-                  when (c->>'descuadrados')::int > 0 then 'descuadrada' when (c->>'sin_cuenta')::int > 0 then 'sin_cuenta' end;
-  update public.conta_alta_sociedad set comprobacion = c, paso = case when v_causa is null then 'empresa' else 'comprobar' end, cambiado_en = now() where id = p_item;
+  v_causa := case when jsonb_array_length(c->'meses_mal') > 0 or jsonb_array_length(c->'meses_sin_facturas') > 0 or (c->>'repetidos')::int > 0 then 'lectura_cambiada'
+                  when (c->>'asientos')::int = 0 then 'sin_movimientos'
+                  when (c->>'descuadrados')::int > 0 then 'descuadrada' when (c->>'sin_cuenta')::int > 0 then 'sin_cuenta'
+                  when jsonb_array_length(c->'cuentas_fuera') > 0 then 'cuenta_fuera' end;
+  update public.conta_alta_sociedad set comprobacion = c, paso = case when v_causa is null then 'empresa' else 'comprobar' end, relecturas = case when v_causa is null then 0 else relecturas end, cambiado_en = now() where id = p_item;
   return jsonb_build_object('ok', v_causa is null, 'causa', v_causa, 'texto', case v_causa
       when 'lectura_cambiada' then 'Lo leído no tiene las líneas que cuenta ERP10: hay que leerlo otra vez.'
+      when 'sin_movimientos' then 'ERP10 no tiene ningún asiento suyo en esos ejercicios.'
+      when 'cuenta_fuera' then 'Usa cuentas que no están en su plan de ERP10 o no cuelgan del plan oficial: ' || (select string_agg(q, ', ') from jsonb_array_elements_text(c->'cuentas_fuera') q) || '.'
       when 'descuadrada' then 'Asientos que no cuadran en ERP10: ' || (c->>'descuadrados') || '. El que más, por ' || public._conta_traer_euros((c->>'descuadre_mayor')::numeric) || '.'
       when 'sin_cuenta' then 'Asientos con importe en una línea sin cuenta: ' || (c->>'sin_cuenta') || '.' end) || c;
 end $$;
 
--- Crea la empresa, INACTIVA, con su plan, sus ejercicios y su día de inicio. p_extra: {periodo_iva, modelos, regimen}, lo que se sepa.
+-- Crea la empresa, INACTIVA, con su plan, sus ejercicios y su día de inicio. p_extra: {periodo_iva, modelos}, lo que se sepa.
 create or replace function public.conta_alta_sociedad_empresa(p_item uuid, p_turno uuid, p_extra jsonb default '{}')
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -389,13 +517,11 @@ begin
   if public._conta_alta_bloque_empresa_de(v.account_id, v.codigo) is not null then
     raise exception 'Ese código ya tiene empresa en Sumied.' using errcode = '23505', hint = 'ya_en_sumied';
   end if;
-  if exists (select 1 from public.company c where public.party_nif(c.tax_id) = v_nif and (c.account_id = v.account_id
-               or exists (select 1 from public.conta_despacho_empresa d where d.account_id = v.account_id and d.company_id = c.id))) then
+  if public._conta_alta_sociedad_nif_dentro(v.account_id, v_nif) then
     raise exception 'Ya hay una empresa con ese N.I.F. en el despacho.' using errcode = '23505', hint = 'nif_en_cuenta';
   end if;
-  -- Un N.I.F. que no empieza por letra de sociedad es de una persona: su régimen se elige, no se supone.
-  v_persona := v_nif !~ '^[ABCDEFGHJNPQRSUVW]';
-  if v_persona and coalesce(x->>'regimen', '') not in ('plan_general', 'directa_normal') then
+  v_persona := public._conta_alta_sociedad_es_persona(v_nif);
+  if v_persona and v.regimen is null then
     raise exception 'Es una persona física con contabilidad general: hay que elegir su régimen.' using errcode = '23514', hint = 'persona_fisica';
   end if;
   select coalesce(array_agg(distinct m order by m), '{}') into v_modelos from jsonb_array_elements_text(coalesce(x->'modelos', '[]')) m;
@@ -412,7 +538,7 @@ begin
           nullif(btrim(v_erp->>'poblacion'), ''), nullif(btrim(v_prov), ''), false, 'impuestos', v.ok_por, v.ok_por) returning id into v_company;
   insert into public.company_tax_profile (company_id, account_id, tax_territory, vat_period, sii, chart_kind, account_digits, tax_forms, tax_regime, updated_by)
   values (v_company, v.account_id, case when v_prov ~* 'tenerife|palmas|canarias' then 'canarias' when v_prov ~* 'ceuta|melilla' then 'ceuta_melilla' else 'peninsula_baleares' end,
-          coalesce(x->>'periodo_iva', 'quarterly'), false, 'pymes', (v.ficha->>'digitos')::int, v_modelos, case when v_persona then x->>'regimen' end, v.ok_por);
+          coalesce(x->>'periodo_iva', 'quarterly'), false, coalesce(v.comprobacion->>'plan', 'pymes'), (v.ficha->>'digitos')::int, v_modelos, case when v_persona then v.regimen end, v.ok_por);
   foreach v_y in array v.ejercicios loop
     insert into public.fiscal_year (account_id, company_id, code, starts_on, ends_on, previous_year_id, created_by)
     values (v.account_id, v_company, v_y, make_date(v_y::int, 1, 1), make_date(v_y::int, 12, 31), v_ant, v.ok_por) returning id into v_ant;
@@ -474,23 +600,36 @@ begin
   else r := public.conta_traer_lo_nuevo(v.company_id, (p_args->>'desde')::date, (p_args->>'hasta')::date, p_args->'datos', v_nombre);
   end if;
   perform public._conta_alta_sociedad_como_antes(v_antes);
-  -- Un paso dado es un paso dado: los fallos se cuentan seguidos.
-  update public.conta_alta_sociedad set intentos = 0 where id = p_item and intentos > 0;
+  -- Los fallos se cuentan seguidos: solo los borra lo que de verdad avanza, no mirar cómo va ni seguir una carga ya acabada.
+  if p_que = 'cargar' or (p_que = 'seguir' and v_run.status = 'cargando') or (p_que = 'lo_nuevo' and coalesce((r->>'asientos')::int, 0) > 0) then
+    update public.conta_alta_sociedad set intentos = 0 where id = p_item and intentos > 0;
+  end if;
   return r;
 end $$;
 
 -- El final: si el saldo de cada cuenta, año a año, es el de ERP10, la empresa se activa, queda atada a su código con la salida APAGADA y lo que se
 -- teclee en ERP10 empieza a entrar solo. Si no cuadra, no toca nada y dice cuántas cuentas.
-create or replace function public.conta_alta_sociedad_activar(p_item uuid, p_turno uuid)
-returns jsonb language plpgsql security definer set search_path = public as $$
+--   p_resumen: las líneas de cada mes según ERP10 AHORA. Lo de antes del día de inicio tiene que seguir como se leyó: después ya no lo mira nadie.
+--   p_fuera: [{motivo, n}], las facturas de ERP10 que no se han podido traer y por qué. Tienen que explicar toda la diferencia.
+create or replace function public.conta_alta_sociedad_activar(p_item uuid, p_turno uuid, p_resumen jsonb, p_fuera jsonb default '[]')
+returns jsonb language plpgsql security definer set search_path = public set statement_timeout = '55s' as $$
 declare
   v public.conta_alta_sociedad := public._conta_alta_sociedad_de(p_item, p_turno);
   v_dif integer; v_erp integer; v_aqui integer; v_fuera integer; v_dentro jsonb; v_conector uuid; v_antes text[]; v_digitos smallint;
+  v_facturas integer; v_sin integer; v_mal text; v_y integer;
 begin
   if v.paso <> 'libros' or v.company_id is null then raise exception 'Esa sociedad no tiene la empresa creada.' using errcode = '55000', hint = 'paso'; end if;
   if exists (select 1 from public.import_run i where i.company_id = v.company_id and i.kind = 'carga' and i.status in ('cargando', 'en_prueba'))
      or exists (select 1 from public.journal_entry j where j.company_id = v.company_id and j.status = 'borrador') then
     raise exception 'Le queda una carga sin dar por buena.' using errcode = '23514', hint = 'a_medias';
+  end if;
+
+  if jsonb_typeof(p_resumen) is distinct from 'array' then raise exception 'Falta el resumen de ERP10 de ahora.' using errcode = '22023'; end if;
+  with antes as (select (r->>'ejercicio') || '-' || lpad(r->>'mes', 2, '0') mes, sum((r->>'lineas')::int) n from jsonb_array_elements(v.resumen) r group by 1),
+  ahora as (select (r->>'ejercicio') || '-' || lpad(r->>'mes', 2, '0') mes, sum((r->>'lineas')::int) n from jsonb_array_elements(p_resumen) r where r->>'ejercicio' = any (v.ejercicios) group by 1)
+  select string_agg(mes, ', ' order by mes) into v_mal from antes full join ahora using (mes) where mes < to_char(v.inicio, 'YYYY-MM') and coalesce(antes.n, 0) <> coalesce(ahora.n, 0);
+  if v_mal is not null then
+    return jsonb_build_object('hecho', false, 'causa', 'ha_cambiado', 'texto', 'En ERP10 ha cambiado desde que se leyó: ' || v_mal || '. Hay que anularla y volver a ponerla en la cola.');
   end if;
 
   with erp as (select y, s.cuenta, s.debe - s.haber saldo from unnest(v.ejercicios) y, public._conta_alta_sociedad_sumas(p_item, make_date(y::int, 1, 1), make_date(y::int, 12, 31)) s),
@@ -504,11 +643,16 @@ begin
   select count(*) into v_aqui from public.journal_entry j where j.company_id = v.company_id and j.status <> 'anulado'
      and exists (select 1 from public.journal_line l where l.entry_id = j.id and (l.debit <> 0 or l.credit <> 0));
   select count(*) into v_fuera from public.conta_alta_sociedad_pagina g, jsonb_array_elements(g.filas) where g.item_id = p_item and g.que = 'facturas';
+  v_facturas := (select count(*) from public.supplier_invoice i where i.company_id = v.company_id) + (select count(*) from public.customer_invoice i where i.company_id = v.company_id);
+  select coalesce(sum((q->>'n')::int), 0) into v_sin from jsonb_array_elements(coalesce(p_fuera, '[]')) q where btrim(coalesce(q->>'motivo', '')) <> '' and (q->>'n')::int > 0;
   v_dentro := jsonb_build_object('asientos_erp10', v_erp, 'asientos', v_aqui, 'cuentas_distintas', v_dif, 'facturas_erp10', v_fuera,
-    'facturas', (select count(*) from public.supplier_invoice i where i.company_id = v.company_id) + (select count(*) from public.customer_invoice i where i.company_id = v.company_id));
+    'facturas', v_facturas, 'facturas_fuera', coalesce(p_fuera, '[]'));
   update public.conta_alta_sociedad set comprobacion = coalesce(comprobacion, '{}') || jsonb_build_object('dentro', v_dentro), cambiado_en = now() where id = p_item;
   if v_dif > 0 or v_erp <> v_aqui then
     return jsonb_build_object('hecho', false, 'causa', 'no_cuadra', 'texto', 'No cuadra con ERP10: ' || v_dif || ' cuentas con otro saldo; ' || v_erp || ' asientos allí y ' || v_aqui || ' aquí.') || v_dentro;
+  end if;
+  if v_fuera <> v_facturas + v_sin then
+    return jsonb_build_object('hecho', false, 'causa', 'faltan_facturas', 'texto', 'Las facturas no son las de ERP10: ' || v_fuera || ' allí, ' || v_facturas || ' aquí y ' || v_sin || ' con su motivo para no entrar.') || v_dentro;
   end if;
 
   if exists (select 1 from public.conta_despacho_empresa d where d.account_id = v.account_id and d.codigo = v.codigo and d.company_id is distinct from v.company_id and d.company_id is not null) then
@@ -516,6 +660,11 @@ begin
   end if;
   select k.id into v_conector from public.connector k where k.code = 'erp10';
   if v_conector is null then raise exception 'Falta el conector de ERP10 en esta base.' using errcode = 'P0002'; end if;
+  -- Si ha cambiado el año desde que se creó, le falta el ejercicio en curso.
+  for v_y in select g from generate_series((select max(f.code)::int + 1 from public.fiscal_year f where f.company_id = v.company_id), extract(year from now() at time zone 'Europe/Madrid')::int) g loop
+    insert into public.fiscal_year (account_id, company_id, code, starts_on, ends_on, previous_year_id, created_by)
+    select v.account_id, v.company_id, v_y::text, make_date(v_y, 1, 1), make_date(v_y, 12, 31), (select f.id from public.fiscal_year f where f.company_id = v.company_id and f.code = (v_y - 1)::text), v.ok_por;
+  end loop;
   insert into public.account_connector (account_id, connector_id, scope, company_id, external_account_id, status, config, created_by, created_by_name, connected_by, connected_at)
   values (v.account_id, v_conector, 'company', v.company_id, v.codigo, 'connected', '{}'::jsonb, v.ok_por, v.ok_por_nombre, v.ok_por, now());
   select p.account_digits into v_digitos from public.company_tax_profile p where p.company_id = v.company_id;
@@ -531,7 +680,8 @@ begin
   delete from public.conta_alta_sociedad_pagina where item_id = p_item;
   update public.conta_alta_sociedad set estado = 'dentro', paso = 'hecho', turno = null, reservada_en = null, cursor_lectura = null, resumen = null, ficha = null, intentos = 0,
          causa = null, causa_texto = null, dentro_en = now(), cambiado_en = now() where id = p_item;
-  return jsonb_build_object('hecho', true, 'company_id', v.company_id, 'texto', v.codigo || ' ya está en Sumied: ' || v_aqui || ' asientos, los mismos que en ERP10.') || v_dentro;
+  return jsonb_build_object('hecho', true, 'company_id', v.company_id, 'texto', v.codigo || ' ya está en Sumied: ' || v_aqui || ' asientos, los mismos que en ERP10, y ' || v_facturas || ' facturas'
+    || case when v_sin > 0 then '; sin entrar, con su motivo, ' || v_sin || '.' else '.' end) || v_dentro;
 end $$;
 
 -- Suelta el turno. Sin fallo, sigue en la próxima pasada. p_fallo: {causa, texto, pasajero}. Un fallo pasajero se repite a los 2 y a los 10 minutos, y al
@@ -540,43 +690,116 @@ create or replace function public.conta_alta_sociedad_apuntar(p_item uuid, p_tur
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   v public.conta_alta_sociedad := public._conta_alta_sociedad_de(p_item, p_turno);
-  v_causa text := p_fallo->>'causa'; v_otra boolean; v_freno text; v_de_cero boolean;
+  v_causa text := p_fallo->>'causa'; v_otra boolean; v_de_cero boolean; v_van smallint;
+  -- Estas son de cada sociedad: que haya tres no dice nada de las demás.
+  v_propia constant text[] := array['persona_fisica', 'descuadrada', 'sin_cuenta', 'cuenta_fuera', 'sin_movimientos', 'nif_en_cuenta', 'nif_distinto', 'ya_en_sumied', 'sin_ficha', 'sin_plan', 'ejercicio_partido', 'ha_cambiado'];
 begin
   if p_fallo is null or jsonb_typeof(p_fallo) = 'null' then
     update public.conta_alta_sociedad set estado = 'pendiente', turno = null, reservada_en = null, cambiado_en = now() where id = p_item;
     return jsonb_build_object('estado', 'pendiente', 'freno', null);
   end if;
   if v_causa is null then raise exception 'Falta la causa.' using errcode = '22023'; end if;
-  v_otra := coalesce((p_fallo->>'pasajero')::boolean, false) and v.intentos < 2;
-  -- Lo que ha cambiado en ERP10 mientras se leía se vuelve a leer desde el principio.
+  -- Lo que ha cambiado en ERP10 mientras se leía se vuelve a leer desde el principio, y eso lleva su propia cuenta: si no, no acabaría nunca.
   v_de_cero := v_causa = 'lectura_cambiada' and v.company_id is null;
+  v_van := case when v_de_cero then v.relecturas else v.intentos end;
+  v_otra := coalesce((p_fallo->>'pasajero')::boolean, false) and v_van < 2;
   if v_de_cero then delete from public.conta_alta_sociedad_pagina where item_id = p_item; end if;
   update public.conta_alta_sociedad s
-     set estado = case when v_otra then 'pendiente' else 'fallo' end, intentos = s.intentos + 1, siguiente_intento = case when v_otra then now() + case s.intentos when 0 then interval '2 minutes' else interval '10 minutes' end end,
-         causa = v_causa, causa_texto = left(p_fallo->>'texto', 300), cuenta_freno = true, turno = null, reservada_en = null, cambiado_en = now(),
+     set estado = case when v_otra then 'pendiente' else 'fallo' end, intentos = case when v_de_cero then s.intentos else s.intentos + 1 end, relecturas = case when v_de_cero then s.relecturas + 1 else s.relecturas end, siguiente_intento = case when v_otra then now() + case v_van when 0 then interval '2 minutes' else interval '10 minutes' end end,
+         causa = v_causa, causa_texto = left(p_fallo->>'texto', 300), cuenta_freno = not v_causa = any (v_propia), turno = null, reservada_en = null, cambiado_en = now(),
          paso = case when v_de_cero then 'leer' else s.paso end, cursor_lectura = case when v_de_cero then null else s.cursor_lectura end, resumen = case when v_de_cero then null else s.resumen end
    where s.id = p_item;
   if v_otra then return jsonb_build_object('estado', 'pendiente', 'freno', null); end if;
-  v_freno := public._conta_alta_sociedad_frenada(v.account_id);
-  if v_freno is not null then
-    begin
-      perform public.encolar_alerta('alta_bloque', 'Alta de sociedades parada: tres fallos por «' || v_freno || '»',
-        'Tres sociedades se han parado por la misma causa («' || v_freno || '»). No se da de alta ninguna más hasta que un administrador pulse «Seguir».',
-        'alta_sociedad-freno-' || v.account_id::text || '-' || v_freno, interval '20 hours', v.account_id, null, null, 'critico');
-    exception when others then raise warning 'SOC1 · no se ha podido avisar del freno: %', sqlerrm;
-    end;
-  end if;
-  return jsonb_build_object('estado', 'fallo', 'freno', v_freno);
+  return jsonb_build_object('estado', 'fallo', 'freno', public._conta_alta_sociedad_avisar(v.account_id));
 end $$;
 
--- 6 · Quién puede llamar a cada una ────────────────────────────────────────────────────────────────────────────────────
+-- 6 · Los autónomos esperan a que se suelte el turno ──────────────────────────────────────────────────────────────────
+select public._respaldar_funcion('public.conta_alta_bloque_reservar(timestamp with time zone)', '20261224T1100_o73d4i_soc1_alta_sociedades');
+CREATE OR REPLACE FUNCTION public.conta_alta_bloque_reservar(p_ahora timestamp with time zone DEFAULT NULL::timestamp with time zone)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_ahora timestamptz := coalesce(p_ahora, now());
+  v_hora time := (v_ahora at time zone 'Europe/Madrid')::time;
+  v_it public.conta_alta_bloque_item;
+  v_b public.conta_alta_bloque;
+  v_s public.conta_semaforo_autonomo;
+  v_motivo text;
+  v_lotes uuid[];
+  v_l uuid;
+begin
+  if auth.role() is distinct from 'service_role' then
+    raise exception 'Solo el servidor reserva el alta en bloque.' using errcode = '42501';
+  end if;
+  if not public._conta_alta_bloque_en_ventana(v_ahora) then return null; end if;
+  -- SOC1 · ERP10 no aguanta dos lecturas: con una sociedad leyéndose, se espera a que esa pasada suelte el turno.
+  if exists (select 1 from public.conta_alta_sociedad where estado = 'en_curso' and reservada_en > v_ahora - interval '5 minutes') then return null; end if;
+
+  -- Las reservas cortadas (más de 5 minutos): un intento; a la tercera, fallo «cortada».
+  for v_it in select * from public.conta_alta_bloque_item where estado = 'en_curso' and reservado_desde < v_ahora - interval '5 minutes' for update skip locked loop
+    if v_it.intentos + 1 >= 3 then
+      update public.conta_alta_bloque_item set estado = 'fallo', intentos = intentos + 1, reservado_desde = null, causa = 'cortada',
+             causa_texto = 'La función se cortó tres veces seguidas.', actualizado_en = now() where id = v_it.id;
+      perform public._conta_alta_bloque_freno(v_it.lote_id);
+    else
+      update public.conta_alta_bloque_item set estado = 'pendiente', intentos = intentos + 1, reservado_desde = null,
+             siguiente_intento = v_ahora + interval '10 minutes', actualizado_en = now() where id = v_it.id;
+    end if;
+    perform public._conta_alta_bloque_cerrar(v_it.lote_id);
+  end loop;
+
+  select coalesce(array_agg(b.id order by b.creado_en), '{}') into v_lotes from public.conta_alta_bloque b where b.estado in ('esperando', 'en_marcha');
+  foreach v_l in array v_lotes loop
+    -- Una sola alta a la vez: si hay otro ítem de este lote con reserva viva, nada.
+    if exists (select 1 from public.conta_alta_bloque_item i where i.lote_id = v_l and i.estado = 'en_curso') then continue; end if;
+    loop
+      select * into v_it from public.conta_alta_bloque_item i
+       where i.lote_id = v_l and i.estado = 'pendiente' and (i.siguiente_intento is null or i.siguiente_intento <= v_ahora)
+       order by i.orden limit 1 for update skip locked;
+      exit when not found;
+      select * into v_b from public.conta_alta_bloque where id = v_l;
+      v_motivo := null;
+      -- «Nada cambió desde el OK». Un ítem que ya tiene empresa (se reparte en varias vueltas) no se vuelve a comprobar.
+      if v_it.company_id is null and coalesce((v_it.pasos #>> '{alta,ok}')::boolean, false) is not true then
+        select * into v_s from public.conta_semaforo_autonomo s where s.account_id = v_it.account_id and s.codigo = v_it.codigo;
+        if not found or v_s.quitado_en is not null then v_motivo := 'Se quitó del semáforo desde el OK: vuelve a mirarlo.';
+        elsif v_s.leido_en is distinct from v_it.leido_en then v_motivo := 'Se volvió a leer desde el OK: vuelve a mirarlo.';
+        elsif exists (select 1 from public.conta_semaforo_marca m where m.account_id = v_it.account_id and m.codigo = v_it.codigo and m.marcado_en > v_b.ok_en) then
+          v_motivo := 'Alguien marcó una situación desde el OK: vuelve a mirarlo.';
+        elsif public._conta_alta_bloque_empresa_de(v_it.account_id, v_it.codigo) is not null
+              and public._conta_alta_bloque_empresa_de(v_it.account_id, v_it.codigo) is distinct from v_it.company_id then
+          v_motivo := 'Ya está en Sumied: vuelve a mirarlo.';
+        end if;
+      end if;
+      if v_motivo is not null then
+        update public.conta_alta_bloque_item set estado = 'saltado', causa = 'cambio_desde_ok', causa_texto = 'Cambió desde el OK: ' || v_motivo, actualizado_en = now() where id = v_it.id;
+        continue;
+      end if;
+      update public.conta_alta_bloque_item set estado = 'en_curso', reservado_desde = v_ahora, actualizado_en = now() where id = v_it.id;
+      update public.conta_alta_bloque set estado = 'en_marcha' where id = v_l and estado = 'esperando';
+      perform public._conta_alta_bloque_cerrar(v_l);
+      return jsonb_build_object('item_id', v_it.id, 'lote_id', v_l, 'despacho', v_it.account_id, 'codigo', v_it.codigo, 'regimen', v_it.regimen,
+        'pasos', v_it.pasos, 'intentos', v_it.intentos, 'company_id', v_it.company_id,
+        'ok_por', v_b.ok_por, 'ok_por_nombre', v_b.ok_por_nombre, 'ok_en', v_b.ok_en);
+    end loop;
+    perform public._conta_alta_bloque_cerrar(v_l);
+  end loop;
+  return null;
+end $function$;
+
+-- 7 · Quién puede llamar a cada una ────────────────────────────────────────────────────────────────────────────────────
 revoke all on function public._conta_alta_sociedad_inicio(date), public._conta_alta_sociedad_frenada(uuid), public._conta_alta_sociedad_de(uuid, uuid),
+  public._conta_alta_sociedad_avisar(uuid), public._conta_alta_sociedad_ejercicios(date, date), public._conta_alta_sociedad_es_persona(text), public._conta_alta_sociedad_nif_dentro(uuid, text),
+  public._conta_alta_sociedad_empresa_quitar(public.conta_alta_sociedad, text), public.conta_alta_sociedad_sigo(uuid, uuid),
   public._conta_alta_sociedad_como(public.conta_alta_sociedad), public._conta_alta_sociedad_como_antes(text[]), public._conta_alta_sociedad_sumas(uuid, date, date),
   public.conta_alta_sociedad_reservar(timestamptz), public.conta_alta_sociedad_empezar(uuid, uuid, jsonb, jsonb), public.conta_alta_sociedad_pagina_guardar(uuid, uuid, jsonb, jsonb),
   public.conta_alta_sociedad_comprobar(uuid, uuid), public.conta_alta_sociedad_empresa(uuid, uuid, jsonb), public.conta_alta_sociedad_traer(uuid, uuid, text, jsonb),
-  public.conta_alta_sociedad_activar(uuid, uuid), public.conta_alta_sociedad_apuntar(uuid, uuid, jsonb) from public, anon, authenticated;
-grant execute on function public.conta_alta_sociedad_reservar(timestamptz), public.conta_alta_sociedad_empezar(uuid, uuid, jsonb, jsonb), public.conta_alta_sociedad_pagina_guardar(uuid, uuid, jsonb, jsonb),
+  public.conta_alta_sociedad_activar(uuid, uuid, jsonb, jsonb), public.conta_alta_sociedad_apuntar(uuid, uuid, jsonb) from public, anon, authenticated;
+grant execute on function public.conta_alta_sociedad_reservar(timestamptz), public.conta_alta_sociedad_sigo(uuid, uuid), public.conta_alta_sociedad_empezar(uuid, uuid, jsonb, jsonb), public.conta_alta_sociedad_pagina_guardar(uuid, uuid, jsonb, jsonb),
   public.conta_alta_sociedad_comprobar(uuid, uuid), public.conta_alta_sociedad_empresa(uuid, uuid, jsonb), public.conta_alta_sociedad_traer(uuid, uuid, text, jsonb),
-  public.conta_alta_sociedad_activar(uuid, uuid), public.conta_alta_sociedad_apuntar(uuid, uuid, jsonb) to service_role;
-revoke all on function public.conta_alta_sociedad_crear(uuid, text[], text), public.conta_alta_sociedad_seguir(uuid, uuid[]), public.conta_alta_sociedad_anular(uuid, uuid[]) from public, anon;
-grant execute on function public.conta_alta_sociedad_crear(uuid, text[], text), public.conta_alta_sociedad_seguir(uuid, uuid[]), public.conta_alta_sociedad_anular(uuid, uuid[]) to authenticated, service_role;
+  public.conta_alta_sociedad_activar(uuid, uuid, jsonb, jsonb), public.conta_alta_sociedad_apuntar(uuid, uuid, jsonb) to service_role;
+revoke all on function public.conta_alta_sociedad_crear(uuid, text[], text, jsonb), public.conta_alta_sociedad_seguir(uuid, uuid[]), public.conta_alta_sociedad_anular(uuid, uuid[]) from public, anon;
+grant execute on function public.conta_alta_sociedad_crear(uuid, text[], text, jsonb), public.conta_alta_sociedad_seguir(uuid, uuid[]), public.conta_alta_sociedad_anular(uuid, uuid[]) to authenticated, service_role;
