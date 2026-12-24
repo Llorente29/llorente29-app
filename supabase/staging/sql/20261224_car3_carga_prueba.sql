@@ -5,6 +5,7 @@
 -- public.conta_crm_cartera_clientes (el nombre de quien viene de la copia). La carga, en una base sin la cuenta de QBO,
 -- no hace nada; sus cuentas y huellas se comprueban solas en el ensayo de producción.
 -- Gente y clientes inventados, en la cuenta A de la semilla C01.
+-- sin usuario: llama a las internas y a conta_crm_carteras sin sesión, como la carga; los permisos de usuario los prueba el CAR1.
 
 begin;
 do $$ begin
