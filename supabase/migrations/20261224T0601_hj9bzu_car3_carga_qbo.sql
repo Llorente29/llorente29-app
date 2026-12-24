@@ -1,12 +1,12 @@
 -- supabase/migrations/20261224T0601_hj9bzu_car3_carga_qbo.sql
 --
 -- CAR3 · La carga de las carteras de QBO (Julio, 23/12: «Sí, prepáralo en Sumied»: cargar lo seguro, sin avisar a nadie;
--- lo que depende de Anny espera). Solo la cuenta de QBO, por su id (regla 9). Solo UUID y números de usuario de Bitrix24:
+-- lo pendiente de confirmar en el despacho espera). Solo la cuenta de QBO, por su id (regla 9). Solo UUID y números de usuario de Bitrix24:
 -- ningún nombre (repositorio público). Sin usuarios nuevos: todo queda «a la espera» y las vigentes siguen mandando.
 --
 --   · 4 personas sin usuario (39, 1669, 2198, 37); departamento, suplente y áreas de las 9 personas donde faltan.
 --   · 7 carteras: Roble 39, Olivo 82, Encina 78, Cedro 33, Tilo 29 (contable, 261), Renta 263 y Laboral 29.
---     El general lo llevan Roble, Olivo y Encina (199). Cedro y Tilo, no, hasta que conteste Anny.
+--     El general lo llevan Roble, Olivo y Encina (199). Cedro y Tilo, no, hasta que lo confirme el despacho.
 --   · Un cambio «carga» por cartera, para deshacer. Si las cuentas o las huellas no salen, aborta entera.
 --
 -- AUTORIZO: cambia datos de clientes (las propuestas de Bitrix24 pendientes en esas áreas pasan a «sustituida») y de 9
@@ -44,7 +44,7 @@ declare
   ]::uuid[];
   solo_laboral constant uuid[] := array['3570aa46-5aa7-4c95-a1b0-cfea608e1b56', '3abb2fce-c523-4df5-85ea-b696b0ead0d6']::uuid[];
   c record; v_cambio uuid; v_id uuid; v_pe uuid; v_parties uuid[]; v_huella text; v_n integer;
-  v_vig text; v_avisos text; v_sin_resp bigint;
+  v_vig text; v_sin_resp bigint;
 begin
   if not exists (select 1 from public.accounts where id = cta) then
     raise notice 'CAR3: esta base no tiene la cuenta de QBO. No se carga nada.';
@@ -58,9 +58,6 @@ begin
 
   select md5(coalesce(string_agg(r.id::text || coalesce(r.user_id::text, '-') || coalesce(r.cartera_id::text, '-'), '|' order by r.id), '')) into v_vig
     from public.conta_crm_cliente_responsable r where r.account_id = cta and r.estado = 'vigente';
-  select (select count(*) from public.conta_crm_aviso where account_id = cta) || '/' ||
-         (select count(*) from public.conta_crm_correo_cola where account_id = cta) || '/' ||
-         (select count(*) from public.conta_crm_alta_pendiente where account_id = cta) into v_avisos;
   select count(*) into v_sin_resp from public.conta_crm_cliente_responsable
    where account_id = cta and estado = 'propuesta' and area = 'general' and user_id is not null;
 
@@ -117,8 +114,8 @@ begin
     join public.conta_crm_persona s on s.account_id = cta and s.bitrix_id = x.sb
    where p.account_id = cta and p.bitrix_id = x.b and p.suplente_id is null;
   with puestas as (
-    insert into public.conta_crm_persona_area (account_id, persona_id, area)
-    select cta, p.id, x.a
+    insert into public.conta_crm_persona_area (account_id, persona_id, area, papel)
+    select cta, p.id, x.a, 'miembro'
       from (values ('36', 'contable'), ('10', 'contable'), ('1331', 'contable'), ('1331', 'laboral'), ('3', 'renta'),
                    ('39', 'contable'), ('1669', 'contable'), ('2198', 'laboral'), ('37', 'renta')) x(b, a)
       join public.conta_crm_persona p on p.account_id = cta and p.bitrix_id = x.b
@@ -161,11 +158,11 @@ begin
        from public.conta_crm_cliente_responsable r where r.account_id = cta and r.estado = 'vigente') then
     raise exception 'CAR3: ha cambiado alguna fila vigente.';
   end if;
-  if v_avisos is distinct from ((select count(*) from public.conta_crm_aviso where account_id = cta) || '/' ||
-       (select count(*) from public.conta_crm_correo_cola where account_id = cta) || '/' ||
-       (select count(*) from public.conta_crm_alta_pendiente where account_id = cta)) then
-    raise exception 'CAR3: la carga ha creado avisos, correos o altas.';
-  end if;
+  -- Solo lo de esta transacción: otros procesos crean avisos y correos por su cuenta.
+  select (select count(*) from public.conta_crm_aviso where account_id = cta and xmin = pg_current_xact_id()::xid) +
+         (select count(*) from public.conta_crm_correo_cola where account_id = cta and xmin = pg_current_xact_id()::xid) +
+         (select count(*) from public.conta_crm_alta_pendiente where account_id = cta and xmin = pg_current_xact_id()::xid) into v_n;
+  if v_n <> 0 then raise exception 'CAR3: la carga ha creado % avisos, correos o altas.', v_n; end if;
   select count(*) into v_n from public.conta_crm_cliente_responsable
    where account_id = cta and estado = 'propuesta' and area = 'general' and user_id is not null;
   if v_n <> v_sin_resp then raise exception 'CAR3: cambiaría el parte de clientes sin responsable (% a %).', v_sin_resp, v_n; end if;
