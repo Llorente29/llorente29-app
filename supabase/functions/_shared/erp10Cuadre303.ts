@@ -86,7 +86,11 @@ export function regularizacionProrrata(recibidas: readonly DocCuadre[], ejercici
 
 // Sumied deja fuera del 303 una recibida sin cuota, y una con recargo («recargo»).
 // REQ3 · Y una con la marca de recargo aunque no lleve cuota de recargo: es de un minorista en recargo, no se deduce.
-const seDeduce = (d: DocCuadre): boolean => d.tramos.reduce((s, t) => s + t.cuota, 0) !== 0 && !d.tramos.some((t) => t.recargo !== 0) && !d.recargoEq
+// COM1 · Ni la que lleva su I.V.A. al gasto (el grupo 19 de ERP10): o es gasto, o se deduce.
+const seDeduce = (d: DocCuadre): boolean => d.tramos.reduce((s, t) => s + t.cuota, 0) !== 0 && !d.tramos.some((t) => t.recargo !== 0) && !d.recargoEq && d.ivaGasto === undefined
+
+// COM1 · Esa misma, si es autoliquidada (3 o 5 intracomunitaria, 7 inversión del sujeto pasivo): su I.V.A. se declara igual, y se deducen 0 €.
+const soloSeDevenga = (d: DocCuadre): boolean => d.ivaGasto !== undefined && (d.tipoFactura === 3 || d.tipoFactura === 5 || d.tipoFactura === 7) && seDeduce({ ...d, ivaGasto: undefined })
 
 /**
  * CAJ1 · Lo que dice Sumied (conta_impuesto_303_desde_libro) de las facturas en criterio de caja: las claves de ERP10 de las que van en caja
@@ -121,9 +125,9 @@ export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: read
     // ALT8c (20/12, 303 1T 2026 del 22 en ERP10): un tramo exento (0 % y sin cuota) de una recibida con I.V.A. no suma su base en
     // la [28]: ERP10 da 2.078,14 donde la suma de todas las bases da 2.088,49 (los 1,80 + 8,55 de dos tramos al 0 %).
     const base = d.tramos.reduce((s, t) => s + (t.pct === 0 && t.cuota === 0 ? 0 : t.base), 0), cuota = d.tramos.reduce((s, t) => s + t.cuota, 0)
-    if (!seDeduce(d)) continue
+    if (!seDeduce(d) && !soloSeDevenga(d)) continue
     if (enCriterioDeCaja(d, caja)) { suma(c, '74', base); suma(c, '75', cuota); continue }
-    const ded = conProrrata(d, prorrata) ? parteDe(cuota, prorrata!.provisional) : cuota
+    const ded = d.ivaGasto !== undefined ? 0 : conProrrata(d, prorrata) ? parteDe(cuota, prorrata!.provisional) : cuota
     // Un bien de inversión (su ficha lleva esta factura y fecha) va a [30]/[31] (autoliquidado, [38]/[39]) en lugar de [28]/[29] ([36]/[37]).
     const [bb, bc] = inversion(d) ? ['30', '31'] : ['28', '29']
     if (d.tipoFactura === 7) { suma(c, '12', base); suma(c, '13', cuota); suma(c, bb, base); suma(c, bc, ded) }

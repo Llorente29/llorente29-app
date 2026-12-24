@@ -69,6 +69,9 @@ export interface Anotacion {
   /** REQ3 · Una recibida traída de ERP10: lo que ERP10 lleva al gasto si no es su base (base + I.V.A. + recargo que no se deducen). El 130,
    *  la Renta y la cuenta de resultados cuentan esto (computaDe); `base` sigue siendo la base imponible (libro de IVA). En céntimos, con signo. */
   gasto?: number
+  /** COM1 · La parte de `gasto` que es el I.V.A. (y el recargo) de la factura: ERP10 la lleva en su propio grupo, el 19 «IVA soportado», y así
+   *  sale en los totales por grupo, la Renta (0205) y la cuenta de resultados. En céntimos, con signo. */
+  ivaGasto?: number
   /** ACT1 · De dónde sale la actividad, en palabras («guardada», «por la serie 1»…), y el aviso de la retención (criterio 5). */
   actividadDe?: string
   avisoActividad?: string | null
@@ -113,6 +116,8 @@ export interface FacturaParaLibro {
   /** REQ3 · Una recibida traída de ERP10 cuyo gasto en ERP10 no es la base (ImporteGasto): lo que va al gasto, en céntimos, con el signo
    *  de la factura. Una compra de un minorista en recargo: base + I.V.A. + recargo, que no se deducen. El libro de gastos y el 130 cuentan esto. */
   gastoErp10?: number
+  /** COM1 · La parte de `gastoErp10` que es su I.V.A., en el grupo 19 de ERP10. En céntimos, con el signo de la factura. */
+  ivaGasto?: number
 }
 
 export interface OtroParaLibro {
@@ -217,6 +222,13 @@ export const trimestreDe = (fecha: string): Trimestre => (Math.floor((Number(fec
 
 export interface TotalGrupo { grupo: string | null; descripcion: string; casilla130: string | null; noComputa: boolean; n: number; base: number; iva: number; retencion: number; total: number; /** CUA1 · Los suplidos de sus emitidas. */ suplido: number; /** REQ3 · Lo que computa (la base, o el gasto de ERP10 de las traídas que lo llevan). */ computa: number }
 
+/** COM1 · El grupo de gastos «IVA soportado»: ahí lleva ERP10 el I.V.A. que no se deduce y va al gasto. */
+export const GRUPO_IVA_SOPORTADO = '19'
+
+/** COM1 · Lo que computa una anotación, por grupo: lo suyo en el suyo y el I.V.A. que va al gasto, en el 19. Suma computaDe. */
+export const computaPorGrupo = (a: Pick<Anotacion, 'base' | 'gasto' | 'ivaGasto' | 'grupo'>): { grupo: string | null; importe: number }[] =>
+  (a.ivaGasto ? [{ grupo: a.grupo, importe: computaDe(a) - a.ivaGasto }, { grupo: GRUPO_IVA_SOPORTADO, importe: a.ivaGasto }] : [{ grupo: a.grupo, importe: computaDe(a) }])
+
 /** REQ3 · Lo que computa una anotación en el 130, la Renta y la cuenta de resultados: el gasto de ERP10 si lo lleva; si no, su base. */
 export const computaDe = (a: Pick<Anotacion, 'base' | 'gasto'>): number => a.gasto ?? a.base
 
@@ -285,6 +297,7 @@ export function armarLibro(o: {
         origen: o.tipo === 'ingresos' ? 'emitida' : 'recibida', id: `${f.id}#${i + 1}`, fecha: f.fecha, numero: f.numero, tercero: f.tercero, nif: f.nif,
         actividadId: actId, grupo: x.linea.grupo, grupoDe: `${g.de} · repartida en ${xs.length} grupos`, concepto: x.linea.concepto ?? f.concepto,
         base: x.base, iva: x.iva, retencion: x.retencion, total: x.total, parte: { i: i + 1, n: xs.length }, ...deAct,
+        ...(o.tipo === 'gastos' && i === 0 && f.ivaGasto ? { gasto: x.base + f.ivaGasto, ivaGasto: f.ivaGasto } : {}),
         ...(o.tipo === 'ingresos' && i === 0 && f.suplido ? { suplido: f.suplido } : {}),
         ...(o.tipo === 'ingresos' && i === 0 && f.suplidoFuera ? { suplidoFuera: f.suplidoFuera } : {}),
       }))
@@ -295,7 +308,7 @@ export function armarLibro(o: {
     anotaciones.push({
       origen: o.tipo === 'ingresos' ? 'emitida' : 'recibida', id: f.id, fecha: f.fecha, numero: f.numero, tercero: f.tercero, nif: f.nif,
       actividadId: actId, grupo: g.grupo, grupoDe: gastoErp10 === null ? g.de : `${g.de} · con el I.V.A. no deducible, como ERP10`, concepto: f.concepto,
-      base: f.base, iva: f.iva, retencion: f.retencion, total: f.total, ...deAct, ...(gastoErp10 !== null ? { gasto: gastoErp10 } : {}),
+      base: f.base, iva: f.iva, retencion: f.retencion, total: f.total, ...deAct, ...(gastoErp10 !== null ? { gasto: gastoErp10, ...(f.ivaGasto ? { ivaGasto: f.ivaGasto } : {}) } : {}),
       ...(o.tipo === 'ingresos' && f.suplido ? { suplido: f.suplido } : {}),
       ...(o.tipo === 'ingresos' && f.suplidoFuera ? { suplidoFuera: f.suplidoFuera } : {}),
     })
@@ -314,12 +327,16 @@ export function armarLibro(o: {
   const cat = new Map(o.grupos.map((g) => [g.codigo, g]))
   const mapa = new Map<string, TotalGrupo>()
   const trim = new Map<Trimestre, { trimestre: Trimestre; base: number; iva: number; retencion: number; total: number }>()
+  const totalDe = (grupo: string | null): TotalGrupo => {
+    const g = grupo ? cat.get(grupo) : undefined
+    const t = mapa.get(grupo ?? '—') ?? { grupo, descripcion: g?.descripcion ?? (grupo ? `Grupo ${grupo} (no está en el catálogo)` : 'Sin grupo'), casilla130: g?.casilla130 ?? null, noComputa: g?.noComputa ?? false, n: 0, base: 0, iva: 0, retencion: 0, total: 0, suplido: 0, computa: 0 }
+    mapa.set(grupo ?? '—', t)
+    return t
+  }
   for (const a of filtradas) {
-    const k = a.grupo ?? '—'
-    const g = a.grupo ? cat.get(a.grupo) : undefined
-    const t = mapa.get(k) ?? { grupo: a.grupo, descripcion: g?.descripcion ?? (a.grupo ? `Grupo ${a.grupo} (no está en el catálogo)` : 'Sin grupo'), casilla130: g?.casilla130 ?? null, noComputa: g?.noComputa ?? false, n: 0, base: 0, iva: 0, retencion: 0, total: 0, suplido: 0, computa: 0 }
-    t.n++; t.base += a.base; t.iva += a.iva; t.retencion += a.retencion; t.total += a.total; t.suplido += a.suplido ?? 0; t.computa += computaDe(a)
-    mapa.set(k, t)
+    const t = totalDe(a.grupo)
+    t.n++; t.base += a.base; t.iva += a.iva; t.retencion += a.retencion; t.total += a.total; t.suplido += a.suplido ?? 0
+    for (const c of computaPorGrupo(a)) totalDe(c.grupo).computa += c.importe
     const q = trimestreDe(a.fecha)
     const x = trim.get(q) ?? { trimestre: q, base: 0, iva: 0, retencion: 0, total: 0 }
     x.base += a.base; x.iva += a.iva; x.retencion += a.retencion; x.total += a.total

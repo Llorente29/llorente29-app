@@ -18,7 +18,7 @@ const GG: Grupo[] = [
   ['01', 'Compras de mercaderías'], ['04', 'Sueldos y salarios'], ['08', 'Seguridad social a cargo de la empresa'], ['09', 'Seguridad social o mutualidades alternativas'], ['12', 'Arrendamientos y cánones'],
   ['14', 'Servicios de profesionales independientes'], ['15', 'Suministros'], ['17', 'Primas de seguro'], ['22', 'Dotación amortización inmovilizado material'],
   ['23', 'Dotación amortización inmovilizado inmaterial'], ['27', 'Otros conceptos fiscalmente deducibles'], ['28', 'Provisiones'],
-].map(([c, t]) => G('gastos', c, t)).concat([G('gastos', '19', 'IVA soportado', null), G('gastos', '29', 'Compras de bienes de inversión', null)])
+].map(([c, t]) => G('gastos', c, t)).concat([G('gastos', '19', 'IVA soportado'), G('gastos', '29', 'Compras de bienes de inversión', null)])
 
 const A1: ActividadLibro = { id: 'a1', numero: 1, descripcion: 'Asesoría', grupoIngresos: '01', grupoGastos: '27' }
 const A2: ActividadLibro = { id: 'a2', numero: 2, descripcion: 'Formación', grupoIngresos: '01', grupoGastos: '27' }
@@ -46,11 +46,11 @@ describe('REN1 · grupos de ERP10 → casillas del modelo 100', () => {
   it('cada grupo que computa en el 130 tiene casilla (salvo el 28 en simplificada) y cada casilla su texto', () => {
     for (const c of [...Object.values(CASILLA_INGRESOS), ...Object.values(CASILLA_GASTOS), '0186']) expect(TEXTO_CASILLA[c], c).toBeTruthy()
     expect(Object.keys(CASILLA_INGRESOS).sort()).toEqual(['01', '02', '03', '04', '05', '07', '08', '09'])
-    expect(Object.keys(CASILLA_GASTOS)).not.toContain('19')
+    expect(CASILLA_GASTOS['19']).toBe('0205') // COM1: el I.V.A. soportado que no se deduce computa, como en ERP10
     expect(Object.keys(CASILLA_GASTOS)).not.toContain('29')
   })
 
-  it('una autónoma típica: ventas, RETA en el 08, alquiler, gestoría, IVA que no computa; cuadra con el 130 al céntimo', () => {
+  it('una autónoma típica: ventas, RETA en el 08, alquiler, gestoría, el IVA devengado que no computa y el soportado que va al gasto; cuadra con el 130 al céntimo', () => {
     const { r, r130 } = caso(
       [an({ grupo: '01', base: 4_000_000 }), an({ grupo: '01', base: 1_234_567, suplido: 12_345 }), an({ grupo: '06', base: 99_999 })],
       [an({ grupo: '08', base: 360_000, concepto: 'CUOTA AUTÓNOMO' }), an({ grupo: '12', base: 600_000 }), an({ grupo: '14', base: 120_050 }),
@@ -65,12 +65,13 @@ describe('REN1 · grupos de ERP10 → casillas del modelo 100', () => {
     expect(c['0192']).toBe(600_000)
     expect(c['0199']).toBe(120_050)
     expect(c['0194']).toBe(45_678)
+    expect(c['0205']).toBe(55_555)
     expect(c['0180']).toBe(5_246_912)
-    expect(c['0218']).toBe(1_125_728)
-    expect(c['0221']).toBe(5_246_912 - 1_125_728)
-    // 5 % de 41.211,84 = 2.060,59 → tope 2.000
+    expect(c['0218']).toBe(1_181_283)
+    expect(c['0221']).toBe(5_246_912 - 1_181_283)
+    // 5 % de 40.656,29 = 2.032,81 → tope 2.000
     expect(c['0222']).toBe(200_000)
-    expect(c['0224']).toBe(5_246_912 - 1_125_728 - 200_000)
+    expect(c['0224']).toBe(5_246_912 - 1_181_283 - 200_000)
     // REGLA 1: el mismo 01, el mismo 02 y el mismo rendimiento (03) que el 130 del 4T.
     expect(r.cuadre130.cuadra).toBe(true)
     expect(c['0180']).toBe(r130.casillas['01'])

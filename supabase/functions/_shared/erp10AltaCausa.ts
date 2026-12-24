@@ -128,6 +128,8 @@ export function causaDe(s: SalidaAlta): Veredicto {
   // El alta está hecha: ¿algún paso de traer ha fallado?
   for (const p of PASOS_TRAER) {
     const x = r.pasos[p];
+    // COM1 · Se trajo, pero hay compras que no han entrado: no es un corte, y repetir da lo mismo. Hay que mirarlo.
+    if (!x.ok && x.no_entran) return fallo(`traer_${p}_fuera`, `ERP10 tiene ${x.no_entran} ${x.no_entran === 1 ? "compra u otro gasto que no ha entrado" : "compras u otros gastos que no han entrado"} en Sumied: el alta no está completa.`);
     if (!x.ok) return deUnPasoDeTraer(p, x);
   }
   return { tipo: "ok" };

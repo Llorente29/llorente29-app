@@ -9,9 +9,9 @@
 // Cada grupo de ERP10 (conta_grupo_estimacion: su «tipo oficial» es la línea del modelo 100) va a su casilla:
 //   ingresos 01→0171 · 02→0172 · 03→0173 · 04→0174 · 05→0175 · 07→0178 · 08→0179 · 09→0177 · 06 (IVA devengado) no computa;
 //   gastos   01→0181 · 02→0182 · 03→0183 · 04→0184 · 05→0187 · 06→0188 · 07→0189 · 08→0185/0186 · 09→0186 · 10→0190 ·
-//            11→0191 · 12→0192 · 13→0193 · 14→0199 · 15→0194 · 16→0198 · 17→0200 · 18→0202 · 20→0206 · 21→0203 · 22→0208 ·
-//            23→0227 · 24→0214 · 25→0215 · 26→0216 · 27→0217 · 28→0219 (solo normal) · 19 (IVA soportado) y 29 (bien de
-//            inversión) no computan, como en el 130.
+//            11→0191 · 12→0192 · 13→0193 · 14→0199 · 15→0194 · 16→0198 · 17→0200 · 18→0202 · 19→0205 · 20→0206 · 21→0203 · 22→0208 ·
+//            23→0227 · 24→0214 · 25→0215 · 26→0216 · 27→0217 · 28→0219 (solo normal) · 29 (bien de
+//            inversión) no computa, como en el 130. COM1 (24/12): el 19 (IVA soportado que no se deduce) sí, como en ERP10.
 // Los suplidos de las emitidas cuentan como «Otros ingresos» (0178), como en la casilla 01 del 130 y en ERP10 (CUA1, Julio 18/12).
 // Grupo 08 («Seguridad social a cargo de la empresa»): en los despachos ahí va la cuota de autónomos del titular (medido 19/12:
 // 195 apuntes «CUOTA AUTÓNOMO…», «SEGURIDAD SOCIAL…»). Va a (0186) salvo que sea del personal del mes (nóminas, BIE1) o la
@@ -26,7 +26,7 @@
 //
 // Importes en céntimos. Puro: sin red ni base.
 
-import { computaDe, eur, type ActividadLibro, type Anotacion, type Grupo } from './libro.ts'
+import { computaDe, computaPorGrupo, eur, type ActividadLibro, type Anotacion, type Grupo } from './libro.ts'
 import { TOPE_DIFICIL } from './modelo130.ts'
 import type { Regimen } from './regimen.ts'
 
@@ -40,7 +40,7 @@ export const CASILLA_INGRESOS: Readonly<Record<string, string>> = {
 export const CASILLA_GASTOS: Readonly<Record<string, string>> = {
   '01': '0181', '02': '0182', '03': '0183', '04': '0184', '05': '0187', '06': '0188', '07': '0189', '08': '0185', '09': '0186',
   '10': '0190', '11': '0191', '12': '0192', '13': '0193', '14': '0199', '15': '0194', '16': '0198', '17': '0200', '18': '0202',
-  '20': '0206', '21': '0203', '22': '0208', '23': '0227', '24': '0214', '25': '0215', '26': '0216', '27': '0217', '28': '0219',
+  '19': '0205', '20': '0206', '21': '0203', '22': '0208', '23': '0227', '24': '0214', '25': '0215', '26': '0216', '27': '0217', '28': '0219',
 }
 
 /** Lo que dice cada casilla (modelo 100, apartado de actividades en estimación directa). */
@@ -73,6 +73,7 @@ export const TEXTO_CASILLA: Readonly<Record<string, string>> = {
   '0200': 'Primas de seguros',
   '0202': 'Otros servicios exteriores',
   '0203': 'Gastos financieros',
+  '0205': 'IVA soportado',
   '0206': 'Otros tributos fiscalmente deducibles',
   '0208': 'Dotaciones del ejercicio para amortización del inmovilizado material',
   '0214': 'Pérdidas por insolvencias de deudores',
@@ -190,7 +191,9 @@ export function rendimientoRenta(e: EntradaRenta): ResultadoRenta {
 
   // Gastos. Primero, qué actividades tienen sueldos (grupo 04): decide el 08.
   const conSueldos = new Set(e.gastos.filter((a) => a.grupo === '04' && a.base !== 0).map((a) => actDe(a) ?? '—'))
-  for (const a of e.gastos) {
+  // COM1 · El I.V.A. que va al gasto, como un apunte más en su grupo (el 19), igual que ERP10.
+  const gastos: Anotacion[] = e.gastos.flatMap((a) => (a.ivaGasto ? computaPorGrupo(a).map((c) => ({ ...a, grupo: c.grupo, gasto: c.importe, ivaGasto: undefined })) : [a]))
+  for (const a of gastos) {
     const g = a.grupo ? catG.get(a.grupo) : undefined
     const id = actDe(a)
     const b = bloque(id)

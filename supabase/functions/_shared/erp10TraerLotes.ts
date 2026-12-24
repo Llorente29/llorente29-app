@@ -9,6 +9,15 @@ type Fila = Record<string, unknown>
 export type LlamarTraer = (p: { recibidas: unknown[]; otros: unknown[] }) => Promise<{ data: unknown; error: { message: string } | null }>
 
 export const TAM_LOTE = 80
+/** COM1 · Si la base corta un lote por tiempo (57014: el alta del 1104, tres veces), se parte por la mitad, hasta este tamaño. */
+export const TAM_MINIMO = 10
+const cortadoPorTiempo = (e: { message: string; code?: string }) => e.code === '57014' || /statement timeout/i.test(e.message)
+
+/** COM1 · Lo que se ha leído de ERP10 y no ha entrado en Sumied (recibidas, otros gastos y lo de actividades sin atar). */
+export function cuantasNoEntran(r: Fila | null): number {
+  const n = (o: Fila, k: string) => (esNum(o[k]) ? (o[k] as number) : 0)
+  return n(objeto(r?.recibidas), 'no_entran') + n(objeto(r?.otros), 'no_entran') + n(objeto(r?.actividades), 'documentos_sin_atar')
+}
 
 const esNum = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
 const objeto = (x: unknown): Fila => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Fila) : {})
@@ -42,7 +51,8 @@ export function frase(r: Fila, ensayo: boolean): string {
 
 /**
  * Llama por lotes de `tam` filas (primero las recibidas, luego los otros gastos). Con un solo lote devuelve lo mismo que la base.
- * Un error en un lote para todo y dice cuántos lotes habían entrado (los que entraron se quedan: repetir no duplica).
+ * Un error en un lote para todo y dice cuántos lotes habían entrado (los que entraron se quedan: repetir no duplica). COM1 · Salvo que la base
+ * lo corte por tiempo: ese lote no ha dejado nada, y se manda otra vez en dos mitades.
  */
 export async function traerPorLotes(llamar: LlamarTraer, recibidas: unknown[], otros: unknown[], ensayo: boolean, tam = TAM_LOTE):
   Promise<{ data: Fila; lotes: number }> {
@@ -54,6 +64,15 @@ export async function traerPorLotes(llamar: LlamarTraer, recibidas: unknown[], o
   const avisos: string[] = []
   for (let i = 0; i < trozos.length; i++) {
     const { data, error } = await llamar(trozos[i])
+    const { recibidas: rs, otros: os } = trozos[i]
+    if (error && cortadoPorTiempo(error) && rs.length + os.length > TAM_MINIMO) {
+      const medio = Math.ceil((rs.length + os.length) / 2)
+      const mitad = (xs: unknown[]) => (xs.length ? [xs.slice(0, medio), xs.slice(medio)] : [[], []])
+      const [r1, r2] = mitad(rs), [o1, o2] = mitad(os)
+      trozos.splice(i, 1, { recibidas: r1, otros: o1 }, { recibidas: r2, otros: o2 })
+      i--
+      continue
+    }
     if (error) throw Object.assign(new Error(trozos.length > 1 ? `${error.message} (lote ${i + 1} de ${trozos.length}; los anteriores ya han entrado y no se duplican al repetir)` : error.message), { sqlstate: (error as { code?: string }).code })
     const d = objeto(data)
     for (const a of (Array.isArray(d.avisos) ? d.avisos : []) as unknown[]) if (typeof a === 'string' && !avisos.includes(a)) avisos.push(a)

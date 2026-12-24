@@ -221,7 +221,11 @@ function LoteVista({ lote, cuenta, items, nombres, abiertoAlPrincipio, ocupado, 
                   <td>{NOMBRE_ESTADO_ITEM[i.estado]}</td>
                   <td>{pasoActual(i)}</td>
                   <td>{causaEnPalabras(i.causa, i.causa_texto) || '—'}</td>
-                  <td>{documentosTraidos(i.pasos)}</td>
+                  <td>{documentosTraidos(i.pasos)}
+                    {!!i.pasos?.recibidas?.avisos?.length && (
+                      <details data-prueba="alta-no-entran"><summary>Por qué no han entrado</summary>
+                        <ul>{i.pasos.recibidas.avisos.map((a) => <li key={a}>{a}</li>)}</ul></details>
+                    )}</td>
                   <td>{i.company_id ? (pdf.isLoading ? 'Contando…' : textoDePdf(pdf.data?.[i.company_id])) : '—'}</td>
                   <td>{textoDelCuadre(i)}</td>
                   <td>{i.estado === 'en_prueba' && (

@@ -55,7 +55,7 @@ export function pdfLibro(fichero: string, o: { titulo: string; empresa: string; 
   if (y > alto - 30) cabecera()
   doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.text('Totales por grupo', m, y); y += 5
   doc.setFont('helvetica', 'normal'); doc.setFontSize(8)
-  for (const g of l.porGrupo) {
+  for (const g of l.porGrupo.filter((x) => x.n > 0)) {
     if (y > alto - 12) cabecera()
     doc.text(`${g.grupo ?? '—'} · ${g.descripcion}${g.noComputa ? ' (no computa)' : ''}`, m, y)
     doc.text(`${g.n}`, m + 120, y, { align: 'right' })
@@ -63,6 +63,13 @@ export function pdfLibro(fichero: string, o: { titulo: string; empresa: string; 
     y += 5
   }
   doc.setFont('helvetica', 'bold'); doc.text(`Total ${l.tipo}`, m, y); doc.text(eur(l.totales.base), m + 150, y, { align: 'right' })
+  // COM1 · El I.V.A. que no se deduce va al gasto sin ser base: detrás del total, como en la pantalla.
+  doc.setFont('helvetica', 'normal')
+  for (const g of l.porGrupo.filter((x) => x.computa !== x.base)) {
+    y += 5
+    if (y > alto - 12) cabecera()
+    doc.text(`I.V.A. que no se deduce, además, al gasto${g.grupo ? ` (grupo ${g.grupo})` : ''}`, m, y); doc.text(eur(g.computa - g.base), m + 150, y, { align: 'right' })
+  }
   doc.save(fichero)
   return true
 }
