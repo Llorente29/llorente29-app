@@ -19,6 +19,7 @@ import { cargosVivos, centimosDe, desgloseCargo } from '@/modules/conta/crm/clie
 import { deudaCent, estadoNota, facturaPendiente, facturaTarde, importeNota, mesLargo } from '@/modules/conta/crm/clientes/ficha/modeloNotas'
 import { eur2 } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import '@/modules/conta/crm/clientes/ficha/trabajoExtra.css'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 
 const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
@@ -100,6 +101,7 @@ export default function SeccionNotasCargo({ ctx }: { ctx: ContextoFicha }) {
         </button>
       </div>
       {abierto && (
+        <div className="fc-trabajo-extra">
         <form className="crm-tarjeta fc-esc" aria-label="Añadir cargo" onSubmit={(e) => { e.preventDefault(); void guardar() }}>
           <p className="fc-tenue">Un cargo extra se suma a la nota del mes que elijas, contra el mandato que el cliente ya tiene. No se cobra hasta que apruebas la nota en «Revisar el cobro».</p>
           <input className="fc-esc-caja fc-esc-linea" value={concepto} maxLength={200} onChange={(e) => setConcepto(e.target.value)} aria-label="Concepto del cargo" placeholder="Concepto (sale en la factura)" />
@@ -116,6 +118,7 @@ export default function SeccionNotasCargo({ ctx }: { ctx: ContextoFicha }) {
           {fallo && <p className="eq-error" role="alert">{fallo}</p>}
           <button type="submit" className="eq-boton" disabled={!puede}>{ocupado ? 'Añadiendo…' : 'Añadir cargo'}</button>
         </form>
+        </div>
       )}
       {extras.length > 0 && (
         <ul className="fc-serv-detalle" aria-label="Cargos extra">
