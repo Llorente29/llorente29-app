@@ -6,7 +6,7 @@
 //      tarea de Bitrix24 apagada con su ensayo. Si hay un movimiento sin justificante: «No lleva factura» con su motivo
 //      (la base lo confirma con su frase), y «Deshacer» lo devuelve (la base lo confirma). Nada más se escribe.
 //   2. Con los pagos de noviembre de una empresa real (tests/conta/a22/noviembre.ts, nombres inventados) en la lectura,
-//      simulada: «Faltan 75 justificantes · 19.139,65 € · 2.382,44 € de IVA en riesgo», el cargo devuelto, primero lo que más IVA pone en
+//      simulada: «Faltan 79 justificantes · 21.767,85 € · 2.382,44 € de IVA en riesgo», el cargo devuelto, primero lo que más IVA pone en
 //      riesgo, «Pedir la factura» (Uber: su web; los demás, el borrador que no se envía solo) y las capturas a 1366 y 1920.
 // Ninguna prueba llama a Bitrix24 ni enciende nada.
 
@@ -91,7 +91,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     page.on('pageerror', (e) => { errores.push(e.message); console.log(`[error de la página] ${e.message}`) })
     await simularNoviembre(page)
     await abrir(page)
-    await expect(page.locator('[data-prueba="a22-estado"] [role="status"]')).toHaveText('Faltan 75 justificantes · 19.139,65 € · 2.382,44 € de IVA en riesgo · 1 documento sin contabilizar')
+    await expect(page.locator('[data-prueba="a22-estado"] [role="status"]')).toHaveText('Faltan 79 justificantes · 21.767,85 € · 2.382,44 € de IVA en riesgo · 1 documento sin contabilizar')
     await expect(page.locator('[data-prueba="a22-estado"]')).toContainText('IVA del 4T 2026: se presenta hasta el 01/02/2027')
     const filas = page.locator('[data-prueba="a22-fila"]')
     await expect(filas).toHaveCount(101)
@@ -130,7 +130,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     // La tarea: apagada, con lo que escribiría hoy.
     const tarea = page.locator('[data-prueba="a22-tarea"]')
     await expect(tarea).toContainText('Apagada: Sumied no escribe en Bitrix24.')
-    await expect(tarea).toContainText('Comentario del día: Hoy: 75 nuevos, 0 resueltos, quedan 75 · 19.139,65 €')
+    await expect(tarea).toContainText('Comentario del día: Hoy: 79 nuevos, 0 resueltos, quedan 79 · 21.767,85 €')
     await tarea.scrollIntoViewIfNeeded()
     await page.screenshot({ path: `${DIR}/a22-tarea-${ancho}.png` })
     expect(errores, 'sin errores de la página').toEqual([])
