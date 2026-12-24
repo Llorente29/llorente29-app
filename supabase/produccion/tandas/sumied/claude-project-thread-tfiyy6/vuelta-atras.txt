@@ -1,0 +1,3 @@
+# SOC2 · fuera el cron y lo que despierta, y conta_alta_sociedad_traer vuelve a su respaldo. La cola y las sociedades que ya hayan entrado se quedan como estén.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-tfiyy6.sql
+supabase/vuelta-atras/20261224T1200_tfiyy6_soc2_alta_sociedades_proceso.down.sql

@@ -24,7 +24,7 @@
 // saldos de ERP10 (si se trajo; si no, el del diario). Si no da igual, se dice.
 
 import { cifra } from './textos.ts'
-import type { DiarioLeido, Factura, Pendiente, SumasLeidas, Tercero } from './tipos.ts'
+import type { Apunte, DiarioLeido, Factura, Pendiente, SumasLeidas, Tercero } from './tipos.ts'
 
 export type ComoQueda = 'pagada' | 'a_medias' | 'pendiente'
 
@@ -61,7 +61,7 @@ export interface TerceroCasado {
 }
 
 /** Lo que se debe de una factura: su total menos la retención (la retención no se paga al tercero). */
-const aPagar = (f: Factura) => f.total - (f.retencion?.importe ?? 0)
+export const aPagar = (f: Factura) => f.total - (f.retencion?.importe ?? 0)
 
 const sinAcentos = (x: string) => x.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase()
 
@@ -74,36 +74,62 @@ export function llevaNumero(concepto: string, numero: string): boolean {
   return new RegExp(`(^|[^A-Z0-9])${esc}($|[^A-Z0-9])`).test(c)
 }
 
+/** Un apunte en la cuenta de un tercero, con el día de su asiento. */
+export type ApunteDelTercero = Apunte & { fecha: string }
+
+/** Los apuntes de cada cuenta, de una pasada por el diario (SOC2: tercero a tercero, uno grande no cabe en el servidor). */
+export function apuntesPorCuenta(diario: Pick<DiarioLeido, 'asientos'>, cuentas: ReadonlySet<string>): Map<string, ApunteDelTercero[]> {
+  const por = new Map<string, ApunteDelTercero[]>()
+  for (const a of diario.asientos) for (const x of a.apuntes) {
+    if (!cuentas.has(x.subcuenta)) continue
+    const y = { fecha: a.fecha, ...x }, ya = por.get(x.subcuenta)
+    if (ya) ya.push(y); else por.set(x.subcuenta, [y])
+  }
+  return por
+}
+
+/** Las facturas de un tercero, en el orden en que se casan: por fecha y número. */
+export const enOrden = (fs: readonly Factura[]): Factura[] => [...fs].sort((a, b) => a.expedicion.localeCompare(b.expedicion) || a.numero.localeCompare(b.numero))
+
+/** Lo que le queda a cada factura de UN tercero, descontándole sus pagos (o cobros), y los pagos que no se casan. `suyas`, enOrden. */
+export function casarLosDeUno(suyas: readonly Factura[], apuntes: readonly ApunteDelTercero[], clase: 'proveedor' | 'cliente'): { pend: Map<Factura, number>; sinCasar: PagoSinCasar[] } {
+  const pend = new Map(suyas.map((f) => [f, aPagar(f)]))
+  const pagos = apuntes.filter((x) => (clase === 'proveedor' ? x.debe : x.haber) > 0).sort((a, b) => a.fecha.localeCompare(b.fecha))
+  const sinCasar: PagoSinCasar[] = []
+  for (const p of pagos) {
+    const m = clase === 'proveedor' ? p.debe : p.haber
+    const vivas = suyas.filter((f) => (pend.get(f) ?? 0) > 0)
+    const nombradas = vivas.filter((f) => llevaNumero(p.concepto, f.numero))
+    if (nombradas.length === 1) {
+      const f = nombradas[0]
+      if (m <= pend.get(f)!) { pend.set(f, pend.get(f)! - m); continue }
+      sinCasar.push({ fecha: p.fecha, importe: m, concepto: p.concepto, porque: `es de más que lo que le queda a la ${f.numero}` }); continue
+    }
+    if (nombradas.length > 1) {
+      const suma = nombradas.reduce((s, f) => s + pend.get(f)!, 0)
+      if (m === suma) { for (const f of nombradas) pend.set(f, 0); continue }
+      sinCasar.push({ fecha: p.fecha, importe: m, concepto: p.concepto, porque: `nombra ${nombradas.map((f) => f.numero).join(' y ')} y no es lo que les queda a todas` }); continue
+    }
+    const porImporte = vivas.filter((f) => pend.get(f) === m)
+    if (porImporte.length === 1 && !suyas.some((f) => llevaNumero(p.concepto, f.numero))) { pend.set(porImporte[0], 0); continue }
+    sinCasar.push({ fecha: p.fecha, importe: m, concepto: p.concepto,
+      porque: porImporte.length > 1 ? `hay ${porImporte.length} facturas suyas de ese importe` : 'no nombra ninguna factura suya y no es lo que le queda a ninguna' })
+  }
+  return { pend, sinCasar }
+}
+
 export function casarPagos(diario: DiarioLeido, terceros: readonly { t: Tercero; clase: 'proveedor' | 'cliente' }[], facturas: readonly Factura[], sumas: SumasLeidas | null): TerceroCasado[] {
   const deSumas = new Map((sumas?.filas ?? []).map((f) => [f.subcuenta, f]))
+  const deCuenta = apuntesPorCuenta(diario, new Set(terceros.map((x) => x.t.codigo)))
+  const deNif = new Map<string, Factura[]>()
+  for (const f of facturas) if (f.nif) { const ya = deNif.get(f.nif); if (ya) ya.push(f); else deNif.set(f.nif, [f]) }
   return terceros.map(({ t, clase }) => {
-    const suyas = facturas.filter((f) => f.nif && t.nif && f.nif === t.nif).sort((a, b) => a.expedicion.localeCompare(b.expedicion) || a.numero.localeCompare(b.numero))
-    const pend = new Map(suyas.map((f) => [f, aPagar(f)]))
+    const suyas = enOrden(t.nif ? deNif.get(t.nif) ?? [] : [])
     // Los pagos (o cobros): sus apuntes por el otro lado del de sus facturas, por fecha.
-    const apuntes = diario.asientos.flatMap((a) => a.apuntes.filter((x) => x.subcuenta === t.codigo).map((x) => ({ fecha: a.fecha, ...x })))
-    const pagos = apuntes.filter((x) => (clase === 'proveedor' ? x.debe : x.haber) > 0).sort((a, b) => a.fecha.localeCompare(b.fecha))
+    const apuntes = deCuenta.get(t.codigo) ?? []
     let saldoDiario = 0
     for (const x of apuntes) saldoDiario += clase === 'proveedor' ? x.haber - x.debe : x.debe - x.haber
-    const sinCasar: PagoSinCasar[] = []
-    for (const p of pagos) {
-      const m = clase === 'proveedor' ? p.debe : p.haber
-      const vivas = suyas.filter((f) => (pend.get(f) ?? 0) > 0)
-      const nombradas = vivas.filter((f) => llevaNumero(p.concepto, f.numero))
-      if (nombradas.length === 1) {
-        const f = nombradas[0]
-        if (m <= pend.get(f)!) { pend.set(f, pend.get(f)! - m); continue }
-        sinCasar.push({ fecha: p.fecha, importe: m, concepto: p.concepto, porque: `es de más que lo que le queda a la ${f.numero}` }); continue
-      }
-      if (nombradas.length > 1) {
-        const suma = nombradas.reduce((s, f) => s + pend.get(f)!, 0)
-        if (m === suma) { for (const f of nombradas) pend.set(f, 0); continue }
-        sinCasar.push({ fecha: p.fecha, importe: m, concepto: p.concepto, porque: `nombra ${nombradas.map((f) => f.numero).join(' y ')} y no es lo que les queda a todas` }); continue
-      }
-      const porImporte = vivas.filter((f) => pend.get(f) === m)
-      if (porImporte.length === 1 && !suyas.some((f) => llevaNumero(p.concepto, f.numero))) { pend.set(porImporte[0], 0); continue }
-      sinCasar.push({ fecha: p.fecha, importe: m, concepto: p.concepto,
-        porque: porImporte.length > 1 ? `hay ${porImporte.length} facturas suyas de ese importe` : 'no nombra ninguna factura suya y no es lo que le queda a ninguna' })
-    }
+    const { pend, sinCasar } = casarLosDeUno(suyas, apuntes, clase)
     const casadas: FacturaConPagos[] = suyas.map((f) => {
       const p = pend.get(f) ?? 0
       return { numero: f.numero, fecha: f.expedicion, nif: f.nif!, aPagar: aPagar(f), pendiente: p,
