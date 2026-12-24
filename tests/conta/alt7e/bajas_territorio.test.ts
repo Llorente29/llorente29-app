@@ -71,10 +71,15 @@ describe('el cuadre mira siempre los dos años', () => {
 
 describe('21/12 · todas las actividades de baja → empresa no activa', () => {
   it('solo cuando hay actividades y todas tienen fecha de baja', () => {
-    expect(todasDeBaja([{ ended_on: '2026-04-30' }, { ended_on: '2025-08-31' }])).toBe(true)
-    expect(todasDeBaja([{ ended_on: '2026-04-30' }, { ended_on: null }])).toBe(false)
-    expect(todasDeBaja([])).toBe(false)
-    expect(todasDeBaja(null)).toBe(false)
+    expect(todasDeBaja([{ ended_on: '2026-04-30' }, { ended_on: '2025-08-31' }], '2026-12-24')).toBe(true)
+    expect(todasDeBaja([{ ended_on: '2026-04-30' }, { ended_on: null }], '2026-12-24')).toBe(false)
+    expect(todasDeBaja([], '2026-12-24')).toBe(false)
+    expect(todasDeBaja(null, '2026-12-24')).toBe(false)
+  })
+  it('24/12 · una baja que aún no ha llegado no la deja no activa; pasada la fecha, sí', () => {
+    expect(todasDeBaja([{ ended_on: '2026-12-31' }], '2026-12-24')).toBe(false)
+    expect(todasDeBaja([{ ended_on: '2026-04-30' }, { ended_on: '2026-12-31' }], '2026-12-31')).toBe(false)
+    expect(todasDeBaja([{ ended_on: '2026-12-31' }], '2027-01-01')).toBe(true)
   })
 })
 

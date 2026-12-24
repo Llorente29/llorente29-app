@@ -322,6 +322,7 @@ export function proponerAlta(e: EntradaAlta): Propuesta {
 /**
  * 21/12 (Julio) · Un cliente con TODAS sus actividades de baja en ERP10 se pasa igual (se conservan sus datos), pero entra como
  * empresa NO ACTIVA: la selección de empresa lo separa («Incluir no activas»). Sin actividades, no se sabe: activa.
+ * 24/12 · Una baja con fecha de hoy o de después (la 711: el 31/12/2026) aún no ha llegado: ese día todavía trabaja, y entra activa.
  */
-export const todasDeBaja = (actividades: readonly { ended_on: string | null }[] | null | undefined): boolean =>
-  !!actividades && actividades.length > 0 && actividades.every((a) => !!a.ended_on)
+export const todasDeBaja = (actividades: readonly { ended_on: string | null }[] | null | undefined, hoy: string): boolean =>
+  !!actividades && actividades.length > 0 && actividades.every((a) => !!a.ended_on && a.ended_on.slice(0, 10) < hoy)
