@@ -189,7 +189,7 @@ describe('REN8 · la discapacidad cuenta en la pre-renta', () => {
 describe('REN4 · en bloque y en la mesa', () => {
   const fila = (c: Partial<FilaCandidato>): FilaCandidato => ({ cliente: 'c1', nombre: 'Ana Inventada', company_id: 'e1', regimen: 'directa_simplificada', codigo_postal: '28001', provincia: null, activo: true, declaracion_id: null, estado: null, ...c })
   it('una persona, una fila; módulos y presentadas salen al final con su porqué (regla 7)', () => {
-    const l = porPersona([fila({ cliente: 'c0', nombre: 'Aarón Supuesto', regimen: 'objetiva' }), fila({}), fila({ company_id: 'e2' }), fila({ cliente: 'c3', nombre: 'Bea Inventada', declaracion_id: 'd', estado: 'presentada' })])
+    const l = porPersona([fila({ cliente: 'c0', nombre: 'Aarón Supuesto', regimen: 'objetiva' }), fila({}), fila({ company_id: 'e2' }), fila({ cliente: 'c3', nombre: 'Bea Inventada', declaracion_id: 'd', estado: 'presentada' })], 2025)
     expect(l.map((c) => [c.cliente, c.empresas.length, c.noSePuede])).toEqual([['c1', 2, null], ['c0', 1, 'En módulos: aún no se calcula'], ['c3', 1, 'Ya está presentada']])
   })
   it('dice cuántas y cuántas sin cifra (regla 8)', () => {

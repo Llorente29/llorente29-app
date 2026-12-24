@@ -1,0 +1,109 @@
+// REN11 · Lo que se apunta en «Deducciones» y los módulos del 131, hasta la pre-renta. Casos INVENTADOS (T11); los importes, de la ley y la Orden.
+import { describe, it, expect } from 'vitest'
+import { modulosDelAnio, pagosDel131 } from '@/modules/conta/estimacion/modulosRenta'
+import type { ActividadModulos, FilaModulos } from '@/modules/conta/estimacion/modelo131Pantalla'
+import { CASILLAS_131, type Casillas131 } from '@/modules/conta/estimacion/modulos'
+import { personaNueva, paraGuardar, type PersonaRenta } from '@/modules/conta/renta/mesa/modelo'
+import { CASILLAS_SI, IMPORTES, leerApuntado, NADA_APUNTADO, paraElMotor, sePide, type Apuntado } from '@/modules/conta/renta/prerenta/apuntado'
+import { calcularPrerenta, porPersona, type EntradaPrerenta, type FilaCandidato } from '@/modules/conta/renta/prerenta/modelo'
+import { PARAMETROS_2025 } from '@/modules/conta/renta/motor/parametros2025'
+import { PARAMETROS_2026 as P } from '@/modules/conta/renta/motor/parametros2026'
+
+const apuntado = (c: Partial<Apuntado>): Apuntado => ({ ...NADA_APUNTADO, ...c })
+const yo = (c: Partial<PersonaRenta> = {}): PersonaRenta => ({ ...personaNueva('declarante'), id: 'yo', nombre: 'Ana Inventada', nacimiento: '1995-05-01', comunidad: 'madrid', ...c })
+const hijo = (id: string, nacimiento: string): PersonaRenta => ({ ...personaNueva('descendiente'), id, nombre: `Hijo ${id}`, nacimiento })
+const conyuge: PersonaRenta = { ...personaNueva('conyuge'), id: 'c', nombre: 'Luis Supuesto' }
+
+const bar: ActividadModulos = { id: 'a', descripcion: 'Bar', epigrafe: '673.2', inicio: '2015-01-01', fin: null }
+const fila = (c: Partial<FilaModulos> = {}): FilaModulos => ({
+  id: 'f', actividadId: 'a', ejercicio: 2026, momento: 'inicio', unidades: { no_asalariado: 1, potencia: 10, mesas: 8, barra: 5, maquinas_a: 0, maquinas_b: 1 }, vehiculos: 0, asalariados: 0, porcentajePago: null, temporadaDias: null,
+  sinDatosBase: false, viviendaDt18: false, gastosExtraordinarios: 0, reduccionesIva: 0, cuotasOtrosPaises: 0, indiceTransporte: null, pequenaDimension: false, poblacion: null, temporadaDesde: null, temporadaHasta: null,
+  inicioNueva: false, inicioDiscapacidad: false, cambiadoEn: '', cambiadoPor: null, ...c,
+})
+const anio = (actividades: ActividadModulos[], filas: FilaModulos[]) => modulosDelAnio({ ejercicio: 2026, actividades, filas, bienes: [] })
+const c131 = (c15: number): Casillas131 => ({ ...(Object.fromEntries(CASILLAS_131.map((k) => [k, 0])) as Casillas131), '15': c15 })
+const PAGOS = pagosDel131(200_00, [{ trimestre: 1, casillas: c131(300_00) }, { trimestre: 2, casillas: c131(-50_00) }])
+const entrada = (c: Partial<EntradaPrerenta> = {}): EntradaPrerenta => ({
+  ejercicio: 2026, hoy: '2027-01-20', codigoPostal: null, provincia: null, familia: [yo()], empresas: [{ actividades: [], pagos: PAGOS, reciente: false, modulos: anio([bar], [fila()]) }], ...c,
+})
+
+describe('REN11 · de los datos del 131 a la Renta', () => {
+  it('con los de enero lo dice; con los definitivos, esos', () => {
+    const r = anio([bar], [fila()])
+    expect(r.faltas).toEqual([])
+    expect(r.notas.join()).toContain('1 de enero')
+    expect(r.actividades[0]).toMatchObject({ epigrafe: '673.2', unidades: { mesas: 8, asalariado: 0 }, asalariadosAnterior: null })
+    const d = anio([bar], [fila(), fila({ momento: 'anual', unidades: { ...fila().unidades, mesas: 9 }, gastosExtraordinarios: 100_00 }), fila({ ejercicio: 2025, momento: 'anual', asalariados: 2 })])
+    expect(d.notas).toEqual([])
+    expect(d.actividades[0]).toMatchObject({ unidades: { mesas: 9 }, asalariadosAnterior: 2, gastosExtraordinarios: 100_00 })
+  })
+  it('lo que falta se dice y no se inventa', () => {
+    const falta = (a: Partial<ActividadModulos>, f: FilaModulos[] = [fila()]) => anio([{ ...bar, ...a }], f).faltas.join()
+    expect(falta({}, [])).toContain('faltan sus datos-base')
+    expect(falta({ epigrafe: null })).toContain('no tiene epígrafe')
+    expect(falta({ epigrafe: '999.9' })).toContain('no está en los módulos')
+    expect(falta({ profesional: true })).toContain('profesional')
+    expect(falta({ inicio: '2026-04-01' })).toContain('definitivos')
+    expect(falta({}, [fila({ unidades: {} })])).toContain('Mesas')
+    expect(falta({}, [fila({ pequenaDimension: null })])).toContain('pequeña dimensión')
+    expect(anio([{ ...bar, fin: '2025-06-30' }], [fila()]).faltas.join()).toContain('No hay ninguna actividad')
+  })
+  it('la pre-renta sale de los módulos, con los 131 pagados; un negativo no resta', () => {
+    const r = calcularPrerenta(entrada())
+    // 17.081,79 − 10 %
+    expect(r.detalle).toMatchObject({ porque: null, rendimiento: 15_373_61, pagado: 300_00, retenciones: 200_00, modelo: '131' })
+    expect(r.detalle.cuota! - r.resultado!).toBe(500_00)
+    expect(r.detalle.faltan).toContain('Presentar el 131 del 2T, 3T y 4T de 2026'.replace('2T, ', ''))
+    const mal = calcularPrerenta(entrada({ empresas: [{ actividades: [], pagos: PAGOS, reciente: false, modulos: anio([bar], []) }] }))
+    expect(mal).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('En módulos. «Bar»: faltan sus datos-base') } })
+  })
+  it('en la lista, los de módulos se pueden elegir desde 2026', () => {
+    const f: FilaCandidato = { cliente: 'c', nombre: 'Ana', company_id: 'e', regimen: 'objetiva', codigo_postal: null, provincia: null, activo: true, declaracion_id: null, estado: null }
+    expect(porPersona([f], 2026)[0]).toMatchObject({ noSePuede: null, enModulos: ['e'] })
+    expect(porPersona([f], 2025)[0].noSePuede).toContain('En módulos')
+  })
+})
+
+describe('REN11 · lo apuntado', () => {
+  const de = (a: Partial<Apuntado>, familia: PersonaRenta[] = [yo()], comunidad: string | null = 'madrid', p = P) => paraElMotor(apuntado(a), familia, comunidad, p)
+  it('cada comunidad y cada año, lo suyo', () => {
+    const claves = (c: string | null, e: number) => [...IMPORTES, ...CASILLAS_SI].filter((x) => sePide(x, c, e)).map((x) => x.clave)
+    expect(claves('madrid', 2026)).toEqual(expect.arrayContaining(['matricula', 'autoconsumoPropio', 'viviendaVacia']))
+    expect(claves('madrid', 2026)).not.toContain('deduccionesDeSuComunidad')
+    expect(claves('madrid', 2025)).not.toContain('matricula')
+    expect(claves('aragon', 2026)).toContain('deduccionesDeSuComunidad')
+    for (const c of ['ceuta', null]) expect(claves(c, 2026)).not.toEqual(expect.arrayContaining(['deduccionesDeSuComunidad']))
+  })
+  it('el alquiler va a la estatal de 2026 y a la de Madrid; en 2025, solo a la de Madrid', () => {
+    expect(de({ importes: { alquilerVivienda: 6_000_00 } })).toMatchObject({ entrada: { '1129': 6_000_00 }, datos: { deduccionesEstatales: { alquilerVivienda: 6_000_00 } } })
+    expect(de({ importes: { alquilerVivienda: 6_000_00 } }, undefined, undefined, PARAMETROS_2025).datos.deduccionesEstatales).toBeUndefined()
+    // Se mudó: lo de Madrid no cuenta y lo de su comunidad sí.
+    expect(de({ importes: { donativosMadrid: 100_00, deduccionesDeSuComunidad: 80_00 } }, undefined, 'aragon')).toMatchObject({ entrada: { '9564': 80_00 }, datos: {} })
+  })
+  it('las que miran las bases de todos esperan a saberlas si hay cónyuge', () => {
+    const familia = [yo(), conyuge, hijo('h1', '2025-03-01'), hijo('h2', '2018-03-01')]
+    const sin = de({ estudios: { h2: { escolaridad: 1_000_00 } }, importes: { interesesEstudios: 50_00 } }, familia)
+    expect(sin.datos.deduccionesMadrid).toEqual({ interesesEstudios: 50_00 })
+    expect(sin.faltan.join()).toContain('bases imponibles de los demás')
+    const con = de({ estudios: { h2: { escolaridad: 1_000_00 } }, importes: { otrasBases: 10_000_00 } }, familia)
+    expect(con.datos.deduccionesMadrid).toMatchObject({ unidad: { miembros: 4, otrasBases: 10_000_00 }, nacimientos: [{ parte: 0.5 }], estudios: [{ escolaridad: 1_000_00, parte: 0.5 }], dosDescendientes: { otrasBases: 10_000_00 } })
+  })
+  it('familia numerosa: cuenta los hijos de más', () => {
+    const cuatro = [yo(), ...['1', '2', '3', '4'].map((x) => hijo(x, '2015-01-01'))]
+    expect(de({ numerosa: 'general' }, cuatro).datos.aCargo).toEqual([{ tipo: 'numerosa', meses: 12, especial: false, hijosDeMas: 1 }])
+  })
+  it('en la pre-renta baja lo que sale a pagar y deja de pedirlas', () => {
+    const sin = calcularPrerenta(entrada()), con = calcularPrerenta(entrada({ familia: [yo({ renta: apuntado({ importes: { interesesEstudios: 100_00, puntoRecarga: 1_000_00 } }) })] }))
+    expect(sin.detalle.faltan.join()).toContain('apúntalas en «Deducciones»')
+    expect(con.detalle.faltan.join()).not.toContain('apúntalas')
+    // 100 + 15 % de 1.000
+    expect(sin.resultado! - con.resultado!).toBe(250_00)
+  })
+  it('lo guardado se lee sin fiarse de su forma, y se guarda solo si se ha puesto', () => {
+    expect(leerApuntado({ importes: { alquilerVivienda: 100, otraCosa: 5, puntoRecarga: -1, matricula: '7' }, si: { mudanza: true, x: true }, numerosa: 'otra', estudios: { h: { idiomas: 3 } } }))
+      .toMatchObject({ importes: { alquilerVivienda: 100 }, si: { mudanza: true }, numerosa: null, estudios: { h: { idiomas: 3 } } })
+    expect(leerApuntado(null)).toEqual(NADA_APUNTADO)
+    expect(paraGuardar([yo()])[0].datos).toEqual({ origen: 'persona', comunidad: 'madrid' })
+    expect(paraGuardar([yo({ renta: NADA_APUNTADO })])[0].datos).toMatchObject({ renta: NADA_APUNTADO })
+  })
+})
