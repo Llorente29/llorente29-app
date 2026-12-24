@@ -6,6 +6,7 @@
 --   Cada freno, con una factura que solo cambia en eso → a una persona en C; en L, ninguno frena.
 --   Cegid sin leer hace 45 minutos, o con error, o con la lectura apagada → espera.
 --   La vuelta atrás deja la función de antes.
+-- sin usuario: son las funciones internas de la pasada de cada media hora, que no son de ninguna persona.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
