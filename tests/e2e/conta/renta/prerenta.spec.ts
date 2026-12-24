@@ -62,7 +62,7 @@ test('pre-rentas: preparar varias, ver lo que falta, volver a calcular y el enla
   await simular(page, [fila(p1, ana, E1, 'directa_simplificada', r1.id), fila(p2, bea, E2, 'directa_simplificada', r2.id), fila('c3e40000-0000-4000-8000-0000000e2e99', carlos, E2, 'objetiva', null)], { [E1]: r1.id, [E2]: r2.id })
   const cuerpo = page.waitForRequest(/\/rpc\/conta_renta_pasar_libros/, { timeout: 90_000 })
 
-  await page.goto(`/conta/renta?ano=${ANO}`)
+  await page.goto(`/conta/renta/declaraciones?ano=${ANO}`)
   await page.getByRole('button', { name: 'Preparar pre-rentas' }).click({ timeout: 30_000 })
   const dialogo = page.getByRole('dialog', { name: `Preparar pre-rentas de ${ANO}` })
   await expect(dialogo.getByRole('checkbox', { name: new RegExp(ana) })).toBeChecked()
@@ -108,7 +108,7 @@ test('pre-rentas: preparar varias, ver lo que falta, volver a calcular y el enla
 
   // El enlace de los avisos y las tareas a su ficha del CRM abre la mesa.
   await page.goto(`/conta/crm?ficha=${r1.registro_id}`)
-  await expect(page).toHaveURL(/\/conta\/renta\?.*ficha=/, { timeout: 30_000 })
+  await expect(page).toHaveURL(/\/conta\/renta\/declaraciones\?.*ficha=/, { timeout: 30_000 })
   await expect(panel).toBeVisible({ timeout: 30_000 })
   expect(errores).toEqual([])
 })
