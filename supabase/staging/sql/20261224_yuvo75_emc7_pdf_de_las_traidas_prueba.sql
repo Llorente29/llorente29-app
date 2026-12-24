@@ -1,3 +1,4 @@
+-- sin usuario: solo la llaman las funciones de servicio; la app no llega a nada de esto, y se comprueba abajo.
 -- EMC7 · El PDF de las emitidas traídas de ERP10 y su pase al cliente sin que ninguna quede dos veces. Todo inventado, en ROLLBACK.
 do $$
 declare
@@ -83,4 +84,16 @@ begin
   if has_table_privilege('authenticated', 'public.conta_emitida_erp10_pdf', 'select') or has_function_privilege('authenticated', 'public.conta_emitida_erp10_pdf_reclamar(integer)', 'execute')
      or has_function_privilege('authenticated', 'public.conta_emitida_erp10_pdf_apuntar(uuid,text,text,text,integer,text)', 'execute') then raise exception 'EMC7: la app llega'; end if;
   raise notice 'EMC7: bien.';
+end $$;
+
+-- La vuelta atrás, sobre esos datos: quita la cola y devuelve las dos funciones; lo que ya pasó se queda.
+\i supabase/vuelta-atras/20261224T0505_yuvo75_emc7_pdf_de_las_traidas.down.sql
+do $$
+begin
+  if to_regclass('public.conta_emitida_erp10_pdf') is not null or to_regprocedure('public.conta_emitida_erp10_pdf_reclamar(integer)') is not null
+     or exists (select 1 from pg_proc where proname in ('conta_emitida_a_cliente_apuntar', 'conta_emitidas_a_clientes_pendientes') and prosrc like '%EMC7%') then
+    raise exception 'EMC7: la vuelta atrás deja algo';
+  end if;
+  if (select count(*) from public.conta_emitida_a_cliente h join public.accounts a on a.id = h.account_id where a.slug like 'emc7-%') <> 7 then raise exception 'EMC7: la vuelta atrás toca lo que ya pasó'; end if;
+  raise notice 'EMC7: la vuelta atrás, bien.';
 end $$;

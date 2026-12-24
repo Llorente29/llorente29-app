@@ -1,19 +1,19 @@
 -- supabase/migrations/20261224T0505_yuvo75_emc7_pdf_de_las_traidas.sql
 -- cambia: public.conta_emitida_a_cliente_apuntar(uuid,uuid,text,integer,text) · prueba: supabase/staging/sql/20261224_yuvo75_emc7_pdf_de_las_traidas_prueba.sql
 -- cambia: public.conta_emitidas_a_clientes_pendientes(integer) · prueba: supabase/staging/sql/20261224_yuvo75_emc7_pdf_de_las_traidas_prueba.sql
--- cambia: public.conta_estimacion_erp10_pdf_despertar() · prueba: supabase/staging/sql/20261224_yuvo75_emc7_pdf_de_las_traidas_prueba.sql
 --
 -- EMC7 · Las facturas que QBO emitió desde Cegid (las 242 de octubre y 7 de noviembre) llegaron a Sumied sin su PDF, y sin él no pasan a los libros
 -- de su cliente (EMC1). Aquí se baja el que tienen en ERP10 y se guarda con la factura; el pase de EMC1 hace el resto.
 --   1. conta_emitida_erp10_pdf: la cola, una fila por factura. Solo las traídas de ERP10 de los emisores de EMC1 y en sus fechas (del 01/10/2026 en adelante).
 --   2. conta_emitida_erp10_pdf_reclamar y _apuntar: las usa la función conta-erp10-pdf, que ya baja los de los autónomos, una lectura detrás de otra. De noche,
 --      con el cuadre en marcha, o con una salida de asientos de esa empresa en marcha, espera.
---   3. conta_estimacion_erp10_pdf_despertar: despierta también por estas.
+--   3. conta_emitida_erp10_pdf_despertar y su cron, cada diez minutos: esa función ya se despierta cada minuto mientras quede algo de los autónomos;
+--      esto la despierta cuando de aquello no queda nada y falta alguna de estas.
 --   4. conta_emitidas_a_clientes_pendientes: una traída solo pasa si lo del cliente en Cegid está leído de hace menos de día y medio.
 --   5. conta_emitida_a_cliente_apuntar: para que NINGUNA quede dos veces, casa la serie de las traídas, mira más lejos una del mismo importe, y no mete la
 --      que está en Cegid y aún no en Sumied. Sus bases salen del libro de expedidas, porque no tienen líneas. La que el cliente tiene con
 --      fecha de antes del 01/10 no se toca.
--- AÑADE una tabla y dos funciones. CAMBIA, con su respaldo, tres funciones (misma firma). No cambia ninguna fila. NO se manda nada a nadie ni se escribe
+-- AÑADE una tabla, cuatro funciones y un cron. CAMBIA, con su respaldo, dos funciones (misma firma). No cambia ninguna fila. NO se manda nada a nadie ni se escribe
 -- en ERP10. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261224T0505_yuvo75_emc7_pdf_de_las_traidas.down.sql
 
@@ -106,27 +106,21 @@ grant execute on function public.conta_emitida_erp10_pdf_apuntar(uuid, text, tex
 comment on function public.conta_emitida_erp10_pdf_apuntar(uuid, text, text, text, integer, text) is
   'EMC7 · Apunta lo que ha dado ERP10 al pedirle el PDF de una emitida traída; si es el suyo, lo guarda con la factura. Solo servicio.';
 
-select public._respaldar_funcion('public.conta_estimacion_erp10_pdf_despertar()', '20261224T0505_yuvo75_emc7_pdf_de_las_traidas');
-create or replace function public.conta_estimacion_erp10_pdf_despertar()
+create or replace function public.conta_emitida_erp10_pdf_despertar()
 returns void language plpgsql security definer set search_path = public as $$
-declare
-  v_secreto text;
+declare v_secreto text;
 begin
-  if not exists (select 1 from public.conta_estimacion_erp10_pdf p where p.estado = 'pendiente' and coalesce(p.siguiente_intento, now()) <= now())
-     and not exists (select 1 from public.conta_estimacion_erp10_pdf_faltan())
-     -- EMC7 · y las emitidas del despacho.
-     and not exists (select 1 from public.conta_emitida_erp10_pdf p where p.estado = 'pendiente' and coalesce(p.siguiente_intento, now()) <= now())
-     and not exists (select 1 from public._conta_emitida_erp10_pdf_faltan())
-  then
-    return;
-  end if;
+  if not exists (select 1 from public.conta_emitida_erp10_pdf p where p.estado = 'pendiente' and coalesce(p.siguiente_intento, now()) <= now())
+     and not exists (select 1 from public._conta_emitida_erp10_pdf_faltan()) then return; end if;
+  -- Mientras quede algo de los autónomos, ya la despierta su cron cada minuto: así no hay dos a la vez.
+  if exists (select 1 from public.conta_estimacion_erp10_pdf p where p.estado = 'pendiente' and coalesce(p.siguiente_intento, now()) <= now()) then return; end if;
   select decrypted_secret into v_secreto from vault.decrypted_secrets where name = 'cron_secret';
   if v_secreto is null then raise exception 'Falta cron_secret en el Vault: no se puede despertar a conta-erp10-pdf.' using errcode = '55000'; end if;
-  perform net.http_post(
-    url := public._project_url() || '/functions/v1/conta-erp10-pdf',
-    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto),
-    body := '{}'::jsonb, timeout_milliseconds := 150000);
+  perform net.http_post(url := public._project_url() || '/functions/v1/conta-erp10-pdf',
+    headers := jsonb_build_object('Content-Type', 'application/json', 'x-cron-secret', v_secreto), body := '{}'::jsonb, timeout_milliseconds := 150000);
 end $$;
+revoke all on function public.conta_emitida_erp10_pdf_despertar() from public, anon, authenticated;
+grant execute on function public.conta_emitida_erp10_pdf_despertar() to service_role;
 
 select public._respaldar_funcion('public.conta_emitidas_a_clientes_pendientes(integer)', '20261224T0505_yuvo75_emc7_pdf_de_las_traidas');
 create or replace function public.conta_emitidas_a_clientes_pendientes(p_limite integer default 10)
@@ -301,4 +295,13 @@ begin
   insert into public.conta_emitida_a_cliente (emitida_id, recibida_id, account_id, company_id, estado) values (i.id, v_fac, c.account_id, c.id, 'nueva')
   on conflict (emitida_id) do update set recibida_id = excluded.recibida_id, estado = 'nueva', motivo = null, cambiado_en = now();
   return 'nueva';
+end $$;
+
+do $$
+begin
+  if exists (select 1 from pg_extension where extname = 'pg_cron') and to_regclass('vault.secrets') is not null then
+    if exists (select 1 from vault.secrets where name = 'cron_secret') and not exists (select 1 from cron.job where jobname = 'conta-emitida-erp10-pdf') then
+      perform cron.schedule('conta-emitida-erp10-pdf', '8-58/10 * * * *', $cron$select public.conta_emitida_erp10_pdf_despertar()$cron$);
+    end if;
+  end if;
 end $$;
