@@ -77,16 +77,17 @@ describe('REN1 · grupos de ERP10 → casillas del modelo 100', () => {
     expect(c['0180']).toBe(r130.casillas['01'])
     expect(c['0223']).toBe(r130.casillas['02'])
     expect(c['0224']).toBe(r130.casillas['03'])
-    expect(r.noComputan.map((l) => l.grupo).sort()).toEqual(['06', '19', '29'])
+    expect(r.noComputan.map((l) => l.grupo).sort()).toEqual(['06', '29'])
     expect(r.avisos).toEqual([])
   })
 
   it('lo que sale, dado al motor de Renta, da el mismo rendimiento neto (0224) y la misma difícil justificación', () => {
-    const { r } = caso([an({ grupo: '01', base: 3_000_000 })], [an({ grupo: '08', base: 300_000 }), an({ grupo: '23', base: 50_000 }), an({ grupo: '22', base: 80_000 })])
+    const { r } = caso([an({ grupo: '01', base: 3_000_000 })], [an({ grupo: '08', base: 300_000 }), an({ grupo: '23', base: 50_000 }), an({ grupo: '22', base: 80_000 }), an({ grupo: '19', base: 7_000 })])
     const a = r.actividades[0]
     expect(a.casillas['0227']).toBe(50_000)
     expect(a.casillas['0208']).toBe(80_000)
     const m = calcular(entradaMotor(a), { edad: 40, ccaa: 'MADRID' }, PARAMETROS_2025).casillas
+    expect(a.casillas['0205']).toBe(7_000)
     expect(m['0180']).toBe(a.casillas['0180'])
     expect(m['0218']).toBe(a.casillas['0218']) // con (0227): el motor lo suma desde REN1
     expect(m['0222']).toBe(a.casillas['0222'])
