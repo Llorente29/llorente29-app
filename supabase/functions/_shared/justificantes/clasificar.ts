@@ -573,9 +573,10 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
     if (r.estado === 'no_lleva') return { estado: 'no_lleva', porque: frase(r.documento), motivo: r.motivo ?? 'No necesita documento' }
     const luego = (el: string | null | undefined) => !!el && Date.parse(el) > Date.parse(r.el)
     if (k && !k.sin_papel && luego(k.enlazada_el)) return { estado: 'justificado', porque: 'Casado con su factura.' }
-    const nuevas = (m.importe < 0 ? (d.recibidas ?? []) : (d.emitidas ?? [])).filter((f) => f.pdf !== false && luego(f.llego))
+    // Lo que falta puede ser otra cosa (un contrato, un pago repetido): entonces, una factura no lo arregla.
+    const nuevas = r.estado === 'falta' && !r.pide_factura ? [] : (m.importe < 0 ? (d.recibidas ?? []) : (d.emitidas ?? [])).filter((f) => f.pdf !== false && luego(f.llego))
     // La factura que nombra la revisión, por su número (todas, si nombra varias); si no, la del mismo importe y tercero.
-    const nombra = nuevas.filter((f) => llano(f.numero).length >= 4 && llano(r.documento).includes(llano(f.numero)))
+    const nombra = nuevas.filter((f) => llano(f.numero).length >= 4 && sueltas(r.documento.replace(/\([^)]*\)/g, ' ')).includes(sueltas(f.numero)))
     const f = nombra.length >= r.documento.split(' + ').length ? nombra[0] : buscarFactura(m, nuevas.map((x) => ({ ...x, pagada: false })), usadasFactura)
     if (f) {
       if (!nombra.includes(f)) usadasFactura.add(f.id)
@@ -656,6 +657,8 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
 }
 
 const frase = (x: string) => (/[.!?]$/.test(x.trim()) ? x.trim() : `${x.trim()}.`)
+/** Letras y cifras, cada trozo entre espacios: así «253» no está en «2253817», pero «MT 26066» sí está en «Factura MT 26066». */
+const sueltas = (x: string | null | undefined) => ` ${normal(x).replace(/[^A-Z0-9]+/g, ' ').trim()} `
 const enLaLista = (r: Revision) => (r.lista ? ` Nº ${r.lista} de la lista del cliente.` : '')
 
 type Veredicto2 = Omit<FilaJustificante, 'id' | 'fecha' | 'concepto' | 'importe' | 'banco' | 'dias' | 'clave' | 'iva' | 'tipoIva' | 'proveedor' | 'correo'>

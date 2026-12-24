@@ -346,9 +346,10 @@ describe('Lo revisado uno a uno (Julio, 24/12: que la pantalla diga lo mismo que
     expect(uno({ ...d, casados: [casado('1', ['40000001'], { asiento: 'otro' })] })).toMatchObject({ estado: 'sin_factura', porque: 'Contabilizado contra el proveedor, pero falta la factura.' })
   })
   it('llega la factura que faltaba: por su número, por su importe y tercero, o enlazada; la que ya estaba al revisar no cuenta', () => {
-    const d: DatosJustificantes = { movimientos: [mov('1', -60, 'RECIBO FRUTAS LOPEZ')], casados: [casado('1', ['40000001'])], revisiones: [rev('1', 'falta', 'Falta la factura 2713990365')] }
+    const d: DatosJustificantes = { movimientos: [mov('1', -60, 'RECIBO FRUTAS LOPEZ')], casados: [casado('1', ['40000001'])], revisiones: [rev('1', 'falta', 'Falta la factura 2713990365', { pide_factura: true })] }
     const fac = (x: Partial<FacturaCandidata>): FacturaCandidata => ({ id: 'f', fecha: '2026-03-08', total: 60, retencion: 0, nombre: 'Frutas López', numero: 'X-1', contabilizada: true, llego: LUEGO, pdf: true, ...x })
     expect(uno({ ...d, recibidas: [fac({ numero: '2713990365', total: 25, nombre: 'Otro nombre' })] })).toMatchObject({ estado: 'justificado', factura: { numero: '2713990365' } })
+    expect(uno({ ...d, recibidas: [fac({ numero: '3990365', total: 25, nombre: 'Otro nombre' })] }).estado).toBe('sin_factura')
     expect(uno({ ...d, recibidas: [fac({ pagada: true })] }).estado).toBe('justificado')
     expect(uno({ ...d, recibidas: [fac({ contabilizada: false })] }).estado).toBe('documento')
     expect(uno({ ...d, recibidas: [fac({ llego: '2026-12-20T00:00:00+00:00' })] }).estado).toBe('sin_factura')
@@ -356,8 +357,12 @@ describe('Lo revisado uno a uno (Julio, 24/12: que la pantalla diga lo mismo que
     expect(uno({ ...d, casados: [casado('1', ['40000001'], { enlazada: true, enlazada_el: LUEGO })] }).estado).toBe('justificado')
     expect(uno({ ...d, casados: [casado('1', ['40000001'], { enlazada: true, enlazada_el: '2026-12-01T00:00:00+00:00' })] }).estado).toBe('sin_factura')
   })
+  it('un pago repetido no se arregla con la factura que ya se pagó', () => {
+    expect(uno({ movimientos: [mov('1', -60, 'RECIBO FRUTAS LOPEZ')], casados: [casado('1', ['40000001'])], revisiones: [rev('1', 'falta', 'Pago repetido: la factura 1099 ya se cobró')],
+      recibidas: [{ id: 'f', fecha: '2026-03-08', total: 60, retencion: 0, nombre: 'Frutas López', numero: '1099', contabilizada: true, llego: LUEGO, pdf: true }] }).estado).toBe('sin_factura')
+  })
   it('apuntado sin su PDF: cuando llegan todas las facturas que nombra, está; con una de dos, no', () => {
-    const d: DatosJustificantes = { movimientos: [mov('1', -90)], casados: [casado('1', ['40000001'])], revisiones: [rev('1', 'apuntado', 'Factura FV26-0001 (2/7) + FV26-0002 (2/8)')] }
+    const d: DatosJustificantes = { movimientos: [mov('1', -90)], casados: [casado('1', ['40000001'])], revisiones: [rev('1', 'apuntado', 'Factura FV26-0001 (ERP10 2026 2/7) + FV26-0002 (ERP10 2026 2/8)')] }
     const fac = (n: string): FacturaCandidata => ({ id: n, fecha: '2026-03-08', total: 45, retencion: 0, nombre: 'Otro', numero: n, contabilizada: false, llego: LUEGO, pdf: true })
     expect(uno({ ...d, recibidas: [fac('FV26-0001')] }).estado).toBe('sin_papel')
     expect(uno({ ...d, recibidas: [fac('FV26-0001'), fac('FV26-0002')] }).estado).toBe('justificado')

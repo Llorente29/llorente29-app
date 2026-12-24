@@ -3,7 +3,7 @@
  "medido": "2026-12-24T01:30Z",
  "tanda": {
   "supabase/migrations/20261224T1400_pvt87t_banco_revisado_uno_a_uno.sql": "919bf64256b76f8b84c03ddfcbc18d88",
-  "supabase/migrations/20261224T1410_pvt87t_frango_banco_revisado.sql": "ea246c10d53893acf87a74c5b9699dd4"
+  "supabase/migrations/20261224T1410_pvt87t_frango_banco_revisado.sql": "60d3326091f8356555e2e936bb0c634b"
  },
  "contexto": {
   "tablas": [],

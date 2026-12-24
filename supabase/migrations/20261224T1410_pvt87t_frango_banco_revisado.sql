@@ -51,7 +51,7 @@ apuntado|||Nómina de Diciembre 2025 (Cegid 2025 9/25)|S0107:-532741
 falta||64|Falta el contrato de préstamo o cuenta corriente con Piripiri España. El movimiento sí consta en sus libros (4/50)|S0107:-200000
 no_lleva|t||Traspaso entre cuentas propias: la otra parte está en CaixaBank 9431 el 07/01|S0107:130000
 falta||64|Falta el contrato de préstamo o cuenta corriente con Piripiri España. El movimiento sí consta en sus libros (4/55)|S0107:35000
-falta||19|Falta factura o contrato que justifique este pago de alquiler|S0107:-293870 S0127:-293870 S0209:-293870 S0306:-293870 S0327:-293870 S0522:-293870 S0618:-1800000 S0717:-103000 S0717:-120000 S0717:-104000 S0717:-75000 S0717:-50000 S0818:-120000 S0818:-104000 S0818:-125000 S0921:-120000 S0921:-105000 S0921:-125000 S1216:-120000 S1216:-105000 S1216:-125000
+falta|f|19|Falta factura o contrato que justifique este pago de alquiler|S0107:-293870 S0127:-293870 S0209:-293870 S0306:-293870 S0327:-293870 S0522:-293870 S0618:-1800000 S0717:-103000 S0717:-120000 S0717:-104000 S0717:-75000 S0717:-50000 S0818:-120000 S0818:-104000 S0818:-125000 S0921:-120000 S0921:-105000 S0921:-125000 S1216:-120000 S1216:-105000 S1216:-125000
 con_documento|||Cierre de caja de Revo del 07/01: tarjeta 405,47 €|C0108:40547
 falta||64|Falta el contrato de préstamo o cuenta corriente con Piripiri España. El movimiento sí consta en sus libros (4/77)|S0108:77000
 apuntado|||Factura 2252591 (Cegid 2025 2/441)|S0108:-83475
@@ -667,7 +667,7 @@ apuntado|||Factura 2618783 (Cegid 2026 2/285)|S0825:-972346
 falta||64|Falta el contrato de préstamo o cuenta corriente con Piripiri España. El movimiento sí consta en sus libros (4/1884)|S0825:-200000
 con_documento|||Cierre de caja de Revo del 25/08: tarjeta 783,25 €|C0826:78325
 falta||6|Falta el extracto de la cuenta que cobra la tarjeta de los fines de semana|S0826:300000 S0914:275000 S0921:160000 S0928:250000 S1005:215000 S1013:330000 S1019:245000 S1027:300000 S1104:255000 S1112:150000 S1116:310000 S1124:200000 S1130:260000 S1210:250000 S1215:100000
-falta||8|Falta factura, contrato o explicación|S0826:125168 S1019:83500
+falta|f|8|Falta factura, contrato o explicación|S0826:125168 S1019:83500
 falta||64|Falta el contrato de préstamo o cuenta corriente con Piripiri España. El movimiento sí consta en sus libros (4/1891)|S0826:-320000
 con_documento|||Cierre de caja de Revo del 26/08: tarjeta 563,10 €|C0827:56310
 con_documento|||Cierre de caja de Revo del 27/08: tarjeta 706,35 €|C0828:70635
