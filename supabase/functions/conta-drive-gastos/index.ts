@@ -36,7 +36,7 @@ import { acceso as accesoDespacho, renombrar, subcarpetas } from "../_shared/dri
 import { buscarParaLeer, porQueNoSeLee, type PorBuscar } from "../_shared/drive/aPunto.ts";
 import { ficherosDesde, rastrear, todasLasCarpetas, type SinCarpeta } from "../_shared/drive/rastreo.ts";
 import { estadoNuevo, estadoValido, type EstadoLote } from "../_shared/lecturaLote.ts";
-import { recogerPendientes, type FicheroMandado, type Pendiente, type PuertoLotes, type Vuelta } from "./lotes.ts";
+import { esDePaso, recogerPendientes, type FicheroMandado, type Pendiente, type PuertoLotes, type Vuelta } from "./lotes.ts";
 import { pasarCarpeta, type Carpeta, type EstadoFichero, type PuertoDrive, type Visto } from "./pasada.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -81,7 +81,7 @@ async function leerInbox(sb: Sb, inboxId: string, lote: EstadoLote | null): Prom
   if (http === 202 && sigue) return { que: "espera", estado: sigue };
   if (http != null && http < 300 && j.session_id) return { que: "leida", sesion: j.session_id };
   // Con un lote en marcha, un fallo de paso no tira lo que ya está pagado: se vuelve a mirar.
-  if (lote?.lotes.length && http !== 422 && http !== 400) return { que: "otra_vez" };
+  if (lote?.lotes.length && esDePaso(http, j)) return { que: "otra_vez" };
   return { que: "fallo", http, cuerpo: j };
 }
 
@@ -184,7 +184,7 @@ function puerto(sb: Sb, acceso: string, marca: boolean, porLotes: boolean): Puer
       const v = await leerInbox(sb, inboxId, porLotes ? estadoNuevo() : null);
       if (v.que === "espera") {
         const { data: l } = await sb.from("document_inbox").select("account_id").eq("id", inboxId).single();
-        const { error } = await sb.from("conta_drive_lote").insert({ inbox_id: inboxId, account_id: l!.account_id, carpeta_id: carpetaId, fichero, estado: v.estado });
+        const { error } = await sb.from("conta_drive_lote").insert({ inbox_id: inboxId, account_id: l!.account_id, carpeta_id: carpetaId, fichero: { ...fichero, mandado: Date.now() }, estado: v.estado });
         if (error) throw new Error(`apuntar el lote: ${error.message}`);
         await sb.from("document_inbox").update({ status: "leyendo", reason: "La estoy leyendo: puede tardar unas horas.", updated_at: new Date().toISOString() }).eq("id", inboxId);
         return { estado: "enviado", texto: "Mandada a leer." };

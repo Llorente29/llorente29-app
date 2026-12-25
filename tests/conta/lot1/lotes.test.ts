@@ -4,7 +4,7 @@ import { leerConRepaso, type Leida } from '../../../supabase/functions/_shared/l
 import { costeDe } from '../../../supabase/functions/_shared/lecturaEscalado'
 import { borrarLotes, EsperaLote, estadoNuevo, estadoValido, mandarLote, preguntas, recogerLote, recogido, type CuerpoIa, type EstadoLote } from '../../../supabase/functions/_shared/lecturaLote'
 import type { ParsedDoc } from '../../../supabase/functions/_shared/ocrAlbaranNucleo'
-import { recogerPendientes, type Pendiente, type PuertoLotes, type Vuelta } from '../../../supabase/functions/conta-drive-gastos/lotes'
+import { DIAS_EN_LOTE, esDePaso, recogerPendientes, type Pendiente, type PuertoLotes, type Vuelta } from '../../../supabase/functions/conta-drive-gastos/lotes'
 import { pasarCarpeta, repartir, type PuertoDrive } from '../../../supabase/functions/conta-drive-gastos/pasada'
 import type { FicheroDrive } from '../../../supabase/functions/_shared/drive/lector'
 
@@ -146,6 +146,21 @@ describe('recoger', () => {
     const { p, hecho } = doble({ a: { que: 'leida', sesion: 's' }, b: { que: 'espera', estado: estadoNuevo() }, c: { que: 'fallo', http: 422, cuerpo: {} }, d: 'factura', e: { que: 'otra_vez' }, f: new Error('red') })
     expect(await recogerPendientes(p, { limite: 50, aLaVez: 4, hastaMs: 1 })).toEqual({ mirados: 6, esperan: 3, leidos: 1, fallos: 1 })
     expect(hecho).toEqual(['factura a', 'factura a', 'quitar a', 'guardar b', 'error c', 'quitar c', 'factura d', 'quitar d'])
+  })
+  it('DRV3 · un documento que el modelo rechaza sale del lote; una caída espera', () => {
+    expect(esDePaso(502, { clase: 'documento', causa: 'fichero' })).toBe(false)
+    expect(esDePaso(422, {})).toBe(false)
+    expect(esDePaso(502, { clase: 'caida', causa: 'proveedor' })).toBe(true)
+    expect(esDePaso(null, {})).toBe(true)
+  })
+  it('DRV3 · lo que lleva más de dos días sin poder recogerse sale con su fallo, y vuelve a la regla de reintentos', async () => {
+    const { p, hecho } = doble({ viejo: { que: 'otra_vez' }, nuevo: { que: 'otra_vez' } })
+    const ahora = 10 * 86_400_000
+    const tomar = p.tomar
+    p.ahora = () => ahora
+    p.tomar = async (n) => (await tomar(n)).map((x) => ({ ...x, fichero: { ...x.fichero, mandado: ahora - (x.inboxId === 'viejo' ? DIAS_EN_LOTE + 1 : 1) * 86_400_000 } }))
+    expect(await recogerPendientes(p, { limite: 5, aLaVez: 5, hastaMs: ahora + 1 })).toEqual({ mirados: 2, esperan: 1, leidos: 0, fallos: 1 })
+    expect(hecho).toEqual(['error viejo', 'quitar viejo'])
   })
   it('si la base falla al pasarla a factura, no sale de la lista', async () => {
     const { p, hecho } = doble({ a: { que: 'leida', sesion: 's' } }, true)
