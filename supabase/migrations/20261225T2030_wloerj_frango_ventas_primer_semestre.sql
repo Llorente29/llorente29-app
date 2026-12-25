@@ -14,6 +14,8 @@
 --   plataformas tecleadas a mano          2.613,96           0,00     2.613,96   (el 25/05 Deliverect no entró en todo el día; más cinco días sueltos)
 --   consumo de empleados                    103,35           0,00       103,35
 --   TOTAL                               491.345,79     453.252,09    38.093,70   → base 34.630,64 + IVA 3.463,06
+-- La tarjeta es un NETO: mayo y junio están sin apuntar (39.575,20) y de enero a abril los libros llevan 27.817,15 de más que la caja de Frango (casi todo, cobros
+-- con tarjeta de Prosperidad en su banco). Lo ya declarado no se toca: se añade solo la diferencia. 39.575,20 − 27.817,15 = 11.758,05.
 -- Aparte, 223,76 de invitaciones: no son venta y no entran (Julio, 22/12 12:03).
 --
 -- Qué hace: UN asiento nuevo, el 01/10/2026, al cliente genérico donde la otra gestoría llevó todas las ventas y todos los cobros de esos meses (43000000);
@@ -66,7 +68,7 @@ begin
     into v_lineas
     from (values
       (1, '43000000', 38093.70, 0,        'Ventas de enero a junio de 2026 sin registrar, según Revo'),
-      (2, '70500000', 0,        10689.14, 'Local · tarjeta'),
+      (2, '70500000', 0,        10689.14, 'Local · tarjeta (neto)'),
       (3, '70500000', 0,        13874.49, 'Local · efectivo'),
       (4, '70500000', 0,        7596.73,  'Local · Too Good To Go'),
       (5, '70500000', 0,        93.95,    'Local · consumo de empleados'),
@@ -78,7 +80,7 @@ begin
   v_entry := (public._journal_entry_proponer(v_e,
     jsonb_build_object('fecha', date '2026-10-01', 'series', 1, 'concepto', 'Ventas de enero a junio de 2026 sin registrar, según Revo', 'source_type', 'manual', 'confianza', 'seguro',
       'documento', v_doc,
-      'porque', 'La caja de Revo suma 491.345,79 de ventas de enero a junio (sin 223,76 de invitaciones) y en los libros había 453.252,09. Entra el 01/10/2026 porque el 1T y el 2T están presentados.',
+      'porque', 'La caja de Revo suma 491.345,79 de ventas de enero a junio (sin 223,76 de invitaciones) y en los libros había 453.252,09. La tarjeta es un neto: 39.575,20 de mayo y junio sin apuntar menos 27.817,15 apuntados de más de enero a abril. Entra el 01/10/2026 porque el 1T y el 2T están presentados.',
       'razones', jsonb_build_array(jsonb_build_object('decision', 'Encargo de Julio del 23/12', 'porque', 'Lo que afecta a impuesto, con fecha del 4T. Comprobado que no estaba ni en Cegid ni en Sumied.'))),
     v_lineas, null, v_quien, null) ->> 'id')::uuid;
   if v_entry is null then raise exception 'Frango · ventas 1S: el asiento no ha salido.'; end if;
