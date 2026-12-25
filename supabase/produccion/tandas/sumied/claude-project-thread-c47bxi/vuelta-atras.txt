@@ -1,5 +1,3 @@
-# REN16 y REN17 · la vuelta atrás, del último al primero. Se niega si ya hay algo guardado.
+# REN18 · la vuelta atrás. Se niega si la tarea ya ha llegado a Bitrix24 o ya se ha usado.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
-supabase/vuelta-atras/20261225T1810_c47bxi_ren17_recordatorios.down.sql
-supabase/vuelta-atras/20261225T1805_c47bxi_ren16_no_se_quita_lo_ensenado.down.sql
-supabase/vuelta-atras/20261225T1800_c47bxi_ren16_visto_bueno.down.sql
+supabase/vuelta-atras/20261225T2100_c47bxi_ren18_tarea_guia.down.sql

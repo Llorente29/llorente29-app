@@ -71,6 +71,9 @@ En Renta › Tarifas (`/conta/renta/tarifas`) se cambian los precios con IVA, el
 - **Falta el pago** en ese mismo enlace, al aprobar (Julio, 25/12). Toca cobros: se habla antes con «Autonomos».
 - **Recordatorios** (Renta › Recordatorios): NACEN APAGADOS y solo los enciende un administrador del CRM, que ve antes el correo y a cuántos les tocaría. Van a quien está en «Papeles pedidos» sin contestar o en «Por aprobar el cliente» sin aprobar ni preguntar, con un enlace que vale. Salen por el correo conectado al CRM, en laborables de 10 a 13 (`conta_renta_recordar_pasada`, cron `conta-renta-recordatorios`).
 
+## La guía de uso (REN18, 25/12)
+`public/descargas/guia-renta.pdf` (se abre en `https://app.sumied.com/descargas/guia-renta.pdf`, sin contraseña: solo lleva datos inventados). Va en la tarea «Guía de Renta: cómo funciona de punta a punta», igual en Sumied y en Bitrix24. Si cambia una pantalla, se rehace el PDF: su HTML y sus capturas están en `/mnt/project-files/renta-guia/guia/`.
+
 ## La renta del año anterior (REN5, 24/12)
 «Traer rentas de 2025» en la mesa y en el inicio: se eligen los PDF del modelo 100 presentado (o un fichero de lote con las ya leídas, `TIPO_LOTE` en `anterior/lote.ts`), se ve qué trae cada uno y de quién es, y solo al confirmar se guardan en `conta_renta_anterior` (NIF + ejercicio). El PDF se lee en el navegador. Código en `src/modules/conta/renta/anterior/`.
 - Al abrir la renta siguiente, un disparador pone la familia y la comunidad con `datos.origen = 'renta_anterior'`. Nunca pisa lo de una persona: solo rellena si está el declarante solo, sin fecha ni comunidad. Lo guardado a mano lleva `origen = 'persona'`.

@@ -1,22 +1,17 @@
 {
- "_que": "REN16 y REN17 · El visto bueno del cliente y los recordatorios, apagados · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Añade cuatro tablas y cambia conta_renta_quitar. Nada en el camino del pedido.",
- "medido": "2026-12-25T17:15Z",
+ "_que": "REN18 · La tarea con la guía de Renta · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Añade una tarea del CRM, sus pasos y su copia. Nada en el camino del pedido.",
+ "medido": "2026-12-25T18:40Z",
  "tanda": {
-  "supabase/migrations/20261225T1800_c47bxi_ren16_visto_bueno.sql": "61b021b9a5a8278bba49e98774826019",
-  "supabase/migrations/20261225T1805_c47bxi_ren16_no_se_quita_lo_ensenado.sql": "77f45dd0e376ba112220b6ebd8d18f2d",
-  "supabase/migrations/20261225T1810_c47bxi_ren17_recordatorios.sql": "2de1953fdc4e260add382d7ae13105f1"
+  "supabase/migrations/20261225T2100_c47bxi_ren18_tarea_guia.sql": "12e3cd6bdafec469428ce94871de543c"
  },
  "contexto": {
   "tablas": [
-   "public.conta_renta_declaracion",
-   "public.accounts",
-   "public.party",
-   "public.conta_renta_enlace",
-   "public.conta_crm_mensaje"
+   "public.conta_crm_tarea",
+   "public.conta_crm_tarea_punto",
+   "public.conta_crm_tarea_persona",
+   "public.conta_crm_tarea_espejo"
   ],
-  "funciones": [
-   "public.conta_renta_quitar(uuid,uuid[])"
-  ],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {
