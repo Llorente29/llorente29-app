@@ -10,3 +10,6 @@ supabase/migrations/20261225T1800_c47bxi_ren16_visto_bueno.sql
 supabase/migrations/20261225T1805_c47bxi_ren16_no_se_quita_lo_ensenado.sql
 supabase/migrations/20261225T1810_c47bxi_ren17_recordatorios.sql
 supabase/staging/sql/20261225_ren16_visto_bueno_prueba.sql
+# REN18 · la tarea con la guía de Renta: en staging no crea nada, y su prueba lo comprueba. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261225T2100_c47bxi_ren18_tarea_guia.sql
+supabase/staging/sql/20261225_ren18_tarea_guia_prueba.sql
