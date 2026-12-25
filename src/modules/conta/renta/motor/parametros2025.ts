@@ -86,7 +86,7 @@ export interface Parametros {
     otrasRentasMax: number
   }
   /** Art. 32.2.3.º: reducción por actividad con rentas bajas. */
-  reduccionActividad: { maxima: number; umbral: number; pendiente: number; tope: number }
+  reduccionActividad: { maxima: number; umbral: number; pendiente: number; tope: number; /** Lo más que suman esta y la del trabajo (art. 20). */ conLaDelTrabajo: number }
   /** Art. 32.3: reducción por inicio de actividad. */
   inicioActividad: number
   /** Art. 30.2.4.ª: gastos de difícil justificación en simplificada. */
@@ -183,7 +183,7 @@ export const PARAMETROS_2025: Parametros = {
     umbral3: 19_747_50,
     otrasRentasMax: 6_500_00,
   },
-  reduccionActividad: { maxima: 1_620_00, umbral: 8_000_00, pendiente: 0.405, tope: 12_000_00 },
+  reduccionActividad: { maxima: 1_620_00, umbral: 8_000_00, pendiente: 0.405, tope: 12_000_00, conLaDelTrabajo: 3_700_00 },
   inicioActividad: 20,
   // DJ1 · De la tabla por ejercicio (estimacion/dificilJustificacion.ts), la misma que lee el 130.
   dificilJustificacion: { porcentaje: dificilJustificacionDe(2025).porcentaje, tope: dificilJustificacionDe(2025).tope },
