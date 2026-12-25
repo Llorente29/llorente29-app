@@ -42,7 +42,7 @@ select 'f4e8032d-510a-4e57-914c-4b67732d8655', empresa, id, 'issued', 'F1', dia,
 insert into public.party (id, account_id, name, tax_id) values ('00000000-0000-4000-8000-000004730001', 'f4e8032d-510a-4e57-914c-4b67732d8655', 'Inventado con cuenta', 'INVENTADOCON'),
   ('00000000-0000-4000-8000-000004730002', 'f4e8032d-510a-4e57-914c-4b67732d8655', 'Inventado sin cuenta', 'INVENTADOSIN');
 insert into public.company_account (id, account_id, company_id, plan, code, template_code, name, kind, source)
-values ('00000000-0000-4000-8000-000004740001', 'f4e8032d-510a-4e57-914c-4b67732d8655', 'bd73d3ae-2a43-4896-a70a-73f92b62c065', 'pymes', '43099991', '4300', 'Inventado con cuenta', 'own', 'manual');
+values ('00000000-0000-4000-8000-000004740001', 'f4e8032d-510a-4e57-914c-4b67732d8655', 'bd73d3ae-2a43-4896-a70a-73f92b62c065', 'pymes', '43009991', '4300', 'Inventado con cuenta', 'own', 'manual');
 insert into public.company_account_link (account_id, company_id, company_account_id, entity, entity_id, role, source)
 values ('f4e8032d-510a-4e57-914c-4b67732d8655', 'bd73d3ae-2a43-4896-a70a-73f92b62c065', '00000000-0000-4000-8000-000004740001', 'customer', '00000000-0000-4000-8000-000004730001', 'principal', 'manual');
 
