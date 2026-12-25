@@ -21,6 +21,8 @@ import Tostada from '@/modules/conta/crm/tareas/Tostada'
 import { MarcoRenta } from '@/modules/conta/renta/pantalla/MarcoRenta'
 import TraerRentas from '@/modules/conta/renta/anterior/TraerRentas'
 import PrepararPrerentas from '@/modules/conta/renta/prerenta/PrepararPrerentas'
+import { leerConexion } from '@/modules/conta/renta/fiscales/api'
+import HaciendaEnPanel from '@/modules/conta/renta/fiscales/HaciendaEnPanel'
 import PrerentaEnPanel from '@/modules/conta/renta/prerenta/PrerentaEnPanel'
 import * as pre from '@/modules/conta/renta/prerenta/api'
 import { fraseDePrerentas, PRIMERO_CON_MODULOS, PRIMER_EJERCICIO, textoAproximado, type HechaPrerenta } from '@/modules/conta/renta/prerenta/modelo'
@@ -198,9 +200,10 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
     // Quien no es autónomo se calcula con lo apuntado en su renta.
     const s = M.sabe.get(r.id), c = (await pre.leerCandidatos(cuenta, ejercicio)).find((x) => x.cliente === r.titular_party_id)
       ?? { cliente: r.titular_party_id, nombre: nombreRenta(r), empresas: [], codigoPostal: s?.codigo_postal ?? null, provincia: s?.provincia ?? null, activo: true, abierta: true, declaracion: r.id, enModulos: [], noSePuede: null }
-    const h = await pre.preparar(cuenta, ejercicio, c)
+    const con = await leerConexion(cuenta)
+    const h = await pre.preparar(cuenta, ejercicio, c, con.lista && con.ejercicios.includes(ejercicio))
     if (h.resultado == null) throw new Error(`${nombreRenta(r)}, sin cifra: ${h.porque ?? 'no se ha podido calcular.'}`)
-    return `${nombreRenta(r)}: ${textoAproximado(h.resultado, h.sin130, h.modelo, h.completa)!.toLowerCase()}.`
+    return `${nombreRenta(r)}: ${textoAproximado(h.resultado, h.sin130, h.modelo, h.completa)!.toLowerCase()}.${h.hacienda ? ` ${h.hacienda}` : ''}`
   })
   const hacerLoQueToca = (r: RentaMesa, t: TarjetaEmbudo, s: Siguiente) => {
     if (s.accion === 'calcular') calcularUna(r)
@@ -381,6 +384,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
             {ejercicio >= PRIMERO_CON_TARIFAS && <VistoEnPanel key={`visto-${abierta.id}`} cuenta={cuenta} r={abierta} v={M.vistos.get(abierta.id) ?? null} ejercicio={ejercicio} pre={M.prerentas.get(abierta.id)?.resultado_cents ?? null} ocupado={ocupado} hacer={hacer} />}
             <SabeEnPanel r={abierta} s={M.sabe.get(abierta.id) ?? null} ejercicio={ejercicio} libros={guia.get(tarjeta.id)?.libros ?? false} />
             {ejercicio >= PRIMER_EJERCICIO && abierta.estado !== 'presentada' && abierta.estado !== 'rectificada' && <PrerentaEnPanel p={M.prerentas.get(abierta.id) ?? null} ocupado={ocupado} alCalcular={() => calcularUna(abierta)} />}
+            {ejercicio >= PRIMER_EJERCICIO && <HaciendaEnPanel key={`hacienda-${abierta.id}`} cuenta={cuenta} r={abierta} ejercicio={ejercicio} ocupado={ocupado} hacer={hacer} />}
             {ejercicio >= PRIMER_EJERCICIO && <IngresosEnPanel cuenta={cuenta} r={abierta} alCambiar={(personas, de) => setIngresos({ r: abierta, personas, de })} />}
             {ejercicio >= PRIMERO_CON_MODULOS && <CampoEnPanel cuenta={cuenta} r={abierta} enModulos={M.prerentas.get(abierta.id)?.detalle.modelo === '131'} alCambiar={(personas) => setCampo({ r: abierta, personas })} />}
             <DeduccionesEnPanel cuenta={cuenta} r={abierta} comunidad={comunidadDe(abierta)} ejercicio={ejercicio} alCambiar={(personas) => setDeducciones({ r: abierta, personas })} />
