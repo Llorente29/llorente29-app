@@ -2,16 +2,11 @@
  "_que": "DRV3 · reintentos y freno de gasto de la lectura de Drive. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-25T17:20Z",
  "tanda": {
-  "supabase/migrations/20261225T1820_clyhw4_drv3_reintentos_y_freno.sql": "20b65534971914e72f32c0447a2dc0bc"
+  "supabase/migrations/20261225T1930_clyhw4_medir.sql": "b7eb103493f30b8ec45ae5646b0a15b7"
  },
  "contexto": {
-  "tablas": [
-   "public.conta_drive_conexion",
-   "public.conta_drive_fichero"
-  ],
-  "funciones": [
-   "public._conta_drive_apuntar(uuid,jsonb)"
-  ],
+  "tablas": [],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {
