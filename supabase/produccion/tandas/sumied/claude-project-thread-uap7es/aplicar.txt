@@ -1,0 +1,3 @@
+# REN12 · Solo mide, en ensayo: de qué comunidad son los clientes de renta. Se quita después.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-uap7es.sql
+supabase/migrations/20261225T1000_uap7es_ren12_medir.sql
