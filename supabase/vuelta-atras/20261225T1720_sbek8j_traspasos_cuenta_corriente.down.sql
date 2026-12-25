@@ -7,7 +7,7 @@ declare v_e constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4'; v_quien con
 begin
   if not exists (select 1 from public.company where id = v_e) then return; end if;
   perform pg_advisory_xact_lock(hashtextextended('journal_entry_numero:' || v_e::text, 0));
-  for r in select b.id, b.movement_id, b.journal_entry_id from public.bank_match b join public.journal_entry j on j.id = b.journal_entry_id
+  for r in select b.id, b.account_id, b.movement_id, b.journal_entry_id from public.bank_match b join public.journal_entry j on j.id = b.journal_entry_id
             where b.movement_id in ('29a62d92-0e46-49f2-b323-fc41f9ecb444', '74b631d1-d588-4383-8dcb-789ebcd3ac71') and b.company_id = v_e
               and b.status = 'vivo' and b.by_who = 'folvy' and b.entry_created
             order by j.number desc loop
@@ -27,5 +27,6 @@ begin
     perform set_config('folvy.asiento_quitar', r.journal_entry_id::text, true);
     delete from public.journal_entry where id = r.journal_entry_id;
     perform set_config('folvy.asiento_quitar', '', true);
+    perform public._bank_log(r.account_id, v_e, r.movement_id, r.id, null, 'deshecho', 'folvy', v_quien, jsonb_build_object('asiento', r.journal_entry_id));
   end loop;
 end $$;
