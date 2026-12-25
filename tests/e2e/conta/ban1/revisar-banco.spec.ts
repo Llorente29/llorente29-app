@@ -105,9 +105,10 @@ async function simular(page: Page, Q: string) {
     { id: rid(62), invoice_number: '2026/A/0120', code: null, invoice_date: T4('12-01'), issuer_name: 'ASESORÍA DE EJEMPLO, S.L.', grand_total: 72.6, doc_kind: 'invoice' },
   ]))
   await page.route(/\/rest\/v1\/customer_invoice\?select=id%2Cnumber_text/, (r) => json(r, [
-    { id: eid(35), number_text: '2026/T/35', series_code: 'T', number: 35, issue_date: T4('11-20'), customer: { nombre: 'AGENCIA DE MUESTRA, S.A.' }, total: 742 },
     { id: eid(36), number_text: '2026/T/36', series_code: 'T', number: 36, issue_date: T4('12-03'), customer: { nombre: 'DESPACHO DE PRUEBA, S.L.P.' }, total: 890.4 },
   ]))
+  // BAN4 · Una expedida del libro que vino de Cegid: su número se ve en lo casado.
+  await page.route(/\/rest\/v1\/conta_estimacion_emitida\?select=id%2Cfactura/, (r) => json(r, [{ id: eid(35), factura: '2026/T/35', numero: 35, fecha: T4('11-20'), cliente_nombre: 'AGENCIA DE MUESTRA, S.A.', total: 742 }]))
   await page.route(/\/rest\/v1\/conta_otro_movimiento\?select=id%2Cnumero%2Ctipo/, (r) => json(r, [{ id: 'b1740000-0000-4000-8000-000000000012', numero: 12, tipo: 'gasto' }, { id: 'b1740000-0000-4000-8000-000000000009', numero: 9, tipo: 'gasto' }]))
   await page.route(/\/rest\/v1\/conta_otro_movimiento_linea\?select=movimiento_id%2Cgrupo%2Cposicion/, (r) => json(r, [{ movimiento_id: 'b1740000-0000-4000-8000-000000000012', grupo: '08', posicion: 1 }, { movimiento_id: 'b1740000-0000-4000-8000-000000000009', grupo: '18', posicion: 1 }]))
   // Las funciones: la pasada no cambia nada; procesar y deshacer guardan lo que les llega y contestan con su frase.
@@ -271,6 +272,7 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   await page.getByRole('tab', { name: /Por aprobar/ }).click()
   await expect(page.locator('.bn-zona')).toContainText('Fuera del margen')
   await expect(page.locator('.bn-zona')).toContainText('Pagos y cobros casados con lo que ya está en el libro · 2')
+  await expect(page.locator('.bn-zona')).toContainText('Factura expedida 2026/T/35')
   await page.screenshot({ path: `${DIR}/30_por-aprobar-1366.png` })
   await page.getByRole('button', { name: 'Aprobar lo propuesto…' }).click()
   const prop = page.getByRole('dialog', { name: 'Aprobar lo propuesto' })

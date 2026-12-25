@@ -1,0 +1,2 @@
+# La pasada del banco mira el nombre, y las emitidas de Cegid se casan. En ROLLBACK, con su prueba: la 1900 se prueba por sus caminos; la 1910 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261225_1kw71x_banco_octubre_prueba.sql

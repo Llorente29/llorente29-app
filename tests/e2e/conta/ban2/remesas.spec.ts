@@ -44,13 +44,14 @@ const GOC = 'TRANSFER INMEDIATA · GOCARDLESS SAS'
 // [n, fecha, importe, concepto]: un cargo sin casar, dos remesas casadas, una por casar y una sin facturas.
 const M: [number, string, number, string][] = [
   [1, T4('11-15'), -48.4, 'ADEUDO COWORKING EJEMPLO SL · SALA REUNIONES'],
-  [40, T4('11-18'), 166.88, GOC], [41, T4('11-19'), 157.89, GOC], [42, T4('12-03'), 59.54, 'EJEMPLO-REF · GOCARDLESS SAS'], [43, T4('11-20'), 73.07, GOC],
+  [40, T4('11-18'), 166.88, GOC], [41, T4('11-19'), 157.89, GOC], [42, T4('12-03'), 59.54, 'EJEMPLO-REF · GOCARDLESS SAS'], [43, T4('11-20'), 73.07, GOC], [44, T4('11-21'), 60.5, GOC],
 ]
 const PAY = [
   { gc_id: 'PO-EJ-1', estado: 'paid', llegada: T4('11-18'), importe: 166.88, comision: 2.72, moneda: 'EUR', referencia: 'EJ-1', match_id: null },
   { gc_id: 'PO-EJ-2', estado: 'paid', llegada: T4('11-19'), importe: 157.89, comision: 2.61, moneda: 'EUR', referencia: 'EJ-2', match_id: null },
   { gc_id: 'PO-EJ-3', estado: 'paid', llegada: T4('12-03'), importe: 59.54, comision: 0.96, moneda: 'EUR', referencia: 'EJEMPLO-REF', match_id: null },
   { gc_id: 'PO-EJ-4', estado: 'paid', llegada: T4('11-20'), importe: 73.07, comision: 1.13, moneda: 'EUR', referencia: 'EJ-4', match_id: null },
+  { gc_id: 'PO-EJ-5', estado: 'paid', llegada: T4('11-21'), importe: 60.5, comision: 0, moneda: 'EUR', referencia: 'EJ-5', match_id: null },
 ]
 // [cobro, fecha, importe, payout, concepto, factura]
 const COB: [string, string, number, string, string, number | null][] = [
@@ -59,6 +60,7 @@ const COB: [string, string, number, string, string, number | null][] = [
   ['PM-2A', T4('11-15'), 53, 'PO-EJ-2', 'Clases de inglés · noviembre', 83], ['PM-2B', T4('11-15'), 53, 'PO-EJ-2', 'Clases de inglés · noviembre', 84],
   ['PM-2C', T4('11-15'), 54.5, 'PO-EJ-2', 'Clases de francés · noviembre', null],
   ['PM-3A', T4('11-28'), 60.5, 'PO-EJ-3', 'Clases de inglés · diciembre', 85], ['PM-4A', T4('11-16'), 74.2, 'PO-EJ-4', 'Clases de inglés · octubre', null],
+  ['PM-5A', T4('11-17'), 60.5, 'PO-EJ-5', 'Clases de inglés · octubre', null],
 ]
 type Rev = Record<string, unknown> & { movement_id: string; estado: string }
 const rev = (n: number, payout: string, ids: number[], porque: string): Rev => ({
@@ -74,7 +76,8 @@ const com = (n: number, k: number, payout: string, md: string, importe: number, 
 async function simular(page: Page, Q: string) {
   const estado = {
     revisiones: [rev(40, 'PO-EJ-1', [80, 81, 82], `Remesa de GoCardless del 18/11 · 3 cobros de facturas que ya están en el libro`),
-      rev(41, 'PO-EJ-2', [83, 84], `Remesa de GoCardless del 19/11 · 2 cobros de facturas que ya están en el libro`)],
+      rev(41, 'PO-EJ-2', [83, 84], `Remesa de GoCardless del 19/11 · 2 cobros de facturas que ya están en el libro`),
+      rev(44, 'PO-EJ-5', [90], `Remesa de GoCardless del 21/11 · 1 cobro de facturas que ya están en el libro`)],
     comisiones: [com(40, 1, 'PO-EJ-1', '11-18', 2.72, '2,72', '166,88'), com(41, 2, 'PO-EJ-2', '11-19', 2.61, '2,61', '157,89')],
     casar: [] as unknown[], comision: [] as unknown[], deshacer: [] as unknown[], quitar: [] as unknown[],
     /** Ha llegado la factura de GoCardless de noviembre (con fecha de diciembre). */
@@ -122,6 +125,8 @@ async function simular(page: Page, Q: string) {
     const todas = COB.filter((c) => c[5]).map((c) => ({ id: eid(c[5]!), number_text: `2026/C/0${c[5]}`, series_code: '2026/C', number: c[5], issue_date: c[1], customer: { nombre: 'ALUMNO DE EJEMPLO' }, total: c[2], status: 'emitida' }))
     return json(r, ids ? todas.filter((f) => ids.includes(f.id)) : todas)
   })
+  // BAN4 · Una expedida del libro que vino de Cegid: su cobro no se puede atar a ella uno a uno.
+  await page.route(/\/rest\/v1\/conta_estimacion_emitida\?select=id%2Cfactura/, (r) => json(r, [{ id: eid(90), factura: '2026/C/090', numero: 90, fecha: T4('11-01'), cliente_nombre: 'ALUMNO DE EJEMPLO', total: 60.5 }]))
   // Las remesas de GoCardless, sus cobros y a qué factura está atado cada cobro.
   await page.route(/\/rest\/v1\/conta_gc_payout\?/, (r) => { const ids = enIds(decodeURIComponent(r.request().url()), 'gc_id'); return json(r, ids ? PAY.filter((p) => ids.includes(p.gc_id)) : PAY) })
   await page.route(/\/rest\/v1\/bank_match\?/, (r) => json(r, []))
@@ -213,7 +218,7 @@ test('BAN2 · Revisar el banco: las remesas de GoCardless se casan solas y su co
   await page.screenshot({ path: `${DIR}/30_por-aprobar-1366.png` })
 
   // 4 · Lo ya casado: la remesa con su porqué en una línea y el cobro sin factura dicho en la fila.
-  await expect(zona).toContainText('Pagos y cobros casados con lo que ya está en el libro · 3')
+  await expect(zona).toContainText('Pagos y cobros casados con lo que ya está en el libro · 4')
   const r18 = page.locator('tr[data-remesa]', { hasText: '18/11/' })
   await expect(r18).toContainText('Remesa de GoCardless · 3 facturas expedidas')
   await expect(r18).toContainText('Remesa de GoCardless del 18/11 · 3 cobros de facturas que ya están en el libro · comisión 2,72 € por aprobar')
@@ -223,6 +228,11 @@ test('BAN2 · Revisar el banco: las remesas de GoCardless se casan solas y su co
   await expect(r19).toContainText('1 cobro de esta remesa no tiene factura: 15/11 · Clases de francés · noviembre · 54,50 €.')
   await expect(r19.getByRole('button', { name: 'Ponerle la factura' })).toBeVisible()
   await expect(r19.getByRole('button', { name: 'Deshacer' })).toBeVisible()
+  // BAN4 · La casada con una factura que vino de Cegid dice su porqué, y no «Sin factura».
+  const r21 = page.locator('tr[data-remesa]', { hasText: '21/11/' })
+  await expect(r21).toContainText('Remesa de GoCardless del 21/11 · 1 cobro de facturas que ya están en el libro')
+  await expect(r21).not.toContainText('Sin factura')
+  await expect(r21.getByRole('button', { name: 'Ponerle la factura' })).toHaveCount(0)
   await r19.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `${DIR}/30_remesas-casadas-1366.png` })
 

@@ -42,6 +42,11 @@ describe('las pestañas y los contadores', () => {
 })
 
 describe('lo que propone Sumied', () => {
+  it('BAN4 · con dos cuotas del mismo importe, la de quien nombra el banco', () => {
+    const facturas = [fac('e1', 'emitida', 6360, 'INVENTADA, FULANITA', '2026/1/1', '2026-11-01'), fac('e2', 'emitida', 6360, 'SUPUESTO, MENGANO', '2026/1/2', '2026-11-01')]
+    expect(proponer(mov('1', 6360, 'TRANSF. DE MENGANO SUPUESTO'), { facturas, hechas: [] })).toMatchObject({ accion: 'buscar', facturas: ['e2'] })
+    expect(proponer(mov('1', 6360, 'BIZUM RECIBIDO'), { facturas, hechas: [] })?.accion).not.toBe('buscar')
+  })
   it('una sola factura del libro por el mismo importe: buscarla (y no una ya casada)', () => {
     const fs = [fac('t52', 'recibida', 5000, 'TELEFONIA DE MUESTRA, S.A.', 'TEL-52', '2026-12-01'), fac('t51', 'recibida', 5000, 'TELEFONIA DE MUESTRA, S.A.', 'TEL-51', '2026-11-01', true)]
     const s = proponer(mov('1', -5000, 'ADEUDO TELEFONIA DE MUESTRA SA', '2026-12-05'), { facturas: fs, hechas: [] })

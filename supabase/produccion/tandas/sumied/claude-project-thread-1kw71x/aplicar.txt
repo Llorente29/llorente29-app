@@ -1,0 +1,10 @@
+# El banco de la autónoma, octubre de 2026. Rama claude/project-thread-1kw71x. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   1900  CAMBIA en caliente dos funciones, con la misma firma: la pasada solo casa sola si el banco nombra al proveedor o al cliente, y un abono se puede casar
+#         con las emitidas del libro que vinieron de Cegid. Ninguna fila.
+#   1910  DATOS de la autónoma: casa 11 movimientos de octubre, aparta 5 y pone las comisiones en su factura. AUTORIZO con su nombre.
+#         Para si algo no está como se midió el 25/12. Encargo de Julio del 25/12 (4T completo y conciliado). No toca ninguna factura ni mete ningún gasto.
+# Nada en el camino del pedido; nada va a clientes.
+cuenta: scripts/conta/produccion/cuentas/banco-octubre-1kw71x.sql
+supabase/migrations/20261225T1900_1kw71x_banco_nombre_y_emitidas_de_cegid.sql
+supabase/migrations/20261225T1910_1kw71x_banco_octubre_autonoma.sql
