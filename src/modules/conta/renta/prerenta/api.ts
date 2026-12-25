@@ -14,6 +14,7 @@ import { leerBienes } from '@/modules/conta/services/bienesService'
 import { leerModelos131, leerModulos, leerVentas131 } from '@/modules/conta/services/modelo131Service'
 import { leerCasas } from '@/modules/conta/renta/anterior/api'
 import { leerFamilia } from '@/modules/conta/renta/mesa/api'
+import { NADA_APUNTADO, type Apuntado } from './apuntado'
 import { calcularPrerenta, porPersona, type CandidatoPrerenta, type DetallePrerenta, type FilaCandidato, type HechaPrerenta } from './modelo'
 
 export interface Prerenta { declaracion_id: string; resultado_cents: number | null; reglas: number; detalle: DetallePrerenta; calculado_at: string; vieja: boolean }
@@ -27,7 +28,7 @@ async function leerDelModelo131(cuenta: string, id: string, ejercicio: number, e
   const presentados = [...modelos.modelos.values()].flatMap((x) => (x.estado === 'presentado' && x.casillas ? [{ trimestre: x.trimestre as Trimestre131, casillas: x.casillas }] : []))
   return {
     renta: { actividades: [] as ActividadRenta[] }, pagos: pagosDel131(ventas.retenciones, presentados),
-    modulos: modulosDelAnio({ ejercicio, filas: m.filas, bienes: b.bienes, actividades: e.actividades.map((a) => ({ id: a.id, descripcion: a.descripcion, epigrafe: a.epigrafe, inicio: a.inicio ?? null, fin: a.fin ?? null, profesional: a.kind === 'professional' })) }),
+    modulos: (a: Apuntado) => modulosDelAnio({ ejercicio, quiosco: a.quiosco, campoApuntado: a.agrarias.length > 0, filas: m.filas, bienes: b.bienes, actividades: e.actividades.map((a) => ({ id: a.id, descripcion: a.descripcion, epigrafe: a.epigrafe, inicio: a.inicio ?? null, fin: a.fin ?? null, profesional: a.kind === 'professional' })) }),
   }
 }
 
@@ -55,9 +56,10 @@ export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPr
       hecha.declaracion = p.declaracionId
       hecha.creada ||= p.creada
     }
+    const familia = await leerFamilia(cuenta, hecha.declaracion!), apuntado = familia.find((x) => x.papel === 'declarante')?.renta ?? NADA_APUNTADO
     const r = calcularPrerenta({
-      ejercicio, codigoPostal: c.codigoPostal, provincia: c.provincia, hoy, familia: await leerFamilia(cuenta, hecha.declaracion!), casasAntes: await leerCasas(cuenta, c.cliente, ejercicio - 1),
-      empresas: empresas.map((x) => ({ actividades: x.renta.actividades, pagos: x.pagos, reciente: x.reciente, modulos: x.modulos })),
+      ejercicio, codigoPostal: c.codigoPostal, provincia: c.provincia, hoy, familia, casasAntes: await leerCasas(cuenta, c.cliente, ejercicio - 1),
+      empresas: empresas.map((x) => ({ actividades: x.renta.actividades, pagos: x.pagos, reciente: x.reciente, modulos: x.modulos?.(apuntado) })),
     })
     await rpc<void>('conta_renta_prerenta_guardar', { p_declaracion: hecha.declaracion, p_resultado_cents: r.resultado, p_reglas: r.reglas, p_detalle: r.detalle })
     return { ...hecha, resultado: r.resultado, sin130: r.detalle.sin130, modelo: r.detalle.modelo, porque: r.detalle.porque }

@@ -23,11 +23,12 @@ import TraerRentas from '@/modules/conta/renta/anterior/TraerRentas'
 import PrepararPrerentas from '@/modules/conta/renta/prerenta/PrepararPrerentas'
 import PrerentaEnPanel from '@/modules/conta/renta/prerenta/PrerentaEnPanel'
 import * as pre from '@/modules/conta/renta/prerenta/api'
-import { fraseDePrerentas, PRIMER_EJERCICIO, textoAproximado, type HechaPrerenta } from '@/modules/conta/renta/prerenta/modelo'
+import { fraseDePrerentas, PRIMERO_CON_MODULOS, PRIMER_EJERCICIO, textoAproximado, type HechaPrerenta } from '@/modules/conta/renta/prerenta/modelo'
 import AbrirRentas from './AbrirRentas'
 import DarPorPresentada from './DarPorPresentada'
 import { cuantosApuntados, type Apuntado } from '@/modules/conta/renta/prerenta/apuntado'
 import { comunidadDe as comunidadPorDomicilio } from './comunidades'
+import { ApuntarCampo, CampoEnPanel } from './Campo'
 import { ApuntarDeducciones, DeduccionesEnPanel } from './Deducciones'
 import { EditarFamilia, FamiliaEnPanel } from './Familia'
 import * as api from './api'
@@ -69,6 +70,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   const [abriendo, setAbriendo] = useState(false)
   const [preparando, setPreparando] = useState(false)
   const [trayendo, setTrayendo] = useState(false)
+  const [campo, setCampo] = useState<{ r: RentaMesa; personas: PersonaRenta[] } | null>(null)
   const [deducciones, setDeducciones] = useState<{ r: RentaMesa; personas: PersonaRenta[] } | null>(null)
   const [familia, setFamilia] = useState<{ r: RentaMesa; personas: PersonaRenta[] } | null>(null)
   const [presentando, setPresentando] = useState<{ r: RentaMesa; a: PasoEmbudo } | null>(null)
@@ -212,6 +214,16 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
 
   // La comunidad apuntada o, si no, la de su domicilio: decide qué deducciones se preguntan.
   const comunidadDe = (r: RentaMesa, ps: readonly PersonaRenta[] = []) => { const s = M.sabe.get(r.id); return ps.find((p) => p.papel === 'declarante')?.comunidad || (s ? comunidadPorDomicilio(s.codigo_postal, s.provincia) : null) }
+  const guardarCampo = async (r: RentaMesa, ps: readonly PersonaRenta[], renta: Apuntado): Promise<string | null> => {
+    try {
+      await api.guardarFamilia(r.id, r.modalidad, ps.map((p) => (p.papel === 'declarante' ? { ...p, renta } : p)))
+      setCampo(null)
+      const n = renta.agrarias.length
+      decir(true, `${nombreRenta(r)}: ${renta.quiosco ? 'quiosco de prensa' : 'sin quiosco'} y ${n === 0 ? 'nada del campo' : n === 1 ? '1 explotación' : `${n} explotaciones`}. Vuelve a calcular su pre-renta.`)
+      await releer()
+      return null
+    } catch (e) { return mensaje(e) }
+  }
   const guardarDeducciones = async (r: RentaMesa, ps: readonly PersonaRenta[], renta: Apuntado): Promise<string | null> => {
     try {
       await api.guardarFamilia(r.id, r.modalidad, ps.map((p) => (p.papel === 'declarante' ? { ...p, renta } : p)))
@@ -329,6 +341,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
             )}>
             <SabeEnPanel r={abierta} s={M.sabe.get(abierta.id) ?? null} ejercicio={ejercicio} libros={guia.get(tarjeta.id)?.libros ?? false} />
             {ejercicio >= PRIMER_EJERCICIO && abierta.estado !== 'presentada' && abierta.estado !== 'rectificada' && <PrerentaEnPanel p={M.prerentas.get(abierta.id) ?? null} ocupado={ocupado} alCalcular={() => calcularUna(abierta)} />}
+            {ejercicio >= PRIMERO_CON_MODULOS && <CampoEnPanel cuenta={cuenta} r={abierta} enModulos={M.prerentas.get(abierta.id)?.detalle.modelo === '131'} alCambiar={(personas) => setCampo({ r: abierta, personas })} />}
             <DeduccionesEnPanel cuenta={cuenta} r={abierta} comunidad={comunidadDe(abierta)} ejercicio={ejercicio} alCambiar={(personas) => setDeducciones({ r: abierta, personas })} />
             <FamiliaEnPanel cuenta={cuenta} r={abierta} ejercicio={ejercicio} alCambiar={(personas) => setFamilia({ r: abierta, personas })} />
           </PanelEmbudo>
@@ -339,6 +352,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
         {abriendo && <AbrirRentas cuenta={cuenta} ejercicio={ejercicio} nombreDe={nombreDe} alAbrir={alAbrir} cerrar={() => setAbriendo(false)} />}
         {trayendo && <TraerRentas cuenta={cuenta} ejercicio={ejercicio - 1} alGuardar={() => void releer()} cerrar={() => setTrayendo(false)} />}
         {preparando && <PrepararPrerentas cuenta={cuenta} ejercicio={ejercicio} alAcabar={alPreparar} cerrar={() => setPreparando(false)} />}
+        {campo && <ApuntarCampo nombre={nombreRenta(campo.r)} ejercicio={ejercicio} personas={campo.personas} alGuardar={(a) => guardarCampo(campo.r, campo.personas, a)} cerrar={() => setCampo(null)} />}
         {deducciones && <ApuntarDeducciones nombre={nombreRenta(deducciones.r)} ejercicio={ejercicio} comunidad={comunidadDe(deducciones.r, deducciones.personas)} personas={deducciones.personas} alGuardar={(a) => guardarDeducciones(deducciones.r, deducciones.personas, a)} cerrar={() => setDeducciones(null)} />}
         {familia && <EditarFamilia nombre={nombreRenta(familia.r)} ejercicio={ejercicio} modalidad={familia.r.modalidad} personas={familia.personas} alGuardar={(m, ps) => guardarFamilia(familia.r, m, ps)} cerrar={() => setFamilia(null)} />}
         {presentando && <DarPorPresentada nombre={nombreRenta(presentando.r)} ejercicio={ejercicio} ocupado={ocupado} alSeguir={(p) => void moverYa(presentando.r, presentando.a, p)} cerrar={() => setPresentando(null)} />}

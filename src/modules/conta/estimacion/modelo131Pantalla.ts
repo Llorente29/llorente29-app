@@ -100,7 +100,8 @@ export function actividadesDelTrimestre(actividades: readonly ActividadModulos[]
  * vehículo o más de 1.000 kg) la descarta sola; si no, hay que contestarlo: callarlo cambiaría la cuota sin que nadie lo viera.
  */
 export function pequenaDimensionDe(fila: FilaModulos, tabla: TablaEpigrafe): { valor: PequenaDimension } | { falta: string } {
-  if (tabla.indicesEspeciales !== null) return { valor: null }
+  // Con los índices del transporte y el taxi no se aplica; con el de los quioscos de prensa, sí.
+  if (tabla.indicesEspeciales !== null && tabla.indicesEspeciales !== 'quioscos_prensa') return { valor: null }
   const no = fila.asalariados > 2 ? 'hay más de dos personas asalariadas' : fila.vehiculos > 1 ? 'hay más de un vehículo' : (fila.unidades.carga ?? 0) > 1 ? 'la carga pasa de 1.000 kg' : null
   if (fila.pequenaDimension === false || (fila.pequenaDimension === null && no)) return { valor: null }
   if (fila.pequenaDimension === null) return { falta: 'di en sus datos-base si es una empresa de pequeña dimensión (índice b.1 de la Orden)' }
