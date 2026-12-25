@@ -3,7 +3,9 @@
 #
 #   0010  AÑADE una tabla vacía y tres funciones.
 #   0012  Las pone en el módulo de Renta.
+#   0014  CAMBIA conta_renta_enlace_entrar: el cliente ve su justificante cuando se presenta desde Sumied.
 #   No cambia ninguna fila, no llama a Hacienda, no escribe a ningún cliente y no toca cobros ni nada del camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
 supabase/migrations/20261226T0010_c47bxi_ren24_lista_para_presentar.sql
 supabase/migrations/20261226T0012_c47bxi_ren24_en_su_modulo.sql
+supabase/migrations/20261226T0014_c47bxi_ren24_justificante_en_su_enlace.sql

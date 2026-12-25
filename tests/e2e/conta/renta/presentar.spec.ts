@@ -86,3 +86,20 @@ test('las aprobadas: se comprueban y se presentan de una vez', async ({ page }, 
   expect(leerXml(mandadas[0].xml)?.resultadoCents).toBe(aprobado)
   expect(errores).toEqual([])
 })
+
+test('ya presentada: el cliente ve en su enlace qué le sale y su justificante', async ({ page }, info) => {
+  const errores: string[] = [], casa = { ok: true, despacho: 'Despacho de Prueba', color: null }
+  page.on('pageerror', (e) => errores.push(e.message))
+  // Lo que contesta el servidor se simula: solo hay un justificante de verdad si se presenta en Hacienda.
+  await page.route(/\/functions\/v1\/conta-renta-papeles/, (r) => r.fulfill({ status: 200, contentType: 'application/json', headers: CORS, body: JSON.stringify((r.request().postDataJSON() as { clave?: string } | null)?.clave
+    ? { ...casa, estado: 'presentada', ejercicio: ANO, resultado_cents: -45_010, csv: 'ABCD1234EFGH5678', presentada_at: '2026-05-01T10:00:00Z', justificante: 'https://ejemplo.test/justificante.pdf' }
+    : { ...casa, estado: 'pide_clave' }) }))
+  await page.goto(`/mi-renta.html#${'a'.repeat(32)}`)
+  await page.getByLabel('Los cuatro últimos').fill('678Z')
+  await page.getByRole('button', { name: 'Entrar' }).click()
+  await expect(page.getByRole('heading', { name: `Tu renta de ${ANO} está presentada` })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByText('450,10 €')).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Descargar el justificante' })).toHaveAttribute('href', 'https://ejemplo.test/justificante.pdf')
+  await page.screenshot({ path: `docs/conta/capturas/renta/justificante-${info.project.name}.png` })
+  expect(errores).toEqual([])
+})

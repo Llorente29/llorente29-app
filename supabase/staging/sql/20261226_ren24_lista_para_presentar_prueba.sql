@@ -54,6 +54,11 @@ begin
   if r.estado <> 'presentada' or r.n <> -45000 or r.t <> 'ABCD1234EFGH5678' or r.k <> 'presentada' then raise exception 'PRUEBA REN24 · 4: %', r; end if;
   begin perform public.conta_renta_envio_abrir(d, yo, -45000, 'individual', h); raise exception 'PRUEBA REN24 · 4: otra vez.'; exception when invalid_parameter_value then null; end;
   begin perform public.conta_renta_envio_cerrar(e1, 'rechazada'); raise exception 'PRUEBA REN24 · 4: reabre.'; exception when invalid_parameter_value then null; end;
+  -- Su enlace: pide la clave, y con ella enseña el justificante. Nada más.
+  insert into public.conta_renta_enlace (account_id, declaracion_id, token, caduca_at) values (c, d, repeat('b', 32), now() + interval '1 day');
+  if public.conta_renta_enlace_entrar(repeat('b', 32)) ->> 'estado' <> 'pide_clave' then raise exception 'PRUEBA REN24 · 4: su enlace no pide la clave.'; end if;
+  j := public.conta_renta_enlace_entrar(repeat('b', 32), '000T');
+  if j ->> 'estado' <> 'presentada' or j ->> 'csv' <> 'ABCD1234EFGH5678' or (j ->> 'resultado_cents')::int <> -45000 or j ? 'enlace' or j ? 'papeles' then raise exception 'PRUEBA REN24 · 4: su enlace %', j; end if;
   if has_function_privilege('authenticated', 'public.conta_renta_envio_cerrar(uuid,text,text,jsonb,text)', 'execute') or has_function_privilege('authenticated', 'public.conta_renta_envio_abrir(uuid,uuid,bigint,text,text)', 'execute')
      or has_table_privilege('authenticated', 'public.conta_renta_envio', 'select') or has_function_privilege('anon', 'public.conta_renta_envios(uuid,integer)', 'execute') then raise exception 'PRUEBA REN24 · 4: permisos.'; end if;
   perform set_config('request.jwt.claims', jsonb_build_object('sub', gen_random_uuid(), 'role', 'authenticated')::text, true);
