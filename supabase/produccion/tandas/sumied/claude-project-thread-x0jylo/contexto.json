@@ -1,8 +1,8 @@
 {
- "_que": "QBO · CF8, las cuotas de ocho clientes a la ficha con la que se les cobra · contexto medido en SOLO LECTURA en producción el 24/12/2026 a las 08:12Z, ANTES de la tanda. Crea solo conta_cf8_respaldo (respaldo, sin acceso desde fuera). Cambia datos de QBO (empresa 58e574ec…): la ficha de 25 cuotas, de los 14 precios propios con que se calculan y de sus 25 anotaciones de importación; el fin de un precio (11/2026, el que le sigue es del mismo importe) y el fin de una cuota con su suscripción de GoCardless cancelada (12/2026). Después, las ocho fichas suman en enero lo de GoCardless al céntimo (1.361,25 €). Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-24T08:12Z",
+ "_que": "QBO · FX23, dos clientes de GoCardless a su ficha · contexto medido en SOLO LECTURA en producción el 24/12/2026 a las 10:35Z, ANTES de la tanda. No crea nada. Cambia datos de QBO (empresa 58e574ec…): 2 filas de conta_gc_cliente (party_id de nulo a su ficha), 1 de conta_cobro_cliente que ya existe y 1 nueva, 2 enlaces y 2 decisiones nuevas, y 2 diferencias que dejan de estar vigentes. GoCardless les cobra en enero 326,70 €, igual antes y después. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-24T10:35Z",
  "tanda": {
-  "supabase/migrations/20261224T1430_x0jylo_cf8_qbo_cuotas_a_su_ficha.sql": "80c81ddc7cd613efaaa9bf3affc94178"
+  "supabase/migrations/20261224T2030_x0jylo_fx23_qbo_dos_clientes_a_su_ficha.sql": "865cac152b3ab72e5cfbffa1ba4db9e4"
  },
  "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }
