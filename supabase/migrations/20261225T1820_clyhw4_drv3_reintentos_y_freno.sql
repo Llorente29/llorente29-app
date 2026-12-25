@@ -9,7 +9,7 @@
 --   3. FRENO DE GASTO: 30 $ al mes por despacho (conta_drive_conexion.gasto_tope_usd) en las carpetas que lee Sumied solo. Al llegar no se manda nada más
 --      hasta el mes siguiente o hasta subir el tope; lo ya mandado se recoge. Un correo al mes. Las carpetas puestas a mano no entran: siguen leyéndose.
 --
--- AÑADE tres columnas (el tope, los intentos del documento y cuándo se avisó) y cinco funciones para la clave de servicio. CAMBIA, con su respaldo,
+-- AÑADE tres columnas (el tope, los intentos del documento y cuándo se avisó) y cuatro funciones para la clave de servicio. CAMBIA, con su respaldo,
 -- _conta_drive_apuntar (misma firma): cuenta aparte los fallos del documento. No escribe en ninguna fila que exista. Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261225T1820_clyhw4_drv3_reintentos_y_freno.down.sql
 
@@ -129,3 +129,16 @@ begin
 end $$;
 revoke all on function public._conta_drive_avisar() from public, anon, authenticated;
 grant execute on function public._conta_drive_avisar() to service_role;
+
+-- Que la cuenta funciona con los datos de verdad: se ve en el registro del ensayo. Solo lee, y solo recuentos.
+do $$
+declare x jsonb; t timestamptz;
+begin
+  for x in select public._conta_drive_gasto(c.account_id) from public.conta_drive_conexion c where c.activa loop
+    raise notice 'DRV3 · gasto del mes: %', x;
+  end loop;
+  t := clock_timestamp();
+  perform public._conta_drive_vistos(k.id) from public.conta_drive_carpeta k where k.activa;
+  raise notice 'DRV3 · lo visto en todas las carpetas: % ms; ya agotados: %', round(extract(epoch from clock_timestamp() - t) * 1000),
+    (select count(*) from public.conta_drive_carpeta k, lateral public._conta_drive_vistos(k.id) v where k.activa and v.agotado);
+end $$;
