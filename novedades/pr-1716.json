@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1716-1",
+  "pr": 1716,
+  "fecha": "2026-12-25T11:00:00Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "la pre-renta de 2026 calcula también a los quioscos de prensa y a los agricultores, ganaderos y forestales en módulos. Se apunta en «Quiosco o campo», en el panel de la renta.",
+  "ruta": "/conta/renta/declaraciones"
+ },
+ {
+  "id": "1716-2",
+  "pr": 1716,
+  "fecha": "2026-12-25T11:00:00Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "la pre-renta de 2026 calcula las deducciones propias de Aragón, Asturias, Illes Balears, Canarias y La Rioja. Ya están todas las comunidades.",
+  "ruta": "/conta/renta/declaraciones"
+ },
+ {
+  "id": "1716-3",
+  "pr": 1716,
+  "fecha": "2026-12-25T11:00:00Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "en Cataluña, el alquiler de víctimas de violencia machista y la ayuda por la talidomida; en la Comunitat Valenciana, bicicletas y patinetes eléctricos y las ayudas de barrios.",
+  "ruta": "/conta/renta/declaraciones"
+ }
+]
