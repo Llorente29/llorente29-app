@@ -1,0 +1,12 @@
+# Las facturas de las notas de cargo de Anny salen cuando han pasado 5 días hábiles completos desde el cargo, y el envío automático de
+# facturas se conecta con un botón por empresa (Julio, 25/12). Rama claude/project-thread-9i563i. Se ensaya y se aplica desde main nombrando
+# esta rama, antes de fusionar.
+#
+#   2200  AÑADE los días de espera (5 en la empresa de Anny: una fila de ajustes), el historial del envío automático (vacío: desconectado en
+#         todas) y sus funciones. CAMBIA EN CALIENTE siete funciones (misma firma; respaldo y vuelta atrás byte a byte): seguir el cobro (mes y
+#         trabajo extra), la marca del CRM, «Cobrado sin factura» y su control diario, y empezar el envío de la factura de una nota.
+#         Prueba: supabase/staging/sql/20261225_9i563i_espera_y_envio_automatico_prueba.sql.
+#
+# Nada en el camino del pedido. Al aplicarse no se hace ni se envía ninguna factura, y no se enciende ninguna llave.
+cuenta: scripts/conta/produccion/cuentas/espera-y-envio-automatico.sql
+supabase/migrations/20261225T2200_9i563i_espera_y_envio_automatico.sql

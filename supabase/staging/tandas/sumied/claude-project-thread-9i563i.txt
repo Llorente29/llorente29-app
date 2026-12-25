@@ -1,0 +1,3 @@
+# Días de espera antes de facturar una nota de cargo y envío automático de facturas con su botón: la 2200, con su prueba.
+supabase/migrations/20261225T2200_9i563i_espera_y_envio_automatico.sql
+supabase/staging/sql/20261225_9i563i_espera_y_envio_automatico_prueba.sql

@@ -136,7 +136,7 @@ export function MarcoTresPasos(p: PropsMarco) {
               <div data-prueba="apartado">{noCliente.length
                 ? <>Apartado: {n(noCliente.length, 'movimiento', 'movimientos')}, {euros(suma(noCliente))}, {noCliente.length === 1 ? 'no es de un cliente' : 'no son de clientes'} · <button type="button" className="f3-enlace" data-prueba="ver-apartado" onClick={() => setVerApartado('no_es_cliente')}>ver</button></>
                 : 'Apartado: ninguno. Todo lo cobrado es de clientes.'}</div>
-              {deNota.length > 0 && <div data-prueba="de-nota">Los factura la nota: {n(deNota.length, 'cargo', 'cargos')} · {euros(deNota.reduce((x, c) => x + c.cent, 0))} · Sumied hace su factura sola, un día hábil después de cobrarse · <button type="button" className="f3-enlace" data-prueba="ver-de-nota" onClick={() => setVerNotas(true)}>ver</button></div>}
+              {deNota.length > 0 && <div data-prueba="de-nota">Los factura la nota: {n(deNota.length, 'cargo', 'cargos')} · {euros(deNota.reduce((x, c) => x + c.cent, 0))} · Sumied hace su factura sola, pasados los días de espera por si el banco lo devuelve · <button type="button" className="f3-enlace" data-prueba="ver-de-nota" onClick={() => setVerNotas(true)}>ver</button></div>}
               {suplidos.length > 0 && <div data-prueba="suplidos">Suplidos recibidos: {suplidos.length} · {euros(suma(suplidos))} · se facturan al terminar el trámite · <button type="button" className="f3-enlace" data-prueba="ver-suplidos" onClick={() => setVerApartado('suplido')}>ver</button></div>}
             </div>
           </section>
@@ -219,7 +219,7 @@ function PanelNotas({ lista, alCerrar }: { lista: readonly CobroDeNota[]; alCerr
         <tbody>{lista.map((c) => (
           <tr key={c.gcId} data-prueba="de-nota-fila">
             <td>{dia(c.fecha)}</td>
-            <td>{c.quien} · Nota {c.nota}<small>{c.facturada ? 'Ya tiene su factura' : 'Se factura sola un día hábil después de cobrarse'}</small></td>
+            <td>{c.quien} · Nota {c.nota}<small>{c.facturada ? 'Ya tiene su factura' : 'Se factura sola, pasados los días de espera por si el banco lo devuelve'}</small></td>
             <td className="f3-num">{euros(c.cent)}</td>
           </tr>
         ))}</tbody>

@@ -147,6 +147,33 @@ export async function leerAjusteEnvio(companyId: string): Promise<AjusteEnvio> {
   return (await leerEnvioDelMes(companyId, '2000-01')).ajuste
 }
 
+// ── 25/12 · El envío automático (las facturas que Sumied emite sola) ─────────
+
+export interface EnvioAutomatico {
+  conectado: boolean
+  at: string | null
+  por: string | null
+  /** Quien mira puede cambiarlo (administrador de la plataforma). */
+  puede: boolean
+  /** Ya emitidas solas y sin enviar ni intentar. */
+  pendientes: number
+  /** Días hábiles completos que se espera después del cargo; null: sin espera propia. */
+  esperaDias: number | null
+  /** La empresa emite sola su mes y esa emisión está apagada. */
+  emisionApagada: boolean
+}
+
+export async function leerEnvioAutomatico(companyId: string): Promise<EnvioAutomatico> {
+  const r = await rpc<Fila>('conta_envio_solo_ver', { p_company: companyId })
+  return {
+    conectado: r.conectado === true, at: s(r.at), por: s(r.por), puede: r.puede === true, pendientes: Number(r.pendientes ?? 0),
+    esperaDias: r.espera_dias == null ? null : Number(r.espera_dias), emisionApagada: r.emision_apagada === true,
+  }
+}
+
+export const ponerEnvioAutomatico = (companyId: string, conectar: boolean) =>
+  rpc<{ conectado: boolean; frase: string }>('conta_envio_solo_poner', { p_company: companyId, p_conectar: conectar })
+
 // ── R23s · El Gmail de la empresa ──────────────────────────────────────────────
 
 export type AccionGmail = 'estado' | 'conectar' | 'vuelta' | 'desde' | 'desconectar'
