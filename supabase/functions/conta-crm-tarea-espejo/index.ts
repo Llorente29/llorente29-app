@@ -2,6 +2,7 @@
 //
 // ESPJ · La copia de una tarea entre Sumied y Bitrix24, en los dos sentidos (Julio, 25/12/2026). La despierta pg_cron cada
 // minuto, y solo si hay alguna tarea con la copia puesta. verify_jwt = false: solo con x-cron-secret.
+// Con { adjuntar } en el cuerpo no copia nada: deja un archivo en una tarea de Sumied (adjuntar.ts), y la copia lo lleva.
 // Qué se puede hacer en Bitrix24, en bitrix.ts; cómo se copia, en espejo.ts. Los registros solo llevan números: ni títulos,
 // ni textos, ni direcciones.
 
@@ -10,6 +11,7 @@ import { corsHeaders } from '../_shared/cors.ts'
 import type { Pedir } from '../conta-bitrix-leer/lectura.ts'
 import { puedeLeer, type Entorno } from '../conta-bitrix-leer/salida.ts'
 import { BYTES_MAX, dondeSeBaja, rutaDe, tipoDe } from '../conta-bitrix-leer/traerTarea.ts'
+import { adjuntar, hacerLibro, leerPeticion, type LibreriaExcel, type Sitio } from './adjuntar.ts'
 import { bitrix } from './bitrix.ts'
 import { type BaseSumied, copiar, type Sumied } from './espejo.ts'
 
@@ -96,10 +98,55 @@ async function una(db: Db, fila: { tarea_id: string; account_id: string; portal:
   return copiar(base, c, () => Date.now(), () => Date.now() < hasta)
 }
 
+/** El almacén y las tablas de verdad, para dejar un archivo en una tarea. */
+function sitio(db: Db): Sitio {
+  const mal = (que: string, error: { message: string } | null) => { if (error) throw new Error(`${que}: ${error.message}`) }
+  return {
+    tarea: async (id) => {
+      const { data, error } = await db.from('conta_crm_tarea').select('account_id').eq('id', id).is('archivado_at', null).maybeSingle()
+      mal('No se ha podido leer la tarea', error)
+      return data ? { cuenta: (data as { account_id: string }).account_id } : null
+    },
+    hay: async (tarea, nombre) => {
+      const { data, error } = await db.from('conta_crm_archivo').select('id').eq('objeto', 'tarea').eq('objeto_id', tarea).eq('nombre', nombre).is('borrado_at', null).limit(1)
+      mal('No se han podido leer los archivos de la tarea', error)
+      return (data ?? []).length > 0
+    },
+    documento: async (id) => {
+      const { data, error } = await db.from('document_inbox').select('file_bucket, file_path').eq('id', id).maybeSingle()
+      mal('No se ha podido leer el documento', error)
+      const d = data as { file_bucket: string | null; file_path: string | null } | null
+      if (!d?.file_bucket || !d.file_path) throw new Error('Ese documento no existe o no tiene archivo.')
+      const { data: f, error: e } = await db.storage.from(d.file_bucket).download(d.file_path)
+      if (e || !f) throw new Error('No se ha podido bajar el documento.')
+      return new Uint8Array(await f.arrayBuffer())
+    },
+    subir: async (ruta, bytes, tipo) => { mal('No se ha podido guardar el archivo', (await db.storage.from(ALMACEN).upload(ruta, bytes, { contentType: tipo })).error) },
+    mensaje: async (cuenta, tarea, texto) => {
+      const { data, error } = await db.from('conta_crm_comentario').insert({ account_id: cuenta, objeto: 'tarea', objeto_id: tarea, tipo: 'mensaje', texto }).select('id').single()
+      mal('No se ha podido escribir el mensaje', error)
+      return (data as { id: string }).id
+    },
+    apuntar: async (a) => {
+      const { data, error } = await db.from('conta_crm_archivo')
+        .insert({ account_id: a.cuenta, objeto: 'tarea', objeto_id: a.tarea, comentario_id: a.comentario, ruta: a.ruta, nombre: a.nombre, tipo_mime: a.tipo, bytes: a.bytes }).select('id').single()
+      mal('No se ha podido apuntar el archivo en la tarea', error)
+      return (data as { id: string }).id
+    },
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders })
   if (!CRON || req.headers.get('x-cron-secret') !== CRON) return json(401, { error: 'No.' })
   const db = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } })
+  const pedido = await req.json().catch(() => null) as { adjuntar?: unknown } | null
+  if (pedido?.adjuntar !== undefined) {
+    try {
+      const libro = async (hojas: Parameters<typeof hacerLibro>[1]) => hacerLibro(await import('npm:xlsx@0.18.5') as unknown as LibreriaExcel, hojas)
+      return json(200, { ok: true, ...await adjuntar(leerPeticion(pedido.adjuntar), sitio(db), libro, () => crypto.randomUUID()) })
+    } catch (e) { return json(422, { error: e instanceof Error ? e.message : String(e) }) }
+  }
   const hasta = Date.now() + TIEMPO_MS
   const { data, error } = await db.rpc('conta_crm_tarea_espejo_tomar', { p_limite: 5 })
   if (error) return json(500, { error: error.message })
