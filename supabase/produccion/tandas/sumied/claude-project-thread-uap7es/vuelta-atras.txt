@@ -1,3 +1,0 @@
-# REN12 · Nada que deshacer.
-cuenta: scripts/conta/produccion/cuentas/claude-project-thread-uap7es.sql
-supabase/vuelta-atras/20261225T1000_uap7es_ren12_medir.down.sql

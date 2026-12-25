@@ -1,6 +1,0 @@
-{
- "_que": "REN12 · solo mide en ensayo",
- "medido": "2026-12-25T09:00Z",
- "tanda": { "supabase/migrations/20261225T1000_uap7es_ren12_medir.sql": "13e6d693434697d0e1a0b6b5162f91aa" },
- "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
-}
