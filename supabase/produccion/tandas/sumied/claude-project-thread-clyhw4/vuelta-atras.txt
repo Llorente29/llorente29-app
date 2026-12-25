@@ -1,3 +1,3 @@
-# medir
-cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4-f.sql
-supabase/vuelta-atras/20261225T1930_clyhw4_medir.down.sql
+# DRV3 · la vuelta atrás.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-clyhw4-g.sql
+supabase/vuelta-atras/20261225T1820_clyhw4_drv3_reintentos_y_freno.down.sql
