@@ -79,7 +79,7 @@ export default function PrepararPrerentas({ cuenta, ejercicio, alAcabar, cerrar 
           {vistas.length > 0 && (
             <div className="mesa-gente">
               <ul aria-label="Lo que ha salido">
-                {vistas.map((h) => <li key={h.cliente} className="mesa-salida"><b>{h.nombre}</b><small data-tono={h.resultado == null ? 'duda' : undefined}>{textoAproximado(h.resultado, h.sin130, h.modelo) ?? h.porque}</small></li>)}
+                {vistas.map((h) => <li key={h.cliente} className="mesa-salida"><b>{h.nombre}</b><small data-tono={h.resultado == null ? 'duda' : undefined}>{textoAproximado(h.resultado, h.sin130, h.modelo, h.completa) ?? h.porque}</small></li>)}
               </ul>
             </div>
           )}

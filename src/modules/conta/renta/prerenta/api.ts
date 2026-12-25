@@ -13,8 +13,9 @@ import type { DatosEstimacion } from '@/modules/conta/estimacion/useEstimacion'
 import { leerBienes } from '@/modules/conta/services/bienesService'
 import { leerModelos131, leerModulos, leerVentas131 } from '@/modules/conta/services/modelo131Service'
 import { leerCasas } from '@/modules/conta/renta/anterior/api'
-import { leerFamilia } from '@/modules/conta/renta/mesa/api'
+import { leerFamilia, leerModalidad } from '@/modules/conta/renta/mesa/api'
 import { NADA_APUNTADO, type Apuntado } from './apuntado'
+import { hayIngresos, todoVisto } from './ingresos'
 import { calcularPrerenta, porPersona, type CandidatoPrerenta, type DetallePrerenta, type FilaCandidato, type HechaPrerenta } from './modelo'
 
 export interface Prerenta { declaracion_id: string; resultado_cents: number | null; reglas: number; detalle: DetallePrerenta; calculado_at: string; vieja: boolean }
@@ -50,19 +51,21 @@ export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPr
       if (no) return { ...hecha, porque: no }
       empresas.push({ id, ...x, modulos: undefined, reciente })
     }
-    if (!empresas.length) return { ...hecha, porque: `Sin ingresos ni gastos en ${ejercicio}.` }
+    // Sin actividad, vale con lo apuntado en «Ingresos» de su renta abierta.
+    if (!empresas.length && c.declaracion && (await leerFamilia(cuenta, c.declaracion)).some((x) => hayIngresos(x.ingresos) || todoVisto(x.ingresos))) hecha.declaracion = c.declaracion
+    if (!empresas.length && !hecha.declaracion) return { ...hecha, porque: `Sin ingresos ni gastos en ${ejercicio}. Si no es autónomo, apunta sus ingresos en su renta.` }
     for (const x of empresas) {
       const p = await pasarLibrosALaRenta(cuenta, x.id, ejercicio, x.renta.actividades, x.pagos)
       hecha.declaracion = p.declaracionId
       hecha.creada ||= p.creada
     }
-    const familia = await leerFamilia(cuenta, hecha.declaracion!), apuntado = familia.find((x) => x.papel === 'declarante')?.renta ?? NADA_APUNTADO
+    const [familia, modalidad] = await Promise.all([leerFamilia(cuenta, hecha.declaracion!), leerModalidad(hecha.declaracion!)]), apuntado = familia.find((x) => x.papel === 'declarante')?.renta ?? NADA_APUNTADO
     const r = calcularPrerenta({
-      ejercicio, codigoPostal: c.codigoPostal, provincia: c.provincia, hoy, familia, casasAntes: await leerCasas(cuenta, c.cliente, ejercicio - 1),
+      ejercicio, modalidad, codigoPostal: c.codigoPostal, provincia: c.provincia, hoy, familia, casasAntes: await leerCasas(cuenta, c.cliente, ejercicio - 1),
       empresas: empresas.map((x) => ({ actividades: x.renta.actividades, pagos: x.pagos, reciente: x.reciente, modulos: x.modulos?.(apuntado) })),
     })
     await rpc<void>('conta_renta_prerenta_guardar', { p_declaracion: hecha.declaracion, p_resultado_cents: r.resultado, p_reglas: r.reglas, p_detalle: r.detalle })
-    return { ...hecha, resultado: r.resultado, sin130: r.detalle.sin130, modelo: r.detalle.modelo, porque: r.detalle.porque }
+    return { ...hecha, resultado: r.resultado, sin130: r.detalle.sin130, modelo: r.detalle.modelo, completa: r.detalle.completa, porque: r.detalle.porque }
   } catch (x) { return { ...hecha, porque: x instanceof Error ? x.message : String(x) } }
 }
 
