@@ -7,6 +7,8 @@
 //   MODO=entera · la lee entera (2025 y 2026) y la comprueba; y además mira lo que no se sabía: el orden de los asientos, el IBAN de sus bancos
 //                 y qué rutas del Swagger podrían dar el plan, el IVA o los bancos.
 //   MODO=descuadres · solo sus asientos: cuántos no cuadran, por cuánto (céntimos sueltos o más) y si es del redondeo a dos decimales.
+//   MODO=huellas · los asientos de 2026, uno a uno: «día·líneas·huella·total», las dos últimas con módulo 9973 (ni cuentas ni importes), para comparar
+//                  con una copia qué falta, qué sobra y si algo ha cambiado de número (25/12, tras borrar asientos a mano en ERP10).
 //   ERP10_PRUEBAS='{…}' MODO=tamano LEER_EMPRESA=1025 npx tsx scripts/conta/erp10/prueba-soc0-99999.ts
 
 import { limitesMes } from '../../../supabase/functions/_shared/diezCliente.ts'
@@ -15,7 +17,7 @@ import { comprobarSociedad, fichaDeParametros, leerResumen, leerSociedad, Pagina
 import type { SubcuentaT } from '../../../supabase/functions/_shared/erp10Traer.ts'
 
 const BASE = 'https://apicon.diezsoftware.com', EJERCICIOS = ['2025', '2026']
-const entera = process.env.MODO === 'entera', descuadres = process.env.MODO === 'descuadres'
+const entera = process.env.MODO === 'entera', descuadres = process.env.MODO === 'descuadres', huellas = process.env.MODO === 'huellas'
 const codigos = String(process.env.LEER_EMPRESA ?? '').split(',').map((x) => x.trim()).filter((x) => /^\d{1,6}$/.test(x))
 const sal = (clave: string, valor: number | boolean) => console.log(`@@ ${clave} ${Math.trunc(Number(valor))}`)
 const clave = (x: unknown) => String(x ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 34) || 'vacio'
@@ -89,6 +91,28 @@ async function mirarDescuadres(erp: ClienteErp10, p: string, meses: string[]): P
   for (const [c, v] of [...n].sort()) sal(`${p}.${c}`, v)
 }
 
+/** Cada asiento de 2026 en un número de 14 cifras: MMDD + líneas (2) + huella de sus cuentas e importes (4) + huella de su total (4). */
+async function mirarHuellas(erp: ClienteErp10, p: string): Promise<void> {
+  const cent = (v: unknown) => Math.round((Number(v) || 0) * 100), m4 = (n: number) => String(n % 9973).padStart(4, '0')
+  for (let mes = 1; mes <= 12; mes++) {
+    const [a, b] = limitesMes(`2026${String(mes).padStart(2, '0')}`)
+    const ruta = `/api/apuntes?$filter=${encodeURIComponent(`Fecha ge ${a} and Fecha le ${b}`)}&$orderby=Serie%2CDocumento`
+    let filas: Record<string, unknown>[] | null = null
+    for (let i = 1; i <= 4 && !filas; i++) {
+      try { filas = await erp.todas<Record<string, unknown>>(ruta, undefined, true) } catch { await new Promise((r) => setTimeout(r, 8000 * i)) }
+    }
+    sal(`${p}.mes_${mes}`, filas ? filas.length : -1)
+    for (const x of filas ?? []) {
+      const l = (Array.isArray(x.Detalles) ? x.Detalles : []) as Record<string, unknown>[]
+      const texto = l.map((y) => `${String(y.Cuenta ?? '').trim()}|${cent(y.Debe)}|${cent(y.Haber)}`).sort().join(';')
+      let h = 0
+      for (const c of texto) h = (h * 31 + c.charCodeAt(0)) % 1_000_003
+      const total = l.reduce((s, y) => s + Math.abs(cent(y.Debe)), 0)
+      console.log(`@@ h.t${Number(x.TipoAsiento ?? 0)}.s${clave(x.Serie)}.d${Number(x.Documento)} ${String(x.Fecha).slice(4)}${String(Math.min(l.length, 99)).padStart(2, '0')}${m4(h)}${m4(total)}`)
+    }
+  }
+}
+
 for (const cod of codigos) {
   const p = `e${cod}`, t0 = Date.now()
   console.log(`@@ # ${p}`)
@@ -103,6 +127,7 @@ for (const cod of codigos) {
     sal(`${p}.resumen_ms`, resumen.ms)
     for (const e of EJERCICIOS) sal(`${p}.lineas_${e}`, resumen.filas.filter((r) => String(r.ejercicio) === e).reduce((s, r) => s + r.lineas, 0))
     sal(`${p}.partido`, resumen.filas.some((r) => r.lineas > 0 && !EJERCICIOS.includes(String(r.ejercicio))))
+    if (huellas) { await mirarHuellas(erp, p); continue }
     if (descuadres) await mirarDescuadres(erp, p, partesDe(EJERCICIOS, resumen.filas).filter((x) => x.que === 'apuntes').map((x) => x.mes!))
     if (!entera) continue
 

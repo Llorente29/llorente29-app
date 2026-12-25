@@ -1,2 +1,2 @@
-# FRANGO 2026 · Siete pagos al tercero que es. En ROLLBACK, con su prueba: la 0830 no hace nada en staging (son datos de producción).
-supabase/staging/sql/20261224_3870ds_frango_terceros_prueba.sql
+# Reponer en Cegid lo que allí se borró por error. En ROLLBACK, con su prueba: la 2230 cambia dos funciones; sus 24 filas son datos de producción y aquí no entran.
+supabase/staging/sql/20261225_3870ds_reponer_en_cegid_prueba.sql
