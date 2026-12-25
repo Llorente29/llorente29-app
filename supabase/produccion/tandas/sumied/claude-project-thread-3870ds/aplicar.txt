@@ -1,20 +1,6 @@
-# FRANGO 2026 · Siete pagos del banco, al tercero que es (24/12).
-# Rama claude/project-thread-3870ds. Se ensaya y se aplica desde main, antes de fusionar.
-#   0830  DATOS de Frango: 5 asientos nuevos, sin IVA, por 1.992,27. AUTORIZO con su nombre. Salen solos a ERP10.
-# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
-cuenta: scripts/conta/produccion/cuentas/frango-terceros-3870ds.sql
-supabase/migrations/20261224T0830_3870ds_frango_terceros_bien_puestos.sql
-sin-vuelta-atras: supabase/migrations/20261224T0830_3870ds_frango_terceros_bien_puestos.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace con otro asiento.
-esperado: frango-terceros-3870ds · saldo 2026 de todas ellas juntas = como antes
-esperado: frango-terceros-3870ds · saldo 2026 de los dos bancos = como antes
-esperado: frango-terceros-3870ds · saldo 2026 de la 40000055 = 0.00
-esperado: frango-terceros-3870ds · saldo 2026 de la 41000018 = 44522.20
-esperado: frango-terceros-3870ds · saldo 2026 de la 40000120 = 930.04
-esperado: frango-terceros-3870ds · saldo 2026 de la 40000159 = 276.73
-esperado: frango-terceros-3870ds · saldo 2026 de la 40000185 = 2760.77
-esperado: frango-terceros-3870ds · saldo 2026 de la 41000035 = 515.96
-esperado: frango-terceros-3870ds · saldo 2026 de la 46500000 = 1517.52
-esperado: frango-terceros-3870ds · saldo 2026 de la 41000001 = 730.72
-esperado: frango-terceros-3870ds · saldo 2026 de la 40000193 = -2.20
-esperado: frango-terceros-3870ds · saldo 2026 de la 41000015 = -2086.74
-esperado: frango-terceros-3870ds · saldo 2026 de la 62600000 = 3065.24
+# REPONER EN CEGID 24 asientos de julio de Frango borrados allí por error (Julio, 25/12). Rama claude/project-thread-3870ds. Se ensaya y se aplica desde main, antes de fusionar.
+#   2230  AÑADE la tabla conta_erp10_reponer. CAMBIA en caliente conta_erp10_cola y conta_erp10_por_salir, con la misma firma: además, sale lo que esté en esa tabla.
+#         DATOS de Frango: 24 filas en esa tabla. Ningún asiento de Sumied cambia. Salen solos a Cegid al minuto.
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/frango-reponer-3870ds.sql
+supabase/migrations/20261225T2230_3870ds_frango_reponer_en_cegid.sql

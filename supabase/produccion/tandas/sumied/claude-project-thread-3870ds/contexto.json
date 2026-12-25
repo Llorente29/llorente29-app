@@ -1,12 +1,15 @@
 {
- "_que": "Frango · siete pagos al tercero que es · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-24T00:20Z",
+ "_que": "Reponer en Cegid 24 asientos de julio de Frango borrados allí por error · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-25T21:20Z",
  "tanda": {
-  "supabase/migrations/20261224T0830_3870ds_frango_terceros_bien_puestos.sql": "7c7780b1a2bf74d62283e90bc2fba5f6"
+  "supabase/migrations/20261225T2230_3870ds_frango_reponer_en_cegid.sql": "0941091158f56c5b9815d4ffec0c4f92"
  },
  "contexto": {
   "tablas": [],
-  "funciones": [],
+  "funciones": [
+   "public.conta_erp10_cola(integer)",
+   "public.conta_erp10_por_salir(uuid,date)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {
