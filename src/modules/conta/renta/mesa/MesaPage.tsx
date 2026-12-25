@@ -33,6 +33,8 @@ import { APARTADOS, type Ingresos } from '@/modules/conta/renta/prerenta/ingreso
 import { ApuntarDeducciones, DeduccionesEnPanel } from './Deducciones'
 import { EditarFamilia, FamiliaEnPanel } from './Familia'
 import { ApuntarIngresos, IngresosEnPanel } from './Ingresos'
+import { PapelesEnPanel, PasarALaRenta } from './PapelesEnPanel'
+import type { EnlaceRenta } from './papeles'
 import * as api from './api'
 import { confirmarClientes } from './acciones'
 import { clientesDe, conLoPropuesto, personalDe, siguientesDe, type Siguiente } from './guia'
@@ -76,6 +78,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   const [deducciones, setDeducciones] = useState<{ r: RentaMesa; personas: PersonaRenta[] } | null>(null)
   const [ingresos, setIngresos] = useState<{ r: RentaMesa; personas: PersonaRenta[]; de: PersonaRenta } | null>(null)
   const [familia, setFamilia] = useState<{ r: RentaMesa; personas: PersonaRenta[] } | null>(null)
+  const [mandado, setMandado] = useState<{ r: RentaMesa; personas: PersonaRenta[]; e: EnlaceRenta } | null>(null)
   const [presentando, setPresentando] = useState<{ r: RentaMesa; a: PasoEmbudo } | null>(null)
   const [quitando, setQuitando] = useState<string | null>(null)
   const [menu, setMenu] = useState<MenuAbierto | null>(null)
@@ -122,9 +125,9 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
     ...c, tarjetas: c.tarjetas.filter((t) => (!pasoPedido || t.paso.id === pasoPedido.id) && (!conTarea || (!t.paso.cierre && (t.tarea?.plazo === 'vencidas' || t.tarea?.plazo === 'hoy')))),
   })) : M.cols), [M.cols, pasoPedido, conTarea])
   // REN6 · Lo que toca con cada una. Los clientes sin renta abierta se ven en «Clientes»: aquí solo hacen falta los que la tienen.
-  const { cols, rentas, sabe, prerentas, autonomos, leyendoLoDemas } = M
+  const { cols, rentas, sabe, prerentas, enlaces, autonomos, leyendoLoDemas } = M
   const clientes = useMemo(() => (leyendoLoDemas ? [] : clientesDe({ cols, rentas, sabe, prerentas, candidatos: [], conocidos: [], autonomos, ejercicio })), [leyendoLoDemas, cols, rentas, sabe, prerentas, autonomos, ejercicio])
-  const guia = useMemo(() => siguientesDe({ clientes, rentas, cols, ...fechasDe(ejercicio, ahora) }), [clientes, rentas, cols, ejercicio, ahora])
+  const guia = useMemo(() => siguientesDe({ enlaces, clientes, rentas, cols, ...fechasDe(ejercicio, ahora) }), [enlaces, clientes, rentas, cols, ejercicio, ahora])
   const vistas = useMemo(() => ordenar(filtrar(pedidas, filtro), orden), [pedidas, filtro, orden])
   const quitarFiltros = () => { setFiltro(SIN_FILTRO); poner({ paso: null, tareas: null }) }
   const filas = useMemo(() => enLista(vistas, orden), [vistas, orden])
@@ -197,6 +200,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   })
   const hacerLoQueToca = (r: RentaMesa, t: TarjetaEmbudo, s: Siguiente) => {
     if (s.accion === 'calcular') calcularUna(r)
+    else if (s.accion === 'revisar') { const z = document.getElementById('mesa-papeles'); z?.scrollIntoView({ behavior: 'smooth', block: 'start' }); z?.focus({ preventScroll: true }) }
     else if (s.accion === 'mover') { const a = siguientePaso(M.pasos, t.paso); if (a) mover(t, a) }
     else if (s.accion === 'confirmar') {
       const c = clientes.find((x) => x.declaracion === r.id)
@@ -238,6 +242,20 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
       await releer()
       return null
     } catch (e) { return mensaje(e) }
+  }
+  // REN14 · Lo que el cliente ha mandado, a su renta y dado por revisado. Primero se da por revisado: si acaba de mandar otra cosa, se para sin tocar nada.
+  const guardarMandado = async (r: RentaMesa, e: EnlaceRenta, ps: PersonaRenta[] | null): Promise<string | null> => {
+    const enviado = e.respuesta!.enviado_at!
+    try {
+      await api.revisarRespuesta(r.id, enviado, true)
+      if (ps) {
+        try { await api.guardarFamilia(r.id, r.modalidad, ps.map((p) => ({ ...p, renta: undefined }))) } catch (x) { await api.revisarRespuesta(r.id, enviado, false).catch(() => null); throw x }
+      }
+      setMandado(null)
+      decir(true, ps ? `Lo de ${nombreRenta(r)} está en su renta y dado por revisado. Vuelve a calcular su pre-renta.` : `Lo de ${nombreRenta(r)}, dado por revisado.`)
+      await releer()
+      return null
+    } catch (x) { return mensaje(x) }
   }
   const guardarDeducciones = async (r: RentaMesa, ps: readonly PersonaRenta[], renta: Apuntado): Promise<string | null> => {
     try {
@@ -354,6 +372,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
                 </> : <button type="button" className="tar-enlace" onClick={() => setQuitando(abierta.id)}>Quitar esta renta</button>}
               </div>
             )}>
+            <PapelesEnPanel key={abierta.id} cuenta={cuenta} r={abierta} ejercicio={ejercicio} ocupado={ocupado} hacer={hacer} alPasar={(personas, e) => setMandado({ r: abierta, personas, e })} />
             <SabeEnPanel r={abierta} s={M.sabe.get(abierta.id) ?? null} ejercicio={ejercicio} libros={guia.get(tarjeta.id)?.libros ?? false} />
             {ejercicio >= PRIMER_EJERCICIO && abierta.estado !== 'presentada' && abierta.estado !== 'rectificada' && <PrerentaEnPanel p={M.prerentas.get(abierta.id) ?? null} ocupado={ocupado} alCalcular={() => calcularUna(abierta)} />}
             {ejercicio >= PRIMER_EJERCICIO && <IngresosEnPanel cuenta={cuenta} r={abierta} alCambiar={(personas, de) => setIngresos({ r: abierta, personas, de })} />}
@@ -368,6 +387,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
         {abriendo && <AbrirRentas cuenta={cuenta} ejercicio={ejercicio} nombreDe={nombreDe} alAbrir={alAbrir} cerrar={() => setAbriendo(false)} />}
         {trayendo && <TraerRentas cuenta={cuenta} ejercicio={ejercicio - 1} alGuardar={() => void releer()} cerrar={() => setTrayendo(false)} />}
         {preparando && <PrepararPrerentas cuenta={cuenta} ejercicio={ejercicio} alAcabar={alPreparar} cerrar={() => setPreparando(false)} />}
+        {mandado && <PasarALaRenta nombre={nombreRenta(mandado.r)} ejercicio={ejercicio} personas={mandado.personas} e={mandado.e} alGuardar={(ps) => guardarMandado(mandado.r, mandado.e, ps)} cerrar={() => setMandado(null)} />}
         {ingresos && <ApuntarIngresos ejercicio={ejercicio} persona={ingresos.de} conConyuge={ingresos.personas.some((p) => p.papel === 'conyuge' && !p.fallecimiento)} alGuardar={(x) => guardarIngresos(ingresos.r, ingresos.personas, ingresos.de, x)} cerrar={() => setIngresos(null)} />}
         {campo && <ApuntarCampo nombre={nombreRenta(campo.r)} ejercicio={ejercicio} personas={campo.personas} alGuardar={(a) => guardarCampo(campo.r, campo.personas, a)} cerrar={() => setCampo(null)} />}
         {deducciones && <ApuntarDeducciones nombre={nombreRenta(deducciones.r)} ejercicio={ejercicio} comunidad={comunidadDe(deducciones.r, deducciones.personas)} personas={deducciones.personas} alGuardar={(a) => guardarDeducciones(deducciones.r, deducciones.personas, a)} cerrar={() => setDeducciones(null)} />}

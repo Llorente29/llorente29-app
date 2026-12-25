@@ -7,6 +7,7 @@ import { leerIngresos } from '@/modules/conta/renta/prerenta/ingresos'
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import type { PasoEmbudo } from '@/modules/conta/crm/embudos/modelo'
 import type { Conocido, Sabe } from './guia'
+import type { EnlaceRenta, ResumenEnlace } from './papeles'
 import { paraGuardar, type Abiertas, type Candidato, type Modalidad, type PersonaRenta, type RentaMesa } from './modelo'
 
 async function filas<T>(q: PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<T[]> {
@@ -53,6 +54,13 @@ export const leerSabe = (cuenta: string, ejercicio: number) => rpc<Sabe[] | null
 /** REN6 · Quién repite: a quién se le facturó una renta en los dos últimos años y de quién está guardada la del año anterior. */
 export const leerConocidos = (cuenta: string, ejercicio: number) => rpc<Conocido[] | null>('conta_renta_conocidos', { p_cuenta: cuenta, p_ejercicio: ejercicio }).then((x) => x ?? [])
 export const confirmar = (cuenta: string, declaraciones: readonly string[], si: boolean) => rpc<number>('conta_renta_confirmar', { p_cuenta: cuenta, p_declaraciones: declaraciones, p_si: si })
+/** REN14 · El enlace del cliente: crearlo (el mismo mientras vale), anularlo, lo que ha mandado y darlo por revisado (20261225T1400_c47bxi). */
+export const crearEnlace = (declaracion: string, otro: boolean) => rpc<{ token: string; caduca_at: string }>('conta_renta_enlace_crear', { p_declaracion: declaracion, p_otro: otro })
+export const anularEnlace = (declaracion: string) => rpc<number>('conta_renta_enlace_anular', { p_declaracion: declaracion })
+export const leerEnlace = (declaracion: string) => rpc<EnlaceRenta>('conta_renta_enlace_ver', { p_declaracion: declaracion })
+export const leerEnlaces = (cuenta: string, ejercicio: number) => rpc<ResumenEnlace[] | null>('conta_renta_enlaces', { p_cuenta: cuenta, p_ejercicio: ejercicio }).then((x) => x ?? [])
+export const revisarRespuesta = (declaracion: string, enviado: string, si: boolean) => rpc<void>('conta_renta_respuesta_revisar', { p_declaracion: declaracion, p_enviado: enviado, p_si: si })
+export const papelVisto = (papel: string) => rpc<void>('conta_renta_papel_visto', { p_papel: papel })
 export const quitar = (cuenta: string, declaraciones: string[]) => rpc<number>('conta_renta_quitar', { p_cuenta: cuenta, p_declaraciones: declaraciones })
 export async function leerModalidad(declaracion: string): Promise<Modalidad> {
   const r = await filas<{ modalidad: Modalidad }>(tabla('conta_renta_declaracion').select('modalidad').eq('id', declaracion).limit(1), 'La renta')
