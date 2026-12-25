@@ -41,7 +41,7 @@ import { correccionesPorFactura, type CorreccionDeLinea, type CorreccionGuardada
 import { CONCEPTO_LABORAL, conceptoDe, exactaDe, exactaDeFila, filasDeFactura, type AvisoDeLinea, type FilaArmada } from './lineas.ts'
 import { cuotasDeLineas, ivaDeLinea as cuotaDeLinea, resumenPorTipo, type LineaDeIva } from './iva.ts'
 import { RETENCION_PCT, retencionDeLinea } from '../../cegidMandar.ts'
-import { precioQueCuadra } from '../partirCobro.ts'
+import { importeCentDe, precioQueCuadra } from '../partirCobro.ts'
 import { nombresPropios, type FacturaConLineas } from './nombresPropios.ts'
 import { puedeLlevarSuplidos, repartirConSuplidos, type SuplidoDeLinea, type SuplidoGuardado } from './suplidos.ts'
 
@@ -198,7 +198,9 @@ export interface ABajar {
   netoCent: number
 }
 
-export interface NoCuadra { clave: string; serie: string; cliente: number; nombre: string | null; mandadoCent: number; porque: string }
+export interface NoCuadra { clave: string; serie: string; cliente: number; nombre: string | null; mandadoCent: number; porque: string
+  /** SBE1 · Un cobro que sale aparte: el resto de la factura del cliente sigue adelante. */
+  aparte?: true }
 
 export interface Revision {
   facturas: Borrador[]
@@ -283,11 +285,11 @@ const sinBase = (l: { origen: string | null; precio?: number | null }): boolean 
  * línea, podía faltar o sobrar un céntimo y quedarse sin salir la factura entera. El precio de esa línea se ajusta (precioQueCuadra)
  * para que la factura dé lo cobrado: 72,40 + 50,00 → 59,8351 y 41,32: 101,16 + 21,24 = 122,40. Solo ella: ni lo cobrado ni las demás
  * líneas cambian. Con varias así, una se ajusta y las otras van con su base de céntimos. Se mira aquí, con todo lo del cliente (lo de
- * otro día, lo del banco, lo quitado con «No se factura», los suplidos). Cambia las líneas que recibe.
+ * otro día, lo del banco, lo quitado con «No se factura», los suplidos). Cambia las líneas que recibe. false: ningún precio cercano da lo cobrado.
  */
-function ajustarSinBase(lineas: LineaBorrador[]): void {
+function ajustarSinBase(lineas: LineaBorrador[]): boolean {
   const suyas = lineas.filter(sinBase)
-  if (!suyas.length) return
+  if (!suyas.length) return true
   const l = suyas[suyas.length - 1]
   for (const x of suyas) if (x !== l) { delete x.cantidad; delete x.precio }
   const del21 = lineas.filter((x) => x.ivaPct === l.ivaPct)
@@ -295,9 +297,10 @@ function ajustarSinBase(lineas: LineaBorrador[]): void {
   const otras = del21.filter((x) => x !== l).map((x) => (x.precio != null && !x.laboral
     ? BigInt(Math.round((x.cantidad ?? 1) * 1000)) * BigInt(Math.round(x.precio * 10_000)) : BigInt(x.baseCent) * 100_000n))
   const precio = precioQueCuadra(l.precio!, otras, del21.reduce((t, x) => t + x.totalCent - (x.suplido?.cent ?? 0), 0))
-  if (precio === null) return
+  if (precio === null) return false
   l.precio = precio
-  l.baseCent = Math.round(Math.round(precio * 10_000) / 100)
+  l.baseCent = importeCentDe(1, precio)
+  return true
 }
 
 /** Las facturas que hará Cegid con lo mandado de una serie, en el orden de Cegid (por código de cliente). */
@@ -380,7 +383,7 @@ export function armarRevision(e: EntradaRevision): Revision {
       // A09 · Partida como Cegid: su retención guardada y el 21 %; su IVA es su parte del de la factura (se comprueba abajo,
       // con el de la factura, como Cegid). No se le marca suplido.
       if (l.precio != null) {
-        if (!(b > 0) || Math.round(Number(l.cantidad ?? 1) * Number(l.precio) * 100) !== b) { mal = `Una línea de ${euros(b)} no es su cantidad por su precio (${l.cantidad ?? 1} × ${l.precio}).`; break }
+        if (!(b > 0) || importeCentDe(Number(l.cantidad ?? 1), Number(l.precio)) !== b) { mal = `Una línea de ${euros(b)} no es su cantidad por su precio (${l.cantidad ?? 1} × ${l.precio}).`; break }
         lineas.push({ gcCobroId: l.gcCobroId, texto: l.texto, concepto: { codigo: l.concepto.trim(), nombre: con?.descripcion ?? null }, baseCent: b, ivaPct: IVA_GENERAL, totalCent: t, origen: l.origen,
           suplido: null, baseMandadaCent: b, laboral: esLaboral(conceptoDe({ concepto: l.concepto, correccion: servicioCorregido ?? undefined })), correccion: servicioCorregido,
           cantidad: Number(l.cantidad ?? 1), precio: Number(l.precio), ...(l.retencionCent ? { retencionCent: Number(l.retencionCent) } : {}),
@@ -420,13 +423,13 @@ export function armarRevision(e: EntradaRevision): Revision {
         for (const l of lineas) if (marcados.has(l.gcCobroId)) {
           l.baseCent = r.bases.get(l.gcCobroId)!; l.suplido = marcados.get(l.gcCobroId)!
           // SBE1 · Lo que queda sin el suplido tiene su propia base de céntimos: el precio de 4 decimales era el de lo cobrado entero.
-          delete l.cantidad; delete l.precio
+          if (sinBase(l)) { delete l.cantidad; delete l.precio }
         }
         suplidos = r.suplidos
       }
     }
 
-    ajustarSinBase(lineas)
+    const ajustado = ajustarSinBase(lineas)
 
     const formas = new Set(ls.map((l) => FORMA(l.origen)))
     // R22c · Las filas como la maqueta, el último cobro («Pagado el …») y la cuenta de su mandato.
@@ -467,13 +470,13 @@ export function armarRevision(e: EntradaRevision): Revision {
     const supCent = suplidos.reduce((t, x) => t + x.cent, 0)
     // A01 · La retención de la factura: la suma de la de sus líneas (cada una, el 15 % de su base).
     const retCent = lineas.reduce((t, l) => t + (l.retencionCent ?? 0), 0)
-    if (lineas.length && baseCent + ivaCent + supCent - retCent !== facturableCent) {
+    if (lineas.length && (!ajustado || baseCent + ivaCent + supCent - retCent !== facturableCent)) {
       // SBE1 · Ni ajustando su precio (junto a una partida del banco de 4 decimales, casi nunca): esos cobros salen aparte, dichos, y
       // la factura del cliente se arma con lo demás, como antes de SBE1.
       const suyas = new Set(ls.filter(sinBase).map((l) => l.gcCobroId))
       if (suyas.size && suyas.size < ls.length) {
         const aparte = todas.filter((l) => suyas.has(l.gcCobroId)), resto = todas.filter((l) => !suyas.has(l.gcCobroId))
-        noCuadran.push({ clave: `${clave}|sin_base`, serie: e.serie, cliente: codigo, nombre: c?.nombre ?? null, mandadoCent: aparte.reduce((t, l) => t + cent(l.total), 0),
+        noCuadran.push({ aparte: true, clave: `${clave}|sin_base`, serie: e.serie, cliente: codigo, nombre: c?.nombre ?? null, mandadoCent: aparte.reduce((t, l) => t + cent(l.total), 0),
           porque: 'No tiene una base exacta al 21 % y, junto a lo demás del cliente, la factura no daría lo cobrado al céntimo: sale sin este cobro.' })
         totalCent -= mandadoCent - aparte.reduce((t, l) => t + cent(l.total), 0)
         grupos.set(codigo, resto)

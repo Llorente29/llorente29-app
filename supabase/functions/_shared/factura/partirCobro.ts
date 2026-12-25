@@ -67,6 +67,9 @@ export function precioEnDiezmilesimas(p: number): bigint | null {
   if (Math.abs(x - p * 10_000) > 1e-6 * Math.max(1, p * 10_000)) return null
   return BigInt(x)
 }
+/** SBE1 · cantidad × precio redondeado a céntimos, con enteros, como la base (2048,595 × 1 = 2.048,60; con decimales daría 2.048,59). */
+export const importeCentDe = (cantidad: number, precio: number): number =>
+  Number(redondear(BigInt(Math.round(cantidad * 1000)) * BigInt(Math.round(precio * 10_000)), POR_CENT))
 /** Una cantidad con hasta 3 decimales, en milésimas; null si no lo es (o es 0 o menos). */
 export function cantidadEnMilesimas(q: number): bigint | null {
   if (!Number.isFinite(q) || q <= 0) return null
@@ -148,8 +151,9 @@ export function precioQueCuadra(suyo: number, otras: readonly bigint[], totalCen
   const suma = otras.reduce((t, x) => t + x, 0n)
   const bases = otras.reduce((t, x) => t + redondear(x, POR_CENT), 0n)
   const da = (x: number): boolean => {
-    // Con otras líneas, medio céntimo justo (59,8350) no: cada programa podría redondearlo para un lado.
-    if (x <= 0 || (otras.length > 0 && x % 100 === 50)) return false
+    // Con otras líneas, ni medio céntimo justo (59,8350: cada programa podría redondearlo para un lado) ni céntimos exactos (59,8400:
+    // el IVA de la factura volvería a ir línea a línea y ya no sería esta cuenta).
+    if (x <= 0 || (otras.length > 0 && x % 50 === 0)) return false
     const mio = BigInt(x) * 1000n, todo = suma + mio
     const base = redondear(todo, POR_CENT)
     return base === bases + redondear(mio, POR_CENT) && base + redondear(todo * BigInt(IVA_PARTIR), POR_CENT * 100n) === BigInt(totalCent)

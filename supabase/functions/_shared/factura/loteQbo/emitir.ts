@@ -23,7 +23,7 @@
 //   · A09 · Una línea partida como Cegid (un cobro del banco repartido): con su cantidad y su precio de 4 decimales; el IVA de su
 //     factura, el de la revisión (r22/iva.ts, como Cegid: sobre la suma sin redondear). conta_qbo_emitir lo vuelve a comprobar.
 
-import type { Borrador } from './borradores.ts'
+import type { Borrador, NoCuadra } from './borradores.ts'
 import { exactaDe } from './lineas.ts'
 import { euros } from '../facturarMes.ts'
 import { RETENCION_PCT } from '../../cegidMandar.ts'
@@ -67,8 +67,11 @@ function lineasDe(f: Borrador): Omit<LineaAEmitir, 'iva_cent'>[] {
 }
 
 /** Lo que se emite de una serie: las facturas de la revisión con líneas, y lo que queda fuera con su porqué. */
-export function loteAEmitir(facturas: readonly Borrador[]): LoteAEmitir {
-  const lote: LoteAEmitir = { facturas: [], fuera: [], totalCent: 0 }
+/** `noCuadran`, los de la revisión: los que salen aparte de la factura de su cliente (SBE1) se dicen fuera, con su porqué. */
+export function loteAEmitir(facturas: readonly Borrador[], noCuadran: readonly NoCuadra[] = []): LoteAEmitir {
+  const aparte = noCuadran.filter((x) => x.aparte)
+  const lote: LoteAEmitir = { facturas: [],
+    fuera: aparte.map((x) => ({ cliente: x.cliente, nombre: x.nombre ?? `Cliente ${x.cliente} de Cegid`, total_cent: x.mandadoCent, porque: x.porque })), totalCent: 0 }
   for (const f of facturas) {
     if (!f.lineas.length) continue
     const fuera = (porque: string) => lote.fuera.push({ cliente: f.cliente.codigo, nombre: f.cliente.nombre, total_cent: f.totalCent, porque })

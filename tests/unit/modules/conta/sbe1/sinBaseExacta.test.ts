@@ -125,12 +125,25 @@ describe('SBE1 · del cobro a la factura', () => {
     const f = loteAEmitir(r.facturas).facturas[0]
     expect([f.total_cent, f.lineas.map((l) => [l.base_cent, l.precio])]).toEqual([6225, [[4132, undefined], [1012, undefined]]])
   })
+  it('importes grandes con medio céntimo en el precio (2.478,80 €: 2048,595), y varios sin base juntos, también salen', () => {
+    for (const importes of [[2478.8], [2478.8, 121], [79.2, 150.3, 157.1], [79.2, 150.3, 157.1, 121]]) {
+      const r = revisar(apuntar(importes.map((importe, i) => gc({ gcId: `PM${i}`, importe }))))
+      expect(r.noCuadran).toEqual([])
+      expect(comoLaBase(loteAEmitir(r.facturas).facturas[0])).toBe(Math.round(importes.reduce((t, x) => t + x * 100, 0)))
+    }
+  })
   it('si ni ajustando su precio diera lo cobrado, sale aparte, dicho, y lo demás se factura como hoy', () => {
     const otras = [linea({ gcCobroId: 'mov:1:l1', origen: 'mov:1', base: 20.84, total: 25.22, cantidad: 2, precio: 10.4195, retencionCent: 0 }), linea({ gcCobroId: 'PM2', base: 78.35, total: 94.8 })]
     const r = revisar(apuntar([gc({ gcId: 'PM1', importe: 126.1 })]), [], otras)
     expect(r.noCuadran).toEqual([expect.objectContaining({ mandadoCent: 12610, porque: expect.stringContaining('sale sin este cobro') })])
     expect(r.totalCent).toBe(24612)
     expect(loteAEmitir(r.facturas)).toEqual(loteAEmitir(revisar([], [], otras).facturas))
+    // Y se dice en «Fuera de esta emisión» y en el parte de la emisión sola.
+    expect(loteAEmitir(r.facturas, r.noCuadran).fuera).toEqual([expect.objectContaining({ cliente: 9275, total_cent: 12610 })])
+    // Aunque el total diera lo cobrado: si las bases no suman (42,98 + 27,24 y sin redondear 70,21), la base no lo emitiría.
+    const b = revisar(apuntar([gc({ gcId: 'PM1', importe: 52 })]), [], [linea({ gcCobroId: 'mov:1:l1', origen: 'mov:1', base: 27.24, total: 32.96, cantidad: 1, precio: 27.2376, retencionCent: 0 })])
+    expect(b.noCuadran.map((x) => x.mandadoCent).concat(b.facturas.map((f) => f.totalCent)).reduce((t, x) => t + x, 0)).toBe(8496)
+    expect(loteAEmitir(b.facturas).facturas).toHaveLength(1)
   })
   it('con un suplido marcado, el resto lleva su propia base', () => {
     const as = apuntar([gc({ gcId: 'PM1', importe: 72.4 })])
