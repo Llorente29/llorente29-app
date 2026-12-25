@@ -138,3 +138,8 @@
 .mesa-papeles li button { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .mesa-papeles li button:hover { background: var(--s-accion-suave); } .mesa-papeles li svg { flex: none; margin-top: 2px; } .mesa-papeles li span { min-width: 0; overflow-wrap: anywhere; } .mesa-papeles li small { display: block; } .mesa-papeles li[data-nuevo='true'] span { font-weight: var(--s-peso-medio); } .mesa-papeles li small { font-weight: 400; }
 .mesa-pasar h3 { margin: 4px 0 0; font-size: var(--s-t-s); } .mesa-pasar ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; font-size: var(--s-t-s); overflow-wrap: anywhere; }
+
+/* REN15 · El precio de una renta. */
+.mesa-precio p { margin: 0; font-size: var(--s-t-s); } .mesa-precio .mesa-total b { font-size: 20px; font-weight: var(--s-peso-fuerte); font-variant-numeric: tabular-nums; }
+.mesa-precio dl { display: grid; gap: 6px; width: 100%; margin: 0; font-size: var(--s-t-s); } .mesa-precio dl > div { display: flex; justify-content: space-between; gap: 12px; } .mesa-precio dt { color: var(--s-apoyo); } .mesa-precio dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mesa-cambiar { display: grid; gap: 12px; width: 100%; } .mesa-cambiar .tar-select, .mesa-cambiar .tar-input { width: 100%; min-width: 0; } .mesa-marca { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: var(--s-t-s); }
