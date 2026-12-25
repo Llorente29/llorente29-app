@@ -236,7 +236,7 @@ export function crearBancos(bd: Bd) {
 
   async function cargarContexto(accountId: string, companyId: string, hoy: string): Promise<{ ctx: Contexto; movimientos: Movimiento[] }> {
     const hace = (d: number) => new Date(Date.parse(`${hoy}T00:00:00Z`) - d * 86400000).toISOString().slice(0, 10)
-    const [bancos, movs, facturas, saldos, asientos, historial, ventas, liqs, canales, roles, enlaces, cuentas, contratos, reglas, proveedores, tarjetas, empresa, tiendas, cuentasLocal, emitidas, cobroEmitidas, pasarela, declaraciones, gocardless] = await Promise.all([
+    const [bancos, movs, facturas, saldos, asientos, historial, ventas, liqs, canales, roles, enlaces, cuentas, contratos, reglas, proveedores, tarjetas, empresa, tiendas, cuentasLocal, emitidas, cobroEmitidas, pasarela, declaraciones, gocardless, juntos] = await Promise.all([
       bancosDeLaEmpresa(accountId, companyId),
       leer(tabla('bank_movement').select('id, treasury_account_id, op_date, amount, bank_concept, clean_concept, common_code, document_no, reference_1, reference_2, before_cutover, status, counterparty, movement_type, created_at')
         .eq('account_id', accountId).eq('company_id', companyId).in('status', ['pendiente', 'propuesto', 'por_aclarar']), 'los movimientos sin casar'),
@@ -276,6 +276,9 @@ export function crearBancos(bd: Bd) {
       // (la base aún sin la 1426), Bancos sigue: ese ingreso se casa a mano, como antes.
       rpc<Fila[]>('conta_abonos_gocardless_pendientes', { p_company: companyId })
         .catch((e: unknown) => { console.warn('[bancos] no se pudieron leer los pagos de GoCardless que esperan su ingreso', e); return [] as Fila[] }),
+      // Lo ya apuntado en varios asientos del mismo día. Si no se puede leer, Bancos sigue: esos se quedan por aclarar, como antes.
+      rpc<Fila[]>('bank_asientos_juntos', { p_company: companyId, p_desde: hace(400), p_hasta: hoy })
+        .catch((e: unknown) => { console.warn('[bancos] no se pudieron leer los asientos que van juntos', e); return [] as Fila[] }),
     ])
     // C5 · El diccionario del despacho. Si no se puede leer, el motor sigue sin él (como antes).
     const despacho = await (async () => {
@@ -398,6 +401,7 @@ export function crearBancos(bd: Bd) {
       aprendido: [...veces.values()],
       asientos: asientos.map((a): AsientoLibre => ({ id: String(a.entry_id), cuentaId: String(a.treasury_account_id), fecha: String(a.fecha), importeCent: cent(a.importe),
         concepto: String(a.concepto), origen: a.origen as AsientoLibre['origen'] })),
+      asientosJuntos: (juntos ?? []).map((a) => ({ ids: (a.entry_ids as string[]).map(String), cuentaId: String(a.treasury_account_id), fecha: String(a.fecha), importeCent: cent(a.importe), concepto: String(a.concepto) })),
       nombres,
       cuentas626: hoja('626') ?? '62600000',
       cuentaCaja: hoja('570') ?? null,

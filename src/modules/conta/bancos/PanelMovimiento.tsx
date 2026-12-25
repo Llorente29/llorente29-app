@@ -11,7 +11,7 @@
 
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { rutaCompras } from '@/config/navegacion'
+import { rutaAsiento, rutaCompras } from '@/config/navegacion'
 import { diaMesCorto, eurosExactos } from '@/modules/conta/lib/formato'
 import { textoDeImporte } from '@/modules/conta/diseno'
 import { AsientoQueSeCrea } from '@/modules/conta/diseno/plantillas'
@@ -132,8 +132,13 @@ export function PanelMovimiento(p: PanelProps) {
           <h4>{m.casado.porQuien === 'folvy' ? 'Lo casé yo' : 'Lo casaste tú'}</h4>
           <p><strong>{m.casado.asientoConcepto ?? m.propuesta?.que ?? 'Casado'}</strong></p>
           <p className="cx-ayuda">{m.casado.porque}</p>
+          {m.casado.asientos && (
+            <ul aria-label="Asientos enlazados">
+              {m.casado.asientos.map((a) => <li key={a.id}><Link to={rutaAsiento(a.id)}>{a.concepto ?? 'Abrir el asiento'}</Link></li>)}
+            </ul>
+          )}
           <div className="cxn-acciones">
-            {m.casado.asientoId && <button type="button" className="cx-boton-sec" onClick={p.alVerAsiento}>Abrir el asiento</button>}
+            {m.casado.asientoId && !m.casado.asientos && <button type="button" className="cx-boton-sec" onClick={p.alVerAsiento}>Abrir el asiento</button>}
             <button type="button" className="cx-boton-sec" disabled={p.ocupado} onClick={p.alDeshacer}>{p.ocupado ? 'Deshaciendo…' : 'Deshacer'}</button>
           </div>
         </section>

@@ -172,7 +172,11 @@ export async function leerPorConfirmar(accountId: string, companyId: string): Pr
 }
 
 function aMovimiento(m: Fila, conValidado: boolean): MovimientoBanco {
-  const vivo = ((m.bank_match as Fila[] | null) ?? []).find((x) => x.status === 'vivo') ?? null
+  // Uno por movimiento; enlazado con varios asientos ya apuntados, uno por asiento (siempre en el mismo orden).
+  const conceptoDe = (x: Fila) => s((x.journal_entry as Fila | null)?.concept)
+  const vivos = ((m.bank_match as Fila[] | null) ?? []).filter((x) => x.status === 'vivo')
+    .sort((a, b) => (conceptoDe(a) ?? '').localeCompare(conceptoDe(b) ?? '') || String(a.id).localeCompare(String(b.id)))
+  const vivo = vivos[0] ?? null
   const tarjeta = m.bank_card as Fila | null
   return {
     id: String(m.id), cuentaId: String(m.treasury_account_id), fecha: String(m.op_date), importeCent: cent(m.amount),
@@ -182,7 +186,8 @@ function aMovimiento(m: Fila, conValidado: boolean): MovimientoBanco {
     propuesta: (m.proposal as PropuestaGuardada | null) ?? null,
     casado: vivo ? {
       id: String(vivo.id), tipo: String(vivo.kind), porque: String(vivo.reason), porQuien: vivo.by_who === 'folvy' ? 'folvy' : 'persona',
-      asientoId: s(vivo.journal_entry_id), asientoConcepto: s((vivo.journal_entry as Fila | null)?.concept),
+      asientoId: s(vivo.journal_entry_id), asientoConcepto: vivos.length > 1 ? `${vivos.length} asientos: ${vivos.map(conceptoDe).filter(Boolean).join(' + ')}` : conceptoDe(vivo),
+      ...(vivos.length > 1 ? { asientos: vivos.map((x) => ({ id: String(x.journal_entry_id), concepto: conceptoDe(x) })) } : {}),
       asientoEstado: (s((vivo.journal_entry as Fila | null)?.status) as NonNullable<MovimientoBanco['casado']>['asientoEstado']) ?? null,
       // X30 · Cuándo y con qué porcentaje (Conciliar).
       ...(conValidado ? { cuando: s(vivo.created_at), seguridad: vivo.confidence_pct === null || vivo.confidence_pct === undefined ? null : Number(vivo.confidence_pct), reglaId: s(vivo.rule_id) } : {}),

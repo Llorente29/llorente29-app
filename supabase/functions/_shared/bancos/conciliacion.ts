@@ -176,6 +176,9 @@ export interface Aprendido { contraparte: string; cuenta: string; terceroId: str
 /** Un asiento del libro con la 572 de esta cuenta (traído de Diez o apuntado a mano) sin movimiento. */
 export interface AsientoLibre { id: string; cuentaId: string; fecha: string; importeCent: number; concepto: string; origen: 'traido' | 'pago_factura' | 'liquidacion' | 'otro' }
 
+/** Varios asientos sin conciliar del mismo día, banco y cuenta de enfrente, con su suma (bank_asientos_juntos): pueden ser UN movimiento. */
+export interface AsientosJuntos { ids: string[]; cuentaId: string; fecha: string; importeCent: number; concepto: string }
+
 export interface Contexto {
   cuentas: CuentaPropia[]
   /** Movimientos sin casar de TODAS las cuentas propias (para los traspasos). */
@@ -194,6 +197,8 @@ export interface Contexto {
   despacho?: ReglaDespacho[]
   aprendido: Aprendido[]
   asientos: AsientoLibre[]
+  /** Los que juntos suman lo que puede ser un solo movimiento (un cobro que paga varias cuotas). */
+  asientosJuntos?: AsientosJuntos[]
   /** Nombre de uso de cada cuenta («Luz y agua»): se enseña «Luz y agua · 62800000». */
   nombres: Record<string, string>
   cuentas626: string
@@ -248,7 +253,7 @@ export function facturasEnConcepto(texto: string): string[] {
  * anulada). Cada cambio de este fichero sube la versión: lo vigila
  * tests/unit/modules/conta/motorBancosVersion.test.ts.
  */
-export const MOTOR_BANCOS = '2026-12-21.1'
+export const MOTOR_BANCOS = '2026-12-25.1'
 
 /** De dónde sale la propuesta: la píldora de la fila (N17b). */
 export type Origen = 'factura' | 'traspaso' | 'regla' | 'liquidacion' | 'historial' | 'libro' | 'contrato' | 'nomina' | 'impuesto' | 'banco' | 'cliente' | 'anticipo' | 'pasarela' | 'gocardless' | 'despacho'
@@ -256,6 +261,8 @@ export type Origen = 'factura' | 'traspaso' | 'regla' | 'liquidacion' | 'histori
 /** El destino tal y como lo recibe bank_casar (20261101T0110). */
 export type Destino =
   | { tipo: 'asiento'; entry_id: string; concepto?: string }
+  /** Ya apuntado en varios asientos que suman justo el movimiento: se enlazan todos (_bank_enlazar_varios) y no se crea ninguno. */
+  | { tipo: 'asientos'; entry_ids: string[]; concepto?: string }
   | { tipo: 'factura_recibida'; facturas: { id: string; importe: number }[]; cuenta_tercero: string; tercero_id: string | null; concepto: string; metodo?: string
       /** B02 · La diferencia pequeña (comisión, redondeo), con su cuenta: + de más (gasto), − de menos (ingreso). Nunca se crea sola. */
       diferencia?: { cuenta: string; importe: number; concepto: string } }
@@ -454,7 +461,7 @@ function conOrigen(d: Decision): Decision {
   if (d.origen) return d
   const t = d.destino?.tipo ?? d.alternativas[0]?.destino.tipo
   const origen: Origen | null = d.reglaId ? 'regla' : t === 'factura_recibida' ? 'factura' : t === 'traspaso' ? 'traspaso' : t === 'liquidacion' ? 'liquidacion'
-    : t === 'asiento' ? 'libro' : t === 'contrato' ? 'contrato' : t === 'anticipo' ? 'anticipo' : t === 'factura_emitida' ? 'cliente'
+    : t === 'asiento' || t === 'asientos' ? 'libro' : t === 'contrato' ? 'contrato' : t === 'anticipo' ? 'anticipo' : t === 'factura_emitida' ? 'cliente'
     : t === 'abono_pasarela' ? 'pasarela' : null
   return { ...d, origen }
 }
@@ -656,7 +663,7 @@ function decidirCon(m: Movimiento, ctx: Contexto, g: Gastado): Decision {
     return ultimos ? { ...d, tarjetaDesconocida: ultimos } : d
   }
   const d = decidirSin(m, ctx, g, t)
-  const destino = d.destino && d.destino.tipo !== 'asiento' && d.destino.tipo !== 'traspaso' && t.localId ? { ...d.destino, local_id: t.localId } : d.destino
+  const destino = d.destino && d.destino.tipo !== 'asiento' && d.destino.tipo !== 'asientos' && d.destino.tipo !== 'traspaso' && t.localId ? { ...d.destino, local_id: t.localId } : d.destino
   return { ...d, tarjetaId: t.id, destino }
 }
 
@@ -689,6 +696,20 @@ function decidirSin(m: Movimiento, ctx: Contexto, g: Gastado, tj?: Tarjeta): Dec
     g.asientos.add(a.id)
     return { ...b, confianza: a.fecha === m.fecha ? 'seguro' : 'probable', que: a.concepto,
       porque: `Ya estaba apuntado el ${ddmm(a.fecha)} por el mismo importe: se enlaza, no se crea otro asiento.`, destino: { tipo: 'asiento', entry_id: a.id } }
+  }
+
+  // ── 1b · Ya apuntado, pero en varios asientos (un cobro que paga varias cuotas) ──
+  // Solo los del mismo día, banco y cuenta de enfrente, TODOS juntos y con la suma justa: no se buscan
+  // combinaciones, que con importes repetidos (cuotas iguales) acertarían por casualidad. Lo confirma una persona.
+  if (apuntados.length === 0) {
+    const juntos = (ctx.asientosJuntos ?? []).filter((a) => a.cuentaId === m.cuentaId && a.importeCent === imp && a.fecha === m.fecha && a.ids.every((id) => !g.asientos.has(id)))
+    if (juntos.length === 1) {
+      const a = juntos[0]
+      for (const id of a.ids) g.asientos.add(id)
+      const que = `${a.ids.length} asientos ya apuntados · ${a.concepto}`
+      return { ...b, confianza: 'probable', que,
+        porque: `Ya estaba apuntado ese día en ${a.ids.length} asientos que suman justo el importe: se enlazan todos, no se crea otro.`, destino: { tipo: 'asientos', entry_ids: a.ids, concepto: que } }
+    }
   }
 
   // ── 2 · Traspaso entre dos cuentas propias ───────────────────────────────

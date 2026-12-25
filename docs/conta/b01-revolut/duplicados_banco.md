@@ -40,7 +40,7 @@ Lo medido en producción, en solo lectura y en **todas las cuentas**, el 02/11 a
 ## Lo que ya frena la base
 
 - `bank_movement_huella`: único por cuenta y huella completa. El mismo fichero dos veces no entra.
-- `bank_match_uno_vivo`: único por movimiento entre los casados vivos. **Un movimiento ya no puede casar dos veces**: lo frena la base, no la pantalla.
+- `bank_match_parte_viva` (desde el 25/12; antes `bank_match_uno_vivo`): único por movimiento y parte entre los casados vivos. Un movimiento solo lleva varias partes si se enlaza con varios asientos que ya estaban y suman justo su importe. **Un movimiento ya no puede casar dos veces**: lo frena la base, no la pantalla.
 - `bank_importar`: con la misma huella suave por otro camino, mete el movimiento como «posible repetido» («Mismo día, importe y orden que uno traído por otro camino: ¿es el mismo?»), y lo decide una persona.
 - El núcleo de casar: una factura no se paga por encima de su total (pero lo frena la función, no la tabla).
 
@@ -61,7 +61,7 @@ Lo medido en producción, en solo lectura y en **todas las cuentas**, el 02/11 a
    - **un cambio que hace falta con ella:** cuando una persona dice «no es el mismo» (`bank_repetido_resolver`), la huella suave de ese movimiento se marca como distinta (se le añade su id), para que pueda seguir vivo junto al otro;
    - hoy: 0 repetidas, se puede crear ya.
 3. **Que un pago no case dos veces, también en la tabla:**
-   - un movimiento: ya está (`bank_match_uno_vivo`);
+   - un movimiento: ya está (`bank_match_parte_viva`);
    - una factura: un disparador en `bank_match_item` que para si lo casado vivo de una factura pasa de su total. Hoy lo mira solo el núcleo de casar;
    - una liquidación de plataforma: lo mismo, una sola vez viva;
    - hoy: 0 casos, se puede crear ya.
