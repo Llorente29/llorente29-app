@@ -11,7 +11,8 @@ import { calcular, type Casillas, type Datos } from '@/modules/conta/renta/motor
 import { parametrosDe } from '@/modules/conta/renta/motor/parametros2026'
 import type { CasaAnterior } from '@/modules/conta/renta/anterior/modelo100'
 import { comunidadDe, MADRID, nombreComunidad } from '@/modules/conta/renta/mesa/comunidades'
-import { cuantosApuntados, NADA_APUNTADO, paraElMotor } from './apuntado'
+import { calculaLasDe } from '@/modules/conta/renta/motor/deduccionesComunidad'
+import { cuantosApuntados, NADA_APUNTADO, paraElMotor, parteDeLosHijos } from './apuntado'
 import type { ModulosDelAnio } from '@/modules/conta/estimacion/modulosRenta'
 import { edadAlCierre, textoResultado, type PersonaRenta } from '@/modules/conta/renta/mesa/modelo'
 
@@ -108,15 +109,20 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   if (casas?.alquileres) notas.push(`Sus alquileres cuentan como en ${antes}: ${importe(casas.alquileres)} netos.`)
   if (previsto4T) notas.push('El 130 del 4T no está presentado: se cuenta lo que saldría hoy.')
   if (!vive.apuntada && vive.comunidad) notas.push(`Se toma ${nombreComunidad(vive.comunidad)} por su domicilio fiscal.`)
-  if (vive.comunidad && vive.comunidad !== MADRID && !enCeutaOMelilla && !apuntado.importes.deduccionesDeSuComunidad) faltan.push(`Las deducciones propias de ${nombreComunidad(vive.comunidad)}: no se cuentan`)
+  if (vive.comunidad && vive.comunidad !== MADRID && !enCeutaOMelilla && !calculaLasDe(vive.comunidad, p.ejercicio) && !apuntado.importes.deduccionesDeSuComunidad) faltan.push(`Las deducciones propias de ${nombreComunidad(vive.comunidad)}: no se cuentan`)
   if (enCeutaOMelilla) notas.push(`Su actividad cuenta como hecha en ${nombreComunidad(vive.comunidad!)}, con su deducción del ${p.ceutaMelilla} %.`)
   if (!yo?.nacimiento) notas.push('Sin su edad, se calcula como si tuviera menos de 65 años.')
   const hijos = e.familia.filter((x) => x.papel === 'descendiente')
-  const conEdad = hijos.flatMap((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio); const grado = (x.discapacidad ?? 0) >= 33 ? x.discapacidad! : undefined; return n != null && n >= 0 && (n < 25 || grado) && !x.fallecimiento ? [{ edad: n, ...(grado ? { grado } : {}) }] : [] })
-  if (conEdad.length) notas.push('Los hijos menores de 25 años, o con discapacidad, cuentan a medias con el otro progenitor.')
+  const conEdad = hijos.flatMap((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio); const grado = (x.discapacidad ?? 0) >= 33 ? x.discapacidad! : undefined; return n != null && n >= 0 && (n < 25 || grado) && !x.fallecimiento ? [{ edad: n, nacimiento: x.nacimiento, ...(grado ? { grado } : {}) }] : [] })
+  const parte = parteDeLosHijos(apuntado, e.familia)
+  if (conEdad.length) notas.push(parte === 1 ? 'Los hijos menores de 25 años, o con discapacidad, cuentan enteros: está solo con ellos.' : 'Los hijos menores de 25 años, o con discapacidad, cuentan a medias con el otro progenitor.')
   if (hijos.some((x) => !x.nacimiento)) faltan.push('La fecha de nacimiento de algún hijo: sin ella no cuenta')
-  if (e.familia.some((x) => x.papel === 'ascendiente')) notas.push('Los mayores a cargo aún no se cuentan.')
-  if (e.familia.some((x) => x.papel !== 'conyuge' && x.papel !== 'ascendiente' && (x.discapacidad ?? 0) >= 33)) notas.push('La discapacidad cuenta en los mínimos.')
+  // Solo los que dan derecho al mínimo: 65 años, o una discapacidad del 33 % a cualquier edad.
+  const mayores = e.familia.filter((x) => x.papel === 'ascendiente' && !x.fallecimiento)
+  const aCargo = mayores.flatMap((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio), grado = (x.discapacidad ?? 0) >= 33 ? x.discapacidad! : undefined; return n != null && (n >= 65 || grado) ? [{ edad: n, ...(grado ? { grado } : {}) }] : [] })
+  if (aCargo.length) notas.push('Los mayores a cargo cuentan enteros: si los declara también otro hijo o el cónyuge, van a medias.')
+  if (mayores.some((x) => !x.nacimiento)) faltan.push('La fecha de nacimiento de algún mayor a cargo: sin ella no cuenta')
+  if (e.familia.some((x) => x.papel !== 'conyuge' && (x.discapacidad ?? 0) >= 33)) notas.push('La discapacidad cuenta en los mínimos.')
   if (hijos.some((x) => (x.discapacidad ?? 0) >= 33)) faltan.push('Si le corresponde la deducción por hijo con discapacidad a cargo (hasta 1.200 € al año)')
   if (conEdad.length > 2 && !apuntado.numerosa) faltan.push('Si tiene título de familia numerosa: son 1.200 € al año o más, y no se cuentan')
   if (e.familia.some((x) => x.papel === 'conyuge')) notas.push('Es la individual: sin los ingresos del cónyuge no se puede comparar con la conjunta.')
@@ -142,7 +148,8 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
     ...(modulos.length ? { modulos: modulos.map((x) => ({ ...x, ceuta: vive.comunidad === 'ceuta' })) } : {}),
     ...((yo?.discapacidad ?? 0) >= 33 ? { discapacidad: { grado: yo!.discapacidad! } } : {}),
     ...(resto.length ? { actividades: resto.map((a) => ({ casillas: entradaMotor(a), modalidad: a.modalidad })) } : {}),
-    ...(conEdad.length ? { descendientes: conEdad.map((x) => ({ ...x, parte: 0.5 })) } : {}),
+    ...(conEdad.length ? { descendientes: conEdad.map((x) => ({ ...x, parte })) } : {}),
+    ...(aCargo.length ? { ascendientes: aCargo } : {}),
   }
   try {
     const sinCeuta = calcular(entrada, datos, p).casillas
