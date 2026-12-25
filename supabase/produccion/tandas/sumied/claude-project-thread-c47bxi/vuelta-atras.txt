@@ -1,4 +1,3 @@
-# REN14 · la vuelta atrás. Se niega si algún cliente ya ha contestado o subido un papel.
+# REN15 · la vuelta atrás. Se niega si alguien ya ha guardado tarifas o puesto un precio.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
-supabase/vuelta-atras/20261225T1405_c47bxi_ren14_no_se_quita_lo_contestado.down.sql
-supabase/vuelta-atras/20261225T1400_c47bxi_ren14_papeles_del_cliente.down.sql
+supabase/vuelta-atras/20261225T1700_c47bxi_ren15_tarifas.down.sql
