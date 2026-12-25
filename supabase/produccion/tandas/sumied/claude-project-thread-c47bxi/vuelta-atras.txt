@@ -1,3 +1,3 @@
-# REN18 · la vuelta atrás. Se niega si la tarea ya ha llegado a Bitrix24 o ya se ha usado.
+# REN20 · la vuelta atrás: conta_renta_mover como estaba. Los motivos ya apuntados se quedan.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
-supabase/vuelta-atras/20261225T2100_c47bxi_ren18_tarea_guia.down.sql
+supabase/vuelta-atras/20261225T2300_c47bxi_ren20_presentar_con_visto.down.sql

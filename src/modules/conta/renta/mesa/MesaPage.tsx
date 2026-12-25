@@ -141,11 +141,12 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   const moverYa = async (r: RentaMesa, a: PasoEmbudo, p?: api.Presentacion) => {
     const nombre = nombreRenta(r), antes = M.pasos.find((x) => x.id === r.paso_id) ?? null
     const ok = await hacer(async () => {
+      const sinVisto = r.estado === 'presentada' ? await api.motivoSinVisto(r.id) : undefined
       await api.mover(r.id, a.id, p)
       const texto = p ? `Renta de ${nombre} presentada: ${textoResultado(p.resultadoCents)!.toLowerCase()}.` : `${nombre} está ahora en «${a.nombre}».`
       if (!antes) return texto
       return { texto, deshacer: async () => {
-        const conDias = await api.devolver(r, antes.id)
+        const conDias = await api.devolver(r, antes.id, sinVisto)
         return `${nombre} vuelve a «${antes.nombre}».${conDias || antes.cierre ? '' : ' Los días empiezan a contar hoy.'}`
       } }
     })
