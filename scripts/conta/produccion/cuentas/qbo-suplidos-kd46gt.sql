@@ -24,6 +24,7 @@ select clave, valor from (
     '6eb152a4-9c79-4fe2-b84a-91a2388b561f', '2c1bb9fb-d20e-44ab-bcaa-3277cca5c7ca', '87cf0043-f166-45ed-9b17-aa65e91df39a', '50ff5bb4-ecc1-4935-a3ad-e3efc16d1eba',
     '64537513-7647-40a3-beb7-a8f0486a045c', '3f25f6fa-de2c-42aa-88bc-429fca9ed3d3', '2386e7c1-e77d-4dda-a197-31b5d03d968b']::uuid[]))::text
   union all
+  -- quieta: 16 movimientos fijos, que solo cambian con esta tanda o si una persona los toca en Bancos
   select 3, 'suplidos que no dicen su documento, de 16', (select count(*) from m where not exists (select 1 from public.conta_justificante_revision x where x.movement_id = m.id))::text
   union all
   select 4, 'lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe', count(distinct j.id) || ' · ' || coalesce(sum(l.debit), 0)
