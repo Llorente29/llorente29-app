@@ -1,0 +1,5 @@
+# El banco de la autónoma, noviembre y diciembre de 2026: primero los datos y después las dos funciones como estaban.
+cuenta: scripts/conta/produccion/cuentas/banco-anny-sbek8j.sql
+supabase/vuelta-atras/20261225T1720_sbek8j_traspasos_cuenta_corriente.down.sql
+supabase/vuelta-atras/20261225T1710_sbek8j_banco_anny_4t.down.sql
+supabase/vuelta-atras/20261225T1700_sbek8j_remesas_en_partes.down.sql
