@@ -88,6 +88,48 @@ describe('REN11 · lo apuntado', () => {
     const con = de({ estudios: { h2: { escolaridad: 1_000_00 } }, importes: { otrasBases: 10_000_00 } }, familia)
     expect(con.datos.deduccionesMadrid).toMatchObject({ unidad: { miembros: 4, otrasBases: 10_000_00 }, nacimientos: [{ parte: 0.5 }], estudios: [{ escolaridad: 1_000_00, parte: 0.5 }], dosDescendientes: { otrasBases: 10_000_00 } })
   })
+  it('el alquiler de Madrid también espera a las bases de todos; con 40 años no, porque ya no toca', () => {
+    const a = { importes: { alquilerVivienda: 6_000_00 } }
+    const sin = de(a, [yo(), conyuge])
+    expect([sin.entrada['1129'], sin.datos.deduccionesMadrid]).toEqual([undefined, undefined])
+    expect(sin.faltan.join()).toContain('bases imponibles de los demás')
+    expect(de({ importes: { ...a.importes, otrasBases: 50_000_00 } }, [yo(), conyuge])).toMatchObject({ entrada: { '1129': 6_000_00 }, datos: { deduccionesMadrid: { unidad: { miembros: 2, otrasBases: 50_000_00 } } } })
+    expect(de(a, [yo({ nacimiento: '1980-05-01' }), conyuge])).toMatchObject({ entrada: { '1129': 6_000_00 }, faltan: [] })
+  })
+  it('las dos de la hipoteca no van juntas, los mellizos cuentan doble su año y los hijos, enteros si está solo', () => {
+    const hipoteca = { importes: { interesesDeMas: 1_000_00, interesesHipotecaJoven: 2_000_00 } }
+    expect(de(hipoteca, [yo({ nacimiento: '1998-05-01' })]).datos.deduccionesMadrid).toEqual({ interesesHipotecaJoven: 2_000_00 })
+    expect(de(hipoteca, [yo({ nacimiento: '1990-05-01' })]).datos.deduccionesMadrid).toMatchObject({ interesesDeMas: 1_000_00 })
+    const mellizos = [yo(), hijo('1', '2026-02-01'), hijo('2', '2026-02-01'), hijo('3', '2024-02-01')]
+    expect(de({}, mellizos).datos.deduccionesMadrid?.nacimientos).toEqual([{ parte: 0.5, multiple: true }, { parte: 0.5, multiple: true }, { parte: 0.5 }])
+    expect(de({ si: { monoparental: true } }, mellizos).datos.deduccionesMadrid?.nacimientos?.[2]).toEqual({ parte: 1 })
+    expect(de({}, [...mellizos, { ...conyuge, fallecimiento: '2025-01-01' }]).datos.deduccionesMadrid?.nacimientos?.[2]).toEqual({ parte: 1 })
+  })
+  it('lo que faltaba de Madrid: acogidos, adopciones y quien viene del extranjero', () => {
+    expect(de({ propias: { 'madrid.menoresAcogidos': 2, 'madrid.mayoresAcogidos': 1, 'madrid.adopciones': 1, 'madrid.desdeExtranjero': 1_000_00, 'madrid.desdeExtranjeroPendiente': 50_00 } }, [yo(), conyuge]).datos.deduccionesMadrid).toEqual({
+      menoresAcogidos: [{ orden: 1, parte: 0.5 }, { orden: 2, parte: 0.5 }], mayoresAcogidos: [{ parte: 0.5 }], adopcionesInternacionales: [{ conAmbos: true, parte: 0.5 }], inversionDesdeExtranjero: 1_000_00, desdeExtranjeroPendiente: 50_00,
+    })
+  })
+  it('otra comunidad: solo lo suyo, desde 2026, y con lo de todas', () => {
+    const a: Partial<Apuntado> = { numerosa: 'general', importes: { alquilerVivienda: 6_000_00, deduccionesDeSuComunidad: 40_00 }, propias: { 'cataluna.celiacos': 1, 'galicia.internet': 300_00, 'madrid.adopciones': 1 } }
+    expect(de(a, [yo(), conyuge], 'cataluna')).toMatchObject({ entrada: { '9564': 40_00 }, datos: { deduccionesComunidad: { propias: { celiacos: 1 }, alquiler: 6_000_00, numerosa: 'general', conConyuge: true } } })
+    expect(de(a, undefined, 'cataluna', PARAMETROS_2025).datos.deduccionesComunidad).toBeUndefined()
+    expect(de(a, undefined, 'aragon').datos.deduccionesComunidad).toBeUndefined()
+    const dos = [yo(), conyuge, hijo('1', '2015-01-01'), hijo('2', '2017-01-01')]
+    expect(de({}, dos, 'valenciana').faltan.join()).toContain('deducción valenciana por dos o más hijos')
+    expect(sePide(IMPORTES.find((c) => c.clave === 'otrasBases')!, 'valenciana', 2026)).toBe(true)
+    expect(de({ propias: { 'murcia.empleadaHijos': 900_00 } }, dos, 'murcia').faltan.join()).toContain('deducción de Murcia')
+    expect(de({ si: { monoparental: true } }, undefined, 'extremadura').datos.deduccionesComunidad).toMatchObject({ soloConDosHijos: true })
+  })
+  it('los mayores a cargo cuentan en la pre-renta, y sin fecha se pide', () => {
+    const mayor = (nacimiento: string): PersonaRenta => ({ ...personaNueva('ascendiente'), id: 'm', nombre: 'Abuela Inventada', nacimiento })
+    const sin = calcularPrerenta(entrada()), con = calcularPrerenta(entrada({ familia: [yo(), mayor('1945-01-01')] }))
+    // 515,50 € de Madrid, más sus mínimos.
+    expect(sin.detalle.cuota! - con.detalle.cuota!).toBeGreaterThan(515_50)
+    expect(con.detalle.notas.join()).toContain('Los mayores a cargo cuentan enteros')
+    expect(calcularPrerenta(entrada({ familia: [yo(), mayor('')] })).detalle.faltan.join()).toContain('de algún mayor a cargo')
+    expect(calcularPrerenta(entrada({ familia: [yo(), mayor('1970-01-01')] })).resultado).toBe(sin.resultado)
+  })
   it('familia numerosa: cuenta los hijos de más', () => {
     const cuatro = [yo(), ...['1', '2', '3', '4'].map((x) => hijo(x, '2015-01-01'))]
     expect(de({ numerosa: 'general' }, cuatro).datos.aCargo).toEqual([{ tipo: 'numerosa', meses: 12, especial: false, hijosDeMas: 1 }])
@@ -100,8 +142,8 @@ describe('REN11 · lo apuntado', () => {
     expect(sin.resultado! - con.resultado!).toBe(250_00)
   })
   it('lo guardado se lee sin fiarse de su forma, y se guarda solo si se ha puesto', () => {
-    expect(leerApuntado({ importes: { alquilerVivienda: 100, otraCosa: 5, puntoRecarga: -1, matricula: '7' }, si: { mudanza: true, x: true }, numerosa: 'otra', estudios: { h: { idiomas: 3 } } }))
-      .toMatchObject({ importes: { alquilerVivienda: 100 }, si: { mudanza: true }, numerosa: null, estudios: { h: { idiomas: 3 } } })
+    expect(leerApuntado({ importes: { alquilerVivienda: 100, otraCosa: 5, puntoRecarga: -1, matricula: '7' }, si: { mudanza: true, x: true }, numerosa: 'otra', estudios: { h: { idiomas: 3 } }, propias: { 'cataluna.celiacos': 21, 'cataluna.paro': 1, 'castilla_la_mancha.zonaRural': 20, 'castilla_la_mancha.traslado': 2, x: 1 } }))
+      .toMatchObject({ propias: { 'cataluna.paro': 1, 'castilla_la_mancha.zonaRural': 20 }, importes: { alquilerVivienda: 100 }, si: { mudanza: true }, numerosa: null, estudios: { h: { idiomas: 3 } } })
     expect(leerApuntado(null)).toEqual(NADA_APUNTADO)
     expect(paraGuardar([yo()])[0].datos).toEqual({ origen: 'persona', comunidad: 'madrid' })
     expect(paraGuardar([yo({ renta: NADA_APUNTADO })])[0].datos).toMatchObject({ renta: NADA_APUNTADO })
