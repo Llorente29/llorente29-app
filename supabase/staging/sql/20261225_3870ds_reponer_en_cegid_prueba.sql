@@ -81,6 +81,10 @@ do $$ begin
   if has_table_privilege('authenticated', 'public.conta_erp10_reponer', 'select') or has_table_privilege('anon', 'public.conta_erp10_reponer', 'select')
      or not (select relrowsecurity from pg_class where oid = 'public.conta_erp10_reponer'::regclass) then raise exception 'PRUEBA 3870ds · 4: la tabla se puede leer desde fuera.'; end if;
 end $$;
+-- 5 · La 2240, sin la empresa de Frango, no hace nada: ni ella ni su vuelta atrás.
+\i supabase/migrations/20261225T2240_3870ds_frango_soltar_28.sql
+\i supabase/vuelta-atras/20261225T2240_3870ds_frango_soltar_28.down.sql
+select pg_temp.espera('5 · la 2240 no toca a otra empresa', pg_temp.cola(), 'REPONER/3');
 \i supabase/vuelta-atras/20261225T2230_3870ds_frango_reponer_en_cegid.down.sql
 select pg_temp.espera('4 · vuelta atrás', pg_temp.cola() || ' ' || coalesce(to_regclass('public.conta_erp10_reponer')::text, 'sin tabla'), 'REPONER/3 sin tabla');
 rollback;

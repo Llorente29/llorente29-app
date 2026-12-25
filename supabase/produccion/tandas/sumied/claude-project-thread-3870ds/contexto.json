@@ -2,10 +2,13 @@
  "_que": "Reponer en Cegid 24 asientos de julio de Frango borrados allí por error · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-25T21:20Z",
  "tanda": {
-  "supabase/migrations/20261225T2230_3870ds_frango_reponer_en_cegid.sql": "0941091158f56c5b9815d4ffec0c4f92"
+  "supabase/migrations/20261225T2230_3870ds_frango_reponer_en_cegid.sql": "0941091158f56c5b9815d4ffec0c4f92",
+  "supabase/migrations/20261225T2240_3870ds_frango_soltar_28.sql": "9ba0553d0c531818118569e610ae4c60"
  },
  "contexto": {
-  "tablas": [],
+  "tablas": [
+   "public.conta_erp10_envio"
+  ],
   "funciones": [
    "public.conta_erp10_cola(integer)",
    "public.conta_erp10_por_salir(uuid,date)"

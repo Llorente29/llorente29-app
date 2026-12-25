@@ -1,3 +1,4 @@
 # Reponer en Cegid: las dos funciones como estaban y fuera la tabla.
 cuenta: scripts/conta/produccion/cuentas/frango-reponer-3870ds.sql
+supabase/vuelta-atras/20261225T2240_3870ds_frango_soltar_28.down.sql
 supabase/vuelta-atras/20261225T2230_3870ds_frango_reponer_en_cegid.down.sql

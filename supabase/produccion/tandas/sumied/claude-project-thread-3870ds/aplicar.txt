@@ -1,6 +1,8 @@
 # REPONER EN CEGID 24 asientos de julio de Frango borrados allí por error (Julio, 25/12). Rama claude/project-thread-3870ds. Se ensaya y se aplica desde main, antes de fusionar.
 #   2230  AÑADE la tabla conta_erp10_reponer. CAMBIA en caliente conta_erp10_cola y conta_erp10_por_salir, con la misma firma: además, sale lo que esté en esa tabla.
 #         DATOS de Frango: 24 filas en esa tabla. Ningún asiento de Sumied cambia. Salen solos a Cegid al minuto.
+#   2240  DATOS de Frango: 28 envíos en duda se vuelven a mirar, con los de la otra gestoría ya quitados de Cegid. AUTORIZO con su nombre.
 # Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/frango-reponer-3870ds.sql
 supabase/migrations/20261225T2230_3870ds_frango_reponer_en_cegid.sql
+supabase/migrations/20261225T2240_3870ds_frango_soltar_28.sql
