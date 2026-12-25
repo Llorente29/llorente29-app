@@ -1,0 +1,53 @@
+{
+ "_que": "QBO · 72 movimientos claros del banco, hasta el 24/12 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-25T10:02Z",
+ "tanda": {
+  "supabase/migrations/20261225T1100_qv2k2g_banco_qbo_diciembre.sql": "e77a7470023b911897a60b031bbf542e"
+ },
+ "contexto": {
+  "tablas": [
+   "public.bank_match",
+   "public.bank_match_item",
+   "public.bank_movement",
+   "public.company",
+   "public.company_account",
+   "public.company_account_link",
+   "public.conta_justificante_revision",
+   "public.conta_respaldo_kk3jeb_banco",
+   "public.document_activity",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.party_role",
+   "public.supplier",
+   "public.supplier_invoice",
+   "public.supplier_invoice_tax",
+   "public.tax_rate"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.bank_match": 2819,
+   "public.bank_match_item": 203,
+   "public.bank_movement": 5567,
+   "public.company": 356,
+   "public.company_account": 9234,
+   "public.company_account_link": 2268,
+   "public.conta_justificante_revision": 1752,
+   "public.conta_respaldo_kk3jeb_banco": 103,
+   "public.document_activity": 4688,
+   "public.journal_entry": 53154,
+   "public.journal_line": 135375,
+   "public.party_role": 6641,
+   "public.supplier": 4719,
+   "public.supplier_invoice": 44821,
+   "public.supplier_invoice_tax": 51053,
+   "public.tax_rate": 15
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
