@@ -23,6 +23,9 @@
 // DRV2 (24/12): si hay un rastreo pedido (conta_drive_rastreo), esa vuelta del reloj es para él: mira los nombres de todas las carpetas que alcanza el
 // permiso del despacho y apunta las que pueden ser de los clientes sin carpeta (_shared/drive/rastreo.ts). No enciende ninguna lectura.
 //
+// DRV3 (25/12): antes de cada carpeta encontrada por Sumied se mira el gasto del mes (_conta_drive_gasto); en el tope no se manda más. Sin poder mirarlo,
+// tampoco. Al acabar la vuelta, _conta_drive_avisar avisa por correo del tope y de los ficheros que se han dejado de intentar.
+//
 // verify_jwt = false (config.toml): el reloj no trae token; a una persona se la comprueba dentro, con su token.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -88,7 +91,7 @@ async function aFactura(sb: Sb, carpetaId: string, inboxId: string, sesion: stri
   return { estado: data.estado, texto: data.texto };
 }
 
-async function apuntarFallo(sb: Sb, inboxId: string, http: number | null, cuerpo: unknown): Promise<string> {
+async function apuntarFallo(sb: Sb, inboxId: string, http: number | null, cuerpo: unknown): Promise<{ texto: string; caida: boolean }> {
   const f = falloDeLlamada(http, cuerpo);
   const motivo: Record<ClaseFallo, string> = {
     caida: "No se ha podido leer: en ese momento no se podía leer ninguna factura. Está guardada.",
@@ -98,7 +101,7 @@ async function apuntarFallo(sb: Sb, inboxId: string, http: number | null, cuerpo
     status: "error", reason: motivo[f.clase], read_failure: f.clase, read_failure_cause: f.causa, read_failure_at: new Date().toISOString(),
     updated_at: new Date().toISOString(),
   }).eq("id", inboxId);
-  return motivo[f.clase];
+  return { texto: motivo[f.clase], caida: f.clase === "caida" };
 }
 
 /** LOT1 · La base y la lectura de ./lotes.ts. */
@@ -121,7 +124,7 @@ function puertoLotes(sb: Sb): PuertoLotes {
     avanzar: (p) => leerInbox(sb, p.inboxId, p.estado),
     guardar: async (inboxId, estado) => bien(await sb.from("conta_drive_lote").update({ estado }).eq("inbox_id", inboxId), "guardar el lote"),
     aFactura: (p, sesion) => aFactura(sb, p.carpetaId, p.inboxId, sesion),
-    fallo: (p, http, cuerpo) => apuntarFallo(sb, p.inboxId, http, cuerpo),
+    fallo: async (p, http, cuerpo) => (await apuntarFallo(sb, p.inboxId, http, cuerpo)).texto,
     apuntar: async (p, estado, texto) => {
       const f = p.fichero;
       bien(await sb.rpc("_conta_drive_apuntar", { p_carpeta: p.carpetaId, p: { drive_id: f.driveId, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inbox_id: p.inboxId, estado, texto } }), "apuntar");
@@ -141,9 +144,9 @@ function puerto(sb: Sb, acceso: string, marca: boolean, porLotes: boolean): Puer
     listar: (id) => listarCarpeta(fetch, acceso, id),
     vistos: async (carpetaId) => {
       // De mil en mil: la base no da más filas por consulta, y una que faltara se volvería a bajar.
-      const filas: { drive_id: string; md5: string; estado: Visto["estado"]; intentos: number }[] = [];
+      const filas: { drive_id: string; md5: string; estado: Visto["estado"]; intentos: number; agotado: boolean }[] = [];
       for (let d = 0; ; d += 1000) {
-        const { data, error } = await sb.from("conta_drive_fichero").select("drive_id, md5, estado, intentos").eq("carpeta_id", carpetaId).order("id").range(d, d + 999);
+        const { data, error } = await sb.rpc("_conta_drive_vistos", { p_carpeta: carpetaId }).order("drive_id").order("md5").range(d, d + 999);
         if (error) throw new Error(`vistos: ${error.message}`);
         filas.push(...(data ?? []));
         if ((data ?? []).length < 1000) break;
@@ -156,7 +159,7 @@ function puerto(sb: Sb, acceso: string, marca: boolean, porLotes: boolean): Puer
         mandados.push(...((data ?? []) as { fichero: FicheroMandado }[]).map((x) => ({ clave: `${x.fichero.driveId}:${x.fichero.md5 ?? ""}`, estado: "enviado" as const, intentos: 0 })));
         if ((data ?? []).length < 1000) break;
       }
-      return [...filas.map((v) => ({ clave: `${v.drive_id}:${v.md5 ?? ""}`, estado: v.estado, intentos: v.intentos })), ...mandados];
+      return [...filas.map((v) => ({ clave: `${v.drive_id}:${v.md5 ?? ""}`, estado: v.estado, intentos: v.intentos, agotado: v.agotado })), ...mandados];
     },
     bajar: (id) => bajarDeDrive(fetch, acceso, id),
     sha256: async (b) => hex(await crypto.subtle.digest("SHA-256", b)),
@@ -186,7 +189,7 @@ function puerto(sb: Sb, acceso: string, marca: boolean, porLotes: boolean): Puer
         await sb.from("document_inbox").update({ status: "leyendo", reason: "La estoy leyendo: puede tardar unas horas.", updated_at: new Date().toISOString() }).eq("id", inboxId);
         return { estado: "enviado", texto: "Mandada a leer." };
       }
-      if (v.que !== "leida") return { estado: "error", texto: await apuntarFallo(sb, inboxId, v.que === "fallo" ? v.http : null, v.que === "fallo" ? v.cuerpo : null) };
+      if (v.que !== "leida") return { estado: "error", ...await apuntarFallo(sb, inboxId, v.que === "fallo" ? v.http : null, v.que === "fallo" ? v.cuerpo : null) };
       return await aFactura(sb, carpetaId, inboxId, v.sesion);
     },
     apuntar: async (carpetaId, x) => {
@@ -213,6 +216,22 @@ function permisos(sb: Sb) {
       return await accesoDespacho(fetch, { clientId, clave }, data);
     })());
     return ya.get(cuenta)!;
+  };
+}
+
+/** DRV3 · ¿Se puede leer más en las carpetas encontradas de ese despacho? Se vuelve a mirar después de cada carpeta en la que se ha mandado algo. */
+function freno(sb: Sb) {
+  const ya = new Map<string, boolean>();
+  return {
+    puede: async (cuenta: string) => {
+      if (!ya.has(cuenta)) {
+        const { data, error } = await sb.rpc("_conta_drive_gasto", { p_account: cuenta });
+        if (error) console.error(`conta-drive-gastos · mirar el gasto: ${error.code}`);
+        ya.set(cuenta, !error && (data as { frenado?: boolean } | null)?.frenado === false);
+      }
+      return ya.get(cuenta)!;
+    },
+    olvidar: (cuenta: string) => { ya.delete(cuenta); },
   };
 }
 
@@ -314,10 +333,15 @@ Deno.serve(async (req) => {
       .order("automatica", { ascending: true }).order("ultima_pasada_at", { ascending: true, nullsFirst: true });
     if (error) return json({ ok: false, texto: error.message }, 500);
     const hechas = [];
+    const gasto = freno(srv);
+    let frenadas = 0;
     const pasarlas = async (cuales: FilaCarpeta[]) => {
       for (const c of cuales) {
         if (Date.now() - empezo > TOPE_MS - 15_000) break;
-        hechas.push(await pasar(srv, c, "reloj", empezo + TOPE_MS, permiso));
+        if (c.automatica && !await gasto.puede(c.account_id)) { frenadas++; continue; }
+        const h = await pasar(srv, c, "reloj", empezo + TOPE_MS, permiso);
+        if (c.automatica && "resumen" in h && h.resumen?.nuevos) gasto.olvidar(c.account_id);
+        hechas.push(h);
       }
     };
     const filas = (data ?? []) as FilaCarpeta[];
@@ -325,7 +349,9 @@ Deno.serve(async (req) => {
     const buscadas = Date.now() - empezo < RECOGER_HASTA_MS + BUSCAR_HASTA_MS / 2 ? await buscarCarpetas(srv, permiso, Math.max(Date.now() + 15_000, empezo + BUSCAR_HASTA_MS)) : {};
     if (Object.keys(buscadas).length) console.log(`conta-drive-gastos · carpetas de cliente: ${JSON.stringify(buscadas)}`);
     await pasarlas(filas.filter((c) => c.automatica));
-    return json({ ok: true, carpetas: hechas.length, hechas, buscadas, recogidas });
+    const { data: avisos, error: eAviso } = await srv.rpc("_conta_drive_avisar");
+    if (eAviso) console.error(`conta-drive-gastos · avisar: ${eAviso.code}`);
+    return json({ ok: true, carpetas: hechas.length, hechas, buscadas, recogidas, frenadas, avisos });
   }
 
   // Una persona, con su token.
@@ -361,6 +387,7 @@ Deno.serve(async (req) => {
     if (puede !== true) return json({ ok: false, texto: "Solo un administrador o un encargado de la cuenta." }, 403);
     const { data: c } = await srv.from("conta_drive_carpeta").select("id, account_id, folder_id, desde, activa, automatica").eq("id", carpeta).single();
     if (!c?.activa) return json({ ok: false, texto: "La carpeta está apagada: enciéndela para que se lea." });
+    if (c.automatica && !await freno(srv).puede(c.account_id)) return json({ ok: false, texto: "La lectura de Drive ha llegado a su tope de gasto de este mes. No se pierde nada: se leerá después." });
     return json(await pasar(srv, c as FilaCarpeta, "persona", empezo + TOPE_MS, permisos(srv)));
   }
 

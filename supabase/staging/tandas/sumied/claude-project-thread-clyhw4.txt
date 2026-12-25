@@ -1,3 +1,3 @@
-# DRV2 · El rastreo de carpetas de Drive. En ROLLBACK.
-supabase/migrations/20261224T1950_clyhw4_drv2_rastreo_de_carpetas.sql
-supabase/staging/sql/20261224_clyhw4_drv2_rastreo_prueba.sql
+# DRV3 · Reintentos y freno de gasto de la lectura de Drive. En ROLLBACK.
+supabase/migrations/20261225T1820_clyhw4_drv3_reintentos_y_freno.sql
+supabase/staging/sql/20261225_clyhw4_drv3_reintentos_y_freno_prueba.sql
