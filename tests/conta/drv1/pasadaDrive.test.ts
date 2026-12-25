@@ -35,7 +35,7 @@ function doble(lista: FicheroDrive[], o: { vistos?: Visto[]; lectura?: Record<st
 }
 
 describe('DRV1 · repartir lo que hay en la carpeta', () => {
-  it('lo ya visto no se vuelve a mirar; un fallo, hasta 3 intentos; un fichero cambiado (otro md5) sí', () => {
+  it('lo ya visto no se vuelve a mirar; un fallo, hasta 3 intentos y después de lo nuevo; un fichero cambiado (otro md5) sí', () => {
     const lista = [F('a'), F('b'), F('c'), F('d', { md5: 'md5-nuevo' })]
     const vistos: Visto[] = [
       { clave: 'a:md5-a', estado: 'factura', intentos: 1 },
@@ -43,7 +43,7 @@ describe('DRV1 · repartir lo que hay en la carpeta', () => {
       { clave: 'c:md5-c', estado: 'error', intentos: MAX_INTENTOS },
       { clave: 'd:md5-d', estado: 'factura', intentos: 1 },
     ]
-    expect(repartir(lista, vistos, '2026-11-01').leer.map((f) => f.id)).toEqual(['b', 'd'])
+    expect(repartir(lista, vistos, '2026-11-01').leer.map((f) => f.id)).toEqual(['d', 'b'])
   })
 
   it('lo que no es PDF ni foto, lo de más de 10 MB y lo subido antes del «desde» se aparta sin bajar', () => {
