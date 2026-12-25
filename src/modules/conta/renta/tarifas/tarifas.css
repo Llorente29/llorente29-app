@@ -4,12 +4,12 @@
 .rtf-cabeza { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .rtf-cabeza h1 { font-size: clamp(21px, 2.4vw, 26px); font-weight: var(--s-peso-fuerte); letter-spacing: -0.02em; } .rtf-cabeza p { margin-top: 4px; color: var(--s-apoyo); }
 .rtf-caja { display: grid; gap: 20px; } .rin > .rtf-caja { max-width: 860px; margin-inline: 0; } .rtf-caja > p { margin: 0; }
-.rtf-dia { display: grid; gap: 4px; justify-items: start; font-weight: var(--s-peso-medio); } .rtf-dia .tar-input { width: auto; } .rtf-dia small, .rtf-tabla small { color: var(--s-apoyo); font-size: var(--s-t-s); font-weight: 400; }
+.rtf-dia { display: grid; gap: 4px; justify-items: start; font-weight: var(--s-peso-medio); } .rtf-dia > input { width: auto; } .rtf-dia small, .rtf-tabla small { color: var(--s-apoyo); font-size: var(--s-t-s); font-weight: 400; }
 .rtf-tabla { width: 100%; border-collapse: collapse; font-size: var(--s-t-s); }
 .rtf-tabla th, .rtf-tabla td { padding: 10px 12px 10px 0; border-bottom: 1px solid var(--s-borde-decorativo); text-align: left; vertical-align: middle; }
 .rtf-tabla thead th { color: var(--s-apoyo); font-weight: var(--s-peso-medio); } .rtf-tabla tbody th { font-weight: var(--s-peso-medio); } .rtf-tabla small { display: block; }
 .rtf-tabla th:last-child, .rtf-tabla td:last-child { padding-right: 0; text-align: right; font-variant-numeric: tabular-nums; }
-.rtf-euros { display: inline-flex; align-items: center; gap: 6px; } .rtf-euros > span { width: 14px; } .rtf-euros .tar-input { width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
+.rtf-euros { display: inline-flex; align-items: center; gap: 6px; } .rtf-euros > span { width: 14px; } .rtf-euros > input { width: 92px; text-align: right; font-variant-numeric: tabular-nums; }
 .rtf-mas { display: grid; gap: 12px; font-size: var(--s-t-s); } .rtf-mas label { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 16px; max-width: 560px; }
 .rtf-caja footer { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; } .rtf-caja footer p { flex-basis: 100%; margin: 0; }
 @media (max-width: 640px) {
