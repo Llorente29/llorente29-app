@@ -10,7 +10,7 @@ function montar(nota: Record<string, unknown> | null, respuesta: { status: numbe
   const rpc = vi.fn(async () => ({ data: { id: 'n1', numero: 'NC-2027-00001', intento: 1, cobrar_cent: 5300, mes: '2027-01' }, error: null as { message: string } | null }))
   const filtros: [string, unknown][] = []
   const q = { select: () => q, eq: (c: string, v: unknown) => { filtros.push([c, v]); return q }, maybeSingle: async () => ({ data: nota, error: null }) }
-  const red = vi.fn(async (_url: string, _o?: RequestInit) => new Response(JSON.stringify(respuesta.cuerpo), { status: respuesta.status }))
+  const red = vi.fn<typeof fetch>(async () => new Response(JSON.stringify(respuesta.cuerpo), { status: respuesta.status }))
   vi.stubGlobal('fetch', red)
   return { admin: { from: () => q, rpc }, rpc, red, filtros }
 }
