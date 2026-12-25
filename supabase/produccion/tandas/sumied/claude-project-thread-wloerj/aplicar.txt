@@ -4,6 +4,3 @@
 # Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
 cuenta: scripts/conta/produccion/cuentas/frango-dias-parados-wloerj.sql
 supabase/migrations/20261225T2130_wloerj_frango_dias_parados_otra_vez.sql
-esperado: frango-dias-parados-wloerj · días parados por la cuenta de su cliente = 0
-esperado: frango-dias-parados-wloerj · días contabilizados del 01/11 al 24/12 · total = 54 · 116919.66
-esperado: frango-dias-parados-wloerj · números de ERP10 en dos asientos = como antes
