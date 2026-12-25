@@ -22,6 +22,8 @@ describe('notas de cargo de la ficha', () => {
     expect(facturaTarde(n, '2027-01-12')).toBe(false)
     expect(facturaTarde(n, '2027-01-13')).toBe(true)
     expect(facturaDebiaSalir({ ...n, cobradoVistoAt: '2027-01-15T03:19:00Z' })).toBe('2027-01-18')
+    // GoCardless lo reintenta el 14/01: la espera cuenta desde ese día, como en la base.
+    expect(facturaDebiaSalir({ ...n, cargoGc: '2027-01-14', cobradoVistoAt: '2027-01-18T03:19:00Z' })).toBe('2027-01-22')
   })
   it('importe y deuda', () => {
     expect(importeNota({ ...base, cobrarCent: 5500 })).toBe(5500)

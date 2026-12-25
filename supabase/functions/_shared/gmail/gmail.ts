@@ -222,8 +222,8 @@ export function tipoDeFallo(estado: number, cuerpo: ErrorGoogle | null): TipoFal
   return 'otro'
 }
 
-/** `pasajero`: Gmail no lo ha cogido ahora (500 o 503) y se puede volver a intentar. Un 502 o un 504 no dice si ha salido. */
-export type Enviado = { ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string; pasajero?: boolean }
+/** `pasajero`: Gmail no lo ha cogido ahora (503) y se puede volver a intentar. `dudoso`: otro error suyo (5xx), que no dice si ha salido. */
+export type Enviado = { ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string; pasajero?: boolean; dudoso?: boolean }
 
 /** Manda el correo por users.messages.send. Nunca reintenta: un límite se dice y se sigue después. */
 export async function enviarPorGmail(f: Fetch, acceso: string, c: CorreoGmail): Promise<Enviado> {
@@ -239,5 +239,5 @@ export async function enviarPorGmail(f: Fetch, acceso: string, c: CorreoGmail): 
     : tipo === 'permiso'
       ? 'Google ya no deja a Sumied enviar desde este Gmail; hay que volver a conectar en Ajustes'
       : (cuerpo?.error?.message ?? `HTTP ${res.status}`)
-  return { ok: false, tipo, porque, ...(tipo === 'otro' && (res.status === 500 || res.status === 503) ? { pasajero: true } : {}) }
+  return { ok: false, tipo, porque, ...(tipo !== 'otro' || res.status < 500 ? {} : res.status === 503 ? { pasajero: true } : { dudoso: true }) }
 }

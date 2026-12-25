@@ -183,7 +183,7 @@ describe('25/12 · todas la misma noche, en llamadas seguidas', () => {
     return t
   }
   /** El envío de verdad deja `sent_at` y su evento (conta_envio_factura_resultado). */
-  const buzon = (t: Record<string, Fila[]>, no: Record<string, { texto: string; parar?: boolean; yaEsta?: boolean; evento?: boolean }> = {}) => {
+  const buzon = (t: Record<string, Fila[]>, no: Record<string, { texto: string; parar?: boolean; pasajero?: boolean; yaEsta?: boolean; evento?: boolean }> = {}) => {
     const intentos: string[] = []
     return { intentos, enviar: async (id: string) => {
       intentos.push(id)
@@ -221,7 +221,7 @@ describe('25/12 · todas la misma noche, en llamadas seguidas', () => {
     expect(parte.mensaje).toContain('No han salido (1):\n- La 2027/1/702 (nota NC-2027-00003): El cliente no tiene correo en su ficha.')
   })
   it('un límite de Gmail para la noche y no gasta el intento: la noche siguiente salen las que faltan', async () => {
-    const limite = { texto: 'No se ha enviado la 2027/1/709: Gmail ha puesto un límite de envíos a esta cuenta por ahora.', parar: true, evento: true }
+    const limite = { texto: 'No se ha enviado la 2027/1/709: Gmail ha puesto un límite de envíos a esta cuenta por ahora. Las que faltan, se envían más tarde.', parar: true, evento: true }
     const t = muchas(20), b = buzon(t, { f10: limite })
     const { p } = await noche(t, b.enviar)
     expect([p.tanda.enviadas, p.quedan, p.esperan, p.tanda.sinEnviar, b.intentos.length]).toEqual([9, 0, 11, [], 10])
@@ -235,6 +235,18 @@ describe('25/12 · todas la misma noche, en llamadas seguidas', () => {
     const b = buzon(t, Object.fromEntries(t.customer_invoice.map((f) => [f.id, { texto: 'El envío de facturas a clientes está apagado en esta empresa: no se ha enviado nada.', parar: true }])))
     const { p } = await noche(t, b.enviar)
     expect([b.intentos.length, p.tanda.pdfs, p.esperan, p.quedan, p.tanda.fallos]).toEqual([1, 7, 7, 0, []])
+  })
+  it('una a la que Gmail no contesta se deja para la noche siguiente y salen las demás; a la tercera seguida, se para', async () => {
+    const no = { texto: 'Gmail no contesta ahora mismo (HTTP 503). Las que faltan, se envían más tarde.', pasajero: true, evento: true }
+    const t = muchas(12), b = buzon(t, { f2: no })
+    const { p } = await noche(t, b.enviar)
+    expect([p.tanda.enviadas, p.tanda.sinEnviar.length, p.tanda.corte]).toEqual([11, 1, null])
+    const c = buzon(t)
+    await noche(t, c.enviar)
+    expect(c.intentos).toEqual(['f2'])
+    const t2 = muchas(12), d = buzon(t2, Object.fromEntries(t2.customer_invoice.map((f) => [f.id, no])))
+    const { p: p2 } = await noche(t2, d.enviar)
+    expect([d.intentos.length, p2.tanda.sinEnviar.length, p2.esperan]).toEqual([3, 3, 9])
   })
   it('la que otra pasada está mandando no se cuenta como fallo ni se repite', async () => {
     const t = muchas(4), b = buzon(t, { f2: { texto: 'La 2027/1/701 ya se está enviando: espera un momento.', yaEsta: true } })

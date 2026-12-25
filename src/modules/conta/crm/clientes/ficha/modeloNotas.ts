@@ -17,6 +17,8 @@ export interface NotaFila {
   anuladaMotivo: string | null
   /** Días hábiles completos que espera su empresa después del cargo antes de hacer la factura; null: sin espera propia. */
   esperaDias?: number | null
+  /** La fecha del cargo en GoCardless, si se ha podido leer. */
+  cargoGc?: string | null
 }
 
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
@@ -51,7 +53,8 @@ export const facturaPendiente = (n: NotaFila): boolean => n.estado === 'cobrado'
 export function facturaDebiaSalir(n: NotaFila): string | null {
   if (!n.cobradoVistoAt) return null
   const visto = sumarHabiles(diaMadrid(n.cobradoVistoAt), 1)
-  const espera = n.esperaDias != null && n.cargoEl ? sumarHabiles(n.cargoEl, n.esperaDias + 1) : visto
+  const cargo = n.cargoGc ?? n.cargoEl
+  const espera = n.esperaDias != null && cargo ? sumarHabiles(cargo, n.esperaDias + 1) : visto
   return espera > visto ? espera : visto
 }
 

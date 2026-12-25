@@ -73,14 +73,14 @@ export function piezasDeEnvio(srv: Servicio, empezar: Piezas["empezar"]): Piezas
       if (error || !data) return null;
       return new Uint8Array(await data.arrayBuffer());
     },
-    mandar: async (c, envio) => clave ? await aResend(clave, c, `r23i-${envio}`) : { ok: false, porque: "el servicio de correo no está configurado" },
+    mandar: async (c, envio) => clave ? await aResend(clave, c, `r23i-${envio}`) : { ok: false, porque: "el servicio de correo no está configurado", empresa: true },
     gmail: async (empresa, c, envio) => {
-      // Si Google no contesta ahora (al dar el permiso, o Gmail con un 500 o un 503, que no lo ha cogido), se intenta otras dos veces.
+      // Si Google no contesta ahora (al dar el permiso, o Gmail con un 503, que no lo ha cogido), se intenta otras dos veces.
       for (let intento = 0; ; intento++) {
         const a = await accesoDeLaEmpresa(gmail, empresa);
         // La clave de idempotencia del envío, en el Message-ID. Un límite no se reintenta: se dice y se sigue después.
         const r = a.ok ? await enviarPorGmail(fetch, a.acceso, { ...c, clave: `r23i-${envio}` })
-          : { ok: false as const, tipo: a.reconectar ? "permiso" as const : "otro" as const, porque: a.texto, pasajero: a.pasajero };
+          : { ok: false as const, tipo: a.reconectar ? "permiso" as const : "otro" as const, porque: a.texto, pasajero: a.pasajero, empresa: !a.reconectar };
         if (r.ok || !r.pasajero || intento === 2) return r;
         await espera(3000 * (intento + 1));
       }
@@ -196,7 +196,7 @@ const envioCon = (srv: Servicio, p: Piezas): NonNullable<Herramientas["notas"]> 
   conectado: (empresa) => envioSoloConectado(srv, empresa),
   enviar: async (factura) => {
     const r = await enviarFacturaQbo(p, factura, false, "Sumied");
-    return { enviado: r.enviado, texto: r.texto, parar: r.parar, yaEsta: r.yaEsta };
+    return { enviado: r.enviado, texto: r.texto, parar: r.parar, pasajero: r.pasajero, yaEsta: r.yaEsta };
   },
 });
 

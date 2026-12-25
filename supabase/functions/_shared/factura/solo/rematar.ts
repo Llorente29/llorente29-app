@@ -22,7 +22,7 @@ export interface PiezasRemate {
   /** Sube el PDF y lo guarda con la factura (conta_venta_pdf_guardar). */
   guardarPdf: (invoiceId: string, pdf: Uint8Array) => Promise<void>
   /** null: la llave de enviar está apagada. */
-  enviar: ((invoiceId: string) => Promise<{ enviado: boolean; texto: string; parar?: boolean; yaEsta?: boolean }>) | null
+  enviar: ((invoiceId: string) => Promise<{ enviado: boolean; texto: string; parar?: boolean; pasajero?: boolean; yaEsta?: boolean }>) | null
   /** Cuántas facturas como mucho en una llamada (el procesador de una función es limitado); las demás, en la llamada siguiente, seguida. */
   tope?: number
   /** Las que ya han fallado o no han salido en esta misma tanda: no se vuelven a intentar hasta el despertar siguiente. */
@@ -49,7 +49,7 @@ export async function rematar(p: PiezasRemate, trabajo: { estado: string | null;
   const apartada = (e: EmitidaGuardada) => !!p.saltar?.has(e.invoiceId) || r.apartadas.includes(e.invoiceId)
   const porEnviar = (e: EmitidaGuardada) => ya !== null && !ya.has(e.invoiceId) && !salidas.has(e.invoiceId) && !apartada(e)
   const falta = (e: EmitidaGuardada) => !apartada(e) && (!conPdf.has(e.invoiceId) || (r.corte === null && porEnviar(e)))
-  let hechas = 0
+  let hechas = 0, seguidos = 0
   for (const e of todas) {
     if (!falta(e)) continue
     if (hechas >= tope || (p.hasta !== undefined && hechas > 0 && Date.now() >= p.hasta)) break
@@ -62,14 +62,17 @@ export async function rematar(p: PiezasRemate, trabajo: { estado: string | null;
       } catch (err) { r.pdfFallos.push(`${e.numero}: ${msg(err)}`); if (p.enviar) r.sinEnviar.push(`${e.numero}: sin PDF`); r.apartadas.push(e.invoiceId); continue }
     }
     if (!p.enviar || r.corte !== null || !porEnviar(e)) continue
-    let x: { enviado: boolean; texto: string; parar?: boolean; yaEsta?: boolean }
+    let x: { enviado: boolean; texto: string; parar?: boolean; pasajero?: boolean; yaEsta?: boolean }
     try { x = await p.enviar(e.invoiceId) } catch (err) { x = { enviado: false, texto: msg(err) } }
-    if (x.enviado) { r.enviadas++; salidas.add(e.invoiceId); continue }
+    if (x.enviado) { r.enviadas++; salidas.add(e.invoiceId); seguidos = 0; continue }
     // No es cosa de esta factura: ninguna saldría ahora. Se dice una vez y se siguen haciendo los PDF.
     if (x.parar) { r.corte = x.texto; continue }
     // Si otra pasada la está mandando o ya la ha mandado, no hay nada que decir.
     if (!x.yaEsta) r.sinEnviar.push(`${e.numero}: ${x.texto}`)
     r.apartadas.push(e.invoiceId)
+    // Gmail no contesta: esta se deja para el despertar siguiente; a la tercera seguida, se para.
+    seguidos = x.pasajero ? seguidos + 1 : 0
+    if (seguidos === 3) r.corte = x.texto
   }
   r.quedan = todas.filter(falta).length
   if (r.corte !== null) r.esperan = todas.filter(porEnviar).length

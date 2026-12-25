@@ -125,7 +125,7 @@ returns integer language sql stable security definer set search_path = public as
     select i.id from notas s join public.customer_invoice i on i.id = s.id and i.company_id = p_company
      where i.status = 'emitida' and i.sent_at is null
        and not exists (select 1 from public.customer_invoice_event v where v.invoice_id = i.id and (v.kind = 'enviada' or (v.kind = 'correo_no'
-             and coalesce(v.text, '') !~ 'Gmail ha puesto un límite de envíos|Google ya no deja a Sumied enviar|Google no contesta ahora mismo|falta comprobar desde qué dirección|No se ha enviado la [^:]*: los correos de facturas aún están cerrados')))
+             and coalesce(v.text, '') !~ 'Las que faltan, se envían más tarde')))
     union
     select i.id from del_mes s join public.customer_invoice i on i.id = s.id and i.company_id = p_company
      where i.status = 'emitida' and not exists (select 1 from public.conta_factura_envio v where v.invoice_id = i.id and v.estado <> 'fallo'))

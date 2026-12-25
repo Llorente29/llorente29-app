@@ -239,7 +239,7 @@ begin
   end;
   if exists (select 1 from public.conta_factura_envio where company_id = e) then raise exception 'ESP · 7: ha quedado un envío apuntado.'; end if;
   -- Lo que se cuenta como «sin enviar»: un fallo pasajero vuelve a salir; uno de verdad, no.
-  perform public._conta_venta_evento(v_inv, 'correo_no', 'No se ha enviado a x: No se ha enviado la 1: Google no contesta ahora mismo (HTTP 503). Las que faltan, se envían más tarde.', '{}'::jsonb, 'Prueba');
+  perform public._conta_venta_evento(v_inv, 'correo_no', 'No se ha enviado a x: No se ha enviado la 1: Gmail no contesta ahora mismo (HTTP 503). Las que faltan, se envían más tarde.', '{}'::jsonb, 'Prueba');
   if public._conta_envio_solo_pendientes(e) <> 3 then raise exception 'ESP · 7: un fallo pasajero deja de contar: %.', public._conta_envio_solo_pendientes(e); end if;
   begin
     perform public._conta_venta_evento(v_inv, 'correo_no', 'No se ha enviado a x: No se ha enviado la 1 a x: Gmail lo ha rechazado (dirección).', '{}'::jsonb, 'Prueba');

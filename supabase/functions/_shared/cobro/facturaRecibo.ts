@@ -39,6 +39,8 @@ const n = (v: unknown) => Number(v ?? 0);
  * (pasadaFacturas.ts).
  */
 export const TOPE_POR_PASADA = 3;
+/** Fallos pasajeros seguidos, de facturas distintas, con los que se da por hecho que ahora no sale ninguna. */
+export const PASAJEROS_SEGUIDOS = 3;
 /** De cuántas en cuántas se preguntan las facturas por su id (van en la dirección de la petición, que tiene un largo máximo). */
 const TROZO = 100;
 
@@ -59,6 +61,8 @@ export interface ResultadoEnvio {
   enviado: boolean; texto: string;
   /** Lo que falla es de la empresa (apagado, sin Gmail, límite, Google no contesta): ahora no saldría ninguna. */
   parar?: boolean;
+  /** Se arregla solo: se deja para la lectura siguiente y se sigue con las demás; a la tercera seguida, se para. */
+  pasajero?: boolean;
   /** Otra pasada la está enviando o ya la ha enviado. */
   yaEsta?: boolean;
 }
@@ -240,6 +244,7 @@ export async function rematarLista(db: SupabaseClient, empresa: string, h: Herra
   const falta = (x: PorRematar) => !apartada(x) && (!x.factura.pdf_path || sale(x));
   out.desconectado = abierto ? 0 : deNota.length;
   const tope = o.tope ?? TOPE_POR_PASADA;
+  let seguidos = 0;
   for (const x of emitidas) {
     if (!falta(x)) continue;
     if (out.hechas >= tope || (o.hasta !== undefined && out.hechas > 0 && Date.now() >= o.hasta)) break;
@@ -255,10 +260,12 @@ export async function rematarLista(db: SupabaseClient, empresa: string, h: Herra
       if (nota) {
         // C5 · Por el camino de siempre: la base dice si sale (envío automático, interruptor, Gmail, correo).
         const e: ResultadoEnvio = h.notas ? await h.notas.enviar(id) : { enviado: false, texto: `La ${f.number_text} (${nota}) no se ha mandado: falta el envío de las facturas de las notas.` };
-        if (e.enviado) { out.enviadas++; enviadas.add(id); continue; }
+        if (e.enviado) { out.enviadas++; enviadas.add(id); seguidos = 0; continue; }
         // No es cosa de esta factura: ninguna saldría ahora. Se dice una vez y se siguen haciendo los PDF.
         if (e.parar) { out.corte = e.texto; continue; }
         out.apartadas.push(id);
+        seguidos = e.pasajero ? seguidos + 1 : 0;
+        if (seguidos === PASAJEROS_SEGUIDOS) out.corte = e.texto;
         // Lo que contesta la base no siempre dice de qué factura es. Si otra pasada la está mandando o ya la ha mandado, no hay nada que decir.
         if (!e.yaEsta) out.sinEnviar.push(e.texto.includes(String(f.number_text)) ? e.texto : `La ${f.number_text} (${nota}): ${e.texto}`);
         continue;

@@ -57,9 +57,10 @@ export interface Piezas {
   /** El PDF guardado, en bytes; null si no se puede leer. */
   bajarPdf: (ruta: string) => Promise<Uint8Array | null>
   /** El proveedor: o el id del correo, o el porqué. */
-  mandar: (c: CorreoAlProveedor, envio: string) => Promise<{ ok: true; id: string } | { ok: false; porque: string }>
-  /** R23s · El Gmail de la empresa: o el id del mensaje, o qué ha pasado (permiso, límite u otro). */
-  gmail: (empresa: string, c: CorreoPorGmail, envio: string) => Promise<{ ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string; pasajero?: boolean }>
+  mandar: (c: CorreoAlProveedor, envio: string) => Promise<{ ok: true; id: string } | { ok: false; porque: string; empresa?: boolean }>
+  /** R23s · El Gmail de la empresa: o el id del mensaje, o qué ha pasado (permiso, límite u otro). `pasajero`: Gmail no lo ha cogido ahora;
+   *  `empresa`: no es cosa de este correo (el permiso no se puede renovar, falta el alta en Google); `dudoso`: no se sabe si ha salido. */
+  gmail: (empresa: string, c: CorreoPorGmail, envio: string) => Promise<{ ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string; pasajero?: boolean; empresa?: boolean; dudoso?: boolean }>
   /** La firma de la empresa (con los bytes de su logo); null: sin firma. Opcional: sin ella, el correo sale como siempre. */
   firma?: (companyId: string) => Promise<{ firma: FirmaCorreo; logo: { tipo: string; bytes: Uint8Array } | null } | null>
   /** CB4 · Lo que el correo cuenta de la factura: quién factura, los servicios y cómo se cobró. Opcional y tolerante: si falla o
@@ -77,15 +78,19 @@ export interface Resultado {
   reconectar?: boolean
   /** No es cosa de esta factura: ahora no saldría ninguna de la empresa. Quien envía varias, para. */
   parar?: boolean
+  /** Se arregla solo y no es de la empresa (Gmail no lo ha cogido ahora): quien envía varias sigue con la siguiente y, a la tercera seguida, para. */
+  pasajero?: boolean
   /** Otra pasada la está enviando o ya la ha enviado: no es un fallo. */
   yaEsta?: boolean
 }
 
+/** Lo que llevan escrito, al final, los fallos que no son de la factura: se arreglan solos o en Ajustes. */
+const LUEGO = 'Las que faltan, se envían más tarde.'
 /**
- * Los fallos que se arreglan solos o al volver a conectar (los textos de `porGmail` con `parar`): quien envía solo no los cuenta como un
- * intento y vuelve a probar en la pasada siguiente. La base los cuenta igual (_conta_envio_solo_pendientes, con este mismo texto).
+ * Los fallos con esa frase no cuentan como un intento para quien envía solo, que vuelve a probar en la pasada siguiente. La base los cuenta
+ * igual (_conta_envio_solo_pendientes, con este mismo texto).
  */
-export const FALLO_PASAJERO = /Gmail ha puesto un límite de envíos|Google ya no deja a Sumied enviar|Google no contesta ahora mismo|falta comprobar desde qué dirección|No se ha enviado la [^:]*: los correos de facturas aún están cerrados/
+export const FALLO_PASAJERO = /Las que faltan, se envían más tarde/
 /** Lo que dice la base (conta_envio_factura_empezar y las de las notas) cuando lo que falta es de la empresa, no de la factura. */
 const ES_DE_LA_EMPRESA = /está apagado en esta empresa|está desconectado en esta empresa|Gmail de la empresa no está conectado|Google ya no deja a Sumied enviar|Falta comprobar desde qué dirección/
 /** Lo que dice la base cuando otra pasada la está mandando o ya la ha mandado. */
@@ -132,7 +137,8 @@ async function datosDelTexto(p: Piezas, e: Empezado): Promise<DatosTexto> {
 
 async function seguir(p: Piezas, e: Empezado): Promise<Resultado> {
   const via = e.via === 'gmail' ? 'gmail' : 'resend'
-  const fallo = async (texto: string, rem: string | null = null, asunto: string | null = null, extra: Partial<Resultado> = {}): Promise<Resultado> => {
+  const fallo = async (dicho: string, rem: string | null = null, asunto: string | null = null, extra: Partial<Resultado> = {}): Promise<Resultado> => {
+    const texto = extra.parar || extra.pasajero ? `${dicho} ${LUEGO}` : dicho
     await p.apuntar(e.envio, false, null, texto, rem, asunto, via)
     return { enviado: false, texto, para: e.para, envio: e.envio, ...extra }
   }
@@ -148,10 +154,10 @@ async function seguir(p: Piezas, e: Empezado): Promise<Resultado> {
   }
 
   // 3 · El freno y el remitente.
-  if (!demo && !p.frenoAbierto(para)) return fallo(`No se ha enviado la ${e.numero} a ${para}: los correos de facturas aún están cerrados (los abre Julio).`, null, null, { parar: true })
+  if (!demo && !p.frenoAbierto(para)) return fallo(`No se ha enviado la ${e.numero} a ${para}: los correos de facturas aún están cerrados (los abre Julio).`, null, null, { pasajero: true })
   if (via === 'gmail') return porGmail(p, e, para, demo, fallo)
   const rem = remitenteEnvio(e.empresa, e.remitente, e.responder_a || e.empresa_correo, dominiosVerificados(p.dominiosVerificados))
-  if (!rem.ok) return fallo(rem.porque)
+  if (!rem.ok) return fallo(rem.porque, null, null, { parar: true })
   const fi = p.firma ? await p.firma(e.company_id) : null
   const c = correoFacturaQbo({ asunto: e.asunto, cuerpo: e.cuerpo }, await datosDelTexto(p, e), fi?.firma ?? null, null)
 
@@ -162,7 +168,7 @@ async function seguir(p: Piezas, e: Empezado): Promise<Resultado> {
     from: rem.from, to: [para], subject: c.asunto, html: c.html, text: c.texto, ...(rem.replyTo ? { reply_to: rem.replyTo } : {}),
     attachments: [{ filename: nombreAdjunto(e.numero), content: base64(pdf) }],
   }, e.envio)
-  if (!r.ok) return fallo(`No se ha enviado la ${e.numero} a ${para}: el servicio de correo lo ha rechazado (${r.porque}).`, rem.from, c.asunto)
+  if (!r.ok) return fallo(`No se ha enviado la ${e.numero} a ${para}: el servicio de correo lo ha rechazado (${r.porque}).`, rem.from, c.asunto, r.empresa ? { parar: true } : {})
 
   // 5 · El resultado.
   await p.apuntar(e.envio, true, r.id, null, rem.from, c.asunto, 'resend')
@@ -190,9 +196,11 @@ async function porGmail(p: Piezas, e: Empezado, para: string, demo: boolean,
     ...(c.logoCid && fi?.logo ? { imagenes: [{ cid: c.logoCid, tipo: fi.logo.tipo, bytes: fi.logo.bytes }] } : {}),
   }, e.envio)
   if (!r.ok) {
-    if (r.tipo === 'limite') return fallo(`No se ha enviado la ${e.numero}: Gmail ha puesto un límite de envíos a esta cuenta por ahora. Las que faltan, se envían más tarde.`, desde, c.asunto, { limite: true, parar: true })
+    if (r.tipo === 'limite') return fallo(`No se ha enviado la ${e.numero}: Gmail ha puesto un límite de envíos a esta cuenta por ahora.`, desde, c.asunto, { limite: true, parar: true })
     if (r.tipo === 'permiso') return fallo(`No se ha enviado la ${e.numero}: Google ya no deja a Sumied enviar desde el Gmail de la empresa. Vuelve a conectar en Ajustes › Ejercicio.`, desde, c.asunto, { reconectar: true, parar: true })
-    if (r.pasajero) return fallo(`No se ha enviado la ${e.numero}: Google no contesta ahora mismo (${r.porque}). Las que faltan, se envían más tarde.`, desde, c.asunto, { parar: true })
+    if (r.empresa) return fallo(`No se ha enviado la ${e.numero}: Google no deja enviar ahora (${r.porque}).`, desde, c.asunto, { parar: true })
+    if (r.pasajero) return fallo(`No se ha enviado la ${e.numero}: Gmail no contesta ahora mismo (${r.porque}).`, desde, c.asunto, { pasajero: true })
+    if (r.dudoso) return fallo(`No se sabe si ha salido la ${e.numero}: Gmail ha contestado con un error suyo (${r.porque}). Mira en «Enviados» del Gmail de la empresa antes de reenviarla.`, desde, c.asunto)
     return fallo(`No se ha enviado la ${e.numero} a ${para}: Gmail lo ha rechazado (${r.porque}).`, desde, c.asunto)
   }
   await p.apuntar(e.envio, true, r.id, null, desde, c.asunto, 'gmail')
