@@ -1,0 +1,3 @@
+# QBO · FX24, el cobro de dos clientes a su ficha y dos conceptos (1000; datos declarados con «-- cambia:» y el respaldo nuevo). Staging no tiene a QBO: la guarda para sin tocar nada.
+supabase/migrations/20261225T1000_em4x7z_fx24_qbo_fichas_y_conceptos.sql
+supabase/staging/sql/20261225_em4x7z_fx24_qbo_prueba.sql
