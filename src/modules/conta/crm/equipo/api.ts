@@ -11,7 +11,7 @@
 // CRM; aquí solo se llama.
 import { supabase } from '@/lib/supabase'
 import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
-import type { FilaEquipo, LoSuyo, PersonaEquipo, ResultadoBaja, RolCrm } from '@/modules/conta/crm/equipo/modelo'
+import type { FilaEquipo, FilaOtroCorreo, LoSuyo, PersonaEquipo, ResultadoBaja, RolCrm } from '@/modules/conta/crm/equipo/modelo'
 import type { DatosRol, RolDef } from '@/modules/conta/crm/equipo/roles'
 import type { Colas, DatosCola } from '@/modules/conta/crm/equipo/colas'
 import type { DatosAusencia, Horarios, Tramo } from '@/modules/conta/crm/equipo/horarios'
@@ -53,6 +53,19 @@ export interface DatosPersona {
 
 export function guardarPersona(cuenta: string, persona: string | null, datos: DatosPersona): Promise<{ id: string; clave: string; nueva: boolean; texto: string }> {
   return rpc('conta_crm_persona_guardar', { p_cuenta: cuenta, p_persona: persona, p_datos: datos })
+}
+
+export function leerOtrosCorreos(cuenta: string): Promise<FilaOtroCorreo[]> {
+  return rpc<FilaOtroCorreo[]>('conta_crm_personas_correos', { p_cuenta: cuenta })
+}
+
+/** Sin ficha propia todavía (`persona` null), `base` dice de quién crearla. */
+export function ponerOtroCorreo(cuenta: string, persona: string | null, base: DatosPersona, correo: string): Promise<{ id: string; clave: string; correo: string }> {
+  return rpc('conta_crm_persona_correo_poner', { p_cuenta: cuenta, p_persona: persona, p_base: base, p_correo: correo })
+}
+
+export function quitarOtroCorreo(cuenta: string, persona: string, correo: string): Promise<{ correo: string }> {
+  return rpc('conta_crm_persona_correo_quitar', { p_cuenta: cuenta, p_persona: persona, p_correo: correo })
 }
 
 export function leerLoSuyo(cuenta: string, userId: string): Promise<LoSuyo> {

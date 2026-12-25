@@ -20,12 +20,12 @@ import { useQuery } from '@tanstack/react-query'
 import { Building2, CalendarOff, Camera, CheckCircle2, Clock, Crown, Inbox, Network, KeyRound, Mail, Phone, Search, Shield, Smartphone, Undo2, UserMinus, UserPlus, Users, X, Briefcase } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
-import { buscar, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
+import { buscar, conOtrosCorreos, porDepartamento, resumenEquipo, vistoHace, type PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import CarterasVista from '@/modules/conta/crm/equipo/CarterasVista'
 import PanelPersona from '@/modules/conta/crm/equipo/PanelPersona'
 import PanelAlta from '@/modules/conta/crm/equipo/PanelAlta'
-import { leerDepartamentos, puedoMontarEquipo } from '@/modules/conta/crm/equipo/api'
+import { leerDepartamentos, leerOtrosCorreos, puedoMontarEquipo } from '@/modules/conta/crm/equipo/api'
 import DepartamentosVista, { type AvisoEquipo } from '@/modules/conta/crm/equipo/DepartamentosVista'
 import OrganigramaVista, { BarraOrganigrama } from '@/modules/conta/crm/equipo/OrganigramaVista'
 import { pestanaDeLaDireccion, type PestanaEquipo as Pestana, type VistaOrg } from '@/modules/conta/crm/equipo/organigrama'
@@ -46,8 +46,11 @@ export default function EquipoPage() {
   const [texto, setTexto] = useState('')
   // CRM10 · La persona abierta (su ficha completa), por su clave.
   const [abierta, setAbierta] = useState<string | null>(null)
-  const persona = q.equipo.find((p) => p.clave === abierta) ?? null
-  const lista = useMemo(() => buscar(q.equipo, texto), [q.equipo, texto])
+  // Sus otros correos (solo informativos): se ven en la ficha y el buscador los encuentra.
+  const correosQ = useQuery({ queryKey: ['crm', cuenta, 'equipo', 'otros-correos'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerOtrosCorreos(cuenta!) })
+  const conCorreos = useMemo(() => conOtrosCorreos(q.equipo, correosQ.data ?? []), [q.equipo, correosQ.data])
+  const persona = conCorreos.find((p) => p.clave === abierta) ?? null
+  const lista = useMemo(() => buscar(conCorreos, texto), [conCorreos, texto])
   const deps = useQuery({ queryKey: ['crm', cuenta, 'departamentos'], enabled: !!cuenta, staleTime: 60_000, queryFn: () => leerDepartamentos(cuenta!) })
   const orden = useMemo(() => ordenDeBloques(deps.data?.propios ?? []), [deps.data?.propios])
   const bloques = useMemo(() => porDepartamento(lista, orden), [lista, orden])
@@ -178,7 +181,7 @@ export default function EquipoPage() {
         </div>
         </>}
       </div>
-      {persona && <PanelPersona p={persona} equipo={q.equipo} alCerrar={() => setAbierta(null)} alAbrir={setAbierta} cuenta={cuenta} puedo={puedo} departamentos={deps.data?.propios ?? []} />}
+      {persona && <PanelPersona p={persona} equipo={conCorreos} falloCorreos={correosQ.isError ? (correosQ.error as Error).message : null} alCerrar={() => setAbierta(null)} alAbrir={setAbierta} cuenta={cuenta} puedo={puedo} departamentos={deps.data?.propios ?? []} />}
       {alta && cuenta && <PanelAlta cuenta={cuenta} equipo={q.equipo} departamentos={deps.data?.propios ?? []} alCerrar={() => setAlta(false)} alCrear={(clave, t) => { setAlta(false); setHecho(t); setAbierta(clave) }} />}
     </MarcoCrm>
   )
