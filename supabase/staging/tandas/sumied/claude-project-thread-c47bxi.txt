@@ -14,5 +14,6 @@ supabase/staging/sql/20261225_ren16_visto_bueno_prueba.sql
 supabase/migrations/20261225T2100_c47bxi_ren18_tarea_guia.sql
 supabase/staging/sql/20261225_ren18_tarea_guia_prueba.sql
 # REN20 · no se da por presentada sin el visto bueno del cliente o su motivo, y su prueba detrás. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261225T2300_c47bxi_ren20_presentar_con_visto.sql
+supabase/migrations/20261225T2300_c47bxi_ren20_presentar_con_motivo.sql
+supabase/migrations/20261225T2305_c47bxi_ren20_presentar_con_visto.sql
 supabase/staging/sql/20261225_ren20_presentar_con_visto_prueba.sql

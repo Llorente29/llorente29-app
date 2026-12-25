@@ -74,7 +74,7 @@ export interface Presentacion { dia: string; resultadoCents: number; justificant
 export const mover = (declaracion: string, paso: string, p?: Presentacion) =>
   p?.sinVisto ? presentarSinVisto(declaracion, paso, p, p.sinVisto)
     : rpc<void>('conta_renta_mover', { p_declaracion: declaracion, p_paso: paso, p_dia: p?.dia ?? null, p_resultado_cents: p?.resultadoCents ?? null, p_justificante: p?.justificante || null })
-/** REN20 · Con el motivo de no tener el visto bueno del cliente (20261225T2300_c47bxi). */
+/** REN20 · Con el motivo de no tener el visto bueno del cliente (20261225T2300_c47bxi_ren20). */
 const presentarSinVisto = (declaracion: string, paso: string, p: Presentacion, motivo: string) =>
   rpc<void>('conta_renta_presentar', { p_declaracion: declaracion, p_paso: paso, p_dia: p.dia, p_resultado_cents: p.resultadoCents, p_justificante: p.justificante || null, p_sin_visto: motivo })
 

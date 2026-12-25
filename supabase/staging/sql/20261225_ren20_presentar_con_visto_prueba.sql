@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261225_ren20_presentar_con_visto_prueba.sql
 --
--- SOLO STAGING. Prueba de la 20261225T2300 (REN20). Todo en una transacción con ROLLBACK, con la cuenta A de las semillas (c01a…).
+-- SOLO STAGING. Prueba de las 20261225T2300 y T2305 (REN20). Todo en una transacción con ROLLBACK, con la cuenta A de las semillas (c01a…).
 --    1. sin visto bueno no se da por presentada, y llamada como antes lo dice; con el motivo, sí, y queda apuntado mientras esté presentada;
 --    2. con otro resultado, con el visto retirado o con otra modalidad, el visto bueno no vale;
 --    3. con el suyo sí, y no se apunta ningún motivo; al sacarla de «Presentada», los demás pasos van como siempre, y los permisos.

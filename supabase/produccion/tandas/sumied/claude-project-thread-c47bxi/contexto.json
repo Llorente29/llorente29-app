@@ -2,7 +2,8 @@
  "_que": "REN20 · No se presenta sin visto bueno · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Añade una columna y una función, y cambia conta_renta_mover. Nada en el camino del pedido.",
  "medido": "2026-12-25T20:20Z",
  "tanda": {
-  "supabase/migrations/20261225T2300_c47bxi_ren20_presentar_con_visto.sql": "990e4e424ca1f4f8f7c435d1edc78a76"
+  "supabase/migrations/20261225T2300_c47bxi_ren20_presentar_con_motivo.sql": "d8145e911b2bd59adc5a4bada6bac4cc",
+  "supabase/migrations/20261225T2305_c47bxi_ren20_presentar_con_visto.sql": "3a5787f63abc7c304ba374881fb517cf"
  },
  "contexto": {
   "tablas": [

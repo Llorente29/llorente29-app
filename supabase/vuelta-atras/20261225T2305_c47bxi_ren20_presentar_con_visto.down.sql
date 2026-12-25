@@ -1,10 +1,6 @@
--- supabase/vuelta-atras/20261225T2300_c47bxi_ren20_presentar_con_visto.down.sql
+-- supabase/vuelta-atras/20261225T2305_c47bxi_ren20_presentar_con_visto.down.sql
 --
--- REN20 · la vuelta atrás: conta_renta_mover como en 20261224T0600_e3x0ma_ren3_mesa_de_rentas.sql. Se niega si ya hay algún motivo apuntado.
-do $$ begin
-  if exists (select 1 from public.conta_renta_declaracion where presentada_sin_visto is not null) then raise exception 'REN20: hay motivos apuntados. No se quitan.'; end if;
-end $$;
-drop function if exists public.conta_renta_presentar(uuid, uuid, date, bigint, text, text);
+-- REN20 · la vuelta atrás: conta_renta_mover como en 20261224T0600_e3x0ma_ren3_mesa_de_rentas.sql.
 create or replace function public.conta_renta_mover(p_declaracion uuid, p_paso uuid, p_dia date default null, p_resultado_cents bigint default null, p_justificante text default null)
 returns void language plpgsql volatile security definer set search_path = public as $$
 declare d public.conta_renta_declaracion; v_clave text; v_emb uuid;
@@ -28,10 +24,4 @@ begin
            estado = case when exists (select 1 from public.conta_renta_calculo z where z.declaracion_id = d.id) then 'revisada' else 'borrador' end where id = d.id;
   end if;
   update public.conta_crm_registro set paso_id = p_paso where id = d.crm_registro_id and paso_id is distinct from p_paso;
-end $$;
-
-alter table public.conta_renta_declaracion drop column if exists presentada_sin_visto;
-
-do $$ begin
-  if to_regprocedure('public._acc_clasificar()') is not null then perform public._acc_clasificar(); end if;
 end $$;
