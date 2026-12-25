@@ -1,0 +1,8 @@
+{
+ "_que": "ESPJ · Una tarea del CRM igual en Sumied y en Bitrix24 · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Solo añade. Nada en el camino del pedido.",
+ "medido": "2026-12-25T11:00Z",
+ "tanda": {
+  "supabase/migrations/20261225T1230_ohtu1m_espj_tarea_espejo.sql": "c15cd63505ec9c9a17b8b5469461dc52"
+ },
+ "contexto": { "tablas": ["public.accounts", "public.conta_crm_tarea"], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}

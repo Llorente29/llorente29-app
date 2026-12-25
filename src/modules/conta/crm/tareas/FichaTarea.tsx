@@ -28,6 +28,7 @@ import { MiRecordatorio, Repeticion } from '@/modules/conta/crm/tareas/Vuelve'
 import TareaCreadaSola from '@/modules/conta/crm/tareas/TareaCreadaSola'
 import { esAutomatica } from '@/modules/conta/crm/tareas/automatica'
 import CobranzaTarea from '@/modules/conta/crm/cobranza/CobranzaTarea'
+import EspejoBitrix from '@/modules/conta/crm/tareas/EspejoBitrix'
 import { Anadir, BuscarTarea, PonerPersona, Seccion, SubirArchivo } from '@/modules/conta/crm/tareas/piezasTarea'
 import { TODAS_LAS_PANTALLAS } from '@/modules/conta/mapa/vistas'
 
@@ -200,6 +201,7 @@ export default function FichaTarea(props: {
           {pendientesDeps.length > 0 && (
             <div className="tar-aviso" data-tono="duda"><Lock size={14} />No se puede empezar hasta que estén hechas: {pendientesDeps.map((d) => d.titulo).join(', ')}.</div>
           )}
+          <EspejoBitrix tarea={id} ocupado={ocupado} hacer={hacer} />
           <CobranzaTarea tareaId={id} cuenta={cuenta} />
           {esAutomatica(t) && <TareaCreadaSola t={t} personas={personas} ocupado={ocupado} abierta={abierta} hacer={hacer} />}
           {puedoRevisar && (
