@@ -38,9 +38,8 @@
 
 import { euros } from '../facturarMes.ts'
 import { correccionesPorFactura, type CorreccionDeLinea, type CorreccionGuardada, type CorreccionServicio, type NoSeFactura } from './correcciones.ts'
-import { CONCEPTO_LABORAL, conceptoDe, filasDeFactura, type AvisoDeLinea, type FilaArmada } from './lineas.ts'
+import { CONCEPTO_LABORAL, conceptoDe, exactaDe, exactaDeFila, filasDeFactura, type AvisoDeLinea, type FilaArmada } from './lineas.ts'
 import { cuotasDeLineas, ivaDeLinea as cuotaDeLinea, resumenPorTipo, type LineaDeIva } from './iva.ts'
-import { exactaDeFila } from './lineas.ts'
 import { RETENCION_PCT, retencionDeLinea } from '../../cegidMandar.ts'
 import { nombresPropios, type FacturaConLineas } from './nombresPropios.ts'
 import { puedeLlevarSuplidos, repartirConSuplidos, type SuplidoDeLinea, type SuplidoGuardado } from './suplidos.ts'
@@ -390,7 +389,11 @@ export function armarRevision(e: EntradaRevision): Revision {
       const r = repartirConSuplidos(lineas.map((l) => ({ clave: l.gcCobroId, baseCent: l.baseCent, totalCent: l.totalCent, ivaPct: l.ivaPct })), marcados)
       if (!r.ok) avisosSuplido.push({ clave: r.clave, texto: `${r.porque} No se aplica: cámbialo o deshazlo.` })
       else {
-        for (const l of lineas) if (marcados.has(l.gcCobroId)) { l.baseCent = r.bases.get(l.gcCobroId)!; l.suplido = marcados.get(l.gcCobroId)! }
+        for (const l of lineas) if (marcados.has(l.gcCobroId)) {
+          l.baseCent = r.bases.get(l.gcCobroId)!; l.suplido = marcados.get(l.gcCobroId)!
+          // SBE1 · Lo que queda sin el suplido tiene su propia base de céntimos: el precio de 4 decimales era el de lo cobrado entero.
+          delete l.cantidad; delete l.precio
+        }
         suplidos = r.suplidos
       }
     }
@@ -423,7 +426,7 @@ export function armarRevision(e: EntradaRevision): Revision {
     const deIva: LineaDeIva[] = []
     for (const a of filas) {
       if (a.fila.tipo === 'linea') deIva.push({ baseCent: a.fila.importeCent, pct: pctDe.get(a.claves[0]) ?? IVA_GENERAL, ...(exactaDeFila(a.fila) ?? {}) })
-      else a.fila.trabajadores.forEach((t, k) => deIva.push({ baseCent: t.importeCent, pct: pctDe.get(a.claves[k]) ?? IVA_GENERAL }))
+      else a.fila.trabajadores.forEach((t, k) => deIva.push({ baseCent: t.importeCent, pct: pctDe.get(a.claves[k]) ?? IVA_GENERAL, ...(exactaDe(t) ?? {}) }))
     }
     const ivaFilas = cuotasDeLineas(deIva)
     // Un tipo cuyas líneas son todo suplido (base 0, fuera de las filas) sigue en el resumen, a 0.

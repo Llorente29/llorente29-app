@@ -291,9 +291,16 @@ export interface LineaFactura extends LineaParaNombrar {
  * y precio en céntimos exactos); si no, null. Con él, el IVA de su tipo es el de Cegid (iva.ts, cuotasDeLineas).
  */
 export function exactaDeFila(f: FilaQbo): { exacta: bigint } | null {
-  if (f.tipo !== 'linea' || (f.cantidad === 1 && Number.isInteger(f.precioCent))) return null
+  return f.tipo === 'linea' ? exactaDe(f) : null
+}
+/** SBE1 · Lo mismo, de un trabajador de la gestión laboral (o de una línea). */
+export function exactaDe(f: { cantidad: number; precioCent: number }): { exacta: bigint } | null {
+  if (f.cantidad === 1 && Number.isInteger(f.precioCent)) return null
   return { exacta: BigInt(Math.round(f.cantidad * 1000)) * BigInt(Math.round(f.precioCent * 100)) }
 }
+
+/** El precio de una línea en céntimos, con 2 decimales si lo lleva de 4 (59,8347 € = 5983,47); sin precio, su base. */
+const precioCentDe = (l: { precio?: number; baseCent: number }) => (l.precio != null ? Math.round(l.precio * 10_000) / 100 : l.baseCent)
 
 /** R22f · El concepto con el que se nombra una línea: el corregido, si lo tiene. */
 export const conceptoDe = (l: { concepto: string; correccion?: CorreccionServicio }) => (l.correccion?.concepto ?? l.concepto).trim()
@@ -347,18 +354,21 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
         g = { fila: { tipo: 'grupo', nombre: n.nombre, mes: mesTxt, explicacion, trabajadores: [] }, claves: [], avisos: [] }
         grupos.set(k, g); filas.push(g)
       }
+      // SBE1 · Un cobro sin base exacta (precio de 4 decimales): va entero en un trabajador, con su precio; partirlo cambiaría el IVA.
+      const pc = precioCentDe(l), sinBase = !Number.isInteger(pc)
       // R22f · Los trabajadores corregidos: tal cual, cada uno con su importe.
       const corregidos = l.correccion?.trabajadores
       if (corregidos?.length) {
         for (const t of corregidos) {
-          ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: t.nombre, cantidad: 1, precioCent: t.cent, importeCent: t.cent })
+          ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: t.nombre,
+            ...(sinBase && corregidos.length === 1 && t.cent === l.baseCent ? { cantidad: l.cantidad ?? 1, precioCent: pc } : { cantidad: 1, precioCent: t.cent }), importeCent: t.cent })
           g.claves.push(l.clave)
         }
         if (corregidos.length > 1) g.partidas = { ...g.partidas, [l.clave]: corregidos.length }
         continue
       }
       const nombre = trabajadorDe(l.texto)
-      const partes = trabajadoresDe(nombre, l.baseCent, cliente)
+      const partes = sinBase ? null : trabajadoresDe(nombre, l.baseCent, cliente)
       if (partes) {
         const precio = l.baseCent / partes.length
         for (const p of partes) {
@@ -371,7 +381,7 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
       // R22f · «GESTION LABORAL (2)»: «(N)» son N trabajadores sin nombre, a importe / N si cuadra al céntimo (y sigue en
       // «Para mirar» hasta que se corrija con sus nombres). Nunca un trabajador «2».
       const sinNombre = /^\d{1,2}$/.test(nombre) ? Number(nombre) : null
-      if (sinNombre && sinNombre > 0 && l.baseCent % sinNombre === 0) {
+      if (sinNombre && sinNombre > 0 && !sinBase && l.baseCent % sinNombre === 0) {
         const precio = l.baseCent / sinNombre
         for (let k = 0; k < sinNombre; k++) {
           ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: TRABAJADOR_SIN_NOMBRE, cantidad: 1, precioCent: precio, importeCent: precio })
@@ -380,7 +390,7 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
         if (sinNombre > 1) g.partidas = { ...g.partidas, [l.clave]: sinNombre }
       } else {
         const visto = sinNombre ? `${sinNombre} trabajadores sin nombre` : nombre || 'Sin nombre de trabajador'
-        ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: visto, cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent })
+        ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: visto, ...(sinBase ? { cantidad: l.cantidad ?? 1, precioCent: pc } : { cantidad: 1, precioCent: l.baseCent }), importeCent: l.baseCent })
         g.claves.push(l.clave)
       }
       const a = l.correccion ? null : avisoDeTrabajador(nombre, cliente)
@@ -398,7 +408,7 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
     filas.push({
       // A09 · Partida como Cegid: su cantidad y su precio de 4 decimales (precioCent con 2 decimales: 1,6529 € = 165,29).
       fila: { tipo: 'linea', nombre: enLugar ? texto! : n.nombre, mes: mesYTexto, explicacion, cantidad: l.cantidad ?? 1,
-        precioCent: l.precio != null ? Math.round(l.precio * 10_000) / 100 : l.baseCent, importeCent: l.baseCent },
+        precioCent: precioCentDe(l), importeCent: l.baseCent },
       claves: [l.clave],
       avisos: n.aviso && !enLugar ? [{ clave: l.clave, tipo: 'sin_servicio', texto: `Texto sin servicio conocido: el concepto ${l.concepto.trim()} no tiene título en Cegid. Sale «${n.nombre}».` }] : [],
     })

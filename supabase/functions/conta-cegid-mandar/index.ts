@@ -65,7 +65,7 @@ import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { ClienteDiezRec, FalloDiezRec, rutaCliente } from "../_shared/diezRec.ts";
 import { planCobro } from "../_shared/cegidBanco.ts";
 import { cargarBanco, mesesFacturados } from "./banco.ts";
-import { baseConRetencion, COBRADO_GC, mesSinCegid, conceptoAprobado, conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, aceptada, retencionDistinta, retencionesDe2026, tablaDeEmpresa, type Aceptadas, type LineaIncidencia, type Retenciones2026 } from "../_shared/cegidMandar.ts";
+import { cifrasDelCobro, conPrecio, COBRADO_GC, FRASE_JUNTAS_NO, juntasDanLoCobrado, mesSinCegid, conceptoAprobado, conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, aceptada, retencionDistinta, retencionesDe2026, tablaDeEmpresa, type Aceptadas, type LineaIncidencia, type Retenciones2026 } from "../_shared/cegidMandar.ts";
 import { retirarOVolver } from "./retirar.ts";
 import { cambiarCliente, repartir } from "./cambiar.ts";
 
@@ -325,7 +325,7 @@ Deno.serve(async (req) => {
         const texto = String((s ? s.nombre : x.descripcion) ?? "").replace(/\s+/g, " ").trim();
         if (!texto) { malos.push(`${id}: falta el texto del cobro (vuelve a leer GoCardless)`); continue; }
         // A01 · La base: con retención (persona física), la decide lo cobrado; si no, al 21 % como siempre.
-        const totalCent = Math.round(Number(x.importe) * 100), bb = baseConRetencion(totalCent, tabla.retiene ? concepto : null);
+        const totalCent = Math.round(Number(x.importe) * 100), bb = cifrasDelCobro(totalCent, concepto, tabla);
         if (!bb.ok) { malos.push(tabla.retiene ? `${id}: ${bb.motivo}` : `${id}: ninguna base al 21 % da ${eur(totalCent)}`); continue; }
         const baseCent = bb.baseCent;
         // A07 · Con las líneas de ese mismo servicio (su base y su texto); «Está bien así, facturar» (conta_cegid_retencion_aceptada) la deja pasar.
@@ -335,8 +335,9 @@ Deno.serve(async (req) => {
         if (concepto.serie !== serie) { malos.push(`${id}: es de la serie ${concepto.serie} y esta vuelta es la ${serie}`); continue; }
         const gcCliente = s?.gc_cliente_id ? String(s.gc_cliente_id) : clienteDeMandato.get(String(x.mandato_gc_id ?? "")) ?? "";
         if (gcCliente) gcClientes.add(gcCliente);
-        lineas.push({ gcId: id, concepto, texto, ...(textoFactura ? { textoFactura } : {}), fecha: String(x.fecha), baseCent, totalCent, ...(bb.retencionCent ? { retencionCent: bb.retencionCent } : {}) });
+        lineas.push({ gcId: id, concepto, texto, ...(textoFactura ? { textoFactura } : {}), fecha: String(x.fecha), baseCent, totalCent, ...(bb.retencionCent ? { retencionCent: bb.retencionCent } : {}), ...conPrecio(bb) });
       }
+      if (!juntasDanLoCobrado(lineas)) malos.push(FRASE_JUNTAS_NO.replace(/\.$/, ""));
       if (malos.length) return json({ error: `No se manda nada de este cliente: ${malos.join("; ")}.` }, 409);
       // La ficha de Cegid, ahora: existe y tiene el mismo NIF que la ficha atada.
       const f = await fichaAhora(api, cliente);
@@ -363,6 +364,8 @@ Deno.serve(async (req) => {
           ...(l.textoFactura ? { texto_factura: l.textoFactura } : {}),
           // A32 · Desde diciembre de 2026, apuntada solo en Sumied: viva («mandada») y sin ir a Cegid.
           base: l.baseCent / 100, total: l.totalCent / 100, estado: sinCegid ? "mandada" : "mandando", solo_sumied: sinCegid, mandada_por: quien,
+          // SBE1 · Un cobro sin base exacta, con su cantidad y su precio de 4 decimales (como las líneas partidas del banco, A09).
+          ...(l.precio != null ? { cantidad: l.cantidad ?? 1, precio: l.precio, retencion_cent: l.retencionCent ?? 0 } : {}),
         }).select("id").single();
         if (e3) {
           if (String(e3.code) === "23505") continue; // ya mandado: nada sale dos veces.

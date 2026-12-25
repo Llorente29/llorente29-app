@@ -18,6 +18,8 @@
 // «Gestoría mensual» lleva las variantes que iban en su fila de la tabla (SERVICIOS GESTORIA, SERVICIOS MENSUALES,
 // GESTION MENSUAL y la de un cliente); GESTORIA FISCAL MENSUAL, también (respuesta 4, 26/11).
 
+import { cifrasJuntas, lineaSinBaseExacta } from './factura/partirCobro.ts'
+
 export const COBRADO_GC = ['confirmed', 'paid_out'] as const
 
 /**
@@ -220,6 +222,33 @@ export function baseConRetencion(totalCent: number, concepto: Pick<ConceptoCegid
   if (b + iva - ret !== totalCent) return { ok: false, motivo: `${eur(totalCent)}: la base, el IVA y la retención no dan lo cobrado al céntimo.` }
   return { ok: true, baseCent: b, ivaCent: iva, retencionCent: ret }
 }
+
+/**
+ * SBE1 (25/12) · Las cifras de la línea de un cobro de GoCardless. Lo de siempre (baseConRetencion) si da una base; y, solo en una
+ * empresa que no retiene (QBO), si ninguna base de céntimos da lo cobrado, la línea como la factura Cegid: 1 × el precio de 4
+ * decimales, con la base y el IVA de ese precio sin redondear (72,40 € = 59,8347 → 59,83 + 12,57). Lo cobrado NUNCA cambia. La
+ * serie 3 (Contasimple) no: se factura en la base, desde GoCardless (_conta_qbo_contasimple_cobros). La retención de la autónoma, tampoco.
+ */
+export type CifrasDelCobro = BaseConRetencion | { ok: true; baseCent: number; ivaCent: number; retencionCent: 0; cantidad: 1; precio: number }
+export function cifrasDelCobro(totalCent: number, concepto: ConceptoCegidAprobado, tabla: TablaConceptos): CifrasDelCobro {
+  const b = baseConRetencion(totalCent, tabla.retiene ? concepto : null)
+  if (b.ok || tabla.retiene || concepto.serie === '3') return b
+  const l = lineaSinBaseExacta(totalCent)
+  return l ? { ok: true, baseCent: l.baseCent, ivaCent: l.ivaCent, retencionCent: 0, cantidad: 1, precio: l.precio } : b
+}
+/** SBE1 · Lo que lleva de más la línea de un cobro sin base exacta (nada en las demás: salen como siempre). */
+export const conPrecio = (b: CifrasDelCobro): Pick<LineaIncidencia, 'cantidad' | 'precio' | 'ivaCent'> =>
+  (b.ok && 'precio' in b ? { cantidad: b.cantidad, precio: b.precio, ivaCent: b.ivaCent } : {})
+/**
+ * SBE1 · Si las líneas de una misma factura dan juntas lo cobrado. Sin ninguna de precio de 4 decimales, sí (el IVA va línea a línea,
+ * R23r). Con alguna, el IVA va sobre la suma sin redondear y puede bailar un céntimo con otra línea de céntimos raros.
+ */
+export function juntasDanLoCobrado(ls: readonly Pick<LineaIncidencia, 'baseCent' | 'totalCent' | 'precio'>[]): boolean {
+  if (!ls.some((l) => l.precio != null)) return true
+  const c = cifrasJuntas(ls.map((l) => (l.precio != null ? { precio: l.precio } : { baseCent: l.baseCent })))
+  return c.cuadra && c.totalCent === ls.reduce((t, l) => t + l.totalCent, 0)
+}
+export const FRASE_JUNTAS_NO = 'No da una base exacta al 21 % y, junto con los demás cobros del cliente, la factura no daría lo cobrado al céntimo.'
 
 /** A07 · Una línea de una factura de 2026 de Cegid: su factura, su base, si llevó retención y su texto. */
 export interface LineaDe2026 { orden: number; factura: string; codigo: number; baseCent: number; con: boolean; texto: string }
@@ -481,7 +510,8 @@ export function planMandar(mes: string, cobros: readonly CobroParaMandar[], yaMa
     const texto = (suelto ? c.descripcion ?? '' : c.concepto ?? '').replace(/\s+/g, ' ').trim()
     if (!texto) { no('sin_texto'); continue }
     // A01 · Con retención (persona física), la base la decide lo cobrado (baseConRetencion); sin ella, como siempre.
-    const b = baseConRetencion(totalCent, tabla.retiene ? concepto : null)
+    // SBE1 · Un cobro de QBO sin base de céntimos exacta, con su precio de 4 decimales, como Cegid (cifrasDelCobro).
+    const b = cifrasDelCobro(totalCent, concepto, tabla)
     if (!b.ok) { no('no_cuadra', tabla.retiene ? b.motivo : FRASE_NO_SALE.no_cuadra); continue }
     // A01 · Julio (01/12, 19:51) · 2026 sale como el resto de 2026: si el cliente ya tiene facturas de este concepto en
     // 2026, la retención deducida del importe tiene que ser la de su última; si no, «Pendiente de revisar».
@@ -496,9 +526,22 @@ export function planMandar(mes: string, cobros: readonly CobroParaMandar[], yaMa
     const baseCent = b.baseCent
     const m = por[concepto.serie === '3' ? '3' : '1']
     const k = m.get(c.codigoCegid) ?? { codigo: c.codigoCegid, nombre: c.nombre ?? String(c.codigoCegid), lineas: [], totalCent: 0 }
-    k.lineas.push({ gcId: c.gcId, concepto, texto, fecha: c.fecha, baseCent, totalCent, ...(b.retencionCent ? { retencionCent: b.retencionCent } : {}) })
+    k.lineas.push({ gcId: c.gcId, concepto, texto, fecha: c.fecha, baseCent, totalCent, ...(b.retencionCent ? { retencionCent: b.retencionCent } : {}), ...conPrecio(b) })
     k.totalCent += totalCent
     m.set(c.codigoCegid, k)
+  }
+  // SBE1 · Si con las demás líneas del cliente la factura no diera lo cobrado, la de precio de 4 decimales no sale (como antes) y las
+  // demás se facturan como siempre: nunca frena una factura que ya cuadra.
+  for (const m of Object.values(por)) {
+    for (const [codigo, k] of m) {
+      if (juntasDanLoCobrado(k.lineas)) continue
+      for (const l of k.lineas.filter((x) => x.precio != null)) {
+        noSalen.push({ gcId: l.gcId, nombre: k.nombre, concepto: l.texto, totalCent: l.totalCent, porque: 'no_cuadra', frase: FRASE_JUNTAS_NO })
+        k.totalCent -= l.totalCent
+      }
+      k.lineas = k.lineas.filter((x) => x.precio == null)
+      if (!k.lineas.length) m.delete(codigo)
+    }
   }
   const vuelta = (serie: SerieVuelta): Vuelta => {
     const listos = [...por[serie].values()].sort((a, b) => a.codigo - b.codigo)

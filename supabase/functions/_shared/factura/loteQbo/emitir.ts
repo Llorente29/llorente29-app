@@ -24,7 +24,7 @@
 //     factura, el de la revisión (r22/iva.ts, como Cegid: sobre la suma sin redondear). conta_qbo_emitir lo vuelve a comprobar.
 
 import type { Borrador } from './borradores.ts'
-import { exactaDeFila } from './lineas.ts'
+import { exactaDe } from './lineas.ts'
 import { euros } from '../facturarMes.ts'
 import { RETENCION_PCT } from '../../cegidMandar.ts'
 
@@ -41,6 +41,9 @@ export interface LoteAEmitir { facturas: FacturaAEmitir[]; fuera: FacturaFuera[]
 
 const conMes = (nombre: string, mes: string | null) => (mes ? `${nombre} · ${mes}` : nombre)
 
+/** A09 · La cantidad y el precio, si no es el de siempre (SBE1: también en un trabajador). */
+const precioDe = (x: { cantidad: number; precioCent: number }) => (exactaDe(x) ? { cantidad: x.cantidad, precio: Math.round(x.precioCent * 100) / 10_000 } : {})
+
 /** Las líneas de una factura, como sus filas en el PDF de QBO, con su base (sin IVA todavía) y, A03, su retención. */
 function lineasDe(f: Borrador): Omit<LineaAEmitir, 'iva_cent'>[] {
   const ls: Omit<LineaAEmitir, 'iva_cent'>[] = []
@@ -56,9 +59,9 @@ function lineasDe(f: Borrador): Omit<LineaAEmitir, 'iva_cent'>[] {
     const x = a.fila
     // A09 · Con su cantidad y su precio si va partida como Cegid (2 × 1,6529 €).
     if (x.tipo === 'linea') ls.push({ concepto: conMes(x.nombre, x.mes), base_cent: x.importeCent, ...conRet(a.claves[0], x.importeCent, a.claves.length !== 1),
-      ...(exactaDeFila(x) ? { cantidad: x.cantidad, precio: Math.round(x.precioCent * 100) / 10_000 } : {}) })
+      ...precioDe(x) })
     else x.trabajadores.forEach((t, i) => ls.push({ concepto: `${conMes(x.nombre, x.mes)} · ${t.nombre}`, base_cent: t.importeCent,
-      ...conRet(a.claves[i], t.importeCent, (a.partidas?.[a.claves[i]] ?? 1) > 1) }))
+      ...conRet(a.claves[i], t.importeCent, (a.partidas?.[a.claves[i]] ?? 1) > 1), ...precioDe(t) }))
   }
   return ls
 }

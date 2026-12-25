@@ -14,7 +14,9 @@ const cobros = [
   gc({ gcId: 'B', importe: 48.4, partyId: 'p2', nombre: 'Otro Inventado', codigoCegid: 1276 }),
   gc({ gcId: 'C', importe: 60.5, partyId: 'p3', codigoCegid: 1277, nombre: 'Sin Dirección' }),
   gc({ gcId: 'D', importe: 24.2, partyId: 'p4', codigoCegid: 1278, nombre: 'Sin Correo' }),
+  // SBE1 · 10,00 € sin base exacta entra (8,2645); dos juntos del mismo cliente no dan 20,00 € al céntimo: no cuadran.
   gc({ gcId: 'E', importe: 10, partyId: 'p5', codigoCegid: 1279, nombre: 'No Cuadra' }),
+  gc({ gcId: 'E2', importe: 10, partyId: 'p5', codigoCegid: 1279, nombre: 'No Cuadra' }),
   gc({ gcId: 'F', importe: 36.3, partyId: null, codigoCegid: null, nombre: null, suscripcionId: 'SB9' }),
   gc({ gcId: 'prev:G', importe: 24.2, partyId: 'p6', codigoCegid: 1280, nombre: 'Sin NIF' }),
   gc({ gcId: 'H', importe: 12.1, partyId: 'p7', codigoCegid: 1281, nombre: 'Sin Concepto', concepto: 'ALGO RARO XYZ' }),
@@ -54,7 +56,7 @@ describe('QF1 · listo para facturar', () => {
   })
   it('el resumen suma al céntimo', () => {
     const s = resumenListo(r)
-    expect(s.total).toBe(8)
+    expect(s.total).toBe(9)
     expect(s.entran).toBe(2)
     expect(s.totalCentEntran).toBe(3630 + 4840)
     expect(s.totalCentEntran + s.totalCentBloqueados).toBe(cobros.reduce((t, c) => t + Math.round(c.importe * 100), 0))

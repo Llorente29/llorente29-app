@@ -26,16 +26,20 @@ describe('F3b-1 · GoCardless: las líneas del plan de siempre', () => {
     const delPlan = p.vueltas['1'].listos.flatMap((k) => k.lineas.map((l) => `${l.gcId}|${k.codigo}|${l.concepto.codigo}|${l.baseCent}|${l.totalCent}`)).sort()
     const apuntado = a.filter((x) => x.entra).flatMap((x) => x.lineas.map((l) => `${l.clave}|${x.cliente}|${l.concepto}|${l.baseCent}|${l.totalCent}`)).sort()
     expect(apuntado).toEqual(delPlan)
-    expect(apuntado).toHaveLength(4)
+    expect(apuntado).toHaveLength(5)
   })
   it('Contasimple (serie 3) no se apunta: se factura desde GoCardless en su serie', () => {
     const a = apuntesGc(DIC, cobros, TABLA_QBO, new Map(), new Map())
     expect(a.find((x) => x.clave === 'PM5')).toBeUndefined()
   })
-  it('lo que no cuadra no entra, con su motivo', () => {
+  it('SBE1 · 10,00 € no tiene base exacta: entra con su precio de 4 decimales, como Cegid (8,26 + 1,74)', () => {
     const x = apuntesGc(DIC, cobros, TABLA_QBO, new Map(), new Map()).find((y) => y.clave === 'PM6')!
+    expect(x).toMatchObject({ entra: true, motivo: null, totalCent: 1000, lineas: [{ baseCent: 826, totalCent: 1000, cantidad: 1, precio: 8.2645 }] })
+  })
+  it('SBE1 · con retención (la autónoma), lo que no da base exacta sigue sin entrar', () => {
+    const x = apuntesGc(DIC, [gc({ gcId: 'PM6', importe: 10.01 })], TABLA_AUTONOMA, new Map(), new Map())[0]
     expect(x.entra).toBe(false)
-    expect(x.motivo).toBe('Ninguna base con el IVA del 21 % da el cobro al céntimo.')
+    expect(x.motivo).toContain('no da una base exacta')
   })
   it('una ficha sin número: el motivo de la numeración, sin «código de Cegid»', () => {
     const c = [gc({ gcId: 'PM7', importe: 36.3, codigoCegid: null, partyId: 'p9' })]

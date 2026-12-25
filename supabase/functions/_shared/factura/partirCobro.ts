@@ -122,6 +122,36 @@ export function cifrasDeLineas(ls: readonly LineaPartida[], retiene: boolean, iv
   return { ok: true, lineas, baseCent, ivaCent, retencionCent, totalCent: baseCent + ivaCent - retencionCent, comoCegid }
 }
 
+/**
+ * SBE1 (25/12) · Un cobro que no sale con ninguna base de céntimos al 21 % (72,40 €: 59,83 da 72,39 y 59,84 da 72,41), en UNA
+ * línea como la factura Cegid: el precio, lo cobrado entre 1,21 con 4 decimales (59,8347); la base, ese precio redondeado (59,83);
+ * y el IVA, el 21 % del precio sin redondear (12,57). Si por el redondeo a 4 decimales no diera lo cobrado, el precio de al lado
+ * que sí lo da. null: ninguno. Solo para un cobro sin base exacta (baseDelCobro de cegidMandar.ts da null).
+ */
+export function lineaSinBaseExacta(totalCent: number): { precio: number; baseCent: number; ivaCent: number } | null {
+  if (!Number.isInteger(totalCent) || totalCent <= 0) return null
+  const cerca = Math.round((totalCent * 10_000) / (100 + IVA_PARTIR))
+  for (const x of [cerca, cerca - 1, cerca + 1]) {
+    if (x <= 0) continue
+    const c = cifrasJuntas([{ precio: x / 10_000 }])
+    if (c.baseCent > 0 && c.cuadra && c.totalCent === totalCent) return { precio: x / 10_000, baseCent: c.baseCent, ivaCent: c.ivaCent }
+  }
+  return null
+}
+
+/**
+ * SBE1 · Las cifras de una factura con alguna línea de precio de 4 decimales (de cantidad 1) y otras de base en céntimos: base e
+ * IVA sobre la suma sin redondear, como la revisión (loteQbo/iva.ts) y conta_qbo_emitir. `cuadra`: las bases redondeadas suman la
+ * base sin redondear (si no, no se emite).
+ */
+export function cifrasJuntas(ls: readonly ({ precio: number } | { baseCent: number })[]): { baseCent: number; ivaCent: number; totalCent: number; cuadra: boolean } {
+  const xs = ls.map((l) => ('precio' in l ? BigInt(Math.round(l.precio * 10_000)) * 1000n : BigInt(l.baseCent) * POR_CENT))
+  const suma = xs.reduce((t, x) => t + x, 0n)
+  const baseCent = xs.reduce((t, x) => t + Number(redondear(x, POR_CENT)), 0)
+  const ivaCent = Number(redondear(suma * BigInt(IVA_PARTIR), POR_CENT * 100n))
+  return { baseCent, ivaCent, totalCent: baseCent + ivaCent, cuadra: baseCent === Number(redondear(suma, POR_CENT)) }
+}
+
 /** Si las líneas dan exactamente lo cobrado; si no, la frase que lo dice. */
 export function comprobarReparto(ls: readonly LineaPartida[], cobroCent: number, retiene: boolean): Cifras & { cuadra: boolean; frase: string } {
   const c = cifrasDeLineas(ls, retiene)
