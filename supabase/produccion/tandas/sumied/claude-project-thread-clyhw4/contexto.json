@@ -2,7 +2,7 @@
  "_que": "DRV2 · rastreo de carpetas de Drive. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-24T11:40Z",
  "tanda": {
-  "supabase/migrations/20261224T1950_clyhw4_drv2_rastreo_de_carpetas.sql": "b323fe58e64b56464307fa953b776b07"
+  "supabase/migrations/20261225T1140_clyhw4_drv2_medir.sql": "13e6d693434697d0e1a0b6b5162f91aa"
  },
  "contexto": {
   "tablas": [
