@@ -2,7 +2,7 @@
  "_que": "REN18 · La tarea con la guía de Renta · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Añade una tarea del CRM, sus pasos y su copia. Nada en el camino del pedido.",
  "medido": "2026-12-25T18:40Z",
  "tanda": {
-  "supabase/migrations/20261225T2100_c47bxi_ren18_tarea_guia.sql": "12e3cd6bdafec469428ce94871de543c"
+  "supabase/migrations/20261225T2100_c47bxi_ren18_tarea_guia.sql": "c3eb0383f5e31d45ed12d872bc287d92"
  },
  "contexto": {
   "tablas": [

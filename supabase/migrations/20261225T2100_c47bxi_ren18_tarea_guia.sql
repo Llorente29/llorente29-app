@@ -21,18 +21,20 @@ end $$;
 
 do $$
 declare
-  t constant uuid := '5e18a000-0000-4000-8000-000000000018'; v_cuenta uuid; b_anny text; b_julio text; u_anny uuid; u_julio uuid; v_lleva uuid;
+  t constant uuid := '5e18a000-0000-4000-8000-000000000018'; v_cuenta uuid; b_anny text; b_julio text; u_anny uuid; u_julio uuid;
 begin
   select account_id into v_cuenta from public.conta_crm_tarea where id = 'bdd354ce-2c4d-42e5-90b4-1ccc334d8d88';
+  if v_cuenta is null and exists (select 1 from public.accounts where id = '51ad1792-6629-4ef7-833a-b57b09a86710') then
+    raise exception 'REN18 · esto es producción y no encuentro la tarea «Cobro de enero»: no sé en qué cuenta va.';
+  end if;
   if v_cuenta is null then raise notice 'REN18 · aquí no está el CRM del despacho: no se crea nada.'; return; end if;
   if exists (select 1 from public.conta_crm_tarea where id = t) then raise notice 'REN18 · la tarea ya está.'; return; end if;
 
   b_anny := pg_temp.ren18_uno(v_cuenta, 'anny'); b_julio := pg_temp.ren18_uno(v_cuenta, 'julio');
   u_anny := public._conta_crm_usuario_de_bitrix(v_cuenta, b_anny); u_julio := public._conta_crm_usuario_de_bitrix(v_cuenta, b_julio);
   if u_julio is null then raise exception 'REN18 · Julio no está unido a su usuario de Sumied.'; end if;
-  -- Sin usuario en Sumied, Anny la tiene en Bitrix24 y en Sumied la lleva Julio.
-  if u_anny is null then raise notice 'REN18 · Anny no tiene usuario en Sumied: estará solo en la copia de Bitrix24.'; end if;
-  v_lleva := coalesce(u_anny, u_julio);
+  if u_anny is null then raise exception 'REN18 · Anny no está unida a su usuario de Sumied.'; end if;
+  if u_anny = u_julio then raise exception 'REN18 · Anny y Julio salen con el mismo usuario.'; end if;
 
   insert into public.conta_crm_tarea (id, account_id, titulo, detalle, responsable_id, area)
   values (t, v_cuenta, 'Guía de Renta: cómo funciona de punta a punta',
@@ -46,11 +48,9 @@ Lo que Sumied no hace:
 - No presenta la renta en Hacienda. Se presenta en Renta WEB y en Sumied se apunta.
 - No trae los datos fiscales de Hacienda. Hay que contrastarlos allí.
 - No cobra desde el enlace del cliente. Solo enseña el precio para que lo apruebe.
-- No manda nada solo. El enlace lo envía una persona y los recordatorios están apagados.', v_lleva, 'renta');
+- No manda nada solo. El enlace lo envía una persona y los recordatorios están apagados.', u_anny, 'renta');
 
-  if u_anny is not null and u_anny <> u_julio then
-    insert into public.conta_crm_tarea_persona (tarea_id, user_id, account_id, papel) values (t, u_julio, v_cuenta, 'colaborador');
-  end if;
+  insert into public.conta_crm_tarea_persona (tarea_id, user_id, account_id, papel) values (t, u_julio, v_cuenta, 'colaborador');
 
   insert into public.conta_crm_tarea_punto (account_id, tarea_id, orden, lista, texto, donde_texto, donde_ruta) values
     (v_cuenta, t, 1, 'Preparar la campaña', 'Leer la guía y mirar el inicio: arriba dice lo siguiente que toca (Renta › Inicio)', 'Renta › Inicio', '/conta/renta'),
@@ -66,4 +66,8 @@ Lo que Sumied no hace:
     (v_cuenta, t, 11, 'Cada semana', 'Decidir si se encienden los recordatorios: antes se ve el correo y a cuántos les llegaría (Renta › Recordatorios)', 'Renta › Recordatorios', '/conta/renta/recordatorios');
 
   perform public.conta_crm_tarea_espejo_crear(t, array[b_anny, b_julio]);
+
+  if (select count(*) from public.conta_crm_tarea_punto where tarea_id = t) <> 11 or not exists (select 1 from public.conta_crm_tarea_espejo where tarea_id = t and encendido) then
+    raise exception 'REN18 · la tarea no ha quedado entera.';
+  end if;
 end $$;
