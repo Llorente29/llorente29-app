@@ -8,8 +8,3 @@
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dpboid.sql
 supabase/migrations/20261225T1400_vq3xsd_banco_varios_asientos.sql
 supabase/migrations/20261225T1410_vq3xsd_qbo_cobros_en_varios_asientos.sql
-esperado: claude-project-thread-dpboid · cobros sin conciliar que ya están en varios asientos = 0
-esperado: claude-project-thread-dpboid · su importe = 0.00
-esperado: claude-project-thread-dpboid · sus asientos sin enlazar = 0
-esperado: claude-project-thread-dpboid · conciliados de antes en QBO · cuántos · suma = como antes
-esperado: claude-project-thread-dpboid · asientos de QBO validados antes del 25/12 a las 13:00 · cuántos = como antes
