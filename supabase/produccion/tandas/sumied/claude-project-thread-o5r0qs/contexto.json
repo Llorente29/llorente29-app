@@ -2,7 +2,7 @@
  "_que": "QBO y Anny · TXC1, un solo nombre por servicio en las cuotas · contexto medido en SOLO LECTURA en producción el 25/12/2026 a las 09:55Z, ANTES de la tanda. Crea solo conta_txc1_respaldo (respaldo, sin acceso desde fuera). Cambia datos de QBO y de Anny: el servicio de 36 cuotas (19 de Anny y 17 de QBO) y de los 33 precios propios con que se calculan, el detalle de 3 y el trabajador de 2, y el nombre de 5 servicios (la clave no). Ningún importe cambia en ningún mes: en enero las cuotas de Anny suman 5.659,58 € sin IVA y las de QBO 24.705,19 €, antes y después. Nada en el camino del pedido; nada va a clientes ni a GoCardless.",
  "medido": "2026-12-25T09:55Z",
  "tanda": {
-  "supabase/migrations/20261225T1100_o5r0qs_txc1_textos_de_las_cuotas.sql": "7d99749d5bc7a01e0e9db57ced89aa6b"
+  "supabase/migrations/20261225T1100_o5r0qs_txc1_textos_de_las_cuotas.sql": "d8d7e1765fceaf74c50bc4b3285f10e1"
  },
  "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }

@@ -5,8 +5,9 @@
 -- Al traer las suscripciones de GoCardless, cada texto distinto creó su propio servicio («SERVICIOS MENSUALES», «SERVICIOS GESTORIA»…).
 --
 --   1. 36 cuotas (19 de Anny, 17 de QBO) pasan del servicio suelto al de la lista: Gestoría mensual, Contasimple, Vigilancia de
---      notificaciones o Gestión laboral. Con ellas pasan los 33 precios propios con que se calculan (conta_tarifa). Dos clientes ya tenían en el
---      servicio de la lista un precio del mismo importe: el suyo no se mueve, para no dejar dos a la vez.
+--      notificaciones o Gestión laboral. Con ellas pasan los 33 precios propios con que se calculan (conta_tarifa). Tres precios no se
+--      mueven: dos clientes ya tenían en el servicio de la lista uno del mismo importe (no se dejan dos a la vez) y el tercero es de una ficha sin
+--      cuota en ese servicio (la cuota lleva su importe propio).
 --   2. Los servicios de la lista que venían con el texto de GoCardless se escriben bien (5): cambia el nombre, NUNCA la clave, que la leen la
 --      lectura de GoCardless y las facturas.
 --   3. El nombre de la persona que iba dentro del texto no se pierde: pasa al detalle de la cuota; en Gestión laboral, además, al trabajador,
@@ -15,12 +16,14 @@
 -- Los textos dudosos se quedan como están. Sin nombres ni identificadores de clientes aquí: el repositorio es público (T11).
 -- Lo de antes, entero, en conta_txc1_respaldo para la vuelta atrás.
 --
--- Enero de 2027 de Anny está aprobado: el candado apunta estos cambios (conta_cuota_cambio_tras_aprobar) y esos clientes esperan a que Julio
--- vuelva a aprobar, que ya hacía falta por otros dos clientes.
+-- Enero de 2027 de Anny está aprobado: el candado apunta estos cambios (conta_cuota_cambio_tras_aprobar) y los clientes a los que les cambia el
+-- texto, los de las 19 cuotas que pasan y los de las 5 de Contasimple y Vigilancia que solo cambian de nombre, esperan a que Julio vuelva a
+-- aprobar, que ya hacía falta por otros dos. Por eso va ANTES de emitir notas de enero: una nota ya numerada se quedaría con el texto viejo.
 --
--- LA GUARDA: cada servicio suelto tiene que tener las cuotas y el importe medidos el 25/12; si no, para sin cambiar nada. Al final comprueba
--- que TODAS las cuotas de las dos empresas valen lo mismo que antes en cada mes de 12/2026 a 12/2027, y que lo que se espera cobrar por cada una
--- en enero (con su IVA y su retención) es idéntico.
+-- LA GUARDA: cada servicio suelto tiene que tener las cuotas y el importe medidos el 25/12, sin notas de cargo de 2027 emitidas ni precios en
+-- conta_precio (el otro sitio donde puede estar un precio); si no, para sin cambiar nada. Al final comprueba
+-- que TODAS las cuotas de las dos empresas valen lo mismo que antes en cada mes de 12/2026 a 12/2027, y que cuota a cuota y CLIENTE A CLIENTE lo
+-- que se cobra esos meses, con su IVA y su retención, es idéntico al céntimo (Julio 25/12: «a ningún cliente se le modifica el importe»).
 --
 -- cambia: public.conta_linea, public.conta_tarifa, public.conta_servicio · prueba: supabase/staging/sql/20261225_txc1_textos_prueba.sql
 create table if not exists public.conta_txc1_respaldo (tabla text not null, clave text not null, fila jsonb not null, guardado_at timestamptz not null default now(), primary key (tabla, clave));
@@ -74,12 +77,15 @@ begin
       from public.conta_linea x cross join generate_series(date '2026-12-01', date '2027-12-01', interval '1 month') m(mes)
      where x.company_id in (v_qbo, v_anny);
   create temporary table txc1_esperado on commit drop as
-    select x.id, public._conta_gc_cargo_esperado(x.id, date '2027-01-01') as cargo from public.conta_linea x where x.company_id in (v_qbo, v_anny);
+    select x.id, x.company_id, x.party_id, m.mes::date as mes, public._conta_gc_cargo_esperado(x.id, m.mes::date) as cargo
+      from public.conta_linea x cross join generate_series(date '2026-12-01', date '2027-12-01', interval '1 month') m(mes)
+     where x.company_id in (v_qbo, v_anny);
 
   -- La guarda.
   select count(*) into v_n from txc1_mapa m
     join public.conta_servicio o on o.id = m.origen and o.company_id = m.empresa and o.forma = 'fijo_mes'
-    join public.conta_servicio d on d.id = m.destino and d.company_id = m.empresa and d.sin_retencion is not distinct from o.sin_retencion;
+    join public.conta_servicio d on d.id = m.destino and d.company_id = m.empresa and d.sin_retencion is not distinct from o.sin_retencion
+                                and d.actividad_id is not distinct from o.actividad_id;
   if v_n <> 18 then raise exception 'txc1: solo % de los 18 servicios están como se midieron; no se cambia nada.', v_n; end if;
   select count(*) into v_n from txc1_nombre r join public.conta_servicio s on s.id = r.servicio and s.company_id = r.empresa and s.clave = r.clave;
   if v_n <> 5 then raise exception 'txc1: solo % de los 5 servicios de la lista están como se midieron; no se cambia nada.', v_n; end if;
@@ -88,10 +94,18 @@ begin
     cross join lateral (
       select count(*) as todas, sum(a.vale) as enero,
              count(*) filter (where x.company_id = m.empresa and x.tipo = 'cuota' and x.periodo = 'mes' and x.hasta is null and x.baja_el is null
-                                and x.empleado_nombre is null and x.detalle is null) as buenas
+                                and x.empleado_nombre is null and x.detalle is null and x.nivel_id is null) as buenas
         from public.conta_linea x join txc1_antes a on a.id = x.id and a.mes = date '2027-01-01' where x.servicio_id = m.origen) h
    where h.todas <> m.cuotas or h.buenas <> m.cuotas or h.enero is distinct from m.enero;
   if v_n > 0 then raise exception 'txc1: % servicios sueltos no tienen las cuotas o el importe medidos; no se cambia nada.', v_n; end if;
+
+  -- El cobro también lee conta_precio y conta_linea_al_mes no: si hubiera alguno en estos servicios, la comprobación del final no lo vería.
+  select count(*) into v_n from public.conta_precio p where p.company_id in (v_qbo, v_anny)
+     and (p.servicio_id is null or p.servicio_id in (select origen from txc1_mapa union select destino from txc1_mapa));
+  if v_n > 0 then raise exception 'txc1: hay % precios en conta_precio y se midieron 0; no se cambia nada.', v_n; end if;
+  -- Una nota ya numerada no se rehace: con el texto viejo no casaría con lo que se apruebe.
+  select count(*) into v_n from public.conta_recibo n where n.company_id in (v_qbo, v_anny) and n.mes >= '2027-01' and n.numero is not null;
+  if v_n > 0 then raise exception 'txc1: hay % notas de cargo de 2027 emitidas; no se cambia nada.', v_n; end if;
 
   -- Los precios que pasan: los del cliente de cada cuota, salvo que ya tenga uno en el servicio de la lista.
   create temporary table txc1_precio on commit drop as
@@ -126,8 +140,16 @@ begin
   -- La comprobación: ninguna cuota cambia de importe en ningún mes, ni lo que se espera cobrar por ella en enero.
   select count(*) into v_n from txc1_antes a where public.conta_linea_al_mes(a.id, a.mes) is distinct from a.vale;
   if v_n > 0 then raise exception 'txc1: % importes de cuotas cambiarían; no se cambia nada.', v_n; end if;
-  select count(*) into v_n from txc1_esperado e where public._conta_gc_cargo_esperado(e.id, date '2027-01-01') is distinct from e.cargo;
-  if v_n > 0 then raise exception 'txc1: lo que se espera cobrar en enero cambiaría en % cuotas; no se cambia nada.', v_n; end if;
+  select count(*) into v_n from txc1_esperado e where public._conta_gc_cargo_esperado(e.id, e.mes) is distinct from e.cargo;
+  if v_n > 0 then raise exception 'txc1: lo que se cobra (con IVA y retención) cambiaría en % cuotas; no se cambia nada.', v_n; end if;
+  -- Y cliente a cliente, con las cuotas que tiene ahora: lo mismo al céntimo, cada mes, y ningún cliente de más ni de menos.
+  select count(*) into v_n
+    from (select company_id, party_id, mes, sum((cargo ->> 'cent')::bigint) as cent, count(*) as cuotas from txc1_esperado group by 1, 2, 3) a
+    full join (select x.company_id, x.party_id, m.mes::date as mes, sum((public._conta_gc_cargo_esperado(x.id, m.mes::date) ->> 'cent')::bigint) as cent, count(*) as cuotas
+                 from public.conta_linea x cross join generate_series(date '2026-12-01', date '2027-12-01', interval '1 month') m(mes)
+                where x.company_id in (v_qbo, v_anny) group by 1, 2, 3) d using (company_id, party_id, mes)
+   where (a.cent, a.cuotas) is distinct from (d.cent, d.cuotas);
+  if v_n > 0 then raise exception 'txc1: a % clientes y meses les cambiaría lo que pagan; no se cambia nada.', v_n; end if;
   select count(*) into v_n from public.conta_linea x join txc1_mapa m on m.origen = x.servicio_id;
   if v_n > 0 then raise exception 'txc1: quedan % cuotas en los servicios sueltos; no se cambia nada.', v_n; end if;
 end $$;
