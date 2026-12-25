@@ -70,14 +70,24 @@ export const guardarFamilia = (declaracion: string, modalidad: Modalidad, person
   rpc<void>('conta_renta_familia_guardar', { p_declaracion: declaracion, p_modalidad: modalidad, p_personas: paraGuardar(personas) })
 export const ponerResponsable = (declaracion: string, quien: string | null) => rpc<void>('conta_renta_responsable', { p_declaracion: declaracion, p_quien: quien })
 
-export interface Presentacion { dia: string; resultadoCents: number; justificante: string }
+export interface Presentacion { dia: string; resultadoCents: number; justificante: string; /** REN20 · Por qué no tiene el visto bueno del cliente. */ sinVisto?: string }
 export const mover = (declaracion: string, paso: string, p?: Presentacion) =>
-  rpc<void>('conta_renta_mover', { p_declaracion: declaracion, p_paso: paso, p_dia: p?.dia ?? null, p_resultado_cents: p?.resultadoCents ?? null, p_justificante: p?.justificante || null })
+  p?.sinVisto ? presentarSinVisto(declaracion, paso, p, p.sinVisto)
+    : rpc<void>('conta_renta_mover', { p_declaracion: declaracion, p_paso: paso, p_dia: p?.dia ?? null, p_resultado_cents: p?.resultadoCents ?? null, p_justificante: p?.justificante || null })
+/** REN20 · Con el motivo de no tener el visto bueno del cliente (20261225T2300_c47bxi_ren20). */
+const presentarSinVisto = (declaracion: string, paso: string, p: Presentacion, motivo: string) =>
+  rpc<void>('conta_renta_presentar', { p_declaracion: declaracion, p_paso: paso, p_dia: p.dia, p_resultado_cents: p.resultadoCents, p_justificante: p.justificante || null, p_sin_visto: motivo })
+
+/** Por qué se dio por presentada sin el visto bueno, para poder volver a dejarla así: al sacarla de «Presentada» se borra. Las de antes de pedirlo no lo tienen apuntado. */
+export const motivoSinVisto = async (declaracion: string) => {
+  const r = await filas<{ presentada_sin_visto: string | null }>(tabla('conta_renta_declaracion').select('presentada_sin_visto').eq('id', declaracion).limit(1), 'La renta')
+  return r[0]?.presentada_sin_visto ?? 'Ya estaba presentada'
+}
 
 /** «Deshacer» un cambio de paso: vuelve al de antes con los días que llevaba allí (al mover, la base pone el contador a cero). */
-export async function devolver(r: RentaMesa, paso: string): Promise<boolean> {
+export async function devolver(r: RentaMesa, paso: string, sinVisto?: string): Promise<boolean> {
   const p = r.estado === 'presentada' && r.presentada_at && r.resultado_cents != null
-    ? { dia: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(r.presentada_at)), resultadoCents: r.resultado_cents, justificante: r.justificante ?? '' }
+    ? { dia: new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(r.presentada_at)), resultadoCents: r.resultado_cents, justificante: r.justificante ?? '', sinVisto }
     : undefined
   await mover(r.id, paso, p)
   if (!r.registro_id || !r.paso_desde) return false

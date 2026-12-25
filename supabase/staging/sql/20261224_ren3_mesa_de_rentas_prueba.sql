@@ -99,7 +99,7 @@ begin
   begin perform public.conta_renta_mover(d1, pasop); raise exception 'PRUEBA REN3 · 5: presentada sin día.'; exception when others then if sqlerrm not like '%el día y el resultado%' then raise; end if; end;
   begin perform public.conta_renta_mover(d1, pasop, date '2025-06-01', 0); raise exception 'PRUEBA REN3 · 5: presentada antes de acabar el año.'; exception when others then if sqlerrm not like '%no vale para la renta%' then raise; end if; end;
   begin perform public.conta_renta_mover(d1, gen_random_uuid()); raise exception 'PRUEBA REN3 · 5: vale cualquier paso.'; exception when others then if sqlerrm not like '%no es del embudo%' then raise; end if; end;
-  perform public.conta_renta_mover(d1, pasop, date '2026-05-10', -41237, 'CSV inventado');
+  perform public.conta_renta_presentar(d1, pasop, date '2026-05-10', -41237, 'CSV inventado', 'Prueba');
   select * into r from public.conta_renta_lista(c, 2025) l where l.id = d1;
   if r.estado <> 'presentada' or r.resultado_cents <> -41237 or (r.presentada_at at time zone 'Europe/Madrid')::date <> date '2026-05-10' or r.paso_id <> pasop then raise exception 'PRUEBA REN3 · 5: %', r; end if;
   begin perform public.conta_renta_familia_guardar(d1, 'individual', '[]'); raise exception 'PRUEBA REN3 · 5: cambia una presentada.'; exception when others then if sqlerrm not like '%ya está presentada%' then raise; end if; end;

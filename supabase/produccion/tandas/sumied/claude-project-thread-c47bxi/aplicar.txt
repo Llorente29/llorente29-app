@@ -1,7 +1,9 @@
-# REN18 · La tarea con la guía de Renta, para Anny y Julio, en Sumied y en Bitrix24 (la pidió Julio, 25/12). Rama claude/project-thread-c47bxi.
-# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. (REN14 a REN17 ya están en producción.)
+# REN20 · Una renta no pasa a «Presentada» sin el visto bueno del cliente o su motivo. Rama claude/project-thread-c47bxi.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. (REN14 a REN18 ya están en producción.)
 #
-#   2100  AÑADE una tarea del CRM del despacho, sus once pasos y su copia en Bitrix24. No cambia ninguna fila que ya exista, no escribe a ningún cliente
-#         y no toca nada del camino del pedido.
+#   2300  AÑADE una columna vacía a conta_renta_declaracion y una función.
+#   2305  CAMBIA conta_renta_mover, con la misma firma: exige el visto bueno o el motivo.
+#   No cambia ninguna fila, no mira ni toca cobros, no escribe a ningún cliente y no toca nada del camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
-supabase/migrations/20261225T2100_c47bxi_ren18_tarea_guia.sql
+supabase/migrations/20261225T2300_c47bxi_ren20_presentar_con_motivo.sql
+supabase/migrations/20261225T2305_c47bxi_ren20_presentar_con_visto.sql
