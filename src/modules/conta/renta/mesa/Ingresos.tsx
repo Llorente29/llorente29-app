@@ -48,6 +48,8 @@ function leerCampo(c: CampoIngreso, escrito: string): { valor?: number | string 
   if (c.tipo === 'opcion') return { valor: escrito }
   if (!t) return {}
   if (c.tipo === 'si') return { valor: 1 }
+  if (c.tipo === 'fecha') return /^(19|20)\d\d-\d\d-\d\d$/.test(t) ? { valor: t } : `«${c.texto}»: esa fecha no vale.`
+  if (c.tipo === 'texto') { const x = c.forma ? t.toUpperCase().replace(/[^A-Z0-9,]/g, '') : t.slice(0, 60); return c.forma && !c.forma.es.test(x) ? `«${c.texto}»: ${c.forma.mal}.` : { valor: x } }
   if (c.tipo === 'numero') return /^\d{1,4}$/.test(t) && Number(t) <= c.maximo! ? { valor: Number(t) } : `«${c.texto}»: escribe un número entero${c.maximo! < 1000 ? ` hasta ${c.maximo}` : ''}.`
   const v = leerCentimos(t)
   return v == null ? `«${c.texto}» no es un importe: escríbelo como 1.234,56.` : { valor: v }
@@ -56,6 +58,7 @@ function leerCampo(c: CampoIngreso, escrito: string): { valor?: number | string 
 function Campo({ c, ejercicio, valor, alCambiar }: { c: CampoIngreso; ejercicio: number; valor: string; alCambiar: (t: string) => void }) {
   if (c.tipo === 'si') return <label className="tar-check mesa-nombre"><input type="checkbox" checked={valor === '1'} onChange={(e) => alCambiar(e.target.checked ? '1' : '')} /><span>{c.texto}{c.ayuda && <small className="tar-gris"> {c.ayuda}</small>}</span></label>
   if (c.tipo === 'opcion') return <label className="tn-campo mesa-nombre"><span>{c.texto}</span><select className="tar-select" value={valor} onChange={(e) => alCambiar(e.target.value)}>{opcionesDe(c, ejercicio, valor).map((o) => <option key={o.valor} value={o.valor}>{o.texto}</option>)}</select></label>
+  if (c.tipo === 'fecha' || c.tipo === 'texto') return <label className="tn-campo"><span>{c.texto}</span><input className="tar-input" type={c.tipo === 'fecha' ? 'date' : 'text'} autoComplete="off" value={valor} onChange={(e) => alCambiar(e.target.value)} />{c.ayuda && <small className="tar-gris">{c.ayuda}</small>}</label>
   const entero = c.tipo === 'numero'
   return (
     <label className="tn-campo"><span>{c.texto}</span>

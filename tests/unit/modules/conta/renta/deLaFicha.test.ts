@@ -44,6 +44,30 @@ describe('de la ficha al fichero', () => {
     expect(d.xml).toContain(RC)
     expect(d.xml).toContain('<IMP1L49>300.00</IMP1L49>')
   })
+  it('ventas: con lo apuntado sale; sin ello, dice qué falta', () => {
+    const ventas = [{ clase: 'accion', venta: 900_000, compra: 600_000, nombre: 'Inventada Uno SA' }, { clase: 'fondo', venta: 500_000, compra: 450_000, nif: 'V00000000' }, { clase: 'inmueble', venta: 20_000_000, compra: 15_000_000, referencia: RC, comprada: '2005-03-04', vendida: '2025-06-10' }]
+    const { r, d } = deTodo(hacienda((h) => { h.ingresos.listas.ventas = ventas }))
+    expect([d.faltan, d.noCabe]).toEqual([[], []])
+    expect(d.xml).toContain(`<RESINGDEV>${(r.resultado! / 100).toFixed(2)}</RESINGDEV>`)
+    const sin = deTodo(hacienda((h) => { h.ingresos.listas.ventas = ventas.map(({ clase, venta, compra }) => ({ clase, venta, compra })) })).d
+    expect(sin.faltan).toEqual(['De qué empresa eran las acciones de la venta 1', 'El NIF del fondo de la venta 2', 'La referencia catastral y cuándo se compró y se vendió la casa de la venta 3'])
+  })
+  it('un alquiler, con lo que tiene Hacienda de la casa', () => {
+    const { d } = deTodo(hacienda((h) => {
+      h.casas = [{ referencia: RC, direccion: 'CL INVENTADA 2', municipio: 'MADRID', uso: 'alquilada', catastral: 10_000_000, construccion: 6_000_000, revisado: true, propiedad: 100, dias: 365, compra: { fecha: '2010-05-05', coste: 15_000_000, gastos: 1_000_000, mejoras: 0, heredada: false } }]
+      h.ingresos.listas.casas = [{ uso: 'alquilada', alquiler: 1_200_000, gastos: 130_000, interesesYReparaciones: 90_000, reparaciones: 40_000, construccion: 9_600_000, reduccion: '60', contrato: '2020-01-01', inquilinos: '22222222J' }]
+    }))
+    expect([d.faltan, d.noCabe]).toEqual([[], []])
+    expect(d.xml).toContain('<TANIFARREND1>22222222J</TANIFARREND1>')
+  })
+  it('la maternidad: los meses se saben si son todos; si no, se piden', () => {
+    const hijo: PersonaRenta = { id: 'h', papel: 'descendiente', nombre: 'Hija Inventada', nacimiento: '2025-04-10', fallecimiento: '', discapacidad: null, comunidad: '' }
+    const con = (meses: number) => deTodo(hacienda((h) => { h.titular!.sexo = 'M'; h.todoElAnio = 'cotizando'; h.hijos = [{ nif: '', nombre: 'HIJA INVENTADA', nacimiento: '2025-04-10', sexo: 'M', deLosDos: false, recienNacido: true, otro: null } as unknown as DatosFiscales['hijos'][number]]; h.ingresos.listas.hijos = [{ meses }] }), [yo, hijo]).d
+    expect([con(9).faltan, con(9).noCabe]).toEqual([[], []])
+    expect(con(9).xml).toContain('<MESPE4>1</MESPE4>')
+    expect(con(9).xml).not.toContain('<MESPE3>')
+    expect(con(5).faltan).toEqual(['Los meses de maternidad y de guardería de cada hijo'])
+  })
   it('una casa que no es la de Hacienda se pide: no se le pone otra referencia', () => {
     const { d } = deTodo(hacienda((h) => { h.ingresos.listas.casas = [{ uso: 'disposicion', dias: 365, catastral: 5_000_000 }] }))
     expect(d.xml).toBeNull()

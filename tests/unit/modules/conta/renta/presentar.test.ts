@@ -37,8 +37,8 @@ describe('el fichero oficial', () => {
     expect(d.faltan).toEqual(['Su NIF', 'Su fecha de nacimiento', 'Su sexo, como consta en el DNI', 'Su estado civil el 31/12/2025', 'La cuenta para domiciliar el pago'])
   })
   it('lo que aún no se sabe escribir lo dice en vez de dejarlo fuera', () => {
-    const d = declarar({ entrada: { ...CASOS.sueldo.entrada, '0004': 10_00 }, datos: { deduccionesMadrid: { donativos: 5_000 }, arrastres: [{ tipo: 'gp_ahorro', ejercicio: 2024, importe: 10_000 }] } as never })
-    expect(d).toMatchObject({ xml: null, faltan: [], noCabe: ['Pérdidas de años anteriores', 'Deducciones de la Comunidad de Madrid', 'Sueldo en especie'] })
+    const d = declarar({ entrada: { ...CASOS.sueldo.entrada, '0004': 10_00 }, datos: { deduccionesMadrid: { gastosDeArrendador: 5_000 }, arrastres: [{ tipo: 'gasto_inmueble', ejercicioOrigen: 2024, importe: 10_000, clave: 'casa' }] } as never })
+    expect(d).toMatchObject({ xml: null, faltan: [], noCabe: ['Sueldo en especie', 'Deducción de Madrid: gastos de alquilar una vivienda', 'Gastos o aportaciones que quedaron pendientes de otros años'] })
   })
   it('de un alquiler, la hipoteca, los donativos y los hijos pide lo que Hacienda va a pedir', () => {
     const d = declarar({ entrada: { ...CASOS.sueldo.entrada, '0723': 10_00 }, datos: { inmueblesAlquilados: [{ ingresos: 600_000, gastos: 0, reduccion: 60 }], viviendaHabitual: [{ pagado: 1_000 }], maternidad: [{ meses: 12 }] }, todoElAnio: 'cotizando' })

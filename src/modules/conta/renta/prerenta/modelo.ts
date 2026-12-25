@@ -13,7 +13,7 @@ import type { CasaAnterior } from '@/modules/conta/renta/anterior/modelo100'
 import { comunidadDe, MADRID, nombreComunidad } from '@/modules/conta/renta/mesa/comunidades'
 import { calculaLasDe } from '@/modules/conta/renta/motor/deduccionesComunidad'
 import { cuantosApuntados, NADA_APUNTADO, paraElMotor, parteDeLosHijos, type Apuntado } from './apuntado'
-import { APARTADOS, deduccionDonativos, hayIngresos, ingresosParaElMotor, SIN_INGRESOS, todoVisto } from './ingresos'
+import { APARTADOS, deduccionDonativos, hayIngresos, ingresosParaElMotor, SIN_INGRESOS, todoVisto, type AlquilerApuntado, type VentaApuntada } from './ingresos'
 import { armarConjunta, type Familiar, type Miembro } from '@/modules/conta/renta/motor/tributacion'
 import type { ModulosDelAnio } from '@/modules/conta/estimacion/modulosRenta'
 import { edadAlCierre, textoResultado, type Modalidad, type PersonaRenta } from '@/modules/conta/renta/mesa/modelo'
@@ -60,7 +60,7 @@ export interface DetallePrerenta {
   faltan: string[]; notas: string[]
 }
 /** REN23 · Lo que recibió el motor y lo que devolvió, para el fichero oficial: tiene que salir de lo mismo que la cifra. */
-export interface CalculoDeUno { entrada: Casillas; datos: Datos; resultado: Casillas }
+export interface CalculoDeUno { entrada: Casillas; datos: Datos; resultado: Casillas; ventas?: VentaApuntada[]; alquileres?: AlquilerApuntado[] }
 export interface CalculoPrerenta { suyo: CalculoDeUno; conyuge: CalculoDeUno | null; /** Lo que devolvió con la conjunta, solo si se presenta así. */ conjunta: Casillas | null; comunidad: string; /** Los hijos y los mayores que han contado, por el orden del motor. */ hijos: PersonaRenta[]; mayores: PersonaRenta[] }
 export interface ResultadoPrerenta { resultado: number | null; reglas: number; detalle: DetallePrerenta; calculo?: CalculoPrerenta }
 
@@ -231,7 +231,7 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
         miembros.push({ entrada: suEntrada, datos: suMiembro })
         const susDatosDelMotor: Datos = { ...suMiembro, ...suParte(parte) }, suResultado = declarar(suEntrada, susDatosDelMotor, delConyuge.donativos, !!delOtro!.sueltos.donativosFieles)
         elOtro = suResultado['0670'] ?? 0
-        calculoDelOtro = { entrada: suEntrada, datos: susDatosDelMotor, resultado: suResultado }
+        calculoDelOtro = { entrada: suEntrada, datos: susDatosDelMotor, resultado: suResultado, ventas: delConyuge.ventas, alquileres: delConyuge.alquileres }
       }
       const u = armarConjunta({ miembros: miembros as [Miembro] | [Miembro, Miembro], descendientes: hijosDe, ascendientes: mayoresDe }, p)
       if ('sinConjunta' in u) notas.push(`Sin comparar con la conjunta: ${u.sinConjunta}.`)
@@ -249,7 +249,7 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
     const v = enConjunta && conjunta ? conjunta : c, de = (...k: string[]) => k.reduce((s, x) => s + (v[x] ?? 0), 0)
     return {
       resultado: v['0670'] ?? 0, reglas: p.ejercicio,
-      calculo: { suyo: { entrada, datos, resultado: c }, conyuge: calculoDelOtro, conjunta: enConjunta ? conjunta : null, comunidad: vive.comunidad.toUpperCase(), hijos: hijosQueCuentan, mayores: mayoresQueCuentan },
+      calculo: { suyo: { entrada, datos, resultado: c, ventas: suyos.ventas, alquileres: suyos.alquileres }, conyuge: calculoDelOtro, conjunta: enConjunta ? conjunta : null, comunidad: vive.comunidad.toUpperCase(), hijos: hijosQueCuentan, mayores: mayoresQueCuentan },
       detalle: {
         ...base, porque: null, rendimiento: de('0231', '1482', '1558'), cuota: v['0595'] ?? 0, retenciones: de('0596', '0597', '0598', '0599', '0600', '0603'), imputado: de('0155'), alquileres: de('0156'),
         ...(v['0025'] ? { trabajo: v['0025'] } : {}), ...(v['0460'] ? { ahorro: v['0460'] } : {}), ...(comparacion ? { comparacion } : {}), ...(completos && !faltan.length ? { completa: true } : {}),

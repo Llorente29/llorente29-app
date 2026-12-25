@@ -35,11 +35,12 @@ async function leerDelModelo131(cuenta: string, id: string, ejercicio: number, e
   }
 }
 
-/** REN24 · «1 653.2», con su sección, si en ese año solo tuvo un epígrafe. Con varios no se elige: el fichero dirá que falta. */
-function epigrafeDe(e: DatosEstimacion, ejercicio: number): (string | null)[] {
-  const de = e.actividades.filter((a) => (!a.inicio || a.inicio <= `${ejercicio}-12-31`) && (!a.fin || a.fin >= `${ejercicio}-01-01`)).map((a) => a.iae)
-  const unico = new Set(de).size === 1 ? de[0] : null
-  return unico && /^[123]_\d+$/.test(unico) ? [`${unico[0]} ${codigoIae(unico)}`] : [null]
+/** REN24 · El epígrafe de cada actividad de sus libros, por su orden: «1 653.2», con la sección. De lo que está sin asignar, el de la única que tuvo ese año; con varias no se elige, y el fichero dirá que falta. */
+function epigrafesDe(e: DatosEstimacion, actividades: readonly ActividadRenta[], ejercicio: number): (string | null)[] {
+  const escrito = (iae: string | null | undefined) => (iae && /^[123]_\d+$/.test(iae) ? `${iae[0]} ${codigoIae(iae)}` : null)
+  const delAnio = new Set(e.actividades.filter((a) => (!a.inicio || a.inicio <= `${ejercicio}-12-31`) && (!a.fin || a.fin >= `${ejercicio}-01-01`)).map((a) => a.iae))
+  const unico = delAnio.size === 1 ? [...delAnio][0] : null
+  return actividades.map((a) => escrito(a.actividadId ? e.actividades.find((x) => x.id === a.actividadId)?.iae : unico))
 }
 
 /** La pre-renta de una persona: lee sus libros, los pasa a su declaración (la abre si no la tenía), trae lo que falte de Hacienda, calcula y lo guarda. No lanza: dice el porqué. */
@@ -59,7 +60,7 @@ export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPr
       const no = porQueNoSePasa(x.renta, ejercicio)
       if (no) return { ...hecha, porque: no }
       empresas.push({ id, ...x, modulos: undefined, reciente })
-      epigrafes.push(...epigrafeDe(e, ejercicio))
+      epigrafes.push(...epigrafesDe(e, x.renta.actividades, ejercicio))
     }
     const deHacienda = async () => {
       if (!conHacienda || !hecha.declaracion) return
