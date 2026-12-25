@@ -826,7 +826,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
       edades: [datos.edad, ...(datos.conjunta === 'matrimonio' && datos.edadConyuge != null ? [datos.edadConyuge] : [])],
       grados: [datos.discapacidad?.grado ?? 0, ...(datos.conjunta === 'matrimonio' ? [datos.discapacidadConyuge?.grado ?? 0] : [])],
       hijos: datos.descendientes ?? [], mayores: datos.ascendientes ?? [], baseImponible: Math.max(0, v('0435')) + v('0460'), baseLiquidable: bLG + v('0510'),
-      minimo: v('0520'), minimoHijos: v('0514'), minimoEstatal: v('0519'), baseAhorro: v('0460'), estatalCoche: v('0607'), cuotaIntegra: v('0546'), cuotaEstatal: v('0545'), tipoMedio: v('0534') + v('0535'),
+      minimo: v('0520'), minimoHijos: v('0514'), minimoPropio: v('0512'), minimoEstatal: v('0519'), baseAhorro: v('0460'), baseLiquidableAhorro: v('0510'), estatalCoche: v('0607'), cuotaIntegra: v('0546'), cuotaEstatal: v('0545'), tipoMedio: v('0534') + v('0535'), tipoMedioAutonomico: v('0535'),
       otrasDeducciones: suma('0548', '0551', '0553', '0555', '0557', '0503', '0559', '0509', '0561', '0584', '0563', '0566', '1115', '9564'),
     }) : []
     for (const x of propias) pon(x.casilla, x.importe, x.como)

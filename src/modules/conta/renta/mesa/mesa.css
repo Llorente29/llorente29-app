@@ -25,6 +25,7 @@
 .mesa-persona > .mesa-quitar { position: absolute; top: -4px; right: 8px; }
 .mesa-persona .mesa-nombre { grid-column: 1 / -1; }
 .mesa-persona:has(> .mesa-quitar) .mesa-nombre { padding-right: 36px; }
+.mesa-persona > .emb-dos ~ .emb-dos, .mesa-persona > .mesa-filtros { margin-top: 12px; }
 @media (max-width: 560px) { .mesa-gente label > small { grid-column: 2; } .mesa-aparte { padding: 16px; } }
 .mesa-abrir:focus { outline: none; }
 .mesa-explica { margin: 0; font-size: var(--s-t-s); }

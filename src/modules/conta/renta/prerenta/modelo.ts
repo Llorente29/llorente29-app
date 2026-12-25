@@ -19,7 +19,7 @@ import { edadAlCierre, textoResultado, type PersonaRenta } from '@/modules/conta
 /** El primer ejercicio que se puede estimar: antes de 2025 las cifras eran otras. */
 export const PRIMER_EJERCICIO = 2025
 /** Los módulos, desde 2026: la tabla de 2025 no está cargada. */
-const PRIMERO_CON_MODULOS = 2026
+export const PRIMERO_CON_MODULOS = 2026
 
 export interface EmpresaPrerenta { actividades: readonly ActividadRenta[]; pagos: PagosDelAnio; /** Alguna actividad empezó ese año o el anterior. */ reciente: boolean; /** En módulos: sus actividades, del modelo 131. */ modulos?: ModulosDelAnio }
 export interface EntradaPrerenta {
@@ -131,6 +131,9 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
 
   notas.push(...delMotor.notas, ...e.empresas.flatMap((x) => x.modulos?.notas ?? []))
 
+  if (apuntado.agrarias.length && !e.empresas.some((x) => x.modulos)) notas.push('Lo apuntado del campo en módulos no cuenta: su actividad va por estimación directa, con sus libros.')
+  if (apuntado.agrarias.length && e.empresas.some((x) => x.modulos)) notas.push('Lo del campo, con los índices y las reducciones de 2026 y lo apuntado en «Quiosco o campo».')
+
   // ── El cálculo ──
   const base = { rendimiento: 0, cuota: null as number | null, retenciones, pagado, previsto4T, estimado, imputado: casas?.imputado ?? 0, alquileres: casas?.alquileres ?? 0, sin130, ...(modelo ? { modelo } : {}), faltan, notas }
   const nada = (porque: string, rendimiento = actividades.reduce((s, a) => s + (a.casillas['0224'] ?? 0), 0)): ResultadoPrerenta => ({ resultado: null, reglas: p.ejercicio, detalle: { ...base, porque, rendimiento } })
@@ -140,12 +143,15 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   const [primera, ...resto] = actividades
   const modulos = e.empresas.flatMap((x) => x.modulos?.actividades ?? []), faltas = e.empresas.flatMap((x) => x.modulos?.faltas ?? [])
   if (faltas.length) return nada(`En módulos. ${faltas.join(' ')}`)
-  if (!primera && !modulos.length) return nada('No hay ingresos ni gastos que calcular.')
+  // Lo del campo cuenta una vez, y solo si está en módulos: en directa sale de sus libros.
+  const agrarias = e.empresas.some((x) => x.modulos) ? apuntado.agrarias : []
+  if (!primera && !modulos.length && !agrarias.length) return nada('No hay ingresos ni gastos que calcular.')
   const entrada: Casillas = { ...(primera ? entradaMotor(primera) : {}), ...delMotor.entrada, '0599': retenciones, '0604': pagado + estimado + (previsto4T ?? 0), ...(casas?.imputado ? { '0155': casas.imputado } : {}), ...(casas?.alquileres ? { '0156': casas.alquileres } : {}) }
   const datos: Datos = {
     ...(vive.comunidad === 'ceuta' ? { actividadEnCeuta: true } : {}),
     edad: (yo && edadAlCierre(yo.nacimiento, e.ejercicio)) ?? 40, ccaa: vive.comunidad.toUpperCase(), ...(primera ? { modalidad: primera.modalidad } : {}), ...delMotor.datos,
     ...(modulos.length ? { modulos: modulos.map((x) => ({ ...x, ceuta: vive.comunidad === 'ceuta' })) } : {}),
+    ...(agrarias.length ? { agrarias } : {}),
     ...((yo?.discapacidad ?? 0) >= 33 ? { discapacidad: { grado: yo!.discapacidad! } } : {}),
     ...(resto.length ? { actividades: resto.map((a) => ({ casillas: entradaMotor(a), modalidad: a.modalidad })) } : {}),
     ...(conEdad.length ? { descendientes: conEdad.map((x) => ({ ...x, parte })) } : {}),
@@ -154,8 +160,8 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   try {
     const sinCeuta = calcular(entrada, datos, p).casillas
     // La deducción va sobre lo que gana allí: el rendimiento de la actividad ya reducido, que sale del primer cálculo.
-    const c = enCeutaOMelilla ? calcular(entrada, { ...datos, ceutaMelilla: { zona: 'ceuta_melilla', general: (sinCeuta['0235'] ?? 0) + (sinCeuta['1484'] ?? 0) } }, p).casillas : sinCeuta
-    return { resultado: c['0670'] ?? 0, reglas: p.ejercicio, detalle: { ...base, porque: null, rendimiento: (c['0231'] ?? 0) + (c['1482'] ?? 0), cuota: c['0595'] ?? 0 } }
+    const c = enCeutaOMelilla ? calcular(entrada, { ...datos, ceutaMelilla: { zona: 'ceuta_melilla', general: (sinCeuta['0235'] ?? 0) + (sinCeuta['1484'] ?? 0) + (sinCeuta['1560'] ?? 0) } }, p).casillas : sinCeuta
+    return { resultado: c['0670'] ?? 0, reglas: p.ejercicio, detalle: { ...base, porque: null, rendimiento: (c['0231'] ?? 0) + (c['1482'] ?? 0) + (c['1558'] ?? 0), cuota: c['0595'] ?? 0 } }
   } catch (x) { return nada((x as Error).message) }
 }
 
