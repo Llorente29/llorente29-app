@@ -27,7 +27,10 @@ const abrir = async ({ estado = 'pide_clave', guardado = {}, hash = `#${T}`, x =
     if (estado !== 'pide_clave') return dar({ ok: true, ...MARCA, estado })
     if (!b.clave) return dar({ ok: true, ...MARCA, estado })
     if (b.clave !== '000T') return dar({ ok: true, ...MARCA, estado: 'clave_mal', quedan: 4 - s.fallos++ })
-    if (b.accion === 'entrar') return dar({ ok: true, ...MARCA, estado: 'dentro', nombre: 'Ana Inventada Ruiz', ejercicio: 2026, caduca_at: '2027-02-10T10:00:00Z', respuestas: s.respuestas, enviado_at: s.enviado_at, papeles: s.papeles })
+    if (b.accion === 'entrar') return dar({ ok: true, ...MARCA, estado: 'dentro', nombre: 'Ana Inventada Ruiz', ejercicio: 2026, visto: s.visto ?? null, caduca_at: '2027-02-10T10:00:00Z', respuestas: s.respuestas, enviado_at: s.enviado_at, papeles: s.papeles })
+    if (b.accion === 'aprobar' && s.cambiada) return dar({ ok: false, frase: 'Tu asesoría acaba de cambiar algo de tu renta. Vuelve a abrir el enlace para verlo.' }, 400)
+    if (b.accion === 'aprobar') return dar({ ok: true, estado: 'dentro', visto: { ...s.visto, aprobado_at: '2027-04-12T10:00:00Z' } })
+    if (b.accion === 'duda') return dar({ ok: true, estado: 'dentro', visto: { ...s.visto, duda: b.duda, duda_at: '2027-04-12T10:00:00Z' } })
     if (b.accion === 'pedir') return dar({ ok: true, estado: 'dentro', papel: `00000000-0000-4000-8000-${String(s.pedidas.length).padStart(12, '0')}`, subir: 'http://base.invalid/subir', tipo: b.tipo, ...(s.nombre = b.nombre, {}) })
     if (b.accion === 'hecho' && s.nombre === 'roto.pdf') return dar({ ok: false, frase: 'Ese fichero no es un PDF ni una foto que se pueda abrir. Prueba con otro.' }, 400)
     if (b.accion === 'guardar' || b.accion === 'enviar') s.respuestas = b.respuestas
@@ -78,6 +81,18 @@ try {
   const b = await abrir({ guardado: { respuestas: s.respuestas, enviado_at: '2027-01-12T10:00:00Z', papeles: [{ id: 'x', pregunta: 'trabajo', nombre: 'nominas.pdf', bytes: 2_400_000, visto: true }] }, x: { viewport: { width: 1280, height: 900 } } })
   await b.entrar(); await b.p.getByText('Nos lo mandaste el 12 de enero').waitFor(); assert.equal(await b.p.getByLabel('Tu fecha de nacimiento').inputValue(), '1980-05-01')
   await b.p.getByText('tu asesoría ya lo ha abierto').waitFor(); assert.equal(await b.p.getByRole('button', { name: 'Quitar nominas.pdf' }).count(), 0); await foto(b.p, '5-otro-dia', false)
+  // REN16 · Con su renta hecha, lo primero es el resultado y el precio: pregunta, la aprueba y puede seguir subiendo algo.
+  const visto = { id: '00000000-0000-4000-8000-00000000000a', resultado_cents: -131240, precio_cents: 9000, modalidad: 'conjunta', nota: 'Te devuelven más que el año pasado por tus dos hijos.', aprobado_at: null, duda: null, duda_at: null }
+  const v = await abrir({ guardado: { visto } })
+  await v.entrar(); await v.p.getByRole('heading', { name: 'Tu renta de 2026 está lista' }).waitFor(); await v.p.getByText('Hacienda te devuelve').waitFor(); await v.p.getByText('1.312,40 €').waitFor(); await v.p.getByText('90 €', { exact: true }).waitFor()
+  await foto(v.p, '6-lista')
+  await v.p.getByRole('button', { name: 'Enviar mi duda' }).click(); await v.p.getByRole('alert').getByText('Escribe tu duda.').waitFor()
+  await v.p.getByLabel('¿Tienes alguna duda antes?').fill('¿Está puesto mi hijo pequeño?'); await v.p.getByRole('button', { name: 'Enviar mi duda' }).click(); await v.p.getByText('Hemos recibido tu duda').waitFor()
+  v.s.cambiada = true; await v.p.getByRole('button', { name: 'Apruebo mi renta' }).click(); await v.p.getByRole('alert').getByText('acaba de cambiar algo').waitFor(); v.s.cambiada = false
+  await v.p.getByRole('button', { name: 'Apruebo mi renta' }).click(); await v.p.getByText('Aprobada el 12 de abril').waitFor(); assert.equal(await v.p.getByRole('button', { name: 'Apruebo' }).count(), 0)
+  assert.equal(v.s.pedidas.at(-1).visto, visto.id); await foto(v.p, '7-aprobada')
+  await v.p.getByRole('button', { name: 'Ver lo que contesté' }).click(); await v.p.getByLabel('Tu fecha de nacimiento').waitFor()
+  const w = await abrir({ guardado: { visto: { ...visto, resultado_cents: 15005, nota: null, modalidad: 'individual' } } }); await w.entrar(); await w.p.getByText('Te toca pagar a Hacienda').waitFor(); await w.p.getByText('150,05 €').waitFor()
   for (const [e, dice] of [['caducado', 'ha caducado'], ['bloqueado', 'se ha bloqueado'], ['cerrado', 'ya está cerrada'], ['no_existe', 'no existe']]) await (await abrir({ estado: e })).p.getByRole('alert').getByText(dice).waitFor()
   await (await abrir({ hash: '' })).p.getByRole('alert').getByText('no está completo').waitFor()
   assert.deepEqual(errores, [])

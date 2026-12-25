@@ -143,3 +143,6 @@
 .mesa-precio p { margin: 0; font-size: var(--s-t-s); } .mesa-precio .mesa-total b { font-size: 20px; font-weight: var(--s-peso-fuerte); font-variant-numeric: tabular-nums; }
 .mesa-precio dl { display: grid; gap: 6px; width: 100%; margin: 0; font-size: var(--s-t-s); } .mesa-precio dl > div { display: flex; justify-content: space-between; gap: 12px; } .mesa-precio dt { color: var(--s-apoyo); } .mesa-precio dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .mesa-cambiar { display: grid; gap: 12px; width: 100%; } .mesa-cambiar select, .mesa-cambiar input:not([type='checkbox']) { width: 100%; min-width: 0; } .mesa-marca { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: var(--s-t-s); }
+
+/* REN16 · El visto bueno del cliente. */
+.mesa-duda { width: 100%; margin: 0; padding: 10px 12px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; font-size: var(--s-t-s); white-space: pre-line; overflow-wrap: anywhere; } .mesa-duda b { display: block; font-weight: var(--s-peso-medio); }

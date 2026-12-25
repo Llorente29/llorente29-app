@@ -2072,6 +2072,16 @@
   "pestana": "Renta · Tarifas de Renta"
  },
  {
+  "id": "renta.recordatorios",
+  "etiqueta": "Recordatorios de Renta",
+  "icono": "impuestos",
+  "ruta": "renta/recordatorios",
+  "prefijos": [
+   "renta/recordatorios"
+  ],
+  "pestana": "Renta · Recordatorios de Renta"
+ },
+ {
   "id": "renta.ejemplos",
   "etiqueta": "Ejemplos inventados",
   "icono": "impuestos",

@@ -26,6 +26,7 @@ import * as pre from '@/modules/conta/renta/prerenta/api'
 import { fraseDePrerentas, PRIMERO_CON_MODULOS, PRIMER_EJERCICIO, textoAproximado, type HechaPrerenta } from '@/modules/conta/renta/prerenta/modelo'
 import { PRIMERO_CON_TARIFAS } from '@/modules/conta/renta/tarifas/modelo'
 import PrecioEnPanel from '@/modules/conta/renta/tarifas/PrecioEnPanel'
+import VistoEnPanel from '@/modules/conta/renta/visto/VistoEnPanel'
 import AbrirRentas from './AbrirRentas'
 import DarPorPresentada from './DarPorPresentada'
 import { cuantosApuntados, type Apuntado } from '@/modules/conta/renta/prerenta/apuntado'
@@ -127,9 +128,9 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
     ...c, tarjetas: c.tarjetas.filter((t) => (!pasoPedido || t.paso.id === pasoPedido.id) && (!conTarea || (!t.paso.cierre && (t.tarea?.plazo === 'vencidas' || t.tarea?.plazo === 'hoy')))),
   })) : M.cols), [M.cols, pasoPedido, conTarea])
   // REN6 · Lo que toca con cada una. Los clientes sin renta abierta se ven en «Clientes»: aquí solo hacen falta los que la tienen.
-  const { cols, rentas, sabe, prerentas, enlaces, autonomos, leyendoLoDemas } = M
+  const { cols, rentas, sabe, prerentas, enlaces, vistos, autonomos, leyendoLoDemas } = M
   const clientes = useMemo(() => (leyendoLoDemas ? [] : clientesDe({ cols, rentas, sabe, prerentas, candidatos: [], conocidos: [], autonomos, ejercicio })), [leyendoLoDemas, cols, rentas, sabe, prerentas, autonomos, ejercicio])
-  const guia = useMemo(() => siguientesDe({ enlaces, clientes, rentas, cols, ...fechasDe(ejercicio, ahora) }), [enlaces, clientes, rentas, cols, ejercicio, ahora])
+  const guia = useMemo(() => siguientesDe({ enlaces, vistos, clientes, rentas, cols, ...fechasDe(ejercicio, ahora) }), [enlaces, vistos, clientes, rentas, cols, ejercicio, ahora])
   const vistas = useMemo(() => ordenar(filtrar(pedidas, filtro), orden), [pedidas, filtro, orden])
   const quitarFiltros = () => { setFiltro(SIN_FILTRO); poner({ paso: null, tareas: null }) }
   const filas = useMemo(() => enLista(vistas, orden), [vistas, orden])
@@ -202,7 +203,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   })
   const hacerLoQueToca = (r: RentaMesa, t: TarjetaEmbudo, s: Siguiente) => {
     if (s.accion === 'calcular') calcularUna(r)
-    else if (s.accion === 'revisar') { const z = document.getElementById('mesa-papeles'); z?.scrollIntoView({ behavior: 'smooth', block: 'start' }); z?.focus({ preventScroll: true }) }
+    else if (s.accion === 'revisar' || s.accion === 'duda') { const z = document.getElementById(s.accion === 'duda' ? 'mesa-visto' : 'mesa-papeles'); z?.scrollIntoView({ behavior: 'smooth', block: 'start' }); z?.focus({ preventScroll: true }) }
     else if (s.accion === 'mover') { const a = siguientePaso(M.pasos, t.paso); if (a) mover(t, a) }
     else if (s.accion === 'confirmar') {
       const c = clientes.find((x) => x.declaracion === r.id)
@@ -376,6 +377,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
             )}>
             <PapelesEnPanel key={abierta.id} cuenta={cuenta} r={abierta} ejercicio={ejercicio} ocupado={ocupado} hacer={hacer} alPasar={(personas, e) => setMandado({ r: abierta, personas, e })} />
             {ejercicio >= PRIMERO_CON_TARIFAS && <PrecioEnPanel key={`precio-${abierta.id}`} cuenta={cuenta} r={abierta} ejercicio={ejercicio} ocupado={ocupado} hacer={hacer} />}
+            {ejercicio >= PRIMERO_CON_TARIFAS && <VistoEnPanel key={`visto-${abierta.id}`} cuenta={cuenta} r={abierta} v={M.vistos.get(abierta.id) ?? null} ejercicio={ejercicio} pre={M.prerentas.get(abierta.id)?.resultado_cents ?? null} ocupado={ocupado} hacer={hacer} />}
             <SabeEnPanel r={abierta} s={M.sabe.get(abierta.id) ?? null} ejercicio={ejercicio} libros={guia.get(tarjeta.id)?.libros ?? false} />
             {ejercicio >= PRIMER_EJERCICIO && abierta.estado !== 'presentada' && abierta.estado !== 'rectificada' && <PrerentaEnPanel p={M.prerentas.get(abierta.id) ?? null} ocupado={ocupado} alCalcular={() => calcularUna(abierta)} />}
             {ejercicio >= PRIMER_EJERCICIO && <IngresosEnPanel cuenta={cuenta} r={abierta} alCambiar={(personas, de) => setIngresos({ r: abierta, personas, de })} />}
@@ -395,7 +397,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
         {campo && <ApuntarCampo nombre={nombreRenta(campo.r)} ejercicio={ejercicio} personas={campo.personas} alGuardar={(a) => guardarCampo(campo.r, campo.personas, a)} cerrar={() => setCampo(null)} />}
         {deducciones && <ApuntarDeducciones nombre={nombreRenta(deducciones.r)} ejercicio={ejercicio} comunidad={comunidadDe(deducciones.r, deducciones.personas)} personas={deducciones.personas} alGuardar={(a) => guardarDeducciones(deducciones.r, deducciones.personas, a)} cerrar={() => setDeducciones(null)} />}
         {familia && <EditarFamilia nombre={nombreRenta(familia.r)} ejercicio={ejercicio} modalidad={familia.r.modalidad} personas={familia.personas} alGuardar={(m, ps) => guardarFamilia(familia.r, m, ps)} cerrar={() => setFamilia(null)} />}
-        {presentando && <DarPorPresentada nombre={nombreRenta(presentando.r)} ejercicio={ejercicio} ocupado={ocupado} alSeguir={(p) => void moverYa(presentando.r, presentando.a, p)} cerrar={() => setPresentando(null)} />}
+        {presentando && <DarPorPresentada aprobado={M.vistos.get(presentando.r.id)?.aprobado_at ? M.vistos.get(presentando.r.id)!.resultado_cents : null} nombre={nombreRenta(presentando.r)} ejercicio={ejercicio} ocupado={ocupado} alSeguir={(p) => void moverYa(presentando.r, presentando.a, p)} cerrar={() => setPresentando(null)} />}
         {menu && <MenuCelda menu={menu} cerrar={() => setMenu(null)} />}
         {tostada && <Tostada tostada={tostada} cerrar={callar} />}
       </div>

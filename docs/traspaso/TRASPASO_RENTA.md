@@ -63,7 +63,13 @@ En Renta › Tarifas (`/conta/renta/tarifas`) se cambian los precios con IVA, el
 - **Reservar** cuenta por el día en que la renta se confirma; sin confirmar, hoy. El descuento de familia va sobre el precio con el suplemento de la conjunta, y se marca a mano.
 - **Un precio a mano no se mueve** aunque cambie la tabla. Con algo escrito en «lo que Sumied no calcula» no hay precio hasta que lo pone una persona.
 - Cada cambio de la tabla es una fila nueva de `conta_renta_tarifa`: vale la última. Un ejercicio sin tabla hereda la del anterior.
-- **Falta** (Julio, 25/12): que el cliente apruebe el precio en su enlace. Lo aprobado se guardará como precio fijo.
+
+## El visto bueno del cliente y los recordatorios (REN16 y REN17, 25/12)
+- **Enseñársela:** en el panel, «Su visto bueno» pone en el enlace del cliente el resultado (se propone el de la pre-renta y lo confirma una persona), el precio y una nota. El mensaje se copia y lo manda una persona.
+- **El cliente** la aprueba o escribe una duda. Avisa a quien lleva la renta. En la ficha del CRM no va ninguna cifra.
+- **Lo aprobado es lo que veía:** cada vez que se le enseña es una fila de `conta_renta_visto`, y solo vale la última. Al aprobar, el precio queda fijo en `conta_renta_precio`. Si después cambian la modalidad o el precio, el panel lo dice.
+- **Falta el pago** en ese mismo enlace, al aprobar (Julio, 25/12). Toca cobros: se habla antes con «Autonomos».
+- **Recordatorios** (Renta › Recordatorios): NACEN APAGADOS y solo los enciende un administrador del CRM, que ve antes el correo y a cuántos les tocaría. Van a quien está en «Papeles pedidos» sin contestar o en «Por aprobar el cliente» sin aprobar ni preguntar, con un enlace que vale. Salen por el correo conectado al CRM, en laborables de 10 a 13 (`conta_renta_recordar_pasada`, cron `conta-renta-recordatorios`).
 
 ## La renta del año anterior (REN5, 24/12)
 «Traer rentas de 2025» en la mesa y en el inicio: se eligen los PDF del modelo 100 presentado (o un fichero de lote con las ya leídas, `TIPO_LOTE` en `anterior/lote.ts`), se ve qué trae cada uno y de quién es, y solo al confirmar se guardan en `conta_renta_anterior` (NIF + ejercicio). El PDF se lee en el navegador. Código en `src/modules/conta/renta/anterior/`.

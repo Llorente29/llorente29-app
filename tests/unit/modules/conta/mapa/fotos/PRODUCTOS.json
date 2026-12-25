@@ -881,6 +881,15 @@
     ]
    },
    {
+    "id": "renta.recordatorios",
+    "etiqueta": "Recordatorios de Renta",
+    "icono": "impuestos",
+    "ruta": "renta/recordatorios",
+    "prefijos": [
+     "renta/recordatorios"
+    ]
+   },
+   {
     "id": "renta.ejemplos",
     "etiqueta": "Ejemplos inventados",
     "icono": "impuestos",

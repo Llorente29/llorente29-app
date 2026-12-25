@@ -144,6 +144,7 @@ import RentaPage from '@/modules/conta/renta/pantalla/RentaPage'
 import RentaMesaPage from '@/modules/conta/renta/mesa/MesaPage'
 import RentaClientesPage from '@/modules/conta/renta/clientes/ClientesPage'
 import RentaTarifasPage from '@/modules/conta/renta/tarifas/TarifasPage'
+import RentaRecordatoriosPage from '@/modules/conta/renta/recordatorios/RecordatoriosPage'
 import RentaInicioPage from '@/modules/conta/renta/inicio/InicioPage'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import NotificacionesPage from '@/modules/conta/notificaciones/NotificacionesPage'
@@ -442,6 +443,8 @@ export const contaModule: ModuleDefinition = {
     { path: 'renta/clientes', element: enMarco(<RentaClientesPage />, '') },
     // REN15 · Lo que cuesta cada renta, y cambiarlo.
     { path: 'renta/tarifas', element: enMarco(<RentaTarifasPage />, '') },
+    // REN17 · Los recordatorios a los clientes, apagados de fábrica.
+    { path: 'renta/recordatorios', element: enMarco(<RentaRecordatoriosPage />, '') },
     // REN6 · Se entra por el inicio; con ?ficha= (avisos y tareas ya enviados) sigue yendo a la mesa.
     { path: 'renta', element: enMarco(<RentaInicioPage />, '') },
     // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).
