@@ -1,0 +1,3 @@
+# CRM · Otros correos · la vuelta atrás: quita las tres funciones y la tabla (se pierden los correos puestos a mano, que son informativos).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-1uklro.sql
+supabase/vuelta-atras/20261225T1600_uklro_otros_correos.down.sql

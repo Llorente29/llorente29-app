@@ -1,0 +1,3 @@
+# CRM · Otros correos en la ficha del equipo · la 1600 (solo añade: una tabla y tres funciones) y su prueba detrás, en ROLLBACK y con correos inventados.
+supabase/migrations/20261225T1600_uklro_otros_correos.sql
+supabase/staging/sql/20261225_uklro_otros_correos_prueba.sql

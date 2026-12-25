@@ -16,6 +16,8 @@ export type CampoPropio = 'nombre' | 'correo' | 'cargo' | 'movil' | 'foto'
 
 /** Una fila de conta_crm_personas. */
 export interface FilaEquipo {
+  /** Sus otros correos (conOtrosCorreos): solo informativos. */
+  otros_correos?: OtroCorreo[]
   clave: string; user_id: string | null; bitrix_id: string | null; nombre: string | null; correo: string | null
   cargo: string | null; departamento_id: string | null; departamento: string | null; telefono: string | null; movil: string | null
   foto_ruta: string | null; con_acceso: boolean; es_jefe: boolean; grupo: GrupoEquipo; ultima_conexion: string | null
@@ -67,11 +69,24 @@ export function personaDeUsuario(equipo: readonly PersonaEquipo[], userId: strin
 
 const normal = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('es-ES')
 
+/** Otro correo de la persona, solo informativo. `unido`: es el de un usuario unido a ella y no se quita a mano. */
+export interface OtroCorreo { correo: string; unido: boolean }
+export interface FilaOtroCorreo extends OtroCorreo { clave: string }
+
+/** Pone a cada persona sus otros correos, sin repetir el principal. */
+export function conOtrosCorreos(equipo: readonly PersonaEquipo[], filas: readonly FilaOtroCorreo[]): PersonaEquipo[] {
+  return equipo.map((p) => {
+    const principal = p.correo?.trim().toLowerCase()
+    const otros = filas.filter((f) => f.clave === p.clave && f.correo !== principal).map(({ correo, unido }) => ({ correo, unido }))
+    return otros.length ? { ...p, otros_correos: otros } : p
+  })
+}
+
 /** Filtra por lo escrito: nombre, cargo, departamento, correo o teléfono, sin tildes ni mayúsculas. */
 export function buscar(equipo: readonly PersonaEquipo[], texto: string): PersonaEquipo[] {
   const q = normal(texto.trim())
   if (!q) return [...equipo]
-  return equipo.filter((p) => [p.nombre, p.cargo, p.departamento, p.departamento_bitrix, p.correo, p.telefono, p.movil].some((v) => v && normal(v).includes(q)))
+  return equipo.filter((p) => [p.nombre, p.cargo, p.departamento, p.departamento_bitrix, p.correo, p.telefono, p.movil, ...(p.otros_correos ?? []).map((c) => c.correo)].some((v) => v && normal(v).includes(q)))
 }
 
 export interface BloqueEquipo { id: string; titulo: string; personas: PersonaEquipo[] }
