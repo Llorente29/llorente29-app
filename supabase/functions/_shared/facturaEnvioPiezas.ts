@@ -8,6 +8,7 @@
 // servidor en nombre de quien mandó el cargo (conta_envio_factura_nota_empezar).
 
 import { lineaAparte } from "./cobro/avisoDeCargo.ts";
+import type { Herramientas } from "./cobro/facturaRecibo.ts";
 import { cuentaPuedeSalir } from "./puerta.ts";
 import { MARCAS } from "./marcas.ts";
 import { cerrojoMarca } from "../send-email/marca.ts";
@@ -179,29 +180,23 @@ export function piezasDeEnvioDeExtra(srv: Servicio): Piezas {
   });
 }
 
-/**
- * C5 · Lo que necesita rematarFacturasDeRecibos para mandar la factura de una nota al cobrarse: el último cerrojo
- * (FACTURA_NOTA_REAL: las empresas, por comas, cuyas facturas de notas salen solas; lo pone Julio) y el envío.
- */
-export function envioDeNotas(srv: Servicio): { real: string | undefined; enviar: (factura: string) => Promise<{ enviado: boolean; texto: string }> } {
-  const p = piezasDeEnvioDeNota(srv);
-  return {
-    real: Deno.env.get("FACTURA_NOTA_REAL"),
-    enviar: async (factura) => {
-      const r = await enviarFacturaQbo(p, factura, false, "Sumied");
-      return { enviado: r.enviado, texto: r.texto };
-    },
-  };
+/** ¿Está conectado el envío automático de facturas de la empresa? (Ajustes › Ejercicio; nace desconectado.) Si no se puede leer, lanza. */
+async function envioSoloConectado(srv: Servicio, empresa: string): Promise<boolean> {
+  const { data, error } = await srv.rpc("conta_envio_solo_conectado", { p_company: empresa });
+  if (error) throw new Error(error.message);
+  return data === true;
 }
 
-/** TE3c · Igual que envioDeNotas, para las facturas de las notas de trabajo extra (mismo cerrojo FACTURA_NOTA_REAL). */
-export function envioDeExtras(srv: Servicio): { real: string | undefined; enviar: (factura: string) => Promise<{ enviado: boolean; texto: string }> } {
-  const p = piezasDeEnvioDeExtra(srv);
-  return {
-    real: Deno.env.get("FACTURA_NOTA_REAL"),
-    enviar: async (factura) => {
-      const r = await enviarFacturaQbo(p, factura, false, "Sumied");
-      return { enviado: r.enviado, texto: r.texto };
-    },
-  };
-}
+const envioCon = (srv: Servicio, p: Piezas): NonNullable<Herramientas["notas"]> => ({
+  conectado: (empresa) => envioSoloConectado(srv, empresa),
+  enviar: async (factura) => {
+    const r = await enviarFacturaQbo(p, factura, false, "Sumied");
+    return { enviado: r.enviado, texto: r.texto, limite: r.limite, reconectar: r.reconectar };
+  },
+});
+
+/** C5 · Lo que necesita rematarFacturasDeRecibos para mandar la factura de una nota: el botón de la empresa y el envío. */
+export const envioDeNotas = (srv: Servicio) => envioCon(srv, piezasDeEnvioDeNota(srv));
+
+/** TE3c · Lo mismo para las facturas de las notas de trabajo extra (el mismo botón). */
+export const envioDeExtras = (srv: Servicio) => envioCon(srv, piezasDeEnvioDeExtra(srv));

@@ -3,7 +3,8 @@
 // QF2c (20/12) · CON LA LLAVE DE EMITIR ENCENDIDA (conta_qbo_solo.emitir, y quién firma en actuar_como), de noche emite sola: apunta el mes,
 // arma el lote con el mismo armado que la pantalla, deja fuera con su porqué lo que necesita una persona, lee ERP10 (F27) y pide la emisión
 // (_shared/factura/solo/vuelta.ts); la base emite con su trabajo de siempre. Después hace los PDF (mismo modelo) y, con la llave de enviar
-// encendida, los envía por el camino de siempre (_shared/factura/solo/rematar.ts). De 10:00 a 12:00 (conta_qbo_solo_rematar_despertar), { rematar: true }: solo PDF y envíos (40 de cada como mucho por llamada).
+// encendida, los envía por el camino de siempre (_shared/factura/solo/rematar.ts). De 10:00 a 12:00 (conta_qbo_solo_rematar_despertar), { rematar: true }: solo PDF y envíos.
+// Cada llamada hace unas pocas facturas y pide la siguiente (sin tope por mañana); el parte sale con las cifras de la tanda entera.
 // Solo con x-cron-secret: con la sesión de una persona, siempre el parte en seco. Las dos llaves nacen APAGADAS: sin ellas, lo de QF2b.
 //
 // QF2b (19/12) · LA VUELTA DIARIA EN SECO de la emisión sola de QBO (qbo_enero/QF2_diseno.md). Con la llave de emitir apagada NO EMITE NI
@@ -25,7 +26,8 @@ import { armarYLoteDelMes, leerElLote, loteDelMes, type LoteDelMes } from "../_s
 import { parteDelLote } from "../_shared/factura/parteSolo.ts";
 import { anioDeNumeracion, emitidaDeLaBase } from "../_shared/factura/loteQbo/lote.ts";
 import { emitirSola, parteEmitido, type PiezasVuelta, type Rematado, type ResultadoVuelta } from "../_shared/factura/solo/vuelta.ts";
-import { rematar } from "../_shared/factura/solo/rematar.ts";
+import { leerTandaQbo, rematar, sumarTanda, type TandaQbo } from "../_shared/factura/solo/rematar.ts";
+import { despuesDeContestar, pedirSiguiente } from "../_shared/cadena.ts";
 import { emisorQbo } from "../_shared/factura/emisorQbo.ts";
 import { facturaQboPdf, type DatosFacturaQbo } from "../_shared/facturaQboPdf.ts";
 import { enviarFacturaQbo, type Empezado } from "../_shared/facturaQboEnviar.ts";
@@ -74,9 +76,19 @@ Deno.serve(async (req) => {
     if (b.rematar === true && !emitir) return json({ ok: true, mes, emitir, enviar, nada: "llave de emitir apagada: sin remate" });
     // QF2c · La llave de emitir encendida y de noche (x-cron-secret): emite sola. Con sesión, siempre el parte en seco.
     if (emitir && deCron && b.noche === true) {
-      const r = await vueltaQueEmite(srv, { companyId, cuenta: String(co.account_id), mes, hoy: noche, enviar, soloRematar: b.rematar === true, secreto });
-      await srv.rpc("encolar_alerta", { p_kind: "qbo_emitir_solo_parte", p_subject: r.asunto, p_message: r.mensaje, p_debounce_kind: `qbo_emitir_solo_parte-${companyId}-${noche}-${new Date().getUTCHours()}`,
-        p_debounce_window: "20 hours", p_account_id: null, p_location_id: null, p_brand_id: null, p_severity: r.malo ? "critico" : "aviso" });
+      const r = await vueltaQueEmite(srv, { companyId, cuenta: String(co.account_id), mes, hoy: noche, enviar, soloRematar: b.rematar === true, secreto, tanda: b.rematar === true ? leerTandaQbo(b.tanda) : null });
+      const parte = (asunto: string, mensaje: string, malo: boolean, fin: string) => srv.rpc("encolar_alerta", { p_kind: "qbo_emitir_solo_parte", p_subject: asunto, p_message: mensaje, p_debounce_kind: `qbo_emitir_solo_parte-${companyId}-${noche}-${new Date().getUTCHours()}${fin}`,
+        p_debounce_window: "20 hours", p_account_id: null, p_location_id: null, p_brand_id: null, p_severity: malo ? "critico" : "aviso" });
+      // Una llamada encadenada no manda parte: lo manda la última, con todo. La vuelta que emite, sí (dice lo que ha pedido).
+      const encadenada = b.rematar === true && b.tanda != null;
+      if (!r.sigue || b.rematar !== true) await parte(r.asunto, r.mensaje, r.malo, encadenada ? "-fin" : "");
+      if (r.sigue) {
+        despuesDeContestar((async () => {
+          const porque = await pedirSiguiente({ url: `${SUPABASE_URL}/functions/v1/conta-qbo-emitir-solo`, headers: { Authorization: `Bearer ${ANON}`, "x-cron-secret": secreto },
+            cuerpo: { company_id: companyId, mes, noche: true, rematar: true, tanda: r.tanda } });
+          if (porque) await parte(`Emisión sola de ${nombre} (${mes}): los envíos se han parado`, `No se ha podido pedir la llamada siguiente (${porque}).\n\n${r.mensaje}`, true, "-parada");
+        })(), "conta-qbo-emitir-solo");
+      }
       return json({ ok: true, mes, emitir, enviar, parte: r });
     }
 
@@ -112,10 +124,10 @@ Deno.serve(async (req) => {
     return json({ ok: true, mes, emitir, enviar, parte });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);
-    // De noche nadie mira la respuesta (net.http_post no espera): un fallo deja su aviso interno.
-    if (deCron && b.noche === true) {
+    // De noche nadie mira la respuesta (net.http_post no espera): un fallo deja su aviso interno. El de una llamada encadenada lo da la que la pidió.
+    if (deCron && b.noche === true && b.tanda == null) {
       await srv.rpc("encolar_alerta", { p_kind: "qbo_emitir_solo_parte", p_subject: `Parte de la emisión sola de ${nombre} (${mes}): ha fallado la vuelta`, p_message: `La vuelta en seco de hoy ha fallado: ${msg}\n\nNo ha salido ni se ha emitido nada.`,
-        p_debounce_kind: `qbo_emitir_solo_fallo-${companyId}-${noche}`, p_debounce_window: "20 hours", p_account_id: null, p_location_id: null, p_brand_id: null, p_severity: "critico" }).catch(() => undefined);
+        p_debounce_kind: `qbo_emitir_solo_fallo-${companyId}-${noche}`, p_debounce_window: "20 hours", p_account_id: null, p_location_id: null, p_brand_id: null, p_severity: "critico" });
     }
     return json({ error: msg }, 500);
   }
@@ -128,8 +140,8 @@ type Srv = any;
 const msgDe = (e: unknown) => (e instanceof Error ? e.message : String(e));
 const QUIEN = "Sumied (emisión sola)";
 const ESPERA_MS = 60_000;
-/** PDF y envíos como mucho por llamada (el tiempo de una función es limitado); lo demás, en el despertar siguiente. */
-const TOPE = 40;
+/** Pasado este tiempo, una llamada no empieza otra factura: contesta antes de los 150 segundos en que se cortaría. */
+const REMATE_MS = 90_000;
 
 /** Llama a otra edge function como la vuelta: clave anónima (para la puerta de JWT) y el secreto del cron. */
 async function edge(nombre: string, secreto: string, cuerpo: Fila): Promise<Fila> {
@@ -179,7 +191,7 @@ async function deLaVuelta(srv: Srv, companyId: string, mes: string): Promise<{ i
   return { ids, estado: ultimo ? String(ultimo.estado) : null, texto: ultimo?.mensaje == null ? null : String(ultimo.mensaje) };
 }
 
-async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; mes: string; hoy: string; enviar: boolean; soloRematar: boolean; secreto: string }) {
+async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; mes: string; hoy: string; enviar: boolean; soloRematar: boolean; secreto: string; tanda: TandaQbo | null }) {
   const { companyId, cuenta, mes } = o;
   const fallos: string[] = [];
   const { data: emp } = await srv.from("company").select("legal_name, trade_name, tax_id, fiscal_street_type, fiscal_street, fiscal_number, fiscal_extra, fiscal_postal_code, fiscal_city, email, phone, logo_path")
@@ -256,12 +268,19 @@ async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; 
           try { return { ok: true as const, e: (await como(srv, companyId, mes, "envio_empezar", { factura: inv })) as unknown as Empezado }; }
           catch (e) { return { ok: false as const, porque: msgDe(e) }; }
         }), id, false, QUIEN) : null,
-        tope: TOPE,
+        saltar: new Set(o.tanda?.apartadas ?? []),
+        hasta: Date.now() + REMATE_MS,
       }, { estado: v.estado, texto: v.texto });
     }
-  } catch (e) { fallos.push(`no he podido hacer los PDF o los envíos: ${msgDe(e)}`); }
+  } catch (e) {
+    // Una llamada encadenada que falla la vuelve a pedir la anterior, que sabe lo que lleva la tanda.
+    if (o.tanda) throw e;
+    fallos.push(`no he podido hacer los PDF o los envíos: ${msgDe(e)}`);
+  }
 
-  const p = parteEmitido({ empresa: nombre, mes, vuelta, rematado, fallos });
-  const malo = fallos.length > 0 || vuelta?.estado === "parado" || rematado?.trabajo === "fallo" || (rematado?.pdfFallos.length ?? 0) > 0;
-  return { ...p, malo, vuelta, rematado };
+  const t = rematado ? sumarTanda(o.tanda, rematado) : null;
+  rematado = t?.rematado ?? null;
+  const p = parteEmitido({ empresa: nombre, mes, vuelta, rematado, fallos, sigue: t?.sigue });
+  const malo = fallos.length > 0 || vuelta?.estado === "parado" || rematado?.trabajo === "fallo" || (rematado?.pdfFallos.length ?? 0) > 0 || (rematado?.corte ?? null) !== null;
+  return { ...p, malo, vuelta, rematado, sigue: t?.sigue === true, tanda: t?.tanda ?? null };
 }

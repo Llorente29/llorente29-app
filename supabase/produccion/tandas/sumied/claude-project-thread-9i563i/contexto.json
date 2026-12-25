@@ -1,0 +1,8 @@
+{
+ "_que": "Días de espera antes de facturar una nota de cargo y envío automático de facturas con su botón · contexto medido en producción (solo lectura) con la consulta del workflow (analizar.mjs sql-contexto). La 2200 añade una columna vacía, una tabla y siete funciones, pone los 5 días en una fila de ajustes (la empresa de Anny) y cambia en caliente siete funciones. conta_cobrado_sin_factura_vigilar cuenta como camino solo porque la llama su cron de cada mañana. Nada en el camino del pedido. Necesita «autorizo» por esa fila y por ese cron.",
+ "medido": "2026-12-25T19:40Z",
+ "tanda": {
+  "supabase/migrations/20261225T2200_9i563i_espera_y_envio_automatico.sql": "ed82c29bc997f9ff7950ae417cc66663"
+ },
+ "contexto": {"tablas":["public.conta_gestoria_ajustes"],"funciones":["public._conta_cobrado_sin_factura(uuid,date)","public._conta_crm_cobro_marca(uuid)","public.conta_cobrado_sin_factura_vigilar(date)","public.conta_cobro_seguir(uuid)","public.conta_envio_factura_extra_empezar(uuid)","public.conta_envio_factura_nota_empezar(uuid)","public.conta_extra_nota_seguir(uuid)"],"filas":{"public.conta_gestoria_ajustes":4},"otras":{},"camino":{"tablas":[],"funciones":["public.conta_cobrado_sin_factura_vigilar(date)"]},"usos":{},"registro":[]}
+}

@@ -1,5 +1,5 @@
 // C7b · «Notas de cargo» de la ficha: nota, mes, importe, estado, factura y lo que debe. La marca «Factura pendiente» sale en la
-// fila; con más de un día hábil de retraso, también un aviso arriba.
+// fila; si ya pasó el día en que debía salir, también un aviso arriba.
 // C7b3 · «Añadir cargo»: un cargo extra contra el mandato que el cliente ya tiene. Se elige el mes en que entra
 // (la misma regla que «Trabajo extra»: useMesDelCobro); no cobra nada: la nota se aprueba y sale con los cerrojos de siempre (Revisar el cobro).
 import { useState } from 'react'
@@ -135,7 +135,7 @@ export default function SeccionNotasCargo({ ctx }: { ctx: ContextoFicha }) {
       )}
       {tarde.length > 0 && (
         <p className="eq-error" role="alert">
-          {tarde.length === 1 ? `La nota ${tarde[0].numero} está cobrada y lleva más de un día hábil sin factura.` : `${tarde.length} notas cobradas llevan más de un día hábil sin factura.`}
+          {tarde.length === 1 ? `La nota ${tarde[0].numero} está cobrada y ya pasó el día en que debía salir su factura.` : `${tarde.length} notas cobradas ya pasaron el día en que debía salir su factura.`}
         </p>
       )}
       {notas.length === 0 ? <p className="fc-tenue">Este cliente no tiene notas de cargo emitidas.</p> : (

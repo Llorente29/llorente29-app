@@ -26,14 +26,19 @@ import { datosQboDeRecibo } from "./qboDeRecibo.ts";
 import { idsDeLinea, montarDatosSumied } from "./facturaSumiedDatos.ts";
 import { enviarFacturaVenta, type EntornoCorreo } from "../facturaVentaEnviar.ts";
 import { cuentaPuedeSalir } from "../puerta.ts";
-import { empresaEnLista } from "./frenos.ts";
+import { FALLO_PASAJERO } from "../facturaQboEnviar.ts";
 
 type Fila = Record<string, unknown>;
 const BUCKET = "conta-documentos";
 const s = (v: unknown): string | null => (v === null || v === undefined || v === "" ? null : String(v));
 const n = (v: unknown) => Number(v ?? 0);
-/** Cuántas facturas se rematan como mucho en una pasada (el resto, en la siguiente). */
-export const TOPE_POR_PASADA = 40;
+/**
+ * Cuántas facturas se rematan como mucho en UNA llamada: hacer su PDF y mandarla gasta procesador, y una función tiene 2 segundos.
+ * No es un tope por noche: las que quedan salen seguidas, en la llamada siguiente (pasadaFacturas.ts).
+ */
+export const TOPE_POR_PASADA = 8;
+/** De cuántas en cuántas se preguntan las facturas por su id (van en la dirección de la petición, que tiene un largo máximo). */
+const TROZO = 100;
 
 export interface Herramientas {
   // deno-lint-ignore no-explicit-any
@@ -43,12 +48,32 @@ export interface Herramientas {
   correo: EntornoCorreo;
   /**
    * C5 · La factura de una NOTA DE CARGO (recibo con número NC-…) sale por el camino de «Enviar las facturas» (el Gmail de la
-   * empresa, su firma, el registro del envío), no por el de arriba. `real`: el secreto FACTURA_NOTA_REAL (las empresas, por
-   * comas, cuyas facturas de notas salen solas a sus clientes: lo pone Julio). `enviar`: manda una factura y dice cómo ha ido.
+   * empresa, su firma, el registro del envío), no por el de arriba. `conectado`: si el envío automático de la empresa está conectado
+   * (Ajustes › Ejercicio; nace desconectado y solo lo mueve el administrador de Sumied). `enviar`: manda una factura y dice cómo ha ido.
    */
-  notas?: { real: string | undefined; enviar: (factura: string) => Promise<{ enviado: boolean; texto: string }> };
+  notas?: { conectado: (empresa: string) => Promise<boolean>; enviar: (factura: string) => Promise<ResultadoEnvio> };
 }
-export interface Rematadas { pdfs: number; enviadas: number; sinEnviar: string[]; fallos: string[] }
+export interface ResultadoEnvio { enviado: boolean; texto: string; /** Gmail ha puesto un límite. */ limite?: boolean; /** Google ya no acepta el permiso. */ reconectar?: boolean }
+export interface Opciones {
+  /** Cuántas como mucho en esta llamada. */
+  tope?: number;
+  /** Las que ya han fallado o no han salido en esta misma tanda: no se vuelven a intentar hasta la próxima lectura. */
+  saltar?: ReadonlySet<string>;
+  /** Hora (ms) a la que se deja de empezar otra. */
+  hasta?: number;
+}
+export interface Rematadas {
+  pdfs: number; enviadas: number; sinEnviar: string[]; fallos: string[];
+  /** Hechas y sin mandar porque el envío automático de la empresa está desconectado. */
+  desconectado: number;
+  /** Las que quedan para la llamada siguiente. */
+  quedan: number;
+  /** Las que en esta llamada han fallado o no han salido (para `saltar`). */
+  apartadas: string[];
+  /** Por qué no tiene sentido seguir hoy (límite de Gmail, permiso retirado), o null. */
+  corte: string | null;
+}
+export const sinRematar = (): Rematadas => ({ pdfs: 0, enviadas: 0, sinEnviar: [], fallos: [], desconectado: 0, quedan: 0, apartadas: [], corte: null });
 
 async function leer(q: PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<Fila[]> {
   const { data, error } = await q;
@@ -136,57 +161,102 @@ async function correoDelCliente(db: SupabaseClient, f: Fila): Promise<string | n
   return valido(gc?.correo);
 }
 
+/** Las facturas de esos ids, en el mismo orden, de cien en cien. */
+export async function leerFacturas(db: SupabaseClient, ids: string[]): Promise<Fila[]> {
+  const filas: Fila[] = [];
+  for (let i = 0; i < ids.length; i += TROZO) {
+    filas.push(...await leer(db.from("customer_invoice").select("id, account_id, company_id, party_id, status, doc_type, number_text, issue_date, due_date, base, tax, withholding_amount, total, customer, email_to, pdf_path, sent_at")
+      .in("id", ids.slice(i, i + TROZO)), "sus facturas"));
+  }
+  const por = new Map(filas.map((f) => [String(f.id), f]));
+  return ids.map((id) => por.get(id)).filter((f): f is Fila => !!f);
+}
+
+/** Las que ya se intentó mandar. Lo que solo fue un límite de Gmail o un permiso por renovar no cuenta: se vuelve a intentar. */
+async function yaIntentadas(db: SupabaseClient, ids: string[]): Promise<Set<string>> {
+  const r = new Set<string>();
+  for (let i = 0; i < ids.length; i += TROZO) {
+    for (const e of await leer(db.from("customer_invoice_event").select("invoice_id, kind, text").in("invoice_id", ids.slice(i, i + TROZO)).in("kind", ["enviada", "correo_no"]), "sus envíos")) {
+      if (e.kind === "enviada" || !FALLO_PASAJERO.test(String(e.text ?? ""))) r.add(String(e.invoice_id));
+    }
+  }
+  return r;
+}
+
+/** Una factura por rematar: lo que pinta su PDF y, si es de una nota, cómo se llama («nota NC-…»). */
+export interface PorRematar { factura: Fila; recibo: Fila; nota: string | null }
+
 /**
- * Las facturas de los recibos de una empresa que aún no tienen su PDF, o que
- * no se han intentado mandar nunca: su PDF y su envío. Idempotente: lo hecho no
- * se rehace (el PDF ya guardado, o un envío ya apuntado en su historial).
+ * El PDF y el envío de cada una, sin pasar del tope ni de la hora. Idempotente: lo hecho no se rehace (el PDF ya guardado, o un envío ya
+ * apuntado en su historial). La factura de una nota de cargo, en una cuenta de verdad, solo sale con el envío automático conectado; si no,
+ * se queda hecha, sin mandar y sin apuntar nada: sale cuando se conecte, o a mano.
  */
-export async function rematarFacturasDeRecibos(db: SupabaseClient, empresa: string, h: Herramientas): Promise<Rematadas> {
-  const out: Rematadas = { pdfs: 0, enviadas: 0, sinEnviar: [], fallos: [] };
-  const recibos = await leer(db.from("conta_recibo").select("id, party_id, mes, factura, confirmado_el, mandato_gc_id, invoice_id, numero, cargo_el, lineas")
-    .eq("company_id", empresa).not("invoice_id", "is", null).order("updated_at", { ascending: false }).limit(500), "los recibos facturados");
-  if (!recibos.length) return out;
-  const facturas = await leer(db.from("customer_invoice").select("id, account_id, company_id, party_id, status, doc_type, number_text, issue_date, due_date, base, tax, withholding_amount, total, customer, email_to, pdf_path, sent_at")
-    .in("id", recibos.map((r) => String(r.invoice_id))), "sus facturas");
-  const intentadas = new Set((await leer(db.from("customer_invoice_event").select("invoice_id").in("invoice_id", facturas.map((f) => String(f.id))).in("kind", ["enviada", "correo_no"]), "sus envíos"))
-    .map((e) => String(e.invoice_id)));
-  const porHacer = facturas.filter((f) => f.status === "emitida" && (!f.pdf_path || (!f.sent_at && !intentadas.has(String(f.id))))).slice(0, TOPE_POR_PASADA);
-  for (const f of porHacer) {
-    const r = recibos.find((x) => String(x.invoice_id) === String(f.id))!;
+export async function rematarLista(db: SupabaseClient, empresa: string, h: Herramientas, lista: PorRematar[], o: Opciones = {}): Promise<Rematadas> {
+  const out = sinRematar();
+  const emitidas = lista.filter((x) => x.factura.status === "emitida");
+  const intentadas = await yaIntentadas(db, emitidas.filter((x) => !x.factura.sent_at).map((x) => String(x.factura.id)));
+  const porMandar = (x: PorRematar) => !x.factura.sent_at && !intentadas.has(String(x.factura.id));
+  let abierto = true;
+  const deNota = emitidas.filter((x) => x.nota && porMandar(x));
+  if (deNota.length && await cuentaPuedeSalir(db, String(deNota[0].factura.account_id))) {
+    try { abierto = h.notas ? await h.notas.conectado(empresa) : false; } catch (e) {
+      // Si no se puede saber, no sale nada, y se dice.
+      abierto = false;
+      out.fallos.push(`No se ha podido leer si el envío automático está conectado, así que no ha salido ninguna: ${e instanceof Error ? e.message : String(e)}`);
+    }
+  }
+  const sale = (x: PorRematar) => porMandar(x) && (!x.nota || abierto);
+  out.desconectado = abierto ? 0 : deNota.length;
+  const porHacer = emitidas.filter((x) => !o.saltar?.has(String(x.factura.id)) && (!x.factura.pdf_path || sale(x)));
+  const tope = o.tope ?? TOPE_POR_PASADA;
+  for (let i = 0; i < porHacer.length; i++) {
+    if (i >= tope || (o.hasta !== undefined && i > 0 && Date.now() >= o.hasta)) { out.quedan = porHacer.length - i; break; }
+    const { factura: f, recibo: r, nota } = porHacer[i];
+    const id = String(f.id);
     try {
       if (!f.pdf_path) {
         f.pdf_path = await pdfDeFacturaDeRecibo(db, h, f, r);
         out.pdfs++;
       }
-      if (!f.sent_at && !intentadas.has(String(f.id)) && r.numero) {
-        // C5 · La factura de una nota de cargo: en una cuenta de verdad, solo si la empresa está en FACTURA_NOTA_REAL (lo
-        // abre Julio); si no, se queda sin mandar y sin apuntar nada (sale en la pasada siguiente, cuando se abra, o a mano
-        // desde «Enviar las facturas»). Por el camino de siempre: la base dice si sale (interruptor, Gmail, correo).
-        const deVerdad = await cuentaPuedeSalir(db, String(f.account_id));
-        if (deVerdad && !empresaEnLista(h.notas?.real, empresa)) {
-          out.sinEnviar.push(`La ${f.number_text} (nota ${r.numero}) no se ha mandado: las facturas de las notas de cargo de esta empresa aún no salen solas (las abre Julio). Se puede mandar desde «Enviar las facturas».`);
-          continue;
-        }
-        if (!h.notas) { out.sinEnviar.push(`La ${f.number_text} (nota ${r.numero}) no se ha mandado: falta el envío de las facturas de las notas.`); continue; }
-        const e = await h.notas.enviar(String(f.id));
-        if (e.enviado) out.enviadas++; else out.sinEnviar.push(e.texto);
+      if (!sale(porHacer[i])) continue;
+      if (nota) {
+        // C5 · Por el camino de siempre: la base dice si sale (envío automático, interruptor, Gmail, correo).
+        const e: ResultadoEnvio = h.notas ? await h.notas.enviar(id) : { enviado: false, texto: `La ${f.number_text} (${nota}) no se ha mandado: falta el envío de las facturas de las notas.` };
+        if (e.enviado) { out.enviadas++; continue; }
+        // Lo que contesta la base no siempre dice de qué factura es.
+        out.sinEnviar.push(e.texto.includes(String(f.number_text)) ? e.texto : `La ${f.number_text} (${nota}): ${e.texto}`);
+        out.apartadas.push(id);
+        if (e.limite || e.reconectar) { out.corte = e.texto; out.quedan = porHacer.length - i - 1; break; }
         continue;
       }
-      if (!f.sent_at && !intentadas.has(String(f.id))) {
-        const para = await correoDelCliente(db, f);
-        if (!para) {
-          const texto = `No se ha mandado la ${f.number_text}: su cliente no tiene correo (ni en la factura ni en GoCardless). Mándala desde su ficha cuando lo tengas.`;
-          await db.rpc("conta_venta_enviada", { p_id: f.id, p_para: null, p_texto: texto, p_detalle: { motivo: "sin_correo", solo: true }, p_quien_nombre: "Sumied" });
-          out.sinEnviar.push(texto);
-          continue;
-        }
-        // En la demo, al buzón de pruebas sin pasar por el freno de los correos (nº 53); en las de verdad, con él.
-        const e = await enviarFacturaVenta(db, f as never, para, "Sumied", h.correo, { demoSinFreno: true });
-        if (e.enviado) out.enviadas++; else out.sinEnviar.push(e.texto);
+      const para = await correoDelCliente(db, f);
+      if (!para) {
+        const texto = `No se ha mandado la ${f.number_text}: su cliente no tiene correo (ni en la factura ni en GoCardless). Mándala desde su ficha cuando lo tengas.`;
+        await db.rpc("conta_venta_enviada", { p_id: f.id, p_para: null, p_texto: texto, p_detalle: { motivo: "sin_correo", solo: true }, p_quien_nombre: "Sumied" });
+        out.sinEnviar.push(texto);
+        out.apartadas.push(id);
+        continue;
       }
+      // En la demo, al buzón de pruebas sin pasar por el freno de los correos (nº 53); en las de verdad, con él.
+      const e = await enviarFacturaVenta(db, f as never, para, "Sumied", h.correo, { demoSinFreno: true });
+      if (e.enviado) out.enviadas++; else { out.sinEnviar.push(e.texto); out.apartadas.push(id); }
     } catch (e) {
       out.fallos.push(`${f.number_text}: ${e instanceof Error ? e.message : String(e)}`);
+      out.apartadas.push(id);
     }
   }
   return out;
+}
+
+/** Las facturas de los recibos de una empresa que aún no tienen su PDF, o que no se han intentado mandar nunca. */
+export async function rematarFacturasDeRecibos(db: SupabaseClient, empresa: string, h: Herramientas, o: Opciones = {}): Promise<Rematadas> {
+  const recibos = await leer(db.from("conta_recibo").select("id, party_id, mes, factura, confirmado_el, mandato_gc_id, invoice_id, numero, cargo_el, lineas")
+    .eq("company_id", empresa).not("invoice_id", "is", null).order("updated_at", { ascending: false }).limit(500), "los recibos facturados");
+  if (!recibos.length) return sinRematar();
+  const por = new Map(recibos.map((r) => [String(r.invoice_id), r]));
+  const facturas = await leerFacturas(db, [...por.keys()]);
+  return await rematarLista(db, empresa, h, facturas.map((factura) => {
+    const recibo = por.get(String(factura.id))!;
+    return { factura, recibo, nota: recibo.numero ? `nota ${recibo.numero}` : null };
+  }), o);
 }

@@ -9,6 +9,8 @@
 //     (solo sale si su dominio está verificado en el servicio de correo) y a dónde van las respuestas.
 // R23s · Y POR DÓNDE SALEN: el Gmail de la empresa («Conectar con Google», EnvioPorGmail) o, la otra opción, el servicio
 // de correo de Sumied (para empresas sin Google o con su dominio verificado). La empresa elige una; al nacer, Gmail.
+// 25/12 · Y si las que Sumied emite sola salen solas: «Envío automático» (EnvioAutomatico), desconectado al nacer y solo del administrador
+// de Sumied.
 // Encender, apagar o guardar confirma o falla en pantalla (regla 8).
 
 import { useEffect, useState, type ChangeEvent } from 'react'
@@ -18,6 +20,7 @@ import { fechaLarga } from '@/modules/conta/lib/formato'
 import type { Quien } from '@/modules/conta/empresa/apartados'
 import { useGestoria } from '@/modules/conta/marco/nuevo/contexto'
 import { cambiarViaEnvio, encenderEnvio, guardarFirma, guardarTextoEnvio, leerAjusteEnvio, leerFirma, type AjusteEnvio, type FirmaEmpresa } from '@/modules/conta/services/enviarFacturasService'
+import { EnvioAutomatico } from '@/modules/conta/empresa/EnvioAutomatico'
 import { EnvioPorGmail } from '@/modules/conta/empresa/EnvioPorGmail'
 import { FirmaCorreoCampos } from '@/modules/conta/empresa/FirmaCorreoCampos'
 import { leerLogo } from '@/modules/conta/empresa/leerLogo'
@@ -117,6 +120,8 @@ export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; 
             ? <button type="button" className="cx-boton-sec" disabled={ocupado} onClick={() => { void cambiar(false) }}>Apagar el envío</button>
             : <button type="button" className="cx-boton" disabled={ocupado} onClick={() => { void cambiar(true) }}>Encender el envío</button>}
         </div>
+
+        <EnvioAutomatico companyId={quien.companyId} envioEncendido={on} />
 
         <h3 style={{ margin: '18px 0 8px', fontSize: 16 }}>Por dónde salen</h3>
         {a && a.via === 'gmail' && <EnvioPorGmail companyId={quien.companyId} a={a} quien={nombre} alCambiar={() => setVuelta((v) => v + 1)} />}

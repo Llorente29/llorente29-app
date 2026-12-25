@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { deudaCent, estadoNota, facturaPendiente, facturaTarde, importeNota, type NotaFila } from '@/modules/conta/crm/clientes/ficha/modeloNotas'
+import { deudaCent, estadoNota, facturaDebiaSalir, facturaPendiente, facturaTarde, importeNota, type NotaFila } from '@/modules/conta/crm/clientes/ficha/modeloNotas'
 
 const base: NotaFila = { id: 'a', numero: 'NC-2027-00001', mes: '2027-01', estado: 'cobrado', totalCent: 5300, cobrarCent: null, cargoEl: '2027-01-04', motivo: null, cobradoVistoAt: '2027-01-07T10:00:00Z', invoiceId: null, anuladaMotivo: null }
 
@@ -14,6 +14,14 @@ describe('notas de cargo de la ficha', () => {
     expect(facturaTarde(base, '2027-01-08')).toBe(false)
     expect(facturaTarde(base, '2027-01-11')).toBe(true)
     expect(facturaTarde({ ...base, invoiceId: 'f' }, '2027-02-01')).toBe(false)
+  })
+  it('con días de espera, no es tarde hasta que pasan', () => {
+    // cargo lunes 4/01, visto el 6/01, cinco días hábiles completos → sale el martes 12/01
+    const n = { ...base, cobradoVistoAt: '2027-01-06T03:19:00Z', esperaDias: 5 }
+    expect(facturaDebiaSalir(n)).toBe('2027-01-12')
+    expect(facturaTarde(n, '2027-01-12')).toBe(false)
+    expect(facturaTarde(n, '2027-01-13')).toBe(true)
+    expect(facturaDebiaSalir({ ...n, cobradoVistoAt: '2027-01-15T03:19:00Z' })).toBe('2027-01-18')
   })
   it('importe y deuda', () => {
     expect(importeNota({ ...base, cobrarCent: 5500 })).toBe(5500)

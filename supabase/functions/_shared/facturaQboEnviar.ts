@@ -77,6 +77,12 @@ export interface Resultado {
   reconectar?: boolean
 }
 
+/**
+ * Los fallos que se arreglan solos o al volver a conectar (los dos textos de `porGmail`): quien envía solo no los cuenta como un intento
+ * y vuelve a probar en la pasada siguiente.
+ */
+export const FALLO_PASAJERO = /Gmail ha puesto un límite de envíos|Google ya no deja a Sumied enviar/
+
 export function base64(bytes: Uint8Array): string {
   let s = ''
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000))

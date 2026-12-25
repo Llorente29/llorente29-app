@@ -54,6 +54,9 @@ async function simularEnvio(page: Page) {
       comprobado_at: '2026-12-01T08:05:00Z', comprobado_por: 'Admin Norte', motivo: null, conectado_at: '2026-12-01T07:55:00Z', conectado_por: 'Admin Norte' } as Fila,
     gmailPedidos: [] as Fila[],
     nombres: [] as Fila[],
+    // 25/12 · El envío automático: desconectado al nacer. `puede`: quien mira es el administrador de Sumied.
+    solo: { conectado: false, at: null, por: null, puede: false, pendientes: 0, espera_dias: 5, emision_apagada: false } as Fila,
+    solos: [] as Fila[],
   }
   const facturas = () => [
     { invoice_id: 'inv-101', serie: '1', cliente_codigo: 101, prueba: false, numero: '2026/1/2750', numero_n: 2750, fecha: '2026-12-01', total: 121, party_id: 'p101',
@@ -74,6 +77,13 @@ async function simularEnvio(page: Page) {
       encendido_por: e.encendido ? 'Admin Norte' : null, empresa_correo: 'gestoria@ejemplo.test', via: e.via, gmail: e.gmail },
     facturas: facturas(),
   }))
+  await page.route(/\/rest\/v1\/rpc\/conta_envio_solo_ver/, (r) => objeto(r, e.solo))
+  await page.route(/\/rest\/v1\/rpc\/conta_envio_solo_poner/, (r) => {
+    const b = (r.request().postDataJSON() ?? {}) as Fila
+    e.solos.push(b)
+    e.solo = { ...e.solo, conectado: b.p_conectar === true, at: '2026-12-26T09:00:00Z', por: 'Admin Norte' }
+    return objeto(r, { conectado: e.solo.conectado, frase: e.solo.conectado ? 'Conectado: desde ahora cada factura que haga Sumied sale sola a su cliente.' : 'Desconectado: las facturas se siguen haciendo, pero no sale ninguna sola a los clientes.' })
+  })
   await page.route(/\/rest\/v1\/rpc\/conta_envio_facturas_encender/, (r) => {
     const b = (r.request().postDataJSON() ?? {}) as Fila
     e.encendido = b.p_encendido === true; e.encendidos.push(e.encendido)
@@ -350,4 +360,42 @@ test('R23i · Ajustes › Ejercicio a 1366: «Envío de facturas a clientes» ap
   expect(e.encendidos).toEqual([true, false])
   expect(e.pedidos).toHaveLength(0)
   expect(errores).toEqual([])
+})
+
+test('25/12 · Ajustes › Ejercicio a 1366: «Envío automático» nace desconectado, solo lo cambia el administrador de Sumied y pregunta antes de conectar', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'Ajustes de la gestoría, en el ordenador')
+  test.setTimeout(150_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const s = await entrarComo(page, CUENTA_A.email)
+  const Q = await empresa(s)
+  await simularFacturarMes(page, Q)
+  const e = await simularEnvio(page)
+  e.encendido = true
+  await page.goto(`/conta/ajustes/ejercicio?empresa=${Q}`, { waitUntil: 'load' })
+  const caja = page.locator('[data-prueba="envio-automatico"]')
+  const estado = caja.locator('[data-prueba="envio-automatico-estado"]')
+  await expect(estado).toContainText('Desconectado', { timeout: 40_000 })
+  await expect(estado).toContainText('cuando han pasado 5 días hábiles completos desde el cargo')
+  await expect(estado).toContainText('Solo lo cambia el administrador de Sumied.')
+  await expect(caja.getByRole('button')).toHaveCount(0)
+
+  e.solo = { ...e.solo, puede: true, pendientes: 2 }
+  await page.reload({ waitUntil: 'load' })
+  await expect(estado).toContainText('Ahora hay 2 facturas ya hechas sin enviar.', { timeout: 40_000 })
+  await caja.getByRole('button', { name: 'Conectar el envío automático' }).click()
+  const pregunta = caja.locator('[data-prueba="envio-automatico-pregunta"]')
+  await expect(pregunta).toContainText('Hay 2 facturas ya hechas sin enviar: saldrán a sus clientes en la próxima pasada.')
+  await caja.scrollIntoViewIfNeeded()
+  await foto(page, 'envio-automatico-pregunta-1366')
+  await pregunta.getByRole('button', { name: 'Cancelar' }).click()
+  expect(e.solos).toEqual([])
+  await caja.getByRole('button', { name: 'Conectar el envío automático' }).click()
+  await pregunta.getByRole('button', { name: 'Sí, conectar' }).click()
+  await expect(caja).toContainText('Conectado: desde ahora cada factura que haga Sumied sale sola a su cliente.', { timeout: 20_000 })
+  await expect(estado).toContainText('Conectado desde el 26 de diciembre de 2026 (Admin Norte)')
+  await foto(page, 'envio-automatico-conectado-1366')
+  await caja.getByRole('button', { name: 'Desconectar el envío automático' }).click()
+  await expect(estado).toContainText('Desconectado desde el 26 de diciembre de 2026', { timeout: 20_000 })
+  expect(e.solos).toEqual([{ p_company: Q, p_conectar: true }, { p_company: Q, p_conectar: false }])
+  expect(e.pedidos).toHaveLength(0)
 })
