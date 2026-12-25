@@ -36,7 +36,7 @@ describe('R23i · enviar una factura (proveedor simulado)', () => {
   it('con el interruptor apagado (lo dice la base) no se toca el PDF ni el proveedor ni se apunta nada', async () => {
     const s = piezas({ empezado: 'El envío de facturas a clientes está apagado en esta empresa: no se ha enviado nada.' })
     const r = await enviarFacturaQbo(s.p, 'i1', false, 'Ana')
-    expect(r).toEqual({ enviado: false, texto: 'El envío de facturas a clientes está apagado en esta empresa: no se ha enviado nada.' })
+    expect(r).toEqual({ enviado: false, texto: 'El envío de facturas a clientes está apagado en esta empresa: no se ha enviado nada.', parar: true })
     expect(s.mandados).toHaveLength(0); expect(s.pdfs).toHaveLength(0); expect(s.apuntes).toHaveLength(0)
   })
   it('encendido: manda el PDF guardado tal cual, al correo que da la base, y lo apunta con el id del proveedor', async () => {

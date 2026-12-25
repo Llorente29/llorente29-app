@@ -8,6 +8,7 @@
 // servidor en nombre de quien mandó el cargo (conta_envio_factura_nota_empezar).
 
 import { lineaAparte } from "./cobro/avisoDeCargo.ts";
+import type { Herramientas } from "./cobro/facturaRecibo.ts";
 import { cuentaPuedeSalir } from "./puerta.ts";
 import { MARCAS } from "./marcas.ts";
 import { cerrojoMarca } from "../send-email/marca.ts";
@@ -72,12 +73,17 @@ export function piezasDeEnvio(srv: Servicio, empezar: Piezas["empezar"]): Piezas
       if (error || !data) return null;
       return new Uint8Array(await data.arrayBuffer());
     },
-    mandar: async (c, envio) => clave ? await aResend(clave, c, `r23i-${envio}`) : { ok: false, porque: "el servicio de correo no está configurado" },
+    mandar: async (c, envio) => clave ? await aResend(clave, c, `r23i-${envio}`) : { ok: false, porque: "el servicio de correo no está configurado", empresa: true },
     gmail: async (empresa, c, envio) => {
-      const a = await accesoDeLaEmpresa(gmail, empresa);
-      if (!a.ok) return { ok: false, tipo: a.reconectar ? "permiso" : "otro", porque: a.texto };
-      // La clave de idempotencia del envío, en el Message-ID. Sin reintentos: un límite se dice y se sigue después.
-      return await enviarPorGmail(fetch, a.acceso, { ...c, clave: `r23i-${envio}` });
+      // Si Google no contesta ahora (al dar el permiso, o Gmail con un 503, que no lo ha cogido), se intenta otras dos veces.
+      for (let intento = 0; ; intento++) {
+        const a = await accesoDeLaEmpresa(gmail, empresa);
+        // La clave de idempotencia del envío, en el Message-ID. Un límite no se reintenta: se dice y se sigue después.
+        const r = a.ok ? await enviarPorGmail(fetch, a.acceso, { ...c, clave: `r23i-${envio}` })
+          : { ok: false as const, tipo: a.reconectar ? "permiso" as const : "otro" as const, porque: a.texto, pasajero: a.pasajero, empresa: !a.reconectar };
+        if (r.ok || !r.pasajero || intento === 2) return r;
+        await espera(3000 * (intento + 1));
+      }
     },
     // La firma con logo de la empresa (tabla conta_envio_firma; el logo va en base64 y aquí se pasa a bytes).
     firma: async (empresa) => {
@@ -179,29 +185,23 @@ export function piezasDeEnvioDeExtra(srv: Servicio): Piezas {
   });
 }
 
-/**
- * C5 · Lo que necesita rematarFacturasDeRecibos para mandar la factura de una nota al cobrarse: el último cerrojo
- * (FACTURA_NOTA_REAL: las empresas, por comas, cuyas facturas de notas salen solas; lo pone Julio) y el envío.
- */
-export function envioDeNotas(srv: Servicio): { real: string | undefined; enviar: (factura: string) => Promise<{ enviado: boolean; texto: string }> } {
-  const p = piezasDeEnvioDeNota(srv);
-  return {
-    real: Deno.env.get("FACTURA_NOTA_REAL"),
-    enviar: async (factura) => {
-      const r = await enviarFacturaQbo(p, factura, false, "Sumied");
-      return { enviado: r.enviado, texto: r.texto };
-    },
-  };
+/** ¿Está conectado el envío automático de facturas de la empresa? (Ajustes › Ejercicio; nace desconectado.) Si no se puede leer, lanza. */
+async function envioSoloConectado(srv: Servicio, empresa: string): Promise<boolean> {
+  const { data, error } = await srv.rpc("conta_envio_solo_conectado", { p_company: empresa });
+  if (error) throw new Error(error.message);
+  return data === true;
 }
 
-/** TE3c · Igual que envioDeNotas, para las facturas de las notas de trabajo extra (mismo cerrojo FACTURA_NOTA_REAL). */
-export function envioDeExtras(srv: Servicio): { real: string | undefined; enviar: (factura: string) => Promise<{ enviado: boolean; texto: string }> } {
-  const p = piezasDeEnvioDeExtra(srv);
-  return {
-    real: Deno.env.get("FACTURA_NOTA_REAL"),
-    enviar: async (factura) => {
-      const r = await enviarFacturaQbo(p, factura, false, "Sumied");
-      return { enviado: r.enviado, texto: r.texto };
-    },
-  };
-}
+const envioCon = (srv: Servicio, p: Piezas): NonNullable<Herramientas["notas"]> => ({
+  conectado: (empresa) => envioSoloConectado(srv, empresa),
+  enviar: async (factura) => {
+    const r = await enviarFacturaQbo(p, factura, false, "Sumied");
+    return { enviado: r.enviado, texto: r.texto, parar: r.parar, pasajero: r.pasajero, yaEsta: r.yaEsta };
+  },
+});
+
+/** C5 · Lo que necesita rematarFacturasDeRecibos para mandar la factura de una nota: el botón de la empresa y el envío. */
+export const envioDeNotas = (srv: Servicio) => envioCon(srv, piezasDeEnvioDeNota(srv));
+
+/** TE3c · Lo mismo para las facturas de las notas de trabajo extra (el mismo botón). */
+export const envioDeExtras = (srv: Servicio) => envioCon(srv, piezasDeEnvioDeExtra(srv));
