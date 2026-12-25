@@ -10,6 +10,9 @@
 -- cambia: public._conta_banco_est_factura_gc · prueba: supabase/staging/sql/20261225_sbek8j_banco_anny_prueba.sql
 -- Se puede pasar dos veces. Vuelta atrás: supabase/vuelta-atras/20261225T1700_sbek8j_remesas_en_partes.down.sql
 
+select public._respaldar_funcion('public.conta_banco_est_remesas_casar(uuid,jsonb)', '20261225T1700_sbek8j');
+select public._respaldar_funcion('public._conta_banco_est_factura_gc(uuid,date)', '20261225T1700_sbek8j');
+
 create or replace function public.conta_banco_est_remesas_casar(p_company uuid, p_casar jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
