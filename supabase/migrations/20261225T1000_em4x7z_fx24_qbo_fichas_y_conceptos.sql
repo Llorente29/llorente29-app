@@ -28,7 +28,7 @@ do $$
 declare
   v_qbo constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4';
   v_quien constant text := 'Julio (25/12, FX24)';
-  v_cuenta uuid; v_n int; v_res jsonb; v_estado text; v_dic numeric; v_ene numeric; r record;
+  v_cuenta uuid; v_n int; v_res jsonb; v_estado text; v_t text; v_dic numeric; v_ene numeric; r record;
   a_va uuid; a_queda uuid; a_gc text; a_linea uuid; a_enero constant numeric := 84.70;
   b_persona uuid; b_sociedad uuid; b_gc text; b_linea uuid; b_enero constant numeric := 242.00;
 begin
@@ -81,6 +81,12 @@ begin
     raise exception 'fx24: la ficha de A que queda no está como se midió; no se cambia nada.';
   end if;
 
+  -- Lo que ni la junta ni esta tanda pasan de ficha (medido: nada). Si apareciera algo, se quedaría atrás.
+  foreach v_t in array array['conta_deuda_anterior', 'conta_recargo_perdonado', 'conta_cargo_extra', 'conta_cobro_fuera_mes', 'conta_cobro_paga_por', 'conta_precio', 'conta_cliente_paquete', 'conta_solicitud'] loop
+    execute format('select count(*) from public.%I where party_id in ($1, $2)', v_t) into v_n using a_va, b_persona;
+    if v_n > 0 then raise exception 'fx24: las fichas de origen tienen % filas en % que no se pasarían; no se cambia nada.', v_n, v_t; end if;
+  end loop;
+
   select sum(public.conta_linea_al_mes(id, date '2026-12-01')), sum(public.conta_linea_al_mes(id, date '2027-01-01')) into v_dic, v_ene from public.conta_linea where company_id = v_qbo;
 
   -- Lo de antes de lo que se escribe aquí (la junta guarda lo suyo en conta_cliente_union).
@@ -112,7 +118,7 @@ begin
     union all select 'tras_junta', 'conta_gc_cliente', x.gc_id, to_jsonb(x) from public.conta_gc_cliente x where x.company_id = v_qbo and x.gc_id = a_gc
     union all select 'tras_junta', 'conta_gc_enlace', x.gc_cliente_id, to_jsonb(x) from public.conta_gc_enlace x where x.company_id = v_qbo and x.gc_cliente_id = a_gc
     union all select 'tras_junta', 'conta_cobro_cliente', x.party_id::text, to_jsonb(x) from public.conta_cobro_cliente x where x.company_id = v_qbo and x.party_id = a_queda
-    union all select 'tras_junta', 'conta_gestoria_cliente', x.party_id::text, to_jsonb(x) from public.conta_gestoria_cliente x where x.party_id = a_queda
+    union all select 'tras_junta', 'conta_gestoria_cliente', x.party_id::text, to_jsonb(x) from public.conta_gestoria_cliente x where x.party_id in (a_queda, a_va)
     union all select 'tras_junta', 'conta_gestoria_diferencia', x.id::text, to_jsonb(x) from public.conta_gestoria_diferencia x where x.party_id = a_queda
     union all select 'tras_junta', 'conta_recibo_control', x.id::text, to_jsonb(x) from public.conta_recibo_control x where x.party_id = a_queda;
   update public.conta_crm_cartera_cliente set party_id = a_queda where party_id = a_va;
@@ -168,7 +174,9 @@ begin
    where public.conta_linea_al_mes(l.id, date '2027-01-01') = x.enero
      and (select sum(s.importe) from public.conta_gc_suscripcion s where s.company_id = v_qbo and s.gc_cliente_id = x.gc and s.estado = 'active') = x.enero
      and (select count(*) from public.conta_cobro_cliente o where o.company_id = v_qbo and o.gc_cliente_id = x.gc) = 1
-     and public._conta_f3_ficha(v_qbo, k.codigo_cliente) is null;
+     and public._conta_f3_ficha(v_qbo, k.codigo_cliente) is null
+     -- El cobro del mes recorre las fichas del CRM: la suya tiene que salir, activa y con este cobro.
+     and exists (select 1 from public.conta_consulta_clientes v where v.cliente_id = x.party and v.situacion = 'activo' and v.forma_de_cobro = 'gocardless' and v.cliente_en_gocardless = x.gc);
   if v_n <> 2 then raise exception 'fx24: después del cambio, % de 2 clientes cobran en enero lo de GoCardless en su ficha y se pueden facturar; no se cambia nada.', v_n; end if;
   raise notice 'fx24: 2 clientes en su ficha y 2 conceptos elegidos.';
 end $$;
