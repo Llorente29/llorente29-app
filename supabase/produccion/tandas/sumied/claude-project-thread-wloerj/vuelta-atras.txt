@@ -1,2 +1,3 @@
-# FRANGO 2026 · ventas de enero a junio: la 2030 no tiene vuelta atrás (se declara en aplicar.txt): un asiento validado no se borra.
-cuenta: scripts/conta/produccion/cuentas/frango-ventas-wloerj.sql
+# FRANGO 2026 · la vuelta atrás de los días parados que vuelven a la cola.
+cuenta: scripts/conta/produccion/cuentas/frango-dias-parados-wloerj.sql
+supabase/vuelta-atras/20261225T2130_wloerj_frango_dias_parados_otra_vez.down.sql
