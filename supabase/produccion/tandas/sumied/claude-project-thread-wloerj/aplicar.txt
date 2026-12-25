@@ -1,11 +1,6 @@
-# FRANGO 2026 · Bloque 4: las ventas de enero a junio que no se registraron, según la caja de Revo (25/12).
-# Rama claude/project-thread-wloerj. Se ensaya y se aplica desde main, antes de fusionar.
-#   2030  DATOS de Frango: 1 asiento nuevo el 01/10/2026, 34.630,64 + 3.463,06 de IVA. AUTORIZO con su nombre. Sale solo a ERP10.
-# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
-cuenta: scripts/conta/produccion/cuentas/frango-ventas-wloerj.sql
-supabase/migrations/20261225T2030_wloerj_frango_ventas_primer_semestre.sql
-sin-vuelta-atras: supabase/migrations/20261225T2030_wloerj_frango_ventas_primer_semestre.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace con otro asiento.
-esperado: frango-ventas-wloerj · ventas de enero a junio sin registrar · cuántas = 1
-esperado: frango-ventas-wloerj · ventas de enero a junio sin registrar · base · IVA · total = 34630.64 · 3463.06 · 38093.70
-esperado: frango-ventas-wloerj · ventas ya apuntadas de enero a septiembre = como antes
-esperado: frango-ventas-wloerj · IVA repercutido ya apuntado de enero a septiembre = como antes
+# FRANGO 2026 · Bloque 4: los 24 días del TPV (26/11 a 23/12) que la salida a ERP10 dejó parados porque sus clientes aún no tenían cuenta (25/12).
+# Rama claude/project-thread-wloerj. Se ensaya y se aplica desde main, antes de fusionar. (La 2030, la tanda anterior de esta rama, ya está aplicada: #1738.)
+#   2130  DATOS de Frango: esos días vuelven a la cola de la salida. AUTORIZO con su nombre. La salida mira ERP10 antes de meter cada uno.
+# Nada en el camino del pedido. Vuelta atrás: el vuelta-atras.txt de esta carpeta.
+cuenta: scripts/conta/produccion/cuentas/frango-dias-parados-wloerj.sql
+supabase/migrations/20261225T2130_wloerj_frango_dias_parados_otra_vez.sql
