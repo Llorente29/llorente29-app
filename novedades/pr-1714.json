@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1714-1",
+  "pr": 1714,
+  "fecha": "2026-12-25T11:16:10Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "Un cobro de GoCardless cuyo importe no da una base exacta (72,40 €) ya se factura solo, al céntimo de lo cobrado.",
+  "ruta": null
+ }
+]
