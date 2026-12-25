@@ -51,5 +51,7 @@ export const PAGINAS_RENTA: readonly PaginaRenta[] = [
   { id: 'inicio', etiqueta: 'Inicio de Renta', ruta: 'renta', prefijos: ['renta'], exacto: true },
   { id: 'clientes', etiqueta: 'Clientes de Renta', ruta: 'renta/clientes', prefijos: ['renta/clientes'] },
   { id: 'mesa', etiqueta: 'Declaraciones', ruta: 'renta/declaraciones', prefijos: ['renta/declaraciones'] },
+  // REN15 · Lo que cuesta cada renta.
+  { id: 'tarifas', etiqueta: 'Tarifas de Renta', ruta: 'renta/tarifas', prefijos: ['renta/tarifas'] },
   { id: 'ejemplos', etiqueta: 'Ejemplos inventados', ruta: 'renta/ejemplos', prefijos: ['renta/ejemplos'] },
 ]

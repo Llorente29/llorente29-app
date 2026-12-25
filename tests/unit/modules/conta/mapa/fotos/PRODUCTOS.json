@@ -872,6 +872,15 @@
     ]
    },
    {
+    "id": "renta.tarifas",
+    "etiqueta": "Tarifas de Renta",
+    "icono": "impuestos",
+    "ruta": "renta/tarifas",
+    "prefijos": [
+     "renta/tarifas"
+    ]
+   },
+   {
     "id": "renta.ejemplos",
     "etiqueta": "Ejemplos inventados",
     "icono": "impuestos",

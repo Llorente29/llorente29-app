@@ -24,6 +24,8 @@ import PrepararPrerentas from '@/modules/conta/renta/prerenta/PrepararPrerentas'
 import PrerentaEnPanel from '@/modules/conta/renta/prerenta/PrerentaEnPanel'
 import * as pre from '@/modules/conta/renta/prerenta/api'
 import { fraseDePrerentas, PRIMERO_CON_MODULOS, PRIMER_EJERCICIO, textoAproximado, type HechaPrerenta } from '@/modules/conta/renta/prerenta/modelo'
+import { PRIMERO_CON_TARIFAS } from '@/modules/conta/renta/tarifas/modelo'
+import PrecioEnPanel from '@/modules/conta/renta/tarifas/PrecioEnPanel'
 import AbrirRentas from './AbrirRentas'
 import DarPorPresentada from './DarPorPresentada'
 import { cuantosApuntados, type Apuntado } from '@/modules/conta/renta/prerenta/apuntado'
@@ -373,6 +375,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
               </div>
             )}>
             <PapelesEnPanel key={abierta.id} cuenta={cuenta} r={abierta} ejercicio={ejercicio} ocupado={ocupado} hacer={hacer} alPasar={(personas, e) => setMandado({ r: abierta, personas, e })} />
+            {ejercicio >= PRIMERO_CON_TARIFAS && <PrecioEnPanel key={`precio-${abierta.id}`} cuenta={cuenta} r={abierta} ejercicio={ejercicio} ocupado={ocupado} hacer={hacer} />}
             <SabeEnPanel r={abierta} s={M.sabe.get(abierta.id) ?? null} ejercicio={ejercicio} libros={guia.get(tarjeta.id)?.libros ?? false} />
             {ejercicio >= PRIMER_EJERCICIO && abierta.estado !== 'presentada' && abierta.estado !== 'rectificada' && <PrerentaEnPanel p={M.prerentas.get(abierta.id) ?? null} ocupado={ocupado} alCalcular={() => calcularUna(abierta)} />}
             {ejercicio >= PRIMER_EJERCICIO && <IngresosEnPanel cuenta={cuenta} r={abierta} alCambiar={(personas, de) => setIngresos({ r: abierta, personas, de })} />}

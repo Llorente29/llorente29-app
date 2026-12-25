@@ -57,6 +57,14 @@ En el panel de cada renta, «Lo que manda el cliente»: se crea un enlace, una p
 - Las preguntas, en `supabase/functions/_shared/renta/papeles.ts`: sus claves son las de `prerenta/ingresos.ts`.
 - **Lo siguiente en ese enlace** (Julio, 25/12): ver el resultado y el precio, aprobar y pagar, antes de presentar. Falta también decidir cuánto tiempo se guardan los papeles.
 
+## Las tarifas (REN15, 25/12)
+En Renta › Tarifas (`/conta/renta/tarifas`) se cambian los precios con IVA, el último día para reservar, lo que suma la conjunta y el descuento de familia. En el panel de cada renta, «Precio» dice lo que cuesta y deja cambiarlo.
+- **El precio lo calcula la base**, en un solo sitio: `conta_renta_precios`. Propone el caso más caro de los que cumple: alquiler o venta en sus ingresos, y autónomo con o sin cuota viva (`conta_linea`, solo se mira). «Trabajador de una empresa cliente» se elige a mano.
+- **Reservar** cuenta por el día en que la renta se confirma; sin confirmar, hoy. El descuento de familia va sobre el precio con el suplemento de la conjunta, y se marca a mano.
+- **Un precio a mano no se mueve** aunque cambie la tabla. Con algo escrito en «lo que Sumied no calcula» no hay precio hasta que lo pone una persona.
+- Cada cambio de la tabla es una fila nueva de `conta_renta_tarifa`: vale la última. Un ejercicio sin tabla hereda la del anterior.
+- **Falta** (Julio, 25/12): que el cliente apruebe el precio en su enlace. Lo aprobado se guardará como precio fijo.
+
 ## La renta del año anterior (REN5, 24/12)
 «Traer rentas de 2025» en la mesa y en el inicio: se eligen los PDF del modelo 100 presentado (o un fichero de lote con las ya leídas, `TIPO_LOTE` en `anterior/lote.ts`), se ve qué trae cada uno y de quién es, y solo al confirmar se guardan en `conta_renta_anterior` (NIF + ejercicio). El PDF se lee en el navegador. Código en `src/modules/conta/renta/anterior/`.
 - Al abrir la renta siguiente, un disparador pone la familia y la comunidad con `datos.origen = 'renta_anterior'`. Nunca pisa lo de una persona: solo rellena si está el declarante solo, sin fecha ni comunidad. Lo guardado a mano lleva `origen = 'persona'`.
