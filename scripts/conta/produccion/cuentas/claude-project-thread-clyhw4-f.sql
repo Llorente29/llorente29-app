@@ -1,7 +1,7 @@
 -- Medida que se quita después. SOLO LEE. Solo recuentos (T11).
 -- quieta: es una medida de un momento, no una comprobación.
-with s as materialized (select g.created_at c, g.supplier_invoice_ids x, g.fichero p, g.r, g.v from (
-   select created_at, null::int supplier_invoice_ids, split_part(input_files->0->>'path', '/', 4) fichero, raw_response r, validation v from public.goods_receipt_ai_session
+with s as materialized (select g.c, g.p, g.r, g.v from (
+   select created_at c, split_part(input_files->0->>'path', '/', 4) p, raw_response r, validation v from public.goods_receipt_ai_session
     where created_at > '2026-12-01' and split_part(input_files->0->>'path', '/', 2) = 'drive'
       and split_part(input_files->0->>'path', '/', 3) in (select id::text from public.conta_drive_carpeta where automatica)) g),
 pf as materialized (select p, count(*) n, max(c) u from s group by p),
@@ -18,8 +18,8 @@ select to_char(x.n, 'FM000') clave, x.v valor from (values
  (9, (select count(*)::numeric from s where jsonb_typeof(r->'lecturas'->'llamadas') = 'array')),
  (10, (select count(*)::numeric from s where jsonb_typeof(r->'lecturas'->'llamadas') is distinct from 'array' and r->'usage' is null)),
  (11, (select count(*)::numeric from s where v->'fallo' is not null)),
- (12, (select round(extract(epoch from now() - min(created_at)) / 3600)::numeric from public.conta_drive_lote)),
- (13, (select round(extract(epoch from now() - max(created_at)) / 3600)::numeric from public.conta_drive_lote)),
+ (12, (select round(extract(epoch from now() - min(mandado_at)) / 3600)::numeric from public.conta_drive_lote)),
+ (13, (select round(extract(epoch from now() - max(mandado_at)) / 3600)::numeric from public.conta_drive_lote)),
  (14, (select count(*)::numeric from l where estado->>'lote' is not null)),
  (15, (select max(jsonb_array_length(estado->'hechas'))::numeric from l)),
  (16, (select max(jsonb_array_length(estado->'lotes'))::numeric from l)),
