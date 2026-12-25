@@ -64,7 +64,8 @@ export interface DatosCobro {
 export type Tono = 'neutro' | 'aviso' | 'bien' | 'mal'
 
 /** Una fila de «Cómo va cada recibo». */
-export interface FilaSeguimiento { id: string; cliente: string; importe: string; estado: string; detalle: string; tono: Tono; factura: string; nota: string }
+export interface FilaSeguimiento { id: string; cliente: string; importe: string; estado: string; detalle: string; tono: Tono; factura: string; nota: string
+  /** CAN1 · Su cargo se canceló en GoCardless: se puede volver a cobrar. */ volverACobrar: boolean }
 
 /** C1 · Una nota de cargo emitida, en «Notas de cargo». */
 export interface FilaNota { id: string; clave: string; numero: string; cliente: string; importe: string; anulada: string | null; puedeAnular: boolean
@@ -238,6 +239,7 @@ export function modeloCobro(d: DatosCobro, empresa: { id: string; nombre: string
     .map((f) => ({
       id: f.id, cliente: f.cliente, importe: euros(importeDe(f)), estado: ESTADO_EN_PALABRAS[f.estado].texto,
       detalle: DETALLE[f.estado]?.(f) ?? '', tono: ESTADO_EN_PALABRAS[f.estado].tono, factura: facturaDe(f), nota: f.numero ?? '—',
+      volverACobrar: f.estado === 'cancelado' && !!f.numero && !f.factura,
     }))
 
   let enviadoTexto: string | null = null

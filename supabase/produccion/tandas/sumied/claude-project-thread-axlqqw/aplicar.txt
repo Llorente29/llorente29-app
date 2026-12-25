@@ -1,0 +1,9 @@
+# CAN1 · Volver a cobrar una nota con el cargo cancelado en GoCardless. Rama claude-project-thread-axlqqw. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1300  AÑADE la columna conta_recibo.cargo_intento (0 en todas) y la función conta_cobro_reabrir_cancelado, solo del servidor.
+#         CAMBIA EN CALIENTE cuatro funciones, misma firma y con respaldo (cabecera «-- cambia:»): lo que se envía dice el intento; una nota con el cargo
+#         cancelado no cuenta como cobrada (ni al facturar ni al cerrar el mes); y quedarse sin cargo no pausa los plazos de un trabajo extra.
+#
+# No cobra, no avisa y no factura. Ningún importe cambia. Hasta que la fusión despliegue conta-cobro, nadie llama a la función nueva.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-axlqqw.sql
+supabase/migrations/20261225T1300_axlqqw_can1_volver_a_cobrar.sql

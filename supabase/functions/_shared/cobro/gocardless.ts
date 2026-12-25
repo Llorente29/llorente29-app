@@ -27,7 +27,7 @@
 
 import { euros } from '../tarifa/precio.ts'
 import { LETRAS_DEL_CARGO } from './conceptoDelCargo.ts'
-import { mesEnPalabras } from './recibo.ts'
+import { claveDelCargo, mesEnPalabras } from './recibo.ts'
 import type { Recibo } from './recibo.ts'
 
 /** La versión de la API que ya usa la lectura del G01 (conta-gocardless-leer). */
@@ -68,8 +68,10 @@ export interface PeticionDeCobro {
  * SU FACTURA (factura.ts · facturaDelRecibo), para que el cobro y la factura
  * digan lo mismo al céntimo. Lanza si algo no cuadra: mejor no mandar que mandar mal.
  * `concepto`: lo que lee el cliente, ya con su mes (conceptoDelCargo.ts); aquí solo se le pone delante el número de la nota.
+ * CAN1 · `intento`: 0 el primer cargo; sube si el anterior se canceló en GoCardless (con la misma clave devolvería el cancelado). En los metadatos va
+ * siempre la clave del recibo: con ella los frenos reconocen cualquier cargo vivo de esta nota, sea del intento que sea.
  */
-export function peticionDeCobro(r: Recibo, importeCent: number, mandatoId: string, cargoEl: string | null, concepto: string, nota: string): PeticionDeCobro {
+export function peticionDeCobro(r: Recibo, importeCent: number, mandatoId: string, cargoEl: string | null, concepto: string, nota: string, intento = 0): PeticionDeCobro {
   // C1 · Nada sale a GoCardless sin su nota de cargo: el número va en el concepto que ve el cliente y en los metadatos.
   if (!NOTA_DE_CARGO.test(nota)) throw new Error('El recibo no tiene su número de nota de cargo (NC-AAAA-nnnnn): no se envía.')
   if (r.parado.length) throw new Error(`El recibo no se puede enviar: ${r.parado.join('; ')}.`)
@@ -77,12 +79,13 @@ export function peticionDeCobro(r: Recibo, importeCent: number, mandatoId: strin
   if (Math.abs(importeCent - r.totalCent) > 3) throw new Error('El importe del cobro no es el del recibo: no se envía.')
   if (!/^MD[0-9A-Z]+$/.test(mandatoId)) throw new Error('El mandato no tiene la forma de un mandato de GoCardless.')
   if (cargoEl !== null && !/^\d{4}-\d{2}-\d{2}$/.test(cargoEl)) throw new Error('La fecha de cargo tiene que ser AAAA-MM-DD.')
-  if (r.clave.length > 128) throw new Error('La clave del recibo pasa de 128 caracteres.')
+  const clave = claveDelCargo(r.clave, intento)
+  if (clave.length > 128) throw new Error('La clave del recibo pasa de 128 caracteres.')
   const description = `${nota} · ${concepto}`
   if (!concepto.trim() || description.length > LETRAS_DEL_CARGO) throw new Error(`El texto del cargo tiene que tener concepto y no pasar de ${LETRAS_DEL_CARGO} letras.`)
   return {
     metodo: 'POST', ruta: '/payments',
-    cabeceras: { 'Idempotency-Key': r.clave, 'GoCardless-Version': VERSION_GOCARDLESS },
+    cabeceras: { 'Idempotency-Key': clave, 'GoCardless-Version': VERSION_GOCARDLESS },
     cuerpo: { payments: { amount: importeCent, currency: 'EUR', ...(cargoEl ? { charge_date: cargoEl } : {}), description, metadata: { recibo: r.clave.slice(0, 500), nota }, links: { mandate: mandatoId } } },
   }
 }
@@ -120,6 +123,12 @@ export function peticionDeCobroExtra(notaId: string, importeCent: number, mandat
     cabeceras: { 'Idempotency-Key': clave, 'GoCardless-Version': VERSION_GOCARDLESS },
     cuerpo: { payments: { amount: importeCent, currency: 'EUR', ...(cargoEl ? { charge_date: cargoEl } : {}), description: `Trabajo extra ${nota}`.slice(0, 100), metadata: { extra: clave, nota }, links: { mandate: mandatoId } } },
   }
+}
+
+/** CAN1 · Lo que dice GoCardless ahora de un cargo (GET /payments/PM…): su estado y su día, o null si no se ha podido leer ese cargo. */
+export function leerCargo(status: number, cuerpo: unknown, id: string): { estado: string; cargoEl: string | null } | null {
+  const p = (cuerpo as { payments?: { id?: string; status?: string; charge_date?: string | null } } | null)?.payments
+  return status === 200 && p?.id === id && p.status ? { estado: p.status, cargoEl: p.charge_date ?? null } : null
 }
 
 /** Lo que significa la respuesta de GoCardless al crear el cobro. */
