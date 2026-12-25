@@ -14,6 +14,7 @@ select clave, valor from (
   union all
   select 2, 'días contabilizados del 01/11 al 24/12 · total', count(*) || ' · ' || coalesce(sum(total), 0) from d
   union all
+  -- quieta: es 0 y sigue en 0 aunque la cola meta más días; si subiera, habría que parar
   select 3, 'números de ERP10 en dos asientos', count(*)::text
     from (select 1 from public.conta_erp10_envio where company_id = 'bd73d3ae-2a43-4896-a70a-73f92b62c065' and estado = 'en_erp10' and dia is true
            group by clase, erp10_ejercicio, erp10_serie, erp10_documento having count(*) > 1) r
