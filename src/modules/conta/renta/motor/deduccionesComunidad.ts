@@ -3,12 +3,18 @@
 //   Castilla-La Mancha     Ley 8/2013, arts. 1 a 13 (BOE-A-2014-1368)
 //   Comunitat Valenciana   Ley 13/1997, art. 4 (BOE-A-1998-8202)
 //   Galicia                DLeg 1/2011, art. 5 (BOE-A-2011-18161)
+//   Castilla y León        DLeg 1/2013, arts. 3 a 10 (BOCL-h-2013-90254)
+//   Extremadura            DLeg 1/2018, arts. 2 a 13, con la Ley 2/2026, de 3 de agosto (BOE-A-2018-8159)
+//   Murcia                 DLeg 1/2010, art. 1 (BOE-A-2011-10542)
+//   Cantabria              DLeg 62/2008, art. 2 (BOCT-c-2008-90028)
+//   Andalucía              Ley 5/2021, arts. 9 a 22 quater (BOE-A-2021-17915)
 //
 // Aquí se comprueba lo que depende de números: edad, grado de discapacidad, bases, hijos e incompatibilidades. Los demás requisitos (fianza,
 // convivencia, inscripción de la entidad…) los comprueba quien prepara la renta: apuntar el dato es decir que se cumplen.
 // Cada línea lleva su artículo y no una casilla: el modelo de 2026 no se publica hasta marzo de 2027.
 //
-// Lo que NO está y se apunta a mano en «Otras deducciones de su comunidad»: Cataluña, alquiler de víctimas de violencia machista (612-11) y
+// Lo que NO está y se apunta a mano en «Otras deducciones de su comunidad»: Murcia, punto de recarga (la ley no dice el porcentaje); Cantabria,
+// lo que quedó pendiente de otros años; Castilla y León, lo pendiente de hasta 2022; Cataluña, alquiler de víctimas de violencia machista (612-11) y
 // talidomida (612-13); Valencia, bicicleta y patinete eléctricos (letra y), ayudas a la rehabilitación de barrios (letra m, 2.º) y las extraordinarias por la dana.
 
 const r = (x: number) => Math.round(x + 1e-9)
@@ -22,6 +28,8 @@ export interface DeduccionesComunidad {
   /** Alquiler pagado por la vivienda habitual. */
   alquiler?: number
   numerosa?: 'general' | 'especial'
+  /** Está solo con dos hijos y sin pensión de alimentos. */
+  soloConDosHijos?: boolean
   /** Tiene cónyuge y declaran por separado: lo que da derecho a los dos va a medias. */
   conConyuge?: boolean
   /** Las bases imponibles del otro progenitor y de los hijos; sin saberlas, no se cuenta lo que las mira. */
@@ -42,6 +50,11 @@ export interface ContextoComunidad {
   /** El mínimo personal y familiar autonómico (0520), y la parte de los descendientes. */
   minimo: number
   minimoHijos: number
+  /** El mínimo personal y familiar estatal (0519), y la base imponible del ahorro. */
+  minimoEstatal: number
+  baseAhorro: number
+  /** La deducción estatal del coche eléctrico (0607). */
+  estatalCoche: number
   cuotaIntegra: number
   cuotaEstatal: number
   /** Tipos medios generales, estatal más autonómico, en centésimas. */
@@ -303,12 +316,212 @@ function galicia(q: Cuaderno) {
   q.pon('art. 5.Veinticinco', pct(de('librosTexto'), 15, colegio.length ? 105_00 * colegio.length : Infinity) * media, 'Libros de texto y material escolar: 15 %, máximo 105 € por hijo', colegio.length ? null : 'pide hijos en primaria o ESO')
 }
 
+// ── Castilla y León ──
+function castillaYLeon(q: Cuaderno) {
+  const { c, d, de } = q, hijos = enOrden(c.hijos), media = hijos.length ? parte(hijos[hijos.length - 1]) : q.reparto, rural = !!de('municipioPequeno')
+  // Art. 10.1: el mínimo que se resta es el estatal.
+  const limite = q.pasa(c.baseImponible - c.minimoEstatal, 18_900_00, 31_500_00, 'su base menos el mínimo personal y familiar')
+  if (d.numerosa) q.pon('art. 3', ([600_00, 1_500_00, 2_500_00][Math.max(0, Math.min(hijos.length, 5) - 3)] + 1_000_00 * Math.max(0, hijos.length - 5) + (q.grado >= 65 || hijos.some((x) => (x.grado ?? 0) >= 65) ? 600_00 : 0)) * media,
+    'Familia numerosa: 600 €, y más desde el cuarto hijo o con una discapacidad del 65 %')
+  const nacidos = hijos.filter((x) => x.edad === 0), porOrden = rural ? [1_420_00, 2_070_00, 3_300_00] : [1_010_00, 1_475_00, 2_351_00]
+  const nacimiento = suma(hijos, (x, i) => (x.edad === 0 ? porOrden[Math.min(i, 2)] * ((x.grado ?? 0) >= 33 ? 2 : 1) * parte(x) : 0))
+  q.pon('art. 4.1', nacimiento * (nacidos.length > 2 ? 2 : nacidos.length === 2 ? 1.5 : 1), `Nacimiento: de ${euros(porOrden[0])} a ${euros(porOrden[2])} según el orden, y la mitad más si son dos, o el doble si son tres`)
+  const deDos = hijos.find((x) => (x.edad === 1 || x.edad === 2) && !!x.nacimiento && hijos.some((y) => y !== x && y.nacimiento === x.nacimiento))
+  if (deDos) q.pon('art. 4.4', 901_00 * parte(deDos), 'Parto múltiple en los dos años anteriores: 901 €')
+  q.pon('art. 4.5', (de('adopciones') * 784_00 + de('adopcionesInternacionales') * 3_625_00) * q.reparto, 'Gastos de adopción: 784 €, o 3.625 € si es internacional')
+  const pequenos = hijos.some((x) => x.edad < 4), noPequenos = pequenos ? limite : 'pide hijos menores de 4 años'
+  // Se elige una: la guardería o la persona empleada en casa.
+  q.pon('art. 5.1', Math.max(Math.min(de('guarderia'), 1_320_00), pct(de('sueldoEmpleada'), 30, 322_00)) * media, 'Cuidado de hijos menores de 4 años: la guardería, máximo 1.320 €, o el 30 % de la persona empleada en casa, máximo 322 €', noPequenos)
+  q.pon('art. 5.2', pct(de('empleadaDeHogar'), 15, 300_00) * media, 'Seguridad Social de la persona empleada en casa: 15 %, máximo 300 €', noPequenos)
+  q.pon('art. 6', de('sinResidencia') ? suma(c.edades, (e, i) => { const g = c.grados[i] ?? 0; return e >= 65 && g >= 65 ? 656_00 : g >= 65 || (e >= 65 && g >= 33) ? 300_00 : 0 }) : 0, 'Discapacidad: 300 €, o 656 € con 65 años y el 65 %', limite)
+  const joven = q.alguno((e) => e < 36), noJoven = joven ? limite : 'es para menores de 36 años'
+  q.pon('art. 7.1', pct(de('viviendaRural'), 15, Infinity, 10_000_00), 'Primera vivienda en un municipio pequeño: 15 %, base máxima 10.000 €', noJoven)
+  q.pon('art. 7.2', pct(de('rehabilitacion'), 15, Infinity, 20_000_00), 'Rehabilitar la vivienda habitual con ayudas: 15 %, base máxima 20.000 €')
+  q.pon('art. 7.3', pct(de('rehabilitarParaAlquilar'), 15, Infinity, 20_000_00), 'Rehabilitar en un municipio pequeño para alquilar: 15 %, base máxima 20.000 €')
+  if (d.alquiler) { const [t, m] = de('alquilerRural') ? [25, 612_00] : [20, 459_00]; q.pon('art. 7.4', pct(d.alquiler, t, m), `Alquiler de la vivienda habitual: ${t} %, máximo ${euros(m)}`, noJoven) }
+  q.pon('art. 8', pct(de('empresasNuevas'), 20, 10_000_00), 'Acciones de empresas de la comunidad: 20 %, máximo 10.000 €')
+  // Las letras a) a f) comparten la base máxima: el 10 % de la base liquidable. La investigación va primero porque no tiene límite de renta.
+  const base = pct(c.baseLiquidable, 10), investigacion = Math.min(de('donativoInvestigacion'), base)
+  q.pon('art. 9.f', pct(investigacion, 15), 'Donativos a universidades e investigación: 15 %, hasta el 10 % de la base liquidable')
+  q.pon('art. 9.a', pct(Math.min(de('patrimonio'), base - investigacion), 15), 'Patrimonio cultural y natural, y donativos a fundaciones: 15 %, hasta el 10 % de la base liquidable', limite)
+  q.pon('art. 9.g', pct(de('cocheElectrico'), 15, Math.max(0, 4_000_00 - c.estatalCoche)), 'Coche eléctrico: 15 %, máximo 4.000 € menos la deducción estatal', de('cocheElectrico') > 40_000_00 ? 'costó más de 40.000 €' : null)
+}
+
+// ── Extremadura ──
+function extremadura(q: Cuaderno) {
+  const { c, d, de } = q, hijos = enOrden(c.hijos), media = hijos.length ? parte(hijos[hijos.length - 1]) : q.reparto, rural = !!de('municipioPequeno')
+  const general = q.pasa(c.baseImponible, 30_000_00, 55_000_00)
+  // Art. 12 bis: en un municipio pequeño, las familias numerosas y quien está solo con dos hijos no tienen límite en casi todas.
+  const limite = rural && (!!d.numerosa || !!d.soloConDosHijos) ? null : general
+  if (de('soloSueldo') && !de('viudo')) q.pon('art. 2', 75_00, 'Trabajo por cuenta ajena de hasta 12.000 €: 75 €')
+  q.pon('art. 3', suma(hijos, (x) => (deParto(x, c) > 1 ? 300_00 * parte(x) : 0)), 'Parto múltiple: 300 € por hijo', limite)
+  // Nueva desde agosto de 2026: para los nacidos desde ese año, y los dos siguientes.
+  q.pon('art. 3 bis', suma(hijos, (x, i) => (x.edad <= 2 && nacidoEn(x, c) >= 2026 ? [500_00, 1_000_00, 1_200_00][Math.min(i, 2)] * parte(x) : 0)), 'Nacimiento: 500 €, 1.000 € o 1.200 € según el orden', general)
+  q.pon('art. 4', de('acogidos') * 250_00 * q.reparto, 'Menores acogidos: 250 € por cada uno')
+  const conDiscapacidad = [...hijos, ...c.mayores].filter((x) => (x.grado ?? 0) >= 65)
+  q.pon('art. 5', suma(conDiscapacidad, (x) => 150_00 * parte(x)) + Math.min(de('dependientesSinAyuda'), conDiscapacidad.length) * 70_00 * media, 'Hijos o mayores a cargo con discapacidad del 65 %: 150 €, o 220 € si esperan la ayuda a la dependencia', limite)
+  q.pon('art. 6', pct(de('cuidadoHijos'), 10, 400_00) * media, 'Cuidado de hijos de hasta 14 años: 10 %, máximo 400 €', hijos.some((x) => x.edad <= 14) ? limite : 'pide hijos de hasta 14 años')
+  if (de('viudo')) q.pon('art. 7', hijos.length ? 200_00 : 100_00, 'Viudedad: 100 €, o 200 € con hijos a cargo', limite)
+  // La de zonas rurales (11 bis) no va con la de jóvenes (8) ni con la de sus intereses (11 quater).
+  const joven = q.alguno((e) => e < 36), noJoven = joven ? limite : 'es para menores de 36 años', zonaRural = pct(de('viviendaRural'), 10, Infinity, 9_040_00)
+  const protegida = pct(de('viviendaProtegida'), 6, Infinity, 9_040_00), intereses = pct(de('interesesHipoteca'), 25, Infinity, 1_000_00)
+  if (zonaRural && (noJoven || zonaRural >= protegida + intereses)) q.pon('art. 11 bis', zonaRural, 'Vivienda habitual en un municipio pequeño: 10 %, base máxima 9.040 €')
+  else { q.pon('art. 8', protegida, 'Primera vivienda, protegida: 6 %, base máxima 9.040 €', noJoven); q.pon('art. 11 quater', intereses, 'Intereses de la primera vivienda: 25 %, base máxima 1.000 €', noJoven) }
+  if (d.alquiler) {
+    const m = rural ? 1_500_00 : 1_000_00
+    q.pon('art. 9', pct(d.alquiler, 30, m * q.reparto), `Alquiler de la vivienda habitual: 30 %, máximo ${euros(m)}${q.reparto < 1 ? ' entre los dos' : ''}`, joven || d.numerosa || d.soloConDosHijos || q.grado >= 65 ? limite : 'pide menos de 36 años, familia numerosa, estar solo con dos hijos o discapacidad del 65 %')
+  }
+  q.pon('art. 9 bis', Math.min(de('viviendaVacia'), 1_200_00), 'Alquilar una vivienda que estaba vacía: lo ganado, máximo 1.200 €')
+  q.pon('art. 9 ter', pct(de('rehabilitarParaAlquilar'), 15, Infinity, 9_040_00), 'Rehabilitar en un municipio pequeño para alquilar: 15 %, base máxima 9.040 €')
+  if (de('materialEscolar')) q.pon('art. 10', suma(hijos.filter((x) => x.edad >= 6 && x.edad <= 16), (x) => 30_00 * parte(x)), 'Material escolar: 30 € por hijo de 6 a 16 años', limite)
+  q.pon('art. 11', pct(de('empresasNuevas'), 20, 4_000_00), 'Acciones de empresas nuevas: 20 %, máximo 4.000 €')
+  if (rural) q.pon('art. 11 ter', pct(c.cuotaIntegra, 15), 'Vivir en un municipio de menos de 3.000 habitantes: 15 % de la cuota autonómica', limite)
+  q.pon('art. 11 quinquies', pct(de('donativos'), 20, 500_00), 'Donativos a cultura y deportistas: 20 %, máximo 500 €')
+  if (de('traslado')) { const t = joven ? 75 : 50; q.pon('art. 11 sexies', pct(c.cuotaIntegra, t), `Mudarse a Extremadura, este año o los dos anteriores: ${t} % de la cuota autonómica`) }
+  q.pon('art. 11 septies', (de('ayudasPublicas') * c.tipoMedio) / 10_000, 'Ayudas de la Junta por ELA: su importe por los tipos medios')
+  q.pon('art. 11 octies', de('ela') * 4_000_00 * q.reparto, 'ELA en la familia: 4.000 € por persona')
+  q.pon('art. 11 nonies', pct(de('veterinario') + de('perroAsistencia'), 30, de('perroAsistencia') ? 200_00 : 100_00), 'Veterinario: 30 %, máximo 100 €, o 200 € con perro de asistencia', general)
+}
+
+// ── Murcia ──
+function murcia(q: Cuaderno) {
+  const { c, d, de } = q, hijos = enOrden(c.hijos), media = hijos.length ? parte(hijos[hijos.length - 1]) : q.reparto, bi = c.baseImponible
+  const ahorro = c.baseAhorro > 1_800_00 ? 'su base del ahorro pasa de 1.800 €' : null, joven = q.alguno((e) => e <= 40)
+  /** Los límites que piden quedar por debajo, no llegar. */
+  const llega = (individual: number, conjunta: number) => { const l = c.conjunta ? conjunta : individual; return bi >= l ? `su base imponible llega a ${euros(l)}` : null }
+  // La de vivienda nueva (Uno) y la de familias numerosas (Quince) no van juntas.
+  const numerosa = d.numerosa ? pct(de('viviendaNumerosa'), d.numerosa === 'especial' ? 15 : 10, Infinity, 5_000_00) : 0, noNueva = !joven ? 'es hasta los 40 años' : llega(40_000_00, 40_000_00) ?? ahorro
+  if (numerosa) q.pon('art. 1.Quince', numerosa, `Vivienda más grande para la familia numerosa: ${d.numerosa === 'especial' ? 15 : 10} %, base máxima 5.000 €`)
+  else { q.pon('art. 1.Uno', pct(de('viviendaNueva'), 5, 300_00), 'Vivienda habitual nueva: 5 %, máximo 300 €', noNueva); q.pon('art. 1.Quince', pct(de('viviendaNumerosa'), 10, 500_00), 'Vivienda más grande para la familia numerosa', 'pide título de familia numerosa') }
+  q.pon('art. 1.Dos', pct(de('donativos'), 50) + pct(de('donativoBienes'), 15), 'Donativos a cultura, sociales e investigación: 50 %, o 15 % si son bienes culturales')
+  const pequenos = suma(hijos.filter((x) => x.edad <= 3), (x) => 1_000_00 * parte(x))
+  q.pon('art. 1.Tres', pequenos ? Math.min(pct(de('guarderia'), 20) * media, pequenos) : pct(de('guarderia'), 20), 'Infantil de 0 a 3 años: 20 %, máximo 1.000 € por hijo', pequenos ? q.pasa(bi, 30_000_00, 50_000_00) : 'pide hijos de hasta 3 años')
+  q.pon('art. 1.Cuatro', pct(de('ahorroDeAgua'), 20, 60_00), 'Aparatos que ahorran agua: 20 %, máximo 60 €')
+  q.pon('art. 1.Seis', pct(de('empresasNuevas'), 20, 4_000_00), 'Acciones de empresas nuevas: 20 %, máximo 4.000 €')
+  q.pon('art. 1.Siete', pct(de('empresasExpansion'), 20, 10_000_00), 'Empresas en expansión, en bolsa: 20 %, máximo 10.000 €')
+  if (de('materialEscolar')) q.pon('art. 1.Ocho', suma(hijos.filter((x) => x.edad >= 3 && x.edad <= 16), (x) => 120_00 * parte(x)), 'Libros y material escolar: 120 € por hijo', d.numerosa ? q.pasa(bi, 33_000_00, 53_000_00) : q.pasa(bi, 20_000_00, 40_000_00))
+  q.pon('art. 1.Nueve', suma(hijos, (x, i) => (x.edad === 0 ? [100_00, 200_00, 300_00][Math.min(i, 2)] * parte(x) : 0)), 'Nacimiento: 100 €, 200 € o 300 € según el orden', q.pasa(bi, 30_000_00, 50_000_00))
+  q.pon('art. 1.Diez', c.grados.filter((g) => g >= 33).length * 150_00, 'Discapacidad del 33 % o más: 150 €', q.pasa(bi, 40_000_00, 40_000_00))
+  const conHijos = pct(de('empleadaHijos'), 20, 400_00), conMayores = pct(de('empleadaMayores'), 20, 400_00)
+  const familia = d.otrasBases == null ? 'faltan las bases de los demás de la familia' : bi + d.otrasBases > 34_000_00 ? 'las bases de la familia pasan de 34.000 €' : null
+  q.pon('art. 1.Once.1', conHijos, 'Persona empleada en casa para cuidar a los hijos: 20 % de sus cuotas, máximo 400 €', hijos.some((x) => x.edad < 12) ? familia : 'pide hijos menores de 12 años')
+  q.pon('art. 1.Once.3', conMayores, 'Persona empleada en casa para cuidar a mayores: 20 % de sus cuotas, máximo 400 €', c.mayores.some((x) => x.edad >= 65) ? q.pasa(bi, 34_000_00, 34_000_00) : 'pide mayores de 65 años a cargo')
+  q.pon('art. 1.Doce', de('mayoresAcogidos') * 600_00 * q.reparto, 'Mayores o personas con discapacidad acogidos: 600 € por cada uno')
+  if (d.alquiler) {
+    q.pon('art. 1.Trece', pct(d.alquiler, 10, 300_00 * q.reparto), `Alquiler de la vivienda habitual: 10 %, máximo 300 €${q.reparto < 1 ? ' entre los dos' : ''}`,
+      !joven && !d.numerosa && q.grado < 65 ? 'pide 40 años o menos, familia numerosa o discapacidad del 65 %' : bi - c.baseAhorro - c.minimo >= 40_000_00 ? 'su base menos el mínimo llega a 40.000 €' : ahorro)
+  }
+  if (de('madreTrabaja')) {
+    // Una persona solo da derecho a una: con discapacidad del 65 % cuenta como dependiente, que es más.
+    const dependiente = (x: FamiliarComunidad) => (x.grado ?? 0) >= 65, menores = hijos.filter((x) => x.edad < 18)
+    const deHijos = suma(menores, (x, i) => (dependiente(x) ? 400_00 : [300_00, 350_00, 400_00][Math.min(i, 2)])) + 400_00 * hijos.filter((x) => x.edad >= 18 && dependiente(x)).length
+    q.pon('art. 1.Catorce', deHijos + 400_00 * c.mayores.filter((x) => x.edad > 75 || dependiente(x)).length, 'Mujer que trabaja: 300 €, 350 € o 400 € por hijo menor, y 400 € por persona dependiente', q.pasa(bi, 20_000_00, 40_000_00))
+  }
+  if (de('monoparental')) q.pon('art. 1.Dieciséis', 303_00, 'Familia monoparental: 303 €', q.pasa(bi, 35_240_00, 35_240_00))
+  const conIdiomas = hijos.filter((x) => x.edad >= 3).length
+  q.pon('art. 1.Diecisiete', pct(de('idiomas'), 15, conIdiomas ? 300_00 * conIdiomas : Infinity) * media, 'Idiomas fuera del colegio: 15 %, máximo 300 € por hijo', conIdiomas ? llega(25_000_00, 40_000_00) : 'pide hijos que estudien')
+  q.pon('art. 1.Dieciocho', pct(de('internet'), 30, 300_00 * q.reparto), 'Contratar internet de alta velocidad en un municipio de menos de 15.000 habitantes: 30 %, máximo 300 €')
+  /** Por tramos de base: entero, tres cuartos, la mitad o nada. */
+  const tramo = (c.conjunta ? [50_000_00, 75_000_00, 95_000_00] : [35_000_00, 45_000_00, 60_000_00]).findIndex((l) => bi < l), cuanto = [1, 0.75, 0.5][tramo] ?? 1
+  const alta = tramo < 0 ? `su base imponible llega a ${c.conjunta ? '95.000' : '60.000'} €` : null
+  q.pon('art. 1.Diecinueve', pct(de('cocheElectrico'), 30 * cuanto, 7_000_00, 45_000_00) + pct(de('motoElectrica'), 30 * cuanto, 7_000_00, 10_000_00), `Coche o moto eléctricos: ${(30 * cuanto).toLocaleString('es-ES')} %, máximo 7.000 € cada uno`, alta)
+  q.pon('art. 1.Veintiuno', pct(de('gafasHijos'), 30, 100_00), 'Gafas y lentillas de menores de 12 años: 30 %, máximo 100 €', hijos.some((x) => x.edad < 12) ? null : 'pide hijos menores de 12 años')
+  const deporte = q.alguno((e) => e >= 65) ? 100 : 30
+  q.pon('art. 1.Veintidós', pct(de('deporte'), deporte, 150_00), `Gimnasio y deporte: ${deporte} %, máximo 150 €`, q.pasa(bi, 25_000_00, 40_000_00))
+  q.pon('art. 1.Veintitrés', Math.min(de('enfermedadRara'), 300_00), 'Enfermedades raras: máximo 300 €')
+  q.pon('art. 1.Veinticuatro', pct(de('economiaSocial'), 20, 4_000_00), 'Aportaciones a la economía social: 20 %, máximo 4.000 €')
+  q.pon('art. 1.Veinticinco', pct(de('veterinario'), 30, 100_00), 'Veterinario: 30 %, máximo 100 €', q.pasa(bi, 25_000_00, 40_000_00))
+  // La última (art. 1.Cinco.6): lo que no cabe en la cuota queda para los dos años siguientes.
+  const nuevas = pct(de('renovables'), 50 * cuanto, 7_000_00), placas = (alta ? 0 : nuevas) + de('renovablesPendiente'), cabe = Math.min(placas, q.queda())
+  const que = `Placas solares y otras renovables: ${(50 * cuanto).toLocaleString('es-ES')} %, máximo 7.000 €`
+  if (placas) q.pon('art. 1.Cinco', cabe, `${que}${cabe < placas ? `; quedan ${euros(placas - cabe)} para los dos años siguientes` : ''}`)
+  else q.pon('art. 1.Cinco', nuevas, que, alta)
+}
+
+// ── Cantabria ──
+function cantabria(q: Cuaderno) {
+  const { c, d, de } = q, hijos = enOrden(c.hijos), media = hijos.length ? parte(hijos[hijos.length - 1]) : q.reparto, despoblado = !!de('despoblacion')
+  const neta = c.baseLiquidable - c.minimo, l = c.conjunta ? 31_485_00 : 22_946_00, limite = neta >= l ? `su base liquidable menos el mínimo llega a ${euros(l)}` : null
+  const con65 = c.grados.filter((g) => g >= 65).length
+  if (d.alquiler && despoblado) q.pon('art. 2.11.1', pct(d.alquiler, 20, c.conjunta ? 1_200_00 : 600_00), `Alquiler en un municipio en riesgo de despoblamiento: 20 %, máximo ${c.conjunta ? '1.200' : '600'} €`)
+  else if (d.alquiler) {
+    q.pon('art. 2.1', pct(d.alquiler, 10, c.conjunta ? 600_00 : 300_00), `Alquiler de la vivienda habitual: 10 %, máximo ${c.conjunta ? '600' : '300'} €`,
+      !q.alguno((e) => e < 36 || e >= 65 || (e < 40 && hijos.length >= 2)) && !con65 ? 'pide menos de 36 años, menos de 40 con dos hijos, 65 o más, o discapacidad del 65 %' : d.alquiler * 10 <= c.baseImponible ? 'lo pagado no pasa del 10 % de su renta' : null)
+  }
+  // Los menores de tres años llevan la de nacimiento, que es incompatible con esta.
+  q.pon('art. 2.2', suma(hijos.filter((x) => (x.grado ?? 0) >= 65), (x) => 100_00 * parte(x)) + suma(c.mayores.filter((x) => x.edad > 70 || (x.grado ?? 0) >= 65), (x) => 100_00 * parte(x)) + de('familiares') * 100_00, 'Cuidado de familiares: 100 € por mayor de 70 años o persona con discapacidad del 65 %')
+  const tope = (c.conjunta ? 1_500_00 : 1_000_00) + 500_00 * con65
+  q.pon('art. 2.3', pct(de('obras'), 15, tope), `Obras en su vivienda: 15 %, máximo ${euros(tope)}; lo que pase, en los dos años siguientes`)
+  const base = pct(c.baseLiquidable, 10), donado = Math.min(de('donativos'), base)
+  q.pon('art. 2.4', pct(donado, 15) + pct(Math.min(de('cantabriaCoopera'), base - donado), 12), 'Donativos a fundaciones y discapacidad: 15 %, y 12 % al Fondo Cantabria Coopera, hasta el 10 % de la base liquidable')
+  q.pon('art. 2.5', Math.min(de('acogidos') * 240_00, 1_200_00) * q.reparto, 'Menores acogidos: 240 € por cada uno, máximo 1.200 €')
+  q.pon('art. 2.6', pct(de('empresasNuevas'), 15, 1_000_00), 'Acciones de empresas nuevas: 15 %, máximo 1.000 €')
+  q.pon('art. 2.7.1', pct(de('medicos'), 10, (c.conjunta ? 700_00 : 500_00) + 100_00 * con65), 'Gastos médicos y dentista: 10 %, con un máximo de 500 €, o 700 € en la conjunta', limite)
+  q.pon('art. 2.7.2', pct(de('enfermedadRara'), 20, c.conjunta ? 1_200_00 : 1_000_00), 'Enfermedades raras: 20 %, máximo 1.000 €, o 1.200 € en la conjunta', limite)
+  q.pon('art. 2.7.3', pct(de('ela'), 50, 2_000_00), 'Gastos de ELA: 50 %, máximo 2.000 €')
+  const pequenos = suma(hijos.filter((x) => x.edad < 3), (x) => parte(x)), [t, m] = despoblado ? [30, 600_00] : [15, 300_00]
+  q.pon(despoblado ? 'art. 2.11.2' : 'art. 2.8', pequenos ? Math.min(pct(de('guarderia'), t) * media, m * pequenos) : pct(de('guarderia'), t), `Guardería: ${t} %, máximo ${euros(m)} por hijo menor de 3 años`, pequenos ? null : 'pide hijos menores de 3 años')
+  if (de('monoparental')) q.pon('art. 2.9', 200_00, 'Familia monoparental: 200 €', neta >= 31_485_00 ? 'su base liquidable menos el mínimo llega a 31.485 €' : null)
+  q.pon('art. 2.10', suma(hijos.filter((x) => x.edad <= 2 && nacidoEn(x, c) >= 2024), (x) => ((x.grado ?? 0) >= 33 ? 1_600_00 : 1_400_00) * parte(x)), 'Hijos nacidos este año o en los dos anteriores: 1.400 €, o 1.600 € con discapacidad')
+  if (de('trasladoDespoblado')) q.pon('art. 2.11.3', 500_00, 'Mudarse por trabajo a un municipio en riesgo de despoblamiento: 500 €')
+  if (despoblado) {
+    q.pon('art. 2.11.4', de('estudianFuera') * 200_00 * q.reparto, 'Hijos que estudian fuera del municipio: 200 € por cada uno')
+    q.pon('art. 2.11.5', pct(c.cuotaIntegra, 20, 500_00 * c.edades.filter((e) => e < 40).length), 'Vivir en un municipio en riesgo de despoblamiento con menos de 40 años: 20 % de la cuota, máximo 500 €')
+  }
+  q.pon('art. 2.12', Math.min(pct(de('economiaSocial'), 20) + pct(de('donativoEconomiaSocial'), 50) + pct(de('difusionEconomiaSocial'), 25), 3_000_00), 'Economía social: 20 % de lo aportado, 50 % de lo donado y 25 % para su difusión, máximo 3.000 €')
+  q.pon('art. 2.13', Math.min(de('libros') + pct(de('idiomas'), 15), 200_00) * media, 'Libros de texto, y 15 % de idiomas: máximo 200 € por familia', hijos.length ? null : 'pide hijos')
+  q.pon('art. 2.14', pct(de('empleadaDeHogar'), 20, 300_00), 'Seguridad Social de la persona empleada en casa: 20 %, máximo 300 €')
+  q.pon('art. 2.16', de('trasladoPorTrabajo') ? pct(de('gastosTraslado'), 25, 1_500_00) : pct(de('gastosTraslado'), 10, 1_000_00), 'Venir a vivir a Cantabria: 10 % de los gastos, máximo 1.000 €, o 25 % y 1.500 € si es por trabajo')
+  q.pon('art. 2.17', de('viviendasVacias') * 500_00, 'Viviendas vacías que se alquilan: 500 € por cada una')
+  q.pon('art. 2.18', pct(de('deporte'), 30, 150_00 * q.reparto), 'Gimnasio y deporte: 30 %, máximo 150 €', limite)
+  const noJoven = q.alguno((e) => e < 36) ? limite : 'es para menores de 36 años'
+  q.pon('art. 2.19.1', pct(de('vivienda'), 15, Infinity, 9_000_00), 'Vivienda habitual antes de los 36 años: 15 %, base máxima 9.000 €', noJoven)
+  q.pon('art. 2.19.2', pct(de('cuentaVivienda'), 15, Infinity, 6_000_00), 'Cuenta para comprar vivienda: 15 %, base máxima 6.000 €', noJoven)
+  q.pon('art. 2.20', Math.min(de('tasaBasura'), 100_00), 'Compromiso medioambiental: la tasa de basuras, máximo 100 €')
+  const extranjero = pct(de('desdeExtranjero'), 20), cabe = Math.min(extranjero, q.queda())
+  q.pon('art. 2.15', cabe, `Inversiones de quien viene del extranjero: 20 %${cabe < extranjero ? `; quedan ${euros(extranjero - cabe)} para los cinco años siguientes` : ''}`)
+}
+
+// ── Andalucía ──
+function andalucia(q: Cuaderno) {
+  const { c, d, de } = q, hijos = enOrden(c.hijos), baja = q.pasa(c.baseImponible, 25_000_00, 30_000_00), alta = q.pasa(c.baseImponible, 80_000_00, 100_000_00)
+  q.pon('art. 9', pct(de('vivienda'), 6, Infinity, 9_040_00), 'Comprar o rehabilitar la vivienda habitual: 6 %, base máxima 9.040 €', de('protegida') || q.alguno((e) => e < 35) ? baja : 'pide menos de 35 años o vivienda protegida')
+  if (d.alquiler) {
+    const m = q.grado >= 33 ? 1_500_00 : 1_200_00
+    q.pon('art. 10', pct(d.alquiler, 15, m), `Alquiler de la vivienda habitual: 15 %, máximo ${euros(m)}`, q.grado >= 33 || q.alguno((e) => e < 35 || e >= 65) ? baja : 'pide menos de 35 años, 65 o más, o discapacidad')
+  }
+  // La de nacimiento no va con la de familia numerosa: la que más quita.
+  const cada = de('despoblacion') ? 400_00 : 200_00, media = hijos.length ? parte(hijos[hijos.length - 1]) : q.reparto
+  const nacimiento = suma(hijos, (x) => (x.edad === 0 ? (cada + (deParto(x, c) > 1 ? 200_00 : 0)) * parte(x) : 0)) + de('acogidos') * cada * q.reparto, numerosa = d.numerosa ? (d.numerosa === 'especial' ? 400_00 : 200_00) * media : 0
+  if (nacimiento && (baja || nacimiento >= numerosa)) q.pon('art. 11', nacimiento, 'Nacimiento, adopción o acogida: 200 €, 400 € en un municipio pequeño, y 200 € más si es múltiple')
+  else q.pon('art. 14', numerosa, 'Familia numerosa: 200 €, o 400 € la especial', baja)
+  q.pon('art. 12', de('adopciones') * 600_00 * q.reparto, 'Adopción internacional: 600 €', alta)
+  if (de('monoparental')) q.pon('art. 13', 100_00 + suma(c.mayores.filter((x) => x.edad >= 75), (x) => 100_00 * parte(x)), 'Familia monoparental: 100 €, y 100 € más por cada mayor de 75 años', alta)
+  q.pon('art. 15', pct(de('idiomas'), 15, hijos.length ? 150_00 * hijos.length : Infinity), 'Idiomas e informática: 15 %, máximo 150 € por hijo', hijos.length ? alta : 'pide hijos con derecho al mínimo')
+  q.pon('art. 16', c.grados.filter((g) => g >= 33).length * 150_00, 'Discapacidad: 150 €', baja)
+  if (de('conyugeConDiscapacidad') && !c.conjunta) q.pon('art. 17', 100_00, 'Cónyuge con discapacidad del 65 % que no declara: 100 €', baja)
+  q.pon('art. 18.1', suma([...hijos, ...c.mayores].filter((x) => (x.grado ?? 0) >= 33), (x) => 100_00 * parte(x)), 'Hijos o mayores a cargo con discapacidad: 100 € por cada uno', alta)
+  q.pon('art. 18.3', pct(de('empleadaDiscapacidad'), 20, 500_00), 'Persona empleada para cuidar a alguien con discapacidad: 20 % de sus cuotas, máximo 500 €')
+  q.pon('art. 19', pct(de('empleadaDeHogar'), 20, 500_00), 'Seguridad Social de la persona empleada en casa: 20 %, máximo 500 €')
+  q.pon('art. 20', pct(de('empresasNuevas'), 20, 4_000_00) + pct(de('empresasUniversidad'), 50, 12_000_00), 'Acciones de empresas nuevas: 20 %, máximo 4.000 €, o 50 % y 12.000 € si son de universidades')
+  q.pon('art. 21', Math.min(de('defensaLaboral'), 200_00), 'Abogados por un despido o un pleito laboral: máximo 200 €')
+  q.pon('art. 22', pct(de('donativoAmbiente'), 10, 150_00), 'Donativos para el medio ambiente: 10 %, máximo 150 €')
+  q.pon('art. 22 bis', pct(de('deporte'), 15, 100_00), 'Gimnasio y deporte: 15 %, máximo 100 €')
+  q.pon('art. 22 ter', pct(de('veterinario'), 30, 100_00), 'Veterinario: 30 %, máximo 100 €', alta)
+  q.pon('art. 22 quater', de('celiacos') * 100_00 * q.reparto, 'Celíacos en la familia: 100 € por cada uno, a medias con el cónyuge')
+}
+
 /** Por la clave de `Datos.ccaa`. */
 const DE: Readonly<Record<string, { nombre: string; desde: number; calcula: (q: Cuaderno) => void }>> = {
   CATALUNA: { nombre: 'Cataluña', desde: 2026, calcula: cataluna },
   CASTILLA_LA_MANCHA: { nombre: 'Castilla-La Mancha', desde: 2026, calcula: castillaLaMancha },
   VALENCIANA: { nombre: 'Comunitat Valenciana', desde: 2026, calcula: valenciana },
   GALICIA: { nombre: 'Galicia', desde: 2026, calcula: galicia },
+  CASTILLA_Y_LEON: { nombre: 'Castilla y León', desde: 2026, calcula: castillaYLeon },
+  EXTREMADURA: { nombre: 'Extremadura', desde: 2026, calcula: extremadura },
+  MURCIA: { nombre: 'Murcia', desde: 2026, calcula: murcia },
+  CANTABRIA: { nombre: 'Cantabria', desde: 2026, calcula: cantabria },
+  ANDALUCIA: { nombre: 'Andalucía', desde: 2026, calcula: andalucia },
 }
 /** Si el motor calcula las de esa comunidad en ese ejercicio. `comunidad`: como en mesa/comunidades.ts o en mayúsculas. */
 export const calculaLasDe = (comunidad: string | null, ejercicio: number) => { const x = DE[(comunidad ?? '').toUpperCase()]; return !!x && ejercicio >= x.desde }

@@ -117,8 +117,8 @@ function comunidadDe(ms: readonly Miembro[]): Datos['deduccionesComunidad'] {
   if (!l.length) return undefined
   const propias: Record<string, number> = {}
   for (const x of l) for (const [k, y] of Object.entries(x.propias)) propias[k] = y <= 100 ? Math.max(propias[k] ?? 0, y) : (propias[k] ?? 0) + y
-  const alquiler = l.reduce((a, x) => a + (x.alquiler ?? 0), 0), numerosa = l.find((x) => x.numerosa)?.numerosa
-  return { propias, ...(alquiler ? { alquiler } : {}), ...(numerosa ? { numerosa } : {}), otrasBases: 0 }
+  const alquiler = l.reduce((a, x) => a + (x.alquiler ?? 0), 0), numerosa = l.find((x) => x.numerosa)?.numerosa, soloConDosHijos = l.some((x) => x.soloConDosHijos)
+  return { propias, ...(alquiler ? { alquiler } : {}), ...(numerosa ? { numerosa } : {}), ...(soloConDosHijos ? { soloConDosHijos } : {}), otrasBases: 0 }
 }
 
 /** Datos de la individual de un miembro. */

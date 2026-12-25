@@ -118,6 +118,8 @@ describe('REN11 · lo apuntado', () => {
     const dos = [yo(), conyuge, hijo('1', '2015-01-01'), hijo('2', '2017-01-01')]
     expect(de({}, dos, 'valenciana').faltan.join()).toContain('deducción valenciana por dos o más hijos')
     expect(sePide(IMPORTES.find((c) => c.clave === 'otrasBases')!, 'valenciana', 2026)).toBe(true)
+    expect(de({ propias: { 'murcia.empleadaHijos': 900_00 } }, dos, 'murcia').faltan.join()).toContain('deducción de Murcia')
+    expect(de({ si: { monoparental: true } }, undefined, 'extremadura').datos.deduccionesComunidad).toMatchObject({ soloConDosHijos: true })
   })
   it('los mayores a cargo cuentan en la pre-renta, y sin fecha se pide', () => {
     const mayor = (nacimiento: string): PersonaRenta => ({ ...personaNueva('ascendiente'), id: 'm', nombre: 'Abuela Inventada', nacimiento })

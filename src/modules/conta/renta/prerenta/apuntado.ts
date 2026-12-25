@@ -14,7 +14,7 @@ export const GRUPOS: readonly { clave: Grupo; titulo: string }[] = [
   { clave: 'casa', titulo: 'Su casa y lo que alquila' }, { clave: 'familia', titulo: 'Familia y estudios' }, { clave: 'eficiencia', titulo: 'Obras, placas solares y coche eléctrico' },
   { clave: 'inversion', titulo: 'Inversiones y donativos' }, { clave: 'otras', titulo: 'Otras de su comunidad' },
 ]
-interface CampoDe<C extends string> { clave: C; grupo: Grupo; texto: string; ayuda?: string; solo?: 'madrid' | 'fuera'; /** Otra comunidad que también la mira. */ tambien?: string; desde?: number }
+interface CampoDe<C extends string> { clave: C; grupo: Grupo; texto: string; ayuda?: string; solo?: 'madrid' | 'fuera'; /** Otras comunidades que también la miran. */ tambien?: readonly string[]; desde?: number }
 const campo = <C extends string>(clave: C, grupo: Grupo, texto: string, mas: Omit<CampoDe<C>, 'clave' | 'grupo' | 'texto'> = {}): CampoDe<C> => ({ clave, grupo, texto, ...mas })
 
 /** Importes. `solo: 'madrid'`: solo se piden a quien vive en Madrid. `desde`: el primer ejercicio que la tiene. */
@@ -25,7 +25,7 @@ export const IMPORTES = [
   campo('interesesHipotecaJoven', 'casa', 'Hipoteca: intereses antes de los 30 años', { solo: 'madrid' }),
   campo('viviendaPorNacimiento', 'casa', 'Precio de la casa comprada al nacer un hijo', { solo: 'madrid', ayuda: 'Con sus gastos; en los diez últimos años' }),
   campo('viviendaDespoblacion', 'casa', 'Precio de la casa en un municipio pequeño', { solo: 'madrid', ayuda: 'De menos de 2.500 habitantes y antes de los 35 años' }),
-  campo('otrasBases', 'familia', 'Bases imponibles de los demás de la familia', { solo: 'madrid', tambien: 'valenciana', ayuda: 'Cónyuge e hijos menores; 0 si no tienen ingresos' }),
+  campo('otrasBases', 'familia', 'Bases imponibles de los demás de la familia', { solo: 'madrid', tambien: ['valenciana', 'murcia'], ayuda: 'Cónyuge e hijos menores; 0 si no tienen ingresos' }),
   campo('empleadaDeHogar', 'familia', 'Seguridad Social de la persona empleada en casa', { solo: 'madrid', ayuda: 'Con un hijo menor de 3 años o alguien dependiente' }),
   campo('interesesEstudios', 'familia', 'Intereses de préstamos para estudiar', { solo: 'madrid' }),
   campo('matricula', 'familia', 'Matrícula, si trabaja y tiene menos de 30 años', { solo: 'madrid', desde: 2026 }),
@@ -55,7 +55,7 @@ export const NADA_APUNTADO: Apuntado = { importes: {}, si: {}, numerosa: null, e
 export const enMadrid = (comunidad: string | null) => comunidad === 'madrid'
 /** Los que se preguntan a esta persona. */
 export const sePide = (c: CampoDe<string>, comunidad: string | null, ejercicio: number) =>
-  (!c.solo || (c.solo === 'madrid') === enMadrid(comunidad) || (!!c.tambien && c.tambien === comunidad && calculaLasDe(comunidad, ejercicio))) && (!c.desde || ejercicio >= c.desde) && !(c.solo === 'fuera' && (!comunidad || comunidad === 'ceuta' || comunidad === 'melilla'))
+  (!c.solo || (c.solo === 'madrid') === enMadrid(comunidad) || (!!comunidad && !!c.tambien?.includes(comunidad) && calculaLasDe(comunidad, ejercicio))) && (!c.desde || ejercicio >= c.desde) && !(c.solo === 'fuera' && (!comunidad || comunidad === 'ceuta' || comunidad === 'melilla'))
 
 const objeto = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : {})
 const importe = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x >= 0 ? x : undefined)
@@ -135,8 +135,9 @@ export function paraElMotor(a: Apuntado, familia: readonly PersonaRenta[], comun
   } else if (i('deduccionesDeSuComunidad')) entrada['9564'] = i('deduccionesDeSuComunidad')!
   let suya: DeduccionesComunidad | undefined
   if (calculaLasDe(comunidad, p.ejercicio)) {
-    suya = { propias, ...(i('alquilerVivienda') ? { alquiler: i('alquilerVivienda') } : {}), ...(a.numerosa ? { numerosa: a.numerosa } : {}), ...(conyuge ? { conConyuge: true } : {}), ...(otrasBases != null ? { otrasBases } : {}) }
+    suya = { propias, ...(i('alquilerVivienda') ? { alquiler: i('alquilerVivienda') } : {}), ...(a.numerosa ? { numerosa: a.numerosa } : {}), ...(a.si.monoparental ? { soloConDosHijos: true } : {}), ...(conyuge ? { conConyuge: true } : {}), ...(otrasBases != null ? { otrasBases } : {}) }
     if (comunidad === 'valenciana' && hijos.length >= 2 && otrasBases == null) faltan.push('Las bases imponibles de los demás de la familia: sin ellas no se cuenta la deducción valenciana por dos o más hijos')
+    if (comunidad === 'murcia' && propias.empleadaHijos && otrasBases == null) faltan.push('Las bases imponibles de los demás de la familia: sin ellas no se cuenta la deducción de Murcia por la persona que cuida a los hijos')
   }
   return { entrada, faltan, notas, datos: { ...(estatales ? { deduccionesEstatales: estatales } : {}), ...(aCargo.length ? { aCargo } : {}), ...(madrid ? { deduccionesMadrid: madrid } : {}), ...(suya ? { deduccionesComunidad: suya } : {}) } }
 }
