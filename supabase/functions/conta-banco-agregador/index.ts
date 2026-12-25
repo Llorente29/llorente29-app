@@ -39,11 +39,19 @@
 // da open-banking.io de esos días: con el filtro de fechas que usa la lectura y
 // lo que sin filtro tiene alguna fecha en ellos. Sin conceptos ni nombres. No
 // escribe nada en la base ni en Bancos: es para medir (los traspasos del 30/10).
+//
+// 25/12 · UN TRAMO PASADO, a petición: con el mismo secreto y el cuerpo
+// {"tramo": {"empresa": "<id>", "desde": "AAAA-MM-DD", "hasta": "AAAA-MM-DD",
+// "guardar": false}}, mira lo que el banco da de esos días y no está en Sumied.
+// Solo con "guardar": true entra (traerTramo, _shared/bancoAgregador.ts): nada
+// repetido, y un extracto entero solo si su saldo enlaza con los de los lados.
+// Usa lo que open-banking.io ya tiene: no pide nada nuevo al banco. Devuelve
+// cuentas, sumas y saldos; ni conceptos ni nombres.
 
 import { cuentaPuedeSalir, EN_LA_DEMO } from "../_shared/puerta.ts";
 import { createClient, type SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { OpenBankingClient } from "npm:@open-banking-io/client@1.3.0";
-import { esTarjeta, ibanLimpio, mirarCuenta, ultimos4DeTarjeta, proveedorOpenBankingIo, RELEER_DIAS_OBI, sincronizarEmpresa, type BaseAgregador, type ParteCuenta } from "../_shared/bancoAgregador.ts";
+import { esTarjeta, ibanLimpio, mirarCuenta, ultimos4DeTarjeta, proveedorOpenBankingIo, RELEER_DIAS_OBI, sincronizarEmpresa, traerTramo, type BaseAgregador, type ExtractoConSaldos, type ParteCuenta } from "../_shared/bancoAgregador.ts";
 import { bdDe, pasarElMotor, type PasadaServidor } from "../_shared/bancos/agente.ts";
 import { pasadaCobrosServidor, type PasadaCobros } from "../_shared/cobro/porBancoBd.ts";
 
@@ -55,7 +63,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 /** El día de Madrid de un instante, AAAA-MM-DD. */
 const diaMadrid = (d: Date) => new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
 
-function baseDe(srv: SupabaseClient): BaseAgregador {
+function baseDe(srv: SupabaseClient): BaseAgregador & { saldosDeExtractos(treasuryId: string): Promise<ExtractoConSaldos[]> } {
   const fallo = (que: string, e: { message: string }) => new Error(`${que}: ${e.message}`);
   return {
     // B·Tarjetas (06/12) · Los bancos y las tarjetas. Con «*»: card_last4 llega con la tanda, y la función va antes.
@@ -78,6 +86,12 @@ function baseDe(srv: SupabaseClient): BaseAgregador {
       const { data, error } = await srv.from("bank_statement").select("source, period_from, period_to").eq("treasury_account_id", treasuryId);
       if (error) throw fallo("No se han podido leer los extractos", error);
       return (data ?? []).map((e) => ({ fuente: String(e.source), desde: String(e.period_from), hasta: String(e.period_to) }));
+    },
+    async saldosDeExtractos(treasuryId) {
+      const { data, error } = await srv.from("bank_statement").select("period_from, period_to, opening_balance, closing_balance").eq("treasury_account_id", treasuryId);
+      if (error) throw fallo("No se han podido leer los saldos de los extractos", error);
+      const cent = (x: unknown) => x === null || x === undefined ? null : Math.round(Number(x) * 100);
+      return (data ?? []).map((e) => ({ desde: String(e.period_from), hasta: String(e.period_to), inicialCent: cent(e.opening_balance), finalCent: cent(e.closing_balance) }));
     },
     async importar(args) {
       const { data, error } = await srv.rpc("bank_importar", args);
@@ -123,8 +137,9 @@ Deno.serve(async (req) => {
   if (!secreto || req.headers.get("x-cron-secret") !== secreto) return json({ error: "secreto" }, 401);
 
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
-  const cuerpo = await req.json().catch(() => ({})) as { mirar?: { desde?: string; hasta?: string } };
+  const cuerpo = await req.json().catch(() => ({})) as { mirar?: { desde?: string; hasta?: string }; tramo?: PeticionTramo };
   if (cuerpo?.mirar) return await mirar(srv, cuerpo.mirar);
+  if (cuerpo?.tramo) return await tramo(srv, cuerpo.tramo);
   const ahora = new Date();
   const hoy = diaMadrid(ahora);
   const ayer = diaMadrid(new Date(ahora.getTime() - 24 * 3600 * 1000));
@@ -219,4 +234,36 @@ async function mirar(srv: SupabaseClient, m: { desde?: string; hasta?: string })
   }
   console.log(`[conta-banco-agregador] mirar ${m.desde}..${m.hasta}: ${out.length} conexiones`);
   return json({ mirar: m, conexiones: out });
+}
+
+interface PeticionTramo { empresa?: string; desde?: string; hasta?: string; guardar?: boolean }
+
+/** 25/12 · Lo que falta de unos días pasados de UNA empresa. Sin «guardar», solo lo dice. */
+async function tramo(srv: SupabaseClient, t: PeticionTramo): Promise<Response> {
+  if (!t.empresa || !t.desde || !t.hasta || !DIA.test(t.desde) || !DIA.test(t.hasta) || t.desde > t.hasta) {
+    return json({ error: "tramo: hacen falta empresa, desde y hasta (AAAA-MM-DD, con desde ≤ hasta)." }, 400);
+  }
+  const { data: filas, error } = await conexionesEncendidas(srv);
+  if (error) return json({ error: `No se han podido leer las conexiones: ${error.message}` }, 500);
+  const suyas = ((filas ?? []) as Conexion[]).filter((c) => c.company_id === t.empresa && c.provider === "open-banking-io");
+  if (suyas.length === 0) return json({ error: "Esa empresa no tiene una conexión encendida con open-banking.io." }, 404);
+  const hoy = diaMadrid(new Date());
+  const out: unknown[] = [];
+  let mal = false;
+  for (const c of suyas) {
+    try {
+      if (!(await cuentaPuedeSalir(srv, c.account_id))) throw new Error(EN_LA_DEMO);
+      const credenciales = Deno.env.get(c.secret_name);
+      if (!credenciales) throw new Error(`Falta el secreto ${c.secret_name}.`);
+      const proveedor = proveedorOpenBankingIo(OpenBankingClient.fromCredentials(credenciales), hoy);
+      const cuentas = await traerTramo(baseDe(srv), proveedor, { accountId: c.account_id, companyId: c.company_id }, { desde: t.desde, hasta: t.hasta }, hoy, t.guardar === true);
+      if (cuentas.some((x) => x.error)) mal = true;
+      out.push({ banco: c.bank_name, cuentas });
+    } catch (e) {
+      mal = true;
+      out.push({ banco: c.bank_name, error: e instanceof Error ? e.message : String(e) });
+    }
+  }
+  console.log(`[conta-banco-agregador] tramo ${t.desde}..${t.hasta}${t.guardar === true ? " (guardar)" : ""}: ${JSON.stringify(out)}`);
+  return json({ tramo: { desde: t.desde, hasta: t.hasta, guardar: t.guardar === true }, conexiones: out }, mal ? 500 : 200);
 }

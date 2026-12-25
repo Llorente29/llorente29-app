@@ -640,3 +640,96 @@ export async function sincronizarEmpresa(base: BaseAgregador, p: ProveedorAgrega
   }
   return out
 }
+
+// ── Un tramo pasado, a petición ─────────────────────────────────────────────
+// Cierre del 4T (25/12/2026) · La lectura de cada noche solo mira hacia delante
+// (y relee 7 días). Si una empresa se conectó tarde, lo de antes hay que subirlo
+// en un fichero aunque el banco lo siga dando por la conexión. Esto lo trae: de
+// unos días ya pasados, lo que NO está en Sumied, y nada más. No mueve desde
+// dónde sigue la noche, ni toca lo que ya entró.
+//   · Si de esos días no hay nada, entra un extracto entero, con sus saldos, y
+//     solo si enlaza: acaba donde empieza el siguiente y empieza donde acabó el
+//     anterior (los que haya). Si no enlaza, no entra.
+//   · Si ya hay algo, entra solo lo que falta, en un extracto «llegó tarde».
+//   · Sin `guardar`, no escribe: dice lo que haría.
+
+export interface ExtractoConSaldos { desde: string; hasta: string; inicialCent: number | null; finalCent: number | null }
+
+export interface ParteTramo {
+  banco: string; iban4: string
+  /** Lo contabilizado que da el banco de esos días; lo que ya estaba; y lo que falta. */
+  delBanco: number; delBancoCent: number; yaEstaban: number; faltan: number; faltanCent: number
+  saldoInicialCent: number | null; saldoFinalCent: number | null
+  /** Con qué enlaza: null si no hay extracto de ese lado con saldos. */
+  enlazaConElAnterior: boolean | null; enlazaConElSiguiente: boolean | null
+  guardado: boolean; nuevos: number; repetidos: number; posiblesRepetidos: number
+  /** Por qué no ha entrado (o no entraría), o qué ha pasado. */
+  mensaje: string
+  error: string | null
+}
+
+/** ¿Enlaza un tramo con los extractos de los lados? El anterior, el que acaba más tarde antes de `desde`; el siguiente, el primero que empieza después de `hasta`. */
+export function enlaces(extractos: readonly ExtractoConSaldos[], t: { desde: string; hasta: string; inicialCent: number; finalCent: number }):
+  { anterior: boolean | null; siguiente: boolean | null } {
+  const antes = extractos.filter((e) => e.finalCent !== null && e.hasta < t.desde).sort((a, b) => b.hasta.localeCompare(a.hasta))[0]
+  const despues = extractos.filter((e) => e.inicialCent !== null && e.desde > t.hasta).sort((a, b) => a.desde.localeCompare(b.desde))[0]
+  // Solo si se tocan: con días en medio, la diferencia no dice nada.
+  const anterior = antes && masDias(antes.hasta, 1) === t.desde ? antes.finalCent === t.inicialCent : null
+  const siguiente = despues && masDias(t.hasta, 1) === despues.desde ? despues.inicialCent === t.finalCent : null
+  return { anterior, siguiente }
+}
+
+export async function traerTramo(base: BaseAgregador & { saldosDeExtractos(treasuryId: string): Promise<ExtractoConSaldos[]> }, p: ProveedorAgregador,
+  e: { accountId: string; companyId: string }, t: { desde: string; hasta: string }, hoy: string, guardar: boolean): Promise<ParteTramo[]> {
+  if (!base.movimientosEnFolvy) throw new Error('Sin poder mirar lo que ya está no se trae un tramo: podría repetirse.')
+  if (t.desde > t.hasta || t.hasta >= hoy) throw new Error('El tramo tiene que ser de días ya cerrados, con desde ≤ hasta.')
+  if (t.desde < masDias(hoy, -DIAS_ATRAS)) throw new Error(`El banco guarda unos ${DIAS_ATRAS + 1} días: no se puede leer desde el ${t.desde}.`)
+  const [cuentas, bancos, enlazadas] = await Promise.all([p.cuentas(''), base.bancos(e.accountId, e.companyId),
+    base.enlazadas ? base.enlazadas(e.companyId, p.id) : Promise.resolve({} as Record<string, string>)])
+  const out: ParteTramo[] = []
+  for (const c of cuentas) {
+    const banco = emparejar(c, bancos, enlazadas).banco
+    if (!banco) continue
+    const parte: ParteTramo = {
+      banco: banco.nombre, iban4: c.tipo === 'tarjeta' ? c.ultimos4 ?? '' : c.iban.slice(-4), delBanco: 0, delBancoCent: 0, yaEstaban: 0, faltan: 0, faltanCent: 0,
+      saldoInicialCent: null, saldoFinalCent: null, enlazaConElAnterior: null, enlazaConElSiguiente: null, guardado: false, nuevos: 0, repetidos: 0, posiblesRepetidos: 0, mensaje: '', error: null,
+    }
+    out.push(parte)
+    try {
+      const pag = await p.movimientos('', c.id, t.desde, t.hasta)
+      const enSumied = await base.movimientosEnFolvy(banco.id, t.desde, t.hasta)
+      const faltan = quitarLoQueYaEsta(pag.movimientos, enSumied)
+      const suma = (ms: readonly MovimientoAgregador[]) => ms.reduce((s, m) => s + m.importeCent, 0)
+      parte.delBanco = pag.movimientos.length; parte.delBancoCent = suma(pag.movimientos)
+      parte.faltan = faltan.length; parte.faltanCent = suma(faltan); parte.yaEstaban = parte.delBanco - parte.faltan
+      parte.saldoInicialCent = pag.saldoInicialCent; parte.saldoFinalCent = pag.saldoFinalCent
+      if (faltan.length === 0) { parte.mensaje = 'No falta nada de esos días.'; continue }
+      const entero = enSumied.length === 0
+      if (entero) {
+        if (pag.saldoInicialCent === null || pag.saldoFinalCent === null) { parte.mensaje = 'El banco no da el saldo contable: no se puede comprobar que enlace. No entra.'; continue }
+        const en = enlaces(await base.saldosDeExtractos(banco.id), { ...t, inicialCent: pag.saldoInicialCent, finalCent: pag.saldoFinalCent })
+        parte.enlazaConElAnterior = en.anterior; parte.enlazaConElSiguiente = en.siguiente
+        if (en.anterior === false || en.siguiente === false) { parte.mensaje = `El saldo no enlaza con el extracto ${en.siguiente === false ? 'siguiente' : 'anterior'}. No entra.`; continue }
+      }
+      if (!guardar) { parte.mensaje = `Entrarían ${faltan.length}. No se ha guardado nada.`; continue }
+      // Las huellas, sobre todo lo que da el banco: el orden en el día es el de verdad aunque solo entre una parte.
+      const ids = new Set(faltan.map((m) => m.id))
+      const movs = paraImportar(pag.movimientos).filter((m) => ids.has(String(m.ref2)))
+      const r = await base.importar({
+        p_treasury: banco.id, p_fuente: `agregador:${p.id}`, p_formato: entero ? `agregador:${p.id}` : FORMATO_TARDE(p.id),
+        p_fichero: `${p.nombre} · ${entero ? 'tramo pasado' : 'lo que faltaba'}, del ${t.desde} al ${t.hasta}`, p_sha256: null, p_desde: t.desde, p_hasta: t.hasta,
+        p_saldo_inicial: entero ? pag.saldoInicialCent! / 100 : null, p_saldo_final: entero ? pag.saldoFinalCent! / 100 : null,
+        p_sin_comprobar: entero ? null : 'Lo que faltaba de unos días ya leídos, traído a petición por la conexión. No lleva saldos: rellena el hueco de esos días.',
+        p_iban_fichero: null, p_movs: movs,
+      })
+      parte.guardado = true
+      parte.nuevos = Number(r.nuevos ?? 0); parte.repetidos = Number(r.repetidos ?? 0); parte.posiblesRepetidos = Number(r.posibles_repetidos ?? 0)
+      const borradas = Number(r.borradas ?? 0)
+      parte.mensaje = `Han entrado ${parte.nuevos} de ${faltan.length}.${borradas ? ` ${borradas} no, porque se borraron a mano.` : ''}`
+      if (parte.nuevos + borradas !== faltan.length) parte.error = `Faltaban ${faltan.length} y han entrado ${parte.nuevos}: hay que mirarlo.`
+    } catch (err) {
+      parte.error = err instanceof Error ? err.message : String(err)
+    }
+  }
+  return out
+}
