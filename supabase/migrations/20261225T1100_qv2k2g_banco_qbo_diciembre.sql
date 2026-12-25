@@ -1,7 +1,7 @@
 -- supabase/migrations/20261225T1100_qv2k2g_banco_qbo_diciembre.sql
 --
 -- QBO · 72 MOVIMIENTOS CLAROS DEL BANCO (26/10 al 24/12). Solo la empresa de QBO (58e574ec-…). Ni nombres de personas ni NIF aquí (T11): se leen de la base.
--- Julio, 25/12: «hay que centrarnos en tener QBO y Anny totalmente contabilizado, al día, sin fisuras ni errores, con el banco conciliado».
+-- Julio, 25/12: encargo de tener QBO contabilizado, al día y con el banco conciliado.
 --
 -- Qué hace:
 --   1 · ENLAZA 35 (−7.466,39) con el asiento que ya tienen en el libro. No apunta nada: el saldo del libro no se mueve por ellos.
@@ -12,7 +12,7 @@
 --       T · 13 con ticket, o con una factura cuyo IVA no se deduce (−291,20). Un ticket sin el NIF de QBO no deja descontar el IVA (RD 1619/2012,
 --            art. 7.2), y ERP10 no admite por la conexión una recibida con el IVA sin deducir: el gasto va entero con el pago. Sus 12 lecturas por
 --            revisar se apartan diciendo dónde está el gasto, para que nadie las contabilice otra vez.
---       C ·  8 suplidos, cada uno a la cuenta de su cliente, que ya existe (−2.142,04).
+--       C ·  8 suplidos, cada uno a la cuenta de su cliente, que ya existe (−2.142,04). Sus 7 papeles leídos y por revisar también se apartan: no son un gasto de QBO.
 --       S ·  2 ingresos a cuenta de suplidos, a la cuenta de su cliente (+1.400,00). No son ventas.
 --       Z ·  4 ajustes de Uber que se anulan (0,00).
 --   3 · Dice en «Sin justificante» qué documento tiene cada uno de T, C, S y Z, y que los 28 que se anulaban el 23/12 no lo necesitan.
@@ -23,7 +23,7 @@
 -- del mismo importe por el banco a menos de una semana (la regla de oro, Julio 22/12); una factura que ya esté en ERP10, en Sumied o pagada; o si no suma.
 --
 -- autorizo: 20261225T1100_qv2k2g_banco_qbo_diciembre.sql (encargo de Julio, 25/12).
--- destruye: update en supplier_invoice (cuatro se aprueban y doce se apartan). Con su respaldo (conta_respaldo_qv2k2g_banco). Nada en el camino del pedido.
+-- destruye: update en supplier_invoice (cuatro se aprueban y diecinueve se apartan). Con su respaldo (conta_respaldo_qv2k2g_banco). Nada en el camino del pedido.
 -- SIN VUELTA ATRÁS, a propósito: un asiento validado no se borra, y a los minutos está en ERP10. Uno mal puesto se deshace en Bancos.
 
 create table if not exists public.conta_respaldo_qv2k2g_banco (
@@ -92,7 +92,7 @@ begin
     ('843d95d8-38b6-4ed3-9fe2-aed410b368aa', '2026-12-15', 72.60, '506e4fdf-5530-42c5-846f-8e8300cc1ba0'),
     ('6f0d4bbf-15b9-4ac4-9e05-b626b8542fa5', '2026-12-16', 350.00, '392a48fa-ffa7-487c-8561-54214885115d')
   ) t(id, fecha, importe, asiento);
-  -- Los 37 que se apuntan. «factura»: la que se paga (A) o la lectura que se aparta (T).
+  -- Los 37 que se apuntan. «factura»: la que se paga (A) o la lectura que se aparta (T y C).
   create temp table _qv_n on commit drop as
   select * from (values
     ('f213c98b-178e-4ced-b97a-5c096d36d9e3'::uuid, date '2026-12-23', -2293.20, 'A', null, null, '424fc2d9-f554-4bd1-9b82-ac999235cf9a'::uuid, null, null),
@@ -102,8 +102,8 @@ begin
     ('cae6a442-414e-492e-8de9-52700632be1b', '2026-12-17', -152.79, 'A', null, null, '636d1c7c-65a4-4998-a5d3-5fdd9a61f8b1', null, null),
     ('13f3b30e-7ac4-48ed-bf43-6822910f2777', '2026-12-21', -36.30, 'A', null, null, '9642a063-f0ed-4f4a-8482-9cefba46b878', null, null),
     ('1efe1c14-a72f-460e-941b-370f3a56d0c6', '2026-11-19', -2.00, 'A', null, null, '8cbc0873-602a-454a-9afd-6c6f4ff788dd', null, null),
-    ('ac78c82e-febf-494a-aecc-3677470ded68', '2026-12-23', -1663.42, 'B', '46500000', 'Pago de una nómina de diciembre', null, null, null),
-    ('35d76212-c03d-446d-ae3b-1a199622e136', '2026-12-23', -1291.12, 'B', '46500000', 'Pago de una nómina de diciembre', null, null, null),
+    ('ac78c82e-febf-494a-aecc-3677470ded68', '2026-12-23', -1663.42, 'B', '46500000', 'Pago de una nómina', null, null, null),
+    ('35d76212-c03d-446d-ae3b-1a199622e136', '2026-12-23', -1291.12, 'B', '46500000', 'Pago de una nómina', null, null, null),
     ('bc4a579d-5e21-4353-80bf-5199fb90e01c', '2026-12-21', -203.18, 'B', '47300000', 'Modelo 202, pago de diciembre', null, null, null),
     ('35532e98-d5c7-4c88-877a-d597e44baa17', '2026-11-06', -35.55, 'T', '62900015', 'Taxi, ticket 5592', '5e8c40d3-c0f5-4a89-887a-2d54e2ad8c31', 'Ticket del taxi 5592', 'con_documento'),
     ('f035c976-1f33-418b-a71c-4be8e5fe7ea7', '2026-11-09', -18.00, 'T', '62900016', 'Starbucks, ticket 2688', '629e90e9-90b0-4037-89fe-bee9005a835e', 'Ticket 79979261109001/2688', 'con_documento'),
@@ -118,14 +118,14 @@ begin
     ('a0739e85-671b-4ac1-aadd-a8e84e569ef9', '2026-12-17', -35.10, 'T', '62900016', 'Pastelería Vannila, ticket T-579896', '94e8108c-976d-4b94-97ee-b3d21c279447', 'Ticket T-579896', 'con_documento'),
     ('a5de0aa2-a1d8-4631-a6b0-7741ca168c33', '2026-12-19', -62.34, 'T', '62900016', 'Burger King, ticket 368', '29d1b35d-c794-4fba-a73b-80166da97f90', 'Ticket 368', 'con_documento'),
     ('1ffbe002-ed9f-45b2-a6fc-3fee771187b7', '2026-12-22', -26.28, 'T', '62900016', 'Pastelería Vannila, ticket T-581707', 'dc5412b3-b301-4806-985e-e6bf8397937a', 'Ticket T-581707', 'con_documento'),
-    ('7c5a19b5-4e22-478a-a9ed-c0c5d7fd71e1', '2026-12-21', -184.98, 'C', '55500017', 'Suplido: notaría, factura A-0002530', null, 'Notaría, factura A-0002530', 'con_documento'),
+    ('7c5a19b5-4e22-478a-a9ed-c0c5d7fd71e1', '2026-12-21', -184.98, 'C', '55500017', 'Suplido: notaría, factura A-0002530', '12cae565-4133-4ada-8644-2c34e6ee7717', 'Notaría, factura A-0002530', 'con_documento'),
     ('2ea23fe6-6512-4bd5-bda3-ee49485a188f', '2026-12-21', -200.00, 'C', '55500017', 'Suplido: provisión del Registro Mercantil, entrada 211.530', null, 'Registro Mercantil, entrada 211.530', 'con_documento'),
-    ('3e918a2b-565d-4a99-aa2b-f91bfe0b5b82', '2026-12-21', -601.48, 'C', '55500007', 'Suplido: notaría, facturas A-0002534, A-0002536 y A-0002537 y otra que falta', null, 'Notaría: están A-0002534, A-0002536 y A-0002537 (473,30 €); falta una factura de 128,18 €', 'falta'),
-    ('1b68b648-7475-4133-ba2e-f4dfdd958fc3', '2026-12-21', -200.00, 'C', '55500007', 'Suplido: provisión del Registro Mercantil, entrada 211.534', null, 'Registro Mercantil, entrada 211.534', 'con_documento'),
-    ('c5c1bbab-269c-444f-9b3d-8a41275fcc54', '2026-12-21', -465.20, 'C', '55500026', 'Suplido: notaría, facturas A-0002639 y A-0002640', null, 'Notaría, facturas A-0002639 y A-0002640', 'con_documento'),
-    ('ea03a8d6-9a2e-48b9-8ee2-0dc4ab9b3d8c', '2026-12-21', -200.00, 'C', '55500026', 'Suplido: provisión del Registro Mercantil, entrada 211.526', null, 'Registro Mercantil, entrada 211.526', 'con_documento'),
-    ('1a196dfc-2bc3-4a5c-b34a-155b37e77a6a', '2026-12-21', -250.53, 'C', '52100052', 'Suplido: notaría, factura A-0002519', null, 'Notaría, factura A-0002519', 'con_documento'),
-    ('15c52b64-7c99-4446-90f4-0bbdb78e4966', '2026-12-21', -39.85, 'C', '55500024', 'Suplido: Registro Mercantil, resto de la D/2026/143536', null, 'Registro Mercantil, factura D/2026/143536', 'con_documento'),
+    ('3e918a2b-565d-4a99-aa2b-f91bfe0b5b82', '2026-12-21', -601.48, 'C', '55500007', 'Suplido: notaría, facturas A-0002534, A-0002536 y A-0002537 y otra que falta', 'ea3d24dd-76f5-4efe-abce-8a5914157f9a', 'Notaría: están A-0002534, A-0002536 y A-0002537 (473,30 €); falta una factura de 128,18 €', 'falta'),
+    ('1b68b648-7475-4133-ba2e-f4dfdd958fc3', '2026-12-21', -200.00, 'C', '55500007', 'Suplido: provisión del Registro Mercantil, entrada 211.534', '1d4bd394-6dfc-4eef-aa0d-a2904db36d92', 'Registro Mercantil, entrada 211.534', 'con_documento'),
+    ('c5c1bbab-269c-444f-9b3d-8a41275fcc54', '2026-12-21', -465.20, 'C', '55500026', 'Suplido: notaría, facturas A-0002639 y A-0002640', '9ec5e8bf-06d3-4bcb-bdb8-2bfab161befe', 'Notaría, facturas A-0002639 y A-0002640', 'con_documento'),
+    ('ea03a8d6-9a2e-48b9-8ee2-0dc4ab9b3d8c', '2026-12-21', -200.00, 'C', '55500026', 'Suplido: provisión del Registro Mercantil, entrada 211.526', '578abf89-0138-4581-9581-26909e389761', 'Registro Mercantil, entrada 211.526', 'con_documento'),
+    ('1a196dfc-2bc3-4a5c-b34a-155b37e77a6a', '2026-12-21', -250.53, 'C', '52100052', 'Suplido: notaría, factura A-0002519', '6ed41887-ca5e-4229-93dd-1425d2dc0675', 'Notaría, factura A-0002519', 'con_documento'),
+    ('15c52b64-7c99-4446-90f4-0bbdb78e4966', '2026-12-21', -39.85, 'C', '55500024', 'Suplido: Registro Mercantil, resto de la D/2026/143536', '7a915e63-b8de-4a68-95cb-3fc709c74771', 'Registro Mercantil, factura D/2026/143536', 'con_documento'),
     ('f64b3c28-69c3-4536-bc90-ec4d853d9dd2', '2026-12-11', 1000.00, 'S', '55500026', 'Suplido recibido por el TPV', null, 'Justificante del ingreso, en la carpeta de Drive', 'con_documento'),
     ('a044eb61-44a4-4a7a-ad0f-7fb16751ab9d', '2026-12-14', 400.00, 'S', '52100080', 'Suplido recibido para el modelo 600', null, 'Justificante del ingreso, en la carpeta de Drive', 'con_documento'),
     ('d2df6e27-a4a0-4db4-b1ee-24f3affb36c0', '2026-11-19', -0.30, 'Z', '62900015', 'Uber, ajuste que se devuelve', null, 'Cargo y devolución del mismo importe', 'no_lleva'),
@@ -162,6 +162,12 @@ begin
    where k.grupo = 'T' and i.company_id = v_e and i.status = 'en_revision' and i.journal_entry_id is null and i.grand_total = -k.importe and public.conta_recibida_repetida(i.id) is null
      and not exists (select 1 from public.journal_entry j where j.source_type = 'supplier_invoice' and j.source_id = i.id);
   if v_n <> 12 then raise exception 'QBO · banco 25/12: de los 12 tickets leídos están como se midieron %.', v_n; end if;
+  -- Los 7 papeles de suplidos: por revisar y sin asiento. Dos son solo parte de su pago, que lleva varias facturas de la notaría.
+  select count(*) into v_n from _qv_n k join public.supplier_invoice i on i.id = k.factura
+   where k.grupo = 'C' and i.company_id = v_e and i.status = 'en_revision' and i.journal_entry_id is null and i.discarded_at is null
+     and i.grand_total = case k.importe when -601.48 then 136.12 when -465.20 then 388.63 else -k.importe end and public.conta_recibida_repetida(i.id) is null
+     and not exists (select 1 from public.journal_entry j where j.source_type = 'supplier_invoice' and j.source_id = i.id);
+  if v_n <> 7 then raise exception 'QBO · banco 25/12: de los 7 papeles de suplidos están como se midieron %.', v_n; end if;
 
   insert into public.conta_respaldo_qv2k2g_banco (movement_id, grupo, antes, factura)
   select b.id, k.grupo, to_jsonb(b), to_jsonb(i)
@@ -239,21 +245,22 @@ begin
                'seguro', v_concepto || '.', '[]'::jsonb, 'folvy', null);
     else
       v_porque := 'A la ' || r.cuenta || case r.grupo when 'C' then ', suplido de su cliente.' when 'S' then ', dinero de su cliente para suplidos.' when 'Z' then ', se anula con su pareja.'
-                                              when 'T' then ', con su ticket; el IVA no se descuenta.' else ', como los meses anteriores.' end;
+                                              when 'T' then ', con su ticket; el IVA no se descuenta.' else ', la de siempre para este pago.' end;
       v_r := public._bank_casar_nucleo(r.id, jsonb_build_object('tipo', 'cuenta', 'concepto', r.concepto, 'lineas', jsonb_build_array(jsonb_build_object('cuenta', r.cuenta, 'importe', abs(r.importe)))),
                'seguro', v_porque, '[]'::jsonb, 'folvy', null);
     end if;
     update public.conta_respaldo_qv2k2g_banco set entry_id = (v_r ->> 'asiento')::uuid where movement_id = r.id;
   end loop;
 
-  -- 4 · LOS 12 TICKETS LEÍDOS: apartados, con dónde está su gasto. -----------------------------------------------------------
+  -- 4 · LOS 12 TICKETS LEÍDOS Y LOS 7 SUPLIDOS: apartados, con dónde están. -----------------------------------------------------------
   update public.supplier_invoice i
      set status_before_discard = i.status, status = 'descartada', discarded_at = now(), discarded_by_name = v_quien, updated_at = now(),
-         discard_reason = format('Ya está contabilizada con su pago del %s (cuenta %s), sin descontar el IVA', to_char(k.fecha, 'DD/MM/YYYY'), k.cuenta)
-    from _qv_n k where k.factura = i.id and k.grupo = 'T';
+         discard_reason = format(case k.grupo when 'T' then 'Ya está contabilizada con su pago del %s (cuenta %s), sin descontar el IVA'
+                                              else 'Es un suplido, no un gasto de QBO: su pago del %s está en la cuenta de su cliente (%s)' end, to_char(k.fecha, 'DD/MM/YYYY'), k.cuenta)
+    from _qv_n k where k.factura = i.id and k.grupo in ('T', 'C');
   insert into public.document_activity (account_id, company_id, inbox_id, supplier_invoice_id, actor, actor_name, action, text, detail)
   select i.account_id, i.company_id, i.inbox_id, i.id, 'folvy', v_quien, 'descartada', i.discard_reason || '.', jsonb_build_object('antes', i.status_before_discard)
-    from _qv_n k join public.supplier_invoice i on i.id = k.factura where k.grupo = 'T';
+    from _qv_n k join public.supplier_invoice i on i.id = k.factura where k.grupo in ('T', 'C');
 
   -- 5 · QUÉ DOCUMENTO TIENE CADA UNO ----------------------------------------------------------------------------------------
   insert into public.conta_justificante_revision (movement_id, account_id, company_id, estado, documento, motivo, asiento, quien, el)
@@ -281,8 +288,8 @@ begin
     join public.journal_line l on l.entry_id = j.id join public.company_account a on a.id = l.company_account_id where k.grupo = 'A';
   if v_iva <> 1681.58 or v_ret <> 80.08 then raise exception 'QBO · banco 25/12: el IVA de los colaboradores es % y su retención %.', v_iva, v_ret; end if;
   select count(*) filter (where i.status = 'pagada'), count(*) filter (where i.status = 'descartada') into v_n, v_suma from _qv_n k join public.supplier_invoice i on i.id = k.factura;
-  if v_n <> 7 or v_suma <> 12 then raise exception 'QBO · banco 25/12: quedan pagadas % y apartadas %.', v_n, v_suma; end if;
-  raise notice 'QBO · banco 25/12: 35 enlazados y 37 apuntados (−13.991,05), 7 facturas pagadas y 12 tickets apartados.';
+  if v_n <> 7 or v_suma <> 19 then raise exception 'QBO · banco 25/12: quedan pagadas % y apartadas %.', v_n, v_suma; end if;
+  raise notice 'QBO · banco 25/12: 35 enlazados y 37 apuntados (−13.991,05), 7 facturas pagadas, 12 tickets y 7 papeles de suplidos apartados.';
 end $$;
 
 -- Lo que esos cambios dejan para el final (disparadores aplazados), aquí: así el ensayo también lo ve.

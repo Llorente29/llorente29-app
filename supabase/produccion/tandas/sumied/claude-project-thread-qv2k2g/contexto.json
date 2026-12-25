@@ -2,7 +2,7 @@
  "_que": "QBO · 72 movimientos claros del banco, hasta el 24/12 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-25T10:02Z",
  "tanda": {
-  "supabase/migrations/20261225T1100_qv2k2g_banco_qbo_diciembre.sql": "7a12acd17d9a6077eea1c86c3fb1d214"
+  "supabase/migrations/20261225T1100_qv2k2g_banco_qbo_diciembre.sql": "e77a7470023b911897a60b031bbf542e"
  },
  "contexto": {
   "tablas": [
