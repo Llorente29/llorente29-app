@@ -22,20 +22,22 @@ export interface PiezasRemate {
   /** Sube el PDF y lo guarda con la factura (conta_venta_pdf_guardar). */
   guardarPdf: (invoiceId: string, pdf: Uint8Array) => Promise<void>
   /** null: la llave de enviar está apagada. */
-  enviar: ((invoiceId: string) => Promise<{ enviado: boolean; texto: string; limite?: boolean; reconectar?: boolean }>) | null
+  enviar: ((invoiceId: string) => Promise<{ enviado: boolean; texto: string; parar?: boolean; yaEsta?: boolean }>) | null
   /** Cuántas facturas como mucho en una llamada (el procesador de una función es limitado); las demás, en la llamada siguiente, seguida. */
   tope?: number
   /** Las que ya han fallado o no han salido en esta misma tanda: no se vuelven a intentar hasta el despertar siguiente. */
   saltar?: ReadonlySet<string>
   /** Hora (ms) a la que se deja de empezar otra. */
   hasta?: number
+  /** En esta tanda ya se ha visto que ahora no sale ninguna (y por qué): solo se hacen los PDF que falten. */
+  corte?: string | null
 }
 
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e))
 
 export async function rematar(p: PiezasRemate, trabajo: { estado: string | null; texto: string | null }): Promise<Rematado> {
-  const r: Rematado = { trabajo: trabajo.estado, trabajoTexto: trabajo.texto, emitidas: 0, emitidasCent: 0, pdfHechos: 0, pdfFallos: [], enviadas: 0, sinEnviar: [], envioApagado: p.enviar === null, quedan: 0, apartadas: [], corte: null }
-  const tope = p.tope ?? 8
+  const r: Rematado = { trabajo: trabajo.estado, trabajoTexto: trabajo.texto, emitidas: 0, emitidasCent: 0, pdfHechos: 0, pdfFallos: [], enviadas: 0, sinEnviar: [], envioApagado: p.enviar === null, quedan: 0, apartadas: [], corte: p.corte ?? null, esperan: 0 }
+  const tope = p.tope ?? 3
   // La base aún emite: los PDF y los envíos, en la vuelta siguiente (o a las 10:00).
   if (trabajo.estado === 'pedido') return { ...r, trabajo: 'emitiendo' }
   const todas = (await p.emitidas()).filter((e) => p.deLaVuelta.has(e.invoiceId))
@@ -43,31 +45,41 @@ export async function rematar(p: PiezasRemate, trabajo: { estado: string | null;
   r.emitidasCent = todas.reduce((t, e) => t + e.totalCent, 0)
   const ya = p.enviar ? await p.yaEnviadas() : null
   // Lo que falta de cada una: su PDF, su envío o las dos cosas, una factura detrás de otra.
-  const porHacer = todas.filter((e) => !p.saltar?.has(e.invoiceId) && (!e.conPdf || (ya !== null && !ya.has(e.invoiceId))))
-  for (let i = 0; i < porHacer.length; i++) {
-    if (i >= tope || (p.hasta !== undefined && i > 0 && Date.now() >= p.hasta)) { r.quedan = porHacer.length - i; break }
-    const e = porHacer[i]
-    if (!e.conPdf) {
+  const conPdf = new Set(todas.filter((e) => e.conPdf).map((e) => e.invoiceId)), salidas = new Set<string>()
+  const apartada = (e: EmitidaGuardada) => !!p.saltar?.has(e.invoiceId) || r.apartadas.includes(e.invoiceId)
+  const porEnviar = (e: EmitidaGuardada) => ya !== null && !ya.has(e.invoiceId) && !salidas.has(e.invoiceId) && !apartada(e)
+  const falta = (e: EmitidaGuardada) => !apartada(e) && (!conPdf.has(e.invoiceId) || (r.corte === null && porEnviar(e)))
+  let hechas = 0
+  for (const e of todas) {
+    if (!falta(e)) continue
+    if (hechas >= tope || (p.hasta !== undefined && hechas > 0 && Date.now() >= p.hasta)) break
+    hechas++
+    if (!conPdf.has(e.invoiceId)) {
       try {
         await p.guardarPdf(e.invoiceId, p.pintar(datosDeEmitida(e, p.emisor)))
         r.pdfHechos++
+        conPdf.add(e.invoiceId)
       } catch (err) { r.pdfFallos.push(`${e.numero}: ${msg(err)}`); if (p.enviar) r.sinEnviar.push(`${e.numero}: sin PDF`); r.apartadas.push(e.invoiceId); continue }
     }
-    if (!p.enviar || !ya || ya.has(e.invoiceId)) continue
-    let x: { enviado: boolean; texto: string; limite?: boolean; reconectar?: boolean }
+    if (!p.enviar || r.corte !== null || !porEnviar(e)) continue
+    let x: { enviado: boolean; texto: string; parar?: boolean; yaEsta?: boolean }
     try { x = await p.enviar(e.invoiceId) } catch (err) { x = { enviado: false, texto: msg(err) } }
-    if (x.enviado) { r.enviadas++; continue }
-    r.sinEnviar.push(`${e.numero}: ${x.texto}`)
+    if (x.enviado) { r.enviadas++; salidas.add(e.invoiceId); continue }
+    // No es cosa de esta factura: ninguna saldría ahora. Se dice una vez y se siguen haciendo los PDF.
+    if (x.parar) { r.corte = x.texto; continue }
+    // Si otra pasada la está mandando o ya la ha mandado, no hay nada que decir.
+    if (!x.yaEsta) r.sinEnviar.push(`${e.numero}: ${x.texto}`)
     r.apartadas.push(e.invoiceId)
-    if (x.limite || x.reconectar) { r.corte = x.texto; r.quedan = porHacer.length - i - 1; break }
   }
+  r.quedan = todas.filter(falta).length
+  if (r.corte !== null) r.esperan = todas.filter(porEnviar).length
   return r
 }
 
 /** Lo que se pasa de una llamada a la siguiente de la misma tanda. */
-export interface TandaQbo { n: number; apartadas: string[]; pdfHechos: number; pdfFallos: string[]; enviadas: number; sinEnviar: string[] }
-/** Llamadas seguidas como mucho en una tanda (800 facturas): si se llega, algo va mal, se para y se dice. */
-export const LLAMADAS_POR_TANDA = 100
+export interface TandaQbo { n: number; apartadas: string[]; pdfHechos: number; pdfFallos: string[]; enviadas: number; sinEnviar: string[]; corte: string | null }
+/** Llamadas seguidas como mucho en una tanda (1.200 facturas): si se llega, algo va mal, se para y se dice. */
+export const LLAMADAS_POR_TANDA = 400
 
 const lista = (x: unknown): string[] => (Array.isArray(x) ? x.map(String) : [])
 const num = (x: unknown): number => (Number.isInteger(x) && (x as number) > 0 ? (x as number) : 0)
@@ -75,14 +87,14 @@ const num = (x: unknown): number => (Number.isInteger(x) && (x as number) > 0 ? 
 export function leerTandaQbo(x: unknown): TandaQbo | null {
   if (!x || typeof x !== 'object') return null
   const t = x as Record<string, unknown>
-  return { n: num(t.n), apartadas: lista(t.apartadas), pdfHechos: num(t.pdfHechos), pdfFallos: lista(t.pdfFallos), enviadas: num(t.enviadas), sinEnviar: lista(t.sinEnviar) }
+  return { n: num(t.n), apartadas: lista(t.apartadas), pdfHechos: num(t.pdfHechos), pdfFallos: lista(t.pdfFallos), enviadas: num(t.enviadas), sinEnviar: lista(t.sinEnviar), corte: typeof t.corte === 'string' && t.corte ? t.corte : null }
 }
 
 /** Lo de esta llamada sumado a lo que traía la tanda: las cifras del parte son las de la tanda entera. `sigue`: hay que pedir otra. */
 export function sumarTanda(antes: TandaQbo | null, r: Rematado): { rematado: Rematado; tanda: TandaQbo; sigue: boolean } {
-  const a = antes ?? { n: 0, apartadas: [], pdfHechos: 0, pdfFallos: [], enviadas: 0, sinEnviar: [] }
+  const a = antes ?? { n: 0, apartadas: [], pdfHechos: 0, pdfFallos: [], enviadas: 0, sinEnviar: [], corte: null }
   const rematado: Rematado = { ...r, pdfHechos: a.pdfHechos + r.pdfHechos, pdfFallos: [...a.pdfFallos, ...r.pdfFallos], enviadas: a.enviadas + r.enviadas, sinEnviar: [...a.sinEnviar, ...r.sinEnviar], apartadas: [...a.apartadas, ...r.apartadas] }
   const n = a.n + 1
-  return { rematado, sigue: r.quedan > 0 && r.corte === null && n < LLAMADAS_POR_TANDA,
-    tanda: { n, apartadas: rematado.apartadas, pdfHechos: rematado.pdfHechos, pdfFallos: rematado.pdfFallos, enviadas: rematado.enviadas, sinEnviar: rematado.sinEnviar } }
+  return { rematado, sigue: r.quedan > 0 && n < LLAMADAS_POR_TANDA,
+    tanda: { n, apartadas: rematado.apartadas, pdfHechos: rematado.pdfHechos, pdfFallos: rematado.pdfFallos, enviadas: rematado.enviadas, sinEnviar: rematado.sinEnviar, corte: r.corte } }
 }

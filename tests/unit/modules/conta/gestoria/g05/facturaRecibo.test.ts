@@ -24,7 +24,8 @@ function baseFalsa(tablas: Record<string, Fila[]>, opciones: { demo?: boolean; g
       eq: (k: string, v: unknown) => { filas = filas.filter((f) => String(f[k]) === String(v)); return q },
       in: (k: string, vs: unknown[]) => { filas = filas.filter((f) => vs.map(String).includes(String(f[k]))); return q },
       not: (k: string) => { filas = filas.filter((f) => f[k] !== null && f[k] !== undefined); return q },
-      order: () => q, limit: () => q,
+      or: () => { filas = filas.filter((f) => !f.sent_at || !f.pdf_path); return q },
+      order: () => q, limit: () => q, range: (a: number, b: number) => { filas = filas.slice(a, b + 1); return q },
       maybeSingle: () => Promise.resolve({ data: filas[0] ?? null, error: null }),
       then: (ok: (r: { data: Fila[]; error: null }) => unknown) => Promise.resolve({ data: filas, error: null }).then(ok),
     }
@@ -80,7 +81,7 @@ describe('G05 · T4 · la factura de un recibo, rematada en el servidor', () => 
     const t = tablas([factura('f1', '2026/1/141', { email_to: 'cliente@ejemplo.example' })])
     const { db, llamadas, subidas } = baseFalsa(t)
     const r = await rematarFacturasDeRecibos(db, EMPRESA, herramientas())
-    expect(r).toEqual({ ...sinRematar(), pdfs: 1, enviadas: 1 })
+    expect(r).toEqual({ ...sinRematar(), pdfs: 1, enviadas: 1, hechas: 1 })
     expect(subidas[0]).toMatch(new RegExp(`^${CUENTA}/ventas/f1/[0-9a-f]{16}\\.pdf$`))
     expect(llamadas.find((x) => x.rpc === 'conta_venta_pdf_guardar')?.args).toMatchObject({ p_id: 'f1', p_ruta: subidas[0] })
     expect(correos).toHaveLength(1)
@@ -182,7 +183,7 @@ describe('25/12 · todas la misma noche, en llamadas seguidas', () => {
     return t
   }
   /** El envío de verdad deja `sent_at` y su evento (conta_envio_factura_resultado). */
-  const buzon = (t: Record<string, Fila[]>, no: Record<string, { texto: string; limite?: boolean; evento?: boolean }> = {}) => {
+  const buzon = (t: Record<string, Fila[]>, no: Record<string, { texto: string; parar?: boolean; yaEsta?: boolean; evento?: boolean }> = {}) => {
     const intentos: string[] = []
     return { intentos, enviar: async (id: string) => {
       intentos.push(id)
@@ -205,7 +206,7 @@ describe('25/12 · todas la misma noche, en llamadas seguidas', () => {
     const t = muchas(59), b = buzon(t)
     const { p, llamadas } = await noche(t, b.enviar)
     expect(p.tanda).toMatchObject({ enviadas: 59, sinEnviar: [], fallos: [] })
-    expect([p.quedan, p.corte, llamadas]).toEqual([0, null, 8])
+    expect([p.quedan, p.tanda.corte, llamadas]).toEqual([0, null, 20])
     expect(new Set(b.intentos).size).toBe(59)
     expect(b.intentos).toHaveLength(59)
     expect(parteDeFacturas('Empresa Inventada', p)).toMatchObject({ asunto: 'Empresa Inventada: 59 facturas enviadas', malo: false })
@@ -220,13 +221,26 @@ describe('25/12 · todas la misma noche, en llamadas seguidas', () => {
     expect(parte.mensaje).toContain('No han salido (1):\n- La 2027/1/702 (nota NC-2027-00003): El cliente no tiene correo en su ficha.')
   })
   it('un límite de Gmail para la noche y no gasta el intento: la noche siguiente salen las que faltan', async () => {
-    const limite = { texto: 'No se ha enviado la 2027/1/709: Gmail ha puesto un límite de envíos a esta cuenta por ahora.', limite: true, evento: true }
+    const limite = { texto: 'No se ha enviado la 2027/1/709: Gmail ha puesto un límite de envíos a esta cuenta por ahora.', parar: true, evento: true }
     const t = muchas(20), b = buzon(t, { f10: limite })
     const { p } = await noche(t, b.enviar)
-    expect([p.tanda.enviadas, p.quedan]).toEqual([9, 10])
-    expect(parteDeFacturas('Empresa Inventada', p)!.mensaje).toContain('Quedan 10 facturas para la lectura de la noche siguiente.')
+    expect([p.tanda.enviadas, p.quedan, p.esperan, p.tanda.sinEnviar, b.intentos.length]).toEqual([9, 0, 11, [], 10])
+    expect(parteDeFacturas('Empresa Inventada', p)!.mensaje).toContain('Se han quedado sin enviar: 11. No se ha enviado la 2027/1/709: Gmail ha puesto un límite')
     const { p: otra } = await noche(t, buzon(t).enviar)
     expect(otra.tanda.enviadas).toBe(11)
+  })
+  it('con el envío apagado en la empresa se pregunta una vez, y los PDF se hacen todos', async () => {
+    const t = tablas(Array.from({ length: 7 }, (_, i) => factura(`f${i + 1}`, `2027/1/${700 + i}`)))
+    t.conta_recibo.forEach((r, i) => { r.numero = `NC-2027-0000${i + 1}` })
+    const b = buzon(t, Object.fromEntries(t.customer_invoice.map((f) => [f.id, { texto: 'El envío de facturas a clientes está apagado en esta empresa: no se ha enviado nada.', parar: true }])))
+    const { p } = await noche(t, b.enviar)
+    expect([b.intentos.length, p.tanda.pdfs, p.esperan, p.quedan, p.tanda.fallos]).toEqual([1, 7, 7, 0, []])
+  })
+  it('la que otra pasada está mandando no se cuenta como fallo ni se repite', async () => {
+    const t = muchas(4), b = buzon(t, { f2: { texto: 'La 2027/1/701 ya se está enviando: espera un momento.', yaEsta: true } })
+    const { p } = await noche(t, b.enviar)
+    expect([p.tanda.enviadas, p.tanda.sinEnviar, b.intentos.length]).toEqual([3, [], 4])
+    expect(parteDeFacturas('Empresa Inventada', p)!.malo).toBe(false)
   })
   it('un fallo de verdad ya apuntado no se repite la noche siguiente', async () => {
     const t = muchas(2), b = buzon(t, { f1: { texto: 'No se sabe si ha salido la 2027/1/700.', evento: true } })

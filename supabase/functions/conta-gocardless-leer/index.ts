@@ -435,7 +435,7 @@ async function pasadaFacturas(db: SupabaseClient, empresa: string, antes: Tanda)
     console.error('[conta-gocardless-leer] facturas de los recibos:', m)
     // Una llamada encadenada que falla la vuelve a pedir la anterior; la primera no tiene a nadie detrás: lo dice ella.
     if (antes.n > 0) throw e
-    await avisarDeFacturas(db, empresa, { tanda: { ...antes, fallos: [m] }, desconectado: 0, quedan: 0, corte: null, sigue: false })
+    await avisarDeFacturas(db, empresa, { tanda: { ...antes, fallos: [m] }, desconectado: 0, quedan: 0, esperan: 0, sigue: false })
     return { ok: false, frase: 'Las facturas de los recibos no se han podido rematar.' }
   }
   const { fallos } = p.tanda

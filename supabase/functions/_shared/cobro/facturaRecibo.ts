@@ -22,6 +22,7 @@ type SupabaseClient = any;
 import { facturaSumiedPdf } from "../facturaSumiedPdf.ts";
 import { facturaQboPdf } from "../facturaQboPdf.ts";
 import { emisorQbo } from "../factura/emisorQbo.ts";
+import { logoLigero } from "../factura/logoLigero.ts";
 import { datosQboDeRecibo } from "./qboDeRecibo.ts";
 import { idsDeLinea, montarDatosSumied } from "./facturaSumiedDatos.ts";
 import { enviarFacturaVenta, type EntornoCorreo } from "../facturaVentaEnviar.ts";
@@ -33,10 +34,11 @@ const BUCKET = "conta-documentos";
 const s = (v: unknown): string | null => (v === null || v === undefined || v === "" ? null : String(v));
 const n = (v: unknown) => Number(v ?? 0);
 /**
- * Cuántas facturas se rematan como mucho en UNA llamada: hacer su PDF y mandarla gasta procesador, y una función tiene 2 segundos.
- * No es un tope por noche: las que quedan salen seguidas, en la llamada siguiente (pasadaFacturas.ts).
+ * Cuántas facturas se rematan como mucho en UNA llamada: hacer su PDF y mandarla gasta procesador, y una función tiene 2 segundos (las
+ * mismas tres que conta-factura-pdf-falta). No es un tope por noche: las que quedan salen seguidas, en la llamada siguiente
+ * (pasadaFacturas.ts).
  */
-export const TOPE_POR_PASADA = 8;
+export const TOPE_POR_PASADA = 3;
 /** De cuántas en cuántas se preguntan las facturas por su id (van en la dirección de la petición, que tiene un largo máximo). */
 const TROZO = 100;
 
@@ -53,7 +55,13 @@ export interface Herramientas {
    */
   notas?: { conectado: (empresa: string) => Promise<boolean>; enviar: (factura: string) => Promise<ResultadoEnvio> };
 }
-export interface ResultadoEnvio { enviado: boolean; texto: string; /** Gmail ha puesto un límite. */ limite?: boolean; /** Google ya no acepta el permiso. */ reconectar?: boolean }
+export interface ResultadoEnvio {
+  enviado: boolean; texto: string;
+  /** Lo que falla es de la empresa (apagado, sin Gmail, límite, Google no contesta): ahora no saldría ninguna. */
+  parar?: boolean;
+  /** Otra pasada la está enviando o ya la ha enviado. */
+  yaEsta?: boolean;
+}
 export interface Opciones {
   /** Cuántas como mucho en esta llamada. */
   tope?: number;
@@ -61,6 +69,8 @@ export interface Opciones {
   saltar?: ReadonlySet<string>;
   /** Hora (ms) a la que se deja de empezar otra. */
   hasta?: number;
+  /** En esta tanda ya se ha visto que ahora no sale ninguna (y por qué): solo se hacen los PDF que falten. */
+  corte?: string | null;
 }
 export interface Rematadas {
   pdfs: number; enviadas: number; sinEnviar: string[]; fallos: string[];
@@ -68,12 +78,16 @@ export interface Rematadas {
   desconectado: number;
   /** Las que quedan para la llamada siguiente. */
   quedan: number;
+  /** Las que ha hecho o intentado esta llamada. */
+  hechas: number;
   /** Las que en esta llamada han fallado o no han salido (para `saltar`). */
   apartadas: string[];
-  /** Por qué no tiene sentido seguir hoy (límite de Gmail, permiso retirado), o null. */
+  /** Por qué ahora no sale ninguna (límite de Gmail, permiso retirado, envío apagado, Google no contesta), o null. */
   corte: string | null;
+  /** Las que se quedan sin mandar por ese corte: salen en la lectura siguiente. */
+  esperan: number;
 }
-export const sinRematar = (): Rematadas => ({ pdfs: 0, enviadas: 0, sinEnviar: [], fallos: [], desconectado: 0, quedan: 0, apartadas: [], corte: null });
+export const sinRematar = (): Rematadas => ({ pdfs: 0, enviadas: 0, sinEnviar: [], fallos: [], desconectado: 0, quedan: 0, hechas: 0, apartadas: [], corte: null, esperan: 0 });
 
 async function leer(q: PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<Fila[]> {
   const { data, error } = await q;
@@ -98,7 +112,7 @@ async function logoDe(db: SupabaseClient, ruta: string | null) {
   const { data, error } = await db.storage.from("company-logos").download(ruta);
   if (error || !data) return null;
   const formato = data.type === "image/png" ? "PNG" as const : data.type === "image/jpeg" ? "JPEG" as const : null;
-  return formato ? { base64: base64(new Uint8Array(await data.arrayBuffer())), formato } : null;
+  return formato ? await logoLigero({ base64: base64(new Uint8Array(await data.arrayBuffer())), formato }, ruta) : null;
 }
 
 /** El PDF «Sumied» de una factura de un recibo, subido y guardado (adjunto a la factura y a su asiento). */
@@ -148,6 +162,11 @@ export async function pdfDeFacturaDeRecibo(db: SupabaseClient, h: Herramientas, 
   const sub = await db.storage.from(BUCKET).upload(ruta, new Blob([pdf as BlobPart], { type: "application/pdf" }), { contentType: "application/pdf", upsert: false });
   if (sub.error && !/exists|duplicate/i.test(sub.error.message)) throw new Error(`no se ha podido subir su PDF (${sub.error.message})`);
   const { data: g, error } = await db.rpc("conta_venta_pdf_guardar", { p_id: id, p_ruta: ruta, p_sha256: sha, p_bytes: pdf.length });
+  if (error && /ya tiene su PDF/.test(error.message)) {
+    // Otra pasada lo ha guardado mientras se hacía este: vale el suyo.
+    const [ya] = await leer(db.from("customer_invoice").select("pdf_path").eq("id", id), "su PDF");
+    if (ya?.pdf_path) return String(ya.pdf_path);
+  }
   if (error) throw new Error(`no se ha podido guardar su PDF (${error.message})`);
   return String((g as Fila | null)?.ruta ?? ruta);
 }
@@ -161,12 +180,22 @@ async function correoDelCliente(db: SupabaseClient, f: Fila): Promise<string | n
   return valido(gc?.correo);
 }
 
-/** Las facturas de esos ids, en el mismo orden, de cien en cien. */
+/** Todas las filas de una consulta, de quinientas en quinientas (`pagina` la da entera, con su orden, para poder cortarla). */
+export async function leerTodas(pagina: (desde: number, hasta: number) => PromiseLike<{ data: unknown; error: { message: string } | null }>, que: string): Promise<Fila[]> {
+  const filas: Fila[] = [];
+  for (;;) {
+    const x = await leer(pagina(filas.length, filas.length + 499), que);
+    filas.push(...x);
+    if (x.length < 500) return filas;
+  }
+}
+
+/** Las facturas de esos ids a las que aún les falta el PDF o el envío, en el mismo orden, de cien en cien. */
 export async function leerFacturas(db: SupabaseClient, ids: string[]): Promise<Fila[]> {
   const filas: Fila[] = [];
   for (let i = 0; i < ids.length; i += TROZO) {
     filas.push(...await leer(db.from("customer_invoice").select("id, account_id, company_id, party_id, status, doc_type, number_text, issue_date, due_date, base, tax, withholding_amount, total, customer, email_to, pdf_path, sent_at")
-      .in("id", ids.slice(i, i + TROZO)), "sus facturas"));
+      .in("id", ids.slice(i, i + TROZO)).or("sent_at.is.null,pdf_path.is.null"), "sus facturas"));
   }
   const por = new Map(filas.map((f) => [String(f.id), f]));
   return ids.map((id) => por.get(id)).filter((f): f is Fila => !!f);
@@ -205,28 +234,33 @@ export async function rematarLista(db: SupabaseClient, empresa: string, h: Herra
       out.fallos.push(`No se ha podido leer si el envío automático está conectado, así que no ha salido ninguna: ${e instanceof Error ? e.message : String(e)}`);
     }
   }
-  const sale = (x: PorRematar) => porMandar(x) && (!x.nota || abierto);
+  out.corte = o.corte ?? null;
+  const enviadas = new Set<string>(), apartada = (x: PorRematar) => !!o.saltar?.has(String(x.factura.id)) || out.apartadas.includes(String(x.factura.id));
+  const sale = (x: PorRematar) => porMandar(x) && !enviadas.has(String(x.factura.id)) && (!x.nota || (abierto && !out.corte));
+  const falta = (x: PorRematar) => !apartada(x) && (!x.factura.pdf_path || sale(x));
   out.desconectado = abierto ? 0 : deNota.length;
-  const porHacer = emitidas.filter((x) => !o.saltar?.has(String(x.factura.id)) && (!x.factura.pdf_path || sale(x)));
   const tope = o.tope ?? TOPE_POR_PASADA;
-  for (let i = 0; i < porHacer.length; i++) {
-    if (i >= tope || (o.hasta !== undefined && i > 0 && Date.now() >= o.hasta)) { out.quedan = porHacer.length - i; break; }
-    const { factura: f, recibo: r, nota } = porHacer[i];
+  for (const x of emitidas) {
+    if (!falta(x)) continue;
+    if (out.hechas >= tope || (o.hasta !== undefined && out.hechas > 0 && Date.now() >= o.hasta)) break;
+    out.hechas++;
+    const { factura: f, recibo: r, nota } = x;
     const id = String(f.id);
     try {
       if (!f.pdf_path) {
         f.pdf_path = await pdfDeFacturaDeRecibo(db, h, f, r);
         out.pdfs++;
       }
-      if (!sale(porHacer[i])) continue;
+      if (!sale(x)) continue;
       if (nota) {
         // C5 · Por el camino de siempre: la base dice si sale (envío automático, interruptor, Gmail, correo).
         const e: ResultadoEnvio = h.notas ? await h.notas.enviar(id) : { enviado: false, texto: `La ${f.number_text} (${nota}) no se ha mandado: falta el envío de las facturas de las notas.` };
-        if (e.enviado) { out.enviadas++; continue; }
-        // Lo que contesta la base no siempre dice de qué factura es.
-        out.sinEnviar.push(e.texto.includes(String(f.number_text)) ? e.texto : `La ${f.number_text} (${nota}): ${e.texto}`);
+        if (e.enviado) { out.enviadas++; enviadas.add(id); continue; }
+        // No es cosa de esta factura: ninguna saldría ahora. Se dice una vez y se siguen haciendo los PDF.
+        if (e.parar) { out.corte = e.texto; continue; }
         out.apartadas.push(id);
-        if (e.limite || e.reconectar) { out.corte = e.texto; out.quedan = porHacer.length - i - 1; break; }
+        // Lo que contesta la base no siempre dice de qué factura es. Si otra pasada la está mandando o ya la ha mandado, no hay nada que decir.
+        if (!e.yaEsta) out.sinEnviar.push(e.texto.includes(String(f.number_text)) ? e.texto : `La ${f.number_text} (${nota}): ${e.texto}`);
         continue;
       }
       const para = await correoDelCliente(db, f);
@@ -239,19 +273,21 @@ export async function rematarLista(db: SupabaseClient, empresa: string, h: Herra
       }
       // En la demo, al buzón de pruebas sin pasar por el freno de los correos (nº 53); en las de verdad, con él.
       const e = await enviarFacturaVenta(db, f as never, para, "Sumied", h.correo, { demoSinFreno: true });
-      if (e.enviado) out.enviadas++; else { out.sinEnviar.push(e.texto); out.apartadas.push(id); }
+      if (e.enviado) { out.enviadas++; enviadas.add(id); } else { out.sinEnviar.push(e.texto); out.apartadas.push(id); }
     } catch (e) {
       out.fallos.push(`${f.number_text}: ${e instanceof Error ? e.message : String(e)}`);
       out.apartadas.push(id);
     }
   }
+  out.quedan = emitidas.filter(falta).length;
+  if (out.corte && abierto) out.esperan = deNota.filter((x) => !enviadas.has(String(x.factura.id)) && !apartada(x)).length;
   return out;
 }
 
 /** Las facturas de los recibos de una empresa que aún no tienen su PDF, o que no se han intentado mandar nunca. */
 export async function rematarFacturasDeRecibos(db: SupabaseClient, empresa: string, h: Herramientas, o: Opciones = {}): Promise<Rematadas> {
-  const recibos = await leer(db.from("conta_recibo").select("id, party_id, mes, factura, confirmado_el, mandato_gc_id, invoice_id, numero, cargo_el, lineas")
-    .eq("company_id", empresa).not("invoice_id", "is", null).order("updated_at", { ascending: false }).limit(500), "los recibos facturados");
+  const recibos = await leerTodas((desde, hasta) => db.from("conta_recibo").select("id, party_id, mes, factura, confirmado_el, mandato_gc_id, invoice_id, numero, cargo_el, lineas")
+    .eq("company_id", empresa).not("invoice_id", "is", null).order("id").range(desde, hasta), "los recibos facturados");
   if (!recibos.length) return sinRematar();
   const por = new Map(recibos.map((r) => [String(r.invoice_id), r]));
   const facturas = await leerFacturas(db, [...por.keys()]);

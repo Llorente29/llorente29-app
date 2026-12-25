@@ -121,7 +121,7 @@ export function ApartadoEnvioFacturas({ quien, movil, nombre }: { quien: Quien; 
             : <button type="button" className="cx-boton" disabled={ocupado} onClick={() => { void cambiar(true) }}>Encender el envío</button>}
         </div>
 
-        <EnvioAutomatico companyId={quien.companyId} envioEncendido={on} />
+        <EnvioAutomatico key={quien.companyId} companyId={quien.companyId} envioEncendido={on} />
 
         <h3 style={{ margin: '18px 0 8px', fontSize: 16 }}>Por dónde salen</h3>
         {a && a.via === 'gmail' && <EnvioPorGmail companyId={quien.companyId} a={a} quien={nombre} alCambiar={() => setVuelta((v) => v + 1)} />}

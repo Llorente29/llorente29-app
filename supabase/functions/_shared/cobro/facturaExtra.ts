@@ -6,7 +6,7 @@
 // Idempotente: lo ya hecho no se rehace.
 // TE3e · También las pagadas por enlace: su PDF dice «Tarjeta» o «Bizum» (lo que diga el pago del enlace), nunca «Domiciliación SEPA».
 
-import { leerFacturas, rematarLista, sinRematar, type Herramientas, type Opciones, type Rematadas } from "./facturaRecibo.ts";
+import { leerFacturas, leerTodas, rematarLista, sinRematar, type Herramientas, type Opciones, type Rematadas } from "./facturaRecibo.ts";
 
 // deno-lint-ignore no-explicit-any
 type SupabaseClient = any;
@@ -33,8 +33,8 @@ export function reciboDeNotaExtra(nota: Fila, metodoEnlace?: string | null): Fil
 }
 
 export async function rematarFacturasDeExtras(db: SupabaseClient, empresa: string, h: Herramientas, o: Opciones = {}): Promise<Rematadas> {
-  const notas = await leer(db.from("conta_extra_nota").select("id, party_id, medio, lineas, confirmado_el, cargo_el, mandato_gc_id, invoice_id, numero")
-    .eq("company_id", empresa).not("invoice_id", "is", null).order("updated_at", { ascending: false }).limit(200), "las notas extra facturadas");
+  const notas = await leerTodas((desde, hasta) => db.from("conta_extra_nota").select("id, party_id, medio, lineas, confirmado_el, cargo_el, mandato_gc_id, invoice_id, numero")
+    .eq("company_id", empresa).not("invoice_id", "is", null).order("id").range(desde, hasta), "las notas extra facturadas");
   if (!notas.length) return sinRematar();
   const porEnlace = notas.filter((x) => x.medio === "enlace").map((x) => String(x.id));
   const pagos: Fila[] = [];

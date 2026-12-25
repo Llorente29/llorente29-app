@@ -29,6 +29,7 @@ import { emitirSola, parteEmitido, type PiezasVuelta, type Rematado, type Result
 import { leerTandaQbo, rematar, sumarTanda, type TandaQbo } from "../_shared/factura/solo/rematar.ts";
 import { despuesDeContestar, pedirSiguiente } from "../_shared/cadena.ts";
 import { emisorQbo } from "../_shared/factura/emisorQbo.ts";
+import { logoLigero } from "../_shared/factura/logoLigero.ts";
 import { facturaQboPdf, type DatosFacturaQbo } from "../_shared/facturaQboPdf.ts";
 import { enviarFacturaQbo, type Empezado } from "../_shared/facturaQboEnviar.ts";
 import { piezasDeEnvio } from "../_shared/facturaEnvioPiezas.ts";
@@ -70,7 +71,10 @@ Deno.serve(async (req) => {
   try {
     const { data: llaves, error: el } = await srv.from("conta_qbo_solo").select("emitir, enviar").eq("company_id", companyId).maybeSingle();
     if (el) throw new Error(`no se han podido leer las llaves: ${el.message}`);
-    const emitir = llaves?.emitir === true, enviar = llaves?.enviar === true;
+    // Enviar: la llave y el botón «Envío automático» de Ajustes, que la mueve (conta_envio_solo_poner). Manda el botón: desconectado, no sale nada.
+    const { data: conectado, error: ec } = await srv.rpc("conta_envio_solo_conectado", { p_company: companyId });
+    if (ec) throw new Error(`no se ha podido leer si el envío automático está conectado: ${ec.message}`);
+    const emitir = llaves?.emitir === true, enviar = llaves?.enviar === true && conectado === true;
 
     // QF2c · Los despertares de remate (10:00 a 12:00) con la llave de emitir apagada no hacen nada: el parte en seco es el de las 9:00.
     if (b.rematar === true && !emitir) return json({ ok: true, mes, emitir, enviar, nada: "llave de emitir apagada: sin remate" });
@@ -172,7 +176,7 @@ async function logoDe(srv: Srv, ruta: unknown): Promise<DatosFacturaQbo["emisor"
   if (!png && !jpg) throw new Error("el logo de la empresa no es PNG ni JPEG: su PDF se hace en pantalla («Hacer los PDF que faltan»)");
   let bin = "";
   for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
-  return { base64: btoa(bin), formato: png ? "PNG" : "JPEG" };
+  return await logoLigero({ base64: btoa(bin), formato: png ? "PNG" as const : "JPEG" as const }, ruta);
 }
 
 /** Las facturas que emitió la vuelta en el mes: los cobros de los trabajos marcados «solo» y sus facturas. */
@@ -262,7 +266,8 @@ async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; 
           const sub = await srv.storage.from("conta-documentos").upload(ruta, new Blob([pdf as BlobPart], { type: "application/pdf" }), { contentType: "application/pdf", upsert: false });
           if (sub.error && !/exists|duplicate/i.test(sub.error.message)) throw new Error(`no se ha podido subir (${sub.error.message})`);
           const { error } = await srv.rpc("conta_venta_pdf_guardar", { p_id: id, p_ruta: ruta, p_sha256: sha, p_bytes: pdf.length });
-          if (error) throw new Error(error.message);
+          // Si otra pasada lo ha guardado mientras se hacía este, vale el suyo.
+          if (error && !/ya tiene su PDF/.test(error.message)) throw new Error(error.message);
         },
         enviar: o.enviar ? (id) => enviarFacturaQbo(piezasDeEnvio(srv, async (inv) => {
           try { return { ok: true as const, e: (await como(srv, companyId, mes, "envio_empezar", { factura: inv })) as unknown as Empezado }; }
@@ -270,6 +275,7 @@ async function vueltaQueEmite(srv: Srv, o: { companyId: string; cuenta: string; 
         }), id, false, QUIEN) : null,
         saltar: new Set(o.tanda?.apartadas ?? []),
         hasta: Date.now() + REMATE_MS,
+        corte: o.tanda?.corte ?? null,
       }, { estado: v.estado, texto: v.texto });
     }
   } catch (e) {

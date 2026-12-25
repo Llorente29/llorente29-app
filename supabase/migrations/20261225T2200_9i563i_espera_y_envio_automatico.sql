@@ -15,7 +15,8 @@
 --      siguiente a esos días COMPLETOS después del cargo (cargo el lunes 4/01/2027: el martes 12/01), y nunca antes de un día hábil
 --      después de verlo cobrado. Medido: las 69 devoluciones de Anny con fecha llegaron en 5 días hábiles o menos.
 --   2. AÑADE _conta_cobro_factura_dia (el día en que toca) y _conta_cobro_en_espera (las notas cobradas cuya factura aún no toca).
---   3. CAMBIA conta_cobro_seguir y conta_extra_nota_seguir: usan ese día. _conta_crm_cobro_marca: no dice «tarde» antes de ese día.
+--   3. CAMBIA conta_cobro_seguir y conta_extra_nota_seguir: usan ese día y, en una empresa con espera, lo devuelto sin factura no la lleva
+--      aunque GoCardless ya lo hubiera ingresado (la nota vuelve a deberse). _conta_crm_cobro_marca: no dice «tarde» antes de ese día.
 --   4. CAMBIA _conta_cobrado_sin_factura (dice de qué nota es y qué día sale) y conta_cobrado_sin_factura_vigilar (no avisa mientras espera).
 --   5. AÑADE conta_envio_solo_cambio: cada vez que se conecta o se desconecta el envío automático de facturas de una empresa, quién y
 --      cuándo. Sin ninguna fila (como nace), DESCONECTADO. Solo lo escribe conta_envio_solo_poner, y solo si quien pulsa es un
@@ -56,14 +57,15 @@ revoke all on function public._conta_cobro_factura_dia(uuid, timestamptz, date) 
 grant execute on function public._conta_cobro_factura_dia(uuid, timestamptz, date) to service_role;
 
 -- Las notas (del mes y de trabajo extra) cobradas y sin factura cuya factura no toca hasta un día posterior a p_dia, o toca ese mismo día.
+-- Si nadie la ha visto cobrada todavía (el seguimiento no pasa), cuenta desde el cargo: así un seguimiento roto acaba avisando.
 create or replace function public._conta_cobro_en_espera(p_company uuid, p_dia date)
 returns table(gc_id text, nota text, sale_el date) language sql stable security definer set search_path = public as $$
   select x.gc_id, x.numero, x.dia from (
-    select b.gc_id, r.numero, public._conta_cobro_factura_dia(p_company, coalesce(r.cobrado_visto_at, now()), b.fecha) dia
+    select b.gc_id, r.numero, public._conta_cobro_factura_dia(p_company, coalesce(r.cobrado_visto_at, b.fecha::timestamp at time zone 'Europe/Madrid'), b.fecha) dia
       from public.conta_recibo r join public.conta_gc_cobro b on b.company_id = r.company_id and b.gc_id = r.gc_cobro_id
      where r.company_id = p_company and r.numero is not null and r.invoice_id is null and b.estado in ('confirmed', 'paid_out')
     union all
-    select b.gc_id, n.numero, public._conta_cobro_factura_dia(p_company, coalesce(n.cobrado_visto_at, now()), b.fecha)
+    select b.gc_id, n.numero, public._conta_cobro_factura_dia(p_company, coalesce(n.cobrado_visto_at, b.fecha::timestamp at time zone 'Europe/Madrid'), b.fecha)
       from public.conta_extra_nota n join public.conta_gc_cobro b on b.company_id = n.company_id and b.gc_id = n.gc_cobro_id
      where n.company_id = p_company and n.numero is not null and n.invoice_id is null and n.estado not in ('cancelada', 'anulada')
        and b.estado in ('confirmed', 'paid_out')) x
@@ -101,23 +103,33 @@ comment on function public.conta_envio_solo_conectado(uuid) is
 revoke all on function public.conta_envio_solo_conectado(uuid) from public, anon, authenticated;
 grant execute on function public.conta_envio_solo_conectado(uuid) to service_role;
 
--- Lo ya emitido solo y sin mandar ni intentar: lo que saldría en la pasada siguiente al conectarlo.
+-- Lo ya emitido solo y sin mandar: lo que saldría en la pasada siguiente al conectarlo, con las mismas reglas que quien envía.
+--   · Las de las notas (rematarFacturasDeRecibos, rematarFacturasDeExtras): sin mandar y sin un intento que no fuera pasajero (el mismo
+--     texto que FALLO_PASAJERO en _shared/facturaQboEnviar.ts).
+--   · Las de la emisión sola (conta-qbo-emitir-solo): solo las del mes en curso y con la emisión encendida, y sin un envío que no sea un fallo.
 create or replace function public._conta_envio_solo_pendientes(p_company uuid)
 returns integer language sql stable security definer set search_path = public as $$
-  with suyas as (
+  with notas as (
     select r.invoice_id id from public.conta_recibo r where r.company_id = p_company and r.numero is not null and r.invoice_id is not null
     union
     select n.invoice_id from public.conta_extra_nota n where n.company_id = p_company and n.numero is not null and n.invoice_id is not null
-    union
-    select cf.invoice_id from public.conta_qbo_emision e
+  ), del_mes as (
+    select distinct cf.invoice_id id from public.conta_qbo_emision e
       cross join lateral jsonb_array_elements(e.plan->'series') s
       cross join lateral jsonb_array_elements(s->'facturas') f
       cross join lateral jsonb_array_elements_text(f->'cobros') c(clave)
       join public.conta_gc_cobro_factura cf on cf.company_id = e.company_id and cf.gc_id = c.clave
-     where e.company_id = p_company and e.plan->>'solo' = 'true')
-  select count(*)::int from suyas s join public.customer_invoice i on i.id = s.id and i.company_id = p_company
-   where i.status = 'emitida' and i.sent_at is null
-     and not exists (select 1 from public.conta_factura_envio v where v.invoice_id = i.id)
+     where e.company_id = p_company and e.plan->>'solo' = 'true' and e.mes = greatest(to_char(now() at time zone 'Europe/Madrid', 'YYYY-MM'), '2027-01')
+       and exists (select 1 from public.conta_qbo_solo q where q.company_id = p_company and q.emitir)
+  ), saldrian as (
+    select i.id from notas s join public.customer_invoice i on i.id = s.id and i.company_id = p_company
+     where i.status = 'emitida' and i.sent_at is null
+       and not exists (select 1 from public.customer_invoice_event v where v.invoice_id = i.id and (v.kind = 'enviada' or (v.kind = 'correo_no'
+             and coalesce(v.text, '') !~ 'Gmail ha puesto un límite de envíos|Google ya no deja a Sumied enviar|Google no contesta ahora mismo|falta comprobar desde qué dirección|No se ha enviado la [^:]*: los correos de facturas aún están cerrados')))
+    union
+    select i.id from del_mes s join public.customer_invoice i on i.id = s.id and i.company_id = p_company
+     where i.status = 'emitida' and not exists (select 1 from public.conta_factura_envio v where v.invoice_id = i.id and v.estado <> 'fallo'))
+  select count(*)::int from saldrian
 $$;
 revoke all on function public._conta_envio_solo_pendientes(uuid) from public, anon, authenticated;
 grant execute on function public._conta_envio_solo_pendientes(uuid) to service_role;
@@ -157,13 +169,13 @@ begin
   if p_conectar is null then raise exception 'Falta decir si se conecta o se desconecta.' using errcode = '22023'; end if;
   select account_id into v_cuenta from public.company where id = p_company for update;
   if v_cuenta is null or not public.belongs_to_account(v_cuenta) then raise exception 'Esa empresa no está.' using errcode = 'P0002'; end if;
+  v_quien := coalesce(public.conta_nombre_actor(), 'Administrador de Sumied');
+  -- La empresa que emite sola su mes: su llave de enviar es esta misma, y se iguala siempre. La de emitir no se toca.
+  update public.conta_qbo_solo set enviar = p_conectar, encendido_por = v_quien, at = now() where company_id = p_company and enviar is distinct from p_conectar;
   if public.conta_envio_solo_conectado(p_company) = p_conectar then
     return jsonb_build_object('conectado', p_conectar, 'frase', case when p_conectar then 'El envío automático ya estaba conectado.' else 'El envío automático ya estaba desconectado.' end);
   end if;
-  v_quien := coalesce(public.conta_nombre_actor(), 'Administrador de Sumied');
   insert into public.conta_envio_solo_cambio (account_id, company_id, conectado, por_id, por_nombre) values (v_cuenta, p_company, p_conectar, auth.uid(), v_quien);
-  -- La empresa que emite sola su mes: su llave de enviar es esta misma. La de emitir no se toca.
-  update public.conta_qbo_solo set enviar = p_conectar, encendido_por = v_quien, at = now() where company_id = p_company and enviar is distinct from p_conectar;
   v_n := public._conta_envio_solo_pendientes(p_company);
   return jsonb_build_object('conectado', p_conectar, 'frase', case
     when not p_conectar then 'Desconectado: las facturas se siguen haciendo, pero no sale ninguna sola a los clientes.'
@@ -193,6 +205,8 @@ CREATE OR REPLACE FUNCTION public.conta_cobro_seguir(p_company uuid)
 AS $function$
 declare v_x record; v_nuevo text; v_facturadas int := 0; v_deshechos int := 0; v_cambios int := 0; v_fallos int := 0; v_esperan int := 0;
   v_msg text; v_visto timestamptz; v_el date; v_hoy date := (now() at time zone 'Europe/Madrid')::date; v_num text;
+  -- La empresa espera a las devoluciones: un cobro devuelto antes de facturarse no se factura nunca, tampoco si GoCardless ya lo había ingresado.
+  v_espera boolean := exists (select 1 from public.conta_gestoria_ajustes where company_id = p_company and factura_espera_dias is not null);
 begin
   -- Después de cada lectura (que renueva las diferencias), los clientes sin código vuelven a «Pendiente de revisar».
   perform public._conta_cobro_codigos(p_company);
@@ -246,7 +260,7 @@ begin
         else
           v_esperan := v_esperan + 1;
         end if;
-      elsif v_x.gc in ('failed', 'charged_back') and v_x.invoice_id is null and v_x.liquidado then
+      elsif v_x.gc in ('failed', 'charged_back') and v_x.invoice_id is null and v_x.liquidado and not v_espera then
         -- nº 79 · Liquidado y después devuelto o reclamado: su factura y su cobro, y después la devolución.
         perform public._conta_cobro_facturar(v_x.id);
         perform public._conta_cobro_devolver(v_x.id);
@@ -275,6 +289,8 @@ AS $function$
 declare
   v_x record; v_nuevo text; v_facturadas int := 0; v_deshechos int := 0; v_cambios int := 0; v_fallos int := 0; v_esperan int := 0;
   v_msg text; v_visto timestamptz; v_el date; v_hoy date := (now() at time zone 'Europe/Madrid')::date; v_motivo text;
+  -- La empresa espera a las devoluciones: un cobro devuelto antes de facturarse no se factura nunca, tampoco si GoCardless ya lo había ingresado.
+  v_espera boolean := exists (select 1 from public.conta_gestoria_ajustes where company_id = p_company and factura_espera_dias is not null);
 begin
   for v_x in
     select n.id, n.estado, n.gc_estado, n.invoice_id, n.asiento_cobro, n.asiento_devolucion, b.estado as gc, b.fecha, n.motivo_devolucion, b.motivo_es as motivo_gc,
@@ -340,7 +356,7 @@ begin
         else
           v_esperan := v_esperan + 1;
         end if;
-      elsif v_x.gc in ('failed', 'charged_back') and v_x.invoice_id is null and v_x.liquidado then
+      elsif v_x.gc in ('failed', 'charged_back') and v_x.invoice_id is null and v_x.liquidado and not v_espera then
         -- Liquidado y después devuelto o reclamado: su factura y su cobro, y después la devolución.
         perform public._conta_extra_nota_facturar(v_x.id);
         perform public._conta_extra_nota_devolver(v_x.id);

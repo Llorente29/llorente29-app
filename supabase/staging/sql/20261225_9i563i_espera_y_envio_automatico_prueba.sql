@@ -122,7 +122,8 @@ begin
 end $$;
 
 -- 4 · La 2 se devuelve dentro de la espera; la 3 ya la pasó y se factura; la 1 sigue esperando. Y una nota de trabajo extra, igual.
-update public.conta_gc_cobro set estado = 'failed', motivo = 'insufficient_funds' where gc_id = 'PM0000ESP2';
+-- GoCardless ya había ingresado la 2: tampoco se factura.
+update public.conta_gc_cobro set estado = 'failed', motivo = 'insufficient_funds', payout_gc_id = 'PO0000ESP2' where gc_id = 'PM0000ESP2';
 do $$
 declare v_acc constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; e uuid := (select v::uuid from _g where clave = 'e'); v_hoy date := (now() at time zone 'Europe/Madrid')::date; r jsonb; x record;
 begin
@@ -137,6 +138,10 @@ begin
   update public.conta_gc_cobro set fecha = v_hoy - 20 where company_id = e and gc_id = 'PM0000ESP1';
   r := public.conta_cobro_seguir(e);
   if (r->>'facturadas')::int <> 1 or (r->>'esperan')::int <> 0 then raise exception 'ESP · 4: pasada la espera, la 1 no se factura: %.', r; end if;
+  r := public.conta_cobro_seguir(e);
+  if (r->>'facturadas')::int <> 0 or exists (select 1 from public.conta_recibo where gc_cobro_id = 'PM0000ESP2' and company_id = e and invoice_id is not null) then
+    raise exception 'ESP · 4: devuelta después de ingresada y dentro de la espera, se ha facturado: %.', r;
+  end if;
   raise notice 'ESP · 4: devuelta en la espera, sin factura; pasada, con ella. OK';
 end $$;
 -- Una nota de trabajo extra del cliente 4, como la deja «Trabajo extra», con su cargo cobrado dentro de la espera.
@@ -172,6 +177,13 @@ begin
   insert into public.conta_gc_cobro (company_id, gc_id, account_id, mandato_gc_id, estado, fecha, importe, moneda) values (e, 'PM0000ESP4', v_acc, 'MD0000ESP4', 'confirmed', v_hoy - 4, n.total_cent / 100.0, 'EUR');
   r := public.conta_extra_nota_seguir(e);
   if (r->>'facturadas')::int <> 0 or (r->>'esperan')::int <> 1 then raise exception 'ESP · 4: el trabajo extra no espera: %.', r; end if;
+  -- Un cargo de hace semanas que nadie ha visto cobrado (el seguimiento no pasa) no espera para siempre: cuenta desde el cargo y avisa.
+  if public._conta_cobro_factura_dia(e, (v_hoy - 30)::timestamptz, v_hoy - 30) >= v_hoy then raise exception 'ESP · 4: un cargo de hace un mes sigue esperando.'; end if;
+  update public.conta_extra_nota set cobrado_visto_at = null where id = n.id;
+  update public.conta_gc_cobro set fecha = v_hoy - 30 where company_id = e and gc_id = 'PM0000ESP4';
+  if exists (select 1 from public._conta_cobro_en_espera(e, v_hoy) x where x.gc_id = 'PM0000ESP4') then raise exception 'ESP · 4: sin seguimiento, espera para siempre.'; end if;
+  update public.conta_extra_nota set cobrado_visto_at = now() - interval '6 days' where id = n.id;
+  update public.conta_gc_cobro set fecha = v_hoy - 4 where company_id = e and gc_id = 'PM0000ESP4';
   if not exists (select 1 from public._conta_cobro_en_espera(e, v_hoy) x where x.gc_id = 'PM0000ESP4' and x.nota = n.numero) then raise exception 'ESP · 4: el trabajo extra no sale entre lo que espera.'; end if;
   update public.conta_gc_cobro set fecha = v_hoy - 20 where company_id = e and gc_id = 'PM0000ESP4';
   r := public.conta_extra_nota_seguir(e);
@@ -226,6 +238,14 @@ begin
     if v_m not like 'El envío automático de facturas está desconectado%' then raise exception 'ESP · 7: el trabajo extra dice «%».', v_m; end if;
   end;
   if exists (select 1 from public.conta_factura_envio where company_id = e) then raise exception 'ESP · 7: ha quedado un envío apuntado.'; end if;
+  -- Lo que se cuenta como «sin enviar»: un fallo pasajero vuelve a salir; uno de verdad, no.
+  perform public._conta_venta_evento(v_inv, 'correo_no', 'No se ha enviado a x: No se ha enviado la 1: Google no contesta ahora mismo (HTTP 503). Las que faltan, se envían más tarde.', '{}'::jsonb, 'Prueba');
+  if public._conta_envio_solo_pendientes(e) <> 3 then raise exception 'ESP · 7: un fallo pasajero deja de contar: %.', public._conta_envio_solo_pendientes(e); end if;
+  begin
+    perform public._conta_venta_evento(v_inv, 'correo_no', 'No se ha enviado a x: No se ha enviado la 1 a x: Gmail lo ha rechazado (dirección).', '{}'::jsonb, 'Prueba');
+    if public._conta_envio_solo_pendientes(e) <> 2 then raise exception 'ESP · 7: un rechazo de verdad sigue contando: %.', public._conta_envio_solo_pendientes(e); end if;
+    raise exception 'deshacer' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null; end;
 end $$;
 
 insert into public.platform_admins (user_id, full_name, role) values ('c01a0000-0000-4000-8000-0000000000a1', 'Persona Prueba A', 'ceo');
@@ -237,6 +257,8 @@ declare e uuid := (select v::uuid from _g where clave = 'e'); r jsonb; ok boolea
 begin
   begin perform public.conta_envio_solo_poner(e, null); exception when invalid_parameter_value then ok := true; end;
   if not ok then raise exception 'ESP · 5: sin decir qué, ha hecho algo.'; end if;
+  r := public.conta_envio_solo_poner(e, false);
+  if r->>'frase' <> 'El envío automático ya estaba desconectado.' then raise exception 'ESP · 5: desconectar sin estar conectado dice «%».', r->>'frase'; end if;
   r := public.conta_envio_solo_poner(e, true);
   if r->>'frase' not like 'Conectado:%Las 3 que ya estaban hechas%' then raise exception 'ESP · 5: al conectar dice «%».', r->>'frase'; end if;
   r := public.conta_envio_solo_poner(e, true);

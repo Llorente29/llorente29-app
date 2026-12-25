@@ -8,6 +8,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { jsPDF } from "npm:jspdf@4.2.1";
 import { emisorQbo } from "../_shared/factura/emisorQbo.ts";
+import { logoLigero } from "../_shared/factura/logoLigero.ts";
 import { hacerLosQueFaltan, type FacturaSinPdf } from "../_shared/factura/pdfQueFalta.ts";
 import { facturaQboPdf, type DatosFacturaQbo } from "../_shared/facturaQboPdf.ts";
 
@@ -65,6 +66,6 @@ Deno.serve(async (req) => {
     if (!png && !jpg) throw new Error("el logo de la empresa no es PNG ni JPEG: su PDF se hace desde su ficha");
     let bin = "";
     for (let i = 0; i < b.length; i += 0x8000) bin += String.fromCharCode(...b.subarray(i, i + 0x8000));
-    return { base64: btoa(bin), formato: png ? "PNG" : "JPEG" };
+    return await logoLigero({ base64: btoa(bin), formato: png ? "PNG" as const : "JPEG" as const }, ruta);
   }
 });

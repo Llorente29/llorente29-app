@@ -121,12 +121,14 @@ export interface Rematado {
   sinEnviar: string[]
   /** La llave de enviar está apagada: no se ha intentado. */
   envioApagado: boolean
-  /** Facturas que quedan sin su PDF o sin enviar: siguen en la llamada siguiente o, si hay `corte`, en el despertar siguiente. */
+  /** Facturas a las que les falta el PDF o el envío: siguen en la llamada siguiente. */
   quedan: number
   /** Las que han fallado o no han salido (no se repiten en la misma tanda). */
   apartadas: string[]
-  /** Por qué no se sigue ahora (límite de Gmail, permiso retirado), o null. */
+  /** Por qué ahora no sale ninguna (límite de Gmail, permiso retirado, envío apagado, Google no contesta), o null. */
   corte: string | null
+  /** Las que se quedan sin enviar por ese corte: salen en el despertar siguiente. */
+  esperan: number
 }
 
 /** El parte de un día con la llave de emitir encendida (aviso interno a Julio; nunca a clientes). Puro. */
@@ -143,8 +145,8 @@ export function parteEmitido(o: { empresa: string; mes: string; vuelta: Resultad
   if (r && r.trabajo) {
     l.push(`Último trabajo de la vuelta: ${r.trabajo === 'hecho' ? `acabado; en el mes, la vuelta lleva emitidas ${r.emitidas} facturas, ${eur(r.emitidasCent)}` : r.trabajo === 'fallo' ? `SE HA PARADO: ${r.trabajoTexto ?? ''}` : 'aún emitiendo; lo que falte se remata en el despertar siguiente (10:00 a 12:00)'}.`)
     l.push(`PDF hechos: ${r.pdfHechos}${r.pdfFallos.length ? `; sin PDF ${r.pdfFallos.length} (${r.pdfFallos.slice(0, 10).join(' · ')})` : ''}.`)
-    l.push(r.envioApagado ? 'La llave de enviar está apagada: no se ha enviado nada a clientes.' : `Enviadas: ${r.enviadas}${r.sinEnviar.length ? `; sin enviar ${r.sinEnviar.length}: ${r.sinEnviar.slice(0, 20).join(' · ')}` : ''}.`)
-    if (r.corte) l.push(`Se ha parado aquí: ${r.corte}`)
+    l.push(r.envioApagado ? 'El envío automático está desconectado (Ajustes › Ejercicio): no se ha enviado nada a clientes.' : `Enviadas: ${r.enviadas}${r.sinEnviar.length ? `; sin enviar ${r.sinEnviar.length}: ${r.sinEnviar.slice(0, 20).join(' · ')}` : ''}.`)
+    if (r.corte) l.push(`Se han quedado sin enviar: ${r.esperan}. ${r.corte} Se vuelve a intentar en el despertar siguiente (cada hora hasta las 12:00).`)
     if (r.quedan) l.push(o.sigue ? `Quedan ${r.quedan} facturas: siguen solas ahora, y al acabar llega otro parte.` : `Quedan ${r.quedan} facturas para el despertar siguiente (cada hora hasta las 12:00).`)
   }
   const fuera = v?.fuera ?? []

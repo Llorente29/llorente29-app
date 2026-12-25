@@ -75,10 +75,15 @@ export function piezasDeEnvio(srv: Servicio, empezar: Piezas["empezar"]): Piezas
     },
     mandar: async (c, envio) => clave ? await aResend(clave, c, `r23i-${envio}`) : { ok: false, porque: "el servicio de correo no está configurado" },
     gmail: async (empresa, c, envio) => {
-      const a = await accesoDeLaEmpresa(gmail, empresa);
-      if (!a.ok) return { ok: false, tipo: a.reconectar ? "permiso" : "otro", porque: a.texto };
-      // La clave de idempotencia del envío, en el Message-ID. Sin reintentos: un límite se dice y se sigue después.
-      return await enviarPorGmail(fetch, a.acceso, { ...c, clave: `r23i-${envio}` });
+      // Si Google no contesta ahora (al dar el permiso, o Gmail con un 500 o un 503, que no lo ha cogido), se intenta otras dos veces.
+      for (let intento = 0; ; intento++) {
+        const a = await accesoDeLaEmpresa(gmail, empresa);
+        // La clave de idempotencia del envío, en el Message-ID. Un límite no se reintenta: se dice y se sigue después.
+        const r = a.ok ? await enviarPorGmail(fetch, a.acceso, { ...c, clave: `r23i-${envio}` })
+          : { ok: false as const, tipo: a.reconectar ? "permiso" as const : "otro" as const, porque: a.texto, pasajero: a.pasajero };
+        if (r.ok || !r.pasajero || intento === 2) return r;
+        await espera(3000 * (intento + 1));
+      }
     },
     // La firma con logo de la empresa (tabla conta_envio_firma; el logo va en base64 y aquí se pasa a bytes).
     firma: async (empresa) => {
@@ -191,7 +196,7 @@ const envioCon = (srv: Servicio, p: Piezas): NonNullable<Herramientas["notas"]> 
   conectado: (empresa) => envioSoloConectado(srv, empresa),
   enviar: async (factura) => {
     const r = await enviarFacturaQbo(p, factura, false, "Sumied");
-    return { enviado: r.enviado, texto: r.texto, limite: r.limite, reconectar: r.reconectar };
+    return { enviado: r.enviado, texto: r.texto, parar: r.parar, yaEsta: r.yaEsta };
   },
 });
 
