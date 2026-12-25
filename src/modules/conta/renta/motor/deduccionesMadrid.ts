@@ -33,7 +33,7 @@ export interface DeduccionesMadrid {
   /** Arts. 10 ter y 13: precio, con gastos, de la vivienda comprada en los diez últimos años. */
   viviendaDespoblacion?: number
   viviendaPorNacimiento?: number
-  /** Art. 11: lo pagado por cada hijo, ya sin becas. `primerCiclo`: infantil de 0 a 3 años. */
+  /** Art. 11: lo pagado por cada hijo, ya sin becas. `primerCiclo`: infantil de 0 a 3 años, donde solo cuenta la escolaridad. */
   estudios?: ({ escolaridad?: number; idiomas?: number; uniforme?: number; primerCiclo?: boolean } & Parte)[]
   /** Art. 11 bis: cuotas de la Seguridad Social de la persona empleada en casa. */
   empleadaDeHogar?: { cuotas: number; numerosa?: boolean }
@@ -122,7 +122,7 @@ export function calcularMadrid(d: DeduccionesMadrid, c: ContextoMadrid): { casil
   if (d.mudanzaDespoblacion) pon('2026', 1_000_00 * d.mudanzaDespoblacion, 'Mudarse a un municipio en riesgo de despoblación: 1.000 € (art. 10 bis)', pasaUnidad())
   if (d.viviendaDespoblacion) pon('2027', pct(d.viviendaDespoblacion, 1, 1_546_50), 'Comprar en un municipio en riesgo de despoblación: 1 % del precio al año, máximo 1.546,50 € (art. 10 ter)', pasaUnidad())
   if (d.estudios?.length) {
-    pon('1044', cadaUno(d.estudios, (x) => Math.min(r(((x.escolaridad ?? 0) + (x.idiomas ?? 0)) * 0.15) + pct(x.uniforme ?? 0, 5), x.primerCiclo ? 1_031_00 : x.escolaridad ? 927_90 : 412_40)),
+    pon('1044', cadaUno(d.estudios, (x) => x.primerCiclo ? pct(x.escolaridad ?? 0, 15, 1_031_00) : Math.min(r(((x.escolaridad ?? 0) + (x.idiomas ?? 0)) * 0.15) + pct(x.uniforme ?? 0, 5), x.escolaridad ? 927_90 : 412_40)),
       'Gastos educativos: 15 % de escolaridad e idiomas y 5 % del uniforme, con un máximo por hijo (art. 11)', pasaUnidad())
   }
   if (d.empleadaDeHogar) {

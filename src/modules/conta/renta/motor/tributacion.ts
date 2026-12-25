@@ -28,6 +28,8 @@ export interface Familiar extends ConDiscapacidad {
   edad: number
   de: 'ambos' | 0 | 1
   parte?: number
+  /** AAAA-MM-DD. */
+  nacimiento?: string
 }
 
 export interface Unidad {
@@ -59,17 +61,19 @@ const hayActividad = (c: Casillas) => Object.entries(c).some(([k, x]) => ACTIVID
 type DelMinimo = NonNullable<Datos['descendientes']>[number]
 const suGrado = (f: Familiar): ConDiscapacidad => (f.grado ? { grado: f.grado, ...(f.ayuda ? { ayuda: true } : {}) } : {})
 
+const suFecha = (f: Familiar) => (f.nacimiento ? { nacimiento: f.nacimiento } : {})
+
 /** La familia que le toca a un miembro en su individual. */
 function familiaDe(lista: Familiar[] | undefined, i: number): DelMinimo[] | undefined {
   const r = (lista ?? [])
     .filter((f) => f.de === 'ambos' || f.de === i)
-    .map((f) => ({ edad: f.edad, parte: (f.parte ?? 1) * (f.de === 'ambos' ? 0.5 : 1), ...suGrado(f) }))
+    .map((f) => ({ edad: f.edad, parte: (f.parte ?? 1) * (f.de === 'ambos' ? 0.5 : 1), ...suFecha(f), ...suGrado(f) }))
   return r.length ? r : undefined
 }
 
 /** La familia entera, para la conjunta. */
 function familiaUnidad(lista: Familiar[] | undefined): DelMinimo[] | undefined {
-  const r = (lista ?? []).map((f) => ({ edad: f.edad, parte: f.parte ?? 1, ...suGrado(f) }))
+  const r = (lista ?? []).map((f) => ({ edad: f.edad, parte: f.parte ?? 1, ...suFecha(f), ...suGrado(f) }))
   return r.length ? r : undefined
 }
 
@@ -102,6 +106,19 @@ function madridDe(ms: readonly Miembro[]): Datos['deduccionesMadrid'] {
   // En la suya cada uno puso las bases del otro y de los hijos; en la conjunta van todas en la base de los dos.
   if (r.dosDescendientes) r.dosDescendientes = { otrasBases: 0 }
   return r as Datos['deduccionesMadrid']
+}
+
+/**
+ * Las de su comunidad en la conjunta: los importes se suman; lo que es de la familia (cuántos acogidos, un sí o un porcentaje, siempre por debajo
+ * de 1 €) es lo mismo en las dos y va una vez. Las bases del otro ya están en la suya.
+ */
+function comunidadDe(ms: readonly Miembro[]): Datos['deduccionesComunidad'] {
+  const l = ms.flatMap((m) => m.datos.deduccionesComunidad ?? [])
+  if (!l.length) return undefined
+  const propias: Record<string, number> = {}
+  for (const x of l) for (const [k, y] of Object.entries(x.propias)) propias[k] = y <= 100 ? Math.max(propias[k] ?? 0, y) : (propias[k] ?? 0) + y
+  const alquiler = l.reduce((a, x) => a + (x.alquiler ?? 0), 0), numerosa = l.find((x) => x.numerosa)?.numerosa
+  return { propias, ...(alquiler ? { alquiler } : {}), ...(numerosa ? { numerosa } : {}), otrasBases: 0 }
 }
 
 /** Datos de la individual de un miembro. */
@@ -178,6 +195,7 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
     agrarias: ms.flatMap((m, i) => (m.datos.agrarias ?? []).map((a) => ({ ...a, titular: i }))),
     actividadEnCeuta: enCeuta > 0 || undefined,
     deduccionesMadrid: madridDe(ms),
+    deduccionesComunidad: comunidadDe(ms),
     deduccionesEstatales: sumaObjetos(ms.map((m) => m.datos.deduccionesEstatales)),
     ceutaMelilla: sumaObjetos(ms.map((m) => m.datos.ceutaMelilla)),
     maternidad: junta((d) => d.maternidad),

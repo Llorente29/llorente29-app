@@ -28,7 +28,7 @@ describe('Deducciones de Madrid', () => {
   })
   it('gastos educativos: el máximo por hijo depende de lo que cursa', () => {
     const de = (x: NonNullable<DeduccionesMadrid['estudios']>[number]) => con({ unidad: sola, estudios: [x] })['1044']
-    expect([de({ escolaridad: 2_000_00, uniforme: 200_00 }), de({ escolaridad: 9_000_00 }), de({ idiomas: 9_000_00 }), de({ escolaridad: 9_000_00, primerCiclo: true, parte: 0.5 })]).toEqual([310_00, 927_90, 412_40, 515_50])
+    expect([de({ escolaridad: 2_000_00, uniforme: 200_00 }), de({ escolaridad: 9_000_00 }), de({ idiomas: 9_000_00 }), de({ escolaridad: 9_000_00, primerCiclo: true, parte: 0.5 }), de({ escolaridad: 1_000_00, idiomas: 500_00, uniforme: 100_00, primerCiclo: true })]).toEqual([310_00, 927_90, 412_40, 515_50, 150_00])
   })
   it('vivienda, hogar, estudios e inversiones, cada una con su máximo, y todas en la 0564', () => {
     const c = con({ unidad: sola, gastosDeArrendador: 3_000_00, viviendasVacias: [{ parte: 0.5 }], donativos: 5_000_00, mudanzaDespoblacion: 1, viviendaDespoblacion: 120_000_00, viviendaPorNacimiento: 200_000_00,

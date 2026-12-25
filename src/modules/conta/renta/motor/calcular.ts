@@ -12,6 +12,7 @@
 import type { Parametros, Tramo } from './parametros2025'
 import { Libro, type Pendiente, type ResultadoArrastres } from './arrastres'
 import { calcularAgraria, type ActividadAgraria } from './agrarias'
+import { calcularComunidad, type DeduccionesComunidad } from './deduccionesComunidad'
 import { calcularMadrid, CASILLAS_MADRID, LIMITES_MADRID, soloPorEdad, type DeduccionesMadrid } from './deduccionesMadrid'
 import { tablaRenta } from './modulos2026'
 import { rendimientoModulos, type DatosModulos } from '../../../../../supabase/functions/_shared/estimacion/modulos.ts'
@@ -100,6 +101,8 @@ export interface Datos {
   ceutaMelilla?: RentasDeCeuta
   /** Las deducciones de la Comunidad de Madrid, menos el alquiler (1129) y los ascendientes. */
   deduccionesMadrid?: DeduccionesMadrid
+  /** Las de Cataluña, Castilla-La Mancha, Comunitat Valenciana y Galicia (2026). */
+  deduccionesComunidad?: DeduccionesComunidad
   actividades?: { casillas: Casillas; inicio?: boolean; titular?: number; modalidad?: 'normal' | 'simplificada' }[]
   /**
    * Rendimientos del trabajo irregulares del art. 18.2 (incluidos ya en
@@ -118,7 +121,7 @@ export interface Datos {
    * nacimiento (de 0 a 2 da el aumento por menor de 3 años). `parte` = la que
    * corresponde a este declarante (0,5 si se reparte con el otro progenitor).
    */
-  descendientes?: ({ edad: number; parte?: number } & ConDiscapacidad)[]
+  descendientes?: ({ edad: number; parte?: number; /** AAAA-MM-DD: hay deducciones autonómicas que van por meses. */ nacimiento?: string } & ConDiscapacidad)[]
   /** Ascendientes de 65 o más (o con discapacidad, a cualquier edad) que conviven al menos la mitad del año; `parte` si se reparte. */
   ascendientes?: ({ edad: number; parte?: number } & ConDiscapacidad)[]
   /** Discapacidad del declarante y, en una conjunta de matrimonio, la del cónyuge (art. 60.1). */
@@ -818,8 +821,17 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
       })
       for (const x of suyas) pon(x.casilla, x.importe, x.como)
     }
-    // Las de las demás comunidades aún son dato: su importe total (9564).
-    pon('0564', suma('1130', '1115', '9564', ...CASILLAS_MADRID), 'Suma de deducciones autonómicas')
+    const propias = datos.deduccionesComunidad ? calcularComunidad(datos.ccaa, datos.deduccionesComunidad, {
+      ejercicio: p.ejercicio, conjunta: !!datos.conjunta,
+      edades: [datos.edad, ...(datos.conjunta === 'matrimonio' && datos.edadConyuge != null ? [datos.edadConyuge] : [])],
+      grados: [datos.discapacidad?.grado ?? 0, ...(datos.conjunta === 'matrimonio' ? [datos.discapacidadConyuge?.grado ?? 0] : [])],
+      hijos: datos.descendientes ?? [], mayores: datos.ascendientes ?? [], baseImponible: Math.max(0, v('0435')) + v('0460'), baseLiquidable: bLG + v('0510'),
+      minimo: v('0520'), minimoHijos: v('0514'), cuotaIntegra: v('0546'), cuotaEstatal: v('0545'), tipoMedio: v('0534') + v('0535'),
+      otrasDeducciones: suma('0548', '0551', '0553', '0555', '0557', '0503', '0559', '0509', '0561', '0584', '0563', '0566', '1115', '9564'),
+    }) : []
+    for (const x of propias) pon(x.casilla, x.importe, x.como)
+    // Las que no se calculan son dato: su importe total (9564).
+    pon('0564', suma('1130', '1115', '9564', ...CASILLAS_MADRID, ...propias.map((x) => x.casilla)), 'Suma de deducciones autonómicas')
   }
   pon('0570', Math.max(0, v('0545') - suma('0547', '0549', '0550', '0552', '0554', '0556', '0502', '0558', '0508', '0560', '0544', '0562', ALQUILER_2026, '0567', '0607', '0608', AUTOCONSUMO_2026, '0565')), 'Cuota líquida estatal')
   pon('0585', suma('0570', '0568', '0582', '0572', '0573', '0574', '0576'), 'Cuota líquida estatal incrementada')
