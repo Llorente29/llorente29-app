@@ -23,8 +23,8 @@
 //   · A09 · Una línea partida como Cegid (un cobro del banco repartido): con su cantidad y su precio de 4 decimales; el IVA de su
 //     factura, el de la revisión (r22/iva.ts, como Cegid: sobre la suma sin redondear). conta_qbo_emitir lo vuelve a comprobar.
 
-import type { Borrador } from './borradores.ts'
-import { exactaDeFila } from './lineas.ts'
+import type { Borrador, NoCuadra } from './borradores.ts'
+import { exactaDe } from './lineas.ts'
 import { euros } from '../facturarMes.ts'
 import { RETENCION_PCT } from '../../cegidMandar.ts'
 
@@ -41,6 +41,9 @@ export interface LoteAEmitir { facturas: FacturaAEmitir[]; fuera: FacturaFuera[]
 
 const conMes = (nombre: string, mes: string | null) => (mes ? `${nombre} · ${mes}` : nombre)
 
+/** A09 · La cantidad y el precio, si no es el de siempre (SBE1: también en un trabajador). */
+const precioDe = (x: { cantidad: number; precioCent: number }) => (exactaDe(x) ? { cantidad: x.cantidad, precio: Math.round(x.precioCent * 100) / 10_000 } : {})
+
 /** Las líneas de una factura, como sus filas en el PDF de QBO, con su base (sin IVA todavía) y, A03, su retención. */
 function lineasDe(f: Borrador): Omit<LineaAEmitir, 'iva_cent'>[] {
   const ls: Omit<LineaAEmitir, 'iva_cent'>[] = []
@@ -56,16 +59,19 @@ function lineasDe(f: Borrador): Omit<LineaAEmitir, 'iva_cent'>[] {
     const x = a.fila
     // A09 · Con su cantidad y su precio si va partida como Cegid (2 × 1,6529 €).
     if (x.tipo === 'linea') ls.push({ concepto: conMes(x.nombre, x.mes), base_cent: x.importeCent, ...conRet(a.claves[0], x.importeCent, a.claves.length !== 1),
-      ...(exactaDeFila(x) ? { cantidad: x.cantidad, precio: Math.round(x.precioCent * 100) / 10_000 } : {}) })
+      ...precioDe(x) })
     else x.trabajadores.forEach((t, i) => ls.push({ concepto: `${conMes(x.nombre, x.mes)} · ${t.nombre}`, base_cent: t.importeCent,
-      ...conRet(a.claves[i], t.importeCent, (a.partidas?.[a.claves[i]] ?? 1) > 1) }))
+      ...conRet(a.claves[i], t.importeCent, (a.partidas?.[a.claves[i]] ?? 1) > 1), ...precioDe(t) }))
   }
   return ls
 }
 
 /** Lo que se emite de una serie: las facturas de la revisión con líneas, y lo que queda fuera con su porqué. */
-export function loteAEmitir(facturas: readonly Borrador[]): LoteAEmitir {
-  const lote: LoteAEmitir = { facturas: [], fuera: [], totalCent: 0 }
+/** `noCuadran`, los de la revisión: los que salen aparte de la factura de su cliente (SBE1) se dicen fuera, con su porqué. */
+export function loteAEmitir(facturas: readonly Borrador[], noCuadran: readonly NoCuadra[] = []): LoteAEmitir {
+  const aparte = noCuadran.filter((x) => x.aparte)
+  const lote: LoteAEmitir = { facturas: [],
+    fuera: aparte.map((x) => ({ cliente: x.cliente, nombre: x.nombre ?? `Cliente ${x.cliente} de Cegid`, total_cent: x.mandadoCent, porque: x.porque })), totalCent: 0 }
   for (const f of facturas) {
     if (!f.lineas.length) continue
     const fuera = (porque: string) => lote.fuera.push({ cliente: f.cliente.codigo, nombre: f.cliente.nombre, total_cent: f.totalCent, porque })

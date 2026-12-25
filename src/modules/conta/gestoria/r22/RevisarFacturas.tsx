@@ -609,6 +609,8 @@ function CajaServicio({ f, l, mes, actuales, propuestos, ocupado, frase, cerrar,
   cerrar: () => void; guardar: (d: CorreccionServicio) => Promise<void>
 }) {
   const original = { concepto: l.concepto.codigo.trim(), mes: mesDeHoy(l, mes) }
+  // SBE1 · Los trabajadores suman la base guardada del cobro (la que comprueba la base de datos), no la ajustada al armar la factura.
+  const baseGuardada = l.baseMandadaCent ?? l.baseCent
   const servicios = useMemo(() => {
     const xs = serviciosParaElegir()
     return xs.some((x) => x.codigo === original.concepto) ? xs : [{ codigo: original.concepto, nombre: l.concepto.nombre ? fraseCorta(l.concepto.nombre) : `Concepto ${original.concepto}` }, ...xs]
@@ -618,20 +620,22 @@ function CajaServicio({ f, l, mes, actuales, propuestos, ocupado, frase, cerrar,
   const [mesV, setMesV] = useState(l.correccion?.mes ?? original.mes ?? '')
   const inicial = () => {
     if (l.correccion?.trabajadores?.length) return l.correccion.trabajadores.map((t) => ({ nombre: t.nombre, importe: textoDeCent(t.cent) }))
-    if (actuales?.length) return actuales.map((t) => ({ nombre: SIN_NOMBRE.has(t.nombre) || /^\d+ trabajadores sin nombre$/.test(t.nombre) ? '' : t.nombre, importe: textoDeCent(t.cent) }))
-    return [{ nombre: '', importe: textoDeCent(l.baseCent) }]
+    // El último lleva lo que falte o sobre hasta la base guardada (el ajuste de la factura).
+    const dif = baseGuardada - l.baseCent
+    if (actuales?.length) return actuales.map((t, k) => ({ nombre: SIN_NOMBRE.has(t.nombre) || /^\d+ trabajadores sin nombre$/.test(t.nombre) ? '' : t.nombre, importe: textoDeCent(t.cent + (k === actuales.length - 1 && !l.suplido ? dif : 0)) }))
+    return [{ nombre: '', importe: textoDeCent(baseGuardada) }]
   }
   const [ts, setTs] = useState(inicial)
   const [falta, setFalta] = useState<string | null>(null)
   const primero = useRef<HTMLSelectElement | null>(null)
   useEffect(() => { primero.current?.focus() }, [])
   const laboral = concepto === CONCEPTO_LABORAL
-  const suma = sumaTrabajadores(ts.map((t) => ({ cent: centDeTexto(t.importe) })), l.baseCent)
+  const suma = sumaTrabajadores(ts.map((t) => ({ cent: centDeTexto(t.importe) })), baseGuardada)
   const elegibles = propuestos.filter((p) => !ts.some((t) => t.nombre.trim().toLowerCase() === p.toLowerCase()))
   const poner = (k: number, x: Partial<{ nombre: string; importe: string }>) => { setTs((v) => v.map((t, j) => (j === k ? { ...t, ...x } : t))); setFalta(null) }
   const repartir = (n: number, nombres: string[]) => {
-    const precio = Math.floor(l.baseCent / n)
-    return Array.from({ length: n }, (_, k) => ({ nombre: nombres[k] ?? '', importe: textoDeCent(k === n - 1 ? l.baseCent - precio * (n - 1) : precio) }))
+    const precio = Math.floor(baseGuardada / n)
+    return Array.from({ length: n }, (_, k) => ({ nombre: nombres[k] ?? '', importe: textoDeCent(k === n - 1 ? baseGuardada - precio * (n - 1) : precio) }))
   }
   const anadir = (nombre = '') => setTs((v) => {
     // Un trabajador sin nombre que se queda vacío se rellena antes de añadir otro.
