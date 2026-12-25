@@ -214,7 +214,7 @@ export async function copiar(b: BaseSumied, c: Bitrix, ahora: () => number, hayT
       return
     }
     if ((k === 'responsable_id' && !deB(k)) || (k === 'titulo' && !enBahora[k])) {
-      if (k === 'responsable_id') await nota('En Bitrix24 han puesto de responsable a alguien que no está en esta copia. En Sumied la sigue llevando la misma persona.')
+      if (k === 'responsable_id') await nota('En Bitrix24 han puesto de responsable a alguien que no puede llevarla en Sumied. En Sumied la sigue llevando la misma persona.')
       await fijar({ s: deS(k), b: enBahora[k] }); return
     }
     const nuevo = deB(k)

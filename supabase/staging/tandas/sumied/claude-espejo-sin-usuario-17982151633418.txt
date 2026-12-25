@@ -1,0 +1,3 @@
+# ESPJ3 · en la copia de una tarea con Bitrix24 cabe alguien del equipo sin usuario en Sumied, y su prueba detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261225T2000_ohtu1m_espj3_sin_usuario.sql
+supabase/staging/sql/20261225_espj3_sin_usuario_prueba.sql

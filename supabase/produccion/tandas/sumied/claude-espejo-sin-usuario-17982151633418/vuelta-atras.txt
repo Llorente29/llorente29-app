@@ -1,0 +1,3 @@
+# ESPJ3 · la vuelta atrás: las cuatro funciones como estaban. Se niega si hay una copia en marcha con alguien sin usuario.
+cuenta: scripts/conta/produccion/cuentas/claude-espejo-sin-usuario-17982151633418.sql
+supabase/vuelta-atras/20261225T2000_ohtu1m_espj3_sin_usuario.down.sql
