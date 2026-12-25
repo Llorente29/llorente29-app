@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1736-1",
+  "pr": 1736,
+  "fecha": "2026-12-25T16:59:35Z",
+  "producto": "sumied",
+  "apartado": "Tarifas de Renta",
+  "frase": "los precios, el último día para reservar, lo que suma la conjunta y el descuento de familia se cambian en una pantalla (/conta/renta/tarifas).",
+  "ruta": null
+ },
+ {
+  "id": "1736-2",
+  "pr": 1736,
+  "fecha": "2026-12-25T16:59:35Z",
+  "producto": "sumied",
+  "apartado": "El precio de cada renta",
+  "frase": "se ve en su panel, de dónde sale, y se le puede poner otro a mano (/conta/renta/declaraciones).",
+  "ruta": null
+ }
+]
