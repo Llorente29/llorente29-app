@@ -6,7 +6,3 @@ do $$ begin
 end $$;
 drop function if exists public.conta_renta_presentar(uuid, uuid, date, bigint, text, text);
 alter table public.conta_renta_declaracion drop column if exists presentada_sin_visto;
-
-do $$ begin
-  if to_regprocedure('public._acc_clasificar()') is not null then perform public._acc_clasificar(); end if;
-end $$;

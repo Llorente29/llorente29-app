@@ -22,7 +22,3 @@ end $$;
 
 revoke all on function public.conta_renta_presentar(uuid, uuid, date, bigint, text, text) from public, anon;
 grant execute on function public.conta_renta_presentar(uuid, uuid, date, bigint, text, text) to authenticated, service_role;
-
-do $$ begin
-  if to_regprocedure('public._acc_clasificar()') is not null then perform public._acc_clasificar(); end if;
-end $$;

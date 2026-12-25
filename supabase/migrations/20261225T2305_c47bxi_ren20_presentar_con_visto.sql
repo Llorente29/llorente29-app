@@ -39,3 +39,8 @@ begin
   end if;
   update public.conta_crm_registro set paso_id = p_paso where id = d.crm_registro_id and paso_id is distinct from p_paso;
 end $$;
+
+-- La función nueva de la T2300, en su módulo.
+do $$ begin
+  if to_regprocedure('public._acc_clasificar()') is not null then perform public._acc_clasificar(); end if;
+end $$;
