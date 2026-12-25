@@ -1,0 +1,19 @@
+{
+ "_que": "Frango · ventas de enero a junio sin registrar · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-25T16:45Z",
+ "tanda": {
+  "supabase/migrations/20261225T2030_wloerj_frango_ventas_primer_semestre.sql": "301d34dd555c19765cc864fb3c99bfda"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
