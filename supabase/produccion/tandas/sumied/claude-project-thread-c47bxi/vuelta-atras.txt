@@ -1,3 +1,5 @@
-# REN15 · la vuelta atrás. Se niega si alguien ya ha guardado tarifas o puesto un precio.
+# REN16 y REN17 · la vuelta atrás, del último al primero. Se niega si ya hay algo guardado.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
-supabase/vuelta-atras/20261225T1700_c47bxi_ren15_tarifas.down.sql
+supabase/vuelta-atras/20261225T1810_c47bxi_ren17_recordatorios.down.sql
+supabase/vuelta-atras/20261225T1805_c47bxi_ren16_no_se_quita_lo_ensenado.down.sql
+supabase/vuelta-atras/20261225T1800_c47bxi_ren16_visto_bueno.down.sql

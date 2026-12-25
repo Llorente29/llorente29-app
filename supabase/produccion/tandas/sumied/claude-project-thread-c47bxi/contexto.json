@@ -1,15 +1,22 @@
 {
- "_que": "REN15 · Las tarifas de Renta · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Solo añade dos tablas y sus funciones. Nada en el camino del pedido.",
- "medido": "2026-12-25T15:30Z",
+ "_que": "REN16 y REN17 · El visto bueno del cliente y los recordatorios, apagados · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Añade cuatro tablas y cambia conta_renta_quitar. Nada en el camino del pedido.",
+ "medido": "2026-12-25T17:15Z",
  "tanda": {
-  "supabase/migrations/20261225T1700_c47bxi_ren15_tarifas.sql": "a5cc6fa79e6877860464f08a597e7bd2"
+  "supabase/migrations/20261225T1800_c47bxi_ren16_visto_bueno.sql": "61b021b9a5a8278bba49e98774826019",
+  "supabase/migrations/20261225T1805_c47bxi_ren16_no_se_quita_lo_ensenado.sql": "77f45dd0e376ba112220b6ebd8d18f2d",
+  "supabase/migrations/20261225T1810_c47bxi_ren17_recordatorios.sql": "2de1953fdc4e260add382d7ae13105f1"
  },
  "contexto": {
   "tablas": [
    "public.conta_renta_declaracion",
-   "public.conta_acceso_recurso"
+   "public.accounts",
+   "public.party",
+   "public.conta_renta_enlace",
+   "public.conta_crm_mensaje"
   ],
-  "funciones": [],
+  "funciones": [
+   "public.conta_renta_quitar(uuid,uuid[])"
+  ],
   "filas": {},
   "otras": {},
   "camino": {

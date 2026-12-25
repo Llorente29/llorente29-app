@@ -5,3 +5,8 @@ supabase/staging/sql/20261225_ren14_papeles_del_cliente_prueba.sql
 # REN15 · las tarifas de Renta, y su prueba detrás. Desde la rama, solo en ROLLBACK.
 supabase/migrations/20261225T1700_c47bxi_ren15_tarifas.sql
 supabase/staging/sql/20261225_ren15_tarifas_prueba.sql
+# REN16 y REN17 · el visto bueno del cliente y los recordatorios apagados, y su prueba detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261225T1800_c47bxi_ren16_visto_bueno.sql
+supabase/migrations/20261225T1805_c47bxi_ren16_no_se_quita_lo_ensenado.sql
+supabase/migrations/20261225T1810_c47bxi_ren17_recordatorios.sql
+supabase/staging/sql/20261225_ren16_visto_bueno_prueba.sql
