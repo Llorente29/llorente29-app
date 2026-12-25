@@ -1,3 +1,3 @@
-# REN20 · la vuelta atrás: conta_renta_mover como estaba. Los motivos ya apuntados se quedan.
+# REN20 · la vuelta atrás: conta_renta_mover como estaba. Se niega si ya hay algún motivo apuntado.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
 supabase/vuelta-atras/20261225T2300_c47bxi_ren20_presentar_con_visto.down.sql
