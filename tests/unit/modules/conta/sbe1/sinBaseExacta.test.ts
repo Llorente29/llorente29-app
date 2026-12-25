@@ -6,9 +6,9 @@
 import { describe, expect, it } from 'vitest'
 import { armarRevision, type LineaMandada } from '@/modules/conta/gestoria/r22/borradores'
 import { loteAEmitir } from '@/modules/conta/gestoria/r23/emitir'
-import { baseConRetencion, baseDelCobro, cifrasDelCobro, conceptoDeCodigo, cuerpoIncidencia, FRASE_JUNTAS_NO, planMandar, TABLA_AUTONOMA, TABLA_QBO,
+import { baseConRetencion, baseDelCobro, cifrasDelCobro, conceptoDeCodigo, cuerpoIncidencia, planMandar, TABLA_AUTONOMA, TABLA_QBO,
   type CobroParaMandar } from '../../../../../supabase/functions/_shared/cegidMandar'
-import { cifrasDeLineas, lineaSinBaseExacta } from '../../../../../supabase/functions/_shared/factura/partirCobro'
+import { cifrasDeLineas, lineaSinBaseExacta, precioQueCuadra } from '../../../../../supabase/functions/_shared/factura/partirCobro'
 import { apuntesGc, type Apunte } from '../../../../../supabase/functions/_shared/f3/apuntar'
 import { precioQbo } from '../../../../../supabase/functions/_shared/facturaQboPdf'
 
@@ -17,10 +17,19 @@ const gc = (x: Partial<CobroParaMandar> & { gcId: string; importe: number }): Co
   suscripcionId: 'SB1', descripcion: null, elegido: null, partyId: 'p1', nombre: 'Cliente Inventado', codigoCegid: 9275, ...x })
 const apuntar = (cs: CobroParaMandar[], tabla = TABLA_QBO) => apuntesGc(MES, cs, tabla, new Map(), new Map())
 /** Lo apuntado, como lo lee la revisión (leer.ts), y su factura. */
-const revisar = (as: Apunte[], suplidos: unknown[] = []) => armarRevision({ mes: MES, serie: '1', clientes: [{ codigo: 9275, nombre: 'Cliente Inventado', nif: '00000000T' }], anteriores: [], suplidos: suplidos as never,
+const revisar = (as: Apunte[], suplidos: unknown[] = [], mas: LineaMandada[] = [], correcciones: unknown[] = []) => armarRevision({ mes: MES, serie: '1', clientes: [{ codigo: 9275, nombre: 'Cliente Inventado', nif: '00000000T' }], anteriores: [], suplidos: suplidos as never, correcciones: correcciones as never,
   conceptos: [{ codigo: '00001', descripcion: 'GESTORIA MENSUAL', porIva: 21, conRetencion: false }, { codigo: '0008', descripcion: 'GESTION LABORAL', porIva: 21, conRetencion: false }],
   mandado: as.filter((a) => a.entra).flatMap((a) => a.lineas.map((l): LineaMandada => ({ gcCobroId: l.clave, cliente: a.cliente!, serie: l.serie, estado: 'mandada', origen: null, fecha: '2027-01-04',
-    concepto: l.concepto, texto: l.texto, base: l.baseCent / 100, total: l.totalCent / 100, ...(l.precio != null ? { cantidad: l.cantidad, precio: l.precio, retencionCent: l.retencionCent } : {}) }))) })
+    concepto: l.concepto, texto: l.texto, base: l.baseCent / 100, total: l.totalCent / 100, ...(l.precio != null ? { cantidad: l.cantidad, precio: l.precio, retencionCent: l.retencionCent } : {}) }))).concat(mas) })
+const linea = (x: Partial<LineaMandada>): LineaMandada => ({ gcCobroId: 'x', cliente: 9275, serie: '1', estado: 'mandada', origen: null, fecha: '2027-01-10', concepto: '00001', texto: 'GESTORIA MENSUAL', base: 0, total: 0, ...x })
+const corrige = (clave: string, tipo: string, datos: unknown) => ({ serie: '1', cliente: 9275, clave, tipo, datos, quien: null, at: '2027-01-05T00:00:00Z', deshechoAt: null })
+/** Lo que comprueba conta_qbo_emitir con una línea de 4 decimales: base = la suma sin redondear, redondeada; IVA = su 21 %. El total, si cumple. */
+const comoLaBase = (f: ReturnType<typeof loteAEmitir>['facturas'][number]) => {
+  const exacta = f.lineas.reduce((t, l) => t + BigInt(Math.round((l.precio ?? l.base_cent / 100) * 10_000)), 0n)
+  const base = f.lineas.reduce((t, l) => t + l.base_cent, 0), iva = f.lineas.reduce((t, l) => t + l.iva_cent, 0)
+  expect([Number((exacta + 50n) / 100n), Number((exacta * 21n + 5_000n) / 10_000n)]).toEqual([base, iva])
+  return base + iva
+}
 
 describe('SBE1 · la cuenta', () => {
   it('72,40 € = 1 × 59,8347: 59,83 + 12,57; y los dos que ya facturó Sumied así (100,00 y 86,80), con su mismo precio', () => {
@@ -81,14 +90,47 @@ describe('SBE1 · del cobro a la factura', () => {
     expect(e.facturas[0].total_cent).toBe(16920)
     expect(e.facturas[0].lineas.map((l) => [l.base_cent, l.iva_cent, l.precio])).toEqual([[10000, 2100, undefined], [2000, 420, undefined], [1983, 417, 19.8347]])
   })
-  it('si con otro cobro del cliente no diera lo cobrado, sale solo el que cuadra, igual que hoy', () => {
-    const cs = [gc({ gcId: 'PM1', importe: 72.4 }), gc({ gcId: 'PM2', importe: 72.4 }), gc({ gcId: 'PM3', importe: 36.3 })]
-    const as = apuntar(cs)
-    expect(as.map((a) => [a.clave, a.entra, a.motivo])).toEqual([['PM1', false, FRASE_JUNTAS_NO], ['PM2', false, FRASE_JUNTAS_NO], ['PM3', true, null]])
-    expect(as[2].lineas[0]).toMatchObject({ baseCent: 3000, totalCent: 3630, precio: null, cantidad: null })
-    const p = planMandar(MES, cs, new Set())
-    expect(p.vueltas['1'].cent).toBe(3630)
-    expect(p.vueltas['1'].cent + p.noSalen.reduce((t, n) => t + n.totalCent, 0)).toBe(18110)
+  it('con otros cobros del cliente (de otro día o del banco), sale todo junto y da lo cobrado: solo se ajusta el precio de esa línea', () => {
+    // 59,8347 + 41,32 daría 122,39: con 59,8351 da 101,16 + 21,24 = 122,40.
+    expect(precioQueCuadra(59.8347, [413_200_000n], 12240)).toBe(59.8351)
+    for (const [importes, total] of [[[72.4, 50], 12240], [[72.4, 72.4, 36.3], 18110], [[72.4, 50, 40], 16240]] as const) {
+      const r = revisar(apuntar(importes.map((importe, i) => gc({ gcId: `PM${i}`, importe }))))
+      expect([r.noCuadran, r.totalCent, r.facturas[0].totalCent]).toEqual([[], total, total])
+      const e = loteAEmitir(r.facturas)
+      expect(e.fuera).toEqual([])
+      expect(comoLaBase(e.facturas[0])).toBe(total)
+    }
+    const banco = linea({ gcCobroId: 'mov:1', origen: 'mov:1', base: 41.32, total: 50 })
+    const r = revisar(apuntar([gc({ gcId: 'PM1', importe: 72.4 })]), [], [banco])
+    expect(r.noCuadran).toEqual([])
+    expect(loteAEmitir(r.facturas).facturas[0].lineas.find((l) => l.precio == null)).toMatchObject({ base_cent: 4132, iva_cent: 868 })
+  })
+  it('«No se factura» en uno de los otros no descuadra lo que queda', () => {
+    const cs = [gc({ gcId: 'PM1', importe: 72.4 }), gc({ gcId: 'PM2', importe: 50 }), gc({ gcId: 'PM3', importe: 40 })]
+    const r = revisar(apuntar(cs), [], [], [corrige('PM3', 'no_se_factura', { motivo: 'no_es_cliente', frase: 'Prueba' })])
+    expect(r.noCuadran).toEqual([])
+    expect(comoLaBase(loteAEmitir(r.facturas).facturas[0])).toBe(12240)
+  })
+  it('laboral repartida en dos trabajadores: el último lleva los decimales', () => {
+    const cs = [gc({ gcId: 'PM1', importe: 72.4, concepto: 'GESTION LABORAL ANA PRUEBA EJEMPLO' }), gc({ gcId: 'PM2', importe: 36.3 })]
+    const r = revisar(apuntar(cs), [], [], [corrige('PM1', 'servicio', { trabajadores: [{ nombre: 'Ana Prueba', cent: 3000 }, { nombre: 'Luis Prueba', cent: 2983 }] })])
+    expect(r.noCuadran).toEqual([])
+    const f = loteAEmitir(r.facturas).facturas[0]
+    expect(comoLaBase(f)).toBe(10870)
+    expect(f.lineas.map((l) => l.precio)).toEqual([undefined, undefined, 29.8347])
+  })
+  it('una laboral partida del banco (A09) sale como siempre: con su base de céntimos', () => {
+    const r = revisar([], [], [linea({ gcCobroId: 'mov:1:l1', origen: 'mov:1', concepto: '0008', texto: 'GESTION LABORAL ANA PRUEBA EJEMPLO', base: 10.12, total: 12.25, cantidad: 1, precio: 10.1238, retencionCent: 0 }),
+      linea({ gcCobroId: 'mov:2', origen: 'mov:2', base: 41.32, total: 50 })])
+    const f = loteAEmitir(r.facturas).facturas[0]
+    expect([f.total_cent, f.lineas.map((l) => [l.base_cent, l.precio])]).toEqual([6225, [[4132, undefined], [1012, undefined]]])
+  })
+  it('si ni ajustando su precio diera lo cobrado, sale aparte, dicho, y lo demás se factura como hoy', () => {
+    const otras = [linea({ gcCobroId: 'mov:1:l1', origen: 'mov:1', base: 20.84, total: 25.22, cantidad: 2, precio: 10.4195, retencionCent: 0 }), linea({ gcCobroId: 'PM2', base: 78.35, total: 94.8 })]
+    const r = revisar(apuntar([gc({ gcId: 'PM1', importe: 126.1 })]), [], otras)
+    expect(r.noCuadran).toEqual([expect.objectContaining({ mandadoCent: 12610, porque: expect.stringContaining('sale sin este cobro') })])
+    expect(r.totalCent).toBe(24612)
+    expect(loteAEmitir(r.facturas)).toEqual(loteAEmitir(revisar([], [], otras).facturas))
   })
   it('con un suplido marcado, el resto lleva su propia base', () => {
     const as = apuntar([gc({ gcId: 'PM1', importe: 72.4 })])

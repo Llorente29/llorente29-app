@@ -131,25 +131,31 @@ export function cifrasDeLineas(ls: readonly LineaPartida[], retiene: boolean, iv
 export function lineaSinBaseExacta(totalCent: number): { precio: number; baseCent: number; ivaCent: number } | null {
   if (!Number.isInteger(totalCent) || totalCent <= 0) return null
   const cerca = Math.round((totalCent * 10_000) / (100 + IVA_PARTIR))
-  for (const x of [cerca, cerca - 1, cerca + 1]) {
-    if (x <= 0) continue
-    const c = cifrasJuntas([{ precio: x / 10_000 }])
-    if (c.baseCent > 0 && c.cuadra && c.totalCent === totalCent) return { precio: x / 10_000, baseCent: c.baseCent, ivaCent: c.ivaCent }
-  }
-  return null
+  const precio = precioQueCuadra(cerca / 10_000, [], totalCent)
+  if (precio === null || precio <= 0) return null
+  const baseCent = Number(redondear(BigInt(Math.round(precio * 10_000)) * 1000n, POR_CENT))
+  return baseCent > 0 ? { precio, baseCent, ivaCent: totalCent - baseCent } : null
 }
 
 /**
- * SBE1 · Las cifras de una factura con alguna línea de precio de 4 decimales (de cantidad 1) y otras de base en céntimos: base e
- * IVA sobre la suma sin redondear, como la revisión (loteQbo/iva.ts) y conta_qbo_emitir. `cuadra`: las bases redondeadas suman la
- * base sin redondear (si no, no se emite).
+ * SBE1 · El precio (hasta 4 decimales, cantidad 1) más cercano al `suyo` con el que la factura ENTERA da lo cobrado: junto a las
+ * demás líneas al 21 % (`otras`, su importe sin redondear en diezmillonésimas de euro), la base redondeada es la suma de las bases y
+ * base + 21 % sobre la suma sin redondear = `totalCent`; lo mismo que comprueba conta_qbo_emitir. Solo se mueve el precio sin IVA, y
+ * por céntimos: lo cobrado y las demás líneas no cambian. null: ninguno a (nº de líneas + 1) céntimos.
  */
-export function cifrasJuntas(ls: readonly ({ precio: number } | { baseCent: number })[]): { baseCent: number; ivaCent: number; totalCent: number; cuadra: boolean } {
-  const xs = ls.map((l) => ('precio' in l ? BigInt(Math.round(l.precio * 10_000)) * 1000n : BigInt(l.baseCent) * POR_CENT))
-  const suma = xs.reduce((t, x) => t + x, 0n)
-  const baseCent = xs.reduce((t, x) => t + Number(redondear(x, POR_CENT)), 0)
-  const ivaCent = Number(redondear(suma * BigInt(IVA_PARTIR), POR_CENT * 100n))
-  return { baseCent, ivaCent, totalCent: baseCent + ivaCent, cuadra: baseCent === Number(redondear(suma, POR_CENT)) }
+export function precioQueCuadra(suyo: number, otras: readonly bigint[], totalCent: number): number | null {
+  const cerca = Math.round(suyo * 10_000)
+  const suma = otras.reduce((t, x) => t + x, 0n)
+  const bases = otras.reduce((t, x) => t + redondear(x, POR_CENT), 0n)
+  const da = (x: number): boolean => {
+    // Con otras líneas, medio céntimo justo (59,8350) no: cada programa podría redondearlo para un lado.
+    if (x <= 0 || (otras.length > 0 && x % 100 === 50)) return false
+    const mio = BigInt(x) * 1000n, todo = suma + mio
+    const base = redondear(todo, POR_CENT)
+    return base === bases + redondear(mio, POR_CENT) && base + redondear(todo * BigInt(IVA_PARTIR), POR_CENT * 100n) === BigInt(totalCent)
+  }
+  for (let d = 0; d <= 100 * (otras.length + 1); d++) for (const x of [cerca + d, cerca - d]) if (da(x)) return x / 10_000
+  return null
 }
 
 /** Si las líneas dan exactamente lo cobrado; si no, la frase que lo dice. */

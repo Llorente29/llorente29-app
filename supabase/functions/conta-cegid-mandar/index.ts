@@ -65,7 +65,7 @@ import { cuentaPuedeSalir } from "../_shared/puerta.ts";
 import { ClienteDiezRec, FalloDiezRec, rutaCliente } from "../_shared/diezRec.ts";
 import { planCobro } from "../_shared/cegidBanco.ts";
 import { cargarBanco, mesesFacturados } from "./banco.ts";
-import { cifrasDelCobro, conPrecio, COBRADO_GC, FRASE_JUNTAS_NO, juntasDanLoCobrado, mesSinCegid, conceptoAprobado, conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, aceptada, retencionDistinta, retencionesDe2026, tablaDeEmpresa, type Aceptadas, type LineaIncidencia, type Retenciones2026 } from "../_shared/cegidMandar.ts";
+import { cifrasDelCobro, conPrecio, COBRADO_GC, mesSinCegid, conceptoAprobado, conceptoDeCodigo, cuerpoIncidencia, FRASE_CUOTA_SIN_HASTA, aceptada, retencionDistinta, retencionesDe2026, tablaDeEmpresa, type Aceptadas, type LineaIncidencia, type Retenciones2026 } from "../_shared/cegidMandar.ts";
 import { retirarOVolver } from "./retirar.ts";
 import { cambiarCliente, repartir } from "./cambiar.ts";
 
@@ -337,7 +337,6 @@ Deno.serve(async (req) => {
         if (gcCliente) gcClientes.add(gcCliente);
         lineas.push({ gcId: id, concepto, texto, ...(textoFactura ? { textoFactura } : {}), fecha: String(x.fecha), baseCent, totalCent, ...(bb.retencionCent ? { retencionCent: bb.retencionCent } : {}), ...conPrecio(bb) });
       }
-      if (!juntasDanLoCobrado(lineas)) malos.push(FRASE_JUNTAS_NO.replace(/\.$/, ""));
       if (malos.length) return json({ error: `No se manda nada de este cliente: ${malos.join("; ")}.` }, 409);
       // La ficha de Cegid, ahora: existe y tiene el mismo NIF que la ficha atada.
       const f = await fichaAhora(api, cliente);
