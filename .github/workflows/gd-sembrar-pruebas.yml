@@ -9,6 +9,8 @@
 #   sembrar  borra lo de antes en los dos y siembra.
 #   tocar    un cambio pequeño en cada uno (una nota en una empresa; un cobro
 #            suelto de 15 € a un cliente Successful), para probar «Al instante».
+#   ensayo-reintento  CAN1: volver a cobrar una nota con el cargo cancelado, con
+#            un cliente inventado que se quita al acabar (ensayoReintento.ts).
 #
 # Solo a mano. Escribir ahí está permitido: son de pruebas. Dos guardas en el
 # guion: solo el portal b24-s3mr2y (por la dirección del webhook) y solo el
@@ -25,7 +27,7 @@ on:
         description: 'plan = solo lee; sembrar = borra lo de antes y siembra la demo; tocar = un cambio pequeño en cada uno, para probar «Al instante»'
         required: true
         type: choice
-        options: [plan, sembrar, tocar]
+        options: [plan, sembrar, tocar, ensayo-reintento]
 
 concurrency:
   group: gd-sembrar-pruebas
@@ -66,4 +68,8 @@ jobs:
         env:
           G01D_B24_ENTRANTE_URL: ${{ secrets.G01D_B24_ENTRANTE_URL }}
           GD_GC_SANDBOX_RW_TOKEN: ${{ secrets.GD_GC_SANDBOX_RW_TOKEN }}
-        run: npx tsx scripts/conta/gd/sembrarPruebas.ts "${{ inputs.paso }}" | tee -a "$GITHUB_STEP_SUMMARY"
+        run: |
+          case "${{ inputs.paso }}" in
+            ensayo-reintento) npx tsx scripts/conta/gd/ensayoReintento.ts | tee -a "$GITHUB_STEP_SUMMARY" ;;
+            *) npx tsx scripts/conta/gd/sembrarPruebas.ts "${{ inputs.paso }}" | tee -a "$GITHUB_STEP_SUMMARY" ;;
+          esac

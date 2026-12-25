@@ -3,7 +3,7 @@
 // la documentación de GoCardless (09/11); identificadores inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  ESTADO_EN_PALABRAS, VERSION_GOCARDLESS, estadoDelRecibo, fraseDelCambio, leerRespuestaDeCobro, mandatoParaCobrar, peticionDeCobro, tocaDeshacerElCobro, tocaFacturar,
+  ESTADO_EN_PALABRAS, VERSION_GOCARDLESS, estadoDelRecibo, fraseDelCambio, leerCargo, leerRespuestaDeCobro, mandatoParaCobrar, peticionDeCobro, tocaDeshacerElCobro, tocaFacturar,
 } from '../../../../../../supabase/functions/_shared/cobro/gocardless'
 import type { Recibo } from '../../../../../../supabase/functions/_shared/cobro/recibo'
 
@@ -22,6 +22,22 @@ describe('G05 · el cobro en GoCardless', () => {
         metadata: { recibo: 'recibo:empresa-1:cliente-1:2026-12', nota: 'NC-2026-00007' }, links: { mandate: 'MD000PRUEBA1' } } },
     })
     expect(peticionDeCobro(recibo(), 14520, 'MD000PRUEBA1', null, 'Gestoría', 'NC-2026-00007').cuerpo.payments).not.toHaveProperty('charge_date')
+  })
+  it('CAN1 · volver a cobrar tras cancelarse su cargo: otra clave de repetición, y todo lo demás igual (también la clave del recibo, que es la que miran los frenos)', () => {
+    const p = (intento?: number) => peticionDeCobro(recibo(), 14520, 'MD000PRUEBA1', '2026-12-04', 'Gestoría', 'NC-2026-00007', intento)
+    expect(p(0)).toEqual(p())
+    expect(p(1).cabeceras['Idempotency-Key']).toBe('recibo:empresa-1:cliente-1:2026-12:r1')
+    expect(p(1)).toEqual(p(1)) // el mismo intento, la misma petición: GoCardless crea uno
+    expect(p(2).cabeceras['Idempotency-Key']).toBe('recibo:empresa-1:cliente-1:2026-12:r2')
+    expect(p(1).cuerpo).toEqual(p().cuerpo)
+    for (const mal of [-1, 1.5, Number.NaN]) expect(() => p(mal)).toThrow('no es un número válido')
+    // Con las claves de verdad (dos identificadores de 36) sobra sitio hasta los 128.
+    const id = '00000000-0000-4000-8000-000000000001'
+    expect(peticionDeCobro(recibo({ clave: `recibo:${id}:${id}:2026-12` }), 14520, 'MD000PRUEBA1', null, 'X', 'NC-2026-00007', 99).cabeceras['Idempotency-Key'].length).toBeLessThan(100)
+  })
+  it('CAN1 · cómo está un cargo: solo si GoCardless contesta por ESE cargo', () => {
+    expect(leerCargo(200, { payments: { id: 'PM1', status: 'cancelled', charge_date: '2027-01-04' } }, 'PM1')).toEqual({ estado: 'cancelled', cargoEl: '2027-01-04' })
+    for (const [status, cuerpo] of [[200, { payments: { id: 'PM2', status: 'cancelled' } }], [200, null], [200, { payments: { id: 'PM1' } }], [500, { payments: { id: 'PM1', status: 'cancelled' } }], [404, {}]] as const) expect(leerCargo(status, cuerpo, 'PM1')).toBeNull()
   })
   it('mejor no mandar que mandar mal: parado, a cero, sin mandato válido, otra cifra o fecha mal escrita', () => {
     expect(() => peticionDeCobro(recibo({ parado: ['Una línea sin precio: Gestión laboral'] }), 14520, 'MD000PRUEBA1', null, 'X', 'NC-2026-00007')).toThrow('Una línea sin precio')
