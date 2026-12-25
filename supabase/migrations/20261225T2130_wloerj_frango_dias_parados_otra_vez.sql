@@ -38,7 +38,7 @@ begin
   update public.conta_erp10_envio v
      set como = 'sola', intentos = 1, cambiado_en = now() - interval '6 minutes',
          motivo = 'Se vuelve a intentar: sus clientes ya tienen su cuenta.'
-   where v.company_id = v_e and v.entry_id = any (coalesce(v_dias, '{}'));
+   where v.company_id = v_e and v.entry_id = any (coalesce(v_dias, '{}')) and v.estado = 'no_pudo' and v.como = 'excel';
   get diagnostics v_n = row_count;
 
   update public.conta_erp10_envio v
