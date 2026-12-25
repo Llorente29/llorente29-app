@@ -2,8 +2,8 @@
 --
 -- BAN4 · Revisar el banco de un autónomo en estimación: dos fallos vistos al conciliar octubre de 2026.
 --   1 · La pasada casaba sola un movimiento con la única factura de su mismo importe, fuera de quien fuera: un recibo de un colegio, con la del teléfono. Ahora
---       el banco tiene que nombrar además al proveedor (una palabra suya) o al cliente (dos, o las que tenga). Si no lo nombra, no se casa sola: la pantalla la
---       sigue proponiendo y decide una persona.
+--       el banco tiene que nombrar además al proveedor (una palabra suya) o al cliente (tres, o las que tenga). Si no lo nombra, no se casa sola: la pantalla la
+--       sigue proponiendo y decide una persona. Y en los cobros, «la única» se cuenta también con las facturas que vinieron de Cegid.
 --   2 · «Buscar la factura» de un abono solo admitía las emitidas en Sumied, y no las del libro que vinieron de Cegid. Ahora valen las dos.
 -- Misma firma y mismos permisos. Ninguna fila.
 -- cambia: public.conta_banco_est_pasada · prueba: supabase/staging/sql/20261225_1kw71x_banco_octubre_prueba.sql
@@ -19,7 +19,8 @@ returns boolean language sql immutable set search_path = public as $$
   with n as (
     select distinct w from unnest(public._conta_palabras_nombre(p_nombre)) w
      where length(w) >= 4 and w not in ('SOCIEDAD', 'LIMITADA', 'ANONIMA', 'UNIPERSONAL', 'ESPANA', 'SERVICIOS', 'SERVICIO', 'GRUPO', 'GESTION', 'EMPRESA', 'COMPANIA', 'BANCO', 'PAGO', 'RECIBO',
-                                       'TRANSFERENCIA', 'TRANSFER', 'INMEDIATA', 'BIZUM', 'COMERCIAL', 'COMERCIALIZADORA', 'GENERAL', 'FACTURA', 'CUOTA', 'MENSUAL')),
+                                       'TRANSFERENCIA', 'TRANSFER', 'INMEDIATA', 'BIZUM', 'COMERCIAL', 'COMERCIALIZADORA', 'GENERAL', 'FACTURA', 'CUOTA', 'MENSUAL',
+                                       'MADRID', 'BARCELONA', 'SEGUROS', 'ENERGIA', 'ELECTRICIDAD', 'COLEGIO', 'OFICIAL', 'CENTRO', 'ASOCIACION', 'COMUNIDAD', 'TIENDA', 'RESTAURANTE', 'FARMACIA')),
   c as (select public._conta_palabras_nombre(p_concepto) palabras)
   select count(*) > 0 and count(*) filter (where n.w = any(c.palabras)) >= least(p_minimo, count(*)) from n, c
 $$;
@@ -56,6 +57,10 @@ begin
      where s.company_id = p_company and s.account_id = v_account and s.discarded_at is null and s.status not in ('anulada', 'descartada', 'borrador')
        and coalesce(s.doc_kind, '') <> 'credit_note' and abs(s.grand_total - abs(m.amount)) < 0.005
        and s.invoice_date between m.op_date - 90 and m.op_date + 30
+       -- BAN4: la que ya está en el libro se casa sola solo si el banco nombra a su proveedor. La que no está, queda «Por aprobar»: la mira una persona.
+       and (not exists (select 1 from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = s.id)
+            or public._conta_banco_est_nombra(concat_ws(' ', m.bank_concept, m.clean_concept),
+                 concat_ws(' ', s.issuer_name, (select f.name from public.supplier f where f.id = s.supplier_id and f.account_id = s.account_id)), 1))
        and not exists (select 1 from public.conta_banco_revision x where x.company_id = p_company and x.documento = 'recibida' and x.documento_ids @> array[s.id]
                          and x.estado in ('aprobado', 'casado', 'por_aprobar'));
     if cardinality(v_ids) = 1 then
@@ -120,10 +125,12 @@ begin
            and not exists (select 1 from public.conta_banco_revision x where x.company_id = p_company and x.documento = 'recibida' and x.documento_ids @> array[s.id] and x.estado in ('aprobado', 'casado'));
         v_doc := 'recibida';
       else
-        select array_agg(c.id) into v_ids from public.customer_invoice c
-         where c.company_id = p_company and c.account_id = v_account and c.status = 'emitida'
-           and abs(c.total - m.amount) < 0.005 and c.issue_date between m.op_date - 120 and m.op_date + 10
-           and public._conta_banco_est_nombra(concat_ws(' ', m.bank_concept, m.clean_concept), c.customer ->> 'nombre', 2)
+        -- BAN4: «la única» se cuenta con todas las del libro, también las que vinieron de Cegid; si no, una cuota igual se casaba con la del mes siguiente.
+        select array_agg(c.id) into v_ids from (
+            select id, total, issue_date, customer ->> 'nombre' nombre from public.customer_invoice where company_id = p_company and account_id = v_account and status = 'emitida'
+            union all select id, total, fecha, cliente_nombre from public.conta_estimacion_emitida where company_id = p_company and account_id = v_account) c
+         where abs(c.total - m.amount) < 0.005 and c.issue_date between m.op_date - 120 and m.op_date + 10
+           and public._conta_banco_est_nombra(concat_ws(' ', m.bank_concept, m.clean_concept), c.nombre, 3)
            and not exists (select 1 from public.conta_banco_revision x where x.company_id = p_company and x.documento = 'emitida' and x.documento_ids @> array[c.id] and x.estado = 'casado');
         v_doc := 'emitida';
       end if;
@@ -137,8 +144,9 @@ begin
            where documento = 'recibida' and documento_id = v_ids[1] and cobro_fecha is null;
         else
           select format('Mismo importe (%s) y mismo nombre que la factura expedida %s de %s, y es la única: ya está en el libro; casarla solo la marca como cobrada.',
-                        public._conta_banco_est_eur(m.amount), coalesce(number_text, series_code || '/' || number), coalesce(customer ->> 'nombre', 'su cliente'))
-            into v_txt from public.customer_invoice where id = v_ids[1];
+                        public._conta_banco_est_eur(m.amount), coalesce(numero, 'sin número'), coalesce(nombre, 'su cliente'))
+            into v_txt from (select id, coalesce(number_text, series_code || '/' || number) numero, customer ->> 'nombre' nombre from public.customer_invoice
+              union all select id, factura, cliente_nombre from public.conta_estimacion_emitida) c where id = v_ids[1];
         end if;
         insert into public.conta_banco_revision (movement_id, account_id, company_id, estado, salida, fuente, documento, documento_ids, cobro_puesto, porque, quien_nombre)
         values (m.id, v_account, p_company, 'casado', 'factura', 'sumied', v_doc, v_ids, v_doc = 'recibida' and found, v_txt, 'Sumied');

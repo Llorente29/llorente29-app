@@ -39,7 +39,7 @@ import {
   type Accion, type Iguales, type Marcada, type Movimiento, type Orden, type Pestana, type Revision, type Sugerencia,
 } from './banco'
 import { AprobarPropuesto, BuscarFactura, FichaAprobar, FichaComision, PedirFactura, ResumenProcesar, type Aprobacion } from './PanelesBanco'
-import { conComisiones, dobles, facturaDelMes, mesSinFactura, noCuadra, remesaDe, sinFactura, textoDoble, textoEnFactura, textoRemesa, type Comision } from './remesas'
+import { conComisiones, dobles, facturaDelMes, mesSinFactura, noCuadra, remesaDe, remesasLeibles, sinFactura, textoDoble, textoEnFactura, textoRemesa, type Comision } from './remesas'
 import './estimacion.css'
 import './banco.css'
 
@@ -145,7 +145,7 @@ function Cuerpo(p: PropsCuerpo) {
   const comEnFactura = comisiones.filter((c) => c.estado === 'en_factura').sort((a, b) => b.fecha.localeCompare(a.fecha))
   const comDobles = dobles(comisiones, d.facturasGc).sort((a, b) => b.fecha.localeCompare(a.fecha))
   const cont = conComisiones(contar(movs, revs), comisiones)
-  const remesaDeMov = new Map(d.remesas.map((r) => [r.id, r] as const))
+  const remesaDeMov = remesasLeibles(d.remesas, d.revisiones.values(), d.facturas)
   // BAN2 · Por qué un abono que parece de GoCardless no se ha casado solo (varias remesas, el banco no la nombra, sin facturas).
   const porqueRemesa = (m: Movimiento): string | null => {
     if (m.importe <= 0) return null
@@ -612,7 +612,7 @@ function Cuerpo(p: PropsCuerpo) {
         })} />}
       {abierto?.que === 'comision' && (() => {
         const c = abierto.c
-        const rm = d.remesas.find((r) => r.id === c.payout)
+        const rm = remesaDeMov.get(c.payout)
         return <FichaComision c={c} remesa={rm ?? null} grupos={p.gruposGastos} ocupado={ocupado} alCerrar={() => setAbierto(null)}
           alAprobar={(g) => decidirComision(c, 'aprobar', g)} alApartar={() => decidirComision(c, 'no_gasto')} />
       })()}

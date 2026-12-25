@@ -69,7 +69,11 @@ export interface Regla {
 export interface ReglaDespacho { contiene: string; signo: 'cargo' | 'abono'; salida: Regla['salida']; grupo: string | null; empresa: string }
 
 /** Una factura del libro con la que se puede casar (recibida guardada o expedida). */
-export interface FacturaLibro { id: string; documento: 'emitida' | 'recibida'; fecha: string; numero: string; tercero: string; total: number; casada: boolean }
+export interface FacturaLibro {
+  id: string; documento: 'emitida' | 'recibida'; fecha: string; numero: string; tercero: string; total: number; casada: boolean
+  /** BAN4 · Una expedida del libro que vino de Cegid: sus cobros de GoCardless no se pueden atar uno a uno. */
+  deCegid?: true
+}
 
 export interface ReglaPropia { contiene: string; salida: Accion }
 
@@ -226,7 +230,9 @@ export function proponer(m: Movimiento, o: { facturas: readonly FacturaLibro[]; 
   const doc: 'emitida' | 'recibida' = cargo ? 'recibida' : 'emitida'
   const libres = o.facturas.filter((f) => f.documento === doc && !f.casada && Math.abs(diasEntre(f.fecha, m.fecha)) <= 120)
   // 1 · Una factura del mismo importe, o dos del mismo tercero que suman el importe.
-  const una = libres.filter((f) => f.total === imp)
+  // BAN4 · Con varias del mismo importe (cuotas iguales), la de quien nombra el banco, si solo es una.
+  const iguales = libres.filter((f) => f.total === imp)
+  const una = iguales.length > 1 ? iguales.filter((f) => primerasPalabras(f.tercero).some((p) => c.includes(p))) : iguales
   if (una.length === 1) {
     const f = una[0]
     return { accion: 'buscar', documento: doc, facturas: [f.id], porque: `Mismo importe (${eur(imp)} €) que la factura ${f.numero} de ${f.tercero}, que ya está en el libro: casarla solo la marca como ${cargo ? 'pagada' : 'cobrada'}.` }

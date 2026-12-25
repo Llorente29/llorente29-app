@@ -175,9 +175,9 @@ export async function leerBanco(accountId: string, companyId: string, desde: str
     tabla('conta_banco_regla_est').select('*').eq('account_id', accountId).eq('company_id', companyId).is('borrada_en', null).order('numero'),
     tabla('conta_banco_peticion').select('id, para, movimientos, estado, recordatorio_el, creada_en').eq('account_id', accountId).eq('company_id', companyId).order('creada_en', { ascending: false }),
     tabla('company').select('email').eq('account_id', accountId).eq('id', companyId).maybeSingle(),
-    tabla('conta_estimacion_grupo').select('documento_id, numero').eq('account_id', accountId).eq('company_id', companyId).eq('documento', 'recibida'),
-    tabla('customer_invoice').select('id, number_text, series_code, number, issue_date, customer, total').eq('account_id', accountId).eq('company_id', companyId).eq('status', 'emitida')
-      .gte('issue_date', `${Number(anio) - 1}-10-01`).lte('issue_date', `${anio}-12-31`),
+    paginas<Fila>((a, b) => tabla('conta_estimacion_grupo').select('documento_id, numero').eq('account_id', accountId).eq('company_id', companyId).eq('documento', 'recibida').order('documento_id').range(a, b)),
+    paginas<Fila>((a, b) => tabla('customer_invoice').select('id, number_text, series_code, number, issue_date, customer, total').eq('account_id', accountId).eq('company_id', companyId).eq('status', 'emitida')
+      .gte('issue_date', `${Number(anio) - 1}-10-01`).lte('issue_date', `${anio}-12-31`).order('id').range(a, b)),
     // BAN4 · Las expedidas del libro que vinieron de Cegid: también se casan, y su número se ve en lo casado.
     paginas<Fila>((a, b) => tabla('conta_estimacion_emitida').select('id, factura, numero, fecha, cliente_nombre, total').eq('account_id', accountId).eq('company_id', companyId)
       .gte('fecha', `${Number(anio) - 1}-10-01`).lte('fecha', `${anio}-12-31`).order('id').range(a, b)),
@@ -203,7 +203,7 @@ export async function leerBanco(accountId: string, companyId: string, desde: str
   // Las recibidas guardadas en el libro (con las que se puede casar un cargo) y las que han llegado para un cargo pedido
   // (por aprobar con «destino recibida»: aún no están en el libro).
   const llegadas = [...revisiones.values()].map((r) => (r.propuesta?.destino === 'recibida' ? r.propuesta.documento_id : null)).filter((x): x is string => !!x)
-  const guardadas = [...new Set([...((gs.data ?? []) as Fila[]).map((g) => String(g.documento_id)), ...llegadas])]
+  const guardadas = [...new Set([...gs.filas.map((g) => String(g.documento_id)), ...llegadas])]
   const recibidas: FacturaLibro[] = []
   for (let i = 0; i < guardadas.length; i += 150) {
     const { data, error } = await tabla('supplier_invoice').select('id, invoice_number, code, invoice_date, issuer_name, grand_total, doc_kind').eq('account_id', accountId).eq('company_id', companyId).in('id', guardadas.slice(i, i + 150))
@@ -213,11 +213,11 @@ export async function leerBanco(accountId: string, companyId: string, desde: str
         total: conSignoDeAbono(f.doc_kind === 'credit_note', cent(f.grand_total as number)), casada: yaCasadas.has(String(f.id)) })
     }
   }
-  const emitidas: FacturaLibro[] = ((ems.data ?? []) as Fila[]).map((f) => {
+  const emitidas: FacturaLibro[] = ems.filas.map((f) => {
     const c = (f.customer && typeof f.customer === 'object' ? f.customer : {}) as Fila
     return { id: String(f.id), documento: 'emitida' as const, fecha: String(f.issue_date ?? ''), numero: txt(f.number_text) ?? `${f.series_code}/${f.number}`, tercero: txt(c.nombre) ?? '', total: cent(f.total as number), casada: yaCasadas.has(String(f.id)) }
   })
-  for (const f of ecs.filas) emitidas.push({ id: String(f.id), documento: 'emitida', fecha: String(f.fecha ?? ''), numero: txt(f.factura) ?? `n.º ${f.numero}`, tercero: txt(f.cliente_nombre) ?? '',
+  for (const f of ecs.filas) emitidas.push({ id: String(f.id), documento: 'emitida', fecha: String(f.fecha ?? ''), numero: txt(f.factura) ?? `n.º ${f.numero}`, tercero: txt(f.cliente_nombre) ?? '', deCegid: true,
     total: cent(f.total as number), casada: yaCasadas.has(String(f.id)) })
 
   // BAN2 · Las remesas, lo ya casado con ellas y sus comisiones.

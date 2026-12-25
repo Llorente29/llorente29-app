@@ -82,6 +82,12 @@ begin
   if (select count(*) from public.conta_estimacion_emitida where company_id = v_e and fecha between v_ini and v_fin) <> 59 then raise exception 'Banco octubre 25/12: las expedidas de octubre no son 59. No se toca nada.'; end if;
   select array_agg(id order by numero) into v_ids from public.conta_estimacion_emitida where company_id = v_e and fecha between v_ini and v_fin and id <> all(v_menos);
 
+  -- Ninguna de sus facturas está ya casada con otro movimiento.
+  if exists (select 1 from public.conta_banco_revision v where v.company_id = v_e and v.estado in ('casado', 'aprobado')
+               and v.documento_ids && (v_ids || v_menos || array[v_pago_fra, v_parte_fra] || array(select e::uuid from jsonb_each(v_remesas) r, jsonb_array_elements_text(r.value) e))) then
+    raise exception 'Banco octubre 25/12: alguna de esas facturas ya está casada con otro movimiento. No se toca nada.';
+  end if;
+
   v_libro := (select count(*) || '·' || coalesce(sum(numero), 0) from public.conta_estimacion_grupo where company_id = v_e) || '|' || (select count(*) from public.conta_otro_movimiento where company_id = v_e)
     || '|' || (select count(*) || '·' || coalesce(sum(total), 0) from public.conta_estimacion_emitida where company_id = v_e)
     || '|' || (select count(*) || '·' || coalesce(sum(total), 0) from public.customer_invoice where company_id = v_e);
