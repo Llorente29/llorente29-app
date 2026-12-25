@@ -1,6 +1,6 @@
 // tests/e2e/conta/renta/hacienda.spec.ts
 //
-// REN22 · «Traer de Hacienda» en una renta, contra staging, en ordenador y en móvil: sus sueldos entran en «Ingresos», lo que queda por aclarar se
+// REN22 · «Traer de Hacienda» en una renta, contra staging, en ordenador: sus sueldos entran en «Ingresos», lo que queda por aclarar se
 // dice, y si Hacienda no los da se ve por qué sin perder lo de antes. La base es de verdad. Lo que contesta Hacienda se SIMULA (la función, en el
 // navegador) con la persona inventada de su propio doble. No se llama a Hacienda ni se usa ningún certificado. Todo inventado (T11).
 import { test, expect } from '@playwright/test'
