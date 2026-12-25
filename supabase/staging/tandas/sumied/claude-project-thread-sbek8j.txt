@@ -1,0 +1,2 @@
+# El banco de la autónoma y las remesas en partes. En ROLLBACK, con su prueba: la 1700 se prueba por sus caminos; la 1710 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261225_sbek8j_banco_anny_prueba.sql
