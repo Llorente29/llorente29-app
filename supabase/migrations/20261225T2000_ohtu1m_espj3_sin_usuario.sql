@@ -13,6 +13,11 @@
 -- cambia: public._conta_crm_persona_nombre · prueba: supabase/staging/sql/20261225_espj3_sin_usuario_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261225T2000_ohtu1m_espj3_sin_usuario.down.sql
 
+select public._respaldar_funcion('public.conta_crm_tarea_espejo_crear(uuid,text[])', '20261225T2000_ohtu1m');
+select public._respaldar_funcion('public.conta_crm_tarea_espejo_leer(uuid)', '20261225T2000_ohtu1m');
+select public._respaldar_funcion('public.conta_crm_tarea_espejo_aplicar(uuid,jsonb)', '20261225T2000_ohtu1m');
+select public._respaldar_funcion('public._conta_crm_persona_nombre(uuid,uuid)', '20261225T2000_ohtu1m');
+
 create or replace function public._conta_crm_bitrix_nombre(p_cuenta uuid, p_bitrix text) returns text
 language sql stable security definer set search_path = public as $$
   select nullif(btrim(b.nombre), '') from public.conta_crm_bitrix_usuario b where b.account_id = p_cuenta and b.bitrix_id = p_bitrix

@@ -2,7 +2,7 @@
  "_que": "ESPJ3 · la copia de una tarea con Bitrix24, con alguien sin usuario en Sumied · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-25T16:20Z",
  "tanda": {
-  "supabase/migrations/20261225T2000_ohtu1m_espj3_sin_usuario.sql": "0e149da65e0e88bb23b5610b96171d6b"
+  "supabase/migrations/20261225T2000_ohtu1m_espj3_sin_usuario.sql": "32f06bac731127ce5063a3f90f62bc62"
  },
  "contexto": {
   "tablas": [],

@@ -64,4 +64,15 @@ begin
      or has_function_privilege('anon', 'public._conta_crm_persona_nombre(uuid,uuid)', 'execute') or not has_function_privilege('authenticated', 'public._conta_crm_persona_nombre(uuid,uuid)', 'execute') then raise exception 'PRUEBA ESPJ3 · 4: los permisos.'; end if;
   raise notice 'PRUEBA ESPJ3: todo bien.';
 end $$;
+
+-- Como entra una persona: el nombre de siempre, y poner una copia sigue sin ser cosa suya.
+select set_config('request.jwt.claims', '{"sub": "c01a0000-0000-4000-8000-0000000000a1", "role": "authenticated"}', true);
+set local role authenticated;
+do $$
+begin
+  if public._conta_crm_persona_nombre('c01a0000-0000-4000-8000-00000000000a', null) <> 'Sumied' then raise exception 'PRUEBA ESPJ3 · 3: una persona no lee «Sumied».'; end if;
+  begin perform public.conta_crm_tarea_espejo_crear(gen_random_uuid(), '{1}'); raise exception 'PRUEBA ESPJ3 · 4: una persona pone una copia.'; exception when insufficient_privilege then null; end;
+  begin perform public._conta_crm_bitrix_nombre('c01a0000-0000-4000-8000-00000000000a', '99043'); raise exception 'PRUEBA ESPJ3 · 4: una persona pregunta por el equipo de Bitrix24.'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
 rollback;
