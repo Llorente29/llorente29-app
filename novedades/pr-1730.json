@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1730-1",
+  "pr": 1730,
+  "fecha": "2026-12-25T14:19:43Z",
+  "producto": "sumied",
+  "apartado": "Enlace para el cliente de renta",
+  "frase": "en el panel de cada renta se crea un enlace con el que el cliente contesta unas preguntas y sube su documentación desde el móvil, sin contraseña (/conta/renta/declaraciones).",
+  "ruta": null
+ },
+ {
+  "id": "1730-2",
+  "pr": 1730,
+  "fecha": "2026-12-25T14:19:43Z",
+  "producto": "sumied",
+  "apartado": "Lo que manda el cliente",
+  "frase": "se ve en su renta, se abren sus documentos y se apunta en la renta cuando alguien lo revisa (/conta/renta/declaraciones).",
+  "ruta": null
+ }
+]
