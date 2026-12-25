@@ -179,7 +179,8 @@ export async function leerFrente(cuenta: string, empresa: string, mes: string): 
   return {
     pausados: enPausa.filter((s) => deSumied.has(String(s.gc_id))).map((s) => String(s.gc_cliente_id)),
     recibos: recibos.map((r) => ({ partyId: String(r.party_id), cliente: String((r.party as { name?: string } | null)?.name ?? ''), totalCent: Number(r.total_cent ?? 0), extrasCent: extrasDeLasLineas(r.lineas as unknown[] | null), decision: String(r.decision ?? '') })),
-    suscripciones: susc.map((s) => ({ gcClienteId: String(s.gc_cliente_id), nombre: String(s.nombre ?? ''), // Al reanudar vuelve la fecha, pero no el importe del próximo cobro hasta la lectura siguiente: vale el de la suscripción.
+    // Al reanudar vuelve la fecha, pero no el importe del próximo cobro hasta la lectura siguiente: vale el de la suscripción.
+    suscripciones: susc.map((s) => ({ gcClienteId: String(s.gc_cliente_id), nombre: String(s.nombre ?? ''),
       importe: Number(s.proximo_cobro_importe ?? s.importe ?? 0), fecha: (s.proximo_cobro_fecha as string | null) ?? null, estado: String(s.estado) })),
     clientes: clientes.map((c) => ({ gcId: String(c.gc_id), nombre: (c.nombre as string | null) ?? null, partyId: (c.party_id as string | null) ?? null })),
     enlaces: enlaces.map((e) => ({ gcClienteId: String(e.gc_cliente_id), partyId: (e.party_id as string | null) ?? null, estado: String(e.estado) })),
