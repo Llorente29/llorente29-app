@@ -7,7 +7,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, Calculator, Columns3, FileText, FileUp, List, Plus, Search, X } from 'lucide-react'
+import { ArrowLeft, Calculator, Columns3, FileText, FileUp, List, Plus, Search, Send, X } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import CaraDeUsuario from '@/modules/conta/crm/equipo/CaraDeUsuario'
@@ -25,10 +25,11 @@ import { leerConexion } from '@/modules/conta/renta/fiscales/api'
 import HaciendaEnPanel from '@/modules/conta/renta/fiscales/HaciendaEnPanel'
 import PrerentaEnPanel from '@/modules/conta/renta/prerenta/PrerentaEnPanel'
 import * as pre from '@/modules/conta/renta/prerenta/api'
-import { fraseDePrerentas, PRIMERO_CON_MODULOS, PRIMER_EJERCICIO, textoAproximado, type HechaPrerenta } from '@/modules/conta/renta/prerenta/modelo'
+import { fraseDePrerentas, PRIMERO_CON_MODULOS, PRIMER_EJERCICIO, textoAproximado, type CandidatoPrerenta, type HechaPrerenta } from '@/modules/conta/renta/prerenta/modelo'
 import { PRIMERO_CON_TARIFAS } from '@/modules/conta/renta/tarifas/modelo'
 import PrecioEnPanel from '@/modules/conta/renta/tarifas/PrecioEnPanel'
 import VistoEnPanel from '@/modules/conta/renta/visto/VistoEnPanel'
+import PresentarRentas from '@/modules/conta/renta/presentar/PresentarRentas'
 import AbrirRentas from './AbrirRentas'
 import DarPorPresentada from './DarPorPresentada'
 import { cuantosApuntados, type Apuntado } from '@/modules/conta/renta/prerenta/apuntado'
@@ -78,6 +79,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
   const [filtro, setFiltro] = useState<FiltroEmbudo>(SIN_FILTRO)
   const [abriendo, setAbriendo] = useState(false)
   const [preparando, setPreparando] = useState(false)
+  const [mandando, setMandando] = useState(false)
   const [trayendo, setTrayendo] = useState(false)
   const [campo, setCampo] = useState<{ r: RentaMesa; personas: PersonaRenta[] } | null>(null)
   const [deducciones, setDeducciones] = useState<{ r: RentaMesa; personas: PersonaRenta[] } | null>(null)
@@ -195,11 +197,19 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
     const texto = `${fraseDePrerentas(hs)}${q.n ? ` ${q.n === 1 ? 'Se ha abierto 1 renta' : `Se han abierto ${q.n.toLocaleString('es-ES')} rentas`} que no estaba${q.n === 1 ? '' : 'n'}.` : ''}`
     void hacer(async () => (q.n ? { texto, deshacer: q.deshacer } : texto))
   }
+  // Quien no es autónomo se calcula con lo apuntado en su renta.
+  const sinLibros = (r: RentaMesa): CandidatoPrerenta => {
+    const s = M.sabe.get(r.id)
+    return { cliente: r.titular_party_id!, nombre: nombreRenta(r), empresas: [], codigoPostal: s?.codigo_postal ?? null, provincia: s?.provincia ?? null, activo: true, abierta: true, declaracion: r.id, enModulos: [], noSePuede: null }
+  }
+  // REN24 · Las que el cliente ha aprobado y siguen sin presentar.
+  const aprobadas = ejercicio < PRIMER_EJERCICIO ? [] : M.rentas.flatMap((r) => {
+    const v = M.vistos.get(r.id)
+    return v?.aprobado_at && r.titular_party_id && r.estado !== 'presentada' && r.estado !== 'rectificada' ? [{ candidato: M.autonomos.find((x) => x.cliente === r.titular_party_id) ?? sinLibros(r), nombre: nombreRenta(r), visto: v }] : []
+  })
   const calcularUna = (r: RentaMesa) => void hacer(async () => {
     if (!r.titular_party_id) throw new Error(`${nombreRenta(r)} no está unida a un cliente.`)
-    // Quien no es autónomo se calcula con lo apuntado en su renta.
-    const s = M.sabe.get(r.id), c = (await pre.leerCandidatos(cuenta, ejercicio)).find((x) => x.cliente === r.titular_party_id)
-      ?? { cliente: r.titular_party_id, nombre: nombreRenta(r), empresas: [], codigoPostal: s?.codigo_postal ?? null, provincia: s?.provincia ?? null, activo: true, abierta: true, declaracion: r.id, enModulos: [], noSePuede: null }
+    const c = (await pre.leerCandidatos(cuenta, ejercicio)).find((x) => x.cliente === r.titular_party_id) ?? sinLibros(r)
     const con = await leerConexion(cuenta)
     const h = await pre.preparar(cuenta, ejercicio, c, con.lista && con.ejercicios.includes(ejercicio))
     if (h.resultado == null) throw new Error(`${nombreRenta(r)}, sin cifra: ${h.porque ?? 'no se ha podido calcular.'}`)
@@ -298,6 +308,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
             <select className="tar-select" aria-label="Ejercicio" value={ejercicio} onChange={(e) => { setFiltro(SIN_FILTRO); poner({ ano: e.target.value, ficha: null, paso: null, tareas: null }) }}>
               {ejerciciosParaElegir([...M.ejercicios.map((x) => x.ejercicio), ejercicio], ahora).map((e) => <option key={e} value={e}>Ejercicio {e}</option>)}
             </select>
+            {aprobadas.length > 0 && <button type="button" className="tar-boton" disabled={M.leyendoLoDemas} onClick={() => setMandando(true)}><Send size={15} aria-hidden />{aprobadas.length === 1 ? 'Presentar la aprobada' : `Presentar las ${aprobadas.length.toLocaleString('es-ES')} aprobadas`}</button>}
             {ejercicio >= PRIMER_EJERCICIO && <button type="button" className="tar-boton" onClick={() => setTrayendo(true)}><FileUp size={15} aria-hidden />Traer rentas de {ejercicio - 1}</button>}
             {ejercicio >= PRIMER_EJERCICIO && <button type="button" className="tar-boton" onClick={() => setPreparando(true)}><Calculator size={15} aria-hidden />Preparar pre-rentas</button>}
             <button type="button" className="tar-boton principal tar3-nueva" onClick={() => setAbriendo(true)}><Plus size={15} aria-hidden />Abrir rentas</button>
@@ -397,6 +408,7 @@ function Mesa({ cuenta, yo }: { cuenta: string; yo: string | null }) {
         {abriendo && <AbrirRentas cuenta={cuenta} ejercicio={ejercicio} nombreDe={nombreDe} alAbrir={alAbrir} cerrar={() => setAbriendo(false)} />}
         {trayendo && <TraerRentas cuenta={cuenta} ejercicio={ejercicio - 1} alGuardar={() => void releer()} cerrar={() => setTrayendo(false)} />}
         {preparando && <PrepararPrerentas cuenta={cuenta} ejercicio={ejercicio} alAcabar={alPreparar} cerrar={() => setPreparando(false)} />}
+        {mandando && <PresentarRentas cuenta={cuenta} ejercicio={ejercicio} aprobadas={aprobadas} alAcabar={(frase) => { if (frase) decir(true, frase); void releer() }} cerrar={() => setMandando(false)} />}
         {mandado && <PasarALaRenta nombre={nombreRenta(mandado.r)} ejercicio={ejercicio} personas={mandado.personas} e={mandado.e} alGuardar={(ps) => guardarMandado(mandado.r, mandado.e, ps)} cerrar={() => setMandado(null)} />}
         {ingresos && <ApuntarIngresos ejercicio={ejercicio} persona={ingresos.de} conConyuge={ingresos.personas.some((p) => p.papel === 'conyuge' && !p.fallecimiento)} alGuardar={(x) => guardarIngresos(ingresos.r, ingresos.personas, ingresos.de, x)} cerrar={() => setIngresos(null)} />}
         {campo && <ApuntarCampo nombre={nombreRenta(campo.r)} ejercicio={ejercicio} personas={campo.personas} alGuardar={(a) => guardarCampo(campo.r, campo.personas, a)} cerrar={() => setCampo(null)} />}

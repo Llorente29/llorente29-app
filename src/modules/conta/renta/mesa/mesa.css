@@ -35,6 +35,8 @@
 .mesa-nadie { padding: 10px 12px; margin: 0; }
 .mesa-progreso { width: 100%; accent-color: var(--s-accion); }
 .mesa-gente .mesa-salida { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 12px; font-size: var(--s-t-s); }
+.mesa-lista-presentar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-right: 8px; }
+.mesa-lista-presentar small { display: block; }
 .mesa-salida small[data-tono='duda'] { flex-basis: 100%; }
 .mesa-pre { display: grid; gap: 8px; justify-items: start; font-size: var(--s-t-s); }
 .mesa-pre p, .mesa-pre ul, .mesa-pre h4 { margin: 0; }

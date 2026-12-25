@@ -282,7 +282,7 @@ export function porPersona(filas: readonly FilaCandidato[], ejercicio: number): 
   })).sort((a, b) => Number(!!a.noSePuede) - Number(!!b.noSePuede) || a.nombre.localeCompare(b.nombre, 'es'))
 }
 
-export interface HechaPrerenta { cliente: string; nombre: string; declaracion: string | null; creada: boolean; resultado: number | null; sin130: boolean; modelo?: '131'; completa?: boolean; porque: string | null; /** REN22 · Qué ha dicho Hacienda al pedirle sus datos. */ hacienda?: string }
+export interface HechaPrerenta { cliente: string; nombre: string; declaracion: string | null; creada: boolean; resultado: number | null; sin130: boolean; modelo?: '131'; completa?: boolean; porque: string | null; /** REN22 · Qué ha dicho Hacienda al pedirle sus datos. */ hacienda?: string; /** REN24 · Para sacar su fichero oficial. */ calculo?: CalculoPrerenta; epigrafes?: (string | null)[] }
 /** Lo que se dice al acabar (regla 8). */
 export function fraseDePrerentas(hs: readonly HechaPrerenta[]): string {
   const con = hs.filter((h) => h.resultado != null).length, sin = hs.length - con

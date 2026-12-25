@@ -11,13 +11,13 @@ import { pasarALaFamilia, resumenDe } from './pasar'
 
 export type Motivo = 'domicilio' | 'sin_permiso' | 'no_identificado' | 'no_disponible'
 export interface FiscalGuardado { declaracion_id: string; persona_id: string; papel: 'declarante' | 'conyuge'; datos: DatosFiscales | null; datos_at: string | null; motivo: Motivo | null; mensaje: string | null; pedido_at: string }
-export interface Conexion { lista: boolean; entorno: 'real' | 'doble' | null; ejercicios: number[] }
+export interface Conexion { lista: boolean; entorno: 'real' | 'doble' | null; ejercicios: number[]; /** REN24 · Si además se puede presentar desde aquí. */ presenta?: boolean }
 type Traido = { id: string; papel: string } & ({ ok: true; fichero: string } | { ok: false; motivo: Motivo; mensaje: string })
 
-async function pedir<T>(cuerpo: Record<string, unknown>): Promise<T> {
+export async function pedir<T>(cuerpo: Record<string, unknown>): Promise<T> {
   const { data, error } = await supabase!.functions.invoke('conta-renta-hacienda', { body: cuerpo })
   if (!error) return data as T
-  let texto = 'No se han podido traer los datos de Hacienda. Prueba otra vez.'
+  let texto = 'No se ha podido hablar con Hacienda. Prueba otra vez.'
   try { const j = await (error as { context?: Response }).context?.json() as { error?: string }; if (j?.error) texto = j.error } catch { /* el texto de siempre */ }
   throw new Error(texto)
 }
