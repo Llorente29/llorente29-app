@@ -5,7 +5,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { jsPDF } from 'jspdf'
 import { emitirSola, parteEmitido, separar, type PiezasVuelta } from '../../../../../supabase/functions/_shared/factura/solo/vuelta'
-import { rematar, type PiezasRemate } from '../../../../../supabase/functions/_shared/factura/solo/rematar'
+import { leerTandaQbo, LLAMADAS_POR_TANDA, rematar, sumarTanda, type PiezasRemate, type TandaQbo } from '../../../../../supabase/functions/_shared/factura/solo/rematar'
 import type { LoteDelMes } from '../../../../../supabase/functions/_shared/factura/loteQbo'
 import { datosDeEmitida, type FacturaParaPedir, type EmitidaGuardada } from '../../../../../supabase/functions/_shared/factura/loteQbo/lote'
 import type { ItemListo } from '../../../../../supabase/functions/_shared/f3/listoFacturar'
@@ -141,19 +141,49 @@ describe('QF2c · rematar', () => {
   })
   it('sin PDF no se envía; un límite del correo para el resto', async () => {
     const { p, enviados } = remate({ guardarPdf: async (id) => { if (id === '1') throw new Error('no se ha podido subir') },
-      enviar: async (id) => { enviados.push(id); return { enviado: false, texto: 'Gmail ha puesto un límite de envíos', limite: true } } })
+      enviar: async (id) => { enviados.push(id); return { enviado: false, texto: 'Gmail ha puesto un límite de envíos', parar: true } } })
     const r = await rematar(p, { estado: 'hecho', texto: null })
     expect(r.pdfFallos[0]).toContain('2027/1/1')
     expect(r.sinEnviar[0]).toContain('sin PDF')
     expect(enviados).toEqual(['3'])
-    expect(r.sinEnviar.at(-1)).toContain('mañana')
-    expect(r.quedan).toBe(0)
+    expect(r.corte).toContain('límite')
+    expect([r.quedan, r.esperan]).toEqual([0, 1])
   })
-  it('con tope, lo demás queda para el despertar siguiente', async () => {
+  it('con tope, lo demás queda para la llamada siguiente', async () => {
     const { p, guardados, enviados } = remate({ tope: 1, yaEnviadas: async () => new Set() })
     const r = await rematar(p, { estado: 'hecho', texto: null })
     expect(guardados).toEqual(['1']); expect(enviados).toEqual(['1'])
-    expect(r.quedan).toBe(1 + 1)
+    expect(r.quedan).toBe(2)
+  })
+  it('en llamadas seguidas acaba con todas, sin repetir ninguna, y las cifras son las de la tanda entera', async () => {
+    const ids = Array.from({ length: 213 }, (_, i) => String(i + 1)), conPdf = new Set<string>(), enviadas = new Set<string>()
+    const intentos: string[] = []
+    let tanda: TandaQbo | null = null, llamadas = 0
+    for (;;) {
+      const { p } = remate({ emitidas: async () => ids.map((id) => ({ ...emitida(id), conPdf: conPdf.has(id) })), deLaVuelta: new Set(ids), yaEnviadas: async () => new Set(enviadas),
+        guardarPdf: async (id) => { if (id === '7') throw new Error('no se ha podido subir'); conPdf.add(id) },
+        enviar: async (id) => { intentos.push(id); if (id === '9') return { enviado: false, texto: 'el cliente no tiene correo' }; enviadas.add(id); return { enviado: true, texto: '' } },
+        saltar: new Set(tanda?.apartadas ?? []) })
+      const t = sumarTanda(tanda, await rematar(p, { estado: 'hecho', texto: null }))
+      llamadas++
+      tanda = leerTandaQbo(JSON.parse(JSON.stringify(t.tanda)))
+      if (t.sigue) continue
+      expect(t.rematado).toMatchObject({ emitidas: 213, pdfHechos: 212, enviadas: 211, quedan: 0, corte: null })
+      expect(t.rematado.pdfFallos).toHaveLength(1); expect(t.rematado.sinEnviar).toHaveLength(2)
+      break
+    }
+    expect(new Set(intentos).size).toBe(intentos.length)
+    expect(llamadas).toBe(Math.ceil(213 / 3))
+  })
+  it('una tanda no pasa de su máximo de llamadas, y con un límite de Gmail sigue solo con los PDF', async () => {
+    const r = { trabajo: 'hecho', trabajoTexto: null, emitidas: 9, emitidasCent: 0, pdfHechos: 0, pdfFallos: [], enviadas: 0, sinEnviar: [], envioApagado: false, quedan: 3, apartadas: [], corte: null, esperan: 0 }
+    expect(sumarTanda(null, r).sigue).toBe(true)
+    expect(sumarTanda(null, { ...r, corte: 'Gmail ha puesto un límite de envíos' })).toMatchObject({ sigue: true, tanda: { corte: 'Gmail ha puesto un límite de envíos' } })
+    const { p, guardados, enviados } = remate({ corte: 'Gmail ha puesto un límite de envíos', yaEnviadas: async () => new Set() })
+    expect(await rematar(p, { estado: 'hecho', texto: null })).toMatchObject({ pdfHechos: 2, enviadas: 0, sinEnviar: [], quedan: 0, esperan: 3 })
+    expect([guardados, enviados]).toEqual([['1', '3'], []])
+    expect(sumarTanda({ n: LLAMADAS_POR_TANDA - 1, apartadas: [], pdfHechos: 0, pdfFallos: [], enviadas: 0, sinEnviar: [], corte: null }, r).sigue).toBe(false)
+    expect(leerTandaQbo(undefined)).toBeNull()
   })
   it('el PDF del servidor es, byte a byte, el que hace la pantalla con lo guardado (misma hora)', () => {
     vi.useFakeTimers(); vi.setSystemTime(new Date('2027-01-04T09:00:00Z'))
@@ -180,7 +210,7 @@ describe('QF2c · parteEmitido', () => {
   it('dice lo pedido, lo enviado y lo de fuera con su motivo; nada parado no es «revisar»', () => {
     const p = parteEmitido({ empresa: 'QBO de prueba', mes: '2027-01', fallos: [],
       vuelta: { estado: 'pedido', porque: null, apuntado: '3 cobros entran', n: 2, cent: 12100, fuera: [{ cliente: 3, total_cent: 6050, porque: 'cargo devuelto' }], trabajo: 'T1' },
-      rematado: { trabajo: 'hecho', trabajoTexto: null, emitidas: 2, emitidasCent: 12100, pdfHechos: 2, pdfFallos: [], enviadas: 2, sinEnviar: [], envioApagado: false, quedan: 0 } })
+      rematado: { trabajo: 'hecho', trabajoTexto: null, emitidas: 2, emitidasCent: 12100, pdfHechos: 2, pdfFallos: [], enviadas: 2, sinEnviar: [], envioApagado: false, quedan: 0, apartadas: [], corte: null, esperan: 0 } })
     expect(p.asunto).toContain('2 facturas, 121,00 €')
     expect(p.mensaje).toContain('cargo devuelto'); expect(p.mensaje).toContain('Enviadas: 2')
   })

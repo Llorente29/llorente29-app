@@ -91,11 +91,7 @@ import { euros, type Mes } from '../_shared/tarifa/precio.ts'
 import type { Situacion } from '../_shared/tarifa/lista.ts'
 import { BASES, cabeceras, type Entorno } from '../conta-gocardless-leer/lector.ts'
 import { confirmacionCuadra, empresaEnLista, frenoDeLaNota, leerCargos, leerSuscripciones, limitesDelMes, resumenDeFrenos, type Veredicto } from '../_shared/cobro/frenos.ts'
-import { jsPDF } from 'npm:jspdf@4.2.1'
-import { rematarFacturasDeRecibos } from '../_shared/cobro/facturaRecibo.ts'
-import { envioDeExtras, envioDeNotas } from '../_shared/facturaEnvioPiezas.ts'
-import { rematarFacturasDeExtras } from '../_shared/cobro/facturaExtra.ts'
-import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
+import { despuesDeContestar, pedirSiguiente } from '../_shared/cadena.ts'
 import { pausarOReanudar, type ConexionPausa } from './pausa.ts'
 import { volverACobrar } from './reabrir.ts'
 import { loQueSeAprueba, type ReciboCalculado, type SinRecibo, type TodoDelMes } from '../_shared/cobro/aprobacion.ts'
@@ -524,15 +520,15 @@ Deno.serve(async (req) => {
         extra = x.error ? { error: x.error.message } : ((x.data ?? {}) as Fila)
         if (x.error) console.error('[conta-cobro] seguir las notas extra:', x.error.message)
       } catch (e) { extra = { error: e instanceof Error ? e.message : String(e) }; console.error('[conta-cobro] seguir las notas extra:', extra.error) }
-      // G05 · T4 · Las facturas emitidas: su PDF (adjunto a la factura y a su asiento) y su envío al cliente.
-      const rem = await rematarFacturasDeRecibos(admin, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
-        buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') }, notas: envioDeNotas(admin) })
-      let facturasExtra: Fila | { error: string } = {}
-      try {
-        facturasExtra = await rematarFacturasDeExtras(admin, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
-          buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') }, notas: envioDeExtras(admin) }) as unknown as Fila
-      } catch (e) { facturasExtra = { error: e instanceof Error ? e.message : String(e) } }
-      return json(200, { ok: true, ...(data as Fila), facturas: rem, extra, facturasExtra })
+      // G05 · T4 · Las facturas emitidas: su PDF y su envío, en llamadas seguidas de conta-gocardless-leer (la misma tanda que la de la noche).
+      const servidor = Deno.env.get('CRON_SECRET') ?? ''
+      if (servidor) {
+        despuesDeContestar((async () => {
+          const porque = await pedirSiguiente({ url: `${url}/functions/v1/conta-gocardless-leer`, headers: { 'x-cron-secret': servidor }, cuerpo: { accion: 'facturas', empresa } })
+          if (porque) console.error('[conta-cobro] las facturas de las notas no se han podido pedir:', porque)
+        })(), 'conta-cobro')
+      }
+      return json(200, { ok: true, ...(data as Fila), extra, facturas: servidor ? 'Sus PDF y sus envíos se hacen ahora, seguidos.' : 'Falta el secreto del servidor: sus PDF y sus envíos salen en la lectura de la noche.' })
     }
     if (accion === 'simular') return await simular(admin, empresa, cuenta, cuerpo)
     if (DEVUELTO.includes(accion)) return await devuelto(admin, req, accion, empresa, cuenta, cuerpo, quien)

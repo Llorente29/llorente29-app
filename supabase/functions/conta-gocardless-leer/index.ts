@@ -34,9 +34,9 @@ import { fiscalDe } from '../_shared/cobro/datos.ts'
 import { comprobarCifras } from './cifras.ts'
 import { refDeFicha } from '../_shared/crm/ficha.ts'
 import { jsPDF } from 'npm:jspdf@4.2.1'
-import { rematarFacturasDeRecibos } from '../_shared/cobro/facturaRecibo.ts'
+import { avisarDeFacturas, leerTanda, pasadaDeFacturas, type PasadaDeFacturas, type Tanda } from '../_shared/cobro/pasadaFacturas.ts'
+import { despuesDeContestar, pedirSiguiente } from '../_shared/cadena.ts'
 import { envioDeExtras, envioDeNotas } from '../_shared/facturaEnvioPiezas.ts'
-import { rematarFacturasDeExtras } from '../_shared/cobro/facturaExtra.ts'
 import { pasadaCobrosServidor } from '../_shared/cobro/porBancoBd.ts'
 import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
 
@@ -424,23 +424,33 @@ async function pasadaDespues(db: SupabaseClient, empresa: string): Promise<Pasad
   return partes.length ? { ok: false, frase: `Leído, pero ${partes.join(', ')}.` } : { ok: true, frase: 'Banco cruzado y recibos al día.' }
 }
 
-async function pasadaFacturas(db: SupabaseClient, empresa: string): Promise<Pasada> {
+/** Las facturas de las notas: unas pocas en esta llamada y, si quedan, la siguiente se pide sola (sin tope por noche). Al acabar, un aviso interno. */
+async function pasadaFacturas(db: SupabaseClient, empresa: string, antes: Tanda): Promise<Pasada> {
+  let p: PasadaDeFacturas
   try {
-    const rem = await rematarFacturasDeRecibos(db, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
-      buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') }, notas: envioDeNotas(db) })
-    if (rem.fallos.length) { console.error('[conta-gocardless-leer] facturas de los recibos:', rem.fallos.join(' · ')); return { ok: false, frase: `${rem.fallos.length} facturas de los recibos sin PDF o sin enviar.` } }
-    // TE3c · Las facturas de los trabajos extra, aparte: lo suyo no cambia el resultado de las del mes.
-    try {
-      const ext = await rematarFacturasDeExtras(db, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
-        buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') }, notas: envioDeExtras(db) })
-      if (ext.fallos.length) console.error('[conta-gocardless-leer] facturas de los trabajos extra:', ext.fallos.join(' · '))
-    } catch (e) { console.error('[conta-gocardless-leer] facturas de los trabajos extra:', e instanceof Error ? e.message : String(e)) }
-    return { ok: true, frase: 'Facturas de los recibos al día.' }
+    p = await pasadaDeFacturas(db, empresa, { jsPDF, qr: modulosQr, correo: { resendKey: Deno.env.get('RESEND_API_KEY'),
+      buzonDePruebas: Deno.env.get('CORREO_BUZON_PRUEBAS'), abiertos: Deno.env.get('CORREO_MARCA_ABIERTOS') } }, { notas: envioDeNotas(db), extras: envioDeExtras(db) }, antes)
   } catch (e) {
     const m = e instanceof Error ? e.message : String(e)
     console.error('[conta-gocardless-leer] facturas de los recibos:', m)
+    // Una llamada encadenada que falla la vuelve a pedir la anterior; la primera no tiene a nadie detrás: lo dice ella.
+    if (antes.n > 0) throw e
+    await avisarDeFacturas(db, empresa, { tanda: { ...antes, fallos: [m] }, desconectado: 0, quedan: 0, esperan: 0, sigue: false })
     return { ok: false, frase: 'Las facturas de los recibos no se han podido rematar.' }
   }
+  const { fallos } = p.tanda
+  if (fallos.length) console.error('[conta-gocardless-leer] facturas de los recibos:', fallos.join(' · '))
+  if (p.sigue) {
+    despuesDeContestar((async () => {
+      const porque = await pedirSiguiente({ url: `${Deno.env.get('SUPABASE_URL')}/functions/v1/conta-gocardless-leer`, headers: { 'x-cron-secret': Deno.env.get('CRON_SECRET') ?? '' },
+        cuerpo: { accion: 'facturas', empresa, tanda: p.tanda } })
+      if (porque) await avisarDeFacturas(db, empresa, p, `no se ha podido pedir la llamada siguiente (${porque})`)
+    })(), 'conta-gocardless-leer')
+    return { ok: !fallos.length, frase: `Facturas de los recibos: ${p.tanda.enviadas} enviadas por ahora; siguen solas (quedan ${p.quedan}).` }
+  }
+  await avisarDeFacturas(db, empresa, p)
+  if (fallos.length) return { ok: false, frase: `${fallos.length} facturas de los recibos sin PDF o sin enviar.` }
+  return { ok: true, frase: 'Facturas de los recibos al día.' }
 }
 
 /** Pide una pasada a esta misma función, con el secreto del servidor. Si no se puede, lo dice (no tumba la lectura). */
@@ -510,7 +520,7 @@ Deno.serve(async (req) => {
     // F3e · Las pasadas de después de leer: solo el servidor (la propia lectura las pide).
     if (cuerpo.accion === 'despues' || cuerpo.accion === 'facturas') {
       if (!esCron) return json(403, { error: 'Esto lo hace el servidor después de leer.' })
-      return json(200, { ok: true, pasada: cuerpo.accion === 'despues' ? await pasadaDespues(admin, empresa) : await pasadaFacturas(admin, empresa) })
+      return json(200, { ok: true, pasada: cuerpo.accion === 'despues' ? await pasadaDespues(admin, empresa) : await pasadaFacturas(admin, empresa, leerTanda(cuerpo.tanda)) })
     }
     // IND0 · «meses» (de 1 a 24, 6 si no se dice): la historia de Indicadores pide 13 en una sola pasada. Sin él, nada cambia.
     if (cuerpo.accion === 'leer') {

@@ -36,9 +36,9 @@ export function credencialesGoogle(id: string | null | undefined, clave: string 
 
 export type TipoFallo = 'permiso' | 'limite' | 'otro'
 
-/** Lo que sale mal hablando con Google, con su tipo: «permiso» (volver a conectar), «limite» (seguir después) u «otro». */
+/** Lo que sale mal hablando con Google, con su tipo: «permiso» (volver a conectar), «limite» (seguir después) u «otro». `pasajero`: Google no contesta ahora. */
 export class FalloGmail extends Error {
-  constructor(readonly tipo: TipoFallo, mensaje: string) { super(mensaje) }
+  constructor(readonly tipo: TipoFallo, mensaje: string, readonly pasajero = false) { super(mensaje) }
 }
 
 /** La página de Google donde la persona entra con su cuenta y acepta enviar correo. */
@@ -89,7 +89,7 @@ export async function accesoGmail(f: Fetch, c: CredencialesGoogle, renovacion: s
     throw new FalloGmail('permiso', 'Google ya no deja a Sumied enviar desde este Gmail (se ha quitado el permiso o ha caducado). Hay que volver a conectar en Ajustes.')
   }
   if (r.error === 'invalid_client') throw new FalloGmail('otro', 'Google no reconoce el alta de Sumied (el id o la clave de Sumied en Google no valen). Lo tiene que revisar Julio.')
-  throw new FalloGmail('otro', `Google no ha contestado bien (${r.error ?? `HTTP ${estado}`}).`)
+  throw new FalloGmail('otro', `Google no ha contestado bien (${r.error ?? `HTTP ${estado}`}).`, estado >= 500 || estado === 429)
 }
 
 /** Al desconectar: se le dice a Google que el permiso ya no vale. Si no contesta, en Sumied se borra igual. */
@@ -222,7 +222,8 @@ export function tipoDeFallo(estado: number, cuerpo: ErrorGoogle | null): TipoFal
   return 'otro'
 }
 
-export type Enviado = { ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string }
+/** `pasajero`: Gmail no lo ha cogido ahora (503) y se puede volver a intentar. `dudoso`: otro error suyo (5xx), que no dice si ha salido. */
+export type Enviado = { ok: true; id: string } | { ok: false; tipo: TipoFallo; porque: string; pasajero?: boolean; dudoso?: boolean }
 
 /** Manda el correo por users.messages.send. Nunca reintenta: un límite se dice y se sigue después. */
 export async function enviarPorGmail(f: Fetch, acceso: string, c: CorreoGmail): Promise<Enviado> {
@@ -238,5 +239,5 @@ export async function enviarPorGmail(f: Fetch, acceso: string, c: CorreoGmail): 
     : tipo === 'permiso'
       ? 'Google ya no deja a Sumied enviar desde este Gmail; hay que volver a conectar en Ajustes'
       : (cuerpo?.error?.message ?? `HTTP ${res.status}`)
-  return { ok: false, tipo, porque }
+  return { ok: false, tipo, porque, ...(tipo !== 'otro' || res.status < 500 ? {} : res.status === 503 ? { pasajero: true } : { dudoso: true }) }
 }

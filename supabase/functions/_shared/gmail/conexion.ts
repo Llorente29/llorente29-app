@@ -83,7 +83,7 @@ export async function terminarConexion(p: Piezas, state: string, code: string, q
 }
 
 /** Con el permiso de Google de la empresa, uno de un rato. Si Google ya no lo acepta, la deja en «volver a conectar». */
-export async function accesoDeLaEmpresa(p: Piezas, empresa: string): Promise<{ ok: true; acceso: string } | { ok: false; texto: string; reconectar: boolean }> {
+export async function accesoDeLaEmpresa(p: Piezas, empresa: string): Promise<{ ok: true; acceso: string } | { ok: false; texto: string; reconectar: boolean; pasajero?: boolean }> {
   if (!p.cred) return { ok: false, texto: FALTA_ALTA_EN_GOOGLE, reconectar: false }
   const renovacion = await p.secreto(empresa)
   if (!renovacion) {
@@ -97,7 +97,8 @@ export async function accesoDeLaEmpresa(p: Piezas, empresa: string): Promise<{ o
       await p.quitar(empresa, 'reconectar', e.message, null)
       return { ok: false, texto: e.message, reconectar: true }
     }
-    return { ok: false, texto: e instanceof Error ? e.message : String(e), reconectar: false }
+    // Lo que no es de Google (la red): tampoco ha salido nada, solo se pedía el permiso.
+    return { ok: false, texto: e instanceof Error ? e.message : String(e), reconectar: false, pasajero: !(e instanceof FalloGmail) || e.pasajero }
   }
 }
 
