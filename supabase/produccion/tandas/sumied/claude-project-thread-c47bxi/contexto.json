@@ -1,21 +1,15 @@
 {
- "_que": "REN14 · El enlace del cliente en su renta · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Añade tres tablas y cambia conta_renta_quitar. Nada en el camino del pedido.",
- "medido": "2026-12-25T12:40Z",
+ "_que": "REN15 · Las tarifas de Renta · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Solo añade dos tablas y sus funciones. Nada en el camino del pedido.",
+ "medido": "2026-12-25T15:30Z",
  "tanda": {
-  "supabase/migrations/20261225T1400_c47bxi_ren14_papeles_del_cliente.sql": "0a67dc1911b5ddeb7e03f87ba2f50022",
-  "supabase/migrations/20261225T1405_c47bxi_ren14_no_se_quita_lo_contestado.sql": "c3954d2ec5712fd8e565dca7e5eb8541"
+  "supabase/migrations/20261225T1700_c47bxi_ren15_tarifas.sql": "a5cc6fa79e6877860464f08a597e7bd2"
  },
  "contexto": {
   "tablas": [
    "public.conta_renta_declaracion",
-   "public.accounts",
-   "public.company",
-   "public.party",
    "public.conta_acceso_recurso"
   ],
-  "funciones": [
-   "public.conta_renta_quitar(uuid,uuid[])"
-  ],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {
