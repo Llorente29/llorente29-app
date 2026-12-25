@@ -1,0 +1,8 @@
+{
+ "_que": "QBO y Anny · DOC4T, octubre de Drive leído y el documento de 32 compras del 4T · contexto medido en SOLO LECTURA en producción el 25/12/2026 a las 09:55Z, ANTES de la tanda. Crea solo conta_doc4t_respaldo (respaldo, sin acceso desde fuera). Cambia datos de QBO (58e574ec…) y Anny (dc43e21d…): pone el documento a 32 compras que no lo tenían, sin cambiar importes ni asientos; adelanta la lectura de sus dos carpetas de Drive del 01/11 al 01/10; entran en revisión 9 facturas de octubre (152,25 € y una de 20,00 dólares) que no están en los libros; y los otros ficheros de octubre dicen qué son. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-25T09:55Z",
+ "tanda": {
+  "supabase/migrations/20261225T1100_l12g7v_doc4t_papel_a_su_compra.sql": "931b3b53a689e23f272a25e6e0b6b252"
+ },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}
