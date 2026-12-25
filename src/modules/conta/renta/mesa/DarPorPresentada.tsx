@@ -4,15 +4,16 @@
 import { useState } from 'react'
 import { X } from 'lucide-react'
 import type { Presentacion } from './api'
-import { hoyEnMadrid, leerCentimos } from './modelo'
+import { aTexto } from '@/modules/conta/renta/tarifas/modelo'
+import { hoyEnMadrid, leerCentimos, textoResultado } from './modelo'
 
 type Sale = 'devolver' | 'ingresar' | 'cero'
 
-export default function DarPorPresentada({ nombre, ejercicio, ocupado, alSeguir, cerrar }: { nombre: string; ejercicio: number; ocupado: boolean; alSeguir: (p: Presentacion) => void; cerrar: () => void }) {
+export default function DarPorPresentada({ nombre, ejercicio, aprobado = null, ocupado, alSeguir, cerrar }: { nombre: string; /** REN16 · El resultado que aprobó el cliente, si lo hizo en su enlace. */ aprobado?: number | null; ejercicio: number; ocupado: boolean; alSeguir: (p: Presentacion) => void; cerrar: () => void }) {
   const hoy = hoyEnMadrid(new Date())
   const [dia, setDia] = useState(hoy)
-  const [sale, setSale] = useState<Sale | ''>('')
-  const [importe, setImporte] = useState('')
+  const [sale, setSale] = useState<Sale | ''>(aprobado === null ? '' : aprobado < 0 ? 'devolver' : aprobado > 0 ? 'ingresar' : 'cero')
+  const [importe, setImporte] = useState(aprobado ? aTexto(Math.abs(aprobado)) : '')
   const [justificante, setJustificante] = useState('')
   const [error, setError] = useState<string | null>(null)
   const enviar = () => {
@@ -27,7 +28,7 @@ export default function DarPorPresentada({ nombre, ejercicio, ocupado, alSeguir,
     <div className="tn-velo" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') cerrar() }}>
       <form className="tn" role="dialog" tabIndex={-1} aria-modal="true" aria-label={`Dar por presentada la renta de ${nombre}`} onSubmit={(e) => { e.preventDefault(); if (!ocupado) enviar() }}>
         <header><h2>Renta de {nombre}: presentada</h2><button type="button" className="tar-icono tf-cuadro" aria-label="Cerrar sin cambiarla" onClick={cerrar}><X size={16} /></button></header>
-        <p className="tar-gris">Se apunta lo que ya has presentado en Hacienda. Sumied no la presenta.</p>
+        <p className="tar-gris">Se apunta lo que ya has presentado en Hacienda. Sumied no la presenta.{aprobado === null ? '' : ` El cliente aprobó: ${textoResultado(aprobado)!.toLowerCase()}.`}</p>
         <div className="emb-dos">
           <label className="tn-campo"><span>Qué día</span><input autoFocus className="tar-input" type="date" value={dia} max={hoy} onChange={(e) => setDia(e.target.value)} /></label>
           <label className="tn-campo"><span>Ha salido</span>

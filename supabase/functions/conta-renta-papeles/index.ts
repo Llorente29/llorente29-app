@@ -9,6 +9,7 @@
 //     pedir   : { pregunta, nombre, tipo, bytes } una dirección de un solo uso para subir UN papel al almacén privado «conta-renta».
 //     hecho   : { papel } ya ha llegado: se mira que sea de verdad un PDF o una foto; si no lo es, se borra.
 //     quitar  : { papel } uno subido por error, mientras el despacho no lo haya abierto.
+//     aprobar : { visto } REN16 · da el visto bueno al resultado y al precio que tiene delante.      duda : { visto, duda } lo que quiere preguntar antes.
 //
 // No manda nada a nadie. No devuelve ningún papel: el cliente ve los nombres de lo que ha subido, no puede volver a abrirlos. En ningún registro va
 // una llave, una clave ni lo contestado.
@@ -44,7 +45,16 @@ async function borrar(db: SupabaseClient, rutas: string[]) {
 async function atender(db: SupabaseClient, b: Record<string, unknown>): Promise<Response> {
   if (typeof b.t !== 'string' || !/^[0-9a-f]{32}$/.test(b.t)) return json(200, { ok: true, estado: 'no_existe' })
   const { enlace, ...visto } = await llamar<{ estado: string; enlace?: string; ejercicio?: number }>(db, 'conta_renta_enlace_entrar', { p_token: b.t, p_clave: typeof b.clave === 'string' ? b.clave.slice(0, 20) : null })
-  if (visto.estado !== 'dentro' || !enlace || b.accion === 'entrar') return json(200, { ok: true, ...visto })
+  if (visto.estado !== 'dentro' || !enlace ) return json(200, { ok: true, ...visto })
+  // REN16 · El resultado y el precio, si el despacho ya se los enseña.
+  if (b.accion === 'entrar') return json(200, { ok: true, ...visto, visto: await llamar(db, 'conta_renta_enlace_visto', { p_enlace: enlace }) })
+
+  if (b.accion === 'aprobar' || b.accion === 'duda') {
+    const duda = b.accion === 'duda' ? (typeof b.duda === 'string' ? b.duda.trim() : '') : null
+    if (!esId(b.visto)) return mal('Vuelve a abrir el enlace: falta saber qué estás aprobando.')
+    if (duda === '') return mal('Escribe tu duda.')
+    return json(200, { ok: true, estado: 'dentro', visto: await llamar(db, 'conta_renta_enlace_contestar', { p_enlace: enlace, p_visto: b.visto, p_duda: duda }) })
+  }
 
   if (b.accion === 'guardar' || b.accion === 'enviar') {
     const r = leerRespuestas(b.respuestas), enviar = b.accion === 'enviar', falta = enviar ? loQueFalta(r, visto.ejercicio!) : null

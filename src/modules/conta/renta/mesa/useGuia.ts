@@ -22,12 +22,12 @@ export function useGuia(cuenta: string, ejercicio: number, ahora: Date) {
   // Si no se puede leer quién repite, la guía sigue con lo demás y lo dice.
   const conocidosQ = useQuery({ queryKey: [...k, 'conocidos', ejercicio], queryFn: () => api.leerConocidos(cuenta, ejercicio), staleTime: 300_000 })
   const candidatos = candidatosQ.data, conocidos = conocidosQ.data
-  const { cols, rentas, sabe, prerentas, autonomos } = M
+  const { cols, rentas, sabe, prerentas, enlaces, vistos, autonomos } = M
   const clientes = useMemo(() => clientesDe({ cols, rentas, sabe, prerentas, candidatos: candidatos ?? [], conocidos: conocidos ?? [], autonomos, ejercicio }),
     [cols, rentas, sabe, prerentas, candidatos, conocidos, autonomos, ejercicio])
   const { empezada, empieza } = useMemo(() => fechasDe(ejercicio, ahora), [ejercicio, ahora])
   const plan = useMemo(() => planDe({ clientes, rentas, cols, autonomos, empezada, empieza }), [clientes, rentas, cols, autonomos, empezada, empieza])
-  const siguientes = useMemo(() => siguientesDe({ clientes, rentas, cols, empezada, empieza }), [clientes, rentas, cols, empezada, empieza])
+  const siguientes = useMemo(() => siguientesDe({ enlaces, vistos, clientes, rentas, cols, empezada, empieza }), [enlaces, vistos, clientes, rentas, cols, empezada, empieza])
   return {
     M, clientes, plan, siguientes, sinFicha: useMemo(() => (conocidos ?? []).filter((f) => !f.cliente), [conocidos]),
     leyendo: M.cargando || M.leyendoLoDemas || candidatosQ.isPending || conocidosQ.isPending,

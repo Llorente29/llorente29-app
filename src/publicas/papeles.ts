@@ -5,6 +5,7 @@
 //
 //   · La llave va detrás de la almohadilla: el navegador no la manda al pedir la página, y no queda en los registros del servidor.
 //   · Para entrar hacen falta también los cuatro últimos caracteres de su DNI. No se guardan en el móvil: al volver, se piden otra vez.
+//   · REN16 · Cuando el despacho ya la tiene hecha, lo primero es el resultado y el precio, para aprobarla o preguntar. Pagar no se hace aquí todavía.
 //   · Lo que escribe se guarda solo; «Enviar» se lo da al despacho. Todo pasa por la función de borde conta-renta-papeles.
 // Todo lo que viene de la base se pinta como TEXTO (textContent), nunca como HTML. La recorre scripts/crm/capturas-emb1/pagina-papeles.mjs.
 import { BYTES_PAPEL, CIVILES, COMUNIDADES_RENTA, leerRespuestas, loQueFalta, PREGUNTAS, SIN_RESPUESTAS, tipoDe, VIVIENDAS, type ClavePapel, type Familiar, type Pregunta, type Quien, type Respuestas } from '../../supabase/functions/_shared/renta/papeles.ts'
@@ -14,7 +15,9 @@ const URL_BASE = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const CLAVE = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 
 interface Papel { id: string; pregunta: ClavePapel; nombre: string; bytes: number; visto: boolean }
-interface Visto { estado: string; despacho?: string; color?: string | null; quedan?: number; nombre?: string | null; ejercicio?: number; caduca_at?: string; respuestas?: unknown; enviado_at?: string | null; papeles?: Papel[] }
+/** Lo que el despacho le enseña para que lo apruebe (conta_renta_enlace_visto). */
+interface Ensenada { id: string; resultado_cents: number; precio_cents: number; modalidad: 'individual' | 'conjunta'; nota: string | null; aprobado_at: string | null; duda: string | null; duda_at: string | null }
+interface Visto { estado: string; despacho?: string; color?: string | null; quedan?: number; nombre?: string | null; ejercicio?: number; caduca_at?: string; respuestas?: unknown; enviado_at?: string | null; papeles?: Papel[]; visto?: Ensenada | null }
 
 async function pedir<T>(cuerpo: Record<string, unknown>): Promise<T> {
   if (!URL_BASE || !CLAVE) throw new Error('Esta página no está bien configurada. Avisa a quien te mandó el enlace.')
@@ -59,12 +62,53 @@ function puerta(raiz: HTMLElement, t: string, v: Visto) {
     if (clave.length !== 4) return decir('Escribe los cuatro: tres números y la letra.')
     fallo.hidden = true; boton.disabled = true; boton.textContent = 'Entrando…'
     pedir<Visto>({ accion: 'entrar', t, clave }).then((d) => {
-      if (d.estado === 'dentro') return abrir(raiz, t, clave, d)
+      if (d.estado === 'dentro') return d.visto ? ensenar(raiz, t, clave, d, d.visto) : abrir(raiz, t, clave, d)
       if (d.estado === 'clave_mal') return decir(`No coincide. ${d.quedan === 1 ? 'Te queda 1 intento' : `Te quedan ${d.quedan} intentos`}.`)
       soloDice(raiz, 'Tu renta', YA_NO[d.estado] ?? YA_NO.no_existe)
     }).catch((x: Error) => decir(x.message))
   })
   raiz.replaceChildren(el('p', v.despacho, { class: 'empresa' }), el('h1', 'La documentación de tu renta'), el('p', 'Es para comprobar que eres tú.', { class: 'sub' }), form)
+}
+
+const euros = (cents: number) => `${(cents / 100).toLocaleString('es-ES', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions)} €`
+
+// REN16 · El resultado, el precio y su visto bueno.
+function ensenar(raiz: HTMLElement, t: string, clave: string, d: Visto, v: Ensenada) {
+  const caja = el('section', null, { class: 'caja' }), cuentas = el('dl'), fallo = aviso('mal'), pagar = v.resultado_cents > 0, cero = v.resultado_cents === 0
+  const linea = (que: string, cuanto: string) => cuentas.append(el('dt', que), el('dd', cuanto))
+  linea('Cómo la presentamos', v.modalidad === 'conjunta' ? 'Conjunta' : 'Individual')
+  linea('Nuestro trabajo, con IVA', euros(v.precio_cents))
+  caja.append(el('p', cero ? 'No te sale nada a pagar ni a devolver' : pagar ? 'Te toca pagar a Hacienda' : 'Hacienda te devuelve', { style: 'margin:0' }), el('p', euros(Math.abs(v.resultado_cents)), { class: 'cifra' }), cuentas)
+  if (v.nota) caja.append(el('p', v.nota, { class: 'nota' }))
+  const contestar = (accion: 'aprobar' | 'duda', boton: HTMLButtonElement, mientras: string, x: Record<string, unknown> = {}) => {
+    const decia = boton.textContent
+    fallo.hidden = true; boton.disabled = true; boton.textContent = mientras
+    pedir<Visto>({ accion, t, clave, visto: v.id, ...x }).then((q) => {
+      if (q.estado !== 'dentro' || !q.visto) return soloDice(raiz, 'Tu renta', YA_NO[q.estado] ?? YA_NO.no_existe)
+      ensenar(raiz, t, clave, d, q.visto)
+    }).catch((y: Error) => { boton.disabled = false; boton.textContent = decia; fallo.textContent = y.message; fallo.hidden = false })
+  }
+  const zona = el('section', null, { class: 'caja' })
+  if (v.aprobado_at) {
+    zona.append(el('h2', 'Qué pasa ahora'), el('p', `${d.despacho ?? 'Tu asesoría'} la presentará a Hacienda con este resultado. Te dirá cómo pagar su trabajo${pagar ? ' y cómo se paga a Hacienda' : ''}.`))
+  } else {
+    const si = el('button', 'Apruebo mi renta y el precio', { type: 'button', class: 'grande' }), duda = el('textarea', null, { maxlength: '1000' }), preguntar = el('button', v.duda ? 'Cambiar mi duda' : 'Enviar mi duda', { type: 'button', class: 'segundo' })
+    duda.value = v.duda ?? ''
+    si.addEventListener('click', () => contestar('aprobar', si, 'Guardando…'))
+    preguntar.addEventListener('click', () => {
+      if (!duda.value.trim()) { fallo.textContent = 'Escribe tu duda.'; fallo.hidden = false; return duda.focus() }
+      contestar('duda', preguntar, 'Enviando…', { duda: duda.value.trim() })
+    })
+    zona.append(el('h2', '¿Te parece bien?'), el('p', 'Al aprobarla, nos autorizas a presentarla a Hacienda con este resultado.'), si,
+      ...campo('¿Tienes alguna duda antes?', duda), preguntar, fallo)
+  }
+  const otra = el('button', 'Ver lo que contesté o subir algo más', { type: 'button', class: 'segundo' })
+  otra.addEventListener('click', () => abrir(raiz, t, clave, d))
+  raiz.replaceChildren(el('p', d.despacho, { class: 'empresa' }), el('h1', `Tu renta de ${d.ejercicio} está lista`), el('p', d.nombre, { class: 'sub' }),
+    ...(v.aprobado_at ? [el('p', `Aprobada el ${dia(v.aprobado_at)}. Gracias.`, { class: 'aviso', 'data-tono': 'bien', role: 'status' })]
+      : v.duda_at ? [el('p', 'Hemos recibido tu duda. Te contestamos antes de presentar nada.', { class: 'aviso', 'data-tono': 'bien', role: 'status' })] : []),
+    caja, zona, otra)
+  window.scrollTo(0, 0)
 }
 
 function abrir(raiz: HTMLElement, t: string, clave: string, d: Visto) {
