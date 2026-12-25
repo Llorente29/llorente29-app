@@ -1,0 +1,4 @@
+# REN14 · el enlace del cliente en su renta, y su prueba detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261225T1400_c47bxi_ren14_papeles_del_cliente.sql
+supabase/migrations/20261225T1405_c47bxi_ren14_no_se_quita_lo_contestado.sql
+supabase/staging/sql/20261225_ren14_papeles_del_cliente_prueba.sql

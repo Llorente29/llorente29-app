@@ -13,7 +13,7 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer as useLeerDeLibros } from '@/modules/conta/libros/contexto'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { anularNota, aprobarIguales, comprobarCobro, decidir, dejarFuera, leerComprobacion, emitirNotas, avisarDelCargo, enviarCobro, leerCobro, leerCuadre, leerFrente, opcionesDevuelto, prepararCobro, reanudar, volverAPasar } from './datos'
+import { anularNota, aprobarIguales, comprobarCobro, decidir, dejarFuera, leerComprobacion, emitirNotas, avisarDelCargo, enviarCobro, leerCobro, leerCuadre, leerFrente, opcionesDevuelto, prepararCobro, reanudar, volverACobrar, volverAPasar } from './datos'
 import { CABECERA_EXCEL, filasExcel, frenteAGocardless } from './frenteAGocardless'
 import { FrenteAGocardless } from './FrenteAGocardless'
 import { excelTabla } from '@/modules/conta/libros/exportar'
@@ -53,7 +53,7 @@ export function CobroG05Page() {
   const suscripciones = fr.datos ? fr.datos.suscripciones.map((s) => ({ partyId: fr.datos!.clientes.find((c) => c.gcId === s.gcClienteId)?.partyId ?? null, nombre: s.nombre })) : []
   const repetidos = cu.error ? [] : cu.datos && (fr.datos || fr.error) ? repetidosDelCobro(mes, d.datos.recibos, cu.datos, suscripciones) : 'leyendo' as const
   const modelo = modeloCobro(d.datos, { id: empresa.id, nombre: empresa.nombre }, mes, new Set(repetidos === 'leyendo' ? [] : repetidos.map((x) => x.clave)))
-  const frente = fr.datos ? frenteAGocardless(mes, fr.datos.recibos, fr.datos.suscripciones, fr.datos.clientes, fr.datos.enlaces) : null
+  const frente = fr.datos ? frenteAGocardless(mes, fr.datos.recibos, fr.datos.suscripciones, fr.datos.clientes, fr.datos.enlaces, fr.datos.pausados) : null
   const descargar = () => {
     if (!frente) return 'Aún se está leyendo lo de GoCardless.'
     // Sin tildes ni signos: con una «í» (o «·», comas…), SheetJS 0.18.5 en Chromium lo baja como «download», sin nombre ni
@@ -61,11 +61,11 @@ export function CobroG05Page() {
     const nombre = `Cobro de ${nombreDelMes(mes)} frente a GoCardless - ${empresa.nombre}`.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ñ/gi, 'n')
       .replace(/[^A-Za-z0-9 -]+/g, ' ').replace(/\s+/g, ' ').trim()
     const ok = excelTabla(`${nombre}.xlsx`, 'Frente a GoCardless', CABECERA_EXCEL, filasExcel(frente))
-    return ok ? `Bajado: ${nombre}.xlsx, ${frente.filas.length} clientes (${frente.diferencias.length} con diferencias).` : 'No había nada que bajar.'
+    return ok ? `Bajado: ${nombre}.xlsx, ${frente.filas.length + frente.loCobraSumied.filas.length} clientes (${frente.diferencias.length} con diferencias).` : 'No había nada que bajar.'
   }
   const bloqueFrente = fr.error
     ? <p className="g5-frase" data-tono="mal" role="alert">No se ha podido leer lo de GoCardless: {fr.error}</p>
-    : frente && (frente.filas.length > 0 || d.datos.conexion)
+    : frente && (frente.filas.length + frente.loCobraSumied.filas.length > 0 || d.datos.conexion)
       ? <FrenteAGocardless frente={frente} rutaFicha={(c) => rutaClienteGestoria(c, empresa.id)} alDescargar={descargar} preparado={!!d.datos.mes?.preparado_at} />
       : null
   const cuadre = cu.datos ? cuadreCobro(cu.datos) : null
@@ -94,6 +94,7 @@ export function CobroG05Page() {
       alAnular={(id, motivo) => yRecargar(() => anularNota(id, motivo))()}
       alAvisar={(prueba, ids) => yRecargar(() => avisarDelCargo(empresa.id, mes, prueba, ids))()}
       alEnviar={(confirmar, ids) => yRecargar(() => enviarCobro(empresa.id, mes, confirmar, ids))()}
+      alVolverACobrar={(id) => yRecargar(() => volverACobrar(empresa.id, id))()}
       alComprobar={(ids) => comprobarCobro(empresa.id, mes, ids)} frenteDatos={frente} repetidos={repetidos}
       alLeerGc={async () => { const f = await leerGocardless(empresa.id); cu.recargar(); fr.recargar(); cb.recargar(); return f }} frente={<>{bloqueFrente}{bloqueCuadre}{enlaceEmbudo}</>} />
   )

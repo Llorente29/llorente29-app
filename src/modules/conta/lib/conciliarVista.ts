@@ -235,7 +235,8 @@ export function asientoQueSeCrea(m: MovimientoBanco, destino: Destino, cuenta572
   const c = (e: number) => Math.round(e * 100)
   const banco: LineaAsiento = { cuenta: cuenta572 ?? '572', debeCent: entra ? abs : 0, haberCent: entra ? 0 : abs }
   switch (destino.tipo) {
-    case 'asiento': return null
+    case 'asiento':
+    case 'asientos': return null
     case 'factura_recibida': {
       const suma = destino.facturas.reduce((t, f) => t + c(f.importe), 0)
       const dif = destino.diferencia ? c(destino.diferencia.importe) : 0

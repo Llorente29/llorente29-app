@@ -1,0 +1,4 @@
+# REN14 · la vuelta atrás. Se niega si algún cliente ya ha contestado o subido un papel.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
+supabase/vuelta-atras/20261225T1405_c47bxi_ren14_no_se_quita_lo_contestado.down.sql
+supabase/vuelta-atras/20261225T1400_c47bxi_ren14_papeles_del_cliente.down.sql

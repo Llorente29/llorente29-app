@@ -1,0 +1,7 @@
+# ESPJ · Una tarea del CRM igual en Sumied y en Bitrix24, en los dos sentidos (Julio, 25/12). Rama claude/project-thread-ohtu1m.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1230  AÑADE dos tablas, ocho funciones y un reloj de cada minuto que no llama a nadie mientras no haya una tarea con la copia puesta. Ninguna nace con ella.
+#   No cambia ninguna función de hoy ni ninguna fila. No escribe en Bitrix24. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ohtu1m.sql
+supabase/migrations/20261225T1230_ohtu1m_espj_tarea_espejo.sql

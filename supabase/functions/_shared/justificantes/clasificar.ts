@@ -37,7 +37,9 @@ export interface Casado { mov: string; tipo: string; asiento: string | null; rec
   /** Su factura está en los libros, pero sin el papel en Sumied. */
   sin_papel?: boolean
   /** Efectivo que sale del banco a la caja. */
-  caja?: boolean }
+  caja?: boolean
+  /** Enlazado con varios asientos: cada uno (unoPorMovimiento). */
+  partes?: Casado[] }
 export interface Apunte { asiento: string; fecha: string; importe: number; concepto: string | null; cuentas: string[]; factura: boolean; sin_papel?: boolean; caja?: boolean }
 /** Una línea del libro de un tercero: asiento (solo los del banco), cuenta, fecha, importe (debe menos haber), qué es, número de la factura y texto. */
 export interface LineaLibro { a?: string | null; c: string; f: string; i: number; q: 'banco' | 'papel' | 'apuntado'; n?: string | null; t?: string | null }
@@ -459,13 +461,31 @@ function buscarFactura(m: MovimientoBanco, lista: readonly FacturaCandidata[], u
 }
 
 /**
+ * Lo casado, uno por movimiento. El enlazado con varios asientos llega con una fila por asiento: tiene su documento solo
+ * si lo tienen TODOS, y le falta el PDF si le falta a alguno. El asiento que lo nombra es siempre el mismo (el menor).
+ */
+export function unoPorMovimiento(casados: readonly Casado[]): Map<string, Casado> {
+  const out = new Map<string, Casado>()
+  for (const x of casados) {
+    const y = out.get(x.mov)
+    if (!y) { out.set(x.mov, x); continue }
+    const partes = [...(y.partes ?? [y]), x].sort((a, b) => (a.asiento ?? '').localeCompare(b.asiento ?? ''))
+    const todas = (f: (c: Casado) => boolean | undefined) => partes.every((c) => !!f(c))
+    out.set(x.mov, { ...partes[0], partes, cuentas: [...new Set(partes.flatMap((c) => c.cuentas ?? []))],
+      enlazada: todas((c) => c.enlazada), enlazada_el: !todas((c) => c.enlazada) ? null : partes.map((c) => c.enlazada_el).filter((f): f is string => !!f).sort().at(-1) ?? null,
+      sin_papel: partes.some((c) => c.sin_papel), caja: todas((c) => c.caja), recibida: todas((c) => c.recibida), emitida: todas((c) => c.emitida) })
+  }
+  return out
+}
+
+/**
  * Cada movimiento, con su estado. `hoy` es el día de Madrid (AAAA-MM-DD). El orden de la lista es el de la base (por
  * fecha); el de la pantalla lo pone ordenar().
  */
 export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante[] {
   const movs = d.movimientos ?? []
   const decisiones = new Map((d.decisiones ?? []).map((x) => [x.mov, x]))
-  const casados = new Map((d.casados ?? []).map((x) => [x.mov, x]))
+  const casados = unoPorMovimiento(d.casados ?? [])
   const revisiones = new Map((d.revisiones ?? []).map((x) => [x.mov, x]))
   const reglas = reglasVivas(d.reglas ?? [])
   const proveedores = d.proveedores ?? []
@@ -607,8 +627,18 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
     return { estado: 'no_lleva', porque: r.deLaEmpresa ? `Regla de la empresa: «${r.texto}».` : `Regla de serie: «${r.texto}».`, motivo: r.motivo }
   }
 
+  function enElLibro(asiento: string | null, cuentas: readonly string[]): Cubierto | null {
+    return cuentas.map((c) => libro.get(claveLibro(asiento, c))).find((v) => !!v) ?? null
+  }
+  /** De varios asientos: solo si cada uno está enlazado con su factura o tiene su documento en el libro. */
+  function documentoDeTodas(partes: readonly Casado[]): Cubierto | null {
+    const docs = partes.filter((c) => !c.enlazada).map((c) => enElLibro(c.asiento, c.cuentas ?? []))
+    if (!docs.length || docs.some((x) => !x)) return null
+    return docs.find((x) => x!.q === 'apuntado') ?? docs[0]
+  }
+
   /** Lo que hace falta para saber si lo contabilizado tiene su documento. */
-  function contexto(m: MovimientoBanco, asiento: string | null, k: { cuentas: string[]; sin_papel?: boolean; caja?: boolean }): Contexto {
+  function contexto(m: MovimientoBanco, asiento: string | null, k: { cuentas: string[]; sin_papel?: boolean; caja?: boolean; partes?: Casado[] }): Contexto {
     const cuentas = k.cuentas ?? []
     let modelo: ModeloPresentado | null = null
     if (m.importe < 0 && cuentas.some((c) => /^(47[03459]|63[01])/.test(c))) {
@@ -617,7 +647,7 @@ export function clasificar(d: DatosJustificantes, hoy: string): FilaJustificante
     }
     return {
       importe: m.importe, sinPapel: k.sin_papel, caja: k.caja, modelo, contrato: cuentas.some((c) => contratos.has(c)),
-      documento: cuentas.map((c) => libro.get(claveLibro(asiento, c))).find((v) => !!v) ?? null,
+      documento: k.partes ? documentoDeTodas(k.partes) : enElLibro(asiento, cuentas),
       traspaso: cuentas.some((c) => /^(55[123]|4[0134])/.test(c)) && tieneSuOtraMitad(m),
     }
   }

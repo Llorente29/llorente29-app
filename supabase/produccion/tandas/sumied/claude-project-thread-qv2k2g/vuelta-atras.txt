@@ -1,0 +1,2 @@
+# QBO · 72 movimientos claros del banco: la 1100 no tiene vuelta atrás (se declara en aplicar.txt): sus asientos validados no se borran y suben a ERP10.
+cuenta: scripts/conta/produccion/cuentas/qbo-banco-qv2k2g.sql

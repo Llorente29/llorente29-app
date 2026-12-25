@@ -14,7 +14,8 @@ const cobros = [
   gc({ gcId: 'B', importe: 48.4, partyId: 'p2', nombre: 'Otro Inventado', codigoCegid: 1276 }),
   gc({ gcId: 'C', importe: 60.5, partyId: 'p3', codigoCegid: 1277, nombre: 'Sin Dirección' }),
   gc({ gcId: 'D', importe: 24.2, partyId: 'p4', codigoCegid: 1278, nombre: 'Sin Correo' }),
-  gc({ gcId: 'E', importe: 10, partyId: 'p5', codigoCegid: 1279, nombre: 'No Cuadra' }),
+  // SBE1 · Contasimple (serie 3) sigue sin admitir un cobro sin base exacta.
+  gc({ gcId: 'E', importe: 10, partyId: 'p5', codigoCegid: 1279, nombre: 'No Cuadra', concepto: 'CONTASIMPLE' }),
   gc({ gcId: 'F', importe: 36.3, partyId: null, codigoCegid: null, nombre: null, suscripcionId: 'SB9' }),
   gc({ gcId: 'prev:G', importe: 24.2, partyId: 'p6', codigoCegid: 1280, nombre: 'Sin NIF' }),
   gc({ gcId: 'H', importe: 12.1, partyId: 'p7', codigoCegid: 1281, nombre: 'Sin Concepto', concepto: 'ALGO RARO XYZ' }),

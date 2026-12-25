@@ -1,0 +1,9 @@
+# REN14 · El enlace con el que un cliente contesta y sube los papeles de su renta (Julio, 25/12). Rama claude/project-thread-c47bxi.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   1400  AÑADE tres tablas vacías, sus funciones y el almacén privado «conta-renta».
+#   1405  CAMBIA conta_renta_quitar (misma firma): una renta en la que el cliente ya ha contestado o subido algo no se quita.
+#         No cambia ninguna fila. No manda nada a nadie. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
+supabase/migrations/20261225T1400_c47bxi_ren14_papeles_del_cliente.sql
+supabase/migrations/20261225T1405_c47bxi_ren14_no_se_quita_lo_contestado.sql

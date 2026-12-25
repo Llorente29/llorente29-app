@@ -39,6 +39,8 @@ export interface PropsCobro {
   alAprobarIguales: () => Promise<string>
   /** nº 46 · «Volver a cobrar» un recibo que paró su cliente desde el portal. */
   alReanudar?: (reciboId: string) => Promise<string>
+  /** CAN1 · «Volver a cobrar» una nota cuyo cargo se canceló en GoCardless: queda por enviar (no crea ningún cargo). */
+  alVolverACobrar?: (reciboId: string) => Promise<string>
   /** C3 · Con lo confirmado (cuántos cargos y por cuánto): el servidor no crea nada si ya no es lo mismo. SEL2 · `ids`: solo las notas marcadas. */
   alEnviar: (confirmar?: Confirmacion, ids?: string[]) => Promise<string>
   /** C3 · Comprobar en GoCardless, en vivo, qué pasará con cada nota (no crea nada). SEL2 · `ids`: solo las notas marcadas. */
@@ -167,7 +169,7 @@ export function Cobro(p: PropsCobro) {
         </div>
       )}
       {m.algunoEnviado && <RepartoDelMes m={m} />}
-      {m.algunoEnviado && <Seguimiento m={m} />}
+      {m.algunoEnviado && <Seguimiento m={m} ocupado={!!ocupado} alVolverACobrar={p.alVolverACobrar ? (id) => hacer(`volver:${id}`, () => p.alVolverACobrar!(id)) : undefined} />}
 
       {m.vacio ? (
         <section className="g4-bloque" aria-label="Preparar el cobro">
@@ -474,7 +476,7 @@ export function Cobro(p: PropsCobro) {
 }
 
 /** Lo ya enviado: cuántos van cobrados y cómo va cada recibo. EP1 · También mientras queda algo por enviar. */
-function Seguimiento({ m }: { m: ModeloCobro }) {
+function Seguimiento({ m, ocupado, alVolverACobrar }: { m: ModeloCobro; ocupado: boolean; alVolverACobrar?: (reciboId: string) => void }) {
   return (
     <>
       <section className="g4-banda" aria-labelledby="g5-enviado">
@@ -501,7 +503,8 @@ function Seguimiento({ m }: { m: ModeloCobro }) {
                   <td>{s.nota}</td>
                   <td>{s.cliente}</td>
                   <td className="g5-num">{s.importe}</td>
-                  <td><span className="g5-etiqueta" data-tono={s.tono}>{s.estado}</span> <span className="g5-detalle">{s.detalle}</span></td>
+                  <td><span className="g5-etiqueta" data-tono={s.tono}>{s.estado}</span> <span className="g5-detalle">{s.detalle}</span>
+                    {s.volverACobrar && alVolverACobrar && <> <button type="button" className="g4-boton" disabled={ocupado} aria-label={`Volver a cobrar la nota ${s.nota} de ${s.cliente}`} onClick={() => alVolverACobrar(s.id)}>Volver a cobrar</button></>}</td>
                   <td>{s.factura}</td>
                 </tr>
               ))}

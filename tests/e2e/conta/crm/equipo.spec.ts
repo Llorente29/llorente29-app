@@ -30,6 +30,14 @@ test('el equipo con cara, buscar y nadie escondido', async ({ page }, info) => {
   await expect(ficha).toBeVisible()
   await expect(ficha.getByRole('region', { name: 'Contacto' })).toBeVisible()
   await expect(ficha.getByRole('region', { name: 'En el despacho' })).toBeVisible()
+  // Otros correos: se añade, sale escrito y se quita (correo inventado, distinto en cada vuelta).
+  const otro = `e2e-${info.project.name}-${Date.now() % 100000}@ejemplo.test`
+  await ficha.getByRole('button', { name: 'Añadir correo' }).click()
+  await ficha.getByRole('textbox', { name: 'Otro correo' }).fill(otro)
+  await ficha.getByRole('button', { name: 'Guardar' }).click()
+  await expect(ficha.getByRole('status')).toContainText(`Añadido ${otro}.`)
+  await ficha.getByRole('button', { name: `Quitar ${otro}` }).click()
+  await expect(ficha.getByRole('status')).toContainText(`Quitado ${otro}.`)
   await page.screenshot({ path: `docs/conta/capturas/crm/equipo-ficha-${info.project.name}.png` })
   await page.keyboard.press('Escape')
   await expect(ficha).toBeHidden()

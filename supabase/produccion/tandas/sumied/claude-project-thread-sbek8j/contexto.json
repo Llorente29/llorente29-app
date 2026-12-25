@@ -1,0 +1,18 @@
+{
+ "_que": "El banco de la autónoma, noviembre y diciembre de 2026 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-25T13:49Z",
+ "tanda": {
+  "supabase/migrations/20261225T1700_sbek8j_remesas_en_partes.sql": "a4e0a5fe780b9fc6f36966842f365540",
+  "supabase/migrations/20261225T1710_sbek8j_banco_anny_4t.sql": "ebbe00b0546bc3ccf332c5304cd5461c",
+  "supabase/migrations/20261225T1720_sbek8j_traspasos_cuenta_corriente.sql": "10786b98adeeb82469c60a94360a3f4f"
+ },
+ "contexto": {
+  "tablas": ["public.conta_banco_revision"],
+  "funciones": ["public._conta_banco_est_factura_gc(uuid,date)", "public.conta_banco_est_remesas_casar(uuid,jsonb)"],
+  "filas": {"public.conta_banco_revision": 1},
+  "otras": {},
+  "camino": {"tablas": [], "funciones": []},
+  "usos": {},
+  "registro": []
+ }
+}

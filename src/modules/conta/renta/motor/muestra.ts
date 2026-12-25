@@ -126,12 +126,18 @@ function alquilados(caso: CasoMuestra, rep: Record<string, string[]> | undefined
   const fechas = rep?.['0093'] ?? (caso.textos['0093'] ? [caso.textos['0093']] : [])
   const bases = rep?.['0130']?.map(num) ?? una('0130')
   if (!ingresos.length || ingresos.length !== netos.length) return undefined
+  // Un local no lleva reducción, y las hay del 70 y del 90 %: con el neto reducido (0154) delante, se deduce de él.
+  const reducidos = rep?.['0154']?.map(num) ?? una('0154')
+  const reduccionDe = (k: number, neto: number) => {
+    if (reducidos.length !== netos.length || neto <= 0) return undefined
+    return ([0, 50, 60, 70, 90] as const).find((r) => Math.abs(neto - Math.round((neto * r) / 100) - reducidos[k]) <= 1)
+  }
   return ingresos.map((ing, k) => {
     const base = bases.length === ingresos.length ? bases[k] : 0
     const amort = Math.round((base * 3) / 100)
     const [d, m, a] = (fechas[k] ?? fechas[0] ?? '01/01/2025').split('/').map(Number)
     const antes = a * 10000 + m * 100 + d < 20230526
-    return { ingresos: ing, gastos: ing - netos[k] - amort, baseAmortizacion: base, reduccion: (antes ? 60 : 50) as 50 | 60 }
+    return { ingresos: ing, gastos: ing - netos[k] - amort, baseAmortizacion: base, reduccion: reduccionDe(k, netos[k]) ?? ((antes ? 60 : 50) as 50 | 60) }
   })
 }
 
@@ -167,6 +173,16 @@ function transmisiones(caso: CasoMuestra, rep: Record<string, string[]> | undefi
   return res.length ? res : undefined
 }
 
+/** Lo de años anteriores que se compensó en el ahorro: pérdidas de ventas (0439–0443 y, contra el capital mobiliario, 0452–0455) y de capital mobiliario (0447–0450). */
+function pendientesAplicados(c: Casillas, ejercicio: number): Datos['arrastres'] {
+  const suma = (a: number, b: number) => { let s = 0; for (let k = a; k <= b; k++) s += c[String(k).padStart(4, '0')] ?? 0; return s }
+  const l = [
+    { tipo: 'perdida_ahorro' as const, ejercicioOrigen: ejercicio - 1, importe: suma(440, 443) + suma(452, 455) },
+    { tipo: 'rcm_negativo' as const, ejercicioOrigen: ejercicio - 1, importe: suma(447, 450) },
+  ].filter((x) => x.importe > 0)
+  return l.length && !c['0439'] ? l : undefined
+}
+
 export function prepararCaso(
   caso: CasoMuestra,
   p: Parametros,
@@ -181,14 +197,18 @@ export function prepararCaso(
   const entrada: Casillas = {}
   for (const [k, val] of Object.entries(c)) if (!CALCULADAS.has(k)) entrada[k] = val
   // Lo que aún es dato en la fase 1a y la muestra trae ya hecho.
-  if (ccaa === 'MADRID') entrada['9564'] = (c['0564'] ?? 0) - (c['1130'] ?? 0) - (c['1115'] ?? 0)
+  if (ccaa === 'MADRID') {
+    // Las de Madrid que el PDF trae con su casilla ya las suma el motor.
+    const suyas = Object.keys(entrada).filter((k) => Number(k) >= 1039 && Number(k) <= 1068).reduce((a, k) => a + (entrada[k] ?? 0), 0)
+    entrada['9564'] = Math.max(0, (c['0564'] ?? 0) - (c['1130'] ?? 0) - (c['1115'] ?? 0) - suyas)
+  }
   // Ganancias y pérdidas por transmisión que la muestra no detalla: la diferencia, como dato.
   const tr = transmisiones(caso, rep) ?? []
   const g = tr.reduce((a, x) => a + Math.max(0, x.transmision - x.adquisicion), 0)
   const pe = tr.reduce((a, x) => a + Math.max(0, x.adquisicion - x.transmision), 0)
   if ((c['0422'] ?? 0) > g) entrada['9422'] = (c['0422'] ?? 0) - g
   if ((c['0423'] ?? 0) > pe) entrada['9423'] = (c['0423'] ?? 0) - pe
-  const conj = c['0491'] ?? c['0461']
+  const conj = c['0461'] ?? c['0491']
   const datos: Datos = {
     edad,
     edadConyuge,
@@ -200,8 +220,9 @@ export function prepararCaso(
     inmueblesImputados: inmuebles(caso, rep),
     inmueblesAlquilados: alquilados(caso, rep),
     transmisiones: tr.length ? tr : undefined,
-    // Solo una renta lleva planes de pensiones y no trae el desglose: lo aportado va como propio.
-    previsionSocial: (c['0467'] ?? 0) > 0 ? { propias: c['0467'] ?? 0 } : undefined,
+    // Lo que no es propio (0465) lo ha puesto la empresa.
+    previsionSocial: (c['0467'] ?? 0) > 0 ? { propias: c['0465'] ?? 0, empresa: (c['0467'] ?? 0) - (c['0465'] ?? 0) } : undefined,
+    arrastres: pendientesAplicados(c, p.ejercicio),
     // Lo pagado no sale en el PDF: se deduce de (0698) al 7,5 %; si llega al tope, 9.040 €.
     viviendaHabitual: (c['0698'] ?? 0) > 0 ? [{ pagado: Math.round(((c['0698'] ?? 0) * 100) / 7.5) }] : undefined,
     // Los meses con derecho no salen en el PDF: se deducen de (0611), y la guardería de (0613).

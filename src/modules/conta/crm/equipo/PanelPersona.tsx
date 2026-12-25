@@ -9,9 +9,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { Briefcase, Building2, Camera, Clock, Crown, Hash, KeyRound, Link2, Mail, Pencil, Phone, Shield, Smartphone, Undo2, UserMinus, Users, X } from 'lucide-react'
+import { AtSign, Briefcase, Building2, Camera, Clock, Crown, Hash, KeyRound, Link2, Mail, Pencil, Phone, Shield, Smartphone, Undo2, UserMinus, Users, X } from 'lucide-react'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
-import { darDeBaja, deshacerBaja, devolverEntrada, guardarPersona, leerLoSuyo, ponerDepartamento, quitarEntrada, subirFoto, type DatosPersona } from '@/modules/conta/crm/equipo/api'
+import { darDeBaja, deshacerBaja, devolverEntrada, guardarPersona, leerLoSuyo, ponerDepartamento, ponerOtroCorreo, quitarOtroCorreo, quitarEntrada, subirFoto, type DatosPersona } from '@/modules/conta/crm/equipo/api'
 import { arbol, nombreConCamino, type Departamento } from '@/modules/conta/crm/equipo/departamentos'
 import {
   companeros, nombreDeRol, quienRecibe, sePuedeCambiar, sinUnirDeBitrix, sinUnirDeSumied, textoBaja, textoDeshacer,
@@ -22,12 +22,14 @@ import { resumenRol, ROL_POR_DEFECTO } from '@/modules/conta/crm/equipo/roles'
 import { useRoles } from '@/modules/conta/crm/equipo/useRoles'
 import { useForma } from '@/modules/conta/crm/piel/forma'
 
-export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, puedo = false, departamentos = [] }: {
+export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, puedo = false, departamentos = [], falloCorreos = null }: {
   p: PersonaEquipo; equipo: readonly PersonaEquipo[]; alCerrar: () => void; alAbrir: (clave: string) => void
   /** CRM15 · Con la cuenta y permiso, se puede cambiar. */
   cuenta?: string | null; puedo?: boolean
   /** CRM16 · Los departamentos propios del despacho (para elegir el suyo). */
   departamentos?: readonly Departamento[]
+  /** Si no se han podido leer sus otros correos, se dice. */
+  falloCorreos?: string | null
 }) {
   const [forma] = useForma()
   const { roles } = useRoles(cuenta)
@@ -142,6 +144,28 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
                 ? <Editable valor={p.correo} vacio="Poner correo" etiqueta="Correo" tipo="email" alGuardar={(v) => cambiar({ correo: v })} />
                 : p.correo ? <><a href={`mailto:${p.correo}`}>{p.correo}</a>{deBitrix('correo') && <DeBitrix />}</> : <span className="eq-nada">Sin correo</span>}
             </Atributo>
+            <Atributo icono={AtSign} nombre="Otros correos">
+              <div className="eq-otros-correos">
+                {(p.otros_correos ?? []).map((c) => (
+                  <span key={c.correo} className="eq-otro-correo">
+                    <a href={`mailto:${c.correo}`}>{c.correo}</a>
+                    {c.unido
+                      ? <span className="eq-de-bitrix" title="Es el correo de un usuario unido a esta persona">usuario unido</span>
+                      : editable && p.persona_id && <button type="button" className="eq-dato" aria-label={`Quitar ${c.correo}`} title="Quitar" disabled={ocupado}
+                          onClick={() => void hacer(() => quitarOtroCorreo(cuenta!, p.persona_id!, c.correo), () => setAviso({ texto: `Quitado ${c.correo}.`, deshacer: () => void hacer(() => ponerOtroCorreo(cuenta!, p.persona_id!, {}, c.correo), () => setAviso({ texto: 'Deshecho.' })) }))}>
+                          <X size={12} aria-hidden />
+                        </button>}
+                  </span>
+                ))}
+                {falloCorreos
+                  ? <span className="eq-error" role="alert">No se han podido leer: {falloCorreos}</span>
+                  : editable
+                    ? <Editable valor={null} vacio="Añadir correo" etiqueta="Otro correo" tipo="email" largo={254}
+                        alGuardar={(v) => { if (v) void hacer(() => ponerOtroCorreo(cuenta!, p.persona_id ?? null, base(), v), (r) => { setAviso({ texto: `Añadido ${r.correo}.` }); if (r.clave !== p.clave) alAbrir(r.clave) }) }} />
+                    : !p.otros_correos?.length && <span className="eq-nada">Ninguno</span>}
+              </div>
+              {editable && <p className="eq-nota">Solo informativos: no dan acceso ni reciben avisos.</p>}
+            </Atributo>
             <Atributo icono={Phone} nombre="Teléfono">{p.telefono ? <><a href={`tel:${tel}`}>{p.telefono}</a><DeBitrix /></> : <span className="eq-nada">Sin teléfono ni extensión</span>}</Atributo>
             <Atributo icono={Smartphone} nombre="Móvil">
               {editable && sePuedeCambiar(p, 'movil')
@@ -255,8 +279,8 @@ function DeBitrix() {
 }
 
 /** Un dato que se cambia pulsándolo: Intro guarda, Esc deja como estaba. Vacío = quitarlo (salvo el nombre). */
-function Editable({ valor, vacio, etiqueta, alGuardar, tipo = 'text', grande = false }: {
-  valor: string | null; vacio: string; etiqueta: string; alGuardar: (v: string | null) => void; tipo?: string; grande?: boolean
+function Editable({ valor, vacio, etiqueta, alGuardar, tipo = 'text', grande = false, largo = 80 }: {
+  valor: string | null; vacio: string; etiqueta: string; alGuardar: (v: string | null) => void; tipo?: string; grande?: boolean; largo?: number
 }) {
   const [editando, setEditando] = useState(false)
   const [texto, setTexto] = useState(valor ?? '')
@@ -277,7 +301,7 @@ function Editable({ valor, vacio, etiqueta, alGuardar, tipo = 'text', grande = f
   }
   return (
     <span className="eq-editar">
-      <input autoFocus type={tipo} value={texto} aria-label={etiqueta} maxLength={80} onChange={(e) => setTexto(e.target.value)}
+      <input autoFocus type={tipo} value={texto} aria-label={etiqueta} maxLength={largo} onChange={(e) => setTexto(e.target.value)}
         onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); guardar() } if (e.key === 'Escape') { e.preventDefault(); setEditando(false) } }} />
       <button type="button" className="eq-boton eq-boton-chico eq-boton-accion" onClick={guardar}>Guardar</button>
     </span>

@@ -96,7 +96,7 @@ export function ApuntarDeducciones({ nombre, ejercicio, comunidad, personas, alG
     if (si.numerosaReciente && !numerosa) mal ??= 'Di si la familia numerosa es general o especial.'
     if (mal) { setError(mal); return }
     setError(null); setOcupado(true)
-    const fallo = await alGuardar({ importes, propias, numerosa, si: Object.fromEntries(CASILLAS_SI.filter((c) => si[c.clave]).map((c) => [c.clave, true as const])), estudios: hijos.length ? estudios : de.estudios })
+    const fallo = await alGuardar({ ...de, importes, propias, numerosa, si: Object.fromEntries(CASILLAS_SI.filter((c) => si[c.clave]).map((c) => [c.clave, true as const])), estudios: hijos.length ? estudios : de.estudios })
     if (fallo) { setError(fallo); setOcupado(false) }
   }
   const euro = (clave: string, texto: string, ayuda?: string, cuantos = false) => (

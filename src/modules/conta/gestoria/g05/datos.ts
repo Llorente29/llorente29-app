@@ -14,7 +14,7 @@ import { rpc, tabla } from '@/modules/conta/services/bd'
 import { supabase } from '@/lib/supabase'
 import type { DatosCobro } from './modeloCobro'
 import type { DatosFichaRecibo } from './modeloFicha'
-import { extrasDeLasLineas, type ClienteGc, type EnlaceGc, type ReciboSumied, type SuscripcionGc } from './frenteAGocardless'
+import { extrasDeLasLineas, pausadasPorSumied, type ClienteGc, type EnlaceGc, type ReciboSumied, type SuscripcionGc } from './frenteAGocardless'
 import type { DatosCuadre, MovC } from './cuadreCobro'
 import type { FichaCobro } from '@/modules/conta/crm/clientes/ficha/modeloAsiSeCobra'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -59,6 +59,8 @@ export async function avisarDelCargo(empresa: string, mes: string, prueba: boole
 
 /** C3 · Lo que la persona confirma antes de crear los cargos: cuántos y por cuánto (el servidor lo vuelve a comprobar). */
 export interface Confirmacion { salen: number; cargos_cent: number }
+/** CAN1 · Dejar por enviar una nota cuyo cargo se canceló en GoCardless (el servidor lo mira allí; no crea ningún cargo). */
+export const volverACobrar = (empresa: string, recibo: string) => cobro({ accion: 'volver_a_cobrar', empresa, recibo }, 'No se ha podido volver a cobrar')
 export const enviarCobro = (empresa: string, mes: string, confirmar?: Confirmacion, ids?: string[]) =>
   cobro({ accion: 'enviar', empresa, mes, ...(confirmar ? { confirmar } : {}), ...(ids ? { ids } : {}) }, 'No se ha enviado el cobro')
 
@@ -163,22 +165,29 @@ async function todasLasFilas(consulta: (desde: number, hasta: number) => Promise
 }
 
 export async function leerFrente(cuenta: string, empresa: string, mes: string): Promise<DatosFrente> {
-  const [recibos, susc, clientes, enlaces] = await Promise.all([
+  const [recibos, susc, clientes, enlaces, enPausa, pasos] = await Promise.all([
     todasLasFilas((a, b) => tabla('conta_recibo').select('id, party_id, total_cent, lineas, decision, party(name)').eq('account_id', cuenta).eq('company_id', empresa).eq('mes', mes).order('id').range(a, b), 'los recibos de Sumied'),
-    todasLasFilas((a, b) => tabla('conta_gc_suscripcion').select('gc_id, gc_cliente_id, nombre, proximo_cobro_importe, proximo_cobro_fecha, estado').eq('account_id', cuenta).eq('company_id', empresa)
+    todasLasFilas((a, b) => tabla('conta_gc_suscripcion').select('gc_id, gc_cliente_id, nombre, importe, proximo_cobro_importe, proximo_cobro_fecha, estado').eq('account_id', cuenta).eq('company_id', empresa)
       .gte('proximo_cobro_fecha', `${mes}-01`).lte('proximo_cobro_fecha', finDeMes(mes)).order('gc_id').range(a, b), 'los cobros de GoCardless'),
     todasLasFilas((a, b) => tabla('conta_gc_cliente').select('gc_id, nombre, party_id').eq('account_id', cuenta).eq('company_id', empresa).order('gc_id').range(a, b), 'los clientes de GoCardless'),
     todasLasFilas((a, b) => tabla('conta_gc_enlace').select('gc_cliente_id, party_id, estado').eq('account_id', cuenta).eq('company_id', empresa).order('gc_cliente_id').range(a, b), 'los enlaces con las fichas'),
+    // CAN1 · Lo pausado por Sumied: en pausa no hay próximo cobro, así que va sin el mes, y con su registro.
+    todasLasFilas((a, b) => tabla('conta_gc_suscripcion').select('gc_id, gc_cliente_id').eq('account_id', cuenta).eq('company_id', empresa).eq('estado', 'paused').order('gc_id').range(a, b), 'las suscripciones en pausa'),
+    todasLasFilas((a, b) => tabla('conta_cobro_pausa').select('id, gc_suscripcion_id, accion, estado, creado_at').eq('account_id', cuenta).eq('company_id', empresa).order('id').range(a, b), 'el registro de pausas'),
   ])
+  const deSumied = new Set(pausadasPorSumied(enPausa.map((s) => String(s.gc_id)), pasos.map((p) => ({ suscripcion: String(p.gc_suscripcion_id), accion: String(p.accion), estado: String(p.estado), cuando: String(p.creado_at) }))))
   return {
+    pausados: enPausa.filter((s) => deSumied.has(String(s.gc_id))).map((s) => String(s.gc_cliente_id)),
     recibos: recibos.map((r) => ({ partyId: String(r.party_id), cliente: String((r.party as { name?: string } | null)?.name ?? ''), totalCent: Number(r.total_cent ?? 0), extrasCent: extrasDeLasLineas(r.lineas as unknown[] | null), decision: String(r.decision ?? '') })),
-    suscripciones: susc.map((s) => ({ gcClienteId: String(s.gc_cliente_id), nombre: String(s.nombre ?? ''), importe: Number(s.proximo_cobro_importe ?? 0), fecha: (s.proximo_cobro_fecha as string | null) ?? null, estado: String(s.estado) })),
+    // Al reanudar vuelve la fecha, pero no el importe del próximo cobro hasta la lectura siguiente: vale el de la suscripción.
+    suscripciones: susc.map((s) => ({ gcClienteId: String(s.gc_cliente_id), nombre: String(s.nombre ?? ''),
+      importe: Number(s.proximo_cobro_importe ?? s.importe ?? 0), fecha: (s.proximo_cobro_fecha as string | null) ?? null, estado: String(s.estado) })),
     clientes: clientes.map((c) => ({ gcId: String(c.gc_id), nombre: (c.nombre as string | null) ?? null, partyId: (c.party_id as string | null) ?? null })),
     enlaces: enlaces.map((e) => ({ gcClienteId: String(e.gc_cliente_id), partyId: (e.party_id as string | null) ?? null, estado: String(e.estado) })),
   }
 }
 
-export interface DatosFrente { recibos: ReciboSumied[]; suscripciones: SuscripcionGc[]; clientes: ClienteGc[]; enlaces: EnlaceGc[] }
+export interface DatosFrente { recibos: ReciboSumied[]; suscripciones: SuscripcionGc[]; clientes: ClienteGc[]; enlaces: EnlaceGc[]; /** CAN1 · Los clientes de GoCardless con alguna suscripción pausada por Sumied. */ pausados: string[] }
 
 // ── C5b · El cuadre del cobro ───────────────────────────────────────────────
 //

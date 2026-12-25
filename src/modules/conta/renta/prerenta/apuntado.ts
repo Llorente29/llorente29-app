@@ -7,7 +7,9 @@ import { calculaLasDe, type DeduccionesComunidad } from '@/modules/conta/renta/m
 import type { DeduccionesMadrid } from '@/modules/conta/renta/motor/deduccionesMadrid'
 import type { Parametros } from '@/modules/conta/renta/motor/parametros2025'
 import { edadAlCierre, type PersonaRenta } from '@/modules/conta/renta/mesa/modelo'
+import { leerAgrarias, leerQuiosco, type Quiosco } from './campo'
 import { leerPropias, propiasDe } from './camposComunidad'
+import type { ActividadAgraria } from '@/modules/conta/renta/motor/agrarias'
 
 export type Grupo = 'casa' | 'familia' | 'eficiencia' | 'inversion' | 'otras'
 export const GRUPOS: readonly { clave: Grupo; titulo: string }[] = [
@@ -49,8 +51,8 @@ export const CASILLAS_SI = [
 export type ClaveImporte = (typeof IMPORTES)[number]['clave']
 export type ClaveSi = (typeof CASILLAS_SI)[number]['clave']
 export interface EstudiosHijo { escolaridad?: number; idiomas?: number; uniforme?: number; primerCiclo?: boolean }
-export interface Apuntado { importes: Partial<Record<ClaveImporte, number>>; si: Partial<Record<ClaveSi, true>>; numerosa: 'general' | 'especial' | null; /** Por la persona de la familia. */ estudios: Record<string, EstudiosHijo>; /** Lo que solo pregunta su comunidad (camposComunidad.ts). */ propias: Record<string, number> }
-export const NADA_APUNTADO: Apuntado = { importes: {}, si: {}, numerosa: null, estudios: {}, propias: {} }
+export interface Apuntado { importes: Partial<Record<ClaveImporte, number>>; si: Partial<Record<ClaveSi, true>>; numerosa: 'general' | 'especial' | null; /** Por la persona de la familia. */ estudios: Record<string, EstudiosHijo>; /** Lo que solo pregunta su comunidad (camposComunidad.ts). */ propias: Record<string, number>; /** De quien está en módulos (campo.ts). */ quiosco: Quiosco | null; agrarias: ActividadAgraria[] }
+export const NADA_APUNTADO: Apuntado = { importes: {}, si: {}, numerosa: null, estudios: {}, propias: {}, quiosco: null, agrarias: [] }
 
 export const enMadrid = (comunidad: string | null) => comunidad === 'madrid'
 /** Los que se preguntan a esta persona. */
@@ -67,9 +69,10 @@ export function leerApuntado(x: unknown): Apuntado {
     si: Object.fromEntries(CASILLAS_SI.flatMap((c) => (ss[c.clave] === true ? [[c.clave, true]] : []))),
     numerosa: o.numerosa === 'general' || o.numerosa === 'especial' ? o.numerosa : null,
     estudios: Object.fromEntries(Object.entries(objeto(o.estudios)).map(([id, e]) => { const h = objeto(e); return [id, { escolaridad: importe(h.escolaridad), idiomas: importe(h.idiomas), uniforme: importe(h.uniforme), ...(h.primerCiclo === true ? { primerCiclo: true } : {}) }] })),
-    propias: leerPropias(objeto(o.propias)),
+    propias: leerPropias(objeto(o.propias)), quiosco: leerQuiosco(o.quiosco), agrarias: leerAgrarias(o.agrarias),
   }
 }
+/** Solo las deducciones: el quiosco y el campo se apuntan en su cuadro. */
 export const cuantosApuntados = (a: Apuntado) => Object.keys(a.importes).length + Object.keys(a.si).length + (a.numerosa ? 1 : 0) + Object.keys(a.propias).length
   + Object.values(a.estudios).filter((e) => e.escolaridad || e.idiomas || e.uniforme).length
 

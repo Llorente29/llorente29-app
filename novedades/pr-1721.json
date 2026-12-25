@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1721-1",
+  "pr": 1721,
+  "fecha": "2026-12-25T12:10:38Z",
+  "producto": "sumied",
+  "apartado": "Ingresos en la renta",
+  "frase": "en cada declaración se apuntan los sueldos, bancos, casas, ventas, planes y ayudas de la persona y de su cónyuge, y la pre-renta los cuenta (/conta/renta/declaraciones).",
+  "ruta": null
+ },
+ {
+  "id": "1721-2",
+  "pr": 1721,
+  "fecha": "2026-12-25T12:10:38Z",
+  "producto": "sumied",
+  "apartado": "Conjunta o individual",
+  "frase": "con los ingresos de los dos, la pre-renta compara y dice cuál sale mejor (/conta/renta/declaraciones).",
+  "ruta": null
+ },
+ {
+  "id": "1721-3",
+  "pr": 1721,
+  "fecha": "2026-12-25T12:10:38Z",
+  "producto": "sumied",
+  "apartado": "Pre-renta sin ser autónomo",
+  "frase": "se calcula también a quien solo tiene sueldo, pensión u otros ingresos (/conta/renta/declaraciones).",
+  "ruta": null
+ }
+]

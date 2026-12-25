@@ -64,6 +64,9 @@
 //         clave es de la MISMA cuenta que la conexión y que escribe, y la guarda
 //         en Vault. Solo la administradora o la encargada.
 //
+//   · CAN1 (25/12/2026) · { accion: 'volver_a_cobrar', empresa, recibo }: una nota cuyo cargo se CANCELÓ en GoCardless vuelve a estar por enviar
+//     (./reabrir.ts). Lo mira allí en vivo y no crea ningún cargo; el siguiente va con el intento en la clave de repetición.
+//
 //   · C4 (16/12/2026) · Pausar y reanudar las suscripciones de GoCardless por
 //     tandas (./pausa.ts): { accion: 'pausar' | 'reanudar', empresa,
 //     suscripciones, comprobar? | confirmar: { n, cent } }. Comprobar solo lee.
@@ -80,9 +83,10 @@ import { salirA } from '../_shared/puertaDePruebas.ts'
 import { catalogoYAsignaciones } from '../_shared/cobro/datos.ts'
 import { claveDelRecibo, mesAnterior, prepararRecibo, type LineaDeRecibo, type Recibo, type ReciboAnterior } from '../_shared/cobro/recibo.ts'
 import { facturaDelRecibo, type Fiscal } from '../_shared/cobro/factura.ts'
-import { gocardlessEnElMes, gocardlessLoCobra, leerCancelacion, leerMandatoNuevo, leerReintento, leerRespuestaDeCobro, leerSimulacion, mandatoParaCobrar, mandatosACancelar, peticionDeCobro, peticionDeReintento, peticionDeSimulacion, type Simulacion, type SuscripcionGuardada } from '../_shared/cobro/gocardless.ts'
+import { gocardlessEnElMes, gocardlessLoCobra, leerCancelacion, leerCargo, leerMandatoNuevo, leerReintento, leerRespuestaDeCobro, leerSimulacion, mandatoParaCobrar, mandatosACancelar, peticionDeCobro, peticionDeReintento, peticionDeSimulacion, type Simulacion, type SuscripcionGuardada } from '../_shared/cobro/gocardless.ts'
 import { correoAviso, PLANTILLA_AVISO, type Pendiente } from '../_shared/portal/avisos.ts'
 import { mandar, marcaDe, portalBase } from '../_shared/portal/enviar.ts'
+import { conceptoDelCargo, LETRAS_DEL_CARGO } from '../_shared/cobro/conceptoDelCargo.ts'
 import { euros, type Mes } from '../_shared/tarifa/precio.ts'
 import type { Situacion } from '../_shared/tarifa/lista.ts'
 import { BASES, cabeceras, type Entorno } from '../conta-gocardless-leer/lector.ts'
@@ -93,6 +97,7 @@ import { envioDeExtras, envioDeNotas } from '../_shared/facturaEnvioPiezas.ts'
 import { rematarFacturasDeExtras } from '../_shared/cobro/facturaExtra.ts'
 import { modulosQr } from '../_shared/verifactu/qrServidor.ts'
 import { pausarOReanudar, type ConexionPausa } from './pausa.ts'
+import { volverACobrar } from './reabrir.ts'
 import { loQueSeAprueba, type ReciboCalculado, type SinRecibo, type TodoDelMes } from '../_shared/cobro/aprobacion.ts'
 import { diaDeReintento, reintentoConfirmado } from '../_shared/cobro/reintento.ts'
 import { cargoDeLaNotaExtra } from './extra.ts'
@@ -361,10 +366,10 @@ async function devuelto(admin: any, req: Request, accion: string, empresa: strin
 }
 
 /** Una nota de la lista para enviar (conta_cobro_para_enviar). */
-interface ParaEnviar { id: string; clave: string; numero: string; cliente: string; cobrarCent: number; cargoEl: string | null; mandato: string | null; gcCliente: string | null; fila: Fila }
+interface ParaEnviar { id: string; clave: string; numero: string; cliente: string; cobrarCent: number; cargoEl: string | null; mandato: string | null; gcCliente: string | null; intento: number; fila: Fila }
 const paraEnviar = (x: Fila): ParaEnviar => ({ id: String(x.id), clave: String(x.clave), numero: String(x.numero ?? ''), cliente: String(x.cliente ?? ''),
   cobrarCent: Number(x.cobrar_cent), cargoEl: x.cargo_el ? String(x.cargo_el) : null, mandato: x.mandato_gc_id ? String(x.mandato_gc_id) : null,
-  gcCliente: x.gc_cliente_id ? String(x.gc_cliente_id) : null, fila: x })
+  gcCliente: x.gc_cliente_id ? String(x.gc_cliente_id) : null, intento: Number(x.intento ?? 0), fila: x })
 
 /**
  * C3 · La conexión con la que se crean cargos. En pruebas, la de siempre. En real, tres cosas a la vez: el interruptor de la
@@ -397,6 +402,14 @@ async function leerEnVivo(entorno: Entorno, token: string, gcCliente: string, me
   ])
   if (!rs.ok || !rp.ok) throw new Error(`GoCardless no ha contestado al leer el cliente (${rs.status}/${rp.status})`)
   return { subs: leerSuscripciones(await rs.json()), cargos: leerCargos(await rp.json()) }
+}
+
+/** CAN1 · Cómo está ahora en GoCardless un cargo que ya existía; null si no se ha podido leer (la lectura siguiente lo pone al día). */
+async function comoEsta(entorno: Entorno, token: string, cobro: string) {
+  try {
+    const r = await fetch(`${BASES[entorno]}/payments/${encodeURIComponent(cobro)}`, { headers: cabeceras(token) })
+    return leerCargo(r.status, await r.json().catch(() => null), cobro)
+  } catch { return null }
 }
 
 /** C3 · Los frenos de cada nota del mes, de cinco en cinco. Si no se puede leer a un cliente, su nota se para (nunca «sale» a ciegas). */
@@ -461,10 +474,9 @@ Deno.serve(async (req) => {
   const accion = String(cuerpo.accion ?? '')
   if (!UUID.test(empresa)) return json(400, { error: 'Falta la empresa.' })
 
-  const { data: co } = await admin.from('company').select('account_id, legal_name, trade_name').eq('id', empresa).maybeSingle()
+  const { data: co } = await admin.from('company').select('account_id').eq('id', empresa).maybeSingle()
   if (!co) return json(404, { error: 'La empresa no existe.' })
   const cuenta = String((co as Fila).account_id)
-  const nombreEmpresa = String((co as Fila).trade_name || (co as Fila).legal_name || 'la empresa')
 
   // ¿Quién llama? El cron (solo para «seguir») o una persona administradora o encargada de la cuenta.
   const secreto = Deno.env.get('CRON_SECRET') ?? ''
@@ -524,6 +536,19 @@ Deno.serve(async (req) => {
     }
     if (accion === 'simular') return await simular(admin, empresa, cuenta, cuerpo)
     if (DEVUELTO.includes(accion)) return await devuelto(admin, req, accion, empresa, cuenta, cuerpo, quien)
+    // CAN1 · «Volver a cobrar» una nota cuyo cargo se canceló en GoCardless: solo lee allí; la nota queda por enviar.
+    if (accion === 'volver_a_cobrar') {
+      const recibo = String(cuerpo.recibo ?? '')
+      if (!UUID.test(recibo)) return json(400, { error: 'Falta la nota.' })
+      const { data: sec, error: eS } = await admin.rpc('conta_gocardless_secreto', { p_company: empresa })
+      if (eS) throw new Error(`No se ha podido leer la conexión: ${eS.message}`)
+      const s = (sec as { entorno: Entorno; token: string }[] | null)?.[0]
+      if (!s?.token) return json(400, { error: 'Esta empresa no tiene conectada su cuenta de GoCardless.' })
+      const puerta = salirA(!(await cuentaPuedeSalir(admin, cuenta)), s.entorno)
+      if (!puerta.sale) return json(400, { error: puerta.porque })
+      const r = await volverACobrar(admin, empresa, recibo, { entorno: s.entorno, base: BASES[s.entorno], cabeceras: cabeceras(s.token) }, quien)
+      return json(r.status, r.body)
+    }
     if (accion === 'clave_cobro') return await guardarClaveCobro(admin, empresa, cuerpo, quien)
     // TE3b · El cargo de la nota de un trabajo extra («ahora, aparte»): aparte del cobro del mes, con su candado y los cerrojos del real del C3.
     if (accion === 'extra_puede' || accion === 'extra_comprobar' || accion === 'extra_enviar') {
@@ -646,6 +671,14 @@ Deno.serve(async (req) => {
       if (cx.entorno === 'real' && !confirmacionCuadra(resumen, cuerpo.confirmar as Fila | null)) {
         return json(409, { error: `Desde que comprobaste ha cambiado algo: ahora serían ${resumen.frase} No se ha creado ningún cargo: vuelve a comprobar y confirma.`, resumen })
       }
+      // Los trabajos sueltos sumados a la nota no llevan marca en la línea: se reconocen por su conta_linea. Se lee antes de crear ningún cargo.
+      const idsLinea = [...new Set(frenos.flatMap((f) => (lineas.get(f.n.id) ?? []).map((l) => String(l.asignacionId ?? '').replace(/^linea:/, ''))))].filter((x) => /^[0-9a-f-]{36}$/i.test(x))
+      const sueltos = new Set<string>()
+      for (let i = 0; i < idsLinea.length; i += 100) {
+        const { data: sl, error: eS } = await admin.from('conta_linea').select('id').eq('company_id', empresa).eq('tipo', 'suelto').in('id', idsLinea.slice(i, i + 100))
+        if (eS) throw new Error(`No se han podido leer los conceptos de las notas: ${eS.message}`)
+        for (const x of (sl ?? []) as Fila[]) sueltos.add(String(x.id))
+      }
       let enviados = 0; let unidos = 0; let euroCent = 0
       const fallos: string[] = []
       const apuntar = async (rpc: 'conta_cobro_enviado' | 'conta_cobro_unido', n: ParaEnviar, cobro: string, estado: string | null, cargoEl: string | null) => {
@@ -664,7 +697,9 @@ Deno.serve(async (req) => {
         let p
         try {
           // En pruebas, «lo antes posible»: la demo ve el cobro entero sin esperar al día de cargo. En real, el día de su cliente.
-          p = peticionDeCobro(recibo, n.cobrarCent, String(n.mandato), cx.entorno === 'pruebas' ? null : n.cargoEl, `Servicios de ${nombreEmpresa}`, n.numero)
+          // El texto, el de la nota y la factura: los mismos conceptos y el mes de los servicios.
+          const concepto = conceptoDelCargo(lineas.get(n.id) ?? [], sueltos, mes, LETRAS_DEL_CARGO - `${n.numero} · `.length)
+          p = peticionDeCobro(recibo, n.cobrarCent, String(n.mandato), cx.entorno === 'pruebas' ? null : n.cargoEl, concepto, n.numero, n.intento)
         } catch (e) {
           await admin.rpc('conta_cobro_no_enviado', { p_recibo: n.id, p_frase: e instanceof Error ? e.message : String(e), p_por_name: quien }); fallos.push('no cuadra'); continue
         }
@@ -678,9 +713,13 @@ Deno.serve(async (req) => {
           if (respuesta.tipo !== 'reintentar') break
         }
         if (respuesta && (respuesta.tipo === 'creado' || respuesta.tipo === 'ya_estaba')) {
-          if (await apuntar('conta_cobro_enviado', n, respuesta.cobroId, respuesta.tipo === 'creado' ? respuesta.estado : null, respuesta.tipo === 'creado' ? respuesta.cargoEl : null)) {
-            enviados++; euroCent += n.cobrarCent
-          }
+          // CAN1 · «Ya estaba»: el cargo se creó antes y la respuesta se perdió. Puede haberse cancelado entre medias: se mira cómo está, y no se cuenta como enviado.
+          const ya = respuesta.tipo === 'ya_estaba' ? await comoEsta(cx.entorno, cx.cobro, respuesta.cobroId) : null
+          const hecho = await apuntar('conta_cobro_enviado', n, respuesta.cobroId, respuesta.tipo === 'creado' ? respuesta.estado : ya?.estado ?? null, respuesta.tipo === 'creado' ? respuesta.cargoEl : ya?.cargoEl ?? null)
+          if (hecho && ya?.estado === 'cancelled') {
+            const porque = 'Su cargo está cancelado en GoCardless: no se cobra. Para cobrarla, pulsa «Volver a cobrar» en «Cómo va cada recibo».'
+            await admin.rpc('conta_cobro_no_enviado', { p_recibo: n.id, p_frase: porque, p_por_name: quien }); fallos.push(porque)
+          } else if (hecho) { enviados++; euroCent += n.cobrarCent }
         } else if (respuesta) {
           await admin.rpc('conta_cobro_no_enviado', { p_recibo: n.id, p_frase: respuesta.frase, p_por_name: quien })
           fallos.push(respuesta.frase)

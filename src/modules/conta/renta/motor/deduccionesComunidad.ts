@@ -8,112 +8,22 @@
 //   Murcia                 DLeg 1/2010, art. 1 (BOE-A-2011-10542)
 //   Cantabria              DLeg 62/2008, art. 2 (BOCT-c-2008-90028)
 //   Andalucía              Ley 5/2021, arts. 9 a 22 quater (BOE-A-2021-17915)
+//   Aragón, Asturias, Baleares, Canarias y La Rioja, en deduccionesComunidad5.ts
 //
 // Aquí se comprueba lo que depende de números: edad, grado de discapacidad, bases, hijos e incompatibilidades. Los demás requisitos (fianza,
 // convivencia, inscripción de la entidad…) los comprueba quien prepara la renta: apuntar el dato es decir que se cumplen.
 // Cada línea lleva su artículo y no una casilla: el modelo de 2026 no se publica hasta marzo de 2027.
 //
 // Lo que NO está y se apunta a mano en «Otras deducciones de su comunidad»: Murcia, punto de recarga (la ley no dice el porcentaje); Cantabria,
-// lo que quedó pendiente de otros años; Castilla y León, lo pendiente de hasta 2022; Cataluña, alquiler de víctimas de violencia machista (612-11) y
-// talidomida (612-13); Valencia, bicicleta y patinete eléctricos (letra y), ayudas a la rehabilitación de barrios (letra m, 2.º) y las extraordinarias por la dana.
+// lo que quedó pendiente de otros años; Castilla y León, lo pendiente de hasta 2022; Valencia, las extraordinarias por la dana.
 
-const r = (x: number) => Math.round(x + 1e-9)
-const euros = (x: number) => `${(x / 100).toLocaleString('es-ES', { useGrouping: 'always' } as Intl.NumberFormatOptions)} €`
-/** Un porcentaje de lo pagado, con su base y su deducción máximas. */
-const pct = (x: number, tanto: number, maximo = Infinity, base = Infinity) => Math.min(r((Math.min(x, base) * tanto) / 100), maximo)
+import { calcularAragon, calcularAsturias, calcularBaleares, calcularCanarias, calcularRioja } from './deduccionesComunidad5'
+import {
+  Cuaderno, deParto, enOrden, euros, mesesDeTresACuatro, nacidoEn, parte, parteDelAnioConMenosDeTres, pct, suma, type ContextoComunidad, type DeduccionesComunidad, type FamiliarComunidad, type LineaComunidad,
+} from './cuadernoComunidad'
 
-export interface DeduccionesComunidad {
-  /** Lo apuntado: importes en céntimos, cuántos son, y 1 si es que sí. Las claves, en prerenta/camposComunidad.ts. */
-  propias: Readonly<Record<string, number>>
-  /** Alquiler pagado por la vivienda habitual. */
-  alquiler?: number
-  numerosa?: 'general' | 'especial'
-  /** Está solo con dos hijos y sin pensión de alimentos. */
-  soloConDosHijos?: boolean
-  /** Tiene cónyuge y declaran por separado: lo que da derecho a los dos va a medias. */
-  conConyuge?: boolean
-  /** Las bases imponibles del otro progenitor y de los hijos; sin saberlas, no se cuenta lo que las mira. */
-  otrasBases?: number
-}
-export interface FamiliarComunidad { edad: number; grado?: number; parte?: number; /** AAAA-MM-DD. */ nacimiento?: string }
-export interface ContextoComunidad {
-  ejercicio: number
-  conjunta: boolean
-  /** Las del declarante y, en una conjunta, la del cónyuge. */
-  edades: readonly number[]
-  grados: readonly number[]
-  hijos: readonly FamiliarComunidad[]
-  mayores: readonly FamiliarComunidad[]
-  /** General y del ahorro. */
-  baseImponible: number
-  baseLiquidable: number
-  /** El mínimo personal y familiar autonómico (0520), y la parte de los descendientes. */
-  minimo: number
-  minimoHijos: number
-  /** El mínimo personal y familiar estatal (0519), y la base imponible del ahorro. */
-  minimoEstatal: number
-  baseAhorro: number
-  /** La deducción estatal del coche eléctrico (0607). */
-  estatalCoche: number
-  cuotaIntegra: number
-  cuotaEstatal: number
-  /** Tipos medios generales, estatal más autonómico, en centésimas. */
-  tipoMedio: number
-  /** Lo demás que resta de la cuota autonómica. */
-  otrasDeducciones: number
-}
-export interface LineaComunidad { casilla: string; importe: number; como: string }
-
-class Cuaderno {
-  readonly out: LineaComunidad[] = []
-  readonly nombre: string
-  readonly d: DeduccionesComunidad
-  readonly c: ContextoComunidad
-  readonly reparto: number
-  /** El mayor grado de discapacidad de quien declara. */
-  readonly grado: number
-  constructor(nombre: string, d: DeduccionesComunidad, c: ContextoComunidad) {
-    this.nombre = nombre; this.d = d; this.c = c
-    this.reparto = d.conConyuge && !c.conjunta ? 0.5 : 1
-    this.grado = Math.max(0, ...c.grados)
-  }
-  /** Lo apuntado con esa clave; 0 si no hay nada. */
-  de = (clave: string) => Math.max(0, this.d.propias[clave] ?? 0)
-  /** `no`: por qué no le corresponde. Lo que da cero no se escribe. */
-  pon(articulo: string, importe: number, que: string, no: string | null | false = null) {
-    if (importe <= 0) return
-    this.out.push({ casilla: `${this.nombre}, ${articulo}`, importe: no ? 0 : r(importe), como: no ? `${que}: no le corresponde, ${no}` : `${que} (${articulo})` })
-  }
-  /** Por qué no toca, si la cifra pasa del límite de la individual o de la conjunta. */
-  pasa(cifra: number, individual: number, conjunta: number, que = 'su base imponible') { const l = this.c.conjunta ? conjunta : individual; return cifra > l ? `${que} pasa de ${euros(l)}` : null }
-  queda = () => Math.max(0, this.c.cuotaIntegra - this.c.otrasDeducciones - this.out.reduce((s, x) => s + x.importe, 0))
-  alguno = (f: (edad: number) => boolean) => this.c.edades.some(f)
-}
-const parte = (x: FamiliarComunidad) => x.parte ?? 1
-const suma = <T>(xs: readonly T[], f: (x: T, i: number) => number) => xs.reduce((s, x, i) => s + f(x, i), 0)
-/** Los hijos en su orden, el mayor primero, como en el mínimo por descendientes. */
-const enOrden = (hijos: readonly FamiliarComunidad[]) => [...hijos].sort((a, b) => b.edad - a.edad)
-const nacidoEn = (x: FamiliarComunidad, c: ContextoComunidad) => c.ejercicio - x.edad
-/** Nacieron este año el mismo día que otro. */
-const deParto = (x: FamiliarComunidad, c: ContextoComunidad) => (x.edad === 0 ? c.hijos.filter((y) => y === x || (y.edad === 0 && !!x.nacimiento && y.nacimiento === x.nacimiento)).length : 0)
-
-const dia = (y: number, m: number, d: number) => Date.UTC(y, m - 1, d) / 86_400_000
-/** Qué parte del año tuvo menos de tres. Sin su fecha, todo el año hasta el que los cumple, que no cuenta. */
-export function parteDelAnioConMenosDeTres(x: FamiliarComunidad, ejercicio: number): number {
-  const f = /^(\d{4})-(\d\d)-(\d\d)$/.exec(x.nacimiento ?? '')
-  if (!f) return x.edad < 3 ? 1 : 0
-  const [y, m, d] = f.slice(1).map(Number), inicio = dia(ejercicio, 1, 1), fin = dia(ejercicio + 1, 1, 1)
-  return Math.max(0, Math.min(fin, dia(y + 3, m, d)) - Math.max(inicio, dia(y, m, d))) / (fin - inicio)
-}
-/** En cuántos meses del año acaba el mes con tres o cuatro años cumplidos. */
-export function mesesDeTresACuatro(x: FamiliarComunidad, ejercicio: number): number {
-  const f = /^(\d{4})-(\d\d)-(\d\d)$/.exec(x.nacimiento ?? '')
-  if (!f) return x.edad === 4 ? 12 : 0
-  const [y, m, d] = f.slice(1).map(Number)
-  let n = 0
-  for (let k = 1; k <= 12; k++) { const ultimo = dia(ejercicio, k + 1, 1) - 1; if (ultimo >= dia(y + 3, m, d) && ultimo < dia(y + 5, m, d)) n++ }
-  return n
-}
+export { mesesDeTresACuatro, parteDelAnioConMenosDeTres }
+export type { ContextoComunidad, DeduccionesComunidad, FamiliarComunidad, LineaComunidad }
 
 // ── Cataluña ──
 function cataluna(q: Cuaderno) {
@@ -123,7 +33,11 @@ function cataluna(q: Cuaderno) {
   if (d.alquiler) {
     const familia = !!d.numerosa || !!de('monoparental')
     const alguna = q.alguno((e) => e <= 35) || !!de('paro') || q.grado >= 65 || (!!de('esViudo') && q.alguno((e) => e >= 65))
-    q.pon('art. 612-3', pct(d.alquiler, 10, familia || c.conjunta ? 1_000_00 : 500_00), `Alquiler de la vivienda habitual: 10 %, máximo ${familia || c.conjunta ? '1.000' : '500'} €`,
+    // Un mismo alquiler no va en las dos: la que más quita. La de violencia machista mira lo mismo sin pedir edad ni familia.
+    const mas = q.grado >= 65 || c.hijos.some((x) => x.edad < 18), general = pct(d.alquiler, 10, familia || c.conjunta ? 1_000_00 : 500_00)
+    const violencia = de('violencia') ? pct(d.alquiler, mas ? 25 : 20, mas ? 1_200_00 : 1_000_00) : 0, neta = c.baseImponible - c.minimo
+    if (violencia && neta <= 30_000_00) q.pon('art. 612-11', violencia, `Alquiler de una víctima de violencia machista: ${mas ? '25 %, máximo 1.200' : '20 %, máximo 1.000'} €`)
+    else q.pon('art. 612-3', general, `Alquiler de la vivienda habitual: 10 %, máximo ${familia || c.conjunta ? '1.000' : '500'} €`,
       !familia && !alguna ? 'pide 35 años o menos, medio año en paro, discapacidad del 65 %, viudedad con 65 años, o familia numerosa o monoparental' : q.pasa(c.baseImponible - c.minimo, 30_000_00, 45_000_00, 'su base menos el mínimo personal y familiar'))
   }
   q.pon('art. 612-4', pct(de('rehabilitacion'), 1.5, Infinity, 9_040_00), 'Rehabilitar la vivienda habitual: 1,5 %, base máxima 9.040 €')
@@ -134,6 +48,7 @@ function cataluna(q: Cuaderno) {
   q.pon('art. 612-9', Math.min(pct(de('empresasNuevas'), 40) + pct(de('empresasUniversidad'), 50), 12_000_00), 'Acciones de empresas nuevas: 40 %, o 50 % si son de universidades, máximo 12.000 €')
   if (de('dosPagadores')) q.pon('art. 612-10', c.cuotaIntegra - c.cuotaEstatal, 'Obligado a declarar por tener más de un pagador: lo que la cuota catalana pasa de la estatal')
   q.pon('art. 612-12', pct(de('cooperativas'), 20, 3_000_00), 'Aportaciones a cooperativas agrarias y de vivienda: 20 %, máximo 3.000 €')
+  q.pon('art. 612-13', (de('ayudaTalidomida') * c.tipoMedio) / 10_000, 'Ayuda por la talidomida: su importe por los tipos medios')
   q.pon('art. 612-14', pct(de('bosques'), 15, pct(c.cuotaIntegra, 5)), 'Inversiones en terrenos forestales: 15 %, hasta el 5 % de la cuota')
   q.pon('art. 612-15', de('celiacos') * 250_00 * q.reparto, 'Celíacos en la familia: 250 € por cada uno, a medias con el cónyuge')
 }
@@ -239,6 +154,7 @@ function valenciana(q: Cuaderno) {
   pon('k', (x) => pct(de('compraJoven'), 5) * x, 'Primera vivienda antes de cumplir los 36: 5 % de lo pagado', general, q.alguno((e) => e <= 35) ? null : 'es hasta los 35 años')
   pon('l', (x) => pct(de('compraDiscapacidad'), 5) * x, 'Vivienda de quien tiene discapacidad: 5 % de lo pagado', general, q.grado >= 33 ? null : 'pide discapacidad del 65 %, o del 33 % si es intelectual o mental')
   if (de('ayudaVivienda') && !de('compraJoven') && !de('compraDiscapacidad')) q.pon('art. 4.Uno.m', 112_00, 'Vivienda pagada con ayudas de la Generalitat: 112 €')
+  if (!de('compraJoven') && !de('compraDiscapacidad')) q.pon('art. 4.Uno.m.2.º', (de('ayudaBarrio') * c.tipoMedioAutonomico) / 10_000, 'Ayudas para rehabilitar su casa en un barrio en renovación: su importe por el tipo medio autonómico')
   if (d.alquiler) {
     const cuantas = Math.min((q.alguno((e) => e <= 35) ? 1 : 0) + (q.grado >= 65 ? 1 : 0), 2), [t, m] = [[20, 800_00], [25, 950_00], [30, 1_100_00]][cuantas]
     pon('n', (x) => pct(d.alquiler!, t, m * q.reparto * x), `Alquiler de la vivienda habitual: ${t} %, máximo ${euros(m)}${q.reparto < 1 ? ' entre los dos' : ''}`)
@@ -259,6 +175,7 @@ function valenciana(q: Cuaderno) {
   const accesible = Math.min(de('obrasAccesibilidad'), 5_500_00)
   pon('w', (x) => (pct(accesible, 50) + pct(Math.min(de('obras'), 5_500_00 - accesible), 20)) * x, 'Obras en la vivienda habitual: 20 %, o 50 % las de accesibilidad, base máxima 5.500 €')
   q.pon('art. 4.Uno.x', pct(de('abonoCultural'), 21, Infinity, 165_00), 'Abono cultural: 21 %, base máxima 165 €', bl >= 50_000_00 ? 'su base liquidable llega a 50.000 €' : null)
+  pon('y', () => pct(de('bicicleta'), 10), 'Bicicleta o patinete eléctricos: 10 %')
   q.pon('art. 4.Uno.z', pct(de('empresasNuevas'), 30, 6_600_00) + pct(de('empresasInnovadoras'), 45, 15_000_00), 'Acciones de empresas nuevas: 30 % hasta 6.600 €, o 45 % hasta 15.000 € si son innovadoras')
   if (de('despoblacion')) {
     // Lo de más por hijo no se suma a las letras a, b y c por el mismo hijo.
@@ -522,6 +439,11 @@ const DE: Readonly<Record<string, { nombre: string; desde: number; calcula: (q: 
   MURCIA: { nombre: 'Murcia', desde: 2026, calcula: murcia },
   CANTABRIA: { nombre: 'Cantabria', desde: 2026, calcula: cantabria },
   ANDALUCIA: { nombre: 'Andalucía', desde: 2026, calcula: andalucia },
+  ARAGON: { nombre: 'Aragón', desde: 2026, calcula: calcularAragon },
+  ASTURIAS: { nombre: 'Asturias', desde: 2026, calcula: calcularAsturias },
+  BALEARES: { nombre: 'Illes Balears', desde: 2026, calcula: calcularBaleares },
+  CANARIAS: { nombre: 'Canarias', desde: 2026, calcula: calcularCanarias },
+  LA_RIOJA: { nombre: 'La Rioja', desde: 2026, calcula: calcularRioja },
 }
 /** Si el motor calcula las de esa comunidad en ese ejercicio. `comunidad`: como en mesa/comunidades.ts o en mayúsculas. */
 export const calculaLasDe = (comunidad: string | null, ejercicio: number) => { const x = DE[(comunidad ?? '').toUpperCase()]; return !!x && ejercicio >= x.desde }

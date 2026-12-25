@@ -1,0 +1,10 @@
+# BANCOS · Un movimiento enlazado con varios asientos, y los 12 cobros de QBO. Rama claude/project-thread-dpboid. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   1400  AÑADE la columna bank_match.parte (1 en todo) y dos funciones; CAMBIA EN CALIENTE cinco funciones de Bancos, misma firma y con respaldo (cabecera «-- cambia:»);
+#         y SUSTITUYE el índice «un movimiento, un casado» por «un movimiento, una vez cada parte» (cabecera «-- destruye:»). No toca datos.
+#   1410  DATOS de QBO: enlaza 12 cobros (del 11/11 al 13/12, 3.365,81 €) con los 33 asientos que ya tenían. No crea ni cambia ninguno, y nada sale a ERP10.
+#         Para si algo no está como se midió el 25/12. AUTORIZO con su nombre. Encargo de Julio del 25/12 (el 4T completo y conciliado).
+# Nada en el camino del pedido. Nada a clientes. Con vuelta atrás, primero la 1410.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dpboid.sql
+supabase/migrations/20261225T1400_vq3xsd_banco_varios_asientos.sql
+supabase/migrations/20261225T1410_vq3xsd_qbo_cobros_en_varios_asientos.sql

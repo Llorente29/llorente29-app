@@ -1,0 +1,8 @@
+{
+ "_que": "CAN1 · una columna nueva con valor por defecto en conta_recibo y una función interna nueva; cuatro funciones cambiadas en caliente, misma firma y con respaldo. Nada en el camino del pedido.",
+ "medido": "2026-12-25T11:00Z",
+ "tanda": {
+  "supabase/migrations/20261225T1300_axlqqw_can1_volver_a_cobrar.sql": "01cd0ff9a702ef65cc34f0280c9f98c0"
+ },
+ "contexto": {"tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": {"tablas": [], "funciones": []}, "usos": {}, "registro": []}
+}

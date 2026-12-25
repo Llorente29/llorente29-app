@@ -59,10 +59,10 @@ describe('G05 · Revisar el cobro', () => {
     expect(avisoDeEnvio([{ cent: 14520 }], 2, '2026-12', 'Gestoría Demo, S.L.', '2026-12-04')).toEqual({
       titulo: '¿Enviamos el cobro de diciembre?', seCobraA: '1 cliente', enTotal: '145,20 €', desde: 'Gestoría Demo, S.L. · GoCardless',
       avisoAlCliente: 'El que ya se le mandó con su nota: sin él no se carga', cargo: '4 de diciembre',
-      nota: 'Quedan 2 recibos por enviar: los puedes enviar después desde aquí. Mientras GoCardless no lo mande al banco, cualquier cobro se puede parar desde la ficha del cliente.',
+      nota: 'Quedan 2 recibos por enviar: los puedes enviar después desde aquí. Un cobro ya enviado no se para desde Sumied: se cancela en GoCardless, antes de que lo mande al banco.',
     })
-    expect(avisoDeEnvio([{ cent: 100 }, { cent: 200 }], 0, '2026-12', 'X', '2026-12-04')).toMatchObject({ seCobraA: '2 clientes', enTotal: '3,00 €', nota: expect.stringMatching(/^Mientras/) })
-    expect(avisoDeEnvio([{ cent: 100 }], 0, '2026-12', 'X', '2026-12-04', 1)?.nota).toMatch(/^Hay 1 parado: no se cobra hasta arreglarlo\. Mientras/)
+    expect(avisoDeEnvio([{ cent: 100 }, { cent: 200 }], 0, '2026-12', 'X', '2026-12-04')).toMatchObject({ seCobraA: '2 clientes', enTotal: '3,00 €', nota: expect.stringMatching(/^Un cobro ya enviado no se para desde Sumied/) })
+    expect(avisoDeEnvio([{ cent: 100 }], 0, '2026-12', 'X', '2026-12-04', 1)?.nota).toMatch(/^Hay 1 parado: no se cobra hasta arreglarlo\. Un cobro ya enviado/)
     expect(avisoDeEnvio([], 3, '2026-12', 'X', '2026-12-04')).toBeNull()
   })
 })

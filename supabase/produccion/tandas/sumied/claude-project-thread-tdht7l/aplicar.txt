@@ -1,0 +1,10 @@
+# QBO · la tarjeta de crédito, el cargo de viajes de 450,00 del 11/11/2026. Rama claude/project-thread-tdht7l. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   1605  DATOS de QBO: apunta el pago y lo concilia, a la cuenta de la agencia, como el del 05/10 (Julio, 25/12). AUTORIZO con su nombre.
+#         El gasto lo pone su factura, que falta. Para si algo no está como se dejó. Sale después solo a ERP10.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/qbo-tarjeta-viaje-tdht7l.sql
+supabase/migrations/20261225T1605_tdht7l_tarjeta_qbo_viaje.sql
+sin-vuelta-atras: supabase/migrations/20261225T1605_tdht7l_tarjeta_qbo_viaje.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace en Bancos.
+esperado: qbo-tarjeta-viaje-tdht7l · cargo de viajes sin conciliar = 0
+esperado: qbo-tarjeta-viaje-tdht7l · movimientos de la tarjeta · cuántos · suma = como antes

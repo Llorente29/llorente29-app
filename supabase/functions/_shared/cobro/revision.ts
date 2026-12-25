@@ -161,6 +161,6 @@ export function avisoDeEnvio(marcadas: readonly { cent: number }[], quedan: numb
     cargo: fechaLarga(cargoEl),
     nota: `${quedan > 0 ? `${quedan === 1 ? 'Queda 1 recibo' : `Quedan ${miles(quedan)} recibos`} por enviar: ${quedan === 1 ? 'lo puedes' : 'los puedes'} enviar después desde aquí. ` : ''}`
       + `${parados > 0 ? `${parados === 1 ? 'Hay 1 parado' : `Hay ${miles(parados)} parados`}: no se cobra${parados === 1 ? '' : 'n'} hasta arreglarlo${parados === 1 ? '' : 's'}. ` : ''}`
-      + 'Mientras GoCardless no lo mande al banco, cualquier cobro se puede parar desde la ficha del cliente.',
+      + 'Un cobro ya enviado no se para desde Sumied: se cancela en GoCardless, antes de que lo mande al banco.',
   }
 }

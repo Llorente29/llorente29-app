@@ -39,6 +39,11 @@ import { SE_COBRA, type Situacion } from '../tarifa/lista.ts'
 /** Más de esto de cambio en el total (en tanto por uno) y el recibo se aprueba uno a uno, con un clic. */
 export const UMBRAL_DE_CAMBIO = 0.30
 
+/** CAN1 · La clave de repetición con la que se pide el cargo: la del recibo y, si se vuelve a cobrar tras cancelarse su cargo, con el intento detrás. */
+export const claveDelCargo = (claveRecibo: string, intento: number): string => {
+  if (!Number.isInteger(intento) || intento < 0) throw new Error('El intento del cargo no es un número válido: no se envía.')
+  return intento === 0 ? claveRecibo : `${claveRecibo}:r${intento}`
+}
 /** La clave única de un recibo: la misma en la base y en GoCardless (menos de 128 caracteres). */
 export const claveDelRecibo = (empresaId: string, clienteId: string, mes: Mes): string => `recibo:${empresaId}:${clienteId}:${mes}`
 

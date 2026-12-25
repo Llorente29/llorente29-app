@@ -98,6 +98,8 @@ export type Intro =
  * Qué hace Intro (como ERP10, contabiliza la línea):
  *   · contabilizado: si algo cambió, modificar (el mismo número); si no, nada (baja a la siguiente);
  *   · apartado: nada, y por qué;
+ *   · lo propuesto ya está apuntado (en uno o en varios asientos): enlazarlo, sin subcuenta ni analítica: no se crea nada. Con
+ *     varios y una subcuenta escrita a mano, nada, y por qué: saldría apuntado dos veces;
  *   · sin subcuenta: nada, y qué falta;
  *   · la subcuenta que propone Sumied, con su propuesta lista: contabilizar lo propuesto (si paga una factura, la deja
  *     pagada), con el concepto y la analítica de la línea;
@@ -114,6 +116,12 @@ export function queHaceIntro(m: MovimientoBanco, ed: LineaEd, original: LineaEd,
     if (ed.marca !== original.marca) cambios.marca = ed.marca ?? ''
     if (ed.plataforma !== original.plataforma) cambios.plataforma = ed.plataforma ?? ''
     return Object.keys(cambios).length ? { que: 'modificar', cambios } : { que: 'nada', porque: null }
+  }
+  const propuesto = m.propuesta?.destino as unknown as Destino | null | undefined
+  if ((propuesto?.tipo === 'asientos' || (propuesto?.tipo === 'asiento' && !ed.cuenta)) && confirmable(m)) {
+    if (m.propuesta?.motor !== MOTOR_BANCOS) return { que: 'recalcular' }
+    if (ed.cuenta) return { que: 'nada', porque: 'Ya está apuntado en varios asientos: deja la subcuenta vacía y se enlaza con ellos. Si es otra cosa, dilo en Bancos.' }
+    return { que: 'propuesta', destino: propuesto }
   }
   if (!ed.cuenta) return { que: 'nada', porque: 'Falta la subcuenta: escríbela o búscala con F4.' }
   const ana = analiticaDelDestino(ed)

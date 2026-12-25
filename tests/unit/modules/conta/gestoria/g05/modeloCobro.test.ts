@@ -43,9 +43,9 @@ describe('G05 · T4 · Revisar el cobro, sin pintar', () => {
     expect(m.enviado).toBe(true)
     expect(m.enviadoTexto).toBe('Enviado el 1 de diciembre a las 10:42 por Persona Prueba · cargo el día 4')
     expect(m.seguimiento).toEqual([
-      { id: 'a', cliente: 'Cliente Cobrado', importe: '60,50 €', estado: 'Facturado', detalle: '4 de diciembre', tono: 'bien', factura: '2026/1/141', nota: '—' },
-      { id: 'b', cliente: 'Cliente Devuelto', importe: '96,80 €', estado: 'Devuelto', detalle: 'No se ha podido cobrar', tono: 'mal', factura: 'Sin factura · pasa a «Te deben»', nota: '—' },
-      { id: 'c', cliente: 'Cliente En Banco', importe: '48,40 €', estado: 'En el banco', detalle: 'Su banco aún no ha respondido', tono: 'aviso', factura: 'Cuando se cobre', nota: '—' },
+      { id: 'a', cliente: 'Cliente Cobrado', importe: '60,50 €', estado: 'Facturado', detalle: '4 de diciembre', tono: 'bien', factura: '2026/1/141', nota: '—', volverACobrar: false },
+      { id: 'b', cliente: 'Cliente Devuelto', importe: '96,80 €', estado: 'Devuelto', detalle: 'No se ha podido cobrar', tono: 'mal', factura: 'Sin factura · pasa a «Te deben»', nota: '—', volverACobrar: false },
+      { id: 'c', cliente: 'Cliente En Banco', importe: '48,40 €', estado: 'En el banco', detalle: 'Su banco aún no ha respondido', tono: 'aviso', factura: 'Cuando se cobre', nota: '—', volverACobrar: false },
     ])
     expect(m.cifras.map((c) => `${c.titulo} ${c.valor} ${c.detalle}`)).toEqual(['Cobrados 1 60,50 €', 'Facturas 1 con Verifactu', 'En el banco 1 48,40 €', 'Devueltos 1 96,80 €'])
     expect(m.pasosHechos).toBe(2)
@@ -94,6 +94,15 @@ describe('G05 · T4 · Revisar el cobro, sin pintar', () => {
       expect([m.enviado, porMandar(m)]).toEqual([false, ['2', '3']])
       expect(partes(m)).toEqual(['2 por enviar 10600', '1 cancelado en GoCardless 5300'])
       expect(m.cifras.map((c) => c.titulo)).toContain('Cancelados')
+      expect(m.seguimiento.map((s) => [s.id, s.volverACobrar])).toEqual([['1', true]])
+    })
+    it('CAN1 · «Volver a cobrar» sale solo en el cancelado con su nota; al volver, esa nota está otra vez por enviar', () => {
+      const con = (o: Partial<FilaRecibo>) => modeloCobro(datos([nota('1', 5300, o), nota('2', 8480, { estado: 'enviado' })], true), E, '2026-12')
+      const sale = (o: Partial<FilaRecibo>) => con(o).seguimiento.find((s) => s.id === '1')?.volverACobrar ?? null
+      for (const estado of ['enviado', 'en_el_banco', 'cobrado', 'facturado', 'devuelto', 'retrocedido'] as const) expect(sale({ estado })).toBe(false)
+      expect([sale({ estado: 'cancelado' }), sale({ estado: 'cancelado', numero: null }), sale({ estado: 'cancelado', anulada_motivo: 'Baja' })]).toEqual([true, false, null])
+      expect([sale({ estado: 'preparado' }), porMandar(con({ estado: 'preparado' }))]).toEqual([null, ['1']])
+      expect(partes(con({ estado: 'preparado' }))).toEqual(['1 enviado 8480', '1 por enviar 5300'])
     })
     it('uno con la cuota repetida cuenta como parado, no como por enviar', () => {
       const m = modeloCobro(datos([nota('1', 5300, { estado: 'enviado' }), nota('2', 8480), nota('3', 2120)], true), E, '2026-12', new Set([nota('3', 2120).clave]))
