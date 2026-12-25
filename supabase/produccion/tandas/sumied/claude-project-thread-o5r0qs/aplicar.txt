@@ -1,0 +1,6 @@
+# QBO y Anny · TXC1: un solo nombre para cada servicio en las cuotas (Julio 25/12: «se puede empezar a fusionar los textos de todo menos gocardless»).
+# Rama claude/project-thread-o5r0qs. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Guarda: si algún servicio no tiene las
+# cuotas y el importe medidos, o algún importe cambiara en algún mes, para sin cambiar nada. Crea solo su respaldo (conta_txc1_respaldo).
+# Nada va a clientes ni toca GoCardless. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/txc1-textos-cuotas.sql
+supabase/migrations/20261225T1100_o5r0qs_txc1_textos_de_las_cuotas.sql

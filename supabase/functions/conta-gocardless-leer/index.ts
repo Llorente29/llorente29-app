@@ -213,16 +213,18 @@ async function leer(db: SupabaseClient, empresa: string, por: 'persona' | 'cada_
       if (error) throw new Error(`No se ha podido guardar el mandato ${m.gcMandatoId}: ${error.message}`)
     }
 
-    // CUO2 · ¿Hay un cobro aprobado de este mes o de uno que viene (mes de Madrid, la vara de la base)? Entonces la lectura no pisa servicios
-    // que ya existen (el candado no deja al servidor cambiarlos sin motivo y pararía la lectura entera) ni iguala cuotas: solo avisa.
+    // CUO2 · ¿Hay un cobro aprobado de este mes o de uno que viene (mes de Madrid, la vara de la base)? Entonces la lectura no iguala
+    // cuotas: solo avisa.
     const mesMadrid = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date()).slice(0, 7)
     const { data: aprobadas, error: eAprob } = await db.from('conta_cuota_aprobacion').select('mes').eq('company_id', empresa).eq('estado', 'vigente').gte('mes', mesMadrid).limit(1)
     if (eAprob) throw new Error(`conta_cuota_aprobacion: ${eAprob.message}`)
     const hayAprobado = (aprobadas ?? []).length > 0
     // 2 · La importación, una vez: servicios, tarifas propias, líneas y lo que no se convirtió.
+    // Un servicio que ya existe no se pisa NUNCA (25/12): su nombre es el que se ha puesto en Sumied y es lo que lee el cliente en la nota y la
+    // factura. Antes, una suscripción nueva le devolvía el texto de GoCardless («CONTASIMPLE SOFTWARE») a todos los que lo tienen.
     if (plan.servicios.length) {
       await upsert(db, 'conta_servicio', plan.servicios.map((v) => ({ account_id: cuenta, company_id: empresa, clave: v.clave, nombre: v.nombre, forma: v.forma,
-        por_confirmar: v.porConfirmar, created_by_name: 'GoCardless' })), 'company_id,clave', hayAprobado)
+        por_confirmar: v.porConfirmar, created_by_name: 'GoCardless' })), 'company_id,clave', true)
     }
     const servicios = await leerTodas<{ id: string; clave: string; nombre: string }>((d, h) => db.from('conta_servicio').select('id, clave, nombre').eq('company_id', empresa).order('id').range(d, h), 'los servicios')
     const servicioId = new Map(servicios.map((x) => [x.clave, x.id]))
