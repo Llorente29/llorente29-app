@@ -699,3 +699,8 @@ verify_jwt = false
 # trae una sesión de Sumied sino una llave nuestra, que la función comprueba en cada petición; nuestras pantallas sí la traen.
 [functions.conta-conector]
 verify_jwt = false
+
+# ESPJ (25/12) conta-crm-tarea-espejo · Una tarea del CRM igual en Sumied y en Bitrix24, en los dos sentidos. Solo con x-cron-secret (la
+# despierta la base cada minuto, conta_crm_tarea_espejo_despertar, y solo si hay alguna tarea con la copia puesta).
+[functions.conta-crm-tarea-espejo]
+verify_jwt = false

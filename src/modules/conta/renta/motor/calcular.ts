@@ -75,6 +75,8 @@ export interface RentasDeCeuta {
 }
 
 export interface Datos {
+  /** Lo del trabajo es solo pensión o paro: no lleva la deducción de los sueldos bajos (DA 61.ª). */
+  sinSueldo?: boolean
   /** Edad del declarante el 31/12. */
   edad: number
   /** Edad del cónyuge el 31/12 (solo cuenta en conjunta). */
@@ -237,6 +239,13 @@ export const AUTOCONSUMO_2026 = 'DA 62.ª'
 export function redondear(x: number): number {
   return Math.sign(x) * Math.round(Math.abs(x) + 1e-9)
 }
+
+/**
+ * Lo que baja una reducción por lo que pasa de un umbral. Se hace en euros y sin corregir el medio céntimo, como Renta WEB: con siete rentas
+ * de 2025 que caen justo en él, es la única forma que da lo presentado en las siete.
+ */
+// eslint-disable-next-line no-restricted-syntax -- cálculo local: siempre es un número
+const deLoQuePasa = (pendiente: number, base: number, umbral: number) => Math.round(Number((pendiente * (base / 100 - umbral / 100)).toFixed(2)) * 100)
 
 /** Cuota de una escala por tramos sobre una base en céntimos. */
 export function aplicarEscala(base: number, escala: Tramo[]): number {
@@ -428,6 +437,8 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
       'Imputación de rentas inmobiliarias: valor catastral × 2 % o 1,1 % × días / 365 (art. 85)')
   }
   // ── Rendimientos del capital inmobiliario (arts. 22–23) ──
+  // El neto antes de la reducción por vivienda (0149): es el que cuenta como «otras rentas».
+  let netoAlquileres = 0
   if (datos.inmueblesAlquilados?.length) {
     let total = 0
     datos.inmueblesAlquilados.forEach((i, k) => {
@@ -447,6 +458,7 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
       const red = neto > 0 ? redondear((neto * i.reduccion) / 100) : 0
       traza.push({ casilla: '0154', importe: neto - red, como: `Inmueble ${k + 1}: ${i.ingresos / 100} − gastos ${gastos / 100} − amortización 3 % ${amort / 100} = ${neto / 100}; reducción ${i.reduccion} % ${red / 100} (art. 23.2)` })
       total += neto - red
+      netoAlquileres += neto
     })
     pon('0156', total, 'Suma de los rendimientos netos reducidos del capital inmobiliario')
   }
@@ -480,7 +492,15 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     pon('0420', Math.max(0, v('0418') - v('0419')), 'Saldo positivo de ganancias y pérdidas de la base general')
     if (v('0419') > v('0418')) pon('0421', v('0419') - v('0418'), 'Saldo negativo de ganancias y pérdidas de la base general')
   }
-  const otrasRentas = [netoActividades, v('0038'), v('0149'), v('0155'), v('0420'), v('0424'), v('1605')]
+  // ── Capital mobiliario (arts. 21–26): antes de mirar las demás rentas, que lo cuentan ──
+  if (rango(27, 35) !== 0) {
+    pon('0036', rango(27, 35), 'Suma de (0027) a (0035)')
+    pon('0038', v('0036') - v('0037'), '(0036) − (0037)')
+    pon('0040', v('0038') - v('0039'), '(0038) − (0039)')
+    pon('0041', v('0040'), 'Suma de rendimientos a la base del ahorro')
+  }
+
+  const otrasRentas = [netoActividades, v('0038'), datos.inmueblesAlquilados?.length ? netoAlquileres : v('0149') || v('0156'), v('0155'), v('0420'), v('0424'), v('1605')]
     .filter((x) => x > 0)
     .reduce((a, x) => a + x, 0)
 
@@ -490,8 +510,8 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     let red = 0
     if (otrasRentas <= r.otrasRentasMax) {
       if (base <= r.umbral1) red = r.maxima
-      else if (base <= r.umbral2) red = r.maxima - redondear(r.pendiente1 * (base - r.umbral1))
-      else if (base <= r.umbral3) red = r.base2 - redondear(r.pendiente2 * (base - r.umbral2))
+      else if (base <= r.umbral2) red = r.maxima - deLoQuePasa(r.pendiente1, base, r.umbral1)
+      else if (base <= r.umbral3) red = r.base2 - deLoQuePasa(r.pendiente2, base, r.umbral2)
     }
     red = Math.max(0, Math.min(red, v('0022')))
     pon('0023', red, 'Reducción por rendimientos del trabajo (art. 20)')
@@ -503,34 +523,26 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
     const ra = p.reduccionActividad
     const rentas = netoActividades + Math.max(0, v('0022')) + otrasRentas - Math.max(0, netoActividades)
     let red = 0
-    // No se suma a la del trabajo: si ya se aplicó la del art. 20, esta no
-    // (lo confirma la muestra de 2025: renta #8).
-    if (netoActividades > 0 && rentas < ra.tope && v('0023') === 0) {
-      red = rentas <= ra.umbral ? ra.maxima : ra.maxima - redondear(ra.pendiente * (rentas - ra.umbral))
-    }
-    // Es una sola para todas las actividades: primero en las de directa, luego en módulos y luego en las agrarias, sin dejar ninguna en negativo.
-    red = Math.max(0, Math.min(red, netoActividades - v('0234')))
-    const cabe = (x: number) => { const y = Math.max(0, Math.min(red, x)); red -= y; return y }
+    if (netoActividades > 0 && rentas < ra.tope) red = rentas <= ra.umbral ? ra.maxima : ra.maxima - deLoQuePasa(ra.pendiente, rentas, ra.umbral)
+    // Con la del trabajo (art. 20) no puede pasar de 3.700 € entre las dos.
+    red = Math.max(0, Math.min(red, netoActividades - v('0234'), ra.conLaDelTrabajo - v('0023')))
+    // Es una sola: se reparte en proporción a lo que gana en directa, en módulos y en las agrarias, como hace Renta WEB; lo negativo no lleva.
+    const netos = [hayActividad ? v('0231') - v('0234') : 0, v('1482'), v('1558')].map((x) => Math.max(0, x)), positivo = netos.reduce((a, x) => a + x, 0)
+    const ultima = netos.reduce((a, x, k) => (x > 0 ? k : a), 0)
+    let resto = red
+    const partes = netos.map((x, k) => { const y = !positivo ? 0 : k === ultima ? resto : redondear((red * x) / positivo); resto -= y; return y })
     if (hayActividad) {
-      pon('0233', cabe(v('0231') - v('0234')), 'Reducción por rentas bajas de actividades (art. 32.2.3.º)')
+      pon('0233', partes[0], 'Reducción por rentas bajas de actividades (art. 32.2.3.º)')
       pon('0235', v('0231') - v('0233') - v('0234'), '(0231) − (0233) − (0234)')
     }
     if (enModulos.length) {
-      pon('1483', cabe(v('1482')), 'Reducción por rentas bajas de actividades, en módulos (art. 32.2.3.º)')
+      pon('1483', partes[1], 'Reducción por rentas bajas de actividades, en módulos (art. 32.2.3.º)')
       pon('1484', v('1482') - v('1483'), '(1482) − (1483)')
     }
     if (enAgrarias.length) {
-      pon('1559', cabe(v('1558')), 'Reducción por rentas bajas de actividades, en las agrarias (art. 32.2.3.º)')
+      pon('1559', partes[2], 'Reducción por rentas bajas de actividades, en las agrarias (art. 32.2.3.º)')
       pon('1560', v('1558') - v('1559'), '(1558) − (1559)')
     }
-  }
-
-  // ── Capital mobiliario (arts. 21–26) ──
-  if (rango(27, 35) !== 0) {
-    pon('0036', rango(27, 35), 'Suma de (0027) a (0035)')
-    pon('0038', v('0036') - v('0037'), '(0036) − (0037)')
-    pon('0040', v('0038') - v('0039'), '(0038) − (0039)')
-    pon('0041', v('0040'), 'Suma de rendimientos a la base del ahorro')
   }
 
   // ── Integración y compensación (arts. 45–49) ──
@@ -847,11 +859,11 @@ export function calcular(entrada: Casillas, datos: Datos, p: Parametros): Result
   const s = p.smi
   const ingresosTrabajo = v('0012')
   let smi = 0
-  if (hayTrabajo && ingresosTrabajo < s.hasta && otrasRentas <= s.otrasRentasMax) {
+  if (hayTrabajo && !datos.sinSueldo && ingresosTrabajo < s.hasta && otrasRentas <= s.otrasRentasMax) {
     smi = ingresosTrabajo <= s.desde ? s.importe : s.importe - redondear(s.pendiente * (ingresosTrabajo - s.desde))
-    const bases = Math.max(0, v('0435')) + v('0460')
-    const parte = bases > 0 ? Math.min(1, Math.max(0, v('0022')) / bases) : 0
-    smi = Math.max(0, Math.min(smi, redondear(v('0587') * parte)))
+    // El tope: lo que toca al trabajo de la cuota íntegra de la base general (0532 y 0533). Comprobado con rentas de 2025 presentadas.
+    const parte = v('0435') > 0 ? Math.min(1, Math.max(0, v('0022')) / v('0435')) : 0
+    smi = Math.max(0, Math.min(smi, redondear((v('0532') + v('0533')) * parte)))
   }
   if (smi > 0) pon('0414', smi, 'Deducción por rendimientos del trabajo (perceptores del SMI)')
   pon('0595', Math.max(0, v('0587') - suma('0588', '0414', '0589', '0590', '0591')), 'Cuota resultante de la autoliquidación')
