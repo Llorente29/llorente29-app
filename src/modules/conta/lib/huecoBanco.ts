@@ -5,7 +5,7 @@
 // dos. Con la conexión directa, cada lectura vuelve a leer los últimos 7 días y
 // lo que el banco da tarde entra en su propio extracto («llegó tarde»). Así un
 // hueco puede:
-//   · rellenarse: lo que llegó tarde con fechas del extracto suma el hueco;
+//   · rellenarse: lo que llegó tarde con fechas del extracto (o de los días de justo antes) suma el hueco;
 //   · seguir abierto mientras se relee (los 7 días siguientes a su final);
 //   · seguir abierto pasados esos días: el banco no lo da por la conexión. Es el
 //     proveedor, no Sumied, y se dice: hace falta el extracto de esos días.
@@ -29,6 +29,9 @@ export function estadoHueco(e: ExtractoConHueco, tarde: readonly LlegoTarde[], h
   if (!e.formato.startsWith('agregador:')) return { tipo: 'fichero' }
   const rellenoCent = tarde.filter((t) => t.fecha >= e.desde && t.fecha <= e.hasta && t.subido > e.subido).reduce((s, t) => s + t.importeCent, 0)
   if (rellenoCent === e.huecoCent) return { tipo: 'rellenado', rellenoCent }
+  // Lo que faltaba puede ser del final del extracto anterior: con fecha de los días de justo antes, y solo si suma el hueco entero.
+  const deAntes = tarde.filter((t) => t.fecha < e.desde && t.fecha >= masDias(e.desde, -DIAS_RELECTURA) && t.subido > e.subido).reduce((s, t) => s + t.importeCent, 0)
+  if (deAntes !== 0 && rellenoCent + deAntes === e.huecoCent) return { tipo: 'rellenado', rellenoCent: e.huecoCent }
   const hasta = masDias(e.hasta, DIAS_RELECTURA)
   if (hoy <= hasta) return { tipo: 'releyendo', rellenoCent, hasta }
   return { tipo: 'proveedor', rellenoCent }
