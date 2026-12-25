@@ -9,13 +9,14 @@
 --       un recibo de teléfono pasa a «Por aprobar» con la factura de su mes.
 --   2 · CASA los 2 cobros que sí pagan esas dos facturas (lo dice GoCardless: conta_gc_cobro_factura no los tiene en ninguna remesa).
 --   3 · CASA las 5 remesas de GoCardless que faltaban.
---   4 · APARTA 2 que no son ni gasto ni ingreso: una devolución que es la suma de una factura y sus rectificativas, ya en el libro, y un abono de un céntimo.
+--   4 · APARTA 4 que no son ni gasto ni ingreso: una devolución que es la suma de una factura y sus rectificativas, ya en el libro; un abono de un céntimo; y dos
+--       traspasos de su sociedad, que son de la cuenta corriente entre las dos (Julio, 25/12: «ok igual», como hace un año). Su otro lado, en la 1720.
 --   5 · Las comisiones de noviembre, dentro de la factura mensual de GoCardless, que ya está en el libro.
 --
 -- PARA, sin tocar nada, si algo no es lo medido el 25/12, o si al acabar cambia el número de apuntes de los libros.
 --
 -- autorizo: 20261225T1710_sbek8j_banco_anny_4t.sql (encargo de Julio, 25/12).
--- destruye: update en conta_banco_revision (el porqué de seis filas) y, por sus funciones, las marcas de pagado de una factura. Con su respaldo
+-- destruye: update en conta_banco_revision (el porqué de ocho filas) y, por sus funciones, las marcas de pagado de una factura. Con su respaldo
 -- (conta_respaldo_sbek8j_banco). Nada en el camino del pedido.
 -- Vuelta atrás: supabase/vuelta-atras/20261225T1710_sbek8j_banco_anny_4t.down.sql
 
@@ -51,22 +52,23 @@ declare
   v_dev     constant uuid := 'e4b1628f-8926-4fec-a4bc-1f44eeb8750f';
   v_dev_fra constant uuid := '121f73fa-6c21-4f99-a010-8f9f5f6ebbf0';
   v_centimo constant uuid := '691cd154-70cd-4870-a7a0-b0b19f311a06';
+  v_tras    constant uuid[] := array['a742195e-f585-40c6-b049-1d0fb37b9334', '8f48d931-36dd-4c2f-a889-38c598a687ce']::uuid[];
   v_todos uuid[]; v_casar jsonb; v_r jsonb; v_libro text; v_libro2 text; v_n int; v_suma numeric; v_nums text; v_grupo text;
 begin
   if not exists (select 1 from public.company where id = v_e) then raise notice 'Banco 4T 25/12: aquí no está esa empresa: nada que hacer.'; return; end if;
   if exists (select 1 from public.conta_respaldo_sbek8j_banco) then raise exception 'Banco 4T 25/12: el respaldo ya tiene filas (¿ya aplicada?). No se toca nada.'; end if;
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
   perform set_config('sumied.alta_bloque_empresa', v_e::text, true);  -- el pase del servidor para las funciones del libro, solo en esta transacción
-  v_todos := v_remesas || array[v_cobro_a, v_cobro_b, v_tel, v_bien_a, v_bien_b, v_dev, v_centimo];
+  v_todos := v_remesas || v_tras || array[v_cobro_a, v_cobro_b, v_tel, v_bien_a, v_bien_b, v_dev, v_centimo];
 
   -- Lo medido el 25/12.
   perform 1 from public.bank_movement where id = any(v_todos) for update;
   select count(*) into v_n from public.bank_movement where id = any(v_todos) and company_id = v_e and op_date between date '2026-11-01' and date '2026-12-24' and status <> 'posible_repetido';
-  if v_n <> 12 then raise exception 'Banco 4T 25/12: de los 12 movimientos hay %. No se toca nada.', v_n; end if;
+  if v_n <> 14 then raise exception 'Banco 4T 25/12: de los 14 movimientos hay %. No se toca nada.', v_n; end if;
   select count(*) into v_n from public.conta_banco_revision where movement_id in (v_cobro_a, v_cobro_b, v_tel) and estado = 'casado' and fuente = 'sumied' and gc_payout_id is null
      and documento_ids in (array[v_fra_a], array[v_fra_b], array['77ef5432-473c-489c-9e61-886a430d8c40'::uuid]);
   if v_n <> 3 then raise exception 'Banco 4T 25/12: los 3 mal casados no están como se midieron (%). No se toca nada.', v_n; end if;
-  if exists (select 1 from public.conta_banco_revision where movement_id = any(v_remesas || array[v_bien_a, v_bien_b, v_dev, v_centimo])) then
+  if exists (select 1 from public.conta_banco_revision where movement_id = any(v_remesas || v_tras || array[v_bien_a, v_bien_b, v_dev, v_centimo])) then
     raise exception 'Banco 4T 25/12: alguno de los que faltaban ya está revisado. No se toca nada.';
   end if;
   if not exists (select 1 from public.supplier_invoice where id = v_tel_fra and company_id = v_e and discarded_at is null and status = 'en_revision'
@@ -93,7 +95,7 @@ begin
   select v.movement_id, 'deshacer', to_jsonb(v), (select to_jsonb(g) from public.conta_estimacion_grupo g where v.documento = 'recibida' and g.documento = 'recibida' and g.documento_id = v.documento_ids[1])
     from public.conta_banco_revision v where v.movement_id in (v_cobro_a, v_cobro_b, v_tel);
   insert into public.conta_respaldo_sbek8j_banco (movement_id, paso)
-  select x, 'remesa' from unnest(v_remesas) x union all select v_bien_a, 'casar' union all select v_bien_b, 'casar' union all select v_dev, 'apartar' union all select v_centimo, 'apartar';
+  select x, 'remesa' from unnest(v_remesas) x union all select v_bien_a, 'casar' union all select v_bien_b, 'casar' union all select v_dev, 'apartar' union all select v_centimo, 'apartar' union all select t, 'apartar' from unnest(v_tras) t;
   insert into public.conta_respaldo_sbek8j_banco (movement_id, paso, comision)
   select c.movement_id, 'comision', to_jsonb(c) from public.conta_banco_comision c where c.company_id = v_e and c.fecha between date '2026-11-01' and date '2026-12-31';
 
@@ -109,14 +111,17 @@ begin
          porque = 'Es el recibo de la factura de este mes, que está en revisión (estaba casado con la de septiembre). Entra en el libro al aprobarla; no se crea otro gasto.'
    where movement_id = v_tel;
 
-  -- 2 y 4 · Casar los dos cobros con sus facturas y apartar los dos que no son gasto ni ingreso.
+  -- 2 y 4 · Casar los dos cobros con sus facturas y apartar los cuatro que no son gasto ni ingreso.
   perform public.conta_banco_est_procesar(v_e, jsonb_build_array(
     jsonb_build_object('movimiento', v_bien_a, 'accion', 'buscar', 'documento', 'emitida', 'facturas', jsonb_build_array(v_fra_a)),
     jsonb_build_object('movimiento', v_bien_b, 'accion', 'buscar', 'documento', 'emitida', 'facturas', jsonb_build_array(v_fra_b)),
     jsonb_build_object('movimiento', v_dev, 'accion', 'no_gasto'),
-    jsonb_build_object('movimiento', v_centimo, 'accion', 'no_ingreso')), null, v_quien);
+    jsonb_build_object('movimiento', v_centimo, 'accion', 'no_ingreso'),
+    jsonb_build_object('movimiento', v_tras[1], 'accion', 'no_ingreso'),
+    jsonb_build_object('movimiento', v_tras[2], 'accion', 'no_ingreso')), null, v_quien);
   update public.conta_banco_revision set porque = 'Devolución a un cliente: es la suma de una factura y sus rectificativas, que ya están en el libro (' || v_nums || '). No es un gasto.' where movement_id = v_dev;
   update public.conta_banco_revision set porque = 'Abono de un céntimo, sin factura. No va al libro.' where movement_id = v_centimo;
+  update public.conta_banco_revision set porque = 'Traspaso de su sociedad, de la cuenta corriente entre las dos (Julio, 25/12). No es una venta: no va al libro.' where movement_id = any(v_tras);
 
   -- 3 · Las cinco remesas.
   v_r := public.conta_banco_est_remesas_casar(v_e, v_casar);
@@ -136,5 +141,5 @@ begin
     || '|' || (select count(*) || '·' || coalesce(sum(total), 0) from public.customer_invoice where company_id = v_e);
   if v_libro2 is distinct from v_libro then raise exception 'Banco 4T 25/12: los libros han cambiado (% → %).', v_libro, v_libro2; end if;
   perform set_config('sumied.alta_bloque_empresa', '', true);
-  raise notice 'Banco 4T 25/12: 7 casados, 2 apartados, 2 en espera de factura y 1 por aprobar. Los libros, igual.';
+  raise notice 'Banco 4T 25/12: 7 casados, 4 apartados, 2 en espera de factura y 1 por aprobar. Los libros, igual.';
 end $$;

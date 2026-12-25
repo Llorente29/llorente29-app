@@ -2,13 +2,11 @@
 #
 #   1700  CAMBIA en caliente dos funciones, con la misma firma: una factura cobrada en varias remesas casa con todas, y la factura mensual de GoCardless se
 #         encuentra también por la ficha del proveedor. Ninguna fila.
-#   1710  DATOS de una sola empresa: deshace 3 mal casados, casa 7, aparta 2 y pone las comisiones de noviembre en su factura. AUTORIZO con su nombre.
+#   1710  DATOS de la autónoma: deshace 3 mal casados, casa 7, aparta 4 y pone las comisiones de noviembre en su factura. AUTORIZO con su nombre.
 #         Para si algo no está como se midió el 25/12. Encargo de Julio del 25/12 (4T completo y conciliado). No toca ninguna factura ni mete ningún gasto.
+#   1720  DATOS de su sociedad: dos asientos a la 55100001 por los traspasos del 05/11 (decidido por Julio el 25/12). Salen después solos a ERP10.
 # Nada en el camino del pedido; nada va a clientes.
 cuenta: scripts/conta/produccion/cuentas/banco-anny-sbek8j.sql
 supabase/migrations/20261225T1700_sbek8j_remesas_en_partes.sql
 supabase/migrations/20261225T1710_sbek8j_banco_anny_4t.sql
-esperado: banco-anny-sbek8j · remesas de GoCardless sin casar = 0
-esperado: banco-anny-sbek8j · cobros sin casar con su factura, de 2 = 0
-esperado: banco-anny-sbek8j · comisiones de noviembre por aprobar = 0
-esperado: banco-anny-sbek8j · apuntes de los libros hasta el 24/12 = como antes
+supabase/migrations/20261225T1720_sbek8j_traspasos_cuenta_corriente.sql

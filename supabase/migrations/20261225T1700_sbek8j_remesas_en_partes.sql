@@ -62,7 +62,7 @@ begin
              and not exists (select 1 from public.conta_banco_revision z where z.company_id = p_company and z.documento = 'emitida' and z.documento_ids @> array[ci.id] and z.estado = 'casado'
                   and (z.gc_payout_id is null
                        or (select coalesce(sum(g2.importe), 0) from public.conta_gc_cobro_factura f2 join public.conta_gc_cobro g2 on g2.company_id = f2.company_id and g2.gc_id = f2.gc_id
-                            where f2.company_id = p_company and f2.invoice_id = ci.id
+                            where f2.company_id = p_company and f2.invoice_id = ci.id and g2.devuelto_el is null and coalesce(g2.estado, '') not in ('charged_back', 'failed', 'cancelled')
                               and (g2.payout_gc_id = p.gc_id or exists (select 1 from public.conta_banco_revision z2 where z2.company_id = p_company and z2.estado = 'casado' and z2.gc_payout_id = g2.payout_gc_id)))
                           > ci.total + 0.005))
        where g.company_id = p_company and g.account_id = v_account and g.payout_gc_id = p.gc_id;

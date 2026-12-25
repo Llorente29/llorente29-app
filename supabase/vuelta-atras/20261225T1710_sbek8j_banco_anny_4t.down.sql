@@ -7,7 +7,8 @@ begin
   if to_regclass('public.conta_respaldo_sbek8j_banco') is null then return; end if;
   for r in select x.* from public.conta_respaldo_sbek8j_banco x
             where x.paso <> 'comision'
-              and not exists (select 1 from public.conta_banco_revision v where v.movement_id = x.movement_id and (v.quien is not null or v.cuando > x.at + interval '1 minute')) loop
+              and not exists (select 1 from public.conta_banco_revision v where v.movement_id = x.movement_id and (v.quien is not null or v.cuando > x.at + interval '1 minute'))
+              and not exists (select 1 from public.conta_banco_comision c where c.movement_id = x.movement_id and (c.estado in ('aprobado', 'apartado') or c.quien is not null)) loop
     delete from public.conta_banco_comision where movement_id = r.movement_id and company_id = v_e and estado in ('por_aprobar', 'en_factura');
     delete from public.conta_banco_revision where movement_id = r.movement_id and company_id = v_e;
     if r.revision is not null then insert into public.conta_banco_revision select * from jsonb_populate_record(null::public.conta_banco_revision, r.revision); end if;

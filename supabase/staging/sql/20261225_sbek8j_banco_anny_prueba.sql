@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261225_sbek8j_banco_anny_prueba.sql
 --
--- SOLO STAGING (y una base local). Prueba de la 20261225T1700 y la 20261225T1710 en ROLLBACK: staging no cambia.
+-- SOLO STAGING (y una base local). Prueba de la 20261225T1700, la 1710 y la 1720 en ROLLBACK: staging no cambia.
 -- Lo que cambia: public.conta_banco_est_remesas_casar y public._conta_banco_est_factura_gc, con la misma firma. En la gestoría de ejemplo del núcleo, como su
 -- usuario, y todo inventado (T11), en 2031:
 --   1. Una factura del mes cobrada en dos remesas casa con las dos, y no añade nada al libro.
@@ -8,11 +8,11 @@
 --   3. Una factura casada con un ingreso que no es una remesa no vuelve a casar con una remesa.
 --   4. La factura mensual de GoCardless leída del PDF (sin nombre en la factura, con él en la ficha del proveedor) se encuentra: sus comisiones van en ella. La
 --      de otro proveedor, no.
---   5. La 1710 son datos de producción: sin esa empresa no hace nada, dos veces. Y las dos vueltas atrás.
+--   5. La 1710 y la 1720 son datos de producción: sin esas empresas no hacen nada, dos veces. Y las vueltas atrás.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
-  if exists (select 1 from public.company where id = 'dc43e21d-2992-4eb3-a378-c867f86d6644') then raise exception 'PRUEBA sbek8j: esta base tiene la empresa de producción. No se toca nada.'; end if;
+  if exists (select 1 from public.company where id in ('dc43e21d-2992-4eb3-a378-c867f86d6644', '58e574ec-012a-4483-9f5b-3501cc023ba4')) then raise exception 'PRUEBA sbek8j: esta base tiene la empresa de producción. No se toca nada.'; end if;
 end $$;
 set local statement_timeout = '60s';
 create temp table _antes on commit drop as select proname, md5(prosrc) h from pg_proc where pronamespace = 'public'::regnamespace and proname in ('conta_banco_est_remesas_casar', '_conta_banco_est_factura_gc');
@@ -91,11 +91,14 @@ reset role;
 create temp table _rev on commit drop as select md5(coalesce(string_agg(to_jsonb(v)::text, '|' order by movement_id), '')) h from public.conta_banco_revision v;
 \i supabase/migrations/20261225T1710_sbek8j_banco_anny_4t.sql
 \i supabase/migrations/20261225T1710_sbek8j_banco_anny_4t.sql
+\i supabase/migrations/20261225T1720_sbek8j_traspasos_cuenta_corriente.sql
+\i supabase/migrations/20261225T1720_sbek8j_traspasos_cuenta_corriente.sql
 do $$ begin
   if exists (select 1 from public.conta_respaldo_sbek8j_banco) or (select h from _rev) <> (select md5(coalesce(string_agg(to_jsonb(v)::text, '|' order by movement_id), '')) from public.conta_banco_revision v) then
     raise exception 'PRUEBA sbek8j · 5: sin la empresa ha tocado algo.';
   end if;
 end $$;
+\i supabase/vuelta-atras/20261225T1720_sbek8j_traspasos_cuenta_corriente.down.sql
 \i supabase/vuelta-atras/20261225T1710_sbek8j_banco_anny_4t.down.sql
 \i supabase/vuelta-atras/20261225T1700_sbek8j_remesas_en_partes.down.sql
 do $$ begin
