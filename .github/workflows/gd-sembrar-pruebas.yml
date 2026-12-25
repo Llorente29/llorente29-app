@@ -25,7 +25,7 @@ on:
         description: 'plan = solo lee; sembrar = borra lo de antes y siembra la demo; tocar = un cambio pequeño en cada uno, para probar «Al instante»'
         required: true
         type: choice
-        options: [plan, sembrar, tocar, ensayo-ver, ensayo-alba-off, ensayo-alba-on, ensayo-real, ensayo-limpiar]
+        options: [plan, sembrar, tocar, ensayo-ver, ensayo-alba-off, ensayo-alba-on, ensayo-real, ensayo-limpiar, ensayo-demo-fin]
 
 concurrency:
   group: gd-sembrar-pruebas

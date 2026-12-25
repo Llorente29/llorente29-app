@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto'
 import { GC_SANDBOX, claveIdempotencia } from '../../../supabase/functions/_shared/gd/siembra.ts'
 import { ibanDePrueba } from '../../../supabase/functions/_shared/gd/datos.ts'
 import { frenoDeLaNota, leerCargos, leerSuscripciones, limitesDelMes } from '../../../supabase/functions/_shared/cobro/frenos.ts'
-import { leerRespuestaDeCobro, peticionDeCobro } from '../../../supabase/functions/_shared/cobro/gocardless.ts'
+import { leerRespuestaDeCobro, peticionDeCobro, peticionDeSimulacion, type Simulacion } from '../../../supabase/functions/_shared/cobro/gocardless.ts'
 import { claveDelRecibo, type Recibo } from '../../../supabase/functions/_shared/cobro/recibo.ts'
 import { pausarOReanudar } from '../../../supabase/functions/conta-cobro/pausa.ts'
 
@@ -197,6 +197,21 @@ async function limpiar() {
   }
 }
 
-const modos: Record<string, () => Promise<void>> = { 'ensayo-ver': ver, 'ensayo-alba-off': () => alba(false), 'ensayo-alba-on': () => alba(true), 'ensayo-real': real, 'ensayo-limpiar': limpiar }
-const hacer = modos[process.argv[2] ?? ''] ?? fallo('uso: ensayoCobro.ts ensayo-ver | ensayo-alba-off | ensayo-alba-on | ensayo-real | ensayo-limpiar')
+/** Los cargos de las notas de «Gestoría Demo» (empresa de pruebas), llevados a un final: cobrado, sin fondos o devuelto tarde. */
+async function demo(finales: Record<string, Simulacion>) {
+  const pagos = (await gc('GET', '/payments?limit=100')).payments as Fila[]
+  for (const [nota, como] of Object.entries(finales)) {
+    const p = pagos.find((x) => String(x.description ?? '').includes(nota))
+    if (!p) { di(`${nota}: no hay cargo con ese número`); continue }
+    const s = peticionDeSimulacion(como, String(p.id))
+    if ('porque' in s) { di(`${nota}: ${s.porque}`); continue }
+    const r = await crudo('POST', s.ruta, s.cuerpo)
+    await espera(3)
+    di(`${nota} · «${String(p.description)}» · ${Number(p.amount) / 100} € · estaba ${String(p.status)} · simular ${como}: HTTP ${r.status} → ${String(((await gc('GET', `/payments/${String(p.id)}`)).payments as Fila).status)}`)
+  }
+}
+
+const modos: Record<string, () => Promise<void>> = { 'ensayo-ver': ver, 'ensayo-alba-off': () => alba(false), 'ensayo-alba-on': () => alba(true), 'ensayo-real': real, 'ensayo-limpiar': limpiar,
+  'ensayo-demo-fin': () => demo({ 'NC-2027-00001': 'cobrado', 'NC-2027-00002': 'cobrado', 'NC-2027-00005': 'tarde', 'NC-2027-00006': 'sin_fondos' }) }
+const hacer = modos[process.argv[2] ?? ''] ?? fallo('uso: ensayoCobro.ts ensayo-ver | ensayo-alba-off | ensayo-alba-on | ensayo-real | ensayo-limpiar | ensayo-demo-fin')
 try { await hacer() } catch (e) { fallo(e instanceof Error ? e.message : String(e)) }
