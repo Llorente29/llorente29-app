@@ -1,7 +1,11 @@
-# REN15 · Las tarifas de Renta, que se pueden cambiar, y el precio de cada renta (Julio, 25/12). Rama claude/project-thread-c47bxi.
-# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. (La tanda anterior de esta rama, REN14, ya está en producción.)
+# REN16 y REN17 · El cliente ve su resultado y el precio y los aprueba, y los recordatorios de Renta, APAGADOS. Rama claude/project-thread-c47bxi.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. (Las tandas anteriores de esta rama, REN14 y REN15, ya están en producción.)
 #
-#   1700  AÑADE dos tablas vacías y sus funciones. No cambia ninguna fila ni ninguna función. No cobra ni factura: de las cuotas solo mira si hay
-#         alguna viva. Nada en el camino del pedido.
+#   1800  AÑADE una tabla vacía y sus funciones. No cobra ni factura.
+#   1805  CAMBIA conta_renta_quitar: una renta ya enseñada al cliente no se quita.
+#   1810  AÑADE tres tablas vacías, sus funciones y su tarea del reloj. Sin fila de ajuste, la tarea no hace nada: no sale ningún correo hasta que un
+#         administrador los enciende en su pantalla. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
-supabase/migrations/20261225T1700_c47bxi_ren15_tarifas.sql
+supabase/migrations/20261225T1800_c47bxi_ren16_visto_bueno.sql
+supabase/migrations/20261225T1805_c47bxi_ren16_no_se_quita_lo_ensenado.sql
+supabase/migrations/20261225T1810_c47bxi_ren17_recordatorios.sql
