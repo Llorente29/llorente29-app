@@ -1,0 +1,6 @@
+# QBO · FX25: completa la dirección de dos fichas (con el correo y el número de una) y elige el concepto de dos cargos sueltos (Julio 25/12).
+# Rama claude/project-thread-em4x7z. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Guarda: solo rellena huecos; si algo no está
+# como se midió, para sin cambiar nada. Crea solo su respaldo (conta_fx25_respaldo). Ningún importe cambia. La anterior de esta rama (FX24) ya está aplicada.
+# Nada va a clientes ni toca GoCardless ni Cegid. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/fx25-qbo-direcciones-conceptos.sql
+supabase/migrations/20261225T1030_em4x7z_fx25_qbo_direcciones_y_conceptos.sql

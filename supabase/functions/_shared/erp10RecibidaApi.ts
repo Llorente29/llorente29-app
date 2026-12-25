@@ -159,12 +159,13 @@ export function diferenciasDoc(mandado: Record<string, unknown>, guardado: Recor
 
 export type ResultadoRecibida = { numero: string; estado: 'escrita' | 'ya_estaba' | 'no_pudo' | 'no_cuadra'; numeroErp10?: number; pdf?: 'subido' | 'fallo'; motivo?: string; /** Ya estaba porque la escribió Sumied en un intento que se cortó. */ cortada?: boolean }
 
-/** Comprime y sube el PDF de una recibida ya dada de alta, con hasta 3 intentos (ERP10 falla a ratos). */
+/** Sube el PDF de una recibida (comprimido, si no cabe) ya dada de alta, con hasta 3 intentos (ERP10 falla a ratos). */
 export async function subirPdfRecibida(
   erp10: Pick<ClienteErp10, 'subirPdfRecibidaEstimacion'>,
   d: { ejercicio: number; empresa: number; actividad: number; numero: number; nombre: string; bytes: Uint8Array }, pausaMs = 1500,
 ): Promise<{ pdf: 'subido' | 'fallo'; motivo?: string }> {
-  const bytes = await comprimirPdf(d.bytes)
+  // El que ya cabe sube tal cual: comprimirlo no gana nada y gasta el tiempo de la función.
+  const bytes = d.bytes.length > TOPE_PDF_BYTES ? await comprimirPdf(d.bytes) : d.bytes
   if (bytes.length > TOPE_PDF_BYTES) return { pdf: 'fallo', motivo: `Su PDF pesa ${Math.round(bytes.length / 104857.6) / 10} MB y ERP10 no admite más de ${Math.round(TOPE_PDF_BYTES / 104857.6) / 10} MB.` }
   const cuerpo = { Ejercicio: d.ejercicio, Empresa: d.empresa, Actividad: d.actividad, Numero: d.numero, NombreArchivo: `${d.nombre.replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf`, Archivo: base64(bytes) }
   let s = await erp10.subirPdfRecibidaEstimacion(cuerpo)

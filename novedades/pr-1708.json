@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1708-1",
+  "pr": 1708,
+  "fecha": "2026-12-25T09:57:15Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "la pre-renta de 2026 calcula las deducciones propias de otras nueve comunidades: Cataluña, Castilla-La Mancha, Comunitat Valenciana, Galicia, Castilla y León, Extremadura, Murcia, Cantabria y Andalucía.",
+  "ruta": "/conta/renta/declaraciones"
+ },
+ {
+  "id": "1708-2",
+  "pr": 1708,
+  "fecha": "2026-12-25T09:57:15Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "los mayores a cargo ya cuentan en la pre-renta, y los hijos cuentan enteros si está solo con ellos.",
+  "ruta": "/conta/renta/declaraciones"
+ },
+ {
+  "id": "1708-3",
+  "pr": 1708,
+  "fecha": "2026-12-25T09:57:15Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "en Madrid se apuntan también acogidos, adopciones internacionales e inversiones de quien viene del extranjero.",
+  "ruta": "/conta/renta/declaraciones"
+ }
+]

@@ -1,6 +1,5 @@
-# QBO · CF8: las cuotas de ocho clientes pasan a la ficha con la que se les cobra y factura (Julio 24/12: «1 si pasa la cuota a esos 8»).
-# Rama claude/project-thread-x0jylo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Guarda: si alguna cuota, precio o
-# suscripción no está como se midió, o después no cuadra al céntimo, para sin cambiar nada. Crea solo su respaldo (conta_cf8_respaldo).
-# Nada va a clientes ni toca GoCardless. Nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/cf8-qbo-cuotas-ficha.sql
-supabase/migrations/20261224T1430_x0jylo_cf8_qbo_cuotas_a_su_ficha.sql
+# QBO · FX23: los dos últimos clientes de GoCardless sin ficha que cobran en enero, atados a la suya (Julio 24/12 confirmó de quién es cada uno).
+# Rama claude/project-thread-x0jylo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Guarda: si alguno no está como se midió,
+# para sin cambiar nada. Sus cuotas las pone después la lectura de GoCardless de la noche. Nada va a clientes ni toca GoCardless. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/fx23-qbo-dos-clientes.sql
+supabase/migrations/20261224T2030_x0jylo_fx23_qbo_dos_clientes_a_su_ficha.sql

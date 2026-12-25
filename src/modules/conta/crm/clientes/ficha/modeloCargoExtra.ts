@@ -9,6 +9,9 @@ export interface CargoExtraFila {
   retencionPct: number
   totalCent: number
   anuladoAt: string | null
+  /** Aún espera el visto bueno de un autorizado: no está en ninguna nota. */
+  esperaVisto: boolean
+  pausado: boolean
 }
 
 /** «53», «53,5», «1.234,56» o «53.50» → céntimos; null si no es un importe mayor que cero con a lo sumo dos decimales. */
@@ -27,6 +30,13 @@ export function desgloseCargo(baseCent: number, ivaPct: number, retencionPct: nu
   const ivaCent = Math.round((baseCent * ivaPct) / 100)
   const retencionCent = Math.round((baseCent * retencionPct) / 100)
   return { baseCent, ivaCent, retencionCent, totalCent: baseCent + ivaCent - retencionCent }
+}
+
+/** Cómo está un cargo vivo. Primero lo que lo deja fuera de la nota: uno sin visto bueno no va en ella aunque la de su mes ya esté emitida. */
+export function estadoCargo(x: Pick<CargoExtraFila, 'mes' | 'esperaVisto' | 'pausado'>, mesesEmitidos: ReadonlySet<string>): { texto: string; tono: 'ambar' | 'cielo' } {
+  if (x.esperaVisto) return { texto: 'Espera visto bueno: no está en la nota', tono: 'ambar' }
+  if (x.pausado) return { texto: 'En pausa: no está en la nota', tono: 'ambar' }
+  return mesesEmitidos.has(x.mes) ? { texto: 'En una nota emitida', tono: 'cielo' } : { texto: 'Por aprobar en la nota', tono: 'ambar' }
 }
 
 /** Los cargos extra vivos de un cliente, del más próximo al más lejano. */

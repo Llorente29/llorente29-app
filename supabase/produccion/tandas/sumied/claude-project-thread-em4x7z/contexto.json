@@ -1,0 +1,8 @@
+{
+ "_que": "QBO · FX25, dos fichas completas para facturar y dos conceptos de Cegid · contexto medido en SOLO LECTURA en producción el 25/12/2026 a las 09:53Z, ANTES de la tanda. Crea solo conta_fx25_respaldo (respaldo, sin acceso desde fuera). Cambia datos de QBO (empresa 58e574ec…): rellena la dirección vacía de dos fichas y el correo de una con lo que GoCardless y Cegid tienen de ellas, da a una su número de cliente y elige el concepto de dos cargos sueltos. Ningún importe cambia. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-25T09:53Z",
+ "tanda": {
+  "supabase/migrations/20261225T1030_em4x7z_fx25_qbo_direcciones_y_conceptos.sql": "37a3d190b751f457a4d0a3475d69be46"
+ },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}

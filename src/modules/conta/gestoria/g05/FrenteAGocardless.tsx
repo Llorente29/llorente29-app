@@ -49,9 +49,10 @@ export function FrenteAGocardless({ frente, rutaFicha, alDescargar, preparado }:
         </div>
       </div>
       <p className="g5-apoyo">
-        Sumied cobraría {euros(frente.totalSumiedCent)} y GoCardless va a cobrar {euros(frente.totalGcCent)} en {mes}.
+        Sumied cobraría {euros(frente.totalSumiedCent)}{frente.extras.n > 0 && ' de cuotas'} y GoCardless va a cobrar {euros(frente.totalGcCent)} en {mes}.
         {frente.diferencias.length > 0 && ` ${[c.nueva ? `${c.nueva} ${motivoEnPalabras('nueva', frente.mes).toLowerCase()}` : null, c.no_se_cobra ? `${c.no_se_cobra} que no se cobran en ${mes}` : null,
           c.importe_distinto ? `${c.importe_distinto} con importe distinto` : null, c.sin_atar ? `${c.sin_atar} sin atar a su ficha` : null].filter(Boolean).join(', ')}.`}
+        {frente.extras.n > 0 && ` Aparte, Sumied cobra ${euros(frente.extras.cent)} en trabajos extra a ${frente.extras.n} ${frente.extras.n === 1 ? 'cliente' : 'clientes'}, que no están en GoCardless: ${euros(frente.totalSumiedCent + frente.extras.cent)} en total.`}
       </p>
       {!preparado && <p className="g5-frase" data-tono="aviso">El cobro de Sumied de {mes} aún no está preparado: hasta entonces, todo lo de GoCardless sale como nuevo.</p>}
       {bajado && <p className="g5-frase" data-tono="bien" role="status">{bajado}</p>}

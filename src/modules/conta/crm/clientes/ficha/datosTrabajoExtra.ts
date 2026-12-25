@@ -1,10 +1,10 @@
 // TE2 · Trabajos extra de un cliente. Lee con RLS y SIEMPRE por account_id (regla 9); escribe SOLO con las funciones de TE1 y TE2
 // (conta_trabajo_extra_apuntar / _anular / _aprobar), nunca a mano en la tabla. Nombres comprobados contra pg_class y pg_proc (regla 40):
-// conta_cargo_extra, conta_servicio, conta_precio, conta_gestoria_ajustes, party; funciones de las migraciones 20261220T0900 y 20261220T1030.
+// conta_cargo_extra, conta_servicio, conta_precio, conta_gestoria_ajustes, conta_cobro_dia_cargo, conta_cobro_mes, conta_cobro_fuera_mes, conta_recibo, conta_cuota_aprobacion, party; funciones de las migraciones 20261220T0900 y 20261220T1030.
 import { useQuery } from '@tanstack/react-query'
 import { hayBase, mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { supabase } from '@/lib/supabase'
-import type { NotaExtra, OperacionesCobro, PlazoFila, Respuesta } from '@/modules/conta/crm/clientes/ficha/modeloTrabajoExtra'
+import type { CalendarioCobro, NotaExtra, OperacionesCobro, PlazoFila, Respuesta } from '@/modules/conta/crm/clientes/ficha/modeloTrabajoExtra'
 
 type Fila = Record<string, unknown>
 const COLS = 'id, party_id, mes, concepto, base_cent, total_cent, plazo, plazos, trabajo_id, servicio_id, pedido_por, estado_aprobacion, pausado_at, anulado_at, forma, medio'
@@ -49,12 +49,35 @@ export interface MediosExtra { disponibles: { medio: 'domiciliacion' | 'enlace';
 export const useMediosExtra = (empresa: string | null, partyId: string) =>
   useQuery({ queryKey: ['ficha-medios-extra', empresa, partyId], queryFn: () => rpc<MediosExtra>('conta_trabajo_extra_medios', { p_company: empresa, p_party: partyId }), enabled: !!empresa, staleTime: 60_000 })
 
-export interface DatosApunte { empresa: string; partyId: string; servicioId: string | null; concepto: string; baseCent: number; forma: 'cuota' | 'plazos' | 'aparte'; plazos: number; pedidoPor: string; clave: string; medio: 'domiciliacion' | 'enlace' }
-export interface ResultadoApunte { trabajo_id: string; estado_aprobacion: string; frase: string; repetido: boolean; plazos?: { nota?: string | null }[] }
+/** De qué depende en qué mes puede entrar: el día de cargo, los meses ya preparados, las notas del cliente, los meses en que está fuera y lo ya aprobado. Desde el mes `desde`. */
+export async function leerCalendarioCobro(cuenta: string, empresa: string, partyId: string, desde: string): Promise<CalendarioCobro> {
+  const [a, d, m, n, fu, ap] = await Promise.all([
+    tabla('conta_gestoria_ajustes').select('dia_cargo').eq('account_id', cuenta).eq('company_id', empresa).limit(1),
+    tabla('conta_cobro_dia_cargo').select('dia').eq('account_id', cuenta).eq('company_id', empresa).eq('party_id', partyId).limit(1),
+    tabla('conta_cobro_mes').select('mes, cargo_el').eq('account_id', cuenta).eq('company_id', empresa).gte('mes', desde).limit(100),
+    tabla('conta_recibo').select('mes, numero, estado, decision').eq('account_id', cuenta).eq('company_id', empresa).eq('party_id', partyId).gte('mes', desde).limit(100),
+    tabla('conta_cobro_fuera_mes').select('mes').eq('account_id', cuenta).eq('company_id', empresa).eq('party_id', partyId).is('vuelto_at', null).gte('mes', desde).limit(100),
+    tabla('conta_cuota_aprobacion').select('mes').eq('account_id', cuenta).eq('company_id', empresa).eq('estado', 'vigente').gte('mes', desde).limit(100),
+  ])
+  for (const x of [a, d, m, n, fu, ap]) if (x.error) throw new Error(mensaje('No se ha podido leer en qué meses se puede cobrar', x.error as never))
+  const dia = ((d.data ?? []) as Fila[])[0]?.dia
+  return {
+    diaPropio: dia == null ? null : Number(dia), diaEmpresa: Number(((a.data ?? []) as Fila[])[0]?.dia_cargo ?? 4),
+    cargoDelMes: Object.fromEntries(((m.data ?? []) as Fila[]).filter((x) => x.cargo_el).map((x) => [String(x.mes), String(x.cargo_el)])),
+    notas: ((n.data ?? []) as Fila[]).map((x) => ({ mes: String(x.mes), numero: (x.numero as string | null) ?? null, estado: String(x.estado), decision: (x.decision as string | null) ?? null })),
+    fuera: ((fu.data ?? []) as Fila[]).map((x) => String(x.mes)),
+    aprobados: ((ap.data ?? []) as Fila[]).map((x) => String(x.mes)),
+  }
+}
+export const useCalendarioCobro = (cuenta: string, empresa: string | null, partyId: string, desde: string, abierto: boolean) =>
+  useQuery({ queryKey: ['ficha-calendario-cobro', cuenta, empresa, partyId, desde], queryFn: () => leerCalendarioCobro(cuenta, empresa!, partyId, desde), enabled: !!empresa && abierto, staleTime: 15_000 })
+
+export interface DatosApunte { empresa: string; partyId: string; servicioId: string | null; concepto: string; baseCent: number; forma: 'cuota' | 'plazos' | 'aparte'; plazos: number; /** AAAA-MM en que entra (el primero, si va en plazos); null en «ahora, aparte». */ primerMes: string | null; pedidoPor: string; clave: string; medio: 'domiciliacion' | 'enlace' }
+export interface ResultadoApunte { trabajo_id: string; estado_aprobacion: string; frase: string; repetido: boolean; plazos?: { mes: string; nota?: string | null }[] }
 
 export const apuntarTrabajoExtra = (d: DatosApunte) => rpc<ResultadoApunte>('conta_trabajo_extra_apuntar', {
   p_company: d.empresa, p_party: d.partyId, p_servicio: d.servicioId, p_concepto: d.concepto, p_base_cent: d.baseCent, p_forma: d.forma,
-  p_plazos: d.forma === 'plazos' ? d.plazos : 1, p_primer_mes: null, p_pedido_por: d.pedidoPor.trim() || null, p_medio: d.medio, p_clave: d.clave,
+  p_plazos: d.forma === 'plazos' ? d.plazos : 1, p_primer_mes: d.forma === 'aparte' ? null : d.primerMes, p_pedido_por: d.pedidoPor.trim() || null, p_medio: d.medio, p_clave: d.clave,
 })
 export const quitarTrabajoExtra = (trabajoId: string, motivo: string | null) => rpc<{ frase: string }>('conta_trabajo_extra_anular', { p_trabajo: trabajoId, p_motivo: motivo })
 export const decidirTrabajoExtra = (trabajoId: string, si: boolean, motivo: string | null) => rpc<{ frase: string }>('conta_trabajo_extra_aprobar', { p_trabajo: trabajoId, p_si: si, p_motivo: motivo })
