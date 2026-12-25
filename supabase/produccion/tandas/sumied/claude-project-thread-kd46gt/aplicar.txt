@@ -1,0 +1,12 @@
+# QBO · suplidos claros del 4T. Rama claude/project-thread-kd46gt. Se ensaya y se aplica desde main, antes de fusionar.
+#
+#   1610  DATOS de QBO: abre 2 subcuentas de suplidos, apunta y concilia 4 movimientos (+1.943,69 €), aparta 7 papeles y dice el documento de 16. AUTORIZO con su nombre.
+#         Para si algo no está como se midió el 25/12. Encargo de Julio del 25/12 (el 4T de QBO completo y conciliado). Salen después solos a ERP10.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/qbo-suplidos-kd46gt.sql
+supabase/migrations/20261225T1610_kd46gt_suplidos_qbo_4t.sql
+sin-vuelta-atras: supabase/migrations/20261225T1610_kd46gt_suplidos_qbo_4t.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace en Bancos. El respaldo guarda cómo estaban.
+esperado: qbo-suplidos-kd46gt · movimientos sin conciliar, de 4 = 0
+esperado: qbo-suplidos-kd46gt · papeles de suplidos por revisar, de 7 = 0
+esperado: qbo-suplidos-kd46gt · suplidos que no dicen su documento, de 16 = 0
+esperado: qbo-suplidos-kd46gt · lo traído de ERP10 hasta el 31/10/2026 · cuántos · debe = como antes

@@ -1,0 +1,43 @@
+{
+ "_que": "QBO · suplidos claros del 4T · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-25T13:47Z",
+ "tanda": {
+  "supabase/migrations/20261225T1610_kd46gt_suplidos_qbo_4t.sql": "2dbf92423cdd3fcc93b4c6ce2be8e05e"
+ },
+ "contexto": {
+  "tablas": [
+   "public.bank_match",
+   "public.bank_movement",
+   "public.company",
+   "public.company_account",
+   "public.company_account_log",
+   "public.conta_justificante_revision",
+   "public.document_activity",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.party",
+   "public.supplier_invoice"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.bank_match": 2936,
+   "public.bank_movement": 5581,
+   "public.company": 356,
+   "public.company_account": 9234,
+   "public.company_account_log": 569,
+   "public.conta_justificante_revision": 1820,
+   "public.document_activity": 4750,
+   "public.journal_entry": 53217,
+   "public.journal_line": 135513,
+   "public.party": 7431,
+   "public.supplier_invoice": 44831
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
