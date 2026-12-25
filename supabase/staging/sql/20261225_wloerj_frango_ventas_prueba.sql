@@ -2,6 +2,7 @@
 --
 -- SOLO STAGING (y una base local). Prueba de la 20261225T2030 de wloerj, en ROLLBACK. Son datos de producción: aquí se comprueba que, sin la empresa de
 -- Frango, no hace nada, dos veces. Los importes, los saldos y las guardas los mira el ensayo de producción.
+-- sin usuario: la migración es de datos y no crea nada que un usuario pueda leer o llamar.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
