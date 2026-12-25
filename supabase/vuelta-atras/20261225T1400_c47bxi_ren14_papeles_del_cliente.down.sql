@@ -1,13 +1,25 @@
 -- supabase/vuelta-atras/20261225T1400_c47bxi_ren14_papeles_del_cliente.down.sql
 -- Vuelta atrás de REN14. Se niega si algún cliente ya ha contestado o subido un papel: eso no se borra con una vuelta atrás.
--- El almacén «conta-renta» se queda (vacío no molesta); se quita quién lo lee.
+-- El almacén «conta-renta»: fuera su política y, si está vacío, el almacén (como en la CRM05). Con ficheros se queda, privado y sin que nadie lo lea.
 do $$ begin
   if exists (select 1 from public.conta_renta_respuesta) or exists (select 1 from public.conta_renta_papel) then
     raise exception 'REN14: hay clientes que ya han contestado o subido papeles. No se quita.';
   end if;
 end $$;
 lock table public.conta_renta_declaracion in access exclusive mode;
-do $$ begin if to_regclass('storage.objects') is not null then drop policy if exists conta_renta_papel_leer on storage.objects; end if; end $$;
+do $$
+begin
+  if to_regclass('storage.objects') is null then return; end if;
+  drop policy if exists conta_renta_papel_leer on storage.objects;
+  if exists (select 1 from storage.objects where bucket_id = 'conta-renta') then
+    raise notice 'REN14 vuelta atrás: el almacén conta-renta tiene ficheros y se queda (sin política). Se vacía con la API de storage.';
+  else
+    perform set_config('storage.allow_delete_query', 'true', true);
+    delete from storage.buckets where id = 'conta-renta';
+    perform set_config('storage.allow_delete_query', 'false', true);
+    if exists (select 1 from storage.buckets where id = 'conta-renta') then raise exception 'REN14 vuelta atrás: el almacén conta-renta, vacío, no se ha borrado.'; end if;
+  end if;
+end $$;
 drop function if exists public.conta_renta_papel_visto(uuid);
 drop function if exists public.conta_renta_respuesta_revisar(uuid, timestamptz, boolean);
 drop function if exists public.conta_renta_enlaces(uuid, integer);
