@@ -67,6 +67,8 @@ export interface MovimientoBanco {
   casado: { id: string; tipo: string; porque: string; porQuien: 'folvy' | 'persona'; asientoId: string | null; asientoConcepto: string | null
     /** S02 · PR 2: el estado de su asiento (desde el R08, #747, lo conciliado queda validado; anulado si se deshizo). */
     asientoEstado?: 'propuesto' | 'borrador' | 'validado' | 'anulado' | null
+    /** Los asientos, si está enlazado con varios que ya estaban apuntados (un cobro que paga varias cuotas). */
+    asientos?: { id: string; concepto: string | null }[]
     /** X30 · Cuándo se concilió y con qué porcentaje (Conciliar). */
     cuando?: string | null; seguridad?: number | null
     /** X30 · La regla con la que se concilió (bank_match.rule_id). */

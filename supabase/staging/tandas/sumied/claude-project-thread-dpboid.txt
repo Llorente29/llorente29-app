@@ -1,0 +1,4 @@
+# BANCOS · Un movimiento enlazado con varios asientos · la 1400, la 1410 (que en staging no hace nada: son datos de producción) y su prueba detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261225T1400_vq3xsd_banco_varios_asientos.sql
+supabase/migrations/20261225T1410_vq3xsd_qbo_cobros_en_varios_asientos.sql
+supabase/staging/sql/20261225_vq3xsd_banco_varios_asientos_prueba.sql

@@ -70,7 +70,10 @@ export async function hechoHoy(companyId: string, hoy: string): Promise<HechoHoy
   const { data, error } = await tabla('bank_match').select('movement_id, kind, rule_id, reason, bank_movement:movement_id(treasury_account_id)')
     .eq('company_id', companyId).eq('by_who', 'folvy').eq('status', 'vivo').gte('created_at', inicioDelDiaEnMadrid(hoy))
   if (error) throw new Error(mensaje('No se ha podido leer lo conciliado hoy', error))
-  const filas = (data ?? []) as unknown as (Fila & { bank_movement: { treasury_account_id: string } | null })[]
+  // Uno por movimiento: el enlazado con varios asientos trae una fila por cada uno.
+  const vistos = new Set<string>()
+  const filas = ((data ?? []) as unknown as (Fila & { bank_movement: { treasury_account_id: string } | null })[])
+    .filter((f) => !vistos.has(String(f.movement_id)) && !!vistos.add(String(f.movement_id)))
   const h = { n: filas.length, bancos: new Set(filas.map((f) => f.bank_movement?.treasury_account_id)).size, regla: 0, factura: 0, memoria: 0, otros: 0, movimientos: filas.map((f) => String(f.movement_id)) }
   for (const f of filas) {
     const k = String(f.kind ?? '')

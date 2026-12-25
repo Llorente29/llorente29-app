@@ -18,6 +18,7 @@ const VERSIONES: Record<string, string> = {
   '2026-11-12.1': '552cf6077e4b06bee1eb08a4fc78019d',
   '2026-11-23.1': '5acfa88908d4a9931f732179fa67992d',   // X30: el porcentaje de seguridad, el umbral y las condiciones nuevas de las reglas
   '2026-12-21.1': 'cdb85e646e095fb473f5812cfea1e40f',   // C5: el diccionario del despacho (las reglas guardadas de otras empresas, solo proponen)
+  '2026-12-25.1': '3232815629fc0c98143f04902556dbff',   // Un movimiento ya apuntado en varios asientos del mismo día: se proponen todos juntos
 }
 
 describe('Cola 2 · la versión del motor de Bancos', () => {
