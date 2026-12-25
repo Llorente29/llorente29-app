@@ -110,7 +110,7 @@ export function ApuntarCampo({ nombre, ejercicio, personas, alGuardar, cerrar }:
         {es.map((e, n) => {
           const clase = claseDeLoEscrito(e), titulo = es.length > 1 ? `Explotación ${n + 1}` : 'Explotación'
           return (
-            <fieldset key={e.clave} className="mesa-persona">
+            <fieldset key={e.clave} className="mesa-persona mesa-campo">
               <legend>{titulo}</legend>
               <button type="button" className="tar-icono tf-cuadro mesa-quitar" aria-label={`Quitar la ${titulo.toLowerCase()}`} onClick={() => { tocar(); setEs((l) => l.filter((x) => x.clave !== e.clave)) }}><Trash2 size={15} /></button>
               {e.productos.map((p, i) => (
