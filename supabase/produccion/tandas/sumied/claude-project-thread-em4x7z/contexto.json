@@ -1,0 +1,8 @@
+{
+ "_que": "QBO · FX24, el cobro de dos clientes a la ficha con la que se facturan y dos conceptos de Cegid · contexto medido en SOLO LECTURA en producción el 25/12/2026 a las 09:05Z, ANTES de la tanda. Crea solo conta_fx24_respaldo (respaldo, sin acceso desde fuera). Cambia datos de QBO (empresa 58e574ec…): junta dos fichas del mismo cliente (_conta_cliente_juntar), pasa una cuota con su precio, su anotación, su mandato y dos controles de recibo a la ficha de la sociedad, ata los dos clientes de GoCardless por persona y elige el concepto de dos suscripciones. Ningún importe cambia: 326,70 € en enero antes y después. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-25T09:05Z",
+ "tanda": {
+  "supabase/migrations/20261225T1000_em4x7z_fx24_qbo_fichas_y_conceptos.sql": "7701334c4f22d30030c981572bc6665d"
+ },
+ "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}

@@ -1,0 +1,6 @@
+# QBO · FX24: junta las dos fichas de un cliente, pasa el cobro de otro a la ficha de su sociedad y elige el concepto de dos suscripciones (Julio 25/12).
+# Rama claude/project-thread-em4x7z. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Guarda: si algo no está como se midió,
+# o después no cuadra al céntimo, para sin cambiar nada. Crea solo su respaldo (conta_fx24_respaldo). Ningún importe cambia.
+# Nada va a clientes ni toca GoCardless ni Cegid. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/fx24-qbo-fichas-conceptos.sql
+supabase/migrations/20261225T1000_em4x7z_fx24_qbo_fichas_y_conceptos.sql
