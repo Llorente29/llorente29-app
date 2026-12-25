@@ -8,8 +8,11 @@
 import { CASOS, declarar } from '../../tests/unit/modules/conta/renta/presentarCasos'
 
 const DIRECCION = 'https://prewww2.aeat.es/wlpl/PFTW-PICW/ServValiDos'
+// Con una palabra detrás, solo las rentas que la llevan en el nombre.
+const solo = process.argv[2]
 let mal = 0
 for (const [nombre, caso] of Object.entries(CASOS)) {
+  if (solo && !nombre.includes(solo)) continue
   // Fuera de campaña no deja domiciliar: se comprueba sin la forma de pago.
   const xml = declarar(caso).xml?.replace(/<DatosIngresoDevolucion>.*<\/DatosIngresoDevolucion>/, '')
   const r = await fetch(DIRECCION, { method: 'POST', headers: { 'Content-Type': 'application/json;charset=UTF-8' }, body: JSON.stringify({ MODELO: '100', EJERCICIO: '2025', PERIODO: '0A', IDI: 'ES', F01: xml }) })

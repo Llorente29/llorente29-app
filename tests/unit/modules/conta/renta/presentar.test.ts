@@ -37,8 +37,18 @@ describe('el fichero oficial', () => {
     expect(d.faltan).toEqual(['Su NIF', 'Su fecha de nacimiento', 'Su sexo, como consta en el DNI', 'Su estado civil el 31/12/2025', 'La cuenta para domiciliar el pago'])
   })
   it('lo que aún no se sabe escribir lo dice en vez de dejarlo fuera', () => {
-    const d = declarar({ entrada: { ...CASOS.sueldo.entrada, '0723': 10_00 }, datos: { inmueblesAlquilados: [{ ingresos: 600_000, gastos: 0, reduccion: 60 }], maternidad: [{ meses: 12 }] } })
-    expect(d).toEqual({ xml: null, faltan: [], noCabe: ['Alquileres', 'Maternidad y guardería', 'Donativos'] })
+    const d = declarar({ entrada: { ...CASOS.sueldo.entrada, '0004': 10_00 }, datos: { deduccionesMadrid: { donativos: 5_000 }, arrastres: [{ tipo: 'gp_ahorro', ejercicio: 2024, importe: 10_000 }] } as never })
+    expect(d).toMatchObject({ xml: null, faltan: [], noCabe: ['Pérdidas de años anteriores', 'Deducciones de la Comunidad de Madrid', 'Sueldo en especie'] })
+  })
+  it('de un alquiler, la hipoteca, los donativos y los hijos pide lo que Hacienda va a pedir', () => {
+    const d = declarar({ entrada: { ...CASOS.sueldo.entrada, '0723': 10_00 }, datos: { inmueblesAlquilados: [{ ingresos: 600_000, gastos: 0, reduccion: 60 }], viviendaHabitual: [{ pagado: 1_000 }], maternidad: [{ meses: 12 }] }, todoElAnio: 'cotizando' })
+    expect(d.xml).toBeNull()
+    expect(d.faltan).toHaveLength(4)
+    expect(d.noCabe).toEqual([])
+  })
+  it('lo que se amortiza de un alquiler tiene que salir de lo que costó', () => {
+    const a = CASOS.alquilerNuevo.alquileres![0]!
+    expect(declarar({ ...CASOS.alquilerNuevo, alquileres: [{ ...a, coste: a.coste * 2 }] }).faltan[0]).toContain('Lo que se amortiza')
   })
   it('otro ejercicio no sale con el formato de 2025', () => {
     expect(declarar(CASOS.sueldo, { ejercicio: 2026 })).toMatchObject({ xml: null, noCabe: ['Hacienda aún no ha publicado el formato de la renta de 2026'] })

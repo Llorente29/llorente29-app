@@ -7,13 +7,14 @@ import { armarConjunta } from '@/modules/conta/renta/motor/tributacion'
 import { PARAMETROS_2025 } from '@/modules/conta/renta/motor/parametros2025'
 import { armarDeclaracion, COMUNIDADES, type EntradaDeclaracion } from '@/modules/conta/renta/presentar/declaracion'
 
-const CONYUGE = { nif: '87654321X', nombre: 'Prueba Inventada Dos', nacimiento: '1987-02-02', sexo: 'M' as const }
+const CONYUGE = { nif: '87654321X', nombre: 'Prueba Inventada Dos', nacimiento: '1987-02-02', sexo: 'M' as 'H' | 'M' }
 
-export interface Caso extends Partial<Pick<EntradaDeclaracion, 'hijos' | 'mayores' | 'epigrafes' | 'casas' | 'ventas'>> { entrada: Casillas; datos?: Partial<Datos>; grado?: number; casado?: true; /** En conjunta, lo del cónyuge. */ conyuge?: { entrada: Casillas; datos?: Partial<Datos>; epigrafes?: string[] } }
+export interface Caso extends Partial<Pick<EntradaDeclaracion, 'hijos' | 'mayores' | 'epigrafes' | 'casas' | 'ventas' | 'alquileres' | 'hipoteca' | 'donativos' | 'maternidad' | 'numerosa' | 'todoElAnio'>> { entrada: Casillas; datos?: Partial<Datos>; grado?: number; casado?: true; madre?: true; /** En conjunta, lo del cónyuge. */ conyuge?: { entrada: Casillas; datos?: Partial<Datos>; epigrafes?: string[] } }
 const IBAN='ES9121000418450200051332'
 const RC='9872023VH5797S0001WX'
 const S={'0003':3000000,'0013':190500,'0596':450000}
 const O={nombre:'Otra Inventada',nif:'22222222J',sexo:'M' as const}
+const TODOS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 export const CASOS: Record<string, Caso> = {
   acciones: { entrada:S, datos:{transmisiones:[{tipo:'accion',transmision:900000,adquisicion:600000},{tipo:'accion',transmision:100000,adquisicion:250000}]}, ventas:[{nombre:'Inventada Uno SA'},{nombre:'Inventada Dos SA'}] },
   recompra: { entrada:S, datos:{transmisiones:[{tipo:'accion',transmision:100000,adquisicion:250000,noComputable:true}]}, ventas:[{nombre:'Inventada Dos SA'}] },
@@ -36,6 +37,22 @@ CASOS.casado = { entrada: S, casado: true, datos: { descendientes: [{ edad: 10, 
 CASOS.conjunta = { entrada: S, casado: true, conyuge: { entrada: {} } }
 CASOS.conjuntaLosDos = { entrada: S, casado: true, conyuge: { entrada: { '0171': 900_000, '0186': 200_000, '0599': 50_000 }, datos: { modalidad: 'simplificada' }, epigrafes: ['2 841'] }, datos: { descendientes: [{ edad: 10, parte: 0.5, nacimiento: '2015-03-01' }] }, hijos: [{ nombre: 'Hijo Inventado', nacimiento: '2015-03-01' }] }
 CASOS.conjuntaSueldos = { entrada: S, casado: true, conyuge: { entrada: { '0003': 1_200_000, '0013': 76_200, '0027': 10_000, '0597': 1_900 } } }
+const ALQUILADA = { referencia: RC, direccion: 'CALLE INVENTADA 2', propiedad: 100, catastral: 10_000_000, inquilinos: ['22222222J'], compra: '2010-05-05', dias: 365, coste: 15_000_000, gastosDeCompra: 1_000_000, construccion: 6_000_000 }
+// Se amortiza el 3 % de lo que costó la construcción: (150.000 + 10.000) × 60 %.
+const alquiler = (reduccion: 0 | 50 | 60 | 70 | 90, contrato: string): Caso => ({ entrada: S, datos: { inmueblesAlquilados: [{ ingresos: 1_200_000, gastos: 130_000, financiacionReparacion: 90_000, baseAmortizacion: 9_600_000, reduccion }] }, alquileres: [{ ...ALQUILADA, contrato, gastos: { intereses: 60_000, reparaciones: 30_000, tributos: 40_000, comunidad: 60_000, seguros: 20_000, suministros: 5_000, otros: 5_000 } }] })
+CASOS.alquilerAntiguo = alquiler(60, '2020-01-01')
+CASOS.alquilerNuevo = alquiler(50, '2024-01-01')
+CASOS.alquilerJoven = alquiler(70, '2024-01-01')
+CASOS.local = alquiler(0, '2020-01-01')
+// Medio año, a medias con otra persona y con pérdida.
+CASOS.alquilerMedioAnio = { entrada: S, datos: { inmueblesAlquilados: [{ ingresos: 100_000, gastos: 20_000, financiacionReparacion: 90_000, baseAmortizacion: Math.round((4_800_000 * 180) / 365), reduccion: 50 }] }, alquileres: [{ ...ALQUILADA, contrato: '2025-07-05', dias: 180, propiedad: 50, coste: 7_500_000, gastosDeCompra: 500_000, construccion: 3_000_000, gastos: { intereses: 90_000, tributos: 20_000 } }] }
+CASOS.hipoteca = { entrada: S, datos: { viviendaHabitual: [{ pagado: 700_000 }] }, hipoteca: { compra: '2009-04-04', prestamo: 'ES00INVENTADO0001' } }
+CASOS.donativos = { entrada: { ...S, '0723': 32_000 }, donativos: { ley49: 55_000 } }
+CASOS.maternidad = { entrada: S, madre: true, casado: true, datos: { descendientes: [{ edad: 1, parte: 0.5, nacimiento: '2024-03-01' }], maternidad: [{ meses: 12, guarderia: { gastos: 90_000, meses: 12 } }] }, hijos: [{ nombre: 'Hijo Inventado', nacimiento: '2024-03-01' }], maternidad: [{ meses: TODOS, guarderia: { gastos: 90_000, meses: TODOS } }], todoElAnio: 'cotizando' }
+const TRES = [2012, 2014, 2016]
+CASOS.numerosa = { entrada: S, casado: true, datos: { descendientes: TRES.map((a) => ({ edad: 2025 - a, parte: 0.5, nacimiento: `${a}-03-01` })), aCargo: [{ tipo: 'numerosa', meses: 12, parte: 0.5 }] }, hijos: TRES.map((a) => ({ nombre: `Hijo Inventado ${a % 10}`, nacimiento: `${a}-03-01` })), numerosa: { titulo: '28/0000/2016', ascendientes: 2 }, todoElAnio: 'cotizando' }
+CASOS.numerosaEspecial = { ...CASOS.numerosa, datos: { ...CASOS.numerosa.datos, aCargo: [{ tipo: 'numerosa', meses: 12, parte: 0.5, especial: true, hijosDeMas: 1 }] }, numerosa: { titulo: '28/0000/2016', ascendientes: 2, especial: true, hijosDeMas: 1 } }
+CASOS.hipotecaYAlquilerConjunta = { ...CASOS.alquilerAntiguo, casado: true, conyuge: { entrada: {} }, datos: { ...CASOS.alquilerAntiguo.datos, viviendaHabitual: [{ pagado: 700_000 }] }, hipoteca: CASOS.hipoteca.hipoteca }
 for (const c of Object.keys(COMUNIDADES)) CASOS[`en ${c}`] = { entrada: S, datos: { ccaa: c } }
 
 export function declarar(caso: Caso, mas: Partial<EntradaDeclaracion> = {}) {
@@ -49,9 +66,9 @@ export function declarar(caso: Caso, mas: Partial<EntradaDeclaracion> = {}) {
     conjunta = calcular(u.entrada, u.datos, p).casillas
   }
   return armarDeclaracion({
-    ejercicio: 2025, comunidad: datos.ccaa, hijos: caso.hijos ?? [], mayores: caso.mayores, ventas: caso.ventas, casas: caso.casas, epigrafes: caso.epigrafes ?? [], iban: IBAN,
-    declarante: { nif: '12345678Z', nombre: 'Prueba Inventada Uno', nacimiento: '1985-01-01', sexo: 'H', estadoCivil: caso.casado ? 'casado' : 'soltero', discapacidad: caso.grado ?? null },
-    conyuge: caso.casado ? { ...CONYUGE, ...(caso.conyuge ? { rentas: { entrada: caso.conyuge.entrada, datos: suyo, resultado: calcular(caso.conyuge.entrada, suyo, p).casillas, epigrafes: caso.conyuge.epigrafes ?? [] } } : {}) } : null,
+    ejercicio: 2025, comunidad: datos.ccaa, hijos: caso.hijos ?? [], mayores: caso.mayores, ventas: caso.ventas, casas: caso.casas, epigrafes: caso.epigrafes ?? [], alquileres: caso.alquileres, hipoteca: caso.hipoteca, donativos: caso.donativos, maternidad: caso.maternidad, numerosa: caso.numerosa, todoElAnio: caso.todoElAnio, iban: IBAN,
+    declarante: { nif: '12345678Z', nombre: 'Prueba Inventada Uno', nacimiento: '1985-01-01', sexo: caso.madre ? 'M' : 'H', estadoCivil: caso.casado ? 'casado' : 'soltero', discapacidad: caso.grado ?? null },
+    conyuge: caso.casado ? { ...CONYUGE, sexo: caso.madre ? 'H' as const : 'M' as const, ...(caso.conyuge ? { rentas: { entrada: caso.conyuge.entrada, datos: suyo, resultado: calcular(caso.conyuge.entrada, suyo, p).casillas, epigrafes: caso.conyuge.epigrafes ?? [] } } : {}) } : null,
     entrada: caso.entrada, datos, resultado: calcular(caso.entrada, datos, p).casillas, conjunta, ...mas,
   })
 }
