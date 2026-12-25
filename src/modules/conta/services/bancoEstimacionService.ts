@@ -20,6 +20,7 @@
 // _deshacer_remesas, _facturas_gc, _comisiones_factura y _comisiones_a_factura.
 
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
+import { paginas } from '@/modules/conta/lib/leerTodas'
 import { cent, conSignoDeAbono } from '@/modules/conta/estimacion/libro'
 import { sumarDias, type Accion, type FacturaLibro, type Movimiento, type Propuesta, type Regla, type ReglaDespacho, type Revision } from '@/modules/conta/estimacion/banco'
 import { remesaDe, type Comision, type FacturaGcMes, type Remesa } from '@/modules/conta/estimacion/remesas'
@@ -167,7 +168,7 @@ export async function leerDiccionarioDelDespacho(accountId: string, companyId: s
 /** Todo lo de la pantalla de un periodo, en una lectura (cada tabla filtrada por cuenta y empresa: regla 9). */
 export async function leerBanco(accountId: string, companyId: string, desde: string, hasta: string): Promise<DatosBanco> {
   const anio = desde.slice(0, 4)
-  const [cs, ms, rs, ps, emp, gs, ems] = await Promise.all([
+  const [cs, ms, rs, ps, emp, gs, ems, ecs] = await Promise.all([
     tabla('treasury_account').select('id, name, short_name, iban, kind, is_active').eq('account_id', accountId).eq('company_id', companyId).neq('kind', 'cash').order('is_default', { ascending: false }),
     tabla('bank_movement').select('id, treasury_account_id, op_date, amount, bank_concept, clean_concept, status').eq('account_id', accountId).eq('company_id', companyId)
       .gte('op_date', desde).lte('op_date', hasta).neq('status', 'posible_repetido').order('op_date').order('id'),
@@ -177,8 +178,11 @@ export async function leerBanco(accountId: string, companyId: string, desde: str
     tabla('conta_estimacion_grupo').select('documento_id, numero').eq('account_id', accountId).eq('company_id', companyId).eq('documento', 'recibida'),
     tabla('customer_invoice').select('id, number_text, series_code, number, issue_date, customer, total').eq('account_id', accountId).eq('company_id', companyId).eq('status', 'emitida')
       .gte('issue_date', `${Number(anio) - 1}-10-01`).lte('issue_date', `${anio}-12-31`),
+    // BAN4 · Las expedidas del libro que vinieron de Cegid: también se casan, y su número se ve en lo casado.
+    paginas<Fila>((a, b) => tabla('conta_estimacion_emitida').select('id, factura, numero, fecha, cliente_nombre, total').eq('account_id', accountId).eq('company_id', companyId)
+      .gte('fecha', `${Number(anio) - 1}-10-01`).lte('fecha', `${anio}-12-31`).order('id').range(a, b)),
   ])
-  for (const [r, que] of [[cs, 'las cuentas del banco'], [ms, 'los movimientos del banco'], [rs, 'las reglas del banco'], [ps, 'las facturas pedidas'], [emp, 'la ficha'], [gs, 'las facturas del libro'], [ems, 'las facturas expedidas']] as const) {
+  for (const [r, que] of [[cs, 'las cuentas del banco'], [ms, 'los movimientos del banco'], [rs, 'las reglas del banco'], [ps, 'las facturas pedidas'], [emp, 'la ficha'], [gs, 'las facturas del libro'], [ems, 'las facturas expedidas'], [ecs, 'las facturas expedidas que vinieron de Cegid']] as const) {
     if (r.error) throw new Error(mensaje(`No se han podido leer ${que}`, r.error))
   }
   const movimientos = ((ms.data ?? []) as Fila[]).map((m) => ({
@@ -213,6 +217,8 @@ export async function leerBanco(accountId: string, companyId: string, desde: str
     const c = (f.customer && typeof f.customer === 'object' ? f.customer : {}) as Fila
     return { id: String(f.id), documento: 'emitida' as const, fecha: String(f.issue_date ?? ''), numero: txt(f.number_text) ?? `${f.series_code}/${f.number}`, tercero: txt(c.nombre) ?? '', total: cent(f.total as number), casada: yaCasadas.has(String(f.id)) }
   })
+  for (const f of ecs.filas) emitidas.push({ id: String(f.id), documento: 'emitida', fecha: String(f.fecha ?? ''), numero: txt(f.factura) ?? `n.º ${f.numero}`, tercero: txt(f.cliente_nombre) ?? '',
+    total: cent(f.total as number), casada: yaCasadas.has(String(f.id)) })
 
   // BAN2 · Las remesas, lo ya casado con ellas y sus comisiones.
   const [usadas, comisionesL] = await Promise.all([

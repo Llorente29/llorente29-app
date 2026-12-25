@@ -1,0 +1,27 @@
+{
+ "_que": "El banco de la autónoma, octubre de 2026 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-25T16:00Z",
+ "tanda": {
+  "supabase/migrations/20261225T1900_1kw71x_banco_nombre_y_emitidas_de_cegid.sql": "a29f5798e70aceaf9a20e34d2e606103",
+  "supabase/migrations/20261225T1910_1kw71x_banco_octubre_autonoma.sql": "a5896428903925f0250614ffcb4d0c56"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_banco_revision"
+  ],
+  "funciones": [
+   "public.conta_banco_est_pasada(uuid,date,date)",
+   "public.conta_banco_est_procesar(uuid,jsonb,jsonb,text)"
+  ],
+  "filas": {
+   "public.conta_banco_revision": 1
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
