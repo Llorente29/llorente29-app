@@ -1,2 +1,2 @@
-# FRANGO 2026 · Las ventas de enero a junio sin registrar. En ROLLBACK, con su prueba: la 2030 no hace nada en staging (son datos de producción).
-supabase/staging/sql/20261225_wloerj_frango_ventas_prueba.sql
+# FRANGO 2026 · Los días del TPV parados por la cuenta de un cliente. En ROLLBACK, con su prueba: la 2130 no hace nada en staging (son datos de producción).
+supabase/staging/sql/20261225_wloerj_frango_dias_parados_prueba.sql
