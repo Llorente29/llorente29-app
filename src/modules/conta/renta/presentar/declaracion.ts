@@ -449,12 +449,17 @@ export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
   const deHijos = e.datos.maternidad ?? [], conMaternidad = (e.maternidad ?? []).filter((m) => m)
   if (deHijos.length !== conMaternidad.length) faltan.push('Los meses de maternidad y de guardería de cada hijo')
   const aCargo = e.datos.aCargo ?? [], n = e.numerosa
-  if (aCargo.some((x) => x.tipo !== 'numerosa') || aCargo.length > 1) noCabe.push('Personas con discapacidad a cargo, o familia de un solo progenitor')
-  else if (aCargo.length && !n?.titulo.trim()) faltan.push('El número del título de familia numerosa')
-  if ((deHijos.length || aCargo.length) && !e.todoElAnio) noCabe.push('Maternidad o familia numerosa sin cotizar todo el año')
+  const delTipo = (t: string) => aCargo.filter((x) => x.tipo === t), numerosas = delTipo('numerosa')
+  if (aCargo.some((x) => x.tipo !== 'numerosa' && x.tipo !== 'monoparental') || numerosas.length > 1) noCabe.push('Personas con discapacidad a cargo')
+  else if (numerosas.length && !n?.titulo.trim()) faltan.push('El número del título de familia numerosa')
+  if ((deHijos.length || aCargo.length) && !e.todoElAnio) noCabe.push('Maternidad, familia numerosa o personas a cargo sin cotizar todo el año')
   // La maternidad es de la madre: en una individual del padre, o en una conjunta con la madre de cónyuge, hay que mirarla a mano.
   if (deHijos.length && d.sexo === 'H' && d.estadoCivil === 'casado') noCabe.push('Maternidad en la declaración del padre')
-  if (aCargo.length && n && !faltan.length) {
+  if (delTipo('monoparental').length) {
+    if (delTipo('monoparental')[0].meses < 12) noCabe.push('Familia de un solo progenitor sin ser todo el año')
+    poner(tomas[0] as Grupo, 'CalculoImpuesto/CuotaDiferencial/DeducMonoparental/VMONO', '1')
+  }
+  if (numerosas.length && n && !faltan.length) {
     poner(eco, `Resultados/CalculoImpuestoRes/DeducFamiliaNumerosaRes/${n.especial ? 'CATFN2' : 'CATFN1'}`, '1')
     poner(eco, 'Resultados/CalculoImpuestoRes/DeducFamiliaNumerosaRes/NUMTITFN', String(n.ascendientes))
     if (n.hijosDeMas) poner(eco, 'Resultados/CalculoImpuestoRes/DeducFamiliaNumerosaRes/MINIMO', '1')
@@ -464,7 +469,7 @@ export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
     }])
   }
   if (e.todoElAnio && (deHijos.length || aCargo.length)) poner(tomas[0] as Grupo, 'CalculoImpuesto/CotizacionesTIT', { [e.todoElAnio === 'cotizando' ? 'MAY100TIT' : 'ANUALPTIT']: '1' })
-  if (c && aCargo.length && n && n.ascendientes > 1) poner(tomas[0] as Grupo, 'CalculoImpuesto/CotizacionesConyuge', { MAY100Conyuge: '1' })
+  if (c && numerosas.length && n && n.ascendientes > 1) poner(tomas[0] as Grupo, 'CalculoImpuesto/CotizacionesConyuge', { MAY100Conyuge: '1' })
   const maternidadDe = (k: number): Grupo => {
     const m = e.maternidad?.[k]
     if (!m) return {}
