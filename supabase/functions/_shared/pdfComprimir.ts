@@ -32,7 +32,8 @@ export async function comprimirPdf(pdf: Uint8Array): Promise<Uint8Array> {
     const trailer = t.slice(finTrailer, t.indexOf('startxref', finTrailer))
     // Cada objeto: «N 0 obj … endobj».
     const trozos: { n: number; txt: string }[] = []
-    const re = /(\d+) 0 obj/g
+    // Con tope de cifras: sin él, una tira larga de cifras dentro del PDF cuesta el cuadrado de su largo (medido: 250.000 cifras, 45 s) y corta la función.
+    const re = /(?<!\d)(\d{1,9}) 0 obj/g
     const marcas: { n: number; i: number }[] = []
     for (let m = re.exec(cuerpo); m; m = re.exec(cuerpo)) marcas.push({ n: Number(m[1]), i: m.index })
     if (!marcas.length) return pdf
