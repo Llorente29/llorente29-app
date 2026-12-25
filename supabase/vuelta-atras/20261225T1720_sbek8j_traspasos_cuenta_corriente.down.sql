@@ -18,7 +18,7 @@ begin
     end if;
     delete from public.conta_justificante_revision where movement_id = r.movement_id and company_id = v_e;
     update public.bank_match set status = 'deshecho', undone_at = now(), undone_by_name = v_quien, undo_reason = v_quien where id = r.id;
-    update public.bank_movement set status = 'por_aclarar', confidence = null, reason = null, updated_at = now() where id = r.movement_id;
+    update public.bank_movement set status = 'por_aclarar', confidence = 'duda', reason = 'No hay factura: ¿la subes o es un pago sin factura?', updated_at = now() where id = r.movement_id;
     insert into public.conta_asiento_borrado (lote, account_id, company_id, que, entry_id, asiento, lineas, iva, documentos, enlaces, numero_antes, cadena_antes, motivo, quien)
     select gen_random_uuid(), e.account_id, e.company_id, 'asiento', e.id, to_jsonb(e),
            (select coalesce(jsonb_agg(to_jsonb(l) order by l.position), '[]') from public.journal_line l where l.entry_id = e.id),
