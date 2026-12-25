@@ -704,3 +704,8 @@ verify_jwt = false
 # despierta la base cada minuto, conta_crm_tarea_espejo_despertar, y solo si hay alguna tarea con la copia puesta).
 [functions.conta-crm-tarea-espejo]
 verify_jwt = false
+
+# REN14 (25/12) conta-renta-papeles · El enlace con el que un cliente contesta y sube los papeles de su renta. No tiene cuenta: la función comprueba en
+# cada petición la llave del enlace y los cuatro últimos caracteres de su DNI. No manda nada a nadie.
+[functions.conta-renta-papeles]
+verify_jwt = false
