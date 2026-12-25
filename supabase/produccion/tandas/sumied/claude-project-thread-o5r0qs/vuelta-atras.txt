@@ -1,0 +1,3 @@
+# QBO y Anny · TXC1 · la vuelta atrás: las cuotas, los precios y los nombres de los servicios como estaban, del respaldo.
+cuenta: scripts/conta/produccion/cuentas/txc1-textos-cuotas.sql
+supabase/vuelta-atras/20261225T1100_o5r0qs_txc1_textos_de_las_cuotas.down.sql

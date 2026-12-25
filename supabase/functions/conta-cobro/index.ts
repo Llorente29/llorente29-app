@@ -83,6 +83,7 @@ import { facturaDelRecibo, type Fiscal } from '../_shared/cobro/factura.ts'
 import { gocardlessEnElMes, gocardlessLoCobra, leerCancelacion, leerMandatoNuevo, leerReintento, leerRespuestaDeCobro, leerSimulacion, mandatoParaCobrar, mandatosACancelar, peticionDeCobro, peticionDeReintento, peticionDeSimulacion, type Simulacion, type SuscripcionGuardada } from '../_shared/cobro/gocardless.ts'
 import { correoAviso, PLANTILLA_AVISO, type Pendiente } from '../_shared/portal/avisos.ts'
 import { mandar, marcaDe, portalBase } from '../_shared/portal/enviar.ts'
+import { conceptoDelCargo, LETRAS_DEL_CARGO } from '../_shared/cobro/conceptoDelCargo.ts'
 import { euros, type Mes } from '../_shared/tarifa/precio.ts'
 import type { Situacion } from '../_shared/tarifa/lista.ts'
 import { BASES, cabeceras, type Entorno } from '../conta-gocardless-leer/lector.ts'
@@ -461,10 +462,9 @@ Deno.serve(async (req) => {
   const accion = String(cuerpo.accion ?? '')
   if (!UUID.test(empresa)) return json(400, { error: 'Falta la empresa.' })
 
-  const { data: co } = await admin.from('company').select('account_id, legal_name, trade_name').eq('id', empresa).maybeSingle()
+  const { data: co } = await admin.from('company').select('account_id').eq('id', empresa).maybeSingle()
   if (!co) return json(404, { error: 'La empresa no existe.' })
   const cuenta = String((co as Fila).account_id)
-  const nombreEmpresa = String((co as Fila).trade_name || (co as Fila).legal_name || 'la empresa')
 
   // ¿Quién llama? El cron (solo para «seguir») o una persona administradora o encargada de la cuenta.
   const secreto = Deno.env.get('CRON_SECRET') ?? ''
@@ -646,6 +646,14 @@ Deno.serve(async (req) => {
       if (cx.entorno === 'real' && !confirmacionCuadra(resumen, cuerpo.confirmar as Fila | null)) {
         return json(409, { error: `Desde que comprobaste ha cambiado algo: ahora serían ${resumen.frase} No se ha creado ningún cargo: vuelve a comprobar y confirma.`, resumen })
       }
+      // Los trabajos sueltos sumados a la nota no llevan marca en la línea: se reconocen por su conta_linea. Se lee antes de crear ningún cargo.
+      const idsLinea = [...new Set(frenos.flatMap((f) => (lineas.get(f.n.id) ?? []).map((l) => String(l.asignacionId ?? '').replace(/^linea:/, ''))))].filter((x) => /^[0-9a-f-]{36}$/i.test(x))
+      const sueltos = new Set<string>()
+      for (let i = 0; i < idsLinea.length; i += 100) {
+        const { data: sl, error: eS } = await admin.from('conta_linea').select('id').eq('company_id', empresa).eq('tipo', 'suelto').in('id', idsLinea.slice(i, i + 100))
+        if (eS) throw new Error(`No se han podido leer los conceptos de las notas: ${eS.message}`)
+        for (const x of (sl ?? []) as Fila[]) sueltos.add(String(x.id))
+      }
       let enviados = 0; let unidos = 0; let euroCent = 0
       const fallos: string[] = []
       const apuntar = async (rpc: 'conta_cobro_enviado' | 'conta_cobro_unido', n: ParaEnviar, cobro: string, estado: string | null, cargoEl: string | null) => {
@@ -664,7 +672,9 @@ Deno.serve(async (req) => {
         let p
         try {
           // En pruebas, «lo antes posible»: la demo ve el cobro entero sin esperar al día de cargo. En real, el día de su cliente.
-          p = peticionDeCobro(recibo, n.cobrarCent, String(n.mandato), cx.entorno === 'pruebas' ? null : n.cargoEl, `Servicios de ${nombreEmpresa}`, n.numero)
+          // El texto, el de la nota y la factura: los mismos conceptos y el mes de los servicios.
+          const concepto = conceptoDelCargo(lineas.get(n.id) ?? [], sueltos, mes, LETRAS_DEL_CARGO - `${n.numero} · `.length)
+          p = peticionDeCobro(recibo, n.cobrarCent, String(n.mandato), cx.entorno === 'pruebas' ? null : n.cargoEl, concepto, n.numero)
         } catch (e) {
           await admin.rpc('conta_cobro_no_enviado', { p_recibo: n.id, p_frase: e instanceof Error ? e.message : String(e), p_por_name: quien }); fallos.push('no cuadra'); continue
         }

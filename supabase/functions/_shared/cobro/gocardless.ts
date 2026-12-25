@@ -26,6 +26,7 @@
 // Lo prueban tests/unit/modules/conta/gestoria/g05/gocardless.test.ts.
 
 import { euros } from '../tarifa/precio.ts'
+import { LETRAS_DEL_CARGO } from './conceptoDelCargo.ts'
 import { mesEnPalabras } from './recibo.ts'
 import type { Recibo } from './recibo.ts'
 
@@ -66,6 +67,7 @@ export interface PeticionDeCobro {
  * Lo que se manda a GoCardless para cobrar un recibo. El importe es el TOTAL DE
  * SU FACTURA (factura.ts · facturaDelRecibo), para que el cobro y la factura
  * digan lo mismo al céntimo. Lanza si algo no cuadra: mejor no mandar que mandar mal.
+ * `concepto`: lo que lee el cliente, ya con su mes (conceptoDelCargo.ts); aquí solo se le pone delante el número de la nota.
  */
 export function peticionDeCobro(r: Recibo, importeCent: number, mandatoId: string, cargoEl: string | null, concepto: string, nota: string): PeticionDeCobro {
   // C1 · Nada sale a GoCardless sin su nota de cargo: el número va en el concepto que ve el cliente y en los metadatos.
@@ -76,7 +78,8 @@ export function peticionDeCobro(r: Recibo, importeCent: number, mandatoId: strin
   if (!/^MD[0-9A-Z]+$/.test(mandatoId)) throw new Error('El mandato no tiene la forma de un mandato de GoCardless.')
   if (cargoEl !== null && !/^\d{4}-\d{2}-\d{2}$/.test(cargoEl)) throw new Error('La fecha de cargo tiene que ser AAAA-MM-DD.')
   if (r.clave.length > 128) throw new Error('La clave del recibo pasa de 128 caracteres.')
-  const description = `${nota} · ${concepto} · ${mesEnPalabras(r.mes)}`.slice(0, 100)
+  const description = `${nota} · ${concepto}`
+  if (!concepto.trim() || description.length > LETRAS_DEL_CARGO) throw new Error(`El texto del cargo tiene que tener concepto y no pasar de ${LETRAS_DEL_CARGO} letras.`)
   return {
     metodo: 'POST', ruta: '/payments',
     cabeceras: { 'Idempotency-Key': r.clave, 'GoCardless-Version': VERSION_GOCARDLESS },
