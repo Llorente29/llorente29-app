@@ -1,0 +1,45 @@
+{
+ "_que": "QBO · la tarjeta de crédito, octubre y noviembre de 2026 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-25T13:05Z",
+ "tanda": {
+  "supabase/migrations/20261225T1500_tdht7l_tarjeta_qbo_oct_nov.sql": "447a428709fcda4c40ce72518d1baac1"
+ },
+ "contexto": {
+  "tablas": [
+   "public.bank_match",
+   "public.bank_match_item",
+   "public.bank_movement",
+   "public.bank_statement",
+   "public.company",
+   "public.company_account",
+   "public.conta_justificante_revision",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.party_role",
+   "public.supplier_invoice",
+   "public.treasury_account"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.bank_match": 2924,
+   "public.bank_match_item": 210,
+   "public.bank_movement": 5567,
+   "public.bank_statement": 230,
+   "public.company": 356,
+   "public.company_account": 9234,
+   "public.conta_justificante_revision": 1807,
+   "public.journal_entry": 53205,
+   "public.journal_line": 135489,
+   "public.party_role": 6641,
+   "public.supplier_invoice": 44830,
+   "public.treasury_account": 14
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
