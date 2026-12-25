@@ -14,11 +14,11 @@ const recibo = (o: Partial<Recibo> = {}): Recibo => ({
 
 describe('G05 · el cobro en GoCardless', () => {
   it('la petición: POST /payments en céntimos, con el mandato, la fecha de cargo y la clave del recibo para no repetir', () => {
-    const p = peticionDeCobro(recibo(), 14520, 'MD000PRUEBA1', '2026-12-04', 'Gestoría', 'NC-2026-00007')
+    const p = peticionDeCobro(recibo(), 14520, 'MD000PRUEBA1', '2026-12-04', 'Gestoría mensual · noviembre de 2026', 'NC-2026-00007')
     expect(p).toEqual({
       metodo: 'POST', ruta: '/payments',
       cabeceras: { 'Idempotency-Key': 'recibo:empresa-1:cliente-1:2026-12', 'GoCardless-Version': VERSION_GOCARDLESS },
-      cuerpo: { payments: { amount: 14520, currency: 'EUR', charge_date: '2026-12-04', description: 'NC-2026-00007 · Gestoría · diciembre de 2026',
+      cuerpo: { payments: { amount: 14520, currency: 'EUR', charge_date: '2026-12-04', description: 'NC-2026-00007 · Gestoría mensual · noviembre de 2026',
         metadata: { recibo: 'recibo:empresa-1:cliente-1:2026-12', nota: 'NC-2026-00007' }, links: { mandate: 'MD000PRUEBA1' } } },
     })
     expect(peticionDeCobro(recibo(), 14520, 'MD000PRUEBA1', null, 'Gestoría', 'NC-2026-00007').cuerpo.payments).not.toHaveProperty('charge_date')
@@ -33,6 +33,9 @@ describe('G05 · el cobro en GoCardless', () => {
     // C1 · Sin su nota de cargo, no sale.
     expect(() => peticionDeCobro(recibo(), 14520, 'MD000PRUEBA1', null, 'X', '')).toThrow('nota de cargo')
     expect(() => peticionDeCobro(recibo(), 14520, 'MD000PRUEBA1', null, 'X', 'NC-26-7')).toThrow('nota de cargo')
+    // El texto que lee el cliente no sale vacío ni se corta a ciegas (GoCardless admite 100 letras).
+    expect(() => peticionDeCobro(recibo(), 14520, 'MD000PRUEBA1', null, ' ', 'NC-2026-00007')).toThrow('texto del cargo')
+    expect(() => peticionDeCobro(recibo(), 14520, 'MD000PRUEBA1', null, 'x'.repeat(85), 'NC-2026-00007')).toThrow('texto del cargo')
   })
   it('el mandato: cobra con activo, por firmar o en curso; no con cancelado, fallido o caducado', () => {
     expect(['active', 'pending_customer_approval', 'pending_submission', 'submitted'].map((x) => mandatoParaCobrar(x).vale)).toEqual([true, true, true, true])
