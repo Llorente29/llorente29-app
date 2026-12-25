@@ -1,0 +1,2 @@
+# QBO · 72 movimientos claros del banco. En ROLLBACK, con su prueba: la 1100 no hace nada en staging, son datos de producción.
+supabase/staging/sql/20261225_qv2k2g_banco_qbo_diciembre_prueba.sql
