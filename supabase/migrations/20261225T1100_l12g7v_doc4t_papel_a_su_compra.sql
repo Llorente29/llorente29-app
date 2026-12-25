@@ -3,21 +3,23 @@
 -- DOC4T · QBO y Anny: octubre de Drive, leído, y cada papel con la compra que ya está en los libros (Julio, 25/12: «si adelantalo. Hay que tener el
 -- 4T completo, conciliado y preparado para el cierre»).
 --   1. A 32 compras del 4T que no tenían documento (31 de QBO y 1 de Anny) se les pone el suyo. No cambia ningún importe, asiento ni proveedor.
---      · 17 con fecha de octubre: el fichero ya está subido y leído, pero se apartó por ser anterior al 01/11. Su llegada y su fichero de Drive, y los
---        de las 7 copias del mismo papel, quedan como «repetida» de esa compra.
+--      · 17 apuntadas en octubre: el fichero ya está subido y leído, pero se apartó por ser anterior al 01/11. Su llegada y su fichero de Drive, y los
+--        de las 7 copias del mismo papel, dicen de qué compra son. Dos papeles llevan fecha de septiembre: uno es del 30/09 y su compra está apuntada
+--        el 01/10; el otro es un PDF con varias facturas, y la de esta compra es de octubre. La fecha y el importe de las compras no se tocan.
 --      · 15 de noviembre: el papel entró como otra factura y se descartó por estar ya en Cegid (23/12). Se pone en la buena el mismo documento.
 --   2. Las dos carpetas se leen desde el 01/10/2026 (antes, desde el 01/11).
---   3. Entran las 9 facturas de octubre que no están en los libros (2 de QBO y 7 de Anny, 172,25 €), por el camino de siempre
+--   3. Entran las 9 facturas de octubre que no están en los libros (2 de QBO y 7 de Anny; 152,25 € más una de 20,00
+--      dólares, que lo dice en su nota), por el camino de siempre
 --      (_conta_drive_factura_desde_lectura), sin volver a leerlas: quedan «en revisión» y las guarda sola, o no, la pasada de siempre con sus frenos.
---      Una copia de una de ellas queda como repetida.
+--      Una copia de una de ellas queda como repetida. Que una entre no quiere decir que se apunte: la pasada también puede apartarla.
 --   4. Otros 14 ficheros de octubre que no son una compra por apuntar (recibos, justificantes, un extracto…) dicen por qué.
 -- No toca Cegid ni Drive; nada va a clientes.
 --
 -- El repositorio es público: aquí no hay nombres ni números de factura. Cada fila se busca por el md5 de su id.
 --
--- LA GUARDA: cada compra viva, sin documento y del 01/10/2026 en adelante; su papel, subido, con el mismo total y con un número que acaba en el de
+-- LA GUARDA: cada compra viva, sin documento y del 01/10/2026 en adelante; su papel, subido, con el mismo total, del mismo día (o del de al lado) y con un número que acaba en el de
 -- la compra (en el PDF que trae varias facturas la lectura solo da la primera: esa se miró a mano). Y de las 9, que no haya en los libros ninguna con
--- su número, ni del mismo proveedor e importe a 20 días o menos (regla de oro, 22/12). Si una no está así, para sin cambiar nada.
+-- su número, ni del mismo importe a 20 días o menos, ni nada así esperando en Cegid (regla de oro, 22/12). Si una no está así, para sin cambiar nada.
 -- Lo de antes, en conta_doc4t_respaldo. Vuelta atrás: supabase/vuelta-atras/20261225T1100_l12g7v_doc4t_papel_a_su_compra.down.sql
 --
 -- cambia: public.supplier_invoice, public.document_inbox, public.conta_drive_fichero, public.conta_recibida_pdf · prueba: supabase/staging/sql/20261225_l12g7v_doc4t_prueba.sql
@@ -33,7 +35,7 @@ declare
   v_qbo constant uuid := '58e574ec-012a-4483-9f5b-3501cc023ba4';
   v_anny constant uuid := 'dc43e21d-2992-4eb3-a378-c867f86d6644';
   v_quien constant text := 'Sumied (papel de Drive, 25/12)';
-  v_n int; v_mal int; v_total numeric; v_despues numeric; v_debe numeric; v_debe_despues numeric; v_cuantas int; v_cuantas_despues int; r record; v_id uuid; v_res jsonb; v_texto text;
+  v_n int; v_mal int; v_total numeric; v_despues numeric; v_debe numeric; v_debe_despues numeric; v_cuantas int; v_cuantas_despues int; r record; v_id uuid; v_res jsonb; v_texto text; v_exacta boolean; v_nueva uuid;
   v_claims text := current_setting('request.jwt.claims', true);
 begin
   if not exists (select 1 from public.company where id = v_qbo) then raise notice 'doc4t: esta base no tiene a QBO; no se cambia nada.'; return; end if;
@@ -114,6 +116,7 @@ begin
     select p.que, p.compra_md5, c.id compra, c.account_id, c.company_id, c.invoice_number numero, c.grand_total total, c.status, c.invoice_date, c.raw_document_url tenia, c.journal_entry_id asiento,
            i.id llegada, i.file_path ruta, i.file_name nombre, i.status llegada_estado,
            coalesce(d.invoice_number, s.validation -> 'factura' -> 'factura' ->> 'numero') leido,
+           (s.validation -> 'factura' -> 'factura' ->> 'fecha')::date leido_dia, i.sha256 huella,
            coalesce(d.grand_total, (s.validation -> 'factura' -> 'factura' ->> 'total')::numeric) leido_total,
            d.status descartada, (select count(*) from public.conta_drive_fichero f where f.inbox_id = i.id and f.company_id = c.company_id and f.estado = 'fuera') ficheros,
            exists (select 1 from storage.objects o where o.bucket_id = 'receipt-uploads' and i.file_bucket = 'receipt-uploads' and o.name = i.file_path) subido
@@ -134,9 +137,9 @@ begin
   if v_mal > 0 then raise exception 'doc4t: % parejas no están como se midieron (compra viva, sin documento, y su papel subido y apartado); no se cambia nada.', v_mal; end if;
   select count(*) into v_mal from doc4t_fila
    where compra_md5 <> '41881a981249985cbd03224f40d96f3e'
-     and (leido_total is distinct from total or coalesce(length(regexp_replace(numero, '[^0-9A-Za-z]', '', 'g')), 0) < 2 or leido is null
+     and (leido_total is distinct from total or leido_dia is null or abs(leido_dia - invoice_date) > 1 or coalesce(length(regexp_replace(numero, '[^0-9A-Za-z]', '', 'g')), 0) < 2 or leido is null
           or right(regexp_replace(leido, '[^0-9A-Za-z]', '', 'g'), length(regexp_replace(numero, '[^0-9A-Za-z]', '', 'g'))) <> regexp_replace(numero, '[^0-9A-Za-z]', '', 'g'));
-  if v_mal > 0 then raise exception 'doc4t: en % parejas el número o el total del papel no es el de la compra; no se cambia nada.', v_mal; end if;
+  if v_mal > 0 then raise exception 'doc4t: en % parejas el número, el día o el total del papel no es el de la compra; no se cambia nada.', v_mal; end if;
   if exists (select 1 from doc4t_fila where que <> 'copia' group by compra having count(*) <> 1)
      or (select count(distinct compra) from doc4t_fila where que <> 'copia') <> 32
      or exists (select 1 from doc4t_fila c where que = 'copia' and not exists (select 1 from doc4t_fila b where b.compra = c.compra and b.que = 'drive')) then
@@ -144,7 +147,7 @@ begin
   end if;
 
   create temp table doc4t_mas on commit drop as
-    select p.que, p.orden, i.id llegada, i.company_id, i.status llegada_estado, i.ai_session_id lectura, f.id fichero, f.carpeta_id carpeta, i.file_path ruta,
+    select p.que, p.orden, p.llegada_md5, i.id llegada, i.company_id, i.status llegada_estado, i.ai_session_id lectura, i.sha256 huella, i.account_id, f.id fichero, f.carpeta_id carpeta, i.file_path ruta,
            s.validation -> 'factura' -> 'factura' ->> 'numero' leido, (s.validation -> 'factura' -> 'factura' ->> 'total')::numeric total,
            (s.validation -> 'factura' -> 'factura' ->> 'fecha')::date fecha, s.validation -> 'factura' -> 'factura' -> 'proveedor' ->> 'nif' nif
       from doc4t_otra p
@@ -159,15 +162,22 @@ begin
   end if;
   -- La regla de oro: ninguna de las 9 está ya, ni con el número corto que se teclea en Cegid.
   select count(*) into v_mal from doc4t_mas m
-   where m.que = 'nueva' and exists (
-     select 1 from public.supplier_invoice c left join public.supplier p on p.id = c.supplier_id
+   where m.que = 'nueva' and (exists (
+     select 1 from public.supplier_invoice c
       where c.company_id = m.company_id and c.status not in ('anulada', 'descartada')
         and ((round(c.grand_total, 2) = round(m.total, 2) and length(regexp_replace(c.invoice_number, '[^0-9A-Za-z]', '', 'g')) >= 2
                 and right(regexp_replace(m.leido, '[^0-9A-Za-z]', '', 'g'), length(regexp_replace(c.invoice_number, '[^0-9A-Za-z]', '', 'g'))) = regexp_replace(c.invoice_number, '[^0-9A-Za-z]', '', 'g'))
           or public.conta_clave_numero(c.invoice_number) = public.conta_clave_numero(m.leido)
-          or (round(c.grand_total, 2) = round(m.total, 2) and abs(c.invoice_date - m.fecha) <= 20
-                and public._conta_nif_clave(coalesce(nullif(c.issuer_tax_id, ''), p.tax_id)) = public._conta_nif_clave(m.nif))));
+          or (round(c.grand_total, 2) = round(m.total, 2) and abs(c.invoice_date - m.fecha) <= 20)))
+     or exists (
+     select 1 from (select t.company_id, t.importe, t.fecha from public.conta_erp10_traida_libros_doc t where t.tipo in ('recibida', 'otro_gasto', 'bien') and t.estado in ('espera', 'retenido')
+                    union all select t.company_id, t.importe, t.fecha from public.conta_erp10_traida_sola_doc t where t.estado in ('espera', 'retenido')) d
+      where d.company_id = m.company_id and abs(abs(d.importe) - m.total) <= 0.02 and abs(d.fecha - m.fecha) <= 20));
   if v_mal > 0 then raise exception 'doc4t: % de las 9 facturas nuevas pueden estar ya en los libros; no se cambia nada.', v_mal; end if;
+  -- Dos llegadas con el mismo fichero no pueden estar las dos vivas (document_inbox_huella_uq): la copia exacta se queda descartada, con su porqué.
+  if exists (select 1 from doc4t_mas m where m.que = 'nueva_copia' and not exists (select 1 from doc4t_mas n where n.que = 'nueva' and n.huella = m.huella and n.company_id = m.company_id)) then
+    raise exception 'doc4t: la copia de una de las 9 no es el mismo fichero; no se cambia nada.';
+  end if;
   if (select count(*) from public.conta_drive_carpeta where company_id in (v_qbo, v_anny) and activa and desde = date '2026-11-01') <> 2 then
     raise exception 'doc4t: las dos carpetas no se leen desde el 01/11 como se midió; no se cambia nada.';
   end if;
@@ -196,9 +206,12 @@ begin
 
   -- Octubre: la llegada y el fichero de Drive dicen de qué compra son, como cuando la lectura ve que ya estaba.
   for r in select * from doc4t_fila where que <> 'entro' loop
-    update public.document_inbox set status = 'repetida', duplicate_of_invoice_id = r.compra, reason = 'Ya estaba la ' || r.numero || ': no se apunta dos veces.', updated_at = now()
+    v_exacta := r.que = 'copia' and exists (select 1 from doc4t_fila b where b.compra = r.compra and b.que = 'drive' and b.huella = r.huella);
+    update public.document_inbox set status = case when v_exacta then 'descartado' else 'repetida' end, duplicate_of_invoice_id = r.compra,
+           reason = 'Ya estaba la ' || r.numero || ': no se apunta dos veces.', updated_at = now()
      where id = r.llegada;
-    update public.conta_drive_fichero set estado = 'repetida', texto = 'Ya estaba la ' || r.numero || ': no se apunta dos veces.' where inbox_id = r.llegada and estado = 'fuera';
+    update public.conta_drive_fichero set estado = case when v_exacta then 'repetido' else 'repetida' end, texto = 'Ya estaba la ' || r.numero || ': no se apunta dos veces.'
+     where inbox_id = r.llegada and estado = 'fuera';
     insert into public.document_activity (account_id, company_id, inbox_id, supplier_invoice_id, actor, action, text, detail)
     values (r.account_id, r.company_id, r.llegada, r.compra, 'folvy', 'repetida', 'Es el documento de la ' || r.numero || ', que ya estaba en los libros: no se apunta dos veces.',
             jsonb_build_object('tanda', 'doc4t', 'copia', r.que = 'copia'))
@@ -222,17 +235,25 @@ begin
   -- 2 · Las dos carpetas, desde el 01/10. Lo que ya se miró no se vuelve a leer: por eso lo de octubre entra aquí.
   update public.conta_drive_carpeta set desde = date '2026-10-01', cambiada_at = now(), cambiada_por = v_quien where company_id in (v_qbo, v_anny);
 
-  -- 3 · Las 9, por el camino de siempre y como lo llama él (el reloj de Drive entra como service_role); primero la buena y después su copia.
+  -- 3 · Las 9, por el camino de siempre y como lo llama él (el reloj de Drive entra como service_role).
   perform set_config('request.jwt.claims', '{"role": "service_role"}', true);
-  for r in select * from doc4t_mas where que in ('nueva', 'nueva_copia') order by orden loop
+  for r in select * from doc4t_mas where que = 'nueva' order by orden loop
     v_res := public._conta_drive_factura_desde_lectura(r.carpeta, r.llegada, r.lectura);
-    if v_res ->> 'estado' is distinct from (case r.que when 'nueva' then 'factura' else 'repetida' end) or v_res ->> 'factura_id' is null then
+    v_nueva := (v_res ->> 'factura_id')::uuid;
+    if v_res ->> 'estado' is distinct from 'factura' or v_nueva is null then
       raise exception 'doc4t: una de las 9 no entra como se esperaba (%); no se cambia nada.', v_res ->> 'estado';
     end if;
-    update public.conta_drive_fichero set estado = v_res ->> 'estado', texto = left(v_res ->> 'texto', 1000), visto_at = now() where id = r.fichero;
-    if r.que = 'nueva' then
-      insert into public.conta_doc4t_respaldo values ('nueva', 'supplier_invoice', (v_res ->> 'factura_id')::uuid, jsonb_build_object('llegada', r.llegada));
+    update public.conta_drive_fichero set estado = 'factura', texto = left(v_res ->> 'texto', 1000), visto_at = now() where id = r.fichero;
+    insert into public.conta_doc4t_respaldo values ('nueva', 'supplier_invoice', v_nueva, jsonb_build_object('llegada', r.llegada));
+    -- La lectura no dice la moneda: el papel de esta está en dólares (mirado a mano el 25/12).
+    if r.llegada_md5 = 'b7a4908cb638c9fb03adcd4e668a96bd' then
+      update public.supplier_invoice set needs_review = true, notes = concat_ws(' ', notes, 'El papel está en dólares: 20,00 USD, no euros. El importe bueno es el del cargo en el banco o la tarjeta.') where id = v_nueva;
     end if;
+    -- Su copia exacta, si la tiene.
+    update public.document_inbox i set duplicate_of_invoice_id = v_nueva, reason = 'Ya estaba la ' || r.leido || ': no se apunta dos veces.', updated_at = now()
+      from doc4t_mas c where c.que = 'nueva_copia' and c.huella = r.huella and c.company_id = r.company_id and i.id = c.llegada;
+    update public.conta_drive_fichero f set estado = 'repetido', texto = 'Ya estaba la ' || r.leido || ': no se apunta dos veces.'
+      from doc4t_mas c where c.que = 'nueva_copia' and c.huella = r.huella and c.company_id = r.company_id and f.id = c.fichero;
   end loop;
   perform set_config('request.jwt.claims', coalesce(v_claims, ''), true);
 
@@ -247,7 +268,9 @@ begin
     update public.conta_drive_fichero set estado = case r.que when 'del_banco' then 'repetido' else 'no_es_factura' end, texto = v_texto where id = r.fichero;
   end loop;
 
-  -- Al final: 9 más, 172,25 € más, todas en revisión y con su documento; y nada de octubre sin decir qué es.
+  -- Lo que los disparadores dejan para el final (proveedor, UE, pasar sola), ahora: así las comprobaciones lo ven.
+  set constraints all immediate;
+  -- Al final: 9 más (152,25 € y 20,00 dólares, que se cuentan como 172,25), todas en revisión y con su documento; y nada de octubre sin decir qué es.
   select count(*) - v_cuantas, sum(grand_total) - v_total into v_n, v_despues from public.supplier_invoice where company_id in (v_qbo, v_anny) and status not in ('anulada', 'descartada');
   if (v_n, v_despues) is distinct from (9, 172.25) then raise exception 'doc4t: entran % compras por % y tenían que ser 9 por 172.25; no se cambia nada.', v_n, v_despues; end if;
   if (select count(*) from public.supplier_invoice c join public.conta_doc4t_respaldo b on b.momento = 'nueva' and b.tabla = 'supplier_invoice' and b.clave = c.id
@@ -257,5 +280,5 @@ begin
   select count(*) into v_mal from public.conta_drive_fichero f join public.goods_receipt_ai_session s on s.id = (select i.ai_session_id from public.document_inbox i where i.id = f.inbox_id)
    where f.company_id in (v_qbo, v_anny) and f.estado = 'fuera' and s.validation -> 'factura' -> 'factura' ->> 'fecha' between '2026-10-01' and '2026-12-31';
   if v_mal > 0 then raise exception 'doc4t: quedan % ficheros del 4T apartados por su fecha; no se cambia nada.', v_mal; end if;
-  raise notice 'doc4t: 32 compras con su documento, sin cambiar su importe; 9 facturas de octubre en revisión (172,25 €); octubre de Drive, leído entero.';
+  raise notice 'doc4t: 32 compras con su documento, sin cambiar su importe; 9 facturas de octubre en revisión; octubre de Drive, leído entero.';
 end $$;
