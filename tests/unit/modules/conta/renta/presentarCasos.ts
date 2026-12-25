@@ -3,10 +3,13 @@
 // REN19 · Rentas inventadas para el fichero oficial. Las usan sus pruebas y scripts/renta/comprobar-hacienda.ts, que las pasa por el comprobador de
 // Hacienda: el 25/12 coincidieron todos los importes, y solo rechazó los NIF, porque esas personas no existen.
 import { calcular, type Casillas, type Datos } from '@/modules/conta/renta/motor/calcular'
+import { armarConjunta } from '@/modules/conta/renta/motor/tributacion'
 import { PARAMETROS_2025 } from '@/modules/conta/renta/motor/parametros2025'
 import { armarDeclaracion, COMUNIDADES, type EntradaDeclaracion } from '@/modules/conta/renta/presentar/declaracion'
 
-export interface Caso extends Partial<Pick<EntradaDeclaracion, 'hijos' | 'mayores' | 'epigrafes' | 'casas' | 'ventas'>> { entrada: Casillas; datos?: Partial<Datos>; grado?: number }
+const CONYUGE = { nif: '87654321X', nombre: 'Prueba Inventada Dos', nacimiento: '1987-02-02', sexo: 'M' as const }
+
+export interface Caso extends Partial<Pick<EntradaDeclaracion, 'hijos' | 'mayores' | 'epigrafes' | 'casas' | 'ventas'>> { entrada: Casillas; datos?: Partial<Datos>; grado?: number; casado?: true; /** En conjunta, lo del cónyuge. */ conyuge?: { entrada: Casillas; datos?: Partial<Datos>; epigrafes?: string[] } }
 const IBAN='ES9121000418450200051332'
 const RC='9872023VH5797S0001WX'
 const S={'0003':3000000,'0013':190500,'0596':450000}
@@ -29,13 +32,26 @@ export const CASOS: Record<string, Caso> = {
   casa: { entrada:{'0003':3000000,'0013':190500,'0596':450000}, datos:{inmueblesImputados:[{valorCatastral:8000000,porcentaje:1.1,dias:365}]}, casas:[{referencia:RC,direccion:'CALLE INVENTADA 1',propiedad:100,catastral:8000000}] },
   hijoSolo: { entrada:{'0003':3000000,'0013':190500,'0596':450000}, datos:{descendientes:[{edad:10,parte:1,nacimiento:'2015-03-01'}]}, hijos:[{nombre:'Prueba Inventada Hijo',nacimiento:'2015-03-01',deLosDos:false}] },
 }
+CASOS.casado = { entrada: S, casado: true, datos: { descendientes: [{ edad: 10, parte: 0.5, nacimiento: '2015-03-01' }] }, hijos: [{ nombre: 'Hijo Inventado', nacimiento: '2015-03-01' }] }
+CASOS.conjunta = { entrada: S, casado: true, conyuge: { entrada: {} } }
+CASOS.conjuntaLosDos = { entrada: S, casado: true, conyuge: { entrada: { '0171': 900_000, '0186': 200_000, '0599': 50_000 }, datos: { modalidad: 'simplificada' }, epigrafes: ['2 841'] }, datos: { descendientes: [{ edad: 10, parte: 0.5, nacimiento: '2015-03-01' }] }, hijos: [{ nombre: 'Hijo Inventado', nacimiento: '2015-03-01' }] }
+CASOS.conjuntaSueldos = { entrada: S, casado: true, conyuge: { entrada: { '0003': 1_200_000, '0013': 76_200, '0027': 10_000, '0597': 1_900 } } }
 for (const c of Object.keys(COMUNIDADES)) CASOS[`en ${c}`] = { entrada: S, datos: { ccaa: c } }
 
 export function declarar(caso: Caso, mas: Partial<EntradaDeclaracion> = {}) {
-  const datos: Datos = { edad: 40, ccaa: 'MADRID', ...caso.datos }
+  const p = PARAMETROS_2025, datos: Datos = { edad: 40, ccaa: 'MADRID', ...caso.datos }
+  const suyo: Datos = { edad: 38, ccaa: datos.ccaa, ...caso.conyuge?.datos }
+  let conjunta: Casillas | undefined
+  if (caso.conyuge) {
+    const { descendientes, ...mio } = datos
+    const u = armarConjunta({ miembros: [{ entrada: caso.entrada, datos: mio }, { entrada: caso.conyuge.entrada, datos: suyo }], descendientes: descendientes?.map((x) => ({ edad: x.edad, nacimiento: x.nacimiento, de: 'ambos' as const })) }, p)
+    if ('sinConjunta' in u) throw new Error(u.sinConjunta)
+    conjunta = calcular(u.entrada, u.datos, p).casillas
+  }
   return armarDeclaracion({
     ejercicio: 2025, comunidad: datos.ccaa, hijos: caso.hijos ?? [], mayores: caso.mayores, ventas: caso.ventas, casas: caso.casas, epigrafes: caso.epigrafes ?? [], iban: IBAN,
-    declarante: { nif: '12345678Z', nombre: 'Prueba Inventada Uno', nacimiento: '1985-01-01', sexo: 'H', estadoCivil: 'soltero', discapacidad: caso.grado ?? null },
-    entrada: caso.entrada, datos, resultado: calcular(caso.entrada, datos, PARAMETROS_2025).casillas, ...mas,
+    declarante: { nif: '12345678Z', nombre: 'Prueba Inventada Uno', nacimiento: '1985-01-01', sexo: 'H', estadoCivil: caso.casado ? 'casado' : 'soltero', discapacidad: caso.grado ?? null },
+    conyuge: caso.casado ? { ...CONYUGE, ...(caso.conyuge ? { rentas: { entrada: caso.conyuge.entrada, datos: suyo, resultado: calcular(caso.conyuge.entrada, suyo, p).casillas, epigrafes: caso.conyuge.epigrafes ?? [] } } : {}) } : null,
+    entrada: caso.entrada, datos, resultado: calcular(caso.entrada, datos, p).casillas, conjunta, ...mas,
   })
 }

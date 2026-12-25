@@ -13,13 +13,8 @@ export type EstadoCivil = 'soltero' | 'casado' | 'viudo' | 'separado'
 export interface Titular { nif: string; /** «APELLIDO APELLIDO NOMBRE», como en Hacienda. */ nombre: string; nacimiento: string; sexo: 'H' | 'M' | null; discapacidad?: number | null; ayuda?: boolean }
 export interface Familiar { nif?: string; nombre: string; nacimiento: string; discapacidad?: number | null; ayuda?: boolean; /** De un hijo: de los dos cónyuges, o solo del declarante. */ deLosDos?: boolean; /** De un hijo que también vive con su otro progenitor sin estar casados: quién es. */ otro?: { nombre: string; nif: string; sexo: 'H' | 'M' | null }; /** De un mayor: entre cuántos se reparte. */ convive?: number }
 export interface CasaDeclarada { referencia: string; direccion: string; propiedad: number; /** El valor catastral entero, no solo su parte. */ catastral: number; /** Días en que ha sido su vivienda habitual. */ habitual?: number }
-export interface EntradaDeclaracion {
-  ejercicio: number
-  comunidad: string
-  declarante: Titular & { estadoCivil: EstadoCivil | null }
-  hijos: Familiar[]
-  mayores?: Familiar[]
-  /** Lo que recibió el motor y lo que devolvió. */
+/** Lo de cada uno: lo que recibió el motor y lo que devolvió con su declaración individual. */
+export interface Rentas {
   entrada: Casillas; datos: Datos; resultado: Casillas
   /** De cada actividad en directa, por orden: su epígrafe del IAE, con la sección delante («1 653.2»). */
   epigrafes: (string | null)[]
@@ -28,6 +23,17 @@ export interface EntradaDeclaracion {
   casas?: CasaDeclarada[]
   /** De cada venta, por el orden de `datos.transmisiones`: la empresa de las acciones, o el NIF del fondo. */
   ventas?: { nombre?: string; nif?: string }[]
+}
+export interface EntradaDeclaracion extends Rentas {
+  ejercicio: number
+  comunidad: string
+  declarante: Titular & { estadoCivil: EstadoCivil | null }
+  /** Casado: quién es, aunque cada uno presente la suya. Sus rentas, solo en la conjunta. */
+  conyuge?: (Titular & { rentas?: Rentas }) | null
+  hijos: Familiar[]
+  mayores?: Familiar[]
+  /** Presentan una para los dos: lo que devolvió el motor con la conjunta. */
+  conjunta?: Casillas | null
   iban: string | null
 }
 export interface Declaracion { xml: string | null; /** Lo que hay que saber antes de poder sacarlo. */ faltan: string[]; /** Lo que esta renta tiene y el fichero aún no lleva. */ noCabe: string[] }
@@ -52,7 +58,8 @@ export const COMUNIDADES: Record<string, { codigo: string; suma?: string }> = {
   CEUTA: { codigo: '18' }, MELILLA: { codigo: '19' },
 }
 const ESTADOS: Record<EstadoCivil, string> = { soltero: '1', casado: '2', viudo: '3', separado: '4' }
-const DECLARANTE = '2'
+const DECLARANTE = '2', CONYUGE = '3'
+type Grupo = Exclude<Nodo, string>
 
 export const euros = (centimos: number) => (centimos / 100).toFixed(2)
 /** Mayúsculas y solo las letras y signos que admite Hacienda. */
@@ -90,34 +97,24 @@ const SIN_ESCRIBIR: [keyof Datos, string][] = [
 const ENTRADAS = new Set(['0003', '0013', '0014', '0015', '0016', '0027', '0029', '0031', '0037', '0596', '0597', '0599', '0604', ...Object.keys(INGRESOS), ...Object.keys(GASTOS), '0219'])
 const NOMBRE_ENTRADA: Record<string, string> = { '0004': 'Sueldo en especie', '0008': 'Plan de pensiones de la empresa', '0011': 'Reducciones del certificado de trabajo', '0020': 'Mudanza por trabajo', '0021': 'Trabajo con discapacidad', '0155': 'Casas tomadas del año anterior', '0156': 'Alquileres', '0598': 'Retenciones de alquileres', '0600': 'Comunidad de bienes', '1605': 'Comunidad de bienes', '0603': 'Retenciones de ventas y premios', '0612': 'Maternidad cobrada por adelantado', '0723': 'Donativos' }
 
-export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
-  const faltan: string[] = [], noCabe: string[] = [], de = e.entrada, r = e.resultado, d = e.declarante
-  if (e.ejercicio !== EJERCICIO_DEL_FORMATO) noCabe.push(`Hacienda aún no ha publicado el formato de la renta de ${e.ejercicio}`)
-  if (!nifValido(d.nif)) faltan.push('Su NIF')
-  if (!nombreOficial(d.nombre)) faltan.push('Su nombre y apellidos')
-  if (!d.nacimiento) faltan.push('Su fecha de nacimiento')
-  if (!d.sexo) faltan.push('Su sexo, como consta en el DNI')
-  if (!d.estadoCivil) faltan.push(`Su estado civil el 31/12/${e.ejercicio}`)
-  if (!COMUNIDADES[e.comunidad]) faltan.push('Su comunidad')
+/** Los totales que van a la toma de datos o a los resultados, cada casilla en su sitio. */
+const SITIOS = casillas as Record<string, string[]>, EN_LA_TOMA = 'TomaDatosAmpliada/'
+/** Las que piden su sitio aunque valgan cero. */
+const SIEMPRE = new Set(['0505', '0610', '0670'])
+const planDe = (d: Datos) => (d.previsionSocial && !Array.isArray(d.previsionSocial) ? d.previsionSocial : null)
+
+/** Lo que declara uno de los titulares. `quien` va delante de lo que le falte. */
+function tomaDe(e: Rentas, quien: string, faltan: string[], noCabe: string[]): Grupo {
+  const toma: Grupo = {}, de = e.entrada, r = e.resultado, uno = planDe(e.datos), falta = (x: string) => faltan.push(quien ? `${quien}: ${x.charAt(0).toLowerCase()}${x.slice(1)}` : x)
   for (const [clave, texto] of SIN_ESCRIBIR) { const v = e.datos[clave]; if (Array.isArray(v) ? v.length : v) noCabe.push(texto) }
   for (const c of Object.keys(de)) if (de[c] && !ENTRADAS.has(c)) noCabe.push(NOMBRE_ENTRADA[c] ?? `Casilla ${c}`)
 
-  const eco: Exclude<Nodo, string> = {}, toma: Exclude<Nodo, string> = {}
-  // ── Los resultados, cada casilla en su sitio ──
-  const sitios = casillas as Record<string, string[]>, suma = COMUNIDADES[e.comunidad]?.suma
-  const plan = e.datos.previsionSocial, uno = plan && !Array.isArray(plan) ? plan : null
   for (const [c, x] of Object.entries(r)) {
-    // Ceuta y Melilla no son una comunidad que reciba su parte; y lo del plan de autónomos va en su propia casilla.
-    if (!suma && (c === '0671' || c === '0675')) continue
+    // Lo del plan de autónomos va en su propia casilla.
     const v = c === '0465' && uno?.autonomo ? x - uno.autonomo : x
-    if (v || c === '0505' || c === '0610' || c === '0670') for (const ruta of sitios[c] ?? []) {
-    if (ruta.startsWith('TomaDatosAmpliada/')) poner(toma, ruta.slice('TomaDatosAmpliada/'.length), euros(v)); else poner(eco, ruta, euros(v))
-    }
+    if (v) for (const ruta of SITIOS[c] ?? []) if (ruta.startsWith(EN_LA_TOMA)) poner(toma, ruta.slice(EN_LA_TOMA.length), euros(v))
   }
   if (uno?.autonomo) poner(toma, 'RedBaseImponible/RedPrevisionSocial/RedRegimenGeneral/RGAPEI', euros(uno.autonomo))
-  if (r['0564'] && suma) poner(eco, `Resultados/DeduccionAutonomicaRes/${suma}`, euros(r['0564']))
-  if (r['1391']) poner(eco, 'Resultados/AnexoCRes/BaseLiqNegRes/C3BLT', DECLARANTE)
-  poner(eco, 'Resultados/IngresoDevolucionRes/RESINGDEV', euros(r['0670'] ?? 0))
 
   // ── El trabajo ──
   const trabajo: Record<string, string> = {}
@@ -142,7 +139,7 @@ export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
   if (hayActividad) {
     if (e.datos.actividades?.length) noCabe.push('Más de una actividad')
     const iae = e.epigrafes[0] ?? '', clase = claseDeActividad(iae)
-    if (!clase) faltan.push('El epígrafe del IAE de su actividad')
+    if (!clase) falta('El epígrafe del IAE de su actividad')
     const ingresos: Record<string, string> = {}, a: Record<string, Nodo> = { TACT: clase ?? 'A03', E1MED: e.datos.modalidad === 'normal' ? 'N' : 'S', IAE: epigrafeOficial(iae) }
     for (const [c, n] of Object.entries(INGRESOS)) if (de[c]) { ingresos[`VE1II${n}`] = euros(de[c]); a[`E1II${n}`] = euros(de[c]) }
     if (de['0599']) ingresos.RETENED = euros(de['0599'])
@@ -165,7 +162,7 @@ export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
   if (e.viviendaHabitual) casas.push(usos('habitual', e.viviendaHabitual, { C_DIASVH: String(e.viviendaHabitual.habitual ?? 365) }))
   ;(e.datos.inmueblesImputados ?? []).forEach((i, k) => {
     const c = e.casas?.[k]
-    if (!c || !completa(c)) { faltan.push(`La referencia catastral y la dirección de su casa ${k + 1}`); return }
+    if (!c || !completa(c)) { falta(`La referencia catastral y la dirección de su casa ${k + 1}`); return }
     const imputada = Math.round((i.valorCatastral * i.porcentaje * i.dias) / 36500 + 1e-9)
     casas.push(usos('disposicion', c, { C_VC: euros(i.valorCatastral), C_REV: i.porcentaje === 1.1 ? 'SI' : 'NO', C_DIAS: String(i.dias), C_RII: euros(imputada) }))
   })
@@ -177,11 +174,11 @@ export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
     const v = e.ventas?.[k], gana = Math.max(0, t.transmision - t.adquisicion), pierde = Math.max(0, t.adquisicion - t.transmision), cuenta = t.noComputable ? 0 : pierde
     const T = euros(t.transmision), A = euros(t.adquisicion)
     if (t.tipo === 'accion') {
-      if (!v?.nombre?.trim()) { faltan.push(`De qué empresa eran las acciones de la venta ${k + 1}`); return }
+      if (!v?.nombre?.trim()) { falta(`De qué empresa eran las acciones de la venta ${k + 1}`); return }
       const empresa = direccionOficial(v.nombre).slice(0, 20)
       acciones.push({ G2B_DE: empresa, G2B_A: { '@valor': T, ENTIDAD: empresa, TRANSACCION: [{ IT: T, IA: A, ...(t.noComputable ? { VTX: '1' } : {}) }] }, G2B_B: A, ...(gana ? { G2B_C: euros(gana), G2B_D: euros(gana) } : {}), ...(pierde ? { G2B_E: euros(pierde), G2B_F: euros(cuenta) } : {}) })
     } else if (t.tipo === 'fondo') {
-      if (!v?.nif) { faltan.push(`El NIF del fondo de la venta ${k + 1}`); return }
+      if (!v?.nif) { falta(`El NIF del fondo de la venta ${k + 1}`); return }
       fondos.push({ G2A_NIF: v.nif, NIFFIN: v.nif, VT1: T, VAD1: A, ...(t.noComputable ? { VTX1: '1' } : {}), G2VTTF: T, G2VATF: A, ...(gana ? { G2GANF: euros(gana), G2A_R0: euros(gana) } : {}), ...(pierde ? { G2PERF: euros(pierde), G2A_R1: euros(cuenta) } : {}) })
     } else noCabe.push(t.tipo === 'inmueble' ? 'Venta de una casa, local o terreno' : 'Venta de criptomonedas u otra cosa')
   })
@@ -189,9 +186,37 @@ export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
   if (fondos.length) poner(toma, 'GPFondos/Fondo', fondos)
 
   // ── Planes de pensiones: los suyos. Los de la empresa piden el NIF de quien paga ──
-  if (uno?.empresa || uno?.trabajadorEmpleo || Array.isArray(plan)) noCabe.push('Plan de pensiones de la empresa')
+  if (uno?.empresa || uno?.trabajadorEmpleo || Array.isArray(e.datos.previsionSocial)) noCabe.push('Plan de pensiones de la empresa')
   if (uno?.propias) poner(toma, 'RedBaseImponible/RedPrevisionSocial/RedRegimenGeneral/V01PP2ORGEA', euros(uno.propias))
   if (uno?.autonomo) poner(toma, 'RedBaseImponible/RedPrevisionSocial/RedRegimenGeneral/V01PP4RGEA', euros(uno.autonomo))
+  return toma
+}
+
+export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
+  const faltan: string[] = [], noCabe: string[] = [], d = e.declarante, codigo = COMUNIDADES[e.comunidad]?.codigo
+  if (e.ejercicio !== EJERCICIO_DEL_FORMATO) noCabe.push(`Hacienda aún no ha publicado el formato de la renta de ${e.ejercicio}`)
+  if (!nifValido(d.nif)) faltan.push('Su NIF')
+  if (!nombreOficial(d.nombre)) faltan.push('Su nombre y apellidos')
+  if (!d.nacimiento) faltan.push('Su fecha de nacimiento')
+  if (!d.sexo) faltan.push('Su sexo, como consta en el DNI')
+  if (!d.estadoCivil) faltan.push(`Su estado civil el 31/12/${e.ejercicio}`)
+  if (!COMUNIDADES[e.comunidad]) faltan.push('Su comunidad')
+  const c = e.conyuge, conjunta = e.conjunta ?? null, r = conjunta ?? e.resultado
+  if (d.estadoCivil === 'casado' && !(c && nifValido(c.nif) && nombreOficial(c.nombre) && c.nacimiento && c.sexo)) faltan.push('El nombre, el NIF, la fecha de nacimiento y el sexo de su cónyuge')
+  const tomas: Nodo[] = [{ '@codigoCA': codigo, '@titular': DECLARANTE, '@nif': d.nif, ...tomaDe(e, '', faltan, noCabe) }]
+  // El cónyuge lleva siempre su comunidad; sus rentas, solo en la conjunta.
+  if (c) tomas.push({ '@codigoCA': codigo, '@titular': CONYUGE, '@nif': c.nif, ...(conjunta && c.rentas ? tomaDe(c.rentas, 'De su cónyuge', faltan, noCabe) : {}) })
+
+  // ── Los resultados ──
+  const eco: Grupo = {}, suma = COMUNIDADES[e.comunidad]?.suma
+  for (const [casilla, v] of Object.entries(r)) {
+    // Ceuta y Melilla no son una comunidad que reciba su parte.
+    if (!suma && (casilla === '0671' || casilla === '0675')) continue
+    if (v || SIEMPRE.has(casilla)) for (const ruta of SITIOS[casilla] ?? []) if (!ruta.startsWith(EN_LA_TOMA)) poner(eco, ruta, euros(v))
+  }
+  if (r['0564'] && suma) poner(eco, `Resultados/DeduccionAutonomicaRes/${suma}`, euros(r['0564']))
+  if (r['1391']) poner(eco, 'Resultados/AnexoCRes/BaseLiqNegRes/C3BLT', DECLARANTE)
+  poner(eco, 'Resultados/IngresoDevolucionRes/RESINGDEV', euros(r['0670'] ?? 0))
 
   // ── Su familia ──
   const mayores = e.mayores ?? []
@@ -206,16 +231,17 @@ export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
 
   if (faltan.length || noCabe.length) return { xml: null, faltan, noCabe: [...new Set(noCabe)] }
 
-  const comunidad = COMUNIDADES[e.comunidad].codigo, conDatos = (o: Record<string, string | undefined>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Record<string, string>
-  const arbol: Exclude<Nodo, string> = {
+  const conDatos = (o: Record<string, string | undefined>) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== undefined)) as Record<string, string>
+  const arbol: Grupo = {
     '@modelo': '100', '@ejercicio': String(e.ejercicio), '@periodo': '0A', '@versionxsd': '1.02',
     Aux: { Idioma: 'E', VERSION: '1.02' },
     DatosIdentificativos: {
       Declarante: conDatos({ DPNIF_D: d.nif, DP_APENOM_D: nombreOficial(d.nombre), ECIVIL: ESTADOS[d.estadoCivil!], DPFNAC_D: fecha(d.nacimiento), SEXO_D: d.sexo!, DPGMIN_D: grado(d.discapacidad, d.ayuda) }),
+      ...(c ? { Conyuge: conDatos({ DPNIF_C: c.nif, DP_APENOM_C: nombreOficial(c.nombre), DPFNAC_C: fecha(c.nacimiento), SEXO_C: c.sexo!, DPGMIN_C: grado(c.discapacidad, c.ayuda) }) } : {}),
       ...(e.hijos.length ? { Hijos: { Hijo: e.hijos.map((h) => ({ ...conDatos({ NIFDLG: h.nif || undefined, APENOMDLG: nombreOficial(h.nombre), FNACDLG: fecha(h.nacimiento), VINCUDLG: h.deLosDos === false ? 'B' : d.estadoCivil === 'casado' ? 'A' : 'D', MINUSDLG: grado(h.discapacidad, h.ayuda) }), ...(conOtro(h) ? { DatosOtroProgenitor: { NOMAPEOPDLG: nombreOficial(h.otro!.nombre), NIFOPDLG: h.otro!.nif, SEXOOPDLG: h.otro!.sexo! } } : {}) })) } } : {}),
       ...(mayores.length ? { Ascendientes: { Ascendiente: mayores.map((m) => conDatos({ DNIASDLG: m.nif, APENOMDLG_ASC: nombreOficial(m.nombre), ANOASDLG: fecha(m.nacimiento), VINASDLG: 'D', PCTMINASDLG: grado(m.discapacidad, m.ayuda), CONVASDLG: m.convive && m.convive > 1 ? String(m.convive) : undefined })) } } : {}),
     },
-    DatosEconomicos: { '@codigoCADeclaracion': comunidad, '@TIPOTRIBUTACION': '1', TomaDatosAmpliada: [{ '@codigoCA': comunidad, '@titular': DECLARANTE, '@nif': d.nif, ...toma }], ...eco },
+    DatosEconomicos: { '@codigoCADeclaracion': codigo, '@TIPOTRIBUTACION': conjunta ? '2' : '1', TomaDatosAmpliada: tomas, ...eco },
     DatosIngresoDevolucion: {
       TIPODECLARACION: importe > 0 ? 'U' : importe < 0 ? 'D' : 'N',
       ...(importe > 0 ? { AINGRESAR: { PAGONOFRACC: { ING_IMPORTE: euros(importe), ING_CUENTACORRIENTE: iban } } }
