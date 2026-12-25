@@ -2,8 +2,8 @@
 --
 -- SOLO STAGING (y la base local del W09). Prueba de la 20261225T1400 (un movimiento, varios asientos) y de que la 1410 no hace nada sin la empresa de QBO.
 -- Todo en ROLLBACK, con una cuenta INVENTADA. Nombra: public.bank_casar, public.bank_deshacer, public._bank_casado_soltar,
--- public.conta_cierre_bloque_justificantes, public._bank_enlazar_varios, public.bank_asientos_juntos.
---   1. bank_asientos_juntos: junta los del mismo día y la misma cuenta de enfrente; no los de otro día, otra cuenta, sin validar, a varias cuentas o ya enlazados.
+-- public.conta_cierre_bloque_justificantes, public.bank_historial, public._bank_enlazar_varios, public.bank_asientos_juntos.
+--   1. bank_asientos_juntos: junta los del mismo día y la misma cuenta de enfrente; no los de otro día, otra cuenta, otro tercero, sin validar, a varias cuentas o ya enlazados.
 --   2. Enlazar un cobro con sus tres asientos: conciliado, una fila por asiento, sin asientos nuevos y el banco del libro como estaba.
 --   3. Se niega: suma que no es, uno solo, uno repetido, otro lado, ya enlazado, sin validar, movimiento ya casado o apartado, y sin permiso.
 --   4. El cierre cuenta UN movimiento, y solo tiene su documento si lo tienen los tres.
@@ -50,6 +50,7 @@ begin
   select x, e, a.id, 'bank_account', t::text, 'principal', 'manual' from public.company_account a where a.company_id = e and a.code = '57200000';
   insert into public.bank_statement (account_id, company_id, treasury_account_id, source, format, period_from, period_to, movements_count, new_count, repeated_count, continuity, unchecked_reason)
   values (x, e, t, 'fichero', 'csv', '2026-11-01', '2026-12-31', 5, 5, 0, 'sin_saldo', 'Prueba VQ3') returning id into s;
+  insert into public.party (id, account_id, name) values ('0b3a0000-0000-4000-8000-0000000000b1', x, 'Persona inventada uno'), ('0b3a0000-0000-4000-8000-0000000000b2', x, 'Persona inventada dos');
   insert into _p values ('fy', fy), ('t', t), ('s', s);
 end $$;
 create function pg_temp.p(k text) returns uuid language sql as $$ select v from _p where _p.k = $1 $$;
@@ -104,6 +105,12 @@ do $$ begin
   perform pg_temp.asiento('otro_dia', date '2026-11-12', '[["57200000",100,0],["43000001",0,100]]');
   perform pg_temp.asiento('borrador', date '2026-11-11', '[["57200000",60.5,0],["43000001",0,60.5]]', false);
   perform pg_temp.asiento('a_dos', date '2026-11-11', '[["57200000",15,0],["43000001",0,10],["62600000",0,5]]');
+  -- Dos personas distintas en la misma cuenta, el mismo día: no van juntas.
+  perform pg_temp.asiento('p1', date '2026-11-14', '[["57200000",20,0],["43000002",0,20]]', false);
+  perform pg_temp.asiento('p2', date '2026-11-14', '[["57200000",25,0],["43000002",0,25]]', false);
+  update public.journal_line set party_id = '0b3a0000-0000-4000-8000-0000000000b1' where entry_id = pg_temp.p('p1') and credit > 0;
+  update public.journal_line set party_id = '0b3a0000-0000-4000-8000-0000000000b2' where entry_id = pg_temp.p('p2') and credit > 0;
+  perform public.journal_entry_validar(pg_temp.p('p1'), 'Prueba VQ3'); perform public.journal_entry_validar(pg_temp.p('p2'), 'Prueba VQ3');
   perform pg_temp.asiento('sale', date '2026-11-11', '[["43000001",121,0],["57200000",0,121]]');
 end $$;
 
@@ -142,6 +149,8 @@ begin
      or (select array_agg(parte order by parte)::text from public.bank_match where movement_id = pg_temp.p('cobro') and status = 'vivo') <> '{1,2,3}' then raise exception 'PRUEBA VQ3 · 2: % partes, %.', n, r; end if;
   if (select count(*) from public.journal_entry where company_id = e) <> n0 or public.bank_saldo_diario(e, date '2026-12-31', '57200000') <> s0 then raise exception 'PRUEBA VQ3 · 2: ha movido el libro.'; end if;
   if exists (select 1 from public.bank_asientos_juntos(e, date '2026-10-01', date '2026-12-31')) then raise exception 'PRUEBA VQ3 · 2: los enlazados siguen saliendo como sueltos.'; end if;
+  -- Lo aprendido: ese cobro es UNA vez, no tres.
+  if (select count(*) from public.bank_historial(e, date '2026-01-01') h where h.cuenta = '43000001') <> 1 then raise exception 'PRUEBA VQ3 · 2c: lo aprendido cuenta partes.'; end if;
   perform pg_temp.falla('2b', $q$select pg_temp.casar('cobro','a1','a2','a3')$q$, 'ya está casado');
 end $$;
 
@@ -221,7 +230,7 @@ delete from public.bank_match where movement_id = pg_temp.p('cobro');
 do $$ begin
   if to_regprocedure('public._bank_enlazar_varios(uuid,uuid[],text,text,text,uuid)') is not null or to_regprocedure('public.bank_asientos_juntos(uuid,date,date)') is not null
      or exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'bank_match' and column_name = 'parte')
-     or to_regclass('public.bank_match_uno_vivo') is null or exists (select 1 from pg_proc where proname in ('bank_casar', 'bank_deshacer', '_bank_casado_soltar') and prosrc ~ 'varios asientos')
+     or to_regclass('public.bank_match_uno_vivo') is null or exists (select 1 from pg_proc where proname in ('bank_casar', 'bank_deshacer', '_bank_casado_soltar', 'bank_historial') and prosrc ~ 'varios asientos')
   then raise exception 'PRUEBA VQ3 · 7f: la vuelta atrás ha dejado algo.'; end if;
 end $$;
 select 'PRUEBA VQ3: todo en verde' as resultado;

@@ -706,8 +706,9 @@ function decidirSin(m: Movimiento, ctx: Contexto, g: Gastado, tj?: Tarjeta): Dec
     if (juntos.length === 1) {
       const a = juntos[0]
       for (const id of a.ids) g.asientos.add(id)
-      return { ...b, confianza: 'probable', que: `${a.ids.length} asientos ya apuntados · ${a.concepto}`,
-        porque: `Ya estaba apuntado ese día en ${a.ids.length} asientos que suman justo el importe: se enlazan todos, no se crea otro.`, destino: { tipo: 'asientos', entry_ids: a.ids } }
+      const que = `${a.ids.length} asientos ya apuntados · ${a.concepto}`
+      return { ...b, confianza: 'probable', que,
+        porque: `Ya estaba apuntado ese día en ${a.ids.length} asientos que suman justo el importe: se enlazan todos, no se crea otro.`, destino: { tipo: 'asientos', entry_ids: a.ids, concepto: que } }
     }
   }
 

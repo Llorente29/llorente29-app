@@ -61,6 +61,13 @@ describe('«Falta el documento» con varios asientos', () => {
     expect(estado([casado('a1', enl), casado('a2')], libro)).toEqual(['justificado'])
     expect(estado([casado('a1'), casado('a2')], libro)).toEqual(['sin_factura'])
   })
+  it('lo revisado a mano («falta la factura») no se da por resuelto porque llegue la de uno solo', () => {
+    const LUEGO = '2026-12-28T09:00:00+00:00'
+    const con = (casados: Casado[]) => clasificar({ movimientos: [{ id: 'm', banco: 'b', fecha: '2026-11-11', importe: 242, concepto: 'TRANSFERENCIA' }], casados,
+      revisiones: [{ mov: 'm', estado: 'falta', documento: 'Falta la factura', asiento: 'a1', el: '2026-12-24T00:20:00+00:00' }] }, '2026-12-30')[0].estado
+    expect(con([casado('a1'), casado('a2', { ...enl, enlazada_el: LUEGO })])).toBe('sin_factura')
+    expect(con([casado('a1', { ...enl, enlazada_el: LUEGO }), casado('a2', { ...enl, enlazada_el: LUEGO })])).toBe('justificado')
+  })
   it('lo de un solo asiento no cambia', () => {
     const x = casado('a1', enl)
     expect(unoPorMovimiento([x]).get('m')).toBe(x)

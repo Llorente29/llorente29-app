@@ -5,6 +5,7 @@
 -- cambia: public.bank_deshacer(uuid,text) · prueba: supabase/staging/sql/20261225_vq3xsd_banco_varios_asientos_prueba.sql
 -- cambia: public._bank_casado_soltar(uuid,text,text) · prueba: supabase/staging/sql/20261225_vq3xsd_banco_varios_asientos_prueba.sql
 -- cambia: public.conta_cierre_bloque_justificantes(uuid,date) · prueba: supabase/staging/sql/20261225_vq3xsd_banco_varios_asientos_prueba.sql
+-- cambia: public.bank_historial(uuid,date) · prueba: supabase/staging/sql/20261225_vq3xsd_banco_varios_asientos_prueba.sql
 -- autorizo: 20261225T1400_vq3xsd_banco_varios_asientos.sql (encargo de Julio, 25/12: el 4T completo y conciliado).
 -- destruye: drop index bank_match_uno_vivo. Lo sustituye bank_match_parte_viva, que se crea antes: «un movimiento, un casado» pasa a «un movimiento, una vez cada parte».
 --
@@ -17,10 +18,10 @@
 --     pregunta «¿este asiento ya está conciliado?» (corregirlo, borrarlo, enlazarlo otra vez) lo sigue viendo sin cambiar nada.
 --   · AÑADE _bank_enlazar_varios (interna): los asientos tienen que existir, estar validados, ser de la empresa, llevar ese banco en su lado, no estar
 --     conciliados con otro movimiento y SUMAR JUSTO el importe. No crea, no cambia y no valida ningún asiento.
---   · AÑADE bank_asientos_juntos: los asientos sin conciliar del mismo día, el mismo banco y la misma cuenta de enfrente, juntos y con su suma. Con ella el
+--   · AÑADE bank_asientos_juntos: los asientos sin conciliar del mismo día, el mismo banco y la misma cuenta y tercero de enfrente, juntos y con su suma. Con ella el
 --     motor propone el enlace; lo confirma siempre una persona.
 --   · CAMBIA bank_casar (entiende el destino «asientos»), bank_deshacer (deshace todas las partes), _bank_casado_soltar (se niega: se deshace en Bancos) y el
---     bloque de justificantes del cierre (cuenta movimientos, no partes).
+--     bloque de justificantes del cierre y lo aprendido por el motor, bank_historial (cuentan movimientos, no partes).
 -- No toca ningún dato. Vuelta atrás: supabase/vuelta-atras/20261225T1400_vq3xsd_banco_varios_asientos.down.sql
 
 -- ── 1 · Respaldo de lo que se cambia en caliente ────────────────────────────
@@ -28,6 +29,7 @@ select public._respaldar_funcion('public.bank_casar(uuid,jsonb,text,text,jsonb,t
 select public._respaldar_funcion('public.bank_deshacer(uuid,text)', '20261225T1400_vq3xsd_banco_varios_asientos');
 select public._respaldar_funcion('public._bank_casado_soltar(uuid,text,text)', '20261225T1400_vq3xsd_banco_varios_asientos');
 select public._respaldar_funcion('public.conta_cierre_bloque_justificantes(uuid,date)', '20261225T1400_vq3xsd_banco_varios_asientos');
+select public._respaldar_funcion('public.bank_historial(uuid,date)', '20261225T1400_vq3xsd_banco_varios_asientos');
 
 -- ── 2 · La parte ────────────────────────────────────────────────────────────
 alter table public.bank_match add column if not exists parte smallint not null default 1;
@@ -117,12 +119,14 @@ language sql
 stable
 set search_path to 'public'
 as $function$
-  -- Los asientos validados y sin conciliar que tocan un banco y UNA sola cuenta más, juntos por día, banco, lado y esa cuenta (la del cliente o el proveedor).
+  -- Los asientos validados y sin conciliar que tocan un banco y UNA sola cuenta más, juntos por día, banco, lado, esa cuenta (la del cliente o el proveedor)
+  -- y el tercero: en una cuenta de clientes varios, los de dos personas no van juntos.
   with sueltos as (
     select je.id, t.id banco, je.entry_date, je.number, je.concept,
            sum(jl.debit - jl.credit) filter (where jl.company_account_id = l.company_account_id) importe,
            count(distinct jl.company_account_id) filter (where jl.company_account_id <> l.company_account_id) otras,
-           min(ca.code) filter (where jl.company_account_id <> l.company_account_id) cuenta
+           min(ca.code) filter (where jl.company_account_id <> l.company_account_id) cuenta,
+           array_agg(distinct jl.party_id) filter (where jl.company_account_id <> l.company_account_id) tercero
       from public.treasury_account t
       join public.company_account_link l on l.entity = 'bank_account' and l.entity_id = t.id::text and l.role = 'principal'
       join public.journal_entry je on je.company_id = t.company_id and je.status = 'validado' and je.voided_at is null and je.series <> 9
@@ -135,7 +139,7 @@ as $function$
      group by je.id, t.id)
   select array_agg(s.id order by s.number, s.id), s.banco, s.entry_date, sum(s.importe), min(s.concept), s.cuenta
     from sueltos s where s.importe <> 0 and s.otras = 1
-   group by s.banco, s.entry_date, sign(s.importe), s.cuenta having count(*) > 1
+   group by s.banco, s.entry_date, sign(s.importe), s.cuenta, s.tercero having count(*) > 1
 $function$;
 comment on function public.bank_asientos_juntos(uuid, date, date) is
   'Bancos · los asientos validados y sin conciliar del mismo día, banco, lado y cuenta de enfrente, juntos y con su suma: lo que puede ser UN movimiento del banco.';
@@ -252,6 +256,30 @@ begin
     'Deshecho: ' || trim(p_motivo) || ' (su asiento se borra)', jsonb_build_object('asiento', b.journal_entry_id));
   return b.journal_entry_id;
 end $function$;
+
+CREATE OR REPLACE FUNCTION public.bank_historial(p_company uuid, p_desde date)
+ RETURNS TABLE(concepto text, cuenta text, tercero_id uuid, origen text)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  -- Lo casado en Bancos: el concepto del banco y la otra cuenta del asiento.
+  select coalesce(nullif(m.clean_concept, ''), m.bank_concept), ca.code, jl.party_id, 'banco'
+    from public.bank_match b
+    join public.bank_movement m on m.id = b.movement_id
+    join public.journal_line jl on jl.entry_id = b.journal_entry_id
+    join public.company_account ca on ca.id = jl.company_account_id
+   where b.company_id = p_company and b.status = 'vivo' and b.kind <> 'traspaso' and ca.code not like '57%'
+     and b.parte = 1  -- enlazado con varios asientos, es UNA vez y no una por asiento
+  union all
+  -- Lo traído de Diez: el concepto del asiento de banco y su contrapartida.
+  select je.concept, jl.external_counterpart, null::uuid, 'diez'
+    from public.journal_line jl
+    join public.journal_entry je on je.id = jl.entry_id
+    join public.company_account ca on ca.id = jl.company_account_id
+   where jl.company_id = p_company and ca.code like '572%' and je.source_type = 'migrated' and je.series <> 9
+     and je.entry_date >= p_desde and jl.external_counterpart is not null and jl.external_counterpart not like '57%'
+$function$;
 
 CREATE OR REPLACE FUNCTION public.conta_cierre_bloque_justificantes(p_company uuid, p_mes date)
  RETURNS jsonb

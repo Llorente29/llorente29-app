@@ -388,7 +388,7 @@ export default function PantallaConciliar() {
       // K6 (Julio, 21/12) · Sin asiento ni propuesta, la columna no repite el concepto del banco: «—». Solo pantalla; lo
       // que se asienta (originalDe) no cambia.
       case 'asiento': {
-        const t = a?.concepto || (x.m.propuesta?.destino as { concepto?: string } | undefined)?.concepto || (contabilizada(x) ? x.m.conceptoLimpio : '')
+        const t = (x.m.casado?.asientos && x.m.casado.asientoConcepto) || a?.concepto || (x.m.propuesta?.destino as { concepto?: string } | undefined)?.concepto || (contabilizada(x) ? x.m.conceptoLimpio : '')
         return t ? <Corto t={t} /> : <span className="cn-nada" title="Sin asiento ni propuesta todavía">—</span>
       }
       case 'importe': return <span data-signo={x.m.importeCent < 0 ? 'menos' : undefined}>{x.m.estado === 'ignorado' ? <s>{cifra(x.m.importeCent)}</s> : cifra(x.m.importeCent)}</span>
@@ -404,7 +404,7 @@ export default function PantallaConciliar() {
         const titulo = [p.title.startsWith(pastilla(p)) ? null : p.texto, p.title, doc].filter(Boolean).join(' · ')
         return <span className="cn-porque" data-tono={p.tono} data-corta="si" title={titulo}>{pastilla(p)}</span>
       }
-      case 'doc': return a?.numero ? <span title={`Asiento ${a.serie ?? serie}/${a.numero}`}>{`${a.serie ?? serie}/${a.numero}`}</span> : ''
+      case 'doc': return x.m.casado?.asientos ? `${x.m.casado.asientos.length} asientos` : a?.numero ? <span title={`Asiento ${a.serie ?? serie}/${a.numero}`}>{`${a.serie ?? serie}/${a.numero}`}</span> : ''
       case 'validado': return x.validado ? <span title={`Validado${x.m.validado?.quien ? ` por ${x.m.validado.quien}` : ''}`}>✓</span> : ''
       default: return null
     }

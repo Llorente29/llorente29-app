@@ -472,7 +472,7 @@ export function unoPorMovimiento(casados: readonly Casado[]): Map<string, Casado
     const partes = [...(y.partes ?? [y]), x].sort((a, b) => (a.asiento ?? '').localeCompare(b.asiento ?? ''))
     const todas = (f: (c: Casado) => boolean | undefined) => partes.every((c) => !!f(c))
     out.set(x.mov, { ...partes[0], partes, cuentas: [...new Set(partes.flatMap((c) => c.cuentas ?? []))],
-      enlazada: todas((c) => c.enlazada), enlazada_el: partes.map((c) => c.enlazada_el).filter((f): f is string => !!f).sort().at(-1) ?? null,
+      enlazada: todas((c) => c.enlazada), enlazada_el: !todas((c) => c.enlazada) ? null : partes.map((c) => c.enlazada_el).filter((f): f is string => !!f).sort().at(-1) ?? null,
       sin_papel: partes.some((c) => c.sin_papel), caja: todas((c) => c.caja), recibida: todas((c) => c.recibida), emitida: todas((c) => c.emitida) })
   }
   return out
