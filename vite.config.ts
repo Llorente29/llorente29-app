@@ -44,6 +44,8 @@ export default defineConfig({
         firmar: path.resolve(__dirname, 'firmar.html'),
         // EMB8 · La de rellenar un formulario del despacho, sin cuenta (formulario.html).
         formulario: path.resolve(__dirname, 'formulario.html'),
+        // REN14 · La de contestar y subir los papeles de la renta, sin cuenta (mi-renta.html).
+        papeles: path.resolve(__dirname, 'mi-renta.html'),
         // EMB10 · La de no recibir más envíos, desde el enlace del correo (baja.html).
         baja: path.resolve(__dirname, 'baja.html'),
         // EMB11 · La de reservar, cambiar o anular una cita, sin cuenta (cita.html).

@@ -49,6 +49,14 @@ Se entra por el **inicio** (`/conta/renta`): la cuenta atrás, el plan de la cam
 - **La AEAT no trae hoy los datos fiscales a Sumied**, y la pantalla lo dice. La AEAT publica documentación para que un programa los descargue; falta leerla y comprobar qué autorización pide.
 - Fechas de cada campaña: `FECHAS` en `renta/inicio/modelo.ts`. Las de 2026 están; cada año hay que añadir las suyas.
 
+## El enlace del cliente (REN14, 25/12)
+En el panel de cada renta, «Lo que manda el cliente»: se crea un enlace, una persona copia el mensaje y se lo manda (**Sumied no envía nada**). El cliente contesta y sube fotos o PDF en `mi-renta.html#<llave>` (`src/publicas/papeles.ts`), sin cuenta.
+- **Quién entra:** la llave y los cuatro últimos caracteres del DNI del declarante, que se miran en cada petición. A los cinco fallos se bloquea; caduca a los 30 días; hacer otro anula el de antes; con la renta cerrada no abre. Sin DNI en la ficha no se puede crear.
+- **Dónde va cada cosa:** todo pasa por la función `conta-renta-papeles`. Los ficheros, al almacén privado `conta-renta` (solo lo lee quien lleva Renta); el servidor mira por dentro que sean un PDF o una foto. Lo contestado, a `conta_renta_respuesta`; en la ficha del CRM solo consta que ha contestado y cuántos papeles.
+- **Nada entra solo en la renta:** «Revisar y pasar a la renta» enseña qué se apunta (familia, comunidad y apartados que dice no tener) y qué queda a mano. Lo ya apuntado no se pisa (`renta/mesa/papeles.ts`).
+- Las preguntas, en `supabase/functions/_shared/renta/papeles.ts`: sus claves son las de `prerenta/ingresos.ts`.
+- **Lo siguiente en ese enlace** (Julio, 25/12): ver el resultado y el precio, aprobar y pagar, antes de presentar. Falta también decidir cuánto tiempo se guardan los papeles.
+
 ## La renta del año anterior (REN5, 24/12)
 «Traer rentas de 2025» en la mesa y en el inicio: se eligen los PDF del modelo 100 presentado (o un fichero de lote con las ya leídas, `TIPO_LOTE` en `anterior/lote.ts`), se ve qué trae cada uno y de quién es, y solo al confirmar se guardan en `conta_renta_anterior` (NIF + ejercicio). El PDF se lee en el navegador. Código en `src/modules/conta/renta/anterior/`.
 - Al abrir la renta siguiente, un disparador pone la familia y la comunidad con `datos.origen = 'renta_anterior'`. Nunca pisa lo de una persona: solo rellena si está el declarante solo, sin fecha ni comunidad. Lo guardado a mano lleva `origen = 'persona'`.
