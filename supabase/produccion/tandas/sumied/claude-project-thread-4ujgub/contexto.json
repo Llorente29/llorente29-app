@@ -1,0 +1,23 @@
+{
+ "_que": "DEH1 · La recogida de la DEHú, apagada · contexto medido en la base local de staging, sin filas. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-24T15:20Z",
+ "tanda": {
+  "supabase/migrations/20261224T2350_4ujgub_deh1_dehu.sql": "c3c4dd9151e962ab094878ef4d861d46"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_cyn_ajuste"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_cyn_ajuste": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

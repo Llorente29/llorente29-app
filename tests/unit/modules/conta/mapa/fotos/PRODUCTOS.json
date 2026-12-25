@@ -845,12 +845,30 @@
   "grupo": "operaciones",
   "pestanas": [
    {
-    "id": "renta.mesa",
-    "etiqueta": "Declaraciones",
+    "id": "renta.inicio",
+    "etiqueta": "Inicio de Renta",
     "icono": "impuestos",
     "ruta": "renta",
     "prefijos": [
      "renta"
+    ]
+   },
+   {
+    "id": "renta.clientes",
+    "etiqueta": "Clientes de Renta",
+    "icono": "impuestos",
+    "ruta": "renta/clientes",
+    "prefijos": [
+     "renta/clientes"
+    ]
+   },
+   {
+    "id": "renta.mesa",
+    "etiqueta": "Declaraciones",
+    "icono": "impuestos",
+    "ruta": "renta/declaraciones",
+    "prefijos": [
+     "renta/declaraciones"
     ]
    },
    {

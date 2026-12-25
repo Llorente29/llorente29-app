@@ -13,9 +13,11 @@ import { AlertTriangle, Ban, CircleCheck, Copy, FileText, Mail, Phone, Search, S
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
 import { leerClientes, leerResumenIdentidad } from '@/modules/conta/crm/clientes/api'
+import { BotonExcel } from '@/modules/conta/crm/listas/BotonesLista'
+import { sacarAExcel } from '@/modules/conta/crm/listas/sacar'
 import { NuevasDeBitrix } from '@/modules/conta/crm/clientes/NuevasDeBitrix'
 import {
-  buscarClientes, contarPorFiltro, cumple, euros, FILTROS, marcarSuspendidos, ordenarClientes, resumenClientes,
+  buscarClientes, contarPorFiltro, cumple, euros, excelDeListaClientes, FILTROS, marcarSuspendidos, ordenarClientes, resumenClientes,
   type Cliente, type Filtro, type Orden,
 } from '@/modules/conta/crm/clientes/modelo'
 import { Atributo, Cabecera, Chip, MarcoCrm, Total, Vacio } from '@/modules/conta/crm/piel/Piel'
@@ -37,6 +39,7 @@ export default function ClientesPage() {
   const clientes = useMemo(() => marcarSuspendidos(q.data ?? [], new Set(susp.indice.porCliente.keys())), [q.data, susp.indice])
   const [filtro, setFiltro] = useState<Filtro>('activos')
   const [texto, setTexto] = useState('')
+  const [excel, setExcel] = useState<{ ok: boolean; t: string } | null>(null)
   const [orden, setOrden] = useState<Orden>('nombre')
   // «Ver 100 más» vale para la vista que lo pidió: al cambiar de filtro, búsqueda u orden, vuelve a 100.
   const vista = `${filtro}|${texto}|${orden}`
@@ -71,6 +74,7 @@ export default function ClientesPage() {
               <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar por nombre, NIF, correo o teléfono" aria-label="Buscar clientes" />
             </label>
             <Link className="eq-boton" to={rutaConta('crm/clientes/duplicados')}><Copy size={14} aria-hidden /> Duplicados y relaciones</Link>
+            <BotonExcel cuantas={lista.length} clase="eq-boton" alBajar={() => void sacarAExcel(excelDeListaClientes(`Clientes ${FILTROS.find((f) => f.id === filtro)!.etiqueta.toLowerCase()}`, lista), 'cliente', 'clientes').then((t) => setExcel({ ok: true, t }), (e) => setExcel({ ok: false, t: `No se ha podido sacar el Excel: ${e instanceof Error ? e.message : String(e)}` }))} />
             <Link className="eq-boton" to={rutaConta('crm/clientes/importar')}><Upload size={14} aria-hidden /> Importar</Link>
             {/* NAV1 (navegabilidad, 18/12) · Los campos de la ficha no tenían camino: solo se llegaba escribiendo la dirección. */}
             <Link className="eq-boton" to={rutaConta('crm/clientes/campos')}><SlidersHorizontal size={14} aria-hidden /> Campos de la ficha</Link>
@@ -84,6 +88,7 @@ export default function ClientesPage() {
           </>
         )} />
       <div className="crm-cuerpo cl">
+        {excel && <p className={excel.ok ? 'cl-excel' : 'eq-error'} role="status">{excel.t} <button type="button" className="cl-enlace" onClick={() => setExcel(null)}>Cerrar</button></p>}
         {q.isError && <p className="eq-error" role="alert">{(q.error as Error).message}</p>}
         {susp.isError && <p className="eq-error" role="alert">No he podido leer qué clientes están suspendidos: {(susp.error as Error).message}</p>}
 

@@ -7,7 +7,7 @@ import type { Horarios } from '@/modules/conta/crm/equipo/horarios'
 
 export type EstadoTarea = 'pendiente' | 'en_curso' | 'esperando' | 'revision' | 'hecha' | 'cancelada'
 export type Vista = 'hago' | 'ayudo' | 'encargue' | 'observo' | 'sin_asignar' | 'cola_bandeja' | 'todas' | 'ficha' | 'conversacion' | 'subtareas'
-export type Objeto = 'tarea' | 'conversacion' | 'registro' | 'chat' | 'cliente'
+export type Objeto = 'tarea' | 'conversacion' | 'registro' | 'chat' | 'cliente' | 'notificacion'
 export type Papel = 'responsable' | 'colaborador' | 'observador' | 'encargo' | null
 
 export interface Repetir { cada: 'dia' | 'semana' | 'mes' | 'anio'; intervalo?: number; hasta?: string }

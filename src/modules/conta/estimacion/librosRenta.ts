@@ -8,13 +8,15 @@ import { leerBienes } from '@/modules/conta/services/bienesService'
 import { leerActividades, leerGrupos, leerReglas, leerRegimen } from '@/modules/conta/services/estimacionService'
 import { leerAjustes130, leerLibros130, leerModelos, presentadosDe } from '@/modules/conta/services/modelo130Service'
 import { amortizacionFichas, anotacionesAmortizacion } from './bienes'
-import type { Trimestre } from './libro'
-import { calcular130, rendimientoAnterior130, type Presentado } from './modelo130'
+import { computaPorGrupo, type Grupo, type Libro, type Trimestre } from './libro'
+import { calcular130, rendimientoAnterior130, type Casillas, type Presentado } from './modelo130'
 import { rendimientoRenta, type ResultadoRenta } from './renta'
 import type { DatosEstimacion } from './useEstimacion'
 
 /** Lo ya pagado de la renta del año: las retenciones de los libros y los 130. */
 export interface PagosDelAnio {
+  /** El pago fraccionado que presenta: sin poner, el 130; en módulos, el 131. */
+  modelo?: '131'
   /** Lo retenido por sus clientes en el año (0599). Nunca negativo. */
   retenciones: number
   /** La suma de los 130 presentados que salieron a ingresar (0604). */
@@ -24,17 +26,48 @@ export interface PagosDelAnio {
   sinPresentar: Trimestre[]
   /** Lo que saldría a pagar en el 130 del 4T con los libros de hoy, si no está presentado; null si no hay ninguno del año presentado (puede que no tenga que presentarlo). */
   previsto4T: number | null
+  /** Los trimestres ya cerrados cuyo 130 no está en Sumied y se ha sacado de los libros: es lo que tuvo que salir, no lo que consta pagado. */
+  estimados: Trimestre[]
+  /** Lo que salió a ingresar en esos, en total. */
+  estimado: number
+  /** Al menos el 70 % de lo facturado lleva retención: no está obligado al 130 (art. 109 del Reglamento del IRPF) y no se le supone ninguno. */
+  casiTodoRetenido: boolean
 }
 
-export function pagosDelAnio(retenciones: number, presentados: readonly Presentado[], resultado4T: number): PagosDelAnio {
+export function pagosDelAnio(retenciones: number, presentados: readonly Presentado[], resultado4T: number, estimados: readonly Pick<Estimado130, 'trimestre' | 'casillas'>[] = [], casiTodoRetenido = false): PagosDelAnio {
   const t = ([1, 2, 3, 4] as Trimestre[])
   const si = t.filter((q) => presentados.some((p) => p.trimestre === q))
+  const suma = (xs: readonly { casillas: Casillas }[]) => xs.reduce((s, p) => s + Math.max(0, p.casillas['19']), 0)
   return {
     retenciones: Math.max(0, retenciones),
-    pagado: presentados.reduce((s, p) => s + Math.max(0, p.casillas['19']), 0),
+    pagado: suma(presentados),
     presentados: si, sinPresentar: t.filter((q) => !si.includes(q)),
-    previsto4T: si.length && !si.includes(4) ? Math.max(0, resultado4T) : null,
+    previsto4T: (si.length || estimados.length) && !si.includes(4) && !estimados.some((x) => x.trimestre === 4) ? Math.max(0, resultado4T) : null,
+    estimados: estimados.map((x) => x.trimestre), estimado: suma(estimados), casiTodoRetenido,
   }
+}
+
+export type Estimado130 = Presentado
+const finDe = (anio: number, t: Trimestre) => `${anio}-${['03-31', '06-30', '09-30', '12-31'][t - 1]}`
+
+/** Lo que computa un libro hasta un día, como la casilla 01 o 02 del 130, y lo retenido. */
+export function acumuladoHasta(libro: Pick<Libro, 'anotaciones'>, grupos: readonly Grupo[], dia: string): { computable: number; retencion: number } {
+  const cuenta = new Set(grupos.filter((g) => g.casilla130).map((g) => g.codigo))
+  let computable = 0, retencion = 0
+  for (const a of libro.anotaciones) {
+    if (a.fecha > dia) continue
+    retencion += a.retencion
+    for (const c of computaPorGrupo(a)) if (c.grupo && cuenta.has(c.grupo)) computable += c.importe
+    if (a.grupo && cuenta.has(a.grupo)) computable += a.suplido ?? 0
+  }
+  return { computable, retencion }
+}
+
+/** ¿Al menos el 70 % de lo facturado del año lleva retención? La ley mira el año anterior; a falta de él, el de los libros. */
+export function casiTodoConRetencion(ingresos: Pick<Libro, 'anotaciones'>): boolean {
+  let total = 0, con = 0
+  for (const a of ingresos.anotaciones) { total += a.base; if (a.retencion > 0) con += a.base }
+  return total > 0 && con >= total * 0.7
 }
 
 export async function leerDatosEstimacion(accountId: string, companyId: string): Promise<DatosEstimacion> {
@@ -58,22 +91,31 @@ export function calcularLibrosRenta(e: DatosEstimacion, d: LibrosRenta, anio: nu
   const conFichas = new Set(d.bienes.map((b) => b.actividadId ?? porDefecto))
   const tecleada = new Map(e.actividades.filter((x) => !conFichas.has(x.id)).map((x) => [x.id, d.ajustes.amortizaciones.get(x.id) ?? 0] as [string, number]))
   const presentados = presentadosDe(d.mods.modelos)
-  const r130 = calcular130({
-    regimen: e.regimen, ejercicio: anio, trimestre: 4, ingresosComputables: d.libros.ingresos.computable, retenciones: d.libros.ingresos.totales.retencion,
-    gastosComputables: d.libros.gastos.computable, amortizacionAnual: [...tecleada.values()].reduce((s, x) => s + x, 0),
-    amortizacionFichas: amortizacionFichas(d.bienes, anio, 4, anioHoy), anteriores: presentados,
-    rendimientoAnterior: rendimientoAnterior130({
-      anio, tecleado: d.ajustes.rendimientoAnterior, cuartoAnterior: presentadosDe(d.modsAnterior.modelos).find((p) => p.trimestre === 4) ?? null,
-      inicios: e.actividades.map((x) => x.inicio ?? null),
-    })?.importe ?? null,
+  const rendimientoAnterior = rendimientoAnterior130({
+    anio, tecleado: d.ajustes.rendimientoAnterior, cuartoAnterior: presentadosDe(d.modsAnterior.modelos).find((p) => p.trimestre === 4) ?? null,
+    inicios: e.actividades.map((x) => x.inicio ?? null),
+  })?.importe ?? null
+  const el130 = (trimestre: Trimestre, ingresosComputables: number, retenciones: number, gastosComputables: number, anteriores: readonly Presentado[]) => calcular130({
+    regimen: e.regimen, ejercicio: anio, trimestre, ingresosComputables, retenciones, gastosComputables,
+    amortizacionAnual: [...tecleada.values()].reduce((s, x) => s + x, 0), amortizacionFichas: amortizacionFichas(d.bienes, anio, trimestre, anioHoy),
+    anteriores: [...anteriores], rendimientoAnterior,
   })
+  // Los 130 que no están en Sumied (ERP10 no los da por su conexión) se sacan de los mismos libros, encadenados. Solo los trimestres ya cerrados.
+  const casi = presentados.length === 0 && casiTodoConRetencion(d.libros.ingresos)
+  const estimados: Estimado130[] = []
+  if (!casi) for (const t of [1, 2, 3] as Trimestre[]) {
+    if (presentados.some((p) => p.trimestre === t) || finDe(anio, t) >= hoy) continue
+    const i = acumuladoHasta(d.libros.ingresos, d.gi, finDe(anio, t)), g = acumuladoHasta(d.libros.gastos, e.grupos, finDe(anio, t))
+    estimados.push({ trimestre: t, casillas: el130(t, i.computable, i.retencion, g.computable, [...presentados, ...estimados]).casillas, origen: 'sumied', presentadoEl: '', presentadoEn: '' })
+  }
+  const r130 = el130(4, d.libros.ingresos.computable, d.libros.ingresos.totales.retencion, d.libros.gastos.computable, [...presentados, ...estimados])
   const renta = rendimientoRenta({
     regimen: e.regimen, ejercicio: anio, actividades: e.actividades, ingresos: d.libros.ingresos.anotaciones,
     gastos: [...d.libros.gastos.anotaciones, ...anotacionesAmortizacion(d.bienes, anio, [1, 2, 3, 4], anioHoy, porDefecto)],
     gruposIngresos: d.gi, gruposGastos: e.grupos, amortizacionTecleada: tecleada,
     del130: { ingresos: r130.casillas['01'], gastosSinDificil: r130.casillas['02'] - r130.desglose.dificil },
   })
-  return { renta, pagos: pagosDelAnio(d.libros.ingresos.totales.retencion, presentados, r130.casillas['19']) }
+  return { renta, pagos: pagosDelAnio(d.libros.ingresos.totales.retencion, presentados, r130.casillas['19'], estimados, casi) }
 }
 
 /** Por qué no se pasan a la declaración (REN2): lo que no cuadra con el 130 o tiene un aviso en rojo no se pasa. Null: se puede. */

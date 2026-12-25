@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1691-1",
+  "pr": 1691,
+  "fecha": "2026-12-24T13:03:04Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "la pre-renta de 2026 usa las cifras de 2026, y da resultado también en Ceuta y Melilla.",
+  "ruta": "/conta/renta/declaraciones"
+ },
+ {
+  "id": "1691-2",
+  "pr": 1691,
+  "fecha": "2026-12-24T13:03:04Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "la pre-renta de 2026 calcula también a los de módulos, con los datos de su 131.",
+  "ruta": "/conta/renta/declaraciones"
+ },
+ {
+  "id": "1691-3",
+  "pr": 1691,
+  "fecha": "2026-12-24T13:03:04Z",
+  "producto": "sumied",
+  "apartado": "Renta",
+  "frase": "en el panel de cada renta se apuntan las deducciones, y Sumied pone el porcentaje y el máximo.",
+  "ruta": "/conta/renta/declaraciones"
+ }
+]

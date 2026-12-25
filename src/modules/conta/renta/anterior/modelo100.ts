@@ -13,6 +13,10 @@ export interface CasaAnterior {
   direccion?: string; referencia?: string; porcentaje?: number
   /** Céntimos. */
   valorCatastral?: number; ingresos?: number
+  /** Lo que se le imputó por tenerla a su disposición, y lo que quedó del alquiler (ya con gastos y reducción). Céntimos, su parte. */
+  imputada?: number; neto?: number
+  /** En una conjunta, la casa es del cónyuge. */
+  delConyuge?: true
 }
 export interface RentaAnterior {
   nif: string; nombre: string; ejercicio: number
@@ -99,7 +103,7 @@ export function leerModelo100(paginas: readonly (readonly string[])[]): RentaAnt
   const casas: CasaAnterior[] = []
   let casa: CasaAnterior | null = null
   for (const x of ternas) {
-    if (x.casilla === '0062' && /^Contribuyente titular/.test(x.rotulo)) { casa = { uso: 'otro' }; casas.push(casa); continue }
+    if (x.casilla === '0062' && /^Contribuyente titular/.test(x.rotulo)) { casa = { uso: 'otro', ...(/^c[oó]nyuge$/i.test(x.valor) ? { delConyuge: true as const } : {}) }; casas.push(casa); continue }
     if (!casa) continue
     if (x.casilla === '0063' && /^Porcentaje/.test(x.rotulo)) { const p = centimos(x.valor); if (p != null) casa.porcentaje = p / 100 }
     else if (x.casilla === '0066' && /^Referencia/.test(x.rotulo)) casa.referencia = x.valor
@@ -108,6 +112,8 @@ export function leerModelo100(paginas: readonly (readonly string[])[]): RentaAnt
     else if (x.casilla === '0073' && x.valor === 'X') casa.uso = 'disposicion'
     else if (x.casilla === '0075' && /^Arrendamiento/.test(x.rotulo)) casa.uso = 'alquilada'
     else if (x.casilla === '0083' && /^Valor catastral/.test(x.rotulo)) casa.valorCatastral = centimos(x.valor) ?? undefined
+    else if (x.casilla === '0089' && /^Renta inmobiliaria imputada/.test(x.rotulo)) casa.imputada = centimos(x.valor) ?? undefined
+    else if (x.casilla === '0154' && /^Rendimiento neto reducido/.test(x.rotulo)) casa.neto = centimos(x.valor) ?? undefined
     else if (x.casilla === '0102' && /^Ingresos/.test(x.rotulo)) casa.ingresos = centimos(x.valor) ?? undefined
   }
 

@@ -157,11 +157,7 @@ export class Libro {
     const pendientes: Pendiente[] = []
     for (const x of this.vivos) {
       if (!(x.importe > 0)) continue
-      if (x.tipo === 'perdida_general') {
-        // §3.1 no está construido: no se aplica nunca. No se dice que caduca por no usarse.
-        this.avisos.push(`Pérdida de la base general de ${x.ejercicioOrigen} (${x.importe / 100} €): no se aplica, la compensación del art. 48 aún no está construida (diseño §3.1)`)
-        pendientes.push(x)
-      } else if (x.ejercicioOrigen + plazo(x.tipo, this.p) <= this.ejercicio) {
+      if (x.ejercicioOrigen + plazo(x.tipo, this.p) <= this.ejercicio) {
         caducados.push(x)
         this.avisos.push(`${nombre(x)} de ${x.ejercicioOrigen}: ${x.importe / 100} € sin aplicar en su último año (${this.ejercicio}), caducan`)
       } else pendientes.push(x)

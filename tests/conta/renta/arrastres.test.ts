@@ -227,11 +227,10 @@ describe('Revisión del PR: casos límite', () => {
     expect(() => calcular({}, { ...base, inmueblesAlquilados: [sinRef], arrastres: [pend('gasto_inmueble', 2024, 100, { clave: 'A' })] }, P)).toThrow(/referencia/)
     expect(() => calcular({}, { ...base, inmueblesAlquilados: [{ ...sinRef, financiacionReparacion: eur(6_000) }] }, P)).toThrow(/referencia/)
   })
-  it('pérdida general (§3.1 sin construir): no se aplica y el aviso no dice que caduca', () => {
+  it('pérdida general de otro año: resta de las ganancias del año (art. 48)', () => {
     const c = calcular({ '0420': eur(3_000) }, { ...base, arrastres: [pend('perdida_general', 2024, 500)] }, P)
-    expect(c.casillas['0500']).toBe(eur(3_000))
-    expect(c.arrastres?.pendientes).toEqual([pend('perdida_general', 2024, 500)])
-    expect(c.traza.some((t) => /no se aplica/.test(t.como) && !/caducan/.test(t.como))).toBe(true)
+    expect([c.casillas['0431'], c.casillas['0500']]).toEqual([eur(500), eur(2_500)])
+    expect(c.arrastres?.pendientes).toEqual([])
   })
 })
 

@@ -1,0 +1,3 @@
+# SUB1, segundo paso · la vuelta atrás: el interruptor, en «elegidas». Lo ya encendido y lo ya subido se quedan.
+cuenta: scripts/conta/produccion/cuentas/sub1-subida-para-todos.sql
+supabase/vuelta-atras/20261225T0900_37z6yz_sub1_subida_para_todos.down.sql

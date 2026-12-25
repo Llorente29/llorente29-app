@@ -5,9 +5,9 @@ import { leerFactura, type LecturaModelo } from '../../../supabase/functions/_sh
 import type { ParsedDoc } from '../../../supabase/functions/_shared/ocrAlbaranNucleo'
 
 const HOY = '2026-12-23'
-const doc = (o: { numero?: string; total?: number; fecha?: string; nif?: string } = {}): ParsedDoc => ({
+const doc = (o: { numero?: string; total?: number; fecha?: string; nif?: string; clase?: string } = {}): ParsedDoc => ({
   document: { supplier_name: 'Proveedor inventado', supplier_tax_id: o.nif ?? 'B12345674', doc_number: o.numero ?? 'F-1', doc_date: o.fecha ?? '2026-11-30', doc_type: 'factura', handwritten: false, tax_base_total: 100, tax_total: 21, grand_total: o.total ?? 121 },
-  lines: [{ raw_text: 'Tomate', line_amount: 100 }], confidence: 0.95, factura: { tax_breakdown: [{ vat_pct: 21, base: 100, vat_amount: 21 }] },
+  lines: [{ raw_text: 'Tomate', line_amount: 100 }], confidence: 0.95, factura: { tax_breakdown: [{ vat_pct: 21, base: 100, vat_amount: 21 }], document_kind: o.clase ?? 'factura' },
 }) as unknown as ParsedDoc
 const ok = (o = {}): Leida => ({ parsed: doc(o), raw: { stop_reason: 'end_turn', usage: { input_tokens: 10, output_tokens: 5 } } })
 const cortada: Leida = { parsed: null, raw: { stop_reason: 'max_tokens', usage: { input_tokens: 10, output_tokens: 8192 } } }
@@ -42,6 +42,16 @@ describe('leer dos veces con el barato y repasar', () => {
   ])('si no coinciden en %s, la lee el de repaso, y vale lo que dicen dos', async (_, mal) => {
     const l = await pasar({ 'barato.entera': [ok()], 'barato.cabecera': [ok(mal)], 'bueno.entera': [ok()] })
     expect(l).toMatchObject({ modelo: 'bueno', motivos: ['no_coincide'], distintos: [] })
+  })
+  it('NOC1 · que no es una factura lo tienen que decir dos lecturas', async () => {
+    const clase = (l: { r: Leida }) => leerFactura((l.r as { parsed: unknown }).parsed as LecturaModelo, { hoy: HOY }).factura.queEs
+    const nomina = ok({ clase: 'nomina' })
+    expect(clase(await pasar({ 'barato.entera': [nomina], 'barato.cabecera': [nomina] }))).toBe('nomina')
+    expect(clase(await pasar({ 'barato.entera': [nomina], 'barato.cabecera': [ok()] }))).toBeNull()
+    expect(clase(await pasar({ 'barato.entera': [ok()], 'barato.cabecera': [nomina] }))).toBe('factura')
+    // Con el de repaso, basta con que una de las baratas diga lo mismo.
+    expect(clase(await pasar({ 'barato.entera': [nomina], 'barato.cabecera': [ok({ numero: 'F-7' })], 'bueno.entera': [nomina] }))).toBe('nomina')
+    expect(clase(await pasar({ 'barato.entera': [ok()], 'barato.cabecera': [ok({ numero: 'F-7' })], 'bueno.entera': [nomina] }))).toBeNull()
   })
   it('tres lecturas y tres números: no se decide sola', async () => {
     const l = await pasar({ 'barato.entera': [ok({ numero: 'F-7' })], 'barato.cabecera': [ok({ numero: 'F-9' })], 'bueno.entera': [ok()] })

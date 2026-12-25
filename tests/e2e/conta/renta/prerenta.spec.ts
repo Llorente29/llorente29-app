@@ -62,7 +62,7 @@ test('pre-rentas: preparar varias, ver lo que falta, volver a calcular y el enla
   await simular(page, [fila(p1, ana, E1, 'directa_simplificada', r1.id), fila(p2, bea, E2, 'directa_simplificada', r2.id), fila('c3e40000-0000-4000-8000-0000000e2e99', carlos, E2, 'objetiva', null)], { [E1]: r1.id, [E2]: r2.id })
   const cuerpo = page.waitForRequest(/\/rpc\/conta_renta_pasar_libros/, { timeout: 90_000 })
 
-  await page.goto(`/conta/renta?ano=${ANO}`)
+  await page.goto(`/conta/renta/declaraciones?ano=${ANO}`)
   await page.getByRole('button', { name: 'Preparar pre-rentas' }).click({ timeout: 30_000 })
   const dialogo = page.getByRole('dialog', { name: `Preparar pre-rentas de ${ANO}` })
   await expect(dialogo.getByRole('checkbox', { name: new RegExp(ana) })).toBeChecked()
@@ -95,20 +95,35 @@ test('pre-rentas: preparar varias, ver lo que falta, volver a calcular y el enla
   await pre.scrollIntoViewIfNeeded()
   await page.screenshot({ path: `docs/conta/capturas/renta/prerenta-panel-${info.project.name}.png` })
 
-  // Cambia la familia: la pre-renta es de antes, y con otra comunidad no hay cifra.
+  // Cambia la familia: la pre-renta es de antes, y al volver a calcular va con lo de la comunidad nueva (Ceuta y su deducción).
   await panel.getByRole('button', { name: 'Apuntar cónyuge e hijos' }).click()
   const familia = page.getByRole('dialog', { name: `La familia de ${ana}` })
-  await familia.getByRole('combobox', { name: /^Dónde vivía/ }).selectOption('andalucia')
+  await familia.getByRole('combobox', { name: /^Dónde vivía/ }).selectOption('ceuta')
   await familia.getByRole('button', { name: 'Guardar la familia' }).click()
   await expect(pre).toContainText('Algo ha cambiado en esta renta después de calcularla')
   await pre.getByRole('button', { name: 'Volver a calcular' }).click()
-  await expect(page.locator('.tar-tostada')).toContainText('sin cifra: Vive en Andalucía')
-  await expect(pre).toContainText('Sumied de momento solo calcula Madrid')
+  await expect(pre).toContainText('Su actividad cuenta como hecha en Ceuta, con su deducción del 60 %')
   await expect(pre).not.toContainText('Algo ha cambiado')
+
+  // REN11 · Las deducciones: se apuntan, se guardan de verdad, se ven en el panel, y al volver a calcular la pre-renta ya no las pide.
+  await expect(pre).toContainText('apúntalas en «Deducciones»')
+  const deducciones = panel.getByRole('region', { name: 'Deducciones' })
+  await deducciones.getByRole('button', { name: 'Apuntar deducciones' }).click()
+  const cuadro = page.getByRole('dialog', { name: `Las deducciones de ${ana}` })
+  await cuadro.getByLabel('Instalación del punto de recarga').fill('mil')
+  await cuadro.getByRole('button', { name: 'Guardar las deducciones' }).click()
+  await expect(cuadro.getByRole('alert')).toContainText('no es un importe')
+  await cuadro.getByLabel('Instalación del punto de recarga').fill('1.000')
+  await page.screenshot({ path: `docs/conta/capturas/renta/deducciones-${info.project.name}.png` })
+  await cuadro.getByRole('button', { name: 'Guardar las deducciones' }).click()
+  await expect(page.locator('.tar-tostada')).toContainText('1 apuntada')
+  await expect(deducciones).toContainText('1.000,00 €')
+  await pre.getByRole('button', { name: 'Volver a calcular' }).click()
+  await expect(pre).not.toContainText('apúntalas en «Deducciones»')
 
   // El enlace de los avisos y las tareas a su ficha del CRM abre la mesa.
   await page.goto(`/conta/crm?ficha=${r1.registro_id}`)
-  await expect(page).toHaveURL(/\/conta\/renta\?.*ficha=/, { timeout: 30_000 })
+  await expect(page).toHaveURL(/\/conta\/renta\/declaraciones\?.*ficha=/, { timeout: 30_000 })
   await expect(panel).toBeVisible({ timeout: 30_000 })
   expect(errores).toEqual([])
 })

@@ -65,7 +65,7 @@ export function comoQueda(m: Mandada, x: Pick<RecibidaPorSalir, 'numeroLibro' | 
   if (m.r.estado === 'no_cuadra') return { estado: 'parada', motivo: motivo ?? 'ERP10 la guarda distinta.' }
   if (m.r.pdf === 'fallo') return { estado: 'sin_pdf', motivo }
   // Estaba, con el número que le toca y tras un intento nuestro: la escribió Sumied y se cortó. Su PDF, por si acaso, otra vez.
-  if (m.r.estado === 'ya_estaba' && reintento && x.pdfRuta && m.r.numeroErp10 === x.numeroLibro) return { estado: 'sin_pdf', motivo: 'Se cortó antes de subir su PDF.' }
+  if (m.r.estado === 'ya_estaba' && reintento && x.pdfRuta && (m.r.cortada || m.r.numeroErp10 === x.numeroLibro)) return { estado: 'sin_pdf', motivo: 'Se cortó antes de subir su PDF.' }
   return { estado: 'hecha', motivo: null }
 }
 

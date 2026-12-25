@@ -1,9 +1,12 @@
 // TE2 · Botón «Trabajo extra» de la ficha (TE3e: también «Ahora, aparte», por enlace, y sus notas): servicio del catálogo (o «Otro trabajo»), base, lo que paga, detalle y forma de cobro.
+// En la cuota o en plazos se elige el mes en que entra: sale puesto el primero cuyo cargo aún está por hacer, y se dice el mes y el día.
 // La confirmación dice lo que ha pasado (regla 8). Cada intento lleva su clave: un doble clic no apunta dos veces. La lista de abajo muestra los trabajos del cliente con el estado de cada plazo.
 import { useRef, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
+import ElegirMes from '@/modules/conta/crm/clientes/ficha/ElegirMes'
 import NotasExtra from '@/modules/conta/crm/clientes/ficha/NotasExtra'
+import { useMesDelCobro } from '@/modules/conta/crm/clientes/ficha/useMesDelCobro'
 import { sumarHabiles } from '@/modules/conta/gestoria/g05/cuadreCobro'
 import '@/modules/conta/crm/clientes/ficha/trabajoExtra.css'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
@@ -11,7 +14,7 @@ import { Esqueleto, useAviso } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { apuntarTrabajoExtra, quitarTrabajoExtra, useMediosExtra, useOpcionesExtra, useTrabajosExtra } from '@/modules/conta/crm/clientes/ficha/datosTrabajoExtra'
 import { centimosDe } from '@/modules/conta/crm/clientes/ficha/modeloCargoExtra'
 import {
-  agruparTrabajos, claveNueva, mesesDesde, pideVistoBueno, repartoPlazos, TEXTO_ESTADO, textoPlazo, totalConIvaCent, type Trabajo,
+  agruparTrabajos, claveNueva, pideVistoBueno, repartoPlazos, TEXTO_ESTADO, textoPlazo, totalConIvaCent, type Trabajo,
 } from '@/modules/conta/crm/clientes/ficha/modeloTrabajoExtra'
 import { eur2 } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import { mesLargo } from '@/modules/conta/crm/clientes/ficha/modeloNotas'
@@ -21,7 +24,7 @@ const OTRO = '__otro__'
 const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const TONO = { pendiente: 'ambar', rechazado: 'rojo', quitado: 'gris', pausado: 'ambar', en_curso: 'verde' } as const
 
-export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuenta: string; partyId: string; empresa: string | null; ahora: Date }) {
+export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: string; partyId: string; empresa: string | null }) {
   const qc = useQueryClient()
   const avisar = useAviso()
   const opciones = useOpcionesExtra(cuenta, empresa)
@@ -40,17 +43,21 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
   const [ocupado, setOcupado] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
 
-  const hoy = hoyEnMadrid(ahora)
+  const hoy = hoyEnMadrid()
   const baseCent = centimosDe(base)
   const ivaPct = opciones.data?.ivaPct ?? 21
   const n = forma === 'plazos' ? plazos : 1
   const hay = (x: 'domiciliacion' | 'enlace') => !!medios.data?.disponibles.some((m) => m.medio === x && m.ofrecido)
   const medio = medioElegido ?? (medios.data?.por_defecto === 'enlace' ? 'enlace' : 'domiciliacion')
   const reparto = baseCent != null ? repartoPlazos(baseCent, n) : null
-  const primerMes = hoy.slice(0, 7)
+  const conMes = forma !== 'aparte'
+  const mes = useMesDelCobro({ cuenta, empresa, partyId, abierto, medio, plazos: n })
+  const { primerMes, suyos } = mes
+  const mesVale = !conMes || mes.vale
+  const reaprobar = conMes ? mes.reaprobar : []
   const totalIva = baseCent != null ? totalConIvaCent(baseCent, ivaPct) : null
   const visto = totalIva != null && medios.data ? pideVistoBueno(servicio === OTRO ? null : (servicio || null), totalIva, medios.data.umbral_visto_bueno_cent, medios.data.hay_aprobadores) : false
-  const puede = !!empresa && servicio !== '' && concepto.trim() !== '' && baseCent != null && !ocupado
+  const puede = !!empresa && servicio !== '' && concepto.trim() !== '' && baseCent != null && mesVale && !ocupado
 
   const elegir = (id: string) => {
     setServicio(id)
@@ -64,16 +71,20 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
     qc.invalidateQueries({ queryKey: ['ficha-notas-cargo', cuenta, partyId] }),
     qc.invalidateQueries({ queryKey: ['trabajos-extra-por-aprobar'] }),
     qc.invalidateQueries({ queryKey: ['ficha-notas-extra', empresa, partyId] }),
+    qc.invalidateQueries({ queryKey: ['ficha-calendario-cobro', cuenta, empresa, partyId] }),
   ])
   const guardar = async () => {
     if (!puede || !empresa || baseCent == null) return
+    const yaNo = conMes ? mes.yaNoVale() : null
+    if (yaNo) { setFallo(`No se ha apuntado: ${yaNo}`); return }
     setOcupado(true); setFallo(null)
     try {
-      const r = await apuntarTrabajoExtra({ empresa, partyId, servicioId: servicio === OTRO ? null : servicio, concepto: concepto.trim(), baseCent, forma, plazos, pedidoPor: pedido, medio, clave: clave.current })
+      const r = await apuntarTrabajoExtra({ empresa, partyId, servicioId: servicio === OTRO ? null : servicio, concepto: concepto.trim(), baseCent, forma, plazos, primerMes, pedidoPor: pedido, medio, clave: clave.current })
       setRecien(r.plazos?.find((p) => p.nota)?.nota ?? null)
-      avisar(r.frase)
+      const suMes = r.plazos?.[0]?.mes // el que ha guardado la base: en un intento repetido puede no ser el de la pantalla
+      avisar(conMes && r.estado_aprobacion === 'pendiente' && suMes ? `${r.frase} Cuando se apruebe, ${(r.plazos?.length ?? 1) > 1 ? 'empieza' : 'entra'} en ${mesLargo(suMes)}.` : r.frase)
       clave.current = claveNueva()
-      setServicio(''); setConcepto(''); setBase(''); setPedido(''); setForma('cuota'); setMedio(null); setAbierto(false)
+      setServicio(''); setConcepto(''); setBase(''); setPedido(''); setForma('cuota'); setMedio(null); mes.elegir(null); setAbierto(false)
       await refrescar()
     } catch (e) {
       setFallo(`No se ha apuntado el trabajo: ${(e as Error).message}`)
@@ -115,6 +126,7 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
                   <select value={plazos} disabled={forma !== 'plazos'} onChange={(e) => setPlazos(Number(e.target.value))} aria-label="Número de plazos">{[2, 3, 4, 5, 6].map((k) => <option key={k} value={k}>{k}</option>)}</select></label>{' '}
                 <label><input type="radio" name="te-forma" checked={forma === 'aparte'} onChange={() => setForma('aparte')} /> Ahora, aparte</label>
               </fieldset>
+              {conMes && <ElegirMes mes={mes} plazos={n} />}
               {hay('enlace') ? (
                 <fieldset className="fc-esc-forma">
                   <legend>Con qué paga</legend>
@@ -123,14 +135,15 @@ export default function TrabajoExtra({ cuenta, partyId, empresa, ahora }: { cuen
                 </fieldset>
               ) : <p className="fc-tenue">Medio: domiciliación con su mandato.</p>}
               {sinMandato && <p className="eq-error" role="alert">Este cliente no tiene un mandato de GoCardless vivo: no hay contra qué cargar.</p>}
-              {reparto && totalIva != null && (
+              {reparto && totalIva != null && mesVale && (
                 <p className="fc-tenue" role="status">
                   Paga {eur2(totalIva)} con IVA ({ivaPct} %), antes de la retención de su ficha si la tiene.{' '}
-                  {n > 1 ? `En ${n} plazos de base ${reparto.map(eur2).join(' + ')}: ${mesesDesde(primerMes, n).map(mesLargo).join(', ')}.${medio === 'enlace' ? ' Cada mes se prepara su nota y el enlace se envía desde aquí.' : ''}`
-                    : forma !== 'aparte' ? (medio === 'enlace' ? `En ${mesLargo(primerMes)} se prepara su nota y el enlace se envía desde aquí.` : `Entra en la nota de ${mesLargo(primerMes)}.`)
+                  {conMes && n > 1 ? `En ${n} plazos de base ${reparto.map(eur2).join(' + ')}: ${suyos.meses.map((m) => (medio === 'enlace' ? mesLargo(m.mes) : `${mesLargo(m.mes)} (cargo el ${diaMes(m.cargoEl)})`)).join(', ')}.${medio === 'enlace' ? ' Cada mes se prepara su nota y el enlace se envía desde aquí.' : ''}`
+                    : conMes ? (medio === 'enlace' ? `En ${mesLargo(suyos.meses[0].mes)} se prepara su nota y el enlace se envía desde aquí.` : `Entra en la nota de ${mesLargo(suyos.meses[0].mes)}, que se carga el ${diaMes(suyos.meses[0].cargoEl)}.`)
                     : medio === 'enlace' ? 'Lleva su propia nota y se le manda ahora con el enlace de pago.'
                     : `Lleva su propia nota: se le avisa y se carga a la cuenta de su mandato el ${diaMes(sumarHabiles(hoy, 3))}.`}
                   {visto ? ' Pedirá el visto bueno de un autorizado.' : ''}
+                  {reaprobar.length > 0 ? ` El cobro de ${reaprobar.map((m) => mesLargo(m.mes)).join(' y ')} ya está aprobado: al apuntarlo, hay que volver a aprobarlo.` : ''}
                 </p>
               )}
               {fallo && <p className="eq-error" role="alert">{fallo}</p>}

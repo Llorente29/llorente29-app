@@ -32,7 +32,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
-import { CalendarClock, AlertTriangle, Ban, History, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, FileText, Info, Pause, Phone, Play, Printer, RotateCcw, Search, Send, X } from 'lucide-react'
+import { CalendarClock, AlertTriangle, Ban, History, Landmark, CheckCircle2, CircleCheck, CircleDollarSign, Download, Euro, FileText, Info, Pause, Phone, Play, Printer, ReceiptText, RotateCcw, Search, Send, X } from 'lucide-react'
 import { rutaClienteGestoria, rutaFacturarMes } from '@/config/navegacion'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
@@ -59,6 +59,8 @@ import {
   FILTROS_DE_SERIE, cifraMarcada, mesesDelSelector, cifras as calcularCifras, construirFilas, teDebenNoCuadra, fechaLarga, filtrar, filtrosDeCifra, importe, mesEnPalabras, nombreDelMes, textoLeido, euros, ddmm,
   type Cifra, type FilaRecibo, type Filtros,
 } from './modelo'
+import CobradoSinFacturaDialogo from './CobradoSinFacturaDialogo'
+import { fraseSinFactura, leerSinFactura, noEsParaTi } from './cobradoSinFactura'
 import DeudaAnteriorDialogo from './DeudaAnteriorDialogo'
 import PerdonarRecargo, { type ModoPerdon } from './PerdonarRecargo'
 import './recibos.css'
@@ -334,6 +336,12 @@ export default function RecibosCobrosPage() {
   // FP2e · «Avisos enviados»: lo que ha salido (y las pruebas), a quién, cuándo y cómo acabó.
   // DA1 · «Deuda anterior»: lo de antes de noviembre, a mano por cliente. Al cerrar con algo cambiado, se vuelve a leer.
   const [deuda, setDeuda] = useState(false)
+  // CSF2 · «Cobrado sin factura»: en las empresas vigiladas, lo cobrado que no está en ninguna factura.
+  const [sinFacturaVer, setSinFacturaVer] = useState(false)
+  const leerSinFac = useMemo(() => (empresa ? () => leerSinFactura(empresa) : null), [empresa])
+  const { datos: sinFactura, error: falloSinFactura, recargar: recargarSinFactura } = useLeer(leerSinFac, `sin-factura:${empresa}`)
+  const avisoSinFactura = falloSinFactura && !noEsParaTi(falloSinFactura) ? `No se pudo mirar lo cobrado sin factura: ${falloSinFactura}`
+    : sinFactura?.aplica && sinFactura.filas.length ? fraseSinFactura(sinFactura.filas) : null
   const [envios, setEnvios] = useState<{ lista: Envio[] | null; fallo: string | null } | null>(null)
   const abrirEnvios = () => {
     if (!empresa) return
@@ -468,7 +476,7 @@ export default function RecibosCobrosPage() {
       </header>
 
       <div className="tb" role="toolbar" aria-label="La barra">
-        <button type="button" className="tbtn g" title="Volver a leer los recibos" onClick={recargar}><RotateCcw aria-hidden="true" />Actualizar</button>
+        <button type="button" className="tbtn g" title="Volver a leer los recibos" onClick={() => { recargar(); recargarSinFactura() }}><RotateCcw aria-hidden="true" />Actualizar</button>
         <span className="tsep" />
         <button type="button" className="tbtn g" onClick={() => window.print()}><Printer aria-hidden="true" />Imprimir</button>
         <button type="button" className="tbtn g" onClick={excel} disabled={!lista.length}><Download aria-hidden="true" />Excel</button>
@@ -479,6 +487,8 @@ export default function RecibosCobrosPage() {
         <button type="button" className="tbtn g" onClick={abrirEnvios} disabled={!empresa} title="Los avisos de impagado que han salido, a quién y cómo acabaron (y las pruebas)."><Send aria-hidden="true" />Avisos enviados</button>
         <button type="button" className="tbtn g" onClick={() => setDeuda(true)} disabled={!empresa} data-deuda-abrir=""
           title="Lo que un cliente debe de antes de noviembre: se apunta a mano y se suma a lo devuelto y a sus avisos."><History aria-hidden="true" />Deuda anterior</button>
+        {sinFactura?.aplica && <button type="button" className="tbtn g" onClick={() => setSinFacturaVer(true)} data-sin-factura-abrir=""
+          title="Lo cobrado por GoCardless, por el banco o con tarjeta que no está en ninguna factura, y por qué."><ReceiptText aria-hidden="true" />Cobrado sin factura</button>}
         <span className="tsep" />
         {leido && <span className={`leido${leido.bien ? '' : ' viejo'}`} data-leido="" title={leido.texto}><CircleDollarSign aria-hidden="true" /><span className="lt">{leido.texto}</span></span>}
         <div className="der">
@@ -509,7 +519,7 @@ export default function RecibosCobrosPage() {
       </div>
 
       {/* Los avisos que se quedan, en UNA línea: primero el rojo (5 días sin dinero), luego «Reclamar solo» y el TPV. */}
-      {(noCuadra || sinDinero.length > 0 || (solo && datos && (!reclamarSolo || !tpv))) && (
+      {(noCuadra || avisoSinFactura || sinDinero.length > 0 || (solo && datos && (!reclamarSolo || !tpv))) && (
         <div className="apag" role="status">
           {noCuadra && <span className="a5" role="alert" data-no-cuadra="" title={noCuadra}><AlertTriangle aria-hidden="true" /><span className="t">{noCuadra}</span></span>}
           {sinDinero.length > 0 && (
@@ -517,6 +527,12 @@ export default function RecibosCobrosPage() {
               <AlertTriangle aria-hidden="true" />
               <span className="t"><b>{textoSinDinero.slice(0, textoSinDinero.indexOf(':') + 1)}</b>{textoSinDinero.slice(textoSinDinero.indexOf(':') + 1)}</span>
               <button type="button" className="btn" onClick={() => { setFiltros(FILTROS_DEVUELTOS); setElegida(sinDinero[0].clave) }}>Verlos</button>
+            </span>
+          )}
+          {avisoSinFactura && (
+            <span className="a5" role="alert" data-sin-factura-aviso="" title={avisoSinFactura}>
+              <AlertTriangle aria-hidden="true" /><span className="t"><b>{avisoSinFactura}</b></span>
+              {sinFactura?.aplica && !falloSinFactura && <button type="button" className="btn" onClick={() => setSinFacturaVer(true)}>Verlos</button>}
             </span>
           )}
           {solo && !reclamarSolo && <span className="rs" title={RECLAMAR_APAGADO}><Pause aria-hidden="true" /><span className="t"><b>Envío a clientes apagado:</b> {RECLAMAR_APAGADO.replace('Envío a clientes apagado: ', '')}</span></span>}
@@ -705,6 +721,7 @@ export default function RecibosCobrosPage() {
           cerrar={(frase) => { setPerdon(null); if (frase) { setHecho(`${perdon.f.numero} · ${perdon.f.nombre}: ${frase}`); recargar() } }} />
       )}
 
+      {sinFacturaVer && empresa && sinFactura?.aplica && <CobradoSinFacturaDialogo empresa={empresa} lista={sinFactura} cerrar={() => setSinFacturaVer(false)} />}
       {deuda && empresa && <DeudaAnteriorDialogo empresa={empresa} cerrar={(cambio) => { setDeuda(false); if (cambio) recargar() }} />}
 
       {otra && (

@@ -50,3 +50,5 @@ article.cl-fila:hover { background: var(--s-suave); }
 /* CRM23 · El nombre abre la ficha 360. */
 .cl-a-ficha { display: block; color: inherit; text-decoration: none; }
 .cl-a-ficha:hover { color: var(--s-accion); text-decoration: underline; }
+
+.cl-excel { margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--s-ok-fondo); color: var(--s-ok); font-size: var(--s-t-s); }

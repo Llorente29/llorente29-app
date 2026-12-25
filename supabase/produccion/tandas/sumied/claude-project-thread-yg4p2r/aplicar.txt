@@ -1,0 +1,5 @@
+# REV3 · los tickets (IVA al gasto), a Cegid con la base en su grupo y el IVA en el 19, con una llave que nace APAGADA (Julio, 24/12: «Sí, prueba»).
+# Rama claude-project-thread-yg4p2r. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. CAMBIA 2 funciones con su respaldo, crea 1 y añade una columna vacía, solo del servicio.
+# No sube ningún ticket: encenderla es otra tanda, cuando se sepa que el 303 de Cegid no deduce ese IVA. Nada va a clientes ni a Cegid y nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/rev3-tickets-a-cegid.sql
+supabase/migrations/20261225T0300_yg4p2r_rev3_tickets_a_cegid.sql

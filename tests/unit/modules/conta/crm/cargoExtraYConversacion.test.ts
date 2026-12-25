@@ -20,7 +20,7 @@ describe('C7b3 · importes del cargo extra', () => {
     expect(desgloseCargo(2000, 10, 0).totalCent).toBe(2200)
   })
   it('solo los vivos, por mes', () => {
-    const f = (id: string, mes: string, anuladoAt: string | null) => ({ id, mes, concepto: id, baseCent: 1, ivaPct: 21, retencionPct: 0, totalCent: 1, anuladoAt })
+    const f = (id: string, mes: string, anuladoAt: string | null) => ({ id, mes, concepto: id, baseCent: 1, ivaPct: 21, retencionPct: 0, totalCent: 1, anuladoAt, esperaVisto: false, pausado: false })
     expect(cargosVivos([f('b', '2027-02', null), f('a', '2027-01', null), f('c', '2027-01', 'x')]).map((x) => x.id)).toEqual(['a', 'b'])
   })
 })

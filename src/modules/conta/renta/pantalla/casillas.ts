@@ -66,6 +66,9 @@ export const DESCRIPCIONES: Readonly<Record<string, DescripcionCasilla>> = {
   '0610': d('Cuota diferencial'),
   '0611': d('Deducción por maternidad', 'art. 81'),
   '0613': d('Incremento por guardería', 'art. 81.2'),
+  '0623': d('Descendientes con discapacidad a cargo', 'art. 81 bis'),
+  '0636': d('Ascendientes con discapacidad a cargo', 'art. 81 bis'),
+  '0660': d('Familia numerosa', 'art. 81 bis'),
   '0670': d('Resultado de la declaración'),
   '0675': d('IRPF que corresponde a la comunidad'),
 }

@@ -19,7 +19,7 @@
 // importes nuevos, sin la fecha de introducción, solo el concepto, una sin PDF, el cuerpo del alta: seis formas; con solo la clave
 // y los importes, 400 porque falta la fecha). Lo que ya está en ERP10 no se puede corregir por la API: se corrige allí a mano.
 
-import { aaaammdd } from './erp10Estimacion.ts'
+import { aaaammdd, numeroCorto } from './erp10Estimacion.ts'
 import type { ClienteErp10 } from './erp10Cliente.ts'
 import { base64, TOPE_PDF_BYTES } from './erp10LibroApi.ts'
 import { comprimirPdf } from './pdfComprimir.ts'
@@ -45,6 +45,8 @@ export type RecibidaLibro = {
   pais?: string | null
   /** PRO1 · La casilla «Prorrata I.V.A.» de Sumied: sale con la marca ProrrataIva de ERP10. */
   prorrata?: boolean
+  /** REV3 · El I.V.A. que no se deduce y va al gasto (con su signo): sale en el grupo 19, aparte de la base, y así ERP10 no lo deduce. */
+  ivaGasto?: number
 }
 
 const e = (cent: number) => Math.round(cent) / 100
@@ -92,11 +94,20 @@ export function porQueNoVaRecibida(r: RecibidaLibro): string | null {
   if (r.retencion && tipoRetencionErp10(r.retencion.pct) == null) return `Lleva una retención del ${r.retencion.pct} % que aún no está medida en ERP10: sale con el Excel, no por la API.`
   if (new Set(r.tramos.map((x) => x.pct)).size !== r.tramos.length) return 'Lleva dos tramos con el mismo tipo de I.V.A.'
   if (r.tipo !== 1 && r.tramos.some((x) => x.pct === 0 || x.cuota === 0)) return 'Una autoliquidada sin cuota: no se sabe cómo la quiere ERP10.'
+  // REV3 · Medido en la 99999 solo así: una compra normal, en un grupo de gasto corriente y con todo su I.V.A. en el 19. Lo demás no sale: allí no se corrige.
+  if (r.ivaGasto && ['19', '29', '30'].includes(r.grupo)) return `Su I.V.A. va al gasto y está en el grupo ${r.grupo}: ponle uno de gasto corriente, o apúntala en Cegid a mano.`
+  if (r.ivaGasto && (r.retencion || totalRecibida(r) < 0)) return `Su I.V.A. va al gasto y ${r.retencion ? 'lleva retención' : 'es un abono'}: aún no está medida en ERP10. Apúntala en Cegid a mano.`
+  if (r.ivaGasto && r.tipo !== 1) return 'Su I.V.A. va al gasto y a la vez se autoliquida: no se sabe cómo la quiere ERP10.'
+  if (r.ivaGasto && r.prorrata) return 'Su I.V.A. va al gasto y a la vez lleva la marca de prorrata: quítale una de las dos.'
+  if (r.ivaGasto && r.ivaGasto !== suma(r.tramos, 'cuota')) return 'El I.V.A. que va al gasto no es el de sus tipos: corrígela en Sumied y vuelve a guardarla en los libros.'
   return null
 }
 
 /** Céntimos en euros, como se leen (1.234,56). */
 export const euros = (cts: number) => `${cts < 0 ? '-' : ''}${String(Math.floor(Math.abs(cts) / 100)).replace(/\B(?=(\d{3})+$)/g, '.')},${String(Math.abs(cts) % 100).padStart(2, '0')}`
+
+/** REV3 · El grupo de gastos de ERP10 del I.V.A. que no se deduce («IVA soportado»). */
+const GRUPO_IVA_AL_GASTO = '19'
 
 /** El cuerpo de POST /api/facturasestimaciones/add/recibida, como guarda ERP10 las suyas. */
 export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad: number; numero: number; deErp10?: { codigoProveedor?: number | null; pais?: string | null } }): Record<string, unknown> {
@@ -111,6 +122,8 @@ export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad
     TipoFactura: r.tipo, Clave340: 1, IncluirEn347: false,
     ...(r.pais ? { Pais: r.pais } : {}),
     ...(r.prorrata ? { ProrrataIva: true } : {}),
+    // REV3 · Como las teclea el despacho (COM1): la base en su grupo y el I.V.A. en el 19. Admitido y leído igual en la 99999 (24/12, run 51622017227).
+    ...(r.ivaGasto ? { GrupoGastos2: GRUPO_IVA_AL_GASTO, ImporteGasto2: e(r.ivaGasto) } : {}),
     // El proveedor como lo tiene ERP10 (su código y su país, de su última recibida del mismo N.I.F.), para que sea el mismo.
     ...(o.deErp10?.codigoProveedor ? { CodigoProveedor: o.deErp10.codigoProveedor } : {}),
     ...(o.deErp10?.pais ? { Pais: o.deErp10.pais } : {}),
@@ -132,6 +145,11 @@ const IMPORTES = ['Base1', 'Cuota1', 'Base2', 'Cuota2', 'Base3', 'Cuota3', 'Base
 export function diferenciasDoc(mandado: Record<string, unknown>, guardado: Record<string, unknown>): string[] {
   const d: string[] = []
   for (const k of IMPORTES) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
+  // REV3 · Con el I.V.A. al gasto, su reparto: sin el grupo 19, ERP10 lo deduciría.
+  if (mandado.GrupoGastos2 != null) {
+    if (Number(mandado.GrupoGastos2) !== Number(guardado.GrupoGastos2 ?? 0)) d.push('GrupoGastos2')
+    for (const k of ['ImporteGasto1', 'ImporteGasto2'] as const) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
+  } else if (Number(guardado.GrupoGastos2 ?? 0) === Number(GRUPO_IVA_AL_GASTO)) d.push('GrupoGastos2') // y al revés: allí al gasto y en Sumied ya no
   for (const k of ['TipoFactura', 'Clave340', 'Fecha'] as const) if (mandado[k] != null && Number(mandado[k]) !== Number(guardado[k] ?? 0)) d.push(k)
   for (const k of ['GrupoGastos', 'GrupoIngresos', 'NumeroFactura', 'CifProveedor', 'CifCliente'] as const) {
     if (mandado[k] != null && String(mandado[k]).trim() !== String(guardado[k] ?? '').trim()) d.push(k)
@@ -139,14 +157,15 @@ export function diferenciasDoc(mandado: Record<string, unknown>, guardado: Recor
   return d
 }
 
-export type ResultadoRecibida = { numero: string; estado: 'escrita' | 'ya_estaba' | 'no_pudo' | 'no_cuadra'; numeroErp10?: number; pdf?: 'subido' | 'fallo'; motivo?: string }
+export type ResultadoRecibida = { numero: string; estado: 'escrita' | 'ya_estaba' | 'no_pudo' | 'no_cuadra'; numeroErp10?: number; pdf?: 'subido' | 'fallo'; motivo?: string; /** Ya estaba porque la escribió Sumied en un intento que se cortó. */ cortada?: boolean }
 
-/** Comprime y sube el PDF de una recibida ya dada de alta, con hasta 3 intentos (ERP10 falla a ratos). */
+/** Sube el PDF de una recibida (comprimido, si no cabe) ya dada de alta, con hasta 3 intentos (ERP10 falla a ratos). */
 export async function subirPdfRecibida(
   erp10: Pick<ClienteErp10, 'subirPdfRecibidaEstimacion'>,
   d: { ejercicio: number; empresa: number; actividad: number; numero: number; nombre: string; bytes: Uint8Array }, pausaMs = 1500,
 ): Promise<{ pdf: 'subido' | 'fallo'; motivo?: string }> {
-  const bytes = await comprimirPdf(d.bytes)
+  // El que ya cabe sube tal cual: comprimirlo no gana nada y gasta el tiempo de la función.
+  const bytes = d.bytes.length > TOPE_PDF_BYTES ? await comprimirPdf(d.bytes) : d.bytes
   if (bytes.length > TOPE_PDF_BYTES) return { pdf: 'fallo', motivo: `Su PDF pesa ${Math.round(bytes.length / 104857.6) / 10} MB y ERP10 no admite más de ${Math.round(TOPE_PDF_BYTES / 104857.6) / 10} MB.` }
   const cuerpo = { Ejercicio: d.ejercicio, Empresa: d.empresa, Actividad: d.actividad, Numero: d.numero, NombreArchivo: `${d.nombre.replace(/[\\/:*?"<>|\s]+/g, '_')}.pdf`, Archivo: base64(bytes) }
   let s = await erp10.subirPdfRecibidaEstimacion(cuerpo)
@@ -157,22 +176,31 @@ export async function subirPdfRecibida(
 const cifras = (v: unknown) => String(v ?? '').replace(/\D/g, '').slice(0, 8)
 const letras = (v: unknown) => String(v ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')
 
+const dia = (v: unknown) => { const c = cifras(v); return Date.UTC(Number(c.slice(0, 4)), Number(c.slice(4, 6)) - 1, Number(c.slice(6, 8))) / 86_400_000 }
+
 /**
- * ESP7 · ¿Está ya en ERP10 escrita a mano con otro número de factura (abreviado, como las de Glovo de Anny)? La que lleva la misma
- * fecha y el mismo total, del mismo proveedor (su N.I.F.; sin él, su nombre), y que no es de ninguna otra factura de Sumied.
+ * ESP7 y SUB1 · ¿Puede estar ya en ERP10, escrita a mano con otro número? La que no es de ninguna otra factura de Sumied y lleva la misma
+ * fecha y el mismo importe (de quien sea), o es del mismo proveedor (su N.I.F.; sin él, su nombre) con el mismo importe a 31 días o
+ * menos, o con el número abreviado. El importe, sin signo: un abono se teclea de las dos maneras. Con la duda no se escribe.
  */
 export function gemelaEnErp10(r: RecibidaLibro, filas: readonly Record<string, unknown>[], conocidas: ReadonlySet<string>): Record<string, unknown> | null {
-  const fecha = String(aaaammdd(r.fecha))
+  const fecha = dia(r.fecha)
   const nombre = letras(r.proveedor.nombre).slice(0, 6)
-  return filas.find((f) => cifras(f.Fecha) === fecha && cent(f.Total) === totalRecibida(r)
-    && !conocidas.has(claveRecibida(Number(f.Ejercicio ?? r.fecha.slice(0, 4)), Number(f.Actividad ?? 0), Number(f.Numero)))
-    && (letras(f.CifProveedor) ? letras(f.CifProveedor) === letras(r.proveedor.nif) : !!nombre && letras(f.NombreProveedor).startsWith(nombre))) ?? null
+  const total = Math.abs(totalRecibida(r))
+  return filas.find((f) => {
+    if (conocidas.has(claveRecibida(Number(f.Ejercicio ?? r.fecha.slice(0, 4)), Number(f.Actividad ?? 0), Number(f.Numero)))) return false
+    const suyo = letras(f.CifProveedor) ? letras(f.CifProveedor) === letras(r.proveedor.nif) : !!nombre && letras(f.NombreProveedor).startsWith(nombre)
+    const mismoTotal = Math.abs(cent(f.Total)) === total
+    const dias = Math.abs(dia(f.Fecha) - fecha)
+    return (mismoTotal && (dias === 0 || (suyo && dias <= 31))) || (suyo && numeroCorto(f.NumeroFactura, r.numeroFactura))
+  }) ?? null
 }
 const CUANTAS_MIRA = 100
 
 /**
  * Manda UNA recibida: 1 · la busca en ERP10 por su número de factura Y el N.I.F. del proveedor (si ya está, no escribe otra: es la
- * clave de «no sale dos veces»; con otro total no se une ni se escribe: se dice) o escrita a mano con otro número (`conocidas`); 2 · mira que su número del libro esté libre en ERP10 (si lo tiene otra, no escribe); 3 · el alta
+ * clave de «no sale dos veces»; con otro total no se une ni se escribe: se dice) o escrita a mano con otro número (`conocidas`; con la duda, no escribe); 2 · con su número del libro o, si allí lo
+ * tiene otra, el siguiente libre (SUB1: el vínculo guarda el de ERP10); 3 · el alta
  * y la lectura de vuelta; 4 · su PDF. `entro`: si ha entrado en ERP10 (también la que no cuadra), para que quien llama la apunte.
  * `propia`: Sumied ya empezó a mandarla y se cortó; si está con su número, se compara entera, como la recién escrita.
  * `decidido`: no se ha mandado por lo que dice la factura o lo que hay en ERP10, no por un fallo: repetirlo ahora da lo mismo.
@@ -196,31 +224,38 @@ export async function mandarRecibida(
       return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 ya hay una con ese número (nº ${libres[0].Numero}) y otro total: ${euros(cent(libres[0].Total))} € allí y ${euros(totalRecibida(r))} € en Sumied. No se ha tocado: iguala la que esté mal.` }, entro: false, decidido: true }
     }
     if (ya) {
-      const dif = o.propia && Number(ya.Numero) === r.numeroLibro ? diferenciasDoc(cuerpoRecibida(r, { empresa: o.empresa, actividad: o.actividad, numero: r.numeroLibro }), ya) : []
-      if (dif.length) return { r: { numero: etiqueta, estado: 'no_cuadra', numeroErp10: r.numeroLibro, motivo: `ERP10 guarda distinto: ${dif.join(', ')}` }, entro: true, fila: ya }
-      return { r: { numero: etiqueta, estado: 'ya_estaba', numeroErp10: Number(ya.Numero) || undefined }, entro: true, fila: ya }
+      const suNumero = Number(ya.Numero)
+      // La escribió Sumied: lleva su número del libro o, si ese es de otra, uno de los siguientes.
+      const cortada = o.propia === true && (suNumero === r.numeroLibro || (suNumero > r.numeroLibro && (await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero: r.numeroLibro, top: 1 })).length > 0))
+      const dif = cortada ? diferenciasDoc(cuerpoRecibida(r, { empresa: o.empresa, actividad: o.actividad, numero: suNumero }), ya) : []
+      if (dif.length) return { r: { numero: etiqueta, estado: 'no_cuadra', numeroErp10: suNumero, motivo: `ERP10 guarda distinto: ${dif.join(', ')}` }, entro: true, fila: ya }
+      return { r: { numero: etiqueta, estado: 'ya_estaba', numeroErp10: suNumero || undefined, ...(cortada ? { cortada } : {}) }, entro: true, fila: ya }
     }
-    const ocupado = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero: r.numeroLibro, top: 1 })
-    if (ocupado.length) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 el número ${r.numeroLibro} de las recibidas ya es de otra factura (${String(ocupado[0].NumeroFactura ?? '').trim()}).` }, entro: false, decidido: true }
     const delProveedor = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, nif: r.proveedor.nif, top: CUANTAS_MIRA })
     const previa = delProveedor[0]
     if (o.conocidas) {
       const gemela = gemelaEnErp10(r, [...delProveedor, ...await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, top: CUANTAS_MIRA })], o.conocidas)
-      if (gemela) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 hay una del mismo día y el mismo importe con otro número (nº ${gemela.Numero}, «${String(gemela.NumeroFactura ?? '').trim()}»). Si es esta, ponle allí el número ${numeroFacturaErp10(r.numeroFactura)}; si es otra, tráela con «Traer de ERP10». Después sale sola o con el botón.` }, entro: false, decidido: true }
+      if (gemela) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 hay una que puede ser esta con otro número (nº ${gemela.Numero}, «${String(gemela.NumeroFactura ?? '').trim()}», ${euros(cent(gemela.Total))} €). No se ha escrito otra. Si es la misma, ponle allí el número ${numeroFacturaErp10(r.numeroFactura)}; si es otra, tráela con «Traer de ERP10». Después sale sola o con el botón.` }, entro: false, decidido: true }
     }
     const deErp10 = previa ? { codigoProveedor: Number(previa.CodigoProveedor) || null, pais: String(previa.Pais ?? '').trim() || null } : undefined
-    const cuerpo = cuerpoRecibida(r, { empresa: o.empresa, actividad: o.actividad, numero: r.numeroLibro, deErp10 })
+    let numero = r.numeroLibro
+    if ((await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero, top: 1 })).length) {
+      const ultima = (await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, top: 1 })).map((f) => Number(f.Numero))[0]
+      if (!(ultima >= numero)) return { r: { numero: etiqueta, estado: 'no_pudo', motivo: `En ERP10 el número ${numero} de las recibidas ya es de otra factura y no se ha podido saber cuál es el siguiente libre.` }, entro: false }
+      numero = ultima + 1
+    }
+    const cuerpo = cuerpoRecibida(r, { empresa: o.empresa, actividad: o.actividad, numero, deErp10 })
     await erp10.altaRecibidaEstimacion(cuerpo)
-    const vuelta = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero: r.numeroLibro, top: 1 })
+    const vuelta = await erp10.recibidasEstimacion({ ejercicio, actividad: o.actividad, numero, top: 1 })
     const dif = vuelta.length ? diferenciasDoc(cuerpo, vuelta[0]) : ['no se lee de vuelta']
-    const res: ResultadoRecibida = { numero: etiqueta, estado: dif.length ? 'no_cuadra' : 'escrita', numeroErp10: r.numeroLibro, ...(dif.length ? { motivo: `ERP10 guarda distinto: ${dif.join(', ')}` } : {}) }
+    const res: ResultadoRecibida = { numero: etiqueta, estado: dif.length ? 'no_cuadra' : 'escrita', numeroErp10: numero, ...(dif.length ? { motivo: `ERP10 guarda distinto: ${dif.join(', ')}` } : {}) }
     let bytes: Uint8Array | null = null
     try { bytes = await o.pdf() } catch (err) {
       res.pdf = 'fallo'
       res.motivo = `${res.motivo ? res.motivo + ' · ' : ''}No se ha podido leer su PDF: ${err instanceof Error ? err.message : String(err)}`
     }
     if (bytes) {
-      const s = await subirPdfRecibida(erp10, { ejercicio, empresa: o.empresa, actividad: o.actividad, numero: r.numeroLibro, nombre: r.numeroFactura, bytes }, o.pausaMs)
+      const s = await subirPdfRecibida(erp10, { ejercicio, empresa: o.empresa, actividad: o.actividad, numero, nombre: r.numeroFactura, bytes }, o.pausaMs)
       res.pdf = s.pdf
       if (s.motivo) res.motivo = `${res.motivo ? res.motivo + ' · ' : ''}${s.motivo}`
     }

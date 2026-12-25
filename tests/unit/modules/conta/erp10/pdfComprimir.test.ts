@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { jsPDF } from 'jspdf'
 import { comprimirPdf } from '../../../../../supabase/functions/_shared/pdfComprimir'
 import { reintentarPdf, subirPdf, TOPE_PDF_BYTES } from '../../../../../supabase/functions/_shared/erp10LibroApi'
+import { subirPdfRecibida } from '../../../../../supabase/functions/_shared/erp10RecibidaApi'
 
 /** Un PDF como los de Sumied: jsPDF sin comprimir, con una imagen grande de píxeles en bruto. */
 function pdfConImagen(lado: number): Uint8Array {
@@ -89,5 +90,23 @@ describe('subirPdf y reintentarPdf', () => {
     expect((await reintentarPdf(sinFactura, { numero: 'X', fecha: '2026-12-08' }, o)).pdf).toBe('no_esta')
     const r = await reintentarPdf(falso({ status: 500 }), { numero: '2026/1/633', fecha: '2026-12-08' }, o)
     expect(r.pdf).toBe('fallo')
+  })
+})
+
+describe('SUB1 · el PDF de una recibida', () => {
+  it('una tira larga de cifras dentro del PDF no lo eterniza: vuelve tal cual', async () => {
+    const pdf = new TextEncoder().encode(`%PDF-1.4\n1 0 obj\n<< /Filter /X >>\nstream\n${'7'.repeat(200_000)}\nendstream\nendobj\nxref\n0 2\ntrailer\n<<>>\nstartxref\n9\n%%EOF\n`)
+    expect(await comprimirPdf(pdf)).toBe(pdf)
+  }, 3000)
+  it('el que cabe sube tal cual; el que no, comprimido', async () => {
+    const subidos: string[] = []
+    const erp10 = { subirPdfRecibidaEstimacion: async (d: { Archivo: string }) => { subidos.push(d.Archivo); return { status: 200, motivo: null } } }
+    const sube = (bytes: Uint8Array) => subirPdfRecibida(erp10, { ejercicio: 2026, empresa: 1, actividad: 1, numero: 1, nombre: 'A/1', bytes }, 0)
+    const chico = pdfConImagen(100), grande = pdfConImagen(1100)
+    expect(grande.length).toBeGreaterThan(TOPE_PDF_BYTES)
+    expect(await sube(chico)).toEqual({ pdf: 'subido' })
+    expect(atob(subidos[0])).toHaveLength(chico.length)
+    expect(await sube(grande)).toEqual({ pdf: 'subido' })
+    expect(atob(subidos[1]).length).toBeLessThan(TOPE_PDF_BYTES)
   })
 })

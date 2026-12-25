@@ -1,0 +1,3 @@
+# AUD1 · la vuelta atrás: las dos tablas, como estaban.
+cuenta: scripts/conta/produccion/cuentas/c44qpk-dos-tablas-rls.sql
+supabase/vuelta-atras/20261224T1052_c44qpk_dos_tablas_rls.down.sql

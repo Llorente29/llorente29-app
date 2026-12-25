@@ -19,6 +19,11 @@ on:
         description: 'Cuenta (account_id). Por defecto, Asesoría QBO.'
         required: true
         default: 'f4e8032d-510a-4e57-914c-4b67732d8655'
+      solo:
+        description: 'Qué se cuenta: todas las tareas, o solo las que llevan «certificado» en el título.'
+        type: choice
+        options: ['todas', 'certificados']
+        default: 'todas'
 
 concurrency:
   group: recuento-tareas-bitrix-conta
@@ -40,6 +45,7 @@ jobs:
         env:
           SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
           CUENTA: ${{ inputs.cuenta }}
+          SOLO: ${{ inputs.solo }}
         run: |
           set -euo pipefail
           REF=$(grep -E '^\s*project_id\s*=' supabase/config.toml | head -1 | sed -E 's/.*=\s*"?([a-z0-9]+)"?.*/\1/')

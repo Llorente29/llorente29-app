@@ -55,7 +55,7 @@ export function indexar(lista: readonly Suspendido[]): IndiceSuspendidos {
 
 export function eurosCent(cent: number): string {
   const n = (cent ?? 0) / 100
-  return n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2 })
+  return n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: n % 1 === 0 ? 0 : 2, maximumFractionDigits: 2, useGrouping: 'always' })
 }
 
 function fecha(iso: string): string {

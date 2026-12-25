@@ -123,3 +123,26 @@ describe('C2 · domiciliado con deuda anterior', () => {
     expect(c.texto).not.toContain('Transferencia')
   })
 })
+
+// PAU1 (24/12) · El correo único: el aviso explica la pausa de GoCardless. Texto aprobado por Julio, letra por letra.
+describe('PAU1 · el aviso explica la pausa de GoCardless', () => {
+  const TU = 'Desde enero, el cargo de tu cuota lo hacemos directamente nosotros. Por eso vas a recibir de GoCardless un correo diciendo que tu suscripción se ha puesto en pausa (uno por cada cuota, si tienes varias) y otro con tu próximo pago. Son por este cambio: no tienes que hacer nada, y se carga en la misma cuenta de siempre.'
+  const VOSOTROS = 'Desde enero, el cargo de vuestra cuota lo hacemos directamente nosotros. Por eso vais a recibir de GoCardless un correo diciendo que vuestra suscripción se ha puesto en pausa (uno por cada cuota, si tenéis varias) y otro con vuestro próximo pago. Son por este cambio: no tenéis que hacer nada, y se carga en la misma cuenta de siempre.'
+  it('de tú y de vosotros, en el texto y en el HTML, antes del detalle', () => {
+    for (const [trato, parrafo] of [['tu', TU], ['vosotros', VOSOTROS]] as const) {
+      const c = componerAvisoDeCargo({ ...base, trato, sePausa: true })
+      for (const cuerpo of [c.texto, c.html]) {
+        expect(cuerpo.split(parrafo)).toHaveLength(2)
+        expect(cuerpo.toUpperCase().indexOf('DICIEMBRE 2026 · NC-')).toBeGreaterThan(cuerpo.toUpperCase().indexOf(parrafo.toUpperCase()))
+      }
+    }
+  })
+  it('sin suscripción que pausar, el correo es el de siempre, byte a byte', () => {
+    expect(componerAvisoDeCargo({ ...base, sePausa: false })).toEqual(componerAvisoDeCargo(base))
+    expect(componerAvisoDeCargo(base).texto).not.toContain('GoCardless')
+  })
+  it('nunca en un trabajo extra ni si no se le carga en cuenta', () => {
+    expect(componerAvisoDeCargo({ ...base, sePausa: true, extra: { concepto: 'Alta' } }).html).not.toContain('GoCardless')
+    expect(componerAvisoDeCargo({ ...base, sePausa: true, pago: { ...base.pago, domiciliacion: false } }).texto).not.toContain('GoCardless')
+  })
+})

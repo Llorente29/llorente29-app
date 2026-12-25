@@ -9,7 +9,7 @@
 // entonces el de la última recibida de ERP10 del mismo N.I.F. (5 o 7) y, sin ninguna, por el país (UE → 5; si no, 7). Lo demás, 1.
 
 import { todas, txt, type Fila } from './erp10LibroLeer.ts'
-import { claveRecibida, euros, tipoRetencionErp10, totalRecibida, type RecibidaLibro, type TipoRecibida } from './erp10RecibidaApi.ts'
+import { claveRecibida, euros, porQueNoVaRecibida, tipoRetencionErp10, totalRecibida, type RecibidaLibro, type TipoRecibida } from './erp10RecibidaApi.ts'
 
 export type RecibidaPorSalir = RecibidaLibro & { actividadErp10: number | null; pdfRuta: string | null }
 export type RecibidaNoSale = { id: string; numero: string; porque: string }
@@ -27,6 +27,19 @@ export function paisDelNif(nif: string | null | undefined): string {
 /** ¿Autoliquidada? El total es la base menos la retención (el proveedor no cobra el I.V.A.) y hay cuota. Como IVA1b. */
 export const esAutoliquidada = (si: { tax_total?: unknown; grand_total?: unknown; tax_base_total?: unknown; withholding_amount?: unknown }) =>
   c(si.tax_total) !== 0 && Math.abs(c(si.grand_total) - (c(si.tax_base_total) - c(si.withholding_amount))) < 2
+
+/** REV2 · Los motivos por los que el I.V.A. de una recibida nacida en Sumied va al gasto (los mismos que _conta_iva_al_gasto en la base). «sin_roi» no: esa se autoliquida. */
+const MOTIVOS_AL_GASTO = new Set(['ticket_sin_nif', 'no_a_nombre', 'otro'])
+
+/** … y solo del 4T de 2026 en adelante: lo presentado antes no cambia. */
+const DESDE_AL_GASTO = '2026-10-01'
+
+/** REV2 · ¿Su I.V.A. va al gasto (y no lo deduce el 303)? */
+export const ivaAlGasto = (f: { vat_non_deductible?: unknown; vat_non_deductible_reason?: unknown; tax_total?: unknown; surcharge_total?: unknown; invoice_date?: unknown }) =>
+  String(f.invoice_date ?? '') >= DESDE_AL_GASTO && f.vat_non_deductible === true && MOTIVOS_AL_GASTO.has(String(f.vat_non_deductible_reason ?? '')) && c(f.tax_total) + c(f.surcharge_total) !== 0
+
+/** REV3 · Mientras no se encienda (conta_erp10_traida_libros_cuenta.iva_gasto_sube_en). */
+const AL_GASTO_NO_SALE = 'Su I.V.A. no se deduce y va al gasto (grupo 19 de Cegid): aún no sale sola. Apúntala en Cegid a mano, con la base en su grupo y el I.V.A. en el 19.'
 
 /** El TipoFactura de ERP10: 1 si no es autoliquidada; si lo es, el de su proveedor en ERP10 (5 o 7) o, sin él, por el país. */
 export function tipoDe(autoliquidada: boolean, nif: string | null, deErp10: number | null | undefined): TipoRecibida {
@@ -75,7 +88,7 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
 
   const facturas: Fila[] = []
   for (let i = 0; i < ids.length; i += 100) {
-    facturas.push(...await todas((a, b) => q('supplier_invoice').select('id, supplier_id, invoice_number, invoice_date, doc_kind, issuer_tax_id, issuer_name, tax_base_total, tax_total, grand_total, withholding_amount, withholding_base, raw_document_url, status, discarded_at, vat_prorrata')
+    facturas.push(...await todas((a, b) => q('supplier_invoice').select('id, supplier_id, invoice_number, invoice_date, doc_kind, issuer_tax_id, issuer_name, tax_base_total, tax_total, surcharge_total, grand_total, withholding_amount, withholding_base, raw_document_url, status, discarded_at, vat_prorrata, vat_non_deductible, vat_non_deductible_reason')
       .eq('account_id', accountId).eq('company_id', companyId).in('id', ids.slice(i, i + 100)).gte('invoice_date', mes).lte('invoice_date', fin(mes)).order('id').range(a, b), 'las recibidas del mes'))
   }
   const vivas = facturas.filter((f) => !f.discarded_at && !['anulada', 'descartada'].includes(String(f.status)))
@@ -112,6 +125,15 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
     }
   }
 
+  // REV3 · ¿Está encendido que salgan las que llevan su I.V.A. al gasto? La misma llave que mira la cola (_conta_iva_gasto_sube_en).
+  let alGastoSube = false
+  if (vivas.some(ivaAlGasto)) {
+    // Sin poder leerla (o sin la columna, si se deshace la tanda), apagada: que no paren las demás.
+    const [llave] = await todas((a, b) => q('conta_erp10_traida_libros_cuenta').select('account_id, iva_gasto_sube_en').eq('account_id', accountId).order('account_id').range(a, b), 'si salen las que llevan su I.V.A. al gasto').catch(() => [] as Fila[])
+    const desde = txt(llave?.iva_gasto_sube_en)
+    alGastoSube = desde != null && Date.parse(desde) <= Date.now()
+  }
+
   const lista: RecibidaPorSalir[] = []
   const noSalen: RecibidaNoSale[] = []
   for (const f of vivas.sort((a, b) => Number(grupos.get(String(a.id))!.numero ?? 0) - Number(grupos.get(String(b.id))!.numero ?? 0))) {
@@ -119,6 +141,9 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
     const numero = String(f.invoice_number ?? '').trim()
     const ls = lineas.filter((l) => String(l.grupo_id) === String(g.id))
     if (new Set(ls.map((l) => String(l.grupo))).size > 1) { noSalen.push({ id: String(f.id), numero, porque: 'Está repartida en varios grupos de gasto: aún no sale por la API.' }); continue }
+    // REV2 y REV3 · El I.V.A. que no se deduce va en Cegid al grupo 19, aparte de la base; sale solo si el despacho lo tiene encendido.
+    const alGasto = ivaAlGasto(f)
+    if (alGasto && !alGastoSube) { noSalen.push({ id: String(f.id), numero, porque: AL_GASTO_NO_SALE }); continue }
     // RET2b · Una retención que ERP10 aún no tiene medida (alquiler 19 %, 7 %…) se aparta aquí con su motivo: no frena a las demás.
     const retPct = c(f.withholding_amount) ? Math.round(Math.abs(c(f.withholding_amount) / (c(f.withholding_base ?? f.tax_base_total) || 1)) * 10000) / 100 : 0
     if (c(f.withholding_amount) && tipoRetencionErp10(retPct) == null) { noSalen.push({ id: String(f.id), numero, porque: `Lleva una retención del ${retPct} % que aún no está medida en ERP10: sale con el Excel, no por la API.` }); continue }
@@ -138,10 +163,14 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
       tipo: tipoDe(auto, nif, nif ? tipoNif.get(nif) : null),
       pais: auto ? paisDelNif(nif) : null,
       ...(f.vat_prorrata === true ? { prorrata: true } : {}),
+      ...(alGasto ? { ivaGasto: signo * c(f.tax_total) } : {}),   // El recargo, no: con recargo no sale por la API (noSuma).
       actividadErp10: g.actividad_id ? act.get(String(g.actividad_id)) ?? null : null,
       pdfRuta: txt(f.raw_document_url),
     }
-    const porque = noSuma(sale, f, ts)
+    // REV3 · Marcada como que no se deduce y, aun así, con una cuota que Cegid deduciría (sin motivo, o con la cabecera sin I.V.A.): no sale.
+    const deduciria = f.vat_non_deductible === true && !alGasto && !auto && String(f.invoice_date) >= DESDE_AL_GASTO && sale.tramos.some((t) => t.cuota !== 0)
+    const porque = (deduciria ? 'Está marcada como que su I.V.A. no se deduce, pero así Cegid lo deduciría: mira su motivo y sus importes en Sumied.' : null)
+      ?? noSuma(sale, f, ts) ?? (alGasto ? porQueNoVaRecibida(sale) : null)
     if (porque) noSalen.push({ id: sale.id, numero, porque })
     else lista.push(sale)
   }

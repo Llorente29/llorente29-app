@@ -3,10 +3,12 @@
 // TAR3 · TAR5 · La lista, en tabla: el título con su cliente, cuándo vence, estado, quién la lleva, lo hecho, el tiempo, los
 // mensajes sin leer y las etiquetas. Con menos ancho, las últimas columnas pasan a la línea de debajo del título. La fecha, la persona y el estado se
 // cambian ahí mismo. Se agrupa por plazo, por cliente o por persona, y se eligen varias (o un grupo entero) para
-// cambiarlas de una vez. «Ver N más» las enseña todas (regla 7).
-import { useState, type ReactNode } from 'react'
+// cambiarlas de una vez. CRML1 · Qué columnas y en qué orden lo elige quien mira (columnasTareas.ts). «Ver N más» las enseña todas (regla 7).
+import { useState, type CSSProperties, type ReactNode } from 'react'
 import { CornerDownRight, Flag, Lock, MessageSquare, Paperclip } from 'lucide-react'
 import { BotonEstado, BotonFecha, BotonPersona, Circulo, type AbrirCelda } from '@/modules/conta/crm/tareas/celdas'
+import type { ColumnaElegida } from '@/modules/conta/crm/listas/columnas'
+import { anchos, esExtra, type ColTarea } from '@/modules/conta/crm/tareas/columnasTareas'
 import { estaAbierta, FILAS_POR_GRUPO, nombrePrioridad, tiempo, type GrupoTareas, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
 
 /** La línea de apoyo de una tarea (lo de `data-columna` se calla donde la tabla ya lo enseña en su columna): cliente, pasos, subtareas, a qué espera, etiquetas, archivos y mensajes sin leer. */
@@ -30,18 +32,49 @@ export const Prioridad = ({ t }: { t: TareaFila }) => (t.prioridad >= 3
 /** Lo hecho: los pasos y, si no tiene, las subtareas. Sin unos ni otras no hay nada que medir. */
 function Hecho({ t }: { t: TareaFila }) {
   const [hechos, total, que] = t.puntos_total > 0 ? [t.puntos_hechos, t.puntos_total, 'pasos'] : [t.subtareas_hechas, t.subtareas_total, 'subtareas']
-  return <span className="tl-hecho" title={total ? `${hechos} de ${total} ${que}` : undefined}>{total > 0 && <><i><b style={{ width: `${Math.round((100 * hechos) / total)}%` }} /></i>{hechos} de {total}</>}</span>
+  return <span className="tl-hecho tl-extra" title={total ? `${hechos} de ${total} ${que}` : undefined}>{total > 0 && <><i><b style={{ width: `${Math.round((100 * hechos) / total)}%` }} /></i>{hechos} de {total}</>}</span>
 }
 
-export default function ListaTareas({ grupos, yo, nombreDe, abierta, elegidas, alElegir, alAbrir, alMarcar, alCoger, abrirCelda }: {
-  grupos: GrupoTareas[]; yo: string | null; nombreDe: (u: string | null) => string; abierta: string | null
+const dia = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('es-ES', { timeZone: 'Europe/Madrid', day: '2-digit', month: '2-digit', year: '2-digit' }) : null)
+
+function Celda({ col, t, yo, nombreDe, abrirCelda, alCoger }: {
+  col: ColTarea; t: TareaFila; yo: string | null; nombreDe: (u: string | null) => string; abrirCelda: AbrirCelda; alCoger: (t: TareaFila) => void
+}) {
+  switch (col) {
+    case 'vence': return <BotonFecha t={t} abrir={abrirCelda} />
+    case 'estado': return <BotonEstado t={t} abrir={abrirCelda} />
+    case 'persona': return (
+      <span className="tl-quien" data-sin={!t.responsable_id}>
+        <BotonPersona t={t} yo={yo} nombreDe={nombreDe} abrir={abrirCelda} />
+        {!t.responsable_id && estaAbierta(t.estado) && yo && <button type="button" className="tl-coger" onClick={() => alCoger(t)}>Cogerla</button>}
+      </span>
+    )
+    case 'hecho': return <Hecho t={t} />
+    case 'tiempo': return <span className="tl-tiempo tl-extra">{t.minutos || t.estimado_min ? <>{tiempo(t.minutos)}{t.estimado_min ? <small> de {tiempo(t.estimado_min)}</small> : null}</> : null}</span>
+    case 'mensajes': return (
+      <span className="tl-mensajes tl-extra">
+        {t.sin_leer > 0 && <b title={`${t.sin_leer} sin leer`}>{t.sin_leer}</b>}
+        {t.archivos > 0 && <span title={t.archivos === 1 ? '1 archivo' : `${t.archivos} archivos`}><Paperclip size={12} aria-hidden />{t.archivos}</span>}
+      </span>
+    )
+    case 'etiquetas': return <span className="tl-etiquetas tl-extra" title={t.etiquetas.join(', ')}>{t.etiquetas.slice(0, 2).map((e) => <i key={e}>{e}</i>)}{t.etiquetas.length > 2 && <small>+{t.etiquetas.length - 2}</small>}</span>
+    case 'cliente': return <span className="tl-dato tl-extra" title={t.registro_titulo ?? undefined}>{t.registro_titulo}</span>
+    case 'prioridad': return <span className="tl-dato tl-extra">{t.prioridad > 0 && nombrePrioridad(t.prioridad)}</span>
+    case 'empieza': return <span className="tl-dato tl-extra">{dia(t.empieza_at)}</span>
+    case 'creador': return <span className="tl-dato tl-extra">{t.creada_por && (t.creada_por === yo ? 'Tú' : nombreDe(t.creada_por))}</span>
+    case 'creada': return <span className="tl-dato tl-extra">{dia(t.creado_at)}</span>
+  }
+}
+
+export default function ListaTareas({ grupos, columnas, yo, nombreDe, abierta, elegidas, alElegir, alAbrir, alMarcar, alCoger, abrirCelda }: {
+  grupos: GrupoTareas[]; columnas: ColumnaElegida<ColTarea>[]; yo: string | null; nombreDe: (u: string | null) => string; abierta: string | null
   elegidas: ReadonlySet<string>; alElegir: (ids: string[], poner: boolean) => void
   alAbrir: (id: string) => void; alMarcar: (t: TareaFila) => void; alCoger: (t: TareaFila) => void; abrirCelda: AbrirCelda
 }) {
   const [enteros, setEnteros] = useState<Record<string, boolean>>({})
   return (
-    <div className="tl" data-eligiendo={elegidas.size > 0}>
-      <div className="tl-cabeza" aria-hidden><span>Tarea</span><span>Vence</span><span>Estado</span><span>La lleva</span><span className="tl-hecho">Hecho</span><span className="tl-tiempo">Tiempo</span><span className="tl-mensajes">Mensajes</span><span className="tl-etiquetas">Etiquetas</span></div>
+    <div className="tl" data-eligiendo={elegidas.size > 0} style={anchos(columnas) as CSSProperties}>
+      <div className="tl-cabeza" aria-hidden><span>Tarea</span>{columnas.map((c) => <span key={c.clave} data-col={c.clave} className={esExtra(c.clave) ? 'tl-extra' : undefined}>{c.nombre}</span>)}</div>
       {grupos.map((g) => {
         const ver = enteros[g.clave] ? g.tareas : g.tareas.slice(0, FILAS_POR_GRUPO)
         const todas = g.tareas.every((t) => elegidas.has(t.id))
@@ -59,19 +92,7 @@ export default function ListaTareas({ grupos, yo, nombreDe, abierta, elegidas, a
                   <span className="tl-nombre"><span>{t.titulo}</span><Prioridad t={t} /></span>
                   <Apoyo t={t} />
                 </button>
-                <BotonFecha t={t} abrir={abrirCelda} />
-                <BotonEstado t={t} abrir={abrirCelda} />
-                <span className="tl-quien" data-sin={!t.responsable_id}>
-                  <BotonPersona t={t} yo={yo} nombreDe={nombreDe} abrir={abrirCelda} />
-                  {!t.responsable_id && estaAbierta(t.estado) && yo && <button type="button" className="tl-coger" onClick={() => alCoger(t)}>Cogerla</button>}
-                </span>
-                <Hecho t={t} />
-                <span className="tl-tiempo">{t.minutos || t.estimado_min ? <>{tiempo(t.minutos)}{t.estimado_min ? <small> de {tiempo(t.estimado_min)}</small> : null}</> : null}</span>
-                <span className="tl-mensajes">
-                  {t.sin_leer > 0 && <b title={`${t.sin_leer} sin leer`}>{t.sin_leer}</b>}
-                  {t.archivos > 0 && <span title={t.archivos === 1 ? '1 archivo' : `${t.archivos} archivos`}><Paperclip size={12} aria-hidden />{t.archivos}</span>}
-                </span>
-                <span className="tl-etiquetas" title={t.etiquetas.join(', ')}>{t.etiquetas.slice(0, 2).map((e) => <i key={e}>{e}</i>)}{t.etiquetas.length > 2 && <small>+{t.etiquetas.length - 2}</small>}</span>
+                {columnas.map((c) => <Celda key={c.clave} col={c.clave} t={t} yo={yo} nombreDe={nombreDe} abrirCelda={abrirCelda} alCoger={alCoger} />)}
               </div>
             ))}
             {g.tareas.length > ver.length && (

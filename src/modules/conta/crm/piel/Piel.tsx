@@ -184,7 +184,7 @@ export function Total({ icono, color, etiqueta, cifra, sub, alAbrir }: {
       <Ico icono={icono} color={color} grande />
       <div className="crm-total-texto">
         <div className="crm-total-et">{etiqueta}</div>
-        <div className="crm-total-cifra">{typeof cifra === 'number' ? cifra.toLocaleString('es-ES') : cifra}</div>
+        <div className="crm-total-cifra">{typeof cifra === 'number' ? cifra.toLocaleString('es-ES', { useGrouping: 'always' }) : cifra}</div>
         {sub && <div className="crm-total-sub">{sub}</div>}
       </div>
     </>

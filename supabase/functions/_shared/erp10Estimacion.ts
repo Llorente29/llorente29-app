@@ -124,3 +124,9 @@ export function emitidaDePrueba(hoy: string): EmitidaEstimacion {
     grupo: '01', concepto: 'Prueba de Sumied (AUT1)', ivas: [{ pct: 21, base: 100, cuota: 21 }], retencion: { base: 100, pct: 15, cuota: 15 }, total: 106,
   }
 }
+
+/** SUB1 · ¿Es uno el número corto del otro? En ERP10 se teclean a menudo solo las últimas cifras (como _conta_numero_corto en la base). */
+export function numeroCorto(a: unknown, b: unknown): boolean {
+  const [corto, entero] = [a, b].map((x) => String(x ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '')).sort((x, y) => x.length - y.length)
+  return corto.length >= 3 && corto.length < entero.length && entero.endsWith(corto)
+}

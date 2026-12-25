@@ -138,6 +138,8 @@ export async function simular(page: Page, Q: string): Promise<{ mes: string; esc
     return json(r, imp)
   })
   // CS1 · Los recibos del cliente que lee la tabla de la situación del aviso (solo sus conceptos).
+  // CSF2 · Lo cobrado sin factura: la empresa de prueba no está vigilada (cobrado_sin_factura.spec.ts pone las suyas).
+  await page.route(/\/rest\/v1\/rpc\/conta_cobrado_sin_factura/, (r) => json(r, { aplica: false }))
   await page.route(/\/rest\/v1\/conta_recibo_control\?/, (r) => json(r, /party_id=eq\.00000000-0000-4000-8000-0000000e9c03/.test(r.request().url())
     ? [{ mes, lineas: [{ id: 'PM-E9B-3a', concepto: 'GESTORIA MENSUAL' }, { id: 'PM-E9B-3b', concepto: 'IMPUESTO DE SOCIEDADES' }] }] : []))
   await page.route(/\/rest\/v1\/conta_recobro_parada\?/, (r) => json(r, detalle))

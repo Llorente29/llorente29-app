@@ -1,0 +1,4 @@
+# SUB1, segundo paso · la subida sola a Cegid pasa de los nueve primeros clientes a todos los autónomos que cumplen, y a los que entren después (Julio, 24/12).
+# Rama claude-project-thread-37z6yz. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Una fila: el interruptor de la cuenta. No sube ni casa nada.
+cuenta: scripts/conta/produccion/cuentas/sub1-subida-para-todos.sql
+supabase/migrations/20261225T0900_37z6yz_sub1_subida_para_todos.sql

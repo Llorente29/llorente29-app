@@ -26,7 +26,7 @@ function Boton({ cuenta, partyId, empresa }: { cuenta: string; partyId: string; 
           </select>
         </label>
       )}
-      <TrabajoExtra key={usar ?? 'sin'} cuenta={cuenta} partyId={partyId} empresa={usar} ahora={new Date()} />
+      <TrabajoExtra key={usar ?? 'sin'} cuenta={cuenta} partyId={partyId} empresa={usar} />
     </>
   )
 }

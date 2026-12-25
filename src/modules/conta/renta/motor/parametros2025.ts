@@ -1,9 +1,9 @@
 // Parámetros del IRPF del ejercicio 2025 (modelo 100), con su cita.
 //
-// Es DATO, no lógica: el motor los recibe como argumento. El ejercicio 2026
-// será otro fichero (o la tabla conta_renta_parametro, que los cargará tal
-// cual) con lo que cambie la orden de 2026. Todos los importes en céntimos.
+// Es DATO, no lógica: el motor los recibe como argumento. Lo que cambia en
+// 2026 está en parametros2026.ts. Todos los importes en céntimos.
 
+import { autonomicos2025 } from './autonomicas2025'
 import type { PlazosArrastre } from './arrastres'
 import { dificilJustificacionDe } from '../../estimacion/dificilJustificacion'
 
@@ -20,12 +20,18 @@ export interface ParametrosAutonomicos {
   /** Escala autonómica del ahorro (la complementaria del art. 66, igual en todas). */
   escalaAhorro: Tramo[]
   minimoContribuyente: number
+  /** Si es otro para quien tiene más de 65 años (Illes Balears). */
+  minimoMayor65?: number
   incrementoMayor65: number
   incrementoMayor75: number
   /** Mínimo por descendientes (art. 58): 1.º, 2.º, 3.º y 4.º y siguientes, y el aumento por menor de 3 años. */
   descendientes: { importes: [number, number, number, number]; menor3: number }
   /** Mínimo por ascendientes (art. 59): mayor de 65 y el aumento por mayor de 75. */
   ascendientes: { importe: number; mayor75: number }
+  /** Mínimo por discapacidad (art. 60): del 33 al 64 %, del 65 % en adelante, y el aumento por ayuda de terceros o movilidad reducida. */
+  discapacidad: { desde33: number; desde65: number; ayuda: number }
+  /** Si por los descendientes es otro (La Rioja). */
+  discapacidadDescendientes?: { desde33: number; desde65: number; ayuda: number }
   /** Deducción por arrendamiento de vivienda habitual: porcentaje y tope. */
   alquiler: { porcentaje: number; tope: number } | null
   /** Tramo autonómico de la deducción por vivienda habitual del régimen transitorio, en %. */
@@ -46,6 +52,10 @@ export interface Parametros {
   descendientes: { importes: [number, number, number, number]; menor3: number }
   /** Mínimo por ascendientes (art. 59): mayor de 65 y el aumento por mayor de 75. */
   ascendientes: { importe: number; mayor75: number }
+  /** Mínimo por discapacidad (art. 60): del 33 al 64 %, del 65 % en adelante, y el aumento por ayuda de terceros o movilidad reducida. */
+  discapacidad: { desde33: number; desde65: number; ayuda: number }
+  /** Art. 81 bis: lo de cada mes, y lo de cada hijo por encima de los que pide la categoría. */
+  aCargo: { mes: number; mesHijoDeMas: number }
   /** Arts. 51–52: reducción por aportaciones a sistemas de previsión social. */
   previsionSocial: {
     porcentajeRendimientos: number
@@ -80,7 +90,20 @@ export interface Parametros {
   /** Art. 32.3: reducción por inicio de actividad. */
   inicioActividad: number
   /** Art. 30.2.4.ª: gastos de difícil justificación en simplificada. */
-  dificilJustificacion: { porcentaje: number; tope: number }
+  dificilJustificacion: { porcentaje: number; tope: number; /** El de las actividades de Ceuta, si es otro (2026). */ porcentajeCeuta?: number }
+  /** Art. 68.6: alquiler de la vivienda habitual (desde 2026). La base máxima baja por encima de `desde` y se acaba en `hasta`. */
+  alquilerVivienda?: { porcentaje: number; baseMaxima: number; desde: number; hasta: number; pendiente: number }
+  /** DA 62.ª: instalación de autoconsumo en un inmueble propio o en el edificio (solo 2026), en %. */
+  autoconsumo?: { propio: number; edificio: number; baseMaxima: number }
+  /** Art. 68.1: acciones de empresas de nueva o reciente creación. */
+  nuevasEmpresas: { porcentaje: number; baseMaxima: number }
+  /** DA 50.ª: obras de eficiencia energética. DA 58.ª: coche eléctrico y punto de recarga. */
+  eficiencia: Record<'demanda' | 'consumo' | 'edificio', { porcentaje: number; baseMaxima: number }>
+  electrico: Record<'vehiculo' | 'recarga', { porcentaje: number; baseMaxima: number }>
+  /** Art. 68.4: rentas de Ceuta, Melilla y La Palma, en %. */
+  ceutaMelilla: number
+  /** Art. 48: lo negativo de las ganancias de la base general contra los rendimientos, en %. */
+  compensacionGeneral: number
   /** Art. 84.2: reducción por tributación conjunta. */
   conjunta: { matrimonio: number; monoparental: number }
   /** Art. 49: compensación cruzada en la base del ahorro. */
@@ -146,6 +169,8 @@ export const PARAMETROS_2025: Parametros = {
   // Arts. 58 y 59.
   descendientes: { importes: [2_400_00, 2_700_00, 4_000_00, 4_500_00], menor3: 2_800_00 },
   ascendientes: { importe: 1_150_00, mayor75: 1_400_00 },
+  discapacidad: { desde33: 3_000_00, desde65: 9_000_00, ayuda: 3_000_00 },
+  aCargo: { mes: 100_00, mesHijoDeMas: 50_00 },
   otrosGastosTrabajo: 2_000_00,
   // Art. 20, redacción del RDL 4/2024.
   reduccionTrabajo: {
@@ -162,6 +187,11 @@ export const PARAMETROS_2025: Parametros = {
   inicioActividad: 20,
   // DJ1 · De la tabla por ejercicio (estimacion/dificilJustificacion.ts), la misma que lee el 130.
   dificilJustificacion: { porcentaje: dificilJustificacionDe(2025).porcentaje, tope: dificilJustificacionDe(2025).tope },
+  nuevasEmpresas: { porcentaje: 50, baseMaxima: 100_000_00 },
+  eficiencia: { demanda: { porcentaje: 20, baseMaxima: 5_000_00 }, consumo: { porcentaje: 40, baseMaxima: 7_500_00 }, edificio: { porcentaje: 60, baseMaxima: 5_000_00 } },
+  electrico: { vehiculo: { porcentaje: 15, baseMaxima: 20_000_00 }, recarga: { porcentaje: 15, baseMaxima: 4_000_00 } },
+  ceutaMelilla: 60,
+  compensacionGeneral: 25,
   conjunta: { matrimonio: 3_400_00, monoparental: 2_150_00 },
   compensacionAhorro: 25,
   arrastres: {
@@ -177,6 +207,7 @@ export const PARAMETROS_2025: Parametros = {
   },
   smi: { importe: 340_00, desde: 16_576_00, hasta: 18_276_00, pendiente: 0.2, otrasRentasMax: 6_500_00 },
   autonomicos: {
+    ...autonomicos2025(ESCALA_AHORRO),
     // Texto Refundido de Madrid (DLeg 1/2010), arts. 1, 2 y 8, en su
     // redacción para 2025 (mínimos un 7,33 % por encima de los estatales).
     MADRID: {
@@ -195,6 +226,7 @@ export const PARAMETROS_2025: Parametros = {
       incrementoMayor75: 1_502_58,
       descendientes: { importes: [2_575_85, 2_897_83, 4_400_00, 4_950_00], menor3: 3_005_16 },
       ascendientes: { importe: 1_234_26, mayor75: 1_502_58 },
+      discapacidad: { desde33: 3_219_81, desde65: 9_659_44, ayuda: 3_219_81 },
       alquiler: { porcentaje: 30, tope: 1_237_20 },
       // Art. 7 bis del DLeg 1/2010 (manual de deducciones autonómicas 2025 de la AEAT).
       cuidadoAscendientes: 515_50,

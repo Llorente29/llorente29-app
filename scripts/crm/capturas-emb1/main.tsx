@@ -6,12 +6,16 @@ import '@fontsource-variable/inter'
 import '@/index.css'
 import '@/modules/conta/diseno/tokens.css'
 import EmbudosPage from '@/modules/conta/crm/embudos/EmbudosPage'
+import ClientesPage from '@/modules/conta/crm/clientes/ClientesPage'
+import CrmPruebaPage from '@/modules/conta/crm/CrmPruebaPage'
 import IrAlEmbudo from '@/modules/conta/crm/embudos/IrAlEmbudo'
 
 createRoot(document.getElementById('raiz')!).render(
   <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BrowserRouter><div className="cx"><Routes>
     <Route path="/conta/crm/cobros" element={<IrAlEmbudo embudo="cobros" />} />
     <Route path="/conta/crm/embudos" element={<EmbudosPage />} />
+    <Route path="/conta/crm" element={<CrmPruebaPage />} />
+    <Route path="/conta/crm/clientes" element={<ClientesPage />} />
     <Route path="*" element={<p>otra pantalla</p>} />
   </Routes></div></BrowserRouter></QueryClientProvider>,
 )

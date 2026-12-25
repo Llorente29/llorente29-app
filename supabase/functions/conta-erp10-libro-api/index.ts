@@ -112,7 +112,7 @@ Deno.serve(async (req) => {
       if (!turno) return json({ error: "La salida sola está metiendo gastos en ERP10 ahora mismo: vuelve a pulsar en un par de minutos." }, 409);
       try {
         // Las que la salida sola ya empezó: pudo cortarse sin subir su PDF.
-        const { data: aMedias } = await srv.from("conta_erp10_recibida_cola").select("invoice_id").eq("company_id", companyId).eq("account_id", co.account_id).limit(1000);
+        const { data: aMedias } = await srv.from("conta_erp10_recibida_cola").select("invoice_id").eq("company_id", companyId).eq("account_id", co.account_id).in("estado", ["enviando", "fallo"]).limit(1000);
         const empezadas = new Set(((aMedias ?? []) as { invoice_id: string }[]).map((k) => k.invoice_id));
         for (const x of lista.slice(0, salen)) {
           if (resultados.length >= POR_LLAMADA || Date.now() - t0 > TOPE_MS) break;

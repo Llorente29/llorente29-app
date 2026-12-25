@@ -12,6 +12,10 @@ import { aplicarPlantilla } from '@/modules/conta/crm/api'
 import { comparar, type PasoEmbudo } from '../modelo'
 import type { AbrirPersona } from '../piezas'
 import type { Hacer } from '../PanelEmbudo'
+import { BotonColumnas, BotonExcel } from '@/modules/conta/crm/listas/BotonesLista'
+import { sacarAExcel } from '@/modules/conta/crm/listas/sacar'
+import { useColumnas } from '@/modules/conta/crm/listas/useColumnas'
+import { CLAVE_COLUMNAS_CLIENTES, COLUMNAS_CLIENTES, excelDeClientes } from './columnasClientes'
 import { crear, DIAS_CERRADOS, quitar } from './api'
 import CalendarioClientes from './CalendarioClientes'
 import ListaClientes from './ListaClientes'
@@ -65,6 +69,9 @@ export default function ClientesNuevos({ cuenta, yo, esAdmin, C, nombre, nombreD
   const [elegidos, setElegidos] = useState<ReadonlySet<string>>(new Set())
   const soltar = useCallback(() => setElegidos(new Set()), [])
   const elegidas = useMemo(() => lista.filter((t) => elegidos.has(t.id)), [lista, elegidos])
+  // CRML1 · Las columnas de la lista y el Excel: lo elegido o, si no hay nada elegido, lo que se ve.
+  const columnas = useColumnas(CLAVE_COLUMNAS_CLIENTES, COLUMNAS_CLIENTES)
+  const aExcel = elegidas.length ? elegidas : lista
   const eleccion: Eleccion | null = deBitrix ? null : { elegidos, alElegir: (ids, poner) => setElegidos((s) => { const n = new Set(s); for (const id of ids) { if (poner) n.add(id); else n.delete(id) } return n }) }
   useEffect(() => {
     if (!elegidos.size) return
@@ -114,6 +121,9 @@ export default function ClientesNuevos({ cuenta, yo, esAdmin, C, nombre, nombreD
             {hermanas.map((f) => <option key={f.id} value={f.id}>{f.deBitrix ? `${f.nombre} (Bitrix24)` : `${f.nombre} (Sumied)`}</option>)}
           </select>
         )}
+        {vista === 'lista' && <BotonColumnas columnas={columnas} />}
+        {(vista === 'lista' || vista === 'tablero') && <BotonExcel cuantas={aExcel.length} elegidas={elegidas.length > 0}
+          alBajar={() => void hacer(() => sacarAExcel(excelDeClientes(nombre, aExcel, columnas.visibles, nombreDe), 'fila', 'filas'))} />}
         <span className="cln-resumen"><b>{vivos.length.toLocaleString('es-ES')}</b> {vivos.length === 1 ? 'abierto' : 'abiertos'}, <b>{eur(vivos.reduce((s, t) => s + t.importeCent, 0))}</b></span>
       </div>
 
@@ -128,7 +138,7 @@ export default function ClientesNuevos({ cuenta, yo, esAdmin, C, nombre, nombreD
       ) : vista === 'tablero' ? <TableroPorPaso {...comun} cols={vistos} alMover={deBitrix ? null : alMover} alCrear={deBitrix || filtrado ? null : altaRapida} abrirCerrados={filtrado} />
         : vista === 'actividades' ? <TableroPorPlazo {...comun} cols={porLoSiguiente(vistos, new Date())} pasos={cols.map((c) => c.paso)} alDia={alDia} alMover={deBitrix ? null : alMover} />
           : vista === 'calendario' ? <CalendarioClientes cols={vistos} abrir={abrir} alDia={alDia} />
-            : <ListaClientes {...comun} filas={lista} cols={cols} />}
+            : <ListaClientes {...comun} columnas={columnas.visibles} filas={lista} cols={cols} />}
 
       {(vista === 'tablero' || vista === 'lista') && <p className="emb-resumen"><span>{todos ? 'Se ven todos los cerrados.' : `De los cerrados se ven los últimos ${DIAS_CERRADOS} días.`}</span>{!todos && <button type="button" className="tar-enlace" onClick={verTodos}>Ver todos</button>}</p>}
       {elegidas.length > 0 && vista !== 'calendario' && <VariasClientes elegidas={elegidas} ocupado={ocupado} alMover={(x) => moverVarias(elegidas, x, soltar)} alPersona={(x) => personaVarias(elegidas, x, soltar)} alTarea={tareaVarias} alEscribir={escribirVarias && (() => escribirVarias(elegidas))} alQuitar={quitarVarias} alNada={soltar} />}

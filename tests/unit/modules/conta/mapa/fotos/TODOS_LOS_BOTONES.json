@@ -1790,6 +1790,16 @@
   "pestana": "Semáforo de autónomos"
  },
  {
+  "id": "notificacionesDespacho",
+  "etiqueta": "Notificaciones",
+  "icono": "certificados",
+  "ruta": "despacho/notificaciones",
+  "prefijos": [
+   "despacho/notificaciones"
+  ],
+  "pestana": "Notificaciones"
+ },
+ {
   "id": "certificadosDespacho",
   "etiqueta": "Certificados y notificaciones",
   "icono": "certificados",
@@ -2021,15 +2031,35 @@
   "pestana": "CRM · Plantillas"
  },
  {
-  "id": "renta.mesa",
-  "etiqueta": "Declaraciones",
+  "id": "renta.inicio",
+  "etiqueta": "Inicio de Renta",
   "icono": "impuestos",
   "ruta": "renta",
   "prefijos": [
    "renta"
   ],
-  "pestana": "Renta · Declaraciones",
+  "pestana": "Renta · Inicio de Renta",
   "exacto": true
+ },
+ {
+  "id": "renta.clientes",
+  "etiqueta": "Clientes de Renta",
+  "icono": "impuestos",
+  "ruta": "renta/clientes",
+  "prefijos": [
+   "renta/clientes"
+  ],
+  "pestana": "Renta · Clientes de Renta"
+ },
+ {
+  "id": "renta.mesa",
+  "etiqueta": "Declaraciones",
+  "icono": "impuestos",
+  "ruta": "renta/declaraciones",
+  "prefijos": [
+   "renta/declaraciones"
+  ],
+  "pestana": "Renta · Declaraciones"
  },
  {
   "id": "renta.ejemplos",

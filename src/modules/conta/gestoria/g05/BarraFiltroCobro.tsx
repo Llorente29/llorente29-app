@@ -33,7 +33,7 @@ export function BarraFiltroCobro({ filas, rutaFicha, marcadas, alCambiarMarcadas
     const sig = marcarLasQueSeVen(marcadas, vistas, marcar)
     setMarcadas(sig)
     const tocadas = vistas.filter(sePuedeMarcar).length
-    setFrase(`${marcar ? 'Marcados' : 'Desmarcados'} ${tocadas} ${tocadas === 1 ? 'recibo' : 'recibos'}${vistas.length > tocadas ? ` (${vistas.length - tocadas} no cuadran con GoCardless y no se pueden marcar)` : ''}. Ahora hay ${sig.size} marcados de ${filas.length}.`)
+    setFrase(`${marcar ? 'Marcados' : 'Desmarcados'} ${tocadas} ${tocadas === 1 ? 'recibo' : 'recibos'}${vistas.length > tocadas ? ` (${vistas.length - tocadas} no cuadran con GoCardless o ya se cobran allí, y no se pueden marcar)` : ''}. Ahora hay ${sig.size} marcados de ${filas.length}.`)
   }
   const alternar = (f: FilaCobro) => {
     const s = new Set(marcadas)
@@ -64,7 +64,7 @@ export function BarraFiltroCobro({ filas, rutaFicha, marcadas, alCambiarMarcadas
       <div className="g5-filtro-chips" role="group" aria-label="Estado del recibo">
         {ESTADOS.map((e) => (
           <button key={e.id} type="button" className="g5-etiqueta g5-chip" aria-pressed={fl.estados.includes(e.id)}
-            data-tono={e.id === 'no_cuadra' || e.id === 'frena' ? 'mal' : e.id === 'aviso' ? 'aviso' : fl.estados.includes(e.id) ? 'bien' : undefined}
+            data-tono={e.id === 'no_cuadra' || e.id === 'frena' || e.id === 'repetido' ? 'mal' : e.id === 'aviso' ? 'aviso' : fl.estados.includes(e.id) ? 'bien' : undefined}
             onClick={() => alternarEstado(e.id)}>{e.texto} · {n[e.id]}</button>
         ))}
       </div>
@@ -84,8 +84,8 @@ export function BarraFiltroCobro({ filas, rutaFicha, marcadas, alCambiarMarcadas
                   <td><Link to={rutaFicha(f.partyId)}>{f.cliente}</Link>{f.nif && <span className="g5-detalle"> {f.nif}</span>}</td>
                   <td>{f.conceptos.join(' · ') || '—'}</td>
                   <td className="g5-num">{f.gcCent !== null ? euros(f.gcCent) : '—'}</td>
-                  <td className="g5-num">{euros(f.sumiedCent)}</td>
-                  <td>{f.estados.map((e) => <span key={e} className="g5-etiqueta" data-tono={e === 'frena' || e === 'no_cuadra' ? 'mal' : e === 'aviso' ? 'aviso' : e === 'igual' ? 'bien' : undefined}>{ESTADOS.find((x) => x.id === e)?.texto}</span>)}</td>
+                  <td className="g5-num">{euros(f.sumiedCent)}{!!f.extrasCent && f.extrasCent !== f.sumiedCent && <span className="g5-detalle"> con {euros(f.extrasCent)} de trabajo extra</span>}</td>
+                  <td>{f.estados.map((e) => <span key={e} className="g5-etiqueta" data-tono={e === 'frena' || e === 'no_cuadra' || e === 'repetido' ? 'mal' : e === 'aviso' ? 'aviso' : e === 'igual' ? 'bien' : undefined}>{ESTADOS.find((x) => x.id === e)?.texto}</span>)}</td>
                 </tr>
               ))}
             </tbody>

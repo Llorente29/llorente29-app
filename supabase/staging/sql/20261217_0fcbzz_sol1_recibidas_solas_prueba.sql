@@ -102,14 +102,14 @@ begin
   if (s->>'segura')::boolean or s->>'motivo' !~ 'devolvió' then raise exception 'PRUEBA SOL1 · 2g: deshecha antes (%)', s; end if;
   -- Mes con el trimestre presentado: se bloquea el mes de una factura que, si no, sería segura.
   insert into public.supplier_invoice (account_id, company_id, supplier_id, source, status, invoice_number, invoice_date, tax_base_total, tax_total, grand_total, reading_confidence, needs_review)
-  values (v_acc, v_e, p1, 'ocr', 'en_revision', 'SOL1-0009', '2026-04-15', 100, 21, 121, 'seguro', false) returning id into f9;
+  values (v_acc, v_e, p1, 'ocr', 'en_revision', 'SOL1-0009', '2026-12-15', 100, 21, 121, 'seguro', false) returning id into f9;
   if not (public._conta_estimacion_recibida_segura(f9)->>'segura')::boolean then raise exception 'PRUEBA SOL1 · 2h: antes de bloquear debería ser segura (%)', public._conta_estimacion_recibida_segura(f9); end if;
   if not exists (select 1 from public.fiscal_year where company_id = v_e) then
     insert into public.fiscal_year (account_id, company_id, code, starts_on, ends_on) values (v_acc, v_e, '2026', '2026-01-01', '2026-12-31');
   end if;
   insert into public.fiscal_period_lock (account_id, company_id, fiscal_year_id, month, kind, locked_at)
-  values (v_acc, v_e, coalesce((select id from public.fiscal_year where company_id = v_e and starts_on <= '2026-04-01' and ends_on >= '2026-04-01' limit 1),
-    (select id from public.fiscal_year where company_id = v_e limit 1)), '2026-04-01', 'tax_filed', now());
+  values (v_acc, v_e, coalesce((select id from public.fiscal_year where company_id = v_e and starts_on <= '2026-12-01' and ends_on >= '2026-12-01' limit 1),
+    (select id from public.fiscal_year where company_id = v_e limit 1)), '2026-12-01', 'tax_filed', now());
   s := public._conta_estimacion_recibida_segura(f9);
   if (s->>'segura')::boolean or s->>'motivo' !~ 'bloqueado' then raise exception 'PRUEBA SOL1 · 2h: mes bloqueado (%)', s; end if;
   -- Varias actividades sin saber: la historia de p3 no trae actividad y la empresa tiene dos vivas.

@@ -6,13 +6,30 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { rpc } from '@/modules/conta/services/bd'
 import { calcularLibrosRenta, leerDatosEstimacion, leerLibrosRenta, porQueNoSePasa } from '@/modules/conta/estimacion/librosRenta'
 import { pasarLibrosALaRenta } from '@/modules/conta/services/rentaLibrosService'
+import { modulosDelAnio, pagosDel131 } from '@/modules/conta/estimacion/modulosRenta'
+import type { Trimestre131 } from '@/modules/conta/estimacion/modulos'
+import type { ActividadRenta } from '@/modules/conta/estimacion/renta'
+import type { DatosEstimacion } from '@/modules/conta/estimacion/useEstimacion'
+import { leerBienes } from '@/modules/conta/services/bienesService'
+import { leerModelos131, leerModulos, leerVentas131 } from '@/modules/conta/services/modelo131Service'
+import { leerCasas } from '@/modules/conta/renta/anterior/api'
 import { leerFamilia } from '@/modules/conta/renta/mesa/api'
 import { calcularPrerenta, porPersona, type CandidatoPrerenta, type DetallePrerenta, type FilaCandidato, type HechaPrerenta } from './modelo'
 
 export interface Prerenta { declaracion_id: string; resultado_cents: number | null; reglas: number; detalle: DetallePrerenta; calculado_at: string; vieja: boolean }
 
 export const leerPrerentas = (cuenta: string, ejercicio: number) => rpc<Prerenta[] | null>('conta_renta_prerentas', { p_cuenta: cuenta, p_ejercicio: ejercicio }).then((x) => x ?? [])
-export const leerCandidatos = (cuenta: string, ejercicio: number) => rpc<FilaCandidato[] | null>('conta_renta_prerenta_candidatos', { p_cuenta: cuenta, p_ejercicio: ejercicio }).then((x) => porPersona(x ?? []))
+export const leerCandidatos = (cuenta: string, ejercicio: number) => rpc<FilaCandidato[] | null>('conta_renta_prerenta_candidatos', { p_cuenta: cuenta, p_ejercicio: ejercicio }).then((x) => porPersona(x ?? [], ejercicio))
+
+/** Una empresa en módulos: sus datos-base, sus bienes, sus 131 presentados y las retenciones de sus facturas. */
+async function leerDelModelo131(cuenta: string, id: string, ejercicio: number, e: DatosEstimacion) {
+  const [m, modelos, ventas, b] = await Promise.all([leerModulos(cuenta, id, ejercicio), leerModelos131(cuenta, id, ejercicio), leerVentas131(cuenta, id, `${ejercicio}-01-01`, `${ejercicio}-12-31`), leerBienes(cuenta, id)])
+  const presentados = [...modelos.modelos.values()].flatMap((x) => (x.estado === 'presentado' && x.casillas ? [{ trimestre: x.trimestre as Trimestre131, casillas: x.casillas }] : []))
+  return {
+    renta: { actividades: [] as ActividadRenta[] }, pagos: pagosDel131(ventas.retenciones, presentados),
+    modulos: modulosDelAnio({ ejercicio, filas: m.filas, bienes: b.bienes, actividades: e.actividades.map((a) => ({ id: a.id, descripcion: a.descripcion, epigrafe: a.epigrafe, inicio: a.inicio ?? null, fin: a.fin ?? null, profesional: a.kind === 'professional' })) }),
+  }
+}
 
 /** La pre-renta de una persona: lee sus libros, los pasa a su declaración (la abre si no la tenía), calcula y lo guarda. No lanza: dice el porqué. */
 export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPrerenta): Promise<HechaPrerenta> {
@@ -23,12 +40,14 @@ export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPr
     const empresas = []
     for (const id of c.empresas) {
       const e = await leerDatosEstimacion(cuenta, id)
+      const reciente = e.actividades.some((a) => !!a.inicio && a.inicio >= `${ejercicio - 1}-01-01`)
+      if (c.enModulos.includes(id)) { empresas.push({ id, ...await leerDelModelo131(cuenta, id, ejercicio, e), reciente }); continue }
       const x = calcularLibrosRenta(e, await leerLibrosRenta(cuenta, id, ejercicio, e), ejercicio, hoy)
       // Una segunda empresa sin movimientos no estorba; si no se puede pasar por otra cosa, no se calcula a medias.
       if (c.empresas.length > 1 && x.renta.actividades.length === 0) continue
       const no = porQueNoSePasa(x.renta, ejercicio)
       if (no) return { ...hecha, porque: no }
-      empresas.push({ id, ...x, reciente: e.actividades.some((a) => !!a.inicio && a.inicio >= `${ejercicio - 1}-01-01`) })
+      empresas.push({ id, ...x, modulos: undefined, reciente })
     }
     if (!empresas.length) return { ...hecha, porque: `Sin ingresos ni gastos en ${ejercicio}.` }
     for (const x of empresas) {
@@ -37,11 +56,11 @@ export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPr
       hecha.creada ||= p.creada
     }
     const r = calcularPrerenta({
-      ejercicio, codigoPostal: c.codigoPostal, provincia: c.provincia, hoy, familia: await leerFamilia(cuenta, hecha.declaracion!),
-      empresas: empresas.map((x) => ({ actividades: x.renta.actividades, pagos: x.pagos, reciente: x.reciente })),
+      ejercicio, codigoPostal: c.codigoPostal, provincia: c.provincia, hoy, familia: await leerFamilia(cuenta, hecha.declaracion!), casasAntes: await leerCasas(cuenta, c.cliente, ejercicio - 1),
+      empresas: empresas.map((x) => ({ actividades: x.renta.actividades, pagos: x.pagos, reciente: x.reciente, modulos: x.modulos })),
     })
     await rpc<void>('conta_renta_prerenta_guardar', { p_declaracion: hecha.declaracion, p_resultado_cents: r.resultado, p_reglas: r.reglas, p_detalle: r.detalle })
-    return { ...hecha, resultado: r.resultado, sin130: r.detalle.sin130, porque: r.detalle.porque }
+    return { ...hecha, resultado: r.resultado, sin130: r.detalle.sin130, modelo: r.detalle.modelo, porque: r.detalle.porque }
   } catch (x) { return { ...hecha, porque: x instanceof Error ? x.message : String(x) } }
 }
 

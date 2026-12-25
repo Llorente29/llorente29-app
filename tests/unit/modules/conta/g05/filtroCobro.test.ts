@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { aCentimos, contarEstados, filtrar, filtroAUrl, filtroDeUrl, FILTRO_VACIO, marcarLasQueSeVen, sumar, type FilaCobro } from '@/modules/conta/gestoria/g05/filtroCobro'
+import { aCentimos, contarEstados, filtrar, filtroAUrl, filtroDeUrl, FILTRO_VACIO, importeQueManda, marcarLasQueSeVen, noCuadra, sumar, type FilaCobro } from '@/modules/conta/gestoria/g05/filtroCobro'
 
 const f = (o: Partial<FilaCobro> & { clave: string }): FilaCobro => ({ partyId: o.clave, cliente: o.clave, nif: null, codigo: null, tipo: null, conceptos: [], sumiedCent: 0, gcCent: null, baseCent: 0, ivaCent: 0, estados: ['igual'], ...o })
 const filas = [
@@ -20,7 +20,7 @@ describe('filtroCobro', () => {
     expect(filtrar(filas, { ...FILTRO_VACIO, desde: '120', hasta: '120' }).map((x) => x.clave)).toEqual(['b'])
     expect(filtrar(filas, { ...FILTRO_VACIO, estados: ['nuevo', 'no_cuadra'] }).map((x) => x.clave)).toEqual(['b', 'c'])
   })
-  it('cuenta estados', () => { expect(contarEstados(filas)).toEqual({ igual: 1, cambios: 1, nuevo: 1, aviso: 1, frena: 0, no_cuadra: 1 }) })
+  it('cuenta estados', () => { expect(contarEstados(filas)).toEqual({ igual: 1, cambios: 1, nuevo: 1, aviso: 1, frena: 0, no_cuadra: 1, repetido: 0 }) })
   it('marcar las que se ven no marca las bloqueadas', () => {
     const s = marcarLasQueSeVen(new Set(), filas, true)
     expect([...s].sort()).toEqual(['a', 'c'])
@@ -34,5 +34,11 @@ describe('filtroCobro', () => {
     const fl = { ...FILTRO_VACIO, q: 'bar', tipo: 'company' as const, desde: '10', estados: ['frena' as const, 'igual' as const] }
     expect(filtroDeUrl(new URLSearchParams(filtroAUrl(fl)))).toEqual(fl)
     expect(filtroDeUrl(new URLSearchParams('est=raro,frena')).estados).toEqual(['frena'])
+  })
+  it('un trabajo extra no descuadra: GoCardless solo lleva la cuota, y lo que manda es la cuota más el extra', () => {
+    const x = f({ clave: 'd', sumiedCent: 14220, gcCent: 12100, extrasCent: 2120 })
+    expect(noCuadra(x)).toBe(false); expect(importeQueManda(x)).toBe(14220)
+    expect([...marcarLasQueSeVen(new Set(), [x], true)]).toEqual(['d'])
+    expect(noCuadra({ ...x, gcCent: 12000 })).toBe(true)
   })
 })

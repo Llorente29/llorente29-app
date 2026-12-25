@@ -25,7 +25,7 @@ export default function SeccionRenta({ ctx }: { ctx: ContextoFicha }) {
   const q = useQuery({ queryKey: ['crm', cuenta, 'renta', partyId], staleTime: 60_000, enabled: puedoQ.data === true, queryFn: () => leerRentaDelCliente(cuenta, partyId) })
   const filas = useMemo(() => ordenarRenta(q.data ?? []), [q.data])
   const textoBoton = textoBotonRenta(filas, ctx.ahora)
-  const mesa = `${rutaConta('renta')}?ano=${ejercicioDeLaCampania(ctx.ahora)}`
+  const mesa = `${rutaConta('renta/declaraciones')}?ano=${ejercicioDeLaCampania(ctx.ahora)}`
   const abrir = <Link className="eq-boton eq-boton-accion" to={mesa}>{textoBoton}</Link>
 
   if (puedoQ.isError) return <Tarjeta titulo="Renta" etiqueta="Rentas del cliente"><div className="ftr-aviso" role="alert">No se ha podido leer la renta: {(puedoQ.error as Error).message}</div></Tarjeta>

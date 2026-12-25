@@ -364,7 +364,7 @@ export async function quitarClaveCobro(empresa: string, quien: string | null): P
   return r.frase
 }
 
-// ── C4 (16/12) · Pausar y reanudar por tandas las suscripciones de GoCardless, y el aviso del cambio ─────────────────────
+// ── C4 (16/12) · Pausar y reanudar por tandas las suscripciones de GoCardless ─────────────────────
 export interface SuscripcionPausable {
   gcId: string; cliente: string; nombre: string | null; importeCent: number; estado: string; proximo: string | null
   ultimo: { accion: 'pausar' | 'reanudar'; estado: string; cuando: string | null; quien: string | null } | null
@@ -374,8 +374,10 @@ export interface FilaRegistroPausa {
   porque: string | null; quien: string | null; creadoAt: string; cargosYaCreados: number; entorno: string
 }
 export interface ListaPausa {
-  entorno: 'real' | 'pruebas'; puedeReal: boolean; avisados: number; avisadosUltimo: string | null
+  entorno: 'real' | 'pruebas'; puedeReal: boolean
   suscripciones: SuscripcionPausable[]; registro: FilaRegistroPausa[]
+  /** PAU1 · Las suscripciones cuya pausa ya se le explicó al cliente en su aviso de cargo (el evento «aviso_cargo»). */
+  explicadas: ReadonlySet<string>
 }
 export interface PlanPausa {
   resumen: { n: number; cent: number; saltadas: number; frase: string }
@@ -387,8 +389,11 @@ export async function leerPausas(empresa: string): Promise<ListaPausa | null> {
   const r = await rpc<Record<string, unknown> | null>('conta_cobro_pausa_lista', { p_company: empresa })
   if (!r) return null
   const filas = (x: unknown) => (Array.isArray(x) ? (x as Fila[]) : [])
+  const { data: avisos, error } = await tabla('conta_recibo_evento').select('detalle').eq('company_id', empresa).eq('tipo', 'aviso_cargo').not('detalle->explica_pausa', 'is', null)
+  if (error) throw new Error(mensaje('No se ha podido leer a quién se le ha explicado la pausa', error))
   return {
-    entorno: r.entorno === 'pruebas' ? 'pruebas' : 'real', puedeReal: r.puede_real === true, avisados: Number(r.avisados ?? 0), avisadosUltimo: str(r.avisados_ultimo),
+    explicadas: new Set(filas(avisos).flatMap((x) => { const e = (x.detalle as Fila | null)?.explica_pausa; return Array.isArray(e) ? e.map(String) : [] })),
+    entorno: r.entorno === 'pruebas' ? 'pruebas' : 'real', puedeReal: r.puede_real === true,
     suscripciones: filas(r.suscripciones).map((x) => {
       const u = x.ultimo as Fila | null
       return { gcId: String(x.gc_id), cliente: str(x.cliente) ?? String(x.gc_id), nombre: str(x.nombre), importeCent: Number(x.importe_cent ?? 0),
@@ -426,19 +431,6 @@ export async function comprobarPausa(empresa: string, accion: 'pausar' | 'reanud
 export async function hacerPausa(empresa: string, accion: 'pausar' | 'reanudar', suscripciones: string[], confirmar: { n: number; cent: number }): Promise<string> {
   const r = await llamarCobro<Fila>({ accion, empresa, suscripciones, confirmar }, accion === 'pausar' ? 'pausar' : 'reanudar')
   return String(r.frase ?? 'Hecho.')
-}
-
-/** C4 · El aviso del cambio: «prueba» a quien pulsa; «enviar» a los clientes (lo manda Julio), con cuántos confirmó. */
-export async function avisoDelCambio(empresa: string, que: 'prueba' | 'enviar', confirmar?: number): Promise<{ ok: boolean; texto: string; pendientes: number }> {
-  hayBase()
-  const { data, error } = await supabase!.functions.invoke('conta-cobro-aviso', { body: { accion: que === 'prueba' ? 'cambio_prueba' : 'cambio_enviar', empresa, confirmar } })
-  if (error) {
-    const ctx = (error as { context?: Response }).context
-    const c = ctx && typeof ctx.json === 'function' ? await ctx.clone().json().catch(() => null) as Fila | null : null
-    throw new Error(str(c?.error) ?? `No ha salido el aviso del cambio: ${error.message}`)
-  }
-  const d = (data ?? {}) as Fila
-  return { ok: d.ok === true, texto: String(d.texto ?? ''), pendientes: Number(d.pendientes ?? 0) }
 }
 
 // ── ACT1 (14/12) · La actividad de un servicio del catálogo ──────────────────────────────────────────────────────────

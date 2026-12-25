@@ -64,7 +64,7 @@ button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok);
 .tl-rapida-dice { white-space: nowrap; font-size: var(--s-t-s); color: var(--s-accion-encima); font-weight: var(--s-peso-medio); }
 .tl-cabeza, .tl-grupo > h2, .tl-fila { display: grid; align-items: center; gap: 10px; padding: 0 14px; border-bottom: 1px solid var(--s-borde-decorativo); }
 .tl-cabeza { min-height: 36px; color: var(--s-apoyo); font-size: var(--s-t-xs); font-weight: var(--s-peso-medio); }
-.tl-cabeza > span:first-child { grid-column: 1 / 4; } .tl-cabeza > span:nth-child(2), .tl-cabeza > span:nth-child(3), .tl-cabeza > span:nth-child(4) { padding-left: 9px; }
+.tl-cabeza > span:first-child { grid-column: 1 / 4; } .tl-cabeza > :is([data-col='vence'], [data-col='estado'], [data-col='persona']) { padding-left: 9px; }
 .tl-grupo { --tono: var(--crm-c-gris, var(--s-apoyo)); }
 .tl-grupo[data-grupo='vencidas'] { --tono: var(--crm-c-ladrillo, var(--s-falta)); } .tl-grupo[data-grupo='hoy'] { --tono: var(--crm-c-ambar, var(--s-duda)); }
 .tl-grupo[data-grupo='manana'] { --tono: var(--crm-c-verde, var(--s-ok)); } .tl-grupo[data-grupo='semana'] { --tono: var(--crm-c-azul, var(--s-accion)); }
@@ -72,15 +72,15 @@ button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok);
 .tl-grupo[data-grupo='despues'] { --tono: var(--crm-c-violeta, var(--s-accion)); }
 .tl-grupo > h2 { min-height: 38px; background: color-mix(in srgb, var(--tono) 9%, var(--s-superficie)); box-shadow: inset 4px 0 0 var(--tono); color: var(--tono-tx, var(--tono)); }
 .tl-grupo > h2 { display: flex; margin: 0; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte); }
-.tl-fila { grid-template-columns: 20px 24px minmax(0, 1fr) 104px 132px 160px 104px 116px 72px 130px; min-height: 52px; }
-.tl-cabeza { grid-template-columns: 20px 24px minmax(0, 1fr) 104px 132px 160px 104px 116px 72px 130px; }
+.tl { overflow-x: auto; } .tl-fila, .tl-cabeza { grid-template-columns: var(--tl-cols); min-width: var(--tl-min); } .tl-grupo { min-width: var(--tl-min); }
+.tl-fila { min-height: 52px; }
+.tl-dato { font-size: var(--s-t-xs); color: var(--s-apoyo); min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tl-grupo:last-child > .tl-fila:last-child { border-bottom: 0; }
 .tl-hecho, .tl-tiempo, .tl-mensajes, .tl-etiquetas { font-size: var(--s-t-xs); color: var(--s-apoyo); min-width: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .tl-fila > .tl-hecho { display: grid; gap: 4px; }
 .tl-hecho > i { display: block; height: 5px; border-radius: 99px; background: var(--s-neutro-fondo); overflow: hidden; }
 .tl-hecho b { display: block; height: 100%; border-radius: 99px; background: var(--s-ok); }
 .tl-tiempo { color: var(--s-tinta); } .tl-tiempo small { color: var(--s-apoyo); font-size: inherit; }
-.tl-cabeza > .tl-tiempo { color: inherit; }
 .tl-fila > .tl-mensajes { display: flex; gap: 8px; align-items: center; } .tl-mensajes > span { display: inline-flex; gap: 3px; align-items: center; }
 .tl-mensajes > b { min-width: 20px; height: 20px; display: inline-grid; place-items: center; padding: 0 6px; border-radius: 99px; background: var(--s-accion); color: var(--s-sobre-accion); font-weight: var(--s-peso-fuerte); }
 .tl-fila > .tl-etiquetas { display: flex; gap: 4px; align-items: center; overflow: hidden; }
@@ -231,12 +231,12 @@ button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok);
 /* ── Según el ancho que tenga la lista ── */
 @container tareas (min-width: 1181px) { .tl-fila .tl-apoyo > [data-columna] { display: none; } }
 @container tareas (max-width: 1180px) {
-  .tl-fila, .tl-cabeza { grid-template-columns: 20px 24px minmax(0, 1fr) 104px 132px 160px; }
-  .tl-fila > .tl-hecho, .tl-fila > .tl-tiempo, .tl-fila > .tl-mensajes, .tl-fila > .tl-etiquetas, .tl-cabeza > [class] { display: none; }
+  .tl-fila, .tl-cabeza { grid-template-columns: var(--tl-cols-media); } .tl-fila, .tl-cabeza, .tl-grupo { min-width: 0; }
+  .tl-fila > .tl-extra, .tl-cabeza > .tl-extra { display: none; }
 }
 @container tareas (max-width: 860px) {
   .tl-cabeza { display: none; }
-  .tl-fila { grid-template-columns: 20px 24px minmax(0, 1fr) 104px auto; }
+  .tl-fila { grid-template-columns: var(--tl-cols-corta); }
   .tl-fila > .tl-estado { display: none; }
   .tl-fila .tl-persona > span:last-child:not(.tl-nadie):not([class]) { display: none; }
 }

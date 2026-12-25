@@ -1,0 +1,3 @@
+# DEH1 · la vuelta atrás: fuera la recogida de la DEHú.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4ujgub.sql
+supabase/vuelta-atras/20261224T2350_4ujgub_deh1_dehu.down.sql

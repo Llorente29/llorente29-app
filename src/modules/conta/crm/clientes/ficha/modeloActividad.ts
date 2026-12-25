@@ -87,8 +87,24 @@ export function filtrosActivos(f: FiltroActividad): Activo[] {
 export const quitar = (f: FiltroActividad, clave: Activo['clave']): FiltroActividad =>
   clave === 'tipo' ? { ...f, tipo: 'todo' } : clave === 'mes' ? { ...f, mes: null } : clave === 'fijadas' ? { ...f, soloFijadas: false } : { ...f, texto: '' }
 
+/** CRML1 · Un momento que se repite: el primero, con los demás detrás para poder verlos. */
+export type MomentoJunto = Momento & { repetidos?: Momento[] }
+/**
+ * Los cambios iguales y seguidos del mismo día («Cambio en Bitrix24: el responsable», uno por cada ficha del cliente) van
+ * en una sola línea con cuántas veces; al pulsarla salen todos (regla 7). Lo que escribe una persona nunca se junta.
+ */
+export function juntarRepetidos(ms: readonly Momento[]): MomentoJunto[] {
+  const out: MomentoJunto[] = []
+  for (const m of ms) {
+    const u = out[out.length - 1]
+    if (u && (m.clase === 'crm' || m.clase === 'cambio') && u.clase === m.clase && u.titulo === m.titulo && u.texto === m.texto && !m.nota && !u.nota && diaDe(u.at) === diaDe(m.at)) (u.repetidos ??= [{ ...u }]).push(m)
+    else out.push({ ...m })
+  }
+  return out
+}
+
 /** Revisión 3 (20/12) · Un grupo de la línea de tiempo como la maqueta C · v4.2: «Esta semana», luego un mes («Noviembre»). */
-export interface GrupoTiempo { clave: string; titulo: string; momentos: Momento[] }
+export interface GrupoTiempo { clave: string; titulo: string; momentos: MomentoJunto[] }
 const MESES_CORTOS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sept', 'oct', 'nov', 'dic']
 const diaDe = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
 /**
@@ -96,7 +112,7 @@ const diaDe = (iso: string) => new Date(iso).toLocaleDateString('sv-SE', { timeZ
  * resto, por mes («Noviembre», y con el año si no es el de hoy: «Noviembre de 2025»). Sin cabecera por día: la fecha va a la
  * derecha de cada fila (fechaDeFila).
  */
-export function gruposTiempo(momentos: readonly Momento[], ahora: Date): GrupoTiempo[] {
+export function gruposTiempo(momentos: readonly MomentoJunto[], ahora: Date): GrupoTiempo[] {
   const hoy = diaDe(ahora.toISOString())
   const hace7 = new Date(Date.parse(`${hoy}T12:00:00Z`) - 6 * 86_400_000).toISOString().slice(0, 10)
   const anio = hoy.slice(0, 4)

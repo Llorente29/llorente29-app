@@ -85,6 +85,12 @@ export function BloqueAprobar({ vista, mesTexto, alAprobar }: { vista: VistaApro
           {p.problemas.length > 8 && <li>…y {p.problemas.length - 8} más.</li>}
         </ul>
       )}
+      {!!p.avisos?.length && (
+        <div className="g5-frase" data-tono="mal" role="alert" data-prueba="cuotas-repetidas">
+          <b>Mira esto antes de aprobar: {p.avisos.length === 1 ? 'un cliente pagaría' : `${p.avisos.length} clientes pagarían`} dos veces lo mismo</b>
+          <ul>{p.avisos.map((x, i) => <li key={i}>{x.cliente ?? '—'}. {x.motivo}</li>)}</ul>
+        </div>
+      )}
       {p.fuera.length > 0 && (
         <ul className="g5-apoyo" aria-label="Lo que queda fuera">
           {p.fuera.slice(0, 8).map((x, i) => <li key={i}>Queda fuera: {x.cliente ?? '—'}: {x.motivo}. No se le cobra ni se le factura desde Sumied hasta arreglarlo y volver a aprobar.</li>)}
