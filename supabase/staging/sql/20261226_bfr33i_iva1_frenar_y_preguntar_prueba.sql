@@ -149,6 +149,17 @@ do $$ begin
   if (public.conta_factura_espera(pg_temp.f('MESON')) ->> 'espera')::boolean then raise exception 'PRUEBA IVA1 · 5: contabilizada, y dice que espera.'; end if;
 end $$;
 
+-- 5b · Como usuario de verdad (con su papel y su RLS): lee por qué espera, la lista y contesta.
+grant select on _f to authenticated;
+set local role authenticated;
+do $$ declare v_id uuid := (select id from _f where k = 'COMIDAS'); begin
+  if public.conta_factura_espera(v_id) -> 'iva' ->> 'clase' <> 'restaurante' or not public.conta_iva_dudoso_de('1fa10000-0000-4000-8000-0000000000c0', array[v_id]) ? v_id::text then raise exception 'PRUEBA IVA1 · 5b: con su papel no la lee.'; end if;
+  perform public.conta_iva_dudoso_responder(v_id, true, 'Persona de prueba');
+  if (select count(*) from public.conta_iva_respuesta where invoice_id = v_id) <> 1 then raise exception 'PRUEBA IVA1 · 5b: contesta y no ve su respuesta.'; end if;
+  raise notice 'PRUEBA IVA1 · 5b: con el papel de usuario, lee y contesta.';
+end $$;
+reset role;
+
 -- 6 · Permisos: otra persona no ve ni contesta.
 select pg_temp.soy('1fa10000-0000-4000-8000-0000000000ff');
 do $$ begin
