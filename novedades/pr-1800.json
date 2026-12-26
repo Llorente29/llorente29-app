@@ -2,28 +2,10 @@
  {
   "id": "1800-1",
   "pr": 1800,
-  "fecha": "2026-12-26T18:40:00Z",
+  "fecha": "2026-12-26T18:37:30Z",
   "producto": "sumied",
   "apartado": "Selección de empresa",
   "frase": "la lista de empresas del despacho abre unas diez veces más rápido (de 1,7 s a menos de 0,2 s) y deja de fallar con la base cargada; enseña lo mismo que antes.",
-  "ruta": null
- },
- {
-  "id": "1800-2",
-  "pr": 1800,
-  "fecha": "2026-12-26T18:40:00Z",
-  "producto": "sumied",
-  "apartado": "Hoy",
-  "frase": "las tareas de «Hoy» dejan de fallar con «No se han podido leer las tareas» (la lectura pasaba de los 8 s y ahora tarda menos de uno), y si algo no se lee, la pantalla ya no afirma que no te queda nada.",
-  "ruta": null
- },
- {
-  "id": "1800-3",
-  "pr": 1800,
-  "fecha": "2026-12-26T18:40:00Z",
-  "producto": "sumied",
-  "apartado": "Hoy",
-  "frase": "«Cómo va el equipo» suma: las personas, más una fila «Sin responsable», dan el total de «Todo el despacho»; y «Modelos por presentar» dice cuando no se sabe qué vence porque ningún cliente tiene sus modelos apuntados.",
   "ruta": null
  }
 ]
