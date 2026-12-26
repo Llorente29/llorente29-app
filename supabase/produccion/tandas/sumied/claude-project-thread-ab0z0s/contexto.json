@@ -1,0 +1,19 @@
+{
+ "_que": "conta_seleccion_empresas_de calcula una vez los despachos míos (de 1,7 s a unos 0,5 s en QBO); mismo resultado. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T18:30Z",
+ "tanda": {
+  "supabase/migrations/20261226T1900_ab0z0s_lista_empresas_rapida.sql": "b4470134a7fb93075ef24816031ff842"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

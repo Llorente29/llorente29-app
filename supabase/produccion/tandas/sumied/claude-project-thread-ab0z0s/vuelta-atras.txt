@@ -1,0 +1,2 @@
+# Tiempos · la vuelta atrás: conta_seleccion_empresas_de desde su respaldo.
+supabase/vuelta-atras/20261226T1900_ab0z0s_lista_empresas_rapida.down.sql

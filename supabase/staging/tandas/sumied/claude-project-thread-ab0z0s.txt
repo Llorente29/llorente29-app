@@ -1,0 +1,3 @@
+# Tiempos: lista de empresas rápida; su prueba, en ROLLBACK.
+supabase/migrations/20261226T1900_ab0z0s_lista_empresas_rapida.sql
+supabase/staging/sql/20261226_ab0z0s_lista_empresas_rapida_prueba.sql
