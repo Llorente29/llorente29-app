@@ -227,7 +227,7 @@ export default function RevisarFacturaPage() {
     if (!fac) return VACIO
     const datos = {
       proveedorId: fac.proveedor?.id ?? null, numero: fac.numero, fecha: fac.fecha, vence: fac.vence ?? venceFicha,
-      retencion: fac.retencion, recargo: fac.recargo, gasto: gastoPropuesto, local: localPropuesto ?? null,
+      retencion: fac.retencion, retencionBase: ficha?.retencionBase ?? null, recargo: fac.recargo, gasto: gastoPropuesto, local: localPropuesto ?? null,
       // La forma de pago: la guardada en la factura (0790), la de cuando se pagó, o la de su ficha.
       // D06: si el documento dice que se pagó con tarjeta, tarjeta.
       formaPago: guardado?.formaPago ?? extra.datos?.comoPagada ?? (conTarjeta ? 'card' : null) ?? ficha?.formaPagoFicha ?? null, pagada: !!extra.datos?.pagada,
