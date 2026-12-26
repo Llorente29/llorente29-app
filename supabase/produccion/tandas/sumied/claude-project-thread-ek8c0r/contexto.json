@@ -1,0 +1,50 @@
+{
+ "_que": "TIEMPOS · el permiso, una vez por consulta, en 27 tablas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T10:50Z",
+ "tanda": {
+  "supabase/migrations/20261226T1400_ek8c0r_permiso_una_vez.sql": "264680f8c910062e79d072a971fa65b4",
+  "supabase/migrations/20261226T1410_ek8c0r_primer_dia_abierto_para_al_encontrarlo.sql": "e61d0a65fd17317bdff6f61de281c680"
+ },
+ "contexto": {
+  "tablas": [
+   "public.bank_activity_log",
+   "public.bank_match",
+   "public.bank_match_item",
+   "public.bank_movement",
+   "public.compliance_document",
+   "public.conta_cegid_cliente",
+   "public.conta_cegid_factura",
+   "public.conta_estimacion_emitida",
+   "public.conta_estimacion_linea",
+   "public.conta_factura_envio",
+   "public.conta_gc_cobro",
+   "public.conta_gc_cobro_factura",
+   "public.conta_recibo",
+   "public.customer_invoice_event",
+   "public.customer_invoice_line",
+   "public.customer_invoice_suplido",
+   "public.external_send",
+   "public.journal_entry_document",
+   "public.supplier",
+   "public.supplier_invoice",
+   "public.supplier_invoice_auto",
+   "public.supplier_invoice_change",
+   "public.supplier_invoice_expense",
+   "public.supplier_invoice_line",
+   "public.supplier_invoice_payment",
+   "public.supplier_invoice_receipt",
+   "public.supplier_invoice_tax"
+  ],
+  "funciones": [
+   "public.conta_primer_dia_abierto(uuid,date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

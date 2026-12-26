@@ -1,0 +1,4 @@
+# TIEMPOS · la vuelta atrás: las 27 políticas como estaban y sin el índice, y la función del respaldo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ek8c0r.sql
+supabase/vuelta-atras/20261226T1410_ek8c0r_primer_dia_abierto_para_al_encontrarlo.down.sql
+supabase/vuelta-atras/20261226T1400_ek8c0r_permiso_una_vez.down.sql
