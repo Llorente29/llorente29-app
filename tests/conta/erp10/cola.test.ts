@@ -32,15 +32,15 @@ const recibidaRet = (n: number) => ({
   operacion: 'interior', lineas: [L('6290001', '629', 1600, 0), L('47200000', '472', 336, 0, [21, 1600]), { ...L('47510001', '475', 0, 16), modeloRetencion: '111' }, L('4000001', '400', 0, 1920)], tienePdf: false, pdf: null,
 })
 /** Las recibidas 1, 2 y 3 salen; la 4 no puede salir (su aviso); la 5, ERP10 no la deja dar de alta (fallaFactura) hasta que se arregla. A28: la 6, con retención. */
-function base(fuera: ReadonlySet<string>, conRetencion = false): BaseCruda {
+function base(fuera: ReadonlySet<string>, conRetencion = false, yOtra = false): BaseCruda {
   const quedan = <T extends { entryId?: string; entry_id?: string }>(xs: T[]) => xs.filter((x) => !fuera.has(String(x.entryId ?? x.entry_id)))
   return {
     carpeta: 'C:\\Sumied\\0007\\',
     porSalir: { mes: '2026-10-01', desde: '2026-10-01', codigo: '0007', largo: 8, cuentas_nuevas: [], partidas: quedan([
       partida(1), partida(2), partida(3), partida(4, { sale: false, avisos: ['Cae en un trimestre de I.V.A. ya presentado: no sale.'] }), partida(5),
-      ...(conRetencion ? [partida(6, { importe: 1920, base_iva: 1600 })] : []),
+      ...(conRetencion ? [6, ...(yOtra ? [7] : [])].map((n) => partida(n, { importe: 1920, base_iva: 1600 })) : []),
     ]) },
-    recibidas: { recibidas: quedan([recibida(1), recibida(2), recibida(3), recibida(5, '4000005'), ...(conRetencion ? [recibidaRet(6)] : [])]), yaSalidas: {},
+    recibidas: { recibidas: quedan([recibida(1), recibida(2), recibida(3), recibida(5, '4000005'), ...(conRetencion ? [6, ...(yOtra ? [7] : [])].map(recibidaRet) : [])]), yaSalidas: {},
       cuentas: [
         { codigo: '4000001', plantilla: '400', nombre: 'Proveedor Inventado X10f', nif: 'B00000000', gastoHabitual: null },
         { codigo: '4000005', plantilla: '400', nombre: 'Proveedor Inventado X10f 5', nif: 'B00000000', gastoHabitual: null },
@@ -57,7 +57,7 @@ function base(fuera: ReadonlySet<string>, conRetencion = false): BaseCruda {
  * La base de mentira: lo validado (en el orden en que se validó), el interruptor, la prueba, los envíos
  * (con las reglas de conta_erp10_envio_tomar) y lo apuntado; y la cola, con las reglas de conta_erp10_cola.
  */
-function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada; pdfs?: number; abono?: boolean; abonosSolos?: number[] } = {}) {
+function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada | ((m: { envios: Map<string, Envio> }) => Probada); pdfs?: number; abono?: boolean; abonosSolos?: number[] } = {}) {
   const sinPdf: PdfPendiente[] = []
   const empresa: EmpresaSimulada = { cif: 'B00000000', apuntes: [], subcuentas: ['40000001', '62900001', '47200000', '47510001'], fallaFactura: 'X10F-5' }
   const sim = erp10Simulado({ empresas: { 101: empresa } })
@@ -69,7 +69,7 @@ function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada; 
   let reloj = 0 // minutos
   const estado = { encendida: o.encendida ?? true, prueba: o.prueba ?? true }
   // Validadas en este orden (la 3 antes que la 1): la cola sigue el orden de validar, no el del número.
-  const validadas = [3, 1, 2, 4, 5, ...(o.retencion ? [6] : [])].map((n) => ({ entry_id: id(n), account_id: CUENTA, company_id: EMPRESA, entry_date: `2026-10-0${n}` }))
+  const validadas = [3, 1, 2, 4, 5, ...(o.retencion ? [6] : []), ...(typeof o.retencion === 'function' ? [7] : [])].map((n) => ({ entry_id: id(n), account_id: CUENTA, company_id: EMPRESA, entry_date: `2026-10-0${n}` }))
   const envios = new Map<string, Envio & { cambiado: number }>()
   const apuntadas = new Set<string>()
   const lotes: Partida[][] = []
@@ -106,7 +106,7 @@ function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada; 
   }
   const pasada = () => pasadaDeLaCola({ pendientes, sinPdf: async (n) => sinPdf.splice(0, n), empresa: async () => ({
     base: async () => {
-      const b = base(apuntadas, !!o.retencion)
+      const b = base(apuntadas, !!o.retencion, typeof o.retencion === 'function')
       if (o.pdfs != null) for (const x of (b.recibidas as unknown as { recibidas: Record<string, unknown>[] }).recibidas) Object.assign(x, { tienePdf: true, pdf: { ruta: `inventado/${String(x.entryId)}.pdf`, tipo: 'application/pdf', nombre: 'inventado.pdf' } })
       // ESP4 · La 1, un abono: sus líneas al revés.
       // ESP7 · Y con «abonosSolos», esas, en una empresa donde los abonos suben por la conexión.
@@ -116,7 +116,7 @@ function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada; 
       }
       return b
     }, puerto: () => puerto('sola'),
-    rectificativaSinMirar: async (clase) => [...envios.values()].find((x) => x.estado === 'en_erp10' && x.por_mirar && (x as unknown as { clase: string }).clase === clase)?.por_mirar ?? null, ...(o.retencion ? { probada: async () => o.retencion! } : {}),
+    rectificativaSinMirar: async (clase) => [...envios.values()].find((x) => x.estado === 'en_erp10' && x.por_mirar && (x as unknown as { clase: string }).clase === clase)?.por_mirar ?? null, ...(o.retencion ? { probada: async () => (typeof o.retencion === 'function' ? o.retencion({ envios }) : o.retencion!) } : {}),
   }) }, { pdfs: o.pdfs })
   return { empresa, sim, sinPdf, envios, apuntadas, lotes, estado, puerto, pasada, pasan: (min: number) => { reloj += min } }
 }
@@ -216,17 +216,56 @@ describe('ESP4 · lo que no cabe por la conexión y los PDF que faltan', () => {
   })
 })
 
-describe('A28 · una recibida con retención: la cola no hace la prueba de su subclase', () => {
-  it('sin una con retención probada (salida e igualada en el paso 3), la deja parada con su porqué y no la vuelve a coger; las demás salen', async () => {
-    const m = mundo({ retencion: { primera: null, igualada: false } })
-    const r = await m.pasada()
-    expect(r).toMatchObject({ cogidos: 6, en_erp10: 3, parados: 2 })
-    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).not.toContain('X10F-6')
-    expect(m.envios.get(id(6))).toMatchObject({ estado: 'no_pudo', motivo: PARADA_SUBCLASE.recibida_retencion, intentos: 3 })
-    m.pasan(60)
-    await m.pasada() // la 5 (la que falla en ERP10) sí vuelve; la 6, no
-    expect(m.envios.get(id(6))).toMatchObject({ estado: 'no_pudo', intentos: 3 })
-    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).not.toContain('X10F-6')
+describe('A28 y FRC1 · una recibida con retención: la primera la prueba la cola, sola, leyendo su asiento en ERP10', () => {
+  // La subclase, como la mira subclaseProbada: lo que la propia cola ha ido dejando en los envíos.
+  const viva = (m: { envios: Map<string, Envio> }): Probada => {
+    const dentro = [6, 7].map((n) => m.envios.get(id(n))).filter((x) => x?.estado === 'en_erp10')
+    return { primera: dentro.length ? '2026-12-26T10:00:00Z' : null, igualada: dentro.some((x) => x?.asiento_visto_en) && !dentro.some((x) => x?.por_mirar) }
+  }
+  it('sin ninguna fuera, sale UNA; su asiento es el suyo y queda visto; la otra espera sin cogerla y sale en la pasada siguiente', async () => {
+    const m = mundo({ retencion: viva })
+    expect(await m.pasada()).toMatchObject({ cogidos: 7, en_erp10: 4, parados: 1, para_la_siguiente: 1 })
+    expect(m.envios.get(id(6))).toMatchObject({ estado: 'en_erp10', asiento_visto_en: expect.any(String) })
+    expect(m.envios.get(id(6))?.por_mirar).toBeUndefined()
+    expect(m.envios.has(id(7))).toBe(false)
+    expect(m.empresa.apuntes.find((a) => a.Detalles.some((l) => l.Cuenta === '47510001'))?.Detalles).toEqual([
+      { Cuenta: '62900001', Debe: 1600, Haber: 0 }, { Cuenta: '47200000', Debe: 336, Haber: 0 }, { Cuenta: '47510001', Debe: 0, Haber: 16 }, { Cuenta: '40000001', Debe: 0, Haber: 1920 }])
+    expect(await m.pasada()).toMatchObject({ en_erp10: 1 })
+    expect(m.envios.get(id(7))).toMatchObject({ estado: 'en_erp10', asiento_visto_en: expect.any(String) })
+    // Las que no son de una subclase no leen su asiento.
+    expect(m.sim.vistas.filter((v) => v.ruta.startsWith('/api/apuntes/asiento/'))).toHaveLength(2)
+  })
+  it('si ERP10 hace mal el asiento, queda por mirar con lo que lleva y lo que tenía que llevar, y la otra no sale', async () => {
+    const m = mundo({ retencion: viva })
+    m.empresa.sinRetencionEnElAsiento = true
+    await m.pasada()
+    expect(m.envios.get(id(6))).toMatchObject({ estado: 'en_erp10', lote_id: expect.any(String) })
+    expect(m.envios.get(id(6))?.por_mirar).toContain('la 40000001 lleva 1936 al haber y tiene que llevar 1920 al haber; la 47510001 lleva nada y tiene que llevar 16 al haber')
+    expect(m.envios.get(id(6))?.asiento_visto_en).toBeUndefined()
+    await m.pasada()
+    expect(m.envios.get(id(7))).toMatchObject({ estado: 'no_pudo', motivo: PARADA_SUBCLASE.recibida_retencion, intentos: 3 })
+    expect(m.empresa.facturas!.map((f) => f.NumeroFactura)).not.toContain('X10F-7')
+  })
+  it('si ERP10 no da el asiento, ni visto ni mal, y la otra no sale hasta el paso 3', async () => {
+    const m = mundo({ retencion: viva })
+    m.empresa.sinAsientoPorNumero = true
+    await m.pasada()
+    expect(m.envios.get(id(6))).toMatchObject({ estado: 'en_erp10', lote_id: expect.any(String) })
+    expect([m.envios.get(id(6))?.asiento_visto_en, m.envios.get(id(6))?.por_mirar]).toEqual([undefined, undefined])
+    await m.pasada()
+    expect(m.envios.get(id(7))).toMatchObject({ estado: 'no_pudo', motivo: PARADA_SUBCLASE.recibida_retencion })
+  })
+  it('si se cortó con la primera ya en ERP10 y sin apuntar, se mira su asiento y se apunta, sin mandarla otra vez', async () => {
+    const m = mundo({ retencion: viva })
+    await m.pasada()
+    const antes = altas(m)
+    Object.assign(m.envios.get(id(6))!, { lote_id: null, asiento_visto_en: null })
+    m.apuntadas.delete(id(6))
+    m.pasan(3)
+    await m.pasada()
+    expect(m.envios.get(id(6))).toMatchObject({ estado: 'en_erp10', lote_id: expect.any(String), asiento_visto_en: expect.any(String) })
+    expect(m.empresa.facturas!.filter((f) => f.NumeroFactura === 'X10F-6')).toHaveLength(1)
+    expect(altas(m) - antes).toBeLessThanOrEqual(1) // como mucho, la 7
   })
   it('con la de prueba sin igualar, tampoco', async () => {
     const m = mundo({ retencion: { primera: '2026-12-05T10:00:00Z', igualada: false } })

@@ -5,8 +5,8 @@
 // dos clics a la vez y ERP10 diciendo que no. Datos inventados (T11).
 
 import { describe, expect, it } from 'vitest'
-import { facturaRecibidaErp10, mesesDeBusqueda, sacarRecibida, type Envio, type PuertoEscribir, type RecibidaParaApi } from '../../../supabase/functions/_shared/erp10Escribir'
-import { ClienteErp10, sumarPorCuenta, type AlmacenToken } from '../../../supabase/functions/_shared/erp10Cliente'
+import { asientoEsperado, facturaRecibidaErp10, lineasCorregidas, mesesDeBusqueda, sacarRecibida, type AsientoCorregido, type Envio, type PuertoEscribir, type RecibidaParaApi } from '../../../supabase/functions/_shared/erp10Escribir'
+import { ClienteErp10, ErrorErp10, sumarPorCuenta, type AlmacenToken } from '../../../supabase/functions/_shared/erp10Cliente'
 import { erp10Simulado, type EmpresaSimulada } from './simulado'
 
 const HOY = '2026-11-19'
@@ -180,6 +180,15 @@ describe('el cliente escribe solo si se le pide, y solo tres rutas', () => {
     // @ts-expect-error: llamar es privado; se prueba el freno.
     await expect(c.llamar('POST', '/api/apuntes/update', undefined, {})).rejects.toThrow('no está en la lista')
   })
+  it('FRC2 · un asiento de antes del 01/10/2026, o que no cuadra, no se corrige: no sale ninguna petición', async () => {
+    const e: EmpresaSimulada = { cif: 'B00000000', apuntes: [] }
+    const l = (Linea: number, Cuenta: string, Debe: number, Haber: number) => ({ Linea, Cuenta, Debe, Haber })
+    const a = { Ejercicio: '2026', Serie: '2', Documento: 7, Fecha: 20260930, Detalles: [l(1, '62900000', -10, 0), l(2, '40000001', 0, -10)] }
+    const c = clienteDe(e, true)
+    await expect(c.corregirAsiento(a)).rejects.toThrow('solo los del 01/10/2026 en adelante')
+    await expect(c.corregirAsiento({ ...a, Fecha: 20261001, Detalles: [l(1, '62900000', -10, 0), l(2, '40000001', 0, -9.99)] })).rejects.toThrow('no cuadra')
+    await expect(clienteDe(e, false).corregirAsiento({ ...a, Fecha: 20261001 })).rejects.toThrow('no escribe nada en ERP10')
+  })
   it('una recibida entera: da de alta el proveedor que falta, la factura con su asiento y su PDF; en el paso 3 su asiento suma lo de Sumied', async () => {
     const empresa: EmpresaSimulada = { cif: 'B00000000', apuntes: [], subcuentas: ['62300000', '47200000'] }
     const c = clienteDe(empresa, true)
@@ -258,5 +267,108 @@ describe('ESP7 · un abono metido a mano en ERP10 con otro número', () => {
     const m = mundo()
     m.erp.facturas.push({ ...aMano, TotalFactura: 121 })
     expect(await sacarRecibida(recibida({ numero: 'F-77' }), [], null, m.p)).toMatchObject({ estado: 'en_erp10' })
+  })
+})
+
+describe('FRC2 · el asiento que ERP10 hace mal, corregido al entrar', () => {
+  const abono = recibida({ numero: 'AB-20', iva: [{ pct: 21, base: -10000, cuota: -2100 }], gastos: [{ cuenta: '62300000', importe: -10000 }], total: -12100, abonoPorApi: true })
+  const isp = recibida({ numero: 'ISP-20', tipoOperacion: 'ISP', ispInterior: false, iva: [{ pct: 21, base: 10000, cuota: 2100 }], gastos: [{ cuenta: '62300000', importe: 10000 }], total: 10000 })
+  type Linea = { Cuenta: string; Debe: number; Haber: number }
+  /** El mundo de arriba, con el diario de ERP10 como lo hace de verdad (C0009: 3367 y 3370) y lo que se le manda corregir. */
+  const conDiario = (o: { malo?: Linea[]; noCorrige?: boolean; corte?: 'antes' | 'despues'; noCambia?: boolean; tocaElIva?: boolean; sinAsiento?: boolean; ponerFallaEnErp10?: boolean } = {}) => {
+    const m = mundo({ ponerFallaEnErp10: o.ponerFallaEnErp10 })
+    const mandados: AsientoCorregido[] = []
+    let corregido: Linea[] | null = null
+    const deErp10 = (f: Record<string, unknown>): Linea[] => o.malo ?? [
+      { Cuenta: '62300000', Debe: 100, Haber: 0 }, { Cuenta: '47200021', Debe: 21, Haber: 0 },
+      { Cuenta: '40000009', ...(Number(f.TotalFactura) < 0 ? { Debe: 121, Haber: 0 } : { Debe: 0, Haber: Number(f.TotalFactura) }) }]
+    const suya = (doc: number) => m.erp.facturas.find((f) => f.Documento === doc)
+    Object.assign(m.p.erp10, {
+      facturaSuelta: async (_e: string, _s: string, doc: number) => { const f = suya(doc); return f ? { ...f, ...(corregido && o.tocaElIva ? { CuotaIVA1: 0 } : {}) } : null },
+      asientoSuelto: async (_e: string, _s: string, doc: number) => { const f = suya(doc); return !f || o.sinAsiento ? null : { Fecha: Number(f.Fecha), Descripcion: 'inventado', Detalles: corregido ?? deErp10(f) } },
+      corregirAsiento: async (ap: AsientoCorregido) => {
+        mandados.push(ap)
+        if (o.noCorrige) throw new ErrorErp10('ERP10 no ha corregido el asiento (400): inventado', 400)
+        if (!o.noCambia && o.corte !== 'antes') corregido = ap.Detalles
+        if (o.corte) throw new ErrorErp10('ERP10 no ha corregido el asiento (504): inventado', 504)
+      },
+    })
+    return { ...m, mandados, envio: () => m.filas.get('asiento-1')! }
+  }
+  it('las líneas: las de ERP10 con su lado y, en la ISP, la 477 con la terminación de su 472; si no da el esperado, nada', () => {
+    const malo = [{ Cuenta: '62300000', Debe: 100, Haber: 0 }, { Cuenta: '47200021', Debe: 21, Haber: 0 }, { Cuenta: abono.proveedor, Debe: 121, Haber: 0 }]
+    expect(lineasCorregidas(asientoEsperado(abono), malo)?.map((l) => [l.Cuenta, l.Debe, l.Haber])).toEqual([['62300000', -100, 0], ['47200021', -21, 0], [abono.proveedor, 0, -121]])
+    expect(lineasCorregidas(asientoEsperado(isp), [malo[0], malo[1], { Cuenta: isp.proveedor, Debe: 0, Haber: 100 }])?.map((l) => [l.Cuenta, l.Debe, l.Haber]))
+      .toEqual([['62300000', 100, 0], ['47200021', 21, 0], [isp.proveedor, 0, 100], ['47700021', 0, 21]])
+    expect(lineasCorregidas(asientoEsperado(abono), [{ ...malo[0], Cuenta: '62900000' }, malo[1], malo[2]])).toBeNull()
+    expect(lineasCorregidas(asientoEsperado(recibida({})), malo)).toBeNull()
+    // Una ISP con un descuento: su línea en negativo se queda como está.
+    const conDescuento = { ...isp, gastos: [{ cuenta: '62300000', importe: 12000 }, { cuenta: '62900000', importe: -2000 }] }
+    expect(lineasCorregidas(asientoEsperado(conDescuento), [{ Cuenta: '62300000', Debe: 120, Haber: 0 }, { Cuenta: '62900000', Debe: -20, Haber: 0 }, malo[1], { Cuenta: isp.proveedor, Debe: 0, Haber: 100 }])?.map((l) => [l.Cuenta, l.Debe, l.Haber]))
+      .toEqual([['62300000', 120, 0], ['62900000', -20, 0], ['47200021', 21, 0], [isp.proveedor, 0, 100], ['47700021', 0, 21]])
+  })
+  it('un abono: se corrige una vez, con su mismo número y su fecha, y queda visto; sale el siguiente', async () => {
+    const m = conDiario()
+    const r = await sacarRecibida(abono, [], null, m.p)
+    expect(r).toMatchObject({ estado: 'en_erp10', documento: 100 })
+    expect([r.porque, r.pararAbonos]).toEqual([undefined, undefined])
+    expect(m.mandados).toHaveLength(1)
+    expect(m.mandados[0]).toMatchObject({ Ejercicio: '2026', Serie: '2', Documento: 100, Fecha: 20261005 })
+    expect(m.mandados[0].Detalles.map((l) => [l.Cuenta, l.Debe, l.Haber])).toEqual([['62300000', -100, 0], ['47200021', -21, 0], ['40000009', 0, -121]])
+    expect(m.envio()).toMatchObject({ estado: 'en_erp10', asiento_visto_en: expect.any(String) })
+    expect(m.envio().por_mirar).toBeUndefined()
+    expect(m.erp.altas).toBe(1)
+  })
+  it('una inversión del sujeto pasivo: se le pone su 477 y queda vista', async () => {
+    const m = conDiario()
+    expect(await sacarRecibida(isp, [], null, m.p)).toMatchObject({ estado: 'en_erp10' })
+    expect(m.mandados[0].Detalles.map((l) => [l.Cuenta, l.Debe, l.Haber])).toEqual([['62300000', 100, 0], ['47200021', 21, 0], ['40000009', 0, 100], ['47700021', 0, 21]])
+    expect(m.envio().asiento_visto_en).toEqual(expect.any(String))
+  })
+  it('si ERP10 corta pero lo ha corregido, se ve al volver a leerlo', async () => {
+    const m = conDiario({ corte: 'despues' })
+    expect((await sacarRecibida(abono, [], null, m.p)).pararAbonos).toBeUndefined()
+    expect(m.envio().asiento_visto_en).toEqual(expect.any(String))
+  })
+  it('una inversión del sujeto pasivo mal: para las demás como ella, no los abonos', async () => {
+    const r = await sacarRecibida(isp, [], null, conDiario({ noCorrige: true }).p)
+    expect([r.pararSubclase, r.pararAbonos]).toEqual(['recibida_isp', undefined])
+    expect(r.porque).not.toContain('ningún otro abono')
+  })
+  it('si ERP10 un día los hace bien, no se corrige nada', async () => {
+    const m = conDiario({ malo: [{ Cuenta: '62300000', Debe: 0, Haber: 100 }, { Cuenta: '47200021', Debe: 0, Haber: 21 }, { Cuenta: '40000009', Debe: 121, Haber: 0 }] })
+    await sacarRecibida(abono, [], null, m.p)
+    expect(m.mandados).toHaveLength(0)
+    expect(m.envio().asiento_visto_en).toEqual(expect.any(String))
+  })
+  it.each([
+    ['no lo deja corregir', { noCorrige: true }, 'No se ha podido corregir solo: ERP10 no ha corregido el asiento (400)', 1],
+    ['corta y no lo ha cambiado', { corte: 'antes' as const }, 'No se ha podido corregir solo: ERP10 no ha corregido el asiento (504)', 1],
+    ['dice que sí y no lo cambia', { noCambia: true }, 'no ha dejado bien el asiento de la AB-20', 1],
+    ['al corregirlo cambia el registro de IVA', { tocaElIva: true }, 'ha cambiado su registro de IVA (CuotaIVA1)', 1],
+    ['no da el asiento', { sinAsiento: true }, 'No se ha podido leer en ERP10 el asiento de la AB-20', 0],
+    ['ha usado otra cuenta de gasto', { malo: [{ Cuenta: '62900000', Debe: 100, Haber: 0 }, { Cuenta: '47200021', Debe: 21, Haber: 0 }, { Cuenta: '40000009', Debe: 121, Haber: 0 }] }, 'ERP10 no ha hecho bien el asiento de la AB-20', 0],
+  ])('si ERP10 %s, queda por mirar y no sale otro abono', async (_que, o, dice, veces) => {
+    const m = conDiario(o)
+    const r = await sacarRecibida(abono, [], null, m.p)
+    expect(r).toMatchObject({ estado: 'en_erp10', pararAbonos: true })
+    expect(m.envio().por_mirar).toContain(dice)
+    expect(m.envio().por_mirar).toContain('No sale ningún otro abono')
+    expect(m.envio().asiento_visto_en).toBeUndefined()
+    expect(m.mandados).toHaveLength(veces)
+  })
+  it('si se cortó y al volver ya estaba en ERP10, se mira y se dice, pero no se corrige: podría ser de una persona', async () => {
+    const m = conDiario({ ponerFallaEnErp10: true })
+    await expect(sacarRecibida(abono, [], null, m.p)).rejects.toThrow('se ha cortado')
+    m.pasan(4)
+    expect(await sacarRecibida(abono, [], null, m.p)).toMatchObject({ estado: 'en_erp10', enlazada: true, pararAbonos: true })
+    expect(m.envio().por_mirar).toContain('al ir a mandarla ya estaba en ERP10')
+    expect(m.mandados).toHaveLength(0)
+    expect(m.erp.altas).toBe(1)
+    // Y si se vuelve a cortar justo antes de apuntarlo, se dice a la siguiente.
+    Object.assign(m.envio(), { por_mirar: null, alta_pedida_en: '2026-11-19T10:00:00Z' })
+    expect(await sacarRecibida(abono, [], null, m.p)).toMatchObject({ estado: 'ya_estaba', pararAbonos: true })
+    expect(m.envio().por_mirar).toContain('al ir a mandarla ya estaba en ERP10')
+    expect(m.mandados).toHaveLength(0)
   })
 })

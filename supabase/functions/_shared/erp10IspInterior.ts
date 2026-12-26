@@ -2,7 +2,7 @@
 //
 // A30 (05/12) · Una recibida con inversión del sujeto pasivo: ¿de España (ISP interior) o de fuera de la UE? La base la da
 // igual a la salida a ERP10 (conta_erp10_recibidas_por_salir: «isp» si una línea lleva el tipo «isp», que es el mismo para
-// las dos), y solo la de España está medida en ERP10 (TipoFactura 6). Aquí se mira lo que la decide, como la regla 11
+// las dos), y en ERP10 no van iguales (la de España, con ProrrataIva). Aquí se mira lo que la decide, como la regla 11
 // (conta_operacion_clase y conta_proveedor_iva_clase): el tipo de operación de la factura (supplier_invoice.vat_operation)
 // y, si está vacío, la ficha del proveedor (España con régimen «inversión del sujeto pasivo»). Lo usan el navegador
 // (erp10Service.ts) y el servidor (erp10Puerto.ts), con su cliente, para que los dos vean lo mismo.
@@ -14,16 +14,20 @@ type Db = any
 /** Lo que decide si una ISP es de España: el tipo de operación de la factura y el país y el régimen de la ficha. */
 export type DatosIsp = { operacion: string | null; pais: string | null; regimen: string | null }
 
-/** ¿ISP interior (clase isp_nacional)? La factura manda; sin tipo de operación en ella, la ficha (como la regla 11). */
-export function esIspInterior(d: DatosIsp): boolean {
-  if (d.operacion) return d.operacion === 'isp_interior'
+/**
+ * ¿ISP interior (clase isp_nacional)? La factura manda; sin tipo de operación en ella, la ficha (como la regla 11).
+ * FRC2 (26/12) · No (de fuera de la UE), solo si lo dice la factura: desde hoy también sale, y lo que entra en ERP10 no se borra. Lo
+ * demás no se sabe (nulo) y no sale por la conexión.
+ */
+export function esIspInterior(d: DatosIsp): boolean | null {
+  if (d.operacion) return d.operacion === 'isp_interior' ? true : d.operacion === 'fuera_ue' ? false : null
   const pais = (d.pais ?? '').trim().toUpperCase() || 'ES'
-  return pais === 'ES' && d.regimen === 'inversion_sujeto_pasivo'
+  return pais === 'ES' && d.regimen === 'inversion_sujeto_pasivo' ? true : null
 }
 
 /**
- * Marca cada recibida «isp» de lo que devuelve conta_erp10_recibidas_por_salir con `ispInterior` (true o false). Si no se puede
- * leer, la deja sin marcar: no sale por la conexión y lo dice (sale con el Excel, como antes). Devuelve una copia.
+ * Marca cada recibida «isp» de lo que devuelve conta_erp10_recibidas_por_salir con `ispInterior` (true o false; nulo, no se sabe). Si no
+ * se puede leer, la deja sin marcar: no sale por la conexión y lo dice (sale con el Excel, como antes). Devuelve una copia.
  */
 export async function marcarIspInterior(db: Db, companyId: string, crudo: Record<string, unknown>): Promise<Record<string, unknown>> {
   const rs = (crudo.recibidas ?? []) as Record<string, unknown>[]
@@ -62,7 +66,7 @@ export async function marcarIspInterior(db: Db, companyId: string, crudo: Record
       recibidas: rs.map((x) => {
         if (x.operacion !== 'isp') return x
         const d = porAsiento.get(String(x.entryId))
-        return { ...x, ispInterior: d ? esIspInterior(d) : false }
+        return { ...x, ispInterior: d ? esIspInterior(d) : null }
       }),
     }
   } catch {

@@ -1,0 +1,2 @@
+# FRC1 · La fianza que llega como factura de proveedor sale a ERP10 como asiento, y la columna del asiento visto. En ROLLBACK: su prueba pasa las dos migraciones dentro.
+supabase/staging/sql/20261226_fkssnv_frc1_asiento_visto_y_fianzas_prueba.sql

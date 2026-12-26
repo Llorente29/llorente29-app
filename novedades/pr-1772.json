@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1772-1",
+  "pr": 1772,
+  "fecha": "2026-12-26T10:46:55Z",
+  "producto": "sumied",
+  "apartado": "Facturar el mes",
+  "frase": "vuelve a abrir, y El mes de un vistazo y Facturas del mes cargan mucho antes.",
+  "ruta": "/conta/ventas/clientes-y-cuotas/facturar"
+ }
+]
