@@ -1,0 +1,3 @@
+# El alta del cliente ganado; su prueba, en ROLLBACK.
+supabase/migrations/20261226T2100_3b4gtr_alta_del_cliente_ganado.sql
+supabase/staging/sql/20261226_3b4gtr_alta_del_cliente_ganado_prueba.sql

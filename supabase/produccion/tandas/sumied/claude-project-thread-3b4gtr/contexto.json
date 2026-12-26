@@ -1,0 +1,19 @@
+{
+ "_que": "El alta del cliente ganado: dos tablas vacías, un almacén privado, un disparador que nunca frena un pago y funciones; cambia conta_crm_presupuesto_preparar_lineas, que guarda además el servicio de la tarifa. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T17:40Z",
+ "tanda": {
+  "supabase/migrations/20261226T2100_3b4gtr_alta_del_cliente_ganado.sql": "1e3d8998f77adfdc3e404ed50c91f69c"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

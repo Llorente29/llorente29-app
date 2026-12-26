@@ -59,6 +59,7 @@ import { useVecinos } from '@/modules/conta/crm/clientes/ficha/v4/useVecinos'
 import { TiraFicha } from '@/modules/conta/crm/clientes/ficha/v4/TiraFicha'
 import { useSinContabilizar } from '@/modules/conta/crm/clientes/ficha/v4/useSinContabilizar'
 import { PestanasFicha } from '@/modules/conta/crm/clientes/ficha/v4/PestanasFicha'
+import AltaCliente from '@/modules/conta/crm/clientes/ficha/alta/AltaCliente'
 import { AtencionFicha } from '@/modules/conta/crm/clientes/ficha/v4/AtencionFicha'
 import { abrirEscritor } from '@/modules/conta/crm/clientes/ficha/escritor'
 import { useAtencion } from '@/modules/conta/crm/clientes/ficha/v4/useAtencion'
@@ -391,6 +392,7 @@ export default function FichaClientePage() {
           {disp.error && <p className="eq-error" role="alert">{disp.error} Se ven todas las secciones.</p>}
 
           <div className="f4-panel" role="tabpanel" id={`f4-panel-${pestana}`} aria-labelledby={`f4-pest-${pestana}`}>
+            {pestana === 'actividad' && <AltaCliente ctx={ctx} />}
             {pestana === 'actividad' && <AtencionFicha cuenta={ctx.cuenta} partyId={ctx.partyId} ir={ir} otros={otros} atencion={at.atencion} hoy={hoy} error={at.error} alReintentar={at.reintentar} enCurso={tramitesAlDia.length} />}
             {pestana === 'cobros' && (
               <div className="f4-cobros-cab">
@@ -414,6 +416,7 @@ export default function FichaClientePage() {
                 <button type="button" className="eq-boton eq-boton-chico" onClick={() => ocultasDeLaPestana.forEach((s) => irIndice(s.id))}>Mostrar aquí</button>
               </div>
             )}
+            {pestana === 'mas' && <AltaCliente ctx={ctx} siempre />}
             {pestana === 'mas' && <LadoMas ctx={ctx} enlaceCrm={clave.enlaceCrm ?? null} />}
           </div>
         </main>
