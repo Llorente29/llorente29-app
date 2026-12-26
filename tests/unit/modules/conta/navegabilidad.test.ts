@@ -16,8 +16,7 @@ import { INDICE_AJUSTES } from '@/modules/conta/mapa/vistas'
 import { PRODUCTOS } from '@/modules/conta/esqueleto/productos'
 import { ORDENES } from '@/modules/conta/esqueleto/ordenes'
 import { MODULOS, MENU_PERSONA, botonVisible, cintaVisible, modulosVisibles } from '@/modules/conta/nucleo/mapa'
-import { AREAS } from '@/modules/conta/menu/datosMenu'
-import { todosLosBotones } from '@/modules/conta/cinta360/mapaCinta'
+import { AREAS, HOY, INICIO, REVISAR } from '@/modules/conta/menu/datosMenu'
 import { PAGINAS_CRM, PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
 import { PAGINAS_DE_CLIENTES } from '@/modules/conta/crm/buscar/modelo'
 import { AREAS_LIBROS } from '@/modules/conta/libros/navegacion'
@@ -57,7 +56,6 @@ const EXCEPCIONES: Record<string, string> = {
   'libros/diario/diario-resumido': 'el asiento abierto desde el diario resumido',
   'crm/clientes/:cliente': 'ficha: desde CRM › Clientes',
   'crm/equipo/persona/:id': 'ficha: desde CRM › Equipo › Organigrama (árbol y lista)',
-  'crm/equipo/empezar': 'acción del organigrama: el botón «Montar el organigrama» de CRM › Equipo › Organigrama (y Ctrl K del CRM)',
   'ventas/facturas/:facturaId': 'ficha de una factura emitida: desde Ventas › Facturas',
   'libros/:area': 'un área de Libros: abre su primer libro; se entra por cada libro (libros/:area/:accion)',
   // Redirecciones de direcciones viejas.
@@ -80,24 +78,15 @@ const EXCEPCIONES: Record<string, string> = {
   'ajustes/sistema-diseno': 'muestra para el equipo; no se monta en producción',
   // Cuenta A (Facturación y Cobros): no se tocan aquí; encargo en docs/conta/navegabilidad.md.
   'ventas/facturas/revisar': 'cuenta A: Emitidas por revisar, sin camino (encargo pendiente)',
-  'ventas/clientes-y-cuotas/cobro': 'cuenta A: Cuadre del cobro, solo por enlaces (encargo pendiente)',
-  'ventas/clientes-y-cuotas/datos-de-los-clientes': 'cuenta A: Datos de los clientes, desde Clientes (encargo pendiente)',
 }
 
 /**
  * NAV0 · Las rutas que NO tienen un botón en ningún menú y solo se alcanzan por Ctrl K, por una orden o por un enlace
- * dentro de otra pantalla. Medido del código el 18/12 (b5d38f66). SOLO PUEDE ENCOGER: NAV4 las lleva a un botón.
+ * dentro de otra pantalla. Medido del código el 18/12 (b5d38f66). SOLO PUEDE ENCOGER. 26/12 · Con el menú nuevo contado entero, no queda ninguna.
  */
-const SOLO_POR_BUSCADOR: Record<string, string> = {
-  'ajustes/analitica': 'solo Ctrl K (el índice de Ajustes no la lista); NAV4',
-  'compras/pagos/remesas': 'solo Ctrl K y la orden «Remesas de pagos»; NAV4',
-  'ventas/facturas/nueva': 'solo la orden «Nueva factura» (Ctrl K) y el botón + de Facturas de estimación; NAV4',
-  'crm/clientes/duplicados': 'solo un enlace dentro de CRM › Clientes (y su ficha); el CRM está en obras, NAV3',
-  'crm/clientes/campos': 'solo un enlace dentro de CRM › Clientes; el CRM está en obras, NAV3',
-  'crm/clientes/importar': 'solo un enlace dentro de CRM › Clientes y Ctrl K del CRM; el CRM está en obras, NAV3',
-}
+const SOLO_POR_BUSCADOR: Record<string, string> = {}
 /** NAV0 · Su tamaño de hoy. Subirlo se ve en la revisión; la lista solo encoge. */
-const TOPE_SOLO_POR_BUSCADOR = 6
+const TOPE_SOLO_POR_BUSCADOR = 0
 
 const sinConsulta = (r: string): string => r.split('?')[0].replace(/^\/?conta\//, '').replace(/\/+$/, '')
 const casa = (patron: string, ruta: string): boolean => {
@@ -128,12 +117,9 @@ function caminos(): { ruta: string; donde: string }[] {
     if (x.ruta && !x.pruebas) c.push({ ruta: x.ruta, donde: `cinta › ${m.etiqueta} › ${x.etiqueta}` })
   }
   for (const e of MENU_PERSONA) c.push({ ruta: e.ruta, donde: `menú de la persona › ${e.etiqueta}` })
-  // Sumied (21/12) · La cinta verde (sumied_cinta) también es un menú de botones (cinta360/mapaCinta.ts): su Inicio
-  // (Hoy, Resumen, Vencimientos, Bandeja) y su Clientes (Empresas, Ficha 360, Alta, Semáforo) cuentan como entrada.
-  for (const { modulo, boton } of todosLosBotones()) if ((modulo.id === 'inicio' || modulo.id === 'clientes') && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
-  // Sumied (26/12) · El menú nuevo (menu/datosMenu.ts) lo lleva por ahora solo quien lo enciende: de él cuenta lo que nace
-  // con él y no se ve en ningún otro aspecto (Ajustes › Color del programa). Cuando sea el de todos, contará entero.
-  for (const t of AREAS.find((a) => a.id === 'ajustes')!.tarjetas) for (const p of t.pantallas) if (p.id === 'color') c.push({ ruta: p.ruta, donde: `menú nuevo › Ajustes › ${p.nombre}` })
+  // Sumied (26/12) · El menú nuevo (menu/datosMenu.ts), el de todos, cuenta entero.
+  for (const p of [HOY, REVISAR, INICIO]) c.push({ ruta: p.ruta, donde: `menú nuevo › ${p.nombre}` })
+  for (const a of AREAS) for (const t of a.tarjetas) for (const p of t.pantallas) c.push({ ruta: p.ruta, donde: `menú nuevo › ${a.nombre} › ${p.nombre}` })
   for (const p of PAGINAS_CRM) if (p.enMenu !== false) c.push({ ruta: p.ruta, donde: `Nexo › ${p.etiqueta}` })
   for (const p of PAGINAS_DE_CLIENTES) c.push({ ruta: p.ruta, donde: `Ctrl K del CRM › ${p.titulo}` })
   for (const o of ORDENES) if ('ruta' in o.a) c.push({ ruta: o.a.ruta, donde: `Ctrl K › ${o.etiqueta}` })
@@ -222,12 +208,10 @@ function entradas(): { ruta: string; donde: string }[] {
   }
   for (const e of MENU_PERSONA) c.push({ ruta: e.ruta, donde: `menú de la persona › ${e.etiqueta}` })
   for (const p of PAGINAS_CRM_EN_MENU) c.push({ ruta: p.ruta, donde: `Nexo › ${p.etiqueta}` })
-  // Sumied (21/12) · La cinta verde (sumied_cinta) también es un menú de botones (cinta360/mapaCinta.ts): su Inicio
-  // (Hoy, Resumen, Vencimientos, Bandeja) y su Clientes (Empresas, Ficha 360, Alta, Semáforo) cuentan como entrada.
-  for (const { modulo, boton } of todosLosBotones()) if ((modulo.id === 'inicio' || modulo.id === 'clientes') && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
   for (const g of INDICE_AJUSTES) for (const e of g.entradas) c.push({ ruta: e.ruta, donde: `Ajustes › ${e.etiqueta}` })
-  // Sumied (26/12) · Del menú nuevo, lo que nace con él (como en caminos).
-  for (const t of AREAS.find((a) => a.id === 'ajustes')!.tarjetas) for (const p of t.pantallas) if (p.id === 'color') c.push({ ruta: p.ruta, donde: `menú nuevo › Ajustes › ${p.nombre}` })
+  // Sumied (26/12) · El menú nuevo (menu/datosMenu.ts), el de todos, cuenta entero.
+  for (const p of [HOY, REVISAR, INICIO]) c.push({ ruta: p.ruta, donde: `menú nuevo › ${p.nombre}` })
+  for (const a of AREAS) for (const t of a.tarjetas) for (const p of t.pantallas) c.push({ ruta: p.ruta, donde: `menú nuevo › ${a.nombre} › ${p.nombre}` })
   return c
 }
 
