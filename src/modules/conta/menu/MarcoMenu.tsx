@@ -6,7 +6,7 @@
 // de la que se mira. En tableta, el menú se estrecha; en el móvil, se abre con el botón de las tres rayas.
 //
 // Aquí solo se dibuja: QUÉ sale, cómo se llama, dónde va y de qué color está en datosMenu.ts; las cuentas, en modeloMenu.ts;
-// el aspecto, en menu.css. Las pantallas se pintan como en la cinta (CuerpoCinta).
+// el aspecto, en cinta360/menu.css. Las pantallas se pintan como en la cinta (CuerpoCinta).
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
@@ -36,7 +36,7 @@ import { useAbiertas } from './pestanasAbiertas'
 import { alternarFavorita, cambiarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
 import '@/modules/conta/cinta360/cinta360.css'
 import '@/modules/conta/cinta360/gama.css'
-import './menu.css'
+import '@/modules/conta/cinta360/menu.css'
 
 const FAVORITAS = 'favoritas'
 const CLAVE_DENSIDAD = 'sumied:cinta:densidad'
@@ -84,8 +84,9 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   useLayoutEffect(() => {
     const raiz = document.documentElement
     raiz.dataset.cinta = 'si'
+    raiz.dataset.menu = 'nuevo'
     raiz.style.setProperty('--c360-marca', marca)
-    return () => { delete raiz.dataset.cinta; raiz.style.removeProperty('--c360-marca') }
+    return () => { delete raiz.dataset.cinta; delete raiz.dataset.menu; raiz.style.removeProperty('--c360-marca') }
   }, [marca])
 
   const abrirBuscador = useCallback(() => setBuscando(true), [])
@@ -338,7 +339,7 @@ function Faltan({ nombres }: { nombres: readonly string[] }) {
 
 function Persona({ nombre, enCrm, densidad, cambiarDensidad }: { nombre: string | null; enCrm: boolean; densidad: Densidad; cambiarDensidad: (d: Densidad) => void }) {
   const { abierto, setAbierto, alternar, caja, boton } = useDesplegable()
-  // El carril del CRM no sale con este menú (menu.css): su «Tu forma de verlo» se cambia desde aquí.
+  // El carril del CRM no sale con este menú (piel.css): su «Tu forma de verlo» se cambia desde aquí.
   const [forma, cambiarForma] = useForma()
   const otra: Densidad = densidad === 'comoda' ? 'compacta' : 'comoda'
   const enlace = (a: string, texto: string) => <Link role="menuitem" to={rutaConta(a)} onClick={() => setAbierto(false)}>{texto}</Link>

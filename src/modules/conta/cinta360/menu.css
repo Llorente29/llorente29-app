@@ -1,6 +1,6 @@
-/* src/modules/conta/menu/menu.css
+/* src/modules/conta/cinta360/menu.css
  *
- * Sumied (26/12) · El menú nuevo. Las medidas y los colores de las tarjetas vienen de datosMenu.ts (--m-*); el color de la
+ * Sumied (26/12) · El menú nuevo (menu/MarcoMenu.tsx); va aquí porque viste el mismo marco que la cinta. Las medidas y los colores de las tarjetas vienen de datosMenu.ts (--m-*); el color de la
  * marca y sus tonos, de cinta360.css (--c360-*). Tres formas: ordenador (el menú entero), tableta (menos de 1100 px: el menú
  * estrecho, con el nombre debajo del icono) y móvil (menos de 768: el menú se abre con las tres rayas y el panel ocupa toda
  * la pantalla; la página rueda entera, como siempre en el móvil).
@@ -74,7 +74,6 @@
 .m-marco .m-favoritas :is(a, button):hover { background: var(--c360-cinta-fondo); }
 .m-persona-hueco { flex: none; display: flex; align-items: center; gap: 10px; margin-left: auto; }
 .m-marco .c360-persona { background: var(--c360-acento); color: var(--c360-marca); font-size: 12px; font-weight: 800; }
-.m-marco .c360-campana { color: var(--c360-tinta); }
 .m-marco .c360-menu :is(a, button) { font-size: 14px; min-height: 40px; display: flex; align-items: center; width: 100%; }
 
 /* Las pantallas abiertas y las vecinas de la que se mira */
@@ -99,9 +98,6 @@
 
 @media (hover: none) { .m-marco .m-estrella { opacity: 1; } }
 @media (max-width: 1360px) { .m-favoritas a { display: none; } }
-
-/* El CRM trae su carril de iconos: con este menú, sus pantallas ya están en el panel y al lado. El de una ficha (sus apartados) sí se queda. */
-.m-marco .crm-marco:not([data-lateral]) > .crm-lado-hueco { display: none; }
 
 /* Tableta */
 @media (max-width: 1100px) {
