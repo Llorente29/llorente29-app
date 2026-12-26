@@ -5,6 +5,7 @@
 // «por revisar» o un posible duplicado. Lo nuevo de Bitrix24 que aún no tiene cliente sale aparte, sin esconderse
 // (regla 7), con «Dar de alta» en cada uno (CRM24, NuevasDeBitrix.tsx). Bitrix24 nunca cambia desde aquí. El nombre abre
 // la ficha 360 (CRM23). En /conta/crm/clientes.
+import { telefonoBonito, telefonoParaLlamar } from '@/modules/conta/crm/modelo'
 import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -171,7 +172,7 @@ function Fila({ c, susp, banda, alAbrir, alAsomar }: { c: Cliente; susp?: Suspen
       </div>
       <div className="cl-der cl-importe">{c.cobroAlMes !== null && c.cobroAlMes > 0 ? euros(c.cobroAlMes) : <span className="cl-sin">—</span>}</div>
       <div className="cl-contacto crm-attrs">
-        {c.telefono && <Atributo icono={Phone} nombre="Teléfono"><a href={`tel:${c.telefono}`}>{c.telefono}</a></Atributo>}
+        {c.telefono && <Atributo icono={Phone} nombre="Teléfono"><a href={telefonoParaLlamar(c.telefono)}>{telefonoBonito(c.telefono)}</a></Atributo>}
         {c.correo && <Atributo icono={Mail} nombre="Correo"><a href={`mailto:${c.correo}`}>{c.correo}</a></Atributo>}
         {!c.telefono && !c.correo && <span className="cl-sin">Sin contacto en Nexo</span>}
       </div>

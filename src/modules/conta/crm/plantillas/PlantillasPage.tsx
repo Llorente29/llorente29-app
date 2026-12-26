@@ -4,13 +4,13 @@
 // §6.2 y maqueta plantillas_maqueta.html. Lista, crea, edita y archiva las plantillas de `conta_crm_tarea_plantilla` como están
 // hoy (sin base nueva). Regla 7: se ven todas, de más a menos usadas (las archivadas, en su bloque). Regla 8: guardar y archivar
 // dicen en pantalla lo que han hecho. Regla 9: todo con la cuenta.
-// T1b · Píldoras, columnas Se lanza / Versión / En curso / Tocada y el editor en un panel.
+// T1b · Píldoras, columnas Se lanza / En curso / Tocada y el editor en un panel.
 // CRMP1 (Julio, 26/12) · Cuatro pestañas con lo que hay de verdad: De tareas, De serie (el catálogo), Respuestas (las de «/») y Documentos,
 // que se escriben en Embudos. Fuera el menú propio y lo que decía «llegará con…».
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, CalendarDays, Check, ClipboardList, ExternalLink, Info, Lock, Plus, RotateCcw, Search, Send, Star, Trash2, Wallet, X } from 'lucide-react'
+import { Archive, CalendarDays, ClipboardList, ExternalLink, Info, Lock, Plus, RotateCcw, Search, Send, Star, Trash2, Wallet, X } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cabecera, Chip, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
@@ -128,7 +128,7 @@ export default function PlantillasPage() {
               </Vacio>
             ) : !verVivas.length ? <Vacio icono={Search} titulo="Ninguna plantilla coincide">Prueba con otra palabra.</Vacio> : (
               <div className="pt-desplazar"><table className="pt-lista">
-                <thead><tr><th>Plantilla</th><th>Se lanza</th><th>Versión</th><th className="pt-num">En curso</th><th>Tocada</th></tr></thead>
+                <thead><tr><th>Plantilla</th><th>Se lanza</th><th className="pt-num">En curso</th><th>Tocada</th></tr></thead>
                 <tbody>{verVivas.map((p) => <Fila key={p.id} p={p} abrir={abrir} />)}</tbody>
               </table></div>
             )}
@@ -165,18 +165,17 @@ export default function PlantillasPage() {
 
 function Fila({ p, abrir }: { p: PlantillaConUso; abrir: (p: PlantillaConUso) => void }) {
   const pasos = pasosDe(p)
-  const lleva = [pasos === 0 ? 'Solo la tarea' : pasos === 1 ? '1 paso' : `${pasos} pasos`, fraseDePlazo(p.dias_vence), fraseDeUso(p.uso)]
+  const lleva = [...(p.version_actual ? [`Versión ${p.version_actual}`] : []), pasos === 0 ? 'Solo la tarea' : pasos === 1 ? '1 paso' : `${pasos} pasos`, fraseDePlazo(p.dias_vence), fraseDeUso(p.uso)]
   return (
     <tr className="pt-fila" onClick={() => abrir(p)}>
       <td>
         <button type="button" className="pt-nombre" onClick={(e) => { e.stopPropagation(); abrir(p) }} aria-label={`Abrir la plantilla ${p.nombre}`}>
-          <span className="crm-ico crm-c-gris" aria-hidden><Check size={12} strokeWidth={2.6} /></span>{p.nombre}
+          <span className="crm-ico pt-ico" aria-hidden><ClipboardList size={13} /></span>{p.nombre}
         </button>
         {p.pide_aprobacion && <> <Chip tono="ambar">Pide aprobación</Chip></>}
         <div className="pt-lleva">{lleva.join(' · ')}</div>
       </td>
       <td className="pt-chips">{seLanza(p).map((c) => <Chip key={c.texto} tono={c.tono} titulo={c.titulo} icono={c.texto === 'La usa Cobranza' ? Wallet : undefined}>{c.texto}</Chip>)}</td>
-      <td className="pt-apoyo">{p.version_actual ? `v${p.version_actual}` : '—'}</td>
       <td className="pt-num">{p.enCurso.toLocaleString('es-ES')}</td>
       <td className="pt-apoyo">{fraseTocada(p.creado_at)}</td>
     </tr>

@@ -274,3 +274,13 @@ a.bdj-marca { text-decoration: none; }
   .bdj-vistas .bdj-canal { min-height: 40px; }
   .bdj-vistas .bdj-pie { display: flex; justify-content: space-between; align-items: center; padding: 4px var(--s-3) 0; border: 0; }
 }
+
+/* CHW1 · Quien escribe por el chat de la web: si sigue ahí. */
+.bdj-web { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; }
+.bdj-web > span { display: inline-flex; align-items: center; gap: 6px; }
+.bdj-web i { width: 8px; height: 8px; border-radius: 50%; background: var(--s-apoyo); }
+.bdj-web[data-en-linea='true'] i { background: var(--s-ok); }
+.bdj-web a { color: inherit; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bdj-web .bdj-enlace { display: inline-flex; align-items: center; gap: 4px; }
+.bdj-canales:has(> :nth-child(4)) { flex-wrap: wrap; } .bdj-canales:has(> :nth-child(4)) .bdj-canal { flex-basis: 40%; }
+@media (max-width: 640px) { .bdj-responder-pie { flex-wrap: wrap; } .bdj-responder-pie > span { order: -1; flex: 1 0 100%; } }

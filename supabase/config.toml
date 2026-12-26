@@ -621,6 +621,10 @@ verify_jwt = true
 [functions.conta-crm-ficha-resumen]
 verify_jwt = true
 
+# CRMI1 · La IA en las tareas (pasos, resumen y dictado): la llama la pantalla con la sesión de quien pide (lee y apunta con ella).
+[functions.conta-crm-tarea-ia]
+verify_jwt = true
+
 # IAN4 · Los agentes de CRM › Agentes: los llama la pantalla con la sesión de quien pregunta (lee con ella). Contesta por trozos.
 [functions.conta-agentes]
 verify_jwt = true

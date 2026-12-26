@@ -19,6 +19,6 @@ const fecha = (iso: string) =>
 
 /** «Correo del 17/12/2026 10:30 · «IVA 4T»». */
 export function origenTexto(m: { canal: string | null; momento_at: string; asunto: string | null }): string {
-  const canal = m.canal === 'whatsapp' ? 'WhatsApp' : m.canal === 'correo' ? 'Correo' : 'Mensaje'
+  const canal = m.canal === 'whatsapp' ? 'WhatsApp' : m.canal === 'correo' ? 'Correo' : m.canal === 'web' ? 'Chat web' : 'Mensaje'
   return `${canal} del ${fecha(m.momento_at)}${m.asunto ? ` · «${m.asunto}»` : ''}`
 }

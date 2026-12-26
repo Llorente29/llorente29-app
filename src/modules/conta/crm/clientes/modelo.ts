@@ -10,6 +10,7 @@
 
 /** Una fila de conta_crm_cliente_estado con su cliente. */
 import type { ListaExcel } from '@/modules/conta/crm/listas/excel'
+import { normalizarTelefono } from '@/modules/conta/crm/modelo'
 
 export interface FilaEstado {
   party_id: string
@@ -160,9 +161,12 @@ export function buscarClientes(clientes: readonly Cliente[], texto: string): Cli
   if (!t) return [...clientes]
   const palabras = t.split(/\s+/).filter(Boolean)
   const compacto = soloAlfanum(texto)
+  const sinPais = /^\+?[\d\s().-]{9,}$/.test(texto.trim()) ? normalizarTelefono(texto)?.replace(/^\+34/, '') : null
   return clientes.filter((c) => {
     const pajar = sinAcentos([c.nombre, c.correo ?? ''].join(' '))
     if (palabras.every((p) => pajar.includes(p))) return true
+    // «+34 612…» encuentra al que está apuntado sin el 34, y al revés.
+    if (sinPais && c.telefono && normalizarTelefono(c.telefono)?.includes(sinPais)) return true
     return compacto.length >= 3 && [c.nif, c.telefono].some((v) => !!v && soloAlfanum(v).includes(compacto))
   })
 }

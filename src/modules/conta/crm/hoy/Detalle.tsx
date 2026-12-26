@@ -6,6 +6,7 @@
 import { useState } from 'react'
 import { ArrowRight, CalendarClock, CheckCircle2, ExternalLink, Kanban, MessageCircle, Send, User, Wallet } from 'lucide-react'
 import { guardarBorrador, leerBorradorEntero, type Almacen } from '@/modules/conta/crm/borradorModelo'
+import { NOMBRE_CANAL } from '@/modules/conta/crm/web/canales'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import type { PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { Atributo } from '@/modules/conta/crm/piel/Piel'
@@ -34,7 +35,7 @@ export function Detalle({ almacen, cuenta, fila, responsable, ocupado, pasoRef, 
           {responsable.nombre ? <><Cara persona={responsable.persona} nombre={responsable.nombre} tam={18} titulo={false} />{responsable.nombre}{f.responsableBitrix && !f.responsableId ? ' (en Bitrix24)' : ''}</> : <span className="hoy-tenue">Sin responsable</span>}
         </Atributo>
         {f.tarea && <Atributo icono={CalendarClock} nombre="Vence">{f.meta}</Atributo>}
-        {c && <Atributo icono={MessageCircle} nombre="Canal">{c.canal === 'whatsapp' ? 'WhatsApp' : 'Correo'} · {c.contacto}{f.clase === 'mensaje' ? ` · ${f.meta.toLowerCase()}` : ''}</Atributo>}
+        {c && <Atributo icono={MessageCircle} nombre="Canal">{NOMBRE_CANAL[c.canal]} · {c.contacto}{f.clase === 'mensaje' ? ` · ${f.meta.toLowerCase()}` : ''}</Atributo>}
         {ficha && <Atributo icono={Kanban} nombre="Dónde está">{[ficha.embudo, ficha.paso].filter(Boolean).join(' › ') || ficha.objeto} · {f.meta}</Atributo>}
         {f.importe != null && <Atributo icono={Wallet} nombre="Importe">{euros(f.importe)}</Atributo>}
       </div>
@@ -54,7 +55,7 @@ export function Detalle({ almacen, cuenta, fila, responsable, ocupado, pasoRef, 
           {c.registro_id ? (
             <form onSubmit={(e) => { e.preventDefault(); void alContestar(texto).then((ok) => { if (ok) setTexto('') }) }}>
               <textarea ref={respuestaRef} value={texto} onChange={(e) => escribir(e.target.value)} rows={3}
-                placeholder={`Contesta aquí mismo por ${c.canal === 'whatsapp' ? 'WhatsApp' : 'correo'}…`} aria-label="Respuesta" />
+                placeholder={`Contesta aquí mismo por ${c.canal === 'correo' ? 'correo' : c.canal === 'web' ? 'el chat de la web' : 'WhatsApp'}…`} aria-label="Respuesta" />
               <div className="hoy-fila-botones">
                 <button type="button" className="hoy-boton" onClick={alAbrirConversacion}>Abrir conversación</button>
                 <button type="submit" className="hoy-boton hoy-boton-accion" disabled={ocupado || !texto.trim()}><Send size={14} aria-hidden />Enviar</button>

@@ -11,8 +11,9 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
-  ArrowRight, CheckCircle2, Inbox, Kanban, Mail, MessageCircle, Moon, Plus, Rows3, Search, Sun, Users, type LucideIcon,
+  ArrowRight, CheckCircle2, Globe, Inbox, Kanban, Mail, MessageCircle, Moon, Plus, Rows3, Search, Sun, Users, type LucideIcon,
 } from 'lucide-react'
+import { NOMBRE_CANAL } from '@/modules/conta/crm/web/canales'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import type { PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { Ico } from '@/modules/conta/crm/piel/Piel'
@@ -40,7 +41,7 @@ const ASPECTO: Record<string, { icono: LucideIcon; color: ColorCrm }> = {
   'ir:clientes': { icono: Users, color: 'violeta' }, 'ir:chat': { icono: MessageCircle, color: 'verde' }, 'ir:responsablesBitrix': { icono: Users, color: 'turquesa' },
   'ir:sumied': { icono: ArrowRight, color: 'gris' },
   ficha: { icono: Kanban, color: 'violeta' }, tarea: { icono: CheckCircle2, color: 'verde' },
-  whatsapp: { icono: MessageCircle, color: 'verde' }, correo: { icono: Mail, color: 'azul' },
+  whatsapp: { icono: MessageCircle, color: 'verde' }, correo: { icono: Mail, color: 'azul' }, web: { icono: Globe, color: 'turquesa' },
 }
 
 /** Lo escrito, con un respiro de 180 ms antes de preguntar a la base (no una consulta por tecla). */
@@ -100,7 +101,7 @@ export default function Buscador({ cuenta, base, volver, equipo, alHacer, alCerr
         case 'conversacion':
           g.opciones = (convQ.data ?? []).map((c) => ({
             clave: `conv:${c.id}`, tipo: 'conversacion' as const, titulo: c.nombre || c.cliente_nombre || c.contacto,
-            apoyo: [c.canal === 'whatsapp' ? 'WhatsApp' : 'Correo', c.contacto].join(' · '),
+            apoyo: [NOMBRE_CANAL[c.canal], c.contacto].join(' · '),
             derecha: [c.registro_id && susp.porFicha.has(c.registro_id) ? '🔴 Suspendido' : null,
               c.estado === 'sin_contestar' ? 'Sin contestar' : c.estado === 'cerrada' ? 'Cerrada' : 'Contestada'].filter(Boolean).join(' · '),
             apagado: c.estado === 'cerrada', hacer: { ruta: `${base}/crm?conversacion=${c.id}` },
@@ -191,7 +192,7 @@ export default function Buscador({ cuenta, base, volver, equipo, alHacer, alCerr
 
 function Icono({ o }: { o: Opcion }): ReactNode {
   if (o.persona) return <Cara persona={o.persona} tam={24} titulo={false} />
-  const clave = o.tipo === 'conversacion' ? (o.apoyo?.startsWith('WhatsApp') ? 'whatsapp' : 'correo') : o.tipo === 'ficha' || o.tipo === 'tarea' ? o.tipo : o.clave
+  const clave = o.tipo === 'conversacion' ? (o.apoyo?.startsWith('WhatsApp') ? 'whatsapp' : o.apoyo?.startsWith(NOMBRE_CANAL.web) ? 'web' : 'correo') : o.tipo === 'ficha' || o.tipo === 'tarea' ? o.tipo : o.clave
   const a = ASPECTO[clave] ?? { icono: ArrowRight, color: 'gris' as ColorCrm }
   return <Ico icono={a.icono} color={a.color} />
 }

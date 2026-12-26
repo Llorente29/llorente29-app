@@ -218,6 +218,15 @@ const RPC: Record<string, (a: Fila) => unknown> = {
     tablas.firmas.unshift({ ...borrador!, estado: 'enviado', canales: p_canales, enviado_at: new Date().toISOString() }); return { no_pasa: null } },
   conta_crm_firma_sin_efecto: ({ p_firma }) => { Object.assign(tablas.firmas.find((y) => y.id === p_firma)!, { estado: 'anulado', token: null }); return null },
   // EMB8 · Los formularios. ?sinformularios=1: aún no hay ninguno.
+  // CHW1 · El chat de la web.
+  conta_crm_chats_web: () => (tablas.chats ??= []),
+  conta_crm_chat_web_guardar: (a) => {
+    const l = (tablas.chats ??= []), x = a.p as Fila, ya = l.find((c) => c.id === x.id)
+    if (x.quitar) { tablas.chats = l.filter((c) => c !== ya); return x.id }
+    if (ya) Object.assign(ya, x); else l.push({ visitas: 0, ultima_at: null, abierto: true, token: 'c'.repeat(32), ...x, id: 'cw1' })
+    return 'cw1'
+  },
+  conta_crm_chat_web_responder: (a) => { (tablas.conta_crm_canal_mensaje ??= []).push({ id: `mw${tablas.conta_crm_canal_mensaje.length}`, conversacion_id: a.p_conversacion, direccion: 'salida', texto: a.p_texto, estado: 'enviado', momento_at: new Date().toISOString() }); return 'mw' },
   conta_crm_formularios: () => (tablas.formularios ??= p.has('sinformularios') ? [] : [
     { id: 'fo1', nombre: 'Alta de autónomo', titulo: 'Tus datos para el alta', texto: 'Con esto preparamos tu alta. Son dos minutos.', gracias: null, empresa_id: 'e1', embudo_id: 'ven', paso_id: 'v-en_conversacion', responsable_id: 'u3', token: 'a'.repeat(32), activo: true, envios: 7, ultimo_at: dia(-1, 10),
       campos: [['titulo', 'Nombre y apellidos', true], ['nif', 'NIF o NIE', true], ['telefono', 'Teléfono', true], ['correo', 'Correo electrónico', false], ['datos.servicio', '¿Qué necesitas?', true], ['mensaje', '¿Algo más?', false]].map(([campo, etiqueta, obligatorio]) => ({ campo, etiqueta, obligatorio })) },

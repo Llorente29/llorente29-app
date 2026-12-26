@@ -6,6 +6,7 @@
 //     han hecho las automatizaciones.
 //   · Derecha: escribir (nota, tarea, llamada, WhatsApp o correo), lo que hay por hacer y todo lo que ha pasado.
 // Los copiados de Bitrix24 se leen y se les puede escribir y crear tareas; sus datos y su paso se cambian allí.
+import { telefonoParaLlamar } from '@/modules/conta/crm/modelo'
 import { useMemo, useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -94,7 +95,7 @@ export default function FichaCliente({ cuenta, t, cols, campos, fuente, yo, pers
         <div className="cln-cab-linea">
           <button type="button" className="tar-icono tf-cuadro" aria-label="Volver al embudo" title="Volver al embudo (Esc)" onClick={alVolver}><ArrowLeft size={17} /></button>
           <div className="cln-cab-nombre"><h1>{t.nombre}</h1><span>{[t.tipo, `en ${fuente.deBitrix ? `${fuente.nombre}, de Bitrix24` : embudo}`].filter(Boolean).join(', ')}</span></div>
-          {t.telefono ? <a className="tar-boton" href={`tel:${t.telefono}`} onClick={() => ponerEscribir('llamada')}><Phone size={15} aria-hidden />Llamar</a> : null}
+          {t.telefono ? <a className="tar-boton" href={telefonoParaLlamar(t.telefono)} onClick={() => ponerEscribir('llamada')}><Phone size={15} aria-hidden />Llamar</a> : null}
           {t.correo && <button type="button" className="tar-boton" onClick={() => ponerEscribir('correo')}><Mail size={15} aria-hidden />Correo</button>}
           {(t.telefono || t.sinContestar) && <button type="button" className="tar-boton" onClick={() => ponerEscribir('whatsapp')}><MessageCircle size={15} aria-hidden />WhatsApp</button>}
           {!soloLectura && <button type="button" className="tar-boton" onClick={() => setPresupuesto(true)}><FileText size={15} aria-hidden />Presupuesto</button>}

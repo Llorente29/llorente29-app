@@ -15,6 +15,8 @@ import { MiRecordatorio, Repeticion } from '@/modules/conta/crm/tareas/Vuelve'
 import TareaCreadaSola from '@/modules/conta/crm/tareas/TareaCreadaSola'
 import { esAutomatica } from '@/modules/conta/crm/tareas/automatica'
 import { BotonEstado, BotonFecha, BotonPersona, type AbrirCelda, type TareaCorta } from '@/modules/conta/crm/tareas/celdas'
+import ProponerPasos from '@/modules/conta/crm/tareas/ia/ProponerPasos'
+import ResumenIa from '@/modules/conta/crm/tareas/ia/ResumenIa'
 import { Anadir } from '@/modules/conta/crm/tareas/piezasTarea'
 import { diaCorto, estaAbierta, nombreEstado, pasosNumerados, type EstadoTarea } from '@/modules/conta/crm/tareas/modelo'
 
@@ -29,6 +31,8 @@ export default function PanelTarea({ cuenta, id, yo, personas, nombreDe, ocupado
   const puntosQ = useQuery({ queryKey: ['crm', 'tareas', 'puntos', id], queryFn: () => api.leerPuntos(id) })
   const gentesQ = useQuery({ queryKey: ['crm', 'tareas', 'personas', id], queryFn: () => api.leerPersonas(id) })
   const depsQ = useQuery({ queryKey: ['crm', 'tareas', 'deps', id], queryFn: () => api.leerDependencias(id) })
+  // La misma que lee la conversación, para saber cuántos mensajes hay.
+  const charlaQ = useQuery({ queryKey: ['crm', 'comentarios', 'tarea', id], queryFn: () => api.leerComentarios('tarea', id) })
   const cobranzaQ = useQuery({ queryKey: ['crm', 'cobranza', 'mes', id], queryFn: () => cobranzaDeTarea(id) })
   const registro = tareaQ.data?.registro_id ?? null
   const fichaQ = useQuery({ queryKey: ['crm', 'tareas', 'ficha-titulo', registro], queryFn: () => api.leerTituloFicha(registro!), enabled: !!registro, staleTime: 300_000 })
@@ -108,10 +112,12 @@ export default function PanelTarea({ cuenta, id, yo, personas, nombreDe, ocupado
             await api.ponerPunto(cuenta, id, texto, Math.max(0, ...(puntosQ.data ?? []).map((p) => p.orden)) + 1)
             return `Paso añadido: ${texto}.`
           })} />
+          {estaAbierta(estado) && <ProponerPasos cuenta={cuenta} tarea={id} orden={Math.max(0, ...(puntosQ.data ?? []).map((p) => p.orden)) + 1} sinTiempo={t.estimado_min == null} ocupado={ocupado} hacer={hacer} />}
         </section>
       </div>
       <section className="tp-chat" aria-label={`Conversación de la tarea (${nombreEstado(estado)})`}>
         <h3>Conversación</h3>
+        <ResumenIa cuenta={cuenta} tarea={id} charla={charlaQ.data ?? []} />
         <div><ChatDeLaTarea cuenta={cuenta} t={t} personas={personas} yo={yo} /></div>
       </section>
     </aside>
