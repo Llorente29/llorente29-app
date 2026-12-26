@@ -2,7 +2,7 @@
  "_que": "Frango · bloque 6, proveedores y retenciones · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-26T05:50Z",
  "tanda": {
-  "supabase/migrations/20261226T0730_u1005c_frango_proveedores_y_retenciones.sql": "1f212787375eece151271bc7bdc16685"
+  "supabase/migrations/20261226T0730_u1005c_frango_proveedores_y_retenciones.sql": "d94ef54ea9158af1704164b9e7b07186"
  },
  "contexto": {
   "tablas": [],

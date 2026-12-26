@@ -5,7 +5,7 @@
 --
 -- Qué hace: 6 asientos y el nombre de una cuenta.
 --   1        01/01  Facturas de 2025 pagadas en 2026. El asiento 4/17 del 31/12/2025 puso a cero todos los proveedores, cruzando lo que se debía a unos con los asientos
---                   de cuadre que había en la 40000000 (3/2139 y 4/8). Al pagarse en 2026 esas facturas, sus proveedores salen como si hubieran cobrado de más.
+--                   de cuadre que había en la 40000000 (3/2139, 4/8 y 4/11). Al pagarse en 2026 esas facturas, sus proveedores salen como si hubieran cobrado de más.
 --                   17 pagos (9.123,41) casan AL CÉNTIMO con 15 facturas ya apuntadas en 2025 (el de Dixdal del 09/04, por 0,04 menos). Se devuelve a cada proveedor lo que se
 --                   le debía, sin pasar de lo que le quitó el 4/17 (a Magoase, 728,31 de 1.305,48): 8.546,24, contra la 40000000, que es de donde salió.
 --                   Y al revés, RGC Henares: su factura 2/25 (223,85) ya estaba pagada el 06/02/2025.
@@ -117,30 +117,30 @@ begin
   -- LOS ASIENTOS -------------------------------------------------------------------------------------------------------------------------------
   create temp table _fr_cab (n int primary key, fecha date, concepto text, porque text) on commit drop;
   insert into _fr_cab values
-    (1, '2026-01-01', 'Facturas de 2025 que se pagaron en 2026', 'El cierre de 2025 (4/17) puso a cero los proveedores cruzando lo que se les debía con los asientos de cuadre de la 40000000 (3/2139 y 4/8). 17 pagos de enero a abril de 2026 (9.123,41) son de facturas ya apuntadas en 2025: se devuelve a cada proveedor lo que se le debía, hasta lo que le quitó el 4/17 (8.546,24). Y la 2/25 de RGC Henares (223,85), apuntada en 2026, se pagó el 06/02/2025.'),
+    (1, '2026-01-01', 'Facturas de 2025 que se pagaron en 2026', 'El cierre de 2025 (4/17) puso a cero los proveedores cruzando lo que se les debía con los asientos de cuadre de la 40000000 (3/2139, 4/8 y 4/11). 17 pagos de enero a abril de 2026 (9.123,41) son de facturas ya apuntadas en 2025: se devuelve a cada proveedor lo que se le debía, hasta lo que le quitó el 4/17 (8.546,24). Y la 2/25 de RGC Henares (223,85), apuntada en 2026, se pagó el 06/02/2025.'),
     (2, '2026-04-20', 'Retenciones del 1T, a la cuenta con la que se pagaron', 'El 115 (570,00, 3/1236) y el 111 (1.535,85, 3/1235, con 120,00 de profesionales) se cargaron en otra cuenta que la de sus retenciones.'),
     (3, '2026-07-20', 'Retenciones del 2T, a la cuenta con la que se pagaron', 'El 115 (570,00, 3/2916) y el 111 (1.674,59, 3/2175, con 90,00 de profesionales) se cargaron en otra cuenta que la de sus retenciones.'),
     (4, '2026-10-20', 'Retenciones del 3T, a la cuenta con la que se pagaron', 'El 115 (570,00, 3/3215) se cargó en otra cuenta que la de sus retenciones.'),
     (6, '2026-12-21', 'Cobros de la gestoría, a su factura 2026/1/3138', 'Ocho cobros sin factura (3/3373 del 01/12, 40,00; 3/3398 a 3/3404 del 04/12, 363,00) suman los 403,00 de la factura.');
-  create temp table _fr_lin (n int, o int, cuenta text, debe numeric(14,2), haber numeric(14,2), concepto text) on commit drop;
-  insert into _fr_lin
+  create temp table _fr_lin (n int, o int, cuenta text, debe numeric(14,2), haber numeric(14,2), concepto text, modelo text, periodo text) on commit drop;
+  insert into _fr_lin (n, o, cuenta, debe, haber, concepto)
     select 1, (row_number() over (order by p.cuenta, p.dia, p.numero))::int, p.cuenta, 0, p.importe, 'Factura de 2025 ' || p.factura || ', pagada el ' || to_char(p.dia, 'DD/MM/YYYY') from _fr_pago p where p.cuenta <> '40000119';
   insert into _fr_lin values
-    (1, 90, '40000119', 0, 728.31, 'Lo que se debía al cierre de 2025; facturas A-10136 y A-12502, pagadas el 09/02 y el 02/04/2026'),
-    (1, 91, '40000195', 223.85, 0, 'Factura 2/25, pagada el 06/02/2025'),
-    (1, 92, '40000000', 8322.39, 0, 'Asientos de cuadre de 2025 (3/2139 y 4/8), sin documento'),
-    (2, 1, '47510019', 570.00, 0, 'Retenciones del alquiler, enero a marzo'),
-    (2, 2, '47510000', 0, 570.00, 'Modelo 115 del 1T (3/1236)'),
-    (2, 3, '47510015', 120.00, 0, 'Retenciones de profesionales, marzo'),
-    (2, 4, '47510001', 0, 120.00, 'Modelo 111 del 1T (3/1235)'),
-    (3, 1, '47510019', 570.00, 0, 'Retenciones del alquiler, abril a junio'),
-    (3, 2, '47510000', 0, 570.00, 'Modelo 115 del 2T (3/2916)'),
-    (3, 3, '47510015', 90.00, 0, 'Retenciones de profesionales, junio'),
-    (3, 4, '47510001', 0, 90.00, 'Modelo 111 del 2T (3/2175)'),
-    (4, 1, '47510019', 570.00, 0, 'Retenciones del alquiler, julio a septiembre'),
-    (4, 2, '47510000', 0, 570.00, 'Modelo 115 del 3T (3/3215)'),
-    (6, 1, '41000002', 403.00, 0, 'Factura 2026/1/3138'),
-    (6, 2, '55500000', 0, 403.00, 'Cobros del 01/12 y el 04/12');
+    (1, 90, '40000119', 0, 728.31, 'Lo que se debía al cierre de 2025; facturas A-10136 y A-12502, pagadas el 09/02 y el 02/04/2026', null, null),
+    (1, 91, '40000195', 223.85, 0, 'Factura 2/25, pagada el 06/02/2025', null, null),
+    (1, 92, '40000000', 8322.39, 0, 'Asientos de cuadre de 2025 (3/2139, 4/8 y 4/11), sin documento', null, null),
+    (2, 1, '47510019', 570.00, 0, 'Retenciones del alquiler, enero a marzo', '115', '2026-1T'),
+    (2, 2, '47510000', 0, 570.00, 'Modelo 115 del 1T (3/1236)', '115', '2026-1T'),
+    (2, 3, '47510015', 120.00, 0, 'Retenciones de profesionales, marzo', '111', '2026-1T'),
+    (2, 4, '47510001', 0, 120.00, 'Modelo 111 del 1T (3/1235)', '111', '2026-1T'),
+    (3, 1, '47510019', 570.00, 0, 'Retenciones del alquiler, abril a junio', '115', '2026-2T'),
+    (3, 2, '47510000', 0, 570.00, 'Modelo 115 del 2T (3/2916)', '115', '2026-2T'),
+    (3, 3, '47510015', 90.00, 0, 'Retenciones de profesionales, junio', '111', '2026-2T'),
+    (3, 4, '47510001', 0, 90.00, 'Modelo 111 del 2T (3/2175)', '111', '2026-2T'),
+    (4, 1, '47510019', 570.00, 0, 'Retenciones del alquiler, julio a septiembre', '115', '2026-3T'),
+    (4, 2, '47510000', 0, 570.00, 'Modelo 115 del 3T (3/3215)', '115', '2026-3T'),
+    (6, 1, '41000002', 403.00, 0, 'Factura 2026/1/3138', null, null),
+    (6, 2, '55500000', 0, 403.00, 'Cobros del 01/12 y el 04/12', null, null);
 
   -- A ningún proveedor se le devuelve más de lo que le quitó el 4/17.
   if exists (select 1 from (select cuenta, sum(haber - debe) x from _fr_lin where n = 1 group by cuenta) d
@@ -166,7 +166,8 @@ begin
   update public.conta_respaldo_u1005c_frango set entry_id = v_entry where asiento = 5;
 
   for r in select * from _fr_cab order by n loop
-    select jsonb_agg(jsonb_build_object('cuenta', cuenta, 'debe', debe, 'haber', haber, 'comun', true, 'concepto', concepto) order by o) into v_lineas from _fr_lin where n = r.n;
+    select jsonb_agg(jsonb_build_object('cuenta', cuenta, 'debe', debe, 'haber', haber, 'comun', true, 'concepto', concepto)
+             || case when modelo is null then '{}'::jsonb else jsonb_build_object('retencion', jsonb_build_object('modelo', modelo, 'periodo', periodo)) end order by o) into v_lineas from _fr_lin where n = r.n;
     v_entry := (public._journal_entry_proponer(v_e,
       jsonb_build_object('fecha', r.fecha, 'series', 4, 'concepto', r.concepto, 'source_type', 'manual', 'confianza', 'seguro', 'porque', r.porque,
         'razones', jsonb_build_array(jsonb_build_object('decision', 'Encargo de Julio: contabilidad de Frango 2026', 'porque', 'Casado por proveedor, importe y fecha con lo que ya estaba apuntado. No toca resultado ni IVA.'))),
