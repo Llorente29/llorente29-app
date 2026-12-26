@@ -159,7 +159,7 @@ export function docsRecibidasSumied(e: EntradaRecibidas): DocCuadre[] {
       ...(e.marcas?.get(id)?.prorrata || f.vat_prorrata === true ? { prorrata: true } : {}),
       ...(e.marcas?.get(id)?.criterioCaja ? { criterioCaja: true } : {}),   // CAJ1
       ...(e.marcas?.get(id)?.gasto != null ? { gasto: s(Math.abs(e.marcas.get(id)!.gasto!)) } : {}),
-      ...(e.marcas?.get(id)?.ivaGasto != null ? { ivaGasto: s(Math.abs(e.marcas.get(id)!.ivaGasto!)) } : {}),   // COM1
+      ...(e.marcas?.get(id)?.ivaGasto != null ? { ivaGasto: s(e.marcas.get(id)!.ivaGasto!) } : {}),   // COM1; VEN1: con su signo
       ...(nacida ? { gasto: base + cuota + recargo, ivaGasto: cuota + recargo } : {}),
       docId: id, origen: k?.origen ?? 'sumied',
     })
