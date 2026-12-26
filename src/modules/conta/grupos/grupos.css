@@ -1,0 +1,39 @@
+/* src/modules/conta/grupos/grupos.css · Grupos de empresas y sus informes juntos (GRE1) */
+.gr { --gr-borde: var(--c360-borde, #d5dfda); --gr-marca: var(--c360-primario, #0b3d2e); }
+.gr-caja { margin: 0 0 12px; padding: 14px 16px; border: 1px solid var(--gr-borde); border-radius: 12px; background: #fff; }
+.gr-caja header, .gr-caja footer { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.gr-caja header h2 { flex: 1 1 200px; margin: 0; font-size: 17px; font-weight: 600; }
+.gr-caja footer span { flex: 1 1 160px; }
+.gr-fichas { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.gr-fichas li { padding: 4px 10px; border-radius: 8px; background: color-mix(in srgb, var(--gr-marca) 9%, #fff); font-size: 13px; }
+.gr-nombre { display: grid; gap: 4px; margin-bottom: 10px; font-size: 13px; }
+.gr-nombre input, .gr-nuevo input { min-height: 40px; padding: 0 12px; border: 1px solid var(--gr-borde); border-radius: 10px; background: #fff; font: inherit; font-size: 15px; }
+.gr-lista { max-height: 340px; margin: 10px 0; overflow-y: auto; border: 1px solid var(--gr-borde); border-radius: 10px; }
+.gr-lista label { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 12px; cursor: pointer; }
+.gr-lista label + label { border-top: 1px solid color-mix(in srgb, var(--gr-borde) 55%, #fff); }
+.gr-lista label:hover { background: color-mix(in srgb, var(--gr-marca) 5%, #fff); }
+.gr-lista span { flex: 1; min-width: 0; }
+.gr-lista small { color: #56655e; }
+.gr-lista input { width: 18px; height: 18px; accent-color: var(--gr-marca); }
+.gr-lista .gr-nota { padding: 10px 12px; }
+.gr-nuevo { display: flex; flex-wrap: wrap; gap: 8px; }
+.gr-nuevo input { flex: 1 1 220px; max-width: 380px; }
+.gr-nota { margin: 10px 0 0; color: #56655e; font-size: 13px; }
+.gr-aviso { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: #dff1e8; color: #0b5c43; }
+.gr-aviso[data-tono='mal'] { background: #fbe3dd; color: #8c2f21; }
+.gr-cosas ul, .gr-nocasa { margin: 6px 0 0; padding-left: 20px; }
+.gr-nocasa { margin: 0 0 12px; }
+.gr-tabla { margin-bottom: 14px; }
+/* Las cifras, a la derecha: se comparan de arriba abajo. */
+.cx .gr-tabla .s-informe .s-lista-cifra { text-align: right; }
+/* Muchas empresas: la tabla se desliza y el concepto se queda a la vista. */
+.gr-tabla > div { overflow-x: auto; }
+.gr-tabla table { min-width: max-content; width: 100%; }
+.gr-tabla :is(thead, tbody) th:first-child { position: sticky; left: 0; z-index: 1; min-width: 190px; max-width: 380px; background: #fff; white-space: normal; }
+.gr-tabla :is(td, th):last-child { font-weight: 600; }
+@media (max-width: 700px) { .gr-tabla :is(thead, tbody) th:first-child { min-width: 140px; max-width: 156px; padding-inline: 10px 6px; font-size: 13px; }
+  .cx .gr .s-segmento { display: grid; grid-template-columns: 1fr 1fr; height: auto; }
+  .cx .gr .s-segmento button { height: auto; min-height: 44px; border-left: 0; }
+  .cx .gr .s-segmento button:nth-child(even) { border-left: 1px solid var(--gr-borde); }
+  .cx .gr .s-segmento button:nth-child(n + 3) { border-top: 1px solid var(--gr-borde); }
+}

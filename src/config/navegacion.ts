@@ -222,6 +222,10 @@ export const CONTA = {
     adminConfiguracion: 'administracion/configuracion',
     /** E7a · Despacho › Empresas: las empresas del despacho, con su ficha (maqueta E7, estado 3). */
     despachoEmpresas: 'despacho/empresas',
+    /** GRE1 · Los grupos de empresas del despacho y sus informes juntos; el segundo, de la empresa abierta. */
+    grupos: 'despacho/grupos',
+    gruposInformes: 'despacho/grupos/informes',
+    informeGrupo: 'informe-del-grupo',
     /** Sumied (21/12) · Abre la ficha del cliente (la del CRM) de una empresa: `/:empresa`; sin más, la de la empresa activa. */
     fichaCliente: 'despacho/cliente',
     /** Un área de Libros y su primera acción (C05). */
