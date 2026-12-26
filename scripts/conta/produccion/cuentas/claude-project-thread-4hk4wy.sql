@@ -1,11 +1,14 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-4hk4wy.sql
 --
--- TIEMPOS · SOLO LEE. Solo recuentos (T11). La tanda no escribe en ninguna tabla: cambia el cuerpo de compras_mirar (mismo resultado,
--- mira primero a los proveedores con compras abiertas). Antes y después tienen que dar lo mismo.
+-- TIEMPOS · SOLO LEE. La tanda no toca ninguna tabla: cambia el cuerpo de compras_mirar (mismo resultado, mira primero a los
+-- proveedores con compras abiertas). Mide lo que no crece solo: que la función sigue siendo una sola y con la misma firma.
 select clave, valor from (
-  select 1 o, 'proveedores vivos' clave, count(*)::text valor from public.supplier where archived_at is null
+  -- quieta: es una función del catálogo, no una tabla de datos; solo cambia con una migración.
+  select 1 o, 'compras_mirar existe, una sola' clave, case when count(*) = 1 then 'sí' else 'no' end valor
+    from pg_proc where proname = 'compras_mirar' and pronamespace = 'public'::regnamespace
   union all
-  select 2, 'recepciones confirmadas', count(*)::text from public.goods_receipt where status = 'confirmado'
-  union all
-  select 3, 'caminos con pregunta abierta', count(*)::text from public.goods_receipt_path where question is not null and question is distinct from question_closed
+  -- quieta: ídem.
+  select 2, 'compras_mirar devuelve jsonb y lee uuid', case when count(*) = 1 then 'sí' else 'no' end
+    from pg_proc where proname = 'compras_mirar' and pronamespace = 'public'::regnamespace
+     and prorettype = 'jsonb'::regtype and pg_get_function_identity_arguments(oid) = 'p_cuenta uuid'
 ) t order by o;
