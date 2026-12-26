@@ -375,8 +375,8 @@ export async function leerRecibidas(accountId: string, companyId: string, desde:
       base: s(f.tax_base_total), iva: s(f.tax_total), retencion: s(f.withholding_amount), total: s(f.grand_total), concepto: '',
       // REQ3 · Lo que ERP10 lleva al gasto de una traída, si no es la base (compra en recargo: base + I.V.A. + recargo).
       ...(gastoErp10.has(String(f.id)) ? { gastoErp10: conSignoDeAbono(f.doc_kind === 'credit_note', Math.abs(gastoErp10.get(String(f.id))!.gasto)) } : {}),
-      // COM1 · Y la parte que es su I.V.A., que ERP10 lleva en el grupo 19.
-      ...(gastoErp10.get(String(f.id))?.iva ? { ivaGasto: conSignoDeAbono(f.doc_kind === 'credit_note', Math.abs(gastoErp10.get(String(f.id))!.iva)) } : {}),
+      // COM1 · Y la parte que es su I.V.A., que ERP10 lleva en el grupo 19. VEN1 · Con su signo: en una con descuentos puede restar.
+      ...(gastoErp10.get(String(f.id))?.iva ? { ivaGasto: conSignoDeAbono(f.doc_kind === 'credit_note', gastoErp10.get(String(f.id))!.iva) } : {}),
       recibida: {
         introducida: txt(f.created_at)?.slice(0, 10) ?? null, aprobada: txt(f.approved_at)?.slice(0, 10) ?? null, vence: txt(f.due_date), pagada: txt(f.paid_at),
         medio: txt(f.paid_method) ?? txt(f.payment_method), documento: txt(f.raw_document_url), proveedorId: txt(f.supplier_id), recargo: s(f.surcharge_total),

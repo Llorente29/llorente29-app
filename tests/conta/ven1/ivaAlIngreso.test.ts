@@ -3,6 +3,8 @@
 import { describe, expect, it } from 'vitest'
 import { emitidaDeApi } from '../../../supabase/functions/_shared/erp10IngresosTraer'
 import { sinIvaEnIngresos } from '../../../supabase/functions/_shared/erp10EstimacionTraer'
+import { librosDelFichero } from '../../../supabase/functions/_shared/erp10Libros'
+import { nombreDeCampo, valorEnPalabras } from '../../../src/modules/conta/erp10/cuadreVista'
 import { comparar, deFilaErp10 } from '../../../supabase/functions/_shared/erp10Cuadre'
 import { casillas303Libro } from '../../../supabase/functions/_shared/erp10Cuadre303'
 import { libro130, type Datos130 } from '../../../supabase/functions/_shared/erp10Cuadre130'
@@ -42,6 +44,13 @@ describe('VEN1 · lo que se manda a la base', () => {
     expect(f.grupos).toEqual([{ grupo: '01', importe: 10.91 }, { grupo: '02', importe: 10 }])
     expect(f.iva_ingreso).toBe(4.39)
   })
+  it('del fichero de ERP10, igual que de la API', () => {
+    const r = { ANO: 2031, EMP: 1, ACT: 1, NUM: 7, FEC: 20311130, CLI: 1, NUMFAC: 'INV-7', BAS1: 20.91, IVA1: 21, CUO1: 4.39, TOT: 25.3, ING: '01', IMPI1: 20.91, ING2: '06', IMPI2: 4.39 }
+    const de = (o: object) => librosDelFichero((n) => (n === '009' ? [{ ...r, ...o }] : [])).emitidas[0]
+    expect(de({})).toMatchObject({ grupo: '01', iva_ingreso: 4.39 })
+    expect(de({}).grupos).toBeUndefined()
+    expect('iva_ingreso' in de({ ING2: '', IMPI2: 0 })).toBe(false)
+  })
   it('si no cuadra al céntimo, tal cual: la base la para', () => {
     const f = emitidaDeApi(fila({ ImporteIngreso2: 4.38 })).fila!
     expect('iva_ingreso' in f).toBe(false)
@@ -62,6 +71,11 @@ describe('VEN1 · el cuadre con ERP10', () => {
     expect(comparar([e], [e])).toEqual([])
     expect(comparar([{ ...e, ivaIngreso: undefined }], [e]).map((x) => x.campo)).toContain('iva_ingreso')
     expect(traidaParaElLibro({ id: 't1', ejercicio: 2031, numero: 7, factura: 'INV-7', fecha: '2031-11-30', base: 20.91, iva: 4.39, recargo: 0, retencion: 0, total: 25.3, tramos: [], iva_ingreso: 4.39 }).ivaIngreso).toBe(439)
+  })
+  it('la pantalla del cuadre lo dice con palabras y en euros', () => {
+    expect(nombreDeCampo('iva_ingreso')).toBe('I.V.A. que cuenta como ingreso')
+    expect(valorEnPalabras('439', 'iva_ingreso', 1)).toContain('4,39')
+    expect(valorEnPalabras('-272', 'iva_gasto', 1)).toContain('2,72')
   })
   it('una compra con descuento: la cuota va con su signo en los tramos y resta en la 29', () => {
     const d = deFilaErp10('recibida', { Ejercicio: 2031, Actividad: 1, Numero: 9, Fecha: 20311015, NombreProveedor: 'PROVEEDOR INVENTADO', CifProveedor: 'B00000000', NumeroFactura: 'INV-9', TipoFactura: 1,
