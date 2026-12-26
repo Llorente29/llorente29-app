@@ -15,14 +15,14 @@
 // cada dirección exista y que no haya dos ids iguales.
 
 import {
-  AlarmClock, Armchair, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Award, BadgeCheck, Banknote, Bell, BellRing, Bike,
+  AlarmClock, Armchair, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Award, BadgeCheck, Banknote, Bell, BellRing, Bike, Blocks,
   BookMarked, BookOpen, Bot, Boxes, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock,
   CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartNetwork, ChartPie, CircleCheck, CircleMinus, CirclePlus, CircleUser,
   ClipboardCheck, ClipboardList, Clock, Contact, Copy, CreditCard, DatabaseBackup, DoorOpen, Download, EqualApproximately, Eye,
   FileBadge, FileClock, FileCode, FileDown, FilePenLine, FilePlus, FileQuestionMark, FileSpreadsheet, FileUp, Files, Filter,
   Folder, FolderMinus, FolderOpen, FolderPlus, Gauge, GitCompare, GraduationCap, Hand, HandCoins, HandHelping, Handshake, Hash, History,
   Hourglass, House, IdCard, Inbox, KeyRound, Landmark, Layers, LayoutDashboard, LayoutTemplate, ListChecks, ListTodo, ListTree,
-  Lock, Mail, MailCheck, MapPin, MessageCircle, MessagesSquare, NotebookPen, Package, PackageCheck, Palette, Pencil, Percent,
+  Lock, Mail, MailCheck, MapPin, MessageCircle, MessagesSquare, Network, NotebookPen, Package, PackageCheck, Palette, Pencil, Percent,
   PiggyBank, QrCode, Radio, Receipt, ReceiptText, Repeat, Scale, ScanEye, Scissors, SearchCheck, Settings, Settings2, Shield,
   ShieldCheck, ShoppingBag, Sigma, Signpost, SlidersHorizontal, Smartphone, Sparkles, Split, SquarePen, Stamp, Sun, Table2, Tablet, Tags,
   TrafficCone, Trash2, TreePalm, TrendingDown, TrendingUp, Upload, UserCog, UserPlus, Users, UsersRound, Wallet, WandSparkles, Link
@@ -135,6 +135,10 @@ export const AREAS: readonly Area[] = [
       { id: 'semaforo', nombre: 'Semáforo de autónomos', icono: TrafficCone, ruta: 'despacho/semaforo-autonomos' },
       { id: 'certificados', nombre: 'Certificados de clientes', icono: BadgeCheck, ruta: 'despacho/certificados' },
     ] },
+    { titulo: 'Grupos', tipo: 'consultar', soloDespacho: true, pantallas: [
+      { id: 'grupos', nombre: 'Grupos de empresas', icono: Network, ruta: 'despacho/grupos', segun: true },
+      { id: 'gruposInformes', nombre: 'Informes del grupo', icono: Blocks, ruta: 'despacho/grupos/informes', segun: true },
+    ] },
     { titulo: 'Altas y bajas', tipo: 'trabajar', soloDespacho: true, pantallas: [
       { id: 'alta', nombre: 'Alta', icono: UserPlus, ruta: 'alta' },
       { id: 'importarEmpresa', nombre: 'Importar una empresa', icono: Download, ruta: 'administracion/importacion-empresa', segun: true },
@@ -242,6 +246,7 @@ export const AREAS: readonly Area[] = [
       { id: 'estResultados', nombre: 'Pérdidas y ganancias', icono: ChartLine, ruta: 'estimacion/cuenta-resultados', solo: 'estimacion' },
       { id: 'estRegistroVentas', nombre: 'Registro de ventas e ingresos', icono: FileUp, ruta: 'estimacion/registro-ventas', solo: 'estimacion', segun: true },
       { id: 'estRegistroCompras', nombre: 'Registro de compras y gastos', icono: FileDown, ruta: 'estimacion/registro-compras', solo: 'estimacion', segun: true },
+      { id: 'informeGrupo', nombre: 'Informes del grupo', icono: Blocks, ruta: 'informe-del-grupo', segun: true },
     ] },
     { titulo: 'Libros de IVA', tipo: 'impuestos', pantallas: [
       { id: 'libroIva', nombre: 'Libro de IVA', icono: Percent, ruta: 'libros/registro/libro-iva', solo: 'plan_general', segun: true },
@@ -437,7 +442,7 @@ export const AREAS: readonly Area[] = [
 /** De qué área es cada zona de direcciones cuando la pantalla abierta no está en el menú (una ficha, un detalle). */
 export const ZONAS: Readonly<Record<string, string>> = {
   crm: 'crm', despacho: 'clientes', administracion: 'despacho', 'ventas/clientes-y-cuotas': 'despacho', renta: 'clientes',
-  libros: 'contabilidad', plan: 'contabilidad', estimacion: 'contabilidad', listados: 'contabilidad',
+  libros: 'contabilidad', 'informe-del-grupo': 'contabilidad', plan: 'contabilidad', estimacion: 'contabilidad', listados: 'contabilidad',
   ventas: 'facturas', compras: 'facturas', facturacion: 'facturas', documentos: 'facturas', 'clientes-y-proveedores': 'facturas',
   bancos: 'bancos', impuestos: 'impuestos', laboral: 'personal', 'inicio/documentos': 'documentos', ajustes: 'ajustes',
 }

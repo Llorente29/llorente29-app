@@ -110,6 +110,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     recibosCobros: 'clientesCuotas.recibosCobros',
     importarEmpresa: 'despacho',
     despachoEmpresas: 'despacho', // E7a · Despacho › Empresas (08/12)
+    grupos: 'despacho', gruposInformes: 'despacho', informeGrupo: 'contabilidad.listados', // Los grupos de empresas (26/12)
     fichaCliente: null, // Sumied (21/12) · Paso a la ficha del cliente (la del CRM): cinta › Clientes › Ficha 360 y Hoy
     eliminarEmpresa: 'despacho',
     // E5b · Definiciones › Parámetros.

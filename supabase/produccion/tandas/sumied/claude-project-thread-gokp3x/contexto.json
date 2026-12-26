@@ -1,0 +1,52 @@
+{
+ "_que": "GRE1 · los grupos de empresas y sus informes juntos · contexto sacado de las definiciones de main el 26/12/2026 (esta sesión no lee producción: lo mide el ensayo). Solo añade: dos tablas y ocho funciones, y su sitio en la lista de permisos. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
+ "medido": "2026-12-26T10:30Z",
+ "tanda": {
+  "supabase/migrations/20261226T1400_gokp3x_gre1_grupos_de_empresas.sql": "f2fda770149f235294495785975eb762",
+  "supabase/migrations/20261226T1405_gokp3x_gre1_en_su_modulo.sql": "e06f13dbc43f3aaaf2bf7c813fa8d6f9"
+ },
+ "contexto": {
+  "tablas": [
+   "public.accounts",
+   "public.company",
+   "public.company_account",
+   "public.company_account_link",
+   "public.conta_acceso",
+   "public.conta_despacho_empresa",
+   "public.conta_acceso_recurso",
+   "public.annual_accounts_choice",
+   "public.annual_accounts_mapping",
+   "public.fiscal_year",
+   "public.fiscal_year_closing",
+   "public.journal_line",
+   "public.party",
+   "public.supplier",
+   "public.tax_return",
+   "public.tax_return_box",
+   "public.user_profiles"
+  ],
+  "funciones": [
+   "public._acc_clasificar()",
+   "public._conta_303_estimacion(uuid)",
+   "public._conta_303_libro_por_casilla(uuid,integer,text)",
+   "public._conta_303_simplificada(uuid)",
+   "public._conta_es_de_la_cuenta(uuid)",
+   "public._conta_es_mi_despacho(uuid)",
+   "public._conta_mi_despacho()",
+   "public._conta_nif_clave(text)",
+   "public.conta_despacho_clientes(uuid)",
+   "public.conta_impuesto_303_prorrata(uuid,integer,text)",
+   "public.conta_impuesto_303_regularizacion(uuid,integer,text)",
+   "public.conta_impuesto_cadencia_de(uuid,text)",
+   "public.conta_saldos_cuentas(uuid,date,date,boolean)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

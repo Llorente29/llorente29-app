@@ -771,6 +771,21 @@
   "chico": true
  },
  {
+  "id": "informeGrupo",
+  "etiqueta": "Informes del grupo",
+  "icono": "acumulados",
+  "ruta": "informe-del-grupo",
+  "prefijos": [
+   "informe-del-grupo"
+  ],
+  "soloAlguna": [
+   "asesoria",
+   "gestoria"
+  ],
+  "pestana": "Informes del grupo",
+  "chico": true
+ },
+ {
   "id": "balance",
   "etiqueta": "Balance oficial",
   "icono": "estados",
@@ -1133,6 +1148,21 @@
    "estimacion/cuenta-resultados"
   ],
   "pestana": "Cuenta de resultados"
+ },
+ {
+  "id": "informeGrupo",
+  "etiqueta": "Informes del grupo",
+  "icono": "acumulados",
+  "ruta": "informe-del-grupo",
+  "prefijos": [
+   "informe-del-grupo"
+  ],
+  "soloAlguna": [
+   "asesoria",
+   "gestoria"
+  ],
+  "pestana": "Informes del grupo",
+  "chico": true
  },
  {
   "id": "est.estRegistroVentas",
@@ -1788,6 +1818,26 @@
    "despacho/semaforo-autonomos"
   ],
   "pestana": "Semáforo de autónomos"
+ },
+ {
+  "id": "gruposEmpresas",
+  "etiqueta": "Grupos de empresas",
+  "icono": "empresa",
+  "ruta": "despacho/grupos",
+  "prefijos": [
+   "despacho/grupos"
+  ],
+  "pestana": "Grupos de empresas"
+ },
+ {
+  "id": "gruposInformes",
+  "etiqueta": "Informes del grupo",
+  "icono": "acumulados",
+  "ruta": "despacho/grupos/informes",
+  "prefijos": [
+   "despacho/grupos/informes"
+  ],
+  "pestana": "Informes del grupo"
  },
  {
   "id": "notificacionesDespacho",

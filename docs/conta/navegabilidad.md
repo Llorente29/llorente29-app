@@ -74,6 +74,9 @@ Rutas de pantalla (sin parámetro), con sus caminos. B = barra lateral, C = cint
 | crm/clientes/importar | — | — | **no** | Clientes del CRM («Importar») |
 | crm/clientes/campos | — | — | **no** | **ninguno** |
 | despacho/notificaciones (NOT1) | Despacho › Certificados › Notificaciones | sí | sí | Inicio › Avisos, Fiscal › Hacienda, ficha del cliente y sus avisos |
+| despacho/grupos (GRE1) | Clientes › Grupos › Grupos de empresas; Despacho › Empresas | sí | sí | — |
+| despacho/grupos/informes (GRE1) | Clientes › Grupos › Informes del grupo; Despacho › Empresas | sí | sí | «Ver informes» de cada grupo |
+| informe-del-grupo (GRE1) | Contabilidad › Consultar › Informes del grupo | sí | sí (solo en un despacho) | — |
 | despacho/certificados | — | — | **no** | Notificaciones («Certificados y apoderamientos») y ficha del cliente |
 | renta (la mesa, REN3) | Renta › Declaraciones [renta] | sí | sí | Ficha del cliente › Renta; un aviso del CRM sobre una renta |
 | renta/ejemplos | Renta › Ejemplos inventados [renta] | sí | sí | La mesa, para quien no lleva Renta |
