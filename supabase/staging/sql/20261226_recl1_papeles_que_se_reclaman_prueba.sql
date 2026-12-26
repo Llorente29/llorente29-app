@@ -57,7 +57,8 @@ begin
 end $$;
 
 -- 1
-select pg_temp.soy('c01a0000-0000-4000-8000-0000000000a1'); set local role authenticated;
+select pg_temp.soy('c01a0000-0000-4000-8000-0000000000a1');
+set local role authenticated;
 do $$
 declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; r jsonb;
 begin
@@ -84,9 +85,11 @@ begin
 end $$;
 
 -- 2
-select pg_temp.soy('c01a0000-0000-4000-8000-0000000000a6'); set local role authenticated;
+select pg_temp.soy('c01a0000-0000-4000-8000-0000000000a6');
+set local role authenticated;
 select pg_temp.no('2a · la empleada no los enciende', $q$select public.conta_crm_papeles_poner('c01a0000-0000-4000-8000-00000000000a', true, 5, 7, 2, 'https://app.ejemplo.test', 0)$q$, '42501');
-reset role; select pg_temp.soy('c01a0000-0000-4000-8000-0000000000a1'); set local role authenticated;
+reset role; select pg_temp.soy('c01a0000-0000-4000-8000-0000000000a1');
+set local role authenticated;
 select pg_temp.no('2b · con otra cuenta de clientes, se enseña otra vez', $q$select public.conta_crm_papeles_poner('c01a0000-0000-4000-8000-00000000000a', true, 5, 7, 2, 'https://app.ejemplo.test', 9)$q$, '40001');
 select public.conta_crm_papeles_poner('c01a0000-0000-4000-8000-00000000000a', true, 5, 7, 2, 'https://app.ejemplo.test', 0);
 reset role; select pg_temp.soy('');
@@ -168,7 +171,8 @@ begin
 end $$;
 
 -- 8
-select pg_temp.soy('c01a0000-0000-4000-8000-0000000000a1'); set local role authenticated;
+select pg_temp.soy('c01a0000-0000-4000-8000-0000000000a1');
+set local role authenticated;
 do $$
 declare a constant uuid := 'c01a0000-0000-4000-8000-00000000000a'; r jsonb; d jsonb; x uuid;
 begin
@@ -193,7 +197,8 @@ begin
   perform pg_temp.no('9b · ni el enlace', format('select public.conta_crm_papeles_entrar(%L)', (select t from r1 where k = 'token')), '42501');
   perform pg_temp.no('9c · ni las tablas', 'select * from public.conta_crm_papeles_reclamo', '42501');
 end $$;
-reset role; select pg_temp.soy('c01b0000-0000-4000-8000-0000000000b1'); set local role authenticated;
+reset role; select pg_temp.soy('c01b0000-0000-4000-8000-0000000000b1');
+set local role authenticated;
 select pg_temp.no('9d · B no ve lo de A', $q$select public.conta_crm_papeles_pendientes('c01a0000-0000-4000-8000-00000000000a')$q$, '42501');
 select pg_temp.no('9e · ni lo cuenta', $q$select public.conta_crm_papeles_cuantos('c01a0000-0000-4000-8000-00000000000a', 5, 7, 2)$q$, '42501');
 select pg_temp.no('9f · ni lo enciende', $q$select public.conta_crm_papeles_poner('c01a0000-0000-4000-8000-00000000000a', false, 5, 7, 2, 'https://app.ejemplo.test', null)$q$, '42501');

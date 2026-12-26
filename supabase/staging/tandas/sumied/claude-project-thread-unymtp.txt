@@ -1,0 +1,4 @@
+# recl1 · los documentos pedidos se reclaman solos; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261226T2200_unymtp_recl1_papeles_que_se_reclaman.sql
+supabase/migrations/20261226T2205_unymtp_recl1_la_tarea_espera.sql
+supabase/staging/sql/20261226_recl1_papeles_que_se_reclaman_prueba.sql

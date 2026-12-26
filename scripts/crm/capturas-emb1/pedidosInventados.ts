@@ -20,10 +20,14 @@ const d = {
     { id: 'h2', party_id: 'pp-estudio', nombre: 'Estudio Hipotético SL', numero: 1, para: 'estudio@ejemplo.invalid', at: dia(-5), estado: 'fallido', fallo: 'no existe' },
   ],
 }
+/** Para la ficha: lo que el despacho pide siempre a sus clientes y cómo está. */
+const requerido = (id: string, nombre: string, estado: string): Fila => ({ id, nombre, tipo_cliente: null, caduca_meses: null, estado, archivo_id: null, caduca_el: null, pedido_at: null })
 const una = (id: unknown) => d.peticiones.find((x) => x.id === id)!
 const quitar = (id: unknown) => { d.peticiones.splice(d.peticiones.indexOf(una(id)), 1) }
 const toca = (aLos: number) => d.peticiones.filter((x) => x.estado === 'esperando' && Date.parse(x.creada_at as string) < Date.parse(dia(-aLos)) + 1000 && (!x.toca_at || Date.parse(x.toca_at as string) < Date.now())).length
 export const RPC_PEDIDOS: Record<string, (a: Fila) => unknown> = {
+  conta_crm_documentos_cliente: () => ({ tipo_cliente: 'sociedad', requeridos: [requerido('r1', 'DNI del administrador', 'falta'), requerido('r2', 'Escritura de constitución', 'falta')], archivos: [], peticiones: [], para: 'taller@ejemplo.invalid', registro_id: null, puede_ajustar: true }),
+  conta_crm_papeles_pedir: (a) => { (window as unknown as { pedido: Fila }).pedido = a; return { id: 'x', para: 'taller@ejemplo.invalid', pedidos: 3, texto: 'Enviado a taller@ejemplo.invalid: 3 documentos.' } },
   conta_crm_papeles_pendientes: () => structuredClone(d),
   conta_crm_papeles_como: () => structuredClone(d),
   conta_crm_papeles_cuantos: ({ p_a_los }) => toca(p_a_los as number),
