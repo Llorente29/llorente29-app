@@ -113,6 +113,9 @@ Deno.serve(async (req: Request): Promise<Response> => {
       headers: {
         "Authorization": `Bearer ${resendKey}`,
         "Content-Type": "application/json",
+        // AVI1 (26/12): la cola reintenta si pg_net tarda en contestar y el correo
+        // ya había salido. Con la misma clave, Resend no lo manda otra vez (24 h).
+        ...(body.alerta_id ? { "Idempotency-Key": `alerta-${body.alerta_id}-${body.creado_at ?? ""}` } : {}),
       },
       body: JSON.stringify({
         from: FROM,
