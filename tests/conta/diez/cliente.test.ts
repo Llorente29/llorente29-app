@@ -61,6 +61,12 @@ describe('frenos', () => {
     expect(al.a.caidas).toHaveLength(1)
   })
 
+  it('FRC1 · corregir un asiento (PUT) no sale a ninguna base real, ni pidiéndolo dos veces', async () => {
+    const real = await montar(undefined, { escribir: true, escribirEnReal: true }, 'C0008')
+    await expect(real.c.corregirAsiento({ Ejercicio: '2026', Serie: '2', Documento: 1, Fecha: 20261222, Detalles: [] })).rejects.toThrow(/solo en C0009/)
+    const sin = await montar(undefined, {})
+    await expect(sin.c.corregirAsiento({ Ejercicio: '2026', Serie: '2', Documento: 1, Fecha: 20261222, Detalles: [] })).rejects.toThrow(/no está pedido/)
+  })
   it('escribir hay que pedirlo, y en C0008 pedirlo dos veces', async () => {
     const asiento = { Ejercicio: '2026', Serie: 'FOLVY', Fecha: 20261001, Detalles: [{ Cuenta: '62900000', Debe: 1 }, { Cuenta: '57000000', Haber: 1 }] }
     const { c } = await montar()

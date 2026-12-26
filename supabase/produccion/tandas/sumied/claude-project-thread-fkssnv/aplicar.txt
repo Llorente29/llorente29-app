@@ -1,0 +1,5 @@
+# FRC3 · Los 14 documentos de Frango que faltan en Cegid, por la conexión. Rama claude/project-thread-fkssnv. CON LAS FUNCIONES DE FRC2 (#1775) YA DESPLEGADAS.
+#
+#   1500  ENCIENDE los abonos por la conexión en Frango y SUELTA 14 envíos que estaban parados. No manda nada: lo hace la cola, que antes mira en Cegid que no estén.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fkssnv.sql
+supabase/migrations/20261226T1500_fkssnv_frc3_frango_soltar_catorce.sql

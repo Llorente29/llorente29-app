@@ -169,7 +169,7 @@ export function facturaDeLaConexion(f: FacturaT, libro: Libro, ejercicio: string
   const sn = libro === 'expedidas' ? serieYNumero(f.numero) : { serie: null, numeroSolo: null }
   return {
     numero: f.numero, serie: sn.serie, numeroSolo: sn.numeroSolo, expedicion, operacion: iso(f.fechaOperacion), periodo: trimestre, ejercicio,
-    nif: normalizarNif(f.nif) || null, nombre: limpiar(f.nombre), tipoFactura: f.claveTipo, tramos: f.tramos.map((t) => ({ ...t })),
+    nif: normalizarNif(f.nif) || null, nombre: limpiar(f.nombre), tipoFactura: f.claveTipo, tipoErp: f.tipoErp, tramos: f.tramos.map((t) => ({ ...t })),
     base: f.tramos.reduce((s, t) => s + t.base, 0), cuota: f.tramos.reduce((s, t) => s + t.cuota, 0), total: f.total,
     retencion: f.retencion ? { ...f.retencion } : null, ...(f.retencion ? { totalSinRetencion: true } : {}),
   }

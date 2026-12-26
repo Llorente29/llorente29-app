@@ -1,0 +1,23 @@
+{
+ "_que": "FRC3 · los 14 documentos de Frango que faltan, a Cegid por la conexión. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T10:50Z",
+ "tanda": {
+  "supabase/migrations/20261226T1500_fkssnv_frc3_frango_soltar_catorce.sql": "5c77bf42874ddd6a77ccd3436e9f120c"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_erp10_envio",
+   "public.conta_erp10_salida_empresa",
+   "public.journal_line"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

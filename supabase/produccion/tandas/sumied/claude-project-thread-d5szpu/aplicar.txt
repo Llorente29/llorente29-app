@@ -1,0 +1,4 @@
+# SOC4 · Crear una sociedad ya no enlaza y borra los proveedores del despacho. Rama claude/project-thread-d5szpu. Se ensaya y se aplica desde main, antes de fusionar.
+#   1420  CAMBIA company_chart_activate (nulo = sin proveedores; con true o false, igual) y conta_alta_sociedad_empresa (lo pide así). No toca filas. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
+supabase/migrations/20261226T1420_d5szpu_soc4_alta_sin_enlazar_proveedores.sql

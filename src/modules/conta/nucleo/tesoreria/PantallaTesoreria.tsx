@@ -36,6 +36,8 @@ import { bancos as nucleo } from '@/modules/conta/services/bancosService'
 import { fechaEscrita, fechaVista } from '../ficha/teclas'
 import { useUltimo } from '../ficha/useUltimo'
 import { Barra, Bloque, Casilla, Ventana } from '../piezas/Ventana'
+import { EnLaBarra } from '@/modules/conta/piel/barraPartida/BarraPartida'
+import { Boton } from '@/modules/conta/piel/piezas'
 import { CasillaLupa } from '../piezas/Lupa'
 import { ConDocumento, DocumentoDerecha } from '../piezas/Documento'
 import { Lineas, type Columna } from '../piezas/Lineas'
@@ -359,7 +361,7 @@ export default function PantallaTesoreria() {
         nuevo={{ hacer: () => { setNuevo(true); setEd(lineaVacia()); setNuevoFecha(hoy); enfocar('#ts-ed-fecha') }, titulo: 'Otro movimiento (el que no vino en el extracto)' }}
         anterior={{ hacer: () => elegir(Math.max(0, sel - 1)), puede: !nuevo && sel > 0, titulo: 'El movimiento de antes (Ctrl ↑)' }}
         siguiente={{ hacer: () => elegir(Math.min(movs.length - 1, sel + 1)), puede: !nuevo && sel < movs.length - 1, titulo: 'El movimiento de después (Ctrl ↓)' }}
-        documento={{ hacer: () => enfocar('.kp-documento-barra button'), hay: !!(factura.datos || m?.ticket), titulo: factura.datos ? `Factura ${factura.datos.numero}` : m?.ticket ? 'El justificante' : 'Sin documento' }}
+        documento={{ hacer: () => enfocar(':is(.kp-documento-barra, .pl-bp-doc) button'), hay: !!(factura.datos || m?.ticket), titulo: factura.datos ? `Factura ${factura.datos.numero}` : m?.ticket ? 'El justificante' : 'Sin documento' }}
         extra={<>
           <button type="button" className="kp-barra-mas" data-boton="conciliar-ahora" disabled={pasada.pasando} onClick={pasada.conciliarAhora}
             title="Sumied mira lo pendiente de todos los bancos: casa lo seguro y te propone el resto, en ámbar">{pasada.pasando ? 'Conciliando…' : 'Conciliar ahora'}</button>
@@ -420,6 +422,11 @@ export default function PantallaTesoreria() {
   return (
     <div className="ts" data-prueba="tesoreria-nucleo" aria-busy={cargando || undefined}>
       <Ventana id="ts" titulo="Introducción de asientos por tesorería" pestanas={['Movimientos']} alCerrar={pestana?.cerrar}>
+        {m && (
+          <EnLaBarra hueco="accion" soloEnBarra>
+            <Boton tipo="primario" tecla="Ctrl ↵" disabled={!escribe || ocupado} onClick={contabilizarLinea} data-prueba="contabilizar-tesoreria">{asientoSel ? 'Guardar el cambio' : 'Contabilizar'}</Boton>
+          </EnLaBarra>
+        )}
         <ConDocumento minimo={MINIMO_PANTALLA} persona={accountId && cuentaConta.userId ? { cuenta: accountId, usuario: cuentaConta.userId } : null}
           izquierda={izquierda}
           derecha={<DocumentoDerecha

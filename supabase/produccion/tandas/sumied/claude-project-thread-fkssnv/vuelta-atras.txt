@@ -1,0 +1,3 @@
+# FRC3 · la vuelta atrás: los envíos que no hayan salido, parados como estaban, y los abonos de Frango, apagados.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fkssnv.sql
+supabase/vuelta-atras/20261226T1500_fkssnv_frc3_frango_soltar_catorce.down.sql

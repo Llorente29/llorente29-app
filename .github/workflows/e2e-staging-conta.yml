@@ -30,7 +30,7 @@ run-name: "e2e · ${{ github.event_name == 'schedule' && (github.event.schedule 
 # una prueba, y la aplicación ya no espera a que acabe una e2e entera (el 26/10,
 # con la barrera para todo el job, C y D estuvieron casi 3 horas parados). Son
 # cerrojos consultivos de Postgres que mantiene un psql en segundo plano: si el
-# runner muere, se sueltan solos. Nadie espera para siempre: el carril, 15 min;
+# runner muere, se sueltan solos. Nadie espera para siempre: el carril, 55 min;
 # un fichero a la barrera, 20; la aplicación, 15. Al acabarse, rojo diciendo
 # quién lo tiene.
 #
@@ -108,9 +108,22 @@ run-name: "e2e · ${{ github.event_name == 'schedule' && (github.event.schedule 
 # En el 1c el push y la entera corrían a la vez, y con la suite en 2 trozos
 # cada una eran 4 trozos contra la Micro: la entera de R sobre 59334b37 (run
 # 484, con el push 482 al lado) cayó en 6 pruebas por tiempo, distintas en
-# cada vuelta. Además, todo staging corre como mucho E2E_CARRILES trozos a la
-# vez (variable del repositorio, vacía = 2; 4 si staging pasa a Small): el que
-# llega con los carriles cogidos espera su turno en carril.sh coger.
+# cada vuelta. Además, todo staging corre como mucho 2 trozos a la vez (EL
+# TOPE): el que llega con los carriles cogidos espera su turno en carril.sh coger.
+#
+# EL TOPE (26/12). La variable E2E_CARRILES estaba en 4 y la base de staging se
+# reiniciaba: 27 veces del 22 al 26/12, de 3 a 8 cada mañana, con 520/521/522 y
+# «No se pudo entrar» en todo lo que corría en ese momento. Medido en los
+# registros del 22 al 25/12: con 3 trozos a la vez, 18 reinicios en 381 min; con
+# 2, uno en 59 min; con 1, ninguno en 396. Lo que se apaga por dentro no se ha
+# visto (los registros del servidor están en Supabase). La entera «de la noche» es la que ponía los 3: GitHub la
+# lanza con retraso, a las 9 y media de la mañana, y dura dos horas. Desde hoy:
+#   · 2 trozos a la vez en todo staging, y va escrito en el código: subirlo es
+#     un PR, con la medida delante;
+#   · los trozos de una misma e2e, de uno en uno: la entera tarda más, pero deja
+#     siempre un carril libre para los PR;
+#   · quien llega con los dos cogidos espera hasta 55 min (antes 15) en vez de
+#     salir en rojo.
 #
 # EL GASTO (W02, 17/10): el 16/10 las e2e se llevaron 2.953 min de Actions.
 # Por eso: el push corre solo su área (scripts/e2e/area.mjs), la entera solo a
@@ -440,13 +453,16 @@ jobs:
     # suite entera (si alguna vez hiciera falta), 35. La preparación, hasta 10.
     # Y, mientras queden ramas con la e2e de antes, hasta 15 esperando a que
     # una de aquellas deje de escribir en la plantilla (carril.sh plantilla-coger).
-    # Y, con el tope de carriles (ver LA COLA), hasta 15 más esperando su turno.
+    # Y, con el tope de carriles (ver EL TOPE), hasta 55 más esperando su turno.
     # Y cada fichero, lo que tarde en acabar de aplicarse algo (por-fichero.sh).
     # Tope subido de 120 a 180 (07/12): la noche de main ya iba a 86, 114 y
     # 104 min, y las ramas con más pruebas se cortaban sin terminar.
     timeout-minutes: 180
     strategy:
       fail-fast: false
+      # Los trozos de una misma e2e, de uno en uno: la entera ocupa un carril y
+      # el otro queda para los PR (ver EL TOPE).
+      max-parallel: 1
       matrix:
         trozo: ${{ fromJSON(needs.plan.outputs.trozos) }}
     env:
@@ -457,8 +473,8 @@ jobs:
       E2E_PROPIAS: ${{ needs.plan.outputs.propias }}
       TROZO: ${{ matrix.trozo }}
       TROZOS: ${{ needs.plan.outputs.n }}
-      # Cuántos trozos a la vez en todo staging (ver LA COLA). Un ajuste, no código.
-      CARRIL_MAX: ${{ vars.E2E_CARRILES || '2' }}
+      # Cuántos trozos a la vez en todo staging: 2, escrito aquí (ver EL TOPE).
+      CARRIL_MAX: '2'
       CARRIL_YO: "run ${{ github.run_id }}/${{ github.run_attempt }} · trozo ${{ matrix.trozo }}/${{ needs.plan.outputs.n }} · ${{ github.ref_name }}"
     steps:
       - uses: actions/checkout@v4
@@ -534,7 +550,7 @@ jobs:
       # El nombre empieza por «Carril · esperar»: scripts/e2e/medir_esperas.py
       # cuenta su duración como la espera (antes era «Cerrojo · esperar»).
       # Ya no espera a que nadie migre (V03, respuesta 6, 26/10): solo a que
-      # quede un carril libre, como mucho 15 min.
+      # quede un carril libre, como mucho 55 min (26/12).
       - name: Carril · esperar su turno y coger uno
         timeout-minutes: 60
         env:

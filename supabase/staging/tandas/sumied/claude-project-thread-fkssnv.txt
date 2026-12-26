@@ -1,0 +1,2 @@
+# FRC3 · Suelta 14 envíos de Frango (en staging no está: 0 filas). Va en ROLLBACK.
+supabase/migrations/20261226T1500_fkssnv_frc3_frango_soltar_catorce.sql

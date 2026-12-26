@@ -8,6 +8,7 @@ name: Traer una tarea de Bitrix24 a Sumied
 #   · traer: la crea. Si ya está, solo sube los archivos que falten. No avisa a nadie del equipo.
 #   · lote: trae, de una en una, todas las tareas sin terminar (o las primeras «maximo»). Las que ya están no se repiten:
 #     solo se completan su responsable y su gente si entonces no tenían usuario.
+#   · contar: cuántas hay sin terminar, cuántas muy vencidas y cuántas saldrían sin responsable. No trae nada.
 #   · quitar: archiva lo que creó (tarea, ficha y cliente nuevo). No borra nada.
 # En Bitrix24 NO ESCRIBE nunca.
 #
@@ -24,7 +25,7 @@ on:
         description: 'Qué hacer'
         required: true
         type: choice
-        options: [mirar, traer, quitar, lote]
+        options: [mirar, traer, quitar, lote, contar]
         default: mirar
       embudo:
         description: 'Embudo del trámite (constitucion), o vacío si es una tarea suelta'
@@ -48,6 +49,12 @@ on:
         type: choice
         options: ['no', 'si']
         default: 'no'
+      viejas:
+        description: 'Solo en el lote: ¿también las que vencieron hace más de 6 meses?'
+        required: true
+        type: choice
+        options: ['si', 'no']
+        default: 'si'
       nota:
         description: 'Una frase para el chat de la tarea. Se ve en público: sin nombres ni datos de nadie'
         required: false
@@ -85,6 +92,7 @@ jobs:
           NOTA: ${{ inputs.nota }}
           MAXIMO: ${{ inputs.maximo }}
           ESPEJO: ${{ inputs.espejo }}
+          VIEJAS: ${{ inputs.viejas }}
         run: |
           set -euo pipefail
           REF=$(grep -E '^\s*project_id\s*=' supabase/config.toml | head -1 | sed -E 's/.*=\s*"?([a-z0-9]+)"?.*/\1/')

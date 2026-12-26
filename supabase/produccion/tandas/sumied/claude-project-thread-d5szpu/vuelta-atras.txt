@@ -1,0 +1,3 @@
+# SOC4 · Las dos funciones como estaban.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
+supabase/vuelta-atras/20261226T1420_d5szpu_soc4_alta_sin_enlazar_proveedores.down.sql
