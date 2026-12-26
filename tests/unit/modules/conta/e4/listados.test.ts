@@ -17,7 +17,7 @@ describe('E4 · Listados con los grupos y el orden de ERP10', () => {
   })
   it('cada grupo con los botones de ERP10, con sus nombres y en su orden; lo de Sumied, detrás', () => {
     expect(grupo('Diario').botones.map((x) => x.etiqueta)).toEqual(['Detallado', 'Resumido'])
-    expect(grupo('Generales').botones.map((x) => x.etiqueta)).toEqual(['I.V.A.', 'Mayor', 'Sumas y saldos', 'Acumulados', 'Facturación', 'Retenciones', 'Balance', 'P. y G.'])
+    expect(grupo('Generales').botones.map((x) => x.etiqueta)).toEqual(['I.V.A.', 'Mayor', 'Sumas y saldos', 'Acumulados', 'Facturación', 'Retenciones', 'Balance', 'P. y G.', 'Informes del grupo'])
     expect(grupo('Generales').botones.every((x) => x.chico)).toBe(true)
     expect(grupo('Estados contables abreviados').botones.map((x) => x.etiqueta)).toEqual(['Balance oficial', 'Balance detallado', 'P. y G. oficial', 'P. y G. detallado', 'IGRPN', 'ECPN'])
     expect(grupo('Otros planes').botones.map((x) => x.etiqueta)).toEqual(['Configuración', 'Impresión', 'Detallado'])
