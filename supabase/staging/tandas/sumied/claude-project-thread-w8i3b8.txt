@@ -1,2 +1,2 @@
-# PAP2 · El PDF de las compras que entraron en ERP10 sin él. En ROLLBACK, con su prueba (la migración entra dentro).
-supabase/staging/sql/20261226_w8i3b8_pdf_de_las_compras_prueba.sql
+# PAP3 · Los PDF de los días de caja y de Just Eat. En ROLLBACK, con su prueba (la migración entra dentro).
+supabase/staging/sql/20261226_w8i3b8_pdf_de_los_dias_prueba.sql
