@@ -2,6 +2,7 @@
 import { totalDe, type LineaPresupuesto } from '@/modules/conta/crm/embudos/clientes/lineas'
 import { PASOS } from '@/modules/conta/crm/constituciones/modelo'
 import { conMeta, RPC_WA } from './whatsappInventado'
+import { RPC_PEDIDOS } from './pedidosInventados'
 import { CLIENTES, CONTACTOS, MENSAJES, RPC_BANDEJA } from './bandejaInventada'
 type Fila = Record<string, unknown>
 /** Escrita aquí y no importada: documento.ts acaba importando esta base, y la página se quedaría en blanco. */
@@ -295,7 +296,7 @@ const RPC: Record<string, (a: Fila) => unknown> = {
   conta_crm_cobro_ajuste_leer: ({ p_company }) => ({ encendido: p_company === 'e1' && !vacia, tarea_para: 'u4', tarea_para_nombre: 'Marta Supuesta', tarea_dias: 2, cambiado_at: null, cambiado_nombre: null, puede_cambiar: true }),
   conta_crm_cobranza_ajuste_leer: () => ({ encendida: true, dias_vence: 7, cambiado_at: null, puede_cambiar: true }),
 }
-Object.assign(RPC, RPC_WA)
+Object.assign(RPC, RPC_WA, RPC_PEDIDOS)
 Object.assign(tablas, { conta_crm_canal_mensaje: MENSAJES, conta_crm_cliente_estado: CLIENTES, conta_crm_fuente: CONTACTOS })
 const valor = (f: Fila, k: string) => (k.startsWith('datos->>') ? (f.datos as Fila | undefined)?.[k.slice(8)] : f[k])
 function consulta(nombre: string) {

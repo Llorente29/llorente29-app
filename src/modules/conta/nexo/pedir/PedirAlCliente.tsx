@@ -2,7 +2,7 @@
 //
 // Sumied (26/12) · «Pedírselo al cliente», desde donde falta algo: Revisar, un documento por aclarar y el banco sin
 // justificante. Enseña a quién va y lo que dice; la persona lo cambia si quiere y NADA sale hasta que pulsa «Enviar».
-// Al enviar deja una tarea en su ficha de Nexo para reclamarlo. Confirma con contenido o falla en pantalla (regla 8).
+// Queda en «Documentos pedidos» (RECL1): se reclama solo si está encendido y, si no llega, se crea una tarea en su ficha. Confirma con contenido o falla en pantalla (regla 8).
 
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
@@ -15,8 +15,10 @@ import * as canal from '@/modules/conta/crm/canal'
 import { rutaFichaCliente } from '@/modules/conta/crm/clientes/ficha/cobros'
 import { proximoLunes } from '@/modules/conta/crm/clientes/ficha/modeloDocumentos'
 import { conFirma, firmaDe } from '@/modules/conta/crm/firmaModelo'
-import { lineaDe, textoDelCorreo, tituloDeLaTarea, type QuePedir } from './pedirCliente'
-import { aQuienSeLePide, pedirAlCliente, type Destino } from './pedirClienteService'
+import { clavePapeles, leerComo, pedirPapeles } from '@/modules/conta/crm/documentosPedidos/api'
+import { fraseReclamar } from '@/modules/conta/crm/documentosPedidos/modelo'
+import { lineaDe, loQueSePide, textoDelCorreo, type QuePedir } from './pedirCliente'
+import { aQuienSeLePide, type Destino } from './pedirClienteService'
 import './pedir.css'
 
 export interface APedir { cuenta: string; empresaId: string; empresa: string; que: QuePedir }
@@ -31,6 +33,9 @@ export function PedirAlCliente({ cuenta, empresaId, empresa, que, alCerrar }: AP
   const [enviando, setEnviando] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
   const [hecho, setHecho] = useState<string[] | null>(null)
+  const [reclamar, setReclamar] = useState(true)
+  const comoQ = useQuery({ queryKey: [...clavePapeles(cuenta), 'como'], staleTime: 60_000, queryFn: () => leerComo(cuenta) })
+  const como = comoQ.data
   const firma = firmaDe(firmaQ.data)
   const d = destino.data
 
@@ -38,11 +43,11 @@ export function PedirAlCliente({ cuenta, empresaId, empresa, que, alCerrar }: AP
     if (!d?.hay || enviando) return
     setEnviando(true); setFallo(null)
     try {
-      const r = await pedirAlCliente(cuenta, d, { asunto, texto: conFirma(texto, firma), recordar, tarea: tituloDeLaTarea(que), yo: await canal.yo() })
+      const r = await pedirPapeles(cuenta, d.party, { requeridos: [], sueltos: [loQueSePide(que)], asunto, texto: conFirma(texto, firma), recordar, reclamar })
       setHecho([
-        `El correo sale ahora a ${d.para}. Cuando conteste, lo verás en Nexo.`,
-        r.tareaFallida ? `La tarea para reclamarlo no se ha podido crear: ${r.tareaFallida}` : recordar ? `Te lo recuerdo el ${fechaEs(recordar)} con una tarea en su ficha.` : '',
-      ].filter(Boolean))
+        `El correo sale ahora a ${r.para}. Cuando conteste, lo verás en Nexo.`,
+        como?.encendido && como.hay_correo && reclamar ? 'Sumied se lo recordará hasta que llegue.' : `Si no ha llegado el ${fechaEs(recordar)}, se crea una tarea en su ficha.`,
+      ])
     } catch (e) {
       setFallo(e instanceof Error ? e.message : String(e))
     } finally { setEnviando(false) }
@@ -61,7 +66,7 @@ export function PedirAlCliente({ cuenta, empresaId, empresa, que, alCerrar }: AP
         <>
           <Boton variante="secundario" onClick={alCerrar}>Cancelar</Boton>
           {d?.hay && (
-            <Boton variante="principal" data-prueba="pedir-enviar" disabled={enviando || firmaQ.isPending || !asunto.trim() || !texto.trim()} onClick={() => void enviar()}>
+            <Boton variante="principal" data-prueba="pedir-enviar" disabled={enviando || firmaQ.isPending || !recordar || !asunto.trim() || !texto.trim()} onClick={() => void enviar()}>
               {enviando ? 'Enviando…' : 'Enviar'}
             </Boton>
           )}
@@ -75,10 +80,11 @@ export function PedirAlCliente({ cuenta, empresaId, empresa, que, alCerrar }: AP
             <>
               <p>Sale a <strong>{d.para}</strong> desde tu correo de Nexo. Nada se envía hasta que pulses «Enviar».</p>
               <Campo etiqueta="Asunto">{(p) => <Texto {...p} valor={asunto} alCambiar={setAsunto} />}</Campo>
-              <Campo etiqueta="Correo" ayuda={firma ? 'Debajo irá la firma del despacho.' : undefined}>
+              <Campo etiqueta="Correo" ayuda={`Donde pone {enlace} irá su enlace para subirlo.${firma ? ' Debajo irá la firma del despacho.' : ''}`}>
                 {(p) => <textarea {...p} className="s-control pedir-texto" value={texto} onChange={(e) => setTexto(e.target.value)} />}
               </Campo>
-              <Campo etiqueta="Recordármelo el" ayuda="Deja una tarea en su ficha para reclamarlo. Sin fecha, no se crea.">
+              {como?.encendido && <label className="pedir-solo"><input type="checkbox" checked={reclamar && como.hay_correo} disabled={!como.hay_correo} onChange={(e) => setReclamar(e.target.checked)} /><span>Recordárselo solo hasta que llegue<small>{fraseReclamar(como)}</small></span></label>}
+              <Campo etiqueta="Si no llega, crear una tarea el" ayuda={como?.encendido && reclamar ? 'Mientras Sumied se lo recuerda al cliente, la tarea espera.' : undefined}>
                 {(p) => <Fecha {...p} valor={recordar} alCambiar={setRecordar} />}
               </Campo>
               {fallo && <p className="cx-error" role="alert">No se ha enviado: {fallo}</p>}

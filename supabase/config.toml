@@ -717,3 +717,8 @@ verify_jwt = false
 # cada petición la llave del enlace y los cuatro últimos caracteres de su DNI. No manda nada a nadie.
 [functions.conta-renta-papeles]
 verify_jwt = false
+
+# RECL1 (26/12) conta-crm-papeles · El enlace con el que un cliente sube los documentos que se le han pedido. No tiene cuenta: la función comprueba en
+# cada petición la llave del enlace. No manda nada a nadie y no enseña ningún documento.
+[functions.conta-crm-papeles]
+verify_jwt = false

@@ -753,6 +753,15 @@
     ]
    },
    {
+    "id": "crm.documentosPedidos",
+    "etiqueta": "Documentos pedidos",
+    "icono": "clientes",
+    "ruta": "crm/documentos",
+    "prefijos": [
+     "crm/documentos"
+    ]
+   },
+   {
     "id": "crm.embudos",
     "etiqueta": "Embudos",
     "icono": "clientes",

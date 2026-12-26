@@ -17,26 +17,26 @@ export type QuePedir =
   /** Un correo o un archivo del que no ha salido la factura. */
   | { tipo: 'documento'; nombre: string | null; fecha: string | null }
 
-const TEXTOS: Record<QuePedir['tipo'], { asunto: string; abre: string; pide: string; tarea: string }> = {
+const TEXTOS: Record<QuePedir['tipo'], { asunto: string; abre: string; pide: string; pedido: string }> = {
   movimiento: {
     asunto: 'Nos falta la factura de un movimiento del banco', abre: 'Estamos poniendo al día tu contabilidad y nos falta la factura de este movimiento del banco:',
-    pide: 'Contesta a este correo con la factura adjunta. Si no tienes factura, dinos qué es.', tarea: 'Falta la factura del banco',
+    pide: 'Contesta a este correo con la factura adjunta. Si no tienes factura, dinos qué es.', pedido: 'Factura de este movimiento',
   },
   factura: {
     asunto: 'Una duda sobre una factura', abre: 'Tenemos una duda con esta factura:',
-    pide: 'Contesta a este correo diciéndonos a qué corresponde. Si tienes otra copia más clara, adjúntala.', tarea: 'Falta aclarar la factura',
+    pide: 'Contesta a este correo diciéndonos a qué corresponde. Si tienes otra copia más clara, adjúntala.', pedido: 'Aclarar esta factura',
   },
   apunte: {
     asunto: 'Nos falta un documento', abre: 'Estamos poniendo al día tu contabilidad y nos falta el documento de esto:',
-    pide: 'Contesta a este correo con el documento adjunto. Si no lo tienes, dinos qué es.', tarea: 'Falta el documento',
+    pide: 'Contesta a este correo con el documento adjunto. Si no lo tienes, dinos qué es.', pedido: 'Documento de este apunte',
   },
   documento: {
     asunto: 'Un documento que no podemos leer', abre: 'Nos ha llegado este documento y no hemos podido sacar de él la factura:',
-    pide: 'Contesta a este correo con la factura en PDF o en una foto clara.', tarea: 'Falta la factura',
+    pide: 'Contesta a este correo con la factura en PDF o en una foto clara.', pedido: 'Factura en PDF o en una foto clara',
   },
 }
 
-/** La línea que dice de qué se habla, igual en el correo, en el diálogo y en la tarea. Solo lo que se sabe. */
+/** La línea que dice de qué se habla, igual en el correo, en el diálogo y en los recordatorios. Solo lo que se sabe. */
 export function lineaDe(q: QuePedir): string {
   const cuando = q.fecha ? fechaEs(q.fecha) : null
   if (q.tipo === 'documento') return [q.nombre ?? 'Documento sin nombre', cuando].filter(Boolean).join(' · ')
@@ -48,7 +48,8 @@ export function lineaDe(q: QuePedir): string {
 
 export function textoDelCorreo(q: QuePedir, empresa: string): { asunto: string; texto: string } {
   const t = TEXTOS[q.tipo]
-  return { asunto: `${t.asunto} (${empresa})`, texto: `Hola:\n\n${t.abre}\n\n${lineaDe(q)}\n\n${t.pide}\n\nGracias.` }
+  return { asunto: `${t.asunto} (${empresa})`, texto: `Hola:\n\n${t.abre}\n\n${lineaDe(q)}\n\n${t.pide}\n\nTambién puedes subirlo desde aquí, sin contraseña:\n\n{enlace}\n\nGracias.` }
 }
 
-export const tituloDeLaTarea = (q: QuePedir): string => `${TEXTOS[q.tipo].tarea}: ${lineaDe(q)}`.slice(0, 200)
+/** Cómo se llama lo que se pide: en los recordatorios, en su enlace y en «Documentos pedidos». */
+export const loQueSePide = (q: QuePedir): string => `${TEXTOS[q.tipo].pedido}: ${lineaDe(q)}`.slice(0, 200)

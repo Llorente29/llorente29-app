@@ -35,3 +35,5 @@ conta-venta-correo
 conta-conector
 # REN14 · El enlace del cliente en su renta (25/12), nueva, de la rama claude/project-thread-c47bxi: no manda nada a nadie.
 conta-renta-papeles
+# RECL1 · El enlace del cliente para subir lo que se le ha pedido (26/12), nueva, de la rama claude/project-thread-unymtp: no manda nada a nadie.
+conta-crm-papeles
