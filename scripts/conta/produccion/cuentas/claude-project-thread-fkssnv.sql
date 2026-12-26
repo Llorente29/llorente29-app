@@ -3,7 +3,8 @@
 -- FRC4 · Lo que toca la tanda y lo que no puede mover. SOLO LEE. Solo recuentos y sumas (T11). En staging no está QBO: sale 0.
 with qbo as (select '58e574ec-012a-4483-9f5b-3501cc023ba4'::uuid as id)
 select clave, valor from (
-  -- se mueve: 0 antes, 1 después
+  -- se mueve: 0 antes, 1 después (lo enciende esta tanda)
+  -- quieta: es la fila de ajustes de una sola sociedad; ningún proceso la escribe solo, solo esta tanda
   select 1 as o, 'los abonos de proveedor de QBO, por la conexion' as clave,
          (select count(*)::text from public.conta_erp10_salida_empresa z where z.company_id = (select id from qbo) and z.abonos_solos) as valor
   union all
