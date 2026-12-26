@@ -223,7 +223,7 @@ function Ficha({ e, despachoId, abrir, avisar, traer }: { e: EmpresaLista; despa
         </dl></div>
       </div>
       {/* 26/12 · Quién espera respuesta, sus tareas y el último contacto: lo mismo que el panel de Nexo de la empresa. */}
-      {conNexo && despachoId && e.empresa && <div className="e7-nexo"><NexoDelCliente key={e.empresa} cuenta={despachoId} companyId={e.empresa} /></div>}
+      {conNexo && despachoId && e.empresa && <div className="c360-apretada"><NexoDelCliente key={e.empresa} cuenta={despachoId} companyId={e.empresa} /></div>}
       <div className="e7-acc">
         <button type="button" className="e7-prim" disabled={!!noSeAbre} title={noSeAbre ?? undefined} onClick={abrir}>Abrir esta empresa <kbd>Intro</kbd></button>
         <button type="button" className="e7-btn" aria-disabled="true" title={`Abrir en otra ventana: ${AUN_NO}`}><ExternalLink aria-hidden="true" />En otra ventana</button>

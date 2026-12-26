@@ -236,3 +236,12 @@
   .c360-menu button, .c360-menu a { min-height: 44px; display: flex; align-items: center; }
   .c360-chip-reciente, .c360-densidad button { min-height: 36px; display: inline-flex; align-items: center; }
 }
+
+/* 26/12 · La caja de Nexo, apretada, para fichas estrechas (Empresas). */
+.c360-apretada .c360-caja { flex: none; }
+.c360-apretada .c360-caja-cabeza { padding: 10px 12px 6px; }
+.c360-apretada .c360-caja-cabeza h2 { font-size: 13.5px; }
+.c360-apretada .c360-caja-vacia { padding: 0 12px 10px; }
+.c360-apretada .c360-nexo-columnas { padding: 0 12px 10px; gap: 10px; }
+.c360-apretada .c360-nexo-columnas :is(h3, p, small) { font-size: 12.5px; }
+.c360-apretada .c360-nexo-columnas a span { font-size: 13px; }
