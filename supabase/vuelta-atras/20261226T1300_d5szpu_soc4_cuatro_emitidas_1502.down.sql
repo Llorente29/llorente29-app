@@ -1,5 +1,6 @@
 -- supabase/vuelta-atras/20261226T1300_d5szpu_soc4_cuatro_emitidas_1502.down.sql
 -- SOC4 · La 1502 como la dejó el alta: las cuatro emitidas fuera, con su aviso.
+-- sin prueba con datos: son cuatro facturas de una sociedad que solo está en producción; la ensaya el ensayo de la tanda, con su vuelta atrás.
 do $$
 declare c constant uuid := '8119e801-23b1-4962-aaf6-a802824024db'; v_run constant uuid := 'dfd982e8-6c91-4d2f-bee7-8c9b9e939a54'; v_n integer;
 begin
