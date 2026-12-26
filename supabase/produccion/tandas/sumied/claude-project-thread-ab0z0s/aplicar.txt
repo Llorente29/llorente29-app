@@ -1,0 +1,8 @@
+# Tiempos: la lista de empresas del despacho (1,7 s → 0,17 s) y las tareas de «Hoy» (pasaban de 8 s con el rol real). Rama claude/project-thread-ab0z0s.
+#
+#   1900  CAMBIA conta_seleccion_empresas_de (mismo resultado; calcula una vez los despachos míos en vez de fila a fila).
+#   2000  AÑADE _conta_crm_tarea_cifras y CAMBIA conta_crm_tareas (mismas cifras; las dan de una vez, sin las políticas de las tablas hijas).
+#   No toca ningún dato. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ab0z0s.sql
+supabase/migrations/20261226T1900_ab0z0s_lista_empresas_rapida.sql
+supabase/migrations/20261226T2000_ab0z0s_tareas_sin_filas_lentas.sql
