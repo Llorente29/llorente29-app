@@ -26,7 +26,7 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   await page.getByRole('tab', { name: /^Tareas/ }).click()
   await expect(page.getByText('Ordenadas por uso · se ven todas')).toBeVisible()
   // El submenú propio «Ajustes · Plantillas» (maqueta) y el botón que explica las de serie.
-  const lado = page.getByRole('navigation', { name: /^Menú del / })
+  const lado = page.getByRole('navigation', { name: /^Menú del? / })
   // El menú va plegado y así un enlace con contador se llama solo «2»; además «Claro / Oscuro» no se ve: se deja abierto.
   await page.getByRole('button', { name: 'Dejar el menú abierto' }).click()
   await expect(lado.getByText('Ajustes · Plantillas')).toBeVisible()
@@ -91,7 +91,7 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   await page.goto('/conta/crm/tareas')
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
   // Se llega también desde el menú del CRM.
-  await expect(page.getByRole('navigation', { name: /^Menú del / }).getByRole('link', { name: /Plantillas/ })).toHaveCount(1)
+  await expect(page.getByRole('navigation', { name: /^Menú del? / }).getByRole('link', { name: /Plantillas/ })).toHaveCount(1)
   await page.getByRole('button', { name: 'Nueva tarea', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Desde una plantilla' }).locator('option', { hasText: nombre })).toHaveCount(1)
   await page.getByRole('link', { name: 'Gestionar plantillas' }).click()
@@ -123,7 +123,7 @@ test('plantillas T1b: cada vista del submenú y el editor de una tarea, en claro
   await entrarComo(page, CUENTA_A.email)
   await page.goto('/conta/crm/plantillas')
   await expect(page.getByRole('heading', { name: 'Plantillas', level: 1 })).toBeVisible({ timeout: 30_000 })
-  const lado = page.getByRole('navigation', { name: /^Menú del / })
+  const lado = page.getByRole('navigation', { name: /^Menú del? / })
   // La cuenta de pruebas puede no tener plantillas: se crean dos inventadas (y se archivan al acabar) para que la lista tenga filas.
   await expect(page.locator('.pt-pestanas .pt-n').nth(1)).not.toHaveText('…', { timeout: 30_000 })
   const sufijo = String(Date.now()).slice(-4)
