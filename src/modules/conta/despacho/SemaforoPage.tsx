@@ -160,18 +160,18 @@ export default function SemaforoPage() {
       <section className="s-sem-caja" aria-label="Lo que hace falta">
         <h2>Lo que hace falta</h2>
         {falta.length === 0
-          ? <p className="s-sem-apoyo">{res.total ? 'Ningún autónomo usa nada que Sumied no haga.' : 'Añade códigos y léelos de ERP10 para ver qué filas de la fase C hacen falta.'}</p>
+          ? <p className="s-sem-apoyo">{res.total ? 'Ningún autónomo usa nada que Sumied no haga.' : 'Añade códigos y léelos de ERP10 para ver qué le falta todavía a Sumied.'}</p>
           : (
             <div className="s-sem-tabla-envoltura">
               <table className="s-sem-tabla">
-                <thead><tr><th>Situación</th><th>Autónomos</th><th>Lo cubre</th></tr></thead>
+                <thead><tr><th>Situación</th><th>Autónomos</th><th>Qué falta en Sumied</th></tr></thead>
                 <tbody>
                   {falta.map((f) => (
                     <tr key={f.clave}>
                       <td>{f.nombre}</td>
                       <td>
                         <button type="button" className={clasesBoton({ variante: 'enlace' })} aria-expanded={quienes?.[0] === f.clave}
-                          onClick={() => setQuienes(quienes?.[0] === f.clave ? null : [f.clave, ...f.autonomos.map((a) => `${a.codigo} · ${a.nombre ?? 'sin nombre'}`)])}>
+                          onClick={() => setQuienes(quienes?.[0] === f.clave ? null : [f.clave, ...f.autonomos.map((a) => `${a.codigo} · ${a.nombre ?? 'sin nombre (aún sin leer de ERP10)'}`)])}>
                           {f.autonomos.length} autónomo{f.autonomos.length === 1 ? '' : 's'}
                         </button>
                         {quienes?.[0] === f.clave && <span className="s-sem-apoyo"> {quienes.slice(1).join(' · ')}</span>}
@@ -181,6 +181,12 @@ export default function SemaforoPage() {
                   ))}
                 </tbody>
               </table>
+              {(() => {
+                const filas = falta.reduce((s, f) => s + f.autonomos.length, 0)
+                const distintos = new Set(falta.flatMap((f) => f.autonomos.map((a) => a.codigo))).size
+                return filas === distintos ? null
+                  : <p className="s-sem-apoyo">Las filas suman {filas} porque un mismo autónomo sale en cada situación que usa; son {distintos} autónomos distintos.</p>
+              })()}
             </div>
           )}
       </section>

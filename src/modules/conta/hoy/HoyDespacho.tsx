@@ -48,11 +48,14 @@ export default function HoyDespacho() {
   // Lo leído, con la clave de lo que se pidió: otra clave es «cargando» (sin setState dentro del efecto).
   const [leido, setLeido] = useState<{ clave: string; carga: Carga } | null>(null)
   const carga: Carga = leido && leido.clave === clave ? leido.carga : CARGANDO
+  // 26/12 · Cuántos clientes lleva leídos mientras lee (no son cifras: hasta leer todos no se dice ni «nada pendiente»).
+  const [avance, setAvance] = useState<{ clave: string; leidas: number } | null>(null)
+  const leidas = avance && avance.clave === clave ? avance.leidas : 0
 
   useEffect(() => {
     if (cargando) return
     let vivo = true
-    leerHoyDespacho(accountId, empresas.map((e) => ({ id: e.id, nombre: e.nombre })), hoy)
+    leerHoyDespacho(accountId, empresas.map((e) => ({ id: e.id, nombre: e.nombre })), hoy, (n) => { if (vivo) setAvance({ clave, leidas: n }) })
       .then((r) => { if (vivo) setLeido({ clave, carga: { estado: 'listo', empresas: r } }) })
       .catch((e: unknown) => { if (vivo) setLeido({ clave, carga: { estado: 'error', texto: e instanceof Error ? e.message : String(e) } }) })
     return () => { vivo = false }
@@ -93,7 +96,7 @@ export default function HoyDespacho() {
           <h1 className="sh-titular">
             {t
               ? <>{t.saludo} Desde ayer he hecho <span className="sh-verde">{t.hecho}</span> {datos?.hecho.total === 1 ? 'cosa' : 'cosas'}; te {datos?.porAprobar === 1 ? 'queda' : 'quedan'} <span className="s-cifra">{t.quedan}</span> por aprobar.</>
-              : <>{saludo(horaEnMadrid())}{primerNombre(userName) ? `, ${primerNombre(userName)}` : ''}. Estoy mirando todo el despacho…</>}
+              : <>{saludo(horaEnMadrid())}{primerNombre(userName) ? `, ${primerNombre(userName)}` : ''}. Estoy mirando todo el despacho{leidas > 0 ? `: ${numeroEs(Math.min(leidas, empresas.length))} de ${numeroEs(empresas.length)} clientes` : ''}…</>}
           </h1>
         </div>
         <div className="sh-acciones">
@@ -125,7 +128,7 @@ export default function HoyDespacho() {
             <h2 className="sh-caja-titulo">Solo necesito que me digas esto</h2>
             <span className="sh-apoyo">de todos tus clientes, de más a menos urgente</span>
           </div>
-          {!datos && <p className="sh-vacio">Contando lo de cada cliente…</p>}
+          {!datos && <p className="sh-vacio">Leyendo lo de cada cliente{leidas > 0 ? `: ${numeroEs(Math.min(leidas, empresas.length))} de ${numeroEs(empresas.length)}` : ''}. Hasta acabar no digo cuánto queda pendiente.</p>}
           {datos && datos.filas.length === 0 && <p className="sh-vacio">Nada espera tu sí en ningún cliente.</p>}
           {datos?.filas.map((f) => (
             <div key={f.clave} className="sh-fila" data-tono={f.tono} data-prueba={`hoy-trabajo-${f.clave}`}>

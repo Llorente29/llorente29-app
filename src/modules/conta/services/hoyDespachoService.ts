@@ -35,10 +35,10 @@ async function leerEmpresa(e: { id: string; nombre: string }, hoy: string, desde
 }
 
 /** Lo de todas las empresas, en su orden. */
-export async function leerHoyDespacho(cuenta: string | null, empresas: readonly { id: string; nombre: string }[], hoy: string): Promise<EmpresaHoy[]> {
+export async function leerHoyDespacho(cuenta: string | null, empresas: readonly { id: string; nombre: string }[], hoy: string, alAvanzar?: (leidas: number) => void): Promise<EmpresaHoy[]> {
   const desde = ayerEnMadrid(hoy)
   const ids = empresas.map((e) => e.id)
-  const deUnaVez = cuenta && ids.length > 0 ? await leerHoyEmpresas(cuenta, ids, desde).catch(aviso('lo de todas las empresas')) : null
+  const deUnaVez = cuenta && ids.length > 0 ? await leerHoyEmpresas(cuenta, ids, desde, true, alAvanzar).catch(aviso('lo de todas las empresas')) : null
   if (deUnaVez) {
     const perfiles = await perfilesFiscales(ids).catch(aviso('los perfiles fiscales'))
     return empresas.map((e) => {
@@ -52,10 +52,12 @@ export async function leerHoyDespacho(cuenta: string | null, empresas: readonly 
   }
   const fuera: EmpresaHoy[] = new Array(empresas.length)
   let siguiente = 0
+  let hechas = 0
   const obrero = async () => {
     while (siguiente < empresas.length) {
       const i = siguiente++
       fuera[i] = await leerEmpresa(empresas[i], hoy, desde)
+      hechas++; alAvanzar?.(hechas)
     }
   }
   await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, empresas.length) }, obrero))

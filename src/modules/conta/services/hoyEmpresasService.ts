@@ -42,7 +42,7 @@ export function deFilaHoy(f: FilaHoy, compras: Mirar | null): LoDeUnaEmpresa {
 }
 
 /** Lo de cada empresa, por su id. Falta la de un grupo que no se ha podido leer. null: la función aún no está en esta base. */
-export async function leerHoyEmpresas(cuenta: string, ids: readonly string[], desde: string, conCompras = true): Promise<Map<string, LoDeUnaEmpresa> | null> {
+export async function leerHoyEmpresas(cuenta: string, ids: readonly string[], desde: string, conCompras = true, alAvanzar?: (leidas: number) => void): Promise<Map<string, LoDeUnaEmpresa> | null> {
   hayBase()
   const cliente = supabase as unknown as { rpc: (n: string, a: Record<string, unknown>) => Promise<{ data: unknown; error: ErrorDeBase | null }> }
   const compras = conCompras ? cargarMirar(cuenta).catch((e: unknown) => { console.error('[hoy] no se ha podido leer lo de Compras', e); return null }) : Promise.resolve(null)
@@ -50,12 +50,16 @@ export async function leerHoyEmpresas(cuenta: string, ids: readonly string[], de
   const filas: Record<string, FilaHoy> = {}
   let falta = false
   let siguiente = 0
+  let leidas = 0
   const obrero = async () => {
     while (siguiente < grupos.length && !falta) {
-      const { data, error } = await cliente.rpc(FUNCION, { p_account: cuenta, p_empresas: grupos[siguiente++], p_desde: desde })
+      const grupo = grupos[siguiente++]
+      const { data, error } = await cliente.rpc(FUNCION, { p_account: cuenta, p_empresas: grupo, p_desde: desde })
       if (faltaLaFuncion(error)) { falta = true; return }
       if (error) console.error(`[hoy] ${mensaje('no se ha podido leer un grupo de empresas', error)}`)
       else Object.assign(filas, data as Record<string, FilaHoy> | null)
+      leidas += grupo.length
+      alAvanzar?.(leidas)   // solo cuenta lo intentado: el que no se pudo leer sale luego como «sin contar», nunca como cero
     }
   }
   await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, grupos.length) }, obrero))
