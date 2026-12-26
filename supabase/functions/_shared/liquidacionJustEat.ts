@@ -29,6 +29,12 @@
 // tabla «Base · IVA · Cuota»: entonces trae «Subtotal», «IVA 21%» y «Total
 // incluido IVA» (medido en los correos de Just Eat de saldo negativo, sin
 // copiar ninguno: la prueba usa uno inventado con la misma forma).
+//
+// JEN1 (26/12) · EL FORMATO NUEVO, desde la semana del 16 de noviembre de 2026: uno por
+// semana, con otras palabras («Tu factura», «Ciclo de facturación 16/11/2026 al
+// 22/11/2026», «Tu saldo de cuenta»), los importes con el € delante («€ -165,10») y el
+// número de factura entero («# OF-ES-26-0004197855»). Trae lo mismo, salvo cuándo se
+// abona. Los correos de antes se siguen leyendo igual.
 
 import { centimos, trozos } from './liquidacionUber.ts'
 
@@ -79,10 +85,62 @@ function debes(ts: readonly string[]): number | null {
   return v === null ? null : -Math.abs(v)
 }
 
+// ── JEN1 · El formato nuevo ──────────────────────────────────────────────────
+
+const CICLO = /^Ciclo de facturación\s+(\d{2})\/(\d{2})\/(\d{4})\s+al\s+(\d{2})\/(\d{2})\/(\d{4})$/i
+const SALDO = /^Tu saldo de cuenta\b/i
+const esNuevo = (ts: readonly string[]): boolean => ts.some((t) => CICLO.test(t)) && ts.some((t) => SALDO.test(t)) && ts.some((t) => /^Importe total facturado con IVA\b/i.test(t))
+
+/** «€ 453,90», «€ -165,10», «-€ 4,33» → número; null si no es un importe. */
+function eurosDelante(s: string | undefined): number | null {
+  const m = /^(-?)\s*€\s*(-?)\s*([\d.]+(?:,\d{1,2})?)$/.exec((s ?? '').replace(/[−–]/g, '-').trim())
+  if (!m) return null
+  const v = euros(`${m[3]}€`)
+  return v === null ? null : m[1] || m[2] ? -v : v
+}
+/** El importe de una línea «Etiqueta € 1,23» (en el mismo trozo o en el siguiente), desde donde se diga. */
+function enLinea(ts: readonly string[], re: RegExp, desde = 0): number | null {
+  const i = ts.findIndex((t, k) => k >= desde && re.test(t))
+  return i < 0 ? null : eurosDelante(ts[i].replace(re, '').trim()) ?? eurosDelante(ts[i + 1])
+}
+const diaIso = (s: string | undefined): string | null => {
+  const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec((s ?? '').trim())
+  return m ? `${m[3]}-${m[2]}-${m[1]}` : null
+}
+
+function leerNuevo(c: { subject?: string | null }, ts: readonly string[]): LiquidacionJustEat {
+  const ciclo = CICLO.exec(ts.find((t) => CICLO.test(t)) ?? '')!
+  const desde = `${ciclo[3]}-${ciclo[2]}-${ciclo[1]}`; const hasta = `${ciclo[6]}-${ciclo[5]}-${ciclo[4]}`
+  const iPed = ts.findIndex((t) => /^Total de pedidos$/i.test(t))
+  const pedidos = iPed >= 0 && /^\d+$/.test(ts[iPed + 1] ?? '') ? Number(ts[iPed + 1]) : null
+  const ventas = iPed < 0 ? null : eurosDelante(ts[iPed + 2])
+  const neto = enLinea(ts, /^Tu saldo de cuenta\s*\*?/i)
+  // La factura, desde «Facturar a»: antes solo está su resumen.
+  const iA = ts.findIndex((t) => /^Facturar a$/i.test(t))
+  const numero = ts.map((t) => /^#\s*(\S+)$/.exec(t)?.[1]).find(Boolean)
+  const base = enLinea(ts, /^Subtotal \(sin IVA\)/i, iA)
+  const iva = enLinea(ts, /^IVA \d+(?:[.,]\d+)?\s*%/i, iA)
+  const total = enLinea(ts, /^Importe total facturado con IVA/i, iA)
+  if (neto === null || ventas === null || pedidos === null || !numero || iA < 0 || base === null || iva === null || total === null) {
+    throw new NoEsLiquidacionJustEat('A la liquidación de Just Eat le faltan importes (neto, ventas, pedidos o su factura).')
+  }
+  const avisos: string[] = []
+  if (Math.round(base * 100) + Math.round(iva * 100) !== Math.round(total * 100)) avisos.push('Su factura no cuadra: base + IVA no es el total.')
+  const calle = ts.slice(iA + 2, iA + 6).find((t) => /\d/.test(t) && /calle|c\/|avenida|avda|plaza|paseo|camino|carretera/i.test(t)) ?? null
+  const iFecha = ts.findIndex((t) => /^Fecha de factura\b/i.test(t))
+  const fechaFactura = iFecha < 0 ? null : diaIso(ts[iFecha].replace(/^Fecha de factura:?/i, '')) ?? diaIso(ts[iFecha + 1])
+  const nif = ts.slice(0, iA).map((t) => /^N\.?º de IVA\s+(?:ES)?([A-Z]\d{8}|\d{8}[A-Z])$/i.exec(t)?.[1]).find(Boolean) ?? null
+  return {
+    restaurante: ts[iA + 1]?.trim() ?? '', calle: calle ? calle.replace(/,/g, '').replace(/\s+/g, ' ').trim() : null, desde, hasta, pagoEl: null,
+    pedidos, ventas, neto, factura: { numero, base, iva, total }, fechaFactura,
+    numeroAsunto: /invoice:?\s*(\d{5,})/i.exec(c.subject ?? '')?.[1] ?? null, nifJustEat: nif, otros: r2(neto - ventas + total), avisos,
+  }
+}
+
 /** ¿Es una liquidación de Just Eat? Por el remitente o el asunto, y su cuerpo. */
 export function esLiquidacionJustEat(c: { from?: string | null; subject?: string | null }, ts: readonly string[]): boolean {
   const de = /just-?eat|justeat/i.test(`${c.from ?? ''} ${c.subject ?? ''}`)
-  const cuerpo = ts.some((t) => /^Recibirás de Just Eat$/i.test(t) || DEBES.test(t)) && ts.some((t) => /^Nº Factura\s+\S+/i.test(t))
+  const cuerpo = esNuevo(ts) || (ts.some((t) => /^Recibirás de Just Eat$/i.test(t) || DEBES.test(t)) && ts.some((t) => /^Nº Factura\s+\S+/i.test(t)))
   return de && cuerpo
 }
 
@@ -95,6 +153,7 @@ const tras = (ts: readonly string[], re: RegExp, desde = 0): string | undefined 
 export function leerLiquidacionJustEat(c: { from?: string | null; subject?: string | null; html?: string | null; text?: string | null }): LiquidacionJustEat {
   const ts = trozos(c)
   if (!esLiquidacionJustEat(c, ts)) throw new NoEsLiquidacionJustEat('No es una liquidación de Just Eat.')
+  if (esNuevo(ts)) return leerNuevo(c, ts)
   const periodo = ts.find((t) => /^\d{1,2}\s+[a-záéíóú]+\s+\d{4}\s*-\s*\d{1,2}\s+[a-záéíóú]+\s+\d{4}$/i.test(t))
   const [d1, d2] = (periodo ?? '').split('-').map((x) => fechaLarga(x.trim()))
   if (!d1 || !d2) throw new NoEsLiquidacionJustEat('La liquidación de Just Eat no dice su periodo.')

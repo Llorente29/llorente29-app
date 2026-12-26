@@ -260,16 +260,27 @@ async function porCuenta(sb: any, ids: string[]): Promise<Map<ParejaResend | nul
 // persona (no del aviso de Resend). La base dice qué correos de la empresa puede volver a leer
 // (conta_correo_releer_lista: administración o encargado; los de un remitente, como
 // mucho 60). Cada uno se pide otra vez a Resend y pasa por el camino de siempre.
+// JEN1 (26/12) · También el servidor (x-cron-secret), sin persona: solo los correos que se le digan de esa empresa, como mucho 20.
 async function releer(req: Request): Promise<Response> {
+  const servidor = esServidor(req);
   const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!jwt) return json(401, { error: "Falta la sesión." });
+  if (!servidor && !jwt) return json(401, { error: "Falta la sesión." });
   let b: { company_id?: string; email_ids?: string[]; remitente?: string };
   try { b = await req.json(); } catch { return json(400, { error: "cuerpo no es JSON" }); }
-  const comoPersona = createClient(SUPABASE_URL, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
-  const { data: ids, error } = await comoPersona.rpc("conta_correo_releer_lista", { p_company: b.company_id ?? null, p_email_ids: b.email_ids ?? null, p_remitente: b.remitente ?? null });
-  if (error) return json(error.code === "42501" ? 403 : 400, { error: error.message });
   const sb = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
-  const lista = (ids as string[] | null) ?? [];
+  let lista: string[];
+  if (servidor) {
+    const pedidos = Array.isArray(b.email_ids) ? b.email_ids.slice(0, 20) : [];
+    if (!b.company_id || !pedidos.length) return json(400, { error: "Di la empresa y sus correos." });
+    const { data, error } = await sb.from("inbound_email_log").select("email_id").eq("company_id", b.company_id).neq("outcome", "confirmacion").in("email_id", pedidos).order("received_at");
+    if (error) return json(400, { error: error.message });
+    lista = [...new Set((data as { email_id: string }[]).map((x) => x.email_id))];
+  } else {
+    const comoPersona = createClient(SUPABASE_URL, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
+    const { data: ids, error } = await comoPersona.rpc("conta_correo_releer_lista", { p_company: b.company_id ?? null, p_email_ids: b.email_ids ?? null, p_remitente: b.remitente ?? null });
+    if (error) return json(error.code === "42501" ? 403 : 400, { error: error.message });
+    lista = (ids as string[] | null) ?? [];
+  }
   // E01 · Cada correo, a la cuenta de Resend por la que entró.
   const rs: Releido[] = [];
   for (const [pareja, grupo] of await porCuenta(sb, lista)) {
