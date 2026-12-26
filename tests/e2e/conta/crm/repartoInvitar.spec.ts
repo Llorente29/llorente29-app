@@ -16,7 +16,7 @@ test('responsables de Bitrix24: crear e invitar y posibles duplicados', async ({
   await entrarComo(page, CUENTA_A.email)
 
   await page.goto('/conta/crm/responsables-bitrix')
-  await expect(page.getByRole('heading', { name: 'Responsables de Bitrix24', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Reparto y usuarios', level: 1 })).toBeVisible({ timeout: 30_000 })
   const invitar = page.locator('[data-prueba="reparto-invitar"]')
   await expect(invitar.getByRole('heading', { name: /^Usuarios activos de Bitrix24 sin usuario en Sumied \(\d+\)$/ })).toBeVisible({ timeout: 30_000 })
   await expect(invitar).toContainText('No sale ningún correo si no marcas «Mandarles ya el correo de bienvenida».')

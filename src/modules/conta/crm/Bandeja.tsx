@@ -274,46 +274,48 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
               </button>
             ))}
           </div>
-          {[VISTAS.slice(0, 4), VISTAS.slice(4, 6), VISTAS.slice(6)].map((grupo, i) => (
-            <div className="bdj-grupo" key={i}>
-              {i === 1 && <div className="bdj-grupo-titulo">Sin ficha</div>}
-              {grupo.map((v) => {
-                // Sin contestar y Por clasificar son colas de trabajo: su cifra es el total, en ámbar. Las demás, como
-                // en Gmail, cuentan las que quien mira no ha leído (y su nombre va en negrita).
-                const cola = v.clave === 'sin_contestar' || v.clave === 'por_clasificar'
-                const n = cola ? numeros[v.clave] : sinLeer[v.clave]
-                return (
-                  <button key={v.clave} className="bdj-vista" aria-current={vista === v.clave} data-sin-leer={sinLeer[v.clave] > 0}
-                    title={`${v.ayuda}${sinLeer[v.clave] ? ` · ${sinLeer[v.clave]} sin leer` : ''}`}
-                    onClick={() => { setVista(v.clave); setEtiqueta(null); setColaF(null) }}>
-                    {ICONOS_VISTA[v.clave]}<span>{v.nombre}</span>
-                    <span className="bdj-num" data-tono={cola && n ? 'duda' : !cola && n ? 'sin-leer' : undefined}>{n || ''}</span>
+          <div className="bdj-grupos">
+            {[VISTAS.slice(0, 4), VISTAS.slice(4, 6), VISTAS.slice(6)].map((grupo, i) => (
+              <div className="bdj-grupo" key={i}>
+                {i === 1 && <div className="bdj-grupo-titulo">Sin ficha</div>}
+                {grupo.map((v) => {
+                  // Sin contestar y Por clasificar son colas de trabajo: su cifra es el total, en ámbar. Las demás, como
+                  // en Gmail, cuentan las que quien mira no ha leído (y su nombre va en negrita).
+                  const cola = v.clave === 'sin_contestar' || v.clave === 'por_clasificar'
+                  const n = cola ? numeros[v.clave] : sinLeer[v.clave]
+                  return (
+                    <button key={v.clave} className="bdj-vista" aria-current={vista === v.clave} data-sin-leer={sinLeer[v.clave] > 0}
+                      title={`${v.ayuda}${sinLeer[v.clave] ? ` · ${sinLeer[v.clave]} sin leer` : ''}`}
+                      onClick={() => { setVista(v.clave); setEtiqueta(null); setColaF(null) }}>
+                      {ICONOS_VISTA[v.clave]}<span>{v.nombre}</span>
+                      <span className="bdj-num" data-tono={cola && n ? 'duda' : !cola && n ? 'sin-leer' : undefined}>{n || ''}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+            {etiquetas.length > 0 && (
+              <div className="bdj-grupo">
+                <div className="bdj-grupo-titulo">Etiquetas de Gmail</div>
+                {etiquetas.map((e) => (
+                  <button key={e} className="bdj-vista" aria-current={etiqueta === e} title={e} onClick={() => setEtiqueta(etiqueta === e ? null : e)}>
+                    <Tag size={ICONO} /><span>{nombreEtiqueta.get(e)}</span>
                   </button>
-                )
-              })}
-            </div>
-          ))}
-          {etiquetas.length > 0 && (
-            <div className="bdj-grupo">
-              <div className="bdj-grupo-titulo">Etiquetas de Gmail</div>
-              {etiquetas.map((e) => (
-                <button key={e} className="bdj-vista" aria-current={etiqueta === e} title={e} onClick={() => setEtiqueta(etiqueta === e ? null : e)}>
-                  <Tag size={ICONO} /><span>{nombreEtiqueta.get(e)}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {colas.length > 0 && (
-            <div className="bdj-grupo">
-              <div className="bdj-grupo-titulo">Colas de WhatsApp</div>
-              {colas.map((q) => (
-                <button key={q.id} className="bdj-vista" aria-current={colaF === q.id} onClick={() => setColaF(colaF === q.id ? null : q.id)}>
-                  <MessageCircle size={ICONO} /><span>{q.nombre}</span>
-                  <span className="bdj-num">{lista.filter((c) => c.estado !== 'cerrada' && reparto.get(c.id)?.cola_id === q.id).length || ''}</span>
-                </button>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+            {colas.length > 0 && (
+              <div className="bdj-grupo">
+                <div className="bdj-grupo-titulo">Colas de WhatsApp</div>
+                {colas.map((q) => (
+                  <button key={q.id} className="bdj-vista" aria-current={colaF === q.id} onClick={() => setColaF(colaF === q.id ? null : q.id)}>
+                    <MessageCircle size={ICONO} /><span>{q.nombre}</span>
+                    <span className="bdj-num">{lista.filter((c) => c.estado !== 'cerrada' && reparto.get(c.id)?.cola_id === q.id).length || ''}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="bdj-pie">
             {conectados.length === 0 && conProblema.length === 0 ? (
               <div className="bdj-estado-buzon"><span className="bdj-punto" data-tono="neutro" />Ningún correo conectado</div>

@@ -11,7 +11,7 @@
 // Atajos: n nueva, / buscar, 1-5 cambiar de forma, Esc cerrar. Todo cambio dice en pantalla lo que ha pasado (regla 8).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, CalendarRange, Clock, Columns3, List, Plus, Search, Timer, X } from 'lucide-react'
+import { CalendarDays, CalendarRange, Clock, Columns3, List, Plus, Search, SlidersHorizontal, Timer, X } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import * as api from '@/modules/conta/crm/tareas/api'
@@ -82,6 +82,9 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   const [forma, setForma] = useState<Forma>(() => guardado(CLAVE_FORMA, FORMAS.map((f) => f.clave), 'lista'))
   const [agrupar, setAgrupar] = useState<Agrupar>(() => guardado(CLAVE_AGRUPAR, ['plazo', 'cliente', 'persona'] as const, 'plazo'))
   const [filtro, setFiltro] = useState<FiltroLista>(SIN_FILTRO)
+  // En el móvil, los filtros que no son «Vencidas» van plegados; el botón dice cuántos hay puestos.
+  const [masFiltros, setMasFiltros] = useState(false)
+  const otrosFiltros = [filtro.sinLeer, filtro.estado, filtro.cerradas, filtro.persona, filtro.ficha].filter(Boolean).length
   const [entera, setEntera] = useState<string | null>(entrada.get('tarea'))
   const [lado, setLado] = useState<string | null>(entrada.get('lado'))
   const [creando, setCreando] = useState(entrada.get('nueva') === '1')
@@ -334,11 +337,14 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
               </div>
             </div>
 
-            <div className="tar-herramientas">
+            <div className="tar-herramientas" data-todos={masFiltros}>
               <label className="tar-buscar"><Search size={14} aria-hidden />
                 <input ref={buscar} type="search" value={filtro.texto} onChange={(e) => setFiltro({ ...filtro, texto: e.target.value })} placeholder="Buscar tarea o cliente" aria-label="Buscar tareas" />
               </label>
-              <button type="button" className="tl-filtro" aria-pressed={filtro.vencidas} onClick={() => setFiltro({ ...filtro, vencidas: !filtro.vencidas })}>Vencidas<span className="tar-num" data-tono={vencidas ? 'falta' : undefined}>{vencidas}</span></button>
+              <button type="button" className="tl-filtro tar3-vencidas" aria-pressed={filtro.vencidas} onClick={() => setFiltro({ ...filtro, vencidas: !filtro.vencidas })}>Vencidas<span className="tar-num" data-tono={vencidas ? 'falta' : undefined}>{vencidas}</span></button>
+              <button type="button" className="tl-filtro tar3-mas" aria-expanded={masFiltros} data-puesto={otrosFiltros > 0} onClick={() => setMasFiltros((v) => !v)}>
+                <SlidersHorizontal size={14} aria-hidden />{masFiltros ? 'Menos' : 'Más'}{otrosFiltros > 0 ? <span className="tar-num">{otrosFiltros}</span> : null}
+              </button>
               <button type="button" className="tl-filtro" aria-pressed={filtro.sinLeer} onClick={() => setFiltro({ ...filtro, sinLeer: !filtro.sinLeer })}>Sin leer<span className="tar-num">{conNuevos}</span></button>
               {forma !== 'estados' && ([['esperando', 'Esperando'], ['revision', 'Por revisar']] as const).map(([e, nombre]) => (
                 <button key={e} type="button" className="tl-filtro" aria-pressed={filtro.estado === e} onClick={() => setFiltro({ ...filtro, estado: filtro.estado === e ? '' : e })}>{nombre}<span className="tar-num">{enEstado(e)}</span></button>

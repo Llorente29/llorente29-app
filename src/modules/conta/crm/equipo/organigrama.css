@@ -53,8 +53,8 @@
   white-space: nowrap; text-decoration: none; transition: background .12s; }
 .org-btn:hover { background: var(--crm-suave); }
 .org-btn:disabled { opacity: .55; cursor: default; }
-.org-btn-pri { background: var(--crm-tinta); color: var(--crm-fondo); box-shadow: none; }
-.org-btn-pri:hover { background: color-mix(in srgb, var(--crm-tinta) 88%, var(--crm-fondo)); }
+.org-btn-pri { background: var(--crm-accion); color: #fff; box-shadow: none; }
+.org-btn-pri:hover { background: var(--crm-accion-encima); }
 .org-btn-azul { background: var(--crm-accion); color: #fff; box-shadow: none; }
 .org-btn-azul:hover { background: var(--crm-accion-encima); }
 .org-btn-ico { width: 34px; padding: 0; justify-content: center; }
