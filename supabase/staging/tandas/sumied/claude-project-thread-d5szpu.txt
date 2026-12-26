@@ -1,2 +1,3 @@
-# SOC4 · Las cuatro emitidas de la 1502. En staging no hace nada: son datos de producción.
-supabase/migrations/20261226T1300_d5szpu_soc4_cuatro_emitidas_1502.sql
+# SOC4 · Una emitida sin I.V.A. traída de ERP10 va al libro (1300). La 1310 son datos de producción: su prueba crea las dos sociedades, inventadas. En ROLLBACK.
+supabase/staging/sql/20261226_d5szpu_soc4_emitida_sin_iva_prueba.sql
+supabase/staging/sql/20261226_d5szpu_soc4_emitidas_1502_1543_prueba.sql

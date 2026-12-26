@@ -1,9 +1,34 @@
 {
- "_que": "SOC4 · las cuatro emitidas de la 1502. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T09:40Z",
- "tanda": { "supabase/migrations/20261226T1300_d5szpu_soc4_cuatro_emitidas_1502.sql": "16d10d97e57c87af1189f7ade9433032" },
+ "_que": "SOC4 · las emitidas sin I.V.A. y las cuatro de la 1502. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T10:15Z",
+ "tanda": {
+  "supabase/migrations/20261226T1300_d5szpu_soc4_emitida_sin_iva_al_libro.sql": "d800c725d745cfcec2d8a0cb451c4002",
+  "supabase/migrations/20261226T1310_d5szpu_soc4_emitidas_1502_1543.sql": "47c7d7bc560f657c18a7ac38e290ed89"
+ },
  "contexto": {
-  "tablas": ["public.company", "public.conta_alta_sociedad", "public.customer_invoice", "public.import_run", "public.journal_entry"],
-  "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": []
+  "tablas": [
+   "public.company",
+   "public.company_account",
+   "public.conta_alta_sociedad",
+   "public.customer_invoice",
+   "public.customer_invoice_payment",
+   "public.import_run",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.party",
+   "public.tax_rate",
+   "public.vat_book_entry"
+  ],
+  "funciones": [
+   "public._conta_traer_tipo_iva"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
  }
 }
