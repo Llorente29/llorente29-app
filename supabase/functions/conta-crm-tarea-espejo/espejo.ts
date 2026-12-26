@@ -26,7 +26,7 @@ export interface PuntoS { id: string; lista: string; texto: string; hecho: boole
 export interface ComentarioS { id: string; autor_id: string | null; autor: string; texto: string; respuesta_a: string | null; borrado: boolean }
 export interface ArchivoS { id: string; ruta: string; nombre: string; bytes: number | null; comentario_id: string | null; subido_por: string | null; autor: string; borrado: boolean }
 export interface Par { tipo: 'punto' | 'comentario' | 'archivo'; sumied_id: string; bitrix_id: string | null; base: Fila; estado: 'enviando' | 'copiado' | 'borrado'; enviado_at: string | null }
-export interface Persona { bitrix_id: string; user_id: string | null; nombre: string }
+export interface Persona { bitrix_id: string; user_id: string | null; nombre: string; /** Sin usuario en Sumied: quién se ha dicho que lleva aquí sus tareas. */ lleva?: string | null }
 export interface Sumied {
   espejo: { bitrix_id: string | null; chat_id: string | null; creando_at: string | null; gente: string[]; base: Record<string, Lados>; leido_hasta: number; abierta?: boolean; madre?: string | null }
   tarea: TareaS; personas: Persona[]; puntos: PuntoS[]; comentarios: ComentarioS[]; archivos: ArchivoS[]; pares: Par[]
@@ -170,6 +170,10 @@ export async function copiar(b: BaseSumied, c: Bitrix, ahora: () => number, hayT
 
   // ── La tarea ──
   const base: Record<string, Lados> = { ...s.espejo.base }
+  /** Quien la lleva en Bitrix24, cuando ya se ha leído. */
+  let responsableB = ''
+  /** De alguien sin usuario, quién se ha dicho que lleva sus tareas en Sumied. */
+  const llevaDe = (bitrix: string) => (usuarioDe(bitrix) ? null : s.personas.find((p) => p.bitrix_id === bitrix)?.lleva ?? null)
   const enB = (k: Campo): string => {
     const t = s.tarea
     if (k === 'titulo') return alla(t.titulo)
@@ -177,6 +181,8 @@ export async function copiar(b: BaseSumied, c: Bitrix, ahora: () => number, hayT
     if (k === 'estado') return ESTADO_A_B[t.estado] ?? '2'
     if (k === 'prioridad') return PRIORIDAD_A_B[t.prioridad] ?? '1'
     if (k === 'vence_at') return alMinuto(t.vence_at)
+    // Aquí la lleva quien se ha dicho por él: allí sigue siendo suya, y no se le manda nada.
+    if (responsableB && t.responsable_id && t.responsable_id === llevaDe(responsableB)) return responsableB
     return bitrixDe(t.responsable_id) ?? ''
   }
   /** Lo que se manda, tal cual está en Sumied; `enB` es como se lee después. */
@@ -225,6 +231,7 @@ export async function copiar(b: BaseSumied, c: Bitrix, ahora: () => number, hayT
   if (chat && chat !== s.espejo.chat_id) await b.espejo({ chat_id: chat })
   c.permitido.chat = chat
 
+  responsableB = texto(t.responsibleId)
   const enBahora: Record<Campo, string> = {
     titulo: sinMarcas(t.title), detalle: sinMarcas(t.description), estado: texto(t.status) === '1' ? '2' : texto(t.status), prioridad: texto(t.priority),
     vence_at: alMinuto(t.deadline), responsable_id: texto(t.responsibleId),
@@ -235,7 +242,7 @@ export async function copiar(b: BaseSumied, c: Bitrix, ahora: () => number, hayT
     if (k === 'estado') return ESTADO_DE_B[v] ?? s.tarea.estado
     if (k === 'prioridad') return PRIORIDAD_DE_B[v] ?? 0
     if (k === 'vence_at') return v || null
-    if (k === 'responsable_id') return usuarioDe(v)
+    if (k === 'responsable_id') return usuarioDe(v) ?? llevaDe(v)
     return v
   }
   const bitrixDespues = Date.parse(texto(t.changedDate)) > Date.parse(s.tarea.cambiado_at)

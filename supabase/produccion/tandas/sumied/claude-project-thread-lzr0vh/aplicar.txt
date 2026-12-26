@@ -2,6 +2,9 @@
 # aplica desde main, antes de fusionar.
 #   1200  AÑADE columnas, funciones y un disparador; CAMBIA, con su respaldo, cinco funciones. Nace APAGADO: ninguna tarea entra en espejo
 #         al aplicarla. Las copias de tareas traídas quedan marcadas como abiertas (entra quien la lleve); las cinco nacidas en Sumied, no.
+#   1230  AÑADE una columna y cuatro funciones; CAMBIA, con su respaldo, dos: quién lleva en Sumied las tareas de alguien de Bitrix24 sin
+#         usuario. No pone a nadie al aplicarla.
 #   Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lzr0vh.sql
 supabase/migrations/20261226T1200_lzr0vh_btar_toda_tarea_nueva.sql
+supabase/migrations/20261226T1230_lzr0vh_btar_quien_lleva.sql

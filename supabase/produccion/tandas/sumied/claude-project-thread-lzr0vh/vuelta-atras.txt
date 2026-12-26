@@ -1,3 +1,4 @@
 # BTAR · la vuelta atrás: las cinco funciones de antes y sin el disparador. Las columnas se quedan.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lzr0vh.sql
+supabase/vuelta-atras/20261226T1230_lzr0vh_btar_quien_lleva.down.sql
 supabase/vuelta-atras/20261226T1200_lzr0vh_btar_toda_tarea_nueva.down.sql

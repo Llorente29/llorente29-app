@@ -49,6 +49,25 @@ describe('la copia abierta', () => {
     expect(s.d.espejo.gente).toEqual(['3', '27'])
     expect(s.d.tarea.responsable_id).toBe('usuario-beto')
   })
+  it('la de alguien sin usuario la lleva aquí quien se ha dicho, y en Bitrix24 no cambia el responsable', async () => {
+    const { b, s, vuelta } = monta()
+    s.d.espejo.abierta = true
+    await vuelta()
+    b.cambia(27, { responsibleId: '90' })
+    s.d.espejo.gente.push('90'); s.d.personas.push({ bitrix_id: '90', user_id: null, lleva: 'usuario-ana', nombre: 'General inventada' })
+    expect((await vuelta()).fallos).toEqual([])
+    expect(s.d.tarea.responsable_id).toBe('usuario-ana')
+    // La base puede ponerlo mientras hay una vuelta en marcha, y quedar lo de antes apuntado: tampoco se manda.
+    s.d.espejo.base.responsable_id = { s: null, b: '90' }
+    const antes = b.llamadas.filter((l) => l.metodo === 'tasks.task.update').length
+    await vuelta(); await vuelta()
+    expect(b.llamadas.filter((l) => l.metodo === 'tasks.task.update')).toHaveLength(antes)
+    expect(b.tarea.responsibleId).toBe('90')
+    expect(s.d.espejo.base.responsable_id).toEqual({ s: 'usuario-ana', b: '90' })
+    // Si aquí se la pasan a otra persona de la tarea, eso sí es un cambio de verdad.
+    s.cambia({ responsable_id: 'usuario-beto' }); await vuelta()
+    expect(b.tarea.responsibleId).toBe('27')
+  })
   it('una subtarea cuelga de su madre', async () => {
     const { b, s, vuelta } = monta()
     s.d.espejo.madre = '55'

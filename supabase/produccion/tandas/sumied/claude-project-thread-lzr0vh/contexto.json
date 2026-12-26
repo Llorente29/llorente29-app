@@ -1,12 +1,32 @@
 {
- "_que": "BTAR (1200) · toda tarea nueva en los dos sitios, apagado de serie. Añade columnas, funciones y un disparador en conta_crm_tarea; cambia cinco funciones con su respaldo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "BTAR (1200) · toda tarea nueva en los dos sitios, apagado de serie. Añade columnas, funciones y un disparador en conta_crm_tarea; cambia cinco funciones con su respaldo. (1230) quién lleva en Sumied las tareas de alguien sin usuario: una columna, cuatro funciones y dos cambiadas con respaldo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-26T10:45Z",
  "tanda": {
-  "supabase/migrations/20261226T1200_lzr0vh_btar_toda_tarea_nueva.sql": "af9008ae3f740fd4256d3b4d017ff076"
+  "supabase/migrations/20261226T1200_lzr0vh_btar_toda_tarea_nueva.sql": "af9008ae3f740fd4256d3b4d017ff076",
+  "supabase/migrations/20261226T1230_lzr0vh_btar_quien_lleva.sql": "d19783afc4a36cb6ca1d7b80e327d436"
  },
  "contexto": {
-  "tablas": ["public.conta_crm", "public.conta_crm_tarea", "public.conta_crm_tarea_espejo"],
-  "funciones": ["public.conta_crm_tarea_crear(uuid,jsonb)", "public.conta_crm_tarea_espejo_leer(uuid)", "public.conta_crm_tarea_espejo_adoptar(uuid,text[])", "public.conta_crm_tarea_espejo_despertar()", "public.conta_crm_tareas_clave_estado(uuid)"],
-  "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": []
+  "tablas": [
+   "public.conta_crm",
+   "public.conta_crm_tarea",
+   "public.conta_crm_tarea_espejo",
+   "public.conta_crm_bitrix_usuario"
+  ],
+  "funciones": [
+   "public.conta_crm_tarea_crear(uuid,jsonb)",
+   "public.conta_crm_tarea_espejo_leer(uuid)",
+   "public.conta_crm_tarea_espejo_adoptar(uuid,text[])",
+   "public.conta_crm_tarea_espejo_despertar()",
+   "public.conta_crm_tareas_clave_estado(uuid)",
+   "public.conta_crm_tarea_traer(uuid,jsonb)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
  }
 }
