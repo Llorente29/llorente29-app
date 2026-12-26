@@ -5,19 +5,15 @@
 // trimestre y el modo («acumulado» o «solo el trimestre»), y Excel. La cuenta de resultados lleva además los meses de
 // actividad del año. Una fila sin grupo sale igual (regla 7). El cuadre con ERP10 es contra sus listados (no hay API).
 
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
 import { FileSpreadsheet } from 'lucide-react'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
-import { useLeer } from '@/modules/conta/libros/contexto'
 import { excelTabla } from '@/modules/conta/libros/exportar'
-import { leerEmitidas, leerGrupos, leerGruposPuestos, leerOtros, leerRecibidas } from '@/modules/conta/services/estimacionService'
-import { leerBienes, leerExistencias, leerPersonal } from '@/modules/conta/services/bienesService'
-import { anotacionesAmortizacion, anotacionesPersonal } from './bienes'
-import { anotacionesExistencias } from './existencias'
-import { armarLibro, eur, fechaEs, limitesTrimestre, textoPeriodo, type Grupo, type ModoTrimestre, type Trimestre } from './libro'
+import { eur, fechaEs, limitesTrimestre, textoPeriodo, type ModoTrimestre, type Trimestre } from './libro'
 import { cuentaResultadosMensual, libroIva, libroSuplidos, mesesDeActividad, textoMeses } from './listados'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
+import { useLibrosDelPeriodo } from './useLibrosDelPeriodo'
 import { SinEstimacion } from './SinEstimacion'
 import './estimacion.css'
 
@@ -34,29 +30,7 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string } | null>(null)
   const { desde, hasta } = limitesTrimestre(anio, t, modo)
 
-  const datos = useLeer(e.accountId && e.companyId && e.datos ? async () => {
-    const a = e.accountId!, c = e.companyId!
-    const [facturas, otrosI, recibidas, otrosG, puestosG, bienes, personal, existencias] = await Promise.all([
-      leerEmitidas(a, c, desde, hasta), leerOtros(a, c, 'ingreso', desde, hasta), leerRecibidas(a, c, desde, hasta), leerOtros(a, c, 'gasto', desde, hasta), leerGruposPuestos(a, c, 'recibida'),
-      leerBienes(a, c), leerPersonal(a, c, desde, hasta), leerExistencias(a, c, desde, hasta)])
-    const puestosI = await leerGruposPuestos(a, c, 'emitida', facturas.map((x) => x.id))
-    return { facturas, otrosI, puestosI, recibidas, otrosG, puestosG, bienes: bienes.bienes, personal, existencias }
-  } : null, `${e.companyId}:listado:${desde}:${hasta}:${e.datos ? 'si' : 'no'}`)
-
-  const { gruposI, gruposG } = useLeerGrupos()
-  const libros = useMemo(() => {
-    if (!e.datos || !datos.datos || !gruposI || !gruposG) return null
-    const d = datos.datos
-    const base = { actividades: e.datos.actividades, reglas: e.datos.reglas, actividad: null }
-    return {
-      // EXI1 · La variación de existencias del 31/12 (grupo 09 si suben, 02 si bajan), como ERP10.
-      ing: armarLibro({ ...base, tipo: 'ingresos', facturas: d.facturas, otros: d.otrosI, puestos: d.puestosI, grupos: gruposI, extras: anotacionesExistencias(d.existencias, 'ingresos', desde, hasta) }),
-      gas: armarLibro({ ...base, tipo: 'gastos', facturas: d.recibidas, otros: d.otrosG, puestos: d.puestosG, grupos: gruposG,
-        // LIB1 · Como el libro de gastos y el 130: la amortización de las fichas y el personal también son gasto (ERP10 los suma).
-        extras: [...anotacionesExistencias(d.existencias, 'gastos', desde, hasta), ...anotacionesPersonal(d.personal, desde, hasta),
-          ...anotacionesAmortizacion(d.bienes, anio, modo === 'acumulado' ? ([1, 2, 3, 4] as Trimestre[]).filter((q) => q <= t) : [t], hoy.anio, e.datos.reglas.actividadPorDefecto?.id ?? null)] }),
-    }
-  }, [e.datos, datos.datos, gruposI, gruposG, desde, hasta, anio, modo, t, hoy.anio])
+  const { datos, libros, gruposI, gruposG } = useLibrosDelPeriodo(e, anio, t, modo, hoy.anio)
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que={TITULO[tipo]} />
@@ -143,9 +117,4 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
       </section>
     </div>
   )
-}
-
-function useLeerGrupos(): { gruposI: Grupo[] | null; gruposG: Grupo[] | null } {
-  const g = useLeer<{ i: Grupo[]; g: Grupo[] }>(async () => ({ i: await leerGrupos('ingresos'), g: await leerGrupos('gastos') }), 'listado:grupos')
-  return { gruposI: g.datos?.i ?? null, gruposG: g.datos?.g ?? null }
 }

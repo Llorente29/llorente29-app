@@ -209,10 +209,10 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
             )}
             <Atributo icono={KeyRound} nombre="Acceso">{p.con_acceso ? 'Tiene usuario en Sumied' : p.clave.startsWith('b:') ? 'Solo está en Bitrix24: no tiene usuario en Sumied' : 'No entra en Sumied'}</Atributo>
             {p.user_id && (
-              <Atributo icono={Shield} nombre="Rol en el CRM">
+              <Atributo icono={Shield} nombre="Rol en Nexo">
                 {editable && !deBaja
-                  ? <select className="eq-select" value={p.rol ?? ROL_POR_DEFECTO} disabled={ocupado} aria-label="Rol en el CRM"
-                      onChange={(e) => cambiar({ rol: e.target.value as RolCrm }, `Ahora es ${nombreDeRol(e.target.value as RolCrm, roles)} en el CRM.`)}>
+                  ? <select className="eq-select" value={p.rol ?? ROL_POR_DEFECTO} disabled={ocupado} aria-label="Rol en Nexo"
+                      onChange={(e) => cambiar({ rol: e.target.value as RolCrm }, `Ahora es ${nombreDeRol(e.target.value as RolCrm, roles)} en Nexo.`)}>
                       {roles.map((r) => <option key={r.clave} value={r.clave}>{r.nombre} · {resumenRol(r)}</option>)}
                     </select>
                   : nombreDeRol(p.rol, roles)}
@@ -360,7 +360,7 @@ function Baja({ p, cuenta, recibe, ocupado, alDarDeBaja }: {
           <div className="eq-baja">
             {p.user_id && suyo.isLoading && <p className="eq-nota">Mirando lo que tiene a su nombre…</p>}
             {suyo.isError && <p className="eq-error" role="alert">{(suyo.error as Error).message}</p>}
-            {(!p.user_id || suyo.data) && <p>{lo ? `Tiene ${lo}. Todo pasa a la persona que elijas, en el mismo paso.` : 'No tiene nada a su nombre en el CRM.'}</p>}
+            {(!p.user_id || suyo.data) && <p>{lo ? `Tiene ${lo}. Todo pasa a la persona que elijas, en el mismo paso.` : 'No tiene nada a su nombre en Nexo.'}</p>}
             {total > 0 && (
               <label className="eq-campo"><span>Pasa todo a</span>
                 <select value={a} onChange={(e) => setA(e.target.value)}>

@@ -103,7 +103,7 @@ async function leerFichaBaseSiete(cuenta: string, partyId: string): Promise<Base
   ])
   return {
     party: hecho<FilaParty | null>(p, 'el cliente'), estado: hecho<FilaEstado360 | null>(e, 'su estado'),
-    fuentes: hecho<FilaFuente[]>(f, 'sus fichas en el CRM') ?? [], duplicados: hecho<FilaDuplicado[]>(d, 'sus relaciones') ?? [],
+    fuentes: hecho<FilaFuente[]>(f, 'sus fichas en Nexo') ?? [], duplicados: hecho<FilaDuplicado[]>(d, 'sus relaciones') ?? [],
     notas: hecho<FilaNota[]>(n, 'sus notas') ?? [], tareasDelCliente: hecho<FilaTarea[]>(tc, 'sus tareas') ?? [],
     registrosPropios: hecho<FilaRegistro[]>(rp, 'sus fichas en los embudos') ?? [],
   }

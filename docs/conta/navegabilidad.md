@@ -69,7 +69,7 @@ Rutas de pantalla (sin parámetro), con sus caminos. B = barra lateral, C = cint
 | estimacion/* (10 pantallas) | solo libro-ingresos | Ingresos / Gastos, Listados, Ficheros, Modelos | **solo 1 de 10** | entre ellas |
 | ajustes/sistema-diseno | — | — | — | nada (solo fuera de producción) |
 | alta | — | — | **no** | Cabecera, Selección de empresa, Inicio |
-| crm y sus 9 páginas de menú | CRM [crm] | sí | sí (si CRM encendido) | — |
+| crm y sus 9 páginas de menú | Nexo [crm] | sí | sí (de fábrica en un despacho; en las demás, si la persona lo enciende) | — |
 | crm/clientes/duplicados | — | — | **no** | Clientes del CRM, ficha («Unir con…») |
 | crm/clientes/importar | — | — | **no** | Clientes del CRM («Importar») |
 | crm/clientes/campos | — | — | **no** | **ninguno** |

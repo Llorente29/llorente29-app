@@ -97,7 +97,7 @@ export default function ClientesNuevos({ cuenta, yo, esAdmin, C, nombre, nombreD
   if (!fuente) {
     return C.error ? null : (
       <Vacio icono={Users} titulo="El tablero de clientes nuevos aún no está puesto">
-        {esAdmin ? 'Crea sus pasos, de «Nuevos» a «Pagado». No cambia nada de lo que ya hay en el CRM.' : 'Lo pone un administrador del despacho.'}
+        {esAdmin ? 'Crea sus pasos, de «Nuevos» a «Pagado». No cambia nada de lo que ya hay en Nexo.' : 'Lo pone un administrador del despacho.'}
         {esAdmin && <PonerTablero cuenta={cuenta} ocupado={ocupado} hacer={hacer} />}
       </Vacio>
     )

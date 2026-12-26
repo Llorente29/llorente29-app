@@ -96,7 +96,7 @@ const PALABRAS_PAGINA: Record<string, string> = {
 /** NAV1 · Las pantallas de Clientes que no van en el menú (se abren con sus botones de Clientes). */
 export const PAGINAS_DE_CLIENTES = [
   { id: 'duplicados', titulo: 'Duplicados y relaciones', apoyo: 'Clientes › unir fichas repetidas', palabras: 'duplicados repetidos unir fusionar relaciones', ruta: 'crm/clientes/duplicados' },
-  { id: 'importar', titulo: 'Importar clientes', apoyo: 'Clientes › desde un Excel o CSV', palabras: 'importar excel csv subir clientes cargar', ruta: 'crm/clientes/importar' },
+  { id: 'importar', titulo: 'Importar contactos', apoyo: 'Clientes › desde un Excel o CSV', palabras: 'importar excel csv subir clientes cargar', ruta: 'crm/clientes/importar' },
   { id: 'campos', titulo: 'Campos de la ficha', apoyo: 'Clientes › qué datos pide la ficha de cliente', palabras: 'campos ficha datos personalizar ajustes configurar sector', ruta: 'crm/clientes/campos' },
 ] as const
 

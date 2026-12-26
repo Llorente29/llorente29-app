@@ -16,7 +16,7 @@ import { guardarPreferencias, leerContexto, leerPreferencias } from '@/modules/c
 import { DE_SERIE, deNavegador, type Preferencias } from './preferencias'
 import type { Analitica, Contexto } from './productos'
 import { analiticaSabida } from './analiticaSabida'
-import { useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
+import { ponerCuentaDeDespacho, useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
 import { useRentaEnElMenu } from '@/modules/conta/renta/useRentaEnElMenu'
 
 const almacen = (): Storage | null => { try { return window.localStorage } catch { return null } }
@@ -101,7 +101,10 @@ export function useContextoEsqueleto(accountId: string | null, companyId: string
     return () => { vivo = false }
   }, [accountId, companyId, clave, vuelta])
   const alDia = estado.clave === clave
-  // CRM07 · El CRM en el menú es de la PERSONA (su perfil), no de la empresa: se suma aquí y lo ven los dos marcos.
+  // CRM07 · El CRM en el menú es de la PERSONA (su perfil); si no ha dicho nada, sale en las cuentas de despacho. Se suma
+  // aquí y lo ven todos los marcos.
+  const despacho = alDia && !estado.error ? estado.ctx.asesoria === true : null
+  useEffect(() => { if (despacho !== null) ponerCuentaDeDespacho(despacho) }, [despacho])
   const crm = useCrmEnElMenu()
   const ctxBase = alDia ? estado.ctx : CONTEXTO_VACIO
   // Renta P1 · Lo mismo para «Renta» (renta/menu.ts).

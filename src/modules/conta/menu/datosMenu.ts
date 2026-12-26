@@ -9,6 +9,7 @@
 //   · EL ORDEN: el de las líneas.
 //   · UN ICONO: cualquiera de lucide.dev; se añade al import de abajo y se pone en `icono` (o `numero`, para los modelos).
 //   · UN COLOR: TIPOS_DE_TARJETA (cada tarjeta dice su `tipo`). El de la marca lo elige cada persona en Ajustes › Color.
+//   · UN CONTADOR: `cuenta` en la pantalla que lo lleva; quitarlo es quitar ese trozo.
 //   · LAS MEDIDAS Y LOS TEXTOS DE ALREDEDOR: MEDIDAS y TEXTOS.
 //
 // tests/unit/modules/conta/menu/menu.test.ts vigila los descuidos: que ninguna pantalla se quede fuera al moverla, que
@@ -25,9 +26,10 @@ import {
   Lock, Mail, MailCheck, MapPin, MessageCircle, MessagesSquare, NotebookPen, Package, PackageCheck, Palette, Pencil, Percent,
   PiggyBank, QrCode, Radio, Receipt, ReceiptText, Repeat, Scale, ScanEye, Scissors, SearchCheck, Settings, Settings2, Shield,
   ShieldCheck, ShoppingBag, Sigma, Signpost, SlidersHorizontal, Smartphone, Sparkles, Split, SquarePen, Stamp, Sun, Table2, Tablet, Tags,
-  TrafficCone, Trash2, TreePalm, TrendingDown, TrendingUp, Upload, UserCog, UserPlus, Users, UsersRound, Wallet, WandSparkles, Link
+  TrafficCone, Trash2, TreePalm, TrendingDown, TrendingUp, Upload, UserCog, UserPlus, Users, UsersRound, Wallet, WandSparkles, Waypoints, Link
   as LinkIcono, type LucideIcon,
 } from 'lucide-react'
+import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import type { Condicion, Interruptor } from '@/modules/conta/mapa/condiciones'
 
 export const MEDIDAS = {
@@ -35,8 +37,10 @@ export const MEDIDAS = {
   menu: 196, menuTableta: 84, tableta: 1100,
   /** El panel que se abre al pulsar un área. */
   panel: 1120, columna: 270,
-  /** Cuántas favoritas salen arriba (las demás, en «Todas») y cuántas pantallas abiertas se recuerdan. */
-  favoritasArriba: 3, abiertas: 8,
+  /** Cuántas favoritas salen arriba (las demás, en «Todas»). */
+  favoritasArriba: 3,
+  /** Cuántas pantallas abiertas caben, y en una ventana más estrecha que `desde`; cuántas salen en «Recientes» y cuántas se recuerdan. */
+  abiertas: 5, abiertasEstrecha: [{ desde: 1360, caben: 4 }, { desde: 1100, caben: 3 }], recientes: 8, recordadas: 20,
 } as const
 
 export const TEXTOS = {
@@ -53,12 +57,17 @@ export const TEXTOS = {
   buscar: 'Buscar todo',
   cerrar: 'Cerrar',
   abiertas: 'También abiertas',
+  recientes: 'Recientes',
+  fijar: 'Fijar',
+  soltar: 'Dejar de fijar',
   faltan: 'Aún no están en Sumied',
   favoritas: 'Favoritas',
   apoyoFavoritas: 'Las que marcas con la estrella',
   sinFavoritas: 'Pulsa la estrella de cualquier pantalla y sale aquí.',
   anadir: 'Añadir a favoritas',
   quitar: 'Quitar de favoritas',
+  pendientes: 'por mirar',
+  nexo: 'Lo que Nexo tiene de esta empresa',
   menuDeAntes: 'Volver al menú de antes',
   menuNuevo: 'Volver al menú nuevo',
   folvy: 'Volver a Folvy',
@@ -90,6 +99,8 @@ export interface Pantalla {
   segun?: true
   /** La misma pantalla vista de otra forma: enlaces pequeños al lado del nombre. */
   formas?: readonly { nombre: string; ruta: string }[]
+  /** Lo que espera en ella: sale un número a su lado, y el área suma los de sus pantallas. */
+  cuenta?: readonly Cuenta[]
 }
 export interface Tarjeta {
   titulo: string
@@ -102,6 +113,8 @@ export interface Tarjeta {
   /** Lo que se lleva al pasar de una vecina a otra (la campaña elegida). */
   conserva?: readonly string[]
 }
+/** Lo que se sabe contar: lo de la empresa (marco/useCuentasMenu) y las conversaciones del CRM sin contestar. */
+export type Cuenta = 'libros' | 'recibidas' | 'aclarar' | 'compras' | 'bancos' | 'crm'
 /** Lo que aún no existe, por tipo de empresa: el panel lo dice al pie. */
 export type Faltan = Partial<Record<'siempre' | Condicion, readonly string[]>>
 export interface Area {
@@ -155,9 +168,9 @@ export const AREAS: readonly Area[] = [
   ], faltan: {
     siempre: ['Portal', 'Invitar', 'Presentar'],
   } },
-  { id: 'crm', nombre: 'CRM', icono: MessagesSquare, de: 'todos', solo: 'crm', tarjetas: [
+  { id: 'crm', nombre: MARCA_CRM.nombre, icono: Waypoints, de: 'todos', solo: 'crm', tarjetas: [
     { titulo: 'Trabajo', tipo: 'trabajar', pantallas: [
-      { id: 'bandeja', nombre: 'Conversaciones', icono: MessagesSquare, ruta: 'crm' },
+      { id: 'bandeja', nombre: 'Conversaciones', icono: MessagesSquare, ruta: 'crm', cuenta: ['crm'] },
       { id: 'whatsapp', nombre: 'WhatsApp', icono: MessageCircle, ruta: 'crm/chat' },
       { id: 'tareas', nombre: 'Tareas', icono: ListTodo, ruta: 'crm/tareas' },
       { id: 'plantillas', nombre: 'Plantillas', icono: LayoutTemplate, ruta: 'crm/plantillas' },
@@ -166,23 +179,23 @@ export const AREAS: readonly Area[] = [
     { titulo: 'Embudos', tipo: 'dinero', pestanasPropias: true, pantallas: [
       { id: 'embudos', nombre: 'Todos los embudos', icono: Filter, ruta: 'crm/embudos' },
       { id: 'constituciones', nombre: 'Constituciones', icono: Building2, ruta: 'crm/embudos?embudo=constituciones' },
-      { id: 'cobros', nombre: 'Cobros por reclamar', icono: HandCoins, ruta: 'crm/embudos?embudo=cobros' },
+      { id: 'cobros', nombre: 'Impagos', icono: HandCoins, ruta: 'crm/embudos?embudo=cobros' },
     ] },
     { titulo: 'Contactos', tipo: 'consultar', pantallas: [
-      { id: 'clientes', nombre: 'Contactos', icono: Users, ruta: 'crm/clientes' },
-      { id: 'importar', nombre: 'Importar clientes', icono: Upload, ruta: 'crm/clientes/importar' },
+      { id: 'clientes', nombre: 'Directorio', icono: Users, ruta: 'crm/clientes' },
+      { id: 'importar', nombre: 'Importar contactos', icono: Upload, ruta: 'crm/clientes/importar' },
       { id: 'duplicados', nombre: 'Duplicados', icono: Copy, ruta: 'crm/clientes/duplicados' },
-      { id: 'campos', nombre: 'Campos del cliente', icono: SlidersHorizontal, ruta: 'crm/clientes/campos' },
+      { id: 'campos', nombre: 'Campos del contacto', icono: SlidersHorizontal, ruta: 'crm/clientes/campos' },
     ] },
     { titulo: 'Análisis', tipo: 'consultar', pantallas: [
       { id: 'indicadores', nombre: 'Indicadores', icono: Gauge, ruta: 'crm/indicadores' },
       { id: 'informes', nombre: 'Informes', icono: ChartPie, ruta: 'crm/informes' },
     ] },
     { titulo: 'Organización', tipo: 'configurar', pantallas: [
-      { id: 'equipo', nombre: 'Equipo comercial', icono: UsersRound, ruta: 'crm/equipo' },
+      { id: 'equipo', nombre: 'Personas del despacho', icono: UsersRound, ruta: 'crm/equipo' },
       { id: 'copiaBitrix', nombre: 'Copia de Bitrix24', icono: DatabaseBackup, ruta: 'crm/copia-bitrix' },
       { id: 'repartoBitrix', nombre: 'Reparto y usuarios', icono: Split, ruta: 'crm/responsables-bitrix' },
-      { id: 'montar', nombre: 'Montar el equipo', icono: UserCog, ruta: 'crm/equipo/empezar' },
+      { id: 'montar', nombre: 'Montar el organigrama', icono: UserCog, ruta: 'crm/equipo/empezar' },
     ] },
   ], faltan: {
     siempre: ['Propuestas'],
@@ -222,13 +235,13 @@ export const AREAS: readonly Area[] = [
   } },
   { id: 'contabilidad', nombre: 'Contabilidad', icono: BookOpen, de: 'empresa', tarjetas: [
     { titulo: 'Trabajar', tipo: 'trabajar', pantallas: [
-      { id: 'diario', nombre: 'Diario', icono: BookOpen, ruta: 'libros/diario', solo: 'plan_general', formas: [{ nombre: 'detallado', ruta: 'libros/diario/diario-detallado' }, { nombre: 'resumido', ruta: 'libros/diario/resumido' }] },
+      { id: 'diario', nombre: 'Diario', icono: BookOpen, ruta: 'libros/diario', solo: 'plan_general', cuenta: ['libros'], formas: [{ nombre: 'detallado', ruta: 'libros/diario/diario-detallado' }, { nombre: 'resumido', ruta: 'libros/diario/resumido' }] },
       { id: 'nuevo', nombre: 'Nuevo asiento', icono: SquarePen, ruta: 'libros/diario/nuevo', solo: 'plan_general' },
       { id: 'estIngresos', nombre: 'Ingresos', icono: TrendingUp, ruta: 'estimacion/libro-ingresos', solo: 'estimacion' },
       { id: 'estGastos', nombre: 'Gastos', icono: TrendingDown, ruta: 'estimacion/libro-gastos', solo: 'estimacion' },
     ] },
     { titulo: 'Revisar', tipo: 'revisar', pantallas: [
-      { id: 'asientosPorAprobar', nombre: 'Asientos por aprobar', icono: Hand, ruta: 'bandeja?ver=libros' },
+      { id: 'asientosPorAprobar', nombre: 'Asientos por aprobar', icono: Hand, ruta: 'bandeja?ver=libros&cliente=esta', cuenta: ['libros'] },
       { id: 'hechoSumied', nombre: 'Hecho solo por Sumied', icono: Bot, ruta: 'ajustes/folvy', segun: true },
     ] },
     { titulo: 'Consultar', tipo: 'consultar', pantallas: [
@@ -293,9 +306,9 @@ export const AREAS: readonly Area[] = [
       { id: 'verifactu', nombre: 'Verifactu', icono: QrCode, ruta: 'ajustes/verifactu', segun: true },
     ] },
     { titulo: 'Compras', tipo: 'trabajar', pantallas: [
-      { id: 'recibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'documentos' },
+      { id: 'recibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'documentos', cuenta: ['recibidas', 'aclarar'] },
       { id: 'recibidaAMano', nombre: 'Apuntar una recibida', icono: Pencil, ruta: 'documentos/nueva', segun: true },
-      { id: 'mirar', nombre: 'Recibidas por mirar', icono: Eye, ruta: 'compras', segun: true },
+      { id: 'mirar', nombre: 'Recibidas por mirar', icono: Eye, ruta: 'compras', segun: true, cuenta: ['compras'] },
       { id: 'estRecibidas', nombre: 'Facturas recibidas del libro', icono: FileDown, ruta: 'estimacion/facturas-recibidas', solo: 'estimacion' },
       { id: 'estOtrosGastos', nombre: 'Otros gastos', icono: CircleMinus, ruta: 'estimacion/otros-gastos', solo: 'estimacion', segun: true },
       { id: 'repartidores', nombre: 'Repartidores', icono: Bike, ruta: 'compras/repartidores', segun: true },
@@ -315,7 +328,7 @@ export const AREAS: readonly Area[] = [
   } },
   { id: 'bancos', nombre: 'Bancos', icono: Landmark, de: 'empresa', tarjetas: [
     { titulo: 'Movimientos', tipo: 'trabajar', pantallas: [
-      { id: 'casar', nombre: 'Casar movimientos', icono: LinkIcono, ruta: 'bancos/conciliar', solo: 'plan_general' },
+      { id: 'casar', nombre: 'Casar movimientos', icono: LinkIcono, ruta: 'bancos/conciliar', solo: 'plan_general', cuenta: ['bancos'] },
       { id: 'estBanco', nombre: 'Revisar el banco', icono: ListChecks, ruta: 'estimacion/revisar-el-banco', solo: 'estimacion', segun: true },
       { id: 'sinJustificante', nombre: 'Sin justificante', icono: FileQuestionMark, ruta: 'bancos/sin-justificante', segun: true },
       { id: 'conciliados', nombre: 'Ya casados', icono: CircleCheck, ruta: 'bancos/movimientos?ver=casados', segun: true },

@@ -264,7 +264,7 @@ export default function HorariosVista({ cuenta, equipo, alAbrirPersona, alAviso 
               {sucio && <button className="eq-boton eq-boton-chico eq-boton-accion" disabled={ocupado || !!problemaH} onClick={() => guardarH(tramos)}><Check size={13} aria-hidden />{ocupado ? 'Guardando…' : 'Guardar horario'}</button>}
             </div>
           )}
-          {!puedo && <p className="eq-nota">El administrador del CRM pone el horario del despacho y el de los demás. El tuyo y tus ausencias, los cambias tú.</p>}
+          {!puedo && <p className="eq-nota">El administrador de Nexo pone el horario del despacho y el de los demás. El tuyo y tus ausencias, los cambias tú.</p>}
         </section>
       </div>
     </>

@@ -14,7 +14,7 @@ export const VISTAS: { clave: Vista; nombre: string; ayuda: string }[] = [
   { clave: 'sin_contestar', nombre: 'Sin contestar', ayuda: 'Te han escrito y nadie ha contestado' },
   { clave: 'abiertas', nombre: 'Todas abiertas', ayuda: 'Todo lo que no está cerrado' },
   { clave: 'por_clasificar', nombre: 'Por clasificar', ayuda: 'Quien escribe no tiene ficha ni es cliente: decides tú' },
-  { clave: 'clientes', nombre: 'Clientes sin ficha', ayuda: 'Clientes del despacho que aún no tienen ficha en el CRM' },
+  { clave: 'clientes', nombre: 'Clientes sin ficha', ayuda: 'Clientes del despacho que aún no tienen ficha en Nexo' },
   { clave: 'cerradas', nombre: 'Cerradas', ayuda: 'Cerradas en los últimos 30 días' },
 ]
 

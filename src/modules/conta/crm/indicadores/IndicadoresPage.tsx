@@ -40,7 +40,7 @@ function Semaforo({ estado, objetivo, umbral }: { estado: Estado | null; objetiv
 }
 
 function MarcaFiabilidad({ m }: { m: Marca }) {
-  const t = m === 'A' ? 'Dato contable, de cobro o coste declarado: exacto' : m === 'B' ? 'Uso del CRM' : 'Depende de pesos o supuestos'
+  const t = m === 'A' ? 'Dato contable, de cobro o coste declarado: exacto' : m === 'B' ? 'Uso de Nexo' : 'Depende de pesos o supuestos'
   return <span className={`ind-marca ind-marca-${m.toLowerCase()}`} title={t} aria-label={t}>{m}</span>
 }
 
@@ -284,7 +284,7 @@ export default function IndicadoresPage() {
           )}
         </div>
         <p className="ind-pie">
-          Marcas: <span className="ind-marca ind-marca-a">A</span> dato contable, de cobro o coste declarado · <span className="ind-marca ind-marca-b">B</span> uso del CRM · <span className="ind-marca ind-marca-r">R</span> depende de pesos o supuestos.
+          Marcas: <span className="ind-marca ind-marca-a">A</span> dato contable, de cobro o coste declarado · <span className="ind-marca ind-marca-b">B</span> uso de Nexo · <span className="ind-marca ind-marca-r">R</span> depende de pesos o supuestos.
           {' '}Ninguna fila se esconde: el umbral ordena. {x ? `Calculado el ${new Date(x.calculado_at).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })}.` : ''}
         </p>
       </div>

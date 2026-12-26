@@ -60,7 +60,7 @@ export function ParaHoyCobros({ cuenta, yo, nombre }: { cuenta: string; yo: stri
   const [cambiado, setCambiado] = useState(false)
   return (
     <section className="agt-parte" aria-label={`El parte de hoy de ${nombre}`}>
-      <header><h2>Para hoy</h2>{q.data && <button type="button" className="agt-enlace" disabled={q.isFetching} onClick={() => { setCambiado(false); void q.refetch() }}>{q.isFetching ? 'Mirando…' : cambiado ? 'Volver a mirar lo que queda' : 'Volver a mirar'}</button>}</header>
+      <header><h2>Para hoy</h2>{q.data && <button type="button" className="agt-enlace" disabled={q.isFetching} onClick={() => { setCambiado(false); void q.refetch() }}>{q.isFetching ? 'Comprobando…' : cambiado ? 'Volver a mirar lo que queda' : 'Volver a mirar'}</button>}</header>
       {q.isPending && <p className="agt-nota" role="status">{nombre} está repasando los cobros…</p>}
       {q.error && <p className="agt-aviso agt-mal" role="alert">{q.error.message.replace(/^conta_\w+: /, '')}</p>}
       {q.data && !q.data.empresas.length && <p className="agt-nota">Ninguna empresa del despacho tiene recibos de clientes en los últimos tres meses.</p>}

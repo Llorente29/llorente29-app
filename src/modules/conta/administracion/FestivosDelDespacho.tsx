@@ -35,7 +35,7 @@ export default function FestivosDelDespacho({ cuenta, esAdmin }: { cuenta: strin
 
   return (
     <section className="acg-tarjeta acg-festivos" aria-label="Festivos del despacho">
-      <h3>Festivos del despacho<small>para contar los días hábiles de las plantillas del CRM</small></h3>
+      <h3>Festivos del despacho<small>para contar los días hábiles de las plantillas de Nexo</small></h3>
       <div className="acg-dentro">
         <p className="acg-nota-festivos"><CalendarDays size={14} aria-hidden /> Cuentan los festivos nacionales y los de la comunidad del despacho, y los sábados y domingos no son hábiles.
           {leida && !leida.elegida && ' Aún no se ha elegido: vale la Comunidad de Madrid.'}</p>

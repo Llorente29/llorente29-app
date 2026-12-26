@@ -8,9 +8,9 @@
 // Aquí solo se dibuja: QUÉ sale, cómo se llama, dónde va y de qué color está en datosMenu.ts; las cuentas, en modeloMenu.ts;
 // el aspecto, en cinta360/menu.css. Las pantallas se pintan como en la cinta (CuerpoCinta).
 
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type MouseEvent, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, Menu, Search, Star, X } from 'lucide-react'
+import { ChevronDown, Menu, Pin, Search, Star, Waypoints, X } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { CON_MARCA, MARCA } from '@/marca/marca'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
@@ -29,12 +29,18 @@ import { MarcoContexto } from '@/modules/conta/marco/nuevo/contexto'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { iniciales } from '@/modules/conta/piel/marco'
 import { useInstalarAplicacion, usePantallaCompleta } from '@/modules/conta/nucleo/aplicacion'
+import { useSinContestarCrm } from '@/modules/conta/bandeja/useSinContestarCrm'
+import { useParaHoy } from '@/modules/conta/crm/hoy/useParaHoy'
+import { useCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { useSeleccionEmpresa } from '@/modules/conta/seleccion/contexto'
 import { SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
-import { INICIO, MEDIDAS, TEXTOS, TIPOS_DE_TARJETA, type Area, type Pantalla, type TipoTarjeta } from './datosMenu'
-import { abrirPestana, areasQueSalen, buscarEnElMenu, cambiarPestana, claveAbierta, dondeEstas, faltanEn, letrasDeEmpresa, llevaClientes, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, type Abierta } from './modeloMenu'
+import { HOY, INICIO, MEDIDAS, TEXTOS, TIPOS_DE_TARJETA, type Area, type Pantalla, type TipoTarjeta } from './datosMenu'
+import { areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, letrasDeEmpresa, llevaClientes, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta, type Cuentas } from './modeloMenu'
 import { useAbiertas } from './pestanasAbiertas'
 import { alternarFavorita, cambiarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
+import { usePorRevisar } from './usePorRevisar'
+import { MARCA_CRM } from '@/modules/conta/crm/menu'
+import { NexoDelCliente } from '@/modules/conta/cinta360/NexoDelCliente'
 import '@/modules/conta/cinta360/cinta360.css'
 import '@/modules/conta/cinta360/gama.css'
 import '@/modules/conta/cinta360/menu.css'
@@ -46,6 +52,8 @@ const leerDensidad = (): Densidad => { try { return localStorage.getItem(CLAVE_D
 const BASE = rutaConta('')
 
 /** `entera`: la pantalla trae su propio marco (el CRM, el alta) y ocupa todo el hueco; su Ctrl K es el suyo. */
+const NEXO_ABIERTO = 'sumied.nexo.abierto'
+
 export function MarcoMenu({ children, entera = false }: { children: ReactNode; entera?: boolean }) {
   return (
     <SeleccionEmpresaProveedor alEntrar={false}>
@@ -63,7 +71,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   const { pathname, search, key, state } = useLocation()
   const navegar = useNavigate()
   const movil = useIsMobile()
-  const { accountId, userName, soloContabilidad } = useCuentaConta()
+  const { accountId, userId, userName, soloContabilidad } = useCuentaConta()
   const { activa, empresas, elegir } = useEmpresas()
   const sel = useSeleccionEmpresa()
   const { favoritas } = usePreferenciasMenu()
@@ -98,6 +106,12 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   const areas = useMemo(() => areasQueSalen(ctx), [ctx])
   const arriba = useMemo(() => sueltasQueSalen(ctx), [ctx])
   const despacho = llevaClientes(ctx)
+  // Lo que espera, con la misma vara que cada pantalla: lo de la empresa, lo del CRM, lo de hoy y lo de todos los clientes.
+  const deLaEmpresa = useCuentasMenu()
+  const crm = useSinContestarCrm(accountId, false)
+  const paraHoy = useParaHoy(accountId, userId)
+  const porRevisar = usePorRevisar(accountId, empresas)
+  const cuentas: Cuentas = { ...deLaEmpresa, crm: crm?.estado === 'listo' ? crm.r.total : null }
   const camino = pathname.startsWith(BASE) ? pathname.slice(BASE.length).replace(/^\/+|\/+$/g, '') : pathname
   const sitio = dondeEstas(areas, camino, search, pulsadaEn(state))
   const { area, pantalla } = sitio
@@ -117,10 +131,25 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     ? { pantalla: pantalla.id, nombre: nombreEntero(pantalla), empresa: empresaDe, nombreEmpresa: nombreEmpresaDe, url: `${pathname}${search}` } : null
   const claveActual = abierta ? claveAbierta(abierta) : null
   const comoTexto = JSON.stringify(abierta)
+  // Pasar por una pantalla no la deja abierta (Julio, 26/12): se queda si se hace algo en ella. Hacer algo es escribir, elegir o
+  // pulsar un botón suyo, o que cambie su dirección (un filtro, una ficha) después de haberla tocado.
+  const tocada = useRef<string | null>(null)
+  const anterior = useRef<Abierta | null>(null)
   useEffect(() => {
     const a = JSON.parse(comoTexto) as Abierta | null
-    if (a) poner((l) => abrirPestana(l, a))
+    if (!a) return
+    const antes = anterior.current
+    anterior.current = a
+    const clave = claveAbierta(a)
+    if (antes === null || claveAbierta(antes) !== clave) tocada.current = null
+    const seMueve = tocada.current === clave && antes !== null && antes.url !== a.url
+    poner((l) => { const con = visitar(l, a); return seMueve ? ponerEnAbierta(con, clave, { trabajada: true }) : con })
   }, [comoTexto, poner])
+  const trabajar = () => {
+    if (claveActual && abiertas.some((x) => claveAbierta(x) === claveActual && !x.trabajada)) poner((l) => ponerEnAbierta(l, claveActual, { trabajada: true }))
+  }
+  const alTocar = () => { tocada.current = claveActual }
+  const alPulsarDentro = (e: MouseEvent<HTMLElement>) => { if ((e.target as Element).closest('button, [role="button"], [role="tab"], [role="option"]')) trabajar() }
   // En una pantalla estrecha, la vecina que se mira se trae a la vista.
   useEffect(() => {
     vecinas.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
@@ -134,6 +163,23 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   }
   useEffect(() => { if (panelId) elPanel.current?.focus() }, [panelId])
   const algoAbierto = panelId !== null || cajon
+  // Nexo al lado, desde cualquier pantalla: se queda abierto al cambiar de pantalla o de empresa. En el Inicio de la empresa
+  // y dentro de Nexo no sale: ya se está viendo.
+  // En una pantalla estrecha tapa lo de debajo: solo vale para la pantalla en la que se abrió, y se cierra con Escape.
+  const [nexoEn, setNexoEn] = useState(() => sessionStorage.getItem(NEXO_ABIERTO))
+  const estrecha = window.matchMedia?.('(max-width: 1100px)').matches ?? false
+  const nexo = nexoEn !== null && (!estrecha || nexoEn === pathname)
+  const ponerNexo = useCallback((v: boolean) => {
+    setNexoEn(v ? pathname : null)
+    if (v) sessionStorage.setItem(NEXO_ABIERTO, pathname); else sessionStorage.removeItem(NEXO_ABIERTO)
+  }, [pathname])
+  const conNexo = ctx.crm && !!activa && area?.id !== 'crm' && pantalla?.id !== INICIO.id
+  useEffect(() => {
+    if (!nexo || !estrecha || algoAbierto) return
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') ponerNexo(false) }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [nexo, estrecha, algoAbierto, ponerNexo])
   useEffect(() => {
     if (!algoAbierto) return
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar() }
@@ -172,22 +218,27 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     navegar(a.url, { state: desde(a.pantalla) })
   }
   // La que se mira no se repite aquí: ya la dice la fila de sus vecinas (Julio, 26/12: «¿recordatorio en 3 sitios a la vez?»).
-  const otras = abiertas.filter((a) => claveAbierta(a) !== claveActual)
-  const cerrarPestana = (a: Abierta) => poner((l) => l.filter((x) => claveAbierta(x) !== claveAbierta(a)))
-  // Una vecina ocupa la pestaña de la que se deja: mirar cuatro informes seguidos no abre cuatro pestañas.
-  const saltar = (p: Pantalla) => {
-    const sale = claveActual
-    if (sale) poner((l) => cambiarPestana(l, sale, { pantalla: p.id, nombre: nombreEntero(p), empresa: empresaDe, nombreEmpresa: nombreEmpresaDe, url: rutaConta(rutaDeVecina(p.ruta, sitio.tarjeta?.conserva, search)) }))
+  const caben = useCuantasCaben()
+  const reparto = useMemo(() => repartirAbiertas(abiertas, caben), [abiertas, caben])
+  const sinLaActual = (l: readonly Abierta[]) => l.filter((a) => claveAbierta(a) !== claveActual)
+  const otras = sinLaActual(reparto.abiertas)
+  const recientes = sinLaActual(reparto.recientes).slice(0, MEDIDAS.recientes)
+  // Cerrarla la deja en Recientes, por si ha sido sin querer.
+  const cerrarPestana = (a: Abierta) => poner((l) => ponerEnAbierta(l, claveAbierta(a), { trabajada: false, fijada: false }))
+  const fijar = (a: Abierta) => {
+    if (!a.fijada && abiertas.filter((x) => x.fijada).length >= MEDIDAS.abiertas) { setAviso(`Ya tienes ${MEDIDAS.abiertas} fijadas. Suelta una para fijar «${a.nombre}».`); return }
+    poner((l) => ponerEnAbierta(l, claveAbierta(a), a.fijada ? { fijada: false, trabajada: true } : { fijada: true }))
+    setAviso(a.fijada ? `«${a.nombre}» ya no está fijada.` : `Fijada: «${a.nombre}». Se queda siempre a mano.`)
   }
 
-  const suelta = (p: Pantalla) => (
-    <Boton key={p.id} icono={p.icono} nombre={p.nombre} actual={!area && pantalla?.id === p.id} a={rutaConta(p.ruta)} id={p.id} alIr={() => { setPanel(null); setCajonEn(null) }} />
+  const suelta = (p: Pantalla, n?: number | null) => (
+    <Boton key={p.id} cuantas={n ?? 0} icono={p.icono} nombre={p.nombre} actual={!area && pantalla?.id === p.id} a={rutaConta(p.ruta)} id={p.id} alIr={() => { setPanel(null); setCajonEn(null) }} />
   )
   const deArea = (a: Area) => (
-    <Boton key={a.id} icono={a.icono} nombre={a.nombre} actual={area?.id === a.id} abierto={panelId === a.id} id={a.id} alPulsar={(b) => abrirPanel(a.id, b)} />
+    <Boton key={a.id} cuantas={cuentaDelArea(a, cuentas)} icono={a.icono} nombre={a.nombre} actual={area?.id === a.id} abierto={panelId === a.id} id={a.id} alPulsar={(b) => abrirPanel(a.id, b)} />
   )
   const fila = (p: Pantalla, tipo: TipoTarjeta) => (
-    <Fila key={p.id} pantalla={p} tipo={tipo} actual={sitio.exacta && pantalla?.id === p.id} favorita={favoritas.includes(p.id)} marcar={() => marcar(p)} alIr={() => { setPanel(null); setCajonEn(null) }} />
+    <Fila key={p.id} cuantas={cuentaDe(p, cuentas)} pantalla={p} tipo={tipo} actual={sitio.exacta && pantalla?.id === p.id} favorita={favoritas.includes(p.id)} marcar={() => marcar(p)} alIr={() => { setPanel(null); setCajonEn(null) }} />
   )
   const ficha = <i className="m-ficha" style={{ background: colorDeEmpresa(marco.colorEmpresa, activa?.nombre) }} aria-hidden="true">{letrasDeEmpresa(activa?.nombre)}</i>
   const hermanas = sitio.tarjeta && !sitio.tarjeta.pestanasPropias ? sitio.tarjeta.pantallas : []
@@ -202,7 +253,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
         {(!movil || cajon) && (
           <nav className="m-lado" aria-label="Menú">
             <Link to={rutaConta((ctx.crm ? arriba[0] : INICIO).ruta)} className="m-logo" aria-label={`${MARCA.nombre}, ${(ctx.crm ? arriba[0] : INICIO).nombre}`}><LogoHorizontal alto={24} blanco /></Link>
-            {arriba.map(suelta)}
+            {arriba.map((p) => suelta(p, p.id === HOY.id ? paraHoy : porRevisar))}
             <span className="m-de">{despacho ? TEXTOS.deTodos : TEXTOS.deLaCuenta}</span>
             {areas.filter((a) => a.de === 'todos').map(deArea)}
             <span className="m-de">{TEXTOS.deLaEmpresa}</span>
@@ -229,6 +280,9 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
                 })}
             </div>
             {!lasDelPanel && favoritasQueSalen.length === 0 && <p>{TEXTOS.sinFavoritas}</p>}
+            {!lasDelPanel && recientes.length > 0 && (
+              <div className="m-tarjetas"><Tarjeta titulo={TEXTOS.recientes} tipo="consultar"><ListaRecientes de={activa?.id} lista={recientes} alIr={irAPestana} alFijar={movil ? undefined : fijar} /></Tarjeta></div>
+            )}
             {lasDelPanel && <Faltan nombres={faltanEn(lasDelPanel, ctx)} />}
           </nav>
         )}
@@ -244,6 +298,11 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
               {ficha}
               <span><b>{activa?.nombre ?? TEXTOS.sinEmpresa}</b><small>{enLaEmpresa ? TEXTOS.trabajas : TEXTOS.elegida} · {TEXTOS.cambiar}</small></span>
             </button>
+            {conNexo && (
+              <button type="button" className="m-nexo" data-prueba="menu-nexo" aria-expanded={nexo} aria-label={TEXTOS.nexo} title={TEXTOS.nexo} onClick={() => ponerNexo(!nexo)}>
+                <Waypoints size={18} aria-hidden="true" /><span>{MARCA_CRM.nombre}</span>
+              </button>
+            )}
             <div className="c360-periodo" ref={setHuecoPeriodo} />
             <button type="button" className="m-buscar" aria-label={TEXTOS.buscar} onClick={() => { setPanel(null); setBuscando(true) }} aria-keyshortcuts={entera ? undefined : 'Control+K'}>
               <Search size={17} aria-hidden="true" /><span>{TEXTOS.buscar}</span>{!entera && <kbd>Ctrl K</kbd>}
@@ -266,13 +325,13 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
             <nav className="m-abiertas" aria-label={TEXTOS.abiertas}>
               <b>{TEXTOS.abiertas}</b>
               {otras.map((a) => (
-                <span key={claveAbierta(a)}>
-                  <button type="button" onClick={() => irAPestana(a)}>
-                    {a.nombre}{a.nombreEmpresa ? ` · ${a.nombreEmpresa.split(/\s+/).slice(0, 2).join(' ').replace(/,$/, '')}` : ''}
-                  </button>
-                  <button type="button" aria-label={`Cerrar ${a.nombre}`} onClick={() => cerrarPestana(a)}><X size={14} aria-hidden="true" /></button>
+                <span key={claveAbierta(a)} data-fijada={a.fijada || undefined}>
+                  <button type="button" onClick={() => irAPestana(a)}><Nombre a={a} de={activa?.id} /></button>
+                  <Fijar a={a} alFijar={fijar} />
+                  {!a.fijada && <button type="button" className="m-chico" aria-label={`Cerrar ${a.nombre}`} title="Cerrar" onClick={() => cerrarPestana(a)}><X size={14} aria-hidden="true" /></button>}
                 </span>
               ))}
+              {recientes.length > 0 && <Recientes de={activa?.id} lista={recientes} alIr={irAPestana} alFijar={fijar} />}
             </nav>
           )}
 
@@ -282,7 +341,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
                 {area.nombre}<ChevronDown size={15} aria-hidden="true" />
               </button>
               {hermanas.length > 1 && hermanas.map((p) => (
-                <Link key={p.id} to={rutaConta(rutaDeVecina(p.ruta, sitio.tarjeta?.conserva, search))} state={desde(p.id)} aria-current={sitio.exacta && p.id === pantalla?.id ? 'page' : undefined} onClick={() => saltar(p)}>{nombreEntero(p)}</Link>
+                <Link key={p.id} to={rutaConta(rutaDeVecina(p.ruta, sitio.tarjeta?.conserva, search))} state={desde(p.id)} aria-current={sitio.exacta && p.id === pantalla?.id ? 'page' : undefined}>{nombreEntero(p)}</Link>
               ))}
               {sitio.exacta && pantalla && (
                 <button type="button" className="m-fijar" aria-pressed={favoritas.includes(pantalla.id)}
@@ -293,7 +352,16 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
             </nav>
           )}
 
-          <div className="c360-cuerpo"><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado}>{children}</CuerpoCinta></div>
+          <div className="m-cuerpo">
+            <div className="c360-cuerpo" onPointerDownCapture={alTocar} onKeyDownCapture={alTocar} onChangeCapture={trabajar} onClickCapture={alPulsarDentro}><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado}>{children}</CuerpoCinta></div>
+            {conNexo && nexo && accountId && activa && (
+              <aside className="m-nexo-lado" aria-label={TEXTOS.nexo} data-prueba="menu-nexo-lado">
+                <div className="m-nexo-cabeza"><span>{ficha}<b>{activa.nombre}</b></span>
+                  <button type="button" className="m-suave" onClick={() => ponerNexo(false)}><X size={16} aria-hidden="true" />{TEXTOS.cerrar}</button></div>
+                <NexoDelCliente key={activa.id} cuenta={accountId} companyId={activa.id} />
+              </aside>
+            )}
+          </div>
         </div>
 
         <p className="m-aviso" role="status" data-visible={aviso !== '' || undefined}>{aviso}</p>
@@ -306,25 +374,31 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
 const nombreEntero = (p: Pantalla) => (p.numero ? `${p.numero} · ${p.nombre}` : p.nombre)
 
 /** Un botón del menú de la izquierda: con `a`, va a su pantalla; sin él, abre el panel del área. */
-function Boton({ icono: Icono, nombre, actual, abierto, a, id, alPulsar, alIr }: {
-  icono?: Area['icono']; nombre: string; actual: boolean; abierto?: boolean; a?: string; id: string; alPulsar?: (b: HTMLElement) => void; alIr?: () => void
+function Boton({ cuantas, icono: Icono, nombre, actual, abierto, a, id, alPulsar, alIr }: {
+  cuantas: number; icono?: Area['icono']; nombre: string; actual: boolean; abierto?: boolean; a?: string; id: string; alPulsar?: (b: HTMLElement) => void; alIr?: () => void
 }) {
-  const dentro = <>{Icono && <Icono size={19} aria-hidden="true" />}<span>{nombre}</span></>
+  const dentro = <>{Icono && <Icono size={19} aria-hidden="true" />}<span>{nombre}</span><Cuantas n={cuantas} /></>
   const comun = { className: 'm-boton', 'data-prueba': `menu-${id}`, 'aria-current': actual ? 'page' as const : undefined }
   if (a) return <Link {...comun} to={a} onClick={alIr}>{dentro}</Link>
   return <button {...comun} type="button" aria-expanded={abierto} onClick={(e) => alPulsar?.(e.currentTarget)}>{dentro}</button>
+}
+
+/** El número de lo que espera; sin nada, no sale. */
+function Cuantas({ n }: { n: number }) {
+  if (n === 0) return null
+  return <b className="m-cuantas" data-prueba="menu-cuantas"><span aria-hidden="true">{cifraCorta(n)}</span><span className="m-oculto">, {n.toLocaleString('es-ES')} {TEXTOS.pendientes}</span></b>
 }
 
 function Tarjeta({ titulo, tipo, children }: { titulo: string; tipo: TipoTarjeta; children: ReactNode }) {
   return <section className="m-tarjeta" aria-label={titulo} style={{ '--m-tinta': TIPOS_DE_TARJETA[tipo].tinta } as CSSProperties}><h3>{titulo}</h3>{children}</section>
 }
 
-function Fila({ pantalla: p, tipo, actual, favorita, marcar, alIr }: { pantalla: Pantalla; tipo: TipoTarjeta; actual: boolean; favorita: boolean; marcar: () => void; alIr: () => void }) {
+function Fila({ cuantas, pantalla: p, tipo, actual, favorita, marcar, alIr }: { cuantas: number; pantalla: Pantalla; tipo: TipoTarjeta; actual: boolean; favorita: boolean; marcar: () => void; alIr: () => void }) {
   const { tinta, fondo } = TIPOS_DE_TARJETA[tipo]
   return (
     <div className="m-fila" data-actual={actual || undefined} style={{ '--m-tinta': tinta, '--m-fondo': fondo } as CSSProperties}>
-      <Link to={rutaConta(p.ruta)} state={desde(p.id)} aria-current={actual ? 'page' : undefined} aria-label={nombreEntero(p)} data-prueba={`menu-ir-${p.id}`} onClick={alIr}>
-        <span className="m-fila-icono" aria-hidden="true">{p.numero ?? (p.icono && <p.icono size={17} />)}</span><span>{p.nombre}</span>
+      <Link to={rutaConta(p.ruta)} state={desde(p.id)} aria-current={actual ? 'page' : undefined} aria-label={cuantas ? `${nombreEntero(p)}, ${cuantas.toLocaleString('es-ES')} ${TEXTOS.pendientes}` : nombreEntero(p)} data-prueba={`menu-ir-${p.id}`} onClick={alIr}>
+        <span className="m-fila-icono" aria-hidden="true">{p.numero ?? (p.icono && <p.icono size={17} />)}</span><span>{p.nombre}</span><Cuantas n={cuantas} />
       </Link>
       {p.formas?.map((f) => <Link key={f.nombre} className="m-forma" to={rutaConta(f.ruta)} aria-label={`${p.nombre}, ${f.nombre}`} onClick={alIr}>{f.nombre}</Link>)}
       <button type="button" className="m-estrella" aria-pressed={favorita} aria-label={`${favorita ? TEXTOS.quitar : TEXTOS.anadir}: ${p.nombre}`} onClick={marcar}><Star size={16} aria-hidden="true" /></button>
@@ -365,5 +439,43 @@ function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad }: { nom
         </div>
       )}
     </div>
+  )
+}
+
+/** Cuántas pantallas abiertas caben en el ancho de esta ventana, sin que la fila se desplace. */
+function useCuantasCaben(): number {
+  return useSyncExternalStore(
+    (f) => { window.addEventListener('resize', f); return () => window.removeEventListener('resize', f) },
+    () => MEDIDAS.abiertasEstrecha.reduce<number>((n, x) => (window.innerWidth < x.desde ? x.caben : n), MEDIDAS.abiertas),
+  )
+}
+
+/** El nombre y, si es de otra empresa que la elegida, de cuál. Si no cabe, se acorta la empresa antes que la pantalla. */
+function Nombre({ a, de }: { a: Abierta; de: string | undefined }) {
+  const empresa = a.nombreEmpresa && a.empresa !== de ? a.nombreEmpresa.split(/\s+/).slice(0, 2).join(' ').replace(/,$/, '') : null
+  return <span className="m-nombre" title={empresa ? `${a.nombre} · ${empresa}` : a.nombre}><span>{a.nombre}</span>{empresa && <small>{` · ${empresa}`}</small>}</span>
+}
+
+function Fijar({ a, alFijar }: { a: Abierta; alFijar: (a: Abierta) => void }) {
+  const texto = a.fijada ? TEXTOS.soltar : TEXTOS.fijar
+  return <button type="button" className="m-chico" aria-pressed={!!a.fijada} aria-label={`${texto} ${a.nombre}`} title={texto} onClick={() => alFijar(a)}><Pin size={14} aria-hidden="true" /></button>
+}
+
+/** Por las que se ha pasado y las que ya no caben: están a un toque, y se pueden fijar. */
+function Recientes({ de, lista, alIr, alFijar }: { de: string | undefined; lista: readonly Abierta[]; alIr: (a: Abierta) => void; alFijar: (a: Abierta) => void }) {
+  const { abierto, setAbierto, alternar, caja, boton } = useDesplegable()
+  return (
+    <div className="m-recientes" ref={caja}>
+      <button type="button" ref={boton} aria-expanded={abierto} onClick={alternar} data-prueba="menu-recientes">{TEXTOS.recientes}<ChevronDown size={15} aria-hidden="true" /></button>
+      {abierto && <div className="m-recientes-lista"><ListaRecientes de={de} lista={lista} alIr={(a) => { setAbierto(false); alIr(a) }} alFijar={alFijar} /></div>}
+    </div>
+  )
+}
+
+function ListaRecientes({ de, lista, alIr, alFijar }: { de: string | undefined; lista: readonly Abierta[]; alIr: (a: Abierta) => void; alFijar?: (a: Abierta) => void }) {
+  return (
+    <ul className="m-reciente">
+      {lista.map((a) => <li key={claveAbierta(a)}><button type="button" onClick={() => alIr(a)}><Nombre a={a} de={de} /></button>{alFijar && <Fijar a={a} alFijar={alFijar} />}</li>)}
+    </ul>
   )
 }

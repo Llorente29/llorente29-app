@@ -52,6 +52,6 @@ export function correoDatos(cliente: string, faltan: readonly Dato[]): { asunto:
 /** Los títulos empiezan por «Clientes · »: es como mañana se sabe que ya tienen su tarea (ver la 1800). */
 export const tareaDeFicha = (x: Incompleta, pedidoA: string | null) => ({
   titulo: `Clientes · Completar la ficha: ${datosQueFaltan(x.faltan)}`.slice(0, 200),
-  detalle: pedidoA ? `Se le ha escrito a ${pedidoA}. Cuando conteste, apúntalo en su ficha; si no, llámale.` : 'No tiene correo en su ficha del CRM: hay que llamarle.',
+  detalle: pedidoA ? `Se le ha escrito a ${pedidoA}. Cuando conteste, apúntalo en su ficha; si no, llámale.` : 'No tiene correo en su ficha de Nexo: hay que llamarle.',
 })
 export const tareaDeCallado = (x: Callado) => ({ titulo: `Clientes · Hablar con ${x.cliente}`.slice(0, 200), detalle: `El último contacto apuntado es del ${ddmm(x.ultimo)}.` })

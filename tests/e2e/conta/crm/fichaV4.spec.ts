@@ -69,7 +69,7 @@ test('ficha v4: menú replegable, medidas de abrir y de J/K, atajos que no salta
   await page.goto('/conta/crm/clientes')
   await expect(page.getByRole('tab', { name: /^Todos \d/ })).toBeVisible({ timeout: 30_000 })
   await borrarMenuFijo(page)
-  const menu = page.getByRole('navigation', { name: /^Menú del / })
+  const menu = page.getByRole('navigation', { name: /^Menú del? / })
   const principal = page.locator('.crm-principal')
   await expect(page.locator('.crm-marco')).toHaveAttribute('data-menu', 'carril')
   expect(Math.round((await menu.boundingBox())!.width)).toBe(56)
