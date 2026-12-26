@@ -33,7 +33,8 @@ test('cambiar un campo propio desde la ficha', async ({ page }, info) => {
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
 
-  await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
+  // Desde el 21/12 la ficha se abre en Actividad y las secciones de Datos están en «Más»: se entra por `?s=`, como los avisos.
+  await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}?s=datos`)
   await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
   const panel = page.getByRole('region', { name: 'Alta y origen' })
   await expect(panel).toBeVisible({ timeout: 30_000 })
