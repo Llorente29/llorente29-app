@@ -1,5 +1,5 @@
-# FRC3 · Los 14 documentos de Frango que faltan en Cegid, por la conexión. Rama claude/project-thread-fkssnv. CON LAS FUNCIONES DE FRC2 (#1775) YA DESPLEGADAS.
+# FRC4 · Los abonos de proveedor de QBO suben solos a Cegid, como los de Frango. Rama claude/project-thread-fkssnv. El sí de Julio, 26/12 17:26.
 #
-#   1500  ENCIENDE los abonos por la conexión en Frango y SUELTA 14 envíos que estaban parados. No manda nada: lo hace la cola, que antes mira en Cegid que no estén.
+#   1900  ENCIENDE abonos_solos en QBO. No manda nada.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fkssnv.sql
-supabase/migrations/20261226T1500_fkssnv_frc3_frango_soltar_catorce.sql
+supabase/migrations/20261226T1900_fkssnv_frc4_qbo_abonos_solos.sql
