@@ -62,6 +62,7 @@ export const TEXTOS = {
   anadir: 'Añadir a favoritas',
   quitar: 'Quitar de favoritas',
   pendientes: 'por mirar',
+  nexo: 'Lo que Nexo tiene de esta empresa',
   menuDeAntes: 'Volver al menú de antes',
   menuNuevo: 'Volver al menú nuevo',
   folvy: 'Volver a Folvy',
@@ -173,23 +174,23 @@ export const AREAS: readonly Area[] = [
     { titulo: 'Embudos', tipo: 'dinero', pestanasPropias: true, pantallas: [
       { id: 'embudos', nombre: 'Todos los embudos', icono: Filter, ruta: 'crm/embudos' },
       { id: 'constituciones', nombre: 'Constituciones', icono: Building2, ruta: 'crm/embudos?embudo=constituciones' },
-      { id: 'cobros', nombre: 'Cobros por reclamar', icono: HandCoins, ruta: 'crm/embudos?embudo=cobros' },
+      { id: 'cobros', nombre: 'Impagos', icono: HandCoins, ruta: 'crm/embudos?embudo=cobros' },
     ] },
     { titulo: 'Contactos', tipo: 'consultar', pantallas: [
-      { id: 'clientes', nombre: 'Contactos', icono: Users, ruta: 'crm/clientes' },
-      { id: 'importar', nombre: 'Importar clientes', icono: Upload, ruta: 'crm/clientes/importar' },
+      { id: 'clientes', nombre: 'Directorio', icono: Users, ruta: 'crm/clientes' },
+      { id: 'importar', nombre: 'Importar contactos', icono: Upload, ruta: 'crm/clientes/importar' },
       { id: 'duplicados', nombre: 'Duplicados', icono: Copy, ruta: 'crm/clientes/duplicados' },
-      { id: 'campos', nombre: 'Campos del cliente', icono: SlidersHorizontal, ruta: 'crm/clientes/campos' },
+      { id: 'campos', nombre: 'Campos del contacto', icono: SlidersHorizontal, ruta: 'crm/clientes/campos' },
     ] },
     { titulo: 'Análisis', tipo: 'consultar', pantallas: [
       { id: 'indicadores', nombre: 'Indicadores', icono: Gauge, ruta: 'crm/indicadores' },
       { id: 'informes', nombre: 'Informes', icono: ChartPie, ruta: 'crm/informes' },
     ] },
     { titulo: 'Organización', tipo: 'configurar', pantallas: [
-      { id: 'equipo', nombre: 'Equipo comercial', icono: UsersRound, ruta: 'crm/equipo' },
+      { id: 'equipo', nombre: 'Personas del despacho', icono: UsersRound, ruta: 'crm/equipo' },
       { id: 'copiaBitrix', nombre: 'Copia de Bitrix24', icono: DatabaseBackup, ruta: 'crm/copia-bitrix' },
       { id: 'repartoBitrix', nombre: 'Reparto y usuarios', icono: Split, ruta: 'crm/responsables-bitrix' },
-      { id: 'montar', nombre: 'Montar el equipo', icono: UserCog, ruta: 'crm/equipo/empezar' },
+      { id: 'montar', nombre: 'Montar el organigrama', icono: UserCog, ruta: 'crm/equipo/empezar' },
     ] },
   ], faltan: {
     siempre: ['Propuestas'],

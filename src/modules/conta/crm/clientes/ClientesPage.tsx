@@ -65,7 +65,7 @@ export default function ClientesPage() {
 
   return (
     <MarcoCrm actual="clientes">
-      <Cabecera titulo="Clientes"
+      <Cabecera titulo="Directorio"
         sub={q.isLoading ? 'Cargando los clientes…' : resumenClientes(cuantos, cobro)}
         derecha={(
           <>

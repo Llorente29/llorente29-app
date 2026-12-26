@@ -26,7 +26,7 @@ export function ParaHoyClientes({ cuenta, yo, nombre }: { cuenta: string; yo: st
   const p = q.data, releer = () => setCambiado(true)
   return (
     <section className="agt-parte" aria-label={`El parte de hoy de ${nombre}`}>
-      <header><h2>Para hoy</h2>{p && <button type="button" className="agt-enlace" disabled={q.isFetching} onClick={() => { setCambiado(false); void q.refetch() }}>{q.isFetching ? 'Mirando…' : cambiado ? 'Volver a mirar lo que queda' : 'Volver a mirar'}</button>}</header>
+      <header><h2>Para hoy</h2>{p && <button type="button" className="agt-enlace" disabled={q.isFetching} onClick={() => { setCambiado(false); void q.refetch() }}>{q.isFetching ? 'Comprobando…' : cambiado ? 'Volver a mirar lo que queda' : 'Volver a mirar'}</button>}</header>
       {q.isPending && <p className="agt-nota" role="status">{nombre} está repasando las fichas de todos los clientes…</p>}
       {q.error && <p className="agt-aviso agt-mal" role="alert">{q.error.message.replace(/^conta_\w+: /, '')}</p>}
       {p && (

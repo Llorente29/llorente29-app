@@ -101,6 +101,18 @@
 /* Lo que la pantalla repetía de su sitio (las pestañas de Renta, en renta.css). */
 .m-marco[data-exacta] :is(.s-migas, .s-impuestos-migas) { display: none; }
 
+/* Nexo al lado: el botón junto a la empresa y su columna a la derecha de la pantalla. */
+.m-marco .m-nexo { flex: none; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--c360-borde); border-radius: 12px; font-weight: 600; color: var(--c360-marca); }
+.m-marco .m-nexo:hover { border-color: var(--c360-primario); }
+.m-marco .m-nexo[aria-expanded='true'] { background: var(--c360-marca); border-color: var(--c360-marca); color: #fff; }
+.m-cuerpo { flex: 1; display: flex; min-width: 0; min-height: 0; }
+.m-cuerpo > .c360-cuerpo { flex: 1; min-width: 0; }
+.m-nexo-lado { flex: none; box-sizing: border-box; width: 340px; padding: 14px; overflow-y: auto; overscroll-behavior: contain; background: var(--m-crema); border-left: 1px solid var(--c360-borde); }
+.m-nexo-cabeza { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 15px; }
+.m-nexo-cabeza > span { min-width: 0; display: flex; align-items: center; gap: 8px; }
+.m-nexo-cabeza b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-nexo-cabeza button { border: 0; background: none; font: inherit; cursor: pointer; }
+
 .m-aviso { position: fixed; left: 50%; bottom: 22px; z-index: 950; transform: translateX(-50%); max-width: 92vw; margin: 0; padding: 12px 18px; border-radius: 11px; background: #15241e; color: #fff; visibility: hidden; }
 .m-aviso[data-visible] { visibility: visible; }
 .m-marco .m-icono { flex: none; display: grid; place-items: center; width: 42px; height: 42px; margin-left: -6px; border-radius: 9px; }
@@ -120,6 +132,8 @@
   .m-de { padding: 8px 0 2px; font-size: 0; }
   .m-de::before { content: ''; display: block; border-top: 1px solid rgba(255, 255, 255, .35); margin: 0 8px; }
   .m-arriba, .m-abiertas, .m-vecinas { padding-inline: 12px; }
+  .m-nexo span { display: none; }
+  .m-nexo-lado { position: fixed; z-index: 60; inset: 0 0 0 auto; width: min(360px, 100vw); box-shadow: -12px 0 32px rgba(8, 28, 21, .18); }
   .m-marco .m-buscar { flex: none; }
   .m-buscar span, .m-buscar kbd { display: none; }
 }
@@ -146,6 +160,8 @@
 .m-marco[data-movil] .m-de { padding: 14px 12px 4px; font-size: 13px; }
 .m-marco[data-movil] .m-de::before { display: none; }
 .m-marco[data-movil] .m-panel { left: 0; width: 100%; height: 100dvh; border-radius: 0; padding: 14px 14px 24px; }
+.m-marco[data-movil] .m-nexo-lado { width: 100vw; border: 0; }
+.m-marco[data-movil] .m-nexo { min-width: 44px; min-height: 44px; justify-content: center; }
 .m-marco[data-movil] .m-panel-cabeza { position: sticky; top: -14px; z-index: 1; margin: -14px -14px 10px; padding: 12px 14px; background: var(--m-crema); }
 .m-marco[data-movil] .m-panel-de { order: 9; flex: 1 1 100%; }
 .m-marco[data-movil] .m-fila > a:first-child { min-height: 44px; font-size: 16px; }

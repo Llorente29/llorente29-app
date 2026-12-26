@@ -13,7 +13,7 @@ test('la lista de clientes: abre, cuenta, busca y no esconde', async ({ page }, 
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
   await page.goto('/conta/crm/clientes')
-  await expect(page.getByRole('heading', { name: 'Clientes', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Directorio', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('tablist', { name: 'Qué clientes ver' })).toBeVisible()
   await expect(page.getByRole('tab', { name: /^Todos \d/ })).toBeVisible({ timeout: 30_000 })
 

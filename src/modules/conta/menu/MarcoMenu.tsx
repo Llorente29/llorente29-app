@@ -10,7 +10,7 @@
 
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { ChevronDown, Menu, Search, Star, X } from 'lucide-react'
+import { ChevronDown, Menu, Search, Star, X, Waypoints } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { CON_MARCA, MARCA } from '@/marca/marca'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
@@ -39,6 +39,8 @@ import { abrirPestana, areasQueSalen, buscarEnElMenu, cambiarPestana, cifraCorta
 import { useAbiertas } from './pestanasAbiertas'
 import { alternarFavorita, cambiarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
 import { usePorRevisar } from './usePorRevisar'
+import { MARCA_CRM } from '@/modules/conta/crm/menu'
+import { NexoDelCliente } from '@/modules/conta/cinta360/NexoDelCliente'
 import '@/modules/conta/cinta360/cinta360.css'
 import '@/modules/conta/cinta360/gama.css'
 import '@/modules/conta/cinta360/menu.css'
@@ -50,6 +52,8 @@ const leerDensidad = (): Densidad => { try { return localStorage.getItem(CLAVE_D
 const BASE = rutaConta('')
 
 /** `entera`: la pantalla trae su propio marco (el CRM, el alta) y ocupa todo el hueco; su Ctrl K es el suyo. */
+const NEXO_ABIERTO = 'sumied.nexo.abierto'
+
 export function MarcoMenu({ children, entera = false }: { children: ReactNode; entera?: boolean }) {
   return (
     <SeleccionEmpresaProveedor alEntrar={false}>
@@ -144,6 +148,23 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   }
   useEffect(() => { if (panelId) elPanel.current?.focus() }, [panelId])
   const algoAbierto = panelId !== null || cajon
+  // Nexo al lado, desde cualquier pantalla: se queda abierto al cambiar de pantalla o de empresa. En el Inicio de la empresa
+  // y dentro de Nexo no sale: ya se está viendo.
+  // En una pantalla estrecha tapa lo de debajo: solo vale para la pantalla en la que se abrió, y se cierra con Escape.
+  const [nexoEn, setNexoEn] = useState(() => sessionStorage.getItem(NEXO_ABIERTO))
+  const estrecha = window.matchMedia?.('(max-width: 1100px)').matches ?? false
+  const nexo = nexoEn !== null && (!estrecha || nexoEn === pathname)
+  const ponerNexo = useCallback((v: boolean) => {
+    setNexoEn(v ? pathname : null)
+    if (v) sessionStorage.setItem(NEXO_ABIERTO, pathname); else sessionStorage.removeItem(NEXO_ABIERTO)
+  }, [pathname])
+  const conNexo = ctx.crm && !!activa && area?.id !== 'crm' && pantalla?.id !== INICIO.id
+  useEffect(() => {
+    if (!nexo || !estrecha || algoAbierto) return
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') ponerNexo(false) }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [nexo, estrecha, algoAbierto, ponerNexo])
   useEffect(() => {
     if (!algoAbierto) return
     const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar() }
@@ -254,6 +275,11 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
               {ficha}
               <span><b>{activa?.nombre ?? TEXTOS.sinEmpresa}</b><small>{enLaEmpresa ? TEXTOS.trabajas : TEXTOS.elegida} · {TEXTOS.cambiar}</small></span>
             </button>
+            {conNexo && (
+              <button type="button" className="m-nexo" data-prueba="menu-nexo" aria-expanded={nexo} aria-label={TEXTOS.nexo} title={TEXTOS.nexo} onClick={() => ponerNexo(!nexo)}>
+                <Waypoints size={18} aria-hidden="true" /><span>{MARCA_CRM.nombre}</span>
+              </button>
+            )}
             <div className="c360-periodo" ref={setHuecoPeriodo} />
             <button type="button" className="m-buscar" aria-label={TEXTOS.buscar} onClick={() => { setPanel(null); setBuscando(true) }} aria-keyshortcuts={entera ? undefined : 'Control+K'}>
               <Search size={17} aria-hidden="true" /><span>{TEXTOS.buscar}</span>{!entera && <kbd>Ctrl K</kbd>}
@@ -303,7 +329,16 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
             </nav>
           )}
 
-          <div className="c360-cuerpo"><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado}>{children}</CuerpoCinta></div>
+          <div className="m-cuerpo">
+            <div className="c360-cuerpo"><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado}>{children}</CuerpoCinta></div>
+            {conNexo && nexo && accountId && activa && (
+              <aside className="m-nexo-lado" aria-label={TEXTOS.nexo} data-prueba="menu-nexo-lado">
+                <div className="m-nexo-cabeza"><span>{ficha}<b>{activa.nombre}</b></span>
+                  <button type="button" className="m-suave" onClick={() => ponerNexo(false)}><X size={16} aria-hidden="true" />{TEXTOS.cerrar}</button></div>
+                <NexoDelCliente key={activa.id} cuenta={accountId} companyId={activa.id} />
+              </aside>
+            )}
+          </div>
         </div>
 
         <p className="m-aviso" role="status" data-visible={aviso !== '' || undefined}>{aviso}</p>

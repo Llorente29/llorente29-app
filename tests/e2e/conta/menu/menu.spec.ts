@@ -60,3 +60,22 @@ test('Revisar se abre en la lista, con todo junto o de un tipo', async ({ page }
   await expect(page.locator('[data-prueba="bandeja-tipo-libros"]')).toHaveAttribute('aria-current', 'true')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })
+
+test('Nexo se abre al lado de cualquier pantalla de la empresa y se cierra', async ({ page }) => {
+  await entrarComo(page, CUENTA_D.email, { menu: 'nuevo' })
+  await page.goto('/conta/ajustes/empresa?crm=encendido')
+  try {
+    await expect(marco(page)).toBeVisible({ timeout: 40_000 })
+    await page.locator('[data-prueba="menu-nexo"]').click({ timeout: 40_000 })
+    const lado = page.locator('[data-prueba="menu-nexo-lado"]')
+    await expect(lado.locator('[data-prueba="inicio-nexo"]')).toBeVisible({ timeout: 30_000 })
+    await lado.locator('.m-nexo-cabeza button').click()
+    await expect(lado).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  } finally {
+    // El interruptor se guarda en el perfil: se deja como estaba, para las demás pruebas de esta cuenta.
+    await page.goto('/conta/ajustes/empresa?crm=apagado')
+    await expect(marco(page)).toBeVisible({ timeout: 40_000 })
+    await expect(page.locator('[data-prueba="menu-nexo"]')).toHaveCount(0)
+  }
+})

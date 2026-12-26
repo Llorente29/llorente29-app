@@ -16,7 +16,7 @@ test('elegir el sector deja sus campos en la ficha', async ({ page }, info) => {
   await entrarComo(page, CUENTA_A.email)
 
   await page.goto('/conta/crm/clientes/campos')
-  await expect(page.getByRole('heading', { name: 'Campos de la ficha del cliente', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Campos del contacto', level: 1 })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: /Asesoría y gestoría/ }).click()
   await expect(page.locator('p.cp-ok')).toContainText('Sector «Asesoría y gestoría» elegido', { timeout: 30_000 })
   const campos = page.getByRole('region', { name: 'Campos' })
@@ -68,7 +68,7 @@ test('importar un CSV con vista previa', async ({ page }, info) => {
 
   await page.goto('/conta/crm/clientes')
   await page.getByRole('link', { name: 'Importar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Importar clientes', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Importar contactos', level: 1 })).toBeVisible({ timeout: 30_000 })
   const yo = info.project.name.replace(/[^a-z0-9]/gi, '').toLowerCase()
   const csv = [
     'Razón social,Email,Tipo de cliente,Fecha de alta en el despacho,Columna que sobra',
