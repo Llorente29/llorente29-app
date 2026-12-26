@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1756-1",
+  "pr": 1756,
+  "fecha": "2026-12-26T07:28:38Z",
+  "producto": "sumied",
+  "apartado": "Color del programa",
+  "frase": "Con la cinta verde, el color se elige en Ajustes y te sigue a tus otros ordenadores.",
+  "ruta": "/conta/ajustes/color"
+ },
+ {
+  "id": "1756-2",
+  "pr": 1756,
+  "fecha": "2026-12-26T07:28:38Z",
+  "producto": "sumied",
+  "apartado": "Buscar todo",
+  "frase": "Con la cinta verde, la ventana vuelve a verse con su fondo.",
+  "ruta": "/conta/inicio"
+ }
+]
