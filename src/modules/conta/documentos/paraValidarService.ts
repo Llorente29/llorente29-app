@@ -51,7 +51,7 @@ export async function leerParaValidar(accountId: string, companyId: string, fila
   const ids = facturas.map((x) => x.id)
   const [detalle, vistas] = await Promise.all([
     leerEnTrozos('id, supplier_id, invoice_number, invoice_date, grand_total, status, source, raw_document_url, no_document_at, reading, supplier(name, tax_id)', 'id', ids, accountId, 'las facturas'),
-    verPropuestasFacturas(accountId, companyId, desde, hasta),
+    verPropuestasFacturas(accountId, companyId, desde, hasta, ids),
   ])
   const proveedores = [...new Set(detalle.map((f) => s(f.supplier_id)).filter((x): x is string => !!x))]
   const otras = proveedores.length ? await leerEnTrozos('id, supplier_id, invoice_number, invoice_date, grand_total, status', 'supplier_id', proveedores, accountId, 'las otras facturas de sus proveedores') : []

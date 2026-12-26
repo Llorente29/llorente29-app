@@ -1,0 +1,7 @@
+# TIEMPOS · El permiso se comprueba una vez por consulta, no fila a fila. Rama claude/project-thread-ek8c0r.
+#
+#   1400  CAMBIA la política de lectura de 27 tablas (deja ver lo mismo) y AÑADE un índice. No toca filas. Nada en el camino del pedido.
+#   1410  CAMBIA, con su respaldo, conta_primer_dia_abierto: para en el primer día que vale. El mismo resultado.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ek8c0r.sql
+supabase/migrations/20261226T1400_ek8c0r_permiso_una_vez.sql
+supabase/migrations/20261226T1410_ek8c0r_primer_dia_abierto_para_al_encontrarlo.sql

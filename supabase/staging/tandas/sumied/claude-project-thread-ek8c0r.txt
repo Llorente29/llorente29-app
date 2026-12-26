@@ -1,0 +1,5 @@
+# TIEMPOS · El permiso se comprueba una vez por consulta: cada usuario ve lo mismo que antes. En ROLLBACK.
+supabase/migrations/20261226T1400_ek8c0r_permiso_una_vez.sql
+supabase/migrations/20261226T1410_ek8c0r_primer_dia_abierto_para_al_encontrarlo.sql
+supabase/staging/sql/20261226_ek8c0r_permiso_una_vez_prueba.sql
+supabase/staging/sql/20261226_ek8c0r_primer_dia_abierto_prueba.sql
