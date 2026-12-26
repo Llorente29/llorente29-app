@@ -45,6 +45,12 @@ async function borrar(db: SupabaseClient, rutas: string[]) {
 async function atender(db: SupabaseClient, b: Record<string, unknown>): Promise<Response> {
   if (typeof b.t !== 'string' || !/^[0-9a-f]{32}$/.test(b.t)) return json(200, { ok: true, estado: 'no_existe' })
   const { enlace, ...visto } = await llamar<{ estado: string; enlace?: string; ejercicio?: number }>(db, 'conta_renta_enlace_entrar', { p_token: b.t, p_clave: typeof b.clave === 'string' ? b.clave.slice(0, 20) : null })
+  // REN24 · Ya presentada: su justificante, con una dirección que dura diez minutos.
+  if (visto.estado === 'presentada') {
+    const { ruta, ...lo } = visto as typeof visto & { ruta?: string | null }
+    const { data } = ruta ? await db.storage.from(ALMACEN).createSignedUrl(ruta, 600, { download: `justificante-renta-${visto.ejercicio}.pdf` }) : { data: null }
+    return json(200, { ok: true, ...lo, justificante: data?.signedUrl ?? null })
+  }
   if (visto.estado !== 'dentro' || !enlace ) return json(200, { ok: true, ...visto })
   // REN16 · El resultado y el precio, si el despacho ya se los enseña.
   if (b.accion === 'entrar') return json(200, { ok: true, ...visto, visto: await llamar(db, 'conta_renta_enlace_visto', { p_enlace: enlace }) })

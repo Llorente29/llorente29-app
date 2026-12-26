@@ -6,7 +6,7 @@
 import type { CalculoDeUno, CalculoPrerenta } from '@/modules/conta/renta/prerenta/modelo'
 import type { PersonaRenta } from '@/modules/conta/renta/mesa/modelo'
 import type { CasaFiscal, DatosFiscales, HijoFiscal } from '@/modules/conta/renta/fiscales/aRenta'
-import { armarDeclaracion, type CasaDeclarada, type Declaracion, type Familiar, type Rentas, type Titular } from './declaracion'
+import { armarDeclaracion, type AlquilerDeclarado, type CasaDeclarada, type EntradaDeclaracion, type Declaracion, type Familiar, type Rentas, type Titular } from './declaracion'
 
 export interface FichaParaPresentar {
   ejercicio: number; calculo: CalculoPrerenta
@@ -31,6 +31,36 @@ const titularDe = (p: PersonaRenta, h: DatosFiscales | null, nif: string | null)
 })
 const casaDe = (c: CasaFiscal): CasaDeclarada => ({ referencia: c.referencia, direccion: `${c.direccion}, ${c.municipio}`, propiedad: c.propiedad, catastral: c.catastral })
 
+/** Un alquiler con lo apuntado y con su casa en Hacienda, por la referencia; o, sin ella, la única alquilada que haya. Lo que falte se pide después. */
+function alquilerDe(a: NonNullable<CalculoDeUno['alquileres']>[number], alquiladas: readonly CasaFiscal[]): AlquilerDeclarado | undefined {
+  const h = a.referencia ? alquiladas.find((x) => x.referencia === a.referencia) : alquiladas.length === 1 ? alquiladas[0] : undefined
+  if (!h?.compra?.fecha) return undefined
+  const suya = (n: number) => Math.round((n * h.propiedad) / 100)
+  return {
+    ...casaDe(h), inquilinos: a.inquilinos, contrato: a.contrato ?? '', compra: h.compra.fecha, dias: a.dias, coste: suya(h.compra.coste + h.compra.mejoras), gastosDeCompra: suya(h.compra.gastos), construccion: suya(h.construccion),
+    heredada: h.compra.heredada, gastos: { intereses: a.intereses, reparaciones: a.reparaciones, otros: a.gastos },
+  }
+}
+
+/** Los meses de un hijo menor de tres años: del que nace al anterior a cumplirlos. */
+function mesesDe(nacimiento: string, ejercicio: number): number[] {
+  const [a, m] = nacimiento.split('-').map(Number)
+  return Array.from({ length: 12 }, (_, i) => i + 1).filter((x) => { const van = (ejercicio - a) * 12 + x - m; return van >= 0 && van < 36 })
+}
+/** Hacienda pide qué meses son, y en la ficha está cuántos: se sabe cuando son todos los que puede tener. Si no, se pide. */
+function maternidadDe(c: CalculoDeUno, hijos: readonly PersonaRenta[], ejercicio: number): EntradaDeclaracion['maternidad'] {
+  const l = c.datos.maternidad ?? [], pequenos = hijos.filter((h) => h.nacimiento && mesesDe(h.nacimiento, ejercicio).length)
+  if (!l.length || l.length !== pequenos.length || l.some((m) => m.alta)) return undefined
+  // Cada fila, con el hijo que tenga justo esos meses.
+  const quedan = [...l]
+  return hijos.map((h) => {
+    const meses = h.nacimiento ? mesesDe(h.nacimiento, ejercicio) : [], k = quedan.findIndex((m) => m.meses === meses.length && (!m.guarderia || m.guarderia.meses === meses.length))
+    if (!meses.length || k < 0) return undefined
+    const [m] = quedan.splice(k, 1)
+    return { meses, ...(m.guarderia ? { guarderia: { gastos: m.guarderia.gastos, meses } } : {}) }
+  }) as EntradaDeclaracion['maternidad']
+}
+
 function rentasDe(c: CalculoDeUno, h: DatosFiscales | null, epigrafes: (string | null)[]): Rentas {
   const habituales = (h?.casas ?? []).filter((x) => x.uso === 'habitual' && x.dias > 0), libres = (h?.casas ?? []).filter((x) => x.uso === 'disposicion')
   // Cada casa calculada, con la de Hacienda que tenga su mismo valor y sus mismos días. Si no la hay, se pide.
@@ -41,7 +71,7 @@ function rentasDe(c: CalculoDeUno, h: DatosFiscales | null, epigrafes: (string |
   const dado = c.resultado['0723'], total = h?.ingresos.sueltos.donativos ?? 0
   return {
     // Los donativos entran con un segundo cálculo: aquí se ponen con lo demás que recibió.
-    entrada: { ...c.entrada, ...(dado ? { '0723': dado } : {}) }, datos: c.datos, resultado: c.resultado, epigrafes, casas: casas as CasaDeclarada[],
+    entrada: { ...c.entrada, ...(dado ? { '0723': dado } : {}) }, datos: c.datos, resultado: c.resultado, epigrafes, casas: casas as CasaDeclarada[], ventas: c.ventas, alquileres: c.alquileres?.map((a) => alquilerDe(a, (h?.casas ?? []).filter((x) => x.uso === 'alquilada'))),
     viviendaHabitual: habituales.length === 1 ? { ...casaDe(habituales[0]), habitual: Math.min(365, habituales[0].dias) } : null,
     hipoteca: h?.hipoteca ?? null,
     donativos: dado && total ? (h!.ingresos.sueltos.donativosFieles ? { ley49Repetido: total } : { ley49: total }) : null,
@@ -56,7 +86,7 @@ export function declaracionDeLaFicha(f: FichaParaPresentar): Declaracion {
   })
   const mayores = c.mayores.map((p): Familiar => { const x = elMismo(p, h?.mayores ?? []); return { nif: x?.nif, nombre: x?.nombre || p.nombre, nacimiento: p.nacimiento, discapacidad: p.discapacidad, ayuda: x?.ayuda, ...(x ? { convive: x.convive } : {}) } as Familiar })
   const d = armarDeclaracion({
-    ...rentasDe(c.suyo, h, f.epigrafes), ejercicio: f.ejercicio, comunidad: c.comunidad, hijos, mayores, conjunta: c.conjunta,
+    ...rentasDe(c.suyo, h, f.epigrafes), ejercicio: f.ejercicio, comunidad: c.comunidad, hijos, mayores, conjunta: c.conjunta, maternidad: maternidadDe(c.suyo, c.hijos, f.ejercicio),
     declarante: { ...titularDe(f.yo, h, f.nif), estadoCivil: h?.titular?.estadoCivil ?? null },
     // Separado o soltero no lleva cónyuge aunque en su familia haya alguien puesto.
     conyuge: f.conyuge && casado ? { ...titularDe(f.conyuge, f.delConyuge, null), ...(c.conyuge ? { rentas: rentasDe(c.conyuge, f.delConyuge, []) } : {}) } : null,

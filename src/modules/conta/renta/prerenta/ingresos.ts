@@ -21,7 +21,9 @@ export const SIN_INGRESOS: Ingresos = { visto: {}, sueltos: {}, listas: {}, apar
 
 export interface CampoIngreso {
   clave: string; texto: string; ayuda?: string
-  tipo: 'euros' | 'numero' | 'si' | 'opcion'
+  tipo: 'euros' | 'numero' | 'si' | 'opcion' | 'fecha' | 'texto'
+  /** De un texto: cómo tiene que ser, y qué se dice si no lo es. */
+  forma?: { es: RegExp; mal: string }
   opciones?: readonly { valor: string; texto: string }[]
   /** Las opciones que solo valen desde un ejercicio. */
   opcionesDesde?: { ejercicio: number; es: (valor: string) => boolean }
@@ -38,6 +40,10 @@ export interface DefApartado { clave: Apartado; titulo: string; ayuda?: string; 
 const e = (clave: string, texto: string, mas: Partial<CampoIngreso> = {}): CampoIngreso => ({ clave, texto, tipo: 'euros', ...mas })
 const o = (...xs: [string, string][]) => xs.map(([valor, texto]) => ({ valor, texto }))
 const ALQUILADA = { campo: 'uso', valores: ['alquilada'] }, VACIA = { campo: 'uso', valores: ['disposicion'] }
+/** Lo que solo hace falta para presentarla: sin ello se calcula igual, y al presentar se pide. */
+const PARA_PRESENTAR = 'Hace falta para presentarla'
+const REFERENCIA = { clave: 'referencia', texto: 'Referencia catastral', tipo: 'texto', ayuda: PARA_PRESENTAR, forma: { es: /^[0-9A-Z]{20}$/, mal: 'son 20 letras y números, como en el recibo del IBI' } } as const satisfies CampoIngreso
+const DE_CASA = { campo: 'clase', valores: ['inmueble'] }
 const DE_LOS_DOS: CampoIngreso = { clave: 'conyuge', texto: 'El resto es de su cónyuge', tipo: 'si', ayuda: 'Se apunta solo aquí: en el cónyuge entra sola' }
 const PARTE: CampoIngreso = { clave: 'parte', texto: 'Qué parte es suya (%)', tipo: 'numero', maximo: 100, defecto: 100, ayuda: 'Los importes se escriben enteros' }
 
@@ -72,6 +78,9 @@ export const APARTADOS: readonly DefApartado[] = [
         ['60r', '60 %: rehabilitada en los dos años anteriores'], ['70', '70 %: joven en zona tensionada, o alquiler social'], ['90', '90 %: zona tensionada y más de un 5 % más barata'],
         ...[100, 95, 90, 85, 80, 70, 60, 50, 40, 30, 25, 20, 15].map((n): [string, string] => [`${n}n`, `${n} %: contrato o prórroga desde el 01/12/2026`])) },
       e('retencionAlquiler', 'Retenciones del inquilino', { si: ALQUILADA }),
+      { ...REFERENCIA, si: ALQUILADA }, { clave: 'contrato', texto: 'Fecha del contrato', tipo: 'fecha', ayuda: PARA_PRESENTAR, si: ALQUILADA },
+      { clave: 'inquilinos', texto: 'NIF de los inquilinos', tipo: 'texto', ayuda: 'Hace falta para presentarla. Si son varios, con comas', forma: { es: /^[XYZ\d]\d{7}[A-Z](,[XYZ\d]\d{7}[A-Z]){0,2}$/, mal: 'escribe hasta tres NIF, con comas' }, si: ALQUILADA },
+      e('reparaciones', 'De los intereses y reparaciones, cuánto son reparaciones', { si: ALQUILADA, ayuda: PARA_PRESENTAR }),
     ] },
     sueltos: [],
   },
@@ -82,6 +91,9 @@ export const APARTADOS: readonly DefApartado[] = [
       PARTE, DE_LOS_DOS,
       e('venta', 'Precio de venta', { obligatorio: true, ayuda: 'Menos los gastos de vender' }), e('compra', 'Precio de compra', { ayuda: 'Más sus gastos y mejoras; menos la amortización si estuvo alquilada' }),
       e('retencionVenta', 'Retenciones'),
+      { clave: 'nombre', texto: 'De qué empresa o qué moneda', tipo: 'texto', ayuda: PARA_PRESENTAR, si: { campo: 'clase', valores: ['accion', 'otro'] } },
+      { clave: 'nif', texto: 'NIF del fondo', tipo: 'texto', ayuda: PARA_PRESENTAR, forma: { es: /^[A-Z0-9]{9}$/, mal: 'son nueve letras y números' }, si: { campo: 'clase', valores: ['fondo'] } },
+      { ...REFERENCIA, si: DE_CASA }, { clave: 'comprada', texto: 'Cuándo la compró', tipo: 'fecha', ayuda: PARA_PRESENTAR, si: DE_CASA }, { clave: 'vendida', texto: 'Cuándo la vendió', tipo: 'fecha', ayuda: PARA_PRESENTAR, si: DE_CASA },
       { clave: 'exenta', texto: 'No paga', tipo: 'opcion', si: { campo: 'clase', valores: ['inmueble'] }, opciones: o(['', 'Sí paga'], ['mayor', 'Su vivienda habitual, con 65 años o más'], ['reinvierte', 'Su vivienda habitual, y lo gasta todo en otra']) },
       { clave: 'recompra', texto: 'Perdió y volvió a comprar lo mismo en dos meses', tipo: 'si', ayuda: 'Esa pérdida no cuenta todavía', si: { campo: 'clase', valores: ['accion', 'fondo'] } },
     ] },
@@ -116,7 +128,9 @@ export const QUE_VA_APARTE = 'Pensión a su ex o a sus hijos, venta de algo comp
 const objeto = (x: unknown): Record<string, unknown> => (x && typeof x === 'object' && !Array.isArray(x) ? x as Record<string, unknown> : {})
 const entero = (x: unknown) => (typeof x === 'number' && Number.isInteger(x) && x >= 0 ? x : undefined)
 const valor = (c: CampoIngreso, x: unknown): number | string | undefined =>
-  c.tipo === 'opcion' ? (c.opciones!.some((k) => k.valor === x) ? x as string : undefined) : c.tipo === 'si' ? (x === 1 ? 1 : undefined) : c.tipo === 'numero' ? (entero(x) !== undefined && (x as number) <= c.maximo! ? x as number : undefined) : entero(x)
+  c.tipo === 'fecha' ? (typeof x === 'string' && /^\d{4}-\d\d-\d\d$/.test(x) ? x : undefined)
+    : c.tipo === 'texto' ? (typeof x === 'string' && x && (!c.forma || c.forma.es.test(x)) ? x.slice(0, 60) : undefined)
+    : c.tipo === 'opcion' ? (c.opciones!.some((k) => k.valor === x) ? x as string : undefined) : c.tipo === 'si' ? (x === 1 ? 1 : undefined) : c.tipo === 'numero' ? (entero(x) !== undefined && (x as number) <= c.maximo! ? x as number : undefined) : entero(x)
 export const sePregunta = (c: CampoIngreso, f: Fila) => !c.si || c.si.valores.includes(String(f[c.si.campo] ?? ''))
 /** Las que se pueden elegir ese año; la que ya estaba puesta, siempre. */
 export const opcionesDe = (c: CampoIngreso, ejercicio: number, puesta?: string) => (c.opciones ?? []).filter((x) => x.valor === puesta || !c.opcionesDesde || ejercicio >= c.opcionesDesde.ejercicio || !c.opcionesDesde.es(x.valor))
@@ -142,6 +156,9 @@ export function leerIngresos(x: unknown): Ingresos {
   return r
 }
 
+const num = (f: Fila, k: string) => (typeof f[k] === 'number' ? f[k] as number : 0)
+const txt = (f: Fila, k: string) => (typeof f[k] === 'string' && f[k] ? f[k] as string : undefined)
+
 /** Lo primero que está mal, en palabras; null si se puede guardar. */
 export function errorIngresos(x: Ingresos, ejercicio: number, conConyuge: boolean): string | null {
   for (const a of APARTADOS) {
@@ -153,6 +170,9 @@ export function errorIngresos(x: Ingresos, ejercicio: number, conConyuge: boolea
       if (f.conyuge && (f.parte ?? 100) === 100) return `${cual}: si el resto es de su cónyuge, su parte tiene que ser menos del 100 %.`
       if (f.conyuge && !conConyuge) return `${cual}: apunta antes a su cónyuge en la familia.`
       if (a.clave === 'otros' && ((f.ano as number) >= ejercicio || (f.ano as number) < ejercicio - 4)) return `${cual}: solo valen los cuatro años anteriores a ${ejercicio}.`
+      if (num(f, 'reparaciones') > num(f, 'interesesYReparaciones')) return `${cual}: las reparaciones no pueden pasar de «Intereses y reparaciones».`
+      if (f.vendida && f.comprada && f.vendida < f.comprada) return `${cual}: la venta es anterior a la compra.`
+      if (f.vendida && !String(f.vendida).startsWith(`${ejercicio}-`)) return `${cual}: solo van las ventas de ${ejercicio}.`
       if (f.guarderia && !f.mesesGuarderia) return `${cual}: di cuántos meses fue a la guardería.`
     }
   }
@@ -165,9 +185,11 @@ export const hayIngresos = (x: Ingresos | undefined) => !!x && (!!x.aparte.trim(
 export const todoVisto = (x: Ingresos | undefined) => !!x && APARTADOS.every((a) => x.visto[a.clave])
 
 const redondear = (x: number) => Math.round(x + 1e-9)
-const num = (f: Fila, k: string) => (typeof f[k] === 'number' ? f[k] as number : 0)
 
-export interface DelMotor { entrada: Casillas; datos: Partial<Datos>; donativos: number; notas: string[] }
+/** REN24 · De cada venta y de cada alquiler, por el orden en que los recibe el motor, lo que hace falta para presentarla. */
+export interface VentaApuntada { nombre?: string; nif?: string; referencia?: string; comprada?: string; vendida?: string }
+export interface AlquilerApuntado { referencia?: string; contrato?: string; inquilinos: string[]; dias: number; gastos: number; intereses: number; reparaciones: number }
+export interface DelMotor { entrada: Casillas; datos: Partial<Datos>; donativos: number; notas: string[]; ventas: VentaApuntada[]; alquileres: AlquilerApuntado[] }
 
 /** Las filas que le tocan de casas o de ventas: las suyas, y la otra parte de las que el cónyuge apuntó como de los dos. */
 function repartidas(clave: 'casas' | 'ventas', suyo: Ingresos, delOtro: Ingresos | undefined): { f: Fila; parte: number; ref: string }[] {
@@ -180,7 +202,7 @@ function repartidas(clave: 'casas' | 'ventas', suyo: Ingresos, delOtro: Ingresos
 /** De lo apuntado a lo que pide el motor. `quien`: cómo se llama, para que las casas de cada uno no se confundan en la conjunta. */
 export function ingresosParaElMotor(x: Ingresos, delOtro: Ingresos | undefined, p: { ejercicio: number; quien: string; discapacidad: number | null }): DelMotor {
   const s = (k: string) => x.sueltos[k] ?? 0
-  const entrada: Casillas = {}, datos: Partial<Datos> = {}, notas: string[] = []
+  const entrada: Casillas = {}, datos: Partial<Datos> = {}, notas: string[] = [], ventas: VentaApuntada[] = [], alquileres: AlquilerApuntado[] = []
   const pon = (k: string, v: number) => { if (v) entrada[k] = (entrada[k] ?? 0) + v }
 
   // ── Trabajo (arts. 17 a 19) ──
@@ -210,6 +232,8 @@ export function ingresosParaElMotor(x: Ingresos, delOtro: Ingresos | undefined, 
         reduccion: Number.parseInt(String(f.reduccion), 10) as ReduccionAlquiler, referencia: `${p.quien}-${ref}`,
       })
       pon('0598', suyo('retencionAlquiler'))
+      const reparaciones = suyo('reparaciones')
+      alquileres.push({ referencia: txt(f, 'referencia'), contrato: txt(f, 'contrato'), inquilinos: txt(f, 'inquilinos')?.split(',') ?? [], dias: Math.min(365, dias), gastos: suyo('gastos'), intereses: suyo('interesesYReparaciones') - reparaciones, reparaciones })
     } else (datos.inmueblesImputados ??= []).push({ valorCatastral: suyo('catastral'), porcentaje: f.antiguo ? 2 : 1.1, dias: Math.min(365, typeof f.dias === 'number' ? f.dias : 365) })
   }
 
@@ -219,6 +243,7 @@ export function ingresosParaElMotor(x: Ingresos, delOtro: Ingresos | undefined, 
     const venta = redondear(num(f, 'venta') * parte), compra = redondear(num(f, 'compra') * parte)
     if (f.clase === 'inmueble' && f.exenta && venta > compra) { notas.push(f.exenta === 'mayor' ? 'La ganancia de su vivienda habitual no paga: tiene 65 años o más.' : 'La ganancia de su vivienda habitual no paga: lo gasta todo en otra. Tiene dos años para hacerlo.'); continue }
     ;(datos.transmisiones ??= []).push({ tipo: f.clase as 'accion' | 'fondo' | 'inmueble' | 'otro', transmision: venta, adquisicion: compra, ...(f.recompra ? { noComputable: true } : {}) })
+    ventas.push({ nombre: txt(f, 'nombre'), nif: txt(f, 'nif'), referencia: txt(f, 'referencia'), comprada: txt(f, 'comprada'), vendida: txt(f, 'vendida') })
   }
 
   // ── Planes, vivienda e hijos ──
@@ -237,7 +262,7 @@ export function ingresosParaElMotor(x: Ingresos, delOtro: Ingresos | undefined, 
   }
   const pendientes = x.listas.pendientes ?? []
   if (pendientes.length) datos.arrastres = pendientes.map((f): Pendiente => ({ tipo: f.clase as Pendiente['tipo'], ejercicioOrigen: num(f, 'ano'), importe: num(f, 'importe') })).filter((f) => f.importe > 0)
-  return { entrada, datos, donativos: s('donativos'), notas }
+  return { entrada, datos, donativos: s('donativos'), notas, ventas, alquileres }
 }
 
 /** Art. 19 de la Ley 49/2002: el 80 % de los primeros 250 € y el 40 % del resto (45 % si repite), con la base hasta el 10 % de la liquidable (art. 69.1 LIRPF). */

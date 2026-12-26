@@ -17,7 +17,7 @@ const CLAVE = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
 interface Papel { id: string; pregunta: ClavePapel; nombre: string; bytes: number; visto: boolean }
 /** Lo que el despacho le enseña para que lo apruebe (conta_renta_enlace_visto). */
 interface Ensenada { id: string; resultado_cents: number; precio_cents: number; modalidad: 'individual' | 'conjunta'; nota: string | null; aprobado_at: string | null; duda: string | null; duda_at: string | null }
-interface Visto { estado: string; despacho?: string; color?: string | null; quedan?: number; nombre?: string | null; ejercicio?: number; caduca_at?: string; respuestas?: unknown; enviado_at?: string | null; papeles?: Papel[]; visto?: Ensenada | null }
+interface Visto { estado: string; /** REN24 · De una ya presentada. */ resultado_cents?: number; csv?: string; presentada_at?: string; justificante?: string | null; despacho?: string; color?: string | null; quedan?: number; nombre?: string | null; ejercicio?: number; caduca_at?: string; respuestas?: unknown; enviado_at?: string | null; papeles?: Papel[]; visto?: Ensenada | null }
 
 async function pedir<T>(cuerpo: Record<string, unknown>): Promise<T> {
   if (!URL_BASE || !CLAVE) throw new Error('Esta página no está bien configurada. Avisa a quien te mandó el enlace.')
@@ -63,6 +63,7 @@ function puerta(raiz: HTMLElement, t: string, v: Visto) {
     fallo.hidden = true; boton.disabled = true; boton.textContent = 'Entrando…'
     pedir<Visto>({ accion: 'entrar', t, clave }).then((d) => {
       if (d.estado === 'dentro') return d.visto ? ensenar(raiz, t, clave, d, d.visto) : abrir(raiz, t, clave, d)
+      if (d.estado === 'presentada') return presentada(raiz, d)
       if (d.estado === 'clave_mal') return decir(`No coincide. ${d.quedan === 1 ? 'Te queda 1 intento' : `Te quedan ${d.quedan} intentos`}.`)
       soloDice(raiz, 'Tu renta', YA_NO[d.estado] ?? YA_NO.no_existe)
     }).catch((x: Error) => decir(x.message))
@@ -71,6 +72,17 @@ function puerta(raiz: HTMLElement, t: string, v: Visto) {
 }
 
 const euros = (cents: number) => `${(cents / 100).toLocaleString('es-ES', { minimumFractionDigits: cents % 100 ? 2 : 0, maximumFractionDigits: 2, useGrouping: 'always' } as Intl.NumberFormatOptions)} €`
+
+// REN24 · Ya presentada en Hacienda: qué le sale, cuándo y su justificante.
+function presentada(raiz: HTMLElement, d: Visto) {
+  const caja = el('section', null, { class: 'caja' }), cuentas = el('dl'), r = d.resultado_cents ?? 0
+  const linea = (que: string, cuanto: string) => cuentas.append(el('dt', que), el('dd', cuanto))
+  linea(r > 0 ? 'A pagar' : r < 0 ? 'Te devuelven' : 'Resultado', r ? euros(Math.abs(r)) : 'Ni pagas ni te devuelven')
+  if (d.presentada_at) linea('Presentada', `El ${dia(d.presentada_at)}`)
+  if (d.csv) linea('Código de Hacienda', d.csv)
+  caja.append(cuentas, d.justificante ? el('a', 'Descargar el justificante', { class: 'grande', href: d.justificante, rel: 'noreferrer' }) : el('p', 'Si necesitas el justificante en PDF, pídeselo a tu asesoría.', { class: 'sub' }))
+  raiz.replaceChildren(el('p', d.despacho, { class: 'empresa' }), el('h1', `Tu renta de ${d.ejercicio} está presentada`), el('p', 'Ya está en Hacienda. Guarda el justificante.', { class: 'sub' }), caja)
+}
 
 // REN16 · El resultado, el precio y su visto bueno.
 function ensenar(raiz: HTMLElement, t: string, clave: string, d: Visto, v: Ensenada) {
