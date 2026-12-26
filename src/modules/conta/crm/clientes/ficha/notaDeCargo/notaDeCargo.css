@@ -23,23 +23,13 @@
 .nc-enlace:hover { text-decoration: underline; }
 .nc-tenue { color: var(--crm-tenue); }
 
-.nc-empresa { display: grid; gap: 16px; }
-.nc-empresa + .nc-empresa { padding-top: 16px; border-top: 1px dashed var(--crm-linea-2); }
-.nc-empresa-nombre { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--crm-tenue); }
-.nc-emite { margin: 0; font-size: 12.5px; color: var(--crm-tenue); }
-
 /* El total, grande */
 .nc-heroe { display: grid; gap: 8px; padding: 18px; border: 1px solid var(--crm-linea); border-radius: 12px; background: var(--crm-lado); }
 .nc-insignias { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 22px; font-size: 12.5px; }
-.nc-numero { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--crm-tinta-2); padding: 2px 6px; border-radius: 6px; background: var(--crm-suave); }
 .nc-total { font-size: 36px; line-height: 1.1; font-weight: 650; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .nc-total-parado { font-size: 26px; color: var(--crm-mal-tinta); }
 .nc-total-sub { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--crm-tinta-2); flex-wrap: wrap; }
 .nc-total-sub b { font-weight: 600; color: var(--crm-tinta); }
-.nc-marca { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; line-height: 1.45; padding: 8px 10px; border-radius: 8px;
-  color: var(--crm-t-ambar-tx); background: var(--crm-t-ambar); box-shadow: inset 0 0 0 1px var(--crm-t-ambar-aro); }
-.nc-marca svg { flex: none; margin-top: 2px; }
-.nc-marca-real { color: var(--crm-tinta-2); background: var(--crm-suave); box-shadow: none; }
 
 /* Avisos */
 .nc-avisos { display: grid; gap: 8px; }
@@ -50,35 +40,13 @@
 .nc-aviso-ambar { background: var(--crm-t-ambar); color: var(--crm-t-ambar-tx); box-shadow: inset 0 0 0 1px var(--crm-t-ambar-aro); }
 
 /* Líneas y suma */
-.nc-bloque { display: grid; gap: 8px; border: 0 !important; padding: 0 !important; }
-.nc-bloque-titulo { margin: 0; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--crm-tenue); }
-.nc-tabla { width: 100%; border-collapse: collapse; font-size: 13.5px; }
-.nc-tabla th { background: transparent; text-transform: none; letter-spacing: 0; text-align: left; font-size: 12px; font-weight: 500; color: var(--crm-tenue); padding: 0 0 6px; border-bottom: 1px solid var(--crm-linea); }
-.nc-tabla td { padding: 10px 0; border-bottom: 1px solid var(--crm-linea); vertical-align: top; }
-.nc-tabla td + td, .nc-tabla th + th { padding-left: 12px; }
-.nc-der { text-align: right !important; }
-.nc-importe { font-variant-numeric: tabular-nums; white-space: nowrap; font-weight: 500; }
-.nc-sin-precio { color: var(--crm-mal-tinta); }
-.nc-concepto { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.nc-concepto-texto { font-weight: 500; }
 .nc-cuenta { margin: 2px 0 0; font-size: 12px; color: var(--crm-tenue); font-variant-numeric: tabular-nums; }
-.nc-trabajadores { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 3px; font-size: 12px; color: var(--crm-tinta-2); }
-.nc-trabajadores li { display: flex; align-items: center; gap: 6px; }
-.nc-trabajadores svg { flex: none; color: var(--crm-tenue); }
 .nc-suma { margin: 4px 0 0; display: grid; gap: 0; }
 .nc-suma > div { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 6px 0; font-size: 13.5px; }
 .nc-suma dt { color: var(--crm-tinta-2); }
 .nc-suma dd { margin: 0; font-variant-numeric: tabular-nums; }
-.nc-suma-total { border-top: 1px solid var(--crm-linea-2); margin-top: 4px; padding-top: 10px !important; font-weight: 650; font-size: 15px !important; }
-.nc-suma-total dt { color: var(--crm-tinta); }
-.nc-nota-parada { margin: 4px 0 0; font-size: 13px; color: var(--crm-mal-tinta); }
 
 /* Cambios */
-.nc-cambios { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.nc-cambios li { display: flex; gap: 10px; align-items: flex-start; font-size: 13px; line-height: 1.45; }
-.nc-cambio-icono { flex: none; width: 22px; height: 22px; border-radius: 6px; display: grid; place-items: center; background: var(--crm-suave); color: var(--crm-tinta-2); }
-.nc-cambio-alta, .nc-cambio-linea_nueva, .nc-cambio-cliente_nuevo { background: var(--crm-t-verde); color: var(--crm-t-verde-tx); }
-.nc-cambio-baja, .nc-cambio-linea_quitada { background: var(--crm-t-rojo); color: var(--crm-t-rojo-tx); }
 .nc-sin-cambios { margin: 0; font-size: 13px; }
 
 /* Sin nota y cargando */

@@ -1,32 +1,29 @@
 // src/modules/conta/crm/clientes/ficha/FichaPage.tsx
 //
-// Ficha v4 · C v4.2, PR 1 (esqueleto), sobre la maqueta aprobada por Julio el 19/12 (docs/conta/crm/ficha_v4_diseno.md, rama
-// crm/ficha-v4-maqueta). Tres columnas:
-//   · izquierda: la cabecera (nombre, NIF con copiar, estado único, equipo, las cuatro cifras y los accesos), las personas de
-//     contacto y los datos con copiar en un clic;
-//   · centro: la barra fija (↑ ↓ N de M con J/K, Ctrl K, «Ver como», Personalizar) y las pestañas de hoy recolocadas:
-//     Actividad (con «Necesita atención» arriba), Obligaciones, Cobros (solo lectura), Trámites, Documentos y «Más»;
-//   · derecha: Siguiente paso, el Resumen plegado y Contratado desglosado. Por debajo de 1440 px es un panel lateral que abre
-//     «Tareas (N)» y cierra Esc. En móvil, una columna: cabecera compacta y, en la primera pantalla, «Necesita atención».
-// Arriba de todo, si está suspendido, la banda de SUS1 (solo se muestra: la lógica nueva va en el PR 2).
-// La ficha sigue sin conocer a los módulos: cada uno registra su sección, sus cifras y sus avisos (secciones/registro.ts), y
-// la pestaña de cada sección sale de v4/modeloV4.ts. FD16 (Personalizar) ordena, oculta y pliega dentro de cada pestaña.
-// En /conta/crm/clientes/:cliente (sin cambios).
+// La ficha del cliente, según la maqueta aprobada por Julio el 26/12. De arriba abajo:
+//   · la banda de suspendido, si lo está; la tira (volver, anterior y siguiente, «···»);
+//   · la cabecera a todo lo ancho: quién es, su estado, los accesos y las cifras (Cabecera.tsx);
+//   · las pestañas, que se quedan arriba al bajar, con el nombre delante;
+//   · el centro, con las secciones de la pestaña, y a la derecha sus tareas, el resumen, sus contactos y lo contratado
+//     (LadoFicha.tsx). En pantallas estrechas, la derecha va debajo y «Tareas (N)» lleva a ella.
+// Dónde va cada sección, cómo se llama cada pestaña y en qué orden: v4/modeloV4.ts (PESTANAS).
+// La ficha no conoce a los módulos: cada uno registra su sección, sus cifras y sus avisos (secciones/registro.ts). FD16
+// (Personalizar) ordena, oculta y pliega dentro de cada pestaña. En /conta/crm/clientes/:cliente.
 import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AlertTriangle, ArrowLeft, Ban, Users, X } from 'lucide-react'
+import { AlertTriangle, ArrowLeft, Ban, Users } from 'lucide-react'
 import { colorDe, iniciales } from '@/modules/conta/crm/equipo/modelo'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { rutaConta } from '@/config/navegacion'
 import { leerCobrosCliente, leerFichaResto, leerFiscalCliente, leerResponsableBitrix, unirFicha } from '@/modules/conta/crm/clientes/ficha/api'
 import { datosClave, haceCuanto, lineaDeTiempo } from '@/modules/conta/crm/clientes/ficha/modelo'
 import { clienteDesdeTexto, resumenCobros } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
-import { contratadoDeCtx } from '@/modules/conta/crm/clientes/ficha/v4/contratadoFicha'
 import { useLoQuePaga } from '@/modules/conta/crm/clientes/ficha/cobros'
 import { useNotaDeCargo } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
-import { PanelProximoCobro, PanelUltimaFactura } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/PanelNota'
-import { Cabecera, type CifraCabecera } from '@/modules/conta/crm/clientes/ficha/Cabecera'
+import { PanelUltimaFactura } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/PanelNota'
+import { Cabecera } from '@/modules/conta/crm/clientes/ficha/Cabecera'
+import type { CifraCabecera } from '@/modules/conta/crm/clientes/ficha/v4/PiezasCabecera'
 import { BandaEstado } from '@/modules/conta/crm/clientes/ficha/BandaEstado'
 import { comprobacionesBanda, formaJuridica } from '@/modules/conta/crm/clientes/ficha/modeloCabecera'
 import { BandaSuspendido } from '@/modules/conta/crm/clientes/ficha/BandaSuspendido'
@@ -48,7 +45,7 @@ import { relacionesDeFicha } from '@/modules/conta/crm/clientes/relaciones/model
 import { useSuspendidos } from '@/modules/conta/crm/suspension/useSuspendidos'
 import { fraseBanda } from '@/modules/conta/crm/suspension/modelo'
 import {
-  EXTRAS_DE_MAS, PESTANAS, correoDe, papelesPorNombre, telefonoDe, contactoCorto, datosDeLado, debeEnRojo, diaCortoDe, estadoUnico, esPestana, pestanaDe, pestanaTenue, personasDeContacto,
+  EXTRAS_DE_MAS, PESTANAS, SOLO_SI_APLICA, correoDe, papelesPorNombre, telefonoDe, contactoCorto, datosDeLado, debeEnRojo, diaCortoDe, estadoUnico, esPestana, pestanaDe, pestanaTenue, personasDeContacto,
   seccionesPorPestana, type IdPestana,
 } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
 import { claveFicha360, claveFichaResto, claveFichaCobros, claveFichaFiscal, claveVencimientos, DIAS_PLAZO, leerFichaBaseSembrada } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
@@ -58,7 +55,8 @@ import { desdeReal, eurV4 } from '@/modules/conta/crm/clientes/ficha/v4/modeloCo
 import { useTramitesFicha } from '@/modules/conta/crm/clientes/ficha/useTramitesFicha'
 import { useMomentosActividad } from '@/modules/conta/crm/clientes/ficha/v4/useMomentosActividad'
 import { useVecinos } from '@/modules/conta/crm/clientes/ficha/v4/useVecinos'
-import { BarraFicha } from '@/modules/conta/crm/clientes/ficha/v4/BarraFicha'
+import { TiraFicha } from '@/modules/conta/crm/clientes/ficha/v4/TiraFicha'
+import { useSinContabilizar } from '@/modules/conta/crm/clientes/ficha/v4/useSinContabilizar'
 import { PestanasFicha } from '@/modules/conta/crm/clientes/ficha/v4/PestanasFicha'
 import { AtencionFicha } from '@/modules/conta/crm/clientes/ficha/v4/AtencionFicha'
 import { abrirEscritor } from '@/modules/conta/crm/clientes/ficha/escritor'
@@ -96,8 +94,9 @@ export default function FichaClientePage() {
   const relQ = useQuery({ queryKey: ['crm', cuenta, 'relaciones', cliente], enabled: !!cuenta && !!cliente, staleTime: 60_000, queryFn: () => leerRelaciones(cuenta!, cliente) })
   const papeles = useMemo(() => (relQ.data ? papelesPorNombre(relacionesDeFicha(cliente, relQ.data.filas, relQ.data.nombres)) : new Map<string, string>()), [relQ.data, cliente])
   const suspensiones = susp.indice.porCliente.get(cliente) ?? []
-  const [panelNota, setPanelNota] = useState<'proximo_cobro' | 'ultima_factura' | null>(null)
-  const cerrarPanelNota = useCallback(() => setPanelNota(null), [])
+  const [verFactura, setVerFactura] = useState(false)
+  const cerrarFactura = useCallback(() => setVerFactura(false), [])
+  const sinContabQ = useSinContabilizar(cuenta ?? null, cliente, !!restoQ.data)
   const ahora = useMemo(() => new Date(), [])
 
   const d = useMemo(() => (q.data ? unirFicha(q.data, restoQ.data ?? null) : undefined), [q.data, restoQ.data])
@@ -127,10 +126,9 @@ export default function FichaClientePage() {
   const cerrarCajon = useCallback(() => setCajon(false), [])
 
   // FD4 · «Ver como» (recordado por persona), las secciones que se pintan y `?s=` (indice/useIndiceFicha.ts).
-  const indice = useIndiceFicha({ cuenta: cuenta ?? null, yo: yo ?? null, secciones, ctx, ocultas: disp.ocultas, alLlegar: disp.desplegar })
+  const indice = useIndiceFicha({ cuenta: cuenta ?? null, yo: yo ?? null, secciones, ocultas: disp.ocultas, alLlegar: disp.desplegar })
   const { area, cuerpo, cambiarArea, ids: idsIndice, ocultasSinMostrar, mostrarOcultas } = indice
 
-  const [panel, setPanel] = useState(false)
   // ── Pestañas: la de `?s=` al abrir (avisos, cifras y bandeja enlazan así); si no, Actividad ──
   const [params, setParams] = useSearchParams()
   const [pestana, setPestana] = useState<IdPestana>(() => {
@@ -144,8 +142,13 @@ export default function FichaClientePage() {
     setPestana(id)
     setParams((p) => { const n = new URLSearchParams(p); n.set('p', id); n.delete('s'); return n }, { replace: true })
   }, [setParams])
+  // La columna de tareas no sale en «Datos y contrato»: desde allí se va a Actividad.
+  const aTareas = () => {
+    if (pestana === 'mas') elegir('actividad')
+    window.setTimeout(() => document.getElementById('fc-sec-siguiente')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0)
+  }
   const ir = (id: string) => {
-    if (id === 'siguiente') { setPanel(true); window.setTimeout(() => document.getElementById('fc-sec-siguiente')?.scrollIntoView({ block: 'nearest' }), 0); return }
+    if (id === 'siguiente') { aTareas(); return }
     const extra = (EXTRAS_DE_MAS as readonly string[]).includes(id)
     setPestana(extra ? 'mas' : pestanaDe(id))
     window.setTimeout(() => {
@@ -153,20 +156,6 @@ export default function FichaClientePage() {
       else irIndice(id)
     }, 0)
   }
-
-  // ── La derecha como panel lateral (< 1440 px): «Tareas (N)» lo abre y Esc lo cierra ──
-  // El panel se pega bajo lo que haya encima de la app (la franja de staging o nada): mide dónde empieza el CRM.
-  useEffect(() => {
-    if (!panel) return
-    const arriba = Math.max(0, Math.round(document.querySelector('.crm-principal')?.getBoundingClientRect().top ?? 0))
-    document.querySelector<HTMLElement>('.f4')?.style.setProperty('--f4-panel-arriba', `${arriba}px`)
-  }, [panel])
-  useEffect(() => {
-    if (!panel) return
-    const esc = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('[role="dialog"][aria-modal="true"]')) { e.preventDefault(); setPanel(false) } }
-    window.addEventListener('keydown', esc)
-    return () => window.removeEventListener('keydown', esc)
-  }, [panel])
 
   // ── J/K: el anterior y el siguiente de la lista de la que se viene, con los vecinos precargados ──
   const vec = useVecinos(cuenta, cliente)
@@ -260,13 +249,13 @@ export default function FichaClientePage() {
   }, [])
 
   // Ficha v4 · PR 2 · Cabecera mínima al bajar: cuando el nombre sale de la vista, avatar, nombre y estado se quedan encima
-  // de las pestañas (en ordenador y en móvil: la columna izquierda se desplaza con la página).
+  // de las pestañas. Tapado por arriba es estar en la mitad de arriba: las barras de la pantalla lo cubren antes de llegar a 0.
   const [bajado, setBajado] = useState(false)
   const hayFicha = !!ctx
   useEffect(() => {
     const el = document.querySelector('.f4 .f4-nombre')
     if (!el || typeof IntersectionObserver === 'undefined') return
-    const obs = new IntersectionObserver(([e]) => setBajado(!e.isIntersecting && e.boundingClientRect.top < 0), { threshold: 0 })
+    const obs = new IntersectionObserver(([e]) => setBajado(!e.isIntersecting && e.boundingClientRect.top < window.innerHeight / 2), { threshold: 0 })
     obs.observe(el)
     return () => obs.disconnect()
   }, [hayFicha, cliente])
@@ -291,9 +280,9 @@ export default function FichaClientePage() {
   // daba la fecha de la importación («nov 2026 (1 mes)») a clientes de años.
   const desde = clienteDesdeTexto(desdeReal(ctx.resumen?.clienteDesde ?? null, extraQ.data?.primeraFactura ?? null), hoyEnMadrid())
   const fiscales = datosFiscalesLado(realesQ.data ?? null, extraQ.data?.fiscalCegid ?? null, hoyEnMadrid())
-  const estado = estadoUnico({ suspendido: suspensiones.length > 0, archivado: !!d.party.archived_at, estado: e?.estado, urgentes: cuentaAvisos?.urgentes ?? null, pendientes: cuentaAvisos?.total ?? null })
+  const estado = estadoUnico({ suspendido: suspensiones.length > 0, archivado: !!d.party.archived_at, estado: e?.estado, urgentes: cuentaAvisos?.urgentes ?? null, pendientes: cuentaAvisos?.total ?? null, revisar: !!e?.revisar })
 
-  // ── Las cuatro cifras de la cabecera, con el detalle en el tooltip ──
+  // ── Las cifras de la cabecera, con el detalle en el tooltip ──
   const cifra = (id: string) => cifrasRegistradas().find((c) => c.id === id)?.leer(ctx) ?? null
   const cProx = cifra('proximo_cobro'), cDebe = cifra('debe')
   const debeCent = paga.data?.fila.debeCent ?? null
@@ -302,39 +291,45 @@ export default function FichaClientePage() {
   const contacto = contactoCorto(haceCuanto(ctx.ultimoContacto, ahora))
   // «—» es «no se sabe» (sin dato o sin leer); «0 €» y «Ninguno», lo comprobado. Con suspensión, «Debe» sale de la misma
   // fuente que la banda (la deuda de la suspensión), para que nunca se contradigan.
-  const contratado = contratadoDeCtx(ctx)
   const deudaSusp = suspensiones.length ? suspensiones.reduce((t, x) => t + Math.max(0, x.deuda_cent), 0) : null
   const debeVisto = deudaSusp ?? debeCent
   // Leído sin error: si no hay deuda, está comprobado que no debe nada.
   const debeComprobado = !paga.isLoading && !paga.isError
   const vencidas = plazos?.atrasadas ?? 0
+  const devueltos = paga.data?.fila.devueltos.length ?? 0
+  // El próximo cobro es el de la empresa que tiene nota (la primera); si le cobran varias, el resto está en Cobros.
+  const prox = nota.data?.porEmpresa[0]?.proximo ?? null
+  const sc = sinContabQ.data
   const cifras: CifraCabecera[] = [
-    // Datos reales (19/12) · «Al mes» y el total de Contratado salen de la MISMA lectura (v4/contratadoFicha.ts, regla 30):
-    // la última nota de cargo y, sin ella, la suma de sus cuotas («según contrato»).
-    { id: 'almes', etiqueta: 'Al mes', valor: !contratado ? '…' : contratado.alMesCent != null ? eurV4(contratado.alMesCent) : '—',
-      tip: [contratado?.deDonde ?? (contratado ? 'Sin nota de cargo ni cuotas' : 'Cargando lo contratado'), contratado?.otraFuente, cProx ? `Próximo cobro: ${cProx.valor}${cProx.sub ? ` (${cProx.sub})` : ''}` : null].filter(Boolean).join(' · '),
-      // V5 · Si la cifra sale de las cuotas, el clic lleva a Contratado (de donde sale), no a «última factura».
-      vacia: !!contratado && contratado.alMesCent == null, alPulsar: () => (contratado?.origen === 'cuotas' ? ir('contratado') : setPanelNota('ultima_factura')) },
+    { id: 'proximo', etiqueta: 'Próximo cobro', valor: nota.isLoading ? '…' : prox?.hay ? diaCortoDe(prox.nota.cargo.fecha) ?? '—' : '—',
+      pie: prox?.hay ? prox.nota.cifras?.total ?? 'Parado' : prox ? prox.titulo : undefined,
+      tip: nota.isError ? 'No se ha podido leer la nota de cargo' : cProx ? [cProx.valor, cProx.sub].filter(Boolean).join(' · ') : 'Su próximo cobro',
+      vacia: !nota.isLoading && !prox?.hay, alPulsar: () => ir('cobros') },
     // D1 · Comprobado y sin deuda: «0 €», no «—» («—» es solo «no se sabe»).
-    { id: 'debe', etiqueta: 'Debe', valor: debeVisto === null ? (paga.isLoading && deudaSusp === null ? '…' : debeComprobado ? '0 €' : '—') : eurV4(debeVisto), rojo: debeEnRojo(debeVisto),
+    { id: 'debe', etiqueta: 'Debe', valor: debeVisto === null ? (paga.isLoading ? '…' : debeComprobado ? '0 €' : '—') : eurV4(debeVisto), rojo: debeEnRojo(debeVisto),
+      pie: devueltos ? `${devueltos} ${devueltos === 1 ? 'recibo devuelto' : 'recibos devueltos'}` : undefined,
       tip: deudaSusp !== null ? 'Lo que debe según su suspensión por impago (la banda de arriba)'
         : debeCent === null ? (debeComprobado ? 'Comprobado: no tiene recibos vencidos con el despacho' : 'No se sabe: no se han podido leer sus cobros') : cDebe?.sub || 'Lo vencido y sin cobrar',
       vacia: debeVisto === null && !debeComprobado, alPulsar: () => ir('cobros') },
-    // PR 2 · Una línea corta por cifra; lo secundario («1 vencido», «según contrato»), en el tooltip. El rojo, solo para la
-    // cifra de vencidos: la fecha del próximo plazo va en su color (en rojo parecería vencida).
-    // Sin próximo plazo y con algo vencido, la casilla pasa a «Vencidos · 2» (en rojo): «2 vencidos» no cabe en una línea.
-    { id: 'plazo', etiqueta: !sig && vencidas && !venceQ.isLoading && !venceQ.isError ? (vencidas === 1 ? 'Vencido' : 'Vencidos') : 'Plazo',
+    // Sin próximo plazo y con algo vencido, la casilla cuenta lo vencido, en rojo.
+    { id: 'plazo', etiqueta: !sig && vencidas ? 'Fuera de plazo' : 'Próximo plazo',
       valor: venceQ.isLoading ? '…' : venceQ.isError ? '—' : sig ? diaCortoDe(sig.presentacion) ?? '—' : vencidas ? String(vencidas) : 'Sin plazo',
       rojo: !sig && vencidas > 0,
+      pie: sig ? `${sig.form_code} ${etiquetaPeriodo(sig.cadence, sig.periodo, sig.ejercicio)}${vencidas ? ` · ${vencidas} fuera de plazo` : ''}` : undefined,
       tip: [sig ? `${sig.form_code} ${etiquetaPeriodo(sig.cadence, sig.periodo, sig.ejercicio)}: vence el ${diaCortoDe(sig.presentacion)} (calendario de Obligaciones)` : venceQ.isError ? 'No se ha podido leer el calendario' : `Nada vence en ${DIAS_PLAZO} días`,
         vencidas ? `${vencidas} fuera de plazo y sin presentar` : null].filter(Boolean).join(' · '),
       vacia: !sig && !vencidas, alPulsar: () => ir('obligaciones') },
-    { id: 'contacto', etiqueta: 'Contacto', valor: contacto ?? 'Nunca', tip: contacto ? 'Último correo, WhatsApp o llamada' : 'Sin correos, WhatsApp ni llamadas apuntados', vacia: !contacto, alPulsar: () => ir('actividad') },
+    { id: 'sincontab', etiqueta: 'Sin contabilizar', valor: sinContabQ.isError ? '—' : !sc ? '…' : !sc.lleva ? '—' : sc.n === null ? '—' : String(sc.n),
+      pie: sc && !sc.lleva ? 'Sin contabilidad aquí' : undefined,
+      tip: sinContabQ.isError || (sc?.lleva && sc.n === null) ? 'No se ha podido contar' : sc && !sc.lleva ? 'Su contabilidad no está en esta cuenta de Sumied' : 'Facturas, asientos y movimientos del banco que esperan',
+      vacia: !!sc && (!sc.lleva || !sc.n), alPulsar: () => ir('contabilidad') },
+    { id: 'contacto', etiqueta: 'Último contacto', valor: contacto ?? 'Nunca', tip: contacto ? 'Último correo, WhatsApp o llamada' : 'Sin correos, WhatsApp ni llamadas apuntados', vacia: !contacto, alPulsar: () => ir('actividad') },
   ]
 
   const porPestana = seccionesPorPestana(cuerpo)
   const enMas = [...porPestana.mas.map((s) => s.titulo), 'Quién lo lleva', 'Bitrix24']
-  const pintadas = PESTANAS.map((p) => {
+  // Renta y Certificados solo salen si al cliente le aplican (o si se ha llegado a ellas por un enlace).
+  const pintadas = PESTANAS.filter((p) => !SOLO_SI_APLICA.includes(p.id) || p.id === pestana || secciones.some((s) => pestanaDe(s.id) === p.id)).map((p) => {
     const todas = secciones.filter((s) => pestanaDe(s.id) === p.id)
     const numero = todas.reduce<number | null>((t, s) => { const n = s.cuenta?.(ctx) ?? null; return n === null ? t : (t ?? 0) + n }, null)
     return { id: p.id, titulo: p.titulo, numero: p.id === 'mas' ? null : numero, tenue: pestanaTenue(todas, area) }
@@ -371,39 +366,25 @@ export default function FichaClientePage() {
   return (
     <MarcoCrm actual="clientes">
       <ProveedorAvisos>
-      <div className="f4" data-panel={panel ? 'abierto' : 'cerrado'} data-suspendido={suspensiones.length ? 'si' : undefined} data-bajado={bajado ? 'si' : undefined}>
+      <div className="f4" data-suspendido={suspensiones.length ? 'si' : undefined} data-bajado={bajado ? 'si' : undefined}>
         {suspensiones.length > 0 && <div className="f4-banda" ref={medirBanda}><BandaSuspendido cuenta={cuenta!} partyId={cliente} ficha /></div>}
-
-        <aside className="f4-izq" aria-label="El cliente">
-          <nav className="f4-migas" aria-label="Dónde estás">{volver}</nav>
-          <Cabecera ctx={ctx} personas={personas} clave={clave} desde={desde} responsable={respQ.data ?? null} ir={ir} estado={estado} detalleEstado={detalleEstado} cifras={cifras}
-            alEscribir={() => escribir('nota')} alPersonalizar={esAdmin ? () => setCajon(true) : undefined}
-            marcas={{ soloRenta: !!e?.solo_renta, porque: e?.solo_renta_porque ?? null, archivado: !!d.party.archived_at }} />
-          <div className="f4-izq-resto">
-            <PersonasContacto personas={personas} ir={ir} />
-            <DatosLado ir={ir} datos={datosDeLado({
-              razon: ctx.fiscal?.legal_name ?? d.party.name, nif: clave.nif, forma: formaJuridica(ctx.fiscal?.entity_kind),
-              calle: ctx.fiscal?.fiscal_street ?? null, cp: ctx.fiscal?.fiscal_postal_code ?? null, ciudad: ctx.fiscal?.fiscal_city ?? null, provincia: ctx.fiscal?.fiscal_province ?? null,
-              telefono: telefonoDe(ctx.fiscal, clave), correo: correoDe(ctx.fiscal, clave), web: ctx.fiscal?.website ?? null,
-              iva: fiscales.iva, retencion: fiscales.retencion, formaCobro: fiscales.formaCobro, certificado: fiscales.certificado, certificadoCaducado: fiscales.certificadoCaducado,
-            })} />
+        <TiraFicha vecinos={vec.vecinos} etiquetaLista={vec.etiqueta} porQueNo={vec.porQueNo} alAnterior={anterior} alSiguiente={siguiente}
+          area={area} alCambiarArea={cambiarArea} alPersonalizar={esAdmin ? () => setCajon(true) : undefined} enlaceCrm={clave.enlaceCrm ?? null}
+          tareas={tareas} alIrATareas={aTareas} />
+        <Cabecera ctx={ctx} personas={personas} clave={clave} desde={desde} responsable={respQ.data ?? null} ir={ir} estado={estado} detalleEstado={detalleEstado} cifras={cifras}
+          alEscribir={() => escribir('nota')} marcas={{ soloRenta: !!e?.solo_renta, porque: e?.solo_renta_porque ?? null }} />
+        <div className="f4-fijo">
+          <div className="f4-mini" aria-hidden={!bajado}>
+            <span className={`f4-mini-av eq-cara-${colorDe(cliente)}`} aria-hidden>{iniciales(ctx.nombre)}</span>
+            <b title={ctx.nombre}>{ctx.nombre}</b>
+            {suspensiones.length
+              ? <span className="f4-mini-estado f4-mini-sus"><Ban size={12} aria-hidden />Suspendido</span>
+              : <span className={`f4-mini-estado f4-mini-${estado.tono}`}><span className="f4-mini-punto" aria-hidden />{estado.texto}</span>}
           </div>
-        </aside>
-
+          <PestanasFicha pestanas={pintadas} activa={pestana} alElegir={elegir} enMas={enMas} />
+        </div>
+        <div className="f4-cuerpo" data-pestana={pestana}>
         <main className="f4-centro">
-          <div className="f4-fijo">
-            <BarraFicha vecinos={vec.vecinos} etiquetaLista={vec.etiqueta} porQueNo={vec.porQueNo} alAnterior={anterior} alSiguiente={siguiente}
-              area={area} alCambiarArea={cambiarArea} alPersonalizar={esAdmin ? () => setCajon(true) : undefined}
-              tareas={tareas} panelAbierto={panel} alPanel={() => setPanel(!panel)} />
-            <div className="f4-mini" aria-hidden={!bajado}>
-              <span className={`f4-mini-av eq-cara-${colorDe(cliente)}`} aria-hidden>{iniciales(ctx.nombre)}</span>
-              <b title={ctx.nombre}>{ctx.nombre}</b>
-              {suspensiones.length
-                ? <span className="f4-mini-estado f4-mini-sus"><Ban size={12} aria-hidden />Suspendido</span>
-                : <span className={`f4-mini-estado f4-mini-${estado.tono}`}><span className="f4-mini-punto" aria-hidden />{estado.texto}</span>}
-            </div>
-            <PestanasFicha pestanas={pintadas} activa={pestana} alElegir={elegir} enMas={enMas} />
-          </div>
           <AtajosFicha ids={idsIndice} nif={clave.nif} alIr={ir} />
           {ocultasSinMostrar.length > 0 && <FranjaOcultas texto={textoOcultas(ocultasSinMostrar.map((s) => s.titulo), disp.tipo)} alMostrar={mostrarOcultas} alPersonalizar={esAdmin ? () => setCajon(true) : undefined} />}
           {disp.error && <p className="eq-error" role="alert">{disp.error} Se ven todas las secciones.</p>}
@@ -412,10 +393,17 @@ export default function FichaClientePage() {
             {pestana === 'actividad' && <AtencionFicha cuenta={ctx.cuenta} partyId={ctx.partyId} ir={ir} otros={otros} atencion={at.atencion} hoy={hoy} error={at.error} alReintentar={at.reintentar} enCurso={tramitesAlDia.length} />}
             {pestana === 'cobros' && (
               <div className="f4-cobros-cab">
-                <span>Solo lectura: lo que se cobra se cambia en Cobros.</span>
-                <button type="button" className="f4-enlace" onClick={() => setPanelNota('proximo_cobro')}>Próximo cobro{cProx && !cProx.vacio ? `: ${cProx.valor}` : ''}</button>
-                <button type="button" className="f4-enlace" onClick={() => setPanelNota('ultima_factura')}>Última factura</button>
+                <h2>{debeVisto === null ? 'Cobros' : debeVisto > 0 ? `Debe ${eurV4(debeVisto)}` : 'Está al día'}</h2>
+                <button type="button" className="f4-enlace" onClick={() => setVerFactura(true)}>Última factura</button>
               </div>
+            )}
+            {pestana === 'mas' && (
+              <DatosLado ir={ir} datos={datosDeLado({
+                razon: ctx.fiscal?.legal_name ?? d.party.name, nif: clave.nif, forma: formaJuridica(ctx.fiscal?.entity_kind),
+                calle: ctx.fiscal?.fiscal_street ?? null, cp: ctx.fiscal?.fiscal_postal_code ?? null, ciudad: ctx.fiscal?.fiscal_city ?? null, provincia: ctx.fiscal?.fiscal_province ?? null,
+                telefono: telefonoDe(ctx.fiscal, clave), correo: correoDe(ctx.fiscal, clave), web: ctx.fiscal?.website ?? null,
+                iva: fiscales.iva, retencion: fiscales.retencion, formaCobro: fiscales.formaCobro, certificado: fiscales.certificado, certificadoCaducado: fiscales.certificadoCaducado,
+              })} />
             )}
             {deLaPestana.map((s) => pintaSeccion(s, deLaPestana.length === 1 && pestana !== 'mas'))}
             {deLaPestana.length === 0 && ocultasDeLaPestana.length > 0 && (
@@ -429,17 +417,15 @@ export default function FichaClientePage() {
           </div>
         </main>
 
-        <div className="f4-der-fondo" aria-hidden onClick={() => setPanel(false)} />
-        <div className="f4-der" id="f4-derecha" role={panel ? 'dialog' : undefined} aria-label={panel ? 'Tareas, resumen y contratado' : undefined}>
-          <header className="f4-der-cab">
-            <h2>Panel del cliente</h2>
-            <button type="button" className="f4-icono" onClick={() => setPanel(false)} aria-label="Cerrar el panel · Esc" title="Cerrar · Esc"><X size={16} aria-hidden /></button>
-          </header>
-          <LadoFicha ctx={ctx} ir={ir} avisos={avisosVivos} vencimientos={venceQ.data ?? null} tramites={tramitesAlDia} />
+        {pestana !== 'mas' && (
+          <div className="f4-der">
+            <LadoFicha ctx={ctx} ir={ir} avisos={avisosVivos} vencimientos={venceQ.data ?? null} tramites={tramitesAlDia}
+              personas={<PersonasContacto personas={personas} ir={ir} />} conContratado={pestana !== 'cobros'} />
+          </div>
+        )}
         </div>
       </div>
-      {panelNota === 'proximo_cobro' && <PanelProximoCobro ctx={ctx} alCerrar={cerrarPanelNota} ir={ir} />}
-      {panelNota === 'ultima_factura' && <PanelUltimaFactura ctx={ctx} alCerrar={cerrarPanelNota} ir={ir} />}
+      {verFactura && <PanelUltimaFactura ctx={ctx} alCerrar={cerrarFactura} ir={ir} />}
       {cajon && <PersonalizarFicha cuenta={cuenta!} todas={todasLasSecciones()} filas={disp.filas} tipoDeEstaFicha={disp.tipo} puedeCambiar={esAdmin} alCerrar={cerrarCajon} />}
       </ProveedorAvisos>
     </MarcoCrm>

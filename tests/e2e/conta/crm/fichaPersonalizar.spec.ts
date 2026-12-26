@@ -41,7 +41,8 @@ test('Personalizar la ficha: el despacho elige por tipo, la ficha dice lo oculto
     await expect(page.locator('[data-prueba="franja-ocultas"]')).toHaveCount(0)
 
     // El cajón: empieza en el tipo de este cliente.
-    await page.getByRole('button', { name: 'Personalizar', exact: true }).first().click()
+    await page.getByRole('button', { name: 'Más acciones' }).click()
+    await page.getByRole('menuitem', { name: 'Personalizar la ficha' }).click()
     const cajon = page.getByRole('dialog', { name: 'Personalizar la ficha' })
     await expect(cajon).toBeVisible()
     await expect(cajon.getByRole('radio', { name: /Todos los clientes · este cliente/ })).toHaveAttribute('aria-checked', 'true')
@@ -64,7 +65,7 @@ test('Personalizar la ficha: el despacho elige por tipo, la ficha dice lo oculto
     await expect(franja).toContainText('1 sección oculta por tu despacho en todos los clientes: Documentos', { timeout: 30_000 })
     await expect(page.getByRole('region', { name: 'Documentos', exact: true })).toHaveCount(0)
     await expect(page.getByRole('tabpanel')).toContainText('el despacho la tiene oculta')
-    await pestana(page, 'Más')
+    await pestana(page, 'Datos y contrato')
     await expect(page.getByRole('region', { name: 'Personas y empresas', exact: true }).getByRole('button', { name: /Plegada · pulsa para desplegar/ })).toBeVisible()
     await page.screenshot({ path: `docs/conta/capturas/crm/fd16-ficha-${info.project.name}.png` })
     await pestana(page, 'Documentos')
@@ -73,7 +74,7 @@ test('Personalizar la ficha: el despacho elige por tipo, la ficha dice lo oculto
     await expect(franja).toHaveCount(0)
 
     // Sobrevive a recargar; la persona puede desplegar lo suyo y se acuerda (la pestaña va en la URL, `?p=`).
-    await pestana(page, 'Más')
+    await pestana(page, 'Datos y contrato')
     await page.reload()
     await expect(page.locator('[data-prueba="franja-ocultas"]')).toContainText('Documentos', { timeout: 45_000 })
     const personas = page.getByRole('region', { name: 'Personas y empresas', exact: true })

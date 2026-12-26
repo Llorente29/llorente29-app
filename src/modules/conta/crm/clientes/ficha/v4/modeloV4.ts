@@ -8,9 +8,13 @@ import type { RolFicha } from '@/modules/conta/crm/clientes/ficha/secciones/regi
 
 // ── Pestañas ─────────────────────────────────────────────────────────────────
 
-export type IdPestana = 'actividad' | 'contabilidad' | 'obligaciones' | 'cobros' | 'tramites' | 'documentos' | 'mas'
+export type IdPestana = 'actividad' | 'contabilidad' | 'obligaciones' | 'cobros' | 'tramites' | 'documentos' | 'renta' | 'certificados' | 'mas'
 
-/** Las pestañas del centro, en su orden: Actividad primero y «Más» al final, con todo lo que no tiene pestaña propia. */
+/**
+ * Las pestañas de la ficha, en su orden. Es EL sitio donde se cambia un nombre, un orden o dónde va cada sección.
+ * La última («Datos y contrato») recoge todo lo que no tiene pestaña propia: no se pierde nada. Su id sigue siendo `mas`
+ * para que los enlaces guardados (`?p=mas`) lleguen igual.
+ */
 export const PESTANAS: readonly { id: IdPestana; titulo: string; secciones: readonly string[] }[] = [
   { id: 'actividad', titulo: 'Actividad', secciones: ['actividad'] },
   // 21/12 · Una sola ficha del cliente: su contabilidad de Sumied (fichaCliente/).
@@ -19,20 +23,25 @@ export const PESTANAS: readonly { id: IdPestana; titulo: string; secciones: read
   { id: 'cobros', titulo: 'Cobros', secciones: ['cobros', 'notas_cargo'] },
   { id: 'tramites', titulo: 'Trámites', secciones: ['tramites'] },
   { id: 'documentos', titulo: 'Documentos', secciones: ['documentos'] },
-  { id: 'mas', titulo: 'Más', secciones: [] },
+  { id: 'renta', titulo: 'Renta', secciones: ['renta'] },
+  { id: 'certificados', titulo: 'Certificados', secciones: ['certificados'] },
+  { id: 'mas', titulo: 'Datos y contrato', secciones: [] },
 ]
 
-/** Lo que no es una sección pero vive en «Más» (quién lo lleva, lo de Bitrix24): se llega con `ir('responsables')`. */
+/** Las que solo salen si al cliente le aplican (una sociedad no tiene renta). Las demás están siempre. */
+export const SOLO_SI_APLICA: readonly IdPestana[] = ['renta', 'certificados']
+
+/** Lo que no es una sección pero vive en «Datos y contrato» (quién lo lleva, lo de Bitrix24): se llega con `ir('responsables')`. */
 export const EXTRAS_DE_MAS = ['responsables', 'bitrix'] as const
 
-/** La pestaña de una sección: la suya, o «Más» si no tiene pestaña propia (Datos, Personas, Contratado, Renta…). */
+/** La pestaña de una sección: la suya, o «Datos y contrato» si no tiene pestaña propia (Datos, Personas, Contratado…). */
 export function pestanaDe(seccion: string): IdPestana {
   return PESTANAS.find((p) => p.secciones.includes(seccion))?.id ?? 'mas'
 }
 
 /** Las secciones de cada pestaña, en el orden que da la disposición (FD16) y solo las que se pintan. */
 export function seccionesPorPestana<T extends { id: string }>(secciones: readonly T[]): Record<IdPestana, T[]> {
-  const fuera = { actividad: [], contabilidad: [], obligaciones: [], cobros: [], tramites: [], documentos: [], mas: [] } as Record<IdPestana, T[]>
+  const fuera = { actividad: [], contabilidad: [], obligaciones: [], cobros: [], tramites: [], documentos: [], renta: [], certificados: [], mas: [] } as Record<IdPestana, T[]>
   for (const s of secciones) fuera[pestanaDe(s.id)].push(s)
   return fuera
 }
@@ -41,7 +50,7 @@ export const esPestana = (v: string | null | undefined): v is IdPestana => PESTA
 
 /**
  * Una pestaña va en gris si NINGUNA de sus secciones es del área de «Ver como» (regla 7: se atenúa, no se oculta; se pulsa
- * igual). «Más» nunca: siempre tiene Datos y Personas, que son de todas las áreas.
+ * igual). «Datos y contrato» nunca: siempre tiene Datos y Personas, que son de todas las áreas.
  */
 export function pestanaTenue<T extends { roles: readonly RolFicha[] }>(seccionesDeLaPestana: readonly T[], area: string): boolean {
   if (area === 'todo' || !seccionesDeLaPestana.length) return false
@@ -50,7 +59,7 @@ export function pestanaTenue<T extends { roles: readonly RolFicha[] }>(secciones
 
 // ── Estado único de la cabecera ──────────────────────────────────────────────
 
-export type TonoEstado = 'suspendido' | 'urgente' | 'aldia' | 'neutro'
+export type TonoEstado = 'suspendido' | 'urgente' | 'aldia' | 'confirmar' | 'neutro'
 export interface EstadoUnico { texto: string; tono: TonoEstado; detalle: string | null }
 
 /**
@@ -59,10 +68,13 @@ export interface EstadoUnico { texto: string; tono: TonoEstado; detalle: string 
  * Revisión 2 (20/12) · «al día» solo si «Necesita atención» está vacía: con algo en ella (un trámite parado, por ejemplo)
  * y nada urgente, «Activo · N por atender», con la misma cuenta que el bloque (`pendientes`, el total de la atención).
  */
-export function estadoUnico(e: { suspendido: boolean; archivado: boolean; estado: string | null | undefined; urgentes: number | null; pendientes?: number | null }): EstadoUnico {
+export function estadoUnico(e: { suspendido: boolean; archivado: boolean; estado: string | null | undefined; urgentes: number | null; pendientes?: number | null
+  /** Sumied no lo tiene claro (sin cobro en GoCardless, pero activo en Bitrix24): no se dice «Inactivo», se pregunta. */
+  revisar?: boolean }): EstadoUnico {
   if (e.suspendido) return { texto: 'Suspendido', tono: 'suspendido', detalle: 'Suspendido por impago: la banda de arriba dice desde cuándo, cuánto debe y cómo se levanta.' }
   if (e.archivado) return { texto: 'Archivado', tono: 'neutro', detalle: null }
   const activo = e.estado !== 'inactivo'
+  if (!activo && e.revisar) return { texto: 'Por confirmar', tono: 'confirmar', detalle: 'Las fuentes no dicen lo mismo de este cliente: púlsalo para ver por qué.' }
   const base = activo ? 'Activo' : 'Inactivo'
   if (e.urgentes === null) return { texto: base, tono: 'neutro', detalle: null }
   if (e.urgentes > 0) return { texto: `${base} · ${e.urgentes} ${e.urgentes === 1 ? 'urgente' : 'urgentes'}`, tono: 'urgente', detalle: 'Los urgentes están arriba, en «Necesita atención».' }
@@ -93,13 +105,20 @@ export function listaGuardada(texto: string | null): ListaDeOrigen | null {
   } catch { return null }
 }
 
-// ── Las cuatro cifras de la cabecera ─────────────────────────────────────────
+// ── Las cifras de la cabecera ─────────────────────────────────────────
 
 /** «20 dic» de un día AAAA-MM-DD (el plazo ya viene corregido a día hábil del calendario de Obligaciones). */
 export function diaCortoDe(dia: string | null | undefined): string | null {
   if (!dia || !/^\d{4}-\d{2}-\d{2}/.test(dia)) return null
   const [a, m, d] = dia.slice(0, 10).split('-').map(Number)
   return new Date(Date.UTC(a, m - 1, d)).toLocaleDateString('es-ES', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '')
+}
+
+/** «5 de enero» de un día AAAA-MM-DD. */
+export function diaLargoDe(dia: string | null | undefined): string | null {
+  if (!dia || !/^\d{4}-\d{2}-\d{2}/.test(dia)) return null
+  const [a, m, d] = dia.slice(0, 10).split('-').map(Number)
+  return new Date(Date.UTC(a, m - 1, d)).toLocaleDateString('es-ES', { day: 'numeric', month: 'long', timeZone: 'UTC' })
 }
 
 /** «Hace 6 días» → «6 días»; «hoy» y «ayer» igual; «hace 2 meses» → «2 meses». Para la casilla estrecha de «Contacto». */

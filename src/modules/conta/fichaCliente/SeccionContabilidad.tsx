@@ -22,7 +22,7 @@ import { trimestreDe } from '@/modules/conta/lib/inicio'
 import { apoyoDebes, apoyoTeDeben, cifraBancos, cifrasTerceros, frasePorValidar, fraseSegunElBanco } from '@/modules/conta/lib/cifrasLibro'
 import { leerSaldoBancos, leerSaldosTerceros } from '@/modules/conta/services/cifrasService'
 import { ivaDelTrimestre } from '@/modules/conta/services/inicioService'
-import { filaDelCliente, leerContabilidadCliente } from '@/modules/conta/services/fichaClienteService'
+import { filaDelCliente, leerHechoCliente, leerTrabajoCliente } from '@/modules/conta/services/fichaClienteService'
 import { useImpuestoEmpresa } from '@/modules/conta/hooks/useImpuestoEmpresa'
 import { formatoImporte } from '@/modules/conta/nucleo/piezas/logica'
 import { AvisoHecho, Boton, FilaTrabajo } from '@/modules/conta/diseno'
@@ -32,7 +32,7 @@ import { numeroEs } from '@/modules/conta/hoy/hoyDespacho'
 import { useForma } from '@/modules/conta/crm/piel/forma'
 import { Esqueleto } from '@/modules/conta/crm/clientes/ficha/piezas'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
-import { contabilidadDe, filasDelCliente, type ContabilidadDe, type LeidoCliente } from './contabilidadCliente'
+import { contabilidadDe, filasDelCliente, type ContabilidadDe, type TrabajoCliente } from './contabilidadCliente'
 import './contabilidadCliente.css'
 
 const euros = (n: number): string => `${formatoImporte(n)} €`
@@ -80,10 +80,10 @@ function DeEmpresa({ empresa }: { empresa: EmpresaResumen }) {
   // A01b · Una inactiva se mira, no se cambia.
   const soloMirar = !!empresa.inactiva
 
-  const leido = useLeer<LeidoCliente>(accountId ? () => leerContabilidadCliente(accountId, { id, nombre: empresa.nombre }, hoy) : null, `${accountId}|${id}|${hoy}|contabilidad`)
+  const leido = useLeer<TrabajoCliente>(accountId ? () => leerTrabajoCliente(accountId, { id, nombre: empresa.nombre }, hoy) : null, `${accountId}|${id}|${hoy}|trabajo`)
   const quien = useMemo(() => ({ accountId: accountId ?? '', nombre: userName, userId: userId ?? null }), [accountId, userName, userId])
   const { fuera, aviso, deshacible, aprobarEstos, deshacer, cerrarAviso } = useAprobarConDeshacer(quien)
-  const datos = useMemo(() => (leido.datos ? { ...filasDelCliente(leido.datos, fuera), hecho: leido.datos.hecho } : null), [leido.datos, fuera])
+  const datos = useMemo(() => (leido.datos ? filasDelCliente(leido.datos, fuera) : null), [leido.datos, fuera])
 
   /** Elige esta empresa (si hace falta) y abre su pantalla de siempre. */
   const ir = (ruta: string) => {
@@ -135,20 +135,29 @@ function DeEmpresa({ empresa }: { empresa: EmpresaResumen }) {
 
       <Cifras accountId={accountId ?? ''} companyId={id} hoy={hoy} />
 
-      <section className="fcl-caja" aria-labelledby="fcl-hecho">
-        <h3 className="fcl-titulo" id="fcl-hecho">Lo que he hecho yo desde ayer</h3>
-        {!datos && !leido.error && <p className="fcl-vacio" aria-busy="true">Mirándolo…</p>}
-        {datos && !datos.hecho && <p className="fcl-vacio">No he podido leerlo.</p>}
-        {datos?.hecho && (
-          <dl className="fcl-hecho">
-            <Hecho n={datos.hecho.asientosSolos} que="asientos validados solos" />
-            <Hecho n={datos.hecho.asientosParaRevisar} que="asientos propuestos para revisar" />
-            <Hecho n={datos.hecho.datosDeLaEmpresa} que="datos del cliente puestos por mí" />
-            {datos.hecho.pasadasSolas !== null && <Hecho n={datos.hecho.pasadasSolas} que="facturas pasadas solas a su sociedad" />}
-          </dl>
-        )}
-      </section>
+      <LoHecho companyId={id} hoy={hoy} />
     </>
+  )
+}
+
+/** Lo que ha hecho Sumied solo desde ayer, con su propia lectura. */
+function LoHecho({ companyId, hoy }: { companyId: string; hoy: string }) {
+  const leido = useLeer(() => leerHechoCliente(companyId, hoy), `${companyId}|${hoy}|hecho`)
+  const d = leido.datos
+  return (
+    <section className="fcl-caja" aria-labelledby="fcl-hecho">
+      <h3 className="fcl-titulo" id="fcl-hecho">Lo que he hecho yo desde ayer</h3>
+      {!d && !leido.error && <p className="fcl-vacio" aria-busy="true">Mirándolo…</p>}
+      {leido.error && <p className="fcl-vacio">No he podido leerlo. <Boton variante="enlace" onClick={leido.recargar}>Volver a intentarlo</Boton></p>}
+      {d && (
+        <dl className="fcl-hecho">
+          <Hecho n={d.asientosSolos} que="asientos validados solos" />
+          <Hecho n={d.asientosParaRevisar} que="asientos propuestos para revisar" />
+          <Hecho n={d.datosDeLaEmpresa} que="datos del cliente puestos por mí" />
+          {d.pasadasSolas !== null && <Hecho n={d.pasadasSolas} que="facturas pasadas solas a su sociedad" />}
+        </dl>
+      )}
+    </section>
   )
 }
 
