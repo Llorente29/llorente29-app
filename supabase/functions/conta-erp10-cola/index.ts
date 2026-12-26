@@ -12,11 +12,15 @@
 // tres veces en total; después, parado. Lo que no puede salir por la conexión (retención, una cuenta
 // que no cabe…) se queda parado con su porqué desde el principio.
 //
+// SOC6 (26/12) · Con {"solo_un_pdf": true}, una prueba con la salida parada: sube UN PDF de una factura que ya está en ERP10 y lee
+// otro que ya se subió. No sale ninguna factura ni ningún asiento. Es como se sabe si ERP10 vuelve a guardar documentos.
+//
 // Sin sesión: verify_jwt = false (config.toml) y la cabecera x-cron-secret tiene que ser CRON_SECRET,
 // como los demás vigías. En el registro, solo recuentos (sin textos de ERP10: esos van a la base).
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { cuentaPuedeSalir } from "../_shared/puerta.ts";
+import { clienteErp10 } from "../_shared/erp10Despacho.ts";
 import { leerLaBase, puertosDelServidor, rectificativaSinMirar, soltarTurno, diaProbado, subclaseProbada, tomarTurno } from "../_shared/erp10Puerto.ts";
 import { pasadaDeLaCola, type EnCola, type PdfPendiente } from "../_shared/erp10Sacar.ts";
 
@@ -32,12 +36,27 @@ const QUIEN = "Salida sola a ERP10";
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json" } });
 
+/** SOC6 · ¿ERP10 devuelve un PDF que ya se le subió? El último: solo el estado y el tamaño. */
+// deno-lint-ignore no-explicit-any
+async function bajaUnoSubido(srv: any): Promise<{ status: number; bytes: number } | null> {
+  const { data, error } = await srv.from("conta_erp10_envio").select("account_id, company_id, erp10_ejercicio, erp10_serie, erp10_documento")
+    .eq("estado", "en_erp10").eq("pdf", "subido").not("erp10_documento", "is", null).order("cambiado_en", { ascending: false }).limit(1);
+  if (error) throw new Error(`no se ha podido elegir un PDF ya subido: ${error.message}`);
+  const x = (data ?? [])[0];
+  if (!x || !(await cuentaPuedeSalir(srv, x.account_id))) return null;
+  const c = await clienteErp10(srv, x.account_id, x.company_id, { escribir: false });
+  if (!c) return null;
+  const { status, bytes } = await c.cliente.documento(x.erp10_ejercicio, x.erp10_serie, x.erp10_documento);
+  return { status, bytes };
+}
+
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "usa POST" }, 405);
   const esperado = Deno.env.get("CRON_SECRET") ?? "";
   const dado = req.headers.get("x-cron-secret") ?? "";
   if (!esperado || dado !== esperado) return json({ error: "no autorizado" }, 401);
 
+  const soloUnPdf = ((await req.json().catch(() => null)) as { solo_un_pdf?: unknown } | null)?.solo_un_pdf === true;
   const t0 = Date.now();
   const srv = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
   try {
@@ -68,7 +87,12 @@ Deno.serve(async (req) => {
           diaProbado: () => diaProbado(srv, { accountId, companyId }),
           rectificativaSinMirar: (clase) => rectificativaSinMirar(srv, { accountId, companyId, clase }) };
       },
-    }, { limite: POR_PASADA, pdfs: PDF_POR_PASADA, tope: () => Date.now() - t0 > TOPE_MS, aviso: () => console.error("conta-erp10-cola · una empresa no ha podido salir (apuntado en sus envíos)") });
+    }, { limite: POR_PASADA, pdfs: soloUnPdf ? 1 : PDF_POR_PASADA, soloPdf: soloUnPdf, tope: () => Date.now() - t0 > TOPE_MS, aviso: () => console.error("conta-erp10-cola · una empresa no ha podido salir (apuntado en sus envíos)") });
+    if (soloUnPdf) {
+      const prueba = { pdf_subido: r.pdf_repuestos === 1, bajada: await bajaUnoSubido(srv).catch((e) => ({ fallo: e instanceof Error ? e.message.slice(0, 120) : "sin motivo" })) };
+      console.log(`conta-erp10-cola · prueba de un PDF ${JSON.stringify(prueba)}`);
+      return json(prueba);
+    }
     console.log(`conta-erp10-cola · ${JSON.stringify(r)}`);
     return json(r);
   } catch (e) {
