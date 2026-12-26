@@ -2,7 +2,7 @@
  "_que": "PAP3 · los PDF de los días de caja y de Just Eat. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-26T19:55Z",
  "tanda": {
-  "supabase/migrations/20261226T2230_w8i3b8_pdf_de_los_dias_y_de_just_eat.sql": "9f916b9131110fb1b9ce00b572a62a9b"
+  "supabase/migrations/20261226T2230_w8i3b8_pdf_de_los_dias_y_de_just_eat.sql": "8089497fa6af2e584fb1b36a028f2185"
  },
  "contexto": {
   "tablas": [],

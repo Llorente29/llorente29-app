@@ -8,7 +8,8 @@
 --      Lo que busca pasa a _conta_correo_papeles_que_faltan(p_company), solo del servidor; la de siempre mira el permiso y la llama.
 -- Mismas firmas, con su respaldo antes. No escribe en ninguna fila. Nada en el camino del pedido.
 --
--- cambia: public.conta_erp10_pdf_pendientes(integer), public.conta_correo_papeles_que_faltan(uuid) · prueba: supabase/staging/sql/20261226_w8i3b8_pdf_de_los_dias_prueba.sql
+-- cambia: public.conta_erp10_pdf_pendientes(integer) · prueba: supabase/staging/sql/20261226_w8i3b8_pdf_de_los_dias_prueba.sql
+-- cambia: public.conta_correo_papeles_que_faltan(uuid) · prueba: supabase/staging/sql/20261226_w8i3b8_pdf_de_los_dias_prueba.sql
 --
 -- Vuelta atrás: supabase/vuelta-atras/20261226T2230_w8i3b8_pdf_de_los_dias_y_de_just_eat.down.sql
 

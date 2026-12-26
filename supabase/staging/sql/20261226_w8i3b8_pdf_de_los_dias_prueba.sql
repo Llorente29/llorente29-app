@@ -52,7 +52,7 @@ create function pg_temp.pon(p_pdf text, p_creado interval, p_hace interval) retu
 select pg_temp.espera('1 · la compra y el día', '2/9007 Proveedor-PAP3-7 uno.pdf|1/9008 Resumen-PAP3 dia.pdf');
 update public.conta_erp10_envio set pdf = 'subido' where entry_id = 'fa920000-0000-4000-8000-0000000000e1';
 select pg_temp.espera('1 · solo el día', '1/9008 Resumen-PAP3 dia.pdf');
-update public.journal_entry_document set kind = 'otro' where entry_id = 'fa920000-0000-4000-8000-0000000000e2';
+update public.journal_entry_document set kind = 'factura_recibida' where entry_id = 'fa920000-0000-4000-8000-0000000000e2';
 select pg_temp.espera('1 · con otra clase de documento', null);
 update public.journal_entry_document set kind = 'resumen_ventas' where entry_id = 'fa920000-0000-4000-8000-0000000000e2';
 select pg_temp.pon('fallo', '10 days', '10 minutes');
