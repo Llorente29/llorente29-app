@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1791-1",
+  "pr": 1791,
+  "fecha": "2026-12-26T18:11:19Z",
+  "producto": "sumied",
+  "apartado": "Escribir primero por WhatsApp",
+  "frase": "desde la ficha de un cliente, la de un embudo o Conversaciones se puede empezar a hablar, o seguir cuando han pasado las 24 horas, con una plantilla aprobada por Meta. Antes de enviar se ven el texto y su coste.",
+  "ruta": null
+ },
+ {
+  "id": "1791-2",
+  "pr": 1791,
+  "fecha": "2026-12-26T18:11:19Z",
+  "producto": "sumied",
+  "apartado": "Plantillas de WhatsApp",
+  "frase": "en los ajustes de Conversaciones se preparan, se mandan a revisar a Meta y se ve si están aprobadas. Hay cinco de ejemplo para una asesoría.",
+  "ruta": null
+ },
+ {
+  "id": "1791-3",
+  "pr": 1791,
+  "fecha": "2026-12-26T18:11:19Z",
+  "producto": "sumied",
+  "apartado": "Un cliente que contesta sigue siendo cliente",
+  "frase": "su respuesta entra en su historial y ya no abre un contacto nuevo.",
+  "ruta": null
+ }
+]

@@ -65,7 +65,8 @@ export async function cargarPlan(accountId: string, companyId: string): Promise<
     leerTodas<Fila>((a, b) => tabla('company_account').select('id, code, template_code, name, plain_name, keywords, kind, status, is_common, source, name_pending').eq('account_id', accountId).eq('company_id', companyId).order('code').order('id').range(a, b), 'las cuentas de la empresa'),
     leerTodas<Fila>((a, b) => tabla('company_account_link').select('company_account_id, entity, entity_id, role').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'los enlaces'),
     leer<Fila>(tabla('company_account_log').select('id, que, code, detalle, done_at, done_by_name, source').eq('account_id', accountId).eq('company_id', companyId).order('done_at', { ascending: false }).limit(50), 'el historial del plan'),
-    leer<Fila>(tabla('supplier').select('id, name, expense_category_id, vat_regime, country_code').eq('account_id', accountId).is('archived_at', null).order('name'), 'los proveedores'),
+    // 26/12: QBO tiene 5.185 proveedores y la base corta en 1.000 sin avisar: enteros.
+    leerTodas<Fila>((a, b) => tabla('supplier').select('id, name, expense_category_id, vat_regime, country_code').eq('account_id', accountId).is('archived_at', null).order('name').order('id').range(a, b), 'los proveedores'),
     leer<Fila>(tabla('treasury_account').select('id, name').eq('account_id', accountId).eq('company_id', companyId).eq('kind', 'bank').eq('is_active', true).order('name'), 'los bancos'),
     leer<Fila>(tabla('expense_category').select('id, name, pgc_account_hint, supplier_account_leaf, company_id').or(`is_system.eq.true,account_id.eq.${accountId}`), 'los tipos de gasto'),
     leer<Fila>(tabla('tax_rate').select('id, name, rate, example, company_id').eq('tax_system', sistema).eq('treatment', 'taxed')

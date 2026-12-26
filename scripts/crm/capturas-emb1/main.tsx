@@ -1,4 +1,5 @@
 // Capturas de EMB1 (Embudos): la pantalla REAL con una base inventada en memoria. Las hace capturar.mjs.
+import { PruebaEscribir } from './PruebaEscribir'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Route, Routes } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
@@ -17,6 +18,7 @@ createRoot(document.getElementById('raiz')!).render(
     <Route path="/conta/crm/embudos" element={<EmbudosPage />} />
     <Route path="/conta/crm" element={<CrmPruebaPage />} />
     <Route path="/conta/crm/clientes" element={<ClientesPage />} />
+    <Route path="/conta/crm/escribir" element={<PruebaEscribir />} />
     <Route path="/conta/crm/plantillas" element={<PlantillasPage />} />
     <Route path="*" element={<p>otra pantalla</p>} />
   </Routes></div></BrowserRouter></QueryClientProvider>,

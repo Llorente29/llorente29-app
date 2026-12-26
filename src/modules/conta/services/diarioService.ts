@@ -75,11 +75,11 @@ function aAsiento(f: Fila): AsientoDiario {
 
 /** Los asientos de la empresa entre dos fechas (todos los estados: un filtro no esconde). */
 export async function leerAsientos(accountId: string, companyId: string, desde: string, hasta: string): Promise<AsientoDiario[]> {
-  const { data, error } = await tabla('journal_entry').select(CAMPOS_ASIENTO)
+  // 26/12: .limit(5000) no sirve (la base da 1.000 como máximo y no avisa): por trozos, hasta el final.
+  const data = await leerTodas<Fila>((a, b) => tabla('journal_entry').select(CAMPOS_ASIENTO)
     .eq('account_id', accountId).eq('company_id', companyId).gte('entry_date', desde).lte('entry_date', hasta)
-    .order('entry_date', { ascending: false }).limit(5000)
-  if (error) throw new Error(mensaje('No se ha podido leer el libro', error))
-  const asientos = ((data ?? []) as Fila[]).map(aAsiento)
+    .order('entry_date', { ascending: false }).order('id').range(a, b), 'el libro')
+  const asientos = data.map(aAsiento)
   // V01 · Entrega 2: las propuestas de ventas del día entero (sin canal) se quedan en Asientos.
   const sinCanal = await ventasSinCanal(accountId, companyId, asientos.filter((a) => a.origen === 'sales_day' && a.estado === 'propuesto').map((a) => a.origenId))
   return sinCanal.size ? asientos.map((a) => (a.origenId && sinCanal.has(a.origenId) ? { ...a, sinCanal: true } : a)) : asientos
