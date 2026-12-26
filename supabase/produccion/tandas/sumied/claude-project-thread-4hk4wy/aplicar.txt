@@ -2,4 +2,5 @@
 #
 #   1730  CAMBIA compras_mirar (mismo resultado, mira primero los proveedores con compras abiertas): de 9 s a 6 ms en QBO.
 #   No toca ningún dato. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4hk4wy.sql
 supabase/migrations/20261226T1730_4hk4wy_compras_mirar_rapido.sql

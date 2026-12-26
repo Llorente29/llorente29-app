@@ -1,2 +1,3 @@
 # Tiempos · la vuelta atrás: compras_mirar desde su respaldo.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-4hk4wy.sql
 supabase/vuelta-atras/20261226T1730_4hk4wy_compras_mirar_rapido.down.sql
