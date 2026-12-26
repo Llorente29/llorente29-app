@@ -1,0 +1,15 @@
+# FRANGO 2026 · Bloque 5: plataformas y caja hasta el 24/12 (Julio, 26/12: «si empieza y controla todo para que esté al dia»).
+# Rama claude/project-thread-gdqh35. Se ensaya y se aplica desde main, antes de fusionar.
+#   0600  DATOS de Frango: 92 asientos nuevos, la subcuenta 55500002 y 26 facturas que pasan a pagadas por compensación. AUTORIZO con su nombre.
+#         Con IVA solo las 3 de Just Eat del 4T. No borra ni cambia ningún asiento. Salen solos a Cegid al minuto.
+# Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/frango-plataformas-gdqh35.sql
+sin-vuelta-atras: supabase/migrations/20261226T0600_gdqh35_frango_plataformas_y_caja.sql · motivo: un asiento validado no se borra y al minuto está en Cegid; uno mal puesto se deshace con otro asiento.
+esperado: frango-plataformas-gdqh35 · clientes de antes de octubre (43000000 y 43000099) = -2643.01
+esperado: frango-plataformas-gdqh35 · lo que deben las plataformas y los vales (43000002, 3, 4, 9, 11 y 14) = 25334.37
+esperado: frango-plataformas-gdqh35 · lo que se debe a las plataformas y a Edenred = -8657.54
+esperado: frango-plataformas-gdqh35 · caja (57000000) = 641.18
+esperado: frango-plataformas-gdqh35 · efectivo pendiente de justificar (55500002) = 68583.21
+esperado: frango-plataformas-gdqh35 · comisiones desde el 01/10 sin compensar, de 26 = 0
+esperado: frango-plataformas-gdqh35 · los dos bancos (57200001 y 57200002) = como antes
+supabase/migrations/20261226T0600_gdqh35_frango_plataformas_y_caja.sql
