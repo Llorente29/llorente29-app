@@ -27,7 +27,7 @@ import {
 import { CASILLAS_303 } from './casillas303'
 import { textoResultado, type Resultado } from './calendario'
 import {
-  botonPresentar, casillasJustificante, comparacion, cuadranCasillas, deDondeSale, fraseCalculo, lineaPlazos, migaIva, noSeCalcula, pasos,
+  botonPresentar, casillasJustificante, comparacion, cuadranCasillas, deDondeSale, fraseCalculo, lineaPlazos, migaIva, noSeCalcula, pasos, lineasAjuste,
   pideJustificante, pideLa110, porQueNoFichero, sePuedeDomiciliar, siguientePaso, textoConfirmar, textoPago, tituloIva, vistaComprobacion,
   type CasillaJustificante, type DeclaracionVer, type Puerta,
 } from './declaracion'
@@ -122,6 +122,18 @@ export default function IvaPeriodoPage() {
 
 type Hacer = (f: () => Promise<string>) => Promise<void>
 
+/** CUA1 · Las casillas que llevan algo de trimestres anteriores, partidas en dos sumandos. Sin ajuste, nada. */
+function AjusteDeAntes({ d }: { d: DeclaracionVer }) {
+  const lineas = lineasAjuste(d)
+  if (!lineas.length) return null
+  return (
+    <p className="s-apoyo" data-prueba="ajuste-trimestres">
+      Incluye la diferencia entre los libros y lo presentado en los trimestres anteriores del año, como en ERP10:
+      {lineas.map((l) => <span key={l.casilla} className="s-tabla-apoyo">{l.texto}</span>)}
+    </p>
+  )
+}
+
 /** El día siguiente a una fecha ISO: «2026-12-31» → «2027-01-01». */
 const siguienteDia = (iso: string): string => new Date(Date.parse(`${iso}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
 
@@ -178,6 +190,7 @@ function Resumen({ d, hacer, companyId }: { d: DeclaracionVer; hacer: Hacer; com
             ))}
           </tbody>
         </table>
+        <AjusteDeAntes d={d} />
       </Tarjeta>}
       <Tarjeta titulo="Lo que ha comprobado Sumied">
         <ul className="s-impuestos-comprobado">
@@ -277,6 +290,7 @@ function Casillas({ d }: { d: DeclaracionVer }) {
           ))}
         </tbody>
       </table>
+      <AjusteDeAntes d={d} />
     </Tarjeta>
   )
 }
