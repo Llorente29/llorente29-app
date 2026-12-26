@@ -1,3 +1,3 @@
-# BTAR · la vuelta atrás: el turno de antes, sin la función de adoptar ni la columna.
+# BTAR · la vuelta atrás: la función de adoptar de antes.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lzr0vh.sql
-supabase/vuelta-atras/20261226T0600_lzr0vh_btar_espejo.down.sql
+supabase/vuelta-atras/20261226T1130_lzr0vh_btar_nada_antiguo.down.sql

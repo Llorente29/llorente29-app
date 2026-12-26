@@ -49,6 +49,12 @@ describe('CN5b · cobros, asientos y saldos', () => {
     expect(c.diferencias[0]).toMatchObject({ libro: 'cobro', campo: 'solo_erp10', factura: '3/9', numero: 9, valor_erp10: '-5000', diferencia: 5000 })
     suma(c.recuentos)
   })
+  it('un asiento de ERP10 a cero que Sumied no tiene no es una diferencia', () => {
+    const cero = deApunteT({ serie: '9', documento: 3, fecha: 20260331, tipo: 1, concepto: 'Liquidación', lineas: [{ cuenta: '47700000', concepto: '', debe: 0, haber: 0 }] })
+    const c = cuadrar([s(1)], trozo([r(1), cero]))
+    expect([c.diferencias, c.saldos]).toEqual([[], []])
+    suma(c.recuentos)
+  })
   it('un céntimo sale, y el mismo importe en otra cuenta también: es UNA diferencia', () => {
     const c = cuadrar([s(1), s(2)], trozo([r(1, [['43000001', -12101], ['57200000', 12101]]), r(2, [['43000099', -12100], ['57200000', 12100]])]))
     expect(c.diferencias.map((d) => [d.campo, d.diferencia, d.valor_sumied, d.valor_erp10])).toEqual([

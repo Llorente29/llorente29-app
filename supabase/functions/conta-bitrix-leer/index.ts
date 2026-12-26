@@ -37,7 +37,7 @@ import type { MapaContactos } from './contactosClientes.ts'
 const CRM = 'bitrix24'
 import { gruposValidos } from './recuento.ts'
 import { contarCertificados, contarTramo, permisosDeTareas, porQueNoVale } from './recuentoTareas.ts'
-import { BYTES_MAX, dondeSeBaja, embudoDe, duenoDeLaClave, leerTarea, rutaDe, tareasSinTerminar, tipoDe } from './traerTarea.ts'
+import { BYTES_MAX, contarAbiertas, dondeSeBaja, embudoDe, duenoDeLaClave, leerTarea, rutaDe, tareasSinTerminar, tipoDe } from './traerTarea.ts'
 import { revisarClave } from './clave.ts'
 import { puedeLeer, type Entorno } from './salida.ts'
 import { CHAT, CUENTA_DEL_CHAT, RELEIDOS, leerChat, type Mensaje } from './chat.ts'
@@ -310,7 +310,18 @@ Deno.serve(async (req) => {
       if (eClave) throw new Error(`No se ha podido leer la clave de tareas: ${eClave.message}`)
       if (typeof url !== 'string' || !url) return json(400, { error: 'Falta el webhook de tareas en «Copia de Bitrix24».' })
 
-      if (modo === 'lista') return json(200, { ok: true, ids: await tareasSinTerminar(fetch, url, esperar, () => Date.now() < hasta) })
+      if (modo === 'lista') {
+        // Quien puede llevarla en Sumied, como lo mira la traída (_conta_crm_usuario_de_bitrix): por su ficha de equipo o por la copia de usuarios.
+        const usuarios = new Set<string>()
+        for (const tabla of ['conta_crm_persona', 'conta_crm_bitrix_usuario'] as const) {
+          const { data, error } = await admin.from(tabla).select('bitrix_id').eq('account_id', cuenta).not('user_id', 'is', null).not('bitrix_id', 'is', null)
+          if (error) throw new Error(`No se han podido leer los usuarios: ${error.message}`)
+          for (const u of (data ?? []) as { bitrix_id: string }[]) usuarios.add(u.bitrix_id)
+        }
+        const cuantas = contarAbiertas(Date.now(), usuarios)
+        const ids = await tareasSinTerminar(fetch, url, esperar, () => Date.now() < hasta, cuantas.ver)
+        return json(200, { ok: true, ids, viejas: cuantas.viejas, numeros: cuantas.numeros })
+      }
 
       if (modo === 'traer') {
         // Nació en Sumied y la copia espejo la llevó a Bitrix24: traerla sería tenerla dos veces.
