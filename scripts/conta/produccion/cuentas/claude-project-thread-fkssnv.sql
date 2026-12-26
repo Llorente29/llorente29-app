@@ -5,7 +5,8 @@
 --   3. Las facturas sin su registro de I.V.A. que saldrían como asiento en las demás empresas con la salida encendida: 0 siempre.
 --   4. Los asientos validados de octubre de Frango: no se mueven.
 with frango as (select 'bd73d3ae-2a43-4896-a70a-73f92b62c065'::uuid as id),
-j as (select public.conta_erp10_por_salir('bd73d3ae-2a43-4896-a70a-73f92b62c065', date '2026-10-01') as v)
+-- En staging no está Frango: sin su empresa no se pregunta (la función pararía) y todo sale 0.
+j as (select public.conta_erp10_por_salir(c.id, date '2026-10-01') as v from public.company c where c.id = (select id from frango))
 select clave, valor from (
   -- quieta: la fianza de octubre es una y solo la suelta esta tanda
   select 1 as o, 'la fianza de Frango sale o ya ha salido' as clave,
@@ -14,7 +15,7 @@ select clave, valor from (
   union all
   -- quieta: esa factura solo la suelta esta tanda
   select 2, 'la factura con retencion de Frango, suelta o ya fuera',
-         (select (v.estado = 'en_erp10' or v.estado = 'enviando' or v.intentos < 3)::int::text from public.conta_erp10_envio v where v.id = '50ae030c-a8a5-46b7-bfbd-9b5876b8733a')
+         coalesce((select (v.estado = 'en_erp10' or v.estado = 'enviando' or v.intentos < 3)::int::text from public.conta_erp10_envio v where v.id = '50ae030c-a8a5-46b7-bfbd-9b5876b8733a'), '0')
   union all
   -- quieta: es 0 y sigue en 0; una fianza nueva de otra empresa habría que mirarla antes
   select 3, 'facturas de proveedor solo con terceros y fianzas, en otras empresas con la salida encendida',
@@ -26,6 +27,6 @@ select clave, valor from (
   union all
   -- quieta: los asientos de octubre de Frango solo los cambia una persona o una tanda
   select 4, 'debe de Frango en octubre',
-         (select sum(l.debit)::text from public.journal_line l join public.journal_entry e on e.id = l.entry_id and e.status = 'validado'
+         (select coalesce(sum(l.debit), 0)::text from public.journal_line l join public.journal_entry e on e.id = l.entry_id and e.status = 'validado'
            where e.company_id = (select id from frango) and e.entry_date between date '2026-10-01' and date '2026-10-31')
 ) z order by o;
