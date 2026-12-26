@@ -13,9 +13,19 @@
 //
 // IMPORTANTE: solo admins pueden invocar esta función.
 // La verificación se hace consultando user_profiles del caller.
+// Y ser admin no basta: cada trabajador y cada local que llega se comprueba
+// contra SU cuenta (y su límite por empresa) en access.ts.
 
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "jsr:@supabase/supabase-js@2";
+import {
+  checkOwnCredentials,
+  checkOwnLocations,
+  isLimitedCaller,
+  isPlatformAdmin,
+  loadOwnEmployee,
+  loadOwnProfile,
+} from "./access.ts";
 
 type Action = "create" | "deactivate" | "reactivate" | "delete_permanent" | "set_password" | "grant_access" | "generate_access_link";
 
@@ -144,7 +154,7 @@ async function applyManagerSetup(
   if (permissions && Object.keys(permissions).length > 0) {
     const { error: permErr } = await admin
       .from("manager_permissions")
-      .insert({ user_profile_id: userProfileId, ...permissions });
+      .insert({ ...permissions, user_profile_id: userProfileId });
     if (permErr) {
       return { ok: false, error: `manager_permissions insert failed: ${permErr.message}` };
     }
@@ -210,21 +220,24 @@ Deno.serve(async (req) => {
   }
 
   // 5) Routing por acción
+  const accountId: string = callerProfile.account_id;
+  const actor = callerUser.id;
+
   switch (payload.action) {
     case "create":
-      return await handleCreate(adminClient, payload, callerUser.id, callerProfile.account_id);
+      return await handleCreate(adminClient, callerClient, payload, actor, accountId);
     case "deactivate":
-      return await handleDeactivate(adminClient, payload, callerUser.id);
+      return await handleDeactivate(adminClient, callerClient, payload, actor, accountId);
     case "reactivate":
-      return await handleReactivate(adminClient, payload, callerUser.id);
+      return await handleReactivate(adminClient, callerClient, payload, actor, accountId);
     case "delete_permanent":
-      return await handleDeletePermanent(adminClient, payload, callerUser.id);
+      return await handleDeletePermanent(adminClient, callerClient, payload, actor, accountId);
     case "set_password":
-      return await handleSetPassword(adminClient, payload, callerUser.id);
+      return await handleSetPassword(adminClient, callerClient, payload, actor, accountId);
     case "grant_access":
-      return await handleGrantAccess(adminClient, payload, callerUser.id, callerProfile.account_id);
+      return await handleGrantAccess(adminClient, callerClient, payload, actor, accountId);
     case "generate_access_link":
-      return await handleGenerateAccessLink(adminClient, payload, callerUser.id, callerProfile.account_id);
+      return await handleGenerateAccessLink(adminClient, callerClient, payload, actor, accountId);
     default:
       return errorResponse(`Unknown action: ${payload.action}`, 400);
   }
@@ -240,15 +253,11 @@ Deno.serve(async (req) => {
 // identidad y reusarlo escondería un error del manager).
 // ────────────────────────────────────────
 // deno-lint-ignore no-explicit-any
-async function handleCreate(admin: any, payload: Payload, actorUserId: string, callerAccountId: string | null): Promise<Response> {
+async function handleCreate(admin: any, caller: any, payload: Payload, actorUserId: string, accountId: string): Promise<Response> {
   if (!payload.employee) return errorResponse("Missing employee data", 400);
   const emp = payload.employee;
 
   if (!emp.name?.trim()) return errorResponse("El nombre del empleado es obligatorio", 400);
-
-  if (!callerAccountId) {
-    return errorResponse("El administrador no tiene cuenta asignada (estado inconsistente). No se puede crear el trabajador.", 500);
-  }
 
   // C1: validar username y password.
   const username = normalizeUsername(emp.username || "");
@@ -260,6 +269,19 @@ async function handleCreate(admin: any, payload: Payload, actorUserId: string, c
   }
 
   const syntheticEmail = syntheticEmailFor(username);
+
+  // Los locales que se mandan son de esta cuenta. Y un responsable de local ve
+  // todas las empresas: quien tiene el acceso limitado no puede crear uno.
+  const places = await checkOwnLocations(admin, [
+    emp.locationId,
+    ...(emp.assignedLocations ?? []),
+    ...(emp.managerLocationIds ?? []),
+  ], accountId);
+  if (!places.ok) return errorResponse(places.error, places.status);
+  const limited = await isLimitedCaller(caller);
+  if (limited && emp.role === "manager") {
+    return errorResponse("Con tu acceso limitado no puedes crear un responsable de local", 403);
+  }
 
   // 1) Comprobar unicidad del username a nivel de tabla employees (índice único parcial).
   const { data: existingByUsername } = await admin
@@ -301,6 +323,7 @@ async function handleCreate(admin: any, payload: Payload, actorUserId: string, c
 
   // 4) Crear empleado en tabla employees (incluye username; email REAL opcional/informativo).
   const employeeRow: Record<string, unknown> = {
+    account_id: accountId,
     name: emp.name,
     username, // C1: identidad de login
     email: emp.email?.trim().toLowerCase() || null, // informativo, NO llave de acceso
@@ -333,6 +356,16 @@ async function handleCreate(admin: any, payload: Payload, actorUserId: string, c
     return errorResponse(`Employee insert failed: ${empErr?.message || "unknown"}`, 500);
   }
 
+  // Con el acceso limitado, el trabajador nuevo tiene que quedar a la vista.
+  if (limited) {
+    const seen = await loadOwnEmployee(admin, caller, newEmployee.id, accountId);
+    if (!seen.ok) {
+      await admin.from("employees").delete().eq("id", newEmployee.id);
+      await admin.auth.admin.deleteUser(authUserId);
+      return errorResponse("Con tu acceso limitado no puedes dar de alta a este trabajador", 403);
+    }
+  }
+
   // 5) Crear user_profile y welcome+terms YA marcados (C1: sin /welcome).
   //    El constraint user_profiles_welcome_requires_terms exige terms <= welcome.
   //
@@ -347,7 +380,7 @@ async function handleCreate(admin: any, payload: Payload, actorUserId: string, c
   const nowIso = new Date().toISOString();
   const { error: profileInsertErr } = await admin.from("user_profiles").insert({
     user_id: authUserId,
-    account_id: callerAccountId, // hereda la cuenta del admin que invoca (necesario para checkAccountStatus)
+    account_id: accountId, // hereda la cuenta del admin que invoca (necesario para checkAccountStatus)
     employee_id: newEmployee.id,
     role: requestedRole,
     active: true,
@@ -370,7 +403,7 @@ async function handleCreate(admin: any, payload: Payload, actorUserId: string, c
       .from("user_profiles")
       .select("id")
       .eq("user_id", authUserId)
-      .eq("account_id", callerAccountId)
+      .eq("account_id", accountId)
       .single();
 
     if (newProfileErr || !newProfile) {
@@ -421,37 +454,34 @@ async function handleCreate(admin: any, payload: Payload, actorUserId: string, c
 // Marca empleado y user_profile como inactivos. NO borra el auth.user.
 // ────────────────────────────────────────
 // deno-lint-ignore no-explicit-any
-async function handleDeactivate(admin: any, payload: Payload, actorUserId: string): Promise<Response> {
-  if (!payload.employeeId) return errorResponse("Missing employeeId", 400);
+async function handleDeactivate(admin: any, caller: any, payload: Payload, actorUserId: string, accountId: string): Promise<Response> {
+  const own = await loadOwnEmployee(admin, caller, payload.employeeId, accountId);
+  if (!own.ok) return errorResponse(own.error, own.status);
+  const { employee } = own;
+  const link = await loadOwnProfile(admin, employee.id, accountId);
+  if (!link.ok) return errorResponse(link.error, link.status);
+  const { profile } = link;
 
   const { error: empErr } = await admin
     .from("employees")
     .update({ active: false })
-    .eq("id", payload.employeeId);
+    .eq("id", employee.id)
+    .eq("account_id", accountId);
 
   if (empErr) return errorResponse(`Employee update failed: ${empErr.message}`, 500);
 
-  const { data: profile } = await admin
-    .from("user_profiles")
-    .select("user_id")
-    .eq("employee_id", payload.employeeId)
-    .maybeSingle();
-
   if (profile) {
-    await admin
-      .from("user_profiles")
-      .update({ active: false })
-      .eq("employee_id", payload.employeeId);
+    await admin.from("user_profiles").update({ active: false }).eq("id", profile.id);
   }
 
   await admin.from("security_audit_log").insert({
     actor_user_id: actorUserId,
     target_user_id: profile?.user_id || null,
     action: "employee_deactivated",
-    details: { employee_id: payload.employeeId },
+    details: { employee_id: employee.id },
   });
 
-  return jsonResponse({ ok: true, employeeId: payload.employeeId });
+  return jsonResponse({ ok: true, employeeId: employee.id });
 }
 
 // ────────────────────────────────────────
@@ -462,35 +492,34 @@ async function handleDeactivate(admin: any, payload: Payload, actorUserId: strin
 // (acción futura), no la reactivación.
 // ────────────────────────────────────────
 // deno-lint-ignore no-explicit-any
-async function handleReactivate(admin: any, payload: Payload, actorUserId: string): Promise<Response> {
-  if (!payload.employeeId) return errorResponse("Missing employeeId", 400);
+async function handleReactivate(admin: any, caller: any, payload: Payload, actorUserId: string, accountId: string): Promise<Response> {
+  const own = await loadOwnEmployee(admin, caller, payload.employeeId, accountId);
+  if (!own.ok) return errorResponse(own.error, own.status);
+  const { employee } = own;
+  const link = await loadOwnProfile(admin, employee.id, accountId);
+  if (!link.ok) return errorResponse(link.error, link.status);
+  const { profile } = link;
 
   const { error: empErr } = await admin
     .from("employees")
     .update({ active: true })
-    .eq("id", payload.employeeId);
+    .eq("id", employee.id)
+    .eq("account_id", accountId);
 
   if (empErr) return errorResponse(`Employee update failed: ${empErr.message}`, 500);
 
-  await admin
-    .from("user_profiles")
-    .update({ active: true })
-    .eq("employee_id", payload.employeeId);
-
-  const { data: profile } = await admin
-    .from("user_profiles")
-    .select("user_id")
-    .eq("employee_id", payload.employeeId)
-    .maybeSingle();
+  if (profile) {
+    await admin.from("user_profiles").update({ active: true }).eq("id", profile.id);
+  }
 
   await admin.from("security_audit_log").insert({
     actor_user_id: actorUserId,
     target_user_id: profile?.user_id || null,
     action: "employee_reactivated",
-    details: { employee_id: payload.employeeId },
+    details: { employee_id: employee.id },
   });
 
-  return jsonResponse({ ok: true, employeeId: payload.employeeId });
+  return jsonResponse({ ok: true, employeeId: employee.id });
 }
 
 // ────────────────────────────────────────
@@ -500,20 +529,13 @@ async function handleReactivate(admin: any, payload: Payload, actorUserId: strin
 // Sin cambios respecto al original salvo limpieza.
 // ────────────────────────────────────────
 // deno-lint-ignore no-explicit-any
-async function handleDeletePermanent(admin: any, payload: Payload, actorUserId: string): Promise<Response> {
-  if (!payload.employeeId) return errorResponse("Missing employeeId", 400);
-
-  const { data: employee } = await admin
-    .from("employees")
-    .select("name, username, email")
-    .eq("id", payload.employeeId)
-    .maybeSingle();
-
-  const { data: profile } = await admin
-    .from("user_profiles")
-    .select("id, user_id")
-    .eq("employee_id", payload.employeeId)
-    .maybeSingle();
+async function handleDeletePermanent(admin: any, caller: any, payload: Payload, actorUserId: string, accountId: string): Promise<Response> {
+  const own = await loadOwnEmployee(admin, caller, payload.employeeId, accountId);
+  if (!own.ok) return errorResponse(own.error, own.status);
+  const { employee } = own;
+  const link = await loadOwnProfile(admin, employee.id, accountId);
+  if (!link.ok) return errorResponse(link.error, link.status);
+  const { profile } = link;
 
   const auth_user_id = profile?.user_id || null;
   const user_profile_id = profile?.id || null;
@@ -527,7 +549,8 @@ async function handleDeletePermanent(admin: any, payload: Payload, actorUserId: 
   const { error: empErr } = await admin
     .from("employees")
     .delete()
-    .eq("id", payload.employeeId);
+    .eq("id", employee.id)
+    .eq("account_id", accountId);
 
   if (empErr) return errorResponse(`Employee delete failed: ${empErr.message}`, 500);
 
@@ -538,7 +561,7 @@ async function handleDeletePermanent(admin: any, payload: Payload, actorUserId: 
       .eq("user_id", auth_user_id)
       .limit(1);
 
-    if (!otherProfiles || otherProfiles.length === 0) {
+    if ((!otherProfiles || otherProfiles.length === 0) && !(await isPlatformAdmin(admin, auth_user_id))) {
       const { error: authErr } = await admin.auth.admin.deleteUser(auth_user_id);
       if (authErr) console.error("Auth delete error:", authErr);
     }
@@ -549,16 +572,16 @@ async function handleDeletePermanent(admin: any, payload: Payload, actorUserId: 
     target_user_id: auth_user_id,
     action: "employee_deleted_permanently",
     details: {
-      employee_id: payload.employeeId,
-      employee_name: employee?.name || null,
-      employee_username: employee?.username || null,
+      employee_id: employee.id,
+      employee_name: employee.name,
+      employee_username: employee.username,
       auth_user_deleted: !!auth_user_id,
     },
   });
 
   return jsonResponse({
     ok: true,
-    employeeId: payload.employeeId,
+    employeeId: employee.id,
     authUserDeleted: !!auth_user_id,
   });
 }
@@ -570,25 +593,22 @@ async function handleDeletePermanent(admin: any, payload: Payload, actorUserId: 
 // El trabajador NO puede cambiar su propia contraseña en V1 (D2 de §7.7).
 // ────────────────────────────────────────
 // deno-lint-ignore no-explicit-any
-async function handleSetPassword(admin: any, payload: Payload, actorUserId: string): Promise<Response> {
-  if (!payload.employeeId) return errorResponse("Missing employeeId", 400);
+async function handleSetPassword(admin: any, caller: any, payload: Payload, actorUserId: string, accountId: string): Promise<Response> {
   if (!payload.password || payload.password.length < 6) {
     return errorResponse("La contraseña debe tener al menos 6 caracteres", 400);
   }
-
-  // Resolver user_id del auth.user asociado al empleado vía user_profiles.
-  const { data: profile, error: profileErr } = await admin
-    .from("user_profiles")
-    .select("user_id")
-    .eq("employee_id", payload.employeeId)
-    .maybeSingle();
-
-  if (profileErr) {
-    return errorResponse(`Profile fetch error: ${profileErr.message}`, 500);
-  }
+  const own = await loadOwnEmployee(admin, caller, payload.employeeId, accountId);
+  if (!own.ok) return errorResponse(own.error, own.status);
+  const { employee } = own;
+  const link = await loadOwnProfile(admin, employee.id, accountId);
+  if (!link.ok) return errorResponse(link.error, link.status);
+  const { profile } = link;
   if (!profile?.user_id) {
     return errorResponse("El empleado no tiene cuenta de acceso", 404);
   }
+  const mine = await checkOwnCredentials(admin, profile.user_id, accountId,
+    employee.username ? syntheticEmailFor(employee.username) : null);
+  if (!mine.ok) return errorResponse(mine.error, mine.status);
 
   // Actualizar password via service_role.
   const { error: updateErr } = await admin.auth.admin.updateUserById(profile.user_id, {
@@ -603,10 +623,10 @@ async function handleSetPassword(admin: any, payload: Payload, actorUserId: stri
     actor_user_id: actorUserId,
     target_user_id: profile.user_id,
     action: "employee_password_reset",
-    details: { employee_id: payload.employeeId },
+    details: { employee_id: employee.id },
   });
 
-  return jsonResponse({ ok: true, employeeId: payload.employeeId });
+  return jsonResponse({ ok: true, employeeId: employee.id });
 }
 
 // ────────────────────────────────────────
@@ -617,9 +637,8 @@ async function handleSetPassword(admin: any, payload: Payload, actorUserId: stri
 // Diferencias vs handleCreate:
 //   - El employee preexiste: NO se inserta en `employees`, solo se hace UPDATE
 //     de la columna `username` (que estaba NULL para empleados sin acceso).
-//   - Hay un chequeo cross-tenant explícito: la location del employee tiene que
-//     pertenecer a la account del admin que invoca (Opción A del CONTEXTO §5.3:
-//     pertenencia vía employees.location_id → locations.account_id).
+//   - Hay un chequeo cross-tenant explícito (access.ts): employees.account_id
+//     es la cuenta del admin que invoca.
 //   - Hay un chequeo de estado: si el employee ya tiene username o ya tiene
 //     user_profile, se rechaza (no se "regala" un segundo acceso).
 //   - SEGURIDAD: misma lista blanca del rol (worker | manager). Nunca admin.
@@ -629,12 +648,9 @@ async function handleSetPassword(admin: any, payload: Payload, actorUserId: stri
 // Refactor a helper compartido se difiere a sesión dedicada.
 // ────────────────────────────────────────
 // deno-lint-ignore no-explicit-any
-async function handleGrantAccess(admin: any, payload: Payload, actorUserId: string, callerAccountId: string | null): Promise<Response> {
+async function handleGrantAccess(admin: any, caller: any, payload: Payload, actorUserId: string, accountId: string): Promise<Response> {
   // a) Validaciones de payload
   if (!payload.employeeId) return errorResponse("Missing employeeId", 400);
-  if (!callerAccountId) {
-    return errorResponse("El administrador no tiene cuenta asignada (estado inconsistente). No se puede otorgar acceso.", 500);
-  }
   const username = normalizeUsername(payload.username || "");
   if (username.length < 3) {
     return errorResponse("El usuario debe tener al menos 3 caracteres válidos (a-z, 0-9, . _)", 400);
@@ -645,31 +661,17 @@ async function handleGrantAccess(admin: any, payload: Payload, actorUserId: stri
 
   const syntheticEmail = syntheticEmailFor(username);
 
-  // b) Cargar el employee preexistente.
-  const { data: employee, error: empFetchErr } = await admin
-    .from("employees")
-    .select("id, name, username, location_id")
-    .eq("id", payload.employeeId)
-    .maybeSingle();
+  // b) y c) El employee preexistente, de esta cuenta y a la vista de quien llama.
+  const own = await loadOwnEmployee(admin, caller, payload.employeeId, accountId);
+  if (!own.ok) return errorResponse(own.error, own.status);
+  const { employee } = own;
 
-  if (empFetchErr) return errorResponse(`Employee fetch error: ${empFetchErr.message}`, 500);
-  if (!employee) return errorResponse("El empleado no existe", 404);
-
-  // c) Cross-tenant: la location del employee tiene que pertenecer a la cuenta
-  //    del admin que invoca. Sin esto, un admin de cuenta A podría dar acceso
-  //    a un employee de cuenta B (escalada lateral).
-  if (!employee.location_id) {
-    return errorResponse("El empleado no tiene local asignado; no se puede verificar su cuenta.", 400);
-  }
-  const { data: loc, error: locErr } = await admin
-    .from("locations")
-    .select("account_id")
-    .eq("id", employee.location_id)
-    .maybeSingle();
-
-  if (locErr) return errorResponse(`Location fetch error: ${locErr.message}`, 500);
-  if (!loc || loc.account_id !== callerAccountId) {
-    return errorResponse("El empleado no pertenece a tu cuenta", 403);
+  if (payload.role === "manager") {
+    if (await isLimitedCaller(caller)) {
+      return errorResponse("Con tu acceso limitado no puedes crear un responsable de local", 403);
+    }
+    const places = await checkOwnLocations(admin, payload.managerLocationIds ?? [], accountId);
+    if (!places.ok) return errorResponse(places.error, places.status);
   }
 
   // d) Estado: el employee NO debe tener ya username ni user_profile.
@@ -743,7 +745,7 @@ async function handleGrantAccess(admin: any, payload: Payload, actorUserId: stri
   const nowIso = new Date().toISOString();
   const { error: profileInsertErr } = await admin.from("user_profiles").insert({
     user_id: authUserId,
-    account_id: callerAccountId,
+    account_id: accountId,
     employee_id: employee.id,
     role: requestedRole,
     active: true,
@@ -766,7 +768,7 @@ async function handleGrantAccess(admin: any, payload: Payload, actorUserId: stri
       .from("user_profiles")
       .select("id")
       .eq("user_id", authUserId)
-      .eq("account_id", callerAccountId)
+      .eq("account_id", accountId)
       .single();
 
     if (newProfileErr || !newProfile) {
@@ -821,54 +823,25 @@ async function handleGrantAccess(admin: any, payload: Payload, actorUserId: stri
 // Solo admins (gate aplicado arriba).
 // ────────────────────────────────────────
 // deno-lint-ignore no-explicit-any
-async function handleGenerateAccessLink(admin: any, payload: Payload, actorUserId: string, callerAccountId: string | null): Promise<Response> {
-  if (!payload.employeeId) return errorResponse("Missing employeeId", 400);
-
-  if (!callerAccountId) {
-    return errorResponse("El administrador no tiene cuenta asignada (estado inconsistente).", 500);
-  }
-
-  // 1) Cargar el empleado, su username (identidad de login C1) y su local.
-  const { data: employee, error: empErr } = await admin
-    .from("employees")
-    .select("id, name, username, location_id")
-    .eq("id", payload.employeeId)
-    .maybeSingle();
-
-  if (empErr) return errorResponse(`Employee fetch error: ${empErr.message}`, 500);
-  if (!employee) return errorResponse("El empleado no existe", 404);
+async function handleGenerateAccessLink(admin: any, caller: any, payload: Payload, actorUserId: string, accountId: string): Promise<Response> {
+  // 1) El empleado, de esta cuenta y a la vista de quien llama.
+  const own = await loadOwnEmployee(admin, caller, payload.employeeId, accountId);
+  if (!own.ok) return errorResponse(own.error, own.status);
+  const { employee } = own;
   if (!employee.username) {
     return errorResponse("Este empleado no tiene acceso a la app. Dale acceso primero.", 409);
   }
 
-  // 1-bis) Cross-tenant: el empleado tiene que pertenecer a la cuenta del admin
-  //        que invoca (mismo patrón que grant_access). Sin esto, un admin de la
-  //        cuenta A podría generar un enlace de acceso —que inicia sesión como el
-  //        trabajador— para un empleado de la cuenta B. Escalada entre inquilinos.
-  if (!employee.location_id) {
-    return errorResponse("El empleado no tiene local asignado; no se puede verificar su cuenta.", 400);
-  }
-  const { data: loc, error: locErr } = await admin
-    .from("locations")
-    .select("account_id")
-    .eq("id", employee.location_id)
-    .maybeSingle();
-
-  if (locErr) return errorResponse(`Location fetch error: ${locErr.message}`, 500);
-  if (!loc || loc.account_id !== callerAccountId) {
-    return errorResponse("El empleado no pertenece a tu cuenta", 403);
-  }
-
-  // 2) Confirmar que tiene cuenta (user_profile) — defensa en profundidad.
-  const { data: profile } = await admin
-    .from("user_profiles")
-    .select("user_id")
-    .eq("employee_id", employee.id)
-    .maybeSingle();
-
+  // 2) Su cuenta de acceso: la de trabajador, y solo de esta cuenta. El enlace
+  //    inicia sesión como él.
+  const link = await loadOwnProfile(admin, employee.id, accountId);
+  if (!link.ok) return errorResponse(link.error, link.status);
+  const { profile } = link;
   if (!profile?.user_id) {
     return errorResponse("El empleado no tiene cuenta de acceso", 404);
   }
+  const mine = await checkOwnCredentials(admin, profile.user_id, accountId, syntheticEmailFor(employee.username));
+  if (!mine.ok) return errorResponse(mine.error, mine.status);
 
   // 3) Generar el enlace mágico del usuario sintético (sin enviar correo).
   const syntheticEmail = syntheticEmailFor(employee.username);
