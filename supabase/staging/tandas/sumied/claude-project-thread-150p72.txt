@@ -1,7 +1,5 @@
-# Hoy del despacho y Revisar, de una vez para todos los clientes: dos funciones nuevas que solo leen; su prueba, en ROLLBACK.
-supabase/migrations/20261226T1200_150p72_hoy_por_cuenta.sql
-supabase/staging/sql/20261226_150p72_hoy_por_cuenta_prueba.sql
-supabase/migrations/20261226T1300_150p72_impuestos_visto_cliente.sql
-supabase/staging/sql/20261226_150p72_impuestos_visto_cliente_prueba.sql
-supabase/migrations/20261226T1400_150p72_hoy_nexo_fichas_paradas.sql
-supabase/staging/sql/20261226_150p72_hoy_nexo_fichas_paradas_prueba.sql
+# El precio de una cuota por meses y el estado de un cliente confirmado a mano; sus pruebas, en ROLLBACK.
+supabase/migrations/20261226T1700_150p72_precio_de_un_mes.sql
+supabase/staging/sql/20261226_150p72_precio_de_un_mes_prueba.sql
+supabase/migrations/20261226T1710_150p72_cliente_sigue_activo.sql
+supabase/staging/sql/20261226_150p72_cliente_sigue_activo_prueba.sql

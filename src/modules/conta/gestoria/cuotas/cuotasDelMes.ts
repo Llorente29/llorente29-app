@@ -5,7 +5,7 @@
 // (C4) la cifra a cobrar es la de GoCardless, al céntimo. Aquí se ve cuota a cuota si Sumied la iguala y, si no, se calcula la base que
 // la iguala. NO duplica el cálculo: cada importe sale de reciboDelMes (_shared/tarifa/precio.ts), el mismo que usa el cobro, con el
 // fiscal de la empresa (base + IVA − retención, línea a línea). frenteAGocardless.ts (Q08) hace lo mismo por cliente; esto baja a la cuota.
-import { catalogoYAsignaciones } from '../../../../../supabase/functions/_shared/cobro/datos'
+import { catalogoYAsignaciones, preciosDeMeses } from '../../../../../supabase/functions/_shared/cobro/datos'
 import { cuotaDeBase, euros as eur, reciboDelMes, vale, type LineaDelRecibo } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { mesSiguiente } from '../../../../../supabase/functions/_shared/cobro/recibo'
 import { figura } from '../vista'
@@ -235,6 +235,8 @@ export function cuotasDelMes(p: Pantalla, susc: readonly SuscripcionGc[], gcClie
  */
 function comoIgualar(p: Pantalla, empresa: string, mes: string, a: Fila, linea: LineaDelRecibo, gcCent: number): Igualar {
   if (a.empleado_nombre) return { puede: false, porque: 'Va por trabajador: el importe de GoCardless es el total de varios, no se puede poner en una sola línea.' }
+  const puesto = preciosDeMeses(a).find((x) => vale(x.desde, x.hasta, mes))
+  if (puesto) return { puede: false, porque: `Tiene un precio puesto para este mes (${puesto.motivo}): se cambia o se quita desde la ficha del cliente, en «Su tarifa».` }
   if (a.periodo === 'unidad') return { puede: false, porque: 'Se cobra por uso: no tiene un importe fijo que igualar.' }
   const fiscal = linea.fiscal
   const base = fiscal ? baseInversa(gcCent, fiscal.ivaPct, fiscal.retencionPct, fiscal.baseCent) : gcCent

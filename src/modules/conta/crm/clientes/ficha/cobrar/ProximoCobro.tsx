@@ -20,6 +20,12 @@ import { ORIGEN_EN_PALABRAS, type AvisoNota, type NotaPanel, type OrigenLinea, t
 const TONO: Record<Tono, TonoChip> = { bien: 'verde', aviso: 'ambar', mal: 'rojo', neutro: 'gris' }
 const TONO_ORIGEN: Record<OrigenLinea, TonoChip> = { cuota: 'azul', suelto: 'cielo', laboral: 'violeta' }
 const soloMes = (mesTexto: string) => mesTexto.replace(/ de \d{4}$/, '')
+/** «Cambiar» está en cada servicio de «Su tarifa», en la misma pestaña: se lleva allí y se deja listo el primero. */
+const irASuTarifa = () => {
+  const t = document.getElementById('su-tarifa')
+  t?.scrollIntoView({ block: 'center' })
+  t?.querySelector<HTMLButtonElement>('.f4-prox-lineas button')?.focus()
+}
 const conMayuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 function Avisos({ avisos }: { avisos: readonly AvisoNota[] }) {
@@ -56,7 +62,7 @@ function Lineas({ n }: { n: NotaPanel }) {
       ) : <p className="f4-tenue">Mientras esté parado no hay base, IVA ni total.</p>}
       {n.cambios.length > 0 ? <ul className="f4-prox-cambios" aria-label="Cambios frente al mes anterior">{n.cambios.map((c, i) => <li key={i}>{c.texto}</li>)}</ul>
         : n.anterior && <p className="f4-tenue">Igual que el mes pasado.</p>}
-      {n.anterior && !n.cambios.some((c) => c.texto.startsWith(n.anterior!)) && <p className="f4-tenue">{n.anterior}.</p>}
+      {n.anterior && !n.cambios.some((c) => c.texto.includes(n.anterior!)) && <p className="f4-tenue">{n.anterior}.</p>}
     </>
   )
 }
@@ -98,6 +104,7 @@ function DeEmpresa({ e, ctx, varias, alAnadir }: { e: NotaDeEmpresa; ctx: Contex
             <CuotaAprobada cuenta={ctx.cuenta} partyId={ctx.partyId} empresaId={e.empresaId} mes={mes} />
             <div className="f4-prox-botones">
               <button type="button" className="eq-boton eq-boton-accion" onClick={alAnadir}><Plus size={14} aria-hidden />Añadir cobro puntual</button>
+              {n && !n.numero && <button type="button" className="eq-boton" onClick={irASuTarifa}>Cambiar un precio</button>}
               {n && !n.numero && <button type="button" className="eq-boton" aria-expanded={porque !== null} onClick={() => { setPorque(porque === null ? '' : null); setFallo(null) }}>No cobrar {mesTexto}</button>}
               <Link className="eq-boton" to={rutaConta(CONTA.rutas.cuotasDelMes)}>Facturar el mes</Link>
               <Link className="eq-boton" to={rutaCobroGestoria(e.empresaId, mes)}>Revisar el cobro</Link>
