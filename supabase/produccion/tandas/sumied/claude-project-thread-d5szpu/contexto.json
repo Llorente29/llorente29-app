@@ -1,20 +1,19 @@
 {
- "_que": "SOC4 · crear una sociedad sin enlazar los proveedores del despacho. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T10:45Z",
+ "_que": "SOC4 · las cinco emitidas de la 1476 sin cifras en su número. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T11:10Z",
  "tanda": {
-  "supabase/migrations/20261226T1420_d5szpu_soc4_alta_sin_enlazar_proveedores.sql": "da1e47b9b702cd27d81d6fbc5bd26e86"
+  "supabase/migrations/20261226T1530_d5szpu_soc4_emitidas_sin_numero_1476.sql": "6843e15555b5f2fde95bed5e4597e8b5"
  },
  "contexto": {
   "tablas": [
+   "public.company",
    "public.company_account",
-   "public.company_account_link",
-   "public.conta_alta_sociedad",
-   "public.supplier"
+   "public.customer_invoice",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.vat_book_entry"
   ],
-  "funciones": [
-   "public.company_chart_activate",
-   "public.conta_alta_sociedad_empresa"
-  ],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {

@@ -46,6 +46,14 @@ describe('a qué carga va cada factura', () => {
   })
 })
 
+describe('las emitidas sin ninguna cifra en el número', () => {
+  it('van con el número de su asiento, en su serie, y no chocan con las que sí la llevan', () => {
+    const s = sociedad([venta(1, 20261001), venta(4, 20261031), venta(5, 20261130)],
+      [factura('1', 1, 20261001, 10000, { numero: '0004' }), factura('1', 4, 20261031, 10000, { numero: 'MAYO' }), factura('1', 5, 20261130, 10000, { numero: '0' })])
+    expect(s.desdeElInicio(new Set())[0].facturas.map((f) => [f.numero, f.serie, f.numeroSolo])).toEqual([['0004', null, '0004'], ['MAYO', 'ERP10-1', '4'], ['0', 'ERP10-1', '5']])
+  })
+})
+
 describe('la serie de las emitidas con el número muy largo', () => {
   it('dos facturas distintas con el mismo final no comparten serie', () => {
     const s = sociedad([venta(1, 20261001), venta(2, 20261031), venta(3, 20261031)],
