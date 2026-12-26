@@ -1,0 +1,4 @@
+# A un responsable, solo locales de su cuenta. La 2340 añade un disparador a manager_locations. Desde la rama, solo en ROLLBACK.
+# Su prueba (ROLLBACK): local propio sí; local de otra cuenta no (ni cambiando la fila, ni con la clave de servicio); y la vuelta atrás.
+supabase/migrations/20261226T2340_qm9dtk_responsable_solo_locales_de_su_cuenta.sql
+supabase/staging/sql/20261226_qm9dtk_local_de_otra_cuenta_prueba.sql

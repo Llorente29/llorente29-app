@@ -885,15 +885,15 @@ function EmployeeModal({ employee, onClose, onSave, onDelete, locations, gestori
                     {canManageEmployees && (
                       <button
                         onClick={async () => {
+                          const result = await reactivateEmployeeAccount(emp.id)
+                          if (!result.ok) {
+                            alert(`No se pudo reactivar: ${result.error || 'desconocido'}`)
+                            return
+                          }
                           update('active', true)
                           update('terminationType', undefined)
                           update('terminationReason', undefined)
                           update('terminationCommunicatedToGestoria', false)
-                          try {
-                            await reactivateEmployeeAccount(emp.id)
-                          } catch (e) {
-                            console.warn('[Reactivate] No se pudo reactivar cuenta auth:', e)
-                          }
                         }}
                         className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-card border border-success/30 text-success hover:bg-success-bg font-medium shrink-0 transition-base"
                       >
@@ -1550,10 +1550,10 @@ function EmployeeModal({ employee, onClose, onSave, onDelete, locations, gestori
               }
               setShowTerminationModal(false)
 
-              try {
-                await deactivateEmployeeAccount(emp.id)
-              } catch (e) {
-                console.warn('[Termination] No se pudo desactivar cuenta auth:', e)
+              const result = await deactivateEmployeeAccount(emp.id)
+              if (!result.ok) {
+                alert(`No se pudo dar de baja: ${result.error || 'desconocido'}`)
+                return
               }
 
               if (data.communicated) {

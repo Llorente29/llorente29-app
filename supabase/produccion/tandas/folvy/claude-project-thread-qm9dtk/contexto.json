@@ -1,0 +1,8 @@
+{
+ "_que": "A un responsable solo locales de su cuenta · contexto de producción medido en SOLO LECTURA el 26/12. manager_locations existe con 0 filas; la función y el disparador no existen. Nada de la tanda en el historial.",
+ "medido": "2026-12-26T22:33Z",
+ "tanda": {
+  "supabase/migrations/20261226T2340_qm9dtk_responsable_solo_locales_de_su_cuenta.sql": "637be5a277231d7f0e46d3e0a27c5953"
+ },
+ "contexto": {"tablas":["public.manager_locations"],"funciones":[],"filas":{"public.manager_locations":0},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}
