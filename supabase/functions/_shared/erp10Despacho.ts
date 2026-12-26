@@ -13,9 +13,11 @@
 // No es la conexión de Diez: aquí todo filtra por connector.code = 'erp10', y
 // diezDespacho.ts por 'diez' (tests/conta/erp10/conexiones.test.ts).
 
-import { ClienteErp10, FRASES, FrenoErp10, type AlmacenToken, type EmpresaDeLaLista } from './erp10Cliente.ts'
+import { ClienteErp10, FRASES, FrenoErp10, MARGEN_RENOVAR_MS, type AlmacenToken, type EmpresaDeLaLista } from './erp10Cliente.ts'
 
 export const CODIGO_CONECTOR = 'erp10'
+/** SOC5 · Con esto empieza last_error cuando ERP10 niega la renovación y el token guardado sigue valiendo (la conexión sigue «connected»). */
+export const RENOVACION_NEGADA = 'Renovación negada'
 export const BASE_POR_DEFECTO = 'https://apicon.diezsoftware.com'
 
 // deno-lint-ignore no-explicit-any
@@ -104,10 +106,18 @@ export async function clienteErp10(srv: Srv, accountId: string, companyId: strin
     leer: async () => {
       const { data } = await srv.rpc('connector_token_read', { p_account_connector_id: esta.id })
       const t = data as { token: string; expires_at: string } | null
-      return t ? { token: t.token, expiresAt: t.expires_at } : null
+      if (!t) return null
+      if (Date.parse(t.expires_at) - Date.now() > MARGEN_RENOVAR_MS) return { token: t.token, expiresAt: t.expires_at }
+      const { data: c } = await srv.from('account_connector').select('last_error, updated_at').eq('id', esta.id).maybeSingle()
+      const negada = String(c?.last_error ?? '').startsWith(RENOVACION_NEGADA)
+      return { token: t.token, expiresAt: t.expires_at, renovacionNegadaEn: negada ? String(c.updated_at) : null }
     },
     guardar: async (token, expiresAt) => { await srv.rpc('connector_token_save', { p_account_connector_id: esta.id, p_token: token, p_expires_at: expiresAt }) },
     caida: async (motivo) => { await srv.rpc('connector_mark_down', { p_account_connector_id: esta.id, p_error: motivo }) },
+    renovacionNegada: async (motivo) => {
+      const { error: e } = await srv.from('account_connector').update({ last_error: `${RENOVACION_NEGADA}: ${motivo}`.slice(0, 500), updated_at: new Date().toISOString() }).eq('id', esta.id)
+      if (e) console.warn(`erp10 · no se ha podido apuntar la renovación negada: ${e.message}`)
+    },
   } : { leer: async () => null, guardar: async () => {}, caida: async () => {} }
   const cliente = new ClienteErp10({
     base: String(cfg.base_url ?? BASE_POR_DEFECTO), nombreBd: String(cfg.nombre_bd ?? ''),

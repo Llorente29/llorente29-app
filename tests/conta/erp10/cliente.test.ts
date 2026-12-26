@@ -105,6 +105,61 @@ describe('el formulario del token (medido el 19/11)', () => {
   })
 })
 
+describe('SOC5 · si ERP10 niega la renovación, se sigue con el token que aún vale', () => {
+  const AHORA = Date.parse('2026-12-30T00:00:00Z')
+  const HORA = 3600 * 1000
+  const con = async (quedaMs: number, o: { negadaHaceMs?: number; niega?: boolean; cod?: string } = {}) => {
+    const empresas = erp10Simulado({ empresas: EMPRESAS })
+    const tok = await (await empresas.fetch('https://erp10.invalid/token', {
+      method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({ grant_type: 'password', client_id: 'cliente-inventado', password: 'codigo-inventado', cod_empresa: '101' }).toString(),
+    })).json() as { access_token: string }
+    let entradas = 0
+    const f = (async (u: string, i?: RequestInit) => {
+      if (!String(u).endsWith('/token')) return empresas.fetch(u, i)
+      entradas++
+      return o.niega === false ? empresas.fetch(u, i) : new Response(JSON.stringify({ error: 'invalid_clientId', error_description: 'Error 5 - Cliente no autorizado.' }), { status: 400 })
+    }) as typeof fetch
+    const al = almacen({
+      token: tokenConLaEmpresa(o.cod ?? '101', tok.access_token), expiresAt: new Date(AHORA + quedaMs).toISOString(),
+      renovacionNegadaEn: o.negadaHaceMs == null ? null : new Date(AHORA - o.negadaHaceMs).toISOString(),
+    })
+    const negadas: string[] = []
+    const { c } = cliente({ fetch: f, almacen: { ...al.api, renovacionNegada: async (e) => { negadas.push(e) } }, ahora: () => AHORA })
+    return { c, al, negadas, entradas: () => entradas }
+  }
+  it('a falta de un día: lo intenta, lo apunta y lee con el guardado, sin borrarlo', async () => {
+    const x = await con(24 * HORA)
+    await expect(x.c.probar()).resolves.toBe(NIF_A)
+    expect((await x.c.apuntesDelMes('2026-10')).length).toBe(2)
+    expect(x.entradas()).toBe(1)
+    expect(x.negadas).toEqual([FRASES.claves])
+    expect(x.al.a.caidas).toEqual([])
+    expect(x.al.a.guardado).not.toBeNull()
+  })
+  it('negada hace una hora: ni lo pide; hace cuatro: lo vuelve a pedir', async () => {
+    const reciente = await con(24 * HORA, { negadaHaceMs: HORA })
+    await reciente.c.probar()
+    expect(reciente.entradas()).toBe(0)
+    const vieja = await con(24 * HORA, { negadaHaceMs: 4 * HORA })
+    await vieja.c.probar()
+    expect(vieja.entradas()).toBe(1)
+  })
+  it('si ERP10 vuelve a dejar entrar, se guarda el nuevo', async () => {
+    const x = await con(24 * HORA, { niega: false, negadaHaceMs: 4 * HORA })
+    await x.c.probar()
+    expect(x.al.a.guardados).toBe(1)
+    expect(x.negadas).toEqual([])
+  })
+  it('caducado, o de otra empresa: cae como siempre, con su motivo', async () => {
+    for (const x of [await con(-HORA), await con(24 * HORA, { cod: '102' }), await con(-HORA, { negadaHaceMs: HORA })]) {
+      await expect(x.c.probar()).rejects.toThrow(FRASES.claves)
+      expect(x.al.a.caidas).toEqual([FRASES.claves])
+      expect(x.negadas).toEqual([])
+    }
+  })
+})
+
 describe('la lista cerrada', () => {
   it('un código que no está en la lista para ANTES de pedir el token, con una frase clara', () => {
     const sim = erp10Simulado({ empresas: { ...EMPRESAS, 999: { cif: NIF_A, apuntes: [] } } })

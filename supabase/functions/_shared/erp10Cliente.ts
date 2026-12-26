@@ -35,6 +35,10 @@ import { limitesMes } from './diezCliente.ts'
 
 export const TAM_PAGINA = 200
 export const MARGEN_RENOVAR_MS = 2 * 24 * 3600 * 1000
+/** SOC5 · Si ERP10 niega la renovación, el token guardado se usa mientras le quede al menos esto… */
+export const VIDA_MINIMA_MS = 30 * 60 * 1000
+/** …y no se vuelve a pedir otro hasta pasado este rato: con cientos de sociedades, insistir sería llamar a la puerta sin parar. */
+export const ESPERA_RENOVAR_MS = 3 * 3600 * 1000
 const MAX_INTENTOS = 3
 
 /** Las frases de la pantalla (regla 8: el fallo, en palabras). */
@@ -48,11 +52,15 @@ export const FRASES = {
 } as const
 
 export type ClavesErp10 = { client_id: string; client_secret: string; username: string; password: string; grant_type?: string }
-export type TokenGuardado = { token: string; expiresAt: string }
+/** `renovacionNegadaEn`: cuándo negó ERP10 la última renovación de este token (SOC5); sin dato, no consta ninguna. */
+export type TokenGuardado = { token: string; expiresAt: string; renovacionNegadaEn?: string | null }
 export interface AlmacenToken {
   leer(): Promise<TokenGuardado | null>
   guardar(token: string, expiresAt: string): Promise<void>
+  /** La conexión queda caída y su token se borra. */
   caida(error: string): Promise<void>
+  /** SOC5 · ERP10 ha negado la renovación y el token guardado sigue valiendo: se apunta, sin borrar nada. */
+  renovacionNegada?(error: string): Promise<void>
 }
 /**
  * Una sociedad de la lista cerrada: su código en ERP10 y su NIF en Sumied. X38 · `pruebas`: el código es el de la empresa de
@@ -357,19 +365,32 @@ export class ClienteErp10 {
    * El token vigente de ESTA empresa, con el NIF comprobado. Uno guardado de otra
    * empresa, o que caduca en menos de 2 días, no vale: se entra de nuevo. Si el NIF
    * no coincide, el token nuevo no se guarda.
+   *
+   * SOC5 (26/12) · ERP10 dejó de dar tokens nuevos («Error 5 - Cliente no autorizado») con los guardados aún buenos. Si al
+   * renovar no deja entrar, se sigue con el guardado hasta que caduque, sin borrarlo; se vuelve a pedir pasado un rato.
    */
   async asegurarToken(): Promise<string> {
     if (this.token && this.nifVisto) return this.token
     if (this.token) return this.token // dentro de comprobarNif
     const g = await this.cfg.almacen.leer()
     const deLaEmpresa = g ? tokenDeLaEmpresa(g.token) : null
-    if (g && deLaEmpresa && deLaEmpresa.cod === this.empresa.codEmpresa && Date.parse(g.expiresAt) - this.ahora() > MARGEN_RENOVAR_MS) {
-      try { await this.comprobarNif(deLaEmpresa.token) } catch (e) { this.token = null; throw e }
-      return deLaEmpresa.token
+    const guardado = g && deLaEmpresa && deLaEmpresa.cod === this.empresa.codEmpresa ? deLaEmpresa.token : null
+    const leQueda = g && guardado ? Date.parse(g.expiresAt) - this.ahora() : 0
+    const conElGuardado = async (token: string) => {
+      try { await this.comprobarNif(token) } catch (e) { this.token = null; throw e }
+      return token
     }
+    if (guardado && leQueda > MARGEN_RENOVAR_MS) return conElGuardado(guardado)
+    const sigueValiendo = leQueda > VIDA_MINIMA_MS ? guardado : null
+    const negadaEn = g?.renovacionNegadaEn ? Date.parse(g.renovacionNegadaEn) : NaN
+    if (sigueValiendo && this.ahora() - negadaEn < ESPERA_RENOVAR_MS) return conElGuardado(sigueValiendo)
     let n: TokenGuardado
     try { n = await this.entrar() } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
+      if (sigueValiendo) {
+        await this.cfg.almacen.renovacionNegada?.(msg)
+        return conElGuardado(sigueValiendo)
+      }
       await this.cfg.almacen.caida(msg)
       throw e
     }
