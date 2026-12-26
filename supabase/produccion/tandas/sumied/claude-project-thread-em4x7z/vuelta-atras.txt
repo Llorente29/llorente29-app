@@ -1,3 +1,3 @@
-# QBO · FX26 · la vuelta atrás: el nombre fiscal de antes, del historial de la ficha.
-cuenta: scripts/conta/produccion/cuentas/fx26-qbo-nombre-fiscal.sql
-supabase/vuelta-atras/20261225T1130_em4x7z_fx26_qbo_nombre_fiscal.down.sql
+# QBO · FX27 · la vuelta atrás: fuera el concepto que puso la tanda.
+cuenta: scripts/conta/produccion/cuentas/fx27-qbo-concepto-cuota.sql
+supabase/vuelta-atras/20261226T0800_em4x7z_fx27_qbo_concepto_cuota.down.sql
