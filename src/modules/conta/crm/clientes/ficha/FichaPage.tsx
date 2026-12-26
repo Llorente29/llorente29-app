@@ -24,6 +24,7 @@ import { useNotaDeCargo } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/d
 import { PanelUltimaFactura } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/PanelNota'
 import { Cabecera } from '@/modules/conta/crm/clientes/ficha/Cabecera'
 import type { CifraCabecera } from '@/modules/conta/crm/clientes/ficha/v4/PiezasCabecera'
+import { decidirEstado } from '@/modules/conta/crm/clientes/ficha/datosEstado'
 import { BandaEstado } from '@/modules/conta/crm/clientes/ficha/BandaEstado'
 import { comprobacionesBanda, formaJuridica } from '@/modules/conta/crm/clientes/ficha/modeloCabecera'
 import { BandaSuspendido } from '@/modules/conta/crm/clientes/ficha/BandaSuspendido'
@@ -360,7 +361,7 @@ export default function FichaClientePage() {
   const tareas = ctx.tareasAbiertas
   const detalleEstado = suspensiones.length
     ? <div className="f4-estado-detalle">{suspensiones.map((s) => <p key={s.id}>{fraseBanda(s)}</p>)}<p className="fc-tenue">Se levanta sola al pagar todo lo vencido. Contestarle no pide motivo.</p></div>
-    : <BandaEstado e={e ?? null} ahora={ahora}
+    : <BandaEstado e={e ?? null} ahora={ahora} decidir={async (que) => { const r = await decidirEstado(cuenta!, cliente, que); await qc.invalidateQueries({ queryKey: ['crm', cuenta] }); return r }}
         comprobaciones={comprobacionesBanda({ activas: ctx.resumen ? ctx.resumen.activas : null, devueltos: paga.data ? paga.data.fila.devueltos.length : null, responsable: respQ.data ?? null })} />
 
   return (

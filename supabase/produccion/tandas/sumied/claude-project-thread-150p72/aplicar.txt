@@ -1,10 +1,8 @@
-# Hoy del despacho y Revisar, de una vez para todos los clientes. Rama claude/project-thread-150p72.
+# El precio de una cuota por meses y «Sigue activo / Ya no es cliente». Rama claude/project-thread-150p72.
 #
-#   1200  AÑADE dos funciones que solo leen. No crea tablas ni columnas, no escribe en ninguna ni cambia ninguna función.
-#   1300  AÑADE una tabla vacía y cuatro funciones: el visto bueno del cliente a sus impuestos, por Nexo.
-#   1400  CAMBIA conta_crm_hoy_fichas (Hoy de Nexo), que solo lee: misma respuesta, sin recorrer la copia entera por cada ficha.
-#   Nada en el camino del pedido.
+#   1700  AÑADE una tabla vacía y seis funciones, y CAMBIA conta_linea_al_mes, _conta_cuota_candado y la vista conta_consulta_asignacion (una columna más, al final). Con la tabla vacía, las tres dan lo mismo que antes.
+#   1710  AÑADE una tabla vacía, un disparador que solo actúa si alguien ha decidido, y una función.
+#   No cobra nada ni toca GoCardless. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-150p72.sql
-supabase/migrations/20261226T1200_150p72_hoy_por_cuenta.sql
-supabase/migrations/20261226T1300_150p72_impuestos_visto_cliente.sql
-supabase/migrations/20261226T1400_150p72_hoy_nexo_fichas_paradas.sql
+supabase/migrations/20261226T1700_150p72_precio_de_un_mes.sql
+supabase/migrations/20261226T1710_150p72_cliente_sigue_activo.sql

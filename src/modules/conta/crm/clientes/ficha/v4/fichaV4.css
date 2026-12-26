@@ -129,6 +129,10 @@ button.f4-cifra:focus-visible { outline-offset: -2px; }
 .f4-prox-form { display: flex; flex-wrap: wrap; align-items: end; gap: 10px; margin-top: 10px; padding: 12px; border-radius: 10px; background: var(--crm-lado); }
 .f4-prox-form label { flex: 1 1 170px; display: grid; gap: 4px; font-size: var(--s-t-s); }
 .f4-prox-form .fc-esc-campo { width: 100%; box-sizing: border-box; min-height: 36px; }
+.f4-prox-form .f4-prox-form-motivo { flex: 2 1 260px; }
+.f4-puestos { list-style: none; margin: 0; padding: 4px 0 4px 10px; border-left: 2px solid var(--crm-linea); font-size: var(--s-t-s); }
+.f4-puestos li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 2px 0; }
+.f4-puestos-quitar { color: var(--crm-apoyo); }
 .f4-prox-form .f4-prox-form-ancho { flex-basis: 100%; margin: 0; }
 .f4-aviso { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; padding: 9px 12px; border-radius: 10px; }
 .f4-aviso svg { flex: none; margin-top: 2px; }

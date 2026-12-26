@@ -4,6 +4,7 @@
 // tiene (leerPantallaCompartida) y «fuera de este mes», de conta_cobro_fuera_mes (cuotas/datos.ts).
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { catalogoYAsignaciones } from '@/modules/conta/gestoria/g04/modelo'
+import { preciosDeMeses } from '../../../../../../../supabase/functions/_shared/cobro/datos'
 import { leerPantallaCompartida } from '@/modules/conta/crm/clientes/ficha/notaDeCargo/datosNota'
 import { leerFueraDelMes, type FueraDelMes } from '@/modules/conta/gestoria/cuotas/datos'
 
@@ -17,6 +18,9 @@ export function useCatalogoFicha(cuenta: string) {
         precios: catalogoYAsignaciones(d).catalogo.precios,
         // Con precios «IVA incluido», lo que se escribe ya lo lleva dentro (conta_fiscal_del_cobro).
         conIva: new Set((Array.isArray(d.fiscal?.empresas) ? (d.fiscal.empresas as Record<string, unknown>[]) : []).filter((x) => x.precios_con_iva !== false).map((x) => String(x.company_id))),
+        /** Los precios puestos por meses y la suscripción de GoCardless de cada cuota, por su id de línea. */
+        deMeses: new Map(d.asignaciones.map((a) => [String(a.id).replace(/^linea:/, ''), preciosDeMeses(a)] as const).filter(([, x]) => x.length > 0)),
+        suscripcionDe: new Map(d.asignaciones.filter((a) => a.suscripcion_gc_id).map((a) => [String(a.id).replace(/^linea:/, ''), String(a.suscripcion_gc_id)])),
         encendidas: new Set(d.ajustes.filter((a) => a.cambios_de_tarifa === true).map((a) => String(a.company_id))),
       }
     },

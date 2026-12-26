@@ -9,7 +9,7 @@
 // Lo prueban, como antes, tests/unit/modules/conta/gestoria/g04/modelo.test.ts
 // y modeloTarifa.test.ts.
 
-import type { Asignacion, Catalogo, FiscalDeCobro, Forma, Objetivo, Precio, Trabajador } from '../tarifa/precio.ts'
+import { claveDe, type Asignacion, type Catalogo, type FiscalDeCobro, type Forma, type Objetivo, type Precio, type Trabajador } from '../tarifa/precio.ts'
 
 type Fila = Record<string, unknown>
 
@@ -67,6 +67,34 @@ function objetivoDe(x: Fila): Objetivo | null {
   return null
 }
 
+const masMeses = (mes: string, n: number): string => {
+  const x = Number(mes.slice(0, 4)) * 12 + Number(mes.slice(5, 7)) - 1 + n
+  return `${Math.floor(x / 12)}-${String((x % 12) + 1).padStart(2, '0')}`
+}
+
+/** Un precio puesto a una cuota para unos meses (conta_linea_precio_mes); «hasta» null: en adelante. */
+export interface PrecioDeMeses { id: string; desde: string; hasta: string | null; importeCent: number; motivo: string; por: string | null }
+
+/** Los precios por meses de una cuota (la columna precios_mes de conta_consulta_asignacion), en orden. */
+export function preciosDeMeses(a: Fila): PrecioDeMeses[] {
+  return (Array.isArray(a.precios_mes) ? (a.precios_mes as Fila[]) : [])
+    .map((m) => ({ id: String(m.id), desde: mesDe(m.desde), hasta: m.hasta ? mesDe(m.hasta) : null, importeCent: cent(m.importe), motivo: String(m.motivo ?? ''), por: str(m.por) }))
+    .sort((x, y) => x.desde.localeCompare(y.desde))
+}
+
+/** Un precio sin los meses que tapan otros: los trozos que quedan (los precios por meses no se pisan entre sí). */
+function sinEsosMeses(p: Precio, tapan: readonly PrecioDeMeses[]): Precio[] {
+  const quedan: Precio[] = []
+  let desde: string | null = p.desde
+  for (const t of tapan) {
+    if (desde === null || (t.hasta !== null && t.hasta < desde) || (p.hasta !== null && t.desde > p.hasta)) continue
+    if (t.desde > desde) quedan.push({ ...p, id: `${p.id}@${desde}`, desde, hasta: masMeses(t.desde, -1) })
+    desde = t.hasta === null ? null : masMeses(t.hasta, 1)
+  }
+  if (desde !== null && (p.hasta === null || desde <= p.hasta)) quedan.push({ ...p, id: `${p.id}@${desde}`, desde })
+  return quedan
+}
+
 /**
  * El catálogo y lo que tiene cada cliente, para el cálculo. Las líneas de
  * trabajadores del mismo servicio se juntan en una asignación (sus
@@ -99,17 +127,35 @@ export function catalogoYAsignaciones(d: FilasDeLaTarifa, o: { conSueltos?: bool
     if (!objetivo) continue
     const base = { clienteId: String(a.cliente_id), empresaId: String(a.empresa_id), desde: mesDe(a.desde), hasta: a.hasta ? mesDe(a.hasta) : null,
       altaEl: str(a.alta_el), bajaEl: str(a.baja_el) }
+    const deMeses = preciosDeMeses(a)
     if (a.importe_propio != null) {
       // Su precio, solo para ella: un objetivo propio con el nombre del servicio.
       const sid = `${String(a.servicio_id)}#${String(a.id)}`
       const nombre = servicios.find((s) => s.id === String(a.servicio_id))?.nombre ?? 'Servicio'
       servicios.push({ id: sid, empresaId: base.empresaId, nombre })
       const porTrabajador = formaDelServicio.get(String(a.servicio_id)) === 'por_empleado'
-      precios.push({ id: `propio:${String(a.id)}`, empresaId: base.empresaId, objetivo: { tipo: 'servicio', servicioId: sid }, clienteId: base.clienteId,
-        forma: porTrabajador ? { tipo: 'por_trabajador', importeCent: cent(a.importe_propio) } : { tipo: 'fijo', periodo: a.periodo === 'anio' ? 'anio' : 'mes', importeCent: cent(a.importe_propio) },
-        desde: base.desde, hasta: base.hasta })
+      const forma = (importeCent: number): Forma => (porTrabajador ? { tipo: 'por_trabajador', importeCent } : { tipo: 'fijo', periodo: a.periodo === 'anio' ? 'anio' : 'mes', importeCent })
+      const propio: Precio = { id: `propio:${String(a.id)}`, empresaId: base.empresaId, objetivo: { tipo: 'servicio', servicioId: sid }, clienteId: base.clienteId,
+        forma: forma(cent(a.importe_propio)), desde: base.desde, hasta: base.hasta }
+      precios.push(...(deMeses.length ? [...sinEsosMeses(propio, deMeses), ...deMeses.map((m) => ({ ...propio, id: `mes:${m.id}`, forma: forma(m.importeCent), desde: m.desde, hasta: m.hasta }))] : [propio]))
       asignaciones.push({ id: String(a.id), ...base, objetivo: { tipo: 'servicio', servicioId: sid },
         ...(a.empleado_nombre ? { trabajadores: [{ nombre: String(a.empleado_nombre), desde: base.desde, hasta: base.hasta, altaEl: base.altaEl, bajaEl: base.bajaEl }] } : {}) })
+      continue
+    }
+    if (deMeses.length && !a.empleado_nombre && objetivo.tipo !== 'paquete') {
+      // Una cuota de la tarifa con un precio puesto para unos meses: esos meses, el suyo; los demás, el de la tarifa (o el especial
+      // del cliente), copiado a un objetivo propio para que solo cambie esta cuota.
+      const sid = `${objetivo.servicioId}#${String(a.id)}`
+      const suyo: Objetivo = { tipo: 'servicio', servicioId: sid }
+      const servicio = servicios.find((s) => s.id === objetivo.servicioId)?.nombre ?? 'Servicio'
+      const nivel = objetivo.tipo === 'nivel' ? d.niveles.find((n) => String(n.id) === objetivo.nivelId)?.nombre : null
+      servicios.push({ id: sid, empresaId: base.empresaId, nombre: nivel ? `${servicio} · ${String(nivel)}` : servicio })
+      const clave = claveDe(objetivo)
+      const deTarifa = precios.filter((p) => p.empresaId === base.empresaId && claveDe(p.objetivo) === clave && (p.clienteId === null || p.clienteId === base.clienteId))
+        .map((p) => ({ ...p, id: `${p.id}#${String(a.id)}`, objetivo: suyo }))
+      precios.push(...deTarifa.flatMap((p) => (p.clienteId === null ? [p] : sinEsosMeses(p, deMeses))),
+        ...deMeses.map((m): Precio => ({ id: `mes:${m.id}`, empresaId: base.empresaId, objetivo: suyo, clienteId: base.clienteId, forma: { tipo: 'fijo', periodo: 'mes', importeCent: m.importeCent }, desde: m.desde, hasta: m.hasta })))
+      asignaciones.push({ id: String(a.id), ...base, objetivo: suyo })
       continue
     }
     if (a.empleado_nombre) {

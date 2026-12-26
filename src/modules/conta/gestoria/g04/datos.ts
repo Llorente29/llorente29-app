@@ -146,6 +146,10 @@ export const acciones = {
     forma: string, periodo: string | null, importe: number | null, tramos: unknown[] | null, desde: string, ensayo: boolean) =>
     hacer('conta_tarifa_precio_guardar', { p_company: empresa, p_servicio: o.servicio ?? null, p_nivel: o.nivel ?? null, p_paquete: o.paquete ?? null, p_party: cliente,
       p_forma: forma, p_periodo: periodo, p_importe: importe, p_tramos: tramos, p_desde: desde, p_ensayo: ensayo }),
+  /** El precio de una cuota en unos meses (hasta null: en adelante). Manda sobre el suyo y sobre la tarifa. */
+  guardarPrecioDeMeses: (empresa: string, linea: string, desde: string, hasta: string | null, importe: number, motivo: string, ensayo: boolean) =>
+    hacer('conta_linea_precio_guardar', { p_company: empresa, p_linea: linea, p_desde: desde, p_hasta: hasta, p_importe: importe, p_motivo: motivo, p_ensayo: ensayo }),
+  quitarPrecioDeMeses: (empresa: string, id: string, ensayo: boolean) => hacer('conta_linea_precio_quitar', { p_company: empresa, p_id: id, p_ensayo: ensayo }),
   crearServicio: (empresa: string, nombre: string, forma: string, periodo: string | null, importe: number | null, tramos: unknown[] | null, desde: string | null, ensayo: boolean) =>
     hacer('conta_tarifa_servicio_crear', { p_company: empresa, p_nombre: nombre, p_forma: forma, p_periodo: periodo, p_importe: importe, p_tramos: tramos, p_desde: desde, p_ensayo: ensayo }),
   guardarNivel: (empresa: string, servicio: string, nivel: string | null, nombre: string, orden: number, incluye: string[], masElegido: boolean, ensayo: boolean) =>

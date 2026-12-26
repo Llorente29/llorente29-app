@@ -178,6 +178,8 @@
 .fc-pildora-vacia { padding-left: 10px; border-style: dashed; color: var(--crm-tenue); }
 .fc-pildora-cara { width: 20px !important; height: 20px !important; font-size: 10px !important; border-radius: 999px !important; }
 .fc-estado { display: grid; gap: 8px; }
+.fc-estado-decidir { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.fc-estado-decidir .eq-error { flex-basis: 100%; margin: 0; }
 .fc-estado-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; min-width: 0; }
 .fc-estado-titulo { font-size: 14px; }
 .fc-estado-et { padding: 1px 7px; border-radius: 999px; border: 1px solid currentColor; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.06em; opacity: 0.8; }
