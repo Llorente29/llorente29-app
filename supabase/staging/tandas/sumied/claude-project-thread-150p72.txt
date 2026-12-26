@@ -1,3 +1,5 @@
 # Hoy del despacho y Revisar, de una vez para todos los clientes: dos funciones nuevas que solo leen; su prueba, en ROLLBACK.
 supabase/migrations/20261226T1200_150p72_hoy_por_cuenta.sql
 supabase/staging/sql/20261226_150p72_hoy_por_cuenta_prueba.sql
+supabase/migrations/20261226T1300_150p72_impuestos_visto_cliente.sql
+supabase/staging/sql/20261226_150p72_impuestos_visto_cliente_prueba.sql
