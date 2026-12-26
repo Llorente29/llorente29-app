@@ -1,0 +1,4 @@
+# HOY1 · Saber qué tareas «Contestar a …» ya se contestaron (Julio, 26/12). Rama claude/project-thread-2p2w2a. Se ensaya y se aplica desde main nombrando
+# esta rama, antes de fusionar. SOLO AÑADE una función que solo lee: no cierra ninguna tarea ni toca ninguna fila. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/hoy1-contestar-repaso.sql
+supabase/migrations/20261226T1015_2p2w2a_hoy1_contestar_repaso.sql

@@ -1,0 +1,3 @@
+# HOY1 · qué tareas «Contestar a …» ya se contestaron (1015; solo añade una función que lee) y su prueba, detrás.
+supabase/migrations/20261226T1015_2p2w2a_hoy1_contestar_repaso.sql
+supabase/staging/sql/20261226_hoy1_contestar_repaso_prueba.sql
