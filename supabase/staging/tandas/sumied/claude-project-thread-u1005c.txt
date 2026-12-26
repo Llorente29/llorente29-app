@@ -1,0 +1,3 @@
+
+# FRANGO 2026 · Proveedores y retenciones. En ROLLBACK, con su prueba: la 0730 no hace nada en staging (son datos de producción).
+supabase/staging/sql/20261226_u1005c_frango_proveedores_prueba.sql

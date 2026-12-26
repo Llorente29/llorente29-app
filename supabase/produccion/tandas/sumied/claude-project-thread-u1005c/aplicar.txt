@@ -1,0 +1,27 @@
+# FRANGO 2026 · Bloque 6: proveedores y retenciones (26/12). Rama claude/project-thread-u1005c. Se ensaya y se aplica desde main, antes de fusionar.
+#   0730  DATOS de Frango: 6 asientos (facturas de 2025 pagadas en 2026, retenciones a su cuenta y la factura de la gestoría con sus cobros) y el nombre de una cuenta.
+#         AÑADE su tabla de registro. AUTORIZO con su nombre. Salen solos a ERP10 al minuto.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/frango-proveedores-u1005c.sql
+supabase/migrations/20261226T0730_u1005c_frango_proveedores_y_retenciones.sql
+sin-vuelta-atras: supabase/migrations/20261226T0730_u1005c_frango_proveedores_y_retenciones.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace con otro asiento.
+esperado: frango-proveedores-u1005c · saldo de la 40000000 = 8105.39
+esperado: frango-proveedores-u1005c · saldo de la 40000119 = -722.98
+esperado: frango-proveedores-u1005c · saldo de la 40000127 = 0.00
+esperado: frango-proveedores-u1005c · saldo de la 40000163 = -225.42
+esperado: frango-proveedores-u1005c · saldo de la 40000167 = -676.28
+esperado: frango-proveedores-u1005c · saldo de la 40000174 = 479.55
+esperado: frango-proveedores-u1005c · saldo de la 40000183 = 170.55
+esperado: frango-proveedores-u1005c · saldo de la 40000187 = -4342.73
+esperado: frango-proveedores-u1005c · saldo de la 40000192 = -87.12
+esperado: frango-proveedores-u1005c · saldo de la 40000195 = -338.80
+esperado: frango-proveedores-u1005c · saldo de la 41000002 = 0.00
+esperado: frango-proveedores-u1005c · saldo de la 47510000 = 0.00
+esperado: frango-proveedores-u1005c · saldo de la 47510001 = -409.68
+esperado: frango-proveedores-u1005c · saldo de la 47510015 = -120.00
+esperado: frango-proveedores-u1005c · saldo de la 47510019 = 0.00
+esperado: frango-proveedores-u1005c · saldo de la 55500000 = 253.16
+esperado: frango-proveedores-u1005c · saldo de los dos bancos = como antes
+esperado: frango-proveedores-u1005c · cuentas con las otras dos empresas = como antes
+esperado: frango-proveedores-u1005c · alquiler, gasto y arrendadores = como antes
+esperado: frango-proveedores-u1005c · todo lo de 2025 en estas cuentas = como antes
