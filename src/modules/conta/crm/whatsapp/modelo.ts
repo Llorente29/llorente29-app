@@ -22,13 +22,14 @@ export const seEdita = (e: EstadoPlantilla) => e === 'borrador' || e === 'rechaz
 
 /**
  * Lo que cobra Meta por cada mensaje entregado a un móvil español, en euros y sin IVA: su tarifa en euros en vigor desde el 01/10/2026
- * (developers.facebook.com › WhatsApp › Pricing). Meta la puede cambiar cada trimestre: al cambiarla, se cambia aquí con su fecha.
+ * (la cifra, de tres proveedores que coinciden; developers.facebook.com › WhatsApp › Pricing confirma la fecha y la subida). Meta la puede cambiar cada trimestre: al cambiarla, se cambia aquí con su fecha.
  */
 export const TARIFA = { desde: '01/10/2026', utilidad: 0.0166, marketing: 0.0585 } as const
 const euros = (n: number) => `${n.toLocaleString('es-ES', { minimumFractionDigits: 4, maximumFractionDigits: 4 })} €`
-/** «Meta cobra 0,0166 € sin IVA…». A un número de fuera de España, la tarifa es otra y no se dice una cifra. */
+/** «Meta cobra 0,0166 € sin IVA…». A un número de fuera de España, la tarifa es otra y no se dice una cifra. Nueve cifras sin prefijo son de aquí. */
 export function precioDe(categoria: Categoria, telefono: string | null): string {
-  if (telefono && !telefono.replace(/\D/g, '').startsWith('34')) return 'Meta cobra este mensaje según la tarifa del país de ese número.'
+  const cifras = (telefono ?? '').replace(/\D/g, '').replace(/^00/, '')
+  if (cifras && !/^(34)?[6-9]\d{8}$/.test(cifras)) return 'Meta cobra este mensaje según la tarifa del país de ese número.'
   return `Meta cobra ${euros(categoria === 'marketing' ? TARIFA.marketing : TARIFA.utilidad)} sin IVA por este mensaje.`
 }
 

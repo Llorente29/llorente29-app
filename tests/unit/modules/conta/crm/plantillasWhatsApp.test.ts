@@ -69,6 +69,7 @@ describe('la pantalla', () => {
   })
   it('lo que cobra Meta, y sin cifra si no es de España', () => {
     expect(precioDe('utilidad', '34600000000')).toBe('Meta cobra 0,0166 € sin IVA por este mensaje.')
+    expect(precioDe('utilidad', '600 00 01 99')).toBe('Meta cobra 0,0166 € sin IVA por este mensaje.')
     expect(precioDe('marketing', null)).toContain('0,0585 €')
     expect(precioDe('utilidad', '+351 910 000 000')).not.toMatch(/€/)
   })
