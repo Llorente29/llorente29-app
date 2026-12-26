@@ -89,3 +89,11 @@ export function useCrmEnElMenu(): boolean {
   useEffect(() => { if (pedido) cambiarCrmEnElMenu(pedido) }, [pedido])
   return (pedido ?? valor) === 'encendido'
 }
+
+const enUnDespacho = () => enDespacho
+
+/** ¿Se le puede pedir algo a un cliente por Nexo? En un despacho que tiene Nexo en su menú. */
+export function usePideAlCliente(): boolean {
+  const despacho = useSyncExternalStore(suscribir, enUnDespacho, enUnDespacho)
+  return useCrmEnElMenu() && despacho
+}

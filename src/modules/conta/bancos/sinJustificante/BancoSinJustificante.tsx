@@ -26,6 +26,8 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeerConservando } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
+import { usePideAlCliente } from '@/modules/conta/crm/useCrmEnElMenu'
+import { PedirAlCliente } from '@/modules/conta/nexo/pedir/PedirAlCliente'
 import {
   apuntarNoLleva, deshacerNoLleva, leerJustificantes, ponerCorreoFacturas, ponerRegla, ponerTarea, type DatosPantalla,
 } from '@/modules/conta/services/justificantesService'
@@ -63,10 +65,10 @@ export default function BancoSinJustificantePage() {
   if (!listo) return <div className="a22"><p className="a22-gris">Cargando…</p></div>
   if (d.error) return <div className="a22"><p className="a22-mal" role="alert">No se ha podido leer el banco: {d.error}</p><button type="button" className="a22-boton" onClick={d.recargar}>Volver a intentarlo</button></div>
   if (!d.datos) return <div className="a22" aria-busy="true"><h1 className="a22-titulo">Banco sin justificante</h1><p className="a22-gris">Mirando cada movimiento del banco…</p></div>
-  return <Vista datos={d.datos} quien={userName ?? null} recargar={d.recargar} leyendo={d.cargando} />
+  return <Vista datos={d.datos} cuenta={accountId} empresaId={activa.id} quien={userName ?? null} recargar={d.recargar} leyendo={d.cargando} />
 }
 
-export function Vista({ datos, quien, recargar, leyendo }: { datos: DatosPantalla; quien: string | null; recargar: () => void; leyendo: boolean }) {
+export function Vista({ datos, cuenta, empresaId, quien, recargar, leyendo }: { datos: DatosPantalla; cuenta: string; empresaId: string; quien: string | null; recargar: () => void; leyendo: boolean }) {
   const hoy = datos.hoy ?? hoyEnMadrid()
   const filas = useMemo(() => ordenar(clasificar(datos, hoy)), [datos, hoy])
   const documentos = useMemo(() => datos.documentos ?? [], [datos])
@@ -76,6 +78,9 @@ export function Vista({ datos, quien, recargar, leyendo }: { datos: DatosPantall
   const [frase, setFrase] = useState<{ tono: 'bien' | 'mal'; texto: string } | null>(null)
   const [noLleva, setNoLleva] = useState<FilaJustificante | null>(null)
   const [pedir, setPedir] = useState<FilaJustificante | null>(null)
+  // 26/12 · En un despacho, la factura la suele tener el cliente: se le pide por Nexo.
+  const conNexo = usePideAlCliente()
+  const [alCliente, setAlCliente] = useState<FilaJustificante | null>(null)
   const revisados = datos.revisiones?.length ?? 0
   const visibles = filas.filter((f) => FILTROS.find((x) => x.id === filtro)!.vale(f.estado))
   const cuantos = (x: (typeof FILTROS)[number]) => filas.filter((f) => x.vale(f.estado)).length
@@ -148,7 +153,10 @@ export function Vista({ datos, quien, recargar, leyendo }: { datos: DatosPantall
       <Tarea datos={datos} filas={filas} resumen={resumen} hoy={hoy} quien={quien} hecho={hecho} fallo={fallo} />
 
       {noLleva && <DialogoNoLleva fila={noLleva} cerrar={() => setNoLleva(null)} apuntar={async (motivo, regla) => { const t = await apuntarNoLleva(noLleva.id, motivo, regla, quien); setNoLleva(null); hecho(t) }} />}
-      {pedir && <DialogoPedir fila={pedir} empresa={datos.empresa.nombre} correo={datos.empresa.correo} cerrar={() => setPedir(null)} />}
+      {pedir && <DialogoPedir fila={pedir} empresa={datos.empresa.nombre} correo={datos.empresa.correo} cerrar={() => setPedir(null)}
+        alCliente={conNexo ? () => { setAlCliente(pedir); setPedir(null) } : null} />}
+      {alCliente && <PedirAlCliente cuenta={cuenta} empresaId={empresaId} empresa={datos.empresa.nombre} alCerrar={() => setAlCliente(null)}
+        que={{ tipo: 'movimiento', concepto: alCliente.concepto, importe: alCliente.importe, fecha: alCliente.fecha }} />}
     </div>
   )
 }
@@ -194,10 +202,15 @@ function DialogoNoLleva({ fila, cerrar, apuntar }: { fila: FilaJustificante; cer
 
 // ── «Pedir la factura» ─────────────────────────────────────────────────────────────────────────────────────────────────
 
-function DialogoPedir({ fila, empresa, correo, cerrar }: { fila: FilaJustificante; empresa: string; correo: string | null; cerrar: () => void }) {
+function DialogoPedir({ fila, empresa, correo, cerrar, alCliente }: {
+  fila: FilaJustificante; empresa: string; correo: string | null; cerrar: () => void
+  /** null: sin Nexo no hay a quién pedírsela, solo al proveedor. */
+  alCliente: (() => void) | null
+}) {
   const sitio = sitioConocido(fila.concepto)
   const borrador = borradorDeCorreo(fila, empresa, correo)
   const [copiado, setCopiado] = useState<string | null>(null)
+  const aNexo = alCliente && <button type="button" className="a22-boton" data-prueba="a22-al-cliente" onClick={alCliente}>Pedírselo al cliente</button>
   return (
     <div className="a22-velo" role="presentation">
       <div className="a22-dialogo" role="dialog" aria-modal="true" aria-label="Pedir la factura" data-prueba="a22-pedir">
@@ -208,6 +221,7 @@ function DialogoPedir({ fila, empresa, correo, cerrar }: { fila: FilaJustificant
             <p>La factura de {sitio.nombre} se descarga en su web. {sitio.como}</p>
             <div className="a22-botones">
               <button type="button" className="a22-boton" onClick={cerrar}>Cerrar</button>
+              {aNexo}
               <a className="a22-boton" data-principal="si" href={sitio.enlace} target="_blank" rel="noreferrer">Abrir {sitio.nombre}</a>
             </div>
           </>
@@ -222,6 +236,7 @@ function DialogoPedir({ fila, empresa, correo, cerrar }: { fila: FilaJustificant
             {copiado && <p className="a22-bien" role="status">{copiado}</p>}
             <div className="a22-botones">
               <button type="button" className="a22-boton" onClick={cerrar}>Cerrar</button>
+              {aNexo}
               <button type="button" className="a22-boton" onClick={() => { navigator.clipboard?.writeText(`${borrador.asunto}\n\n${borrador.texto}`).then(() => setCopiado('Copiado: pégalo en tu correo.'), () => setCopiado('No se ha podido copiar: selecciona el texto y cópialo.')) }}>Copiar el texto</button>
               <a className="a22-boton" data-principal="si" href={borrador.enlace}>Abrir en mi correo</a>
             </div>
