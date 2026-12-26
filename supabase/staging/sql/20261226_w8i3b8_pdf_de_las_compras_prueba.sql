@@ -1,7 +1,8 @@
 -- supabase/staging/sql/20261226_w8i3b8_pdf_de_las_compras_prueba.sql
 --
 -- SOLO STAGING. Prueba de la 20261226T2100 (PAP2 · el PDF de una compra que entró en ERP10 sin él), con \i dentro de la transacción y ROLLBACK.
--- En la gestoría del núcleo (semilla K02), todo inventado (T11). sin usuario: la función solo la llama el servidor (service_role).
+-- En la gestoría del núcleo (semilla K02), todo inventado (T11).
+-- sin usuario: la función solo la llama el servidor (service_role).
 --   1. Una compra que entró sin su PDF sale en la lista, una vez, con el documento de su asiento y el nombre sin «.pdf».
 --   2. Subido, metida a mano, recién intentada o de antes de «desde»: no sale.
 --   3. La vuelta atrás deja la función como estaba.
