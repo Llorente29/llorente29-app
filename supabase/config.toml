@@ -521,6 +521,10 @@ verify_jwt = false
 [functions.conta-crm-wa-alta]
 verify_jwt = false
 
+# WAPL · Las plantillas de WhatsApp. Comprueba ella la sesión (getUser), como conta-crm-wa-alta.
+[functions.conta-crm-wa-plantillas]
+verify_jwt = false
+
 [functions.conta-gocardless-aviso]
 verify_jwt = false
 

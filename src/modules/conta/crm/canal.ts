@@ -133,6 +133,8 @@ export async function mensajes(conversacion: string): Promise<Mensaje[]> {
 }
 
 export async function contestar(c: Conversacion, texto: string, copias?: { cc: string[]; cco: string[] }): Promise<string> {
+  // WAPL · Un cliente del despacho sin ficha en los embudos: por su conversación.
+  if (c.canal === 'whatsapp' && !c.registro_id && c.cliente_nombre) return (await rpc<{ mensaje: string }>('conta_crm_wa_escribir', { p: { conversacion: c.id, texto } })).mensaje
   if (!c.registro_id) throw new Error('Esta conversación aún no tiene ficha: no se puede contestar desde Nexo.')
   // CRM P4 · Con copias (CC o CCO), por la función que las deja en la cola junto con el correo.
   if (c.canal === 'correo' && copias && (copias.cc.length || copias.cco.length)) {

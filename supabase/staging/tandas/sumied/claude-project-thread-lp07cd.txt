@@ -1,0 +1,3 @@
+# wapl · escribir primero por WhatsApp; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261226T1720_lp07cd_wapl_plantillas_whatsapp.sql
+supabase/staging/sql/20261226_wapl_plantillas_whatsapp_prueba.sql

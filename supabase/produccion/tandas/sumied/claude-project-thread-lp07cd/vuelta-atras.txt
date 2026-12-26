@@ -1,0 +1,3 @@
+# WAPL · la vuelta atrás: la función de antes y sin las nuevas.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lp07cd.sql
+supabase/vuelta-atras/20261226T1720_lp07cd_wapl_plantillas_whatsapp.down.sql

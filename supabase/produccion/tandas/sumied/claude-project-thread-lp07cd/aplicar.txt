@@ -1,0 +1,7 @@
+# WAPL · Escribir primero al cliente por WhatsApp, con plantillas aprobadas por Meta. Rama claude/project-thread-lp07cd. Se ensaya y se
+# aplica desde main, antes de fusionar.
+#   1720  AÑADE una tabla, nueve funciones y dos disparadores; CAMBIA, con su respaldo, _conta_crm_canal_ficha: un cliente del despacho que
+#         contesta ya no abre un prospecto nuevo. No cambia ninguna fila al aplicarla y no manda nada, ni a Meta ni a nadie.
+#   Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lp07cd.sql
+supabase/migrations/20261226T1720_lp07cd_wapl_plantillas_whatsapp.sql

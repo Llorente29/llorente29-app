@@ -1,0 +1,21 @@
+{
+ "_que": "WAPL (1720) · plantillas de WhatsApp. Añade una tabla, nueve funciones y dos disparadores; cambia _conta_crm_canal_ficha con su respaldo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T17:00Z",
+ "tanda": {
+  "supabase/migrations/20261226T1720_lp07cd_wapl_plantillas_whatsapp.sql": "5153dfe36434276ee82acc621f86d43f"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_crm_canal_ficha(uuid,text,text,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
