@@ -2,7 +2,7 @@
  "_que": "LGC1 · La lectura de GoCardless repasa «Revisada al decidir» una vez por guardado · contexto medido en SOLO LECTURA en producción el 26/12/2026. Añade una función y un disparador por guardado en conta_cobro_cliente (1.034 filas) y pone condición al que ya había por ficha. No escribe filas. Nada en el camino del pedido; nada va a clientes ni a GoCardless.",
  "medido": "2026-12-26T05:54Z",
  "tanda": {
-  "supabase/migrations/20261226T0700_x0jylo_lgc1_lectura_gocardless_una_vez.sql": "6a7c8a7e64dbc37883bbd9a4a682f7a6"
+  "supabase/migrations/20261226T0700_x0jylo_lgc1_lectura_gocardless_una_vez.sql": "549594337d867571a35f8eba07676810"
  },
  "contexto": { "tablas": ["public.conta_cobro_cliente"], "funciones": [], "filas": {"public.conta_cobro_cliente": 1034}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }

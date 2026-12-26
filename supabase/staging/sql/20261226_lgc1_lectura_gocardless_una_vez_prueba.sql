@@ -56,7 +56,7 @@ end $$;
 -- Lo que hace la lectura: guardar de una vez todas las fichas atadas, igual que estaban (upsert por company_id, party_id).
 create function pg_temp.lectura() returns void language sql as $$
   insert into public.conta_cobro_cliente (company_id, party_id, account_id, gc_cliente_id, gc_casado_por, updated_at, updated_by_name)
-  select c.company_id, c.party_id, c.account_id, c.gc_cliente_id, c.gc_casado_por, now(), 'GoCardless' from public.conta_cobro_cliente c
+  select c.company_id, c.party_id, c.account_id, c.gc_cliente_id, c.gc_casado_por, clock_timestamp(), 'GoCardless' from public.conta_cobro_cliente c
    where c.company_id = (select v::uuid from _lgc1 where k = 'empresa')
   on conflict (company_id, party_id) do update set account_id = excluded.account_id, gc_cliente_id = excluded.gc_cliente_id,
     gc_casado_por = excluded.gc_casado_por, updated_at = excluded.updated_at, updated_by_name = excluded.updated_by_name;
@@ -78,6 +78,10 @@ declare v_antes text := current_setting('lgc1.antes'); v_ahora text;
 begin
   if v_antes not like '%3/3001 %' then raise exception 'PRUEBA LGC1 · 1: con lo de antes la 3001 no quedaba revisada: la prueba no prueba nada (%).', v_antes; end if;
   if pg_temp.revisadas() <> 'ninguna' then raise exception 'PRUEBA LGC1 · 1: ya había revisiones antes de la lectura (%).', pg_temp.revisadas(); end if;
+  -- Otra cosa de una ficha que ya firmó la lectura (el medio del trabajo extra) no es la lectura: no revisa nada, como antes.
+  update public.conta_cobro_cliente set updated_by_name = 'GoCardless' where company_id = (select v::uuid from _lgc1 where k = 'empresa');
+  update public.conta_cobro_cliente set medio_extra = medio_extra where company_id = (select v::uuid from _lgc1 where k = 'empresa');
+  if pg_temp.revisadas() <> 'ninguna' then raise exception 'PRUEBA LGC1 · 1: cambiar otra cosa de la ficha deja facturas revisadas (%).', pg_temp.revisadas(); end if;
   perform pg_temp.lectura();
   v_ahora := pg_temp.revisadas();
   if v_ahora <> v_antes then raise exception 'PRUEBA LGC1 · 1: no son las mismas. Antes: %. Ahora: %.', v_antes, v_ahora; end if;

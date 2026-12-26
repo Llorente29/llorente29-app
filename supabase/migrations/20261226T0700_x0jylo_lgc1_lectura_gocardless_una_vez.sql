@@ -11,6 +11,7 @@
 --   · las fichas que la lectura guarda sin cambiar su enlace ni su código se repasan juntas, con un disparador por sentencia: las mismas
 --     facturas (las mandadas y las de Contasimple, este mes y el anterior), cada una una vez, con la misma _conta_factura_revisar_por_decision.
 -- No escribe ninguna fila al aplicarse. No toca cobros, cuotas, importes ni clientes; no habla con GoCardless ni con Cegid. Nada en el camino del pedido.
+-- Si algún día se deshace la 20261130T2340 (R23r), antes hay que deshacer ésta: usa sus funciones.
 -- Vuelta atrás: supabase/vuelta-atras/20261226T0700_x0jylo_lgc1_lectura_gocardless_una_vez.down.sql
 
 create or replace function public._conta_factura_revision_lectura_gc_tg()
@@ -24,7 +25,7 @@ begin
       join viejas v on v.company_id = n.company_id and v.party_id = n.party_id
       join public.conta_cobro_cliente c on c.company_id = n.company_id and c.codigo_cliente is not null
                                        and (c.party_id = n.party_id or c.codigo_cliente = n.codigo_cliente)
-     where n.updated_by_name = 'GoCardless'
+     where n.updated_by_name = 'GoCardless' and n.updated_at is distinct from v.updated_at  -- la lectura pone siempre la hora; otro cambio en una ficha que ya firmó, no
        and (n.gc_cliente_id, n.gc_casado_por, n.codigo_cliente) is not distinct from (v.gc_cliente_id, v.gc_casado_por, v.codigo_cliente)
   ), f as materialized (
     -- Las facturas con líneas mandadas, de los meses que aún se facturan (el de antes y éste).
