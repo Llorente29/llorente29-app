@@ -60,6 +60,7 @@ import { TraidaSolaErp10 } from '@/modules/conta/libros/TraidaSolaErp10'
 import { CambiosErp10 } from '@/modules/conta/libros/CambiosErp10'
 import { TraerLoNuevo } from '@/modules/conta/libros/TraerLoNuevo'
 import { SalidaLibroIngresos } from '@/modules/conta/libros/SalidaLibroIngresos'
+import { textoDeErp10 } from '@/modules/conta/lib/errorBase'
 
 function bajar(bytes: ArrayBuffer | Uint8Array, nombre: string, tipo: string) {
   const url = URL.createObjectURL(new Blob([bytes as BlobPart], { type: tipo }))
@@ -505,7 +506,7 @@ export function SalidaErp10() {
           {lineaX36.resolver && <> <Link className="cx-enlace" to={rutaFacturasCuotas(L.companyId, mes.slice(0, 7))}>Resolverlos en «Facturas del mes»</Link></>}
         </div>
       )}
-      {paso === 1 && x36.error && <div className="cxe-aviso-linea" role="note">No se ha podido mirar si el mes cuadra con la relación de cobros y facturas: {x36.error}</div>}
+      {paso === 1 && x36.error && <div className="cxe-aviso-linea" role="note">No se ha podido mirar si el mes cuadra con la relación de cobros y facturas: {textoDeErp10(x36.error)}</div>}
       {paso === 1 && s && avisoSacar && (
         <div className="cxe-aviso-linea cxe-sacar-falta" role="note">
           {avisoSacar}
@@ -518,7 +519,7 @@ export function SalidaErp10() {
           {/* X38 · A qué empresa de ERP10 va, bien a la vista: el código (el de Ajustes) y el nombre que le da ERP10. */}
           <p className="cxe-confirmar-empresa" data-prueba="empresa-erp10">
             {empresaErp10.datos ? <>Empresa de ERP10: <strong>{empresaEnPalabras(empresaErp10.datos).replace(/^empresa /, '')}</strong></>
-              : empresaErp10.error ? <>No se ha podido entrar en ERP10 para ver a qué empresa va: {empresaErp10.error}</>
+              : empresaErp10.error ? <>No se ha podido entrar en ERP10 para ver a qué empresa va: {textoDeErp10(empresaErp10.error)}</>
               : 'Mirando a qué empresa de ERP10 va…'}
           </p>
           {empresaErp10.datos?.pruebas && (
@@ -536,7 +537,7 @@ export function SalidaErp10() {
             conPdf: aSacar.length > 0 && aSacar.every((x) => x.clase === 'emitida' && x.pdf === true),
           })}</p>
           {intercalados.datos && <p className="cxe-aviso-linea" data-prueba="intercalados-erp10">{intercalados.datos}</p>}
-          {intercalados.error && <p className="cx-ayuda">No se ha podido mirar si en ERP10 hay asientos de este mes metidos a mano: {intercalados.error}. Lo que ya esté en ERP10 se mira igual, una a una, antes de escribir.</p>}
+          {intercalados.error && <p className="cx-ayuda">No se ha podido mirar si en ERP10 hay asientos de este mes metidos a mano: {textoDeErp10(intercalados.error)}. Lo que ya esté en ERP10 se mira igual, una a una, antes de escribir.</p>}
           {nPorExcel > 0 && <p className="cx-ayuda">{nPorExcel === 1 ? 'Una factura sale con el Excel' : `${nPorExcel} facturas salen con el Excel`} (recibidas con una retención que no es del 1 % ni del 15 %, intracomunitarias, de fuera de la UE, con inversión del sujeto pasivo y retención, o con más de tres tipos de IVA).</p>}
           {nDiasPorExcel > 0 && <p className="cx-ayuda">{nDiasPorExcel === 1 ? 'Un día del TPV sale con el Excel' : `${nDiasPorExcel} días del TPV salen con el Excel`}: no se ha podido armar su factura o su cobro.</p>}
           {diasQueNoSalen.length > 0 && <p className="cx-ayuda">{diasQueNoSalen.length === 1 ? 'Un día del TPV no sale' : `${diasQueNoSalen.length} días del TPV no salen`}, ni por la conexión ni con el Excel: {diasQueNoSalen.slice(0, 3).map((x) => `${x.quien}, ${x.fecha.slice(8, 10)}/${x.fecha.slice(5, 7)} (${x.porque.replace(/\.$/, '')})`).join('; ')}{diasQueNoSalen.length > 3 ? `; y ${diasQueNoSalen.length - 3} más, en «Lo que hay que mirar»` : ''}.</p>}
@@ -547,7 +548,7 @@ export function SalidaErp10() {
           </div>
         </div>
       )}
-      {datos.error && <div className="cxe-estado cxe-mal" role="alert">No se ha podido leer lo que sale: {datos.error} <button type="button" className="cxe-enlace" onClick={datos.recargar}>Reintentar</button></div>}
+      {datos.error && <div className="cxe-estado cxe-mal" role="alert">No se ha podido leer lo que sale: {textoDeErp10(datos.error)} <button type="button" className="cxe-enlace" onClick={datos.recargar}>Reintentar</button></div>}
       {!s && !datos.error && <div className="cxe-cuerpo" aria-busy="true" aria-label="Leyendo lo que sale"><div className="cxe-izq"><Hueso alto={200} /></div><div className="cxe-der" /></div>}
 
       {s && paso === 1 && (
