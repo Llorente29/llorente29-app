@@ -47,13 +47,13 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   await expect(prota).toContainText('−787 €')
   await expect(prota).toContainText('Vigilar · ≥ +8 % al año')
   await expect(page.getByText('Ahora · 6 de 7')).toBeVisible()
-  // INDCR · La cuota sale de los conceptos fijos de cada ficha y suma lo emitido desde Sumied: la pega, en una línea, con
+  // INDCR · La cuota sale de las cuotas de Sumied (GoCardless) y suma lo emitido desde Sumied: la pega, en una línea, con
   // los clientes sin ficha del mes; y el aviso «En pruebas» sigue, diciendo qué falta (el contraste de noviembre con QBO).
-  await expect(prota).toContainText('Los conceptos fijos son los de hoy: la cuota de meses pasados se calcula con la cuota actual de cada cliente.')
-  await expect(prota).toContainText('5 clientes facturados este mes no tienen conceptos fijos en su ficha (1.680 €): cuentan como no recurrentes.')
+  await expect(prota).toContainText('La cuota sale de las cuotas de Sumied (las de GoCardless), sin IVA y con su fecha de alta: la de meses pasados usa las cuotas de hoy.')
+  await expect(prota).toContainText('5 clientes facturados este mes no tienen cuota en Sumied (1.680 €): cuentan como no recurrentes.')
   // Y C5 dice cuánto de lo no recurrente es de clientes sin ficha (ficha sin leer o vacía): no lo infla en silencio.
-  await expect(page.getByRole('article', { name: 'Ingresos no recurrentes' })).toContainText('18.500 € de 5 clientes sin ficha')
-  await expect(prota).toContainText('y lo emitido desde Sumied · conceptos fijos de cada ficha')
+  await expect(page.getByRole('article', { name: 'Ingresos no recurrentes' })).toContainText('18.500 € de 5 clientes sin cuota en Sumied')
+  await expect(prota).toContainText('y lo emitido desde Sumied · cuotas de Sumied (GoCardless)')
   await expect(page.locator('.ind-pruebas')).toContainText('Falta comprobar con QBO que noviembre cuadra con lo emitido')
 
   // Las seis tarjetas, cada una con su umbral escrito.
@@ -77,11 +77,14 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   await page.setViewportSize({ width: tamano.width, height: info.project.name === 'ordenador' ? 1900 : 3400 })
   if (info.project.name === 'ordenador') {
     await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-cuota-claro-1440.png' })
+    // «Claro / Oscuro» solo se ve con el menú desplegado: se despliega al poner el ratón encima.
+    await lado.hover()
     await page.getByRole('radio', { name: 'Oscuro' }).click()
     // El menú anima su fondo (transition de la piel, 0,12 s): la captura, cuando ha acabado.
     await page.mouse.move(720, 10)
     await page.waitForTimeout(400)
     await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-cuota-oscuro-1440.png' })
+    await lado.hover()
     await page.getByRole('radio', { name: 'Claro' }).click()
   } else {
     await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-cuota-movil.png' })
