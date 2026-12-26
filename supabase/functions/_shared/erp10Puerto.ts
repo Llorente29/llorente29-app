@@ -9,7 +9,7 @@ import { carpetaDe, type BaseCruda } from './erp10DesdeLaBase.ts'
 import { marcarIspInterior } from './erp10IspInterior.ts'
 import { contenidoDeAsiento, huellaAsiento } from './erp10Huella.ts'
 import { todas } from './erp10LibroLeer.ts'
-import { numeroErp10, type Envio, type ParteEnviada, type PuertoEscribir, type Subclase } from './erp10Escribir.ts'
+import { numeroErp10, OTRO_ABONO, type Envio, type ParteEnviada, type PuertoEscribir, type Subclase } from './erp10Escribir.ts'
 import type { Probada, PuertoApuntar } from './erp10Sacar.ts'
 
 // deno-lint-ignore no-explicit-any
@@ -86,6 +86,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       altaFactura: (fd) => c.cliente.altaFactura(fd),
       facturaSuelta: (e, s, d) => c.cliente.facturaSuelta(e, s, d),
       asientoSuelto: (e, s, d) => c.cliente.asientoSuelto(e, s, d),
+      corregirAsiento: (ap) => c.cliente.corregirAsiento(ap),
       series: () => c.cliente.series(),
       subirDocumento: (d) => c.cliente.subirDocumento(d),
       apuntesDelMes: (m) => c.cliente.apuntesDelMes(m),
@@ -136,9 +137,12 @@ export async function soltarTurno(srv: Db, companyId: string, turno: string): Pr
  * Se libera como la prueba de una clase: al dar por igualado en el paso 3 después de esa.
  */
 export async function rectificativaSinMirar(srv: Db, o: { accountId: string; companyId: string; clase: 'emitida' | 'recibida' }): Promise<string | null> {
-  const { data, error } = await srv.from('conta_erp10_envio').select('por_mirar, creado_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
+  let q = srv.from('conta_erp10_envio').select('por_mirar, creado_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
     // R16b · Sin mirar el estado: la devolución de un día que se cortó después también cuenta.
-    .eq('clase', o.clase).not('por_mirar', 'is', null).order('creado_en', { ascending: false }).limit(1)
+    .eq('clase', o.clase).not('por_mirar', 'is', null)
+  // FRC2 · Una recibida con retención o con inversión del sujeto pasivo por mirar no para a los abonos: solo a las suyas (subclaseProbada).
+  if (o.clase === 'recibida') q = q.like('por_mirar', `%${OTRO_ABONO}%`)
+  const { data, error } = await q.order('creado_en', { ascending: false }).limit(1)
   if (error) throw new Error(`no se ha podido mirar cómo quedaron ${o.clase === 'emitida' ? 'las rectificativas' : 'los abonos'} en ERP10: ${error.message}`)
   const ultima = ((data ?? []) as { por_mirar: string; creado_en: string }[])[0]
   if (!ultima) return null

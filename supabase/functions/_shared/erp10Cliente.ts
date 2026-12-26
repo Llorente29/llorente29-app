@@ -126,12 +126,17 @@ export function tokenDeLaEmpresa(guardado: string): { cod: string; token: string
 // de estimación que ya están en ERP10 (la API no tiene DELETE: lo que entra se corrige, no se borra).
 const ESCRITURAS: Record<string, 'POST' | 'PUT'> = {
   '/api/subcuentas/add': 'POST', '/api/facturas/add': 'POST', '/api/facturas/upload': 'POST', '/api/apuntes/add': 'POST',
+  // FRC2 (26/12, medido en la C0009 con el sí de Julio): corregir el asiento que ERP10 ha hecho mal de una factura que acaba de mandar Sumied.
+  '/api/apuntes/update': 'PUT',
   '/api/facturasestimaciones/add/emitida': 'POST', '/api/facturasestimaciones/uploademitida': 'POST',
   '/api/facturasestimaciones/add/recibida': 'POST', '/api/facturasestimaciones/uploadrecibida': 'POST',
   '/api/facturasestimaciones/update/emitida': 'PUT', '/api/facturasestimaciones/update/recibida': 'PUT',
   // API3 (19/12): otros ingresos y otros gastos, y bienes de inversión (inmovilizados). Sin DELETE ni PUT: lo que entra no se borra.
   '/api/otros/add/ingreso': 'POST', '/api/otros/add/gasto': 'POST', '/api/facturasestimaciones/add/inmovilizado': 'POST',
 }
+
+/** FRC2 · Ningún asiento de antes de este día se corrige en ERP10. */
+export const CORRIGE_DESDE = 20261001
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const esLocal = (b: string) => /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(b)
@@ -595,6 +600,17 @@ export class ClienteErp10 {
     const j = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null
     if (!j || !(Number(j.Documento) > 0)) throw new ErrorErp10('ERP10 ha contestado al alta del asiento sin el número de documento', r.status)
     return j
+  }
+  /**
+   * FRC2 · Cambia un asiento que ya está, por su número (ApunteSimplificado). Solo del 01/10/2026 en adelante (Julio, 23/12: lo
+   * presentado no se toca) y solo si cuadra. Quien llama comprueba antes que es el de una factura que ha mandado Sumied.
+   */
+  async corregirAsiento(ap: { Ejercicio: string; Serie: string; Documento: number; Fecha: number; Descripcion?: string; Detalles: { Linea: number; Cuenta: string; Debe: number; Haber: number; Descripcion?: string }[] }): Promise<void> {
+    if (!(ap.Documento > 0) || !(ap.Fecha >= CORRIGE_DESDE)) throw new FrenoErp10('Ese asiento de ERP10 no se corrige por aquí: solo los del 01/10/2026 en adelante.')
+    if (ap.Detalles.length < 2 || Math.round(ap.Detalles.reduce((t, l) => t + l.Debe - l.Haber, 0) * 100) !== 0) throw new FrenoErp10('El asiento corregido no cuadra: no se manda.')
+    await this.asegurarToken()
+    const r = await this.llamar('PUT', '/api/apuntes/update', undefined, ap)
+    if (r.status !== 200) throw new ErrorErp10(`ERP10 no ha corregido el asiento (${r.status}): ${motivoDe(r.json, r.txt)}`, r.status)
   }
   /** Sube el PDF de una factura que ya está (DatosDocumento: el archivo en base64). */
   async subirDocumento(d: { Ejercicio: string; Serie: string; Documento: number; NombreArchivo: string; Archivo: string }): Promise<{ status: number; motivo: string | null }> {

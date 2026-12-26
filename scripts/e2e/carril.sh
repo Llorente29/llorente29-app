@@ -28,7 +28,7 @@
 # Entorno: DB_URL; CARRIL_DIR (por defecto $RUNNER_TEMP/carril); CARRIL_YO (quién:
 # «run 123 · trozo 2/4 · conta/b02…», sale en pg_stat_activity); CLAVE_PRUEBAS
 # (clonar). Opcionales: PSQL, CARRIL_MAX (2), y lo que espera cada uno, en
-# minutos: CARRIL_ESPERA_MIN (15: a que quede un carril libre), CARRIL_BARRERA_MIN
+# minutos: CARRIL_ESPERA_MIN (55: a que quede un carril libre), CARRIL_BARRERA_MIN
 # (20: un fichero, a que acabe de aplicarse algo) y CARRIL_MIGRAR_MIN (15: la
 # aplicación, a que acaben los ficheros en marcha). Nadie espera para siempre:
 # al acabarse su espera falla en rojo diciendo quién tiene lo que esperaba.
@@ -36,9 +36,9 @@
 # EL TOPE (W02, 17/10). CARRIL_MAX es cuántos trozos corren A LA VEZ en todo
 # staging, de todas las ramas. Con 4 a la vez la Micro se satura (ocupación
 # p95 2.312 ms/s contra 578 con 2; run 484) y las pruebas caen por tiempo, cada
-# vuelta unas. El que llega con los carriles cogidos espera su turno. En el
-# workflow sale de la variable del repositorio E2E_CARRILES (vacía = 2): si
-# staging pasa a Small, se pone a 4 allí, sin tocar el código.
+# vuelta unas. El que llega con los carriles cogidos espera su turno. Va escrito
+# en el workflow (26/12: con la variable E2E_CARRILES en 4, la base se reiniciaba
+# de 3 a 8 veces cada mañana; ver EL TOPE en e2e-staging-conta.yml).
 #
 # CÓMO SE CIERRA.
 #   · El CARRIL (06/12): es de quien está en e2e_carril.dueno
@@ -317,6 +317,9 @@ candidatos() {
 }
 
 coger() {
+  # Con 2 carriles y la entera en uno, la cola de los PR pasa de 15 min: se
+  # espera el turno en vez de salir en rojo (26/12). El paso del workflow, 60.
+  local ESPERA_MIN=${CARRIL_ESPERA_MIN:-55}
   local t0 n previo got lista cola=0
   t0=$(date +%s)
   cat /proc/sys/kernel/random/uuid > "$CARRIL_DIR/token"

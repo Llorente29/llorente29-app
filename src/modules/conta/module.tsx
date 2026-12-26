@@ -150,6 +150,8 @@ import RentaInicioPage from '@/modules/conta/renta/inicio/InicioPage'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import NotificacionesPage from '@/modules/conta/notificaciones/NotificacionesPage'
 import SemaforoPage from '@/modules/conta/despacho/SemaforoPage'
+import GruposPage from '@/modules/conta/grupos/GruposPage'
+import InformeGrupoPage from '@/modules/conta/grupos/InformeGrupoPage'
 import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
 import InmovilizadoPage from '@/modules/conta/estimacion/InmovilizadoPage'
 import Ajustes130Page from '@/modules/conta/estimacion/Ajustes130Page'
@@ -455,6 +457,10 @@ export const contaModule: ModuleDefinition = {
     // NOT1 (24/12) · El buzón de notificaciones oficiales de todos los clientes.
     { path: 'despacho/notificaciones', element: enMarco(<NotificacionesPage />, '') },
     { path: 'despacho/semaforo-autonomos', element: enMarco(<SemaforoPage />, '') },
+    // GRE1 (26/12) · Los grupos de empresas y sus informes juntos: de todos (Clientes) y el de la empresa abierta (Contabilidad).
+    { path: CONTA.rutas.grupos, element: enMarco(<GruposPage />, '') },
+    { path: CONTA.rutas.gruposInformes, element: enMarco(<InformeGrupoPage key="todos" />, '') },
+    { path: CONTA.rutas.informeGrupo, element: enMarco(<InformeGrupoPage key="empresa" deLaEmpresa />, '') },
     { path: '*', element: <Portada /> },
   ],
   sidebar: {
