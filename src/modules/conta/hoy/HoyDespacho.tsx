@@ -1,8 +1,7 @@
 // src/modules/conta/hoy/HoyDespacho.tsx
 //
-// Paso 2 de Sumied (20/12) · «Hoy», del despacho entero (lienzo «El despacho que se hace solo», tablero 2). Solo con la
-// barra clara encendida (`sumied_barra`, SegunBarra en module.tsx) y, desde el 21/12, con la cinta (`sumied_cinta`); sin ninguna, el Inicio de siempre.
-// Con la barra, el Inicio de siempre de la empresa activa sigue a un clic («Ver el inicio de … como siempre»).
+// Paso 2 de Sumied (20/12) · «Hoy», del despacho entero (lienzo «El despacho que se hace solo», tablero 2). Con la
+// cinta o con el menú nuevo (SegunCinta en module.tsx); sin ellos, el Inicio de siempre.
 //
 // De arriba abajo, como el lienzo:
 //   · el día y los clientes; el titular («Desde ayer he hecho N cosas; te quedan M por aprobar») y «Añadir»;
@@ -95,7 +94,6 @@ export default function HoyDespacho() {
           </h1>
         </div>
         <div className="sh-acciones">
-          {activa && <Link className="sh-enlace" to="?piel=siempre" data-prueba="hoy-como-siempre">Ver el inicio de {activa.nombre} como siempre</Link>}
           <Anadir />
         </div>
       </section>

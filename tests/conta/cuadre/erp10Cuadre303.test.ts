@@ -55,6 +55,12 @@ describe('303 según ERP10', () => {
     const c = casillas303Libro([], [rec({ tramos: t }), rec({ tipoFactura: 5, tramos: t }), rec({ tipoFactura: 7, tramos: t })], 2026, 4)
     expect(c).toEqual({ '28': 2000, '29': 420, '10': 1000, '11': 210, '36': 1000, '37': 210, '12': 1000, '13': 210 })
   })
+  it('ALT8e: la 8 es intracomunitaria y la 11, inversión del sujeto pasivo: se declaran, no solo se deducen', () => {
+    const t = [{ base: 1000, pct: 2100, cuota: 210, recargo: 0 }]
+    expect(casillas303Libro([], [rec({ tipoFactura: 8, tramos: t })], 2026, 4)).toEqual({ '10': 1000, '11': 210, '36': 1000, '37': 210 })
+    expect(casillas303Libro([], [rec({ tipoFactura: 11, tramos: t })], 2026, 4)).toEqual({ '12': 1000, '13': 210, '28': 1000, '29': 210 })
+    expect(casillas303Libro([], [rec({ tipoFactura: 6, tramos: t })], 2026, 4)).toEqual({ '28': 1000, '29': 210 })
+  })
   it('[27], [45] y [46] como las suma Sumied', () => {
     const c = conTotales303({ '09': 2100, '11': 210, '29': 100, '37': 50 })
     expect(c['27']).toBe(2310); expect(c['45']).toBe(150); expect(c['46']).toBe(2160)

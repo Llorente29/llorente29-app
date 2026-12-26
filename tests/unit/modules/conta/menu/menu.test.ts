@@ -159,10 +159,10 @@ describe('Menú nuevo · los detalles', () => {
   it('las letras de la empresa', () => {
     expect(['Talleres Ficticio, S.L.', 'Ñandú', '', null].map(letrasDeEmpresa)).toEqual(['TF', 'Ñ', '·', '·'])
   })
-  it('los marcos: el menú nuevo va antes que la barra, la cinta y el núcleo', () => {
+  it('los marcos: el menú nuevo va antes que la cinta y el núcleo', () => {
     const txt = readFileSync('src/modules/conta/nucleo/MarcoSegun.tsx', 'utf8')
     const menu = txt.indexOf('if (menuNuevo) return <MarcoMenu>')
     expect(menu).toBeGreaterThan(txt.indexOf('if (enPestana) return'))
-    expect(menu).toBeLessThan(txt.indexOf("if (barra === 'barra')"))
+    expect(menu).toBeLessThan(txt.indexOf("if (piel === 'cinta')"))
   })
 })

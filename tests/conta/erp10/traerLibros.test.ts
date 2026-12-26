@@ -2,7 +2,7 @@
 // ERP10 y una base simulados. Datos inventados (T11).
 
 import { describe, expect, it } from 'vitest'
-import { DOCS_POR_PASADA, ejerciciosQueSeMiran, mensajeDe, traerLibros, YaApuntado, type ReservaLibros } from '../../../supabase/functions/_shared/erp10TraerLibros'
+import { DOCS_POR_PASADA, ejerciciosConPermiso, ejerciciosQueSeMiran, mensajeDe, traerLibros, YaApuntado, type ReservaLibros } from '../../../supabase/functions/_shared/erp10TraerLibros'
 import { NoSePudo, type LectorErp10, type Rpc } from '../../../supabase/functions/_shared/erp10TraerSola'
 
 type Fila = Record<string, unknown>
@@ -11,7 +11,7 @@ const recibida = (Numero: number, x: Fila = {}) => ({ ...emitida(Numero), Numero
 const BIEN = { Codigo: 7, Denominacion: 'MESA INVENTADA', FechaDisposicion: 20261201, PrecioCompra: 500, PorcentAmortizacionAnual: 10 }
 const LIBROS: Record<string, string> = { '/api/facturasestimaciones/emitidas': 'emitida', '/api/facturasestimaciones/recibidas': 'recibida', '/api/otros/ingresos': 'otro_ingreso', '/api/otros/gastos': 'otro_gasto' }
 
-function montar(x: { libros?: Record<string, Fila[]>; bienes?: Fila[]; conocidas?: string[]; firmas?: Record<string, string>; entera?: boolean; falla?: string; meter?: (c: string) => string; hoy?: string; listos?: (c: string[]) => string[] } = {}) {
+function montar(x: { libros?: Record<string, Fila[]>; bienes?: Fila[]; conocidas?: string[]; firmas?: Record<string, string>; entera?: boolean; falla?: string; meter?: (c: string) => string; permisos?: ReservaLibros['permisos']; hoy?: string; listos?: (c: string[]) => string[] } = {}) {
   const rutas: string[] = [], llamadas: { fn: string; args: Fila }[] = []
   const de = (ruta: string) => LIBROS[ruta.split('?')[0]]
   const filas = (ruta: string) => x.libros?.[de(ruta)] ?? []
@@ -36,7 +36,7 @@ function montar(x: { libros?: Record<string, Fila[]>; bienes?: Fila[]; conocidas
     if (fn.endsWith('_meter')) { const e = x.meter?.(String(args.p_clave)) ?? 'entrado'; if (e === 'peta') throw new NoSePudo('La base no ha podido.'); return { estado: e } as T }
     return null as T
   }
-  const reserva: ReservaLibros = { company_id: 'e', account_id: 'c', modo: 'encendido', firmas: x.firmas ?? {}, entera: x.entera ?? false }
+  const reserva: ReservaLibros = { company_id: 'e', account_id: 'c', modo: 'encendido', firmas: x.firmas ?? {}, entera: x.entera ?? false, ...(x.permisos ? { permisos: x.permisos } : {}) }
   const pasar = (hayTiempo: (p: 'libro' | 'documento') => boolean = () => true) => traerLibros({ erp, rpc, reserva, hoy: x.hoy ?? '2026-12-22', codigo: '00022', hayTiempo,
     actividades: async () => [{ id: 'act', iae: '2_799', descripcion: 'INVENTADA', viva: true, numeroErp10: 1 }] })
   return { rutas, llamadas, pasar, a: (fn: string) => llamadas.filter((l) => l.fn.endsWith(fn)).map((l) => l.args) }
@@ -119,6 +119,26 @@ describe('una pasada', () => {
     const m = montar({ hoy: '2027-01-10', libros: { recibida: [recibida(9)] } })
     await m.pasar()
     expect(m.a('_acabar')[0].p_firmas).toMatchObject({ 'recibida|2026': '1/9', 'recibida|2027': '0/0' })
+  })
+})
+
+describe('PER1 · un trimestre pasado con permiso', () => {
+  const permisos = [{ ejercicio: 2025, trimestre: 3, tipos: ['emitida'] }]
+  const de2025 = (n: number, Fecha: number) => emitida(n, { Ejercicio: 2025, Fecha })
+  it('mira ese libro de ese ejercicio y mete solo lo de ese trimestre; lo demás ni se apunta ni se da por resuelto', async () => {
+    const m = montar({ permisos, firmas: QUIETO, libros: { emitida: [de2025(1, 20250630), de2025(2, 20250701), de2025(3, 20250930), de2025(4, 20251001)] } })
+    expect(await m.pasar()).toMatchObject({ entrados: 2, esperan: 2 })
+    expect(m.a('_meter').map((a) => a.p_clave)).toEqual(['emitida|2025|1|2', 'emitida|2025|1|3'])
+    expect((m.a('_vistos')[0].p_docs as { clave: string }[]).map((d) => d.clave)).toEqual(['emitida|2025|1|2', 'emitida|2025|1|3'])
+    expect(m.a('_acabar')[0]).toMatchObject({ p_leidos: ['emitida|2025'], p_abiertas: ['emitida|2025|1|1', 'emitida|2025|1|2', 'emitida|2025|1|3', 'emitida|2025|1|4'] })
+    expect(m.rutas.filter((r) => r.includes('Ejercicio eq 2025')).every((r) => r.includes('/emitidas'))).toBe(true)
+  })
+  it('sin permiso, 2025 no se mira; y un permiso del año en curso no añade ejercicios', async () => {
+    const m = montar({ firmas: QUIETO, libros: { emitida: [de2025(2, 20250701)] } })
+    await m.pasar()
+    expect(m.rutas.some((r) => r.includes('Ejercicio eq 2025'))).toBe(false)
+    expect(ejerciciosConPermiso('2026-12-26', [{ ejercicio: 2026, trimestre: 2, tipos: ['emitida'] }])).toEqual([])
+    expect(ejerciciosConPermiso('2026-12-26', undefined)).toEqual([])
   })
 })
 

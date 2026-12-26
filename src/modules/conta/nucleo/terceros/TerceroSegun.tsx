@@ -13,17 +13,17 @@ import { useIsMobile } from '@/shell/useIsMobile'
 import { cualMarco, useNucleoEncendido } from '@/modules/conta/nucleo/interruptor'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { FichaTercero } from './FichaTercero'
-import { NucleoEnBarra } from '@/modules/conta/barra/NucleoEnBarra'
-import { useNucleoEnBarra } from '@/modules/conta/barra/interruptor'
+import { NucleoEnCinta } from '@/modules/conta/cinta360/NucleoEnCinta'
+import { useNucleoEnCinta } from '@/modules/conta/cinta360/interruptor'
 import { esCliente } from './servicio'
 
 export function ProveedorSegun({ hoy }: { hoy: ReactNode }) {
   const movil = useIsMobile()
   const encendido = useNucleoEncendido()
   const { supplierId = '' } = useParams()
-  const barra = useNucleoEnBarra()
-  // Paso 3 de Sumied (21/12) · Con la barra clara, la del núcleo dentro de NucleoEnBarra (no la de antes).
-  if (barra) return <NucleoEnBarra><FichaTercero key={supplierId} tipo="proveedor" id={supplierId} /></NucleoEnBarra>
+  const enCinta = useNucleoEnCinta()
+  // Paso 3 de Sumied (21/12) · Con la cinta, la del núcleo dentro de NucleoEnCinta (no la de antes).
+  if (enCinta) return <NucleoEnCinta><FichaTercero key={supplierId} tipo="proveedor" id={supplierId} /></NucleoEnCinta>
   if (cualMarco({ encendido, movil }) !== 'nucleo') return <>{hoy}</>
   return <FichaTercero key={supplierId} tipo="proveedor" id={supplierId} />
 }
@@ -33,10 +33,10 @@ export function ClienteSegun({ hoy }: { hoy: ReactNode }) {
   const encendido = useNucleoEncendido()
   const { partyId = '' } = useParams()
   const { accountId } = useCuentaConta()
-  const barra = useNucleoEnBarra()
-  // Paso 3 de Sumied (21/12) · Con la barra clara, la del núcleo dentro de NucleoEnBarra (no la de antes).
-  const nucleo = barra || cualMarco({ encendido, movil }) === 'nucleo'
-  const envolver = (x: ReactNode) => (barra ? <NucleoEnBarra>{x}</NucleoEnBarra> : x)
+  const enCinta = useNucleoEnCinta()
+  // Paso 3 de Sumied (21/12) · Con la cinta, la del núcleo dentro de NucleoEnCinta (no la de antes).
+  const nucleo = enCinta || cualMarco({ encendido, movil }) === 'nucleo'
+  const envolver = (x: ReactNode) => (enCinta ? <NucleoEnCinta>{x}</NucleoEnCinta> : x)
   const [es, setEs] = useState<{ id: string; cliente: boolean } | null>(null)
   useEffect(() => {
     if (!nucleo || !accountId || partyId === 'nuevo') return

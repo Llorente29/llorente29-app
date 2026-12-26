@@ -30,7 +30,7 @@ export const FueraDeLaPiel = createContext(false)
 
 /**
  * 21/12 (Julio, «todas las pantallas al diseño nuevo») · Dentro de la cinta verde, las pantallas del núcleo van siempre con
- * la piel nueva, elija lo que elija la persona para el marco del núcleo: es el diseño de esa plantilla. Lo pone NucleoEnBarra.
+ * la piel nueva, elija lo que elija la persona para el marco del núcleo: es el diseño de esa plantilla. Lo pone NucleoEnCinta.
  */
 export const ConLaPielSiempre = createContext(false)
 

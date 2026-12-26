@@ -156,7 +156,7 @@ export const CONTA = {
     inicio: 'inicio',
     /** V02 · Inicio › Documentos (tablero 19): la puerta por la que entra todo. */
     puerta: 'inicio/documentos',
-    /** Paso 3 de Sumied (20/12) · La Bandeja única: lo que espera el sí de la persona, de todos los clientes (solo con la barra clara). */
+    /** Paso 3 de Sumied (20/12) · La Bandeja única: lo que espera el sí de la persona, de todos los clientes (solo con la cinta o el menú nuevo). */
     bandeja: 'bandeja',
     /** Sumied (21/12) · El resumen de la cinta (cinta360/InicioCinta): con la cinta, el Inicio es Hoy y este queda a un botón. */
     resumenCinta: 'inicio/resumen',
