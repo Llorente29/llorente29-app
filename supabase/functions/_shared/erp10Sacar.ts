@@ -48,7 +48,11 @@ export async function sacarYApuntar(base: Awaited<ReturnType<typeof loQueSaleDes
   // ESP5 · Y si no ha guardado bien una rectificativa, no se manda ninguna otra; las facturas siguen.
   // ESP7 · Los abonos de proveedor, igual y por su lado.
   const paradaDe: Record<Corrige, string | null> = { emitida: null, recibida: null }
+  // FRC2 · Y las de una subclase (con retención, con inversión del sujeto pasivo) si ERP10 ha hecho mal el asiento de una.
+  const paradaSub = new Map<Subclase, string>()
   for (const x of base.salen) {
+    const sub = subclaseDe(x)
+    if (sub && paradaSub.has(sub)) { resultados.push({ entryId: x.entryId, numero: x.numero, clase: 'recibida', estado: 'no_pudo', porque: `No se ha mandado: ${paradaSub.get(sub)}` }); continue }
     const cor = corrige(x)
     if (cor && paradaDe[cor]) { resultados.push({ entryId: x.entryId, numero: x.numero, clase: cor, estado: 'no_pudo', porque: `No se ha mandado: ${paradaDe[cor]}` }); continue }
     // X38 · ERP10 no ha respetado la serie de una: las demás no se mandan (lo que ya ha entrado se apunta igual).
@@ -61,6 +65,7 @@ export async function sacarYApuntar(base: Awaited<ReturnType<typeof loQueSaleDes
     if (p0) parada = p0.porque ?? 'ERP10 no ha respetado la serie.'
     paradaDe.emitida ??= rs.find((r) => r.pararRectificativas)?.porque ?? null
     paradaDe.recibida ??= rs.find((r) => r.pararAbonos)?.porque ?? null
+    for (const r of rs) if (r.pararSubclase) paradaSub.set(r.pararSubclase, r.porque ?? 'ERP10 no ha hecho bien el asiento de otra como ella.')
   }
   // Lo que ha entrado (o ya estaba) y no está apuntado en la salida de Sumied: un lote, con la huella de su fila (de la base).
   // R16b · Un día no se apunta hasta que ha entrado también su cobro: apuntado, dejaría de salir y el cobro se quedaría solo.
@@ -114,10 +119,10 @@ export const PARADA_SUBCLASE: Record<Subclase, string> = {
 /**
  * FRC1 (26/12, Julio: «no se pueden quedar pendientes») · Las subclases cuya primera saca la cola, sola: al entrar, Sumied lee el
  * asiento que ha hecho ERP10 y, si es el suyo, la da por probada (subclaseProbada) y las demás salen en la pasada siguiente. Si no,
- * queda por mirar y no sale otra. La retención, sí: su forma está medida. La inversión del sujeto pasivo, no: la primera por la
- * conexión (2026/2/418 de QBO) entró sin su 477.
+ * queda por mirar y no sale otra. FRC2 · La inversión del sujeto pasivo, también: ERP10 no le pone su 477, y Sumied se la pone al
+ * entrar y lo vuelve a leer (mirarAsiento).
  */
-export const SE_PRUEBA_SOLA: ReadonlySet<Subclase> = new Set<Subclase>(['recibida_retencion'])
+export const SE_PRUEBA_SOLA: ReadonlySet<Subclase> = new Set<Subclase>(['recibida_retencion', 'recibida_isp'])
 
 /** R16b · Lo que la cola deja parado hasta que se comprueba el primer día. */
 export const PARADO_PRIMER_DIA = 'Es de los primeros días de ventas del TPV de esta sociedad: no sale solo. Sácalo con «Salida a ERP10» (el primero, solo), compruébalo en el paso 3 y después saca los demás con el botón; los siguientes ya saldrán solos.'

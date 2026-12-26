@@ -43,6 +43,9 @@ export type EmpresaSimulada = {
   /** FRC1 · ERP10 no pone la retención en el asiento de una recibida (la deja en el proveedor), o no da ningún asiento por su número. */
   sinRetencionEnElAsiento?: boolean
   sinAsientoPorNumero?: boolean
+  /** FRC2 · ERP10 no deja corregir un asiento, o al corregirlo estropea el IVA de la factura. */
+  noCorrige?: boolean
+  corregirCambiaElIva?: boolean
   /** X38 · El nombre de la empresa que da /api/parametros. */
   nombre?: string
 }
@@ -163,15 +166,29 @@ export function erp10Simulado(o: { empresas: Record<string, EmpresaSimulada>; cl
         ...(ret ? [{ Cuenta: e.retencionCuenta ?? '47300000', Debe: ret, Haber: 0 }] : []),
         ...apuntes.map((a) => ({ Cuenta: a.Cuenta, Debe: 0, Haber: a.Importe })),
         ...(cuotas ? [{ Cuenta: e.ivaRepercutido ?? '47700000', Debe: 0, Haber: cuotas }] : []),
+      ] : Number(b.TotalFactura) < 0 ? [
+        // FRC2 · Como ERP10 (C0009, 3367 y 3368): el asiento de un abono de proveedor, con los tres apuntes al debe en positivo.
+        ...apuntes.map((a) => ({ Cuenta: a.Cuenta, Debe: -a.Importe, Haber: 0 })),
+        ...(cuotas ? [{ Cuenta: '47200000', Debe: -cuotas, Haber: 0 }] : []),
+        { Cuenta: String(b.CuentaCliente), Debe: -Number(b.TotalFactura), Haber: 0 },
       ] : [
         ...apuntes.map((a) => ({ Cuenta: a.Cuenta, Debe: a.Importe, Haber: 0 })),
         ...(cuotas ? [{ Cuenta: '47200000', Debe: cuotas, Haber: 0 }] : []),
-        // FRC1 · La retención de una recibida, en la subcuenta de su tipo (A28), y la 477 de una ISP con ProrrataIva (A30b).
+        // FRC1 · La retención de una recibida, en la subcuenta de su tipo (A28). A una ISP no le pone su 477, tampoco con ProrrataIva (FRC2, C0009, 3370).
         ...(ret && !e.sinRetencionEnElAsiento ? [{ Cuenta: ({ 1: '47510015', 5: '47510001' } as Record<number, string>)[Number(b.TipoRetencion)] ?? '47510000', Debe: 0, Haber: ret }] : []),
-        ...(Number(b.TipoFactura) === 6 && b.ProrrataIva ? [{ Cuenta: '47700021', Debe: 0, Haber: cuotas }] : []),
         { Cuenta: String(b.CuentaCliente), Debe: 0, Haber: Number(b.TotalFactura) + (e.sinRetencionEnElAsiento ? ret : 0) },
       ] })
       return r(200, f)
+    }
+    if (u.pathname === '/api/apuntes/update' && metodo === 'PUT') {
+      // FRC2 · Cambia las líneas de un asiento que ya está, por su número; la factura no cambia (C0009, 26/12). Se puede pedir que no, o que la estropee.
+      const b = cuerpo() as { Serie?: string; Documento?: number; Fecha?: number; Detalles?: { Cuenta: string; Debe?: number; Haber?: number }[] }
+      if (e.noCorrige) return r(400, { Message: 'No se puede modificar (inventado)' })
+      const ap = e.apuntes.find((a) => a.Serie === String(b.Serie) && a.Documento === Number(b.Documento))
+      if (!ap) return r(404, { Message: 'No encontrado' })
+      ap.Detalles = (b.Detalles ?? []).map((l) => ({ Cuenta: l.Cuenta, Debe: Number(l.Debe ?? 0), Haber: Number(l.Haber ?? 0) }))
+      if (e.corregirCambiaElIva) for (const f of (e.facturas ?? []).filter((q) => q.Documento === ap.Documento)) f.CuotaIVA1 = 0
+      return r(200, { ...ap, Ejercicio: '2026' })
     }
     if (u.pathname === '/api/apuntes/add' && metodo === 'POST') {
       // X10d · Como ERP10: un asiento general (TipoAsiento 0), con su número de documento. Si se pide, falla (para probar que los demás siguen).
