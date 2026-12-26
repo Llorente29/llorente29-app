@@ -73,7 +73,7 @@ export function numeroFacturaErp10(n: string): string {
 
 /**
  * RET2b y RET3 · Las retenciones de una recibida que salen por la API, con el TipoRetencion que les pone ERP10. Medido leyendo las del despacho
- * (26/12, run 51916341669, 2025 y 2026): 15 % → 1 (75), también cuando retiene solo parte de la base (32: la asesoría lleva retención y sus
+ * (26/12, run 51916341669, 2025 y 2026; escritas y releídas en la 99999, run 51916951512): 15 % → 1 (75), también cuando retiene solo parte de la base (32: la asesoría lleva retención y sus
  * extras no; BaseRetencion es esa parte y lo demás va igual); 7 % → 1 (16); 19 % → 2 (85), siempre un alquiler. Y 1 % → 5 (módulos, en QBO).
  */
 const RETENCIONES_ESTIMACION: readonly { pct: number; tipoRetencion: number; grupo?: string }[] = [
