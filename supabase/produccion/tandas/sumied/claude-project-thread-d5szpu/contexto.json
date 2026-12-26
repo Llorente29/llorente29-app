@@ -1,26 +1,19 @@
 {
- "_que": "SOC4 · las emitidas sin I.V.A. y las cuatro de la 1502. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T10:15Z",
+ "_que": "SOC4 · crear una sociedad sin enlazar los proveedores del despacho. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T10:45Z",
  "tanda": {
-  "supabase/migrations/20261226T1300_d5szpu_soc4_emitida_sin_iva_al_libro.sql": "d800c725d745cfcec2d8a0cb451c4002",
-  "supabase/migrations/20261226T1310_d5szpu_soc4_emitidas_1502_1543.sql": "47c7d7bc560f657c18a7ac38e290ed89"
+  "supabase/migrations/20261226T1420_d5szpu_soc4_alta_sin_enlazar_proveedores.sql": "da1e47b9b702cd27d81d6fbc5bd26e86"
  },
  "contexto": {
   "tablas": [
-   "public.company",
    "public.company_account",
+   "public.company_account_link",
    "public.conta_alta_sociedad",
-   "public.customer_invoice",
-   "public.customer_invoice_payment",
-   "public.import_run",
-   "public.journal_entry",
-   "public.journal_line",
-   "public.party",
-   "public.tax_rate",
-   "public.vat_book_entry"
+   "public.supplier"
   ],
   "funciones": [
-   "public._conta_traer_tipo_iva"
+   "public.company_chart_activate",
+   "public.conta_alta_sociedad_empresa"
   ],
   "filas": {},
   "otras": {},

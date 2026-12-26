@@ -128,12 +128,19 @@ describe('el workflow de la e2e (W02)', () => {
     expect(wf).toContain("if: needs.plan.outputs.toca == 'true'")
   })
 
-  it('el tope de trozos a la vez es un ajuste del repositorio, 2 si no está puesto', () => {
-    expect(wf).toContain("CARRIL_MAX: ${{ vars.E2E_CARRILES || '2' }}")
+  // 26/12: con la variable E2E_CARRILES en 4, la base de staging se reiniciaba de 3 a 8 veces cada mañana.
+  it('el tope son 2 trozos a la vez en todo staging, escrito en el workflow, y la entera ocupa solo uno', () => {
+    const video = readFileSync('.github/workflows/video-staging-conta.yml', 'utf8')
+    for (const w of [wf, video]) {
+      expect(w).toContain("CARRIL_MAX: '2'")
+      expect(w).not.toContain('vars.E2E_CARRILES')
+    }
+    expect(wf).toMatch(/\n      max-parallel: 1\n      matrix:\n        trozo:/)
     const sh = readFileSync('scripts/e2e/carril.sh', 'utf8')
     expect(sh).toContain('MAX=${CARRIL_MAX:-2}')
     // Con los carriles cogidos, espera su turno (cada COLA_S) hasta ESPERA_MIN: no falla al momento.
     const coger = sh.slice(sh.indexOf('\ncoger() {'), sh.indexOf('\nperdido()'))
+    expect(coger).toContain('local ESPERA_MIN=${CARRIL_ESPERA_MIN:-55}')
     expect(coger).toContain('sleep "$COLA_S"')
     expect(coger).toContain('-ge $(( ESPERA_MIN * 60 ))')
   })
