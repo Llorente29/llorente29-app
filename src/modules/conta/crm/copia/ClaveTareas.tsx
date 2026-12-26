@@ -24,7 +24,8 @@ export default function ClaveTareas({ cuenta }: { cuenta: string }) {
   }
   const guardar = useMutation({ mutationFn: () => api.guardarClaveTareas(cuenta, url), ...hecho })
   const quitar = useMutation({ mutationFn: () => api.quitarClaveTareas(cuenta), ...hecho })
-  const ocupado = guardar.isPending || quitar.isPending
+  const todas = useMutation({ mutationFn: (si: boolean) => api.ponerTareasEnLosDos(cuenta, si), onSuccess: (r: { frase: string }) => { hecho.onSuccess(r); void qc.invalidateQueries({ queryKey: ['crm', 'tareas'] }) }, onError: hecho.onError })
+  const ocupado = guardar.isPending || quitar.isPending || todas.isPending
   const e = q.data
 
   return (
@@ -52,6 +53,18 @@ export default function ClaveTareas({ cuenta }: { cuenta: string }) {
               <button type="submit" style={boton(true)} disabled={ocupado || !url.trim()}>{guardar.isPending ? 'Comprobando en Bitrix24…' : 'Comprobar y guardar'}</button>
               {e.clave && <button type="button" style={boton(false)} disabled={ocupado} onClick={() => { setAviso(null); quitar.mutate() }}>Quitar</button>}
             </form>
+          )}
+          {e?.clave && e.todas_desde !== undefined && (
+            <div style={{ borderTop: '1px solid var(--s-borde-decorativo)', marginTop: 12, paddingTop: 12 }} data-testid="tareas-en-los-dos">
+              <label style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13, fontWeight: 600 }}>
+                <input type="checkbox" role="switch" checked={!!e.todas_desde} disabled={ocupado} onChange={(ev) => { setAviso(null); todas.mutate(ev.target.checked) }} />
+                Toda tarea nueva, en Sumied y en Bitrix24
+              </label>
+              <p style={{ fontSize: 12, color: 'var(--s-apoyo)', margin: '4px 0 0' }}>
+                {e.todas_desde ? `Encendido${e.todas_quien ? ` por ${e.todas_quien}` : ''} el ${diaYHora(e.todas_desde)}. ` : ''}
+                Se cree donde se cree, nace en los dos sitios, y Bitrix24 avisa allí a quien participa. No van las que crea Sumied solo ni las marcadas «Solo en Sumied». Apagarlo no para las que ya están en los dos.
+              </p>
+            </div>
           )}
         </>
       )}

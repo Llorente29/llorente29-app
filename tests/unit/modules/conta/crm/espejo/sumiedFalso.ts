@@ -74,6 +74,10 @@ export class SumiedFalso implements BaseSumied {
   }
   quitarPar = async (tipo: Par['tipo'], id: string) => { this.d.pares = this.d.pares.filter((x) => !(x.tipo === tipo && x.sumied_id === id)) }
   espejo = async (c: Fila) => { if (c.bitrix_id) this.cae('espejo'); Object.assign(this.d.espejo, structuredClone(c)) }
+  sumar = async (id: string) => {
+    if (!this.d.espejo.gente.includes(id)) { this.d.espejo.gente.push(id); this.d.personas.push({ bitrix_id: id, user_id: `usuario-${id}`, nombre: `Persona ${id}` }) }
+    return structuredClone({ gente: this.d.espejo.gente, personas: this.d.personas })
+  }
   bajar = async () => new Uint8Array([1, 2, 3])
   traer = async (disco: string) => (disco === '666' ? null : { nombre: `f${disco}.pdf`, tipo: 'application/pdf', bytes: 3, ruta: `x/b24-${disco}` })
 }

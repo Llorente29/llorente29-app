@@ -1,3 +1,4 @@
-# BTAR · la vuelta atrás: la función de adoptar de antes.
+# BTAR · la vuelta atrás: las funciones de antes y sin el disparador. Las columnas se quedan.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lzr0vh.sql
-supabase/vuelta-atras/20261226T1130_lzr0vh_btar_nada_antiguo.down.sql
+supabase/vuelta-atras/20261226T1230_lzr0vh_btar_quien_lleva.down.sql
+supabase/vuelta-atras/20261226T1200_lzr0vh_btar_toda_tarea_nueva.down.sql
