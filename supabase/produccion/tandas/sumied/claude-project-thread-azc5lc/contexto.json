@@ -1,0 +1,20 @@
+{
+ "_que": "CN6 · el cuadre nocturno de las sociedades dadas de alta desde ERP10. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T07:00Z",
+ "tanda": {
+  "supabase/migrations/20261226T1000_azc5lc_cn6_cuadre_sociedades_nuevas.sql": "9a066a0a874492d35c5b9fbfb92c9c56"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_erp10_cuadre_avisar(date,boolean)",
+   "public.conta_erp10_cuadre_es_sociedad(uuid)",
+   "public.conta_erp10_cuadre_sociedades_pendientes(date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}

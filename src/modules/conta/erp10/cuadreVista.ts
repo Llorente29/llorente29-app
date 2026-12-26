@@ -191,7 +191,7 @@ export function fraseDeLaEmpresa(c: CuadreEmpresa): string {
 
 /** La frase de una fila de la vista del despacho. */
 export function fraseDeLaPasada(p: PasadaCuadre | null): string {
-  if (!p) return 'Todavía no se ha cuadrado: la primera pasada es esta noche.'
+  if (!p) return 'Todavía no se ha cuadrado: se cuadra por la noche, por turno.'
   if (p.estado === 'no_se_pudo') return `No se pudo cuadrar: ${p.motivo ?? 'sin motivo'}`
   if (esDeSociedad(p)) return fraseDelCuadre(p.recuentos, p.ejercicios)
   const d = documentosMirados(p.recuentos)
