@@ -25,7 +25,7 @@ export default function LineasPresupuesto({ filas, poner, tarifa, leyendo, fallo
           return (
             <li key={f.id}>
               <div className="pre-lin-uno">
-                <input className="tar-input" autoFocus={!i && !f.nombre} aria-label={`Servicio ${n}`} placeholder="Servicio o trabajo" maxLength={200} value={f.nombre} onChange={(e) => cambiar(f.id, { nombre: e.target.value })} />
+                <input className="tar-input" autoFocus={!i && !f.nombre} aria-label={`Servicio ${n}`} placeholder="Servicio o trabajo" maxLength={200} value={f.nombre} onChange={(e) => cambiar(f.id, { nombre: e.target.value, tarifa_id: undefined })} />
                 {filas.length > 1 && <button type="button" className="tar-icono" aria-label={`Quitar ${f.nombre || `la línea ${n}`}`} title="Quitar" onClick={() => poner(filas.filter((x) => x.id !== f.id))}><X size={15} /></button>}
               </div>
               {f.detalle && <small>{f.detalle}</small>}

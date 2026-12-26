@@ -136,3 +136,10 @@
   .pt-lista tbody tr:last-child { border-bottom: 0; } .pt-lista td { padding: 0; border: 0; } .pt-lista td:first-child { width: 100%; }
   .pt-lista td.pt-num::after { content: ' en curso'; }
 }
+/* El icono de la fila es una lista, en tono suave: la marca blanca sobre oscuro parecía una casilla ya marcada. */
+.crm-ico.pt-ico { background: var(--crm-accion-suave); color: var(--crm-accion); }
+/* En el móvil, el botón principal del pie va entero en su fila. */
+@media (max-width: 640px) {
+  .pt-panel-pie { flex-wrap: wrap; } .pt-panel-pie .pt-btn { flex: 1; justify-content: center; } .pt-panel-pie .pt-btn-prim { flex: 1 0 100%; }
+  .pt-panel-pie .pt-nota { width: 100%; } .pt-pie-hueco { display: none; }
+}

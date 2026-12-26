@@ -2,7 +2,7 @@
 //
 // CRM05 · TAR3 · «Tareas», en /conta/crm/tareas (maqueta «Tareas y embudos», aprobada por Julio el 23/12):
 //   · VISTAS: Mías, Encargué, Ayudo, Sigo, Sin responsable y Todo el equipo, con su cifra.
-//   · CINCO FORMAS: lista (por plazo, por cliente o por persona), tablero por plazos, por estados, calendario y el plan del equipo (TAR5).
+//   · SEIS FORMAS: lista (por plazo, por cliente o por persona), tablero por plazos, por estados, calendario, el plan del equipo (TAR5) y el Gantt (GAN1).
 //   · ALTA RÁPIDA encima de la lista: «Llamar a Hacienda mañana @Ana» y Intro (TAR5).
 //   · TODO SE CAMBIA SIN ABRIR LA TAREA: fecha, persona y estado, con «Deshacer». Se eligen varias y se cambian juntas.
 //   · Al pulsar una tarea se abre AL LADO (PanelTarea); «Abrir entera» lleva a la ficha de siempre (FichaTarea).
@@ -11,7 +11,7 @@
 // Atajos: n nueva, / buscar, 1-5 cambiar de forma, Esc cerrar. Todo cambio dice en pantalla lo que ha pasado (regla 8).
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarDays, CalendarRange, Clock, Columns3, List, Plus, Search, SlidersHorizontal, Timer, X } from 'lucide-react'
+import { CalendarDays, CalendarRange, ChartGantt, Clock, Columns3, List, Plus, Search, SlidersHorizontal, Timer, X } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import * as api from '@/modules/conta/crm/tareas/api'
@@ -27,6 +27,9 @@ import ListaTareas from '@/modules/conta/crm/tareas/ListaTareas'
 import TableroTareas from '@/modules/conta/crm/tareas/TableroTareas'
 import PlanEquipo from '@/modules/conta/crm/tareas/PlanEquipo'
 import AltaRapida from '@/modules/conta/crm/tareas/AltaRapida'
+import VariasTareas from '@/modules/conta/crm/tareas/ia/VariasTareas'
+import GanttTareas from '@/modules/conta/crm/tareas/GanttTareas'
+import { colocarDetras, correr, ESCALAS, estirar, pegaDelLazo, type Escala } from '@/modules/conta/crm/tareas/gantt'
 import CalendarioTareas from '@/modules/conta/crm/tareas/CalendarioTareas'
 import MenuCelda, { type MenuAbierto, type OpcionMenu } from '@/modules/conta/crm/tareas/MenuCelda'
 import type { AbrirCelda, TareaCorta } from '@/modules/conta/crm/tareas/celdas'
@@ -42,13 +45,14 @@ import {
 import './tareas.css'
 import './lista.css'
 
-type Forma = 'lista' | 'plazos' | 'estados' | 'calendario' | 'plan'
+type Forma = 'lista' | 'plazos' | 'estados' | 'calendario' | 'plan' | 'gantt'
 const FORMAS: { clave: Forma; nombre: string; icono: typeof List }[] = [
   { clave: 'lista', nombre: 'Lista', icono: List },
   { clave: 'plazos', nombre: 'Plazos', icono: Clock },
   { clave: 'estados', nombre: 'Estados', icono: Columns3 },
   { clave: 'calendario', nombre: 'Calendario', icono: CalendarDays },
   { clave: 'plan', nombre: 'Plan', icono: CalendarRange },
+  { clave: 'gantt', nombre: 'Gantt', icono: ChartGantt },
 ]
 /** Lo más que devuelve la base de una vez (conta_crm_tareas). Si se llega, se dice. */
 const TOPE = 2000
@@ -57,6 +61,7 @@ const SIN_FILTRO: FiltroLista = { texto: '', ficha: '', persona: '', vencidas: f
 /** La forma y el grupo que eligió esta persona en este navegador. Sin almacén (o con algo raro), los de fábrica. */
 const CLAVE_FORMA = 'sumied.tareas.forma'
 const CLAVE_AGRUPAR = 'sumied.tareas.agrupar'
+const CLAVE_ESCALA = 'sumied.tareas.gantt.escala'
 function guardado<T extends string>(clave: string, validos: readonly T[], fabrica: T): T {
   try { const v = window.localStorage.getItem(clave) as T | null; return v && validos.includes(v) ? v : fabrica } catch { return fabrica }
 }
@@ -81,6 +86,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   const [vista, setVista] = useState<Vista>(() => vistaDeDireccion(window.location.search) ?? 'hago')
   const [forma, setForma] = useState<Forma>(() => guardado(CLAVE_FORMA, FORMAS.map((f) => f.clave), 'lista'))
   const [agrupar, setAgrupar] = useState<Agrupar>(() => guardado(CLAVE_AGRUPAR, ['plazo', 'cliente', 'persona'] as const, 'plazo'))
+  const [escala, setEscala] = useState<Escala>(() => guardado(CLAVE_ESCALA, ESCALAS.map((e) => e.clave), 'dia'))
   const [filtro, setFiltro] = useState<FiltroLista>(SIN_FILTRO)
   // En el móvil, los filtros que no son «Vencidas» van plegados; el botón dice cuántos hay puestos.
   const [masFiltros, setMasFiltros] = useState(false)
@@ -88,6 +94,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   const [entera, setEntera] = useState<string | null>(entrada.get('tarea'))
   const [lado, setLado] = useState<string | null>(entrada.get('lado'))
   const [creando, setCreando] = useState(entrada.get('nueva') === '1')
+  const [varias, setVarias] = useState(false)
   const [elegidas, setElegidas] = useState<ReadonlySet<string>>(new Set())
   const [menu, setMenu] = useState<MenuAbierto | null>(null)
   const [ocupado, setOcupado] = useState(false)
@@ -132,7 +139,10 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
   })
   const cronoQ = useQuery({ queryKey: ['crm', 'tareas', 'crono', yo], queryFn: () => api.miCronometro(yo!), enabled: !!yo, refetchInterval: 60_000 })
 
-  const leidas = useMemo(() => (tareasQ.data ?? []).filter((t) => !t.padre_id || vista !== 'todas'), [tareasQ.data, vista])
+  const lazosQ = useQuery({ queryKey: ['crm', 'tareas', 'lazos', cuenta], queryFn: () => api.leerLazos(cuenta), enabled: forma === 'gantt', refetchInterval: 60_000 })
+
+  // En «Todas», las subtareas solo salen en el Gantt, debajo de la suya.
+  const leidas = useMemo(() => (tareasQ.data ?? []).filter((t) => !t.padre_id || vista !== 'todas' || forma === 'gantt'), [tareasQ.data, vista, forma])
   const enCalendario = forma === 'calendario'
   const visibles = useMemo(() => filtrarTareas(leidas, enCalendario ? { ...filtro, cerradas: true } : filtro), [leidas, filtro, enCalendario])
   const grupos = useMemo(() => gruposDe(visibles, agrupar, nombreDe), [visibles, agrupar, nombreDe])
@@ -232,6 +242,26 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
     void aplicar([t], () => ({ ...moverEnPlan(t, dia), ...(cambia ? { responsable_id: persona } : {}) }),
       `«${t.titulo}»: ${t.empieza_at ? 'empieza' : 'vence'} ${cuando(dia)}${!cambia ? '' : !persona ? ', sin responsable' : persona === yo ? ', y la llevas tú' : `, y la lleva ${nombreDe(persona)} (avisado)`}.`)
   }
+  /** GAN1 · «A» esperará a «B», y se dice; «Deshacer» lo quita. */
+  const enlazar = (t: TareaFila, previa: TareaFila) => {
+    const pega = pegaDelLazo(t.id, previa.id, lazosQ.data ?? [])
+    if (pega) { decir(false, `«${t.titulo}» no puede esperar a «${previa.titulo}». ${pega}`); return }
+    void hacer(async () => {
+      await api.ponerDependencia(cuenta, t.id, previa.id)
+      return { texto: `«${t.titulo}» espera ahora a «${previa.titulo}».`, deshacer: async () => { await api.quitarDependencia(t.id, previa.id); return `«${t.titulo}» ya no espera a «${previa.titulo}».` } }
+    })
+  }
+  const colocar = () => {
+    const nuevos = colocarDetras(visibles, lazosQ.data ?? [])
+    const ts = visibles.filter((t) => nuevos.has(t.id))
+    void aplicar(ts, (t) => nuevos.get(t.id)!, ts.length === 1 ? `${cuantas(ts)} empieza ahora cuando acaba la que espera.` : `${cuantas(ts)} empiezan ahora cuando acaba la que esperan.`)
+  }
+  /** Lo que se dice al mover o alargar una barra: sus fechas nuevas. */
+  const conFechas = (t: TareaFila, c: Cambios) => {
+    const e = c.empieza_at ?? t.empieza_at, v = c.vence_at ?? t.vence_at
+    const dia = (iso: string) => cuando(diaMadrid(new Date(iso)))
+    void aplicar([t], () => c, `«${t.titulo}»: ${[e && `empieza ${dia(e)}`, v && `vence ${dia(v)}`].filter(Boolean).join(' y ')}.`)
+  }
   const crearRapida = async (x: { titulo: string; vence_at: string | null; responsable_id: string | null }): Promise<boolean> => {
     try {
       await api.crearTarea(cuenta, { titulo: x.titulo, vence_at: x.vence_at ?? undefined, responsable_id: x.responsable_id ?? undefined })
@@ -274,16 +304,16 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
       const t = e.target as HTMLElement | null
       const escribiendo = !!t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable)
       // CRM14 · Con un panel o el buscador abiertos encima (fuera de esta pantalla), las teclas son suyas.
-      if (menu || creando || document.querySelector('.crm-flotante [aria-modal="true"]')) return
+      if (menu || creando || varias || document.querySelector('.crm-flotante [aria-modal="true"]')) return
       if (e.key === 'Escape') { if (escribiendo) t!.blur(); else if (entera) setEntera(null); else if (elegidas.size) setElegidas(new Set()); else if (lado) setLado(null); return }
       if (escribiendo || e.metaKey || e.ctrlKey || e.altKey || entera) return
       if (e.key === 'n') { e.preventDefault(); setCreando(true) }
       else if (e.key === '/') { e.preventDefault(); buscar.current?.focus() }
-      else if (['1', '2', '3', '4', '5'].includes(e.key)) elegirForma(FORMAS[Number(e.key) - 1].clave)
+      else if (FORMAS[Number(e.key) - 1]) elegirForma(FORMAS[Number(e.key) - 1].clave)
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
-  }, [menu, creando, entera, elegidas, lado, elegirForma])
+  }, [menu, creando, varias, entera, elegidas, lado, elegirForma])
 
   // Una vista que solo se abre por dirección (la cola de la bandeja) sigue como pestaña mientras se esté en la pantalla.
   const [vistaDeEntrada] = useState(vista)
@@ -363,7 +393,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
                   {clientes.map(([id, nombre]) => <option key={id} value={id}>{nombre}</option>)}
                 </select>
               )}
-              {forma === 'lista' && (
+              {(forma === 'lista' || forma === 'gantt') && (
                 <select className="tar-select" aria-label="Agrupar" value={agrupar} onChange={(e) => { const a = e.target.value as Agrupar; setAgrupar(a); guardar(CLAVE_AGRUPAR, a) }}>
                   <option value="plazo">Juntas por plazo</option>
                   <option value="cliente">Juntas por cliente</option>
@@ -384,7 +414,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
             {tareasQ.error && <div className="tar-aviso" data-tono="falta" role="alert">{(tareasQ.error as Error).message}</div>}
             {tareasQ.isPending && <p className="tar-gris">Cargando tareas…</p>}
 
-            {forma === 'lista' && <AltaRapida personas={personas} yo={yo} sinNadie={vista === 'sin_asignar'} alCrear={crearRapida} />}
+            {forma === 'lista' && <AltaRapida personas={personas} yo={yo} sinNadie={vista === 'sin_asignar'} alCrear={crearRapida} alVarias={() => setVarias(true)} />}
             {tareasQ.isSuccess && !visibles.length && !enCalendario && !(forma === 'plan' && !filtrando) && (
               <div className="tar-vacio">
                 <p>{filtrando ? 'Ninguna tarea con lo que has elegido.' : FRASE_VACIA[vista] ?? 'Sin tareas.'}</p>
@@ -404,6 +434,14 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
             {tareasQ.isSuccess && forma === 'plan' && (visibles.length > 0 || !filtrando) && (
               <PlanEquipo cuenta={cuenta} tareas={visibles} personas={vista === 'todas' && !filtro.persona ? personas : []} nombreDe={nombreDe} abierta={lado} alAbrir={alternarLado}
                 alMover={moverPlan} alVerEquipo={vista === 'todas' ? null : () => cambiarVista('todas')} />
+            )}
+            {tareasQ.isSuccess && forma === 'gantt' && visibles.length > 0 && (
+              <>
+                {lazosQ.error && <div className="tar-aviso" data-tono="falta" role="alert">Las flechas entre tareas no se ven: {(lazosQ.error as Error).message}</div>}
+                <GanttTareas grupos={grupos} tareas={visibles} lazos={lazosQ.data ?? []} escala={escala} alEscala={(e) => { setEscala(e); guardar(CLAVE_ESCALA, e) }}
+                  nombreDe={nombreDe} abierta={lado} alAbrir={alternarLado} abrirCelda={abrirCelda} alEnlazar={enlazar} alColocar={colocar}
+                  alCorrer={(t, dias) => conFechas(t, correr(t, dias))} alEstirar={(t, punta, dias) => conFechas(t, estirar(t, punta, dias))} />
+              </>
             )}
             {tareasQ.isSuccess && enCalendario && (
               <CalendarioTareas mes={mes} setMes={setMes} dias={rangoMes.dias} tareas={visibles} sinFecha={filtrarTareas(sinFechaQ.data ?? [], filtro)}
@@ -432,6 +470,7 @@ function Tareas({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; es
           <NuevaTarea cuenta={cuenta} yo={yo} personas={personas} esAdmin={esAdmin} cerrar={() => setCreando(false)}
             alCrear={(texto, abrir) => { setCreando(false); if (abrir) setLado(abrir); decir(true, texto); void releer() }} />
         )}
+        {varias && <VariasTareas cuenta={cuenta} yo={yo} personas={personas} cerrar={() => setVarias(false)} alCrear={(texto) => { setVarias(false); decir(true, texto); void releer() }} />}
         {menu && <MenuCelda key={menu.titulo} menu={menu} cerrar={() => setMenu(null)} />}
         {aviso}
       </div>

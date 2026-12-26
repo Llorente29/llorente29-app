@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="referrer" content="no-referrer" />
+    <title>Chat</title>
+    <style>
+      :root { --tinta: #172443; --suave: #5B6476; --linea: #D9DEE7; --azul: #1F5FD1; --rojo: #B42318; --fondo: #F5F7FA; }
+      * { box-sizing: border-box; }
+      html, body { height: 100%; }
+      body { margin: 0; background: var(--fondo); color: var(--tinta); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      #chat { display: flex; flex-direction: column; height: 100%; max-width: 620px; margin: 0 auto; background: #fff; }
+      header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; color: #fff; background: var(--marca, var(--tinta)); }
+      header h1 { margin: 0; font-size: 16px; line-height: 1.3; } header p { margin: 2px 0 0; font-size: 13px; opacity: .92; }
+      header button { flex: none; width: 40px; height: 40px; border: 0; border-radius: 10px; background: transparent; color: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+      .hilo { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+      .m { max-width: 84%; padding: 9px 12px; border-radius: 14px; background: var(--fondo); border: 1px solid var(--linea); white-space: pre-wrap; overflow-wrap: anywhere; align-self: flex-start; border-bottom-left-radius: 4px; }
+      .m[data-mio] { align-self: flex-end; color: #fff; background: var(--marca, var(--tinta)); border-color: transparent; border-radius: 14px 14px 4px 14px; }
+      .m small { display: block; margin-top: 3px; font-size: 12px; color: var(--suave); } .m[data-mio] small { color: inherit; opacity: .9; }
+      form { flex: none; padding: 12px 16px 16px; border-top: 1px solid var(--linea); } form.datos { flex: 1; overflow-y: auto; border: 0; padding-top: 0; }
+      label { display: block; font-weight: 600; font-size: 14px; margin: 12px 0 5px; }
+      input:not([type=checkbox]), textarea { width: 100%; min-height: 44px; padding: 9px 12px; border: 1px solid #8A93A5; border-radius: 10px; font: inherit; font-size: 16px; color: inherit; background: #fff; }
+      textarea { min-height: 84px; resize: none; } .linea { display: flex; gap: 8px; align-items: flex-end; } .linea textarea { min-height: 44px; max-height: 130px; }
+      button.enviar { min-height: 44px; padding: 10px 16px; border: 0; border-radius: 10px; font: inherit; font-weight: 600; color: #fff; background: var(--marca, var(--tinta)); cursor: pointer; } .datos button.enviar { width: 100%; margin-top: 14px; }
+      button:disabled { opacity: .55; cursor: default; } :focus-visible { outline: 3px solid var(--azul); outline-offset: 2px; }
+      label.marca { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; margin: 14px 0 0; cursor: pointer; } .marca input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; accent-color: var(--marca, var(--tinta)); }
+      .marca a { color: var(--azul); } .fallo { margin: 10px 0 0; padding: 9px 12px; border-radius: 10px; font-size: 14px; background: #FDECEA; color: var(--rojo); } .fallo[hidden] { display: none; }
+      .aparte { padding: 24px 16px; color: var(--suave); } .trampa { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+    </style>
+  </head>
+  <body>
+    <main id="chat"><p class="aparte">Cargando…</p></main>
+    <script type="module" src="/src/publicas/chat.ts"></script>
+  </body>
+</html>

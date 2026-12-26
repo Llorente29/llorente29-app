@@ -621,6 +621,10 @@ verify_jwt = true
 [functions.conta-crm-ficha-resumen]
 verify_jwt = true
 
+# CRMI1 · La IA en las tareas (pasos, resumen y dictado): la llama la pantalla con la sesión de quien pide (lee y apunta con ella).
+[functions.conta-crm-tarea-ia]
+verify_jwt = true
+
 # IAN4 · Los agentes de CRM › Agentes: los llama la pantalla con la sesión de quien pregunta (lee con ella). Contesta por trozos.
 [functions.conta-agentes]
 verify_jwt = true
@@ -718,7 +722,13 @@ verify_jwt = false
 [functions.conta-renta-papeles]
 verify_jwt = false
 
+<<<<<<< HEAD
 # RECL1 (26/12) conta-crm-papeles · El enlace con el que un cliente sube los documentos que se le han pedido. No tiene cuenta: la función comprueba en
 # cada petición la llave del enlace. No manda nada a nadie y no enseña ningún documento.
 [functions.conta-crm-papeles]
+=======
+# ALTA (26/12) conta-identificacion · El enlace con el que un cliente nuevo dice quién es y sube su documento (Ley 10/2010). No tiene cuenta: la
+# función comprueba en cada petición la llave del enlace, que se cierra al enviarlo. No manda nada a nadie.
+[functions.conta-identificacion]
+>>>>>>> origin/main
 verify_jwt = false

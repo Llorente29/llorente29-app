@@ -3,6 +3,7 @@
 // CRM05 · Lo que las tareas y los comentarios internos piden a la base (20261211T2010). Todo con la RLS de quien
 // llama: cada uno ve las tareas que puede ver y los comentarios de lo que ve. Los comentarios son los mismos para una
 // tarea, una conversación de la bandeja y una ficha.
+import { limpia } from '@/modules/conta/crm/web/canales'
 import { supabase } from '@/lib/supabase'
 import { hayBase, mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { conMotivoSiSuspendido } from '@/modules/conta/crm/suspension/pedirMotivo'
@@ -176,7 +177,7 @@ export async function leerHiloOrigen(mensajeId: string): Promise<HiloOrigen | nu
       .gte('momento_at', origen.momento_at).order('momento_at', { ascending: true }).limit(100), 'el hilo'),
   ])
   if (!conversacion) return null
-  return { conversacion, origen, despues: (todos ?? []).filter((m) => m.id !== origen.id) }
+  return { conversacion: limpia(conversacion), origen, despues: (todos ?? []).filter((m) => m.id !== origen.id) }
 }
 
 // TAUTO · A quién saldría ahora una respuesta por correo a la ficha: lo decide la base con la misma función que el envío
@@ -270,6 +271,17 @@ export async function leerDependencias(tarea: string): Promise<Dependencia[]> {
     const estado: EstadoTarea = t?.estado ?? (t?.hecha_at ? 'hecha' : t?.archivado_at ? 'cancelada' : 'pendiente')
     return { depende_de: f.depende_de, titulo: t?.titulo ?? 'Una tarea que no ves', estado }
   })
+}
+
+/** GAN1 · Todas las esperas entre tareas que esta persona puede ver, de mil en mil (lo más que da la base de una vez). */
+export async function leerLazos(cuenta: string): Promise<{ tarea_id: string; depende_de: string }[]> {
+  const todas: { tarea_id: string; depende_de: string }[] = []
+  for (let desde = 0; ; desde += 1000) {
+    const filas = await leer<{ tarea_id: string; depende_de: string }[]>(
+      tabla('conta_crm_tarea_dependencia').select('tarea_id, depende_de').eq('account_id', cuenta).order('tarea_id').order('depende_de').range(desde, desde + 999), 'qué tareas se esperan')
+    todas.push(...filas)
+    if (filas.length < 1000) return todas
+  }
 }
 
 export async function ponerDependencia(cuenta: string, tarea: string, dependeDe: string): Promise<void> {

@@ -102,7 +102,7 @@ describe('CRM12 · las cifras de arriba', () => {
       fichas,
     }, AHORA)
     expect(t).toEqual({
-      paraHoy: 1 + 2 + 1 + 3157, urgentes: 1 + 1 + 1, mensajes: 2, porCanal: { whatsapp: 1, correo: 1 },
+      paraHoy: 1 + 2 + 1 + 3157, urgentes: 1 + 1 + 1, mensajes: 2, porCanal: { whatsapp: 1, correo: 1, web: 0 },
       hechasHoy: 1, manana: 1, enJuego: 1465.85, abiertas: 3184,
     })
   })

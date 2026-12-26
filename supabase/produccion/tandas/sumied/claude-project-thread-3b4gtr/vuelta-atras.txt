@@ -1,0 +1,3 @@
+# El alta del cliente ganado · la vuelta atrás: devuelve la función de antes y quita lo nuevo. No borra nada si ya hay altas.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-3b4gtr.sql
+supabase/vuelta-atras/20261226T2100_3b4gtr_alta_del_cliente_ganado.down.sql

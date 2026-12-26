@@ -5,15 +5,16 @@
 // Las agendas las cambia un administrador del CRM; el enlace lo copia cualquiera, y el calendario de cada uno es solo suyo.
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ArrowLeft, ChevronLeft, ChevronRight, Copy, ExternalLink, Plus, Trash2, X } from 'lucide-react'
+import { ArrowLeft, ChevronLeft, ChevronRight, Copy, ExternalLink, Plus, Trash2 } from 'lucide-react'
 import type { PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
 import { diaMadrid } from '@/modules/conta/crm/tareas/modelo'
 import type { Hacer } from '../PanelEmbudo'
 import * as api from './api'
 import {
-  agendaDe, agendaNueva, cabenEnLaSemana, DIAS, diaDeSemana, faltaEnAgenda, horaMadrid, lunesDe, momento, nombreSemana, paraGuardarAgenda, semana, semanaMas, SITIOS, urlAgenda, type Agenda, type BorradorAgenda, type Cita, type Sitio, type Tramo,
+  agendaDe, agendaNueva, cabenEnLaSemana, DIAS, diaDeSemana, faltaEnAgenda, horaMadrid, lunesDe, momento, nombreSemana, paraGuardarAgenda, semana, semanaMas, SITIOS, urlAgenda, type Agenda, type BorradorAgenda, type Cita, type Sitio,
 } from './citas'
 import type { PasoDestino } from './Formularios'
+import Horario from './Horario'
 import PonerCita from './PonerCita'
 import type { EmpresaCobro } from './presupuesto'
 
@@ -125,7 +126,6 @@ function FormAgenda({ cuenta, yo, personas, pasos, abrir, hacer, ocupado, g, rel
   const [saliendo, setSaliendo] = useState(false)
   const [quitando, setQuitando] = useState(false)
   const poner = (c: Partial<BorradorAgenda>) => { setB({ ...b, ...c }); setAviso(null); setSaliendo(false) }
-  const tramo = (t: Tramo, c: Partial<Tramo> | null) => poner({ horario: c ? b.horario.map((x) => (x === t ? { ...x, ...c } : x)) : b.horario.filter((x) => x !== t) })
   const cambiado = b !== inicial, embudos = [...new Map(pasos.map((x) => [x.embudo_id, x.embudo]))], sitio = SITIOS.find((s) => s.clave === b.sitio)!, caben = cabenEnLaSemana(b)
   const guardar = () => {
     const mal = faltaEnAgenda(b)
@@ -159,12 +159,7 @@ function FormAgenda({ cuenta, yo, personas, pasos, abrir, hacer, ocupado, g, rel
         <section className="cln-tarjeta" aria-label="Cuándo"><h2>Cuándo se puede</h2>
           <div className="tn-dos">{num('Dura', b.minutos, [[15, '15 minutos'], [20, '20 minutos'], [30, '30 minutos'], [45, '45 minutos'], [60, '1 hora'], [90, 'Hora y media']], (minutos) => poner({ minutos }))}
             {num('Descanso entre citas', b.margen, [[0, 'Ninguno'], [5, '5 minutos'], [10, '10 minutos'], [15, '15 minutos'], [30, '30 minutos']], (margen) => poner({ margen }))}</div>
-          <ul className="cit-horario">{DIAS.map((n, i) => {
-            const suyos = b.horario.filter((t) => t.dia === i + 1)
-            return <li key={n}><b>{n}</b><div>{suyos.map((t, j) => <span key={j}><input className="tar-input" type="time" step={300} aria-label={`${n}, desde`} value={t.desde} onChange={(e) => tramo(t, { desde: e.target.value })} /> a <input className="tar-input" type="time" step={300} aria-label={`${n}, hasta`} value={t.hasta} onChange={(e) => tramo(t, { hasta: e.target.value })} />
-              <button type="button" className="tar-icono" aria-label={`Quitar ese rato del ${n}`} title="Quitar" onClick={() => tramo(t, null)}><X size={14} /></button></span>)}
-              {suyos.length < 3 && <button type="button" className="tar-enlace" onClick={() => poner({ horario: [...b.horario, suyos.length ? { dia: i + 1, desde: '16:00', hasta: '18:00' } : { dia: i + 1, desde: '09:30', hasta: '14:00' }] })}>{suyos.length ? 'Otro rato' : 'Abrir'}</button>}</div></li>
-          })}</ul>
+          <Horario horario={b.horario} alCambiar={(horario) => poner({ horario })} />
           <p className="tar-gris">Caben {caben} a la semana con cada persona. Los festivos, las vacaciones y lo que ya esté ocupado se quitan solos.</p>
           <div className="tn-dos">{num('Avisando con', b.antelacion_horas, [[0, 'Sin esperar'], [2, '2 horas'], [12, '12 horas'], [24, '1 día'], [48, '2 días']], (antelacion_horas) => poner({ antelacion_horas }))}
             {num('Hasta dentro de', b.dias_vista, [[7, 'Una semana'], [15, '15 días'], [30, '30 días'], [60, '60 días'], [90, '90 días']], (dias_vista) => poner({ dias_vista }))}</div>

@@ -23,6 +23,7 @@ for (const [ancho, alto, tema] of [[1440, 900, 'claro'], [390, 844, 'claro'], [1
   }
   const ir = (r) => p.goto(`http://localhost:5192/conta/crm/${r}`, { timeout: 60_000 })
   await ir('plantillas'); await p.getByRole('button', { name: 'Abrir la plantilla Alta de autónomo' }).first().waitFor({ timeout: 40_000 }); await p.mouse.move(ancho - 20, alto - 20); await foto('tareas')
+  await p.getByRole('button', { name: 'Abrir la plantilla Alta de autónomo' }).first().click(); await p.getByRole('button', { name: 'Guardar cambios' }).waitFor(); await foto('abierta')
   await ir('plantillas?vista=serie'); const una = p.locator('.pt-serie > li').filter({ hasText: 'IVA trimestral (303)' })
   await una.getByText('IVA trimestral (303)').click(); await foto('serie')
   await ir('plantillas?vista=respuestas'); await p.getByRole('button', { name: 'Abrir la respuesta Importe del trimestre' }).click(); await foto('respuestas')

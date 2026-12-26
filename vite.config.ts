@@ -48,10 +48,14 @@ export default defineConfig({
         papeles: path.resolve(__dirname, 'mi-renta.html'),
         // RECL1 · La de subir los documentos que se le han pedido a un cliente, sin cuenta (mis-documentos.html).
         papelesPedidos: path.resolve(__dirname, 'mis-documentos.html'),
+        // ALTA · La de identificarse un cliente nuevo, sin cuenta (identificarme.html).
+        identificacion: path.resolve(__dirname, 'identificarme.html'),
         // EMB10 · La de no recibir más envíos, desde el enlace del correo (baja.html).
         baja: path.resolve(__dirname, 'baja.html'),
         // EMB11 · La de reservar, cambiar o anular una cita, sin cuenta (cita.html).
         cita: path.resolve(__dirname, 'cita.html'),
+        // CHW1 · El chat de la web del despacho, en un marco (chat.html); el globo lo pone public/chat-web.js.
+        chat: path.resolve(__dirname, 'chat.html'),
         // B01 Revolut · La vuelta de Revolut (/bancos/revolut/vuelta, por vercel.json): devuelve a Bancos.
         revolutVuelta: path.resolve(__dirname, 'revolut-vuelta.html'),
         googleVuelta: path.resolve(__dirname, 'google-vuelta.html'),
