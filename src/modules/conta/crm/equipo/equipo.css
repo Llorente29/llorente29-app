@@ -18,27 +18,31 @@
 .eq-buscar:focus-within { border-color: var(--s-accion); }
 .eq-buscar input { border: 0; outline: 0; padding: 0; font: inherit; font-size: var(--s-t-s); width: 300px; color: var(--s-tinta); background: transparent; }
 
-/* CRM09 · Los departamentos se colocan uno detrás de otro y comparten fila: uno de una persona ya no deja un hueco. */
-.eq-bloques { --eq-ancho: 272px; display: flex; flex-wrap: wrap; gap: 20px 16px; align-items: flex-start; }
-.eq-bloque { display: grid; gap: 8px; flex: 0 1 calc(var(--eq-n, 1) * var(--eq-ancho) + (var(--eq-n, 1) - 1) * 12px); min-width: min(100%, var(--eq-ancho)); }
+/* CRM09 · Los departamentos comparten fila: todos sobre la misma rejilla, así las tarjetas quedan en columnas y ocupan el ancho.
+   Un departamento ocupa tantas columnas como personas tiene (--eq-n, hasta cuatro); en pantallas menores, la fila entera. */
+.eq-bloques { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 20px 12px; align-items: start; }
+.eq-bloque { display: grid; gap: 8px; grid-column: span var(--eq-n, 1); min-width: 0; }
 .eq-bloque-titulo { display: flex; align-items: center; gap: 8px; margin: 0; font-size: var(--s-t-s); font-weight: var(--s-peso-fuerte);
   color: var(--s-tinta); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .eq-bloque-titulo .eq-num { background: var(--s-neutro-fondo); border-radius: var(--s-radio-pildora); padding: 0 7px; font-size: 11px; font-weight: var(--s-peso-medio);
   color: var(--s-apoyo); font-variant-numeric: tabular-nums; }
 .eq-bloque-apagado .eq-tarjeta { background: var(--s-suave); }
 .eq-bloque-apagado .eq-tarjeta .eq-cara { filter: grayscale(1); opacity: 0.75; }
-.eq-rejilla { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--eq-ancho), 1fr)); gap: 12px; }
+.eq-rejilla { display: grid; grid-template-columns: repeat(var(--eq-n, 1), minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 1279px) { .eq-bloque { grid-column: 1 / -1; } .eq-rejilla { grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); } }
 
 .eq-tarjeta { display: grid; gap: 10px; align-content: start; }
 .eq-persona { display: flex; gap: 10px; align-items: center; min-width: 0; }
 .eq-persona > div { min-width: 0; }
 .eq-nombre { font-weight: var(--s-peso-fuerte); font-size: var(--s-t-m); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .eq-cargo { color: var(--s-apoyo); font-size: var(--s-t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.eq-tarjeta .crm-attr { flex-wrap: wrap; }
+.eq-tarjeta .crm-attr { align-items: flex-start; }
+.eq-tarjeta .crm-attr > svg { margin-top: 2px; }
+.eq-tarjeta .crm-attr > a { min-width: 0; }
 
 .eq-error { color: var(--s-falta); background: var(--s-falta-fondo); border-radius: var(--s-radio-boton); padding: 8px 12px; margin: 0; }
 
-@media (max-width: 900px) { .eq-buscar { width: 100%; } .eq-buscar input { width: 100%; } .eq-bloque { flex-basis: 100%; } }
+@media (max-width: 900px) { .eq-buscar { width: 100%; } .eq-buscar input { width: 100%; } }
 
 /* CRM10b · Por encima de la barra del CRM del marco (z-index 80), y los enlaces con su color, no con el azul de «.cx a». */
 /* CRM10 · La tarjeta abre la ficha completa de la persona: panel a la derecha (pantalla entera en el móvil). */
@@ -129,7 +133,7 @@
 .eq-panel-bloque > .eq-boton, .eq-panel-cabeza > .eq-boton { justify-self: start; } .eq-panel-cabeza > .eq-boton { justify-self: center; }
 
 /* CRM16 · Pestañas de «Equipo» y la pestaña «Departamentos». */
-.eq-pestanas { display: flex; gap: 4px; margin: 0 0 16px; border-bottom: 1px solid var(--s-borde-decorativo); }
+.eq-pestanas { display: flex; gap: 4px; margin: 0; border-bottom: 1px solid var(--s-borde-decorativo); }
 .crm-piel .eq-pestana { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; font: inherit; font-size: var(--s-t-s);
   color: var(--s-apoyo); padding: 8px 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; cursor: pointer; }
 .crm-piel .eq-pestana:hover { color: var(--s-tinta); }

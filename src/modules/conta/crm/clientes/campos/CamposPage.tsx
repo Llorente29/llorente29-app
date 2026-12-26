@@ -67,7 +67,7 @@ export default function CamposClientePage() {
         derecha={(
           <>
             <Link className="eq-boton" to={rutaConta('crm/clientes/importar')}><Upload size={14} aria-hidden /> Importar contactos</Link>
-            <Link className="eq-boton" to={rutaConta('crm/clientes')}><ArrowLeft size={14} aria-hidden /> Clientes</Link>
+            <Link className="eq-boton crm-solo-menu-antes" to={rutaConta('crm/clientes')}><ArrowLeft size={14} aria-hidden /> Clientes</Link>
           </>
         )} />
       <div className="crm-cuerpo cl cp">

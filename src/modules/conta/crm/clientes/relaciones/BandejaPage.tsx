@@ -62,7 +62,7 @@ export default function BandejaDuplicadosPage() {
     <MarcoCrm actual="clientes">
       <Cabecera titulo="Duplicados y relaciones"
         sub={q.isLoading ? 'Cargando las propuestas…' : `${(cuantos.confirmar + cuantos.revisar + cuantos.relaciones).toLocaleString('es-ES')} propuestas por decidir. Sumied las encuentra solo cada 10 minutos; aquí decides tú. En Bitrix24 no cambia nada.`}
-        derecha={<Link className="eq-boton" to={rutaConta('crm/clientes')}><ArrowLeft size={14} aria-hidden /> Clientes</Link>} />
+        derecha={<Link className="eq-boton crm-solo-menu-antes" to={rutaConta('crm/clientes')}><ArrowLeft size={14} aria-hidden /> Clientes</Link>} />
       <div className="crm-cuerpo cl bd">
         {q.isError && <p className="eq-error" role="alert">{(q.error as Error).message}</p>}
         {b && (

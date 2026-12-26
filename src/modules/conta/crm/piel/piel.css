@@ -136,6 +136,8 @@
 /* ── La cabecera de cada pantalla ── */
 .crm-cabecera { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 12px; padding: 24px 32px 18px;
   border-bottom: 1px solid var(--crm-linea); }
+/* El título se queda con el hueco que sobra: los botones van a su derecha aunque el texto de debajo sea largo. */
+.crm-cabecera > div:first-child { flex: 1 1 320px; min-width: 0; }
 .crm-cabecera h1 { margin: 0; font-size: 22px; font-weight: var(--s-peso-fuerte); letter-spacing: -0.015em; color: var(--crm-tinta); }
 .crm-cabecera-sub { margin: 2px 0 0; color: var(--crm-apoyo); font-size: var(--s-t-m); }
 .crm-cabecera-der { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
@@ -333,3 +335,5 @@ button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm
     --crm-linea-2: oklch(from var(--c360-marca) 0.86 calc(min(c, 0.05) * 0.4) h);
   }
 }
+/* Las salidas que en el menú nuevo ya son una pestaña de arriba (p. ej. «Clientes» en Importar) solo salen en el de antes. */
+:root[data-menu='nuevo'] .crm-solo-menu-antes { display: none; }
