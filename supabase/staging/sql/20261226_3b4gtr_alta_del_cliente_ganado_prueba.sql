@@ -9,7 +9,8 @@
 --    5. identificado y pagado: la cuota entra desde el mes siguiente, a su precio, una vez; lo que no se puede poner solo, se dice;
 --    6. identificado antes de pagar; un segundo presupuesto no pide otra vez la identificación; el mismo NIF no crea otro cliente;
 --    7. no seguir: ni cuota ni tareas, y una tarea para decidir si se devuelve el pago;
---    8. un fallo del alta no frena el pago; y los permisos.
+--    8. un fallo del alta no frena el pago; y los permisos, también entrando como usuario;
+--    9. la vuelta atrás, sin altas ya: quita lo nuevo y deja el presupuesto como estaba.
 begin;
 do $$
 declare
@@ -198,6 +199,19 @@ begin
     if exists (select 1 from pg_proc p where p.proname = f and has_function_privilege('anon', p.oid, 'execute')) then raise exception 'PRUEBA ALTA · 8: % sin sesión.', f; end if;
   end loop;
   if has_table_privilege('authenticated', 'public.conta_alta', 'select') or has_table_privilege('anon', 'public.conta_alta_papel', 'select') then raise exception 'PRUEBA ALTA · 8: las tablas se leen directamente.'; end if;
+  perform set_config('request.jwt.claims', ella, true);
+  set local role authenticated;
+  if jsonb_array_length(public.conta_alta_de_cliente(c, a.party_id)) <> 3 then raise exception 'PRUEBA ALTA · 8: como usuario no se ven las altas.'; end if;
+  begin perform 1 from public.conta_alta; raise exception 'PRUEBA ALTA · 8: como usuario se lee la tabla.'; exception when insufficient_privilege then null; end;
+  reset role;
+end $$;
+
+-- 9 · Con datos se niega (y no se puede probar aquí sin cortar la prueba); sin ellos, lo quita todo.
+delete from public.conta_alta_papel where true; delete from public.conta_alta where true;
+\i supabase/vuelta-atras/20261226T2100_3b4gtr_alta_del_cliente_ganado.down.sql
+do $$ begin
+  if to_regclass('public.conta_alta') is not null or exists (select 1 from pg_proc where proname ~ '^_?conta_alta_' and proname !~ 'bloque|recibida' and prosrc like '%conta_alta_papel%') then raise exception 'PRUEBA ALTA · 9: la vuelta atrás deja algo.'; end if;
+  if (select prosrc from pg_proc where proname = 'conta_crm_presupuesto_preparar_lineas') like '%tarifa_id%' then raise exception 'PRUEBA ALTA · 9: la función no vuelve a la de antes.'; end if;
   raise notice 'PRUEBA ALTA: bien.';
 end $$;
 rollback;
