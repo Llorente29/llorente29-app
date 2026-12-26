@@ -74,6 +74,8 @@ import { OPERACIONES_FILTRO, detalleDelLibroRecibidas, filtrarPiel, filtrosPielD
 import { libroDeRecibidas, pagadoDeFacturas, proveedoresConCuenta, serieDeRecibidas } from '@/modules/conta/piel/recibidas/servicioLista'
 import { excelLibroRecibidas } from '@/modules/conta/libros/exportar'
 import { AclararDocumento } from '@/modules/conta/documentos/AclararDocumento'
+import { PorRevisarPorMotivo } from '@/modules/conta/documentos/PorRevisarPorMotivo'
+import { GRUPOS_MOTIVO } from '@/modules/conta/lib/esperaFactura'
 
 const ACEPTA = 'application/pdf,image/jpeg,image/png,image/webp'
 const plural = (n: number, uno: string, varios: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? uno : varios}`
@@ -428,7 +430,18 @@ export default function DocumentosPage() {
       )}
 
     </>
+  // IVA1 · Por qué esperan, por motivos, y lo que se arregla de una vez.
+  const porMotivo = enBloque && d && accountId && (
+    <PorRevisarPorMotivo accountId={accountId} companyId={activa.id} quien={userName ?? null} leyendoCuentas={!pv && !listas.error}
+      todas={filasDeLaLista(enLaLista, mapa, { ...fl, que: '' }).filter((x) => x.tipo === 'factura').map((x) => ({
+        id: x.id, proveedorId: x.proveedor.id ?? null, nombre: nombre(x), numero: x.numero ?? null, total: x.total ?? null, iva: mapa.get(x.id)?.iva ?? null,
+        motivo: mapa.get(x.id)?.motivo ?? null, cuenta: pv?.get(x.id)?.cuenta ?? null,
+      }))}
+      elegido={GRUPOS_MOTIVO.find((g) => g.id === f.que)?.id ?? null} elegir={(g) => cambiar({ que: g })}
+      alHacer={(m) => { setHecho(m); setVuelta((v) => v + 1); refrescarCuentasMenu() }} />
+  )
   const enBloqueArriba = <>
+      {porMotivo}
       {enBloque && d && filas.length > 0 && (
         <div className="s-bloque-acciones">
           {listas.error && <span className="s-aviso-lista" data-tono="falta" role="alert">No he podido comprobar cuáles están listas: {listas.error} <button type="button" className="s-boton s-boton-enlace" onClick={listas.recargar}>Reintentar</button></span>}
@@ -476,7 +489,7 @@ export default function DocumentosPage() {
           libro={libroExportable}
           debajoDelProveedor={(x) => <>{propuesto(x)}{porqueDelCorreo(x)}</>}
           estado={(x) => estadoDeFila(x, mapa.get(x.id))}
-          pestanas={pestanas} actual={f.pestana} elegirPestana={(id) => cambiar({ ver: id })}
+          pestanas={pestanas} actual={f.pestana} elegirPestana={(id) => cambiar({ ver: id, que: null })}
           motivo={enBloque && filas.some((x) => mapa.get(x.id)?.motivo) ? (x) => <MotivoRevisar x={x} motivo={mapa.get(x.id)?.motivo} /> : undefined}
           lista={enBloque ? (x) => <ListaParaValidar p={pv?.get(x.id)} cargando={!pv && !listas.error} /> : undefined}
           porqueSola={f.pestana === 'solas' ? (x) => <span>{mapa.get(x.id)?.sola}{' '}
@@ -510,7 +523,7 @@ export default function DocumentosPage() {
           </>}
           orden={f.orden} alOrdenar={(c) => cambiar({ orden: escribirOrden({ columna: c, sentido: f.orden.columna === c && f.orden.sentido === 'desc' ? 'asc' : 'desc' }) })}
           fila={fila} alElegir={(x) => setQuery(new URLSearchParams(conCambio(search, { fila: x.id })), { replace: true })} alAbrir={abrir}
-          vacio={f.pestana === 'por-revisar' && !f.q && !f.prov && !f.local && !f.canal && !fp.op
+          vacio={f.pestana === 'por-revisar' && !f.q && !f.prov && !f.local && !f.canal && !f.que && !fp.op
             ? <><strong>Todo al día.</strong> No queda ninguna factura por revisar{f.mes ? ' este mes' : ''}.</>
             : <>Ninguna factura con estos filtros. <button type="button" className="s-boton s-boton-enlace" onClick={() => cambiar({ q: null, prov: null, local: null, canal: null, que: null, op: null })}>Quitar los filtros</button></>}
           totales={t}
@@ -542,7 +555,7 @@ export default function DocumentosPage() {
 
       {avisosArriba}
 
-      <PestanasEstado etiqueta="Estado de las facturas" pestanas={pestanas} actual={f.pestana} alCambiar={(id) => cambiar({ ver: id })} sinNumeros={!d}
+      <PestanasEstado etiqueta="Estado de las facturas" pestanas={pestanas} actual={f.pestana} alCambiar={(id) => cambiar({ ver: id, que: null })} sinNumeros={!d}
         derecha={!movil && porRevisar > 0 && <button type="button" className="s-boton s-boton-enlace" onClick={revisarUnaAUna}>Revisarlas de una en una <Icono nombre="siguiente" /></button>} />
 
       <FiltrosLista etiqueta="Filtros de las facturas">
@@ -576,7 +589,7 @@ export default function DocumentosPage() {
             alMarcarTodas: (si) => setMarcadas(si ? new Set(filas.map((x) => x.id)) : new Set()),
           } : undefined}
           orden={f.orden} alOrdenar={(c) => cambiar({ orden: escribirOrden({ columna: c, sentido: f.orden.columna === c && f.orden.sentido === 'desc' ? 'asc' : 'desc' }) })}
-          vacio={f.pestana === 'por-revisar' && !f.q && !f.prov && !f.local && !f.canal
+          vacio={f.pestana === 'por-revisar' && !f.q && !f.prov && !f.local && !f.canal && !f.que
             ? <><strong>Todo al día.</strong> No queda ninguna factura por revisar{f.mes ? ' este mes' : ''}. <button type="button" className="s-boton s-boton-enlace" onClick={() => ficheros.current?.click()}>Subir factura</button></>
             : <>Ninguna factura con estos filtros. <button type="button" className="s-boton s-boton-enlace" onClick={() => cambiar({ q: null, prov: null, local: null, canal: null, que: null })}>Quitar los filtros</button></>}
           pie={pie}

@@ -14,6 +14,7 @@ import { leerProrrataEmpresa } from '@/modules/conta/services/prorrataService'
 import { cuentaDeLaRetencion } from '@/modules/conta/lib/cuentaDeLaRetencion'
 import { hojaDelProveedor, siguienteLibre } from '@/modules/conta/lib/planEmpresa'
 import { leerNoDeducibles, type IvaNoDeducible } from '@/modules/conta/services/ivaNoDeducibleService'
+import { ivaDudosoDe } from '@/modules/conta/services/esperaFacturaService'
 import { porQueNoDeducible } from '@/modules/conta/lib/ivaNoDeducible'
 import { pctDeducibleDeLaFactura } from '@/modules/conta/lib/ivaDeducible'
 import { deSeisEnSeis } from '@/modules/conta/lib/deSeisEnSeis'
@@ -395,6 +396,8 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
   // D07 · El porqué de cada IVA no deducible (0850), para decirlo en su asiento.
   const idsNd = facturas.filter((f) => f.vat_non_deductible === true).map((f) => String(f.id))
   const noDeducibles = idsNd.length ? await leerNoDeducibles(accountId, idsNd).catch(() => new Map<string, IvaNoDeducible>()) : new Map<string, IvaNoDeducible>()
+  // IVA1 · Las que parecen un regalo, un restaurante… y nadie ha dicho si su IVA se deduce: con aviso, para que ni el lote ni nada las valide solo.
+  const ivaDudoso = await ivaDudosoDe(companyId, facturas.filter((f) => f.vat_non_deductible !== true).map((f) => String(f.id)))
   const aprendido = new Map<string, Fila | null>()
   const fechasBase = new Map<string, Promise<FechaDeLaBase | null>>()
   const propuestos = new Map<string, Fila | null>()
@@ -600,6 +603,8 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
       res.propuesta.razones.push({ decision: `Cuenta del proveedor: ${cuentaNueva.codigo} (nueva)`,
         porque: `${nombreProv} no tenía cuenta contable: ${ver ? 'al validar, le creo' : 'le he creado'} la siguiente libre de la ${cuentaNueva.hoja} (${cuentaNueva.hoja === '4000' ? 'proveedores' : 'acreedores'}) y queda en su ficha` })
     }
+    const dudaIva = ivaDudoso.get(String(f.id))
+    if (dudaIva) { res.propuesta.avisos.push(dudaIva); res.propuesta.confianza = peor(res.propuesta.confianza, 'probable') }
     if (avisoFecha) { res.propuesta.avisos.push(avisoFecha); res.propuesta.confianza = peor(res.propuesta.confianza, 'probable') }
     res.propuesta.razones.push(fecha === fechaFactura
       ? { decision: `Fecha: ${fechaFactura.split('-').reverse().join('/')}, la de la factura`,

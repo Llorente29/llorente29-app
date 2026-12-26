@@ -102,6 +102,8 @@ for (const e of EMPRESAS) for (const [ancho, alto] of [[1366, 768], [1920, 1080]
           document.head.appendChild(st)
         })
       })
+      // IVA1 · Por qué espera va encima del asiento y no es de la maqueta: aquí se mide la plantilla sin él.
+      await page.route(/\/rest\/v1\/rpc\/conta_factura_espera/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"espera":false}' }))
       await entrarEn(page, e.nombre)
       await page.goto(`/conta/documentos/recibidas/${duda ? e.conDuda : e.sinDuda}?ver=por-revisar`, { timeout: 30_000 })
       // La variante de la maqueta va por lo que la empresa tiene encendido: si no cuadra con la que se esperaba, se dice.

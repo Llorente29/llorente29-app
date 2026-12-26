@@ -10,6 +10,7 @@
 //   · el NIF y la subcuenta de cada proveedor (supplier.tax_id y company_account_link, los de la ficha).
 // Y la cola de la ficha («Bandeja 2 / 10») con los mismos filtros de la piel que la lista.
 
+import { conSuMotivo } from '@/modules/conta/services/apuntaSoloService'
 import { tabla, mensaje } from '@/modules/conta/services/bd'
 import { leerLibroRegistro } from '@/modules/conta/services/librosService'
 import { leerDocumentos, leerExtrasFacturas, proveedoresDeLaCuenta } from '@/modules/conta/services/documentosService'
@@ -59,7 +60,7 @@ export async function colaRecibidasPiel(accountId: string, companyId: string, ho
   const { desde, hasta } = ventanaPiel(f.mes, hoy, p)
   const d = await leerDocumentos(companyId, desde, hasta)
   const ids = d.filas.filter((x) => x.tipo === 'factura').map((x) => x.id)
-  const extras = await leerExtrasFacturas(accountId, ids).catch(() => new Map())
+  const extras = await conSuMotivo(companyId, await leerExtrasFacturas(accountId, ids).catch(() => new Map()), f)
   const porIntro = mesPorIntroduccion(f.mes, p)
   const [enSerie, libro] = await Promise.all([
     porIntro ? serieDeRecibidas(companyId, desde, hasta) : Promise.resolve([] as DocumentoSerie[]),
