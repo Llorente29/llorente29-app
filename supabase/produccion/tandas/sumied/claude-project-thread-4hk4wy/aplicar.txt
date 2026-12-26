@@ -1,0 +1,5 @@
+# Tiempos: los números del menú y «Recibidas por mirar» dejan de agotar los 8 s. Rama claude/project-thread-4hk4wy.
+#
+#   1730  CAMBIA compras_mirar (mismo resultado, mira primero los proveedores con compras abiertas): de 9 s a 6 ms en QBO.
+#   No toca ningún dato. Nada en el camino del pedido.
+supabase/migrations/20261226T1730_4hk4wy_compras_mirar_rapido.sql

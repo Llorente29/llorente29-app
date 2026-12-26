@@ -1,0 +1,19 @@
+{
+ "_que": "compras_mirar mira primero los proveedores con compras abiertas (de 9 s a 6 ms en QBO); mismo resultado. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T17:40Z",
+ "tanda": {
+  "supabase/migrations/20261226T1730_4hk4wy_compras_mirar_rapido.sql": "ad9ae04a63735332ec52cac87c5764ce"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
