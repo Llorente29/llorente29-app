@@ -8,7 +8,7 @@ select clave, valor from (
    where (e.company_id = '1f5ee5d6-0638-4b8c-9517-da64948dfed5' and e.fecha between '2025-07-01' and '2025-09-30')
       or (e.company_id = '2de41f64-e423-4efb-9ec8-b1537c47a732' and e.fecha between '2026-04-01' and '2026-06-30')
   union all
-  select 2, 'todas las cuentas · recibidas de ERP10 de tipo 8 u 11', count(*)::text from public.conta_estimacion_erp10_tipo where tipo_factura in (8, 11)
+  select 2, 'todas las cuentas · recibidas de ERP10 de tipo 8 u 11', count(*)::text from public.conta_estimacion_erp10_tipo where tipo_factura in (8, 11) and medido_en < timestamptz '2026-12-26 07:00+00'
   union all
   select 3, 'todas las cuentas · las cinco funciones que cambian, una de cada', count(*)::text from pg_proc p
    where p.pronamespace = 'public'::regnamespace and p.proname in ('conta_erp10_traida_libros_reservar', 'conta_erp10_traida_libros_meter', '_conta_traida_libros_mal_casado', 'conta_erp10_traida_libros_acabar', 'conta_impuesto_303_apuntes')

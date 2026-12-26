@@ -123,20 +123,21 @@ describe('una pasada', () => {
 })
 
 describe('PER1 · un trimestre pasado con permiso', () => {
-  const permisos = [{ ejercicio: 2025, trimestre: 3 }]
+  const permisos = [{ ejercicio: 2025, trimestre: 3, tipos: ['emitida'] }]
   const de2025 = (n: number, Fecha: number) => emitida(n, { Ejercicio: 2025, Fecha })
-  it('mira ese ejercicio y mete solo lo de ese trimestre; lo demás ni se apunta', async () => {
+  it('mira ese libro de ese ejercicio y mete solo lo de ese trimestre; lo demás ni se apunta ni se da por resuelto', async () => {
     const m = montar({ permisos, firmas: QUIETO, libros: { emitida: [de2025(1, 20250630), de2025(2, 20250701), de2025(3, 20250930), de2025(4, 20251001)] } })
     expect(await m.pasar()).toMatchObject({ entrados: 2, esperan: 2 })
     expect(m.a('_meter').map((a) => a.p_clave)).toEqual(['emitida|2025|1|2', 'emitida|2025|1|3'])
     expect((m.a('_vistos')[0].p_docs as { clave: string }[]).map((d) => d.clave)).toEqual(['emitida|2025|1|2', 'emitida|2025|1|3'])
-    expect(m.a('_acabar')[0]).toMatchObject({ p_abiertas: ['emitida|2025|1|2', 'emitida|2025|1|3'] })
+    expect(m.a('_acabar')[0]).toMatchObject({ p_leidos: ['emitida|2025'], p_abiertas: ['emitida|2025|1|1', 'emitida|2025|1|2', 'emitida|2025|1|3', 'emitida|2025|1|4'] })
+    expect(m.rutas.filter((r) => r.includes('Ejercicio eq 2025')).every((r) => r.includes('/emitidas'))).toBe(true)
   })
   it('sin permiso, 2025 no se mira; y un permiso del año en curso no añade ejercicios', async () => {
     const m = montar({ firmas: QUIETO, libros: { emitida: [de2025(2, 20250701)] } })
     await m.pasar()
     expect(m.rutas.some((r) => r.includes('Ejercicio eq 2025'))).toBe(false)
-    expect(ejerciciosConPermiso('2026-12-26', [{ ejercicio: 2026, trimestre: 2 }])).toEqual([])
+    expect(ejerciciosConPermiso('2026-12-26', [{ ejercicio: 2026, trimestre: 2, tipos: ['emitida'] }])).toEqual([])
     expect(ejerciciosConPermiso('2026-12-26', undefined)).toEqual([])
   })
 })

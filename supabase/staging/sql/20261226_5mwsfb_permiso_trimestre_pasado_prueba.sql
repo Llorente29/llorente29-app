@@ -5,7 +5,7 @@
 -- public.conta_erp10_traida_libros_acabar, public._conta_traida_libros_mal_casado y public.conta_impuesto_303_apuntes.
 --   1. sin permiso, la emitida del 3T de 2025 no entra;
 --   2. con él, la reserva lo dice, lo que espera no se aparta al acabar, y la emitida entra; la del 4T de 2025, que no lo tiene, no;
---   3. con el 130 de ese trimestre presentado en Sumied, no entra ni con permiso; caducado, tampoco;
+--   3. es solo de emitidas; caducado, no vale; ni con el 130 de ese trimestre o de uno posterior del año presentado en Sumied;
 --   4. el 303: la recibida 8 va a la intracomunitaria y la 11, a la inversión del sujeto pasivo, sea de donde sea el proveedor;
 --   5. la tabla no se ve con sesión; la vuelta atrás deja las funciones como estaban.
 -- sin usuario: todo lo hace el servicio, que no tiene sesión.
@@ -58,7 +58,7 @@ begin
   -- 2 · Con permiso.
   insert into public.conta_erp10_traida_libros_permiso (company_id, account_id, ejercicio, trimestre, quien_nombre, motivo) values (emp, a, 2025, 3, 'Prueba', 'Prueba');
   g := public.conta_erp10_traida_libros_reservar();
-  if g->>'company_id' <> emp::text or g->'permisos' <> '[{"ejercicio": 2025, "trimestre": 3}]'::jsonb then raise exception 'PRUEBA PER1 · 2, la reserva: %', g; end if;
+  if g->>'company_id' <> emp::text or g->'permisos' <> '[{"tipos": ["emitida"], "ejercicio": 2025, "trimestre": 3}]'::jsonb then raise exception 'PRUEBA PER1 · 2, la reserva: %', g; end if;
   update public.conta_erp10_traida_libros_doc set estado = 'espera', mirado_en = null, motivo = null, retenido_en = null where company_id = emp and numero = '1';
   perform public.conta_erp10_traida_libros_acabar(emp, null, array['emitida|2025'], array['emitida|2025|1|1'], '{"emitida|2025": "1/1"}', true);
   if (select estado from public.conta_erp10_traida_libros_doc where company_id = emp and numero = '1') <> 'espera' then raise exception 'PRUEBA PER1 · 2: al acabar se aparta lo que tiene permiso.'; end if;
@@ -73,12 +73,13 @@ begin
   g := pg_temp.pasa(pg_temp.emitida(3, '2025-09-10'));
   if g->>'estado' <> 'retenido' then raise exception 'PRUEBA PER1 · 3: entra con el permiso caducado: %', g; end if;
   update public.conta_erp10_traida_libros_permiso set hasta = now() + interval '1 day' where company_id = emp;
-  if not public._conta_traida_libros_permiso(emp, '2025-09-10') or public._conta_traida_libros_permiso(emp, null) then raise exception 'PRUEBA PER1 · 3: el permiso no se lee bien.'; end if;
-  -- Presentado en Sumied: ni con permiso.
+  if not public._conta_traida_libros_permiso(emp, '2025-09-10', 'emitida') or public._conta_traida_libros_permiso(emp, null, 'emitida')
+     or public._conta_traida_libros_permiso(emp, '2025-09-10', 'recibida') then raise exception 'PRUEBA PER1 · 3: el permiso no se lee bien.'; end if;
+  -- Presentado en Sumied el 130 del trimestre siguiente, que acumula: ni con permiso.
   set local session_replication_role = replica;
-  insert into public.conta_modelo_fraccionado (account_id, company_id, modelo, ejercicio, trimestre, estado, casillas, presentado_el, presentado_en) values (a, emp, '130', 2025, 3, 'presentado', '{}', '2025-10-15', now());
+  insert into public.conta_modelo_fraccionado (account_id, company_id, modelo, ejercicio, trimestre, estado, casillas, presentado_el, presentado_en) values (a, emp, '130', 2025, 4, 'presentado', '{}', '2026-01-15', now());
   set local session_replication_role = origin;
-  if public._conta_traida_libros_permiso(emp, '2025-09-10') then raise exception 'PRUEBA PER1 · 3: hay permiso con el 130 presentado en Sumied.'; end if;
+  if public._conta_traida_libros_permiso(emp, '2025-09-10', 'emitida') then raise exception 'PRUEBA PER1 · 3: hay permiso con el 130 presentado en Sumied.'; end if;
   delete from public.conta_erp10_traida_libros_permiso where company_id = emp;
 
   -- 4 · La casilla de la 8 (proveedor sin letras de país) y la 11 (proveedor de Irlanda).
@@ -93,7 +94,7 @@ begin
   if t is distinct from 'EQ-81:09:f EQ-82:01:t' then raise exception 'PRUEBA PER1 · 4: %', t; end if;
 
   -- 5 · Quién.
-  if has_table_privilege('authenticated', 'public.conta_erp10_traida_libros_permiso', 'select') or has_function_privilege('authenticated', 'public._conta_traida_libros_permiso(uuid,date)', 'execute') then
+  if has_table_privilege('authenticated', 'public.conta_erp10_traida_libros_permiso', 'select') or has_function_privilege('authenticated', 'public._conta_traida_libros_permiso(uuid,date,text)', 'execute') then
     raise exception 'PRUEBA PER1 · 5: con sesión se ve o se llama.';
   end if;
 end $$;
