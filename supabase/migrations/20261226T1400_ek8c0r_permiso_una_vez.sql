@@ -42,6 +42,26 @@
 
 set local lock_timeout = '20s';
 
+-- Los 27 candados, todos a la vez o ninguno, sin esperar con unos cogidos: con gente usando Sumied, cogerlos de uno en uno se cruza con una consulta que
+-- lee varias de estas tablas (abrazo mortal, visto en staging el 26/12). Si alguna está ocupada se sueltan todos y se prueba otra vez, hasta 60 s.
+do $$ declare i int := 0; begin
+  loop
+    begin
+      lock table public.bank_activity_log, public.bank_match, public.bank_match_item, public.bank_movement, public.compliance_document, 
+        public.conta_cegid_cliente, public.conta_cegid_factura, public.conta_estimacion_emitida, public.conta_estimacion_linea, public.conta_factura_envio, 
+        public.conta_gc_cobro, public.conta_gc_cobro_factura, public.conta_recibo, public.customer_invoice_event, public.customer_invoice_line, 
+        public.customer_invoice_suplido, public.external_send, public.journal_entry_document, public.supplier, public.supplier_invoice, 
+        public.supplier_invoice_auto, public.supplier_invoice_change, public.supplier_invoice_expense, public.supplier_invoice_line, public.supplier_invoice_payment, 
+        public.supplier_invoice_receipt, public.supplier_invoice_tax in access exclusive mode nowait;
+      exit;
+    exception when lock_not_available then
+      i := i + 1;
+      if i >= 300 then raise exception 'No he podido coger las tablas en 60 s: hay algo largo en marcha. No se ha cambiado nada; prueba otra vez.'; end if;
+      perform pg_sleep(0.2);
+    end;
+  end loop;
+end $$;
+
 create index if not exists supplier_invoice_numero_clave on public.supplier_invoice (account_id, public._conta_numero_clave(invoice_number));
 
 drop policy if exists bank_activity_log_select on public.bank_activity_log;
