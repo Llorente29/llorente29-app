@@ -181,6 +181,26 @@ export function deDondeSale(d: DeclaracionVer): LineaOrigen[] {
   return [...lineas, ...compensado, resultado]
 }
 
+// ── El ajuste de trimestres anteriores ──────────────────────────────────────
+
+/**
+ * CUA1 · En el 303 de un autónomo entra, como en ERP10, la diferencia entre los libros y lo presentado en los trimestres
+ * anteriores del año. Cada casilla que la lleva se parte en dos sumandos que la dan entera. La cifra es la que el cálculo
+ * dejó guardada en lo comprobado (la misma que usó en las casillas), no la de los libros de hoy. Una casilla puesta a
+ * mano o del justificante no se parte.
+ */
+export function lineasAjuste(d: Pick<DeclaracionVer, 'casillas' | 'comprobaciones'>): { casilla: string; texto: string }[] {
+  const ajuste = d.comprobaciones.find((c) => c.clave === 'regularization')?.detalle?.casillas
+  if (!ajuste || typeof ajuste !== 'object') return []
+  return Object.entries(ajuste as Record<string, number | string>).sort(([a], [b]) => Number(a) - Number(b)).flatMap(([caja, valor]) => {
+    const c = d.casillas.find((x) => x.casilla === caja)
+    const antes = Number(valor)
+    if (!c || c.valor === null || c.origen !== 'calculated' || cent(antes) === 0) return []
+    const delTrimestre = (cent(c.valor) - cent(antes)) / 100
+    return [{ casilla: caja, texto: `[${caja}] ${eurosExactos(c.valor)} = ${eurosExactos(delTrimestre)} de este trimestre ${antes < 0 ? '−' : '+'} ${eurosExactos(Math.abs(antes))} de trimestres anteriores` }]
+  })
+}
+
 // ── Cuando no se puede calcular ─────────────────────────────────────────────
 
 /** Las comprobaciones en rojo que importan (el formato del fichero no: se rehace al bajarlo). */
