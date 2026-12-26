@@ -138,11 +138,25 @@ begin
   perform set_config('request.jwt.claims', jsonb_build_object('sub', otro, 'role', 'authenticated')::text, true);
   begin perform public.conta_crm_trabajos(c, 0); raise exception 'PRUEBA · 8: la ve otra cuenta.'; exception when insufficient_privilege then null; end;
   begin perform public.conta_crm_trabajo_crear(c, r); raise exception 'PRUEBA · 8: la crea otra cuenta.'; exception when insufficient_privilege then null; end;
-  execute 'set local role authenticated';
-  select count(*) into n from public.conta_crm_trabajo where account_id = c;
-  if n <> 0 then raise exception 'PRUEBA · 8: la RLS deja leer %.', n; end if;
-  begin execute 'select public.conta_crm_trabajo_pasar()'; raise exception 'PRUEBA · 8: el reloj está abierto.'; exception when insufficient_privilege then null; end;
-  execute 'reset role';
+end $$;
+-- Y como esa persona de otra cuenta, sin funciones de por medio: ni lee las tablas ni toca el reloj.
+set local role authenticated;
+do $$ declare v_n int; begin
+  select count(*) into v_n from public.conta_crm_trabajo where account_id = 'c01a0000-0000-4000-8000-00000000000a';
+  if v_n <> 0 then raise exception 'PRUEBA · 8: la RLS deja leer %.', v_n; end if;
+  begin perform public.conta_crm_trabajo_pasar(); raise exception 'PRUEBA · 8: el reloj está abierto.'; exception when insufficient_privilege then null; end;
   raise notice 'PRUEBA TRR1 · todo bien.';
+end $$;
+reset role;
+-- 9 · La vuelta atrás, sobre lo que la prueba acaba de crear: con trabajos guardados se niega; sin ellos, no queda nada y los modelos se siguen marcando.
+delete from public.conta_crm_trabajo where account_id = 'c01a0000-0000-4000-8000-00000000000a';
+\i supabase/vuelta-atras/20261226T2205_erftwm_trabajo_en_su_modulo.down.sql
+\i supabase/vuelta-atras/20261226T2200_erftwm_trabajo_que_se_repite.down.sql
+do $$ begin
+  if to_regclass('public.conta_crm_trabajo') is not null or exists (select 1 from pg_proc where proname like '%conta_crm_trabajo%')
+     or exists (select 1 from pg_trigger where tgrelid = 'public.conta_crm_cliente_modelo_periodo'::regclass and tgname = 'conta_crm_cliente_modelo_periodo_trabajo')
+     or exists (select 1 from public.conta_acceso_recurso where recurso ~ '^conta_crm_trabajo') then raise exception 'PRUEBA · 9: queda algo.'; end if;
+  update public.conta_crm_cliente_modelo_periodo set estado = estado where account_id = 'c01a0000-0000-4000-8000-00000000000a';
+  raise notice 'PRUEBA TRR1 · la vuelta atrás, bien.';
 end $$;
 rollback;

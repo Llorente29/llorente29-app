@@ -138,15 +138,15 @@ begin
      where p.account_id = p_cuenta and p.archived_at is null
        and not exists (select 1 from public.conta_crm_cliente_estado e where e.account_id = p_cuenta and e.party_id = p.id and e.estado = 'inactivo')
   ), fechas_modelo as materialized (
-    select r.id rid, f.form_code, f.cadence, e.ej, per.periodo per, x.presentacion, x.domiciliacion,
-           (make_date(e.ej, public.conta_impuesto_fin_periodo(f.cadence, per.periodo), 1) + interval '1 month - 1 day')::date acaba,
+    select r.id rid, f.form_code, f.cadence, e.ej, per.cod per, x.presentacion, x.domiciliacion,
+           (make_date(e.ej, public.conta_impuesto_fin_periodo(f.cadence, per.cod), 1) + interval '1 month - 1 day')::date acaba,
            greatest(v_hoy, public._conta_crm_trabajo_habil(x.presentacion, r.dias_antes, v_scopes)) vence, x.presentacion - r.nace_dias nace
       from reglas r
       join (select distinct m.form_code, m.cadence from public.conta_crm_cliente_modelo m where m.account_id = p_cuenta and m.valid_to is null) f
         on f.form_code = r.modelo and (r.cadencia is null or r.cadencia = f.cadence)
       cross join generate_series(extract(year from v_hoy)::int - 1, extract(year from v_hasta + 120)::int) e(ej)
-      cross join lateral public._conta_crm_periodos(f.cadence) per(periodo)
-      cross join lateral public.conta_crm_plazo(f.form_code, f.cadence, e.ej, per.periodo) x
+      cross join lateral public._conta_crm_periodos(f.cadence) per(cod)
+      cross join lateral public.conta_crm_plazo(f.form_code, f.cadence, e.ej, per.cod) x
      where r.toca = 'modelo' and x.presentacion >= v_hoy and x.presentacion - r.nace_dias <= v_hasta
   ), fechas_servicio as materialized (
     select r.id rid, s.fin, s.ini, y.vence, y.vence - r.nace_dias nace
