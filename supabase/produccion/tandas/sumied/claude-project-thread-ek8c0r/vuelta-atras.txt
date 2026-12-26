@@ -1,4 +1,3 @@
-# TIEMPOS · la vuelta atrás: las 27 políticas como estaban y sin el índice, y la función del respaldo.
+# TIEMPOS3 · la vuelta atrás: quita la función. La pantalla vuelve sola a preguntar factura a factura.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ek8c0r.sql
-supabase/vuelta-atras/20261226T1410_ek8c0r_primer_dia_abierto_para_al_encontrarlo.down.sql
-supabase/vuelta-atras/20261226T1400_ek8c0r_permiso_una_vez.down.sql
+supabase/vuelta-atras/20261226T1700_ek8c0r_recibidas_de_una_vez.down.sql

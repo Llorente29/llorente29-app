@@ -27,6 +27,6 @@ describe('deSeisEnSeis', () => {
 describe('Facturas recibidas mira solo lo que está por revisar', () => {
   it('leerParaValidar pide la propuesta de sus facturas, no la de todo el periodo', () => {
     const s = readFileSync('src/modules/conta/documentos/paraValidarService.ts', 'utf8')
-    expect(s).toContain('verPropuestasFacturas(accountId, companyId, desde, hasta, ids)')
+    expect(s).toContain('verPropuestasFacturas(accountId, companyId, desde, hasta, ids, loComun)')
   })
 })

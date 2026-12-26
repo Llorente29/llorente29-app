@@ -20,6 +20,7 @@ import { bancos } from '@/modules/conta/services/bancosService'
 import { confirmable, preseleccionado } from '@/modules/conta/lib/conciliarVista'
 import { MOTOR_BANCOS, type Destino } from '@/modules/conta/lib/conciliacion'
 import { PROPUESTA_RECALCULADA } from '@/modules/conta/lib/bancosVista'
+import type { LoComun } from '@/modules/conta/services/propuestasLibroService'
 import { NOMBRE_SERIE } from '@/modules/conta/lib/libro'
 import { leerHoyEmpresas } from '@/modules/conta/services/hoyEmpresasService'
 import { ayerEnMadrid } from '@/modules/conta/services/inicioService'
@@ -30,17 +31,18 @@ import {
 } from '@/modules/conta/bandeja/bandeja'
 
 const A_LA_VEZ = 4
+const CADA_CUANTO = 1500
 
 const motivo = (e: unknown): string => (e instanceof Error ? e.message : String(e))
 
-async function leerRecibidas(accountId: string, e: { id: string; nombre: string }, hoy: string): Promise<ItemBandeja[]> {
+async function leerRecibidas(accountId: string, e: { id: string; nombre: string }, hoy: string, loComun: LoComun): Promise<ItemBandeja[]> {
   const { desde, hasta } = ventanaParaRevisar(hoy)
   const d = await leerDocumentos(e.id, desde, hasta)
   const filas = d.filas.filter((f) => f.tipo === 'factura' && f.estado === 'para_mirar')
   if (filas.length === 0) return []
   const extras = await leerExtrasFacturas(accountId, filas.map((f) => f.id)).catch(() => new Map())
   // Sin veredicto, nada va a «Aprobar N»: se ve igual y se mira una a una.
-  const veredictos = await leerParaValidar(accountId, e.id, filas, extras, desde, hasta).catch((x: unknown) => {
+  const veredictos = await leerParaValidar(accountId, e.id, filas, extras, desde, hasta, loComun).catch((x: unknown) => {
     console.error('[bandeja] no se ha podido comprobar si están listas', x); return new Map()
   })
   return filas.map((f) => itemDeFactura(e, f, veredictos.get(f.id) ?? null))
@@ -56,19 +58,26 @@ async function leerBancos(accountId: string, e: { id: string; nombre: string }):
   return ms.map((m) => itemDeMovimiento(e, m, { confirmable: confirmable(m), preseleccionado: preseleccionado(m) }))
 }
 
-async function leerEmpresa(accountId: string, e: { id: string; nombre: string }, hoy: string): Promise<BandejaEmpresa> {
+async function leerEmpresa(accountId: string, e: { id: string; nombre: string }, hoy: string, loComun: LoComun): Promise<BandejaEmpresa> {
   const fallos: BandejaEmpresa['fallos'] = {}
   const con = (tipo: TipoBandeja, p: Promise<ItemBandeja[]>) => p.catch((x: unknown) => {
     console.error(`[bandeja] no se ha podido leer ${tipo} de ${e.id}`, x); fallos[tipo] = motivo(x); return null
   })
   const [recibidas, libros, bancosConfirmar] = await Promise.all([
-    con('recibidas', leerRecibidas(accountId, e, hoy)), con('libros', leerLibros(accountId, e)), con('bancosConfirmar', leerBancos(accountId, e)),
+    con('recibidas', leerRecibidas(accountId, e, hoy, loComun)), con('libros', leerLibros(accountId, e)), con('bancosConfirmar', leerBancos(accountId, e)),
   ])
   return { id: e.id, nombre: e.nombre, items: { recibidas, libros, bancosConfirmar }, fallos }
 }
 
-/** La bandeja de todas las empresas, en su orden. */
-export async function leerBandeja(accountId: string, empresas: readonly { id: string; nombre: string }[], hoy: string): Promise<BandejaEmpresa[]> {
+/**
+ * La bandeja de todas las empresas, en su orden. TIEMPOS (26/12) · `alAvanzar` recibe las ya leídas (en su orden) y cuántas faltan, como mucho cada
+ * CADA_CUANTO: con muchos clientes, lo que hay se enseña sin esperar al último.
+ */
+export async function leerBandeja(accountId: string, empresas: readonly { id: string; nombre: string }[], hoy: string,
+  alAvanzar?: (leidas: BandejaEmpresa[], faltan: number) => void): Promise<BandejaEmpresa[]> {
+  const loComun: LoComun = new Map()
+  let hechas = 0
+  let avisado = Date.now()
   const fuera: BandejaEmpresa[] = new Array(empresas.length)
   const cuantas = await leerHoyEmpresas(accountId, empresas.map((e) => e.id), ayerEnMadrid(hoy), false).catch((x: unknown) => {
     console.error('[bandeja] no se ha podido saber en qué empresas espera algo: se leen todas', x); return null
@@ -84,7 +93,9 @@ export async function leerBandeja(accountId: string, empresas: readonly { id: st
       const i = siguiente++
       fuera[i] = vacia(empresas[i].id)
         ? { ...empresas[i], items: { recibidas: [], libros: [], bancosConfirmar: [] }, fallos: {} }
-        : await leerEmpresa(accountId, empresas[i], hoy)
+        : await leerEmpresa(accountId, empresas[i], hoy, loComun)
+      hechas++
+      if (alAvanzar && hechas < empresas.length && Date.now() - avisado >= CADA_CUANTO) { avisado = Date.now(); alAvanzar(fuera.filter(Boolean), empresas.length - hechas) }
     }
   }
   await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, empresas.length) }, obrero))

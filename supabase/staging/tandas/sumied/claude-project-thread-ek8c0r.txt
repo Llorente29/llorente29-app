@@ -1,5 +1,3 @@
-# TIEMPOS · El permiso se comprueba una vez por consulta: cada usuario ve lo mismo que antes. En ROLLBACK.
-supabase/migrations/20261226T1400_ek8c0r_permiso_una_vez.sql
-supabase/migrations/20261226T1410_ek8c0r_primer_dia_abierto_para_al_encontrarlo.sql
-supabase/staging/sql/20261226_ek8c0r_permiso_una_vez_prueba.sql
-supabase/staging/sql/20261226_ek8c0r_primer_dia_abierto_prueba.sql
+# TIEMPOS3 · Lo que Revisar pregunta de cada factura, de una vez: sale lo mismo que de una en una. En ROLLBACK.
+supabase/migrations/20261226T1700_ek8c0r_recibidas_de_una_vez.sql
+supabase/staging/sql/20261226_ek8c0r_recibidas_de_una_vez_prueba.sql

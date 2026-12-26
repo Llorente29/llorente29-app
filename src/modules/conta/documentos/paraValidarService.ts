@@ -9,7 +9,7 @@
 // si una falla.
 
 import { tabla, mensaje, rpc } from '@/modules/conta/services/bd'
-import { verPropuestasFacturas } from '@/modules/conta/services/propuestasLibroService'
+import { verPropuestasFacturas, type LoComun } from '@/modules/conta/services/propuestasLibroService'
 import { apuntarFactura, leerFactura, leerFichaRecibida, type ExtraFactura } from '@/modules/conta/services/documentosService'
 import type { TipoVeredicto } from '@/modules/conta/diseno/plantillas'
 import { comprobacionesSinContradecir } from './RevisarFacturaPage.textos'
@@ -44,14 +44,14 @@ async function leerEnTrozos(select: string, campo: string, valores: readonly str
 
 /** El veredicto de cada factura por revisar de la lista, de una sola vez. */
 export async function leerParaValidar(accountId: string, companyId: string, filas: readonly FilaDocumento[], extras: ReadonlyMap<string, ExtraFactura>,
-  desde: string, hasta: string): Promise<Map<string, ParaValidar>> {
+  desde: string, hasta: string, loComun?: LoComun): Promise<Map<string, ParaValidar>> {
   const facturas = filas.filter((x) => x.tipo === 'factura' && x.estado === 'para_mirar')
   const fuera = new Map<string, ParaValidar>()
   if (facturas.length === 0) return fuera
   const ids = facturas.map((x) => x.id)
   const [detalle, vistas] = await Promise.all([
     leerEnTrozos('id, supplier_id, invoice_number, invoice_date, grand_total, status, source, raw_document_url, no_document_at, reading, supplier(name, tax_id)', 'id', ids, accountId, 'las facturas'),
-    verPropuestasFacturas(accountId, companyId, desde, hasta, ids),
+    verPropuestasFacturas(accountId, companyId, desde, hasta, ids, loComun),
   ])
   const proveedores = [...new Set(detalle.map((f) => s(f.supplier_id)).filter((x): x is string => !!x))]
   const otras = proveedores.length ? await leerEnTrozos('id, supplier_id, invoice_number, invoice_date, grand_total, status', 'supplier_id', proveedores, accountId, 'las otras facturas de sus proveedores') : []
