@@ -10,6 +10,7 @@
 // Todo con su empresa y su cuenta (regla 9).
 
 import { tabla, mensaje, rpc } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { leerMovimientosEntre, type BancoVista } from '@/modules/conta/services/bancosPantallas'
 import { asientosDeTesoreria, type AsientoDeTesoreria } from '../tesoreria/servicio'
 import { subcuentaDeFila } from '../tesoreria/tesoreria'
@@ -185,10 +186,9 @@ export async function borrarRegla(idRegla: string): Promise<void> {
 
 /** Lo pendiente de todos los bancos de la empresa (para «a cuántos pendientes se aplicaría» una regla sin banco). */
 export async function pendientesDeLaEmpresa(accountId: string, companyId: string): Promise<Linea[]> {
-  const { data, error } = await tabla('bank_movement').select('id, treasury_account_id, op_date, amount, bank_concept, clean_concept, counterparty, status')
-    .eq('account_id', accountId).eq('company_id', companyId).eq('before_cutover', false).in('status', ['pendiente', 'propuesto', 'por_aclarar', 'posible_repetido']).limit(5000)
-  if (error) throw new Error(mensaje('No se han podido leer los pendientes', error))
-  return ((data ?? []) as Fila[]).map((f) => ({
+  const filas = await leerTodas<Fila>((a, b) => tabla('bank_movement').select('id, treasury_account_id, op_date, amount, bank_concept, clean_concept, counterparty, status')
+    .eq('account_id', accountId).eq('company_id', companyId).eq('before_cutover', false).in('status', ['pendiente', 'propuesto', 'por_aclarar', 'posible_repetido']).order('id').range(a, b), 'los pendientes')
+  return filas.map((f) => ({
     antes: false, validado: false, subcuenta: null,
     m: { id: String(f.id), cuentaId: String(f.treasury_account_id), fecha: String(f.op_date), importeCent: Math.round(Number(f.amount) * 100),
       conceptoBanco: String(f.bank_concept ?? ''), conceptoLimpio: String(f.clean_concept || f.bank_concept || ''), contraparte: (f.counterparty as string | null) ?? null,

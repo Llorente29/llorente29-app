@@ -1,0 +1,5 @@
+# Tiempos: lista de empresas y tareas de Hoy rápidas; sus pruebas, en ROLLBACK.
+supabase/migrations/20261226T1900_ab0z0s_lista_empresas_rapida.sql
+supabase/migrations/20261226T2000_ab0z0s_tareas_sin_filas_lentas.sql
+supabase/staging/sql/20261226_ab0z0s_lista_empresas_rapida_prueba.sql
+supabase/staging/sql/20261226_ab0z0s_tareas_sin_filas_lentas_prueba.sql

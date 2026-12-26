@@ -257,8 +257,8 @@ export async function datosDeReglas(accountId: string, companyId: string, hoy: s
   const desde = new Date(Date.parse(`${hoy}T00:00:00Z`) - 400 * 86400000).toISOString().slice(0, 10)
   const [{ ctx }, filas, historial] = await Promise.all([
     bancos.cargarContexto(accountId, companyId, hoy),
-    leer(tabla('bank_movement').select('id, op_date, amount, bank_concept, counterparty, status').eq('account_id', accountId).eq('company_id', companyId)
-      .gte('op_date', desde).neq('status', 'ignorado'), 'los movimientos'),
+    leerTodas<Fila>((a, b) => tabla('bank_movement').select('id, op_date, amount, bank_concept, counterparty, status').eq('account_id', accountId).eq('company_id', companyId)
+      .gte('op_date', desde).neq('status', 'ignorado').order('id').range(a, b), 'los movimientos'),
     rpc<Fila[]>('bank_historial', { p_company: companyId, p_desde: desde }),
   ])
   const movs: MovRegla[] = filas.map((m) => ({ id: String(m.id), fecha: String(m.op_date), importeCent: cent(m.amount), concepto: String(m.bank_concept ?? ''),

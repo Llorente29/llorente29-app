@@ -74,7 +74,7 @@ describe('HOY2 · cómo va el equipo', () => {
       mensajes: [conv('m1', 1, { responsable: null, ficha_responsable: 'ana' }), conv('m2', 100, { responsable: null })],
     }, AHORA)
     expect(r.personas).toEqual([{ usuario: 'luis', hoy: 0, atrasado: 1, masAntiguo: 2 }, { usuario: 'ana', hoy: 2, atrasado: 0, masAntiguo: 0 }])
-    expect(r.sinNadie).toEqual({ tareas: 1, mensajes: 1 })
+    expect(r.sinNadie).toEqual({ tareas: 1, mensajes: 1, hoy: 1, atrasado: 1 })
   })
   it('lo que viene: de mañana a siete días, por fecha', () => {
     expect(loQueViene([tarea('hoy'), tarea('lejos', { vence_at: dentro(24 * 9) }), tarea('b', { vence_at: dentro(24 * 5) }), tarea('a', { vence_at: dentro(24) }), tarea('hecha', { vence_at: dentro(24), estado: 'hecha' })], AHORA).map((t) => t.id)).toEqual(['a', 'b'])

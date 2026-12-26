@@ -55,11 +55,11 @@ export async function tercerosDeLaCuenta(accountId: string): Promise<Opcion[]> {
 
 /** El saldo de una cuenta a una fecha (debe − haber de lo validado y los borradores, como el mayor de la ficha). */
 export async function saldoALaFecha(accountId: string, companyId: string, cuentaId: string, fecha: string): Promise<number> {
-  const { data, error } = await tabla('journal_ledger').select('debit, credit')
+  // Por páginas: una cuenta con más de 1.000 apuntes (hoy 27, la mayor con 8.651) daba el saldo de los 1.000 primeros, sin avisar.
+  const filas = await leerTodas<Fila>((a, b) => tabla('journal_ledger').select('debit, credit')
     .eq('account_id', accountId).eq('company_id', companyId).eq('company_account_id', cuentaId)
-    .in('status', ['borrador', 'validado']).lte('entry_date', fecha).limit(20000)
-  if (error) throw new Error(mensaje('No se ha podido leer el saldo de la cuenta', error))
-  const c = ((data ?? []) as Fila[]).reduce((t, l) => t + Math.round(Number(l.debit ?? 0) * 100) - Math.round(Number(l.credit ?? 0) * 100), 0)
+    .in('status', ['borrador', 'validado']).lte('entry_date', fecha).order('id').range(a, b), 'el saldo de la cuenta')
+  const c = filas.reduce((t, l) => t + Math.round(Number(l.debit ?? 0) * 100) - Math.round(Number(l.credit ?? 0) * 100), 0)
   return c / 100
 }
 
