@@ -75,7 +75,9 @@ Deno.serve(async (req) => {
 
   const api = new ClienteDiezNom({
     claves: { client_id: sec.client_id, client_secret: sec.client_secret, username: sec.username, password: sec.password },
-    codigoEmpresa: codigo, fetch: (url, init) => fetch(url, init),
+    codigoEmpresa: codigo,
+    // Sin seguir redirecciones (saldrían de la lista blanca, con las claves) y sin esperar sin fin.
+    fetch: (url, init) => fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(20_000) }),
   });
   try {
     const p = await api.probar();

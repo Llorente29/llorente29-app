@@ -90,6 +90,11 @@ describe('LCN1 · el cliente', () => {
       expect(d.llamadas).toHaveLength(1)
     }
   })
+  it('tampoco reintenta si el Error 5 llega en la lectura', async () => {
+    const d = doble({ lite: [{ status: 401, body: { error_description: 'Error 5 - Cliente no autorizado' } }] })
+    expect((await error(cliente(d).probar())).message).toBe(SIN_PERMISO)
+    expect(d.llamadas.map((l) => l.method)).toEqual(['POST', 'GET'])
+  })
   it('unas claves mal dan otra frase, también de un solo intento', async () => {
     const d = doble({ login: [{ status: 400, body: {} }] })
     await expect(cliente(d).probar()).rejects.toThrow('no son correctos')

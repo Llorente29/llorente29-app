@@ -7,11 +7,11 @@
 //     ese POST y las lecturas de la lista blanca (puede()), comparando el camino ENTERO; cualquier otra PARA antes de salir.
 //   · Con «Error 5 - Cliente no autorizado» no se reintenta: es Cegid quien tiene que dar permiso, no la contraseña.
 //     Un 401 a media lectura (token caducado) vuelve a entrar una sola vez.
-//   · Ningún error lleva claves ni token.
+//   · Ningún error lleva claves, token ni texto de Cegid: solo el código de estado.
 // Sin dependencias de Deno: fetch se pasa desde fuera. Lo prueba tests/unit/modules/conta/lcn1/erp10Laboral.test.ts.
 // SIN PROBAR contra Cegid (26/12): faltan las claves de laboral y Cegid niega los permisos nuevos.
 
-import { motivoDeError, type ClavesDiezErp, type Fetch, type Respuesta } from './erp10Empresas.ts'
+import { type ClavesDiezErp, type Fetch, type Respuesta } from './erp10Empresas.ts'
 
 export const BASE_DIEZNOM = 'https://apinom.diezsoftware.com'
 export const LOGIN = '/api/Auth/login'
@@ -56,13 +56,6 @@ export class ClienteDiezNom {
     return LECTURAS.some((r) => r.test(camino))
   }
 
-  /** Quita de un texto las claves y el token, por si la API los devuelve en un error. */
-  private limpio(t: string): string {
-    const k = this.o.claves
-    return [k.client_secret, k.password, k.client_id, k.username, this.token]
-      .reduce<string>((s, v) => (v ? s.split(v).join('…') : s), t)
-  }
-
   private async llamar(metodo: 'GET' | 'POST', ruta: string, cuerpo?: Fila): Promise<Respuesta> {
     if (!ClienteDiezNom.puede(metodo, ruta)) throw new FalloDiezNom(`Sumied solo lee del laboral de Cegid: ${metodo} ${ruta.split('?')[0]} no sale.`)
     const headers: Record<string, string> = { Accept: 'application/json' }
@@ -88,7 +81,7 @@ export class ClienteDiezNom {
     if (r.status !== 200 && sinPermiso(r.json)) throw new FalloDiezNom(SIN_PERMISO, r.status)
     const porque = r.status === 200 ? 'ha contestado sin el token esperado (auth_token)'
       : r.status === 400 ? 'el usuario, la contraseña o las claves de Cegid no son correctos, o ese usuario no tiene acceso a esta empresa'
-      : this.limpio(motivoDeError(r.json))
+      : 'ha contestado con un error'
     throw new FalloDiezNom(`Cegid no ha dejado entrar (${r.status}): ${porque}.`, r.status)
   }
 
@@ -98,10 +91,10 @@ export class ClienteDiezNom {
     if (!ClienteDiezNom.puede('GET', ruta)) throw new FalloDiezNom(`Sumied solo lee del laboral de Cegid: GET ${ruta.split('?')[0]} no sale.`)
     if (!this.token) await this.entrar()
     let r = await this.llamar('GET', ruta)
-    if (r.status === 401) { await this.entrar(); r = await this.llamar('GET', ruta) }
+    if (r.status === 401 && !sinPermiso(r.json)) { await this.entrar(); r = await this.llamar('GET', ruta) }
     if (r.status !== 200 && r.status !== 204) {
       if (sinPermiso(r.json)) throw new FalloDiezNom(SIN_PERMISO, r.status)
-      throw new FalloDiezNom(`Cegid no ha dado la lectura (${r.status}): ${this.limpio(motivoDeError(r.json))}.`, r.status)
+      throw new FalloDiezNom(`Cegid no ha dado la lectura (${r.status}).`, r.status)
     }
     return r
   }
