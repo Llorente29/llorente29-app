@@ -3,13 +3,10 @@
  "medido": "2026-12-26T07:10Z",
  "tanda": {
   "supabase/migrations/20261226T0900_5mwsfb_permiso_trimestre_pasado.sql": "2ff9099b5cc3235e2c09a9243e157c4f",
-  "supabase/migrations/20261226T0910_5mwsfb_traer_emitidas_que_faltan.sql": "912a47308d4976fc48a181ddee109699"
+  "supabase/migrations/20261226T0910_5mwsfb_traer_emitidas_que_faltan.sql": "c2fcac05f76825f7953940537b87c1e5"
  },
  "contexto": {
-  "tablas": [
-   "public.conta_erp10_traida_libros",
-   "public.conta_erp10_traida_libros_doc"
-  ],
+  "tablas": [],
   "funciones": [
    "public.conta_erp10_traida_libros_reservar",
    "public.conta_erp10_traida_libros_meter",

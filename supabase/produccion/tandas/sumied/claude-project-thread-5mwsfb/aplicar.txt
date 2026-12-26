@@ -2,7 +2,7 @@
 # Rama claude/project-thread-5mwsfb. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. No trae ni mueve ninguna factura.
 #
 #   T0900  AÑADE una tabla vacía y una función, y CAMBIA en caliente cinco funciones (misma firma, por sustitución de texto medido, con respaldo).
-#   T0910  AÑADE dos permisos de diez días y pide una lectura entera de esos dos autónomos. Nada en el camino del pedido.
+#   T0910  AÑADE dos permisos de diez días, solo de emitidas. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/per1-permiso-trimestre-pasado.sql
 supabase/migrations/20261226T0900_5mwsfb_permiso_trimestre_pasado.sql
 supabase/migrations/20261226T0910_5mwsfb_traer_emitidas_que_faltan.sql
