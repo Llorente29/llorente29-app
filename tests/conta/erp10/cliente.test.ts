@@ -4,7 +4,7 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  ClienteErp10, FRASES, FrenoErp10, codigoLimpio, ultimoMesDelResumen, cifDeParametros, finalDelNif, nifLimpio, porTipo, resumenSinDatos, sumarPorCuenta,
+  ClienteErp10, FRASES, FrenoErp10, codigoLimpio, ultimoMesDelResumen, negativaDeEntrada, cifDeParametros, finalDelNif, nifLimpio, porTipo, resumenSinDatos, sumarPorCuenta,
   tokenConLaEmpresa, tokenDeLaEmpresa, type AlmacenToken, type ConfigErp10, type TokenGuardado,
 } from '../../../supabase/functions/_shared/erp10Cliente'
 import { erp10Simulado, type EmpresaSimulada } from './simulado'
@@ -75,6 +75,13 @@ describe('el formulario del token (medido el 19/11)', () => {
       // Nunca las claves en el mensaje.
       expect(al.a.caidas.join(' ')).not.toMatch(/inventado/)
     }
+  })
+  it('SOC4 · lo que contesta ERP10 al negar la entrada va al registro con su código y su frase, sin claves, correos ni números largos', () => {
+    const claves = { client_id: 'cliente-inventado', client_secret: 'secreto-inventado', username: 'usuario-inventado', password: 'codigo-inventado' }
+    expect(negativaDeEntrada(400, { error: 'invalid_grant', error_description: 'El usuario usuario-inventado está bloqueado (nadie@ejemplo.invalid, 123456789).' }, claves))
+      .toBe('erp10 · no deja entrar (400): invalid_grant: El usuario *** está bloqueado (*** ***).')
+    expect(negativaDeEntrada(401, null, claves)).toBe('erp10 · no deja entrar (401), sin decir por qué')
+    expect(negativaDeEntrada(400, { error: 'invalid_grant', error_description: 'secreto-inventado codigo-inventado cliente-inventado' }, claves)).not.toMatch(/inventado/)
   })
   it('sin cod_empresa el token sale y la lectura da 500 «Error al comprobar…»: se dice «Falta el código de empresa»', async () => {
     const sim = erp10Simulado({ empresas: EMPRESAS })

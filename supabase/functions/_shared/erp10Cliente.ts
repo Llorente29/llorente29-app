@@ -219,6 +219,19 @@ const esSinEmpresa = (txt: string) => /error al comprobar/i.test(txt) && /empres
 /** ¿ERP10 dice que no valen las claves? (OAuth: invalid_grant, invalid_client…). Un 400 que no lo dice es un fallo suyo. */
 const deLasClaves = (txt: string) => /invalid_(grant|client|clientid)/i.test(txt)
 
+/**
+ * SOC4 (26/12) · Lo que contesta ERP10 al negar la entrada, para el registro de la función: su código y su frase, sin las claves con las que se ha
+ * entrado ni nada que parezca un correo o un número largo. Sin esto, «no reconoce las claves» no distingue una contraseña cambiada de un usuario
+ * bloqueado o de un acceso caducado.
+ */
+export function negativaDeEntrada(status: number, json: unknown, claves: ClavesErp10): string {
+  const j = (json ?? {}) as Record<string, unknown>
+  let t = [j.error, j.error_description].filter((x) => typeof x === 'string' && x).join(': ').slice(0, 300)
+  for (const c of [claves.client_id, claves.client_secret, claves.username, claves.password]) if (c) t = t.split(c).join('***')
+  t = t.replace(/[^\s(),]+@[^\s(),]+/g, '***').replace(/\d{5,}/g, '***').replace(/\s+/g, ' ').trim()
+  return `erp10 · no deja entrar (${status})${t ? `: ${t}` : ', sin decir por qué'}`
+}
+
 export class ClienteErp10 {
   private readonly base: string
   private readonly f: typeof fetch
@@ -314,6 +327,7 @@ export class ClienteErp10 {
     }
     const j = (r.json ?? {}) as Record<string, unknown>
     if (r.status !== 200 || typeof j.access_token !== 'string') {
+      console.warn(negativaDeEntrada(r.status, r.json, c))
       const motivo = String(j.error_description ?? j.error ?? '').slice(0, 120)
       if (r.status === 401 || deLasClaves(r.txt)) throw new FrenoErp10(FRASES.claves)
       throw new ErrorErp10(`ERP10 no deja entrar (${r.status})${motivo ? `: ${motivo}` : ''}`, r.status)
