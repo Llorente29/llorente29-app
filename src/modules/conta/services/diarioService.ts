@@ -17,7 +17,8 @@
 // company_account.kind / plain_name / template_code / plan (12/10).
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
-import { leerTodas } from '@/modules/conta/lib/leerTodas'
+import { leerTodas, POR_PAGINA } from '@/modules/conta/lib/leerTodas'
+import { leerPorFechas } from '@/modules/conta/lib/leerPorFechas'
 import type { AsientoDiario, ApunteDiario, CierreMes, EstadoAsiento, FuenteCierre, LineaMano } from '@/modules/conta/lib/diario'
 import { finDeMes, importeMano, nombreDeUso } from '@/modules/conta/lib/diario'
 import type { Confianza, OrigenAsiento, Razon, Serie } from '@/modules/conta/lib/libro'
@@ -73,13 +74,24 @@ function aAsiento(f: Fila): AsientoDiario {
   }
 }
 
-/** Los asientos de la empresa entre dos fechas (todos los estados: un filtro no esconde). */
-export async function leerAsientos(accountId: string, companyId: string, desde: string, hasta: string): Promise<AsientoDiario[]> {
-  // 26/12: .limit(5000) no sirve (la base da 1.000 como máximo y no avisa): por trozos, hasta el final.
-  const data = await leerTodas<Fila>((a, b) => tabla('journal_entry').select(CAMPOS_ASIENTO)
-    .eq('account_id', accountId).eq('company_id', companyId).gte('entry_date', desde).lte('entry_date', hasta)
-    .order('entry_date', { ascending: false }).order('id').range(a, b), 'el libro')
-  const asientos = data.map(aAsiento)
+/**
+ * Los asientos de la empresa entre dos fechas (todos los estados: un filtro no esconde), hasta el último.
+ * 26/12: la base da 1.000 como máximo y no avisa, así que se lee por tramos de fechas (lib/leerPorFechas). `alLlegar` recibe
+ * los 1.000 más recientes en cuanto están, si hay más: para enseñarlos mientras llega el resto.
+ */
+export async function leerAsientos(accountId: string, companyId: string, desde: string, hasta: string, alLlegar?: (a: AsientoDiario[]) => void): Promise<AsientoDiario[]> {
+  const consulta = (d: string, h: string) => tabla('journal_entry').select(CAMPOS_ASIENTO)
+    .eq('account_id', accountId).eq('company_id', companyId).gte('entry_date', d).lte('entry_date', h)
+    .order('entry_date', { ascending: false }).order('id')
+  const asientos = await leerPorFechas<AsientoDiario>({
+    desde, hasta, alLlegar,
+    primeras: async () => {
+      const { data, error } = await consulta(desde, hasta).range(0, POR_PAGINA - 1)
+      if (error) throw new Error(mensaje('No se ha podido leer el libro', error))
+      return ((data ?? []) as Fila[]).map(aAsiento)
+    },
+    delTramo: async (t) => (await leerTodas<Fila>((a, b) => consulta(t.desde, t.hasta).range(a, b), 'el libro')).map(aAsiento),
+  })
   // V01 · Entrega 2: las propuestas de ventas del día entero (sin canal) se quedan en Asientos.
   const sinCanal = await ventasSinCanal(accountId, companyId, asientos.filter((a) => a.origen === 'sales_day' && a.estado === 'propuesto').map((a) => a.origenId))
   return sinCanal.size ? asientos.map((a) => (a.origenId && sinCanal.has(a.origenId) ? { ...a, sinCanal: true } : a)) : asientos
