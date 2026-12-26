@@ -317,6 +317,7 @@ button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok);
 
 /* CRMI1 · Lo que propone la IA: siempre en su caja, con su botón, y nunca mezclado con lo que ya es de la tarea. */
 .ia-boton { display: inline-flex; gap: 7px; align-items: center; min-height: 34px; padding: 0 12px; border: 1px solid color-mix(in srgb, var(--crm-c-violeta, var(--s-accion)) 40%, transparent); border-radius: 8px; background: color-mix(in srgb, var(--crm-c-violeta, var(--s-accion)) 8%, var(--s-superficie)); color: var(--s-tinta); font: inherit; font-size: var(--s-t-s); font-weight: var(--s-peso-medio); cursor: pointer; }
+.ia-boton b { font-weight: inherit; }
 .ia-boton svg, .ia-titulo svg { flex: none; color: var(--crm-c-violeta, var(--s-accion)); } .ia-boton:disabled { opacity: .7; cursor: default; }
 .ia-pide { display: grid; gap: 6px; justify-items: start; margin-top: 8px; }
 .ia-caja { display: grid; gap: 8px; margin-top: 8px; padding: 12px; border: 1px solid color-mix(in srgb, var(--crm-c-violeta, var(--s-accion)) 30%, transparent); border-radius: 10px; background: color-mix(in srgb, var(--crm-c-violeta, var(--s-accion)) 5%, var(--s-superficie)); font-size: var(--s-t-s); }

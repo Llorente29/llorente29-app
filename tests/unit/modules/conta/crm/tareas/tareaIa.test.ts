@@ -29,6 +29,12 @@ describe('CRMI1 · lo que se manda', () => {
   })
 })
 
+describe('CRMI1 · los plazos dichos con palabras', () => {
+  it('«antes del viernes» lleva fecha: el día de antes', () => {
+    expect(instrucciones('dictado')).toContain('«Antes del viernes» es un plazo: dia es el jueves')
+  })
+})
+
 describe('CRMI1 · lo que contesta, comprobado', () => {
   it('pasos: sin los que ya tiene, sin números delante, diez como mucho, y un tiempo razonable', () => {
     const r = limpiarPasos({ pasos: ['1. Comprobar el plazo', 'pedir el CONTRATO', 'Avisar a la mutua.', 'Comprobar el plazo', '', 7], estimado_min: 92 }, M)

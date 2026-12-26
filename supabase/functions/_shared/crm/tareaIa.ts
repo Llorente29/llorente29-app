@@ -67,7 +67,7 @@ const INSTRUCCIONES: Record<QueIa, string[]> = {
   ],
   dictado: [
     'Te paso lo que ha contado una persona del despacho, la fecha de hoy y la lista de personas. Saca las tareas que hay dentro, una por cosa que hacer.',
-    'Los días relativos («mañana», «el viernes») se calculan desde hoy; un día de la semana es el próximo. Si no se dice cuándo, dia es null: no lo supongas.',
+    'Los días relativos («mañana», «el viernes») se calculan desde hoy; un día de la semana es el próximo. «Antes del viernes» es un plazo: dia es el jueves, el día de antes; «para el viernes» o «hasta el viernes», el viernes. Si no se dice cuándo, dia es null: no lo supongas.',
     'La persona es su número en la lista, solo si se nombra y no hay duda de cuál es. «Yo» y lo que no dice quién van con null.',
     'Si no hay ninguna cosa que hacer, devuelve la lista vacía.',
   ],
