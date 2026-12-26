@@ -1,12 +1,12 @@
 {
- "_que": "BTAR (0600) · añade una columna y una función, y cambia con su respaldo conta_crm_tarea_espejo_tomar. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T06:20Z",
+ "_que": "BTAR (1130) · cambia con su respaldo conta_crm_tarea_espejo_adoptar, que solo llama el servidor. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T10:20Z",
  "tanda": {
-  "supabase/migrations/20261226T0600_lzr0vh_btar_espejo.sql": "b21598bd652e105f0f9e40b894b7ad5f"
+  "supabase/migrations/20261226T1130_lzr0vh_btar_nada_antiguo.sql": "eaac9727b328cf62b93ad1d3524821d7"
  },
  "contexto": {
-  "tablas": ["public.conta_crm_tarea_espejo"],
-  "funciones": ["public.conta_crm_tarea_espejo_tomar(integer)"],
+  "tablas": [],
+  "funciones": ["public.conta_crm_tarea_espejo_adoptar(uuid,text[])"],
   "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": []
  }
 }

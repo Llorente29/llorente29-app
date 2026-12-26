@@ -1,7 +1,6 @@
-# BTAR · Las tareas traídas de Bitrix24, en copia espejo. Rama claude/project-thread-lzr0vh. Se ensaya y se aplica desde main,
-# antes de fusionar.
-#   0600  AÑADE una columna (pedida_at) y una función (conta_crm_tarea_espejo_adoptar, solo service_role); CAMBIA, con su respaldo, el
-#         orden en que conta_crm_tarea_espejo_tomar reparte el turno. Ninguna fila cambia y ninguna tarea queda en espejo al aplicarla.
+# BTAR · Al poner en espejo una tarea traída, nada antiguo sale hacia Bitrix24. Rama claude/project-thread-lzr0vh. Se ensaya y se
+# aplica desde main, antes de fusionar.
+#   1130  CAMBIA, con su respaldo, conta_crm_tarea_espejo_adoptar (solo service_role). Ninguna fila cambia al aplicarla.
 #   Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lzr0vh.sql
-supabase/migrations/20261226T0600_lzr0vh_btar_espejo.sql
+supabase/migrations/20261226T1130_lzr0vh_btar_nada_antiguo.sql

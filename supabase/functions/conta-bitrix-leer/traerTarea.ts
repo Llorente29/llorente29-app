@@ -173,20 +173,42 @@ export async function duenoDeLaClave(pedir: Pedir, url: string, esperar: (ms: nu
 }
 
 /** Los números de las tareas sin terminar, de la más vieja a la más nueva (la madre entra antes que su subtarea). */
-export async function tareasSinTerminar(pedir: Pedir, url: string, esperar: (ms: number) => Promise<void>, hayTiempo: () => boolean): Promise<number[]> {
+export async function tareasSinTerminar(pedir: Pedir, url: string, esperar: (ms: number) => Promise<void>, hayTiempo: () => boolean, ver: (t: Fila) => void = () => {}): Promise<number[]> {
   const c = cliente(pedir, url, esperar)
   const ids: number[] = []
   for (let hasta = 0; ;) {
     if (!hayTiempo()) throw new Error('No ha dado tiempo a leer la lista de tareas.')
-    const d = await c.bien('tasks.task.list', { order: { ID: 'asc' }, filter: { '>ID': hasta, '!STATUS': [5, 7] }, select: ['ID', 'STATUS'], start: 0 })
+    const d = await c.bien('tasks.task.list', { order: { ID: 'asc' }, filter: { '>ID': hasta, '!STATUS': [5, 7] }, select: ['ID', 'STATUS', 'DEADLINE', 'RESPONSIBLE_ID', 'ACTIVITY_DATE'], start: 0 })
     const tareas = lista((d.result as { tasks?: unknown } | undefined)?.tasks) as Fila[]
     const ultima = tareas.reduce((m, t) => Math.max(m, numero(t.id)), hasta)
     if (tareas.length && ultima <= hasta) throw new Error('Bitrix24 repite las mismas tareas: la lista se para.')
     // Por si el filtro no se aplicara: el estado se mira también aquí.
-    ids.push(...tareas.filter((t) => !['5', '7'].includes(texto(t.status))).map((t) => numero(t.id)))
+    for (const t of tareas) if (!['5', '7'].includes(texto(t.status))) { ids.push(numero(t.id)); ver(t) }
     hasta = ultima
     if (tareas.length < 50) return ids
   }
+}
+
+/** BTAR · De las sin terminar, cuántas llevan mucho vencidas, cuántas nadie ha tocado y cuántas saldrían sin responsable. Solo números. */
+export function contarAbiertas(ahora: number, usuarios: ReadonlySet<string>) {
+  const n: Record<string, number> = { sin_terminar: 0, sin_fecha: 0, en_plazo: 0, vencidas_hasta_6_meses: 0, vencidas_mas_de_6_meses: 0, vencidas_mas_de_1_ano: 0, sin_tocar_en_6_meses: 0,
+    sin_responsable_en_sumied: 0, vencidas_mas_de_6_meses_sin_responsable: 0 }
+  const mas = (k: string) => { n[k] = (n[k] ?? 0) + 1 }
+  const MES = 30.4375 * 86_400_000
+  const viejas: number[] = []
+  return { numeros: n, viejas, ver: (t: Fila) => {
+    mas('sin_terminar')
+    const vence = Date.parse(texto(t.deadline)); const actividad = Date.parse(texto(t.activityDate))
+    const vieja = vence < ahora - 6 * MES
+    mas(!Number.isFinite(vence) ? 'sin_fecha' : vence >= ahora ? 'en_plazo' : vieja ? 'vencidas_mas_de_6_meses' : 'vencidas_hasta_6_meses')
+    if (vieja) viejas.push(numero(t.id))
+    if (vence < ahora - 12 * MES) mas('vencidas_mas_de_1_ano')
+    if (actividad < ahora - 6 * MES) mas('sin_tocar_en_6_meses')
+    const quien = texto(t.responsibleId)
+    if (usuarios.has(quien)) return
+    mas('sin_responsable_en_sumied'); mas(`sin_usuario_bitrix_${numero(quien)}`)
+    if (vieja) mas('vencidas_mas_de_6_meses_sin_responsable')
+  } }
 }
 
 /** El embudo del trámite. El cliente es lo que va antes de la primera coma del título («NOMBRE, CONSTITUCIÓN DE…»). */
