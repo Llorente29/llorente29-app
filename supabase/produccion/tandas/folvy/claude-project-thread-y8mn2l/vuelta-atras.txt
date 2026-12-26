@@ -1,2 +1,3 @@
 # LSE1b · vuelta atrás: quita la función nueva y devuelve _acc_trabaja_en_folvy a su texto de antes.
 supabase/vuelta-atras/20261227T0030_y8mn2l_lse1b_pantallas_por_empresa.down.sql
+cuenta: scripts/conta/produccion/cuentas/lse1b-pantallas-por-empresa.sql
