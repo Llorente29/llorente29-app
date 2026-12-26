@@ -134,7 +134,7 @@ function caminos(): { ruta: string; donde: string }[] {
   // Sumied (26/12) · El menú nuevo (menu/datosMenu.ts) lo lleva por ahora solo quien lo enciende: de él cuenta lo que nace
   // con él y no se ve en ningún otro aspecto (Ajustes › Color del programa). Cuando sea el de todos, contará entero.
   for (const t of AREAS.find((a) => a.id === 'ajustes')!.tarjetas) for (const p of t.pantallas) if (p.id === 'color') c.push({ ruta: p.ruta, donde: `menú nuevo › Ajustes › ${p.nombre}` })
-  for (const p of PAGINAS_CRM) if (p.enMenu !== false) c.push({ ruta: p.ruta, donde: `CRM › ${p.etiqueta}` })
+  for (const p of PAGINAS_CRM) if (p.enMenu !== false) c.push({ ruta: p.ruta, donde: `Nexo › ${p.etiqueta}` })
   for (const p of PAGINAS_DE_CLIENTES) c.push({ ruta: p.ruta, donde: `Ctrl K del CRM › ${p.titulo}` })
   for (const o of ORDENES) if ('ruta' in o.a) c.push({ ruta: o.a.ruta, donde: `Ctrl K › ${o.etiqueta}` })
   for (const g of INDICE_AJUSTES) for (const e of g.entradas) c.push({ ruta: e.ruta, donde: `Ajustes › ${e.etiqueta}` })
@@ -221,7 +221,7 @@ function entradas(): { ruta: string; donde: string }[] {
     if (x.ruta && !x.pruebas) c.push({ ruta: x.ruta, donde: `cinta › ${m.etiqueta} › ${x.etiqueta}` })
   }
   for (const e of MENU_PERSONA) c.push({ ruta: e.ruta, donde: `menú de la persona › ${e.etiqueta}` })
-  for (const p of PAGINAS_CRM_EN_MENU) c.push({ ruta: p.ruta, donde: `CRM › ${p.etiqueta}` })
+  for (const p of PAGINAS_CRM_EN_MENU) c.push({ ruta: p.ruta, donde: `Nexo › ${p.etiqueta}` })
   // Sumied (21/12) · La cinta verde (sumied_cinta) también es un menú de botones (cinta360/mapaCinta.ts): su Inicio
   // (Hoy, Resumen, Vencimientos, Bandeja) y su Clientes (Empresas, Ficha 360, Alta, Semáforo) cuentan como entrada.
   for (const { modulo, boton } of todosLosBotones()) if ((modulo.id === 'inicio' || modulo.id === 'clientes') && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
@@ -259,7 +259,7 @@ const CONTEXTOS: { nombre: string; ctx: Contexto }[] = [
   { nombre: 'sociedad', ctx: { hosteleria: false, diez: false, estimacion: false, interruptores: new Set<string>() } },
   { nombre: 'autónomo', ctx: { hosteleria: false, diez: false, estimacion: true, interruptores: new Set<string>() } },
   { nombre: 'gestoría', ctx: { hosteleria: false, diez: false, gestoria: true, interruptores: new Set<string>() } },
-  { nombre: 'CRM', ctx: { hosteleria: false, diez: false, crm: true, interruptores: new Set<string>() } },
+  { nombre: 'Nexo', ctx: { hosteleria: false, diez: false, crm: true, interruptores: new Set<string>() } },
 ]
 /** Botones que Ctrl K no pone entre las 3 primeras con su nombre. Congelada: solo puede encoger (NAV3). */
 const FUERA_DE_LAS_TRES: string[] = [
@@ -268,7 +268,7 @@ const FUERA_DE_LAS_TRES: string[] = [
   'contabilidad › Facturas recibidas → estimacion/facturas-recibidas (autónomo)',
   'contabilidad › Gastos → estimacion/libro-gastos (autónomo)',
   'contabilidad › Recibidas → documentos/nueva (gestoría)',
-  'contabilidad › Recibidas → documentos/nueva (CRM)',
+  'contabilidad › Recibidas → documentos/nueva (Nexo)',
 ]
 const TOPE_FUERA_DE_LAS_TRES = 6
 

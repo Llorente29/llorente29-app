@@ -10,8 +10,8 @@
 //   · Apagado de fábrica para todos.
 //   · Se enciende entrando una vez por `…/conta/crm?crm=encendido` (queda guardado en el perfil) y se apaga con
 //     `?crm=apagado`. Las rutas del CRM siguen montadas siempre y las protege la RLS: esto solo decide si sale en el menú.
-//   · El nombre que se ve sale de MARCA_CRM (decisión de Julio, 12/12: el CRM podrá llevar marca propia). Hoy, «CRM»;
-//     cuando haya marca, se cambia aquí (o pasa a leerse de un ajuste) y cambia en los dos marcos a la vez.
+//   · El nombre que se ve sale de MARCA_CRM (decisión de Julio, 12/12: el CRM podrá llevar marca propia). Desde el 26/12 se
+//     llama Nexo; se cambia aquí y cambia en todos los menús a la vez. Las direcciones siguen siendo `crm`.
 //
 // Núcleo puro: se prueba sin base ni navegador (tests/unit/modules/conta/crm/menu.test.ts).
 
@@ -28,7 +28,7 @@ export const PARAMETRO_CRM = 'crm'
 export const CRM_DE_FABRICA: EstadoCrm = 'apagado'
 
 /** El nombre del CRM en el menú. Un solo sitio para la marca. */
-export const MARCA_CRM = { nombre: 'CRM', letra: 'R' } as const
+export const MARCA_CRM = { nombre: 'Nexo', letra: 'R' } as const
 
 const esEstado = (v: unknown): v is EstadoCrm => v === 'encendido' || v === 'apagado'
 

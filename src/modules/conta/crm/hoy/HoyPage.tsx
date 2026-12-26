@@ -31,7 +31,7 @@ import { Atributo, Ayuda, Cabecera, MarcoCrm } from '@/modules/conta/crm/piel/Pi
 import { leerFichasHoy, POR_PAGINA } from '@/modules/conta/crm/hoy/api'
 import FueraHoy from '@/modules/conta/crm/hoy/FueraHoy'
 import {
-  cola, euros, frase, mananaALasNueve, nombreDePila, saludo, totales, type FichasHoy, type FilaHoy, type Quien,
+  cola, euros, filtrarCola, frase, mananaALasNueve, nombreDePila, saludo, totales, type Clase, type FichasHoy, type FilaHoy, type Quien,
 } from '@/modules/conta/crm/hoy/modelo'
 import './hoy.css'
 
@@ -122,9 +122,13 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
   const fichasQ = quien === 'yo' ? misFichasQ : todasFichasQ
   const fichasVistas = quien === 'yo' ? misFichas : todasFichas
   const t = quien === 'yo' ? totalMio : totalTodo
-  const filas = useMemo(() => (quien === 'yo'
+  const todas = useMemo(() => (quien === 'yo'
     ? cola({ tareas: mias.tareas, mensajes: mias.mensajes, fichas: misFichas?.filas ?? [] }, ahora)
     : cola({ tareas, mensajes, fichas: todasFichas?.filas ?? [] }, ahora)), [quien, mias, tareas, mensajes, misFichas, todasFichas, ahora])
+  // 26/12 · Los filtros de la cola: de qué clase y un texto. No tocan las cifras de arriba.
+  const [clase, setClase] = useState<Clase | null>(null)
+  const [texto, setTexto] = useState('')
+  const filas = useMemo(() => filtrarCola(todas, clase, texto), [todas, clase, texto])
   const faltan = Math.max(0, (fichasVistas?.parados ?? 0) - (fichasVistas?.filas.length ?? 0))
 
   // ── La fila elegida y las teclas.
@@ -294,6 +298,16 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
           {fichasQ.isError && (
             <p className="hoy-falla" role="alert">No se han podido leer las fichas paradas ({(fichasQ.error as Error).message}). Las tareas y los mensajes sí están.</p>
           )}
+          {cargado && todas.length > 0 && (
+            <div className="hoy-filtros" role="search" aria-label="Filtrar la cola" data-prueba="hoy-filtros">
+              {([[null, 'Todo'], ['tarea', 'Tareas'], ['mensaje', 'Mensajes'], ['parado', 'Paradas']] as const).map(([c, et]) => (
+                <button key={et} type="button" aria-pressed={clase === c} onClick={() => { setClase(c); setSel(0) }}>
+                  {et}<span>{(c ? todas.filter((f) => f.clase === c).length + (c === 'parado' ? faltan : 0) : todas.length + faltan).toLocaleString('es-ES')}</span>
+                </button>
+              ))}
+              <input type="search" aria-label="Buscar en la cola" placeholder="Buscar en la cola" value={texto} onChange={(e) => { setTexto(e.target.value); setSel(0) }} />
+            </div>
+          )}
           <ul className="hoy-lista" ref={lista} role="listbox" aria-label="Cola de hoy, por urgencia">
             {filas.map((f, n) => {
               const C = CLASE[f.clase]
@@ -316,12 +330,15 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
                 </li>
               )
             })}
-            {cargado && filas.length === 0 && (
+            {cargado && filas.length === 0 && todas.length > 0 && (
+              <li className="hoy-vacio">Nada con este filtro. <button type="button" className="hoy-enlace" onClick={() => { setClase(null); setTexto('') }}>Ver todo</button></li>
+            )}
+            {cargado && todas.length === 0 && (
               <li className="hoy-vacio">Has terminado lo de hoy. Mañana tienes {t.manana === 1 ? '1 tarea' : `${t.manana} tareas`}.</li>
             )}
             {!cargado && <li className="hoy-vacio">Leyendo tareas, mensajes y fichas…</li>}
           </ul>
-          {faltan > 0 && (
+          {faltan > 0 && (clase === null || clase === 'parado') && (
             <button type="button" className="hoy-mas" disabled={fichasQ.isFetchingNextPage} onClick={() => void fichasQ.fetchNextPage()}>
               {fichasQ.isFetchingNextPage ? 'Cargando…' : `Ver ${Math.min(POR_PAGINA, faltan)} fichas paradas más · quedan ${faltan.toLocaleString('es-ES')}`}
             </button>

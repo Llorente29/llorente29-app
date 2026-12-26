@@ -19,7 +19,7 @@ export default function SoloQuienLlevaRenta({ cuenta, children }: { cuenta: stri
   if (q.isError) return <div className="tar mesa-aparte"><div className="tar-aviso" data-tono="falta" role="alert">No se ha podido abrir Renta: {mensaje(q.error)}</div></div>
   if (!q.data) return (
     <div className="mesa-aparte">
-      <Vacio icono={Lock} titulo="No llevas Renta en este despacho">Te lo puede dar un administrador en CRM, Equipo: el área «Renta» de tu ficha. <Link to={rutaConta('renta/ejemplos')}>Ver los ejemplos inventados</Link></Vacio>
+      <Vacio icono={Lock} titulo="No llevas Renta en este despacho">Te lo puede dar un administrador en Nexo, Equipo: el área «Renta» de tu ficha. <Link to={rutaConta('renta/ejemplos')}>Ver los ejemplos inventados</Link></Vacio>
     </div>
   )
   return <>{children}</>

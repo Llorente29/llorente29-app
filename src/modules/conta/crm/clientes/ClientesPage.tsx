@@ -96,7 +96,7 @@ export default function ClientesPage() {
           <section className="crm-totales" aria-label="Resumen de clientes">
             <Total icono={CircleCheck} color="verde" etiqueta="Activos" cifra={cuantos.activos} sub={`${euros(cobro)} al mes · estimado`} alAbrir={() => setFiltro('activos')} />
             <Total icono={Users} color="gris" etiqueta="Inactivos" cifra={cuantos.inactivos} sub="Sin cobro activo" alAbrir={() => setFiltro('inactivos')} />
-            <Total icono={AlertTriangle} color="ambar" etiqueta="Por revisar" cifra={cuantos.revisar} sub="Sumied y el CRM no coinciden" alAbrir={() => setFiltro('revisar')} />
+            <Total icono={AlertTriangle} color="ambar" etiqueta="Por revisar" cifra={cuantos.revisar} sub="Sumied y tu CRM anterior no coinciden" alAbrir={() => setFiltro('revisar')} />
             <Total icono={FileText} color="turquesa" etiqueta="Solo renta" cifra={cuantos.solo_renta} sub="Les hacemos la renta y nada más" alAbrir={() => setFiltro('solo_renta')} />
             {cuantos.suspendidos > 0 && <Total icono={Ban} color="rosa" etiqueta="Suspendidos" cifra={cuantos.suspendidos} sub="Por impago: se levanta al pagar" alAbrir={() => setFiltro('suspendidos')} />}
           </section>
@@ -173,7 +173,7 @@ function Fila({ c, susp, banda, alAbrir, alAsomar }: { c: Cliente; susp?: Suspen
       <div className="cl-contacto crm-attrs">
         {c.telefono && <Atributo icono={Phone} nombre="Teléfono"><a href={`tel:${c.telefono}`}>{c.telefono}</a></Atributo>}
         {c.correo && <Atributo icono={Mail} nombre="Correo"><a href={`mailto:${c.correo}`}>{c.correo}</a></Atributo>}
-        {!c.telefono && !c.correo && <span className="cl-sin">Sin contacto en el CRM</span>}
+        {!c.telefono && !c.correo && <span className="cl-sin">Sin contacto en Nexo</span>}
       </div>
     </article>
     {banda}

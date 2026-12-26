@@ -11,8 +11,9 @@ import { sinConsulta, todosLosBotones } from '@/modules/conta/cinta360/mapaCinta
 import type { Contexto } from '@/modules/conta/mapa/condiciones'
 import { AREAS, FAVORITAS_DE_SERIE, HOY, INICIO, REVISAR, ZONAS } from '@/modules/conta/menu/datosMenu'
 import {
-  abrirPestana, areasQueSalen, buscarEnElMenu, cambiarPestana, claveAbierta, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, type Abierta,
+  abrirPestana, areasQueSalen, buscarEnElMenu, cambiarPestana, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, type Abierta,
 } from '@/modules/conta/menu/modeloMenu'
+import { sumarPorRevisar } from '@/modules/conta/menu/usePorRevisar'
 import { delPerfil, leerFavoritas, menuDeLaDireccion, TOPE_FAVORITAS } from '@/modules/conta/menu/preferencias'
 
 const TODOS = new Set(['conta_facturacion', 'conta_laboral', 'conta_impuestos'])
@@ -96,7 +97,8 @@ describe('Menú nuevo · dónde estás', () => {
     expect(en('crm/hoy')).toEqual([null, 'hoy', true])
     expect(en('bandeja')).toEqual([null, 'revisar', true])
     expect(en('bandeja', '?ver=recibidas')).toEqual([null, 'revisar', true])
-    expect(en('bandeja', '?ver=libros')).toEqual(['contabilidad', 'asientosPorAprobar', true])
+    expect(en('bandeja', '?ver=libros')).toEqual([null, 'revisar', true])
+    expect(en('bandeja', '?ver=libros&cliente=esta')).toEqual(['contabilidad', 'asientosPorAprobar', true])
   })
   it('con tres modelos en la misma pantalla, el que se pulsó; sin saberlo, ninguno se marca', () => {
     expect(en('impuestos/trimestre', '?de=modelos', 'm111')).toEqual(['impuestos', 'm111', true])
@@ -193,4 +195,24 @@ describe('Menú nuevo · los detalles', () => {
     expect(menu).toBeGreaterThan(txt.indexOf('if (enPestana) return'))
     expect(menu).toBeLessThan(txt.indexOf("if (piel === 'cinta')"))
   })
+})
+
+describe('Menú nuevo · los números de lo que espera', () => {
+  const conta = AREAS.find((a) => a.id === 'contabilidad')!
+  const diario = pantallas.find((p) => p.id === 'diario')!
+  it('lo que sale en dos pantallas se suma una vez en su área', () => {
+    expect(cuentaDe(diario, { libros: 7 })).toBe(7)
+    expect(cuentaDe(pantallas.find((p) => p.id === 'asientosPorAprobar')!, { libros: 7 })).toBe(7)
+    expect(cuentaDelArea(conta, { libros: 7 })).toBe(7)
+  })
+  it('lo que no se sabe no sale', () => {
+    expect(cuentaDe(diario, {})).toBe(0)
+    expect(cuentaDelArea(conta, { libros: null })).toBe(0)
+  })
+  it('Revisar suma lo que se ha podido contar de todos los clientes', () => {
+    const p = (f: number | null, a: number | null, b: number | null) => ({ facturasParaMirar: f, asientosPorValidar: a, bancosConfirmar: b }) as Parameters<typeof sumarPorRevisar>[0][number]
+    expect(sumarPorRevisar([p(1, 2, 3), p(4, null, 0), null])).toBe(10)
+    expect(sumarPorRevisar([null, p(null, null, null)])).toBeNull()
+  })
+  it('más de 999 no cabe', () => { expect([cifraCorta(999), cifraCorta(1000)]).toEqual(['999', '999+']) })
 })

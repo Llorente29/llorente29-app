@@ -50,12 +50,12 @@ export function ClienteSuspendidoAjustes() {
       <div className="fp-bloque-cabeza">
         <div>
           <h2 id={idTitulo} className="fp-titulo">Cuando un cliente queda suspendido</h2>
-          <p className="fp-apoyo">Al salir la suspensión que confirma una persona, el cliente se marca en rojo en el CRM (lista, buscador y bandeja) y se avisa al equipo.
+          <p className="fp-apoyo">Al salir la suspensión que confirma una persona, el cliente se marca en rojo en Nexo (lista, buscador y bandeja) y se avisa al equipo.
             Al pagar todo lo vencido se reactiva solo y se avisa igual. {puede ? '' : 'Lo cambia un administrador.'}</p>
         </div>
       </div>
       <fieldset className="fp-grupo" disabled={!puede || ocupado}>
-        <legend className="fp-lado-titulo">A quién se avisa (campana del CRM y móvil)</legend>
+        <legend className="fp-lado-titulo">A quién se avisa (campana de Nexo y móvil)</legend>
         <label className="fp-check"><input type="checkbox" checked={b.avisar_responsables} onChange={(e) => setB({ ...b, avisar_responsables: e.target.checked })} /> Los responsables de las fichas del cliente</label>
         <label className="fp-check"><input type="checkbox" checked={b.avisar_administradores} onChange={(e) => setB({ ...b, avisar_administradores: e.target.checked })} /> Los administradores</label>
         {a.departamentos_cuenta.length > 0 && <p className="fp-apoyo">Departamentos:</p>}
@@ -66,7 +66,7 @@ export function ClienteSuspendidoAjustes() {
         {a.gente.map((g) => (
           <label key={g.user_id} className="fp-check"><input type="checkbox" checked={b.personas.includes(g.user_id)} onChange={() => setB({ ...b, personas: quitarOPoner(b.personas, g.user_id) })} /> {g.nombre}{g.admin ? ' (administrador)' : ''}</label>
         ))}
-        <label className="fp-check"><input type="checkbox" checked={b.canal_cobros} onChange={(e) => setB({ ...b, canal_cobros: e.target.checked })} /> Escribirlo también en el chat «Cobros» del CRM (nace solo la primera vez, con quien recibe el aviso)</label>
+        <label className="fp-check"><input type="checkbox" checked={b.canal_cobros} onChange={(e) => setB({ ...b, canal_cobros: e.target.checked })} /> Escribirlo también en el chat «Cobros» de Nexo (nace solo la primera vez, con quien recibe el aviso)</label>
       </fieldset>
       <fieldset className="fp-grupo" disabled={!puede || ocupado}>
         <legend className="fp-lado-titulo">Quién puede levantar una suspensión a mano (con motivo)</legend>

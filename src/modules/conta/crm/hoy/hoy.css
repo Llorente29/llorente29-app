@@ -39,6 +39,14 @@ button.hoy-cifra:hover { border-color: var(--crm-linea-2); }
 .hoy-ayuda .crm-ayuda { background: var(--crm-accion-suave); }
 .hoy-falla { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; background: var(--crm-mal); color: var(--crm-mal-tinta); font-size: var(--s-t-s); }
 
+/* 26/12 · Los filtros de la cola. */
+.hoy-filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.hoy-filtros button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 0 12px; border: 1px solid var(--crm-linea); border-radius: 999px; background: var(--crm-fondo); color: var(--crm-apoyo); font: inherit; font-size: var(--s-t-s); cursor: pointer; }
+.hoy-filtros button[aria-pressed='true'] { border-color: var(--crm-accion); background: var(--crm-accion-suave); color: var(--crm-tinta); font-weight: var(--s-peso-medio); }
+.hoy-filtros button span { font-variant-numeric: tabular-nums; color: var(--crm-tenue); }
+.hoy-filtros input { flex: 1 1 180px; min-width: 0; max-width: 320px; min-height: 32px; padding: 0 12px; border: 1px solid var(--crm-linea); border-radius: 8px; background: var(--crm-fondo); color: var(--crm-tinta); font: inherit; font-size: var(--s-t-s); }
+@media (max-width: 767px) { .hoy-filtros button, .hoy-filtros input { min-height: 44px; } .hoy-filtros input { flex-basis: 100%; max-width: none; } }
+
 /* La cola. */
 .hoy-lista { list-style: none; margin: 0; padding: 0; border: 1px solid var(--crm-linea); border-radius: 10px; overflow: hidden; background: var(--crm-fondo); }
 .hoy-lista > li + li { border-top: 1px solid var(--crm-linea); }

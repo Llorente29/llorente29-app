@@ -24,9 +24,9 @@ const crm = (extra: Partial<PromesaCrmBd> = {}): PromesaCrmBd => ({
 describe('PROM1 · promesa de pago del CRM', () => {
   it('con promesa vigente: «Promete pagar el dd/mm (CRM)», no se puede reclamar y vuelven los avisos al día siguiente', () => {
     const f = construirFilas(bd, imp([crm()]))[0]
-    expect(f).toMatchObject({ fase: 'promesa', dondeVa: 'Promete pagar el 15/12 (CRM)', promesaCrm: '2026-12-15' })
+    expect(f).toMatchObject({ fase: 'promesa', dondeVa: 'Promete pagar el 15/12 (Nexo)', promesaCrm: '2026-12-15' })
     expect(f.seguimiento.some((p) => p.el === '2026-12-16' && p.tipo === 'fut')).toBe(true)
-    expect(puedeReclamar(f)).toEqual({ puede: false, porque: expect.stringContaining('Promete pagar el 15/12 (CRM)') })
+    expect(puedeReclamar(f)).toEqual({ puede: false, porque: expect.stringContaining('Promete pagar el 15/12 (Nexo)') })
   })
   it('vencida o sin promesa: sigue el recobro de siempre', () => {
     expect(construirFilas(bd, imp([crm({ promesa: null })]))[0].promesaCrm).toBeNull()

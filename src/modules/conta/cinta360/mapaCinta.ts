@@ -11,11 +11,12 @@
 // Sin React a propósito: los iconos van por nombre (iconos.ts los resuelve), para que esto se lea y se pruebe solo.
 
 import { CONTA } from '@/config/navegacion'
+import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import type { Condicion } from '@/modules/conta/mapa/condiciones'
 
 /** El nombre de un icono de iconos.ts. */
 export type NombreIcono =
-  | 'casa' | 'gente' | 'embudo' | 'libro' | 'banco' | 'sello' | 'nomina' | 'carpeta' | 'regalo' | 'euro' | 'reloj' | 'mapa'
+  | 'casa' | 'gente' | 'embudo' | 'nexo' | 'libro' | 'banco' | 'sello' | 'nomina' | 'carpeta' | 'regalo' | 'euro' | 'reloj' | 'mapa'
   | 'campana' | 'buzon' | 'check' | 'mas' | 'grafica' | 'enviar' | 'nube' | 'firma' | 'llave' | 'portal' | 'chat' | 'cierre'
   | 'cursos' | 'empresa'
 
@@ -80,7 +81,7 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
     { titulo: 'Seguimiento', botones: [b('semaforo', 'Semáforo', 'check', 'despacho/semaforo-autonomos'), s(b('impuestosClientes', 'Sus impuestos', 'sello', `${R.impuestos}/clientes`))] },
     { titulo: 'Portal del cliente', botones: [b('portal', 'Portal', 'portal', null), b('invitar', 'Invitar', 'enviar', null)] },
   ] },
-  { id: 'crm', nombre: 'CRM', icono: 'embudo', grupos: [
+  { id: 'crm', nombre: MARCA_CRM.nombre, icono: 'nexo', grupos: [
     // Julio, 20/12: «el CRM está como dividido por sitios». Todo lo del CRM, aquí y solo aquí.
     { titulo: 'Hoy', botones: [b('hoy', 'Hoy', 'casa', 'crm/hoy'), b('bandeja', 'Bandeja', 'buzon', 'crm'), b('tareas', 'Tareas', 'check', 'crm/tareas'), b('agentes', 'Agentes', 'chat', 'crm/agentes')] },
     { titulo: 'Clientes', botones: [b('clientes', 'Clientes', 'gente', 'crm/clientes'), b('constituciones', 'Constituciones', 'empresa', 'crm/embudos?embudo=constituciones')], mas: [f('importar', 'Importar clientes', 'crm/clientes/importar'), f('duplicados', 'Duplicados', 'crm/clientes/duplicados')] },

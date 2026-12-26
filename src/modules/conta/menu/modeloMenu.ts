@@ -38,6 +38,15 @@ export function faltanEn(area: Area, ctx: Contexto): string[] {
   return Object.entries(area.faltan ?? {}).flatMap(([k, xs]) => (k === 'siempre' || cumple(k as Pantalla['solo'], ctx) ? [...xs] : []))
 }
 
+export type Cuentas = Partial<Record<string, number | null>>
+/** Lo que espera en una pantalla: 0 si no cuenta nada o aún no se sabe (un número que falta no se inventa: no sale). */
+export const cuentaDe = (p: Pantalla, cuentas: Cuentas): number => (p.cuenta ?? []).reduce((s, c) => s + (cuentas[c] ?? 0), 0)
+/** Lo de un área: lo de sus pantallas, y lo que sale en dos (el Diario y Asientos por aprobar), una sola vez. */
+export const cuentaDelArea = (a: Area, cuentas: Cuentas): number =>
+  [...new Set(a.tarjetas.flatMap((t) => t.pantallas.flatMap((p) => p.cuenta ?? [])))].reduce((s, c) => s + (cuentas[c] ?? 0), 0)
+/** «7», «128», «999+»: en el menú no cabe más. */
+export const cifraCorta = (n: number): string => (n > 999 ? '999+' : String(n))
+
 export interface Sitio {
   area: Area | null
   tarjeta: Tarjeta | null

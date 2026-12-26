@@ -3,14 +3,10 @@
 // Paso 2 de Sumied · Lo que dice el Inicio de la cinta, a partir de lo que ya se lee en otros sitios (nada nuevo en la base,
 // nada inventado). Puro, para la prueba: InicioCinta.tsx solo lee y pinta.
 //
-// De la maqueta («Hoy en el despacho») sale lo que ya tiene de dónde salir:
-//   · Empresas del despacho: las de la cuenta (useEmpresas), las inactivas aparte.
-//   · Vencen en dos semanas: los plazos de impuestos de la empresa activa (lib/plazosImpuestos, como el Inicio de hoy).
-//   · Facturas por mirar: las recibidas para revisar y por aclarar (recibidasPorEstado, la misma cuenta de «Pendiente de ti»).
-//   · «Esta noche he hecho»: lo de hechoDesdeAyer (asientos solos, para revisar, datos de la empresa, facturas pasadas).
-// Lo que aún no existe (notificaciones, bandeja) no sale; lo dice una línea abajo.
+// 26/12 · Como la maqueta aprobada del menú nuevo: cómo va LA empresa elegida (IVA, banco, resultado, te deben, debes) y lo
+// que queda por hacer en ella, con el mismo número que el menú (marco/useCuentasMenu). Debajo, lo que vence y lo hecho solo.
+// Las cifras de la cartera entera están en Hoy y en Revisar.
 
-import type { AvisoImpuesto } from '@/modules/conta/lib/plazosImpuestos'
 import type { HechoDesdeAyer } from '@/modules/conta/services/inicioService'
 
 export type Tono = 'normal' | 'rojo'
@@ -19,26 +15,35 @@ export interface CifraInicio { id: string; titulo: string; valor: string; pie: s
 
 const plural = (n: number, uno: string, varios: string) => `${n.toLocaleString('es-ES')} ${n === 1 ? uno : varios}`
 
-export function cifraEmpresas(activas: number, inactivas: number, ruta: string): CifraInicio {
-  return {
-    id: 'empresas', titulo: 'Empresas del despacho', valor: activas.toLocaleString('es-ES'), ruta, tono: 'normal',
-    pie: inactivas > 0 ? `y ${plural(inactivas, 'inactiva', 'inactivas')}` : 'todas activas',
-  }
+const euros = (n: number) => `${n.toLocaleString('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true }).replace('-', '−')} €`
+
+/** Una cifra en euros. */
+export const cifra = (id: string, titulo: string, importe: number, pie: string, ruta: string): CifraInicio => ({ id, titulo, valor: euros(importe), pie, ruta, tono: 'normal' })
+
+/** El IVA (o el IGIC) del trimestre: a ingresar, o a compensar si las compras llevan más. */
+export function cifraIva(impuesto: string, aPagar: number, trimestre: string, ruta: string): CifraInicio {
+  return cifra('iva', aPagar < 0 ? `${impuesto} a compensar` : `${impuesto} a ingresar`, Math.abs(aPagar), `${trimestre}, con lo contabilizado hasta hoy`, ruta)
 }
 
-export function cifraVencimientos(avisos: readonly AvisoImpuesto[], empresa: string, ruta: string): CifraInicio {
-  const modelos = [...new Set(avisos.map((a) => a.modelo))]
-  return {
-    id: 'vencen', titulo: 'Vencen en dos semanas', valor: avisos.length.toLocaleString('es-ES'), ruta, tono: 'normal',
-    pie: avisos.length === 0 ? `nada de ${empresa}` : `${modelos.length === 1 ? 'modelo' : 'modelos'} ${unir(modelos)} de ${empresa}`,
-  }
+/** Ingresos menos gastos: los grupos 6 y 7 del libro, por su cuenta de la plantilla. */
+export function resultadoDelLibro(saldos: readonly { code: string; templateCode: string | null; debe: number; haber: number }[]): number {
+  return Math.round(saldos.filter((x) => /^[67]/.test(x.templateCode ?? x.code)).reduce((s, x) => s + x.haber - x.debe, 0) * 100) / 100
 }
 
-export function cifraPorMirar(r: { paraMirar: number; porAclarar: number }, ruta: string): CifraInicio {
+export interface PorHacer { id: string; que: string; n: number }
+const POR_HACER: readonly { id: string; que: string }[] = [
+  { id: 'libros', que: 'Revisar lo que ha contabilizado Sumied' },
+  { id: 'recibidas', que: 'Revisar facturas recibidas' },
+  { id: 'aclarar', que: 'Aclarar facturas recibidas' },
+  { id: 'compras', que: 'Decidir cosas de compras' },
+  { id: 'bancos', que: 'Casar movimientos del banco' },
+  { id: 'terceros', que: 'Revisar clientes y proveedores' },
+]
+/** Lo que queda por hacer, con su número; `sinContar`, lo que no se ha podido contar (no es un cero). */
+export function porHacer(cuentas: Partial<Record<string, number | null>>): { filas: PorHacer[]; sinContar: string[] } {
   return {
-    id: 'por-mirar', titulo: 'Facturas recibidas por mirar', valor: r.paraMirar.toLocaleString('es-ES'), ruta,
-    tono: r.porAclarar > 0 ? 'rojo' : 'normal',
-    pie: r.porAclarar > 0 ? `y ${plural(r.porAclarar, 'por aclarar', 'por aclarar')}` : 'ninguna por aclarar',
+    filas: POR_HACER.flatMap((x) => { const n = cuentas[x.id]; return n ? [{ ...x, n }] : [] }),
+    sinContar: POR_HACER.filter((x) => cuentas[x.id] === null).map((x) => x.que),
   }
 }
 
@@ -51,12 +56,3 @@ export function lineasDeHecho(h: HechoDesdeAyer): string[] {
   if (h.asientosParaRevisar > 0) l.push(`He dejado ${plural(h.asientosParaRevisar, 'asiento', 'asientos')} para que los revises.`)
   return l
 }
-
-/** «111, 115 y 130». */
-export function unir(xs: readonly string[]): string {
-  if (xs.length <= 1) return xs.join('')
-  return `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`
-}
-
-/** Lo que la maqueta enseña y aún no existe en Sumied: la línea de abajo del Inicio. */
-export const AUN_NO_EN_EL_INICIO = 'Aún no salen aquí, porque Sumied todavía no los tiene: las notificaciones de Hacienda y de la Seguridad Social y la bandeja de mensajes.'

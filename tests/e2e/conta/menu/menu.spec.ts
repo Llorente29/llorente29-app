@@ -18,6 +18,9 @@ test('de un área a su pantalla, sin nombrarla dos veces, y sin que la página s
   await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
   await page.goto('/conta/inicio/resumen')
   await expect(marco(page)).toBeVisible({ timeout: 40_000 })
+  // El Inicio de la empresa: cómo va, con sus cinco cifras, y lo que queda por hacer.
+  for (const c of ['iva', 'banco', 'resultado', 'te-deben', 'debes']) await expect(page.locator(`[data-prueba="inicio-cifra-${c}"]`)).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-prueba="inicio-por-hacer"]')).not.toContainText('Leyendo', { timeout: 30_000 })
   await abrirArea(page, 'contabilidad', movil)
   await page.locator('[data-prueba="menu-ir-sumas"]').click()
   await expect(page).toHaveURL(/libros\/mayor\/sumas-saldos/)
@@ -45,4 +48,15 @@ test('se puede volver al menú de antes y otra vez al nuevo', async ({ page }, i
   if (!(await volver.isVisible().catch(() => false))) await page.locator('.k-persona').click()
   await volver.click()
   await expect(marco(page)).toBeVisible()
+})
+
+test('Revisar se abre en la lista, con todo junto o de un tipo', async ({ page }) => {
+  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await page.goto('/conta/bandeja')
+  await expect(page.locator('[data-prueba="bandeja"] h1')).toContainText('Revisar', { timeout: 40_000 })
+  await expect(page.locator('[data-prueba="bandeja-tipo-todo"]')).toHaveAttribute('aria-current', 'true', { timeout: 40_000 })
+  await page.locator('[data-prueba="bandeja-tipo-libros"]').click()
+  await expect(page).toHaveURL(/ver=libros/)
+  await expect(page.locator('[data-prueba="bandeja-tipo-libros"]')).toHaveAttribute('aria-current', 'true')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })

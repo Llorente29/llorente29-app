@@ -331,7 +331,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   const vacio = esClientes || T.cargando || T.error || hay ? null
     : !esCobros ? (C.sinTablero ? (
       <Vacio icono={Building2} titulo="El tablero de constituciones aún no está puesto">
-        {esAdmin ? 'Crea sus ocho pasos, con los días máximos de cada uno. No cambia nada de lo que ya hay en el CRM.' : 'Lo pone un administrador del despacho.'}
+        {esAdmin ? 'Crea sus ocho pasos, con los días máximos de cada uno. No cambia nada de lo que ya hay en Nexo.' : 'Lo pone un administrador del despacho.'}
         {esAdmin && <button type="button" className="tar-boton principal" disabled={ocupado}
           onClick={() => void hacer(async () => { await cons.crearTablero(cuenta); return 'Tablero puesto, con ocho pasos. Ya puedes abrir la primera constitución.' })}>{ocupado ? 'Poniendo…' : 'Poner el tablero'}</button>}
       </Vacio>

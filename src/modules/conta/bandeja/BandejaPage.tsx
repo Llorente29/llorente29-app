@@ -14,11 +14,9 @@
 // services/bandejaService.ts. El aspecto: bandeja.css (solo --s-*).
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQueryClient } from '@tanstack/react-query'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom'
 import { rutaAsiento, rutaBandeja, rutaConciliar, rutaConta, rutaDocumentos, rutaLibroDiario, rutaNuevoAsiento, rutaPuerta, rutaRevisarFactura } from '@/config/navegacion'
-import * as canalCrm from '@/modules/conta/crm/canal'
-import { useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { CuandoSeSepaLaPiel } from '@/modules/conta/cinta360/SegunCinta'
@@ -28,11 +26,16 @@ import { FichasMovil } from '@/modules/conta/movil/SegunMovil'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { AvisoHecho, Boton, FilaTrabajo } from '@/modules/conta/diseno'
+import { REVISAR } from '@/modules/conta/menu/datosMenu'
+import { useMenuNuevo } from '@/modules/conta/menu/preferencias'
+import { clavePorRevisar } from '@/modules/conta/menu/usePorRevisar'
 import { aprobar, leerBandeja, type Quien } from '@/modules/conta/services/bandejaService'
 import {
-  ESPERA_DESHACER, NOMBRE_TIPO, TIPOS_BANDEJA, itemsDe, numeroEs, pluralEs, queCrm, quienCrm, quienFila, resumen, resumenCrm, siguiente, textoEnEspera,
-  textoResultado, totalBandeja, type BandejaEmpresa, type ItemBandeja, type ResumenCrm, type TipoBandeja,
+  ESPERA_DESHACER, NOMBRE_TIPO, SIN_FILTRO, TIPOS_BANDEJA, filtrar, hayFiltro, itemsDe, leerFiltro, numeroEs, pluralEs, porCliente, queCrm, quienCrm, quienFila,
+  resumen, siguiente, textoEnEspera, textoResultado, totalBandeja, tramo, type BandejaEmpresa, type Filtro, type ItemBandeja, type TipoBandeja,
 } from './bandeja'
+import { Filtros } from './Filtros'
+import { useSinContestarCrm, type CargaCrm } from './useSinContestarCrm'
 import './bandeja.css'
 
 type Carga = { estado: 'cargando' } | { estado: 'listo'; empresas: BandejaEmpresa[] } | { estado: 'error'; texto: string }
@@ -58,40 +61,13 @@ const VERBO: Record<TipoBandeja, string> = { recibidas: 'Aprobar', libros: 'Vali
 const esTipo = (x: string | null): x is TipoBandeja => x !== null && (TIPOS_BANDEJA as readonly string[]).includes(x)
 
 const eurosDe = (x: number | null): string =>
-  x === null ? '' : x.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2 })
+  x === null ? '' : x.toLocaleString('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, useGrouping: true })
 
 /** La bandeja del CRM, en su vista «Sin contestar» (Bandeja.tsx lee `?bandeja=`). */
 const RUTA_CRM_SIN_CONTESTAR = `${rutaConta('crm')}?bandeja=sin_contestar`
 
-type CargaCrm = { estado: 'cargando' } | { estado: 'listo'; r: ResumenCrm } | { estado: 'error'; texto: string }
-
-/**
- * 21/12 · Las conversaciones sin contestar del CRM (correo y WhatsApp), con las mismas lecturas y claves que la bandeja
- * del CRM (se comparte lo leído). Solo si la persona tiene el CRM en el menú: sin él, null y no se pide nada.
- */
-function useSinContestarCrm(cuenta: string | null | undefined): CargaCrm | null {
-  const conCrm = useCrmEnElMenu()
-  const activo = conCrm && !!cuenta
-  const listaQ = useQuery({
-    queryKey: ['crm', cuenta, 'canal', 'bandeja2'], queryFn: () => canalCrm.bandeja(cuenta as string), enabled: activo, refetchInterval: 60_000, retry: 1,
-  })
-  // Como en el CRM: si no se puede saber qué viene de Bitrix24, se cuentan todas.
-  const externasQ = useQuery({
-    queryKey: ['crm', cuenta, 'canal', 'wa-externas'], queryFn: () => canalCrm.externasWa(cuenta as string), enabled: activo, refetchInterval: 60_000, retry: false,
-  })
-  const lista = listaQ.data
-  const externas = externasQ.data
-  const listoExternas = externasQ.isSuccess || externasQ.isError
-  return useMemo((): CargaCrm | null => {
-    if (!activo) return null
-    if (listaQ.isError && !lista) return { estado: 'error', texto: listaQ.error instanceof Error ? listaQ.error.message : String(listaQ.error) }
-    if (!lista || !listoExternas) return { estado: 'cargando' }
-    return { estado: 'listo', r: resumenCrm(lista, externas ?? []) }
-  }, [activo, lista, externas, listoExternas, listaQ.isError, listaQ.error])
-}
-
 interface Espera { id: number; tipo: TipoBandeja; xs: ItemBandeja[]; reloj: number }
-type Aviso = { texto: string; tono: 'ok' | 'falta'; deshacer?: number } | null
+type Aviso = { texto: string; tono: 'ok' | 'falta'; deshacer?: readonly number[] } | null
 
 export default function BandejaPage() {
   const cinta = usePiel()
@@ -107,6 +83,8 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
   const { accountId, userName, userId } = useCuentaConta()
   const { empresas, activa, elegir, cargando } = useEmpresas()
   const crm = useSinContestarCrm(accountId)
+  // 26/12 · Con el menú nuevo se llama Revisar y se entra ya en la lista, con lo propuesto al lado (la maqueta aprobada).
+  const junta = useMenuNuevo()
   const navegar = useNavigate()
   const [query, setQuery] = useSearchParams()
   const verQ = query.get('ver')
@@ -158,27 +136,32 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
     quitar(r.mal.map((m) => m.clave), true)
     const t = textoResultado(e.tipo, e.xs, r)
     // Lo que falla se dice siempre; lo que sale bien no tapa el «Deshacer» de lo que se aprobó después.
-    setAviso((a) => (t.tono === 'falta' || a?.deshacer === undefined || a.deshacer === e.id ? { texto: t.texto, tono: t.tono } : a))
+    setAviso((a) => (t.tono === 'falta' || a?.deshacer === undefined || a.deshacer.includes(e.id) ? { texto: t.texto, tono: t.tono } : a))
   }, [])
 
-  const aprobarEstos = (tipo: TipoBandeja, xs: ItemBandeja[]) => {
-    if (xs.length === 0) return
-    const id = siguienteId.current++
-    const e: Espera = { id, tipo, xs, reloj: window.setTimeout(() => { void hacer(e) }, ESPERA_DESHACER) }
-    esperas.current.set(id, e)
+  // De tipos distintos a la vez (la lista junta del menú nuevo), cada tipo por su camino y un solo «Deshacer» para todo.
+  const aprobarEstos = (xs: ItemBandeja[]) => {
+    const nuevas = TIPOS_BANDEJA.flatMap((tipo) => {
+      const suyos = xs.filter((x) => x.tipo === tipo)
+      if (suyos.length === 0) return []
+      const e: Espera = { id: siguienteId.current++, tipo, xs: suyos, reloj: window.setTimeout(() => { void hacer(e) }, ESPERA_DESHACER) }
+      esperas.current.set(e.id, e)
+      return [e]
+    })
+    if (nuevas.length === 0) return
     setEnEspera(esperas.current.size)
     quitar(xs.map((x) => x.clave), false)
-    setAviso({ texto: textoEnEspera(tipo, xs), tono: 'ok', deshacer: id })
+    setAviso({ texto: nuevas.map((e) => textoEnEspera(e.tipo, e.xs)).join(' '), tono: 'ok', deshacer: nuevas.map((e) => e.id) })
   }
 
-  const deshacer = (id: number) => {
-    const e = esperas.current.get(id)
-    if (!e) return
-    window.clearTimeout(e.reloj)
-    esperas.current.delete(id)
+  const deshacer = (ids: readonly number[]) => {
+    const vuelven = ids.flatMap((id) => esperas.current.get(id) ?? [])
+    if (vuelven.length === 0) return
+    for (const e of vuelven) { window.clearTimeout(e.reloj); esperas.current.delete(e.id) }
     setEnEspera(esperas.current.size)
-    quitar(e.xs.map((x) => x.clave), true)
-    setAviso({ texto: `Deshecho: ${pluralEs(e.xs.length, NOMBRE_TIPO[e.tipo].uno, NOMBRE_TIPO[e.tipo].varios)} ${e.xs.length === 1 ? 'vuelve' : 'vuelven'} a la bandeja sin tocar.`, tono: 'ok' })
+    quitar(vuelven.flatMap((e) => e.xs.map((x) => x.clave)), true)
+    const que = vuelven.map((e) => pluralEs(e.xs.length, NOMBRE_TIPO[e.tipo].uno, NOMBRE_TIPO[e.tipo].varios)).join(' y ')
+    setAviso({ texto: `Deshecho: ${que} ${vuelven.length === 1 && vuelven[0].xs.length === 1 ? 'vuelve' : 'vuelven'} a la bandeja sin tocar.`, tono: 'ok' })
   }
 
   // Al salir de la pantalla, lo que espera se hace ya (no se pierde un sí); al cerrar la pestaña, se avisa.
@@ -202,8 +185,25 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
     navegar(ruta)
   }
 
-  const datos = carga.estado === 'listo' ? carga.empresas : null
+  const todos = carga.estado === 'listo' ? carga.empresas : null
+  const totalDeTodos = todos ? totalBandeja(todos, fuera) : null
+  // 26/12 · Los filtros van en la dirección; de aquí abajo todo cuenta y aprueba lo filtrado.
+  const filtro = leerFiltro(query, activa?.id ?? null)
+  const { cliente, estado, texto } = filtro
+  const datos = useMemo(() => (todos ? filtrar(todos, { cliente, estado, texto }) : null), [todos, cliente, estado, texto])
   const total = datos ? totalBandeja(datos, fuera) : null
+  const filtrado = hayFiltro(filtro)
+  const ponerFiltro = (f: Filtro) => {
+    const p = new URLSearchParams(query)
+    for (const [k, v] of [['cliente', f.cliente], ['estado', f.estado === 'todas' ? null : f.estado], ['q', f.texto || null]] as const) { if (v) p.set(k, v); else p.delete(k) }
+    p.delete('una')
+    setQuery(p, { replace: true })
+  }
+
+  // El contador «Revisar» del menú nuevo dice lo mismo que esta pantalla, sin volver a leer cada cliente.
+  const qc = useQueryClient()
+  const claveMenu = JSON.stringify(clavePorRevisar(accountId, empresas))
+  useEffect(() => { if (totalDeTodos !== null) qc.setQueryData(JSON.parse(claveMenu) as string[], totalDeTodos) }, [qc, claveMenu, totalDeTodos])
 
   // Tecla M: el asiento manual, siempre a un clic (fuera de un campo).
   useEffect(() => {
@@ -229,23 +229,23 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
       <section className="bj-cabeza">
         <div className="bj-titulos">
           <p className="bj-miga">
-            {ver ? <><Link to={rutaBandeja()} onClick={(ev) => { ev.preventDefault(); verTipo(null) }}>Bandeja</Link> · Contabilidad</> : 'Lo que espera tu sí, de todos tus clientes'}
+            {ver && !junta ? <><Link to={rutaBandeja()} onClick={(ev) => { ev.preventDefault(); verTipo(null) }}>Bandeja</Link> · Contabilidad</> : 'Lo que espera tu sí, de todos tus clientes'}
           </p>
           <h1 className="bj-titulo">
-            {ver ? NOMBRE_TIPO[ver].titulo : <>Bandeja{total !== null && <> <span className="bj-contador s-cifra">{numeroEs(total)}</span></>}</>}
+            {ver && !junta ? NOMBRE_TIPO[ver].titulo : <>{junta ? REVISAR.nombre : 'Bandeja'}{total !== null && <> <span className="bj-contador s-cifra">{filtrado ? `${numeroEs(total)} de ${numeroEs(totalDeTodos ?? 0)}` : numeroEs(total)}</span></>}</>}
           </h1>
           <p className="bj-apoyo">{ver ? NOMBRE_TIPO[ver].apoyo : 'Lo he preparado yo; tú revisas y apruebas. Lo que no veo claro, te lo dejo para que lo mires.'}</p>
         </div>
         <div className="bj-acciones">
           <Boton variante="secundario" tecla="M" atajo="M" onClick={() => navegar(rutaNuevoAsiento())}>Asiento manual</Boton>
-          {ver && datos && <AprobarListas tipo={ver} xs={itemsDe(datos, ver, fuera)} aprobar={aprobarEstos} />}
+          {ver && !junta && datos && <AprobarListas tipo={ver} xs={itemsDe(datos, ver, fuera)} aprobar={aprobarEstos} />}
         </div>
       </section>
 
       {aviso && (
         <div className="bj-aviso">
           <AvisoHecho tono={aviso.tono}
-            deshacer={aviso.deshacer !== undefined && esperas.current.has(aviso.deshacer) ? () => deshacer(aviso.deshacer as number) : undefined}
+            deshacer={aviso.deshacer?.some((id) => esperas.current.has(id)) ? () => deshacer(aviso.deshacer ?? []) : undefined}
             cerrar={() => setAviso(null)}>{aviso.texto}</AvisoHecho>
         </div>
       )}
@@ -259,11 +259,25 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
 
       {!datos && carga.estado === 'cargando' && <p className="bj-vacio" aria-busy="true">Mirando lo de cada cliente…</p>}
 
-      {datos && !ver && <Resumen empresas={datos} fuera={fuera} verTipo={verTipo} aprobar={aprobarEstos} />}
-      {!ver && crm && <SinContestar crm={crm} abrir={() => navegar(RUTA_CRM_SIN_CONTESTAR)} />}
-      {datos && ver && (
-        <UnaAUna key={ver} tipo={ver} empresas={datos} fuera={fuera} aprobar={aprobarEstos} corregir={(x) => ir(x.empresaId, rutaCorregir(x))}
-          deSiempre={() => ir(itemsDe(datos, ver, fuera)[0]?.empresaId ?? activa?.id ?? '', DE_SIEMPRE[ver].ruta())} />
+      {todos && (totalDeTodos !== 0 || filtrado) && (
+        <Filtros filtro={filtro} poner={ponerFiltro} clientes={porCliente(todos, fuera)} elegida={empresas.find((e) => e.id === cliente) ?? null} />
+      )}
+      {datos && junta && <PorTipo empresas={datos} fuera={fuera} ver={ver} verTipo={verTipo} />}
+      {datos && junta && <SinLeer empresas={datos} fuera={fuera} />}
+      {datos && junta && (
+        <UnaAUna key={ver ?? 'todo'} tipo={ver} quitarFiltros={filtrado ? () => ponerFiltro(SIN_FILTRO) : null} empresas={datos} fuera={fuera} aprobar={aprobarEstos}
+          corregir={(x) => ir(x.empresaId, rutaCorregir(x))} deSiempre={(t) => ir(itemsDe(datos, t, fuera)[0]?.empresaId ?? activa?.id ?? '', DE_SIEMPRE[t].ruta())} />
+      )}
+      {datos && !junta && filtrado && !ver && total === 0 && totalDeTodos !== 0 && (
+        <p className="bj-vacio">Nada con estos filtros. <button type="button" className="bj-enlace" onClick={() => ponerFiltro(SIN_FILTRO)}>Quitar los filtros</button></p>
+      )}
+
+      {datos && !junta && !ver && (total !== 0 || !filtrado || datos.some((e) => TIPOS_BANDEJA.some((t) => e.items[t] === null))) && <Resumen empresas={datos} fuera={fuera} verTipo={verTipo} aprobar={aprobarEstos} />}
+      {datos && !ver && cliente === null && <PorCliente clientes={porCliente(datos, fuera)} abrir={(id) => ponerFiltro({ ...filtro, cliente: id })} />}
+      {!ver && !filtrado && crm && <SinContestar crm={crm} abrir={() => navegar(RUTA_CRM_SIN_CONTESTAR)} />}
+      {datos && ver && !junta && (
+        <UnaAUna key={ver} tipo={ver} quitarFiltros={filtrado ? () => ponerFiltro(SIN_FILTRO) : null} empresas={datos} fuera={fuera} aprobar={aprobarEstos} corregir={(x) => ir(x.empresaId, rutaCorregir(x))}
+          deSiempre={(t) => ir(itemsDe(datos, t, fuera)[0]?.empresaId ?? activa?.id ?? '', DE_SIEMPRE[t].ruta())} />
       )}
     </div>
   )
@@ -272,12 +286,12 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
 const escribiendo = (t: EventTarget | null): boolean =>
   t instanceof HTMLElement && (t.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(t.tagName))
 
-function AprobarListas({ tipo, xs, aprobar: aprobarEstos }: { tipo: TipoBandeja; xs: ItemBandeja[]; aprobar: (t: TipoBandeja, xs: ItemBandeja[]) => void }) {
+function AprobarListas({ tipo, xs, aprobar: aprobarEstos }: { tipo: TipoBandeja; xs: ItemBandeja[]; aprobar: (xs: ItemBandeja[]) => void }) {
   const listas = xs.filter((x) => x.deConfianza)
   if (listas.length === 0) return null
   const t = NOMBRE_TIPO[tipo]
   return (
-    <Boton variante="secundario" data-prueba="bandeja-aprobar-listas" onClick={() => aprobarEstos(tipo, listas)}>
+    <Boton variante="secundario" data-prueba="bandeja-aprobar-listas" onClick={() => aprobarEstos(listas)}>
       {listas.length === xs.length ? `Aprobar ${listas.length === 1 ? `1 ${t.uno}` : `las ${numeroEs(listas.length)}`}` : `Aprobar las ${numeroEs(listas.length)} que están listas`}
     </Boton>
   )
@@ -286,11 +300,10 @@ function AprobarListas({ tipo, xs, aprobar: aprobarEstos }: { tipo: TipoBandeja;
 // ── Sin `ver`: una fila por tipo ──────────────────────────────────────────────────────────────────
 
 function Resumen({ empresas, fuera, verTipo, aprobar: aprobarEstos }: {
-  empresas: BandejaEmpresa[]; fuera: ReadonlySet<string>; verTipo: (t: TipoBandeja) => void; aprobar: (t: TipoBandeja, xs: ItemBandeja[]) => void
+  empresas: BandejaEmpresa[]; fuera: ReadonlySet<string>; verTipo: (t: TipoBandeja) => void; aprobar: (xs: ItemBandeja[]) => void
 }) {
   const filas = TIPOS_BANDEJA.map((t) => resumen(empresas, t, fuera))
   const conAlgo = filas.filter((r) => r.total > 0)
-  const sinLeer = filas.filter((r) => r.sinLeer > 0)
   return (
     <section className="bj-filas" aria-label="Contabilidad por aprobar">
       <h2 className="bj-grupo">Contabilidad</h2>
@@ -300,15 +313,70 @@ function Resumen({ empresas, fuera, verTipo, aprobar: aprobarEstos }: {
           <FilaTrabajo numero={r.total} aprobables={r.deConfianza} que={NOMBRE_TIPO[r.tipo].titulo} quien={quienFila(r)}
             tono={r.deConfianza > 0 ? 'accion' : 'duda'}
             unaAUna={() => verTipo(r.tipo)}
-            aprobar={r.deConfianza > 0 ? () => aprobarEstos(r.tipo, itemsDe(empresas, r.tipo, fuera).filter((x) => x.deConfianza)) : undefined} />
+            aprobar={r.deConfianza > 0 ? () => aprobarEstos(itemsDe(empresas, r.tipo, fuera).filter((x) => x.deConfianza)) : undefined} />
         </div>
       ))}
-      {sinLeer.map((r) => (
-        <p key={`sin-${r.tipo}`} className="bj-fallo" role="alert">
-          {NOMBRE_TIPO[r.tipo].titulo}: no he podido leer {pluralEs(r.sinLeer, 'cliente', 'clientes')} ({empresas.filter((e) => e.items[r.tipo] === null).map((e) => e.nombre).join(', ')}).
-        </p>
-      ))}
+      <SinLeer empresas={empresas} fuera={fuera} />
       <p className="bj-nota">Las compras por mirar, las facturas por aclarar y los movimientos por aclarar siguen en Hoy y en su pantalla: necesitan que decidas tú.</p>
+    </section>
+  )
+}
+
+/** Lo que no se ha podido leer se dice, con los clientes. */
+function SinLeer({ empresas, fuera }: { empresas: BandejaEmpresa[]; fuera: ReadonlySet<string> }) {
+  return TIPOS_BANDEJA.map((t) => resumen(empresas, t, fuera)).filter((r) => r.sinLeer > 0).map((r) => (
+    <p key={r.tipo} className="bj-fallo" role="alert">
+      {NOMBRE_TIPO[r.tipo].titulo}: no he podido leer {pluralEs(r.sinLeer, 'cliente', 'clientes')} ({empresas.filter((e) => e.items[r.tipo] === null).map((e) => e.nombre).join(', ')}).
+    </p>
+  ))
+}
+
+// ── 26/12 · Con el menú nuevo: todo junto, o de un tipo, y lo que Sumied ya ha hecho solo ─────────────
+
+function PorTipo({ empresas, fuera, ver, verTipo }: { empresas: BandejaEmpresa[]; fuera: ReadonlySet<string>; ver: TipoBandeja | null; verTipo: (t: TipoBandeja | null) => void }) {
+  const boton = (t: TipoBandeja | null, nombre: string, cuantos: number | null) => (
+    <button key={nombre} type="button" aria-current={ver === t || undefined} data-prueba={`bandeja-tipo-${t ?? 'todo'}`} onClick={() => verTipo(t)}>{nombre}{cuantos !== null && <span className="s-cifra">{numeroEs(cuantos)}</span>}</button>
+  )
+  return (
+    <nav className="bj-tipos" aria-label="Qué revisar">
+      {boton(null, 'Todo', totalBandeja(empresas, fuera))}
+      {TIPOS_BANDEJA.map((t) => boton(t, NOMBRE_TIPO[t].corto, empresas.length > 0 && empresas.every((e) => e.items[t] === null) ? null : itemsDe(empresas, t, fuera).length))}
+      <Link to={rutaConta('ajustes/folvy')}>Hecho solo</Link>
+    </nav>
+  )
+}
+
+// ── 26/12 · Cliente a cliente: quién tiene más esperando ─────────────────────────────────────────────
+
+const CLIENTES_A_LA_VISTA = 10
+
+function PorCliente({ clientes, abrir }: { clientes: ReturnType<typeof porCliente>; abrir: (id: string) => void }) {
+  const [todos, setTodos] = useState(false)
+  if (clientes.length < 2) return null
+  const vista = todos ? clientes : clientes.slice(0, CLIENTES_A_LA_VISTA)
+  return (
+    <section className="bj-filas" aria-label="Por cliente" data-prueba="bandeja-por-cliente">
+      <h2 className="bj-grupo">Por cliente</h2>
+      <div className="bj-caja bj-clientes">
+        <table className="bj-tabla">
+          <thead><tr>
+            <th scope="col">Cliente</th><th scope="col" className="bj-num">Facturas</th><th scope="col" className="bj-num">Asientos</th>
+            <th scope="col" className="bj-num">Banco</th><th scope="col" className="bj-num">Listas</th><th scope="col" className="bj-num">En total</th>
+          </tr></thead>
+          <tbody>
+            {vista.map((c) => (
+              <tr key={c.id}>
+                <th scope="row"><button type="button" className="bj-enlace" data-prueba="bandeja-cliente" onClick={() => abrir(c.id)}>{c.nombre}</button></th>
+                {TIPOS_BANDEJA.map((t) => <td key={t} className="bj-num s-cifra">{c.por[t] ? numeroEs(c.por[t]) : ''}</td>)}
+                <td className="bj-num s-cifra">{c.listas ? numeroEs(c.listas) : ''}</td><td className="bj-num s-cifra bj-fuerte">{numeroEs(c.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {clientes.length > CLIENTES_A_LA_VISTA && (
+        <button type="button" className="bj-enlace" onClick={() => setTodos((v) => !v)}>{todos ? 'Ver menos' : `Ver los ${numeroEs(clientes.length)} clientes`}</button>
+      )}
     </section>
   )
 }
@@ -320,14 +388,14 @@ function SinContestar({ crm, abrir }: { crm: CargaCrm; abrir: () => void }) {
     <section className="bj-filas" aria-label="Correo y WhatsApp sin contestar" data-prueba="bandeja-crm">
       <h2 className="bj-grupo">Correo y WhatsApp</h2>
       {crm.estado === 'cargando' && <p className="bj-vacio" aria-busy="true">Mirando lo que te han escrito…</p>}
-      {crm.estado === 'error' && <p className="bj-fallo" role="alert">No he podido leer las conversaciones del CRM: {crm.texto}</p>}
+      {crm.estado === 'error' && <p className="bj-fallo" role="alert">No he podido leer las conversaciones de Nexo: {crm.texto}</p>}
       {crm.estado === 'listo' && crm.r.total === 0 && (
-        <p className="bj-vacio">Todo contestado. <button type="button" className="bj-enlace" onClick={abrir}>Abrir la bandeja del CRM</button></p>
+        <p className="bj-vacio">Todo contestado. <button type="button" className="bj-enlace" onClick={abrir}>Abrir la bandeja de Nexo</button></p>
       )}
       {crm.estado === 'listo' && crm.r.total > 0 && (
         <div data-prueba="bandeja-fila-crm">
           <FilaTrabajo numero={crm.r.total} que={queCrm(crm.r.total)} quien={quienCrm(crm.r)}
-            tono={crm.r.laQueMas?.urgente ? 'falta' : 'duda'} unaAUna={abrir} textoUnaAUna="Contestar en el CRM" />
+            tono={crm.r.laQueMas?.urgente ? 'falta' : 'duda'} unaAUna={abrir} textoUnaAUna="Contestar en Nexo" />
         </div>
       )}
     </section>
@@ -336,11 +404,12 @@ function SinContestar({ crm, abrir }: { crm: CargaCrm; abrir: () => void }) {
 
 // ── Con `ver`: una a una ──────────────────────────────────────────────────────────────────────────
 
-function UnaAUna({ tipo, empresas, fuera, aprobar: aprobarEstos, corregir, deSiempre }: {
-  tipo: TipoBandeja; empresas: BandejaEmpresa[]; fuera: ReadonlySet<string>
-  aprobar: (t: TipoBandeja, xs: ItemBandeja[]) => void; corregir: (x: ItemBandeja) => void; deSiempre: () => void
+function UnaAUna({ tipo, quitarFiltros, empresas, fuera, aprobar: aprobarEstos, corregir, deSiempre }: {
+  /** null: de todos los tipos, juntos. */
+  tipo: TipoBandeja | null; quitarFiltros: (() => void) | null; empresas: BandejaEmpresa[]; fuera: ReadonlySet<string>
+  aprobar: (xs: ItemBandeja[]) => void; corregir: (x: ItemBandeja) => void; deSiempre: (t: TipoBandeja) => void
 }) {
-  const lista = useMemo(() => itemsDe(empresas, tipo, fuera), [empresas, tipo, fuera])
+  const lista = useMemo(() => (tipo ? [tipo] : TIPOS_BANDEJA).flatMap((t) => itemsDe(empresas, t, fuera)), [empresas, tipo, fuera])
   const [query, setQuery] = useSearchParams()
   const pedida = query.get('una')
   const actual = lista.find((x) => x.clave === pedida) ?? lista[0] ?? null
@@ -349,16 +418,39 @@ function UnaAUna({ tipo, empresas, fuera, aprobar: aprobarEstos, corregir, deSie
     if (c) p.set('una', c); else p.delete('una')
     setQuery(p, { replace: true })
   }, [query, setQuery])
-  const r = resumen(empresas, tipo, fuera)
+  const junta = useMenuNuevo()
+  const titulo = tipo ? NOMBRE_TIPO[tipo].titulo : 'Lo que espera tu sí'
   // 21/12 · En el móvil la cola va plegada: «‹ 3 de 12 ›» para moverse y «Ver la lista» para abrirla (bandeja.css).
   const [colaAbierta, setColaAbierta] = useState(false)
+
+  // 26/12 · Marcar varias y aprobarlas de una vez. Solo se marcan las listas: lo que pide mirarlo se aprueba una a una.
+  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set())
+  const ultima = useRef<string | null>(null)
+  const listas = useMemo(() => lista.filter((x) => x.deConfianza), [lista])
+  const lasMarcadas = useMemo(() => listas.filter((x) => marcadas.has(x.clave)), [listas, marcadas])
+  const marcar = useCallback((clave: string, conMayusculas: boolean) => {
+    const claves = tramo(lista, conMayusculas ? ultima.current : clave, clave)
+    ultima.current = clave
+    setMarcadas((m) => {
+      const n = new Set(m)
+      const quitarla = !conMayusculas && m.has(clave)
+      for (const c of claves) { if (quitarla) n.delete(c); else n.add(c) }
+      return n
+    })
+  }, [lista])
+  const aprobarMarcadas = () => {
+    const quedan = lista.filter((x) => !marcadas.has(x.clave))
+    aprobarEstos(lasMarcadas)
+    setMarcadas(new Set())
+    if (actual && marcadas.has(actual.clave)) elegir(quedan[0]?.clave ?? null)
+  }
 
   const aprobarYSiguiente = useCallback(() => {
     if (!actual) return
     const sig = siguiente(lista, actual.clave)
-    aprobarEstos(tipo, [actual])
+    aprobarEstos([actual])
     elegir(sig)
-  }, [actual, lista, aprobarEstos, tipo, elegir])
+  }, [actual, lista, aprobarEstos, elegir])
 
   // Flechas para moverse, A aprueba, C corrige (fuera de un campo).
   useEffect(() => {
@@ -370,23 +462,26 @@ function UnaAUna({ tipo, empresas, fuera, aprobar: aprobarEstos, corregir, deSie
         ev.preventDefault(); elegir(lista[j].clave)
       } else if (ev.key === 'a' || ev.key === 'A') { ev.preventDefault(); aprobarYSiguiente() }
       else if (ev.key === 'c' || ev.key === 'C') { ev.preventDefault(); corregir(actual) }
+      else if ((ev.key === 'x' || ev.key === 'X') && actual.deConfianza) { ev.preventDefault(); marcar(actual.clave, false) }
     }
     window.addEventListener('keydown', alPulsar)
     return () => window.removeEventListener('keydown', alPulsar)
-  }, [lista, actual, elegir, aprobarYSiguiente, corregir])
+  }, [lista, actual, elegir, aprobarYSiguiente, corregir, marcar])
 
   if (!actual) {
     return (
       <section className="bj-caja bj-vacio-grande">
-        <p>No queda nada de esto por aprobar en ningún cliente.</p>
-        <Boton variante="secundario" onClick={deSiempre}>Abrir {DE_SIEMPRE[tipo].nombre} como siempre</Boton>
+        <p>{quitarFiltros ? 'Nada de esto con los filtros que tienes puestos.' : tipo ? 'No queda nada de esto por aprobar en ningún cliente.' : 'Todo revisado: nada espera tu sí en ningún cliente.'}</p>
+        {quitarFiltros && <Boton variante="principal" onClick={quitarFiltros}>Quitar los filtros</Boton>}
+        {tipo && <Boton variante="secundario" onClick={() => deSiempre(tipo)}>Abrir {DE_SIEMPRE[tipo].nombre} como siempre</Boton>}
       </section>
     )
   }
 
   const i = lista.findIndex((x) => x.clave === actual.clave)
+  const queEs = actual.tipo === 'bancosConfirmar' ? 'Con qué lo caso' : 'Asiento que propongo'
   return (
-    <section className="bj-tres">
+    <section className="bj-tres" data-junta={junta || undefined} data-tipo={actual.tipo}>
       <nav className="bj-caja bj-paso" aria-label="Moverse por la lista">
         <Boton variante="secundario" disabled={i <= 0} aria-label="La anterior" onClick={() => elegir(lista[i - 1].clave)}>‹</Boton>
         <span className="bj-paso-que">
@@ -398,29 +493,57 @@ function UnaAUna({ tipo, empresas, fuera, aprobar: aprobarEstos, corregir, deSie
           {colaAbierta ? 'Plegar la lista' : 'Ver la lista'}
         </button>
       </nav>
-      <div className="bj-caja bj-cola" role="listbox" aria-label={NOMBRE_TIPO[tipo].titulo} data-abierta={colaAbierta ? '' : undefined}>
+      <div className="bj-caja bj-cola" role="group" aria-label={titulo} data-abierta={colaAbierta ? '' : undefined}>
         <div className="bj-cola-chips">
-          <span className="bj-chip" data-tono="accion">Listas · {numeroEs(r.deConfianza)}</span>
-          {r.total - r.deConfianza > 0 && <span className="bj-chip" data-tono="duda">Míralo tú · {numeroEs(r.total - r.deConfianza)}</span>}
+          {listas.length > 0 && (
+            <label className="bj-marcar-todas">
+              <input type="checkbox" data-prueba="bandeja-marcar-todas" checked={lasMarcadas.length === listas.length}
+                ref={(el) => { if (el) el.indeterminate = lasMarcadas.length > 0 && lasMarcadas.length < listas.length }}
+                onChange={(ev) => setMarcadas(ev.target.checked ? new Set(listas.map((x) => x.clave)) : new Set())} />
+              Listas · {numeroEs(listas.length)}
+            </label>
+          )}
+          {lista.length > listas.length && <span className="bj-chip" data-tono="duda">Míralo tú · {numeroEs(lista.length - listas.length)}</span>}
+          {lasMarcadas.length > 0 && (
+            <Boton variante="principal" data-prueba="bandeja-aprobar-marcadas" onClick={aprobarMarcadas}>
+              {lasMarcadas.length === 1 ? 'Aprobar la marcada' : `Aprobar las ${numeroEs(lasMarcadas.length)} marcadas`}
+            </Boton>
+          )}
         </div>
         {lista.map((x) => (
-          <button key={x.clave} type="button" role="option" aria-selected={x.clave === actual.clave} className="bj-cola-fila"
-            data-prueba="bandeja-cola-fila" onClick={() => { elegir(x.clave); setColaAbierta(false) }}>
-            <span className="bj-cola-titulo">{x.titulo}</span><span className="s-cifra">{eurosDe(x.importe)}</span>
-            <span className="bj-apoyo">{x.empresaNombre}</span>
-            <span className="bj-cola-estado" data-tono={x.deConfianza ? 'accion' : 'duda'}>{x.deConfianza ? 'Por aprobar' : 'Míralo tú'}</span>
-          </button>
+          <div key={x.clave} className="bj-cola-linea" data-actual={x.clave === actual.clave || undefined}>
+            <span className="bj-cola-marca">
+              {x.deConfianza && (
+                <input type="checkbox" aria-label={`Marcar ${x.titulo}, de ${x.empresaNombre}`} data-prueba="bandeja-marcar" checked={marcadas.has(x.clave)}
+                  onChange={(ev) => marcar(x.clave, (ev.nativeEvent as MouseEvent).shiftKey)} />
+              )}
+            </span>
+            <button type="button" aria-current={x.clave === actual.clave || undefined} className="bj-cola-fila"
+              data-prueba="bandeja-cola-fila" onClick={() => { elegir(x.clave); setColaAbierta(false) }}>
+              <span className="bj-cola-titulo">{x.titulo}</span><span className="s-cifra">{eurosDe(x.importe)}</span>
+              <span className="bj-apoyo">{x.empresaNombre}</span>
+              <span className="bj-cola-estado" data-tono={x.deConfianza ? 'accion' : 'duda'}>{x.deConfianza ? 'Por aprobar' : 'Míralo tú'}</span>
+            </button>
+          </div>
         ))}
-        <button type="button" className="bj-enlace bj-cola-pie" onClick={deSiempre}>Abrir {DE_SIEMPRE[tipo].nombre} como siempre</button>
+        <button type="button" className="bj-enlace bj-cola-pie" onClick={() => deSiempre(actual.tipo)}>Abrir {DE_SIEMPRE[actual.tipo].nombre} como siempre</button>
       </div>
 
-      <div className="bj-caja bj-centro">
-        <Documento x={actual} />
-      </div>
+      {!(junta && actual.tipo === 'libros') && (
+        <div className="bj-caja bj-centro">
+          <Documento x={actual} />
+        </div>
+      )}
 
       <div className="bj-caja bj-propuesta">
+        {junta && (
+          <div className="bj-cual">
+            <h2>{actual.titulo}</h2><strong className="s-cifra">{eurosDe(actual.importe)}</strong>
+            <span className="bj-apoyo">{actual.empresaNombre} · {actual.detalle}</span>
+          </div>
+        )}
         <div className="bj-propuesta-cabeza">
-          <h2 className="bj-caja-titulo">{tipo === 'bancosConfirmar' ? 'Con qué lo caso' : 'Asiento que propongo'}</h2>
+          {junta ? <h3 className="bj-caja-titulo">{queEs}</h3> : <h2 className="bj-caja-titulo">{queEs}</h2>}
           <span className="bj-chip" data-tono={actual.deConfianza ? 'ok' : 'duda'}>{actual.deConfianza ? 'Lista para aprobar' : 'Míralo tú'}</span>
         </div>
         <Propuesta x={actual} />
@@ -431,11 +554,11 @@ function UnaAUna({ tipo, empresas, fuera, aprobar: aprobarEstos, corregir, deSie
         </div>
         <div className="bj-botones">
           <Boton variante="principal" tecla="A" atajo="A" onClick={aprobarYSiguiente} data-prueba="bandeja-aprobar-una">
-            {VERBO[tipo]} y siguiente
+            {VERBO[actual.tipo]} y siguiente
           </Boton>
           <Boton variante="secundario" tecla="C" atajo="C" onClick={() => corregir(actual)}>Corregir</Boton>
         </div>
-        <p className="bj-nota bj-teclado">Con el teclado: flechas para moverte, A aprueba, C abre su pantalla para corregir, M el asiento manual.</p>
+        <p className="bj-nota bj-teclado">Con el teclado: flechas para moverte, A aprueba, X la marca, C abre su pantalla para corregir, M el asiento manual. Con Mayúsculas al marcar, todas las de en medio.</p>
       </div>
     </section>
   )
