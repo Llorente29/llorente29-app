@@ -15,6 +15,10 @@ const tipo = (s) => {
   return s.format ?? s.type ?? '—'
 }
 
+// LCN1: todas las operaciones (también las de escribir), para la prueba de la lista blanca.
+for (const [ruta, metodos] of Object.entries(doc.paths ?? {})) {
+  for (const m of Object.keys(metodos)) console.log(`RUTA ${m.toUpperCase()} ${ruta}`)
+}
 for (const [ruta, metodos] of Object.entries(doc.paths ?? {})) {
   const get = metodos.get
   if (!get) continue
