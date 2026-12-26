@@ -28,6 +28,8 @@ import {
   AUN_NO, CONTABILIDAD, FILTROS_DE_FABRICA, conDatosErp10, contador, cuando, enFila, fecha, grupos as hacerGrupos, iniciales, lineaErp10, mover, porQueNoSeAbre,
   type Despacho, type EmpresaLista, type Filtros,
 } from './modelo'
+import { usePideAlCliente } from '@/modules/conta/crm/useCrmEnElMenu'
+import { NexoDelCliente } from '@/modules/conta/cinta360/NexoDelCliente'
 import { BarraFiltros, Contador, Rejilla } from './piezas'
 import { useSeleccionEmpresa } from './contexto'
 import './seleccion.css'
@@ -171,6 +173,7 @@ function Ficha({ e, despachoId, abrir, avisar, traer }: { e: EmpresaLista; despa
   const sel = useSeleccionEmpresa()!
   const propia = !!despachoId && !!e.cuenta && e.cuenta !== despachoId
   const noSeAbre = porQueNoSeAbre(e)
+  const conNexo = usePideAlCliente()
   return (
     <aside className="e7-fich" aria-label={`Ficha de ${e.nombre}`} data-prueba="ficha-empresa">
       <h2>{e.nombre}<small>{[e.codigo ? `[${e.codigo}]` : null, e.nif].filter(Boolean).join(' · ') || '—'}</small></h2>
@@ -219,6 +222,8 @@ function Ficha({ e, despachoId, abrir, avisar, traer }: { e: EmpresaLista; despa
           <dt>Última vez abierta</dt><dd>{e.ultimaEn ? `${cuando(e.ultimaEn)} · ${e.ultimaQuien ?? ''}` : '—'}</dd>
         </dl></div>
       </div>
+      {/* 26/12 · Quién espera respuesta, sus tareas y el último contacto: lo mismo que el panel de Nexo de la empresa. */}
+      {conNexo && despachoId && e.empresa && <div className="e7-nexo"><NexoDelCliente key={e.empresa} cuenta={despachoId} companyId={e.empresa} /></div>}
       <div className="e7-acc">
         <button type="button" className="e7-prim" disabled={!!noSeAbre} title={noSeAbre ?? undefined} onClick={abrir}>Abrir esta empresa <kbd>Intro</kbd></button>
         <button type="button" className="e7-btn" aria-disabled="true" title={`Abrir en otra ventana: ${AUN_NO}`}><ExternalLink aria-hidden="true" />En otra ventana</button>
