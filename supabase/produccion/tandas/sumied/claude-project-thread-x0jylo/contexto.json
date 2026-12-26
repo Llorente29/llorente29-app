@@ -1,8 +1,8 @@
 {
- "_que": "QBO · FX23, dos clientes de GoCardless a su ficha · contexto medido en SOLO LECTURA en producción el 24/12/2026 a las 10:35Z, ANTES de la tanda. No crea nada. Cambia datos de QBO (empresa 58e574ec…): 2 filas de conta_gc_cliente (party_id de nulo a su ficha), 1 de conta_cobro_cliente que ya existe y 1 nueva, 2 enlaces y 2 decisiones nuevas, y 2 diferencias que dejan de estar vigentes. GoCardless les cobra en enero 326,70 €, igual antes y después. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-24T10:35Z",
+ "_que": "LGC1 · La lectura de GoCardless repasa «Revisada al decidir» una vez por guardado · contexto medido en SOLO LECTURA en producción el 26/12/2026. Añade una función y un disparador por guardado en conta_cobro_cliente (1.034 filas) y pone condición al que ya había por ficha. No escribe filas. Nada en el camino del pedido; nada va a clientes ni a GoCardless.",
+ "medido": "2026-12-26T05:54Z",
  "tanda": {
-  "supabase/migrations/20261224T2030_x0jylo_fx23_qbo_dos_clientes_a_su_ficha.sql": "865cac152b3ab72e5cfbffa1ba4db9e4"
+  "supabase/migrations/20261226T0700_x0jylo_lgc1_lectura_gocardless_una_vez.sql": "549594337d867571a35f8eba07676810"
  },
- "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+ "contexto": { "tablas": ["public.conta_cobro_cliente"], "funciones": [], "filas": {"public.conta_cobro_cliente": 1034}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }

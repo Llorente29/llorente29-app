@@ -1,5 +1,5 @@
-# QBO · FX23: los dos últimos clientes de GoCardless sin ficha que cobran en enero, atados a la suya (Julio 24/12 confirmó de quién es cada uno).
-# Rama claude/project-thread-x0jylo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Guarda: si alguno no está como se midió,
-# para sin cambiar nada. Sus cuotas las pone después la lectura de GoCardless de la noche. Nada va a clientes ni toca GoCardless. Nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/fx23-qbo-dos-clientes.sql
-supabase/migrations/20261224T2030_x0jylo_fx23_qbo_dos_clientes_a_su_ficha.sql
+# LGC1 · La lectura de GoCardless de QBO se caía por tiempo (21, 24 y 26/12): el repaso «Revisada al decidir» pasa de una vez por ficha a una por guardado.
+# Rama claude/project-thread-x0jylo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. No escribe filas, no toca cobros, cuotas ni
+# clientes y no habla con GoCardless. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/lgc1-lectura-gocardless-una-vez.sql
+supabase/migrations/20261226T0700_x0jylo_lgc1_lectura_gocardless_una_vez.sql
