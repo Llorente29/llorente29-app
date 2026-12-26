@@ -44,7 +44,8 @@ export interface ApunteParaLaBase {
   concepto: string
   debe: number
   haber: number
-  iva?: { tipo: number; base: number; libro: 'received' | 'issued' }
+  /** `exento`: la base de una emitida sin I.V.A., en su línea de venta (la base es el importe de la línea y no hay cuota). */
+  iva?: { tipo: number; base: number; libro: 'received' | 'issued'; exento?: true }
   retencion?: { tipo: number; base: number }
   /** Es de IVA o de retención y no se le ha podido poner su tipo. */
   sinTipo?: true
@@ -100,12 +101,40 @@ export interface DatosDeLaCarga {
 
 const claveAsiento = (a: Pick<Asiento, 'clave' | 'fecha'>) => `${a.clave}|${a.fecha}`
 
+/**
+ * SOC4 · La parte sin I.V.A. de una emitida va al libro de emitidas en su línea de venta (70x, 75x…), con su base y sin cuota, como quedó en QBO el 23/12: en
+ * ERP10 está en el libro, y sin esto Sumied la dejaba fuera. Devuelve, por línea, cuánto de ella va sin I.V.A. (con su signo). Vacío si no se sabe cuál es: no se
+ * adivina, y el cuadre de cada noche la enseña. Solo suplidos (base 0) no es del libro. Un cliente de fuera de España puede ser exportación o venta a la U.E., que
+ * van a otras casillas: tampoco se adivina.
+ */
+function ventaSinIva(a: Asiento, f: Factura, deFuera: boolean): Map<number, number> {
+  const nada = new Map<number, number>()
+  const exenta = f.tramos.filter((t) => t.cuota === 0 && t.tipo === 0).reduce((s, t) => s + t.base, 0)
+  if (!exenta || deFuera) return nada
+  const ventas = a.apuntes.map((x, i) => ({ i, v: x.haber - x.debe, dosLados: x.haber !== 0 && x.debe !== 0 }))
+    .filter(({ i, v }) => a.apuntes[i].subcuenta.startsWith('7') && v !== 0)
+  if (ventas.some((x) => x.dosLados)) return nada
+  if (ventas.reduce((s, x) => s + x.v, 0) === exenta) return new Map(ventas.map(({ i, v }) => [i, v]))
+  const justas = ventas.filter((x) => x.v === exenta)
+  if (justas.length === 1) return new Map([[justas[0].i, exenta]])
+  const caben = ventas.filter((x) => Math.sign(x.v) === Math.sign(exenta) && Math.abs(x.v) > Math.abs(exenta))
+  return !justas.length && ventas.length === 1 && caben.length === 1 ? new Map([[caben[0].i, exenta]]) : nada
+}
+
+/** De fuera de España, o con la duda: lo dice su tipo en ERP10 (U.E. o inversión del sujeto pasivo), un N.I.F. que no es español o, sin él, el país de su cliente. */
+function ventaDeFuera(a: Asiento, f: Factura, paisDe: ReadonlyMap<string, string | null | undefined>): boolean {
+  if (f.tipoErp != null && [3, 5, 7, 8, 11].includes(f.tipoErp)) return true
+  if (f.nif) return !/^([0-9XYZKLM]\d{7}[A-Z]|[A-HJP-W]\d{7}[0-9A-J])$/.test(f.nif)
+  return a.apuntes.some((x) => { const p = paisDe.get(x.subcuenta); return !!p && p !== 'ES' })
+}
+
 /** Parte el apunte de IVA de un asiento casado en uno por tipo, y pone la retención. */
-function apuntesDe(a: Asiento, f: Factura | null, libro: 'recibidas' | 'expedidas' | null): ApunteParaLaBase[] {
+function apuntesDe(a: Asiento, f: Factura | null, libro: 'recibidas' | 'expedidas' | null, deFuera = false): ApunteParaLaBase[] {
   const out: ApunteParaLaBase[] = []
   const prefijo = libro === 'recibidas' ? '472' : libro === 'expedidas' ? '477' : null
   const deIva = a.apuntes.filter((x) => /^47[27]/.test(x.subcuenta))
-  for (const x of a.apuntes) {
+  const sinIva = f && libro === 'expedidas' ? ventaSinIva(a, f, deFuera) : new Map<number, number>()
+  for (const [i, x] of a.apuntes.entries()) {
     const base: ApunteParaLaBase = { cuenta: x.subcuenta, nombre: x.nombre, concepto: x.concepto, debe: x.debe, haber: x.haber }
     const esIva = /^47[27]/.test(x.subcuenta)
     const esRet = x.subcuenta.startsWith('4751')
@@ -118,16 +147,40 @@ function apuntesDe(a: Asiento, f: Factura | null, libro: 'recibidas' | 'expedida
         && f.tramos.every((t) => t.cuota === 0 || Math.sign(t.cuota) === Math.sign(f.cuota))) {
       // Uno por tipo de IVA, en el mismo lado que el apunte y con su signo.
       for (const t of f.tramos) {
+        if (sinIva.size && t.tipo === 0 && t.cuota === 0) continue   // su base ya va en la línea de venta
         const cuota = signo * Math.abs(t.cuota)
         out.push({ ...base, debe: x.debe ? cuota : 0, haber: x.haber ? cuota : 0,
           iva: { tipo: t.tipo as number, base: signo * Math.abs(t.base), libro: libro === 'recibidas' ? 'received' : 'issued' } })
       }
       continue
     }
+    const suya = sinIva.get(i)
+    if (suya !== undefined) {
+      // La línea entera, o partida en dos (lo que lleva I.V.A. y lo que no), en el mismo lado: lo que suma la cuenta no cambia.
+      const lado = (v: number) => (x.haber !== 0 ? { debe: 0, haber: v } : { debe: -v, haber: 0 })
+      const resto = x.haber - x.debe - suya
+      if (resto !== 0) out.push({ ...base, ...lado(resto) })
+      out.push({ ...base, ...lado(suya), iva: { tipo: 0, base: suya, libro: 'issued', exento: true } })
+      continue
+    }
     if (esRet && f?.retencion?.tipo != null) { out.push({ ...base, retencion: { tipo: f.retencion.tipo, base: f.base } }); continue }
     out.push(esIva || esRet ? { ...base, sinTipo: true } : base)
   }
   return out
+}
+
+/**
+ * La serie de una emitida, en lo que Sumied guarda (10 letras, cifras o guiones). La base mete en la serie «ERP10» toda la que no cabe, y entonces dos facturas
+ * distintas con el mismo final chocan: 102026534236240A001 y 102026534283940A001 salían las dos como «ERP10-1» y la segunda no entraba. La que no cabe va con sus
+ * 5 últimas letras y una huella de la serie entera (6240A-1F3C): distinta para cada serie y siempre la misma para la misma. El número de verdad no cambia (`numero`).
+ */
+export function serieQueCabe(serie: string | null): string | null {
+  const limpia = (serie ?? '').replace(/[^A-Za-z0-9-]/g, '').toUpperCase()
+  if (limpia.length <= 10) return serie
+  let h = 0x811c9dc5
+  for (let i = 0; i < limpia.length; i++) h = Math.imul(h ^ limpia.charCodeAt(i), 0x01000193) >>> 0
+  const huella = ((h >>> 16) ^ (h & 0xffff)).toString(16).toUpperCase().padStart(4, '0')
+  return `${limpia.slice(-5).replace(/^-+/, '')}-${huella}`.replace(/^-/, '')
 }
 
 /** Lo leído, para la base. `carga` es lo que devuelve leerCarga. */
@@ -152,16 +205,17 @@ export function paraLaBase(carga: CargaParaLaBase, programa = 'erp10'): DatosDeL
   for (const [libro, l] of [['recibidas', carga.recibidas], ['expedidas', carga.expedidas]] as const) {
     for (const f of l?.facturas ?? []) {
       facturas.push({
-        libro, numero: f.numero, serie: f.serie, numeroSolo: f.numeroSolo, fecha: f.expedicion, operacion: f.operacion, periodo: f.periodo,
+        libro, numero: f.numero, serie: serieQueCabe(f.serie), numeroSolo: f.numeroSolo, fecha: f.expedicion, operacion: f.operacion, periodo: f.periodo,
         ejercicio: f.ejercicio, nif: f.nif, nombre: f.nombre, tramos: f.tramos, base: f.base, cuota: f.cuota, total: f.total, retencion: f.retencion,
         asiento: asientoDe.get(f) ?? null,
         pendiente: f.nif && conSaldo.has(f.nif) && carga.diario ? (pendienteDe.get(`${f.nif}|${f.numero}|${f.expedicion}`) ?? 0) : null,
       })
     }
   }
+  const paisDe = new Map((carga.clientes?.terceros ?? []).map((t) => [t.codigo, t.pais]))
   const asientos: AsientoParaLaBase[] = (carga.diario?.asientos ?? []).map((a) => {
     const c = casada.get(claveAsiento(a))
-    return { clave: a.clave, serie: a.serie, documento: a.documento, fecha: a.fecha, concepto: a.apuntes[0]?.concepto ?? '', apuntesLeidos: a.apuntes.length, apuntes: apuntesDe(a, c?.f ?? null, c?.libro ?? null) }
+    return { clave: a.clave, serie: a.serie, documento: a.documento, fecha: a.fecha, concepto: a.apuntes[0]?.concepto ?? '', apuntesLeidos: a.apuntes.length, apuntes: apuntesDe(a, c?.f ?? null, c?.libro ?? null, c ? ventaDeFuera(a, c.f, paisDe) : false) }
   })
   // Las cuentas: las del plan y las que usan el diario y los listados (con el nombre que traigan).
   const cuentas = new Map<string, string>()
