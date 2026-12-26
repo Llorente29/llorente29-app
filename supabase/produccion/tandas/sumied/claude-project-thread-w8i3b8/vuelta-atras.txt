@@ -1,3 +1,2 @@
-# PAP3 · la vuelta atrás: las dos funciones de antes.
-cuenta: scripts/conta/produccion/cuentas/pdf-dias-w8i3b8.sql
-supabase/vuelta-atras/20261226T2230_w8i3b8_pdf_de_los_dias_y_de_just_eat.down.sql
+# Frango · Just Eat de noviembre: sin vuelta atrás, a propósito (ver aplicar.txt).
+cuenta: scripts/conta/produccion/cuentas/frango-justeat-w8i3b8.sql
