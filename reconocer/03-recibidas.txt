@@ -1,0 +1,408 @@
+http://127.0.0.1:4173/conta/documentos?ver=recibidas
+
+BUILD LOCAL
+· NO ES PRODUCCIÓN — base de pruebas staging-conta: los datos son inventados
+F
+Folvy
+Revisar
+71
+, 71 por mirar
+Tu cuenta
+Renta
+Administración
+Esta empresa
+Inicio
+Contabilidad
+18
+, 18 por mirar
+Facturas
+33
+, 33 por mirar
+Bancos
+15
+, 15 por mirar
+Documentos
+Ajustes
+TD
+Taberna de Prueba Norte
+Trabajas en esta empresa · Cambiar
+Buscar todo
+Ctrl K
+Mayor
+Casar movimientos
+Favoritas
+8
+AN
+Facturas
+Facturas recibidas
+Apuntar una recibida
+Recibidas por mirar
+Repartidores
+Facturas recibidas
+
+Serie 2 Facturas recibidas · Últimos 12 meses · 23 por revisar
+
+Exportar libro registro
+Subir factura
+Más
+Nueva factura
+Asientos de compras por validar · 1
+
+Los propongo yo: lo recibido sin factura al cerrar el mes (y su contrario el día 1) y los pagos a proveedor. Míralos y valídalos aquí.
+
+Pago a proveedor · 30 sept
+Pago desde el Saldo prepago Catcher · 2.ª quincena de septiembre de 2026
+54,69 €
+Ver sus apuntes
+Validar
+Lo que no he podido proponer, y por qué · 8
+
+Lo propongo solo en cuanto llega lo que lo origina y cada noche; esto no he podido. Cuando lo arregles, sale de aquí la próxima vez que lo intente.
+
+Recibido sin factura · Carnes Prueba del Valle, S.L. · 09/2026 · A Carnes Prueba del Valle, S.L. le falta el tipo de gasto: ponlo en su ficha y lo recibido sin factura de septiembre se propone.
+Recibido sin factura · Carnes Prueba del Valle, S.L. · 10/2026 · A Carnes Prueba del Valle, S.L. le falta el tipo de gasto: ponlo en su ficha y lo recibido sin factura de octubre se propone.
+Recibido sin factura · Verduras del Huerto Prueba, S.L. · 11/2026 · A Verduras del Huerto Prueba, S.L. le falta el tipo de gasto: ponlo en su ficha y lo recibido sin factura de noviembre se propone.
+Recibido sin factura · Carnes Prueba del Valle, S.L. · 11/2026 · A Carnes Prueba del Valle, S.L. le falta el tipo de gasto: ponlo en su ficha y lo recibido sin factura de noviembre se propone.
+Recibido sin factura · Carnes Prueba del Valle, S.L. · 11/2026 · A Carnes Prueba del Valle, S.L. le falta el tipo de gasto: ponlo en su ficha y lo recibido sin factura de noviembre se propone.
+Recibido sin factura · Carnes Prueba del Valle, S.L. · 09/2026 · A Carnes Prueba del Valle, S.L. le falta el tipo de gasto: ponlo en su ficha y lo recibido sin factura de septiembre se propone.
+Recibido sin factura · Carnes Prueba del Valle, S.L. · 10/2026 · A Carnes Prueba del Valle, S.L. le falta el tipo de gasto: ponlo en su ficha y lo recibido sin factura de octubre se propone.
+Recibido sin factura · Verduras del Huerto Prueba, S.L. · 10/2026 · A Verduras del Huerto Prueba, S.L. le falta el tipo de gasto: ponlo en su ficha y lo recibido sin factura de octubre se propone.
+Todas
+30
+Por revisar
+23
+Contabilizadas
+2
+Pendientes de pago
+2
+Ver también
+—
+Por aclarar (5)
+Pagadas (0)
+Periodo
+Últimos 12 meses
+Diciembre 2026
+Noviembre 2026
+Octubre 2026
+Septiembre 2026
+Agosto 2026
+Julio 2026
+Junio 2026
+Mayo 2026
+Abril 2026
+Marzo 2026
+Febrero 2026
+Enero 2026
+por fecha de
+Introducción
+Factura
+Operación
+Todas
+Interior
+ISP
+Intracom.
+Proveedor
+Todos
+Bebidas Prueba Sur
+Carnes Prueba Centro
+Catcher Marketplace
+Hermanos Ruiz
+Hielo Prueba
+Lácteos Prueba Ocho, S.L.
+Limpiezas Prueba
+Locales del Norte (alquiler)
+Mayorista Prueba Alfa
+Panadería de Prueba
+Panadería Luna
+Riders
+Suministros B01 del Norte
+Suministros Eléctricos Prueba Norte
+Verduras Prueba
+Local
+Todos
+Común
+Norte Centro
+Norte Mercado
+Más filtros
+	F. introd.	F. factura ↓	Nº factura	Proveedor	Local	Operación	Base	IVA	Retención	Total	Pago	¿Lista para validar?
+	03/11/2026	27/10/2026	
+LP-0091
+	
+Limpiezas Prueba
+40000000 · B00000106
+	
+Común
+	—	148,88	31,27	—	180,15	
+Pend. 180,15
+	
+Comprobando…
+
+	03/11/2026	26/10/2026	
+H-77
+	
+Hielo Prueba
+40000000 · B00000105
+	
+Común
+	—	47,93	10,07	—	58,00	
+Pend. 58,00
+	
+Comprobando…
+
+	03/11/2026	25/10/2026	
+V-4471
+	
+Verduras Prueba
+40000000 · B00000103
+	
+Común
+	—	87,55	8,75	—	96,30	
+Pend. 96,30
+	
+Comprobando…
+
+	03/11/2026	22/10/2026	
+F-26/0811
+	
+Carnes Prueba Centro
+40000000 · B00000102
+	
+Común
+	—	294,55	29,45	—	324,00	
+Pend. 324,00
+	
+Comprobando…
+
+	03/11/2026	21/10/2026	
+PAN-118
+	
+Panadería de Prueba
+40000000 · B00000104
+	
+Común
+	—	193,41	19,34	—	212,75	
+Pend. 212,75
+	
+Comprobando…
+
+	03/11/2026	20/10/2026	
+H-71
+	
+Hielo Prueba
+40000000 · B00000105
+	
+Común
+	—	47,93	10,07	—	58,00	
+Pagada
+	
+Comprobando…
+
+	03/11/2026	20/10/2026	
+BP-2210
+	
+Bebidas Prueba Sur
+40000000 · B00000101
+	
+Común
+	—	262,18	26,22	—	288,40	
+Pend. 288,40
+	
+Comprobando…
+
+	03/11/2026	15/10/2026	
+BP-2198
+	
+Bebidas Prueba Sur
+40000000 · B00000101
+	
+Común
+	—	136,36	13,64	—	150,00	
+Pagada
+	
+Comprobando…
+
+	16/10/2026	07/10/2026	
+LP-7
+	
+Lácteos Prueba Ocho, S.L.
+40000000 · B00000141
+	
+Norte Centro
+	—	120,00	12,00	—	132,00	
+Pend. 132,00
+	
+Comprobando…
+
+	04/10/2026	02/10/2026	
+L-0431
+	
+Panadería Luna
+40000004
+	
+Norte Centro
+	—	138,45	13,85	—	152,30	
+Pend. 152,30
+	
+Comprobando…
+
+	13/10/2026	01/10/2026	
+B01-0478
+	
+Suministros B01 del Norte
+40000911
+	
+Norte Centro
+	—	495,87	104,13	—	600,00	
+Pend. 600,00
+	
+Comprobando…
+
+	07/10/2026	01/10/2026	
+A-2026-10
+	
+Locales del Norte (alquiler)
+41000001 · B28000024
+	
+Norte Mercado
+	—	—	—	—	1530,00	
+Pend. 1530,00
+	
+Comprobando…
+
+	17/10/2026	30/09/20263T	
+ES_I_1003_26_7
+	
+Riders
+41000100
+	
+Norte Centro
+	—	4,00	0,84	—	4,84	
+Pend. 4,84
+	
+Comprobando…
+
+	17/10/2026	30/09/20263T	
+ES_I_1001_26_7
+	
+Riders
+41000100
+	
+Común
+	—	20,40	4,28	—	24,68	
+Pend. 24,68
+	
+Comprobando…
+
+	17/10/2026	30/09/20263T	
+ES_I_1002_26_7
+	
+Riders
+41000100
+	
+Norte Mercado
+	—	8,20	1,72	—	9,92	
+Pend. 9,92
+	
+Comprobando…
+
+	17/10/2026	30/09/20263T	
+ES_F_2001_26_7
+	
+Riders
+41000100
+	
+Norte Mercado
+	—	4,70	0,99	—	5,69	
+Pend. 5,69
+	
+Comprobando…
+
+	03/10/2026	30/09/20263T	
+L-412
+	
+Panadería Luna
+40000004
+	
+Norte Centro
+	—	79,45	7,95	—	87,40	
+Pend. 87,40
+	
+Comprobando…
+
+	02/10/2026	30/09/20263T	
+L-0412
+	
+Panadería Luna
+40000004
+	
+Norte Centro
+	—	79,45	7,95	—	87,40	
+Pend. 87,40
+	
+Comprobando…
+
+	13/10/2026	28/09/20263T	
+B01-0477
+	
+Suministros B01 del Norte
+40000911
+	
+Norte Centro
+	—	412,30	86,58	—	498,88	
+Pagada
+	
+Comprobando…
+
+	04/10/2026	24/09/20263T	
+F-2026-0915
+	
+Hermanos Ruiz
+40000002 · B91000018
+	
+Norte Centro
+	—	1166,50	116,65	—	1283,15	
+Pend. 1283,15
+	
+Comprobando…
+
+	02/10/2026	10/09/20263T	
+F-2026-0871
+	
+Hermanos Ruiz
+40000002 · B91000018
+	
+Norte Centro
+	—	876,73	87,67	—	964,40	
+Pagada
+	
+Comprobando…
+
+	02/10/2026	27/08/20263T	
+F-2026-0802
+	
+Hermanos Ruiz
+40000002 · B91000018
+	
+Norte Centro
+	—	1002,50	100,25	—	1102,75	
+Pagada
+	
+Comprobando…
+
+	02/10/2026	13/08/20263T	
+F-2026-0760
+	
+Hermanos Ruiz
+40000002 · B91000018
+	
+Norte Centro
+	—	716,64	71,66	—	788,30	
+Pagada
+	
+Comprobando…
+
+	23 facturas · pendiente de pago 5076,98 €	6343,98	765,33	0,00	8639,31		
+Intro abre la factura
+Doble clic abre la factura
+Espacio marca
+Serie 2 Facturas recibidas · 23 facturas

@@ -1,0 +1,80 @@
+http://127.0.0.1:4173/conta/bancos
+
+BUILD LOCAL
+· NO ES PRODUCCIÓN — base de pruebas staging-conta: los datos son inventados
+F
+Folvy
+Revisar
+71
+, 71 por mirar
+Tu cuenta
+Renta
+Administración
+Esta empresa
+Inicio
+Contabilidad
+18
+, 18 por mirar
+Facturas
+33
+, 33 por mirar
+Bancos
+15
+, 15 por mirar
+Documentos
+Ajustes
+TD
+Taberna de Prueba Norte
+Trabajas en esta empresa · Cambiar
+Buscar todo
+Ctrl K
+Mayor
+Casar movimientos
+Favoritas
+8
+AN
+Bancos
+Resumen del banco
+Cuentas y conexión
+Subir extracto
+Préstamos
+Introducción de asientos por tesorería
+Contabilizar
+Ctrl ↵
+Adjuntar el documento
+Documento
+Conciliar ahora
+
+Pasada del día: Sumied no ha casado ninguno solo. En este banco, te propone 1 (en ámbar) y quedan 3 por aclarar. Cobros de clientes por el banco: 0 casados solos (0,00 €) · 5 por confirmar (11.680,35 €) · tarjeta sin asignar 0,00 €.
+
+Banco
+Periodo
+2026
+Subcuenta
+Saldo a la fecha
+Leer fichero de extracto bancario
+Movimientos
+Doc.	Fecha	Subcuenta		Concepto	Ingreso	Pago
+	01/11/2026			Card Topup	3.490,00	
+	01/11/2026			To Rory Pearson · Rory Pearson		210,00
+	01/11/2026	62600000	SERVICIOS BANCARIOS Y SIMILARES	Comisión de Revolut · Exchanged to GBP Main · Revolut		0,16
+	01/11/2026			Exchanged to GBP Main		11,47
+Doc.
+Fecha
+Subcuenta
+Saldo a la fecha
+Concepto
+Ingreso
+Pago
+Local
+Marca
+Plataforma
+otro movimiento · 4 movimientos · 4 sin contabilizar · 1 propuesto
+Total ingresos
+Total pagos
+Saldo final
+‹
+
+Sin documento. Arrastra aquí el justificante, o pulsa «Adjuntar el documento».
+
+Movimientos
