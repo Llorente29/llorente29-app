@@ -37,7 +37,7 @@ import type { MapaContactos } from './contactosClientes.ts'
 const CRM = 'bitrix24'
 import { gruposValidos } from './recuento.ts'
 import { contarCertificados, contarTramo, permisosDeTareas, porQueNoVale } from './recuentoTareas.ts'
-import { BYTES_MAX, dondeSeBaja, embudoDe, leerTarea, rutaDe, tareasSinTerminar, tipoDe } from './traerTarea.ts'
+import { BYTES_MAX, dondeSeBaja, embudoDe, duenoDeLaClave, leerTarea, rutaDe, tareasSinTerminar, tipoDe } from './traerTarea.ts'
 import { revisarClave } from './clave.ts'
 import { puedeLeer, type Entorno } from './salida.ts'
 import { CHAT, CUENTA_DEL_CHAT, RELEIDOS, leerChat, type Mensaje } from './chat.ts'
@@ -292,6 +292,9 @@ Deno.serve(async (req) => {
     if (!['lista', 'mirar', 'traer', 'quitar'].includes(modo)) return json(400, { error: '«modo» es lista, mirar, traer o quitar.' })
     try {
       if (modo === 'quitar') {
+        // Antes, parar su copia espejo: si no, archivarla aquí la daría por terminada en Bitrix24.
+        const { error: eParar } = await admin.from('conta_crm_tarea_espejo').update({ encendido: false }).eq('account_id', cuenta).eq('bitrix_id', String(tarea))
+        if (eParar) throw new Error(`No se ha podido parar la copia espejo: ${eParar.message}`)
         const { data, error } = await admin.rpc('conta_crm_tarea_traida_quitar', { p_cuenta: cuenta, p_externo_id: String(tarea) })
         if (error) throw new Error(`No se ha podido quitar: ${error.message}`)
         return json(200, { ok: true, numeros: data })
@@ -308,6 +311,13 @@ Deno.serve(async (req) => {
       if (typeof url !== 'string' || !url) return json(400, { error: 'Falta el webhook de tareas en «Copia de Bitrix24».' })
 
       if (modo === 'lista') return json(200, { ok: true, ids: await tareasSinTerminar(fetch, url, esperar, () => Date.now() < hasta) })
+
+      if (modo === 'traer') {
+        // Nació en Sumied y la copia espejo la llevó a Bitrix24: traerla sería tenerla dos veces.
+        const { data: suya, error: eSuya } = await admin.from('conta_crm_tarea_espejo').select('tarea_id, conta_crm_tarea!inner(externo_id)').eq('account_id', cuenta).eq('bitrix_id', String(tarea)).maybeSingle()
+        if (eSuya) throw new Error(`No se ha podido mirar si ya está en espejo: ${eSuya.message}`)
+        if (suya && !(suya as unknown as { conta_crm_tarea: { externo_id: string | null } }).conta_crm_tarea.externo_id) return json(200, { ok: true, numeros: { nueva: false, de_sumied: 1, en_espejo: 1 } })
+      }
 
       const leida = await leerTarea(fetch, url, esperar, tarea)
       const t = leida.tarea as { titulo: string; puntos: { hecho: boolean }[]; mensajes: { sistema: boolean }[]; gente: unknown[] }
@@ -372,7 +382,19 @@ Deno.serve(async (req) => {
           texto: `Siguen solo en Bitrix24, porque pesan más de 25 MB: ${grandes.join(', ')}`.slice(0, 20000), datos: { accion: 'archivos_grandes' } })
         if (eGrandes) throw new Error(`No se ha podido apuntar qué archivos no caben: ${eGrandes.message}`)
       }
-      return json(200, { ok: true, numeros: { ...leido, ...hecho, ...n } })
+      // En espejo, solo con todos los archivos dentro: los que faltaran se darían por nuevos.
+      const espejo: Record<string, number> = {}
+      if (cuerpo.espejo === true && !n.archivos_pendientes) {
+        const x = leida.tarea as { responsable: string | null; creador: string | null; gente: { id: string }[] }
+        const gente = [x.responsable, await duenoDeLaClave(fetch, url, esperar), x.creador, ...x.gente.map((g) => g.id)].filter((g): g is string => !!g)
+        const { data: puesta, error: eEspejo } = await admin.rpc('conta_crm_tarea_espejo_adoptar', { p_tarea: id, p_gente: gente })
+        if (eEspejo) throw new Error(`No se ha podido poner en espejo: ${eEspejo.message}`)
+        const r = puesta as { puesta: boolean; porque?: string }
+        espejo.en_espejo = r.puesta || r.porque === 'ya la tenía' ? 1 : 0
+      }
+      // Quién lleva allí las que se quedan sin responsable: su número de usuario de Bitrix24, nunca su nombre.
+      const sinUsuario = hecho.con_responsable === false ? Number((leida.tarea as { responsable: string | null }).responsable ?? 0) : 0
+      return json(200, { ok: true, numeros: { ...leido, ...hecho, ...n, ...espejo, ...(sinUsuario ? { responsable_sin_usuario: sinUsuario } : {}) } })
     } catch (e) {
       console.error('[conta-bitrix-leer] tarea_traer', e instanceof Error ? e.message : String(e))
       return json(500, { error: e instanceof Error ? e.message : 'No se ha podido traer la tarea.' })

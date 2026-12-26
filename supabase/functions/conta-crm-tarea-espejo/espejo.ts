@@ -9,6 +9,8 @@
 //     medias, en la vuelta siguiente se busca allí antes de mandarlo otra vez.
 //   · si cambian los dos a la vez, en los datos de la tarea vale el último; en un paso o un mensaje, el de Sumied. Lo que no
 //     vale queda escrito en la conversación.
+//   · una tarea que se trajo de Bitrix24 (BTAR) entra con su número y sin `base`: la primera vuelta empareja lo que ya está en los
+//     dos sitios, sin mandar allí nada antiguo. Lo que no coincida vale como esté en Bitrix24, y queda escrito.
 // Lo que NO se copia: quién participa (se fija al poner la copia), las líneas de «lo que pasó», y de un paso su fecha y su
 // «dónde», que en Bitrix24 no existen.
 
@@ -114,6 +116,18 @@ async function leerMensajes(c: Bitrix, chat: string, leidoHasta: number): Promis
   return { mensajes, desde: entero ? 0 : Math.min(...crudos.keys()), ultimo: Math.max(0, ...crudos.keys()) }
 }
 
+/** Las tareas con actividad en el último cuarto de hora (cambios y mensajes), y cuándo. Como mucho, las 200 más recientes. */
+export async function lasQueSeHanMovido(c: Bitrix, ahora: number): Promise<{ id: string; at: string }[]> {
+  const salida: { id: string; at: string }[] = []
+  for (let start = 0; start < 200; start += 50) {
+    const r = await c.pedir('tasks.task.list', { order: { ACTIVITY_DATE: 'desc' }, filter: { '>=ACTIVITY_DATE': new Date(ahora - 15 * 60_000).toISOString() }, select: ['ID', 'ACTIVITY_DATE'], start }) as { tasks?: unknown } | null
+    const tareas = lista(r?.tasks) as Fila[]
+    for (const x of tareas) if (/^\d+$/.test(texto(x.id)) && Number.isFinite(Date.parse(texto(x.activityDate)))) salida.push({ id: texto(x.id), at: texto(x.activityDate) })
+    if (tareas.length < 50) break
+  }
+  return salida
+}
+
 export async function copiar(b: BaseSumied, c: Bitrix, ahora: () => number, hayTiempo: () => boolean): Promise<Hecho> {
   const s = await b.leer()
   const hecho: Hecho = { aBitrix: 0, aSumied: 0, fallos: [], aMedias: false }
@@ -194,10 +208,14 @@ export async function copiar(b: BaseSumied, c: Bitrix, ahora: () => number, hayT
     return v
   }
   const bitrixDespues = Date.parse(texto(t.changedDate)) > Date.parse(s.tarea.cambiado_at)
+  /** Traída de Bitrix24 y sin copiar todavía ninguna vez. */
+  const primera = !Object.keys(base).length
+  if (primera) await adoptar()
   for (const k of CAMPOS) await intentar(async () => {
     const de = base[k] ?? { s: deS(k), b: enB(k) }
     const enS = !igual(deS(k), de.s)
-    const enBit = enBahora[k] !== de.b
+    // Sin responsable en Sumied porque aún no tenía usuario: en cuanto lo tiene, entra.
+    const enBit = enBahora[k] !== de.b || (k === 'responsable_id' && !deS(k) && !!deB(k))
     if (!enS && !enBit) return
     const fijar = async (l: Lados) => { base[k] = l; await b.espejo({ base }) }
     if (enB(k) === enBahora[k] && enS) { await fijar({ s: deS(k), b: enBahora[k] }); return }
@@ -238,6 +256,48 @@ export async function copiar(b: BaseSumied, c: Bitrix, ahora: () => number, hayT
   await copiarPasos()
   if (chat) await copiarConversacion(chat)
   return hecho
+
+  /** La primera vuelta de una tarea traída. Si se corta, no hay `base` y la siguiente empieza otra vez donde se quedó. */
+  async function adoptar() {
+    const conPar = new Set(s.pares.map((p) => `${p.tipo}:${p.sumied_id}`))
+    const cogidos = new Set(s.pares.map((p) => `${p.tipo}:${p.bitrix_id}`))
+    const emparejar = async (par: Omit<Par, 'estado' | 'enviado_at'>) => {
+      const p: Par = { ...par, estado: 'copiado', enviado_at: null }
+      await b.par(p)
+      s.pares.push(p); conPar.add(`${p.tipo}:${p.sumied_id}`); cogidos.add(`${p.tipo}:${p.bitrix_id}`)
+    }
+    const { pasos } = pasosConId(items)
+    // Primero los que dicen lo mismo; después, si a uno se le cambió el texto, el que ocupa su sitio en la misma lista.
+    for (const mismo of [true, false]) for (const ps of s.puntos.filter((p) => !conPar.has(`punto:${p.id}`))) {
+      const pb = pasos.find((p) => !cogidos.has(`punto:${p.id}`) && p.lista === alla(ps.lista) && (!mismo || p.texto.slice(0, 500) === alla(ps.texto)))
+      if (!pb) continue
+      // `b` dice lo que habría allí si fuera igual que aquí: lo que difiera entra en esta misma vuelta.
+      await emparejar({ tipo: 'punto', sumied_id: ps.id, bitrix_id: pb.id, base: { s: { texto: ps.texto, lista: ps.lista, hecho: ps.hecho },
+        b: { texto: mismo ? pb.texto : alla(ps.texto), lista: pb.lista, hecho: ps.hecho } } })
+    }
+    // Un archivo de la tarea se trajo por su número de disco; aquí se conoce por el del adjunto.
+    const porDisco = new Set(s.pares.filter((p) => p.tipo === 'archivo').map((p) => p.bitrix_id))
+    for (const a of lista(t!.ufTaskWebdavFiles).map(texto).filter((x) => /^\d+$/.test(x) && !cogidos.has(`archivo:a${x}`))) {
+      const o = await c.pedir('disk.attachedObject.get', { id: Number(a) }) as Fila | null
+      if (porDisco.has(texto(o?.OBJECT_ID))) await emparejar({ tipo: 'archivo', sumied_id: `nota:a${a}`, bitrix_id: `a${a}`, base: {} })
+    }
+    if (chat) {
+      const { mensajes } = await leerMensajes(c, chat, 0)
+      // Los vacíos no se trajeron, y no son nada nuevo.
+      for (const m of mensajes) if (numero(m.autor) > 0 && !m.borrado && !m.texto && !m.discos.length && !cogidos.has(`comentario:${m.id}`)) {
+        await emparejar({ tipo: 'comentario', sumied_id: `nota:b${m.id}`, bitrix_id: m.id, base: { b: m.texto } })
+      }
+    }
+    const distintos: string[] = []
+    for (const k of CAMPOS) {
+      if (k !== 'prioridad' && k !== 'responsable_id' && enB(k) !== enBahora[k] && !igual(deB(k), deS(k))) {
+        distintos.push(`${NOMBRE[k]}${k === 'titulo' || k === 'detalle' ? ` (aquí decía: «${corto(texto(deS(k)), 1000)}»)` : ''}`)
+      }
+      base[k] = { s: deS(k), b: k === 'responsable_id' && !deS(k) ? enBahora[k] : enB(k) }
+    }
+    if (distintos.length) await nota(`Al poner la copia no coincidían ${distintos.join(', ')}. Vale lo de Bitrix24.`)
+    await b.espejo({ base })
+  }
 
   // ── Los pasos ──
   async function copiarPasos() {

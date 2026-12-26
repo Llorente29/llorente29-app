@@ -1,3 +1,3 @@
-# Permisos · la vuelta atrás: quita el cron. Las políticas puestas se quedan.
+# BTAR · la vuelta atrás: el turno de antes, sin la función de adoptar ni la columna.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lzr0vh.sql
-supabase/vuelta-atras/20261223T0130_lzr0vh_acc_politicas_solas.down.sql
+supabase/vuelta-atras/20261226T0600_lzr0vh_btar_espejo.down.sql
