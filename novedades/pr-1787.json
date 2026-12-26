@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1787-1",
+  "pr": 1787,
+  "fecha": "2026-12-26T15:56:43Z",
+  "producto": "sumied",
+  "apartado": "CRM › Clientes",
+  "frase": "Los comentarios de las fichas de Bitrix24 salen en la actividad de cada ficha, con su fecha y su autor.",
+  "ruta": null
+ },
+ {
+  "id": "1787-2",
+  "pr": 1787,
+  "fecha": "2026-12-26T15:56:43Z",
+  "producto": "sumied",
+  "apartado": "CRM › Copia de Bitrix24",
+  "frase": "La copia detecta lo que se borra en Bitrix24 y lo marca, sin quitarlo de Sumied.",
+  "ruta": null
+ }
+]
