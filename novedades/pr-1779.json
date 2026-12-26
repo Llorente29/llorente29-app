@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1779-1",
+  "pr": 1779,
+  "fecha": "2026-12-26T12:25:39Z",
+  "producto": "sumied",
+  "apartado": "Facturas recibidas",
+  "frase": "abre en pocos segundos aunque el cliente tenga muchas facturas por revisar.",
+  "ruta": "/conta/documentos"
+ },
+ {
+  "id": "1779-2",
+  "pr": 1779,
+  "fecha": "2026-12-26T12:25:39Z",
+  "producto": "sumied",
+  "apartado": "Clientes y proveedores",
+  "frase": "la lista carga mucho antes.",
+  "ruta": "/conta/clientes-y-proveedores"
+ }
+]
