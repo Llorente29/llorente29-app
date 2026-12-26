@@ -1,8 +1,9 @@
 {
- "_que": "conta_seleccion_empresas_de calcula una vez los despachos míos (de 1,7 s a unos 0,5 s en QBO); mismo resultado. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "La lista de empresas calcula una vez los despachos míos; conta_crm_tareas da las cifras de las tareas de una vez (no pasaba de 8 s con el rol real). Mismo resultado. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-26T18:30Z",
  "tanda": {
-  "supabase/migrations/20261226T1900_ab0z0s_lista_empresas_rapida.sql": "b4470134a7fb93075ef24816031ff842"
+  "supabase/migrations/20261226T1900_ab0z0s_lista_empresas_rapida.sql": "b4470134a7fb93075ef24816031ff842",
+  "supabase/migrations/20261226T2000_ab0z0s_tareas_sin_filas_lentas.sql": "93bca72bd968c9e217f3d95429c18124"
  },
  "contexto": {
   "tablas": [],

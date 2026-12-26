@@ -11,4 +11,9 @@ select clave, valor from (
   select 2, 'conta_seleccion_empresas_de devuelve jsonb y lee uuid', case when count(*) = 1 then 'sí' else 'no' end
     from pg_proc where proname = 'conta_seleccion_empresas_de' and pronamespace = 'public'::regnamespace
      and prorettype = 'jsonb'::regtype and pg_get_function_identity_arguments(oid) = 'p_despacho uuid'
+ union all
+  -- quieta: ídem.
+  select 3, 'conta_crm_tareas existe, una sola, con la firma de siempre', case when count(*) = 1 then 'sí' else 'no' end
+    from pg_proc where proname = 'conta_crm_tareas' and pronamespace = 'public'::regnamespace
+     and pg_get_function_identity_arguments(oid) = 'p_cuenta uuid, p_vista text, p_filtro jsonb, p_limite integer'
 ) t order by o;

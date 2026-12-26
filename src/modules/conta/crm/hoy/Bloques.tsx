@@ -80,7 +80,9 @@ function ComoVa({ tareas, mensajes, ahora, persona, verPersona }: Datos & { ahor
             <tr key={p.usuario}>
               <td><button type="button" className="hoy-enlace" onClick={() => verPersona(p.usuario)}>{persona(p.usuario)?.nombre ?? 'Alguien que ya no está'}</button></td>
               <td>{n(p.hoy)}</td><td data-mal={p.atrasado > 0}>{n(p.atrasado)}</td><td>{p.atrasado ? dias(p.masAntiguo) : ''}</td>
-            </tr>))}</tbody>
+            </tr>))}
+            {sinNadie.hoy + sinNadie.atrasado > 0 && <tr><td>Sin responsable</td><td>{n(sinNadie.hoy)}</td><td data-mal={sinNadie.atrasado > 0}>{n(sinNadie.atrasado)}</td><td></td></tr>}</tbody>
+          <tfoot><tr><th scope="row">Todo el despacho</th><td>{n(personas.reduce((t, p) => t + p.hoy, sinNadie.hoy))}</td><td>{n(personas.reduce((t, p) => t + p.atrasado, sinNadie.atrasado))}</td><td></td></tr></tfoot>
         </table>)}
     </Caja>
   )
@@ -94,7 +96,13 @@ function Plazos({ cuenta, para, ahora }: { cuenta: string; para: string | null; 
     <Caja titulo={para === null ? 'Modelos por presentar' : 'Lo que vence en tus clientes'}>
       {q.isPending && <Espera />}
       {q.isError && <Fallo que="los modelos" error={q.error.message} otra={() => void q.refetch()} />}
-      {q.data && filas.length === 0 && <p className="hoy-nota">{para === null ? 'No hay ningún modelo pendiente cerca.' : 'Ningún cliente tuyo de Fiscal tiene un modelo pendiente cerca.'}</p>}
+      {q.data && filas.length === 0 && (
+        // Sin ningún modelo apuntado en ninguna ficha no hay nada que vencer: eso no es «nada pendiente», es «no se sabe» (26/12: 3.299 clientes, 0 con modelos).
+        q.data.modelos.length === 0 && q.data.sin_modelos.length > 0 && (para === null || q.data.clientes > 0)
+          ? <p className="hoy-nota">{para === null
+              ? `No se puede saber qué modelos vencen: ninguno de los ${n(q.data.sin_modelos.length)} clientes de las fichas tiene sus modelos apuntados.`
+              : 'No se puede saber qué vence en tus clientes: ninguno tiene sus modelos apuntados.'}</p>
+          : <p className="hoy-nota">{para === null ? 'No hay ningún modelo pendiente cerca.' : 'Ningún cliente tuyo de Fiscal tiene un modelo pendiente cerca.'}</p>)}
       {filas.length > 0 && (
         <table className="hoy-tabla">
           <thead><tr><th scope="col">Modelo</th><th scope="col">Límite</th><th scope="col">Preparados</th></tr></thead>
