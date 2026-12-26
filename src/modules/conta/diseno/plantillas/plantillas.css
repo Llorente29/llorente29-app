@@ -258,6 +258,7 @@ th.s-lista-cifra { text-align: right; }
   text-transform: uppercase; letter-spacing: var(--s-espaciado-mayus); background: var(--s-duda-fondo); color: var(--s-duda);
 }
 .s-campo-antes { font-size: var(--s-t-s); color: var(--s-apoyo); }
+.s-campo-antes .s-cifra { white-space: normal; overflow-wrap: anywhere; }
 .s-campo-antes .s-campo-deshacer { min-height: 0; padding: 0; font-size: var(--s-t-s); }
 .s-campo-ficha[data-cambiado] .s-campo-ficha-caja,
 .s-campo-ficha[data-cambiado] :is(input, select, textarea) { border-color: var(--s-duda); background: var(--s-duda-fondo); }
