@@ -22,7 +22,7 @@ import {
   ClipboardCheck, ClipboardList, Clock, Contact, Copy, CreditCard, DatabaseBackup, DoorOpen, Download, EqualApproximately, Eye,
   FileBadge, FileClock, FileCode, FileDown, FilePenLine, FilePlus, FileQuestionMark, FileSpreadsheet, FileUp, Files, Filter,
   Folder, FolderMinus, FolderOpen, FolderPlus, Gauge, GitCompare, GraduationCap, Hand, HandCoins, HandHelping, Handshake, Hash, History,
-  Hourglass, House, IdCard, Inbox, KeyRound, Landmark, Layers, LayoutDashboard, LayoutTemplate, ListChecks, ListTodo, ListTree,
+  Hourglass, House, IdCard, Inbox, KeyRound, Landmark, Layers, LayoutTemplate, ListChecks, ListTodo, ListTree,
   Lock, Mail, MailCheck, MapPin, MessageCircle, MessagesSquare, Network, NotebookPen, Package, PackageCheck, Palette, Pencil, Percent,
   PiggyBank, QrCode, Radio, Receipt, ReceiptText, Repeat, Scale, ScanEye, Scissors, SearchCheck, Settings, Settings2, Shield,
   ShieldCheck, ShoppingBag, Sigma, Signpost, SlidersHorizontal, Smartphone, Sparkles, Split, SquarePen, Stamp, Sun, Table2, Tablet, Tags,
@@ -206,7 +206,6 @@ export const AREAS: readonly Area[] = [
   } },
   { id: 'despacho', nombre: 'Despacho', nombreSinDespacho: 'Administración', icono: UserCog, de: 'todos', tarjetas: [
     { titulo: 'El mes', tipo: 'trabajar', soloDespacho: true, pantallas: [
-      { id: 'hoyDespacho', nombre: 'Hoy del despacho', icono: LayoutDashboard, ruta: 'inicio' },
       { id: 'elMes', nombre: 'El mes de un vistazo', icono: CalendarDays, ruta: 'ventas/clientes-y-cuotas/inicio' },
       { id: 'cuotasMes', nombre: 'Lo previsto del mes', icono: CalendarClock, ruta: 'ventas/clientes-y-cuotas/cuotas-del-mes' },
       { id: 'cobroMes', nombre: 'Revisar el cobro', icono: Wallet, ruta: 'ventas/clientes-y-cuotas/cobro' },

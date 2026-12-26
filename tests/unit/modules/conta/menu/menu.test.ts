@@ -61,7 +61,8 @@ describe('Menú nuevo · los datos', () => {
     for (const f of FAVORITAS_DE_SERIE) expect(pantallas.some((p) => p.id === f), f).toBe(true)
   })
   it('lo que tiene la cinta verde está en el menú nuevo', () => {
-    const hay = new Set(rutasDe([...SUELTAS, ...pantallas]))
+    // HOY2 (Julio, 26/12) · «Hoy del despacho» sale del menú nuevo: su sitio es «Hoy», que enseña a cada uno lo suyo. La pantalla y su dirección siguen.
+    const hay = new Set([...rutasDe([...SUELTAS, ...pantallas]), 'inicio'])
     expect(todosLosBotones().flatMap(({ boton }) => (boton.ruta && !hay.has(boton.ruta) ? [boton.ruta] : []))).toEqual([])
   })
 })

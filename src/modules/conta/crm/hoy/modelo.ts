@@ -7,6 +7,7 @@
 //   3. tareas de hoy,
 //   4. fichas paradas sin siguiente paso (también las copiadas de Bitrix24), de la que menos lleva parada a la que más:
 //      la que aún se puede salvar, arriba.
+// HOY2 (26/12) · La pantalla parte esta cola en lo de hoy, lo atrasado y lo que no tiene siguiente paso: secciones.ts.
 // Nunca se esconde una fila (regla 7): lo que no cabe en la primera página se ve con «Ver más», con su cifra.
 //
 // Núcleo puro: se prueba sin base ni navegador (tests/unit/modules/conta/crm/hoy.test.ts).
@@ -133,13 +134,6 @@ export function cola(entrada: { tareas: readonly TareaFila[]; mensajes: readonly
   return filas
 }
 
-/** 26/12 · La cola con un filtro: de una clase y con todas las palabras escritas. */
-export function filtrarCola(filas: readonly FilaHoy[], clase: Clase | null, texto: string): FilaHoy[] {
-  const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  const palabras = llano(texto).split(/\s+/).filter(Boolean)
-  return filas.filter((f) => (clase === null || f.clase === clase) && palabras.every((w) => llano(`${f.titulo} ${f.nombre} ${f.detalle ?? ''}`).includes(w)))
-}
-
 /** Las cifras de arriba. `parados` es el total de la base (no solo las filas cargadas). */
 export function totales(entrada: { tareas: readonly TareaFila[]; mensajes: readonly FilaBandeja[]; fichas: FichasHoy | null }, ahora: Date = new Date()) {
   const { vencidas, hoy } = tareasDeHoy(entrada.tareas, ahora)
@@ -178,12 +172,6 @@ export function nombreDePila(nombre: string | null | undefined): string | null {
 /** Euros a la española: «1.465,85 €». */
 export function euros(n: number | null | undefined): string {
   return new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', minimumFractionDigits: n != null && Number.isInteger(n) ? 0 : 2, useGrouping: 'always' }).format(n ?? 0)
-}
-
-/** La frase de debajo del saludo. */
-export function frase(total: number): string {
-  if (total === 0) return 'No te queda nada para hoy.'
-  return `Te ${total === 1 ? 'queda 1 cosa' : `quedan ${total.toLocaleString('es-ES')} cosas`} para hoy, en orden de urgencia. Empieza por arriba.`
 }
 
 /** «Mañana a las 9:00» en Madrid, para la tarea del siguiente paso (como en la maqueta: «se crea para mañana»). */
