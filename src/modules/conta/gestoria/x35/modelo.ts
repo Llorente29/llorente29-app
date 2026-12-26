@@ -139,7 +139,7 @@ export function mesDeUnVistazo(e: EntradaMes): MesDeUnVistazo {
     if (!c) faltan.push(`Lo que se cobrará en ${nombreDelMes(e.mes)}: GoCardless aún no tiene su próximo cobro en ese mes.`)
     else {
       cifras.push({ id: 'seVaACobrar', titulo: 'Se va a cobrar', valor: euros(c.gocardless.lista.totalCent), tono: 'normal', lista: c.gocardless.lista,
-        fuente: `${plural(c.gocardless.cobros, 'recibo', 'recibos')} · próximos cobros de GoCardless` })
+        fuente: `${plural(c.gocardless.cobros, 'recibo', 'recibos')} · próximos cobros de GoCardless (solo cuotas, sin cargos sueltos)` })
       cifras.push({ id: 'altas', titulo: 'Altas', valor: c.altas.filas.length.toLocaleString('es-ES'), tono: 'bien', lista: c.altas,
         fuente: `${euros(c.altas.totalCent)} más al mes · las suscripciones nuevas de GoCardless` })
       cifras.push({ id: 'bajas', titulo: 'Bajas', valor: c.bajas.filas.length.toLocaleString('es-ES'), tono: 'normal', lista: c.bajas,

@@ -10,7 +10,7 @@
 // El adapter sintetiza ScheduledShift / ShiftTypeInfo (tipos propios de horasComputo).
 import { useState, useEffect, useMemo } from 'react'
 import { Check, AlertCircle, AlertTriangle, Clock, Users, MapPin, Moon, Radio } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { useLocationScope } from '@/modules/multitenancy/hooks/useLocationScope'
 import { useActiveAccount } from '@/modules/multitenancy/hooks/useActiveAccount'
 import { Card } from '../components/ui'
@@ -40,7 +40,7 @@ function hoursSinceLastRest(clockEntries: ClockEntry[], now: Date): number | nul
 
 export default function AhoraMismoPage() {
   const voc = useProductoLaboral()
-  const { staff, locations } = useApp()
+  const { staff, locations } = useAppLaboral()
   const { activeAccountId } = useActiveAccount()
   const [now, setNow] = useState(new Date())
   const [settings, setSettings] = useState<AppSettings | null>(null)

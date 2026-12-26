@@ -5,7 +5,7 @@ import {
   CircleDot, Check, FileText, Armchair, ChevronDown, ChevronRight,
   Clock, X, RotateCcw, MessageSquare,
 } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Card, Button } from '../components/ui'
 import {
   fetchOpenShifts, createOpenShift, cancelOpenShift, deleteOpenShift,
@@ -20,7 +20,7 @@ type FilterTab = 'abierto' | 'asignado' | 'todos'
 
 export default function TurnosAbiertosPage() {
   const voc = useProductoLaboral()
-  const { staff, locations } = useApp()
+  const { staff, locations, esDeAqui } = useAppLaboral()
   const [filter, setFilter] = useState<FilterTab>('abierto')
   const [shifts, setShifts] = useState<OpenShift[]>([])
   const [loading, setLoading] = useState(true)
@@ -68,7 +68,7 @@ export default function TurnosAbiertosPage() {
 
   async function loadRequests(shiftId: string) {
     const list = await fetchRequestsForShift(shiftId)
-    setRequests(prev => ({ ...prev, [shiftId]: list || [] }))
+    setRequests(prev => ({ ...prev, [shiftId]: (list || []).filter(r => esDeAqui(r.employeeId)) }))
   }
 
   function toggleExpand(shiftId: string) {

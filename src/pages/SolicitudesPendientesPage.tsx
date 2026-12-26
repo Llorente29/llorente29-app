@@ -1,8 +1,8 @@
 // src/pages/SolicitudesPendientesPage.tsx
 // Panel del gestor con todas las solicitudes pendientes de aprobar.
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Clock, Check, FileText, CheckCircle2, Inbox, AlertTriangle, MessageSquare, X, Settings, Lock } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { useActiveAccount } from '../modules/multitenancy/hooks/useActiveAccount'
 import { usePermissions } from '../modules/multitenancy/hooks/usePermissions'
 import { Card, Button } from '../components/ui'
@@ -20,12 +20,13 @@ type FilterTab = 'pendientes' | 'aprobadas' | 'todas'
 
 export default function SolicitudesPendientesPage() {
   const voc = useProductoLaboral()
-  const { staff } = useApp()
+  const { staff, esDeAqui } = useAppLaboral()
   const { activeAccountId } = useActiveAccount()
   const { hasPermission } = usePermissions()
   const canApproveVacations = hasPermission('can_approve_vacations')
   const [filter, setFilter] = useState<FilterTab>('pendientes')
-  const [vacations, setVacations] = useState<VacationRequest[]>([])
+  const [vacationsDeLaCuenta, setVacations] = useState<VacationRequest[]>([])
+  const vacations = useMemo(() => vacationsDeLaCuenta.filter((x) => esDeAqui(x.employeeId)), [vacationsDeLaCuenta, esDeAqui])
   const [loading, setLoading] = useState(true)
   const [reviewModal, setReviewModal] = useState<{ vac: VacationRequest; action: 'aprobar' | 'rechazar' } | null>(null)
   const [reviewNotes, setReviewNotes] = useState('')

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { rutaFichaPersona } from '@/config/navegacion'
 import PermisosLaboralTarjeta from '@/modules/conta/laboral/permisos/PermisosLaboralTarjeta'
 import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { useLocationScope } from '@/modules/multitenancy/hooks/useLocationScope'
 import { Button, Input, Select, Textarea, Badge, Card, Tabs, Modal, Label, Alert } from '../components/ui'
 import type { Employee, ClockEntry, WeeklySchedule } from '../types'
@@ -128,7 +129,7 @@ function findCorrectionTarget(
 
 export default function StaffPage() {
   const voc = useProductoLaboral()
-  const { staff, locations, createEmployee, saveEmployee, removeEmployee, gestoriaConfig, activeAccountId, userProfile, addClockEntry, roleInActiveAccount } = useApp()
+  const { staff, locations, createEmployee, saveEmployee, removeEmployee, gestoriaConfig, activeAccountId, userProfile, addClockEntry, roleInActiveAccount } = useAppLaboral()
   const [mainTab, setMainTab] = useState<'insights' | 'list'>(voc.hosteleria ? 'insights' : 'list')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   // N1 · PR 2 (02/11): en Sumied, pulsar una persona abre su ficha nueva; la de
@@ -884,15 +885,15 @@ function EmployeeModal({ employee, onClose, onSave, onDelete, locations, gestori
                     {canManageEmployees && (
                       <button
                         onClick={async () => {
+                          const result = await reactivateEmployeeAccount(emp.id)
+                          if (!result.ok) {
+                            alert(`No se pudo reactivar: ${result.error || 'desconocido'}`)
+                            return
+                          }
                           update('active', true)
                           update('terminationType', undefined)
                           update('terminationReason', undefined)
                           update('terminationCommunicatedToGestoria', false)
-                          try {
-                            await reactivateEmployeeAccount(emp.id)
-                          } catch (e) {
-                            console.warn('[Reactivate] No se pudo reactivar cuenta auth:', e)
-                          }
                         }}
                         className="inline-flex items-center gap-1.5 text-xs px-3 py-1.5 rounded-md bg-card border border-success/30 text-success hover:bg-success-bg font-medium shrink-0 transition-base"
                       >
@@ -1549,10 +1550,10 @@ function EmployeeModal({ employee, onClose, onSave, onDelete, locations, gestori
               }
               setShowTerminationModal(false)
 
-              try {
-                await deactivateEmployeeAccount(emp.id)
-              } catch (e) {
-                console.warn('[Termination] No se pudo desactivar cuenta auth:', e)
+              const result = await deactivateEmployeeAccount(emp.id)
+              if (!result.ok) {
+                alert(`No se pudo dar de baja: ${result.error || 'desconocido'}`)
+                return
               }
 
               if (data.communicated) {

@@ -193,6 +193,7 @@ function rowToEmployee(r: EmployeeRow): Employee {
     notes: r.notes || '',
     pin: r.pin || undefined,
     locationId: r.location_id || '',
+    companyId: (r as { company_id?: string | null }).company_id ?? null,
     assignedLocations: r.assigned_locations || [],
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     weeklySchedule: (r.weekly_schedule as any) || {
@@ -264,6 +265,8 @@ function filaDeEmpleado(e: Employee, isUuid: boolean | '' | undefined): Employee
     notes: e.notes || null,
     pin: e.pin || null,
     location_id: e.locationId && e.locationId.length === 36 ? e.locationId : null,
+    // LSE1b: solo si se sabe; sin ella no se toca la que tenga (y con una sola empresa la pone la base).
+    ...(e.companyId ? { company_id: e.companyId } : {}),
     assigned_locations: (e.assignedLocations || []).filter(l => l.length === 36),
     weekly_schedule: e.weeklySchedule as unknown as Json,
     availability: e.availability as unknown as Json,
@@ -324,7 +327,7 @@ export const COLUMNAS_DE_LA_FICHA = [
   'weekly_hours', 'schedule', 'active', 'notes', 'location_id', 'assigned_locations', 'weekly_schedule',
   'availability', 'created_at', 'updated_at', 'contracted_hours_week', 'shift_code', 'shift_period', 'rest_pattern',
   'initial_hours_balance', 'show_hours_balance', 'termination_type', 'termination_reason',
-  'termination_communicated_to_gestoria', 'trial_period_days', 'username', 'forgot_clockout_reminder', 'account_id',
+  'termination_communicated_to_gestoria', 'trial_period_days', 'username', 'forgot_clockout_reminder', 'account_id', 'company_id',
 ].join(', ')
 
 export interface DatosPrivadosDeEmpleado {
@@ -443,6 +446,15 @@ export async function upsertEmployee(e: Employee): Promise<Employee | null> {
   return e.datosPrivados === 'ocultos'
     ? { ...guardada, salary: 0, dni: '', birthDate: undefined, employerSsAnnual: undefined, datosPrivados: 'ocultos' }
     : { ...guardada, salary: e.salary, dni: e.dni, birthDate: e.birthDate, employerSsAnnual: e.employerSsAnnual, datosPrivados: 'cargados' }
+}
+
+/** LSE1b · Pone la empresa a quien no la tenía. Devuelve el fallo en palabras, o null si se guardó. */
+export async function ponerEmpresaAEmpleado(id: string, companyId: string): Promise<string | null> {
+  if (!supabase) return 'sin conexión con la base.'
+  // company_id es de LSE1a y aún no está en database.ts.
+  const { data, error } = await supabase.from('employees').update({ company_id: companyId } as never).eq('id', id).select('id')
+  if (error) return error.message
+  return data && data.length > 0 ? null : 'no tienes permiso para cambiar esta ficha.'
 }
 
 /**

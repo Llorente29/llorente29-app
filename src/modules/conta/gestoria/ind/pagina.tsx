@@ -12,8 +12,8 @@ import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { nombreDelMes } from '../../../../../supabase/functions/_shared/cobro/recibo'
 import { BandejaGc, type AccionesBandeja } from './BandejaGc'
-import { modeloBandeja } from './bandejaGc'
-import { anadirComoCuota, correctoAsi, darDeBajaDesde, leerBandeja, leerPropuesta, leerServicios, noContarSuscripcion, ponerImporte, quitarMarca } from './datosBandejaGc'
+import { modeloBandeja, repartoGc } from './bandejaGc'
+import { anadirComoCuota, correctoAsi, darDeBajaDesde, leerBandeja, leerPropuesta, leerServicios, leerSuscripciones, noContarSuscripcion, ponerImporte, quitarMarca } from './datosBandejaGc'
 
 export function BandejaGcPage() {
   const { accountId, cargando } = useCuentaConta()
@@ -24,6 +24,7 @@ export function BandejaGcPage() {
   const listo = !cargando && !!accountId && !!empresa
   const b = useLeer(listo ? () => leerBandeja(empresa!.id, mes) : null, `${accountId}:${empresa?.id}:${mes}:ind-bandeja`)
   const s = useLeer(listo ? () => leerServicios(accountId!, empresa!.id) : null, `${accountId}:${empresa?.id}:ind-servicios`)
+  const gc = useLeer(listo ? () => leerSuscripciones(accountId!, empresa!.id) : null, `${accountId}:${empresa?.id}:ind-suscripciones`)
   const acciones = useMemo<AccionesBandeja | null>(() => {
     if (!empresa) return null
     const e = empresa.id
@@ -42,6 +43,7 @@ export function BandejaGcPage() {
   return (
     <BandejaGc modelo={modeloBandeja(b.datos)} mesTexto={`${nombreDelMes(mes)} de ${mes.slice(0, 4)}`} empresa={empresa.nombre}
       rutaFicha={(id) => rutaClienteGestoria(id, empresa.id)} rutaCobro={rutaCobroGestoria(empresa.id, mes)}
+      reparto={gc.datos ? repartoGc(gc.datos, mes, hoyEnMadrid().slice(0, 7)) : []} errorReparto={gc.error}
       acciones={acciones} servicios={s.datos ?? []} alCambiar={b.recargar} />
   )
 }

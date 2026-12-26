@@ -28,16 +28,20 @@ export interface ProductoLaboral {
   base: string
   /** «Folvy» / «Sumied», donde la pantalla nombra al producto. */
   marca: string
+  /** LSE1b · La empresa abierta en Sumied: solo se ve su gente. En Folvy, null (la cuenta entera, como siempre). */
+  empresaId: string | null
+  /** LSE1b · La única que se ve: la gente sin empresa todavía se enseña con ella. */
+  unaEmpresa: boolean
 }
 
 export const FOLVY: ProductoLaboral = {
   sumied: false, hosteleria: true, local: 'local', locales: 'locales', Local: 'Local', Locales: 'Locales',
-  elLocal: 'el local', delLocal: 'del local', base: '/personal', marca: 'Folvy',
+  elLocal: 'el local', delLocal: 'del local', base: '/personal', marca: 'Folvy', empresaId: null, unaEmpresa: true,
 }
 
 export const SUMIED: ProductoLaboral = {
   sumied: true, hosteleria: false, local: 'centro', locales: 'centros', Local: 'Centro', Locales: 'Centros',
-  elLocal: 'el centro', delLocal: 'del centro', base: '/conta/laboral', marca: 'Sumied',
+  elLocal: 'el centro', delLocal: 'del centro', base: '/conta/laboral', marca: 'Sumied', empresaId: null, unaEmpresa: true,
 }
 
 const Contexto = createContext<ProductoLaboral>(FOLVY)
@@ -50,6 +54,32 @@ export function useProductoLaboral(): ProductoLaboral {
 /** Envuelve una pantalla de Personal para enseñarla dentro de Sumied. */
 export function conProductoLaboral(valor: ProductoLaboral, hijos: ReactNode) {
   return createElement(Contexto.Provider, { value: valor }, hijos)
+}
+
+/**
+ * LSE1b · ¿Entra en lo que se ve? Sin empresa abierta (Folvy), todo. Con ella,
+ * lo suyo; lo que no tiene empresa solo si es la única que se ve (con varias,
+ * sale en el aviso «sin empresa» para ponérsela).
+ */
+export function deLaEmpresa(companyId: string | null | undefined, p: Pick<ProductoLaboral, 'empresaId' | 'unaEmpresa'>): boolean {
+  if (!p.empresaId) return true
+  return companyId ? companyId === p.empresaId : p.unaEmpresa
+}
+
+/**
+ * LSE1b · El cuadrante es por centro y semana: al rehacerlo o vaciarlo con una
+ * empresa abierta, los turnos de la gente de otra empresa se conservan.
+ */
+export function conservarAjenos<T extends Record<string, Record<string, string[]>>>(nuevas: T, antes: T, esDeAqui: (id: string) => boolean): T {
+  const salida: Record<string, Record<string, string[]>> = { ...nuevas }
+  for (const [turno, dias] of Object.entries(antes)) {
+    for (const [dia, ids] of Object.entries(dias)) {
+      const ajenos = ids.filter((id) => !esDeAqui(id))
+      if (ajenos.length === 0) continue
+      salida[turno] = { ...salida[turno], [dia]: [...new Set([...(salida[turno]?.[dia] ?? []), ...ajenos])] }
+    }
+  }
+  return salida as T
 }
 
 /**

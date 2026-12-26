@@ -13,7 +13,7 @@
 
 import { useEffect, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { useApp } from '@/context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Boton, Dialogo, Tarjeta } from '@/modules/conta/diseno'
 import InformeJornadaVista from './InformeJornadaVista'
 import { armarInforme, hojaDeCalculo, periodoDelMes, textoPeriodo, type DatosInforme } from './informeJornada'
@@ -80,7 +80,7 @@ function FirmaDelMesInterruptor({ accountId, esAdmin, hoy }: { accountId: string
 }
 
 export default function RegistroJornadaPage() {
-  const { staff, userProfile, activeAccountId } = useApp()
+  const { staff, userProfile, activeAccountId } = useAppLaboral()
   const [params, setParams] = useSearchParams()
   const hoy = diaMadrid(new Date().toISOString())
   // W08: las activas primero y las de baja al final; abre con la primera activa.

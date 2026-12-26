@@ -6,7 +6,7 @@ import {
   BarChart3, Clock, History, Lightbulb, Calendar, AlertTriangle, X, RefreshCw,
   Lock, Download,
 } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import {
   getAllEmployeesBalanceStates,
   closePeriodForLocation,
@@ -78,7 +78,7 @@ interface AutoCloseDetection {
 
 export default function BolsaHorasPage() {
   const voc = useProductoLaboral()
-  const { staff, locations } = useApp()
+  const { staff, locations } = useAppLaboral()
   const [locationId, setLocationId] = useState<string>('')
   const [tab, setTab] = useState<Tab>('current')
   const [states, setStates] = useState<EmployeeBalanceStateExtended[]>([])

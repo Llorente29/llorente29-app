@@ -22,6 +22,7 @@ const TOLERANCE = 0.015;                    // 1,5% de descuadre máximo por red
 
 interface ExtractRequest {
   account_id: string;
+  company_id?: string;
   file_paths: string[];                     // rutas en employee-documents/{employeeId}/...
   source?: 'nomina_upload' | 'gmail';
   document_id?: string;                     // PDF ya adjuntado a la ficha (opcional)
@@ -230,7 +231,9 @@ Deno.serve(async (req) => {
   let body: ExtractRequest;
   try { body = await req.json(); } catch { return jsonResponse(400, { error: 'Body JSON inválido' }); }
 
-  const { account_id, file_paths, source = 'nomina_upload', document_id, email_id } = body;
+  const { account_id, file_paths, source = 'nomina_upload', document_id, email_id, company_id } = body;
+  // LSE1b: la empresa abierta en Sumied. El mismo DNI puede trabajar en dos clientes de una cuenta.
+  const empresa = company_id ? { company_id } : {};
   if (!account_id) return jsonResponse(400, { error: 'Falta account_id' });
   if (!file_paths || file_paths.length === 0) return jsonResponse(400, { error: 'Faltan file_paths' });
 
@@ -289,7 +292,7 @@ Deno.serve(async (req) => {
 
   if (!parsed || !parsed.payslip) {
     await sb.from('payroll_inbox').upsert({
-      account_id, source, email_id: email_id ?? null,
+      account_id, ...empresa, source, email_id: email_id ?? null,
       file_path: file_paths[0] ?? null, document_id: document_id ?? null,
       status: 'error', reason: 'La IA no pudo leer la nómina',
       raw: { rawResponse } as unknown, updated_at: new Date().toISOString(),
@@ -312,7 +315,9 @@ Deno.serve(async (req) => {
     if (locIds.length === 0) {
       matchReason = 'La cuenta no tiene locales visibles (¿permisos/RLS?)';
     } else {
-      const { data: emps, error: empErr } = await sb.from('employees').select('id, dni').in('location_id', locIds);
+      let q = sb.from('employees').select('id, dni').in('location_id', locIds);
+      if (company_id) q = q.eq('company_id', company_id);
+      const { data: emps, error: empErr } = await q;
       if (empErr) console.error('[payroll-extract] empleados:', empErr.message);
       const matches = ((emps ?? []) as { id: string; dni: string | null }[]).filter((e) => normDni(e.dni) === target);
       if (matches.length === 1) matchedEmployeeId = matches[0].id;
@@ -355,7 +360,7 @@ Deno.serve(async (req) => {
   // ── 5b) Registrar SIEMPRE en payroll_inbox: nada desaparece en silencio ──
   const inboxStatus = payrollCostId ? 'matched' : 'unmatched';
   const { error: inboxErr } = await sb.from('payroll_inbox').upsert({
-    account_id, source, email_id: email_id ?? null,
+    account_id, ...empresa, source, email_id: email_id ?? null,
     file_path: file_paths[0] ?? null, document_id: document_id ?? null,
     read_dni: ps.dni, read_name: ps.employee_name,
     period_year: ps.period_year ?? null, period_month: ps.period_month ?? null,

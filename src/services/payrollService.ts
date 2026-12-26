@@ -67,12 +67,12 @@ function mapResult(d: any): ExtractResult {
 
 /** Sube el PDF a la ficha del empleado y lo pasa por el extractor. */
 export async function uploadAndExtractNomina(
-  accountId: string, employeeId: string, file: File, uploadedBy: string | null = null,
+  accountId: string, employeeId: string, file: File, uploadedBy: string | null = null, companyId: string | null = null,
 ): Promise<ExtractResult> {
   const doc = await uploadDocument(employeeId, file, 'nomina', uploadedBy, 'gestor')
   if (!doc) throw new Error('No se pudo subir el PDF')
   const { data, error } = await db().functions.invoke('payroll-extract', {
-    body: { account_id: accountId, file_paths: [doc.filePath], document_id: doc.id, source: 'nomina_upload' },
+    body: { account_id: accountId, file_paths: [doc.filePath], document_id: doc.id, source: 'nomina_upload', ...(companyId ? { company_id: companyId } : {}) },
   })
   if (error) throw new Error(error.message || 'Error extrayendo la nómina')
   return mapResult(data)
@@ -132,11 +132,14 @@ function rowToInbox(r: any): PayrollInboxRow {
 }
 
 /** Nóminas que NO entraron (sin casar o con error) — la bandeja de la cabina. */
-export async function fetchPayrollInbox(accountId: string): Promise<PayrollInboxRow[]> {
-  const { data, error } = await db().from('payroll_inbox')
+export async function fetchPayrollInbox(accountId: string, companyId: string | null = null): Promise<PayrollInboxRow[]> {
+  let q = db().from('payroll_inbox')
     .select('*')
     .eq('account_id', accountId)
     .in('status', ['unmatched', 'error'])
+  // LSE1b: las que aún no tienen empresa (llegadas por correo) no desaparecen.
+  if (companyId) q = q.or(`company_id.eq.${companyId},company_id.is.null`)
+  const { data, error } = await q
     .order('created_at', { ascending: false })
   if (error) { console.error('fetchPayrollInbox:', error); return [] }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -150,13 +153,14 @@ export async function resolvePayrollInbox(inboxId: string, employeeId: string): 
 }
 
 /** Lee los costes de nómina de la cuenta (con nombre del empleado). */
-export async function fetchPayrollCosts(accountId: string, year?: number): Promise<PayrollCostRow[]> {
+export async function fetchPayrollCosts(accountId: string, year?: number, companyId: string | null = null): Promise<PayrollCostRow[]> {
   let q = db().from('payroll_cost')
     .select('*, employees(name)')
     .eq('account_id', accountId)
     .order('period_year', { ascending: false })
     .order('period_month', { ascending: false })
   if (year) q = q.eq('period_year', year)
+  if (companyId) q = q.eq('company_id', companyId)
   const { data, error } = await q
   if (error) { console.error('fetchPayrollCosts:', error); return [] }
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

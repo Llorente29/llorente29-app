@@ -19,11 +19,12 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { useApp } from '@/context/AppContext'
+import { useProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
 import { Boton, Chip, Tarjeta } from '@/modules/conta/diseno'
 import { compararCabeceras, resumenComparacion, type Comparacion, type ComparacionHoja } from './cegidCabeceras'
 import { huellaDelFichero, leerCabeceras } from './leerCabeceras'
 import { leerFilas, resumenFilas, type ResultadoFilas } from './leerFilas'
-import { cargarFilas, guardarCabeceras, leerLotes, type LoteImportacion } from './importarService'
+import { cargarFilas, guardarCabeceras, leerLotes, type LoteImportacion, ponerEmpresaAlLote } from './importarService'
 import VolcadoTarjeta from './VolcadoTarjeta'
 
 const ESTADO: Record<ComparacionHoja['estado'], { texto: string; tono: 'seguro' | 'duda' | 'falta' | 'neutro' }> = {
@@ -38,6 +39,7 @@ const fechaYHora = (iso: string) => new Date(iso).toLocaleString('es-ES', { time
 
 export default function ImportarHistorialPage() {
   const { activeAccountId } = useApp()
+  const { empresaId } = useProductoLaboral()
   const [fichero, setFichero] = useState<File | null>(null)
   const [leyendo, setLeyendo] = useState(false)
   const [comparacion, setComparacion] = useState<Comparacion | null>(null)
@@ -52,8 +54,8 @@ export default function ImportarHistorialPage() {
 
   const cargarLotes = useCallback(() => {
     if (!activeAccountId) return
-    leerLotes(activeAccountId).then(setLotes).catch((e: Error) => setError(e.message))
-  }, [activeAccountId])
+    leerLotes(activeAccountId, empresaId).then(setLotes).catch((e: Error) => setError(e.message))
+  }, [activeAccountId, empresaId])
   useEffect(() => { cargarLotes() }, [cargarLotes])
 
   async function leer() {
@@ -67,6 +69,7 @@ export default function ImportarHistorialPage() {
       setPortada(hojas.find((h) => h.portada)?.portada ?? [])
       const lote = await guardarCabeceras(activeAccountId, fichero.name, await huellaDelFichero(bytes),
         hojas.map(({ portada: _p, ...h }) => { void _p; return h }), c)
+      if (empresaId) await ponerEmpresaAlLote(lote.id, empresaId)
       setComparacion(c)
       setLoteId(lote.id)
       setHecho(`${resumenComparacion(c)}. ${lote.repetido

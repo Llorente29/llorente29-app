@@ -13,7 +13,10 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { CONTA, rutaConta } from '@/config/navegacion'
-import { SUMIED, conProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
+import { conProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
+import { useSumiedConEmpresa } from './EmpresaLaboral'
+import SinEmpresa from './SinEmpresa'
+import { Boton, Tarjeta } from '@/modules/conta/diseno'
 import '@/modules/personal/laboral/estilo'
 
 type Pantalla = LazyExoticComponent<ComponentType>
@@ -50,10 +53,24 @@ function Cargando() {
 export default function LaboralPage() {
   const { pagina = '' } = useParams<{ pagina?: string }>()
   const Pantalla = PANTALLAS[pagina]
+  const { producto, cargando, error, recargar } = useSumiedConEmpresa()
   if (!Pantalla) return <Navigate to={rutaConta(CONTA.rutas.laboral)} replace />
-  return conProductoLaboral(SUMIED, (
+  if (cargando) return <Cargando />
+  // Sin saber cuál está abierta no se enseña nada: sin filtro saldría la gente de todas.
+  if (error) {
+    return (
+      <div className="s-laboral">
+        <Tarjeta titulo="No se han podido leer tus empresas" tono="falta" accion={<Boton onClick={recargar}>Volver a intentar</Boton>}>
+          <p className="s-apoyo" role="alert">{error}</p>
+        </Tarjeta>
+      </div>
+    )
+  }
+  return conProductoLaboral(producto, (
     <div className="s-laboral" data-laboral-pagina={pagina || 'equipo'}>
-      <Suspense fallback={<Cargando />}>
+      <SinEmpresa />
+      {/* La clave: al cambiar de empresa la pantalla se vuelve a montar y no queda nada de la anterior. */}
+      <Suspense key={producto.empresaId ?? ''} fallback={<Cargando />}>
         <Pantalla />
       </Suspense>
     </div>

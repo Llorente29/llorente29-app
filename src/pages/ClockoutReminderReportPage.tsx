@@ -5,9 +5,9 @@
 //
 // Solo lectura + export — no toca la detección, el Edge de envío ni el cron.
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { BellRing, Download, CheckCircle2, XCircle } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Button, Card, Badge, Modal, Alert } from '../components/ui'
 import {
   getReminderSummary, getReminderDetail,
@@ -23,8 +23,9 @@ const STATUS_BADGE: Record<string, { label: string; color: string }> = {
 }
 
 export default function ClockoutReminderReportPage() {
-  const { activeAccountId, activeAccount } = useApp()
-  const [rows, setRows] = useState<ReminderRow[]>([])
+  const { activeAccountId, activeAccount, esDeAqui } = useAppLaboral()
+  const [rowsDeLaCuenta, setRows] = useState<ReminderRow[]>([])
+  const rows = useMemo(() => rowsDeLaCuenta.filter((r) => esDeAqui(r.employeeId)), [rowsDeLaCuenta, esDeAqui])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
   const [detailFor, setDetailFor] = useState<ReminderRow | null>(null)
