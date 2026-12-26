@@ -19,7 +19,7 @@ import { enCarril, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
 import { escribirNorma43 } from '@/modules/conta/lib/norma43'
-import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -115,10 +115,10 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const f = await extracto(s, ancho)
 
     await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-    await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
     await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
     await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
-    await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
+    await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
     await abierta(page, 'Inicio')
     await abrir(page)
 

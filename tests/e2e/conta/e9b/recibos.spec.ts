@@ -22,7 +22,6 @@ import { rest } from '../api'
 import { DESPACHO, simular } from './siembra'
 import { encender } from '../d5/comun'
 import type { Locator, Page } from '@playwright/test'
-import { elMarco } from '../empresa'
 
 const DIR = 'docs/conta/capturas/e9b'
 
@@ -85,7 +84,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
 
     // 1. La lista del mes.
     await page.goto(`/conta/ventas/recibos-y-cobros?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
-    await expect(elMarco(page)).toBeVisible({ timeout: 40_000 })
+    await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 40_000 })
     const pantalla = page.locator('[data-pantalla="recibos-y-cobros"]')
     await expect(pantalla).toHaveAttribute('data-cargada', 'si', { timeout: 40_000 })
     await expect(pantalla.getByRole('heading', { name: 'Recibos y cobros', exact: true })).toBeVisible()

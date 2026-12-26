@@ -57,6 +57,7 @@ const MIRAN_EL_MARCO: readonly string[] = [
   'k04/ficha.spec.ts',
   'k04b/emisor.spec.ts',
   'k05/emitida.spec.ts',
+  'k08/arreglos.spec.ts',
   'k10/cuenta-de-pago.spec.ts',
   'k13/calco.spec.ts',
   'm01/marco.spec.ts',
@@ -98,4 +99,32 @@ const MIDEN_EL_ANCHO: readonly string[] = [
   'rec1/recibidas.spec.ts',
 ]
 
-export const CON_EL_MENU_DE_ANTES: ReadonlySet<string> = new Set([...MIRAN_EL_MARCO, ...MIDEN_EL_ANCHO])
+/** Estaban en rojo en main antes de pasar las demás (la entera de la noche del 26/12): primero se arreglan, y después se pasan. */
+const YA_EN_ROJO: readonly string[] = [
+  'b01/agregador.spec.ts',
+  'b01/anulado.spec.ts',
+  'b01/motor.spec.ts',
+  'c00/alta.spec.ts',
+  'c02/ficha.spec.ts',
+  'c05/rls.spec.ts',
+  'crm/campos.spec.ts',
+  'crm/chat3.spec.ts',
+  'crm/colaBandeja.spec.ts',
+  'd6/aspecto-de-serie.spec.ts',
+  'e9b/otra_via.spec.ts',
+  'gb/pestana.spec.ts',
+  'k05/guarda-lo-mismo.spec.ts',
+  'k07/una-ficha.spec.ts',
+  'k09/validar.spec.ts',
+  'k10b/cabecera.spec.ts',
+  'k11b/recibida.spec.ts',
+  'r06/subir.spec.ts',
+  'r07/factura-del-dia.spec.ts',
+  'r18/pestana-solo-lectura.spec.ts',
+  'r21/facturar-mes.spec.ts',
+  'x30/conciliar-solo.spec.ts',
+  'x33/qbo-a-erp10.spec.ts',
+  'x39/libro-de-ingresos.spec.ts',
+]
+
+export const CON_EL_MENU_DE_ANTES: ReadonlySet<string> = new Set([...MIRAN_EL_MARCO, ...MIDEN_EL_ANCHO, ...YA_EN_ROJO])

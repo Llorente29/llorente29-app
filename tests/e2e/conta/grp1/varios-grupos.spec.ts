@@ -19,7 +19,6 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
-import { elMarco } from '../empresa'
 
 const DIR = 'docs/conta/capturas/grp1'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
@@ -126,7 +125,7 @@ test('GRP1 · una factura repartida en varios grupos: el «+», sus líneas, «V
   })
   // El marco de Sumied (el de la pantalla aprobada): la prueba lo pone y lo comprueba antes de medir; si no está, «marco equivocado».
   const marcoDeSumied = async (donde: string) => {
-    const cinta = elMarco(page)
+    const cinta = page.getByRole('tablist', { name: 'La cinta' })
     const esta = await cinta.waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
     expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (sin la cinta de arriba; ¿la barra de Folvy?). No se mide la ficha ni las filas.`).toBe(true)
     await expect(rec.getByLabel('Ficha de la factura'), `marco equivocado en ${donde}: la pantalla no está dentro de la ventana de Sumied`).toBeVisible()

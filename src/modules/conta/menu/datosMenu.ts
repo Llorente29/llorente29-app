@@ -201,6 +201,7 @@ export const AREAS: readonly Area[] = [
     ] },
     { titulo: 'Organización', tipo: 'configurar', pantallas: [
       { id: 'equipo', nombre: 'Personas del despacho', icono: UsersRound, ruta: 'crm/equipo' },
+      { id: 'organigrama', nombre: 'Organigrama', icono: Network, ruta: 'crm/equipo?pestana=organigrama' },
       { id: 'copiaBitrix', nombre: 'Copia de Bitrix24', icono: DatabaseBackup, ruta: 'crm/copia-bitrix' },
       { id: 'repartoBitrix', nombre: 'Reparto y usuarios', icono: Split, ruta: 'crm/responsables-bitrix' },
       { id: 'montar', nombre: 'Montar el organigrama', icono: UserCog, ruta: 'crm/equipo/empezar' },
