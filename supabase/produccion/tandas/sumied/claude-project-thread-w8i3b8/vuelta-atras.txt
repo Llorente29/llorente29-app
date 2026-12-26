@@ -1,0 +1,2 @@
+# FRANGO 2026 · facturas de Drive: la 2010 no tiene vuelta atrás (se declara en aplicar.txt): sus asientos validados no se borran.
+cuenta: scripts/conta/produccion/cuentas/frango-drive-w8i3b8.sql

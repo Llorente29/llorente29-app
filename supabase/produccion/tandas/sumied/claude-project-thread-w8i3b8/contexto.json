@@ -1,0 +1,19 @@
+{
+ "_que": "Frango · facturas de Drive · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T17:25Z",
+ "tanda": {
+  "supabase/migrations/20261226T2010_w8i3b8_frango_facturas_de_drive.sql": "bc9644512770c4858126cfb02db4eb83"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

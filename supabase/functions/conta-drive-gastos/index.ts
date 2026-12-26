@@ -26,6 +26,9 @@
 // DRV3 (25/12): antes de cada carpeta encontrada por Sumied se mira el gasto del mes (_conta_drive_gasto); en el tope no se manda más. Sin poder mirarlo,
 // tampoco. Al acabar la vuelta, _conta_drive_avisar avisa por correo del tope y de los ficheros que se han dejado de intentar.
 //
+// PAP1 (26/12): «papel», solo del servidor (x-cron-secret): a facturas que ya están y no tienen documento les pone sus páginas de un PDF de su carpeta de
+// Drive (./papel.ts). «permiso_de» dice con el Drive de qué despacho se lee; sin él, con la cuenta de servicio.
+//
 // verify_jwt = false (config.toml): el reloj no trae token; a una persona se la comprueba dentro, con su token.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -36,6 +39,8 @@ import { acceso as accesoDespacho, renombrar, subcarpetas } from "../_shared/dri
 import { buscarParaLeer, porQueNoSeLee, type PorBuscar } from "../_shared/drive/aPunto.ts";
 import { ficherosDesde, rastrear, todasLasCarpetas, type SinCarpeta } from "../_shared/drive/rastreo.ts";
 import { estadoNuevo, estadoValido, type EstadoLote } from "../_shared/lecturaLote.ts";
+import { PDFDocument } from "npm:pdf-lib@1.17.1";
+import { piezasDe, ponerPapeles, type PuertoPapel } from "./papel.ts";
 import { esDePaso, recogerPendientes, type FicheroMandado, type Pendiente, type PuertoLotes, type Vuelta } from "./lotes.ts";
 import { pasarCarpeta, type Carpeta, type EstadoFichero, type PuertoDrive, type Visto } from "./pasada.ts";
 
@@ -203,6 +208,47 @@ function puerto(sb: Sb, acceso: string, marca: boolean, porLotes: boolean): Puer
   };
 }
 
+/** PAP1 · Drive, el almacén y la base de ./papel.ts. */
+function puertoPapel(sb: Sb, acceso: string): PuertoPapel {
+  const leido = new Map<Uint8Array, PDFDocument>();
+  return {
+    factura: async (id) => {
+      const { data, error } = await sb.from("supplier_invoice").select("id, account_id, company_id, raw_document_url").eq("id", id).maybeSingle();
+      if (error) throw new Error(`la factura: ${error.message}`);
+      if (!data) return null;
+      const { data: c, error: e } = await sb.from("conta_drive_carpeta").select("folder_id").eq("company_id", data.company_id).eq("account_id", data.account_id).order("automatica").limit(1);
+      if (e) throw new Error(`la carpeta: ${e.message}`);
+      return { id: data.id, accountId: data.account_id, folderId: c?.[0]?.folder_id ?? null, documento: data.raw_document_url };
+    },
+    listar: (id) => listarCarpeta(fetch, acceso, id),
+    bajar: (id) => bajarDeDrive(fetch, acceso, id),
+    recortar: async (pdf, paginas) => {
+      if (!leido.has(pdf)) leido.set(pdf, await PDFDocument.load(pdf));
+      const de = leido.get(pdf)!;
+      if (paginas.some((n) => n > de.getPageCount())) return null;
+      const a = await PDFDocument.create();
+      for (const h of await a.copyPages(de, paginas.map((n) => n - 1))) a.addPage(h);
+      return await a.save();
+    },
+    subir: async (ruta, bytes) => {
+      const { error } = await sb.storage.from(BUCKET).upload(ruta, bytes, { contentType: "application/pdf", upsert: true });
+      if (error) throw new Error(`No se ha podido guardar el fichero: ${error.message}`);
+    },
+    poner: async (f, ruta, fichero, paginas) => {
+      const { data, error } = await sb.from("supplier_invoice").update({ raw_document_url: ruta, updated_at: new Date().toISOString() })
+        .eq("id", f.id).is("raw_document_url", null).select("company_id");
+      if (error) throw new Error(`poner el documento: ${error.message}`);
+      if (!data?.length) return false;
+      const { error: e } = await sb.from("document_activity").insert({
+        account_id: f.accountId, company_id: data[0].company_id, supplier_invoice_id: f.id, actor: "folvy", action: "recibida",
+        text: `Su documento sale de «${fichero}», de la carpeta de Drive (página ${paginas.join(", ")}).`, detail: { fichero, paginas },
+      });
+      if (e) console.error(`conta-drive-gastos · apuntar el papel: ${e.message}`);
+      return true;
+    },
+  };
+}
+
 type FilaCarpeta = { id: string; account_id: string; folder_id: string; desde: string; automatica: boolean };
 
 /** El permiso de Drive de cada despacho, una vez por llamada. */
@@ -352,6 +398,21 @@ Deno.serve(async (req) => {
     const { data: avisos, error: eAviso } = await srv.rpc("_conta_drive_avisar");
     if (eAviso) console.error(`conta-drive-gastos · avisar: ${eAviso.code}`);
     return json({ ok: true, carpetas: hechas.length, hechas, buscadas, recogidas, frenadas, avisos });
+  }
+
+  // PAP1 · Solo el servidor: el papel de facturas que ya están.
+  if (body.accion === "papel") {
+    if (!CRON || req.headers.get("x-cron-secret") !== CRON) return json({ ok: false, texto: "No." }, 401);
+    const piezas = piezasDe(body.piezas);
+    if (!piezas) return json({ ok: false, texto: "Lo pedido no está bien escrito: no se ha hecho nada." }, 400);
+    try {
+      if (!body.permiso_de && !CLAVE) throw new FalloDrive("sin_clave", SIN_CLAVE);
+      const acceso = typeof body.permiso_de === "string" ? await permisos(srv)(body.permiso_de) : await accesoDrive(fetch, CLAVE!);
+      const hechas = await ponerPapeles(piezas, puertoPapel(srv, acceso));
+      return json({ ok: hechas.every((h) => h.ok), puestos: hechas.filter((h) => h.ok).length, hechas });
+    } catch (e) {
+      return json({ ok: false, texto: (e as Error).message });
+    }
   }
 
   // Una persona, con su token.
