@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1763-1",
+  "pr": 1763,
+  "fecha": "2026-12-26T11:24:46Z",
+  "producto": "sumied",
+  "apartado": "Nexo",
+  "frase": "El CRM se llama ahora Nexo, y se abre al lado de cualquier pantalla de la empresa.",
+  "ruta": "/conta/crm"
+ },
+ {
+  "id": "1763-2",
+  "pr": 1763,
+  "fecha": "2026-12-26T11:24:46Z",
+  "producto": "sumied",
+  "apartado": "Revisar e Inicio de la empresa",
+  "frase": "La lista con el asiento propuesto al lado, y cómo va la empresa de un vistazo.",
+  "ruta": "/conta/bandeja"
+ },
+ {
+  "id": "1763-3",
+  "pr": 1763,
+  "fecha": "2026-12-26T11:24:46Z",
+  "producto": "sumied",
+  "apartado": "Pantallas abiertas",
+  "frase": "Solo las que estás usando, y puedes fijar las tuyas.",
+  "ruta": "/conta/inicio/resumen"
+ }
+]

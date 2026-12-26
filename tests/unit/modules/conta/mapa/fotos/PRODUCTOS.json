@@ -8,7 +8,8 @@
    "impuestos/clientes",
    "administracion/importacion-empresa",
    "administracion/eliminar-empresa",
-   "despacho/empresas"
+   "despacho/empresas",
+   "despacho/grupos"
   ],
   "solo": "asesoria",
   "pestanas": []
@@ -62,7 +63,8 @@
      "libros/registro",
      "libros/balances",
      "plan",
-     "listados/analitica/analisis"
+     "listados/analitica/analisis",
+     "informe-del-grupo"
     ]
    },
    {

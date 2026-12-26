@@ -10,7 +10,7 @@
 // conta_cierre_reabrir, journal_entry_proponer, conta_resultado_por_local.
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
-import type { Estado, FilaMapeo, LineaModelo, Modelo, SaldoCuenta } from '@/modules/conta/lib/cuentasAnuales'
+import type { Estado, FilaMapeo, LineaModelo, Modelo } from '@/modules/conta/lib/cuentasAnuales'
 import type { SaldoPartido } from '@/modules/conta/lib/sumasSaldos'
 import type { AnotacionLibro, Libro } from '@/modules/conta/lib/libroRegistro'
 import type { AsientoCierre } from '@/modules/conta/lib/cierre'
@@ -88,20 +88,7 @@ export async function saldosCuentas(companyId: string, desde: string, hasta: str
   }))
 }
 
-/**
- * Saldo a una fecha para el balance (con apertura, sin regularización ni
- * cierre: el resultado aún vive en 6 y 7 o ya en la 129, nunca en las dos).
- * Para la PyG del periodo, sin apertura ni regularización.
- */
-export function aSaldoCuenta(s: SaldoPartido & { companyAccountId?: string }, para: 'balance' | 'pyg'): SaldoCuenta {
-  if (para === 'balance') {
-    return { code: s.code, name: s.name, templateCode: s.templateCode, companyAccountId: s.companyAccountId,
-      debe: s.inicialDebe + s.aperturaDebe + s.periodoDebe + s.regularizacionDebe,
-      haber: s.inicialHaber + s.aperturaHaber + s.periodoHaber + s.regularizacionHaber }
-  }
-  return { code: s.code, name: s.name, templateCode: s.templateCode, companyAccountId: s.companyAccountId,
-    debe: s.inicialDebe + s.periodoDebe, haber: s.inicialHaber + s.periodoHaber }
-}
+export { aSaldoCuenta } from '@/modules/conta/lib/saldoDelEstado'
 
 // ── Ejercicios, modelo y cierre ─────────────────────────────────────────────
 

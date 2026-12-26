@@ -734,6 +734,21 @@ export const PANTALLAS: readonly Pantalla[] = [
     en: [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Empresas', orden: 20 },
     ] },
+  // GRE1 (26/12) · Los grupos de empresas del despacho y sus informes juntos.
+  { id: 'gruposEmpresas', tipo: 'pantalla', nombre: 'Grupos de empresas', icono: 'empresa', ruta: R.grupos, prefijos: [R.grupos], pestanaTrabajo: 'Grupos de empresas',
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Empresas', orden: 30 },
+    ] },
+  { id: 'gruposInformes', tipo: 'pantalla', nombre: 'Informes del grupo', icono: 'acumulados', ruta: R.gruposInformes, prefijos: [R.gruposInformes], pestanaTrabajo: 'Informes del grupo',
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Empresas', orden: 40 },
+    ] },
+  // GRE1 · El del grupo de la empresa abierta: sociedades y autónomos (del autónomo, su IVA), en una cuenta que lleva clientes.
+  { id: 'informeGrupo', tipo: 'pantalla', nombre: 'Informes del grupo', icono: 'acumulados', ruta: R.informeGrupo, prefijos: [R.informeGrupo], pestanaTrabajo: 'Informes del grupo', ve: { soloAlguna: ['asesoria', 'gestoria'] },
+    en: [
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados', grupo: 'Generales', orden: 900, chico: true },
+      { menu: 'cinta', modulo: 'contabilidad', pestana: 'listados-estimacion', grupo: 'Libros contables', orden: 900, chico: true },
+    ] },
   // NOT1 (24/12) · El buzón de notificaciones oficiales de todos los clientes.
   { id: 'notificacionesDespacho', tipo: 'pantalla', nombre: 'Notificaciones', icono: 'certificados', ruta: 'despacho/notificaciones', prefijos: ['despacho/notificaciones'], pestanaTrabajo: 'Notificaciones',
     en: [
