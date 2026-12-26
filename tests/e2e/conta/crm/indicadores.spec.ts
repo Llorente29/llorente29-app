@@ -33,7 +33,8 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   await page.goto('/conta/crm/hoy')
   const lado = page.getByRole('navigation', { name: /^Menú del? / })
   await expect(lado.getByText('Dirección', { exact: true })).toBeAttached({ timeout: 30_000 })
-  await lado.getByRole('link', { name: 'Indicadores' }).click({ force: true })
+  // El menú va plegado y se abre al acercar el ratón: el clic del ratón caía en la entrada de al lado (en rojo en main la noche del 25/12).
+  await lado.getByRole('link', { name: 'Indicadores' }).dispatchEvent('click')
   await expect(page).toHaveURL(/\/conta\/crm\/indicadores$/)
   await expect(page.getByRole('heading', { name: 'Indicadores del despacho', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('Noviembre 2026 · las siete cifras')).toContainText('y con noviembre de 2025')
