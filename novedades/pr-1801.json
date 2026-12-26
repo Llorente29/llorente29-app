@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1801-1",
+  "pr": 1801,
+  "fecha": "2026-12-26T18:43:14Z",
+  "producto": "sumied",
+  "apartado": "Recibos y cobros",
+  "frase": "cuando un cliente paga por transferencia un recibo devuelto, el recibo deja de salir como pendiente aunque tenga otros más antiguos.",
+  "ruta": null
+ }
+]
