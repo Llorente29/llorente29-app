@@ -19,7 +19,7 @@
 //     p_documento_id, p_lineas, p_actividad, p_cobro, p_quien_nombre), de la migración 20261214T0850.
 
 import { mensaje, rpc, rpcFilas, tabla } from '@/modules/conta/services/bd'
-import { paginas, porTrozos } from '@/modules/conta/lib/leerTodas'
+import { leerTodas, paginas, porTrozos } from '@/modules/conta/lib/leerTodas'
 import { epigrafeQueSeEnsena } from '@/modules/conta/empresa/datosEmpresa'
 import { leerFacturasLibroEntre, leerModoSalida } from '@/modules/conta/services/libroIngresosService'
 import { aRegimen, type Regimen } from '@/modules/conta/estimacion/regimen'
@@ -433,10 +433,9 @@ export async function leerNoFacturas(accountId: string, companyId: string): Prom
 
 /** REC1 · Los cargos del banco de la empresa entre dos días (para casar el pago de una recibida). */
 export async function leerCargosBanco(accountId: string, companyId: string, desde: string, hasta: string): Promise<CargoBanco[]> {
-  const { data, error } = await tabla('bank_movement').select('id, op_date, amount, clean_concept, bank_concept, counterparty, card_id, common_code, status')
-    .eq('account_id', accountId).eq('company_id', companyId).lt('amount', 0).gte('op_date', desde).lte('op_date', hasta).order('op_date').limit(5000)
-  if (error) throw new Error(mensaje('No se han podido leer los cargos del banco', error))
-  return ((data ?? []) as Fila[]).filter((m) => m.status !== 'ignorado').map((m) => {
+  const filas = await leerTodas<Fila>((a, b) => tabla('bank_movement').select('id, op_date, amount, clean_concept, bank_concept, counterparty, card_id, common_code, status')
+    .eq('account_id', accountId).eq('company_id', companyId).lt('amount', 0).gte('op_date', desde).lte('op_date', hasta).order('op_date').order('id').range(a, b), 'los cargos del banco')
+  return filas.filter((m) => m.status !== 'ignorado').map((m) => {
     const concepto = [txt(m.counterparty), txt(m.clean_concept) ?? txt(m.bank_concept)].filter(Boolean).join(' · ')
     return { id: String(m.id), fecha: String(m.op_date), importe: cent(m.amount as number), concepto, tarjeta: !!m.card_id, recibo: m.common_code === '03' || /RECIBO|ADEUDO|DOMICILIA/i.test(concepto) }
   })

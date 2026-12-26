@@ -11,6 +11,7 @@
 // (regla 40 de CLAUDE.md). Comprobados contra staging-conta el 02/10/2026 con
 // la estructura del C01 aplicada.
 
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { supabase, isSupabaseEnabled } from '@/lib/supabase'
 import { mensaje, rpc } from '@/modules/conta/services/bd'
 import { tiposGastoOcultos } from '@/modules/conta/services/fichaTablasService'
@@ -200,11 +201,12 @@ export interface ProveedorEnLista {
  */
 export async function listarProveedores(accountId: string, { archivados = false }: { archivados?: boolean } = {}): Promise<FichaProveedor[]> {
   requireSupabase()
-  const q = from('supplier').select('*').eq('account_id', accountId)
-  const { data, error } = await (archivados ? q.not('archived_at', 'is', null) : q.is('archived_at', null))
-    .order('name', { ascending: true })
-  if (error) throw new Error(mensaje('No se pudo cargar la lista de proveedores', error))
-  return ((data as Fila[] | null) ?? []).map(filaAFicha)
+  // Por páginas: la base devuelve como mucho 1.000 filas por petición y QBO tiene más de 5.000 proveedores.
+  const filas = await leerTodas<Fila>((a, b) => {
+    const q = from('supplier').select('*').eq('account_id', accountId)
+    return (archivados ? q.not('archived_at', 'is', null) : q.is('archived_at', null)).order('name', { ascending: true }).order('id').range(a, b)
+  }, 'los proveedores')
+  return filas.map(filaAFicha)
 }
 
 export interface NuevoProveedor {
@@ -236,8 +238,9 @@ export class NifRepetidoError extends Error {
 async function quienTieneEsteNif(accountId: string, nif: string | null): Promise<NifRepetidoError['repetido'] | null> {
   const clave = nifClave(nif)
   if (!clave) return null
-  const { data } = await from('supplier').select('id, name, tax_id, archived_at').eq('account_id', accountId).not('tax_id', 'is', null)
-  const f = ((data ?? []) as Fila[]).find((x) => nifClave(x.tax_id as string | null) === clave)
+  // Por páginas: QBO tiene 4.688 proveedores con NIF y la base da 1.000 por petición.
+  const filas = await leerTodas<Fila>((a, b) => from('supplier').select('id, name, tax_id, archived_at').eq('account_id', accountId).not('tax_id', 'is', null).order('id').range(a, b), 'los proveedores con NIF')
+  const f = filas.find((x) => nifClave(x.tax_id as string | null) === clave)
   return f ? { id: String(f.id), name: String(f.name), taxId: (f.tax_id as string | null) ?? null, archivado: !!f.archived_at } : null
 }
 

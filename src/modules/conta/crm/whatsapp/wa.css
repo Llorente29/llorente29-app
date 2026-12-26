@@ -1,0 +1,25 @@
+/* src/modules/conta/crm/whatsapp/wa.css · WAPL · Escribir primero por WhatsApp y las plantillas. Colores, del sistema (--s-*). */
+.wapl-gris { margin: 0; font-size: var(--s-t-s); color: var(--s-apoyo); }
+.wapl-error { margin: 0; font-size: var(--s-t-s); color: var(--s-falta); }
+.wapl-porque { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--s-duda-fondo); color: var(--s-duda); font-size: var(--s-t-s); }
+.wapl-enlace { padding: 0; border: 0; background: none; font: inherit; font-size: var(--s-t-s); color: var(--s-accion); text-decoration: underline; cursor: pointer; }
+.wapl-enlace:disabled { opacity: .55; cursor: default; }
+.wapl-boton { min-height: 36px; padding: 0 14px; border: 1px solid var(--s-borde-control); border-radius: var(--s-radio-boton); background: var(--s-superficie); color: var(--s-tinta); font: inherit; font-size: var(--s-t-s); cursor: pointer; }
+.wapl-boton.principal { background: var(--s-accion); border-color: var(--s-accion); color: var(--s-sobre-accion); font-weight: var(--s-peso-medio); }
+.wapl-boton:disabled { opacity: .55; cursor: default; }
+.wapl-ficha { min-height: 30px; padding: 0 10px; border: 1px solid var(--s-borde-control); border-radius: 999px; background: var(--s-superficie); color: var(--s-tinta); font: inherit; font-size: var(--s-t-s); cursor: pointer; }
+.wapl-escribir, .wapl-editor, .wapl-lista { display: grid; gap: 10px; min-width: 0; }
+.wapl-campo { display: grid; gap: 4px; min-width: 0; font-size: var(--s-t-s); } .wapl-campo > span { color: var(--s-apoyo); }
+.wapl-campo input, .wapl-campo select, .wapl-campo textarea { width: 100%; box-sizing: border-box; min-height: 38px; padding: 8px 10px; border: 1px solid var(--s-borde-control); border-radius: 10px; background: var(--s-superficie); color: var(--s-tinta); font: inherit; resize: vertical; }
+.wapl-huecos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 10px; }
+.wapl-globo { justify-self: start; max-width: min(100%, 520px); box-sizing: border-box; padding: 10px 12px; border-radius: 12px 12px 12px 3px; background: var(--s-ok-fondo); color: var(--s-tinta); white-space: pre-wrap; overflow-wrap: anywhere; }
+.wapl-globo mark { padding: 0 4px; border-radius: 4px; background: var(--s-duda-fondo); color: var(--s-duda); }
+.wapl-pie { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; } .wapl-pie > span { flex: 1 1 160px; }
+.wapl-cab, .wapl-acciones, .wapl-empezar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.wapl-cab > .wapl-enlace { margin-left: auto; }
+.wapl-lista { padding-top: 12px; border-top: 1px solid var(--s-borde-decorativo); }
+.wapl-lista ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.wapl-lista li, .wapl-editor { padding: 12px; border: 1px solid var(--s-borde-decorativo); border-radius: 12px; } .wapl-lista li { display: grid; gap: 6px; }
+.wapl-texto { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: var(--s-t-s); }
+.wapl-estado { padding: 2px 8px; border-radius: 999px; background: var(--s-neutro-fondo); color: var(--s-apoyo); font-size: var(--s-t-xs); }
+.wapl-estado[data-tono=ok] { background: var(--s-ok-fondo); color: var(--s-ok); } .wapl-estado[data-tono=duda] { background: var(--s-duda-fondo); color: var(--s-duda); } .wapl-estado[data-tono=falta] { background: var(--s-falta-fondo); color: var(--s-falta); }

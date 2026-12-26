@@ -3,6 +3,7 @@
 // T1 · «CRM › Ajustes › Plantillas», pestaña Tareas (diseño: docs/conta/crm/plantillas_diseno.md §6.2). Núcleo puro, sin
 // React ni base: las plantillas de `conta_crm_tarea_plantilla` tal y como están hoy (T1 no lleva base), con su uso, su
 // orden y su validación. Se prueba en tests/unit/modules/conta/crm/plantillasT1.test.ts.
+import type { DeSerie } from '@/modules/conta/crm/plantillas/catalogo'
 
 /** Una lista de verificación de la plantilla: `[{"nombre": "Lista", "puntos": ["…"]}]`. */
 export interface ListaPlantilla { nombre: string; puntos: string[] }
@@ -18,7 +19,7 @@ export interface PlantillaTarea {
 
 /** La plantilla con lo que se calcula al leerla: cuántas tareas nacieron de ella y si la usa la cobranza. */
 export interface PlantillaConUso extends PlantillaTarea {
-  uso: number; ultimoUso: string | null; laUsaCobranza: boolean; enCurso: number
+  uso: number; ultimoUso: string | null; laUsaCobranza: boolean; enCurso: number; vencidas: number
   /** T2 · la última versión publicada (nulo: nunca se ha publicado). */
   version_actual: number | null
 }
@@ -144,48 +145,60 @@ export const fraseArchivada = (nombre: string, uso: number): string =>
   `Plantilla archivada: «${nombre}». ` + (uso === 0 ? 'Aún no se había usado.' : uso === 1 ? 'La tarea ya creada con ella no cambia.' : `Las ${uso.toLocaleString('es-ES')} tareas ya creadas con ella no cambian.`)
 export const fraseRestaurada = (nombre: string): string => `Plantilla restaurada: «${nombre}» vuelve a salir en «Desde una plantilla».`
 
-// ── T1b · El submenú propio «Ajustes · Plantillas» y sus vistas (maqueta plantillas_maqueta.html) ─────────────────────────
+// ── CRMP1 · El submenú: lo que hay, sin nada por llegar ──────────────────────────────────────────────────────────────────
 
-export type VistaId = 'biblioteca' | 'editor' | 'serie' | 'mercado' | 'respuesta' | 'medidas'
-export type ColorVista = 'azul' | 'violeta' | 'ambar' | 'indigo' | 'turquesa' | 'rosa'
-
-/** Lo que dice una vista que aún no existe: qué traerá y con qué entrega llega (orden del diseño §10). */
-export interface Llegada { entrega: string; nombre: string; despuesDe: string; traera: string[] }
-export interface Vista { id: VistaId; et: string; color: ColorVista; sub: string; llegada: Llegada | null }
-
+export type VistaId = 'biblioteca' | 'serie' | 'respuestas'
+export interface Vista { id: VistaId; et: string; color: 'azul' | 'ambar' | 'turquesa'; sub: string }
 export const VISTAS: readonly Vista[] = [
-  { id: 'biblioteca', et: 'Biblioteca', color: 'azul', sub: 'Lo que el despacho repite, escrito una vez y lanzado solo cuando toca.', llegada: null },
-  { id: 'editor', et: 'Editor de proceso', color: 'violeta', sub: 'Los pasos de un proceso, con su responsable, su plazo y lo que espera a lo anterior.',
-    llegada: { entrega: 'P1', nombre: 'Procesos a mano', despuesDe: 'T2 (versiones)',
-      traera: ['Pasos con responsable, plazo y dependencias («Empieza al cerrarse el 1»).', 'Vista previa con un cliente real antes de publicar.', 'Lanzar un proceso desde la ficha del cliente.'] } },
-  { id: 'serie', et: 'De serie', color: 'ambar', sub: 'Las plantillas de serie, listas para adoptar.',
-    llegada: { entrega: 'P2', nombre: 'Calendario fiscal', despuesDe: 'P1 (procesos a mano)',
-      traera: ['303, 111, 115, 130, 200, 390 y 347, cierre, alta, baja y renta, con sus plazos de la AEAT.', 'Las respuestas y documentos del proceso vienen con él.', 'Propuestas en Hoy cuando toca lanzar cada una.'] } },
-  { id: 'mercado', et: 'Mercado', color: 'indigo', sub: 'Plantillas que se publican e instalan entre despachos.',
-    llegada: { entrega: 'M1', nombre: 'Mercado: publicar e instalar', despuesDe: 'P2 (donde el mercado nace con un solo autor)',
-      traera: ['Instalar una plantilla de otro autor, con sus roles y campos mapeados a los tuyos.', 'Ofrecer actualizaciones y contar quién la usa.', 'Publicar las tuyas, gratis, tras una revisión.'] } },
-  { id: 'respuesta', et: 'Respuesta', color: 'turquesa', sub: 'Respuestas de correo y de WhatsApp con sus variables.',
-    llegada: { entrega: 'R1', nombre: 'Variables y respuestas de correo', despuesDe: 'P3 (medidas)',
-      traera: ['Variables como {{cliente.nombre}} que se rellenan solas.', '«/» en la bandeja para insertar una respuesta.', 'WhatsApp y plantillas de Meta llegan después, con R2.'] } },
-  { id: 'medidas', et: 'Medidas', color: 'rosa', sub: 'Cuánto se hace a tiempo y dónde se atasca el trabajo.',
-    llegada: { entrega: 'P3', nombre: 'Medidas', despuesDe: 'P2 (calendario fiscal)',
-      traera: ['A tiempo por trimestre y paso más atascado, con su mediana de días.', 'Cambios en bloque sobre lo que está en marcha (reasignar, mover fechas).'] } },
+  { id: 'biblioteca', et: 'De tareas', color: 'azul', sub: 'El trabajo que se repite, escrito una vez: sus pasos, su plazo y sus subtareas.' },
+  { id: 'serie', et: 'De serie', color: 'ambar', sub: 'El trabajo habitual de una asesoría, listo para añadirlo a tus plantillas y cambiarlo a tu gusto.' },
+  { id: 'respuestas', et: 'Respuestas', color: 'turquesa', sub: 'Lo que siempre contestas. En una conversación, escribe «/» y elige.' },
 ]
-
 export const vistaDe = (v: string | null): Vista => VISTAS.find((x) => x.id === v) ?? VISTAS[0]
 
-export type PestanaId = 'procesos' | 'tareas' | 'respuestas' | 'documentos' | 'sugerencias'
-export interface PestanaBiblioteca { id: PestanaId; et: string; llegada: Llegada | null }
-/** Las pestañas de la biblioteca, como la maqueta. Solo Tareas existe hoy; las demás explican qué llegará. */
-export const PESTANAS: readonly PestanaBiblioteca[] = [
-  { id: 'procesos', et: 'Procesos', llegada: VISTAS[1].llegada },
-  { id: 'tareas', et: 'Tareas', llegada: null },
-  { id: 'respuestas', et: 'Respuestas', llegada: VISTAS[4].llegada },
-  { id: 'documentos', et: 'Documentos', llegada: { entrega: 'D1', nombre: 'Documentos', despuesDe: 'R2 (WhatsApp)',
-    traera: ['Hoja de encargo, mandato y cartas con el PDF hecho en el despacho.', 'Numeración propia y archivo en la ficha del cliente.', 'Mandar a firmar con el portal llega después, con D2.'] } },
-  { id: 'sugerencias', et: 'Sugerencias', llegada: { entrega: 'IA', nombre: 'Sugerencias', despuesDe: 'D2 (firma)',
-    traera: ['Detecta lo que el equipo repite a mano y propone convertirlo en plantilla.', 'Tú decides: nada se crea sin tu visto bueno.'] } },
-]
+/** Como quedan las filas de serie en el despacho: el plazo orientativo va en el detalle, no en la fecha. */
+export function filaDeSerie(d: DeSerie): Omit<PlantillaTarea, 'id' | 'creado_at' | 'archivado_at'> {
+  const detalle = [`Cuándo: ${d.quien}.`, d.plazo && `Plazo orientativo: ${d.plazo.replace(/^Plazo AEAT: /, '')}. Manda el de la sede o la notificación.`].filter(Boolean).join('\n')
+  return { nombre: d.nombre, sector: 'asesoria', titulo: d.nombre, detalle, prioridad: 0, dias_vence: null, estimado_min: null, pide_aprobacion: false,
+    etiquetas: [d.area], listas: [{ nombre: 'Pasos', puntos: [...d.pasos] }], subtareas: [] }
+}
+const plano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim()
+/** Las que el despacho aún no tiene. También cuentan las archivadas: su nombre sigue ocupado y se pueden restaurar. */
+export function porAnadir(serie: readonly DeSerie[], tiene: readonly { nombre: string }[]): DeSerie[] {
+  const hay = new Set(tiene.map((x) => plano(x.nombre)))
+  return serie.filter((d) => !hay.has(plano(d.nombre)))
+}
+export const fraseAnadidas = (n: number, area?: string): string =>
+  n === 0 ? 'Ya las tenías todas: no se ha añadido ninguna.' : `${n === 1 ? 'Añadida 1 plantilla' : `Añadidas ${n} plantillas`}${area ? ` de ${area}` : ''}. ${n === 1 ? 'Sale' : 'Salen'} en Tareas, al crear una «Desde una plantilla».`
+
+/** Las áreas que usan las plantillas del despacho (su primera etiqueta), con cuántas. */
+export function areasDe(ps: readonly { etiquetas: string[] }[]): { area: string; n: number }[] {
+  const n = new Map<string, number>()
+  for (const p of ps) { const a = p.etiquetas?.[0]; if (a) n.set(a, (n.get(a) ?? 0) + 1) }
+  return [...n].map(([area, k]) => ({ area, n: k })).sort((a, b) => b.n - a.n || a.area.localeCompare(b.area, 'es'))
+}
+
+/** Lo que se sabe de cada tarea hecha con una plantilla. */
+export interface TareaDePlantilla { plantilla_id: string; creado_at: string; vence_at: string | null; hecha_at: string | null; archivado_at: string | null }
+export interface Uso { uso: number; enCurso: number; vencidas: number; ultimoUso: string | null }
+export function usoDe(ts: readonly TareaDePlantilla[], ahora: Date = new Date()): Map<string, Uso> {
+  const m = new Map<string, Uso>()
+  for (const t of ts) {
+    const u = m.get(t.plantilla_id) ?? { uso: 0, enCurso: 0, vencidas: 0, ultimoUso: null }
+    u.uso++
+    // En curso: ni hecha (hecha_at) ni cancelada (archivado_at), como las cuadra conta_crm_tarea_b_estado (crm05).
+    if (!t.hecha_at && !t.archivado_at) { u.enCurso++; if (t.vence_at && Date.parse(t.vence_at) < ahora.getTime()) u.vencidas++ }
+    if (!u.ultimoUso || t.creado_at > u.ultimoUso) u.ultimoUso = t.creado_at
+    m.set(t.plantilla_id, u)
+  }
+  return m
+}
+/** De las hechas en los últimos 90 días que tenían fecha, cuántas a tiempo. */
+export function aTiempo(ts: readonly TareaDePlantilla[], ahora: Date = new Date()): { hechas: number; bien: number } {
+  const desde = ahora.getTime() - 90 * 86_400_000
+  const h = ts.filter((t) => t.hecha_at && t.vence_at && !t.archivado_at && Date.parse(t.hecha_at) >= desde)
+  return { hechas: h.length, bien: h.filter((t) => Date.parse(t.hecha_at!) <= Date.parse(t.vence_at!)).length }
+}
 
 export interface ChipSeLanza { tono: 'cielo' | 'rojo' | 'gris'; texto: string; titulo?: string }
 /** Cuándo se lanza: la de la cobranza, cada mes; las demás, a mano desde «Nueva tarea». */

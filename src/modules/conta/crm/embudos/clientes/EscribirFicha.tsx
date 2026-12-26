@@ -3,12 +3,12 @@
 // EMB2 · La caja de arriba del historial: una nota, una tarea, lo hablado en una llamada, un WhatsApp o un correo. Nota,
 // tarea y llamada se quedan en el despacho; WhatsApp y correo salen al cliente, y por eso dicen antes a quién y el botón es
 // «Enviar». Si no sale, dice por qué y lo escrito se queda en la caja (regla 8).
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { rutaConta } from '@/config/navegacion'
 import { apuntarNota } from '@/modules/conta/crm/api'
 import type { PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
+import PonerRespuesta from '@/modules/conta/crm/plantillas/PonerRespuesta'
+import { fraseSinEscribir, sinEscribir } from '@/modules/conta/crm/plantillas/respuestas'
 import { crearTarea, leerDestinoRespuesta } from '@/modules/conta/crm/tareas/api'
 import { entenderRapida, fechaDeFila, opcionesDeFecha, venceElDia } from '@/modules/conta/crm/tareas/modelo'
 import type { Hacer } from '../PanelEmbudo'
@@ -16,6 +16,7 @@ import * as api from './api'
 import { conEnlace } from './formularios'
 import { dejaWhatsApp, type TarjetaCliente } from './modelo'
 import type { Escribir } from './piezas'
+import EscribirPlantilla from '@/modules/conta/crm/whatsapp/EscribirPlantilla'
 
 const QUE: readonly { clave: Escribir; nombre: string; hueco: string; boton: string }[] = [
   { clave: 'nota', nombre: 'Nota', hueco: 'Una nota para el equipo', boton: 'Guardar nota' },
@@ -33,6 +34,10 @@ export default function EscribirFicha({ cuenta, t, yo, personas, que, poner, con
   const [textos, setTextos] = useState<Partial<Record<Escribir, string>>>({})
   const [asunto, setAsunto] = useState('')
   const [enviando, setEnviando] = useState(false)
+  // CRMP1 · Lo que la respuesta puesta traía por escribir: sin escribirlo no se manda.
+  const [trajo, setTrajo] = useState<string[]>([])
+  const [aviso, setAviso] = useState<string | null>(null)
+  const caja = useRef<HTMLTextAreaElement>(null)
   const modo = QUE.find((q) => q.clave === que)!
   const texto = textos[que] ?? ''
   const wa = (conversaciones ?? []).filter((c) => c.canal === 'whatsapp').sort((a, b) => (b.ultima_entrada_at ?? '').localeCompare(a.ultima_entrada_at ?? ''))[0]
@@ -66,6 +71,8 @@ export default function EscribirFicha({ cuenta, t, yo, personas, que, poner, con
   const enviar = async () => {
     const x = texto.trim()
     if (!x || enviando || cerrado) return
+    const falta = alCliente ? fraseSinEscribir(sinEscribir(x, trajo)) : null
+    if (falta) { setAviso(falta); caja.current?.focus(); return }
     setEnviando(true)
     const ok = await hacer(async () => {
       if (que === 'nota') { await apuntarNota(cuenta, t.id, x); return 'Nota guardada en su historial.' }
@@ -78,7 +85,7 @@ export default function EscribirFicha({ cuenta, t, yo, personas, que, poner, con
       await api.mandarCorreo(t.id, x, destino!.en_hilo ? null : asunto.trim() || null)
       return `Correo en camino a ${destino!.contacto}.`
     })
-    if (ok) { setTextos((s) => ({ ...s, [que]: '' })); setAsunto('') }
+    if (ok) { setTextos((s) => ({ ...s, [que]: '' })); setAsunto(''); setTrajo([]) }
     setEnviando(false)
   }
 
@@ -91,18 +98,26 @@ export default function EscribirFicha({ cuenta, t, yo, personas, que, poner, con
       )}
       {que === 'whatsapp' && wa && !waCerrado && <div className="cln-para"><span>Para {t.nombre}, al {wa.contacto}</span></div>}
       {waCerrado ? (
-        <p className="cln-porque">{wa ? 'Han pasado más de 24 horas desde su último mensaje' : 'Aún no te ha escrito por WhatsApp'}: WhatsApp solo deja mandarle una plantilla aprobada.{' '}
-          {wa && <Link className="tar-enlace" to={rutaConta(`crm?conversacion=${wa.id}`)}>Abrir su conversación</Link>}</p>
+        <PlantillaDeFicha cuenta={cuenta} t={t} wa={wa} hacer={hacer} />
       ) : que === 'correo' && destinoQ.isError ? <p className="tar-error" role="alert">{(destinoQ.error as Error).message}</p>
         : que === 'correo' && destinoQ.isSuccess && correoCerrado ? <p className="cln-porque">{destino?.contacto ? 'Esa conversación la lleva otra persona y tu permiso no te deja escribir en ella.' : 'Falta su correo: apúntalo en Datos y podrás escribirle.'}</p> : (
           <div className="cln-escribir-caja">
-            <textarea key={que} rows={que === 'correo' ? 5 : 2} value={texto} aria-label={modo.nombre} placeholder={modo.hueco} onChange={(e) => setTextos((s) => ({ ...s, [que]: e.target.value }))}
+            <textarea key={que} ref={caja} rows={que === 'correo' ? 5 : 2} value={texto} aria-label={modo.nombre} placeholder={modo.hueco} onChange={(e) => { setTextos((s) => ({ ...s, [que]: e.target.value })); setAviso(null) }}
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey || que === 'tarea')) { e.preventDefault(); void enviar() } }} />
-            <div>{alCliente && !cerrado && abiertos.length > 0 && <select className="tar-select cln-poner" aria-label="Poner un formulario" value="" disabled={poniendo} onChange={(e) => void ponerFormulario(e.target.value)}>
+            {aviso && alCliente && <p className="tar-error" role="alert">{aviso}</p>}
+            <div>{alCliente && !cerrado && <PonerRespuesta key={`r-${que}`} cuenta={cuenta} nombre={t.nombre} texto={texto} caja={caja} alPoner={(v, por) => { setTextos((s) => ({ ...s, [que]: v })); setTrajo((x) => [...x, ...por]); setAviso(null) }} />}
+              {alCliente && !cerrado && abiertos.length > 0 && <select className="tar-select cln-poner" aria-label="Poner un formulario" value="" disabled={poniendo} onChange={(e) => void ponerFormulario(e.target.value)}>
               <option value="" disabled>{poniendo ? 'Poniendo…' : 'Poner un formulario…'}</option>{abiertos.map((f) => <option key={f.id} value={f.id}>{f.nombre}</option>)}</select>}<span className="tar-gris" aria-live="polite">{que === 'tarea' && titulo ? `${fechaDeFila(vence)}, ${para === yo ? 'para ti' : `para ${persona?.nombre}`}` : ''}</span>
               <button type="submit" className="tar-boton principal" disabled={!texto.trim() || enviando || cerrado}>{enviando ? 'Un momento…' : modo.boton}</button></div>
           </div>
         )}
     </form>
   )
+}
+
+/** WAPL · Pasadas las 24 horas (o si nunca ha escrito), con una plantilla. */
+function PlantillaDeFicha({ cuenta, t, wa, hacer }: { cuenta: string; t: TarjetaCliente; wa: api.ConversacionDeFicha | undefined; hacer: Hacer }) {
+  if (!wa && !t.telefono) return <p className="cln-porque">Falta su teléfono: apúntalo en Datos y podrás escribirle.</p>
+  return <EscribirPlantilla cuenta={cuenta} destino={wa ? { conversacion: wa.id } : { registro: t.id }} nombre={t.nombre} telefono={wa?.contacto ?? t.telefono} hacer={hacer}
+    porque={wa?.ultima_entrada_at ? 'Han pasado más de 24 horas desde su último mensaje.' : 'Aún no te ha escrito por WhatsApp.'} />
 }

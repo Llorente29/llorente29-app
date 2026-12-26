@@ -403,9 +403,11 @@ export async function decirProveedor(invoiceId: string, supplierId: string): Pro
 }
 
 export async function proveedoresDeLaCuenta(accountId: string): Promise<{ id: string; nombre: string; nif: string | null }[]> {
-  const { data, error } = await tabla('supplier').select('id, name, tax_id').eq('account_id', accountId).is('archived_at', null).order('name')
-  if (error) throw new Error(`No se han podido leer los proveedores: ${error.message}`)
-  return ((data ?? []) as Fila[]).map((x) => ({ id: String(x.id), nombre: String(x.name), nif: typeof x.tax_id === 'string' ? x.tax_id : null }))
+  // La base devuelve como mucho 1.000 filas por petición: QBO tiene 5.185 proveedores y DEH (el 1.283.º) no salía,
+  // así que la ficha decía «Sin proveedor» y el alta no veía su NIF. Se leen todos, por páginas.
+  const filas = await leerTodas<Fila>((a, b) => tabla('supplier').select('id, name, tax_id').eq('account_id', accountId).is('archived_at', null)
+    .order('name').order('id').range(a, b), 'los proveedores')
+  return filas.map((x) => ({ id: String(x.id), nombre: String(x.name), nif: typeof x.tax_id === 'string' ? x.tax_id : null }))
 }
 
 export { urlDocumento }

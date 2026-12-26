@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1790-1",
+  "pr": 1790,
+  "fecha": "2026-12-26T17:39:44Z",
+  "producto": "sumied",
+  "apartado": "Plantillas de una asesoría, listas",
+  "frase": "122 trabajos en nueve áreas (IVA, nóminas, cuentas anuales, Renta…) con sus pasos y su plazo. Se añaden de una en una, por área o las habituales de golpe.",
+  "ruta": null
+ },
+ {
+  "id": "1790-2",
+  "pr": 1790,
+  "fecha": "2026-12-26T17:39:44Z",
+  "producto": "sumied",
+  "apartado": "Respuestas que repites",
+  "frase": "al contestar un correo o un WhatsApp, escribe «/» y elige. Pone el nombre del cliente y no deja mandarlo si falta un importe o una fecha.",
+  "ruta": null
+ }
+]

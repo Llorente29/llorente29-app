@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { diaYHora } from '@/lib/fechas'
 import * as canal from '@/modules/conta/crm/canal'
 import { abrirAltaWa } from '@/modules/conta/crm/whatsappAlta'
+import PlantillasWa from '@/modules/conta/crm/whatsapp/PlantillasWa'
 
 type Hacer = (f: () => Promise<string | void>) => Promise<boolean>
 const caja = { background: 'var(--s-superficie)', border: '1px solid var(--s-borde-decorativo)', borderRadius: 'var(--s-radio-bloque)', padding: 'var(--s-4)', display: 'grid', gap: 'var(--s-2)' } as const
@@ -75,6 +76,7 @@ export default function WhatsAppCanal({ cuenta, hacer, ocupado }: { cuenta: stri
           {reales.some((n) => n.estado === 'conectado') ? 'Conectar otro número o renovar' : 'Conectar WhatsApp'}
         </button>
       </div>
+      <PlantillasWa cuenta={cuenta} hacer={hacer} ocupado={ocupado} />
     </div>
   )
 }

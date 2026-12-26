@@ -1,6 +1,7 @@
 // Una base de mentira, en memoria, con lo justo para la pantalla de Embudos. Todo inventado (T11).
 import { totalDe, type LineaPresupuesto } from '@/modules/conta/crm/embudos/clientes/lineas'
 import { PASOS } from '@/modules/conta/crm/constituciones/modelo'
+import { conMeta, RPC_WA } from './whatsappInventado'
 import { CLIENTES, CONTACTOS, MENSAJES, RPC_BANDEJA } from './bandejaInventada'
 type Fila = Record<string, unknown>
 /** Escrita aquí y no importada: documento.ts acaba importando esta base, y la página se quedaría en blanco. */
@@ -98,8 +99,12 @@ const tablas: Record<string, Fila[]> = {
   conta_crm_archivo: [{ id: 'f2', objeto: 'registro', objeto_id: 'v4', nombre: 'Hoja_de_encargo_2026.pdf', ruta: 'c/registro/v4/2-Hoja.pdf', tipo_mime: 'application/pdf', bytes: 93000, subido_por: 'u1', creado_at: dia(-3), borrado_at: null },
     { id: 'f1', objeto: 'registro', objeto_id: 'v6', nombre: 'Propuesta de servicios.pdf', ruta: 'c/registro/v6/1-Propuesta.pdf', tipo_mime: 'application/pdf', bytes: 184000, subido_por: 'u1', creado_at: dia(-2), borrado_at: null }],
   conta_crm_tarea_plantilla: [
-    { id: 'pl1', account_id: 'c', nombre: 'Alta de autónomo', titulo: 'Alta de autónomo', dias_vence: 2, pide_aprobacion: true, subtareas: [], archivado_at: null, listas: [{ nombre: 'Alta', puntos: ['Revisar el formulario', 'Llamar para confirmar los datos', 'Pedir el certificado electrónico', 'Autorizar en Sistema RED', 'Alta en Hacienda, modelo 037', 'Alta en la Seguridad Social', 'Crear la ficha y guardar los documentos', 'Mandar la bienvenida'] }] },
-    { id: 'pl2', account_id: 'c', nombre: 'Alta de empleado', titulo: 'Alta de empleado', dias_vence: null, pide_aprobacion: false, subtareas: [], archivado_at: null, listas: [{ nombre: 'Alta', puntos: ['Contrato', 'Alta en la Seguridad Social', 'Contestar al cliente'] }] },
+    { id: 'pl1', account_id: 'c', creado_at: dia(-9), nombre: 'Alta de autónomo', titulo: 'Alta de autónomo', dias_vence: 2, pide_aprobacion: true, subtareas: [], archivado_at: null, listas: [{ nombre: 'Alta', puntos: ['Revisar el formulario', 'Llamar para confirmar los datos', 'Pedir el certificado electrónico', 'Autorizar en Sistema RED', 'Alta en Hacienda, modelo 037', 'Alta en la Seguridad Social', 'Crear la ficha y guardar los documentos', 'Mandar la bienvenida'] }] },
+    { id: 'pl2', account_id: 'c', creado_at: dia(-9), nombre: 'Alta de empleado', titulo: 'Alta de empleado', dias_vence: null, pide_aprobacion: false, subtareas: [], archivado_at: null, listas: [{ nombre: 'Alta', puntos: ['Contrato', 'Alta en la Seguridad Social', 'Contestar al cliente'] }] },
+  ],
+  conta_crm_respuesta: [
+    { id: 're1', account_id: 'c', nombre: 'Hemos recibido tu mensaje', area: 'General', texto: 'Hola {nombre}: lo hemos recibido. Te contestamos hoy mismo.\n\n{yo}, de {despacho}', cambiado_at: dia(-2), archivado_at: null },
+    { id: 're2', account_id: 'c', nombre: 'Importe del trimestre', area: 'Fiscal', texto: 'Hola {nombre}: el IVA de este trimestre sale a [importe] y se cobra el [día].', cambiado_at: dia(-5), archivado_at: null },
   ],
   conta_crm_regla: [{ id: 'rg1', account_id: 'c', objeto_id: 'o3', nombre: 'Si pasan 3 días sin respuesta, crear la tarea de llamar', activa: true, archivado_at: null, disparador: { tipo: 'dias_sin_actividad', dias: 3 }, condiciones: [{ campo: 'paso_id', op: 'igual', valor: 'v-propuesta_enviada' }], acciones: [{ tipo: 'crear_tarea', titulo: 'Llamar a {nombre}', dias_vence: 1, responsable: 'responsable' }] },
     { id: 'rg2', account_id: 'c', objeto_id: 'o3', nombre: 'Pedir el DNI y los datos fiscales', activa: true, archivado_at: null, disparador: { tipo: 'entra_paso', paso_id: 'n-pedir' }, condiciones: [], acciones: [{ tipo: 'crear_tarea', titulo: 'Pedir los datos fiscales a {nombre}', dias_vence: 0, responsable: 'responsable' }] },
@@ -290,6 +295,7 @@ const RPC: Record<string, (a: Fila) => unknown> = {
   conta_crm_cobro_ajuste_leer: ({ p_company }) => ({ encendido: p_company === 'e1' && !vacia, tarea_para: 'u4', tarea_para_nombre: 'Marta Supuesta', tarea_dias: 2, cambiado_at: null, cambiado_nombre: null, puede_cambiar: true }),
   conta_crm_cobranza_ajuste_leer: () => ({ encendida: true, dias_vence: 7, cambiado_at: null, puede_cambiar: true }),
 }
+Object.assign(RPC, RPC_WA)
 Object.assign(tablas, { conta_crm_canal_mensaje: MENSAJES, conta_crm_cliente_estado: CLIENTES, conta_crm_fuente: CONTACTOS })
 const valor = (f: Fila, k: string) => (k.startsWith('datos->>') ? (f.datos as Fila | undefined)?.[k.slice(8)] : f[k])
 function consulta(nombre: string) {
@@ -322,6 +328,7 @@ export const supabase = {
   from: consulta,
   rpc: async (nombre: string, a: Fila) => { if (p.has('lento') && nombre === 'conta_crm_cobro_ajuste_leer') await new Promise((r) => setTimeout(r, 3000)); if (p.has('mover') && nombre === 'conta_crm_mover') await new Promise((r) => setTimeout(r, 900)); try { return { data: RPC[nombre] ? RPC[nombre](a) : RPC_BANDEJA[nombre]?.(a) ?? null, error: null } } catch (e) { return { data: null, error: { message: (e as Error).message } } } },
   auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }), getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+  functions: { invoke: async (nombre: string, { body }: { body: Fila }) => ({ data: nombre === 'conta-crm-wa-plantillas' ? conMeta(body) : { ok: false, texto: 'Aquí no.' }, error: null }) },
   storage: { from: (cubo: string) => ({ upload: async (_: string, a: File) => { (window as unknown as { subidos: File[] }).subidos = [...((window as unknown as { subidos?: File[] }).subidos ?? []), a]; return { error: null } }, createSignedUrls: async () => ({ data: [], error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'http://base.invalid/x?token=a.b.c' }, error: null }), download: async () => ({ data: cubo === 'company-logos' ? await logotipo() : new Blob(['pdf inventado']), error: null }) }) },
   channel: () => { const x = { on: () => x, subscribe: () => x, unsubscribe: () => undefined }; return x }, removeChannel: () => undefined,
 }

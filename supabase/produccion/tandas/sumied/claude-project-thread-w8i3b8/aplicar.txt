@@ -1,0 +1,13 @@
+# FRANGO 2026 · 20 facturas de compra que estaban en Drive (26/12). Rama claude/project-thread-w8i3b8. Se ensaya y se aplica desde main, antes de fusionar.
+#   2010  DATOS de Frango: 20 facturas de octubre y noviembre (459,46), cada una con su asiento y su pago en efectivo contra la 55500002.
+#         AÑADE su tabla de registro. AUTORIZO con su nombre. Salen solos a ERP10 al minuto.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/frango-drive-w8i3b8.sql
+supabase/migrations/20261226T2010_w8i3b8_frango_facturas_de_drive.sql
+sin-vuelta-atras: supabase/migrations/20261226T2010_w8i3b8_frango_facturas_de_drive.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace con otro asiento.
+esperado: frango-drive-w8i3b8 · facturas pagadas de esos proveedores = 20
+esperado: frango-drive-w8i3b8 · su total = 459.46
+esperado: frango-drive-w8i3b8 · su IVA = 49.48
+esperado: frango-drive-w8i3b8 · efectivo pendiente de justificar (55500002) = 68123.75
+esperado: frango-drive-w8i3b8 · lo que se les debe = como antes
+esperado: frango-drive-w8i3b8 · caja (570) = como antes

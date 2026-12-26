@@ -9,6 +9,8 @@
 //
 // Una cuenta de demostración no manda nada (la puerta de las demos, DM1).
 // Lo despiertan conta_crm_mandar_mensaje (al momento) y el repaso de cada minuto (si algo se quedó).
+// WAPL · Una plantilla con huecos con nombre va con el nombre de cada uno: lo monta cuerpoDeEnvio, que vive en la carpeta del
+// webhook. Un cambio allí no despliega esta sola: hay que tocarla en el mismo PR.
 // En ningún registro va el token ni el texto de un mensaje.
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'

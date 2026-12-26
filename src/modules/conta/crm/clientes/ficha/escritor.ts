@@ -4,7 +4,8 @@
 // la cabecera): el modo y el evento. Aparte del componente (react-refresh: un fichero de componentes solo exporta componentes).
 export type Pestana = 'nota' | 'wa' | 'correo' | 'llamada' | 'tarea'
 export const EVENTO_ESCRIBIR = 'f4:escribir'
-/** Abre el escritor plegado en ese modo y pone el cursor en la caja. */
-export const abrirEscritor = (modo: Pestana) => window.dispatchEvent(new CustomEvent<Pestana>(EVENTO_ESCRIBIR, { detail: modo }))
+export interface AbrirEscritor { modo: Pestana; dato?: string }
+/** Abre el escritor plegado en ese modo y pone el cursor en la caja. Con «dato», a ese teléfono. */
+export const abrirEscritor = (modo: Pestana, dato?: string) => window.dispatchEvent(new CustomEvent<AbrirEscritor>(EVENTO_ESCRIBIR, { detail: { modo, dato } }))
 /** Un destinatario de WhatsApp o correo: el de la ficha y sus personas de contacto (telefonoDe / correoDe, regla 30). */
 export interface Destinatario { clave: string; nombre: string; dato: string }

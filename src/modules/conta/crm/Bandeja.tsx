@@ -33,11 +33,15 @@ import { nombresDeEtiqueta,
 import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
 import { conFirma, firmaDe, SEPARADOR } from '@/modules/conta/crm/firmaModelo'
 import { Adjuntos, MarcoCorreo, TextoPlano } from '@/modules/conta/crm/correoPiezas'
+import PonerRespuesta from '@/modules/conta/crm/plantillas/PonerRespuesta'
+import { fraseSinEscribir, sinEscribir } from '@/modules/conta/crm/plantillas/respuestas'
 import { conBorrador, guardarBorrador, leerBorradorEntero, quitarBorrador, type Almacen } from '@/modules/conta/crm/borradorModelo'
 import { AvisoEnvio } from '@/modules/conta/crm/envioDeshacer'
 import { useEnvioConDeshacer, type Pendiente, type Programar } from '@/modules/conta/crm/envioDeshacerHook'
 import { aTodos, errorCopias, partirDirecciones, textoCopias } from '@/modules/conta/crm/copiasModelo'
 import AjustesCorreo from '@/modules/conta/crm/AjustesCorreo'
+import EscribirPlantilla from '@/modules/conta/crm/whatsapp/EscribirPlantilla'
+import { dejaWhatsApp } from '@/modules/conta/crm/embudos/clientes/modelo'
 import Comentarios from '@/modules/conta/crm/comentarios/Comentarios'
 import * as tareas from '@/modules/conta/crm/tareas/api'
 import { estaAbierta, trozosConMenciones } from '@/modules/conta/crm/tareas/modelo'
@@ -102,7 +106,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const [colaF, setColaF] = useState<string | null>(null)
   // CRM12 · ?conversacion=<id> la abre (lo usa «Hoy»).
   const [sel, setSel] = useState<string | null>(() => new URLSearchParams(window.location.search).get('conversacion'))
-  const [ajustes, setAjustes] = useState(false)
+  const [ajustes, setAjustes] = useState(() => new URLSearchParams(window.location.search).has('ajustes'))  // WAPL · ?ajustes=whatsapp los abre
   // La vuelta de Google (al conectar un correo) trae ?correo=…&texto=…: se dice una vez y se quita de la dirección.
   const [tostada, setTostada] = useState<{ ok: boolean; texto: string } | null>(() => {
     const r = new URLSearchParams(window.location.search).get('correo')
@@ -533,6 +537,9 @@ function Conversacion(props: {
     setGuardado(guardarBorrador(almacen, cuenta, c.id, v, Date.now(), { cc: nuevoCc, cco: nuevoCco }))
     if (habia !== hayAlgo(v, nuevoCc, nuevoCco)) alBorrador()
   }
+  // CRMP1 · Lo que la respuesta puesta traía por escribir («[importe]»): sin escribirlo no se manda.
+  const [trajo, setTrajo] = useState<string[]>([])
+  const [avisoEscribir, setAvisoEscribir] = useState<string | null>(null)
   const hilo = useRef<HTMLDivElement>(null)
 
   const ultimo = msgs[msgs.length - 1]?.id
@@ -606,6 +613,8 @@ function Conversacion(props: {
   const enviar = () => {
     const t = texto.trim()
     if (!t || ocupado || errCopias) return
+    const falta = fraseSinEscribir(sinEscribir(t, trajo))
+    if (falta) { setAvisoEscribir(falta); responder.current?.focus(); return }
     // CRM P3 · Como Gmail: sale a los DESHACER_SEGUNDOS, con «Deshacer» a la vista. Hasta entonces no se ha mandado nada.
     const final = conFirma(t, firma)
     const copias = c.canal === 'correo' ? { cc: listaCc, cco: listaCco } : { cc: [], cco: [] }
@@ -621,7 +630,7 @@ function Conversacion(props: {
       },
     })
     quitarBorrador(almacen, cuenta, c.id)
-    setTexto(''); setCc(''); setCco(''); setVerCc(false); setVerCco(false)
+    setTexto(''); setTrajo([]); setCc(''); setCco(''); setVerCc(false); setVerCco(false)
     setGuardado(false)
     alBorrador()
   }
@@ -714,11 +723,14 @@ function Conversacion(props: {
         </div>
         {modo === 'nota' ? (
           <Comentarios cuenta={cuenta} objeto="conversacion" id={c.id} personas={personas} yo={yo} variante="nota" sinLista />
-        ) : !c.registro_id ? (
+        ) : !c.registro_id && !(c.canal === 'whatsapp' && c.cliente_nombre) ? (
           <div className="bdj-aviso" data-tono="info">
             {c.cliente_nombre ? `Es ${c.cliente_nombre}, cliente del despacho. ` : 'Quien escribe aún no tiene ficha. '}
             Para contestar desde Nexo, crea su ficha o pégalo a una (a la derecha). Así la respuesta queda en su historial.
           </div>
+        ) : c.canal === 'whatsapp' && !dejaWhatsApp(c.ultima_entrada_at, new Date()) ? (
+          <EscribirPlantilla cuenta={cuenta} destino={{ conversacion: c.id }} nombre={c.nombre ?? c.ficha_titulo ?? c.cliente_nombre ?? c.contacto} telefono={c.contacto} hacer={hacer} alAjustes={alAjustes}
+            porque={c.ultima_entrada_at ? 'Han pasado más de 24 horas desde su último mensaje.' : 'Aún no te ha escrito por WhatsApp.'} />
         ) : (
           <>
             <div className="bdj-responder-para">
@@ -752,7 +764,7 @@ function Conversacion(props: {
               </label>
             )}
             {errCopias && <div className="bdj-copia-error" role="alert">{errCopias}</div>}
-            <textarea ref={responder} value={texto} onChange={(e) => escribir(e.target.value)} placeholder={`Escribe a ${c.nombre ?? c.contacto}…`}
+            <textarea ref={responder} value={texto} onChange={(e) => { escribir(e.target.value); setAvisoEscribir(null) }} placeholder={`Escribe a ${c.nombre ?? c.contacto}…`}
               aria-label="Tu respuesta"
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar() } }} />
             {c.canal === 'correo' && firmaQ.data !== undefined && (firma ? (
@@ -767,7 +779,9 @@ function Conversacion(props: {
                   : 'La pone quien puede cambiar los ajustes de Nexo.'}
               </div>
             ))}
+            {avisoEscribir && <div className="bdj-copia-error" role="alert">{avisoEscribir}</div>}
             <div className="bdj-responder-pie">
+              <PonerRespuesta cuenta={cuenta} nombre={c.nombre ?? c.ficha_titulo} texto={texto} caja={responder} alPoner={(v, por) => { escribir(v); setTrajo((x) => [...x, ...por]); setAvisoEscribir(null) }} />
               <span>
                 {guardado && <span className="bdj-guardado" role="status">Borrador guardado · </span>}
                 {c.canal === 'correo' ? 'Sale en el mismo hilo, con tu respuesta en el historial de la ficha.' : 'Se apunta en el historial de la ficha.'}
