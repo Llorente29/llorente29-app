@@ -11,7 +11,7 @@
 // lo dice en palabras («Aún sin dato: …»).
 
 import { figura } from '../vista'
-import { euros, reciboDelMes } from '../../../../../supabase/functions/_shared/tarifa/precio'
+import { euros, reciboDelMes, type Objetivo } from '../../../../../supabase/functions/_shared/tarifa/precio'
 import { catalogoYAsignaciones } from '../../../../../supabase/functions/_shared/cobro/datos'
 import { SE_COBRA, SIN_EMPRESA, type CargoDeGoCardless, type FilaDeCliente, type Situacion } from '../../../../../supabase/functions/_shared/tarifa/lista'
 import { cargosParaDeuda, cifrasDeCuotas, notasDelCobro, suscripcionesConNotas, delCobro, fraseDiferencia, nombreDelMes, mesAnterior, noCobrado, recibosDeLaEmpresa, cruceDelBanco, type CifrasDeCuotas, type NoCobrado } from '../../../../../supabase/functions/_shared/tarifa/cifras'
@@ -259,7 +259,9 @@ export interface ModeloFicha {
   cobros: { fecha: string; importe: string; estado: string; tono: Tono; factura: FacturaDelCobro }[]
   mandato: { texto: string; tono: Tono } | null
   devoluciones12: number
-  servicios: { texto: string; detalle: string; importe: string; lineaId: string | null; servicioId: string | null; tieneNiveles: boolean; especial: boolean }[]
+  servicios: { texto: string; detalle: string; importe: string; lineaId: string | null; servicioId: string | null; tieneNiveles: boolean; especial: boolean
+    /** De qué es su precio (servicio, nivel o paquete). Con importe propio en su línea, el servicio lleva «#línea»: no sale de la tarifa. */
+    objetivo: Objetivo }[]
   sueltos: { texto: string; importe: string }[]
   /** Lo de «Pendiente de revisar» de este cliente, vigente. */
   pendientes: { id: string; tipo: string; porque: string }[]
@@ -352,7 +354,7 @@ export function modeloFicha(d: DatosClientes, suyo: DatosFicha, empresas: readon
       detalle: `${palabra}${(l?.trabajadores !== null && l?.trabajadores !== undefined) || / al año/.test(l?.cuenta ?? '') ? ` · ${l!.cuenta}` : ''} · desde ${mesCorto(a.desde)}`,
       importe: l?.importeCent == null ? '—' : euros(l.importeCent),
       lineaId: a.objetivo.tipo === 'paquete' ? null : a.id.replace(/^linea:/, ''), servicioId,
-      tieneNiveles: !!servicioId && catalogo.niveles.some((n) => n.servicioId === servicioId), especial: l?.dePrecio === 'especial',
+      tieneNiveles: !!servicioId && catalogo.niveles.some((n) => n.servicioId === servicioId), especial: l?.dePrecio === 'especial', objetivo: a.objetivo,
     }
   })
   const sueltos = d.asignaciones.filter((a) => a.tipo === 'suelto' && String(a.cliente_id) === clienteId && a.empresa_id === e && mesDe(a.desde) >= mes)

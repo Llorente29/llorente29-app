@@ -5,7 +5,6 @@
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Check, CircleAlert, TriangleAlert } from 'lucide-react'
-import CuotaAprobada from '@/modules/conta/crm/clientes/ficha/CuotaAprobada'
 import BotonesArreglo from '@/modules/conta/crm/clientes/ficha/BotonesArreglo'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import { Esqueleto, Tarjeta } from '@/modules/conta/crm/clientes/ficha/piezas'
@@ -17,7 +16,7 @@ import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones
 const Dato = ({ k, children }: { k: string; children: React.ReactNode }) => <div><dt>{k}</dt><dd>{children}</dd></div>
 const Vacio = ({ t }: { t: string }) => <span className="fc-serv-detalle">{t}</span>
 
-function Ficha({ f, mes, cuenta, alHecho }: { f: FichaCobro; mes: string; cuenta: string; alHecho: (frase: string) => void }) {
+function Ficha({ f, mes, alHecho }: { f: FichaCobro; mes: string; alHecho: (frase: string) => void }) {
   const chip = chipEstado(f, mes)
   const pag = f.pagador
   return (
@@ -33,7 +32,6 @@ function Ficha({ f, mes, cuenta, alHecho }: { f: FichaCobro; mes: string; cuenta
         <Dato k="Factura por correo a">{f.correo ?? <Vacio t="Sin correo" />}</Dato>
         <Dato k="Tipo de cliente">{f.tipo_dicho ? tipoTexto(f) : <Vacio t={f.tipo ? tipoTexto(f) : 'Sin decir'} />}</Dato>
       </dl>
-      {f.empresa_id && <CuotaAprobada cuenta={cuenta} partyId={f.party_id} empresaId={f.empresa_id} mes={mes} />}
       {f.nota && (
         <table className="fc-tabla fc-asi-nota" aria-label={`Nota de ${mesCorto(mes)}`}>
           <caption>Nota de {mesCorto(mes)}</caption>
@@ -76,5 +74,5 @@ export default function AsiSeCobra({ ctx }: { ctx: ContextoFicha }) {
   if (q.isError) return <p className="eq-error" role="alert">{(q.error as Error).message}</p>
   const aviso = hecho ? <p className="fc-asi-hecho" role="status">{hecho}</p> : null
   if (!q.data || q.data.length === 0) return hecho ? <Tarjeta titulo="Así se le cobra">{aviso}</Tarjeta> : null
-  return <>{aviso}{q.data.map((f) => <Ficha key={f.party_id + f.emite} f={f} mes={mes} cuenta={ctx.cuenta ?? ''} alHecho={alHecho} />)}</>
+  return <>{aviso}{q.data.map((f) => <Ficha key={f.party_id + f.emite} f={f} mes={mes} alHecho={alHecho} />)}</>
 }

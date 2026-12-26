@@ -71,11 +71,11 @@ async function iconosEnCirculo(page: Page) {
     expect(f.contorno, 'con contorno').not.toBe('none')
   }
 }
-/** El total de «Lo contratado» es la suma de sus filas (también con una fila de ajuste). Contratado vive en «Más», que no
- *  pinta nada hasta que se abre: se llega por «N servicios» de la cabecera (ir('contratado'), que la despliega) y se vuelve a
+/** El total de «Lo contratado» es la suma de sus filas (también con una fila de ajuste). Contratado vive en «Datos y contrato»,
+ *  que no pinta nada hasta que se abre: se llega por «Ver el detalle» de la derecha (que la despliega) y se vuelve a
  *  Actividad (la foto se saca allí). */
 async function totalEsLaSuma(page: Page) {
-  await page.locator('.f4-equipo').getByRole('button', { name: /^\d+ servicios?$/ }).click()
+  await page.getByLabel('Contratado', { exact: true }).getByRole('button', { name: 'Ver el detalle' }).click()
   const tabla = page.locator('table[aria-label="Lo contratado"]')
   await expect(tabla).toHaveCount(1, { timeout: 30_000 })
   const cent = (t: string) => Math.round(Number(t.replace(/[^\d,-]/g, '').replace(',', '.')) * 100)
@@ -95,7 +95,7 @@ async function abrirFicha(page: Page, nombre: string) {
   await expect(enlace).toBeVisible({ timeout: 30_000 })
   await enlace.click()
   await expect(page.getByRole('heading', { name: nombre, level: 1 })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByLabel('Cifras del cliente').getByRole('button', { name: /^Al mes/ })).not.toContainText('…', { timeout: 30_000 })
+  await expect(page.getByLabel('Cifras del cliente').getByRole('button', { name: /^Próximo cobro/ })).not.toContainText('…', { timeout: 30_000 })
 }
 /** D1 · Las cifras de la cabecera a 15 px (al menos 14) y sin cortarse. */
 async function cifrasEnteras(page: Page) {
@@ -107,28 +107,28 @@ async function cifrasEnteras(page: Page) {
     expect(m.cabe, `«${m.texto}» se corta`).toBe(true)
   }
 }
-/** En cuántas filas van las cuatro cifras (revisión 2: en fila; 2×2 solo si la columna mide menos de 260 px). */
+/** En cuántas filas van las cinco cifras. */
 async function filasDeCifras(page: Page): Promise<number> {
   const tops = await page.locator('.f4-cifras .f4-cifra').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().top)))
   return new Set(tops).size
 }
-/** Revisión 2 (20/12) · A 1920 la columna izquierda mide 300 px y la maqueta pone las cuatro EN FILA (los importes con
- *  céntimos, compactos: «310 €»). Con la ventana estrecha (una sola columna ancha), también en fila. En los dos casos, a
- *  15 px, sin cortarse y sin salirse a lo ancho. */
+/** Las cinco en una fila en el ordenador y en dos en tableta: sin cortarse y sin salirse a lo ancho. */
 async function cifrasEnLosDosAnchos(page: Page) {
   await cifrasEnteras(page)
   expect(await filasDeCifras(page)).toBe(1)
   await page.setViewportSize({ width: 800, height: ALTO })
   await page.waitForTimeout(300)
   await cifrasEnteras(page)
-  expect(await filasDeCifras(page)).toBe(1)
+  expect(await filasDeCifras(page)).toBe(2)
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true)
   await page.setViewportSize({ width: ANCHO, height: ALTO })
   await page.waitForTimeout(300)
 }
 /** «Ver como» arranca en «Todo» (C7). */
 async function verComoTodo(page: Page) {
-  await expect(page.getByRole('button', { name: 'Ver como: Todo' })).toBeVisible()
+  await page.getByRole('button', { name: 'Más acciones' }).click()
+  await expect(page.getByRole('menuitemradio', { name: 'Todo' })).toHaveAttribute('aria-checked', 'true')
+  await page.keyboard.press('Escape')
 }
 async function oscuro(page: Page) {
   await page.locator('.crm-piel').first().evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
@@ -172,12 +172,8 @@ test('ficha v4 con datos reales · recién importado: una cifra, Contratado por 
   await entrarComo(page, CUENTA_A.email)
   await abrirFicha(page, A_NOMBRE)
 
-  // «Al mes» y el total de Contratado son UNA cifra: 3 × 45 + 6 × 24,20 + 3 × 9,90 = 309,90 € (sin nota de cargo: las cuotas).
-  // En la cabecera, compacta («310 €», revisión 2 · g) con el exacto en el title y en su nombre accesible.
-  const alMes = page.getByLabel('Cifras del cliente').getByRole('button', { name: /^Al mes: 309,90 €/ })
-  await expect(alMes).toContainText('310 €')
-  await expect(alMes).toHaveAttribute('title', /^309,90 € · /)
-  // Revisión 3 · El panel Contratado lo escribe igual que la cabecera («310 €/mes»), con el exacto en el title.
+  // Lo que paga al mes, en Contratado: 3 × 45 + 6 × 24,20 + 3 × 9,90 = 309,90 € (sin nota de cargo: las cuotas).
+  // Revisión 3 · El panel Contratado lo escribe redondo («310 €/mes»), con el exacto en el title.
   const contratado = page.getByLabel('Contratado', { exact: true })
   await expect(contratado.locator('.f4-contratado-total')).toHaveText('310 €/mes')
   await expect(contratado.locator('.f4-contratado-total')).toHaveAttribute('title', /^309,90 €\/mes/)
@@ -248,7 +244,6 @@ test('ficha v4 con datos reales · lleno como la maqueta: 185 €/mes, retenció
   await entrarComo(page, CUENTA_A.email)
   await abrirFicha(page, B_NOMBRE)
 
-  await expect(page.getByLabel('Cifras del cliente').getByRole('button', { name: /^Al mes/ })).toContainText('185')
   const contratado = page.getByLabel('Contratado', { exact: true })
   await expect(contratado).toContainText('185')
   await expect(contratado.getByText('Servicios Contables - Fiscal')).toHaveCount(1)
@@ -257,14 +252,17 @@ test('ficha v4 con datos reales · lleno como la maqueta: 185 €/mes, retenció
   await expect(page.locator('.f4-personas')).toContainText('Luis Ficticio')
   await expect(page.getByText(/Cliente desde abr 2019/)).toBeVisible()
   // Los datos de la maqueta, cada uno por su etiqueta (D2)
+  await page.getByRole('tab', { name: /^Datos y contrato/ }).click()
   const datos = page.getByLabel('Datos del cliente')
   await expect(datos.locator('[data-dato="forma_cobro"]')).toContainText('Domiciliación', { timeout: 30_000 })
   await expect(datos.locator('[data-dato="retencion"]')).toContainText(/7 ?%/)
   await expect(datos.locator('[data-dato="iva"]')).toContainText('21 %')
   await expect(datos.locator('[data-dato="certificado"]')).toContainText(/Sello electrónico · (caduca|caducó) el/)
   await expect(datos.locator('dt').first()).toHaveText('Razón social')
+  await page.getByRole('tab', { name: /^Actividad/ }).first().click()
   // Las dos sugeridas de la maqueta: sus dos trámites de Bitrix24 que van al día
-  await expect(page.locator('.f4-sug')).toHaveCount(alDiaB.length, { timeout: 30_000 })
+  // (cerca de un vencimiento sale además «Preparar el 111…»: depende del día, no se cuenta).
+  await expect(page.locator('.f4-sug').filter({ hasNotText: /Preparar el \d{3}/ })).toHaveCount(alDiaB.length, { timeout: 30_000 })
   for (const t of alDiaB) await expect(page.locator('.f4-sug', { hasText: t.titulo })).toHaveCount(1)
   // GoCardless no mete a la propia empresa como persona de contacto (D5)
   await expect(page.locator('.f4-personas')).not.toContainText('Talleres Levante')

@@ -42,13 +42,25 @@ export const CUENTA_A = enCarril('c01a0000-0000-4000-8000-00000000000a', CARRIL)
 const CORREO = correoDelCarril('a.admin@prueba.folvy.test', CARRIL)
 const CLAVE_STORAGE = 'sb-oseymswjlzplqoxrfjzi-auth-token'
 
-async function sesion() {
+async function entrar() {
   const r = await fetch(`${URL_SUPA}/auth/v1/token?grant_type=password`, {
     method: 'POST', headers: { apikey: ANON, 'Content-Type': 'application/json' },
     body: JSON.stringify({ email: CORREO, password: CLAVE }),
   })
   if (!r.ok) throw new Error(`No se pudo entrar: HTTP ${r.status}`)
   return await r.json()
+}
+
+// El guion está escrito para las pantallas del menú de antes, y el de serie es ya el nuevo (#1759): la persona de
+// prueba (la del carril, de usar y tirar) lo elige en su perfil, y se vuelve a entrar para que la sesión lo lleve.
+async function sesion() {
+  const s = await entrar()
+  const r = await fetch(`${URL_SUPA}/auth/v1/user`, {
+    method: 'PUT', headers: { apikey: ANON, Authorization: `Bearer ${s.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ data: { sumied_menu: 'antes' } }),
+  })
+  if (!r.ok) throw new Error(`No se pudo elegir el menú de antes: HTTP ${r.status}`)
+  return await entrar()
 }
 
 async function contexto(navegador, s, conVideo) {

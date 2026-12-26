@@ -1,14 +1,16 @@
-// FD5 · Sección «Cobros y facturas» (§4.7), SOLO LECTURA. Cómo paga, próximos cargos, cobrado por mes (con filtro) y facturas.
-// TE2: el botón «Trabajo extra» apunta un cobro suelto (no cobra: entra en la nota del mes). Ningún botón cobra, envía enlaces ni cambia la forma de pago: eso se hace desde Cobros (otra cuenta lleva emisión y cobros).
+// La pestaña Cobros de la ficha, en el orden en que se usa: el próximo cobro (con lo que se puede hacer con él), su tarifa,
+// los cobros puntuales, las entregas a cuenta, cómo paga (con la comprobación del ciclo) y lo ya cobrado y facturado.
+// Aquí nada cobra: apuntar, cambiar un precio o dejar un mes fuera solo cambia lo que saldrá en la nota, que se aprueba aparte.
 // Las cifras salen del mismo sitio que las de arriba: «Debe» = fila.debeCent (G04), próximos cargos = ResumenCobros.cargos.
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { Chip, type TonoChip } from '@/modules/conta/crm/piel/Piel'
 import { rutaClienteGestoria } from '@/config/navegacion'
 import { Esqueleto, Tarjeta, TablaFicha, VacioConAccion } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { Recibos } from '@/modules/conta/crm/clientes/ficha/LoQuePaga'
 import { diaCorto } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import TrabajoExtra from '@/modules/conta/crm/clientes/ficha/TrabajoExtra'
+import ProximoCobro from '@/modules/conta/crm/clientes/ficha/cobrar/ProximoCobro'
+import SuTarifa from '@/modules/conta/crm/clientes/ficha/cobrar/SuTarifa'
 import EntregasACuenta from '@/modules/conta/crm/clientes/ficha/EntregasACuenta'
 import AsiSeCobra from '@/modules/conta/crm/clientes/ficha/AsiSeCobra'
 import { useCobrosFicha } from '@/modules/conta/crm/clientes/ficha/datosCobrosFicha'
@@ -62,6 +64,8 @@ export default function SeccionCobros({ ctx }: { ctx: ContextoFicha }) {
   const hoy = hoyEnMadrid(ctx.ahora)
   const extra = useCobrosFicha(ctx.cuenta, ctx.partyId, hoy)
   const [mes, setMes] = useState<string | null>(null)
+  const [anadiendo, setAnadiendo] = useState(false)
+  const anadir = () => { setAnadiendo(true); window.setTimeout(() => document.getElementById('f4-puntuales')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 0) }
   const m = ctx.paga.data ?? null
   const cargando = !ctx.cobros && ctx.paga.isLoading
   const cargos = ctx.resumen?.cargos ?? []
@@ -81,16 +85,20 @@ export default function SeccionCobros({ ctx }: { ctx: ContextoFicha }) {
   const nombreMes = barras.find((b) => b.clave === mes)?.etiqueta ?? null
   return (
     <div className="fc-cobros">
-      <AsiSeCobra ctx={ctx} />
-      <TrabajoExtra cuenta={ctx.cuenta} partyId={ctx.partyId} empresa={m?.fila.empresaId ?? null} />
-      <EntregasACuenta cuenta={ctx.cuenta} partyId={ctx.partyId} empresa={m?.fila.empresaId ?? null} hoy={hoy} />
-      <p className="fc-solo-lectura">Solo lectura. Enviar enlaces de pago, cobrar o cambiar la forma de pago{' '}<Link to={aCobros}>se hace desde Cobros</Link>.</p>
-      {estado && (
+      {estado?.tono === 'mal' && (
         <div className="fc-estado-cobros" role="status">
-          <Chip tono={estado.tono === 'mal' ? 'rojo' : 'verde'}>{estado.texto}</Chip>
+          <Chip tono="rojo">{estado.texto}</Chip>
           <span className="fc-estado-detalle">{m && m.fila.devueltos.length > 0 ? `${m.fila.devueltos.length} ${m.fila.devueltos.length === 1 ? 'recibo devuelto' : 'recibos devueltos'} sin cobrar por otra vía` : 'Ningún recibo devuelto pendiente'}</span>
         </div>
       )}
+      <ProximoCobro ctx={ctx} alAnadir={anadir} />
+      <SuTarifa ctx={ctx} />
+      <div id="f4-puntuales">
+        <Tarjeta titulo="Cobros puntuales">
+          <TrabajoExtra cuenta={ctx.cuenta} partyId={ctx.partyId} empresa={m?.fila.empresaId ?? null} abierto={anadiendo} alAbrir={setAnadiendo} />
+        </Tarjeta>
+      </div>
+      <EntregasACuenta cuenta={ctx.cuenta} partyId={ctx.partyId} empresa={m?.fila.empresaId ?? null} hoy={hoy} />
       {sinGc ? (
         <Tarjeta titulo="Cómo paga"><VacioConAccion texto="No paga por domiciliación." accion={{ etiqueta: 'Verlo en Cobros', a: aCobros }} /></Tarjeta>
       ) : (
@@ -120,6 +128,7 @@ export default function SeccionCobros({ ctx }: { ctx: ContextoFicha }) {
           </Tarjeta>
         </div>
       )}
+      <AsiSeCobra ctx={ctx} />
       <Tarjeta titulo="Cobrado por mes" sub={subBarras(barras)} sinCuerpo pie={m ? pieBarras(barras) : undefined}>
         {cargando ? <div className="fc-tarjeta-cuerpo"><Esqueleto filas={3} etiqueta="Cargando lo cobrado…" /></div>
           : barras.every((b) => b.recibos === 0) ? <div className="fc-tarjeta-cuerpo"><VacioConAccion texto="Sin cobros en los últimos 12 meses." /></div>

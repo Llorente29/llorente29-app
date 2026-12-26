@@ -35,7 +35,7 @@ test('relaciones en la ficha: apuntar una a mano y quitarla', async ({ page }, i
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
 
-  await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
+  await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}?s=personas`)
   await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
   const panel = page.getByRole('region', { name: 'Relaciones', exact: true })
   await panel.getByRole('button', { name: 'Relacionar con otra persona o empresa' }).click()

@@ -82,8 +82,6 @@ export interface CifraFicha {
   leer: (ctx: ContextoFicha) => { valor: string; sub: string; tono?: 'bien' | 'mal'; vacio?: boolean; barras?: { alto: number; tono: 'bien' | 'mal' | 'neutro' }[] } | null
   /** Id de la sección a la que lleva. */
   irA?: string
-  /** NC1 · Si la cifra abre un panel lateral en vez de llevar a una sección: su id (la ficha sabe pintarlo). */
-  panel?: 'proximo_cobro' | 'ultima_factura'
 }
 
 export interface ContenidoAviso { tono: 'rojo' | 'ambar'; titulo: string; texto?: string; origen?: string; botones?: { etiqueta: string; hacer: (ctx: ContextoFicha) => Promise<string> | void; secundario?: boolean }[] }

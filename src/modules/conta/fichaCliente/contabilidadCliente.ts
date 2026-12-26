@@ -8,14 +8,12 @@
 
 import type { EmpresaResumen } from '@/modules/conta/empresa/contexto'
 import type { Pendientes } from '@/modules/conta/lib/cifrasLibro'
-import type { HechoDesdeAyer } from '@/modules/conta/services/inicioService'
 import { TRABAJOS, numeroEs, pluralEs, type ClaveTrabajo } from '@/modules/conta/hoy/hoyDespacho'
 import { NOMBRE_TIPO, TIPOS_BANDEJA, itemsDe, type BandejaEmpresa, type ItemBandeja, type TipoBandeja } from '@/modules/conta/bandeja/bandeja'
 
 /** Lo leído de un cliente. null en una parte: no se ha podido leer. */
-export interface LeidoCliente {
+export interface TrabajoCliente {
   pendientes: Pendientes | null
-  hecho: HechoDesdeAyer | null
   bandeja: BandejaEmpresa
 }
 
@@ -73,7 +71,7 @@ function quienDe(tipo: TipoBandeja, total: number, listas: number): string {
  * lo ya aprobado en esta pantalla (`fuera`); lo que necesita a la persona, con conta_pendientes. Lo que no se ha podido
  * leer va en `sinLeer`, con su nombre: nunca pasa por «nada pendiente».
  */
-export function filasDelCliente(l: LeidoCliente, fuera: ReadonlySet<string> = new Set()): { filas: FilaCliente[]; sinLeer: string[] } {
+export function filasDelCliente(l: TrabajoCliente, fuera: ReadonlySet<string> = new Set()): { filas: FilaCliente[]; sinLeer: string[] } {
   const filas: FilaCliente[] = []
   const sinLeer: string[] = []
   for (const t of TRABAJOS) {

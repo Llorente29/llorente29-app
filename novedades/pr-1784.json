@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1784-1",
+  "pr": 1784,
+  "fecha": "2026-12-26T13:20:15Z",
+  "producto": "sumied",
+  "apartado": "La ficha del cliente, nueva",
+  "frase": "Quién es, lo que debe, lo que vence y sus tareas, a la vista sin buscar.",
+  "ruta": "/conta/crm/clientes"
+ },
+ {
+  "id": "1784-2",
+  "pr": 1784,
+  "fecha": "2026-12-26T13:20:15Z",
+  "producto": "sumied",
+  "apartado": "Sus cobros, en la ficha",
+  "frase": "El próximo cobro, su tarifa y los cobros puntuales en la misma pestaña, y se cambian ahí.",
+  "ruta": "/conta/crm/clientes"
+ }
+]

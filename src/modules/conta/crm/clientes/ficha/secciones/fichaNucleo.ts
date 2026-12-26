@@ -47,13 +47,13 @@ registrarSeccion({ id: 'actividad', titulo: 'Actividad', modulo: 'nucleo', roles
 
 // NC1 · «Paga al mes» y «Próximo cobro» salen de la NOTA DE CARGO, no de las suscripciones antiguas de GoCardless (que se
 // pausan a partir del 4/01): pinchadas, abren su panel lateral (PanelNota.tsx), con la ficha detrás.
-registrarCifra({ id: 'paga', etiqueta: 'Paga al mes', orden: 10, panel: 'ultima_factura',
+registrarCifra({ id: 'paga', etiqueta: 'Paga al mes', orden: 10,
   leer: (c) => {
     const n = c.nota
     if (!n?.data) return n?.isError ? { valor: 'No se ha podido leer', sub: (n.error as Error).message, vacio: true } : { valor: '…', sub: 'Cargando la nota de cargo' }
     return n.data.cifraPaga
   } })
-registrarCifra({ id: 'proximo_cobro', etiqueta: 'Próximo cobro', orden: 20, panel: 'proximo_cobro',
+registrarCifra({ id: 'proximo_cobro', etiqueta: 'Próximo cobro', orden: 20,
   leer: (c) => {
     const n = c.nota
     if (!n?.data) return n?.isError ? { valor: 'No se ha podido leer', sub: (n.error as Error).message, vacio: true } : { valor: '…', sub: 'Cargando la nota de cargo' }

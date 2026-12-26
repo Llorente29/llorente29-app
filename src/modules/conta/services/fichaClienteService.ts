@@ -3,13 +3,13 @@
 // Sumied (21/12) · Lo que lee la sección «Contabilidad» de la ficha del cliente (fichaCliente/SeccionContabilidad.tsx): el
 // camino entre la ficha del CRM y la empresa de contabilidad (conta_despacho_empresa, unidos en UC2) y lo de UNA empresa,
 // con las mismas lecturas que Hoy (conta_pendientes, lo hecho desde ayer) y la Bandeja (leerBandeja). Nada nuevo en la base.
-// Una parte que falla queda en null y la pantalla lo dice; no tira el resto.
+// Cada bloque de la pestaña lee lo suyo: el que tarda o falla no detiene a los demás.
 
 import { mensaje, tabla } from '@/modules/conta/services/bd'
 import { leerPendientes } from '@/modules/conta/services/cifrasService'
-import { ayerEnMadrid, hechoDesdeAyer } from '@/modules/conta/services/inicioService'
+import { ayerEnMadrid, hechoDesdeAyer, type HechoDesdeAyer } from '@/modules/conta/services/inicioService'
 import { leerBandeja } from '@/modules/conta/services/bandejaService'
-import type { FilaDespacho, LeidoCliente } from '@/modules/conta/fichaCliente/contabilidadCliente'
+import type { FilaDespacho, TrabajoCliente } from '@/modules/conta/fichaCliente/contabilidadCliente'
 
 /** De la ficha del CRM a su fila del despacho; null si no la tiene. */
 export async function filaDelCliente(accountId: string, partyId: string): Promise<FilaDespacho | null> {
@@ -25,11 +25,13 @@ export async function clienteDeLaEmpresa(accountId: string, companyId: string): 
   return data as { party_id: string | null } | null
 }
 
-export async function leerContabilidadCliente(accountId: string, e: { id: string; nombre: string }, hoy: string): Promise<LeidoCliente> {
-  const [pendientes, hecho, bandeja] = await Promise.all([
+/** Lo que espera un sí en su contabilidad. Lo hecho desde ayer se lee aparte (leerHechoCliente): ninguno espera al otro. */
+export async function leerTrabajoCliente(accountId: string, e: { id: string; nombre: string }, hoy: string): Promise<TrabajoCliente> {
+  const [pendientes, bandeja] = await Promise.all([
     leerPendientes(e.id), // ya devuelve null si no puede
-    hechoDesdeAyer(e.id, ayerEnMadrid(hoy)).catch((x: unknown) => { console.error(`[ficha del cliente] no se ha podido leer lo hecho en ${e.id}`, x); return null }),
     leerBandeja(accountId, [e], hoy).then((r) => r[0]),
   ])
-  return { pendientes, hecho, bandeja }
+  return { pendientes, bandeja }
 }
+
+export const leerHechoCliente = (companyId: string, hoy: string): Promise<HechoDesdeAyer> => hechoDesdeAyer(companyId, ayerEnMadrid(hoy))

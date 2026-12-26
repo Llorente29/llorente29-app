@@ -9,10 +9,10 @@ import { claveMenu, menuFijoGuardado } from '@/modules/conta/crm/piel/menuFijo'
 import type { RolFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 
 describe('pestañas', () => {
-  it('van en el orden de la maqueta: Actividad primero y «Más» al final', () => {
-    expect(PESTANAS.map((p) => p.titulo)).toEqual(['Actividad', 'Contabilidad', 'Obligaciones', 'Cobros', 'Trámites', 'Documentos', 'Más'])
+  it('van en el orden de la maqueta: Actividad primero y «Datos y contrato» al final', () => {
+    expect(PESTANAS.map((p) => p.titulo)).toEqual(['Actividad', 'Contabilidad', 'Obligaciones', 'Cobros', 'Trámites', 'Documentos', 'Renta', 'Certificados', 'Datos y contrato'])
   })
-  it('cada sección cae en la suya; lo que no tiene pestaña propia, en «Más»', () => {
+  it('cada sección cae en la suya; lo que no tiene pestaña propia, en «Datos y contrato»', () => {
     expect(pestanaDe('actividad')).toBe('actividad')
     expect(pestanaDe('contabilidad')).toBe('contabilidad')
     expect(pestanaDe('obligaciones')).toBe('obligaciones')
@@ -20,13 +20,16 @@ describe('pestañas', () => {
     expect(pestanaDe('notas_cargo')).toBe('cobros')
     expect(pestanaDe('tramites')).toBe('tramites')
     expect(pestanaDe('documentos')).toBe('documentos')
-    for (const id of ['datos', 'personas', 'contratado', 'renta', 'certificados', 'una-que-aun-no-existe']) expect(pestanaDe(id)).toBe('mas')
+    expect(pestanaDe('renta')).toBe('renta')
+    expect(pestanaDe('certificados')).toBe('certificados')
+    for (const id of ['datos', 'personas', 'contratado', 'una-que-aun-no-existe']) expect(pestanaDe(id)).toBe('mas')
   })
   it('reparte respetando el orden que da la disposición (FD16) y no pierde ninguna', () => {
     const orden = [{ id: 'notas_cargo' }, { id: 'datos' }, { id: 'cobros' }, { id: 'actividad' }, { id: 'renta' }]
     const r = seccionesPorPestana(orden)
     expect(r.cobros.map((s) => s.id)).toEqual(['notas_cargo', 'cobros'])
-    expect(r.mas.map((s) => s.id)).toEqual(['datos', 'renta'])
+    expect(r.mas.map((s) => s.id)).toEqual(['datos'])
+    expect(r.renta.map((s) => s.id)).toEqual(['renta'])
     expect(Object.values(r).flat()).toHaveLength(orden.length)
   })
   it('una pestaña va en gris solo si ninguna de sus secciones es del área; «Todo» nunca atenúa', () => {
@@ -58,6 +61,11 @@ describe('estado único de la cabecera', () => {
     expect(estadoUnico({ suspendido: false, archivado: false, estado: 'activo', urgentes: 0, pendientes: 3 })).toMatchObject({ texto: 'Activo · 3 por atender', tono: 'neutro' })
     expect(estadoUnico({ suspendido: false, archivado: false, estado: 'activo', urgentes: 0, pendientes: 0 }).texto).toBe('Activo · al día')
     expect(estadoUnico({ suspendido: false, archivado: false, estado: 'activo', urgentes: null })).toMatchObject({ texto: 'Activo', tono: 'neutro' })
+  })
+  it('si las fuentes no dicen lo mismo, no dice «Inactivo»: dice «Por confirmar»', () => {
+    expect(estadoUnico({ suspendido: false, archivado: false, estado: 'inactivo', urgentes: 2, revisar: true })).toMatchObject({ texto: 'Por confirmar', tono: 'confirmar' })
+    expect(estadoUnico({ suspendido: false, archivado: false, estado: 'activo', urgentes: 0, revisar: true }).texto).toBe('Activo · al día')
+    expect(estadoUnico({ suspendido: true, archivado: false, estado: 'inactivo', urgentes: 0, revisar: true }).texto).toBe('Suspendido')
   })
   it('inactivo y archivado', () => {
     expect(estadoUnico({ suspendido: false, archivado: false, estado: 'inactivo', urgentes: 0 }).texto).toBe('Inactivo')
