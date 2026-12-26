@@ -1,6 +1,6 @@
-# CN6 · El cuadre de cada noche con ERP10, también para las sociedades dadas de alta por la conexión (y Frango). Rama claude/project-thread-azc5lc.
+# CN6 · El cuadre de cada noche con ERP10, también con las ventas del TPV (Frango). Rama claude/project-thread-azc5lc.
 #
-#   1000  AÑADE una tabla de ajustes, sus funciones y un cron (de 00:00 a 02:55, antes que los autónomos). CAMBIA, con su respaldo, tres funciones del
-#         cuadre: para QBO, lo mismo que antes. No toca facturas ni asientos. Nada en el camino del pedido.
+#   1100  CAMBIA, con su respaldo, dos funciones que solo leen: para QBO, lo mismo que antes. No toca facturas ni asientos. Nada en el camino del pedido.
+#   (La 1000 ya está en producción: 26/12, #1755.)
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-azc5lc.sql
-supabase/migrations/20261226T1000_azc5lc_cn6_cuadre_sociedades_nuevas.sql
+supabase/migrations/20261226T1100_azc5lc_cn6_ventas_del_tpv.sql

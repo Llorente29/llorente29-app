@@ -1,19 +1,21 @@
 {
- "_que": "CN6 · el cuadre nocturno de las sociedades dadas de alta desde ERP10. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T07:00Z",
+ "_que": "CN6 · el cuadre nocturno con las ventas del TPV. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T08:30Z",
  "tanda": {
-  "supabase/migrations/20261226T1000_azc5lc_cn6_cuadre_sociedades_nuevas.sql": "9a066a0a874492d35c5b9fbfb92c9c56"
+  "supabase/migrations/20261226T1100_azc5lc_cn6_ventas_del_tpv.sql": "fda0c48003b94fa235cd63db1d02ab22"
  },
  "contexto": {
   "tablas": [],
   "funciones": [
-   "public.conta_erp10_cuadre_avisar(date,boolean)",
-   "public.conta_erp10_cuadre_es_sociedad(uuid)",
-   "public.conta_erp10_cuadre_sociedades_pendientes(date)"
+   "public.conta_erp10_cuadre_sociedad_asientos(uuid,date,date)",
+   "public.conta_erp10_cuadre_sociedad_emitidas(uuid,date,date)"
   ],
   "filas": {},
   "otras": {},
-  "camino": { "tablas": [], "funciones": [] },
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
   "usos": {},
   "registro": []
  }

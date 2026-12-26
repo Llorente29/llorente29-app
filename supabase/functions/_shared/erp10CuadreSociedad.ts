@@ -213,8 +213,8 @@ export function enQueDifieren(s: EmitidaSociedad & Pick<EmitidaSumied, 'nifHered
 
 export interface CuadreSociedad {
   diferencias: DiferenciaSociedad[]; recuentos: Record<string, number>
-  /** CN5b · De qué documentos ya se ha dicho algo aquí: su asiento no se dice otra vez (claves de ERP10 e ids de la factura en Sumied). */
-  dichas: { claves: Set<string>; facturas: Set<string> }
+  /** CN5b · De qué documentos ya se ha dicho algo aquí: su asiento no se dice otra vez (claves de ERP10, ids de la factura en Sumied y, si no tiene ficha, de su asiento). */
+  dichas: { claves: Set<string>; facturas: Set<string>; asientos: Set<string> }
 }
 
 export const cuadrarEmitidas = (deSumied: readonly EmitidaSumied[], trozos: readonly TrozoErp10[]): CuadreSociedad => cuadrarFacturas('emitida', deSumied, trozos)
@@ -300,10 +300,11 @@ export function cuadrarFacturas(libro: LibroSociedad, deSumied: readonly Emitida
     })
   }
 
-  const dichas = { claves: new Set<string>(), facturas: new Set<string>() }
+  const dichas = { claves: new Set<string>(), facturas: new Set<string>(), asientos: new Set<string>() }
   const decir = (s: EmitidaSumied | null, r: EmitidaSociedad | null) => {
     for (const x of [s, r]) { const k = x && claveErp10(x); if (k) dichas.claves.add(k) }
     if (s?.facturaId) dichas.facturas.add(s.facturaId)
+    else if (s?.asientoId) dichas.asientos.add(s.asientoId)
   }
   let iguales = 0, distintas = 0, soloSumied = 0, enCamino = 0, siguenEsperando = 0
   for (const s of sumied) {
