@@ -91,6 +91,16 @@ export function normalizarTelefono(t: string | null | undefined): string | null 
   return v === '' ? null : v
 }
 
+/** Para leerlo: «+34 612 345 678». Los de fuera de España, el «+» y sus cifras; lo que no es un teléfono, tal y como está escrito. */
+export function telefonoBonito(t: string | null | undefined): string {
+  const v = normalizarTelefono(t)
+  const es = v && /^\+34(\d{3})(\d{3})(\d{3})$/.exec(v)
+  return es ? `+34 ${es[1]} ${es[2]} ${es[3]}` : v && v.length >= 10 ? v : t?.trim() ?? ''
+}
+
+/** Para marcar: siempre con su país, que es como lo entienden el móvil y una centralita. */
+export const telefonoParaLlamar = (t: string) => `tel:${normalizarTelefono(t) ?? t}`
+
 /** Lo mismo que _conta_crm_correo. */
 export function normalizarCorreo(c: string | null | undefined): string | null {
   if (c == null) return null

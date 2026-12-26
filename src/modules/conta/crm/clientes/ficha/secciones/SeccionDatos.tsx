@@ -4,6 +4,7 @@
 // Cobro y banco, Socios, Laboral, Alta y origen y Otros datos), cada dato con su marca de origen, «＋ n vacíos» y editar en el
 // sitio lo que es de Sumied. Los campos del sector (CRM26) salen DENTRO de su sección, ya no en un panel aparte. Lo delicado
 // (IBAN, DNI…) sale tapado y se enseña con «ver», que queda apuntado. Lo de Bitrix24 se lee aquí y se cambia allí.
+import { telefonoBonito, telefonoParaLlamar } from '@/modules/conta/crm/modelo'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Check, ChevronDown, Eye, EyeOff, Lock, MoreHorizontal, Pencil, Plus, X } from 'lucide-react'
@@ -188,8 +189,8 @@ export default function SeccionDatos({ ctx }: { ctx: ContextoFicha }) {
         : <span className="fc-tenue"><Lock size={11} aria-hidden /> Solo lo ve el administrador</span>
     }
     if (fila.valor === null) return <span className="fc-tenue">{editable(fila) ? 'Añadir' : '—'}</span>
-    const a = fila.enlace === 'tel' ? `tel:${fila.valor}` : fila.enlace === 'mail' ? `mailto:${fila.valor}` : null
-    return a && !editable(fila) ? <a href={a}>{fila.valor}</a> : <span className="cp-valor">{fila.valor}</span>
+    const a = fila.enlace === 'tel' ? telefonoParaLlamar(fila.valor) : fila.enlace === 'mail' ? `mailto:${fila.valor}` : null
+    return a && !editable(fila) ? <a href={a}>{fila.enlace === 'tel' ? telefonoBonito(fila.valor) : fila.valor}</a> : <span className="cp-valor">{fila.enlace === 'tel' ? telefonoBonito(fila.valor) : fila.valor}</span>
   }
 
   const editor = (fila: FilaDato) => {

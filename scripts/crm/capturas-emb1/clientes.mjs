@@ -100,7 +100,7 @@ try {
   await p.keyboard.press('Enter')
   await dice(p, 'Tarea creada para Ana Ejemplo: «Mandar el contrato», mañana.')
   await p.getByRole('button', { name: 'WhatsApp', exact: true }).last().click()
-  await p.getByText('WhatsApp solo deja mandarle una plantilla aprobada').waitFor()
+  await p.getByText("WhatsApp solo deja mandarle una plantilla aprobada").waitFor()
   await p.locator('.cln-modos').getByRole('button', { name: 'Correo' }).click()
   await p.getByRole('textbox', { name: 'Correo', exact: true }).last().fill('Hola')
   await p.getByRole('button', { name: 'Enviar correo' }).click()

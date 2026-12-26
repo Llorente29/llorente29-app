@@ -7,6 +7,7 @@
 // (conta_crm_registro, conta_crm_paso, conta_crm_embudo, conta_crm_objeto, conta_crm_canal_conversacion,
 // conta_crm_tarea). Las fichas se buscan por `busca` (lower(unaccent(título, teléfono, correo, NIF)), con índice
 // trigram, CRM01): lo escrito se pasa igual, en minúsculas y sin tildes.
+import { limpia } from '@/modules/conta/crm/web/canales'
 import { mensaje, tabla } from '@/modules/conta/services/bd'
 import { leerTareas } from '@/modules/conta/crm/tareas/api'
 import type { TareaFila } from '@/modules/conta/crm/tareas/modelo'
@@ -72,10 +73,10 @@ export async function buscarConversaciones(cuenta: string, texto: string): Promi
   const cifras = cifrasDeTelefono(texto)
   const ors = [`nombre.ilike.*${t}*`, `contacto.ilike.*${t}*`, `cliente_nombre.ilike.*${t}*`]
   if (cifras) ors.push(`contacto.ilike.*${cifras}*`)
-  return filas<Conversacion>(tabla('conta_crm_canal_conversacion')
+  return (await filas<Conversacion>(tabla('conta_crm_canal_conversacion')
     .select('id, canal, contacto, nombre, registro_id, responsable, estado, ultima_entrada_at, ultima_salida_at, avisada_at, cliente_nombre')
     .eq('account_id', cuenta).or(ors.join(','))
-    .order('ultima_entrada_at', { ascending: false, nullsFirst: false }).limit(POR_GRUPO), 'en las conversaciones')
+    .order('ultima_entrada_at', { ascending: false, nullsFirst: false }).limit(POR_GRUPO), 'en las conversaciones')).map(limpia)
 }
 
 /** Tareas por su título: las abiertas primero (lo hace conta_crm_tareas), también las hechas, en gris. */
@@ -90,7 +91,7 @@ export async function tareasDeFicha(cuenta: string, ficha: string): Promise<Tare
   return leerTareas(cuenta, 'todas', { registro_id: ficha }, 50)
 }
 export async function conversacionesDeFicha(cuenta: string, ficha: string): Promise<Conversacion[]> {
-  return filas<Conversacion>(tabla('conta_crm_canal_conversacion')
+  return (await filas<Conversacion>(tabla('conta_crm_canal_conversacion')
     .select('id, canal, contacto, nombre, registro_id, responsable, estado, ultima_entrada_at, ultima_salida_at, avisada_at, cliente_nombre')
-    .eq('account_id', cuenta).eq('registro_id', ficha).order('ultima_entrada_at', { ascending: false, nullsFirst: false }).limit(20), 'las conversaciones de la ficha')
+    .eq('account_id', cuenta).eq('registro_id', ficha).order('ultima_entrada_at', { ascending: false, nullsFirst: false }).limit(20), 'las conversaciones de la ficha')).map(limpia)
 }

@@ -33,6 +33,9 @@ import { nombresDeEtiqueta,
 import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
 import { conFirma, firmaDe, SEPARADOR } from '@/modules/conta/crm/firmaModelo'
 import { Adjuntos, MarcoCorreo, TextoPlano } from '@/modules/conta/crm/correoPiezas'
+import EstadoWeb from '@/modules/conta/crm/web/EstadoWeb'
+import IconoCanal from '@/modules/conta/crm/web/IconoCanal'
+import { NOMBRE_CANAL, type CanalConversacion } from '@/modules/conta/crm/web/canales'
 import PonerRespuesta from '@/modules/conta/crm/plantillas/PonerRespuesta'
 import { fraseSinEscribir, sinEscribir } from '@/modules/conta/crm/plantillas/respuestas'
 import { conBorrador, guardarBorrador, leerBorradorEntero, quitarBorrador, type Almacen } from '@/modules/conta/crm/borradorModelo'
@@ -40,6 +43,8 @@ import { AvisoEnvio } from '@/modules/conta/crm/envioDeshacer'
 import { useEnvioConDeshacer, type Pendiente, type Programar } from '@/modules/conta/crm/envioDeshacerHook'
 import { aTodos, errorCopias, partirDirecciones, textoCopias } from '@/modules/conta/crm/copiasModelo'
 import AjustesCorreo from '@/modules/conta/crm/AjustesCorreo'
+import EscribirPlantilla from '@/modules/conta/crm/whatsapp/EscribirPlantilla'
+import { dejaWhatsApp } from '@/modules/conta/crm/embudos/clientes/modelo'
 import Comentarios from '@/modules/conta/crm/comentarios/Comentarios'
 import * as tareas from '@/modules/conta/crm/tareas/api'
 import { estaAbierta, trozosConMenciones } from '@/modules/conta/crm/tareas/modelo'
@@ -104,7 +109,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const [colaF, setColaF] = useState<string | null>(null)
   // CRM12 · ?conversacion=<id> la abre (lo usa «Hoy»).
   const [sel, setSel] = useState<string | null>(() => new URLSearchParams(window.location.search).get('conversacion'))
-  const [ajustes, setAjustes] = useState(false)
+  const [ajustes, setAjustes] = useState(() => new URLSearchParams(window.location.search).has('ajustes'))  // WAPL · ?ajustes=whatsapp los abre
   // La vuelta de Google (al conectar un correo) trae ?correo=…&texto=…: se dice una vez y se quita de la dirección.
   const [tostada, setTostada] = useState<{ ok: boolean; texto: string } | null>(() => {
     const r = new URLSearchParams(window.location.search).get('correo')
@@ -270,9 +275,9 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
         <nav className="bdj-vistas" aria-label="Vistas de la bandeja">
           <h2>Conversaciones</h2>
           <div className="bdj-canales" role="group" aria-label="Canal">
-            {(['todo', 'correo', 'whatsapp'] as FiltroCanal[]).map((k) => (
+            {(['todo', 'correo', 'whatsapp', ...((listaQ.data ?? []).some((x) => x.canal === 'web') || canalF === 'web' ? ['web'] : [])] as FiltroCanal[]).map((k) => (
               <button key={k} className="bdj-canal" aria-pressed={canalF === k} onClick={() => setCanalF(k)}>
-                {k === 'todo' ? 'Todo' : k === 'correo' ? 'Correo' : 'WhatsApp'}
+                {k === 'todo' ? 'Todo' : k === 'web' ? 'Web' : NOMBRE_CANAL[k]}
               </button>
             ))}
           </div>
@@ -428,11 +433,11 @@ function Vacio({ vista, busca, hayCorreo, alAjustes }: { vista: Vista; busca: st
   return <div className="bdj-vacio">{frases[vista]}</div>
 }
 
-function Avatar({ nombre, contacto, canalDe, peq }: { nombre: string | null; contacto: string; canalDe?: 'correo' | 'whatsapp'; peq?: boolean }) {
+function Avatar({ nombre, contacto, canalDe, peq }: { nombre: string | null; contacto: string; canalDe?: CanalConversacion; peq?: boolean }) {
   return (
     <span className={`bdj-avatar${peq ? ' peq' : ''}`} data-c={colorAvatar(contacto)} aria-hidden="true">
       {iniciales(nombre, contacto)}
-      {canalDe && <span className="bdj-avatar-canal">{canalDe === 'whatsapp' ? <MessageCircle size={10} /> : <Mail size={10} />}</span>}
+      {canalDe && <span className="bdj-avatar-canal"><IconoCanal canal={canalDe} size={10} /></span>}
     </span>
   )
 }
@@ -514,7 +519,7 @@ function Conversacion(props: {
   const tareasQ = useQuery({ queryKey: ['crm', 'tareas', cuenta, 'conversacion', c.id], queryFn: () => tareas.leerTareas(cuenta, 'conversacion', { conversacion_id: c.id }) })
   const [modo, setModo] = useState<'responder' | 'nota'>('responder')
   const nombres = useMemo(() => personas.map((p) => p.nombre), [personas])
-  const msgsQ = useQuery({ queryKey: ['crm', 'canal', 'mensajes', c.id], queryFn: () => canal.mensajes(c.id), refetchInterval: 30_000 })
+  const msgsQ = useQuery({ queryKey: ['crm', 'canal', 'mensajes', c.id], queryFn: () => canal.mensajes(c.id), refetchInterval: c.canal === 'web' ? 4_000 : 30_000 })
   const msgs = msgsQ.data ?? []
   // Abierto de entrada, el último (como Gmail); pulsar en uno lo abre o lo pliega.
   const [alternados, setAlternados] = useState<Set<string>>(new Set())
@@ -613,6 +618,12 @@ function Conversacion(props: {
     if (!t || ocupado || errCopias) return
     const falta = fraseSinEscribir(sinEscribir(t, trajo))
     if (falta) { setAvisoEscribir(falta); responder.current?.focus(); return }
+    // CHW1 · En el chat de la web hay alguien esperando: sale en el momento, sin los segundos de «Deshacer».
+    if (c.canal === 'web') {
+      void hacer(async () => { await canal.contestar(c, t); quitarBorrador(almacen, cuenta, c.id); setTexto(''); setTrajo([]); setGuardado(false); await msgsQ.refetch(); return `Enviado a ${c.nombre ?? c.contacto} por el chat de la web.` }).catch(() => undefined)
+      responder.current?.focus()
+      return
+    }
     // CRM P3 · Como Gmail: sale a los DESHACER_SEGUNDOS, con «Deshacer» a la vista. Hasta entonces no se ha mandado nada.
     const final = conFirma(t, firma)
     const copias = c.canal === 'correo' ? { cc: listaCc, cco: listaCco } : { cc: [], cco: [] }
@@ -641,7 +652,7 @@ function Conversacion(props: {
         <div className="bdj-conv-titulo">
           <div className="bdj-conv-quien">
             <h3 title={asunto ?? undefined}>{asunto ?? c.ficha_titulo ?? c.nombre ?? c.contacto}</h3>
-            <div className="bdj-sub">{c.nombre ? `${c.nombre} · ` : ''}{c.contacto} · {c.canal === 'whatsapp' ? 'WhatsApp' : 'Correo'}</div>
+            <div className="bdj-sub">{c.nombre ? `${c.nombre} · ` : ''}{c.contacto} · {NOMBRE_CANAL[c.canal]}</div>
             {motivo && <div className="bdj-sub" title="Por qué la lleva quien la lleva">Asignada: {motivo}</div>}
           </div>
           <div className="bdj-acciones">
@@ -721,11 +732,14 @@ function Conversacion(props: {
         </div>
         {modo === 'nota' ? (
           <Comentarios cuenta={cuenta} objeto="conversacion" id={c.id} personas={personas} yo={yo} variante="nota" sinLista />
-        ) : !c.registro_id ? (
+        ) : !c.registro_id && !(c.canal === 'whatsapp' && c.cliente_nombre) ? (
           <div className="bdj-aviso" data-tono="info">
             {c.cliente_nombre ? `Es ${c.cliente_nombre}, cliente del despacho. ` : 'Quien escribe aún no tiene ficha. '}
             Para contestar desde Nexo, crea su ficha o pégalo a una (a la derecha). Así la respuesta queda en su historial.
           </div>
+        ) : c.canal === 'whatsapp' && !dejaWhatsApp(c.ultima_entrada_at, new Date()) ? (
+          <EscribirPlantilla cuenta={cuenta} destino={{ conversacion: c.id }} nombre={c.nombre ?? c.ficha_titulo ?? c.cliente_nombre ?? c.contacto} telefono={c.contacto} hacer={hacer} alAjustes={alAjustes}
+            porque={c.ultima_entrada_at ? 'Han pasado más de 24 horas desde su último mensaje.' : 'Aún no te ha escrito por WhatsApp.'} />
         ) : (
           <>
             <div className="bdj-responder-para">
@@ -742,6 +756,16 @@ function Conversacion(props: {
                   {!verCco && <button type="button" className="bdj-enlace" onClick={() => setVerCco(true)}>Cco</button>}
                 </span>
               )}
+              {c.canal === 'web' && <EstadoWeb id={c.id} texto={texto} ocupado={ocupado} alPorCorreo={() => {
+                const falta = fraseSinEscribir(sinEscribir(texto, trajo))
+                if (falta) { setAvisoEscribir(falta); return }
+                void hacer(async () => {
+                  await canal.contestar(c, texto.trim())
+                  try { await canal.webPorCorreo(c.registro_id!, texto.trim()) } catch (e) { throw new Error(`Queda en el chat, pero el correo no ha salido: ${e instanceof Error ? e.message : String(e)}`, { cause: e }) }
+                  quitarBorrador(almacen, cuenta, c.id); setTexto(''); setTrajo([]); setGuardado(false); await msgsQ.refetch()
+                  return `Va por correo a ${c.contacto}, y queda en el chat por si vuelve.`
+                }).catch(() => undefined)
+              }} />}
               {c.canal === 'whatsapp' && <span>WhatsApp deja contestar con texto libre 24 h después del último mensaje del cliente.</span>}
             </div>
             {c.canal === 'correo' && verCc && (
@@ -779,7 +803,7 @@ function Conversacion(props: {
               <PonerRespuesta cuenta={cuenta} nombre={c.nombre ?? c.ficha_titulo} texto={texto} caja={responder} alPoner={(v, por) => { escribir(v); setTrajo((x) => [...x, ...por]); setAvisoEscribir(null) }} />
               <span>
                 {guardado && <span className="bdj-guardado" role="status">Borrador guardado · </span>}
-                {c.canal === 'correo' ? 'Sale en el mismo hilo, con tu respuesta en el historial de la ficha.' : 'Se apunta en el historial de la ficha.'}
+                {c.canal === 'correo' ? 'Sale en el mismo hilo, con tu respuesta en el historial de la ficha.' : c.canal === 'web' ? 'Lo ve al momento en la web.' : 'Se apunta en el historial de la ficha.'}
               </span>
               <button className="bdj-boton principal" disabled={ocupado || !texto.trim() || !!errCopias} onClick={enviar}>
                 <Send size={ICONO} />Enviar <kbd>Ctrl ↵</kbd>

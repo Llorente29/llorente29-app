@@ -9,12 +9,14 @@ export interface LineaPresupuesto {
   nombre: string; detalle: string | null; cantidad: number; precio_cent: number
   /** El precio ya lleva el IVA dentro. */
   con_iva: boolean; iva: 0 | 4 | 10 | 21; descuento: number; periodo: Periodo
+  /** Qué es en la tarifa del despacho: con esto, al ganar el cliente, la cuota se pone sola. Lo escrito a mano no lo lleva. */
+  tarifa_id?: string
 }
 /** Un servicio, un nivel o un paquete de la tarifa del despacho (conta_crm_tarifa). Sin precio: se cobra por tramos y se pone a mano. */
 export interface ServicioTarifa { clave: string; tipo: 'servicio' | 'paquete'; nombre: string; detalle: string | null; forma: string | null; precio_cent: number | null; periodo: Periodo }
 export interface TarifaEmpresa { empresa_id: string; con_iva: boolean; iva: number; servicios: ServicioTarifa[] }
 /** Una línea mientras se escribe: las cifras, como texto. */
-export interface FilaLinea { id: number; nombre: string; detalle: string | null; cantidad: string; precio: string; con_iva: boolean; iva: LineaPresupuesto['iva']; descuento: string; periodo: Periodo }
+export interface FilaLinea { id: number; nombre: string; detalle: string | null; cantidad: string; precio: string; con_iva: boolean; iva: LineaPresupuesto['iva']; descuento: string; periodo: Periodo; tarifa_id?: string }
 
 export const PERIODOS: readonly { clave: Periodo; nombre: string; frase: string }[] = [
   { clave: 'vez', nombre: 'Una vez', frase: '' }, { clave: 'mes', nombre: 'Al mes', frase: ' al mes' }, { clave: 'anio', nombre: 'Al año', frase: ' al año' },
@@ -58,7 +60,7 @@ const cifra = (cent: number) => (cent / 100).toLocaleString('es-ES', { minimumFr
 export const filaNueva = (id: number, x: Partial<FilaLinea> = {}): FilaLinea => ({ id, nombre: '', detalle: null, cantidad: '1', precio: '', con_iva: true, iva: 21, descuento: '', periodo: 'vez', ...x })
 export const filaDeTarifa = (id: number, s: ServicioTarifa, t: Pick<TarifaEmpresa, 'con_iva' | 'iva'>): FilaLinea => filaNueva(id, {
   nombre: s.nombre.slice(0, 200), detalle: s.detalle?.slice(0, 500) ?? null, precio: s.precio_cent === null ? '' : cifra(s.precio_cent), con_iva: t.con_iva,
-  iva: ([0, 4, 10, 21] as const).find((i) => i === Number(t.iva)) ?? 21, periodo: s.periodo,
+  iva: ([0, 4, 10, 21] as const).find((i) => i === Number(t.iva)) ?? 21, periodo: s.periodo, tarifa_id: s.clave,
 })
 const numero = (t: string): number => (/^\d{1,4}([.,]\d{1,2})?$/.test(t.trim()) ? Number(t.trim().replace(',', '.')) : NaN)
 
@@ -71,7 +73,7 @@ export function leerFila(f: FilaLinea, importe: (texto: string) => number | null
   if (precio > 100_000) return { mal: `El precio ${de} no puede pasar de 100.000 €.` }
   if (Number.isNaN(cantidad) || cantidad === 0) return { mal: `Revisa la cantidad ${de}.` }
   if (Number.isNaN(descuento) || descuento > 100) return { mal: `El descuento ${de} va de 0 a 100.` }
-  return { linea: { nombre, detalle: f.detalle, cantidad, precio_cent: Math.round(precio * 100), con_iva: f.con_iva, iva: f.iva, descuento, periodo: f.periodo } }
+  return { linea: { nombre, detalle: f.detalle, cantidad, precio_cent: Math.round(precio * 100), con_iva: f.con_iva, iva: f.iva, descuento, periodo: f.periodo, ...(f.tarifa_id ? { tarifa_id: f.tarifa_id } : {}) } }
 }
 /** Todas las filas: las líneas con su total, o lo primero que falta. */
 export function leerFilas(filas: readonly FilaLinea[], importe: (texto: string) => number | null): { lineas: LineaPresupuesto[]; cent: number } | { mal: string } {

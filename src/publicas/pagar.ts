@@ -95,6 +95,16 @@ function cabecera(e: Enlace, raiz: HTMLElement) {
   return caja
 }
 
+/** Aceptado o pagado su presupuesto, a un cliente nuevo le falta identificarse. Si no hace falta, o no se puede saber, null: el pago ya está dicho. */
+async function siguientePaso(token: string): Promise<HTMLElement | null> {
+  const llave = await llamar<string | null>('/rest/v1/rpc/conta_alta_enlace_de', { p_token: token }).catch(() => null)
+  if (!llave || !/^[0-9a-f]{32}$/.test(llave)) return null
+  const caja = el('section', null, { class: 'caja siguiente' })
+  caja.append(el('h2', 'Falta un paso: decirnos quién eres'), el('p', 'La ley pide a las asesorías identificar a cada cliente antes de empezar. Son unos cinco minutos: ten a mano tu DNI.'),
+    el('a', 'Seguir ahora', { class: 'boton', href: `/identificarme.html#${llave}` }), el('p', 'Si ahora no puedes, vuelve a abrir este mismo enlace cuando quieras.', { class: 'ayuda' }))
+  return caja
+}
+
 async function arrancar() {
   const raiz = document.getElementById('pagar')!
   const q = new URLSearchParams(window.location.search)
@@ -109,18 +119,22 @@ async function arrancar() {
     titulo = e.tipo === 'presupuesto' ? 'Tu presupuesto' : `Pagar ${cosa}`
     document.title = titulo
     raiz.replaceChildren(el('h1', titulo))
+    const conSiguiente = async () => {
+      const caja = cabecera(e, raiz), falta = e.tipo === 'presupuesto' ? await siguientePaso(token) : null
+      if (falta) caja.before(falta)
+    }
     if (e.estado === 'no_existe') { solo('Este enlace no existe. Ábrelo otra vez desde el correo.'); return }
     if (e.estado === 'pagado' || (vuelta === 'ok' && e.estado !== 'abierto')) {
       raiz.append(el('p', e.pagado?.importe != null
         ? `Pagado: ${euros(e.pagado.importe)} con ${e.pagado.con === 'bizum' ? 'Bizum' : 'tarjeta'}${e.pagado.el ? ` el ${fecha(e.pagado.el.slice(0, 10))}` : ''}. Gracias.`
         : `${estaCosa(e).este} ya está ${estaCosa(e).pagado}. Gracias.`, { class: 'aviso', 'data-tono': 'bien', role: 'status' }))
-      cabecera(e, raiz); return
+      await conSiguiente(); return
     }
     if (vuelta === 'ok') {
       raiz.append(el('p', `Pago recibido: ${quienConfirma(e.proveedor)} lo está confirmando. Si has pagado con Bizum, termina de aceptarlo en el móvil. No hace falta que hagas nada más.`, { class: 'aviso', 'data-tono': 'bien', role: 'status' }))
-      cabecera(e, raiz); return
+      await conSiguiente(); return
     }
-    if (e.estado === 'cobrada') { raiz.append(el('p', `${estaCosa(e).este} no tiene nada pendiente de pagar. Gracias.`, { class: 'aviso', 'data-tono': 'bien', role: 'status' })); cabecera(e, raiz); return }
+    if (e.estado === 'cobrada') { raiz.append(el('p', `${estaCosa(e).este} no tiene nada pendiente de pagar. Gracias.`, { class: 'aviso', 'data-tono': 'bien', role: 'status' })); await conSiguiente(); return }
     if (e.estado === 'anulado') { solo('Este enlace ya no vale. Pide otro a quien te lo mandó.'); return }
     if (e.estado === 'sin_cobro') { solo(`${e.empresa ?? 'La empresa'} aún no cobra con tarjeta por aquí. Pregúntale cómo pagar.`); return }
     if (vuelta === 'no') raiz.append(el('p', 'No se ha hecho ningún pago. Puedes intentarlo otra vez.', { class: 'aviso', 'data-tono': 'mal', role: 'status' }))
@@ -137,7 +151,7 @@ async function arrancar() {
       const lineas = await llamar<LineaPresupuesto[]>('/rest/v1/rpc/conta_crm_presupuesto_detalle', { p_token: token }).catch(() => [])
       const { lista, despues } = lineasDelPresupuesto(Array.isArray(lineas) ? lineas : [], euros)
       caja.append(...lista, el('p', euros(Number(e.pendiente ?? 0)), { class: 'importe' }), el('p', ['IVA incluido.', despues].filter(Boolean).join(' '), { class: 'ayuda' }))
-      pintarPresupuesto(e, { caja, euros, fecha, pagar: abrirPago, comoSePaga, responder: (respuesta, motivo) => llamar<Respuesta>('/rest/v1/rpc/conta_crm_presupuesto_responder', { p_token: token, p_respuesta: respuesta, p_motivo: motivo }) })
+      pintarPresupuesto(e, { caja, euros, fecha, pagar: abrirPago, comoSePaga, siguiente: () => siguientePaso(token), responder: (respuesta, motivo) => llamar<Respuesta>('/rest/v1/rpc/conta_crm_presupuesto_responder', { p_token: token, p_respuesta: respuesta, p_motivo: motivo }) })
       return
     }
     caja.append(el('p', euros(Number(e.pendiente ?? 0)), { class: 'importe' }), el('p', 'Pendiente de pagar', { class: 'ayuda' }))

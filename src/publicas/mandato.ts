@@ -16,6 +16,7 @@
 // Todo lo que viene de la base se pinta como TEXTO (textContent), nunca como HTML.
 
 import { formatearIban, validarIban } from '@/modules/conta/lib/iban'
+import { TEXTO_MANDATO } from './textoMandato'
 
 const URL_BASE = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const CLAVE = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
@@ -27,13 +28,6 @@ interface Mandato {
   deudor?: { nombre: string | null; nif: string | null }
   firmado?: { at: string; nombre: string; nif: string | null; iban: string } | null
 }
-
-/** El texto de la orden de domiciliación SEPA CORE (el de los formularios de los bancos españoles). */
-export const TEXTO_MANDATO =
-  'Mediante la firma de esta orden de domiciliación, el deudor autoriza (A) al acreedor a enviar instrucciones a la entidad del deudor para adeudar su cuenta y '
-  + '(B) a la entidad para efectuar los adeudos en su cuenta siguiendo las instrucciones del acreedor. Como parte de sus derechos, el deudor está legitimado al '
-  + 'reembolso por su entidad en los términos y condiciones del contrato suscrito con la misma. La solicitud de reembolso deberá efectuarse dentro de las ocho '
-  + 'semanas que siguen a la fecha de adeudo en cuenta. Puede obtener información adicional sobre sus derechos en su entidad financiera.'
 
 async function llamar<T>(funcion: string, cuerpo: Record<string, unknown>): Promise<T> {
   if (!URL_BASE || !CLAVE) throw new Error('Esta página no está bien configurada. Avisa a quien te mandó el enlace.')

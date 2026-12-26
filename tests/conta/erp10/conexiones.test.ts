@@ -8,7 +8,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { clienteDiezParaLeer } from '../../../supabase/functions/_shared/diezDespacho'
-import { clienteErp10, sociedadesConectadas } from '../../../supabase/functions/_shared/erp10Despacho'
+import { avisoNoRenueva, clienteErp10, hayQueEsperar, sociedadesConectadas } from '../../../supabase/functions/_shared/erp10Despacho'
 
 const CUENTA = 'cuenta-inventada'
 const SOC = 'sociedad-a'
@@ -82,5 +82,29 @@ describe('Diez y ERP10 en la misma sociedad', () => {
     const srv = supabaseDeMentira(TABLAS)
     expect((await sociedadesConectadas(srv, CUENTA)).map((x) => x.codEmpresa)).toEqual(['101'])
     expect(await clienteErp10(srv, CUENTA, 'sociedad-z')).toBeNull()
+  })
+})
+
+describe('SOC5 · ERP10 niega las entradas', () => {
+  const AHORA = Date.parse('2026-12-31T12:00:00Z')
+  const hace = (min: number) => new Date(AHORA - min * 60_000).toISOString()
+  const negada = (id: string, min: number) => ({ id, last_error: 'Renovación negada: ERP10 no reconoce las claves', updated_at: hace(min) })
+  it('la negada espera tres horas; las demás siguen, hasta que en una hora se lo niega a tres', () => {
+    expect(hayQueEsperar([negada('a', 170)], 'a', AHORA)).toBe(true)
+    expect(hayQueEsperar([negada('a', 190)], 'a', AHORA)).toBe(false)
+    expect(hayQueEsperar([negada('a', 10), negada('b', 20)], 'c', AHORA)).toBe(false)
+    expect(hayQueEsperar([negada('a', 10), negada('b', 20), negada('d', 59)], 'c', AHORA)).toBe(true)
+    expect(hayQueEsperar([negada('a', 10), negada('b', 20), negada('d', 61)], 'c', AHORA)).toBe(false)
+  })
+  it('otro fallo (el NIF, ERP10 caído) no frena', () => {
+    expect(hayQueEsperar([{ id: 'a', last_error: 'El NIF de la empresa de ERP10 no es el de esta sociedad', updated_at: hace(1) }, { id: 'b', last_error: null, updated_at: hace(1) }], 'a', AHORA)).toBe(false)
+  })
+  it('el correo: cuántas siguen, cuándo cae la primera (hora de Madrid) y cuántas ya no tienen', () => {
+    const vivas = avisoNoRenueva(['2027-01-05T10:00:00Z', '2026-12-31T21:58:00Z', '2027-01-09T10:00:00Z'], AHORA)
+    expect(vivas.asunto).toBe('ERP10 no renueva los permisos de Sumied')
+    expect(vivas.texto).toContain('Siguen conectadas: 3 empresas. La primera se queda sin permiso el 31/12 a las 22:58; en los próximos siete días, 2 empresas.')
+    const caidas = avisoNoRenueva(['1970-01-01T00:00:00Z', '2027-01-05T10:00:00Z'], AHORA)
+    expect(caidas.asunto).toBe('ERP10 no deja entrar a Sumied: 1 empresa ya sin conexión')
+    expect(caidas.texto).toContain('Ya sin conexión: 1 empresa.')
   })
 })

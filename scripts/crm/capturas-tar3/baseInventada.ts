@@ -21,7 +21,12 @@ const tablas: Record<string, Fila[]> = {
     T('t10', 'Reclamar las facturas de noviembre', 'r2', 'u2', dia(-3), { creada_por: 'u1', estado: 'revision', pide_aprobacion: true }),
     T('t11', 'Clasificar el correo que ha entrado', 'r2', null, dia(0, 23)),
     T('t12', 'Contestar una duda sobre dietas', 'r6', null, null),
+    // GAN1 · ?gantt: una subtarea, para verla debajo de la suya. ?muchas: 1.200 tareas más.
+    ...(new URLSearchParams(location.search).has('gantt') ? [T('t13', 'Recoger los certificados del banco', 'r3', 'u1', dia(7), { empieza_at: dia(6, 9), padre_id: 't7' })] : []),
+    ...(new URLSearchParams(location.search).has('muchas') ? Array.from({ length: 1200 }, (_, i) => T(`m${i}`, `Tarea inventada número ${i}`, 'r1', 'u1', dia(i % 90), { empieza_at: dia((i % 90) - 4, 9) })) : []),
   ],
+  // GAN1 · t7 espera a t6 y t6 a t5: t7 empieza el mismo día en que acaba t6.
+  conta_crm_tarea_dependencia: new URLSearchParams(location.search).has('gantt') ? [{ account_id: 'c', tarea_id: 't6', depende_de: 't5' }, { account_id: 'c', tarea_id: 't7', depende_de: 't6' }] : [],
   conta_crm_tarea_punto: [['p1', 't3', 'Cuadrar el inmovilizado', dia(-1)], ['p2', 't3', 'Generar el borrador', null], ['p3', 't3', 'Enviarlo al cliente', null]].map(([id, tarea_id, texto, hecho_at], i) => (
     { id, tarea_id, texto, hecho_at, lista: 'Pasos', orden: i, responsable_id: null, vence_at: null, donde_texto: null, donde_ruta: null, rojo_si: null, quien_texto: null, a_clientes: false })),
   conta_crm_archivo: [['a1', 'Balance de noviembre.xlsx', 48_200], ['a2', 'Borrador de cuentas.pdf', 312_000]].map(([id, nombre, bytes]) => ({ id, nombre, bytes, objeto: 'tarea', objeto_id: 't3', ruta: `c/${id}`, subido_por: 'u4', creado_at: dia(-1), borrado_at: null })),
@@ -48,7 +53,7 @@ const RPC: Record<string, (a: Record<string, unknown>) => unknown> = {
     : v === 'sin_asignar' ? !t.responsable_id : v === 'subtareas' || v === 'observo' || v === 'ayudo' ? false : true) && ((f as Fila)?.hechas || !cerrada(t)))
     .sort((a, b) => String(a.vence_at ?? '9').localeCompare(String(b.vence_at ?? '9'))).map(fila),
   conta_crm_tarea_crear: ({ p_datos: d }) => { const x = d as Fila; const id = `n${tablas.conta_crm_tarea.length}`; tablas.conta_crm_tarea.push(T(id, x.titulo as string, (x.registro_id as string) ?? null, (x.responsable_id as string) ?? null, (x.vence_at as string) ?? null, { creada_por: 'u1' })); return id },
-  conta_crm_comentarios: ({ p_id }) => (p_id === 't3' ? [...dichos, comentario('m1', 'u4', 'Marta Supuesta', 'El inmovilizado ya cuadra. Falta que generes el borrador.'), comentario('m0', 'u1', 'Eva Inventada', '¿Has podido mirar la furgoneta? En la contabilidad sale amortizada del todo.'),
+  conta_crm_comentarios: ({ p_id }) => (p_id === 't3' ? [...dichos, ...(new URLSearchParams(location.search).has('ia') ? [comentario('m9', 'u3', 'Luis Ficticio', 'El cliente manda esta tarde el recibo del seguro.'), comentario('m8', 'u1', 'Eva Inventada', 'Perfecto, lo espero.')] : []), comentario('m1', 'u4', 'Marta Supuesta', 'El inmovilizado ya cuadra. Falta que generes el borrador.'), comentario('m0', 'u1', 'Eva Inventada', '¿Has podido mirar la furgoneta? En la contabilidad sale amortizada del todo.'),
     { ...comentario('s1', 'u2', 'Ana Ejemplo', 'Ana Ejemplo ha encargado la tarea a Eva Inventada'), tipo: 'sistema' }] : []),
   conta_crm_horarios: () => ({ puede_cambiar: false, yo: 'u1', zona: 'Europe/Madrid', hoy: dia(0).slice(0, 10), propios: {}, fuera: [],
     despacho: [1, 2, 3, 4, 5].flatMap((d) => [{ dia: d, desde: '09:00', hasta: '14:00' }, { dia: d, desde: '15:00', hasta: '18:00' }]),
@@ -56,7 +61,7 @@ const RPC: Record<string, (a: Record<string, unknown>) => unknown> = {
 }
 function consulta(nombre: string) {
   const filtros: ((f: Fila) => boolean)[] = []
-  let cambios: Fila | null = null, nueva: Fila | null = null, una = false
+  let cambios: Fila | null = null, nueva: Fila | null = null, una = false, borrar = false
   const q: Record<string, unknown> = {
     then: (ok: (r: unknown) => unknown) => {
       const t = (tablas[nombre] ??= [])
@@ -65,15 +70,18 @@ function consulta(nombre: string) {
       const r = t.filter((f) => filtros.every((x) => x(f)))
       if (cambios && r.some((f) => f.id === falla)) return Promise.resolve({ data: null, error: { message: 'no tienes permiso para cambiarla.' } }).then(ok)
       if (cambios) for (const f of r) Object.assign(f, cambios)
+      if (borrar) tablas[nombre] = t.filter((f) => !r.includes(f))
       return Promise.resolve({ data: una ? r[0] ?? null : r.map((f) => ({ ...f })), error: null }).then(ok)
     },
     update: (c: Fila) => { cambios = c; return q }, insert: (c: Fila) => { nueva = c; return q },
+    delete: () => { borrar = true; return q },
     eq: (k: string, v: unknown) => { filtros.push((f) => f[k] === undefined || f[k] === v); return q },
     is: (k: string, v: unknown) => { if (v === null) filtros.push((f) => f[k] == null); return q },
     ilike: (k: string, v: string) => { filtros.push((f) => String(f[k] ?? '').toLowerCase().includes(v.replaceAll('%', '').toLowerCase())); return q },
+    or: (c: string) => { const m = /^titulo\.ilike\.%(.+?)%,/.exec(c); if (m) filtros.push((f) => String(f.titulo ?? '').toLowerCase().includes(m[1].toLowerCase())); return q },
     maybeSingle: () => { una = true; return q }, single: () => { una = true; return q },
   }
-  for (const m of ['select', 'order', 'limit', 'in', 'or', 'not', 'gte', 'lte', 'neq', 'delete', 'upsert']) q[m] = () => q
+  for (const m of ['select', 'order', 'limit', 'in', 'not', 'gte', 'lte', 'neq', 'upsert', 'range']) q[m] = () => q
   return q
 }
 export const isSupabaseEnabled = true
@@ -87,5 +95,16 @@ export const supabase = {
   },
   auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }), getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
   storage: { from: () => ({ createSignedUrls: async () => ({ data: [], error: null }) }) },
+  // CRMI1 · La IA de mentira: contesta siempre lo mismo.
+  functions: { invoke: async (_n: string, { body }: { body: Record<string, unknown> }) => {
+    await new Promise((ok) => { setTimeout(ok, 300) })
+    if (String(body.texto ?? '').includes('falla')) return { data: { ok: false, texto: 'La IA está saturada ahora mismo. Vuelve a probar en un minuto.' }, error: null }
+    const f = (texto: string, ...mensajes: number[]) => ({ texto, mensajes })
+    const propuesta = body.que === 'pasos' ? { pasos: ['Pedir el libro mayor cerrado', 'Comprobar las amortizaciones', 'Revisar el borrador con el cliente'], estimado_min: 90 }
+      : body.que === 'resumen' ? { hecho: [f('Marta ha cuadrado el inmovilizado.', 4)], falta: [f('Falta generar el borrador, que lo lleva Eva.', 4), f('El cliente tiene que mandar el recibo del seguro.', 2)], siguiente: f('Generar el borrador de cuentas.', 4) }
+        : { tareas: [{ titulo: 'Llamar por el alquiler', detalle: null, persona: null, dia: dia(1).slice(0, 10), cliente: 'Bar de Mentira' }, { titulo: 'Mirar las nóminas', detalle: 'Antes de pagarlas.', persona: 'u2', dia: dia(6).slice(0, 10), cliente: null },
+          { titulo: 'Pedir el certificado', detalle: null, persona: null, dia: null, cliente: 'Notaría Inventada' }] }
+    return { data: { ok: true, propuesta, mensajes: 4, creado_at: new Date().toISOString() }, error: null }
+  } },
   channel: () => { const c = { on: () => c, subscribe: () => c, unsubscribe: () => undefined }; return c }, removeChannel: () => undefined,
 }

@@ -359,7 +359,7 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
       ) : <>
         <Cabecera
           titulo={otra ? `Lo de ${otra}` : `${saludo(ahora)}${nombreSaludo ? `, ${nombreSaludo}` : ''}`}
-          sub={cargado ? fraseHoy(s.hoy.length, s.atrasado.length) : 'Leyendo lo de hoy…'}
+          sub={!cargado ? 'Leyendo lo de hoy…' : error ? (s.hoy.length > 0 ? `${s.hoy.length.toLocaleString('es-ES')} ${s.hoy.length === 1 ? 'cosa' : 'cosas'} para hoy de lo que se ha podido leer; falta una parte.` : 'No se ha podido leer todo lo de hoy.') : fraseHoy(s.hoy.length, s.atrasado.length)}
           derecha={dirige && (
             <div className="hoy-quien" role="radiogroup" aria-label="De quién">
               <button type="button" role="radio" aria-checked={de === 'yo'} onClick={() => ver({ de: 'yo' })}>Lo mío<span>{numeroMio.toLocaleString('es-ES')}</span></button>
@@ -383,9 +383,10 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
               <h2>Para hoy</h2>
               <ul className="hoy-lista" ref={lista}>
                 {filas.map((f, n) => <Fragment key={f.clave}>{pintar(f, n)}</Fragment>)}
-                {cargado && filas.length === 0 && (
+                {cargado && filas.length === 0 && !error && (
                   <li className="hoy-vacio">{area ? 'Nada de esta área para hoy.' : `Nada ${deQuien} para hoy. Mañana: ${t.manana === 1 ? '1 tarea' : `${t.manana} tareas`}.`}</li>
                 )}
+                {cargado && filas.length === 0 && error && <li className="hoy-vacio">No se ha podido leer todo, así que no se puede decir que no haya nada para hoy.</li>}
                 {!cargado && <li className="hoy-vacio">Leyendo tareas y mensajes…</li>}
               </ul>
               {deHoy.length > filas.length && <button type="button" className="hoy-mas" onClick={() => setTodasLasFilas(true)}>Ver las {deHoy.length.toLocaleString('es-ES')}</button>}

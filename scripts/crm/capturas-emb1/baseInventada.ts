@@ -1,6 +1,7 @@
 // Una base de mentira, en memoria, con lo justo para la pantalla de Embudos. Todo inventado (T11).
 import { totalDe, type LineaPresupuesto } from '@/modules/conta/crm/embudos/clientes/lineas'
 import { PASOS } from '@/modules/conta/crm/constituciones/modelo'
+import { conMeta, RPC_WA } from './whatsappInventado'
 import { CLIENTES, CONTACTOS, MENSAJES, RPC_BANDEJA } from './bandejaInventada'
 type Fila = Record<string, unknown>
 /** Escrita aquí y no importada: documento.ts acaba importando esta base, y la página se quedaría en blanco. */
@@ -217,6 +218,15 @@ const RPC: Record<string, (a: Fila) => unknown> = {
     tablas.firmas.unshift({ ...borrador!, estado: 'enviado', canales: p_canales, enviado_at: new Date().toISOString() }); return { no_pasa: null } },
   conta_crm_firma_sin_efecto: ({ p_firma }) => { Object.assign(tablas.firmas.find((y) => y.id === p_firma)!, { estado: 'anulado', token: null }); return null },
   // EMB8 · Los formularios. ?sinformularios=1: aún no hay ninguno.
+  // CHW1 · El chat de la web.
+  conta_crm_chats_web: () => (tablas.chats ??= []),
+  conta_crm_chat_web_guardar: (a) => {
+    const l = (tablas.chats ??= []), x = a.p as Fila, ya = l.find((c) => c.id === x.id)
+    if (x.quitar) { tablas.chats = l.filter((c) => c !== ya); return x.id }
+    if (ya) Object.assign(ya, x); else l.push({ visitas: 0, ultima_at: null, abierto: true, token: 'c'.repeat(32), ...x, id: 'cw1' })
+    return 'cw1'
+  },
+  conta_crm_chat_web_responder: (a) => { (tablas.conta_crm_canal_mensaje ??= []).push({ id: `mw${tablas.conta_crm_canal_mensaje.length}`, conversacion_id: a.p_conversacion, direccion: 'salida', texto: a.p_texto, estado: 'enviado', momento_at: new Date().toISOString() }); return 'mw' },
   conta_crm_formularios: () => (tablas.formularios ??= p.has('sinformularios') ? [] : [
     { id: 'fo1', nombre: 'Alta de autónomo', titulo: 'Tus datos para el alta', texto: 'Con esto preparamos tu alta. Son dos minutos.', gracias: null, empresa_id: 'e1', embudo_id: 'ven', paso_id: 'v-en_conversacion', responsable_id: 'u3', token: 'a'.repeat(32), activo: true, envios: 7, ultimo_at: dia(-1, 10),
       campos: [['titulo', 'Nombre y apellidos', true], ['nif', 'NIF o NIE', true], ['telefono', 'Teléfono', true], ['correo', 'Correo electrónico', false], ['datos.servicio', '¿Qué necesitas?', true], ['mensaje', '¿Algo más?', false]].map(([campo, etiqueta, obligatorio]) => ({ campo, etiqueta, obligatorio })) },
@@ -294,6 +304,7 @@ const RPC: Record<string, (a: Fila) => unknown> = {
   conta_crm_cobro_ajuste_leer: ({ p_company }) => ({ encendido: p_company === 'e1' && !vacia, tarea_para: 'u4', tarea_para_nombre: 'Marta Supuesta', tarea_dias: 2, cambiado_at: null, cambiado_nombre: null, puede_cambiar: true }),
   conta_crm_cobranza_ajuste_leer: () => ({ encendida: true, dias_vence: 7, cambiado_at: null, puede_cambiar: true }),
 }
+Object.assign(RPC, RPC_WA)
 Object.assign(tablas, { conta_crm_canal_mensaje: MENSAJES, conta_crm_cliente_estado: CLIENTES, conta_crm_fuente: CONTACTOS })
 const valor = (f: Fila, k: string) => (k.startsWith('datos->>') ? (f.datos as Fila | undefined)?.[k.slice(8)] : f[k])
 function consulta(nombre: string) {
@@ -326,6 +337,7 @@ export const supabase = {
   from: consulta,
   rpc: async (nombre: string, a: Fila) => { if (p.has('lento') && nombre === 'conta_crm_cobro_ajuste_leer') await new Promise((r) => setTimeout(r, 3000)); if (p.has('mover') && nombre === 'conta_crm_mover') await new Promise((r) => setTimeout(r, 900)); try { return { data: RPC[nombre] ? RPC[nombre](a) : RPC_BANDEJA[nombre]?.(a) ?? null, error: null } } catch (e) { return { data: null, error: { message: (e as Error).message } } } },
   auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }), getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
+  functions: { invoke: async (nombre: string, { body }: { body: Fila }) => ({ data: nombre === 'conta-crm-wa-plantillas' ? conMeta(body) : { ok: false, texto: 'Aquí no.' }, error: null }) },
   storage: { from: (cubo: string) => ({ upload: async (_: string, a: File) => { (window as unknown as { subidos: File[] }).subidos = [...((window as unknown as { subidos?: File[] }).subidos ?? []), a]; return { error: null } }, createSignedUrls: async () => ({ data: [], error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'http://base.invalid/x?token=a.b.c' }, error: null }), download: async () => ({ data: cubo === 'company-logos' ? await logotipo() : new Blob(['pdf inventado']), error: null }) }) },
   channel: () => { const x = { on: () => x, subscribe: () => x, unsubscribe: () => undefined }; return x }, removeChannel: () => undefined,
 }

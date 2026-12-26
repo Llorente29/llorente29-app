@@ -35,11 +35,14 @@ import { limitesMes } from './diezCliente.ts'
 
 export const TAM_PAGINA = 200
 export const MARGEN_RENOVAR_MS = 2 * 24 * 3600 * 1000
+/** SOC5 · Si ERP10 niega la renovación, el token guardado se usa mientras le quede al menos esto. */
+export const VIDA_MINIMA_MS = 30 * 60 * 1000
 const MAX_INTENTOS = 3
 
 /** Las frases de la pantalla (regla 8: el fallo, en palabras). */
 export const FRASES = {
   claves: 'ERP10 no reconoce las claves',
+  espera: 'ERP10 no da permisos nuevos a Sumied: se espera y se vuelve a intentar solo',
   sinCodigo: 'Falta el código de empresa',
   nif: 'El NIF de la empresa de ERP10 no es el de esta sociedad',
   fueraDeLaLista: 'Ese código de empresa no es de ninguna sociedad de esta cuenta: Sumied solo entra en las sociedades que tienes conectadas',
@@ -52,7 +55,12 @@ export type TokenGuardado = { token: string; expiresAt: string }
 export interface AlmacenToken {
   leer(): Promise<TokenGuardado | null>
   guardar(token: string, expiresAt: string): Promise<void>
+  /** La conexión queda caída y su token se borra. */
   caida(error: string): Promise<void>
+  /** SOC5 · ERP10 ha negado la renovación y el token guardado sigue valiendo: se apunta, sin borrar nada. */
+  renovacionNegada?(error: string): Promise<void>
+  /** SOC5 · ERP10 acaba de negar entradas: ahora no se le pide otra (con cientos de sociedades sería llamar a la puerta sin parar). */
+  noInsistir?(): Promise<boolean>
 }
 /**
  * Una sociedad de la lista cerrada: su código en ERP10 y su NIF en Sumied. X38 · `pruebas`: el código es el de la empresa de
@@ -219,6 +227,19 @@ const esSinEmpresa = (txt: string) => /error al comprobar/i.test(txt) && /empres
 /** ¿ERP10 dice que no valen las claves? (OAuth: invalid_grant, invalid_client…). Un 400 que no lo dice es un fallo suyo. */
 const deLasClaves = (txt: string) => /invalid_(grant|client|clientid)/i.test(txt)
 
+/**
+ * SOC4 (26/12) · Lo que contesta ERP10 al negar la entrada, para el registro de la función: su código y su frase, sin las claves con las que se ha
+ * entrado ni nada que parezca un correo o un número largo. Sin esto, «no reconoce las claves» no distingue una contraseña cambiada de un usuario
+ * bloqueado o de un acceso caducado.
+ */
+export function negativaDeEntrada(status: number, json: unknown, claves: ClavesErp10): string {
+  const j = (json ?? {}) as Record<string, unknown>
+  let t = [j.error, j.error_description].filter((x) => typeof x === 'string' && x).join(': ').slice(0, 300)
+  for (const c of [claves.client_id, claves.client_secret, claves.username, claves.password]) if (c) t = t.split(c).join('***')
+  t = t.replace(/[^\s(),]+@[^\s(),]+/g, '***').replace(/\d{5,}/g, '***').replace(/\s+/g, ' ').trim()
+  return `erp10 · no deja entrar (${status})${t ? `: ${t}` : ', sin decir por qué'}`
+}
+
 export class ClienteErp10 {
   private readonly base: string
   private readonly f: typeof fetch
@@ -314,6 +335,7 @@ export class ClienteErp10 {
     }
     const j = (r.json ?? {}) as Record<string, unknown>
     if (r.status !== 200 || typeof j.access_token !== 'string') {
+      console.warn(negativaDeEntrada(r.status, r.json, c))
       const motivo = String(j.error_description ?? j.error ?? '').slice(0, 120)
       if (r.status === 401 || deLasClaves(r.txt)) throw new FrenoErp10(FRASES.claves)
       throw new ErrorErp10(`ERP10 no deja entrar (${r.status})${motivo ? `: ${motivo}` : ''}`, r.status)
@@ -343,19 +365,37 @@ export class ClienteErp10 {
    * El token vigente de ESTA empresa, con el NIF comprobado. Uno guardado de otra
    * empresa, o que caduca en menos de 2 días, no vale: se entra de nuevo. Si el NIF
    * no coincide, el token nuevo no se guarda.
+   *
+   * SOC5 (26/12) · ERP10 dejó de dar tokens nuevos («Error 5 - Cliente no autorizado») con los guardados aún buenos. Si al
+   * renovar no deja entrar, se sigue con el guardado hasta que caduque, sin borrarlo. Y si acaba de negar entradas (noInsistir),
+   * no se le pide otra: con el guardado bueno se sigue; sin él, para aquí, sin contarlo como otra negativa.
    */
   async asegurarToken(): Promise<string> {
     if (this.token && this.nifVisto) return this.token
     if (this.token) return this.token // dentro de comprobarNif
     const g = await this.cfg.almacen.leer()
     const deLaEmpresa = g ? tokenDeLaEmpresa(g.token) : null
-    if (g && deLaEmpresa && deLaEmpresa.cod === this.empresa.codEmpresa && Date.parse(g.expiresAt) - this.ahora() > MARGEN_RENOVAR_MS) {
-      try { await this.comprobarNif(deLaEmpresa.token) } catch (e) { this.token = null; throw e }
-      return deLaEmpresa.token
+    const guardado = g && deLaEmpresa && deLaEmpresa.cod === this.empresa.codEmpresa ? deLaEmpresa.token : null
+    const leQueda = g && guardado ? Date.parse(g.expiresAt) - this.ahora() : 0
+    const conElGuardado = async (token: string) => {
+      try { await this.comprobarNif(token) } catch (e) { this.token = null; throw e }
+      return token
+    }
+    if (guardado && leQueda > MARGEN_RENOVAR_MS) return conElGuardado(guardado)
+    const sigueValiendo = leQueda > VIDA_MINIMA_MS ? guardado : null
+    if (await this.cfg.almacen.noInsistir?.()) {
+      if (sigueValiendo) return conElGuardado(sigueValiendo)
+      // El suyo acaba de caducar: queda caída, para que las colas la dejen esperando en vez de gastar sus intentos.
+      if (g) await this.cfg.almacen.caida(FRASES.espera)
+      throw new FrenoErp10(FRASES.espera)
     }
     let n: TokenGuardado
     try { n = await this.entrar() } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
+      if (sigueValiendo) {
+        await this.cfg.almacen.renovacionNegada?.(msg)
+        return conElGuardado(sigueValiendo)
+      }
       await this.cfg.almacen.caida(msg)
       throw e
     }

@@ -212,6 +212,48 @@ export function leerAvisoApp(cuerpo: unknown): { mensajes: MensajeApp[]; quitado
   return { mensajes, quitados }
 }
 
+// ── WAPL · Lo que dice Meta de las plantillas ──
+
+export type EstadoPlantilla = 'en_revision' | 'aprobada' | 'rechazada' | 'pausada' | 'desactivada' | 'borrada'
+const ESTADOS_PLANTILLA: Record<string, EstadoPlantilla> = {
+  APPROVED: 'aprobada', REINSTATED: 'aprobada', UNARCHIVED: 'aprobada', PENDING: 'en_revision', IN_APPEAL: 'en_revision', REJECTED: 'rechazada', PAUSED: 'pausada',
+  DISABLED: 'desactivada', LIMIT_EXCEEDED: 'desactivada', DELETED: 'borrada', PENDING_DELETION: 'borrada', ARCHIVED: 'borrada',
+}
+/** El estado de Meta en los nuestros; null si no cambia en qué está la plantilla (FLAGGED, LOCKED…) o no se conoce. */
+export const estadoPlantilla = (s: unknown): EstadoPlantilla | null => ESTADOS_PLANTILLA[String(s ?? '').toUpperCase()] ?? null
+
+const MOTIVOS: Record<string, string> = {
+  ABUSIVE_CONTENT: 'Meta cree que el contenido es ofensivo o amenazante.',
+  INCORRECT_CATEGORY: 'La categoría no es la suya: si ofrece o anuncia algo, es de marketing.',
+  TAG_CONTENT_MISMATCH: 'La categoría o el idioma no casan con lo que dice el texto.',
+  INVALID_FORMAT: 'El formato no vale: mira los huecos y que el texto sea bastante más largo que ellos.',
+  PROMOTIONAL: 'Es promocional y no está puesta como marketing.',
+  SCAM: 'Meta cree que puede ser un engaño (por ejemplo, porque pide datos o dinero).',
+}
+/** El porqué de un rechazo, en palabras. */
+export function motivoPlantilla(razon: unknown, consejo?: unknown): string | null {
+  const r = String(razon ?? '').toUpperCase()
+  if (!r || r === 'NONE' || r === 'NULL') return typeof consejo === 'string' && consejo ? consejo : null
+  return [MOTIVOS[r] ?? `Meta dice: ${r}.`, typeof consejo === 'string' ? consejo : null].filter(Boolean).join(' ')
+}
+
+export interface AvisoPlantilla { waba: string; meta_id: string; estado: EstadoPlantilla; motivo: string | null }
+
+/** Los avisos message_template_status_update: qué plantilla ha cambiado de estado. */
+export function leerAvisoPlantillas(cuerpo: unknown): AvisoPlantilla[] {
+  const c = cuerpo as Record<string, any> | null
+  if (!c || c.object !== 'whatsapp_business_account' || !Array.isArray(c.entry)) return []
+  const out: AvisoPlantilla[] = []
+  for (const e of c.entry) for (const ch of Array.isArray(e?.changes) ? e.changes : []) {
+    if (ch?.field !== 'message_template_status_update') continue
+    const v = ch.value ?? {}
+    const estado = estadoPlantilla(v.event)
+    if (!estado || !v.message_template_id || !e?.id) continue
+    out.push({ waba: String(e.id), meta_id: String(v.message_template_id), estado, motivo: estado === 'aprobada' ? null : motivoPlantilla(v.reason, v.rejection_info?.recommendation) })
+  }
+  return out
+}
+
 export const VENTANA_MS = 24 * 3600_000
 
 /** Dentro de las 24 h desde el último mensaje del cliente se puede escribir libre. */
@@ -221,7 +263,8 @@ export function ventanaAbierta(ultimaEntrada: string | null, ahora: number): boo
   return Number.isFinite(t) && ahora - t < VENTANA_MS
 }
 
-export interface Plantilla { nombre: string; idioma?: string; variables?: string[] }
+/** WAPL · «claves»: el nombre de cada hueco, si la plantilla los lleva con nombre ({{nombre}}); sin ellas, van por orden ({{1}}). */
+export interface Plantilla { nombre: string; idioma?: string; variables?: string[]; claves?: string[] }
 
 export type CuerpoEnvio = { ok: true; cuerpo: Record<string, unknown> } | { ok: false; texto: string }
 
@@ -234,7 +277,7 @@ export function cuerpoDeEnvio(a: { para: string; texto?: string | null; plantill
   if (a.plantilla?.nombre) {
     const vars = a.plantilla.variables ?? []
     return { ok: true, cuerpo: { ...base, type: 'template', template: { name: a.plantilla.nombre, language: { code: a.plantilla.idioma || 'es' },
-      ...(vars.length ? { components: [{ type: 'body', parameters: vars.map((t) => ({ type: 'text', text: t })) }] } : {}) } } }
+      ...(vars.length ? { components: [{ type: 'body', parameters: vars.map((t, i) => ({ type: 'text', ...(a.plantilla?.claves?.[i] ? { parameter_name: a.plantilla.claves[i] } : {}), text: t })) }] } : {}) } } }
   }
   const texto = (a.texto ?? '').trim()
   if (!texto) return { ok: false, texto: 'El mensaje está vacío.' }

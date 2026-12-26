@@ -3,6 +3,7 @@
 // EMB2 · Lo que lee y escribe «Clientes nuevos». Todo con el núcleo del CRM que ya está en la base (RLS de quien llama): no
 // hace falta base nueva. El embudo de Sumied es «Ventas», de los prospectos (plantilla «asesoria»); los de Bitrix24, sus
 // prospectos y sus negociaciones copiados, que se leen y no se cambian: la copia volvería a pisarlos.
+import type { ChatWeb } from './chatWeb'
 import { supabase } from '@/lib/supabase'
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import type { Paso } from '@/modules/conta/crm/modelo'
@@ -109,7 +110,7 @@ export const leerSinContestar = async (cuenta: string): Promise<string[]> =>
   (await enteras<{ registro_id: string }>((a, b) => tabla('conta_crm_canal_conversacion').select('registro_id').eq('account_id', cuenta).eq('estado', 'sin_contestar')
     .not('registro_id', 'is', null).order('id').range(a, b), 'Los mensajes sin contestar')).map((c) => c.registro_id)
 
-export interface ConversacionDeFicha { id: string; canal: 'whatsapp' | 'correo'; contacto: string; ultima_entrada_at: string | null; ultima_salida_at: string | null; estado: string }
+export interface ConversacionDeFicha { id: string; canal: 'whatsapp' | 'correo' | 'web'; contacto: string; ultima_entrada_at: string | null; ultima_salida_at: string | null; estado: string }
 export const leerConversaciones = (cuenta: string, registro: string) =>
   filas<ConversacionDeFicha>(tabla('conta_crm_canal_conversacion').select('id, canal, contacto, ultima_entrada_at, ultima_salida_at, estado').eq('account_id', cuenta).eq('registro_id', registro), 'Sus conversaciones')
 
@@ -225,6 +226,9 @@ export const leerEnvios = (cuenta: string) => rpc<{ bajas: number; envios: Envio
 export const leerEnvio = (id: string) => rpc<DetalleEnvio>('conta_crm_envio_detalle', { p_envio: id })
 
 // ── EMB11 · Las citas ──
+/** CHW1 · El chat de la web. */
+export const leerChatsWeb = (cuenta: string) => rpc<ChatWeb[]>('conta_crm_chats_web', { p_cuenta: cuenta })
+export const guardarChatWeb = (cuenta: string, x: Record<string, unknown>) => rpc<string>('conta_crm_chat_web_guardar', { p_cuenta: cuenta, p: x })
 export const leerAgendas = (cuenta: string) => rpc<Agenda[]>('conta_crm_agendas', { p_cuenta: cuenta })
 export const guardarAgenda = (cuenta: string, x: Record<string, unknown>) => rpc<string>('conta_crm_agenda_guardar', { p_cuenta: cuenta, p: x })
 export const leerCitas = (cuenta: string, desde: string, hasta: string) => rpc<Cita[]>('conta_crm_citas', { p_cuenta: cuenta, p_desde: desde, p_hasta: hasta })

@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, ClipboardList, FileText, Building2, Columns3, Euro, List, Plus, Search, Send, Settings } from 'lucide-react'
+import { CalendarClock, ClipboardList, FileText, Building2, Columns3, Euro, List, MessagesSquare, Plus, Search, Send, Settings } from 'lucide-react'
 import { rutaCobroGestoria, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -40,6 +40,7 @@ import ClientesNuevos from './clientes/ClientesNuevos'
 import FichaCliente from './clientes/FichaCliente'
 import NuevoCliente from './clientes/NuevoCliente'
 import EditorEmbudo from './clientes/EditorEmbudo'
+import ChatWeb from './clientes/ChatWeb'
 import Formularios from './clientes/Formularios'
 import Plantillas from './clientes/Plantillas'
 import Citas from './clientes/Citas'
@@ -133,6 +134,8 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   // EMB10 y EMB11 · Los envíos (solo un administrador) y las citas, igual.
   const envios = esAdmin && deSumied && !editando && !formularios && !plantillas ? params.get('envios') : null
   const citas = deSumied && !editando && !formularios && !plantillas && !envios ? params.get('citas') : null
+  // CHW1 · El chat de la web: verlo, prepararlo o cambiarlo.
+  const chatWeb = deSumied && !editando && !formularios && !plantillas && !envios && !citas ? params.get('chatweb') : null
   const otrosPasos = (menos: string | undefined) => (N.resumen?.pasos ?? []).filter((p) => p.embudo_id !== menos && !p.cierre)
     .flatMap((p) => { const f = N.fuentes.find((x) => x.id === p.embudo_id); return f ? [{ p, f }] : [] })
 
@@ -298,7 +301,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   /** Una pestaña: su embudo y, si es uno propio, cuál. */
   const elegirEmbudo = (e: ClaveEmbudo, suyo: string | null = null) => {
     recordar(CLAVE_EMBUDO, e); recordar(CLAVE_PROPIO, suyo ?? ''); setFiltro(SIN_FILTRO); setCreando(false)
-    poner({ embudo: e, de: e === 'clientes' ? suyo ?? deVentas?.id ?? null : null, ficha: null, ajustes: null, editar: null, formularios: null, plantillas: null, envios: null, citas: null })
+    poner({ embudo: e, de: e === 'clientes' ? suyo ?? deVentas?.id ?? null : null, ficha: null, ajustes: null, editar: null, formularios: null, plantillas: null, envios: null, citas: null, chatweb: null })
   }
   const elegirForma = (f: Forma) => { setForma(f); recordar(CLAVE_FORMA, f) }
 
@@ -367,6 +370,9 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
       ) : citas ? (
         <div className="tar emb"><Citas cuenta={cuenta} esAdmin={esAdmin} yo={yo} personas={personas} cual={citas} abrir={(x) => poner({ citas: x })} hacer={hacer} ocupado={ocupado} abrirFicha={(id) => poner({ citas: null, embudo: null, de: null, ficha: id })}
           pasos={otrosPasos(undefined).map(({ p, f }) => ({ id: p.id, embudo_id: f.id, nombre: p.nombre, embudo: f.nombre }))} /></div>
+      ) : chatWeb ? (
+        <div className="tar emb"><ChatWeb cuenta={cuenta} esAdmin={esAdmin} personas={personas} cual={chatWeb} abrir={(x) => poner({ chatweb: x })} hacer={hacer} ocupado={ocupado}
+          pasos={otrosPasos(undefined).map(({ p, f }) => ({ id: p.id, embudo_id: f.id, nombre: p.nombre, embudo: f.nombre }))} /></div>
       ) : cliente && N.fuente ? (
         <div className="tar emb">
           <FichaCliente key={cliente.id} cuenta={cuenta} t={cliente} cols={N.cols} campos={N.campos} fuente={N.fuente} yo={yo} personas={personas} nombreDe={nombreDe} ocupado={ocupado} hacer={hacer} decir={decir}
@@ -381,6 +387,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
               <button type="button" className="tar-boton" onClick={() => poner({ citas: 'semana', ficha: null })}><CalendarClock size={14} aria-hidden />Citas</button>
               {esAdmin && <button type="button" className="tar-boton" onClick={() => poner({ envios: 'lista', ficha: null })}><Send size={14} aria-hidden />Envíos</button>}
               <button type="button" className="tar-boton" onClick={() => poner({ formularios: 'lista', ficha: null })}><ClipboardList size={14} aria-hidden />Formularios</button>
+              <button type="button" className="tar-boton" onClick={() => poner({ chatweb: 'ver', ficha: null })}><MessagesSquare size={14} aria-hidden />Chat web</button>
               <button type="button" className="tar-boton" onClick={() => poner({ plantillas: 'lista', ficha: null })}><FileText size={14} aria-hidden />Plantillas</button>
               {esAdmin && <button type="button" className="tar-boton" onClick={() => poner({ editar: N.fuente!.id, ficha: null })}><Settings size={14} aria-hidden />Pasos y automatizaciones</button>}
               {/* Sin los pasos leídos no se sabe en cuál entra: el botón los espera. */}

@@ -104,7 +104,7 @@ function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada |
       return e.intentos < 3 && e.como !== 'excel' && reloj - e.cambiado >= 5
     }).slice(0, limite)
   }
-  const pasada = () => pasadaDeLaCola({ pendientes, sinPdf: async (n) => sinPdf.splice(0, n), empresa: async () => ({
+  const pasada = (soloPdf = false) => pasadaDeLaCola({ pendientes, sinPdf: async (n) => sinPdf.splice(0, n), empresa: async () => ({
     base: async () => {
       const b = base(apuntadas, !!o.retencion, typeof o.retencion === 'function')
       if (o.pdfs != null) for (const x of (b.recibidas as unknown as { recibidas: Record<string, unknown>[] }).recibidas) Object.assign(x, { tienePdf: true, pdf: { ruta: `inventado/${String(x.entryId)}.pdf`, tipo: 'application/pdf', nombre: 'inventado.pdf' } })
@@ -117,7 +117,7 @@ function mundo(o: { prueba?: boolean; encendida?: boolean; retencion?: Probada |
       return b
     }, puerto: () => puerto('sola'),
     rectificativaSinMirar: async (clase) => [...envios.values()].find((x) => x.estado === 'en_erp10' && x.por_mirar && (x as unknown as { clase: string }).clase === clase)?.por_mirar ?? null, ...(o.retencion ? { probada: async () => (typeof o.retencion === 'function' ? o.retencion({ envios }) : o.retencion!) } : {}),
-  }) }, { pdfs: o.pdfs })
+  }) }, { pdfs: o.pdfs, soloPdf })
   return { empresa, sim, sinPdf, envios, apuntadas, lotes, estado, puerto, pasada, pasan: (min: number) => { reloj += min } }
 }
 
@@ -208,6 +208,16 @@ describe('ESP4 · lo que no cabe por la conexión y los PDF que faltan', () => {
     expect(await m.pasada()).toMatchObject({ cogidos: 0, pdf_repuestos: 1 })
     expect(m.envios.get(id(1))).toMatchObject({ estado: 'en_erp10', pdf: 'subido' })
     expect(altas(m)).toBe(antes)
+  })
+  it('SOC6 · solo los PDF: con cosas por salir, sube uno y no manda ninguna factura ni asiento', async () => {
+    const m = mundo({ pdfs: 1 })
+    const antes = altas(m)
+    for (const n of [1, 2]) m.sinPdf.push({ envio_id: `e-${n}`, account_id: CUENTA, company_id: EMPRESA, entry_date: '2026-10-01', ejercicio: '2026', serie: '1', documento: n, numero: `X10F/${n}`, ruta: 'inventado/x.pdf' })
+    const r = await m.pasada(true)
+    expect(r).toMatchObject({ cogidos: 0, en_erp10: 0, no_pudo: 0, parados: 0 })
+    expect(m.sinPdf).toHaveLength(1)
+    expect(altas(m)).toBe(antes)
+    expect(m.envios.size).toBe(0)
   })
   it('si la pasada ya ha subido sus PDF, los que faltan esperan a la siguiente', async () => {
     const m = mundo({ pdfs: 2 })

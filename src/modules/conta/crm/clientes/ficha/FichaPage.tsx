@@ -59,6 +59,7 @@ import { useVecinos } from '@/modules/conta/crm/clientes/ficha/v4/useVecinos'
 import { TiraFicha } from '@/modules/conta/crm/clientes/ficha/v4/TiraFicha'
 import { useSinContabilizar } from '@/modules/conta/crm/clientes/ficha/v4/useSinContabilizar'
 import { PestanasFicha } from '@/modules/conta/crm/clientes/ficha/v4/PestanasFicha'
+import AltaCliente from '@/modules/conta/crm/clientes/ficha/alta/AltaCliente'
 import { AtencionFicha } from '@/modules/conta/crm/clientes/ficha/v4/AtencionFicha'
 import { abrirEscritor } from '@/modules/conta/crm/clientes/ficha/escritor'
 import { useAtencion } from '@/modules/conta/crm/clientes/ficha/v4/useAtencion'
@@ -161,9 +162,9 @@ export default function FichaClientePage() {
   // ── J/K: el anterior y el siguiente de la lista de la que se viene, con los vecinos precargados ──
   const vec = useVecinos(cuenta, cliente)
   // Ficha v4 · PR 2 · El escritor está plegado en una línea: N lo abre en Nota y T en Tarea (y «Nuevo» de la cabecera).
-  const escribir = useCallback((modo: 'nota' | 'tarea' = 'nota') => {
+  const escribir = useCallback((modo: 'nota' | 'tarea' | 'wa' = 'nota', dato?: string) => {
     setPestana('actividad')
-    window.setTimeout(() => { irIndice('actividad'); abrirEscritor(modo) }, 60)
+    window.setTimeout(() => { irIndice('actividad'); abrirEscritor(modo, dato) }, 60)
   }, [irIndice])
   const { anterior, siguiente } = vec
   const atajos = (t: string) => {
@@ -373,7 +374,7 @@ export default function FichaClientePage() {
           area={area} alCambiarArea={cambiarArea} alPersonalizar={esAdmin ? () => setCajon(true) : undefined} enlaceCrm={clave.enlaceCrm ?? null}
           tareas={tareas} alIrATareas={aTareas} />
         <Cabecera ctx={ctx} personas={personas} clave={clave} desde={desde} responsable={respQ.data ?? null} ir={ir} estado={estado} detalleEstado={detalleEstado} cifras={cifras}
-          alEscribir={() => escribir('nota')} marcas={{ soloRenta: !!e?.solo_renta, porque: e?.solo_renta_porque ?? null }} />
+          alEscribir={() => escribir('nota')} alEscribirWa={(t) => escribir('wa', t)} marcas={{ soloRenta: !!e?.solo_renta, porque: e?.solo_renta_porque ?? null }} />
         <div className="f4-fijo">
           <div className="f4-mini" aria-hidden={!bajado}>
             <span className={`f4-mini-av eq-cara-${colorDe(cliente)}`} aria-hidden>{iniciales(ctx.nombre)}</span>
@@ -391,6 +392,7 @@ export default function FichaClientePage() {
           {disp.error && <p className="eq-error" role="alert">{disp.error} Se ven todas las secciones.</p>}
 
           <div className="f4-panel" role="tabpanel" id={`f4-panel-${pestana}`} aria-labelledby={`f4-pest-${pestana}`}>
+            {pestana === 'actividad' && <AltaCliente ctx={ctx} />}
             {pestana === 'actividad' && <AtencionFicha cuenta={ctx.cuenta} partyId={ctx.partyId} ir={ir} otros={otros} atencion={at.atencion} hoy={hoy} error={at.error} alReintentar={at.reintentar} enCurso={tramitesAlDia.length} />}
             {pestana === 'cobros' && (
               <div className="f4-cobros-cab">
@@ -414,6 +416,7 @@ export default function FichaClientePage() {
                 <button type="button" className="eq-boton eq-boton-chico" onClick={() => ocultasDeLaPestana.forEach((s) => irIndice(s.id))}>Mostrar aquí</button>
               </div>
             )}
+            {pestana === 'mas' && <AltaCliente ctx={ctx} siempre />}
             {pestana === 'mas' && <LadoMas ctx={ctx} enlaceCrm={clave.enlaceCrm ?? null} />}
           </div>
         </main>

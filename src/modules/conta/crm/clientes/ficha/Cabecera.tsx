@@ -3,6 +3,7 @@
 // La cabecera de la ficha, a todo lo ancho: quién es (nombre, estado, NIF con copiar, ciudad, quién lo lleva y desde cuándo),
 // los accesos WhatsApp, Correo, Llamar y Nuevo, y las cifras. El CNAE no está en la base: no se pinta ni se inventa.
 // Lo que solo pinta (IdentidadCliente, CifrasCliente) está en v4/PiezasCabecera.tsx para poder usarlo en otro sitio.
+import { telefonoBonito, telefonoParaLlamar } from '@/modules/conta/crm/modelo'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Copy, Mail, MessageCircle, Phone, Plus } from 'lucide-react'
@@ -19,6 +20,7 @@ import { useAviso } from '@/modules/conta/crm/clientes/ficha/piezas'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import { CifrasCliente, IdentidadCliente, type CifraCabecera } from '@/modules/conta/crm/clientes/ficha/v4/PiezasCabecera'
 import { correoDe, destinosWhatsApp, formaRedundante, telefonoDe, type DestinoWhatsApp, type EstadoUnico, type PersonaContacto } from '@/modules/conta/crm/clientes/ficha/v4/modeloV4'
+import { conversacionDe } from '@/modules/conta/crm/whatsapp/api'
 import { conversacionWhatsApp } from '@/modules/conta/crm/clientes/ficha/v4/listaDeOrigen'
 
 interface Props {
@@ -37,9 +39,11 @@ interface Props {
   ir: (seccion: string) => void
   /** N y el «Nuevo»: abre el cuadro de escribir de Actividad. */
   alEscribir: () => void
+  /** WAPL · Lo mismo, en WhatsApp y a ese teléfono. */
+  alEscribirWa: (telefono: string) => void
 }
 
-export function Cabecera({ ctx, personas = [], clave, desde, responsable, marcas, estado, detalleEstado, cifras, ir, alEscribir }: Props) {
+export function Cabecera({ ctx, personas = [], clave, desde, responsable, marcas, estado, detalleEstado, cifras, ir, alEscribir, alEscribirWa }: Props) {
   const avisar = useAviso()
   const [nuevo, setNuevo] = useState(false)
   const [aQuien, setAQuien] = useState(false)
@@ -61,17 +65,17 @@ export function Cabecera({ ctx, personas = [], clave, desde, responsable, marcas
   const telefono = telefonoDe(ctx.fiscal, clave)
   const correo = correoDe(ctx.fiscal, clave)
   const navegar = useNavigate()
-  // WhatsApp: a SU conversación de WhatsApp (la más reciente de sus fichas); si no tiene, a la Bandeja buscando su nombre.
+  // WhatsApp: a SU conversación de WhatsApp (la más reciente de sus fichas); si no tiene, a escribirle.
   const [buscandoWa, setBuscandoWa] = useState(false)
   const destinos = destinosWhatsApp({ nombre, telefono }, personas)
-  // A una persona de contacto: a la Bandeja buscando su número (su conversación es la de ese teléfono).
-  const aDestino = (d: DestinoWhatsApp) => { setAQuien(false); if (d.delCliente) void abrirWhatsApp(); else navegar(rutaConta(`crm?bandeja=todas&busca=${encodeURIComponent(d.telefono)}`)) }
-  const abrirWhatsApp = async () => {
+  // WAPL · Si con ese teléfono no hay conversación, se escribe desde aquí mismo.
+  const abrirWhatsApp = async (d: Pick<DestinoWhatsApp, 'telefono' | 'delCliente'>) => {
+    setAQuien(false)
     if (buscandoWa) return
     setBuscandoWa(true)
     try {
-      const id = await conversacionWhatsApp(ctx.cuenta, ctx.datos.registros.map((r) => r.id))
-      navegar(id ? rutaConta(`crm?conversacion=${encodeURIComponent(id)}`) : rutaConta(`crm?bandeja=todas&busca=${encodeURIComponent(nombre)}`))
+      const id = (d.delCliente ? await conversacionWhatsApp(ctx.cuenta, ctx.datos.registros.map((r) => r.id)) : null) ?? (await conversacionDe(ctx.cuenta, d.telefono))?.id
+      if (id) navegar(rutaConta(`crm?conversacion=${encodeURIComponent(id)}`)); else alEscribirWa(d.telefono)
     } catch (e) {
       avisar(`No se ha podido abrir su conversación: ${(e as Error).message}`, { mal: true })
     } finally { setBuscandoWa(false) }
@@ -117,7 +121,7 @@ export function Cabecera({ ctx, personas = [], clave, desde, responsable, marcas
                 <div className="fc-menu-lista f4-aquien" role="menu" aria-label="¿A quién escribes por WhatsApp?" onKeyDown={(e) => { if (e.key === 'Escape') { e.stopPropagation(); setAQuien(false) } }}>
                   <p className="f4-aquien-t">¿A quién escribes por WhatsApp?</p>
                   {destinos.map((d, i) => (
-                    <button key={d.clave} role="menuitem" autoFocus={i === 0} className="f4-aquien-op" onClick={() => aDestino(d)}>
+                    <button key={d.clave} role="menuitem" autoFocus={i === 0} className="f4-aquien-op" onClick={() => void abrirWhatsApp(d)}>
                       <span className="f4-aquien-av" aria-hidden>{iniciales(d.nombre)}</span>
                       <span className="f4-aquien-tx"><b>{d.nombre}</b><small>{d.papel} · {d.telefono}</small></span>
                       {i === 0 && <span className="f4-aquien-pref">{d.delCliente ? 'el de la ficha' : 'primero'}</span>}
@@ -127,13 +131,13 @@ export function Cabecera({ ctx, personas = [], clave, desde, responsable, marcas
               )}
             </div>
           ) : telefono
-            ? <button type="button" className="f4-acceso" onClick={() => void abrirWhatsApp()} disabled={buscandoWa} title={`WhatsApp al ${telefono}: abre su conversación`}><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></button>
+            ? <button type="button" className="f4-acceso" onClick={() => void abrirWhatsApp({ telefono, delCliente: true })} disabled={buscandoWa} title={`WhatsApp al ${telefonoBonito(telefono)}: abre su conversación`}><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></button>
             : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene teléfono apuntado: no se le puede escribir por WhatsApp"><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></span>}
           {correo
             ? <a className="f4-acceso" href={`mailto:${correo}`} title={correo}><Mail size={16} aria-hidden /><span className="f4-acceso-et">Correo</span></a>
             : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene correo apuntado"><Mail size={16} aria-hidden /><span className="f4-acceso-et">Correo</span></span>}
           {telefono
-            ? <a className="f4-acceso" href={`tel:${telefono}`} title={telefono}><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></a>
+            ? <a className="f4-acceso" href={telefonoParaLlamar(telefono)} title={telefonoBonito(telefono)}><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></a>
             : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene teléfono apuntado"><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></span>}
           <div className="fc-menu f4-acceso-caja">
             <button type="button" className="f4-acceso" aria-expanded={nuevo} onClick={() => { setNuevo(!nuevo); setAQuien(false) }} title="Nota · N"><Plus size={16} aria-hidden /><span className="f4-acceso-et">Nuevo</span></button>

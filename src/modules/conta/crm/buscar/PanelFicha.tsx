@@ -6,11 +6,13 @@
 // CRM). La ficha 360 completa es el módulo «Fichas» del mapa; esto es su primera parte, la de leer.
 //
 // A la derecha en ordenador; a pantalla entera en el móvil. Esc o la X lo cierran.
+import { telefonoBonito, telefonoParaLlamar } from '@/modules/conta/crm/modelo'
 import { useEffect, useRef } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Banknote, CheckCircle2, ExternalLink, Hash, Kanban, Mail, MessageCircle, Phone, User, X } from 'lucide-react'
+import { Banknote, CheckCircle2, ExternalLink, Hash, Kanban, Mail, Phone, User, X } from 'lucide-react'
+import IconoCanal from '@/modules/conta/crm/web/IconoCanal'
 import { ConCara } from '@/modules/conta/crm/equipo/Cara'
 import type { PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
 import { personaDeUsuario } from '@/modules/conta/crm/equipo/modelo'
@@ -78,7 +80,7 @@ export default function PanelFicha({ cuenta, id, base, equipo, alCerrar }: {
                   <Atributo icono={Kanban} nombre="Dónde está">{[embudo, paso?.nombre].filter(Boolean).join(' · ') || 'Sin embudo'}</Atributo>
                   <Atributo icono={Banknote} nombre="Importe">{f.importe ? euros(Number(f.importe)) : 'Sin importe'}</Atributo>
                   <Atributo icono={User} nombre="Responsable"><ConCara persona={personaDeUsuario(equipo, f.responsable_id)} /></Atributo>
-                  <Atributo icono={Phone} nombre="Teléfono">{f.telefono ? <a href={`tel:${f.telefono}`}>{f.telefono}</a> : 'Sin teléfono'}</Atributo>
+                  <Atributo icono={Phone} nombre="Teléfono">{f.telefono ? <a href={telefonoParaLlamar(f.telefono)}>{telefonoBonito(f.telefono)}</a> : 'Sin teléfono'}</Atributo>
                   <Atributo icono={Mail} nombre="Correo">{f.correo ? <a href={`mailto:${f.correo}`}>{f.correo}</a> : 'Sin correo'}</Atributo>
                   {f.nif && <Atributo icono={Hash} nombre="NIF">{f.nif}</Atributo>}
                 </div>
@@ -103,7 +105,7 @@ export default function PanelFicha({ cuenta, id, base, equipo, alCerrar }: {
                   {convQ.isSuccess && !convQ.data.length && <p className="bus-ficha-nota">Ninguna conversación con esta ficha.</p>}
                   {(convQ.data ?? []).map((c) => (
                     <Link key={c.id} to={`${base}/crm?conversacion=${c.id}`} className="bus-ficha-fila" onClick={alCerrar}>
-                      {c.canal === 'whatsapp' ? <MessageCircle size={14} aria-hidden /> : <Mail size={14} aria-hidden />}
+                      <IconoCanal canal={c.canal} size={14} />
                       <span className="bus-ficha-fila-t">{c.nombre || c.contacto}</span>
                       <span className="bus-op-der">{c.estado === 'sin_contestar' ? 'Sin contestar' : c.estado === 'cerrada' ? 'Cerrada' : 'Contestada'}</span>
                     </Link>

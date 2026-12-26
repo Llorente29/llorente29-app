@@ -5,7 +5,7 @@
 // buscaría una cosa y la base guardaría otra. Los nombres son inventados (T11).
 import { describe, expect, it } from 'vitest'
 import {
-  columnasDelEmbudo, fraseDeRegla, normalizarCorreo, normalizarTelefono, problemasDeRegla, type Ficha, type Nombres, type Paso,
+  columnasDelEmbudo, fraseDeRegla, normalizarCorreo, normalizarTelefono, problemasDeRegla, telefonoBonito, telefonoParaLlamar, type Ficha, type Nombres, type Paso,
 } from '@/modules/conta/crm/modelo'
 
 describe('normalizarTelefono (gemelo de _conta_crm_tel)', () => {
@@ -93,4 +93,13 @@ describe('problemasDeRegla (lo que la base rechazaría)', () => {
     expect(problemasDeRegla({ nombre: 'x', disparador: { tipo: 'se_crea' }, condiciones: [],
       acciones: [{ tipo: 'crear_tarea', titulo: '' }, { tipo: 'avisar', texto: '' }, { tipo: 'mandar_mensaje', canal: 'correo' }] }))
       .toEqual(['La tarea necesita un título.', 'El aviso necesita un texto.', 'El mensaje necesita un texto o una plantilla.']))
+})
+
+describe('teléfonos: para leer y para llamar', () => {
+  it('siempre con su país, y lo que no es un teléfono se queda como está', () => {
+    expect(telefonoBonito('600 00 00 00')).toBe('+34 600 000 000')
+    expect(telefonoBonito('0033100000000')).toBe('+33100000000')
+    expect(telefonoBonito('ext. 12')).toBe('ext. 12')
+    expect(telefonoParaLlamar('600-00-00-00')).toBe('tel:+34600000000')
+  })
 })

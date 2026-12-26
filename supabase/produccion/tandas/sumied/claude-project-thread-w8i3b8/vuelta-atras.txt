@@ -1,2 +1,3 @@
-# FRANGO 2026 · facturas de Drive: la 2010 no tiene vuelta atrás (se declara en aplicar.txt): sus asientos validados no se borran.
-cuenta: scripts/conta/produccion/cuentas/frango-drive-w8i3b8.sql
+# PAP2 · la vuelta atrás: solo se reponen los PDF de las emitidas, como antes.
+cuenta: scripts/conta/produccion/cuentas/pdf-compras-w8i3b8.sql
+supabase/vuelta-atras/20261226T2100_w8i3b8_pdf_de_las_compras_a_erp10.down.sql

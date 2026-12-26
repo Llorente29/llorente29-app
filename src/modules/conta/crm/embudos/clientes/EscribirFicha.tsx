@@ -4,9 +4,7 @@
 // tarea y llamada se quedan en el despacho; WhatsApp y correo salen al cliente, y por eso dicen antes a quién y el botón es
 // «Enviar». Si no sale, dice por qué y lo escrito se queda en la caja (regla 8).
 import { useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { rutaConta } from '@/config/navegacion'
 import { apuntarNota } from '@/modules/conta/crm/api'
 import type { PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
 import PonerRespuesta from '@/modules/conta/crm/plantillas/PonerRespuesta'
@@ -18,6 +16,7 @@ import * as api from './api'
 import { conEnlace } from './formularios'
 import { dejaWhatsApp, type TarjetaCliente } from './modelo'
 import type { Escribir } from './piezas'
+import EscribirPlantilla from '@/modules/conta/crm/whatsapp/EscribirPlantilla'
 
 const QUE: readonly { clave: Escribir; nombre: string; hueco: string; boton: string }[] = [
   { clave: 'nota', nombre: 'Nota', hueco: 'Una nota para el equipo', boton: 'Guardar nota' },
@@ -99,8 +98,7 @@ export default function EscribirFicha({ cuenta, t, yo, personas, que, poner, con
       )}
       {que === 'whatsapp' && wa && !waCerrado && <div className="cln-para"><span>Para {t.nombre}, al {wa.contacto}</span></div>}
       {waCerrado ? (
-        <p className="cln-porque">{wa ? 'Han pasado más de 24 horas desde su último mensaje' : 'Aún no te ha escrito por WhatsApp'}: WhatsApp solo deja mandarle una plantilla aprobada.{' '}
-          {wa && <Link className="tar-enlace" to={rutaConta(`crm?conversacion=${wa.id}`)}>Abrir su conversación</Link>}</p>
+        <PlantillaDeFicha cuenta={cuenta} t={t} wa={wa} hacer={hacer} />
       ) : que === 'correo' && destinoQ.isError ? <p className="tar-error" role="alert">{(destinoQ.error as Error).message}</p>
         : que === 'correo' && destinoQ.isSuccess && correoCerrado ? <p className="cln-porque">{destino?.contacto ? 'Esa conversación la lleva otra persona y tu permiso no te deja escribir en ella.' : 'Falta su correo: apúntalo en Datos y podrás escribirle.'}</p> : (
           <div className="cln-escribir-caja">
@@ -115,4 +113,11 @@ export default function EscribirFicha({ cuenta, t, yo, personas, que, poner, con
         )}
     </form>
   )
+}
+
+/** WAPL · Pasadas las 24 horas (o si nunca ha escrito), con una plantilla. */
+function PlantillaDeFicha({ cuenta, t, wa, hacer }: { cuenta: string; t: TarjetaCliente; wa: api.ConversacionDeFicha | undefined; hacer: Hacer }) {
+  if (!wa && !t.telefono) return <p className="cln-porque">Falta su teléfono: apúntalo en Datos y podrás escribirle.</p>
+  return <EscribirPlantilla cuenta={cuenta} destino={wa ? { conversacion: wa.id } : { registro: t.id }} nombre={t.nombre} telefono={wa?.contacto ?? t.telefono} hacer={hacer}
+    porque={wa?.ultima_entrada_at ? 'Han pasado más de 24 horas desde su último mensaje.' : 'Aún no te ha escrito por WhatsApp.'} />
 }
