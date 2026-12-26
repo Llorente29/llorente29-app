@@ -1,7 +1,7 @@
 // BTAR · Traer una tarea de Bitrix24: lo que se lee, cómo se ordena y qué se deja bajar. Todo inventado.
 import { describe, expect, it } from 'vitest'
-import { dondeSeBaja, embudoDe, leerTarea, mensajesDe, pasosDe, rutaDe, sinMarcas, tareasSinTerminar, tipoDe } from '../../../../../supabase/functions/conta-bitrix-leer/traerTarea'
-import { lineas, lote, traer } from '../../../../../scripts/conta/crm/traer-tarea.mjs'
+import { contarAbiertas, dondeSeBaja, embudoDe, leerTarea, mensajesDe, pasosDe, rutaDe, sinMarcas, tareasSinTerminar, tipoDe } from '../../../../../supabase/functions/conta-bitrix-leer/traerTarea'
+import { contar, lineas, lote, traer } from '../../../../../scripts/conta/crm/traer-tarea.mjs'
 import { conAutorDeBitrix } from '@/modules/conta/crm/tareas/api'
 import { esTramite } from '@/modules/conta/crm/clientes/ficha/modeloTramites'
 
@@ -122,6 +122,21 @@ describe('el lote', () => {
     expect(ids).toHaveLength(54)
     expect(ids).not.toContain(10)
     expect(ids[0]).toBe(1)
+  })
+  it('cuenta las muy vencidas y las que saldrían sin responsable, y el lote se las puede saltar', async () => {
+    const c = contarAbiertas(Date.parse('2026-12-26T10:00:00Z'), new Set(['7']))
+    const t = (id: number, deadline: string | null, responsibleId: string, activityDate = '2026-12-20T10:00:00Z') => c.ver({ id: String(id), deadline, responsibleId, activityDate })
+    t(1, '2024-08-08T10:00:00Z', '1', '2024-08-01T10:00:00Z'); t(2, '2026-05-01T10:00:00Z', '7'); t(3, '2026-11-12T10:00:00Z', '1'); t(4, null, '7'); t(5, '2027-01-12T10:00:00Z', '38')
+    expect(c.viejas).toEqual([1, 2])
+    expect(c.numeros).toEqual({ sin_terminar: 5, sin_fecha: 1, en_plazo: 1, vencidas_hasta_6_meses: 1, vencidas_mas_de_6_meses: 2, vencidas_mas_de_1_ano: 1, sin_tocar_en_6_meses: 1,
+      sin_responsable_en_sumied: 3, vencidas_mas_de_6_meses_sin_responsable: 1, sin_usuario_bitrix_1: 2, sin_usuario_bitrix_38: 1 })
+    const datos = { ids: [1, 2, 3, 4, 5], viejas: c.viejas, numeros: c.numeros }
+    expect((await contar(async () => ({ status: 200, datos }))).lineas).toContain('@@ vencidas_mas_de_6_meses 2')
+    const traidas: number[] = []
+    const r = await lote(async (d: { modo: string; tarea?: number }) => { if (d.modo !== 'lista') traidas.push(d.tarea!); return { status: 200, datos: d.modo === 'lista' ? datos : { numeros: { nueva: true } } } }, { sinViejas: true })
+    expect(traidas).toEqual([3, 4, 5])
+    expect(r.lineas).toContain('@@ viejas_sin_traer 2')
+    expect(r.bien).toBe(true)
   })
   it('sigue si una falla, lo dice, y suma lo hecho', async () => {
     const pedir = async (d: { modo: string; tarea?: number }) => d.modo === 'lista' ? { status: 200, datos: { ids: [1, 2, 3, 4] } }
