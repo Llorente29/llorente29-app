@@ -13,6 +13,7 @@
 // company_chart_import_undo.
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { paginas } from '@/modules/conta/lib/leerTodas'
 import type { Programa } from '@/modules/conta/lib/importarPlan'
 import type { FichaBanco, FichaProveedor, PlanTraer } from '@/modules/conta/lib/propuestaImportacion'
 
@@ -55,7 +56,7 @@ export async function importacionAbierta(accountId: string, companyId: string): 
 /** Lo que hay en Folvy para casar: proveedores con su NIF y bancos con su IBAN. */
 export async function fichasParaCasar(accountId: string, companyId: string): Promise<{ proveedores: FichaProveedor[]; bancos: FichaBanco[] }> {
   const [p, b] = await Promise.all([
-    tabla('supplier').select('id, name, tax_id').eq('account_id', accountId).is('archived_at', null).order('name'),
+    paginas<Fila>((a, z) => tabla('supplier').select('id, name, tax_id').eq('account_id', accountId).is('archived_at', null).order('name').order('id').range(a, z)),
     tabla('treasury_account').select('id, name, iban').eq('account_id', accountId).eq('company_id', companyId).eq('kind', 'bank').eq('is_active', true).order('name'),
   ])
   if (p.error) throw new Error(mensaje('No se han podido leer los proveedores', p.error))
@@ -63,7 +64,7 @@ export async function fichasParaCasar(accountId: string, companyId: string): Pro
   const nif = (v: unknown) => (typeof v === 'string' && v.trim() ? v.toUpperCase().replace(/[\s.\-_/]/g, '') : null)
   const iban = (v: unknown) => (typeof v === 'string' && v.trim() ? v.toUpperCase().replace(/[\s\-.]/g, '') : null)
   return {
-    proveedores: ((p.data ?? []) as Fila[]).map((x) => ({ id: String(x.id), name: String(x.name), nif: nif(x.tax_id) })),
+    proveedores: (p.filas).map((x) => ({ id: String(x.id), name: String(x.name), nif: nif(x.tax_id) })),
     bancos: ((b.data ?? []) as Fila[]).map((x) => ({ id: String(x.id), name: String(x.name), iban: iban(x.iban) })),
   }
 }
