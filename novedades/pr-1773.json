@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1773-1",
+  "pr": 1773,
+  "fecha": "2026-12-26T14:28:46Z",
+  "producto": "sumied",
+  "apartado": "CRM › Copia de Bitrix24",
+  "frase": "Un interruptor hace que toda tarea nueva nazca en Sumied y en Bitrix24, se cree donde se cree.",
+  "ruta": null
+ },
+ {
+  "id": "1773-2",
+  "pr": 1773,
+  "fecha": "2026-12-26T14:28:46Z",
+  "producto": "sumied",
+  "apartado": "CRM › Copia de Bitrix24",
+  "frase": "Puedes decir quién lleva en Sumied las tareas de alguien de Bitrix24 que no tiene usuario, sin cambiar nada allí.",
+  "ruta": null
+ },
+ {
+  "id": "1773-3",
+  "pr": 1773,
+  "fecha": "2026-12-26T14:28:46Z",
+  "producto": "sumied",
+  "apartado": "CRM › Tareas",
+  "frase": "Puedes marcar una tarea «Solo en Sumied» para que no se cree en Bitrix24.",
+  "ruta": null
+ }
+]
