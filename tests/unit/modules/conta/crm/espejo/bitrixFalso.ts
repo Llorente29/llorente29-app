@@ -38,7 +38,7 @@ export class BitrixFalso {
           createdBy: String(this.yo), changedBy: String(this.yo), changedDate: this.hora(), createdDate: this.hora(), chatId: 77, ufTaskWebdavFiles: false, accomplices: f.ACCOMPLICES }
         this.tareas.push(t); this.escribe(0, 'Tarea creada'); return { task: t }
       }
-      case 'tasks.task.list': if ((c.filter as Fila)['>=ACTIVITY_DATE']) return { tasks: this.tareas.map((t) => ({ id: t.id, activityDate: t.changedDate })) }
+      case 'tasks.task.list': if ((c.filter as Fila)['>=ACTIVITY_DATE']) return { tasks: this.tareas.map((t) => ({ id: t.id, activityDate: t.changedDate, status: t.status, createdBy: t.createdBy })) }
         return { tasks: this.tareas.filter((t) => t.title === (c.filter as Fila)['=TITLE']) }
       case 'tasks.task.get': return { task: this.tareas.find((t) => t.id === String(c.taskId)) }
       case 'tasks.task.update': {

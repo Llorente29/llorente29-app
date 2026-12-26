@@ -13,7 +13,7 @@ import { puedeLeer, type Entorno } from '../conta-bitrix-leer/salida.ts'
 import { BYTES_MAX, dondeSeBaja, rutaDe, tipoDe } from '../conta-bitrix-leer/traerTarea.ts'
 import { adjuntar, hacerLibro, leerPeticion, type LibreriaExcel, type Sitio } from './adjuntar.ts'
 import { bitrix } from './bitrix.ts'
-import { type BaseSumied, copiar, lasQueSeHanMovido, type Sumied } from './espejo.ts'
+import { type BaseSumied, copiar, lasNuevas, lasQueFaltan, lasQueSeHanMovido, type Movida, type Sumied } from './espejo.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -22,6 +22,8 @@ const ALMACEN = 'conta-crm'
 const TIEMPO_MS = 100_000
 /** Cuántas tareas por minuto. Con más en copia, primero van las que han cambiado y las demás se turnan. */
 const POR_VUELTA = 8
+/** Cuántas tareas nacidas en Bitrix24 se traen por minuto. */
+const TRAER_POR_VUELTA = 2
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
 const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 const hostDe = (u: string | null | undefined) => { try { return new URL((u ?? '').trim()).host.toLowerCase() } catch { return '' } }
@@ -52,26 +54,78 @@ async function claveDe(db: Db, cuenta: string, portal: string | null): Promise<s
   return url
 }
 
-/** Con más tareas en copia de las que caben en un minuto, pregunta a Bitrix24 cuáles se han movido, para ponerlas delante. Si no contesta, no pasa nada: todas tienen su turno. */
-async function apuntarLoCambiado(db: Db) {
-  try {
-    const { data, error } = await db.from('conta_crm_tarea_espejo').select('account_id, bitrix_id').eq('encendido', true).not('bitrix_id', 'is', null).limit(5000)
-    mal('No se han podido leer las copias', error)
-    const filas = (data ?? []) as { account_id: string; bitrix_id: string }[]
-    for (const cuenta of new Set(filas.map((f) => f.account_id))) {
-      const suyas = new Set(filas.filter((f) => f.account_id === cuenta).map((f) => f.bitrix_id))
-      if (suyas.size <= POR_VUELTA) continue
-      const { data: con, error: eCon } = await db.from('conta_crm').select('portal').eq('account_id', cuenta).eq('crm', 'bitrix24').eq('actualizar', true).maybeSingle()
-      mal('No se ha podido leer la conexión', eCon)
-      if (!con) continue
-      const url = await claveDe(db, cuenta, (con as { portal: string | null }).portal)
-      const c = bitrix((u, init) => sinDireccion(u, init), url, esperar, { gente: new Set(), tarea: null, chat: null, carpeta: null, mensajes: new Set() })
-      for (const m of await lasQueSeHanMovido(c, Date.now())) {
+const nadie = () => ({ gente: new Set<string>(), tarea: null, chat: null, carpeta: null, mensajes: new Set<string>() })
+
+/**
+ * Lo que se mira en Bitrix24 antes de copiar, cuenta a cuenta:
+ *   · con más tareas en copia de las que caben en un minuto, cuáles se han movido, para ponerlas delante. Todas tienen su turno;
+ *   · si el despacho tiene puesto «toda tarea nueva en los dos sitios», pone la copia a las que han nacido en Sumied y devuelve las
+ *     que han nacido allí, para traerlas.
+ * Si algo falla, se apunta y lo que ya está en copia sigue igual.
+ */
+async function mirarAntes(db: Db): Promise<{ cuenta: string; ids: string[] }[]> {
+  const traer: { cuenta: string; ids: string[] }[] = []
+  const [copias, todas] = await Promise.all([
+    db.from('conta_crm_tarea_espejo').select('account_id, bitrix_id').eq('encendido', true).not('bitrix_id', 'is', null).limit(5000),
+    db.from('conta_crm').select('account_id, portal, tareas_todas_desde').eq('crm', 'bitrix24').eq('actualizar', true).not('tareas_ref', 'is', null),
+  ])
+  mal('No se han podido leer las copias', copias.error)
+  mal('No se han podido leer las conexiones', todas.error)
+  const filas = (copias.data ?? []) as { account_id: string; bitrix_id: string }[]
+  for (const con of (todas.data ?? []) as { account_id: string; portal: string | null; tareas_todas_desde: string | null }[]) {
+    const cuenta = con.account_id
+    const suyas = new Set(filas.filter((f) => f.account_id === cuenta).map((f) => f.bitrix_id))
+    if (suyas.size <= POR_VUELTA && !con.tareas_todas_desde) continue
+    try {
+      const url = await claveDe(db, cuenta, con.portal)
+      const c = bitrix((u, init) => sinDireccion(u, init), url, esperar, nadie())
+      const ahora = Date.now()
+      const vistas = await lasQueSeHanMovido(c, ahora)
+      for (const m of vistas) {
         if (!suyas.has(m.id)) continue
         mal('No se ha podido apuntar un cambio', (await db.from('conta_crm_tarea_espejo').update({ pedida_at: m.at }).eq('account_id', cuenta).eq('bitrix_id', m.id)).error)
       }
-    }
-  } catch (e) { console.error('[conta-crm-tarea-espejo] sin saber qué ha cambiado:', e instanceof Error ? e.message : String(e)) }
+      if (!con.tareas_todas_desde) continue
+      const yo = String((await c.pedir('profile') as { ID?: unknown } | null)?.ID ?? '')
+      mal('No se han podido poner en copia las tareas nuevas', (await db.rpc('conta_crm_tarea_espejo_nuevas', { p_cuenta: cuenta, p_dueno: yo })).error)
+      vistas.push(...await lasNuevas(c, ahora, Date.parse(con.tareas_todas_desde)))
+      const ids = await sinTraer(db, cuenta, vistas, yo, ahora)
+      if (ids.length) traer.push({ cuenta, ids })
+    } catch (e) { console.error('[conta-crm-tarea-espejo] sin mirar lo nuevo:', e instanceof Error ? e.message : String(e)) }
+  }
+  return traer
+}
+
+/** Se mira aquí DESPUÉS de leer la lista de allí: una que se esté creando ya tiene su número, o consta que se está creando. */
+async function sinTraer(db: Db, cuenta: string, vistas: Movida[], yo: string, ahora: number): Promise<string[]> {
+  const ids = [...new Set(vistas.filter((v) => v.abierta).map((v) => v.id))]
+  if (!ids.length) return []
+  const [creandose, enCopia, traidas] = await Promise.all([
+    db.from('conta_crm_tarea_espejo').select('tarea_id').eq('account_id', cuenta).is('bitrix_id', null).not('creando_at', 'is', null).limit(1),
+    db.from('conta_crm_tarea_espejo').select('bitrix_id').eq('account_id', cuenta).in('bitrix_id', ids),
+    db.from('conta_crm_tarea').select('externo_id, archivado_at, cambiado_at').eq('account_id', cuenta).eq('externo_crm', 'bitrix24').in('externo_id', ids),
+  ])
+  for (const x of [creandose, enCopia, traidas]) mal('No se ha podido mirar qué tareas están ya en Sumied', x.error)
+  const conocidas = new Set([...((enCopia.data ?? []) as { bitrix_id: string }[]).map((x) => x.bitrix_id), 
+    // Traída a medias (sin copia todavía): se acaba, salvo que se esté trayendo ahora. Una archivada en Sumied no vuelve.
+    ...((traidas.data ?? []) as { externo_id: string; archivado_at: string | null; cambiado_at: string | null }[])
+      .filter((x) => x.archivado_at || Date.parse(x.cambiado_at ?? '') > ahora - 4 * 60_000).map((x) => x.externo_id)])
+  return lasQueFaltan(vistas, conocidas, (creandose.data ?? []).length > 0, yo, ahora, TRAER_POR_VUELTA)
+}
+
+/** Las trae conta-bitrix-leer, como el workflow, y las deja en copia. Si no acaba con los archivos, sigue en la próxima vuelta. */
+async function traerLasNuevas(lotes: { cuenta: string; ids: string[] }[], hasta: number): Promise<number> {
+  let traidas = 0
+  for (const { cuenta, ids } of lotes) for (const id of ids) {
+    if (Date.now() >= hasta) break
+    try {
+      const r = await fetch(`${SUPABASE_URL}/functions/v1/conta-bitrix-leer`, { method: 'POST', signal: AbortSignal.timeout(Math.max(1000, hasta - Date.now())),
+        headers: { 'Content-Type': 'application/json', 'x-internal-key': SERVICIO }, body: JSON.stringify({ accion: 'tarea_traer', cuenta, tarea: Number(id), modo: 'traer', espejo: true }) })
+      if (r.ok) traidas++
+      else console.error('[conta-crm-tarea-espejo] una tarea nueva de Bitrix24 no se ha podido traer:', r.status)
+    } catch { console.error('[conta-crm-tarea-espejo] una tarea nueva de Bitrix24 no ha acabado de traerse a tiempo') }
+  }
+  return traidas
 }
 
 async function una(db: Db, fila: { tarea_id: string; account_id: string; portal: string | null }, hasta: number) {
@@ -104,6 +158,7 @@ async function una(db: Db, fila: { tarea_id: string; account_id: string; portal:
       const { error } = await db.from('conta_crm_tarea_espejo').update(cambios).eq('tarea_id', tarea)
       mal('No se ha podido apuntar cómo ha quedado la copia', error)
     },
+    sumar: async (id) => { await sumar(id); const s = await leer(); return { gente: s.espejo.gente, personas: s.personas } },
     bajar: async (ruta) => {
       const { data, error } = await db.storage.from(ALMACEN).download(ruta)
       if (error || !data) throw new Error('No se ha podido leer un archivo de Sumied.')
@@ -123,6 +178,9 @@ async function una(db: Db, fila: { tarea_id: string; account_id: string; portal:
       return { nombre: a.nombre, tipo, bytes: cuerpo.byteLength, ruta }
     },
   }
+  // Quien la lleva aquí participa en ella: en una copia abierta, entra.
+  const sumar = async (bitrixId: string | null) => { mal('No se ha podido apuntar quién la lleva', (await db.rpc('conta_crm_tarea_espejo_sumar', { p_tarea: tarea, p_bitrix: bitrixId })).error) }
+  await sumar(null)
   const gente = new Set((await leer()).espejo.gente)
   const c = bitrix(pedir, url, esperar, { gente, tarea: null, chat: null, carpeta: null, mensajes: new Set() })
   return copiar(base, c, () => Date.now(), () => Date.now() < hasta)
@@ -177,7 +235,9 @@ Deno.serve(async (req) => {
     } catch (e) { return json(422, { error: e instanceof Error ? e.message : String(e) }) }
   }
   const hasta = Date.now() + TIEMPO_MS
-  await apuntarLoCambiado(db)
+  let nuevas: { cuenta: string; ids: string[] }[] = []
+  try { nuevas = await mirarAntes(db) } catch (e) { console.error('[conta-crm-tarea-espejo] sin saber qué ha cambiado:', e instanceof Error ? e.message : String(e)) }
+  const trayendo = traerLasNuevas(nuevas, hasta + 30_000)
   const { data, error } = await db.rpc('conta_crm_tarea_espejo_tomar', { p_limite: POR_VUELTA })
   if (error) return json(500, { error: error.message })
   const suma = { tareas: 0, a_bitrix: 0, a_sumied: 0, con_fallos: 0 }
@@ -199,5 +259,5 @@ Deno.serve(async (req) => {
       : { tomada_hasta: null, error: null, error_at: null, fallos: 0, ultimo_ok_at: ahora }).eq('tarea_id', fila.tarea_id)
     if (eFin) console.error('[conta-crm-tarea-espejo] no se pudo soltar una tarea:', eFin.message)
   }
-  return json(200, { ok: true, ...suma })
+  return json(200, { ok: true, ...suma, traidas: await trayendo })
 })

@@ -1,12 +1,31 @@
 {
- "_que": "BTAR (1130) · cambia con su respaldo conta_crm_tarea_espejo_adoptar, que solo llama el servidor. No toca filas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T10:20Z",
+ "_que": "BTAR (1200) · toda tarea nueva en los dos sitios, apagado de serie. Añade columnas, funciones y un disparador en conta_crm_tarea; cambia cuatro funciones con su respaldo. (1230) quién lleva en Sumied las tareas de alguien sin usuario: una columna, cuatro funciones y dos cambiadas con respaldo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T10:45Z",
  "tanda": {
-  "supabase/migrations/20261226T1130_lzr0vh_btar_nada_antiguo.sql": "eaac9727b328cf62b93ad1d3524821d7"
+  "supabase/migrations/20261226T1200_lzr0vh_btar_toda_tarea_nueva.sql": "556617122f546d868bb1107a73c726a7",
+  "supabase/migrations/20261226T1230_lzr0vh_btar_quien_lleva.sql": "1ba12ca451cd0fe8f9c4377f0ba7b71f"
  },
  "contexto": {
-  "tablas": [],
-  "funciones": ["public.conta_crm_tarea_espejo_adoptar(uuid,text[])"],
-  "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": []
+  "tablas": [
+   "public.conta_crm",
+   "public.conta_crm_tarea",
+   "public.conta_crm_tarea_espejo",
+   "public.conta_crm_bitrix_usuario"
+  ],
+  "funciones": [
+   "public.conta_crm_tarea_crear(uuid,jsonb)",
+   "public.conta_crm_tarea_espejo_leer(uuid)",
+   "public.conta_crm_tarea_espejo_despertar()",
+   "public.conta_crm_tareas_clave_estado(uuid)",
+   "public.conta_crm_tarea_traer(uuid,jsonb)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
  }
 }

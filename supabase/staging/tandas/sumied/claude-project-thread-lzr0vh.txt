@@ -1,3 +1,6 @@
-# btar · al poner en espejo una tarea traída, nada antiguo sale; la prueba, detrás. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261226T1130_lzr0vh_btar_nada_antiguo.sql
+# btar · toda tarea nueva nace en los dos sitios; las pruebas, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261226T1200_lzr0vh_btar_toda_tarea_nueva.sql
+supabase/migrations/20261226T1230_lzr0vh_btar_quien_lleva.sql
+supabase/staging/sql/20261226_btar_toda_tarea_nueva_prueba.sql
 supabase/staging/sql/20261226_btar_espejo_prueba.sql
+supabase/staging/sql/20261226_btar_quien_lleva_prueba.sql

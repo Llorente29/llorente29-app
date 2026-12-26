@@ -80,6 +80,8 @@ export interface NuevaTarea {
   observadores?: string[]
   depende_de?: string[]
   recordatorio_at?: string
+  /** BTAR · No se crea en Bitrix24. */
+  solo_sumied?: boolean
 }
 
 export interface ArchivoAdjunto { id: string; nombre: string; ruta: string; tipo_mime: string | null; bytes: number | null }
