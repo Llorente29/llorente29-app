@@ -130,6 +130,13 @@ describe('el lote', () => {
     expect(r.bien).toBe(false)
     expect(r.lineas).toEqual(expect.arrayContaining(['@@ sin_terminar 4', '@@ traidas 1', '@@ ya_estaban 1', '@@ fallan 1', '@@ sin_mirar 1', '@@ mensajes 4', '@@ con_responsable 2']))
   })
+  it('dice cuántas quedan en espejo y a qué usuario de Bitrix24 le falta el suyo aquí', async () => {
+    const pedir = async (d: { modo: string; tarea?: number }) => d.modo === 'lista' ? { status: 200, datos: { ids: [1, 2, 3] } }
+      : { status: 200, datos: { numeros: d.tarea === 3 ? { nueva: false, de_sumied: 1, en_espejo: 1 } : { nueva: true, en_espejo: 1, con_responsable: false, responsable_sin_usuario: 40 } } }
+    const r = await lote(pedir)
+    expect(r.bien).toBe(true)
+    expect(r.lineas).toEqual(expect.arrayContaining(['@@ en_espejo 3', '@@ de_sumied 1', '@@ sin_usuario_bitrix_40 2']))
+  })
 })
 
 describe('en pantalla', () => {

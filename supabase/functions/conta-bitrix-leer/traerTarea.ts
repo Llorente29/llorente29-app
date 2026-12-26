@@ -165,6 +165,13 @@ export async function leerTarea(pedir: Pedir, url: string, esperar: (ms: number)
   }
 }
 
+/** De quién es la clave: la copia espejo escribe con su nombre y tiene que contarle entre la gente. */
+export async function duenoDeLaClave(pedir: Pedir, url: string, esperar: (ms: number) => Promise<void>): Promise<string> {
+  const id = texto(((await cliente(pedir, url, esperar).bien('profile')).result as Fila | undefined)?.ID)
+  if (!/^\d+$/.test(id)) throw new Error('Bitrix24 no ha dicho de quién es la clave de tareas.')
+  return id
+}
+
 /** Los números de las tareas sin terminar, de la más vieja a la más nueva (la madre entra antes que su subtarea). */
 export async function tareasSinTerminar(pedir: Pedir, url: string, esperar: (ms: number) => Promise<void>, hayTiempo: () => boolean): Promise<number[]> {
   const c = cliente(pedir, url, esperar)

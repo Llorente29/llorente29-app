@@ -1,7 +1,7 @@
-# Permisos · las tablas nuevas de Sumied reciben solas su límite. Rama claude/project-thread-lzr0vh. Se ensaya y se aplica desde main,
+# BTAR · Las tareas traídas de Bitrix24, en copia espejo. Rama claude/project-thread-lzr0vh. Se ensaya y se aplica desde main,
 # antes de fusionar.
-#   0130  Solo AÑADE un cron (conta-acceso-politicas, cada diez minutos) que llama a public._acc_politicas_poner(), que ya existe:
-#         pone acc_limite a las tablas propias de Sumied que no la tienen, tabla a tabla. Ninguna fila ni función cambia.
+#   0600  AÑADE una columna (pedida_at) y una función (conta_crm_tarea_espejo_adoptar, solo service_role); CAMBIA, con su respaldo, el
+#         orden en que conta_crm_tarea_espejo_tomar reparte el turno. Ninguna fila cambia y ninguna tarea queda en espejo al aplicarla.
 #   Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lzr0vh.sql
-supabase/migrations/20261223T0130_lzr0vh_acc_politicas_solas.sql
+supabase/migrations/20261226T0600_lzr0vh_btar_espejo.sql
