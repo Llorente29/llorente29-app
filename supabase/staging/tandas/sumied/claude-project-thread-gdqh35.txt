@@ -1,0 +1,2 @@
+# FRANGO 2026 · Plataformas y caja. En ROLLBACK, con su prueba: la 0600 no hace nada en staging (son datos de producción).
+supabase/staging/sql/20261226_gdqh35_frango_plataformas_prueba.sql
