@@ -251,17 +251,29 @@ describe('ESP7 · un abono metido a mano en ERP10 con otro número', () => {
     m.erp.facturas.push({ ...aMano })
     const r = await sacarRecibida(abono, [], null, m.p)
     expect(r).toMatchObject({ estado: 'no_pudo' })
-    expect(r.porque).toContain('con otro número («AB.12-X», serie 2, asiento 97)')
+    expect(r.porque).toContain('por el mismo importe («AB.12-X», del 03/10/2026, serie 2, asiento 97)')
     expect(m.erp.altas).toBe(0)
   })
-  it('si ese ya es de otro abono de Sumied, o es de otro día, sale', async () => {
+  it('FRC5 · con otro número y otra fecha, también del mes anterior: no se escribe otro', async () => {
+    for (const fecha of [20261020, 20260928]) {
+      const m = mundo()
+      m.erp.facturas.push({ ...aMano, Fecha: fecha, FechaFactura: fecha })
+      const r = await sacarRecibida(abono, [], null, m.p)
+      expect(r).toMatchObject({ estado: 'no_pudo' })
+      expect(r.porque).toContain('asiento 97')
+      expect(m.erp.altas).toBe(0)
+    }
+  })
+  it('si ese ya es de otro abono de Sumied, o es de otro importe o de otro proveedor, sale', async () => {
     const m = mundo()
     m.erp.facturas.push({ ...aMano })
     m.p.usados = async () => new Set(['2026|2/97'])
     expect(await sacarRecibida(abono, [], null, m.p)).toMatchObject({ estado: 'en_erp10' })
-    const otro = mundo()
-    otro.erp.facturas.push({ ...aMano, FechaFactura: 20261004 })
-    expect(await sacarRecibida(abono, [], null, otro.p)).toMatchObject({ estado: 'en_erp10' })
+    for (const cambio of [{ TotalFactura: -121.01 }, { CuentaCliente: '40000010' }]) {
+      const otro = mundo()
+      otro.erp.facturas.push({ ...aMano, ...cambio })
+      expect(await sacarRecibida(abono, [], null, otro.p)).toMatchObject({ estado: 'en_erp10' })
+    }
   })
   it('una factura normal igual a otra no se frena por esto', async () => {
     const m = mundo()
