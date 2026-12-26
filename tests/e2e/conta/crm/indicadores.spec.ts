@@ -31,7 +31,7 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
 
   // Desde el menú del CRM: grupo «Dirección» › Indicadores.
   await page.goto('/conta/crm/hoy')
-  const lado = page.getByRole('navigation', { name: /^Menú del / })
+  const lado = page.getByRole('navigation', { name: /^Menú del? / })
   await expect(lado.getByText('Dirección', { exact: true })).toBeAttached({ timeout: 30_000 })
   await lado.getByRole('link', { name: 'Indicadores' }).click({ force: true })
   await expect(page).toHaveURL(/\/conta\/crm\/indicadores$/)
