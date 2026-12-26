@@ -5,6 +5,7 @@
 // Regla 7: nada se esconde. Lo que una persona dio por bueno («correcto así») se queda en su grupo, plegado y con su motivo.
 
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
+import { cobroEnElMes, type SuscripcionGc } from '../cuotas/cuotasDelMes'
 
 export type Grupo = 'gc_sin_cuota' | 'cuota_sin_gc' | 'importe_distinto' | 'periodicidad_distinta' | 'cliente_distinto' | 'concepto_distinto'
 
@@ -73,6 +74,31 @@ export function modeloBandeja(d: DatosBandeja): ModeloBandeja {
     totalSumiedCent: d.totales.sumied_cent, totalGcCent: d.totales.gc_cent,
     fichasDistintas: d.totales.distintas, fichas: d.totales.fichas,
   }
+}
+
+export interface ParteGc { texto: string; cent: number }
+
+/**
+ * De qué se compone el total de GoCardless de la bandeja (suscripciones activas o pausadas, un cargo cada una), para poder cuadrarlo con
+ * «Lo previsto del mes». En un mes que aún no ha empezado se separa lo que cobra ese mes; en el actual o uno pasado no se puede saber
+ * (GoCardless solo guarda el próximo cobro) y se separa por tipo. Las partes suman siempre el total.
+ */
+export function repartoGc(susc: readonly SuscripcionGc[], mes: string, mesDeHoy: string): ParteGc[] {
+  const futuro = mes > mesDeHoy
+  const partes = new Map<string, number>()
+  const orden = futuro
+    ? ['cobran ese mes', 'anuales que no tocan ese mes', 'pausadas', 'que no cobran ese mes (empiezan después o ya acaban)']
+    : ['mensuales activas', 'anuales activas', 'otras activas', 'pausadas']
+  for (const s of susc) {
+    if (s.estado !== 'active' && s.estado !== 'paused') continue
+    const mensual = s.intervalo === 'monthly' && (s.cada ?? 1) === 1
+    const anual = s.intervalo === 'yearly' && (s.cada ?? 1) === 1
+    const clave = s.estado === 'paused' ? 'pausadas'
+      : futuro ? (cobroEnElMes(s, mes) ? orden[0]! : anual ? orden[1]! : orden[3]!)
+      : mensual ? orden[0]! : anual ? orden[1]! : orden[2]!
+    partes.set(clave, (partes.get(clave) ?? 0) + Math.round((s.importeBase ?? 0) * 100))
+  }
+  return orden.filter((t) => partes.has(t)).map((texto) => ({ texto, cent: partes.get(texto)! }))
 }
 
 /** «+1,20 €» / «−3,00 €» (la diferencia, con signo). */

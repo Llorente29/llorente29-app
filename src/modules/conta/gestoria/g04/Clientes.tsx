@@ -125,7 +125,7 @@ export function Clientes(p: PropsClientes) {
       <div ref={cifrasRef} />
       <section aria-labelledby="g4-proximo" className="g4-banda" data-cifra="gocardless">
         <div className="g4-banda-textos">
-          <div className="g4-banda-ante">GoCardless cobrará en {nombreDelMes(cu.mes)} <span className="g4-fuente">· según GoCardless{m.cifras.leidoAt ? `, leído el ${horaDeLectura(m.cifras.leidoAt)}` : ''}</span>
+          <div className="g4-banda-ante">GoCardless cobrará en {nombreDelMes(cu.mes)} <span className="g4-fuente">· según GoCardless{m.cifras.leidoAt ? `, leído el ${horaDeLectura(m.cifras.leidoAt)}` : ''} · solo las cuotas, sin cargos sueltos</span>
             {p.leerGc && <> · <button type="button" className="g4-enlace g4-enlace-linea" data-prueba="leer-gc" disabled={lectura?.tono === 'leyendo'} onClick={() => void leerAhora()}>
               {lectura?.tono === 'leyendo' ? 'Leyendo…' : 'Leer ahora'}</button></>}</div>
           {lectura && lectura.tono !== 'leyendo' && <p className="g4-hecho" data-prueba="leer-gc-frase" data-ok={lectura.tono === 'bien' ? '' : undefined} role={lectura.tono === 'bien' ? 'status' : 'alert'}>{lectura.texto}</p>}
