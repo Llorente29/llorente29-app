@@ -1,0 +1,9 @@
+# HOY2 y HOY3 · «Hoy» según lo que lleva cada persona, y Sumied deja de crear tareas de los mensajes (Julio, 26/12). Rama claude/project-thread-2p2w2a.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Nada en el camino del pedido.
+#   1430: solo añade dos columnas nulas y dos funciones.
+#   1440: conta_crm_canal_avisar deja de crear «Contestar a…» (respaldada) y dos funciones del servidor.
+#   1441: archiva las tareas atrasadas que creó Sumied solo (155 como mucho, se devuelven) y apaga el análisis de mensajes.
+cuenta: scripts/conta/produccion/cuentas/hoy3-archivar-las-sueltas.sql
+supabase/migrations/20261226T1430_2p2w2a_hoy2_responsabilidades.sql
+supabase/migrations/20261226T1440_2p2w2a_hoy3_sin_tareas_de_mensajes.sql
+supabase/migrations/20261226T1441_2p2w2a_hoy3_archivar_las_sueltas.sql

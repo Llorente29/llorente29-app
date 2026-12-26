@@ -1,0 +1,5 @@
+# HOY2 y HOY3 · la vuelta atrás, al revés: vuelven las tareas y el análisis, vuelve «Contestar a…» y fuera las funciones nuevas.
+cuenta: scripts/conta/produccion/cuentas/hoy3-archivar-las-sueltas.sql
+supabase/vuelta-atras/20261226T1441_2p2w2a_hoy3_archivar_las_sueltas.down.sql
+supabase/vuelta-atras/20261226T1440_2p2w2a_hoy3_sin_tareas_de_mensajes.down.sql
+supabase/vuelta-atras/20261226T1430_2p2w2a_hoy2_responsabilidades.down.sql

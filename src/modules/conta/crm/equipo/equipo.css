@@ -364,3 +364,12 @@
 .crm-piel .eq-ct-form .eq-campo input { height: 34px; border: 1px solid var(--s-borde-decorativo); border-radius: 8px; padding: 0 10px; background: var(--s-superficie); color: var(--s-tinta); font: inherit; }
 .crm-piel .eq-otros-correos { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
 .crm-piel .eq-otro-correo { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow-wrap: anywhere; }
+
+/* HOY2 · Lo que lleva una persona. */
+.eq-lleva { display: grid; gap: 8px; min-width: 0; }
+.eq-lleva > b { font-size: var(--s-t-s); font-weight: var(--s-peso-medio); }
+.eq-lleva-opciones { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.eq-lleva-opciones label { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; font-size: var(--s-t-s); cursor: pointer; }
+.eq-lleva-opciones input { width: 16px; height: 16px; accent-color: var(--s-accion); }
+.eq-lleva-principal { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--s-t-s); }
+@media (max-width: 767px) { .eq-lleva-opciones label { min-height: 44px; } }
