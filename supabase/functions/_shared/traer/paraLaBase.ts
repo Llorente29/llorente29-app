@@ -121,6 +121,13 @@ function ventaSinIva(a: Asiento, f: Factura, deFuera: boolean): Map<number, numb
   return !justas.length && ventas.length === 1 && caben.length === 1 ? new Map([[caben[0].i, exenta]]) : nada
 }
 
+/** De fuera de España, o con la duda: lo dice su tipo en ERP10 (U.E. o inversión del sujeto pasivo), un N.I.F. que no es español o, sin él, el país de su cliente. */
+function ventaDeFuera(a: Asiento, f: Factura, paisDe: ReadonlyMap<string, string | null | undefined>): boolean {
+  if (f.tipoErp != null && [3, 5, 7, 8, 11].includes(f.tipoErp)) return true
+  if (f.nif) return !/^([0-9XYZKLM]\d{7}[A-Z]|[A-HJP-W]\d{7}[0-9A-J])$/.test(f.nif)
+  return a.apuntes.some((x) => { const p = paisDe.get(x.subcuenta); return !!p && p !== 'ES' })
+}
+
 /** Parte el apunte de IVA de un asiento casado en uno por tipo, y pone la retención. */
 function apuntesDe(a: Asiento, f: Factura | null, libro: 'recibidas' | 'expedidas' | null, deFuera = false): ApunteParaLaBase[] {
   const out: ApunteParaLaBase[] = []
@@ -205,11 +212,10 @@ export function paraLaBase(carga: CargaParaLaBase, programa = 'erp10'): DatosDeL
       })
     }
   }
-  // De fuera: lo dice su país, salvo que su N.I.F. sea español (el código de país de ERP10 a veces no está bien puesto).
-  const deFuera = new Set((carga.clientes?.terceros ?? []).filter((t) => t.nif && t.pais && t.pais !== 'ES' && !/^([0-9XYZKLM]\d{7}[A-Z]|[A-HJP-W]\d{7}[0-9A-J])$/.test(t.nif)).map((t) => t.nif))
+  const paisDe = new Map((carga.clientes?.terceros ?? []).map((t) => [t.codigo, t.pais]))
   const asientos: AsientoParaLaBase[] = (carga.diario?.asientos ?? []).map((a) => {
     const c = casada.get(claveAsiento(a))
-    return { clave: a.clave, serie: a.serie, documento: a.documento, fecha: a.fecha, concepto: a.apuntes[0]?.concepto ?? '', apuntesLeidos: a.apuntes.length, apuntes: apuntesDe(a, c?.f ?? null, c?.libro ?? null, deFuera.has(c?.f.nif ?? null)) }
+    return { clave: a.clave, serie: a.serie, documento: a.documento, fecha: a.fecha, concepto: a.apuntes[0]?.concepto ?? '', apuntesLeidos: a.apuntes.length, apuntes: apuntesDe(a, c?.f ?? null, c?.libro ?? null, c ? ventaDeFuera(a, c.f, paisDe) : false) }
   })
   // Las cuentas: las del plan y las que usan el diario y los listados (con el nombre que traigan).
   const cuentas = new Map<string, string>()

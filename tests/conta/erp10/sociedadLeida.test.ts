@@ -88,12 +88,15 @@ describe('las emitidas sin I.V.A. van al libro en su línea de venta', () => {
   it('no se adivina: solo suplidos, dos líneas que no lo aclaran o un cliente de fuera de España', () => {
     expect(lineas([['43000001', 1000, 0], ['55500000', 0, 1000]], [sin(0)])).toEqual([['55500000', 0, 1000, '-']])
     expect(lineas([['43000001', 12420, 0], ['70000000', 0, 6000], ['75000000', 0, 6000], ['47700000', 0, 420]], [{ base: 2000, tipo: 21, cuota: 420 }, sin(10000)]).map((y) => y[3]).filter((y) => y.toString().includes('exento'))).toEqual([])
-    const de = (pais: string, nif: string) => ({ subcuentas: PLAN.map((c) => (c.codigo === '43000001' ? { ...c, pais, nif } : c)) })
-    const una = (pais: string, nif: string) => {
-      const s = sociedad([asiento('1', 1, 20261005, [['43000001', 10000, 0], ['70000000', 0, 10000]])], [factura('1', 1, 20261005, 10000, { tramos: [sin(10000)], total: 10000, nif })], de(pais, nif))
-      return s.desdeElInicio(new Set())[0].asientos[0].apuntes.some((y) => y.iva)
+    const exenta = (pais: string, nif: string, tipoErp: number | null = 1) => {
+      const s = sociedad([asiento('1', 1, 20261005, [['43000001', 10000, 0], ['70000000', 0, 10000]])], [factura('1', 1, 20261005, 10000, { tramos: [sin(10000)], total: 10000, nif, tipoErp })],
+        { subcuentas: PLAN.map((c) => (c.codigo === '43000001' ? { ...c, pais, nif } : c)) })
+      return s.desdeElInicio(new Set())[0].asientos[0].apuntes.some((y) => y.iva?.exento)
     }
-    expect([una('PT', 'PT500000000'), una('PT', 'A00000000'), una('ES', 'A00000000')]).toEqual([false, true, true])
+    // Española: por su N.I.F. o, sin él, por el país de su cliente (o si no lo dice).
+    expect([exenta('ES', 'A00000000'), exenta('PT', 'A00000000'), exenta('', '00000000T'), exenta('ES', ''), exenta('', '')]).toEqual([true, true, true, true, true])
+    // De fuera: por su N.I.F. aunque el país falte o esté mal, por el país si no hay N.I.F., y por su tipo en ERP10.
+    expect([exenta('PT', 'PT500000000'), exenta('', 'PT500000000'), exenta('ES', 'PT500000000'), exenta('US', ''), exenta('ES', 'A00000000', 5)]).toEqual([false, false, false, false, false])
   })
 })
 

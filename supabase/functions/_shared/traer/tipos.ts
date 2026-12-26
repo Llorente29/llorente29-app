@@ -79,6 +79,8 @@ export interface Factura {
   nif: string | null
   nombre: string
   tipoFactura: string | null
+  /** SOC4 · El `TipoFactura` de ERP10 (1, corriente; 3, 5 y 8, de la U.E.; 7 y 11, inversión del sujeto pasivo). Solo por la conexión. */
+  tipoErp?: number | null
   tramos: TramoIva[]
   base: number
   cuota: number

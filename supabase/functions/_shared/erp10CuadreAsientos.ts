@@ -219,7 +219,7 @@ export function cuadrarAsientos(e: Emparejado, dichas: readonly CuadreSociedad['
     })
   }
   for (const r of e.soloErp10) {
-    // SOC4 · Un asiento de ERP10 a cero (una liquidación de I.V.A. sin movimiento) no mueve ninguna cuenta: que Sumied no lo tenga no es una diferencia.
+    // SOC4 · Un asiento de ERP10 que no mueve ninguna cuenta (una liquidación de I.V.A. a cero): que Sumied no lo tenga no es una diferencia.
     if (!r.l.length) continue
     const libro = deDinero(r.l) ? 'cobro' : 'asiento'
     mas(`${libro}.erp10`)
