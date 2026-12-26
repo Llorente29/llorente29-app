@@ -2,7 +2,7 @@
 --
 -- SOLO STAGING. Prueba de la 20261226T1400 (GRE1 · grupos de empresas y sus informes juntos) y de su vuelta atrás. En una transacción con ROLLBACK. Todo inventado.
 --   1 · Crear, cambiar y borrar un grupo, y lo que no deja. 2 · Los saldos son los de conta_saldos_cuentas, fila a fila. 3 · Entre ellas: la factura sí, la comisión del
---   cobro no, lo de fuera no, y el asiento mezclado se dice. 4 · El I.V.A., con la liquidación hecha, y el presentado. 5 · Permisos. 6 · Vuelta atrás.
+--   cobro no, lo de fuera no, y el asiento mezclado se dice. 4 · El I.V.A., con la liquidación hecha, y el presentado. 5 · Permisos. 6 · La lista de permisos. 7 · Vuelta atrás.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
