@@ -13,6 +13,8 @@ import { useEffect, useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowLeft, Ban, Bell, BellRing, Check, CheckCircle2, ChevronDown, ChevronLeft, ChevronRight, Circle, CornerDownRight, Link2, Lock, Paperclip, Pause, Play, Plus, Trash2, Users, X } from 'lucide-react'
 import * as api from '@/modules/conta/crm/tareas/api'
+import ProponerPasos from '@/modules/conta/crm/tareas/ia/ProponerPasos'
+import ResumenIa from '@/modules/conta/crm/tareas/ia/ResumenIa'
 import { enPausaPorImpago } from '@/modules/conta/crm/suspension/motivo'
 import '@/modules/conta/crm/suspension/suspension.css'
 import { type PersonaChat } from '@/modules/conta/crm/comentarios/Comentarios'
@@ -336,6 +338,7 @@ export default function FichaTarea(props: {
                 )
               })}
               {!fases.length && <Anadir placeholder="Añadir un punto y pulsar Intro" alAnadir={(texto) => hacer(async () => { await api.ponerPunto(cuenta, id, texto, nuevoOrden) })} />}
+              {abierta && <ProponerPasos cuenta={cuenta} tarea={id} orden={nuevoOrden} lista={fases.length === 1 ? fases[0].nombre : undefined} sinTiempo={t.estimado_min === null} ocupado={ocupado} hacer={hacer} />}
               {fases.length > 0 && <NuevaLista usadas={fases.map((f) => f.nombre)} alCrear={(lista, texto) => hacer(async () => { await api.ponerPunto(cuenta, id, texto, nuevoOrden, lista); return `Lista «${lista}» creada, con «${texto}».` })} />}
             </section>
           )}
@@ -472,6 +475,7 @@ export default function FichaTarea(props: {
             <button role="tab" aria-selected={pestana === 'conversacion'} onClick={() => setPestana('conversacion')}>Conversación</button>
             <button role="tab" aria-selected={pestana === 'todo'} onClick={() => setPestana('todo')}>Todo lo que pasó</button>
           </div>
+          <ResumenIa cuenta={cuenta} tarea={id} charla={charlaQ.data ?? []} />
           <div className="tf-chat-cuerpo">
             <ChatDeLaTarea cuenta={cuenta} t={t} personas={personas} yo={yo}
               extra={{ ver: pestana, paso: pasoChat && numeroDe.get(pasoChat) ? { id: pasoChat, numero: numeroDe.get(pasoChat)! } : null,

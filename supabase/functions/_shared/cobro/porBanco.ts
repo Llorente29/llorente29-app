@@ -48,7 +48,12 @@ export interface ReciboSinCobrar { gcId: string; partyId: string; fecha: string;
 export type Estado = 'casado' | 'por_confirmar' | 'sin_cliente' | 'tarjeta' | 'gocardless' | 'no_es_cobro'
 
 /** Lo que decidió una persona de una entrada: es de este cliente, o de ninguno (partyId null). */
-export interface Decision { partyId: string | null }
+export interface Decision { partyId: string | null
+  /**
+   * REP1 · El cliente se eligió en «Facturar el mes», con lo que suman sus líneas de recargo. Sus recibos se dan por pagados
+   * solo si el pago cuadra entero (recibos y recargo): lo que se factura puede ser otra cosa, un trámite, y no una deuda.
+   */
+  facturar?: { recargoCent: number } }
 
 /** K14f · Una línea de una factura ya hecha: su texto y su total con el IVA, en céntimos; y si es el recargo de devolución. */
 export interface LineaFactura { texto: string; totalCent: number; recargo: boolean }
@@ -76,6 +81,19 @@ export const DESDE_FACTURA_PREVIA = '2026-11-01'
  */
 export const DIAS_ANTES_FACTURA = 20
 export const DIAS_DESPUES_FACTURA = 15
+
+/**
+ * REP1 (26/12) · EL REPARTO NO SE REHACE. K14 recalcula cada noche desde cero y daba el pago siempre al recibo devuelto más
+ * antiguo de la historia, también a uno de antes de noviembre ya pagado en ERP10: el de noviembre, pagado, seguía como deuda.
+ * Desde hoy, lo que ya se repartió se queda (Repartido) y lo nuevo va primero a los recibos que cuentan como deuda.
+ *
+ * Los recibos que cuentan como deuda: los de este día en adelante (el IMPAGADOS_DESDE de cobros/impagados.ts). Los anteriores se cobraban y facturaban en ERP10.
+ */
+export const DEUDA_DESDE = '2026-11-01'
+/** REP1 · Desde qué día (de la entrada, o de la decisión de una persona) valen las reglas nuevas. Lo anterior no cambia solo. */
+export const REPARTO_DESDE = '2026-12-27'
+/** REP1 · Lo que una entrada ya paga según la pasada anterior: su cliente y sus recibos. */
+export interface Repartido { partyId: string; gcIds: string[] }
 
 export interface Aplicacion { gcId: string; importeCent: number }
 
@@ -345,11 +363,14 @@ export const RECARGO_CENT = 200
  * Lo que paga una entrada de un cliente: sus recibos sin cobrar de hasta ese día, del más antiguo al más nuevo, los que
  * quepan enteros (uno que no cabe se salta: no se paga a medias); el recargo (hasta 2 € por recibo pagado); y el resto, cobro del mes. Sin recibos, todo es cobro.
  */
-export function aplicar(importeCent: number, fecha: string, recibos: readonly ReciboSinCobrar[], recargoPorReciboCent: number = RECARGO_CENT): { recibos: Aplicacion[]; recargoCent: number; cobroCent: number } {
+export function aplicar(importeCent: number, fecha: string, recibos: readonly ReciboSinCobrar[], recargoPorReciboCent: number = RECARGO_CENT,
+  /** REP1 · Los recibos de antes de este día, los últimos. Sin él, del más antiguo al más nuevo. */
+  deudaDesde: string | null = null): { recibos: Aplicacion[]; recargoCent: number; cobroCent: number } {
   let queda = importeCent
   const pagados: Aplicacion[] = []
   let conRecargo = 0  // REC2 · los pagados cuyo recargo no está perdonado
-  for (const r of [...recibos].filter((x) => x.fecha <= fecha).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.gcId.localeCompare(b.gcId))) {
+  const viejo = (r: ReciboSinCobrar) => (deudaDesde !== null && r.fecha < deudaDesde ? 1 : 0)
+  for (const r of [...recibos].filter((x) => x.fecha <= fecha).sort((a, b) => viejo(a) - viejo(b) || a.fecha.localeCompare(b.fecha) || a.gcId.localeCompare(b.gcId))) {
     if (r.importeCent > queda) continue
     pagados.push({ gcId: r.gcId, importeCent: r.importeCent })
     if (!r.sinRecargo) conRecargo++
@@ -398,9 +419,9 @@ export function facturaPrevia(e: EntradaBanco, partyId: string, facturas: readon
  * Los recibos sin cobrar que cubre una factura, según sus líneas: cada línea (que no sea el recargo) con el importe de UN
  * recibo del cliente de hasta el día del cobro. Si varios recibos tienen ese importe, el del mes que nombra la
  * línea; si así tampoco hay uno solo, esa línea no da ninguno por pagado (no se adivina). El recargo, lo de sus líneas de
- * recargo.
+ * recargo. REP1 · Con «mesVencido», la línea nombra el mes del servicio y el recibo es el del mes siguiente («octubre», el cargo de noviembre).
  */
-export function recibosDeLaFactura(f: FacturaPrevia, recibos: readonly ReciboSinCobrar[], hasta: string): { recibos: Aplicacion[]; recargoCent: number } {
+export function recibosDeLaFactura(f: FacturaPrevia, recibos: readonly ReciboSinCobrar[], hasta: string, mesVencido = false): { recibos: Aplicacion[]; recargoCent: number } {
   const libres = [...recibos].filter((r) => r.fecha <= hasta).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.gcId.localeCompare(b.gcId))
   const tomados = new Set<string>()
   const out: Aplicacion[] = []
@@ -408,7 +429,7 @@ export function recibosDeLaFactura(f: FacturaPrevia, recibos: readonly ReciboSin
     let cs = libres.filter((r) => !tomados.has(r.gcId) && r.importeCent === l.totalCent)
     if (cs.length > 1) {
       const m = mesDeLaLinea(l.texto)
-      cs = m == null ? [] : cs.filter((r) => Number(r.fecha.slice(5, 7)) === m)
+      cs = m == null ? [] : cs.filter((r) => Number(r.fecha.slice(5, 7)) === (mesVencido ? (m % 12) + 1 : m))
     }
     if (cs.length !== 1) continue
     tomados.add(cs[0].gcId)
@@ -438,7 +459,9 @@ export function casarExtracto(entradas: readonly EntradaBanco[], clientes: reado
   /** K14f · Lo que decidió una persona en «Facturar el mes»: esta entrada paga estas facturas («1/2746»). Manda sobre la búsqueda. */
   pagaDecidida: ReadonlyMap<string, readonly string[]> = new Map(),
   /** REC1 · El recargo por devuelto de la empresa, por recibo pagado (de serie 2,00 €). */
-  recargoCent: number = RECARGO_CENT): Casado[] {
+  recargoCent: number = RECARGO_CENT,
+  /** REP1 · Lo ya repartido (entrada → cliente y recibos): se queda, salvo que una persona diga que es de otro o que paga una factura. */
+  repartidos: ReadonlyMap<string, Repartido> = new Map()): Casado[] {
   // La misma factura leída dos veces (la traída a Sumied y la lectura de ERP10) cuenta una vez: la que trae más líneas.
   const unicas = new Map<string, FacturaPrevia>()
   for (const f of facturas) { const y = unicas.get(f.numero); if (!y || f.lineas.length > y.lineas.length) unicas.set(f.numero, f) }
@@ -449,6 +472,20 @@ export function casarExtracto(entradas: readonly EntradaBanco[], clientes: reado
   const usadas = new Set<string>([...pagaDecidida.values()].flatMap((ns) => ns.map((n) => porNombre.get(n)?.numero ?? n)))
   const pendientes = new Map<string, ReciboSinCobrar[]>()
   for (const r of recibos) pendientes.set(r.partyId, [...(pendientes.get(r.partyId) ?? []), r])
+  // REP1 · Lo ya repartido se aparta antes de empezar: ninguna otra entrada, tampoco una anterior, se queda con esos recibos.
+  const fijos = new Map<string, ReciboSinCobrar[]>()
+  const deRecibo = new Map(recibos.map((r) => [r.gcId, r]))
+  const apartados = new Set<string>()
+  for (const e of entradas) {
+    const y = repartidos.get(e.id)
+    const d = decisiones.get(e.id)
+    if (!y || (d && d.partyId !== y.partyId) || pagaDecidida.get(e.id)?.length) continue
+    const rs = y.gcIds.flatMap((id) => { const r = deRecibo.get(id); return r && r.partyId === y.partyId && !apartados.has(id) ? [r] : [] })
+    if (!rs.length || rs.reduce((t, r) => t + r.importeCent, 0) > e.importeCent) continue
+    fijos.set(e.id, rs)
+    for (const r of rs) apartados.add(r.gcId)
+  }
+  if (apartados.size) for (const [p, rs] of pendientes) pendientes.set(p, rs.filter((r) => !apartados.has(r.gcId)))
   const out: Casado[] = []
   for (const e of [...entradas].filter((x) => x.importeCent > 0).sort((a, b) => a.fecha.localeCompare(b.fecha) || a.id.localeCompare(b.id))) {
     const via = viaDe(e.concepto)
@@ -458,12 +495,15 @@ export function casarExtracto(entradas: readonly EntradaBanco[], clientes: reado
     if (via === 'tarjeta') { out.push({ ...base, estado: 'tarjeta', partyId: null, porque: 'Total de un día del TPV: cobrado con tarjeta, sin asignar' }); continue }
     const d = decisiones.get(e.id)
     if (d && d.partyId === null) { out.push({ ...base, estado: 'no_es_cobro', partyId: null, porque: 'Una persona dijo que no es de ningún cliente' }); continue }
-    const q: Quien = d ? { estado: 'casado', partyId: d.partyId, porque: 'Lo confirmó una persona' } : quienEs(e, clientes, pendientes, recargoCent)
+    const fijo = fijos.get(e.id)
+    const nueva = e.fecha >= REPARTO_DESDE || !!d?.facturar
+    let q: Quien = d ? { estado: 'casado', partyId: d.partyId, porque: 'Lo confirmó una persona' } : quienEs(e, clientes, pendientes, recargoCent)
+    if (fijo && (q.estado !== 'casado' || q.partyId !== fijo[0].partyId)) q = { estado: 'casado', partyId: fijo[0].partyId, porque: 'Ya pagaba recibos de este cliente' }
     if (q.estado === 'casado' && q.partyId) {
       const suyos = pendientes.get(q.partyId) ?? []
       // K14f · Primero, si paga una factura ya hecha: la que decidió una persona o la que encaja (mismo cliente, mismo total).
       const decididas = pagaDecidida.get(e.id)
-      const previas = decididas ? decididas.flatMap((n) => { const f = porNombre.get(n); return f ? [f] : [] }) : facturaPrevia(e, q.partyId, facturas, usadas)
+      const previas = !decididas && d?.facturar ? [] : decididas ? decididas.flatMap((n) => { const f = porNombre.get(n); return f ? [f] : [] }) : facturaPrevia(e, q.partyId, facturas, usadas)
       // Antes de noviembre todo se facturaba en ERP10: la factura que encaja con un cobro de entonces es la suya (queda
       // usada, para que no la coja un cobro de después), pero el cobro se casa como siempre.
       const cuenta = decididas?.length || (previas.length && e.fecha >= DESDE_FACTURA_PREVIA)
@@ -475,12 +515,13 @@ export function casarExtracto(entradas: readonly EntradaBanco[], clientes: reado
         let recargoCent = 0
         // Una factura de otro cliente (lo decidió una persona) no cubre recibos de este.
         for (const f of previas.filter((x) => x.partyId === q.partyId)) {
-          const c = recibosDeLaFactura(f, quedan, e.fecha)
+          const c = recibosDeLaFactura(f, fijo ?? quedan, e.fecha, nueva)
           const ids = new Set(c.recibos.map((r) => r.gcId))
           quedan = quedan.filter((r) => !ids.has(r.gcId))
           pagados.push(...c.recibos)
           recargoCent += c.recargoCent
         }
+        if (fijo) pagados.splice(0, pagados.length, ...fijo.map((r) => ({ gcId: r.gcId, importeCent: r.importeCent })))
         for (const n of numeros) usadas.add(n)
         pendientes.set(q.partyId, quedan)
         const porque = decididas?.length ? `${q.porque} · ${fraseFacturas(numeros)}, que ya existe (lo decidió una persona)`
@@ -488,7 +529,11 @@ export function casarExtracto(entradas: readonly EntradaBanco[], clientes: reado
         out.push({ ...base, estado: 'casado', partyId: q.partyId, porque, recibos: pagados, recargoCent: Math.min(recargoCent, e.importeCent), cobroCent: 0, facturas: numeros })
         continue
       }
-      const a = aplicar(e.importeCent, e.fecha, suyos, recargoCent)
+      let a = aplicar(e.importeCent, e.fecha, fijo ?? suyos, recargoCent, nueva ? DEUDA_DESDE : null)
+      if (d?.facturar && !fijo && a.cobroCent > 0) {
+        const cuadra = a.recibos.length > 0 && a.recargoCent + a.cobroCent === d.facturar.recargoCent
+        a = cuadra ? { recibos: a.recibos, recargoCent: d.facturar.recargoCent, cobroCent: 0 } : { recibos: [], recargoCent: 0, cobroCent: e.importeCent }
+      }
       const pagados = new Set(a.recibos.map((r) => r.gcId))
       pendientes.set(q.partyId, suyos.filter((r) => !pagados.has(r.gcId)))
       out.push({ ...base, estado: 'casado', partyId: q.partyId, porque: q.porque, ...a })

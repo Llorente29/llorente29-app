@@ -49,9 +49,9 @@ describe('E9e · la pasada del servidor', () => {
     const p = await pasadaCobrosServidor(rpc, 'emp')
     expect(p).toMatchObject({ empresa: 'emp', error: null, resumen: { guardadas: 1, porConfirmar: 1, porConfirmarCent: 1000 } })
     // DA1b · Y después, el cruce con las otras empresas de la cuenta (lo que paga aquí lo devuelto de otra).
-    expect(llamadas.map((l) => l.nombre)).toEqual(['conta_banco_cobros_datos', 'conta_banco_cobros_guardar', 'conta_cruce_otra_empresa'])
-    expect(llamadas[1].args.p_motor).toBe(MOTOR_COBROS)
-    expect(llamadas[2].args).toEqual({ p_company: 'emp' })
+    expect(llamadas.map((l) => l.nombre)).toEqual(['conta_banco_cobros_datos', 'conta_banco_cobros_reparto', 'conta_banco_cobros_guardar', 'conta_cruce_otra_empresa'])
+    expect(llamadas[2].args.p_motor).toBe(MOTOR_COBROS)
+    expect(llamadas[3].args).toEqual({ p_company: 'emp' })
   })
 
   it('DA1b · si el cruce con las otras empresas falla, la pasada de K14 sigue bien', async () => {

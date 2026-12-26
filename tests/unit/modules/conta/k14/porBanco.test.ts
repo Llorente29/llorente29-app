@@ -6,10 +6,10 @@
 
 import { describe, expect, it } from 'vitest'
 import {
-  aplicar, casarExtracto, lineaPagado, ordenanteYTexto, quienEs, viaDe,
+  aplicar, casarExtracto, lineaPagado, recibosDeLaFactura, ordenanteYTexto, quienEs, viaDe,
   type ClienteBanco, type EntradaBanco, type ReciboSinCobrar,
 } from '../../../../../supabase/functions/_shared/cobro/porBanco'
-import { MOTOR_COBROS, aDatos, aFilas, casarCobrosDelBanco, fraseCobros } from '../../../../../supabase/functions/_shared/cobro/porBancoBd'
+import { MOTOR_COBROS, aDatos, aFilas, aReparto, casarCobrosDelBanco, fraseCobros } from '../../../../../supabase/functions/_shared/cobro/porBancoBd'
 
 const CLIENTES: ClienteBanco[] = [
   { partyId: 'p-nif', nombre: 'ZOILO INVENTADO PRUEBAS', nif: '00000000T', nombresGc: [], ibans: [] },
@@ -223,8 +223,8 @@ describe('K14 · contra la base (porBancoBd.ts)', () => {
         : { guardadas: 2, casados: 2, casados_importe: 104.6, por_confirmar: 0, por_confirmar_importe: 0, tarjeta: 0, tarjeta_importe: 0, recibos: 1 }) as T
     }
     const r = await casarCobrosDelBanco(rpc, 'emp')
-    const filas = llamadas[1].args.p_filas as Record<string, unknown>[]
-    expect(llamadas[1].args.p_motor).toBe(MOTOR_COBROS)
+    const filas = llamadas[2].args.p_filas as Record<string, unknown>[]
+    expect(llamadas[2].args.p_motor).toBe(MOTOR_COBROS)
     expect(filas.map((f) => f.movement_id)).toEqual(['m1', 'm3'])
     expect(filas[0]).toMatchObject({ estado: 'casado', party_id: 'p-persona', importe: 74.6, recargo: 2, cobro: 0, recibos: [{ gc_id: 'PM-AQ', importe: 72.6 }] })
     expect(filas[1]).toMatchObject({ estado: 'casado', party_id: 'p-gonzalez1', porque: 'Lo confirmó una persona', cobro: 30 })
@@ -243,5 +243,79 @@ describe('K14 · contra la base (porBancoBd.ts)', () => {
     const r = casarExtracto(d.entradas, d.clientes, d.recibos, d.decisiones)
     expect(r.find((x) => x.entradaId === 'm3')).toMatchObject({ estado: 'no_es_cobro', partyId: null })
     expect(aFilas(r).map((f) => f.estado)).toEqual(['casado', 'no_es_cobro'])
+  })
+})
+
+// REP1 (26/12) · Lo que ya se repartió se queda, y lo nuevo paga primero lo que cuenta como deuda. Todo inventado (T11).
+describe('REP1 · el reparto no se rehace', () => {
+  const paga = (id: string, fecha: string, euros: number) => ent(id, fecha, euros, inmediata('Aralia Quimera', 'Cuota'))
+  // Uno de agosto, ya pagado en ERP10 y todavía devuelto en GoCardless, y el de diciembre.
+  const RECIBOS = [rec('PM-AGO', 'p-persona', '2026-08-04', 60.5), rec('PM-DIC', 'p-persona', '2026-12-04', 60.5)]
+  const de = (r: ReturnType<typeof casarExtracto>, id: string) => r.find((x) => x.entradaId === id)!
+
+  it('un pago nuevo paga primero los recibos que cuentan como deuda; uno de antes, como siempre', () => {
+    expect(de(casarExtracto([paga('n', '2026-12-28', 62.5)], CLIENTES, RECIBOS), 'n')).toMatchObject({ recibos: [{ gcId: 'PM-DIC', importeCent: 6050 }], recargoCent: 200, cobroCent: 0 })
+    expect(de(casarExtracto([paga('v', '2026-12-26', 62.5)], CLIENTES, RECIBOS), 'v').recibos.map((x) => x.gcId)).toEqual(['PM-AGO'])
+  })
+
+  it('lo ya repartido se queda, aunque aparezca otro recibo más antiguo, y otra entrada no se lo lleva', () => {
+    const rep = new Map([['b', { partyId: 'p-persona', gcIds: ['PM-DIC'] }]])
+    const r = casarExtracto([paga('a', '2026-12-10', 60.5), paga('b', '2026-12-17', 62.5)], CLIENTES, RECIBOS, new Map(), [], new Map(), 200, rep)
+    expect(de(r, 'b')).toMatchObject({ estado: 'casado', recibos: [{ gcId: 'PM-DIC', importeCent: 6050 }], recargoCent: 200, cobroCent: 0 })
+    expect(de(r, 'a').recibos.map((x) => x.gcId)).toEqual(['PM-AGO'])
+  })
+
+  it('la segunda pasada, con lo que guardó la primera, da lo mismo', () => {
+    const es = [paga('a', '2026-11-10', 60.5), paga('b', '2026-12-17', 62.5), paga('c', '2026-12-29', 30)]
+    const una = casarExtracto(es, CLIENTES, RECIBOS)
+    const rep = new Map(una.filter((x) => x.recibos.length).map((x) => [x.entradaId, { partyId: x.partyId!, gcIds: x.recibos.map((y) => y.gcId) }]))
+    expect(casarExtracto(es, CLIENTES, RECIBOS, new Map(), [], new Map(), 200, rep)).toEqual(una)
+  })
+
+  it('una persona dice que es de otro: lo repartido se suelta', () => {
+    const rep = new Map([['b', { partyId: 'p-persona', gcIds: ['PM-DIC'] }]])
+    const r = casarExtracto([paga('b', '2026-12-17', 62.5)], CLIENTES, RECIBOS, new Map([['b', { partyId: 'p-gonzalez1' }]]), [], new Map(), 200, rep)
+    expect(de(r, 'b')).toMatchObject({ partyId: 'p-gonzalez1', recibos: [], cobroCent: 6250 })
+  })
+
+  it('un recibo repartido que ya no está sin cobrar no se paga dos veces', () => {
+    const rep = new Map([['b', { partyId: 'p-persona', gcIds: ['PM-DIC'] }]])
+    const r = casarExtracto([paga('b', '2026-12-17', 62.5)], CLIENTES, [], new Map(), [], new Map(), 200, rep)
+    expect(de(r, 'b')).toMatchObject({ partyId: 'p-persona', recibos: [], cobroCent: 6250 })
+  })
+})
+
+describe('REP1 · el cliente elegido en «Facturar el mes» cierra su recibo', () => {
+  const RECIBOS = [rec('PM-1', 'p-empresa', '2026-11-04', 242), rec('PM-2', 'p-empresa', '2026-11-04', 484)]
+  const e = (euros: number) => [ent('t', '2026-12-15', euros, 'TRASPASO, , pago de noviembre')]
+  const casa = (euros: number, recargoCent: number) => casarExtracto(e(euros), CLIENTES, RECIBOS, new Map([['t', { partyId: 'p-empresa', facturar: { recargoCent } }]]))[0]
+
+  it('si el pago cuadra con sus recibos y su recargo, los da por pagados', () => {
+    expect(casa(730, 400)).toMatchObject({ estado: 'casado', partyId: 'p-empresa', recargoCent: 400, cobroCent: 0 })
+    expect(casa(730, 400).recibos.map((x) => x.gcId)).toEqual(['PM-1', 'PM-2'])
+    // El recargo que se facturó, aunque sea mayor que el de serie.
+    expect(casa(744, 1800)).toMatchObject({ recargoCent: 1800, cobroCent: 0 })
+  })
+
+  it('si no cuadra (un trámite, otra cosa), no toca ninguna deuda', () => {
+    expect(casa(300, 0)).toMatchObject({ estado: 'casado', partyId: 'p-empresa', recibos: [], recargoCent: 0, cobroCent: 30000 })
+  })
+
+  it('solo lo decidido desde el 27/12, y si no hay otra decisión posterior en Bancos', () => {
+    const d = (el: string, ultima: boolean) => ({ repartidos: [], facturan: [{ movement_id: 't', party_id: 'p-empresa', el, ultima, recargo: 4 }] })
+    const antes = new Map([['t', { partyId: 'p-persona' }]])
+    expect(aReparto(d('2026-12-26', true), new Map()).decisiones.size).toBe(0)
+    expect(aReparto(d('2026-12-27', true), new Map()).decisiones.get('t')).toEqual({ partyId: 'p-empresa', facturar: { recargoCent: 400 } })
+    expect(aReparto(d('2026-12-27', false), antes).decisiones.get('t')).toEqual({ partyId: 'p-persona' })
+    expect(aReparto(d('2026-12-27', true), antes).decisiones.get('t')?.partyId).toBe('p-empresa')
+  })
+})
+
+describe('REP1 · la factura nombra el mes del servicio', () => {
+  const f = { numero: '2026/1/9001', alias: [], origen: 'erp10' as const, partyId: 'p', fecha: '2026-12-28', totalCent: 9680, lineas: [{ texto: 'SERVICIOS MES DE DICIEMBRE', totalCent: 9680, recargo: false }] }
+  const rs = [rec('PM-DIC', 'p', '2026-12-04', 96.8), rec('PM-ENE', 'p', '2027-01-04', 96.8)]
+  it('a mes vencido, «diciembre» es el cargo de enero', () => {
+    expect(recibosDeLaFactura(f, rs, '2027-01-10', true).recibos.map((x) => x.gcId)).toEqual(['PM-ENE'])
+    expect(recibosDeLaFactura(f, rs, '2027-01-10').recibos.map((x) => x.gcId)).toEqual(['PM-DIC'])
   })
 })

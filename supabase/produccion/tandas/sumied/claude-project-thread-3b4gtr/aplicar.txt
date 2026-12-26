@@ -1,0 +1,7 @@
+# El alta del cliente ganado: al aceptar o pagar un presupuesto, su ficha, su identificación y sus tareas. Rama claude/project-thread-3b4gtr.
+#
+#   2100  AÑADE dos tablas vacías, un almacén privado, un disparador en conta_crm_presupuesto que nunca frena un pago, y funciones; y CAMBIA
+#         conta_crm_presupuesto_preparar_lineas, que guarda además qué servicio de la tarifa es cada línea. Los importes no cambian.
+#   No cobra nada, no manda nada y no toca los presupuestos ya aceptados o pagados. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-3b4gtr.sql
+supabase/migrations/20261226T2100_3b4gtr_alta_del_cliente_ganado.sql

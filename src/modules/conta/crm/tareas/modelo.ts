@@ -148,7 +148,7 @@ export function diaMadrid(instante: Date): string {
   return FORMATO_DIA.format(instante)
 }
 
-const sumarDias = (dia: string, n: number): string => {
+export const sumarDias = (dia: string, n: number): string => {
   const d = new Date(`${dia}T12:00:00Z`)
   d.setUTCDate(d.getUTCDate() + n)
   return d.toISOString().slice(0, 10)

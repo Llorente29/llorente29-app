@@ -40,6 +40,7 @@ import ClientesNuevos from './clientes/ClientesNuevos'
 import FichaCliente from './clientes/FichaCliente'
 import NuevoCliente from './clientes/NuevoCliente'
 import EditorEmbudo from './clientes/EditorEmbudo'
+import ChatWeb from './clientes/ChatWeb'
 import Formularios from './clientes/Formularios'
 import Plantillas from './clientes/Plantillas'
 import Citas from './clientes/Citas'
@@ -133,6 +134,8 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   // EMB10 y EMB11 · Los envíos (solo un administrador) y las citas, igual.
   const envios = esAdmin && deSumied && !editando && !formularios && !plantillas ? params.get('envios') : null
   const citas = deSumied && !editando && !formularios && !plantillas && !envios ? params.get('citas') : null
+  // CHW1 · El chat de la web: verlo, prepararlo o cambiarlo.
+  const chatWeb = deSumied && !editando && !formularios && !plantillas && !envios && !citas ? params.get('chatweb') : null
   const otrosPasos = (menos: string | undefined) => (N.resumen?.pasos ?? []).filter((p) => p.embudo_id !== menos && !p.cierre)
     .flatMap((p) => { const f = N.fuentes.find((x) => x.id === p.embudo_id); return f ? [{ p, f }] : [] })
 
@@ -298,7 +301,7 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
   /** Una pestaña: su embudo y, si es uno propio, cuál. */
   const elegirEmbudo = (e: ClaveEmbudo, suyo: string | null = null) => {
     recordar(CLAVE_EMBUDO, e); recordar(CLAVE_PROPIO, suyo ?? ''); setFiltro(SIN_FILTRO); setCreando(false)
-    poner({ embudo: e, de: e === 'clientes' ? suyo ?? deVentas?.id ?? null : null, ficha: null, ajustes: null, editar: null, formularios: null, plantillas: null, envios: null, citas: null })
+    poner({ embudo: e, de: e === 'clientes' ? suyo ?? deVentas?.id ?? null : null, ficha: null, ajustes: null, editar: null, formularios: null, plantillas: null, envios: null, citas: null, chatweb: null })
   }
   const elegirForma = (f: Forma) => { setForma(f); recordar(CLAVE_FORMA, f) }
 
@@ -366,6 +369,9 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
           pasos={(N.resumen?.pasos ?? []).flatMap((s) => { const f = N.fuentes.find((x) => x.id === s.embudo_id && !x.deBitrix); return f ? [{ id: s.id, embudo_id: f.id, nombre: s.nombre, embudo: f.nombre, cierre: !!s.cierre }] : [] })} /></div>
       ) : citas ? (
         <div className="tar emb"><Citas cuenta={cuenta} esAdmin={esAdmin} yo={yo} personas={personas} cual={citas} abrir={(x) => poner({ citas: x })} hacer={hacer} ocupado={ocupado} abrirFicha={(id) => poner({ citas: null, embudo: null, de: null, ficha: id })}
+          pasos={otrosPasos(undefined).map(({ p, f }) => ({ id: p.id, embudo_id: f.id, nombre: p.nombre, embudo: f.nombre }))} /></div>
+      ) : chatWeb ? (
+        <div className="tar emb"><ChatWeb cuenta={cuenta} esAdmin={esAdmin} personas={personas} cual={chatWeb} abrir={(x) => poner({ chatweb: x })} hacer={hacer} ocupado={ocupado}
           pasos={otrosPasos(undefined).map(({ p, f }) => ({ id: p.id, embudo_id: f.id, nombre: p.nombre, embudo: f.nombre }))} /></div>
       ) : cliente && N.fuente ? (
         <div className="tar emb">

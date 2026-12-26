@@ -1,4 +1,6 @@
-# CRMP1 · las respuestas del despacho, con su prueba detrás. La 1830 solo añade: va de verdad.
-supabase/migrations/20261226T1830_fpf90x_crmp1_respuestas.sql
-supabase/migrations/20261226T1835_fpf90x_crmp1_en_su_modulo.sql
-supabase/staging/sql/20261226_crmp1_respuestas_prueba.sql
+# CHW1 + CRMI1 · el chat de la web y la IA en las tareas, cada una con su prueba detrás.
+supabase/migrations/20261226T1930_fpf90x_chw1_chat_web.sql
+supabase/staging/sql/20261226_chw1_chat_web_prueba.sql
+supabase/migrations/20261226T2030_fpf90x_crmi1_ia_tareas.sql
+supabase/staging/sql/20261226_crmi1_ia_tareas_prueba.sql
+supabase/migrations/20261226T2035_fpf90x_chat_web_e_ia_en_su_modulo.sql

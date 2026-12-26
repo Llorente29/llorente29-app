@@ -1,12 +1,14 @@
 {
- "_que": "Frango · facturas de Drive · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T17:25Z",
+ "_que": "PAP2 · el PDF de las compras en ERP10. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T18:25Z",
  "tanda": {
-  "supabase/migrations/20261226T2010_w8i3b8_frango_facturas_de_drive.sql": "bc9644512770c4858126cfb02db4eb83"
+  "supabase/migrations/20261226T2100_w8i3b8_pdf_de_las_compras_a_erp10.sql": "e5b070180b9c709b58cf71be08cff296"
  },
  "contexto": {
   "tablas": [],
-  "funciones": [],
+  "funciones": [
+   "public.conta_erp10_pdf_pendientes(integer)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {

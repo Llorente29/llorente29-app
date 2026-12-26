@@ -102,6 +102,7 @@ function comoSePago(c: CuotaClasificada, x: ExtrasDesglose): string | null {
   if (c.situacion === 'cubierto') return `${c.pagadoEl ? `${ddmm(c.pagadoEl)} · ` : ''}pago recibido`
   if (c.situacion !== 'pagado') return c.cubiertoCent > 0 ? `${euros(c.cubiertoCent)} pagados` : null
   const dia = c.pagadoEl ? `${ddmm(c.pagadoEl)} · ` : ''
+  if (c.pagadoPor === 'no_se_debe') return 'no se debe'
   if (c.pagadoPor === 'otra_via') {
     const o = x.otraVia.get(c.gcId)
     const via = VIA_CLIENTE[o?.via ?? ''] ?? o?.via ?? 'pago recibido'

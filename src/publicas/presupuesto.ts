@@ -18,6 +18,8 @@ interface Piezas {
   pagar: () => Promise<void>
   /** Con qué se paga y dónde, para debajo del botón. */
   comoSePaga: string
+  /** Lo que le queda por hacer una vez aceptado (identificarse), si le queda algo. */
+  siguiente: () => Promise<HTMLElement | null>
 }
 
 const el = <K extends keyof HTMLElementTagNameMap>(etiqueta: K, texto = '', atributos: Record<string, string> = {}): HTMLElementTagNameMap[K] => {
@@ -84,6 +86,7 @@ export function pintarPresupuesto(inicial: DatosPresupuesto, p: Piezas): void {
       const dicho = el('p', `Aceptado el ${p.fecha(e.aceptado.slice(0, 10))}. ${conTarjeta ? 'Ya solo queda pagarlo.' : e.transferencia ? 'Ya solo queda la transferencia.' : `${e.empresa ?? 'La empresa'} te dirá cómo pagarlo.`}`, { class: 'aviso', 'data-tono': 'bien', role: 'status' })
       zona.replaceChildren(dicho, ...(conTarjeta ? [aviso, boton(`Pagar ${importe}`, 'Abriendo el pago…', p.pagar), el('p', p.comoSePaga, { class: 'ayuda' })]
         : e.transferencia ? [datosTransferencia(), el('p', 'Pon ese concepto en la transferencia para que sepamos que es tuya.', { class: 'ayuda' })] : []))
+      void p.siguiente().then((x) => { if (x && e.aceptado) zona.append(x) })
       return
     }
     const no = el('button', 'No me interesa', { type: 'button', class: 'segundo' })

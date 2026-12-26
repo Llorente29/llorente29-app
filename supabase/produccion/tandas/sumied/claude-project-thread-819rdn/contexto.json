@@ -1,0 +1,25 @@
+{
+ "_que": "REP1 (1900 y 1910) · el reparto de los pagos del banco no se rehace, y 20 cuotas de QBO que no son deuda (18 pagadas y 2 de trabajadores de baja). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T18:30Z",
+ "tanda": {
+  "supabase/migrations/20261226T1900_819rdn_rep1_reparto_no_se_rehace.sql": "886e8db8ffb527b0418b34d5c604462d",
+  "supabase/migrations/20261226T1910_819rdn_rep1_deudas_pagadas.sql": "87de0ac1342852fb1881045e57f044af"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_gc_cobro_otra_via"
+  ],
+  "funciones": [
+   "public._conta_cuota_devuelta_pagada(uuid,text)",
+   "public._conta_recibo_via_en_palabras(text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
