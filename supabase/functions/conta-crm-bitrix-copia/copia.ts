@@ -20,6 +20,8 @@ export const METODOS_DE_LECTURA = [
   'crm.item.productrow.list',
   // CRM08 · Los departamentos, para ver el equipo por departamentos (la foto, el cargo y el teléfono vienen en user.get).
   'department.get',
+  // BCOP · Los comentarios de las fichas.
+  'crm.timeline.comment.list',
 ] as const
 export type MetodoDeLectura = typeof METODOS_DE_LECTURA[number]
 
@@ -400,4 +402,91 @@ export const FOTO_MAX_BYTES = 3 * 1024 * 1024
 export function rutaDeFoto(cuenta: string, id: string, url: string, tipo: string | null): string | null {
   const ext = EXTENSIONES[(tipo ?? '').split(';')[0].trim().toLowerCase()]
   return ext ? `${cuenta}/equipo/${id}-${huellaCorta(url)}.${ext}` : null
+}
+
+// ── BCOP · Lo borrado en Bitrix24 ───────────────────────────────────────────────────────────────────────────────────
+
+/** Por dónde va la vuelta que busca lo borrado: se guarda con los cursores. */
+export interface VueltaBorradas { tipo: string | null; desde: number; hecha_at: string | null }
+/** Una vuelta entera cada 6 horas: borrar una ficha es raro, y repasar los números de todas lleva muchas peticiones. */
+export const BORRADAS_CADA_MS = 6 * 3600_000
+
+export function vueltaDe(v: unknown): VueltaBorradas {
+  const x = (v && typeof v === 'object' ? v : {}) as Partial<VueltaBorradas>
+  return { tipo: typeof x.tipo === 'string' ? x.tipo : null, desde: Number.isFinite(x.desde) ? Number(x.desde) : 0, hecha_at: typeof x.hecha_at === 'string' ? x.hecha_at : null }
+}
+
+/** ¿Toca? Sí con una a medias, si no se ha hecho nunca o si la última acabó hace más de 6 horas. */
+export const tocaBuscarBorradas = (v: VueltaBorradas, ahora = Date.now()) =>
+  v.tipo !== null || !v.hecha_at || ahora - Date.parse(v.hecha_at) > BORRADAS_CADA_MS
+
+/**
+ * Solo los números de las fichas de un tipo, en orden, a partir de uno (o los que se piden, para confirmar). Con start 0
+ * la respuesta trae además el total que cumple el filtro.
+ */
+export function peticionDeNumeros(f: Fuente, que: { desde: number } | { ids: string[] }, start: number): { metodo: MetodoDeLectura; cuerpo: Record<string, unknown> } {
+  const campo = f.clasica ? 'ID' : 'id'
+  const filter = 'ids' in que ? { [`@${campo}`]: que.ids.map(Number) } : { [`>${campo}`]: que.desde }
+  return { metodo: f.clasica ? `crm.${f.tipo}.list` as MetodoDeLectura : 'crm.item.list',
+    cuerpo: { ...(f.clasica ? {} : { entityTypeId: f.entityTypeId }), select: [campo], filter, order: { [campo]: 'ASC' }, start } }
+}
+
+export const numerosDe = (f: Fuente, r: { result?: unknown } | null): string[] =>
+  filasDe(r).map((x) => texto(f.clasica ? x.ID : x.id)).filter((x) => /^[0-9]+$/.test(x))
+
+/**
+ * Si de golpe faltan muchas, lo más probable es que la clave haya dejado de verlas (un permiso, un filtro que el portal
+ * no ha entendido) y no que las hayan borrado. Entonces no se da ninguna por borrada: se dice.
+ */
+export const faltanDemasiadas = (enLaCopia: number, enBitrix: number) => enLaCopia - enBitrix > Math.max(50, enLaCopia * 0.1)
+
+// ── BCOP · Los comentarios de las fichas ────────────────────────────────────────────────────────────────────────────
+
+export interface Comentario { id: string; at: string; autor: string; texto: string; ficheros: number }
+
+/** El nombre del tipo de ficha que pide crm.timeline.comment.list: deal, lead…, o DYNAMIC_<n> en los procesos. */
+export function peticionDeComentarios(ficha: string, start = 0): { metodo: MetodoDeLectura; cuerpo: Record<string, unknown> } {
+  const [tipo, id] = ficha.split(':')
+  return { metodo: 'crm.timeline.comment.list', cuerpo: {
+    filter: { ENTITY_ID: Number(id), ENTITY_TYPE: /^t[0-9]+$/.test(tipo) ? `DYNAMIC_${tipo.slice(1)}` : tipo },
+    select: ['ID', 'CREATED', 'AUTHOR_ID', 'COMMENT', 'FILES'], order: { ID: 'DESC' }, start } }
+}
+
+const TEXTO_MAX = 10_000
+
+/** Los comentarios de una respuesta, del más nuevo al más antiguo. Uno sin texto ni ficheros no entra. */
+export function comentariosDe(r: unknown): Comentario[] {
+  const filas = Array.isArray(r) ? r as Fila[] : []
+  return filas.flatMap((c) => {
+    const id = texto(c.ID)
+    const at = texto(c.CREATED)
+    const ficheros = c.FILES && typeof c.FILES === 'object' ? Object.keys(c.FILES).length : 0
+    const t = sinEtiquetas(texto(c.COMMENT).replace(/\[disk [^\]]*\]/gi, '').replace(/\[img[^\]]*\][^[]*\[\/img\]/gi, '[imagen]').replace(/\[\*\]/g, '· ')).replace(/\n{3,}/g, '\n\n')
+    if (!/^[0-9]+$/.test(id) || !Number.isFinite(Date.parse(at)) || (!t && !ficheros)) return []
+    return [{ id, at, autor: texto(c.AUTHOR_ID), texto: t.length > TEXTO_MAX ? `${t.slice(0, TEXTO_MAX)}…` : t, ficheros }]
+  })
+}
+
+/** ¿Hay que pedir otra página? Solo si la hay y todavía no se ha llegado a lo que ya estaba. Mira los números, también los vacíos. */
+export const quedanComentarios = (r: unknown, hay: boolean, ultimo: number): boolean =>
+  hay && Array.isArray(r) && r.length > 0 && r.every((c) => Number((c as Fila).ID) > ultimo)
+
+/**
+ * Varias lecturas en una sola petición (batch de Bitrix24): cada una se comprueba contra METODOS_DE_LECTURA, como las
+ * sueltas. Una que no esté en la lista para todo.
+ */
+export function loteDeLecturas(ps: Record<string, { metodo: MetodoDeLectura; cuerpo: Record<string, unknown> }>): { halt: 0; cmd: Record<string, string> } {
+  const cmd: Record<string, string> = {}
+  for (const [k, p] of Object.entries(ps)) {
+    if (!(METODOS_DE_LECTURA as readonly string[]).includes(p.metodo)) throw new Error(`${p.metodo} no es de lectura: no se llama.`)
+    const partes: string[] = []
+    const meter = (clave: string, v: unknown) => {
+      if (Array.isArray(v)) v.forEach((x, i) => meter(`${clave}[${i}]`, x))
+      else if (v && typeof v === 'object') for (const [c, x] of Object.entries(v)) meter(clave ? `${clave}[${c}]` : c, x)
+      else partes.push(`${encodeURIComponent(clave)}=${encodeURIComponent(String(v ?? ''))}`)
+    }
+    meter('', p.cuerpo)
+    cmd[k] = `${p.metodo}?${partes.join('&')}`
+  }
+  return { halt: 0, cmd }
 }
