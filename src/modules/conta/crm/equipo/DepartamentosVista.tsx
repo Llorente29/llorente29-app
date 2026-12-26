@@ -83,7 +83,7 @@ export default function DepartamentosVista({ cuenta, puedo, equipo, alAbrirPerso
             <h2><FolderTree size={16} aria-hidden />Departamentos del despacho</h2>
             <p className="eq-nota">
               {propios.length
-                ? `${propios.length} ${propios.length === 1 ? 'departamento' : 'departamentos'}. ${puedo ? 'Pulsa un nombre para cambiarlo y arrastra para moverlo.' : 'Los monta el administrador del CRM.'}`
+                ? `${propios.length} ${propios.length === 1 ? 'departamento' : 'departamentos'}. ${puedo ? 'Pulsa un nombre para cambiarlo y arrastra para moverlo.' : 'Los monta el administrador de Nexo.'}`
                 : 'Aún no hay ninguno.'}
             </p>
           </div>
@@ -97,7 +97,7 @@ export default function DepartamentosVista({ cuenta, puedo, equipo, alAbrirPerso
           ? <Empezar hayBitrix={bitrix.filter((b) => b.padre === null).length === 1 ? bitrix.length - 1 : bitrix.length} ocupado={ocupado}
               alEmpezar={(desde) => void hacer(() => empezarDepartamentos(cuenta, desde), (r) => ({ texto: r.texto }))}
               alDeCero={() => setNuevoEn(null)} />
-          : <Vacio icono={Building2} titulo="Aún no hay departamentos propios">Los monta el administrador del CRM desde esta pestaña.</Vacio>)}
+          : <Vacio icono={Building2} titulo="Aún no hay departamentos propios">Los monta el administrador de Nexo desde esta pestaña.</Vacio>)}
 
         {nuevoEn === null && (
           <Nuevo ocupado={ocupado} donde={null} alCancelar={() => setNuevoEn(undefined)}

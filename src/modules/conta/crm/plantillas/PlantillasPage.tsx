@@ -96,10 +96,10 @@ export default function PlantillasPage() {
   const pestanaActual = PESTANAS.find((x) => x.id === pestana)!
 
   return (
-    <MarcoCrm actual="plantillas" lateral={{ titulo: 'Ajustes · Plantillas', volver: { et: 'Todo el CRM', href: rutaConta('crm/hoy') }, entradas, actual: vista.id }}>
+    <MarcoCrm actual="plantillas" lateral={{ titulo: 'Ajustes · Plantillas', volver: { et: 'Todo Nexo', href: rutaConta('crm/hoy') }, entradas, actual: vista.id }}>
       <header className="crm-cabecera">
         <div>
-          <div className="pt-miga">CRM › Ajustes › Plantillas{vista.id === 'biblioteca' ? '' : ` › ${vista.et}`}</div>
+          <div className="pt-miga">Nexo › Ajustes › Plantillas{vista.id === 'biblioteca' ? '' : ` › ${vista.et}`}</div>
           <h1>{vista.id === 'biblioteca' ? 'Plantillas' : vista.et}</h1>
           <p className="crm-cabecera-sub">{vista.sub}</p>
         </div>

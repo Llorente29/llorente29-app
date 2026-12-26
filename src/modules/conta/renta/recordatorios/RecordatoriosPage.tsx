@@ -84,8 +84,8 @@ function Ajustes({ cuenta, d, ocupado, hacer }: { cuenta: string; d: Recordatori
       <div className="rtf-mas">{cuadro('a_los_dias', 'El primero, después de pedírselo', 'días')}{cuadro('cada_dias', 'Los siguientes, cada', 'días')}{cuadro('veces', 'Como mucho', 'veces')}</div>
       {'error' in leido && <div className="tar-aviso" data-tono="falta" role="alert">{leido.error}</div>}
       {(['documentacion', 'visto'] as const satisfies readonly Que[]).map((k) => <details key={k}><summary>Ver el correo: {NOMBRE_QUE[k].toLowerCase()}</summary><div className="rrc-correo"><b>{d.textos[k].asunto}</b><p>{d.textos[k].texto}</p></div></details>)}
-      {!d.hay_correo && <div className="tar-aviso" data-tono="duda" role="status">No hay ningún correo conectado al CRM: sin él no pueden salir.</div>}
-      {!d.puedo_encender ? <p className="tar-gris">Los enciende y los cambia un administrador del CRM.</p>
+      {!d.hay_correo && <div className="tar-aviso" data-tono="duda" role="status">No hay ningún correo conectado a Nexo: sin él no pueden salir.</div>}
+      {!d.puedo_encender ? <p className="tar-gris">Los enciende y los cambia un administrador de Nexo.</p>
         : confirmar && ajuste ? <div className="mesa-botones" role="group" aria-label="Confirmar">
           <span>{n ? `En el próximo reparto les llegará un correo a ${cuantosClientes(n)}. Después salen solos.` : 'Ahora no le toca a nadie. Después salen solos.'}</span>
           <button type="button" className="tar-boton principal" disabled={ocupado || n === null} onClick={() => guardar(true)}>Sí, encenderlos</button><button type="button" className="tar-boton" onClick={() => setConfirmar(false)}>No</button></div>

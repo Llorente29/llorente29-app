@@ -27,6 +27,8 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { cifra } from '@/modules/conta/nucleo/ficha/textos'
 import { fechaVista } from '@/modules/conta/nucleo/ficha/teclas'
 import { Barra, Bloque, Casilla, Ventana, type Mide } from '@/modules/conta/nucleo/piezas/Ventana'
+import { EnLaBarra } from '@/modules/conta/piel/barraPartida/BarraPartida'
+import { Boton } from '@/modules/conta/piel/piezas'
 import { CasillaLupa } from '@/modules/conta/nucleo/piezas/Lupa'
 import { Lineas, type Columna } from '@/modules/conta/nucleo/piezas/Lineas'
 import {
@@ -330,6 +332,9 @@ export function FichaTercero({ tipo, id: idRuta }: { tipo: TipoTercero; id: stri
   return (
     <div className="ft" ref={ventana} data-prueba={prov ? 'ficha-proveedor-nucleo' : 'ficha-cliente-nucleo'}>
       <Ventana id="ft" titulo={prov ? 'Ficha de proveedor' : 'Ficha de cliente'} pestanas={PESTANAS} activa={pestana} alPestana={setPestana} alCerrar={() => pedirSalir(volver)}>
+        <EnLaBarra hueco="accion" soloEnBarra>
+          <Boton tipo="primario" disabled={ocupado || !hayCambios} onClick={() => void guardar()} data-prueba="guardar-ficha">Guardar</Boton>
+        </EnLaBarra>
         <Barra
           guardar={{ hacer: () => void guardar(), puede: !ocupado, titulo: 'Guardar (Intro)' }}
           cancelar={{ hacer: () => { setB(antes); setIntentado(false); setFallo(null) }, puede: hayCambios, titulo: 'Cancelar lo escrito' }}

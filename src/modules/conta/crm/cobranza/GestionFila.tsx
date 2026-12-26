@@ -144,7 +144,7 @@ export function DialogoGestion({ accion, fila, cuenta, tareaId, alCerrar, alHech
 
         {accion === 'confirmar' ? (
           <p className="cbz-dialogo-texto">
-            ¿Confirmas que <b>{fila.nombre}</b> ha pagado los <b>{euros(fila.debeCent)}</b>? Es solo una marca de gestión en el CRM:
+            ¿Confirmas que <b>{fila.nombre}</b> ha pagado los <b>{euros(fila.debeCent)}</b>? Es solo una marca de gestión en Nexo:
             <b> no apunta ningún cobro ni toca Recibos y cobros</b>. La fila se tacha sola cuando el cobro entra en el banco.
           </p>
         ) : (

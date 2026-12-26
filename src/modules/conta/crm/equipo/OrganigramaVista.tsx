@@ -128,7 +128,7 @@ export default function OrganigramaVista({ cuenta, vista, alVista, alAviso, equi
           <Network size={28} aria-hidden />
           <b>Aún no hay áreas en el organigrama</b>
           <span>Un equipo con área (Fiscal, Contable, Laboral, Renta, General o Mercantil) es un equipo del área, y su responsable es el jefe.
-            {puedo ? ' Ponle el área a cada equipo y añade a la gente de cada área.' : ' Lo monta el administrador del CRM.'}</span>
+            {puedo ? ' Ponle el área a cada equipo y añade a la gente de cada área.' : ' Lo monta el administrador de Nexo.'}</span>
           {puedo && <button type="button" className="org-btn org-btn-pri" onClick={() => alVista('equipos')}><FolderTree size={15} aria-hidden />Poner las áreas a los equipos</button>}
         </div>
       ) : vista === 'organigrama' ? (

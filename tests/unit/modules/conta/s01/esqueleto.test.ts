@@ -110,6 +110,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     recibosCobros: 'clientesCuotas.recibosCobros',
     importarEmpresa: 'despacho',
     despachoEmpresas: 'despacho', // E7a · Despacho › Empresas (08/12)
+    grupos: 'despacho', gruposInformes: 'despacho', informeGrupo: 'contabilidad.listados', // Los grupos de empresas (26/12)
     fichaCliente: null, // Sumied (21/12) · Paso a la ficha del cliente (la del CRM): cinta › Clientes › Ficha 360 y Hoy
     eliminarEmpresa: 'despacho',
     // E5b · Definiciones › Parámetros.
@@ -162,7 +163,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
 
 describe('qué sale: el esqueleto de Julio, sin nada vacío', () => {
   it('el orden de la barra (tablero 0): (Clientes del despacho) · Inicio · Contabilidad · Ventas (V01: antes Facturación) · Compras y gastos · Bancos · Laboral · Impuestos · Contactos · (abajo) Ajustes', () => {
-    expect(PRODUCTOS.map((p) => p.etiqueta)).toEqual(['Clientes del despacho', 'Inicio', 'Contabilidad', 'Clientes y cuotas', 'Ventas', 'Compras y gastos', 'Bancos', 'Laboral', 'Impuestos', 'Contactos', 'CRM', 'Renta', 'Ajustes'])
+    expect(PRODUCTOS.map((p) => p.etiqueta)).toEqual(['Clientes del despacho', 'Inicio', 'Contabilidad', 'Clientes y cuotas', 'Ventas', 'Compras y gastos', 'Bancos', 'Laboral', 'Impuestos', 'Contactos', 'Nexo', 'Renta', 'Ajustes'])
     expect(PRODUCTOS.filter((p) => p.abajo).map((p) => p.id)).toEqual(['ajustes'])
   })
   it('S02 · «Clientes del despacho», arriba del todo, solo en una cuenta que es asesoría', () => {

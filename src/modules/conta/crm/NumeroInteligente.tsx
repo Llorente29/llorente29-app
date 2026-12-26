@@ -54,7 +54,7 @@ function Editor({ cuenta, datos, hacer, ocupado }: { cuenta: string; datos: cana
         Un solo WhatsApp para todo el despacho: escribe quien tenga permiso, el cliente ve quién le contesta, y lo que entra
         se reparte solo según tus reglas. Ejemplo: lo que dice «renta» va a la cola de Rentas, y dentro de la cola, por turnos.
       </span>
-      {!puede && <span style={gris}>Solo un administrador del CRM puede cambiar esto.</span>}
+      {!puede && <span style={gris}>Solo un administrador de Nexo puede cambiar esto.</span>}
       <fieldset disabled={!puede || ocupado} style={{ border: 0, padding: 0, margin: 0, display: 'grid', gap: 'var(--s-3)' }}>
         <label style={fila}>
           <input type="checkbox" checked={aj.encendido} onChange={(x) => cambiar((v) => ({ ...v, ajuste: { ...v.ajuste, encendido: x.target.checked } }))} />

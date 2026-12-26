@@ -48,6 +48,7 @@ import { ArrowLeft, ArrowRight, BookOpen, Ban, Copy, FilePlus2, FileText, Paperc
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import { NOMBRE_SERIE } from '@/modules/conta/lib/libro'
 import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
+import { EnLaBarra } from '@/modules/conta/piel/barraPartida/BarraPartida'
 import { BarraHerramientas, BarraTeclas, Boton, BotonBarra, Campo, Casilla as CasillaPiel, ConPdf, Fila, Recuadro, SeparadorBarra } from '@/modules/conta/piel/piezas'
 import { ejesDelApunte, frasePie, fraseDePuesto, MAYOR_TECLA, type Puesto } from './asientoGeneralPiel'
 import { PredefinidosYCopiar } from './PredefinidosYCopiar'
@@ -603,11 +604,10 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
               <input ref={ficheroPiel} type="file" hidden accept="application/pdf,image/jpeg,image/png" aria-label="Justificante"
                 onChange={(e) => { const f = e.target.files?.[0]; if (f) void adjuntar(f); e.target.value = '' }} />
             </>}
-            {asiento?.estado === 'validado' && <Boton icono={<Ban />} onClick={() => setAnulando(true)}>Anular</Boton>}
             {(escribe || modo === 'validar') && (
-              <Boton tipo="primario" tecla="Ctrl ↵" disabled={ocupado} onClick={() => void guardarYSiguiente()}>
+              <EnLaBarra hueco="accion"><Boton tipo="primario" tecla="Ctrl ↵" disabled={ocupado} onClick={() => void guardarYSiguiente()}>
                 {modo === 'validar' ? 'Validar' : modo === 'cambiar' ? 'Guardar los cambios' : 'Contabilizar y nuevo'}
-              </Boton>
+              </Boton></EnLaBarra>
             )}
           </>}>
             <BotonBarra icono={<Save />} etiqueta={modo === 'validar' ? 'Validar' : 'Guardar'} tecla="Intro" destacado disabled={!(escribe || modo === 'validar') || ocupado} onClick={() => void guardarYSiguiente()} />
@@ -624,6 +624,8 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
               disabled={modo !== 'nuevo'} onClick={() => setEligiendo('copiar')} />
             <BotonBarra icono={<BookOpen />} etiqueta="Mayor de la cuenta de la línea" tecla={MAYOR_TECLA} texto="Mayor" data-cuenta={cuentaMayor} disabled={!cuentaMayor}
               onClick={(e) => { const b = e.currentTarget; b.focus(); b.dispatchEvent(new KeyboardEvent('keydown', { key: MAYOR_TECLA, bubbles: true })) }} />
+            {/* 26/12 · «Anular», a la izquierda: lejos de la acción principal, que está arriba a la derecha. */}
+            {asiento?.estado === 'validado' && <><SeparadorBarra /><BotonBarra icono={<Ban />} etiqueta="Anular el asiento" texto="Anular" onClick={() => setAnulando(true)} /></>}
           </BarraHerramientas>
           {avisos && (
             <div className="agp-avisos">

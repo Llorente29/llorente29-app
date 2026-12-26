@@ -274,7 +274,7 @@ export default function ColasVista({ cuenta, equipo, departamentos, alAbrirPerso
                 {sucio && <button className="eq-boton eq-boton-chico eq-boton-accion" disabled={ocupado || !!problema} onClick={guardar}><Check size={13} aria-hidden />{ocupado ? 'Guardando…' : nueva ? 'Crear cola' : 'Guardar cambios'}</button>}
               </div>
             )}
-            {!puedo && <p className="eq-nota">Solo el administrador del CRM monta las colas. Tú puedes pausarte en las tuyas.</p>}
+            {!puedo && <p className="eq-nota">Solo el administrador de Nexo monta las colas. Tú puedes pausarte en las tuyas.</p>}
           </section>
         </div>
       )}

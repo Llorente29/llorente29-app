@@ -22,7 +22,7 @@ test('responsables de Bitrix24: la causa con cifras y recalcular con contenido',
   await expect(page.getByRole('heading', { name: 'Responsables de Bitrix24', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page).toHaveURL(/\/conta\/crm\/responsables-bitrix$/)
   // También se llega desde el menú del CRM (en el grupo del despacho), con su nombre y el de Cobros.
-  const menu = page.getByRole('navigation', { name: /^Menú del / })
+  const menu = page.getByRole('navigation', { name: /^Menú del? / })
   // En ordenador el menú va plegado, y el tema solo se ve con él abierto.
   const abrirMenu = page.getByRole('button', { name: 'Dejar el menú abierto' })
   if (await abrirMenu.isVisible()) await abrirMenu.click()

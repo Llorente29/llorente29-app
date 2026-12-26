@@ -1025,11 +1025,11 @@ function Seguimiento({ f }: { f: FilaRecibo | null }) {
               <small>{f.facturas.length ? `emitida el ${f.facturas[0].fecha ? ddmm(f.facturas[0].fecha) : '—'}` : 'se emite sola con la fecha del cobro'}</small></div>
           </div>
           {crm && (f.responsableCrm || f.gestionCrm) && (
-            <div className="resumen crm" aria-label="Lo que sabe el CRM de este cliente">
-              <div><span>Lo lleva (CRM)</span><b>{f.responsableCrm?.nombre ?? 'Sin responsable'}</b><small>solo lectura</small></div>
-              <div><span>Última gestión de cobro (CRM)</span><b>{f.gestionCrm ? f.gestionCrm.texto : 'Ninguna'}</b>
+            <div className="resumen crm" aria-label="Lo que sabe Nexo de este cliente">
+              <div><span>Lo lleva (Nexo)</span><b>{f.responsableCrm?.nombre ?? 'Sin responsable'}</b><small>solo lectura</small></div>
+              <div><span>Última gestión de cobro (Nexo)</span><b>{f.gestionCrm ? f.gestionCrm.texto : 'Ninguna'}</b>
                 <small title={f.gestionCrm?.nota ?? undefined}>{f.gestionCrm?.nota ?? ''}</small></div>
-              <div><span>Ficha</span><b><Link to={`/conta/crm/clientes/${crm}`}>Abrir en el CRM</Link></b><small>&nbsp;</small></div>
+              <div><span>Ficha</span><b><Link to={`/conta/crm/clientes/${crm}`}>Abrir en Nexo</Link></b><small>&nbsp;</small></div>
             </div>
           )}
           <ul className="seg" aria-label="Lo que le ha pasado al recibo">

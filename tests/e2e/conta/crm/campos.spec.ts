@@ -16,7 +16,7 @@ test('elegir el sector deja sus campos en la ficha', async ({ page }, info) => {
   await entrarComo(page, CUENTA_A.email)
 
   await page.goto('/conta/crm/clientes/campos')
-  await expect(page.getByRole('heading', { name: 'Campos de la ficha del cliente', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Campos del contacto', level: 1 })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('button', { name: /Asesoría y gestoría/ }).click()
   await expect(page.locator('p.cp-ok')).toContainText('Sector «Asesoría y gestoría» elegido', { timeout: 30_000 })
   const campos = page.getByRole('region', { name: 'Campos' })
@@ -33,7 +33,8 @@ test('cambiar un campo propio desde la ficha', async ({ page }, info) => {
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
 
-  await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}`)
+  // Desde el 21/12 la ficha se abre en Actividad y las secciones de Datos están en «Más»: se entra por `?s=`, como los avisos.
+  await page.goto(`/conta/crm/clientes/${enCarril('c0300000-0000-4000-8000-000000000011')}?s=datos`)
   await expect(page.getByRole('heading', { name: 'Catering Eventos Norte', level: 1 })).toBeVisible({ timeout: 30_000 })
   const panel = page.getByRole('region', { name: 'Alta y origen' })
   await expect(panel).toBeVisible({ timeout: 30_000 })
@@ -68,7 +69,7 @@ test('importar un CSV con vista previa', async ({ page }, info) => {
 
   await page.goto('/conta/crm/clientes')
   await page.getByRole('link', { name: 'Importar', exact: true }).click()
-  await expect(page.getByRole('heading', { name: 'Importar clientes', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Importar contactos', level: 1 })).toBeVisible({ timeout: 30_000 })
   const yo = info.project.name.replace(/[^a-z0-9]/gi, '').toLowerCase()
   const csv = [
     'Razón social,Email,Tipo de cliente,Fecha de alta en el despacho,Columna que sobra',

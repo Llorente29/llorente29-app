@@ -101,7 +101,7 @@ export default function ImportarClientesPage() {
 
   return (
     <MarcoCrm actual="clientes">
-      <Cabecera titulo="Importar clientes"
+      <Cabecera titulo="Importar contactos"
         sub="De un Excel (.xlsx, .xls) o un CSV. Primero ves lo que pasará; nada se guarda hasta que pulsas «Importar». Un cliente que ya existe se completa, nunca se duplica ni se pisa."
         derecha={(
           <>
@@ -111,7 +111,7 @@ export default function ImportarClientesPage() {
         )} />
       <div className="crm-cuerpo cl cp">
         {cfg.isError && <p className="eq-error" role="alert">{(cfg.error as Error).message}</p>}
-        {cfg.data && !cfg.data.administra && <p className="eq-error" role="alert">Importar clientes es del administrador o encargado de la cuenta.</p>}
+        {cfg.data && !cfg.data.administra && <p className="eq-error" role="alert">Importar contactos es del administrador o encargado de la cuenta.</p>}
         {error && <p className="eq-error" role="alert">{error}</p>}
 
         <section className="crm-tarjeta cp-bloque" aria-label="Fichero">

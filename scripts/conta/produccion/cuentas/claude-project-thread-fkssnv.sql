@@ -1,32 +1,34 @@
 -- scripts/conta/produccion/cuentas/claude-project-thread-fkssnv.sql
 --
--- FRC1 · Lo que toca la tanda y lo que no puede mover. SOLO LEE. Solo recuentos y sumas (T11), siempre las mismas filas.
---   1. La fianza de Frango (2/462): parada antes; sale (o ya ha salido) con la tanda.   2. La factura con retención (2/440), suelta o ya fuera.
---   3. Las facturas sin su registro de I.V.A. que saldrían como asiento en las demás empresas con la salida encendida: 0 siempre.
---   4. Los asientos validados de octubre de Frango: no se mueven.
+-- FRC3 · Lo que toca la tanda y lo que no puede mover. SOLO LEE. Solo recuentos y sumas (T11). En staging no está Frango: todo sale 0.
 with frango as (select 'bd73d3ae-2a43-4896-a70a-73f92b62c065'::uuid as id),
--- En staging no está Frango: sin su empresa no se pregunta (la función pararía) y todo sale 0.
-j as (select public.conta_erp10_por_salir(c.id, date '2026-10-01') as v from public.company c where c.id = (select id from frango))
+suyos as (select v.* from public.conta_erp10_envio v where v.company_id = (select id from frango) and v.id in (
+               '870af8a2-dd7d-4453-984c-bfc2bc801a9e',
+               'af6ddc22-c96e-44c2-8307-ff30e0dde667',
+               'b5b5d192-575e-4b5b-96d7-5e3b39686d3c',
+               'cbd6173a-3882-4f5b-a559-c170332e61fd',
+               '762bd4d6-7b46-40fd-acdc-c18db7c2d8c3',
+               '407168a4-03cf-4ca5-a691-0af0b000a6e0',
+               'd64f9880-0cc2-48ef-a8b9-c441b1c369a1',
+               '1b456e18-2e60-4f65-af9a-f7d28360979d',
+               'b656a7a7-6f16-4495-86af-5253cd293ef0',
+               'da4fc296-c197-4b30-9aa8-568d03cf8632',
+               'ac58be32-e6a6-4ab3-bb22-6ef03c03233b',
+               'b8281d7a-e09d-47d3-b267-4f0faf8bb665',
+               '15988ace-a906-4a7e-b9f3-67f3dd4e6471',
+               'c33fa001-d510-4af7-8334-c892c3e13022'))
 select clave, valor from (
-  -- quieta: la fianza de octubre es una y solo la suelta esta tanda
-  select 1 as o, 'la fianza de Frango sale o ya ha salido' as clave,
-         (select (exists (select 1 from j, jsonb_array_elements(j.v -> 'partidas') p where p ->> 'entry_id' = 'e3400a6c-3fd1-4af3-9598-2b44a11d8f4f' and (p ->> 'sale')::boolean)
-                  or exists (select 1 from public.conta_erp10_envio v where v.id = '01b03ecb-bdcc-40cd-b889-c5ba5e6f8e7a' and v.estado = 'en_erp10'))::int::text) as valor
+  -- quieta: son 14 antes y después; la tanda no crea ni borra envíos
+  select 1 as o, 'los envios de la tanda' as clave, (select count(*)::text from suyos) as valor
   union all
-  -- quieta: esa factura solo la suelta esta tanda
-  select 2, 'la factura con retencion de Frango, suelta o ya fuera',
-         coalesce((select (v.estado = 'en_erp10' or v.estado = 'enviando' or v.intentos < 3)::int::text from public.conta_erp10_envio v where v.id = '50ae030c-a8a5-46b7-bfbd-9b5876b8733a'), '0')
+  -- se mueve: 0 antes; 14 después, sueltos o ya en la cola
+  select 2, 'de ellos, sueltos, saliendo o ya en ERP10', (select count(*)::text from suyos where estado in ('enviando', 'en_erp10') or motivo like 'FRC3 · %')
   union all
-  -- quieta: es 0 y sigue en 0; una fianza nueva de otra empresa habría que mirarla antes
-  select 3, 'facturas de proveedor solo con terceros y fianzas, en otras empresas con la salida encendida',
-         (select count(*)::text from (
-            select e.id from public.journal_entry e join public.conta_erp10_salida_empresa z on z.company_id = e.company_id and z.encendida
-              join public.journal_line l on l.entry_id = e.id join public.company_account a on a.id = l.company_account_id
-             where e.source_type = 'supplier_invoice' and e.status = 'validado' and e.entry_date >= z.desde and e.company_id <> (select id from frango)
-             group by e.id having bool_and(a.code ~ '^(40|41|43|44|26|56)') and bool_or(a.code ~ '^(26|56)')) t)
+  -- quieta: los abonos por la conexión en las demás sociedades no los toca esta tanda
+  select 3, 'otras sociedades con los abonos por la conexion', (select count(*)::text from public.conta_erp10_salida_empresa z where z.abonos_solos and z.company_id <> (select id from frango))
   union all
-  -- quieta: los asientos de octubre de Frango solo los cambia una persona o una tanda
-  select 4, 'debe de Frango en octubre',
+  -- quieta: los asientos validados de octubre y noviembre de Frango solo los cambia una persona o una tanda
+  select 4, 'debe de Frango en octubre y noviembre',
          (select coalesce(sum(l.debit), 0)::text from public.journal_line l join public.journal_entry e on e.id = l.entry_id and e.status = 'validado'
-           where e.company_id = (select id from frango) and e.entry_date between date '2026-10-01' and date '2026-10-31')
+           where e.company_id = (select id from frango) and e.entry_date between date '2026-10-01' and date '2026-11-30')
 ) z order by o;

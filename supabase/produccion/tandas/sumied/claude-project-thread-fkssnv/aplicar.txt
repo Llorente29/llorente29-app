@@ -1,7 +1,5 @@
-# FRC1 · Dos documentos de Frango que ya pueden ir a Cegid por la conexión: la primera factura con retención y una fianza. Rama claude/project-thread-fkssnv.
+# FRC3 · Los 14 documentos de Frango que faltan en Cegid, por la conexión. Rama claude/project-thread-fkssnv. CON LAS FUNCIONES DE FRC2 (#1775) YA DESPLEGADAS.
 #
-#   1300  AÑADE una columna a los envíos. CAMBIA, con su respaldo, conta_erp10_por_salir (una fianza no es una factura sin su registro de I.V.A.).
-#   1310  SUELTA dos envíos de Frango que estaban parados. No manda nada: lo hace la cola, que antes mira en Cegid que no estén.
+#   1500  ENCIENDE los abonos por la conexión en Frango y SUELTA 14 envíos que estaban parados. No manda nada: lo hace la cola, que antes mira en Cegid que no estén.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fkssnv.sql
-supabase/migrations/20261226T1300_fkssnv_frc1_asiento_visto_y_fianzas.sql
-supabase/migrations/20261226T1310_fkssnv_frc1_frango_soltar_dos.sql
+supabase/migrations/20261226T1500_fkssnv_frc3_frango_soltar_catorce.sql

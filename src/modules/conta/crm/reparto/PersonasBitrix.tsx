@@ -36,7 +36,7 @@ const sel: CSSProperties = { fontSize: 13, padding: '4px 6px', borderRadius: 6, 
 const n = (x: number) => x.toLocaleString('es-ES')
 
 const MODULOS: { id: IdModulo; etiqueta: string; abre: string }[] = [
-  { id: 'despacho', etiqueta: 'Despacho', abre: 'el CRM, Clientes del despacho y Portal de los clientes' },
+  { id: 'despacho', etiqueta: 'Despacho', abre: 'Nexo, Clientes del despacho y Portal de los clientes' },
   { id: 'contabilidad', etiqueta: 'Contabilidad', abre: 'asientos, bancos, listados y cierres' },
   { id: 'facturacion', etiqueta: 'Facturación', abre: 'ventas, compras, cuotas y emisión' },
   { id: 'impuestos', etiqueta: 'Obligaciones', abre: 'impuestos y certificados' },
@@ -146,7 +146,7 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
         <h2 style={{ fontSize: 15, margin: '0 0 4px' }}>Usuarios activos de Bitrix24 sin usuario en Sumied ({n(p.bitrix_sin_usuario.length)})</h2>
         <p style={{ fontSize: 12, color: GRIS, margin: '0 0 8px' }}>
           Marca a quién crear e invitar, o di en cada fila qué usuario de Sumied es. No sale ningún correo si no marcas «Mandarles ya el correo de bienvenida».
-          {!p.puede && ' Solo un administrador que cambia los ajustes del CRM puede crear, invitar o unir.'}
+          {!p.puede && ' Solo un administrador que cambia los ajustes de Nexo puede crear, invitar o unir.'}
         </p>
         {p.bitrix_sin_usuario.length === 0 ? <p style={{ fontSize: 13, margin: 0 }}>Ninguno: todos los activos tienen usuario.</p> : (
           <div style={desliza}><table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 640 }}>
@@ -184,8 +184,8 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
         {invitables.length > 0 && (
           <div style={{ marginTop: 12, display: 'grid', gap: 10 }}>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', fontSize: 13 }}>
-              <span>Rol del CRM:</span>
-              <select style={sel} aria-label="Rol del CRM" value={rolElegido ?? ''} disabled={!p.puede || ocupado} onChange={(e) => setRol(e.target.value)}>
+              <span>Rol de Nexo:</span>
+              <select style={sel} aria-label="Rol de Nexo" value={rolElegido ?? ''} disabled={!p.puede || ocupado} onChange={(e) => setRol(e.target.value)}>
                 {elegibles.map((r) => <option key={r.clave} value={r.clave}>{r.nombre}</option>)}
               </select>
               <Link to={`${rutaConta('crm/equipo')}?pestana=roles`} style={{ color: ACCION, fontSize: 12 }}>Ver y cambiar los roles</Link>
@@ -207,7 +207,7 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
                   </label>
                 ))}
               </div>
-              <p style={{ fontSize: 12, color: GRIS, margin: '6px 0 0' }}>Despacho abre el CRM, Clientes del despacho y Portal de los clientes.</p>
+              <p style={{ fontSize: 12, color: GRIS, margin: '6px 0 0' }}>Despacho abre Nexo, Clientes del despacho y Portal de los clientes.</p>
             </fieldset>
             <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
               <label style={{ fontSize: 13, display: 'flex', gap: 6, alignItems: 'center' }}>
@@ -267,7 +267,7 @@ export default function PersonasBitrix({ cuenta, alCambiar }: Props) {
         <h2 style={{ fontSize: 15, margin: '0 0 4px' }}>Posibles duplicados ({n(grupos.length)})</h2>
         <p style={{ fontSize: 12, color: GRIS, margin: '0 0 8px' }}>
           Usuarios de Sumied con el mismo correo o el mismo nombre. «Unir en…» pasa al elegido sus tareas abiertas, fichas, clientes,
-          propuestas, conversaciones y su usuario de Bitrix24. El usuario no se borra: el CRM deja de ofrecerlo.
+          propuestas, conversaciones y su usuario de Bitrix24. El usuario no se borra: Nexo deja de ofrecerlo.
         </p>
         {grupos.length === 0 ? <p style={{ fontSize: 13, margin: 0 }}>Ninguno.</p> : grupos.map((g) => (
           <div key={g.map((u) => u.user_id).join()} style={desliza}><table style={{ width: '100%', borderCollapse: 'collapse', marginBottom: 10, minWidth: 720 }}>

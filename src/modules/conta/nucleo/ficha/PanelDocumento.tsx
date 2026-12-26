@@ -31,17 +31,19 @@
 
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { PapelPdf, type MarcasPdf } from '@/modules/conta/documentos/PapelPdf'
+import { BarraDocumento, EnLaBarra, type PestanaDocumento } from '@/modules/conta/piel/barraPartida/BarraPartida'
+import { useDocumentoEnLaBarra, useHayBarraPartida } from '@/modules/conta/piel/barraPartida/contexto'
 import { anchoDelDocumento, guardarReparto, leerReparto, repartoDeSalida } from './reparto'
 
 const ZOOM = [50, 75, 100, 125, 150, 200] as const
 
 export interface SinDocumento { marcado: boolean; motivo: string; poner: (marcado: boolean, motivo: string) => void }
 
-export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar, tituloSoltar, sinDocumento, otraPrimero = false, accion, sinDocumentoTexto, raya, alCambiar, cambiando = false, barraErp10 = false, verOtra = false, alVolverDeOtra, deSalida, marcasPdf }: {
+export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar, tituloSoltar, sinDocumento, otraPrimero = false, accion, sinDocumentoTexto, raya, alCambiar, cambiando = false, barraErp10 = false, verOtra = false, alVolverDeOtra, unaFila = false, deSalida, marcasPdf }: {
   /** El documento: su dirección y si es una foto; null = sin documento; undefined = cargando. */
   documento: { url: string; foto: boolean; titulo: string } | null | undefined
   /** La segunda pestaña: su nombre y lo que enseña. */
-  otra: { nombre: string; contenido: ReactNode }
+  otra: { nombre: string; corto?: string; contenido: ReactNode }
   /** Sin documento: lo que se hace con el fichero elegido o soltado. Sin esto, no hay zona de soltar. */
   alElegir?: (f: File) => void
   acepta?: string
@@ -65,6 +67,8 @@ export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar,
   /** K13r · La barra de iconos de ERP10 (17d) en vez de las pestañas y la lupa; lo otro lo abre la ficha (verOtra). */
   barraErp10?: boolean
   verOtra?: boolean
+  /** 26/12 · Lo de encima del documento, en una fila (el listado, que no tiene barra de ventana). En una Ventana, siempre. */
+  unaFila?: boolean
   alVolverDeOtra?: () => void
   /** D2 · La parte del documento al abrir si esta persona nunca ha movido la raya (la piel nueva: ~420 px a 1366 y la ficha a
    *  su ancho por encima, piel/aspecto.ts); sin esto, la de siempre (la mitad desde 1600 px; por debajo, la de la maqueta). */
@@ -73,7 +77,9 @@ export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar,
   marcasPdf?: MarcasPdf
 }) {
   const [verPestana, setVer] = useState<'documento' | 'otra'>(otraPrimero ? 'otra' : 'documento')
-  const ver = barraErp10 ? (verOtra ? 'otra' : 'documento') : verPestana
+  const enBarra = useHayBarraPartida()
+  const nueva = enBarra || unaFila
+  const ver = nueva ? (verOtra ? 'otra' : verPestana) : barraErp10 ? (verOtra ? 'otra' : 'documento') : verPestana
   const [zoom, setZoom] = useState<(typeof ZOOM)[number]>(100)
   // Otro documento se abre ajustado al ancho de su hueco: la lupa, al 100 %.
   const url = documento?.url ?? ''
@@ -83,7 +89,13 @@ export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar,
   const caja = useRef<HTMLDivElement>(null)
   const elegir = useRef<HTMLInputElement>(null)
   const cambiar = useRef<HTMLInputElement>(null)
+  useDocumentoEnLaBarra(caja)
   const i = ZOOM.indexOf(zoom)
+  const cambiarPor = alCambiar ?? alElegir
+  const verLa = (id: string) => { setVer(id === 'otra' ? 'otra' : 'documento'); if (id !== 'otra') alVolverDeOtra?.() }
+  const elDocumento: PestanaDocumento = { id: 'documento', nombre: 'El documento', corto: 'Documento' }
+  const laOtra: PestanaDocumento = { id: 'otra', nombre: otra.nombre, corto: otra.corto }
+  const enDocumento = ver === 'documento' && !!documento
   const completa = () => {
     if (documento) { window.open(documento.url, '_blank', 'noopener'); return }
     void caja.current?.requestFullscreen?.()
@@ -91,7 +103,15 @@ export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar,
   return (
     <aside className="kf-panel" aria-label="El documento" ref={caja}>
       {raya && <Raya usuario={raya.usuario} deSalida={deSalida} />}
-      {barraErp10 ? (
+      {nueva ? (<>
+        <BarraDocumento ver={ver} alVer={verLa} accion={accion}
+          pestanas={otraPrimero ? [laOtra, elDocumento] : [elDocumento, laOtra]}
+          zoom={enDocumento ? { valor: zoom, menos: i > 0 ? () => setZoom(ZOOM[i - 1]) : null, mas: i < ZOOM.length - 1 ? () => setZoom(ZOOM[i + 1]) : null } : null}
+          completa={enDocumento ? completa : null}
+          menu={cambiarPor && enDocumento ? [{ texto: cambiando ? 'Cambiando el documento…' : 'Cambiar el documento', hacer: () => cambiar.current?.click(), puede: !cambiando }] : []} />
+        {cambiarPor && <input ref={cambiar} type="file" accept={acepta} hidden aria-label="El documento nuevo" data-prueba="cambiar-documento"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) cambiarPor(f); e.target.value = '' }} />}
+      </>) : barraErp10 ? (
         <div className="kf-panel-erp10" role="toolbar" aria-label="La barra del documento">
           <button type="button" title="Escanear o subir el documento" aria-label="Escanear (subir el documento)" disabled={!alElegir && !alCambiar}
             onClick={() => (alElegir ? elegir.current?.click() : cambiar.current?.click())}>{ICONO_DOC.escanear}</button>
@@ -130,7 +150,7 @@ export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar,
         <button type="button" className="kf-boton-hueco" onClick={completa}>Pantalla completa</button>
       </div>
       </>)}
-      {barraErp10 && verOtra && (
+      {!nueva && barraErp10 && verOtra && (
         <p className="kf-panel-volver"><button type="button" className="kf-enlace" onClick={alVolverDeOtra}>‹ Volver al documento</button> · {otra.nombre}</p>
       )}
       <div className="kf-panel-cuerpo" data-ver={ver}>
@@ -230,12 +250,16 @@ function Raya({ usuario, deSalida }: { usuario: string | null; deSalida?: (ancho
     const x = sujetar(ahora + (e.key === 'ArrowLeft' ? 24 : -24))
     if (x !== null) { poner(x); guardarReparto(usuario, x) }
   }
-  return (
+  return (<>
+    <EnLaBarra hueco="raya" soloEnBarra>
+      <div className="pl-bp-asa" title="Arrástrala para dar más sitio al documento o al formulario"
+        onPointerDown={alBajar} onPointerMove={alMover} onPointerUp={alSoltar} onPointerCancel={alSoltar} />
+    </EnLaBarra>
     <div ref={yo} className="kf-raya" role="separator" aria-orientation="vertical" aria-label="El reparto entre el formulario y el documento"
       aria-valuemin={0} aria-valuemax={100} tabIndex={0}
       title="Arrástrala para dar más sitio al documento o al formulario" data-prueba="raya-panel"
       onPointerDown={alBajar} onPointerMove={alMover} onPointerUp={alSoltar} onPointerCancel={alSoltar} onKeyDown={alPulsar} />
-  )
+  </>)
 }
 
 /** K13r · Los iconos de la barra del documento de ERP10 (maqueta 17d), en el azul de Sumied. */

@@ -36,6 +36,7 @@ import { bancos as nucleo } from '@/modules/conta/services/bancosService'
 import { fechaEscrita, fechaVista } from '../ficha/teclas'
 import { useUltimo } from '../ficha/useUltimo'
 import { Casilla, Ventana } from '../piezas/Ventana'
+import { EnLaBarra } from '@/modules/conta/piel/barraPartida/BarraPartida'
 import { CasillaLupa } from '../piezas/Lupa'
 import { Lineas, type Columna } from '../piezas/Lineas'
 import { formatoImporte } from '../piezas/logica'
@@ -495,9 +496,9 @@ export default function PantallaConciliar() {
 
   const barra = (
     <div className="kp-barra cn-barra" role="toolbar" aria-label="La barra" data-pieza="barra">
-      <button type="button" className="cn-principal" data-boton="contabilizar" disabled={ocupado} onClick={() => contabilizarMarcados()} title="Contabiliza los marcados (o el elegido) en el diario, serie 3">
+      <EnLaBarra hueco="accion"><button type="button" className="cn-principal" data-boton="contabilizar" disabled={ocupado} onClick={() => contabilizarMarcados()} title="Contabiliza los marcados (o el elegido) en el diario, serie 3">
         {ico('✔ ', <Check aria-hidden="true" />)}Contabilizar {marcadas.length ? 'los marcados' : 'el elegido'} <kbd>Intro</kbd>
-      </button>
+      </button></EnLaBarra>
       <button type="button" data-boton="validar" disabled={ocupado} onClick={validarMarcados} title={TITULO_VALIDAR}>{ico('☑ ', <SquareCheck aria-hidden="true" />)}Validar <kbd>F5</kbd></button>
       {/* K4 (Julio, 21/12) · «Quitar validación» y «Permitir contabilizar», solo cuando lo marcado lo admite. */}
       {objetivo().some((x) => x.validado) && <button type="button" data-boton="quitar-validacion" disabled={ocupado} onClick={quitarMarcados}>{ico('☐ ', <Square aria-hidden="true" />)}Quitar validación</button>}

@@ -68,7 +68,7 @@ export async function miBuzon(cuenta: string): Promise<Buzon | null> {
 async function correo(cuerpo: Record<string, unknown>): Promise<{ ok: boolean; texto: string; url?: string }> {
   hayBase()
   const { data, error } = await supabase!.functions.invoke('conta-crm-correo-gmail', { body: cuerpo })
-  if (error) throw new Error(`El correo del CRM no contesta: ${error.message}`)
+  if (error) throw new Error(`El correo de Nexo no contesta: ${error.message}`)
   return data as { ok: boolean; texto: string; url?: string }
 }
 
@@ -133,7 +133,7 @@ export async function mensajes(conversacion: string): Promise<Mensaje[]> {
 }
 
 export async function contestar(c: Conversacion, texto: string, copias?: { cc: string[]; cco: string[] }): Promise<string> {
-  if (!c.registro_id) throw new Error('Esta conversación aún no tiene ficha: no se puede contestar desde el CRM.')
+  if (!c.registro_id) throw new Error('Esta conversación aún no tiene ficha: no se puede contestar desde Nexo.')
   // CRM P4 · Con copias (CC o CCO), por la función que las deja en la cola junto con el correo.
   if (c.canal === 'correo' && copias && (copias.cc.length || copias.cco.length)) {
     return await rpc<string>('conta_crm_mandar_correo_copias', { p_registro: c.registro_id, p_texto: texto, p_cc: copias.cc, p_cco: copias.cco })
@@ -347,4 +347,10 @@ export async function externasWa(cuenta: string): Promise<ExternoConv[]> {
     .eq('account_id', cuenta).eq('canal', 'whatsapp').not('externo_crm', 'is', null).limit(5000)
   if (error) throw new Error(`No se ha podido leer qué conversaciones vienen de Bitrix24: ${error.message}`)
   return (data ?? []) as ExternoConv[]
+}
+
+/** Las conversaciones con lo que se sabe de las que aún se llevan fuera (quién, y su último mensaje copiado). */
+export function conExternas(lista: readonly FilaBandeja[], externas: readonly ExternoConv[]): FilaBandeja[] {
+  const ext = new Map(externas.map((e) => [e.id, e]))
+  return lista.map((c) => { const e = ext.get(c.id); return e ? { ...c, ...e, id: c.id } : c })
 }

@@ -138,3 +138,12 @@ export function importeVisto(texto: string): string {
   const n = leerImporte(texto)
   return Number.isFinite(n) ? formatoImporte(n) : texto
 }
+
+/**
+ * 26/12 · La barra partida: lo que mide su lado derecho (del principio del documento al borde de la barra), o null si no
+ * se parte: con la ficha plegada o con el documento debajo, el documento empieza donde la barra.
+ */
+export function dondeSeParte(barra: { izquierda: number; derecha: number }, documento: number): number | null {
+  if (documento - barra.izquierda < 200 || documento >= barra.derecha) return null
+  return Math.round((barra.derecha - documento) * 100) / 100
+}

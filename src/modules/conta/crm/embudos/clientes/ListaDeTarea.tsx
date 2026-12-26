@@ -52,7 +52,7 @@ export default function ListaDeTarea({ valor, listas: leidas, titulo, poner, cre
       {elegida && !nueva && (
         <details className="ede-puntos"><summary>Ver {frasePuntos(elegida)}{elegida.pide_aprobacion ? ' · pide visto bueno al acabar' : ''}</summary>
           <ol>{puntosDe(elegida).map((p, i) => <li key={i}>{p}</li>)}</ol>
-          <p className="tar-gris">Se cambia en CRM › Plantillas.</p></details>
+          <p className="tar-gris">Se cambia en Nexo › Plantillas.</p></details>
       )}
       {nueva && (
         <div className="ede-nueva" role="group" aria-label="Lista nueva">
