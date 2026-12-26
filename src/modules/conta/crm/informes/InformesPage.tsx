@@ -108,7 +108,7 @@ export default function InformesPage() {
     return (
       <MarcoCrm actual="informes">
         <Cabecera titulo="¿Cómo va el despacho?" />
-        <div className="crm-cuerpo"><Vacio icono={BarChart3} titulo="Aún no hay CRM en este despacho">Pon una plantilla en «Fichas y reglas» y vuelve aquí.</Vacio></div>
+        <div className="crm-cuerpo"><Vacio icono={BarChart3} titulo="Aún no hay Nexo en este despacho">Pon una plantilla en «Fichas y reglas» y vuelve aquí.</Vacio></div>
       </MarcoCrm>
     )
   }

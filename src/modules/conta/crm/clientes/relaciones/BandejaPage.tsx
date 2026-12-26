@@ -102,7 +102,7 @@ export default function BandejaDuplicadosPage() {
                         {' · '}<Link className="cl-enlace" to={rutaFichaCliente(u.queda)}>Ver la ficha</Link></div>
                     </div>
                     {u.deshecha ? <Chip>Deshecha</Chip> : (
-                      <button className="eq-boton" disabled={!!ocupada} onClick={() => void hacer(`u:${u.id}`, () => deshacerUnion(cuenta!, u.id), 'Deshecho: las dos fichas vuelven a estar como antes (también lo del CRM).', 'No se ha podido deshacer')}>
+                      <button className="eq-boton" disabled={!!ocupada} onClick={() => void hacer(`u:${u.id}`, () => deshacerUnion(cuenta!, u.id), 'Deshecho: las dos fichas vuelven a estar como antes (también lo de Nexo).', 'No se ha podido deshacer')}>
                         <Undo2 size={13} aria-hidden /> Deshacer
                       </button>
                     )}
@@ -152,7 +152,7 @@ function Lado({ l, etiqueta }: { l: LadoDuplicado; etiqueta?: string }) {
         {l.soloRenta && <Chip tono="turquesa">Solo renta</Chip>}
         {l.contabilidad && <Chip tono="azul" titulo="Tiene facturas o apuntes: si se une, queda esta">Contabilidad</Chip>}
         {l.codigo && <Chip tono="cielo" titulo="Código de cliente de Cegid">Cegid {l.codigo}</Chip>}
-        {l.fuentes ? <span className="fc-tenue">{l.fuentes} {l.fuentes === 1 ? 'ficha' : 'fichas'} del CRM</span> : null}
+        {l.fuentes ? <span className="fc-tenue">{l.fuentes} {l.fuentes === 1 ? 'ficha' : 'fichas'} de Nexo</span> : null}
       </div>
     </div>
   )

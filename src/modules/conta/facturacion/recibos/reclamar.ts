@@ -34,7 +34,7 @@ export function puedeReclamar(f: FilaRecibo | null): Disponible {
   if (f.fase === 'incobrable') return no('Está dado por incobrable: no se le reclama')
   if (f.debeCent <= 0 || !f.reciboRecobro) return no('No debe nada: no hay nada que reclamar')
   if (f.parada === 'dice_que_ha_pagado') return no('Dice que ha pagado: se espera a ver el dinero en el banco')
-  if (f.promesaCrm) return no(`Promete pagar el ${f.promesaCrm.slice(8, 10)}/${f.promesaCrm.slice(5, 7)} (CRM): los avisos esperan hasta esa fecha`)
+  if (f.promesaCrm) return no(`Promete pagar el ${f.promesaCrm.slice(8, 10)}/${f.promesaCrm.slice(5, 7)} (Nexo): los avisos esperan hasta esa fecha`)
   if (f.parada === 'pausado') return no('Los avisos están en pausa: pulsa «Seguir con los avisos»')
   if (!f.correo && !f.movil) return no('Su ficha no tiene correo ni móvil: no hay por dónde avisarle')
   return { puede: true, porque: null }

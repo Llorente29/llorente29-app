@@ -138,7 +138,7 @@ function FirmaDespacho({ cuenta, hacer, ocupado }: { cuenta: string; hacer: Hace
                 ) : <button className="bdj-boton bdj-sin-cambios" disabled>Sin cambios</button>}
                 {f.actualizado_at && <span style={gris}>Cambiada {diaYHora(f.actualizado_at)}</span>}
               </div>
-            ) : <span style={gris}>La cambia quien puede cambiar los ajustes del CRM.</span>}
+            ) : <span style={gris}>La cambia quien puede cambiar los ajustes de Nexo.</span>}
           </>
         )}
     </section>

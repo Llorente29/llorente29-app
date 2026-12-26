@@ -68,12 +68,12 @@ export interface BandejaEmpresa {
 const n = (x: number): string => x.toLocaleString('es-ES')
 const pl = (x: number, uno: string, varios: string): string => `${n(x)} ${x === 1 ? uno : varios}`
 
-export const NOMBRE_TIPO: Record<TipoBandeja, { titulo: string; apoyo: string; uno: string; varios: string; aprobada: string; aprobadas: string }> = {
-  recibidas: { titulo: 'Facturas recibidas para revisar', apoyo: 'Ya contabilizadas. Solo tienes que mirar si estás de acuerdo.',
+export const NOMBRE_TIPO: Record<TipoBandeja, { corto: string; titulo: string; apoyo: string; uno: string; varios: string; aprobada: string; aprobadas: string }> = {
+  recibidas: { corto: 'Facturas', titulo: 'Facturas recibidas para revisar', apoyo: 'Ya contabilizadas. Solo tienes que mirar si estás de acuerdo.',
     uno: 'factura', varios: 'facturas', aprobada: 'Aprobada', aprobadas: 'Aprobadas' },
-  libros: { titulo: 'Asientos propuestos', apoyo: 'Te los he preparado yo. Al aprobarlos quedan validados en el libro.',
+  libros: { corto: 'Asientos', titulo: 'Asientos propuestos', apoyo: 'Te los he preparado yo. Al aprobarlos quedan validados en el libro.',
     uno: 'asiento', varios: 'asientos', aprobada: 'Validado', aprobadas: 'Validados' },
-  bancosConfirmar: { titulo: 'Movimientos de banco por confirmar', apoyo: 'Cuadran con una factura o un asiento; solo falta tu visto bueno.',
+  bancosConfirmar: { corto: 'Banco', titulo: 'Movimientos de banco por confirmar', apoyo: 'Cuadran con una factura o un asiento; solo falta tu visto bueno.',
     uno: 'movimiento', varios: 'movimientos', aprobada: 'Confirmado', aprobadas: 'Confirmados' },
 }
 
@@ -164,6 +164,66 @@ export function resumen(empresas: readonly BandejaEmpresa[], tipo: TipoBandeja, 
     clientes: [...por.values()].sort((a, b) => b.n - a.n || a.nombre.localeCompare(b.nombre, 'es')),
     sinLeer: empresas.filter((e) => e.items[tipo] === null).length,
   }
+}
+
+// ── 26/12 · Los filtros, para un despacho con muchos clientes ─────────────────────────────────────────
+//
+// Se filtra lo leído ANTES de contarlo: la cifra, las filas y «Aprobar N» dicen siempre lo que se ve. Van en la dirección
+// (`cliente`, `estado`, `q`), así que se vuelve a lo mismo con «atrás» y se puede llegar ya filtrado.
+
+export type EstadoFiltro = 'todas' | 'listas' | 'mirar'
+export interface Filtro { cliente: string | null; estado: EstadoFiltro; texto: string }
+export const SIN_FILTRO: Filtro = { cliente: null, estado: 'todas', texto: '' }
+/** `cliente=esta`: la empresa elegida, sea cual sea (el menú de la empresa llega así). */
+export const CLIENTE_ESTA = 'esta'
+
+export function leerFiltro(q: URLSearchParams, activa: string | null): Filtro {
+  const c = q.get('cliente')
+  const e = q.get('estado')
+  return { cliente: c === CLIENTE_ESTA ? activa : c || null, estado: e === 'listas' || e === 'mirar' ? e : 'todas', texto: q.get('q') ?? '' }
+}
+export const hayFiltro = (f: Filtro): boolean => f.cliente !== null || f.estado !== 'todas' || f.texto.trim() !== ''
+
+const llano = (t: string): string => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+/** El importe como se escribe al buscarlo: «1234,5», «1234,50» y «1.234,50». */
+const importes = (x: number | null): string => (x === null ? '' : `${x.toLocaleString('es-ES', { minimumFractionDigits: 2, useGrouping: true })} ${x.toFixed(2).replace('.', ',')}`)
+
+export function filtrar(empresas: readonly BandejaEmpresa[], f: Filtro): BandejaEmpresa[] {
+  const palabras = llano(f.texto).split(/\s+/).filter(Boolean)
+  const pasa = (x: ItemBandeja) => {
+    if (f.estado !== 'todas' && x.deConfianza !== (f.estado === 'listas')) return false
+    if (palabras.length === 0) return true
+    const donde = llano(`${x.titulo} ${x.detalle} ${x.empresaNombre} ${importes(x.importe)}`)
+    return palabras.every((w) => donde.includes(w))
+  }
+  return empresas.filter((e) => f.cliente === null || e.id === f.cliente).map((e) => ({
+    ...e,
+    items: { recibidas: e.items.recibidas?.filter(pasa) ?? null, libros: e.items.libros?.filter(pasa) ?? null, bancosConfirmar: e.items.bancosConfirmar?.filter(pasa) ?? null },
+  }))
+}
+
+export interface ClienteBandeja { id: string; nombre: string; total: number; listas: number; por: Record<TipoBandeja, number> }
+
+/** Cuánto espera en cada cliente, de más a menos; los que no tienen nada, fuera. */
+export function porCliente(empresas: readonly BandejaEmpresa[], fuera: ReadonlySet<string> = new Set()): ClienteBandeja[] {
+  return empresas.map((e) => {
+    const c: ClienteBandeja = { id: e.id, nombre: e.nombre, total: 0, listas: 0, por: { recibidas: 0, libros: 0, bancosConfirmar: 0 } }
+    for (const t of TIPOS_BANDEJA) for (const x of e.items[t] ?? []) {
+      if (fuera.has(x.clave)) continue
+      c.total++; c.por[t]++
+      if (x.deConfianza) c.listas++
+    }
+    return c
+  }).filter((c) => c.total > 0).sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'))
+}
+
+/** Marcar con Mayúsculas: de la última marcada a esta, las que se pueden aprobar. */
+export function tramo(lista: readonly ItemBandeja[], desde: string | null, hasta: string): string[] {
+  const j = lista.findIndex((x) => x.clave === hasta)
+  const i = desde === null ? j : lista.findIndex((x) => x.clave === desde)
+  if (j < 0) return []
+  const [a, b] = i < 0 ? [j, j] : [Math.min(i, j), Math.max(i, j)]
+  return lista.slice(a, b + 1).filter((x) => x.deConfianza).map((x) => x.clave)
 }
 
 /** El total de la bandeja (el contador de la barra): lo mismo que «Para aprobar» de Hoy en estos tres tipos. */

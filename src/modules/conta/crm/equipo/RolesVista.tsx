@@ -166,8 +166,8 @@ export default function RolesVista({ cuenta, puedo, equipo, alAbrirPersona, alAv
           ? <label className="eq-campo eq-rl-que"><span>Para quién es</span>
               <input value={borrador.que ?? ''} maxLength={140} placeholder="Una línea que diga para quién es este rol" onChange={(e) => poner({ que: e.target.value })} /></label>
           : rol.que && <p className="eq-rl-que-fijo">{rol.que}</p>}
-        {esAdmin && <p className="eq-nota eq-rl-aviso"><Lock size={13} aria-hidden /> El Administrador no se cambia: siempre lo ve y lo puede todo, para que nadie se quede sin poder montar el CRM.</p>}
-        {!puedo && <p className="eq-nota eq-rl-aviso"><Lock size={13} aria-hidden /> Solo el administrador del CRM cambia los roles.</p>}
+        {esAdmin && <p className="eq-nota eq-rl-aviso"><Lock size={13} aria-hidden /> El Administrador no se cambia: siempre lo ve y lo puede todo, para que nadie se quede sin poder montar Nexo.</p>}
+        {!puedo && <p className="eq-nota eq-rl-aviso"><Lock size={13} aria-hidden /> Solo el administrador de Nexo cambia los roles.</p>}
 
         <h3 className="eq-rl-sub">Qué ve</h3>
         <div className="eq-rl-matriz" role="table" aria-label="Qué ve">
@@ -205,7 +205,7 @@ export default function RolesVista({ cuenta, puedo, equipo, alAbrirPersona, alAv
 
         <h3 className="eq-rl-sub">Quién lo tiene <span className="eq-num">{rol.personas}</span></h3>
         {gente.length === 0
-          ? <p className="eq-nota">Nadie tiene este rol. Se pone en la ficha de cada persona (Personas › su ficha › Rol en el CRM).</p>
+          ? <p className="eq-nota">Nadie tiene este rol. Se pone en la ficha de cada persona (Personas › su ficha › Rol en Nexo).</p>
           : <ul className="eq-rl-gente">{gente.map((p) => (
               <li key={p.clave}><button className="eq-rl-persona" onClick={() => alAbrirPersona(p.clave)}><Cara persona={p} tam={26} /><span>{p.nombre}</span></button></li>
             ))}</ul>}

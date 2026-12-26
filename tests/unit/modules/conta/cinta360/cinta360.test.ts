@@ -10,8 +10,7 @@ import { CONTA } from '@/config/navegacion'
 import { conCinta, INTERRUPTOR_CINTA, llevaCinta } from '@/modules/conta/cinta360/interruptor'
 import { MODULOS_CINTA, moduloCinta, sinConsulta, todosLosBotones } from '@/modules/conta/cinta360/mapaCinta'
 import { apuntar, leerGuardados, MAX_RECIENTES } from '@/modules/conta/cinta360/recientes'
-import { cifraEmpresas, cifraPorMirar, cifraVencimientos, lineasDeHecho, unir } from '@/modules/conta/cinta360/inicioCinta'
-import type { AvisoImpuesto } from '@/modules/conta/lib/plazosImpuestos'
+import { cifraIva, lineasDeHecho, porHacer, resultadoDelLibro } from '@/modules/conta/cinta360/inicioCinta'
 
 describe('Cinta · el interruptor', () => {
   it('es por cuenta y se llama sumied_cinta', () => expect(INTERRUPTOR_CINTA).toBe('sumied_cinta'))
@@ -86,26 +85,24 @@ describe('Cinta · recientes', () => {
 })
 
 describe('Cinta · el Inicio', () => {
-  const aviso = (modelo: string): AvisoImpuesto => ({ modelo, que: 'q', desde: '2027-01-01', hasta: '2027-01-20', domiciliado: '2027-01-15' })
-  it('empresas: las inactivas, aparte', () => {
-    expect(cifraEmpresas(3, 0, '/r')).toMatchObject({ valor: '3', pie: 'todas activas' })
-    expect(cifraEmpresas(3, 1, '/r').pie).toBe('y 1 inactiva')
+  it('el IVA: a ingresar o a compensar, sin signo', () => {
+    expect(cifraIva('IVA', 1294, '4.º trimestre', '/r')).toMatchObject({ titulo: 'IVA a ingresar', valor: '1.294,00 €' })
+    expect(cifraIva('IGIC', -20.5, '4.º trimestre', '/r')).toMatchObject({ titulo: 'IGIC a compensar', valor: '20,50 €' })
   })
-  it('vencimientos: dice qué modelos y de qué empresa', () => {
-    expect(cifraVencimientos([aviso('111'), aviso('115'), aviso('130')], 'Talleres Ficticio', '/r'))
-      .toMatchObject({ valor: '3', pie: 'modelos 111, 115 y 130 de Talleres Ficticio' })
-    expect(cifraVencimientos([], 'Talleres Ficticio', '/r').pie).toBe('nada de Talleres Ficticio')
+  it('el resultado: solo los grupos 6 y 7, y manda la cuenta de la plantilla', () => {
+    const c = (code: string, debe: number, haber: number, templateCode: string | null = null) => ({ code, templateCode, debe, haber })
+    expect(resultadoDelLibro([c('70000000', 0, 2000), c('62800000', 600, 0), c('57200000', 900, 0), c('99999', 100, 0, '629')])).toBe(1300)
   })
-  it('por mirar: en rojo solo si hay algo por aclarar', () => {
-    expect(cifraPorMirar({ paraMirar: 4, porAclarar: 0 }, '/r').tono).toBe('normal')
-    expect(cifraPorMirar({ paraMirar: 4, porAclarar: 2 }, '/r')).toMatchObject({ tono: 'rojo', pie: 'y 2 por aclarar' })
+  it('lo que queda por hacer: con su número; lo que no se ha podido contar no es un cero', () => {
+    const r = porHacer({ libros: 7, bancos: 2, recibidas: 0, compras: null })
+    expect(r.filas.map((f) => [f.id, f.n])).toEqual([['libros', 7], ['bancos', 2]])
+    expect(r.sinContar).toEqual(['Decidir cosas de compras'])
   })
   it('esta noche: solo lo que ha pasado; sin saber, no sale', () => {
     expect(lineasDeHecho({ asientosSolos: 0, asientosParaRevisar: 0, datosDeLaEmpresa: 0, pasadasSolas: null })).toEqual([])
     expect(lineasDeHecho({ asientosSolos: 63, asientosParaRevisar: 1, datosDeLaEmpresa: 0, pasadasSolas: null }))
       .toEqual(['He contabilizado 63 asientos yo solo.', 'He dejado 1 asiento para que los revises.'])
   })
-  it('unir', () => { expect(unir(['111'])).toBe('111'); expect(unir(['111', '303'])).toBe('111 y 303') })
 })
 
 describe('Cinta · el probador de colores', async () => {

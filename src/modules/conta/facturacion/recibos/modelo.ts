@@ -390,9 +390,9 @@ const numero = (mes: string, n: number) => (n > 0 ? `${mes}/${String(n).padStart
 function promesaPausa<T extends { tocaHoy?: unknown; fase: Fase | null; dondeVa: string | null; quePasa: string | null; futuros: PasoSeguimiento[] }>(dv: T, fecha: string): T {
   if (dv.fase === 'sinf' || dv.fase === 'incobrable' || dv.fase === 'anulada') return dv
   return {
-    ...dv, tocaHoy: null, fase: 'promesa', dondeVa: `Promete pagar el ${ddmm(fecha)} (CRM)`,
+    ...dv, tocaHoy: null, fase: 'promesa', dondeVa: `Promete pagar el ${ddmm(fecha)} (Nexo)`,
     quePasa: `Los avisos esperan hasta el ${ddmm(fecha)}; si no ha cobrado, se reanudan solos`,
-    futuros: [{ el: sumarDias(fecha, 1), tipo: 'fut', que: 'Si no ha cobrado, vuelven los avisos', detalle: 'Venció la promesa de pago del CRM' }],
+    futuros: [{ el: sumarDias(fecha, 1), tipo: 'fut', que: 'Si no ha cobrado, vuelven los avisos', detalle: 'Venció la promesa de pago de Nexo' }],
   }
 }
 

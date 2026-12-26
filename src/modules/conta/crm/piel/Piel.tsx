@@ -5,7 +5,7 @@
 // atributos y los vacíos. Todas las pantallas del CRM van dentro de <MarcoCrm>, que pone la piel (piel.css).
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Search, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, MessagesSquare, RefreshCw, Sun, Users, Contact, FileStack, UserCog, Filter, LineChart, Sparkles, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, PanelLeftClose, PanelLeftOpen, Search, BarChart3, CheckCircle2, Inbox, Kanban, Lightbulb, MessagesSquare, RefreshCw, Sun, Users, Contact, FileStack, UserCog, Filter, LineChart, Sparkles, Waypoints, type LucideIcon } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { Campana } from '@/modules/conta/avisos/Campana'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
@@ -113,9 +113,9 @@ export function MarcoCrm({ actual, cifras, lateral, children }: { actual: string
     // `cx` trae los tokens del patrón (el CRM ya no va dentro del marco de Sumied); `crm-piel`, dentro, les da los colores del CRM.
     <div className="cx crm-raiz"><div className="crm-piel crm-marco" data-tema={forma.tema} data-densidad={forma.densidad} data-menu={menuFijo ? 'fijo' : 'carril'} data-lateral={lateral ? 'propio' : undefined}>
       <div className="crm-lado-hueco">
-      <nav className="crm-lado" aria-label={`Menú del ${MARCA_CRM.nombre}`}>
+      <nav className="crm-lado" aria-label={`Menú de ${MARCA_CRM.nombre}`}>
         <Link to={volver} className="crm-volver" title={menuFijo ? undefined : 'Volver a Sumied'}><ArrowLeft size={14} aria-hidden /><span className="crm-nav-et">Volver a Sumied</span></Link>
-        <div className="crm-marca"><span className="crm-marca-letra" aria-hidden>{MARCA_CRM.nombre[0]}</span><span className="crm-marca-nombre">{MARCA_CRM.nombre}</span><span className="crm-marca-pie">de Sumied</span></div>
+        <div className="crm-marca"><span className="crm-marca-letra" aria-hidden><Waypoints size={17} strokeWidth={2.2} /></span><span className="crm-marca-nombre">{MARCA_CRM.nombre}</span><span className="crm-marca-pie">de Sumied</span></div>
         <button type="button" className="crm-buscar" onClick={() => setBuscando(true)} aria-keyshortcuts="Control+K" title={menuFijo ? undefined : 'Buscar o hacer… · Ctrl K'}>
           <Search size={15} aria-hidden /><span className="crm-buscar-texto">Buscar o hacer…</span><kbd className="crm-buscar-tecla">Ctrl K</kbd>
         </button>

@@ -77,7 +77,7 @@ export default function CrmPruebaPage() {
 
   return (
     <MarcoCrm actual="motor">
-    <Cabecera titulo={<>{objeto ? objeto.nombre_plural : 'CRM'}{embudo ? ` · ${embudo.nombre}` : ''}</>}
+    <Cabecera titulo={<>{objeto ? objeto.nombre_plural : 'Nexo'}{embudo ? ` · ${embudo.nombre}` : ''}</>}
       sub="Pantalla de prueba del motor: fichas, embudo y reglas. La ficha 360 y el embudo vivo llegan en los pasos 5 y 6."
       derecha={objetos.data && objetos.data.length > 1 && (
         <select aria-label="Tipo de ficha" value={objeto?.id ?? ''} onChange={(e) => setObjetoSel(e.target.value)}>
@@ -136,7 +136,7 @@ function PonerPlantilla({ cuenta, decir, fallo }: { cuenta: string } & Decir) {
   const poner = useEscribir((p: string) => api.aplicarPlantilla(cuenta, p))
   return (
     <div style={caja}>
-      <p style={{ marginTop: 0 }}>Esta cuenta aún no tiene CRM. Elige la plantilla de tu sector: crea las fichas, sus campos y su embudo.</p>
+      <p style={{ marginTop: 0 }}>Esta cuenta aún no tiene Nexo. Elige la plantilla de tu sector: crea las fichas, sus campos y su embudo.</p>
       <div style={fila}>
         <select value={sel} onChange={(e) => setSel(e.target.value)}>
           {(plantillas.data ?? []).map((p) => <option key={p.clave} value={p.clave}>{p.nombre}</option>)}

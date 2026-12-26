@@ -72,7 +72,7 @@ export function nombreDeRolEn(roles: readonly RolDef[] | undefined, clave: strin
 
 /** Lo que dice un rol en una línea, para la lista y el desplegable del rol de una persona. */
 export function resumenRol(r: Pick<RolDef, ObjetoRol | 'cambiar' | 'ajustes'>): string {
-  if (r.ajustes && r.fichas === 'todo' && r.cambiar === 'todo') return 'Ve y cambia todo, y monta el CRM.'
+  if (r.ajustes && r.fichas === 'todo' && r.cambiar === 'todo') return 'Ve y cambia todo, y monta Nexo.'
   const ve = r.fichas === r.tareas ? nombreDeAlcance(r.fichas).toLowerCase() : `${nombreDeAlcance(r.fichas).toLowerCase()} en fichas, ${nombreDeAlcance(r.tareas).toLowerCase()} en tareas`
   const verTxt = ve === 'su departamento' ? 'lo de su departamento' : ve
   if (r.cambiar === 'nada') return `Ve ${verTxt} y no cambia nada.`
