@@ -34,6 +34,8 @@ import { usePiel } from '@/modules/conta/cinta360/interruptor'
 import { MarcoBarra } from '@/modules/conta/barra/MarcoBarra'
 import { VolverALaBarra } from '@/modules/conta/barra/VolverALaBarra'
 import { usePielBarra } from '@/modules/conta/barra/interruptor'
+import { MarcoMenu } from '@/modules/conta/menu/MarcoMenu'
+import { useMenuNuevo } from '@/modules/conta/menu/preferencias'
 
 export function MarcoSegun({ children, sinPregunta = false }: { children: ReactNode; sinPregunta?: boolean }) {
   const enPestana = usePestana() !== null
@@ -41,7 +43,10 @@ export function MarcoSegun({ children, sinPregunta = false }: { children: ReactN
   const encendido = useNucleoEncendido()
   const piel = usePiel()
   const barra = usePielBarra()
+  const menuNuevo = useMenuNuevo()
   if (enPestana) return <>{children}</>
+  // 26/12 · El menú nuevo, por persona (menu/): en el ordenador, la tableta y el móvil, por delante de todos.
+  if (menuNuevo) return <MarcoMenu>{children}</MarcoMenu>
   if (barra === 'barra') return <MarcoBarra>{children}</MarcoBarra>
   if (piel === 'cinta') return <MarcoCinta>{children}</MarcoCinta>
   const nucleo = cualMarco({ encendido, movil }) === 'nucleo'

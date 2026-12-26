@@ -174,6 +174,8 @@ export const CONTA = {
     alta: 'alta',
     /** Una entrada del índice de Ajustes (C02 §5a): ajustes/impuestos, ajustes/socios… */
     ajustesEntrada: 'ajustes/:entrada',
+    /** Sumied (26/12) · Ajustes › Color del programa (menu/ColorPage). */
+    colorPrograma: 'ajustes/color',
     /** Ajustes › Plan contable (C02, maqueta N5Plan dentro del marco de N6). */
     plan: 'ajustes/plan',
     /** Ajustes › Plan contable › Qué va a cada sitio. */

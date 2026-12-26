@@ -1,0 +1,362 @@
+// src/modules/conta/menu/MarcoMenu.tsx
+//
+// Sumied (Julio, 26/12) · El marco del menú nuevo (maqueta «Sumied, menú nuevo»): a la izquierda, las áreas, separadas en lo
+// de todos los clientes y lo de la empresa abierta; al pulsar una, un panel ancho con todas sus pantallas en tarjetas, que se
+// cierra solo al elegir. Arriba, la empresa en grande, buscar y las favoritas; debajo, las pantallas abiertas y las vecinas
+// de la que se mira. En tableta, el menú se estrecha; en el móvil, se abre con el botón de las tres rayas.
+//
+// Aquí solo se dibuja: QUÉ sale, cómo se llama, dónde va y de qué color está en datosMenu.ts; las cuentas, en modeloMenu.ts;
+// el aspecto, en menu.css. Las pantallas se pintan como en la cinta (CuerpoCinta).
+
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ChevronDown, Menu, Search, Star, X } from 'lucide-react'
+import { CONTA, rutaConta } from '@/config/navegacion'
+import { MARCA } from '@/marca/marca'
+import { LogoHorizontal } from '@/marca/PiezasMarca'
+import { signOut } from '@/services/authService'
+import { useIsMobile } from '@/shell/useIsMobile'
+import { Campana } from '@/modules/conta/avisos/Campana'
+import { CuerpoCinta } from '@/modules/conta/cinta360/CuerpoCinta'
+import { GAMAS } from '@/modules/conta/cinta360/colores'
+import { useMarcoDeLaCinta } from '@/modules/conta/cinta360/useMarcoDeLaCinta'
+import { useForma } from '@/modules/conta/crm/piel/forma'
+import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { colorDeEmpresa } from '@/modules/conta/marco/colorEmpresa'
+import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
+import { MarcoContexto } from '@/modules/conta/marco/nuevo/contexto'
+import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
+import { iniciales } from '@/modules/conta/piel/marco'
+import { useSeleccionEmpresa } from '@/modules/conta/seleccion/contexto'
+import { SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
+import { HOY, INICIO, MEDIDAS, REVISAR, TEXTOS, TIPOS_DE_TARJETA, type Area, type Pantalla, type TipoTarjeta } from './datosMenu'
+import { abrirPestana, areasQueSalen, buscarEnElMenu, cambiarPestana, claveAbierta, dondeEstas, faltanEn, letrasDeEmpresa, todasLasQueSalen, type Abierta } from './modeloMenu'
+import { useAbiertas } from './pestanasAbiertas'
+import { alternarFavorita, cambiarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
+import '@/modules/conta/cinta360/cinta360.css'
+import '@/modules/conta/cinta360/gama.css'
+import './menu.css'
+
+const FAVORITAS = 'favoritas'
+const CLAVE_DENSIDAD = 'sumied:cinta:densidad'
+type Densidad = 'compacta' | 'comoda'
+const leerDensidad = (): Densidad => { try { return localStorage.getItem(CLAVE_DENSIDAD) === 'comoda' ? 'comoda' : 'compacta' } catch { return 'compacta' } }
+const BASE = rutaConta('')
+
+/** `entera`: la pantalla trae su propio marco (el CRM, el alta) y ocupa todo el hueco; su Ctrl K es el suyo. */
+export function MarcoMenu({ children, entera = false }: { children: ReactNode; entera?: boolean }) {
+  return (
+    <SeleccionEmpresaProveedor alEntrar={false}>
+      <Marco entera={entera}>{children}</Marco>
+    </SeleccionEmpresaProveedor>
+  )
+}
+
+/** Con qué pantalla del menú se entra (viaja con la navegación): hay varias en la misma dirección, los modelos del trimestre. */
+const desde = (pantalla: string) => ({ pantalla })
+const pulsadaEn = (estado: unknown): string | null =>
+  estado && typeof estado === 'object' && 'pantalla' in estado && typeof estado.pantalla === 'string' ? estado.pantalla : null
+
+function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
+  const { pathname, search, key, state } = useLocation()
+  const navegar = useNavigate()
+  const movil = useIsMobile()
+  const { accountId, userName, soloContabilidad } = useCuentaConta()
+  const { activa, empresas, elegir } = useEmpresas()
+  const sel = useSeleccionEmpresa()
+  const { favoritas } = usePreferenciasMenu()
+  const marca = useGama()?.marca ?? GAMAS[0].marca
+  const { abiertas, poner } = useAbiertas(accountId)
+  const [densidad, setDensidad] = useState<Densidad>(leerDensidad)
+  const [buscando, setBuscando] = useState(false)
+  const [aviso, setAviso] = useState('')
+  // El panel y el cajón se abren EN una pantalla: al ir a otra, se cierran solos.
+  const [panel, setPanel] = useState<{ id: string; en: string } | null>(null)
+  const [cajonEn, setCajonEn] = useState<string | null>(null)
+  const panelId = panel?.en === key ? panel.id : null
+  const cajon = cajonEn === key
+  const alAbrir = useRef<HTMLElement | null>(null)
+  const elPanel = useRef<HTMLElement>(null)
+  const vecinas = useRef<HTMLElement>(null)
+  const lasAbiertas = useRef<HTMLElement>(null)
+
+  useLayoutEffect(() => {
+    const raiz = document.documentElement
+    raiz.dataset.cinta = 'si'
+    raiz.style.setProperty('--c360-marca', marca)
+    return () => { delete raiz.dataset.cinta; raiz.style.removeProperty('--c360-marca') }
+  }, [marca])
+
+  const abrirBuscador = useCallback(() => setBuscando(true), [])
+  const { ctx, marco, setHuecoPeriodo, ...lado } = useMarcoDeLaCinta({ densidad, abrirBuscador })
+  const areas = useMemo(() => areasQueSalen(ctx), [ctx])
+  const camino = pathname.startsWith(BASE) ? pathname.slice(BASE.length).replace(/^\/+|\/+$/g, '') : pathname
+  const sitio = dondeEstas(areas, camino, search, pulsadaEn(state))
+  const { area, pantalla } = sitio
+  const enLaEmpresa = area ? area.de === 'empresa' : pantalla?.id === INICIO.id
+  const favoritasQueSalen = useMemo(() => {
+    const todas = new Map(todasLasQueSalen(areas).map((x) => [x.pantalla.id, x]))
+    return favoritas.flatMap((id) => { const x = todas.get(id); return x ? [x] : [] })
+  }, [areas, favoritas])
+  const lasDelPanel = panelId ? areas.find((a) => a.id === panelId) ?? null : null
+  const buscarOpciones = useCallback((q: string) => buscarEnElMenu(q, areas, rutaConta), [areas])
+
+  // La pantalla del menú que se mira se queda en las abiertas, con la empresa y la dirección por la que se va.
+  const empresaDe = enLaEmpresa ? activa?.id ?? null : null
+  const nombreEmpresaDe = enLaEmpresa ? activa?.nombre ?? null : null
+  // Una pantalla de la empresa, cuando ya se sabe de cuál (al entrar, la empresa llega un momento después).
+  const abierta: Abierta | null = area && pantalla && (!enLaEmpresa || activa)
+    ? { pantalla: pantalla.id, nombre: nombreEntero(pantalla), empresa: empresaDe, nombreEmpresa: nombreEmpresaDe, url: `${pathname}${search}` } : null
+  const claveActual = abierta ? claveAbierta(abierta) : null
+  const comoTexto = JSON.stringify(abierta)
+  useEffect(() => {
+    const a = JSON.parse(comoTexto) as Abierta | null
+    if (a) poner((l) => abrirPestana(l, a))
+  }, [comoTexto, poner])
+  // En una pantalla estrecha, la abierta y su vecina se traen a la vista.
+  useEffect(() => {
+    for (const fila of [vecinas, lasAbiertas]) fila.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+  }, [claveActual])
+
+  const cerrar = useCallback(() => { setPanel(null); setCajonEn(null); alAbrir.current?.focus() }, [])
+  const abrirPanel = (id: string, boton: HTMLElement) => {
+    if (panelId === id) { cerrar(); return }
+    if (!movil || !cajon) alAbrir.current = boton
+    setPanel({ id, en: key })
+  }
+  useEffect(() => { if (panelId) elPanel.current?.focus() }, [panelId])
+  const algoAbierto = panelId !== null || cajon
+  useEffect(() => {
+    if (!algoAbierto) return
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') cerrar() }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [algoAbierto, cerrar])
+
+  // Ctrl K (⌘K en Mac) abre «Buscar todo» desde cualquier sitio, también escribiendo en un campo.
+  useEffect(() => {
+    if (entera) return
+    const tecla = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setPanel(null); setBuscando((v) => !v) }
+    }
+    window.addEventListener('keydown', tecla)
+    return () => window.removeEventListener('keydown', tecla)
+  }, [entera])
+
+  // Lo que ha pasado se dice en pantalla y se va solo.
+  useEffect(() => {
+    if (!aviso) return
+    const t = window.setTimeout(() => setAviso(''), 4000)
+    return () => window.clearTimeout(t)
+  }, [aviso])
+  const marcar = (p: Pantalla) => {
+    const estaba = favoritas.includes(p.id)
+    if (!alternarFavorita(p.id)) { setAviso(`Ya tienes ${TOPE_FAVORITAS} favoritas. Quita una para añadir «${p.nombre}».`); return }
+    setAviso(estaba ? `Quitada de favoritas: «${p.nombre}».` : `Añadida a favoritas: «${p.nombre}».`)
+  }
+  const cambiarDensidad = (d: Densidad) => {
+    setDensidad(d)
+    try { localStorage.setItem(CLAVE_DENSIDAD, d) } catch { /* sin almacén: solo en memoria */ }
+  }
+
+  const irAPestana = (a: Abierta) => {
+    if (a.empresa && a.empresa !== activa?.id && empresas.some((e) => e.id === a.empresa)) elegir(a.empresa)
+    navegar(a.url, { state: desde(a.pantalla) })
+  }
+  const cerrarPestana = (a: Abierta) => {
+    const i = abiertas.findIndex((x) => claveAbierta(x) === claveAbierta(a))
+    const quedan = abiertas.filter((_, j) => j !== i)
+    if (claveAbierta(a) === claveActual) {
+      const otra = quedan[Math.min(i, quedan.length - 1)]
+      if (otra) irAPestana(otra); else navegar(rutaConta(HOY.ruta))
+    }
+    poner(() => quedan)
+  }
+  // Una vecina ocupa la pestaña de la que se deja: mirar cuatro informes seguidos no abre cuatro pestañas.
+  const saltar = (p: Pantalla) => {
+    const sale = claveActual
+    if (sale) poner((l) => cambiarPestana(l, sale, { pantalla: p.id, nombre: nombreEntero(p), empresa: empresaDe, nombreEmpresa: nombreEmpresaDe, url: rutaConta(p.ruta) }))
+  }
+
+  const suelta = (p: Pantalla) => (
+    <Boton key={p.id} icono={p.icono} nombre={p.nombre} actual={!area && pantalla?.id === p.id} a={rutaConta(p.ruta)} id={p.id} alIr={() => { setPanel(null); setCajonEn(null) }} />
+  )
+  const deArea = (a: Area) => (
+    <Boton key={a.id} icono={a.icono} nombre={a.nombre} actual={area?.id === a.id} abierto={panelId === a.id} id={a.id} alPulsar={(b) => abrirPanel(a.id, b)} />
+  )
+  const fila = (p: Pantalla, tipo: TipoTarjeta) => (
+    <Fila key={p.id} pantalla={p} tipo={tipo} actual={sitio.exacta && pantalla?.id === p.id} favorita={favoritas.includes(p.id)} marcar={() => marcar(p)} alIr={() => { setPanel(null); setCajonEn(null) }} />
+  )
+  const ficha = <i className="m-ficha" style={{ background: colorDeEmpresa(marco.colorEmpresa, activa?.nombre) }} aria-hidden="true">{letrasDeEmpresa(activa?.nombre)}</i>
+  const hermanas = sitio.tarjeta?.pantallas ?? []
+  const estilo = {
+    '--c360-marca': marca, '--m-menu': `${MEDIDAS.menu}px`, '--m-menu-tableta': `${MEDIDAS.menuTableta}px`, '--m-panel': `${MEDIDAS.panel}px`, '--m-columna': `${MEDIDAS.columna}px`,
+  } as CSSProperties
+
+  return (
+    <MarcoContexto.Provider value={marco}>
+      <div className="c360 m-marco cx-colores" data-densidad={densidad} data-movil={movil || undefined} data-abierto={algoAbierto || undefined} data-prueba="marco-menu" style={estilo}>
+        {algoAbierto && <div className="m-velo" onClick={cerrar} data-prueba="menu-velo" />}
+        {(!movil || cajon) && (
+          <nav className="m-lado" aria-label="Menú">
+            <Link to={rutaConta(HOY.ruta)} className="m-logo" aria-label={`${MARCA.nombre}, ${HOY.nombre}`}><LogoHorizontal alto={24} blanco /></Link>
+            {suelta(HOY)}{suelta(REVISAR)}
+            <span className="m-de">{TEXTOS.deTodos}</span>
+            {areas.filter((a) => a.de === 'todos').map(deArea)}
+            <span className="m-de">{TEXTOS.deLaEmpresa}</span>
+            {suelta(INICIO)}
+            {areas.filter((a) => a.de === 'empresa').map(deArea)}
+          </nav>
+        )}
+        {panelId && (
+          <nav className="m-panel" ref={elPanel} tabIndex={-1} aria-label={lasDelPanel?.nombre ?? TEXTOS.favoritas} data-prueba={`menu-panel-${panelId}`}>
+            <div className="m-panel-cabeza">
+              <i className="m-panel-icono" aria-hidden="true">{lasDelPanel ? <lasDelPanel.icono size={21} /> : <Star size={21} />}</i>
+              <h2>{lasDelPanel?.nombre ?? TEXTOS.favoritas}</h2>
+              <span className="m-panel-de">
+                {lasDelPanel?.de === 'empresa' ? <>{ficha}<b>{activa?.nombre ?? TEXTOS.sinEmpresa}</b></> : lasDelPanel ? TEXTOS.apoyoDeTodos : TEXTOS.apoyoFavoritas}
+              </span>
+              <button type="button" className="m-suave" onClick={cerrar}><X size={16} aria-hidden="true" />{TEXTOS.cerrar}</button>
+            </div>
+            <div className="m-tarjetas">
+              {lasDelPanel
+                ? lasDelPanel.tarjetas.map((t) => <Tarjeta key={t.titulo} titulo={t.titulo} tipo={t.tipo}>{t.pantallas.map((p) => fila(p, t.tipo))}</Tarjeta>)
+                : areas.map((a) => {
+                  const suyas = favoritasQueSalen.filter((x) => x.area.id === a.id)
+                  return suyas.length > 0 && <Tarjeta key={a.id} titulo={a.nombre} tipo="configurar">{suyas.map((x) => fila(x.pantalla, x.tarjeta.tipo))}</Tarjeta>
+                })}
+            </div>
+            {!lasDelPanel && favoritasQueSalen.length === 0 && <p>{TEXTOS.sinFavoritas}</p>}
+            {lasDelPanel && <Faltan nombres={faltanEn(lasDelPanel, ctx)} />}
+          </nav>
+        )}
+
+        <div className="m-centro">
+          <header className="m-arriba">
+            {movil && (
+              <button type="button" className="m-icono" aria-label="Menú" aria-expanded={cajon} data-prueba="menu-cajon"
+                onClick={(e) => { alAbrir.current = e.currentTarget; setCajonEn(cajon ? null : key) }}><Menu size={22} aria-hidden="true" /></button>
+            )}
+            <button type="button" className="m-empresa" data-dentro={enLaEmpresa || undefined} data-prueba="cambiar-empresa" aria-haspopup="dialog" aria-expanded={sel?.abierta}
+              aria-keyshortcuts="Control+E" title="Cambiar de empresa (Ctrl E)" onClick={() => { setPanel(null); sel?.abrirVentana() }}>
+              {ficha}
+              <span><b>{activa?.nombre ?? TEXTOS.sinEmpresa}</b><small>{enLaEmpresa ? TEXTOS.trabajas : TEXTOS.elegida} · {TEXTOS.cambiar}</small></span>
+            </button>
+            <div className="c360-periodo" ref={setHuecoPeriodo} />
+            <button type="button" className="m-buscar" aria-label={TEXTOS.buscar} onClick={() => { setPanel(null); setBuscando(true) }} aria-keyshortcuts={entera ? undefined : 'Control+K'}>
+              <Search size={17} aria-hidden="true" /><span>{TEXTOS.buscar}</span>{!entera && <kbd>Ctrl K</kbd>}
+            </button>
+            <div className="m-favoritas" role="group" aria-label={TEXTOS.favoritas}>
+              {favoritasQueSalen.slice(0, MEDIDAS.favoritasArriba).map(({ pantalla: p }) => (
+                <Link key={p.id} to={rutaConta(p.ruta)} state={desde(p.id)}><Star size={14} aria-hidden="true" />{p.nombre}</Link>
+              ))}
+              <button type="button" data-prueba="menu-favoritas" aria-expanded={panelId === FAVORITAS} onClick={(e) => abrirPanel(FAVORITAS, e.currentTarget)}>
+                {favoritasQueSalen.length > MEDIDAS.favoritasArriba || movil ? `Todas (${favoritasQueSalen.length})` : TEXTOS.favoritas}
+              </button>
+            </div>
+            <div className="m-persona-hueco">
+              <Campana clase="c360-campana" />
+              <Persona nombre={userName} enCrm={camino === 'crm' || camino.startsWith('crm/')} densidad={densidad} cambiarDensidad={cambiarDensidad} />
+            </div>
+          </header>
+
+          {abiertas.length > 0 && !movil && (
+            <nav className="m-abiertas" ref={lasAbiertas} aria-label="Pantallas abiertas">
+              {abiertas.map((a) => (
+                <span key={claveAbierta(a)} data-actual={claveAbierta(a) === claveActual || undefined}>
+                  <button type="button" aria-current={claveAbierta(a) === claveActual ? 'page' : undefined} onClick={() => irAPestana(a)}>
+                    {a.nombre}{a.nombreEmpresa ? ` · ${a.nombreEmpresa.split(/\s+/).slice(0, 2).join(' ').replace(/,$/, '')}` : ''}
+                  </button>
+                  <button type="button" aria-label={`Cerrar ${a.nombre}`} onClick={() => cerrarPestana(a)}><X size={14} aria-hidden="true" /></button>
+                </span>
+              ))}
+            </nav>
+          )}
+
+          {area && (
+            <nav className="m-vecinas" ref={vecinas} aria-label={sitio.tarjeta?.titulo ?? area.nombre}>
+              <button type="button" className="m-area" aria-expanded={panelId === area.id} onClick={(e) => abrirPanel(area.id, e.currentTarget)}>
+                {area.nombre}<ChevronDown size={15} aria-hidden="true" />
+              </button>
+              {hermanas.length > 1 && hermanas.map((p) => (
+                <Link key={p.id} to={rutaConta(p.ruta)} state={desde(p.id)} aria-current={sitio.exacta && p.id === pantalla?.id ? 'page' : undefined} onClick={() => saltar(p)}>{nombreEntero(p)}</Link>
+              ))}
+              {sitio.exacta && pantalla && (
+                <button type="button" className="m-fijar" aria-pressed={favoritas.includes(pantalla.id)}
+                  aria-label={favoritas.includes(pantalla.id) ? TEXTOS.quitar : TEXTOS.anadir} title={favoritas.includes(pantalla.id) ? TEXTOS.quitar : TEXTOS.anadir} onClick={() => marcar(pantalla)}>
+                  <Star size={17} aria-hidden="true" />
+                </button>
+              )}
+            </nav>
+          )}
+
+          <div className="c360-cuerpo"><CuerpoCinta entera={entera} densidad={densidad} movil={movil} lado={lado}>{children}</CuerpoCinta></div>
+        </div>
+
+        <p className="m-aviso" role="status" data-visible={aviso !== '' || undefined}>{aviso}</p>
+        {buscando && <div className="cx cxm c360-suelto"><Buscador cerrar={() => setBuscando(false)} solo={soloContabilidad} conPregunta={false} ctx={ctx} pantallas={buscarOpciones} /></div>}
+      </div>
+    </MarcoContexto.Provider>
+  )
+}
+
+const nombreEntero = (p: Pantalla) => (p.numero ? `${p.numero} · ${p.nombre}` : p.nombre)
+
+/** Un botón del menú de la izquierda: con `a`, va a su pantalla; sin él, abre el panel del área. */
+function Boton({ icono: Icono, nombre, actual, abierto, a, id, alPulsar, alIr }: {
+  icono?: Area['icono']; nombre: string; actual: boolean; abierto?: boolean; a?: string; id: string; alPulsar?: (b: HTMLElement) => void; alIr?: () => void
+}) {
+  const dentro = <>{Icono && <Icono size={19} aria-hidden="true" />}<span>{nombre}</span></>
+  const comun = { className: 'm-boton', 'data-prueba': `menu-${id}`, 'aria-current': actual ? 'page' as const : undefined }
+  if (a) return <Link {...comun} to={a} onClick={alIr}>{dentro}</Link>
+  return <button {...comun} type="button" aria-expanded={abierto} onClick={(e) => alPulsar?.(e.currentTarget)}>{dentro}</button>
+}
+
+function Tarjeta({ titulo, tipo, children }: { titulo: string; tipo: TipoTarjeta; children: ReactNode }) {
+  return <section className="m-tarjeta" aria-label={titulo} style={{ '--m-tinta': TIPOS_DE_TARJETA[tipo].tinta } as CSSProperties}><h3>{titulo}</h3>{children}</section>
+}
+
+function Fila({ pantalla: p, tipo, actual, favorita, marcar, alIr }: { pantalla: Pantalla; tipo: TipoTarjeta; actual: boolean; favorita: boolean; marcar: () => void; alIr: () => void }) {
+  const { tinta, fondo } = TIPOS_DE_TARJETA[tipo]
+  return (
+    <div className="m-fila" data-actual={actual || undefined} style={{ '--m-tinta': tinta, '--m-fondo': fondo } as CSSProperties}>
+      <Link to={rutaConta(p.ruta)} state={desde(p.id)} aria-current={actual ? 'page' : undefined} aria-label={nombreEntero(p)} data-prueba={`menu-ir-${p.id}`} onClick={alIr}>
+        <span className="m-fila-icono" aria-hidden="true">{p.numero ?? (p.icono && <p.icono size={17} />)}</span><span>{p.nombre}</span>
+      </Link>
+      {p.formas?.map((f) => <Link key={f.nombre} className="m-forma" to={rutaConta(f.ruta)} aria-label={`${p.nombre}, ${f.nombre}`} onClick={alIr}>{f.nombre}</Link>)}
+      <button type="button" className="m-estrella" aria-pressed={favorita} aria-label={`${favorita ? TEXTOS.quitar : TEXTOS.anadir}: ${p.nombre}`} onClick={marcar}><Star size={16} aria-hidden="true" /></button>
+    </div>
+  )
+}
+
+/** Regla 7: lo que aún no existe se dice, al pie y sin estorbar. */
+function Faltan({ nombres }: { nombres: readonly string[] }) {
+  if (nombres.length === 0) return null
+  return <details className="m-faltan"><summary>{TEXTOS.faltan} ({nombres.length})</summary><ul>{nombres.map((n) => <li key={n}>{n}</li>)}</ul></details>
+}
+
+function Persona({ nombre, enCrm, densidad, cambiarDensidad }: { nombre: string | null; enCrm: boolean; densidad: Densidad; cambiarDensidad: (d: Densidad) => void }) {
+  const { abierto, setAbierto, alternar, caja, boton } = useDesplegable()
+  // El carril del CRM no sale con este menú (menu.css): su «Tu forma de verlo» se cambia desde aquí.
+  const [forma, cambiarForma] = useForma()
+  const otra: Densidad = densidad === 'comoda' ? 'compacta' : 'comoda'
+  const enlace = (a: string, texto: string) => <Link role="menuitem" to={rutaConta(a)} onClick={() => setAbierto(false)}>{texto}</Link>
+  return (
+    <div className="c360-salir" ref={caja}>
+      <button type="button" ref={boton} className="c360-persona" aria-haspopup="menu" aria-expanded={abierto} aria-label={nombre ?? 'Tu cuenta'} data-prueba="menu-persona" onClick={alternar}>{iniciales(nombre)}</button>
+      {abierto && (
+        <div className="c360-menu" role="menu">
+          {nombre && <span className="c360-menu-titulo">{nombre}</span>}
+          {enlace('ajustes/cuenta', 'Tu cuenta')}
+          {enlace(CONTA.rutas.colorPrograma, 'Color del programa')}
+          {enlace(CONTA.rutas.novedades, 'Novedades')}
+          <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarDensidad(otra); cambiarForma({ densidad: otra === 'comoda' ? 'comodo' : 'compacto' }) }}>{otra === 'comoda' ? 'Ver más holgado' : 'Ver más junto'}</button>
+          {enCrm && <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarForma({ tema: forma.tema === 'oscuro' ? 'claro' : 'oscuro' }) }}>{forma.tema === 'oscuro' ? 'CRM en claro' : 'CRM en oscuro'}</button>}
+          <button type="button" role="menuitem" data-prueba="menu-de-antes" onClick={() => cambiarMenu('antes')}>{TEXTOS.menuDeAntes}</button>
+          <button type="button" role="menuitem" onClick={() => { void signOut() }}>Cerrar sesión</button>
+        </div>
+      )}
+    </div>
+  )
+}

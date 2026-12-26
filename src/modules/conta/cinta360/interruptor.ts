@@ -13,6 +13,7 @@
 import { useSearchParams } from 'react-router-dom'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
+import { useMenuNuevo } from '@/modules/conta/menu/preferencias'
 
 export const INTERRUPTOR_CINTA = 'sumied_cinta'
 
@@ -44,5 +45,7 @@ export function usePiel(): 'cinta' | 'hoy' | 'comparando' {
   const encendido = useCintaEncendida()
   const movil = useIsMobile()
   const [params] = useSearchParams()
+  // 26/12 · Quien lleva el menú nuevo (menu/) ve las pantallas con el aspecto de la cinta, tenga lo que tenga su cuenta.
+  if (useMenuNuevo()) return movil ? 'hoy' : 'cinta'
   return cualPiel({ puede: conCinta({ encendido, movil }), pedida: params.get(PARAMETRO_PIEL) })
 }

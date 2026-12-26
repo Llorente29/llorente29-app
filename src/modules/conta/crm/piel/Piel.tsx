@@ -111,7 +111,7 @@ export function MarcoCrm({ actual, cifras, lateral, children }: { actual: string
   })
   return (
     // `cx` trae los tokens del patrón (el CRM ya no va dentro del marco de Sumied); `crm-piel`, dentro, les da los colores del CRM.
-    <div className="cx crm-raiz"><div className="crm-piel crm-marco" data-tema={forma.tema} data-densidad={forma.densidad} data-menu={menuFijo ? 'fijo' : 'carril'}>
+    <div className="cx crm-raiz"><div className="crm-piel crm-marco" data-tema={forma.tema} data-densidad={forma.densidad} data-menu={menuFijo ? 'fijo' : 'carril'} data-lateral={lateral ? 'propio' : undefined}>
       <div className="crm-lado-hueco">
       <nav className="crm-lado" aria-label={`Menú del ${MARCA_CRM.nombre}`}>
         <Link to={volver} className="crm-volver" title={menuFijo ? undefined : 'Volver a Sumied'}><ArrowLeft size={14} aria-hidden /><span className="crm-nav-et">Volver a Sumied</span></Link>

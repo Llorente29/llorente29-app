@@ -107,6 +107,7 @@ import BandejaPage from '@/modules/conta/bandeja/BandejaPage'
 // Sumied (21/12) · De una empresa de contabilidad a la ficha del cliente, que es la del CRM.
 import AbrirFichaCliente from '@/modules/conta/fichaCliente/AbrirFichaCliente'
 import { CuandoSeSepaLaPiel, SegunCinta } from '@/modules/conta/cinta360/SegunCinta'
+import { ColorPage } from '@/modules/conta/menu/ColorPage'
 import { InicioCinta } from '@/modules/conta/cinta360/InicioCinta'
 import LaboralPage from '@/modules/conta/laboral/LaboralPage'
 import LlegaPage from '@/modules/conta/laboral/LlegaPage'
@@ -402,6 +403,8 @@ export const contaModule: ModuleDefinition = {
       { path: CONTA.rutas.sistemaDiseno, element: enMarco(<PatronPage />, '') },
       { path: CONTA.rutas.muestraPiezas, element: <Navigate to={rutaConta(CONTA.rutas.sistemaDiseno)} replace /> },
     ]),
+    // Sumied (26/12) · Ajustes › Color del programa: solo donde el color se nota (la cinta y el menú nuevo); si no, Ajustes.
+    { path: CONTA.rutas.colorPrograma, element: enMarco(<SegunCinta hoy={<CuandoSeSepaLaPiel><Navigate to={rutaConta('ajustes/empresa')} replace /></CuandoSeSepaLaPiel>} cinta={<ColorPage />} />, '') },
     { path: CONTA.rutas.ajustesEntrada, element: enMarco(<AjustesPage />, '¿Dónde cambio el plazo de pago?') },
     // El alta va sin el menú del módulo, como la maqueta N1: es una conversación a pantalla completa.
     { path: CONTA.rutas.alta, element: <EmpresasProveedor><AltaPage /></EmpresasProveedor> },

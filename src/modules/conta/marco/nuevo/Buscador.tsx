@@ -54,10 +54,12 @@ function useBase(q: string): Grupo[] {
   return r.grupos
 }
 
-export function Buscador({ cerrar, solo, conPregunta, ctx }: {
+export function Buscador({ cerrar, solo, conPregunta, ctx, pantallas }: {
   cerrar: () => void; solo: boolean; conPregunta: boolean
   /** S01: lo que sale en esta empresa (hostelería, Diez, interruptores); sin él, lo seguro. */
   ctx?: Contexto
+  /** 26/12 · Las pantallas con los nombres del menú nuevo: van delante, y las de siempre no las repiten. */
+  pantallas?: (q: string) => Resultado[]
 }) {
   const navegar = useNavigate()
   const [q, setQ] = useState('')
@@ -69,11 +71,13 @@ export function Buscador({ cerrar, solo, conPregunta, ctx }: {
   const base = useBase(q)
 
   const grupos = useMemo(() => {
-    const deAqui: Grupo[] = [{ tipo: 'opcion', nombre: NOMBRE_GRUPO.opcion, resultados: opciones(q, solo, ctx).slice(0, 8) }]
+    const delMenu = pantallas?.(q) ?? []
+    const lasDeSiempre = opciones(q, solo, ctx).filter((o) => !delMenu.some((m) => m.ruta === o.ruta))
+    const deAqui: Grupo[] = [{ tipo: 'opcion', nombre: NOMBRE_GRUPO.opcion, resultados: [...delMenu, ...lasDeSiempre].slice(0, 8) }]
     const p = conPregunta ? pregunta(q) : null
     if (p) deAqui.push({ tipo: 'pregunta', nombre: NOMBRE_GRUPO.pregunta, resultados: [p] })
     return ordenar([...base, ...deAqui])
-  }, [base, q, solo, conPregunta, ctx])
+  }, [base, q, solo, conPregunta, ctx, pantallas])
   const fila = enFila(grupos)
   const activo = indice >= 0 && indice < fila.length ? indice : fila.length ? 0 : -1
   const buscando = grupos.some((g) => g.buscando)

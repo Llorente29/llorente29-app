@@ -1,0 +1,143 @@
+/* src/modules/conta/menu/menu.css
+ *
+ * Sumied (26/12) · El menú nuevo. Las medidas y los colores de las tarjetas vienen de datosMenu.ts (--m-*); el color de la
+ * marca y sus tonos, de cinta360.css (--c360-*). Tres formas: ordenador (el menú entero), tableta (menos de 1100 px: el menú
+ * estrecho, con el nombre debajo del icono) y móvil (menos de 768: el menú se abre con las tres rayas y el panel ocupa toda
+ * la pantalla; la página rueda entera, como siempre en el móvil).
+ */
+.m-marco.c360 { --m-ancho: var(--m-menu); --m-crema: #faf8f3; --m-oro: #a87900; display: grid; grid-template-columns: var(--m-ancho) minmax(0, 1fr); height: 100dvh; }
+/* Solo lo del marco, y sin peso (:where): los botones y los enlaces de cada pantalla son suyos. */
+:where(.m-lado, .m-panel, .m-arriba, .m-abiertas, .m-vecinas) { font-size: 15px; line-height: 1.5; }
+:where(.m-lado, .m-panel, .m-arriba, .m-abiertas, .m-vecinas) button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+:where(.m-lado, .m-panel, .m-arriba, .m-abiertas, .m-vecinas) a { color: inherit; text-decoration: none; }
+.m-marco :is(.m-lado, .m-panel, .m-arriba, .m-abiertas, .m-vecinas) :is(a, button, summary):focus-visible { outline: 2px solid var(--c360-primario); outline-offset: 1px; }
+.m-marco .m-lado :is(a, button):focus-visible { outline-color: var(--c360-acento); }
+
+/* El menú */
+.m-lado { position: relative; background: var(--c360-marca); color: var(--c360-marca-suave); padding: 14px 10px; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 1px; }
+.m-logo { display: block; padding: 0 10px 12px; }
+.m-marco .m-boton { display: flex; align-items: center; gap: 10px; flex: none; min-height: 38px; padding: 0 10px; border-radius: 9px; text-align: left; font-size: 15px; }
+.m-boton svg { flex: none; }
+.m-marco .m-boton:hover, .m-marco .m-boton[aria-expanded='true'] { background: rgba(255, 255, 255, .16); color: #fff; }
+.m-marco .m-boton[aria-current] { background: #fff; color: var(--c360-marca); font-weight: 600; }
+.m-de { padding: 12px 10px 4px; font-size: 13px; font-weight: 600; opacity: .85; }
+
+/* El panel de un área */
+.m-marco[data-abierto] .m-lado { z-index: 902; }
+.m-velo { position: fixed; inset: 0; z-index: 900; background: rgba(8, 28, 21, .28); }
+.m-panel { position: fixed; z-index: 903; top: 0; left: var(--m-ancho); width: min(var(--m-panel), calc(100vw - var(--m-ancho))); max-height: 100dvh; overflow-y: auto; overscroll-behavior: contain; background: var(--m-crema); border-radius: 0 0 14px 0; box-shadow: 0 18px 50px rgba(0, 0, 0, .25); padding: 16px 22px 18px; outline: none; }
+.m-panel-cabeza { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-bottom: 12px; }
+.m-panel-cabeza h2 { margin: 0; font-size: 23px; font-weight: 700; letter-spacing: -.4px; }
+.m-panel-icono { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--c360-marca); color: #fff; }
+.m-panel-de { display: flex; align-items: center; gap: 8px; color: var(--c360-tinta-suave); min-width: 0; }
+.m-panel-de b { font-size: 17px; color: var(--c360-tinta); }
+.m-marco .m-suave { display: flex; align-items: center; gap: 6px; margin-left: auto; min-height: 36px; padding: 0 10px; border-radius: 8px; color: var(--c360-tinta-suave); }
+.m-marco .m-suave:hover { background: #fff; }
+.m-tarjetas { columns: 3 var(--m-columna); column-gap: 14px; }
+.m-tarjeta { break-inside: avoid; margin-bottom: 14px; background: #fff; border-radius: 14px; padding: 10px 12px 8px; box-shadow: 0 1px 3px rgba(60, 50, 20, .1); }
+.m-tarjeta h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: var(--m-tinta); }
+.m-fila { display: flex; align-items: center; gap: 2px; margin: 0 -6px; padding-left: 6px; border-radius: 9px; }
+.m-fila:hover, .m-fila[data-actual] { background: var(--m-fondo); }
+.m-fila > a:first-child { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 3px 0; line-height: 1.25; }
+.m-fila[data-actual] > a:first-child { font-weight: 600; }
+.m-fila-icono { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--m-fondo); color: var(--m-tinta); font-size: 13px; font-weight: 700; letter-spacing: -.4px; }
+.m-marco .m-forma { flex: none; padding: 6px; border-radius: 6px; font-size: 13px; color: var(--c360-tinta-suave); text-decoration: underline; text-underline-offset: 2px; }
+.m-marco .m-forma:hover { color: var(--m-tinta); }
+.m-marco .m-estrella { flex: none; display: grid; place-items: center; width: 32px; min-height: 32px; padding: 0; color: var(--c360-tinta-suave); opacity: 0; }
+.m-fila:hover .m-estrella, .m-estrella:focus-visible, .m-estrella[aria-pressed='true'] { opacity: 1; }
+.m-marco .m-estrella[aria-pressed='true'], .m-marco .m-fijar[aria-pressed='true'] svg, .m-favoritas svg { color: var(--m-oro); fill: currentColor; }
+.m-faltan { color: var(--c360-tinta-suave); }
+.m-faltan summary { cursor: pointer; display: flex; align-items: center; gap: 8px; width: max-content; max-width: 100%; min-height: 36px; padding: 0 6px; border-radius: 8px; }
+.m-faltan summary::before { content: '+'; font-weight: 700; }
+.m-faltan[open] summary::before { content: '\2212'; }
+.m-faltan ul { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0 0; padding: 0 6px; }
+.m-faltan li { border: 1px dashed #b5bfb9; border-radius: 8px; padding: 3px 10px; font-size: 14px; }
+
+/* Arriba: la empresa, el periodo, buscar, las favoritas y la persona */
+.m-centro { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+.m-arriba { flex: none; display: flex; align-items: center; gap: 10px; padding: 8px 20px; background: var(--c360-papel); border-bottom: 1px solid var(--c360-borde); }
+.m-marco .m-empresa { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 46px; padding: 4px 14px 4px 6px; border: 1px solid var(--c360-borde); border-radius: 12px; text-align: left; }
+.m-marco .m-empresa:hover { border-color: var(--c360-primario); }
+.m-empresa span { min-width: 0; }
+.m-empresa b { display: block; font-size: 17px; line-height: 1.2; letter-spacing: -.3px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-empresa small { display: block; font-size: 13px; line-height: 1.2; color: var(--c360-tinta-suave); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.m-marco .m-empresa[data-dentro] { background: var(--c360-marca); border-color: var(--c360-marca); color: #fff; }
+.m-empresa[data-dentro] small { color: var(--c360-marca-suave); }
+.m-empresa[data-dentro] .m-ficha { box-shadow: 0 0 0 2px #fff; }
+.m-ficha { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: #fff; font-style: normal; font-size: 14px; font-weight: 700; }
+.m-marco .m-buscar { flex: 1 1 160px; min-width: 40px; max-width: 380px; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--c360-borde); border-radius: 9px; background: var(--c360-fondo); color: var(--c360-tinta-suave); font-size: 14px; }
+.m-buscar span { flex: 1 1 auto; text-align: left; white-space: nowrap; overflow: hidden; }
+.m-buscar svg, .m-favoritas svg { flex: none; }
+.m-buscar kbd { flex: none; font-family: inherit; font-size: 11.5px; border: 1px solid var(--c360-borde); border-radius: 5px; padding: 1px 6px; }
+.m-favoritas { flex: 0 1 auto; display: flex; align-items: center; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.m-favoritas :is(a, button) { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 36px; padding: 0 9px; border-radius: 9px; font-size: 14px; white-space: nowrap; }
+.m-marco .m-favoritas :is(a, button):hover { background: var(--c360-cinta-fondo); }
+.m-persona-hueco { flex: none; display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.m-marco .c360-persona { background: var(--c360-acento); color: var(--c360-marca); font-size: 12px; font-weight: 800; }
+.m-marco .c360-campana { color: var(--c360-tinta); }
+.m-marco .c360-menu :is(a, button) { font-size: 14px; min-height: 40px; display: flex; align-items: center; width: 100%; }
+
+/* Las pantallas abiertas y las vecinas de la que se mira */
+.m-abiertas, .m-vecinas { flex: none; display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 5px 20px; font-size: 14px; }
+.m-favoritas::-webkit-scrollbar, .m-abiertas::-webkit-scrollbar, .m-vecinas::-webkit-scrollbar { display: none; }
+.m-abiertas { background: var(--c360-cinta-fondo); }
+.m-abiertas > span { flex: none; display: flex; align-items: center; border-radius: 8px; white-space: nowrap; }
+.m-abiertas > span[data-actual] { background: var(--c360-papel); font-weight: 600; }
+.m-abiertas button { min-height: 32px; padding: 0 4px 0 11px; }
+.m-abiertas button + button { display: grid; place-items: center; min-width: 28px; padding: 0 6px 0 2px; color: var(--c360-tinta-suave); }
+.m-vecinas { scroll-padding: 0 56px 0 20px; background: var(--c360-papel); border-bottom: 1px solid var(--c360-borde); }
+.m-vecinas > * { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 10px; border-radius: 8px; white-space: nowrap; }
+.m-marco .m-vecinas > a { color: var(--c360-tinta-suave); }
+.m-marco .m-vecinas > :hover { background: var(--c360-cinta-fondo); }
+.m-marco .m-vecinas > a[aria-current] { background: var(--c360-cinta-fondo); color: var(--c360-marca); font-weight: 600; }
+.m-marco .m-area { color: var(--c360-marca); font-weight: 600; margin-right: 6px; border: 1px solid var(--c360-borde); }
+.m-marco .m-vecinas > .m-fijar { position: sticky; right: 0; margin-left: auto; padding: 0 9px; box-shadow: 14px 0 0 6px var(--c360-papel); background: var(--c360-papel); color: var(--c360-tinta-suave); }
+
+.m-aviso { position: fixed; left: 50%; bottom: 22px; z-index: 950; transform: translateX(-50%); max-width: 92vw; margin: 0; padding: 12px 18px; border-radius: 11px; background: #15241e; color: #fff; visibility: hidden; }
+.m-aviso[data-visible] { visibility: visible; }
+.m-marco .m-icono { flex: none; display: grid; place-items: center; width: 42px; height: 42px; margin-left: -6px; border-radius: 9px; }
+
+@media (hover: none) { .m-marco .m-estrella { opacity: 1; } }
+@media (max-width: 1360px) { .m-favoritas a { display: none; } }
+
+/* El CRM trae su carril de iconos: con este menú, sus pantallas ya están en el panel y al lado. El de una ficha (sus apartados) sí se queda. */
+.m-marco .crm-marco:not([data-lateral]) > .crm-lado-hueco { display: none; }
+
+/* Tableta */
+@media (max-width: 1100px) {
+  .m-marco.c360 { --m-ancho: var(--m-menu-tableta); }
+  .m-lado { padding: 10px 5px; }
+  .m-logo { padding: 0 2px 8px; }
+  .m-logo > * { max-width: 100%; height: auto; }
+  .m-marco .m-boton { flex-direction: column; justify-content: center; gap: 2px; min-height: 48px; padding: 4px 1px; font-size: 12px; line-height: 1.15; text-align: center; }
+  .m-de { padding: 8px 0 2px; font-size: 0; }
+  .m-de::before { content: ''; display: block; border-top: 1px solid rgba(255, 255, 255, .35); margin: 0 8px; }
+  .m-arriba, .m-abiertas, .m-vecinas { padding-inline: 12px; }
+  .m-marco .m-buscar { flex: none; }
+  .m-buscar span, .m-buscar kbd { display: none; }
+}
+
+/* Móvil */
+.m-marco[data-movil] { display: block; height: auto; min-height: 100dvh; }
+.m-marco[data-movil] .c360-cuerpo { overflow: visible; }
+.m-marco[data-movil] .c360-entera { height: calc(100dvh - 102px); }
+.m-marco[data-movil] .m-centro { min-height: 100dvh; }
+.m-marco[data-movil] .m-arriba { position: sticky; top: 0; z-index: 40; flex-wrap: wrap; gap: 6px; padding: 6px 12px; }
+.m-marco[data-movil] .m-empresa { flex: 1 1 0; min-height: 44px; }
+.m-marco[data-movil] .m-empresa b { font-size: 15px; }
+.m-marco[data-movil] .m-buscar { flex: none; width: 42px; min-height: 42px; padding: 0; justify-content: center; }
+.m-marco[data-movil] .m-favoritas { display: none; }
+.m-marco[data-movil] .m-persona-hueco { gap: 6px; }
+.m-marco[data-movil] .c360-periodo { order: 9; flex: 1 1 100%; }
+.m-marco[data-movil] .m-vecinas { padding: 4px 12px; }
+.m-marco[data-movil] .m-vecinas > * { min-height: 40px; }
+.m-marco[data-movil] .m-lado { position: fixed; inset: 0 auto 0 0; width: min(290px, 84vw); padding: 14px 10px 24px; }
+.m-marco[data-movil] .m-logo { padding: 0 10px 12px; }
+.m-marco[data-movil] .m-boton { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 0 12px; font-size: 16px; text-align: left; }
+.m-marco[data-movil] .m-de { padding: 14px 12px 4px; font-size: 13px; }
+.m-marco[data-movil] .m-de::before { display: none; }
+.m-marco[data-movil] .m-panel { left: 0; width: 100%; height: 100dvh; border-radius: 0; padding: 14px 14px 24px; }
+.m-marco[data-movil] .m-panel-cabeza { position: sticky; top: -14px; z-index: 1; margin: -14px -14px 10px; padding: 12px 14px; background: var(--m-crema); }
+.m-marco[data-movil] .m-panel-de { order: 9; flex: 1 1 100%; }
+.m-marco[data-movil] .m-fila > a:first-child { min-height: 44px; font-size: 16px; }
+.m-marco[data-movil] :is(.m-estrella, .m-forma, .m-suave) { min-height: 44px; min-width: 40px; display: inline-flex; align-items: center; justify-content: center; }
