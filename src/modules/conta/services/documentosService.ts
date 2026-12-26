@@ -484,6 +484,8 @@ export interface ExtraFactura {
   sola?: string | null
   /** S01o · Si no se apuntó sola: por qué la miras tú (una frase). */
   motivo?: string | null
+  /** Su código (FAC-26270), para encontrarla por él en el buscador. */
+  codigo?: string | null
 }
 
 export async function leerExtrasFacturas(accountId: string, ids: readonly string[]): Promise<Map<string, ExtraFactura>> {
@@ -491,7 +493,7 @@ export async function leerExtrasFacturas(accountId: string, ids: readonly string
   if (ids.length === 0) return fuera
   const filas: Record<string, unknown>[] = []
   for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await tabla('supplier_invoice').select('id, tax_base_total, tax_total, paid_at, paid_method, location_id')
+    const { data, error } = await tabla('supplier_invoice').select('id, code, tax_base_total, tax_total, paid_at, paid_method, location_id')
       .eq('account_id', accountId).in('id', ids.slice(i, i + 200))
     if (error) throw new Error(mensaje('No se han podido leer la base, el IVA y el pago de las facturas', error))
     filas.push(...((data ?? []) as Record<string, unknown>[]))
@@ -510,6 +512,7 @@ export async function leerExtrasFacturas(accountId: string, ids: readonly string
       base: num(f.tax_base_total), iva: num(f.tax_total),
       pagada: typeof f.paid_at === 'string' ? f.paid_at : null, comoPagada: typeof f.paid_method === 'string' ? f.paid_method : null,
       localId, local: localId ? nombres.get(localId) ?? null : null,
+      codigo: typeof f.code === 'string' ? f.code : null,
     })
   }
   return fuera

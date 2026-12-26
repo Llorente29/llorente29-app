@@ -129,16 +129,14 @@ export default function NuevaTarea({ cuenta, yo, personas, esAdmin, cerrar, alCr
                   })
                 }}>
                 <option value="">Desde una plantilla…</option>
-                {plantillas.map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)}
+                {/* CRMP1 · Con las de serie pueden ser más de cien: por áreas (su primera etiqueta), y las que no la tienen, delante. */}
+                {['', ...new Set(plantillas.map((p) => p.etiquetas?.[0] ?? '').filter(Boolean))].map((a) => {
+                  const suyas = plantillas.filter((p) => (p.etiquetas?.[0] ?? '') === a).map((p) => <option key={p.id} value={p.id}>{p.nombre}</option>)
+                  return a ? <optgroup key={a} label={a}>{suyas}</optgroup> : suyas
+                })}
               </select>
             )}
-            {plantillasQ.isSuccess && !plantillas.length && esAdmin && (
-              <button type="button" className="tar-boton" disabled={ocupado} onClick={() => void hacer(async () => {
-                const n = await api.ponerPlantillasDeSerie(cuenta, 'asesoria')
-                alCrear(n ? `Puestas ${n} plantillas de asesoría (cambio de asesoría, alta de autónomo, constitución de sociedad).` : 'Las plantillas de serie ya estaban.')
-              })}>Poner plantillas de asesoría</button>
-            )}
-            {(plantillas.length > 0 || esAdmin) && <Link className="tar-enlace" to={rutaConta('crm/plantillas')}>Gestionar plantillas</Link>}
+            {(plantillas.length > 0 || esAdmin) && <Link className="tar-enlace" to={rutaConta(plantillas.length ? 'crm/plantillas' : 'crm/plantillas?vista=serie')}>{plantillas.length ? 'Gestionar plantillas' : 'Añadir plantillas de asesoría'}</Link>}
           </div>
           <button type="submit" className="tar-boton principal" disabled={!titulo.trim() || ocupado}>{ocupado ? 'Creando…' : 'Crear tarea'}</button>
         </footer>

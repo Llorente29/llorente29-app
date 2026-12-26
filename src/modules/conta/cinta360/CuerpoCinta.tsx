@@ -1,7 +1,6 @@
 // src/modules/conta/cinta360/CuerpoCinta.tsx
 //
-// La pantalla abierta, dentro del marco (la cinta o el menú nuevo): con las clases y los estilos que cada una espera. Lo
-// comparten los dos marcos para que ninguna pantalla cambie al cambiar de menú.
+// La pantalla abierta, dentro del menú nuevo (menu/MarcoMenu.tsx): con las clases y los estilos que cada una espera.
 
 import type { ReactNode } from 'react'
 import { AccionesDePagina } from '@/modules/conta/marco/AccionesDePagina'

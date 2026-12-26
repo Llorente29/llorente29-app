@@ -4,32 +4,50 @@
 // quien llama (la leen todos los del despacho; la cambian administradores y encargados: crm05, `_cambiar`). Todo con
 // `account_id` (regla 9). Para saber cuánto se usa cada una cuenta las tareas con su `plantilla_id` (columna de crm05).
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
-import { esDeCobranza, type EstadoVersion, type Paso, type PlantillaConUso, type PlantillaTarea, type Publicacion } from '@/modules/conta/crm/plantillas/modelo'
+import type { DeSerie } from '@/modules/conta/crm/plantillas/catalogo'
+import {
+  aTiempo, esDeCobranza, filaDeSerie, usoDe, type EstadoVersion, type Paso, type PlantillaConUso, type PlantillaTarea, type Publicacion, type TareaDePlantilla,
+} from '@/modules/conta/crm/plantillas/modelo'
+import type { BorradorRespuesta, Respuesta } from '@/modules/conta/crm/plantillas/respuestas'
 
 const COLUMNAS = 'id, nombre, sector, titulo, detalle, prioridad, dias_vence, estimado_min, pide_aprobacion, etiquetas, listas, subtareas, creado_at, archivado_at, version_actual'
 
 type Fila = Omit<PlantillaTarea, 'id' | 'sector' | 'creado_at' | 'archivado_at'>
 
+/** Las tareas nacidas de una plantilla, de mil en mil: con más de cien plantillas, preguntar una a una serían cientos de consultas. */
+async function leerTareasDePlantilla(cuenta: string): Promise<TareaDePlantilla[]> {
+  const todas: TareaDePlantilla[] = []
+  for (let de = 0; ; de += 1000) {
+    const { data, error } = await tabla('conta_crm_tarea').select('id, plantilla_id, creado_at, vence_at, hecha_at, archivado_at').eq('account_id', cuenta)
+      .not('plantilla_id', 'is', null).order('id').range(de, de + 999)
+    if (error) throw new Error(mensaje('No se pudo contar el uso de las plantillas', error))
+    todas.push(...((data ?? []) as unknown as TareaDePlantilla[]))
+    if ((data ?? []).length < 1000) return todas
+  }
+}
+
+export interface Biblioteca { plantillas: PlantillaConUso[]; plazos: { hechas: number; bien: number } }
 /** Todas las plantillas de la cuenta (también las archivadas, aparte), con su uso. */
-export async function leerBiblioteca(cuenta: string): Promise<PlantillaConUso[]> {
-  const { data, error } = await tabla('conta_crm_tarea_plantilla').select(COLUMNAS).eq('account_id', cuenta).order('nombre')
+export async function leerBiblioteca(cuenta: string): Promise<Biblioteca> {
+  const [{ data, error }, aj, ts] = await Promise.all([
+    tabla('conta_crm_tarea_plantilla').select(COLUMNAS).eq('account_id', cuenta).order('nombre'),
+    // La cobranza guarda su plantilla en su ajuste (CBV1); si no tiene, vale la que se llama «Cobranza fin de mes».
+    tabla('conta_crm_cobranza_ajuste').select('plantilla_id').eq('account_id', cuenta).maybeSingle(),
+    leerTareasDePlantilla(cuenta),
+  ])
   if (error) throw new Error(mensaje('No se pudieron leer las plantillas', error))
   const ps = (data ?? []) as unknown as (PlantillaTarea & { version_actual: number | null })[]
-  // La cobranza guarda su plantilla en su ajuste (CBV1); si no tiene, vale la que se llama «Cobranza fin de mes».
-  const aj = await tabla('conta_crm_cobranza_ajuste').select('plantilla_id').eq('account_id', cuenta).maybeSingle()
-  const ajuste = aj.error ? null : ((aj.data as { plantilla_id: string | null } | null)?.plantilla_id ?? null)
-  const usos = await Promise.all(ps.map(async (p) => {
-    const [n, ult, curso] = await Promise.all([
-      tabla('conta_crm_tarea').select('id', { count: 'exact', head: true }).eq('account_id', cuenta).eq('plantilla_id', p.id),
-      tabla('conta_crm_tarea').select('creado_at').eq('account_id', cuenta).eq('plantilla_id', p.id).order('creado_at', { ascending: false }).limit(1),
-      // En curso: ni hecha (hecha_at) ni cancelada (archivado_at), como las cuadra conta_crm_tarea_b_estado (crm05).
-      tabla('conta_crm_tarea').select('id', { count: 'exact', head: true }).eq('account_id', cuenta).eq('plantilla_id', p.id).is('hecha_at', null).is('archivado_at', null),
-    ])
-    if (n.error) throw new Error(mensaje('No se pudo contar el uso de las plantillas', n.error))
-    if (curso.error) throw new Error(mensaje('No se pudo contar lo que está en curso', curso.error))
-    return { uso: n.count ?? 0, enCurso: curso.count ?? 0, ultimoUso: ((ult.data ?? []) as unknown as { creado_at: string }[])[0]?.creado_at ?? null }
-  }))
-  return ps.map((p, i) => ({ ...p, ...usos[i], laUsaCobranza: esDeCobranza(p, ajuste) }))
+  const ajuste = aj.error ? null : ((aj.data as { plantilla_id: string | null } | null)?.plantilla_id ?? null), usos = usoDe(ts)
+  return { plantillas: ps.map((p) => ({ ...p, ...(usos.get(p.id) ?? { uso: 0, enCurso: 0, vencidas: 0, ultimoUso: null }), laUsaCobranza: esDeCobranza(p, ajuste) })), plazos: aTiempo(ts) }
+}
+
+/** Añade las de serie que falten. Si otra persona ha puesto alguna a la vez, esa se salta. Devuelve cuántas ha añadido. */
+export async function anadirDeSerie(cuenta: string, serie: readonly DeSerie[]): Promise<number> {
+  if (!serie.length) return 0
+  const { data, error } = await tabla('conta_crm_tarea_plantilla')
+    .upsert(serie.map((d) => ({ account_id: cuenta, ...filaDeSerie(d) })), { onConflict: 'account_id,nombre', ignoreDuplicates: true }).select('id')
+  if (error) throw new Error(textoDeError(error, 'No se pudieron añadir las plantillas'))
+  return data?.length ?? 0
 }
 
 const textoDeError = (e: { message: string; code?: string } | null, que: string): string =>
@@ -74,4 +92,32 @@ export async function publicar(cuenta: string, id: string, cambios: string): Pro
 export async function pasarALaNueva(cuenta: string, versionId: string, confirmar: boolean): Promise<Paso> {
   try { return await rpc<Paso>('conta_crm_plantilla_pasar', { p_cuenta: cuenta, p_version: versionId, p_confirmar: confirmar }) }
   catch (e) { throw sinPrefijo('conta_crm_plantilla_pasar', e) }
+}
+
+// ── CRMP1 · Las respuestas (supabase/migrations/20261226T1830_fpf90x_crmp1_respuestas.sql) ─────────────────────────────
+const errorRespuesta = (e: { message: string; code?: string } | null, que: string): string =>
+  e?.code === '23505' ? 'Ya hay una respuesta con ese nombre. Elige otro.' : e?.code === '42501' ? 'Solo administradores y encargados pueden cambiar las respuestas.' : mensaje(que, e)
+
+export async function leerRespuestas(cuenta: string): Promise<Respuesta[]> {
+  const { data, error } = await tabla('conta_crm_respuesta').select('id, nombre, area, texto, cambiado_at').eq('account_id', cuenta).is('archivado_at', null).order('area').order('nombre')
+  if (error) throw new Error(mensaje('No se pudieron leer las respuestas', error))
+  return (data ?? []) as unknown as Respuesta[]
+}
+export async function guardarRespuesta(cuenta: string, b: BorradorRespuesta): Promise<void> {
+  const fila = { nombre: b.nombre.trim(), area: b.area.trim() || null, texto: b.texto.trim() }
+  const { data, error } = b.id
+    ? await tabla('conta_crm_respuesta').update({ ...fila, cambiado_at: new Date().toISOString() }).eq('account_id', cuenta).eq('id', b.id).select('id')
+    : await tabla('conta_crm_respuesta').insert({ account_id: cuenta, ...fila }).select('id')
+  if (error) throw new Error(errorRespuesta(error, 'No se pudo guardar la respuesta'))
+  if (!data?.length) throw new Error('Solo administradores y encargados pueden cambiar las respuestas.')
+}
+export async function quitarRespuesta(cuenta: string, id: string): Promise<void> {
+  const { data, error } = await tabla('conta_crm_respuesta').update({ archivado_at: new Date().toISOString() }).eq('account_id', cuenta).eq('id', id).select('id')
+  if (error) throw new Error(errorRespuesta(error, 'No se pudo quitar la respuesta'))
+  if (!data?.length) throw new Error('Solo administradores y encargados pueden cambiar las respuestas.')
+}
+export async function anadirRespuestas(cuenta: string, rs: readonly { nombre: string; area: string; texto: string }[]): Promise<number> {
+  const { data, error } = await tabla('conta_crm_respuesta').insert(rs.map((r) => ({ account_id: cuenta, ...r }))).select('id')
+  if (error) throw new Error(errorRespuesta(error, 'No se pudieron añadir las respuestas'))
+  return data?.length ?? 0
 }

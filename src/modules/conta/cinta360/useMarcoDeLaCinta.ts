@@ -3,7 +3,7 @@
 // Paso 2 de Sumied (20/12) · Lo que el marco de siempre (marco/Marco.tsx) deja a sus pantallas, ahora desde el de la
 // cinta: con él, cada pantalla de Sumied se abre dentro de la cinta tal cual, con su fila de acciones, su periodo,
 // lo de la empresa (hostelería, analítica, Diez) y el nivel de quien mira. Lo único que no pasa es la cinta del
-// esqueleto (datos y entradas que ponen las pantallas): en la de la cinta, los botones son fijos (mapaCinta.ts).
+// esqueleto (datos y entradas que ponen las pantallas): en la de la cinta, los sitios son fijos (menu/datosMenu.ts).
 
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useLocation } from 'react-router-dom'

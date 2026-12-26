@@ -62,9 +62,6 @@ export const crearTarea = (cuenta: string, datos: NuevaTarea) =>
 export const crearDesdePlantilla = (plantilla: string, datos: Partial<NuevaTarea> = {}) =>
   rpc<string>('conta_crm_tarea_desde_plantilla', { p_plantilla: plantilla, p_datos: datos })
 
-export const ponerPlantillasDeSerie = (cuenta: string, sector: string) =>
-  rpc<number>('conta_crm_tarea_plantillas_de_serie', { p_cuenta: cuenta, p_sector: sector })
-
 /** Cambiar campos de una tarea (estado, fecha, responsable…). Los disparadores dejan la línea en su chat. */
 export async function cambiarTarea(id: string, cambios: Partial<{
   titulo: string; detalle: string | null; estado: EstadoTarea; prioridad: number; vence_at: string | null; empieza_at: string | null
@@ -305,8 +302,8 @@ export async function leerMinutos(tarea: string): Promise<number> {
 }
 
 export const leerPlantillas = (cuenta: string) =>
-  leer<{ id: string; nombre: string; sector: string | null }[]>(
-    tabla('conta_crm_tarea_plantilla').select('id, nombre, sector').eq('account_id', cuenta).is('archivado_at', null).order('nombre'), 'las plantillas')
+  leer<{ id: string; nombre: string; sector: string | null; etiquetas: string[] }[]>(
+    tabla('conta_crm_tarea_plantilla').select('id, nombre, sector, etiquetas').eq('account_id', cuenta).is('archivado_at', null).order('nombre'), 'las plantillas')
 
 // ── TAR4 · El recordatorio de una tarea: cada persona ve y cambia solo los suyos ──
 export interface Recordatorio { id: string; at: string }
