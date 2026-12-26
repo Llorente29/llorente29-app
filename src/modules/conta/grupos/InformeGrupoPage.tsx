@@ -106,7 +106,7 @@ function Informe({ grupo, otros, elegir, aGrupos }: { grupo: Grupo; otros: reado
   })
   const notas = esIva ? notasDelIva(conCifra) : conta.datos ? notasDeCuentas(conta.datos.empresas, estado, fecha) : []
 
-  const nombre = `${grupo.nombre} · ${VISTAS.find((v) => v.id === vista)!.nombre} · ${esIva ? `${trimestre}T ${ejercicio}` : fecha}`.replace(/[\\/:*?"<>|]/g, '-')
+  const nombre = `${grupo.nombre} - ${VISTAS.find((v) => v.id === vista)!.nombre} - ${esIva ? `${trimestre}T ${ejercicio}` : fecha}`.replace(/[\\/:*?"<>|]/g, '-')
   const exportar = (como: 'excel' | 'pdf') => {
     const cab = ['', ...cabecera]
     const filas = (t: TablaGrupo): FilaTabla[] => t.filas.map((f) => [`${'  '.repeat(Math.max(0, f.nivel - 1))}${f.texto}`, ...valores(f)])

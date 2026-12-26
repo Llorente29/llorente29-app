@@ -82,7 +82,7 @@ test('las cuatro vistas: cada empresa, «Entre ellas» y el grupo; lo que no cas
 
   const bajada = page.waitForEvent('download')
   await page.getByRole('button', { name: 'Excel' }).click()
-  expect((await bajada).suggestedFilename()).toMatch(/^Grupo Inventado · IVA · \dT \d{4}\.xlsx$/)
+  expect((await bajada).suggestedFilename()).toMatch(/^Grupo Inventado - IVA - \dT \d{4}\.xlsx$/)
   await expect(page.getByText(/^Bajado: Grupo Inventado/)).toBeVisible()
 })
 
