@@ -10,7 +10,7 @@
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Archive, CalendarDays, Check, ClipboardList, ExternalLink, Info, Lock, Plus, RotateCcw, Search, Send, Star, Trash2, Wallet, X } from 'lucide-react'
+import { Archive, CalendarDays, ClipboardList, ExternalLink, Info, Lock, Plus, RotateCcw, Search, Send, Star, Trash2, Wallet, X } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { Cabecera, Chip, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
@@ -170,7 +170,7 @@ function Fila({ p, abrir }: { p: PlantillaConUso; abrir: (p: PlantillaConUso) =>
     <tr className="pt-fila" onClick={() => abrir(p)}>
       <td>
         <button type="button" className="pt-nombre" onClick={(e) => { e.stopPropagation(); abrir(p) }} aria-label={`Abrir la plantilla ${p.nombre}`}>
-          <span className="crm-ico crm-c-gris" aria-hidden><Check size={12} strokeWidth={2.6} /></span>{p.nombre}
+          <span className="crm-ico pt-ico" aria-hidden><ClipboardList size={13} /></span>{p.nombre}
         </button>
         {p.pide_aprobacion && <> <Chip tono="ambar">Pide aprobación</Chip></>}
         <div className="pt-lleva">{lleva.join(' · ')}</div>

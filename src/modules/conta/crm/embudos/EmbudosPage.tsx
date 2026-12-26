@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { CalendarClock, ClipboardList, FileText, Building2, Columns3, Euro, List, MessagesSquare, Plus, Search, Send, Settings } from 'lucide-react'
+import { CalendarClock, ClipboardList, FileText, Building2, Columns3, Euro, List, Plus, Search, Send, Settings } from 'lucide-react'
 import { rutaCobroGestoria, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -387,7 +387,6 @@ function Embudos({ cuenta, yo, esAdmin }: { cuenta: string; yo: string | null; e
               <button type="button" className="tar-boton" onClick={() => poner({ citas: 'semana', ficha: null })}><CalendarClock size={14} aria-hidden />Citas</button>
               {esAdmin && <button type="button" className="tar-boton" onClick={() => poner({ envios: 'lista', ficha: null })}><Send size={14} aria-hidden />Envíos</button>}
               <button type="button" className="tar-boton" onClick={() => poner({ formularios: 'lista', ficha: null })}><ClipboardList size={14} aria-hidden />Formularios</button>
-              <button type="button" className="tar-boton" onClick={() => poner({ chatweb: 'ver', ficha: null })}><MessagesSquare size={14} aria-hidden />Chat web</button>
               <button type="button" className="tar-boton" onClick={() => poner({ plantillas: 'lista', ficha: null })}><FileText size={14} aria-hidden />Plantillas</button>
               {esAdmin && <button type="button" className="tar-boton" onClick={() => poner({ editar: N.fuente!.id, ficha: null })}><Settings size={14} aria-hidden />Pasos y automatizaciones</button>}
               {/* Sin los pasos leídos no se sabe en cuál entra: el botón los espera. */}
