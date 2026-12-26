@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1789-1",
+  "pr": 1789,
+  "fecha": "2026-12-26T16:56:50Z",
+  "producto": "sumied",
+  "apartado": "Nexo, más cómodo en el móvil",
+  "frase": "Informes ya cabe entero en la pantalla y Personas del despacho enseña la pestaña que tienes abierta.",
+  "ruta": "/conta/crm/informes"
+ },
+ {
+  "id": "1789-2",
+  "pr": 1789,
+  "fecha": "2026-12-26T16:56:50Z",
+  "producto": "sumied",
+  "apartado": "Personas del despacho, ordenadas",
+  "frase": "las tarjetas ocupan todo el ancho y quedan alineadas.",
+  "ruta": "/conta/crm/equipo"
+ }
+]
