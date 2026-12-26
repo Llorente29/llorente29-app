@@ -1,4 +1,4 @@
-# DIF10 · El suplido en un grupo que no computa: la 2200 y la 2210; la prueba, detrás.
-supabase/migrations/20261223T2200_5mwsfb_suplido_que_no_computa.sql
-supabase/migrations/20261223T2210_5mwsfb_traer_suplido_que_no_computa.sql
-supabase/staging/sql/20261223_5mwsfb_suplido_que_no_computa_prueba.sql
+# PER1 · Copiar lo de un trimestre pasado, con permiso: la T0900 y la T0910; la prueba, detrás.
+supabase/migrations/20261226T0900_5mwsfb_permiso_trimestre_pasado.sql
+supabase/migrations/20261226T0910_5mwsfb_traer_emitidas_que_faltan.sql
+supabase/staging/sql/20261226_5mwsfb_permiso_trimestre_pasado_prueba.sql

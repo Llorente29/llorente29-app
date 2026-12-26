@@ -19,7 +19,9 @@ import { NoSePudo, type LectorErp10, type Rpc } from './erp10TraerSola.ts'
 export type TipoLibro = 'emitida' | 'recibida' | 'otro_ingreso' | 'otro_gasto'
 type Fila = Record<string, unknown>
 
-export interface ReservaLibros { company_id: string; account_id: string; modo: 'mirar' | 'encendido'; firmas: Record<string, string>; entera: boolean }
+export interface ReservaLibros { company_id: string; account_id: string; modo: 'mirar' | 'encendido'; firmas: Record<string, string>; entera: boolean
+  /** PER1 · Los trimestres pasados de esta empresa que alguien ha autorizado a copiar de ERP10 (conta_erp10_traida_libros_permiso). */
+  permisos?: { ejercicio: number; trimestre: number }[] }
 export interface PasadaLibros { leidos: number; faltan: number; entrados: number; entrarian: number; retenidos: number; esperan: number }
 
 /** Un documento de ERP10: su clave en Sumied, lo que se dice de él y su forma para la base. */
@@ -43,6 +45,13 @@ export function ejerciciosQueSeMiran(hoy: string): number[] {
   const anio = Number(hoy.slice(0, 4))
   return [anio, ...(hoy.slice(5) <= '01-30' ? [anio - 1] : [])].filter((a) => a >= PRIMER_EJERCICIO)
 }
+
+/** PER1 · Los ejercicios que solo se miran por un permiso: los que ya no tocan. Lo de fuera de sus trimestres, ni se apunta. */
+export const ejerciciosConPermiso = (hoy: string, permisos: ReservaLibros['permisos']): number[] =>
+  [...new Set((permisos ?? []).map((p) => p.ejercicio))].filter((e) => !ejerciciosQueSeMiran(hoy).includes(e)).sort()
+
+const enPermiso = (fecha: string | null, permisos: ReservaLibros['permisos']): boolean => !!fecha
+  && (permisos ?? []).some((p) => p.ejercicio === Number(fecha.slice(0, 4)) && p.trimestre === Math.ceil(Number(fecha.slice(5, 7)) / 3))
 
 /** Las filas de company_activity, como las pide atarActividades (igual que en el alta). */
 export const actividadesDeSumied = (filas: readonly Fila[] | null): ActividadSumied[] => (filas ?? []).map((a) => ({
@@ -89,7 +98,8 @@ export async function traerLibros(o: {
   let quedan = DOCS_POR_PASADA, entera = reserva.entera, mapa: { numero: number; actividad_id: string | null }[] | null = null
   let fallo: unknown = null
 
-  for (const ejercicio of ejerciciosQueSeMiran(o.hoy)) {
+  const soloPermiso = ejerciciosConPermiso(o.hoy, reserva.permisos)
+  for (const ejercicio of [...ejerciciosQueSeMiran(o.hoy), ...soloPermiso]) {
     for (const tipo of Object.keys(LIBROS) as TipoLibro[]) {
       if (!o.hayTiempo('libro')) { r.faltan++; entera = false; continue }
       const libro = `${tipo}|${ejercicio}`
@@ -101,7 +111,7 @@ export async function traerLibros(o: {
         sinLeer[libro] = sinClave
         // La firma se preguntó antes de leer: si entró algo en medio, la próxima será distinta y se vuelve a leer.
         firmas[libro] = firma
-        await mirar(libro, docs)
+        await mirar(libro, docs, soloPermiso.includes(ejercicio) ? (d) => enPermiso(d.fecha, reserva.permisos) : undefined)
       } catch (e) { fallo ??= e; entera = false }
     }
   }
@@ -128,10 +138,10 @@ export async function traerLibros(o: {
   if (fallo) throw new YaApuntado(mensajeDe(fallo), fallo)
   return r
 
-  async function mirar(libro: string, docs: Doc[]): Promise<void> {
+  async function mirar(libro: string, docs: Doc[], vale: (d: Doc) => boolean = () => true): Promise<void> {
     const vistos = docs.map((d) => d.clave)
     const faltan = new Set(vistos.length ? await rpc<string[]>('conta_erp10_traida_libros_faltan', { p_company: reserva.company_id, p_claves: vistos }) : [])
-    const nuevos = docs.filter((d) => faltan.has(d.clave))
+    const nuevos = docs.filter((d) => faltan.has(d.clave) && vale(d))
     r.leidos++
     if (nuevos.length) {
       const listos = await rpc<string[]>('conta_erp10_traida_libros_vistos', {

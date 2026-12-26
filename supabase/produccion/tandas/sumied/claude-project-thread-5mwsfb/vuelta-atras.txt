@@ -1,4 +1,4 @@
-# DIF10 · la vuelta atrás: la función como estaba, del respaldo byte a byte; y la columna fuera si nadie está marcado (antes, publicar el front de antes).
-cuenta: scripts/conta/produccion/cuentas/dif10-suplido-que-no-computa.sql
-supabase/vuelta-atras/20261223T2210_5mwsfb_traer_suplido_que_no_computa.down.sql
-supabase/vuelta-atras/20261223T2200_5mwsfb_suplido_que_no_computa.down.sql
+# PER1 · la vuelta atrás: fuera los dos permisos, las cinco funciones como estaban (del respaldo, byte a byte) y fuera la tabla.
+cuenta: scripts/conta/produccion/cuentas/per1-permiso-trimestre-pasado.sql
+supabase/vuelta-atras/20261226T0910_5mwsfb_traer_emitidas_que_faltan.down.sql
+supabase/vuelta-atras/20261226T0900_5mwsfb_permiso_trimestre_pasado.down.sql
