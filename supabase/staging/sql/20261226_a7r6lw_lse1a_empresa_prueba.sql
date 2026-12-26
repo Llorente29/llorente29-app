@@ -154,7 +154,10 @@ begin
   perform pg_temp.igual('1 · informe_registro_jornada de a1: lo ve', pg_temp.cuenta(u, format($q$select (public.informe_registro_jornada(%L, %L, %L) is not null)::int$q$, pg_temp.i('a1'), d, d + 30)), 1);
   perform pg_temp.igual('1 · export_gestoria_mensual: solo a1', pg_temp.cuenta(u, format($q$select count(*) from public.export_gestoria_mensual(%L, %L, %L)$q$, pg_temp.i('a0'), d, d + 30)), 1);
   perform pg_temp.igual('1 · empleados_datos_privados: solo a1', pg_temp.cuenta(u, format($q$select count(*) from public.empleados_datos_privados(%L)$q$, pg_temp.i('a0'))), 1);
-  perform pg_temp.igual('1 · fuente_nominas_mes_v1 de la empresa A: una nómina', pg_temp.cuenta(u, format($q$select coalesce(sum(trabajadores), 0) from public.fuente_nominas_mes_v1(%L, %L)$q$, pg_temp.i('c1'), d)), 1);
+  -- Con empresa en la nómina manda la empresa; las sin empresa siguen el criterio de siempre (por local): aquí cuenta la de a1 y la del que no tiene empresa.
+  perform pg_temp.igual('1 · fuente_nominas_mes_v1 de la empresa A: la suya y la sin empresa', pg_temp.cuenta(u, format($q$select coalesce(sum(trabajadores), 0) from public.fuente_nominas_mes_v1(%L, %L)$q$, pg_temp.i('c1'), d)), 2);
+  -- B3 (revisión): la nómina de B cuenta en B aunque su trabajador no esté en un local enlazado a B.
+  perform pg_temp.igual('1 · fuente_nominas_mes_v1 de la empresa B: la de b1', pg_temp.cuenta(current_setting('lse1a.e3')::uuid, format($q$select coalesce(sum(trabajadores), 0) from public.fuente_nominas_mes_v1(%L, %L)$q$, pg_temp.i('c2'), d)), 1);
   if pg_temp.falla(u, format($q$select (public.lab_poner_iban(%L, 'ES9121000418450200051332') is not null)::int$q$, pg_temp.i('b1'))) !~ 'NO_AUTORIZADO' then raise exception 'PRUEBA LSE1a: el IBAN de b1 no debía ponerse'; end if;
   -- El 190: el texto de producción tiene el filtro por empresa (no se corre entero aquí: pide modelos y 111 presentados).
   perform pg_temp.igual('1 · el 190 filtra las nóminas por empresa', (select (pg_get_functiondef('public.conta_impuesto_190_calcular(uuid,integer)'::regprocedure) like '%pc.company_id = p_company%')::int), 1);
@@ -291,6 +294,29 @@ end $$;
 
 -- (la vuelta atrás PARA si dos empresas tomaron el mismo nombre de centro, a propósito: aquí se quita el de B para poder pasarla)
 delete from public.lab_centro_local where company_id = pg_temp.i('c2') and centro = 'Madrid';
+-- En la base local (sin Storage) se crea lo mínimo que usa la función; en staging ya existe y no se toca. Todo va dentro del ROLLBACK.
+do $$ begin
+  if to_regprocedure('storage.foldername(text)') is null then
+    create schema if not exists storage;
+    execute $f$create function storage.foldername(name text) returns text[] language sql immutable as 'select (string_to_array(name, ''/''))[1:array_length(string_to_array(name, ''/''), 1) - 1]'$f$;
+  end if;
+end $$;
+
+-- ═══ 12 · Lo que dejó la revisión: PDF, enlace de la Inspección, firma y el propio trabajador ═══
+do $$
+declare u uuid := current_setting('lse1a.e2')::uuid; d date := current_date;
+begin
+  perform pg_temp.igual('12 · PDF de a1: lo lee quien lleva A', pg_temp.cuenta(u, format($q$select public._documento_trabajador_puede(%L, false)::int$q$, pg_temp.i('a1') || '/n.pdf')), 1);
+  perform pg_temp.igual('12 · PDF de b1: no lo lee quien solo lleva A', pg_temp.cuenta(u, format($q$select public._documento_trabajador_puede(%L, false)::int$q$, pg_temp.i('b1') || '/n.pdf')), 0);
+  perform pg_temp.igual('12 · PDF de b1: no lo escribe', pg_temp.cuenta(u, format($q$select public._documento_trabajador_puede(%L, true)::int$q$, pg_temp.i('b1') || '/n.pdf')), 0);
+  perform pg_temp.igual('12 · PDF de a1: lo lee el propio trabajador', pg_temp.cuenta(current_setting('lse1a.e4')::uuid, format($q$select public._documento_trabajador_puede(%L, false)::int$q$, pg_temp.i('a1') || '/n.pdf')), 1);
+  perform pg_temp.igual('12 · bandeja de nóminas sin fila: no la abre quien tiene límites', pg_temp.cuenta(u, format($q$select public._documento_trabajador_puede(%L, true)::int$q$, '_inbox/' || pg_temp.i('a0') || '/x.pdf')), 0);
+  if pg_temp.falla(u, format($q$select (public.crear_enlace_inspeccion(%L, %L, %L, 5) is not null)::int$q$, pg_temp.i('b1'), d, d + 5)) !~ 'NO_AUTORIZADO' then raise exception 'PRUEBA LSE1a: enlace de la Inspección de b1 no debía crearse'; end if;
+  perform pg_temp.igual('12 · enlace de la Inspección de a1: sí', pg_temp.cuenta(u, format($q$select (public.crear_enlace_inspeccion(%L, %L, %L, 5) is not null)::int$q$, pg_temp.i('a1'), d, d + 5)), 1);
+  if pg_temp.falla(u, format($q$select (public.firma_registro_mes_pedir(%L, true) is not null)::int$q$, pg_temp.i('a0'))) !~ 'NO_AUTORIZADO' then raise exception 'PRUEBA LSE1a: la firma de toda la cuenta no la enciende quien lleva solo A'; end if;
+  perform pg_temp.igual('12 · la firma de toda la cuenta, quien lleva todas', pg_temp.cuenta(current_setting('lse1a.e3')::uuid, format($q$select (public.firma_registro_mes_pedir(%L, true) is not null)::int$q$, pg_temp.i('a0'))), 1);
+end $$;
+
 -- ═══ 10 · La vuelta atrás ═══
 \i supabase/vuelta-atras/20261226T2300_a7r6lw_lse1a_trabajador_por_empresa.down.sql
 do $$

@@ -16,6 +16,10 @@
 -- cambia: lab_poner_categoria · prueba: supabase/staging/sql/20261226_a7r6lw_lse1a_empresa_prueba.sql
 -- cambia: export_gestoria_mensual · prueba: supabase/staging/sql/20261226_a7r6lw_lse1a_empresa_prueba.sql
 -- cambia: close_month_balance · prueba: supabase/staging/sql/20261226_a7r6lw_lse1a_empresa_prueba.sql
+-- cambia: _documento_trabajador_puede · prueba: supabase/staging/sql/20261226_a7r6lw_lse1a_empresa_prueba.sql
+-- cambia: crear_enlace_inspeccion · prueba: supabase/staging/sql/20261226_a7r6lw_lse1a_empresa_prueba.sql
+-- cambia: revocar_enlace_inspeccion · prueba: supabase/staging/sql/20261226_a7r6lw_lse1a_empresa_prueba.sql
+-- cambia: registro_jornada_enlace · prueba: supabase/staging/sql/20261226_a7r6lw_lse1a_empresa_prueba.sql
 -- cambia: firma_registro_mes_pedir · prueba: supabase/staging/sql/20261226_a7r6lw_lse1a_empresa_prueba.sql
 -- cambia: location_labor_cost · prueba: supabase/staging/sql/20261226_a7r6lw_lse1a_empresa_prueba.sql
 -- cambia: companeros_de_trabajo · prueba: supabase/staging/sql/20261226_a7r6lw_lse1a_empresa_prueba.sql
@@ -73,8 +77,8 @@ create or replace function public._lab_empresa_unica(p_account uuid) returns uui
   language sql stable security definer set search_path = public as $$
   select (array_agg(c.id))[1] from public.company c where c.account_id = p_account and c.is_active having count(*) = 1
 $$;
-revoke execute on function public._lab_empresa_unica(uuid) from public, anon;
-grant execute on function public._lab_empresa_unica(uuid) to authenticated, service_role;
+revoke execute on function public._lab_empresa_unica(uuid) from public, anon, authenticated;
+grant execute on function public._lab_empresa_unica(uuid) to service_role;
 
 -- ¿Ve esta persona los datos de esa empresa? Sin límites, o con acceso a todas, o la empresa está entre las suyas.
 -- Con límite de empresas, una fila SIN empresa NO se ve (al revés que en conta_linea).
@@ -111,6 +115,7 @@ create or replace function public._acc_ve_empresa_de(p_employee uuid) returns bo
   language sql stable security definer set search_path = public as $$
   select p_employee is null or public._acc_libre()
       or public._acc_ve_empresa((select e.company_id from public.employees e where e.id = p_employee))
+      or exists (select 1 from public.user_profiles up where up.user_id = auth.uid() and up.employee_id = p_employee and up.active)
 $$;
 revoke execute on function public._acc_ve_empresa_de(uuid) from public, anon;
 grant execute on function public._acc_ve_empresa_de(uuid) to authenticated, service_role;
@@ -299,7 +304,7 @@ declare t text;
 begin
   foreach t in array array['clock_entries','clock_entry_audit','clock_correction_request','vacations','documents','employee_availability',
                            'employee_formations','employee_notifications','monthly_balance_closures','registro_jornada_firma',
-                           'course_assignment','course_attempt','training_notice','clockout_reminder_log','training_path_progress'] loop
+                           'course_assignment','course_attempt','training_notice','clockout_reminder_log','training_path_progress','registro_jornada_enlace'] loop
     execute format('drop policy if exists acc_empresa on public.%I', t);
     execute format($f$create policy acc_empresa on public.%I as restrictive for all to authenticated
       using ((select public._acc_libre()) or public._acc_ve_empresa_de(employee_id))
@@ -344,7 +349,7 @@ begin
       -- Las nóminas del mes de UNA empresa: las suyas, y las sin empresa solo si la cuenta tiene una sola.
       ('public.fuente_nominas_mes_v1(uuid,date)',
        'where p.account_id = v_cuenta',
-       'where p.account_id = v_cuenta and (p.company_id = p_empresa or (p.company_id is null and v_una))', 1),
+       'where p.account_id = v_cuenta and (p.company_id = p_empresa or p.company_id is null)', 1),
       ('public.conta_cierre_bloque_laboral(uuid,date)',
        'where c.account_id = v_acc and c.period_year = extract(year from v_ini)',
        'where c.account_id = v_acc and (c.company_id = p_company or (c.company_id is null and public._lab_empresa_unica(v_acc) is not null)) and c.period_year = extract(year from v_ini)', 1),
@@ -408,6 +413,35 @@ begin
        'select public.current_user_is_admin_of(p_account_id)',
        'select (public.current_user_is_admin_of(p_account_id) and public.current_user_ve_persona(p_employee_id, p_account_id))', 1),
       -- Formación por cuenta: solo los trabajadores de las empresas que ve.
+      -- B3 (revisión): con empresa en la nómina manda la empresa; el criterio antiguo por local queda para las nóminas sin empresa.
+      ('public.fuente_nominas_mes_v1(uuid,date)',
+       'and (e.location_id = any(coalesce(v_locales, ''{}''::uuid[])) or (e.location_id is null and v_una))',
+       'and (p.company_id = p_empresa or (p.company_id is null and (e.location_id = any(coalesce(v_locales, ''{}''::uuid[])) or (e.location_id is null and v_una))))', 1),
+      -- B1 (revisión): los PDF de nóminas y contratos (bucket employee-documents) también por empresa.
+      ('public._documento_trabajador_puede(text,boolean)',
+       'if p_escribir then return public.current_user_is_admin_of(v_cuenta); end if;',
+       'if p_escribir then return public.current_user_is_admin_of(v_cuenta) and public._acc_ve_empresa_de(v_emp); end if;', 1),
+      ('public._documento_trabajador_puede(text,boolean)',
+       'return public.current_user_is_admin_of(v_cuenta) or public.current_user_is_employee(v_emp, v_cuenta);',
+       'return (public.current_user_is_admin_of(v_cuenta) and public._acc_ve_empresa_de(v_emp)) or public.current_user_is_employee(v_emp, v_cuenta);', 1),
+      ('public._documento_trabajador_puede(text,boolean)',
+       '-- L1a: la bandeja de nóminas, solo el administrador (lee y escribe).',
+       '-- L1a: la bandeja de nóminas, solo el administrador (lee y escribe). LSE1a: con límite de empresas, solo los archivos de las suyas.' || chr(10) || '    if not (public._acc_libre() or public._acc_todas()) and not exists (select 1 from public.payroll_inbox pi where pi.account_id = v_cuenta and pi.file_path = p_name and public._acc_ve_empresa(pi.company_id)) then return false; end if;', 1),
+      -- B2 (revisión): el enlace para la Inspección, solo de trabajadores de las empresas que lleva.
+      ('public.crear_enlace_inspeccion(uuid,date,date,integer)',
+       'if v_acct is null or not public.current_user_is_admin_of(v_acct) then',
+       'if v_acct is null or not public.current_user_is_admin_of(v_acct) or not public._acc_ve_empresa_de(p_employee_id) then', 1),
+      ('public.revocar_enlace_inspeccion(text)',
+       'if x.token is null or not public.current_user_is_admin_of(x.account_id) then',
+       'if x.token is null or not public.current_user_is_admin_of(x.account_id) or not public._acc_ve_empresa_de(x.employee_id) then', 1),
+      -- B4 (revisión): «Sin centro en Cegid» busca a la persona por NIF dentro de la empresa del lote.
+      ('public.lab_centros_del_lote(uuid)',
+       'from public.employees e where e.account_id = v_lote.account_id',
+       'from public.employees e where e.account_id = v_lote.account_id and e.company_id is not distinct from v_lote.company_id', 1),
+      -- I3 (revisión): encender o apagar la firma es de la cuenta entera: solo quien lleva todas las empresas.
+      ('public.firma_registro_mes_pedir(uuid,boolean)',
+       'if not public.current_user_is_admin_of(p_account_id) then',
+       'if not public.current_user_is_admin_of(p_account_id) or not (public._acc_libre() or public._acc_todas()) then', 1),
       ('public.training_compliance_matrix(uuid,uuid,boolean)',
        'from public.employees e', 'from (select x.* from public.employees x where public._acc_ve_empresa(x.company_id)) e', 1),
       ('public.training_course_summary(uuid)',

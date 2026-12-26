@@ -2,7 +2,7 @@
  "_que": "LSE1a \u00b7 contexto de producci\u00f3n medido en SOLO LECTURA el 26/12. Las tablas existen sin company_id; los objetos nuevos (_acc_ve_empresa, etc.) no existen; ve_persona existe con una sola firma y no la llama ning\u00fan cron. Nada de la tanda en el historial.",
  "medido": "2026-12-26T23:30Z",
  "tanda": {
-  "supabase/migrations/20261226T2300_a7r6lw_lse1a_trabajador_por_empresa.sql": "bdeaa7c3b17e1e4af2dfbcb2244b00dd"
+  "supabase/migrations/20261226T2300_a7r6lw_lse1a_trabajador_por_empresa.sql": "2013d2972244db5a8b56cebc68c6f08e"
  },
  "contexto": {
   "tablas": [
@@ -24,10 +24,10 @@
   "filas": {
    "public.employees": 38,
    "public.lab_cambio": 0,
-   "public.lab_centro_local": 0,
+   "public.lab_centro_local": 2,
    "public.lab_contrato": 31,
    "public.lab_contrato_condicion": 31,
-   "public.lab_import_lote": 0,
+   "public.lab_import_lote": 1,
    "public.lab_modelo_145": 0,
    "public.lab_persona": 19,
    "public.lab_persona_concepto": 60,
