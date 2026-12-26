@@ -960,6 +960,21 @@
         "pestana": "P. y G.",
         "ver": "listado",
         "chico": true
+       },
+       {
+        "id": "informeGrupo",
+        "etiqueta": "Informes del grupo",
+        "icono": "acumulados",
+        "ruta": "informe-del-grupo",
+        "prefijos": [
+         "informe-del-grupo"
+        ],
+        "soloAlguna": [
+         "asesoria",
+         "gestoria"
+        ],
+        "pestana": "Informes del grupo",
+        "chico": true
        }
       ]
      },
@@ -1427,6 +1442,21 @@
          "estimacion/cuenta-resultados"
         ],
         "pestana": "Cuenta de resultados"
+       },
+       {
+        "id": "informeGrupo",
+        "etiqueta": "Informes del grupo",
+        "icono": "acumulados",
+        "ruta": "informe-del-grupo",
+        "prefijos": [
+         "informe-del-grupo"
+        ],
+        "soloAlguna": [
+         "asesoria",
+         "gestoria"
+        ],
+        "pestana": "Informes del grupo",
+        "chico": true
        }
       ]
      },
@@ -2366,6 +2396,26 @@
          "despacho/semaforo-autonomos"
         ],
         "pestana": "Semáforo de autónomos"
+       },
+       {
+        "id": "gruposEmpresas",
+        "etiqueta": "Grupos de empresas",
+        "icono": "empresa",
+        "ruta": "despacho/grupos",
+        "prefijos": [
+         "despacho/grupos"
+        ],
+        "pestana": "Grupos de empresas"
+       },
+       {
+        "id": "gruposInformes",
+        "etiqueta": "Informes del grupo",
+        "icono": "acumulados",
+        "ruta": "despacho/grupos/informes",
+        "prefijos": [
+         "despacho/grupos/informes"
+        ],
+        "pestana": "Informes del grupo"
        }
       ]
      },
@@ -2508,17 +2558,17 @@
  },
  {
   "id": "crm",
-  "etiqueta": "CRM",
+  "etiqueta": "Nexo",
   "letra": "R",
-  "nombreErp10": "CRM",
+  "nombreErp10": "Nexo",
   "icono": "clientes",
   "pestanas": [
    {
     "id": "crm",
-    "etiqueta": "CRM",
+    "etiqueta": "Nexo",
     "grupos": [
      {
-      "titulo": "CRM",
+      "titulo": "Nexo",
       "botones": [
        {
         "id": "crm.hoy",
@@ -2528,7 +2578,7 @@
         "prefijos": [
          "crm/hoy"
         ],
-        "pestana": "CRM · Hoy"
+        "pestana": "Nexo · Hoy"
        },
        {
         "id": "crm.clientes",
@@ -2538,17 +2588,17 @@
         "prefijos": [
          "crm/clientes"
         ],
-        "pestana": "CRM · Clientes"
+        "pestana": "Nexo · Clientes"
        },
        {
         "id": "crm.bandeja",
-        "etiqueta": "Bandeja",
+        "etiqueta": "Conversaciones",
         "icono": "clientes",
         "ruta": "crm",
         "prefijos": [
          "crm"
         ],
-        "pestana": "CRM · Bandeja",
+        "pestana": "Nexo · Conversaciones",
         "exacto": true
        },
        {
@@ -2559,7 +2609,7 @@
         "prefijos": [
          "crm/tareas"
         ],
-        "pestana": "CRM · Tareas"
+        "pestana": "Nexo · Tareas"
        },
        {
         "id": "crm.embudos",
@@ -2571,17 +2621,17 @@
          "crm/constituciones",
          "crm/cobros"
         ],
-        "pestana": "CRM · Embudos"
+        "pestana": "Nexo · Embudos"
        },
        {
         "id": "crm.chat",
-        "etiqueta": "Chat",
+        "etiqueta": "Chat del equipo",
         "icono": "clientes",
         "ruta": "crm/chat",
         "prefijos": [
          "crm/chat"
         ],
-        "pestana": "CRM · Chat"
+        "pestana": "Nexo · Chat del equipo"
        },
        {
         "id": "crm.agentes",
@@ -2591,7 +2641,7 @@
         "prefijos": [
          "crm/agentes"
         ],
-        "pestana": "CRM · Agentes"
+        "pestana": "Nexo · Agentes"
        },
        {
         "id": "crm.indicadores",
@@ -2601,7 +2651,7 @@
         "prefijos": [
          "crm/indicadores"
         ],
-        "pestana": "CRM · Indicadores"
+        "pestana": "Nexo · Indicadores"
        },
        {
         "id": "crm.informes",
@@ -2611,17 +2661,17 @@
         "prefijos": [
          "crm/informes"
         ],
-        "pestana": "CRM · Informes"
+        "pestana": "Nexo · Informes"
        },
        {
         "id": "crm.equipo",
-        "etiqueta": "Equipo",
+        "etiqueta": "Personas del despacho",
         "icono": "clientes",
         "ruta": "crm/equipo",
         "prefijos": [
          "crm/equipo"
         ],
-        "pestana": "CRM · Equipo"
+        "pestana": "Nexo · Personas del despacho"
        },
        {
         "id": "crm.copiaBitrix",
@@ -2631,7 +2681,7 @@
         "prefijos": [
          "crm/copia-bitrix"
         ],
-        "pestana": "CRM · Copia de Bitrix24"
+        "pestana": "Nexo · Copia de Bitrix24"
        },
        {
         "id": "crm.responsablesBitrix",
@@ -2641,7 +2691,7 @@
         "prefijos": [
          "crm/responsables-bitrix"
         ],
-        "pestana": "CRM · Reparto y usuarios"
+        "pestana": "Nexo · Reparto y usuarios"
        },
        {
         "id": "crm.plantillas",
@@ -2651,7 +2701,7 @@
         "prefijos": [
          "crm/plantillas"
         ],
-        "pestana": "CRM · Plantillas"
+        "pestana": "Nexo · Plantillas"
        }
       ]
      }

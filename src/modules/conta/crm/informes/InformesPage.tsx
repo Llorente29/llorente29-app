@@ -107,8 +107,8 @@ export default function InformesPage() {
   if (objetos.data && objetos.data.length === 0) {
     return (
       <MarcoCrm actual="informes">
-        <Cabecera titulo="¿Cómo va el despacho?" />
-        <div className="crm-cuerpo"><Vacio icono={BarChart3} titulo="Aún no hay CRM en este despacho">Pon una plantilla en «Fichas y reglas» y vuelve aquí.</Vacio></div>
+        <Cabecera titulo="Informes" />
+        <div className="crm-cuerpo"><Vacio icono={BarChart3} titulo="Aún no hay Nexo en este despacho">Pon una plantilla en «Fichas y reglas» y vuelve aquí.</Vacio></div>
       </MarcoCrm>
     )
   }
@@ -122,7 +122,7 @@ export default function InformesPage() {
 
   return (
     <MarcoCrm actual="informes">
-      <Cabecera titulo="¿Cómo va el despacho?" sub={haceCuanto(qEmbudo.data?.calculado_at ?? qOrigen.data?.calculado_at ?? null, new Date())}
+      <Cabecera titulo="Informes" sub={haceCuanto(qEmbudo.data?.calculado_at ?? qOrigen.data?.calculado_at ?? null, new Date())}
         derecha={(
           <>
           {objetos.data && objetos.data.length > 1 && (

@@ -19,6 +19,7 @@
 // CW8 · El número inteligente de WhatsApp: las colas en la columna de vistas, por qué lleva cada conversación quien la
 // lleva, y «Pasar a…» otra cola o persona con una nota interna.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive, Building2, CheckCheck, CheckCircle2, ChevronDown, Clock, ExternalLink, Inbox, Mail, MailOpen, MessageCircle,
@@ -27,7 +28,7 @@ import {
 import * as canal from '@/modules/conta/crm/canal'
 import { nombresDeEtiqueta,
   colorAvatar, cuentas, espera, filtrar, horaCorta, horaLarga, iniciales, seLlevaFuera, sinCitar, VISTAS,
-  type FiltroCanal, type Vista,
+  canalDeLaDireccion, type FiltroCanal, type Vista,
 } from '@/modules/conta/crm/bandejaModelo'
 import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
 import { conFirma, firmaDe, SEPARADOR } from '@/modules/conta/crm/firmaModelo'
@@ -85,7 +86,16 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
     const v = new URLSearchParams(window.location.search).get('bandeja')
     return VISTAS.some((x) => x.clave === v) ? v as Vista : 'abiertas'
   })
-  const [canalF, setCanalF] = useState<FiltroCanal>('todo')
+  // 26/12 · El canal va en la dirección (?canal=whatsapp): la entrada «WhatsApp» del menú y el botón de aquí son lo mismo.
+  const { pathname, search } = useLocation()
+  const navegar = useNavigate()
+  const canalF = canalDeLaDireccion(search)
+  const setCanalF = (k: FiltroCanal) => {
+    const q = new URLSearchParams(search)
+    if (k === 'todo') q.delete('canal'); else q.set('canal', k)
+    const s = q.toString()
+    navegar(`${pathname}${s ? `?${s}` : ''}`, { replace: true })
+  }
   // Ficha v4 · ?busca=<nombre> abre la bandeja ya filtrada (el WhatsApp de una ficha sin conversación).
   const [busca, setBusca] = useState(() => new URLSearchParams(window.location.search).get('busca') ?? '')
   const [etiqueta, setEtiqueta] = useState<string | null>(null)
@@ -256,7 +266,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
     <>
       <div className={`bdj${abierta ? '' : ' sin-ficha'}`} data-abierta={abierta ? 'true' : 'false'}>
         <nav className="bdj-vistas" aria-label="Vistas de la bandeja">
-          <h2>Bandeja</h2>
+          <h2>Conversaciones</h2>
           <div className="bdj-canales" role="group" aria-label="Canal">
             {(['todo', 'correo', 'whatsapp'] as FiltroCanal[]).map((k) => (
               <button key={k} className="bdj-canal" aria-pressed={canalF === k} onClick={() => setCanalF(k)}>
@@ -264,46 +274,48 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
               </button>
             ))}
           </div>
-          {[VISTAS.slice(0, 4), VISTAS.slice(4, 6), VISTAS.slice(6)].map((grupo, i) => (
-            <div className="bdj-grupo" key={i}>
-              {i === 1 && <div className="bdj-grupo-titulo">Sin ficha</div>}
-              {grupo.map((v) => {
-                // Sin contestar y Por clasificar son colas de trabajo: su cifra es el total, en ámbar. Las demás, como
-                // en Gmail, cuentan las que quien mira no ha leído (y su nombre va en negrita).
-                const cola = v.clave === 'sin_contestar' || v.clave === 'por_clasificar'
-                const n = cola ? numeros[v.clave] : sinLeer[v.clave]
-                return (
-                  <button key={v.clave} className="bdj-vista" aria-current={vista === v.clave} data-sin-leer={sinLeer[v.clave] > 0}
-                    title={`${v.ayuda}${sinLeer[v.clave] ? ` · ${sinLeer[v.clave]} sin leer` : ''}`}
-                    onClick={() => { setVista(v.clave); setEtiqueta(null); setColaF(null) }}>
-                    {ICONOS_VISTA[v.clave]}<span>{v.nombre}</span>
-                    <span className="bdj-num" data-tono={cola && n ? 'duda' : !cola && n ? 'sin-leer' : undefined}>{n || ''}</span>
+          <div className="bdj-grupos">
+            {[VISTAS.slice(0, 4), VISTAS.slice(4, 6), VISTAS.slice(6)].map((grupo, i) => (
+              <div className="bdj-grupo" key={i}>
+                {i === 1 && <div className="bdj-grupo-titulo">Sin ficha</div>}
+                {grupo.map((v) => {
+                  // Sin contestar y Por clasificar son colas de trabajo: su cifra es el total, en ámbar. Las demás, como
+                  // en Gmail, cuentan las que quien mira no ha leído (y su nombre va en negrita).
+                  const cola = v.clave === 'sin_contestar' || v.clave === 'por_clasificar'
+                  const n = cola ? numeros[v.clave] : sinLeer[v.clave]
+                  return (
+                    <button key={v.clave} className="bdj-vista" aria-current={vista === v.clave} data-sin-leer={sinLeer[v.clave] > 0}
+                      title={`${v.ayuda}${sinLeer[v.clave] ? ` · ${sinLeer[v.clave]} sin leer` : ''}`}
+                      onClick={() => { setVista(v.clave); setEtiqueta(null); setColaF(null) }}>
+                      {ICONOS_VISTA[v.clave]}<span>{v.nombre}</span>
+                      <span className="bdj-num" data-tono={cola && n ? 'duda' : !cola && n ? 'sin-leer' : undefined}>{n || ''}</span>
+                    </button>
+                  )
+                })}
+              </div>
+            ))}
+            {etiquetas.length > 0 && (
+              <div className="bdj-grupo">
+                <div className="bdj-grupo-titulo">Etiquetas de Gmail</div>
+                {etiquetas.map((e) => (
+                  <button key={e} className="bdj-vista" aria-current={etiqueta === e} title={e} onClick={() => setEtiqueta(etiqueta === e ? null : e)}>
+                    <Tag size={ICONO} /><span>{nombreEtiqueta.get(e)}</span>
                   </button>
-                )
-              })}
-            </div>
-          ))}
-          {etiquetas.length > 0 && (
-            <div className="bdj-grupo">
-              <div className="bdj-grupo-titulo">Etiquetas de Gmail</div>
-              {etiquetas.map((e) => (
-                <button key={e} className="bdj-vista" aria-current={etiqueta === e} title={e} onClick={() => setEtiqueta(etiqueta === e ? null : e)}>
-                  <Tag size={ICONO} /><span>{nombreEtiqueta.get(e)}</span>
-                </button>
-              ))}
-            </div>
-          )}
-          {colas.length > 0 && (
-            <div className="bdj-grupo">
-              <div className="bdj-grupo-titulo">Colas de WhatsApp</div>
-              {colas.map((q) => (
-                <button key={q.id} className="bdj-vista" aria-current={colaF === q.id} onClick={() => setColaF(colaF === q.id ? null : q.id)}>
-                  <MessageCircle size={ICONO} /><span>{q.nombre}</span>
-                  <span className="bdj-num">{lista.filter((c) => c.estado !== 'cerrada' && reparto.get(c.id)?.cola_id === q.id).length || ''}</span>
-                </button>
-              ))}
-            </div>
-          )}
+                ))}
+              </div>
+            )}
+            {colas.length > 0 && (
+              <div className="bdj-grupo">
+                <div className="bdj-grupo-titulo">Colas de WhatsApp</div>
+                {colas.map((q) => (
+                  <button key={q.id} className="bdj-vista" aria-current={colaF === q.id} onClick={() => setColaF(colaF === q.id ? null : q.id)}>
+                    <MessageCircle size={ICONO} /><span>{q.nombre}</span>
+                    <span className="bdj-num">{lista.filter((c) => c.estado !== 'cerrada' && reparto.get(c.id)?.cola_id === q.id).length || ''}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
           <div className="bdj-pie">
             {conectados.length === 0 && conProblema.length === 0 ? (
               <div className="bdj-estado-buzon"><span className="bdj-punto" data-tono="neutro" />Ningún correo conectado</div>
@@ -705,7 +717,7 @@ function Conversacion(props: {
         ) : !c.registro_id ? (
           <div className="bdj-aviso" data-tono="info">
             {c.cliente_nombre ? `Es ${c.cliente_nombre}, cliente del despacho. ` : 'Quien escribe aún no tiene ficha. '}
-            Para contestar desde el CRM, crea su ficha o pégalo a una (a la derecha). Así la respuesta queda en su historial.
+            Para contestar desde Nexo, crea su ficha o pégalo a una (a la derecha). Así la respuesta queda en su historial.
           </div>
         ) : (
           <>
@@ -752,7 +764,7 @@ function Conversacion(props: {
               <div className="bdj-firma vacia">
                 Sin firma del despacho.{' '}
                 {firmaQ.data?.puedo ? <button type="button" className="bdj-enlace" onClick={alAjustes}>Ponerla en Ajustes del correo</button>
-                  : 'La pone quien puede cambiar los ajustes del CRM.'}
+                  : 'La pone quien puede cambiar los ajustes de Nexo.'}
               </div>
             ))}
             <div className="bdj-responder-pie">
@@ -887,7 +899,7 @@ function PanelFicha({ cuenta, c, hacer, ocupado, nombreDe, alAbrirFicha }: {
         <div className="bdj-sub" style={{ fontSize: 'var(--s-t-s)', color: 'var(--s-apoyo)' }}>{c.contacto}</div>
       </div>
       <div className="bdj-aviso" data-tono={c.cliente_nombre ? 'ok' : undefined}>
-        {c.cliente_nombre ? 'Ya es cliente del despacho, pero no tiene ficha en el CRM.' : '¿Quién es? Decide qué hacer con lo que escribe.'}
+        {c.cliente_nombre ? 'Ya es cliente del despacho, pero no tiene ficha en Nexo.' : '¿Quién es? Decide qué hacer con lo que escribe.'}
       </div>
       <div className="bdj-pila">
         <button className="bdj-boton principal" disabled={ocupado} onClick={() => void hacer(() => canal.clasificar(c.id, 'prospecto'))}>

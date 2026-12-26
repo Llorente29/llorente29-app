@@ -1,17 +1,18 @@
 // src/modules/conta/crm/menu.ts
 //
-// CRM07 (Julio, 12/12) · El CRM en el menú, solo para quien lo tiene encendido.
+// CRM07 (Julio, 12/12) · El CRM en el menú: quién lo ve.
 //
 // POR PERSONA, como el «aspecto nuevo» (piel/aspecto.ts): va en el PERFIL de la persona (user_metadata de su usuario,
 // `sumied_crm`), no en feature_flags (que es de la cuenta: Julio entra en la de QBO y QBO aún no lo tiene que ver) ni en
 // conta_user_pref (pediría una columna y SQL). Sigue a la persona de un ordenador a otro y en todas sus cuentas; nadie
 // más lo ve; no hace falta tanda.
 //
-//   · Apagado de fábrica para todos.
-//   · Se enciende entrando una vez por `…/conta/crm?crm=encendido` (queda guardado en el perfil) y se apaga con
+//   · De fábrica: encendido en las cuentas de despacho (las que llevan clientes) y apagado en las demás (Julio, 26/12;
+//     hasta entonces, apagado para todos). Quien lo ha encendido o apagado a propósito se queda como lo dejó.
+//   · A mano se enciende entrando una vez por `…/conta/crm?crm=encendido` (queda guardado en el perfil) y se apaga con
 //     `?crm=apagado`. Las rutas del CRM siguen montadas siempre y las protege la RLS: esto solo decide si sale en el menú.
-//   · El nombre que se ve sale de MARCA_CRM (decisión de Julio, 12/12: el CRM podrá llevar marca propia). Hoy, «CRM»;
-//     cuando haya marca, se cambia aquí (o pasa a leerse de un ajuste) y cambia en los dos marcos a la vez.
+//   · El nombre que se ve sale de MARCA_CRM (decisión de Julio, 12/12: el CRM podrá llevar marca propia). Desde el 26/12 se
+//     llama Nexo; se cambia aquí y cambia en todos los menús a la vez. Las direcciones siguen siendo `crm`.
 //
 // Núcleo puro: se prueba sin base ni navegador (tests/unit/modules/conta/crm/menu.test.ts).
 
@@ -24,11 +25,11 @@ export const CLAVE_NAVEGADOR_CRM = 'sumied.crm'
 /** El parámetro de la dirección que lo enciende (`encendido`) o lo apaga (`apagado`). */
 export const PARAMETRO_CRM = 'crm'
 
-/** De fábrica, para todos: apagado (Julio, 12/12: nadie más ve cambios hasta que él lo decida). */
-export const CRM_DE_FABRICA: EstadoCrm = 'apagado'
+/** De fábrica, según la cuenta: encendido si lleva clientes (un despacho); si no, apagado (Julio, 26/12). */
+export const crmDeFabrica = (despacho: boolean): EstadoCrm => (despacho ? 'encendido' : 'apagado')
 
 /** El nombre del CRM en el menú. Un solo sitio para la marca. */
-export const MARCA_CRM = { nombre: 'CRM', letra: 'R' } as const
+export const MARCA_CRM = { nombre: 'Nexo', letra: 'R' } as const
 
 const esEstado = (v: unknown): v is EstadoCrm => v === 'encendido' || v === 'apagado'
 
@@ -38,12 +39,12 @@ export function crmDeLaDireccion(search: string): EstadoCrm | null {
   return esEstado(v) ? v : null
 }
 
-/** Lo que vale: manda la dirección (y se guarda); luego el perfil; si no dice nada, este navegador; si no, de fábrica. */
-export function crmQueVale({ direccion, perfil, navegador }: { direccion: unknown; perfil: unknown; navegador: unknown }): EstadoCrm {
+/** Lo que ha dicho la persona: manda la dirección (y se guarda); luego el perfil; luego este navegador. null: nada, vale lo de fábrica. */
+export function crmQueVale({ direccion, perfil, navegador }: { direccion: unknown; perfil: unknown; navegador: unknown }): EstadoCrm | null {
   if (esEstado(direccion)) return direccion
   if (esEstado(perfil)) return perfil
   if (esEstado(navegador)) return navegador
-  return CRM_DE_FABRICA
+  return null
 }
 
 /** Una página del CRM en el menú. Las rutas, relativas al módulo de contabilidad (las de module.tsx). */
@@ -62,13 +63,13 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   { id: 'hoy', etiqueta: 'Hoy', ruta: 'crm/hoy', prefijos: ['crm/hoy'] },
   // CRM22 · La lista de clientes (módulo 3, Fichas): una fila por cliente con su estado estimado.
   { id: 'clientes', etiqueta: 'Clientes', ruta: 'crm/clientes', prefijos: ['crm/clientes'] },
-  { id: 'bandeja', etiqueta: 'Bandeja', ruta: 'crm', prefijos: ['crm'], exacto: true },
+  { id: 'bandeja', etiqueta: 'Conversaciones', ruta: 'crm', prefijos: ['crm'], exacto: true },
   { id: 'tareas', etiqueta: 'Tareas', ruta: 'crm/tareas', prefijos: ['crm/tareas'] },
   // EMB1 · Los embudos juntos, uno por pestaña: Constituciones (CIR1) y Cobros (C7a, con la cobranza de fin de mes en sus
   // ajustes). Las direcciones de antes, crm/constituciones y crm/cobros, llevan a su pestaña.
   { id: 'embudos', etiqueta: 'Embudos', ruta: 'crm/embudos', prefijos: ['crm/embudos', 'crm/constituciones', 'crm/cobros'] },
   // CRM20 · El chat interno del equipo (directos, grupos y departamentos), con el espacio de cada departamento.
-  { id: 'chat', etiqueta: 'Chat', ruta: 'crm/chat', prefijos: ['crm/chat'] },
+  { id: 'chat', etiqueta: 'Chat del equipo', ruta: 'crm/chat', prefijos: ['crm/chat'] },
   // IAN4 · Agentes: preguntar lo que sea del despacho y pedir informes, sin salir de Sumied.
   { id: 'agentes', etiqueta: 'Agentes', ruta: 'crm/agentes', prefijos: ['crm/agentes'] },
   // La misma pantalla que Bandeja, en su otra pestaña: no es dueña de ninguna dirección (se marca Bandeja).
@@ -78,7 +79,7 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   // IND0 · Dirección › Indicadores: el panel del primer año (docs/conta/despacho/indicadores_diseno_v2.md §5.2).
   { id: 'indicadores', etiqueta: 'Indicadores', ruta: 'crm/indicadores', prefijos: ['crm/indicadores'] },
   { id: 'informes', etiqueta: 'Informes', ruta: 'crm/informes', prefijos: ['crm/informes'] },
-  { id: 'equipo', etiqueta: 'Equipo', ruta: 'crm/equipo', prefijos: ['crm/equipo'] },
+  { id: 'equipo', etiqueta: 'Personas del despacho', ruta: 'crm/equipo', prefijos: ['crm/equipo'] },
   { id: 'copiaBitrix', etiqueta: 'Copia de Bitrix24', ruta: 'crm/copia-bitrix', prefijos: ['crm/copia-bitrix'] },
   // CRMREP · Por qué las tareas salen sin responsable y cómo se arregla: el reparto, crear e invitar usuarios y unir
   // duplicados. Sale en el menú como «Reparto y usuarios».

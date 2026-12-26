@@ -29,7 +29,7 @@ export default function SeccionRenta({ ctx }: { ctx: ContextoFicha }) {
   const abrir = <Link className="eq-boton eq-boton-accion" to={mesa}>{textoBoton}</Link>
 
   if (puedoQ.isError) return <Tarjeta titulo="Renta" etiqueta="Rentas del cliente"><div className="ftr-aviso" role="alert">No se ha podido leer la renta: {(puedoQ.error as Error).message}</div></Tarjeta>
-  if (puedoQ.data === false) return <Tarjeta titulo="Renta" etiqueta="Rentas del cliente"><p>Solo la ve quien lleva Renta. Te lo puede dar un administrador en CRM, Equipo.</p></Tarjeta>
+  if (puedoQ.data === false) return <Tarjeta titulo="Renta" etiqueta="Rentas del cliente"><p>Solo la ve quien lleva Renta. Te lo puede dar un administrador en Nexo, Equipo.</p></Tarjeta>
   if (puedoQ.isPending || q.isLoading) return <Tarjeta titulo="Renta" etiqueta="Rentas del cliente"><Esqueleto filas={3} /></Tarjeta>
   if (q.isError) return <Tarjeta titulo="Renta" etiqueta="Rentas del cliente"><div className="ftr-aviso" role="alert">No se ha podido leer la renta: {(q.error as Error).message}</div></Tarjeta>
   return (

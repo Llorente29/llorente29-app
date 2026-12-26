@@ -49,7 +49,7 @@ export default function PasoRepetidos({ cuenta, lista, alCambiar }: { cuenta: st
   return (
     <section className="mnt-seccion" aria-labelledby="mnt-t0">
       <h2 id="mnt-t0">Repetidos</h2>
-      <p className="mnt-ayuda">La misma persona sale dos veces. Únelas antes de montar: lo del CRM (tareas, fichas, clientes y su ficha del equipo) pasa a la que se queda. Sus accesos y sus usuarios no se tocan.</p>
+      <p className="mnt-ayuda">La misma persona sale dos veces. Únelas antes de montar: lo de Nexo (tareas, fichas, clientes y su ficha del equipo) pasa a la que se queda. Sus accesos y sus usuarios no se tocan.</p>
       {error && <p className="eq-error" role="alert">No se ha unido: {error}</p>}
       {hechos.map((h) => (
         <p key={h.clave} className="eq-hecho" role="status"><CheckCircle2 size={16} aria-hidden /><span>{h.frase}</span>

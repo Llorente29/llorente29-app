@@ -153,8 +153,8 @@ export default function AgentesPage() {
               )}
             </div>
 
-            <aside className="agt-antes" aria-label="Preguntas de antes">
-              <h2>Preguntas de antes</h2>
+            <aside className="agt-antes" aria-label="Historial">
+              <h2>Historial</h2>
               {antes.isPending && <p className="agt-nota">Leyendo…</p>}
               {antes.error && <p className="agt-aviso agt-mal" role="alert">{antes.error.message}</p>}
               {antes.data && !charlas.length && <p className="agt-nota">Aquí quedan las tuyas. Solo las ves tú.</p>}

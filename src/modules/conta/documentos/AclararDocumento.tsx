@@ -27,6 +27,9 @@ import {
   leerLlegada, llegadaEliminable, porqueDeLlegada, porqueSinTecnicismos, llegadaEliminar, llegadaNoEsFactura, releerCorreoDeLlegada, subirPdfDeLlegada, subirPdfDelCorreo, urlDeLlegada,
 } from '@/modules/conta/services/documentosService'
 import { useLeer } from '@/modules/conta/libros/contexto'
+import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { usePideAlCliente } from '@/modules/conta/crm/useCrmEnElMenu'
+import { PedirAlCliente } from '@/modules/conta/nexo/pedir/PedirAlCliente'
 
 export function AclararDocumento({ fila, accountId, companyId, quien, alCerrar, alHecho, alSubirFactura }: {
   fila: FilaDocumento; accountId: string; companyId?: string | null; quien: string | null
@@ -36,6 +39,11 @@ export function AclararDocumento({ fila, accountId, companyId, quien, alCerrar, 
   const [error, setError] = useState<string | null>(null)
   const [papel, setPapel] = useState(false)
   const [eliminar, setEliminar] = useState(false)
+  // 26/12 · En un despacho, quien sabe qué es suele ser el cliente: se le pide por Nexo desde aquí.
+  const [pidiendo, setPidiendo] = useState(false)
+  const conNexo = usePideAlCliente()
+  const { empresas } = useEmpresas()
+  const empresa = empresas.find((e) => e.id === companyId) ?? null
   const pdf = useRef<HTMLInputElement>(null)
   const sinPdf = faltaElPdf(fila)
   const correo = esCorreoSinFactura(fila) && fila.correo ? fila.correo : null
@@ -56,10 +64,12 @@ export function AclararDocumento({ fila, accountId, companyId, quien, alCerrar, 
   }
 
   const titulo = llegada ? (fila.archivo || correo ? tituloDeLlegada(fila) : sinPdf ? 'Un documento sin PDF' : 'Un documento sin leer') : `${fila.proveedor.nombre ?? 'Una recepción'}${fila.numero ? ` · ${fila.numero}` : ''}`
+  const pedir = conNexo && empresa && <Boton variante="secundario" data-prueba="aclarar-pedir" onClick={() => setPidiendo(true)} disabled={!!ocupado}>Pedírselo al cliente</Boton>
   const acciones = llegada ? (
     <>
       {eliminable.datos?.puede && <Boton variante="secundario" onClick={() => setEliminar(true)} disabled={!!ocupado}>Eliminar</Boton>}
       <Boton variante="secundario" onClick={() => void hacer('no', () => llegadaNoEsFactura(fila.id, quien, fila.archivo))} disabled={!!ocupado}>{ocupado === 'no' ? 'Guardando…' : 'No es una factura'}</Boton>
+      {pedir}
       {correo ? (
         <>
           <Boton variante="secundario" icono="subir" onClick={() => pdf.current?.click()} disabled={!!ocupado}>{ocupado === 'pdf' ? 'Subiendo y leyendo…' : 'Subir el PDF a mano'}</Boton>
@@ -74,10 +84,18 @@ export function AclararDocumento({ fila, accountId, companyId, quien, alCerrar, 
   ) : (
     <>
       <Boton variante="secundario" onClick={() => setPapel(true)} disabled={!!ocupado}>Ver el albarán</Boton>
+      {pedir}
       <Boton variante="principal" icono="subir" onClick={alSubirFactura} disabled={!!ocupado}>Subir la factura</Boton>
     </>
   )
 
+  if (pidiendo && empresa) {
+    return (
+      <PedirAlCliente cuenta={accountId} empresaId={empresa.id} empresa={empresa.nombre} alCerrar={() => setPidiendo(false)}
+        que={llegada ? { tipo: 'documento', nombre: fila.archivo ?? correo?.asunto ?? null, fecha: fila.llego }
+          : { tipo: 'factura', proveedor: fila.proveedor.nombre ?? 'Sin proveedor', numero: fila.numero, importe: fila.total, fecha: fila.fecha }} />
+    )
+  }
   return (
     <>
       <Dialogo titulo={titulo} explicacion={(llegada ? (porque.datos ?? porqueSinTecnicismos(fila.porque)) : fila.porque) ?? 'Hay algo que aclarar.'} alCerrar={alCerrar} acciones={acciones}>

@@ -69,11 +69,14 @@ Rutas de pantalla (sin parámetro), con sus caminos. B = barra lateral, C = cint
 | estimacion/* (10 pantallas) | solo libro-ingresos | Ingresos / Gastos, Listados, Ficheros, Modelos | **solo 1 de 10** | entre ellas |
 | ajustes/sistema-diseno | — | — | — | nada (solo fuera de producción) |
 | alta | — | — | **no** | Cabecera, Selección de empresa, Inicio |
-| crm y sus 9 páginas de menú | CRM [crm] | sí | sí (si CRM encendido) | — |
+| crm y sus 9 páginas de menú | Nexo [crm] | sí | sí (de fábrica en un despacho; en las demás, si la persona lo enciende) | — |
 | crm/clientes/duplicados | — | — | **no** | Clientes del CRM, ficha («Unir con…») |
 | crm/clientes/importar | — | — | **no** | Clientes del CRM («Importar») |
 | crm/clientes/campos | — | — | **no** | **ninguno** |
 | despacho/notificaciones (NOT1) | Despacho › Certificados › Notificaciones | sí | sí | Inicio › Avisos, Fiscal › Hacienda, ficha del cliente y sus avisos |
+| despacho/grupos (GRE1) | Clientes › Grupos › Grupos de empresas; Despacho › Empresas | sí | sí | — |
+| despacho/grupos/informes (GRE1) | Clientes › Grupos › Informes del grupo; Despacho › Empresas | sí | sí | «Ver informes» de cada grupo |
+| informe-del-grupo (GRE1) | Contabilidad › Consultar › Informes del grupo | sí | sí (solo en un despacho) | — |
 | despacho/certificados | — | — | **no** | Notificaciones («Certificados y apoderamientos») y ficha del cliente |
 | renta (la mesa, REN3) | Renta › Declaraciones [renta] | sí | sí | Ficha del cliente › Renta; un aviso del CRM sobre una renta |
 | renta/ejemplos | Renta › Ejemplos inventados [renta] | sí | sí | La mesa, para quien no lleva Renta |

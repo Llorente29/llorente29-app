@@ -204,7 +204,8 @@ export function enQueDifieren(s: EmitidaSociedad & Pick<EmitidaSumied, 'nifHered
     mira(`IVA al ${tipo} %`, a?.cuota ?? 0, b?.cuota ?? 0, euros(a?.cuota ?? 0), euros(b?.cuota ?? 0))
   }
   mira('retención', s.retencion, r.retencion, euros(s.retencion), euros(r.retencion))
-  mira('n.º de factura', facturaComparable(s.factura), facturaComparable(r.factura), s.factura || 'sin número', r.factura || 'sin número')
+  // Sin número en ERP10, Sumied le pone el de su asiento: no es una diferencia.
+  if (r.factura.trim() || s.factura.trim() !== String(r.documento)) mira('n.º de factura', facturaComparable(s.factura), facturaComparable(r.factura), s.factura || 'sin número', r.factura || 'sin número')
   mira('fecha de la factura', s.fechaFactura ?? '', r.fechaFactura ?? '', dia(s.fechaFactura), dia(r.fechaFactura))
   mira('fecha del asiento', s.fecha ?? '', r.fecha ?? '', dia(s.fecha), dia(r.fecha))
   if (!(s.nifHeredado && !nifComparable(r.nif))) mira('NIF', nifComparable(s.nif), nifComparable(r.nif), s.nif.trim() || 'sin NIF', r.nif.trim() || 'sin NIF')

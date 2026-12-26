@@ -31,7 +31,7 @@ export function CaminoMotivo({ empresa, quien }: { empresa: string; quien: strin
       <div>
         <b>Según el motivo de la devolución</b>
         <p className="fp-apoyo">{encendido
-          ? 'Encendido: el recobro mira por qué devolvió el banco y, en la cobranza del CRM, sale la «Llamada guiada» con su guion.'
+          ? 'Encendido: el recobro mira por qué devolvió el banco y, en la cobranza de Nexo, sale la «Llamada guiada» con su guion.'
           : 'Apagado: todos los devueltos siguen el mismo camino.'}</p>
         <ul className="fp-apoyo">
           <li>{FRASE_DE_CAMINO.despiste}</li>

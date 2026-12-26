@@ -15,7 +15,7 @@ test('el equipo con cara, buscar y nadie escondido', async ({ page }, info) => {
   page.on('pageerror', (e) => errores.push(e.message))
   await entrarComo(page, CUENTA_A.email)
   await page.goto('/conta/crm/equipo')
-  await expect(page.getByRole('heading', { name: 'Equipo', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Personas del despacho', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText(/\d+ personas? en \d+ departamentos?; \d+ con acceso a Sumied y \d+ con foto\./)).toBeVisible({ timeout: 30_000 })
 
   const tarjetas = page.locator('.eq-tarjeta')

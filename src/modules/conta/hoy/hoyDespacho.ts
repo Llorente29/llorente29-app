@@ -10,6 +10,7 @@
 //
 // Un número que no se ha podido contar en una empresa es null: la suma no lo esconde, lo dice («sin contar en 2»).
 
+import type { NexoEmpresa } from './nexoHoy'
 import type { Pendientes } from '@/modules/conta/lib/cifrasLibro'
 import type { AvisoImpuesto } from '@/modules/conta/lib/plazosImpuestos'
 import type { HechoDesdeAyer } from '@/modules/conta/services/inicioService'
@@ -113,27 +114,33 @@ export function filasDeTrabajo(empresas: readonly EmpresaHoy[]): FilaTrabajoHoy[
   return filas
 }
 
-export interface ClienteHoy { id: string; nombre: string; total: number; que: string; clave: ClaveTrabajo }
+export interface ClienteHoy { id: string; nombre: string; total: number; que: string; clave: ClaveTrabajo | null; nexo: NexoEmpresa | null }
 
-/** «Clientes que necesitan algo de ti»: los que tienen algo, de más a menos, con lo que necesitan en una frase. */
-export function clientesConAlgo(empresas: readonly EmpresaHoy[]): { clientes: ClienteHoy[]; enOrden: number; sinContar: number } {
+/**
+ * «Clientes que necesitan algo de ti»: los que tienen algo, con lo que necesitan en una frase. Con Nexo (26/12), también quien
+ * ha escrito y espera respuesta y las tareas vencidas: primero quien espera, del que más; luego, de más cosas a menos.
+ */
+export function clientesConAlgo(empresas: readonly EmpresaHoy[], nexo: ReadonlyMap<string, NexoEmpresa> | null = null): { clientes: ClienteHoy[]; enOrden: number; sinContar: number } {
   const clientes: ClienteHoy[] = []
   let enOrden = 0, sinContar = 0
   for (const e of empresas) {
-    if (!e.pendientes) { sinContar++; continue }
-    const partes = TRABAJOS.filter((t) => !t.deLaCuenta)
+    const suyo = nexo?.get(e.id) ?? null
+    if (!e.pendientes) sinContar++
+    if (!e.pendientes && !suyo) continue
+    const partes = !e.pendientes ? [] : TRABAJOS.filter((t) => !t.deLaCuenta)
       .map((t) => ({ t, v: t.de(e.pendientes as Pendientes) }))
       .filter((x): x is { t: DefinicionTrabajo; v: number } => x.v !== null && x.v > 0)
-    if (partes.length === 0) { enOrden++; continue }
+    if (partes.length === 0 && !suyo) { enOrden++; continue }
     partes.sort((a, b) => b.v - a.v)
     const frases = partes.map((x) => x.t.titulo(x.v))
     clientes.push({
-      id: e.id, nombre: e.nombre, clave: partes[0].t.clave,
-      total: partes.reduce((s, x) => s + x.v, 0),
-      que: frases.length === 1 ? frases[0] : `${frases.slice(0, -1).join(', ')} y ${frases[frases.length - 1]}`,
+      id: e.id, nombre: e.nombre, clave: partes[0]?.t.clave ?? null, nexo: suyo,
+      total: partes.reduce((s, x) => s + x.v, 0) + (suyo ? suyo.esperan + suyo.vencidas : 0),
+      que: frases.length < 2 ? frases[0] ?? (e.pendientes ? 'Contabilidad en orden' : 'Contabilidad sin contar') : `${frases.slice(0, -1).join(', ')} y ${frases[frases.length - 1]}`,
     })
   }
-  clientes.sort((a, b) => b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'))
+  const espera = (c: ClienteHoy) => c.nexo?.desde ?? '9'
+  clientes.sort((a, b) => espera(a).localeCompare(espera(b)) || b.total - a.total || a.nombre.localeCompare(b.nombre, 'es'))
   return { clientes, enOrden, sinContar }
 }
 

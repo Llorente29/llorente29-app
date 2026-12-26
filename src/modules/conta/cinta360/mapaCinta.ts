@@ -11,11 +11,12 @@
 // Sin React a propósito: los iconos van por nombre (iconos.ts los resuelve), para que esto se lea y se pruebe solo.
 
 import { CONTA } from '@/config/navegacion'
+import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import type { Condicion } from '@/modules/conta/mapa/condiciones'
 
 /** El nombre de un icono de iconos.ts. */
 export type NombreIcono =
-  | 'casa' | 'gente' | 'embudo' | 'libro' | 'banco' | 'sello' | 'nomina' | 'carpeta' | 'regalo' | 'euro' | 'reloj' | 'mapa'
+  | 'casa' | 'gente' | 'embudo' | 'nexo' | 'libro' | 'banco' | 'sello' | 'nomina' | 'carpeta' | 'regalo' | 'euro' | 'reloj' | 'mapa'
   | 'campana' | 'buzon' | 'check' | 'mas' | 'grafica' | 'enviar' | 'nube' | 'firma' | 'llave' | 'portal' | 'chat' | 'cierre'
   | 'cursos' | 'empresa'
 
@@ -76,11 +77,12 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
   ] },
   { id: 'clientes', nombre: 'Clientes', icono: 'gente', grupos: [
     { titulo: 'Cartera', botones: [b('empresas', 'Empresas', 'empresa', R.despachoEmpresas), b('ficha', 'Ficha 360', 'carpeta', R.fichaCliente), b('alta', 'Alta', 'mas', R.alta)],
-      mas: [p('importarEmpresa', 'Importar una empresa', R.importarEmpresa), p('eliminarEmpresa', 'Eliminar una empresa', R.eliminarEmpresa)] },
+      mas: [p('importarEmpresa', 'Importar una empresa', R.importarEmpresa), p('eliminarEmpresa', 'Eliminar una empresa', R.eliminarEmpresa),
+        p('gruposEmpresas', 'Grupos de empresas', R.grupos), p('gruposInformes', 'Informes del grupo', R.gruposInformes)] },
     { titulo: 'Seguimiento', botones: [b('semaforo', 'Semáforo', 'check', 'despacho/semaforo-autonomos'), s(b('impuestosClientes', 'Sus impuestos', 'sello', `${R.impuestos}/clientes`))] },
     { titulo: 'Portal del cliente', botones: [b('portal', 'Portal', 'portal', null), b('invitar', 'Invitar', 'enviar', null)] },
   ] },
-  { id: 'crm', nombre: 'CRM', icono: 'embudo', grupos: [
+  { id: 'crm', nombre: MARCA_CRM.nombre, icono: 'nexo', grupos: [
     // Julio, 20/12: «el CRM está como dividido por sitios». Todo lo del CRM, aquí y solo aquí.
     { titulo: 'Hoy', botones: [b('hoy', 'Hoy', 'casa', 'crm/hoy'), b('bandeja', 'Bandeja', 'buzon', 'crm'), b('tareas', 'Tareas', 'check', 'crm/tareas'), b('agentes', 'Agentes', 'chat', 'crm/agentes')] },
     { titulo: 'Clientes', botones: [b('clientes', 'Clientes', 'gente', 'crm/clientes'), b('constituciones', 'Constituciones', 'empresa', 'crm/embudos?embudo=constituciones')], mas: [f('importar', 'Importar clientes', 'crm/clientes/importar'), f('duplicados', 'Duplicados', 'crm/clientes/duplicados')] },
@@ -98,7 +100,7 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
         s(b('pyg', 'P. y G.', 'grafica', libro('balances', 'pyg'))), b('resultados', 'Resultados', 'grafica', R.analisis)],
       mas: [p('acumulados', 'Acumulados', libro('mayor', 'acumulados')), p('balanceDetallado', 'Balance detallado', `${libro('balances', 'balance')}?ver=detallado`),
         p('balanceListado', 'Balance en listado', `${libro('balances', 'balance')}?ver=listado`), p('pygDetallado', 'P. y G. detallado', `${libro('balances', 'pyg')}?ver=detallado`),
-        p('pygListado', 'P. y G. en listado', `${libro('balances', 'pyg')}?ver=listado`), p('ecpn', 'Cambios en el patrimonio neto', libro('balances', 'ecpn'))] },
+        p('pygListado', 'P. y G. en listado', `${libro('balances', 'pyg')}?ver=listado`), p('ecpn', 'Cambios en el patrimonio neto', libro('balances', 'ecpn')), p('informeGrupo', 'Informes del grupo', R.informeGrupo)] },
     { titulo: 'Registro de IVA', solo: 'plan_general', botones: [s(b('libroIva', 'Libro de IVA', 'sello', libro('registro', 'libro-iva')))],
       mas: [p('registroExpedidas', 'Facturas expedidas', libro('registro', 'expedidas')), p('registroRecibidas', 'Facturas recibidas', libro('registro', 'recibidas')),
         p('retenciones', 'Retenciones', libro('registro', 'retenciones')), p('suplidos', 'Suplidos', libro('registro', 'suplidos')), p('aeat', 'Formato de Hacienda', libro('registro', 'formato-aeat'))] },
@@ -112,7 +114,7 @@ export const MODULOS_CINTA: readonly ModuloCinta[] = [
     { titulo: 'Libros', solo: 'estimacion',
       botones: [b('estIngresos', 'Ingresos', 'libro', R.estLibroIngresos), b('estGastos', 'Gastos', 'libro', R.estLibroGastos), b('estResultados', 'Resultados', 'grafica', R.estCuentaResultados)],
       mas: [p('estLibroIva', 'Libro de IVA', R.estLibroIva), p('estLibroBienes', 'Bienes de inversión', R.estLibroBienes), p('estRegistroVentas', 'Registro de ventas e ingresos', R.estRegistroVentas),
-        p('estRegistroCompras', 'Registro de compras y gastos', R.estRegistroCompras), p('estSuplidos', 'Suplidos', R.estSuplidos)] },
+        p('estRegistroCompras', 'Registro de compras y gastos', R.estRegistroCompras), p('estSuplidos', 'Suplidos', R.estSuplidos), p('estInformeGrupo', 'Informes del grupo', R.informeGrupo)] },
     { titulo: 'Fichas', solo: 'estimacion', botones: [b('estInmovilizado', 'Inmovilizado', 'empresa', R.estInmovilizado)],
       mas: [p('estGruposIngresos', 'Grupos de ingresos', R.estGruposIngresos), p('estGruposGastos', 'Grupos de gastos', R.estGruposGastos)] },
     { titulo: 'Traer datos', botones: [b('documentos', 'Documentos', 'nube', R.puerta)],

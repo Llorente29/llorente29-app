@@ -14,8 +14,10 @@ import { leerProrrataEmpresa } from '@/modules/conta/services/prorrataService'
 import { cuentaDeLaRetencion } from '@/modules/conta/lib/cuentaDeLaRetencion'
 import { hojaDelProveedor, siguienteLibre } from '@/modules/conta/lib/planEmpresa'
 import { leerNoDeducibles, type IvaNoDeducible } from '@/modules/conta/services/ivaNoDeducibleService'
+import { ivaDudosoDe } from '@/modules/conta/services/esperaFacturaService'
 import { porQueNoDeducible } from '@/modules/conta/lib/ivaNoDeducible'
 import { pctDeducibleDeLaFactura } from '@/modules/conta/lib/ivaDeducible'
+import { deSeisEnSeis } from '@/modules/conta/lib/deSeisEnSeis'
 import { laQueVale, pctDeducibleConPredefinida, razonDeLaPredefinida, serieDelAsiento, type Predefinida } from '@/modules/conta/lib/predefinidas'
 import { predefinidaPorDefecto } from '@/modules/conta/services/predefinidasService'
 import { aplicarAsientoAMano, aplicarDatosDeLineas, aplicarReparto, conSuplidos, cuentaDelReparto, lineasYCuotas, type LineaConCanal } from '@/modules/conta/lib/recibidaGuardada'
@@ -340,7 +342,7 @@ async function fechaEnLaBase(companyId: string, fecha: string, cache: Map<string
 
 async function facturasDeProveedor(accountId: string, companyId: string, desde: string, hasta: string, ctx: ContextoLibro, r: ResultadoProponer,
   quien: string | null, abierto: (f: string) => boolean, soloFactura?: string, ver?: (p: Propuesta) => void, localPropuesto?: string | null,
-  sobre?: (f: Fila) => Fila) {
+  sobre?: (f: Fila) => Fila, soloEstas?: ReadonlySet<string>) {
   // ── Facturas de proveedor aprobadas, sin asiento (regla 8) ──
   // D03 · 0790: lo que guarda la ficha (el gasto repartido y el asiento a mano). Mientras
   // la base no lo tenga (staging antes de aplicarla), se lee lo de siempre.
@@ -379,7 +381,8 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
   // K13r · 0950: el % de prorrata de la empresa (vacío: sin prorrata). Sin la columna (antes de aplicarla), sin prorrata.
   const prorrataEmpresa = await prorrataDeLaEmpresa(accountId, companyId)
   // «Cómo se apunta» (ver) enseña la propuesta aunque ya tenga asiento; al proponer, las que lo tienen ya estaban.
-  const facturas = ver ? leidas : await sinAsientoVivo(companyId, 'supplier_invoice', leidas, r)
+  // TIEMPOS (26/12) · En bloque, solo las que se piden (soloEstas): las ya contabilizadas del periodo no se miran para tirarlas luego.
+  const facturas = ver ? leidas.filter((f) => !soloEstas || soloEstas.has(String(f.id))) : await sinAsientoVivo(companyId, 'supplier_invoice', leidas, r)
   const socioPorProveedor = new Set<string>()
   const partyPorProveedor = new Map<string, string>()
   for (const x of socios) if (x.role === 'supplier' && x.supplier_id) partyPorProveedor.set(String(x.supplier_id), String(x.party_id))
@@ -393,8 +396,40 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
   // D07 · El porqué de cada IVA no deducible (0850), para decirlo en su asiento.
   const idsNd = facturas.filter((f) => f.vat_non_deductible === true).map((f) => String(f.id))
   const noDeducibles = idsNd.length ? await leerNoDeducibles(accountId, idsNd).catch(() => new Map<string, IvaNoDeducible>()) : new Map<string, IvaNoDeducible>()
+  // IVA1 · Las que parecen un regalo, un restaurante… y nadie ha dicho si su IVA se deduce: con aviso, para que ni el lote ni nada las valide solo.
+  const ivaDudoso = await ivaDudosoDe(companyId, facturas.filter((f) => f.vat_non_deductible !== true).map((f) => String(f.id)))
   const aprendido = new Map<string, Fila | null>()
   const fechasBase = new Map<string, Promise<FechaDeLaBase | null>>()
+  const propuestos = new Map<string, Fila | null>()
+  // Lo que da por cuenta de gasto la ficha del proveedor, la propia factura o la predefinida, sin preguntar a la base.
+  const pred = laQueVale(ctx.predefinidaRecibidas ? [ctx.predefinidaRecibidas] : null, 'recibidas')
+  const gastoDeFicha = (f: Fila): string | null => {
+    const tipo = (f.supplier as Fila | null)?.expense_category_id
+    return (ctx.enlace('supplier', String(f.supplier_id), 'gasto') ?? (tipo ? ctx.enlace('expense_category', String(tipo), 'principal') : null))
+      // S01b · Un proveedor recién dado de alta desde la factura no tiene tipo de gasto ni historia:
+      // la cuenta elegida y guardada en la propia factura (su reparto, 0790) es su gasto. Sin esto se
+      // quedaba en «le falta el tipo de gasto» aunque la ficha de la factura ya lo dijera.
+      || cuentaDelReparto((f.supplier_invoice_expense ?? []) as Fila[])
+  }
+  const leerAprendido = async (sup: string) => {
+    if (!aprendido.has(sup)) aprendido.set(sup, await rpc<Fila>('conta_gasto_aprendido', { p_company: companyId, p_supplier: sup }).catch(() => null))
+    return aprendido.get(sup) ?? null
+  }
+  const leerPropuesto = async (sup: string, id: string) => {
+    if (!propuestos.has(id)) propuestos.set(id, await rpc<Fila>('conta_gasto_propuesto', { p_company: companyId, p_supplier: sup, p_invoice: id }).catch(() => null))
+    return propuestos.get(id) ?? null
+  }
+  // TIEMPOS (26/12) · Lo que hay que preguntar a la base se pregunta antes y a la vez, de seis en seis. El bucle de abajo lo hacía factura a
+  // factura: con 50 pendientes, Facturas recibidas y Revisar pasaban de 25 s. Aquí no se decide nada: si una lectura falla, el bucle lo dice.
+  if (!soloFactura) {
+    const deAqui = facturas.filter((f) => !deLiquidacion.has(String(f.id)))
+    const sinGasto = deAqui.filter((f) => f.supplier_id && !(gastoDeFicha(f) || pred.subcuenta) && (ver || ctx.enlace('supplier', String(f.supplier_id), 'principal')))
+    await deSeisEnSeis([
+      ...new Set(deAqui.filter((f) => !s(f.deduct_from)).map((f) => s(f.accounting_date) ?? String(f.invoice_date))),
+    ].map((fecha) => () => fechaEnLaBase(companyId, fecha, fechasBase)))
+    await deSeisEnSeis([...new Set(sinGasto.map((f) => String(f.supplier_id)))].map((sup) => () => leerAprendido(sup)))
+    if (ver) await deSeisEnSeis(sinGasto.filter((f) => !aprendido.get(String(f.supplier_id))?.cuenta).map((f) => () => leerPropuesto(String(f.supplier_id), String(f.id))))
+  }
   for (const f of facturas) {
     if (deLiquidacion.has(String(f.id))) continue
     const sup = String(f.supplier_id); const prov = (f.supplier ?? {}) as Fila
@@ -444,14 +479,9 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
       fecha = fp.fecha
     }
     let cuentaProv = ctx.enlace('supplier', sup, 'principal')
-    let gasto = ctx.enlace('supplier', sup, 'gasto') ?? (prov.expense_category_id ? ctx.enlace('expense_category', String(prov.expense_category_id), 'principal') : null)
-    // S01b · Un proveedor recién dado de alta desde la factura no tiene tipo de gasto ni historia:
-    // la cuenta elegida y guardada en la propia factura (su reparto, 0790) es su gasto. Sin esto se
-    // quedaba en «le falta el tipo de gasto» aunque la ficha de la factura ya lo dijera.
-    if (!gasto) gasto = cuentaDelReparto((f.supplier_invoice_expense ?? []) as Fila[])
+    let gasto = gastoDeFicha(f)
     // E5d · REGLA DE JULIO (08/12): manda la ficha del proveedor; si no tiene subcuenta de gasto, la de la predefinida
     // (la por defecto de las recibidas). Sembrada sin subcuenta: hasta que alguien la ponga, nada cambia.
-    const pred = laQueVale(ctx.predefinidaRecibidas ? [ctx.predefinidaRecibidas] : null, 'recibidas')
     let gastoDeLaPredefinida = false
     if (!gasto && pred.subcuenta) { gasto = pred.subcuenta; gastoDeLaPredefinida = true }
     // D07b (Julio, 23/10): sin cuenta contable, al validarla se le crea la
@@ -480,15 +510,14 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
     let deLoAprendido: Fila | null = null
     // K11b · Sin proveedor (el emisor que no se conoce) no se pregunta: sup sería «null» y la base contesta 400.
     if (!gasto && cuentaProv && f.supplier_id) {
-      if (!aprendido.has(sup)) aprendido.set(sup, await rpc<Fila>('conta_gasto_aprendido', { p_company: companyId, p_supplier: sup }).catch(() => null))
-      deLoAprendido = aprendido.get(sup) ?? null
+      deLoAprendido = await leerAprendido(sup)
       if (deLoAprendido?.cuenta) gasto = String(deLoAprendido.cuenta)
     }
     // R14 · Sin historia en esta empresa: la cuenta propuesta desde la primera factura (la de la
     // plataforma, la de sus facturas en otra sociedad o la de lo que vende), en ámbar con su porqué.
     let propuestoR14: Fila | null = null
     if (!gasto && cuentaProv && f.supplier_id && (soloFactura || ver)) {
-      propuestoR14 = await rpc<Fila>('conta_gasto_propuesto', { p_company: companyId, p_supplier: sup, p_invoice: String(f.id) }).catch(() => null)
+      propuestoR14 = await leerPropuesto(sup, String(f.id))
       if (propuestoR14?.cuenta) gasto = String(propuestoR14.cuenta)
     }
     const que = `Factura ${s(prov.name) ?? 'de proveedor'}${f.invoice_number ? ` · ${f.invoice_number}` : ''}`
@@ -574,6 +603,8 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
       res.propuesta.razones.push({ decision: `Cuenta del proveedor: ${cuentaNueva.codigo} (nueva)`,
         porque: `${nombreProv} no tenía cuenta contable: ${ver ? 'al validar, le creo' : 'le he creado'} la siguiente libre de la ${cuentaNueva.hoja} (${cuentaNueva.hoja === '4000' ? 'proveedores' : 'acreedores'}) y queda en su ficha` })
     }
+    const dudaIva = ivaDudoso.get(String(f.id))
+    if (dudaIva) { res.propuesta.avisos.push(dudaIva); res.propuesta.confianza = peor(res.propuesta.confianza, 'probable') }
     if (avisoFecha) { res.propuesta.avisos.push(avisoFecha); res.propuesta.confianza = peor(res.propuesta.confianza, 'probable') }
     res.propuesta.razones.push(fecha === fechaFactura
       ? { decision: `Fecha: ${fechaFactura.split('-').reverse().join('/')}, la de la factura`,
@@ -668,14 +699,15 @@ export async function asientoDeLaModificada(accountId: string, companyId: string
 /**
  * D06 · La propuesta de cada factura recibida de un periodo (en revisión o aprobada), sin escribir nada:
  * la misma que enseña su ficha («El asiento que se crea»), para todas de una vez (validar en bloque).
- * Las que no tienen propuesta, con su porqué.
+ * Las que no tienen propuesta, con su porqué. Solo las de `ids`.
  */
-export async function verPropuestasFacturas(accountId: string, companyId: string, desde: string, hasta: string): Promise<{
+export async function verPropuestasFacturas(accountId: string, companyId: string, desde: string, hasta: string, ids: readonly string[]): Promise<{
   propuestas: Map<string, Propuesta>; sinPropuesta: Map<string, string>; nombres: Map<string, string> }> {
   const ctx = await cargarContexto(accountId, companyId)
   const r: ResultadoProponer = { propuestas: 0, yaEstaban: 0, descartadas: 0, sinPropuesta: [], validadasSolas: 0, mesVentas: null, quedanDias: 0 }
   const propuestas = new Map<string, Propuesta>()
-  await facturasDeProveedor(accountId, companyId, desde, hasta, ctx, r, null, (f) => diaAbierto(f, ctx.calendario), undefined, (p) => { if (p.origen.id) propuestas.set(p.origen.id, p) })
+  await facturasDeProveedor(accountId, companyId, desde, hasta, ctx, r, null, (f) => diaAbierto(f, ctx.calendario), undefined, (p) => { if (p.origen.id) propuestas.set(p.origen.id, p) },
+    undefined, undefined, new Set(ids))
   const sinPropuesta = new Map(r.sinPropuesta.filter((x) => x.id).map((x) => [x.id!, x.porque]))
   const codigos = [...new Set([...propuestas.values()].flatMap((p) => p.lineas.map((l) => l.cuenta)))]
   const filas = codigos.length ? await leer(tabla('company_account').select('code, name').eq('company_id', companyId).in('code', codigos), 'los nombres de las cuentas') : []

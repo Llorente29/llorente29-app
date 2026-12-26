@@ -205,7 +205,7 @@ export function filasDelPuente(p: Puente | null): { et: string; n: number; eur: 
 export interface Despues { nombre: string; falta: string; cuando: string; llevados: number; necesarios: number }
 export const LLEGAN_DESPUES: readonly Despues[] = [
   { nombre: 'Cuota por persona', falta: 'Plantilla del despacho en Sumied', cuando: 'feb 2027', llevados: 0, necesarios: 3 },
-  { nombre: 'Respuesta en 1 día · Atrasos', falta: 'Tres meses de CRM (desde dic 2026)', cuando: 'mar 2027', llevados: 1, necesarios: 3 },
+  { nombre: 'Respuesta en 1 día · Atrasos', falta: 'Tres meses de Nexo (desde dic 2026)', cuando: 'mar 2027', llevados: 1, necesarios: 3 },
   { nombre: 'Carga prevista', falta: 'Pesos y obligaciones por cliente (fase 1)', cuando: 'mar 2027', llevados: 0, necesarios: 1 },
   { nombre: 'Trabajo que aporta poco a la estructura', falta: 'Pesos y volumen (fase 1) y sensibilidad < 15 %', cuando: 'abr 2027', llevados: 0, necesarios: 3 },
   { nombre: 'Extras facturados', falta: 'Marca «se factura aparte» en las plantillas (fase 1)', cuando: 'abr 2027', llevados: 0, necesarios: 1 },

@@ -9,10 +9,11 @@ import { CONTA, rutaConta } from '@/config/navegacion'
 import { rutasDelMenuDeAntes } from '@/modules/conta/cinta360/queSale'
 import { sinConsulta, todosLosBotones } from '@/modules/conta/cinta360/mapaCinta'
 import type { Contexto } from '@/modules/conta/mapa/condiciones'
-import { AREAS, FAVORITAS_DE_SERIE, HOY, INICIO, REVISAR, ZONAS } from '@/modules/conta/menu/datosMenu'
+import { AREAS, FAVORITAS_DE_SERIE, HOY, INICIO, MEDIDAS, REVISAR, ZONAS } from '@/modules/conta/menu/datosMenu'
 import {
-  abrirPestana, areasQueSalen, buscarEnElMenu, cambiarPestana, claveAbierta, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, type Abierta,
+  areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta,
 } from '@/modules/conta/menu/modeloMenu'
+import { sumarPorRevisar } from '@/modules/conta/menu/usePorRevisar'
 import { delPerfil, leerFavoritas, menuDeLaDireccion, TOPE_FAVORITAS } from '@/modules/conta/menu/preferencias'
 
 const TODOS = new Set(['conta_facturacion', 'conta_laboral', 'conta_impuestos'])
@@ -60,7 +61,8 @@ describe('Menú nuevo · los datos', () => {
     for (const f of FAVORITAS_DE_SERIE) expect(pantallas.some((p) => p.id === f), f).toBe(true)
   })
   it('lo que tiene la cinta verde está en el menú nuevo', () => {
-    const hay = new Set(rutasDe([...SUELTAS, ...pantallas]))
+    // HOY2 (Julio, 26/12) · «Hoy del despacho» sale del menú nuevo: su sitio es «Hoy», que enseña a cada uno lo suyo. La pantalla y su dirección siguen.
+    const hay = new Set([...rutasDe([...SUELTAS, ...pantallas]), 'inicio'])
     expect(todosLosBotones().flatMap(({ boton }) => (boton.ruta && !hay.has(boton.ruta) ? [boton.ruta] : []))).toEqual([])
   })
 })
@@ -96,7 +98,8 @@ describe('Menú nuevo · dónde estás', () => {
     expect(en('crm/hoy')).toEqual([null, 'hoy', true])
     expect(en('bandeja')).toEqual([null, 'revisar', true])
     expect(en('bandeja', '?ver=recibidas')).toEqual([null, 'revisar', true])
-    expect(en('bandeja', '?ver=libros')).toEqual(['contabilidad', 'asientosPorAprobar', true])
+    expect(en('bandeja', '?ver=libros')).toEqual([null, 'revisar', true])
+    expect(en('bandeja', '?ver=libros&cliente=esta')).toEqual(['contabilidad', 'asientosPorAprobar', true])
   })
   it('con tres modelos en la misma pantalla, el que se pulsó; sin saberlo, ninguno se marca', () => {
     expect(en('impuestos/trimestre', '?de=modelos', 'm111')).toEqual(['impuestos', 'm111', true])
@@ -110,18 +113,36 @@ describe('Menú nuevo · dónde estás', () => {
 
 describe('Menú nuevo · las pantallas abiertas', () => {
   const a = (pantalla: string, empresa: string | null = 'e1', url = `/${pantalla}`): Abierta => ({ pantalla, nombre: pantalla, empresa, nombreEmpresa: null, url })
+  const ids = (l: readonly Abierta[]) => l.map((x) => x.pantalla)
+  const trabajada = (l: readonly Abierta[], p: string) => ponerEnAbierta(l, claveAbierta(a(p)), { trabajada: true })
+  const con = (...ps: string[]) => ps.reduce<readonly Abierta[]>((l, p) => trabajada(visitar(l, a(p)), p), [])
   it('la misma pantalla de la misma empresa no se repite y recuerda por dónde ibas; la de otra empresa, aparte', () => {
-    let l = abrirPestana([a('mayor')], a('mayor', 'e1', '/mayor?cuenta=572'))
-    expect(l).toEqual([a('mayor', 'e1', '/mayor?cuenta=572')])
-    l = abrirPestana(l, a('mayor', 'e2'))
+    let l = visitar([a('mayor')], a('mayor', 'e1', '/mayor?cuenta=572'))
+    expect(l.map((x) => x.url)).toEqual(['/mayor?cuenta=572'])
+    l = visitar(l, a('mayor', 'e2'))
     expect(l).toHaveLength(2)
   })
-  it('si no caben más, sale la más vieja', () => {
-    expect(abrirPestana([a('x'), a('y')], a('z'), 2).map((x) => x.pantalla)).toEqual(['y', 'z'])
+  it('pasar por una pantalla no la deja abierta; trabajar en ella, sí', () => {
+    const l = trabajada(visitar(visitar(visitar([], a('x')), a('y')), a('z')), 'y')
+    expect(ids(repartirAbiertas(l).abiertas)).toEqual(['y'])
+    expect(ids(repartirAbiertas(l).recientes)).toEqual(['z', 'x'])
   })
-  it('saltar a una vecina ocupa la pestaña de la que se deja, sin repetir', () => {
-    expect(cambiarPestana([a('x'), a('y')], claveAbierta(a('x')), a('z')).map((x) => x.pantalla)).toEqual(['z', 'y'])
-    expect(cambiarPestana([a('x'), a('y')], claveAbierta(a('x')), a('y')).map((x) => x.pantalla)).toEqual(['y'])
+  it('la sexta echa a la que lleva más tiempo sin usarse, y nunca a una fijada; cada una sigue en su sitio', () => {
+    let l = con('a', 'b', 'c', 'd', 'e')
+    l = ponerEnAbierta(l, claveAbierta(a('a')), { fijada: true })
+    l = visitar(l, a('b'))
+    l = trabajada(visitar(l, a('f')), 'f')
+    const r = repartirAbiertas(l)
+    expect(ids(r.abiertas)).toEqual(['a', 'b', 'd', 'e', 'f'])
+    expect(ids(r.recientes)).toEqual(['c'])
+  })
+  it('cerrada, queda en Recientes; y lo fijado no se olvida aunque se pase por muchas', () => {
+    let l = ponerEnAbierta(con('a', 'b'), claveAbierta(a('b')), { trabajada: false, fijada: false })
+    expect(ids(repartirAbiertas(l).recientes)).toEqual(['b'])
+    l = ponerEnAbierta(l, claveAbierta(a('a')), { fijada: true })
+    for (let i = 0; i < 40; i++) l = visitar(l, a(`p${i}`))
+    expect(l).toHaveLength(MEDIDAS.recordadas)
+    expect(ids(repartirAbiertas(l).abiertas)).toEqual(['a'])
   })
   it('lo guardado que no se entiende no rompe nada', () => {
     expect(leerAbiertas('{roto')).toEqual([])
@@ -193,4 +214,24 @@ describe('Menú nuevo · los detalles', () => {
     expect(menu).toBeGreaterThan(txt.indexOf('if (enPestana) return'))
     expect(menu).toBeLessThan(txt.indexOf("if (piel === 'cinta')"))
   })
+})
+
+describe('Menú nuevo · los números de lo que espera', () => {
+  const conta = AREAS.find((a) => a.id === 'contabilidad')!
+  const diario = pantallas.find((p) => p.id === 'diario')!
+  it('lo que sale en dos pantallas se suma una vez en su área', () => {
+    expect(cuentaDe(diario, { libros: 7 })).toBe(7)
+    expect(cuentaDe(pantallas.find((p) => p.id === 'asientosPorAprobar')!, { libros: 7 })).toBe(7)
+    expect(cuentaDelArea(conta, { libros: 7 })).toBe(7)
+  })
+  it('lo que no se sabe no sale', () => {
+    expect(cuentaDe(diario, {})).toBe(0)
+    expect(cuentaDelArea(conta, { libros: null })).toBe(0)
+  })
+  it('Revisar suma lo que se ha podido contar de todos los clientes', () => {
+    const p = (f: number | null, a: number | null, b: number | null) => ({ facturasParaMirar: f, asientosPorValidar: a, bancosConfirmar: b }) as Parameters<typeof sumarPorRevisar>[0][number]
+    expect(sumarPorRevisar([p(1, 2, 3), p(4, null, 0), null])).toBe(10)
+    expect(sumarPorRevisar([null, p(null, null, null)])).toBeNull()
+  })
+  it('más de 999 no cabe', () => { expect([cifraCorta(999), cifraCorta(1000)]).toEqual(['999', '999+']) })
 })

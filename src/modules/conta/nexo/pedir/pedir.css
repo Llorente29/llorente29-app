@@ -1,0 +1,4 @@
+/* «Pedírselo al cliente»: el cuerpo del diálogo. */
+.pedir { display: grid; gap: var(--s-3); }
+.pedir > p { margin: 0; }
+.pedir-texto { min-height: 190px; padding: var(--s-2) var(--s-3); line-height: 1.5; resize: vertical; }

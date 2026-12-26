@@ -91,7 +91,7 @@ export function PersonalizarFicha({ cuenta, todas, filas, tipoDeEstaFicha, puede
             ? (hayElegido ? `Orden propio para ${nombreTipo(tipo).toLowerCase()}.` : `Aún sin orden propio: ${nombreTipo(tipo).toLowerCase()} usa el de «Todos los clientes». Guarda para fijarlo.`)
             : (hayElegido ? 'Lo que no cambies en un tipo usa esto.' : 'De serie: todo a la vista, nada plegado, en el orden de siempre.')}</p>
 
-          {!puedeCambiar && <p className="fd-aviso" role="status">Solo quien administra el CRM cambia esto. Aquí lo ves tal como está.</p>}
+          {!puedeCambiar && <p className="fd-aviso" role="status">Solo quien administra Nexo cambia esto. Aquí lo ves tal como está.</p>}
 
           <ol className="fd-lista" aria-label={`Secciones de la ficha de ${nombreTipo(tipo).toLowerCase()}`}>
             {lista.map((s, i) => {

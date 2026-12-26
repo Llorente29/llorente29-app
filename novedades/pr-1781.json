@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1781-1",
+  "pr": 1781,
+  "fecha": "2026-12-26T12:33:50Z",
+  "producto": "sumied",
+  "apartado": "Pedírselo al cliente",
+  "frase": "Lo que falta se le pide desde la misma pantalla, y queda un recordatorio por si no contesta.",
+  "ruta": "/conta/bandeja"
+ },
+ {
+  "id": "1781-2",
+  "pr": 1781,
+  "fecha": "2026-12-26T12:33:50Z",
+  "producto": "sumied",
+  "apartado": "Impuestos de tus clientes",
+  "frase": "Manda el resultado, pide el visto bueno y mira quién no ha contestado.",
+  "ruta": "/conta/impuestos"
+ },
+ {
+  "id": "1781-3",
+  "pr": 1781,
+  "fecha": "2026-12-26T12:33:50Z",
+  "producto": "sumied",
+  "apartado": "WhatsApp y Chat del equipo",
+  "frase": "El WhatsApp de los clientes y el chat del despacho, cada uno en su sitio del menú.",
+  "ruta": "/conta/crm"
+ }
+]

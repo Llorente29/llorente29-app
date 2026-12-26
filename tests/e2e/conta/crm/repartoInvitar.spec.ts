@@ -16,7 +16,7 @@ test('responsables de Bitrix24: crear e invitar y posibles duplicados', async ({
   await entrarComo(page, CUENTA_A.email)
 
   await page.goto('/conta/crm/responsables-bitrix')
-  await expect(page.getByRole('heading', { name: 'Responsables de Bitrix24', level: 1 })).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByRole('heading', { name: 'Reparto y usuarios', level: 1 })).toBeVisible({ timeout: 30_000 })
   const invitar = page.locator('[data-prueba="reparto-invitar"]')
   await expect(invitar.getByRole('heading', { name: /^Usuarios activos de Bitrix24 sin usuario en Sumied \(\d+\)$/ })).toBeVisible({ timeout: 30_000 })
   await expect(invitar).toContainText('No sale ningún correo si no marcas «Mandarles ya el correo de bienvenida».')
@@ -36,11 +36,11 @@ test('responsables de Bitrix24: crear e invitar y posibles duplicados', async ({
     await expect(page.locator('[data-prueba="reparto-invitar-boton"]')).toHaveText(/^Crear usuarios \(\d+\)$/)
     await expect(page.locator('[data-prueba="reparto-invitar-mandar-ya"]')).not.toBeChecked()
     await expect(page.locator('[data-prueba="reparto-invitar-ayuda"]')).toContainText('cada persona pone la suya')
-    await expect(page.locator('[data-prueba="reparto-invitar-accesos"]')).toContainText('Despacho abre el CRM, Clientes del despacho y Portal de los clientes.')
+    await expect(page.locator('[data-prueba="reparto-invitar-accesos"]')).toContainText('Despacho abre Nexo, Clientes del despacho y Portal de los clientes.')
   }
   const dup = page.locator('[data-prueba="reparto-duplicados"]')
   await expect(dup.getByRole('heading', { name: /^Posibles duplicados \(\d+\)$/ })).toBeVisible()
-  await expect(dup).toContainText('El usuario no se borra: el CRM deja de ofrecerlo.')
+  await expect(dup).toContainText('El usuario no se borra: Nexo deja de ofrecerlo.')
   await page.screenshot({ path: `docs/conta/capturas/crm/reparto-invitar-${info.project.name}.png`, fullPage: true })
 
   expect(errores).toEqual([])

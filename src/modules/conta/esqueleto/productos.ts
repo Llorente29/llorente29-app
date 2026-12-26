@@ -122,7 +122,7 @@ export const PRODUCTOS: Producto[] = [
   {
     id: 'despacho', etiqueta: 'Clientes del despacho', icono: 'despacho', ruta: `${R.impuestos}/clientes`,
     // A01 · Administración › «Importación empresa» es también del despacho (en el marco nuevo, su módulo A).
-    prefijos: [`${R.impuestos}/clientes`, R.importarEmpresa, R.eliminarEmpresa, R.despachoEmpresas], solo: 'asesoria', pestanas: [],
+    prefijos: [`${R.impuestos}/clientes`, R.importarEmpresa, R.eliminarEmpresa, R.despachoEmpresas, R.grupos], solo: 'asesoria', pestanas: [],
   },
   {
     // V02 · Inicio › Documentos (tablero 19): la puerta, la única página del apartado (la portada es Inicio a secas).
@@ -135,7 +135,7 @@ export const PRODUCTOS: Producto[] = [
       { id: 'asientos', etiqueta: 'Asientos', icono: 'asientos', ruta: R.libroDiario, prefijos: [R.libroDiario] },
       {
         id: 'listados', etiqueta: 'Libros y listados', icono: 'listados', ruta: `${R.libros}/mayor/libro-mayor`,
-        prefijos: [R.libros, R.diarioResumido, `${R.libros}/mayor`, `${R.libros}/registro`, `${R.libros}/balances`, 'plan', R.analisis],
+        prefijos: [R.libros, R.diarioResumido, `${R.libros}/mayor`, `${R.libros}/registro`, `${R.libros}/balances`, 'plan', R.analisis, R.informeGrupo],
       },
       { id: 'definiciones', etiqueta: 'Definiciones', icono: 'definiciones', ruta: R.plan, prefijos: [R.plan, R.tablas, R.analitica, R.seriesAsiento, R.parametros] },
       // S02 · PR 2: el cierre del mes del banco vive aquí, junto al de la contabilidad (bancos/cierre lleva aquí).

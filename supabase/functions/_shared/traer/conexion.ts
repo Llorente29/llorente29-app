@@ -161,12 +161,21 @@ export function serieYNumero(numero: string): { serie: string | null; numeroSolo
   return { serie: m[1].trim() || null, numeroSolo: m[2] }
 }
 
+/**
+ * El número de una emitida, en la cifra que Sumied guarda. La que en ERP10 no lleva ninguna («MAYO», las ventas de un mes) va con el número de su asiento, que es
+ * único en su año, y en una serie aparte para no chocar con las que sí lo llevan: «ERP10-1», número 4. El suyo, «MAYO», no cambia (`numero`).
+ */
+export function numeroDeEmitida(f: Pick<FacturaT, 'numero' | 'serie' | 'documento'>): { serie: string | null; numeroSolo: string | null } {
+  const sn = serieYNumero(f.numero)
+  return sn.numeroSolo && Number(sn.numeroSolo) > 0 ? sn : { serie: `ERP10-${f.serie}`, numeroSolo: String(f.documento) }
+}
+
 /** Una factura de ERP10 como la fila de su libro de la AEAT. */
 export function facturaDeLaConexion(f: FacturaT, libro: Libro, ejercicio: string): Factura {
   const expedicion = iso(f.fechaFactura ?? f.fecha) ?? ''
   const fechaAsiento = iso(f.fecha) ?? expedicion
   const trimestre = fechaAsiento ? `${Math.floor((Number(fechaAsiento.slice(5, 7)) - 1) / 3) + 1}T` : null
-  const sn = libro === 'expedidas' ? serieYNumero(f.numero) : { serie: null, numeroSolo: null }
+  const sn = libro === 'expedidas' ? numeroDeEmitida(f) : { serie: null, numeroSolo: null }
   return {
     numero: f.numero, serie: sn.serie, numeroSolo: sn.numeroSolo, expedicion, operacion: iso(f.fechaOperacion), periodo: trimestre, ejercicio,
     nif: normalizarNif(f.nif) || null, nombre: limpiar(f.nombre), tipoFactura: f.claveTipo, tipoErp: f.tipoErp, tramos: f.tramos.map((t) => ({ ...t })),
