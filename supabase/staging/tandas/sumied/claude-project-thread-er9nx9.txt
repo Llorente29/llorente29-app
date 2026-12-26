@@ -1,3 +1,4 @@
 # Tiempos: siete índices por party_id; su prueba, en ROLLBACK.
 supabase/migrations/20261226T2030_er9nx9_indices_party_contabilidad.sql
 supabase/staging/sql/20261226_er9nx9_indices_party_contabilidad_prueba.sql
+supabase/migrations/20261226T2035_er9nx9_indice_party_journal_line.sql

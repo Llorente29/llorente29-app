@@ -2,7 +2,8 @@
  "_que": "Siete índices parciales por party_id: la Bandeja del CRM pasa de 40 s a décimas. Solo añade. Nada en el camino del pedido.",
  "medido": "2026-12-26T19:30Z",
  "tanda": {
-  "supabase/migrations/20261226T2030_er9nx9_indices_party_contabilidad.sql": "71816cbf9b38be8c73d025ffc1c8a5de"
+  "supabase/migrations/20261226T2030_er9nx9_indices_party_contabilidad.sql": "ab183f30cbb3a147b8d9fd21c7e99507",
+  "supabase/migrations/20261226T2035_er9nx9_indice_party_journal_line.sql": "b25eaba2b6dbeff4bed38da541b90bfd"
  },
  "contexto": {
   "tablas": [],

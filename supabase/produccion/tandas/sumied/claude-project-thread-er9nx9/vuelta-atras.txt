@@ -1,3 +1,4 @@
 # Tiempos · la vuelta atrás: quita los siete índices.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-er9nx9.sql
 supabase/vuelta-atras/20261226T2030_er9nx9_indices_party_contabilidad.down.sql
+supabase/vuelta-atras/20261226T2035_er9nx9_indice_party_journal_line.down.sql

@@ -1,6 +1,7 @@
 # Tiempos: «Bandeja» del CRM de 40 s a décimas. Rama claude/project-thread-er9nx9 (segunda tanda; la primera, #1804, ya está aplicada y fusionada).
 #
-#   2030  AÑADE siete índices parciales por party_id (customer_invoice, journal_entry, journal_line, vat_book_entry, bank_match_item, platform_store, company_account_link).
+#   2030  AÑADE seis índices parciales (y el de journal_line, aparte y concurrently) por party_id (customer_invoice, journal_entry, vat_book_entry, bank_match_item, platform_store, company_account_link).
 #   No cambia ninguna función ni ninguna fila. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-er9nx9.sql
 supabase/migrations/20261226T2030_er9nx9_indices_party_contabilidad.sql
+supabase/migrations/20261226T2035_er9nx9_indice_party_journal_line.sql
