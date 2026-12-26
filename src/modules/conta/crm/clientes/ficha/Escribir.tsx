@@ -158,8 +158,8 @@ export function Escribir({ cuenta, partyId, nombre, yo, correo, alGuardar, telef
       ) : (
         <div className="fc-esc-caja fc-esc-fuera">
           {pestana === 'wa'
-            ? <>Los WhatsApp se envían desde la <Link className="cl-enlace" to={rutaConta(elegido ? `crm?bandeja=todas&busca=${encodeURIComponent(elegido.dato)}` : 'crm')}>Bandeja</Link>, en la conversación con el cliente, para que la respuesta vuelva al mismo sitio. Aquí salen en la línea de tiempo.</>
-            : <>Los correos se envían desde la <Link className="cl-enlace" to={rutaConta('crm')}>Bandeja</Link>, con el buzón del despacho, para que la respuesta vuelva al mismo sitio.{(elegido?.dato ?? correo) && <> O ábrelo en tu programa de correo: <a className="cl-enlace" href={`mailto:${elegido?.dato ?? correo}`}>{elegido?.dato ?? correo}</a>.</>}</>}
+            ? <>Los WhatsApp se envían desde <Link className="cl-enlace" to={rutaConta(elegido ? `crm?bandeja=todas&busca=${encodeURIComponent(elegido.dato)}` : 'crm')}>Conversaciones</Link>, en la conversación con el cliente, para que la respuesta vuelva al mismo sitio. Aquí salen en la línea de tiempo.</>
+            : <>Los correos se envían desde <Link className="cl-enlace" to={rutaConta('crm')}>Conversaciones</Link>, con el buzón del despacho, para que la respuesta vuelva al mismo sitio.{(elegido?.dato ?? correo) && <> O ábrelo en tu programa de correo: <a className="cl-enlace" href={`mailto:${elegido?.dato ?? correo}`}>{elegido?.dato ?? correo}</a>.</>}</>}
         </div>
       )}
       {aviso && <p className={aviso.ok ? 'fc-esc-ok' : 'eq-error'} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}

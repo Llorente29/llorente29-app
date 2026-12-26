@@ -51,7 +51,7 @@ export default function PersonaFichaPage() {
     <MarcoCrm actual="equipo">
       <div className="crm-cuerpo orgp">
         <nav className="orgp-miga" aria-label="Estás en">
-          <Link to={rutaConta('crm/equipo')}>Equipo</Link><ChevronRight size={13} aria-hidden />
+          <Link to={rutaConta('crm/equipo')}>Personas del despacho</Link><ChevronRight size={13} aria-hidden />
           <Link to={rutaConta(RUTA_ORG)}>Organigrama</Link><ChevronRight size={13} aria-hidden />
           <span aria-current="page">{p?.nombre ?? 'Persona'}</span>
         </nav>

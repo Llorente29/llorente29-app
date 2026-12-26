@@ -131,6 +131,24 @@ export async function perfilFiscal(companyId: string): Promise<PerfilFiscal | nu
   return { modelos: f.tax_forms ?? [], periodoIva: f.vat_period === 'monthly' ? 'monthly' : f.vat_period === 'quarterly' ? 'quarterly' : null, sii: ef.sii }
 }
 
+/**
+ * Lo mismo para muchas empresas, en una lectura por cada cien. El SII efectivo es el suyo; si no lo dice, el del despacho, que es
+ * el mismo para todas: se pregunta una vez (leerParametrosEfectivos). Una empresa sin perfil no está en el mapa.
+ */
+export async function perfilesFiscales(ids: readonly string[]): Promise<Map<string, PerfilFiscal>> {
+  const filas: { company_id: string; vat_period: string | null; tax_forms: string[] | null; sii: boolean | null }[] = []
+  for (let i = 0; i < ids.length; i += 100) {
+    const { data, error } = await tabla('company_tax_profile').select('company_id, vat_period, tax_forms, sii').in('company_id', ids.slice(i, i + 100))
+    if (error) throw new Error(mensaje('No se han podido leer los impuestos de tus clientes', error))
+    filas.push(...(data as unknown as typeof filas))
+  }
+  const heredera = filas.find((f) => f.sii === null)
+  const delDespacho = heredera ? (await leerParametrosEfectivos(heredera.company_id)).sii : false
+  return new Map(filas.map((f) => [f.company_id, {
+    modelos: f.tax_forms ?? [], periodoIva: f.vat_period === 'monthly' ? 'monthly' : f.vat_period === 'quarterly' ? 'quarterly' : null, sii: f.sii ?? delDespacho,
+  }]))
+}
+
 /** Las facturas recibidas para revisar (las de N22 «Para mirar») de los últimos 12 meses: el recorrido de Asientos › Recibida. */
 export async function recibidasParaRevisar(companyId: string, hoy: string): Promise<number> {
   return (await recibidasPorEstado(companyId, hoy)).paraMirar

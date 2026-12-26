@@ -129,3 +129,16 @@ select.s-despacho-filtro { appearance: none; padding-right: var(--s-6);
   .s-despacho-lote-acciones .s-boton { flex: 1 1 auto; justify-content: center; }
   .s-despacho-lote-acciones .s-boton:last-child { flex-basis: 100%; }
 }
+
+/* 26/12 · El visto bueno del cliente, por Nexo. */
+.s-despacho-visto { display: block; margin-top: var(--s-1); padding: 0; border: 0; background: none; font: inherit; font-size: var(--s-t-s); color: var(--s-accion); text-align: left; cursor: pointer; }
+.s-despacho-visto .s-chip { white-space: normal; max-width: 100%; }
+.s-despacho-visto:hover { text-decoration: underline; }
+.s-despacho-visto:focus-visible { outline: none; box-shadow: var(--s-foco); border-radius: var(--s-radio-campo); }
+.s-despacho-visto-fila summary { cursor: pointer; }
+.s-despacho-visto-fila > details { flex: 1 1 60%; min-width: 0; }
+.s-despacho-visto-fila > span { flex: 0 1 40%; text-align: right; overflow-wrap: anywhere; }
+.s-despacho-visto-fila > span[data-tono='falta'] { color: var(--s-falta); }
+.s-despacho-visto-texto { white-space: pre-wrap; margin: var(--s-2) 0 0; color: var(--s-apoyo); font-size: var(--s-t-s); }
+textarea.s-control.s-despacho-visto-correo { min-height: 240px; padding: var(--s-2) var(--s-3); line-height: 1.5; resize: vertical; }
+@media (max-width: 760px) { .s-despacho-visto { min-height: var(--s-tactil); } }

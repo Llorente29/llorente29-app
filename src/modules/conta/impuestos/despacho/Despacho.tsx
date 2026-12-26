@@ -26,12 +26,15 @@ import { rutaAjustes, rutaTrimestre } from '@/config/navegacion'
 import { eurosExactos } from '@/modules/conta/lib/formato'
 import { baseDeDatos } from '@/services/versionApp'
 import { confirmarCertificado, hacienda, leerPuerta } from '@/modules/conta/services/impuestosService'
-import { enviarResumen, leerEquipo, leerSoyAsesoria, leerTrimestre, ponerResponsable } from '@/modules/conta/services/despachoService'
+import { enviarResumen, leerEquipo, leerSoyAsesoria, leerTrimestre, leerVistos, ponerResponsable } from '@/modules/conta/services/despachoService'
 import type { Puerta } from '@/modules/conta/impuestos/declaracion'
 import { empresasDelDespacho, type EmpresaDelDespacho } from '@/modules/conta/services/verifactuService'
 import { DialogoComprobarHacienda } from '@/modules/conta/verifactu/ComprobarConHacienda'
 import { EmpresasImportadas } from '@/modules/conta/administracion/EmpresasImportadas'
 import { apuntarMotivo, errorMotivo, pedirMotivoAlPresentar, textoAviso, type SuspensionAPreguntar } from '@/modules/conta/crm/suspension/motivo'
+import { usePideAlCliente } from '@/modules/conta/crm/useCrmEnElMenu'
+import { LineaVisto, MandarResultado, RespuestaCliente } from './VistoCliente'
+import { faltaSuRespuesta, lineaVisto, type Vistos } from './vistoCliente'
 import {
   SIN_FILTROS, chipDeCertificado, chipDeModelo, filtrar, hayFiltros, hoyDeLaPantalla, lineaDelTrimestre, loteDe, modelosDelTrimestre, nombreTrimestre,
   porQueNoPresenta, resumenLote, textoPresentar, tipoDeCliente, trimestreDe, trimestresParaElegir,
@@ -56,6 +59,12 @@ export function Despacho({ accountId }: { accountId: string }) {
   const [confirmar, setConfirmar] = useState(false)
   const [responsableDe, setResponsableDe] = useState<ClienteDespacho | null>(null)
   const [resumen, setResumen] = useState(false)
+  // 26/12 · El visto bueno de cada cliente, por Nexo. null: sin Nexo, o la base aún no lo tiene; no se ofrece.
+  const conNexo = usePideAlCliente()
+  const [vistos, setVistos] = useState<{ de: string; v: Vistos | null } | null>(null)
+  const [soloSinContestar, setSoloSinContestar] = useState(false)
+  const [mandar, setMandar] = useState<ClienteDespacho[] | null>(null)
+  const [respuestaDe, setRespuestaDe] = useState<ClienteDespacho | null>(null)
 
   // Cada vez que cambia algo (o se pide otra vez), se vuelve a leer; lo que llega tarde de una lectura vieja, no pisa.
   const [vuelta, setVuelta] = useState(0)
@@ -77,8 +86,25 @@ export function Despacho({ accountId }: { accountId: string }) {
   useEffect(() => { if (accountId) leerEquipo(accountId).then(setEquipo).catch(() => setEquipo([])) }, [accountId])
   useEffect(() => { let vivo = true; leerPuerta().then((p) => { if (vivo) setPuerta(p) }); return () => { vivo = false } }, [])
 
+  const deEste = `${accountId}|${trimestre.ejercicio}|${trimestre.periodo}`
+  useEffect(() => {
+    if (!accountId || !conNexo) return
+    let vivo = true
+    leerVistos(accountId, trimestre.ejercicio, trimestre.periodo).then((v) => { if (vivo) setVistos({ de: deEste, v }) })
+      .catch((e: Error) => { if (vivo) { setVistos(null); setAviso({ tono: 'falta', texto: e.message }) } })
+    return () => { vivo = false }
+  }, [accountId, conNexo, trimestre, deEste, vuelta])
+  const suyos = conNexo && vistos?.de === deEste ? vistos.v : null
+
   const clientes = useMemo(() => datos?.clientes ?? [], [datos])
-  const visibles = useMemo(() => filtrar(clientes, filtros), [clientes, filtros])
+  const sinContestar = useMemo(() => (suyos ? clientes.filter((c) => faltaSuRespuesta(suyos[c.empresa], c)).length : 0), [clientes, suyos])
+  const filtraVisto = soloSinContestar && !!suyos
+  const visibles = useMemo(() => filtrar(clientes, filtros).filter((c) => !filtraVisto || faltaSuRespuesta(suyos?.[c.empresa], c)), [clientes, filtros, filtraVisto, suyos])
+  const conFiltros = hayFiltros(filtros) || filtraVisto
+  const quitarFiltros = () => { setFiltros(SIN_FILTROS); setSoloSinContestar(false) }
+  const visto = suyos && datos ? (c: ClienteDespacho) => (
+    <LineaVisto c={c} v={suyos[c.empresa]} hoy={datos.hoy} alPulsar={() => (suyos[c.empresa] ? setRespuestaDe(c) : setMandar([c]))} />
+  ) : null
   const lote = useMemo(() => loteDe(clientes.filter((c) => elegidos.has(c.empresa))), [clientes, elegidos])
   const modelos = useMemo(() => modelosDelTrimestre(clientes), [clientes])
   const r = datos?.resumen
@@ -88,10 +114,10 @@ export function Despacho({ accountId }: { accountId: string }) {
   const elegir = (id: string, si: boolean) => setElegidos((e) => { const n = new Set(e); if (si) n.add(id); else n.delete(id); return n })
 
   const exportar = () => {
-    const filas = [['Cliente', 'Tipo', 'Modelos', 'A ingresar', 'A compensar', 'Responsable', 'Siguiente paso']]
+    const filas = [['Cliente', 'Tipo', 'Modelos', 'A ingresar', 'A compensar', 'Responsable', 'Siguiente paso', ...(suyos ? ['Visto bueno'] : [])]]
       .concat(visibles.map((c) => [c.nombre, tipoDeCliente(c), c.modelos.map((m) => chipDeModelo(m).texto).join(' | '),
         c.a_ingresar === null ? '' : eurosExactos(c.a_ingresar), c.a_compensar === null ? '' : eurosExactos(c.a_compensar),
-        c.responsable?.nombre ?? '', c.siguiente_paso]))
+        c.responsable?.nombre ?? '', c.siguiente_paso, ...(suyos && datos ? [lineaVisto(suyos[c.empresa], c, datos.hoy)?.texto ?? ''] : [])]))
     const csv = filas.map((f) => f.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(';')).join('\r\n')
     const nombre = `impuestos-clientes-${trimestre.ejercicio}-${trimestre.periodo}.csv`
     const a = document.createElement('a')
@@ -174,7 +200,7 @@ export function Despacho({ accountId }: { accountId: string }) {
           {r.atrasados > 0 && <p className="s-despacho-atrasados" role="note">Y {r.atrasados} {r.atrasados === 1 ? 'modelo ya venció' : 'modelos ya vencieron'} sin presentar.</p>}
 
           <div className="s-despacho-filtros" role="group" aria-label="Filtros">
-            <Filtro activo={!hayFiltros(filtros)} alPulsar={() => setFiltros(SIN_FILTROS)}>Todos</Filtro>
+            <Filtro activo={!conFiltros} alPulsar={quitarFiltros}>Todos</Filtro>
             <Filtro activo={filtros.conAvisos} alPulsar={() => setFiltros((f) => ({ ...f, conAvisos: !f.conAvisos }))}>Con avisos · {r.filtros.con_avisos}</Filtro>
             <Filtro activo={filtros.listos} alPulsar={() => setFiltros((f) => ({ ...f, listos: !f.listos }))}>Listos para presentar · {r.filtros.listos}</Filtro>
             <Filtro activo={filtros.sinCertificado} alPulsar={() => setFiltros((f) => ({ ...f, sinCertificado: !f.sinCertificado }))}>Sin certificado o sin permiso · {r.filtros.sin_certificado}</Filtro>
@@ -194,6 +220,7 @@ export function Despacho({ accountId }: { accountId: string }) {
               </select>
             </label>
             <Filtro activo={filtros.domiciliados} alPulsar={() => setFiltros((f) => ({ ...f, domiciliados: !f.domiciliados }))}>Domiciliados · {r.filtros.domiciliados}</Filtro>
+            {suyos && <Filtro activo={soloSinContestar} alPulsar={() => setSoloSinContestar((x) => !x)}>Sin contestar · {sinContestar}</Filtro>}
           </div>
 
           <section className="s-tarjeta s-despacho-lista" aria-label="Clientes">
@@ -204,13 +231,13 @@ export function Despacho({ accountId }: { accountId: string }) {
               </div>
             ) : (
               <>
-                <TablaClientes clientes={visibles} elegidos={elegidos} elegir={elegir} alResponsable={setResponsableDe} enlace={enlace}
+                <TablaClientes clientes={visibles} elegidos={elegidos} elegir={elegir} alResponsable={setResponsableDe} enlace={enlace} visto={visto}
                   todosElegidos={visibles.length > 0 && visibles.every((c) => elegidos.has(c.empresa))}
                   elegirTodos={(si) => setElegidos((e) => { const n = new Set(e); for (const c of visibles) { if (si) n.add(c.empresa); else n.delete(c.empresa) } return n })} />
-                <TarjetasClientes clientes={visibles} elegidos={elegidos} elegir={elegir} alResponsable={setResponsableDe} enlace={enlace} />
+                <TarjetasClientes clientes={visibles} elegidos={elegidos} elegir={elegir} alResponsable={setResponsableDe} enlace={enlace} visto={visto} />
                 <p className="s-despacho-pie">
-                  {hayFiltros(filtros)
-                    ? <>{visibles.length} de {clientes.length} clientes · <button type="button" className="s-despacho-enlace" onClick={() => setFiltros(SIN_FILTROS)}>quitar los filtros</button></>
+                  {conFiltros
+                    ? <>{visibles.length} de {clientes.length} clientes · <button type="button" className="s-despacho-enlace" onClick={quitarFiltros}>quitar los filtros</button></>
                     : `${clientes.length} ${clientes.length === 1 ? 'cliente' : 'clientes'} con permiso`}
                 </p>
               </>
@@ -220,6 +247,7 @@ export function Despacho({ accountId }: { accountId: string }) {
           {elegidos.size > 0 && (
             <BarraLote resumen={resumenLote(lote)} hayAlgo={lote.aPresentar.length > 0} texto={textoPresentar(lote)}
               alDescargar={descargar} alResumen={() => setResumen(true)} alPresentar={() => setConfirmar(true)}
+              alMandar={suyos ? () => setMandar(clientes.filter((c) => elegidos.has(c.empresa))) : null}
               alQuitar={() => setElegidos(new Set())} />
           )}
         </>
@@ -240,6 +268,14 @@ export function Despacho({ accountId }: { accountId: string }) {
             const s = await ponerResponsable(accountId, responsableDe.empresa, usuario)
             setResponsableDe(null); setAviso({ tono: 'ok', texto: s.mensaje }); cargar()
           }} />
+      )}
+      {mandar && accountId && suyos && (
+        <MandarResultado key={mandar.map((c) => c.empresa).join()} cuenta={accountId} clientes={mandar} vistos={suyos} trimestre={trimestre}
+          alCerrar={() => setMandar(null)} alTerminar={(a) => { setMandar(null); setAviso(a); setElegidos(new Set()); cargar() }} />
+      )}
+      {respuestaDe && accountId && suyos?.[respuestaDe.empresa] && (
+        <RespuestaCliente cuenta={accountId} c={respuestaDe} v={suyos[respuestaDe.empresa]} trimestre={trimestre} alCerrar={() => setRespuestaDe(null)}
+          alMandar={() => { setMandar([respuestaDe]); setRespuestaDe(null) }} alTerminar={(a) => { setRespuestaDe(null); setAviso(a); cargar() }} />
       )}
       {resumen && accountId && (
         <EnviarResumen accountId={accountId} trimestre={trimestre} hoy={forzado ? hoy : undefined}
@@ -283,10 +319,10 @@ function Chips({ c }: { c: ClienteDespacho }) {
 
 const importe = (n: number | null) => (n === null ? '—' : eurosExactos(n).replace(' €', ''))
 
-function TablaClientes({ clientes, elegidos, elegir, alResponsable, todosElegidos, elegirTodos, enlace }: {
+function TablaClientes({ clientes, elegidos, elegir, alResponsable, todosElegidos, elegirTodos, enlace, visto }: {
   clientes: ClienteDespacho[]; elegidos: ReadonlySet<string>; elegir: (id: string, si: boolean) => void
   alResponsable: (c: ClienteDespacho) => void; todosElegidos: boolean; elegirTodos: (si: boolean) => void
-  enlace: (c: ClienteDespacho) => string
+  enlace: (c: ClienteDespacho) => string; visto: ((c: ClienteDespacho) => ReactNode) | null
 }) {
   return (
     <table className="s-tabla s-despacho-tabla" aria-label="Impuestos de tus clientes">
@@ -317,7 +353,7 @@ function TablaClientes({ clientes, elegidos, elegir, alResponsable, todosElegido
             <td className="s-despacho-cifra">{importe(c.a_ingresar)}</td>
             <td className="s-despacho-cifra">{importe(c.a_compensar)}</td>
             <td><Responsable c={c} alPulsar={() => alResponsable(c)} /></td>
-            <td className="s-despacho-paso">{c.siguiente_paso}</td>
+            <td className="s-despacho-paso">{c.siguiente_paso}{visto?.(c)}</td>
           </tr>
         ))}
         {clientes.length === 0 && (
@@ -328,9 +364,9 @@ function TablaClientes({ clientes, elegidos, elegir, alResponsable, todosElegido
   )
 }
 
-function TarjetasClientes({ clientes, elegidos, elegir, alResponsable, enlace }: {
+function TarjetasClientes({ clientes, elegidos, elegir, alResponsable, enlace, visto }: {
   clientes: ClienteDespacho[]; elegidos: ReadonlySet<string>; elegir: (id: string, si: boolean) => void; alResponsable: (c: ClienteDespacho) => void
-  enlace: (c: ClienteDespacho) => string
+  enlace: (c: ClienteDespacho) => string; visto: ((c: ClienteDespacho) => ReactNode) | null
 }) {
   return (
     <ul className="s-despacho-tarjetas" aria-label="Impuestos de tus clientes">
@@ -350,6 +386,7 @@ function TarjetasClientes({ clientes, elegidos, elegir, alResponsable, enlace }:
             <div><dt>Responsable</dt><dd><Responsable c={c} alPulsar={() => alResponsable(c)} /></dd></div>
           </dl>
           <p className="s-despacho-paso"><span className="s-apoyo">Siguiente paso:</span> {c.siguiente_paso}</p>
+          {visto?.(c)}
         </li>
       ))}
       {clientes.length === 0 && <li className="s-despacho-ninguno">Ningún cliente cumple los filtros encendidos.</li>}
@@ -357,9 +394,11 @@ function TarjetasClientes({ clientes, elegidos, elegir, alResponsable, enlace }:
   )
 }
 
-function BarraLote({ resumen, hayAlgo, texto, alDescargar, alResumen, alPresentar, alQuitar }: {
+function BarraLote({ resumen, hayAlgo, texto, alDescargar, alResumen, alMandar, alPresentar, alQuitar }: {
   resumen: string; hayAlgo: boolean; texto: string
   alDescargar: () => void; alResumen: () => void; alPresentar: () => void; alQuitar: () => void
+  /** Con Nexo, el resultado sale por él y se sabe quién contesta; sin Nexo, el resumen de siempre. */
+  alMandar: (() => void) | null
 }) {
   return (
     <div className="s-despacho-lote" role="region" aria-label="Lo elegido">
@@ -367,7 +406,9 @@ function BarraLote({ resumen, hayAlgo, texto, alDescargar, alResumen, alPresenta
       <div className="s-despacho-lote-acciones">
         <button type="button" className="s-despacho-lote-quitar" onClick={alQuitar}>Quitar la elección</button>
         <Boton variante="secundario" onClick={alDescargar} disabled={!hayAlgo}>Descargar ficheros</Boton>
-        <Boton variante="secundario" onClick={alResumen}>Enviar resumen a los clientes</Boton>
+        {alMandar
+          ? <Boton variante="secundario" data-prueba="visto-mandar-varios" onClick={alMandar}>Mandar el resultado y pedir su visto bueno</Boton>
+          : <Boton variante="secundario" onClick={alResumen}>Enviar resumen a los clientes</Boton>}
         {/* Se abre siempre: la confirmación dice qué entra y, si no se puede, por qué (regla 8). */}
         <Boton variante="principal" onClick={alPresentar}>{texto}</Boton>
       </div>

@@ -106,7 +106,7 @@ export default function MensajeCliente({ cuenta, conv, m, esOrigen = false }: {
           <Adjuntos cuenta={cuenta} mensaje={m.id} adjuntos={correoQ.data.adjuntos} />
         </div>
       )}
-      {!deGmail && m.adjuntos && <div className="tmc-sub"><Paperclip size={11} aria-hidden />Trae adjuntos: se abren en la Bandeja.</div>}
+      {!deGmail && m.adjuntos && <div className="tmc-sub"><Paperclip size={11} aria-hidden />Trae adjuntos: se abren en Conversaciones.</div>}
       </>}
     </article>
   )

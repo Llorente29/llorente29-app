@@ -14,8 +14,9 @@
 // hasta que Julio los abra.
 
 import { supabase } from '@/lib/supabase'
-import { hayBase, rpc } from '@/modules/conta/services/bd'
+import { hayBase, mensaje, rpc } from '@/modules/conta/services/bd'
 import type { PersonaEquipo, TrimestreDespacho } from '@/modules/conta/impuestos/despacho/despacho'
+import type { CifraVista, Visto, Vistos } from '@/modules/conta/impuestos/despacho/vistoCliente'
 
 export interface SoyAsesoria {
   asesoria: boolean
@@ -76,4 +77,29 @@ export async function enviarResumen(accountId: string, ejercicio: number, period
     return { ok: false, mensaje: `El envío ha contestado ${ctx.status}. No se ha mandado nada.` }
   }
   return { ok: false, mensaje: 'No se ha podido hablar con el envío. No se ha mandado nada.' }
+}
+
+// ── 26/12 · El visto bueno del cliente, por Nexo (20261226T1300) ─────────────────────────────
+
+/** null: la base aún no lo tiene, y la pantalla no lo ofrece. */
+export async function leerVistos(cuenta: string, ejercicio: number, periodo: string): Promise<Vistos | null> {
+  hayBase()
+  const cliente = supabase as unknown as {
+    rpc: (n: string, a: Record<string, unknown>) => Promise<{ data: Vistos | null; error: { code?: string; message: string } | null }>
+  }
+  const { data, error } = await cliente.rpc('conta_impuesto_visto_leer', { p_cuenta: cuenta, p_ejercicio: ejercicio, p_periodo: periodo })
+  if (error?.code === 'PGRST202' || error?.code === '42883') return null
+  if (error) throw new Error(mensaje('No se ha podido leer qué han contestado tus clientes', error))
+  return data ?? {}
+}
+
+/** Manda UN correo con el resultado y lo deja apuntado (las dos cosas o ninguna). */
+export function pedirVisto(cuenta: string, companyId: string, t: { ejercicio: number; periodo: string }, registro: string, asunto: string, texto: string, cifras: CifraVista[]): Promise<{ para: string }> {
+  return rpc('conta_impuesto_visto_pedir', {
+    p_cuenta: cuenta, p_company: companyId, p_ejercicio: t.ejercicio, p_periodo: t.periodo, p_registro: registro, p_asunto: asunto, p_texto: texto, p_cifras: cifras,
+  })
+}
+
+export function apuntarVisto(cuenta: string, companyId: string, t: { ejercicio: number; periodo: string }, respuesta: Visto['respuesta']): Promise<void> {
+  return rpc('conta_impuesto_visto_apuntar', { p_cuenta: cuenta, p_company: companyId, p_ejercicio: t.ejercicio, p_periodo: t.periodo, p_respuesta: respuesta })
 }

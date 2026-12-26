@@ -4,7 +4,7 @@
  * arriba en una franja de color (verde si todo está al día, naranja si falta algo), la lista en tabla sin pijama, chips de
  * estado y los bloques de abajo como tarjetas. Solo colores y medidas del sistema (--s-*).
  */
-.a22 { max-width: 1240px; margin: 0 auto; padding: 28px 24px 64px; box-sizing: border-box; color: var(--s-tinta); font-size: var(--s-t-m); }
+.a22 { width: 100%; min-width: 0; max-width: 1240px; margin: 0 auto; padding: 28px 24px 64px; box-sizing: border-box; color: var(--s-tinta); font-size: var(--s-t-m); }
 .a22-migas { margin: 0; font-size: var(--s-t-s); color: var(--s-apoyo); }
 .a22-titulo { margin: 4px 0 0; font-size: var(--s-t-titulo); font-weight: var(--s-peso-titulo); line-height: 1.2; }
 .a22-intro { margin: 8px 0 0; color: var(--s-apoyo); line-height: var(--s-interlinea); }
@@ -88,4 +88,15 @@
   .a22 { padding: 16px 12px 48px; }
   .a22-linea { font-size: var(--s-t-l); }
   .a22-acciones { white-space: normal; text-align: left; }
+  /* 26/12 · En el móvil, cada movimiento es una ficha: el importe y los botones se ven sin arrastrar la tabla. */
+  .a22-rueda > .a22-tabla, .a22-rueda > .a22-tabla > tbody { display: block; }
+  .a22-rueda > .a22-tabla > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .a22-rueda > .a22-tabla > tbody > tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px; border-bottom: 1px solid var(--s-linea); }
+  .a22-rueda > .a22-tabla > tbody > tr:last-child { border-bottom: 0; }
+  .a22-rueda > .a22-tabla > tbody > tr > td { padding: 0; border: 0; }
+  .a22-rueda > .a22-tabla > tbody > tr > .a22-concepto { order: -1; flex: 1 0 100%; min-width: 0; max-width: none; font-weight: var(--s-peso-medio); }
+  .a22-rueda > .a22-tabla > tbody > tr > td:nth-child(4):not([colspan])::before { content: 'IVA '; color: var(--s-apoyo); font-family: var(--s-letra); }
+  .a22-rueda > .a22-tabla > tbody > tr > td:nth-child(5)::after { content: ' días'; color: var(--s-apoyo); font-family: var(--s-letra); }
+  .a22-rueda > .a22-tabla > tbody > tr > .a22-acciones { flex: 1 0 100%; }
+  .a22-rueda > .a22-tabla > tbody > tr > .a22-acciones:empty { display: none; }
 }

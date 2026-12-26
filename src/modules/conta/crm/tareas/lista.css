@@ -6,21 +6,21 @@
  */
 .tar3 { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); }
 .tar3[data-lado='true'] { grid-template-columns: minmax(0, 1fr) 420px; }
-.tar3-principal { --tar-fondo: color-mix(in srgb, var(--s-accion) 7%, var(--s-suave)); background: var(--tar-fondo); min-width: 0; container: tareas / inline-size; }
-.tar3-principal > .crm-cabecera { border-bottom: 0; padding-bottom: 4px; }
-.tar3-principal .crm-cuerpo { padding-top: 0; padding-bottom: 96px; gap: 14px; }
+.tar3-principal { background: var(--s-superficie); min-width: 0; container: tareas / inline-size; }
+.tar3-principal .crm-cuerpo { padding-top: 10px; padding-bottom: 96px; gap: 14px; }
 .tar3-encima { display: contents; }
 .tar3-nueva { min-height: 36px; padding: 0 14px; }
 
 .tar3-arriba { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; justify-content: space-between; border-bottom: 1px solid var(--s-borde-decorativo); }
 .tar3 .tar3-arriba .tar-barra-vistas { flex: 0 1 auto; min-width: 0; border-bottom: 0; overflow-x: auto; scrollbar-width: none; }
-.tar3 .tar-barra-vistas [role='tab'] { white-space: nowrap; flex: none; }
+.tar3 .tar-barra-vistas [role='tab'] { white-space: nowrap; flex: none; padding-inline: 9px; }
 .tar-num[data-tono='falta'] { background: var(--s-falta-fondo); color: var(--s-falta); }
 .tar-num[data-tono='duda'] { background: var(--s-duda-fondo); color: var(--s-duda); }
 .tar3 .tar-herramientas { flex-wrap: wrap; gap: 8px; }
 .tar3 .tar-buscar { min-height: 36px; }
 .tar3 .tar-buscar input { width: 200px; }
-.tar3 .tar-herramientas .tar-select { min-height: 36px; max-width: 180px; border-radius: var(--s-radio-boton); }
+.tar3 .tar-herramientas .tar-select { min-height: 36px; max-width: 180px; border-radius: var(--s-radio-boton); border-color: var(--s-borde-decorativo); }
+.tar3 .tar3-mas { display: none; }
 .tl-filtro { display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie);
   color: var(--s-tinta); font-size: var(--s-t-s); cursor: pointer; white-space: nowrap; }
 .tl-filtro:hover { border-color: var(--s-borde-control); }
@@ -264,6 +264,9 @@ button.tl-circulo:hover, .tp-paso:hover .tl-circulo { border-color: var(--s-ok);
   .tar3 .tar-herramientas .tl-filtro, .tar3 .tar-herramientas .tar-select, .tar3 .tar-buscar { min-height: 42px; }
   .tar3 .tar-buscar input { width: 100%; min-width: 0; font-size: 16px; }
   .tar3 .tar-formas button { min-height: 40px; }
+  /* La primera línea: buscar, «Vencidas» y «Más filtros». Los demás salen al pulsarlo, y así las tareas empiezan arriba. */
+  .tar3 .tar3-mas { display: inline-flex; }
+  .tar3 .tar-herramientas[data-todos='false'] > :not(.tar-buscar, .tar3-vencidas, .tar3-mas) { display: none; }
   .tl-circulo { width: 26px; height: 26px; }
   .tl-celda, .tl-coger { min-height: 40px; }
   .tp .tf-cuadro { width: 42px; height: 42px; } .tp-botones .tar-boton { min-height: 42px; }

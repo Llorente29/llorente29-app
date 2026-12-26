@@ -1969,13 +1969,13 @@
  },
  {
   "id": "crm.bandeja",
-  "etiqueta": "Bandeja",
+  "etiqueta": "Conversaciones",
   "icono": "clientes",
   "ruta": "crm",
   "prefijos": [
    "crm"
   ],
-  "pestana": "Nexo · Bandeja",
+  "pestana": "Nexo · Conversaciones",
   "exacto": true
  },
  {
@@ -2002,13 +2002,13 @@
  },
  {
   "id": "crm.chat",
-  "etiqueta": "Chat",
+  "etiqueta": "Chat del equipo",
   "icono": "clientes",
   "ruta": "crm/chat",
   "prefijos": [
    "crm/chat"
   ],
-  "pestana": "Nexo · Chat"
+  "pestana": "Nexo · Chat del equipo"
  },
  {
   "id": "crm.agentes",
@@ -2042,13 +2042,13 @@
  },
  {
   "id": "crm.equipo",
-  "etiqueta": "Equipo",
+  "etiqueta": "Personas del despacho",
   "icono": "clientes",
   "ruta": "crm/equipo",
   "prefijos": [
    "crm/equipo"
   ],
-  "pestana": "Nexo · Equipo"
+  "pestana": "Nexo · Personas del despacho"
  },
  {
   "id": "crm.copiaBitrix",

@@ -13,7 +13,7 @@
 .mnt-pasos { list-style: none; display: flex; gap: 6px; margin: 0; padding: 0; flex-wrap: wrap; }
 .mnt-pasos button { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px 0 6px; border: 0; border-radius: 999px;
   background: var(--crm-fondo); box-shadow: var(--o-sombra); color: var(--o-tinta-2); font: inherit; font-weight: 500; cursor: pointer; }
-.mnt-pasos li[aria-current='step'] button { background: var(--crm-tinta); color: var(--crm-fondo); box-shadow: none; }
+.mnt-pasos li[aria-current='step'] button { background: var(--crm-accion); color: #fff; box-shadow: none; }
 .mnt-num { width: 22px; height: 22px; border-radius: 50%; display: inline-grid; place-items: center; font-size: 12px; font-weight: 650;
   background: var(--crm-suave); color: var(--crm-tinta); }
 .mnt-paso-hecho .mnt-num { background: var(--o-verde-f); color: var(--o-verde); }
@@ -78,9 +78,9 @@
   .mnt-pie-resumen { flex-basis: 100%; }
 }
 
-/* El botón de «Listo»: tinta con letra de fondo. Lo pisaba `.crm-piel .org a.org-btn { color: var(--crm-tinta) }` (organigrama.css),
+/* El botón de «Listo»: el color del despacho con letra blanca. Lo pisaba `.crm-piel .org a.org-btn { color: var(--crm-tinta) }` (organigrama.css),
    con más peso que `.org-btn-pri`; esta regla pesa más (diagnosticado con getComputedStyle y las reglas encajadas, 19/12). */
-.crm-piel .mnt-listo a.org-btn.org-btn-pri, .crm-piel .mnt-listo a.org-btn.org-btn-pri:visited, .crm-piel .mnt-listo a.org-btn.org-btn-pri:hover { background: var(--crm-tinta); color: var(--crm-fondo); text-decoration: none; }
+.crm-piel .mnt-listo a.org-btn.org-btn-pri, .crm-piel .mnt-listo a.org-btn.org-btn-pri:visited, .crm-piel .mnt-listo a.org-btn.org-btn-pri:hover { background: var(--crm-accion); color: #fff; text-decoration: none; }
 /* La corona va en la línea de la frase, sin partirla. */
 .mnt-ayuda svg { display: inline; vertical-align: -2px; }
 /* CRMORG5 B · Repetidos */

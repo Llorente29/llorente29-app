@@ -21,7 +21,7 @@ const GRIS = 'var(--s-apoyo)'
 const ACCION = 'var(--s-accion)'
 const ROJO = 'var(--crm-mal-tinta)'
 const VERDE = 'var(--crm-bien)'
-const caja: CSSProperties = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 16 }
+const caja: CSSProperties = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 16, minWidth: 0, overflowX: 'auto' }
 const th: CSSProperties = { textAlign: 'left', fontWeight: 500, color: GRIS, fontSize: 12, padding: '6px 8px', borderBottom: '1px solid var(--s-borde-decorativo)' }
 const td: CSSProperties = { padding: '6px 8px', borderBottom: '1px solid var(--crm-suave-2)', fontSize: 13, color: TINTA }
 const tdN: CSSProperties = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }
@@ -30,7 +30,7 @@ const boton = (principal: boolean): CSSProperties => ({
   borderRadius: 6, padding: '7px 12px', fontSize: 13, cursor: 'pointer',
 })
 const n = (x: number) => x.toLocaleString('es-ES')
-const TITULO = 'Responsables de Bitrix24'
+const TITULO = 'Reparto y usuarios'
 
 export default function RepartoPage() {
   const { accountId: cuenta } = useCuentaConta()

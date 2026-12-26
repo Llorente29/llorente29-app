@@ -7,7 +7,8 @@
 //   · Asientos: propuesto|borrador menos lo de una recibida y lo que espera (conta_esperan); al aprobar, validar.
 //   · Bancos: los «Para confirmar» (status 'propuesto'); al aprobar, lo mismo que Movimientos (confirmarPropuesta).
 //
-// De cuatro en cuatro empresas, como Hoy. Una parte que falla en una empresa queda en null y la pantalla lo dice.
+// 26/12 · Primero se pregunta de una vez en cuáles espera algo (hoyEmpresasService), y solo esas se leen. De cuatro en cuatro
+// empresas, como Hoy. Una parte que falla en una empresa queda en null y la pantalla lo dice.
 
 import { ventanaParaRevisar } from '@/modules/conta/documentos/documentos'
 import { leerParaValidar, validarEnBloque } from '@/modules/conta/documentos/paraValidarService'
@@ -20,6 +21,8 @@ import { confirmable, preseleccionado } from '@/modules/conta/lib/conciliarVista
 import { MOTOR_BANCOS, type Destino } from '@/modules/conta/lib/conciliacion'
 import { PROPUESTA_RECALCULADA } from '@/modules/conta/lib/bancosVista'
 import { NOMBRE_SERIE } from '@/modules/conta/lib/libro'
+import { leerHoyEmpresas } from '@/modules/conta/services/hoyEmpresasService'
+import { ayerEnMadrid } from '@/modules/conta/services/inicioService'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import {
   itemDeAsiento, itemDeFactura, itemDeMovimiento,
@@ -67,11 +70,21 @@ async function leerEmpresa(accountId: string, e: { id: string; nombre: string },
 /** La bandeja de todas las empresas, en su orden. */
 export async function leerBandeja(accountId: string, empresas: readonly { id: string; nombre: string }[], hoy: string): Promise<BandejaEmpresa[]> {
   const fuera: BandejaEmpresa[] = new Array(empresas.length)
+  const cuantas = await leerHoyEmpresas(accountId, empresas.map((e) => e.id), ayerEnMadrid(hoy), false).catch((x: unknown) => {
+    console.error('[bandeja] no se ha podido saber en qué empresas espera algo: se leen todas', x); return null
+  })
+  // Solo se salta la que se sabe que no tiene nada: un null (no se ha podido contar) se lee.
+  const vacia = (id: string) => {
+    const p = cuantas?.get(id)?.pendientes
+    return !!p && p.facturasParaMirar === 0 && p.asientosPorValidar === 0 && p.bancosConfirmar === 0
+  }
   let siguiente = 0
   const obrero = async () => {
     while (siguiente < empresas.length) {
       const i = siguiente++
-      fuera[i] = await leerEmpresa(accountId, empresas[i], hoy)
+      fuera[i] = vacia(empresas[i].id)
+        ? { ...empresas[i], items: { recibidas: [], libros: [], bancosConfirmar: [] }, fallos: {} }
+        : await leerEmpresa(accountId, empresas[i], hoy)
     }
   }
   await Promise.all(Array.from({ length: Math.min(A_LA_VEZ, empresas.length) }, obrero))

@@ -72,6 +72,9 @@
 .sh-tabla tbody tr:last-child th, .sh-tabla tbody tr:last-child td { border-bottom: 0; }
 .sh-der { text-align: right !important; }
 .sh-cliente { padding: 0; border: 0; background: none; color: var(--s-accion); font: inherit; font-weight: var(--s-peso-medio); cursor: pointer; text-align: left; }
+.sh-nexo { color: var(--s-accion); text-decoration: none; }
+.sh-nexo[data-urgente] { color: var(--s-falta); font-weight: var(--s-peso-medio); }
+.sh-nexo:hover { text-decoration: underline; }
 .sh-cliente:hover { text-decoration: underline; }
 .sh-cliente:focus-visible, .sh-enlace:focus-visible, .sh-menu a:focus-visible { outline: none; box-shadow: var(--s-foco); border-radius: 2px; }
 

@@ -18,12 +18,14 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { diaDeHoy, horaEnMadrid, primerNombre, saludo } from '@/modules/conta/lib/inicio'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { leerHoyDespacho } from '@/modules/conta/services/hoyDespachoService'
+import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import { Boton } from '@/modules/conta/diseno'
 import {
   clientesConAlgo, estadoVencimiento, filasDeTrabajo, hechoDelDespacho, lineaDelDia, numeroEs, pluralEs, titular, vencimientos,
   type EmpresaHoy,
 } from './hoyDespacho'
 import { RUTA } from './rutasHoy'
+import { useNexoPorEmpresa } from './useNexoPorEmpresa'
 import './hoyMovil.css'
 
 const CLIENTES_A_LA_VISTA = 5
@@ -33,7 +35,7 @@ const CARGANDO = { estado: 'cargando' } as const
 type Carga = { estado: 'cargando' } | { estado: 'listo'; empresas: EmpresaHoy[] } | { estado: 'error'; texto: string }
 
 export default function HoyMovil() {
-  const { userName } = useCuentaConta()
+  const { userName, accountId } = useCuentaConta()
   const { empresas, activa, elegir, cargando } = useEmpresas()
   const navegar = useNavigate()
   const hoy = hoyEnMadrid()
@@ -46,7 +48,7 @@ export default function HoyMovil() {
   useEffect(() => {
     if (cargando) return
     let vivo = true
-    leerHoyDespacho(empresas.map((e) => ({ id: e.id, nombre: e.nombre })), hoy)
+    leerHoyDespacho(accountId, empresas.map((e) => ({ id: e.id, nombre: e.nombre })), hoy)
       .then((r) => { if (vivo) setLeido({ clave, carga: { estado: 'listo', empresas: r } }) })
       .catch((e: unknown) => { if (vivo) setLeido({ clave, carga: { estado: 'error', texto: e instanceof Error ? e.message : String(e) } }) })
     return () => { vivo = false }
@@ -54,6 +56,7 @@ export default function HoyMovil() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave, cargando])
 
+  const nexo = useNexoPorEmpresa(accountId)
   const datos = useMemo(() => {
     if (carga.estado !== 'listo') return null
     const filas = filasDeTrabajo(carga.empresas)
@@ -61,10 +64,10 @@ export default function HoyMovil() {
       filas,
       porAprobar: filas.reduce((s, f) => s + f.numero, 0),
       hecho: hechoDelDespacho(carga.empresas),
-      clientes: clientesConAlgo(carga.empresas),
+      clientes: clientesConAlgo(carga.empresas, nexo.por),
       vence: vencimientos(carga.empresas, hoy),
     }
-  }, [carga, hoy])
+  }, [carga, hoy, nexo.por])
 
   const ir = (empresaId: string | null, ruta: string) => {
     if (empresaId && empresaId !== activa?.id) elegir(empresaId)
@@ -107,7 +110,7 @@ export default function HoyMovil() {
       </section>
 
       <Link className="shm-bandeja" to={rutaBandeja()} data-prueba="hoy-movil-bandeja">
-        <span>Abrir la Bandeja</span>
+        <span>Abrir Conversaciones</span>
         <span className="shm-bandeja-apoyo">aprobar en bloque, una a una o corregir</span>
       </Link>
 
@@ -174,19 +177,21 @@ export default function HoyMovil() {
           <h2 className="shm-caja-titulo" id="shm-clientes">Clientes que necesitan algo de ti</h2>
           {datos && <span className="shm-apoyo">{numeroEs(datos.clientes.enOrden)} de {numeroEs(empresas.length)} en orden</span>}
         </div>
+        {nexo.fallo && <p className="shm-vacio" role="alert">No se ha podido leer lo de {MARCA_CRM.nombre}.</p>}
         {!datos && <p className="shm-vacio">…</p>}
         {datos && datos.clientes.clientes.length === 0 && <p className="shm-vacio">Todos tus clientes están en orden.</p>}
         {clientes.length > 0 && (
           <ul className="shm-lista">
             {clientes.map((c) => (
               <li key={c.id}>
-                <button type="button" className="shm-lista-fila shm-cliente" onClick={() => navegar(rutaFichaCliente(c.id), { state: { siNo: c.clave } })}>
+                <button type="button" className="shm-lista-fila shm-cliente" onClick={() => navegar(rutaFichaCliente(c.id), c.clave ? { state: { siNo: c.clave } } : undefined)}>
                   <span className="shm-fila-que">
                     <span className="shm-fila-titulo">{c.nombre}</span>
                     <span className="shm-apoyo">{c.que}</span>
                   </span>
                   <span className="shm-cliente-n s-cifra">{numeroEs(c.total)}</span>
                 </button>
+                {c.nexo && <Link className="shm-nexo" data-urgente={c.nexo.urgente || undefined} to={c.nexo.ruta}>{MARCA_CRM.nombre}: {c.nexo.texto}</Link>}
               </li>
             ))}
           </ul>

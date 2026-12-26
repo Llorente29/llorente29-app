@@ -1,0 +1,21 @@
+{
+ "_que": "Hoy del despacho y Revisar, de una vez: dos funciones nuevas que solo leen. Y el visto bueno del cliente a sus impuestos: una tabla nueva y cuatro funciones. Y la función de las fichas paradas de Hoy de Nexo, que contesta lo mismo sin tardar. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T09:25Z",
+ "tanda": {
+  "supabase/migrations/20261226T1200_150p72_hoy_por_cuenta.sql": "6ba9940c03b6ea4d0dc3f16d9e105c02",
+  "supabase/migrations/20261226T1300_150p72_impuestos_visto_cliente.sql": "533f235203edfc6f61f05fab89b07f8f",
+  "supabase/migrations/20261226T1400_150p72_hoy_nexo_fichas_paradas.sql": "f416ec53170ba113fb342dfc2353674c"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

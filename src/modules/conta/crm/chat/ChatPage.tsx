@@ -115,7 +115,7 @@ export default function ChatPage() {
       <div className="cht" data-abierto={!!chat || !!vista} data-espacio={!!chat && (verEspacio || !!hiloRaiz || !!resumen)}>
         <section className="cht-lista" aria-label="Chats">
           <div className="cht-lista-cab">
-            <h1>Chat</h1>
+            <h1>Chat del equipo</h1>
             <div className="cht-nuevo">
               {cuenta && <AvisosMovil cuenta={cuenta} decir={decir} />}
               <button type="button" className="cht-btn pri" onClick={() => setNuevo(nuevo ? null : 'directo')} aria-expanded={!!nuevo}><Plus size={14} />Nuevo</button>

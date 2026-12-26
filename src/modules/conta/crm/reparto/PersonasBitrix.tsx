@@ -23,7 +23,7 @@ const GRIS = 'var(--s-apoyo)'
 const ACCION = 'var(--s-accion)'
 const ROJO = 'var(--crm-mal-tinta)'
 const VERDE = 'var(--crm-bien)'
-const caja: CSSProperties = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 16, minWidth: 0 }
+const caja: CSSProperties = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 16, minWidth: 0, overflowX: 'auto' }
 // En el móvil las tablas se desplazan dentro de su caja; la página no.
 const desliza: CSSProperties = { overflowX: 'auto', maxWidth: '100%' }
 const th: CSSProperties = { textAlign: 'left', fontWeight: 500, color: GRIS, fontSize: 12, padding: '6px 8px', borderBottom: '1px solid var(--s-borde-decorativo)' }
