@@ -194,12 +194,24 @@ begin
   raise notice 'PRUEBA GRE1 · 5: cada persona, solo las empresas que puede ver; de fuera, nada.';
 end $$;
 
+-- 6 · En su módulo: quien no tiene Contabilidad no llega a estas funciones. En la base local, que nace sin reglas, se pone la de contabilidad.
+insert into public.conta_acceso_regla (orden, tipo, patron, modulo, por_que)
+select 1, 'ambos', '^conta_', 'contabilidad', 'PRUEBA GRE1' where not exists (select 1 from public.conta_acceso_regla);
+\i supabase/migrations/20261226T1405_gokp3x_gre1_en_su_modulo.sql
+do $$ declare v text; begin
+  select string_agg(recurso || ' ' || modulo || ' ' || nivel, ', ' order by recurso) into v from public.conta_acceso_recurso where tipo = 'rpc' and recurso ~ '^conta_grupo(s$|_(guardar|borrar|saldos|iva)$)';
+  if v is distinct from 'conta_grupo_borrar contabilidad 3, conta_grupo_guardar contabilidad 2, conta_grupo_iva contabilidad 1, conta_grupo_saldos contabilidad 1, conta_grupos contabilidad 1' then
+    raise exception 'PRUEBA GRE1 · 6: en la lista de permisos sale «%».', v; end if;
+  raise notice 'PRUEBA GRE1 · 6: ver, cambiar y borrar piden cada uno su permiso de Contabilidad.';
+end $$;
+
+\i supabase/vuelta-atras/20261226T1405_gokp3x_gre1_en_su_modulo.down.sql
 \i supabase/vuelta-atras/20261226T1400_gokp3x_gre1_grupos_de_empresas.down.sql
 do $$ begin
-  if to_regclass('public.conta_grupo_empresas') is not null or to_regprocedure('public.conta_grupos()') is not null
+  if exists (select 1 from public.conta_acceso_recurso where recurso = 'conta_grupos') or to_regclass('public.conta_grupo_empresas') is not null or to_regprocedure('public.conta_grupos()') is not null
      or to_regprocedure('public.conta_grupo_guardar(uuid,text,uuid[])') is not null or to_regprocedure('public.conta_grupo_borrar(uuid)') is not null or to_regprocedure('public.conta_grupo_saldos(uuid,uuid,date,date)') is not null
      or to_regprocedure('public.conta_grupo_iva(uuid,uuid,integer,integer)') is not null or to_regprocedure('public._conta_grupo_entre(uuid,uuid,date,date)') is not null or to_regprocedure('public._conta_grupo_ve(uuid,uuid,text)') is not null then
-    raise exception 'PRUEBA GRE1 · 6: queda algo.'; end if;
-  raise notice 'PRUEBA GRE1 · 6: vuelta atrás, como estaba.';
+    raise exception 'PRUEBA GRE1 · 7: queda algo.'; end if;
+  raise notice 'PRUEBA GRE1 · 7: vuelta atrás, como estaba.';
 end $$;
 rollback;
