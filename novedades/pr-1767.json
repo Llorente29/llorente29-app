@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1767-1",
+  "pr": 1767,
+  "fecha": "2026-12-26T10:31:07Z",
+  "producto": "sumied",
+  "apartado": "Sociedades traídas de ERP10",
+  "frase": "Las facturas emitidas sin IVA entran en el libro de emitidas con su base, como en ERP10. Dos facturas con un número muy largo y el mismo final ya no se toman por repetidas: entran las dos.",
+  "ruta": null
+ }
+]
