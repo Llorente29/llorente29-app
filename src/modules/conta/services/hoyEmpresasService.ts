@@ -18,8 +18,8 @@ import type { HechoDesdeAyer } from '@/modules/conta/services/inicioService'
 import { faltaLaFuncion } from '@/modules/conta/services/parametrosEfectivosService'
 
 const FUNCION = 'conta_hoy_empresas'
-/** Empresas por llamada y llamadas a la vez: ninguna se acerca al límite de tiempo de la base. */
-const POR_LLAMADA = 50
+/** Empresas por llamada y llamadas a la vez. 26/12: con 50 por llamada y la base con trabajo, 156 llamadas pasaron de los 8 s (cada empresa cuesta unos 75 ms, medido): con 20 son unos 1,5 s. */
+const POR_LLAMADA = 20
 const A_LA_VEZ = 3
 
 export interface LoDeUnaEmpresa { pendientes: Pendientes; hecho: HechoDesdeAyer | null }
