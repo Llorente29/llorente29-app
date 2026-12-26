@@ -12,7 +12,7 @@ import { AREAS, HOY, INICIO, MEDIDAS, REVISAR, ZONAS, type Area, type Pantalla, 
 export function areasQueSalen(ctx: Contexto): Area[] {
   const rutas = rutasDelMenuDeAntes(ctx)
   const despacho = llevaClientes(ctx)
-  const sale = (a: Area, p: Pantalla) => cumple(p.solo, ctx) && (rutas.has(p.ruta) || (!p.segun && (!a.interruptor || ctx.interruptores.has(a.interruptor))))
+  const sale = (a: Area, p: Pantalla) => cumple(p.solo, ctx) && (rutas.has(p.saleCon ?? p.ruta) || (!p.segun && (!a.interruptor || ctx.interruptores.has(a.interruptor))))
   return AREAS.filter((a) => cumple(a.solo, ctx)).map((a) => ({
     ...a,
     nombre: despacho ? a.nombre : a.nombreSinDespacho ?? a.nombre,
