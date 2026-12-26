@@ -1,10 +1,7 @@
-# EMB10 y EMB11 · Envíos a muchos clientes, citas que se reservan desde un enlace y calendarios (Julio, 23/12). Rama claude/project-thread-fpf90x.
+# CRMP1 · Las respuestas del despacho, que se eligen con «/» al contestar (Julio, 26/12). Rama claude/project-thread-fpf90x.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   1200  AÑADE tres tablas, siete funciones, un reloj de cada minuto y un disparador en las conversaciones del CRM que solo actúa con los mensajes de un envío. No hay
-#         ningún envío: no sale nada.
-#   1210  AÑADE cuatro tablas, sus funciones y un reloj de cada cinco minutos. No hay ninguna agenda abierta: nadie puede reservar.
+#   1830  AÑADE la tabla conta_crm_respuesta, vacía, con sus permisos. No manda nada.
 #   No cambia ninguna función de hoy ni ninguna fila. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/migrations/20261224T1200_fpf90x_emb10_envios.sql
-supabase/migrations/20261224T1210_fpf90x_emb11_citas.sql
+supabase/migrations/20261226T1830_fpf90x_crmp1_respuestas.sql

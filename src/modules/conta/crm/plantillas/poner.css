@@ -1,0 +1,15 @@
+/* CRMP1 · La lista de respuestas, encima de la caja de escribir. Solo tokens del patrón. */
+.pr { position: relative; display: inline-flex; }
+.pr-boton { display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--s-borde-decorativo); background: var(--s-superficie); color: var(--s-tinta); border-radius: var(--s-radio-boton); padding: 5px 10px; font: inherit; font-size: var(--s-t-s); cursor: pointer; white-space: nowrap; }
+.pr-boton:hover, .pr-boton[aria-expanded='true'] { background: var(--s-suave); border-color: var(--s-borde-control); }
+.pr-lista { position: absolute; bottom: calc(100% + 6px); left: 0; z-index: 40; width: min(420px, calc(100vw - 48px)); background: var(--s-superficie); color: var(--s-tinta); border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); box-shadow: 0 12px 32px rgb(15 23 42 / .18); overflow: hidden; text-align: left; font-size: var(--s-t-s); }
+.pr-busca { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--s-borde-decorativo); color: var(--s-apoyo); }
+.pr-lista .pr-busca input { flex: 1; min-width: 0; border: 0; outline: 0; background: transparent; box-shadow: none; padding: 2px 0; font: inherit; color: var(--s-tinta); }
+.pr-lista ul { list-style: none; margin: 0; padding: 4px; max-height: 288px; overflow-y: auto; }
+.pr-lista li { display: grid; gap: 2px; padding: 7px 10px; border-radius: var(--s-radio-boton); cursor: pointer; }
+.pr-lista li[aria-selected='true'] { background: var(--s-suave); }
+.pr-lista li b { font-weight: 600; }
+.pr-lista li span { color: var(--s-apoyo); font-size: var(--s-t-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-nada { margin: 0; padding: 14px 12px; color: var(--s-apoyo); }
+.pr-pie { display: block; padding: 9px 14px; border-top: 1px solid var(--s-borde-decorativo); color: var(--s-accion); text-decoration: none; }
+.pr-pie:hover { text-decoration: underline; }

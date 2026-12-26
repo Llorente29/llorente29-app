@@ -33,6 +33,8 @@ import { nombresDeEtiqueta,
 import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
 import { conFirma, firmaDe, SEPARADOR } from '@/modules/conta/crm/firmaModelo'
 import { Adjuntos, MarcoCorreo, TextoPlano } from '@/modules/conta/crm/correoPiezas'
+import PonerRespuesta from '@/modules/conta/crm/plantillas/PonerRespuesta'
+import { fraseSinEscribir, sinEscribir } from '@/modules/conta/crm/plantillas/respuestas'
 import { conBorrador, guardarBorrador, leerBorradorEntero, quitarBorrador, type Almacen } from '@/modules/conta/crm/borradorModelo'
 import { AvisoEnvio } from '@/modules/conta/crm/envioDeshacer'
 import { useEnvioConDeshacer, type Pendiente, type Programar } from '@/modules/conta/crm/envioDeshacerHook'
@@ -533,6 +535,9 @@ function Conversacion(props: {
     setGuardado(guardarBorrador(almacen, cuenta, c.id, v, Date.now(), { cc: nuevoCc, cco: nuevoCco }))
     if (habia !== hayAlgo(v, nuevoCc, nuevoCco)) alBorrador()
   }
+  // CRMP1 · Lo que la respuesta puesta traía por escribir («[importe]»): sin escribirlo no se manda.
+  const [trajo, setTrajo] = useState<string[]>([])
+  const [avisoEscribir, setAvisoEscribir] = useState<string | null>(null)
   const hilo = useRef<HTMLDivElement>(null)
 
   const ultimo = msgs[msgs.length - 1]?.id
@@ -606,6 +611,8 @@ function Conversacion(props: {
   const enviar = () => {
     const t = texto.trim()
     if (!t || ocupado || errCopias) return
+    const falta = fraseSinEscribir(sinEscribir(t, trajo))
+    if (falta) { setAvisoEscribir(falta); responder.current?.focus(); return }
     // CRM P3 · Como Gmail: sale a los DESHACER_SEGUNDOS, con «Deshacer» a la vista. Hasta entonces no se ha mandado nada.
     const final = conFirma(t, firma)
     const copias = c.canal === 'correo' ? { cc: listaCc, cco: listaCco } : { cc: [], cco: [] }
@@ -621,7 +628,7 @@ function Conversacion(props: {
       },
     })
     quitarBorrador(almacen, cuenta, c.id)
-    setTexto(''); setCc(''); setCco(''); setVerCc(false); setVerCco(false)
+    setTexto(''); setTrajo([]); setCc(''); setCco(''); setVerCc(false); setVerCco(false)
     setGuardado(false)
     alBorrador()
   }
@@ -752,7 +759,7 @@ function Conversacion(props: {
               </label>
             )}
             {errCopias && <div className="bdj-copia-error" role="alert">{errCopias}</div>}
-            <textarea ref={responder} value={texto} onChange={(e) => escribir(e.target.value)} placeholder={`Escribe a ${c.nombre ?? c.contacto}…`}
+            <textarea ref={responder} value={texto} onChange={(e) => { escribir(e.target.value); setAvisoEscribir(null) }} placeholder={`Escribe a ${c.nombre ?? c.contacto}…`}
               aria-label="Tu respuesta"
               onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); enviar() } }} />
             {c.canal === 'correo' && firmaQ.data !== undefined && (firma ? (
@@ -767,7 +774,9 @@ function Conversacion(props: {
                   : 'La pone quien puede cambiar los ajustes de Nexo.'}
               </div>
             ))}
+            {avisoEscribir && <div className="bdj-copia-error" role="alert">{avisoEscribir}</div>}
             <div className="bdj-responder-pie">
+              <PonerRespuesta cuenta={cuenta} nombre={c.nombre ?? c.ficha_titulo} texto={texto} caja={responder} alPoner={(v, por) => { escribir(v); setTrajo((x) => [...x, ...por]); setAvisoEscribir(null) }} />
               <span>
                 {guardado && <span className="bdj-guardado" role="status">Borrador guardado · </span>}
                 {c.canal === 'correo' ? 'Sale en el mismo hilo, con tu respuesta en el historial de la ficha.' : 'Se apunta en el historial de la ficha.'}
