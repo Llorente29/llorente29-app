@@ -134,13 +134,16 @@ describe('SOC5 · si ERP10 niega la renovación, se sigue con el token que aún 
     expect(x.al.a.caidas).toEqual([])
     expect(x.al.a.guardado).not.toBeNull()
   })
-  it('si acaba de negar entradas, no la pide: con el guardado bueno sigue; sin él, para sin contarlo como un fallo nuevo', async () => {
+  it('si acaba de negar entradas, no la pide: con el guardado bueno sigue; caducado, queda caída (las colas esperan) sin contar como otra negativa', async () => {
     const bueno = await con(24 * HORA, { esperar: true })
     await expect(bueno.c.probar()).resolves.toBe(NIF_A)
     const caducado = await con(-HORA, { esperar: true })
-    await expect(caducado.c.probar()).rejects.toThrow(FRASES.claves)
+    await expect(caducado.c.probar()).rejects.toThrow(FRASES.espera)
+    await expect(caducado.c.probar()).rejects.toThrow(FRASES.espera)
     expect([bueno.entradas(), caducado.entradas()]).toEqual([0, 0])
-    expect([...bueno.al.a.caidas, ...caducado.al.a.caidas]).toEqual([])
+    expect(bueno.al.a.caidas).toEqual([])
+    expect(caducado.al.a.caidas).toEqual([FRASES.espera])
+    expect(FRASES.espera).not.toContain(FRASES.claves)
   })
   it('si ERP10 vuelve a dejar entrar, se guarda el nuevo', async () => {
     const x = await con(24 * HORA, { niega: false })

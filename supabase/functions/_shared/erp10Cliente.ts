@@ -42,6 +42,7 @@ const MAX_INTENTOS = 3
 /** Las frases de la pantalla (regla 8: el fallo, en palabras). */
 export const FRASES = {
   claves: 'ERP10 no reconoce las claves',
+  espera: 'ERP10 no da permisos nuevos a Sumied: se espera y se vuelve a intentar solo',
   sinCodigo: 'Falta el código de empresa',
   nif: 'El NIF de la empresa de ERP10 no es el de esta sociedad',
   fueraDeLaLista: 'Ese código de empresa no es de ninguna sociedad de esta cuenta: Sumied solo entra en las sociedades que tienes conectadas',
@@ -367,7 +368,7 @@ export class ClienteErp10 {
    *
    * SOC5 (26/12) · ERP10 dejó de dar tokens nuevos («Error 5 - Cliente no autorizado») con los guardados aún buenos. Si al
    * renovar no deja entrar, se sigue con el guardado hasta que caduque, sin borrarlo. Y si acaba de negar entradas (noInsistir),
-   * no se le pide otra: con el guardado bueno se sigue; sin él, para aquí, sin contarlo como un fallo nuevo.
+   * no se le pide otra: con el guardado bueno se sigue; sin él, para aquí, sin contarlo como otra negativa.
    */
   async asegurarToken(): Promise<string> {
     if (this.token && this.nifVisto) return this.token
@@ -384,7 +385,9 @@ export class ClienteErp10 {
     const sigueValiendo = leQueda > VIDA_MINIMA_MS ? guardado : null
     if (await this.cfg.almacen.noInsistir?.()) {
       if (sigueValiendo) return conElGuardado(sigueValiendo)
-      throw new FrenoErp10(FRASES.claves)
+      // El suyo acaba de caducar: queda caída, para que las colas la dejen esperando en vez de gastar sus intentos.
+      if (g) await this.cfg.almacen.caida(FRASES.espera)
+      throw new FrenoErp10(FRASES.espera)
     }
     let n: TokenGuardado
     try { n = await this.entrar() } catch (e) {
