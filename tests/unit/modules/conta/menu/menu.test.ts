@@ -7,7 +7,6 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { rutasDelMenuDeAntes } from '@/modules/conta/cinta360/queSale'
-import { sinConsulta, todosLosBotones } from '@/modules/conta/cinta360/mapaCinta'
 import type { Contexto } from '@/modules/conta/mapa/condiciones'
 import { AREAS, FAVORITAS_DE_SERIE, HOY, INICIO, MEDIDAS, REVISAR, ZONAS } from '@/modules/conta/menu/datosMenu'
 import {
@@ -16,6 +15,7 @@ import {
 import { sumarPorRevisar } from '@/modules/conta/menu/usePorRevisar'
 import { delPerfil, leerFavoritas, menuDeLaDireccion, TOPE_FAVORITAS } from '@/modules/conta/menu/preferencias'
 
+const sinConsulta = (ruta: string): string => ruta.split('?')[0]
 const TODOS = new Set(['conta_facturacion', 'conta_laboral', 'conta_impuestos'])
 const base: Contexto = { hosteleria: false, diez: false, interruptores: TODOS }
 const EMPRESAS: Record<string, Contexto> = {
@@ -59,11 +59,6 @@ describe('Menú nuevo · los datos', () => {
   it('las zonas y las favoritas de serie apuntan a algo que existe', () => {
     for (const z of Object.values(ZONAS)) expect(AREAS.some((a) => a.id === z), z).toBe(true)
     for (const f of FAVORITAS_DE_SERIE) expect(pantallas.some((p) => p.id === f), f).toBe(true)
-  })
-  it('lo que tiene la cinta verde está en el menú nuevo', () => {
-    // HOY2 (Julio, 26/12) · «Hoy del despacho» sale del menú nuevo: su sitio es «Hoy», que enseña a cada uno lo suyo. La pantalla y su dirección siguen.
-    const hay = new Set([...rutasDe([...SUELTAS, ...pantallas]), 'inicio'])
-    expect(todosLosBotones().flatMap(({ boton }) => (boton.ruta && !hay.has(boton.ruta) ? [boton.ruta] : []))).toEqual([])
   })
 })
 
@@ -208,11 +203,11 @@ describe('Menú nuevo · los detalles', () => {
   it('las letras de la empresa', () => {
     expect(['Talleres Ficticio, S.L.', 'Ñandú', '', null].map(letrasDeEmpresa)).toEqual(['TF', 'Ñ', '·', '·'])
   })
-  it('los marcos: el menú nuevo va antes que la cinta y el núcleo', () => {
+  it('los marcos: el menú nuevo va antes que los de antes', () => {
     const txt = readFileSync('src/modules/conta/nucleo/MarcoSegun.tsx', 'utf8')
     const menu = txt.indexOf('if (menuNuevo) return <MarcoMenu>')
     expect(menu).toBeGreaterThan(txt.indexOf('if (enPestana) return'))
-    expect(menu).toBeLessThan(txt.indexOf("if (piel === 'cinta')"))
+    expect(menu).toBeLessThan(txt.indexOf("cualMarco({ encendido, movil }) === 'nucleo'"))
   })
 })
 

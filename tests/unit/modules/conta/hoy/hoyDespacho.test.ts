@@ -84,7 +84,7 @@ describe('Hoy del despacho · lo hecho y lo que vence', () => {
 describe('Hoy del despacho · con la cinta o el menú nuevo', () => {
   it('SegunCinta enseña Hoy del despacho con la cinta; si no, lo de siempre', () => {
     const txt = readFileSync('src/modules/conta/cinta360/SegunCinta.tsx', 'utf8')
-    expect(txt).toContain("piel === 'cinta' ? cinta : hoy")
+    expect(txt).toContain('useMenuNuevo() ? cinta : hoy')
   })
 })
 

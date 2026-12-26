@@ -2,7 +2,7 @@
  *
  * Sumied (Julio, 21/12) · El color del selector en todas las pantallas. `@gama-cinta` lo rellena build/gamaCinta.mjs: una
  * --g-xxxxxx por cada azul escrito en las pantallas de contabilidad, sacada de --c360-marca. Van en :root, y no en .c360,
- * para que las tengan también los diálogos que se pintan fuera del marco; MarcoCinta pone data-cinta y el color, y los
+ * para que las tengan también los diálogos que se pintan fuera del marco; MarcoMenu pone data-cinta y el color, y los
  * quita al salir. Un navegador que no sabe sacar un color de otro se queda con los azules de siempre.
  */
 @supports (color: oklch(from red l c h)) {

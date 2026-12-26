@@ -1,28 +1,10 @@
 // tests/unit/modules/conta/movil/movil.test.ts
 //
-// Sumied (21/12) · Hoy y la Bandeja en el móvil: cuándo salen (movil/interruptor.ts) y que la ruta del Inicio y la Bandeja
-// los llevan, sin quitar lo de siempre.
+// Sumied (21/12) · Hoy y la Bandeja en el móvil: que la ruta del Inicio y la Bandeja
+// los llevan (cuándo salen: movil/interruptor.ts), sin quitar lo de siempre.
 
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { conSumiedMovil } from '@/modules/conta/movil/interruptor'
-
-const base = { cinta: false, movil: true }
-
-describe('conSumiedMovil', () => {
-  it('sin la cinta, el móvil de siempre', () => {
-    expect(conSumiedMovil(base)).toBe(false)
-  })
-  it('con la cinta, en el móvil, Hoy y la Bandeja de móvil', () => {
-    expect(conSumiedMovil({ ...base, cinta: true })).toBe(true)
-  })
-  it('en el ordenador, nunca (allí manda la cinta)', () => {
-    expect(conSumiedMovil({ ...base, cinta: true, movil: false })).toBe(false)
-  })
-  it('mientras no se sabe (null), lo de siempre', () => {
-    expect(conSumiedMovil({ ...base, cinta: null })).toBe(false)
-  })
-})
 
 describe('las rutas', () => {
   const modulo = readFileSync('src/modules/conta/module.tsx', 'utf8')
