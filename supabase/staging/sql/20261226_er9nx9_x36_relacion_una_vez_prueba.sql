@@ -13,6 +13,9 @@ do $$ begin
   if strpos(pg_get_functiondef('public._conta_x36_relacion(uuid,date)'::regprocedure), 'sumied.x36rel_') = 0 then
     raise exception 'PRUEBA TIEMPOS · 0: falta la 1930 delante.';
   end if;
+  if strpos(pg_get_functiondef('public.conta_x36_del_mes(uuid,date)'::regprocedure), 'sumied.x36rel.activa') = 0 then
+    raise exception 'PRUEBA TIEMPOS · 0b: conta_x36_del_mes no enciende la relación guardada.';
+  end if;
 end $$;
 do $$
 declare a uuid := 'c01a0000-0000-4000-8000-00000000000a'; emp uuid; u uuid; x1 jsonb; x2 jsonb; x3 jsonb;

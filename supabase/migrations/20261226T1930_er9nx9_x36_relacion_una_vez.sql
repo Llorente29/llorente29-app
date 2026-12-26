@@ -10,7 +10,8 @@
 -- las rutas que ESCRIBEN (preparar cobros, etc.) y llaman a _conta_x36_relacion antes y después de escribir siguen calculándola cada vez, como hasta hoy.
 -- Quien la pide primero pasa las guardas de conta_qbo_relacion_del_mes (pertenece a la cuenta).
 --
--- cambia: public._conta_x36_relacion, public.conta_x36_del_mes · prueba: supabase/staging/sql/20261226_er9nx9_x36_relacion_una_vez_prueba.sql
+-- cambia: public._conta_x36_relacion(uuid,date) · prueba: supabase/staging/sql/20261226_er9nx9_x36_relacion_una_vez_prueba.sql
+-- cambia: public.conta_x36_del_mes(uuid,date) · prueba: supabase/staging/sql/20261226_er9nx9_x36_relacion_una_vez_prueba.sql
 --   MISMA firma y mismo resultado; respaldo antes, para la vuelta atrás. No toca ningún dato. Nada en el camino del pedido.
 
 select public._respaldar_funcion('public._conta_x36_relacion(uuid,date)', '20261226T1930_er9nx9_x36_relacion_una_vez');
