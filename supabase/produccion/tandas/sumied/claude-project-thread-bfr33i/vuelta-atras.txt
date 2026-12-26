@@ -1,0 +1,3 @@
+# IVA1 · la vuelta atrás: las dos funciones desde su respaldo, y fuera la tabla y las ocho nuevas. Lo contestado se pierde; lo marcado «No se deduce» se queda marcado.
+cuenta: scripts/conta/produccion/cuentas/iva1-frenar-y-preguntar.sql
+supabase/vuelta-atras/20261226T1200_bfr33i_iva1_frenar_y_preguntar.down.sql

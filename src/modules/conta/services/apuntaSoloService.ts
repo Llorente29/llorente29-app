@@ -7,10 +7,19 @@
 
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
 import { ponerEnPerfil } from '@/modules/conta/services/altaService'
+import type { Filtros } from '@/modules/conta/documentos/recibidas'
+import type { ExtraFactura } from '@/modules/conta/services/documentosService'
 import { deLaBase, type ApuntadasSolas } from '@/modules/conta/lib/apuntaSolo'
 
 export async function leerApuntadasSolas(companyId: string): Promise<ApuntadasSolas> {
   return deLaBase(await rpc<unknown>('conta_apuntadas_solas', { p_company: companyId }))
+}
+
+/** IVA1 · Los extras de la cola de la ficha con el motivo de cada una, solo si la lista está filtrada por él (?ver=por-revisar&que=). */
+export async function conSuMotivo(companyId: string, extras: Map<string, ExtraFactura>, f: Pick<Filtros, 'pestana' | 'que'>): Promise<Map<string, ExtraFactura>> {
+  if (f.pestana !== 'por-revisar' || !f.que) return extras
+  const { motivos } = await leerApuntadasSolas(companyId)
+  return new Map([...extras].map(([id, e]) => [id, { ...e, motivo: motivos[id] ?? null }]))
 }
 
 /** Devuelve la frase de lo que ha hecho (regla 8): «Devuelta a «Por revisar»: … Su asiento queda anulado con su contraasiento.» */

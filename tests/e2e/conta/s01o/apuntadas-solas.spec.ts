@@ -86,6 +86,29 @@ test.describe('S01o · lo que Sumied sabe al 100 % se apunta solo', () => {
     await capturar(page, 'por-revisar-motivo')
   })
 
+  // IVA1 (Julio, 26/12: «prácticos, rápidos, pero sin errores») · Las que esperan por lo mismo, juntas, y su arreglo de una vez.
+  test('«Por revisar» por motivos: se eligen las del IVA y se contestan ahí mismo', async ({ page }) => {
+    await entrarComo(page, CUENTA_A.email)
+    await conDatosInventados(page)
+    await page.route(/\/rest\/v1\/rpc\/conta_apuntadas_solas/, (r) => json(r, {
+      semana: 0, filas: [], motivos: { [MIRAR]: 'Falta decir si su IVA se deduce: parece un regalo o un obsequio.' },
+    }))
+    let mandado: Record<string, unknown> | null = null
+    await page.route(/\/rest\/v1\/rpc\/conta_iva_dudoso_responder/, async (r) => {
+      mandado = r.request().postDataJSON() as Record<string, unknown>
+      await json(r, { deduce: false, texto: 'Guardado: su IVA no se deduce y va entero al gasto.' })
+    })
+    await page.goto('/conta/documentos?ver=por-revisar')
+    await page.locator('[data-prueba="por-motivo"]').getByRole('button', { name: /^¿Se deduce su IVA\? · 1$/ }).click()
+    await expect(page).toHaveURL(/que=iva/)
+    const panel = page.locator('[data-prueba="motivo-iva"]')
+    await expect(panel).toContainText('Plataforma Inventada · INV0000000002')
+    await capturar(page, 'por-motivo-iva')
+    await panel.getByRole('button', { name: 'No se deduce' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Guardado: su IVA no se deduce' })).toBeVisible()
+    expect(mandado).toMatchObject({ p_invoice: MIRAR, p_deduce: false })
+  })
+
   test('Ajustes › Apuntar solo lo seguro: el interruptor y lo que hace', async ({ page }) => {
     await entrarComo(page, CUENTA_A.email)
     await page.goto('/conta/ajustes/apuntar-solo')
