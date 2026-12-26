@@ -129,7 +129,7 @@ function Detalle({ e, datos, recargar }: { e: EmpresaDelCuadre; datos: CuadreEmp
 
   async function ahora() {
     setOcupado(true); setHecho(null); setFallo(null)
-    try { setHecho(await cuadrarAhora(e, (hechos, total) => setVa(`Leyendo ERP10: ${hechos} de ${total} quincenas`))); recargar() } catch (x) { setFallo(x instanceof Error ? x.message : String(x)) } finally { setOcupado(false); setVa(null) }
+    try { setHecho(await cuadrarAhora(e, (hechos, total) => setVa(`Leyendo ERP10: ${hechos} de ${total} partes`))); recargar() } catch (x) { setFallo(x instanceof Error ? x.message : String(x)) } finally { setOcupado(false); setVa(null) }
   }
 
   return (
@@ -146,13 +146,13 @@ function Detalle({ e, datos, recargar }: { e: EmpresaDelCuadre; datos: CuadreEmp
           <button type="button" className="cx-boton" disabled={ocupado} onClick={() => { void ahora() }}>{ocupado ? 'Cuadrando…' : 'Cuadrar ahora'}</button>
         </div>
       </div>
-      {va ? <p className="cxl-apoyo" role="status" style={{ margin: 0 }}>{va}. {e.sociedad ? 'Tarda un cuarto de hora o más' : 'Tarda unos minutos'}: no cierres esta pantalla.</p> : null}
+      {va ? <p className="cxl-apoyo" role="status" style={{ margin: 0 }}>{va}. {e.sociedad ? 'Tarda desde un minuto, si tiene pocos asientos, hasta un cuarto de hora o más' : 'Tarda unos minutos'}: no cierres esta pantalla.</p> : null}
       <Guardado texto={hecho} />
       {fallo ? <div role="alert" className="cx-error">{fallo}</div> : null}
 
       {datos.abiertas.length === 0 ? (
         <Vacio titulo={p?.estado === 'no_se_pudo' ? 'No se ha podido comparar' : p ? 'Sin diferencias abiertas' : 'Todavía no hay nada que enseñar'}
-          explicacion={p?.estado === 'no_se_pudo' ? 'La última pasada no terminó, así que no se sabe si es igual a ERP10. Esta noche se vuelve a intentar, o pulsa «Cuadrar ahora».' : p ? (e.sociedad ? 'Las facturas, los cobros, los asientos y los saldos de Sumied son iguales, céntimo a céntimo, a los de ERP10.' : 'Lo que hay en Sumied es igual, céntimo a céntimo, a lo que hay en ERP10.') : 'La primera pasada es esta noche, o pulsa «Cuadrar ahora».'} />
+          explicacion={p?.estado === 'no_se_pudo' ? 'La última pasada no terminó, así que no se sabe si es igual a ERP10. Esta noche se vuelve a intentar, o pulsa «Cuadrar ahora».' : p ? (e.sociedad ? `${p.recuentos['factura.antes'] ? 'Las facturas que se comparan una a una' : 'Las facturas'}, los cobros, los asientos y los saldos de Sumied son iguales, céntimo a céntimo, a los de ERP10.` : 'Lo que hay en Sumied es igual, céntimo a céntimo, a lo que hay en ERP10.') : 'Todavía no se ha cuadrado: se cuadra por la noche, por turno, o pulsa «Cuadrar ahora».'} />
       ) : grupos.map((g) => (
         <Fragment key={g.gravedad}>
           <div><strong>{GRAVEDAD[g.gravedad].titulo}</strong> <span className="cxl-apoyo">· {g.filas.length} · {GRAVEDAD[g.gravedad].apoyo}</span></div>
@@ -188,7 +188,7 @@ export function CuadreErp10() {
       <div className="cxl-seccion">
         <div><Migas migas={[{ etiqueta: 'Libros' }, { etiqueta: 'Cierre' }]} /><h2>Cuadre con ERP10</h2></div>
       </div>
-      <p className="cxl-apoyo">Cada noche, de 03:00 a 06:55, Sumied compara con ERP10 los libros y los modelos 303 y 130 de los autónomos (de los que van en módulos, solo los libros), y de las sociedades, las facturas, los cobros y pagos, los demás asientos y el saldo de cada cuenta. Aquí se ve qué empresa cuadra y qué no.</p>
+      <p className="cxl-apoyo">Cada noche, de 00:00 a 06:55, Sumied compara con ERP10 los libros y los modelos 303 y 130 de los autónomos (de los que van en módulos, solo los libros), y de las sociedades, las facturas, los cobros y pagos, los demás asientos y el saldo de cada cuenta. Si no caben todas en una noche, van por turno: primero la que lleva más sin cuadrar. Aquí se ve qué empresa cuadra y qué no.</p>
       {empresas.error ? <ErrorConReintento mensaje={empresas.error} reintentar={empresas.recargar} /> : !lista ? <Hueso alto={80} /> : lista.length === 0 ? (
         <Vacio titulo="Ninguna empresa tiene la salida a ERP10 encendida" explicacion="El cuadre solo mira las empresas con la salida encendida (Ajustes › Ejercicio)." />
       ) : (

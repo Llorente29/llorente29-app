@@ -2,6 +2,7 @@
 //
 // CN4 · Lo que lee y lanza la pantalla del cuadre con ERP10. Tablas y funciones (CN1/CN2, ya en producción):
 //   · conta_erp10_salida_empresa (encendida, o en pausa si es una sociedad) y company (nombre): qué empresas se cuadran.
+//   · conta_erp10_cuadre_sociedades (CN6): las sociedades dadas de alta desde ERP10, que también se cuadran.
 //   · conta_erp10_cuadre_ver(p_company): la última pasada, las diferencias abiertas y las resueltas de 30 días.
 //   · conta_erp10_cuadre_sociedad_detalle (CN5b): los saldos que no son iguales y lo que espera a pasar a ERP10.
 //   · edge functions conta-erp10-cuadre (autónomos) y conta-erp10-cuadre-sociedad (CN5, una sociedad entera): «Cuadrar
@@ -11,7 +12,7 @@ import { supabase } from '@/lib/supabase'
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import type { CuadreEmpresa, FilaDetalleSociedad } from '@/modules/conta/erp10/cuadreVista'
 
-/** `sociedad`: lleva plan general, y su cuadre es el de sus facturas, cobros, asientos y saldos (CN5), que se lee por quincenas. */
+/** `sociedad`: lleva plan general, y su cuadre es el de sus facturas, cobros, asientos y saldos (CN5), que se lee por trozos. */
 export interface EmpresaDelCuadre { companyId: string; nombre: string; sociedad?: boolean }
 
 /** Las empresas que cuadra la noche: con la salida a ERP10 encendida, y las sociedades también con ella en pausa. */
@@ -21,7 +22,9 @@ export async function leerEmpresasDelCuadre(accountId: string): Promise<EmpresaD
   const salidas = (data ?? []) as { company_id: string; encendida: boolean | null; es_pruebas: boolean | null }[]
   const { data: ms, error: em } = await tabla('conta_erp10_libro_ingresos').select('company_id, modo').eq('account_id', accountId).eq('modo', 'plan_general')
   if (em) throw new Error(mensaje('No se han podido leer las empresas del cuadre', em))
-  const sociedades = new Set(((ms ?? []) as { company_id: string }[]).map((x) => x.company_id))
+  // CN6 · Las dadas de alta desde ERP10, que no emiten desde Sumied, también son sociedades.
+  const traidas = await rpc<{ company_id: string }[] | null>('conta_erp10_cuadre_sociedades', { p_account: accountId })
+  const sociedades = new Set([...((ms ?? []) as { company_id: string }[]), ...(traidas ?? [])].map((x) => x.company_id))
   const ids = salidas.filter((x) => x.encendida || (sociedades.has(x.company_id) && !x.es_pruebas)).map((x) => x.company_id)
   if (ids.length === 0) return []
   const { data: cs, error: ec } = await tabla('company').select('id, legal_name, trade_name').in('id', ids)
@@ -60,7 +63,7 @@ async function llamar<T>(funcion: string, companyId: string, mas: Record<string,
 }
 
 /**
- * «Cuadrar ahora»: devuelve la frase que dice la función (regla 8) o el porqué de que no se pudiera. Una sociedad se lee por quincenas, en
+ * «Cuadrar ahora»: devuelve la frase que dice la función (regla 8) o el porqué de que no se pudiera. Una sociedad se lee por trozos, en
  * varias llamadas que siguen donde se quedó la anterior; `va` dice por dónde.
  */
 export async function cuadrarAhora(e: EmpresaDelCuadre, va: (hechos: number, total: number) => void = () => {}): Promise<string> {
@@ -76,7 +79,7 @@ export async function cuadrarAhora(e: EmpresaDelCuadre, va: (hechos: number, tot
     }
     const hechos = r.hechos ?? 0
     sinAvanzar = hechos > antes ? 0 : sinAvanzar + 1
-    if (sinAvanzar >= 3) throw new Error(`ERP10 no contesta: se ha quedado en ${hechos} de ${r.total ?? 0} quincenas. Vuelve a intentarlo en un rato.`)
+    if (sinAvanzar >= 3) throw new Error(`ERP10 no contesta: se ha quedado en ${hechos} de ${r.total ?? 0} partes. Vuelve a intentarlo en un rato.`)
     antes = hechos
     va(hechos, r.total ?? 0)
   }

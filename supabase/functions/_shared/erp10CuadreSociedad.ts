@@ -20,7 +20,7 @@
 // Lo prueba tests/conta/cuadre/erp10CuadreSociedad.test.ts (datos inventados).
 
 import { nifLimpio, trimestreDeFecha, type DiferenciaCuadre } from './erp10Cuadre.ts'
-import type { FacturaT } from './erp10Traer.ts'
+import type { FacturaT, ResumenT } from './erp10Traer.ts'
 
 /** Un tipo de IVA: base y cuota en céntimos; el tipo, en %. */
 export interface TramoSociedad { base: number; tipo: number; cuota: number }
@@ -121,6 +121,51 @@ export function trozosDeLectura(ejercicios: readonly number[], hoy: string): { d
     out.push(...hasta)
   }
   return out
+}
+
+/** Las líneas de un trozo: con 500 cabe en una o dos páginas de ERP10. Un mes con más de 1.500 se lee en dos mitades. */
+const LINEAS_POR_TROZO = 500, LINEAS_DE_UN_MES = 1500
+
+/**
+ * CN6 · Los trozos de una sociedad pequeña, según las líneas que ERP10 cuenta en cada mes (su resumen): los meses flojos van juntos, para no hacer
+ * cuarenta y ocho viajes por catorce asientos. Cubren los años enteros, sin huecos: un mes sin líneas va con los de al lado, así que si algo
+ * tuviera, se leería igual.
+ */
+export function trozosPorLineas(ejercicios: readonly number[], resumen: readonly Pick<ResumenT, 'ejercicio' | 'mes' | 'lineas'>[]): { desde: string; hasta: string }[] {
+  const out: { desde: string; hasta: string }[] = []
+  const p2 = (n: number) => String(n).padStart(2, '0')
+  for (const ej of [...ejercicios].sort((a, b) => a - b)) {
+    let desde = '', lineas = 0
+    const fin = (m: number) => `${ej}-${p2(m)}-${p2(new Date(Date.UTC(ej, m, 0)).getUTCDate())}`
+    const cerrar = (hasta: string) => { if (desde) out.push({ desde, hasta }); desde = ''; lineas = 0 }
+    for (let m = 1; m <= 12; m++) {
+      const suyas = resumen.reduce((a, r) => a + (r.ejercicio === ej && r.mes === m ? r.lineas : 0), 0)
+      if (desde && lineas + suyas > LINEAS_POR_TROZO) cerrar(fin(m - 1))
+      if (suyas > LINEAS_DE_UN_MES) {
+        out.push({ desde: `${ej}-${p2(m)}-01`, hasta: `${ej}-${p2(m)}-15` }, { desde: `${ej}-${p2(m)}-16`, hasta: fin(m) })
+        continue
+      }
+      if (!desde) desde = `${ej}-${p2(m)}-01`
+      lineas += suyas
+    }
+    cerrar(`${ej}-12-31`)
+  }
+  return out
+}
+
+/**
+ * CN6 · Las facturas que se comparan una a una, desde un día: las de antes, en los dos lados, se quitan y se cuentan (los libros de IVA de esos
+ * meses no están en Sumied). Sus asientos se comparan siempre.
+ */
+export function facturasDesde<T extends TrozoErp10>(dia: string | null, deSumied: readonly (readonly EmitidaSumied[])[], trozos: readonly T[]): { deSumied: EmitidaSumied[][]; trozos: T[]; antes: number } {
+  if (!dia) return { deSumied: deSumied.map((x) => [...x]), trozos: [...trozos], antes: 0 }
+  const vale = (f: EmitidaSociedad) => (f.fecha ?? '9999') >= dia
+  let antes = 0
+  const quitar = (xs: readonly EmitidaSociedad[]) => { const ys = xs.filter(vale); antes += xs.length - ys.length; return ys }
+  return {
+    trozos: trozos.map((t) => ({ ...t, emitidas: quitar(t.emitidas), sinSaber: quitar(t.sinSaber), ...(t.recibidas ? { recibidas: quitar(t.recibidas) } : {}) })),
+    deSumied: deSumied.map((xs) => xs.filter(vale)), antes,
+  }
 }
 
 /**

@@ -161,4 +161,11 @@ describe('CN5b · la frase', () => {
       .toBe('Cuadra: 6.748 facturas emitidas, 780 recibidas, 8.152 cobros y pagos y 1 asiento más de 2026, iguales al céntimo en Sumied y en ERP10, y el saldo de 1.345 cuentas.')
     expect(fraseDelCuadre({ diferencias: 0, 'emitida.iguales': 2, 'emitida.diferencias': 0 })).toBe('Cuadra: 2 facturas emitidas iguales al céntimo en Sumied y en ERP10.')
   })
+
+  it('CN6 · la frase dice cuántas facturas se han mirado solo por su asiento', () => {
+    const c = cuadrar([s(1)], trozo([r(1)])).recuentos
+    expect(fraseDelCuadre(c)).not.toContain('de antes del')
+    expect(fraseDelCuadre({ ...c, 'factura.antes': 1934, 'factura.desde': 20261001 })).toContain(' 1.934 facturas de antes del 01/10/2026 se han comparado por su asiento: sus libros de IVA no están en Sumied.')
+    expect(fraseDelCuadre({ ...c, 'factura.antes': 1, 'factura.desde': 20261001 })).toContain(' 1 factura de antes del 01/10/2026 se ha comparado por su asiento')
+  })
 })
