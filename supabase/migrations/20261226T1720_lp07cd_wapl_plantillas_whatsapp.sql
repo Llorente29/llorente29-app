@@ -8,14 +8,10 @@
 --      aprobada, o texto libre dentro de las 24 horas, a una conversación, a una ficha de los embudos o a un cliente del despacho).
 --      NADA SALE SOLO: ni una plantilla a Meta ni un mensaje a un cliente sin que una persona pulse el botón.
 --   3. Del servidor: apuntar lo que dice Meta de las plantillas (conta-crm-wa-plantillas y el aviso del webhook).
---   4. Un cliente del despacho que contesta ya no abre una ficha nueva de prospecto: su conversación es suya, y lo hablado sale en su
---      historial. Es el cambio de _conta_crm_canal_ficha, con su respaldo.
--- AÑADE una tabla, nueve funciones y dos disparadores; CAMBIA una función. No cambia ninguna fila al aplicarla. Nada en el camino del pedido.
+-- La 1725 hace que un cliente del despacho que contesta siga siendo ese cliente. Va aparte porque cambia una función que ya existe.
+-- AÑADE una tabla y siete funciones. No cambia ninguna fila ni nada de lo que hay. Nada en el camino del pedido.
 -- Se puede pasar dos veces.
--- cambia: public._conta_crm_canal_ficha · prueba: supabase/staging/sql/20261226_wapl_plantillas_whatsapp_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261226T1720_lp07cd_wapl_plantillas_whatsapp.down.sql
-
-select public._respaldar_funcion('public._conta_crm_canal_ficha(uuid,text,text,text)', '20261226T1720_lp07cd_wapl_plantillas_whatsapp');
 
 -- ── 1 · Las plantillas ──
 create table if not exists public.conta_crm_canal_wa_plantilla (
@@ -282,53 +278,3 @@ begin
 end $$;
 revoke all on function public.conta_crm_canal_wa_plantillas_estado(uuid, jsonb) from public, anon, authenticated;
 grant execute on function public.conta_crm_canal_wa_plantillas_estado(uuid, jsonb) to service_role;
-
--- ── 5 · Un cliente del despacho que contesta sigue siendo ese cliente ──
-create or replace function public._conta_crm_canal_ficha(p_cuenta uuid, p_canal text, p_contacto text, p_nombre text)
-returns uuid language plpgsql security definer set search_path = public as $$
-declare v uuid;
-begin
-  if to_regprocedure('public.conta_crm_buscar_registro_por_contacto(uuid,text,text)') is null then return null; end if;
-  execute 'select public.conta_crm_buscar_registro_por_contacto($1, $2, $3)' into v
-    using p_cuenta, case when p_canal = 'whatsapp' then p_contacto end, case when p_canal = 'correo' then p_contacto end;
-  -- WAPL · Le escribimos primero desde su ficha de cliente: ya se sabe quién es, no es un prospecto nuevo.
-  if v is null and p_canal = 'whatsapp' and exists (select 1 from public.conta_crm_canal_conversacion c
-       where c.account_id = p_cuenta and c.canal = 'whatsapp' and c.contacto = p_contacto and c.cliente_party_id is not null) then
-    return null;
-  end if;
-  -- Sin ficha: un Prospecto nuevo en el primer paso del primer embudo (conta_crm_crear_registro del núcleo). Si la
-  -- cuenta no tiene el objeto «prospecto» (P0002), la conversación queda sin ficha y el mensaje, guardado.
-  if v is null and to_regprocedure('public.conta_crm_crear_registro(uuid,text,jsonb,text)') is not null then
-    begin
-      execute 'select public.conta_crm_crear_registro($1, $2, $3, $4)' into v
-        using p_cuenta, 'prospecto', jsonb_strip_nulls(jsonb_build_object('titulo', coalesce(nullif(btrim(p_nombre), ''), p_contacto),
-          'telefono', case when p_canal = 'whatsapp' then p_contacto end, 'correo', case when p_canal = 'correo' then p_contacto end, 'origen', p_canal)), p_canal;
-    exception when sqlstate 'P0002' then v := null;
-    end;
-  end if;
-  return v;
-end $$;
-
--- Y lo hablado sale en su historial, aunque no tenga ficha en los embudos (con ella, ya lo apunta la actividad de siempre).
-create or replace function public._conta_crm_wa_t_nota_cliente() returns trigger
-language plpgsql security definer set search_path = public as $$
-declare c record; v_texto text;
-begin
-  select account_id, cliente_party_id, registro_id, canal, contacto into c from public.conta_crm_canal_conversacion where id = new.conversacion_id;
-  if c.canal is distinct from 'whatsapp' or c.cliente_party_id is null or c.registro_id is not null then return null; end if;
-  v_texto := coalesce(nullif(btrim(new.texto), ''), '(sin texto)');
-  insert into public.conta_crm_cliente_nota (account_id, party_id, tipo, texto, autor_id)
-  values (c.account_id, c.cliente_party_id, 'sistema',
-          case when new.direccion = 'entrada' then 'WhatsApp recibido del +' else 'WhatsApp enviado al +' end || c.contacto || ': ' || v_texto,
-          case when new.direccion = 'salida' then new.creado_por end);
-  return null;
-end $$;
-revoke all on function public._conta_crm_wa_t_nota_cliente() from public, anon, authenticated;
-drop trigger if exists conta_crm_canal_mensaje_wapl_enviado on public.conta_crm_canal_mensaje;
-create trigger conta_crm_canal_mensaje_wapl_enviado after update of estado on public.conta_crm_canal_mensaje
-  for each row when (new.direccion = 'salida' and old.enviado_at is null and new.enviado_at is not null and new.estado = 'enviado')
-  execute function public._conta_crm_wa_t_nota_cliente();
-drop trigger if exists conta_crm_canal_mensaje_wapl_recibido on public.conta_crm_canal_mensaje;
-create trigger conta_crm_canal_mensaje_wapl_recibido after insert on public.conta_crm_canal_mensaje
-  for each row when (new.direccion = 'entrada' and new.origen = 'whatsapp')
-  execute function public._conta_crm_wa_t_nota_cliente();

@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261226_wapl_plantillas_whatsapp_prueba.sql
 --
--- SOLO STAGING. Prueba de la 20261226T1720 (WAPL, escribir primero por WhatsApp). Todo en ROLLBACK, con cuentas suyas. Nombra lo que cambia:
+-- SOLO STAGING. Prueba de la 20261226T1720 y la 1725 (WAPL, escribir primero por WhatsApp). Todo en ROLLBACK, con cuentas suyas. Nombra lo que cambia:
 -- public._conta_crm_canal_ficha. No habla con Meta: lo que contesta Meta lo pone la prueba.
 --    1. quién prepara plantillas y qué texto no vale (hueco mal escrito, al final, dos seguidos o sin ejemplo);
 --    2. una sin aprobar no se manda; aprobada, sale rellena, con sus huecos en orden, a una ficha sin conversación; dos veces seguidas, no;
@@ -126,6 +126,7 @@ end $$;
 reset role;
 
 -- 6 · La vuelta atrás, con los mismos datos.
+\i supabase/vuelta-atras/20261226T1725_lp07cd_wapl_cliente_que_contesta.down.sql
 \i supabase/vuelta-atras/20261226T1720_lp07cd_wapl_plantillas_whatsapp.down.sql
 do $$
 declare a constant uuid := 'cf000000-0000-4000-8000-00000000a1b1'; n int;
