@@ -1,5 +1,4 @@
-# EMB10 y EMB11 · envíos a muchos clientes, citas y calendarios; cada prueba, detrás de lo suyo. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261224T1200_fpf90x_emb10_envios.sql
-supabase/staging/sql/20261224_emb10_envios_prueba.sql
-supabase/migrations/20261224T1210_fpf90x_emb11_citas.sql
-supabase/staging/sql/20261224_emb11_citas_prueba.sql
+# CRMP1 · las respuestas del despacho, con su prueba detrás. La 1830 solo añade: va de verdad.
+supabase/migrations/20261226T1830_fpf90x_crmp1_respuestas.sql
+supabase/migrations/20261226T1835_fpf90x_crmp1_en_su_modulo.sql
+supabase/staging/sql/20261226_crmp1_respuestas_prueba.sql

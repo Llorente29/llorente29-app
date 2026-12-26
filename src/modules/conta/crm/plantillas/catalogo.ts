@@ -1,0 +1,162 @@
+// src/modules/conta/crm/plantillas/catalogo.ts
+//
+// CRMP1 · Las plantillas de trabajo de serie para una asesoría: 122 en 9 áreas, sacadas de docs/conta/crm/plantillas_catalogo.md (Julio, 26/12: «hacer las
+// plantillas»). Se añaden una a una, por áreas o las habituales de golpe, y después son del despacho: se cambian como cualquiera.
+// Los plazos son ORIENTATIVOS y van en el detalle, no en la fecha: manda la sede de la AEAT o la notificación.
+
+export interface DeSerie {
+  nombre: string; area: string
+  /** Las que un despacho usa cada mes o cada trimestre. */
+  habitual: boolean
+  /** A quién o cuándo le toca, y el plazo orientativo ('' si no tiene). */
+  quien: string; plazo: string
+  pasos: readonly string[]
+}
+
+const de = (area: string, filas: readonly (readonly [habitual: 0 | 1, nombre: string, quien: string, plazo: string, pasos: string])[]): DeSerie[] =>
+  filas.map(([h, nombre, quien, plazo, pasos]) => ({ nombre, area, habitual: h === 1, quien, plazo, pasos: pasos.split(' › ') }))
+
+export const CATALOGO: readonly DeSerie[] = [
+  ...de('Fiscal', [
+    [1, 'IVA trimestral (303)', 'Con el 303 trimestral', 'Plazo AEAT: día 20 del mes siguiente; el 4T, 30 de enero', 'Pedir documentación al acabar el periodo › Contabilizar › Revisar y cuadrar › Si toca: revisar la prorrata › Mandar el borrador tres días hábiles antes › Presentar y archivar'],
+    [1, 'IVA mensual (303, SII o devolución mensual)', 'Con el 303 mensual', 'Plazo AEAT del mes', 'Comprobar los envíos del SII › Contabilizar › Revisar › Borrador › Presentar'],
+    [1, 'Retenciones de trabajo y profesionales (111)', 'Con el 111', 'Plazo AEAT: día 20 del mes siguiente al trimestre o al mes', 'Cuadrar nóminas y facturas de profesionales › Borrador › Presentar › Archivar'],
+    [1, 'Retenciones de alquileres (115)', 'Con el 115', 'Plazo AEAT: día 20', 'Comprobar los recibos del alquiler › Calcular › Presentar'],
+    [1, 'Retenciones del capital mobiliario (123)', 'Con el 123', 'Plazo AEAT: día 20', 'Comprobar dividendos e intereses pagados › Calcular › Presentar'],
+    [1, 'Pago fraccionado en estimación directa (130)', 'Autónomo con el 130', 'Plazo AEAT: día 20; el 4T, 30 de enero', 'Pedir ingresos y gastos › Contabilizar › Calcular › Borrador › Presentar'],
+    [1, 'Pago fraccionado en módulos (131)', 'Autónomo con el 131', 'Plazo AEAT: día 20; el 4T, 30 de enero', 'Comprobar los módulos y si ha habido cambios › Calcular › Presentar'],
+    [1, 'Pagos fraccionados de Sociedades (202)', 'Sociedad con el 202', 'Plazo AEAT: 20 de abril, octubre y diciembre', 'Elegir la modalidad (cuota o base) › Calcular › Borrador › Presentar'],
+    [0, 'Retenciones a no residentes (216)', 'Con el 216', 'Plazo AEAT: día 20', 'Identificar los pagos a no residentes › Comprobar el convenio › Calcular › Presentar'],
+    [1, 'Operaciones intracomunitarias (349)', 'Con el 349', 'Plazo AEAT: día 20 (el 4T, 30 de enero)', 'Cruzar con el 303 › Comprobar los NIF-IVA en el VIES › Presentar'],
+    [0, 'Ventanilla única OSS (369)', 'Con el 369', 'Plazo AEAT: último día del mes siguiente al trimestre', 'Ventas a consumidores de la UE por país › Calcular › Presentar'],
+    [0, 'Rentas de no residentes sin establecimiento (210)', 'Cliente no residente', 'Según el tipo de renta; la imputación de inmuebles, durante todo el año siguiente', 'Pedir los datos del inmueble y de los ingresos › Calcular › Presentar › Mandar el justificante'],
+    [1, 'Resumen anual de IVA (390)', 'Con el 303, si no está exonerado', 'Plazo AEAT: 30 de enero', 'Cuadrar los cuatro 303 › Presentar'],
+    [1, 'Resumen anual de retenciones del trabajo (190)', 'Con el 111', 'Plazo AEAT: 31 de enero', 'Cuadrar con los 111 › Comprobar perceptores y claves › Presentar › Certificados de retenciones a los trabajadores'],
+    [1, 'Resumen anual de alquileres (180)', 'Con el 115', 'Plazo AEAT: 31 de enero', 'Cuadrar con los 115 › Presentar › Certificado al arrendador'],
+    [1, 'Resumen anual del capital mobiliario (193)', 'Con el 123', 'Plazo AEAT: 31 de enero', 'Cuadrar con los 123 › Presentar › Certificados a los perceptores'],
+    [0, 'Resumen anual de no residentes (296)', 'Con el 216', 'Plazo AEAT: 31 de enero', 'Cuadrar con los 216 › Presentar'],
+    [1, 'Operaciones con terceros (347)', 'Con el 347', 'Plazo AEAT: febrero', 'Sacar los terceros de más de 3.005,06 € › Cartas de conformidad a clientes y proveedores › Corregir las diferencias › Presentar'],
+    [1, 'Impuesto sobre Sociedades (200)', 'Sociedad', 'Plazo AEAT: 25 días naturales tras 6 meses del cierre', 'Cierre contable hecho › Ajustes extracontables › Bases negativas y deducciones › Borrador al cliente › Presentar › Archivar'],
+    [0, 'Operaciones vinculadas (232)', 'Sociedad con operaciones vinculadas en la ficha', 'Plazo AEAT: el mes siguiente a los 10 meses del cierre', 'Identificar las operaciones y los importes › Comprobar los umbrales › Presentar'],
+    [0, 'Bienes en el extranjero (720)', 'Cliente con bienes fuera', 'Plazo AEAT: 31 de marzo', 'Pedir saldos y valores a 31/12 › Comprobar si hay que volver a declarar › Presentar'],
+    [0, 'Monedas virtuales en el extranjero (721)', 'Cliente con criptomonedas fuera', 'Plazo AEAT: 31 de marzo', 'Pedir los saldos a 31/12 › Valorar › Presentar'],
+    [1, 'Entidades en atribución de rentas (184)', 'Comunidad de bienes o sociedad civil', 'Plazo AEAT: 31 de enero', 'Repartir las rentas entre comuneros › Presentar › Comunicar a cada comunero lo suyo'],
+    [0, 'Cuotas de guardería (233)', 'Cliente con centro de educación infantil', 'Plazo AEAT: enero', 'Pedir el listado de alumnos y cuotas › Presentar'],
+    [0, 'Donativos recibidos (182)', 'Fundación o asociación', 'Plazo AEAT: 31 de enero', 'Pedir el listado de donantes › Comprobar los NIF › Presentar › Certificados a los donantes'],
+    [1, 'Alta censal (036)', 'Cuando haga falta, o desde «Alta de autónomo»', 'Antes de empezar la actividad', 'Datos y epígrafe › Régimen de IVA e IRPF › Presentar › Mandar el justificante › Poner las obligaciones en la ficha'],
+    [1, 'Cambio censal (036)', 'Cambio de domicilio, actividad, régimen o representante', 'Un mes desde el cambio', 'Ver qué cambia › Presentar › Actualizar la ficha y las obligaciones'],
+    [1, 'Baja censal (036)', 'Cuando haga falta, o desde «Baja de cliente»', 'Un mes desde el cese', 'Último trimestre › Presentar la baja › Quitar las obligaciones en la ficha'],
+    [0, 'IAE: alta o variación (840)', 'Cliente obligado (cifra de negocio, o actividad no exenta)', 'Un mes desde el inicio o la variación', 'Comprobar si está exento › Epígrafe y elementos › Presentar'],
+    [0, 'IAE: comunicar la cifra de negocios (848)', 'Sociedad con cifra de negocios de más de 1 M€', 'Plazo AEAT del año', 'Comprobar la cifra › Presentar'],
+    [0, 'Inscripción en el REDEME', 'Cuando haga falta', 'En noviembre, para el año siguiente', 'Valorar si conviene › Presentar el 036 › Pasar el 303 a mensual en la ficha'],
+    [0, 'Cambiar de régimen: módulos, recargo, prorrata o criterio de caja', 'Clientes en módulos o que quieran cambiar de régimen', 'Diciembre, para el año siguiente', 'Simular las dos opciones › Decidir con el cliente › Presentar'],
+    [0, 'Alta en el SII', 'Cliente con el 303 mensual', 'Antes del periodo en que empieza', 'Configurar el envío › Probar › Cambiar a mensual en la ficha'],
+    [1, 'Adaptar la facturación a VERI*FACTU', 'Cliente que hace facturas con un programa', 'Sociedades, 1 de enero de 2027; los demás, 1 de julio de 2027', 'Ver con qué programa factura › Comprobar si está obligado o exento › Pedir al fabricante la declaración responsable › Elegir programa si el suyo no vale › Hacer una factura de prueba con su código QR › Explicar al cliente qué cambia'],
+    [1, 'Seguimiento de una devolución', 'Cuando un 303, 200 o 100 sale a devolver', 'A los 60 días de presentar', 'Comprobar si ha llegado › Si toca: llamar o escribir a la AEAT › Avisar al cliente'],
+    [0, 'Comunicación de la cuenta bancaria para devoluciones', 'Cuando haga falta', '', 'Comprobar la titularidad › Comunicar en la sede › Guardar el justificante'],
+    [0, 'Impuesto de transmisiones patrimoniales (600)', 'Compra de un inmueble o vehículo de segunda mano', 'Plazo de la comunidad autónoma desde el documento', 'Pedir la escritura o el contrato › Valorar › Presentar en la comunidad › Llevar al registro o a Tráfico'],
+    [0, 'Plusvalía municipal', 'Venta, herencia o donación de un inmueble urbano', 'Plazo del ayuntamiento', 'Pedir las escrituras › Calcular por los dos métodos › Presentar en el ayuntamiento'],
+    [0, 'Sucesiones y donaciones (650/651)', 'Cuando haga falta', 'Sucesiones: 6 meses desde el fallecimiento; donaciones: el plazo de la comunidad', 'Herederos y documentos › Inventario y valoración › Si toca: pedir prórroga › Autoliquidar › Cambiar las titularidades'],
+  ]),
+  ...de('Contable', [
+    [1, 'Cierre contable anual', 'Sociedad, y autónomo en estimación directa normal', 'Cierre del ejercicio', 'Pedir extractos a 31/12 › Puntear bancos › Amortizaciones › Periodificaciones › Existencias › Provisiones › Regularizar el IVA › Impuesto sobre Sociedades › Asiento de cierre'],
+    [1, 'Cuentas anuales: formular, aprobar y depositar', 'Sociedad', 'Formular: 3 meses tras el cierre; aprobar: 6 meses; depositar: 1 mes tras aprobar', 'Formular › Firmas de los administradores › Convocar la junta › Acta de aprobación › Depositar en el Registro Mercantil › Archivar el justificante'],
+    [1, 'Legalización de libros', 'Sociedad', '4 meses tras el cierre', 'Libro diario › Inventarios y cuentas anuales › Actas › Socios › Presentar en el Registro Mercantil'],
+    [1, 'Contabilidad mensual', 'Cliente con contabilidad mensual', 'Día 15 del mes siguiente', 'Pedir documentación › Contabilizar › Conciliar bancos › Mandar el resumen al cliente'],
+    [1, 'Libros registro de autónomos', 'Autónomo en estimación directa', 'Con el 130', 'Ingresos › Gastos › Bienes de inversión'],
+    [0, 'Revisión trimestral de saldos', 'Sociedad', 'A los 30 días de acabar el trimestre', 'Clientes y proveedores › Bancos › Hacienda Pública › Seguridad Social'],
+    [0, 'Saldos de apertura del cliente nuevo', 'Desde «Alta de cliente nuevo» o «Cambio de asesoría»', 'A los 15 días del alta', 'Balance de cierre de la asesoría anterior › Cargar › Cuadrar'],
+    [0, 'Inventario de existencias', 'Cliente con existencias', '5 días hábiles antes del cierre', 'Pedir el inventario › Valorar › Contabilizar'],
+    [0, 'Informe de gestión o cuadro de mando al cliente', 'Cliente con este servicio contratado', 'Cada trimestre, a los 30 días de acabar', 'Sacar las cifras › Comentarlas › Mandarlas'],
+  ]),
+  ...de('Laboral', [
+    [1, 'Alta de trabajador', 'Cuando un cliente contrata', 'Antes de empezar a trabajar', 'Pedir DNI o NIE, NAF y cuenta › Modelo 145 › Contrato › Alta en la Seguridad Social › Comunicar el contrato › Mandar la documentación al trabajador'],
+    [1, 'Baja de trabajador', 'Cuando haga falta', '3 días naturales desde el cese', 'Causa y fecha › Finiquito › Baja en la Seguridad Social › Certificado de empresa › Mandar la documentación'],
+    [1, 'Nóminas del mes', 'Cliente con trabajadores', 'Último día hábil del mes', 'Pedir incidencias (día 20) › Calcular nóminas › Mandar al cliente › Archivar'],
+    [1, 'Finiquito', 'Desde «Baja de trabajador»', 'Fecha de la baja', 'Vacaciones pendientes › Partes proporcionales › Si toca: indemnización › Documento › Firma'],
+    [1, 'Seguros sociales: liquidación y cotización (RLC y RNT)', 'Cliente con trabajadores', 'Último día del mes siguiente', 'Comprobar el cálculo › Confirmar la liquidación › Cargo o pago › Mandar los recibos'],
+    [1, 'Prórroga, conversión o fin de contrato', 'Contrato temporal con fecha de fin', '15 días antes de que acabe el contrato', 'Preguntar al cliente qué quiere hacer › Si toca: prórroga, conversión o preaviso › Comunicar'],
+    [1, 'Incapacidad temporal: baja, confirmación y alta', 'Cuando llega el parte', 'El mismo día', 'Registrar el parte › Datos a la Seguridad Social › Ajustar la nómina › Seguir las confirmaciones › Alta'],
+    [0, 'Accidente de trabajo', 'Cuando hay un accidente', 'El de Delt@', 'Pedir los datos del accidente › Presentar el parte en Delt@ › Seguir la baja hasta el alta'],
+    [1, 'Certificado de empresa', 'Desde «Baja de trabajador»', 'A los 10 días de la baja', 'Generar en Certific@2 › Mandarlo al trabajador'],
+    [0, 'ERTE', 'Cuando haga falta', 'Según su tramitación', 'Causa y personas afectadas › Periodo de consultas › Comunicar a la autoridad laboral › Alta en la Seguridad Social › Nóminas en ERTE › Fin y desafectación'],
+    [0, 'Despido', 'Cuando haga falta', 'Fecha del despido', 'Causa › Carta de despido › Indemnización › Baja › Finiquito'],
+    [0, 'Calendario laboral del año', 'Cliente con trabajadores', 'Diciembre, para el año siguiente', 'Festivos nacionales, autonómicos y locales › Horario › Mandar para colgar'],
+    [0, 'Revisión salarial por convenio', 'Cliente con trabajadores, cuando se publican las tablas de su convenio', 'Publicación de las tablas', 'Tablas nuevas › Recalcular › Si toca: atrasos › Avisar al cliente'],
+    [0, 'Certificados de retenciones a trabajadores', 'Tras el resumen anual de retenciones (190)', 'Antes de la campaña de renta', 'Generar › Mandar a cada trabajador'],
+    [0, 'Nacimiento y cuidado del menor', 'Al nacer o adoptar', '', 'Solicitud a la Seguridad Social › Ajustar la nómina › Vuelta al trabajo'],
+    [0, 'Bonificaciones y subvenciones a la contratación', 'Desde «Alta de trabajador»', 'A los 5 días del alta', 'Comprobar si encaja una bonificación › Aplicarla › Controlar que se mantienen los requisitos'],
+    [1, 'Alta de empresa en la Seguridad Social (código de cuenta de cotización)', 'Cliente que contrata por primera vez', 'Antes del primer alta', 'Pedir el CCC › Elegir mutua › Prevención de riesgos › Calendario laboral'],
+    [0, 'Autónomo: alta, cambio de base y baja en el RETA', 'Autónomo', 'Alta antes de empezar; cambio de base, en los plazos del año', 'Alta › Si toca: tarifa plana › Cambiar la base según el rendimiento previsto › Regularización anual'],
+    [0, 'Pluriactividad y regularización de cuotas de autónomos', 'Autónomo con la regularización comunicada', 'Cuando llega la resolución', 'Revisar la resolución › Explicársela al cliente › Si toca: recurrir'],
+  ]),
+  ...de('Mercantil', [
+    [1, 'Constitución de sociedad', 'Cuando haga falta', '', 'Denominación › Cuenta y capital › Estatutos › Notaría › NIF provisional › ITP-AJD › Registro Mercantil › NIF definitivo › Alta censal'],
+    [0, 'Ampliación o reducción de capital', 'Cuando haga falta', 'Desde el acuerdo de la junta', 'Acuerdo › Certificación › Notaría › Si toca: ITP-AJD › Registro Mercantil › Libro de socios'],
+    [1, 'Cambio de administrador', 'Cuando haga falta', 'Desde el acuerdo', 'Acuerdo y aceptación › Notaría › Registro Mercantil › Cambio censal › Certificados y apoderamientos'],
+    [0, 'Cambio de domicilio social', 'Cuando haga falta', 'Desde el acuerdo', 'Acuerdo › Notaría › Registro Mercantil › Cambio censal › Avisar a bancos y proveedores'],
+    [0, 'Cambio de objeto social o de denominación', 'Cuando haga falta', 'Desde el acuerdo', 'Acuerdo › Notaría › Registro Mercantil › Cambio censal'],
+    [0, 'Transmisión de participaciones', 'Cuando haga falta', 'Fecha de la compraventa', 'Derecho de adquisición preferente › Notaría › Libro de socios › Si toca: ganancia patrimonial en la renta'],
+    [0, 'Disolución y liquidación', 'Cuando haga falta', 'Desde el acuerdo', 'Acuerdo de disolución › Balance de liquidación › Notaría › Registro Mercantil › Último Impuesto sobre Sociedades › Bajas censales'],
+    [0, 'Poderes: otorgar o revocar', 'Cuando haga falta', '', 'Alcance del poder › Notaría › Registro Mercantil'],
+    [0, 'Nombramiento o renovación del auditor', 'Sociedad obligada a auditar', 'Antes del cierre del primer ejercicio que audita', 'Acuerdo › Registro Mercantil'],
+    [0, 'Junta general ordinaria', 'Sociedad', 'Dentro de los 6 meses del cierre', 'Convocatoria › Documentación para los socios › Celebración › Acta › Libro de actas'],
+    [0, 'Libro de actas y libro de socios al día', 'Sociedad', 'Una vez al año, con la legalización de libros', 'Pasar las actas del año › Anotar los cambios de socios'],
+    [0, 'Titularidad real', 'Sociedad, con el depósito de cuentas o cuando cambia', 'Con el depósito de cuentas, o un mes desde el cambio', 'Identificar a los titulares reales › Declaración con el depósito de cuentas › Guardar la prueba'],
+    [0, 'Transformación, fusión o escisión', 'Cuando haga falta', 'Desde el acuerdo', 'Proyecto › Acuerdos › Publicaciones › Notaría › Registro Mercantil › Censales'],
+  ]),
+  ...de('Clientes', [
+    [1, 'Alta de cliente nuevo', 'Al firmarse la hoja de encargo', 'Desde la firma', 'Firmar la hoja de encargo › Identificación y blanqueo › Apoderamientos › Pedir documentación › Obligaciones en la ficha › Primera revisión › Llamada de bienvenida'],
+    [1, 'Cambio de asesoría', 'Cuando haga falta', 'Con el alta del cliente', 'Documentación de la asesoría anterior › Saldos de apertura › Calendario fiscal › Primer trimestre completo'],
+    [1, 'Alta de autónomo', 'Cuando haga falta', '', 'Datos › Alta censal › RETA › Explicar las obligaciones'],
+    [1, 'Baja de cliente', 'Cuando haga falta', 'Fecha de baja', 'Último trimestre › Revocar apoderamientos › Entregar la documentación › Quitar obligaciones › Cerrar la cobranza › Carta de baja'],
+    [0, 'Los 90 primeros días de un cliente', 'Desde «Alta de cliente nuevo»', 'Con el alta del cliente', 'Llamada a los 7 días › Revisar el primer trimestre › Encuesta a los 90 días'],
+    [1, 'Identificación y diligencia debida (blanqueo de capitales)', 'Cliente nuevo, y revisión periódica según su riesgo', 'Con el alta del cliente; después, según su riesgo', 'Identificar al cliente y al titular real › Actividad y origen de fondos › Valorar el riesgo › Guardar las pruebas › Fecha de la próxima revisión'],
+    [1, 'Encargo de tratamiento (RGPD)', 'Cliente nuevo', 'Con el alta del cliente', 'Firmar el encargo de tratamiento › Guardarlo'],
+    [0, 'Revisión anual del cliente', 'Todos', 'Aniversario del alta', 'Servicios contratados y precio › Obligaciones al día › Documentos requeridos caducados › Riesgo de blanqueo › Propuesta de mejora'],
+    [1, 'Revisión anual de tarifas', 'Todos', 'Diciembre', 'Calcular la tarifa nueva › Carta de cambio de tarifas › Actualizar los recibos'],
+    [0, 'Presupuesto o propuesta a un posible cliente', 'Ficha de posible cliente', 'A los 2 días hábiles del contacto', 'Reunión › Propuesta › Seguimiento a los 5 días › Ganado o perdido'],
+    [0, 'Encuesta de satisfacción', 'Todos, una vez al año', 'A los 30 días del aniversario del alta', 'Mandar la encuesta › Leer las respuestas › Llamar si es baja'],
+  ]),
+  ...de('Renta', [
+    [1, 'Campaña de renta (100)', 'Cliente con la renta encargada', 'El de la orden ministerial de cada año', 'Pedir datos y documentos › Descargar los datos fiscales › Preparar › Borrador al cliente › Conformidad › Presentar › Justificante'],
+    [1, 'Renta con actividad económica', 'Autónomo', 'El de la campaña de la renta', 'Pedir datos y documentos › Descargar los datos fiscales › Cuadrar con los 130 o 131 › Calcular el rendimiento de la actividad › Mandar el borrador al cliente › Pedir su conformidad › Presentar › Mandar el justificante'],
+    [1, 'Renta conjunta o individual (simular las dos)', 'Matrimonios', 'Dentro de la campaña de la renta', 'Simular las dos › Elegir la mejor'],
+    [0, 'Impuesto sobre el Patrimonio (714)', 'Cliente con patrimonio por encima del umbral', 'El de la campaña de la renta', 'Valorar los bienes a 31/12 › Comprobar la comunidad › Presentar'],
+    [0, 'Impuesto de solidaridad de las grandes fortunas', 'Cliente con Patrimonio que supera su umbral', 'El de la campaña de la renta', 'Calcular › Presentar'],
+    [0, 'Deducciones autonómicas', 'Todas las rentas', '', 'Repasar las de la comunidad del cliente'],
+    [1, 'Ganancia patrimonial: venta de inmueble o de acciones', 'Al saber de una venta', '', 'Pedir la escritura de compra y la de venta › Calcular › Apuntarlo para la renta'],
+    [0, 'Renta de un fallecido', 'Cuando haga falta', 'El de la campaña de la renta', 'Identificar a los herederos › Descargar los datos fiscales › Preparar › Presentar'],
+  ]),
+  ...de('Certificados y notificaciones', [
+    [1, 'Renovar el certificado digital', 'Cliente con certificado en la ficha', '30 días antes de que caduque', 'Avisar al cliente › Pedir la renovación › Instalar › Actualizar la caducidad en la ficha'],
+    [1, 'Apoderamiento en la AEAT: alta o revocación', 'Cliente nuevo o baja', 'Con el alta o la baja', 'Otorgar o revocar en la sede › Comprobar que aparece › Guardar el justificante'],
+    [1, 'Autorización RED de la Seguridad Social', 'Cliente con trabajadores', 'Con el alta del cliente', 'Asignar el CCC a la autorización RED del despacho › Comprobar'],
+    [1, 'Revisar las notificaciones electrónicas (DEHú y Seguridad Social)', 'Todos los clientes con notificaciones al despacho', 'Todos los días hábiles', 'Abrir las nuevas › Guardarlas en la ficha › Crear la tarea que toque'],
+    [1, 'Notificación recibida: qué hacer', 'Al llegar una notificación', 'Al día hábil siguiente', 'Leer › Clasificar (requerimiento, propuesta, sanción, embargo, informativa) › Avisar al cliente › Crear la tarea que toque, del área Requerimientos'],
+    [0, 'Representación ante la Seguridad Social, la DGT o el ayuntamiento', 'Cuando haga falta', '', 'Pedir la autorización al cliente › Registrarla'],
+    [0, 'Alta en notificaciones electrónicas voluntarias', 'Autónomo que no está obligado', 'Con el alta del cliente', 'Explicárselo › Alta › Avisos al despacho'],
+    [0, 'Comprobar los certificados de estar al corriente', 'Cliente que contrata con la Administración', '15 días antes de que caduquen', 'Pedir el de la AEAT y el de la Seguridad Social › Mandarlos'],
+  ]),
+  ...de('Cobros', [
+    [1, 'Recibo devuelto', 'Al devolverse un recibo SEPA', 'Al día hábil siguiente', 'Llamar o escribir › Volver a girar o cobrar por transferencia › Apuntar el gasto de devolución'],
+    [1, 'Segundo aviso y carta de reclamación', 'Deuda de más de 60 días', 'A los 60 días del vencimiento', 'Segundo aviso › Carta de reclamación › Llamada'],
+    [0, 'Plan de pagos', 'Cuando haga falta', 'Desde el acuerdo', 'Calendario de plazos › Confirmar por escrito › Seguir cada plazo'],
+    [0, 'Suspender el servicio por impago', 'Cliente que no paga, con los avisos ya hechos', 'Cuando lo decidas', 'Aviso previo › Suspender el servicio › Reactivarlo al pagar'],
+    [0, 'Mandato SEPA nuevo o cambio de cuenta', 'Cliente nuevo o cambio de cuenta', 'Con el alta o el cambio de cuenta', 'Firmar el mandato › Actualizar la cuenta de cobro'],
+  ]),
+  ...de('Requerimientos', [
+    [1, 'Contestar un requerimiento de información o documentación', 'Al llegar la notificación', 'El que diga la notificación', 'Leer qué pide › Pedírselo al cliente › Preparar › Escrito › Presentar en el registro electrónico › Guardar el justificante'],
+    [1, 'Comprobación limitada: alegaciones a la propuesta', 'Al llegar la notificación', 'El que diga la notificación', 'Analizar la propuesta › Reunión con el cliente › Alegaciones › Presentar › Esperar la liquidación'],
+    [1, 'Liquidación provisional recibida', 'Al llegar la notificación', 'El que diga la notificación', 'Ver si el cliente está conforme › Si toca: pagar o aplazar › Si toca: recurrir'],
+    [0, 'Recurso de reposición', 'Tras una liquidación o una sanción', 'El que diga la notificación', 'Fundamentos › Escrito › Presentar › Seguir la resolución'],
+    [0, 'Reclamación económico-administrativa', 'Con el recurso desestimado, o directa', 'El que diga la notificación', 'Escrito › Presentar › Alegaciones cuando se abra el plazo › Seguir la resolución'],
+    [0, 'Aplazamiento o fraccionamiento de deuda', 'Un modelo o una liquidación a ingresar sin fondos', 'Antes de que acabe el periodo voluntario', 'Comprobar si hace falta garantía › Solicitud › Seguir la resolución › Controlar cada plazo'],
+    [0, 'Expediente sancionador', 'Al llegar la notificación', 'El que diga la notificación', 'Analizar › Ver si conviene conformarse, con la reducción › Si toca: alegaciones › Pagar o recurrir'],
+    [0, 'Providencia de apremio o embargo', 'Al llegar la notificación', 'El que diga la notificación', 'Avisar al cliente ya › Pagar o pedir aplazamiento › Si toca: recurso contra la providencia › Levantar el embargo'],
+    [0, 'Comprobación de valores', 'Al llegar la notificación', 'El que diga la notificación', 'Analizar la valoración › Si toca: tasación pericial contradictoria › Alegar o recurrir'],
+    [0, 'Procedimiento de inspección', 'Al llegar la comunicación de inicio', 'El de cada comparecencia', 'Reunión con el cliente › Documentación por diligencias › Seguir cada comparecencia › Acta › Alegaciones › Liquidación'],
+  ]),
+]
+
+export const AREAS: readonly string[] = [...new Set(CATALOGO.map((x) => x.area))]
