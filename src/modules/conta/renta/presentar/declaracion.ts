@@ -3,7 +3,8 @@
 // REN19 (25/12) · De lo calculado al fichero oficial del modelo 100 (formato de 2025). Sale de lo mismo con lo que se ha calculado: los datos de
 // entrada del motor van a la «toma de datos» y sus casillas, a los resultados. Hacienda vuelve a calcularlo todo y rechaza el que no cuadre, así que
 // un hueco aquí no se cuela: por eso, lo que todavía no se sabe escribir se dice en `noCabe` y no hay fichero. Sin red ni pantalla.
-import type { Casillas, Datos } from '@/modules/conta/renta/motor/calcular'
+import { calcular, type Casillas, type Datos } from '@/modules/conta/renta/motor/calcular'
+import { CASILLAS_MADRID } from '@/modules/conta/renta/motor/deduccionesMadrid'
 import { PARAMETROS_2025 } from '@/modules/conta/renta/motor/parametros2025'
 import { aXml, poner, type Esquema, type Nodo } from './xml'
 import esquema from './esquema2025.json'
@@ -42,8 +43,8 @@ export interface Rentas {
   hipoteca?: { compra: string; prestamo: string } | null
   /** Lo dado en el año, por clases: a entidades de la Ley 49/2002 (y si ya dio a la misma los dos años anteriores), a otras de utilidad pública y a partidos. */
   donativos?: { ley49?: number; ley49Repetido?: number; utilidadPublica?: number; partidos?: number } | null
-  /** De cada venta, por el orden de `datos.transmisiones`: la empresa de las acciones, o el NIF del fondo. */
-  ventas?: { nombre?: string; nif?: string }[]
+  /** De cada venta, por el orden de `datos.transmisiones`: la empresa de las acciones o la moneda, el NIF del fondo, o la referencia de la casa y sus fechas, AAAA-MM-DD. */
+  ventas?: { nombre?: string; nif?: string; referencia?: string; vendida?: string; comprada?: string }[]
 }
 export interface EntradaDeclaracion extends Rentas {
   ejercicio: number
@@ -115,12 +116,12 @@ const TOTALES: Record<string, string> = { '0180': 'E1INGRESO', '0218': 'E1SUMA',
 
 /** Lo que el motor sabe calcular y el fichero todavía no lleva. */
 const SIN_ESCRIBIR: [keyof Datos, string][] = [
-  ['otrasGanancias', 'Ayudas y premios'], ['arrastres', 'Pérdidas de años anteriores'], ['modulos', 'Módulos'],
-  ['agrarias', 'Campo en módulos'], ['deduccionesEstatales', 'Deducciones estatales'], ['ceutaMelilla', 'Rentas de Ceuta y Melilla'], ['deduccionesMadrid', 'Deducciones de la Comunidad de Madrid'],
-  ['deduccionesComunidad', 'Deducciones de su comunidad'], ['irregulares', 'Rendimientos irregulares del trabajo'], ['conjunta', 'Declaración conjunta'],
+  ['modulos', 'Módulos'],
+  ['agrarias', 'Campo en módulos'], ['deduccionesEstatales', 'Deducciones estatales'], ['ceutaMelilla', 'Rentas de Ceuta y Melilla'],
+   ['irregulares', 'Rendimientos irregulares del trabajo'], ['conjunta', 'Declaración conjunta'],
 ]
 /** Casillas de entrada que se saben escribir; con otra, no hay fichero. */
-const ENTRADAS = new Set(['0003', '0013', '0014', '0015', '0016', '0027', '0029', '0031', '0037', '0596', '0597', '0599', '0604', '0723', ...Object.keys(INGRESOS), ...Object.keys(GASTOS), '0219'])
+const ENTRADAS = new Set(['0003', '0013', '0014', '0015', '0016', '0027', '0029', '0031', '0037', '0596', '0597', '0598', '0599', '0603', '0604', '0723', ...Object.keys(INGRESOS), ...Object.keys(GASTOS), '0219'])
 const NOMBRE_ENTRADA: Record<string, string> = { '0004': 'Sueldo en especie', '0008': 'Plan de pensiones de la empresa', '0011': 'Reducciones del certificado de trabajo', '0020': 'Mudanza por trabajo', '0021': 'Trabajo con discapacidad', '0155': 'Casas tomadas del año anterior', '0156': 'Alquileres', '0598': 'Retenciones de alquileres', '0600': 'Comunidad de bienes', '1605': 'Comunidad de bienes', '0603': 'Retenciones de ventas y premios', '0612': 'Maternidad cobrada por adelantado', '0723': 'Donativos' }
 
 /** Los totales que van a la toma de datos o a los resultados, cada casilla en su sitio. */
@@ -128,6 +129,9 @@ const SITIOS = casillas as Record<string, string[]>, EN_LA_TOMA = 'TomaDatosAmpl
 /** Las que piden su sitio aunque valgan cero. */
 const SIEMPRE = new Set(['0505', '0610', '0670'])
 const planDe = (d: Datos) => (d.previsionSocial && !Array.isArray(d.previsionSocial) ? d.previsionSocial : null)
+
+/** Comprada en esos meses, la mitad de lo que se gana con ella no paga (disposición adicional 37.ª). */
+const URBANO_MITAD: [string, string][] = [['2012-05-12', '2012-12-31']]
 
 /** Por su vivienda comprada antes de 2013. */
 const pagadoDe = (d: Datos) => (d.viviendaHabitual ?? []).reduce((a, x) => a + x.pagado, 0), TOPE_VIVIENDA = PARAMETROS_2025.viviendaHabitual.baseMaxima
@@ -164,19 +168,27 @@ function tomaDe(e: Rentas, quien: string, faltan: string[], noCabe: string[]): G
   if (de['0037'] && !de['0029']) noCabe.push('Gastos de administrar valores sin dividendos')
 
   // ── Actividades en directa ──
-  const hayActividad = Object.keys(de).some((c) => (c in INGRESOS || c in GASTOS) && de[c])
-  if (hayActividad) {
-    if (e.datos.actividades?.length) noCabe.push('Más de una actividad')
-    const iae = e.epigrafes[0] ?? '', clase = claseDeActividad(iae)
-    if (!clase) falta('El epígrafe del IAE de su actividad')
-    const ingresos: Record<string, string> = {}, a: Record<string, Nodo> = { TACT: clase ?? 'A03', E1MED: e.datos.modalidad === 'normal' ? 'N' : 'S', IAE: epigrafeOficial(iae) }
-    for (const [c, n] of Object.entries(INGRESOS)) if (de[c]) { ingresos[`VE1II${n}`] = euros(de[c]); a[`E1II${n}`] = euros(de[c]) }
-    if (de['0599']) ingresos.RETENED = euros(de['0599'])
-    for (const [c, n] of Object.entries(GASTOS)) if (de[c]) a[`E1G${n}`] = euros(de[c])
-    for (const [c, n] of Object.entries(TOTALES)) if (r[c]) a[n] = euros(r[c])
-    if (r['0234']) a.DECE1RED3 = '1'
-    a.IngresosIntegros = ingresos
-    poner(toma, 'RegEstimaDirecta/ActividadEstDirecta', [a])
+  const conAlgo = (c: Casillas) => Object.keys(c).some((x) => (x in INGRESOS || x in GASTOS) && c[x])
+  const deMas = e.datos.actividades ?? []
+  if (conAlgo(de) || deMas.length) {
+    // Las demás actividades, calculadas: el motor devuelve en su resultado solo las casillas de la primera.
+    const calculadas = deMas.length ? calcular(de, e.datos, PARAMETROS_2025).actividades ?? [] : []
+    const todas = [...(conAlgo(de) ? [{ de, r, inicio: !!e.datos.inicioActividad }] : []), ...deMas.map((a, k) => ({ de: a.casillas, r: calculadas[k] ?? {}, inicio: !!a.inicio }))]
+    for (const a of deMas) for (const c of Object.keys(a.casillas)) if (a.casillas[c] && !(c in INGRESOS || c in GASTOS || c === '0219')) noCabe.push(`Casilla ${c}`)
+    poner(toma, 'RegEstimaDirecta/ActividadEstDirecta', todas.map((x, k) => {
+      const iae = e.epigrafes[k] ?? '', clase = claseDeActividad(iae)
+      if (!clase) falta(todas.length > 1 ? `El epígrafe del IAE de su actividad ${k + 1}` : 'El epígrafe del IAE de su actividad')
+      const ingresos: Record<string, string> = {}, a: Record<string, Nodo> = { TACT: clase ?? 'A03', E1MED: e.datos.modalidad === 'normal' ? 'N' : 'S', IAE: epigrafeOficial(iae) }
+      for (const [c, n] of Object.entries(INGRESOS)) if (x.de[c]) { ingresos[`VE1II${n}`] = euros(x.de[c]); a[`E1II${n}`] = euros(x.de[c]) }
+      // Las retenciones van enteras en la primera: Hacienda solo mira la suma.
+      if (k === 0 && de['0599']) ingresos.RETENED = euros(de['0599'])
+      for (const [c, n] of Object.entries(GASTOS)) if (x.de[c]) a[`E1G${n}`] = euros(x.de[c])
+      for (const [c, n] of Object.entries(TOTALES)) if (x.r[c]) a[n] = euros(x.r[c])
+      if (x.inicio && (x.r['0226'] ?? 0) > 0) a.DECE1RED3 = '1'
+      a.IngresosIntegros = ingresos
+      return a
+    }))
+    if (todas.length > 6) noCabe.push('Más de seis actividades')
   }
   if (de['0604']) poner(toma, 'CalculoImpuesto/Retenciones/IMPRET9', euros(de['0604']))
 
@@ -207,12 +219,14 @@ function tomaDe(e: Rentas, quien: string, faltan: string[], noCabe: string[]): G
     const suya = Math.round((c.catastral * c.propiedad) / 100), compra = c.coste + (c.gastosDeCompra ?? 0), base = Math.max(c.construccion, Math.round((compra * c.construccion) / suya))
     const amortizado = Math.round(((i.baseAmortizacion ?? 0) * 3) / 100), segunHacienda = Math.round((base * 3 * c.dias) / (100 * 365))
     if (Math.abs(amortizado - segunHacienda) > 1) { falta(`Lo que se amortiza de la casa que alquila (${k + 1}): con lo que costó salen ${euros(segunHacienda)} € y se ha calculado con ${euros(amortizado)} €`); return }
+    // La retención del inquilino va entera en la primera: Hacienda solo mira la suma.
+    const retenido = k === 0 ? de['0598'] : 0
     const neto = i.ingresos - i.gastos - financiacion - amortizado, reducido = neto > 0 ? Math.round((neto * i.reduccion) / 100) : 0
     casas.push({
       ...(usos('alquilada', c, {}) as Grupo), [c.heredada ? 'C_LUCRATIVA' : 'C_ONEROSA']: '1',
       ...(vivienda ? { C_TIPAR1: '1' } : {}), C_IIC: euros(i.ingresos), ...si('C_GASFIN', g.intereses), ...si('C_GRCEA', g.reparaciones), ...si('C_INTGRCEA', financiacion), ...si('C_GCOM', g.comunidad), ...si('C_SERVSUMI', g.suministros),
       ...si('C_PRIMCONTRA', g.seguros), ...si('C_TASA', g.tributos), ...si('C_OGD', g.otros), C_DIASARRAM: String(c.dias), C_VCARR: euros(suya), C_VCC: euros(c.construccion), C_PORVCC: ((c.construccion * 100) / suya).toFixed(2),
-      C_COSTEAD: euros(c.coste), ...si('C_TRIBUAD', c.gastosDeCompra), C_BASEAMOR: euros(base), C_AMORT: euros(amortizado), C_RN: euros(neto), ...si('C_REDARR', reducido), C_RNR: euros(neto - reducido),
+      C_COSTEAD: euros(c.coste), ...si('C_TRIBUAD', c.gastosDeCompra), C_BASEAMOR: euros(base), C_AMORT: euros(amortizado), C_RN: euros(neto), ...si('C_REDARR', reducido), C_RNR: euros(neto - reducido), ...si('C_RET', retenido),
       InmuebleArrendado: {
         USOARR: '1',
         DatosArrendamiento: {
@@ -224,11 +238,12 @@ function tomaDe(e: Rentas, quien: string, faltan: string[], noCabe: string[]): G
             ...(vivienda && !antiguo && i.reduccion !== 50 ? { ElemRAR: { [{ 90: 'RAR1', 70: 'RAR2', 60: 'RAR3' }[i.reduccion as 90 | 70 | 60]]: '1' } } : {}),
             ...(vivienda ? { TAFECHACONTRATO: fecha(c.contrato), ...Object.fromEntries(c.inquilinos.slice(0, 3).map((n, j) => [`TANIFARREND${j + 1}`, n])) } : {}),
             DIASARRAM: String(c.dias), V02II: euros(i.ingresos),
-            GastosReparacionConservacionEjercicio: { ...si('IMP6GCEM0', g.reparaciones), ...si('IGFEM0', g.intereses) }, ...si('V02TASA', g.tributos), ...si('V02GCOM', g.comunidad), ...si('V02SERVSUMI', g.suministros), ...si('V02PRIMCONTRA', g.seguros), ...si('V02OG', g.otros),
+            GastosReparacionConservacionEjercicio: { ...si('IMP6GCEM0', g.reparaciones), ...si('IGFEM0', g.intereses) }, ...si('V02TASA', g.tributos), ...si('V02GCOM', g.comunidad), ...si('V02SERVSUMI', g.suministros), ...si('V02PRIMCONTRA', g.seguros), ...si('V02OG', g.otros), ...si('V02RET', retenido),
         }],
       },
     })
   })
+  if (de['0598'] && !e.datos.inmueblesAlquilados?.length) noCabe.push('Retenciones de alquileres sin ningún alquiler')
   if (casas.length) poner(toma, 'Inmuebles/Inmueble', casas)
 
   // ── Vivienda comprada antes de 2013 y donativos ──
@@ -243,8 +258,8 @@ function tomaDe(e: Rentas, quien: string, faltan: string[], noCabe: string[]): G
     else poner(toma, 'AnexoA/DeduccionDonativos', Object.fromEntries(dado.map(([n, v]) => [n, euros(v!)])))
   }
 
-  // ── Ventas de acciones y fondos ──
-  const acciones: Nodo[] = [], fondos: Nodo[] = []
+  // ── Ventas ──
+  const acciones: Nodo[] = [], fondos: Nodo[] = [], monedas: Nodo[] = [], inmuebles: Nodo[] = []
   ;(e.datos.transmisiones ?? []).forEach((t, k) => {
     const v = e.ventas?.[k], gana = Math.max(0, t.transmision - t.adquisicion), pierde = Math.max(0, t.adquisicion - t.transmision), cuenta = t.noComputable ? 0 : pierde
     const T = euros(t.transmision), A = euros(t.adquisicion)
@@ -255,8 +270,35 @@ function tomaDe(e: Rentas, quien: string, faltan: string[], noCabe: string[]): G
     } else if (t.tipo === 'fondo') {
       if (!v?.nif) { falta(`El NIF del fondo de la venta ${k + 1}`); return }
       fondos.push({ G2A_NIF: v.nif, NIFFIN: v.nif, VT1: T, VAD1: A, ...(t.noComputable ? { VTX1: '1' } : {}), G2VTTF: T, G2VATF: A, ...(gana ? { G2GANF: euros(gana), G2A_R0: euros(gana) } : {}), ...(pierde ? { G2PERF: euros(pierde), G2A_R1: euros(cuenta) } : {}) })
-    } else noCabe.push(t.tipo === 'inmueble' ? 'Venta de una casa, local o terreno' : 'Venta de criptomonedas u otra cosa')
+    } else if (t.tipo === 'inmueble') {
+      if (!v || !/^[0-9A-Z]{20}$/.test(v.referencia ?? '') || !v.vendida || !v.comprada) { falta(`La referencia catastral y cuándo se compró y se vendió la casa de la venta ${k + 1}`); return }
+      if (v.comprada < '1995-01-01') { noCabe.push('Venta de una casa comprada antes de 1995'); return }
+      if (URBANO_MITAD.some(([d, h]) => v.comprada! >= d && v.comprada! <= h) && gana) { noCabe.push('Venta de una casa comprada entre mayo y diciembre de 2012, que solo paga por la mitad'); return }
+      inmuebles.push({
+        G2DINMB: { '@valor': 'I', EP1: '1', TIPOIN1: '1', CLAVEIN: '1', REFERENCIA: v.referencia! }, G2INMCL: '1', G2INMRC1: v.referencia!, F2INMONEROSA: '1',
+        G2DINMC: { '@valor': fecha(v.vendida), ONEROSAINMNA: '1', FECHA1INMNA: fecha(v.vendida), FECHA2INMNA: fecha(v.comprada), VTINMNA: { IMP1VTINMNA: T }, VAINMNA: { IMP1VAINMNA: A } },
+        G2DINMD: fecha(v.comprada), G2DINME: T, G2INMITR: T, G2DINMF: A, G2INMIAO: A,
+        ...(gana ? { G2DINMI: euros(gana), G2INMNDEX: euros(gana), G2DINMO: euros(gana), G2DINMP: euros(gana) } : {}), ...(pierde ? { G2DINMG: euros(pierde), G2DINMH: euros(cuenta) } : {}),
+      })
+    } else {
+      if (!v?.nombre?.trim()) { falta(`Qué moneda vendió en la venta ${k + 1}`); return }
+      const moneda = direccionOficial(v.nombre).slice(0, 25)
+      monedas.push({ G2CRIDEN: moneda, G2DCRIB: 'F', G2DCRIE: { '@valor': T, MONEDA: moneda, CLAVECRI: 'F', VTCRI: { IMP1VTCRI: T }, VACRI: { IMP1VACRI: A } }, G2DCRIF: A, ...(gana ? { G2DCRII: euros(gana), G2CRINDEX: euros(gana), G2DCRIP: euros(gana) } : {}), ...(pierde ? { G2DCRIG: euros(pierde), G2DCRIH: euros(cuenta) } : {}) })
+    }
   })
+  if (monedas.length) poner(toma, 'GPOtrosCriptomonedas/ElementoCriptomoneda', monedas)
+  if (inmuebles.length) poner(toma, 'GPOtrosInmuebles/ElementoInmueble', inmuebles)
+
+  // ── La retención de lo que se vendió va en un fondo, y la de los premios en el juego: Hacienda solo mira la suma ──
+  const retenido = de['0603'] ?? 0
+  if (retenido && fondos.length) Object.assign(fondos[0] as Grupo, { RET: euros(retenido) })
+  else if (retenido && !e.datos.otrasGanancias?.juego?.ganado) noCabe.push('Retenciones de una venta o de una ayuda sin fondos ni premios')
+
+  // ── Ayudas y juego ──
+  const o = e.datos.otrasGanancias
+  if (o?.juego?.ganado) poner(toma, 'GPPremios/Juegos', { PremiosMetalicoNoPubli: { '@G1RT4': euros(o.juego.ganado), V01I1G1RT4: euros(o.juego.ganado), ...(retenido && !fondos.length ? { V01C1G1RT4: euros(retenido) } : {}) }, ...(o.juego.perdido ? { G1RT6: euros(o.juego.perdido) } : {}) })
+  if (o?.demas) poner(toma, 'GPPremios/Otras/G16', euros(o.demas))
+  if (o?.perdidas) poner(toma, 'GPPremios/Otras/G14', euros(o.perdidas))
   if (acciones.length) poner(toma, 'GPAcciones/EntidadAccion', acciones)
   if (fondos.length) poner(toma, 'GPFondos/Fondo', fondos)
 
@@ -265,6 +307,95 @@ function tomaDe(e: Rentas, quien: string, faltan: string[], noCabe: string[]): G
   if (uno?.propias) poner(toma, 'RedBaseImponible/RedPrevisionSocial/RedRegimenGeneral/V01PP2ORGEA', euros(uno.propias))
   if (uno?.autonomo) poner(toma, 'RedBaseImponible/RedPrevisionSocial/RedRegimenGeneral/V01PP4RGEA', euros(uno.autonomo))
   return toma
+}
+
+/** Lo que quedó sin compensar, por clases: dónde se apunta lo de cada año, del más antiguo al último, y con qué letras empieza en el anexo C. */
+const DE_OTROS_ANIOS = {
+  perdida_general: { toma: [1, 2, 3, 4].map((n) => `BaseImponible/BaseImponibleGeneral/IMP${n}HSALDO1`), anexo: 'SaldosNegGyPGeneralRes/C2PP', titular: 'PT' },
+  perdida_ahorro: { toma: ['43', '44', '44B', '44C'].map((n) => `BaseImponible/BaseImponibleAhorro/HSALDO41/IMPHSALDO${n}`), anexo: 'SaldosNegGyPAhorroRes/C2PPA', titular: 'PT' },
+  rcm_negativo: { toma: ['53', '54', '54B', '54C'].map((n) => `BaseImponible/BaseImponibleAhorro/HSALDO51/IMPHSALDO${n}`), anexo: 'RdtosCMNegativosRes/C2RC', titular: 'PT' },
+  base_general_negativa: { toma: [1, 2, 3, 4].map((n) => `BaseLiquidable/IMP${n}JCOMPE`), anexo: 'BaseLiqNegRes/C3BL', titular: 'T' },
+} as const
+/** En la base del ahorro, contra lo suyo primero y contra lo otro después, año a año. */
+const AHORRO = { perdida_ahorro: [['43', '44', '44B', '44C'], ['56', '57', '57B', '57C']], rcm_negativo: [['53', '54', '54B', '54C'], ['46', '47', '47B', '47C']] } as const
+
+/** Lo pendiente de los cuatro años anteriores: cuánto había, cuánto se usa y cuánto queda; y lo que este año deja para los siguientes. */
+function deOtrosAnios(e: EntradaDeclaracion, conjunta: Casillas | null, toma: Grupo, eco: Grupo, noCabe: string[]) {
+  const viejos = e.datos.arrastres ?? [], r = conjunta ?? e.resultado
+  if (viejos.some((x) => !(x.tipo in DE_OTROS_ANIOS))) { noCabe.push('Gastos o aportaciones que quedaron pendientes de otros años'); return }
+  if (viejos.length && conjunta) { noCabe.push('Pérdidas de años anteriores en una conjunta'); return }
+  const a = conjunta ? undefined : calcular(e.entrada, e.datos, PARAMETROS_2025).arrastres
+  // En la conjunta, lo que queda de este año sale de sus casillas.
+  const nuevo = (t: string) => (conjunta ? { perdida_general: (r['0421'] ?? 0) - (r['0433'] ?? 0), perdida_ahorro: (r['0425'] ?? 0) - (r['0446'] ?? 0), rcm_negativo: (r['0430'] ?? 0) - (r['0436'] ?? 0) }[t] ?? 0
+    : (a?.pendientes ?? []).filter((x) => x.tipo === t && x.ejercicioOrigen === e.ejercicio).reduce((s, x) => s + x.importe, 0))
+  for (const [tipo, sitio] of Object.entries(DE_OTROS_ANIOS)) {
+    const suma = (l: readonly { tipo: string; ejercicioOrigen: number }[] | undefined, anio: number, cual: 'importe' | 'aplicado') =>
+      (l ?? []).filter((x) => x.tipo === tipo && x.ejercicioOrigen === anio).reduce((s, x) => s + ((x as unknown as Record<string, number>)[cual] ?? 0), 0)
+    const res = `Resultados/AnexoCRes/${sitio.anexo}`, usados = [0, 0, 0, 0]
+    let algo = false
+    sitio.toma.forEach((ruta, k) => {
+      const anio = e.ejercicio - 4 + k, habia = suma(viejos, anio, 'importe'), usado = suma(a?.aplicados, anio, 'aplicado')
+      if (!habia) return
+      algo = true; usados[k] = usado
+      poner(toma, ruta, euros(habia)); poner(eco, `${res}PEM${4 - k}`, euros(habia))
+      if (usado) poner(eco, `${res}AEM${4 - k}`, euros(usado))
+      // Lo del año más antiguo ya no pasa al siguiente.
+      if (k > 0 && habia > usado) poner(eco, `${res}PFEM${4 - k}`, euros(habia - usado))
+    })
+    const deEste = tipo === 'base_general_negativa' ? 0 : nuevo(tipo)
+    if (deEste > 0) { algo = true; poner(eco, `${res}PFEM0`, euros(deEste)) }
+    if (algo && !(tipo === 'base_general_negativa' && r['1391'])) poner(eco, res + sitio.titular, DECLARANTE)
+    if (tipo === 'perdida_ahorro' || tipo === 'rcm_negativo') {
+      let contraLoSuyo = Math.max(0, tipo === 'perdida_ahorro' ? (r['0424'] ?? 0) - (r['0436'] ?? 0) : (r['0429'] ?? 0) - (r['0446'] ?? 0))
+      usados.forEach((u, k) => {
+        const uno = Math.min(u, contraLoSuyo); contraLoSuyo -= uno
+        if (uno) poner(eco, `Resultados/BaseImponibleRes/HSALDO${AHORRO[tipo][0][k]}`, euros(uno))
+        if (u - uno) poner(eco, `Resultados/BaseImponibleRes/HSALDO${AHORRO[tipo][1][k]}`, euros(u - uno))
+      })
+    }
+  }
+}
+
+/** Las deducciones de Madrid que se saben escribir: por nacimiento, donativos y gastos de estudios. Las demás se dicen por su nombre. */
+const DE_MADRID: Record<string, { sale: string; nombre: string }> = {
+  '1039': { sale: 'M1', nombre: 'nacimiento de hijos' }, '1049': { sale: 'M14', nombre: 'donativos' }, '1044': { sale: 'M8', nombre: 'gastos educativos' }, '1040': { sale: '', nombre: 'adopción internacional' },
+  '1041': { sale: '', nombre: 'acogimiento de menores' }, '1042': { sale: '', nombre: 'acogimiento de mayores' }, '1116': { sale: '', nombre: 'gastos de alquilar una vivienda' }, '2021': { sale: '', nombre: 'alquilar viviendas vacías' },
+  '2020': { sale: '', nombre: 'subida de los intereses de la hipoteca' }, '1050': { sale: '', nombre: 'empleada del hogar' }, '1117': { sale: '', nombre: 'intereses de la vivienda de jóvenes' }, '1118': { sale: '', nombre: 'intereses de préstamos de estudios' },
+  '1119': { sale: '', nombre: 'vivienda por nacimiento de hijos' },
+}
+function deSuComunidad(e: EntradaDeclaracion, r: Casillas, toma: Grupo, eco: Grupo, noCabe: string[]) {
+  const m = e.datos.deduccionesMadrid
+  const suyas = CASILLAS_MADRID.filter((c) => m && r[c])
+  // Lo que resta su comunidad y no es de estas (alquiler, inversiones) ya va con sus casillas.
+  if (e.datos.deduccionesComunidad && (r['0564'] ?? 0) > (r['1130'] ?? 0) + (r['1115'] ?? 0)) noCabe.push('Deducciones de su comunidad')
+  for (const c of suyas) {
+    const x = DE_MADRID[c], ruta = `DeduccionAutonomica/Madrid/${x?.sale}`
+    if (!x?.sale || e.conjunta) { noCabe.push(`Deducción de Madrid: ${x?.nombre ?? c}`); continue }
+    if (c === '1049') poner(toma, `${ruta}/IMPM14`, euros(m!.donativos!))
+    if (c === '1039') {
+      const de = (h: Familiar, desde: number, hasta: number) => { const a = Number(h.nacimiento.slice(0, 4)); return a >= desde && a <= hasta }
+      const cuenta = (comun: boolean, desde: number, hasta: number) => e.hijos.filter((h) => (h.deLosDos !== false) === comun && de(h, desde, hasta)).length
+      const comunes = [cuenta(true, e.ejercicio, e.ejercicio), cuenta(true, e.ejercicio - 2, e.ejercicio - 1)], solos = [cuenta(false, e.ejercicio, e.ejercicio), cuenta(false, e.ejercicio - 2, e.ejercicio - 1)]
+      if (m!.nacimientos!.some((n) => n.multiple) || comunes[0] + comunes[1] + solos[0] + solos[1] !== m!.nacimientos!.length) { noCabe.push('Deducción de Madrid: parto múltiple o adopción'); continue }
+      const conv = e.declarante.estadoCivil === 'casado' ? 'SI' : 'NO'
+      poner(toma, ruta, {
+        ...(comunes[0] ? { COM1M1: String(comunes[0]) } : {}), ...(solos[0] ? { DEC1M1: String(solos[0]) } : {}), ...(solos[0] ? { CONVM1: conv } : {}),
+        ...(comunes[1] ? { COM3M1: String(comunes[1]) } : {}), ...(solos[1] ? { DEC3M1: String(solos[1]) } : {}), ...(solos[1] ? { CONV2M1: conv } : {}),
+      })
+    }
+    if (c === '1044') {
+      if (m!.estudios!.length > 6) { noCabe.push('Deducción de Madrid: más de seis hijos estudiando'); continue }
+      poner(toma, ruta, Object.fromEntries([...m!.estudios!.map((h) => {
+        // Lo que se escribe es su parte del gasto; que viva con los dos solo parte el máximo.
+        const suya = (x?: number) => (x ? Math.round(x * (h.parte ?? 1)) : 0)
+        return { ...h, escolaridad: suya(h.escolaridad), idiomas: suya(h.idiomas), uniforme: suya(h.uniforme) }
+      }).flatMap((h, k) => [
+        ...(h.escolaridad ? [[`IMP${k + 1}AM8`, euros(h.escolaridad)]] : []), ...(h.primerCiclo ? [[`PRIM${k + 1}M8`, '1']] : []), ...(h.idiomas ? [[`IMP${k + 1}BM8`, euros(h.idiomas)]] : []), ...(h.uniforme ? [[`IMP${k + 1}CM8`, euros(h.uniforme)]] : []),
+        [`CONV${k + 1}M8`, (h.parte ?? 1) < 1 ? 'SI' : 'NO'],
+      ]), ...(m!.estudios!.some((h) => (h.parte ?? 1) < 1) ? [['NUMEROM8', String(m!.unidad?.miembros ?? 1)]] : [])]) as Record<string, string>)
+    }
+    poner(eco, `Resultados/DeduccionAutonomicaRes/MadridRes/${x.sale}`, euros(r[c]))
+  }
 }
 
 export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
@@ -291,6 +422,11 @@ export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
   }
   if (r['0564'] && suma) poner(eco, `Resultados/DeduccionAutonomicaRes/${suma}`, euros(r['0564']))
   if (r['1391']) poner(eco, 'Resultados/AnexoCRes/BaseLiqNegRes/C3BLT', DECLARANTE)
+  if (r['0598']) poner(eco, 'Resultados/InmueblesRes/CRETING', euros(r['0598']))
+  const juego = (conjunta ? null : e.datos.otrasGanancias?.juego) ?? null
+  if (juego?.ganado) { poner(eco, 'Resultados/GPPremiosRes/JuegosRes/SUMGAN', euros(juego.ganado)); if (juego.perdido) poner(eco, 'Resultados/GPPremiosRes/JuegosRes/SUMPER', euros(juego.perdido)) }
+  deSuComunidad(e, r, tomas[0] as Grupo, eco, noCabe)
+  deOtrosAnios(e, conjunta, tomas[0] as Grupo, eco, noCabe)
   poner(eco, 'Resultados/IngresoDevolucionRes/RESINGDEV', euros(r['0670'] ?? 0))
 
   if (conjunta && c?.rentas && (pagadoDe(c.rentas.datos) || c.rentas.entrada['0723'])) noCabe.push('En la conjunta, hipoteca o donativos a nombre del cónyuge')
@@ -313,12 +449,17 @@ export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
   const deHijos = e.datos.maternidad ?? [], conMaternidad = (e.maternidad ?? []).filter((m) => m)
   if (deHijos.length !== conMaternidad.length) faltan.push('Los meses de maternidad y de guardería de cada hijo')
   const aCargo = e.datos.aCargo ?? [], n = e.numerosa
-  if (aCargo.some((x) => x.tipo !== 'numerosa') || aCargo.length > 1) noCabe.push('Personas con discapacidad a cargo, o familia de un solo progenitor')
-  else if (aCargo.length && !n?.titulo.trim()) faltan.push('El número del título de familia numerosa')
-  if ((deHijos.length || aCargo.length) && !e.todoElAnio) noCabe.push('Maternidad o familia numerosa sin cotizar todo el año')
+  const delTipo = (t: string) => aCargo.filter((x) => x.tipo === t), numerosas = delTipo('numerosa')
+  if (aCargo.some((x) => x.tipo !== 'numerosa' && x.tipo !== 'monoparental') || numerosas.length > 1) noCabe.push('Personas con discapacidad a cargo')
+  else if (numerosas.length && !n?.titulo.trim()) faltan.push('El número del título de familia numerosa')
+  if ((deHijos.length || aCargo.length) && !e.todoElAnio) noCabe.push('Maternidad, familia numerosa o personas a cargo sin cotizar todo el año')
   // La maternidad es de la madre: en una individual del padre, o en una conjunta con la madre de cónyuge, hay que mirarla a mano.
   if (deHijos.length && d.sexo === 'H' && d.estadoCivil === 'casado') noCabe.push('Maternidad en la declaración del padre')
-  if (aCargo.length && n && !faltan.length) {
+  if (delTipo('monoparental').length) {
+    if (delTipo('monoparental')[0].meses < 12) noCabe.push('Familia de un solo progenitor sin ser todo el año')
+    poner(tomas[0] as Grupo, 'CalculoImpuesto/CuotaDiferencial/DeducMonoparental/VMONO', '1')
+  }
+  if (numerosas.length && n && !faltan.length) {
     poner(eco, `Resultados/CalculoImpuestoRes/DeducFamiliaNumerosaRes/${n.especial ? 'CATFN2' : 'CATFN1'}`, '1')
     poner(eco, 'Resultados/CalculoImpuestoRes/DeducFamiliaNumerosaRes/NUMTITFN', String(n.ascendientes))
     if (n.hijosDeMas) poner(eco, 'Resultados/CalculoImpuestoRes/DeducFamiliaNumerosaRes/MINIMO', '1')
@@ -328,7 +469,7 @@ export function armarDeclaracion(e: EntradaDeclaracion): Declaracion {
     }])
   }
   if (e.todoElAnio && (deHijos.length || aCargo.length)) poner(tomas[0] as Grupo, 'CalculoImpuesto/CotizacionesTIT', { [e.todoElAnio === 'cotizando' ? 'MAY100TIT' : 'ANUALPTIT']: '1' })
-  if (c && aCargo.length && n && n.ascendientes > 1) poner(tomas[0] as Grupo, 'CalculoImpuesto/CotizacionesConyuge', { MAY100Conyuge: '1' })
+  if (c && numerosas.length && n && n.ascendientes > 1) poner(tomas[0] as Grupo, 'CalculoImpuesto/CotizacionesConyuge', { MAY100Conyuge: '1' })
   const maternidadDe = (k: number): Grupo => {
     const m = e.maternidad?.[k]
     if (!m) return {}

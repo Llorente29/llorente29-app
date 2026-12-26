@@ -31,7 +31,7 @@ export default function DarPorPresentada({ nombre, ejercicio, aprobado = null, o
     <div className="tn-velo" onKeyDown={(e) => { e.stopPropagation(); if (e.key === 'Escape') cerrar() }}>
       <form className="tn" role="dialog" tabIndex={-1} aria-modal="true" aria-label={`Dar por presentada la renta de ${nombre}`} onSubmit={(e) => { e.preventDefault(); if (!ocupado) enviar() }}>
         <header><h2>Renta de {nombre}: presentada</h2><button type="button" className="tar-icono tf-cuadro" aria-label="Cerrar sin cambiarla" onClick={cerrar}><X size={16} /></button></header>
-        <p className="tar-gris">Se apunta lo que ya has presentado en Hacienda. Sumied no la presenta.{aprobado === null ? '' : ` El cliente aprobó: ${textoResultado(aprobado)!.toLowerCase()}.`}</p>
+        <p className="tar-gris">Se apunta lo que ya has presentado en Hacienda. Desde aquí no se manda nada.{aprobado === null ? '' : ` El cliente aprobó: ${textoResultado(aprobado)!.toLowerCase()}.`}</p>
         <div className="emb-dos">
           <label className="tn-campo"><span>Qué día</span><input autoFocus className="tar-input" type="date" value={dia} max={hoy} onChange={(e) => setDia(e.target.value)} /></label>
           <label className="tn-campo"><span>Ha salido</span>

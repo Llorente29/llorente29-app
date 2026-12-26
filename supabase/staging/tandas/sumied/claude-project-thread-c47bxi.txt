@@ -21,3 +21,8 @@ supabase/staging/sql/20261225_ren20_presentar_con_visto_prueba.sql
 supabase/migrations/20261225T2355_c47bxi_ren22_datos_de_hacienda.sql
 supabase/migrations/20261225T2358_c47bxi_ren22_en_su_modulo.sql
 supabase/staging/sql/20261225_ren22_datos_de_hacienda_prueba.sql
+# REN24 · presentar las aprobadas, y su prueba detrás. La 0010 solo añade: se queda de verdad.
+supabase/migrations/20261226T0010_c47bxi_ren24_lista_para_presentar.sql
+supabase/migrations/20261226T0012_c47bxi_ren24_en_su_modulo.sql
+supabase/migrations/20261226T0014_c47bxi_ren24_justificante_en_su_enlace.sql
+supabase/staging/sql/20261226_ren24_lista_para_presentar_prueba.sql

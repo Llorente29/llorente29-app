@@ -44,6 +44,7 @@ CASOS.alquilerAntiguo = alquiler(60, '2020-01-01')
 CASOS.alquilerNuevo = alquiler(50, '2024-01-01')
 CASOS.alquilerJoven = alquiler(70, '2024-01-01')
 CASOS.local = alquiler(0, '2020-01-01')
+CASOS.localRetenido = { ...CASOS.local, entrada: { ...S, '0598': 228_000 } }
 // Medio año, a medias con otra persona y con pérdida.
 CASOS.alquilerMedioAnio = { entrada: S, datos: { inmueblesAlquilados: [{ ingresos: 100_000, gastos: 20_000, financiacionReparacion: 90_000, baseAmortizacion: Math.round((4_800_000 * 180) / 365), reduccion: 50 }] }, alquileres: [{ ...ALQUILADA, contrato: '2025-07-05', dias: 180, propiedad: 50, coste: 7_500_000, gastosDeCompra: 500_000, construccion: 3_000_000, gastos: { intereses: 90_000, tributos: 20_000 } }] }
 CASOS.hipoteca = { entrada: S, datos: { viviendaHabitual: [{ pagado: 700_000 }] }, hipoteca: { compra: '2009-04-04', prestamo: 'ES00INVENTADO0001' } }
@@ -51,8 +52,32 @@ CASOS.donativos = { entrada: { ...S, '0723': 32_000 }, donativos: { ley49: 55_00
 CASOS.maternidad = { entrada: S, madre: true, casado: true, datos: { descendientes: [{ edad: 1, parte: 0.5, nacimiento: '2024-03-01' }], maternidad: [{ meses: 12, guarderia: { gastos: 90_000, meses: 12 } }] }, hijos: [{ nombre: 'Hijo Inventado', nacimiento: '2024-03-01' }], maternidad: [{ meses: TODOS, guarderia: { gastos: 90_000, meses: TODOS } }], todoElAnio: 'cotizando' }
 const TRES = [2012, 2014, 2016]
 CASOS.numerosa = { entrada: S, casado: true, datos: { descendientes: TRES.map((a) => ({ edad: 2025 - a, parte: 0.5, nacimiento: `${a}-03-01` })), aCargo: [{ tipo: 'numerosa', meses: 12, parte: 0.5 }] }, hijos: TRES.map((a) => ({ nombre: `Hijo Inventado ${a % 10}`, nacimiento: `${a}-03-01` })), numerosa: { titulo: '28/0000/2016', ascendientes: 2 }, todoElAnio: 'cotizando' }
+CASOS.monoparental = { entrada: S, datos: { descendientes: [2015, 2018].map((a) => ({ edad: 2025 - a, parte: 1, nacimiento: `${a}-03-01` })), aCargo: [{ tipo: 'monoparental', meses: 12 }] }, hijos: [2015, 2018].map((a) => ({ nombre: `Hijo Inventado ${a % 10}`, nacimiento: `${a}-03-01`, deLosDos: false })), todoElAnio: 'cotizando' }
 CASOS.numerosaEspecial = { ...CASOS.numerosa, datos: { ...CASOS.numerosa.datos, aCargo: [{ tipo: 'numerosa', meses: 12, parte: 0.5, especial: true, hijosDeMas: 1 }] }, numerosa: { titulo: '28/0000/2016', ascendientes: 2, especial: true, hijosDeMas: 1 } }
 CASOS.hipotecaYAlquilerConjunta = { ...CASOS.alquilerAntiguo, casado: true, conyuge: { entrada: {} }, datos: { ...CASOS.alquilerAntiguo.datos, viviendaHabitual: [{ pagado: 700_000 }] }, hipoteca: CASOS.hipoteca.hipoteca }
+CASOS.dosActividades = { entrada: { '0171': 3_000_000, '0186': 360_000, '0192': 400_000, '0599': 150_000 }, datos: { modalidad: 'simplificada', actividades: [{ casillas: { '0171': 1_500_000, '0181': 700_000 } }] }, epigrafes: ['2 841', '1 653.2'] }
+// Con pérdida en una, y la otra recién empezada.
+CASOS.dosActividadesPerdida = { entrada: { '0171': 500_000, '0186': 360_000, '0181': 400_000 }, datos: { modalidad: 'simplificada', actividades: [{ casillas: { '0171': 2_500_000, '0181': 700_000 }, inicio: true }] }, epigrafes: ['1 673.2', '1 653.2'] }
+CASOS.dosActividadesTope = { entrada: { '0171': 5_000_000, '0186': 360_000 }, datos: { modalidad: 'simplificada', actividades: [{ casillas: { '0171': 4_000_000, '0181': 700_000 } }] }, epigrafes: ['2 841', '1 653.2'] }
+CASOS.dosActividadesNormal = { entrada: { '0171': 5_000_000, '0186': 360_000 }, datos: { modalidad: 'normal', actividades: [{ casillas: { '0171': 4_000_000, '0181': 700_000 } }] }, epigrafes: ['2 841', '1 653.2'] }
+CASOS.ventaCasa = { entrada: S, datos: { transmisiones: [{ tipo: 'inmueble', transmision: 20_000_000, adquisicion: 15_000_000 }] }, ventas: [{ referencia: RC, vendida: '2025-06-10', comprada: '2005-03-04' }] }
+CASOS.ventaCasaPerdida = { entrada: S, datos: { transmisiones: [{ tipo: 'inmueble', transmision: 12_000_000, adquisicion: 15_000_000 }] }, ventas: CASOS.ventaCasa.ventas }
+CASOS.ventaMonedas = { entrada: S, datos: { transmisiones: [{ tipo: 'otro', transmision: 700_000, adquisicion: 200_000 }, { tipo: 'otro', transmision: 100_000, adquisicion: 250_000 }] }, ventas: [{ nombre: 'Bitcoin' }, { nombre: 'Ethereum' }] }
+CASOS.ayudas = { entrada: S, datos: { otrasGanancias: { demas: 120_000 } } }
+CASOS.juego = { entrada: { ...S, '0603': 10_000 }, datos: { otrasGanancias: { juego: { ganado: 300_000, perdido: 100_000 } } } }
+CASOS.fondoRetenido = { ...CASOS.fondos, entrada: { ...S, '0603': 9_500 } }
+CASOS.pendientesVentas = { entrada: S, datos: { transmisiones: [{ tipo: 'accion', transmision: 900_000, adquisicion: 600_000 }], arrastres: [{ tipo: 'perdida_ahorro', ejercicioOrigen: 2021, importe: 100_000 }, { tipo: 'perdida_ahorro', ejercicioOrigen: 2023, importe: 500_000 }] }, ventas: [{ nombre: 'Inventada Uno SA' }] }
+CASOS.pendientesCruzados = { entrada: { ...S, '0027': 400_000, '0597': 76_000 }, datos: { arrastres: [{ tipo: 'perdida_ahorro', ejercicioOrigen: 2022, importe: 60_000 }, { tipo: 'perdida_ahorro', ejercicioOrigen: 2024, importe: 200_000 }] } }
+CASOS.pendientesBancos = { entrada: { ...S, '0027': 50_000, '0597': 9_500 }, datos: { arrastres: [{ tipo: 'rcm_negativo', ejercicioOrigen: 2022, importe: 70_000 }] } }
+CASOS.pendientesGeneral = { entrada: S, datos: { otrasGanancias: { demas: 120_000 }, arrastres: [{ tipo: 'perdida_general', ejercicioOrigen: 2021, importe: 50_000 }, { tipo: 'perdida_general', ejercicioOrigen: 2024, importe: 1_000_000 }] } }
+CASOS.pendientesBase = { entrada: S, datos: { arrastres: [{ tipo: 'base_general_negativa', ejercicioOrigen: 2021, importe: 200_000 }, { tipo: 'base_general_negativa', ejercicioOrigen: 2023, importe: 4_000_000 }] } }
+CASOS.madridNacimiento = { entrada: { '0003': 2_400_000, '0013': 152_400, '0596': 300_000 }, datos: { deduccionesMadrid: { nacimientos: [{}], unidad: { miembros: 2, otrasBases: 0 } }, descendientes: [{ edad: 0, parte: 1, nacimiento: '2025-03-01' }] }, hijos: [{ nombre: 'Hijo Inventado', nacimiento: '2025-03-01', deLosDos: false }] }
+CASOS.madridNacimientoDeDos = { entrada: CASOS.madridNacimiento.entrada, casado: true, datos: { deduccionesMadrid: { nacimientos: [{ parte: 0.5 }], unidad: { miembros: 3, otrasBases: 0 } }, descendientes: [{ edad: 1, parte: 0.5, nacimiento: '2024-03-01' }] }, hijos: [{ nombre: 'Hijo Inventado', nacimiento: '2024-03-01' }] }
+CASOS.madridRecienNacidoDeDos = { ...CASOS.madridNacimientoDeDos, datos: { deduccionesMadrid: CASOS.madridNacimientoDeDos.datos!.deduccionesMadrid, descendientes: [{ edad: 0, parte: 0.5, nacimiento: '2025-03-01' }] }, hijos: [{ nombre: 'Hijo Inventado', nacimiento: '2025-03-01' }] }
+CASOS.madridDonativo = { entrada: S, datos: { deduccionesMadrid: { donativos: 50_000 } } }
+CASOS.madridEstudios = { entrada: S, datos: { deduccionesMadrid: { unidad: { miembros: 2, otrasBases: 0 }, estudios: [{ escolaridad: 200_000, idiomas: 50_000, uniforme: 30_000 }] }, descendientes: [{ edad: 10, parte: 1, nacimiento: '2015-03-01' }] }, hijos: [{ nombre: 'Hijo Inventado', nacimiento: '2015-03-01', deLosDos: false }] }
+CASOS.madridEstudiosDeDos = { entrada: S, casado: true, datos: { deduccionesMadrid: { unidad: { miembros: 3, otrasBases: 2_000_000 }, estudios: [{ escolaridad: 200_000, parte: 0.5 }] }, descendientes: [{ edad: 10, parte: 0.5, nacimiento: '2015-03-01' }] }, hijos: [{ nombre: 'Hijo Inventado', nacimiento: '2015-03-01' }] }
+CASOS.madridEstudiosDeDosAlMaximo = { entrada: S, casado: true, datos: { deduccionesMadrid: { unidad: { miembros: 3, otrasBases: 2_000_000 }, estudios: [{ escolaridad: 800_000, parte: 0.5 }] }, descendientes: [{ edad: 10, parte: 0.5, nacimiento: '2015-03-01' }] }, hijos: [{ nombre: 'Hijo Inventado', nacimiento: '2015-03-01' }] }
 for (const c of Object.keys(COMUNIDADES)) CASOS[`en ${c}`] = { entrada: S, datos: { ccaa: c } }
 
 export function declarar(caso: Caso, mas: Partial<EntradaDeclaracion> = {}) {

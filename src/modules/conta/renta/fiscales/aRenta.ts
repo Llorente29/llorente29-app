@@ -126,7 +126,7 @@ export function datosDeHacienda(f: FicheroFiscal): DatosFiscales {
   for (const r of f.registros.filter((x) => x.codigo === 'FIE' || x.codigo === 'FIC')) {
     const c = r.campos, venta = centimos(c['Importe enajenación'] ?? c['Importe de la Venta']), compra = venta - centimos(c.Ganancia) + centimos(c['Pérdida'])
     if (c['Ganancia Pat. Reducidad (DT9ª Ley 35/2006)'] === 'A' || compra < 0) { pide(r.titulo, `${c['Nombre del Fondo']}: comprado antes de 1995, con reducción.`); continue }
-    ventas.push({ clase: 'fondo', venta, compra, ...(centimos(c['Retención']) ? { retencionVenta: centimos(c['Retención']) } : {}) })
+    ventas.push({ clase: 'fondo', venta, compra, ...(/^[A-Z0-9]{9}$/.test(c['NIF del Fondo'] ?? '') ? { nif: c['NIF del Fondo'] } : {}), ...(centimos(c['Retención']) ? { retencionVenta: centimos(c['Retención']) } : {}) })
   }
   if (ventas.length) listas.ventas = ventas
 
