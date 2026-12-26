@@ -54,6 +54,7 @@ import {
   type Movimiento,
 } from '@/modules/conta/services/librosService'
 import { EstadoFicha, CasillaFecha } from '../ficha/piezas'
+import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { PanelDocumento } from '../ficha/PanelDocumento'
 import { cuentasQueEncajan } from '../ficha/teclas'
 import {
@@ -130,6 +131,7 @@ type Crudo =
   | { que: 'balance' | 'pyg'; columnas: { col: ColumnaPeriodo; saldos: SaldoPartido[] | null }[]; lineas: Awaited<ReturnType<typeof leerLineas>>; mapeo: Awaited<ReturnType<typeof leerMapeo>> }
 
 export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada?: string | null }) {
+  const piel = useAspectoNuevo()
   const { accountId } = useCuentaConta()
   const { activa } = useEmpresas()
   const pestana = usePestana()
@@ -641,12 +643,12 @@ export function ListadoNucleo({ que, cuentaDada }: { que: QueListado; cuentaDada
             <span>Dos veces sobre un movimiento abre su asiento en otra pestaña</span>
           </footer>
         </div>
-        {!anchoEntero && <PanelDocumento
+        {!anchoEntero && <PanelDocumento unaFila={piel}
           documento={entryId ? (doc.error ? null : doc.datos === null ? undefined : doc.datos.doc) : null}
           sinDocumentoTexto={entryId ? 'Este movimiento no tiene documento.' : 'Marca un movimiento y aquí sale su documento.'}
           accion={<button type="button" className="kf-enlace" disabled={!entryId} onClick={() => abrirAsiento(entryId ?? undefined)}>Abrir el asiento</button>}
           otra={{
-            nombre: `Qué mirar · ${cosas}`,
+            nombre: `Qué mirar · ${cosas}`, corto: `Mirar · ${cosas}`,
             contenido: (
               <div className="kl-que-mirar">
                 {!cosas && a && <p className="kf-panel-nota">Nada que mirar en este listado.</p>}

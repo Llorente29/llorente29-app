@@ -1,6 +1,4 @@
-# SOC4 · Las emitidas sin I.V.A. y las cuatro de número largo. Rama claude/project-thread-d5szpu. Se ensaya y se aplica desde main, antes de fusionar.
-#   1300  CAMBIA _conta_traer_tipo_iva: una emitida sin I.V.A. traída de ERP10 lleva el tipo exento. Nadie la usa hasta que se publiquen las funciones. No toca filas.
-#   1310  AUTORIZO con su nombre. En la 1502 y la 1543: añade cuatro facturas y pasa doce emitidas al libro. Ni un saldo ni una cuota. Nada en el camino del pedido.
+# SOC4 · Crear una sociedad ya no enlaza y borra los proveedores del despacho. Rama claude/project-thread-d5szpu. Se ensaya y se aplica desde main, antes de fusionar.
+#   1420  CAMBIA company_chart_activate (nulo = sin proveedores; con true o false, igual) y conta_alta_sociedad_empresa (lo pide así). No toca filas. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
-supabase/migrations/20261226T1300_d5szpu_soc4_emitida_sin_iva_al_libro.sql
-supabase/migrations/20261226T1310_d5szpu_soc4_emitidas_1502_1543.sql
+supabase/migrations/20261226T1420_d5szpu_soc4_alta_sin_enlazar_proveedores.sql

@@ -194,7 +194,7 @@ describe('los cerrojos: quién coge qué, y cuánto espera cada uno', () => {
     expect(sql('barrera.sql')).toMatch(/delete from e2e_carril\.barrera where latido_at < now\(\) - make_interval\(secs => :'caduca'::int\)/)
   })
 
-  it('nadie espera para siempre: el carril 15 min, el fichero 20, la aplicación 15', () => {
+  it('nadie espera para siempre: el carril 55 min (trozos.test.ts), la plantilla 15, el fichero 20, la aplicación 15', () => {
     const sh = readFileSync('scripts/e2e/carril.sh', 'utf8')
     expect(sh).toContain('ESPERA_MIN=${CARRIL_ESPERA_MIN:-15}')
     expect(sh).toContain('BARRERA_MIN=${CARRIL_BARRERA_MIN:-20}')

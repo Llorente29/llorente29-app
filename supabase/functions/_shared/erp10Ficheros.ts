@@ -354,12 +354,12 @@ export function retencionMedida(r: NonNullable<RecibidaLeida['retencion']>) {
 }
 /**
  * X10b · ¿Sale por la conexión? Lo medido: operación interior, hasta tres tipos de IVA y, A28, sin retención o con una de las
- * medidas. A30, también la inversión del sujeto pasivo de España (ISP interior), sin retención. Lo demás (intracomunitaria,
- * fuera de la UE, una ISP con retención, otra retención, más de tres tipos), con el Excel.
+ * medidas. A30, también la inversión del sujeto pasivo de España (ISP interior), sin retención; FRC2, y la de fuera de la UE. Lo
+ * demás (intracomunitaria, una ISP con retención, otra retención, más de tres tipos), con el Excel.
  */
 export function salePorLaConexion(x: RecibidaParaApi): boolean {
   const comun = x.iva.length >= 1 && x.iva.length <= 3 && !!x.numero.trim()
-  if (x.tipoOperacion === 'ISP') return comun && x.ispInterior === true && !x.retencion
+  if (x.tipoOperacion === 'ISP') return comun && x.ispInterior != null && !x.retencion
   return x.tipoOperacion === 'OI' && (!x.retencion || !!retencionMedida(x.retencion)) && comun
 }
 
