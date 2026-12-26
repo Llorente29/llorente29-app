@@ -1,0 +1,3 @@
+# Hoy por cuenta · la vuelta atrás: quita las dos funciones. Ningún dato cambia; la pantalla vuelve a leer empresa a empresa.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-150p72.sql
+supabase/vuelta-atras/20261226T1200_150p72_hoy_por_cuenta.down.sql

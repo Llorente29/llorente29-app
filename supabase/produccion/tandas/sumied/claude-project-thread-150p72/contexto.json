@@ -1,0 +1,19 @@
+{
+ "_que": "Hoy del despacho y Revisar, de una vez: dos funciones nuevas que solo leen. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T09:25Z",
+ "tanda": {
+  "supabase/migrations/20261226T1200_150p72_hoy_por_cuenta.sql": "6ba9940c03b6ea4d0dc3f16d9e105c02"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

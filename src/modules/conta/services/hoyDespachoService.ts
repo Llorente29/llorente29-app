@@ -2,14 +2,15 @@
 //
 // Paso 2 de Sumied (20/12) · Lo que lee «Hoy» del despacho: lo de CADA empresa activa de la cuenta, con las mismas
 // lecturas que el Inicio de siempre y el menú (regla 31, la misma vara): conta_pendientes (leerPendientes), lo hecho
-// desde ayer (hechoDesdeAyer) y el perfil fiscal (perfilFiscal → avisosDeImpuestos). Nada nuevo en la base.
+// desde ayer (hechoDesdeAyer) y el perfil fiscal (perfilFiscal → avisosDeImpuestos).
 //
-// Empresa a empresa, de cuatro en cuatro para no ahogar la base. Una parte que falla en una empresa queda en null y la
-// pantalla lo dice; no tira el resto. Si un despacho crece hasta que esto se note, el siguiente paso es una función de
-// la base que lo sume por cuenta (con su tanda): la forma de lo devuelto (EmpresaHoy) no cambia.
+// 26/12 · De una vez, por cuenta (hoyEmpresasService: conta_hoy_empresas). Si la función aún no está en esa base, empresa a
+// empresa como antes, de cuatro en cuatro. Una parte que falla en una empresa queda en null y la pantalla lo dice; no tira
+// el resto.
 
 import { leerPendientes } from '@/modules/conta/services/cifrasService'
-import { ayerEnMadrid, hechoDesdeAyer, perfilFiscal } from '@/modules/conta/services/inicioService'
+import { leerHoyEmpresas } from '@/modules/conta/services/hoyEmpresasService'
+import { ayerEnMadrid, hechoDesdeAyer, perfilesFiscales, perfilFiscal } from '@/modules/conta/services/inicioService'
 import { avisosDeImpuestos } from '@/modules/conta/lib/plazosImpuestos'
 import type { EmpresaHoy } from '@/modules/conta/hoy/hoyDespacho'
 
@@ -34,8 +35,21 @@ async function leerEmpresa(e: { id: string; nombre: string }, hoy: string, desde
 }
 
 /** Lo de todas las empresas, en su orden. */
-export async function leerHoyDespacho(empresas: readonly { id: string; nombre: string }[], hoy: string): Promise<EmpresaHoy[]> {
+export async function leerHoyDespacho(cuenta: string | null, empresas: readonly { id: string; nombre: string }[], hoy: string): Promise<EmpresaHoy[]> {
   const desde = ayerEnMadrid(hoy)
+  const ids = empresas.map((e) => e.id)
+  const deUnaVez = cuenta && ids.length > 0 ? await leerHoyEmpresas(cuenta, ids, desde).catch(aviso('lo de todas las empresas')) : null
+  if (deUnaVez) {
+    const perfiles = await perfilesFiscales(ids).catch(aviso('los perfiles fiscales'))
+    return empresas.map((e) => {
+      const suyo = deUnaVez.get(e.id)
+      const perfil = perfiles?.get(e.id)
+      return {
+        id: e.id, nombre: e.nombre, pendientes: suyo?.pendientes ?? null, hecho: suyo?.hecho ?? null,
+        avisos: !perfiles ? null : perfil ? avisosDeImpuestos(perfil, hoy, DIAS_VENCIMIENTOS) : [],
+      }
+    })
+  }
   const fuera: EmpresaHoy[] = new Array(empresas.length)
   let siguiente = 0
   const obrero = async () => {

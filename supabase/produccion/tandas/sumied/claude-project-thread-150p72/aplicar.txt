@@ -1,0 +1,5 @@
+# Hoy del despacho y Revisar, de una vez para todos los clientes. Rama claude/project-thread-150p72.
+#
+#   1200  AÑADE dos funciones que solo leen. No crea tablas ni columnas, no escribe en ninguna ni cambia ninguna función. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-150p72.sql
+supabase/migrations/20261226T1200_150p72_hoy_por_cuenta.sql
