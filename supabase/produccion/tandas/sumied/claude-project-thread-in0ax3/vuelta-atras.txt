@@ -1,0 +1,3 @@
+# AVI1 · la vuelta atrás: las tres funciones como estaban, fuera la tabla de pausas y la columna.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-in0ax3.sql
+supabase/vuelta-atras/20261226T0900_in0ax3_avi1_menos_correos.down.sql
