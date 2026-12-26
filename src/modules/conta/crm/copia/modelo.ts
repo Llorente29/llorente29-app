@@ -2,6 +2,8 @@
 //
 // CRM05 · Lo que enseña «Estado de la copia» de Bitrix24 (encargo 4, paso 1), sin pantalla: si va al día y por qué.
 
+import { diaYHora } from '@/lib/fechas'
+
 export interface TipoCopiado { tipo: string; nombre: string | null; en_bitrix: number; borradas: number; en_sumied: number; por_copiar: number }
 export interface EstadoCopia {
   conectada: boolean
@@ -62,7 +64,7 @@ export function borradoYComentarios(e: EstadoCopia): { frases: string[]; avisos:
     const vuelven = num(b.vuelven)
     const que = [marcadas ? `${n(marcadas)} ${marcadas === 1 ? 'dada' : 'dadas'} por ${marcadas === 1 ? 'borrada' : 'borradas'}` : null, vuelven ? `${n(vuelven)} que ${vuelven === 1 ? 'ha' : 'han'} vuelto` : null].filter(Boolean).join(' y ')
     frases.push(typeof b.hecha_at === 'string'
-      ? `Lo borrado en Bitrix24 se repasó entero por última vez el ${new Date(b.hecha_at).toLocaleString('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })}${que ? `. En esta pasada, ${que}` : ''}.`
+      ? `Lo borrado en Bitrix24 se repasó entero por última vez el ${diaYHora(b.hecha_at)}${que ? `. En esta pasada, ${que}` : ''}.`
       : `Se está repasando lo borrado en Bitrix24 por primera vez${que ? `: ${que} en esta pasada` : ''}.`)
   }
   const c = p?.comentarios
