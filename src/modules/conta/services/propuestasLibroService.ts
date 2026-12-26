@@ -43,6 +43,21 @@ async function leer(q: PromiseLike<{ data: unknown; error: { message: string } |
 }
 
 /**
+ * TIEMPOS (26/12) · Lo que es de la cuenta entera y no de una empresa (los tipos, los canales, los contactos…), leído una vez y compartido. Lo pasa
+ * Revisar, que recorre muchas empresas seguidas; sin él, cada empresa lee lo suyo, como siempre. La que falla no se queda: se vuelve a leer.
+ */
+export type LoComun = Map<string, Promise<Fila[]>>
+function comun(c: LoComun | undefined, clave: string, lee: () => Promise<Fila[]>): Promise<Fila[]> {
+  if (!c) return lee()
+  const ya = c.get(clave)
+  if (ya) return ya
+  const p = lee()
+  c.set(clave, p)
+  p.catch(() => c.delete(clave))
+  return p
+}
+
+/**
  * S01 (inventario §11): de estos orígenes, los que ya tienen asiento VIVO en la
  * empresa (propuesto, borrador o validado), por journal_entry.source_type +
  * source_id —el enlace que escribe la base, con su índice único—. Sustituye a
@@ -74,6 +89,7 @@ async function sinAsientoVivo(companyId: string, tipo: Parameters<typeof conAsie
 
 /** Lo que hace falta para poner cuentas a una propuesta. */
 export interface ContextoLibro {
+  comun?: LoComun
   calendario: CalendarioEmpresa
   /** Hoja del plan (template_code) → cuenta de apunte de serie. */
   hoja: (template: string) => string | null
@@ -110,19 +126,19 @@ export interface ContextoLibro {
     promocionesPorCanal: Record<string, string>; enviosPorCanal: Record<string, string> } | null
 }
 
-export async function cargarContexto(accountId: string, companyId: string): Promise<ContextoLibro> {
+export async function cargarContexto(accountId: string, companyId: string, loComun?: LoComun): Promise<ContextoLibro> {
   const [cuentas, enlaces, tipos, perfil, ejercicios, cerrados, canales, roles, marcas, locales, bancos, correcciones, reglaCanal, reglaMarca, ajustesBanco] = await Promise.all([
     // A25: el plan y los enlaces, enteros (más de 1.000 filas en una empresa grande).
     leerTodas((a, b) => tabla('company_account').select('id, code, template_code, kind, status').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'las cuentas'),
     leerTodas((a, b) => tabla('company_account_link').select('company_account_id, entity, entity_id, role').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'los enlaces'),
-    leer(tabla('tax_rate').select('id, code, rate, tax_system, treatment, valid_to').or(`is_system.eq.true,account_id.eq.${accountId}`), 'los tipos de IVA'),
+    comun(loComun, 'tax_rate', () => leer(tabla('tax_rate').select('id, code, rate, tax_system, treatment, valid_to').or(`is_system.eq.true,account_id.eq.${accountId}`), 'los tipos de IVA')),
     leer(tabla('company_tax_profile').select('sales_tax_rate_code, journal_autovalidate_sales_day').eq('account_id', accountId).eq('company_id', companyId), 'el perfil fiscal'),
     leer(tabla('fiscal_year').select('code, starts_on, ends_on, status, imported_until').eq('account_id', accountId).eq('company_id', companyId), 'los ejercicios'),
     leer(tabla('fiscal_period_lock').select('month').eq('account_id', accountId).eq('company_id', companyId).is('reopened_at', null), 'los meses cerrados'),
-    leer(tabla('sales_channel').select('id, name').eq('account_id', accountId), 'los canales'),
-    leerTodas((a, b) => tabla('party_role').select('party_id, role, channel_id, supplier_id').eq('account_id', accountId).order('id').range(a, b), 'lo que es cada contacto'),
-    leer(tabla('brand').select('id, name, ownership_type').eq('account_id', accountId), 'las marcas'),
-    leer(tabla('locations').select('id, name').eq('account_id', accountId), 'los locales'),
+    comun(loComun, 'sales_channel', () => leer(tabla('sales_channel').select('id, name').eq('account_id', accountId), 'los canales')),
+    comun(loComun, 'party_role', () => leerTodas((a, b) => tabla('party_role').select('party_id, role, channel_id, supplier_id').eq('account_id', accountId).order('id').range(a, b), 'lo que es cada contacto')),
+    comun(loComun, 'brand', () => leer(tabla('brand').select('id, name, ownership_type').eq('account_id', accountId), 'las marcas')),
+    comun(loComun, 'locations', () => leer(tabla('locations').select('id, name').eq('account_id', accountId), 'los locales')),
     leer(tabla('treasury_account').select('id, location_id, kind, is_active').eq('account_id', accountId).eq('company_id', companyId), 'los bancos'),
     leerTodas((a, b) => tabla('journal_correction').select('origin_key, proposed_code, chosen_code, created_by_name, created_at').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'lo aprendido'),
     // C04b R5 (20261020T0100): la regla de ventas por plataforma.
@@ -165,6 +181,7 @@ export async function cargarContexto(accountId: string, companyId: string): Prom
     return b ? enlace('bank_account', String(b.id), 'principal') : null
   }
   return {
+    comun: loComun,
     calendario: {
       ejercicios: ejercicios.map((e) => ({ code: String(e.code), inicio: String(e.starts_on), fin: String(e.ends_on), abierto: e.status === 'open', traidoHasta: s(e.imported_until) })),
       mesesCerrados: cerrados.map((m) => String(m.month).slice(0, 7)),
@@ -326,6 +343,10 @@ export async function apuntarCorreccion(accountId: string, companyId: string, cl
  */
 /** S01p·18.2 · La fecha con la que se apunta una recibida, según la base (conta_recibida_fecha, 0913). */
 interface FechaDeLaBase { fecha: string | null; aviso: string | null }
+function fechaDeLaBase(data: unknown): FechaDeLaBase {
+  const x = (data ?? {}) as { fecha?: string | null; aviso?: string | null }
+  return { fecha: x.fecha ? String(x.fecha).slice(0, 10) : null, aviso: x.aviso ?? null }
+}
 async function fechaEnLaBase(companyId: string, fecha: string, cache: Map<string, Promise<FechaDeLaBase | null>>): Promise<FechaDeLaBase | null> {
   if (!cache.has(fecha)) {
     const cliente = supabase as unknown as { rpc: (n: string, a: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string; message: string } | null }> }
@@ -333,11 +354,27 @@ async function fechaEnLaBase(companyId: string, fecha: string, cache: Map<string
       // Sin la 0913 aplicada (la función no existe): null, y se sigue con la regla de antes.
       if (error && (error.code === 'PGRST202' || error.code === '42883')) return null
       if (error) throw new Error(`No he podido saber con qué fecha se apunta la factura del ${fecha.split('-').reverse().join('/')}: ${error.message}`)
-      const x = (data ?? {}) as { fecha?: string | null; aviso?: string | null }
-      return { fecha: x.fecha ? String(x.fecha).slice(0, 10) : null, aviso: x.aviso ?? null }
+      return fechaDeLaBase(data)
     }))
   }
   return cache.get(fecha)!
+}
+
+/** Facturas por llamada: ninguna se acerca al límite de tiempo de la base. */
+const DE_UNA_VEZ = 40
+
+/** TIEMPOS (26/12) · La fecha, lo aprendido y lo propuesto de muchas facturas en una llamada, a las mismas cachés de las que lee el bucle. */
+async function deUnaVez(companyId: string, fechas: readonly string[], facturas: readonly { id: string; proveedor: string }[],
+  fechasBase: Map<string, Promise<FechaDeLaBase | null>>, aprendido: Map<string, Fila | null>, propuestos: Map<string, Fila | null>): Promise<void> {
+  const cuales = [...new Set(fechas)]
+  const trozos = Array.from({ length: Math.max(Math.ceil(cuales.length / DE_UNA_VEZ), Math.ceil(facturas.length / DE_UNA_VEZ)) }, (_, i) => i * DE_UNA_VEZ)
+  await deSeisEnSeis(trozos.map((i) => async () => {
+    const r = await rpc<{ fechas: Record<string, Fila>; aprendido: Record<string, Fila | null>; propuesto: Record<string, Fila | null> }>('conta_recibidas_de_una_vez',
+      { p_company: companyId, p_fechas: cuales.slice(i, i + DE_UNA_VEZ), p_facturas: facturas.slice(i, i + DE_UNA_VEZ) })
+    for (const [fecha, x] of Object.entries(r?.fechas ?? {})) fechasBase.set(fecha, Promise.resolve(fechaDeLaBase(x)))
+    for (const [sup, x] of Object.entries(r?.aprendido ?? {})) aprendido.set(sup, x)
+    for (const [id, x] of Object.entries(r?.propuesto ?? {})) propuestos.set(id, x)
+  }))
 }
 
 async function facturasDeProveedor(accountId: string, companyId: string, desde: string, hasta: string, ctx: ContextoLibro, r: ResultadoProponer,
@@ -376,7 +413,7 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
     // Compras (10/10): las de esta empresa, y las de antes que no dicen de cuál.
     // X40 · «Modificar» una contabilizada: la factura leída con lo escrito en la ficha encima (sobre), sin guardarlo.
     conLaFicha().then((fs) => (sobre ? fs.map(sobre) : fs)),
-    leerTodas((a, b) => tabla('party_role').select('party_id, supplier_id, role').eq('account_id', accountId).order('id').range(a, b), 'los socios'),
+    comun(ctx.comun, 'party_role', () => leerTodas((a, b) => tabla('party_role').select('party_id, supplier_id, role').eq('account_id', accountId).order('id').range(a, b), 'los socios')),
   ])
   // K13r · 0950: el % de prorrata de la empresa (vacío: sin prorrata). Sin la columna (antes de aplicarla), sin prorrata.
   const prorrataEmpresa = await prorrataDeLaEmpresa(accountId, companyId)
@@ -388,10 +425,10 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
   for (const x of socios) if (x.role === 'supplier' && x.supplier_id) partyPorProveedor.set(String(x.supplier_id), String(x.party_id))
   const esSocio = new Set(socios.filter((x) => x.role === 'brand_partner').map((x) => String(x.party_id)))
   for (const [sup, party] of partyPorProveedor) if (esSocio.has(party)) socioPorProveedor.add(sup)
-  const ret = await leer(tabla('withholding_rate').select('id, rate, filed_in, pgc_hint'), 'las retenciones')
+  const ret = await comun(ctx.comun, 'withholding_rate', () => leer(tabla('withholding_rate').select('id, rate, filed_in, pgc_hint'), 'las retenciones'))
   // Compras (10/10): la factura de una liquidación mensual la propone su liquidación, no aquí.
-  const deLiquidacion = new Set((await leer(tabla('licensed_settlement').select('received_invoice_id').eq('account_id', accountId)
-    .not('received_invoice_id', 'is', null), 'las facturas de las liquidaciones')).map((x) => String(x.received_invoice_id)))
+  const deLiquidacion = new Set((await comun(ctx.comun, 'licensed_settlement', () => leer(tabla('licensed_settlement').select('received_invoice_id').eq('account_id', accountId)
+    .not('received_invoice_id', 'is', null), 'las facturas de las liquidaciones'))).map((x) => String(x.received_invoice_id)))
   ctx.lecturasSeguras = new Set(facturas.filter((f) => f.reading_confidence === 'seguro').map((f) => String(f.id)))
   // D07 · El porqué de cada IVA no deducible (0850), para decirlo en su asiento.
   const idsNd = facturas.filter((f) => f.vat_non_deductible === true).map((f) => String(f.id))
@@ -424,6 +461,9 @@ async function facturasDeProveedor(accountId: string, companyId: string, desde: 
   if (!soloFactura) {
     const deAqui = facturas.filter((f) => !deLiquidacion.has(String(f.id)))
     const sinGasto = deAqui.filter((f) => f.supplier_id && !(gastoDeFicha(f) || pred.subcuenta) && (ver || ctx.enlace('supplier', String(f.supplier_id), 'principal')))
+    // Primero, todo de una vez (conta_recibidas_de_una_vez). Lo que no venga, o todo si la base aún no la tiene, se pregunta como antes.
+    if (ver) await deUnaVez(companyId, deAqui.filter((f) => !s(f.deduct_from)).map((f) => s(f.accounting_date) ?? String(f.invoice_date)),
+      sinGasto.map((f) => ({ id: String(f.id), proveedor: String(f.supplier_id) })), fechasBase, aprendido, propuestos)
     await deSeisEnSeis([
       ...new Set(deAqui.filter((f) => !s(f.deduct_from)).map((f) => s(f.accounting_date) ?? String(f.invoice_date))),
     ].map((fecha) => () => fechaEnLaBase(companyId, fecha, fechasBase)))
@@ -701,9 +741,9 @@ export async function asientoDeLaModificada(accountId: string, companyId: string
  * la misma que enseña su ficha («El asiento que se crea»), para todas de una vez (validar en bloque).
  * Las que no tienen propuesta, con su porqué. Solo las de `ids`.
  */
-export async function verPropuestasFacturas(accountId: string, companyId: string, desde: string, hasta: string, ids: readonly string[]): Promise<{
+export async function verPropuestasFacturas(accountId: string, companyId: string, desde: string, hasta: string, ids: readonly string[], loComun?: LoComun): Promise<{
   propuestas: Map<string, Propuesta>; sinPropuesta: Map<string, string>; nombres: Map<string, string> }> {
-  const ctx = await cargarContexto(accountId, companyId)
+  const ctx = await cargarContexto(accountId, companyId, loComun)
   const r: ResultadoProponer = { propuestas: 0, yaEstaban: 0, descartadas: 0, sinPropuesta: [], validadasSolas: 0, mesVentas: null, quedanDias: 0 }
   const propuestas = new Map<string, Propuesta>()
   await facturasDeProveedor(accountId, companyId, desde, hasta, ctx, r, null, (f) => diaAbierto(f, ctx.calendario), undefined, (p) => { if (p.origen.id) propuestas.set(p.origen.id, p) },

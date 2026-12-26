@@ -41,7 +41,7 @@ import { Filtros } from './Filtros'
 import { useSinContestarCrm, type CargaCrm } from './useSinContestarCrm'
 import './bandeja.css'
 
-type Carga = { estado: 'cargando' } | { estado: 'listo'; empresas: BandejaEmpresa[] } | { estado: 'error'; texto: string }
+type Carga = { estado: 'cargando' } | { estado: 'listo'; empresas: BandejaEmpresa[]; /** Clientes que aún se están leyendo. */ faltan: number } | { estado: 'error'; texto: string }
 const CARGANDO = { estado: 'cargando' } as const
 
 /** La pantalla de siempre de cada tipo (la lista entera, de la empresa activa). */
@@ -102,8 +102,9 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
   useEffect(() => {
     if (cargando || !accountId) return
     let vivo = true
-    leerBandeja(accountId, empresas.map((e) => ({ id: e.id, nombre: e.nombre })), hoy)
-      .then((r) => { if (vivo) setLeido({ clave, carga: { estado: 'listo', empresas: r } }) })
+    leerBandeja(accountId, empresas.map((e) => ({ id: e.id, nombre: e.nombre })), hoy,
+      (leidas, faltan) => { if (vivo) setLeido({ clave, carga: { estado: 'listo', empresas: leidas, faltan } }) })
+      .then((r) => { if (vivo) setLeido({ clave, carga: { estado: 'listo', empresas: r, faltan: 0 } }) })
       .catch((e: unknown) => { if (vivo) setLeido({ clave, carga: { estado: 'error', texto: e instanceof Error ? e.message : String(e) } }) })
     return () => { vivo = false }
     // Las empresas van en la clave (por sus ids), con el día y «Volver a intentarlo».
@@ -189,6 +190,8 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
   }
 
   const todos = carga.estado === 'listo' ? carga.empresas : null
+  // Mientras faltan clientes por leer, ni el número del menú, ni «Aprobar las N», ni «todo revisado»: aún no se sabe.
+  const faltan = carga.estado === 'listo' ? carga.faltan : 0
   const totalDeTodos = todos ? totalBandeja(todos, fuera) : null
   // 26/12 · Los filtros van en la dirección; de aquí abajo todo cuenta y aprueba lo filtrado.
   const filtro = leerFiltro(query, activa?.id ?? null)
@@ -206,7 +209,7 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
   // El contador «Revisar» del menú nuevo dice lo mismo que esta pantalla, sin volver a leer cada cliente.
   const qc = useQueryClient()
   const claveMenu = JSON.stringify(clavePorRevisar(accountId, empresas))
-  useEffect(() => { if (totalDeTodos !== null) qc.setQueryData(JSON.parse(claveMenu) as string[], totalDeTodos) }, [qc, claveMenu, totalDeTodos])
+  useEffect(() => { if (totalDeTodos !== null && faltan === 0) qc.setQueryData(JSON.parse(claveMenu) as string[], totalDeTodos) }, [qc, claveMenu, totalDeTodos, faltan])
 
   // Tecla M: el asiento manual, siempre a un clic (fuera de un campo).
   useEffect(() => {
@@ -241,7 +244,7 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
         </div>
         <div className="bj-acciones">
           <Boton variante="secundario" tecla="M" atajo="M" onClick={() => navegar(rutaNuevoAsiento())}>Asiento manual</Boton>
-          {ver && !junta && datos && <AprobarListas tipo={ver} xs={itemsDe(datos, ver, fuera)} aprobar={aprobarEstos} />}
+          {ver && !junta && datos && faltan === 0 && <AprobarListas tipo={ver} xs={itemsDe(datos, ver, fuera)} aprobar={aprobarEstos} />}
         </div>
       </section>
 
@@ -261,6 +264,9 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
       )}
 
       {!datos && carga.estado === 'cargando' && <p className="bj-vacio" aria-busy="true">Mirando lo de cada cliente…</p>}
+      {faltan > 0 && todos && (
+        <p className="bj-vacio" aria-busy="true" data-prueba="bandeja-faltan">Mirando lo de cada cliente: {numeroEs(todos.length)} de {numeroEs(todos.length + faltan)}. Lo que ya he leído, puedes ir revisándolo.</p>
+      )}
 
       {todos && (totalDeTodos !== 0 || filtrado) && (
         <Filtros filtro={filtro} poner={ponerFiltro} clientes={porCliente(todos, fuera)} elegida={empresas.find((e) => e.id === cliente) ?? null} />
@@ -268,18 +274,18 @@ function Bandeja({ movil = false }: { movil?: boolean }) {
       {datos && junta && <PorTipo empresas={datos} fuera={fuera} ver={ver} verTipo={verTipo} />}
       {datos && junta && <SinLeer empresas={datos} fuera={fuera} />}
       {datos && junta && (
-        <UnaAUna key={ver ?? 'todo'} tipo={ver} quitarFiltros={filtrado ? () => ponerFiltro(SIN_FILTRO) : null} empresas={datos} fuera={fuera} aprobar={aprobarEstos}
+        <UnaAUna key={ver ?? 'todo'} tipo={ver} leyendo={faltan > 0} quitarFiltros={filtrado ? () => ponerFiltro(SIN_FILTRO) : null} empresas={datos} fuera={fuera} aprobar={aprobarEstos}
           corregir={(x) => ir(x.empresaId, rutaCorregir(x))} deSiempre={(t) => ir(itemsDe(datos, t, fuera)[0]?.empresaId ?? activa?.id ?? '', DE_SIEMPRE[t].ruta())} />
       )}
-      {datos && !junta && filtrado && !ver && total === 0 && totalDeTodos !== 0 && (
+      {datos && !junta && filtrado && !ver && total === 0 && totalDeTodos !== 0 && faltan === 0 && (
         <p className="bj-vacio">Nada con estos filtros. <button type="button" className="bj-enlace" onClick={() => ponerFiltro(SIN_FILTRO)}>Quitar los filtros</button></p>
       )}
 
-      {datos && !junta && !ver && (total !== 0 || !filtrado || datos.some((e) => TIPOS_BANDEJA.some((t) => e.items[t] === null))) && <Resumen empresas={datos} fuera={fuera} verTipo={verTipo} aprobar={aprobarEstos} />}
+      {datos && !junta && !ver && (total !== 0 || !filtrado || datos.some((e) => TIPOS_BANDEJA.some((t) => e.items[t] === null))) && <Resumen empresas={datos} fuera={fuera} verTipo={verTipo} aprobar={faltan > 0 ? null : aprobarEstos} />}
       {datos && !ver && cliente === null && <PorCliente clientes={porCliente(datos, fuera)} abrir={(id) => ponerFiltro({ ...filtro, cliente: id })} />}
       {!ver && !filtrado && crm && <SinContestar crm={crm} abrir={() => navegar(RUTA_CRM_SIN_CONTESTAR)} />}
       {datos && ver && !junta && (
-        <UnaAUna key={ver} tipo={ver} quitarFiltros={filtrado ? () => ponerFiltro(SIN_FILTRO) : null} empresas={datos} fuera={fuera} aprobar={aprobarEstos} corregir={(x) => ir(x.empresaId, rutaCorregir(x))}
+        <UnaAUna key={ver} tipo={ver} leyendo={faltan > 0} quitarFiltros={filtrado ? () => ponerFiltro(SIN_FILTRO) : null} empresas={datos} fuera={fuera} aprobar={aprobarEstos} corregir={(x) => ir(x.empresaId, rutaCorregir(x))}
           deSiempre={(t) => ir(itemsDe(datos, t, fuera)[0]?.empresaId ?? activa?.id ?? '', DE_SIEMPRE[t].ruta())} />
       )}
     </div>
@@ -303,20 +309,22 @@ function AprobarListas({ tipo, xs, aprobar: aprobarEstos }: { tipo: TipoBandeja;
 // ── Sin `ver`: una fila por tipo ──────────────────────────────────────────────────────────────────
 
 function Resumen({ empresas, fuera, verTipo, aprobar: aprobarEstos }: {
-  empresas: BandejaEmpresa[]; fuera: ReadonlySet<string>; verTipo: (t: TipoBandeja) => void; aprobar: (xs: ItemBandeja[]) => void
+  empresas: BandejaEmpresa[]; fuera: ReadonlySet<string>; verTipo: (t: TipoBandeja) => void
+  /** null: aún faltan clientes por leer. */
+  aprobar: ((xs: ItemBandeja[]) => void) | null
 }) {
   const filas = TIPOS_BANDEJA.map((t) => resumen(empresas, t, fuera))
   const conAlgo = filas.filter((r) => r.total > 0)
   return (
     <section className="bj-filas" aria-label="Contabilidad por aprobar">
       <h2 className="bj-grupo">Contabilidad</h2>
-      {conAlgo.length === 0 && <p className="bj-vacio">Nada espera tu sí en ningún cliente.</p>}
+      {conAlgo.length === 0 && aprobarEstos && <p className="bj-vacio">Nada espera tu sí en ningún cliente.</p>}
       {conAlgo.map((r) => (
         <div key={r.tipo} data-prueba={`bandeja-fila-${r.tipo}`}>
           <FilaTrabajo numero={r.total} aprobables={r.deConfianza} que={NOMBRE_TIPO[r.tipo].titulo} quien={quienFila(r)}
             tono={r.deConfianza > 0 ? 'accion' : 'duda'}
             unaAUna={() => verTipo(r.tipo)}
-            aprobar={r.deConfianza > 0 ? () => aprobarEstos(itemsDe(empresas, r.tipo, fuera).filter((x) => x.deConfianza)) : undefined} />
+            aprobar={r.deConfianza > 0 && aprobarEstos ? () => aprobarEstos(itemsDe(empresas, r.tipo, fuera).filter((x) => x.deConfianza)) : undefined} />
         </div>
       ))}
       <SinLeer empresas={empresas} fuera={fuera} />
@@ -407,20 +415,27 @@ function SinContestar({ crm, abrir }: { crm: CargaCrm; abrir: () => void }) {
 
 // ── Con `ver`: una a una ──────────────────────────────────────────────────────────────────────────
 
-function UnaAUna({ tipo, quitarFiltros, empresas, fuera, aprobar: aprobarEstos, corregir, deSiempre }: {
+function UnaAUna({ tipo, leyendo, quitarFiltros, empresas, fuera, aprobar: aprobarEstos, corregir, deSiempre }: {
   /** null: de todos los tipos, juntos. */
-  tipo: TipoBandeja | null; quitarFiltros: (() => void) | null; empresas: BandejaEmpresa[]; fuera: ReadonlySet<string>
+  tipo: TipoBandeja | null
+  /** Aún faltan clientes por leer: la lista crece. */
+  leyendo: boolean; quitarFiltros: (() => void) | null; empresas: BandejaEmpresa[]; fuera: ReadonlySet<string>
   aprobar: (xs: ItemBandeja[]) => void; corregir: (x: ItemBandeja) => void; deSiempre: (t: TipoBandeja) => void
 }) {
   const lista = useMemo(() => (tipo ? [tipo] : TIPOS_BANDEJA).flatMap((t) => itemsDe(empresas, t, fuera)), [empresas, tipo, fuera])
   const [query, setQuery] = useSearchParams()
   const pedida = query.get('una')
-  const actual = lista.find((x) => x.clave === pedida) ?? lista[0] ?? null
+  // La que pide la dirección puede ser de un cliente que aún no se ha leído: se espera a ella, no se enseña otra en su lugar.
+  const porLlegar = leyendo && !!pedida && !fuera.has(pedida)
+  const actual = lista.find((x) => x.clave === pedida) ?? (porLlegar ? null : lista[0] ?? null)
   const elegir = useCallback((c: string | null) => {
     const p = new URLSearchParams(query)
     if (c) p.set('una', c); else p.delete('una')
     setQuery(p, { replace: true })
   }, [query, setQuery])
+  // La lista crece mientras se lee: la que se está mirando se deja elegida, para que no cambie sola justo al aprobar.
+  const laPrimera = leyendo && actual && pedida !== actual.clave ? actual.clave : null
+  useEffect(() => { if (laPrimera) elegir(laPrimera) }, [laPrimera, elegir])
   const junta = useMenuNuevo()
   const { accountId } = useCuentaConta()
   const conNexo = usePideAlCliente()
@@ -476,6 +491,7 @@ function UnaAUna({ tipo, quitarFiltros, empresas, fuera, aprobar: aprobarEstos, 
     return () => window.removeEventListener('keydown', alPulsar)
   }, [lista, actual, elegir, aprobarYSiguiente, corregir, marcar, pidiendo, conNexo])
 
+  if (!actual && leyendo) return null
   if (!actual) {
     return (
       <section className="bj-caja bj-vacio-grande">
