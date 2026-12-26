@@ -1,6 +1,3 @@
-# btar · toda tarea nueva nace en los dos sitios; las pruebas, detrás. Desde la rama, solo en ROLLBACK.
-supabase/migrations/20261226T1200_lzr0vh_btar_toda_tarea_nueva.sql
-supabase/migrations/20261226T1230_lzr0vh_btar_quien_lleva.sql
-supabase/staging/sql/20261226_btar_toda_tarea_nueva_prueba.sql
-supabase/staging/sql/20261226_btar_espejo_prueba.sql
-supabase/staging/sql/20261226_btar_quien_lleva_prueba.sql
+# bcop · lo borrado en Bitrix24 y los comentarios de las fichas; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261226T1500_lzr0vh_bcop_borrado_y_comentarios.sql
+supabase/staging/sql/20261226_bcop_borrado_y_comentarios_prueba.sql

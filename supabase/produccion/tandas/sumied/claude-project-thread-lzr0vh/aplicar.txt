@@ -1,10 +1,7 @@
-# BTAR · Toda tarea nueva nace en Sumied y en Bitrix24, con interruptor por despacho. Rama claude/project-thread-lzr0vh. Se ensaya y se
+# BCOP · Lo borrado en Bitrix24 y los comentarios de las fichas, solo leyendo. Rama claude/project-thread-lzr0vh. Se ensaya y se
 # aplica desde main, antes de fusionar.
-#   1200  AÑADE columnas, funciones y un disparador; CAMBIA, con su respaldo, cuatro funciones. Nace APAGADO: ninguna tarea entra en espejo
-#         al aplicarla y no cambia ninguna fila.
-#   1230  AÑADE una columna y cuatro funciones; CAMBIA, con su respaldo, dos: quién lleva en Sumied las tareas de alguien de Bitrix24 sin
-#         usuario. No pone a nadie al aplicarla.
+#   1500  AÑADE dos tablas y cuatro funciones; CAMBIA, con su respaldo, conta_crm_bitrix_guardar: una ficha que se dio por borrada y vuelve
+#         deja de estarlo. No cambia ninguna fila al aplicarla.
 #   Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lzr0vh.sql
-supabase/migrations/20261226T1200_lzr0vh_btar_toda_tarea_nueva.sql
-supabase/migrations/20261226T1230_lzr0vh_btar_quien_lleva.sql
+supabase/migrations/20261226T1500_lzr0vh_bcop_borrado_y_comentarios.sql
