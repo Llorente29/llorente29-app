@@ -52,9 +52,9 @@ export default function CopiaPage() {
     <MarcoCrm actual="copiaBitrix">
     <Cabecera titulo="Copia de Bitrix24"
       sub={<>Todo lo de {e.portal ?? 'Bitrix24'}, copiado en Nexo y al día cada 5 minutos. Solo se lee Bitrix24; lo copiado no se cambia aquí: cada ficha tiene «Abrir en Bitrix».</>} />
-    <div className="crm-cuerpo" style={{ maxWidth: 1100, color: TINTA }}>
+    <div className="crm-cuerpo" style={{ color: TINTA }}>
       <div className="crm-totales">
-        <Total icono={Database} color="azul" etiqueta="Fichas en Sumied" cifra={e.tipos.reduce((a, t) => a + t.en_sumied, 0)} sub={`${n(e.tipos.length)} tipos`} />
+        <Total icono={Database} color="azul" etiqueta="Fichas en Sumied" cifra={e.tipos.reduce((a, t) => a + t.en_sumied, 0)} sub={`${n(e.tipos.length)} ${e.tipos.length === 1 ? 'tipo' : 'tipos'}`} />
         <Total icono={Hourglass} color={e.tipos.some((t) => t.por_copiar) ? 'ambar' : 'verde'} etiqueta="Por pasar" cifra={e.tipos.reduce((a, t) => a + t.por_copiar, 0)}
           sub={e.tipos.some((t) => t.por_copiar) ? 'Llegan en las próximas pasadas' : 'Todo al día'} />
         <Total icono={Kanban} color="violeta" etiqueta="Embudos" cifra={e.embudos} />
