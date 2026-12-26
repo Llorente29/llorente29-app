@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { esApertura, esCierre, SociedadPreparada, type SociedadLeida } from '../../../supabase/functions/_shared/traer/sociedad'
+import { serieQueCabe } from '../../../supabase/functions/_shared/traer/paraLaBase'
 import type { ApunteT, FacturaT, SubcuentaT } from '../../../supabase/functions/_shared/erp10Traer'
 
 const cuenta = (codigo: string, nif = ''): SubcuentaT => ({ codigo, nombre: `INVENTADA ${codigo}`, nombreComercial: '', nif, direccion: '', codigoPostal: '', poblacion: '', provincia: '', pais: '' })
@@ -42,6 +43,60 @@ describe('a qué carga va cada factura', () => {
     const s = sociedad([compra(1, 20260310), compra(2, 20260310)], [factura('2', 1, 20260310, 10000), factura('2', 2, 20260310, 10000, { tramos: [{ base: 5000, tipo: 10, cuota: 500 }, { base: 7619, tipo: 21, cuota: 1600 }] })])
     const iva = s.ejercicio('2026').asientos.map((a) => a.apuntes.filter((x) => x.iva).map((x) => x.iva!.tipo))
     expect(iva).toEqual([[21], [10, 21]])
+  })
+})
+
+describe('la serie de las emitidas con el número muy largo', () => {
+  it('dos facturas distintas con el mismo final no comparten serie', () => {
+    const s = sociedad([venta(1, 20261001), venta(2, 20261031), venta(3, 20261031)],
+      [factura('1', 1, 20261001, 10000, { numero: '102026111111110A001' }), factura('1', 2, 20261031, 10000, { numero: '102026222222220A001' }), factura('1', 3, 20261031, 10000, { numero: 'F-12' })])
+    const fs = s.desdeElInicio(new Set())[0].facturas
+    expect(fs.map((f) => [f.numero, f.numeroSolo])).toEqual([['102026111111110A001', '001'], ['102026222222220A001', '001'], ['F-12', '12']])
+    expect(new Set(fs.map((f) => f.serie)).size).toBe(3)
+    for (const f of fs) expect(f.serie).toMatch(/^[A-Z0-9][A-Z0-9-]{0,9}$/)   // lo que admite la base
+  })
+  it('la que cabe no cambia, y la que no cabe da siempre lo mismo', () => {
+    expect(['F', '2026/1/', null, 'ABCDEFGHIJ'].map(serieQueCabe)).toEqual(['F', '2026/1/', null, 'ABCDEFGHIJ'])
+    expect(serieQueCabe('102026111111110A')).toBe(serieQueCabe('102026111111110A'))
+    expect(serieQueCabe('ABCDEFG-HIJK-----')).toMatch(/^[A-Z0-9][A-Z0-9-]{0,9}$/)
+  })
+})
+
+describe('las emitidas sin I.V.A. van al libro en su línea de venta', () => {
+  type T = FacturaT['tramos'][number]
+  const sin = (base: number): T => ({ base, tipo: 0, cuota: 0 })
+  const lineas = (ls: L[], tramos: T[], x: Partial<SociedadLeida> = {}) => {
+    const s = sociedad([asiento('1', 1, 20261005, ls)], [factura('1', 1, 20261005, 10000, { tramos, total: ls[0][1] - ls[0][2] })], x)
+    return s.desdeElInicio(new Set())[0].asientos[0].apuntes.filter((y) => y.cuenta !== '43000001').map((y) => [y.cuenta, y.debe, y.haber, y.iva ? `${y.iva.tipo}% de ${y.iva.base}${y.iva.exento ? ' exento' : ''}` : '-'])
+  }
+  it('toda sin I.V.A., con y sin suplido: la línea entera', () => {
+    expect(lineas([['43000001', 10000, 0], ['70000000', 0, 10000]], [sin(10000)])).toEqual([['70000000', 0, 10000, '0% de 10000 exento']])
+    expect(lineas([['43000001', 11000, 0], ['70000000', 0, 10000], ['55500000', 0, 1000]], [sin(10000)])).toEqual([['70000000', 0, 10000, '0% de 10000 exento'], ['55500000', 0, 1000, '-']])
+  })
+  it('una parte con I.V.A. y otra sin él en la misma cuenta: se parte la línea, y la cuenta suma lo mismo', () => {
+    expect(lineas([['43000001', 12100, 0], ['70000000', 0, 11680], ['47700000', 0, 420]], [{ base: 2000, tipo: 21, cuota: 420 }, sin(9000), sin(680)])).toEqual([
+      ['70000000', 0, 2000, '-'], ['70000000', 0, 9680, '0% de 9680 exento'], ['47700000', 0, 420, '21% de 2000']])
+  })
+  it('cada parte en su cuenta: la que coincide', () => {
+    expect(lineas([['43000001', 11420, 0], ['70000000', 0, 2000], ['75000000', 0, 9000], ['47700000', 0, 420]], [{ base: 2000, tipo: 21, cuota: 420 }, sin(9000)])).toEqual([
+      ['70000000', 0, 2000, '-'], ['75000000', 0, 9000, '0% de 9000 exento'], ['47700000', 0, 420, '21% de 2000']])
+  })
+  it('el abono, con su signo, esté en el debe o en negativo en el haber', () => {
+    expect(lineas([['43000001', 0, 10000], ['70000000', 10000, 0]], [sin(-10000)])).toEqual([['70000000', 10000, 0, '0% de -10000 exento']])
+    expect(lineas([['43000001', -10000, 0], ['70000000', 0, -10000]], [sin(-10000)])).toEqual([['70000000', 0, -10000, '0% de -10000 exento']])
+  })
+  it('no se adivina: solo suplidos, dos líneas que no lo aclaran o un cliente de fuera de España', () => {
+    expect(lineas([['43000001', 1000, 0], ['55500000', 0, 1000]], [sin(0)])).toEqual([['55500000', 0, 1000, '-']])
+    expect(lineas([['43000001', 12420, 0], ['70000000', 0, 6000], ['75000000', 0, 6000], ['47700000', 0, 420]], [{ base: 2000, tipo: 21, cuota: 420 }, sin(10000)]).map((y) => y[3]).filter((y) => y.toString().includes('exento'))).toEqual([])
+    const exenta = (pais: string, nif: string, tipoErp: number | null = 1) => {
+      const s = sociedad([asiento('1', 1, 20261005, [['43000001', 10000, 0], ['70000000', 0, 10000]])], [factura('1', 1, 20261005, 10000, { tramos: [sin(10000)], total: 10000, nif, tipoErp })],
+        { subcuentas: PLAN.map((c) => (c.codigo === '43000001' ? { ...c, pais, nif } : c)) })
+      return s.desdeElInicio(new Set())[0].asientos[0].apuntes.some((y) => y.iva?.exento)
+    }
+    // Española: por su N.I.F. o, sin él, por el país de su cliente (o si no lo dice).
+    expect([exenta('ES', 'A00000000'), exenta('PT', 'A00000000'), exenta('', '00000000T'), exenta('ES', ''), exenta('', '')]).toEqual([true, true, true, true, true])
+    // De fuera: por su N.I.F. aunque el país falte o esté mal, por el país si no hay N.I.F., y por su tipo en ERP10.
+    expect([exenta('PT', 'PT500000000'), exenta('', 'PT500000000'), exenta('ES', 'PT500000000'), exenta('US', ''), exenta('ES', 'A00000000', 5)]).toEqual([false, false, false, false, false])
   })
 })
 

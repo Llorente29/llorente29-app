@@ -48,7 +48,11 @@ export async function sacarYApuntar(base: Awaited<ReturnType<typeof loQueSaleDes
   // ESP5 · Y si no ha guardado bien una rectificativa, no se manda ninguna otra; las facturas siguen.
   // ESP7 · Los abonos de proveedor, igual y por su lado.
   const paradaDe: Record<Corrige, string | null> = { emitida: null, recibida: null }
+  // FRC2 · Y las de una subclase (con retención, con inversión del sujeto pasivo) si ERP10 ha hecho mal el asiento de una.
+  const paradaSub = new Map<Subclase, string>()
   for (const x of base.salen) {
+    const sub = subclaseDe(x)
+    if (sub && paradaSub.has(sub)) { resultados.push({ entryId: x.entryId, numero: x.numero, clase: 'recibida', estado: 'no_pudo', porque: `No se ha mandado: ${paradaSub.get(sub)}` }); continue }
     const cor = corrige(x)
     if (cor && paradaDe[cor]) { resultados.push({ entryId: x.entryId, numero: x.numero, clase: cor, estado: 'no_pudo', porque: `No se ha mandado: ${paradaDe[cor]}` }); continue }
     // X38 · ERP10 no ha respetado la serie de una: las demás no se mandan (lo que ya ha entrado se apunta igual).
@@ -61,6 +65,7 @@ export async function sacarYApuntar(base: Awaited<ReturnType<typeof loQueSaleDes
     if (p0) parada = p0.porque ?? 'ERP10 no ha respetado la serie.'
     paradaDe.emitida ??= rs.find((r) => r.pararRectificativas)?.porque ?? null
     paradaDe.recibida ??= rs.find((r) => r.pararAbonos)?.porque ?? null
+    for (const r of rs) if (r.pararSubclase) paradaSub.set(r.pararSubclase, r.porque ?? 'ERP10 no ha hecho bien el asiento de otra como ella.')
   }
   // Lo que ha entrado (o ya estaba) y no está apuntado en la salida de Sumied: un lote, con la huella de su fila (de la base).
   // R16b · Un día no se apunta hasta que ha entrado también su cobro: apuntado, dejaría de salir y el cobro se quedaría solo.
@@ -110,6 +115,14 @@ export const PARADA_SUBCLASE: Record<Subclase, string> = {
   recibida_retencion: 'Lleva retención y es de las primeras de esta sociedad: no sale sola. Sácala con «Salida a ERP10» (la primera, sola), compruébala en el paso 3 y después saca las demás con el botón; las siguientes ya saldrán solas.',
   recibida_isp: 'Es de inversión del sujeto pasivo y es de las primeras de esta sociedad: no sale sola. Sácala con «Salida a ERP10» (la primera, sola), compruébala en el paso 3 y después saca las demás con el botón; las siguientes ya saldrán solas.',
 }
+
+/**
+ * FRC1 (26/12, Julio: «no se pueden quedar pendientes») · Las subclases cuya primera saca la cola, sola: al entrar, Sumied lee el
+ * asiento que ha hecho ERP10 y, si es el suyo, la da por probada (subclaseProbada) y las demás salen en la pasada siguiente. Si no,
+ * queda por mirar y no sale otra. FRC2 · La inversión del sujeto pasivo, también: ERP10 no le pone su 477, y Sumied se la pone al
+ * entrar y lo vuelve a leer (mirarAsiento).
+ */
+export const SE_PRUEBA_SOLA: ReadonlySet<Subclase> = new Set<Subclase>(['recibida_retencion', 'recibida_isp'])
 
 /** R16b · Lo que la cola deja parado hasta que se comprueba el primer día. */
 export const PARADO_PRIMER_DIA = 'Es de los primeros días de ventas del TPV de esta sociedad: no sale solo. Sácalo con «Salida a ERP10» (el primero, solo), compruébalo en el paso 3 y después saca los demás con el botón; los siguientes ya saldrán solos.'
@@ -194,7 +207,8 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
         }
         // A28 · Una subclase sin probar (una recibida con retención antes de que una se haya comprobado en el paso 3): la cola
         // no la saca; se queda parada con su porqué (no la vuelve a coger) y la saca una persona con el botón.
-        const probadas = new Map<Subclase, boolean>()
+        const probadas = new Map<Subclase, Probada | null>()
+        const enPrueba = new Set<Subclase>()
         const salen = []
         for (const x of base.salen) {
           const cor = corrige(x)
@@ -222,10 +236,18 @@ export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?:
           }
           const sub = subclaseDe(x)
           if (!sub) { salen.push(x); continue }
-          if (!probadas.has(sub)) { const pr = e.probada ? await e.probada(sub) : null; probadas.set(sub, !!pr?.primera && pr.igualada) }
-          if (probadas.get(sub)) { salen.push(x); continue }
+          if (!probadas.has(sub)) probadas.set(sub, e.probada ? await e.probada(sub) : null)
+          const pr = probadas.get(sub)
+          if (pr?.primera && pr.igualada) { salen.push(x); continue }
+          // FRC1 · La primera de las que se prueban solas sale, una; las demás esperan a la pasada siguiente, sin cogerlas.
+          if (pr && !pr.primera && SE_PRUEBA_SOLA.has(sub)) {
+            if (enPrueba.has(sub)) r.para_la_siguiente++
+            else { enPrueba.add(sub); salen.push(x) }
+            continue
+          }
           const t = await puerto.tomar(x.entryId, 'recibida')
-          if (!t.tomado) continue
+          // Si ya está en ERP10 sin apuntar (se cortó al entrar), sigue: se mira su asiento y se apunta, sin mandarla otra vez.
+          if (!t.tomado) { if (t.envio.estado === 'en_erp10' && !t.envio.lote_id) salen.push(x); continue }
           await puerto.poner(t.envio.id, { estado: 'no_pudo', motivo: PARADA_SUBCLASE[sub], intentos: Math.max(3, t.envio.intentos) })
           r.parados++
         }

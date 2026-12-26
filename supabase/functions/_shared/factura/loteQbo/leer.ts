@@ -187,29 +187,38 @@ export interface LeidoCegid {
   revisados: number[]
 }
 
-async function todasCegid(db: Db, nombre: string, columnas: string, companyId: string, orden: string): Promise<Fila[]> {
-  const r: Fila[] = []
-  for (let i = 0; ; i += 1000) {
-    const { data, error } = await db.from(nombre).select(columnas).eq('company_id', companyId).order(orden).range(i, i + 999)
-    if (error) throw new Error(`No se ha podido leer lo leído de Cegid (${nombre}): ${error.message}`)
-    const xs = (data ?? []) as Fila[]
-    r.push(...xs)
-    if (xs.length < 1000) return r
-  }
+/** Cómo se llama en pantalla lo que guarda cada tabla (regla 8: el error lo entiende una persona, sin nombres de tabla). */
+const QUE_ES: Record<string, string> = {
+  conta_cegid_cliente: 'los clientes de Cegid', conta_cegid_concepto: 'los conceptos de Cegid',
+  conta_cegid_factura: 'las facturas de Cegid', conta_cegid_cuota_revisada: 'las cuotas revisadas de Cegid',
+}
+
+/**
+ * Lo leído de Cegid de una tabla, de 1000 en 1000. `orden` tiene que ser ÚNICO en lo que se pide (la clave de la tabla): con uno que
+ * se repite, dos páginas pueden traer la misma fila y saltarse otra. Con `ejercicio`, solo ese año.
+ */
+async function todasCegid(db: Db, nombre: string, columnas: string, companyId: string, orden: readonly string[], ejercicio?: number): Promise<Fila[]> {
+  return await todas(db, QUE_ES[nombre] ?? 'lo leído de Cegid', (desde, hasta) => {
+    let q = db.from(nombre).select(columnas).eq('company_id', companyId)
+    if (ejercicio !== undefined) q = q.eq('ejercicio', ejercicio)
+    for (const c of orden) q = q.order(c)
+    return q.range(desde, hasta)
+  })
 }
 
 export async function leerGuardadoCegid(db: Db, companyId: string, ejercicio: number): Promise<LeidoCegid> {
   const [cl, co, fa, rv] = await Promise.all([
-    todasCegid(db, 'conta_cegid_cliente', 'codigo, nombre_comercial, nombre_fiscal, nif, email, conceptos, leido_at', companyId, 'codigo'),
-    todasCegid(db, 'conta_cegid_concepto', 'codigo, descripcion, por_iva, con_retencion, iva_incluido', companyId, 'codigo'),
-    todasCegid(db, 'conta_cegid_factura', 'ejercicio, serie, codigo, cliente, nif, fecha_cegid, total, retencion, porcentaje_retencion, lineas', companyId, 'codigo'),
+    todasCegid(db, 'conta_cegid_cliente', 'codigo, nombre_comercial, nombre_fiscal, nif, email, conceptos, leido_at', companyId, ['codigo']),
+    todasCegid(db, 'conta_cegid_concepto', 'codigo, descripcion, por_iva, con_retencion, iva_incluido', companyId, ['codigo']),
+    // Solo las del año, por la clave de la tabla: leer todos los años, con sus líneas, para quedarse con uno pasaba del límite de tiempo de la base.
+    todasCegid(db, 'conta_cegid_factura', 'ejercicio, serie, codigo, cliente, nif, fecha_cegid, total, retencion, porcentaje_retencion, lineas', companyId, ['ejercicio', 'serie', 'codigo'], ejercicio),
     // Sin la tabla (antes de la 2200), ninguno: a nadie con cuotas fijas se le manda nada.
-    todasCegid(db, 'conta_cegid_cuota_revisada', 'cliente', companyId, 'cliente').catch(() => [] as Fila[]),
+    todasCegid(db, 'conta_cegid_cuota_revisada', 'cliente', companyId, ['cliente']).catch(() => [] as Fila[]),
   ])
   return {
     clientes: cl.map((x) => ({ codigo: Number(x.codigo), nombre: str(x.nombre_fiscal) ?? str(x.nombre_comercial), nif: str(x.nif), email: str(x.email), conceptos: (x.conceptos as LeidoCegid['clientes'][number]['conceptos']) ?? null })),
     conceptos: co.map((x) => ({ codigo: String(x.codigo), descripcion: str(x.descripcion), porIva: x.por_iva == null ? null : Number(x.por_iva), conRetencion: (x.con_retencion as boolean | null) ?? null, ivaIncluido: (x.iva_incluido as boolean | null) ?? null })),
-    facturas: fa.filter((x) => Number(x.ejercicio) === ejercicio).map((x) => ({ ejercicio: Number(x.ejercicio), serie: String(x.serie), codigo: Number(x.codigo), cliente: x.cliente == null ? null : Number(x.cliente),
+    facturas: fa.sort((a, b) => Number(a.codigo) - Number(b.codigo)).map((x) => ({ ejercicio: Number(x.ejercicio), serie: String(x.serie), codigo: Number(x.codigo), cliente: x.cliente == null ? null : Number(x.cliente),
       nif: str(x.nif), fecha: x.fecha_cegid == null ? null : Number(x.fecha_cegid), total: x.total == null ? null : Number(x.total), retencion: Number(x.retencion ?? 0), porcentajeRetencion: x.porcentaje_retencion == null ? null : Number(x.porcentaje_retencion), lineas: (x.lineas as Fila[]) ?? [] })),
     leidoAt: cl.reduce<string | null>((m, x) => { const t = str(x.leido_at); return t && (!m || t > m) ? t : m }, null),
     revisados: rv.map((x) => Number(x.cliente)),

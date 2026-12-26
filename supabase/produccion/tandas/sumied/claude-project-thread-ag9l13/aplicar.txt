@@ -1,0 +1,7 @@
+# VEN1 · Lo que impedía cuadrar al 1437 y al 1522: la venta con el I.V.A. en el grupo 06 y el signo de la cuota de una compra. Rama claude/project-thread-ag9l13.
+#
+#   1200  AÑADE una columna. CAMBIA, con su respaldo, tres funciones. TOCA una fila de catálogo (ingresos 06), que hoy no usa nadie.
+#   1210  CORRIGE la cuota de UNA compra del 4T (la n.º 270 del 1437) y la de su línea del libro. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ag9l13.sql
+supabase/migrations/20261226T1200_ag9l13_ven1_iva_al_ingreso_y_signos.sql
+supabase/migrations/20261226T1210_ag9l13_ven1_recibida_270.sql

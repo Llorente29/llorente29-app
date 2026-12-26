@@ -63,12 +63,18 @@ describe('A30 · HUB STRIPE-1261 (ISP interior) sale por la conexión, como la g
   })
 })
 
-describe('A30 · lo que sigue sin salir por la conexión, con su porqué', () => {
-  it('ISP de fuera de la UE (el mismo tipo de IVA): no', () => {
+describe('FRC2 · la inversión del sujeto pasivo de fuera de la UE sale como las metidas a mano en la 1557 (2026/2/284, 286 y 303)', () => {
+  it('la misma factura que la de España, TipoFactura 6 y total sin la cuota, sin ProrrataIva; y es de las que se prueban', () => {
     const x = api(asiento({ ispInterior: false }))
-    expect(salePorLaConexion(x)).toBe(false)
-    expect(porque(x)).toBe('Es de fuera de la UE (inversión del sujeto pasivo), y por aquí todavía no sale. Sácala con el Excel.')
+    expect(salePorLaConexion(x)).toBe(true)
+    expect('ProrrataIva' in factura(x)).toBe(false)
+    expect({ ...factura(x), ProrrataIva: true }).toEqual(factura(api(asiento())))
+    expect(factura(x)).toMatchObject({ TipoFactura: 6, TotalFactura: 40, CuotaIVA1: 8.4 })
+    expect(subclaseDe({ clase: 'recibida', api: x })).toBe('recibida_isp')
   })
+})
+
+describe('A30 · lo que sigue sin salir por la conexión, con su porqué', () => {
   it('ISP sin saber si es de España: no', () => {
     const x = api(asiento({ ispInterior: null }))
     expect(salePorLaConexion(x)).toBe(false)
@@ -106,8 +112,9 @@ describe('A30 · ¿de España o de fuera de la UE? (como la regla 11)', () => {
     expect(esIspInterior({ operacion: 'fuera_ue', pais: 'ES', regimen: 'inversion_sujeto_pasivo' })).toBe(false)
     expect(esIspInterior({ operacion: null, pais: 'ES', regimen: 'inversion_sujeto_pasivo' })).toBe(true)
     expect(esIspInterior({ operacion: null, pais: null, regimen: 'inversion_sujeto_pasivo' })).toBe(true)
-    expect(esIspInterior({ operacion: null, pais: 'US', regimen: null })).toBe(false)
-    expect(esIspInterior({ operacion: null, pais: 'ES', regimen: 'general' })).toBe(false)
+    expect(esIspInterior({ operacion: null, pais: 'US', regimen: null })).toBeNull()
+    expect(esIspInterior({ operacion: null, pais: 'ES', regimen: 'general' })).toBeNull()
+    expect(esIspInterior({ operacion: 'interior', pais: 'US', regimen: null })).toBeNull()
   })
 
   /** Una base de mentira: journal_entry y supplier_invoice, con la forma de la consulta de supabase-js. */
@@ -138,7 +145,7 @@ describe('A30 · ¿de España o de fuera de la UE? (como la regla 11)', () => {
     { entryId: 'e-int', operacion: 'interior', fecha: '2026-11-07', factura: {}, proveedor: {}, lineas: [] },
   ] }
 
-  it('marca las ISP de la base: HUB (isp_interior en la factura) de España; la de EE. UU. por su ficha, no; la interior, sin tocar', async () => {
+  it('marca las ISP de la base: HUB (isp_interior en la factura) de España; la de EE. UU., fuera de la UE solo si lo dice la factura; la interior, sin tocar', async () => {
     const { db, consultas } = base({
       entradas: [
         { id: 'e-hub', company_id: 'co', source_type: 'supplier_invoice', source_id: 'f-hub' },
@@ -146,12 +153,17 @@ describe('A30 · ¿de España o de fuera de la UE? (como la regla 11)', () => {
       ],
       facturas: [
         { id: 'f-hub', journal_entry_id: null, vat_operation: 'isp_interior', supplier: { country_code: 'ES', vat_regime: 'general' } },
-        { id: 'f-us', journal_entry_id: 'e-us', vat_operation: null, supplier: { country_code: 'US', vat_regime: null } },
+        { id: 'f-us', journal_entry_id: 'e-us', vat_operation: 'fuera_ue', supplier: { country_code: 'US', vat_regime: null } },
       ],
     })
     const r = aRecibidas(await marcarIspInterior(db, 'co', crudo))
     expect(r.recibidas.map((x) => [x.entryId, x.ispInterior])).toEqual([['e-hub', true], ['e-us', false], ['e-int', undefined]])
     expect(consultas).toEqual(['journal_entry.id', 'supplier_invoice.journal_entry_id', 'supplier_invoice.id'])
+  })
+  it('FRC2 · una ISP sin factura enlazada, o sin su tipo de operación: no se sabe, y no sale por la conexión', async () => {
+    const { db } = base({ entradas: [{ id: 'e-hub', company_id: 'co', source_type: 'manual', source_id: null }, { id: 'e-us', company_id: 'co', source_type: 'manual', source_id: null }],
+      facturas: [{ id: 'f-us', journal_entry_id: 'e-us', vat_operation: null, supplier: { country_code: 'US', vat_regime: null } }] })
+    expect(aRecibidas(await marcarIspInterior(db, 'co', crudo)).recibidas.map((x) => x.ispInterior ?? null)).toEqual([null, null, null])
   })
   it('si la base no contesta, no marca ninguna: no salen por la conexión (salen con el Excel)', async () => {
     const r = aRecibidas(await marcarIspInterior(base({ entradas: [], facturas: [], falla: true }).db, 'co', crudo))
@@ -190,7 +202,7 @@ describe('A30 · la primera ISP sale sola y se comprueba en el paso 3 antes de l
 
 describe('A30b · la prueba de la ISP vuelve a empezar con la forma nueva (ProrrataIva)', () => {
   // Una base de mentira: cada tabla devuelve lo suyo y apunta los filtros de conta_erp10_envio.
-  const base = (envios: { entry_id: string; creado_en: string }[], igualados: { igualado_en: string }[]) => {
+  const base = (envios: { entry_id: string; creado_en: string; por_mirar?: string | null; asiento_visto_en?: string | null }[], igualados: { igualado_en: string }[]) => {
     const filtros: { gte?: [string, string] } = {}
     const tabla = (t: string) => {
       let rows: Record<string, unknown>[] = t === 'conta_erp10_salida_empresa' ? [{ desde: null }]
@@ -224,5 +236,12 @@ describe('A30b · la prueba de la ISP vuelve a empezar con la forma nueva (Prorr
     const { db, filtros } = base([{ entry_id: 'e-418', creado_en: '2026-12-05T13:00:00Z' }], [{ igualado_en: '2026-12-05T16:08:00Z' }])
     expect(await subclaseProbada(db, o, 'recibida_retencion')).toEqual({ primera: '2026-12-05T13:00:00Z', igualada: true })
     expect(filtros.gte).toEqual(['creado_en', '1970-01-01T00:00:00Z'])
+  })
+  it('FRC1 · con el asiento visto en ERP10 no hace falta igualar; con uno mal, sí, y después de ese', async () => {
+    const buena = { entry_id: 'e-418', creado_en: '2026-12-26T10:00:00Z', asiento_visto_en: '2026-12-26T10:00:05Z' }
+    const mala = { entry_id: 'e-nueva', creado_en: '2026-12-27T10:00:00Z', por_mirar: 'inventado' }
+    expect(await subclaseProbada(base([buena], []).db, o, 'recibida_retencion')).toEqual({ primera: buena.creado_en, igualada: true })
+    expect(await subclaseProbada(base([buena, mala], [{ igualado_en: '2026-12-26T12:00:00Z' }]).db, o, 'recibida_retencion')).toEqual({ primera: buena.creado_en, igualada: false })
+    expect(await subclaseProbada(base([buena, mala], [{ igualado_en: '2026-12-27T12:00:00Z' }]).db, o, 'recibida_retencion')).toEqual({ primera: buena.creado_en, igualada: true })
   })
 })

@@ -278,6 +278,8 @@ jobs:
             '[prueba-c0009:abono-recibido]'*) S=scripts/conta/diez/prueba-c0009-abono-recibido.ts ;;
             # R16b (23/12): un día del TPV como su libro de IVA, una recibida con 4 cuentas y dos devoluciones sin original. Solo con el sí de Julio.
             '[prueba-c0009:dia-tpv]'*) S=scripts/conta/diez/prueba-c0009-dia-tpv.ts ;;
+            # FRC1 (26/12): ¿se puede corregir por la conexión el asiento de un abono de prueba (PUT), y sale la 477 de una ISP? Escribe: solo con el «sí» de Julio.
+            '[prueba-c0009:corregir-asiento]'*) S=scripts/conta/diez/prueba-c0009-corregir-asiento.ts ;;
             '[prueba-c0009:'*) echo "::error::Etiqueta de prueba desconocida: ${MENSAJE%%]*}]"; exit 1 ;;
             *) S=scripts/conta/diez/prueba-c0009.ts ;;
           esac

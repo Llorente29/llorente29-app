@@ -7,7 +7,7 @@
 // contra sus PDF/Excel. En céntimos.
 
 import { operacionRecibida } from './recibidas'
-import { computaDe, computaPorGrupo, trimestreDe, type ActividadLibro, type Anotacion, type Grupo, type Libro, type Trimestre } from './libro'
+import { computaDe, computaPorGrupo, conSuIvaAparte, trimestreDe, type ActividadLibro, type Anotacion, type Grupo, type Libro, type Trimestre } from './libro'
 
 export interface FilaIva { clase: 'expedida' | 'recibida'; fecha: string; numero: string; tercero: string; nif: string; base: number; iva: number; total: number; trimestre: Trimestre }
 export interface LibroIva {
@@ -130,8 +130,8 @@ const GRUPO_SUPLIDOS = '07'
 function porMeses(l: Libro, grupos: readonly Grupo[]) {
   const mapa = new Map<string, number[]>(); const sin = MESES_12()
   const cat = new Map(grupos.map((g) => [g.codigo, g]))
-  // COM1 · El I.V.A. que va al gasto, en su línea (el grupo 19), como ERP10.
-  const apuntes = l.anotaciones.flatMap((a) => (a.ivaGasto ? computaPorGrupo(a).map((c) => ({ ...a, grupo: c.grupo, gasto: c.importe, ivaGasto: undefined })) : [a]))
+  // COM1, VEN1 · El I.V.A. que va al gasto (grupo 19) o al ingreso (06), en su línea, como ERP10.
+  const apuntes = l.anotaciones.flatMap(conSuIvaAparte)
   for (const a of apuntes) {
     const g = a.grupo ? cat.get(a.grupo) : undefined
     const m = Number(a.fecha.slice(5, 7)) - 1
@@ -155,7 +155,7 @@ function porMeses(l: Libro, grupos: readonly Grupo[]) {
 
 /**
  * Cuenta de resultados como la de ERP10: todos los conceptos oficiales (también a cero) y los doce meses. Los grupos que no
- * computan (el I.V.A. devengado) salen a cero como en ERP10; el bien de inversión (29) no es una línea. Incluye amortización, personal y
+ * computan salen a cero como en ERP10; el bien de inversión (29) no es una línea. Incluye amortización, personal y
  * existencias (grupos 02 y 09) si vienen en los libros como anotaciones.
  */
 export function cuentaResultadosMensual(ingresos: Libro, gastos: Libro, gruposI: readonly Grupo[], gruposG: readonly Grupo[]): ResultadosMensual {

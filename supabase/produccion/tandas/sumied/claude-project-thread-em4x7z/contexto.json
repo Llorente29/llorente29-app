@@ -1,8 +1,8 @@
 {
- "_que": "QBO · FX26, un nombre fiscal · contexto medido en SOLO LECTURA en producción el 25/12/2026 a las 10:34Z, ANTES de la tanda. No crea nada. Cambia un dato de QBO (empresa 58e574ec…): quita del nombre fiscal de una sociedad la persona que lleva entre paréntesis. Ningún importe cambia. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-25T10:34Z",
+ "_que": "QBO · FX27, el concepto de una cuota · contexto medido en SOLO LECTURA en producción el 26/12/2026 a las 09:43Z, ANTES de la tanda. No crea nada. Añade una fila a los conceptos elegidos de QBO (empresa 58e574ec…). Ningún importe cambia. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-26T09:43Z",
  "tanda": {
-  "supabase/migrations/20261225T1130_em4x7z_fx26_qbo_nombre_fiscal.sql": "d74b27bccac40870e15b753db9a2b9e9"
+  "supabase/migrations/20261226T0800_em4x7z_fx27_qbo_concepto_cuota.sql": "f36bb0e83f9d217396452239d86b0719"
  },
  "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }
