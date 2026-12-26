@@ -14,5 +14,7 @@ union all select '03 archivadas con la marca de HOY3', count(*)::text from t whe
 union all select '04 abiertas traidas de Bitrix24 o en su espejo', count(*)::text from ab where externo_crm is not null or espejo
 union all select '05 abiertas escritas a mano o de una regla', count(*)::text from ab where suelta is not true and externo_crm is null and not espejo
 union all select '06 creadas solas que aun no vencian (no se tocan)', count(*)::text from ab, k where suelta and externo_crm is null and not espejo and (vence_at is null or vence_at >= corte)
-union all select '07 analisis de mensajes encendido', case when activo then 'si' else 'no' end from public.conta_crm_analisis_ajuste
+union all select '07 analisis de mensajes encendido',
+  -- quieta: es un ajuste de una sola fila; solo lo cambia un administrador a mano o esta tanda
+  case when activo then 'si' else 'no' end from public.conta_crm_analisis_ajuste
  order by 1;
