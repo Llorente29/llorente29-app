@@ -88,7 +88,11 @@ end $$;
 
 -- c · Entrando como persona: ni una fila de otra cuenta, y las suyas sí.
 do $$ declare u record; t text; v_otras bigint; v_suyas bigint; v_total bigint := 0; v_otra uuid; v_ok boolean; begin
-  for u in select * from usuarios where que = 'persona' limit 4 loop
+  -- Los de cuentas que tienen filas: en staging las primeras por orden son cuentas de prueba vacías, y no probarían nada.
+  for u in select distinct on (p.account_id) p.user_id id from public.user_profiles p
+            where p.active and exists (select 1 from public.supplier_invoice f where f.account_id = p.account_id)
+              and not exists (select 1 from public.platform_admins a where a.user_id = p.user_id and a.active)
+            order by p.account_id, p.user_id limit 4 loop
     perform pg_temp.entrar(u.id);
     set local role authenticated;
     foreach t in array pg_temp.tablas() loop
@@ -99,7 +103,7 @@ do $$ declare u record; t text; v_otras bigint; v_suyas bigint; v_total bigint :
     end loop;
     reset role;
   end loop;
-  if v_total = 0 then raise exception 'PRUEBA PERMISO: nadie ve ni una fila suya.'; end if;
+  if v_total = 0 then raise exception 'PRUEBA PERMISO: nadie ve ni una fila suya, y hay % facturas recibidas.', (select count(*) from public.supplier_invoice); end if;
   select * into u from usuarios where que = 'persona' limit 1;
   perform pg_temp.entrar(u.id);
   select a.id into v_otra from public.accounts a where a.id <> all (public.current_user_account_ids()) limit 1;
