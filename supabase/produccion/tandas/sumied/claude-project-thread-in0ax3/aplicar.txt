@@ -1,0 +1,4 @@
+# AVI1 · menos correos de avisos (Julio, 26/12: «hay un bombardeo de correos a mi cuenta»).
+# Rama claude-project-thread-in0ax3. Cambia la cola de avisos y el correo del alta en bloque. Nada va a clientes, nada a ERP10, nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-in0ax3.sql
+supabase/migrations/20261226T0900_in0ax3_avi1_menos_correos.sql

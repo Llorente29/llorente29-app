@@ -1,0 +1,30 @@
+{
+ "_que": "AVI1 · menos correos de avisos · medido en SOLO LECTURA en producción el 26/12/2026 a las 07:30Z, antes de la tanda: aviso_pausado no existe; las tres funciones existen y dos las llama un cron. Nada va a clientes ni a ERP10.",
+ "medido": "2026-12-26T07:30Z",
+ "tanda": {
+  "supabase/migrations/20261226T0900_in0ax3_avi1_menos_correos.sql": "566205c0c779e5cfc63f1eb74ea0399e"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_alta_bloque_item"
+  ],
+  "funciones": [
+   "public._aviso_poner_en_cola(text,text,text,text,uuid,uuid,uuid,text,integer)",
+   "public.conta_alta_bloque_revisar_cuadre(timestamptz)",
+   "public.system_alert_queue_drain()"
+  ],
+  "filas": {
+   "public.conta_alta_bloque_item": 402
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": [
+    "public.conta_alta_bloque_revisar_cuadre(timestamptz)",
+    "public.system_alert_queue_drain()"
+   ]
+  },
+  "usos": {},
+  "registro": []
+ }
+}
