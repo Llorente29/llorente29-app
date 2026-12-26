@@ -7,6 +7,18 @@ with e as (
 ), fuera as (
   select t.id from public.conta_crm_tarea t where t.externo_crm = 'bitrix24' and t.archivado_at is null
      and not exists (select 1 from public.conta_crm_tarea_espejo x where x.tarea_id = t.id)
+), quien as (
+  -- BTAR · Por qué quien lleva una tarea en Bitrix24 no sale de responsable en Sumied. Solo sí o no, por su número de Bitrix24.
+  select x.n, b.bitrix_id is not null copiado, coalesce(b.activo, false) activo, coalesce(b.tipo = 'employee', false) empleado, b.user_id is not null unido,
+    exists (select 1 from public.conta_crm_persona p where p.account_id = x.c and p.bitrix_id = x.n) ficha,
+    exists (select 1 from public.conta_crm_persona p where p.account_id = x.c and p.bitrix_id = x.n and p.user_id is not null) ficha_unida,
+    exists (select 1 from public.user_profiles p join auth.users u on u.id = p.user_id where p.account_id = x.c and lower(u.email) = lower(b.correo)) correo_con_usuario,
+    exists (select 1 from public.user_profiles p where p.account_id = x.c and public._conta_crm_nombre_norma(p.display_name) = public._conta_crm_nombre_norma(b.nombre)) nombre_con_usuario,
+    b.ultima_conexion > now() - interval '60 days' entra
+  from (select 'f4e8032d-510a-4e57-914c-4b67732d8655'::uuid c, unnest(array['1', '38', '40', '41', '43']) n) x
+  left join public.conta_crm_bitrix_usuario b on b.account_id = x.c and b.bitrix_id = x.n
+), equipo as (
+  select b.*, public._conta_crm_usuario_de_bitrix(b.account_id, b.bitrix_id) u from public.conta_crm_bitrix_usuario b where b.account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655'
 )
 select clave, valor from (
   select 1 o, 'tareas de antes del 26/12' clave, count(*) valor from public.conta_crm_tarea where creado_at < '2026-12-26T00:00:00+01:00'
@@ -30,4 +42,15 @@ select clave, valor from (
      join public.conta_crm_comentario c on c.id::text = p.sumied_id where e.externo_id is not null and p.tipo = 'comentario' and p.estado = 'copiado'
        and c.datos ->> 'bitrix_id' ~ '^[0-9]+$' and c.creado_at > e.creado_at and c.creado_at < date_trunc('hour', now())
   union all select 15, 'envios a medias de hace mas de una hora', count(*) from public.conta_crm_tarea_espejo_par p where p.estado = 'enviando' and p.enviado_at < now() - interval '1 hour' -- quieta: lo normal es cero
+  -- Cada cifra: 1 sí, 0 no, de izquierda a derecha: 1 delante, copiado, activo, empleado, unido, con ficha, ficha unida, su correo tiene usuario, su nombre tiene usuario, ha entrado en 60 días.
+  union all select 20 + row_number() over (order by n::int), 'quien lleva · ' || n, ('1' || copiado::int || activo::int || empleado::int || unido::int || ficha::int || ficha_unida::int
+     || correo_con_usuario::int || nombre_con_usuario::int || coalesce(entra, false)::int)::bigint from quien -- quieta: solo cambia si se crea o se une un usuario
+  union all select 30, 'Bitrix24 · empleados copiados', count(*) from equipo where tipo = 'employee' -- quieta: la copia de usuarios es de noche
+  union all select 31, 'Bitrix24 · empleados activos', count(*) from equipo where tipo = 'employee' and activo -- quieta: como la anterior
+  union all select 32, 'Bitrix24 · empleados activos con usuario en Sumied', count(*) from equipo where tipo = 'employee' and activo and u is not null -- quieta: como la anterior
+  union all select 33, 'Bitrix24 · empleados activos sin usuario', count(*) from equipo where tipo = 'employee' and activo and u is null -- quieta: como la anterior
+  union all select 34, 'Bitrix24 · empleados de baja', count(*) from equipo where tipo = 'employee' and activo is not true -- quieta: como la anterior
+  union all select 35, 'usuarios de Sumied en la cuenta', count(*) from public.user_profiles where account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655' -- quieta: solo cambia si se crea uno
+  union all select 36, 'usuarios de Sumied sin unir a Bitrix24', count(*) from public.user_profiles p where p.account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655' and not exists (select 1 from equipo e where e.u = p.user_id) -- quieta: como la anterior
+  union all select 37, 'usuarios de Sumied creados desde el 22/12', count(*) from public.user_profiles p join auth.users u on u.id = p.user_id where p.account_id = 'f4e8032d-510a-4e57-914c-4b67732d8655' and u.created_at > '2026-12-22' -- quieta: como la anterior
 ) x order by o;
