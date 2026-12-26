@@ -13,161 +13,168 @@ import { Navigate } from 'react-router-dom'
 import { Calculator } from 'lucide-react'
 import type { ModuleDefinition } from '@/shell/types'
 import { CONTA, rutaConta } from '@/config/navegacion'
+import '@/modules/conta/estilosDePantallas'
 import '@/modules/conta/estilo'
 import { MarcoSegun } from '@/modules/conta/nucleo/MarcoSegun'
 import { EnLaCinta } from '@/modules/conta/cinta360/EnLaCinta'
 import { registrarRutasDelNucleo } from '@/modules/conta/nucleo/rutas'
 import { EmpresasProveedor } from '@/modules/conta/empresa/EmpresasProveedor'
-import AjustesPage from '@/modules/conta/pages/AjustesPage'
-import PlanContablePage from '@/modules/conta/pages/PlanContablePage'
-import AnaliticaPage from '@/modules/conta/analitica/AnaliticaPage'
-import ParametrosEmpresa from '@/modules/conta/nucleo/definiciones/ParametrosEmpresa'
-import AnalisisPage from '@/modules/conta/analisis/AnalisisPage'
-import MayorPage from '@/modules/conta/pages/MayorPage'
-import AlMayor from '@/modules/conta/plan/AlMayor'
-import QueVaACadaSitioPage from '@/modules/conta/pages/QueVaACadaSitioPage'
-import TablasGeneralesPage from '@/modules/conta/pages/TablasGeneralesPage'
-import AltaPage from '@/modules/conta/pages/AltaPage'
-import TercerosPage from '@/modules/conta/terceros/TercerosPage'
-import FichaTerceroPage from '@/modules/conta/terceros/FichaTerceroPage'
-import LibrosPage from '@/modules/conta/libros/LibrosPage'
-import ListadoSegun from '@/modules/conta/nucleo/listado/ListadoSegun'
-import DocumentosPage from '@/modules/conta/documentos/DocumentosPage'
-import RevisarFacturaPage from '@/modules/conta/documentos/RevisarFacturaPage'
-import LlevarACompras from '@/modules/conta/documentos/LlevarACompras'
-import RecibidaAMano from '@/modules/conta/documentos/RecibidaAMano'
-import RecibidaSegun from '@/modules/conta/nucleo/recibida/RecibidaSegun'
 import EmitidaSegun, { EmitidasPorRevisar, LlevarAlAsiento, NuevaSegun } from '@/modules/conta/nucleo/emitida/EmitidaSegun'
-import BancosSegun from '@/modules/conta/nucleo/bancos/BancosSegun'
-import ConciliarSegun from '@/modules/conta/nucleo/conciliar/ConciliarSegun'
-import FacturasPage from '@/modules/conta/ventas/FacturasPage'
-import ListaExpedidas from '@/modules/conta/nucleo/emitida/ListaExpedidas'
 import { EnPielNueva } from '@/modules/conta/piel/EnPielNueva'
-import FacturaVentaPage from '@/modules/conta/ventas/FacturaVentaPage'
-import LlevarAVentas from '@/modules/conta/ventas/LlevarAVentas'
-import LoteCatcherPage from '@/modules/conta/documentos/LoteCatcherPage'
-import LiquidacionesPage from '@/modules/conta/compras/LiquidacionesPage'
-import AsientoPage from '@/modules/conta/libro/AsientoPage'
-import NuevoAsientoPage from '@/modules/conta/libro/NuevoAsientoPage'
-import { AsientoSegun } from '@/modules/conta/nucleo/asiento/AsientoSegun'
-import { LibroDelDiarioSegun } from '@/modules/conta/nucleo/asiento/LibroDelDiarioSegun'
 import { ComoEnElNucleo } from '@/modules/conta/cinta360/NucleoEnCinta'
-import ComprasPage from '@/modules/conta/compras/ComprasPage'
-import LiquidacionPage from '@/modules/conta/compras/LiquidacionPage'
-import ComoTeFacturaPage from '@/modules/conta/compras/ComoTeFacturaPage'
-import VentasPage from '@/modules/conta/ventas/VentasPage'
-import CierresPage from '@/modules/conta/ventas/CierresPage'
-import CierrePage from '@/modules/conta/ventas/CierrePage'
-import DiaTpvPage from '@/modules/conta/ventas/DiaTpvPage'
-import LiquidacionesVentasPage from '@/modules/conta/ventas/LiquidacionesVentasPage'
 import NovedadesPage from '@/shell/version/NovedadesPage'
-import PagosPage from '@/modules/conta/compras/PagosPage'
-import RemesaPagosPage from '@/modules/conta/compras/RemesaPagosPage'
-import RemesasPagosPage from '@/modules/conta/compras/RemesasPagosPage'
-import CobrosPage from '@/modules/conta/ventas/CobrosPage'
-import RemesaCobrosPage from '@/modules/conta/ventas/RemesaCobrosPage'
-import { BandejaGcPage } from '@/modules/conta/gestoria/ind/pagina'
-import { ClientesG04Page, FichaClienteG04Page, TarifaG04Page } from '@/modules/conta/gestoria/g04/paginas'
-import { CobroG05Page } from '@/modules/conta/gestoria/g05/pagina'
-import { CuotasDelMesPage } from '@/modules/conta/gestoria/cuotas/pagina'
-import { FacturasQ10Page } from '@/modules/conta/gestoria/q10/pagina'
-import { ElMesDeUnVistazo } from '@/modules/conta/gestoria/x35/ElMesDeUnVistazo'
-import UsuariosPage from '@/modules/conta/administracion/UsuariosPage'
-import ControlAccesosPage from '@/modules/conta/administracion/ControlAccesosPage'
-import PermisosModuloPage from '@/modules/conta/administracion/PermisosModuloPage'
-import InformeAccesosPage from '@/modules/conta/administracion/InformeAccesosPage'
-import ConfiguracionDespacho from '@/modules/conta/administracion/ConfiguracionDespacho'
-import EmpresasDespacho from '@/modules/conta/seleccion/EmpresasDespacho'
-import { FacturarMesPage } from '@/modules/conta/gestoria/r21/pagina'
-import RecibosCobrosPage from '@/modules/conta/facturacion/recibos/RecibosCobrosPage'
-import ImportacionEmpresa from '@/modules/conta/administracion/ImportacionEmpresa'
-import EliminarEmpresa from '@/modules/conta/administracion/EliminarEmpresa'
-import SeriesAsientos from '@/modules/conta/nucleo/definiciones/SeriesAsientos'
-import { DatosClientesPage } from '@/modules/conta/gestoria/r23h/pagina'
 import { SoloGestoria } from '@/modules/conta/sectores/SoloConSector'
-import LiquidacionPlataformaPage from '@/modules/conta/ventas/LiquidacionPlataformaPage'
-import LiquidacionFichaPage from '@/modules/conta/ventas/LiquidacionFichaPage'
-import BancosPage from '@/modules/conta/bancos/BancosPage'
 // A22 · «Banco sin justificante».
-import BancoSinJustificantePage from '@/modules/conta/bancos/sinJustificante/BancoSinJustificante'
-import ImpuestosPage from '@/modules/conta/impuestos/ImpuestosPage'
-import IvaPeriodoPage from '@/modules/conta/impuestos/IvaPeriodoPage'
-import TrimestrePage from '@/modules/conta/impuestos/TrimestrePage'
-import AnualPage from '@/modules/conta/impuestos/AnualPage'
-import Ue349Page from '@/modules/conta/impuestos/Ue349Page'
-import AceptarAsesoriaPage from '@/modules/conta/impuestos/AceptarAsesoriaPage'
-import { ClienteTrimestre } from '@/modules/conta/impuestos/despacho/ClienteTrimestre'
-import InicioPage from '@/modules/conta/inicio/InicioPage'
 // Paso 2 de Sumied (20/12) · Hoy del despacho, con la cinta o el menú nuevo.
-import HoyDespacho from '@/modules/conta/hoy/HoyDespacho'
-import HoyMovil from '@/modules/conta/hoy/HoyMovil'
 import { FichasMovil, SegunMovil } from '@/modules/conta/movil/SegunMovil'
 // Paso 3 de Sumied (20/12) · La Bandeja única, solo con la cinta o el menú nuevo (sin ellos, lleva a Inicio › Documentos).
-import BandejaPage from '@/modules/conta/bandeja/BandejaPage'
 // Sumied (21/12) · De una empresa de contabilidad a la ficha del cliente, que es la del CRM.
-import AbrirFichaCliente from '@/modules/conta/fichaCliente/AbrirFichaCliente'
 import { CuandoSeSepaLaPiel, SegunCinta } from '@/modules/conta/cinta360/SegunCinta'
-import { ColorPage } from '@/modules/conta/menu/ColorPage'
-import { InicioCinta } from '@/modules/conta/cinta360/InicioCinta'
-import LaboralPage from '@/modules/conta/laboral/LaboralPage'
-import LlegaPage from '@/modules/conta/laboral/LlegaPage'
-import FichaPage from '@/modules/conta/laboral/ficha/FichaPage'
-import PuertaPage from '@/modules/conta/puerta/PuertaPage'
-import QueEsperasPage from '@/modules/conta/puerta/QueEsperasPage'
-import FichaProveedorPage from '@/modules/conta/proveedor/FichaProveedorPage'
-import { ClienteSegun, ProveedorSegun } from '@/modules/conta/nucleo/terceros/TerceroSegun'
 import { Portada } from '@/modules/conta/marco/Portada'
 import { MARCA, CON_MARCA } from '@/modules/conta/cuenta/marca'
-import PatronPage from '@/modules/conta/muestra/PatronPage'
-import AbrirFichaDelCrm from '@/modules/conta/renta/mesa/AbrirFichaDelCrm'
-import CrmPruebaPage from '@/modules/conta/crm/CrmPruebaPage'
-import CrmInformesPage from '@/modules/conta/crm/informes/InformesPage'
-import IndicadoresPage from '@/modules/conta/crm/indicadores/IndicadoresPage'
-import CrmEmbudosPage from '@/modules/conta/crm/embudos/EmbudosPage'
-import IrAlEmbudo from '@/modules/conta/crm/embudos/IrAlEmbudo'
-import CrmCopiaBitrixPage from '@/modules/conta/crm/copia/CopiaPage'
-import CrmRepartoPage from '@/modules/conta/crm/reparto/RepartoPage'
-import CrmPlantillasPage from '@/modules/conta/crm/plantillas/PlantillasPage'
-import AgentesPage from '@/modules/conta/crm/agentes/AgentesPage'
-import CrmTareasPage from '@/modules/conta/crm/tareas/TareasPage'
-import CrmClientesPage from '@/modules/conta/crm/clientes/ClientesPage'
-import CrmFichaClientePage from '@/modules/conta/crm/clientes/ficha/FichaPage'
-import CrmBandejaDuplicadosPage from '@/modules/conta/crm/clientes/relaciones/BandejaPage'
-import CrmCamposClientePage from '@/modules/conta/crm/clientes/campos/CamposPage'
-import CrmImportarClientesPage from '@/modules/conta/crm/clientes/campos/ImportarPage'
-import CrmEquipoPage from '@/modules/conta/crm/equipo/EquipoPage'
-import CrmPersonaFichaPage from '@/modules/conta/crm/equipo/PersonaFichaPage'
-import CrmMontarPage from '@/modules/conta/crm/equipo/MontarPage'
-import CrmHoyPage from '@/modules/conta/crm/hoy/HoyPage'
-import CrmChatPage from '@/modules/conta/crm/chat/ChatPage'
 import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
-import RentaPage from '@/modules/conta/renta/pantalla/RentaPage'
-import RentaMesaPage from '@/modules/conta/renta/mesa/MesaPage'
-import RentaClientesPage from '@/modules/conta/renta/clientes/ClientesPage'
-import RentaTarifasPage from '@/modules/conta/renta/tarifas/TarifasPage'
-import RentaRecordatoriosPage from '@/modules/conta/renta/recordatorios/RecordatoriosPage'
-import RentaInicioPage from '@/modules/conta/renta/inicio/InicioPage'
-import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
-import NotificacionesPage from '@/modules/conta/notificaciones/NotificacionesPage'
-import SemaforoPage from '@/modules/conta/despacho/SemaforoPage'
-import GruposPage from '@/modules/conta/grupos/GruposPage'
-import InformeGrupoPage from '@/modules/conta/grupos/InformeGrupoPage'
-import LibroEstimacionPage from '@/modules/conta/estimacion/LibroEstimacionPage'
-import InmovilizadoPage from '@/modules/conta/estimacion/InmovilizadoPage'
-import Ajustes130Page from '@/modules/conta/estimacion/Ajustes130Page'
-import TrabajadoresPage from '@/modules/conta/estimacion/TrabajadoresPage'
-import LibroBienesPage from '@/modules/conta/estimacion/LibroBienesPage'
-import ListadoEstimacionPage from '@/modules/conta/estimacion/ListadoEstimacionPage'
-import RegistroEstimacionPage from '@/modules/conta/estimacion/RegistroEstimacionPage'
-import FacturasEstimacionPage from '@/modules/conta/estimacion/FacturasEstimacionPage'
-import OtrosEstimacionPage from '@/modules/conta/estimacion/OtrosEstimacionPage'
-import GruposEstimacionPage from '@/modules/conta/estimacion/GruposEstimacionPage'
-import RevisarBancoPage from '@/modules/conta/estimacion/RevisarBancoPage'
-import Modelo130Page from '@/modules/conta/estimacion/Modelo130Page'
-import Modelo131Page from '@/modules/conta/estimacion/Modelo131Page'
-import RentaEstimacionPage from '@/modules/conta/estimacion/RentaEstimacionPage'
 import { PantallaDelAgente, SoloPlanGeneral } from '@/modules/conta/estimacion/SinEstimacion'
 import { baseDeDatos } from '@/services/versionApp'
+import { aparte } from '@/modules/conta/marco/aparte'
+
+// TIEMPOS (26/12) · Las pantallas, cada una en su fichero (marco/aparte.tsx). Una nueva se añade igual, no con un import de los de arriba.
+const AjustesPage = aparte(() => import('@/modules/conta/pages/AjustesPage'))
+const PlanContablePage = aparte(() => import('@/modules/conta/pages/PlanContablePage'))
+const AnaliticaPage = aparte(() => import('@/modules/conta/analitica/AnaliticaPage'))
+const ParametrosEmpresa = aparte(() => import('@/modules/conta/nucleo/definiciones/ParametrosEmpresa'))
+const AnalisisPage = aparte(() => import('@/modules/conta/analisis/AnalisisPage'))
+const MayorPage = aparte(() => import('@/modules/conta/pages/MayorPage'))
+const AlMayor = aparte(() => import('@/modules/conta/plan/AlMayor'))
+const QueVaACadaSitioPage = aparte(() => import('@/modules/conta/pages/QueVaACadaSitioPage'))
+const TablasGeneralesPage = aparte(() => import('@/modules/conta/pages/TablasGeneralesPage'))
+const AltaPage = aparte(() => import('@/modules/conta/pages/AltaPage'))
+const TercerosPage = aparte(() => import('@/modules/conta/terceros/TercerosPage'))
+const FichaTerceroPage = aparte(() => import('@/modules/conta/terceros/FichaTerceroPage'))
+const LibrosPage = aparte(() => import('@/modules/conta/libros/LibrosPage'))
+const ListadoSegun = aparte(() => import('@/modules/conta/nucleo/listado/ListadoSegun'))
+const DocumentosPage = aparte(() => import('@/modules/conta/documentos/DocumentosPage'))
+const RevisarFacturaPage = aparte(() => import('@/modules/conta/documentos/RevisarFacturaPage'))
+const LlevarACompras = aparte(() => import('@/modules/conta/documentos/LlevarACompras'))
+const RecibidaAMano = aparte(() => import('@/modules/conta/documentos/RecibidaAMano'))
+const RecibidaSegun = aparte(() => import('@/modules/conta/nucleo/recibida/RecibidaSegun'))
+const BancosSegun = aparte(() => import('@/modules/conta/nucleo/bancos/BancosSegun'))
+const ConciliarSegun = aparte(() => import('@/modules/conta/nucleo/conciliar/ConciliarSegun'))
+const FacturasPage = aparte(() => import('@/modules/conta/ventas/FacturasPage'))
+const ListaExpedidas = aparte(() => import('@/modules/conta/nucleo/emitida/ListaExpedidas'))
+const FacturaVentaPage = aparte(() => import('@/modules/conta/ventas/FacturaVentaPage'))
+const LlevarAVentas = aparte(() => import('@/modules/conta/ventas/LlevarAVentas'))
+const LoteCatcherPage = aparte(() => import('@/modules/conta/documentos/LoteCatcherPage'))
+const LiquidacionesPage = aparte(() => import('@/modules/conta/compras/LiquidacionesPage'))
+const AsientoPage = aparte(() => import('@/modules/conta/libro/AsientoPage'))
+const NuevoAsientoPage = aparte(() => import('@/modules/conta/libro/NuevoAsientoPage'))
+const AsientoSegun = aparte(() => import('@/modules/conta/nucleo/asiento/AsientoSegun').then((m) => ({ default: m.AsientoSegun })))
+const LibroDelDiarioSegun = aparte(() => import('@/modules/conta/nucleo/asiento/LibroDelDiarioSegun').then((m) => ({ default: m.LibroDelDiarioSegun })))
+const ComprasPage = aparte(() => import('@/modules/conta/compras/ComprasPage'))
+const LiquidacionPage = aparte(() => import('@/modules/conta/compras/LiquidacionPage'))
+const ComoTeFacturaPage = aparte(() => import('@/modules/conta/compras/ComoTeFacturaPage'))
+const VentasPage = aparte(() => import('@/modules/conta/ventas/VentasPage'))
+const CierresPage = aparte(() => import('@/modules/conta/ventas/CierresPage'))
+const CierrePage = aparte(() => import('@/modules/conta/ventas/CierrePage'))
+const DiaTpvPage = aparte(() => import('@/modules/conta/ventas/DiaTpvPage'))
+const LiquidacionesVentasPage = aparte(() => import('@/modules/conta/ventas/LiquidacionesVentasPage'))
+const PagosPage = aparte(() => import('@/modules/conta/compras/PagosPage'))
+const RemesaPagosPage = aparte(() => import('@/modules/conta/compras/RemesaPagosPage'))
+const RemesasPagosPage = aparte(() => import('@/modules/conta/compras/RemesasPagosPage'))
+const CobrosPage = aparte(() => import('@/modules/conta/ventas/CobrosPage'))
+const RemesaCobrosPage = aparte(() => import('@/modules/conta/ventas/RemesaCobrosPage'))
+const BandejaGcPage = aparte(() => import('@/modules/conta/gestoria/ind/pagina').then((m) => ({ default: m.BandejaGcPage })))
+const ClientesG04Page = aparte(() => import('@/modules/conta/gestoria/g04/paginas').then((m) => ({ default: m.ClientesG04Page })))
+const FichaClienteG04Page = aparte(() => import('@/modules/conta/gestoria/g04/paginas').then((m) => ({ default: m.FichaClienteG04Page })))
+const TarifaG04Page = aparte(() => import('@/modules/conta/gestoria/g04/paginas').then((m) => ({ default: m.TarifaG04Page })))
+const CobroG05Page = aparte(() => import('@/modules/conta/gestoria/g05/pagina').then((m) => ({ default: m.CobroG05Page })))
+const CuotasDelMesPage = aparte(() => import('@/modules/conta/gestoria/cuotas/pagina').then((m) => ({ default: m.CuotasDelMesPage })))
+const FacturasQ10Page = aparte(() => import('@/modules/conta/gestoria/q10/pagina').then((m) => ({ default: m.FacturasQ10Page })))
+const ElMesDeUnVistazo = aparte(() => import('@/modules/conta/gestoria/x35/ElMesDeUnVistazo').then((m) => ({ default: m.ElMesDeUnVistazo })))
+const UsuariosPage = aparte(() => import('@/modules/conta/administracion/UsuariosPage'))
+const ControlAccesosPage = aparte(() => import('@/modules/conta/administracion/ControlAccesosPage'))
+const PermisosModuloPage = aparte(() => import('@/modules/conta/administracion/PermisosModuloPage'))
+const InformeAccesosPage = aparte(() => import('@/modules/conta/administracion/InformeAccesosPage'))
+const ConfiguracionDespacho = aparte(() => import('@/modules/conta/administracion/ConfiguracionDespacho'))
+const EmpresasDespacho = aparte(() => import('@/modules/conta/seleccion/EmpresasDespacho'))
+const FacturarMesPage = aparte(() => import('@/modules/conta/gestoria/r21/pagina').then((m) => ({ default: m.FacturarMesPage })))
+const RecibosCobrosPage = aparte(() => import('@/modules/conta/facturacion/recibos/RecibosCobrosPage'))
+const ImportacionEmpresa = aparte(() => import('@/modules/conta/administracion/ImportacionEmpresa'))
+const EliminarEmpresa = aparte(() => import('@/modules/conta/administracion/EliminarEmpresa'))
+const SeriesAsientos = aparte(() => import('@/modules/conta/nucleo/definiciones/SeriesAsientos'))
+const DatosClientesPage = aparte(() => import('@/modules/conta/gestoria/r23h/pagina').then((m) => ({ default: m.DatosClientesPage })))
+const LiquidacionPlataformaPage = aparte(() => import('@/modules/conta/ventas/LiquidacionPlataformaPage'))
+const LiquidacionFichaPage = aparte(() => import('@/modules/conta/ventas/LiquidacionFichaPage'))
+const BancosPage = aparte(() => import('@/modules/conta/bancos/BancosPage'))
+const BancoSinJustificantePage = aparte(() => import('@/modules/conta/bancos/sinJustificante/BancoSinJustificante'))
+const ImpuestosPage = aparte(() => import('@/modules/conta/impuestos/ImpuestosPage'))
+const IvaPeriodoPage = aparte(() => import('@/modules/conta/impuestos/IvaPeriodoPage'))
+const TrimestrePage = aparte(() => import('@/modules/conta/impuestos/TrimestrePage'))
+const AnualPage = aparte(() => import('@/modules/conta/impuestos/AnualPage'))
+const Ue349Page = aparte(() => import('@/modules/conta/impuestos/Ue349Page'))
+const AceptarAsesoriaPage = aparte(() => import('@/modules/conta/impuestos/AceptarAsesoriaPage'))
+const ClienteTrimestre = aparte(() => import('@/modules/conta/impuestos/despacho/ClienteTrimestre').then((m) => ({ default: m.ClienteTrimestre })))
+const InicioPage = aparte(() => import('@/modules/conta/inicio/InicioPage'))
+const HoyDespacho = aparte(() => import('@/modules/conta/hoy/HoyDespacho'))
+const HoyMovil = aparte(() => import('@/modules/conta/hoy/HoyMovil'))
+const BandejaPage = aparte(() => import('@/modules/conta/bandeja/BandejaPage'))
+const AbrirFichaCliente = aparte(() => import('@/modules/conta/fichaCliente/AbrirFichaCliente'))
+const ColorPage = aparte(() => import('@/modules/conta/menu/ColorPage').then((m) => ({ default: m.ColorPage })))
+const InicioCinta = aparte(() => import('@/modules/conta/cinta360/InicioCinta').then((m) => ({ default: m.InicioCinta })))
+const LaboralPage = aparte(() => import('@/modules/conta/laboral/LaboralPage'))
+const LlegaPage = aparte(() => import('@/modules/conta/laboral/LlegaPage'))
+const FichaPage = aparte(() => import('@/modules/conta/laboral/ficha/FichaPage'))
+const PuertaPage = aparte(() => import('@/modules/conta/puerta/PuertaPage'))
+const QueEsperasPage = aparte(() => import('@/modules/conta/puerta/QueEsperasPage'))
+const FichaProveedorPage = aparte(() => import('@/modules/conta/proveedor/FichaProveedorPage'))
+const ClienteSegun = aparte(() => import('@/modules/conta/nucleo/terceros/TerceroSegun').then((m) => ({ default: m.ClienteSegun })))
+const ProveedorSegun = aparte(() => import('@/modules/conta/nucleo/terceros/TerceroSegun').then((m) => ({ default: m.ProveedorSegun })))
+const PatronPage = aparte(() => import('@/modules/conta/muestra/PatronPage'))
+const AbrirFichaDelCrm = aparte(() => import('@/modules/conta/renta/mesa/AbrirFichaDelCrm'))
+const CrmPruebaPage = aparte(() => import('@/modules/conta/crm/CrmPruebaPage'))
+const CrmInformesPage = aparte(() => import('@/modules/conta/crm/informes/InformesPage'))
+const IndicadoresPage = aparte(() => import('@/modules/conta/crm/indicadores/IndicadoresPage'))
+const CrmEmbudosPage = aparte(() => import('@/modules/conta/crm/embudos/EmbudosPage'))
+const IrAlEmbudo = aparte(() => import('@/modules/conta/crm/embudos/IrAlEmbudo'))
+const CrmCopiaBitrixPage = aparte(() => import('@/modules/conta/crm/copia/CopiaPage'))
+const CrmRepartoPage = aparte(() => import('@/modules/conta/crm/reparto/RepartoPage'))
+const CrmPlantillasPage = aparte(() => import('@/modules/conta/crm/plantillas/PlantillasPage'))
+const AgentesPage = aparte(() => import('@/modules/conta/crm/agentes/AgentesPage'))
+const CrmTareasPage = aparte(() => import('@/modules/conta/crm/tareas/TareasPage'))
+const CrmClientesPage = aparte(() => import('@/modules/conta/crm/clientes/ClientesPage'))
+const CrmFichaClientePage = aparte(() => import('@/modules/conta/crm/clientes/ficha/FichaPage'))
+const CrmBandejaDuplicadosPage = aparte(() => import('@/modules/conta/crm/clientes/relaciones/BandejaPage'))
+const CrmCamposClientePage = aparte(() => import('@/modules/conta/crm/clientes/campos/CamposPage'))
+const CrmImportarClientesPage = aparte(() => import('@/modules/conta/crm/clientes/campos/ImportarPage'))
+const CrmEquipoPage = aparte(() => import('@/modules/conta/crm/equipo/EquipoPage'))
+const CrmPersonaFichaPage = aparte(() => import('@/modules/conta/crm/equipo/PersonaFichaPage'))
+const CrmMontarPage = aparte(() => import('@/modules/conta/crm/equipo/MontarPage'))
+const CrmHoyPage = aparte(() => import('@/modules/conta/crm/hoy/HoyPage'))
+const CrmChatPage = aparte(() => import('@/modules/conta/crm/chat/ChatPage'))
+const RentaPage = aparte(() => import('@/modules/conta/renta/pantalla/RentaPage'))
+const RentaMesaPage = aparte(() => import('@/modules/conta/renta/mesa/MesaPage'))
+const RentaClientesPage = aparte(() => import('@/modules/conta/renta/clientes/ClientesPage'))
+const RentaTarifasPage = aparte(() => import('@/modules/conta/renta/tarifas/TarifasPage'))
+const RentaRecordatoriosPage = aparte(() => import('@/modules/conta/renta/recordatorios/RecordatoriosPage'))
+const RentaInicioPage = aparte(() => import('@/modules/conta/renta/inicio/InicioPage'))
+const CertificadosPage = aparte(() => import('@/modules/conta/certificados/CertificadosPage'))
+const NotificacionesPage = aparte(() => import('@/modules/conta/notificaciones/NotificacionesPage'))
+const SemaforoPage = aparte(() => import('@/modules/conta/despacho/SemaforoPage'))
+const GruposPage = aparte(() => import('@/modules/conta/grupos/GruposPage'))
+const InformeGrupoPage = aparte(() => import('@/modules/conta/grupos/InformeGrupoPage'))
+const LibroEstimacionPage = aparte(() => import('@/modules/conta/estimacion/LibroEstimacionPage'))
+const InmovilizadoPage = aparte(() => import('@/modules/conta/estimacion/InmovilizadoPage'))
+const Ajustes130Page = aparte(() => import('@/modules/conta/estimacion/Ajustes130Page'))
+const TrabajadoresPage = aparte(() => import('@/modules/conta/estimacion/TrabajadoresPage'))
+const LibroBienesPage = aparte(() => import('@/modules/conta/estimacion/LibroBienesPage'))
+const ListadoEstimacionPage = aparte(() => import('@/modules/conta/estimacion/ListadoEstimacionPage'))
+const RegistroEstimacionPage = aparte(() => import('@/modules/conta/estimacion/RegistroEstimacionPage'))
+const FacturasEstimacionPage = aparte(() => import('@/modules/conta/estimacion/FacturasEstimacionPage'))
+const OtrosEstimacionPage = aparte(() => import('@/modules/conta/estimacion/OtrosEstimacionPage'))
+const GruposEstimacionPage = aparte(() => import('@/modules/conta/estimacion/GruposEstimacionPage'))
+const RevisarBancoPage = aparte(() => import('@/modules/conta/estimacion/RevisarBancoPage'))
+const Modelo130Page = aparte(() => import('@/modules/conta/estimacion/Modelo130Page'))
+const Modelo131Page = aparte(() => import('@/modules/conta/estimacion/Modelo131Page'))
+const RentaEstimacionPage = aparte(() => import('@/modules/conta/estimacion/RentaEstimacionPage'))
 
 // C06b (respuesta 6 de Julio, tarea 2): la barra «Pregunta o pide algo» solo
 // contesta «Muy pronto», y lo que no funciona no se enseña: ninguna ruta la
