@@ -87,8 +87,3 @@
   :root .kp-ventana > .kp-ventana-titulo.pl-bp[data-documento='si']:not([data-partida='si']) { height: auto; min-height: 40px; flex-wrap: wrap; padding-block: 4px; row-gap: 4px; }
   .pl-bp[data-documento='si']:not([data-partida='si']) > .pl-bp-der { flex: 1 0 100%; }
 }
-
-/* Conciliar: su botón principal, como los demás de la barra. */
-:root[data-piel='nueva'] .pl-bp-accion .cn-principal { display: inline-flex; align-items: center; gap: 8px; height: 28px; white-space: nowrap; border: 1px solid #fff; background: #fff !important; color: var(--pl-azul-hondo, #243349) !important; }
-:root[data-piel='nueva'] .pl-bp-accion .cn-principal:hover:not(:disabled) { background: rgba(255, 255, 255, .88) !important; }
-:root[data-piel='nueva'] .pl-bp-accion .cn-principal kbd { border-color: transparent; background: rgba(36, 51, 73, .1); color: inherit; }
