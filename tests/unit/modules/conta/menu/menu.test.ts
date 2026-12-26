@@ -11,7 +11,7 @@ import { sinConsulta, todosLosBotones } from '@/modules/conta/cinta360/mapaCinta
 import type { Contexto } from '@/modules/conta/mapa/condiciones'
 import { AREAS, FAVORITAS_DE_SERIE, HOY, INICIO, REVISAR, ZONAS } from '@/modules/conta/menu/datosMenu'
 import {
-  abrirPestana, areasQueSalen, buscarEnElMenu, cambiarPestana, claveAbierta, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, todasLasQueSalen, type Abierta,
+  abrirPestana, areasQueSalen, buscarEnElMenu, cambiarPestana, claveAbierta, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, type Abierta,
 } from '@/modules/conta/menu/modeloMenu'
 import { delPerfil, leerFavoritas, menuDeLaDireccion, TOPE_FAVORITAS } from '@/modules/conta/menu/preferencias'
 
@@ -82,7 +82,7 @@ describe.each(Object.entries(EMPRESAS))('Menú nuevo · nada se pierde · %s', (
 })
 
 describe('Menú nuevo · dónde estás', () => {
-  const areas = areasQueSalen(base)
+  const areas = areasQueSalen({ ...base, asesoria: true, crm: true })
   const en = (camino: string, search = '', pulsada: string | null = null) => {
     const s = dondeEstas(areas, camino, search, pulsada)
     return [s.area?.id ?? null, s.pantalla?.id ?? null, s.exacta]
@@ -131,8 +131,9 @@ describe('Menú nuevo · las pantallas abiertas', () => {
 
 describe('Menú nuevo · lo de cada persona', () => {
   const aqui = { menu: 'nuevo' as const, color: 'granate', favoritas: ['mayor'] }
-  it('apagado de fábrica: solo lo lleva quien lo ha encendido; el perfil manda sobre lo de este ordenador', () => {
-    expect(delPerfil({}, aqui, null).menu).toBe('antes')
+  it('es el de todos; quien eligió el de antes sigue con él; el perfil manda sobre lo de este ordenador', () => {
+    expect(delPerfil({}, { ...aqui, menu: 'antes' }, null).menu).toBe('nuevo')
+    expect(delPerfil({ sumied_menu: 'antes' }, aqui, null).menu).toBe('antes')
     expect(delPerfil({ sumied_menu: 'nuevo' }, { ...aqui, menu: 'antes' }, null).menu).toBe('nuevo')
     expect(delPerfil({ sumied_menu: 'nuevo' }, aqui, 'antes').menu).toBe('antes')
   })
@@ -150,7 +151,34 @@ describe('Menú nuevo · lo de cada persona', () => {
   })
 })
 
+describe('Menú nuevo · una empresa que no es un despacho', () => {
+  const ids = (ctx: Contexto) => areasQueSalen(ctx).map((a) => a.id)
+  it('no ve la cartera, el CRM ni las cuotas; lo de su cuenta, con su nombre', () => {
+    const areas = areasQueSalen(base)
+    expect(ids(base)).not.toContain('clientes')
+    expect(ids(base)).not.toContain('crm')
+    expect(areas.find((a) => a.id === 'despacho')?.nombre).toBe('Administración')
+    expect(areas.find((a) => a.id === 'despacho')?.tarjetas.map((t) => t.titulo)).toEqual(['Equipo y permisos', 'El programa'])
+    expect(sueltasQueSalen(base).map((p) => p.id)).toEqual(['revisar'])
+  })
+  it('sin Laboral ni Impuestos en la cuenta, no salen', () => {
+    const sin = ids({ ...base, interruptores: new Set() })
+    expect(sin).not.toContain('personal')
+    expect(sin).not.toContain('impuestos')
+    expect(ids({ ...base, interruptores: new Set(), estimacion: true })).toContain('impuestos')
+  })
+  it('un despacho lo ve todo', () => {
+    expect(ids({ ...base, asesoria: true, crm: true })).toEqual(AREAS.map((a) => a.id))
+    expect(sueltasQueSalen({ ...base, crm: true }).map((p) => p.id)).toEqual(['hoy', 'revisar'])
+  })
+})
+
 describe('Menú nuevo · los detalles', () => {
+  it('al pasar a una vecina se lleva la campaña elegida, y nada más', () => {
+    expect(rutaDeVecina('renta/tarifas', ['ano'], '?ano=2025&q=x')).toBe('renta/tarifas?ano=2025')
+    expect(rutaDeVecina('renta/tarifas', ['ano'], '')).toBe('renta/tarifas')
+    expect(rutaDeVecina('a?b=1', undefined, '?ano=2025')).toBe('a?b=1')
+  })
   it('lo que falta, según el tipo de empresa', () => {
     const conta = AREAS.find((a) => a.id === 'contabilidad')!
     expect(faltanEn(conta, base)).toContain('Amortizar')

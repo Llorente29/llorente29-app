@@ -12,7 +12,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { ChevronDown, Menu, Search, Star, X } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
-import { MARCA } from '@/marca/marca'
+import { CON_MARCA, MARCA } from '@/marca/marca'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
 import { signOut } from '@/services/authService'
 import { useIsMobile } from '@/shell/useIsMobile'
@@ -28,10 +28,11 @@ import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
 import { MarcoContexto } from '@/modules/conta/marco/nuevo/contexto'
 import { useDesplegable } from '@/modules/conta/marco/nuevo/useDesplegable'
 import { iniciales } from '@/modules/conta/piel/marco'
+import { useInstalarAplicacion, usePantallaCompleta } from '@/modules/conta/nucleo/aplicacion'
 import { useSeleccionEmpresa } from '@/modules/conta/seleccion/contexto'
 import { SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
-import { HOY, INICIO, MEDIDAS, REVISAR, TEXTOS, TIPOS_DE_TARJETA, type Area, type Pantalla, type TipoTarjeta } from './datosMenu'
-import { abrirPestana, areasQueSalen, buscarEnElMenu, cambiarPestana, claveAbierta, dondeEstas, faltanEn, letrasDeEmpresa, todasLasQueSalen, type Abierta } from './modeloMenu'
+import { INICIO, MEDIDAS, TEXTOS, TIPOS_DE_TARJETA, type Area, type Pantalla, type TipoTarjeta } from './datosMenu'
+import { abrirPestana, areasQueSalen, buscarEnElMenu, cambiarPestana, claveAbierta, dondeEstas, faltanEn, letrasDeEmpresa, llevaClientes, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, type Abierta } from './modeloMenu'
 import { useAbiertas } from './pestanasAbiertas'
 import { alternarFavorita, cambiarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
 import '@/modules/conta/cinta360/cinta360.css'
@@ -79,7 +80,6 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   const alAbrir = useRef<HTMLElement | null>(null)
   const elPanel = useRef<HTMLElement>(null)
   const vecinas = useRef<HTMLElement>(null)
-  const lasAbiertas = useRef<HTMLElement>(null)
 
   useLayoutEffect(() => {
     const raiz = document.documentElement
@@ -90,8 +90,14 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   }, [marca])
 
   const abrirBuscador = useCallback(() => setBuscando(true), [])
-  const { ctx, marco, setHuecoPeriodo, ...lado } = useMarcoDeLaCinta({ densidad, abrirBuscador })
+  const { ctx: ctxAhora, listo, marco, setHuecoPeriodo, ...lado } = useMarcoDeLaCinta({ densidad, abrirBuscador })
+  // Al cambiar de empresa, lo suyo tarda un momento en leerse: mientras, el menú se queda como estaba, no se encoge y vuelve.
+  const [ultimo, setUltimo] = useState(ctxAhora)
+  if (listo && ultimo !== ctxAhora) setUltimo(ctxAhora)
+  const ctx = listo ? ctxAhora : ultimo
   const areas = useMemo(() => areasQueSalen(ctx), [ctx])
+  const arriba = useMemo(() => sueltasQueSalen(ctx), [ctx])
+  const despacho = llevaClientes(ctx)
   const camino = pathname.startsWith(BASE) ? pathname.slice(BASE.length).replace(/^\/+|\/+$/g, '') : pathname
   const sitio = dondeEstas(areas, camino, search, pulsadaEn(state))
   const { area, pantalla } = sitio
@@ -101,7 +107,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     return favoritas.flatMap((id) => { const x = todas.get(id); return x ? [x] : [] })
   }, [areas, favoritas])
   const lasDelPanel = panelId ? areas.find((a) => a.id === panelId) ?? null : null
-  const buscarOpciones = useCallback((q: string) => buscarEnElMenu(q, areas, rutaConta), [areas])
+  const buscarOpciones = useCallback((q: string) => buscarEnElMenu(q, areas, rutaConta, arriba), [areas, arriba])
 
   // La pantalla del menú que se mira se queda en las abiertas, con la empresa y la dirección por la que se va.
   const empresaDe = enLaEmpresa ? activa?.id ?? null : null
@@ -115,9 +121,9 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     const a = JSON.parse(comoTexto) as Abierta | null
     if (a) poner((l) => abrirPestana(l, a))
   }, [comoTexto, poner])
-  // En una pantalla estrecha, la abierta y su vecina se traen a la vista.
+  // En una pantalla estrecha, la vecina que se mira se trae a la vista.
   useEffect(() => {
-    for (const fila of [vecinas, lasAbiertas]) fila.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
+    vecinas.current?.querySelector('[aria-current="page"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [claveActual])
 
   const cerrar = useCallback(() => { setPanel(null); setCajonEn(null); alAbrir.current?.focus() }, [])
@@ -165,19 +171,13 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     if (a.empresa && a.empresa !== activa?.id && empresas.some((e) => e.id === a.empresa)) elegir(a.empresa)
     navegar(a.url, { state: desde(a.pantalla) })
   }
-  const cerrarPestana = (a: Abierta) => {
-    const i = abiertas.findIndex((x) => claveAbierta(x) === claveAbierta(a))
-    const quedan = abiertas.filter((_, j) => j !== i)
-    if (claveAbierta(a) === claveActual) {
-      const otra = quedan[Math.min(i, quedan.length - 1)]
-      if (otra) irAPestana(otra); else navegar(rutaConta(HOY.ruta))
-    }
-    poner(() => quedan)
-  }
+  // La que se mira no se repite aquí: ya la dice la fila de sus vecinas (Julio, 26/12: «¿recordatorio en 3 sitios a la vez?»).
+  const otras = abiertas.filter((a) => claveAbierta(a) !== claveActual)
+  const cerrarPestana = (a: Abierta) => poner((l) => l.filter((x) => claveAbierta(x) !== claveAbierta(a)))
   // Una vecina ocupa la pestaña de la que se deja: mirar cuatro informes seguidos no abre cuatro pestañas.
   const saltar = (p: Pantalla) => {
     const sale = claveActual
-    if (sale) poner((l) => cambiarPestana(l, sale, { pantalla: p.id, nombre: nombreEntero(p), empresa: empresaDe, nombreEmpresa: nombreEmpresaDe, url: rutaConta(p.ruta) }))
+    if (sale) poner((l) => cambiarPestana(l, sale, { pantalla: p.id, nombre: nombreEntero(p), empresa: empresaDe, nombreEmpresa: nombreEmpresaDe, url: rutaConta(rutaDeVecina(p.ruta, sitio.tarjeta?.conserva, search)) }))
   }
 
   const suelta = (p: Pantalla) => (
@@ -190,20 +190,20 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     <Fila key={p.id} pantalla={p} tipo={tipo} actual={sitio.exacta && pantalla?.id === p.id} favorita={favoritas.includes(p.id)} marcar={() => marcar(p)} alIr={() => { setPanel(null); setCajonEn(null) }} />
   )
   const ficha = <i className="m-ficha" style={{ background: colorDeEmpresa(marco.colorEmpresa, activa?.nombre) }} aria-hidden="true">{letrasDeEmpresa(activa?.nombre)}</i>
-  const hermanas = sitio.tarjeta?.pantallas ?? []
+  const hermanas = sitio.tarjeta && !sitio.tarjeta.pestanasPropias ? sitio.tarjeta.pantallas : []
   const estilo = {
     '--c360-marca': marca, '--m-menu': `${MEDIDAS.menu}px`, '--m-menu-tableta': `${MEDIDAS.menuTableta}px`, '--m-panel': `${MEDIDAS.panel}px`, '--m-columna': `${MEDIDAS.columna}px`,
   } as CSSProperties
 
   return (
     <MarcoContexto.Provider value={marco}>
-      <div className="c360 m-marco cx-colores" data-densidad={densidad} data-movil={movil || undefined} data-abierto={algoAbierto || undefined} data-prueba="marco-menu" style={estilo}>
+      <div className="c360 m-marco cx-colores" data-densidad={densidad} data-movil={movil || undefined} data-abierto={algoAbierto || undefined} data-exacta={(area !== null && sitio.exacta) || undefined} data-prueba="marco-menu" style={estilo}>
         {algoAbierto && <div className="m-velo" onClick={cerrar} data-prueba="menu-velo" />}
         {(!movil || cajon) && (
           <nav className="m-lado" aria-label="Menú">
-            <Link to={rutaConta(HOY.ruta)} className="m-logo" aria-label={`${MARCA.nombre}, ${HOY.nombre}`}><LogoHorizontal alto={24} blanco /></Link>
-            {suelta(HOY)}{suelta(REVISAR)}
-            <span className="m-de">{TEXTOS.deTodos}</span>
+            <Link to={rutaConta((ctx.crm ? arriba[0] : INICIO).ruta)} className="m-logo" aria-label={`${MARCA.nombre}, ${(ctx.crm ? arriba[0] : INICIO).nombre}`}><LogoHorizontal alto={24} blanco /></Link>
+            {arriba.map(suelta)}
+            <span className="m-de">{despacho ? TEXTOS.deTodos : TEXTOS.deLaCuenta}</span>
             {areas.filter((a) => a.de === 'todos').map(deArea)}
             <span className="m-de">{TEXTOS.deLaEmpresa}</span>
             {suelta(INICIO)}
@@ -216,7 +216,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
               <i className="m-panel-icono" aria-hidden="true">{lasDelPanel ? <lasDelPanel.icono size={21} /> : <Star size={21} />}</i>
               <h2>{lasDelPanel?.nombre ?? TEXTOS.favoritas}</h2>
               <span className="m-panel-de">
-                {lasDelPanel?.de === 'empresa' ? <>{ficha}<b>{activa?.nombre ?? TEXTOS.sinEmpresa}</b></> : lasDelPanel ? TEXTOS.apoyoDeTodos : TEXTOS.apoyoFavoritas}
+                {lasDelPanel?.de === 'empresa' ? <>{ficha}<b>{activa?.nombre ?? TEXTOS.sinEmpresa}</b></> : lasDelPanel ? (despacho ? TEXTOS.apoyoDeTodos : TEXTOS.apoyoDeLaCuenta) : TEXTOS.apoyoFavoritas}
               </span>
               <button type="button" className="m-suave" onClick={cerrar}><X size={16} aria-hidden="true" />{TEXTOS.cerrar}</button>
             </div>
@@ -258,15 +258,16 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
             </div>
             <div className="m-persona-hueco">
               <Campana clase="c360-campana" />
-              <Persona nombre={userName} enCrm={camino === 'crm' || camino.startsWith('crm/')} densidad={densidad} cambiarDensidad={cambiarDensidad} />
+              <Persona nombre={userName} aFolvy={!ctx.solo} conOscuro={/^(crm|renta)(\/|$)/.test(camino)} densidad={densidad} cambiarDensidad={cambiarDensidad} />
             </div>
           </header>
 
-          {abiertas.length > 0 && !movil && (
-            <nav className="m-abiertas" ref={lasAbiertas} aria-label="Pantallas abiertas">
-              {abiertas.map((a) => (
-                <span key={claveAbierta(a)} data-actual={claveAbierta(a) === claveActual || undefined}>
-                  <button type="button" aria-current={claveAbierta(a) === claveActual ? 'page' : undefined} onClick={() => irAPestana(a)}>
+          {otras.length > 0 && !movil && (
+            <nav className="m-abiertas" aria-label={TEXTOS.abiertas}>
+              <b>{TEXTOS.abiertas}</b>
+              {otras.map((a) => (
+                <span key={claveAbierta(a)}>
+                  <button type="button" onClick={() => irAPestana(a)}>
                     {a.nombre}{a.nombreEmpresa ? ` · ${a.nombreEmpresa.split(/\s+/).slice(0, 2).join(' ').replace(/,$/, '')}` : ''}
                   </button>
                   <button type="button" aria-label={`Cerrar ${a.nombre}`} onClick={() => cerrarPestana(a)}><X size={14} aria-hidden="true" /></button>
@@ -281,7 +282,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
                 {area.nombre}<ChevronDown size={15} aria-hidden="true" />
               </button>
               {hermanas.length > 1 && hermanas.map((p) => (
-                <Link key={p.id} to={rutaConta(p.ruta)} state={desde(p.id)} aria-current={sitio.exacta && p.id === pantalla?.id ? 'page' : undefined} onClick={() => saltar(p)}>{nombreEntero(p)}</Link>
+                <Link key={p.id} to={rutaConta(rutaDeVecina(p.ruta, sitio.tarjeta?.conserva, search))} state={desde(p.id)} aria-current={sitio.exacta && p.id === pantalla?.id ? 'page' : undefined} onClick={() => saltar(p)}>{nombreEntero(p)}</Link>
               ))}
               {sitio.exacta && pantalla && (
                 <button type="button" className="m-fijar" aria-pressed={favoritas.includes(pantalla.id)}
@@ -337,10 +338,12 @@ function Faltan({ nombres }: { nombres: readonly string[] }) {
   return <details className="m-faltan"><summary>{TEXTOS.faltan} ({nombres.length})</summary><ul>{nombres.map((n) => <li key={n}>{n}</li>)}</ul></details>
 }
 
-function Persona({ nombre, enCrm, densidad, cambiarDensidad }: { nombre: string | null; enCrm: boolean; densidad: Densidad; cambiarDensidad: (d: Densidad) => void }) {
+function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad }: { nombre: string | null; aFolvy: boolean; conOscuro: boolean; densidad: Densidad; cambiarDensidad: (d: Densidad) => void }) {
   const { abierto, setAbierto, alternar, caja, boton } = useDesplegable()
   // El carril del CRM no sale con este menú (piel.css): su «Tu forma de verlo» se cambia desde aquí.
   const [forma, cambiarForma] = useForma()
+  const app = useInstalarAplicacion()
+  const pantalla = usePantallaCompleta()
   const otra: Densidad = densidad === 'comoda' ? 'compacta' : 'comoda'
   const enlace = (a: string, texto: string) => <Link role="menuitem" to={rutaConta(a)} onClick={() => setAbierto(false)}>{texto}</Link>
   return (
@@ -353,7 +356,10 @@ function Persona({ nombre, enCrm, densidad, cambiarDensidad }: { nombre: string 
           {enlace(CONTA.rutas.colorPrograma, 'Color del programa')}
           {enlace(CONTA.rutas.novedades, 'Novedades')}
           <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarDensidad(otra); cambiarForma({ densidad: otra === 'comoda' ? 'comodo' : 'compacto' }) }}>{otra === 'comoda' ? 'Ver más holgado' : 'Ver más junto'}</button>
-          {enCrm && <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarForma({ tema: forma.tema === 'oscuro' ? 'claro' : 'oscuro' }) }}>{forma.tema === 'oscuro' ? 'CRM en claro' : 'CRM en oscuro'}</button>}
+          {conOscuro && <button type="button" role="menuitem" onClick={() => { setAbierto(false); cambiarForma({ tema: forma.tema === 'oscuro' ? 'claro' : 'oscuro' }) }}>{forma.tema === 'oscuro' ? 'Ver en claro' : 'Ver en oscuro'}</button>}
+          {app.estado === 'instalable' && CON_MARCA && <button type="button" role="menuitem" onClick={() => { setAbierto(false); void app.instalar() }}>{`Instalar ${MARCA.nombre} en este ordenador`}</button>}
+          {pantalla.puede && app.estado !== 'instalada' && <button type="button" role="menuitem" onClick={() => { setAbierto(false); pantalla.alternar() }}>{pantalla.activa ? 'Salir de pantalla completa' : 'Pantalla completa'}</button>}
+          {aFolvy && <Link role="menuitem" to="/">{TEXTOS.folvy}</Link>}
           <button type="button" role="menuitem" data-prueba="menu-de-antes" onClick={() => cambiarMenu('antes')}>{TEXTOS.menuDeAntes}</button>
           <button type="button" role="menuitem" onClick={() => { void signOut() }}>Cerrar sesión</button>
         </div>

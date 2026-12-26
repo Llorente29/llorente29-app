@@ -38,6 +38,8 @@ import { ejerciciosEnOrden } from './ejercicio'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
 import { CON_MARCA, MARCA } from '@/marca/marca'
 import { PISTA_SAFARI, useInstalarAplicacion, usePantallaCompleta } from './aplicacion'
+import { cambiarMenu } from '@/modules/conta/menu/preferencias'
+import { TEXTOS } from '@/modules/conta/menu/datosMenu'
 import { InterruptorAspecto } from '@/modules/conta/piel/Piel'
 import { iniciales } from '@/modules/conta/piel/marco'
 
@@ -166,6 +168,7 @@ function Persona({ nombre, prefs, cambiar, solo, ctx, abrirBuscador }: {
             ))}
             {/* D1 · El aspecto nuevo, por persona: solo lo ven quien administra la plataforma y quien ya lo lleva. */}
             <InterruptorAspecto alCambiar={() => setAbierto(false)} />
+            <button type="button" className="k-menu-item" data-prueba="menu-nuevo" onClick={() => cambiarMenu('nuevo')}>{TEXTOS.menuNuevo}</button>
             {CON_MARCA && app.estado === 'instalable' && (
               <button type="button" className="k-menu-item" onClick={() => { setAbierto(false); void app.instalar() }}>
                 {`Instalar ${MARCA.nombre} en este ordenador`}<span className="k-menu-nota">Con su icono, en su propia ventana</span>
