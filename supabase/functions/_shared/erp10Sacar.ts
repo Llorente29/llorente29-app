@@ -166,11 +166,11 @@ export type Pasada = { cogidos: number; en_erp10: number; ya_estaban: number; no
  * ESP2 (22/12) · `pdfs`: cuántos PDF sube como mucho una pasada. Comprimir cada uno gasta CPU, y al pasarse la función se corta
  * a medias (546) con las facturas dentro de ERP10 y sin apuntar. Lo que queda lo coge la pasada siguiente.
  */
-export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?: number; tope?: () => boolean; aviso?: (texto: string) => void } = {}): Promise<Pasada> {
+export async function pasadaDeLaCola(p: PuertoCola, o: { limite?: number; pdfs?: number; /** SOC6 · Solo los PDF que faltan: no sale ninguna factura ni ningún asiento. */ soloPdf?: boolean; tope?: () => boolean; aviso?: (texto: string) => void } = {}): Promise<Pasada> {
   let subidos = 0
   const tope = () => (o.pdfs != null && subidos >= o.pdfs) || (o.tope?.() ?? false)
   const r: Pasada = { cogidos: 0, en_erp10: 0, ya_estaban: 0, no_pudo: 0, parados: 0, sin_conexion: 0, para_la_siguiente: 0, ocupadas: 0, sin_apuntar: 0, pdf_repuestos: 0 }
-  const cola = await p.pendientes(o.limite ?? 20)
+  const cola = o.soloPdf ? [] : await p.pendientes(o.limite ?? 20)
   r.cogidos = cola.length
   const grupos = new Map<string, { companyId: string; accountId: string; meses: Map<string, string[]> }>()
   for (const x of cola) {
