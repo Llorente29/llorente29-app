@@ -17,6 +17,18 @@ export const POR_PAGINA = 1000
 
 type Pagina = PromiseLike<{ data: unknown; error: ErrorDeBase | null }>
 
+/** TIEMPOS (26/12) · Una página que la base corta por tiempo (8 s, con la base cargada un momento) se vuelve a pedir hasta 2 veces: sin esto, una sola
+ *  de las 9 páginas del Libro diario de QBO tirada por un pico hacía fallar el libro entero. Otros errores no se reintentan. */
+const CORTE_POR_TIEMPO = /canceling statement|statement timeout|timeout|timed out/i
+async function pedirConReintento(pedir: (desde: number, hasta: number) => Pagina, desde: number, hasta: number) {
+  let r = await pedir(desde, hasta)
+  for (let i = 1; i <= 2 && r.error && (r.error.code === '57014' || CORTE_POR_TIEMPO.test(r.error.message ?? '')); i++) {
+    await new Promise((ok) => setTimeout(ok, 700 * i))
+    r = await pedir(desde, hasta)
+  }
+  return r
+}
+
 /**
  * Pide página tras página (0–999, 1000–1999…) hasta que una trae menos de
  * 1.000 filas, y las junta todas. Si falla cualquier página, lanza el mismo
@@ -25,7 +37,7 @@ type Pagina = PromiseLike<{ data: unknown; error: ErrorDeBase | null }>
 export async function leerTodas<T = Record<string, unknown>>(pedir: (desde: number, hasta: number) => Pagina, que: string): Promise<T[]> {
   const todas: T[] = []
   for (let desde = 0; ; desde += POR_PAGINA) {
-    const { data, error } = await pedir(desde, desde + POR_PAGINA - 1)
+    const { data, error } = await pedirConReintento(pedir, desde, desde + POR_PAGINA - 1)
     if (error) {
       const prefijo = `No se ha podido leer ${que}`
       throw new Error(`${prefijo}: ${textoParaPantalla(prefijo, error, error.message)}`)
@@ -48,7 +60,7 @@ export async function leerTodas<T = Record<string, unknown>>(pedir: (desde: numb
 export async function paginas<T = Record<string, unknown>>(pedir: (desde: number, hasta: number) => Pagina): Promise<{ filas: T[]; error: ErrorDeBase | null }> {
   const filas: T[] = []
   for (let desde = 0; ; desde += POR_PAGINA) {
-    const { data, error } = await pedir(desde, desde + POR_PAGINA - 1)
+    const { data, error } = await pedirConReintento(pedir, desde, desde + POR_PAGINA - 1)
     if (error) return { filas, error: error as ErrorDeBase }
     const xs = (data ?? []) as T[]
     filas.push(...xs)
