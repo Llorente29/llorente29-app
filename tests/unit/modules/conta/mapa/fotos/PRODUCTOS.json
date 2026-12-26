@@ -734,7 +734,7 @@
    },
    {
     "id": "crm.bandeja",
-    "etiqueta": "Bandeja",
+    "etiqueta": "Conversaciones",
     "icono": "clientes",
     "ruta": "crm",
     "prefijos": [
@@ -763,7 +763,7 @@
    },
    {
     "id": "crm.chat",
-    "etiqueta": "Chat",
+    "etiqueta": "Chat del equipo",
     "icono": "clientes",
     "ruta": "crm/chat",
     "prefijos": [
@@ -799,7 +799,7 @@
    },
    {
     "id": "crm.equipo",
-    "etiqueta": "Equipo",
+    "etiqueta": "Personas del despacho",
     "icono": "clientes",
     "ruta": "crm/equipo",
     "prefijos": [

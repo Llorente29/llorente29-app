@@ -110,7 +110,7 @@ export default function HoyMovil() {
       </section>
 
       <Link className="shm-bandeja" to={rutaBandeja()} data-prueba="hoy-movil-bandeja">
-        <span>Abrir la Bandeja</span>
+        <span>Abrir Conversaciones</span>
         <span className="shm-bandeja-apoyo">aprobar en bloque, una a una o corregir</span>
       </Link>
 

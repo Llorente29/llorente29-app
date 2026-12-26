@@ -19,6 +19,7 @@
 // CW8 · El número inteligente de WhatsApp: las colas en la columna de vistas, por qué lleva cada conversación quien la
 // lleva, y «Pasar a…» otra cola o persona con una nota interna.
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Archive, Building2, CheckCheck, CheckCircle2, ChevronDown, Clock, ExternalLink, Inbox, Mail, MailOpen, MessageCircle,
@@ -27,7 +28,7 @@ import {
 import * as canal from '@/modules/conta/crm/canal'
 import { nombresDeEtiqueta,
   colorAvatar, cuentas, espera, filtrar, horaCorta, horaLarga, iniciales, seLlevaFuera, sinCitar, VISTAS,
-  type FiltroCanal, type Vista,
+  canalDeLaDireccion, type FiltroCanal, type Vista,
 } from '@/modules/conta/crm/bandejaModelo'
 import { aplicarMarca, avisoMarca, indiceLeido, noLeida, sinLeerPorVista, type Leidos } from '@/modules/conta/crm/leidoModelo'
 import { conFirma, firmaDe, SEPARADOR } from '@/modules/conta/crm/firmaModelo'
@@ -85,7 +86,16 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
     const v = new URLSearchParams(window.location.search).get('bandeja')
     return VISTAS.some((x) => x.clave === v) ? v as Vista : 'abiertas'
   })
-  const [canalF, setCanalF] = useState<FiltroCanal>('todo')
+  // 26/12 · El canal va en la dirección (?canal=whatsapp): la entrada «WhatsApp» del menú y el botón de aquí son lo mismo.
+  const { pathname, search } = useLocation()
+  const navegar = useNavigate()
+  const canalF = canalDeLaDireccion(search)
+  const setCanalF = (k: FiltroCanal) => {
+    const q = new URLSearchParams(search)
+    if (k === 'todo') q.delete('canal'); else q.set('canal', k)
+    const s = q.toString()
+    navegar(`${pathname}${s ? `?${s}` : ''}`, { replace: true })
+  }
   // Ficha v4 · ?busca=<nombre> abre la bandeja ya filtrada (el WhatsApp de una ficha sin conversación).
   const [busca, setBusca] = useState(() => new URLSearchParams(window.location.search).get('busca') ?? '')
   const [etiqueta, setEtiqueta] = useState<string | null>(null)
@@ -256,7 +266,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
     <>
       <div className={`bdj${abierta ? '' : ' sin-ficha'}`} data-abierta={abierta ? 'true' : 'false'}>
         <nav className="bdj-vistas" aria-label="Vistas de la bandeja">
-          <h2>Bandeja</h2>
+          <h2>Conversaciones</h2>
           <div className="bdj-canales" role="group" aria-label="Canal">
             {(['todo', 'correo', 'whatsapp'] as FiltroCanal[]).map((k) => (
               <button key={k} className="bdj-canal" aria-pressed={canalF === k} onClick={() => setCanalF(k)}>

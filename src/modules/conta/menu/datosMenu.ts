@@ -171,7 +171,9 @@ export const AREAS: readonly Area[] = [
   { id: 'crm', nombre: MARCA_CRM.nombre, icono: Waypoints, de: 'todos', solo: 'crm', tarjetas: [
     { titulo: 'Trabajo', tipo: 'trabajar', pantallas: [
       { id: 'bandeja', nombre: 'Conversaciones', icono: MessagesSquare, ruta: 'crm', cuenta: ['crm'] },
-      { id: 'whatsapp', nombre: 'WhatsApp', icono: MessageCircle, ruta: 'crm/chat' },
+      // 26/12 (Julio) · Son dos: el WhatsApp de los clientes (la misma pantalla, ya filtrada) y el chat interno del equipo.
+      { id: 'whatsapp', nombre: 'WhatsApp', icono: MessageCircle, ruta: 'crm?canal=whatsapp' },
+      { id: 'chatEquipo', nombre: 'Chat del equipo', icono: Users, ruta: 'crm/chat' },
       { id: 'tareas', nombre: 'Tareas', icono: ListTodo, ruta: 'crm/tareas' },
       { id: 'plantillas', nombre: 'Plantillas', icono: LayoutTemplate, ruta: 'crm/plantillas' },
       { id: 'agentes', nombre: 'Agentes', icono: Bot, ruta: 'crm/agentes' },

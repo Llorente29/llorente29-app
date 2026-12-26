@@ -69,7 +69,7 @@ export default function ChatDeLaTarea({ cuenta, t, personas, yo, extra }: {
       ])
       // «Enviado a …», con lo que de verdad ha quedado en la cola (no con lo que se enseñó antes).
       const s = await api.leerSalida(id).catch(() => null)
-      if (!s) return 'Enviado, pero no se ha podido leer a quién ha salido: míralo en la Bandeja. Sale en unos segundos.'
+      if (!s) return 'Enviado, pero no se ha podido leer a quién ha salido: míralo en Conversaciones. Sale en unos segundos.'
       const como = s.en_hilo ? `en respuesta a «${s.asunto ?? '(sin asunto)'}», en el mismo hilo` : `como correo nuevo, con el asunto «${s.asunto ?? '(sin asunto)'}»`
       return `Enviado a ${s.contacto} ${como}${firma ? ', con la firma del despacho' : ''}. Sale en unos segundos.`
     },
