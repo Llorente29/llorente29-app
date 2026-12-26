@@ -1,0 +1,6 @@
+# A un responsable solo se le asignan locales de su cuenta (resto del PR #1820). Rama claude/project-thread-qm9dtk (26/12/2026).
+#
+#   2340  CAMBIA en caliente: AÑADE la función manager_locations_misma_cuenta y su disparador sobre manager_locations (0 filas en producción).
+#         No cambia ninguna fila ni ninguna política. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-qm9dtk.sql
+supabase/migrations/20261226T2340_qm9dtk_responsable_solo_locales_de_su_cuenta.sql
