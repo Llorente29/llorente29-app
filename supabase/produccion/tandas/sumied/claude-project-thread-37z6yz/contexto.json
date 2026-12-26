@@ -2,7 +2,7 @@
  "_que": "RET3 · la retención sobre parte de la base · medido en SOLO LECTURA en producción el 26/12/2026 a las 07:35Z, ANTES de la tanda. Cambia una función con su respaldo, crea una (solo del servicio), corrige la base de la retención en 4 compras del 4T de 3 autónomos, sin asiento y sin subir a Cegid, y adelanta el reintento de 5 paradas. Nada presentado, nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-26T07:35Z",
  "tanda": {
-  "supabase/migrations/20261226T1000_37z6yz_ret3_retencion_sobre_parte.sql": "0844dadab9583c32425148dc9f4f29c6"
+  "supabase/migrations/20261226T1000_37z6yz_ret3_retencion_sobre_parte.sql": "44072256e5b368749d6c0a26db52cd47"
  },
  "contexto": {
   "tablas": [

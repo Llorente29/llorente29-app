@@ -35,16 +35,32 @@ begin
   execute replace(v_def, viejo, nuevo);
 end $$;
 
-update public.supplier_invoice v set withholding_base = public._conta_emitida_base_retencion(e.emitida_id)
-  from public.conta_emitida_a_cliente e join public.customer_invoice i on i.id = e.emitida_id
- where e.recibida_id = v.id and v.invoice_date >= date '2026-10-01' and v.journal_entry_id is null and v.import_run_id is null
+-- Cómo estaba y cómo queda cada fila que cambia, para la vuelta atrás.
+create table if not exists public.conta_ret3_respaldo (
+  invoice_id uuid not null, que text not null check (que in ('base', 'cola')), base_antes numeric, base_ahora numeric, cola_antes timestamptz, cola_ahora timestamptz,
+  guardado_en timestamptz not null default now(), primary key (invoice_id, que));
+comment on table public.conta_ret3_respaldo is 'RET3 · Cómo estaban la base de la retención y el turno de subida que cambió la tanda 20261226T1000. Solo para su vuelta atrás.';
+alter table public.conta_ret3_respaldo enable row level security;
+revoke all on public.conta_ret3_respaldo from public, anon, authenticated;
+
+insert into public.conta_ret3_respaldo (invoice_id, que, base_antes, base_ahora)
+select v.id, 'base', v.withholding_base, public._conta_emitida_base_retencion(e.emitida_id)
+  from public.supplier_invoice v join public.conta_emitida_a_cliente e on e.recibida_id = v.id join public.customer_invoice i on i.id = e.emitida_id
+ where v.invoice_date >= date '2026-10-01' and v.journal_entry_id is null and v.import_run_id is null
    and v.withholding_base = v.tax_base_total and abs(v.withholding_amount) = abs(i.withholding_amount) and v.tax_base_total = i.base
    and public._conta_emitida_base_retencion(e.emitida_id) is distinct from v.withholding_base
    and not exists (select 1 from public.conta_erp10_vinculo k where k.doc_id = v.id and k.company_id = v.company_id)
-   and not exists (select 1 from public.conta_estimacion_erp10 k where k.documento_id = v.id and k.tipo = 'recibida');
+   and not exists (select 1 from public.conta_estimacion_erp10 k where k.documento_id = v.id and k.tipo = 'recibida')
+    on conflict do nothing;
+update public.supplier_invoice v set withholding_base = r.base_ahora
+  from public.conta_ret3_respaldo r where r.invoice_id = v.id and r.que = 'base' and v.withholding_base = r.base_antes and v.journal_entry_id is null and v.invoice_date >= date '2026-10-01';
 
 -- Nunca antes de su último cambio de grupo: si no, la cola la daría por cambiada y la mandaría ya, con la función de antes.
-update public.conta_erp10_recibida_cola q
-   set cambiado_en = greatest(now() - interval '23 hours', (select max(g.cambiado_en) from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = q.invoice_id))
+insert into public.conta_ret3_respaldo (invoice_id, que, cola_antes, cola_ahora)
+select q.invoice_id, 'cola', q.cambiado_en, greatest(now() - interval '23 hours', (select max(g.cambiado_en) from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = q.invoice_id))
+  from public.conta_erp10_recibida_cola q
  where q.estado = 'parada' and q.ultimo_error like 'Lleva una retención del % que aún no está medida en ERP10%' and q.cambiado_en > now() - interval '23 hours'
-   and not exists (select 1 from public.conta_erp10_vinculo k where k.doc_id = q.invoice_id and k.company_id = q.company_id);
+   and not exists (select 1 from public.conta_erp10_vinculo k where k.doc_id = q.invoice_id and k.company_id = q.company_id)
+    on conflict do nothing;
+update public.conta_erp10_recibida_cola q set cambiado_en = r.cola_ahora
+  from public.conta_ret3_respaldo r where r.invoice_id = q.invoice_id and r.que = 'cola' and q.estado = 'parada' and q.cambiado_en = r.cola_antes;

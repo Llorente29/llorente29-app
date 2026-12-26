@@ -66,10 +66,15 @@ end $$;
 do $$ begin
   if (select s.withholding_base from t_ret3 t join public.supplier_invoice s on s.id = t.v where t.k = 1) <> 90 then raise exception 'PRUEBA RET3 · 4: ha tocado una del tercer trimestre.'; end if;
   if has_function_privilege('authenticated', 'public._conta_emitida_base_retencion(uuid)', 'execute') then raise exception 'PRUEBA RET3 · 6: la app llega.'; end if;
+  if has_table_privilege('authenticated', 'public.conta_ret3_respaldo', 'select') then raise exception 'PRUEBA RET3 · 6: la app lee el respaldo.'; end if;
+  update public.supplier_invoice s set withholding_base = 70 from t_ret3 t where t.v = s.id and t.k = 1;   -- como la dejó la tanda
 end $$;
 \i supabase/vuelta-atras/20261226T1000_37z6yz_ret3_retencion_sobre_parte.down.sql
 do $$ begin
   if pg_get_functiondef('public.conta_emitida_a_cliente_apuntar(uuid,uuid,text,integer,text)'::regprocedure) like '%RET3%' or to_regprocedure('public._conta_emitida_base_retencion(uuid)') is not null then raise exception 'PRUEBA RET3 · 6: la vuelta atrás no la deja como estaba.'; end if;
+  if (select s.withholding_base from t_ret3 t join public.supplier_invoice s on s.id = t.v where t.k = 1) <> 90 then raise exception 'PRUEBA RET3 · 7: la base no vuelve a como estaba.'; end if;
+  if exists (select 1 from t_ret3 t join public.conta_erp10_recibida_cola q on q.invoice_id = t.v where q.cambiado_en <> now()) then raise exception 'PRUEBA RET3 · 7: el turno no vuelve a como estaba.'; end if;
+  if to_regclass('public.conta_ret3_respaldo') is not null then raise exception 'PRUEBA RET3 · 7: queda el respaldo.'; end if;
   raise notice 'PRUEBA RET3: bien.';
 end $$;
 rollback;
