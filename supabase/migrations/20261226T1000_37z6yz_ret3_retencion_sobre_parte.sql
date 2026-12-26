@@ -43,6 +43,8 @@ update public.supplier_invoice v set withholding_base = public._conta_emitida_ba
    and not exists (select 1 from public.conta_erp10_vinculo k where k.doc_id = v.id and k.company_id = v.company_id)
    and not exists (select 1 from public.conta_estimacion_erp10 k where k.documento_id = v.id and k.tipo = 'recibida');
 
-update public.conta_erp10_recibida_cola q set cambiado_en = now() - interval '23 hours'
+-- Nunca antes de su último cambio de grupo: si no, la cola la daría por cambiada y la mandaría ya, con la función de antes.
+update public.conta_erp10_recibida_cola q
+   set cambiado_en = greatest(now() - interval '23 hours', (select max(g.cambiado_en) from public.conta_estimacion_grupo g where g.documento = 'recibida' and g.documento_id = q.invoice_id))
  where q.estado = 'parada' and q.ultimo_error like 'Lleva una retención del % que aún no está medida en ERP10%' and q.cambiado_en > now() - interval '23 hours'
    and not exists (select 1 from public.conta_erp10_vinculo k where k.doc_id = q.invoice_id and k.company_id = q.company_id);

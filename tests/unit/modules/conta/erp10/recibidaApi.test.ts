@@ -147,6 +147,10 @@ describe('RET2b · TipoRetencion de la recibida', () => {
     expect(diferenciasDoc(c, { ...c })).toEqual([])
     expect(diferenciasDoc(c, { ...c, TipoRetencion: 2 })).toEqual(['TipoRetencion'])
   })
+  it('RET3 · con un importe pequeño, el % que sale del redondeo no: va el de la ley', () => {
+    const c = cuerpoRecibida({ ...base, tramos: [{ pct: 21, base: 1290, cuota: 271 }], retencion: { base: 1290, pct: 6.98, cuota: 90 } }, { empresa: 1, actividad: 1, numero: 1 })
+    expect(c).toMatchObject({ PorcentajeRetencion: 7, CuotaRetencion: 0.9, TipoRetencion: 1 })
+  })
 })
 
 describe('RET2b · tolerancia del %', () => {

@@ -34,8 +34,11 @@ import { plantillaDevolucion } from '@/modules/conta/lib/asientosPropuestos'
 export interface LineaIva { base: string; tipo: string; cuota: string }
 /** Una línea de gasto: la cuenta (código), el local (id, o '' común) y el importe; '' = lo que falte hasta la base. */
 export interface LineaGasto { cuenta: string; local: string; importe: string }
-/** Retención (IRPF) o recargo de equivalencia: su tipo y su importe. */
-export interface Adicional { tipo: string; importe: string }
+/**
+ * Retención (IRPF) o recargo de equivalencia: su tipo y su importe. `base`: solo si la retención va sobre una parte de
+ * la factura (RET3: la asesoría retiene en su cuota y no en sus extras); sin ella, va sobre toda la base.
+ */
+export interface Adicional { tipo: string; importe: string; base?: string }
 
 export type FormaPago = '' | 'transfer' | 'direct_debit' | 'card' | 'cash' | 'prepaid' | 'compensation'
 export const FORMAS_PAGO: { valor: FormaPago; texto: string }[] = [
@@ -156,6 +159,8 @@ export interface DatosParaBorrador extends FacturaParaTipos {
   fecha: string | null
   vence: string | null
   retencion: number | null
+  /** La base guardada de la retención (withholding_base): manda si es solo una parte de la factura. */
+  retencionBase?: number | null
   recargo: number | null
   /** La cuenta de gasto propuesta (la de la propuesta o la de sus facturas). */
   gasto: string | null
@@ -180,7 +185,7 @@ export function borradorDe(d: DatosParaBorrador): BorradorFicha {
     numero: d.numero ?? '',
     fecha: d.fecha ?? '',
     iva: tipos.map((t) => ({ base: importeEs(t.base), tipo: t.tipo === null ? '' : String(t.tipo), cuota: importeEs(t.cuota) })),
-    retencion: d.retencion ? { tipo: tipoDeRetencion(deCent(base), d.retencion), importe: importeEs(Math.abs(d.retencion)) } : null,
+    retencion: d.retencion ? retencionGuardada(deCent(base), d.retencion, d.retencionBase ?? null) : null,
     recargo: d.recargo ? { tipo: '', importe: importeEs(d.recargo) } : null,
     gastos: d.reparto && d.reparto.length > 0
       ? d.reparto.map((g) => ({ cuenta: g.cuenta, local: g.local ?? '', importe: d.reparto!.length === 1 ? '' : importeEs(g.importe) }))
@@ -259,9 +264,31 @@ export function textoRedondeo(proveedor: string | null | undefined, diferencia: 
   return `Redondeo de ${proveedor || 'la factura'}: ${eurosExactos(Math.abs(diferencia))}, se apunta lo que dice la factura`
 }
 
-/** Al cambiar la base (o el tipo de la retención), la retención con tipo se rehace sobre la base. */
+/** La retención guardada: con su base solo si es una parte de la factura y con ella sale uno de los tipos de siempre. */
+function retencionGuardada(base: number, importe: number, suBase: number | null): Adicional {
+  const parte = suBase === null ? 0 : Math.abs(suBase)
+  const tipo = parte > 0 && cent(parte) !== cent(Math.abs(base)) ? tipoDeRetencion(parte, importe) : ''
+  if (tipo) return { tipo, importe: importeEs(Math.abs(importe)), base: importeEs(parte) }
+  return { tipo: tipoDeRetencion(base, importe), importe: importeEs(Math.abs(importe)) }
+}
+
+/**
+ * La base que se guarda con la retención: la suya si va sobre una parte y su importe sigue saliendo de ella; si la
+ * persona ha cambiado la retención, la de toda la factura.
+ */
+export function baseDeLaRetencion(r: Adicional, base: number): number {
+  const parte = r.base === undefined ? null : leerImporteEs(r.base)
+  if (parte === null || cent(parte) > cent(base)) return base
+  return cent(cuotaIva(parte, Number(r.tipo))) === cent(leerImporteEs(r.importe) ?? 0) ? parte : base
+}
+
+/** Al cambiar la base (o el tipo de la retención), la retención con tipo se rehace sobre la base. La que va sobre una parte no cambia, mientras quepa en la factura. */
 export function rehacerRetencion(r: Adicional | null, base: number): Adicional | null {
   if (!r || r.tipo === '') return r
+  if (r.base !== undefined) {
+    if (cent(leerImporteEs(r.base) ?? 0) <= cent(base)) return r
+    r = { tipo: r.tipo, importe: r.importe }
+  }
   const t = Number(r.tipo)
   return Number.isFinite(t) ? { ...r, importe: importeEs(cuotaIva(base, t)) } : r
 }
@@ -269,7 +296,8 @@ export function rehacerRetencion(r: Adicional | null, base: number): Adicional |
 /**
  * Cambio el total: la base hacia atrás, total ÷ (1 + tipo − retención), y de
  * ella la cuota y la retención. Solo con un tipo de IVA y sin recargo; si no,
- * null (con varios tipos no se sabe cómo repartirlo).
+ * null (con varios tipos no se sabe cómo repartirlo). Si la retención va sobre una
+ * parte, su importe es fijo: (total + retención) ÷ (1 + tipo).
  */
 export function desdeElTotal(b: { iva: readonly LineaIva[]; retencion: Adicional | null; recargo: Adicional | null }, total: number): { iva: LineaIva[]; retencion: Adicional | null } | null {
   if (!b.iva.length || b.recargo) return null
@@ -278,8 +306,9 @@ export function desdeElTotal(b: { iva: readonly LineaIva[]; retencion: Adicional
   if (b.iva.length > 1 && b.iva.some((l) => l.base.trim() !== '' && importeEs(0) !== l.base.trim())) return null
   const tipo = b.iva[0].tipo === '' ? null : Number(b.iva[0].tipo)
   if (tipo === null || !Number.isFinite(tipo)) return null
-  const ret = b.retencion && b.retencion.tipo !== '' && Number.isFinite(Number(b.retencion.tipo)) ? Number(b.retencion.tipo) : 0
-  const base = deCent(Math.round(cent(total) / (1 + tipo / 100 - ret / 100)))
+  const fija = b.retencion?.base !== undefined ? leerImporteEs(b.retencion.importe) ?? 0 : null
+  const ret = fija === null && b.retencion && b.retencion.tipo !== '' && Number.isFinite(Number(b.retencion.tipo)) ? Number(b.retencion.tipo) : 0
+  const base = deCent(Math.round((cent(total) + cent(fija ?? 0)) / (1 + tipo / 100 - ret / 100)))
   return {
     iva: [{ ...b.iva[0], base: importeEs(base), cuota: importeEs(cuotaIva(base, tipo)) }, ...b.iva.slice(1).map((l) => ({ ...l, base: '', cuota: '' }))],
     retencion: rehacerRetencion(b.retencion, base),
@@ -683,7 +712,7 @@ export function cambiosParaLaBase(b: BorradorFicha, campos: readonly string[], o
     p.retencion = b.retencion ? {
       ...(b.retencion.tipo !== '' ? { tipo: Number(b.retencion.tipo) } : {}),
       ...(o.retencionTipoId ? { tipo_id: o.retencionTipoId } : {}),
-      base: t.base, importe: leerImporteEs(b.retencion.importe) ?? 0,
+      base: baseDeLaRetencion(b.retencion, t.base), importe: leerImporteEs(b.retencion.importe) ?? 0,
     } : null
   }
   if (c.has('gastos')) {

@@ -21,8 +21,8 @@ import { describe, expect, it } from 'vitest'
 import { aplicarAsientoAMano, aplicarReparto, lineasYCuotas } from '@/modules/conta/lib/recibidaGuardada'
 import type { Propuesta } from '@/modules/conta/lib/libro'
 import {
-  COMO_SE_GUARDA, ETIQUETAS, SIN_LA_TANDA, aManoDeLoGuardado, asientoAManoParaGuardar, asientoVistaPrevia, borradorDe, cambiosParaLaBase, comprobarAMano, lineasConMasDecimales, recargoPorTipo, contraElPdf, cuadraElGasto, cuentasDeLaPropuesta, deDondeVino, formatoCampo,
-  gastosConImporte, historialDe, otroTipo, papelDeLaLectura, partirCambios, rehacerCuota, textoDelGuardado, tiposDeFactura, totalesDe, type BorradorFicha,
+  COMO_SE_GUARDA, ETIQUETAS, SIN_LA_TANDA, aManoDeLoGuardado, asientoAManoParaGuardar, asientoVistaPrevia, borradorDe, cambiosParaLaBase, comprobarAMano, lineasConMasDecimales, recargoPorTipo, contraElPdf, cuadraElGasto, cuentasDeLaPropuesta, deDondeVino, desdeElTotal, formatoCampo,
+  gastosConImporte, historialDe, otroTipo, papelDeLaLectura, partirCambios, rehacerCuota, rehacerRetencion, textoDelGuardado, tiposDeFactura, totalesDe, type BorradorFicha,
   type DatosParaBorrador,
 } from '@/modules/conta/documentos/fichaRecibida'
 
@@ -215,6 +215,22 @@ describe('p_cambios para conta_recibida_guardar (contrato final: una clave de m�
     const guardado = asientoAManoParaGuardar({ ...b, aMano: { '60000000': '62900000' } }, asientoVistaPrevia({ ...b, aMano: { '60000000': '62900000' } }, cuentas, nombre, () => null).lineas)
     expect(aManoDeLoGuardado(guardado, previa)).toEqual({ '60000000': '62900000' })
     expect(aManoDeLoGuardado(null, previa)).toEqual({})
+  })
+  it('RET3 · la retención sobre una parte de la factura conserva su base al cambiar otra cosa', () => {
+    const d: DatosParaBorrador = { ...sinMas, retencion: 10.5, retencionBase: 70, tipos: [{ tipo: 21, base: 90, cuota: 18.9, recargo: null }], lineas: [], base: 90, cuota: 18.9 }
+    const b = borradorDe(d)
+    expect(b.retencion).toEqual({ tipo: '15', importe: '10,50', base: '70,00' })
+    const ret = (x: BorradorFicha) => (cambiosParaLaBase(x, ['iva']).retencion as { base: number; importe: number })
+    expect(ret(b)).toMatchObject({ tipo: 15, base: 70, importe: 10.5 })
+    // cambia la base de la factura: la suya, igual, mientras quepa
+    expect(rehacerRetencion(b.retencion, 95)).toEqual(b.retencion)
+    expect(rehacerRetencion(b.retencion, 60)).toEqual({ tipo: '15', importe: '9,00' })
+    // la persona cambia la retención: vuelve a ir sobre toda la base
+    expect(ret({ ...b, retencion: { ...b.retencion!, importe: '13,50' } })).toMatchObject({ base: 90, importe: 13.5 })
+    // desde el total: el importe retenido no cambia
+    expect(desdeElTotal(b, 98.4)).toMatchObject({ iva: [{ base: '90,00', cuota: '18,90' }], retencion: b.retencion })
+    // sobre toda la base, como siempre
+    expect(borradorDe({ ...d, retencion: 13.5, retencionBase: 90 }).retencion).toEqual({ tipo: '15', importe: '13,50' })
   })
   it('la retención, con su tipo_id si es la de siempre; el recargo por tipo, cuadrando con lo escrito', () => {
     const b = { ...borradorDe(EUROPASTRY), retencion: { tipo: '15', importe: '20,16' } }

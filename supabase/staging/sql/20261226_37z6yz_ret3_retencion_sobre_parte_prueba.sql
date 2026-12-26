@@ -46,7 +46,10 @@ begin
   -- 4 y 5 · como habían llegado antes: con toda la base, y la primera parada en la cola
   update public.supplier_invoice s set withholding_base = s.tax_base_total from t_ret3 t where t.v = s.id;
   insert into public.conta_erp10_recibida_cola (invoice_id, account_id, company_id, estado, intentos, ultimo_error, cambiado_en)
-  select t.v, a, t.c, 'parada', 0, case t.k when 1 then 'Lleva una retención del 11.67 % que aún no está medida en ERP10: sale con el Excel, no por la API.' else 'Otra cosa.' end, now() from t_ret3 t where t.k < 3;
+  select t.v, a, t.c, 'parada', 0, case when t.k <> 2 then 'Lleva una retención del 11.67 % que aún no está medida en ERP10: sale con el Excel, no por la API.' else 'Otra cosa.' end, now() from t_ret3 t;
+  -- la tercera, con su grupo cambiado hace dos horas: no se adelanta por debajo de ese cambio (la cola la mandaría ya, con la función de antes)
+  insert into public.conta_estimacion_grupo (account_id, company_id, documento, documento_id, grupo, cambiado_en) select a, t.c, 'recibida', t.v, '14', now() - interval '2 hours' from t_ret3 t where t.k = 3
+    on conflict (documento, documento_id) do update set cambiado_en = excluded.cambiado_en;
 end $$;
 \i supabase/migrations/20261226T1000_37z6yz_ret3_retencion_sobre_parte.sql
 do $$
@@ -54,7 +57,8 @@ declare m text;
 begin
   select string_agg(s.withholding_base::numeric(10,2) || '/' || s.withholding_amount::numeric(10,2) || '/' || coalesce((select (q.cambiado_en < now() - interval '22 hours')::text from public.conta_erp10_recibida_cola q where q.invoice_id = s.id), '-'), ' ' order by t.k)
     into m from t_ret3 t join public.supplier_invoice s on s.id = t.v;
-  if m <> '70.00/10.50/true 100.00/15.00/false 90.00/13.50/-' then raise exception 'PRUEBA RET3 · 4: %', m; end if;
+  if m <> '70.00/10.50/true 100.00/15.00/false 90.00/13.50/false' then raise exception 'PRUEBA RET3 · 4: %', m; end if;
+  if exists (select 1 from t_ret3 t join public.conta_erp10_recibida_cola q on q.invoice_id = t.v join public.conta_estimacion_grupo g on g.documento = 'recibida' and g.documento_id = t.v where g.cambiado_en > q.cambiado_en) then raise exception 'PRUEBA RET3 · 5: una se mandaría ya.'; end if;
   -- De antes del 01/10/2026: no se toca.
   update public.supplier_invoice s set withholding_base = s.tax_base_total, invoice_date = '2026-09-30' from t_ret3 t where t.v = s.id and t.k = 1;
 end $$;

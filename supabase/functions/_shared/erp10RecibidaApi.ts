@@ -80,10 +80,9 @@ const RETENCIONES_ESTIMACION: readonly { pct: number; tipoRetencion: number; gru
   { pct: 15, tipoRetencion: 1 }, { pct: 7, tipoRetencion: 1 }, { pct: 1, tipoRetencion: 5 },
   { pct: 19, tipoRetencion: 2, grupo: '12' }, // solo arrendamientos: de otra cosa al 19 % no se ha visto ninguna
 ]
+const retencionMedida = (pct: number, grupo: string) => RETENCIONES_ESTIMACION.find((m) => Math.abs(m.pct - pct) < 0.1 && (!m.grupo || m.grupo === grupo)) ?? null
 /** Su TipoRetencion, o null si está sin medir: no sale por la API, sale con el Excel. */
-export function tipoRetencionErp10(pct: number, grupo: string): number | null {
-  return RETENCIONES_ESTIMACION.find((m) => Math.abs(m.pct - pct) < 0.1 && (!m.grupo || m.grupo === grupo))?.tipoRetencion ?? null
-}
+export const tipoRetencionErp10 = (pct: number, grupo: string): number | null => retencionMedida(pct, grupo)?.tipoRetencion ?? null
 /** Por qué no sale una con esa retención. */
 export const retencionSinMedir = (pct: number) => `Lleva una retención del ${String(pct).replace('.', ',')} % que aún no está medida en ERP10: sale con el Excel, no por la API.`
 
@@ -139,7 +138,7 @@ export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad
     c[`Base${i + 1}`] = e(x.base)
     if (x.pct) { c[`Iva${i + 1}`] = x.pct; c[`Cuota${i + 1}`] = e(x.cuota) }
   })
-  if (r.retencion) Object.assign(c, { TipoRetencion: tipoRetencionErp10(r.retencion.pct, r.grupo) ?? 1, BaseRetencion: e(r.retencion.base), PorcentajeRetencion: r.retencion.pct, CuotaRetencion: e(r.retencion.cuota) })
+  if (r.retencion) Object.assign(c, { TipoRetencion: tipoRetencionErp10(r.retencion.pct, r.grupo) ?? 1, BaseRetencion: e(r.retencion.base), PorcentajeRetencion: retencionMedida(r.retencion.pct, r.grupo)?.pct ?? r.retencion.pct /* el de la ley, no el que sale del redondeo */, CuotaRetencion: e(r.retencion.cuota) })
   return c
 }
 
