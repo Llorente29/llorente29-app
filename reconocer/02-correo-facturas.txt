@@ -1,0 +1,49 @@
+http://127.0.0.1:4173/conta/ajustes/correo-facturas
+
+BUILD LOCAL
+· NO ES PRODUCCIÓN — base de pruebas staging-conta: los datos son inventados
+F
+Folvy
+Revisar
+71
+, 71 por mirar
+Tu cuenta
+Renta
+Administración
+Esta empresa
+Inicio
+Contabilidad
+18
+, 18 por mirar
+Facturas
+33
+, 33 por mirar
+Bancos
+15
+, 15 por mirar
+Documentos
+Ajustes
+TD
+Taberna de Prueba Norte
+Trabajas en esta empresa · Cambiar
+Buscar todo
+Ctrl K
+Mayor
+Casar movimientos
+Favoritas
+8
+AN
+Ajustes
+Ajustes de cobros
+Formas de pago y TPV
+Ventas por día
+Correo de facturas
+Folvy Conta
+Ajustes
+Todo listo para llevar tu contabilidad
+Correo de facturas
+Correo de facturas
+
+Tu empresa aún no tiene dirección de facturas. Con ella, las facturas de tus proveedores entran solas en Compras, se leen y se casan con sus albaranes.
+
+Crear la dirección
