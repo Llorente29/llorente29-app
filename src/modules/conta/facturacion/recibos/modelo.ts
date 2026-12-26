@@ -893,6 +893,70 @@ export function cifras(fs: readonly FilaRecibo[]): Cifras {
 }
 
 /**
+ * Regla 9 · Las cinco tarjetas no son un reparto (una cuenta lo que ha entrado, con atrasos y recargos; otra lo que se debe,
+ * también de antes). Esto sí lo es: «Se tenía que cobrar» línea a línea (lo del mes de cada recibo) y «Te deben» entre este
+ * mes y los anteriores. Lo que no encaje en ningún estado sale en «otros», para que la suma sea siempre exacta.
+ */
+export interface Reparto {
+  total: number; cobrado: number; pagado: number; enCurso: number; sinPagar: number; previsto: number; otros: number
+  debeTotal: number; debeDelMes: number; debeDeAntes: number
+}
+export function reparto(fs: readonly FilaRecibo[]): Reparto {
+  const vivos = fs.filter((f) => !f.anulado)
+  const r = { total: 0, cobrado: 0, pagado: 0, enCurso: 0, sinPagar: 0, previsto: 0, otros: 0, debeTotal: 0, debeDelMes: 0, debeDeAntes: 0 }
+  for (const f of vivos) {
+    r.debeTotal += f.debeCent
+    r.debeDeAntes += f.arrastradoCent
+    if (!f.delMes) continue
+    r.total += f.importeCent
+    for (const l of f.lineas) {
+      if (l.deMes) continue
+      if (l.estado === 'Cobrado') r.cobrado += l.cent
+      else if (l.estado === 'Pagado') r.pagado += l.cent
+      else if (l.estado === 'En curso') r.enCurso += l.cent
+      else if (l.estado === 'Devuelto' || l.estado === 'Sin cargo') r.sinPagar += l.cent
+      else if (l.estado === 'Previsto') r.previsto += l.cent
+    }
+  }
+  r.otros = r.total - r.cobrado - r.pagado - r.enCurso - r.sinPagar - r.previsto
+  r.debeDelMes = r.debeTotal - r.debeDeAntes
+  return r
+}
+
+/** La frase del reparto, sin las partes a cero. */
+export function frasesReparto(r: Reparto, mes: string): { delMes: string; teDeben: string | null } {
+  const partes = ([['cobrado', r.cobrado], ['devuelto y ya pagado', r.pagado], ['en curso', r.enCurso], ['devuelto sin pagar', r.sinPagar], ['previsto', r.previsto], ['otros', r.otros]] as const)
+    .filter(([, c]) => c !== 0).map(([t, c]) => `${t} ${euros(c)}`)
+  return {
+    delMes: `Se tenía que cobrar ${euros(r.total)} = ${partes.join(' + ') || euros(0)}.`,
+    teDeben: r.debeDeAntes ? `Te deben ${euros(r.debeTotal)} = ${euros(r.debeDelMes)} de ${nombreDelMes(mes)} + ${euros(r.debeDeAntes)} de antes.` : null,
+  }
+}
+
+/**
+ * Una cuota que sale en dos recibos del mismo mes (un cliente con dos fichas) se cuenta dos veces arriba. No se esconde
+ * ninguna fila (regla 7): se dice cuántas y cuánto sobra.
+ */
+export function cuotasDobles(fs: readonly FilaRecibo[]): { cuotas: number; sobraCent: number; nombres: string[] } {
+  const vistas = new Map<string, string>()
+  const nombres = new Set<string>()
+  let cuotas = 0
+  let sobraCent = 0
+  for (const f of fs) {
+    if (f.anulado) continue
+    for (const l of f.lineas) {
+      if (l.deMes) continue
+      const otro = vistas.get(l.id)
+      if (otro === undefined) { vistas.set(l.id, f.nombre); continue }
+      cuotas += 1
+      sobraCent += l.cent
+      nombres.add(`${otro} / ${f.nombre}`)
+    }
+  }
+  return { cuotas, sobraCent, nombres: [...nombres] }
+}
+
+/**
  * E9d · «Te deben» de la base al momento: las cuotas de conta_impagados por el motor (teDebenHoy, lo mismo que el informe)
  * más lo de los pagadores sin ficha (el resumen de conta_impagados, que cuadra con su detalle o no hay informe).
  */

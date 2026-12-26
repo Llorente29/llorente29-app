@@ -52,6 +52,8 @@ export interface FilaCalendario {
   cuenta_final: string | null
   se_calcula: boolean
   declaracion: Declaracion | null
+  /** El 202 que está pagado en los libros y sin justificante (impuestos/pagoVisto). */
+  pago_visto?: { fecha: string; importe: number }
 }
 
 export interface Siguiente { modelo: string; nombre: string; cadencia: Cadencia; ejercicio: number; periodo: string; presentacion: string; domiciliacion: string | null }
@@ -234,6 +236,9 @@ export function vistaDeFila(f: FilaCalendario): VistaFila {
   const v = (chip: VistaFila['chip'], accion: Accion, extra: Partial<VistaFila> = {}): VistaFila => ({
     chip, frase: null, aviso: null, ambar: fuera, accion, textoAccion: accion ? ACCION[accion] : null, ...extra,
   })
+  if (f.pago_visto) {
+    return v({ tono: 'duda', texto: `Pagado el ${diaMesCorto(f.pago_visto.fecha)} · falta el justificante` }, d ? 'revisar' : f.se_calcula ? 'calcular' : null)
+  }
   if (!d) {
     if (!f.se_calcula) return v(null, null, { frase: fuera ? 'Fuera de plazo · se calculará aquí pronto' : 'Se calculará aquí pronto' })
     return v({ tono: fuera ? 'falta' : 'neutro', texto: `${pre}Por calcular` }, 'calcular')
@@ -321,6 +326,15 @@ export function cifraPlazo(c: Calendario): Cifra {
   // (el 22/10 decía «Este mes» bajo «Diciembre»). Y lo que no se presenta
   // (not_required) no es «presentado»: si todo es eso, «Nada que presentar».
   const etiqueta = etiquetaVentana(c)
+  // Lo pagado sin justificante no está presentado ni fuera de plazo: se cuenta aparte y se dice.
+  const pagados = pend.filter((f) => f.pago_visto)
+  if (pagados.length > 0) {
+    const falta = `${listaCodigos(pagados)}: pagado, falta el justificante`
+    const resto = c.filas.filter((f) => !f.pago_visto)
+    const otra = cifraPlazo({ ...c, filas: resto })
+    if (!resto.some(sinPresentar)) return { etiqueta, valor: 'Falta el justificante', apoyo: falta, tono: 'duda', texto: true }
+    return { ...otra, apoyo: [otra.apoyo, falta].filter(Boolean).join(' · ') }
+  }
   if (c.filas.length === 0) return { etiqueta, valor: 'Nada que presentar', apoyo: 'no hay ningún plazo cerca', tono: 'ok', texto: true }
   if (pend.length === 0) {
     const noSe = c.filas.filter((f) => f.declaracion?.estado === 'not_required').length

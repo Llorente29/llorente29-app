@@ -198,6 +198,7 @@ export function Despacho({ accountId }: { accountId: string }) {
             <TarjetaCifra etiqueta="De ellos, vencen en 2 días" tono={r.vencen > 0 ? 'falta' : 'normal'}>{r.vencen}</TarjetaCifra>
           </section>
           {r.atrasados > 0 && <p className="s-despacho-atrasados" role="note">Y {r.atrasados} {r.atrasados === 1 ? 'modelo ya venció' : 'modelos ya vencieron'} sin presentar.</p>}
+          {!!r.pagados_sin_justificante && <p className="s-despacho-atrasados" role="note">{r.pagados_sin_justificante === 1 ? '1 modelo está pagado y le falta' : `${r.pagados_sin_justificante} modelos están pagados y les falta`} el justificante: no se da por presentado.</p>}
 
           <div className="s-despacho-filtros" role="group" aria-label="Filtros">
             <Filtro activo={!conFiltros} alPulsar={quitarFiltros}>Todos</Filtro>

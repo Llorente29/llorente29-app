@@ -9,6 +9,7 @@
 //   · Presentados del mes: lo presentado en el mes de hoy, y el año («N de M»).
 //   · Vencimientos de tus clientes (solo asesoría): por empresa, lo que les queda del trimestre que toca presentar.
 
+import { fraseDelPago } from '@/modules/conta/impuestos/pagoVisto'
 import type { Nivel } from '@/modules/conta/esqueleto/preferencias'
 import { rutaClienteImpuestos, rutaImpuestos, rutaIvaPeriodo } from '@/config/navegacion'
 import { diaMesCorto, eurosExactos } from '@/modules/conta/lib/formato'
@@ -87,8 +88,8 @@ export function faltaPorPresentar(c: Calendario, nivel: Nivel): LineaImpuesto[] 
   const out: LineaImpuesto[] = []
   for (const f of c.filas) {
     if (presentada(f) || noHaceFalta(f) || diaDe(f, c.hoy) >= c.hoy) continue
-    out.push({ id: `${f.modelo}-${f.ejercicio}-${f.periodo}`, marca: f.modelo, titulo: titulo(f, nivel), apoyo: `Se pasó el plazo: era hasta el ${diaMesCorto(diaDe(f, c.hoy))}.`,
-      boton: vistaDeFila(f).textoAccion ?? 'Ver', a: destino(f), tono: 'rojo' })
+    out.push({ id: `${f.modelo}-${f.ejercicio}-${f.periodo}`, marca: f.modelo, titulo: titulo(f, nivel), apoyo: f.pago_visto ? `${fraseDelPago(f.pago_visto)}.` : `Se pasó el plazo: era hasta el ${diaMesCorto(diaDe(f, c.hoy))}.`,
+      boton: vistaDeFila(f).textoAccion ?? 'Ver', a: destino(f), tono: f.pago_visto ? 'ambar' : 'rojo' })
   }
   if (c.certificado) {
     const a = avisoCaducidad(c.certificado.caduca, c.hoy)
@@ -148,9 +149,9 @@ export function vencimientosDeClientes(t: TrimestreDespacho): LineaCliente[] {
       out.push({ plazo, linea: {
         id: `${c.empresa}-${m.modelo}-${m.periodo}`, empresa: c.empresa, marca: m.modelo,
         titulo: `${c.nombre} · ${m.nombre ?? `modelo ${m.modelo}`}`,
-        apoyo: `${plazo ? `Hasta el ${ddmm(plazo)}${cuando ? `, ${cuando}` : ''} · ` : ''}${m.estado_texto}`,
+        apoyo: m.pago_visto ? fraseDelPago(m.pago_visto) : `${plazo ? `Hasta el ${ddmm(plazo)}${cuando ? `, ${cuando}` : ''} · ` : ''}${m.estado_texto}`,
         boton: 'Abrir', a: rutaClienteImpuestos(c.empresa),
-        tono: m.atrasado || (m.dias !== null && m.dias <= 2) ? 'rojo' : m.urgente || m.errores > 0 || m.avisos > 0 ? 'ambar' : undefined,
+        tono: m.pago_visto ? 'ambar' : m.atrasado || (m.dias !== null && m.dias <= 2) ? 'rojo' : m.urgente || m.errores > 0 || m.avisos > 0 ? 'ambar' : undefined,
       } })
     }
   }
