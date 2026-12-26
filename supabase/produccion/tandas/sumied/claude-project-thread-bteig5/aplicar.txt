@@ -1,0 +1,20 @@
+# FRANGO 2026 · Bloque 7: los préstamos (26/12). Rama claude/project-thread-bteig5. Se ensaya y se aplica desde main, antes de fusionar.
+#   0530  DATOS de Frango: 14 asientos (el préstamo de marzo a la deuda, y capital e intereses de cada cuota por separado). AÑADE su tabla de registro.
+#         AUTORIZO con su nombre. Salen solos a ERP10 al minuto.
+# Nada en el camino del pedido. SIN VUELTA ATRÁS, a propósito.
+cuenta: scripts/conta/produccion/cuentas/frango-prestamos-bteig5.sql
+supabase/migrations/20261226T0530_bteig5_frango_prestamos.sql
+sin-vuelta-atras: supabase/migrations/20261226T0530_bteig5_frango_prestamos.sql · motivo: un asiento validado no se borra y a los minutos está en ERP10; uno mal puesto se deshace con otro asiento.
+esperado: frango-prestamos-bteig5 · saldo de la 11300000 = -101196.52
+esperado: frango-prestamos-bteig5 · saldo de la 17000000 = -27743.57
+esperado: frango-prestamos-bteig5 · saldo de la 17000001 = 0.00
+esperado: frango-prestamos-bteig5 · saldo de la 17000002 = -26427.03
+esperado: frango-prestamos-bteig5 · saldo de la 17000004 = -25301.22
+esperado: frango-prestamos-bteig5 · saldo de la 52000000 = 0.00
+esperado: frango-prestamos-bteig5 · saldo de la 52000004 = 0.00
+esperado: frango-prestamos-bteig5 · saldo de la 66200000 = 0.00
+esperado: frango-prestamos-bteig5 · saldo de la 66230000 = 4228.08
+esperado: frango-prestamos-bteig5 · saldo de la 66900000 = 749.38
+esperado: frango-prestamos-bteig5 · deuda con los bancos, los tres préstamos = -79471.82
+esperado: frango-prestamos-bteig5 · saldo de los dos bancos = como antes
+esperado: frango-prestamos-bteig5 · intereses de enero a septiembre de 2026 en gasto = como antes
