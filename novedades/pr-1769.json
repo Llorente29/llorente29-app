@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1769-1",
+  "pr": 1769,
+  "fecha": "2026-12-26T11:15:18Z",
+  "producto": "sumied",
+  "apartado": "Facturas y asientos",
+  "frase": "La barra de arriba se parte en dos: «Contabilizar» queda siempre a la vista con los datos, y el documento sube y se ve más grande.",
+  "ruta": "/conta/documentos"
+ },
+ {
+  "id": "1769-2",
+  "pr": 1769,
+  "fecha": "2026-12-26T11:15:18Z",
+  "producto": "sumied",
+  "apartado": "Conciliar y fichas",
+  "frase": "«Contabilizar» y «Guardar» están ahora arriba a la derecha, siempre en el mismo sitio.",
+  "ruta": null
+ }
+]
