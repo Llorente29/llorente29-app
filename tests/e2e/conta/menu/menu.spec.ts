@@ -28,10 +28,15 @@ test('de un área a su pantalla, sin nombrarla dos veces, y sin que la página s
   await expect(marco(page).locator('.m-vecinas [aria-current="page"]')).toHaveText('Sumas y saldos')
   await expect(marco(page).locator('.m-abiertas')).toHaveCount(0)
   if (!movil) {
+    // Pasar por una pantalla no la deja abierta; hacer algo en ella, sí.
     await abrirArea(page, 'facturas', movil)
     await page.locator('[data-prueba="menu-ir-terceros"]').click()
+    await expect(marco(page).locator('.m-vecinas')).toBeVisible()
+    await expect(marco(page).locator('.m-abiertas')).toHaveCount(0)
+    await page.locator('.c360-cuerpo input:visible').first().fill('prueba')
+    await abrirArea(page, 'contabilidad', movil)
+    await page.locator('[data-prueba="menu-ir-sumas"]').click()
     await expect(marco(page).locator('.m-abiertas > span')).toHaveCount(1)
-    await expect(marco(page).locator('.m-abiertas > span')).toContainText('Sumas y saldos')
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })

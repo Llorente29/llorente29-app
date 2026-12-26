@@ -37,8 +37,10 @@ export const MEDIDAS = {
   menu: 196, menuTableta: 84, tableta: 1100,
   /** El panel que se abre al pulsar un área. */
   panel: 1120, columna: 270,
-  /** Cuántas favoritas salen arriba (las demás, en «Todas») y cuántas pantallas abiertas se recuerdan. */
-  favoritasArriba: 3, abiertas: 8,
+  /** Cuántas favoritas salen arriba (las demás, en «Todas»). */
+  favoritasArriba: 3,
+  /** Cuántas pantallas abiertas caben, y en una ventana más estrecha que `desde`; cuántas salen en «Recientes» y cuántas se recuerdan. */
+  abiertas: 5, abiertasEstrecha: [{ desde: 1360, caben: 4 }, { desde: 1100, caben: 3 }], recientes: 8, recordadas: 20,
 } as const
 
 export const TEXTOS = {
@@ -55,6 +57,9 @@ export const TEXTOS = {
   buscar: 'Buscar todo',
   cerrar: 'Cerrar',
   abiertas: 'También abiertas',
+  recientes: 'Recientes',
+  fijar: 'Fijar',
+  soltar: 'Dejar de fijar',
   faltan: 'Aún no están en Sumied',
   favoritas: 'Favoritas',
   apoyoFavoritas: 'Las que marcas con la estrella',

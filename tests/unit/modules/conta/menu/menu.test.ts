@@ -9,9 +9,9 @@ import { CONTA, rutaConta } from '@/config/navegacion'
 import { rutasDelMenuDeAntes } from '@/modules/conta/cinta360/queSale'
 import { sinConsulta, todosLosBotones } from '@/modules/conta/cinta360/mapaCinta'
 import type { Contexto } from '@/modules/conta/mapa/condiciones'
-import { AREAS, FAVORITAS_DE_SERIE, HOY, INICIO, REVISAR, ZONAS } from '@/modules/conta/menu/datosMenu'
+import { AREAS, FAVORITAS_DE_SERIE, HOY, INICIO, MEDIDAS, REVISAR, ZONAS } from '@/modules/conta/menu/datosMenu'
 import {
-  abrirPestana, areasQueSalen, buscarEnElMenu, cambiarPestana, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, type Abierta,
+  areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta,
 } from '@/modules/conta/menu/modeloMenu'
 import { sumarPorRevisar } from '@/modules/conta/menu/usePorRevisar'
 import { delPerfil, leerFavoritas, menuDeLaDireccion, TOPE_FAVORITAS } from '@/modules/conta/menu/preferencias'
@@ -112,18 +112,36 @@ describe('Menú nuevo · dónde estás', () => {
 
 describe('Menú nuevo · las pantallas abiertas', () => {
   const a = (pantalla: string, empresa: string | null = 'e1', url = `/${pantalla}`): Abierta => ({ pantalla, nombre: pantalla, empresa, nombreEmpresa: null, url })
+  const ids = (l: readonly Abierta[]) => l.map((x) => x.pantalla)
+  const trabajada = (l: readonly Abierta[], p: string) => ponerEnAbierta(l, claveAbierta(a(p)), { trabajada: true })
+  const con = (...ps: string[]) => ps.reduce<readonly Abierta[]>((l, p) => trabajada(visitar(l, a(p)), p), [])
   it('la misma pantalla de la misma empresa no se repite y recuerda por dónde ibas; la de otra empresa, aparte', () => {
-    let l = abrirPestana([a('mayor')], a('mayor', 'e1', '/mayor?cuenta=572'))
-    expect(l).toEqual([a('mayor', 'e1', '/mayor?cuenta=572')])
-    l = abrirPestana(l, a('mayor', 'e2'))
+    let l = visitar([a('mayor')], a('mayor', 'e1', '/mayor?cuenta=572'))
+    expect(l.map((x) => x.url)).toEqual(['/mayor?cuenta=572'])
+    l = visitar(l, a('mayor', 'e2'))
     expect(l).toHaveLength(2)
   })
-  it('si no caben más, sale la más vieja', () => {
-    expect(abrirPestana([a('x'), a('y')], a('z'), 2).map((x) => x.pantalla)).toEqual(['y', 'z'])
+  it('pasar por una pantalla no la deja abierta; trabajar en ella, sí', () => {
+    const l = trabajada(visitar(visitar(visitar([], a('x')), a('y')), a('z')), 'y')
+    expect(ids(repartirAbiertas(l).abiertas)).toEqual(['y'])
+    expect(ids(repartirAbiertas(l).recientes)).toEqual(['z', 'x'])
   })
-  it('saltar a una vecina ocupa la pestaña de la que se deja, sin repetir', () => {
-    expect(cambiarPestana([a('x'), a('y')], claveAbierta(a('x')), a('z')).map((x) => x.pantalla)).toEqual(['z', 'y'])
-    expect(cambiarPestana([a('x'), a('y')], claveAbierta(a('x')), a('y')).map((x) => x.pantalla)).toEqual(['y'])
+  it('la sexta echa a la que lleva más tiempo sin usarse, y nunca a una fijada; cada una sigue en su sitio', () => {
+    let l = con('a', 'b', 'c', 'd', 'e')
+    l = ponerEnAbierta(l, claveAbierta(a('a')), { fijada: true })
+    l = visitar(l, a('b'))
+    l = trabajada(visitar(l, a('f')), 'f')
+    const r = repartirAbiertas(l)
+    expect(ids(r.abiertas)).toEqual(['a', 'b', 'd', 'e', 'f'])
+    expect(ids(r.recientes)).toEqual(['c'])
+  })
+  it('cerrada, queda en Recientes; y lo fijado no se olvida aunque se pase por muchas', () => {
+    let l = ponerEnAbierta(con('a', 'b'), claveAbierta(a('b')), { trabajada: false, fijada: false })
+    expect(ids(repartirAbiertas(l).recientes)).toEqual(['b'])
+    l = ponerEnAbierta(l, claveAbierta(a('a')), { fijada: true })
+    for (let i = 0; i < 40; i++) l = visitar(l, a(`p${i}`))
+    expect(l).toHaveLength(MEDIDAS.recordadas)
+    expect(ids(repartirAbiertas(l).abiertas)).toEqual(['a'])
   })
   it('lo guardado que no se entiende no rompe nada', () => {
     expect(leerAbiertas('{roto')).toEqual([])

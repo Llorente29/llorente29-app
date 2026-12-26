@@ -108,25 +108,44 @@ export function buscarEnElMenu(q: string, areas: readonly Area[], completa: (r: 
     .map((x) => ({ clave: `menu:${x.id}`, tipo: 'opcion', titulo: x.nombre, apoyo: x.apoyo, ruta: completa(x.ruta) }))
 }
 
-/** Una pantalla abierta. `empresa` null: es de todos los clientes. `url`: por dónde iba, para volver ahí. */
-export interface Abierta { pantalla: string; nombre: string; empresa: string | null; nombreEmpresa: string | null; url: string }
+/**
+ * Una pantalla por la que se ha pasado. `empresa` null: es de todos los clientes. `url`: por dónde iba, para volver ahí.
+ * `trabajada`: se ha hecho algo en ella; `fijada`: se queda siempre a mano; `uso`: cuándo se miró por última vez (sube de uno en uno).
+ */
+export interface Abierta { pantalla: string; nombre: string; empresa: string | null; nombreEmpresa: string | null; url: string; trabajada?: boolean; fijada?: boolean; uso?: number }
 export const claveAbierta = (a: Pick<Abierta, 'pantalla' | 'empresa'>): string => `${a.pantalla}|${a.empresa ?? ''}`
+const usoDe = (a: Abierta): number => a.uso ?? 0
+const porUso = (a: Abierta, b: Abierta): number => usoDe(b) - usoDe(a)
 
-/** Con `a` abierta: si ya estaba, en su sitio y con la dirección de ahora; si no, al final, y sale la más vieja si no cabe. */
-export function abrirPestana(lista: readonly Abierta[], a: Abierta, max: number = MEDIDAS.abiertas): Abierta[] {
-  if (lista.some((x) => claveAbierta(x) === claveAbierta(a))) return lista.map((x) => (claveAbierta(x) === claveAbierta(a) ? a : x))
-  return [...lista, a].slice(-max)
+/** Se mira `a`: se apunta por dónde va y que es la última usada; no se queda abierta por eso. Se olvidan las más viejas sin fijar. */
+export function visitar(lista: readonly Abierta[], a: Abierta, max: number = MEDIDAS.recordadas): Abierta[] {
+  const uso = Math.max(0, ...lista.map(usoDe)) + 1
+  const esta = lista.some((x) => claveAbierta(x) === claveAbierta(a))
+  const con = esta ? lista.map((x) => (claveAbierta(x) === claveAbierta(a) ? { ...x, ...a, uso } : x)) : [...lista, { ...a, uso }]
+  const sobran = new Set(con.filter((x) => !x.fijada).sort(porUso).slice(Math.max(0, max - con.filter((x) => x.fijada).length)))
+  return con.filter((x) => !sobran.has(x))
 }
-/** Saltar a una vecina no abre otra pestaña: ocupa la de la pantalla de la que se sale. */
-export function cambiarPestana(lista: readonly Abierta[], sale: string, entra: Abierta): Abierta[] {
-  const sinRepetir = lista.filter((x) => claveAbierta(x) !== claveAbierta(entra) || claveAbierta(x) === sale)
-  return sinRepetir.some((x) => claveAbierta(x) === sale) ? sinRepetir.map((x) => (claveAbierta(x) === sale ? entra : x)) : abrirPestana(sinRepetir, entra)
+/** Cambia una (trabajar en ella, fijarla, cerrarla) sin moverla de sitio. */
+export const ponerEnAbierta = (lista: readonly Abierta[], clave: string, que: Pick<Abierta, 'trabajada' | 'fijada'>): readonly Abierta[] =>
+  lista.map((x) => (claveAbierta(x) === clave ? { ...x, ...que } : x))
+
+/**
+ * Las que están abiertas y las recientes (Julio, 26/12). Abierta: fijada, o que se haya trabajado en ella. Caben `max`: si hay
+ * más, se quedan las fijadas y las que se han usado hace menos. Las demás, y por las que solo se ha pasado, en Recientes, de
+ * la última a la más vieja.
+ */
+export function repartirAbiertas(lista: readonly Abierta[], max: number = MEDIDAS.abiertas): { abiertas: Abierta[]; recientes: Abierta[] } {
+  const caben = new Set(lista.filter((x) => x.fijada || x.trabajada).sort((a, b) => Number(!!b.fijada) - Number(!!a.fijada) || porUso(a, b)).slice(0, max))
+  return {
+    abiertas: [...lista.filter((x) => caben.has(x) && x.fijada), ...lista.filter((x) => caben.has(x) && !x.fijada)],
+    recientes: lista.filter((x) => !caben.has(x)).sort(porUso),
+  }
 }
 export function leerAbiertas(texto: string | null): Abierta[] {
   try {
     const v: unknown = JSON.parse(texto ?? '[]')
     if (!Array.isArray(v)) return []
-    return v.filter((x): x is Abierta => typeof x?.pantalla === 'string' && typeof x?.nombre === 'string' && typeof x?.url === 'string').slice(-MEDIDAS.abiertas)
+    return v.filter((x): x is Abierta => typeof x?.pantalla === 'string' && typeof x?.nombre === 'string' && typeof x?.url === 'string').slice(-MEDIDAS.recordadas)
   } catch { return [] }
 }
 
