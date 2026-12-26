@@ -17,8 +17,6 @@
 .cam-boton:focus-visible, .cam-fila:focus-visible, .cam-enlace:focus-visible { outline: 2px solid var(--s-accion, #0b5cad); outline-offset: -2px; }
 /* En la franja oscura de la cinta. */
 .c360-campana { width: 34px; height: 34px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #fff; cursor: pointer; }
-.sb-campana { width: var(--s-alto-control); height: var(--s-alto-control); border: 0; border-radius: 999px; background: transparent; color: var(--s-tinta); cursor: pointer; }
-.sb-campana:hover { background: var(--s-suave); }
 .k-campana { width: 34px; height: 34px; border: 0; border-radius: 999px; background: transparent; color: inherit; cursor: pointer; }
 /* 26/12 · En el menú nuevo va sobre blanco, no sobre la franja. */
 :root[data-menu='nuevo'] .c360-campana { color: var(--c360-tinta); }
