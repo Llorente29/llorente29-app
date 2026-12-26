@@ -1,0 +1,41 @@
+http://127.0.0.1:4173/conta/bancos/cuentas
+
+BUILD LOCAL
+· NO ES PRODUCCIÓN — base de pruebas staging-conta: los datos son inventados
+F
+Folvy
+Revisar
+Tu cuenta
+Renta
+Administración
+Esta empresa
+Inicio
+Contabilidad
+19
+, 19 por mirar
+Facturas
+Bancos
+Documentos
+Ajustes
+TD
+Taberna de Prueba Norte
+Trabajas en esta empresa · Cambiar
+Buscar todo
+Ctrl K
+Mayor
+Casar movimientos
+Favoritas
+8
+AN
+Bancos
+Resumen del banco
+Cuentas y conexión
+Subir extracto
+Préstamos
+Cuentas y extractos
+
+Tus cuentas del banco, sus tarjetas de débito y lo que se ha subido de cada una.
+
+No se ha podido cargar.
+No se ha podido leer el primer movimiento: Está tardando más de lo normal. Vuelve a intentarlo en un momento.
+Reintentar
