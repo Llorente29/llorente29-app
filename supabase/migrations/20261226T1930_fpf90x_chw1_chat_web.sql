@@ -1,5 +1,5 @@
 -- supabase/migrations/20261226T1930_fpf90x_chw1_chat_web.sql
--- cambia: conta_crm_canal_conversacion (admite el canal «web») · prueba: supabase/staging/sql/20261226_chw1_chat_web_prueba.sql
+-- cambia: public.conta_crm_canal_conversacion · prueba: supabase/staging/sql/20261226_chw1_chat_web_prueba.sql
 --
 -- CHW1 · EL CHAT DE LA WEB DEL DESPACHO (Julio, 26/12: «si lo quiero, quiero todo lo que sirva a un despacho»): quien visita la web escribe desde
 -- un globo, entra como ficha en el embudo y como conversación en la Bandeja, y se le contesta desde allí. Lo ve sin salir de la web.
