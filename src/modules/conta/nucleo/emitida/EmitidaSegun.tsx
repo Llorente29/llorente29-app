@@ -20,17 +20,17 @@ import { cabeceraDe, SE_NUEVA, sePuedeModificar } from './modificar'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { useVentanas } from '@/modules/conta/nucleo/ventanas/api'
 import { colaEmitidas } from './servicio'
-import { NucleoEnBarra } from '@/modules/conta/barra/NucleoEnBarra'
-import { useNucleoEnBarra } from '@/modules/conta/barra/interruptor'
+import { NucleoEnCinta } from '@/modules/conta/cinta360/NucleoEnCinta'
+import { useNucleoEnCinta } from '@/modules/conta/cinta360/interruptor'
 
 export default function EmitidaSegun({ de, hoy }: { de: 'nueva' | 'factura' | 'asiento'; hoy: ReactNode }) {
   // E8d · Una factura de Facturación (emitida, anulada, borrador o rectificativa), en el núcleo, SIEMPRE en la ficha del E8.
   const enPestana = usePestana()
-  const barra = useNucleoEnBarra()
+  const enCinta = useNucleoEnCinta()
   const ficha = de === 'factura' ? <FacturaEnLaFicha /> : <FichaEmitida de={de} hoy={hoy} />
   if (enPestana) return ficha
-  // 21/12 · Con la cinta verde (o la barra clara), la del núcleo dentro de NucleoEnBarra, como la recibida (#1463, #1476).
-  return barra ? <NucleoEnBarra>{ficha}</NucleoEnBarra> : <>{hoy}</>
+  // 21/12 · Con la cinta, la del núcleo dentro de NucleoEnCinta, como la recibida (#1463, #1476).
+  return enCinta ? <NucleoEnCinta>{ficha}</NucleoEnCinta> : <>{hoy}</>
 }
 
 /**
@@ -92,9 +92,9 @@ export function LlevarAlAsiento() {
 /** Asientos › «Emitidas»: la primera por revisar o, si no hay, una a mano. Fuera del núcleo, la lista de hoy. */
 export function EmitidasPorRevisar() {
   const enPestana = usePestana() !== null
-  const barra = useNucleoEnBarra()
-  // 21/12 · Con la cinta verde (o la barra clara), como en una pestaña del núcleo: la primera por revisar o una a mano.
-  const pestana = enPestana || barra
+  const enCinta = useNucleoEnCinta()
+  // 21/12 · Con la cinta, como en una pestaña del núcleo: la primera por revisar o una a mano.
+  const pestana = enPestana || enCinta
   const fuera = useFueraDelNucleo()
   const navegar = useNavigate()
   const { accountId } = useCuentaConta()
@@ -110,7 +110,7 @@ export function EmitidasPorRevisar() {
   }, [pestana, accountId, activa, navegar])
   if (!pestana) return fuera === true ? <Navigate to={rutaFacturasVenta()} replace /> : <Abriendo />
   const buscando = <div className="kf-ficha"><p className="kf-aviso" data-tono={fallo ? 'mal' : 'ok'} aria-busy={!fallo || undefined}>{fallo ? `No se han podido leer las emitidas por revisar: ${fallo}` : 'Buscando las emitidas por revisar…'}</p></div>
-  return enPestana ? buscando : <NucleoEnBarra>{buscando}</NucleoEnBarra>
+  return enPestana ? buscando : <NucleoEnCinta>{buscando}</NucleoEnCinta>
 }
 
 /**
@@ -120,10 +120,10 @@ export function EmitidasPorRevisar() {
  */
 export function NuevaSegun({ hoy }: { hoy: ReactNode }) {
   const enPestana = usePestana()
-  const barra = useNucleoEnBarra()
+  const enCinta = useNucleoEnCinta()
   if (enPestana) return <NuevaEnLaFicha />
-  // 21/12 · Con la cinta verde (o la barra clara), la del núcleo dentro de NucleoEnBarra.
-  return barra ? <NucleoEnBarra><NuevaEnLaFicha /></NucleoEnBarra> : <>{hoy}</>
+  // 21/12 · Con la cinta, la del núcleo dentro de NucleoEnCinta.
+  return enCinta ? <NucleoEnCinta><NuevaEnLaFicha /></NucleoEnCinta> : <>{hoy}</>
 }
 
 function NuevaEnLaFicha() {

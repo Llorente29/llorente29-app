@@ -1,6 +1,6 @@
 // src/modules/conta/hoy/HoyMovil.tsx
 //
-// Sumied (21/12) · «Hoy» del despacho en el móvil (menos de 768 px), con la barra clara o la cinta encendidas en la cuenta
+// Sumied (21/12) · «Hoy» del despacho en el móvil (menos de 768 px), con la cinta encendida en la cuenta
 // (movil/interruptor.ts, SegunMovil en module.tsx). Es Hoy del ordenador (HoyDespacho.tsx) en una columna, para revisar
 // y aprobar desde el teléfono: las mismas cuentas (hoyDespacho.ts), la misma lectura (services/hoyDespachoService.ts) y
 // los mismos destinos (rutasHoy.ts).
@@ -206,7 +206,6 @@ export default function HoyMovil() {
 
       <div className="shm-final">
         <Link className="shm-enlace" to={`${rutaCompras()}?subir=1`}>Subir una factura</Link>
-        {activa && <Link className="shm-enlace" to="?piel=siempre" data-prueba="hoy-movil-como-siempre">Ver el inicio de {activa.nombre} como siempre</Link>}
       </div>
     </div>
   )

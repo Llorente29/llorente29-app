@@ -80,7 +80,7 @@ describe('La gama de la cinta · que no falte ninguno', () => {
   })
   it('ningún .tsx de contabilidad pinta un azul a mano sin envolver', () => {
     // Se quedan: el color que elige cada despacho para sus documentos y la vista previa de un correo (así le llega al cliente).
-    const SIN = /\/(portal|crm|cinta360|barra|muestra)\/|empresa\/ApartadoEnvioFacturas\.tsx$/
+    const SIN = /\/(portal|crm|cinta360|muestra)\/|empresa\/ApartadoEnvioFacturas\.tsx$/
     const sueltos = execSync("git ls-files 'src/modules/conta/*.tsx'").toString().trim().split('\n').filter((f) => !SIN.test(f)).flatMap((f) =>
       readFileSync(f, 'utf8').split('\n').flatMap((l, i) => (/^\s*(\/\/|\*|\/\*|\{\/\*)/.test(l) || cambiar(l) === l ? [] : [`${f}:${i + 1}`])))
     expect(sueltos).toEqual([])
@@ -126,8 +126,8 @@ describe('El CRM, dentro de la cinta', () => {
 
 describe('En la cinta, las pantallas del núcleo van con la piel nueva', () => {
   const lee = (f: string) => readFileSync(`src/modules/conta/${f}`, 'utf8')
-  it('NucleoEnBarra la enciende solo en la cinta, y la quita al salir', () => {
-    const t = lee('barra/NucleoEnBarra.tsx')
+  it('NucleoEnCinta la enciende solo en la cinta, y la quita al salir', () => {
+    const t = lee('cinta360/NucleoEnCinta.tsx')
     expect(t).toContain("const conPiel = useVaEnLaCinta() === 'cinta' && !APAGADO_PARA_TODOS")
     expect(t).toContain('return () => html.removeAttribute(ATRIBUTO_PIEL)')
     expect(t).toContain('<ConLaPielSiempre.Provider value={conPiel}>')

@@ -1,7 +1,7 @@
 // src/modules/conta/bandeja/BandejaPage.tsx
 //
 // Paso 3 de Sumied (20/12) · La Bandeja única (lienzo «El despacho que se hace solo», tableros Hoy y Contabilidad por
-// aprobar). Solo con la barra clara (`sumied_barra`); sin ella, esta dirección lleva a Inicio › Documentos, como la
+// aprobar). Solo con la cinta o el menú nuevo; sin ellos, esta dirección lleva a Inicio › Documentos, como la
 // sección Bandeja hasta hoy. Nada de lo de siempre cambia: cada fila tiene su «Abrir como siempre» y «Corregir» lleva a la
 // pantalla de siempre; el asiento manual está a un clic (tecla M).
 //
@@ -22,7 +22,6 @@ import { useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { CuandoSeSepaLaPiel } from '@/modules/conta/cinta360/SegunCinta'
-import { usePielBarra } from '@/modules/conta/barra/interruptor'
 import { usePiel } from '@/modules/conta/cinta360/interruptor'
 import { useSumiedMovil } from '@/modules/conta/movil/interruptor'
 import { FichasMovil } from '@/modules/conta/movil/SegunMovil'
@@ -95,15 +94,12 @@ interface Espera { id: number; tipo: TipoBandeja; xs: ItemBandeja[]; reloj: numb
 type Aviso = { texto: string; tono: 'ok' | 'falta'; deshacer?: number } | null
 
 export default function BandejaPage() {
-  const piel = usePielBarra()
   const cinta = usePiel()
-  // Sin la barra clara ni la cinta (21/12: la cinta también la tiene), como hasta hoy: la puerta por la que entra todo.
-  // 21/12 · En el móvil (donde la barra y la cinta se apagan), con cualquiera de las dos en la cuenta: la Bandeja de móvil.
+  // Sin la cinta, como hasta hoy: la puerta por la que entra todo. En el móvil, con la cinta en la cuenta, la de móvil.
   const movil = useSumiedMovil()
   if (movil) return <FichasMovil><Bandeja movil /></FichasMovil>
-  if (piel !== 'barra' && cinta !== 'cinta') return <CuandoSeSepaLaPiel><Navigate to={rutaPuerta()} replace /></CuandoSeSepaLaPiel>
-  if (piel === 'barra') return <Bandeja />
-  // 21/12 · Con la cinta, las fichas del sistema (--s-* de .s-despacho), como dentro de la barra clara: si no, otro aspecto.
+  if (cinta !== 'cinta') return <CuandoSeSepaLaPiel><Navigate to={rutaPuerta()} replace /></CuandoSeSepaLaPiel>
+  // 21/12 · Las fichas del sistema (--s-* de .s-despacho): si no, otro aspecto.
   return <div className="cx-colores s-despacho" data-tema="claro" data-densidad="comoda"><Bandeja /></div>
 }
 
