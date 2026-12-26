@@ -7,6 +7,7 @@
 --      de tercero (sin fianza) y la fianza de una factura de venta. Se puede pasar dos veces.
 --   3. La columna asiento_visto_en está, vacía, y un usuario no puede escribirla.
 --   4. La 1310, sin la empresa de Frango, no hace nada. Y la vuelta atrás.
+-- sin usuario: la cola lee conta_erp10_por_salir con el servicio; el permiso de la cuenta no cambia (belongs_to_account, el mismo texto que antes).
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
