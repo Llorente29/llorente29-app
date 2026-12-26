@@ -10,6 +10,8 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Icono } from '@/modules/conta/diseno'
+import { cambiarMenu } from '@/modules/conta/menu/preferencias'
+import { TEXTOS } from '@/modules/conta/menu/datosMenu'
 import { Apartado, type DatosBarra } from './Barra'
 
 export function Cajon({ d, solo, cerrar, tuyo }: {
@@ -40,6 +42,7 @@ export function Cajon({ d, solo, cerrar, tuyo }: {
             {tuyo && <div className="s-cajon-tuyo">{tuyo}</div>}
             <ul className="s-barra-lista">
               {abajo.map((p) => <Apartado key={p.id} p={p} d={d} alPulsar={cerrar} />)}
+              <li><button type="button" className="s-barra-item" data-prueba="menu-nuevo" title={TEXTOS.menuNuevo} onClick={() => cambiarMenu('nuevo')}><Icono nombre="anterior" grande /><span className="s-barra-nombre">{TEXTOS.menuNuevo}</span></button></li>
               {!solo && (
                 <li><Link to="/" className="s-barra-item" onClick={cerrar}><Icono nombre="anterior" grande /><span className="s-barra-nombre">Volver a Folvy</span></Link></li>
               )}

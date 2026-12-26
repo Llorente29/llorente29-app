@@ -11,11 +11,26 @@ import { AREAS, HOY, INICIO, MEDIDAS, REVISAR, ZONAS, type Area, type Pantalla, 
 /** Las áreas con lo que sale en esta empresa; una tarjeta sin nada, fuera. */
 export function areasQueSalen(ctx: Contexto): Area[] {
   const rutas = rutasDelMenuDeAntes(ctx)
-  const sale = (p: Pantalla) => cumple(p.solo, ctx) && (!p.segun || rutas.has(p.ruta))
-  return AREAS.map((a) => ({
+  const despacho = llevaClientes(ctx)
+  const sale = (a: Area, p: Pantalla) => cumple(p.solo, ctx) && (rutas.has(p.ruta) || (!p.segun && (!a.interruptor || ctx.interruptores.has(a.interruptor))))
+  return AREAS.filter((a) => cumple(a.solo, ctx)).map((a) => ({
     ...a,
-    tarjetas: a.tarjetas.map((t) => ({ ...t, pantallas: t.pantallas.filter(sale) })).filter((t) => t.pantallas.length > 0),
-  }))
+    nombre: despacho ? a.nombre : a.nombreSinDespacho ?? a.nombre,
+    tarjetas: a.tarjetas.filter((t) => despacho || !t.soloDespacho).map((t) => ({ ...t, pantallas: t.pantallas.filter((p) => sale(a, p)) })).filter((t) => t.pantallas.length > 0),
+  })).filter((a) => a.tarjetas.length > 0)
+}
+
+/** ¿La cuenta es un despacho? Una empresa suelta no ve la cartera, las cuotas ni «Todos los clientes». */
+export const llevaClientes = (ctx: Contexto): boolean => ctx.asesoria === true || ctx.gestoria === true || ctx.crm === true
+
+/** Los botones sueltos que salen: «Hoy» es la cola del CRM, así que solo con él. */
+export const sueltasQueSalen = (ctx: Contexto): Pantalla[] => [HOY, REVISAR].filter((p) => cumple(p.solo, ctx))
+
+/** La dirección de una vecina con lo que se lleva de la de ahora. */
+export function rutaDeVecina(ruta: string, conserva: readonly string[] | undefined, search: string): string {
+  const hay = new URLSearchParams(search)
+  const lleva = (conserva ?? []).flatMap((k) => { const v = hay.get(k); return v ? [[k, v]] : [] })
+  return lleva.length ? `${ruta}${ruta.includes('?') ? '&' : '?'}${new URLSearchParams(lleva)}` : ruta
 }
 
 /** Lo que aún no está en Sumied de un área, para este tipo de empresa. */
@@ -69,10 +84,10 @@ export const todasLasQueSalen = (areas: readonly Area[]): { area: Area; tarjeta:
   areas.flatMap((area) => area.tarjetas.flatMap((tarjeta) => tarjeta.pantallas.map((pantalla) => ({ area, tarjeta, pantalla }))))
 
 /** «Buscar todo» con los nombres del menú: primero lo que empieza por lo escrito. `completa` da la dirección entera. */
-export function buscarEnElMenu(q: string, areas: readonly Area[], completa: (r: string) => string): Resultado[] {
+export function buscarEnElMenu(q: string, areas: readonly Area[], completa: (r: string) => string, arriba: readonly Pantalla[] = [HOY, REVISAR]): Resultado[] {
   const palabras = normal(q).split(/\s+/).filter(Boolean)
   if (palabras.length === 0) return []
-  const sueltas = [HOY, REVISAR, INICIO].map((p) => ({ nombre: p.nombre, apoyo: 'Menú', ruta: p.ruta, id: p.id }))
+  const sueltas = [...arriba, INICIO].map((p) => ({ nombre: p.nombre, apoyo: 'Menú', ruta: p.ruta, id: p.id }))
   const delMenu = todasLasQueSalen(areas).flatMap(({ area, tarjeta, pantalla: p }) => {
     const nombre = p.numero ? `${p.numero} · ${p.nombre}` : p.nombre
     const apoyo = `${area.nombre} › ${tarjeta.titulo}`

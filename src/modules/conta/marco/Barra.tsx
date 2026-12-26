@@ -17,6 +17,8 @@ import { Link } from 'react-router-dom'
 import { rutaConta } from '@/config/navegacion'
 import { CuadradoMarca, LogoHorizontal } from '@/marca/PiezasMarca'
 import { Icono } from '@/modules/conta/diseno'
+import { cambiarMenu } from '@/modules/conta/menu/preferencias'
+import { TEXTOS } from '@/modules/conta/menu/datosMenu'
 import { frasePendientes } from '@/modules/conta/esqueleto/cuentasBarra'
 import { clavePestana, type ContadoresPestanas } from '@/modules/conta/esqueleto/contadoresPestanas'
 import { conConsulta } from '@/modules/conta/esqueleto/ordenes'
@@ -119,6 +121,7 @@ export function Barra({ d, desplegada, alternar, favoritos }: {
         <ul className="s-barra-lista">
           <li>{favoritos}</li>
           {abajo.map((p) => <Apartado key={p.id} p={p} d={d} desplegada={desplegada} />)}
+          <li><button type="button" className="s-barra-item" data-prueba="menu-nuevo" title={TEXTOS.menuNuevo} onClick={() => cambiarMenu('nuevo')}><Icono nombre="anterior" grande /><span className="s-barra-nombre">{TEXTOS.menuNuevo}</span></button></li>
         </ul>
         <button type="button" className="s-barra-plegar" aria-expanded={desplegada} title={desplegada ? 'Plegar el menú' : 'Desplegar el menú'}
           aria-label={desplegada ? 'Plegar el menú' : 'Desplegar el menú'} onClick={alternar}>

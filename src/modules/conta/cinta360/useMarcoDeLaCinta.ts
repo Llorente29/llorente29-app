@@ -73,5 +73,5 @@ export function useMarcoDeLaCinta({ densidad, abrirBuscador }: { densidad: Densi
   // Documentos y Qué esperas son del producto Inicio, pero son pantallas de siempre: con su marco y sus márgenes (22/12).
   const esDocumentos = pathname.startsWith(rutaConta(CONTA.rutas.puerta))
   const nombrePagina = pestana?.etiqueta ?? producto?.etiqueta ?? 'la página'
-  return { ctx, marco, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio: producto?.id === 'inicio' && !esDocumentos }
+  return { ctx, listo, marco, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio: producto?.id === 'inicio' && !esDocumentos }
 }

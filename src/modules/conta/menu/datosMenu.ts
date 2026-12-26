@@ -16,11 +16,11 @@
 
 import {
   AlarmClock, Armchair, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Award, BadgeCheck, Banknote, Bell, BellRing, Bike,
-  BookMarked, BookOpen, Bot, Boxes, BriefcaseBusiness, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock,
+  BookMarked, BookOpen, Bot, Boxes, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock,
   CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartNetwork, ChartPie, CircleCheck, CircleMinus, CirclePlus, CircleUser,
   ClipboardCheck, ClipboardList, Clock, Contact, Copy, CreditCard, DatabaseBackup, DoorOpen, Download, EqualApproximately, Eye,
   FileBadge, FileClock, FileCode, FileDown, FilePenLine, FilePlus, FileQuestionMark, FileSpreadsheet, FileUp, Files, Filter,
-  FolderMinus, FolderOpen, FolderPlus, Gauge, GitCompare, GraduationCap, Hand, HandCoins, HandHelping, Handshake, Hash, History,
+  Folder, FolderMinus, FolderOpen, FolderPlus, Gauge, GitCompare, GraduationCap, Hand, HandCoins, HandHelping, Handshake, Hash, History,
   Hourglass, House, IdCard, Inbox, KeyRound, Landmark, Layers, LayoutDashboard, LayoutTemplate, ListChecks, ListTodo, ListTree,
   Lock, Mail, MailCheck, MapPin, MessageCircle, MessagesSquare, NotebookPen, Package, PackageCheck, Palette, Pencil, Percent,
   PiggyBank, QrCode, Radio, Receipt, ReceiptText, Repeat, Scale, ScanEye, Scissors, SearchCheck, Settings, Settings2, Shield,
@@ -28,7 +28,7 @@ import {
   TrafficCone, Trash2, TreePalm, TrendingDown, TrendingUp, Upload, UserCog, UserPlus, Users, UsersRound, Wallet, WandSparkles, Link
   as LinkIcono, type LucideIcon,
 } from 'lucide-react'
-import type { Condicion } from '@/modules/conta/mapa/condiciones'
+import type { Condicion, Interruptor } from '@/modules/conta/mapa/condiciones'
 
 export const MEDIDAS = {
   /** El menú de la izquierda, y en tableta (menos de `tableta` de ancho), con el nombre debajo del icono. */
@@ -41,6 +41,9 @@ export const MEDIDAS = {
 
 export const TEXTOS = {
   deTodos: 'Todos los clientes',
+  /** Lo mismo, en una cuenta que no es un despacho: no lleva clientes. */
+  deLaCuenta: 'Tu cuenta',
+  apoyoDeLaCuenta: 'De toda la cuenta',
   deLaEmpresa: 'Esta empresa',
   apoyoDeTodos: 'De todos los clientes',
   trabajas: 'Trabajas en esta empresa',
@@ -49,6 +52,7 @@ export const TEXTOS = {
   sinEmpresa: 'Elige una empresa',
   buscar: 'Buscar todo',
   cerrar: 'Cerrar',
+  abiertas: 'También abiertas',
   faltan: 'Aún no están en Sumied',
   favoritas: 'Favoritas',
   apoyoFavoritas: 'Las que marcas con la estrella',
@@ -56,6 +60,8 @@ export const TEXTOS = {
   anadir: 'Añadir a favoritas',
   quitar: 'Quitar de favoritas',
   menuDeAntes: 'Volver al menú de antes',
+  menuNuevo: 'Volver al menú nuevo',
+  folvy: 'Volver a Folvy',
 } as const
 
 /** El color de cada tarjeta dice qué se hace en ella: el mismo tipo, siempre del mismo color. */
@@ -85,38 +91,61 @@ export interface Pantalla {
   /** La misma pantalla vista de otra forma: enlaces pequeños al lado del nombre. */
   formas?: readonly { nombre: string; ruta: string }[]
 }
-export interface Tarjeta { titulo: string; tipo: TipoTarjeta; pantallas: readonly Pantalla[] }
+export interface Tarjeta {
+  titulo: string
+  tipo: TipoTarjeta
+  pantallas: readonly Pantalla[]
+  /** Solo en una cuenta que lleva clientes. */
+  soloDespacho?: true
+  /** Sus pantallas ya se cambian con las pestañas de la propia pantalla: no salen otra vez arriba. */
+  pestanasPropias?: true
+  /** Lo que se lleva al pasar de una vecina a otra (la campaña elegida). */
+  conserva?: readonly string[]
+}
 /** Lo que aún no existe, por tipo de empresa: el panel lo dice al pie. */
 export type Faltan = Partial<Record<'siempre' | Condicion, readonly string[]>>
-export interface Area { id: string; nombre: string; icono: LucideIcon; de: 'todos' | 'empresa'; tarjetas: readonly Tarjeta[]; faltan?: Faltan }
+export interface Area {
+  id: string
+  nombre: string
+  /** Cómo se llama en una cuenta que no lleva clientes, si le queda algo dentro. */
+  nombreSinDespacho?: string
+  icono: LucideIcon
+  de: 'todos' | 'empresa'
+  tarjetas: readonly Tarjeta[]
+  faltan?: Faltan
+  /** Solo si se cumple. */
+  solo?: Condicion
+  /** El producto de la cuenta que la enciende. Sin él, solo queda lo que el mapa único diga (`segun`). */
+  interruptor?: Interruptor
+}
 
 /** Los botones sueltos del menú: los dos de arriba y el Inicio de la empresa. */
-export const HOY: Pantalla = { id: 'hoy', nombre: 'Hoy', icono: Sun, ruta: 'crm/hoy' }
-export const REVISAR: Pantalla = { id: 'revisar', nombre: 'Revisar', icono: Inbox, ruta: 'bandeja' }
+export const HOY: Pantalla = { id: 'hoy', nombre: 'Hoy', icono: Sun, ruta: 'crm/hoy', solo: 'crm' }
+export const REVISAR: Pantalla = { id: 'revisar', nombre: 'Revisar', icono: ListChecks, ruta: 'bandeja' }
 export const INICIO: Pantalla = { id: 'inicio', nombre: 'Inicio', icono: House, ruta: 'inicio/resumen' }
 
 /** Las de quien todavía no ha marcado ninguna. */
 export const FAVORITAS_DE_SERIE: readonly string[] = ['mayor', 'casar', 'trimestre']
 
 export const AREAS: readonly Area[] = [
-  { id: 'clientes', nombre: 'Clientes', icono: Users, de: 'todos', tarjetas: [
-    { titulo: 'Cartera', tipo: 'consultar', pantallas: [
+  { id: 'clientes', nombre: 'Clientes', nombreSinDespacho: 'Renta', icono: Users, de: 'todos', tarjetas: [
+    { titulo: 'Cartera', tipo: 'consultar', soloDespacho: true, pantallas: [
       { id: 'empresas', nombre: 'Empresas', icono: Building2, ruta: 'despacho/empresas' },
       { id: 'ficha', nombre: 'Ficha 360', icono: Contact, ruta: 'despacho/cliente' },
       { id: 'semaforo', nombre: 'Semáforo de autónomos', icono: TrafficCone, ruta: 'despacho/semaforo-autonomos' },
       { id: 'certificados', nombre: 'Certificados de clientes', icono: BadgeCheck, ruta: 'despacho/certificados' },
     ] },
-    { titulo: 'Altas y bajas', tipo: 'trabajar', pantallas: [
+    { titulo: 'Altas y bajas', tipo: 'trabajar', soloDespacho: true, pantallas: [
       { id: 'alta', nombre: 'Alta', icono: UserPlus, ruta: 'alta' },
       { id: 'importarEmpresa', nombre: 'Importar una empresa', icono: Download, ruta: 'administracion/importacion-empresa', segun: true },
       { id: 'eliminarEmpresa', nombre: 'Eliminar una empresa', icono: Trash2, ruta: 'administracion/eliminar-empresa', segun: true },
     ] },
-    { titulo: 'Impuestos de todos', tipo: 'impuestos', pantallas: [
+    { titulo: 'Impuestos de todos', tipo: 'impuestos', soloDespacho: true, pantallas: [
       { id: 'impuestosClientes', nombre: 'Impuestos de todos', icono: Stamp, ruta: 'impuestos/clientes', segun: true },
       { id: 'notificaciones', nombre: 'Notificaciones', icono: Bell, ruta: 'despacho/notificaciones' },
     ] },
-    { titulo: 'Renta', tipo: 'impuestos', pantallas: [
-      { id: 'renta', nombre: 'Campaña de Renta', icono: PiggyBank, ruta: 'renta' },
+    { titulo: 'Renta', tipo: 'impuestos', conserva: ['ano'], pantallas: [
+      { id: 'renta', nombre: 'Campaña de Renta', icono: PiggyBank, ruta: 'renta', segun: true },
       { id: 'rentaClientes', nombre: 'Clientes de Renta', icono: Users, ruta: 'renta/clientes', segun: true },
       { id: 'rentaDeclaraciones', nombre: 'Declaraciones', icono: FileBadge, ruta: 'renta/declaraciones', segun: true },
       { id: 'rentaTarifas', nombre: 'Tarifas de Renta', icono: Tags, ruta: 'renta/tarifas', segun: true },
@@ -126,7 +155,7 @@ export const AREAS: readonly Area[] = [
   ], faltan: {
     siempre: ['Portal', 'Invitar', 'Presentar'],
   } },
-  { id: 'crm', nombre: 'CRM', icono: MessagesSquare, de: 'todos', tarjetas: [
+  { id: 'crm', nombre: 'CRM', icono: MessagesSquare, de: 'todos', solo: 'crm', tarjetas: [
     { titulo: 'Trabajo', tipo: 'trabajar', pantallas: [
       { id: 'bandeja', nombre: 'Conversaciones', icono: MessagesSquare, ruta: 'crm' },
       { id: 'whatsapp', nombre: 'WhatsApp', icono: MessageCircle, ruta: 'crm/chat' },
@@ -134,7 +163,7 @@ export const AREAS: readonly Area[] = [
       { id: 'plantillas', nombre: 'Plantillas', icono: LayoutTemplate, ruta: 'crm/plantillas' },
       { id: 'agentes', nombre: 'Agentes', icono: Bot, ruta: 'crm/agentes' },
     ] },
-    { titulo: 'Embudos', tipo: 'dinero', pantallas: [
+    { titulo: 'Embudos', tipo: 'dinero', pestanasPropias: true, pantallas: [
       { id: 'embudos', nombre: 'Todos los embudos', icono: Filter, ruta: 'crm/embudos' },
       { id: 'constituciones', nombre: 'Constituciones', icono: Building2, ruta: 'crm/embudos?embudo=constituciones' },
       { id: 'cobros', nombre: 'Cobros por reclamar', icono: HandCoins, ruta: 'crm/embudos?embudo=cobros' },
@@ -158,8 +187,8 @@ export const AREAS: readonly Area[] = [
   ], faltan: {
     siempre: ['Propuestas'],
   } },
-  { id: 'despacho', nombre: 'Despacho', icono: BriefcaseBusiness, de: 'todos', tarjetas: [
-    { titulo: 'El mes', tipo: 'trabajar', pantallas: [
+  { id: 'despacho', nombre: 'Despacho', nombreSinDespacho: 'Administración', icono: UserCog, de: 'todos', tarjetas: [
+    { titulo: 'El mes', tipo: 'trabajar', soloDespacho: true, pantallas: [
       { id: 'hoyDespacho', nombre: 'Hoy del despacho', icono: LayoutDashboard, ruta: 'inicio' },
       { id: 'elMes', nombre: 'El mes de un vistazo', icono: CalendarDays, ruta: 'ventas/clientes-y-cuotas/inicio' },
       { id: 'cuotasMes', nombre: 'Lo previsto del mes', icono: CalendarClock, ruta: 'ventas/clientes-y-cuotas/cuotas-del-mes' },
@@ -167,7 +196,7 @@ export const AREAS: readonly Area[] = [
       { id: 'facturarMes', nombre: 'Facturar el mes', icono: ReceiptText, ruta: 'ventas/clientes-y-cuotas/facturar' },
       { id: 'facturasMes', nombre: 'Facturas del mes', icono: Files, ruta: 'ventas/clientes-y-cuotas/facturas' },
     ] },
-    { titulo: 'Cuotas y cobros', tipo: 'dinero', pantallas: [
+    { titulo: 'Cuotas y cobros', tipo: 'dinero', soloDespacho: true, pantallas: [
       { id: 'cuotas', nombre: 'Clientes y cuotas', icono: Repeat, ruta: 'ventas/clientes-y-cuotas' },
       { id: 'tarifas', nombre: 'Tarifas', icono: Tags, ruta: 'ventas/clientes-y-cuotas/tarifas' },
       { id: 'datosClientes', nombre: 'Datos para facturar', icono: ClipboardCheck, ruta: 'ventas/clientes-y-cuotas/datos-de-los-clientes' },
@@ -302,7 +331,7 @@ export const AREAS: readonly Area[] = [
       { id: 'hecho', nombre: 'Hecho solo en el banco', icono: Sparkles, ruta: 'bancos/hecho', segun: true },
     ] },
   ] },
-  { id: 'impuestos', nombre: 'Impuestos', icono: Stamp, de: 'empresa', tarjetas: [
+  { id: 'impuestos', nombre: 'Impuestos', icono: Stamp, de: 'empresa', interruptor: 'conta_impuestos', tarjetas: [
     { titulo: 'Trimestre', tipo: 'impuestos', pantallas: [
       { id: 'trimestre', nombre: 'Este trimestre', icono: CalendarDays, ruta: 'impuestos/trimestre', segun: true },
       { id: 'm303', nombre: 'IVA', numero: '303', ruta: 'impuestos/trimestre?de=modelos' },
@@ -327,7 +356,7 @@ export const AREAS: readonly Area[] = [
       { id: 'certificadosHacienda', nombre: 'Certificados de Hacienda', icono: BadgeCheck, ruta: 'impuestos/certificados', segun: true },
     ] },
   ] },
-  { id: 'personal', nombre: 'Laboral', icono: IdCard, de: 'empresa', tarjetas: [
+  { id: 'personal', nombre: 'Laboral', icono: IdCard, de: 'empresa', interruptor: 'conta_laboral', tarjetas: [
     { titulo: 'Personas', tipo: 'consultar', pantallas: [
       { id: 'laboralEquipo', nombre: 'Trabajadores', icono: Users, ruta: 'laboral' },
       { id: 'ausencias', nombre: 'Vacaciones', icono: TreePalm, ruta: 'laboral/solicitudes', segun: true },
@@ -363,7 +392,7 @@ export const AREAS: readonly Area[] = [
   ], faltan: {
     siempre: ['Incidencias', 'Afiliación'],
   } },
-  { id: 'documentos', nombre: 'Documentos', icono: FolderOpen, de: 'empresa', tarjetas: [
+  { id: 'documentos', nombre: 'Documentos', icono: Folder, de: 'empresa', tarjetas: [
     { titulo: 'Lo que llega', tipo: 'trabajar', pantallas: [
       { id: 'documentos', nombre: 'Documentos', icono: FolderOpen, ruta: 'inicio/documentos' },
       { id: 'esperas', nombre: 'Qué esperas', icono: Inbox, ruta: 'inicio/documentos/que-esperas' },

@@ -18,6 +18,8 @@ import { Search } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { MARCA } from '@/marca/marca'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
+import { cambiarMenu } from '@/modules/conta/menu/preferencias'
+import { TEXTOS } from '@/modules/conta/menu/datosMenu'
 import { signOut } from '@/services/authService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
@@ -223,6 +225,7 @@ function Persona({ nombre, ctx }: { nombre: string | null; ctx: Contexto }) {
           {menuPersonaVisible(ctx).filter((e) => ENTRADAS_PERSONA.has(e.ruta)).map((e) => (
             <Link key={e.id} role="menuitem" to={rutaConta(e.ruta)} onClick={() => setAbierto(false)}>{e.etiqueta}</Link>
           ))}
+          <button type="button" role="menuitem" data-prueba="menu-nuevo" onClick={() => cambiarMenu('nuevo')}>{TEXTOS.menuNuevo}</button>
           <button type="button" role="menuitem" onClick={() => { void signOut() }}>Cerrar sesión</button>
         </div>
       )}
