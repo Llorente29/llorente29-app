@@ -1,0 +1,6 @@
+# LSE1a · Laboral · cada trabajador es de una empresa. La 2300 añade company_id a 11 tablas de personal y la rellena donde hay UNA empresa,
+# cambia la clave de lab_centro_local y la política de 18 tablas de personal. Desde la rama, solo en ROLLBACK.
+# Su prueba (ROLLBACK): lo que ve cada persona con y sin límite de empresas, lo que no puede escribir, el alta sin empresa, la empresa de otra
+# cuenta, el cambio de empresa de un trabajador, la nómina sin casar, el mismo centro y el mismo NIF en dos empresas, y la vuelta atrás.
+supabase/migrations/20261226T2300_a7r6lw_lse1a_trabajador_por_empresa.sql
+supabase/staging/sql/20261226_a7r6lw_lse1a_empresa_prueba.sql

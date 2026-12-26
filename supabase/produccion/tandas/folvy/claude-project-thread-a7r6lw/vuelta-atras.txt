@@ -1,0 +1,5 @@
+# LSE1a · vuelta atrás: cada función vuelve a su texto de antes, las políticas a las de antes, y se quitan los disparadores, las funciones
+# nuevas y las columnas company_id. Se pierde la empresa de cada trabajador (el relleno se repite al volver a aplicar). Si dos empresas
+# tomaron el mismo nombre de centro en lab_centro_local, PARA sin tocar nada.
+supabase/vuelta-atras/20261226T2300_a7r6lw_lse1a_trabajador_por_empresa.down.sql
+cuenta: scripts/conta/produccion/cuentas/lse1a-trabajador-por-empresa.sql
