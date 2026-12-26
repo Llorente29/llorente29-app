@@ -8,6 +8,10 @@ import { beforeEach, describe, expect, it } from 'vitest'
 
 type Row = Record<string, unknown>
 
+const LOC_A = '00000000-0000-4000-8000-00000000000a'
+const LOC_A2 = '00000000-0000-4000-8000-0000000000a2'
+const LOC_B = '00000000-0000-4000-8000-00000000000b'
+
 const DIR = path.resolve(__dirname, '../../../supabase/functions/manage-employee')
 
 let db: Record<string, Row[]>
@@ -42,7 +46,7 @@ function from(table: string) {
     delete: () => ((op = 'delete'), q),
     eq: (c: string, v: unknown) => (filters.push((r) => r[c] === v), q),
     neq: (c: string, v: unknown) => (filters.push((r) => r[c] !== v), q),
-    in: (c: string, v: unknown[]) => (filters.push((r) => v.includes(r[c])), q),
+    in: (c: string, v: unknown[]) => (filters.push((r) => v.map(String).join(',').split(',').includes(String(r[c]))), q),
     limit: (n: number) => ((max = n), q),
     maybeSingle: async () => one(),
     single: async () => one(),
@@ -126,7 +130,7 @@ beforeEach(() => {
   db = {
     employees: [employee('e-own', 'A', 'own'), employee('e-other', 'B', 'other'), employee('e-new', 'A', null)],
     user_profiles: [profile('boss', 'A', null, 'admin'), profile('u-own', 'A', 'e-own'), profile('u-other', 'B', 'e-other')],
-    locations: [{ id: 'loc-a', account_id: 'A' }, { id: 'loc-b', account_id: 'B' }],
+    locations: [{ id: LOC_A, account_id: 'A' }, { id: LOC_A2, account_id: 'A' }, { id: LOC_B, account_id: 'B' }],
     platform_admins: [],
     manager_locations: [],
     manager_permissions: [],
@@ -190,18 +194,35 @@ describe('manage-employee · solo lo de la cuenta de quien llama', () => {
     ({ action: 'create', employee: { name: 'N', username: 'nuevo', password: 'secreto1', ...extra } })
 
   it.each([
-    { locationId: 'loc-b' },
-    { assignedLocations: ['loc-a', 'loc-b'] },
-    { role: 'manager', locationId: 'loc-a', managerLocationIds: ['loc-b'] },
+    { locationId: LOC_B },
+    { assignedLocations: [LOC_A, LOC_B] },
+    { role: 'manager', locationId: LOC_A, managerLocationIds: [LOC_B] },
   ])('create con un local de otra cuenta: 403 y no crea nada (%o)', async (extra) => {
     const before = JSON.stringify([db, authUsers])
     expect((await call(create(extra))).status).toBe(403)
     expect(JSON.stringify([db, authUsers])).toBe(before)
   })
 
+  it.each([
+    { assignedLocations: [[LOC_A, LOC_A2]], managerLocationIds: [LOC_B], role: 'manager' },
+    { locationId: LOC_B, managerLocationIds: [[LOC_A, LOC_A2]] },
+    { locationId: `${LOC_A},${LOC_A2}` },
+  ])('create no deja colar un local ajeno dentro de una lista o un texto (%o)', async (extra) => {
+    const before = JSON.stringify([db, authUsers])
+    expect((await call(create(extra))).status).toBe(400)
+    expect(JSON.stringify([db, authUsers])).toBe(before)
+  })
+
+  it.each(['set_password', 'generate_access_link', 'reactivate'])('%s: con el acceso limitado, solo sobre trabajadores', async (action) => {
+    limited = true
+    db.user_profiles[1].role = 'manager'
+    expect((await call({ action, employeeId: 'e-own', password: 'secreto1' })).status).toBe(403)
+    expect(authCalls).toEqual([])
+  })
+
   it('create: queda en la cuenta abierta y los permisos, en el perfil recién creado', async () => {
     const res = await call(create({
-      role: 'manager', locationId: 'loc-a', managerLocationIds: ['loc-a'],
+      role: 'manager', locationId: LOC_A, managerLocationIds: [LOC_A],
       managerPermissions: { user_profile_id: 'p-u-other-B', can_x: true },
     }))
     expect(res.status).toBe(200)
@@ -212,11 +233,11 @@ describe('manage-employee · solo lo de la cuenta de quien llama', () => {
   it('con el acceso limitado no se crea un responsable de local, ni queda un alta que no ve', async () => {
     limited = true
     const before = JSON.stringify([db, authUsers])
-    expect((await call(create({ role: 'manager', managerLocationIds: ['loc-a'] }))).status).toBe(403)
-    expect((await call({ action: 'grant_access', employeeId: 'e-new', username: 'nuevo', password: 'secreto1', role: 'manager', managerLocationIds: ['loc-a'] })).status).toBe(403)
+    expect((await call(create({ role: 'manager', managerLocationIds: [LOC_A] }))).status).toBe(403)
+    expect((await call({ action: 'grant_access', employeeId: 'e-new', username: 'nuevo', password: 'secreto1', role: 'manager', managerLocationIds: [LOC_A] })).status).toBe(403)
     expect(JSON.stringify([db, authUsers])).toBe(before)
     visible = () => false
-    expect((await call(create({ locationId: 'loc-a' }))).status).toBe(403)
+    expect((await call(create({ locationId: LOC_A }))).status).toBe(403)
     expect(db.employees).toHaveLength(3)
     expect(db.user_profiles).toHaveLength(3)
   })

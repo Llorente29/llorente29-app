@@ -21,6 +21,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
   checkOwnCredentials,
   checkOwnLocations,
+  checkTargetRole,
   isLimitedCaller,
   isPlatformAdmin,
   loadOwnEmployee,
@@ -500,6 +501,11 @@ async function handleReactivate(admin: any, caller: any, payload: Payload, actor
   if (!link.ok) return errorResponse(link.error, link.status);
   const { profile } = link;
 
+  if (profile) {
+    const allowed = await checkTargetRole(caller, profile.role);
+    if (!allowed.ok) return errorResponse(allowed.error, allowed.status);
+  }
+
   const { error: empErr } = await admin
     .from("employees")
     .update({ active: true })
@@ -555,13 +561,14 @@ async function handleDeletePermanent(admin: any, caller: any, payload: Payload, 
   if (empErr) return errorResponse(`Employee delete failed: ${empErr.message}`, 500);
 
   if (auth_user_id) {
-    const { data: otherProfiles } = await admin
+    const { data: otherProfiles, error: otherErr } = await admin
       .from("user_profiles")
       .select("id")
       .eq("user_id", auth_user_id)
       .limit(1);
 
-    if ((!otherProfiles || otherProfiles.length === 0) && !(await isPlatformAdmin(admin, auth_user_id))) {
+    // Ante un error de la consulta, no se borra el usuario.
+    if (!otherErr && (otherProfiles?.length ?? 0) === 0 && !(await isPlatformAdmin(admin, auth_user_id))) {
       const { error: authErr } = await admin.auth.admin.deleteUser(auth_user_id);
       if (authErr) console.error("Auth delete error:", authErr);
     }
@@ -606,6 +613,8 @@ async function handleSetPassword(admin: any, caller: any, payload: Payload, acto
   if (!profile?.user_id) {
     return errorResponse("El empleado no tiene cuenta de acceso", 404);
   }
+  const allowed = await checkTargetRole(caller, profile.role);
+  if (!allowed.ok) return errorResponse(allowed.error, allowed.status);
   const mine = await checkOwnCredentials(admin, profile.user_id, accountId,
     employee.username ? syntheticEmailFor(employee.username) : null);
   if (!mine.ok) return errorResponse(mine.error, mine.status);
@@ -840,6 +849,8 @@ async function handleGenerateAccessLink(admin: any, caller: any, payload: Payloa
   if (!profile?.user_id) {
     return errorResponse("El empleado no tiene cuenta de acceso", 404);
   }
+  const allowed = await checkTargetRole(caller, profile.role);
+  if (!allowed.ok) return errorResponse(allowed.error, allowed.status);
   const mine = await checkOwnCredentials(admin, profile.user_id, accountId, syntheticEmailFor(employee.username));
   if (!mine.ok) return errorResponse(mine.error, mine.status);
 

@@ -49,10 +49,10 @@ export async function loadOwnEmployee(admin: any, caller: any, employeeId: unkno
 // El perfil de ese trabajador EN ESTA cuenta.
 // deno-lint-ignore no-explicit-any
 export async function loadOwnProfile(admin: any, employeeId: string, accountId: string):
-  Promise<{ ok: true; profile: { id: string; user_id: string } | null } | Refusal> {
+  Promise<{ ok: true; profile: { id: string; user_id: string; role: string } | null } | Refusal> {
   const { data, error } = await admin
     .from("user_profiles")
-    .select("id, user_id")
+    .select("id, user_id, role")
     .eq("employee_id", employeeId)
     .eq("account_id", accountId)
     .maybeSingle();
@@ -66,6 +66,14 @@ export async function isPlatformAdmin(admin: any, userId: string): Promise<boole
     .from("platform_admins").select("user_id").eq("user_id", userId).eq("active", true).limit(1);
   // Ante la duda, sí: protege.
   return !!error || (data?.length ?? 0) > 0;
+}
+
+// Quien tiene el acceso limitado no entra como alguien que no lo tiene: solo
+// gestiona el acceso de trabajadores.
+// deno-lint-ignore no-explicit-any
+export async function checkTargetRole(caller: any, role: string): Promise<{ ok: true } | Refusal> {
+  if (role === "worker" || !(await isLimitedCaller(caller))) return { ok: true };
+  return { ok: false, status: 403, error: "Con tu acceso limitado solo puedes gestionar el acceso de trabajadores" };
 }
 
 // La contraseña y el enlace de entrada valen para TODO lo que ese usuario puede
@@ -92,15 +100,24 @@ export async function checkOwnCredentials(admin: any, userId: string, accountId:
   return { ok: true };
 }
 
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 // Todos los locales que llegan del cliente tienen que ser de la cuenta.
 // deno-lint-ignore no-explicit-any
 export async function checkOwnLocations(admin: any, ids: unknown[], accountId: string):
   Promise<{ ok: true } | Refusal> {
-  const wanted = [...new Set(ids.filter((id) => id !== undefined && id !== null && id !== ""))];
+  const given = ids.filter((id) => id !== undefined && id !== null && id !== "");
+  // Solo textos con forma de identificador: `.in()` pasa a texto lo que le den y
+  // una lista anidada contaría como uno y traería varias filas.
+  if (!given.every((id) => typeof id === "string" && UUID.test(id))) {
+    return { ok: false, status: 400, error: "Local no válido" };
+  }
+  const wanted = [...new Set((given as string[]).map((id) => id.toLowerCase()))];
   if (wanted.length === 0) return { ok: true };
   const { data, error } = await admin.from("locations").select("id").eq("account_id", accountId).in("id", wanted);
   if (error) return failed("Location fetch error", error.message);
-  if ((data?.length ?? 0) !== wanted.length) return { ok: false, status: 403, error: "Hay un local que no es de esta cuenta" };
+  const own = new Set((data ?? []).map((l: { id: string }) => l.id.toLowerCase()));
+  if (!wanted.every((id) => own.has(id))) return { ok: false, status: 403, error: "Hay un local que no es de esta cuenta" };
   return { ok: true };
 }
 
