@@ -11,7 +11,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApp } from '@/context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Boton, Chip, Tarjeta } from '@/modules/conta/diseno'
 import AccesoTrabajadorPanel from '@/components/personal/AccesoTrabajadorPanel'
 import { supabase } from '@/lib/supabase'
@@ -34,7 +34,7 @@ function direccionDeEntrada(): string {
 }
 
 export default function PortalEmpleadoPage() {
-  const { staff, locations, activeAccountId } = useApp()
+  const { staff, locations, activeAccountId } = useAppLaboral()
   const navigate = useNavigate()
   const [usuarios, setUsuarios] = useState<Map<string, string | null> | null>(null)
   const [error, setError] = useState('')

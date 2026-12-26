@@ -22,6 +22,7 @@ export interface CreateEmployeeInput {
   department?: string
   contractType?: string
   locationId?: string
+  companyId?: string // LSE1b: la empresa abierta en Sumied
   assignedLocations?: string[]
   weeklyHours?: number
   salary?: number

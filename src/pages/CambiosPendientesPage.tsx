@@ -12,7 +12,7 @@ import {
   RefreshCw,
   ArrowRight,
 } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Card } from '../components/ui'
 import type { ShiftSwapRequest, SwapStatus } from '../types/shiftSwap'
 import {
@@ -34,8 +34,9 @@ function shortDate(iso: string): string {
 }
 
 export default function CambiosPendientesPage() {
-  const { staff, locations } = useApp()
-  const [swaps, setSwaps] = useState<ShiftSwapRequest[]>([])
+  const { staff, locations, esDeAqui } = useAppLaboral()
+  const [swapsDeLaCuenta, setSwaps] = useState<ShiftSwapRequest[]>([])
+  const swaps = useMemo(() => swapsDeLaCuenta.filter((x) => esDeAqui(x.requesterId)), [swapsDeLaCuenta, esDeAqui])
   const [templates, setTemplates] = useState<ShiftTemplate[]>([])
   const [loading, setLoading] = useState(true)
   const [filter, setFilter] = useState<FilterTab>('pendientes')

@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { rutaFichaPersona } from '@/config/navegacion'
 import PermisosLaboralTarjeta from '@/modules/conta/laboral/permisos/PermisosLaboralTarjeta'
 import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { useLocationScope } from '@/modules/multitenancy/hooks/useLocationScope'
 import { Button, Input, Select, Textarea, Badge, Card, Tabs, Modal, Label, Alert } from '../components/ui'
 import type { Employee, ClockEntry, WeeklySchedule } from '../types'
@@ -128,7 +129,7 @@ function findCorrectionTarget(
 
 export default function StaffPage() {
   const voc = useProductoLaboral()
-  const { staff, locations, createEmployee, saveEmployee, removeEmployee, gestoriaConfig, activeAccountId, userProfile, addClockEntry, roleInActiveAccount } = useApp()
+  const { staff, locations, createEmployee, saveEmployee, removeEmployee, gestoriaConfig, activeAccountId, userProfile, addClockEntry, roleInActiveAccount } = useAppLaboral()
   const [mainTab, setMainTab] = useState<'insights' | 'list'>(voc.hosteleria ? 'insights' : 'list')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   // N1 · PR 2 (02/11): en Sumied, pulsar una persona abre su ficha nueva; la de

@@ -46,6 +46,28 @@ export async function loadOwnEmployee(admin: any, caller: any, employeeId: unkno
   return { ok: true, employee };
 }
 
+// LSE1b: la empresa que manda el cliente es de la cuenta abierta y quien llama la
+// ve. Con acceso limitado y varias empresas, además, hay que mandarla: si no, se
+// crearía a alguien que luego no ve.
+// deno-lint-ignore no-explicit-any
+export async function checkOwnCompany(admin: any, caller: any, companyId: unknown, accountId: string, limited: boolean):
+  Promise<{ ok: true } | Refusal> {
+  if (companyId === undefined || companyId === null || companyId === "") {
+    if (!limited) return { ok: true };
+    const { data, error } = await admin.from("company").select("id").eq("account_id", accountId).eq("is_active", true).limit(2);
+    if (error) return failed("Company fetch error", error.message);
+    return (data?.length ?? 0) > 1 ? { ok: false, status: 400, error: "Falta la empresa del trabajador" } : { ok: true };
+  }
+  const no: Refusal = { ok: false, status: 403, error: "No tienes acceso a esa empresa" };
+  if (typeof companyId !== "string") return no;
+  const { data, error } = await admin.from("company").select("id").eq("id", companyId).eq("account_id", accountId).maybeSingle();
+  if (error) return failed("Company fetch error", error.message);
+  if (!data) return no;
+  const { data: visible, error: seeErr } = await caller.rpc("_acc_ve_empresa", { p_company: companyId });
+  if (seeErr) return failed("Permission check error", seeErr.message);
+  return visible === true ? { ok: true } : no;
+}
+
 // El perfil de ese trabajador EN ESTA cuenta.
 // deno-lint-ignore no-explicit-any
 export async function loadOwnProfile(admin: any, employeeId: string, accountId: string):

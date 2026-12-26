@@ -13,12 +13,14 @@ import { useState } from 'react'
 import { useApp } from '@/context/AppContext'
 import { Boton, Dialogo } from '@/modules/conta/diseno'
 import { createEmployeeWithAccount } from '@/services/employeeAuthService'
+import { useProductoLaboral } from './productoLaboral'
 import { contrasenaDeAlta, dniLimpio, errorDeAlta, usuarioDeAlta, type DatosAlta } from './altaCorta'
 
 const hoy = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
 
 export default function AltaCorta({ alCerrar, alCrear }: { alCerrar: () => void; alCrear: (id: string) => void }) {
   const { locations, refreshStaff } = useApp()
+  const { empresaId } = useProductoLaboral()
   const abiertos = locations.filter((l) => l.active)
   const [d, setD] = useState<DatosAlta>({
     nombre: '', dni: '', telefono: '', correo: '', puesto: '', centroId: abiertos.length === 1 ? abiertos[0].id : '', jornada: '40', fecha: hoy(),
@@ -46,6 +48,7 @@ export default function AltaCorta({ alCerrar, alCrear }: { alCerrar: () => void;
           phone: d.telefono.replace(/[\s().-]/g, '') || undefined,
           position: d.puesto.trim() || undefined,
           locationId: d.centroId,
+          companyId: empresaId ?? undefined,
           weeklyHours: Number(d.jornada.trim().replace(',', '.')),
           startDate: d.fecha,
         })

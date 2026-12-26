@@ -21,6 +21,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
   checkOwnCredentials,
   checkOwnLocations,
+  checkOwnCompany,
   checkTargetRole,
   isLimitedCaller,
   isPlatformAdmin,
@@ -45,6 +46,7 @@ interface EmployeeData {
   department?: string;
   contractType?: string;
   locationId?: string;
+  companyId?: string; // LSE1b: la empresa abierta en Sumied (la base comprueba que sea de la cuenta).
   assignedLocations?: string[];
   weeklyHours?: number;
   salary?: number;
@@ -284,6 +286,9 @@ async function handleCreate(admin: any, caller: any, payload: Payload, actorUser
     return errorResponse("Con tu acceso limitado no puedes crear un responsable de local", 403);
   }
 
+  const company = await checkOwnCompany(admin, caller, emp.companyId, accountId, limited);
+  if (!company.ok) return errorResponse(company.error, company.status);
+
   // 1) Comprobar unicidad del username a nivel de tabla employees (índice único parcial).
   const { data: existingByUsername } = await admin
     .from("employees")
@@ -334,6 +339,7 @@ async function handleCreate(admin: any, caller: any, payload: Payload, actorUser
     department: emp.department || null,
     contract_type: emp.contractType || null,
     location_id: emp.locationId || null,
+    ...(emp.companyId ? { company_id: emp.companyId } : {}),
     assigned_locations: emp.assignedLocations || null,
     weekly_hours: emp.weeklyHours || null,
     salary: emp.salary || null,

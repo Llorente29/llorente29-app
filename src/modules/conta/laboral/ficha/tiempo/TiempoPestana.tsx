@@ -10,7 +10,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
-import { useApp } from '@/context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Boton, BotonEnlace, Chip, Tarjeta } from '@/modules/conta/diseno'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { diaMadrid, horasYMinutos, type MarcaJornada } from '@/modules/personal/laboral/calculoJornada'
@@ -31,7 +31,7 @@ const aMarcas = (d: DatosInforme | null): MarcaJornada[] =>
 /** `hueco`: la fila del título de la ficha, donde va el botón del PDF (maqueta 10). */
 export default function TiempoPestana({ ficha, hueco }: { ficha: Ficha; hueco?: HTMLElement | null }) {
   const p = ficha.persona
-  const { staff, locations, activeAccountId } = useApp()
+  const { staff, locations, activeAccountId } = useAppLaboral()
   const ahora = useMemo(() => new Date(), [])
   const hoy = diaMadrid(ahora.toISOString())
   const meses = ultimosMeses(hoy, 3)

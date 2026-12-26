@@ -13,7 +13,7 @@
 
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { useApp } from '@/context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Boton, Chip, Tarjeta } from '@/modules/conta/diseno'
 import { leerFueraDelRadio, metros, DIAS_FUERA_DEL_RADIO } from '@/services/fueraDelRadioService'
 import { correccionesEnDesacuerdo, jornadasParaRevisar, type JornadaParaRevisar } from './registroJornadaServicio'
@@ -43,7 +43,7 @@ const TIPO: Record<string, string> = { entrada: 'entrada', salida: 'salida', pau
  * desaparecer (`siempre`), porque se abre a propósito (regla 7).
  */
 export default function ParaRevisar({ alCorregir, siempre = false }: { alCorregir?: (j: JornadaParaRevisar) => void; siempre?: boolean } = {}) {
-  const { activeAccountId, staff, locations } = useApp()
+  const { activeAccountId, staff, locations, esDeAqui } = useAppLaboral()
   const navigate = useNavigate()
   const voc = useProductoLaboral()
   const [casos, setCasos] = useState<Caso[] | null>(null)
@@ -64,7 +64,7 @@ export default function ParaRevisar({ alCorregir, siempre = false }: { alCorregi
           correccionesEnDesacuerdo(activeAccountId),
         ])
         const lista: Caso[] = []
-        for (const j of jornadas) {
+        for (const j of jornadas.filter((x) => esDeAqui(x.employeeId))) {
           const dia = diaMadrid(j.entrada)
           const quien = nombre.get(j.employeeId) ?? j.nombre
           lista.push(j.tipo === 'larga'
@@ -95,7 +95,7 @@ export default function ParaRevisar({ alCorregir, siempre = false }: { alCorregi
             })
           }
         }
-        for (const c of desacuerdos) {
+        for (const c of desacuerdos.filter((x) => esDeAqui(x.employeeId))) {
           const hora = c.horaDespues ?? c.horaAntes
           const dia = hora ? diaMadrid(hora) : diaMadrid(c.cuando)
           lista.push({

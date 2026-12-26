@@ -5,12 +5,12 @@
 // dio y cuándo. Se da y se quita en la ficha de cada persona, «Más acciones».
 
 import { useEffect, useState } from 'react'
-import { useApp } from '@/context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Chip, Tarjeta } from '@/modules/conta/diseno'
 import { filasDePermiso, leerPermisos, QUE_VE, type FilaPermiso } from './permisosLaboral'
 
 export default function PermisosLaboralTarjeta() {
-  const { activeAccountId, staff } = useApp()
+  const { activeAccountId, staff } = useAppLaboral()
   const [filas, setFilas] = useState<FilaPermiso[] | null>(null)
   const [error, setError] = useState('')
 

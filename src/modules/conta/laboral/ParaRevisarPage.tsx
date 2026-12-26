@@ -11,8 +11,8 @@
 // entrada con su motivo (las RPC del registro, que auditan). Cada botón dice
 // qué ha hecho o por qué no (regla 8).
 
-import { useCallback, useEffect, useState } from 'react'
-import { useApp } from '@/context/AppContext'
+import { useCallback, useEffect, useState, useMemo } from 'react'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Boton, Chip, Dialogo, Tarjeta } from '@/modules/conta/diseno'
 import ParaRevisar from '@/modules/personal/laboral/ParaRevisar'
 import { diaMadrid, fechaLarga, horaMadrid } from '@/modules/personal/laboral/calculoJornada'
@@ -27,7 +27,7 @@ type Accion = 'salida' | 'entrada'
 function Corregir({ j, nombre, alCerrar, alHacer }: {
   j: JornadaParaRevisar; nombre: string; alCerrar: () => void; alHacer: (texto: string) => void
 }) {
-  const { userProfile } = useApp()
+  const { userProfile } = useAppLaboral()
   const [accion, setAccion] = useState<Accion>('salida')
   const dia0 = diaMadrid(j.entrada)
   const [dia, setDia] = useState(dia0)
@@ -82,8 +82,9 @@ function Corregir({ j, nombre, alCerrar, alHacer }: {
 }
 
 function Peticiones({ alHacer, vuelta }: { alHacer: (texto: string) => void; vuelta: number }) {
-  const { staff, userProfile } = useApp()
-  const [lista, setLista] = useState<ClockCorrectionRequest[] | null>(null)
+  const { staff, userProfile, esDeAqui } = useAppLaboral()
+  const [deLaCuenta, setLista] = useState<ClockCorrectionRequest[] | null>(null)
+  const lista = useMemo(() => deLaCuenta?.filter((x) => esDeAqui(x.employeeId)) ?? null, [deLaCuenta, esDeAqui])
   const [error, setError] = useState('')
   const [ocupada, setOcupada] = useState<string | null>(null)
   const nombre = useCallback((id: string) => staff.find((e) => e.id === id)?.name ?? 'Persona', [staff])
@@ -136,7 +137,7 @@ function Peticiones({ alHacer, vuelta }: { alHacer: (texto: string) => void; vue
 }
 
 export default function ParaRevisarPage() {
-  const { staff, refreshStaff } = useApp()
+  const { staff, refreshStaff } = useAppLaboral()
   const [jornada, setJornada] = useState<JornadaParaRevisar | null>(null)
   const [hecho, setHecho] = useState('')
   const [vuelta, setVuelta] = useState(0)

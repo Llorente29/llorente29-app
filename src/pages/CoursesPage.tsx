@@ -18,7 +18,7 @@ import {
   Image as ImageIcon, Clock, ChefHat, Truck, UtensilsCrossed, Leaf, FolderOpen,
   Send, Sparkles,
 } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { supabase } from '../lib/supabase'
 import { Button, Input, Select, Textarea, Badge, Card, Tabs, Modal, Label, Alert } from '../components/ui'
 import * as coursesService from '../services/coursesService'
@@ -111,7 +111,7 @@ const CATEGORY_BG: Record<CourseCategory | 'sin_categoria', string> = {
 
 export default function CoursesPage() {
   const voc = useProductoLaboral()
-  const { activeAccountId, staff, locations } = useApp()
+  const { activeAccountId, staff, locations } = useAppLaboral()
   const [courses, setCourses] = useState<Course[]>([])
   const [businessType, setBusinessType] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -123,6 +123,7 @@ export default function CoursesPage() {
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({})
   const [view, setView] = useState<'catalogo' | 'calendario'>('catalogo')
   const [showCampaign, setShowCampaign] = useState(false)
+  const { unaEmpresa } = useProductoLaboral()
   const [previewCourseId, setPreviewCourseId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -228,7 +229,8 @@ export default function CoursesPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          <Button variant="outline" onClick={() => setShowCampaign(true)}><Users2 size={16} /> Liberar fase a un grupo</Button>
+          {/* LSE1b: la campaña libera por puesto o centro en toda la cuenta; con varias empresas no se ofrece. */}
+          {unaEmpresa && <Button variant="outline" onClick={() => setShowCampaign(true)}><Users2 size={16} /> Liberar fase a un grupo</Button>}
           <Button onClick={() => setShowCreate(true)}><Plus size={16} /> Nuevo curso</Button>
         </div>
       </div>
@@ -1475,7 +1477,9 @@ function AsignarTab({ course, accountId, staff, locations }: {
   course: Course; accountId: string; staff: Employee[]; locations: Location[]
 }) {
   const voc = useProductoLaboral()
-  const [assignments, setAssignments] = useState<CourseAssignment[]>([])
+  const [assignmentsDeLaCuenta, setAssignments] = useState<CourseAssignment[]>([])
+  const { esDeAqui } = useAppLaboral()
+  const assignments = assignmentsDeLaCuenta.filter(a => !a.employeeId || esDeAqui(a.employeeId))
   const [matrix, setMatrix] = useState<TrainingComplianceRow[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -1611,8 +1615,9 @@ function AsignarTab({ course, accountId, staff, locations }: {
             <Label>Destino</Label>
             <Select value={targetType} onChange={e => { setTargetType(e.target.value as typeof targetType); setDuplicateOf(null) }}>
               <option value="empleado">Un empleado</option>
-              <option value="puesto">Todo un puesto</option>
-              <option value="local">Todo un {voc.local}</option>
+              {/* LSE1b: puesto y centro alcanzan a toda la cuenta: con varias empresas, solo persona a persona. */}
+              {voc.unaEmpresa && <option value="puesto">Todo un puesto</option>}
+              {voc.unaEmpresa && <option value="local">Todo un {voc.local}</option>}
             </Select>
           </div>
           <div>
@@ -1751,7 +1756,7 @@ function useSimpleToast() {
 
 function SeguimientoTab({ course, staff }: { course: Course; staff: Employee[] }) {
   const voc = useProductoLaboral()
-  const { activeAccount } = useApp()
+  const { activeAccount } = useAppLaboral()
   const navigate = useNavigate()
   const [rows, setRows] = useState<TrackingRow[]>([])
   const [signatures, setSignatures] = useState<CourseSignatureRow[]>([])

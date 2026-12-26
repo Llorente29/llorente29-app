@@ -10,7 +10,7 @@
 // agrupa por empleado, nunca una lista plana.
 
 import { useEffect, useMemo, useState } from 'react'
-import { useApp } from '@/context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Card, Badge, Select } from '@/components/ui'
 import {
   getTrainingGaps, getTrainingComplianceMatrix,
@@ -31,7 +31,7 @@ function fmtDate(iso: string | null): string {
 }
 
 export default function TrainingCalendarView() {
-  const { activeAccountId, staff, locations } = useApp()
+  const { activeAccountId, staff, locations, esDeAqui } = useAppLaboral()
   const [gaps, setGaps] = useState<TrainingGap[]>([])
   const [matrix, setMatrix] = useState<TrainingComplianceRow[]>([])
   const [formations, setFormations] = useState<Formation[]>([])
@@ -63,6 +63,7 @@ export default function TrainingCalendarView() {
   const positions = useMemo(() => [...new Set(staff.map(e => e.position).filter(Boolean))].sort(), [staff])
 
   function passesFilter(employeeId: string): boolean {
+    if (!esDeAqui(employeeId)) return false // LSE1b: de otra empresa de la cuenta
     const emp = empById.get(employeeId)
     if (!emp) return true // sin ficha resuelta (raro) -> no lo escondemos por error de cruce
     if (locationFilter !== 'todas' && emp.locationId !== locationFilter) return false
