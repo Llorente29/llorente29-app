@@ -1,5 +1,6 @@
 -- supabase/migrations/20261226T2100_3b4gtr_alta_del_cliente_ganado.sql
 -- cambia: public.conta_crm_presupuesto_preparar_lineas · prueba: supabase/staging/sql/20261226_3b4gtr_alta_del_cliente_ganado_prueba.sql
+-- cambia: public.conta_crm_presupuesto · prueba: supabase/staging/sql/20261226_3b4gtr_alta_del_cliente_ganado_prueba.sql
 --
 -- EL ALTA DEL CLIENTE GANADO (Julio, 26/12: «Sí: paga y luego se identifica»). Al aceptar o pagar un presupuesto se dan de alta solos el
 -- cliente, su identificación y sus tareas. La cuota se queda en espera: no existe para el cobro hasta que alguien del despacho da por buena la
