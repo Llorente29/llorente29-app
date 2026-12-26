@@ -1,0 +1,28 @@
+/* IVA1 · Por qué espera una factura (EsperaDeLaFactura.tsx) y el panel de «Por revisar» (PorRevisarPorMotivo.tsx). */
+.cx-espera { display: flex; align-items: center; gap: 10px; padding: 5px 10px; border: 1px solid #e9c46a; border-radius: 6px; background: #fdf1d8; color: #5a3600; font-size: 12.5px; line-height: 1.35; }
+.cx-espera[data-tono='bien'] { background: #eef5f1; border-color: #c9ddd2; color: #24503f; }
+.cx-espera p { flex: 1; min-width: 0; margin: 0; }
+.cx-espera > div { display: flex; flex-wrap: wrap; gap: 6px; flex-shrink: 0; }
+.cx-espera button { min-height: 24px; padding: 2px 10px; border: 1px solid currentColor; border-radius: 5px; background: #fff; color: inherit; font: inherit; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.cx-espera button:disabled { opacity: .55; cursor: default; }
+
+.cx-motivos-panel { margin: 0 0 12px; padding: 4px 14px; border: 1px solid var(--cx-linea); border-radius: 10px; background: var(--cx-blanco); }
+.cx-motivos-panel > p { margin: 8px 0; font-size: 13px; color: var(--cx-apoyo); }
+.cx-motivos-panel ul { list-style: none; margin: 0; padding: 0; max-height: 320px; overflow: auto; }
+.cx-motivos-panel li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; padding: 8px 0; border-top: 1px solid var(--cx-linea); font-size: 14px; }
+.cx-motivos-panel li > span { flex: 1; min-width: 220px; }
+.cx-motivos-panel li small { display: block; color: var(--cx-apoyo); font-size: 13px; }
+
+@media (max-width: 700px) {
+  .cx-espera { flex-direction: column; align-items: stretch; }
+  .cx-espera button { min-height: 44px; }
+}
+
+/* En la ficha del núcleo, encima del asiento: con la medida de las demás dudas. El motivo se lee entero, aunque baje a otra línea. */
+.kr-dudas .cx-espera { min-height: 21px; box-sizing: border-box; margin: 0 0 0 4px; width: 827px; max-width: 100%; padding: 1px 3px 1px 6px; border-radius: 0; font-size: 11.5px; line-height: 1.3; gap: 8px; }
+.kr-dudas .cx-espera button { min-height: 0; height: 17px; padding: 0 8px; border-radius: 3px; font-size: 11px; line-height: 1; }
+/* Con el diseño nuevo, una franja debajo de la barra de los datos, de lado a lado. */
+.kr-por-que-espera { flex-shrink: 0; }
+.kr-por-que-espera:empty { display: none; }
+.kr-por-que-espera .cx-espera { min-height: 30px; box-sizing: border-box; padding: 3px 12px; border-width: 0 0 1px; border-radius: 0; font-family: var(--pl-letra); }
+.kr-por-que-espera .cx-espera button { min-height: 0; height: 22px; padding: 0 9px; border-radius: 4px; font-size: 12px; line-height: 1; }

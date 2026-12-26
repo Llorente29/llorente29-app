@@ -68,7 +68,7 @@ const carril = (op: string, yo: string, cdir: string, job: string, extra: Record
 }
 const carpeta = () => { const d = mkdtempSync(join(tmpdir(), 'carril-')); vivos.push(d); return d }
 const leer = (cdir: string, f: string) => readFileSync(join(cdir, f), 'utf8').trim()
-const bpid = (cdir: string) => leer(cdir, 'guardian.log').split('\n').find((l) => l.startsWith('pid '))!.split(' ')[1]
+const bpid = (cdir: string) => leer(cdir, 'guardian.log').split('\n').find((l) => l.startsWith('pid '))?.split(' ')[1]
 const esperaMs = (ms: number) => new Promise((r) => setTimeout(r, ms))
 /** Como el 06/12: staging se cae y la conexión del guardián se va con él (su cerrojo, también). */
 function caeLaConexion(cdir: string) {
@@ -178,8 +178,10 @@ describe.skipIf(!listo)('el carril perdido (en un Postgres de verdad)', () => {
     expect(carril('coger', 'run 10 · trozo 3/3', a, '901').status).toBe(0)
     const antes = bpid(a)
     caeLaConexion(a)
-    for (let i = 0; i < 60 && bpid(a) === antes; i++) await esperaMs(100)
-    expect(bpid(a)).not.toBe(antes)
+    // Al rehacerlo, su registro empieza vacío: un instante sin «pid» no es el guardián nuevo.
+    const rehecho = () => { const p = bpid(a); return !!p && p !== antes }
+    for (let i = 0; i < 60 && !rehecho(); i++) await esperaMs(100)
+    expect(rehecho()).toBe(true)
     expect(sql(`select count(*) from pg_locks where locktype = 'advisory' and classid = 4203 and objid = 1 and granted and pid = ${bpid(a)}`)).toBe('1')
     const c = carril('comprobar', 'run 10 · trozo 3/3', a, '901')
     expect(c.status, c.salida).toBe(0)

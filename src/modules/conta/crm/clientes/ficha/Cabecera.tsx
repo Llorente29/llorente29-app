@@ -185,7 +185,7 @@ export function Cabecera({ ctx, personas = [], clave, desde, responsable, marcas
             )}
           </div>
         ) : telefono
-          ? <button type="button" className="f4-acceso" onClick={() => void abrirWhatsApp()} disabled={buscandoWa} title={`WhatsApp al ${telefono}: abre su conversación en la Bandeja`}><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></button>
+          ? <button type="button" className="f4-acceso" onClick={() => void abrirWhatsApp()} disabled={buscandoWa} title={`WhatsApp al ${telefono}: abre su conversación`}><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></button>
           : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene teléfono apuntado: no se le puede escribir por WhatsApp"><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></span>}
         {correo
           ? <a className="f4-acceso" href={`mailto:${correo}`} title={correo}><Mail size={16} aria-hidden /><span className="f4-acceso-et">Correo</span></a>

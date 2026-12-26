@@ -28,6 +28,9 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { AvisoHecho, Boton, FilaTrabajo } from '@/modules/conta/diseno'
 import { REVISAR } from '@/modules/conta/menu/datosMenu'
 import { useMenuNuevo } from '@/modules/conta/menu/preferencias'
+import { usePideAlCliente } from '@/modules/conta/crm/useCrmEnElMenu'
+import { PedirAlCliente } from '@/modules/conta/nexo/pedir/PedirAlCliente'
+import type { QuePedir } from '@/modules/conta/nexo/pedir/pedirCliente'
 import { clavePorRevisar } from '@/modules/conta/menu/usePorRevisar'
 import { aprobar, leerBandeja, type Quien } from '@/modules/conta/services/bandejaService'
 import {
@@ -419,6 +422,10 @@ function UnaAUna({ tipo, quitarFiltros, empresas, fuera, aprobar: aprobarEstos, 
     setQuery(p, { replace: true })
   }, [query, setQuery])
   const junta = useMenuNuevo()
+  const { accountId } = useCuentaConta()
+  const conNexo = usePideAlCliente()
+  // 26/12 · Lo que se le está pidiendo al cliente (con el diálogo abierto, las teclas de la lista no hacen nada).
+  const [pidiendo, setPidiendo] = useState<ItemBandeja | null>(null)
   const titulo = tipo ? NOMBRE_TIPO[tipo].titulo : 'Lo que espera tu sí'
   // 21/12 · En el móvil la cola va plegada: «‹ 3 de 12 ›» para moverse y «Ver la lista» para abrirla (bandeja.css).
   const [colaAbierta, setColaAbierta] = useState(false)
@@ -455,7 +462,7 @@ function UnaAUna({ tipo, quitarFiltros, empresas, fuera, aprobar: aprobarEstos, 
   // Flechas para moverse, A aprueba, C corrige (fuera de un campo).
   useEffect(() => {
     const alPulsar = (ev: KeyboardEvent) => {
-      if (ev.ctrlKey || ev.metaKey || ev.altKey || escribiendo(ev.target) || !actual) return
+      if (ev.ctrlKey || ev.metaKey || ev.altKey || escribiendo(ev.target) || !actual || pidiendo) return
       const i = lista.findIndex((x) => x.clave === actual.clave)
       if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') {
         const j = Math.min(lista.length - 1, Math.max(0, i + (ev.key === 'ArrowDown' ? 1 : -1)))
@@ -463,10 +470,11 @@ function UnaAUna({ tipo, quitarFiltros, empresas, fuera, aprobar: aprobarEstos, 
       } else if (ev.key === 'a' || ev.key === 'A') { ev.preventDefault(); aprobarYSiguiente() }
       else if (ev.key === 'c' || ev.key === 'C') { ev.preventDefault(); corregir(actual) }
       else if ((ev.key === 'x' || ev.key === 'X') && actual.deConfianza) { ev.preventDefault(); marcar(actual.clave, false) }
+      else if ((ev.key === 'p' || ev.key === 'P') && conNexo) { ev.preventDefault(); setPidiendo(actual) }
     }
     window.addEventListener('keydown', alPulsar)
     return () => window.removeEventListener('keydown', alPulsar)
-  }, [lista, actual, elegir, aprobarYSiguiente, corregir, marcar])
+  }, [lista, actual, elegir, aprobarYSiguiente, corregir, marcar, pidiendo, conNexo])
 
   if (!actual) {
     return (
@@ -557,11 +565,23 @@ function UnaAUna({ tipo, quitarFiltros, empresas, fuera, aprobar: aprobarEstos, 
             {VERBO[actual.tipo]} y siguiente
           </Boton>
           <Boton variante="secundario" tecla="C" atajo="C" onClick={() => corregir(actual)}>Corregir</Boton>
+          {conNexo && <Boton variante="secundario" tecla="P" atajo="P" data-prueba="bandeja-pedir" onClick={() => setPidiendo(actual)}>Pedírselo al cliente</Boton>}
         </div>
-        <p className="bj-nota bj-teclado">Con el teclado: flechas para moverte, A aprueba, X la marca, C abre su pantalla para corregir, M el asiento manual. Con Mayúsculas al marcar, todas las de en medio.</p>
+        <p className="bj-nota bj-teclado">Con el teclado: flechas para moverte, A aprueba, X la marca, C abre su pantalla para corregir,{conNexo ? ' P se lo pide al cliente,' : ''} M el asiento manual. Con Mayúsculas al marcar, todas las de en medio.</p>
       </div>
+      {pidiendo && accountId && (
+        <PedirAlCliente cuenta={accountId} empresaId={pidiendo.empresaId} empresa={pidiendo.empresaNombre} que={quePedir(pidiendo)} alCerrar={() => setPidiendo(null)} />
+      )}
     </section>
   )
+}
+
+/** Lo que se le cuenta al cliente de cada cosa: lo suyo, sin la cuenta ni el porqué de la propuesta. */
+function quePedir(x: ItemBandeja): QuePedir {
+  const f = x.fuente
+  if (f.tipo === 'recibidas') return { tipo: 'factura', proveedor: x.titulo, numero: f.fila.numero, importe: x.importe, fecha: x.fecha }
+  if (f.tipo === 'libros') return { tipo: 'apunte', concepto: x.titulo, importe: x.importe, fecha: x.fecha }
+  return { tipo: 'movimiento', concepto: f.movimiento.conceptoBanco || x.titulo, importe: x.importe, fecha: x.fecha }
 }
 
 function Documento({ x }: { x: ItemBandeja }) {

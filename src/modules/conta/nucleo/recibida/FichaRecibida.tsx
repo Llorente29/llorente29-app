@@ -120,6 +120,10 @@ import { colaRecibidasPiel } from '@/modules/conta/piel/recibidas/servicioLista'
 import '@/modules/conta/piel/recibidas/ficha.css'
 import { estadoDeLaRecibida } from '@/modules/conta/piel/marco'
 import { useEstadoDeVentana } from '../ventanas/contexto'
+// IVA1 · Por qué espera, con el botón que lo arregla: una pieza aparte, fácil de mover.
+import { useEspera } from '@/modules/conta/documentos/useEspera'
+import { EsperaDeLaFactura } from '@/modules/conta/documentos/EsperaDeLaFactura'
+import { faltaContestarIva } from '@/modules/conta/lib/esperaFactura'
 
 /**
  * K06 · El borrador de esta ficha: el de la ficha de hoy y la cuenta del pago con su fecha. null = lo que
@@ -495,6 +499,17 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
   const [propio, setPropio] = useState<{ k: string; a: Aviso | null } | null>(null)
   const aviso: Aviso | null = propio && propio.k === claveAviso ? propio.a : avisoDeAntes ? { tono: 'ok', texto: avisoDeAntes } : null
   const setAviso = (a: Aviso | null) => setPropio({ k: claveAviso, a })
+  // IVA1 · Por qué espera esta factura (lo que diría la pasada), y su arreglo.
+  const espera = useEspera({
+    invoiceId: !aMano && modo === 'escribir' && fac ? id : null, accountId: accountId ?? null, companyId: empresa ?? null,
+    proveedor: provId && prov ? { id: provId, nombre: prov.nombre ?? '' } : null,
+    cuenta: b.gastos.length === 1 ? b.gastos[0].cuenta.trim() || null : null,
+    quien: userName ?? null, vuelta, yaDicho: repetida || enCegid ? ['repetida'] : undefined,
+    alHacer: (texto, bien) => {
+      setAviso({ tono: bien ? 'ok' : 'mal', texto })
+      if (bien) { refrescarCuentasMenu(); setVuelta((v) => v + 1) }
+    },
+  })
   const [deshaciendo, setDeshaciendo] = useState(false)
   const deshacerSolo = async () => {
     if (!id || deshaciendo) return
@@ -639,6 +654,9 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
       setAviso({ tono: 'falta', texto: `La cuenta del pago «${textoPago.trim()}» no está elegida: elígela de la lista o vacía la casilla (pendiente de pagar). No he guardado nada.` }); return
     }
     if (leyendoPropuesta) { setAviso({ tono: 'falta', texto: 'Aún estoy leyendo la propuesta (la cuenta de gasto que propongo): vuelve a pulsar en un momento. No he guardado nada.' }); return }
+    // IVA1 · Con la pregunta del IVA sin contestar no se contabiliza: se contesta en un clic, en su franja.
+    const preguntaIva = aMano ? null : faltaContestarIva(espera.datos)
+    if (preguntaIva) { setAviso({ tono: 'falta', texto: `${preguntaIva} No he validado nada.` }); return }
     setGuardando(true); setAviso(null)
     try {
       if (aMano) { await guardarNueva(); return }
@@ -983,7 +1001,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
 
   // ── K11b · La ficha como ERP10 (maqueta nucleo_17a): lo que se calcula para pintarla ──
   // K13r · El % deducible: el propio de la factura; si no y con «Prorrata I.V.A.», el de la empresa; si no, el 100 %.
-  const pct = otrosL ? pctDeducibleDeLaFactura({ propio: otrosL.ivaDeduciblePropio, prorrata: otrosL.prorrata, prorrataEmpresa: prorrataEmpresa ?? null }) ?? 100 : 100
+  // IVA1 · Marcada «No se deduce» (0850), nada: todo su IVA va al gasto.
+  const pct = espera.datos?.noDeducible ? 0 : otrosL ? pctDeducibleDeLaFactura({ propio: otrosL.ivaDeduciblePropio, prorrata: otrosL.prorrata, prorrataEmpresa: prorrataEmpresa ?? null }) ?? 100 : 100
   const textoProrrata = otrosL?.prorrata === null ? 'La prorrata llega con la tanda de la K13r'
     : prorrataEmpresa === null || prorrataEmpresa === undefined ? 'Tu empresa no tiene prorrata (Definiciones › Parámetros): marcarla no cambia nada'
       : otrosL?.ivaDeduciblePropio !== null && otrosL?.ivaDeduciblePropio !== undefined ? `Manda su propio % deducible (${textoPorcentaje(otrosL.ivaDeduciblePropio)} %), no la prorrata del ${textoPorcentaje(prorrataEmpresa)} %`
@@ -1120,6 +1139,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
             />
             {/* E2 · Lo que falta, entero (no cortado en la barra): debajo, y su casilla en ámbar. */}
             {aviso && aviso.tono !== 'ok' && <p className="kr-falta-linea" role="alert" data-prueba="falta-linea">{aviso.texto}</p>}
+            {/* IVA1 · Con el diseño nuevo, por qué espera va en una franja debajo de la barra de los datos; en el de antes, con las dudas. */}
+            {piel && <div className="kr-por-que-espera"><EsperaDeLaFactura espera={espera} /></div>}
             {confirmarDoc?.de === invoiceId && (
               <div data-prueba="confirmar-documento"><Duda fuerte="Confirma." texto={<>{docAccion?.que === 'cambiar_contabilizada' ? docAccion.confirmar : ''} El nuevo: «{confirmarDoc.file.name}». El asiento no cambia.</>}
                 principal={{ texto: 'Cambiarlo', hacer: () => void cambiarYa(confirmarDoc.file) }}
@@ -1595,6 +1616,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               {/* ── Abajo: la duda (solo si la hay, en una línea) y la visualización del asiento, hasta abajo ── */}
               <div className="kr-abajo">
                 <div className="kr-dudas">
+                  {!piel && !nuevo && <EsperaDeLaFactura espera={espera} />}
                   {nuevo && (
                     <div className="kf-duda" role="group" aria-label="Nuevo proveedor" data-prueba="nuevo-proveedor-abierto">
                       <p>{nuevo.repetido ? <span data-prueba="nif-repetido" role="alert"><strong>Mira esto ·</strong> {nuevo.fallo ?? textoNifRepetido(nuevo.repetido.name)}{nuevo.repetido.id && <> <Link className="kf-enlace" to={rutaFichaProveedor(nuevo.repetido.id)}>Abrirlo</Link></>}</span>

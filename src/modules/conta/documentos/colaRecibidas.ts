@@ -8,6 +8,7 @@
 // los MISMOS filtros que la lista (filasDeLaLista). Si cuentan cosas distintas
 // (la barra suma «por revisar» y «por aclarar»), lo dice su etiqueta.
 
+import { conSuMotivo } from '@/modules/conta/services/apuntaSoloService'
 import { leerDocumentos, leerExtrasFacturas } from '@/modules/conta/services/documentosService'
 import { ventanaParaRevisar } from './documentos'
 import { colaDeFacturas, filasDeLaLista, filtrosDe, type Filtros } from './recibidas'
@@ -23,7 +24,7 @@ export async function colasRecibidas(accountId: string, companyId: string, desde
   const d = await leerDocumentos(companyId, desde, hasta)
   const ids = d.filas.filter((x) => x.tipo === 'factura').map((x) => x.id)
   const extras = await leerExtrasFacturas(accountId, ids).catch(() => new Map())
-  return filtros.map((f) => colaDeFacturas(filasDeLaLista(d.filas, extras, f)))
+  return Promise.all(filtros.map(async (f) => colaDeFacturas(filasDeLaLista(d.filas, await conSuMotivo(companyId, extras, f), f))))
 }
 
 /** Lo que cuenta la barra: las colas «Por revisar» y «Por aclarar» de serie (la lista sin filtros, últimos 12 meses). */

@@ -22,12 +22,14 @@ import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { diaDeHoy, horaEnMadrid, primerNombre, saludo } from '@/modules/conta/lib/inicio'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { leerHoyDespacho } from '@/modules/conta/services/hoyDespachoService'
+import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import { Boton } from '@/modules/conta/diseno'
 import {
   clientesConAlgo, estadoVencimiento, filasDeTrabajo, hechoDelDespacho, lineaDelDia, numeroEs, pluralEs, titular, vencimientos,
   type ClaveTrabajo, type EmpresaHoy,
 } from './hoyDespacho'
 import { RUTA } from './rutasHoy'
+import { useNexoPorEmpresa } from './useNexoPorEmpresa'
 import './hoy.css'
 
 const CLIENTES_A_LA_VISTA = 8
@@ -37,7 +39,7 @@ const CARGANDO = { estado: 'cargando' } as const
 type Carga = { estado: 'cargando' } | { estado: 'listo'; empresas: EmpresaHoy[] } | { estado: 'error'; texto: string }
 
 export default function HoyDespacho() {
-  const { userName } = useCuentaConta()
+  const { userName, accountId } = useCuentaConta()
   const { empresas, activa, elegir, cargando } = useEmpresas()
   const navegar = useNavigate()
   const hoy = hoyEnMadrid()
@@ -50,7 +52,7 @@ export default function HoyDespacho() {
   useEffect(() => {
     if (cargando) return
     let vivo = true
-    leerHoyDespacho(empresas.map((e) => ({ id: e.id, nombre: e.nombre })), hoy)
+    leerHoyDespacho(accountId, empresas.map((e) => ({ id: e.id, nombre: e.nombre })), hoy)
       .then((r) => { if (vivo) setLeido({ clave, carga: { estado: 'listo', empresas: r } }) })
       .catch((e: unknown) => { if (vivo) setLeido({ clave, carga: { estado: 'error', texto: e instanceof Error ? e.message : String(e) } }) })
     return () => { vivo = false }
@@ -58,6 +60,7 @@ export default function HoyDespacho() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clave, cargando])
 
+  const nexo = useNexoPorEmpresa(accountId)
   const datos = useMemo(() => {
     if (carga.estado !== 'listo') return null
     const filas = filasDeTrabajo(carga.empresas)
@@ -65,10 +68,10 @@ export default function HoyDespacho() {
       filas,
       porAprobar: filas.reduce((s, f) => s + f.numero, 0),
       hecho: hechoDelDespacho(carga.empresas),
-      clientes: clientesConAlgo(carga.empresas),
+      clientes: clientesConAlgo(carga.empresas, nexo.por),
       vence: vencimientos(carga.empresas, hoy),
     }
-  }, [carga, hoy])
+  }, [carga, hoy, nexo.por])
 
   /** Elige la empresa (si hace falta) y abre la pantalla. */
   const ir = (empresaId: string | null, ruta: string) => {
@@ -193,10 +196,11 @@ export default function HoyDespacho() {
           <h2 className="sh-caja-titulo" id="sh-clientes">Clientes que necesitan algo de ti</h2>
           {datos && <span className="sh-apoyo">{numeroEs(datos.clientes.enOrden)} de {numeroEs(empresas.length)} están en orden</span>}
         </div>
+        {nexo.fallo && <p className="sh-vacio" role="alert">No se ha podido leer lo de {MARCA_CRM.nombre}: aquí falta quién espera respuesta y las tareas vencidas.</p>}
         {!datos && <p className="sh-vacio">…</p>}
         {datos && datos.clientes.clientes.length === 0 && <p className="sh-vacio">Todos tus clientes están en orden.</p>}
         {datos && datos.clientes.clientes.length > 0 && (
-          <ClientesConAlgo clientes={datos.clientes.clientes} abrir={(id, clave) => navegar(rutaFichaCliente(id), { state: { siNo: clave } })} />
+          <ClientesConAlgo conNexo={nexo.conNexo} clientes={datos.clientes.clientes} abrir={(id, clave) => navegar(rutaFichaCliente(id), clave ? { state: { siNo: clave } } : undefined)} />
         )}
       </section>
     </div>
@@ -223,17 +227,18 @@ function Hecho({ n, que }: { n: number; que: string }) {
 }
 
 /** Regla 7: la pantalla no esconde filas; enseña las primeras y «Ver los N» abre el resto aquí mismo. */
-function ClientesConAlgo({ clientes, abrir }: { clientes: ReturnType<typeof clientesConAlgo>['clientes']; abrir: (id: string, clave: ClaveTrabajo) => void }) {
+function ClientesConAlgo({ conNexo, clientes, abrir }: { conNexo: boolean; clientes: ReturnType<typeof clientesConAlgo>['clientes']; abrir: (id: string, clave: ClaveTrabajo | null) => void }) {
   const [todos, setTodos] = useState(false)
   const vista = todos ? clientes : clientes.slice(0, CLIENTES_A_LA_VISTA)
   return (
     <>
       <table className="sh-tabla">
-        <thead><tr><th scope="col">Cliente</th><th scope="col">Qué necesita</th><th scope="col" className="sh-der">Cosas</th></tr></thead>
+        <thead><tr><th scope="col">Cliente</th>{conNexo && <th scope="col">En {MARCA_CRM.nombre}</th>}<th scope="col">Qué necesita</th><th scope="col" className="sh-der">Cosas</th></tr></thead>
         <tbody>
           {vista.map((c) => (
             <tr key={c.id}>
               <th scope="row"><button type="button" className="sh-cliente" onClick={() => abrir(c.id, c.clave)}>{c.nombre}</button></th>
+              {conNexo && <td>{c.nexo && <Link className="sh-nexo" data-urgente={c.nexo.urgente || undefined} to={c.nexo.ruta}>{c.nexo.texto}</Link>}</td>}
               <td>{c.que}</td>
               <td className="s-cifra sh-der">{numeroEs(c.total)}</td>
             </tr>

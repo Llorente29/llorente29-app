@@ -63,13 +63,13 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   { id: 'hoy', etiqueta: 'Hoy', ruta: 'crm/hoy', prefijos: ['crm/hoy'] },
   // CRM22 · La lista de clientes (módulo 3, Fichas): una fila por cliente con su estado estimado.
   { id: 'clientes', etiqueta: 'Clientes', ruta: 'crm/clientes', prefijos: ['crm/clientes'] },
-  { id: 'bandeja', etiqueta: 'Bandeja', ruta: 'crm', prefijos: ['crm'], exacto: true },
+  { id: 'bandeja', etiqueta: 'Conversaciones', ruta: 'crm', prefijos: ['crm'], exacto: true },
   { id: 'tareas', etiqueta: 'Tareas', ruta: 'crm/tareas', prefijos: ['crm/tareas'] },
   // EMB1 · Los embudos juntos, uno por pestaña: Constituciones (CIR1) y Cobros (C7a, con la cobranza de fin de mes en sus
   // ajustes). Las direcciones de antes, crm/constituciones y crm/cobros, llevan a su pestaña.
   { id: 'embudos', etiqueta: 'Embudos', ruta: 'crm/embudos', prefijos: ['crm/embudos', 'crm/constituciones', 'crm/cobros'] },
   // CRM20 · El chat interno del equipo (directos, grupos y departamentos), con el espacio de cada departamento.
-  { id: 'chat', etiqueta: 'Chat', ruta: 'crm/chat', prefijos: ['crm/chat'] },
+  { id: 'chat', etiqueta: 'Chat del equipo', ruta: 'crm/chat', prefijos: ['crm/chat'] },
   // IAN4 · Agentes: preguntar lo que sea del despacho y pedir informes, sin salir de Sumied.
   { id: 'agentes', etiqueta: 'Agentes', ruta: 'crm/agentes', prefijos: ['crm/agentes'] },
   // La misma pantalla que Bandeja, en su otra pestaña: no es dueña de ninguna dirección (se marca Bandeja).
@@ -79,7 +79,7 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   // IND0 · Dirección › Indicadores: el panel del primer año (docs/conta/despacho/indicadores_diseno_v2.md §5.2).
   { id: 'indicadores', etiqueta: 'Indicadores', ruta: 'crm/indicadores', prefijos: ['crm/indicadores'] },
   { id: 'informes', etiqueta: 'Informes', ruta: 'crm/informes', prefijos: ['crm/informes'] },
-  { id: 'equipo', etiqueta: 'Equipo', ruta: 'crm/equipo', prefijos: ['crm/equipo'] },
+  { id: 'equipo', etiqueta: 'Personas del despacho', ruta: 'crm/equipo', prefijos: ['crm/equipo'] },
   { id: 'copiaBitrix', etiqueta: 'Copia de Bitrix24', ruta: 'crm/copia-bitrix', prefijos: ['crm/copia-bitrix'] },
   // CRMREP · Por qué las tareas salen sin responsable y cómo se arregla: el reparto, crear e invitar usuarios y unir
   // duplicados. Sale en el menú como «Reparto y usuarios».

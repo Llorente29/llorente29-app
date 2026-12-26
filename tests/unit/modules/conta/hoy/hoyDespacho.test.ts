@@ -9,6 +9,8 @@ import type { Pendientes } from '@/modules/conta/lib/cifrasLibro'
 import {
   clientesConAlgo, dondeEsta, estadoVencimiento, filasDeTrabajo, hechoDelDespacho, vencimientos, type EmpresaHoy,
 } from '@/modules/conta/hoy/hoyDespacho'
+import { nexoPorEmpresa } from '@/modules/conta/hoy/nexoHoy'
+import { deFilaHoy } from '@/modules/conta/services/hoyEmpresasService'
 
 const P = (o: Partial<Pendientes> = {}): Pendientes => ({
   comprasDecidir: 0, facturasParaMirar: 0, facturasPorAclarar: 0, asientosPorValidar: 0, bancosConfirmar: 0, bancosAclarar: 0, ...o,
@@ -83,5 +85,41 @@ describe('Hoy del despacho · con la cinta o el menú nuevo', () => {
   it('SegunCinta enseña Hoy del despacho con la cinta; si no, lo de siempre', () => {
     const txt = readFileSync('src/modules/conta/cinta360/SegunCinta.tsx', 'utf8')
     expect(txt).toContain("piel === 'cinta' ? cinta : hoy")
+  })
+})
+
+describe('Hoy del despacho · lo de Nexo', () => {
+  const ahora = new Date('2026-12-26T10:00:00Z')
+  const conv = (id: string, registro_id: string | null, horas: number, estado = 'sin_contestar') =>
+    ({ id, registro_id, estado: estado as 'sin_contestar', ultima_entrada_at: new Date(ahora.getTime() - horas * 3_600_000).toISOString() })
+  const tarea = (id: string, registro_id: string | null, vence_at: string | null, estado = 'pendiente') => ({ id, registro_id, vence_at, estado: estado as 'pendiente' })
+  const nexo = nexoPorEmpresa({
+    conversaciones: [conv('c1', 'r1', 1), conv('c2', 'r2', 50), conv('c3', 'r2', 3), conv('c4', 'r1', 90, 'abierta'), conv('c5', null, 9), conv('c6', 'suelta', 9)],
+    tareas: [tarea('t1', 'r1', '2026-12-24T10:00:00Z'), tarea('t2', 'r1', '2026-12-30T10:00:00Z'), tarea('t3', 'r3', '2026-12-20T10:00:00Z'), tarea('t4', 'r3', '2026-12-20T10:00:00Z', 'hecha')],
+    partyDe: new Map([['r1', 'pa'], ['r2', 'pb'], ['r3', 'pc'], ['suelta', 'sin-empresa']]), empresaDe: new Map([['pa', 'a'], ['pb', 'b'], ['pc', 'c']]),
+    ficha: (p) => `/ficha/${p}`, ahora,
+  })
+  it('cuenta a quien espera y lo vencido, y lleva a la cosa si es una sola', () => {
+    expect([...nexo.keys()].sort()).toEqual(['a', 'b', 'c'])
+    expect(nexo.get('a')).toMatchObject({ esperan: 1, vencidas: 1, texto: 'Espera respuesta desde hace 1 h · 1 tarea vencida', ruta: '/ficha/pa' })
+    expect(nexo.get('b')).toMatchObject({ esperan: 2, texto: '2 esperan respuesta desde hace 2 días', urgente: true })
+    expect(nexo.get('c')).toMatchObject({ texto: '1 tarea vencida', ruta: '/conta/crm/tareas?tarea=t3', desde: null })
+  })
+  it('primero quien espera respuesta, del que más; quien solo tiene algo en Nexo también sale y no está en orden', () => {
+    const r = clientesConAlgo([E('x', { pendientes: P({ facturasParaMirar: 40 }) }), E('a'), E('b', { pendientes: null }), E('c'), E('d')], nexo)
+    expect(r.clientes.map((c) => c.id)).toEqual(['b', 'a', 'x', 'c'])
+    expect(r).toMatchObject({ enOrden: 1, sinContar: 1 })
+    expect(r.clientes.map((c) => c.que)).toEqual(['Contabilidad sin contar', 'Contabilidad en orden', '40 facturas recibidas para revisar', 'Contabilidad en orden'])
+  })
+})
+
+describe('Hoy del despacho · leído de una vez', () => {
+  it('las firmas automáticas cuentan como hecho solo; un null se queda en null', () => {
+    const f = deFilaHoy({
+      pendientes: { facturas_para_mirar: 2, facturas_por_aclarar: null, asientos_por_validar: 0, bancos_confirmar: 1, bancos_aclarar: 0 },
+      hecho: { firmas: { 'Folvy (apunta solo)': 3, 'Persona Inventada': 5 }, propuestos: 4, datos: 1, solas: null },
+    }, null)
+    expect(f.pendientes).toEqual({ comprasDecidir: null, facturasParaMirar: 2, facturasPorAclarar: null, asientosPorValidar: 0, bancosConfirmar: 1, bancosAclarar: 0 })
+    expect(f.hecho).toEqual({ asientosSolos: 3, asientosParaRevisar: 4, datosDeLaEmpresa: 1, pasadasSolas: null })
   })
 })

@@ -1,0 +1,36 @@
+{
+ "_que": "IVA1 · frenar el IVA dudoso y decir por qué espera cada factura · contexto sacado de las definiciones de main el 26/12/2026 (esta sesión no lee producción: lo mide el ensayo). Cambia dos funciones con su respaldo y crea una tabla y ocho funciones. Nada en el camino del pedido; nada va a clientes ni a Cegid.",
+ "medido": "2026-12-26T10:00Z",
+ "tanda": {
+  "supabase/migrations/20261226T1200_bfr33i_iva1_frenar_y_preguntar.sql": "4be7d4fa6090c3d2ab85bf92f91178d4"
+ },
+ "contexto": {
+  "tablas": [
+   "public.supplier_invoice",
+   "public.supplier_invoice_line",
+   "public.supplier_invoice_auto",
+   "public.supplier_invoice_change",
+   "public.supplier",
+   "public.company",
+   "public.company_account",
+   "public.company_account_link",
+   "public.company_purchase_setting",
+   "public.goods_receipt_ai_session",
+   "public.journal_entry",
+   "public.conta_estimacion_grupo",
+   "public.accounts"
+  ],
+  "funciones": [
+   "public._conta_factura_apuntar(uuid)",
+   "public._conta_estimacion_recibidas_solas(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

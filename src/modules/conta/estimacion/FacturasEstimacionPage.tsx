@@ -56,6 +56,11 @@ import { SinEstimacion } from './SinEstimacion'
 import VentanaTraer from './VentanaTraer'
 import { PdfDeLaFactura } from './PdfDeLaFactura'
 import { fraseSinPdfErp10, leerPdfDeErp10 } from './pdfDeErp10'
+import { useEspera } from '@/modules/conta/documentos/useEspera'
+import { EsperaDeLaFactura } from '@/modules/conta/documentos/EsperaDeLaFactura'
+import { faltaContestarIva } from '@/modules/conta/lib/esperaFactura'
+import { ivaDudosoDe } from '@/modules/conta/services/esperaFacturaService'
+import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import './estimacion.css'
 
 type Estado = 'propuesta' | 'guardada'
@@ -264,6 +269,18 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
     } catch (err) { setAviso({ tono: 'mal', texto: `No se ha guardado la prorrata: ${err instanceof Error ? err.message : String(err)}` }) } finally { setGuardando(false) }
   }
 
+  // IVA1 · Por qué espera la que se mira, con su arreglo; y, de las demás, las que tienen la pregunta del IVA sin contestar.
+  const { userName } = useCuentaConta()
+  const espera = useEspera({
+    invoiceId: f && prop && !emitidas ? f.id : null, accountId: e.accountId ?? null, companyId: e.companyId ?? null,
+    proveedor: f?.recibida?.proveedorId ? { id: f.recibida.proveedorId, nombre: f.tercero } : null, cuenta: null, quien: userName ?? null, vuelta,
+    alHacer: (texto, bien) => { setAviso({ tono: bien ? 'ok' : 'mal', texto }); if (bien) setVuelta((v) => v + 1) },
+  })
+  const idsPropuestas = emitidas ? [] : todas.filter((x) => estadoDe(x) === 'propuesta').map((x) => x.id)
+  const conPregunta = useLeer(e.companyId && idsPropuestas.length ? () => ivaDudosoDe(e.companyId!, idsPropuestas) : null, `${e.companyId}:iva-dudoso:${vuelta}:${idsPropuestas.join(',')}`).datos
+  /** Los consumos de explotación (01 a 03) son género del negocio: ahí no se pregunta, como en la base. */
+  const preguntaIva = lineas.every((l) => ['01', '02', '03'].includes(l.grupo)) ? null : faltaContestarIva(espera.datos)
+
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que={titulo} />
 
@@ -293,6 +310,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
 
   async function guardar() {
     if (!f || !e.companyId || !grupo) return
+    if (preguntaIva) { setAviso({ tono: 'mal', texto: 'Di antes si su IVA se deduce: te lo pregunto arriba. No he guardado nada.' }); return }
     setGuardando(true); setAviso(null)
     try {
       const x = await guardarFactura(e.companyId, documento, f.id, lineas, actividadId || null, cobro)
@@ -318,7 +336,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const propuestas = todas.filter((x) => estadoDe(x) === 'propuesta')
   const grupoPropuesto = (x: FacturaParaLibro) => propuestoDe(x).grupo
   // REC1 · En bloque no va lo que quizá no es una factura, ni lo que no tiene fecha: eso se mira una a una.
-  const marcables = propuestas.filter((x) => !!grupoPropuesto(x) && pareceFactura(x).si && !x.recibida?.sinFecha)
+  const marcables = propuestas.filter((x) => !!grupoPropuesto(x) && pareceFactura(x).si && !x.recibida?.sinFecha && !(conPregunta?.has(x.id) && !['01', '02', '03'].includes(grupoPropuesto(x) ?? '')))
   const lasMarcadas = marcables.filter((x) => marcadas.has(x.id))
   const marcar = (id: string, si: boolean) => { setConfirmando(false); setMarcadas((m) => { const n = new Set(m); if (si) n.add(id); else n.delete(id); return n }) }
   const resumen = (() => {
@@ -427,6 +445,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                 </div>
               </div>
             )}
+            {f && prop && !emitidas && <EsperaDeLaFactura espera={espera} />}
             {f && !deErp10 && !actividadId && resolucion && (
               <div className="au-caja" data-tono="rev" data-prueba="aviso-por-asignar"><span className="au-ic">!</span>
                 <div><b>{POR_ASIGNAR}:</b> {resolucion.porque}. Elígela y pulsa <b>Guardar</b>; mientras, cuenta en el 130 pero el 130 avisa.{emitidas && f.serie && !f.emitida ? <> Si todas las de la serie {f.serie} son de la misma actividad, pónsela a la serie en «Numeración de facturas» y Sumied la pondrá sola.</> : null}</div>

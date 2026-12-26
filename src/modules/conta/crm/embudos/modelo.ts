@@ -12,7 +12,7 @@ export type ClaveEmbudo = 'clientes' | 'constituciones' | 'cobros'
 export const EMBUDOS: readonly { clave: ClaveEmbudo; nombre: string }[] = [
   { clave: 'clientes', nombre: 'Clientes nuevos' },
   { clave: 'constituciones', nombre: 'Constituciones' },
-  { clave: 'cobros', nombre: 'Cobros' },
+  { clave: 'cobros', nombre: 'Impagos' },
 ]
 export const esEmbudo = (v: unknown): v is ClaveEmbudo => EMBUDOS.some((e) => e.clave === v)
 

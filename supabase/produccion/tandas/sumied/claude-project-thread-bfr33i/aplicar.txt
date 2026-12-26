@@ -1,0 +1,6 @@
+# IVA1 · por qué espera cada factura, con su arreglo, y el IVA dudoso (regalos, restaurantes, espectáculos, joyas, comida), preguntado antes de deducirlo (Julio, 26/12).
+# Rama claude-project-thread-bfr33i. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#   IVA1  CAMBIA 2 funciones con su respaldo (la pasada de las sociedades y la de los autónomos: una comprobación más antes de contabilizar solas) y crea una tabla y ocho funciones. No escribe en ninguna fila.
+# No contabiliza nada ni toca lo ya contabilizado. Nada va a clientes ni a Cegid y nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/iva1-frenar-y-preguntar.sql
+supabase/migrations/20261226T1200_bfr33i_iva1_frenar_y_preguntar.sql

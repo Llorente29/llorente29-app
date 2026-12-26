@@ -22,6 +22,7 @@ import type { PestanaEstado } from '@/modules/conta/diseno/plantillas'
 import { leerOrden, ordenar, type Sentido } from '@/modules/conta/diseno/plantillas'
 import { etiquetaSoporte, faltaElPdf, limites, ventanaParaRevisar, type Canal, type FilaDocumento } from './documentos'
 import type { ExtraFactura } from '@/modules/conta/services/documentosService'
+import { grupoDelMotivo } from '@/modules/conta/lib/esperaFactura'
 import { etiquetaYaContabilizada } from './antesDelInicio'
 
 export type IdPestana = 'todas' | 'por-revisar' | 'solas' | 'por-aclarar' | 'por-pagar' | 'pagadas' | 'otras' | 'contabilizadas'
@@ -91,7 +92,7 @@ export function estadoDeFila(f: FilaDocumento, extra: ExtraFactura | undefined):
 
 export interface Filtros {
   pestana: IdPestana
-  /** S01g · En «Otras», qué es (su etiqueta: «Repetidas», «Soporte · … · oct 2026 · …»), o ''. */
+  /** S01g · En «Otras», qué es (su etiqueta: «Repetidas», «Soporte · … · oct 2026 · …»), o ''. IVA1 · En «Por revisar», el grupo de su motivo. */
   que?: string
   /** Texto: proveedor, número o importe. */
   q: string
@@ -179,7 +180,9 @@ export function filasDeLaLista(filas: readonly FilaDocumento[], extras: Readonly
     : f.pestana === 'contabilizadas' ? base.filter((x) => PESTANAS_CONTABILIZADAS.includes(pestanaDeFila(x, extras.get(x.id))))
       : base.filter((x) => pestanaDeFila(x, extras.get(x.id)) === f.pestana)
   // S01g · El filtro «Qué es», solo en «Otras»: se elige entre las etiquetas que hay (regla 30) y la fila nunca se esconde sin él (regla 7).
-  const deLaPestana = f.pestana === 'otras' && f.que ? enPestana.filter((x) => queEsOtra(x) === f.que) : enPestana
+  const deLaPestana = f.pestana === 'otras' && f.que ? enPestana.filter((x) => queEsOtra(x) === f.que)
+    // IVA1 · En «Por revisar», el motivo por el que esperan (se elige entre los que hay, con su número).
+    : f.pestana === 'por-revisar' && f.que ? enPestana.filter((x) => grupoDelMotivo(extras.get(x.id)?.motivo) === f.que) : enPestana
   const valor = (x: FilaDocumento): string | number | null => {
     switch (f.orden.columna) {
       case 'proveedor': return x.proveedor.nombre ?? null
