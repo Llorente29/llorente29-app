@@ -24,14 +24,20 @@ const OTRO = '__otro__'
 const diaMes = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`
 const TONO = { pendiente: 'ambar', rechazado: 'rojo', quitado: 'gris', pausado: 'ambar', en_curso: 'verde' } as const
 
-export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: string; partyId: string; empresa: string | null }) {
+export default function TrabajoExtra({ cuenta, partyId, empresa, abierto: abiertoFuera, alAbrir }: {
+  cuenta: string; partyId: string; empresa: string | null
+  /** En la ficha, «Añadir cobro puntual» está en el próximo cobro: el formulario lo abre y lo cierra quien lo pinta, y aquí no sale otro botón. */
+  abierto?: boolean; alAbrir?: (abierto: boolean) => void
+}) {
   const qc = useQueryClient()
   const avisar = useAviso()
   const opciones = useOpcionesExtra(cuenta, empresa)
   const medios = useMediosExtra(empresa, partyId)
   const lista = useTrabajosExtra(cuenta, partyId)
   const clave = useRef(claveNueva())
-  const [abierto, setAbierto] = useState(false)
+  const [suyo, setSuyo] = useState(false)
+  const abierto = abiertoFuera ?? suyo
+  const setAbierto = alAbrir ?? setSuyo
   const [servicio, setServicio] = useState('')
   const [concepto, setConcepto] = useState('')
   const [base, setBase] = useState('')
@@ -99,12 +105,12 @@ export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: str
   const sinMandato = !!medios.data && medio === 'domiciliacion' && !hay('domiciliacion')
   return (
     <section className="fc-trabajo-extra" aria-label="Trabajos extra">
-      <div className="fc-serv-cab">
-        <button type="button" className="eq-boton eq-boton-chico" aria-expanded={abierto} disabled={!empresa} onClick={() => setAbierto((a) => !a)}
+      {!alAbrir && <div className="fc-serv-cab">
+        <button type="button" className="eq-boton eq-boton-chico" aria-expanded={abierto} disabled={!empresa} onClick={() => setAbierto(!abierto)}
           title={empresa ? undefined : 'Este cliente aún no tiene una empresa de cobro: no hay contra qué cargar.'}>
           <Plus size={13} aria-hidden /> Trabajo extra
         </button>
-      </div>
+      </div>}
       {abierto && (
         <form className="crm-tarjeta fc-esc" aria-label="Trabajo extra" onSubmit={(e) => { e.preventDefault(); void guardar() }}>
           {opciones.isLoading ? <Esqueleto filas={3} etiqueta="Cargando los servicios…" /> : (
@@ -148,6 +154,7 @@ export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: str
               )}
               {fallo && <p className="eq-error" role="alert">{fallo}</p>}
               <button type="submit" className="eq-boton" disabled={!puede || sinMandato}>{ocupado ? 'Apuntando…' : 'Apuntar trabajo'}</button>
+              {alAbrir && <button type="button" className="eq-boton" disabled={ocupado} onClick={() => setAbierto(false)}>Cancelar</button>}
               {(forma === 'aparte' || medio === 'enlace') && <span className="fc-tenue"> Apuntar no cobra ni manda nada: después se pulsa «{medio === 'enlace' ? 'Enviar el enlace de pago' : 'Cobrar ahora'}».</span>}
             </>
           )}
@@ -155,6 +162,7 @@ export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: str
       )}
       {empresa && <NotasExtra empresa={empresa} partyId={partyId} recien={recien} alCambiar={refrescar} />}
       {lista.isError && <p className="eq-error" role="alert">{(lista.error as Error).message}</p>}
+      {alAbrir && !abierto && !lista.isLoading && !lista.isError && trabajos.length === 0 && <p className="fc-tenue">Ninguno todavía. Se añaden con «Añadir cobro puntual», arriba.</p>}
       {trabajos.length > 0 && (
         <ul className="fc-serv-detalle" aria-label="Trabajos extra del cliente">
           {trabajos.map((t) => (

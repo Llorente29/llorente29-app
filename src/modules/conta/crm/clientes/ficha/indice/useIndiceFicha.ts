@@ -2,13 +2,12 @@
 // leer, el salto a una sección y `?s=`. Aparte de FichaPage para que se pueda probar y fotografiar con las piezas reales.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import type { ContextoFicha, SeccionFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
-import { esDeArea, seccionDeParametro, visibles, type AreaVerComo } from '@/modules/conta/crm/clientes/ficha/indice/modeloIndice'
+import type { SeccionFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
+import { seccionDeParametro, visibles, type AreaVerComo } from '@/modules/conta/crm/clientes/ficha/indice/modeloIndice'
 import { guardarPreferenciaVerComo, leerPreferenciaVerComo } from '@/modules/conta/crm/clientes/ficha/indice/preferencia'
-import type { PestanaIndice } from '@/modules/conta/crm/clientes/ficha/indice/IndiceFicha'
 
-export function useIndiceFicha({ cuenta, yo, secciones, ctx, ocultas, alLlegar }: {
-  cuenta: string | null; yo: string | null; secciones: SeccionFicha[]; ctx: ContextoFicha | null
+export function useIndiceFicha({ cuenta, yo, secciones, ocultas, alLlegar }: {
+  cuenta: string | null; yo: string | null; secciones: SeccionFicha[]
   /** FD16 · Las que el despacho tiene apagadas para este tipo de cliente: siguen en el índice (atenuadas, pulsables) y se pueden mostrar. */
   ocultas?: ReadonlySet<string>
   /** FD16 · Se llama al saltar a una sección (para desplegarla si estaba plegada). */
@@ -27,7 +26,6 @@ export function useIndiceFicha({ cuenta, yo, secciones, ctx, ocultas, alLlegar }
   // FD16 · Las ocultas por el despacho que aún no se han mostrado (regla 7: la ficha dice cuántas son y se vuelven a mostrar).
   const ocultasSinMostrar = useMemo(() => secciones.filter((s) => ocultas?.has(s.id) && !mostradas.has(s.id)), [secciones, ocultas, mostradas])
   const mostrarOcultas = useCallback(() => setMostradas((m) => new Set([...m, ...(ocultas ?? [])])), [ocultas])
-  const pestanas: PestanaIndice[] = secciones.map((s) => ({ id: s.id, titulo: s.titulo, numero: ctx ? (s.cuenta?.(ctx) ?? null) : null, tenue: (!esDeArea(s.roles, area) || !!ocultas?.has(s.id)) && !mostradas.has(s.id) }))
   const ids = useMemo(() => secciones.map((s) => s.id), [secciones])
 
   // Sigue la lectura: la activa es la primera sección que cruza la franja bajo la barra (margen superior de 110 px); al
@@ -73,5 +71,5 @@ export function useIndiceFicha({ cuenta, yo, secciones, ctx, ocultas, alLlegar }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [secciones])
 
-  return { area, cuerpo, pestanas, activa: activa || cuerpo[0]?.id || '', ir, cambiarArea, ids, ocultasSinMostrar, mostrarOcultas }
+  return { area, cuerpo, activa: activa || cuerpo[0]?.id || '', ir, cambiarArea, ids, ocultasSinMostrar, mostrarOcultas }
 }

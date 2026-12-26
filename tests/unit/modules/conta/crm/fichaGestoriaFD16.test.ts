@@ -144,8 +144,8 @@ describe('FD16 · regla 40: lo que va entre comillas existe', () => {
   it('«datos» y «actividad» son fijas también en la base', () => {
     expect(sql).toMatch(/seccion not in \('datos', 'actividad'\)/)
   })
-  it('el cajón está en la ficha (botón Personalizar) y no toca el menú ni el mapa', () => {
-    expect(readFileSync('src/modules/conta/crm/clientes/ficha/Cabecera.tsx', 'utf8')).toContain('alPersonalizar')
+  it('el cajón está en la ficha (en «···», Personalizar la ficha) y no toca el menú ni el mapa', () => {
+    expect(readFileSync('src/modules/conta/crm/clientes/ficha/v4/TiraFicha.tsx', 'utf8')).toContain('alPersonalizar')
     expect(readFileSync('src/modules/conta/crm/clientes/ficha/FichaPage.tsx', 'utf8')).toContain('<PersonalizarFicha')
   })
 })

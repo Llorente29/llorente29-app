@@ -7,8 +7,8 @@
 //   · las medidas (requisitos de la obra 1 y 2): de la lista a la ficha (precargada al pasar el ratón), un enlace directo sin
 //     nada precargado (como desde la Bandeja o Tareas), y J y K; que J/K no saltan escribiendo y que sin lista lo dicen;
 //   · las cifras: «Debe» del suspendido sale de la misma fuente que la banda, y lo vencido de «Plazo» se ve;
-//   · el panel lateral a 1366 px («Tareas (N)», con título; Esc lo cierra), copiar el NIF y los accesos sin dato;
-//   · las capturas de la comparación con la maqueta: 1440 claro y oscuro, 1366 (y su panel), móvil y suspendido.
+//   · las tareas, a la derecha a 1366 px y debajo en tableta («Tareas (N)» lleva a ellas), copiar el NIF y los accesos sin dato;
+//   · las capturas de la comparación con la maqueta: 1440 claro y oscuro, 1366 (y tableta), móvil y suspendido.
 // Las medidas salen en el registro («── Medida: … ──») y en las anotaciones del informe.
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, enCarril, entrarComo } from '../sesion'
@@ -126,8 +126,8 @@ test('ficha v4: menú replegable, medidas de abrir y de J/K, atajos que no salta
   await expect(page.getByRole('heading', { name: LLENO_NOMBRE, level: 1 })).toBeVisible()
   await buscar.fill('')
 
-  // Ctrl K abre el buscador desde la barra; Esc lo cierra.
-  await barra.getByRole('button', { name: /Buscar o hacer/ }).click()
+  // Ctrl K abre el buscador de siempre (la ficha ya no tiene otro); Esc lo cierra.
+  await page.keyboard.press('Control+k')
   await expect(page.getByRole('dialog', { name: 'Buscar o hacer' })).toBeVisible()
   await page.keyboard.press('Escape')
 
@@ -147,7 +147,7 @@ test('ficha v4: menú replegable, medidas de abrir y de J/K, atajos que no salta
   expect(errores).toEqual([])
 })
 
-test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas frente a la maqueta', async ({ page, context }, info) => {
+test('ficha v4: cifras, accesos, las tareas a 1366 y en tableta, copiar el NIF y las capturas frente a la maqueta', async ({ page, context }, info) => {
   test.skip(info.project.name !== 'ordenador', 'Cambia el tamaño dentro de la prueba: una vez basta')
   test.setTimeout(240_000)
   const errores: string[] = []
@@ -161,8 +161,8 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   // ── El cliente lleno, desde la lista (con su «N de M») ──
   await desdeLaLista(page, LLENO_NOMBRE)
   const cifras = page.getByLabel('Cifras del cliente')
-  await expect(cifras.getByRole('button', { name: /^Al mes/ })).not.toContainText('…', { timeout: 30_000 })
-  await expect(cifras.getByRole('button', { name: /^Plazo/ })).toHaveAttribute('aria-label', /fuera de plazo/, { timeout: 30_000 })   // el 111 del 3T, en el tooltip (PR 2: una línea)
+  await expect(cifras.getByRole('button', { name: /^Próximo cobro/ })).not.toContainText('…', { timeout: 30_000 })
+  await expect(cifras.getByRole('button', { name: /^(Próximo plazo|Fuera de plazo)/ })).toHaveAttribute('aria-label', /fuera de plazo/, { timeout: 30_000 })   // el 111 del 3T, en el tooltip (PR 2: una línea)
   await expect(page.getByRole('heading', { name: 'Necesita atención' })).toBeVisible()
   await expect(page.locator('.f4-personas')).toContainText('Administrador')
   await expect(page.getByRole('list', { name: 'Línea de tiempo' })).toContainText('Pide cita para revisar el trimestre', { timeout: 30_000 })
@@ -179,22 +179,21 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   await page.screenshot({ path: `${CAPTURAS}/real-1440-oscuro-compacto.png` })
   await page.locator('.crm-piel').first().evaluate((el) => { el.setAttribute('data-tema', 'claro'); el.setAttribute('data-densidad', 'comodo') })
 
-  // ── 1366: la derecha pasa a panel lateral, con su título; «Tareas (N)» lo abre y Esc lo cierra ──
+  // ── 1366: las tareas siguen a la derecha; en tableta van debajo y «Tareas (N)» lleva a ellas ──
   await page.setViewportSize({ width: 1366, height: 768 })
-  const derecha = page.getByLabel('Tareas, resumen y contratado')
-  await expect(derecha).not.toBeInViewport()
+  const tareas = page.getByLabel('Tareas, resumen y contratado').getByRole('region', { name: 'Tareas' })
+  await expect(tareas).toBeInViewport()
   await page.waitForTimeout(300)
   await page.screenshot({ path: `${CAPTURAS}/real-1366-claro.png` })
+  await page.setViewportSize({ width: 1024, height: 768 })
+  await expect(tareas).not.toBeInViewport()
+  await page.screenshot({ path: `${CAPTURAS}/real-1024-claro.png` })
   await page.getByRole('button', { name: /^Tareas \(\d+\)$/ }).click()
-  await expect(page.getByRole('heading', { name: 'Panel del cliente' })).toBeVisible()
-  await expect(derecha.getByRole('region', { name: 'Tareas' })).toBeInViewport()
-  await page.waitForTimeout(300)
-  await page.screenshot({ path: `${CAPTURAS}/real-1366-claro-panel.png` })
-  await page.keyboard.press('Escape')
-  await expect(derecha).not.toBeInViewport()
+  await expect(tareas).toBeInViewport()
+  await page.locator('.crm-principal').first().evaluate((el) => el.scrollTo(0, 0))
 
   // ── Móvil: cabecera compacta y, en la primera pantalla, «Necesita atención»; nada se sale a lo ancho ──
-  // (Esc deja el foco de teclado en «Tareas (N)» y Chrome lo marca: al tocar con el dedo no sale; se quita antes de la foto.)
+  // (Queda el foco en «Tareas (N)» y Chrome lo marca: al tocar con el dedo no sale; se quita antes de la foto.)
   await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
   await page.setViewportSize({ width: 390, height: 844 })
   await page.waitForTimeout(400)
@@ -217,6 +216,7 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   await copiar.click()
   await expect(page.getByText(`NIF ${nif} copiado`)).toBeVisible()
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(nif)
+  await page.getByRole('tab', { name: /^Datos y contrato/ }).click()
   await page.getByRole('region', { name: 'Datos del cliente' }).getByRole('button', { name: nif, exact: true }).click()
   await expect(page.getByText('NIF copiado', { exact: true })).toBeVisible()
 
@@ -232,12 +232,14 @@ test('ficha v4: cifras, accesos, panel a 1366, copiar el NIF y las capturas fren
   expect(aNumero(cifraDebe)).toBe(enBanda ? aNumero(enBanda[1]) : 0)
   // Los accesos leen el teléfono y el correo de la misma fuente que «Datos» (regla 30): aquí, los fiscales.
   // D2 (19/12) · El teléfono va bajo «Ver los N datos» (a la vista, los seis de la maqueta).
+  await page.getByRole('tab', { name: /^Datos y contrato/ }).click()
   const regionDatos = page.getByRole('region', { name: 'Datos del cliente' })
   const verDatos = regionDatos.getByRole('button', { name: /^Ver los \d+ datos$/ })
   if (await verDatos.count()) await verDatos.click()
   const telDatos = ((await regionDatos.getByRole('button', { name: /^600 / }).first().textContent()) ?? '').trim()
   await expect(page.locator('header.f4-cab a.f4-acceso', { hasText: 'Llamar' })).toHaveAttribute('href', `tel:${telDatos}`)
   await expect(page.locator('header.f4-cab .f4-acceso', { hasText: 'WhatsApp' })).toBeEnabled()
+  await page.getByRole('tab', { name: /^Actividad/ }).first().click()
   await page.mouse.move(700, 450)
   await page.waitForTimeout(800)
   await page.screenshot({ path: `${CAPTURAS}/real-suspendido-1440-claro.png` })
@@ -334,6 +336,7 @@ test('ficha v4 · PR 2: plazo legal primero, posponer con motivo, escritor N/T, 
   await expect(filtros.locator('.fc-act-cero')).toHaveCount(0)
 
   // Cabecera mínima al bajar: avatar, nombre y estado encima de las pestañas.
+  await page.locator('.crm-principal').first().evaluate((el) => el.scrollTo(0, 0))   // escribir pudo bajarla
   await expect(page.locator('.f4-mini')).toBeHidden()
   await page.mouse.wheel(0, 1600)
   await expect(page.locator('.f4-mini')).toBeVisible({ timeout: 5_000 })

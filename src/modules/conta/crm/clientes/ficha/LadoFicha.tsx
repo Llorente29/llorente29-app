@@ -6,11 +6,9 @@
 // FD17 · Arriba del todo, el «✦ Resumen» (resumen/ResumenFicha.tsx): a petición, con fuentes y enlace a cada sección.
 // Ficha v4 · PR 2: un solo bloque «Tareas»: primero las abiertas (con casilla y «⊘ En pausa por impago» si la suspensión
 // las pausó: pausa_suspension_id), y debajo las «Sugeridas», con «Crear» al pasar el ratón; nunca repiten un aviso.
-// Ficha v4 · C v4.2, PR 1: la columna derecha queda con Siguiente paso (sus tareas abiertas y las sugeridas), el Resumen
-// plegado en una línea («Resumen · …», se abre al pulsar) y Contratado desglosado con su total. «Quién lo lleva» pasa a los
-// avatares de la cabecera y, para cambiarlo, a «Más», con lo de Bitrix24 (LadoMas, abajo). El bloque «Tareas» unificado
-// llega en el PR 2. Por debajo de 1440 px esta columna es un panel lateral (FichaPage).
-import { useState } from 'react'
+// La columna de la derecha: Tareas (con las sugeridas), el Resumen plegado, las personas de contacto y lo contratado. En
+// pantallas estrechas va debajo. «Quién lo lleva» y lo de Bitrix24 están en «Datos y contrato» (LadoMas, abajo).
+import { useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { Ban, ChevronDown, Plus, RefreshCw, Sparkles } from 'lucide-react'
@@ -38,11 +36,15 @@ import '@/modules/conta/crm/clientes/ficha/ladoFicha.css'
 interface Props {
   ctx: ContextoFicha; ir?: (id: string) => void; avisos?: ReadonlySet<string>
   /** Datos reales (19/12) · De dónde salen también las sugeridas: los plazos y los trámites abiertos sin tarea. */
+  /** Las personas de contacto, entre el resumen y lo contratado. */
+  personas?: ReactNode
+  /** En la pestaña Cobros lo contratado ya está en el centro, con su tarifa: aquí no se repite. */
+  conContratado?: boolean
   vencimientos?: readonly FilaVence[] | null; tramites?: readonly { id: string; titulo: string; paso: string | null }[]
 }
 type Aviso = { ok: boolean; texto: string; deshacer?: () => Promise<void> }
 
-export function LadoFicha({ ctx, ir, avisos, vencimientos, tramites }: Props) {
+export function LadoFicha({ ctx, ir, avisos, vencimientos, tramites, personas, conContratado = true }: Props) {
   const { cuenta, partyId, yo, datos: d, ahora } = ctx
   const { persona } = useEquipo(cuenta)
   const [aviso, setAviso] = useState<Aviso | null>(null)
@@ -127,7 +129,8 @@ export function LadoFicha({ ctx, ir, avisos, vencimientos, tramites }: Props) {
       </section>
 
       <ResumenPlegado cuenta={cuenta} partyId={partyId} ahora={ahora} ir={ir} />
-      <ContratadoLado ctx={ctx} ir={ir} />
+      {personas}
+      {conContratado && <ContratadoLado ctx={ctx} ir={ir} />}
     </aside>
   )
 }
@@ -179,14 +182,14 @@ function ContratadoLado({ ctx, ir }: { ctx: ContextoFicha; ir?: (id: string) => 
       {/* D5 · De dónde sale va en el title del total (sin líneas grises de relleno); la otra fuente, si discrepa, sí se ve. */}
       {c?.otraFuente && <p className="fc-tenue f4-contratado-origen">{c.otraFuente}</p>}
       <div className="f4-contratado-pie">
-        <Link className="cl-enlace" to={aCobros}>Cambiar lo contratado</Link>
+        {ir ? <button type="button" className="cl-enlace" onClick={() => ir('cobros')}>Cambiar lo contratado</button> : <Link className="cl-enlace" to={aCobros}>Cambiar lo contratado</Link>}
         {ir && <button type="button" className="cl-enlace f4-alder" onClick={() => ir('contratado')}>Ver el detalle</button>}
       </div>
     </section>
   )
 }
 
-/** Lo que sale de la derecha y va a «Más»: quién lo lleva (para cambiarlo) y la ficha de Bitrix24 en solo lectura. */
+/** Lo que sale de la derecha y va a «Datos y contrato»: quién lo lleva (para cambiarlo) y la ficha de Bitrix24 en solo lectura. */
 export function LadoMas({ ctx, enlaceCrm }: { ctx: ContextoFicha; enlaceCrm: string | null }) {
   const { cuenta, partyId, datos: d } = ctx
   const bitrix = resumenBitrix(d.fuentes)
