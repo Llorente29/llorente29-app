@@ -23,7 +23,6 @@ import { aaaammdd, numeroCorto } from './erp10Estimacion.ts'
 import type { ClienteErp10 } from './erp10Cliente.ts'
 import { base64, TOPE_PDF_BYTES } from './erp10LibroApi.ts'
 import { comprimirPdf } from './pdfComprimir.ts'
-import { RETENCIONES_RECIBIDAS } from './erp10Ficheros.ts'
 
 /** El TipoFactura de ERP10 de una recibida: 1 normal, 5 intracomunitaria, 7 inversión del sujeto pasivo (autoliquidadas). */
 export type TipoRecibida = 1 | 5 | 7
@@ -73,12 +72,19 @@ export function numeroFacturaErp10(n: string): string {
 }
 
 /**
- * RET2b · El TipoRetencion de ERP10 de una retención de recibida, de la tabla medida (RETENCIONES_RECIBIDAS: 1 % → 5, módulos;
- * 15 % → 1, profesionales). null = sin medir (alquiler, 7 %, 19 %…): no sale por la API, sale con el Excel.
+ * RET2b y RET3 · Las retenciones de una recibida que salen por la API, con el TipoRetencion que les pone ERP10. Medido leyendo las del despacho
+ * (26/12, run 51916341669, 2025 y 2026; escritas y releídas en la 99999, run 51916951512): 15 % → 1 (75), también cuando retiene solo parte de la base (32: la asesoría lleva retención y sus
+ * extras no; BaseRetencion es esa parte y lo demás va igual); 7 % → 1 (16); 19 % → 2 (85), siempre un alquiler. Y 1 % → 5 (módulos, en QBO).
  */
-export function tipoRetencionErp10(pct: number): number | null {
-  return RETENCIONES_RECIBIDAS.find((m) => Math.abs(m.pct - pct) < 0.1)?.tipoRetencion ?? null
-}
+const RETENCIONES_ESTIMACION: readonly { pct: number; tipoRetencion: number; grupo?: string }[] = [
+  { pct: 15, tipoRetencion: 1 }, { pct: 7, tipoRetencion: 1 }, { pct: 1, tipoRetencion: 5 },
+  { pct: 19, tipoRetencion: 2, grupo: '12' }, // solo arrendamientos: de otra cosa al 19 % no se ha visto ninguna
+]
+const retencionMedida = (pct: number, grupo: string) => RETENCIONES_ESTIMACION.find((m) => Math.abs(m.pct - pct) < 0.1 && (!m.grupo || m.grupo === grupo)) ?? null
+/** Su TipoRetencion, o null si está sin medir: no sale por la API, sale con el Excel. */
+export const tipoRetencionErp10 = (pct: number, grupo: string): number | null => retencionMedida(pct, grupo)?.tipoRetencion ?? null
+/** Por qué no sale una con esa retención. */
+export const retencionSinMedir = (pct: number) => `Lleva una retención del ${String(pct).replace('.', ',')} % que aún no está medida en ERP10: sale con el Excel, no por la API.`
 
 /** Por qué no puede ir (o null). */
 export function porQueNoVaRecibida(r: RecibidaLibro): string | null {
@@ -91,7 +97,7 @@ export function porQueNoVaRecibida(r: RecibidaLibro): string | null {
   if (!/^\d{2}$/.test(r.grupo)) return 'Falta el grupo de gastos.'
   if (!r.tramos.length) return 'No lleva importes.'
   if (r.tramos.length > 4) return `Lleva ${r.tramos.length} tipos de I.V.A.: ERP10 admite 4.`
-  if (r.retencion && tipoRetencionErp10(r.retencion.pct) == null) return `Lleva una retención del ${r.retencion.pct} % que aún no está medida en ERP10: sale con el Excel, no por la API.`
+  if (r.retencion && tipoRetencionErp10(r.retencion.pct, r.grupo) == null) return retencionSinMedir(r.retencion.pct)
   if (new Set(r.tramos.map((x) => x.pct)).size !== r.tramos.length) return 'Lleva dos tramos con el mismo tipo de I.V.A.'
   if (r.tipo !== 1 && r.tramos.some((x) => x.pct === 0 || x.cuota === 0)) return 'Una autoliquidada sin cuota: no se sabe cómo la quiere ERP10.'
   // REV3 · Medido en la 99999 solo así: una compra normal, en un grupo de gasto corriente y con todo su I.V.A. en el 19. Lo demás no sale: allí no se corrige.
@@ -132,7 +138,7 @@ export function cuerpoRecibida(r: RecibidaLibro, o: { empresa: number; actividad
     c[`Base${i + 1}`] = e(x.base)
     if (x.pct) { c[`Iva${i + 1}`] = x.pct; c[`Cuota${i + 1}`] = e(x.cuota) }
   })
-  if (r.retencion) Object.assign(c, { TipoRetencion: tipoRetencionErp10(r.retencion.pct) ?? 1, BaseRetencion: e(r.retencion.base), PorcentajeRetencion: r.retencion.pct, CuotaRetencion: e(r.retencion.cuota) })
+  if (r.retencion) Object.assign(c, { TipoRetencion: tipoRetencionErp10(r.retencion.pct, r.grupo) ?? 1, BaseRetencion: e(r.retencion.base), PorcentajeRetencion: retencionMedida(r.retencion.pct, r.grupo)?.pct ?? r.retencion.pct /* el de la ley, no el que sale del redondeo */, CuotaRetencion: e(r.retencion.cuota) })
   return c
 }
 
@@ -151,6 +157,8 @@ export function diferenciasDoc(mandado: Record<string, unknown>, guardado: Recor
     for (const k of ['ImporteGasto1', 'ImporteGasto2'] as const) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
   } else if (Number(guardado.GrupoGastos2 ?? 0) === Number(GRUPO_IVA_AL_GASTO)) d.push('GrupoGastos2') // y al revés: allí al gasto y en Sumied ya no
   for (const k of ['TipoFactura', 'Clave340', 'Fecha'] as const) if (mandado[k] != null && Number(mandado[k]) !== Number(guardado[k] ?? 0)) d.push(k)
+  // RET3 · La retención de una recibida, con su clase: es la que decide si va al 111 o al 115.
+  if (mandado.GrupoGastos != null && mandado.TipoRetencion != null) for (const k of ['TipoRetencion', 'PorcentajeRetencion'] as const) if (cent(mandado[k]) !== cent(guardado[k])) d.push(k)
   for (const k of ['GrupoGastos', 'GrupoIngresos', 'NumeroFactura', 'CifProveedor', 'CifCliente'] as const) {
     if (mandado[k] != null && String(mandado[k]).trim() !== String(guardado[k] ?? '').trim()) d.push(k)
   }
