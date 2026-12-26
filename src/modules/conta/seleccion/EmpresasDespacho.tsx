@@ -18,6 +18,7 @@
 import { useDeferredValue, useLayoutEffect, useMemo, useState, type KeyboardEvent } from 'react'
 import { Check, Download, ExternalLink, FileText, KeyRound, Printer, RefreshCw, Upload, X } from 'lucide-react'
 import { AltaErp10 } from './AltaErp10'
+import { LaboralCegid } from './LaboralCegid'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { CLAVES_LISTA, guardarClavesLista, leerConexionLista, leerListaErp10, probarLista, type ClaveLista, type ConexionLista } from '@/modules/conta/services/erp10ListaService'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
@@ -123,7 +124,7 @@ export default function EmpresasDespacho() {
         </span>
       </div>
       {altaCodigo !== null && despacho && <AltaErp10 key={altaCodigo} despacho={despacho.id} nombreDespacho={despacho.nombre} codigoInicial={altaCodigo} cerrar={() => setAltaCodigo(null)} alAcabar={sel.recargar} />}
-      {conexionAbierta && despacho && <ConexionErp10Despacho despacho={despacho} cerrar={() => setConexionAbierta(false)} recargar={sel.recargar} />}
+      {conexionAbierta && despacho && <ConexionErp10Despacho despacho={despacho} empresas={sel.lista?.empresas ?? []} cerrar={() => setConexionAbierta(false)} recargar={sel.recargar} />}
       <div className="e7-mant">
         <div className="e7-izq">
           <BarraFiltros busca={busca} alBuscar={setBusca} filtros={filtros} alFiltrar={setFiltros} despacho={despacho} personas={sel.personas} compacta conErp10={conErp10} />
@@ -251,7 +252,7 @@ function situacion(e: EmpresaLista): string {
  * E7b · «Conexión con ERP10» del despacho: las cuatro claves (al Vault; no se vuelven a enseñar), «Probar» y lo que dice.
  * Solo el administrador del despacho la abre.
  */
-function ConexionErp10Despacho({ despacho, cerrar, recargar }: { despacho: Despacho; cerrar: () => void; recargar: () => void }) {
+function ConexionErp10Despacho({ despacho, empresas, cerrar, recargar }: { despacho: Despacho; empresas: readonly EmpresaLista[]; cerrar: () => void; recargar: () => void }) {
   const { userName } = useCuentaConta()
   const [conexion, setConexion] = useState<ConexionLista | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -316,6 +317,7 @@ function ConexionErp10Despacho({ despacho, cerrar, recargar }: { despacho: Despa
         </div>
       )}
       {dicho && <p className="e7-con10-dicho" data-tono={dicho.ok ? 'bien' : 'mal'} role="status">{dicho.texto}</p>}
+      <LaboralCegid despacho={despacho.id} empresas={empresas} />
     </section>
   )
 }

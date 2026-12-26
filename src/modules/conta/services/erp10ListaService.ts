@@ -30,11 +30,11 @@ export interface ConexionLista {
   conClaves: boolean
 }
 
-export async function leerConexionLista(despacho: string): Promise<ConexionLista> {
+export async function leerConexionLista(despacho: string, conector: string = CONECTOR_LISTA): Promise<ConexionLista> {
   hayBase()
-  const { data: con, error: e0 } = await tabla('connector').select('id').eq('code', CONECTOR_LISTA).maybeSingle()
+  const { data: con, error: e0 } = await tabla('connector').select('id').eq('code', conector).maybeSingle()
   if (e0) throw new Error(`No se ha podido leer el conector de ERP10: ${e0.message}`)
-  if (!con) throw new Error('Esta base no tiene todavía la conexión con la lista de ERP10.')
+  if (!con) throw new Error('Esta base no tiene todavía esta conexión con ERP10.')
   const connectorId = String((con as Fila).id)
   const { data: ac, error: e1 } = await tabla('account_connector').select('id').eq('account_id', despacho).eq('connector_id', connectorId).eq('scope', 'account').maybeSingle()
   if (e1) throw new Error(`No se ha podido leer la conexión con ERP10: ${e1.message}`)
