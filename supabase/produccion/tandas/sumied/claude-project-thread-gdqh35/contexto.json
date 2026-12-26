@@ -1,0 +1,31 @@
+{
+ "_que": "Frango · plataformas y caja hasta el 24/12 · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T04:59Z",
+ "tanda": {
+  "supabase/migrations/20261226T0600_gdqh35_frango_plataformas_y_caja.sql": "419f1f236e1428a2a8700f2bfa7bc7b7"
+ },
+ "contexto": {
+  "tablas": [
+   "public.company_account",
+   "public.company_account_log",
+   "public.supplier_invoice",
+   "public.supplier_invoice_payment",
+   "public.supplier_invoice_payment_log"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.company_account": 9228,
+   "public.company_account_log": 442,
+   "public.supplier_invoice": 43907,
+   "public.supplier_invoice_payment": 507,
+   "public.supplier_invoice_payment_log": 382
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

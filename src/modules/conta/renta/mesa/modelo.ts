@@ -3,6 +3,7 @@
 // REN3 · La mesa de rentas: lo que se calcula de lo leído, sin red ni pantalla (tests/unit/modules/conta/renta/mesa.test.ts).
 // El tablero, la lista y el panel son los de «Embudos» del CRM: aquí una renta se pasa a su tarjeta.
 import type { Apuntado } from '@/modules/conta/renta/prerenta/apuntado'
+import type { Ingresos } from '@/modules/conta/renta/prerenta/ingresos'
 import { diasDesde } from '@/modules/conta/crm/hoy/modelo'
 import type { ColumnaEmbudo, PasoEmbudo, TarjetaEmbudo } from '@/modules/conta/crm/embudos/modelo'
 import { tareaProxima } from '@/modules/conta/crm/embudos/modelo'
@@ -23,7 +24,7 @@ export interface Candidato {
   cliente: string; nombre: string; nif: string | null; activo: boolean; solo_renta: boolean; renta_erp10: boolean; autonomo: boolean; socio: boolean; el_ano_antes: boolean
   responsable_id: string | null; abierta: boolean
 }
-export interface PersonaRenta { id?: string; papel: Papel; nombre: string; nacimiento: string; fallecimiento: string; discapacidad: number | null; comunidad: string; /** REN11 · Del declarante: lo que da derecho a deducciones (prerenta/apuntado.ts). Sin poner, no se toca lo guardado. */ renta?: Apuntado }
+export interface PersonaRenta { id?: string; papel: Papel; nombre: string; nacimiento: string; fallecimiento: string; discapacidad: number | null; comunidad: string; /** REN11 · Del declarante: lo que da derecho a deducciones (prerenta/apuntado.ts). Sin poner, no se toca lo guardado. */ renta?: Apuntado; /** REN13 · Del declarante y del cónyuge: sueldos, bancos, casas… (prerenta/ingresos.ts). Sin poner, no se toca lo guardado. */ ingresos?: Ingresos }
 
 /** Hoy en Madrid, AAAA-MM-DD. */
 export const hoyEnMadrid = (ahora: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit' }).format(ahora)
@@ -139,7 +140,7 @@ export function errorFamilia(modalidad: Modalidad, ps: readonly PersonaRenta[], 
 export const paraGuardar = (ps: readonly PersonaRenta[]) => ps.map((p) => ({
   ...(p.id ? { id: p.id } : {}), papel: p.papel, nombre: p.nombre.trim(), nacimiento: p.nacimiento || null, fallecimiento: p.fallecimiento || null, discapacidad: p.discapacidad,
   // «persona»: lo que se guarda a mano deja de ser lo que puso Sumied con la renta anterior, y ya no se quita sin avisar.
-  datos: { origen: 'persona', ...(p.papel === 'declarante' ? { comunidad: p.comunidad || null, ...(p.renta ? { renta: p.renta } : {}) } : {}) },
+  datos: { origen: 'persona', ...(p.papel === 'declarante' ? { comunidad: p.comunidad || null, ...(p.renta ? { renta: p.renta } : {}) } : {}), ...(p.ingresos ? { ingresos: p.ingresos } : {}) },
 }))
 /** La edad al acabar el ejercicio: es la que mira Hacienda para los mínimos. */
 export const edadAlCierre = (nacimiento: string, ejercicio: number): number | null => (/^\d{4}-/.test(nacimiento) ? ejercicio - Number(nacimiento.slice(0, 4)) : null)

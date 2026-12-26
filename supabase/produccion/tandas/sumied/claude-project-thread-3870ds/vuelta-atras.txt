@@ -1,2 +1,4 @@
-# FRANGO 2026 · siete pagos al tercero que es: la 0830 no tiene vuelta atrás (se declara en aplicar.txt): sus asientos validados no se borran.
-cuenta: scripts/conta/produccion/cuentas/frango-terceros-3870ds.sql
+# Reponer en Cegid: las dos funciones como estaban y fuera la tabla.
+cuenta: scripts/conta/produccion/cuentas/frango-reponer-3870ds.sql
+supabase/vuelta-atras/20261225T2240_3870ds_frango_soltar_28.down.sql
+supabase/vuelta-atras/20261225T2230_3870ds_frango_reponer_en_cegid.down.sql

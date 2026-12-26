@@ -1,16 +1,18 @@
 {
- "_que": "DIF10 · contexto sin medir en producción para la tanda: la 2200 añade una columna a conta_estimacion_emitida y la 2210 cambia en caliente una función (misma firma). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-23T11:00Z",
+ "_que": "PER1 · contexto sin medir en producción para la tanda: la T0900 añade una tabla y cambia en caliente cinco funciones (misma firma); la T0910 pone dos permisos. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T07:10Z",
  "tanda": {
-  "supabase/migrations/20261223T2200_5mwsfb_suplido_que_no_computa.sql": "9b5a8e99680ce9c46383b46997895cae",
-  "supabase/migrations/20261223T2210_5mwsfb_traer_suplido_que_no_computa.sql": "8354647ea367f8c1d26c5b2a925e9b40"
+  "supabase/migrations/20261226T0900_5mwsfb_permiso_trimestre_pasado.sql": "2ff9099b5cc3235e2c09a9243e157c4f",
+  "supabase/migrations/20261226T0910_5mwsfb_traer_emitidas_que_faltan.sql": "c2fcac05f76825f7953940537b87c1e5"
  },
  "contexto": {
-  "tablas": [
-   "public.conta_estimacion_emitida"
-  ],
+  "tablas": [],
   "funciones": [
-   "public.conta_estimacion_traer_erp10_ingresos"
+   "public.conta_erp10_traida_libros_reservar",
+   "public.conta_erp10_traida_libros_meter",
+   "public.conta_erp10_traida_libros_acabar",
+   "public._conta_traida_libros_mal_casado",
+   "public.conta_impuesto_303_apuntes"
   ],
   "filas": {},
   "otras": {},

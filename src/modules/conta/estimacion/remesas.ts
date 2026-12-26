@@ -124,6 +124,17 @@ export function sinFactura(r: Remesa): string | null {
   return `${faltan.length} ${faltan.length === 1 ? 'cobro de esta remesa no tiene factura' : 'cobros de esta remesa no tienen factura'}: ${lista}.`
 }
 
+/**
+ * BAN4 · Las remesas cuyos cobros se pueden leer uno a uno. Una casada con facturas que vinieron de Cegid no: sus cobros no se
+ * atan a ellas (conta_gc_cobro_factura solo admite las emitidas en Sumied) y saldrían «sin factura» estando en el libro. De
+ * esas, lo que vale es el porqué de su revisión.
+ */
+export function remesasLeibles(remesas: readonly Remesa[], revisiones: Iterable<{ payout?: string | null; documentoIds: readonly string[] }>, facturas: readonly { id: string; deCegid?: true }[]): Map<string, Remesa> {
+  const cegid = new Set(facturas.filter((f) => f.deCegid).map((f) => f.id))
+  const fuera = new Set([...revisiones].filter((r) => r.payout && r.documentoIds.some((id) => cegid.has(id))).map((r) => r.payout))
+  return new Map(remesas.filter((r) => !fuera.has(r.id)).map((r) => [r.id, r] as const))
+}
+
 /** El mes (AAAA-MM) del primer cobro sin factura, para abrir «Facturar el mes» donde se arregla. */
 export function mesSinFactura(r: Remesa): string {
   const c = r.cobros.find((x) => !x.facturas.some((f) => f.enLibro))

@@ -1,0 +1,7 @@
+# REN25 · El texto de la tarea «Guía de Renta». Rama claude/project-thread-c47bxi.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. (REN14 a REN24 ya están en producción.)
+#
+#   0830  CAMBIA el detalle y tres pasos de esa tarea, donde nadie los haya tocado. Su copia de Bitrix24 los lleva sola.
+#   No escribe a ningún cliente y no toca cobros ni nada del camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
+supabase/migrations/20261226T0830_c47bxi_ren25_tarea_guia_al_dia.sql

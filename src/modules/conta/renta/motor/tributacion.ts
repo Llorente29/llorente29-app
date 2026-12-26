@@ -193,6 +193,8 @@ export function armarConjunta(u: Unidad, p: Parametros): { entrada: Casillas; da
     ascendientes: familiaUnidad(u.ascendientes),
     modulos: ms.flatMap((m, i) => (m.datos.modulos ?? []).map((a) => ({ ...a, titular: i }))),
     agrarias: ms.flatMap((m, i) => (m.datos.agrarias ?? []).map((a) => ({ ...a, titular: i }))),
+    // Con un sueldo de cualquiera de los dos, la conjunta mira la deducción de los sueldos bajos.
+    sinSueldo: ms.some((m) => m.datos.sinSueldo) && !ms.some((m) => !m.datos.sinSueldo && ((m.entrada['0003'] ?? 0) || (m.entrada['0004'] ?? 0))) || undefined,
     actividadEnCeuta: enCeuta > 0 || undefined,
     deduccionesMadrid: madridDe(ms),
     deduccionesComunidad: comunidadDe(ms),

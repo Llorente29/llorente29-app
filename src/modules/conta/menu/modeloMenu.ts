@@ -1,0 +1,113 @@
+// src/modules/conta/menu/modeloMenu.ts
+//
+// Sumied (26/12) · Las cuentas del menú nuevo, sin React: qué sale en esta empresa, qué pantalla está abierta, sus vecinas de
+// tarjeta y las pestañas de pantallas abiertas. Los datos, en datosMenu.ts.
+
+import { rutasDelMenuDeAntes } from '@/modules/conta/cinta360/queSale'
+import { cumple, type Contexto } from '@/modules/conta/mapa/condiciones'
+import { normal, type Resultado } from '@/modules/conta/marco/nuevo/buscar'
+import { AREAS, HOY, INICIO, MEDIDAS, REVISAR, ZONAS, type Area, type Pantalla, type Tarjeta } from './datosMenu'
+
+/** Las áreas con lo que sale en esta empresa; una tarjeta sin nada, fuera. */
+export function areasQueSalen(ctx: Contexto): Area[] {
+  const rutas = rutasDelMenuDeAntes(ctx)
+  const sale = (p: Pantalla) => cumple(p.solo, ctx) && (!p.segun || rutas.has(p.ruta))
+  return AREAS.map((a) => ({
+    ...a,
+    tarjetas: a.tarjetas.map((t) => ({ ...t, pantallas: t.pantallas.filter(sale) })).filter((t) => t.pantallas.length > 0),
+  }))
+}
+
+/** Lo que aún no está en Sumied de un área, para este tipo de empresa. */
+export function faltanEn(area: Area, ctx: Contexto): string[] {
+  return Object.entries(area.faltan ?? {}).flatMap(([k, xs]) => (k === 'siempre' || cumple(k as Pantalla['solo'], ctx) ? [...xs] : []))
+}
+
+export interface Sitio {
+  area: Area | null
+  tarjeta: Tarjeta | null
+  pantalla: Pantalla | null
+  /** Si la dirección abierta es la de la pantalla (y no una ficha de más adentro) y no hay otra con la misma. */
+  exacta: boolean
+}
+
+const partes = (ruta: string) => { const [camino, consulta = ''] = ruta.split('?'); return { camino, consulta } }
+/** Cuánto casa una ruta del menú con la dirección abierta: 0, nada; más, mejor. */
+function casa(ruta: string, camino: string, search: string): number {
+  const r = partes(ruta)
+  if (r.camino === camino) {
+    if (!r.consulta) return 1000
+    const hay = new URLSearchParams(search)
+    return [...new URLSearchParams(r.consulta)].every(([k, v]) => hay.get(k) === v) ? 2000 : 0
+  }
+  return !r.consulta && camino.startsWith(`${r.camino}/`) ? r.camino.length : 0
+}
+
+/**
+ * Dónde está la persona: la pantalla del menú que mejor casa con la dirección (relativa a contabilidad) y su área. Si varias
+ * llevan a la misma (los modelos del trimestre), la última pulsada; si no se sabe con cuál entró, ninguna es `exacta`.
+ */
+export function dondeEstas(areas: readonly Area[], camino: string, search: string, pulsada: string | null = null): Sitio {
+  let mejor: { n: number; sitio: Sitio } | null = null
+  let iguales = 0
+  for (const area of areas) for (const tarjeta of area.tarjetas) for (const pantalla of tarjeta.pantallas) {
+    const n = Math.max(casa(pantalla.ruta, camino, search), ...(pantalla.formas ?? []).map((f) => casa(f.ruta, camino, search)))
+    if (n === 0 || n < (mejor?.n ?? 0)) continue
+    if (mejor && n === mejor.n) { iguales += 1; if (pantalla.id !== pulsada) continue }
+    else iguales = 0
+    mejor = { n, sitio: { area, tarjeta, pantalla, exacta: n >= 1000 } }
+  }
+  if ((mejor?.n ?? 0) < 2000) for (const suelta of [HOY, REVISAR, INICIO]) if (casa(suelta.ruta, camino, search) >= 1000) return { area: null, tarjeta: null, pantalla: suelta, exacta: true }
+  // Una zona más concreta que la pantalla de más cerca manda (las facturas de un cliente no son del CRM por empezar igual).
+  const zona = Object.keys(ZONAS).filter((z) => camino === z || camino.startsWith(`${z}/`)).sort((a, b) => b.length - a.length)[0]
+  if (mejor && (mejor.n >= 1000 || !zona || mejor.n >= zona.length)) return { ...mejor.sitio, exacta: mejor.sitio.exacta && (iguales === 0 || mejor.sitio.pantalla?.id === pulsada) }
+  return { area: areas.find((a) => a.id === (zona && ZONAS[zona])) ?? null, tarjeta: null, pantalla: null, exacta: false }
+}
+
+/** Todas las pantallas que salen, con su área: para las favoritas y el buscador. */
+export const todasLasQueSalen = (areas: readonly Area[]): { area: Area; tarjeta: Tarjeta; pantalla: Pantalla }[] =>
+  areas.flatMap((area) => area.tarjetas.flatMap((tarjeta) => tarjeta.pantallas.map((pantalla) => ({ area, tarjeta, pantalla }))))
+
+/** «Buscar todo» con los nombres del menú: primero lo que empieza por lo escrito. `completa` da la dirección entera. */
+export function buscarEnElMenu(q: string, areas: readonly Area[], completa: (r: string) => string): Resultado[] {
+  const palabras = normal(q).split(/\s+/).filter(Boolean)
+  if (palabras.length === 0) return []
+  const sueltas = [HOY, REVISAR, INICIO].map((p) => ({ nombre: p.nombre, apoyo: 'Menú', ruta: p.ruta, id: p.id }))
+  const delMenu = todasLasQueSalen(areas).flatMap(({ area, tarjeta, pantalla: p }) => {
+    const nombre = p.numero ? `${p.numero} · ${p.nombre}` : p.nombre
+    const apoyo = `${area.nombre} › ${tarjeta.titulo}`
+    return [{ nombre, apoyo, ruta: p.ruta, id: p.id }, ...(p.formas ?? []).map((f) => ({ nombre: `${nombre}, ${f.nombre}`, apoyo, ruta: f.ruta, id: `${p.id}-${f.nombre}` }))]
+  })
+  return [...sueltas, ...delMenu]
+    .filter((x) => palabras.every((w) => normal(`${x.nombre} ${x.apoyo}`).includes(w)))
+    .sort((a, b) => Number(!normal(a.nombre).startsWith(palabras[0])) - Number(!normal(b.nombre).startsWith(palabras[0])))
+    .map((x) => ({ clave: `menu:${x.id}`, tipo: 'opcion', titulo: x.nombre, apoyo: x.apoyo, ruta: completa(x.ruta) }))
+}
+
+/** Una pantalla abierta. `empresa` null: es de todos los clientes. `url`: por dónde iba, para volver ahí. */
+export interface Abierta { pantalla: string; nombre: string; empresa: string | null; nombreEmpresa: string | null; url: string }
+export const claveAbierta = (a: Pick<Abierta, 'pantalla' | 'empresa'>): string => `${a.pantalla}|${a.empresa ?? ''}`
+
+/** Con `a` abierta: si ya estaba, en su sitio y con la dirección de ahora; si no, al final, y sale la más vieja si no cabe. */
+export function abrirPestana(lista: readonly Abierta[], a: Abierta, max: number = MEDIDAS.abiertas): Abierta[] {
+  if (lista.some((x) => claveAbierta(x) === claveAbierta(a))) return lista.map((x) => (claveAbierta(x) === claveAbierta(a) ? a : x))
+  return [...lista, a].slice(-max)
+}
+/** Saltar a una vecina no abre otra pestaña: ocupa la de la pantalla de la que se sale. */
+export function cambiarPestana(lista: readonly Abierta[], sale: string, entra: Abierta): Abierta[] {
+  const sinRepetir = lista.filter((x) => claveAbierta(x) !== claveAbierta(entra) || claveAbierta(x) === sale)
+  return sinRepetir.some((x) => claveAbierta(x) === sale) ? sinRepetir.map((x) => (claveAbierta(x) === sale ? entra : x)) : abrirPestana(sinRepetir, entra)
+}
+export function leerAbiertas(texto: string | null): Abierta[] {
+  try {
+    const v: unknown = JSON.parse(texto ?? '[]')
+    if (!Array.isArray(v)) return []
+    return v.filter((x): x is Abierta => typeof x?.pantalla === 'string' && typeof x?.nombre === 'string' && typeof x?.url === 'string').slice(-MEDIDAS.abiertas)
+  } catch { return [] }
+}
+
+/** Dos letras para la ficha de la empresa: «Talleres Norte, S.L.» → TN. */
+export function letrasDeEmpresa(nombre: string | null | undefined): string {
+  const palabras = (nombre ?? '').match(/[\p{L}\p{N}]+/gu) ?? []
+  return palabras.slice(0, 2).map((w) => w[0].toUpperCase()).join('') || '·'
+}

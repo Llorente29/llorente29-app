@@ -67,6 +67,9 @@ export function precioEnDiezmilesimas(p: number): bigint | null {
   if (Math.abs(x - p * 10_000) > 1e-6 * Math.max(1, p * 10_000)) return null
   return BigInt(x)
 }
+/** SBE1 · cantidad × precio redondeado a céntimos, con enteros, como la base (2048,595 × 1 = 2.048,60; con decimales daría 2.048,59). */
+export const importeCentDe = (cantidad: number, precio: number): number =>
+  Number(redondear(BigInt(Math.round(cantidad * 1000)) * BigInt(Math.round(precio * 10_000)), POR_CENT))
 /** Una cantidad con hasta 3 decimales, en milésimas; null si no lo es (o es 0 o menos). */
 export function cantidadEnMilesimas(q: number): bigint | null {
   if (!Number.isFinite(q) || q <= 0) return null
@@ -120,6 +123,43 @@ export function cifrasDeLineas(ls: readonly LineaPartida[], retiene: boolean, iv
   const lineas: LineaCifrada[] = xs.map((x, i) => ({ ...x.l, concepto: x.l.concepto.trim().toUpperCase(), exacta: x.exacta, importeCent: importes[i], ivaCent: ivas[i],
     retencionCent: rets[i], totalCent: importes[i] + ivas[i] - rets[i] }))
   return { ok: true, lineas, baseCent, ivaCent, retencionCent, totalCent: baseCent + ivaCent - retencionCent, comoCegid }
+}
+
+/**
+ * SBE1 (25/12) · Un cobro que no sale con ninguna base de céntimos al 21 % (72,40 €: 59,83 da 72,39 y 59,84 da 72,41), en UNA
+ * línea como la factura Cegid: el precio, lo cobrado entre 1,21 con 4 decimales (59,8347); la base, ese precio redondeado (59,83);
+ * y el IVA, el 21 % del precio sin redondear (12,57). Si por el redondeo a 4 decimales no diera lo cobrado, el precio de al lado
+ * que sí lo da. null: ninguno. Solo para un cobro sin base exacta (baseDelCobro de cegidMandar.ts da null).
+ */
+export function lineaSinBaseExacta(totalCent: number): { precio: number; baseCent: number; ivaCent: number } | null {
+  if (!Number.isInteger(totalCent) || totalCent <= 0) return null
+  const cerca = Math.round((totalCent * 10_000) / (100 + IVA_PARTIR))
+  const precio = precioQueCuadra(cerca / 10_000, [], totalCent)
+  if (precio === null || precio <= 0) return null
+  const baseCent = Number(redondear(BigInt(Math.round(precio * 10_000)) * 1000n, POR_CENT))
+  return baseCent > 0 ? { precio, baseCent, ivaCent: totalCent - baseCent } : null
+}
+
+/**
+ * SBE1 · El precio (hasta 4 decimales, cantidad 1) más cercano al `suyo` con el que la factura ENTERA da lo cobrado: junto a las
+ * demás líneas al 21 % (`otras`, su importe sin redondear en diezmillonésimas de euro), la base redondeada es la suma de las bases y
+ * base + 21 % sobre la suma sin redondear = `totalCent`; lo mismo que comprueba conta_qbo_emitir. Solo se mueve el precio sin IVA, y
+ * por céntimos: lo cobrado y las demás líneas no cambian. null: ninguno a (nº de líneas + 1) céntimos.
+ */
+export function precioQueCuadra(suyo: number, otras: readonly bigint[], totalCent: number): number | null {
+  const cerca = Math.round(suyo * 10_000)
+  const suma = otras.reduce((t, x) => t + x, 0n)
+  const bases = otras.reduce((t, x) => t + redondear(x, POR_CENT), 0n)
+  const da = (x: number): boolean => {
+    // Con otras líneas, ni medio céntimo justo (59,8350: cada programa podría redondearlo para un lado) ni céntimos exactos (59,8400:
+    // el IVA de la factura volvería a ir línea a línea y ya no sería esta cuenta).
+    if (x <= 0 || (otras.length > 0 && x % 50 === 0)) return false
+    const mio = BigInt(x) * 1000n, todo = suma + mio
+    const base = redondear(todo, POR_CENT)
+    return base === bases + redondear(mio, POR_CENT) && base + redondear(todo * BigInt(IVA_PARTIR), POR_CENT * 100n) === BigInt(totalCent)
+  }
+  for (let d = 0; d <= 100 * (otras.length + 1); d++) for (const x of [cerca + d, cerca - d]) if (da(x)) return x / 10_000
+  return null
 }
 
 /** Si las líneas dan exactamente lo cobrado; si no, la frase que lo dice. */

@@ -1,0 +1,2 @@
+# FRANGO 2026 · bloque 7: la 0530 no tiene vuelta atrás (se declara en aplicar.txt): sus asientos validados no se borran.
+cuenta: scripts/conta/produccion/cuentas/frango-prestamos-bteig5.sql

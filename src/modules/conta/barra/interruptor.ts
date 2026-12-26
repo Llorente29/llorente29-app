@@ -11,6 +11,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
 import { INTERRUPTOR_CINTA, usePiel } from '@/modules/conta/cinta360/interruptor'
+import { useMenuNuevo } from '@/modules/conta/menu/preferencias'
 import { ganaLaBarra, usePlantillaElegida } from './plantilla'
 
 export const INTERRUPTOR_BARRA = 'sumied_barra'
@@ -47,6 +48,8 @@ export function usePielBarra(): 'barra' | 'hoy' | 'comparando' {
     : null
   const movil = useIsMobile()
   const [params] = useSearchParams()
+  // 26/12 · Con el menú nuevo (menu/), la barra se aparta.
+  if (useMenuNuevo()) return 'hoy'
   return cualPielBarra({ puede: conBarra({ encendido, movil }), pedida: params.get(PARAMETRO_PIEL) })
 }
 

@@ -5,6 +5,7 @@ import type { ActividadModulos, FilaModulos } from '@/modules/conta/estimacion/m
 import { CASILLAS_131, type Casillas131 } from '@/modules/conta/estimacion/modulos'
 import { personaNueva, paraGuardar, type PersonaRenta } from '@/modules/conta/renta/mesa/modelo'
 import { CASILLAS_SI, IMPORTES, leerApuntado, NADA_APUNTADO, paraElMotor, sePide, type Apuntado } from '@/modules/conta/renta/prerenta/apuntado'
+import { errorAgraria, type Quiosco } from '@/modules/conta/renta/prerenta/campo'
 import { calcularPrerenta, porPersona, type EntradaPrerenta, type FilaCandidato } from '@/modules/conta/renta/prerenta/modelo'
 import { PARAMETROS_2025 } from '@/modules/conta/renta/motor/parametros2025'
 import { PARAMETROS_2026 as P } from '@/modules/conta/renta/motor/parametros2026'
@@ -47,6 +48,41 @@ describe('REN11 · de los datos del 131 a la Renta', () => {
     expect(falta({}, [fila({ unidades: {} })])).toContain('Mesas')
     expect(falta({}, [fila({ pequenaDimension: null })])).toContain('pequeña dimensión')
     expect(anio([{ ...bar, fin: '2025-06-30' }], [fila()]).faltas.join()).toContain('No hay ninguna actividad')
+  })
+  it('el quiosco lleva su tabla y su índice por el municipio; sin decirlo, es una librería', () => {
+    const prensa: ActividadModulos = { ...bar, descripcion: 'Prensa', epigrafe: '659.4' }, f = fila({ unidades: { no_asalariado: 1, energia: 10, superficie: 6, potencia_fiscal: 0 }, poblacion: 'mas_de_100000', pequenaDimension: true })
+    const con = (quiosco: Quiosco | null) => modulosDelAnio({ ejercicio: 2026, actividades: [prensa], filas: [f], bienes: [], quiosco })
+    expect(con('resto')).toMatchObject({ faltas: [], actividades: [{ epigrafe: '659.4-quiosco', quiosco: 'resto', pequena: 'mas_de_5000' }] })
+    expect(con(null).actividades[0]).toMatchObject({ epigrafe: '659.4', quiosco: null })
+    expect(con(null).notas.join()).toContain('como librería')
+    const neto = (q: Quiosco) => calcularPrerenta(entrada({ empresas: [{ actividades: [], pagos: PAGOS, reciente: false, modulos: con(q) }] })).detalle.rendimiento
+    expect(neto('resto') / neto('madrid_barcelona')).toBeCloseTo(0.8, 5)
+  })
+  it('el campo se calcula con lo apuntado, sin epígrafe ni datos-base, y una sola vez', () => {
+    const olivar: ActividadModulos = { ...bar, descripcion: 'Olivar', epigrafe: null }
+    const con = (agrarias: Apuntado['agrarias'], casa = 'andalucia') => calcularPrerenta(entrada({
+      familia: [yo({ comunidad: casa, renta: { ...NADA_APUNTADO, agrarias } })],
+      empresas: [1, 2].map(() => ({ actividades: [], pagos: PAGOS, reciente: false, modulos: modulosDelAnio({ ejercicio: 2026, actividades: [olivar], filas: [], bienes: [], campoApuntado: agrarias.length > 0 }) })),
+    }))
+    expect(con([])).toMatchObject({ resultado: null, detalle: { porque: expect.stringContaining('Quiosco o campo') } })
+    // 50.000 × 0,26 = 13.000; menos el 15 % de reducción, 11.050.
+    const r = con([{ productos: [{ producto: 'cereales_citricos_horticolas_olivar', ingresos: 50_000_00 }] }])
+    expect(r.detalle).toMatchObject({ porque: null, rendimiento: 11_050_00 })
+    const enCeuta = con([{ productos: [{ producto: 'cereales_citricos_horticolas_olivar', ingresos: 200_000_00 }] }], 'ceuta')
+    expect(enCeuta.detalle.cuota!).toBeLessThan(con([{ productos: [{ producto: 'cereales_citricos_horticolas_olivar', ingresos: 200_000_00 }] }]).detalle.cuota! * 0.5)
+  })
+  it('lo guardado del campo se lee sin fiarse: cada clase, con lo suyo', () => {
+    const a = leerApuntado({ quiosco: 'luna', agrarias: [
+      { productos: [{ producto: 'forestal_hasta_30', ingresos: 10_000_00 }], gasoleo: 500_00, planForestal: true }, { productos: [{ producto: 'mejillon', ingresos: 1_00, transformado: true }], bateas: 3 },
+      { productos: [{ producto: 'no existe', ingresos: 1 }] }, { productos: [{ producto: 'tabaco', ingresos: 5_00, transformado: true }], arrendadas: 101, regadioElectrico: 40, ecologica: true, gasoleo: -1 }, 'nada',
+    ] })
+    expect(a.quiosco).toBeNull()
+    expect(a.agrarias).toEqual([
+      { productos: [{ producto: 'forestal_hasta_30', ingresos: 10_000_00 }], planForestal: true }, { productos: [{ producto: 'mejillon', ingresos: 1_00 }], bateas: 3 },
+      { productos: [{ producto: 'tabaco', ingresos: 5_00, transformado: true }], regadioElectrico: 40, ecologica: true },
+    ])
+    expect(errorAgraria({ productos: [{ producto: 'mejillon', ingresos: 1 }, { producto: 'tabaco', ingresos: 1 }] })).toContain('aparte')
+    expect(errorAgraria({ productos: [] })).toContain('al menos un producto')
   })
   it('la pre-renta sale de los módulos, con los 131 pagados; un negativo no resta', () => {
     const r = calcularPrerenta(entrada())
@@ -114,7 +150,7 @@ describe('REN11 · lo apuntado', () => {
     const a: Partial<Apuntado> = { numerosa: 'general', importes: { alquilerVivienda: 6_000_00, deduccionesDeSuComunidad: 40_00 }, propias: { 'cataluna.celiacos': 1, 'galicia.internet': 300_00, 'madrid.adopciones': 1 } }
     expect(de(a, [yo(), conyuge], 'cataluna')).toMatchObject({ entrada: { '9564': 40_00 }, datos: { deduccionesComunidad: { propias: { celiacos: 1 }, alquiler: 6_000_00, numerosa: 'general', conConyuge: true } } })
     expect(de(a, undefined, 'cataluna', PARAMETROS_2025).datos.deduccionesComunidad).toBeUndefined()
-    expect(de(a, undefined, 'aragon').datos.deduccionesComunidad).toBeUndefined()
+    expect(de(a, undefined, 'ceuta').datos.deduccionesComunidad).toBeUndefined()
     const dos = [yo(), conyuge, hijo('1', '2015-01-01'), hijo('2', '2017-01-01')]
     expect(de({}, dos, 'valenciana').faltan.join()).toContain('deducción valenciana por dos o más hijos')
     expect(sePide(IMPORTES.find((c) => c.clave === 'otrasBases')!, 'valenciana', 2026)).toBe(true)

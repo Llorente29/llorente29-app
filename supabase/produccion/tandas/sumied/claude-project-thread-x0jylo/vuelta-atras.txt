@@ -1,3 +1,3 @@
-# QBO · FX23 · la vuelta atrás: los dos clientes de GoCardless, sin ficha como estaban. Para si la lectura ya les puso cuotas.
-cuenta: scripts/conta/produccion/cuentas/fx23-qbo-dos-clientes.sql
-supabase/vuelta-atras/20261224T2030_x0jylo_fx23_qbo_dos_clientes_a_su_ficha.down.sql
+# LGC1 · la vuelta atrás: el disparador de conta_cobro_cliente, por ficha y sin condición, como lo dejó la R23r.
+cuenta: scripts/conta/produccion/cuentas/lgc1-lectura-gocardless-una-vez.sql
+supabase/vuelta-atras/20261226T0700_x0jylo_lgc1_lectura_gocardless_una_vez.down.sql

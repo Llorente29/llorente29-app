@@ -88,6 +88,10 @@ test('mesa de rentas: abrir, deshacer, familia, pasos y presentada', async ({ pa
   await expect(presentada.getByRole('alert')).toContainText('Elige qué ha salido')
   await presentada.getByRole('combobox', { name: 'Ha salido' }).selectOption('devolver')
   await presentada.getByRole('textbox', { name: 'Importe, en euros' }).fill('1.312,40')
+  // REN20: sin el visto bueno del cliente, con el motivo.
+  await presentada.getByRole('button', { name: 'Dar por presentada' }).click()
+  await expect(presentada.getByRole('alert')).toContainText('no la ha aprobado en su enlace')
+  await presentada.getByRole('textbox', { name: 'Por qué va sin el visto bueno del cliente' }).fill('La aprobó por teléfono')
   await presentada.getByRole('button', { name: 'Dar por presentada' }).click()
   await expect(aviso).toContainText(`Renta de ${uno} presentada: a devolver 1.312,40 €.`)
   await expect(panel).toContainText('A devolver 1.312,40 €')

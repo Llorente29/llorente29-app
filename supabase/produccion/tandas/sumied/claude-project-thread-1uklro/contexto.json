@@ -1,0 +1,8 @@
+{
+ "_que": "CRM · Otros correos en la ficha del equipo · contexto sin medir en producción para la tanda. El de verdad lo mide el workflow en el ensayo. Solo añade. Nada en el camino del pedido.",
+ "medido": "2026-12-25T12:57Z",
+ "tanda": {
+  "supabase/migrations/20261225T1600_uklro_otros_correos.sql": "7bea85864b782c89dd0b9c425ced6bc3"
+ },
+ "contexto": { "tablas": ["public.accounts", "public.conta_crm_persona", "public.conta_crm_usuario_unido"], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
+}

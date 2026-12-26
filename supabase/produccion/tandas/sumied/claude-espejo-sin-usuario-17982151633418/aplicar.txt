@@ -1,0 +1,7 @@
+# ESPJ3 · En la copia de una tarea con Bitrix24 puede estar alguien del equipo sin usuario en Sumied (Julio, 25/12). Rama claude/espejo-sin-usuario-17982151633418.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2000  CAMBIA en caliente cuatro funciones, con la misma firma: poner la copia, leerla, aplicar lo que llega y cómo se dice el nombre de quien firma.
+#         AÑADE una, que da el nombre de Bitrix24. Ninguna fila. No enciende ninguna copia ni escribe en Bitrix24. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-espejo-sin-usuario-17982151633418.sql
+supabase/migrations/20261225T2000_ohtu1m_espj3_sin_usuario.sql

@@ -12,20 +12,24 @@ import { parametrosDe } from '@/modules/conta/renta/motor/parametros2026'
 import type { CasaAnterior } from '@/modules/conta/renta/anterior/modelo100'
 import { comunidadDe, MADRID, nombreComunidad } from '@/modules/conta/renta/mesa/comunidades'
 import { calculaLasDe } from '@/modules/conta/renta/motor/deduccionesComunidad'
-import { cuantosApuntados, NADA_APUNTADO, paraElMotor, parteDeLosHijos } from './apuntado'
+import { cuantosApuntados, NADA_APUNTADO, paraElMotor, parteDeLosHijos, type Apuntado } from './apuntado'
+import { APARTADOS, deduccionDonativos, hayIngresos, ingresosParaElMotor, SIN_INGRESOS, todoVisto, type AlquilerApuntado, type VentaApuntada } from './ingresos'
+import { armarConjunta, type Familiar, type Miembro } from '@/modules/conta/renta/motor/tributacion'
 import type { ModulosDelAnio } from '@/modules/conta/estimacion/modulosRenta'
-import { edadAlCierre, textoResultado, type PersonaRenta } from '@/modules/conta/renta/mesa/modelo'
+import { edadAlCierre, textoResultado, type Modalidad, type PersonaRenta } from '@/modules/conta/renta/mesa/modelo'
 
 /** El primer ejercicio que se puede estimar: antes de 2025 las cifras eran otras. */
 export const PRIMER_EJERCICIO = 2025
 /** Los módulos, desde 2026: la tabla de 2025 no está cargada. */
-const PRIMERO_CON_MODULOS = 2026
+export const PRIMERO_CON_MODULOS = 2026
 
 export interface EmpresaPrerenta { actividades: readonly ActividadRenta[]; pagos: PagosDelAnio; /** Alguna actividad empezó ese año o el anterior. */ reciente: boolean; /** En módulos: sus actividades, del modelo 131. */ modulos?: ModulosDelAnio }
 export interface EntradaPrerenta {
   ejercicio: number
   empresas: readonly EmpresaPrerenta[]
   familia: readonly PersonaRenta[]
+  /** Cómo se va a presentar. Sin decirlo, individual. */
+  modalidad?: Modalidad
   /** El código postal del domicilio fiscal: dice la comunidad si nadie la ha apuntado. */
   codigoPostal: string | null
   /** La provincia de su ficha o de la lista de ERP10: solo si no hay código postal. */
@@ -47,9 +51,18 @@ export interface DetallePrerenta {
   sin130: boolean
   /** El pago fraccionado que presenta, si no es el 130. */
   modelo?: '131'
+  /** REN13 · De lo apuntado en «Ingresos»: lo del trabajo ya reducido, y lo que tributa como ahorro. */
+  trabajo?: number; ahorro?: number
+  /** Con lo del cónyuge: la suma de las dos individuales y la conjunta. */
+  comparacion?: { individual: number; suya: number; /** Lo del cónyuge; null: está solo con los hijos. */ conyuge: number | null; conjunta: number }
+  /** No falta nada: la cifra va con céntimos. */
+  completa?: boolean
   faltan: string[]; notas: string[]
 }
-export interface ResultadoPrerenta { resultado: number | null; reglas: number; detalle: DetallePrerenta }
+/** REN23 · Lo que recibió el motor y lo que devolvió, para el fichero oficial: tiene que salir de lo mismo que la cifra. */
+export interface CalculoDeUno { entrada: Casillas; datos: Datos; resultado: Casillas; ventas?: VentaApuntada[]; alquileres?: AlquilerApuntado[] }
+export interface CalculoPrerenta { suyo: CalculoDeUno; conyuge: CalculoDeUno | null; /** Lo que devolvió con la conjunta, solo si se presenta así. */ conjunta: Casillas | null; comunidad: string; /** Los hijos y los mayores que han contado, por el orden del motor. */ hijos: PersonaRenta[]; mayores: PersonaRenta[] }
+export interface ResultadoPrerenta { resultado: number | null; reglas: number; detalle: DetallePrerenta; calculo?: CalculoPrerenta }
 
 const enLista = (xs: readonly string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`)
 
@@ -70,6 +83,13 @@ export function deLasCasas(casas: readonly CasaAnterior[]): { imputado: number; 
 
 const importe = (cents: number) => `${Math.round(cents / 100).toLocaleString('es-ES', { useGrouping: 'always' } as Intl.NumberFormatOptions)} €`
 
+/** Varias entradas del motor en una: lo que cae en la misma casilla se suma. */
+function sumadas(...xs: (Casillas | undefined)[]): Casillas {
+  const r: Casillas = {}
+  for (const x of xs) for (const [k, n] of Object.entries(x ?? {})) r[k] = (r[k] ?? 0) + n
+  return r
+}
+
 export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   const p = parametrosDe(e.ejercicio)
   const suma = (f: (x: EmpresaPrerenta) => number) => e.empresas.reduce((s, x) => s + f(x), 0)
@@ -81,7 +101,12 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   const vive = dondeVive(e.familia, e.codigoPostal, e.provincia)
   const enCeutaOMelilla = vive.comunidad === 'ceuta' || vive.comunidad === 'melilla'
 
-  const casas = e.casasAntes ? deLasCasas(e.casasAntes) : null, antes = e.ejercicio - 1
+  // Lo apuntado en «Ingresos» (REN13). Con las casas apuntadas, las del año anterior ya no cuentan.
+  const ing = yo?.ingresos ?? SIN_INGRESOS, conyuge = e.familia.find((x) => x.papel === 'conyuge' && !x.fallecimiento), delOtro = conyuge?.ingresos
+  const suyos = ingresosParaElMotor(ing, delOtro, { ejercicio: e.ejercicio, quien: 'declarante', discapacidad: yo?.discapacidad ?? null })
+  const casasApuntadas = !!ing.visto.casas || !!suyos.datos.inmueblesAlquilados || !!suyos.datos.inmueblesImputados
+  const casas = e.casasAntes && !casasApuntadas ? deLasCasas(e.casasAntes) : null, antes = e.ejercicio - 1
+  const completos = todoVisto(ing), losDos = !!conyuge && todoVisto(delOtro)
 
   // ── Lo que falta ──
   const faltan: string[] = [], notas: string[] = []
@@ -95,10 +120,19 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   else if (sin.length === 4) faltan.push(`Los ${m} de ${e.ejercicio}: no hay ninguno presentado en Sumied y no se cuenta ningún pago`)
   else if (sin.length) faltan.push(`Presentar el ${m} del ${enLista(sin.map((t) => `${t}T`))} de ${e.ejercicio}`)
   if (!yo?.nacimiento) faltan.push('Su fecha de nacimiento')
-  if (e.familia.length < 2) faltan.push('Si tiene cónyuge, hijos o mayores a cargo')
-  faltan.push('Sueldos, pensiones y otros ingresos fuera de la actividad', casas ? 'Bancos e inversiones' : 'Casas, alquileres, bancos e inversiones', 'Planes de pensiones y otros donativos')
-  const apuntado = yo?.renta ?? NADA_APUNTADO, delMotor = paraElMotor(apuntado, e.familia, vive.comunidad, p)
-  if (!cuantosApuntados(apuntado)) faltan.push('Sus deducciones: apúntalas en «Deducciones», más abajo')
+  if (e.familia.length < 2) { if (completos) notas.push('En su familia solo está el declarante: se calcula sin cónyuge, hijos ni mayores a cargo.'); else faltan.push('Si tiene cónyuge, hijos o mayores a cargo') }
+  for (const a of APARTADOS) if (!ing.visto[a.clave] && !(a.clave === 'casas' && casas)) faltan.push(a.falta)
+  const apuntado = yo?.renta ?? NADA_APUNTADO
+  // Las bases de la familia que piden algunas deducciones salen de lo del cónyuge, si está todo y nadie las ha escrito.
+  const conBases = (a: Apuntado, bases: () => number | null): Apuntado => { const n = losDos && a.importes.otrasBases == null ? bases() : null; return n == null ? a : { ...a, importes: { ...a.importes, otrasBases: n } } }
+  const delConyuge = losDos ? ingresosParaElMotor(delOtro!, ing, { ejercicio: e.ejercicio, quien: 'conyuge', discapacidad: conyuge!.discapacidad }) : null
+  const edadDe = (x: PersonaRenta | undefined) => (x && edadAlCierre(x.nacimiento, e.ejercicio)) ?? 40
+  const basesDe = (entrada: Casillas, datos: Partial<Datos>, x: PersonaRenta | undefined): number | null => {
+    try { const c = calcular(entrada, { edad: edadDe(x), ccaa: 'MADRID', ...datos }, p).casillas; return Math.max(0, c['0435'] ?? 0) + (c['0460'] ?? 0) } catch { return null }
+  }
+  const delMotor = paraElMotor(conBases(apuntado, () => basesDe(delConyuge!.entrada, delConyuge!.datos, conyuge)), e.familia, vive.comunidad, p)
+  if (!cuantosApuntados(apuntado) && completos) notas.push('No hay ninguna deducción apuntada en «Deducciones».')
+  else if (!cuantosApuntados(apuntado)) faltan.push('Sus deducciones: apúntalas en «Deducciones», más abajo')
   faltan.push(...delMotor.faltan)
 
   if (casas && (casas.imputado || casas.alquileres || casas.sinCifra)) faltan.push(`Confirmar que sus casas y alquileres siguen como en ${antes}`)
@@ -114,22 +148,31 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   if (!yo?.nacimiento) notas.push('Sin su edad, se calcula como si tuviera menos de 65 años.')
   const hijos = e.familia.filter((x) => x.papel === 'descendiente')
   const conEdad = hijos.flatMap((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio); const grado = (x.discapacidad ?? 0) >= 33 ? x.discapacidad! : undefined; return n != null && n >= 0 && (n < 25 || grado) && !x.fallecimiento ? [{ edad: n, nacimiento: x.nacimiento, ...(grado ? { grado } : {}) }] : [] })
+  const hijosQueCuentan = hijos.filter((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio); return n != null && n >= 0 && (n < 25 || (x.discapacidad ?? 0) >= 33) && !x.fallecimiento })
   const parte = parteDeLosHijos(apuntado, e.familia)
   if (conEdad.length) notas.push(parte === 1 ? 'Los hijos menores de 25 años, o con discapacidad, cuentan enteros: está solo con ellos.' : 'Los hijos menores de 25 años, o con discapacidad, cuentan a medias con el otro progenitor.')
   if (hijos.some((x) => !x.nacimiento)) faltan.push('La fecha de nacimiento de algún hijo: sin ella no cuenta')
   // Solo los que dan derecho al mínimo: 65 años, o una discapacidad del 33 % a cualquier edad.
   const mayores = e.familia.filter((x) => x.papel === 'ascendiente' && !x.fallecimiento)
   const aCargo = mayores.flatMap((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio), grado = (x.discapacidad ?? 0) >= 33 ? x.discapacidad! : undefined; return n != null && (n >= 65 || grado) ? [{ edad: n, ...(grado ? { grado } : {}) }] : [] })
+  const mayoresQueCuentan = mayores.filter((x) => { const n = edadAlCierre(x.nacimiento, e.ejercicio); return n != null && (n >= 65 || (x.discapacidad ?? 0) >= 33) })
   if (aCargo.length) notas.push('Los mayores a cargo cuentan enteros: si los declara también otro hijo o el cónyuge, van a medias.')
   if (mayores.some((x) => !x.nacimiento)) faltan.push('La fecha de nacimiento de algún mayor a cargo: sin ella no cuenta')
   if (e.familia.some((x) => x.papel !== 'conyuge' && (x.discapacidad ?? 0) >= 33)) notas.push('La discapacidad cuenta en los mínimos.')
   if (hijos.some((x) => (x.discapacidad ?? 0) >= 33)) faltan.push('Si le corresponde la deducción por hijo con discapacidad a cargo (hasta 1.200 € al año)')
   if (conEdad.length > 2 && !apuntado.numerosa) faltan.push('Si tiene título de familia numerosa: son 1.200 € al año o más, y no se cuentan')
-  if (e.familia.some((x) => x.papel === 'conyuge')) notas.push('Es la individual: sin los ingresos del cónyuge no se puede comparar con la conjunta.')
+  if (conyuge && !losDos) faltan.push('Los ingresos de su cónyuge: sin ellos no se puede comparar con la conjunta')
+  if (conyuge && losDos && !conyuge.nacimiento) faltan.push('La fecha de nacimiento de su cónyuge')
+  notas.push(...suyos.notas)
   if (e.empresas.some((x) => x.reciente)) notas.push('Empezó hace poco: si le toca la reducción por inicio de actividad, saldrá mejor.')
   if (e.ejercicio !== p.ejercicio) notas.push(`Con las cifras de ${p.ejercicio}: las de ${e.ejercicio} aún no están cargadas.`)
 
   notas.push(...delMotor.notas, ...e.empresas.flatMap((x) => x.modulos?.notas ?? []))
+
+  if (apuntado.agrarias.length && !e.empresas.some((x) => x.modulos)) notas.push('Lo apuntado del campo en módulos no cuenta: su actividad va por estimación directa, con sus libros.')
+  if (apuntado.agrarias.length && e.empresas.some((x) => x.modulos)) notas.push('Lo del campo, con los índices y las reducciones de 2026 y lo apuntado en «Quiosco o campo».')
+
+  if (enCeutaOMelilla && (suyos.entrada['0003'] || suyos.entrada['0004'])) faltan.push(`Si trabaja en ${nombreComunidad(vive.comunidad!)}: su sueldo no cuenta todavía en la deducción de allí`)
 
   // ── El cálculo ──
   const base = { rendimiento: 0, cuota: null as number | null, retenciones, pagado, previsto4T, estimado, imputado: casas?.imputado ?? 0, alquileres: casas?.alquileres ?? 0, sin130, ...(modelo ? { modelo } : {}), faltan, notas }
@@ -137,31 +180,88 @@ export function calcularPrerenta(e: EntradaPrerenta): ResultadoPrerenta {
   if (vive.foral) return nada('Su domicilio fiscal está en el País Vasco o Navarra, que tienen su propia renta. Si vive en otra comunidad, apúntala en su familia.')
   if (!vive.comunidad) return nada('No se sabe en qué comunidad vive. Apúntala en su familia y vuelve a calcular.')
   if (yo?.fallecimiento) return nada('Consta un fallecimiento: esa renta se hace a mano.')
+  if (ing.aparte.trim()) return nada(`Tiene algo que Sumied no calcula: «${ing.aparte.trim()}». Esa renta se hace a mano.`)
+  const { actividades: sinLibros = [], ...losDatos } = suyos.datos
   const [primera, ...resto] = actividades
   const modulos = e.empresas.flatMap((x) => x.modulos?.actividades ?? []), faltas = e.empresas.flatMap((x) => x.modulos?.faltas ?? [])
   if (faltas.length) return nada(`En módulos. ${faltas.join(' ')}`)
-  if (!primera && !modulos.length) return nada('No hay ingresos ni gastos que calcular.')
-  const entrada: Casillas = { ...(primera ? entradaMotor(primera) : {}), ...delMotor.entrada, '0599': retenciones, '0604': pagado + estimado + (previsto4T ?? 0), ...(casas?.imputado ? { '0155': casas.imputado } : {}), ...(casas?.alquileres ? { '0156': casas.alquileres } : {}) }
-  const datos: Datos = {
+  // Lo del campo cuenta una vez, y solo si está en módulos: en directa sale de sus libros.
+  const agrarias = e.empresas.some((x) => x.modulos) ? apuntado.agrarias : []
+  if (!primera && !modulos.length && !agrarias.length && !hayIngresos(ing) && !hayIngresos(delOtro)) return nada('No hay ingresos ni gastos que calcular.')
+  // Sin libros en Sumied, la actividad que se ha escrito a mano es la primera.
+  const propia = primera ? { casillas: entradaMotor(primera), modalidad: primera.modalidad } : sinLibros[0]
+  const demas = [...resto.map((a) => ({ casillas: entradaMotor(a), modalidad: a.modalidad })), ...(primera ? sinLibros : sinLibros.slice(1))]
+  const entrada = sumadas(propia?.casillas, delMotor.entrada, { '0599': retenciones, '0604': pagado + estimado + (previsto4T ?? 0) }, casas?.imputado ? { '0155': casas.imputado } : {}, casas?.alquileres ? { '0156': casas.alquileres } : {}, suyos.entrada)
+  const mio: Miembro['datos'] = {
     ...(vive.comunidad === 'ceuta' ? { actividadEnCeuta: true } : {}),
-    edad: (yo && edadAlCierre(yo.nacimiento, e.ejercicio)) ?? 40, ccaa: vive.comunidad.toUpperCase(), ...(primera ? { modalidad: primera.modalidad } : {}), ...delMotor.datos,
+    edad: edadDe(yo), ccaa: vive.comunidad.toUpperCase(), ...(propia?.modalidad ? { modalidad: propia.modalidad } : {}), ...delMotor.datos, ...losDatos,
     ...(modulos.length ? { modulos: modulos.map((x) => ({ ...x, ceuta: vive.comunidad === 'ceuta' })) } : {}),
+    ...(agrarias.length ? { agrarias } : {}),
     ...((yo?.discapacidad ?? 0) >= 33 ? { discapacidad: { grado: yo!.discapacidad! } } : {}),
-    ...(resto.length ? { actividades: resto.map((a) => ({ casillas: entradaMotor(a), modalidad: a.modalidad })) } : {}),
-    ...(conEdad.length ? { descendientes: conEdad.map((x) => ({ ...x, parte })) } : {}),
-    ...(aCargo.length ? { ascendientes: aCargo } : {}),
+    ...(demas.length ? { actividades: demas } : {}),
+  }
+  const suParte = (n: number) => (conEdad.length ? { descendientes: conEdad.map((x) => ({ ...x, parte: n })) } : {})
+  const datos: Datos = { ...mio, ...suParte(parte), ...(aCargo.length ? { ascendientes: aCargo } : {}) }
+  /** Una declaración entera: los donativos y la deducción de Ceuta dependen de lo que sale en un primer cálculo. */
+  const declarar = (en: Casillas, da: Datos, donado: number, fiel: boolean): Casillas => {
+    const c = calcular(en, da, p).casillas
+    const conCeuta: Datos = enCeutaOMelilla ? { ...da, ceutaMelilla: { zona: 'ceuta_melilla', general: (c['0235'] ?? 0) + (c['1484'] ?? 0) + (c['1560'] ?? 0) } } : da
+    const donativos = donado ? deduccionDonativos(donado, fiel, (c['0505'] ?? 0) + (c['0510'] ?? 0)) : 0
+    return donativos || enCeutaOMelilla ? calcular(sumadas(en, donativos ? { '0723': donativos } : {}), conCeuta, p).casillas : c
   }
   try {
-    const sinCeuta = calcular(entrada, datos, p).casillas
-    // La deducción va sobre lo que gana allí: el rendimiento de la actividad ya reducido, que sale del primer cálculo.
-    const c = enCeutaOMelilla ? calcular(entrada, { ...datos, ceutaMelilla: { zona: 'ceuta_melilla', general: (sinCeuta['0235'] ?? 0) + (sinCeuta['1484'] ?? 0) } }, p).casillas : sinCeuta
-    return { resultado: c['0670'] ?? 0, reglas: p.ejercicio, detalle: { ...base, porque: null, rendimiento: (c['0231'] ?? 0) + (c['1482'] ?? 0), cuota: c['0595'] ?? 0 } }
+    const c = declarar(entrada, datos, suyos.donativos, !!ing.sueltos.donativosFieles)
+    const suya = c['0670'] ?? 0
+    // ── La conjunta: con el cónyuge, si se sabe todo lo de los dos; o con los hijos menores, si está solo con ellos ──
+    let comparacion: DetallePrerenta['comparacion'], conjunta: Casillas | null = null, calculoDelOtro: CalculoDeUno | null = null
+    const solo = !conyuge && parte === 1 && conEdad.some((x) => x.edad < 18)
+    if (((losDos && completos) || solo) && enCeutaOMelilla) notas.push('En Ceuta y Melilla, la comparación con la conjunta se hace a mano.')
+    else if (losDos && delOtro!.aparte.trim()) notas.push(`Sin comparar con la conjunta: su cónyuge tiene algo que Sumied no calcula («${delOtro!.aparte.trim()}»).`)
+    else if ((losDos && completos) || solo) {
+      const hijosDe: Familiar[] = conEdad.map((x) => ({ ...x, de: 'ambos' })), mayoresDe: Familiar[] = aCargo.map((x) => ({ ...x, de: 0 }))
+      const miembros: Miembro[] = [{ entrada, datos: mio }]
+      let elOtro = 0
+      if (conyuge && delConyuge) {
+        const { actividades: suActividad, ...susDatos } = delConyuge.datos
+        // Lo de los hijos también es suyo; lo demás apuntado en «Deducciones» es del declarante.
+        const alReves = e.familia.map((x): PersonaRenta => (x === yo ? { ...x, papel: 'conyuge' } : x === conyuge ? { ...x, papel: 'declarante' } : x))
+        const deLosHijos = paraElMotor(conBases({ ...NADA_APUNTADO, estudios: apuntado.estudios }, () => basesDe(entrada, mio, yo)), alReves, vive.comunidad, p)
+        const suEntrada = sumadas(suActividad?.[0].casillas, delConyuge.entrada, deLosHijos.entrada)
+        const suMiembro: Miembro['datos'] = { edad: edadDe(conyuge), ccaa: mio.ccaa, ...(suActividad ? { modalidad: 'simplificada' as const } : {}), ...deLosHijos.datos, ...susDatos, ...((conyuge.discapacidad ?? 0) >= 33 ? { discapacidad: { grado: conyuge.discapacidad! } } : {}) }
+        miembros.push({ entrada: suEntrada, datos: suMiembro })
+        const susDatosDelMotor: Datos = { ...suMiembro, ...suParte(parte) }, suResultado = declarar(suEntrada, susDatosDelMotor, delConyuge.donativos, !!delOtro!.sueltos.donativosFieles)
+        elOtro = suResultado['0670'] ?? 0
+        calculoDelOtro = { entrada: suEntrada, datos: susDatosDelMotor, resultado: suResultado, ventas: delConyuge.ventas, alquileres: delConyuge.alquileres }
+      }
+      const u = armarConjunta({ miembros: miembros as [Miembro] | [Miembro, Miembro], descendientes: hijosDe, ascendientes: mayoresDe }, p)
+      if ('sinConjunta' in u) notas.push(`Sin comparar con la conjunta: ${u.sinConjunta}.`)
+      else {
+        const quienesDonan = [suyos.donativos ? !!ing.sueltos.donativosFieles : null, delConyuge?.donativos ? !!delOtro!.sueltos.donativosFieles : null].filter((x) => x != null)
+        conjunta = declarar(u.entrada, u.datos, suyos.donativos + (delConyuge?.donativos ?? 0), quienesDonan.every(Boolean))
+        const juntos = conjunta['0670'] ?? 0
+        comparacion = { individual: suya + elOtro, suya, conyuge: conyuge ? elOtro : null, conjunta: juntos }
+        if (juntos !== suya + elOtro) notas.push(`Sale mejor ${juntos < suya + elOtro ? 'la conjunta' : conyuge ? 'cada uno la suya' : 'la individual'}: ${importe(Math.abs(suya + elOtro - juntos))} de diferencia.`)
+        if (conyuge && conEdad.length) notas.push('Para comparar, los hijos cuentan como de los dos.')
+      }
+    }
+    const enConjunta = e.modalidad === 'conjunta'
+    if (enConjunta && !conjunta) faltan.push('Se presenta conjunta y no se ha podido calcular: la cifra es la de su individual')
+    const v = enConjunta && conjunta ? conjunta : c, de = (...k: string[]) => k.reduce((s, x) => s + (v[x] ?? 0), 0)
+    return {
+      resultado: v['0670'] ?? 0, reglas: p.ejercicio,
+      calculo: { suyo: { entrada, datos, resultado: c, ventas: suyos.ventas, alquileres: suyos.alquileres }, conyuge: calculoDelOtro, conjunta: enConjunta ? conjunta : null, comunidad: vive.comunidad.toUpperCase(), hijos: hijosQueCuentan, mayores: mayoresQueCuentan },
+      detalle: {
+        ...base, porque: null, rendimiento: de('0231', '1482', '1558'), cuota: v['0595'] ?? 0, retenciones: de('0596', '0597', '0598', '0599', '0600', '0603'), imputado: de('0155'), alquileres: de('0156'),
+        ...(v['0025'] ? { trabajo: v['0025'] } : {}), ...(v['0460'] ? { ahorro: v['0460'] } : {}), ...(comparacion ? { comparacion } : {}), ...(completos && !faltan.length ? { completa: true } : {}),
+      },
+    }
   } catch (x) { return nada((x as Error).message) }
 }
 
-/** «Aprox. a devolver 1.312 €»: sin céntimos, para que no parezca el resultado de verdad. */
-export function textoAproximado(cents: number | null, sin130 = false, modelo = '130'): string | null {
+/** «Aprox. a devolver 1.312 €»: sin céntimos, para que no parezca el resultado de verdad. Con todo apuntado, el de verdad. */
+export function textoAproximado(cents: number | null, sin130 = false, modelo = '130', completa = false): string | null {
   if (cents == null) return null
+  if (completa) return textoResultado(cents)
   const e = Math.round(cents / 100) * 100
   return `Aprox. ${textoResultado(e)!.toLowerCase().replace(/,00 €$/, ' €')}${sin130 ? `, sin contar ningún ${modelo}` : ''}`
 }
@@ -169,7 +269,7 @@ export function textoAproximado(cents: number | null, sin130 = false, modelo = '
 // ── En bloque ──
 /** Una fila de conta_renta_prerenta_candidatos: una por empresa de la persona. */
 export interface FilaCandidato { cliente: string; nombre: string; company_id: string; regimen: string; codigo_postal: string | null; provincia: string | null; activo: boolean; declaracion_id: string | null; estado: string | null }
-export interface CandidatoPrerenta { cliente: string; nombre: string; empresas: string[]; codigoPostal: string | null; provincia: string | null; activo: boolean; abierta: boolean; /** Las que van en módulos. */ enModulos: string[]; /** Por qué no se puede; null si se puede. */ noSePuede: string | null }
+export interface CandidatoPrerenta { cliente: string; nombre: string; empresas: string[]; codigoPostal: string | null; provincia: string | null; activo: boolean; abierta: boolean; /** Las que van en módulos. */ enModulos: string[]; /** Su renta, si está abierta. */ declaracion?: string | null; /** Por qué no se puede; null si se puede. */ noSePuede: string | null }
 
 export function porPersona(filas: readonly FilaCandidato[], ejercicio: number): CandidatoPrerenta[] {
   const m = new Map<string, FilaCandidato[]>()
@@ -177,12 +277,12 @@ export function porPersona(filas: readonly FilaCandidato[], ejercicio: number): 
   return [...m.values()].map((fs) => ({
     cliente: fs[0].cliente, nombre: fs[0].nombre, empresas: fs.map((f) => f.company_id), codigoPostal: fs.find((f) => f.codigo_postal)?.codigo_postal ?? null,
     provincia: fs.find((f) => f.provincia)?.provincia ?? null,
-    activo: fs.some((f) => f.activo), abierta: !!fs[0].declaracion_id, enModulos: fs.filter((f) => f.regimen === 'objetiva').map((f) => f.company_id),
+    activo: fs.some((f) => f.activo), abierta: !!fs[0].declaracion_id, declaracion: fs[0].declaracion_id, enModulos: fs.filter((f) => f.regimen === 'objetiva').map((f) => f.company_id),
     noSePuede: fs[0].estado === 'presentada' || fs[0].estado === 'rectificada' ? 'Ya está presentada' : ejercicio < PRIMERO_CON_MODULOS && fs.some((f) => f.regimen === 'objetiva') ? 'En módulos: aún no se calcula' : null,
   })).sort((a, b) => Number(!!a.noSePuede) - Number(!!b.noSePuede) || a.nombre.localeCompare(b.nombre, 'es'))
 }
 
-export interface HechaPrerenta { cliente: string; nombre: string; declaracion: string | null; creada: boolean; resultado: number | null; sin130: boolean; modelo?: '131'; porque: string | null }
+export interface HechaPrerenta { cliente: string; nombre: string; declaracion: string | null; creada: boolean; resultado: number | null; sin130: boolean; modelo?: '131'; completa?: boolean; porque: string | null; /** REN22 · Qué ha dicho Hacienda al pedirle sus datos. */ hacienda?: string; /** REN24 · Para sacar su fichero oficial. */ calculo?: CalculoPrerenta; epigrafes?: (string | null)[] }
 /** Lo que se dice al acabar (regla 8). */
 export function fraseDePrerentas(hs: readonly HechaPrerenta[]): string {
   const con = hs.filter((h) => h.resultado != null).length, sin = hs.length - con

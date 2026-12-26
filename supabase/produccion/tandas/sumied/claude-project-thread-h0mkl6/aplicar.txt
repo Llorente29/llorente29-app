@@ -1,0 +1,6 @@
+# MEM1 · El cálculo de los apuntes del 303 de estimación no repite sus subconsultas por cada columna: mismo resultado, sin la memoria que tumbaba la
+# base de madrugada. Rama claude/project-thread-h0mkl6.
+#
+#   0800  CAMBIA, con su respaldo, una función que solo lee. No toca datos ni nada del camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-h0mkl6.sql
+supabase/migrations/20261226T0800_h0mkl6_303_sin_repetir_columnas.sql

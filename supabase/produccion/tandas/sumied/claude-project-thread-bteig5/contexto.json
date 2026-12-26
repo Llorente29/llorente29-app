@@ -1,0 +1,19 @@
+{
+ "_que": "Frango · bloque 7, los préstamos · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T05:10Z",
+ "tanda": {
+  "supabase/migrations/20261226T0530_bteig5_frango_prestamos.sql": "3582154bafa639f853cef9a73b711a88"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -42,6 +42,12 @@ on:
         description: 'Solo en el lote: cuántas tareas como mucho (vacío, todas)'
         required: false
         default: ''
+      espejo:
+        description: '¿Dejarla en copia espejo? Lo que se cambie en Sumied llegará a Bitrix24, y al revés'
+        required: true
+        type: choice
+        options: ['no', 'si']
+        default: 'no'
       nota:
         description: 'Una frase para el chat de la tarea. Se ve en público: sin nombres ni datos de nadie'
         required: false
@@ -78,6 +84,7 @@ jobs:
           PASO_DESDE: ${{ inputs.paso_desde }}
           NOTA: ${{ inputs.nota }}
           MAXIMO: ${{ inputs.maximo }}
+          ESPEJO: ${{ inputs.espejo }}
         run: |
           set -euo pipefail
           REF=$(grep -E '^\s*project_id\s*=' supabase/config.toml | head -1 | sed -E 's/.*=\s*"?([a-z0-9]+)"?.*/\1/')

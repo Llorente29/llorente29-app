@@ -362,3 +362,5 @@
 .eq-ct-importe { font-size: var(--s-t-s); font-variant-numeric: tabular-nums; }
 .crm-piel .eq-ct input:not([type='checkbox']) { min-width: 0; }
 .crm-piel .eq-ct-form .eq-campo input { height: 34px; border: 1px solid var(--s-borde-decorativo); border-radius: 8px; padding: 0 10px; background: var(--s-superficie); color: var(--s-tinta); font: inherit; }
+.crm-piel .eq-otros-correos { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.crm-piel .eq-otro-correo { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; overflow-wrap: anywhere; }

@@ -107,6 +107,7 @@ import BandejaPage from '@/modules/conta/bandeja/BandejaPage'
 // Sumied (21/12) · De una empresa de contabilidad a la ficha del cliente, que es la del CRM.
 import AbrirFichaCliente from '@/modules/conta/fichaCliente/AbrirFichaCliente'
 import { CuandoSeSepaLaPiel, SegunCinta } from '@/modules/conta/cinta360/SegunCinta'
+import { ColorPage } from '@/modules/conta/menu/ColorPage'
 import { InicioCinta } from '@/modules/conta/cinta360/InicioCinta'
 import LaboralPage from '@/modules/conta/laboral/LaboralPage'
 import LlegaPage from '@/modules/conta/laboral/LlegaPage'
@@ -143,6 +144,8 @@ import { ApuntarParaVolver } from '@/modules/conta/crm/piel/ApuntarParaVolver'
 import RentaPage from '@/modules/conta/renta/pantalla/RentaPage'
 import RentaMesaPage from '@/modules/conta/renta/mesa/MesaPage'
 import RentaClientesPage from '@/modules/conta/renta/clientes/ClientesPage'
+import RentaTarifasPage from '@/modules/conta/renta/tarifas/TarifasPage'
+import RentaRecordatoriosPage from '@/modules/conta/renta/recordatorios/RecordatoriosPage'
 import RentaInicioPage from '@/modules/conta/renta/inicio/InicioPage'
 import CertificadosPage from '@/modules/conta/certificados/CertificadosPage'
 import NotificacionesPage from '@/modules/conta/notificaciones/NotificacionesPage'
@@ -400,6 +403,8 @@ export const contaModule: ModuleDefinition = {
       { path: CONTA.rutas.sistemaDiseno, element: enMarco(<PatronPage />, '') },
       { path: CONTA.rutas.muestraPiezas, element: <Navigate to={rutaConta(CONTA.rutas.sistemaDiseno)} replace /> },
     ]),
+    // Sumied (26/12) · Ajustes › Color del programa: solo donde el color se nota (la cinta y el menú nuevo); si no, Ajustes.
+    { path: CONTA.rutas.colorPrograma, element: enMarco(<SegunCinta hoy={<CuandoSeSepaLaPiel><Navigate to={rutaConta('ajustes/empresa')} replace /></CuandoSeSepaLaPiel>} cinta={<ColorPage />} />, '') },
     { path: CONTA.rutas.ajustesEntrada, element: enMarco(<AjustesPage />, '¿Dónde cambio el plazo de pago?') },
     // El alta va sin el menú del módulo, como la maqueta N1: es una conversación a pantalla completa.
     { path: CONTA.rutas.alta, element: <EmpresasProveedor><AltaPage /></EmpresasProveedor> },
@@ -439,6 +444,10 @@ export const contaModule: ModuleDefinition = {
     // REN3 · La mesa de rentas: la base dice quién entra (conta_renta_puedo).
     { path: 'renta/declaraciones', element: enMarco(<RentaMesaPage />, '') },
     { path: 'renta/clientes', element: enMarco(<RentaClientesPage />, '') },
+    // REN15 · Lo que cuesta cada renta, y cambiarlo.
+    { path: 'renta/tarifas', element: enMarco(<RentaTarifasPage />, '') },
+    // REN17 · Los recordatorios a los clientes, apagados de fábrica.
+    { path: 'renta/recordatorios', element: enMarco(<RentaRecordatoriosPage />, '') },
     // REN6 · Se entra por el inicio; con ?ficha= (avisos y tareas ya enviados) sigue yendo a la mesa.
     { path: 'renta', element: enMarco(<RentaInicioPage />, '') },
     // CRT02 (11/12) · Despacho › Certificados y notificaciones, fase 1 (sin menú todavía, como las del CRM).

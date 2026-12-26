@@ -1,0 +1,31 @@
+# REN14 · el enlace del cliente en su renta, y su prueba detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261225T1400_c47bxi_ren14_papeles_del_cliente.sql
+supabase/migrations/20261225T1405_c47bxi_ren14_no_se_quita_lo_contestado.sql
+supabase/staging/sql/20261225_ren14_papeles_del_cliente_prueba.sql
+# REN15 · las tarifas de Renta, y su prueba detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261225T1700_c47bxi_ren15_tarifas.sql
+supabase/staging/sql/20261225_ren15_tarifas_prueba.sql
+# REN16 y REN17 · el visto bueno del cliente y los recordatorios apagados, y su prueba detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261225T1800_c47bxi_ren16_visto_bueno.sql
+supabase/migrations/20261225T1805_c47bxi_ren16_no_se_quita_lo_ensenado.sql
+supabase/migrations/20261225T1810_c47bxi_ren17_recordatorios.sql
+supabase/staging/sql/20261225_ren16_visto_bueno_prueba.sql
+# REN18 · la tarea con la guía de Renta: en staging no crea nada, y su prueba lo comprueba. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261225T2100_c47bxi_ren18_tarea_guia.sql
+supabase/staging/sql/20261225_ren18_tarea_guia_prueba.sql
+# REN20 · no se da por presentada sin el visto bueno del cliente o su motivo, y su prueba detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261225T2300_c47bxi_ren20_presentar_con_motivo.sql
+supabase/migrations/20261225T2305_c47bxi_ren20_presentar_con_visto.sql
+supabase/staging/sql/20261225_ren20_presentar_con_visto_prueba.sql
+# REN22 · los datos de Hacienda en cada renta, y su prueba detrás. La 2355 solo añade: se queda de verdad.
+supabase/migrations/20261225T2355_c47bxi_ren22_datos_de_hacienda.sql
+supabase/migrations/20261225T2358_c47bxi_ren22_en_su_modulo.sql
+supabase/staging/sql/20261225_ren22_datos_de_hacienda_prueba.sql
+# REN24 · presentar las aprobadas, y su prueba detrás. La 0010 solo añade: se queda de verdad.
+supabase/migrations/20261226T0010_c47bxi_ren24_lista_para_presentar.sql
+supabase/migrations/20261226T0012_c47bxi_ren24_en_su_modulo.sql
+supabase/migrations/20261226T0014_c47bxi_ren24_justificante_en_su_enlace.sql
+supabase/staging/sql/20261226_ren24_lista_para_presentar_prueba.sql
+# REN25 · el texto de la tarea de la guía: en staging no cambia nada, y su prueba lo comprueba. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261226T0830_c47bxi_ren25_tarea_guia_al_dia.sql
+supabase/staging/sql/20261226_ren25_tarea_guia_prueba.sql

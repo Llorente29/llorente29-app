@@ -5,7 +5,7 @@
 // Datos inventados (T11).
 
 import { describe, expect, it } from 'vitest'
-import { CABECERA_EXCEL, extrasDeLasLineas, filasExcel, frenteAGocardless, motivoEnPalabras } from '@/modules/conta/gestoria/g05/frenteAGocardless'
+import { CABECERA_EXCEL, extrasDeLasLineas, filasExcel, frenteAGocardless, motivoEnPalabras, pausadasPorSumied } from '@/modules/conta/gestoria/g05/frenteAGocardless'
 
 const MES = '2026-12'
 const susc = (gcClienteId: string, importe: number, fecha = '2026-12-04', nombre = 'GESTORIA MENSUAL', estado = 'active') => ({ gcClienteId, nombre, importe, fecha, estado })
@@ -85,5 +85,40 @@ describe('Los trabajos extra no están en GoCardless y no son una diferencia', (
   it('una cuota distinta sigue saliendo aunque el extra tape la diferencia', () => {
     const f = frenteAGocardless(MES, [{ partyId: 'p-igual', cliente: 'Cliente Igual SL', totalCent: 12100, extrasCent: 2120 }], [susc('CU-IGUAL', 121)], CLIENTES, ENLACES)
     expect(f.diferencias).toMatchObject([{ motivo: 'importe_distinto', sumiedCent: 9980, gcCent: 12100 }])
+  })
+})
+
+describe('CAN1 · A quien Sumied le ha pausado sus suscripciones lo cobra Sumied: no es una diferencia', () => {
+  const RECIBO_IGUAL = { partyId: 'p-igual', cliente: 'Cliente Igual SL', totalCent: 12100 }
+  it('pausado y con nota: «lo cobra Sumied», aparte, sin contar en lo comparado', () => {
+    const f = frenteAGocardless(MES, [RECIBO_IGUAL, { partyId: 'p-baja', cliente: 'Cliente De Baja SL', totalCent: 9000 }], [], CLIENTES, ENLACES, ['CU-IGUAL'])
+    expect(f.loCobraSumied).toMatchObject({ cent: 12100, filas: [{ cliente: 'Cliente Igual SL', sumiedCent: 12100, gcCent: 0, motivo: null }] })
+    // Al que no se le ha pausado nada y GoCardless no cobra, se sigue diciendo.
+    expect(f.diferencias).toMatchObject([{ cliente: 'Cliente De Baja SL', motivo: 'no_se_cobra' }])
+    // El total cuadra a la vista: lo de Sumied más lo comparado es todo lo que cobra Sumied (norma 9).
+    expect(f.loCobraSumied.cent + f.totalSumiedCent).toBe(21100)
+  })
+  it('si GoCardless aún le cobra algo ese mes, se compara como siempre', () => {
+    const f = frenteAGocardless(MES, [RECIBO_IGUAL], [susc('CU-IGUAL', 40)], CLIENTES, ENLACES, ['CU-IGUAL'])
+    expect([f.loCobraSumied.filas.length, f.diferencias[0].motivo]).toEqual([0, 'importe_distinto'])
+  })
+  it('pausado, atado por el enlace de una persona; y pausado sin nota: no sale', () => {
+    const f = frenteAGocardless(MES, [{ partyId: 'p-nuevo', cliente: 'Cliente Nuevo SL', totalCent: 10600 }], [], CLIENTES, ENLACES, ['CU-NUEVO', 'CU-IGUAL', 'CU-SUELTO'])
+    expect(f.loCobraSumied.filas.map((x) => x.cliente)).toEqual(['Cliente Nuevo SL'])
+    expect(f.filas).toEqual([])
+  })
+  it('el Excel: «Lo cobra Sumied», sin diferencia, y su trabajo extra una sola vez', () => {
+    const f = frenteAGocardless(MES, [{ ...RECIBO_IGUAL, totalCent: 14220, extrasCent: 2120 }], [], CLIENTES, ENLACES, ['CU-IGUAL'])
+    expect(filasExcel(f)).toEqual([['Cliente Igual SL', 'Lo cobra Sumied', 121, 0, null, '', '', 21.2]])
+  })
+  it('quién está pausado por Sumied: lo dice el registro, por lo último que se hizo', () => {
+    const paso = (suscripcion: string, accion: string, estado: string, cuando: string) => ({ suscripcion, accion, estado, cuando })
+    expect(pausadasPorSumied(['SB1', 'SB2', 'SB3', 'SB4', 'SB5'], [
+      paso('SB1', 'pausar', 'hecha', '2026-12-29T10:00'), paso('SB1', 'pausar', 'saltada', '2026-12-29T11:00'),
+      paso('SB2', 'pausar', 'hecha', '2026-12-29T10:00'), paso('SB2', 'reanudar', 'hecha', '2026-12-30T10:00'), // otro la volvió a pausar en GoCardless
+      paso('SB3', 'pausar', 'sin_respuesta', '2026-12-29T10:00'), paso('SB3', 'reanudar', 'fallo', '2026-12-29T12:00'),
+      paso('SB4', 'pausar', 'fallo', '2026-12-29T10:00'), // SB5: pausada por otros, sin registro
+      paso('SB9', 'pausar', 'hecha', '2026-12-29T10:00'), // ya no está en pausa
+    ])).toEqual(['SB1', 'SB3'])
   })
 })

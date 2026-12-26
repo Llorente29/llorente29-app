@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1757-1",
+  "pr": 1757,
+  "fecha": "2026-12-26T07:37:45Z",
+  "producto": "sumied",
+  "apartado": "Cuadre con ERP10",
+  "frase": "ya no salen diferencias falsas en el 303 por las compras de equipos a proveedores de fuera de España.",
+  "ruta": null
+ },
+ {
+  "id": "1757-2",
+  "pr": 1757,
+  "fecha": "2026-12-26T07:37:45Z",
+  "producto": "sumied",
+  "apartado": "Lo de ERP10 entra solo",
+  "frase": "con permiso, Sumied copia también las facturas que falten de un trimestre pasado, sin pulsar nada.",
+  "ruta": null
+ }
+]

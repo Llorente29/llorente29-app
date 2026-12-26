@@ -10,7 +10,7 @@
 //     recargo de equivalencia lleva además el recargo a la casilla de su tipo ([22]/[24] 5,2 %, [156]/[158] 1,75 %, [19]/[21] 1,4 %,
 //     [168]/[170] 0,5 %), como conta_impuesto_303_cajas; si el tipo del recargo no casa con el del I.V.A., el tramo no entra (Sumied:
 //     «recargo»); un tipo que no es ninguno de esos, tampoco. UEV1: con TipoFactura 5 (venta a la UE) a un NIF de otro país, al 0 % y sin cuota, a la [59];
-//   · recibida por su TipoFactura: 7 (inversión del sujeto pasivo) → [12]/[13] y [28]/[29]; 5 o 3 (intracomunitaria) → [10]/[11] y [36]/[37];
+//   · recibida por su TipoFactura: 7 u 11 (inversión del sujeto pasivo) → [12]/[13] y [28]/[29]; 5, 3 u 8 (intracomunitaria) → [10]/[11] y [36]/[37];
 //     cualquier otro → [28]/[29] (base y cuota). Sin cuota, no entra; con recargo o con la marca de recargo (REQ3), tampoco: es de una actividad en recargo y no se
 //     deduce (REQ1, como Sumied);
 //   · un bien de inversión (una ficha de Inmovilizado con su factura y fecha de compra) va a [30]/[31] ([38]/[39] si es intracomunitaria);
@@ -89,8 +89,13 @@ export function regularizacionProrrata(recibidas: readonly DocCuadre[], ejercici
 // COM1 · Ni la que lleva su I.V.A. al gasto (el grupo 19 de ERP10): o es gasto, o se deduce.
 const seDeduce = (d: DocCuadre): boolean => d.tramos.reduce((s, t) => s + t.cuota, 0) !== 0 && !d.tramos.some((t) => t.recargo !== 0) && !d.recargoEq && d.ivaGasto === undefined
 
-// COM1 · Esa misma, si es autoliquidada (3 o 5 intracomunitaria, 7 inversión del sujeto pasivo): su I.V.A. se declara igual, y se deducen 0 €.
-const soloSeDevenga = (d: DocCuadre): boolean => d.ivaGasto !== undefined && (d.tipoFactura === 3 || d.tipoFactura === 5 || d.tipoFactura === 7) && seDeduce({ ...d, ivaGasto: undefined })
+// ALT8e (26/12) · 8 y 11 son la 3 y la 7 cuando lo comprado es un bien de inversión, como la 6 lo es de la 1. Medido en las seis que hay (2025): todas
+// tienen su ficha de bien, llevan cuota y su total es la base; la 8, de la UE; la 11, también de China. La casilla exacta en un 303 de ERP10, sin ver.
+const esIntra = (d: DocCuadre): boolean => d.tipoFactura === 3 || d.tipoFactura === 5 || d.tipoFactura === 8
+const esIsp = (d: DocCuadre): boolean => d.tipoFactura === 7 || d.tipoFactura === 11
+
+// COM1 · Esa misma, si es autoliquidada: su I.V.A. se declara igual, y se deducen 0 €.
+const soloSeDevenga = (d: DocCuadre): boolean => d.ivaGasto !== undefined && (esIntra(d) || esIsp(d)) && seDeduce({ ...d, ivaGasto: undefined })
 
 /**
  * CAJ1 · Lo que dice Sumied (conta_impuesto_303_desde_libro) de las facturas en criterio de caja: las claves de ERP10 de las que van en caja
@@ -130,9 +135,9 @@ export function casillas303Libro(emitidas: readonly DocCuadre[], recibidas: read
     const ded = d.ivaGasto !== undefined ? 0 : conProrrata(d, prorrata) ? parteDe(cuota, prorrata!.provisional) : cuota
     // Un bien de inversión (su ficha lleva esta factura y fecha) va a [30]/[31] (autoliquidado, [38]/[39]) en lugar de [28]/[29] ([36]/[37]).
     const [bb, bc] = inversion(d) ? ['30', '31'] : ['28', '29']
-    if (d.tipoFactura === 7) { suma(c, '12', base); suma(c, '13', cuota); suma(c, bb, base); suma(c, bc, ded) }
+    if (esIsp(d)) { suma(c, '12', base); suma(c, '13', cuota); suma(c, bb, base); suma(c, bc, ded) }
     // ALT8c: el TipoFactura 3 de ERP10 (las de Stripe, de Irlanda) también es intracomunitaria: [10]/[11] y [36]/[37] (303 1T 2026 del 22).
-    else if (d.tipoFactura === 5 || d.tipoFactura === 3) { const [ib, ic] = inversion(d) ? ['38', '39'] : ['36', '37']; suma(c, '10', base); suma(c, '11', cuota); suma(c, ib, base); suma(c, ic, ded) }
+    else if (esIntra(d)) { const [ib, ic] = inversion(d) ? ['38', '39'] : ['36', '37']; suma(c, '10', base); suma(c, '11', cuota); suma(c, ib, base); suma(c, ic, ded) }
     else { suma(c, bb, base); suma(c, bc, ded) }
   }
   for (const k of ['28', '29', '30', '31']) suma(c, k, caja.deducido.get(trimestre)?.[k] ?? 0)   // CAJ1

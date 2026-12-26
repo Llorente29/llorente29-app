@@ -1,0 +1,2 @@
+# FRANGO 2026 · Los préstamos. En ROLLBACK, con su prueba: la 0530 no hace nada en staging (son datos de producción).
+supabase/staging/sql/20261226_bteig5_frango_prestamos_prueba.sql

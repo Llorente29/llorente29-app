@@ -1,9 +1,8 @@
-# DIF10 · El suplido que ERP10 lleva en un grupo que no computa (el 10): la emitida entra y ese suplido no cuenta en la 01 del 130.
+# PER1 · Copiar en Sumied lo que ERP10 ya tiene de un trimestre pasado, con permiso; y la casilla del 303 de las recibidas 8 y 11 de ERP10.
 # Rama claude/project-thread-5mwsfb. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. No trae ni mueve ninguna factura.
 #
-#   2200  AÑADE una columna con valor por defecto a conta_estimacion_emitida.
-#   2210  CAMBIA en caliente una función (misma firma, por sustitución de texto medido, con respaldo). Va encima de MODT1. Nada en el camino
-#         del pedido.
-cuenta: scripts/conta/produccion/cuentas/dif10-suplido-que-no-computa.sql
-supabase/migrations/20261223T2200_5mwsfb_suplido_que_no_computa.sql
-supabase/migrations/20261223T2210_5mwsfb_traer_suplido_que_no_computa.sql
+#   T0900  AÑADE una tabla vacía y una función, y CAMBIA en caliente cinco funciones (misma firma, por sustitución de texto medido, con respaldo).
+#   T0910  AÑADE dos permisos de diez días, solo de emitidas. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/per1-permiso-trimestre-pasado.sql
+supabase/migrations/20261226T0900_5mwsfb_permiso_trimestre_pasado.sql
+supabase/migrations/20261226T0910_5mwsfb_traer_emitidas_que_faltan.sql

@@ -9,8 +9,8 @@ import { PARAMETROS_2026 as P } from '../../../src/modules/conta/renta/motor/par
 import { CAMPOS_COMUNIDAD } from '../../../src/modules/conta/renta/prerenta/camposComunidad'
 
 const CTX: ContextoComunidad = {
-  ejercicio: 2026, conjunta: false, edades: [40], grados: [0], hijos: [], mayores: [], baseImponible: 20_000_00, baseLiquidable: 20_000_00, minimo: 5_550_00, minimoHijos: 0, minimoEstatal: 5_550_00, baseAhorro: 0, estatalCoche: 0,
-  cuotaIntegra: 1_500_00, cuotaEstatal: 1_400_00, tipoMedio: 15_00, otrasDeducciones: 0,
+  ejercicio: 2026, conjunta: false, edades: [40], grados: [0], hijos: [], mayores: [], baseImponible: 20_000_00, baseLiquidable: 20_000_00, minimo: 5_550_00, minimoHijos: 0, minimoPropio: 5_550_00, minimoEstatal: 5_550_00, baseAhorro: 0, baseLiquidableAhorro: 0, estatalCoche: 0,
+  cuotaIntegra: 1_500_00, cuotaEstatal: 1_400_00, tipoMedio: 15_00, tipoMedioAutonomico: 8_00, otrasDeducciones: 0,
 }
 /** Lo que sale, por el número de su artículo. */
 const de = (ccaa: string) => (d: Partial<DeduccionesComunidad> = {}, c: Partial<ContextoComunidad> = {}) =>
@@ -223,6 +223,153 @@ describe('Andalucía', () => {
   })
 })
 
+describe('Las sueltas', () => {
+  it('Cataluña: violencia machista o el alquiler de todos, nunca las dos; talidomida por los tipos medios', () => {
+    const cat = de('CATALUNA'), v = { alquiler: 9_000_00, ...p({ violencia: 1 }) }
+    expect([cat(v), cat(v, { hijos: [{ edad: 9 }] }), cat(v, { edades: [30], baseImponible: 35_550_01 }), cat(p({ ayudaTalidomida: 2_000_00 }))]).toEqual([{ '612-11': 1_000_00 }, { '612-11': 1_200_00 }, { '612-3': 0 }, { '612-13': 300_00 }])
+  })
+  it('Valencia: barrios por el tipo medio autonómico, sin la de primera vivienda; bicicleta al 10 %', () => {
+    const val = de('VALENCIANA')
+    expect(val(p({ ayudaBarrio: 5_000_00, bicicleta: 400_00 }))).toEqual({ 'Uno.m.2.º': 400_00, 'Uno.y': 40_00 })
+    expect(val(p({ ayudaBarrio: 5_000_00, compraJoven: 1_000_00 }), { edades: [30] })).toEqual({ 'Uno.k': 50_00 })
+  })
+})
+
+describe('Aragón', () => {
+  const ara = de('ARAGON')
+  it('nacimientos: el orden, el municipio pequeño y la discapacidad', () => {
+    expect(ara({}, { hijos: [{ edad: 0, parte: 0.5 }, { edad: 5 }, { edad: 8 }] })).toEqual({ '110-2': 300_00 })
+    expect(ara({}, { hijos: [{ edad: 0 }, { edad: 5 }, { edad: 8 }], baseImponible: 26_550_01 })['110-2']).toBe(500_00)
+    expect(ara(p({ municipioPequeno: 1 }), { hijos: [{ edad: 0 }] })).toEqual({ '110-16': 200_00 })
+    expect(ara(p({ municipioPequeno: 1 }), { hijos: [{ edad: 0 }], baseImponible: 23_000_01 })).toEqual({ '110-16': 100_00 })
+    // El segundo con discapacidad: 300 € por el municipio ganan a los 200.
+    expect(ara(p({ municipioPequeno: 1 }), { hijos: [{ edad: 0, grado: 33 }, { edad: 4 }] })).toEqual({ '110-16': 300_00 })
+    expect(ara({}, { hijos: [{ edad: 0, grado: 33 }] })).toEqual({ '110-3': 200_00 })
+  })
+  it('dependientes con su límite, y 70 años', () => {
+    const c = { edades: [70], mayores: [{ edad: 76 }, { edad: 75 }], hijos: [{ edad: 30, grado: 65 }] }
+    expect([ara({}, c), ara({}, { ...c, baseImponible: 26_550_01 })]).toEqual([{ '110-5': 300_00, '110-14': 75_00 }, { '110-5': 0, '110-14': 0 }])
+  })
+  it('libros y clases por tramos; con familia numerosa, otro límite', () => {
+    const c = { hijos: [{ edad: 8, parte: 0.5 }, { edad: 10, parte: 0.5 }], baseImponible: 12_500_00 }, d = p({ libros: 400_00, clases: 2_000_00 })
+    expect([ara(d, c), ara(d, { ...c, baseImponible: 12_500_01 }), ara({ ...d, numerosa: 'general' }, { ...c, baseImponible: 30_000_00 })])
+      .toEqual([{ '110-11': 50_00, '110-21': 100_00 }, { '110-11': 0, '110-21': 0 }, { '110-11': 150_00, '110-21': 250_00 }])
+  })
+  it('guardería, vivienda, empresas y donativos', () => {
+    expect(ara(p({ guarderia: 4_000_00 }), { hijos: [{ edad: 2 }, { edad: 3 }] })['110-17']).toBe(375_00)
+    expect([35, 36].map((e) => ara(p({ viviendaRural: 12_000_00 }), { edades: [e] })['110-10'])).toEqual([452_00, 0])
+    expect(ara(p({ empresasNuevas: 110_000_00, donativos: 2_000_00, viviendaSocial: 5_000_00 }))).toEqual({ '110-9': 2_000_00, '110-6': 150_00, '110-13': 120_00 })
+    expect(ara({ alquiler: 6_000_00, ...p({ dacion: 1 }) }, { baseImponible: 15_000_00 })).toEqual({ '110-12': 480_00 })
+  })
+})
+
+describe('Asturias', () => {
+  const ast = de('ASTURIAS')
+  it('hijos: 600 € cada uno o los centros de 0 a 3, lo que más quita; dos hijos como numerosa', () => {
+    const dos = { hijos: [{ edad: 1, nacimiento: '2025-03-01', parte: 0.5 }, { edad: 25, parte: 0.5 }] }
+    expect(ast({}, dos)).toEqual({ 11: 500_00, '14 duodecies': 600_00 })
+    expect(ast(p({ guarderia: 9_000_00 }), { hijos: [{ edad: 1 }], baseImponible: 25_000_00 })).toEqual({ '14 duodecies': 600_00 })
+    expect(ast(p({ guarderia: 9_000_00, despoblacion: 1 }), { hijos: [{ edad: 1 }] })).toEqual({ '14 bis': 1_000_00 })
+    expect(ast({}, { ...dos, baseImponible: 35_000_01 })).toEqual({ 11: 0, '14 duodecies': 0 })
+    expect(ast({ numerosa: 'especial' }, { hijos: [], baseImponible: 90_000_00 })).toEqual({ 11: 2_000_00 })
+  })
+  it('alquiler: 10 % hasta 500 €, y 30 % hasta 1.500 € con 35 años', () => {
+    expect([40, 35].map((e) => ast({ alquiler: 9_000_00 }, { edades: [e] })['7'])).toEqual([500_00, 1_500_00])
+    expect(ast({ alquiler: 9_000_00, conConyuge: true }, { edades: [30] })['7']).toBe(750_00)
+  })
+  it('vivienda, y la protegida, que se aplica la última y guarda lo que no cabe', () => {
+    expect([ast(p({ vivienda: 12_000_00 })), ast(p({ vivienda: 12_000_00 }), { edades: [35] }), ast(p({ vivienda: 12_000_00, despoblacion: 1 }), { edades: [35] })].map((x) => x['14 decies'])).toEqual([0, 500_00, 1_000_00])
+    const l = calcularComunidad('ASTURIAS', { propias: { viviendaProtegida: 6_000_00, protegidaEsteAno: 1, celiacos: 1 } }, CTX)
+    expect(l.map((x) => x.importe)).toEqual([100_00, 1_400_00])
+    expect(l[1].como).toContain('quedan 3.600 €')
+  })
+  it('lo demás, con su máximo', () => {
+    expect(ast(p({ gastosVitales: 9_000_00, cocheElectrico: 60_000_00, formacion: 1_500_00, gastosTraslado: 20_000_00, cualificado: 1 }), { edades: [30] })).toEqual({ '14 sexdecies': 1_500_00, '14 undecies': 7_500_00, '14 octies': 2_000_00 })
+    expect(ast(p({ transporte: 300_00, transporteHijos: 900_00, nuevoAutonomo: 1, despoblacion: 1 }), { hijos: [{ edad: 19, parte: 0.5 }] })).toEqual({ '14 quinquies': 1_000_00, '14 sexies': 145_00, '14 duodecies': 300_00 })
+  })
+})
+
+describe('Illes Balears', () => {
+  const bal = de('BALEARES')
+  it('nacimiento por orden; quien pasa del límite, la mitad', () => {
+    const c = { hijos: [{ edad: 0, parte: 0.5 }, { edad: 4, parte: 0.5 }] }
+    expect([bal({}, c), bal({}, { ...c, baseImponible: 52_800_01 }), bal({ numerosa: 'general' }, { ...c, baseImponible: 60_000_00 })].map((x) => x['6 ter'])).toEqual([600_00, 300_00, 600_00])
+  })
+  it('alquiler: 15 % hasta 530 €, y 20 % hasta 650 € para el autónomo; el límite sube con la familia', () => {
+    const a = (d: Partial<DeduccionesComunidad>, c: Partial<ContextoComunidad> = {}) => bal({ alquiler: 9_000_00, ...d }, c)['3 bis']
+    expect([a({}), a({}, { edades: [35] }), a({}, { edades: [29] }), a(p({ autonomo: 1 })), a(p({ sinActividad: 1 }), { edades: [66] })]).toEqual([0, 530_00, 650_00, 650_00, 530_00])
+    expect([a({ numerosa: 'especial' }, { baseImponible: 42_900_00 }), a({ numerosa: 'general' }, { baseImponible: 42_900_00 })]).toEqual([650_00, 0])
+  })
+  it('menores de 6 o mayores, lo que más quita; el año de los seis, por meses', () => {
+    const c = { hijos: [{ edad: 4 }], mayores: [{ edad: 80 }] }
+    expect(bal(p({ cuidadoHijos: 1_000_00, cuidadoMayores: 1_500_00 }), c)).toEqual({ '6 quinquies': 600_00 })
+    expect(bal(p({ cuidadoHijos: 3_000_00, cuidadoMayores: 1_500_00 }), c)).toEqual({ '6 bis': 660_00 })
+    expect(bal(p({ cuidadoHijos: 3_000_00 }), { hijos: [{ edad: 6, nacimiento: '2020-07-10' }] })).toEqual({ '6 bis': 330_00 })
+    expect(bal(p({ cuidadoHijos: 3_000_00 }))).toEqual({ '6 bis': 0 })
+  })
+  it('discapacidad, difícil cobertura y arrendador', () => {
+    expect(bal(p({ psiquica: 1 }), { grados: [33], hijos: [{ edad: 9, grado: 65, parte: 0.5 }] })).toEqual({ 6: 330_00 })
+    const puesto = (isla: number, base = 20_000_00) => bal(p({ puestoDificil: 9_000_00, policiaEnIsla: isla }), { baseImponible: base })['7 ter']
+    expect([puesto(0), puesto(1), puesto(2), puesto(0, 40_000_00), puesto(0, 52_800_01)]).toEqual([2_000_00, 1_400_00, 2_600_00, 1_000_00, 0])
+    expect(bal(p({ gastosDeArrendador: 5_000_00, alquilerSinSubir: 1_600_00, seguroImpago: 400_00 }))).toEqual({ '4 quater.1': 300_00, '4 quater.2': 1_500_00 })
+  })
+  it('estudios, y lo que solo es de 2026', () => {
+    expect(bal(p({ libros: 900_00, idiomas: 2_000_00, estudianFuera: 1, interesesDeMas: 900_00, ayudasGuerra: 1_000_00 }), { hijos: [{ edad: 8 }, { edad: 19 }] })).toEqual({ 4: 440_00, '4 bis': 220_00, '4 ter': 750_00, '3 quater': 400_00, '3 quinquies': 80_00 })
+    expect(bal(p({ interesesDeMas: 900_00 }), { ejercicio: 2027 })).toEqual({})
+  })
+})
+
+describe('Canarias', () => {
+  const can = de('CANARIAS')
+  it('nacimiento, discapacidad y edad, con su límite', () => {
+    const c = { edades: [66], grados: [33], hijos: [{ edad: 0, grado: 65 }, { edad: 3 }, { edad: 5 }] }
+    expect(can({}, c)).toEqual({ 10: 1_130_00, 11: 560_00, '16 quater.1': 600_00 })
+    expect(can({}, { ...c, baseImponible: 46_455_01 })).toEqual({ 10: 0, 11: 0, '16 quater.1': 0 })
+  })
+  it('estudios: 1.920 € fuera de la isla, a medias y hasta el 40 % de la cuota', () => {
+    const c = { hijos: [{ edad: 20, parte: 0.5 }], cuotaIntegra: 4_000_00 }
+    expect([can(p({ estudianFuera: 1 }), c)['7'], can(p({ estudianFuera: 1 }), { ...c, baseLiquidable: 37_062_00 })['7'], can(p({ estudianEnLaIsla: 1 }), { ...c, cuotaIntegra: 1_000_00 })['7']]).toEqual([960_00, 900_00, 400_00])
+  })
+  it('alquiler: 24 % hasta 740 €, si pasa del 10 % de la renta; con dación en pago, 25 %', () => {
+    expect([can({ alquiler: 9_000_00 }), can({ alquiler: 9_000_00 }, { edades: [39] }), can({ alquiler: 2_000_00 }), can({ alquiler: 9_000_00 }, { baseImponible: 46_455_01 })].map((x) => x['15'])).toEqual([740_00, 760_00, 0, 0])
+    expect(can({ alquiler: 9_000_00, ...p({ dacion: 1 }) })).toEqual({ '15 bis': 1_200_00 })
+  })
+  it('la vivienda: 5 %, 3,5 % y medio punto más con menos de 40; todas juntas, el 15 % de la cuota', () => {
+    const v = (base: number, edad = 40) => can(p({ vivienda: 9_000_00 }), { baseImponible: base, edades: [edad], cuotaIntegra: 5_000_00 })['14']
+    expect([v(20_000_00), v(26_035_00), v(20_000_00, 39), v(46_455_00)]).toEqual([300_00, 210_00, 330_00, 0])
+    expect(can(p({ vivienda: 9_000_00, rehabilitacionEnergetica: 5_000_00 }))).toEqual({ 14: 225_00 })
+  })
+  it('médicos: 500 €, 100 € más con discapacidad, y 150 € si pasa del límite; guardería y numerosa', () => {
+    const m = (c: Partial<ContextoComunidad>) => can(p({ medicos: 9_000_00 }), c)['16 ter']
+    expect([m({}), m({ edades: [66] }), m({ baseImponible: 50_000_00 }), m({ conjunta: true, edades: [66, 66] })]).toEqual([500_00, 600_00, 150_00, 700_00])
+    expect(can({ numerosa: 'general', ...p({ guarderia: 6_000_00 }) }, { hijos: [{ edad: 3, nacimiento: '2023-07-15', parte: 0.5 }] })).toEqual({ 12: 132_50, 13: 298_50 })
+    expect(can(p({ donativos: 1_150_00, donativosRepetidos: 1 }))).toEqual({ '4 ter': 205_00 })
+  })
+})
+
+describe('La Rioja', () => {
+  const rio = de('LA_RIOJA')
+  it('nacimientos y hijos pequeños en un municipio pequeño', () => {
+    expect(rio({}, { hijos: [{ edad: 0, nacimiento: '2026-02-03', parte: 0.5 }, { edad: 0, nacimiento: '2026-02-03', parte: 0.5 }] })).toEqual({ '32.1': 735_00 })
+    expect(rio(p({ municipioPequeno: 1, guarderia: 3_000_00 }), { hijos: [{ edad: 3, nacimiento: '2023-07-15' }], baseLiquidable: 18_030_00 })).toEqual({ '32.3': 600_00, '32.5': 600_00 })
+  })
+  it('jóvenes: vivienda, alquiler y luz, con el límite de la base general y la del ahorro', () => {
+    const c = { edades: [35], baseLiquidable: 18_030_00 }, d = { alquiler: 6_000_00, ...p({ internet: 400_00, luzYGas: 1_000_00 }) }
+    expect(rio(d, c)).toEqual({ '32.9': 120_00, '32.10': 150_00, '32.12': 300_00 })
+    expect(rio(d, { ...c, baseLiquidable: 19_830_00, baseLiquidableAhorro: 1_800_00 })['32.12']).toBe(300_00)
+    expect([rio(d, { ...c, baseLiquidable: 18_030_01 }), rio(d, { ...c, baseLiquidableAhorro: 1_800_01 }), rio(d, { baseLiquidable: 18_030_00 })].map((x) => x['32.12'])).toEqual([0, 0, 0])
+  })
+  it('la vivienda va en una sola: la de jóvenes o la de municipio pequeño', () => {
+    const v = p({ vivienda: 10_000_00, municipioPequeno: 1 })
+    expect([rio(v, { edades: [35], baseLiquidable: 18_000_00 }), rio(v), rio(p({ vivienda: 10_000_00 }))]).toEqual([{ '32.11': 1_350_00 }, { '32.2': 452_00 }, { '32.11': 0 }])
+  })
+  it('un vehículo, mecenazgo hasta el 30 % de la cuota, y lo que viene de antes de 2013', () => {
+    expect(rio(p({ cocheElectrico: 50_000_01, biciElectrica: 2_000_00 }))).toEqual({ '32.7': 225_00 })
+    expect(rio(p({ mecenazgo: 9_000_00, donativoCultura: 2_000_00, bienesCulturales: 2_000_00 }))).toEqual({ '32.14': 450_00 })
+    expect(rio(p({ rehabilitacionAntigua: 5_000_00, segundaVivienda: 9_000_00, adecuacionAntigua: 9_000_00 }), { grados: [33] })).toEqual({ 'La Rioja, disp. transitoria 1.ª a': 100_00, 'La Rioja, disp. transitoria 1.ª c': 450_76, 'La Rioja, disp. transitoria 1.ª d': 606_00 })
+  })
+})
+
 describe('En la renta', () => {
   const con = (ccaa: string, deduccionesComunidad?: DeduccionesComunidad, datos: Partial<Datos> = {}) => calcular({ '0003': 24_000_00 }, { edad: 30, ccaa, ...(deduccionesComunidad ? { deduccionesComunidad } : {}), ...datos }, P)
   it('suman en la 0564, bajan la cuota y se explican', () => {
@@ -232,8 +379,8 @@ describe('En la renta', () => {
     expect(r.traza.find((t) => t.casilla === 'Cataluña, art. 612-3')?.como).toContain('10 %')
   })
   it('solo en su comunidad y desde 2026', () => {
-    expect([calculaLasDe('galicia', 2026), calculaLasDe('galicia', 2025), calculaLasDe('aragon', 2026), calculaLasDe(null, 2026)]).toEqual([true, false, false, false])
-    expect(() => con('ARAGON', { propias: {} })).toThrow(/ARAGON/)
+    expect([calculaLasDe('galicia', 2026), calculaLasDe('galicia', 2025), calculaLasDe('aragon', 2026), calculaLasDe('ceuta', 2026), calculaLasDe(null, 2026)]).toEqual([true, false, true, false, false])
+    expect(() => con('CEUTA', { propias: {} })).toThrow(/CEUTA/)
     expect(() => calcular({ '0003': 24_000_00 }, { edad: 30, ccaa: 'GALICIA', deduccionesComunidad: { propias: {} } }, PARAMETROS_2025)).toThrow(/2025/)
   })
   it('en la conjunta se suman los importes y lo de la familia va una vez', () => {

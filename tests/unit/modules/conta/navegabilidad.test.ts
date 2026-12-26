@@ -17,6 +17,7 @@ import { PRODUCTOS } from '@/modules/conta/esqueleto/productos'
 import { ORDENES } from '@/modules/conta/esqueleto/ordenes'
 import { MODULOS, MENU_PERSONA, botonVisible, cintaVisible, modulosVisibles } from '@/modules/conta/nucleo/mapa'
 import { SECCIONES_BARRA } from '@/modules/conta/barra/mapaBarra'
+import { AREAS } from '@/modules/conta/menu/datosMenu'
 import { todosLosBotones } from '@/modules/conta/cinta360/mapaCinta'
 import { PAGINAS_CRM, PAGINAS_CRM_EN_MENU } from '@/modules/conta/crm/menu'
 import { PAGINAS_DE_CLIENTES } from '@/modules/conta/crm/buscar/modelo'
@@ -133,6 +134,9 @@ function caminos(): { ruta: string; donde: string }[] {
   // Sumied (21/12) · La cinta verde (sumied_cinta) también es un menú de botones (cinta360/mapaCinta.ts): su Inicio
   // (Hoy, Resumen, Vencimientos, Bandeja) y su Clientes (Empresas, Ficha 360, Alta, Semáforo) cuentan como entrada.
   for (const { modulo, boton } of todosLosBotones()) if ((modulo.id === 'inicio' || modulo.id === 'clientes') && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
+  // Sumied (26/12) · El menú nuevo (menu/datosMenu.ts) lo lleva por ahora solo quien lo enciende: de él cuenta lo que nace
+  // con él y no se ve en ningún otro aspecto (Ajustes › Color del programa). Cuando sea el de todos, contará entero.
+  for (const t of AREAS.find((a) => a.id === 'ajustes')!.tarjetas) for (const p of t.pantallas) if (p.id === 'color') c.push({ ruta: p.ruta, donde: `menú nuevo › Ajustes › ${p.nombre}` })
   for (const p of PAGINAS_CRM) if (p.enMenu !== false) c.push({ ruta: p.ruta, donde: `CRM › ${p.etiqueta}` })
   for (const p of PAGINAS_DE_CLIENTES) c.push({ ruta: p.ruta, donde: `Ctrl K del CRM › ${p.titulo}` })
   for (const o of ORDENES) if ('ruta' in o.a) c.push({ ruta: o.a.ruta, donde: `Ctrl K › ${o.etiqueta}` })
@@ -227,6 +231,8 @@ function entradas(): { ruta: string; donde: string }[] {
   // (Hoy, Resumen, Vencimientos, Bandeja) y su Clientes (Empresas, Ficha 360, Alta, Semáforo) cuentan como entrada.
   for (const { modulo, boton } of todosLosBotones()) if ((modulo.id === 'inicio' || modulo.id === 'clientes') && boton.ruta) c.push({ ruta: boton.ruta, donde: `cinta › ${modulo.nombre} › ${boton.nombre}` })
   for (const g of INDICE_AJUSTES) for (const e of g.entradas) c.push({ ruta: e.ruta, donde: `Ajustes › ${e.etiqueta}` })
+  // Sumied (26/12) · Del menú nuevo, lo que nace con él (como en caminos).
+  for (const t of AREAS.find((a) => a.id === 'ajustes')!.tarjetas) for (const p of t.pantallas) if (p.id === 'color') c.push({ ruta: p.ruta, donde: `menú nuevo › Ajustes › ${p.nombre}` })
   return c
 }
 

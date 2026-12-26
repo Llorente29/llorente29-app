@@ -197,7 +197,7 @@ export function Movimientos() {
 
   const pulsar = (m: MovimientoBanco, b: Boton) => {
     switch (b) {
-      case 'ver': if (m.casado?.asientoId) navegar(rutaAsiento(m.casado.asientoId)); return
+      case 'ver': if (m.casado?.asientos) { setElegido(m.id); return } if (m.casado?.asientoId) navegar(rutaAsiento(m.casado.asientoId)); return
       case 'deshacer': return deshacer(m)
       case 'desapartar': return desapartarM(m)
       case 'si': case 'si-sin-ticket': return con(m.id, async () => {
@@ -536,7 +536,7 @@ function CasadosSolos({ movs, donde, ocupado, alAbrir, alDeshacer, alVerAsiento 
           </span>
           <span className="cxb-botones">
             <button type="button" className="cx-boton-sec" onClick={() => alAbrir(m)}>Abrir</button>
-            {m.casado?.asientoId && <button type="button" className="cx-boton-sec" onClick={() => alVerAsiento(m)}>Ver el asiento</button>}
+            {m.casado?.asientoId && !m.casado.asientos && <button type="button" className="cx-boton-sec" onClick={() => alVerAsiento(m)}>Ver el asiento</button>}
             <button type="button" className="cx-boton-sec" disabled={!!ocupado} onClick={() => alDeshacer(m)}>{ocupado === m.id ? 'Deshaciendo…' : 'Deshacer'}</button>
           </span>
         </div>

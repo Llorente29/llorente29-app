@@ -15,6 +15,10 @@ export interface NotaFila {
   cobradoVistoAt: string | null
   invoiceId: string | null
   anuladaMotivo: string | null
+  /** Días hábiles completos que espera su empresa después del cargo antes de hacer la factura; null: sin espera propia. */
+  esperaDias?: number | null
+  /** La fecha del cargo en GoCardless, si se ha podido leer. */
+  cargoGc?: string | null
 }
 
 const MES = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic']
@@ -39,13 +43,22 @@ export function estadoNota(n: NotaFila): { texto: string; tono: TonoChip } {
 /** Madrid, no UTC (regla 4). */
 export const diaMadrid = (iso: string): string => new Date(iso).toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
 
-/** Cobrada y sin factura: la factura sale un día hábil de SEPA después de verla cobrada (C5). */
+/** Cobrada y sin factura: la factura sale sola el día que dice facturaDebiaSalir (C5). */
 export const facturaPendiente = (n: NotaFila): boolean => n.estado === 'cobrado' && !n.invoiceId
 
-/** Día en que debía salir la factura, o null si aún no se vio cobrada. */
-export const facturaDebiaSalir = (n: NotaFila): string | null => (n.cobradoVistoAt ? sumarHabiles(diaMadrid(n.cobradoVistoAt), 1) : null)
+/**
+ * Día en que debía salir la factura, o null si aún no se vio cobrada: un día hábil de SEPA después de verla cobrada y, si la empresa espera
+ * unos días por las devoluciones, no antes del día hábil siguiente a esos días completos (como _conta_cobro_factura_dia).
+ */
+export function facturaDebiaSalir(n: NotaFila): string | null {
+  if (!n.cobradoVistoAt) return null
+  const visto = sumarHabiles(diaMadrid(n.cobradoVistoAt), 1)
+  const cargo = n.cargoGc ?? n.cargoEl
+  const espera = n.esperaDias != null && cargo ? sumarHabiles(cargo, n.esperaDias + 1) : visto
+  return espera > visto ? espera : visto
+}
 
-/** Más de un día hábil sin factura: ya pasó el día en que debía salir. */
+/** Tarde: ya pasó el día en que debía salir. */
 export function facturaTarde(n: NotaFila, hoy: string): boolean {
   if (!facturaPendiente(n)) return false
   const d = facturaDebiaSalir(n)

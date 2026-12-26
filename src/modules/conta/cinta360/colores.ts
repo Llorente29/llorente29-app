@@ -2,10 +2,8 @@
 //
 // Paso 2 de Sumied (Julio, 20/12) · El probador de colores: gamas preestablecidas para la franja y la cinta, para
 // mirarlas y enseñarlas antes de decidir. Cada gama es UN color (`--c360-marca`); lo demás sale de él (cinta360.css).
-// La elegida se guarda en este navegador. Cuando Julio decida, se pone su color en cinta360.css y PROBADOR_DE_COLORES
-// pasa a false: el botón desaparece.
-
-export const PROBADOR_DE_COLORES = true
+// La elegida la guarda cada persona (menu/preferencias.ts) y se elige en Ajustes › Color del programa (menu/ColorPage).
+// Cuando Julio decida, se pone su color el primero de la lista (y en cinta360.css) y se quita esa pantalla.
 
 export interface Gama { id: string; nombre: string; marca: string }
 

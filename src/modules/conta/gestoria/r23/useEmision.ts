@@ -143,7 +143,7 @@ export function useEmision(p: EntradaEmision) {
   const ya = useMemo(() => new Set(sinCegid ? [] : (emitidas ?? []).filter((e) => e.serie === p.serie).map((e) => e.cliente)), [emitidas, p.serie, sinCegid])
   const ya3 = useMemo(() => new Set(sinCegid ? [] : (emitidas ?? []).filter((e) => e.serie === '3').map((e) => e.cliente)), [emitidas, sinCegid])
   const lote = useMemo(() => {
-    const l = loteAEmitir(p.revision.facturas)
+    const l = loteAEmitir(p.revision.facturas, p.revision.noCuadran)
     const yaEmitida = (f: { cobros: readonly string[] }) => f.cobros.length > 0 && f.cobros.every((c) => cobrosEmitidos.has(c))
     const facturas = l.facturas.filter((f) => !ya.has(f.cliente) && !yaEmitida(f))
     return { ...l, facturas, totalCent: facturas.reduce((s, f) => s + f.total_cent, 0) }

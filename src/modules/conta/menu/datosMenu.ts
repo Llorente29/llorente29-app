@@ -1,0 +1,414 @@
+// src/modules/conta/menu/datosMenu.ts
+//
+// Sumied (Julio, 26/12) · El menú nuevo, ENTERO, en este fichero: qué áreas hay, qué pantallas lleva cada tarjeta, cómo se
+// llama cada cosa, su icono, su color y las medidas. Todo lo que se decide mirando la pantalla se cambia aquí y solo aquí;
+// MarcoMenu.tsx lo dibuja sin saber nada de cada pantalla. Para cambiar:
+//
+//   · UN NOMBRE: el `nombre` de la pantalla, el `titulo` de la tarjeta o el `nombre` del área.
+//   · UNA PANTALLA DE SITIO: se corta su línea y se pega en otra tarjeta. Su `id` no se cambia (las favoritas lo guardan).
+//   · EL ORDEN: el de las líneas.
+//   · UN ICONO: cualquiera de lucide.dev; se añade al import de abajo y se pone en `icono` (o `numero`, para los modelos).
+//   · UN COLOR: TIPOS_DE_TARJETA (cada tarjeta dice su `tipo`). El de la marca lo elige cada persona en Ajustes › Color.
+//   · LAS MEDIDAS Y LOS TEXTOS DE ALREDEDOR: MEDIDAS y TEXTOS.
+//
+// tests/unit/modules/conta/menu/menu.test.ts vigila los descuidos: que ninguna pantalla se quede fuera al moverla, que
+// cada dirección exista y que no haya dos ids iguales.
+
+import {
+  AlarmClock, Armchair, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Award, BadgeCheck, Banknote, Bell, BellRing, Bike,
+  BookMarked, BookOpen, Bot, Boxes, BriefcaseBusiness, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock,
+  CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartNetwork, ChartPie, CircleCheck, CircleMinus, CirclePlus, CircleUser,
+  ClipboardCheck, ClipboardList, Clock, Contact, Copy, CreditCard, DatabaseBackup, DoorOpen, Download, EqualApproximately, Eye,
+  FileBadge, FileClock, FileCode, FileDown, FilePenLine, FilePlus, FileQuestionMark, FileSpreadsheet, FileUp, Files, Filter,
+  FolderMinus, FolderOpen, FolderPlus, Gauge, GitCompare, GraduationCap, Hand, HandCoins, HandHelping, Handshake, Hash, History,
+  Hourglass, House, IdCard, Inbox, KeyRound, Landmark, Layers, LayoutDashboard, LayoutTemplate, ListChecks, ListTodo, ListTree,
+  Lock, Mail, MailCheck, MapPin, MessageCircle, MessagesSquare, NotebookPen, Package, PackageCheck, Palette, Pencil, Percent,
+  PiggyBank, QrCode, Radio, Receipt, ReceiptText, Repeat, Scale, ScanEye, Scissors, SearchCheck, Settings, Settings2, Shield,
+  ShieldCheck, ShoppingBag, Sigma, Signpost, SlidersHorizontal, Smartphone, Sparkles, Split, SquarePen, Stamp, Sun, Table2, Tablet, Tags,
+  TrafficCone, Trash2, TreePalm, TrendingDown, TrendingUp, Upload, UserCog, UserPlus, Users, UsersRound, Wallet, WandSparkles, Link
+  as LinkIcono, type LucideIcon,
+} from 'lucide-react'
+import type { Condicion } from '@/modules/conta/mapa/condiciones'
+
+export const MEDIDAS = {
+  /** El menú de la izquierda, y en tableta (menos de `tableta` de ancho), con el nombre debajo del icono. */
+  menu: 196, menuTableta: 84, tableta: 1100,
+  /** El panel que se abre al pulsar un área. */
+  panel: 1120, columna: 270,
+  /** Cuántas favoritas salen arriba (las demás, en «Todas») y cuántas pantallas abiertas se recuerdan. */
+  favoritasArriba: 3, abiertas: 8,
+} as const
+
+export const TEXTOS = {
+  deTodos: 'Todos los clientes',
+  deLaEmpresa: 'Esta empresa',
+  apoyoDeTodos: 'De todos los clientes',
+  trabajas: 'Trabajas en esta empresa',
+  elegida: 'Empresa elegida',
+  cambiar: 'Cambiar',
+  sinEmpresa: 'Elige una empresa',
+  buscar: 'Buscar todo',
+  cerrar: 'Cerrar',
+  faltan: 'Aún no están en Sumied',
+  favoritas: 'Favoritas',
+  apoyoFavoritas: 'Las que marcas con la estrella',
+  sinFavoritas: 'Pulsa la estrella de cualquier pantalla y sale aquí.',
+  anadir: 'Añadir a favoritas',
+  quitar: 'Quitar de favoritas',
+  menuDeAntes: 'Volver al menú de antes',
+} as const
+
+/** El color de cada tarjeta dice qué se hace en ella: el mismo tipo, siempre del mismo color. */
+export const TIPOS_DE_TARJETA = {
+  trabajar: { tinta: '#0b5c43', fondo: '#dff1e8' },
+  revisar: { tinta: '#8a4b00', fondo: '#fdecd0' },
+  consultar: { tinta: '#1c5488', fondo: '#deecf9' },
+  impuestos: { tinta: '#a13a2b', fondo: '#fbe3dd' },
+  dinero: { tinta: '#62409a', fondo: '#ece4f8' },
+  configurar: { tinta: '#4a5560', fondo: '#e6eaee' },
+} as const
+export type TipoTarjeta = keyof typeof TIPOS_DE_TARJETA
+
+export interface Pantalla {
+  /** Único en todo el menú. No se cambia: las favoritas de cada persona lo guardan. */
+  id: string
+  nombre: string
+  icono?: LucideIcon
+  /** En vez de icono, un número (los modelos de Hacienda). */
+  numero?: string
+  /** Relativa a contabilidad, con su consulta si la lleva. */
+  ruta: string
+  /** Solo en este tipo de empresa. */
+  solo?: Condicion
+  /** Sale donde el mapa único de pantallas (mapa/) dice que sale en esta empresa: módulos encendidos, hostelería, Diez… */
+  segun?: true
+  /** La misma pantalla vista de otra forma: enlaces pequeños al lado del nombre. */
+  formas?: readonly { nombre: string; ruta: string }[]
+}
+export interface Tarjeta { titulo: string; tipo: TipoTarjeta; pantallas: readonly Pantalla[] }
+/** Lo que aún no existe, por tipo de empresa: el panel lo dice al pie. */
+export type Faltan = Partial<Record<'siempre' | Condicion, readonly string[]>>
+export interface Area { id: string; nombre: string; icono: LucideIcon; de: 'todos' | 'empresa'; tarjetas: readonly Tarjeta[]; faltan?: Faltan }
+
+/** Los botones sueltos del menú: los dos de arriba y el Inicio de la empresa. */
+export const HOY: Pantalla = { id: 'hoy', nombre: 'Hoy', icono: Sun, ruta: 'crm/hoy' }
+export const REVISAR: Pantalla = { id: 'revisar', nombre: 'Revisar', icono: Inbox, ruta: 'bandeja' }
+export const INICIO: Pantalla = { id: 'inicio', nombre: 'Inicio', icono: House, ruta: 'inicio/resumen' }
+
+/** Las de quien todavía no ha marcado ninguna. */
+export const FAVORITAS_DE_SERIE: readonly string[] = ['mayor', 'casar', 'trimestre']
+
+export const AREAS: readonly Area[] = [
+  { id: 'clientes', nombre: 'Clientes', icono: Users, de: 'todos', tarjetas: [
+    { titulo: 'Cartera', tipo: 'consultar', pantallas: [
+      { id: 'empresas', nombre: 'Empresas', icono: Building2, ruta: 'despacho/empresas' },
+      { id: 'ficha', nombre: 'Ficha 360', icono: Contact, ruta: 'despacho/cliente' },
+      { id: 'semaforo', nombre: 'Semáforo de autónomos', icono: TrafficCone, ruta: 'despacho/semaforo-autonomos' },
+      { id: 'certificados', nombre: 'Certificados de clientes', icono: BadgeCheck, ruta: 'despacho/certificados' },
+    ] },
+    { titulo: 'Altas y bajas', tipo: 'trabajar', pantallas: [
+      { id: 'alta', nombre: 'Alta', icono: UserPlus, ruta: 'alta' },
+      { id: 'importarEmpresa', nombre: 'Importar una empresa', icono: Download, ruta: 'administracion/importacion-empresa', segun: true },
+      { id: 'eliminarEmpresa', nombre: 'Eliminar una empresa', icono: Trash2, ruta: 'administracion/eliminar-empresa', segun: true },
+    ] },
+    { titulo: 'Impuestos de todos', tipo: 'impuestos', pantallas: [
+      { id: 'impuestosClientes', nombre: 'Impuestos de todos', icono: Stamp, ruta: 'impuestos/clientes', segun: true },
+      { id: 'notificaciones', nombre: 'Notificaciones', icono: Bell, ruta: 'despacho/notificaciones' },
+    ] },
+    { titulo: 'Renta', tipo: 'impuestos', pantallas: [
+      { id: 'renta', nombre: 'Campaña de Renta', icono: PiggyBank, ruta: 'renta' },
+      { id: 'rentaClientes', nombre: 'Clientes de Renta', icono: Users, ruta: 'renta/clientes', segun: true },
+      { id: 'rentaDeclaraciones', nombre: 'Declaraciones', icono: FileBadge, ruta: 'renta/declaraciones', segun: true },
+      { id: 'rentaTarifas', nombre: 'Tarifas de Renta', icono: Tags, ruta: 'renta/tarifas', segun: true },
+      { id: 'rentaRecordatorios', nombre: 'Recordatorios de Renta', icono: AlarmClock, ruta: 'renta/recordatorios', segun: true },
+      { id: 'rentaEjemplos', nombre: 'Ejemplos inventados', icono: Sparkles, ruta: 'renta/ejemplos', segun: true },
+    ] },
+  ], faltan: {
+    siempre: ['Portal', 'Invitar', 'Presentar'],
+  } },
+  { id: 'crm', nombre: 'CRM', icono: MessagesSquare, de: 'todos', tarjetas: [
+    { titulo: 'Trabajo', tipo: 'trabajar', pantallas: [
+      { id: 'bandeja', nombre: 'Conversaciones', icono: MessagesSquare, ruta: 'crm' },
+      { id: 'whatsapp', nombre: 'WhatsApp', icono: MessageCircle, ruta: 'crm/chat' },
+      { id: 'tareas', nombre: 'Tareas', icono: ListTodo, ruta: 'crm/tareas' },
+      { id: 'plantillas', nombre: 'Plantillas', icono: LayoutTemplate, ruta: 'crm/plantillas' },
+      { id: 'agentes', nombre: 'Agentes', icono: Bot, ruta: 'crm/agentes' },
+    ] },
+    { titulo: 'Embudos', tipo: 'dinero', pantallas: [
+      { id: 'embudos', nombre: 'Todos los embudos', icono: Filter, ruta: 'crm/embudos' },
+      { id: 'constituciones', nombre: 'Constituciones', icono: Building2, ruta: 'crm/embudos?embudo=constituciones' },
+      { id: 'cobros', nombre: 'Cobros por reclamar', icono: HandCoins, ruta: 'crm/embudos?embudo=cobros' },
+    ] },
+    { titulo: 'Contactos', tipo: 'consultar', pantallas: [
+      { id: 'clientes', nombre: 'Contactos', icono: Users, ruta: 'crm/clientes' },
+      { id: 'importar', nombre: 'Importar clientes', icono: Upload, ruta: 'crm/clientes/importar' },
+      { id: 'duplicados', nombre: 'Duplicados', icono: Copy, ruta: 'crm/clientes/duplicados' },
+      { id: 'campos', nombre: 'Campos del cliente', icono: SlidersHorizontal, ruta: 'crm/clientes/campos' },
+    ] },
+    { titulo: 'Análisis', tipo: 'consultar', pantallas: [
+      { id: 'indicadores', nombre: 'Indicadores', icono: Gauge, ruta: 'crm/indicadores' },
+      { id: 'informes', nombre: 'Informes', icono: ChartPie, ruta: 'crm/informes' },
+    ] },
+    { titulo: 'Organización', tipo: 'configurar', pantallas: [
+      { id: 'equipo', nombre: 'Equipo comercial', icono: UsersRound, ruta: 'crm/equipo' },
+      { id: 'copiaBitrix', nombre: 'Copia de Bitrix24', icono: DatabaseBackup, ruta: 'crm/copia-bitrix' },
+      { id: 'repartoBitrix', nombre: 'Reparto y usuarios', icono: Split, ruta: 'crm/responsables-bitrix' },
+      { id: 'montar', nombre: 'Montar el equipo', icono: UserCog, ruta: 'crm/equipo/empezar' },
+    ] },
+  ], faltan: {
+    siempre: ['Propuestas'],
+  } },
+  { id: 'despacho', nombre: 'Despacho', icono: BriefcaseBusiness, de: 'todos', tarjetas: [
+    { titulo: 'El mes', tipo: 'trabajar', pantallas: [
+      { id: 'hoyDespacho', nombre: 'Hoy del despacho', icono: LayoutDashboard, ruta: 'inicio' },
+      { id: 'elMes', nombre: 'El mes de un vistazo', icono: CalendarDays, ruta: 'ventas/clientes-y-cuotas/inicio' },
+      { id: 'cuotasMes', nombre: 'Lo previsto del mes', icono: CalendarClock, ruta: 'ventas/clientes-y-cuotas/cuotas-del-mes' },
+      { id: 'cobroMes', nombre: 'Revisar el cobro', icono: Wallet, ruta: 'ventas/clientes-y-cuotas/cobro' },
+      { id: 'facturarMes', nombre: 'Facturar el mes', icono: ReceiptText, ruta: 'ventas/clientes-y-cuotas/facturar' },
+      { id: 'facturasMes', nombre: 'Facturas del mes', icono: Files, ruta: 'ventas/clientes-y-cuotas/facturas' },
+    ] },
+    { titulo: 'Cuotas y cobros', tipo: 'dinero', pantallas: [
+      { id: 'cuotas', nombre: 'Clientes y cuotas', icono: Repeat, ruta: 'ventas/clientes-y-cuotas' },
+      { id: 'tarifas', nombre: 'Tarifas', icono: Tags, ruta: 'ventas/clientes-y-cuotas/tarifas' },
+      { id: 'datosClientes', nombre: 'Datos para facturar', icono: ClipboardCheck, ruta: 'ventas/clientes-y-cuotas/datos-de-los-clientes' },
+      { id: 'recibos', nombre: 'Recibos y cobros', icono: Receipt, ruta: 'ventas/recibos-y-cobros' },
+      { id: 'gocardless', nombre: 'Comparar con GoCardless', icono: GitCompare, ruta: 'ventas/clientes-y-cuotas/frente-a-gocardless' },
+    ] },
+    { titulo: 'Equipo y permisos', tipo: 'configurar', pantallas: [
+      { id: 'usuarios', nombre: 'Usuarios', icono: Users, ruta: 'administracion/usuarios' },
+      { id: 'permisos', nombre: 'Permisos', icono: ShieldCheck, ruta: 'administracion/permisos' },
+      { id: 'permisosModulo', nombre: 'Permisos por módulo', icono: Shield, ruta: 'administracion/permisos-modulo' },
+      { id: 'informeAccesos', nombre: 'Informe de accesos', icono: ScanEye, ruta: 'administracion/informe-accesos' },
+    ] },
+    { titulo: 'El programa', tipo: 'configurar', pantallas: [
+      { id: 'configuracion', nombre: 'Configuración', icono: Settings2, ruta: 'administracion/configuracion' },
+      { id: 'novedades', nombre: 'Novedades', icono: Sparkles, ruta: 'ayuda/novedades' },
+      { id: 'cuenta', nombre: 'Tu cuenta', icono: CircleUser, ruta: 'ajustes/cuenta', segun: true },
+    ] },
+  ], faltan: {
+    siempre: [
+      'Horas y rentabilidad', 'Catálogo', 'Activar', 'Fichajes', 'Formación', 'Redes', 'Mapa de módulos', 'Exportar una empresa',
+      'Asistencia remota', 'Copia de seguridad', 'Procesar empresa',
+    ],
+  } },
+  { id: 'contabilidad', nombre: 'Contabilidad', icono: BookOpen, de: 'empresa', tarjetas: [
+    { titulo: 'Trabajar', tipo: 'trabajar', pantallas: [
+      { id: 'diario', nombre: 'Diario', icono: BookOpen, ruta: 'libros/diario', solo: 'plan_general', formas: [{ nombre: 'detallado', ruta: 'libros/diario/diario-detallado' }, { nombre: 'resumido', ruta: 'libros/diario/resumido' }] },
+      { id: 'nuevo', nombre: 'Nuevo asiento', icono: SquarePen, ruta: 'libros/diario/nuevo', solo: 'plan_general' },
+      { id: 'estIngresos', nombre: 'Ingresos', icono: TrendingUp, ruta: 'estimacion/libro-ingresos', solo: 'estimacion' },
+      { id: 'estGastos', nombre: 'Gastos', icono: TrendingDown, ruta: 'estimacion/libro-gastos', solo: 'estimacion' },
+    ] },
+    { titulo: 'Revisar', tipo: 'revisar', pantallas: [
+      { id: 'asientosPorAprobar', nombre: 'Asientos por aprobar', icono: Hand, ruta: 'bandeja?ver=libros' },
+      { id: 'hechoSumied', nombre: 'Hecho solo por Sumied', icono: Bot, ruta: 'ajustes/folvy', segun: true },
+    ] },
+    { titulo: 'Consultar', tipo: 'consultar', pantallas: [
+      { id: 'mayor', nombre: 'Mayor', icono: BookMarked, ruta: 'libros/mayor/libro-mayor', solo: 'plan_general' },
+      { id: 'sumas', nombre: 'Sumas y saldos', icono: Sigma, ruta: 'libros/mayor/sumas-saldos', solo: 'plan_general', segun: true },
+      { id: 'acumulados', nombre: 'Acumulados', icono: Layers, ruta: 'libros/mayor/acumulados', solo: 'plan_general', segun: true },
+      { id: 'balance', nombre: 'Balance', icono: Scale, ruta: 'libros/balances/balance', solo: 'plan_general', formas: [{ nombre: 'detallado', ruta: 'libros/balances/balance?ver=detallado' }, { nombre: 'listado', ruta: 'libros/balances/balance?ver=listado' }] },
+      { id: 'pyg', nombre: 'Pérdidas y ganancias', icono: ChartColumn, ruta: 'libros/balances/pyg', solo: 'plan_general', segun: true, formas: [{ nombre: 'detallado', ruta: 'libros/balances/pyg?ver=detallado' }, { nombre: 'listado', ruta: 'libros/balances/pyg?ver=listado' }] },
+      { id: 'ecpn', nombre: 'Cambios en el patrimonio neto', icono: Landmark, ruta: 'libros/balances/ecpn', solo: 'plan_general', segun: true },
+      { id: 'resultados', nombre: 'Análisis del negocio', icono: ChartLine, ruta: 'listados/analitica/analisis', solo: 'plan_general' },
+      { id: 'estResultados', nombre: 'Pérdidas y ganancias', icono: ChartLine, ruta: 'estimacion/cuenta-resultados', solo: 'estimacion' },
+      { id: 'estRegistroVentas', nombre: 'Registro de ventas e ingresos', icono: FileUp, ruta: 'estimacion/registro-ventas', solo: 'estimacion', segun: true },
+      { id: 'estRegistroCompras', nombre: 'Registro de compras y gastos', icono: FileDown, ruta: 'estimacion/registro-compras', solo: 'estimacion', segun: true },
+    ] },
+    { titulo: 'Libros de IVA', tipo: 'impuestos', pantallas: [
+      { id: 'libroIva', nombre: 'Libro de IVA', icono: Percent, ruta: 'libros/registro/libro-iva', solo: 'plan_general', segun: true },
+      { id: 'registroExpedidas', nombre: 'Registro de expedidas', icono: FileUp, ruta: 'libros/registro/expedidas', solo: 'plan_general', segun: true },
+      { id: 'registroRecibidas', nombre: 'Registro de recibidas', icono: FileDown, ruta: 'libros/registro/recibidas', solo: 'plan_general', segun: true },
+      { id: 'retenciones', nombre: 'Libro de retenciones', icono: Scissors, ruta: 'libros/registro/retenciones', solo: 'plan_general', segun: true },
+      { id: 'suplidos', nombre: 'Suplidos', icono: HandHelping, ruta: 'libros/registro/suplidos', solo: 'plan_general', segun: true },
+      { id: 'aeat', nombre: 'Formato de Hacienda', icono: FileCode, ruta: 'libros/registro/formato-aeat', solo: 'plan_general', segun: true },
+      { id: 'estLibroIva', nombre: 'Libro de IVA', icono: Percent, ruta: 'estimacion/libro-iva', solo: 'estimacion', segun: true },
+      { id: 'estLibroBienes', nombre: 'Bienes de inversión', icono: Package, ruta: 'estimacion/libro-bienes', solo: 'estimacion', segun: true },
+      { id: 'estSuplidos', nombre: 'Suplidos', icono: HandHelping, ruta: 'estimacion/suplidos', solo: 'estimacion', segun: true },
+    ] },
+    { titulo: 'Cierre y cuentas anuales', tipo: 'impuestos', pantallas: [
+      { id: 'cierreMes', nombre: 'Cierre del mes', icono: CalendarCheck, ruta: 'libros/cierre/cerrar-mes', solo: 'plan_general' },
+      { id: 'cierreAnual', nombre: 'Cierre anual', icono: Lock, ruta: 'libros/cierre/cierre-ejercicio', solo: 'plan_general' },
+      { id: 'ejercicios', nombre: 'Ejercicios', icono: CalendarRange, ruta: 'libros/cierre/ejercicios', solo: 'plan_general', segun: true },
+      { id: 'cuentasAnuales', nombre: 'Cuentas anuales', icono: FileBadge, ruta: 'libros/anuales/cuentas-anuales', solo: 'plan_general', segun: true },
+    ] },
+    { titulo: 'Configurar', tipo: 'configurar', pantallas: [
+      { id: 'plan', nombre: 'Plan contable', icono: ListTree, ruta: 'ajustes/plan', segun: true },
+      { id: 'sitio', nombre: 'Qué va a cada sitio', icono: Signpost, ruta: 'ajustes/plan/que-va-a-cada-sitio', solo: 'plan_general', segun: true },
+      { id: 'series', nombre: 'Series', icono: Hash, ruta: 'ajustes/series', solo: 'plan_general', segun: true },
+      { id: 'parametros', nombre: 'Parámetros', icono: SlidersHorizontal, ruta: 'ajustes/parametros', solo: 'plan_general', segun: true },
+      { id: 'estInmovilizado', nombre: 'Inmovilizado', icono: Armchair, ruta: 'estimacion/inmovilizado', solo: 'estimacion' },
+      { id: 'estTrabajadores', nombre: 'Trabajadores', icono: IdCard, ruta: 'estimacion/trabajadores', solo: 'estimacion', segun: true },
+      { id: 'estGruposIngresos', nombre: 'Grupos de ingresos', icono: FolderPlus, ruta: 'estimacion/grupos-ingresos', solo: 'estimacion', segun: true },
+      { id: 'estGruposGastos', nombre: 'Grupos de gastos', icono: FolderMinus, ruta: 'estimacion/grupos-gastos', solo: 'estimacion', segun: true },
+      { id: 'analitica', nombre: 'Analítica', icono: ChartNetwork, ruta: 'ajustes/analitica', solo: 'plan_general' },
+    ] },
+  ], faltan: {
+    siempre: ['Bloquear movimientos', 'Bienes usados'],
+    plan_general: [
+      'Proponer', 'Amortizar', 'Libros', 'Actas', 'Asientos predefinidos', 'Reparto del resultado', 'Asiento del impuesto de sociedades',
+      'Borrado de asientos', 'Renumerar', 'Cambio de subcuentas', 'Búsqueda de errores', 'Facturas duplicadas', 'Punteo', 'Traspasos',
+      'Consolidación', 'Existencias', 'Inmovilizado', 'Grupos 8 y 9', 'Conceptos', 'Divisas', 'Ingresos y gastos reconocidos', 'Otros planes',
+      'Gráficas', 'Análisis financiero',
+    ],
+    estimacion: ['Estimación de ventas'],
+  } },
+  { id: 'facturas', nombre: 'Facturas', icono: ReceiptText, de: 'empresa', tarjetas: [
+    { titulo: 'Ventas', tipo: 'trabajar', pantallas: [
+      { id: 'emitidas', nombre: 'Facturas emitidas', icono: FileUp, ruta: 'ventas/facturas' },
+      { id: 'nuevaVenta', nombre: 'Hacer una factura', icono: FilePlus, ruta: 'ventas/facturas/nueva' },
+      { id: 'emitidaAMano', nombre: 'Apuntar una emitida', icono: Pencil, ruta: 'ventas/facturas/a-mano', segun: true },
+      { id: 'estExpedidas', nombre: 'Facturas expedidas del libro', icono: FileUp, ruta: 'estimacion/facturas-expedidas', solo: 'estimacion' },
+      { id: 'estOtrosIngresos', nombre: 'Otros ingresos', icono: CirclePlus, ruta: 'estimacion/otros-ingresos', solo: 'estimacion', segun: true },
+      { id: 'liquidaciones', nombre: 'Liquidaciones', icono: Handshake, ruta: 'ventas/liquidaciones', segun: true },
+      { id: 'ventasDia', nombre: 'Ventas del día', icono: ShoppingBag, ruta: 'ventas/cierres', segun: true },
+      { id: 'verifactu', nombre: 'Verifactu', icono: QrCode, ruta: 'ajustes/verifactu', segun: true },
+    ] },
+    { titulo: 'Compras', tipo: 'trabajar', pantallas: [
+      { id: 'recibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'documentos' },
+      { id: 'recibidaAMano', nombre: 'Apuntar una recibida', icono: Pencil, ruta: 'documentos/nueva', segun: true },
+      { id: 'mirar', nombre: 'Recibidas por mirar', icono: Eye, ruta: 'compras', segun: true },
+      { id: 'estRecibidas', nombre: 'Facturas recibidas del libro', icono: FileDown, ruta: 'estimacion/facturas-recibidas', solo: 'estimacion' },
+      { id: 'estOtrosGastos', nombre: 'Otros gastos', icono: CircleMinus, ruta: 'estimacion/otros-gastos', solo: 'estimacion', segun: true },
+      { id: 'repartidores', nombre: 'Repartidores', icono: Bike, ruta: 'compras/repartidores', segun: true },
+    ] },
+    { titulo: 'Cobros y pagos', tipo: 'dinero', pantallas: [
+      { id: 'finanzasCobros', nombre: 'Cobros', icono: ArrowDownToLine, ruta: 'ventas/cobros', segun: true },
+      { id: 'pagos', nombre: 'Pagos', icono: ArrowUpFromLine, ruta: 'compras/pagos', segun: true },
+      { id: 'remesas', nombre: 'Remesas', icono: PackageCheck, ruta: 'compras/pagos/remesas' },
+    ] },
+    { titulo: 'Con quién', tipo: 'consultar', pantallas: [
+      { id: 'terceros', nombre: 'Clientes y proveedores', icono: Contact, ruta: 'clientes-y-proveedores', formas: [{ nombre: 'clientes', ruta: 'clientes-y-proveedores?ver=clientes' }, { nombre: 'proveedores', ruta: 'clientes-y-proveedores?ver=proveedores' }] },
+      { id: 'plataformas', nombre: 'Plataformas', icono: Smartphone, ruta: 'clientes-y-proveedores?ver=plataformas', segun: true },
+      { id: 'sociosMarca', nombre: 'Socios de marca', icono: Award, ruta: 'clientes-y-proveedores?ver=socios', segun: true },
+    ] },
+  ], faltan: {
+    siempre: ['Previsión'],
+  } },
+  { id: 'bancos', nombre: 'Bancos', icono: Landmark, de: 'empresa', tarjetas: [
+    { titulo: 'Movimientos', tipo: 'trabajar', pantallas: [
+      { id: 'casar', nombre: 'Casar movimientos', icono: LinkIcono, ruta: 'bancos/conciliar', solo: 'plan_general' },
+      { id: 'estBanco', nombre: 'Revisar el banco', icono: ListChecks, ruta: 'estimacion/revisar-el-banco', solo: 'estimacion', segun: true },
+      { id: 'sinJustificante', nombre: 'Sin justificante', icono: FileQuestionMark, ruta: 'bancos/sin-justificante', segun: true },
+      { id: 'conciliados', nombre: 'Ya casados', icono: CircleCheck, ruta: 'bancos/movimientos?ver=casados', segun: true },
+    ] },
+    { titulo: 'Cuentas', tipo: 'dinero', pantallas: [
+      { id: 'cuentas', nombre: 'Resumen del banco', icono: Landmark, ruta: 'bancos' },
+      { id: 'cuentasBanco', nombre: 'Cuentas y conexión', icono: CreditCard, ruta: 'bancos/cuentas', segun: true },
+      { id: 'finanzasImportar', nombre: 'Subir extracto', icono: FileSpreadsheet, ruta: 'bancos/subir' },
+      { id: 'prestamos', nombre: 'Préstamos', icono: HandCoins, ruta: 'bancos/prestamos', segun: true },
+    ] },
+    { titulo: 'Automático', tipo: 'revisar', pantallas: [
+      { id: 'reglas', nombre: 'Reglas del banco', icono: WandSparkles, ruta: 'bancos/reglas', segun: true },
+      { id: 'hecho', nombre: 'Hecho solo en el banco', icono: Sparkles, ruta: 'bancos/hecho', segun: true },
+    ] },
+  ] },
+  { id: 'impuestos', nombre: 'Impuestos', icono: Stamp, de: 'empresa', tarjetas: [
+    { titulo: 'Trimestre', tipo: 'impuestos', pantallas: [
+      { id: 'trimestre', nombre: 'Este trimestre', icono: CalendarDays, ruta: 'impuestos/trimestre', segun: true },
+      { id: 'm303', nombre: 'IVA', numero: '303', ruta: 'impuestos/trimestre?de=modelos' },
+      { id: 'm111', nombre: 'Retenciones', numero: '111', ruta: 'impuestos/trimestre?de=modelos' },
+      { id: 'm115', nombre: 'Alquileres', numero: '115', ruta: 'impuestos/trimestre?de=modelos' },
+      { id: 'm349', nombre: 'Operaciones con la UE', numero: '349', ruta: 'impuestos/ue349/actual/actual' },
+      { id: 'm130', nombre: 'IRPF', numero: '130', ruta: 'estimacion/modelo-130', solo: 'estimacion', segun: true },
+      { id: 'm131', nombre: 'IRPF en módulos', numero: '131', ruta: 'estimacion/modelo-131', solo: 'estimacion', segun: true },
+      { id: 'ajustes130', nombre: 'Existencias y ajustes del 130', icono: Boxes, ruta: 'estimacion/ajustes-130', solo: 'estimacion', segun: true },
+    ] },
+    { titulo: 'Año', tipo: 'impuestos', pantallas: [
+      { id: 'm390', nombre: 'IVA anual', numero: '390', ruta: 'impuestos/anual/actual/390' },
+      { id: 'm190', nombre: 'Resumen de retenciones', numero: '190', ruta: 'impuestos/anual/actual/190' },
+      { id: 'm180', nombre: 'Alquileres del año', numero: '180', ruta: 'impuestos/anual/actual/180' },
+      { id: 'm347', nombre: 'Terceros', numero: '347', ruta: 'impuestos/anual/actual/347' },
+      { id: 'm200', nombre: 'Sociedades', numero: '200', ruta: 'impuestos/sociedades', segun: true },
+      { id: 'estRenta', nombre: 'Rendimiento para la Renta', icono: PiggyBank, ruta: 'estimacion/renta', solo: 'estimacion', segun: true },
+    ] },
+    { titulo: 'Seguimiento', tipo: 'consultar', pantallas: [
+      { id: 'calendario', nombre: 'Calendario', icono: Calendar, ruta: 'impuestos' },
+      { id: 'presentados', nombre: 'Presentados', icono: MailCheck, ruta: 'impuestos/presentados', segun: true },
+      { id: 'certificadosHacienda', nombre: 'Certificados de Hacienda', icono: BadgeCheck, ruta: 'impuestos/certificados', segun: true },
+    ] },
+  ] },
+  { id: 'personal', nombre: 'Laboral', icono: IdCard, de: 'empresa', tarjetas: [
+    { titulo: 'Personas', tipo: 'consultar', pantallas: [
+      { id: 'laboralEquipo', nombre: 'Trabajadores', icono: Users, ruta: 'laboral' },
+      { id: 'ausencias', nombre: 'Vacaciones', icono: TreePalm, ruta: 'laboral/solicitudes', segun: true },
+      { id: 'nominas', nombre: 'Nóminas', icono: Banknote, ruta: 'laboral/nominas', segun: true },
+      { id: 'formacion', nombre: 'Formación', icono: GraduationCap, ruta: 'laboral/formacion', segun: true },
+      { id: 'centros', nombre: 'Centros de trabajo', icono: MapPin, ruta: 'laboral/centros', segun: true },
+      { id: 'portal', nombre: 'Portal del empleado', icono: Smartphone, ruta: 'laboral/portal', segun: true },
+      { id: 'laboralImportar', nombre: 'Importar historial', icono: History, ruta: 'laboral/importar-historial', segun: true },
+    ] },
+    { titulo: 'Fichajes', tipo: 'trabajar', pantallas: [
+      { id: 'ahora', nombre: 'Ahora mismo', icono: Radio, ruta: 'laboral/ahora-mismo', segun: true },
+      { id: 'fichajesPorRevisar', nombre: 'Para revisar', icono: SearchCheck, ruta: 'laboral/para-revisar', segun: true },
+      { id: 'control', nombre: 'Control horario', icono: Clock, ruta: 'laboral/control-horario', segun: true },
+      { id: 'registro', nombre: 'Registro', icono: NotebookPen, ruta: 'laboral/registro-jornada', segun: true },
+      { id: 'bolsa', nombre: 'Bolsa de horas', icono: Hourglass, ruta: 'laboral/bolsa-horas', segun: true },
+      { id: 'recordatorios', nombre: 'Recordatorios de fichaje', icono: AlarmClock, ruta: 'laboral/recordatorios-fichaje', segun: true },
+      { id: 'kiosko', nombre: 'Fichar en una tablet', icono: Tablet, ruta: 'laboral/kiosko', segun: true },
+    ] },
+    { titulo: 'Turnos', tipo: 'trabajar', pantallas: [
+      { id: 'cuadrante', nombre: 'Cuadrante', icono: CalendarRange, ruta: 'laboral/calendario', segun: true },
+      { id: 'cambios', nombre: 'Cambios', icono: ArrowLeftRight, ruta: 'laboral/cambios', segun: true },
+      { id: 'turnosTipo', nombre: 'Turnos tipo', icono: Copy, ruta: 'laboral/plantilla-turnos', segun: true },
+      { id: 'disponibilidad', nombre: 'Disponibilidad', icono: Hand, ruta: 'laboral/disponibilidad', segun: true },
+      { id: 'abiertos', nombre: 'Turnos abiertos', icono: DoorOpen, ruta: 'laboral/turnos-abiertos', segun: true },
+      { id: 'horasContrato', nombre: 'Horas y contrato', icono: FileClock, ruta: 'laboral/plantilla', segun: true },
+    ] },
+    { titulo: 'Gestoría', tipo: 'configurar', pantallas: [
+      { id: 'contrato', nombre: 'Contrato y convenio', icono: FilePenLine, ruta: 'laboral/llega/contrato', segun: true },
+      { id: 'calcular', nombre: 'Nóminas calculadas', icono: Calculator, ruta: 'laboral/llega/nominasSumied', segun: true },
+      { id: 'liquidacion', nombre: 'Seguros sociales', icono: Shield, ruta: 'laboral/llega/seguros', segun: true },
+      { id: 'sepe', nombre: 'SEPE', icono: Building, ruta: 'laboral/llega/sepe', segun: true },
+    ] },
+  ], faltan: {
+    siempre: ['Incidencias', 'Afiliación'],
+  } },
+  { id: 'documentos', nombre: 'Documentos', icono: FolderOpen, de: 'empresa', tarjetas: [
+    { titulo: 'Lo que llega', tipo: 'trabajar', pantallas: [
+      { id: 'documentos', nombre: 'Documentos', icono: FolderOpen, ruta: 'inicio/documentos' },
+      { id: 'esperas', nombre: 'Qué esperas', icono: Inbox, ruta: 'inicio/documentos/que-esperas' },
+    ] },
+    { titulo: 'ERP10 y Diez', tipo: 'configurar', pantallas: [
+      { id: 'traerErp10', nombre: 'Traer de ERP10', icono: Download, ruta: 'libros/diario/traer-erp10', solo: 'plan_general', segun: true },
+      { id: 'estTraerErp10', nombre: 'Traer facturas de ERP10', icono: Download, ruta: 'estimacion/facturas-recibidas?traer=1', solo: 'estimacion', segun: true },
+      { id: 'diez', nombre: 'Pendientes de Diez', icono: ClipboardList, ruta: 'libros/diario/pendientes-diez', segun: true },
+      { id: 'salidaErp10', nombre: 'Salida a ERP10', icono: Upload, ruta: 'libros/cierre/salida-erp10', segun: true },
+      { id: 'cuadreErp10', nombre: 'Cuadre con ERP10', icono: EqualApproximately, ruta: 'libros/cierre/cuadre-erp10', segun: true },
+    ] },
+  ], faltan: {
+    siempre: ['Firmas'],
+  } },
+  { id: 'ajustes', nombre: 'Ajustes', icono: Settings, de: 'empresa', tarjetas: [
+    { titulo: 'La empresa', tipo: 'configurar', pantallas: [
+      { id: 'empresa', nombre: 'Datos de la empresa', icono: Building2, ruta: 'ajustes/empresa' },
+      { id: 'socios', nombre: 'Socios y cargos', icono: Users, ruta: 'ajustes/socios', segun: true },
+      { id: 'ejercicio', nombre: 'Ejercicio', icono: Calendar, ruta: 'ajustes/ejercicio', segun: true },
+      { id: 'certificadosAccesos', nombre: 'Certificados y accesos', icono: KeyRound, ruta: 'ajustes/certificados', segun: true },
+      { id: 'ajustesUsuarios', nombre: 'Usuarios de la empresa', icono: UserCog, ruta: 'ajustes/personas', segun: true },
+    ] },
+    { titulo: 'Contabilidad e impuestos', tipo: 'configurar', pantallas: [
+      { id: 'tusImpuestos', nombre: 'Tus impuestos', icono: Stamp, ruta: 'ajustes/impuestos' },
+      { id: 'tablas', nombre: 'Tablas de IVA y retención', icono: Table2, ruta: 'ajustes/tablas', segun: true },
+      { id: 'numeracion', nombre: 'Numeración', icono: Hash, ruta: 'ajustes/tablas/numeracion', segun: true },
+      { id: 'apuntarSolo', nombre: 'Apuntar solo lo seguro', icono: WandSparkles, ruta: 'ajustes/apuntar-solo', segun: true },
+    ] },
+    { titulo: 'Cobros y facturas', tipo: 'configurar', pantallas: [
+      { id: 'ajustesCobros', nombre: 'Ajustes de cobros', icono: Wallet, ruta: 'ajustes/cobros', segun: true },
+      { id: 'formasPago', nombre: 'Formas de pago y TPV', icono: CreditCard, ruta: 'ajustes/pagos', segun: true },
+      { id: 'ventasPorDia', nombre: 'Ventas por día', icono: CalendarDays, ruta: 'ajustes/ventas-por-dia', segun: true },
+      { id: 'correoFacturas', nombre: 'Correo de facturas', icono: Mail, ruta: 'ajustes/correo-facturas', segun: true },
+    ] },
+    { titulo: 'Avisos y aspecto', tipo: 'configurar', pantallas: [
+      { id: 'avisos', nombre: 'Avisos', icono: BellRing, ruta: 'ajustes/avisos', segun: true },
+      { id: 'color', nombre: 'Color del programa', icono: Palette, ruta: 'ajustes/color' },
+    ] },
+  ] },
+]
+
+/** De qué área es cada zona de direcciones cuando la pantalla abierta no está en el menú (una ficha, un detalle). */
+export const ZONAS: Readonly<Record<string, string>> = {
+  crm: 'crm', despacho: 'clientes', administracion: 'despacho', 'ventas/clientes-y-cuotas': 'despacho', renta: 'clientes',
+  libros: 'contabilidad', plan: 'contabilidad', estimacion: 'contabilidad', listados: 'contabilidad',
+  ventas: 'facturas', compras: 'facturas', facturacion: 'facturas', documentos: 'facturas', 'clientes-y-proveedores': 'facturas',
+  bancos: 'bancos', impuestos: 'impuestos', laboral: 'personal', 'inicio/documentos': 'documentos', ajustes: 'ajustes',
+}

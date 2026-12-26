@@ -1,3 +1,3 @@
-# QBO · FX23, dos clientes de GoCardless a su ficha (2030; datos declarados con «-- cambia:»). Staging no tiene a QBO: la guarda para sin tocar nada.
-supabase/migrations/20261224T2030_x0jylo_fx23_qbo_dos_clientes_a_su_ficha.sql
-supabase/staging/sql/20261224_fx23_qbo_dos_clientes_prueba.sql
+# LGC1 · La lectura de GoCardless repasa «Revisada al decidir» una vez, no una por ficha (0700; no escribe filas).
+supabase/migrations/20261226T0700_x0jylo_lgc1_lectura_gocardless_una_vez.sql
+supabase/staging/sql/20261226_lgc1_lectura_gocardless_una_vez_prueba.sql

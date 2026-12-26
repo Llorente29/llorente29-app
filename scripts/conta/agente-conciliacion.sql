@@ -11,7 +11,8 @@
 -- nombres: el informe va al resumen de Actions de un repositorio público.
 --
 -- Lo que se mira:
---   1. casado_dos_veces     · ningún movimiento con dos casados vivos, ni un
+--   1. casado_dos_veces     · ningún movimiento con dos casados vivos (salvo el enlazado con
+--                             varios asientos, si sus partes suman justo el movimiento), ni un
 --                             asiento casado con dos movimientos (salvo un traspaso).
 --   2. asiento_sin_movimiento · ningún asiento hecho por Bancos (origen «bank»)
 --                             vivo sin su movimiento casado detrás.
@@ -62,7 +63,7 @@ select json_build_object(
   'contado', json_build_object(
     'empresas', (select count(distinct company_id) from public.bank_movement),
     'movimientos', (select count(*) from public.bank_movement),
-    'casados', (select count(*) from vivos),
+    'casados', (select count(distinct movement_id) from vivos),
     'sin_mirar', (select count(*) from public.bank_movement where status in ('pendiente', 'propuesto', 'por_aclarar', 'posible_repetido')),
     'reglas', (select count(*) from public.bank_rule),
     'extractos', (select count(*) from public.bank_statement),
@@ -71,7 +72,11 @@ select json_build_object(
   'casado_dos_veces', coalesce((
     select json_agg(x) from (
       select v.account_id, v.company_id, v.movement_id as id, 'movimiento' as que, count(*) as n
-        from vivos v group by v.account_id, v.company_id, v.movement_id having count(*) > 1
+        from vivos v join public.bank_movement m on m.id = v.movement_id
+       group by v.account_id, v.company_id, v.movement_id, m.amount
+      -- Enlazado con varios asientos (bank_match.parte) es UN casado: cada parte una vez, todas enlaces y sumando justo el movimiento.
+      -- Con to_jsonb, para que corra igual en una base sin la columna.
+      having count(*) > 1 and (count(distinct to_jsonb(v) ->> 'parte') <> count(*) or bool_or(v.kind <> 'asiento') or sum(v.amount) <> m.amount)
       union all
       select v.account_id, v.company_id, v.journal_entry_id, 'asiento', count(*)
         from vivos v where v.journal_entry_id is not null and v.kind <> 'traspaso'

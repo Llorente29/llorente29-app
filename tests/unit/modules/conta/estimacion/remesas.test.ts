@@ -6,7 +6,7 @@
 // recuento va en la descripción del PR.
 
 import { describe, expect, it } from 'vitest'
-import { conComisiones, dobles, facturaDelMes, mesSinFactura, noCuadra, nombreMes, remesaDe, sinFactura, textoDoble, textoEnFactura, textoRemesa, type Comision, type FacturaGcMes, type Remesa } from '@/modules/conta/estimacion/remesas'
+import { conComisiones, dobles, facturaDelMes, mesSinFactura, noCuadra, nombreMes, remesaDe, remesasLeibles, sinFactura, textoDoble, textoEnFactura, textoRemesa, type Comision, type FacturaGcMes, type Remesa } from '@/modules/conta/estimacion/remesas'
 import type { Movimiento } from '@/modules/conta/estimacion/banco'
 
 const mov = (id: string, fecha: string, importe: number, concepto = 'TRANSFER INMEDIATA · GOCARDLESS SAS'): Movimiento => ({ id, fecha, importe, concepto, cuentaId: 'c1' })
@@ -104,5 +104,14 @@ describe('la factura mensual de GoCardless (Julio, 13/12)', () => {
   })
   it('una aprobada suelta de un mes con factura cuenta dos veces; la de un mes sin factura, no', () => {
     expect(dobles([c('a', '2026-11-18', 'aprobado'), c('b', '2026-11-19', 'en_factura'), c('d', '2026-12-03', 'aprobado')], [nov, dic]).map((x) => x.id)).toEqual(['a'])
+  })
+})
+
+describe('remesasLeibles (BAN4)', () => {
+  it('una remesa casada con facturas que vinieron de Cegid no se lee cobro a cobro; las demás, sí', () => {
+    const rs = [remesa('PO1', '2026-10-15', 100), remesa('PO2', '2026-11-18', 100), remesa('PO3', '2026-11-19', 100)]
+    const revs = [{ payout: 'PO1', documentoIds: ['e1', 'e2'] }, { payout: 'PO2', documentoIds: ['c1'] }, { payout: null, documentoIds: ['e2'] }]
+    const facturas = [{ id: 'e1' }, { id: 'e2', deCegid: true as const }, { id: 'c1' }]
+    expect([...remesasLeibles(rs, revs, facturas).keys()]).toEqual(['PO2', 'PO3'])
   })
 })

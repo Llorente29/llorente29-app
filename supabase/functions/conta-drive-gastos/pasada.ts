@@ -4,7 +4,8 @@
 // Supabase y la lectura; las pruebas, dobles). Probado en tests/conta/drv1/pasadaDrive.test.ts.
 //
 //   1. Se listan los ficheros de la carpeta y sus subcarpetas.
-//   2. Lo ya visto (mismo id de Drive y mismo md5) no se vuelve a mirar; un fallo se reintenta hasta 3 veces.
+//   2. Lo ya visto (mismo id de Drive y mismo md5) no se vuelve a mirar; un fallo se reintenta (cuántas veces lo dice la
+//      base, según de quién sea el fallo: DRV3), después de lo nuevo.
 //   3. Lo que no es un PDF ni una foto, o pasa de 10 MB, se apunta una vez y no se lee.
 //   4. Lo subido a Drive antes del «desde» de la carpeta no se baja (es anterior a la carga).
 //   5. Lo demás, del más antiguo al más nuevo y con tope de ficheros y de tiempo por pasada: se baja, se guarda en
@@ -17,7 +18,7 @@ import type { FicheroDrive } from '../_shared/drive/lector.ts'
 export type EstadoFichero = 'factura' | 'repetida' | 'repetido' | 'fuera' | 'no_es_factura' | 'error' | 'antiguo' | 'no_se_lee'
 export type Carpeta = { id: string; accountId: string; folderId: string; desde: string; /** MIG1 · Qué ficheros no se leen, por su nombre o su ruta. */ saltar?: (f: FicheroDrive) => string | null }
 /** «enviado» (LOT1): se está leyendo en un lote. Solo cuenta como visto; en conta_drive_fichero entra cuando se sabe cómo acaba. */
-export type Visto = { clave: string; estado: EstadoFichero | 'enviado'; intentos: number }
+export type Visto = { clave: string; estado: EstadoFichero | 'enviado'; intentos: number; /** DRV3 · Un fallo que ya no se reintenta. Si no se dice, a los MAX_INTENTOS. */ agotado?: boolean }
 
 export interface PuertoDrive {
   listar(folderId: string): Promise<FicheroDrive[]>
@@ -27,7 +28,7 @@ export interface PuertoDrive {
   subir(ruta: string, bytes: Uint8Array, tipo: string): Promise<void>
   llegada(carpetaId: string, x: { ruta: string; nombre: string; tipo: string; bytes: number; sha256: string; driveId: string; rutaDrive: string; creado: string | null }): Promise<{ id: string; yaEstaba: boolean; estado?: string | null }>
   /** El estado «enviado» dice que va en un lote (LOT1): no se apunta aún. */
-  leer(carpetaId: string, inboxId: string, f: { driveId: string; md5: string | null; nombre: string; ruta: string; creado: string | null }): Promise<{ estado: string; texto: string }>
+  leer(carpetaId: string, inboxId: string, f: { driveId: string; md5: string | null; nombre: string; ruta: string; creado: string | null }): Promise<{ estado: string; texto: string; /** DRV3 · Ha fallado la lectura, no el documento. */ caida?: boolean }>
   /** LOT1 · ¿Esa llegada está ya en un lote? */
   enLote?(inboxId: string): Promise<boolean>
   apuntar(carpetaId: string, x: { driveId: string; md5: string | null; nombre: string; ruta: string; creado: string | null; inboxId: string | null; estado: EstadoFichero; texto: string }): Promise<void>
@@ -39,6 +40,8 @@ export interface PuertoDrive {
 export type Resumen = { enDrive: number; nuevos: number; facturas: number; repetidas: number; fuera: number; otros: number; fallos: number; quedan: number; /** LOT1 · Mandadas a leer en un lote. */ enviadas?: number; texto: string }
 
 export const MAX_INTENTOS = 3
+/** DRV3 · Tantas caídas seguidas y se deja la carpeta para la siguiente vuelta: la lectura no va, para nadie. */
+export const CAIDAS_SEGUIDAS = 3
 export const clave = (f: Pick<FicheroDrive, 'id' | 'md5'>) => `${f.id}:${f.md5 ?? ''}`
 
 const MARCA: Partial<Record<EstadoFichero, string>> = { factura: '[LEÍDA]', repetida: '[REPETIDA]', repetido: '[REPETIDA]' }
@@ -71,7 +74,7 @@ export function repartir(lista: readonly FicheroDrive[], vistos: readonly Visto[
   const desdeMs = Date.parse(`${desde}T00:00:00+01:00`)
   for (const f of lista) {
     const v = ya.get(clave(f))
-    if (v && !(v.estado === 'error' && v.intentos < MAX_INTENTOS)) continue
+    if (v && !(v.estado === 'error' && !(v.agotado ?? v.intentos >= MAX_INTENTOS))) continue
     const tipo = tipoLeible(f)
     if (!tipo) { apartar.push({ f, estado: 'no_se_lee', texto: 'No es un PDF ni una foto: no se lee.' }); continue }
     if (f.bytes != null && f.bytes > MAX_BYTES) { apartar.push({ f, estado: 'no_se_lee', texto: 'Pasa de 10 MB: no se lee.' }); continue }
@@ -80,7 +83,9 @@ export function repartir(lista: readonly FicheroDrive[], vistos: readonly Visto[
     if (no) { apartar.push({ f, estado: 'no_se_lee', texto: no }); continue }
     leer.push({ ...f, tipoLeido: tipo })
   }
-  leer.sort((a, b) => (a.creado ?? '').localeCompare(b.creado ?? '') || a.id.localeCompare(b.id))
+  // Primero lo nuevo: uno que falla siempre no puede dejar a los demás sin leer.
+  const otraVez = (f: FicheroDrive) => Number(ya.has(clave(f)))
+  leer.sort((a, b) => otraVez(a) - otraVez(b) || (a.creado ?? '').localeCompare(b.creado ?? '') || a.id.localeCompare(b.id))
   return { leer, apartar }
 }
 
@@ -101,8 +106,9 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
   }
   const ahora = new Map<string, EstadoFichero>()
   let hechos = 0
+  let caidas = 0
   for (const f of leer) {
-    if (hechos >= o.limite || p.ahora() >= o.hastaMs) { r.quedan = leer.length - hechos; break }
+    if (hechos >= o.limite || p.ahora() >= o.hastaMs || caidas >= CAIDAS_SEGUIDAS) { r.quedan = leer.length - hechos; break }
     hechos++
     r.nuevos++
     let inboxId: string | null = null
@@ -125,6 +131,7 @@ export async function pasarCarpeta(c: Carpeta, p: PuertoDrive, o: { limite: numb
         continue
       }
       const x = await p.leer(c.id, l.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado })
+      caidas = x.caida ? caidas + 1 : 0
       if (x.estado === 'enviado') { r.enviadas = (r.enviadas ?? 0) + 1; continue }
       const estado = estadoDeLaLectura(x.estado)
       await p.apuntar(c.id, { driveId: f.id, md5: f.md5, nombre: f.nombre, ruta: f.ruta, creado: f.creado, inboxId, estado, texto: x.texto })

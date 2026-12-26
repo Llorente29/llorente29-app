@@ -8,6 +8,8 @@ import type { ColumnaEmbudo, PasoEmbudo } from '@/modules/conta/crm/embudos/mode
 import type { CandidatoPrerenta } from '@/modules/conta/renta/prerenta/modelo'
 import { comunidadDe, nombreComunidad } from './comunidades'
 import type { Candidato, PersonaRenta, RentaMesa } from './modelo'
+import { porRevisar, type ResumenEnlace } from './papeles'
+import { estadoVisto, type Visto } from '@/modules/conta/renta/visto/modelo'
 
 export interface AnoAntes { estado: string; modalidad: 'individual' | 'conjunta'; resultado_cents: number | null; /** Las que declaró; solo si viene del modelo 100. */ casas?: number }
 /** Una fila de conta_renta_sabe. */
@@ -96,13 +98,19 @@ const FALTA = { nacimiento: 'su fecha de nacimiento', comunidad: 'en qué comuni
 export const fraseFaltan = (f: Personal['faltan']) => f.map((x) => FALTA[x]).join(' y ')
 
 // ── Qué toca con una renta ──
-export type Accion = 'calcular' | 'confirmar' | 'completar' | 'mover' | 'esperar'
+export type Accion = 'calcular' | 'confirmar' | 'completar' | 'mover' | 'esperar' | 'revisar' | 'duda'
 export interface Siguiente { accion: Accion; titulo: string; porque: string; boton: string | null; corto: string }
-export interface ParaGuiar { paso: PasoEmbudo; dias: number; situacion: Situacion; libros: boolean; pre: PreGuia | null; personal: Personal; empezada: boolean; empieza: string | null }
+export interface ParaGuiar { paso: PasoEmbudo; dias: number; situacion: Situacion; libros: boolean; pre: PreGuia | null; personal: Personal; empezada: boolean; empieza: string | null; /** REN14 · Cómo va su enlace, si lo tiene. */ enlace?: ResumenEnlace; /** REN16 · Lo que se le ha enseñado para que lo apruebe. */ visto?: Visto }
 /** Una sola cosa cada vez: la primera que falta. Null si no queda nada (presentada o no se hace). */
 export function siguienteDe(x: ParaGuiar): Siguiente | null {
   if (x.paso.cierre) return null
   const { faltan, propone } = x.personal
+  if (porRevisar(x.enlace)) {
+    const n = x.enlace!.papeles
+    return { accion: 'revisar', titulo: 'Revisa lo que ha mandado', porque: `Ha contestado${n === 0 ? ', sin subir documentos' : n === 1 ? ' y ha subido 1 documento' : ` y ha subido ${n} documentos`}. Nada entra en su renta hasta que lo mires.`, boton: 'Ver lo que ha mandado', corto: 'Revisar lo que ha mandado' }
+  }
+  const visto = x.visto && estadoVisto(x.visto)
+  if (visto === 'duda') return { accion: 'duda', titulo: 'Tiene una duda', porque: 'Pregunta algo antes de aprobar su renta. Contéstale y, si cambia algo, enséñasela otra vez.', boton: 'Ver su duda', corto: 'Contestar su duda' }
   if (x.libros && (!x.pre || x.pre.vieja) && x.paso.clave !== 'aprobar' && x.paso.clave !== 'presentar') {
     return { accion: 'calcular', titulo: x.pre ? 'Vuelve a calcular su pre-renta' : 'Calcula su pre-renta', porque: x.pre ? 'Algo ha cambiado desde la última vez.' : 'Sus libros ya están en Sumied: sale un resultado aproximado sin pedirle nada.', boton: 'Calcular', corto: x.pre ? 'Volver a calcular' : 'Calcular la pre-renta' }
   }
@@ -115,12 +123,13 @@ export function siguienteDe(x: ParaGuiar): Siguiente | null {
     }
   }
   switch (x.paso.clave) {
-    case 'por_pedir': return { accion: 'mover', titulo: 'Pídele la documentación', porque: 'Lo suyo ya está apuntado. Abajo tienes lo que falta.', boton: 'Ya se la he pedido', corto: 'Pedir la documentación' }
+    case 'por_pedir': return { accion: 'mover', titulo: 'Pídele la documentación', porque: x.enlace?.caduca_at ? 'Su enlace ya está hecho: cópialo abajo y mándaselo.' : 'Crea abajo su enlace, para que conteste y suba su documentación, y mándaselo.', boton: 'Ya se la he pedido', corto: 'Pedir la documentación' }
     case 'pedidos': return { accion: 'mover', titulo: 'Espera su documentación', porque: x.dias ? `Se le pidió hace ${x.dias === 1 ? '1 día' : `${x.dias} días`}.` : 'Se le ha pedido hoy.', boton: 'Ya ha llegado', corto: 'Esperando su documentación' }
     case 'preparar': return x.empezada
-      ? { accion: 'mover', titulo: 'Hazla y mándasela', porque: 'Contrástala con los datos fiscales de Hacienda antes de enseñársela.', boton: 'Ya se la he mandado', corto: 'Hacerla' }
+      ? { accion: 'mover', titulo: 'Hazla y mándasela', porque: 'Contrástala con los datos fiscales de Hacienda. Después, enséñasela abajo, en «Su visto bueno».', boton: 'Ya se la he mandado', corto: 'Hacerla' }
       : { accion: 'esperar', titulo: 'Lista para cuando empiece la campaña', porque: `${x.empieza ? `Hacienda abre el ${x.empieza}` : 'Hacienda aún no ha abierto la campaña'}: ese día se contrasta con sus datos fiscales.`, boton: null, corto: 'Lista para la campaña' }
-    case 'aprobar': return { accion: 'mover', titulo: 'Espera su visto bueno', porque: x.dias ? `La tiene desde hace ${x.dias === 1 ? '1 día' : `${x.dias} días`}.` : 'La tiene desde hoy.', boton: 'La ha aprobado', corto: 'Esperando su visto bueno' }
+    case 'aprobar': if (visto === 'aprobada') return { accion: 'mover', titulo: 'Ya la ha aprobado', porque: 'Ha dado el visto bueno al resultado y al precio en su enlace.', boton: 'Pasarla a presentar', corto: 'Aprobada: pasarla a presentar' }
+      return { accion: 'mover', titulo: 'Espera su visto bueno', porque: x.dias ? `La tiene desde hace ${x.dias === 1 ? '1 día' : `${x.dias} días`}.` : 'La tiene desde hoy.', boton: 'La ha aprobado', corto: 'Esperando su visto bueno' }
     case 'presentar': return x.empezada
       ? { accion: 'mover', titulo: 'Preséntala', porque: 'El cliente ya la ha aprobado.', boton: 'Dar por presentada', corto: 'Presentarla' }
       : { accion: 'esperar', titulo: 'Aprobada, a la espera de Hacienda', porque: x.empieza ? `Se puede presentar desde el ${x.empieza}.` : 'Hacienda aún no ha abierto la campaña.', boton: null, corto: 'Presentar al abrir la campaña' }
@@ -130,12 +139,12 @@ export function siguienteDe(x: ParaGuiar): Siguiente | null {
 
 export interface Guiada { s: Siguiente | null; potencial: boolean; libros: boolean }
 /** Lo que toca con cada renta abierta, por el id de su tarjeta. */
-export function siguientesDe(e: { clientes: readonly ClienteRenta[]; rentas: readonly RentaMesa[]; cols: readonly ColumnaEmbudo[]; empezada: boolean; empieza: string | null }): Map<string, Guiada> {
+export function siguientesDe(e: { enlaces?: ReadonlyMap<string, ResumenEnlace>; vistos?: ReadonlyMap<string, Visto>; clientes: readonly ClienteRenta[]; rentas: readonly RentaMesa[]; cols: readonly ColumnaEmbudo[]; empezada: boolean; empieza: string | null }): Map<string, Guiada> {
   const dias = new Map(e.cols.flatMap((c) => c.tarjetas).map((t) => [t.id, t.dias])), porId = new Map(e.rentas.map((r) => [r.id, r]))
   return new Map(e.clientes.flatMap((c) => {
     const r = c.declaracion ? porId.get(c.declaracion) : undefined
     if (!r || !c.ficha || !c.paso) return []
-    const s = siguienteDe({ paso: c.paso, dias: dias.get(c.ficha) ?? 0, situacion: c.situacion, libros: c.libros, pre: c.pre, personal: personalDe(r, c.sabe), empezada: e.empezada, empieza: e.empieza })
+    const s = siguienteDe({ paso: c.paso, dias: dias.get(c.ficha) ?? 0, situacion: c.situacion, libros: c.libros, pre: c.pre, personal: personalDe(r, c.sabe), empezada: e.empezada, empieza: e.empieza, enlace: e.enlaces?.get(r.id), visto: e.vistos?.get(r.id) })
     return [[c.ficha, { s, potencial: c.situacion === 'potencial', libros: c.libros }] as const]
   }))
 }

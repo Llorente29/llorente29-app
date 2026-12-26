@@ -1,0 +1,23 @@
+{
+ "_que": "Frango · los días del TPV parados por la cuenta de un cliente · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-25T19:19Z",
+ "tanda": {
+  "supabase/migrations/20261225T2130_wloerj_frango_dias_parados_otra_vez.sql": "f3d5b5007344b49851ab9c5e74933c2f"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_erp10_envio"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_erp10_envio": 2221
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

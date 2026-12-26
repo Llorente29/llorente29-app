@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1740-1",
+  "pr": 1740,
+  "fecha": "2026-12-25T18:18:25Z",
+  "producto": "sumied",
+  "apartado": "El cliente aprueba su renta",
+  "frase": "en su enlace ve el resultado y el precio, y los aprueba o pregunta antes (/conta/renta/declaraciones).",
+  "ruta": null
+ },
+ {
+  "id": "1740-2",
+  "pr": 1740,
+  "fecha": "2026-12-25T18:18:25Z",
+  "producto": "sumied",
+  "apartado": "Recordatorios de Renta, apagados",
+  "frase": "se ve a quién le llegaría cada uno, y solo salen si un administrador los enciende (/conta/renta/recordatorios).",
+  "ruta": null
+ }
+]

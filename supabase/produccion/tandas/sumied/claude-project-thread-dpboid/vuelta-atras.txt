@@ -1,0 +1,5 @@
+# BANCOS · varios asientos · la vuelta atrás: los 12 cobros como estaban (sin tocar sus asientos) y después las cinco funciones y el índice de antes.
+# La segunda se niega si después alguien ha enlazado otro movimiento con varios asientos, o ha deshecho uno de los 12 en Bancos.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-dpboid.sql
+supabase/vuelta-atras/20261225T1410_vq3xsd_qbo_cobros_en_varios_asientos.down.sql
+supabase/vuelta-atras/20261225T1400_vq3xsd_banco_varios_asientos.down.sql

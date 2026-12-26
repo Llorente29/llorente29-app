@@ -26,7 +26,7 @@ export function SabeEnPanel({ r, s, ejercicio, libros }: { r: RentaMesa; s: Sabe
       <dl>
         {datos.map((d) => <div key={`${d.que}-${d.valor}`}><dt>{d.que}</dt><dd>{d.valor}<small>{d.de}</small></dd></div>)}
         {libros && <div><dt>Actividad</dt><dd>Tiene libros de {ejercicio}<small>de Contabilidad, van a la pre-renta</small></dd></div>}
-        <div><dt>Hacienda</dt><dd>{s.apoderado ? 'Con apoderamiento' : 'Sin apoderamiento apuntado'}<small>sus datos fiscales aún no se traen solos</small></dd></div>
+        <div><dt>Hacienda</dt><dd>{s.apoderado ? 'Con apoderamiento' : 'Sin apoderamiento apuntado'}</dd></div>
       </dl>
       {!cerrada && <details><summary>Qué hay que pedirle</summary><ul>{quePedirle(s, libros, r.hijos > 0).map((x) => <li key={x}>{x}</li>)}</ul></details>}
     </section>

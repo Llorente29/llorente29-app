@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1747-1",
+  "pr": 1747,
+  "fecha": "2026-12-26T06:49:49Z",
+  "producto": "sumied",
+  "apartado": "Las rentas aprobadas se presentan de una vez.",
+  "frase": "En Renta › Declaraciones, un botón comprueba cuáles están listas, dice qué les falta a las demás y las presenta juntas. Se enciende al conectar el certificado del despacho.",
+  "ruta": null
+ },
+ {
+  "id": "1747-2",
+  "pr": 1747,
+  "fecha": "2026-12-26T06:49:49Z",
+  "producto": "sumied",
+  "apartado": "El cliente ve su justificante en su enlace.",
+  "frase": "Cuando su renta queda presentada, entra donde siempre y lo descarga.",
+  "ruta": null
+ }
+]

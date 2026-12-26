@@ -1,3 +1,3 @@
-# QBO y Anny · DOC4T · la vuelta atrás: las 32 sin documento, las 9 fuera, los ficheros apartados y las carpetas desde el 01/11, del respaldo.
-cuenta: scripts/conta/produccion/cuentas/doc4t-papel-a-su-compra.sql
-supabase/vuelta-atras/20261225T1100_l12g7v_doc4t_papel_a_su_compra.down.sql
+# Anny · la salida a Cegid vuelve a empezar el 01/11. Lo que ya haya subido se queda allí.
+cuenta: scripts/conta/produccion/cuentas/anny-octubre-a-cegid.sql
+supabase/vuelta-atras/20261225T1200_l12g7v_anny_octubre_a_cegid.down.sql

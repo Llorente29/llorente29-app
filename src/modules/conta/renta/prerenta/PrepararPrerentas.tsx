@@ -5,6 +5,7 @@
 import { useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Search, X } from 'lucide-react'
+import { leerConexion } from '@/modules/conta/renta/fiscales/api'
 import { claveRenta } from '@/modules/conta/renta/mesa/useMesa'
 import * as api from './api'
 import { fraseDePrerentas, textoAproximado, type CandidatoPrerenta, type HechaPrerenta } from './modelo'
@@ -15,6 +16,8 @@ export default function PrepararPrerentas({ cuenta, ejercicio, alAcabar, cerrar 
   cuenta: string; ejercicio: number; alAcabar: (hechas: HechaPrerenta[]) => void; cerrar: () => void
 }) {
   const q = useQuery({ queryKey: [...claveRenta(cuenta), 'prerenta-candidatos', ejercicio], queryFn: () => api.leerCandidatos(cuenta, ejercicio), staleTime: 0, gcTime: 0, refetchOnWindowFocus: false })
+  const con = useQuery({ queryKey: [...claveRenta(cuenta), 'hacienda-conexion'], queryFn: () => leerConexion(cuenta), staleTime: 600_000 })
+  const conHacienda = !!con.data?.lista && con.data.ejercicios.includes(ejercicio)
   const [texto, setTexto] = useState('')
   // Solo lo que se ha tocado: de salida, marcados los clientes activos; los demás se ven y se pueden marcar.
   const [tocados, setTocados] = useState<ReadonlyMap<string, boolean>>(new Map())
@@ -37,7 +40,7 @@ export default function PrepararPrerentas({ cuenta, ejercicio, alAcabar, cerrar 
     parar.current = false
     setTotal(elegidos.length); setHechas([]); setFase('haciendo')
     const hs: HechaPrerenta[] = []
-    await api.prepararVarias(cuenta, ejercicio, elegidos, (h) => { hs.push(h); setHechas([...hs]) }, () => !parar.current)
+    await api.prepararVarias(cuenta, ejercicio, elegidos, (h) => { hs.push(h); setHechas([...hs]) }, () => !parar.current, conHacienda)
     setFase('hecho')
     alAcabar(hs)
   }
@@ -51,6 +54,7 @@ export default function PrepararPrerentas({ cuenta, ejercicio, alAcabar, cerrar 
         <header><h2>Preparar pre-rentas de {ejercicio}</h2><button type="button" className="tar-icono tf-cuadro" aria-label="Cerrar" disabled={fase === 'haciendo'} onClick={salir}><X size={16} /></button></header>
         {fase === 'elegir' && <>
           <p className="tar-gris mesa-explica">De cada autónomo se pasan sus libros, sus retenciones y sus pagos del 130 (o sus módulos y sus 131), y sale un resultado aproximado con lo que falta. Si no tiene la renta abierta, se abre.</p>
+          {con.isSuccess && <p className="tar-gris">{conHacienda ? 'Antes de calcular se traen sus datos de Hacienda. No se toca lo escrito a mano.' : con.data.lista ? `Hacienda todavía no da los datos de ${ejercicio}.` : 'Los datos de Hacienda no se traen todavía: falta conectar el certificado del despacho.'}</p>}
           {q.isPending && <p className="tar-gris">Buscando a los autónomos del despacho…</p>}
           {q.isError && <div className="tar-aviso" data-tono="falta" role="alert">{(q.error as Error).message}</div>}
           {q.isSuccess && !todos.length && <p className="tar-gris">No hay ningún autónomo con libros en Sumied y ficha de cliente.</p>}
@@ -79,14 +83,14 @@ export default function PrepararPrerentas({ cuenta, ejercicio, alAcabar, cerrar 
           {vistas.length > 0 && (
             <div className="mesa-gente">
               <ul aria-label="Lo que ha salido">
-                {vistas.map((h) => <li key={h.cliente} className="mesa-salida"><b>{h.nombre}</b><small data-tono={h.resultado == null ? 'duda' : undefined}>{textoAproximado(h.resultado, h.sin130, h.modelo) ?? h.porque}</small></li>)}
+                {vistas.map((h) => <li key={h.cliente} className="mesa-salida"><b>{h.nombre}</b><small data-tono={h.resultado == null ? 'duda' : undefined}>{textoAproximado(h.resultado, h.sin130, h.modelo, h.completa) ?? h.porque}{h.hacienda && ` ${h.hacienda}`}</small></li>)}
               </ul>
             </div>
           )}
         </>}
         <footer>
           <span className="tar-gris">No se avisa a nadie. Es una estimación, no la cifra para el cliente.</span>
-          {fase === 'elegir' && <button type="submit" className="tar-boton principal" disabled={!elegidos.length}>{elegidos.length === 1 ? 'Preparar 1' : `Preparar ${elegidos.length.toLocaleString('es-ES')}`}</button>}
+          {fase === 'elegir' && <button type="submit" className="tar-boton principal" disabled={!elegidos.length || con.isPending}>{elegidos.length === 1 ? 'Preparar 1' : `Preparar ${elegidos.length.toLocaleString('es-ES')}`}</button>}
           {fase === 'haciendo' && <button type="button" className="tar-boton" disabled={parando} onClick={() => { parar.current = true; setParando(true) }}>Parar</button>}
           {fase === 'hecho' && <button type="button" className="tar-boton principal" onClick={cerrar}>Ver la mesa</button>}
         </footer>

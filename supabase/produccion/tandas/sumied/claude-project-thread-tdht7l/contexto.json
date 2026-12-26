@@ -1,0 +1,47 @@
+{
+ "_que": "QBO · la tarjeta de crédito, el cargo de viajes · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-25T13:48Z",
+ "tanda": {
+  "supabase/migrations/20261225T1605_tdht7l_tarjeta_qbo_viaje.sql": "7d681aab31feb395f5fb5b16ae62b966"
+ },
+ "contexto": {
+  "tablas": [
+   "public.bank_match",
+   "public.bank_match_item",
+   "public.bank_movement",
+   "public.bank_statement",
+   "public.company",
+   "public.company_account",
+   "public.conta_justificante_revision",
+   "public.conta_respaldo_tdht7l_tarjeta",
+   "public.journal_entry",
+   "public.journal_line",
+   "public.party_role",
+   "public.supplier_invoice",
+   "public.treasury_account"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.bank_match": 2936,
+   "public.bank_match_item": 211,
+   "public.bank_movement": 5581,
+   "public.bank_statement": 232,
+   "public.company": 356,
+   "public.company_account": 9234,
+   "public.conta_justificante_revision": 1820,
+   "public.journal_entry": 53217,
+   "public.journal_line": 135513,
+   "public.party_role": 6642,
+   "public.supplier_invoice": 44831,
+   "public.treasury_account": 14,
+   "public.conta_respaldo_tdht7l_tarjeta": 14
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

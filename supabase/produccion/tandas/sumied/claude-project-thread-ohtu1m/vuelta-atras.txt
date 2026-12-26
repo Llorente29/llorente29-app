@@ -1,0 +1,3 @@
+# ESPJ · la vuelta atrás. Se niega si ya hay alguna tarea con la copia puesta.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ohtu1m.sql
+supabase/vuelta-atras/20261225T1230_ohtu1m_espj_tarea_espejo.down.sql

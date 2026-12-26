@@ -1,15 +1,17 @@
 {
- "_que": "DRV2 · rastreo de carpetas de Drive. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-24T11:40Z",
+ "_que": "DRV3 · reintentos y freno de gasto de la lectura de Drive. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-25T17:20Z",
  "tanda": {
-  "supabase/migrations/20261224T1950_clyhw4_drv2_rastreo_de_carpetas.sql": "b323fe58e64b56464307fa953b776b07"
+  "supabase/migrations/20261225T1820_clyhw4_drv3_reintentos_y_freno.sql": "20b65534971914e72f32c0447a2dc0bc"
  },
  "contexto": {
   "tablas": [
    "public.conta_drive_conexion",
-   "public.conta_cliente_a_punto"
+   "public.conta_drive_fichero"
   ],
-  "funciones": [],
+  "funciones": [
+   "public._conta_drive_apuntar(uuid,jsonb)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {

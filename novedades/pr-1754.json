@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1754-1",
+  "pr": 1754,
+  "fecha": "2026-12-26T07:10:57Z",
+  "producto": "sumied",
+  "apartado": "Avisos",
+  "frase": "ya no llegan repetidos, y el del alta de autónomos solo llega cuando hay algo nuevo que hacer.",
+  "ruta": null
+ },
+ {
+  "id": "1754-2",
+  "pr": 1754,
+  "fecha": "2026-12-26T07:10:57Z",
+  "producto": "folvy",
+  "apartado": "Avisos",
+  "frase": "ya no llegan repetidos.",
+  "ruta": null
+ }
+]

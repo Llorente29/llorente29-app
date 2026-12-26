@@ -1,0 +1,3 @@
+# ESPJ · una tarea del CRM igual en Sumied y en Bitrix24, y su prueba detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261225T1230_ohtu1m_espj_tarea_espejo.sql
+supabase/staging/sql/20261225_espj_tarea_espejo_prueba.sql

@@ -88,6 +88,15 @@ describe('qué hace Intro', () => {
   it('sin subcuenta, no contabiliza y dice qué falta', () => {
     expect(queHaceIntro(sinNada, linea({}), linea({}), BANCO)).toEqual({ que: 'nada', porque: 'Falta la subcuenta: escríbela o búscala con F4.' })
   })
+  it('lo que ya está apuntado se enlaza, sin subcuenta y sin crear nada; con una subcuenta a mano no se apunta otra vez', () => {
+    const destino = { tipo: 'asientos', entry_ids: ['a1', 'a2'], concepto: '2 asientos ya apuntados' }
+    const varios = { ...deRegla, propuesta: { ...deRegla.propuesta!, destino } } as typeof deRegla
+    expect(queHaceIntro(varios, linea({}), linea({}), BANCO)).toEqual({ que: 'propuesta', destino })
+    expect(queHaceIntro(varios, linea({ cuenta: '43000001' }), linea({}), BANCO)).toEqual({ que: 'nada', porque: expect.stringContaining('Ya está apuntado en varios asientos') })
+    expect(queHaceIntro({ ...varios, propuesta: { ...varios.propuesta!, motor: '2026-01-01.0' } }, linea({}), linea({}), BANCO)).toEqual({ que: 'recalcular' })
+    const uno = { ...deRegla, propuesta: { ...deRegla.propuesta!, destino: { tipo: 'asiento', entry_id: 'a1' } } } as typeof deRegla
+    expect(queHaceIntro(uno, linea({}), linea({}), BANCO)).toEqual({ que: 'propuesta', destino: { tipo: 'asiento', entry_id: 'a1' } })
+  })
   it('una propuesta de otro motor no se contabiliza: se vuelve a calcular', () => {
     const viejo = { ...deRegla, propuesta: { ...deRegla.propuesta!, motor: '2026-01-01.0' } }
     const o = linea({ cuenta: '62900005' })

@@ -122,7 +122,7 @@ export default function PantallaTesoreria() {
   const original: LineaEd = useMemo(() => {
     if (nuevo || !m) return lineaVacia()
     const a = asientoDe(m)
-    if (a) return { cuenta: a.cuenta, concepto: a.concepto, local: a.local, marca: a.marca, plataforma: a.plataforma }
+    if (a) return { cuenta: a.cuenta, concepto: m.casado?.asientos ? m.casado.asientoConcepto ?? a.concepto : a.concepto, local: a.local, marca: a.marca, plataforma: a.plataforma }
     const sc = subcuentaDeFila(m, cuenta572, null)
     const d = m.propuesta?.destino as { concepto?: string } | null | undefined
     return { cuenta: sc.codigo, concepto: d?.concepto?.trim() || m.conceptoLimpio.trim() || m.conceptoBanco.trim(), local: null, marca: null, plataforma: null }
@@ -138,7 +138,9 @@ export default function PantallaTesoreria() {
   // Lo contabilizado: si se puede cambiar (y la subcuenta).
   const asientoSel = asientoDe(m)
   const puede = useLeer(asientoSel ? () => sePuedeModificar(asientoSel.id) : null, `${asientoSel?.id ?? ''}:${vuelta}:puede`).datos
-  const escribe = nuevo || (!!m && m.estado !== 'ignorado' && (!asientoSel || !!puede?.puede))
+  // Enlazado con varios asientos: aquí se mira, no se cambia (cambiar el primero no sería cambiar el movimiento).
+  const varios = nuevo ? 0 : m?.casado?.asientos?.length ?? 0
+  const escribe = nuevo || (!!m && !varios && m.estado !== 'ignorado' && (!asientoSel || !!puede?.puede))
   const escribeSubcuenta = escribe && (!asientoSel || !!puede?.subcuenta)
   const enAmbar = !nuevo && !!m && !asientoSel && ed.cuenta !== null && ed.cuenta === original.cuenta && subcuentaDeFila(m, cuenta572, null).propuesta
 
@@ -197,6 +199,7 @@ export default function PantallaTesoreria() {
     const nombre = `${ed.cuenta} ${nombreDe(ed.cuenta)}`.trim()
     void hacer(async () => {
       await contabilizar(m.id, i.destino, i.que === 'propuesta' ? (m.porque ?? m.propuesta?.que ?? 'Lo propone Sumied') : `Lo dijiste tú: ${nombre}.`)
+      if (i.destino.tipo === 'asiento' || i.destino.tipo === 'asientos') return `Enlazado con lo que ya estaba apuntado: ${quienEs(m)}, ${formatoImporte(Math.abs(m.importeCent) / 100)}. No se crea ningún asiento.`
       return `Contabilizado: ${quienEs(m)}, ${formatoImporte(Math.abs(m.importeCent) / 100)} a la ${nombre}, en el diario (serie 3).${i.que === 'propuesta' && facturaDeLaPropuesta(m) ? ' La factura queda pagada por lo que paga.' : ''}`
     }, bajar)
   }
@@ -292,6 +295,7 @@ export default function PantallaTesoreria() {
   const ip = m ? ingresoYPago(m.importeCent) : { ingresoCent: null, pagoCent: null }
   const estadoLinea: Aviso | null = !m ? null
     : m.estado === 'ignorado' ? { tono: 'gris', texto: 'Apartado: el banco no lo cobró. Se abre otra vez en Bancos.' }
+      : varios ? { tono: 'gris', texto: `Enlazado con ${varios} asientos que ya estaban apuntados. Cada uno se abre en Bancos.` }
       : asientoSel && puede && !puede.puede ? { tono: 'gris', texto: puede.porque ?? 'No se puede cambiar.' }
         : asientoSel && puede && !puede.subcuenta ? { tono: 'gris', texto: puede.subcuentaPorque ?? '' }
           : null
@@ -299,7 +303,7 @@ export default function PantallaTesoreria() {
   const edicion = (
     <div className="ts-edicion" data-cuenta={ed.cuenta ?? undefined} data-prueba="linea-tesoreria">
       <div className="ts-edicion-uno">
-        <Casilla rotulo="Doc." htmlFor="ts-ed-doc" gris mide="cifra"><input id="ts-ed-doc" readOnly tabIndex={-1} value={asientoSel?.numero ?? ''} /></Casilla>
+        <Casilla rotulo="Doc." htmlFor="ts-ed-doc" gris mide="cifra"><input id="ts-ed-doc" readOnly tabIndex={-1} value={varios ? `${varios} asientos` : asientoSel?.numero ?? ''} /></Casilla>
         <Casilla rotulo="Fecha" htmlFor="ts-ed-fecha" gris={!nuevo}>
           {nuevo ? <FechaEd id="ts-ed-fecha" iso={nuevoFecha} hoy={hoy} poner={setNuevoFecha} alIntro={() => pasar('#ts-ed-fecha')} />
             : <input id="ts-ed-fecha" readOnly tabIndex={-1} value={m ? fechaVista(m.fecha) : ''} />}

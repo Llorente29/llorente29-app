@@ -4,7 +4,8 @@
 // BTAR (22/12/2026) · Pide a conta-bitrix-leer que mire, traiga o quite UNA tarea de Bitrix24 (o traiga todas las que están
 // sin terminar, con MODO «lote»), y escribe lo hecho como
 // «@@ clave número» para la puerta de salida (scripts/conta/salida-segura.mjs). Solo números: ni títulos, ni nombres.
-// Lo lanza el workflow «Traer una tarea de Bitrix24», con REF, KEY, CUENTA, TAREA, MODO, EMBUDO, PASO, PASO_DESDE, NOTA y MAXIMO.
+// Lo lanza el workflow «Traer una tarea de Bitrix24», con REF, KEY, CUENTA, TAREA, MODO, EMBUDO, PASO, PASO_DESDE, NOTA, MAXIMO y ESPEJO
+// («si»: además queda en copia espejo, y lo que cambie en un sitio llega al otro).
 
 import { pathToFileURL } from 'node:url'
 
@@ -35,7 +36,8 @@ export async function lote(pedirCon, { max = Infinity, hayTiempo = () => true } 
   const { status, datos } = await pedirCon({ modo: 'lista' })
   if (status !== 200 || !Array.isArray(datos?.ids)) return { lineas: [`@@ error_http ${status}`], bien: false }
   const suma = { sin_terminar: datos.ids.length, traidas: 0, ya_estaban: 0, fallan: 0, sin_mirar: 0 }
-  const claves = ['mensajes', 'puntos', 'archivos_subidos', 'archivos_sin_poder', 'archivos_demasiado_grandes', 'con_responsable', 'responsable_puesto', 'con_ficha', 'con_madre', 'mensajes_cortados']
+  const sinUsuario = {}
+  const claves = ['mensajes', 'puntos', 'archivos_subidos', 'archivos_sin_poder', 'archivos_demasiado_grandes', 'con_responsable', 'responsable_puesto', 'con_ficha', 'con_madre', 'mensajes_cortados', 'de_sumied', 'en_espejo']
   for (const [i, tarea] of datos.ids.entries()) {
     if (i >= max || !hayTiempo()) { suma.sin_mirar++; continue }
     const r = await traer(() => pedirCon({ modo: 'traer', tarea }), 'traer').catch(() => ({ lineas: [], bien: false }))
@@ -43,19 +45,20 @@ export async function lote(pedirCon, { max = Infinity, hayTiempo = () => true } 
     const n = Object.fromEntries(r.lineas.map((l) => { const [, k, v] = l.split(' '); return [k, Number(v)] }))
     if (n.nueva) suma.traidas++; else suma.ya_estaban++
     for (const k of claves) suma[k] = (suma[k] ?? 0) + (n[k] ?? 0)
+    if (n.responsable_sin_usuario) { const k = `sin_usuario_bitrix_${n.responsable_sin_usuario}`; sinUsuario[k] = (sinUsuario[k] ?? 0) + 1 }
   }
-  return { lineas: lineas(suma), bien: suma.fallan === 0 && suma.sin_mirar === 0 }
+  return { lineas: lineas({ ...suma, ...sinUsuario }), bien: suma.fallan === 0 && suma.sin_mirar === 0 }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { REF, KEY, CUENTA, TAREA, MODO, EMBUDO, PASO, PASO_DESDE, NOTA, MAXIMO } = process.env
+  const { REF, KEY, CUENTA, TAREA, MODO, EMBUDO, PASO, PASO_DESDE, NOTA, MAXIMO, ESPEJO } = process.env
   if (!REF || !KEY || !/^[0-9a-f-]{36}$/.test(CUENTA ?? '') || (MODO !== 'lote' && !/^\d+$/.test(TAREA ?? ''))) { console.log('@@ faltan_datos 1'); process.exit(1) }
   // La clave nueva (sb_secret_…) no es un JWT: va en «apikey», no en «Authorization».
   const acceso = KEY.startsWith('sb_secret_') ? { apikey: KEY } : { Authorization: `Bearer ${KEY}` }
   const pedirCon = async (datos) => {
     const x = await fetch(`https://${REF}.supabase.co/functions/v1/conta-bitrix-leer`, {
       method: 'POST', headers: { ...acceso, 'x-internal-key': KEY, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ accion: 'tarea_traer', cuenta: CUENTA, ...datos }),
+      body: JSON.stringify({ accion: 'tarea_traer', cuenta: CUENTA, espejo: ESPEJO === 'si', ...datos }),
     })
     return { status: x.status, datos: await x.json().catch(() => null) }
   }

@@ -1,0 +1,3 @@
+# REN25 · la vuelta atrás: el texto de antes, donde nadie lo haya cambiado.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
+supabase/vuelta-atras/20261226T0830_c47bxi_ren25_tarea_guia_al_dia.down.sql

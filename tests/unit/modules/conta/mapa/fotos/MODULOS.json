@@ -2708,6 +2708,26 @@
         "pestana": "Renta · Declaraciones"
        },
        {
+        "id": "renta.tarifas",
+        "etiqueta": "Tarifas de Renta",
+        "icono": "impuestos",
+        "ruta": "renta/tarifas",
+        "prefijos": [
+         "renta/tarifas"
+        ],
+        "pestana": "Renta · Tarifas de Renta"
+       },
+       {
+        "id": "renta.recordatorios",
+        "etiqueta": "Recordatorios de Renta",
+        "icono": "impuestos",
+        "ruta": "renta/recordatorios",
+        "prefijos": [
+         "renta/recordatorios"
+        ],
+        "pestana": "Renta · Recordatorios de Renta"
+       },
+       {
         "id": "renta.ejemplos",
         "etiqueta": "Ejemplos inventados",
         "icono": "impuestos",

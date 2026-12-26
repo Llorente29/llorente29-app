@@ -133,7 +133,7 @@ export interface LoteDelMes extends Armado {
 export function loteDelMes(l: LeidoDelLote, o: { empresa: string; mes: string }, cuentas521: ReadonlyMap<number, string> = new Map()): LoteDelMes | null {
   const x = armarElLote(l, o)
   if (!x) return null
-  const lote = loteAEmitir(x.revision.facturas)
+  const lote = loteAEmitir(x.revision.facturas, x.revision.noCuadran)
   return { ...x, lote, paraPedir: paraPedir(lote.facturas, x.revision.facturas, cuentas521) }
 }
 

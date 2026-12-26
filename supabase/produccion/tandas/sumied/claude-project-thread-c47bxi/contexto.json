@@ -1,0 +1,22 @@
+{
+ "_que": "REN25 · Texto de la tarea «Guía de Renta» · contexto sin medir en producción para la tanda. El de verdad lo mide el workflow en el ensayo.",
+ "medido": "2026-12-26T07:30Z",
+ "tanda": {
+  "supabase/migrations/20261226T0830_c47bxi_ren25_tarea_guia_al_dia.sql": "6d0a6723430af1d930086975c8723b13"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_tarea",
+   "public.conta_crm_tarea_punto"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

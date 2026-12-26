@@ -90,7 +90,7 @@ describe('REN3 · la familia y lo presentado', () => {
 
 describe('REN3 · los nombres de la base existen en la migración (regla 40)', () => {
   it('cada función que llama la mesa está creada con esos argumentos', () => {
-    const migs = ['20261224T0600_e3x0ma_ren3_mesa_de_rentas', '20261224T1000_19mokp_ren6_guia'].map((m) => `supabase/migrations/${m}.sql`)
+    const migs = ['20261224T0600_e3x0ma_ren3_mesa_de_rentas', '20261224T1000_19mokp_ren6_guia', '20261225T1400_c47bxi_ren14_papeles_del_cliente', '20261225T2300_c47bxi_ren20_presentar_con_motivo'].map((m) => `supabase/migrations/${m}.sql`)
     for (const m of migs) expect(existsSync(m), m).toBe(true)
     const sql = migs.map((m) => readFileSync(m, 'utf8')).join('\n'), api = readFileSync('src/modules/conta/renta/mesa/api.ts', 'utf8')
     const llamadas = [...api.matchAll(/'(conta_renta_\w+)', \{([^}]*)\}/g)]

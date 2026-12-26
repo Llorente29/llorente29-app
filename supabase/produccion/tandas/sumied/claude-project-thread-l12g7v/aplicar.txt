@@ -1,6 +1,5 @@
-# QBO y Anny · DOC4T: octubre de Drive leído, el documento de 32 compras del 4T y 9 facturas de octubre que faltaban (Julio 25/12).
+# Anny · sus compras de octubre también suben solas a su Cegid: la salida empieza el 01/10 en vez del 01/11 (Julio 25/12).
 # Rama claude/project-thread-l12g7v. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Guarda: si algo no está como se midió,
-# o alguna de las 9 puede estar ya en los libros, para sin cambiar nada. Crea solo su respaldo (conta_doc4t_respaldo). Las 9 entran en revisión.
-# Nada va a clientes ni toca Cegid. Nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/doc4t-papel-a-su-compra.sql
-supabase/migrations/20261225T1100_l12g7v_doc4t_papel_a_su_compra.sql
+# para sin cambiar nada. Una sola fila. Nada va a clientes. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/anny-octubre-a-cegid.sql
+supabase/migrations/20261225T1200_l12g7v_anny_octubre_a_cegid.sql

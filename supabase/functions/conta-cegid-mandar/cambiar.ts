@@ -219,7 +219,7 @@ export async function repartir(c: ContextoCambio, b: Fila): Promise<Response> {
     if ((await conFactura(c, [clave])).size) return json({ error: "Esa línea ya está en una factura emitida: no se reparte. Para corregirla, se hace una rectificativa." }, 409);
   } catch (e) { return json({ error: e instanceof Error ? e.message : String(e) }, 500); }
   // A09 · Una línea partida como Cegid (cantidad × precio con 4 decimales) no se parte entre dos clientes: sus cifras son las de su factura.
-  if (f.precio != null) return json({ error: "Esa línea va con su cantidad y su precio, como en Cegid: no se reparte entre dos clientes. Cambia el reparto del cobro en «Resolver lo pendiente»." }, 409);
+  if (f.precio != null) return json({ error: `Esa línea va con su cantidad y su precio, como en Cegid: no se reparte entre dos clientes.${/^(mov|tpv):/.test(clave) ? " Cambia el reparto del cobro en «Resolver lo pendiente»." : ""}` }, 409);
   const no = await comprobar(c, serie, [de, a], a);
   if (no) return json({ error: no }, 409);
 

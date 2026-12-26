@@ -38,7 +38,7 @@ describe('Renta P1 · en el menú, solo si está encendido', () => {
       expect(modulosVisibles(base).map((m) => m.id)).not.toContain('renta')
     }
   })
-  it('con el interruptor sale en los dos marcos, con sus cuatro pantallas', () => {
+  it('con el interruptor sale en los dos marcos, con sus seis pantallas', () => {
     for (const base of [NADA, TODO]) {
       const ctx = { ...base, renta: true }
       const producto = productosVisibles(ctx).find((p) => p.id === 'renta')
@@ -46,7 +46,7 @@ describe('Renta P1 · en el menú, solo si está encendido', () => {
       expect(pestanasVisibles(producto!, ctx).map((t) => t.etiqueta)).toEqual(PAGINAS_RENTA.map((x) => x.etiqueta))
       const modulo = modulosVisibles(ctx).find((m) => m.id === 'renta')
       expect(modulo?.etiqueta).toBe(MARCA_RENTA.nombre)
-      expect(cintaVisible(modulo!, ctx).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.etiqueta)))).toEqual(['Inicio de Renta', 'Clientes de Renta', 'Declaraciones', 'Ejemplos inventados'])
+      expect(cintaVisible(modulo!, ctx).flatMap((p) => p.grupos.flatMap((g) => g.botones.map((x) => x.etiqueta)))).toEqual(['Inicio de Renta', 'Clientes de Renta', 'Declaraciones', 'Tarifas de Renta', 'Recordatorios de Renta', 'Ejemplos inventados'])
     }
   })
   it('el interruptor de Renta no enciende el CRM ni al revés', () => {

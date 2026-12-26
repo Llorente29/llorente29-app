@@ -25,6 +25,7 @@
 .mesa-persona > .mesa-quitar { position: absolute; top: -4px; right: 8px; }
 .mesa-persona .mesa-nombre { grid-column: 1 / -1; }
 .mesa-persona:has(> .mesa-quitar) .mesa-nombre { padding-right: 36px; }
+.mesa-campo > div + div { margin-top: 12px; }
 @media (max-width: 560px) { .mesa-gente label > small { grid-column: 2; } .mesa-aparte { padding: 16px; } }
 .mesa-abrir:focus { outline: none; }
 .mesa-explica { margin: 0; font-size: var(--s-t-s); }
@@ -34,6 +35,8 @@
 .mesa-nadie { padding: 10px 12px; margin: 0; }
 .mesa-progreso { width: 100%; accent-color: var(--s-accion); }
 .mesa-gente .mesa-salida { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 12px; padding: 8px 12px; font-size: var(--s-t-s); }
+.mesa-lista-presentar { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-right: 8px; }
+.mesa-lista-presentar small { display: block; }
 .mesa-salida small[data-tono='duda'] { flex-basis: 100%; }
 .mesa-pre { display: grid; gap: 8px; justify-items: start; font-size: var(--s-t-s); }
 .mesa-pre p, .mesa-pre ul, .mesa-pre h4 { margin: 0; }
@@ -112,3 +115,36 @@
   .mesa-pasar { min-height: 42px; } .mesa-atras { min-height: 40px; margin-top: -6px; }
 }
 @media (prefers-reduced-motion: reduce) { .mesa-tarjeta { transition: none; } }
+
+/* ── REN13 · Los ingresos por apartados ── */
+.mesa-ingresos { display: grid; gap: 8px; justify-items: start; width: 100%; } .mesa-ingresos p { margin: 0; font-size: var(--s-t-s); }
+.mesa-ingresos p b { display: block; font-weight: var(--s-peso-medio); overflow-wrap: anywhere; }
+.mesa-ingresos li { display: flex; justify-content: space-between; gap: 10px; } .mesa-ingresos li small { flex: none; }
+.mesa-ingresos li[data-falta='true'] small { color: var(--s-tinta); font-weight: var(--s-peso-medio); }
+.mesa-apartado { border: 1px solid var(--s-borde-decorativo); border-radius: var(--s-radio-bloque); min-width: 0; }
+.mesa-apartado h3 { margin: 0; }
+.mesa-apartado h3 button { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 2px 12px; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-radius: inherit; background: transparent; color: var(--s-tinta); font-size: var(--s-t-s); font-weight: var(--s-peso-medio); text-align: left; cursor: pointer; }
+.mesa-apartado h3 button:hover { background: var(--s-suave); }
+.mesa-apartado h3 small { color: var(--s-apoyo); font-size: var(--s-t-xs); font-weight: var(--s-peso-normal, 400); }
+.mesa-dentro { display: grid; gap: 14px; justify-items: start; padding: 4px 14px 14px; } .mesa-dentro > :is(fieldset, .mesa-dos) { width: 100%; }
+.mesa-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; align-items: start; }
+@media (max-width: 560px) { .mesa-dos { grid-template-columns: minmax(0, 1fr); } }
+.mesa-dos > label:has(> input[type='checkbox']) { align-items: flex-start; } .mesa-dos > label:has(> input[type='checkbox']) small { display: block; } .mesa-dos > label > select { width: 100%; }
+
+/* REN14 · Lo que manda el cliente: su enlace, lo contestado y sus papeles. */
+.mesa-papeles { scroll-margin-top: 12px; } .mesa-papeles:focus { outline: none; } .mesa-papeles p { margin: 0; font-size: var(--s-t-s); } .mesa-papeles p[data-tono='falta'] { color: var(--s-falta, inherit); font-weight: var(--s-peso-medio); }
+.mesa-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: var(--s-t-s); }
+.mesa-papeles details { width: 100%; } .mesa-papeles summary { cursor: pointer; font-size: var(--s-t-s); font-weight: var(--s-peso-medio); }
+.mesa-papeles .mesa-mensaje { margin-top: 8px; padding: 10px 12px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; white-space: pre-line; overflow-wrap: anywhere; }
+.mesa-papeles dl { display: grid; gap: 8px; width: 100%; margin: 0; } .mesa-papeles dl > div { display: grid; grid-template-columns: 118px minmax(0, 1fr); gap: 8px; font-size: var(--s-t-s); } .mesa-papeles dt { color: var(--s-apoyo); } .mesa-papeles dd { margin: 0; overflow-wrap: anywhere; }
+.mesa-papeles li button { display: flex; align-items: flex-start; gap: 8px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.mesa-papeles li button:hover { background: var(--s-accion-suave); } .mesa-papeles li svg { flex: none; margin-top: 2px; } .mesa-papeles li span { min-width: 0; overflow-wrap: anywhere; } .mesa-papeles li small { display: block; } .mesa-papeles li[data-nuevo='true'] span { font-weight: var(--s-peso-medio); } .mesa-papeles li small { font-weight: 400; }
+.mesa-pasar h3 { margin: 4px 0 0; font-size: var(--s-t-s); } .mesa-pasar ul { display: grid; gap: 6px; margin: 0; padding-left: 18px; font-size: var(--s-t-s); overflow-wrap: anywhere; }
+
+/* REN15 · El precio de una renta. */
+.mesa-precio p { margin: 0; font-size: var(--s-t-s); } .mesa-precio .mesa-total b { font-size: 20px; font-weight: var(--s-peso-fuerte); font-variant-numeric: tabular-nums; }
+.mesa-precio dl { display: grid; gap: 6px; width: 100%; margin: 0; font-size: var(--s-t-s); } .mesa-precio dl > div { display: flex; justify-content: space-between; gap: 12px; } .mesa-precio dt { color: var(--s-apoyo); } .mesa-precio dd { margin: 0; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.mesa-cambiar { display: grid; gap: 12px; width: 100%; } .mesa-cambiar select, .mesa-cambiar input:not([type='checkbox']) { width: 100%; min-width: 0; } .mesa-marca { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: var(--s-t-s); }
+
+/* REN16 · El visto bueno del cliente. */
+.mesa-duda { width: 100%; margin: 0; padding: 10px 12px; border: 1px solid var(--s-borde-decorativo); border-radius: 10px; font-size: var(--s-t-s); white-space: pre-line; overflow-wrap: anywhere; } .mesa-duda b { display: block; font-weight: var(--s-peso-medio); }

@@ -7,6 +7,7 @@ import * as canal from '@/modules/conta/crm/canal'
 import { leerTareas } from '@/modules/conta/crm/cobros/api'
 import { leerCandidatos, leerPrerentas } from '@/modules/conta/renta/prerenta/api'
 import { PRIMER_EJERCICIO, textoAproximado } from '@/modules/conta/renta/prerenta/modelo'
+import { leerVistos } from '@/modules/conta/renta/visto/api'
 import * as api from './api'
 import { cifras, columnas, idTarjeta } from './modelo'
 
@@ -36,15 +37,21 @@ export function useMesa(cuenta: string, ejercicio: number, puedo: boolean) {
   // REN6 · Lo que Sumied ya sabe de cada una. Aparte: si no se puede leer, la mesa sigue y lo dice.
   const sabeQ = useQuery({ queryKey: [...k, 'sabe', ejercicio], queryFn: () => api.leerSabe(cuenta, ejercicio), enabled: puedo })
   const sabe = useMemo(() => new Map((sabeQ.data ?? []).map((s) => [s.declaracion_id, s])), [sabeQ.data])
+  // REN14 · Quién ha contestado en su enlace. Aparte: si no se puede leer, la mesa sigue y lo dice.
+  const enlacesQ = useQuery({ queryKey: [...k, 'enlaces', ejercicio], queryFn: () => api.leerEnlaces(cuenta, ejercicio), enabled: puedo, refetchInterval: 60_000 })
+  const enlaces = useMemo(() => new Map((enlacesQ.data ?? []).map((e) => [e.declaracion_id, e])), [enlacesQ.data])
+  // REN16 · A quién se le ha enseñado el resultado y qué ha contestado. Aparte: si no se puede leer, la mesa sigue y lo dice.
+  const vistosQ = useQuery({ queryKey: [...k, 'vistos', ejercicio], queryFn: () => leerVistos(cuenta, ejercicio), enabled: puedo, refetchInterval: 60_000 })
+  const vistos = useMemo(() => new Map((vistosQ.data ?? []).map((v) => [v.declaracion_id, v])), [vistosQ.data])
   const autonomosQ = useQuery({ queryKey: [...k, 'autonomos', ejercicio], queryFn: () => leerCandidatos(cuenta, ejercicio), enabled: puedo && ejercicio >= PRIMER_EJERCICIO, staleTime: 300_000 })
   const autonomos = useMemo(() => autonomosQ.data ?? [], [autonomosQ.data])
   const leido = rentasQ.dataUpdatedAt
   const cols = useMemo(() => columnas(pasos, rentas, tareasQ.data, new Date(leido), (id) => {
-    const p = prerentas.get(id), cents = p?.resultado_cents ?? null, texto = textoAproximado(cents, p?.detalle.sin130, p?.detalle.modelo)
+    const p = prerentas.get(id), cents = p?.resultado_cents ?? null, texto = textoAproximado(cents, p?.detalle.sin130, p?.detalle.modelo, p?.detalle.completa)
     return cents == null || !texto ? null : { texto, cents }
   }), [pasos, rentas, tareasQ.data, leido, prerentas])
   return {
-    pasos, rentas, cols, prerentas, sabe, autonomos, leyendoLoDemas: puedo && (sabeQ.isPending || (ejercicio >= PRIMER_EJERCICIO && (preQ.isPending || autonomosQ.isPending))), cifras: useMemo(() => cifras(cols), [cols]), ejercicios: ejerciciosQ.data ?? [], personas: useMemo(() => personasQ.data ?? [], [personasQ.data]),
-    cargando: puedo && (pasosQ.isPending || rentasQ.isPending), error: (pasosQ.error ?? rentasQ.error ?? ejerciciosQ.error ?? personasQ.error ?? tareasQ.error ?? preQ.error ?? sabeQ.error ?? autonomosQ.error) as Error | null,
+    pasos, rentas, cols, prerentas, sabe, enlaces, vistos, autonomos, leyendoLoDemas: puedo && (sabeQ.isPending || (ejercicio >= PRIMER_EJERCICIO && (preQ.isPending || autonomosQ.isPending))), cifras: useMemo(() => cifras(cols), [cols]), ejercicios: ejerciciosQ.data ?? [], personas: useMemo(() => personasQ.data ?? [], [personasQ.data]),
+    cargando: puedo && (pasosQ.isPending || rentasQ.isPending), error: (pasosQ.error ?? rentasQ.error ?? ejerciciosQ.error ?? personasQ.error ?? tareasQ.error ?? preQ.error ?? sabeQ.error ?? enlacesQ.error ?? vistosQ.error ?? autonomosQ.error) as Error | null,
   }
 }

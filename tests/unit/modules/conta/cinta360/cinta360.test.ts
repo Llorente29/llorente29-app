@@ -31,7 +31,9 @@ describe('Cinta · el interruptor', () => {
     const txt = readFileSync('src/modules/conta/module.tsx', 'utf8')
     expect(txt).toContain("enMarco(<SegunCinta hoy={<InicioPage />} cinta={<HoyDespacho />} barra={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')")
     expect(txt).toContain('cinta={<InicioCinta />}')
-    expect(txt.match(/<SegunCinta /g)).toHaveLength(2)
+    // Y, desde el 26/12, Ajustes › Color del programa: solo donde el color se nota.
+    expect(txt).toContain('cinta={<ColorPage />}')
+    expect(txt.match(/<SegunCinta /g)).toHaveLength(3)
   })
 
   it('MarcoSegun: con la cinta, todas las pantallas en su marco, antes que el núcleo; comparando, el de siempre con el botón', () => {

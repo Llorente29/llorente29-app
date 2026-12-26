@@ -505,6 +505,10 @@ verify_jwt = false
 [functions.conta-dehu]
 verify_jwt = false
 
+# (25/12) REN22 · conta-renta-hacienda: trae los datos fiscales de una renta. verify_jwt = true: con la sesión de quien lo pide. APAGADA sin sus secretos.
+[functions.conta-renta-hacienda]
+verify_jwt = true
+
 [functions.conta-crm-wa-enviar]
 verify_jwt = false
 
@@ -698,4 +702,14 @@ verify_jwt = false
 # IAN1 (21/12) conta-conector · El conector de Sumied para la IA de cada usuario (su Claude o su ChatGPT), solo lee. La IA no
 # trae una sesión de Sumied sino una llave nuestra, que la función comprueba en cada petición; nuestras pantallas sí la traen.
 [functions.conta-conector]
+verify_jwt = false
+
+# ESPJ (25/12) conta-crm-tarea-espejo · Una tarea del CRM igual en Sumied y en Bitrix24, en los dos sentidos. Solo con x-cron-secret (la
+# despierta la base cada minuto, conta_crm_tarea_espejo_despertar, y solo si hay alguna tarea con la copia puesta).
+[functions.conta-crm-tarea-espejo]
+verify_jwt = false
+
+# REN14 (25/12) conta-renta-papeles · El enlace con el que un cliente contesta y sube los papeles de su renta. No tiene cuenta: la función comprueba en
+# cada petición la llave del enlace y los cuatro últimos caracteres de su DNI. No manda nada a nadie.
+[functions.conta-renta-papeles]
 verify_jwt = false

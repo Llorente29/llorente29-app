@@ -274,6 +274,8 @@ export interface LineaFactura extends LineaParaNombrar {
   /** A09 · Partida como Cegid: su cantidad y su precio (hasta 4 decimales); la fila los pinta (2 × 1,6529 €). */
   cantidad?: number
   precio?: number
+  /** SBE1 · Un cobro de GoCardless sin base exacta: en la laboral, su último trabajador lleva los decimales del precio. */
+  sinBaseExacta?: boolean
   /** A10 · El nombre con el concepto de la empresa (nombresPropios.ts), si no es QBO; sin él, el de QBO. */
   nombrePropio?: string | null
   /** A10 · El mes (AAAA-MM) del cargo de un cobro de antes (anterior al de la factura): su servicio, el mes de antes de ése. */
@@ -291,7 +293,11 @@ export interface LineaFactura extends LineaParaNombrar {
  * y precio en céntimos exactos); si no, null. Con él, el IVA de su tipo es el de Cegid (iva.ts, cuotasDeLineas).
  */
 export function exactaDeFila(f: FilaQbo): { exacta: bigint } | null {
-  if (f.tipo !== 'linea' || (f.cantidad === 1 && Number.isInteger(f.precioCent))) return null
+  return f.tipo === 'linea' ? exactaDe(f) : null
+}
+/** SBE1 · Lo mismo, de un trabajador de la gestión laboral (o de una línea). */
+export function exactaDe(f: { cantidad: number; precioCent: number }): { exacta: bigint } | null {
+  if (f.cantidad === 1 && Number.isInteger(f.precioCent)) return null
   return { exacta: BigInt(Math.round(f.cantidad * 1000)) * BigInt(Math.round(f.precioCent * 100)) }
 }
 
@@ -331,6 +337,13 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
   nombres?: Readonly<Record<string, { nombre: string }>>): FilaArmada[] {
   const filas: FilaArmada[] = []
   const grupos = new Map<string, FilaArmada>()
+  // SBE1 · Los decimales del precio de un cobro sin base exacta (y el céntimo de su base, si se ajustó), al último trabajador de su línea.
+  const conDecimales = (g: FilaArmada, l: LineaFactura): void => {
+    if (!l.sinBaseExacta || l.precio == null || g.fila.tipo !== 'grupo') return
+    const ts = g.fila.trabajadores, suyos = ts.filter((_, i) => g.claves[i] === l.clave), t = suyos.at(-1)!
+    t.precioCent = Math.round(l.precio * 10_000 - suyos.slice(0, -1).reduce((s, x) => s + x.importeCent, 0) * 100) / 100
+    t.importeCent = Math.round(t.precioCent)
+  }
   for (const l of ls) {
     // A10 · Un cobro de antes: su mes, el de antes de su cargo (no el de antes de la factura). Con su concepto, su nombre.
     const mesL = l.mesCargo ?? mes
@@ -355,6 +368,7 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
           g.claves.push(l.clave)
         }
         if (corregidos.length > 1) g.partidas = { ...g.partidas, [l.clave]: corregidos.length }
+        conDecimales(g, l)
         continue
       }
       const nombre = trabajadorDe(l.texto)
@@ -366,6 +380,7 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
           g.claves.push(l.clave)
         }
         g.partidas = { ...g.partidas, [l.clave]: partes.length }
+        conDecimales(g, l)
         continue
       }
       // R22f · «GESTION LABORAL (2)»: «(N)» son N trabajadores sin nombre, a importe / N si cuadra al céntimo (y sigue en
@@ -383,6 +398,7 @@ export function filasDeFactura(ls: readonly LineaFactura[], mes: string, titulos
         ;(g.fila as Extract<FilaQbo, { tipo: 'grupo' }>).trabajadores.push({ nombre: visto, cantidad: 1, precioCent: l.baseCent, importeCent: l.baseCent })
         g.claves.push(l.clave)
       }
+      conDecimales(g, l)
       const a = l.correccion ? null : avisoDeTrabajador(nombre, cliente)
       if (a === 'sin_trabajador') g.avisos.push({ clave: l.clave, tipo: a, texto: `Laboral sin nombre de trabajador: «${l.texto}».` })
       if (a === 'dos_trabajadores') g.avisos.push({ clave: l.clave, tipo: a, texto: `Dos trabajadores en una línea (${(l.baseCent / 100).toLocaleString('es-ES', { minimumFractionDigits: 2 })} €): «${l.texto}».` })

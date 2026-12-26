@@ -1,0 +1,32 @@
+{
+ "_que": "BANCOS · Un movimiento enlazado con varios asientos, y los 12 cobros de QBO · contexto medido en PRODUCCIÓN en solo lectura. El de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-25T11:43Z",
+ "tanda": {
+  "supabase/migrations/20261225T1400_vq3xsd_banco_varios_asientos.sql": "f0ecefd15a9f9b62a03ba78e03e0b5df",
+  "supabase/migrations/20261225T1410_vq3xsd_qbo_cobros_en_varios_asientos.sql": "d80e5257f2465d50d07ade3b26b852cd"
+ },
+ "contexto": {
+  "tablas": [
+   "public.bank_match",
+   "public.bank_match_uno_vivo"
+  ],
+  "funciones": [
+   "public._bank_casado_soltar(uuid,text,text)",
+   "public.bank_casar(uuid,jsonb,text,text,jsonb,text,uuid)",
+   "public.bank_deshacer(uuid,text)",
+   "public.bank_historial(uuid,date)",
+   "public.conta_cierre_bloque_justificantes(uuid,date)"
+  ],
+  "filas": {
+   "public.bank_match": 2817,
+   "public.bank_match_uno_vivo": 2770
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

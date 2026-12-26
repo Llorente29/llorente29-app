@@ -91,7 +91,7 @@ begin
   begin perform public.conta_renta_prerenta_guardar(d1, 1, 2025, '{}'); raise exception 'PRUEBA REN4 · 4: guarda sin llevar Renta.'; exception when insufficient_privilege then null; end;
   perform set_config('request.jwt.claims', ella, true);
   select z.id into paso from public.conta_crm_paso z join public.conta_crm_embudo e on e.id = z.embudo_id where e.account_id = c and e.clave = 'renta' and z.clave = 'presentada';
-  perform public.conta_renta_mover(d1, paso, date '2026-05-10', 100);
+  perform public.conta_renta_presentar(d1, paso, date '2026-05-10', 100, null, 'Prueba');
   begin perform public.conta_renta_prerenta_guardar(d1, 1, 2025, '{}'); raise exception 'PRUEBA REN4 · 4: guarda en una presentada.'; exception when others then if sqlerrm not like '%ya está presentada%' then raise; end if; end;
   select z.id into paso from public.conta_crm_paso z join public.conta_crm_embudo e on e.id = z.embudo_id where e.account_id = c and e.clave = 'renta' and z.clave = 'por_pedir';
   perform public.conta_renta_mover(d1, paso);
