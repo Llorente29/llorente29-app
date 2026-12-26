@@ -15,5 +15,6 @@ select clave, valor from (
   union all select 4, 'cuota de la 270', max(c)::text from compras where la_270
   union all select 5, 'ventas copiadas de ERP10', count(*)::text from ventas
   union all select 6, 'huella de base, cuota, total y grupo de todas ellas', md5(string_agg(concat_ws('|', id, base, iva, total, grupo), ',' order by id)) from ventas
-  union all select 7, 'grupo 06 de ingresos: casilla y si no computa', max(coalesce(casilla_130, '-') || ' ' || no_computa::text) from public.conta_grupo_estimacion where tipo = 'ingresos' and codigo = '06'
+  union all  -- quieta: el catálogo de grupos de ERP10 solo lo cambian las migraciones
+  select 7, 'grupo 06 de ingresos: casilla y si no computa', max(coalesce(casilla_130, '-') || ' ' || no_computa::text) from public.conta_grupo_estimacion where tipo = 'ingresos' and codigo = '06'
 ) t order by o;
