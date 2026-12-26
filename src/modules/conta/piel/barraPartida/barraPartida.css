@@ -1,0 +1,89 @@
+/* src/modules/conta/piel/barraPartida/barraPartida.css
+ *
+ * La barra partida (26/12): ver BarraPartida.tsx. Solo con el aspecto nuevo: la barra lleva .pl-bp, que sin él no existe.
+ * --bp-doc es el ancho del documento, desde donde se parte la barra hasta el borde derecho; lo pone la ventana al medir.
+ */
+
+:root .kp-ventana > .kp-ventana-titulo.pl-bp, :root[data-piel='nueva'] .k-nucleo .k-ventana .kp-ventana-titulo.pl-bp {
+  position: relative; height: 40px; gap: 8px; padding: 0 0 0 10px; border-bottom: 0; background: var(--pl-azul, #0B4F7C); color: #fff;
+}
+:root[data-piel='nueva'] .k-nucleo .k-ventana[data-activa='no'] .kp-ventana-titulo.pl-bp { background: linear-gradient(#7F98B1, #6F88A2); }
+.pl-bp > h1 { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #fff; }
+.pl-bp-accion { margin-left: auto; flex-shrink: 0; display: flex; align-items: center; gap: 6px; }
+.pl-bp-der { flex-shrink: 0; align-self: stretch; display: flex; align-items: center; gap: 4px; min-width: 0; padding: 0 6px 0 0; }
+.pl-bp-sitio { flex: 1; min-width: 0; display: flex; }
+
+/* Partida: el lado derecho mide lo que el documento, y en medio queda la división, del mismo color que abajo. */
+.pl-bp-raya { display: none; }
+.pl-bp[data-partida='si'] > .pl-bp-raya { display: block; flex: 0 0 5px; align-self: stretch; margin-right: -8px; background: #DCE3EB; background: color-mix(in srgb, var(--pl-azul, #0B4F7C) 25%, #fff); }
+.pl-bp[data-partida='si'] > .pl-bp-der { flex: 0 0 var(--bp-doc); padding-left: 8px; container: pl-bp-der / inline-size; }
+.pl-bp-asa { height: 100%; cursor: col-resize; touch-action: none; }
+.pl-bp-asa:hover { background: var(--pl-turquesa, #12BFAE); }
+/* Con documento y sin partir (la ficha plegada, o el documento debajo): un ancho que deja sitio al título. */
+.pl-bp[data-documento='si']:not([data-partida='si']) > .pl-bp-der { flex: 0 1 460px; container: pl-bp-der / inline-size; }
+
+/* La acción principal: blanca sobre la barra, para que se vea la primera. */
+.pl-bp-accion .pl-boton[data-tipo='primario'] { height: 28px; border-color: #fff; background: #fff; color: var(--pl-azul-hondo, #243349); font-weight: 600; }
+.pl-bp-accion .pl-boton[data-tipo='primario']:hover:not(:disabled) { background: rgba(255, 255, 255, .88); }
+.pl-bp-accion .pl-boton[data-tipo='primario']:disabled { background: rgba(255, 255, 255, .2); border-color: transparent; color: rgba(255, 255, 255, .75); }
+.pl-bp-accion .pl-boton[data-tipo='primario'] .pl-tecla { border-color: transparent; background: rgba(36, 51, 73, .1); color: inherit; }
+.pl-bp-accion .pl-boton[data-tipo='primario']:disabled .pl-tecla { background: rgba(255, 255, 255, .16); }
+
+/* La X: del color de la barra y roja solo al pasar; separada, porque cierra la ventana y no el documento. */
+:root .pl-bp .kp-ventana-aspa.kp-ventana-aspa, :root[data-piel='nueva'] .k-nucleo .k-ventana .pl-bp .kp-ventana-aspa {
+  position: relative; margin-left: 6px; width: 32px; height: 28px; flex-shrink: 0; border-radius: 5px; background: none; color: #fff; font-size: 13px; line-height: 28px;
+}
+:root .pl-bp .kp-ventana-aspa.kp-ventana-aspa:hover, :root[data-piel='nueva'] .k-nucleo .k-ventana .pl-bp .kp-ventana-aspa:hover { background: var(--pl-rojo, #C2362B); }
+.pl-bp .kp-ventana-aspa::before, .pl-bp .k-ventana-botones::before { content: ''; position: absolute; left: -4px; top: 5px; bottom: 5px; width: 1px; background: rgba(255, 255, 255, .3); }
+.pl-bp .k-ventana-botones { position: relative; margin-left: 6px; }
+
+/* ── Lo del documento, en una fila ─────────────────────────────────────────────────────────────────────────────────── */
+.pl-bp-doc {
+  --bp-tinta: #fff; --bp-fondo: rgba(0, 0, 0, .2); --bp-encima: rgba(255, 255, 255, .16); --bp-borde: rgba(255, 255, 255, .35);
+  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; color: var(--bp-tinta); font-family: var(--pl-letra, 'Geist Variable', Inter, system-ui, sans-serif); font-size: 12.5px; white-space: nowrap;
+}
+.pl-bp-doc[data-en='panel'] {
+  --bp-tinta: var(--pl-tinta, #16202E); --bp-fondo: var(--pl-fondo, #EEF2F6); --bp-encima: #E9EEF4; --bp-borde: var(--pl-linea, #DCE3EB);
+  flex: 0 0 40px; padding: 0 8px; background: #fff; border-bottom: 1px solid var(--pl-linea, #DCE3EB);
+}
+.pl-bp-hueco { flex: 1; min-width: 0; }
+.pl-bp-doc button { font: inherit; color: inherit; cursor: pointer; }
+.pl-bp-doc button:disabled { opacity: .5; cursor: default; }
+.pl-bp-doc button:focus-visible { outline: 2px solid var(--pl-turquesa, #12BFAE); outline-offset: 0; }
+.pl-bp-doc svg { width: 15px; height: 15px; flex-shrink: 0; }
+.pl-bp-pestanas { flex-shrink: 0; display: flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--bp-fondo); }
+.pl-bp-pestanas > button { height: 24px; padding: 0 9px; border: 0; border-radius: 5px; background: none; }
+.pl-bp-pestanas > button:hover:not(:disabled):not([aria-selected='true']) { background: var(--bp-encima); }
+.pl-bp-pestanas > button[aria-selected='true'] { background: #fff; color: var(--pl-tinta, #16202E); font-weight: 500; }
+.pl-bp-pestanas b { margin-left: 5px; font-weight: 500; opacity: .75; }
+.pl-bp-corto { display: none; }
+.pl-bp-lupa { flex-shrink: 0; display: flex; align-items: center; }
+.pl-bp-lupa > span { width: 44px; text-align: center; font-family: var(--pl-mono, ui-monospace, monospace); font-size: 12px; }
+.pl-bp-lupa > button, .pl-bp-icono { width: 28px; height: 28px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; padding: 0; border: 1px solid transparent; border-radius: 6px; background: none; }
+.pl-bp-icono[data-borde='si'] { border-color: var(--bp-borde); }
+.pl-bp-lupa > button:hover:not(:disabled), .pl-bp-icono:hover, .pl-bp-icono[aria-expanded='true'] { background: var(--bp-encima); }
+.pl-bp-texto { height: 28px; min-width: 0; flex-shrink: 1; overflow: hidden; text-overflow: ellipsis; padding: 0 9px; border: 1px solid var(--bp-borde); border-radius: 6px; background: none; }
+.pl-bp-texto:hover:not(:disabled) { background: var(--bp-encima); }
+.pl-bp-menu { position: relative; flex-shrink: 0; }
+.pl-bp-lista {
+  position: absolute; right: 0; top: calc(100% + 5px); z-index: 30; min-width: 190px; display: flex; flex-direction: column; padding: 4px;
+  border: 1px solid var(--pl-linea, #DCE3EB); border-radius: 8px; background: #fff; color: var(--pl-tinta, #16202E); box-shadow: var(--pl-sombra-flota, 0 10px 24px rgba(10, 30, 60, .28));
+}
+.pl-bp-lista > button { height: 32px; padding: 0 10px; border: 0; border-radius: 5px; background: none; text-align: left; }
+.pl-bp-lista > button:hover:not(:disabled) { background: #F1F4F8; }
+
+/* Lo que no cabe, más corto: primero los nombres de las pestañas; al final, el «100 %». */
+@container pl-bp-der (max-width: 500px) {
+  .pl-bp-largo { display: none; }
+  .pl-bp-corto { display: inline; }
+}
+@container pl-bp-der (max-width: 345px) {
+  .pl-bp-doc { gap: 3px; }
+  .pl-bp-lupa > span { display: none; }
+  .pl-bp-pestanas > button { padding: 0 6px; }
+}
+/* En pantallas muy estrechas, lo del documento baja a su propia fila. */
+@media (max-width: 760px) {
+  :root .kp-ventana > .kp-ventana-titulo.pl-bp[data-documento='si']:not([data-partida='si']) { height: auto; min-height: 40px; flex-wrap: wrap; padding-block: 4px; row-gap: 4px; }
+  .pl-bp[data-documento='si']:not([data-partida='si']) > .pl-bp-der { flex: 1 0 100%; }
+}
