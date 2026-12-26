@@ -8,24 +8,22 @@
 --     su lista y se quedan en Sumied. Una función nueva que cree tareas tampoco está: antes de menos que de más;
 --   · conta_crm_tarea_espejo_nuevas: pone la copia a las que tocan; crearla en Bitrix24 lo hace conta-crm-tarea-espejo, como hasta
 --     ahora. Van a Bitrix24 quien la lleva, quien la creó y quien participa, si están en activo allí. A nadie más;
---   · conta_crm_tarea_espejo.abierta: en estas y en las traídas, si cambia quien la lleva, entra. Las cinco nacidas en Sumied que ya
+--   · conta_crm_tarea_espejo.abierta: en estas, y en todas las traídas, si cambia quien la lleva, entra. Las cinco nacidas en Sumied que ya
 --     iban en espejo siguen con su gente cerrada, como están.
 -- Lo nuevo de Bitrix24 lo trae la misma función del reloj, con conta-bitrix-leer.
--- AÑADE columnas, funciones y un disparador; CAMBIA cinco funciones, con su respaldo. Ninguna tarea entra en espejo al aplicarla; solo se
--- marcan como abiertas las copias traídas. Nada en el camino del pedido. Se puede pasar dos veces.
+-- AÑADE columnas, funciones y un disparador; CAMBIA cuatro funciones, con su respaldo. No cambia ninguna fila ni entra ninguna tarea en espejo
+-- al aplicarla. Nada en el camino del pedido. Se puede pasar dos veces.
 -- cambia: public.conta_crm · prueba: supabase/staging/sql/20261226_btar_toda_tarea_nueva_prueba.sql
 -- cambia: public.conta_crm_tarea · prueba: supabase/staging/sql/20261226_btar_toda_tarea_nueva_prueba.sql
 -- cambia: public.conta_crm_tarea_espejo · prueba: supabase/staging/sql/20261226_btar_toda_tarea_nueva_prueba.sql
 -- cambia: public.conta_crm_tarea_crear · prueba: supabase/staging/sql/20261226_btar_toda_tarea_nueva_prueba.sql
 -- cambia: public.conta_crm_tarea_espejo_leer · prueba: supabase/staging/sql/20261226_btar_toda_tarea_nueva_prueba.sql
--- cambia: public.conta_crm_tarea_espejo_adoptar · prueba: supabase/staging/sql/20261226_btar_toda_tarea_nueva_prueba.sql
 -- cambia: public.conta_crm_tarea_espejo_despertar · prueba: supabase/staging/sql/20261226_btar_toda_tarea_nueva_prueba.sql
 -- cambia: public.conta_crm_tareas_clave_estado · prueba: supabase/staging/sql/20261226_btar_toda_tarea_nueva_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261226T1200_lzr0vh_btar_toda_tarea_nueva.down.sql
 
 select public._respaldar_funcion('public.conta_crm_tarea_crear(uuid,jsonb)', '20261226T1200_lzr0vh_btar_toda_tarea_nueva');
 select public._respaldar_funcion('public.conta_crm_tarea_espejo_leer(uuid)', '20261226T1200_lzr0vh_btar_toda_tarea_nueva');
-select public._respaldar_funcion('public.conta_crm_tarea_espejo_adoptar(uuid,text[])', '20261226T1200_lzr0vh_btar_toda_tarea_nueva');
 select public._respaldar_funcion('public.conta_crm_tarea_espejo_despertar()', '20261226T1200_lzr0vh_btar_toda_tarea_nueva');
 select public._respaldar_funcion('public.conta_crm_tareas_clave_estado(uuid)', '20261226T1200_lzr0vh_btar_toda_tarea_nueva');
 
@@ -36,7 +34,6 @@ comment on column public.conta_crm_tarea.de_persona is 'BTAR · La ha puesto una
 comment on column public.conta_crm_tarea.solo_sumied is 'BTAR · «Solo en Sumied»: no se crea en Bitrix24.';
 alter table public.conta_crm_tarea_espejo add column if not exists abierta boolean not null default false;
 comment on column public.conta_crm_tarea_espejo.abierta is 'BTAR · Quien la lleve entra en la copia aunque no estuviera al ponerla.';
-update public.conta_crm_tarea_espejo e set abierta = true from public.conta_crm_tarea t where t.id = e.tarea_id and t.externo_id is not null and not e.abierta;
 
 -- ── 1 · Quién la ha puesto ──
 create or replace function public._conta_crm_tarea_e_de_persona() returns trigger
@@ -169,7 +166,7 @@ end $$;
 revoke all on function public.conta_crm_tarea_espejo_nuevas(uuid, text) from public, anon, authenticated;
 grant execute on function public.conta_crm_tarea_espejo_nuevas(uuid, text) to service_role;
 
-/* Si ha cambiado quien la lleva, entra en la copia. p_bitrix: quien la lleva allí. Solo en las abiertas. */
+/* Si ha cambiado quien la lleva, entra en la copia. p_bitrix: quien la lleva allí. Solo en las abiertas y en las traídas de Bitrix24. */
 create or replace function public.conta_crm_tarea_espejo_sumar(p_tarea uuid, p_bitrix text default null) returns void
 language plpgsql volatile security definer set search_path = public as $$
 declare v text;
@@ -178,7 +175,7 @@ begin
   foreach v in array array[p_bitrix, (select public._conta_crm_bitrix_de_usuario(t.account_id, t.responsable_id) from public.conta_crm_tarea t where t.id = p_tarea)] loop
     -- Con la lista llena sale el último; los dos primeros son quien la llevaba y el dueño de la clave.
     update public.conta_crm_tarea_espejo e set gente = case when cardinality(e.gente) < 20 then e.gente || v else e.gente[1:19] || v end
-     where e.tarea_id = p_tarea and e.abierta and v ~ '^[1-9][0-9]*$' and not (v = any (e.gente));
+      from public.conta_crm_tarea t where e.tarea_id = p_tarea and t.id = p_tarea and (e.abierta or t.externo_id is not null) and v ~ '^[1-9][0-9]*$' and not (v = any (e.gente));
   end loop;
 end $$;
 revoke all on function public.conta_crm_tarea_espejo_sumar(uuid, text) from public, anon, authenticated;
@@ -191,7 +188,7 @@ CREATE OR REPLACE FUNCTION public.conta_crm_tarea_espejo_leer(p_tarea uuid)
  SET search_path TO 'public'
 AS $function$
   select jsonb_build_object(
-    'espejo', jsonb_build_object('bitrix_id', e.bitrix_id, 'chat_id', e.chat_id, 'creando_at', e.creando_at, 'gente', to_jsonb(e.gente), 'base', e.base, 'leido_hasta', e.leido_hasta, 'abierta', e.abierta,
+    'espejo', jsonb_build_object('bitrix_id', e.bitrix_id, 'chat_id', e.chat_id, 'creando_at', e.creando_at, 'gente', to_jsonb(e.gente), 'base', e.base, 'leido_hasta', e.leido_hasta, 'abierta', e.abierta or t.externo_id is not null,
       'madre', (select m.bitrix_id from public.conta_crm_tarea_espejo m where m.tarea_id = t.padre_id and m.encendido)),
     'tarea', jsonb_build_object('titulo', t.titulo, 'detalle', coalesce(t.detalle, ''), 'estado', public._conta_crm_tarea_estado(t.estado, t.hecha_at, t.archivado_at), 'prioridad', t.prioridad,
       'vence_at', t.vence_at, 'responsable_id', t.responsable_id, 'cambiado_at', t.cambiado_at),
@@ -210,53 +207,6 @@ AS $function$
                  from public.conta_crm_tarea_espejo_par r where r.tarea_id = t.id))
     from public.conta_crm_tarea_espejo e join public.conta_crm_tarea t on t.id = e.tarea_id where e.tarea_id = p_tarea
 $function$;
-
-create or replace function public.conta_crm_tarea_espejo_adoptar(p_tarea uuid, p_gente text[]) returns jsonb
-language plpgsql volatile security definer set search_path = public as $$
-declare t public.conta_crm_tarea; v_gente text[]; v_mensajes int; v_archivos int; v_antes int;
-begin
-  select * into t from public.conta_crm_tarea where id = p_tarea for update;
-  if t.id is null then raise exception 'Esa tarea no existe.' using errcode = 'P0002'; end if;
-  if t.externo_crm is distinct from 'bitrix24' or coalesce(t.externo_id, '') !~ '^[0-9]+$' then raise exception 'Esa tarea no se trajo de Bitrix24.' using errcode = '22023'; end if;
-  if t.archivado_at is not null then return jsonb_build_object('puesta', false, 'porque', 'archivada'); end if;
-  if exists (select 1 from public.conta_crm_tarea_espejo e where e.tarea_id = p_tarea or (e.account_id = t.account_id and e.bitrix_id = t.externo_id)) then
-    return jsonb_build_object('puesta', false, 'porque', 'ya la tenía');
-  end if;
-  -- La gente, sin repetir y en su orden; la tabla admite 20.
-  select array_agg(g order by o) into v_gente from (
-    select g, min(o) o from unnest(p_gente) with ordinality x(g, o) where g ~ '^[1-9][0-9]*$' group by g order by min(o) limit 20) y;
-  if v_gente is null then raise exception 'Hay que decir quién participa.' using errcode = '22023'; end if;
-  insert into public.conta_crm_tarea_espejo (tarea_id, account_id, gente, bitrix_id, abierta) values (p_tarea, t.account_id, v_gente, t.externo_id, true);
-
-  -- Un mensaje del chat queda con su pareja. Uno de los comentarios antiguos («c123») no está en el chat: se da por cerrado,
-  -- para que ni se mande ni se busque allí. Uno borrado en Sumied no se borra allí por poner la copia.
-  insert into public.conta_crm_tarea_espejo_par (tarea_id, tipo, sumied_id, bitrix_id, base, estado)
-  select p_tarea, 'comentario', c.id::text, c.datos ->> 'bitrix_id', jsonb_build_object('s', c.texto, 'b', c.texto),
-         case when c.borrado_at is null and c.datos ->> 'bitrix_id' ~ '^[0-9]+$' then 'copiado' else 'borrado' end
-    from public.conta_crm_comentario c
-   where c.objeto = 'tarea' and c.objeto_id = p_tarea and c.tipo = 'mensaje' and c.datos ->> 'bitrix_id' ~ '^c?[0-9]+$'
-  on conflict do nothing;
-  get diagnostics v_mensajes = row_count;
-  -- El número del archivo en Bitrix24 va en su ruta (rutaDe, traerTarea.ts).
-  insert into public.conta_crm_tarea_espejo_par (tarea_id, tipo, sumied_id, bitrix_id, base, estado)
-  select p_tarea, 'archivo', a.id::text, substring(a.ruta from '/b24-([0-9]+)-'), '{}'::jsonb, case when a.borrado_at is null then 'copiado' else 'borrado' end
-    from public.conta_crm_archivo a
-   where a.objeto = 'tarea' and a.objeto_id = p_tarea and a.ruta ~ '/b24-[0-9]+-'
-  on conflict do nothing;
-  get diagnostics v_archivos = row_count;
-  -- Lo que ya se había escrito en Sumied es de antes de la copia: no se manda. Queda cerrado, con un número que allí no existe.
-  insert into public.conta_crm_tarea_espejo_par (tarea_id, tipo, sumied_id, bitrix_id, base, estado)
-  select p_tarea, 'comentario', c.id::text, 'antes:' || c.id, '{}'::jsonb, 'borrado' from public.conta_crm_comentario c
-   where c.objeto = 'tarea' and c.objeto_id = p_tarea and c.tipo = 'mensaje' and coalesce(c.datos ->> 'bitrix_id', '') !~ '^c?[0-9]+$'
-  union all
-  select p_tarea, 'archivo', a.id::text, 'antes:' || a.id, '{}'::jsonb, 'borrado' from public.conta_crm_archivo a
-   where a.objeto = 'tarea' and a.objeto_id = p_tarea and a.ruta !~ '/b24-[0-9]+-'
-  on conflict do nothing;
-  get diagnostics v_antes = row_count;
-  return jsonb_build_object('puesta', true, 'mensajes', v_mensajes, 'archivos', v_archivos, 'antiguos', v_antes);
-end $$;
-revoke all on function public.conta_crm_tarea_espejo_adoptar(uuid, text[]) from public, anon, authenticated;
-grant execute on function public.conta_crm_tarea_espejo_adoptar(uuid, text[]) to service_role;
 
 /* Las cuentas con el interruptor puesto y la copia funcionando. */
 create or replace function public.conta_crm_tareas_todas_cuentas() returns table (account_id uuid, portal text)

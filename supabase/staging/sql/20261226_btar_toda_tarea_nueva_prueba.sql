@@ -72,6 +72,17 @@ begin
   select string_agg(array_to_string(gente, ','), ' ' order by (tarea_id = h)) into v from public.conta_crm_tarea_espejo;
   if v <> '99001,99003,99077,99002 99001,99003' then raise exception 'PRUEBA · 4 y 6: %', v; end if;
 
+  -- Una traída de Bitrix24 está abierta sin marcarla (conta_crm_tarea_espejo_adoptar la pone como siempre).
+  insert into public.conta_crm_tarea (account_id, titulo, responsable_id, externo_crm, externo_id) values (c, 'Traída inventada', otro, 'bitrix24', '990077') returning id into r;
+  perform public.conta_crm_tarea_espejo_adoptar(r, array['99001', '99003']);
+  perform public.conta_crm_tarea_espejo_sumar(r, '99077');
+  if (select array_to_string(gente, ',') || abierta from public.conta_crm_tarea_espejo where tarea_id = r) <> '99001,99003,99077,99002false'
+     or public.conta_crm_tarea_espejo_leer(r) #>> '{espejo,abierta}' <> 'true' or public.conta_crm_tarea_espejo_leer(h) #>> '{espejo,abierta}' <> 'false' then raise exception 'PRUEBA · 4: una traída.'; end if;
+  delete from public.conta_crm_tarea_espejo where tarea_id = r;
+
+  -- El reloj: con el interruptor puesto despierta a la función aunque no haya ninguna copia pendiente. En ROLLBACK, la llamada no sale.
+  begin perform public.conta_crm_tarea_espejo_despertar(); exception when others then if sqlerrm not like 'Falta cron_secret%' then raise; end if; end;
+
   -- 5
   perform set_config('request.jwt.claims', jsonb_build_object('sub', yo, 'role', 'authenticated')::text, true);
   perform public.conta_crm_tarea_solo_sumied(m, true);

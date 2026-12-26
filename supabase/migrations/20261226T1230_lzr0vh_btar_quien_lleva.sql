@@ -34,7 +34,7 @@ CREATE OR REPLACE FUNCTION public.conta_crm_tarea_espejo_leer(p_tarea uuid)
  SET search_path TO 'public'
 AS $function$
   select jsonb_build_object(
-    'espejo', jsonb_build_object('bitrix_id', e.bitrix_id, 'chat_id', e.chat_id, 'creando_at', e.creando_at, 'gente', to_jsonb(e.gente), 'base', e.base, 'leido_hasta', e.leido_hasta, 'abierta', e.abierta,
+    'espejo', jsonb_build_object('bitrix_id', e.bitrix_id, 'chat_id', e.chat_id, 'creando_at', e.creando_at, 'gente', to_jsonb(e.gente), 'base', e.base, 'leido_hasta', e.leido_hasta, 'abierta', e.abierta or t.externo_id is not null,
       'madre', (select m.bitrix_id from public.conta_crm_tarea_espejo m where m.tarea_id = t.padre_id and m.encendido)),
     'tarea', jsonb_build_object('titulo', t.titulo, 'detalle', coalesce(t.detalle, ''), 'estado', public._conta_crm_tarea_estado(t.estado, t.hecha_at, t.archivado_at), 'prioridad', t.prioridad,
       'vence_at', t.vence_at, 'responsable_id', t.responsable_id, 'cambiado_at', t.cambiado_at),

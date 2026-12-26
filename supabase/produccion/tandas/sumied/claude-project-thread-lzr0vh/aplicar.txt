@@ -1,7 +1,7 @@
 # BTAR · Toda tarea nueva nace en Sumied y en Bitrix24, con interruptor por despacho. Rama claude/project-thread-lzr0vh. Se ensaya y se
 # aplica desde main, antes de fusionar.
-#   1200  AÑADE columnas, funciones y un disparador; CAMBIA, con su respaldo, cinco funciones. Nace APAGADO: ninguna tarea entra en espejo
-#         al aplicarla. Las copias de tareas traídas quedan marcadas como abiertas (entra quien la lleve); las cinco nacidas en Sumied, no.
+#   1200  AÑADE columnas, funciones y un disparador; CAMBIA, con su respaldo, cuatro funciones. Nace APAGADO: ninguna tarea entra en espejo
+#         al aplicarla y no cambia ninguna fila.
 #   1230  AÑADE una columna y cuatro funciones; CAMBIA, con su respaldo, dos: quién lleva en Sumied las tareas de alguien de Bitrix24 sin
 #         usuario. No pone a nadie al aplicarla.
 #   Nada en el camino del pedido.
