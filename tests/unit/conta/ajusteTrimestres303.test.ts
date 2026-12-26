@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lineasAjuste, type DeclaracionVer } from '@/modules/conta/impuestos/declaracion'
+import { lineasAjuste } from '@/modules/conta/impuestos/declaracion'
 
 // El 303 de un autónomo mete en el trimestre lo que no se declaró en los ya presentados (como ERP10): la pantalla lo
 // parte en dos sumandos que dan la casilla (regla 9).
