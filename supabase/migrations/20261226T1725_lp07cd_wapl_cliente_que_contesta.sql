@@ -6,6 +6,7 @@
 -- AÑADE una función y dos disparadores; CAMBIA una función, con su respaldo. No cambia ninguna fila al aplicarla. Nada en el camino del
 -- pedido. Se puede pasar dos veces.
 -- cambia: public._conta_crm_canal_ficha · prueba: supabase/staging/sql/20261226_wapl_plantillas_whatsapp_prueba.sql
+-- cambia: public.conta_crm_canal_mensaje · prueba: supabase/staging/sql/20261226_wapl_plantillas_whatsapp_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261226T1725_lp07cd_wapl_cliente_que_contesta.down.sql
 
 -- «create or replace trigger», sin DROP: no cierra la tabla a quien lee (con DROP chocó en staging con otra prueba). Si está ocupada, espera 20 s.

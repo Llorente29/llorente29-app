@@ -3,10 +3,10 @@
  "medido": "2026-12-26T17:00Z",
  "tanda": {
   "supabase/migrations/20261226T1720_lp07cd_wapl_plantillas_whatsapp.sql": "5e2e4e75f92c5940090895a8eb6cbb8f",
-  "supabase/migrations/20261226T1725_lp07cd_wapl_cliente_que_contesta.sql": "b8bd09865994182cfe657912967d3b1a"
+  "supabase/migrations/20261226T1725_lp07cd_wapl_cliente_que_contesta.sql": "8767c3350e8cb0bdf4b4394899b78ad3"
  },
  "contexto": {
-  "tablas": [],
+  "tablas": ["public.conta_crm_canal_mensaje"],
   "funciones": [
    "public._conta_crm_canal_ficha(uuid,text,text,text)"
   ],
