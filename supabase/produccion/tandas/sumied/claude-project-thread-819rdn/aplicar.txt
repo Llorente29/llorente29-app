@@ -1,0 +1,8 @@
+# REP1 · Pagos que no cerraban su recibo devuelto. Rama claude/project-thread-819rdn. Se ensaya y se aplica desde main, antes de fusionar.
+#   1900  AÑADE una tabla (cuotas que no se deben) y una función de lectura; CAMBIA dos con su respaldo. No cambia ninguna cifra.
+#   1910  DATOS de QBO, con el sí de Julio (26/12): 18 cuotas ya pagadas (2.226,40 €) y 2 que no se deben (48,40 €) dejan de contar como deuda.
+#         Para sin tocar nada si alguna no está como se midió. Ni facturas, ni asientos, ni GoCardless, ni avisos.
+#   Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-819rdn.sql
+supabase/migrations/20261226T1900_819rdn_rep1_reparto_no_se_rehace.sql
+supabase/migrations/20261226T1910_819rdn_rep1_deudas_pagadas.sql

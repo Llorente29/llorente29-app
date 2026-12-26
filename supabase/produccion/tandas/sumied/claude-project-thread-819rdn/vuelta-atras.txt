@@ -1,0 +1,4 @@
+# REP1 · la vuelta atrás: primero los datos y después las funciones.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-819rdn.sql
+supabase/vuelta-atras/20261226T1910_819rdn_rep1_deudas_pagadas.down.sql
+supabase/vuelta-atras/20261226T1900_819rdn_rep1_reparto_no_se_rehace.down.sql

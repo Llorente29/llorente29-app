@@ -74,7 +74,8 @@ export interface CuotaDevuelta {
   cent: number
   motivo: string | null
   /** Pagada con certeza por esta vía, atada a ESTA cuota (A19b: también un cargo nuevo de GoCardless por ella). */
-  pagadoPor: 'otra_via' | 'banco' | 'gocardless' | null
+  /** «no_se_debe» (REP1): una persona dijo que esa cuota no se debe (un trabajador ya de baja): no es un pago, pero no es deuda. */
+  pagadoPor: 'otra_via' | 'banco' | 'gocardless' | 'no_se_debe' | null
   pagadoEl: string | null
   /** El correo de su ficha, si vale. */
   correo: string | null
@@ -147,6 +148,7 @@ export function clasificar(cuotas: readonly CuotaDevuelta[], sinCuota: readonly 
     }
     if (cobradaEnGoCardless(c.estadoGc)) return { ...comun, recargoCent: 0, situacion: 'pagado' as const, debeCent: 0, porque: 'GoCardless lo ha cobrado después (el mismo cargo).' }
     if (!clase) return { ...comun, recargoCent: 0, situacion: 'fuera' as const, debeCent: 0, porque: `En GoCardless ya no está devuelto (está «${c.estadoGc}»).` }
+    if (c.pagadoPor === 'no_se_debe') return { ...comun, situacion: 'pagado' as const, debeCent: 0, porque: 'No se debe: la quitó el despacho.' }
     if (c.pagadoPor) {
       return { ...comun, situacion: 'pagado' as const, debeCent: 0, porque: `Pagado por ${VIA_EN_PALABRAS[c.pagadoPor]}${c.pagadoEl ? ` el ${ddmm(c.pagadoEl)}` : ''}: no se le reclama.` }
     }

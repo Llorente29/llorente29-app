@@ -82,7 +82,7 @@ export interface CargaDe { usuario: string; hoy: number; atrasado: number; masAn
 const deQuien = (c: FilaBandeja) => c.responsable ?? c.ficha_responsable
 
 /** Una fila por persona que tiene algo, la más cargada de atrasos primero. Y lo que no lleva nadie. */
-export function porPersona(x: { tareas: readonly TareaFila[]; mensajes: readonly FilaBandeja[] }, ahora: Date = new Date()): { personas: CargaDe[]; sinNadie: { tareas: number; mensajes: number } } {
+export function porPersona(x: { tareas: readonly TareaFila[]; mensajes: readonly FilaBandeja[] }, ahora: Date = new Date()): { personas: CargaDe[]; sinNadie: { tareas: number; mensajes: number; hoy: number; atrasado: number } } {
   const grupos = new Map<string, { tareas: TareaFila[]; mensajes: FilaBandeja[] }>()
   const grupo = (u: string) => { let g = grupos.get(u); if (!g) grupos.set(u, g = { tareas: [], mensajes: [] }); return g }
   const suelto = { tareas: [] as TareaFila[], mensajes: [] as FilaBandeja[] }
@@ -95,7 +95,7 @@ export function porPersona(x: { tareas: readonly TareaFila[]; mensajes: readonly
   }).sort((a, b) => b.atrasado - a.atrasado || b.hoy - a.hoy)
   const s = seccionar(suelto, ahora)
   const n = (clase: FilaHoy['clase']) => [...s.hoy, ...s.atrasado].filter((f) => f.clase === clase).length
-  return { personas, sinNadie: { tareas: n('tarea'), mensajes: n('mensaje') } }
+  return { personas, sinNadie: { tareas: n('tarea'), mensajes: n('mensaje'), hoy: s.hoy.length, atrasado: s.atrasado.length } }
 }
 
 /** Mis tareas de los próximos siete días, desde mañana. */

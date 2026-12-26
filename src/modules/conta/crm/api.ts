@@ -4,6 +4,7 @@
 // hooks de React Query están en useCrm.ts. Todo pasa por la RLS de quien llama (sus permisos de CRM), y las
 // funciones que escriben dejan su rastro en el historial con el origen que se les pasa.
 import { rpc, tabla } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { conMotivoSiSuspendido } from '@/modules/conta/crm/suspension/pedirMotivo'
 import type { Actividad, Ficha, Paso, Regla } from '@/modules/conta/crm/modelo'
 
@@ -52,10 +53,11 @@ export const leerAtributos = (cuenta: string, objeto: string) =>
 
 /** Las tarjetas vivas de un embudo (el índice conta_crm_registro_embudo_idx: 20 ms con 5.000 en la base). */
 export const leerFichasDelEmbudo = (cuenta: string, embudo: string) =>
-  filas<Ficha>(tabla('conta_crm_registro')
+  // Por páginas: 4 embudos pasan de 1.000 fichas (el mayor, 3.074) y la base corta en 1.000 sin avisar.
+  leerTodas<Ficha>((a, z) => tabla('conta_crm_registro')
     .select('id, objeto_id, embudo_id, paso_id, titulo, responsable_id, telefono, correo, importe, datos, paso_desde, ultima_actividad_at')
     .eq('account_id', cuenta).eq('embudo_id', embudo).is('archivado_at', null)
-    .order('paso_desde', { ascending: false }).limit(5000), 'Las fichas')
+    .order('paso_desde', { ascending: false }).order('id').range(a, z), 'Las fichas')
 
 export const leerHistorial = (registro: string) =>
   filas<Actividad>(tabla('conta_crm_actividad').select('id, registro_id, tipo, datos, origen, autor_id, regla_id, at')
