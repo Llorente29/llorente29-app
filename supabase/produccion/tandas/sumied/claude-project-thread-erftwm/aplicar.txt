@@ -1,0 +1,9 @@
+# TRR1 · El trabajo que se repite en cada cliente, creado solo (Julio, 26/12). Rama claude/project-thread-erftwm.
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
+#
+#   2200  AÑADE tres tablas vacías, sus funciones, un reloj diario y un disparador (al marcar un modelo como presentado, su tarea se cierra).
+#   2205  las apunta en la lista de permisos del módulo del CRM.
+#   No crea ninguna tarea ni cambia ninguna fila: todo nace vacío y en «propone». Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-erftwm.sql
+supabase/migrations/20261226T2200_erftwm_trabajo_que_se_repite.sql
+supabase/migrations/20261226T2205_erftwm_trabajo_en_su_modulo.sql

@@ -1,14 +1,12 @@
 {
- "_que": "PAP2 · el PDF de las compras en ERP10. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T18:25Z",
+ "_que": "Frango · Just Eat de noviembre. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T21:00Z",
  "tanda": {
-  "supabase/migrations/20261226T2100_w8i3b8_pdf_de_las_compras_a_erp10.sql": "e5b070180b9c709b58cf71be08cff296"
+  "supabase/migrations/20261226T2300_w8i3b8_frango_just_eat_noviembre.sql": "33fb7889260ee5a917b3d7e29bf1c030"
  },
  "contexto": {
   "tablas": [],
-  "funciones": [
-   "public.conta_erp10_pdf_pendientes(integer)"
-  ],
+  "funciones": [],
   "filas": {},
   "otras": {},
   "camino": {

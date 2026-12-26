@@ -59,3 +59,13 @@ export function textoParaPantalla(donde: string, e: ErrorDeBase, deSiempre: stri
 export function conLaMarca(texto: string, nombre: string = MARCA.nombre): string {
   return nombre === 'Folvy' ? texto : texto.replace(/\bFolvy\b/g, nombre)
 }
+
+/**
+ * Lo que ERP10 contesta mal («ERP10 contesta 400 al leer /api/apuntes.») dicho como lo diría quien lo usa: de quién es el fallo y qué hacer.
+ * Lo que no tiene esa forma se deja tal cual.
+ */
+export function textoDeErp10(mensaje: string): string {
+  const m = /ERP10 contesta (\d{3}) al leer \/api\/[\w/-]+/i.exec(mensaje)
+  if (!m) return mensaje
+  return `ERP10 ha rechazado esta lectura (error ${m[1]}). No es un fallo de tus datos: vuelve a intentarlo en unos minutos y, si sigue igual, avísanos.`
+}

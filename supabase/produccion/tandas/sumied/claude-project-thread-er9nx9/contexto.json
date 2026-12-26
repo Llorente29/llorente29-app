@@ -1,10 +1,9 @@
 {
- "_que": "conta_primer_dia_abierto salta de mes en mes en vez de día a día (484 ms a 0 ms en una fecha cerrada); mismo resultado. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "_que": "Siete índices parciales por party_id: la Bandeja del CRM pasa de 40 s a décimas. Solo añade. Nada en el camino del pedido.",
  "medido": "2026-12-26T19:30Z",
  "tanda": {
-  "supabase/migrations/20261226T1850_er9nx9_primer_dia_abierto_a_saltos.sql": "f4d190e50f0ab7b64dfcd689fc4deaa9",
-  "supabase/migrations/20261226T1930_er9nx9_x36_relacion_una_vez.sql": "c25ba40d5b41bd39778a6888a65da487",
-  "supabase/migrations/20261226T1945_er9nx9_x36_relacion_limpiar.sql": "9bf8e0aa4876931b8b7ee66be5a763d3"
+  "supabase/migrations/20261226T2030_er9nx9_indices_party_contabilidad.sql": "ab183f30cbb3a147b8d9fd21c7e99507",
+  "supabase/migrations/20261226T2035_er9nx9_indice_party_journal_line.sql": "f745c0681acb38873f8c41117939e41c"
  },
  "contexto": {
   "tablas": [],

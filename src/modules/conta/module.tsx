@@ -137,6 +137,7 @@ const CrmEmbudosPage = aparte(() => import('@/modules/conta/crm/embudos/EmbudosP
 const IrAlEmbudo = aparte(() => import('@/modules/conta/crm/embudos/IrAlEmbudo'))
 const CrmCopiaBitrixPage = aparte(() => import('@/modules/conta/crm/copia/CopiaPage'))
 const CrmRepartoPage = aparte(() => import('@/modules/conta/crm/reparto/RepartoPage'))
+const CrmDocumentosPedidosPage = aparte(() => import('@/modules/conta/crm/documentosPedidos/DocumentosPedidosPage'))
 const CrmPlantillasPage = aparte(() => import('@/modules/conta/crm/plantillas/PlantillasPage'))
 const AgentesPage = aparte(() => import('@/modules/conta/crm/agentes/AgentesPage'))
 const CrmTareasPage = aparte(() => import('@/modules/conta/crm/tareas/TareasPage'))
@@ -431,6 +432,8 @@ export const contaModule: ModuleDefinition = {
     { path: 'crm/copia-bitrix', element: enCrm(<CrmCopiaBitrixPage />) },
     { path: 'crm/responsables-bitrix', element: enCrm(<CrmRepartoPage />) },
     { path: 'crm/plantillas', element: enCrm(<CrmPlantillasPage />) },
+    // RECL1 · Lo pedido a los clientes y los recordatorios que lo reclaman.
+    { path: 'crm/documentos', element: enCrm(<CrmDocumentosPedidosPage />) },
     // IAN4 · Agentes: preguntar lo que sea del despacho y pedir informes.
     { path: 'crm/agentes', element: enCrm(<AgentesPage />) },
     { path: 'crm/tareas', element: enCrm(<CrmTareasPage />) },

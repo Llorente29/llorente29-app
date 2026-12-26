@@ -722,6 +722,11 @@ verify_jwt = false
 [functions.conta-renta-papeles]
 verify_jwt = false
 
+# RECL1 (26/12) conta-crm-papeles · El enlace con el que un cliente sube los documentos que se le han pedido. No tiene cuenta: la función comprueba en
+# cada petición la llave del enlace. No manda nada a nadie y no enseña ningún documento.
+[functions.conta-crm-papeles]
+verify_jwt = false
+
 # ALTA (26/12) conta-identificacion · El enlace con el que un cliente nuevo dice quién es y sube su documento (Ley 10/2010). No tiene cuenta: la
 # función comprueba en cada petición la llave del enlace, que se cierra al enviarlo. No manda nada a nadie.
 [functions.conta-identificacion]

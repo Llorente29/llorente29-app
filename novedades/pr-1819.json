@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1819-1",
+  "pr": 1819,
+  "fecha": "2026-12-26T21:32:47Z",
+  "producto": "sumied",
+  "apartado": "Salida a ERP10",
+  "frase": "cuando ERP10 rechaza una lectura, el aviso dice de quién es el fallo y qué hacer, en vez de un código y una ruta técnica.",
+  "ruta": null
+ }
+]

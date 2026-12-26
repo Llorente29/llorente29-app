@@ -1989,6 +1989,16 @@
   "pestana": "Nexo · Tareas"
  },
  {
+  "id": "crm.documentosPedidos",
+  "etiqueta": "Documentos pedidos",
+  "icono": "clientes",
+  "ruta": "crm/documentos",
+  "prefijos": [
+   "crm/documentos"
+  ],
+  "pestana": "Nexo · Documentos pedidos"
+ },
+ {
   "id": "crm.embudos",
   "etiqueta": "Embudos",
   "icono": "clientes",

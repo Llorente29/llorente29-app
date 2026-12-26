@@ -1,0 +1,4 @@
+# RECL1 · la vuelta atrás: las dos funciones de antes, sin la pasada y sin las tablas nuevas.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-unymtp.sql
+supabase/vuelta-atras/20261226T2205_unymtp_recl1_la_tarea_espera.down.sql
+supabase/vuelta-atras/20261226T2200_unymtp_recl1_papeles_que_se_reclaman.down.sql

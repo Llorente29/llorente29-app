@@ -1,2 +1,2 @@
-# PAP2 · El PDF de las compras que entraron en ERP10 sin él. En ROLLBACK, con su prueba (la migración entra dentro).
-supabase/staging/sql/20261226_w8i3b8_pdf_de_las_compras_prueba.sql
+# Frango · 2 facturas de Just Eat de noviembre. En ROLLBACK, con su prueba (la migración entra dentro).
+supabase/staging/sql/20261226_w8i3b8_frango_just_eat_prueba.sql

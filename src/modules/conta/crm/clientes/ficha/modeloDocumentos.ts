@@ -159,10 +159,11 @@ export function proximoLunes(hoy: string): string {
   return d.toISOString().slice(0, 10)
 }
 
+/** Donde dice {enlace}, la base pone el del cliente para subirlos (conta_crm_papeles_pedir). */
 export function textoPeticion(cliente: string, nombres: readonly string[]): { asunto: string; texto: string } {
   const lista = nombres.map((n) => `· ${n}`).join('\n')
   return {
     asunto: nombres.length === 1 ? `Nos falta un documento: ${nombres[0]}` : `Nos faltan ${nombres.length} documentos`,
-    texto: `Hola, ${cliente}:\n\nPara tener tu expediente al día nos ${nombres.length === 1 ? 'falta' : 'faltan'}:\n\n${lista}\n\nPuedes contestar a este correo con ${nombres.length === 1 ? 'el documento adjunto' : 'los documentos adjuntos'}.\n\nGracias.`,
+    texto: `Hola, ${cliente}:\n\nPara tener tu expediente al día nos ${nombres.length === 1 ? 'falta' : 'faltan'}:\n\n${lista}\n\nPuedes ${nombres.length === 1 ? 'subirlo' : 'subirlos'} desde aquí, sin contraseña:\n\n{enlace}\n\nO contesta a este correo con ${nombres.length === 1 ? 'el documento adjunto' : 'los documentos adjuntos'}.\n\nGracias.`,
   }
 }

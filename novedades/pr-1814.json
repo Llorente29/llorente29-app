@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1814-1",
+  "pr": 1814,
+  "fecha": "2026-12-26T21:10:12Z",
+  "producto": "sumied",
+  "apartado": "Hoy del despacho",
+  "frase": "mientras lee, dice cuántos clientes lleva («140 de 366») y no da ninguna cifra ni «nada pendiente» hasta haberlos leído todos.",
+  "ruta": null
+ },
+ {
+  "id": "1814-2",
+  "pr": 1814,
+  "fecha": "2026-12-26T21:10:12Z",
+  "producto": "sumied",
+  "apartado": "Semáforo de autónomos",
+  "frase": "los textos internos pasan a lenguaje claro («falta el criterio de caja») y la tabla explica por qué las filas suman 62 y los autónomos son 63.",
+  "ruta": null
+ },
+ {
+  "id": "1814-3",
+  "pr": 1814,
+  "fecha": "2026-12-26T21:10:12Z",
+  "producto": "sumied",
+  "apartado": "Bandeja del CRM",
+  "frase": "deja de tardar 40 s en abrirse (tarda décimas) y por tanto de caerse con «tardando más de lo normal».",
+  "ruta": null
+ }
+]

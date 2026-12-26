@@ -181,6 +181,7 @@ export const AREAS: readonly Area[] = [
       { id: 'whatsapp', nombre: 'WhatsApp', icono: MessageCircle, ruta: 'crm?canal=whatsapp' },
       { id: 'chatEquipo', nombre: 'Chat del equipo', icono: Users, ruta: 'crm/chat' },
       { id: 'tareas', nombre: 'Tareas', icono: ListTodo, ruta: 'crm/tareas' },
+      { id: 'papelesPedidos', nombre: 'Documentos pedidos', icono: FileClock, ruta: 'crm/documentos' },
       { id: 'plantillas', nombre: 'Plantillas', icono: LayoutTemplate, ruta: 'crm/plantillas' },
       { id: 'agentes', nombre: 'Agentes', icono: Bot, ruta: 'crm/agentes' },
     ] },

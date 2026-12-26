@@ -48,12 +48,16 @@ import * as XLSX from "npm:xlsx@0.18.5";
 import { corsHeaders } from "../_shared/cors.ts";
 import { jsPDF } from "npm:jspdf@4.2.1";
 import { nombrePdfCorreo, pdfDelCorreo, type PdfMinimo } from "../_shared/correoPdf.ts";
+import { trozos } from "../_shared/liquidacionUber.ts";
 import { falloDeLlamada, type ClaseFallo } from "../_shared/lecturaFallo.ts";
 import { cuentaDelAviso, parejaDelCorreo, parejasResend, ponerPapelesDelCorreo, recibirCorreo, releerCorreos, resumenPapeles, resumenReleidos, type AdjuntoResend, type ClaseDireccion, type CorreoResend, type PapelPuesto, type ParejaResend, type PuertoEntrada, type QueEs, type Releido, type Sobre } from "../_shared/facturasEntrada.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const ANON = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
+// PAP3 · Lo que pide el propio servidor, sin persona: con el secreto de los crons.
+const CRON = Deno.env.get("CRON_SECRET") ?? "";
+const esServidor = (req: Request) => CRON !== "" && req.headers.get("x-cron-secret") === CRON;
 // E01 · Las cuentas de Resend configuradas (solo las parejas completas).
 const PAREJAS = parejasResend({
   folvy: { secreto: Deno.env.get("RESEND_FACTURAS_WEBHOOK_SECRET"), clave: Deno.env.get("RESEND_API_KEY") },
@@ -256,16 +260,27 @@ async function porCuenta(sb: any, ids: string[]): Promise<Map<ParejaResend | nul
 // persona (no del aviso de Resend). La base dice qué correos de la empresa puede volver a leer
 // (conta_correo_releer_lista: administración o encargado; los de un remitente, como
 // mucho 60). Cada uno se pide otra vez a Resend y pasa por el camino de siempre.
+// JEN1 (26/12) · También el servidor (x-cron-secret), sin persona: solo los correos que se le digan de esa empresa, como mucho 20.
 async function releer(req: Request): Promise<Response> {
+  const servidor = esServidor(req);
   const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!jwt) return json(401, { error: "Falta la sesión." });
+  if (!servidor && !jwt) return json(401, { error: "Falta la sesión." });
   let b: { company_id?: string; email_ids?: string[]; remitente?: string };
   try { b = await req.json(); } catch { return json(400, { error: "cuerpo no es JSON" }); }
-  const comoPersona = createClient(SUPABASE_URL, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
-  const { data: ids, error } = await comoPersona.rpc("conta_correo_releer_lista", { p_company: b.company_id ?? null, p_email_ids: b.email_ids ?? null, p_remitente: b.remitente ?? null });
-  if (error) return json(error.code === "42501" ? 403 : 400, { error: error.message });
   const sb = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
-  const lista = (ids as string[] | null) ?? [];
+  let lista: string[];
+  if (servidor) {
+    const pedidos = Array.isArray(b.email_ids) ? b.email_ids.slice(0, 20) : [];
+    if (!b.company_id || !pedidos.length) return json(400, { error: "Di la empresa y sus correos." });
+    const { data, error } = await sb.from("inbound_email_log").select("email_id").eq("company_id", b.company_id).neq("outcome", "confirmacion").in("email_id", pedidos).order("received_at");
+    if (error) return json(400, { error: error.message });
+    lista = [...new Set((data as { email_id: string }[]).map((x) => x.email_id))];
+  } else {
+    const comoPersona = createClient(SUPABASE_URL, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
+    const { data: ids, error } = await comoPersona.rpc("conta_correo_releer_lista", { p_company: b.company_id ?? null, p_email_ids: b.email_ids ?? null, p_remitente: b.remitente ?? null });
+    if (error) return json(error.code === "42501" ? 403 : 400, { error: error.message });
+    lista = (ids as string[] | null) ?? [];
+  }
   // E01 · Cada correo, a la cuenta de Resend por la que entró.
   const rs: Releido[] = [];
   for (const [pareja, grupo] of await porCuenta(sb, lista)) {
@@ -280,13 +295,17 @@ async function releer(req: Request): Promise<Response> {
 // Correo de facturas, con la sesión de la persona. La base dice cuáles (conta_correo_papeles_que_faltan:
 // administración o encargado; solo las que entraron por correo como liquidación y siguen sin papel).
 // Cada correo se pide otra vez a Resend; solo se pone el PDF, nada más.
+// PAP3 (26/12) · También el servidor (x-cron-secret), sin persona: la misma lista, sin mirar permisos.
 async function papeles(req: Request): Promise<Response> {
+  const servidor = esServidor(req);
   const jwt = (req.headers.get("authorization") ?? "").replace(/^Bearer\s+/i, "");
-  if (!jwt) return json(401, { error: "Falta la sesión." });
+  if (!servidor && !jwt) return json(401, { error: "Falta la sesión." });
   let b: { company_id?: string };
   try { b = await req.json(); } catch { return json(400, { error: "cuerpo no es JSON" }); }
-  const comoPersona = createClient(SUPABASE_URL, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
-  const { data, error } = await comoPersona.rpc("conta_correo_papeles_que_faltan", { p_company: b.company_id ?? null });
+  const quien = servidor
+    ? createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } })
+    : createClient(SUPABASE_URL, ANON, { auth: { persistSession: false }, global: { headers: { Authorization: `Bearer ${jwt}` } } });
+  const { data, error } = await quien.rpc(servidor ? "_conta_correo_papeles_que_faltan" : "conta_correo_papeles_que_faltan", { p_company: b.company_id ?? null });
   if (error) return json(error.code === "42501" ? 403 : 400, { error: error.message });
   const filas = (data as { email_id: string; factura_id: string; numero: string | null; account_id: string }[] | null) ?? [];
   const sb = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
@@ -303,6 +322,27 @@ async function papeles(req: Request): Promise<Response> {
   return json(200, { texto: resumenPapeles(rs), facturas: rs });
 }
 
+// PAP3 · Solo el servidor (POST ?texto=1, con x-cron-secret): lo que dice un correo que entró y del que no salió nada, en trozos,
+// como lo ve el lector. Para saber por qué no se leyó. No registra ni cambia nada.
+async function textoDeCorreos(req: Request): Promise<Response> {
+  if (!esServidor(req)) return json(401, { error: "No." });
+  let b: { email_ids?: unknown };
+  try { b = await req.json(); } catch { return json(400, { error: "cuerpo no es JSON" }); }
+  const ids = Array.isArray(b.email_ids) ? b.email_ids.filter((x): x is string => typeof x === "string").slice(0, 5) : [];
+  const sb = createClient(SUPABASE_URL, SERVICIO, { auth: { persistSession: false } });
+  const correos: { email_id: string; estado: string; trozos?: string[] }[] = [];
+  for (const [pareja, grupo] of await porCuenta(sb, ids)) {
+    for (const id of grupo) {
+      if (!pareja) { correos.push({ email_id: id, estado: SIN_CUENTA }); continue; }
+      try {
+        const c = await pedirA(pareja)(id);
+        correos.push(c ? { email_id: id, estado: "leido", trozos: trozos(c) } : { email_id: id, estado: "ya_no_esta" });
+      } catch (x) { correos.push({ email_id: id, estado: x instanceof Error ? x.message : String(x) }); }
+    }
+  }
+  return json(200, { correos });
+}
+
 Deno.serve(async (req) => {
   // S01j · «Volver a leer» llega de la pantalla (?releer=1), con su CORS; el aviso de Resend, sin él.
   // S01p·20 · 1b · Y «Poner el PDF…» (?pdfs=1), igual.
@@ -312,6 +352,7 @@ Deno.serve(async (req) => {
   if (req.method !== "POST") return json(405, { error: "usa POST" });
   // E01 · Basta una cuenta de Resend completa (secreto y clave), no las dos.
   if (!PAREJAS.length || !SERVICIO) return json(500, { error: "falta configurar una cuenta de Resend (el secreto del webhook y su clave) o la clave de servicio" });
+  if (new URL(req.url).searchParams.get("texto") === "1") return await textoDeCorreos(req);
   if (esReleer) {
     const r = esPapeles ? await papeles(req) : await releer(req);
     return new Response(r.body, { status: r.status, headers: { ...corsHeaders, "Content-Type": "application/json" } });

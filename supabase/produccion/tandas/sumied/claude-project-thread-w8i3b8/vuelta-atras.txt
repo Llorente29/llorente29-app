@@ -1,3 +1,2 @@
-# PAP2 · la vuelta atrás: solo se reponen los PDF de las emitidas, como antes.
-cuenta: scripts/conta/produccion/cuentas/pdf-compras-w8i3b8.sql
-supabase/vuelta-atras/20261226T2100_w8i3b8_pdf_de_las_compras_a_erp10.down.sql
+# Frango · Just Eat de noviembre: sin vuelta atrás, a propósito (ver aplicar.txt).
+cuenta: scripts/conta/produccion/cuentas/frango-justeat-w8i3b8.sql

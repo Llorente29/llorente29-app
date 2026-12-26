@@ -37,7 +37,7 @@ export function AltaBloque({ cuenta, activos }: { cuenta: string; activos: reado
   // Lo marcado que deja de poder marcarse (ya está dentro, apartado…) deja de contar.
   const candidatos = useMemo(() => lista.filter((e) => !e.aplazado && !e.porQueNo && marcados.has(e.fila.fila.codigo)).map((e) => e.fila), [lista, marcados])
   const abierto = hayLoteAbierto(lotes.data ?? [])
-  const nombresPorCodigo = useMemo(() => new Map(activos.map((x) => [x.fila.codigo, x.fila.nombre ?? '(sin nombre)'])), [activos])
+  const nombresPorCodigo = useMemo(() => new Map(activos.map((x) => [x.fila.codigo, x.fila.nombre ?? '(sin nombre: aún sin leer de ERP10)'])), [activos])
 
   const crear = useMutation({
     mutationFn: (a: { items: { codigo: string; regimen: string }[]; texto: string }) => api.crearLote(cuenta, a.items, a.texto),
@@ -117,7 +117,7 @@ function Elegir({ lista, marcados, alMarcar, ocupado, alAplazar }: {
               <tr key={c} data-testid={`alta-elegir-${c}`}>
                 {!despues && <td><input type="checkbox" aria-label={`Dar de alta ${c}`} disabled={!!e.porQueNo} checked={!e.porQueNo && marcados.has(c)} onChange={() => alternar(c)} /></td>}
                 <td>{c}</td>
-                <td>{e.fila.fila.nombre ?? '(sin nombre)'}</td>
+                <td>{e.fila.fila.nombre ?? '(sin nombre: aún sin leer de ERP10)'}</td>
                 <td>{e.facturas || '—'}</td>
                 <td>{e.porQueNo || porMirar(e.fila) || '—'}</td>
                 <td><button type="button" className={clasesBoton({ variante: 'enlace' })} disabled={ocupado} onClick={() => alAplazar(c, !despues)}>{despues ? 'Devolver a la lista' : 'Para mirar después'}</button></td>
@@ -158,7 +158,7 @@ function DialogoConfirmar({ candidatos, ocupado, alCerrar, alConfirmar }: {
               {candidatos.map((c) => (
                 <tr key={c.fila.codigo}>
                   <td>{c.fila.codigo}</td>
-                  <td>{c.fila.nombre ?? '(sin nombre)'}</td>
+                  <td>{c.fila.nombre ?? '(sin nombre: aún sin leer de ERP10)'}</td>
                   <td>{NOMBRE_TRAMO[c.fila.lectura?.actividad?.tramo ?? -1] ?? '—'}</td>
                   <td>
                     <select className="s-sem-campo" aria-label={`Modalidad de ${c.fila.codigo}`} value={reg[c.fila.codigo] ?? ''}

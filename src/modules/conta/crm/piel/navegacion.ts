@@ -8,7 +8,7 @@
 import { PAGINAS_CRM_EN_MENU, type PaginaCrm } from '@/modules/conta/crm/menu'
 
 export type ColorCrm = 'azul' | 'verde' | 'violeta' | 'ambar' | 'rosa' | 'turquesa' | 'gris' | 'oliva' | 'indigo' | 'ladrillo' | 'cobre' | 'ciruela' | 'pino' | 'marron'
-export type IconoCrm = 'hoy' | 'clientes' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat' | 'embudos' | 'reparto' | 'plantillas' | 'indicadores' | 'agentes'
+export type IconoCrm = 'hoy' | 'clientes' | 'bandeja' | 'tareas' | 'fichas' | 'informes' | 'equipo' | 'copia' | 'chat' | 'embudos' | 'reparto' | 'plantillas' | 'indicadores' | 'agentes' | 'pedidos'
 
 /** El color y el icono de cada pantalla, por su id en PAGINAS_CRM. */
 export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }> = {
@@ -17,6 +17,8 @@ export const ASPECTO_PAGINA: Record<string, { color: ColorCrm; icono: IconoCrm }
   clientes: { color: 'oliva', icono: 'clientes' },
   bandeja: { color: 'azul', icono: 'bandeja' },
   tareas: { color: 'verde', icono: 'tareas' },
+  // RECL1 · Documentos pedidos: marrón (lo dejó libre Constituciones al pasar a Embudos).
+  documentosPedidos: { color: 'marron', icono: 'pedidos' },
   // CRM20 · El chat, en violeta (la pantalla de prueba del motor, también violeta, no sale en el menú).
   chat: { color: 'violeta', icono: 'chat' },
   motor: { color: 'violeta', icono: 'fichas' },

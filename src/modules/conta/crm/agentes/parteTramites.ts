@@ -2,10 +2,11 @@
 //
 // GIL1 · El parte de trámites y tareas de Gil, sin navegador ni base: de lo que lee conta_crm_agente_tramites_base salen los lotes para aprobar
 // y lo que necesita a una persona. No usa IA. Nadie se esconde (regla 7). Núcleo puro.
+import type { Falta } from '@/modules/conta/crm/documentosPedidos/modelo'
 import { ddmm } from '@/modules/conta/facturacion/recibos/modelo'
 
 interface TareaSuelta { id: string; titulo: string; vence: string | null; party_id: string | null; cliente: string | null; para: string | null; para_nombre: string | null }
-export interface Papeles { id: string; party_id: string; cliente: string; pedido_el: string; para: string; requeridos: string[] }
+export interface Papeles { id: string; party_id: string; cliente: string; pedido_el: string; para: string; requeridos: string[]; /** RECL1 · Lo que falta ahora mismo, también lo que no está en la lista del despacho. */ faltan?: Falta[] }
 export interface Parado { id: string; titulo: string; paso: string; dias: number; limite: number; party_id: string | null; cliente: string | null; para: string | null; para_nombre: string | null }
 export interface BaseTramites {
   sin_repartir: TareaSuelta[]; ausentes: (TareaSuelta & { de: string; hasta: string })[]; papeles: Papeles[]; parados: Parado[]

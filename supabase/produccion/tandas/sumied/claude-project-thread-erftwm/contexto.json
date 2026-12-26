@@ -1,0 +1,22 @@
+{
+ "_que": "TRR1 · el trabajo que se repite. Añade tres tablas vacías, sus funciones, un reloj diario y un disparador nuevo en conta_crm_cliente_modelo_periodo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T18:00Z",
+ "tanda": {
+  "supabase/migrations/20261226T2200_erftwm_trabajo_que_se_repite.sql": "86eb4eb7420bf1497d845eed357cf39a",
+  "supabase/migrations/20261226T2205_erftwm_trabajo_en_su_modulo.sql": "1899aee885b69e8bfc8b1bef2c00829d"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_cliente_modelo_periodo"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

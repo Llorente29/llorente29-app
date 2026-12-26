@@ -2,7 +2,7 @@
 //
 // FD14 · Documentos de la ficha. Funciones y bucket comprobados contra supabase/migrations/20261217T2113_fd14_documentos.sql
 // (regla 40): conta_crm_documentos_cliente, conta_crm_documento_guardar, conta_crm_documento_archivar,
-// conta_crm_documentos_pedir, conta_crm_documentos_de_mensaje, conta_crm_documentos_de_serie,
+// conta_crm_documentos_de_mensaje, conta_crm_documentos_de_serie,
 // conta_crm_documento_requerido_guardar; bucket privado «conta-crm» (CRM05). Todo con la cuenta (regla 9).
 import { supabase } from '@/lib/supabase'
 import { hayBase, rpc } from '@/modules/conta/services/bd'
@@ -31,11 +31,6 @@ export async function subirDocumento(cuenta: string, party: string, archivo: Blo
 
 export const archivarDocumento = (id: string, archivar = true) =>
   rpc<string>('conta_crm_documento_archivar', { p_archivo: id, p_archivar: archivar })
-
-export const pedirDocumentos = (cuenta: string, party: string, requeridos: string[], asunto: string, texto: string, recordar: string) =>
-  rpc<{ id: string; texto: string; para: string; pedidos: number }>('conta_crm_documentos_pedir', {
-    p_cuenta: cuenta, p_party: party, p_requeridos: requeridos, p_asunto: asunto, p_texto: texto, p_recordar: recordar,
-  })
 
 export interface DestinoMensaje { party_id: string | null; nombre?: string; requeridos?: { id: string; nombre: string; estado: EstadoDocumento }[] }
 export const destinoDeMensaje = (cuenta: string, mensaje: string) =>
