@@ -190,7 +190,7 @@ describe('A30 · la primera ISP sale sola y se comprueba en el paso 3 antes de l
 
 describe('A30b · la prueba de la ISP vuelve a empezar con la forma nueva (ProrrataIva)', () => {
   // Una base de mentira: cada tabla devuelve lo suyo y apunta los filtros de conta_erp10_envio.
-  const base = (envios: { entry_id: string; creado_en: string }[], igualados: { igualado_en: string }[]) => {
+  const base = (envios: { entry_id: string; creado_en: string; por_mirar?: string | null; asiento_visto_en?: string | null }[], igualados: { igualado_en: string }[]) => {
     const filtros: { gte?: [string, string] } = {}
     const tabla = (t: string) => {
       let rows: Record<string, unknown>[] = t === 'conta_erp10_salida_empresa' ? [{ desde: null }]
@@ -224,5 +224,12 @@ describe('A30b · la prueba de la ISP vuelve a empezar con la forma nueva (Prorr
     const { db, filtros } = base([{ entry_id: 'e-418', creado_en: '2026-12-05T13:00:00Z' }], [{ igualado_en: '2026-12-05T16:08:00Z' }])
     expect(await subclaseProbada(db, o, 'recibida_retencion')).toEqual({ primera: '2026-12-05T13:00:00Z', igualada: true })
     expect(filtros.gte).toEqual(['creado_en', '1970-01-01T00:00:00Z'])
+  })
+  it('FRC1 · con el asiento visto en ERP10 no hace falta igualar; con uno mal, sí, y después de ese', async () => {
+    const buena = { entry_id: 'e-418', creado_en: '2026-12-26T10:00:00Z', asiento_visto_en: '2026-12-26T10:00:05Z' }
+    const mala = { entry_id: 'e-nueva', creado_en: '2026-12-27T10:00:00Z', por_mirar: 'inventado' }
+    expect(await subclaseProbada(base([buena], []).db, o, 'recibida_retencion')).toEqual({ primera: buena.creado_en, igualada: true })
+    expect(await subclaseProbada(base([buena, mala], [{ igualado_en: '2026-12-26T12:00:00Z' }]).db, o, 'recibida_retencion')).toEqual({ primera: buena.creado_en, igualada: false })
+    expect(await subclaseProbada(base([buena, mala], [{ igualado_en: '2026-12-27T12:00:00Z' }]).db, o, 'recibida_retencion')).toEqual({ primera: buena.creado_en, igualada: true })
   })
 })

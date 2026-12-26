@@ -1,0 +1,4 @@
+# FRC1 · la vuelta atrás: los dos envíos, parados como estaban (si no han salido), y la función como estaba (la columna se quita si no la usa ninguno).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fkssnv.sql
+supabase/vuelta-atras/20261226T1310_fkssnv_frc1_frango_soltar_dos.down.sql
+supabase/vuelta-atras/20261226T1300_fkssnv_frc1_asiento_visto_y_fianzas.down.sql

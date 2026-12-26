@@ -1,0 +1,4 @@
+# SOC4 · la 1502 y la 1543 como las dejó el alta, y la función como estaba. Al revés que al aplicar.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
+supabase/vuelta-atras/20261226T1310_d5szpu_soc4_emitidas_1502_1543.down.sql
+supabase/vuelta-atras/20261226T1300_d5szpu_soc4_emitida_sin_iva_al_libro.down.sql
