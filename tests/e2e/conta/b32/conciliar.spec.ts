@@ -22,7 +22,7 @@ import { enCarril, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
 import { escribirNorma43 } from '@/modules/conta/lib/norma43'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -114,10 +114,10 @@ async function cuadraTesoreria(p: ReturnType<Page['locator']>, aviso: ReturnType
 /** Entrar en el núcleo con la gestoría de ejemplo, y abrir una ruta en su pestaña. */
 async function entrar(page: Page, ruta: string, prueba: string) {
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
-  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   await abierta(page, 'Inicio')
   await page.goto(ruta, { timeout: 30_000 })
   const p = zona(page).locator(`[data-prueba="${prueba}"]`)

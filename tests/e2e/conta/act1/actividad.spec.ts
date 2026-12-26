@@ -21,6 +21,7 @@ import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
 import { FRASES, pantallas, siembra } from '../g04/siembra'
+import { elMarco } from '../empresa'
 
 const DIR = 'docs/conta/capturas/act1'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
@@ -63,7 +64,7 @@ function emitidas(Q: string) {
  * al leerlo, se cambia al del núcleo: la pantalla se monta de nuevo y pierde lo que se hubiera elegido (16/12, run 49711042472:
  * el clic en la 2026/1/2 cayó 460 ms antes de «Cuenta cargada» y la ficha volvió a la 2026/3/1). Nada se toca antes de ese cambio.
  */
-const enElNucleo = (page: Page) => expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+const enElNucleo = (page: Page) => expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
 
 async function simular(page: Page, Q: string) {
   const llamadas: { fn: string; cuerpo: Record<string, unknown> }[] = []

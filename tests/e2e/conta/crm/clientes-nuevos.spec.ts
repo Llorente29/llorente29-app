@@ -6,6 +6,7 @@
 // lo que ha hecho (regla 8) y lo guardado sigue ahí al volver. Datos inventados (T11). No se manda nada a nadie.
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { irPorElMenu } from '../menuNuevo'
 
 test('clientes nuevos: crear, apuntar, pasar de paso, verlo en las cuatro vistas y quitar', async ({ page }, info) => {
   test.setTimeout(150_000)
@@ -17,7 +18,7 @@ test('clientes nuevos: crear, apuntar, pasar de paso, verlo en las cuatro vistas
   const aviso = page.locator('.tar-tostada')
 
   await page.goto('/conta/crm/hoy')
-  await page.getByRole('navigation', { name: /^Menú del? / }).getByRole('link', { name: 'Embudos' }).click({ force: true, timeout: 30_000 })
+  await irPorElMenu(page, 'crm', 'embudos')
   await expect(page.getByRole('heading', { name: 'Embudos', level: 1 })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('tab', { name: /^Clientes nuevos/ }).click()
 

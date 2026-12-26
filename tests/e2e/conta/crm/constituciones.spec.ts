@@ -6,6 +6,7 @@
 // al equipo y se quita. Cada botón dice lo que ha hecho (regla 8) y lo guardado sigue ahí al volver. Datos inventados (T11). Capturas en el artefacto.
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { irPorElMenu } from '../menuNuevo'
 
 test('constituciones: abrir, marcar, pasar de paso, apuntar y quitar', async ({ page }, info) => {
   test.setTimeout(150_000)
@@ -18,7 +19,7 @@ test('constituciones: abrir, marcar, pasar de paso, apuntar y quitar', async ({ 
   const aviso = page.locator('.tar-tostada')
 
   await page.goto('/conta/crm/hoy')
-  await page.getByRole('navigation', { name: /^Menú del? / }).getByRole('link', { name: 'Embudos' }).click({ force: true, timeout: 30_000 })
+  await irPorElMenu(page, 'crm', 'embudos')
   await expect(page).toHaveURL(/\/conta\/crm\/embudos/)
   await expect(page.getByRole('heading', { name: 'Embudos', level: 1 })).toBeVisible({ timeout: 30_000 })
   await page.getByRole('tab', { name: /^Constituciones/ }).click()

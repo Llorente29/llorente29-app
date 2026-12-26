@@ -16,7 +16,7 @@ import { CUENTA_A, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { EMPRESA, NUCLEO } from '../k02/comun'
 import { MOTOR_BANCOS } from '../../../../supabase/functions/_shared/bancos/conciliacion'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -55,10 +55,10 @@ async function casadoDe(s: Sesion, p: Preparado, mov: string, f?: Factura): Prom
 async function entrarEnLaEmpresa(page: Page): Promise<Sesion> {
   const s = await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await elegirEmpresa(page, new RegExp(`^${EMPRESA}`))
-  await expect(empresaAbierta(page)).toContainText(EMPRESA, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(EMPRESA), { timeout: 30_000 })
   return s
 }
 

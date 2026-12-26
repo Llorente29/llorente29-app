@@ -296,7 +296,7 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
             <button type="button" className="m-empresa" data-dentro={enLaEmpresa || undefined} data-prueba="cambiar-empresa" aria-haspopup="dialog" aria-expanded={sel?.abierta}
               aria-keyshortcuts="Control+E" title="Cambiar de empresa (Ctrl E)" onClick={() => { setPanel(null); sel?.abrirVentana() }}>
               {ficha}
-              <span><b>{activa?.nombre ?? TEXTOS.sinEmpresa}</b><small>{enLaEmpresa ? TEXTOS.trabajas : TEXTOS.elegida} · {TEXTOS.cambiar}</small></span>
+              <span><b data-prueba="empresa-abierta" title={activa?.razonSocial ?? activa?.nombre}>{activa?.nombre ?? TEXTOS.sinEmpresa}</b><small>{enLaEmpresa ? TEXTOS.trabajas : TEXTOS.elegida} · {TEXTOS.cambiar}</small></span>
             </button>
             {conNexo && (
               <button type="button" className="m-nexo" data-prueba="menu-nexo" aria-expanded={nexo} aria-label={TEXTOS.nexo} title={TEXTOS.nexo} onClick={() => ponerNexo(!nexo)}>
@@ -419,6 +419,15 @@ function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad }: { nom
   const app = useInstalarAplicacion()
   const pantalla = usePantallaCompleta()
   const otra: Densidad = densidad === 'comoda' ? 'compacta' : 'comoda'
+  const navegar = useNavigate()
+  const [errorSalir, setErrorSalir] = useState<string | null>(null)
+  const salir = async () => {
+    setErrorSalir(null)
+    const r = await signOut()
+    if (!r.ok) { setErrorSalir(`No se ha podido cerrar la sesión: ${r.error ?? 'sin respuesta'}. Vuelve a probar.`); return }
+    // Sin sesión, /login enseña la entrada; quedarse donde estaba dejaba la pantalla en blanco.
+    navegar('/login')
+  }
   const enlace = (a: string, texto: string) => <Link role="menuitem" to={rutaConta(a)} onClick={() => setAbierto(false)}>{texto}</Link>
   return (
     <div className="c360-salir" ref={caja}>
@@ -435,7 +444,8 @@ function Persona({ nombre, aFolvy, conOscuro, densidad, cambiarDensidad }: { nom
           {pantalla.puede && app.estado !== 'instalada' && <button type="button" role="menuitem" onClick={() => { setAbierto(false); pantalla.alternar() }}>{pantalla.activa ? 'Salir de pantalla completa' : 'Pantalla completa'}</button>}
           {aFolvy && <Link role="menuitem" to="/">{TEXTOS.folvy}</Link>}
           <button type="button" role="menuitem" data-prueba="menu-de-antes" onClick={() => cambiarMenu('antes')}>{TEXTOS.menuDeAntes}</button>
-          <button type="button" role="menuitem" onClick={() => { void signOut() }}>Cerrar sesión</button>
+          <button type="button" role="menuitem" onClick={() => { void salir() }}>Cerrar sesión</button>
+          {errorSalir && <span className="c360-menu-titulo" role="alert">{errorSalir}</span>}
         </div>
       )}
     </div>

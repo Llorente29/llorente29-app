@@ -12,7 +12,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { abierta, EMPRESA, NUCLEO } from '../k02/comun'
-import { empresaAbierta } from '../empresa'
+import { conNombre, elMarco, empresaAbierta } from '../empresa'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -34,9 +34,9 @@ async function salida(s: Sesion, empresa: string, encender: boolean) {
 
 async function importaciones(page: Page) {
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
-  await expect(empresaAbierta(page)).toContainText(EMPRESA, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(EMPRESA), { timeout: 30_000 })
   await abierta(page, 'Inicio')
   const ver = page.getByRole('button', { name: 'Ver los botones' })
   if (await ver.isVisible()) await ver.click()

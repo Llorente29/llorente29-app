@@ -15,7 +15,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { entrarComo } from '../sesion'
 import { abierta, GESTORIA, NUCLEO, zonaActiva } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -26,11 +26,11 @@ test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 async function entrar(page: Page) {
   await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   // E7a · Como la persona: «Selección de empresa» (el desplegable de antes ya no está).
   await elegirEmpresa(page, GESTORIA)
-  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   await abierta(page, 'Inicio')
 }
 

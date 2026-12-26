@@ -19,7 +19,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, EMPRESA, GESTORIA, NUCLEO } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -70,13 +70,13 @@ async function fichaLista(page: Page) {
 
 async function abrirEmpresa(page: Page, nombre: string) {
   await elegirEmpresa(page, new RegExp(`^${nombre}`))
-  await expect(empresaAbierta(page)).toContainText(nombre, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(nombre), { timeout: 30_000 })
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
   const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await abrirEmpresa(page, GESTORIA)
   await abierta(page, 'Inicio')
@@ -227,7 +227,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
 
     // Se vuelve a la gestoría desde la línea de abajo: está la primera, con lo escrito.
     await abajo.click()
-    await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+    await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
     await expect(page).toHaveURL(new RegExp(factura(t, 3)))
     await fichaLista(page)
     await expect(ficha(page).locator('#kf-numero')).toHaveValue(escrito)

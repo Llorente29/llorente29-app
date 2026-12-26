@@ -17,7 +17,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import fs from 'node:fs'
 import { entrarComo } from '../sesion'
 import { EMPRESA, GESTORIA, NUCLEO } from '../k02/comun'
-import { ventanaSeleccion } from '../empresa'
+import { elMarco, ventanaSeleccion } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const DIR = 'docs/conta/capturas/alt5'
@@ -116,7 +116,7 @@ async function entrar(page: Page, ancho: number, alto: number) {
   await page.setViewportSize({ width: ancho, height: alto })
   await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
 }
 
 
