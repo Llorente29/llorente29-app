@@ -1,4 +1,4 @@
-# Hoy por cuenta · la vuelta atrás: devuelve la función de Hoy de Nexo y quita las funciones de las otras dos. Ningún dato cambia (la tabla nueva se queda, sin uso); la pantalla vuelve a leer empresa a empresa.
+# Hoy por cuenta · la vuelta atrás: devuelve la función de Hoy de Nexo y quita las funciones de las otras dos. Ningún dato cambia (la tabla nueva se quita si está vacía); la pantalla vuelve a leer empresa a empresa.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-150p72.sql
 supabase/vuelta-atras/20261226T1400_150p72_hoy_nexo_fichas_paradas.down.sql
 supabase/vuelta-atras/20261226T1300_150p72_impuestos_visto_cliente.down.sql
