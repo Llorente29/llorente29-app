@@ -1,0 +1,4 @@
+# VEN1 · La venta cuyo I.V.A. cuenta como ingreso en ERP10 (grupo 06) entra, y la cuota de una compra con descuento va con su signo. En ROLLBACK.
+supabase/migrations/20261226T1200_ag9l13_ven1_iva_al_ingreso_y_signos.sql
+supabase/migrations/20261226T1210_ag9l13_ven1_recibida_270.sql
+supabase/staging/sql/20261226_ag9l13_ven1_iva_al_ingreso_y_signos_prueba.sql

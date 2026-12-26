@@ -50,6 +50,8 @@ export interface EmitidaCorta {
   suplido: number
   /** DIF10 · ERP10 lleva ese suplido en un grupo que no computa (el 10): no va a la 01 del 130. Solo si es así. */
   suplido_no_computa?: true
+  /** VEN1 · El I.V.A. (y el recargo) que ERP10 cuenta como ingreso en su propio grupo, el 06 «IVA devengado». Va también al 303, como siempre. Solo si es así. */
+  iva_ingreso?: number
   /** UEV1 · El TipoFactura de ERP10 (5 = venta a la UE: al 0 % y sin cuota, a la [59]). Solo por la API; del fichero, no viene. */
   tipo_factura?: number | null
 }

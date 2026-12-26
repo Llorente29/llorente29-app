@@ -5,7 +5,7 @@
 // Devuelve false si no había nada que bajar (un fichero vacío parece decir que el dato no existe).
 
 import { jsPDF } from 'jspdf'
-import { columnasLibro, eur, fechaEs, numeroConParte, type ActividadLibro, type Libro } from './libro'
+import { columnasLibro, eur, fechaEs, numeroConParte, textoIvaAparte, type ActividadLibro, type Libro } from './libro'
 import { letrasSeguras } from '../../../../supabase/functions/_shared/pdfLetras'
 
 export function pdfLibro(fichero: string, o: { titulo: string; empresa: string; periodo: string; libro: Libro; actividades: readonly ActividadLibro[] }): boolean {
@@ -68,7 +68,7 @@ export function pdfLibro(fichero: string, o: { titulo: string; empresa: string; 
   for (const g of l.porGrupo.filter((x) => x.computa !== x.base)) {
     y += 5
     if (y > alto - 12) cabecera()
-    doc.text(`I.V.A. que no se deduce, además, al gasto${g.grupo ? ` (grupo ${g.grupo})` : ''}`, m, y); doc.text(eur(g.computa - g.base), m + 150, y, { align: 'right' })
+    doc.text(`${textoIvaAparte(l.tipo)}${g.grupo ? ` (grupo ${g.grupo})` : ''}`, m, y); doc.text(eur(g.computa - g.base), m + 150, y, { align: 'right' })
   }
   doc.save(fichero)
   return true
