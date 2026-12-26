@@ -1,0 +1,21 @@
+{
+ "_que": "MEM1 · los apuntes del 303 de estimación, sin repetir subconsultas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T05:55Z",
+ "tanda": {
+  "supabase/migrations/20261226T0800_h0mkl6_303_sin_repetir_columnas.sql": "07df2b6ce1ad96ed6f808fdf67a7b5c8"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_impuesto_303_apuntes(uuid,integer,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
