@@ -654,7 +654,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
       setAviso({ tono: 'falta', texto: `La cuenta del pago «${textoPago.trim()}» no está elegida: elígela de la lista o vacía la casilla (pendiente de pagar). No he guardado nada.` }); return
     }
     if (leyendoPropuesta) { setAviso({ tono: 'falta', texto: 'Aún estoy leyendo la propuesta (la cuenta de gasto que propongo): vuelve a pulsar en un momento. No he guardado nada.' }); return }
-    // IVA1 · Con la pregunta del IVA sin contestar no se contabiliza: se contesta en un clic, justo encima del asiento.
+    // IVA1 · Con la pregunta del IVA sin contestar no se contabiliza: se contesta en un clic, en su franja.
     const preguntaIva = aMano ? null : faltaContestarIva(espera.datos)
     if (preguntaIva) { setAviso({ tono: 'falta', texto: `${preguntaIva} No he validado nada.` }); return }
     setGuardando(true); setAviso(null)
@@ -1139,6 +1139,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
             />
             {/* E2 · Lo que falta, entero (no cortado en la barra): debajo, y su casilla en ámbar. */}
             {aviso && aviso.tono !== 'ok' && <p className="kr-falta-linea" role="alert" data-prueba="falta-linea">{aviso.texto}</p>}
+            {/* IVA1 · Con el diseño nuevo, por qué espera va en una franja debajo de la barra de los datos; en el de antes, con las dudas. */}
+            {piel && <div className="kr-por-que-espera"><EsperaDeLaFactura espera={espera} /></div>}
             {confirmarDoc?.de === invoiceId && (
               <div data-prueba="confirmar-documento"><Duda fuerte="Confirma." texto={<>{docAccion?.que === 'cambiar_contabilizada' ? docAccion.confirmar : ''} El nuevo: «{confirmarDoc.file.name}». El asiento no cambia.</>}
                 principal={{ texto: 'Cambiarlo', hacer: () => void cambiarYa(confirmarDoc.file) }}
@@ -1614,7 +1616,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
               {/* ── Abajo: la duda (solo si la hay, en una línea) y la visualización del asiento, hasta abajo ── */}
               <div className="kr-abajo">
                 <div className="kr-dudas">
-                  {!nuevo && <EsperaDeLaFactura espera={espera} />}
+                  {!piel && !nuevo && <EsperaDeLaFactura espera={espera} />}
                   {nuevo && (
                     <div className="kf-duda" role="group" aria-label="Nuevo proveedor" data-prueba="nuevo-proveedor-abierto">
                       <p>{nuevo.repetido ? <span data-prueba="nif-repetido" role="alert"><strong>Mira esto ·</strong> {nuevo.fallo ?? textoNifRepetido(nuevo.repetido.name)}{nuevo.repetido.id && <> <Link className="kf-enlace" to={rutaFichaProveedor(nuevo.repetido.id)}>Abrirlo</Link></>}</span>

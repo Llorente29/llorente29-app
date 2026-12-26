@@ -1,7 +1,7 @@
 // src/modules/conta/documentos/EsperaDeLaFactura.tsx
 //
 // IVA1 · Por qué espera una factura, con el botón que lo arregla. Una pieza suelta: se le da lo de useEspera y se pone
-// donde haga falta (hoy, encima del asiento de la recibida y en los avisos de la de un autónomo).
+// donde haga falta (hoy, en la recibida, debajo de la barra de los datos, o encima del asiento con el diseño de antes; y en los avisos de la de un autónomo).
 
 import type { Espera } from './useEspera'
 import './esperaFactura.css'

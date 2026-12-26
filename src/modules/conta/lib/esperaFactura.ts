@@ -123,7 +123,7 @@ export function filasDeEspera(e: EsperaFactura, o: { cuenta: string | null; hayP
 
 /** Antes de contabilizarla a mano: si la pregunta del IVA está sin contestar, qué se dice. null: adelante. */
 export const faltaContestarIva = (e: EsperaFactura | null): string | null =>
-  e?.iva ? 'Di antes si su IVA se deduce: lo pregunto justo encima del asiento.' : null
+  e?.iva ? 'Di antes si su IVA se deduce: lo pregunto en la franja ámbar.' : null
 
 // ── «Falta la cuenta de gasto», de una vez ──────────────────────────────────────
 
