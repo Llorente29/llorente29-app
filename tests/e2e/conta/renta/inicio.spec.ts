@@ -5,6 +5,7 @@
 // renta sale lo que toca y lo que Sumied ya sabe de él. Datos inventados (T11). Capturas en el artefacto.
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo, pedirSesion } from '../sesion'
+import { irPorElMenu } from '../menuNuevo'
 import { clienteInventado } from './mesa-datos'
 
 test('inicio de Renta: el plan, confirmar un cliente potencial y lo que toca con él', async ({ page }, info) => {
@@ -22,7 +23,7 @@ test('inicio de Renta: el plan, confirmar un cliente potencial y lo que toca con
   await expect(plan.getByRole('listitem')).toHaveCount(6, { timeout: 30_000 })
   await expect(plan).toContainText('Sumied todavía no trae solo los datos fiscales.')
   await page.screenshot({ path: `docs/conta/capturas/renta/inicio-${info.project.name}.png`, fullPage: true })
-  await page.getByRole('navigation', { name: 'Pantallas de Renta' }).getByRole('link', { name: 'Clientes' }).click()
+  await irPorElMenu(page, 'clientes', 'rentaClientes')
 
   // Potencial, con su porqué; se confirma, se deshace y se vuelve a confirmar.
   const busca = page.getByRole('searchbox', { name: 'Buscar cliente de Renta' })
