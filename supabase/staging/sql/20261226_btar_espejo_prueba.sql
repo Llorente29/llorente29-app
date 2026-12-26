@@ -2,7 +2,7 @@
 --
 -- SOLO STAGING. Prueba de la 20261226T0600 (BTAR, espejo). Todo en una transacción con ROLLBACK, con la cuenta A de las semillas.
 --    1. solo se adopta lo traído de Bitrix24, una vez, y nunca una archivada;
---    2. lo ya traído queda emparejado: chat con pareja, comentarios antiguos y borrados cerrados, lo escrito en Sumied sin pareja;
+--    2. lo ya traído queda emparejado: chat con pareja, comentarios antiguos y borrados cerrados, lo escrito en Sumied antes, cerrado (no sale);
 --    3. el turno: primero la nueva, luego la que ha cambiado (en Sumied o allí) y luego la que más espera;
 --    4. nadie con sesión puede llamarlas.
 begin;
@@ -32,10 +32,10 @@ begin
   insert into public.conta_crm_archivo (account_id, objeto, objeto_id, ruta, nombre) values (c, 'tarea', t, c || '/tarea/' || t || '/b24-812-uno.pdf', 'uno.pdf') returning id into a;
   insert into public.conta_crm_archivo (account_id, objeto, objeto_id, ruta, nombre) values (c, 'tarea', t, c || '/tarea/' || t || '/suyo.pdf', 'suyo.pdf');
   j := public.conta_crm_tarea_espejo_adoptar(t, array['99003', '99027', '99003', '0']);
-  if j <> '{"puesta": true, "mensajes": 2, "archivos": 1}'::jsonb then raise exception 'PRUEBA · 2: %', j; end if;
-  select string_agg(tipo || ' ' || bitrix_id || ' ' || estado, ', ' order by tipo, bitrix_id) into v from public.conta_crm_tarea_espejo_par where tarea_id = t;
-  if v <> 'archivo 812 copiado, comentario 501 copiado, comentario c77 borrado' then raise exception 'PRUEBA · 2: las parejas: %', v; end if;
-  if exists (select 1 from public.conta_crm_tarea_espejo_par where tarea_id = t and sumied_id = m::text) then raise exception 'PRUEBA · 2: lo de Sumied tiene pareja.'; end if;
+  if j <> '{"puesta": true, "mensajes": 2, "archivos": 1, "antiguos": 2}'::jsonb then raise exception 'PRUEBA · 2: %', j; end if;
+  select string_agg(tipo || ' ' || split_part(bitrix_id, ':', 1) || ' ' || estado, ', ' order by tipo, bitrix_id) into v from public.conta_crm_tarea_espejo_par where tarea_id = t;
+  if v <> 'archivo 812 copiado, archivo antes borrado, comentario 501 copiado, comentario antes borrado, comentario c77 borrado' then raise exception 'PRUEBA · 2: las parejas: %', v; end if;
+  if (select estado from public.conta_crm_tarea_espejo_par where tarea_id = t and sumied_id = m::text) is distinct from 'borrado' then raise exception 'PRUEBA · 2: lo escrito en Sumied antes de la copia saldría hacia Bitrix24.'; end if;
   if (select gente from public.conta_crm_tarea_espejo where tarea_id = t) <> array['99003', '99027'] or (select base from public.conta_crm_tarea_espejo where tarea_id = t) <> '{}' then raise exception 'PRUEBA · 2: la fila.'; end if;
   if (public.conta_crm_tarea_espejo_adoptar(t, array['99003']) ->> 'puesta')::boolean then raise exception 'PRUEBA · 2: se adopta dos veces.'; end if;
 

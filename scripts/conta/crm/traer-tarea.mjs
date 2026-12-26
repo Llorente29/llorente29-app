@@ -4,8 +4,8 @@
 // BTAR (22/12/2026) · Pide a conta-bitrix-leer que mire, traiga o quite UNA tarea de Bitrix24 (o traiga todas las que están
 // sin terminar, con MODO «lote»), y escribe lo hecho como
 // «@@ clave número» para la puerta de salida (scripts/conta/salida-segura.mjs). Solo números: ni títulos, ni nombres.
-// Lo lanza el workflow «Traer una tarea de Bitrix24», con REF, KEY, CUENTA, TAREA, MODO, EMBUDO, PASO, PASO_DESDE, NOTA, MAXIMO y ESPEJO
-// («si»: además queda en copia espejo, y lo que cambie en un sitio llega al otro).
+// Lo lanza el workflow «Traer una tarea de Bitrix24», con REF, KEY, CUENTA, TAREA, MODO, EMBUDO, PASO, PASO_DESDE, NOTA, MAXIMO, ESPEJO
+// («si»: además queda en copia espejo, y lo que cambie en un sitio llega al otro) y VIEJAS («no»: el lote se salta las vencidas hace más de 6 meses).
 
 import { pathToFileURL } from 'node:url'
 
@@ -31,14 +31,24 @@ export async function traer(pedir, modo) {
   return { lineas: [`@@ archivos_subidos ${subidos}`, '@@ sin_acabar 1'], bien: false }
 }
 
+/** Cuántas hay sin terminar, cuántas muy vencidas y cuántas saldrían sin responsable. No trae nada. */
+export async function contar(pedirCon) {
+  const { status, datos } = await pedirCon({ modo: 'lista' })
+  if (status !== 200 || !datos?.numeros) return { lineas: [`@@ error_http ${status}`], bien: false }
+  return { lineas: lineas(datos.numeros), bien: true }
+}
+
 /** Trae de una en una las tareas sin terminar. La que falla se cuenta y se sigue; repetirlo no duplica nada. */
-export async function lote(pedirCon, { max = Infinity, hayTiempo = () => true } = {}) {
+export async function lote(pedirCon, { max = Infinity, hayTiempo = () => true, sinViejas = false } = {}) {
   const { status, datos } = await pedirCon({ modo: 'lista' })
   if (status !== 200 || !Array.isArray(datos?.ids)) return { lineas: [`@@ error_http ${status}`], bien: false }
-  const suma = { sin_terminar: datos.ids.length, traidas: 0, ya_estaban: 0, fallan: 0, sin_mirar: 0 }
+  if (sinViejas && !Array.isArray(datos.viejas)) return { lineas: ['@@ sin_lista_de_viejas 1'], bien: false }
+  const viejas = new Set(sinViejas ? datos.viejas : [])
+  const ids = datos.ids.filter((x) => !viejas.has(x))
+  const suma = { sin_terminar: datos.ids.length, viejas_sin_traer: viejas.size, traidas: 0, ya_estaban: 0, fallan: 0, sin_mirar: 0 }
   const sinUsuario = {}
   const claves = ['mensajes', 'puntos', 'archivos_subidos', 'archivos_sin_poder', 'archivos_demasiado_grandes', 'con_responsable', 'responsable_puesto', 'con_ficha', 'con_madre', 'mensajes_cortados', 'de_sumied', 'en_espejo']
-  for (const [i, tarea] of datos.ids.entries()) {
+  for (const [i, tarea] of ids.entries()) {
     if (i >= max || !hayTiempo()) { suma.sin_mirar++; continue }
     const r = await traer(() => pedirCon({ modo: 'traer', tarea }), 'traer').catch(() => ({ lineas: [], bien: false }))
     if (!r.bien) { suma.fallan++; continue }
@@ -51,8 +61,8 @@ export async function lote(pedirCon, { max = Infinity, hayTiempo = () => true } 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const { REF, KEY, CUENTA, TAREA, MODO, EMBUDO, PASO, PASO_DESDE, NOTA, MAXIMO, ESPEJO } = process.env
-  if (!REF || !KEY || !/^[0-9a-f-]{36}$/.test(CUENTA ?? '') || (MODO !== 'lote' && !/^\d+$/.test(TAREA ?? ''))) { console.log('@@ faltan_datos 1'); process.exit(1) }
+  const { REF, KEY, CUENTA, TAREA, MODO, EMBUDO, PASO, PASO_DESDE, NOTA, MAXIMO, ESPEJO, VIEJAS } = process.env
+  if (!REF || !KEY || !/^[0-9a-f-]{36}$/.test(CUENTA ?? '') || (!['lote', 'contar'].includes(MODO) && !/^\d+$/.test(TAREA ?? ''))) { console.log('@@ faltan_datos 1'); process.exit(1) }
   // La clave nueva (sb_secret_…) no es un JWT: va en «apikey», no en «Authorization».
   const acceso = KEY.startsWith('sb_secret_') ? { apikey: KEY } : { Authorization: `Bearer ${KEY}` }
   const pedirCon = async (datos) => {
@@ -63,8 +73,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     return { status: x.status, datos: await x.json().catch(() => null) }
   }
   const limite = Date.now() + 160 * 60_000
-  const r = MODO === 'lote'
-    ? await lote(pedirCon, { max: /^\d+$/.test(MAXIMO ?? '') ? Number(MAXIMO) : Infinity, hayTiempo: () => Date.now() < limite })
+  const r = MODO === 'contar' ? await contar(pedirCon) : MODO === 'lote'
+    ? await lote(pedirCon, { max: /^\d+$/.test(MAXIMO ?? '') ? Number(MAXIMO) : Infinity, hayTiempo: () => Date.now() < limite, sinViejas: VIEJAS === 'no' })
     : await traer(() => pedirCon({ tarea: Number(TAREA), modo: MODO, embudo: EMBUDO, paso: PASO, paso_desde: PASO_DESDE, nota: NOTA }), MODO)
   console.log(r.lineas.join('\n'))
   process.exitCode = r.bien ? 0 : 1
