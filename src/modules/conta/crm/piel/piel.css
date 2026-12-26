@@ -322,6 +322,8 @@ button.crm-total:hover { border-color: var(--crm-linea-2); box-shadow: var(--crm
 :root[data-cinta='si'] .crm-lado :is(.crm-volver, .crm-marca) { display: none; }
 /* AVI1 · Ni su campana: la de la franja de la cinta es la misma. */
 :root[data-cinta='si'] .crm-lado .crm-nav-boton { display: none; }
+/* 26/12 · Con el menú nuevo (menu/), sin su carril: sus pantallas ya están en el panel y al lado. El de una ficha (sus apartados) sí se queda. */
+:root[data-menu='nuevo'] .crm-marco:not([data-lateral]) > .crm-lado-hueco { display: none; }
 /* Y sus neutros de día, con el tono del color de la cinta (los azules ya lo llevan: gama.css). */
 @supports (color: oklch(from red l c h)) {
   :root[data-cinta='si'] .crm-piel[data-tema='claro'] {

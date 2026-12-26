@@ -44,6 +44,8 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     resumenCinta: 'inicio',
     // S02: las páginas de Ajustes son las de su índice (ajustes/impuestos es «Tus impuestos»).
     empresa: 'ajustes.empresa', empresaApartado: 'ajustes.empresa', ajustesEntrada: 'ajustes.impuestos', alta: 'ajustes',
+    // Sumied (26/12) · Ajustes › Color del programa: su botón está en el menú nuevo (menu/datosMenu.ts).
+    colorPrograma: 'ajustes.empresa',
     muestraPiezas: 'ajustes.empresa', sistemaDiseno: 'ajustes.empresa',
     tablas: 'contabilidad.definiciones', tabla: 'contabilidad.definiciones', analitica: 'contabilidad.definiciones',
     plan: 'contabilidad.definiciones', planSitio: 'contabilidad.definiciones', planCuenta: 'contabilidad.definiciones',

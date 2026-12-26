@@ -13,6 +13,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
 import { INTERRUPTOR_BARRA } from '@/modules/conta/barra/interruptor'
+import { useMenuNuevo } from '@/modules/conta/menu/preferencias'
 import { INTERRUPTOR_CINTA } from '@/modules/conta/cinta360/interruptor'
 
 /** ¿Hoy y la Bandeja de móvil? Solo en el móvil, si se SABE encendida la barra o la cinta, y sin `?piel=siempre`. */
@@ -27,6 +28,7 @@ export function useSumiedMovil(): boolean {
   const gate = useFeatureGate()
   const movil = useIsMobile()
   const [params] = useSearchParams()
+  if (useMenuNuevo()) return movil
   return conSumiedMovil({
     barra: gate.ready ? gate.has(INTERRUPTOR_BARRA) : null,
     cinta: gate.ready ? gate.has(INTERRUPTOR_CINTA) : null,

@@ -27,9 +27,7 @@ import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
 import { BotonCambiarEmpresa, SeleccionEmpresaProveedor } from '@/modules/conta/seleccion/SeleccionEmpresa'
 import { iniciales } from '@/modules/conta/piel/marco'
 import { MarcoContexto } from '@/modules/conta/marco/nuevo/contexto'
-import { AccionesDePagina } from '@/modules/conta/marco/AccionesDePagina'
 import { Campana } from '@/modules/conta/avisos/Campana'
-import { FueraDeLaPiel } from '@/modules/conta/piel/useAspecto'
 import { ICONOS_CINTA } from './iconos'
 import { useMarcoDeLaCinta } from './useMarcoDeLaCinta'
 import { MODULOS_CINTA, moduloCinta, moduloDeLaRuta, type BotonCinta } from './mapaCinta'
@@ -38,7 +36,9 @@ import { gruposQueSalen } from './queSale'
 import { menuPersonaVisible } from '@/modules/conta/nucleo/mapa'
 import type { Contexto } from '@/modules/conta/mapa/condiciones'
 import { useRecientes } from './recientes'
-import { CLAVE_COLOR, GAMAS, gamaGuardada, gamaLibre, PROBADOR_DE_COLORES, type Gama } from './colores'
+import { CuerpoCinta } from './CuerpoCinta'
+import { useGama } from '@/modules/conta/menu/preferencias'
+import { GAMAS } from './colores'
 import './cinta360.css'
 import './gama.css'
 
@@ -64,11 +64,7 @@ function Marco({ children, periodo, entera }: { children: ReactNode; periodo: st
   const [buscando, setBuscando] = useState(false)
   const [densidad, setDensidad] = useState<Densidad>(() => (leerDensidad() === 'comoda' ? 'comoda' : 'compacta'))
   const { recientes, apuntarReciente } = useRecientes(accountId, userId)
-  const [gama, setGama] = useState<Gama | null>(() => (PROBADOR_DE_COLORES ? gamaGuardada(leer(CLAVE_COLOR)) : null))
-  const elegirGama = (g: Gama) => { setGama(g); try { localStorage.setItem(CLAVE_COLOR, g.id) } catch { /* solo en memoria */ } }
-  // Al pasar el ratón por una gama, la pantalla la enseña ya; al salir, vuelve la elegida.
-  const [probando, setProbando] = useState<Gama | null>(null)
-  const vista = probando ?? gama
+  const vista = useGama()
   // Julio, 21/12: el color del selector, en todas las pantallas y en los diálogos que se pintan fuera del marco (gama.css).
   const marca = vista?.marca ?? GAMAS[0].marca
   useLayoutEffect(() => {
@@ -92,7 +88,7 @@ function Marco({ children, periodo, entera }: { children: ReactNode; periodo: st
     pestanas.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' })
   }, [moduloId])
   // Lo que el marco de siempre deja a sus pantallas (fila de acciones, periodo, empresa, nivel): así se abren aquí tal cual.
-  const { ctx, marco, grupos, propias, setHuecoAcciones, setHuecoPeriodo, nombrePagina, esInicio } = useMarcoDeLaCinta({ densidad, abrirBuscador })
+  const { ctx, marco, setHuecoPeriodo, ...lado } = useMarcoDeLaCinta({ densidad, abrirBuscador })
 
   // Lo que sale en esta empresa, y cuál está abierto: si dos botones del módulo llevan a la misma pantalla (los modelos del
   // trimestre), ninguno se marca, porque no se sabe con cuál se entró.
@@ -181,7 +177,8 @@ function Marco({ children, periodo, entera }: { children: ReactNode; periodo: st
               ? <span className="c360-recientes-titulo">lo que abras desde la cinta saldrá aquí</span>
               : recientes.map((r) => <Link key={r.ruta} to={rutaConta(r.ruta)} className="c360-chip-reciente">{r.nombre}</Link>)}
           </nav>
-          {PROBADOR_DE_COLORES && <ProbadorColores actual={gama} elegir={elegirGama} probar={setProbando} />}
+          {/* 26/12 · El color se elige en su pantalla de Ajustes (menu/ColorPage), no en la barra. */}
+          <Link to={rutaConta(CONTA.rutas.colorPrograma)} className="c360-chip-reciente">Color</Link>
           <div className="c360-densidad" role="group" aria-label="Densidad">
             <button type="button" aria-pressed={densidad === 'comoda'} onClick={() => cambiarDensidad('comoda')}>Cómoda</button>
             <button type="button" aria-pressed={densidad === 'compacta'} onClick={() => cambiarDensidad('compacta')}>Compacta</button>
@@ -189,27 +186,10 @@ function Marco({ children, periodo, entera }: { children: ReactNode; periodo: st
         </div>
       </header>
 
-      <div className="c360-cuerpo">
-        {entera ? <div className="c360-entera">{children}</div> : esInicio
-          // 21/12 · El Inicio de la cinta es Hoy del despacho, que pinta con las fichas del sistema (--s-*): sin esta caja
-          // no las tiene (fuera de .cx no existen) y sale sin estilos. Las mismas que le da la barra clara.
-          ? <div className="cx-colores s-despacho c360-fichas" data-tema="claro" data-densidad="comoda">{children}</div>
-          // Las pantallas de siempre, con sus clases de siempre (sus estilos cuelgan de ellas) y el aspecto de siempre.
-          : (
-            <FueraDeLaPiel.Provider value={true}>
-              <div className="cx cxm s-esqueleto s-marco c360-pagina" data-densidad={densidad}>
-                <main className="cx-principal cxm-principal s-principal">
-                  {propias !== 'encabezado' && (
-                    <AccionesDePagina grupos={grupos} conBarra={propias === 'barra'} hueco={setHuecoAcciones} etiqueta={`Acciones de ${nombrePagina}`} />
-                  )}
-                  {children}
-                </main>
-              </div>
-            </FueraDeLaPiel.Provider>
-          )}
-      </div>
+      <div className="c360-cuerpo"><CuerpoCinta entera={entera} densidad={densidad} lado={lado}>{children}</CuerpoCinta></div>
 
-      {buscando && <Buscador cerrar={() => setBuscando(false)} solo={soloContabilidad} conPregunta={false} ctx={ctx} />}
+      {/* Con las clases del marco de siempre, que es de donde salen los colores de la ventana (sin ellas, transparente). */}
+      {buscando && <div className="cx cxm c360-suelto"><Buscador cerrar={() => setBuscando(false)} solo={soloContabilidad} conPregunta={false} ctx={ctx} /></div>}
     </div>
     </MarcoContexto.Provider>
   )
@@ -266,36 +246,4 @@ function leerDensidad(): string | null {
 
 function leer(clave: string): string | null {
   try { return localStorage.getItem(clave) } catch { return null }
-}
-
-/**
- * El botón «Colores» (provisional, colores.ts): las gamas, que se ven en toda la pantalla al pasar el ratón y se quedan al
- * pulsar, y un selector libre que cambia la pantalla mientras se mueve.
- */
-function ProbadorColores({ actual, elegir, probar }: { actual: Gama | null; elegir: (g: Gama) => void; probar: (g: Gama | null) => void }) {
-  const [abierto, setAbierto] = useState(false)
-  const libre = (hex: string) => { const g = gamaLibre(hex); if (g) elegir(g) }
-  return (
-    <div className="c360-salir">
-      <button type="button" className="c360-chip-reciente c360-colores-boton" aria-haspopup="menu" aria-expanded={abierto}
-        data-prueba="probador-colores" onClick={() => { setAbierto((v) => !v); probar(null) }}>
-        Colores{actual ? `: ${actual.nombre}` : ''}
-      </button>
-      {abierto && (
-        <div className="c360-menu c360-colores" role="menu" onMouseLeave={() => probar(null)}>
-          <span className="c360-menu-titulo">Pasa el ratón para verlo; pulsa para quedártelo (solo en este navegador)</span>
-          <label className="c360-libre">
-            <input type="color" value={actual?.marca ?? '#0b3d2e'} onInput={(e) => libre(e.currentTarget.value)} onChange={(e) => libre(e.currentTarget.value)} />
-            Cualquier color: muévete por la paleta
-          </label>
-          {GAMAS.map((g) => (
-            <button key={g.id} type="button" role="menuitemradio" aria-checked={actual?.id === g.id}
-              onMouseEnter={() => probar(g)} onFocus={() => probar(g)} onClick={() => { elegir(g); probar(null) }}>
-              <span className="c360-muestra" style={{ background: g.marca }} aria-hidden="true" />{g.nombre}
-            </button>
-          ))}
-        </div>
-      )}
-    </div>
-  )
 }

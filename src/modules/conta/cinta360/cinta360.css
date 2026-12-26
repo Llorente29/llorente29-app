@@ -60,6 +60,8 @@
 .c360-cuerpo { flex: 1 1 auto; overflow: auto; min-height: 0; }
 /* Una pantalla con su propio marco (el CRM): todo el hueco, y rueda ella por dentro. */
 .c360-entera { height: 100%; }
+/* Lo que se pinta encima de todo (Buscar todo): da sus fichas de color sin ocupar sitio. */
+.c360 .c360-suelto.cx { display: contents; }
 
 /* 1 · La franja: marca, pestañas de módulo, buscar, avisos y la persona */
 .c360-franja { background: var(--c360-marca); display: flex; flex-wrap: wrap; align-items: flex-end; gap: 4px 16px; padding: 8px 20px 0; }
@@ -155,15 +157,6 @@
 .c360-nota { margin: 0; font-size: 12.5px; color: var(--c360-tinta-suave); }
 .c360-fallo { color: var(--c360-rojo); font-size: 13px; }
 .c360-fallo button { margin-left: 8px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--c360-primario); background: none; border: 0; cursor: pointer; padding: 0; }
-
-/* El probador de colores (provisional: colores.ts) */
-.c360-colores-boton { cursor: pointer; font: inherit; font-size: 12.5px; }
-.c360-colores { top: 32px; max-height: 70vh; overflow: auto; }
-.c360-colores button { display: flex; align-items: center; gap: 10px; }
-.c360-colores button[aria-checked='true'] { font-weight: 700; background: var(--c360-fondo); }
-.c360-muestra { width: 18px; height: 18px; border-radius: 5px; flex-shrink: 0; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.15); }
-.c360-libre { display: flex; align-items: center; gap: 10px; padding: 8px 10px; font-size: 13px; border-bottom: 1px solid var(--c360-linea); cursor: pointer; }
-.c360-libre input { width: 34px; height: 26px; padding: 0; border: 0; background: none; cursor: pointer; }
 
 /* ── Las pantallas de siempre, dentro de la cinta (20/12) ───────────────────
    Llevan sus clases de siempre (cx, cxm…): aquí solo se les quita el fondo

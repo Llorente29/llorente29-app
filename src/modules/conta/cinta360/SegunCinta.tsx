@@ -11,6 +11,7 @@ import type { ReactNode } from 'react'
 import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
 import { usePiel } from './interruptor'
 import { usePielBarra } from '@/modules/conta/barra/interruptor'
+import { useMenuNuevo } from '@/modules/conta/menu/preferencias'
 
 // Paso 2 de Sumied (20/12) · Con la barra clara (`sumied_barra`) por delante, la pantalla de siempre: la de la cinta
 // solo se ve dentro de la cinta.
@@ -27,6 +28,8 @@ export function CuandoSeSepaLaPiel({ children }: { children: ReactNode }) {
 export function SegunCinta({ hoy, cinta, barra: conLaBarra }: { hoy: ReactNode; cinta: ReactNode; barra?: ReactNode }) {
   const piel = usePiel()
   const barra = usePielBarra()
+  // Con el menú nuevo, también en el móvil: estas pantallas se adaptan solas.
+  if (useMenuNuevo()) return <>{cinta}</>
   if (barra === 'barra' && conLaBarra !== undefined) return <>{conLaBarra}</>
   return <>{piel === 'cinta' && barra !== 'barra' ? cinta : hoy}</>
 }
