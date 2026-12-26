@@ -37,19 +37,19 @@ describe('reglas de color', () => {
     expect(e.color).toBe('ambar'); expect(e.texto).toBe('Sin dato · confírmalo')
     expect(col(fila({ lectura: { evidencias: { caja: { n: 0 } } } }), [], 'caja').color).toBe('ambar')
   })
-  it('con prueba: rojo con su PR (plan), con su fila de la fase C (no) y «sin PR en el plan»', () => {
+  it('con prueba: rojo con lo que falta (no) y «sin fecha prevista»', () => {
     const a = fila({ lectura: { evidencias: { recargo: { n: 23, detalle: '23 facturas con recargo en 2026' }, caja: { n: 1 }, agricola: { n: 2 } } } })
     // REQ3 (21/12): el recargo (ventas y compras) ya lo hace Sumied: verde, con su prueba.
     expect(col(a, [], 'recargo')).toMatchObject({ color: 'verde', texto: 'Lo usa · Sumied lo hace', prueba: '23 facturas con recargo en 2026' })
-    expect(col(a, [], 'caja').texto).toBe('Lo usa · Criterio de caja (fase C)')
-    expect(col(a, [], 'agricola').texto).toBe('Lo usa · sin PR en el plan')
+    expect(col(a, [], 'caja').texto).toBe('Lo usa · Sumied aún no lo hace: falta el criterio de caja')
+    expect(col(a, [], 'agricola').texto).toBe('Lo usa · Sumied aún no lo hace (sin fecha prevista)')
   })
   it('349a2: las compras en la UE ya las hace Sumied (el 349 con su fichero): verde', () => {
     const a = fila({ lectura: { evidencias: { ue_compras: { n: 23, detalle: '23 recibidas intracomunitarias en 2026' } } } })
     expect(col(a, [], 'ue_compras')).toMatchObject({ color: 'verde', texto: 'Lo usa · Sumied lo hace' })
   })
   it('una marca «sí» sin prueba también es «lo usa»', () => {
-    expect(col(fila(), [marca('caja', 'si')], 'caja')).toMatchObject({ color: 'rojo', texto: 'Lo usa · Criterio de caja (fase C)' })
+    expect(col(fila(), [marca('caja', 'si')], 'caja')).toMatchObject({ color: 'rojo', texto: 'Lo usa · Sumied aún no lo hace: falta el criterio de caja' })
   })
   it('conflicto: marcó «no» pero ERP10 tiene pruebas → rojo, con la fecha de la marca', () => {
     const a = fila({ lectura: { evidencias: { caja: { n: 3, detalle: '3 facturas con recargo en 2026' } } } })
@@ -108,10 +108,10 @@ describe('¿puede pasar?', () => {
     const b = fila({ leido_en: hace(30) })
     expect(veredicto(b, estadosDe(b, todoNo(), HOY), HOY).color).toBe('verde')
   })
-  it('algún rojo → «Espera a …» con los PR; ámbar → «Falta confirmar N»', () => {
+  it('algún rojo → «Aún no puede pasar: falta …»; ámbar → «Falta confirmar N»', () => {
     const a = fila({ lectura: { evidencias: { caja: { n: 2 }, alquiler_cobra: { n: 1 } } } })
     const v = veredicto(a, estadosDe(a, [], HOY), HOY)
-    expect(v.color).toBe('rojo'); expect(v.texto).toBe('Espera a Criterio de caja (fase C), sin PR en el plan')
+    expect(v.color).toBe('rojo'); expect(v.texto).toBe('Aún no puede pasar: falta el criterio de caja, algo sin fecha prevista')
     const b = fila(); expect(veredicto(b, estadosDe(b, [marca('caja', 'no')], HOY), HOY).texto).toBe('Falta confirmar 12')
   })
 })
@@ -132,7 +132,7 @@ describe('lista, resumen y «lo que hace falta»', () => {
     expect(resumen(r.activos)).toEqual({ total: 4, sinLibros: 0, pasan: 0, esperan: 2, porConfirmar: 2 })
     const f = loQueHaceFalta(r.activos)
     expect(f.map((x) => x.clave).sort()).toEqual(['caja', 'regimen'])
-    expect(f.find((x) => x.clave === 'caja')).toMatchObject({ cubre: 'Criterio de caja (fase C)', autonomos: [{ codigo: '1' }] })
+    expect(f.find((x) => x.clave === 'caja')).toMatchObject({ cubre: 'el criterio de caja', autonomos: [{ codigo: '1' }] })
   })
   it('«No usa nada de lo que falta»: solo las ámbar marcables', () => {
     expect(ambarMarcables(estadosDe(a22, [marca('caja', 'no', 5, '22')], HOY))).toHaveLength(12)

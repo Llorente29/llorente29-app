@@ -38,12 +38,12 @@ export const NOMBRE_SITUACION: Record<ClaveSemaforo, string> = {
  * Una entrada `hecho` no cita PR (ya está hecho).
  */
 export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: string | null }> = {
-  regimen: { soporte: 'no', cubre: 'cuadrar un 131 de módulos con ERP10' },
+  regimen: { soporte: 'no', cubre: 'presentar el modelo 131 de módulos igual que ERP10' },
   // REQ1 (19/12) el 303, REQ2 (21/12) el 390 y facturar con recargo, y REQ3 (21/12) las COMPRAS de un minorista en recargo (lo que
   // tienen los autónomos de ERP10 con recargo: la marca de la recibida no se deduce en el 303, y el 130 cuenta lo que ERP10 lleva al gasto).
   recargo: { soporte: 'hecho', cubre: null },
   // CAJ1 (22/12): las facturas de un PROVEEDOR acogido sí (evidencia «solo_proveedor», abajo); el autónomo acogido, no: no lo usa nadie.
-  caja: { soporte: 'no', cubre: 'Criterio de caja (fase C)' },
+  caja: { soporte: 'no', cubre: 'el criterio de caja' },
   prorrata: { soporte: 'hecho', cubre: null },   // PRO1: general o especial en el 303 y el 390, con su regularización en el 4T
   trabajadores: { soporte: 'hecho', cubre: null },   // TRA1a/b: personal, ficha por trabajador, 111 y 190
   existencias: { soporte: 'hecho', cubre: null },   // ENT1/EXI1: existencias en el 130
@@ -51,7 +51,7 @@ export const SOPORTE_SEMAFORO: Record<ClaveSemaforo, { soporte: Soporte; cubre: 
   profesionales_paga: { soporte: 'hecho', cubre: null },   // RET2a/b: 111 desde los libros y 190
   ue_compras: { soporte: 'hecho', cubre: null },   // 349a2: el 349 con su fichero y «Ya lo presenté fuera»
   ue_ventas: { soporte: 'hecho', cubre: null },   // UEV1: 303 a la [59] (Julio 23/12: ERP10 igual, 623 3T 2026); UEV2: 349 con clave E/S por la actividad
-  bienes_usados: { soporte: 'no', cubre: 'Bienes usados (fase C)' },
+  bienes_usados: { soporte: 'no', cubre: 'los bienes usados (REBU)' },
   agricola: { soporte: 'no', cubre: null },
   venta_distancia: { soporte: 'no', cubre: null },
   alquiler_cobra: { soporte: 'no', cubre: null },
@@ -103,8 +103,8 @@ const fechaCorta = (iso: string) => new Intl.DateTimeFormat('es-ES', { day: 'num
 function textoUsa(clave: ClaveSemaforo): { color: Color; texto: string } {
   const { soporte, cubre } = SOPORTE_SEMAFORO[clave]
   if (soporte === 'hecho') return { color: 'verde', texto: 'Lo usa · Sumied lo hace' }
-  if (soporte === 'plan') return { color: 'rojo', texto: `Lo usa · espera a ${cubre}` }
-  return { color: 'rojo', texto: `Lo usa · ${cubre ?? 'sin PR en el plan'}` }
+  if (soporte === 'plan') return { color: 'rojo', texto: `Lo usa · Sumied aún no lo hace: falta ${cubre}` }
+  return { color: 'rojo', texto: `Lo usa · Sumied aún no lo hace${cubre ? `: falta ${cubre}` : ' (sin fecha prevista)'}` }
 }
 
 /** El estado de UNA situación de un autónomo (§3, en este orden). `quien` pone el nombre de quien marcó. */
@@ -170,8 +170,8 @@ export function veredicto(a: FilaAutonomo, estados: readonly Estado[], hoy: Date
   const pre = enSumied ? 'Ya en Sumied · ' : ''
   const dias = diasDesde(a.leido_en, hoy)
   if (rojas.length) {
-    const quien = [...new Set(rojas.map((c) => SOPORTE_SEMAFORO[c].cubre ?? 'sin PR en el plan'))]
-    return { color: 'rojo', texto: `${pre}Espera a ${quien.join(', ')}`, rojas, ambar, resueltas }
+    const quien = [...new Set(rojas.map((c) => SOPORTE_SEMAFORO[c].cubre ?? 'algo sin fecha prevista'))]
+    return { color: 'rojo', texto: `${pre}Aún no puede pasar: falta ${quien.join(', ')}`, rojas, ambar, resueltas }
   }
   if (!a.leido_en || a.error) return { color: 'ambar', texto: `${pre}Sin leer de ERP10`, rojas, ambar, resueltas }
   if (dias !== null && dias > 30) return { color: 'ambar', texto: `${pre}Leído hace ${dias} días: vuelve a leer`, rojas, ambar, resueltas }
@@ -225,7 +225,7 @@ export function loQueHaceFalta(a: readonly FilaCalculada[]): { clave: ClaveSemaf
   const r: ReturnType<typeof loQueHaceFalta> = []
   for (const c of CLAVES_SEMAFORO) {
     const quienes = a.filter((x) => x.estados.some((e) => e.clave === c && e.color === 'rojo')).map((x) => ({ codigo: x.fila.codigo, nombre: x.fila.nombre }))
-    if (quienes.length) r.push({ clave: c, nombre: NOMBRE_SITUACION[c], autonomos: quienes, cubre: SOPORTE_SEMAFORO[c].cubre ?? 'sin PR en el plan' })
+    if (quienes.length) r.push({ clave: c, nombre: NOMBRE_SITUACION[c], autonomos: quienes, cubre: SOPORTE_SEMAFORO[c].cubre ?? 'sin fecha prevista' })
   }
   return r.sort((x, y) => y.autonomos.length - x.autonomos.length)
 }

@@ -1,6 +1,4 @@
-# Tiempos: conta_primer_dia_abierto a saltos; su prueba, en ROLLBACK.
-supabase/migrations/20261226T1850_er9nx9_primer_dia_abierto_a_saltos.sql
-supabase/staging/sql/20261226_er9nx9_primer_dia_abierto_a_saltos_prueba.sql
-supabase/migrations/20261226T1930_er9nx9_x36_relacion_una_vez.sql
-supabase/staging/sql/20261226_er9nx9_x36_relacion_una_vez_prueba.sql
-supabase/migrations/20261226T1945_er9nx9_x36_relacion_limpiar.sql
+# Tiempos: siete índices por party_id; su prueba, en ROLLBACK.
+supabase/migrations/20261226T2030_er9nx9_indices_party_contabilidad.sql
+supabase/staging/sql/20261226_er9nx9_indices_party_contabilidad_prueba.sql
+supabase/migrations/20261226T2035_er9nx9_indice_party_journal_line.sql
