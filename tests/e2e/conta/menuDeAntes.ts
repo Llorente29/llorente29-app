@@ -92,6 +92,7 @@ const MIRAN_EL_MARCO: readonly string[] = [
 /** Miden el sitio que dejaba el marco de antes: el menú nuevo ocupa la izquierda y a 1366 y 1440 cabe menos. */
 const MIDEN_EL_ANCHO: readonly string[] = [
   'bp1/barra-partida.spec.ts',
+  'e9b/recibos.spec.ts',
   'grp1/varios-grupos.spec.ts',
   'k06/pago.spec.ts',
   'rec1/recibidas.spec.ts',
