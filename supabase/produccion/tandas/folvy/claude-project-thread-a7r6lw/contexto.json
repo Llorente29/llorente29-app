@@ -1,0 +1,47 @@
+{
+ "_que": "LSE1a \u00b7 contexto de producci\u00f3n medido en SOLO LECTURA el 26/12. Las tablas existen sin company_id; los objetos nuevos (_acc_ve_empresa, etc.) no existen; ve_persona existe con una sola firma y no la llama ning\u00fan cron. Nada de la tanda en el historial.",
+ "medido": "2026-12-26T23:30Z",
+ "tanda": {
+  "supabase/migrations/20261226T2300_a7r6lw_lse1a_trabajador_por_empresa.sql": "bdeaa7c3b17e1e4af2dfbcb2244b00dd"
+ },
+ "contexto": {
+  "tablas": [
+   "public.employees",
+   "public.lab_cambio",
+   "public.lab_centro_local",
+   "public.lab_contrato",
+   "public.lab_contrato_condicion",
+   "public.lab_import_lote",
+   "public.lab_modelo_145",
+   "public.lab_persona",
+   "public.lab_persona_concepto",
+   "public.payroll_cost",
+   "public.payroll_inbox"
+  ],
+  "funciones": [
+   "public.current_user_ve_persona(uuid,uuid)"
+  ],
+  "filas": {
+   "public.employees": 38,
+   "public.lab_cambio": 0,
+   "public.lab_centro_local": 0,
+   "public.lab_contrato": 31,
+   "public.lab_contrato_condicion": 31,
+   "public.lab_import_lote": 0,
+   "public.lab_modelo_145": 0,
+   "public.lab_persona": 19,
+   "public.lab_persona_concepto": 60,
+   "public.payroll_cost": 13,
+   "public.payroll_inbox": 13
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": [
+    "public.current_user_ve_persona(uuid,uuid)"
+   ]
+  },
+  "usos": {},
+  "registro": []
+ }
+}

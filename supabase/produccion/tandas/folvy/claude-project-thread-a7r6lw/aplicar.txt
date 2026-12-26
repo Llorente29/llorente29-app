@@ -1,0 +1,15 @@
+# LSE1a · Laboral · cada trabajador, contrato y nómina es de UNA empresa. Rama claude/project-thread-a7r6lw (26/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Spec: /mnt/project-files/laboral/LAB_especificacion.md.
+#
+#   2300  CAMBIA en caliente (cabecera «-- cambia:», una línea por objeto): AÑADE company_id (nula) a 11 tablas de personal, sus índices,
+#         los disparadores que la ponen y la copian, y tres funciones de ayuda; RELLENA company_id solo donde la cuenta tiene UNA empresa
+#         viva (update de esas 11 tablas: hoy, Foodint 19, Casa Lola 11 y la demo 5 trabajadores; Folvy Interno, sin empresa, se queda sin ella);
+#         CAMBIA la clave de lab_centro_local (2 filas) a (cuenta, empresa, centro); REEMPLAZA con la misma firma current_user_ve_persona y 30 funciones
+#         de personal y laboral, cada una con UN texto cambiado (si el de producción no es exactamente el medido, PARA sin tocar nada); y pone
+#         una política restrictiva por empresa en 18 tablas de personal. Ninguna cuota, ni conta_linea, ni GoCardless, ni el camino del pedido.
+#         Las cuentas sin límite de empresa (todas las de hoy) no ven ningún cambio: lo prueba la prueba de staging.
+#
+# Antes de lanzar el real: recuento de lo que ve el administrador de Foodint y el de Casa Lola por tabla (solo lectura), pegado en el PR;
+# y, después, el mismo recuento y el tiempo de un select de employees y de clock_entries del mes (si pasa del doble, se deshace y se avisa).
+supabase/migrations/20261226T2300_a7r6lw_lse1a_trabajador_por_empresa.sql
+cuenta: scripts/conta/produccion/cuentas/lse1a-trabajador-por-empresa.sql
