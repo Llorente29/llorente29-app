@@ -79,7 +79,7 @@ describe('el formulario del token (medido el 19/11)', () => {
   it('SOC4 · lo que contesta ERP10 al negar la entrada va al registro con su código y su frase, sin claves, correos ni números largos', () => {
     const claves = { client_id: 'cliente-inventado', client_secret: 'secreto-inventado', username: 'usuario-inventado', password: 'codigo-inventado' }
     expect(negativaDeEntrada(400, { error: 'invalid_grant', error_description: 'El usuario usuario-inventado está bloqueado (nadie@ejemplo.invalid, 123456789).' }, claves))
-      .toBe('erp10 · no deja entrar (400): invalid_grant: El usuario *** está bloqueado (*** ***).')
+      .toBe('erp10 · no deja entrar (400): invalid_grant: El usuario *** está bloqueado (***, ***).')
     expect(negativaDeEntrada(401, null, claves)).toBe('erp10 · no deja entrar (401), sin decir por qué')
     expect(negativaDeEntrada(400, { error: 'invalid_grant', error_description: 'secreto-inventado codigo-inventado cliente-inventado' }, claves)).not.toMatch(/inventado/)
   })
