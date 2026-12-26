@@ -113,7 +113,7 @@ import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
 // D2 · La piel nueva (solo con el interruptor de la persona; sin él, la ficha de hoy, igual).
 import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { BarraTeclas, ConPdf } from '@/modules/conta/piel/piezas'
-import { AsientoQueSeGenera, BandejaYContabilizar } from '@/modules/conta/piel/recibidas/FichaPiel'
+import { AsientoQueSeGenera, BandejaYContabilizar, Descartar } from '@/modules/conta/piel/recibidas/FichaPiel'
 import { bandeja, campoDeLaCasilla, casillasDelCampo, gastoPropuesto as gastoAPiel, leidoDe } from '@/modules/conta/piel/recibidas/ficha'
 import type { CampoLeido } from '@/modules/conta/piel/recibidas/dondeEnElPdf'
 import { colaRecibidasPiel } from '@/modules/conta/piel/recibidas/servicioLista'
@@ -1102,6 +1102,9 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 {enModificar && <span className="kf-modificar" data-prueba="modificando" />}
                 {pagosAlModificar && <span className="kp-aviso" data-tono="ambar" data-prueba="modificar-pagos" role="status">{pagosAlModificar.texto}</span>}
                 <Mas aMano={aMano} opciones={opciones} alPulsar={alPulsarMas} abrirCompleta={() => setCompleta(true)} />
+                {piel && !aMano && modo === 'escribir' && fac && (
+                  <Descartar hacer={() => { setFalloDescarte(null); setDescartando(invoiceId) }} puede={!cargando && !guardando} />
+                )}
               </>}
               aviso={<>
                 {/* 17d · Sin la pastilla «Rellenada por Sumied» (ERP10 no la tiene): su texto, solo para el lector de pantalla. */}
@@ -1110,7 +1113,6 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 {cola && <span className="kf-cola">{cola}</span>}
                 {piel && (
                   <BandejaYContabilizar pos={enBandeja.pos} total={enBandeja.total} primario={primarioPiel}
-                    descartar={!aMano && modo === 'escribir' && fac ? { hacer: () => { setFalloDescarte(null); setDescartando(invoiceId) }, puede: !cargando && !guardando } : null}
                     antes={enBandeja.antes ? () => { const x = enBandeja.antes!; salida.pedirSalir(() => ir(x)) } : null}
                     despues={enBandeja.despues ? () => { const x = enBandeja.despues!; salida.pedirSalir(() => ir(x)) } : null} />
                 )}
@@ -1704,7 +1706,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
           sinDocumento={soloLectura || enModificar ? undefined : { marcado: b.sinPdf, motivo: b.motivoSinPdf, poner: (m, motivo) => { ed.poner('sinPdf', m); ed.poner('motivoSinPdf', m ? motivo : '') } }}
           alElegir={docAccion?.que === 'poner' ? (file) => { if (modo === 'contabilizada') { setConfirmarDoc({ de: invoiceId, file }); return } setFichero({ file, url: URL.createObjectURL(file) }); ed.poner('documento', file.name) } : undefined}
           alCambiar={docAccion && docAccion.que !== 'poner' ? alCambiarDocumento : undefined} cambiando={cambiandoDoc}
-          otra={{ nombre: 'El mayor del proveedor', contenido: <MayorDelProveedor apuntes={mayor?.apuntes ?? null} subcuenta={subcuenta} hay={!!provId} /> }}
+          otra={{ nombre: 'El mayor del proveedor', corto: 'Mayor', contenido: <MayorDelProveedor apuntes={mayor?.apuntes ?? null} subcuenta={subcuenta} hay={!!provId} /> }}
           marcasPdf={conMarcasPdf ? { campos: camposPdf, senalado: porRaton ?? porFoco ?? porPdf, alSenalar: setPorPdf } : undefined} />
   )
   return (
