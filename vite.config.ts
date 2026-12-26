@@ -50,6 +50,8 @@ export default defineConfig({
         baja: path.resolve(__dirname, 'baja.html'),
         // EMB11 · La de reservar, cambiar o anular una cita, sin cuenta (cita.html).
         cita: path.resolve(__dirname, 'cita.html'),
+        // CHW1 · El chat de la web del despacho, en un marco (chat.html); el globo lo pone public/chat-web.js.
+        chat: path.resolve(__dirname, 'chat.html'),
         // B01 Revolut · La vuelta de Revolut (/bancos/revolut/vuelta, por vercel.json): devuelve a Bancos.
         revolutVuelta: path.resolve(__dirname, 'revolut-vuelta.html'),
         googleVuelta: path.resolve(__dirname, 'google-vuelta.html'),

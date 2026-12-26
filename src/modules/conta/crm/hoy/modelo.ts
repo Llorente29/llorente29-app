@@ -13,6 +13,7 @@
 // Núcleo puro: se prueba sin base ni navegador (tests/unit/modules/conta/crm/hoy.test.ts).
 import { espera, seLlevaFuera } from '@/modules/conta/crm/bandejaModelo'
 import type { FilaBandeja } from '@/modules/conta/crm/canal'
+import { NOMBRE_CANAL } from '@/modules/conta/crm/web/canales'
 import { diaMadrid, estaAbierta, instanteMadrid, plazo, type TareaFila } from '@/modules/conta/crm/tareas/modelo'
 
 export type Quien = 'yo' | 'todos'
@@ -115,7 +116,7 @@ export function cola(entrada: { tareas: readonly TareaFila[]; mensajes: readonly
     const e = espera(c, ahora)!
     filas.push({
       clave: `c:${c.id}`, clase: 'mensaje', id: c.id, titulo: `Contestar a ${nombreLimpio(nombreConversacion(c))}`,
-      detalle: [c.canal === 'whatsapp' ? 'WhatsApp' : 'Correo', c.ficha_paso].filter(Boolean).join(' · '),
+      detalle: [NOMBRE_CANAL[c.canal], c.ficha_paso].filter(Boolean).join(' · '),
       importe: c.ficha_importe, meta: `Espera ${e.texto}`, urgente: e.urgente,
       responsableId: c.responsable ?? c.ficha_responsable, responsableBitrix: null, nombre: nombreConversacion(c), conversacion: c,
     })
@@ -147,7 +148,7 @@ export function totales(entrada: { tareas: readonly TareaFila[]; mensajes: reado
     paraHoy: vencidas.length + mensajes.length + hoy.length + parados,
     urgentes,
     mensajes: mensajes.length,
-    porCanal: { whatsapp: mensajes.filter((c) => c.canal === 'whatsapp').length, correo: mensajes.filter((c) => c.canal === 'correo').length },
+    porCanal: { whatsapp: mensajes.filter((c) => c.canal === 'whatsapp').length, correo: mensajes.filter((c) => c.canal === 'correo').length, web: mensajes.filter((c) => c.canal === 'web').length },
     hechasHoy: entrada.tareas.filter((t) => t.estado === 'hecha' && t.hecha_at && diaMadrid(new Date(t.hecha_at)) === hoyDia).length,
     manana: entrada.tareas.filter((t) => estaAbierta(t.estado) && t.vence_at && diaMadrid(new Date(t.vence_at)) === manana).length,
     enJuego: entrada.fichas?.importe ?? 0,

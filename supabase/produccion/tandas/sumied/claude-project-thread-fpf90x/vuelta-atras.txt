@@ -1,4 +1,5 @@
-# CRMP1 · la vuelta atrás. Se niega si el despacho ya tiene respuestas guardadas.
+# CHW1 + CRMI1 · la vuelta atrás. La del chat se niega si ya hay visitas.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/vuelta-atras/20261226T1835_fpf90x_crmp1_en_su_modulo.down.sql
-supabase/vuelta-atras/20261226T1830_fpf90x_crmp1_respuestas.down.sql
+supabase/vuelta-atras/20261226T2035_fpf90x_chat_web_e_ia_en_su_modulo.down.sql
+supabase/vuelta-atras/20261226T2030_fpf90x_crmi1_ia_tareas.down.sql
+supabase/vuelta-atras/20261226T1930_fpf90x_chw1_chat_web.down.sql

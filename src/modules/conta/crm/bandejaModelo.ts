@@ -6,11 +6,11 @@
 import type { FilaBandeja } from '@/modules/conta/crm/canal'
 
 export type Vista = 'mias' | 'sin_asignar' | 'sin_contestar' | 'abiertas' | 'por_clasificar' | 'clientes' | 'cerradas'
-export type FiltroCanal = 'todo' | 'correo' | 'whatsapp'
+export type FiltroCanal = 'todo' | 'correo' | 'whatsapp' | 'web'
 /** El canal que pide la dirección (`?canal=whatsapp`, la entrada «WhatsApp» del menú); sin él, o si no vale, todos. */
 export const canalDeLaDireccion = (search: string): FiltroCanal => {
   const c = new URLSearchParams(search).get('canal')
-  return c === 'correo' || c === 'whatsapp' ? c : 'todo'
+  return c === 'correo' || c === 'whatsapp' || c === 'web' ? c : 'todo'
 }
 
 export const VISTAS: { clave: Vista; nombre: string; ayuda: string }[] = [

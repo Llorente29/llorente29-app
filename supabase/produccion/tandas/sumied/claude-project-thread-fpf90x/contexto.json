@@ -1,9 +1,10 @@
 {
- "_que": "CRMP1 · Respuestas del despacho · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T17:10Z",
+ "_que": "CHW1 + CRMI1 · Chat de la web e IA en las tareas · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T17:45Z",
  "tanda": {
-  "supabase/migrations/20261226T1830_fpf90x_crmp1_respuestas.sql": "bf09b47b1de5b27c429f3d12a5084baf",
-  "supabase/migrations/20261226T1835_fpf90x_crmp1_en_su_modulo.sql": "4c1c57cbf7d0009fe6de1a6c44612ba6"
+  "supabase/migrations/20261226T1930_fpf90x_chw1_chat_web.sql": "9bd3926bc02d6f6431099260499f58f7",
+  "supabase/migrations/20261226T2030_fpf90x_crmi1_ia_tareas.sql": "e89e4a75dc9b3c84778cc33c1de56434",
+  "supabase/migrations/20261226T2035_fpf90x_chat_web_e_ia_en_su_modulo.sql": "3582d89913217a084409d4ca7095f6ee"
  },
  "contexto": {
   "tablas": [],

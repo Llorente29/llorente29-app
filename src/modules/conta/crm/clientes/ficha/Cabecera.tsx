@@ -3,6 +3,7 @@
 // La cabecera de la ficha, a todo lo ancho: quién es (nombre, estado, NIF con copiar, ciudad, quién lo lleva y desde cuándo),
 // los accesos WhatsApp, Correo, Llamar y Nuevo, y las cifras. El CNAE no está en la base: no se pinta ni se inventa.
 // Lo que solo pinta (IdentidadCliente, CifrasCliente) está en v4/PiezasCabecera.tsx para poder usarlo en otro sitio.
+import { telefonoBonito, telefonoParaLlamar } from '@/modules/conta/crm/modelo'
 import { useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Copy, Mail, MessageCircle, Phone, Plus } from 'lucide-react'
@@ -127,13 +128,13 @@ export function Cabecera({ ctx, personas = [], clave, desde, responsable, marcas
               )}
             </div>
           ) : telefono
-            ? <button type="button" className="f4-acceso" onClick={() => void abrirWhatsApp()} disabled={buscandoWa} title={`WhatsApp al ${telefono}: abre su conversación`}><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></button>
+            ? <button type="button" className="f4-acceso" onClick={() => void abrirWhatsApp()} disabled={buscandoWa} title={`WhatsApp al ${telefonoBonito(telefono)}: abre su conversación`}><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></button>
             : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene teléfono apuntado: no se le puede escribir por WhatsApp"><MessageCircle size={16} aria-hidden /><span className="f4-acceso-et">WhatsApp</span></span>}
           {correo
             ? <a className="f4-acceso" href={`mailto:${correo}`} title={correo}><Mail size={16} aria-hidden /><span className="f4-acceso-et">Correo</span></a>
             : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene correo apuntado"><Mail size={16} aria-hidden /><span className="f4-acceso-et">Correo</span></span>}
           {telefono
-            ? <a className="f4-acceso" href={`tel:${telefono}`} title={telefono}><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></a>
+            ? <a className="f4-acceso" href={telefonoParaLlamar(telefono)} title={telefonoBonito(telefono)}><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></a>
             : <span className="f4-acceso f4-acceso-sin" role="link" aria-disabled="true" title="No tiene teléfono apuntado"><Phone size={16} aria-hidden /><span className="f4-acceso-et">Llamar</span></span>}
           <div className="fc-menu f4-acceso-caja">
             <button type="button" className="f4-acceso" aria-expanded={nuevo} onClick={() => { setNuevo(!nuevo); setAQuien(false) }} title="Nota · N"><Plus size={16} aria-hidden /><span className="f4-acceso-et">Nuevo</span></button>

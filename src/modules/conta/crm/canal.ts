@@ -9,6 +9,7 @@ import { hayBase, rpc, tabla } from '@/modules/conta/services/bd'
 import type { Leidos } from '@/modules/conta/crm/leidoModelo'
 import type { Firma } from '@/modules/conta/crm/firmaModelo'
 import { signosSueltos } from '@/modules/conta/crm/buscar/modelo'
+import { limpia, type CanalConversacion } from '@/modules/conta/crm/web/canales'
 
 export interface Buzon {
   id: string; user_id: string; correo: string | null; estado: 'sin_conectar' | 'conectada' | 'reconectar'
@@ -20,7 +21,7 @@ export type Desconocidos = 'ignorar' | 'clasificar' | 'prospecto'
 export interface Regla { id: string; buzon_id: string; direccion: string; responsable_id: string | null; persona: string | null }
 const BUZON = 'id, user_id, correo, estado, motivo, sincro_at, sincro_error, conectado_at, compartido, desconocidos'
 export interface Conversacion {
-  id: string; canal: 'whatsapp' | 'correo'; contacto: string; nombre: string | null; registro_id: string | null
+  id: string; canal: CanalConversacion; contacto: string; nombre: string | null; registro_id: string | null
   responsable: string | null; estado: 'sin_contestar' | 'contestada' | 'cerrada'
   ultima_entrada_at: string | null; ultima_salida_at: string | null; avisada_at: string | null
   /** CW5 · Sin ficha: el nombre del cliente que ya existe en el despacho, si lo es. */
@@ -132,7 +133,15 @@ export async function mensajes(conversacion: string): Promise<Mensaje[]> {
   return ((data ?? []) as Mensaje[]).reverse()
 }
 
+/** CHW1 · Quien escribe por el chat de la web: si sigue ahí, desde qué página, y si su correo es el de su ficha. */
+export interface EstadoWeb { en_linea: boolean; visto_at: string; pagina: string | null; correo: string | null; telefono: string | null; por_correo: boolean }
+export const estadoWeb = (id: string) => rpc<EstadoWeb | null>('conta_crm_chat_web_estado', { p_conversacion: id })
+/** CHW1 · Lo contestado en el chat, también por correo: solo cuando lo pide quien contesta. */
+export const webPorCorreo = (registro: string, texto: string) =>
+  rpc<string>('conta_crm_mandar_mensaje', { p_registro: registro, p_canal: 'correo', p_plantilla: { asunto: 'Tu consulta en nuestra web' }, p_texto: texto })
+
 export async function contestar(c: Conversacion, texto: string, copias?: { cc: string[]; cco: string[] }): Promise<string> {
+  if (c.canal === 'web') return await rpc<string>('conta_crm_chat_web_responder', { p_conversacion: c.id, p_texto: texto })
   if (!c.registro_id) throw new Error('Esta conversación aún no tiene ficha: no se puede contestar desde Nexo.')
   // CRM P4 · Con copias (CC o CCO), por la función que las deja en la cola junto con el correo.
   if (c.canal === 'correo' && copias && (copias.cc.length || copias.cco.length)) {
@@ -182,7 +191,7 @@ export async function borrarBloqueo(id: string): Promise<string> {
 
 /** Las abiertas y las cerradas de los últimos 30 días, con su último mensaje y su ficha (con la RLS de quien llama). */
 export async function bandeja(cuenta: string): Promise<FilaBandeja[]> {
-  return await rpc<FilaBandeja[]>('conta_crm_canal_bandeja', { p_cuenta: cuenta })
+  return (await rpc<FilaBandeja[]>('conta_crm_canal_bandeja', { p_cuenta: cuenta })).map(limpia)
 }
 
 /** BCH · Las conversaciones de correo cuyo correo coincide con varios clientes: la base no elige; con cuántos coincide. */

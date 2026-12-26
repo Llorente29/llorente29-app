@@ -1,9 +1,11 @@
-# CRMP1 · Las respuestas del despacho, que se eligen con «/» al contestar (Julio, 26/12). Rama claude/project-thread-fpf90x.
+# CHW1 + CRMI1 · El chat de la web del despacho y la IA en las tareas (Julio, 26/12). Rama claude/project-thread-fpf90x.
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
-#   1830  AÑADE la tabla conta_crm_respuesta, vacía, con sus permisos. No manda nada.
-#   1835  la apunta en la lista de permisos del módulo del CRM.
-#   No cambia ninguna función de hoy ni ninguna fila. Nada en el camino del pedido.
+#   1930  AÑADE las dos tablas del chat de la web y sus funciones. CAMBIA la lista de canales de una conversación: admite «web». Ninguna fila.
+#   2030  AÑADE la tabla de lo pedido a la IA en las tareas y sus tres funciones.
+#   2035  las apunta en la lista de permisos del módulo del CRM.
+#   No abre ningún chat, no llama a la IA y no manda nada. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
-supabase/migrations/20261226T1830_fpf90x_crmp1_respuestas.sql
-supabase/migrations/20261226T1835_fpf90x_crmp1_en_su_modulo.sql
+supabase/migrations/20261226T1930_fpf90x_chw1_chat_web.sql
+supabase/migrations/20261226T2030_fpf90x_crmi1_ia_tareas.sql
+supabase/migrations/20261226T2035_fpf90x_chat_web_e_ia_en_su_modulo.sql

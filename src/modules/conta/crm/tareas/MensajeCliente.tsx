@@ -11,8 +11,10 @@
 //   · El de origen se corta a unos 480 px, con «Ver el correo entero»: un reenvío largo no empuja el chat fuera de la vista.
 import { useEffect, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Mail, MessageCircle, Paperclip, Sparkles } from 'lucide-react'
+import { Paperclip, Sparkles } from 'lucide-react'
 import * as canal from '@/modules/conta/crm/canal'
+import IconoCanal from '@/modules/conta/crm/web/IconoCanal'
+import { NOMBRE_CANAL } from '@/modules/conta/crm/web/canales'
 import { colorAvatar, horaLarga, iniciales } from '@/modules/conta/crm/bandejaModelo'
 import { Adjuntos, MarcoCorreo, TextoPlano } from '@/modules/conta/crm/correoPiezas'
 import '@/modules/conta/crm/bandeja.css'
@@ -44,7 +46,6 @@ export default function MensajeCliente({ cuenta, conv, m, esOrigen = false }: {
   }, [esOrigen, correoQ.data])
   const cortado = esOrigen && largo && !entero
   const quien = salida ? (m.nuestra ?? 'Despacho') : (conv.nombre ?? conv.contacto)
-  const canalNombre = conv.canal === 'whatsapp' ? 'WhatsApp' : 'Correo'
   const asunto = correoQ.data?.asunto ?? m.asunto
   return (
     <article className="tmc" data-dir={m.direccion} data-origen={esOrigen} aria-label={esOrigen ? 'Mensaje del cliente que originó la tarea' : `${salida ? 'Respuesta al cliente' : 'Mensaje del cliente'} · ${horaLarga(m.momento_at)}`}>
@@ -58,7 +59,7 @@ export default function MensajeCliente({ cuenta, conv, m, esOrigen = false }: {
           <span className="tmc-sub">{salida ? `a ${conv.contacto}` : conv.contacto}</span>
         </span>
         <span className="tmc-meta">
-          <span className="tmc-canal" data-canal={conv.canal}>{conv.canal === 'whatsapp' ? <MessageCircle size={11} aria-hidden /> : <Mail size={11} aria-hidden />}{canalNombre}</span>
+          <span className="tmc-canal" data-canal={conv.canal}><IconoCanal canal={conv.canal} size={11} />{NOMBRE_CANAL[conv.canal]}</span>
           <time dateTime={m.momento_at}>{horaLarga(m.momento_at)}</time>
         </span>
         {!esOrigen && (
