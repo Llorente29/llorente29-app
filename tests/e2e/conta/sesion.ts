@@ -123,7 +123,13 @@ export function anonKey(): string {
 
 export interface Sesion { access_token: string; refresh_token: string; expires_at: number; user: { id: string } }
 
-export async function pedirSesion(email: string): Promise<Sesion> {
+/**
+ * 26/12 · Desde que el menú nuevo es el de todos, cada prueba dice con qué menú entra: de fábrica, el de antes, que es el
+ * marco que miran las escritas hasta ese día; las del menú nuevo piden `{ menu: 'nuevo' }`. Va en el perfil tal como lo lee
+ * la app (la sesión guardada), sin escribir nada en la base. Al retirar el marco de antes, esto se quita.
+ */
+export type MenuDePrueba = 'nuevo' | 'antes'
+export async function pedirSesion(email: string, { menu = 'antes' }: { menu?: MenuDePrueba } = {}): Promise<Sesion> {
   const clave = process.env.CLAVE_PRUEBAS
   if (!clave) throw new Error('Falta CLAVE_PRUEBAS (la genera el workflow)')
   const r = await fetch(`${STAGING_URL}/auth/v1/token?grant_type=password`, {
@@ -132,7 +138,8 @@ export async function pedirSesion(email: string): Promise<Sesion> {
     body: JSON.stringify({ email, password: clave }),
   })
   if (!r.ok) throw new Error(`No se pudo entrar como ${email}: HTTP ${r.status}`)
-  return await r.json() as Sesion
+  const s = await r.json() as Sesion & { user: { user_metadata?: Record<string, unknown> } }
+  return { ...s, user: { ...s.user, user_metadata: { ...(s.user.user_metadata ?? {}), sumied_menu: menu } } } as Sesion
 }
 
 /**
@@ -142,8 +149,8 @@ export async function pedirSesion(email: string): Promise<Sesion> {
  * piden `{ aspecto: 'hoy' }`: va en su perfil tal como lo lee la app (la sesión guardada) y en este navegador, sin
  * escribir nada en la base, así que no depende de lo que otra prueba dejara en el perfil.
  */
-export async function entrarComo(page: Page, email: string, { aspecto }: { aspecto?: 'hoy' | 'nuevo' } = {}): Promise<Sesion> {
-  const s = await pedirSesion(email)
+export async function entrarComo(page: Page, email: string, { aspecto, menu }: { aspecto?: 'hoy' | 'nuevo'; menu?: MenuDePrueba } = {}): Promise<Sesion> {
+  const s = await pedirSesion(email, { menu })
   const guardada = aspecto
     ? { ...s, user: { ...s.user, user_metadata: { ...((s.user as { user_metadata?: Record<string, unknown> }).user_metadata ?? {}), sumied_aspecto: aspecto } } }
     : s

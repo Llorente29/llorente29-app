@@ -121,6 +121,8 @@ describe('contabilidad no escribe «Folvy» a mano', () => {
     ['marco/Cajon.tsx', /Volver a Folvy/],
     // K02: y en el menú de la persona del marco del núcleo (detrás de `!solo`, como en el de hoy).
     ['nucleo/Arriba.tsx', /Volver a Folvy/],
+    // 26/12: y en el del menú nuevo (MarcoMenu, detrás de `!ctx.solo`); los textos del menú viven todos en datosMenu.
+    ['menu/datosMenu.ts', /folvy: 'Volver a Folvy'/],
     ['ajustes/MarcoAjustes.tsx', /CON_MARCA \? MARCA\.nombre : 'Folvy Conta'/],
     ['module.tsx', /CON_MARCA \? MARCA\.nombre : 'Folvy Conta'/],
     // D01: «Apuntar solo lo seguro» firma como escritor automático, igual que la de ventas (lib/autor.ts la reconoce).

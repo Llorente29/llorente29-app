@@ -11,6 +11,7 @@
 // Ajustes. Una ruta nueva entra sola.
 //
 // Qué mira en cada una, como la cuenta A (hostelería, la que tiene de todo):
+// Desde el 26/12, con el menú nuevo, que es el de todos.
 //   · que abre sin error de la página (pageerror);
 //   · que no se queda en el esqueleto de carga (.cx-hueso) más de 20 s;
 //   · que sigue dentro de contabilidad (no la echa a la entrada).
@@ -36,7 +37,7 @@ test('cada pantalla de Sumied abre: sin error, sin quedarse cargando y dentro de
   test.setTimeout(5 * 60_000)
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(`${page.url()}: ${e.message}`))
-  await entrarComo(page, CUENTA_A.email)
+  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
   const mal: string[] = []
   for (const ruta of PANTALLAS) {
     await test.step(ruta, async () => {

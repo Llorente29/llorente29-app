@@ -4,8 +4,8 @@
 // en su perfil (user_metadata), copiado en este navegador para que no parpadee al entrar: la sigue de un ordenador a otro y
 // no toca a nadie más. El mismo patrón que el aspecto (piel/useAspecto.ts) y el CRM (crm/useCrmEnElMenu.ts), sin SQL.
 //
-//   · El menú nuevo está apagado de fábrica. Se enciende entrando una vez con `?menu=nuevo` y se apaga con `?menu=antes`
-//     (o «Volver al menú de antes», en el menú de la persona).
+//   · El menú nuevo es el de todos (Julio, 26/12: «ponlo visible para todo el mundo»). Quien quiera el de antes lo pide en
+//     el menú de su nombre («Volver al menú de antes», o `?menu=antes`) y vuelve igual (VolverAlMenuNuevo, o `?menu=nuevo`).
 //   · Leído el perfil, manda él: quien entre después en el mismo ordenador no hereda el menú de la persona anterior.
 //   · Si no se puede guardar (sin red), queda en este navegador y se vuelve a intentar al siguiente cambio.
 
@@ -16,12 +16,15 @@ import { CLAVE_COLOR, gamaGuardada, type Gama } from '@/modules/conta/cinta360/c
 import { FAVORITAS_DE_SERIE } from './datosMenu'
 
 export type CualMenu = 'nuevo' | 'antes'
+/** El de quien no ha elegido. */
+const DE_SERIE: CualMenu = 'nuevo'
 export const PARAMETRO_MENU = 'menu'
 /** Las favoritas viajan en el perfil, que va en cada petición: con tope. */
 export const TOPE_FAVORITAS = 24
 
 const PERFIL = { menu: 'sumied_menu', color: 'sumied_color', favoritas: 'sumied_favoritas' } as const
-const NAVEGADOR = { menu: 'sumied.menu', color: CLAVE_COLOR, favoritas: 'sumied.favoritas' } as const
+// `sumied.menu`, la clave de cuando estaba apagado, no se lee: guardaba «antes» también de quien nunca eligió.
+const NAVEGADOR = { menu: 'sumied.menu.elegido', color: CLAVE_COLOR, favoritas: 'sumied.favoritas' } as const
 
 export interface PreferenciasMenu { menu: CualMenu; color: string | null; favoritas: readonly string[] }
 
@@ -38,7 +41,7 @@ export const leerFavoritas = (v: unknown): readonly string[] =>
 export function delPerfil(perfil: Record<string, unknown>, aqui: PreferenciasMenu, pedido: CualMenu | null): PreferenciasMenu {
   const color = perfil[PERFIL.color]
   return {
-    menu: pedido ?? (esMenu(perfil[PERFIL.menu]) ? perfil[PERFIL.menu] as CualMenu : 'antes'),
+    menu: pedido ?? (esMenu(perfil[PERFIL.menu]) ? perfil[PERFIL.menu] as CualMenu : DE_SERIE),
     color: typeof color === 'string' && gamaGuardada(color) ? color : aqui.color,
     favoritas: leerFavoritas(perfil[PERFIL.favoritas]),
   }
@@ -50,7 +53,7 @@ const pedidoAhora = () => (typeof window === 'undefined' ? null : menuDeLaDirecc
 
 function delNavegador(): PreferenciasMenu {
   const menu = leer(NAVEGADOR.menu)
-  return { menu: pedidoAhora() ?? (esMenu(menu) ? menu : 'antes'), color: leer(NAVEGADOR.color), favoritas: leerFavoritas(leer(NAVEGADOR.favoritas)) }
+  return { menu: pedidoAhora() ?? (esMenu(menu) ? menu : DE_SERIE), color: leer(NAVEGADOR.color), favoritas: leerFavoritas(leer(NAVEGADOR.favoritas)) }
 }
 
 let estado = delNavegador()
