@@ -22,7 +22,7 @@ import type { Presentado } from '@/modules/conta/services/impuestosService'
 import { cifra } from './analisis'
 
 /** Lo que devuelve conta_impuesto_303_desde_libro: las casillas del libro de IVA del periodo; [46] = [27] − [45]. */
-export interface Iva303DelLibro { desde: string; hasta: string; apuntes: number; '27': number; '45': number; '46': number; /** M303S · En módulos: la 27 es la [54]; la 45, la [57]; y la 46, la [58]. */ simplificado?: boolean }
+export interface Iva303DelLibro { desde: string; hasta: string; apuntes: number; '27': number; '45': number; '46': number; casillas?: Record<string, number>; /** M303S · En módulos: la 27 es la [54]; la 45, la [57]; y la 46, la [58]. */ simplificado?: boolean }
 
 /** Lo leído para un dato que puede fallar sin tirar la pestaña (p. ej. sin permiso para ver el libro de IVA). */
 export type Leido<T> = { ok: true; datos: T } | { ok: false; error: string }
