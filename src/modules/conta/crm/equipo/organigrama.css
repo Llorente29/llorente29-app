@@ -352,7 +352,7 @@
   .orgp-der { margin-left: 0; width: 100%; }
   .orgp-der .org-btn { flex: 1; justify-content: center; }
   .orgp-gran { grid-template-columns: 1fr; gap: 16px; }
-  .orgp-fa { grid-template-columns: 84px minmax(0, 1fr) 84px auto; gap: 8px; }
+  .orgp-fa { grid-template-columns: 84px minmax(24px, 1fr) auto auto; gap: 8px; }
   .orgp-editar { margin-left: 0; }
   .orgp-sec { padding: 14px 16px; }
   .orgp-semanas { gap: 6px; }
@@ -362,7 +362,7 @@
 
 /* Los enlaces con forma de botón: la piel pinta los enlaces con su color; aquí manda el del botón. */
 .crm-piel .org a.org-btn, .crm-piel .orgp a.org-btn { color: var(--crm-tinta); text-decoration: none; }
-.crm-piel .org a.org-btn-azul, .crm-piel .orgp a.org-btn-azul { color: #fff; }
+.crm-piel .org a:is(.org-btn-azul, .org-btn-pri), .crm-piel .orgp a:is(.org-btn-azul, .org-btn-pri) { color: #fff; }
 /* Una fila de la rejilla no crece con un nombre largo: se recorta con puntos y la carga cabe entera. */
 .org-rama ul { grid-template-columns: minmax(0, 1fr); }
 .org-rama li { min-width: 0; }

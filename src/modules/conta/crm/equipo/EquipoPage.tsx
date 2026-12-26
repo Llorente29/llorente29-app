@@ -15,7 +15,7 @@
 // CAR2 · Y «Carteras» (?pestana=carteras, con &cartera=<id>): grupos de clientes con un titular que puede cambiar.
 // CRMORG3 · «Organigrama» (?pestana=organigrama, con ?vista=arbol|lista|equipos) sustituye a «Departamentos» (D1): el
 // árbol de departamentos de antes sigue dentro, en «Equipos». La dirección vieja ?pestana=departamentos lleva allí.
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Building2, CalendarOff, Camera, CheckCircle2, Clock, Crown, Inbox, Network, KeyRound, Mail, Phone, Search, Shield, Smartphone, Undo2, UserMinus, UserPlus, Users, X, Briefcase } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -82,6 +82,9 @@ export default function EquipoPage() {
     if (p !== 'carteras') u.searchParams.delete('cartera')
     window.history.replaceState(window.history.state, '', u)
   }
+  // En el móvil las pestañas no caben y se deslizan: la abierta se trae a la vista (también al entrar por su dirección).
+  const pestanasRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { pestanasRef.current?.querySelector('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest', inline: 'center' }) }, [pestana])
   const personas = q.equipo.filter((p) => p.grupo === 'equipo')
   const puedoQ = useQuery({ queryKey: ['crm', cuenta, 'puedo-equipo'], enabled: !!cuenta, staleTime: 10 * 60_000, queryFn: () => puedoMontarEquipo(cuenta!) })
   const puedo = puedoQ.data === true
@@ -111,7 +114,7 @@ export default function EquipoPage() {
             <button className="eq-panel-cerrar-chico" onClick={() => setHecho(null)} aria-label="Quitar el aviso"><X size={14} /></button></p>
         )}
 
-        <div className="eq-pestanas" role="tablist" aria-label="Equipo">
+        <div ref={pestanasRef} className="eq-pestanas" role="tablist" aria-label="Equipo">
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'personas'} onClick={() => setPestana('personas')}>
             <Users size={15} aria-hidden />Personas <span className="eq-num" title="Todas las del equipo: las de Sumied, las de Bitrix24 y las fichas propias (el organigrama cuenta solo las fichas)">{personas.length}</span></button>
           <button role="tab" className="eq-pestana" aria-selected={pestana === 'organigrama'} onClick={() => setPestana('organigrama')}>

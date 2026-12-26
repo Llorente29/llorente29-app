@@ -21,7 +21,7 @@ import {
 const TINTA = 'var(--s-tinta)'
 const GRIS = 'var(--s-apoyo)'
 const ACCION = 'var(--s-accion)'
-const caja: CSSProperties = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 16 }
+const caja: CSSProperties = { border: '1px solid var(--s-borde-decorativo)', borderRadius: 10, background: 'var(--s-superficie)', padding: 16, minWidth: 0, overflowX: 'auto' }
 const th: CSSProperties = { textAlign: 'left', fontWeight: 500, color: GRIS, fontSize: 12, padding: '6px 8px', borderBottom: '1px solid var(--s-borde-decorativo)' }
 const td: CSSProperties = { padding: '6px 8px', borderBottom: '1px solid var(--crm-suave-2)', fontSize: 13, color: TINTA }
 const tdN: CSSProperties = { ...td, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }
@@ -146,7 +146,7 @@ export default function InformesPage() {
           )}
         </>
         )} />
-    <div className="crm-cuerpo" style={{ color: TINTA }}>
+    <div className="crm-cuerpo" style={{ color: TINTA, gridTemplateColumns: 'minmax(0, 1fr)' }}>
       {aviso && (
         <div role="status" style={{ ...caja, padding: 10, borderColor: aviso.ok ? 'var(--crm-bien)' : 'var(--crm-mal-tinta)', color: aviso.ok ? 'var(--crm-bien)' : 'var(--crm-mal-tinta)' }}>
           {aviso.texto}
@@ -166,12 +166,12 @@ export default function InformesPage() {
           cifra={<Numero n={vencidas} onAbrir={() => abrirSinPeriodo('Tareas vencidas', { informe: 'carga', que: 'vencidas' })} />} />
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(420px, 1fr))', gap: 16 }}>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 420px), 1fr))', gap: 16 }}>
         <Tarjeta titulo={`Embudo${embudo ? ` · ${embudo.nombre}` : ''}`}
           ayuda={peor ? `Donde más se pierden: «${peor.nombre}» (${peor.perdidas_desde}).` : 'Cuántas fichas creadas en el periodo llegaron a cada paso.'}>
           <Estado q={qEmbudo} />
           {pasos.map((p) => (
-            <div key={p.paso_id} style={{ display: 'grid', gridTemplateColumns: '130px 1fr 150px', gap: 8, alignItems: 'center', marginBottom: 6, fontSize: 13 }}>
+            <div key={p.paso_id} style={{ display: 'grid', gridTemplateColumns: 'minmax(80px, 130px) minmax(40px, 1fr) minmax(70px, 150px)', gap: 8, alignItems: 'center', marginBottom: 6, fontSize: 13 }}>
               <div style={{ color: TINTA }}>{p.nombre}</div>
               <div style={{ background: 'var(--crm-suave-2)', borderRadius: 4, height: 18 }}>
                 <div style={{ width: `${(p.llegaron / maxLlegaron) * 100}%`, height: '100%', borderRadius: 4,
