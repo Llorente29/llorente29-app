@@ -368,13 +368,22 @@ async function deUnaVez(companyId: string, fechas: readonly string[], facturas: 
   fechasBase: Map<string, Promise<FechaDeLaBase | null>>, aprendido: Map<string, Fila | null>, propuestos: Map<string, Fila | null>): Promise<void> {
   const cuales = [...new Set(fechas)]
   const trozos = Array.from({ length: Math.max(Math.ceil(cuales.length / DE_UNA_VEZ), Math.ceil(facturas.length / DE_UNA_VEZ)) }, (_, i) => i * DE_UNA_VEZ)
+  let cortada = false
   await deSeisEnSeis(trozos.map((i) => async () => {
-    const r = await rpc<{ fechas: Record<string, Fila>; aprendido: Record<string, Fila | null>; propuesto: Record<string, Fila | null> }>('conta_recibidas_de_una_vez',
+    const pedir = () => rpc<{ fechas: Record<string, Fila>; aprendido: Record<string, Fila | null>; propuesto: Record<string, Fila | null> }>('conta_recibidas_de_una_vez',
       { p_company: companyId, p_fechas: cuales.slice(i, i + DE_UNA_VEZ), p_facturas: facturas.slice(i, i + DE_UNA_VEZ) })
+    // El corte por tiempo se reintenta una vez. Si sigue cortando, NO se cae a preguntar factura a factura (eran ~1.800 llamadas a la vez, justo
+    // cuando la base va cargada, y empeoraban el corte): se para y se dice. Otros errores (p. ej. la función aún no existe en staging) siguen como antes.
+    const r = await pedir().catch(async (e: unknown) => {
+      if (!/tardando más de lo normal/.test(e instanceof Error ? e.message : '')) throw e
+      await new Promise((ok) => setTimeout(ok, 1200))
+      return pedir().catch((e2: unknown) => { if (/tardando más de lo normal/.test(e2 instanceof Error ? e2.message : '')) cortada = true; throw e2 })
+    })
     for (const [fecha, x] of Object.entries(r?.fechas ?? {})) fechasBase.set(fecha, Promise.resolve(fechaDeLaBase(x)))
     for (const [sup, x] of Object.entries(r?.aprendido ?? {})) aprendido.set(sup, x)
     for (const [id, x] of Object.entries(r?.propuesto ?? {})) propuestos.set(id, x)
   }))
+  if (cortada) throw new Error('Está tardando más de lo normal. Vuelve a intentarlo en un momento.')
 }
 
 async function facturasDeProveedor(accountId: string, companyId: string, desde: string, hasta: string, ctx: ContextoLibro, r: ResultadoProponer,
