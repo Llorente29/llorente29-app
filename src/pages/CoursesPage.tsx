@@ -18,7 +18,7 @@ import {
   Image as ImageIcon, Clock, ChefHat, Truck, UtensilsCrossed, Leaf, FolderOpen,
   Send, Sparkles,
 } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { supabase } from '../lib/supabase'
 import { Button, Input, Select, Textarea, Badge, Card, Tabs, Modal, Label, Alert } from '../components/ui'
 import * as coursesService from '../services/coursesService'
@@ -111,7 +111,7 @@ const CATEGORY_BG: Record<CourseCategory | 'sin_categoria', string> = {
 
 export default function CoursesPage() {
   const voc = useProductoLaboral()
-  const { activeAccountId, staff, locations } = useApp()
+  const { activeAccountId, staff, locations } = useAppLaboral()
   const [courses, setCourses] = useState<Course[]>([])
   const [businessType, setBusinessType] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -1475,7 +1475,9 @@ function AsignarTab({ course, accountId, staff, locations }: {
   course: Course; accountId: string; staff: Employee[]; locations: Location[]
 }) {
   const voc = useProductoLaboral()
-  const [assignments, setAssignments] = useState<CourseAssignment[]>([])
+  const [assignmentsDeLaCuenta, setAssignments] = useState<CourseAssignment[]>([])
+  const { esDeAqui } = useAppLaboral()
+  const assignments = assignmentsDeLaCuenta.filter(a => !a.employeeId || esDeAqui(a.employeeId))
   const [matrix, setMatrix] = useState<TrainingComplianceRow[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -1751,7 +1753,7 @@ function useSimpleToast() {
 
 function SeguimientoTab({ course, staff }: { course: Course; staff: Employee[] }) {
   const voc = useProductoLaboral()
-  const { activeAccount } = useApp()
+  const { activeAccount } = useAppLaboral()
   const navigate = useNavigate()
   const [rows, setRows] = useState<TrackingRow[]>([])
   const [signatures, setSignatures] = useState<CourseSignatureRow[]>([])

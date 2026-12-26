@@ -45,6 +45,7 @@ interface EmployeeData {
   department?: string;
   contractType?: string;
   locationId?: string;
+  companyId?: string; // LSE1b: la empresa abierta en Sumied (la base comprueba que sea de la cuenta).
   assignedLocations?: string[];
   weeklyHours?: number;
   salary?: number;
@@ -334,6 +335,7 @@ async function handleCreate(admin: any, caller: any, payload: Payload, actorUser
     department: emp.department || null,
     contract_type: emp.contractType || null,
     location_id: emp.locationId || null,
+    ...(emp.companyId ? { company_id: emp.companyId } : {}),
     assigned_locations: emp.assignedLocations || null,
     weekly_hours: emp.weeklyHours || null,
     salary: emp.salary || null,

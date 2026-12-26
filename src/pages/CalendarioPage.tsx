@@ -15,7 +15,7 @@ import {
   Settings, ChevronDown, MoreHorizontal, Trash2, Sparkles, RefreshCw,
 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import {
   listShiftTemplates,
   listShiftTemplatesByIds,
@@ -242,7 +242,7 @@ function confirmOverwrite(cells: ScheduleCells, savedCells: ScheduleCells, fallb
 
 export default function CalendarioPage() {
   const voc = useProductoLaboral()
-  const { locations, staff, activeAccountId } = useApp()
+  const { locations, staff, activeAccountId } = useAppLaboral()
   const { hasPermission } = usePermissions()
   const canEditSchedule = hasPermission('can_edit_schedule')
   const canSeeLaborCosts = hasPermission('show_salaries')

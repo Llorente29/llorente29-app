@@ -6,7 +6,8 @@ import { useState, useEffect, useCallback } from 'react'
 import {
   Upload, Receipt, Check, X, AlertTriangle, Loader2, Inbox, CheckCircle2, FileText,
 } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
+import { useProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
 import { Card, Badge } from '../components/ui'
 import {
   uploadAndExtractNomina, fetchPayrollCosts, fetchPayrollInbox, resolvePayrollInbox,
@@ -17,7 +18,8 @@ const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', '
 const eur = (n: number | null) => n == null ? '—' : n.toLocaleString('es-ES', { style: 'currency', currency: 'EUR' })
 
 export default function NominasPage() {
-  const { staff, activeAccountId } = useApp()
+  const { staff, activeAccountId } = useAppLaboral()
+  const { empresaId } = useProductoLaboral()
   const today = new Date()
   const [year, setYear] = useState(today.getFullYear())
   const [rows, setRows] = useState<PayrollCostRow[]>([])
@@ -28,13 +30,13 @@ export default function NominasPage() {
     if (!activeAccountId) return
     setLoading(true)
     const [costs, inb] = await Promise.all([
-      fetchPayrollCosts(activeAccountId, year),
-      fetchPayrollInbox(activeAccountId),
+      fetchPayrollCosts(activeAccountId, year, empresaId),
+      fetchPayrollInbox(activeAccountId, empresaId),
     ])
     setRows(costs)
     setInbox(inb)
     setLoading(false)
-  }, [activeAccountId, year])
+  }, [activeAccountId, year, empresaId])
   useEffect(() => { void load() }, [load])
 
   // ── Subida ────────────────────────────────────────────────────────────
@@ -48,7 +50,7 @@ export default function NominasPage() {
     if (!activeAccountId || !empId || !file) return
     setBusy(true); setErr(null); setResult(null)
     try {
-      const res = await uploadAndExtractNomina(activeAccountId, empId, file)
+      const res = await uploadAndExtractNomina(activeAccountId, empId, file, null, empresaId)
       setResult(res)
       setFile(null)
       await load()

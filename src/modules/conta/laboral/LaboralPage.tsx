@@ -13,7 +13,9 @@
 import { lazy, Suspense, type ComponentType, type LazyExoticComponent } from 'react'
 import { Navigate, useParams } from 'react-router-dom'
 import { CONTA, rutaConta } from '@/config/navegacion'
-import { SUMIED, conProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
+import { conProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
+import { useSumiedConEmpresa } from './EmpresaLaboral'
+import SinEmpresa from './SinEmpresa'
 import '@/modules/personal/laboral/estilo'
 
 type Pantalla = LazyExoticComponent<ComponentType>
@@ -50,10 +52,14 @@ function Cargando() {
 export default function LaboralPage() {
   const { pagina = '' } = useParams<{ pagina?: string }>()
   const Pantalla = PANTALLAS[pagina]
+  const { producto, cargando } = useSumiedConEmpresa()
   if (!Pantalla) return <Navigate to={rutaConta(CONTA.rutas.laboral)} replace />
-  return conProductoLaboral(SUMIED, (
+  if (cargando) return <Cargando />
+  return conProductoLaboral(producto, (
     <div className="s-laboral" data-laboral-pagina={pagina || 'equipo'}>
-      <Suspense fallback={<Cargando />}>
+      <SinEmpresa />
+      {/* La clave: al cambiar de empresa la pantalla se vuelve a montar y no queda nada de la anterior. */}
+      <Suspense key={producto.empresaId ?? ''} fallback={<Cargando />}>
         <Pantalla />
       </Suspense>
     </div>

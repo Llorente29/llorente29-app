@@ -9,7 +9,7 @@ import {
   Users, Euro, Clock, AlertTriangle, ArrowUpDown, ArrowUp, ArrowDown, TrendingUp, TrendingDown, Minus,
   Download, RefreshCw,
 } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { useActiveAccount } from '../modules/multitenancy/hooks/useActiveAccount'
 import { useLocationScope } from '@/modules/multitenancy/hooks/useLocationScope'
 import { usePermissions } from '@/modules/multitenancy/hooks/usePermissions'
@@ -54,7 +54,7 @@ const hrs = (n: number) => `${n.toLocaleString('es-ES', { maximumFractionDigits:
 
 export default function PlantillaPage() {
   const voc = useProductoLaboral()
-  const { staff, locations } = useApp()
+  const { staff, locations, esDeAqui } = useAppLaboral()
   const { activeAccountId } = useActiveAccount()
   const { resolvedLocationId } = useLocationScope()
   const { hasPermission } = usePermissions()
@@ -62,7 +62,8 @@ export default function PlantillaPage() {
   const navigate = useNavigate()
 
   const [period, setPeriod] = useState<PeriodValue>(() => makePeriodValue('mensual', toISODate(new Date())))
-  const [rows, setRows] = useState<TeamHoursSummaryRow[]>([])
+  const [rowsDeLaCuenta, setRows] = useState<TeamHoursSummaryRow[]>([])
+  const rows = useMemo(() => rowsDeLaCuenta.filter((r) => esDeAqui(r.employeeId)), [rowsDeLaCuenta, esDeAqui])
   const [salesTotal, setSalesTotal] = useState<number | null>(null)
   const [loading, setLoading] = useState(true)
   const [sortKey, setSortKey] = useState<SortKey>('name')

@@ -35,6 +35,7 @@ const MENSAJES: Record<string, string> = {
   SIN_FILAS: 'Ese lote no tiene filas todavía: primero «Cargar las filas en Sumied».',
   LOCAL_DE_OTRA_CUENTA: 'Ese local no es de esta cuenta.',
   SIN_CENTRO: 'Falta el nombre del centro de Cegid.',
+  LOTE_DE_OTRA_EMPRESA: 'Ese fichero ya se importó en otra empresa. Abre esa empresa para seguir con él.',
 }
 
 /** El error de la base, en palabras de oficina. */
@@ -58,13 +59,24 @@ export async function guardarCabeceras(
   return { id: r.id, repetido: r.repetido, subidoAt: r.subido_at, estado: r.estado }
 }
 
-export async function leerLotes(accountId: string): Promise<LoteImportacion[]> {
+/** LSE1b · El lote recién guardado es de la empresa abierta. Falla si ya era de otra. */
+export async function ponerEmpresaAlLote(loteId: string, companyId: string): Promise<void> {
+  if (!supabase) throw new Error('Sin conexión con la base.')
+  // lab_import_lote_empresa es de LSE1b y aún no está en database.ts.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { error } = await (supabase.rpc as any)('lab_import_lote_empresa', { p_lote: loteId, p_company: companyId })
+  if (error) throw new Error(mensajeDeError(error))
+}
+
+export async function leerLotes(accountId: string, companyId: string | null = null): Promise<LoteImportacion[]> {
   if (!supabase) return []
   // lab_import_lote es de la 0850 y aún no está en database.ts.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const { data, error } = await (supabase.from as any)('lab_import_lote')
+  let q = (supabase.from as any)('lab_import_lote')
     .select('id, fichero_nombre, estado, subido_at, resumen')
     .eq('account_id', accountId)
+  if (companyId) q = q.or(`company_id.eq.${companyId},company_id.is.null`)
+  const { data, error } = await q
     .order('subido_at', { ascending: false })
     .limit(20)
   if (error) throw new Error(mensajeDeError(error))

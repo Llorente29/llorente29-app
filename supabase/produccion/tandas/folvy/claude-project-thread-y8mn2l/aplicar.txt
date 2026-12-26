@@ -1,0 +1,6 @@
+# LSE1b · Laboral · las pantallas trabajan con la empresa abierta. Rama claude/project-thread-y8mn2l (26/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Spec: /mnt/project-files/laboral/LAB_especificacion.md.
+#
+#   0030  CAMBIA en caliente el cuerpo de _acc_trabaja_en_folvy (misma firma; las 19 personas activas dan lo mismo antes y después)
+#         y AÑADE lab_import_lote_empresa. Ningún dato, ninguna cuota, nada del camino del pedido.
+supabase/migrations/20261227T0030_y8mn2l_lse1b_pantallas_por_empresa.sql

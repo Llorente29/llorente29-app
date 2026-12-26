@@ -13,7 +13,7 @@ import {
   LogOut,
   ArrowLeft,
 } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Button, Card } from '../components/ui'
 import type { Employee, Location, KioskoConfig } from '../types'
 import {
@@ -36,7 +36,7 @@ export default function KioskoFichajePage() {
   // local, persistido en localStorage + geofence), no un filtro de vista. Atarlo
   // al selector global cambiaría qué empleados pueden fichar según el header, que
   // es semánticamente erróneo. Decidir con Julio si alguna vez debe sincronizarse.
-  const { locations, staff, addClockEntry } = useApp()
+  const { locations, staff, addClockEntry } = useAppLaboral()
   const [config, setConfig] = useState<KioskoConfig | null>(null)
   const [showConfig, setShowConfig] = useState(false)
   const [step, setStep] = useState<Step>('select-employee')

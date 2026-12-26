@@ -1,0 +1,23 @@
+{
+ "_que": "LSE1b · contexto de producción medido en SOLO LECTURA el 26/12. _acc_trabaja_en_folvy existe con una firma; lab_import_lote_empresa no existe. Nada de la tanda en el historial.",
+ "medido": "2026-12-26T23:50Z",
+ "tanda": {
+  "supabase/migrations/20261227T0030_y8mn2l_lse1b_pantallas_por_empresa.sql": "dd840f39d352beb934b2470992a346e4"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._acc_trabaja_en_folvy(uuid)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": [
+    "public._acc_trabaja_en_folvy(uuid)"
+   ]
+  },
+  "usos": {},
+  "registro": []
+ }
+}

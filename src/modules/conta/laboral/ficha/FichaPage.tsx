@@ -17,7 +17,9 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { useApp } from '@/context/AppContext'
 import { Boton, Chip, Selector, Tarjeta } from '@/modules/conta/diseno'
 import { CONTA, rutaConta } from '@/config/navegacion'
-import { SUMIED, conProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
+import { conProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
+import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { useSumiedConEmpresa } from '../EmpresaLaboral'
 import { fetchDocuments } from '@/services/documentsService'
 import type { DocumentFile } from '@/types/personal'
 import TiempoPestana from './tiempo/TiempoPestana'
@@ -60,7 +62,12 @@ export default function FichaPage() {
   const [params, setParams] = useSearchParams()
   const pestana: Pestana = (PESTANAS.find((p) => p.id === params.get('pestana'))?.id) ?? 'resumen'
   const irA = (p: Pestana) => setParams(p === 'resumen' ? {} : { pestana: p }, { replace: true })
-  const { activeAccountId } = useApp()
+  const { activeAccountId, staff } = useApp()
+  const { producto } = useSumiedConEmpresa()
+  const { empresas, elegir } = useEmpresas()
+  const suEmpresa = empresas.find((e) => e.id === staff.find((s) => s.id === id)?.companyId)
+  // LSE1b: una persona de otra empresa no se enseña con esta abierta.
+  const deOtra = suEmpresa && producto.empresaId && suEmpresa.id !== producto.empresaId ? suEmpresa : null
 
   const [ficha, setFicha] = useState<Ficha | null>(null)
   const [error, setError] = useState('')
@@ -90,19 +97,25 @@ export default function FichaPage() {
     <div className="s-persona" data-prueba="ficha-persona">
       <nav className="s-persona-migas" aria-label="Dónde estás">
         <Link to={rutaConta(CONTA.rutas.laboral)}>Equipo</Link>
-        {ficha && <> › {pestana === 'resumen' ? <span>{ficha.persona.nombre}</span> : <button type="button" className="s-persona-miga" onClick={() => irA('resumen')}>{ficha.persona.nombre}</button>}</>}
+        {ficha && !deOtra && <> › {pestana === 'resumen' ? <span>{ficha.persona.nombre}</span> : <button type="button" className="s-persona-miga" onClick={() => irA('resumen')}>{ficha.persona.nombre}</button>}</>}
         {pestana !== 'resumen' && <> › <span>{PESTANAS.find((p) => p.id === pestana)?.texto}</span></>}
       </nav>
 
-      {error && (
+      {deOtra && (
+        <Tarjeta titulo={`Esta persona es de ${deOtra.nombre}`} accion={<Boton variante="principal" onClick={() => elegir(deOtra.id)}>Abrir {deOtra.nombre}</Boton>}>
+          <p className="s-apoyo">Para ver su ficha, abre su empresa.</p>
+        </Tarjeta>
+      )}
+      {!deOtra && error && (
         <Tarjeta titulo="No se ha podido leer la ficha" tono="falta" accion={<Boton onClick={() => void recargar()}>Volver a intentar</Boton>}>
           <p className="s-apoyo" role="alert">{error}</p>
         </Tarjeta>
       )}
-      {!error && !ficha && <p className="s-apoyo" role="status">Leyendo la ficha…</p>}
+      {!deOtra && !error && !ficha && <p className="s-apoyo" role="status">Leyendo la ficha…</p>}
 
-      {ficha && (
+      {ficha && !deOtra && (
         <>
+          {suEmpresa && empresas.length > 1 && <p className="s-apoyo" data-prueba="ficha-empresa">Empresa: {suEmpresa.nombre}</p>}
           {pestana === 'resumen'
             ? <Cabecera ficha={ficha} cuenta={activeAccountId} alCambiar={recargar} irA={irA} setHecho={setHecho} />
             : <div className="s-persona-titulo-fila"><h1 className="s-persona-h1">{TITULO[pestana]}</h1>
@@ -127,7 +140,7 @@ export default function FichaPage() {
       )}
     </div>
   )
-  return conProductoLaboral(SUMIED, contenido)
+  return conProductoLaboral(producto, contenido)
 }
 
 // ─── Cabecera (pantalla 1) ──────────────────────────────────────────────────

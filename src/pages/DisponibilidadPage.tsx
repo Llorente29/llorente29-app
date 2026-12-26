@@ -14,7 +14,7 @@
 
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import { CheckCircle2, XCircle, HelpCircle, Sparkles, RefreshCw, Info, RotateCcw } from 'lucide-react'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { useActiveAccount } from '../modules/multitenancy/hooks/useActiveAccount'
 import { usePermissions } from '../modules/multitenancy/hooks/usePermissions'
 import { Card, Button } from '../components/ui'
@@ -46,7 +46,7 @@ function keyOf(employeeId: string, day: DayOfWeek, period: ShiftPeriod) {
 
 export default function DisponibilidadPage() {
   const voc = useProductoLaboral()
-  const { staff, locations } = useApp()
+  const { staff, locations } = useAppLaboral()
   const { activeAccountId } = useActiveAccount()
   const { hasPermission } = usePermissions()
   const canEdit = hasPermission('can_edit_schedule')

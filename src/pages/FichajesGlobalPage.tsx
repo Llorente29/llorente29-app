@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import {
   LogIn, LogOut, Users, Clock, Activity, Plus, Pencil, Ban, History,
   Check, X, AlertTriangle, Inbox, Search, CheckCircle2, FileText,
 } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
-import { useApp } from '../context/AppContext'
+import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { useLocationScope } from '@/modules/multitenancy/hooks/useLocationScope'
 import { Badge, Card } from '../components/ui'
 import type { ClockEntry } from '../types'
@@ -45,7 +45,7 @@ function prettyISO(iso: string): string {
 
 export default function FichajesGlobalPage() {
   const voc = useProductoLaboral()
-  const { staff, locations } = useApp()
+  const { staff, locations, esDeAqui } = useAppLaboral()
   const today = new Date()
   // L1a · PR 2 (28/10): «Corregir» desde «Para revisar» llega con
   // ?persona=<id>&desde=AAAA-MM-DD&hasta=AAAA-MM-DD: abre esa persona y ese día.
@@ -66,7 +66,8 @@ export default function FichajesGlobalPage() {
   const [historyTarget, setHistoryTarget] = useState<{ entry: ClockEntry & { employeeName: string }; rows: ClockEntryAudit[] | null } | null>(null)
   const [resolveTarget, setResolveTarget] = useState<ClockCorrectionRequest | null>(null)
 
-  const [requests, setRequests] = useState<ClockCorrectionRequest[]>([])
+  const [requestsDeLaCuenta, setRequests] = useState<ClockCorrectionRequest[]>([])
+  const requests = useMemo(() => requestsDeLaCuenta.filter((x) => esDeAqui(x.employeeId)), [requestsDeLaCuenta, esDeAqui])
   const loadRequests = useCallback(async () => { setRequests(await fetchCorrectionRequests('pending')) }, [])
   useEffect(() => { void loadRequests() }, [loadRequests])
 
