@@ -24,6 +24,7 @@ begin
   select user_id into u from public.user_profiles where account_id = a and active limit 1;
   if emp is null or u is null then raise exception 'PRUEBA TIEMPOS · 1: la cuenta A inventada no tiene empresa o persona.'; end if;
   perform set_config('request.jwt.claims', json_build_object('sub', u, 'role', 'authenticated')::text, true);
+  perform set_config('sumied.x36rel.activa', '1', true);   -- como lo deja conta_x36_del_mes mientras lee
   x1 := public._conta_x36_relacion(emp, '2026-12-17');
   x2 := public._conta_x36_relacion(emp, '2026-12-01');   -- misma empresa y mes (otro día): sale de lo guardado
   if x1 is distinct from x2 then raise exception 'PRUEBA TIEMPOS · 2: la segunda llamada no da lo mismo que la primera.'; end if;
@@ -33,6 +34,13 @@ begin
      and (x1::text <> x3::text) is false and (select count(*) from public.journal_entry where company_id = emp) > 0 then
     raise notice 'PRUEBA TIEMPOS: aviso, noviembre y diciembre dan lo mismo (sin datos que distingan).';
   end if;
+  -- Apagada, no usa lo guardado: la relación vuelve a calcularse (leer → escribir → leer no da la vieja).
+  perform set_config('sumied.x36rel.activa', '', true);
+  if public._conta_x36_relacion(emp, '2026-12-01') is distinct from x1 then raise exception 'PRUEBA TIEMPOS · 3: apagada, no da lo mismo que calculada.'; end if;
+  -- conta_x36_del_mes borra lo guardado al encender y apaga al terminar.
+  perform set_config('sumied.x36rel_' || md5(emp::text || '2026-12-01'), '{"viejo": true}', true);
+  perform public.conta_x36_del_mes(emp, '2026-12-01');
+  if current_setting('sumied.x36rel.activa', true) <> '' then raise exception 'PRUEBA TIEMPOS · 4: conta_x36_del_mes dejó la relación guardada encendida.'; end if;
   raise notice 'PRUEBA TIEMPOS: ok';
 end $$;
 rollback;

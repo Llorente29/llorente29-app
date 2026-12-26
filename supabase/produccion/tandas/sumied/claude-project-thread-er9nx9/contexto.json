@@ -3,7 +3,8 @@
  "medido": "2026-12-26T19:30Z",
  "tanda": {
   "supabase/migrations/20261226T1850_er9nx9_primer_dia_abierto_a_saltos.sql": "f4d190e50f0ab7b64dfcd689fc4deaa9",
-  "supabase/migrations/20261226T1930_er9nx9_x36_relacion_una_vez.sql": "c25ba40d5b41bd39778a6888a65da487"
+  "supabase/migrations/20261226T1930_er9nx9_x36_relacion_una_vez.sql": "c25ba40d5b41bd39778a6888a65da487",
+  "supabase/migrations/20261226T1945_er9nx9_x36_relacion_limpiar.sql": "9bf8e0aa4876931b8b7ee66be5a763d3"
  },
  "contexto": {
   "tablas": [],
