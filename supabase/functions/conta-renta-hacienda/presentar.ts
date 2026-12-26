@@ -11,15 +11,7 @@ import type { MaterialCertificado } from '../_shared/certificados/mtls.ts'
 import { LlamadaFallida } from '../_shared/certificados/mtls.ts'
 import type { Firmante } from '../_shared/certificados/leerP12.ts'
 import type { ErrorHacienda, Hacienda } from '../_shared/hacienda/puerta.ts'
-
-export interface LoDelFichero { nif: string; ejercicio: number; resultadoCents: number; modalidad: 'individual' | 'conjunta' }
-/** Lo que dice el propio fichero. Null si no es una renta entera. */
-export function leerXml(xml: string): LoDelFichero | null {
-  const uno = (re: RegExp) => { const l = [...xml.matchAll(re)]; return l.length === 1 ? l[0][1] : null }
-  const nif = uno(/<DPNIF_D>([A-Z0-9]{9})<\/DPNIF_D>/g), sale = uno(/<RESINGDEV>(-?\d+\.\d{2})<\/RESINGDEV>/g), tipo = uno(/ TIPOTRIBUTACION="([12])"/g), ejercicio = uno(/ ejercicio="(\d{4})"/g)
-  if (!nif || !sale || !tipo || !ejercicio || !/ modelo="100"/.test(xml) || !xml.trimEnd().endsWith('</Declaracion>') || /[\r\n\t]/.test(xml)) return null
-  return { nif, ejercicio: Number(ejercicio), resultadoCents: Math.round(Number(sale) * 100), modalidad: tipo === '2' ? 'conjunta' : 'individual' }
-}
+import { leerXml, type LoDelFichero } from './leerXml.ts'
 
 export interface Envio { id: string; pendiente: boolean }
 export interface Dependencias {

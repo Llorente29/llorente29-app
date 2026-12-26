@@ -3,7 +3,7 @@
 // REN24 · Qué aprobada está lista para presentar y qué se dice de las demás. Todo inventado.
 import { describe, expect, it } from 'vitest'
 import { fiscalesDePrueba } from '../../../../../supabase/functions/conta-renta-hacienda/hacienda'
-import { leerXml } from '../../../../../supabase/functions/conta-renta-hacienda/presentar'
+import { leerXml } from '../../../../../supabase/functions/conta-renta-hacienda/leerXml'
 import { datosDeHacienda } from '@/modules/conta/renta/fiscales/aRenta'
 import type { FiscalGuardado } from '@/modules/conta/renta/fiscales/api'
 import { leerFichero } from '@/modules/conta/renta/fiscales/leer'

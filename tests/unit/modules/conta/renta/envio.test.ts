@@ -3,7 +3,8 @@
 // REN24 · Presentar una renta: nunca dos veces, nunca otro cliente, y lo que no se sabe se dice. Con el doble de Hacienda, sin red.
 import { describe, expect, it } from 'vitest'
 import { HaciendaDoble } from '../../../../../supabase/functions/_shared/hacienda/doble'
-import { leerXml, presentar, type Dependencias } from '../../../../../supabase/functions/conta-renta-hacienda/presentar'
+import { leerXml } from '../../../../../supabase/functions/conta-renta-hacienda/leerXml'
+import { presentar, type Dependencias } from '../../../../../supabase/functions/conta-renta-hacienda/presentar'
 
 const NIF = '12345678Z'
 const xml = (o: { nif?: string; sale?: string; tipo?: string; ejercicio?: string } = {}) =>

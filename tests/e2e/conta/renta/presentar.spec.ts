@@ -6,7 +6,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { fiscalesDePrueba } from '../../../../supabase/functions/conta-renta-hacienda/hacienda'
-import { leerXml } from '../../../../supabase/functions/conta-renta-hacienda/presentar'
+import { leerXml } from '../../../../supabase/functions/conta-renta-hacienda/leerXml'
 import { anonKey, CUENTA_A, entrarComo, pedirSesion, STAGING_URL, type Sesion } from '../sesion'
 import { clienteInventado } from './mesa-datos'
 
