@@ -6,6 +6,3 @@ do $$ begin
   end if;
 end $$;
 drop table if exists public.conta_crm_respuesta;
-do $$ begin
-  if to_regprocedure('public._acc_clasificar()') is not null then perform public._acc_clasificar(); end if;
-end $$;

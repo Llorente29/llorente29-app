@@ -60,9 +60,11 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
 
   // Capturas de la biblioteca en claro y en oscuro.
   await page.screenshot({ path: `docs/conta/capturas/crm/plantillas-claro-${info.project.name}.png`, fullPage: true })
-  await page.getByRole('radio', { name: 'Oscuro' }).click()
+  // El color se elige en el menú abierto, que aquí está plegado: para la foto basta con ponerlo.
+  const piel = page.locator('.crm-piel').first()
+  await piel.evaluate((el) => el.setAttribute('data-tema', 'oscuro'))
   await page.screenshot({ path: `docs/conta/capturas/crm/plantillas-oscuro-${info.project.name}.png`, fullPage: true })
-  await page.getByRole('radio', { name: 'Claro' }).click()
+  await piel.evaluate((el) => el.setAttribute('data-tema', 'claro'))
 
   // Editar.
   await fila.getByRole('button', { name: `Abrir la plantilla ${nombre}` }).click()

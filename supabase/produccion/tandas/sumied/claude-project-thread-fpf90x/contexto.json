@@ -1,8 +1,9 @@
 {
  "_que": "CRMP1 · Respuestas del despacho · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T16:45Z",
+ "medido": "2026-12-26T17:10Z",
  "tanda": {
-  "supabase/migrations/20261226T1830_fpf90x_crmp1_respuestas.sql": "d86cd783e59b0988c46981655d1ca32a"
+  "supabase/migrations/20261226T1830_fpf90x_crmp1_respuestas.sql": "bf09b47b1de5b27c429f3d12a5084baf",
+  "supabase/migrations/20261226T1835_fpf90x_crmp1_en_su_modulo.sql": "4c1c57cbf7d0009fe6de1a6c44612ba6"
  },
  "contexto": {
   "tablas": [],

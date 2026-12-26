@@ -2,6 +2,8 @@
 # Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar.
 #
 #   1830  AÑADE la tabla conta_crm_respuesta, vacía, con sus permisos. No manda nada.
+#   1835  la apunta en la lista de permisos del módulo del CRM.
 #   No cambia ninguna función de hoy ni ninguna fila. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
 supabase/migrations/20261226T1830_fpf90x_crmp1_respuestas.sql
+supabase/migrations/20261226T1835_fpf90x_crmp1_en_su_modulo.sql

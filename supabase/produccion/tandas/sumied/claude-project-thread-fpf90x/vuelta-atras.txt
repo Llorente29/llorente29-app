@@ -1,3 +1,4 @@
 # CRMP1 · la vuelta atrás. Se niega si el despacho ya tiene respuestas guardadas.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-fpf90x.sql
+supabase/vuelta-atras/20261226T1835_fpf90x_crmp1_en_su_modulo.down.sql
 supabase/vuelta-atras/20261226T1830_fpf90x_crmp1_respuestas.down.sql

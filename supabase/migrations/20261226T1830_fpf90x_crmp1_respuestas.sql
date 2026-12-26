@@ -36,7 +36,3 @@ create policy conta_crm_respuesta_cambiar on public.conta_crm_respuesta for upda
 revoke all on public.conta_crm_respuesta from public, anon, authenticated;
 grant select, insert, update on public.conta_crm_respuesta to authenticated;
 grant all on public.conta_crm_respuesta to service_role;
-
-do $$ begin
-  if to_regprocedure('public._acc_clasificar()') is not null then perform public._acc_clasificar(); end if;
-end $$;

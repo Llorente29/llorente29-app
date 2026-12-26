@@ -1,3 +1,4 @@
-# CRMP1 · las respuestas del despacho, con su prueba detrás. Desde la rama, solo en ROLLBACK.
+# CRMP1 · las respuestas del despacho, con su prueba detrás. La 1830 solo añade: va de verdad.
 supabase/migrations/20261226T1830_fpf90x_crmp1_respuestas.sql
+supabase/migrations/20261226T1835_fpf90x_crmp1_en_su_modulo.sql
 supabase/staging/sql/20261226_crmp1_respuestas_prueba.sql
