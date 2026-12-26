@@ -26,3 +26,6 @@ supabase/migrations/20261226T0010_c47bxi_ren24_lista_para_presentar.sql
 supabase/migrations/20261226T0012_c47bxi_ren24_en_su_modulo.sql
 supabase/migrations/20261226T0014_c47bxi_ren24_justificante_en_su_enlace.sql
 supabase/staging/sql/20261226_ren24_lista_para_presentar_prueba.sql
+# REN25 · el texto de la tarea de la guía: en staging no cambia nada, y su prueba lo comprueba. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261226T0830_c47bxi_ren25_tarea_guia_al_dia.sql
+supabase/staging/sql/20261226_ren25_tarea_guia_prueba.sql
