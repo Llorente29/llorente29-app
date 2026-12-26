@@ -1,13 +1,23 @@
 {
- "_que": "FRC1 · la primera recibida con retención y la fianza de Frango, a Cegid por la conexión. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T10:00Z",
+ "_que": "FRC3 · los 14 documentos de Frango que faltan, a Cegid por la conexión. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T10:50Z",
  "tanda": {
-  "supabase/migrations/20261226T1300_fkssnv_frc1_asiento_visto_y_fianzas.sql": "085e81cb6805b6d80bee56fab53867c9",
-  "supabase/migrations/20261226T1310_fkssnv_frc1_frango_soltar_dos.sql": "dd6b71d3fa6e73a3ab08736415d752b0"
+  "supabase/migrations/20261226T1500_fkssnv_frc3_frango_soltar_catorce.sql": "5c77bf42874ddd6a77ccd3436e9f120c"
  },
  "contexto": {
-  "tablas": ["public.conta_erp10_envio", "public.journal_line", "public.company_account"],
-  "funciones": ["public.conta_erp10_por_salir(uuid,date)"],
-  "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": []
+  "tablas": [
+   "public.conta_erp10_envio",
+   "public.conta_erp10_salida_empresa",
+   "public.journal_line"
+  ],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
  }
 }
