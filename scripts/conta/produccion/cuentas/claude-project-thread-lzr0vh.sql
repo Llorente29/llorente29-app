@@ -32,8 +32,9 @@ select clave, valor from (
   union all select 7, 'espejo traidas de Bitrix24', count(*) from e where externo_id is not null -- quieta: solo la mueve el workflow de traer
   union all select 8, 'espejo nacidas en Sumied', count(*) from e where externo_id is null -- quieta: se ponen a mano
   union all select 9, 'espejo paradas a mano', count(*) from e where not encendido -- quieta: se paran a mano, de una en una
-  union all select 10, 'espejo con error ahora', count(*) from e where encendido and error is not null -- quieta: es la salud de la copia; si cambia en medio, se repite el ensayo
-  union all select 11, 'espejo sin ninguna vuelta buena', count(*) from e where encendido and ultimo_ok_at is null -- quieta: como la anterior
+  -- Un fallo suelto va y viene en segundos con 283 copias (un corte de Bitrix24) y se arregla en la vuelta siguiente: cuentan los que duran.
+  union all select 10, 'espejo con error y sin una vuelta buena en mas de una hora', count(*) from e where encendido and error is not null and coalesce(ultimo_ok_at, creado_at) < date_trunc('hour', now()) - interval '1 hour' -- quieta: con corte
+  union all select 11, 'espejo sin ninguna vuelta buena en mas de una hora', count(*) from e where encendido and ultimo_ok_at is null and creado_at < date_trunc('hour', now()) - interval '1 hour' -- quieta: con corte
   union all select 12, 'espejo de Bitrix24 sin responsable', count(*) from e where externo_id is not null and responsable_id is null -- quieta: solo cambia si se crea un usuario
   union all select 13, 'mensajes de Sumied a Bitrix24 en las traidas', count(*) from public.conta_crm_tarea_espejo_par p join e on e.tarea_id = p.tarea_id -- quieta: con corte
      join public.conta_crm_comentario c on c.id::text = p.sumied_id where e.externo_id is not null and p.tipo = 'comentario' and p.estado = 'copiado'
