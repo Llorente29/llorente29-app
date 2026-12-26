@@ -8,6 +8,8 @@
 -- cambia: public._conta_crm_canal_ficha · prueba: supabase/staging/sql/20261226_wapl_plantillas_whatsapp_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261226T1725_lp07cd_wapl_cliente_que_contesta.down.sql
 
+-- «create or replace trigger», sin DROP: no cierra la tabla a quien lee (con DROP chocó en staging con otra prueba). Si está ocupada, espera 20 s.
+set local lock_timeout = '20s';
 select public._respaldar_funcion('public._conta_crm_canal_ficha(uuid,text,text,text)', '20261226T1725_lp07cd_wapl_cliente_que_contesta');
 
 -- ── 1 · Un cliente del despacho que contesta sigue siendo ese cliente ──
@@ -51,11 +53,9 @@ begin
   return null;
 end $$;
 revoke all on function public._conta_crm_wa_t_nota_cliente() from public, anon, authenticated;
-drop trigger if exists conta_crm_canal_mensaje_wapl_enviado on public.conta_crm_canal_mensaje;
-create trigger conta_crm_canal_mensaje_wapl_enviado after update of estado on public.conta_crm_canal_mensaje
+create or replace trigger conta_crm_canal_mensaje_wapl_enviado after update of estado on public.conta_crm_canal_mensaje
   for each row when (new.direccion = 'salida' and old.enviado_at is null and new.enviado_at is not null and new.estado = 'enviado')
   execute function public._conta_crm_wa_t_nota_cliente();
-drop trigger if exists conta_crm_canal_mensaje_wapl_recibido on public.conta_crm_canal_mensaje;
-create trigger conta_crm_canal_mensaje_wapl_recibido after insert on public.conta_crm_canal_mensaje
+create or replace trigger conta_crm_canal_mensaje_wapl_recibido after insert on public.conta_crm_canal_mensaje
   for each row when (new.direccion = 'entrada' and new.origen = 'whatsapp')
   execute function public._conta_crm_wa_t_nota_cliente();
