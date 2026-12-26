@@ -5,6 +5,8 @@
 // «Enviar»: por la cola de la bandeja, con el Gmail de quien escribe y la firma del despacho.
 import { useMemo, useRef, useState, type DragEvent } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { Link } from 'react-router-dom'
+import { rutaConta } from '@/config/navegacion'
 import { Archive, ArchiveRestore, Download, Mail, Paperclip, Upload, X } from 'lucide-react'
 import { Chip } from '@/modules/conta/crm/piel/Piel'
 import * as canal from '@/modules/conta/crm/canal'
@@ -12,13 +14,15 @@ import { conFirma, firmaDe } from '@/modules/conta/crm/firmaModelo'
 import { Esqueleto, Tarjeta, useAviso } from '@/modules/conta/crm/clientes/ficha/piezas'
 import { diaMadridDe } from '@/modules/conta/crm/clientes/ficha/modeloContratado'
 import {
-  archivarDocumento, cabecera, enlaceDocumento, leerDocumentos, pedirDocumentos, ponerDeSerie, subirDocumento,
+  archivarDocumento, cabecera, enlaceDocumento, leerDocumentos, ponerDeSerie, subirDocumento,
 } from '@/modules/conta/crm/clientes/ficha/apiDocumentos'
 import {
   contarRequeridos, diasParaCaducar, ETIQUETA_ESTADO, fechaCorta, lineaRequerido, ordenarRequeridos, pedibles, problemaArchivo,
   proximoLunes, repartirArchivos, sugerirRequerido, tamanoLegible, textoPeticion, TONO_ESTADO, AVISO_CADUCA_DIAS,
   type ArchivoCliente, type DocumentosCliente, type RequeridoCliente,
 } from '@/modules/conta/crm/clientes/ficha/modeloDocumentos'
+import { clavePapeles, leerComo, pedirPapeles } from '@/modules/conta/crm/documentosPedidos/api'
+import { fraseReclamar, leerSueltos } from '@/modules/conta/crm/documentosPedidos/modelo'
 import type { ContextoFicha } from '@/modules/conta/crm/clientes/ficha/secciones/registro'
 import '@/modules/conta/crm/clientes/ficha/documentos.css'
 
@@ -31,6 +35,9 @@ function tipoCorto(a: ArchivoCliente): string {
   if (/pkcs12/.test(m)) return 'Certificado'
   return (a.nombre.match(/\.([a-z0-9]{1,5})$/i)?.[1] ?? 'Archivo').toUpperCase()
 }
+
+/** Lo que sube el cliente desde su enlace va a la carpeta de su petición (conta_crm_papeles_entrar). */
+const subidoPorCliente = (ruta: string) => ruta.includes('/papeles-')
 
 /** Elegir como qué se guarda (y hasta cuándo vale) antes de subir. */
 function DialogoGuardar({ archivo, requeridos, fijo, alCancelar, alGuardar }: {
@@ -78,22 +85,27 @@ function DialogoPedir({ cuenta, partyId, nombre, datos, hoy, alCerrar, alPedido 
   const [texto, setTexto] = useState(inicial.texto)
   const [tocado, setTocado] = useState(false)
   const [recordar, setRecordar] = useState(proximoLunes(hoy))
+  const [otras, setOtras] = useState('')
+  const [reclamar, setReclamar] = useState(true)
+  const comoQ = useQuery({ queryKey: [...clavePapeles(cuenta), 'como'], staleTime: 60_000, queryFn: () => leerComo(cuenta) })
+  const como = comoQ.data, sueltos = leerSueltos(otras), cuantas = marcados.length + sueltos.length
   const [enviando, setEnviando] = useState(false)
   const [fallo, setFallo] = useState<string | null>(null)
   const firmaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'firma'], staleTime: 300_000, queryFn: () => canal.firma(cuenta) })
   const firma = firmaDe(firmaQ.data)
+  const escribir = (ids: string[], escrito: string) => {
+    if (tocado) return
+    const t = textoPeticion(nombre, [...lista.filter((r) => ids.includes(r.id)).map((r) => r.nombre), ...leerSueltos(escrito)])
+    setAsunto(t.asunto); setTexto(t.texto)
+  }
   const alternar = (id: string) => {
     const nuevos = marcados.includes(id) ? marcados.filter((x) => x !== id) : [...marcados, id]
-    setMarcados(nuevos)
-    if (!tocado) {
-      const t = textoPeticion(nombre, lista.filter((r) => nuevos.includes(r.id)).map((r) => r.nombre))
-      setAsunto(t.asunto); setTexto(t.texto)
-    }
+    setMarcados(nuevos); escribir(nuevos, otras)
   }
   const enviar = async () => {
     setEnviando(true); setFallo(null)
     try {
-      const r = await pedirDocumentos(cuenta, partyId, marcados, asunto, conFirma(texto, firma), recordar)
+      const r = await pedirPapeles(cuenta, partyId, { requeridos: marcados, sueltos, asunto, texto: conFirma(texto, firma), recordar, reclamar })
       alPedido(r.texto)
     } catch (e) {
       setFallo(e instanceof Error ? e.message : String(e))
@@ -110,6 +122,7 @@ function DialogoPedir({ cuenta, partyId, nombre, datos, hoy, alCerrar, alPedido 
         <div className="fdoc-dialogo-cuerpo">
           <fieldset className="fdoc-marcas" style={{ border: 0, padding: 0, margin: 0 }}>
             <legend className="fdoc-campo" style={{ marginBottom: 4 }}>Qué pedir</legend>
+            {!lista.length && <span className="fdoc-nota">De la lista del despacho no le falta nada por pedir.</span>}
             {lista.map((r) => (
               <label key={r.id} className="fdoc-marca">
                 <input type="checkbox" checked={marcados.includes(r.id)} onChange={() => alternar(r.id)} />
@@ -117,18 +130,23 @@ function DialogoPedir({ cuenta, partyId, nombre, datos, hoy, alCerrar, alPedido 
               </label>
             ))}
           </fieldset>
+          <label className="fdoc-campo">Otras cosas, una por línea (opcional)
+            <textarea className="fdoc-otras" value={otras} placeholder="La factura de la luz de marzo" onChange={(e) => { setOtras(e.target.value); escribir(marcados, e.target.value) }} />
+          </label>
           <label className="fdoc-campo">Asunto<input value={asunto} onChange={(e) => { setAsunto(e.target.value); setTocado(true) }} /></label>
           <label className="fdoc-campo">Correo<textarea value={texto} onChange={(e) => { setTexto(e.target.value); setTocado(true) }} /></label>
-          {firma && <p className="fdoc-nota">Debajo irá la firma del despacho.</p>}
-          <label className="fdoc-campo">Recordatorio (si para entonces falta algo, se crea una tarea para reclamarlo)
+          <p className="fdoc-nota">Donde pone {'{enlace}'} irá su enlace para subirlos.{firma ? ' Debajo irá la firma del despacho.' : ''}</p>
+          <label className="fdoc-marca"><input type="checkbox" checked={reclamar && !!como?.encendido} disabled={!como?.encendido || !como.hay_correo} onChange={(e) => setReclamar(e.target.checked)} />Recordárselo solo hasta que llegue</label>
+          {como && <p className="fdoc-nota">{fraseReclamar(como)}{!como.encendido && como.puedo_encender && <> <Link to={rutaConta('crm/documentos')}>Encenderlos</Link></>}</p>}
+          <label className="fdoc-campo">{reclamar && como?.encendido ? 'Tarea para ti si no contesta, como pronto el' : 'Si falta algo, crear una tarea el'}
             <input type="date" value={recordar} min={hoy} onChange={(e) => setRecordar(e.target.value)} />
           </label>
           {fallo && <div className="fdoc-error" role="alert">No se ha enviado: {fallo}</div>}
         </div>
         <footer>
           <button className="eq-boton" onClick={alCerrar}>Cancelar</button>
-          <button className="eq-boton eq-boton-accion" disabled={enviando || !marcados.length || !datos.para || !texto.trim()} onClick={() => void enviar()}>
-            <Mail size={14} aria-hidden />{enviando ? 'Enviando…' : `Enviar · ${marcados.length} documento${marcados.length === 1 ? '' : 's'}`}
+          <button className="eq-boton eq-boton-accion" disabled={enviando || !cuantas || !recordar || !datos.para || !texto.trim()} onClick={() => void enviar()}>
+            <Mail size={14} aria-hidden />{enviando ? 'Enviando…' : `Enviar · ${cuantas} documento${cuantas === 1 ? '' : 's'}`}
           </button>
         </footer>
       </div>
@@ -245,7 +263,7 @@ export default function SeccionDocumentos({ ctx }: { ctx: ContextoFicha }) {
         </div>
       </td>
       <td className="fdoc-col-tipo">{tipoCorto(a)}</td>
-      <td className="fdoc-col-quien">{a.subido_por ? nombres.get(a.subido_por) ?? 'Alguien del despacho' : 'Sumied'}</td>
+      <td className="fdoc-col-quien">{a.subido_por ? nombres.get(a.subido_por) ?? 'Alguien del despacho' : subidoPorCliente(a.ruta) ? 'El cliente' : 'Sumied'}</td>
       <td className="fdoc-num">{fechaCorta(diaMadridDe(a.creado_at))} · {tamanoLegible(a.bytes)}</td>
       <td className="fdoc-num" style={{ textAlign: 'right' }}>
         <span className="fdoc-acciones">
@@ -265,8 +283,7 @@ export default function SeccionDocumentos({ ctx }: { ctx: ContextoFicha }) {
         {puede && (
           <span className="fdoc-barra-der">
             <button className="eq-boton eq-boton-chico" onClick={() => { setParaRequerido(null); entrada.current?.click() }}><Upload size={12} aria-hidden />Subir</button>
-            <button className="eq-boton eq-boton-chico eq-boton-accion" disabled={!pedibles(requeridos).length} onClick={() => setPidiendo(true)}
-              title={pedibles(requeridos).length ? undefined : 'No falta nada que pedir'}><Mail size={12} aria-hidden />Pedir al cliente</button>
+            <button className="eq-boton eq-boton-chico eq-boton-accion" onClick={() => setPidiendo(true)}><Mail size={12} aria-hidden />Pedir al cliente</button>
           </span>
         )}
         <input ref={entrada} type="file" hidden onChange={(e) => { void elegido(e.target.files?.[0], paraRequerido); e.target.value = '' }} />

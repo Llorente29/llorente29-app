@@ -2,3 +2,4 @@
 .pedir { display: grid; gap: var(--s-3); }
 .pedir > p { margin: 0; }
 .pedir-texto { min-height: 190px; padding: var(--s-2) var(--s-3); line-height: 1.5; resize: vertical; }
+.pedir-solo { display: flex; align-items: flex-start; gap: 8px; } .pedir-solo input { flex: none; margin-top: 3px; } .pedir-solo small { display: block; color: var(--s-apoyo); }

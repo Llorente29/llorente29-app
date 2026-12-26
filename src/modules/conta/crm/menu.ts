@@ -65,6 +65,8 @@ export const PAGINAS_CRM: readonly PaginaCrm[] = [
   { id: 'clientes', etiqueta: 'Clientes', ruta: 'crm/clientes', prefijos: ['crm/clientes'] },
   { id: 'bandeja', etiqueta: 'Conversaciones', ruta: 'crm', prefijos: ['crm'], exacto: true },
   { id: 'tareas', etiqueta: 'Tareas', ruta: 'crm/tareas', prefijos: ['crm/tareas'] },
+  // RECL1 · Lo que se les ha pedido a los clientes, qué falta y los recordatorios que lo reclaman solos.
+  { id: 'documentosPedidos', etiqueta: 'Documentos pedidos', ruta: 'crm/documentos', prefijos: ['crm/documentos'] },
   // EMB1 · Los embudos juntos, uno por pestaña: Constituciones (CIR1) y Cobros (C7a, con la cobranza de fin de mes en sus
   // ajustes). Las direcciones de antes, crm/constituciones y crm/cobros, llevan a su pestaña.
   { id: 'embudos', etiqueta: 'Embudos', ruta: 'crm/embudos', prefijos: ['crm/embudos', 'crm/constituciones', 'crm/cobros'] },

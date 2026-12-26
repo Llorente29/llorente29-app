@@ -1,0 +1,28 @@
+{
+ "_que": "RECL1 (2200 y 2205) · los documentos pedidos se reclaman solos. Añade cuatro tablas, sus funciones y una pasada (apagada); cambia dos funciones con su respaldo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T19:00Z",
+ "tanda": {
+  "supabase/migrations/20261226T2200_unymtp_recl1_papeles_que_se_reclaman.sql": "63d7f7d1652a89058a56314215cf30b6",
+  "supabase/migrations/20261226T2205_unymtp_recl1_la_tarea_espera.sql": "1b089126a2921d65be37b4bcea5b7247"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_crm_documento_peticion",
+   "public.conta_crm_documento_requerido",
+   "public.conta_crm_archivo"
+  ],
+  "funciones": [
+   "public._conta_crm_doc_cerrar_peticiones(uuid,uuid)",
+   "public.conta_crm_documentos_repasar(integer)",
+   "public._acc_clasificar()"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

@@ -46,6 +46,8 @@ export default defineConfig({
         formulario: path.resolve(__dirname, 'formulario.html'),
         // REN14 · La de contestar y subir los papeles de la renta, sin cuenta (mi-renta.html).
         papeles: path.resolve(__dirname, 'mi-renta.html'),
+        // RECL1 · La de subir los documentos que se le han pedido a un cliente, sin cuenta (mis-documentos.html).
+        papelesPedidos: path.resolve(__dirname, 'mis-documentos.html'),
         // ALTA · La de identificarse un cliente nuevo, sin cuenta (identificarme.html).
         identificacion: path.resolve(__dirname, 'identificarme.html'),
         // EMB10 · La de no recibir más envíos, desde el enlace del correo (baja.html).

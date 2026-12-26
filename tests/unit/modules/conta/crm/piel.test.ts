@@ -32,11 +32,11 @@ describe('el menú propio del CRM', () => {
     // Diez colores (los ocho de antes + índigo y ladrillo, para Cobros y Reparto) y diez pantallas en el menú: «Fichas y reglas» (motor), que no sale, comparte el violeta con Chat.
     const colores = PAGINAS_CRM_EN_MENU.map((p) => ASPECTO_PAGINA[p.id].color)
     expect(new Set(colores).size).toBe(colores.length)
-    expect(colores).toHaveLength(13) // EMB1 · Constituciones y Cobros, juntas en Embudos
+    expect(colores).toHaveLength(14) // EMB1 · Constituciones y Cobros, juntas en Embudos; RECL1 · Documentos pedidos
   })
   it('lo del día a día arriba y lo del despacho debajo', () => {
     const e = entradasDelMenu()
-    expect(e.filter((x) => x.grupo === 'trabajo').map((x) => x.id)).toEqual(['hoy', 'clientes', 'bandeja', 'tareas', 'embudos', 'chat', 'agentes'])
+    expect(e.filter((x) => x.grupo === 'trabajo').map((x) => x.id)).toEqual(['hoy', 'clientes', 'bandeja', 'tareas', 'documentosPedidos', 'embudos', 'chat', 'agentes'])
     expect(e.filter((x) => x.grupo === 'despacho').map((x) => x.id)).toEqual(['informes', 'equipo', 'copiaBitrix', 'responsablesBitrix', 'plantillas'])
   })
   it('marca abierta solo la pantalla que lo dice (Bandeja y Fichas y reglas comparten dirección)', () => {
@@ -63,7 +63,7 @@ describe('la paleta de la ronda 2: contraste (regla 9 del patrón, «Accesible»
     expect(contraste(color('--crm-control'), color('--crm-fondo'))).toBeGreaterThanOrEqual(3)
   })
   it('los iconos y las cifras del menú van en blanco sobre su color: ≥ 4,5:1', () => {
-    for (const c of ['azul', 'verde', 'violeta', 'ambar', 'rosa', 'turquesa', 'gris', 'oliva', 'indigo', 'ladrillo']) expect(contraste('#FFFFFF', color(`--crm-c-${c}`)), c).toBeGreaterThanOrEqual(4.5)
+    for (const c of ['azul', 'verde', 'violeta', 'ambar', 'rosa', 'turquesa', 'gris', 'oliva', 'indigo', 'ladrillo', 'marron']) expect(contraste('#FFFFFF', color(`--crm-c-${c}`)), c).toBeGreaterThanOrEqual(4.5)
   })
   it('cada chip: su texto sobre su fondo ≥ 4,5:1', () => {
     for (const t of ['cielo', 'violeta', 'ambar', 'turquesa', 'rosa', 'verde', 'gris', 'azul', 'rojo'])

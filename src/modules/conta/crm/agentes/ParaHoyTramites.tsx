@@ -38,7 +38,7 @@ export function ParaHoyTramites({ cuenta, yo, nombre }: { cuenta: string; yo: st
           {p.papeles.length > 0 && (
             <Lote trabajo="tramites.documentos" titulo="Documentos que no han llegado" nota="Se les vuelve a escribir solo con lo que falta, y se recuerda otra vez el lunes que toque." boton={(n) => (n === 1 ? 'Volver a pedirlos' : `Volver a pedirlos a los ${n}`)}
               pregunta={(ks) => (ks.size === 1 ? `¿Escribir a ${p.papeles.find((x) => ks.has(x.id))!.cliente} para pedirle otra vez lo que falta?` : `¿Escribir a ${ks.size} clientes para pedirles otra vez lo que falta? Sale un correo a cada uno.`)}
-              lineas={p.papeles.map((x) => ({ clave: x.id, nombre: x.cliente, cliente: <Cliente id={x.party_id} nombre={x.cliente} />, que: `Pedido el ${ddmm(x.pedido_el)} a ${x.para} · ${x.requeridos.length === 1 ? '1 documento' : `${x.requeridos.length} documentos`}` }))}
+              lineas={p.papeles.map((x) => ({ clave: x.id, nombre: x.cliente, cliente: <Cliente id={x.party_id} nombre={x.cliente} />, que: `Pedido el ${ddmm(x.pedido_el)} a ${x.para} · ${(x.faltan ?? x.requeridos).length === 1 ? '1 documento' : `${(x.faltan ?? x.requeridos).length} documentos`}` }))}
               hacer={(k) => volverAPedir(cuenta, p.papeles.find((x) => x.id === k)!, hoy)} alAcabar={releer} />
           )}
           {p.parados.length > 0 && (

@@ -59,6 +59,7 @@
 .fdoc-campo input, .fdoc-campo textarea, .fdoc-campo select { font: inherit; font-size: 13px; color: var(--crm-tinta); background: var(--crm-fondo);
   border: 1px solid var(--crm-linea-2, var(--crm-linea)); border-radius: 8px; padding: 7px 9px; }
 .fdoc-campo textarea { min-height: 150px; resize: vertical; line-height: 1.45; }
+.fdoc-campo textarea.fdoc-otras { min-height: 52px; }
 .fdoc-campo input:focus-visible, .fdoc-campo textarea:focus-visible, .fdoc-campo select:focus-visible { outline: 2px solid var(--crm-accion); outline-offset: 0; }
 .fdoc-marcas { display: grid; gap: 6px; }
 .fdoc-marca { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--crm-tinta); }

@@ -102,6 +102,7 @@ describe('FD14 · pedir al cliente', () => {
     const t = textoPeticion('Cliente Inventado SL', ['Escritura de constitución', 'Poderes del administrador'])
     expect(t.asunto).toBe('Nos faltan 2 documentos')
     expect(t.texto).toContain('· Escritura de constitución\n· Poderes del administrador')
+    expect(t.texto).toContain('{enlace}')
     expect(textoPeticion('X', ['Estatutos']).asunto).toBe('Nos falta un documento: Estatutos')
   })
 })
@@ -128,7 +129,7 @@ describe('FD14 · piezas', () => {
     expect(readFileSync('src/modules/conta/crm/clientes/ficha/secciones/SeccionDocumentos.tsx', 'utf8')).not.toContain('titulo="Documentos"')
   })
   it('la ficha y la bandeja usan las piezas', () => {
-    expect(readFileSync('src/modules/conta/crm/clientes/ficha/secciones/SeccionDocumentos.tsx', 'utf8')).toContain('pedirDocumentos')
+    expect(readFileSync('src/modules/conta/crm/clientes/ficha/secciones/SeccionDocumentos.tsx', 'utf8')).toContain('pedirPapeles')
     // Los adjuntos de la Bandeja (y del chat de una tarea) viven en correoPiezas.tsx desde TAUTO (19/12).
     expect(readFileSync('src/modules/conta/crm/correoPiezas.tsx', 'utf8')).toContain('<GuardarAdjunto')
     expect(readFileSync('src/modules/conta/crm/Bandeja.tsx', 'utf8')).toContain("import { Adjuntos, MarcoCorreo, TextoPlano } from '@/modules/conta/crm/correoPiezas'")

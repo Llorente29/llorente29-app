@@ -1,0 +1,26 @@
+/* src/modules/conta/crm/documentosPedidos/documentosPedidos.css
+ *
+ * RECL1 · «Documentos pedidos», con la piel del CRM: solo tokens. */
+.ppd { display: grid; gap: 28px; padding: 24px 32px 40px; max-width: 1040px; align-content: start; font-size: var(--s-t-s); }
+.ppd h2 { margin: 0; font-size: var(--s-t-l); font-weight: var(--s-peso-fuerte); } .ppd h2 small { margin-left: 6px; font-size: var(--s-t-s); font-weight: var(--s-peso-medio); color: var(--crm-apoyo); }
+.ppd p { margin: 0; } .ppd ul { list-style: none; margin: 0; padding: 0; }
+.ppd-nada { padding: 24px 32px; color: var(--crm-apoyo); }
+.ppd-ajustes { display: grid; gap: 14px; padding: 18px 20px; border: 1px solid var(--crm-linea); border-radius: 12px; background: var(--crm-fondo); }
+.ppd-estado { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; } .ppd-estado p { flex-basis: 100%; color: var(--crm-apoyo); }
+.ppd-dias { display: flex; flex-wrap: wrap; gap: 10px 24px; } .ppd-dias label { display: inline-flex; align-items: center; gap: 8px; } .ppd-dias input { width: 52px; text-align: center; }
+.ppd summary { cursor: pointer; font-weight: var(--s-peso-medio); }
+.ppd-correo { margin-top: 8px; padding: 12px 14px; border: 1px solid var(--crm-linea); border-radius: 10px; overflow-wrap: anywhere; } .ppd-correo p { margin-top: 8px; white-space: pre-line; }
+.ppd-botones { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ppd-lista { margin-top: 10px !important; border-top: 1px solid var(--crm-linea); }
+.ppd-fila { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 10px 28px; padding: 16px 0; border-bottom: 1px solid var(--crm-linea); }
+.ppd-quien { display: flex; flex-wrap: wrap; align-items: center; align-content: start; gap: 4px 8px; min-width: 0; overflow-wrap: anywhere; } .ppd-quien small { flex-basis: 100%; font-size: inherit; color: var(--crm-apoyo); }
+.ppd-quien > a, .ppd-hechos a { color: inherit; font-weight: var(--s-peso-medio); }
+.ppd-faltan { display: grid; gap: 6px; align-content: start; } .ppd-faltan li { display: flex; align-items: center; justify-content: space-between; gap: 12px; } .ppd-faltan span { min-width: 0; overflow-wrap: anywhere; }
+.ppd-como { align-self: center; color: var(--crm-apoyo); }
+.ppd-fila .ppd-botones { justify-content: flex-end; }
+.ppd-hechos { margin-top: 10px !important; } .ppd-hechos li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 4px 16px; padding: 9px 0; border-bottom: 1px solid var(--crm-linea); overflow-wrap: anywhere; }
+.ppd-hechos span { color: var(--crm-apoyo); } .ppd-hechos [data-mal='true'] { color: var(--crm-mal-tinta); }
+@media (max-width: 760px) {
+  .ppd { padding: 16px 16px 32px; } .ppd-fila, .ppd-hechos li { grid-template-columns: minmax(0, 1fr); } .ppd-fila .ppd-botones { justify-content: flex-start; }
+  .ppd .tar-boton { min-height: 40px; }
+}

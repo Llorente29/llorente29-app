@@ -1,0 +1,8 @@
+# RECL1 · Los documentos pedidos al cliente se reclaman solos. Rama claude/project-thread-unymtp. Se ensaya y se aplica desde main, antes de fusionar.
+#   2200  AÑADE cuatro tablas y sus funciones. Los recordatorios nacen apagados: los enciende un administrador.
+#   2205  CAMBIA, con su respaldo, la función que cierra las peticiones y la que crea la tarea de reclamar; deja pedir solo cosas escritas a mano
+#         (relaja un check) y AÑADE la pasada de los recordatorios, que con el interruptor apagado no hace nada.
+#   No cambia ninguna fila y no manda nada a nadie. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-unymtp.sql
+supabase/migrations/20261226T2200_unymtp_recl1_papeles_que_se_reclaman.sql
+supabase/migrations/20261226T2205_unymtp_recl1_la_tarea_espera.sql
