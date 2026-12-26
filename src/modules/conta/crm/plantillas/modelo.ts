@@ -147,10 +147,11 @@ export const fraseRestaurada = (nombre: string): string => `Plantilla restaurada
 
 // ── CRMP1 · El submenú: lo que hay, sin nada por llegar ──────────────────────────────────────────────────────────────────
 
-export type VistaId = 'biblioteca' | 'serie' | 'respuestas'
+export type VistaId = 'biblioteca' | 'repite' | 'serie' | 'respuestas'
 export interface Vista { id: VistaId; et: string; color: 'azul' | 'ambar' | 'turquesa'; sub: string }
 export const VISTAS: readonly Vista[] = [
   { id: 'biblioteca', et: 'De tareas', color: 'azul', sub: 'El trabajo que se repite, escrito una vez: sus pasos, su plazo y sus subtareas.' },
+  { id: 'repite', et: 'Se repite', color: 'turquesa', sub: 'El trabajo de cada mes y de cada trimestre: a quién le toca, cuándo y quién lo hace.' },
   { id: 'serie', et: 'De serie', color: 'ambar', sub: 'El trabajo habitual de una asesoría, listo para añadirlo a tus plantillas y cambiarlo a tu gusto.' },
   { id: 'respuestas', et: 'Respuestas', color: 'turquesa', sub: 'Lo que siempre contestas. En una conversación, escribe «/» y elige.' },
 ]
