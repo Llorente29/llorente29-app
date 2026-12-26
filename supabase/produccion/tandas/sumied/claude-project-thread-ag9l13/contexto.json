@@ -1,0 +1,17 @@
+{
+ "_que": "VEN1 · la venta con el I.V.A. en el grupo 06 y el signo de la cuota de una compra. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T09:10Z",
+ "tanda": {
+  "supabase/migrations/20261226T1200_ag9l13_ven1_iva_al_ingreso_y_signos.sql": "b98068fb95110217a9a3d63e817536f6",
+  "supabase/migrations/20261226T1210_ag9l13_ven1_recibida_270.sql": "fe7de9ef2b8f0d6f95161387621d6405"
+ },
+ "contexto": {
+  "tablas": ["public.conta_estimacion_emitida", "public.conta_grupo_estimacion", "public.supplier_invoice", "public.conta_estimacion_linea"],
+  "funciones": [
+   "public.conta_estimacion_traer_erp10(uuid,jsonb,jsonb,jsonb,boolean,text)",
+   "public.conta_estimacion_traer_erp10_ingresos(uuid,jsonb,jsonb,jsonb,boolean,text)",
+   "public._conta_alt8_corregir_recibida(uuid,uuid,jsonb)"
+  ],
+  "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": []
+ }
+}

@@ -19,7 +19,7 @@ import { leerBienes, leerExistencias, leerPersonal } from '@/modules/conta/servi
 import { anotacionesExistencias } from './existencias'
 import { anotacionesAmortizacion, anotacionesPersonal, type Bien, type Personal } from './bienes'
 import {
-  TITULO_LIBRO, armarLibro, columnasLibro, eur, fechaEs, filasExcel, limitesTrimestre, textoPeriodo,
+  TITULO_LIBRO, armarLibro, columnasLibro, eur, fechaEs, filasExcel, limitesTrimestre, textoIvaAparte, textoPeriodo,
   type ModoTrimestre, type TipoLibro, type Trimestre,
 } from './libro'
 import { pdfLibro } from './pdfLibro'
@@ -175,10 +175,10 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                 </div>
               ))}
               {libro && <div className="au-lr" data-tot="si"><span>Total {tipo}</span><b>{eur(libro.totales.base)}</b></div>}
-              {/* COM1 · El I.V.A. que no se deduce va al gasto en su grupo (19), sin base: se dice aparte para que lo de arriba sume su total. */}
+              {/* COM1 · El I.V.A. que no se deduce va al gasto en su grupo (19), y el de las ventas de quien no deduce, al ingreso (06, VEN1), sin base: se dice aparte para que lo de arriba sume su total. */}
               {libro?.porGrupo.filter((g) => g.computa !== g.base).map((g) => (
                 <div className="au-lr" key={`gasto-${g.grupo ?? 'sin'}`} data-prueba="iva-al-gasto">
-                  <span>I.V.A. que no se deduce, además, al gasto{g.grupo ? ` (grupo ${g.grupo})` : ''}</span><b>{eur(g.computa - g.base)}</b>
+                  <span>{textoIvaAparte(tipo)}{g.grupo ? ` (grupo ${g.grupo})` : ''}</span><b>{eur(g.computa - g.base)}</b>
                 </div>
               ))}
             </div>

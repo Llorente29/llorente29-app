@@ -9,7 +9,7 @@
 // anterior, amortización, personal, 130 presentados de los trimestres anteriores) se toman de Sumied en los dos lados.
 
 import { baseDe, suplidoDe, suplidoFueraDeGrupos, type DiferenciaCuadre, type DocCuadre } from './erp10Cuadre.ts'
-import { GRUPO_IVA_SOPORTADO } from './erp10EstimacionTraer.ts'
+import { GRUPO_IVA_DEVENGADO, GRUPO_IVA_SOPORTADO } from './erp10EstimacionTraer.ts'
 import { calcular130, CASILLAS_130, type Casillas, type Presentado } from './estimacion/modelo130.ts'
 import { anotacionesExistencias, type Existencias } from './estimacion/existencias.ts'
 import { amortizacionFichas, anotacionesPersonal, type Bien, type Personal } from './estimacion/bienes.ts'
@@ -50,6 +50,11 @@ function partes(d: DocCuadre): { grupo: string | null; base: number; suplido: nu
     const { ivaGasto, gasto, ...resto } = d
     const sinIva = (gasto ?? baseDe(d) + ivaGasto) - ivaGasto
     return [...partes(sinIva === baseDe(d) ? resto : { ...resto, gasto: sinIva }), { grupo: GRUPO_IVA_SOPORTADO, base: ivaGasto, suplido: 0 }]
+  }
+  // VEN1 · El I.V.A. de una venta que cuenta como ingreso, en su grupo (el 06), como ERP10.
+  if (d.libro === 'emitida' && d.ivaIngreso !== undefined) {
+    const { ivaIngreso, ...resto } = d
+    return [...partes(resto), { grupo: GRUPO_IVA_DEVENGADO, base: ivaIngreso, suplido: 0 }]
   }
   if (d.grupos && d.grupos.length > 1) {
     const fuera = d.suplidoNoComputa ? 0 : suplidoFueraDeGrupos(d)

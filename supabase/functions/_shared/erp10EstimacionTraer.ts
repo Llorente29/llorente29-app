@@ -155,17 +155,27 @@ const NO_COMPUTA_GASTO = new Set(['29', '30'])
 /** COM1 · El grupo de gastos «IVA SOPORTADO»: ERP10 lo cuenta en la 02 del 130 (deducible en las 20 empresas medidas el 24/12) y es la 0205 de la Renta. */
 export const GRUPO_IVA_SOPORTADO = '19'
 
+/** VEN1 (26/12) · Su pareja en las ventas: el grupo de ingresos «IVA DEVENGADO». ERP10 lo cuenta como ingreso (sin la marca «no deducible» en las 14
+ *  empresas medidas el 26/12), y es la 0176 de la Renta. */
+export const GRUPO_IVA_DEVENGADO = '06'
+
 /**
  * COM1 (24/12) · Una recibida cuyo I.V.A. no se deduce: ERP10 la reparte en el grupo de su gasto (justo la base) y el 19 (justo sus cuotas,
  * con el recargo). Medido en las 245 que el alta no metió. El 19 no es base: se quita del reparto y se devuelve aparte, en céntimos. Solo si
  * cuadra al céntimo; si no, los grupos tal cual (la base dice que no suman y la factura no entra). Va antes de mirar el suplido.
  */
-export function sinIvaAlGasto<G extends { g: string | null; imp: number }>(grupos: readonly G[], baseCent: number, cuotasCent: number): { grupos: G[]; ivaGasto: number | null } {
+export function sinIvaAlGasto<G extends { g: string | null; imp: number }>(grupos: readonly G[], baseCent: number, cuotasCent: number, delIva: string = GRUPO_IVA_SOPORTADO): { grupos: G[]; ivaGasto: number | null } {
   const suma = (xs: readonly G[]) => xs.reduce((n, x) => n + c100(x.imp), 0)
-  const resto = grupos.filter((x) => x.g !== GRUPO_IVA_SOPORTADO)
+  const resto = grupos.filter((x) => x.g !== delIva)
   const iva = suma(grupos) - suma(resto)
   if (iva === 0 || iva !== cuotasCent || suma(resto) !== baseCent || !resto.some((x) => x.imp !== 0)) return { grupos: [...grupos], ivaGasto: null }
   return { grupos: resto, ivaGasto: iva }
+}
+
+/** VEN1 · Lo mismo en una emitida de quien no deduce: su base en su grupo y su I.V.A. repercutido en el 06 (medido: 1522, n.º 27 de 2026, y otras 115). */
+export function sinIvaEnIngresos<G extends { g: string | null; imp: number }>(grupos: readonly G[], baseCent: number, cuotasCent: number): { grupos: G[]; ivaIngreso: number | null } {
+  const x = sinIvaAlGasto(grupos, baseCent, cuotasCent, GRUPO_IVA_DEVENGADO)
+  return { grupos: x.grupos, ivaIngreso: x.ivaGasto }
 }
 
 /**
