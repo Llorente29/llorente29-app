@@ -17,7 +17,10 @@ const tipo = (s) => {
 
 for (const [ruta, metodos] of Object.entries(doc.paths ?? {})) {
   const get = metodos.get
-  if (get) console.log(`GET ${ruta} → ${tipo(Object.values(get.responses?.['200']?.content ?? {})[0]?.schema)}`)
+  if (!get) continue
+  // LCN1: con sus parámetros (* = obligatorio), para pedir cada lectura con lo que de verdad pide.
+  const pide = (get.parameters ?? []).map((p) => `${p.name}${p.required ? '*' : ''}(${p.in})`).join(', ')
+  console.log(`GET ${ruta} [${pide}] → ${tipo(Object.values(get.responses?.['200']?.content ?? {})[0]?.schema)}`)
 }
 for (const [nombre, s] of Object.entries(doc.components?.schemas ?? {})) {
   const campos = Object.entries(s.properties ?? {}).map(([k, v]) => `${k}:${tipo(v)}`)
