@@ -61,7 +61,7 @@ import { anularConDiez, enviarADiez, leerConDiez, validarYEnviar } from '@/modul
 import { useIvaPresentado } from '@/modules/conta/hooks/useIvaPresentado'
 import { candadoDelAsiento, mesPresentado, textosCandado } from '@/modules/conta/lib/ivaPresentado'
 import { CandadoIva } from '@/modules/conta/diseno/CandadoIva'
-import { leerEnviosDiez, useEnvioDiez } from '@/modules/conta/services/envioDiezService'
+import { leerEnviosDeEmpresa, repartirEnvios, useEnvioDiez } from '@/modules/conta/services/envioDiezService'
 import { detalleDiez, type DetalleDiez, type EnvioAsiento } from '@/modules/conta/lib/enDiez'
 import { DetalleDiezPieza } from '@/modules/conta/libro/DetalleDiez'
 import { numeroEnDiez } from '@/modules/conta/lib/numeroEnDiez'
@@ -114,6 +114,8 @@ interface DatosLibro {
   esperan: Map<string, MotivoEspera[]>
   /** Si no se ha podido leer, por qué: entonces todo lo propuesto cuenta, como antes, y «Esperan» dice «—». */
   esperanError: string | null
+  /** 26/12 · Se ven los más recientes y el resto del ejercicio se está leyendo: sin totales, ni exportar, ni lo que depende de todos. */
+  leyendo: boolean
 }
 
 function useLibro(accountId: string | null, companyId: string | null, codigo: string | null, vuelta: number) {
@@ -126,37 +128,47 @@ function useLibro(accountId: string | null, companyId: string | null, codigo: st
       const [ejercicios, cierres, locales, horaCierre] = await Promise.all([leerEjercicios(accountId, companyId), leerCierres(accountId, companyId), localesDeLaCuenta(accountId), horaDeCierre(accountId, companyId)])
       const hoy = hoyEnMadrid()
       const ejercicio = ejercicios.find((e) => e.code === codigo) ?? ejercicios.find((e) => hoy >= e.inicio && hoy <= e.fin) ?? ejercicios[0] ?? null
-      if (!ejercicio) return { horaCierre, ejercicios, ejercicio, asientos: [], enSuSitio: [], cierres, mes: mesDe(hoy), resultado: null, resultadoError: null, cierre: null, conDiez: new Map<string, ConDiez>(), conDiezError: null, envios: new Map<string, EnvioAsiento>(), contras: new Map<string, EnvioAsiento>(), esperan: new Map<string, MotivoEspera[]>(), esperanError: null }
+      if (!ejercicio) return { horaCierre, ejercicios, ejercicio, asientos: [], enSuSitio: [], cierres, mes: mesDe(hoy), resultado: null, resultadoError: null, cierre: null, conDiez: new Map<string, ConDiez>(), conDiezError: null, envios: new Map<string, EnvioAsiento>(), contras: new Map<string, EnvioAsiento>(), esperan: new Map<string, MotivoEspera[]>(), esperanError: null, leyendo: false }
       const mes = hoy >= ejercicio.inicio && hoy <= ejercicio.fin ? mesDe(hoy) : mesDe(ejercicio.fin)
+      let resultadoError: string | null = null
+      let conDiezError: string | null = null
+      let esperanError: string | null = null
+      // Lo que no depende de los asientos se pide ya, a la vez que ellos (26/12).
+      const pideResultado = resultadoDelMes(companyId, mes, locales).catch((e: unknown) => { resultadoError = e instanceof Error ? e.message : String(e); return null })
+      const pideEsperan = leerEsperan(companyId, ejercicio.inicio, ejercicio.fin)
+        .catch((e: unknown) => { esperanError = e instanceof Error ? e.message : String(e); return new Map<string, MotivoEspera[]>() })
+      const pideEnvios = leerEnviosDeEmpresa(accountId, companyId)
+        .catch((e: unknown) => { conDiezError = conDiezError ?? (e instanceof Error ? e.message : String(e)); return new Map<string, EnvioAsiento>() })
+      // Con más de 1.000 asientos, los más recientes salen en cuanto llegan y el resto detrás.
+      const alLlegar = (primeros: AsientoDiario[]) => {
+        if (!vivo) return
+        setR({ clave, error: null, datos: { horaCierre, ejercicios, ejercicio, asientos: delLibroDiario(primeros), enSuSitio: [], cierres, mes, resultado: null, resultadoError: null, cierre: null, conDiez: new Map(), conDiezError: null, envios: new Map(), contras: new Map(), esperan: new Map(), esperanError: null, leyendo: true } })
+      }
       // S01p·18 · 2: y lo propuesto de cualquier otra fecha (otro ejercicio): también espera revisión.
-      const [delEjercicio, deFuera] = await Promise.all([leerAsientos(accountId, companyId, ejercicio.inicio, ejercicio.fin),
+      const [delEjercicio, deFuera] = await Promise.all([leerAsientos(accountId, companyId, ejercicio.inicio, ejercicio.fin, alLlegar),
         leerPropuestosFuera(accountId, companyId, ejercicio.inicio, ejercicio.fin)])
       const leidos = [...delEjercicio, ...deFuera]
       // S02 · PR 2: una sola vez, aquí, y todo lo de abajo lee lo mismo (regla 31).
       const asientos = delLibroDiario(leidos)
       const enSuSitio = leidos.filter((a) => seDecideEnSuSitio(a) !== null)
       const anterior = mesAnterior(mes)
-      let resultadoError: string | null = null
-      let conDiezError: string | null = null
-      let esperanError: string | null = null
       // M01 (Julio, 16/10): el cierre del mes anterior no se pide si ya está
       // cerrado fuera (la regla de la validación, de la base: pedirCierre).
       const pedir = anterior >= ejercicio.inicio && pedirCierre(anterior, await primerDiaAbierto(companyId, anterior), cierres)
       // C07: los que pueden estar en Diez (lo traído, la apertura, el cierre y las plantillas no van).
       const enviables = asientos.filter((a) => (a.estado === 'validado' || a.estado === 'anulado') && !['migrated', 'opening', 'closing', 'template'].includes(a.origen))
-      const [resultado, cierre, conDiez, esperan, envios] = await Promise.all([
-        resultadoDelMes(companyId, mes, locales).catch((e: unknown) => { resultadoError = e instanceof Error ? e.message : String(e); return null }),
+      const [resultado, cierre, conDiez, esperan, leidosEnvios] = await Promise.all([
+        pideResultado,
         // El cierre sigue pidiendo que lo propuesto en su sitio esté decidido, pero dice dónde.
         pedir ? fuenteCierre(accountId, companyId, anterior, asientos, cierres.some((c) => c.mes === anterior))
           .then((f) => ({ ...f, enSuSitio: sinValidarPorSitio(leidos, anterior).enSuSitio })) : Promise.resolve(null),
         leerConDiez(accountId, companyId, asientos.filter((a) => a.origen === 'sales_day').map((a) => a.id))
           .catch((e: unknown) => { conDiezError = e instanceof Error ? e.message : String(e); return new Map<string, ConDiez>() }),
-        leerEsperan(companyId, ejercicio.inicio, ejercicio.fin)
-          .catch((e: unknown) => { esperanError = e instanceof Error ? e.message : String(e); return new Map<string, MotivoEspera[]>() }),
-        leerEnviosDiez(accountId, enviables.map((a) => a.id), new Map(enviables.filter((a) => a.anuladoCon).map((a) => [a.id, a.anuladoCon!])))
-          .catch((e: unknown) => { conDiezError = conDiezError ?? (e instanceof Error ? e.message : String(e)); return { envios: new Map<string, EnvioAsiento>(), contras: new Map<string, EnvioAsiento>() } }),
+        pideEsperan,
+        pideEnvios,
       ])
-      return { horaCierre, ejercicios, ejercicio, asientos, enSuSitio, cierres, mes, resultado, resultadoError, cierre, conDiez, conDiezError, envios: envios.envios, contras: envios.contras, esperan, esperanError }
+      const envios = repartirEnvios(leidosEnvios, enviables.map((a) => a.id), new Map(enviables.filter((a) => a.anuladoCon).map((a) => [a.id, a.anuladoCon!])))
+      return { horaCierre, ejercicios, ejercicio, asientos, enSuSitio, cierres, mes, resultado, resultadoError, cierre, conDiez, conDiezError, envios: envios.envios, contras: envios.contras, esperan, esperanError, leyendo: false }
     })().then((datos) => { if (vivo) setR({ clave, datos, error: null }) },
       (e: unknown) => { if (vivo) setR({ clave, datos: null, error: e instanceof Error ? e.message : String(e) }) })
     return () => { vivo = false }
@@ -207,6 +219,8 @@ export default function LibroDiarioPage() {
   const mensual = envioDiez?.mensual === true
   const alMomento = encendido && !mensual
   const { datos, error } = useLibro(cargando ? null : accountId, activa?.id ?? null, params.get('ejercicio'), vuelta)
+  // Mientras llega el resto del ejercicio, ni totales ni lo que depende de tenerlo todo (26/12).
+  const leyendo = datos?.leyendo === true
   const [hecho, setHecho] = useState<string | null>(null)
   const [fallo, setFallo] = useState<string | null>(null)
   const [abierto, setAbierto] = useState<string | null>(null)
@@ -234,7 +248,7 @@ export default function LibroDiarioPage() {
   const diezDe = (a: AsientoDiario): EstadoDiez | undefined => { const d = encendido ? datos?.conDiez.get(a.id) : undefined; return d ? estadoDiez(a, d) : undefined }
   // C07: el detalle junto al número, de cualquier asiento.
   const detalle = (a: AsientoDiario): DetalleDiez | null => (datos ? detalleDiez(a, datos.envios.get(a.id), { encendido, mensual, contraasiento: datos.contras.get(a.id) }) : null)
-  const candidatosDiez: CandidatoDiez[] = datos && alMomento
+  const candidatosDiez: CandidatoDiez[] = datos && alMomento && !leyendo
     ? datos.asientos.flatMap((a) => {
       const e = diezDe(a)
       if (!e || !(a.estado === 'propuesto' || (a.estado === 'validado' && e.reintentar))) return []
@@ -347,7 +361,7 @@ export default function LibroDiarioPage() {
   const mesCerrado = c?.mes.cerrado ? c.mes : null
   // S01e: un mes cerrado no se da por terminado si dentro hay algo sin validar.
   // S02 · PR 2: también lo que espera en su sitio (es del mes), dicho dónde.
-  const sinValidar = datos ? sinValidarPorSitio([...datos.asientos, ...datos.enSuSitio], datos.mes) : null
+  const sinValidar = datos && !leyendo ? sinValidarPorSitio([...datos.asientos, ...datos.enSuSitio], datos.mes) : null
   const sinValidarMes = sinValidar ? sinValidar.enAsientos + sinValidar.enSuSitio.reduce((t, x) => t + x.n, 0) : 0
   const fuera = sinValidar?.enSuSitio.filter((x) => x.n > 0).map((x) => `${x.n} en ${NOMBRE_SITIO[x.sitio]}`) ?? []
   const sinValidarTexto = sinValidarMes ? `${sinValidarMes} ${sinValidarMes === 1 ? 'asiento' : 'asientos'} sin validar dentro${fuera.length ? ` (${fuera.join(', ')})` : ''}` : ''
@@ -387,7 +401,7 @@ export default function LibroDiarioPage() {
     <div className={pielNueva ? 'cxd-pagina cxd-en-marco cxdp' : 'cxd-pagina cxd-en-marco'}>
       {pielNueva ? (
         <CabeceraLista titulo="Libro diario"
-          debajo={datos?.ejercicio && c ? subtituloDelLibro({ ejercicio: datos.ejercicio.code, mes: nombreMes(datos.mes), asientosMes: c.asientosMes, estadoMes: c.mes.texto, apoyoMes: c.mes.apoyo, sinValidar: c.mes.cerrado ? sinValidarTexto : '', resultado: c.resultado, revisar: revisables }) : undefined}
+          debajo={datos?.ejercicio && leyendo ? `Ejercicio ${datos.ejercicio.code} · ${textoLeyendo(datos.asientos.length)}` : datos?.ejercicio && c ? subtituloDelLibro({ ejercicio: datos.ejercicio.code, mes: nombreMes(datos.mes), asientosMes: c.asientosMes, estadoMes: c.mes.texto, apoyoMes: c.mes.apoyo, sinValidar: c.mes.cerrado ? sinValidarTexto : '', resultado: c.resultado, revisar: revisables }) : undefined}
           acciones={<>
             {alMomento && candidatosDiez.length > 0 && <Boton onClick={() => setEnviarDiez(true)}>Validar y enviar a Diez{propuestosDiez ? ` · ${propuestosDiez}` : ''}</Boton>}
             <Boton tipo="primario" icono={<Plus />} tecla="Ins" onClick={() => navegar(rutaNuevoAsiento())} disabled={!puedeNuevo}>Nuevo asiento</Boton>
@@ -425,7 +439,8 @@ export default function LibroDiarioPage() {
         <>
           {/* El mes, en una línea: las cifras de N11, en pequeño (lo que espera revisión va en «Te toca hoy»). D2c · Con la
               piel, en la cabecera (subtituloDelLibro). */}
-          {!pielNueva && <dl className="cxd-resumen" aria-label={`Cómo va ${nombreMes(datos.mes)}`}>
+          {!pielNueva && leyendo && <p className="cx-ayuda" role="status">{capital(textoLeyendo(datos.asientos.length))}</p>}
+          {!pielNueva && !leyendo && <dl className="cxd-resumen" aria-label={`Cómo va ${nombreMes(datos.mes)}`}>
             <div><dt>Asientos en {nombreMes(datos.mes)}</dt><dd className="cxd-resumen-cifra">{miles(c.asientosMes)}</dd><dd className="cxd-resumen-apoyo">{c.apoyoAsientos}</dd></div>
             <div><dt>{capital(nombreMes(datos.mes))}</dt><dd className="cxd-resumen-cifra">{c.mes.texto}{(() => { const p = mesPresentado(datos.mes, iva.presentados); return p ? <> <CandadoIva {...textosCandado(p)} /></> : null })()}</dd><dd className={c.mes.cerrado ? 'cxd-resumen-apoyo cxt-ambar' : 'cxd-resumen-apoyo cxt-verde'}>{c.mes.cerrado && sinValidarTexto ? `${c.mes.apoyo} · ${sinValidarTexto}` : c.mes.apoyo}</dd></div>
             <div><dt>Resultado de {nombreMes(datos.mes)}</dt>
@@ -447,18 +462,18 @@ export default function LibroDiarioPage() {
                 etiqueta="Asientos del libro diario" nombreFila={['asiento', 'asientos']} filas={lista} total={datos.asientos.length}
                 clave={(a) => a.id} columnas={columnas} movil={movil}
                 teTocaHoy={[
-                  { id: 'revisar', etiqueta: 'para revisar', numero: revisables, activo: filtro === 'revisar' && !vistaGuardada && !enEsperan,
+                  { id: 'revisar', etiqueta: 'para revisar', numero: leyendo ? null : revisables, activo: filtro === 'revisar' && !vistaGuardada && !enEsperan,
                     alPulsar: () => { setVistaGuardada(null); setVista(null); setSoloSinDiez(false); cambiarFiltro(filtro === 'revisar' && !enEsperan ? 'todos' : 'revisar') } },
                   ...(alMomento ? [{
-                    id: 'sin-diez', etiqueta: 'para enviar a Diez', numero: datos.conDiezError ? null : porEnviar, activo: soloSinDiez,
+                    id: 'sin-diez', etiqueta: 'para enviar a Diez', numero: datos.conDiezError || leyendo ? null : porEnviar, activo: soloSinDiez,
                     alPulsar: () => { setVista(null); setSoloSinDiez((v) => !v) },
                   }] : []),
                 ]}
                 vistas={{
                   lista: [
-                    ...visibles.map((f) => ({ id: f.id, texto: f.texto, n: f.id === 'todos' ? undefined : f.id === 'revisar' ? revisables : f.n })),
+                    ...visibles.map((f) => ({ id: f.id, texto: f.texto, n: f.id === 'todos' || leyendo ? undefined : f.id === 'revisar' ? revisables : f.n })),
                     // Siempre, como «Para revisar»: con 0 dice que no espera nada (regla 7); sin poder leerlo, «—».
-                    { id: 'esperan', texto: datos.esperanError ? 'Esperan · —' : 'Esperan', n: datos.esperanError ? undefined : esperanTodos.length },
+                    { id: 'esperan', texto: datos.esperanError || leyendo ? 'Esperan · —' : 'Esperan', n: datos.esperanError || leyendo ? undefined : esperanTodos.length },
                     ...guardadas.map((g) => ({ id: g.id, texto: g.nombre, guardada: true })),
                   ],
                   activa: enEsperan ? 'esperan' : vistaGuardada ?? filtro,
@@ -471,7 +486,7 @@ export default function LibroDiarioPage() {
                   alBorrar: (id) => { setGuardadas(borrarVista('libro-diario', usuario, id, almacen())); if (vistaGuardada === id) setVistaGuardada(null) },
                 }}
                 filtros={{ campos, valores: filtros, alCambiar: (v) => { setFiltros(v); setVistaGuardada(null) } }}
-                exportar={{
+                exportar={leyendo ? undefined : {
                   nombre: `Libro diario ${datos.ejercicio.code}${activa ? ` ${activa.nombre}` : ''}`,
                   titulo: 'Libro diario',
                   subtitulo: `${activa?.nombre ?? ''} · ejercicio ${datos.ejercicio.code} · ${visibles.find((f) => f.id === filtro)?.texto ?? 'Todos'}`,
@@ -483,7 +498,9 @@ export default function LibroDiarioPage() {
                   alHacer={(t) => { setHecho(t); recargar() }} alFallar={setFallo} />}
                 claseFila={(a) => (a.estado === 'anulado' ? 'cxd-anulado' : undefined)}
                 tarjeta={(a) => <TarjetaAsiento a={a} diez={detalle(a)} espera={motivoEspera(a)} tarea={tareaDiez(a)?.texto ?? null} />}
-                vacio={enEsperan
+                vacio={leyendo
+                  ? <Vacio titulo="Leyendo el resto del ejercicio." explicacion="Entre los más recientes no hay ninguno con lo que hay puesto. En cuanto llegue el resto, sale aquí." />
+                  : enEsperan
                   ? <Vacio titulo="Nada esperando." explicacion={`Aquí sale lo que todavía no se puede validar o enviar, con su motivo: un mes cerrado, un envío por aclarar${hosteleria ? ', una plataforma sin su factura medida en Diez' : ''}…`} />
                   : filtro === 'revisar' && !soloSinDiez
                   ? <Vacio titulo="Nada que revisar." explicacion={`Lo que propongo sale aquí. Lo propongo solo, en cuanto llega lo que lo origina (${hosteleria ? 'el cierre de cada día, cada liquidación, cada nómina' : 'cada nómina'}), y cada noche repaso lo que falte. Las facturas recibidas se revisan en ${NOMBRE_SITIO.recibidas}.`} />
@@ -496,7 +513,9 @@ export default function LibroDiarioPage() {
             <aside className="cxd-lado">
               <section className="cxd-ia" aria-label="Lo que he hecho yo">
                 <h2 className="cxd-ia-titulo"><span className="cx-marca-ia" aria-hidden="true">IA</span> Lo que he hecho yo</h2>
-                {hechos.length === 0
+                {leyendo
+                  ? <p className="cxd-ia-apoyo">Leyendo el resto del ejercicio…</p>
+                  : hechos.length === 0
                   ? <p className="cxd-ia-apoyo">Aún nada este ejercicio. Cuando proponga o asiente algo, sale aquí con su porqué.</p>
                   : hechos.map((h) => (
                     <div key={h.asientoId} className="cxd-ia-fila">
@@ -526,6 +545,8 @@ export default function LibroDiarioPage() {
     </div>
   )
 }
+
+const textoLeyendo = (n: number) => `se ven los ${miles(n)} asientos más recientes; leyendo el resto del año…`
 
 const capital = (t: string) => t.charAt(0).toUpperCase() + t.slice(1)
 

@@ -12,6 +12,7 @@
 
 import { useCallback, useEffect, useState } from 'react'
 import { rpc, tabla, mensaje } from '@/modules/conta/services/bd'
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import type { EnvioAsiento } from '@/modules/conta/lib/enDiez'
 
 type Fila = Record<string, unknown>
@@ -72,29 +73,38 @@ export const aEnvioAsiento = (f: Fila): EnvioAsiento => ({
   intentos: Number(f.attempts ?? 0), error: s(f.last_error), documento: (s(f.document_status) as EnvioAsiento['documento']) ?? null, siguiente: s(f.next_try_at),
 })
 
+const CAMPOS_ENVIO = 'entry_id, status, ext_series, ext_number, attempts, last_error, document_status, next_try_at'
+
+/** Todos los envíos no rechazados de una empresa, por asiento: el Libro diario los pide de una vez (y no por trozos de 200 asientos). */
+export async function leerEnviosDeEmpresa(accountId: string, companyId: string): Promise<Map<string, EnvioAsiento>> {
+  const filas = await leerTodas<Fila>((a, b) => tabla('external_send').select(CAMPOS_ENVIO)
+    .eq('account_id', accountId).eq('company_id', companyId).neq('status', 'rechazado').order('id').range(a, b), 'los envíos a Diez')
+  return new Map(filas.map((f) => [String(f.entry_id), aEnvioAsiento(f)]))
+}
+
+/** De los envíos leídos, los de estos asientos y, de los anulados (id → id de su contraasiento), el de su contraasiento. */
+export function repartirEnvios(leidos: ReadonlyMap<string, EnvioAsiento>, ids: readonly string[], anulados: ReadonlyMap<string, string> = new Map()): { envios: Map<string, EnvioAsiento>; contras: Map<string, EnvioAsiento> } {
+  const envios = new Map<string, EnvioAsiento>()
+  const contras = new Map<string, EnvioAsiento>()
+  for (const id of ids) { const e = leidos.get(id); if (e) envios.set(id, e) }
+  for (const [anulado, contra] of anulados) { const e = leidos.get(contra); if (e) contras.set(anulado, e) }
+  return { envios, contras }
+}
+
 /**
  * El envío de cada asiento (el no rechazado) y, de los anulados, el de su
  * contraasiento. `anulados`: id del anulado → id de su contraasiento.
  */
 export async function leerEnviosDiez(accountId: string, ids: readonly string[], anulados: ReadonlyMap<string, string> = new Map()): Promise<{ envios: Map<string, EnvioAsiento>; contras: Map<string, EnvioAsiento> }> {
-  const envios = new Map<string, EnvioAsiento>()
-  const contras = new Map<string, EnvioAsiento>()
+  const leidos = new Map<string, EnvioAsiento>()
   const todos = [...new Set([...ids, ...anulados.values()])]
-  const deContra = new Map([...anulados].map(([a, c]) => [c, a]))
   for (let i = 0; i < todos.length; i += 200) {
-    const t = todos.slice(i, i + 200)
-    const { data, error } = await tabla('external_send').select('entry_id, status, ext_series, ext_number, attempts, last_error, document_status, next_try_at')
-      .eq('account_id', accountId).neq('status', 'rechazado').in('entry_id', t)
+    const { data, error } = await tabla('external_send').select(CAMPOS_ENVIO)
+      .eq('account_id', accountId).neq('status', 'rechazado').in('entry_id', todos.slice(i, i + 200))
     if (error) throw new Error(mensaje('No se han podido leer los envíos a Diez', error))
-    for (const f of (data ?? []) as Fila[]) {
-      const id = String(f.entry_id)
-      const e = aEnvioAsiento(f)
-      if (ids.includes(id)) envios.set(id, e)
-      const anulado = deContra.get(id)
-      if (anulado) contras.set(anulado, e)
-    }
+    for (const f of (data ?? []) as Fila[]) leidos.set(String(f.entry_id), aEnvioAsiento(f))
   }
-  return { envios, contras }
+  return repartirEnvios(leidos, ids, anulados)
 }
 
 /** ¿Está encendido «Enviar a Diez» en la empresa de este asiento? */
