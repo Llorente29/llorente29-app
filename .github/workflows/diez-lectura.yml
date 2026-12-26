@@ -28,11 +28,11 @@ on:
   workflow_dispatch:
     inputs:
       modo:
-        description: 'swagger (público, sin credenciales), swagger-laboral (LAB2: el Swagger público de DiezNOM, apinom, sin credenciales), lectura (con el secreto DIEZ_LECTURA, solo recuentos), sumied-contra-diez (B01r25, solo lectura) u octubre-contra-c0008 y fecha-introduccion-c0008 (B01r26, solo lectura)'
+        description: 'swagger (público, sin credenciales), lectura (con el secreto DIEZ_LECTURA, solo recuentos), sumied-contra-diez (B01r25, solo lectura) u octubre-contra-c0008 y fecha-introduccion-c0008 (B01r26, solo lectura)'
         required: true
         default: 'swagger'
         type: choice
-        options: ['swagger', 'swagger-laboral', 'lectura', 'sumied-contra-diez', 'octubre-contra-c0008', 'fecha-introduccion-c0008']
+        options: ['swagger', 'lectura', 'sumied-contra-diez', 'octubre-contra-c0008', 'fecha-introduccion-c0008']
 
 concurrency:
   group: diez-lectura
@@ -65,28 +65,6 @@ jobs:
           name: swagger-apicon
           path: |
             swagger-apicon.json
-            swagger.md
-
-  swagger-laboral:
-    # LAB2 (26/12): lo que da la API de laboral de Cegid (DiezNOM). Público y sin credenciales, como el de apiCON.
-    if: github.event_name == 'workflow_dispatch' && inputs.modo == 'swagger-laboral'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - name: Leer el Swagger público de DiezNOM
-        run: |
-          set -euo pipefail
-          node scripts/conta/diez/swagger.mjs https://apinom.diezsoftware.com swagger-apinom.json > swagger.md
-          node scripts/conta/laboral/campos-swagger.mjs swagger-apinom.json
-      - uses: actions/upload-artifact@v4
-        with:
-          name: swagger-apinom
-          path: |
-            swagger-apinom.json
             swagger.md
 
   lectura:
