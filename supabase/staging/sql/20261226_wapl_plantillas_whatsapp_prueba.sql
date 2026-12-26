@@ -7,7 +7,8 @@
 --    3. texto libre: fuera de las 24 horas, no; dentro, sí;
 --    4. a un cliente del despacho: su conversación es suya, contesta y no nace un prospecto, y lo hablado queda en su historial; un
 --       desconocido que escribe sigue abriendo su prospecto;
---    5. lo que falta en la lista entera de Meta deja de estar; un aviso suelto cambia el estado; otra cuenta y las del servidor, cerradas.
+--    5. lo que falta en la lista entera de Meta deja de estar; un aviso suelto cambia el estado; otra cuenta y las del servidor, cerradas;
+--    6. la vuelta atrás, con esos datos: se van la tabla y las funciones, las conversaciones se quedan, y vuelve la ficha de antes.
 begin;
 set local statement_timeout = '60s';
 do $$ begin
@@ -110,5 +111,31 @@ begin
   if has_function_privilege('authenticated', 'public.conta_crm_canal_wa_plantillas_apuntar(uuid,text,jsonb,boolean)', 'execute') or has_function_privilege('authenticated', 'public.conta_crm_canal_wa_plantillas_estado(uuid,jsonb)', 'execute')
      or has_function_privilege('anon', 'public.conta_crm_wa_escribir(jsonb)', 'execute') or has_table_privilege('authenticated', 'public.conta_crm_canal_wa_plantilla', 'select') then raise exception 'PRUEBA · 5: permisos de más.'; end if;
   raise notice 'PRUEBA WAPL: todo bien';
+end $$;
+
+-- 5 · Y entrando de verdad como usuario: guarda y lee por las funciones, y la tabla no la ve.
+select set_config('request.jwt.claims', '{"sub":"cf000000-0000-4000-8000-00000000a1c1","role":"authenticated"}', true);
+set local role authenticated;
+do $$
+declare a constant uuid := 'cf000000-0000-4000-8000-00000000a1b1';
+begin
+  perform public.conta_crm_wa_plantilla_guardar(a, '{"titulo":"Como usuario","categoria":"utilidad","texto":"Hola, tenemos novedades.","ejemplos":{}}');
+  if jsonb_array_length(public.conta_crm_wa_plantillas(a) -> 'plantillas') <> 1 then raise exception 'PRUEBA · 5: como usuario no ve la suya.'; end if;
+  begin perform 1 from public.conta_crm_canal_wa_plantilla; raise exception 'PRUEBA · 5: lee la tabla directamente.'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+
+-- 6 · La vuelta atrás, con los mismos datos.
+\i supabase/vuelta-atras/20261226T1720_lp07cd_wapl_plantillas_whatsapp.down.sql
+do $$
+declare a constant uuid := 'cf000000-0000-4000-8000-00000000a1b1'; n int;
+begin
+  if to_regclass('public.conta_crm_canal_wa_plantilla') is not null or to_regprocedure('public.conta_crm_wa_escribir(jsonb)') is not null then raise exception 'PRUEBA · 6: queda algo de la 1720.'; end if;
+  if (select count(*) from public.conta_crm_canal_conversacion where account_id = a) <> 3 then raise exception 'PRUEBA · 6: la vuelta atrás toca las conversaciones.'; end if;
+  select count(*) into n from public.conta_crm_registro where account_id = a;
+  perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  perform public.conta_crm_canal_wa_apuntar(null, jsonb_build_array(jsonb_build_object('phoneNumberId', '900000000000171', 'de', '34600000175', 'nombre', 'Otra', 'wamid', 'wamid.wapl.4', 'ts', now(), 'tipo', 'text', 'texto', 'Hola')), '[]');
+  if (select count(*) from public.conta_crm_registro where account_id = a) <> n + 1 then raise exception 'PRUEBA · 6: tras la vuelta atrás, un desconocido no abre su prospecto.'; end if;
+  raise notice 'PRUEBA WAPL · 6: la vuelta atrás, bien';
 end $$;
 rollback;
