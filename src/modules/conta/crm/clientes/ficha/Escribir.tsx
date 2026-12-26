@@ -2,11 +2,11 @@
 //
 // CRM24 · «Escribir» en la ficha 360 (módulo 3, PR 3b), como la maqueta aprobada por Julio el 14/12: pestañas Nota,
 // WhatsApp, Correo, Llamada y Tarea encima de la línea de tiempo. Nota, Llamada y Tarea se guardan aquí, colgadas del
-// cliente (conta_crm_cliente_nota y conta_crm_cliente_tarea). WhatsApp y Correo se envían desde la Bandeja, con su
-// conversación: aquí se dice y se lleva allí, sin fingir un envío que no existe. Regla 8: guardar confirma con
+// cliente (conta_crm_cliente_nota y conta_crm_cliente_tarea). El correo se envía desde la Bandeja, con su
+// conversación: aquí se dice y se lleva allí. WAPL · El WhatsApp sí sale de aquí, con una plantilla aprobada. Regla 8: guardar confirma con
 // contenido o falla en pantalla.
 // Ficha v4 · PR 2: plegado en una línea («Escribe una nota interna o un mensaje al cliente…», N y T); la nota interna, en
-// ámbar («solo la ve el despacho»); WhatsApp y correo dicen a quién («Para: … · Cambiar»). Nada se envía desde aquí.
+// ámbar («solo la ve el despacho»); WhatsApp y correo dicen a quién («Para: … · Cambiar»).
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
@@ -15,7 +15,10 @@ import * as canal from '@/modules/conta/crm/canal'
 import { deCampoFecha } from '@/modules/conta/crm/tareas/modelo'
 import { rutaConta } from '@/config/navegacion'
 import { apuntarNota, crearTareaDelCliente } from '@/modules/conta/crm/clientes/ficha/api'
-import { EVENTO_ESCRIBIR, type Destinatario, type Pestana } from '@/modules/conta/crm/clientes/ficha/escritor'
+import EscribirPlantilla from '@/modules/conta/crm/whatsapp/EscribirPlantilla'
+import { conversacionDe } from '@/modules/conta/crm/whatsapp/api'
+import { dejaWhatsApp } from '@/modules/conta/crm/embudos/clientes/modelo'
+import { EVENTO_ESCRIBIR, type AbrirEscritor, type Destinatario, type Pestana } from '@/modules/conta/crm/clientes/ficha/escritor'
 
 const PESTANAS: { id: Pestana; etiqueta: string; icono: typeof Mail }[] = [
   { id: 'nota', etiqueta: 'Nota interna', icono: StickyNote },
@@ -48,16 +51,24 @@ export function Escribir({ cuenta, partyId, nombre, yo, correo, alGuardar, telef
   }, [foco, abierto, pestana])
   useEffect(() => {
     const f = (e: Event) => {
-      const modo = (e as CustomEvent<Pestana>).detail ?? 'nota'
+      const { modo, dato } = (e as CustomEvent<AbrirEscritor>).detail
+      if (dato && modo === 'wa') setDestino((x) => ({ ...x, wa: Math.max(0, telefonos.findIndex((t) => t.dato === dato)) }))
       setPestana(modo); setAbierto(true); setAviso(null); setFoco((n) => n + 1)
     }
     window.addEventListener(EVENTO_ESCRIBIR, f)
     return () => window.removeEventListener(EVENTO_ESCRIBIR, f)
-  }, [])
+  }, [telefonos])
   const lista = pestana === 'wa' ? telefonos : pestana === 'correo' ? correos : []
   const elegido = lista[Math.min(pestana === 'wa' ? destino.wa : destino.correo, Math.max(0, lista.length - 1))] ?? null
   const personasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'personas'], queryFn: () => canal.personas(cuenta), staleTime: 300_000, enabled: pestana === 'tarea' })
   const personas = personasQ.data ?? []
+  // WAPL · Si ese teléfono ha escrito en las últimas 24 horas se le contesta en su conversación; si no, se le escribe desde aquí con una plantilla.
+  const telefono = pestana === 'wa' ? elegido?.dato ?? null : null
+  const waQ = useQuery({ queryKey: ['crm', cuenta, 'wa-de', telefono], queryFn: () => conversacionDe(cuenta, telefono!), enabled: !!telefono })
+  const hacerWa = async (f: () => Promise<string | void>) => {
+    setAviso(null)
+    try { const t = await f(); if (t) setAviso({ ok: true, texto: t }); await alGuardar(); return true } catch (e) { setAviso({ ok: false, texto: `No se ha enviado: ${(e as Error).message}` }); return false }
+  }
 
   const guardar = async () => {
     const t = texto.trim()
@@ -155,11 +166,17 @@ export function Escribir({ cuenta, partyId, nombre, yo, correo, alGuardar, telef
             </span>
           </div>
         </>
+      ) : pestana === 'wa' ? (
+        !elegido || !telefono ? null : waQ.isPending ? <p className="fc-tenue">Mirando si ya habéis hablado…</p> : waQ.isError ? <p className="eq-error" role="alert">{(waQ.error as Error).message}</p>
+          : waQ.data && dejaWhatsApp(waQ.data.ultima_entrada_at, new Date()) ? (
+            <div className="fc-esc-caja fc-esc-fuera">Te ha escrito en las últimas 24 horas: puedes contestarle con normalidad en <Link className="cl-enlace" to={rutaConta(`crm?conversacion=${waQ.data.id}`)}>su conversación</Link>.</div>
+          ) : (
+            <EscribirPlantilla key={telefono} cuenta={cuenta} destino={{ cuenta, party: partyId, telefono }} nombre={elegido.nombre} telefono={telefono} hacer={hacerWa}
+              porque={waQ.data?.ultima_entrada_at ? 'Han pasado más de 24 horas desde su último mensaje.' : 'Aún no te ha escrito por WhatsApp.'} />
+          )
       ) : (
         <div className="fc-esc-caja fc-esc-fuera">
-          {pestana === 'wa'
-            ? <>Los WhatsApp se envían desde <Link className="cl-enlace" to={rutaConta(elegido ? `crm?bandeja=todas&busca=${encodeURIComponent(elegido.dato)}` : 'crm')}>Conversaciones</Link>, en la conversación con el cliente, para que la respuesta vuelva al mismo sitio. Aquí salen en la línea de tiempo.</>
-            : <>Los correos se envían desde <Link className="cl-enlace" to={rutaConta('crm')}>Conversaciones</Link>, con el buzón del despacho, para que la respuesta vuelva al mismo sitio.{(elegido?.dato ?? correo) && <> O ábrelo en tu programa de correo: <a className="cl-enlace" href={`mailto:${elegido?.dato ?? correo}`}>{elegido?.dato ?? correo}</a>.</>}</>}
+          Los correos se envían desde <Link className="cl-enlace" to={rutaConta('crm')}>Conversaciones</Link>, con el buzón del despacho, para que la respuesta vuelva al mismo sitio.{(elegido?.dato ?? correo) && <> O ábrelo en tu programa de correo: <a className="cl-enlace" href={`mailto:${elegido?.dato ?? correo}`}>{elegido?.dato ?? correo}</a>.</>}
         </div>
       )}
       {aviso && <p className={aviso.ok ? 'fc-esc-ok' : 'eq-error'} role={aviso.ok ? 'status' : 'alert'}>{aviso.texto}</p>}

@@ -161,9 +161,9 @@ export default function FichaClientePage() {
   // ── J/K: el anterior y el siguiente de la lista de la que se viene, con los vecinos precargados ──
   const vec = useVecinos(cuenta, cliente)
   // Ficha v4 · PR 2 · El escritor está plegado en una línea: N lo abre en Nota y T en Tarea (y «Nuevo» de la cabecera).
-  const escribir = useCallback((modo: 'nota' | 'tarea' = 'nota') => {
+  const escribir = useCallback((modo: 'nota' | 'tarea' | 'wa' = 'nota', dato?: string) => {
     setPestana('actividad')
-    window.setTimeout(() => { irIndice('actividad'); abrirEscritor(modo) }, 60)
+    window.setTimeout(() => { irIndice('actividad'); abrirEscritor(modo, dato) }, 60)
   }, [irIndice])
   const { anterior, siguiente } = vec
   const atajos = (t: string) => {
@@ -373,7 +373,7 @@ export default function FichaClientePage() {
           area={area} alCambiarArea={cambiarArea} alPersonalizar={esAdmin ? () => setCajon(true) : undefined} enlaceCrm={clave.enlaceCrm ?? null}
           tareas={tareas} alIrATareas={aTareas} />
         <Cabecera ctx={ctx} personas={personas} clave={clave} desde={desde} responsable={respQ.data ?? null} ir={ir} estado={estado} detalleEstado={detalleEstado} cifras={cifras}
-          alEscribir={() => escribir('nota')} marcas={{ soloRenta: !!e?.solo_renta, porque: e?.solo_renta_porque ?? null }} />
+          alEscribir={() => escribir('nota')} alEscribirWa={(t) => escribir('wa', t)} marcas={{ soloRenta: !!e?.solo_renta, porque: e?.solo_renta_porque ?? null }} />
         <div className="f4-fijo">
           <div className="f4-mini" aria-hidden={!bajado}>
             <span className={`f4-mini-av eq-cara-${colorDe(cliente)}`} aria-hidden>{iniciales(ctx.nombre)}</span>

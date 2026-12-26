@@ -40,6 +40,8 @@ import { AvisoEnvio } from '@/modules/conta/crm/envioDeshacer'
 import { useEnvioConDeshacer, type Pendiente, type Programar } from '@/modules/conta/crm/envioDeshacerHook'
 import { aTodos, errorCopias, partirDirecciones, textoCopias } from '@/modules/conta/crm/copiasModelo'
 import AjustesCorreo from '@/modules/conta/crm/AjustesCorreo'
+import EscribirPlantilla from '@/modules/conta/crm/whatsapp/EscribirPlantilla'
+import { dejaWhatsApp } from '@/modules/conta/crm/embudos/clientes/modelo'
 import Comentarios from '@/modules/conta/crm/comentarios/Comentarios'
 import * as tareas from '@/modules/conta/crm/tareas/api'
 import { estaAbierta, trozosConMenciones } from '@/modules/conta/crm/tareas/modelo'
@@ -104,7 +106,7 @@ export default function Bandeja({ cuenta, alAbrirFicha }: { cuenta: string; alAb
   const [colaF, setColaF] = useState<string | null>(null)
   // CRM12 · ?conversacion=<id> la abre (lo usa «Hoy»).
   const [sel, setSel] = useState<string | null>(() => new URLSearchParams(window.location.search).get('conversacion'))
-  const [ajustes, setAjustes] = useState(false)
+  const [ajustes, setAjustes] = useState(() => new URLSearchParams(window.location.search).has('ajustes'))  // WAPL · ?ajustes=whatsapp los abre
   // La vuelta de Google (al conectar un correo) trae ?correo=…&texto=…: se dice una vez y se quita de la dirección.
   const [tostada, setTostada] = useState<{ ok: boolean; texto: string } | null>(() => {
     const r = new URLSearchParams(window.location.search).get('correo')
@@ -721,11 +723,14 @@ function Conversacion(props: {
         </div>
         {modo === 'nota' ? (
           <Comentarios cuenta={cuenta} objeto="conversacion" id={c.id} personas={personas} yo={yo} variante="nota" sinLista />
-        ) : !c.registro_id ? (
+        ) : !c.registro_id && !(c.canal === 'whatsapp' && c.cliente_nombre) ? (
           <div className="bdj-aviso" data-tono="info">
             {c.cliente_nombre ? `Es ${c.cliente_nombre}, cliente del despacho. ` : 'Quien escribe aún no tiene ficha. '}
             Para contestar desde Nexo, crea su ficha o pégalo a una (a la derecha). Así la respuesta queda en su historial.
           </div>
+        ) : c.canal === 'whatsapp' && !dejaWhatsApp(c.ultima_entrada_at, new Date()) ? (
+          <EscribirPlantilla cuenta={cuenta} destino={{ conversacion: c.id }} nombre={c.nombre ?? c.ficha_titulo ?? c.cliente_nombre ?? c.contacto} telefono={c.contacto} hacer={hacer} alAjustes={alAjustes}
+            porque={c.ultima_entrada_at ? 'Han pasado más de 24 horas desde su último mensaje.' : 'Aún no te ha escrito por WhatsApp.'} />
         ) : (
           <>
             <div className="bdj-responder-para">

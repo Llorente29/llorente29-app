@@ -17,7 +17,7 @@
 
 import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2'
 import { corsHeaders } from '../_shared/cors.ts'
-import { firmaMetaValida, leerAvisoApp, leerAvisoMeta, retoDeAlta } from './whatsapp.ts'
+import { firmaMetaValida, leerAvisoApp, leerAvisoMeta, leerAvisoPlantillas, retoDeAlta } from './whatsapp.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
 const SERVICIO = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!
@@ -39,9 +39,10 @@ const despues = (p: Promise<unknown>) => {
 async function trabajar(db: SupabaseClient, fila: { id: string; cuerpo: unknown; intentos: number }) {
   const { mensajes, estados } = leerAvisoMeta(fila.cuerpo)
   const app = leerAvisoApp(fila.cuerpo)  // CW7 · coexistencia: lo escrito desde el móvil, el historial y la desconexión
+  const plantillas = leerAvisoPlantillas(fila.cuerpo)  // WAPL · Meta ha aprobado, rechazado o pausado una plantilla
   const hayMeta = mensajes.length > 0 || estados.length > 0
   const hayApp = app.mensajes.length > 0 || app.quitados.length > 0
-  if (!hayMeta && !hayApp) {
+  if (!hayMeta && !hayApp && !plantillas.length) {
     await db.from('conta_crm_canal_entrada').update({ estado: 'ignorado', hecho_at: new Date().toISOString(), error: 'Sin mensajes ni estados que entender.' }).eq('id', fila.id)
     return
   }
@@ -53,6 +54,10 @@ async function trabajar(db: SupabaseClient, fila: { id: string; cuerpo: unknown;
       const r = await db.rpc('conta_crm_canal_wa_apuntar_app', { p_entrada: hayMeta ? null : fila.id, p_mensajes: app.mensajes.slice(i, i + 500), p_quitados: i === 0 ? app.quitados : [] })
       error = r.error
     }
+  }
+  if (!error && plantillas.length) {
+    const r = await db.rpc('conta_crm_canal_wa_plantillas_estado', { p_entrada: hayMeta ? null : fila.id, p_avisos: plantillas })
+    error = r.error
   }
   if (!error && hayMeta) {
     const r = await db.rpc('conta_crm_canal_wa_apuntar', { p_entrada: fila.id, p_mensajes: mensajes, p_estados: estados })
