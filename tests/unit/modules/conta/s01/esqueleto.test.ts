@@ -38,7 +38,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
     puerta: 'inicio.documentos',
     // V02d · Qué esperas cada mes: una página de Documentos.
     queEsperas: 'inicio.documentos',
-    // Paso 3 de Sumied · La Bandeja única es de la barra clara (barra/mapaBarra.ts), no de la barra de productos.
+    // Paso 3 de Sumied · La Bandeja única es de la cinta y del menú nuevo, no de la barra de productos.
     bandeja: null,
     // Sumied (21/12) · El resumen de la cinta, bajo Inicio (su botón está en la cinta, cinta360/mapaCinta.ts).
     resumenCinta: 'inicio',

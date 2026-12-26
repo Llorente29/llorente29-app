@@ -11,16 +11,16 @@ import { useParams } from 'react-router-dom'
 import { useIsMobile } from '@/shell/useIsMobile'
 import { cualMarco, useNucleoEncendido } from '@/modules/conta/nucleo/interruptor'
 import { AsientoGeneral } from './AsientoGeneral'
-import { NucleoEnBarra } from '@/modules/conta/barra/NucleoEnBarra'
-import { useNucleoEnBarra } from '@/modules/conta/barra/interruptor'
+import { NucleoEnCinta } from '@/modules/conta/cinta360/NucleoEnCinta'
+import { useNucleoEnCinta } from '@/modules/conta/cinta360/interruptor'
 
 export function AsientoSegun({ hoy, nuevo = false }: { hoy: ReactNode; nuevo?: boolean }) {
   const movil = useIsMobile()
   const encendido = useNucleoEncendido()
   const { entryId } = useParams()
-  const barra = useNucleoEnBarra()
-  // Paso 3 de Sumied (21/12) · Con la barra clara, la del núcleo dentro de NucleoEnBarra (no la de antes).
-  if (barra) return <NucleoEnBarra><AsientoGeneral key={nuevo ? 'nuevo' : entryId} entryId={nuevo ? undefined : entryId} /></NucleoEnBarra>
+  const enCinta = useNucleoEnCinta()
+  // Paso 3 de Sumied (21/12) · Con la cinta, la del núcleo dentro de NucleoEnCinta (no la de antes).
+  if (enCinta) return <NucleoEnCinta><AsientoGeneral key={nuevo ? 'nuevo' : entryId} entryId={nuevo ? undefined : entryId} /></NucleoEnCinta>
   if (cualMarco({ encendido, movil }) !== 'nucleo') return <>{hoy}</>
   return <AsientoGeneral key={nuevo ? 'nuevo' : entryId} entryId={nuevo ? undefined : entryId} />
 }

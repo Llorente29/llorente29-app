@@ -18,8 +18,6 @@ import { Search } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { MARCA } from '@/marca/marca'
 import { LogoHorizontal } from '@/marca/PiezasMarca'
-import { useLasDosPlantillas } from '@/modules/conta/barra/interruptor'
-import { usePlantillaElegida } from '@/modules/conta/barra/plantilla'
 import { signOut } from '@/services/authService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
@@ -169,7 +167,6 @@ function Marco({ children, periodo, entera }: { children: ReactNode; periodo: st
             <span>Estás gestionando: <b>{empresa ?? 'ninguna empresa todavía'}</b>{periodo ? ` · ${periodo}` : ''}</span>
             <BotonCambiarEmpresa />
             <div className="c360-periodo" ref={setHuecoPeriodo} />
-            <Link to="?piel=siempre" className="c360-chip-reciente" data-prueba="ver-inicio-de-siempre">Ver esta pantalla como siempre</Link>
           </span>
           <nav className="c360-recientes" aria-label="Recientes">
             <span className="c360-recientes-titulo">Recientes</span>
@@ -213,8 +210,6 @@ const ENTRADAS_PERSONA: ReadonlySet<string> = new Set(['ajustes/cuenta', CONTA.r
 
 function Persona({ nombre, ctx }: { nombre: string | null; ctx: Contexto }) {
   const [abierto, setAbierto] = useState(false)
-  const lasDos = useLasDosPlantillas()
-  const [, elegir] = usePlantillaElegida()
   const letras = iniciales(nombre)
   return (
     <div className="c360-salir">
@@ -228,11 +223,6 @@ function Persona({ nombre, ctx }: { nombre: string | null; ctx: Contexto }) {
           {menuPersonaVisible(ctx).filter((e) => ENTRADAS_PERSONA.has(e.ruta)).map((e) => (
             <Link key={e.id} role="menuitem" to={rutaConta(e.ruta)} onClick={() => setAbierto(false)}>{e.etiqueta}</Link>
           ))}
-          {/* 21/12 · Con las dos plantillas en la cuenta, cada persona elige la suya (barra/plantilla.ts). */}
-          {lasDos && (
-            <button type="button" role="menuitem" data-prueba="cambiar-plantilla"
-              onClick={() => { setAbierto(false); elegir('barra') }}>Usar la barra clara</button>
-          )}
           <button type="button" role="menuitem" onClick={() => { void signOut() }}>Cerrar sesión</button>
         </div>
       )}

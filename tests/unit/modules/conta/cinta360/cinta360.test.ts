@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { CONTA } from '@/config/navegacion'
-import { conCinta, cualPiel, INTERRUPTOR_CINTA } from '@/modules/conta/cinta360/interruptor'
+import { conCinta, INTERRUPTOR_CINTA, llevaCinta } from '@/modules/conta/cinta360/interruptor'
 import { MODULOS_CINTA, moduloCinta, sinConsulta, todosLosBotones } from '@/modules/conta/cinta360/mapaCinta'
 import { apuntar, leerGuardados, MAX_RECIENTES } from '@/modules/conta/cinta360/recientes'
 import { cifraEmpresas, cifraPorMirar, cifraVencimientos, lineasDeHecho, unir } from '@/modules/conta/cinta360/inicioCinta'
@@ -21,29 +21,27 @@ describe('Cinta · el interruptor', () => {
     expect(conCinta({ encendido: true, movil: true })).toBe(false)
   })
   it('encendido en el ordenador: la cinta', () => expect(conCinta({ encendido: true, movil: false })).toBe(true))
-  it('comparar: ?piel=siempre solo vale con la cinta encendida', () => {
-    expect(cualPiel({ puede: false, pedida: 'siempre' })).toBe('hoy')
-    expect(cualPiel({ puede: true, pedida: null })).toBe('cinta')
-    expect(cualPiel({ puede: true, pedida: 'siempre' })).toBe('comparando')
-    expect(cualPiel({ puede: true, pedida: 'otra' })).toBe('cinta')
+  it('la cuenta que tenía la barra clara, ya borrada, ve la cinta', () => {
+    expect(llevaCinta((x) => x === 'sumied_barra')).toBe(true)
+    expect(llevaCinta((x) => x === INTERRUPTOR_CINTA)).toBe(true)
+    expect(llevaCinta(() => false)).toBe(false)
   })
   it('module.tsx: con la cinta, el Inicio es Hoy y el resumen va aparte; lo de hoy sigue siendo el Inicio de siempre', () => {
     const txt = readFileSync('src/modules/conta/module.tsx', 'utf8')
-    expect(txt).toContain("enMarco(<SegunCinta hoy={<InicioPage />} cinta={<HoyDespacho />} barra={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')")
+    expect(txt).toContain("enMarco(<SegunCinta hoy={<InicioPage />} cinta={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')")
     expect(txt).toContain('cinta={<InicioCinta />}')
     // Y, desde el 26/12, Ajustes › Color del programa: solo donde el color se nota.
     expect(txt).toContain('cinta={<ColorPage />}')
     expect(txt.match(/<SegunCinta /g)).toHaveLength(3)
   })
 
-  it('MarcoSegun: con la cinta, todas las pantallas en su marco, antes que el núcleo; comparando, el de siempre con el botón', () => {
+  it('MarcoSegun: con la cinta, todas las pantallas en su marco, antes que el núcleo', () => {
     const txt = readFileSync('src/modules/conta/nucleo/MarcoSegun.tsx', 'utf8')
     const enPestana = txt.indexOf('if (enPestana) return')
     const cinta = txt.indexOf("if (piel === 'cinta') return <MarcoCinta>{children}</MarcoCinta>")
     expect(enPestana).toBeGreaterThan(0)
     expect(cinta).toBeGreaterThan(enPestana)
     expect(cinta).toBeLessThan(txt.indexOf("cualMarco({ encendido, movil }) === 'nucleo'"))
-    expect(txt).toContain("{barra === 'comparando' ? <VolverALaBarra /> : piel === 'comparando' && <VolverALaCinta />}")
   })
 })
 

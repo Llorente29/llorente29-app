@@ -79,9 +79,9 @@ describe('Hoy del despacho · lo hecho y lo que vence', () => {
   })
 })
 
-describe('Hoy del despacho · solo detrás de la barra', () => {
-  it('SegunCinta enseña Hoy del despacho solo con la barra; si no, lo de siempre', () => {
+describe('Hoy del despacho · con la cinta o el menú nuevo', () => {
+  it('SegunCinta enseña Hoy del despacho con la cinta; si no, lo de siempre', () => {
     const txt = readFileSync('src/modules/conta/cinta360/SegunCinta.tsx', 'utf8')
-    expect(txt).toContain("if (barra === 'barra' && conLaBarra !== undefined) return <>{conLaBarra}</>")
+    expect(txt).toContain("piel === 'cinta' ? cinta : hoy")
   })
 })

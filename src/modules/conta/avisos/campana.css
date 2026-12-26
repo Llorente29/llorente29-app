@@ -15,7 +15,7 @@
 .cam-nota { margin: 0; padding: 14px; }
 .cam-enlace { border: 0; background: none; padding: 4px 0; color: var(--s-accion, #0b5cad); font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
 .cam-boton:focus-visible, .cam-fila:focus-visible, .cam-enlace:focus-visible { outline: 2px solid var(--s-accion, #0b5cad); outline-offset: -2px; }
-/* En la franja oscura de la cinta y en la barra clara. */
+/* En la franja oscura de la cinta. */
 .c360-campana { width: 34px; height: 34px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, 0.12); color: #fff; cursor: pointer; }
 .sb-campana { width: var(--s-alto-control); height: var(--s-alto-control); border: 0; border-radius: 999px; background: transparent; color: var(--s-tinta); cursor: pointer; }
 .sb-campana:hover { background: var(--s-suave); }

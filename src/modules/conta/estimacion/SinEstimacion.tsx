@@ -15,7 +15,7 @@ import { CONTA, rutaAjustes, rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
-import { useNucleoEnBarra } from '@/modules/conta/barra/interruptor'
+import { useNucleoEnCinta } from '@/modules/conta/cinta360/interruptor'
 import { contarAsientos, leerRegimen } from '@/modules/conta/services/estimacionService'
 import { esEstimacion, esPestanaDelAgente, textoRegimen } from './regimen'
 import './estimacion.css'
@@ -47,16 +47,16 @@ export function SoloPlanGeneral({ que, children, banco = false }: { que: string;
   const navegar = useNavigate()
   const { accountId } = useCuentaConta()
   const { activa } = useEmpresas()
-  const barra = useNucleoEnBarra()
+  const enCinta = useNucleoEnCinta()
   const r = useLeer(accountId && activa ? async () => {
     const regimen = await leerRegimen(accountId, activa.id)
     return { regimen, asientos: esEstimacion(regimen) ? await contarAsientos(accountId, activa.id) : 0 }
   } : null, `${accountId}:${activa?.id}:solo-plan`)
   // Mientras no se sabe, o si no se puede leer, la pantalla de siempre (como antes del AUT1).
   if (!r.datos || !esEstimacion(r.datos.regimen)) return <>{children}</>
-  // Paso 3 de Sumied (21/12) · Con la barra clara, el banco de un autónomo va directo a su conciliador, «Revisar el banco»
+  // Paso 3 de Sumied (21/12) · Con la cinta, el banco de un autónomo va directo a su conciliador, «Revisar el banco»
   // (el de sociedades es Conciliar, el del núcleo): los dos caminos (Hoy, la Bandeja, la barra) llegan al que le toca.
-  if (banco && barra) return <Navigate to={rutaConta(CONTA.rutas.estBanco)} replace />
+  if (banco && enCinta) return <Navigate to={rutaConta(CONTA.rutas.estBanco)} replace />
   const n = r.datos.asientos
   return (
     <div className="au" data-prueba={banco ? 'solo-plan-general-banco' : 'solo-plan-general'}>
