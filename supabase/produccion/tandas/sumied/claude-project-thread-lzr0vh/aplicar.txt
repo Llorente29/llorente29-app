@@ -1,6 +1,7 @@
-# BTAR · Al poner en espejo una tarea traída, nada antiguo sale hacia Bitrix24. Rama claude/project-thread-lzr0vh. Se ensaya y se
+# BTAR · Toda tarea nueva nace en Sumied y en Bitrix24, con interruptor por despacho. Rama claude/project-thread-lzr0vh. Se ensaya y se
 # aplica desde main, antes de fusionar.
-#   1130  CAMBIA, con su respaldo, conta_crm_tarea_espejo_adoptar (solo service_role). Ninguna fila cambia al aplicarla.
+#   1200  AÑADE columnas, funciones y un disparador; CAMBIA, con su respaldo, cinco funciones. Nace APAGADO: ninguna tarea entra en espejo
+#         al aplicarla. Las copias de tareas traídas quedan marcadas como abiertas (entra quien la lleve); las cinco nacidas en Sumied, no.
 #   Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lzr0vh.sql
-supabase/migrations/20261226T1130_lzr0vh_btar_nada_antiguo.sql
+supabase/migrations/20261226T1200_lzr0vh_btar_toda_tarea_nueva.sql

@@ -11,6 +11,7 @@ import { rutaConta } from '@/config/navegacion'
 import * as canal from '@/modules/conta/crm/canal'
 import { conMotivoSiSuspendido } from '@/modules/conta/crm/suspension/pedirMotivo'
 import * as api from '@/modules/conta/crm/tareas/api'
+import { nacenEnLosDos } from '@/modules/conta/crm/tareas/apiEspejo'
 import { ElegirRecordatorio, ElegirRepetir } from '@/modules/conta/crm/tareas/Vuelve'
 import { diaCorto, fechaDeFila, opcionesDeFecha, textoRepetir, venceElDia, type Repetir } from '@/modules/conta/crm/tareas/modelo'
 
@@ -26,10 +27,14 @@ export default function NuevaTarea({ cuenta, yo, personas, esAdmin, cerrar, alCr
   const [vence, setVence] = useState<string | null>(null)
   const [repetir, setRepetir] = useState<Repetir | null>(null)
   const [recordar, setRecordar] = useState<string | null>(null)
+  const [soloSumied, setSoloSumied] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const plantillasQ = useQuery({ queryKey: ['crm', 'tareas', 'plantillas', cuenta], queryFn: () => api.leerPlantillas(cuenta), staleTime: 300_000 })
   const plantillas = plantillasQ.data ?? []
+  // BTAR · Si no se puede mirar, no sale la casilla: la tarea se crea igual, y en su ficha se puede marcar.
+  const dosSitios = useQuery({ queryKey: ['crm', 'tareas', 'los-dos-sitios', cuenta], queryFn: () => nacenEnLosDos(cuenta), staleTime: 300_000 }).data === true
+  const marca = dosSitios && soloSumied ? { solo_sumied: true } : {}
   const fichasQ = useQuery({ queryKey: ['crm', cuenta, 'nueva-tarea-ficha', busca.trim()], queryFn: () => canal.buscarFichas(cuenta, busca), enabled: !ficha && busca.trim().length >= 2 })
   const fechas = opcionesDeFecha()
   const elegida = vence ? diaCorto(vence) : null
@@ -43,7 +48,7 @@ export default function NuevaTarea({ cuenta, yo, personas, esAdmin, cerrar, alCr
     const t = titulo.trim()
     if (!t || ocupado) return
     void hacer(async () => {
-      await api.crearTarea(cuenta, { titulo: t, responsable_id: para || undefined, vence_at: vence ?? undefined, registro_id: ficha?.id, repetir: repetir ?? undefined, recordatorio_at: recordar ?? undefined })
+      await api.crearTarea(cuenta, { titulo: t, responsable_id: para || undefined, vence_at: vence ?? undefined, registro_id: ficha?.id, repetir: repetir ?? undefined, recordatorio_at: recordar ?? undefined, ...marca })
       const quien = !para ? 'sin responsable' : para === yo ? 'para ti' : `para ${personas.find((p) => p.user_id === para)?.nombre ?? 'esa persona'} (avisada)`
       alCrear(`Tarea creada ${quien}: «${t}»${vence ? `, ${fechaDeFila(vence).toLowerCase()}` : ''}${repetir ? `, ${textoRepetir(repetir).toLowerCase()}` : ''}.`)
     })
@@ -100,6 +105,13 @@ export default function NuevaTarea({ cuenta, yo, personas, esAdmin, cerrar, alCr
           <label className="tn-campo"><span>Recordármelo a mí</span><ElegirRecordatorio valor={recordar} vence={vence} alElegir={setRecordar} /></label>
         </div>
 
+        {dosSitios && (
+          <label className="tar-gris" style={{ display: 'flex', gap: 8, alignItems: 'center', fontSize: 13 }}>
+            <input type="checkbox" checked={soloSumied} onChange={(e) => setSoloSumied(e.target.checked)} data-prueba="tarea-solo-sumied" />
+            {soloSumied ? 'Solo en Sumied: no se crea en Bitrix24' : 'Solo en Sumied (si no, nace también en Bitrix24)'}
+          </label>
+        )}
+
         {error && <div className="tar-aviso" data-tono="falta" role="alert">{error}</div>}
         <footer>
           <div className="tn-plantillas">
@@ -111,7 +123,7 @@ export default function NuevaTarea({ cuenta, yo, personas, esAdmin, cerrar, alCr
                   void hacer(async () => {
                     const id = await conMotivoSiSuspendido({ cuenta, que: 'tarea', registro: ficha?.id, detalle: `«${pl.nombre}»` }, () => api.crearDesdePlantilla(pl.id, {
                       responsable_id: para || undefined, ...(titulo.trim() ? { titulo: titulo.trim() } : {}), ...(ficha ? { registro_id: ficha.id } : {}), ...(vence ? { vence_at: vence } : {}),
-                      ...(repetir ? { repetir } : {}), ...(recordar ? { recordatorio_at: recordar } : {}),
+                      ...(repetir ? { repetir } : {}), ...(recordar ? { recordatorio_at: recordar } : {}), ...marca,
                     }))
                     alCrear(`Creada desde «${pl.nombre}», con su lista y sus subtareas.`, id)
                   })

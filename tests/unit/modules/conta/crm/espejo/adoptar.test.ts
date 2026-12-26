@@ -96,6 +96,6 @@ describe('poner en espejo una tarea traída', () => {
 })
 
 it('pregunta qué tareas se han movido', async () => {
-  expect(await lasQueSeHanMovido(cliente(), b.reloj)).toEqual([{ id: '55', at: b.tareas[0].changedDate }])
+  expect(await lasQueSeHanMovido(cliente(), b.reloj)).toMatchObject([{ id: '55', abierta: true, creador: '3', at: b.tareas[0].changedDate }])
   expect(b.escrituras()).toEqual([])
 })

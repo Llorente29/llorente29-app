@@ -11,8 +11,11 @@ export const encender = (cuenta: string, encendida: boolean) =>
 export const ponerseAlDia = (cuenta: string) => rpc<{ frase: string }>('conta_crm_bitrix_ahora', { p_cuenta: cuenta })
 
 /** BTAR · El webhook aparte para leer las tareas (20261221T2200). La dirección no vuelve nunca a la pantalla. */
-export interface EstadoClaveTareas { portal: string | null; clave: boolean; quien: string | null; cuando: string | null }
+export interface EstadoClaveTareas { portal: string | null; clave: boolean; quien: string | null; cuando: string | null
+  /** BTAR · Desde cuándo toda tarea nueva nace en los dos sitios; null, apagado. Sin la clave, la base todavía no lo sabe hacer. */
+  todas_desde?: string | null; todas_quien?: string | null }
 export const leerClaveTareas = (cuenta: string) => rpc<EstadoClaveTareas | null>('conta_crm_tareas_clave_estado', { p_account: cuenta })
+export const ponerTareasEnLosDos = (cuenta: string, si: boolean) => rpc<{ frase: string }>('conta_crm_tareas_todas_poner', { p_account: cuenta, p_si: si })
 export const quitarClaveTareas = (cuenta: string) => rpc<{ frase: string }>('conta_crm_tareas_clave_quitar', { p_account: cuenta })
 
 /** La comprueba en Bitrix24 y la guarda; si algo falta, el error dice qué. */

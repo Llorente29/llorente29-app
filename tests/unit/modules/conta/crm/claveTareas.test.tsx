@@ -23,4 +23,11 @@ describe('el webhook de tareas en la pantalla', () => {
     const h = pintar({ portal: 'portal.example', clave: true, quien: 'Persona Inventada', cuando: '2026-12-21T21:00:00Z' })
     for (const p of ['Webhook guardado por Persona Inventada', 'Cambiarlo por otro', 'Quitar']) expect(h).toContain(p)
   })
+  it('el interruptor de toda tarea nueva: solo con el webhook puesto, y dice quién lo encendió', () => {
+    const con = { portal: 'portal.example', clave: true, quien: null, cuando: null }
+    expect(pintar({ ...con })).not.toContain('Toda tarea nueva')
+    expect(pintar({ ...con, clave: false, todas_desde: null })).not.toContain('Toda tarea nueva')
+    expect(pintar({ ...con, todas_desde: null })).toContain('Toda tarea nueva, en Sumied y en Bitrix24')
+    expect(pintar({ ...con, todas_desde: '2026-12-26T11:00:00Z', todas_quien: 'Persona Inventada' })).toContain('Encendido por Persona Inventada')
+  })
 })

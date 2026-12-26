@@ -11,7 +11,9 @@
 //     vale queda escrito en la conversación.
 //   · una tarea que se trajo de Bitrix24 (BTAR) entra con su número y sin `base`: la primera vuelta empareja lo que ya está en los
 //     dos sitios, sin mandar allí nada antiguo. Lo que no coincida vale como esté en Bitrix24, y queda escrito.
-// Lo que NO se copia: quién participa (se fija al poner la copia), las líneas de «lo que pasó», y de un paso su fecha y su
+//   · toda tarea nueva (BTAR): si el despacho lo tiene encendido, las que nacen en Sumied entran por conta_crm_tarea_espejo_nuevas y
+//     las que nacen en Bitrix24, por `lasQueFaltan`. Las terminadas no se traen.
+// Lo que NO se copia: quién participa (se fija al poner la copia; quien la lleva sí entra si cambia), las líneas de «lo que pasó», y de un paso su fecha y su
 // «dónde», que en Bitrix24 no existen.
 
 import { sinMarcas } from '../conta-bitrix-leer/traerTarea.ts'
@@ -26,7 +28,7 @@ export interface ArchivoS { id: string; ruta: string; nombre: string; bytes: num
 export interface Par { tipo: 'punto' | 'comentario' | 'archivo'; sumied_id: string; bitrix_id: string | null; base: Fila; estado: 'enviando' | 'copiado' | 'borrado'; enviado_at: string | null }
 export interface Persona { bitrix_id: string; user_id: string | null; nombre: string }
 export interface Sumied {
-  espejo: { bitrix_id: string | null; chat_id: string | null; creando_at: string | null; gente: string[]; base: Record<string, Lados>; leido_hasta: number }
+  espejo: { bitrix_id: string | null; chat_id: string | null; creando_at: string | null; gente: string[]; base: Record<string, Lados>; leido_hasta: number; abierta?: boolean; madre?: string | null }
   tarea: TareaS; personas: Persona[]; puntos: PuntoS[]; comentarios: ComentarioS[]; archivos: ArchivoS[]; pares: Par[]
 }
 export interface Bajado { nombre: string; tipo: string; bytes: number; ruta: string }
@@ -37,6 +39,8 @@ export interface BaseSumied {
   par: (p: Par) => Promise<void>
   quitarPar: (tipo: Par['tipo'], sumiedId: string) => Promise<void>
   espejo: (cambios: Fila) => Promise<void>
+  /** Quien la lleva allí entra en la copia. Devuelve la gente que queda. */
+  sumar: (bitrix: string) => Promise<{ gente: string[]; personas: Persona[] }>
   bajar: (ruta: string) => Promise<Uint8Array>
   /** Un archivo de Bitrix24, al almacén de Sumied. Null si no se puede traer (no deja, no está o pesa demasiado). */
   traer: (disco: string) => Promise<Bajado | null>
@@ -116,16 +120,36 @@ async function leerMensajes(c: Bitrix, chat: string, leidoHasta: number): Promis
   return { mensajes, desde: entero ? 0 : Math.min(...crudos.keys()), ultimo: Math.max(0, ...crudos.keys()) }
 }
 
+export interface Movida { id: string; at: string; abierta: boolean; creador: string }
+const PIDE_LISTA = ['ID', 'ACTIVITY_DATE', 'STATUS', 'CREATED_BY']
+const movidas = (r: unknown): Movida[] => (lista((r as { tasks?: unknown } | null)?.tasks) as Fila[]).filter((x) => /^\d+$/.test(texto(x.id)))
+  .map((x) => ({ id: texto(x.id), at: texto(x.activityDate), abierta: !['5', '7'].includes(texto(x.status)), creador: texto(x.createdBy) }))
+
 /** Las tareas con actividad en el último cuarto de hora (cambios y mensajes), y cuándo. Como mucho, las 200 más recientes. */
-export async function lasQueSeHanMovido(c: Bitrix, ahora: number): Promise<{ id: string; at: string }[]> {
-  const salida: { id: string; at: string }[] = []
+export async function lasQueSeHanMovido(c: Bitrix, ahora: number): Promise<Movida[]> {
+  const salida: Movida[] = []
   for (let start = 0; start < 200; start += 50) {
-    const r = await c.pedir('tasks.task.list', { order: { ACTIVITY_DATE: 'desc' }, filter: { '>=ACTIVITY_DATE': new Date(ahora - 15 * 60_000).toISOString() }, select: ['ID', 'ACTIVITY_DATE'], start }) as { tasks?: unknown } | null
-    const tareas = lista(r?.tasks) as Fila[]
-    for (const x of tareas) if (/^\d+$/.test(texto(x.id)) && Number.isFinite(Date.parse(texto(x.activityDate)))) salida.push({ id: texto(x.id), at: texto(x.activityDate) })
+    const r = await c.pedir('tasks.task.list', { order: { ACTIVITY_DATE: 'desc' }, filter: { '>=ACTIVITY_DATE': new Date(ahora - 15 * 60_000).toISOString() }, select: PIDE_LISTA, start })
+    const tareas = movidas(r)
+    salida.push(...tareas.filter((x) => Number.isFinite(Date.parse(x.at))))
     if (tareas.length < 50) break
   }
   return salida
+}
+
+/** Las creadas en los tres últimos días (nunca antes de encenderlo), por si una vuelta se perdió. Como mucho, las 50 últimas. */
+export async function lasNuevas(c: Bitrix, ahora: number, desde: number): Promise<Movida[]> {
+  return movidas(await c.pedir('tasks.task.list', { order: { ID: 'desc' }, filter: { '>=CREATED_DATE': new Date(Math.max(desde, ahora - 3 * 86_400_000)).toISOString() }, select: PIDE_LISTA, start: 0 }))
+}
+
+/**
+ * De lo visto en Bitrix24, lo que hay que traer: abierto y desconocido aquí. Una reabierta también. Si hay una nuestra creándose allí sin
+ * número todavía, las que firma el dueño de la clave esperan: podría ser esa. Se turnan, para que una que falle no tape a las demás.
+ */
+export function lasQueFaltan(vistas: Movida[], conocidas: ReadonlySet<string>, creandose: boolean, yo: string, ahora: number, cuantas: number): string[] {
+  const ids = [...new Set(vistas.filter((x) => x.abierta && !conocidas.has(x.id) && !(creandose && x.creador === yo)).map((x) => x.id))].sort((a, b) => Number(a) - Number(b))
+  const desde = ids.length > cuantas ? (Math.floor(ahora / 60_000) * cuantas) % ids.length : 0
+  return [...ids.slice(desde), ...ids.slice(0, desde)].slice(0, cuantas)
 }
 
 export async function copiar(b: BaseSumied, c: Bitrix, ahora: () => number, hayTiempo: () => boolean): Promise<Hecho> {
@@ -174,6 +198,7 @@ export async function copiar(b: BaseSumied, c: Bitrix, ahora: () => number, hayT
       const r = await c.pedir('tasks.task.add', { fields: {
         TITLE: paraB('titulo'), DESCRIPTION: paraB('detalle'), RESPONSIBLE_ID: Number(responsable), PRIORITY: enB('prioridad'), ALLOW_CHANGE_DEADLINE: 'Y',
         ...(enB('vence_at') ? { DEADLINE: enB('vence_at') } : {}),
+        ...(s.espejo.madre ? { PARENT_ID: Number(s.espejo.madre) } : {}),
         ACCOMPLICES: s.espejo.gente.filter((g) => g !== yo && g !== responsable).map(Number),
       } }) as { task?: Fila } | null
       id = texto(r?.task?.id)
@@ -189,6 +214,12 @@ export async function copiar(b: BaseSumied, c: Bitrix, ahora: () => number, hayT
 
   const t = (await c.pedir('tasks.task.get', { taskId: Number(tarea), select: PIDE }) as { task?: Fila } | null)?.task
   if (!t || texto(t.id) !== tarea) throw new Error('La tarea ya no está en Bitrix24, o la clave no la ve. En Sumied no se ha tocado nada.')
+  // Quien la lleva allí participa en ella: en una copia abierta, entra.
+  if (s.espejo.abierta && /^[1-9]\d*$/.test(texto(t.responsibleId)) && !c.permitido.gente.has(texto(t.responsibleId))) {
+    const x = await b.sumar(texto(t.responsibleId))
+    s.espejo.gente = x.gente; s.personas = x.personas
+    c.permitido.gente = new Set(x.gente)
+  }
   const items = lista(await c.pedir('task.checklistitem.getlist', { TASKID: Number(tarea) })) as Fila[]
   const chat = numero(t.chatId) > 0 ? texto(t.chatId) : s.espejo.chat_id
   if (chat && chat !== s.espejo.chat_id) await b.espejo({ chat_id: chat })
