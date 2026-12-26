@@ -1,2 +1,2 @@
-# FRANGO 2026 · Facturas de Drive. En ROLLBACK, con su prueba: la 2010 no hace nada en staging (son datos de producción).
-supabase/staging/sql/20261226_w8i3b8_frango_drive_prueba.sql
+# PAP2 · El PDF de las compras que entraron en ERP10 sin él. En ROLLBACK, con su prueba (la migración entra dentro).
+supabase/staging/sql/20261226_w8i3b8_pdf_de_las_compras_prueba.sql
