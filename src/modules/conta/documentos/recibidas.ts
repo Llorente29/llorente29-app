@@ -111,13 +111,17 @@ export const ORDEN_DE_SERIE: Filtros['orden'] = { columna: 'fecha', sentido: 'de
 
 const sinAcentos = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
 
-/** ¿Casa la fila con lo buscado? Por proveedor, número o importe («110,87», «110.87», «110»). */
-export function casaBusqueda(f: FilaDocumento, q: string): boolean {
+/** ¿Casa la fila con lo buscado? Por proveedor, número, código FAC o importe («110,87», «110.87», «110»). */
+export function casaBusqueda(f: FilaDocumento, q: string, extra?: ExtraFactura): boolean {
   const t = q.trim()
   if (!t) return true
   const n = sinAcentos(t)
   if (sinAcentos(f.proveedor.nombre ?? '').includes(n)) return true
   if (sinAcentos(f.numero ?? '').includes(n)) return true
+  // Su código (FAC-26270) y su número sin guiones ni barras («AV26000013416»): como lo teclea quien lo busca.
+  const clave = (x: string) => sinAcentos(x).replace(/[^a-z0-9]/g, '')
+  const k = clave(t)
+  if (k.length >= 3 && (clave(f.numero ?? '').includes(k) || clave(extra?.codigo ?? '').includes(k))) return true
   const importe = Number(t.replace(/\./g, '').replace(',', '.').replace(/[^\d.-]/g, ''))
   if (f.total !== null && Number.isFinite(importe) && /\d/.test(t)) {
     if (Math.abs(f.total - importe) < 0.005) return true
@@ -141,7 +145,7 @@ export function filtrarSinPestana(filas: readonly FilaDocumento[], extras: Reado
       if (f.local === 'comun' ? l !== null : l !== f.local) return false
     }
     if (f.canal && x.canal !== f.canal) return false
-    return casaBusqueda(x, f.q)
+    return casaBusqueda(x, f.q, e)
   })
 }
 

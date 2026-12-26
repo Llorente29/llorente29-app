@@ -403,9 +403,11 @@ export async function decirProveedor(invoiceId: string, supplierId: string): Pro
 }
 
 export async function proveedoresDeLaCuenta(accountId: string): Promise<{ id: string; nombre: string; nif: string | null }[]> {
-  const { data, error } = await tabla('supplier').select('id, name, tax_id').eq('account_id', accountId).is('archived_at', null).order('name')
-  if (error) throw new Error(`No se han podido leer los proveedores: ${error.message}`)
-  return ((data ?? []) as Fila[]).map((x) => ({ id: String(x.id), nombre: String(x.name), nif: typeof x.tax_id === 'string' ? x.tax_id : null }))
+  // La base devuelve como mucho 1.000 filas por petición: QBO tiene 5.185 proveedores y DEH (el 1.283.º) no salía,
+  // así que la ficha decía «Sin proveedor» y el alta no veía su NIF. Se leen todos, por páginas.
+  const filas = await leerTodas<Fila>((a, b) => tabla('supplier').select('id, name, tax_id').eq('account_id', accountId).is('archived_at', null)
+    .order('name').order('id').range(a, b), 'los proveedores')
+  return filas.map((x) => ({ id: String(x.id), nombre: String(x.name), nif: typeof x.tax_id === 'string' ? x.tax_id : null }))
 }
 
 export { urlDocumento }
@@ -484,6 +486,8 @@ export interface ExtraFactura {
   sola?: string | null
   /** S01o · Si no se apuntó sola: por qué la miras tú (una frase). */
   motivo?: string | null
+  /** Su código (FAC-26270), para encontrarla por él en el buscador. */
+  codigo?: string | null
 }
 
 export async function leerExtrasFacturas(accountId: string, ids: readonly string[]): Promise<Map<string, ExtraFactura>> {
@@ -491,7 +495,7 @@ export async function leerExtrasFacturas(accountId: string, ids: readonly string
   if (ids.length === 0) return fuera
   const filas: Record<string, unknown>[] = []
   for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await tabla('supplier_invoice').select('id, tax_base_total, tax_total, paid_at, paid_method, location_id')
+    const { data, error } = await tabla('supplier_invoice').select('id, code, tax_base_total, tax_total, paid_at, paid_method, location_id')
       .eq('account_id', accountId).in('id', ids.slice(i, i + 200))
     if (error) throw new Error(mensaje('No se han podido leer la base, el IVA y el pago de las facturas', error))
     filas.push(...((data ?? []) as Record<string, unknown>[]))
@@ -510,6 +514,7 @@ export async function leerExtrasFacturas(accountId: string, ids: readonly string
       base: num(f.tax_base_total), iva: num(f.tax_total),
       pagada: typeof f.paid_at === 'string' ? f.paid_at : null, comoPagada: typeof f.paid_method === 'string' ? f.paid_method : null,
       localId, local: localId ? nombres.get(localId) ?? null : null,
+      codigo: typeof f.code === 'string' ? f.code : null,
     })
   }
   return fuera

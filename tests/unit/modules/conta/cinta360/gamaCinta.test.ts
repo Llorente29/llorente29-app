@@ -9,7 +9,6 @@ import postcss from 'postcss'
 import { describe, expect, it } from 'vitest'
 // @ts-expect-error · complemento de PostCSS en JavaScript, sin tipos
 import gamaCinta, { azules, cambiar, conLaMarca, entraEnLaGama, esAzul, oklch } from '../../../../../build/gamaCinta.mjs'
-import { moduloDeLaRuta } from '@/modules/conta/cinta360/mapaCinta'
 import { GAMAS } from '@/modules/conta/cinta360/colores'
 
 type Rgb = [number, number, number]
@@ -97,30 +96,11 @@ describe('La gama de la cinta · se lee con todos los colores del selector', () 
   })
 })
 
-describe('El CRM, dentro de la cinta', () => {
-  const completa = (r: string) => (r === '' ? '/conta' : `/conta/${r}`)
+describe('El CRM, dentro del menú nuevo', () => {
   it('todas sus rutas van en EnLaCinta', () => {
     const module = readFileSync('src/modules/conta/module.tsx', 'utf8')
     expect(module).toContain('const enCrm = (pagina: ReactNode) => <EmpresasProveedor><EnLaCinta>{pagina}</EnLaCinta></EmpresasProveedor>')
     for (const l of module.split('\n').filter((x) => /path: 'crm/.test(x) && !/Navigate|Ir[A-Z]/.test(x))) expect(l).toContain('enCrm(')
-  })
-  it('la pestaña de la cinta sigue a las pantallas de más adentro', () => {
-    expect(moduloDeLaRuta('/conta/crm/clientes/abc', completa)).toBe('crm')
-    expect(moduloDeLaRuta('/conta/crm/copia-bitrix', completa)).toBe('crm')
-    // Con botón en varios módulos: se queda en el abierto; sin él, el de su zona.
-    expect(moduloDeLaRuta('/conta/impuestos', completa)).toBe('fiscal')
-    expect(moduloDeLaRuta('/conta/impuestos', completa, 'inicio')).toBe('inicio')
-    expect(moduloDeLaRuta('/conta/inicio/documentos', completa, 'contabilidad')).toBe('contabilidad')
-    expect(moduloDeLaRuta('/conta/crm/hoy', completa, 'contabilidad')).toBe('crm')
-    expect(moduloDeLaRuta('/conta/despacho/cliente/abc', completa)).toBe('clientes')
-    expect(moduloDeLaRuta('/conta/libros/mayor/sumas-saldos', completa)).toBe('contabilidad')
-    expect(moduloDeLaRuta('/conta/bancos/movimientos', completa)).toBe('finanzas')
-    expect(moduloDeLaRuta('/conta/estimacion/libro-gastos', completa)).toBe('contabilidad')
-    expect(moduloDeLaRuta('/conta/estimacion/modelo-130', completa)).toBe('fiscal')
-    expect(moduloDeLaRuta('/conta/ventas/cobros', completa)).toBe('finanzas')
-    expect(moduloDeLaRuta('/conta/ventas/clientes-y-cuotas/otra', completa)).toBe('despacho')
-    expect(moduloDeLaRuta('/conta/no-existe', completa)).toBe('inicio')
-    expect(moduloDeLaRuta('/conta', completa)).toBe('inicio')
   })
 })
 

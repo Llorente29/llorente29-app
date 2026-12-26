@@ -9,6 +9,7 @@ import '@/modules/conta/diseno/tokens.css'
 import EmbudosPage from '@/modules/conta/crm/embudos/EmbudosPage'
 import ClientesPage from '@/modules/conta/crm/clientes/ClientesPage'
 import CrmPruebaPage from '@/modules/conta/crm/CrmPruebaPage'
+import PlantillasPage from '@/modules/conta/crm/plantillas/PlantillasPage'
 import IrAlEmbudo from '@/modules/conta/crm/embudos/IrAlEmbudo'
 
 createRoot(document.getElementById('raiz')!).render(
@@ -18,6 +19,7 @@ createRoot(document.getElementById('raiz')!).render(
     <Route path="/conta/crm" element={<CrmPruebaPage />} />
     <Route path="/conta/crm/clientes" element={<ClientesPage />} />
     <Route path="/conta/crm/escribir" element={<PruebaEscribir />} />
+    <Route path="/conta/crm/plantillas" element={<PlantillasPage />} />
     <Route path="*" element={<p>otra pantalla</p>} />
   </Routes></div></BrowserRouter></QueryClientProvider>,
 )

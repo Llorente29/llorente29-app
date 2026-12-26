@@ -188,9 +188,9 @@ const enMarco = (pagina: ReactNode, _ejemplo: string, sinPregunta = true) => (
 )
 // CRM11 (módulo 1 del mapa del CRM, aprobado por Julio el 12/12) · El CRM, a pantalla completa con su propio marco
 // (MarcoCrm, con «Volver a Sumied»): fuera de las ventanas de Sumied, que se recuperan tal cual al volver.
-// 21/12 · Con `sumied_cinta`, dentro de la cinta y con su color (cinta360/EnLaCinta).
+// 26/12 · Con el menú nuevo, dentro de él y con su color (cinta360/EnLaCinta).
 const enCrm = (pagina: ReactNode) => <EmpresasProveedor><EnLaCinta>{pagina}</EnLaCinta></EmpresasProveedor>
-// Paso 2 de Sumied (20/12) · La piel de la cinta (maqueta «ERP 360 del despacho»), detrás de `sumied_cinta`: el marco lo
+// Paso 2 de Sumied (20/12) · La piel de la cinta (maqueta «ERP 360 del despacho»), con el menú nuevo: el marco lo
 // elige MarcoSegun para todas las pantallas de `enMarco`; el Inicio, además, cambia su contenido (SegunCinta).
 
 export const contaModule: ModuleDefinition = {
@@ -206,11 +206,11 @@ export const contaModule: ModuleDefinition = {
     // Con Folvy, Ajustes; en el producto vendido solo (C06), su Inicio.
     { path: '', element: <Portada /> },
     // C06 · Inicio («Estilo nuevo · Inicio»): la portada del producto vendido solo.
-    // Paso 2 de Sumied (20/12) · Con `sumied_cinta` encendido en la cuenta (y en el ordenador), el Inicio con la piel de la
+    // Paso 2 de Sumied (20/12) · Con el menú nuevo, el Inicio con la piel de la
     // cinta (cinta360/); si no, el de siempre, tal cual.
     // Sumied (21/12) · Con la cinta, el Inicio es Hoy del despacho (lo hecho y lo que espera tu sí), no el resumen;
     // el resumen de la cinta, en Inicio › Resumen. Sin la cinta, ese botón no existe y la dirección lleva al Inicio.
-    // Sumied (21/12) · En el móvil, donde la cinta se apaga, si la cuenta la tiene: Hoy de móvil
+    // Sumied (21/12) · En el móvil, con el menú nuevo: Hoy de móvil
     // (hoy/HoyMovil.tsx, movil/SegunMovil.tsx). Sin ella, el Inicio de siempre del móvil, tal cual.
     { path: CONTA.rutas.inicio, element: <SegunMovil movil={enMarco(<FichasMovil><HoyMovil /></FichasMovil>, '¿Cuánto llevo gastado en luz?')}>{enMarco(<SegunCinta hoy={<InicioPage />} cinta={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')}</SegunMovil> },
     { path: CONTA.rutas.resumenCinta, element: enMarco(<SegunCinta hoy={<CuandoSeSepaLaPiel><Navigate to={rutaConta(CONTA.rutas.inicio)} replace /></CuandoSeSepaLaPiel>} cinta={<InicioCinta />} />, '¿Cuánto llevo gastado en luz?') },

@@ -59,7 +59,7 @@ export default function RepartoPage() {
     <MarcoCrm actual="responsablesBitrix">
       <Cabecera titulo={TITULO}
         sub={<>Quién lleva cada ficha en Bitrix24 y si esa persona tiene usuario en Sumied. Una tarea solo puede ir a un usuario de Sumied. Solo se lee la copia de Bitrix24: aquí no se cambia nada allí.</>} />
-      <div className="crm-cuerpo" style={{ maxWidth: 1100, color: TINTA }} data-prueba="reparto">
+      <div className="crm-cuerpo" style={{ color: TINTA }} data-prueba="reparto">
         <div className="crm-totales">
           <Total icono={Users} color="azul" etiqueta="Responsables en Bitrix24" cifra={d.responsables?.total ?? 0}
             sub={`${n(d.responsables?.casan ?? 0)} con usuario en Sumied`} />

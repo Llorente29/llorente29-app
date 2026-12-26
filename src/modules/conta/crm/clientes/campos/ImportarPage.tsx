@@ -106,7 +106,7 @@ export default function ImportarClientesPage() {
         derecha={(
           <>
             <Link className="eq-boton" to={rutaConta('crm/clientes/campos')}><SlidersHorizontal size={14} aria-hidden /> Campos de la ficha</Link>
-            <Link className="eq-boton" to={rutaConta('crm/clientes')}><ArrowLeft size={14} aria-hidden /> Clientes</Link>
+            <Link className="eq-boton crm-solo-menu-antes" to={rutaConta('crm/clientes')}><ArrowLeft size={14} aria-hidden /> Clientes</Link>
           </>
         )} />
       <div className="crm-cuerpo cl cp">

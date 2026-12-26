@@ -83,7 +83,7 @@ export default function MontarPage() {
         sub={conRepetidos
           ? 'Cuatro pasos: unir lo repetido, tus áreas, quién está en cada una y cuántos clientes puede llevar. Montar se puede deshacer; de lo unido, se separan las fichas sueltas.'
           : d?.con_bitrix ? 'Tres pasos, ya rellenos con lo que trae Bitrix24. Cambia lo que no esté bien y monta.' : 'Tres pasos: tus áreas, quién está en cada una y cuántos clientes puede llevar. Se puede deshacer.'}
-        derecha={<Link className="org-btn" to={`${rutaConta('crm/equipo')}?pestana=organigrama`}><X size={15} aria-hidden />Salir sin montar</Link>} />
+        derecha={<Link className="eq-boton" to={`${rutaConta('crm/equipo')}?pestana=organigrama`}><X size={15} aria-hidden />Salir sin montar</Link>} />
       <div className="crm-cuerpo org mnt">
         {q.isError && <p className="eq-error" role="alert">No se ha podido leer el equipo: {(q.error as Error).message}</p>}
         {error && <p className="eq-error" role="alert">No se ha montado: {error}</p>}

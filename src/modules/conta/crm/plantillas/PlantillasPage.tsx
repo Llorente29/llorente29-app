@@ -4,35 +4,30 @@
 // §6.2 y maqueta plantillas_maqueta.html. Lista, crea, edita y archiva las plantillas de `conta_crm_tarea_plantilla` como están
 // hoy (sin base nueva). Regla 7: se ven todas, de más a menos usadas (las archivadas, en su bloque). Regla 8: guardar y archivar
 // dicen en pantalla lo que han hecho. Regla 9: todo con la cuenta.
-// T1b · Igualada a la maqueta: submenú propio «Ajustes · Plantillas» (?vista=…), píldoras, columnas Se lanza / Versión / En curso /
-// Tocada, las cifras de arriba y el editor con la piel del panel del «Editor de proceso». Lo que aún no existe sale como un estado
-// vacío que dice qué llegará y con qué entrega (Vistas.tsx), con «—» donde no hay dato.
+// T1b · Píldoras, columnas Se lanza / Versión / En curso / Tocada y el editor en un panel.
+// CRMP1 (Julio, 26/12) · Cuatro pestañas con lo que hay de verdad: De tareas, De serie (el catálogo), Respuestas (las de «/») y Documentos,
+// que se escriben en Embudos. Fuera el menú propio y lo que decía «llegará con…».
 import { useMemo, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  Archive, BarChart3, CalendarDays, Check, CheckCircle2, ClipboardList, Info, Library, Lock, MessageSquareText, Plus, RotateCcw, Search, Send, Star, Store,
-  Trash2, Wallet, Workflow, X, type LucideIcon,
-} from 'lucide-react'
+import { Archive, CalendarDays, Check, ClipboardList, ExternalLink, Info, Lock, Plus, RotateCcw, Search, Send, Star, Trash2, Wallet, X } from 'lucide-react'
 import { rutaConta } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
-import { Chip, MarcoCrm, Total, Vacio, type EntradaLateral } from '@/modules/conta/crm/piel/Piel'
+import { Cabecera, Chip, MarcoCrm, Vacio } from '@/modules/conta/crm/piel/Piel'
 import * as api from '@/modules/conta/crm/plantillas/api'
+import { CATALOGO, type DeSerie as Una } from '@/modules/conta/crm/plantillas/catalogo'
+import DeSerie from '@/modules/conta/crm/plantillas/DeSerie'
 import PublicarDialogo from '@/modules/conta/crm/plantillas/PublicarDialogo'
-import { Llega } from '@/modules/conta/crm/plantillas/Vistas'
+import Respuestas from '@/modules/conta/crm/plantillas/Respuestas'
 import {
-  ATAJOS_PLAZO, PESTANAS, PRIORIDADES, VISTAS, borradorDe, borradorVacio, fraseArchivada, fraseDePlazo, fraseDeUso, fraseGuardada, fraseRestaurada,
-  fraseTocada, ordenarPorUso, pasosDe, seLanza, validar, vistaDe,
-  type BorradorPlantilla, type CampoError, type PestanaId, type PlantillaConUso, type VistaId,
+  ATAJOS_PLAZO, PRIORIDADES, VISTAS, areasDe, borradorDe, borradorVacio, fraseAnadidas, fraseArchivada, fraseDePlazo, fraseDeUso, fraseGuardada,
+  fraseRestaurada, fraseTocada, ordenarPorUso, pasosDe, seLanza, validar, vistaDe,
+  type BorradorPlantilla, type CampoError, type PlantillaConUso, type VistaId,
 } from '@/modules/conta/crm/plantillas/modelo'
 import './plantillas.css'
 
-const ICONO_VISTA: Record<VistaId, LucideIcon> = {
-  biblioteca: Library, editor: Workflow, serie: Star, mercado: Store, respuesta: MessageSquareText, medidas: BarChart3,
-}
-
 type Abierta = { id: string | null; borrador: BorradorPlantilla }
-type Aviso = { tono: 'ok' | 'mal' | 'info'; texto: string }
+type Aviso = { tono: 'ok' | 'mal'; texto: string }
 class CampoMal extends Error {
   campo: CampoError
   constructor(campo: CampoError, texto: string) { super(texto); this.campo = campo }
@@ -41,27 +36,28 @@ class CampoMal extends Error {
 const rutaVista = (id: VistaId) => rutaConta(id === 'biblioteca' ? 'crm/plantillas' : `crm/plantillas?vista=${id}`)
 
 export default function PlantillasPage() {
-  const { accountId: cuenta, esAdmin } = useCuentaConta()
+  const { accountId: cuenta, esAdmin, userName } = useCuentaConta()
   const qc = useQueryClient()
   const [params] = useSearchParams()
   const vista = vistaDe(params.get('vista'))
   const q = useQuery({ queryKey: ['crm', cuenta, 'plantillas-tarea'], enabled: !!cuenta, queryFn: () => api.leerBiblioteca(cuenta!) })
   const [texto, setTexto] = useState('')
-  const [pestana, setPestana] = useState<PestanaId>('tareas')
+  const [area, setArea] = useState('')
   const [abierta, setAbierta] = useState<Abierta | null>(null)
   const [aviso, setAviso] = useState<Aviso | null>(null)
   const [error, setError] = useState<{ campo: CampoError; texto: string } | null>(null)
   const [publicando, setPublicando] = useState(false)
 
-  const todas = useMemo(() => q.data ?? [], [q.data])
+  const todas = useMemo(() => q.data?.plantillas ?? [], [q.data])
   const vivas = useMemo(() => ordenarPorUso(todas.filter((p) => !p.archivado_at)), [todas])
   const archivadas = useMemo(() => todas.filter((p) => p.archivado_at), [todas])
   const filtra = (ps: PlantillaConUso[]) => {
     const t = texto.trim().toLowerCase()
-    return t ? ps.filter((p) => `${p.nombre} ${p.titulo} ${p.etiquetas.join(' ')}`.toLowerCase().includes(t)) : ps
+    return ps.filter((p) => (!area || p.etiquetas?.[0] === area) && (!t || `${p.nombre} ${p.titulo} ${p.etiquetas.join(' ')}`.toLowerCase().includes(t)))
   }
   const verVivas = filtra(vivas); const verArchivadas = filtra(archivadas)
-  const enCurso = vivas.reduce((n, p) => n + p.enCurso, 0)
+  const areas = areasDe(vivas)
+  const enCurso = vivas.reduce((n, p) => n + p.enCurso, 0), vencidas = vivas.reduce((n, p) => n + p.vencidas, 0), plazos = q.data?.plazos
 
   const refrescar = () => Promise.all([
     qc.invalidateQueries({ queryKey: ['crm', cuenta, 'plantillas-tarea'] }), qc.invalidateQueries({ queryKey: ['crm', 'tareas', 'plantillas'] }),
@@ -87,72 +83,48 @@ export default function PlantillasPage() {
   const nueva = () => { setError(null); setAbierta({ id: null, borrador: borradorVacio() }) }
   const abrir = (p: PlantillaConUso) => { setError(null); setAbierta({ id: p.id, borrador: borradorDe(p) }) }
   const abiertaP = abierta?.id ? todas.find((p) => p.id === abierta.id) ?? null : null
-  const importarDeSerie = () => setAviso({ tono: 'info', texto: 'Las plantillas de serie llegan con P2 (calendario fiscal): 303, 111, 115, 130, 200, 390, 347, cierre, alta, baja y renta. Mientras tanto, «Poner plantillas de asesoría» en Tareas › Nueva tarea trae las de tareas.' })
+  const anadir = useMutation({
+    mutationFn: async ({ cuales, de }: { cuales: readonly Una[]; de?: string }) => {
+      const n = await api.anadirDeSerie(cuenta!, cuales)
+      return n === 1 ? `Añadida «${cuales[0].nombre}». Sale en Tareas, al crear una «Desde una plantilla».` : fraseAnadidas(n, de)
+    },
+    onSuccess: async (frase) => { await refrescar(); setAviso({ tono: 'ok', texto: frase }) },
+    onError: (e: Error) => setAviso({ tono: 'mal', texto: e.message }),
+  })
 
-  const entradas: EntradaLateral[] = VISTAS.map((v) => ({
-    id: v.id, et: v.et, color: v.color, icono: ICONO_VISTA[v.id], href: rutaVista(v.id),
-    cifra: v.id === 'biblioteca' && q.data ? vivas.length : null,
-  }))
-  const pestanaActual = PESTANAS.find((x) => x.id === pestana)!
-
+  const cifra: Partial<Record<VistaId, number>> = { ...(q.data && { biblioteca: vivas.length }), serie: CATALOGO.length }
   return (
-    <MarcoCrm actual="plantillas" lateral={{ titulo: 'Ajustes · Plantillas', volver: { et: 'Todo Nexo', href: rutaConta('crm/hoy') }, entradas, actual: vista.id }}>
-      <header className="crm-cabecera">
-        <div>
-          <div className="pt-miga">Nexo › Ajustes › Plantillas{vista.id === 'biblioteca' ? '' : ` › ${vista.et}`}</div>
-          <h1>{vista.id === 'biblioteca' ? 'Plantillas' : vista.et}</h1>
-          <p className="crm-cabecera-sub">{vista.sub}</p>
-        </div>
-        {vista.id === 'biblioteca' && esAdmin && (
-          <div className="crm-cabecera-der">
-            <button type="button" className="pt-btn" onClick={importarDeSerie}>Importar de serie</button>
-            <button type="button" className="pt-btn pt-btn-prim" onClick={nueva}><Plus size={14} aria-hidden /> Nueva plantilla</button>
-          </div>
-        )}
-      </header>
-      {vista.llegada ? (
-        <div className="crm-cuerpo">
-          <Llega titulo={vista.et} llegada={vista.llegada} alBiblioteca={rutaVista('biblioteca')}
-            aqui={vista.id === 'editor' ? 'Hoy se editan las plantillas de tareas: ábrelas desde la Biblioteca.' : `${vista.et} aún no tiene nada que enseñar: no hay datos y no se inventan.`} />
-        </div>
-      ) : (
+    <MarcoCrm actual="plantillas">
+      <Cabecera titulo="Plantillas" sub={vista.sub}
+        derecha={vista.id === 'biblioteca' && esAdmin && <button type="button" className="pt-btn pt-btn-prim" onClick={nueva}><Plus size={14} aria-hidden /> Nueva plantilla</button>} />
       <div className="crm-cuerpo">
+        <nav className="pt-pestanas pt-vistas" aria-label="Qué plantillas">
+          {VISTAS.map((v) => <Link key={v.id} className="pt-pestana" aria-current={v.id === vista.id ? 'page' : undefined} onClick={() => setAviso(null)} to={rutaVista(v.id)}>{v.et}{cifra[v.id] != null && <> <span className="pt-n">{cifra[v.id]}</span></>}</Link>)}
+          <Link className="pt-pestana" to={rutaConta('crm/embudos?plantillas=lista')}>Documentos <ExternalLink size={12} aria-hidden /></Link>
+        </nav>
         {aviso && (
-          <div className="pt-aviso" data-tono={aviso.tono} role={aviso.tono === 'mal' ? 'alert' : 'status'}>
-            {aviso.tono === 'info' && <Info size={15} aria-hidden />}<span>{aviso.texto}</span>
+          <div className="pt-aviso" data-tono={aviso.tono} role={aviso.tono === 'mal' ? 'alert' : 'status'}><span>{aviso.texto}</span>
             <button type="button" aria-label="Cerrar el aviso" onClick={() => setAviso(null)}><X size={14} aria-hidden /></button>
           </div>
         )}
-        <div className="crm-totales">
-          <Total icono={Workflow} color="azul" etiqueta="Tareas en curso" cifra={q.data ? enCurso : '—'} sub={q.data ? `de ${vivas.length} ${vivas.length === 1 ? 'plantilla' : 'plantillas'}` : 'Cargando…'} />
-          <Total icono={CalendarDays} color="ambar" etiqueta="Propuestos para enero" cifra="—" sub="Llegan con P2 (calendario fiscal)" />
-          <Total icono={CheckCircle2} color="verde" etiqueta="A tiempo este trimestre" cifra="—" sub="Llega con P3 (medidas)" />
-          <Total icono={BarChart3} color="rosa" etiqueta="Paso más atascado" cifra={<span className="pt-cifra-txt">—</span>} sub="Llega con P3 (medidas)" />
-        </div>
+        {vista.id === 'respuestas' ? cuenta && <Respuestas cuenta={cuenta} puede={esAdmin} yo={userName} avisar={setAviso} />
+          : vista.id === 'serie' ? (q.isError ? <p className="pt-nota pt-mal" role="alert">{(q.error as Error).message}</p> : !q.data ? <p className="pt-nota" role="status">Cargando las plantillas…</p>
+            : <DeSerie tiene={todas} puede={esAdmin} ocupado={anadir.isPending} anadir={(cuales, de) => anadir.mutate({ cuales, de })} />)
+          : <>
         <section className="pt-bloque" aria-label="Biblioteca de plantillas">
           <div className="pt-bloque-cab">
-            <div className="pt-pestanas" role="tablist" aria-label="Tipos de plantilla">
-              {PESTANAS.map((p) => (
-                <button key={p.id} type="button" role="tab" aria-selected={p.id === pestana} className="pt-pestana" onClick={() => setPestana(p.id)}
-                  title={p.llegada ? `Llega con ${p.llegada.entrega}` : undefined}>
-                  {p.et} <span className="pt-n">{p.id === 'tareas' ? (q.data ? vivas.length : '…') : '—'}</span>
-                </button>
-              ))}
+            <span className="pt-nota">{!q.data ? 'Cargando…' : [enCurso === 1 ? '1 tarea en curso' : `${enCurso.toLocaleString('es-ES')} tareas en curso`, vencidas > 0 && `${vencidas.toLocaleString('es-ES')} pasadas de fecha`,
+              !!plazos?.hechas && `${plazos.bien.toLocaleString('es-ES')} de ${plazos.hechas.toLocaleString('es-ES')} hechas a tiempo en 90 días`].filter(Boolean).join(' · ')}</span>
+            <div className="pt-cab-der">
+              {areas.length > 1 && <select className="pt-area" aria-label="Área" value={area} onChange={(e) => setArea(e.target.value)}><option value="">Todas las áreas</option>{areas.map((a) => <option key={a.area} value={a.area}>{a.area} ({a.n})</option>)}</select>}
+              <label className="pt-buscar"><Search size={14} aria-hidden /><input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar una plantilla" aria-label="Buscar una plantilla" /></label>
             </div>
-            {pestana === 'tareas' && (
-              <div className="pt-cab-der">
-                <span className="pt-nota">Ordenadas por uso · se ven todas</span>
-                <label className="pt-buscar"><Search size={14} aria-hidden /><input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Buscar una plantilla" aria-label="Buscar una plantilla" /></label>
-              </div>
-            )}
           </div>
-          {pestana !== 'tareas' && pestanaActual.llegada ? (
-            <Llega titulo={pestanaActual.et} llegada={pestanaActual.llegada} aqui={`No hay plantillas de ${pestanaActual.et.toLowerCase()} todavía: no hay datos y no se inventan.`} />
-          ) : q.isLoading ? <p className="pt-nota" role="status">Cargando las plantillas…</p>
+          {q.isLoading ? <p className="pt-nota" role="status">Cargando las plantillas…</p>
             : q.isError ? <p className="pt-nota pt-mal" role="alert">{(q.error as Error).message}</p>
             : !vivas.length ? (
               <Vacio icono={ClipboardList} titulo="Aún no hay plantillas de tareas">
-                {esAdmin ? 'Crea la primera con «Nueva plantilla», o pon las de asesoría desde Tareas › Nueva tarea.' : 'Pide a un administrador o encargado que cree la primera.'}
+                {esAdmin ? <>Añade las habituales de una asesoría o crea la tuya. <Link className="pt-btn" to={rutaVista('serie')}><Star size={13} aria-hidden /> Ver las de serie</Link></> : 'Pide a un administrador o encargado que cree la primera.'}
               </Vacio>
             ) : !verVivas.length ? <Vacio icono={Search} titulo="Ninguna plantilla coincide">Prueba con otra palabra.</Vacio> : (
               <div className="pt-desplazar"><table className="pt-lista">
@@ -161,7 +133,7 @@ export default function PlantillasPage() {
               </table></div>
             )}
         </section>
-        {pestana === 'tareas' && verArchivadas.length > 0 && (
+        {verArchivadas.length > 0 && (
           <section className="pt-bloque" aria-label="Plantillas archivadas">
             <div className="pt-bloque-cab"><h2>Archivadas <span className="pt-n">{verArchivadas.length}</span></h2><span className="pt-nota">No salen en «Desde una plantilla»</span></div>
             <ul className="pt-arch">{verArchivadas.map((p) => (
@@ -171,8 +143,8 @@ export default function PlantillasPage() {
           </section>
         )}
         {!esAdmin && <p className="pt-nota"><Lock size={12} aria-hidden /> Solo administradores y encargados cambian las plantillas; tú puedes verlas.</p>}
+        </>}
       </div>
-      )}
       {abierta && (
         <Editor abierta={abierta} p={abiertaP} puede={esAdmin} error={error} ocupado={guardar.isPending || archivar.isPending}
           cambiar={(borrador) => {
@@ -206,7 +178,7 @@ function Fila({ p, abrir }: { p: PlantillaConUso; abrir: (p: PlantillaConUso) =>
       <td className="pt-chips">{seLanza(p).map((c) => <Chip key={c.texto} tono={c.tono} titulo={c.titulo} icono={c.texto === 'La usa Cobranza' ? Wallet : undefined}>{c.texto}</Chip>)}</td>
       <td className="pt-apoyo">{p.version_actual ? `v${p.version_actual}` : '—'}</td>
       <td className="pt-num">{p.enCurso.toLocaleString('es-ES')}</td>
-      <td className="pt-apoyo" title="Quién la cambió llega con T2: hoy solo se guarda cuándo se creó">{fraseTocada(p.creado_at)}</td>
+      <td className="pt-apoyo">{fraseTocada(p.creado_at)}</td>
     </tr>
   )
 }
@@ -240,7 +212,7 @@ function Editor({ abierta, p, puede, error, ocupado, cambiar, cerrar, guardar, a
             <label className="pt-campo"><span>Detalle</span><textarea rows={3} value={b.detalle} onChange={(e) => set('detalle', e.target.value)} aria-label="Detalle" /></label>
 
             <div className="pt-campo"><span>Quién</span>
-              <div className="pt-regla"><Info size={14} aria-hidden /><span>La plantilla no fija responsable: lo elige quien crea la tarea en «Nueva tarea». Poner aquí «Responsable contable del cliente» o un departamento llega con T2.</span></div></div>
+              <div className="pt-regla"><Info size={14} aria-hidden /><span>La plantilla no fija responsable: lo elige quien crea la tarea en «Nueva tarea».</span></div></div>
 
             <div className="pt-campo"><span>Cuándo vence</span>
               <div className="pt-segmentos" role="group" aria-label="Atajos de plazo">
@@ -250,7 +222,7 @@ function Editor({ abierta, p, puede, error, ocupado, cambiar, cerrar, guardar, a
                 <span>Vence a los</span>
                 <input className="pt-corto" inputMode="numeric" value={b.diasVence} onChange={(e) => set('diasVence', e.target.value)} aria-label="Días para vencer" placeholder="Sin plazo" />
                 <span>días de crearse la tarea · <b>{fraseDePlazo(/^\d+$/.test(dias) ? Number(dias) : null)}</b></span></div>
-              <span className="pt-xs">Plazo AEAT, fin del periodo y fecha de la ficha llegan con T2.</span></div>
+            </div>
             {mal('dias')}
 
             <div className="pt-rejilla pt-rejilla-2">
@@ -290,7 +262,7 @@ function Editor({ abierta, p, puede, error, ocupado, cambiar, cerrar, guardar, a
             ))}
 
             <div className="pt-campo"><span>Si se pasa de fecha</span>
-              <div className="pt-regla"><Info size={14} aria-hidden /><span>Hoy, al pasarse la fecha la tarea sale en «Vencidas» de Tareas. El aviso al responsable el día antes y a la jefa el día después llega con T2.</span></div></div>
+              <div className="pt-regla"><Info size={14} aria-hidden /><span>Al pasarse la fecha, la tarea sale en «Vencidas» de Tareas.</span></div></div>
           </fieldset>
           {error?.campo === 'general' && <p className="pt-nota pt-mal" role="alert">{error.texto}</p>}
         </div>

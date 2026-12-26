@@ -11,6 +11,7 @@
 // (regla 40 de CLAUDE.md). Comprobados contra staging-conta el 02/10/2026 con
 // la estructura del C01 aplicada.
 
+import { leerTodas } from '@/modules/conta/lib/leerTodas'
 import { supabase, isSupabaseEnabled } from '@/lib/supabase'
 import { mensaje, rpc } from '@/modules/conta/services/bd'
 import { tiposGastoOcultos } from '@/modules/conta/services/fichaTablasService'
@@ -200,11 +201,12 @@ export interface ProveedorEnLista {
  */
 export async function listarProveedores(accountId: string, { archivados = false }: { archivados?: boolean } = {}): Promise<FichaProveedor[]> {
   requireSupabase()
-  const q = from('supplier').select('*').eq('account_id', accountId)
-  const { data, error } = await (archivados ? q.not('archived_at', 'is', null) : q.is('archived_at', null))
-    .order('name', { ascending: true })
-  if (error) throw new Error(mensaje('No se pudo cargar la lista de proveedores', error))
-  return ((data as Fila[] | null) ?? []).map(filaAFicha)
+  // Por páginas: la base devuelve como mucho 1.000 filas por petición y QBO tiene más de 5.000 proveedores.
+  const filas = await leerTodas<Fila>((a, b) => {
+    const q = from('supplier').select('*').eq('account_id', accountId)
+    return (archivados ? q.not('archived_at', 'is', null) : q.is('archived_at', null)).order('name', { ascending: true }).order('id').range(a, b)
+  }, 'los proveedores')
+  return filas.map(filaAFicha)
 }
 
 export interface NuevoProveedor {

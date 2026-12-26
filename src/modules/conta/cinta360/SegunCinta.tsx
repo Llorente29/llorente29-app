@@ -1,12 +1,10 @@
 // src/modules/conta/cinta360/SegunCinta.tsx
 //
-// Paso 2 de Sumied · El contenido que cambia con la cinta: con ella (la cuenta en el ordenador, o la persona con el menú
-// nuevo), la pantalla hecha para la cinta; si no, o mientras no se sabe, la de hoy. El marco lo elige MarcoSegun con la
-// misma regla (usePiel). Solo lo usan el Inicio, su Resumen y el Color (module.tsx): el resto de pantallas es la misma.
+// Paso 2 de Sumied · El contenido que cambia con la cinta: con ella (la persona con el menú nuevo), la pantalla hecha para la cinta; si no, o mientras no se sabe, la de hoy. El marco lo elige MarcoSegun con la
+// misma regla. Solo lo usan el Inicio, su Resumen y el Color (module.tsx): el resto de pantallas es la misma.
 
 import type { ReactNode } from 'react'
 import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
-import { usePiel } from './interruptor'
 import { useMenuNuevo } from '@/modules/conta/menu/preferencias'
 
 /**
@@ -19,8 +17,6 @@ export function CuandoSeSepaLaPiel({ children }: { children: ReactNode }) {
 }
 
 export function SegunCinta({ hoy, cinta }: { hoy: ReactNode; cinta: ReactNode }) {
-  const piel = usePiel()
-  // Con el menú nuevo, también en el móvil: estas pantallas se adaptan solas.
-  if (useMenuNuevo()) return <>{cinta}</>
-  return <>{piel === 'cinta' ? cinta : hoy}</>
+  // También en el móvil: estas pantallas se adaptan solas.
+  return <>{useMenuNuevo() ? cinta : hoy}</>
 }
