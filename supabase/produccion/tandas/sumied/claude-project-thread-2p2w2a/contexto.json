@@ -1,6 +1,6 @@
 {
  "_que": "HOY2 y HOY3 · añade columnas y funciones, cambia en caliente conta_crm_canal_avisar, archiva tareas creadas solas y apaga un interruptor. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-26T14:41Z",
- "tanda": { "supabase/migrations/20261226T1430_2p2w2a_hoy2_responsabilidades.sql": "c089efa5e5ca3f7cfd4c7c3a058d6aa7", "supabase/migrations/20261226T1440_2p2w2a_hoy3_sin_tareas_de_mensajes.sql": "e690269da35bbbfa6d96e021d330f0bc", "supabase/migrations/20261226T1441_2p2w2a_hoy3_archivar_las_sueltas.sql": "d3c088f11c9af10aed129541009cc3fa" },
+ "tanda": { "supabase/migrations/20261226T1430_2p2w2a_hoy2_responsabilidades.sql": "c089efa5e5ca3f7cfd4c7c3a058d6aa7", "supabase/migrations/20261226T1440_2p2w2a_hoy3_sin_tareas_de_mensajes.sql": "e690269da35bbbfa6d96e021d330f0bc", "supabase/migrations/20261226T1441_2p2w2a_hoy3_archivar_las_sueltas.sql": "e8094bafbe4073b0e34a3428fc0ad76b" },
  "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }
