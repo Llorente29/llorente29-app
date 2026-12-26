@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1785-1",
+  "pr": 1785,
+  "fecha": "2026-12-26T14:05:27Z",
+  "producto": "sumied",
+  "apartado": "Precio de un solo mes y descuentos",
+  "frase": "En la ficha del cliente, pestaña Cobros, cambia lo que paga un mes o unos meses, con su motivo.",
+  "ruta": "/conta/crm/clientes"
+ },
+ {
+  "id": "1785-2",
+  "pr": 1785,
+  "fecha": "2026-12-26T14:05:27Z",
+  "producto": "sumied",
+  "apartado": "Cuotas de GoCardless",
+  "frase": "Las que vinieron con su importe puesto ya se cambian desde un mes en adelante.",
+  "ruta": "/conta/crm/clientes"
+ },
+ {
+  "id": "1785-3",
+  "pr": 1785,
+  "fecha": "2026-12-26T14:05:27Z",
+  "producto": "sumied",
+  "apartado": "Clientes por confirmar",
+  "frase": "Pulsa su estado y di si sigue activo o ya no es cliente.",
+  "ruta": "/conta/crm/clientes"
+ }
+]
