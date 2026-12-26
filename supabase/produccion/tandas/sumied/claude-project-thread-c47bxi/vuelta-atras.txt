@@ -1,5 +1,3 @@
-# REN24 · la vuelta atrás: se quitan la tabla y sus funciones. Con algún envío guardado se niega.
+# REN25 · la vuelta atrás: el texto de antes, donde nadie lo haya cambiado.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-c47bxi.sql
-supabase/vuelta-atras/20261226T0014_c47bxi_ren24_justificante_en_su_enlace.down.sql
-supabase/vuelta-atras/20261226T0012_c47bxi_ren24_en_su_modulo.down.sql
-supabase/vuelta-atras/20261226T0010_c47bxi_ren24_lista_para_presentar.down.sql
+supabase/vuelta-atras/20261226T0830_c47bxi_ren25_tarea_guia_al_dia.down.sql
