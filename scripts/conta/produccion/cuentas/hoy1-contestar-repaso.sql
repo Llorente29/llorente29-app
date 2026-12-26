@@ -37,7 +37,8 @@ r as (
       else 'espera' end as clase
     from t),
 u as (
-  select r.*, (select m.texto from ms m where m.conversacion_id = r.conv and m.direccion = 'entrada' order by m.momento_at desc limit 1) as texto from r)
+  select r.*, (select m.texto from ms m where m.conversacion_id = r.conv and m.direccion = 'entrada' order by m.momento_at desc limit 1) as texto from r),
+o as (select ab.* from ab, k where ab.vence_at < k.corte and not exists (select 1 from t where t.id = ab.id))
 select '01 tareas abiertas ya vencidas' as clave, count(*)::text as valor from ab, k where ab.vence_at < k.corte
 union all select '02 de ellas, Contestar a', count(*)::text from u, k where u.vence_at < k.corte
 union all select '03 Contestar a: contestada', count(*)::text from u where clase = 'contestada'
@@ -52,4 +53,13 @@ union all select '11 las que esperan y suenan a gracias o recibido (texto corto)
 union all select '12 Contestar a sin responsable', count(*)::text from u where responsable_id is null
 union all select '13 Contestar a en copia con Bitrix24', count(*)::text from u where exists (select 1 from public.conta_crm_tarea_espejo e where e.tarea_id = u.id)
 union all select '14 las que esperan y tienen una respuesta nuestra posterior a la tarea', count(*)::text from u where clase = 'espera' and exists (select 1 from ms m where m.conversacion_id = u.conv and m.direccion = 'salida' and m.momento_at > u.creado_at)
+union all select '15 buzones de correo conectados', count(*)::text from public.conta_crm_canal_buzon b, k where b.account_id = k.cuenta and b.estado = 'conectada'
+union all select '16 buzones sin conectar o por reconectar', count(*)::text from public.conta_crm_canal_buzon b, k where b.account_id = k.cuenta and b.estado <> 'conectada'
+union all select '17 otras vencidas: traidas de Bitrix24', count(*)::text from o where o.externo_crm is not null
+union all select '18 otras vencidas: creadas solas de un mensaje', count(*)::text from o where o.externo_crm is null and o.origen = 'automatica'
+union all select '19 otras vencidas: de una regla', count(*)::text from o where o.externo_crm is null and o.origen is distinct from 'automatica' and o.regla_id is not null
+union all select '20 otras vencidas: las demas', count(*)::text from o where o.externo_crm is null and o.origen is distinct from 'automatica' and o.regla_id is null
+union all select '21 otras vencidas sin responsable', count(*)::text from o where o.responsable_id is null
+union all select '22 otras vencidas hace mas de 7 dias', count(*)::text from o, k where o.vence_at < k.corte - interval '7 days'
+union all select '23 otras vencidas hace mas de 30 dias', count(*)::text from o, k where o.vence_at < k.corte - interval '30 days'
  order by 1;

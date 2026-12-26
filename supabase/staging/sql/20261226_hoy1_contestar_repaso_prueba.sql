@@ -3,6 +3,7 @@
 -- SOLO STAGING. Prueba de 20261226T1015 (HOY1). Con datos inventados, en una transacción con ROLLBACK: la función distingue una tarea
 -- contestada, una contestada en otra conversación del mismo hilo, una repetida, una que espera y una sin conversación, y no
 -- devuelve las de otra cuenta, las hechas ni las que no son de contestar.
+-- sin usuario: comprueba la clasificación como postgres; lo que ve cada usuario lo deciden las políticas de tareas y conversaciones, que no cambian.
 begin;
 do $$
 declare
