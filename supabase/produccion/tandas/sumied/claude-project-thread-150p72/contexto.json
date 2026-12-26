@@ -1,10 +1,9 @@
 {
- "_que": "Hoy del despacho y Revisar, de una vez: dos funciones nuevas que solo leen. Y el visto bueno del cliente a sus impuestos: una tabla nueva y cuatro funciones. Y la función de las fichas paradas de Hoy de Nexo, que contesta lo mismo sin tardar. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T09:25Z",
+ "_que": "El precio de una cuota por meses (una tabla nueva y seis funciones; cambian conta_linea_al_mes, _conta_cuota_candado y la vista conta_consulta_asignacion, que con la tabla vacía dan lo mismo) y el estado de un cliente confirmado a mano (una tabla, un disparador y una función). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T13:35Z",
  "tanda": {
-  "supabase/migrations/20261226T1200_150p72_hoy_por_cuenta.sql": "6ba9940c03b6ea4d0dc3f16d9e105c02",
-  "supabase/migrations/20261226T1300_150p72_impuestos_visto_cliente.sql": "533f235203edfc6f61f05fab89b07f8f",
-  "supabase/migrations/20261226T1400_150p72_hoy_nexo_fichas_paradas.sql": "f416ec53170ba113fb342dfc2353674c"
+  "supabase/migrations/20261226T1700_150p72_precio_de_un_mes.sql": "9571f51e69b5e575db35bcb603841758",
+  "supabase/migrations/20261226T1710_150p72_cliente_sigue_activo.sql": "1d1a2486732582433c2580449ca487c5"
  },
  "contexto": {
   "tablas": [],
