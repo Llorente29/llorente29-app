@@ -1,6 +1,0 @@
-{
- "_que": "HOY1 · solo añade la función conta_crm_contestar_repaso, que solo lee. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-26T10:15Z",
- "tanda": { "supabase/migrations/20261226T1015_2p2w2a_hoy1_contestar_repaso.sql": "96eacf2c185ade7b41e5d8127a2537f8" },
- "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
-}

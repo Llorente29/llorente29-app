@@ -1,3 +1,0 @@
-# HOY1 · la vuelta atrás: fuera la función, que solo leía.
-cuenta: scripts/conta/produccion/cuentas/hoy1-contestar-repaso.sql
-supabase/vuelta-atras/20261226T1015_2p2w2a_hoy1_contestar_repaso.down.sql
