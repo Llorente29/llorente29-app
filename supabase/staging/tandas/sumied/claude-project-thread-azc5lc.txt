@@ -1,3 +1,3 @@
-# CN6 · El cuadre de cada noche con ERP10, también para las sociedades dadas de alta por la conexión. En ROLLBACK.
-supabase/migrations/20261226T1000_azc5lc_cn6_cuadre_sociedades_nuevas.sql
-supabase/staging/sql/20261226_azc5lc_cn6_cuadre_sociedades_nuevas_prueba.sql
+# CN6 · El cuadre de cada noche con ERP10, también con las ventas del TPV. En ROLLBACK.
+supabase/migrations/20261226T1100_azc5lc_cn6_ventas_del_tpv.sql
+supabase/staging/sql/20261226_azc5lc_cn6_ventas_del_tpv_prueba.sql
