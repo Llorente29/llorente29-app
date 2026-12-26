@@ -1,17 +1,18 @@
 {
- "_que": "REN20 · No se presenta sin visto bueno · contexto sin medir en producción para la tanda. El contexto de verdad lo mide el workflow en el ensayo. Añade una columna y una función, y cambia conta_renta_mover. Nada en el camino del pedido.",
- "medido": "2026-12-25T20:20Z",
+ "_que": "REN22 · Los datos de Hacienda en cada renta · contexto sin medir en producción para la tanda. El de verdad lo mide el workflow en el ensayo. Añade una tabla y tres funciones. Nada en el camino del pedido.",
+ "medido": "2026-12-25T21:15Z",
  "tanda": {
-  "supabase/migrations/20261225T2300_c47bxi_ren20_presentar_con_motivo.sql": "df80c937be92670a2871dca2330b5ee5",
-  "supabase/migrations/20261225T2305_c47bxi_ren20_presentar_con_visto.sql": "b4a263fa82712e37b567051124c8a753"
+  "supabase/migrations/20261225T2355_c47bxi_ren22_datos_de_hacienda.sql": "6c73ff7b2e8657f3a4a4511767c37762",
+  "supabase/migrations/20261225T2358_c47bxi_ren22_en_su_modulo.sql": "e469a79caf4f01e291aebc5fea89ed6f"
  },
  "contexto": {
   "tablas": [
-   "public.conta_renta_declaracion"
+   "public.conta_renta_fiscal"
   ],
   "funciones": [
-   "public.conta_renta_mover(uuid,uuid,date,bigint,text)",
-   "public.conta_renta_presentar(uuid,uuid,date,bigint,text,text)"
+   "public.conta_renta_fiscal_pedir(uuid)",
+   "public.conta_renta_fiscal_guardar(uuid,uuid,jsonb,text,text)",
+   "public.conta_renta_fiscales(uuid,integer,uuid)"
   ],
   "filas": {},
   "otras": {},

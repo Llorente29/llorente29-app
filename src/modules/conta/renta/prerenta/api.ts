@@ -12,6 +12,7 @@ import type { ActividadRenta } from '@/modules/conta/estimacion/renta'
 import type { DatosEstimacion } from '@/modules/conta/estimacion/useEstimacion'
 import { leerBienes } from '@/modules/conta/services/bienesService'
 import { leerModelos131, leerModulos, leerVentas131 } from '@/modules/conta/services/modelo131Service'
+import { quiereTraer, traerDeHacienda } from '@/modules/conta/renta/fiscales/api'
 import { leerCasas } from '@/modules/conta/renta/anterior/api'
 import { leerFamilia, leerModalidad } from '@/modules/conta/renta/mesa/api'
 import { NADA_APUNTADO, type Apuntado } from './apuntado'
@@ -33,8 +34,8 @@ async function leerDelModelo131(cuenta: string, id: string, ejercicio: number, e
   }
 }
 
-/** La pre-renta de una persona: lee sus libros, los pasa a su declaración (la abre si no la tenía), calcula y lo guarda. No lanza: dice el porqué. */
-export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPrerenta): Promise<HechaPrerenta> {
+/** La pre-renta de una persona: lee sus libros, los pasa a su declaración (la abre si no la tenía), trae lo que falte de Hacienda, calcula y lo guarda. No lanza: dice el porqué. */
+export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPrerenta, conHacienda = false): Promise<HechaPrerenta> {
   const hecha: HechaPrerenta = { cliente: c.cliente, nombre: c.nombre, declaracion: null, creada: false, resultado: null, sin130: false, porque: c.noSePuede }
   if (c.noSePuede) return hecha
   try {
@@ -51,6 +52,12 @@ export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPr
       if (no) return { ...hecha, porque: no }
       empresas.push({ id, ...x, modulos: undefined, reciente })
     }
+    const deHacienda = async () => {
+      if (!conHacienda || !hecha.declaracion) return
+      // Si Hacienda falla se calcula igual, con lo que haya, y se dice.
+      try { if (await quiereTraer(cuenta, ejercicio, hecha.declaracion)) hecha.hacienda = await traerDeHacienda(cuenta, ejercicio, hecha.declaracion) } catch (x) { hecha.hacienda = x instanceof Error ? x.message : String(x) }
+    }
+    if (!empresas.length && c.declaracion) { hecha.declaracion = c.declaracion; await deHacienda(); hecha.declaracion = null }
     // Sin actividad, vale con lo apuntado en «Ingresos» de su renta abierta.
     if (!empresas.length && c.declaracion && (await leerFamilia(cuenta, c.declaracion)).some((x) => hayIngresos(x.ingresos) || todoVisto(x.ingresos))) hecha.declaracion = c.declaracion
     if (!empresas.length && !hecha.declaracion) return { ...hecha, porque: `Sin ingresos ni gastos en ${ejercicio}. Si no es autónomo, apunta sus ingresos en su renta.` }
@@ -59,6 +66,7 @@ export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPr
       hecha.declaracion = p.declaracionId
       hecha.creada ||= p.creada
     }
+    if (empresas.length) await deHacienda()
     const [familia, modalidad] = await Promise.all([leerFamilia(cuenta, hecha.declaracion!), leerModalidad(hecha.declaracion!)]), apuntado = familia.find((x) => x.papel === 'declarante')?.renta ?? NADA_APUNTADO
     const r = calcularPrerenta({
       ejercicio, modalidad, codigoPostal: c.codigoPostal, provincia: c.provincia, hoy, familia, casasAntes: await leerCasas(cuenta, c.cliente, ejercicio - 1),
@@ -70,9 +78,9 @@ export async function preparar(cuenta: string, ejercicio: number, c: CandidatoPr
 }
 
 /** Todas, de tres en tres. `sigue` se mira antes de cada una: al parar, las empezadas acaban. */
-export async function prepararVarias(cuenta: string, ejercicio: number, cs: readonly CandidatoPrerenta[], alAvanzar: (h: HechaPrerenta) => void, sigue: () => boolean): Promise<void> {
+export async function prepararVarias(cuenta: string, ejercicio: number, cs: readonly CandidatoPrerenta[], alAvanzar: (h: HechaPrerenta) => void, sigue: () => boolean, conHacienda = false): Promise<void> {
   const cola = [...cs]
   await Promise.all([0, 1, 2].map(async () => {
-    while (cola.length && sigue()) alAvanzar(await preparar(cuenta, ejercicio, cola.shift()!))
+    while (cola.length && sigue()) alAvanzar(await preparar(cuenta, ejercicio, cola.shift()!, conHacienda))
   }))
 }

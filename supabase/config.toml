@@ -505,6 +505,10 @@ verify_jwt = false
 [functions.conta-dehu]
 verify_jwt = false
 
+# (25/12) REN22 · conta-renta-hacienda: trae los datos fiscales de una renta. verify_jwt = true: con la sesión de quien lo pide. APAGADA sin sus secretos.
+[functions.conta-renta-hacienda]
+verify_jwt = true
+
 [functions.conta-crm-wa-enviar]
 verify_jwt = false
 
