@@ -133,17 +133,27 @@ describe('RET2b · TipoRetencion de la recibida', () => {
     expect(cuerpoRecibida({ ...base, retencion: { base: 10000, pct: 15, cuota: 1500 } }, { empresa: 1, actividad: 1, numero: 1 }).TipoRetencion).toBe(1)
     expect(cuerpoRecibida({ ...base, retencion: { base: 10000, pct: 1, cuota: 100 } }, { empresa: 1, actividad: 1, numero: 1 }).TipoRetencion).toBe(5)
   })
-  it('una retención sin medir (alquiler 19 %) no sale por la API', () => {
-    expect(porQueNoVaRecibida({ ...base, retencion: { base: 10000, pct: 19, cuota: 1900 } })).toContain('no está medida')
-    expect(porQueNoVaRecibida({ ...base, retencion: { base: 10000, pct: 15, cuota: 1500 } })).toBeNull()
+  it('RET3 · el alquiler al 19 % sale con el tipo 2; un 19 % de otro grupo o un 24 % no salen', () => {
+    const r19 = { base: 10000, pct: 19, cuota: 1900 }
+    expect(porQueNoVaRecibida({ ...base, grupo: '12', retencion: r19 })).toBeNull()
+    expect(cuerpoRecibida({ ...base, grupo: '12', retencion: r19 }, { empresa: 1, actividad: 1, numero: 1 })).toMatchObject({ TipoRetencion: 2, PorcentajeRetencion: 19, Total: 102 })
+    expect(porQueNoVaRecibida({ ...base, retencion: r19 })).toContain('del 19 % que aún no está medida')
+    expect(porQueNoVaRecibida({ ...base, retencion: { base: 10000, pct: 24, cuota: 2400 } })).toContain('no está medida')
+    expect(cuerpoRecibida({ ...base, retencion: { base: 10000, pct: 7, cuota: 700 } }, { empresa: 1, actividad: 1, numero: 1 }).TipoRetencion).toBe(1)
+  })
+  it('RET3 · con retención solo en parte de la base: BaseRetencion es esa parte, y lo demás va igual', () => {
+    const c = cuerpoRecibida({ ...base, tramos: [{ pct: 21, base: 9000, cuota: 1890 }], retencion: { base: 7000, pct: 15, cuota: 1050 } }, { empresa: 1, actividad: 1, numero: 1 })
+    expect(c).toMatchObject({ Base1: 90, Cuota1: 18.9, ImporteGasto1: 90, TotalBases: 90, BaseRetencion: 70, PorcentajeRetencion: 15, CuotaRetencion: 10.5, TipoRetencion: 1, Total: 98.4 })
+    expect(diferenciasDoc(c, { ...c })).toEqual([])
+    expect(diferenciasDoc(c, { ...c, TipoRetencion: 2 })).toEqual(['TipoRetencion'])
   })
 })
 
 describe('RET2b · tolerancia del %', () => {
   it('14,99 % cuenta como 15 %', async () => {
     const { tipoRetencionErp10 } = await import('../../../../../supabase/functions/_shared/erp10RecibidaApi')
-    expect(tipoRetencionErp10(14.99)).toBe(1)
-    expect(tipoRetencionErp10(19)).toBeNull()
+    expect(tipoRetencionErp10(14.99, '14')).toBe(1)
+    expect(tipoRetencionErp10(19, '14')).toBeNull()
   })
 })
 
