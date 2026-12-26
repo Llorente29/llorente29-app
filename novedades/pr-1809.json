@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1809-1",
+  "pr": 1809,
+  "fecha": "2026-12-26T20:09:27Z",
+  "producto": "sumied",
+  "apartado": "Los documentos que faltan se reclaman solos.",
+  "frase": "Pides a un cliente lo que falta y Sumied se lo recuerda por correo hasta que lo manda o contesta. Viene apagado: lo enciende un administrador en Nexo › Documentos pedidos.",
+  "ruta": null
+ },
+ {
+  "id": "1809-2",
+  "pr": 1809,
+  "fecha": "2026-12-26T20:09:27Z",
+  "producto": "sumied",
+  "apartado": "El cliente los sube desde el móvil.",
+  "frase": "El correo lleva un enlace para mandar fotos o PDF, sin cuenta. Lo que sube se guarda en su ficha.",
+  "ruta": null
+ },
+ {
+  "id": "1809-3",
+  "pr": 1809,
+  "fecha": "2026-12-26T20:09:27Z",
+  "producto": "sumied",
+  "apartado": "Documentos pedidos.",
+  "frase": "Una lista con quién debe qué, a quién reclama Sumied y a quién tienes que llamar tú.",
+  "ruta": null
+ }
+]
