@@ -35,10 +35,8 @@ import { limitesMes } from './diezCliente.ts'
 
 export const TAM_PAGINA = 200
 export const MARGEN_RENOVAR_MS = 2 * 24 * 3600 * 1000
-/** SOC5 · Si ERP10 niega la renovación, el token guardado se usa mientras le quede al menos esto… */
+/** SOC5 · Si ERP10 niega la renovación, el token guardado se usa mientras le quede al menos esto. */
 export const VIDA_MINIMA_MS = 30 * 60 * 1000
-/** …y no se vuelve a pedir otro hasta pasado este rato: con cientos de sociedades, insistir sería llamar a la puerta sin parar. */
-export const ESPERA_RENOVAR_MS = 3 * 3600 * 1000
 const MAX_INTENTOS = 3
 
 /** Las frases de la pantalla (regla 8: el fallo, en palabras). */
@@ -52,8 +50,7 @@ export const FRASES = {
 } as const
 
 export type ClavesErp10 = { client_id: string; client_secret: string; username: string; password: string; grant_type?: string }
-/** `renovacionNegadaEn`: cuándo negó ERP10 la última renovación de este token (SOC5); sin dato, no consta ninguna. */
-export type TokenGuardado = { token: string; expiresAt: string; renovacionNegadaEn?: string | null }
+export type TokenGuardado = { token: string; expiresAt: string }
 export interface AlmacenToken {
   leer(): Promise<TokenGuardado | null>
   guardar(token: string, expiresAt: string): Promise<void>
@@ -61,6 +58,8 @@ export interface AlmacenToken {
   caida(error: string): Promise<void>
   /** SOC5 · ERP10 ha negado la renovación y el token guardado sigue valiendo: se apunta, sin borrar nada. */
   renovacionNegada?(error: string): Promise<void>
+  /** SOC5 · ERP10 acaba de negar entradas: ahora no se le pide otra (con cientos de sociedades sería llamar a la puerta sin parar). */
+  noInsistir?(): Promise<boolean>
 }
 /**
  * Una sociedad de la lista cerrada: su código en ERP10 y su NIF en Sumied. X38 · `pruebas`: el código es el de la empresa de
@@ -367,7 +366,8 @@ export class ClienteErp10 {
    * no coincide, el token nuevo no se guarda.
    *
    * SOC5 (26/12) · ERP10 dejó de dar tokens nuevos («Error 5 - Cliente no autorizado») con los guardados aún buenos. Si al
-   * renovar no deja entrar, se sigue con el guardado hasta que caduque, sin borrarlo; se vuelve a pedir pasado un rato.
+   * renovar no deja entrar, se sigue con el guardado hasta que caduque, sin borrarlo. Y si acaba de negar entradas (noInsistir),
+   * no se le pide otra: con el guardado bueno se sigue; sin él, para aquí, sin contarlo como un fallo nuevo.
    */
   async asegurarToken(): Promise<string> {
     if (this.token && this.nifVisto) return this.token
@@ -382,8 +382,10 @@ export class ClienteErp10 {
     }
     if (guardado && leQueda > MARGEN_RENOVAR_MS) return conElGuardado(guardado)
     const sigueValiendo = leQueda > VIDA_MINIMA_MS ? guardado : null
-    const negadaEn = g?.renovacionNegadaEn ? Date.parse(g.renovacionNegadaEn) : NaN
-    if (sigueValiendo && this.ahora() - negadaEn < ESPERA_RENOVAR_MS) return conElGuardado(sigueValiendo)
+    if (await this.cfg.almacen.noInsistir?.()) {
+      if (sigueValiendo) return conElGuardado(sigueValiendo)
+      throw new FrenoErp10(FRASES.claves)
+    }
     let n: TokenGuardado
     try { n = await this.entrar() } catch (e) {
       const msg = e instanceof Error ? e.message : String(e)
