@@ -67,6 +67,22 @@ export function deLaEmpresa(companyId: string | null | undefined, p: Pick<Produc
 }
 
 /**
+ * LSE1b · El cuadrante es por centro y semana: al rehacerlo o vaciarlo con una
+ * empresa abierta, los turnos de la gente de otra empresa se conservan.
+ */
+export function conservarAjenos<T extends Record<string, Record<string, string[]>>>(nuevas: T, antes: T, esDeAqui: (id: string) => boolean): T {
+  const salida: Record<string, Record<string, string[]>> = { ...nuevas }
+  for (const [turno, dias] of Object.entries(antes)) {
+    for (const [dia, ids] of Object.entries(dias)) {
+      const ajenos = ids.filter((id) => !esDeAqui(id))
+      if (ajenos.length === 0) continue
+      salida[turno] = { ...salida[turno], [dia]: [...new Set([...(salida[turno]?.[dia] ?? []), ...ajenos])] }
+    }
+  }
+  return salida as T
+}
+
+/**
  * Cambia «local» por «centro» (y sus formas) en un texto ya escrito, para los
  * mensajes que se arman en un servicio y no en la pantalla. Respeta mayúsculas.
  */

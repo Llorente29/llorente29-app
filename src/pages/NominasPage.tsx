@@ -19,7 +19,9 @@ const eur = (n: number | null) => n == null ? '—' : n.toLocaleString('es-ES', 
 
 export default function NominasPage() {
   const { staff, activeAccountId } = useAppLaboral()
-  const { empresaId } = useProductoLaboral()
+  const producto = useProductoLaboral()
+  // Con una sola empresa no se filtra: hay nóminas y trabajadores que aún no la tienen puesta.
+  const empresaId = producto.unaEmpresa ? null : producto.empresaId
   const today = new Date()
   const [year, setYear] = useState(today.getFullYear())
   const [rows, setRows] = useState<PayrollCostRow[]>([])

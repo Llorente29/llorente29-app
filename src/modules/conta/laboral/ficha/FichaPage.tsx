@@ -64,10 +64,11 @@ export default function FichaPage() {
   const irA = (p: Pestana) => setParams(p === 'resumen' ? {} : { pestana: p }, { replace: true })
   const { activeAccountId, staff } = useApp()
   const { producto } = useSumiedConEmpresa()
-  const { empresas, elegir } = useEmpresas()
-  const suEmpresa = empresas.find((e) => e.id === staff.find((s) => s.id === id)?.companyId)
-  // LSE1b: una persona de otra empresa no se enseña con esta abierta.
-  const deOtra = suEmpresa && producto.empresaId && suEmpresa.id !== producto.empresaId ? suEmpresa : null
+  const { empresas, inactivas, elegir } = useEmpresas()
+  const suya = staff.find((s) => s.id === id)?.companyId
+  const suEmpresa = [...empresas, ...(inactivas ?? [])].find((e) => e.id === suya)
+  // LSE1b: una persona de otra empresa (también una inactiva) no se enseña con esta abierta.
+  const deOtra = suya && producto.empresaId && suya !== producto.empresaId ? { id: suya, nombre: suEmpresa?.nombre ?? 'otra empresa' } : null
 
   const [ficha, setFicha] = useState<Ficha | null>(null)
   const [error, setError] = useState('')

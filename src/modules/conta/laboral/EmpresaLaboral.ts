@@ -7,10 +7,10 @@ import { useMemo } from 'react'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { SUMIED, type ProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
 
-export function useSumiedConEmpresa(): { producto: ProductoLaboral; cargando: boolean } {
-  const { activa, empresas, cargando } = useEmpresas()
+export function useSumiedConEmpresa(): { producto: ProductoLaboral; cargando: boolean; error: string | null; recargar: () => void } {
+  const { activa, empresas, cargando, error, recargar } = useEmpresas()
   const empresaId = activa?.id ?? null
   const unaEmpresa = empresas.length <= 1
   const producto = useMemo(() => ({ ...SUMIED, empresaId, unaEmpresa }), [empresaId, unaEmpresa])
-  return { producto, cargando }
+  return { producto, cargando, error, recargar }
 }

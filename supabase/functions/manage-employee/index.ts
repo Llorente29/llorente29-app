@@ -21,6 +21,7 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 import {
   checkOwnCredentials,
   checkOwnLocations,
+  checkOwnCompany,
   checkTargetRole,
   isLimitedCaller,
   isPlatformAdmin,
@@ -284,6 +285,9 @@ async function handleCreate(admin: any, caller: any, payload: Payload, actorUser
   if (limited && emp.role === "manager") {
     return errorResponse("Con tu acceso limitado no puedes crear un responsable de local", 403);
   }
+
+  const company = await checkOwnCompany(admin, caller, emp.companyId, accountId, limited);
+  if (!company.ok) return errorResponse(company.error, company.status);
 
   // 1) Comprobar unicidad del username a nivel de tabla employees (índice único parcial).
   const { data: existingByUsername } = await admin

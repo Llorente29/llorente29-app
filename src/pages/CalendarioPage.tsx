@@ -7,7 +7,7 @@
 // - Sugerencias para huecos sin cubrir
 // - Horario individualizado por empleado (plegable)
 
-import { useProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
+import { useProductoLaboral, conservarAjenos } from '@/modules/personal/laboral/productoLaboral'
 import { useEffect, useMemo, useState } from 'react'
 import {
   Wand2, Save, Check, Megaphone, X, Plus,
@@ -242,7 +242,7 @@ function confirmOverwrite(cells: ScheduleCells, savedCells: ScheduleCells, fallb
 
 export default function CalendarioPage() {
   const voc = useProductoLaboral()
-  const { locations, staff, activeAccountId } = useAppLaboral()
+  const { locations, staff, activeAccountId, esDeAqui } = useAppLaboral()
   const { hasPermission } = usePermissions()
   const canEditSchedule = hasPermission('can_edit_schedule')
   const canSeeLaborCosts = hasPermission('show_salaries')
@@ -802,7 +802,7 @@ export default function CalendarioPage() {
       hourlyCost,
       vacations,
     })
-    setCells(result.cells)
+    setCells(prev => conservarAjenos(result.cells, prev, esDeAqui))
     setDirty(true)
     setProposalAvisos(null)
     setProposalGaps(null)
@@ -941,7 +941,7 @@ export default function CalendarioPage() {
         }
       }
 
-      setCells(newCells)
+      setCells(prev => conservarAjenos(newCells, prev, esDeAqui))
       setOverrides(newOverrides)
       setDirty(true)
       setProposalAvisos(null)
@@ -1018,7 +1018,7 @@ export default function CalendarioPage() {
         return
       }
 
-      setCells(newCells)
+      setCells(prev => conservarAjenos(newCells, prev, esDeAqui))
       setOverrides(newOverrides)
       setDirty(true)
       setProposalGaps(gaps)
@@ -1159,7 +1159,7 @@ export default function CalendarioPage() {
   function clearCells() {
     if (!canEditSchedule) return
     if (!confirm('¿Vaciar toda la matriz?')) return
-    setCells({})
+    setCells(prev => conservarAjenos({}, prev, esDeAqui))
     setDirty(true)
     setProposalAvisos(null)
     setProposalGaps(null)

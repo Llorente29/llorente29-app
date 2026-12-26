@@ -3,7 +3,7 @@
 // LSE1b · Qué entra en lo que se ve con una empresa abierta.
 
 import { describe, expect, it } from 'vitest'
-import { FOLVY, SUMIED, deLaEmpresa } from '@/modules/personal/laboral/productoLaboral'
+import { FOLVY, SUMIED, conservarAjenos, deLaEmpresa } from '@/modules/personal/laboral/productoLaboral'
 
 describe('deLaEmpresa', () => {
   it('en Folvy entra todo', () => {
@@ -22,5 +22,14 @@ describe('deLaEmpresa', () => {
     const p = { ...SUMIED, empresaId: 'a', unaEmpresa: true }
     expect(deLaEmpresa(undefined, p)).toBe(true)
     expect(deLaEmpresa('b', p)).toBe(false)
+  })
+})
+
+describe('conservarAjenos', () => {
+  it('rehacer o vaciar el cuadrante no borra los turnos de quien no se ve', () => {
+    const antes = { manana: { '0': ['mia', 'ajena'] }, tarde: { '1': ['ajena'] } }
+    const esDeAqui = (id: string) => id !== 'ajena'
+    expect(conservarAjenos({ manana: { '0': ['otra'] } }, antes, esDeAqui)).toEqual({ manana: { '0': ['otra', 'ajena'] }, tarde: { '1': ['ajena'] } })
+    expect(conservarAjenos({}, antes, () => true)).toEqual({})
   })
 })
