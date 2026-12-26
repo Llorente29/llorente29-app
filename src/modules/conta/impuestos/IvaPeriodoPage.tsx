@@ -21,10 +21,9 @@ import { useNivel } from '@/modules/conta/marco/nuevo/contexto'
 import { diaMesCorto, eurosExactos, hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { enCurso, fechasPeriodo } from './trimestre'
 import {
-  aceptarAviso, ajuste303, calcular303, cargosPosibles, casarCargo, confirmarCertificado, contabilizar303, hacienda, leerDeclaracion, leerPuerta,
+  aceptarAviso, calcular303, cargosPosibles, casarCargo, confirmarCertificado, contabilizar303, hacienda, leerDeclaracion, leerPuerta,
   ponerCasillas, ponerPago, revisarDeclaracion, type CargoPosible,
 } from '@/modules/conta/services/impuestosService'
-import { iva303DelLibro } from '@/modules/conta/services/analisisService'
 import { CASILLAS_303 } from './casillas303'
 import { textoResultado, type Resultado } from './calendario'
 import {
@@ -48,7 +47,6 @@ export default function IvaPeriodoPage() {
   const [pestana, setPestana] = useState<'resumen' | 'casillas'>('resumen')
   const [hecho, setHecho] = useState<{ tono: 'ok' | 'falta'; texto: string } | null>(null)
   const recargar = useCallback(() => setVuelta((v) => v + 1), [])
-  const ajuste = useAjuste(activa?.id, datos)
 
   useEffect(() => {
     if (!activa || !Number.isInteger(ejercicio) || !periodo) return
@@ -110,8 +108,8 @@ export default function IvaPeriodoPage() {
                 <p className="s-apoyo">Sumied lo calcula con el libro de IVA del {diaMesCorto(datos.desde)} al {diaMesCorto(datos.hasta)} y lo cuadra con la contabilidad.</p>
               </Tarjeta>
             )}
-            {datos.declaracion && pestana === 'resumen' && <Resumen d={datos} hacer={hacer} companyId={activa.id} ajuste={ajuste} />}
-            {datos.declaracion && pestana === 'casillas' && <Casillas d={datos} ajuste={ajuste} />}
+            {datos.declaracion && pestana === 'resumen' && <Resumen d={datos} hacer={hacer} companyId={activa.id} />}
+            {datos.declaracion && pestana === 'casillas' && <Casillas d={datos} />}
           </div>
           <aside className="s-impuestos-lado">
             <PanelPresentar d={datos} puerta={puerta} hacer={hacer} />
@@ -123,32 +121,14 @@ export default function IvaPeriodoPage() {
 }
 
 type Hacer = (f: () => Promise<string>) => Promise<void>
-type Ajuste = ReturnType<typeof lineasAjuste>
 
-/** CUA1 · Las casillas que llevan algo de trimestres anteriores, partidas en dos sumandos. Sin ajuste, vacío. */
-function useAjuste(companyId: string | undefined, d: DeclaracionVer | null): Ajuste {
-  const [leido, setLeido] = useState<{ de: DeclaracionVer; lineas: Ajuste } | null>(null)
-  useEffect(() => {
-    if (!companyId || !d?.declaracion || !/^[2-4]T$/.test(d.periodo)) return
-    let vivo = true
-    void (async () => {
-      try {
-        const ajuste = await ajuste303(companyId, d.ejercicio, d.periodo)
-        if (!ajuste.length) return
-        const libro = await iva303DelLibro(companyId, d.ejercicio, d.periodo)
-        if (vivo) setLeido({ de: d, lineas: lineasAjuste(d.casillas, ajuste, libro.casillas ?? {}) })
-      } catch { /* sin permiso o sin respuesta: la declaración se ve igual, sin el desglose */ }
-    })()
-    return () => { vivo = false }
-  }, [companyId, d])
-  return leido && leido.de === d ? leido.lineas : []
-}
-
-function AjusteDeAntes({ lineas }: { lineas: Ajuste }) {
+/** CUA1 · Las casillas que llevan algo de trimestres anteriores, partidas en dos sumandos. Sin ajuste, nada. */
+function AjusteDeAntes({ d }: { d: DeclaracionVer }) {
+  const lineas = lineasAjuste(d)
   if (!lineas.length) return null
   return (
     <p className="s-apoyo" data-prueba="ajuste-trimestres">
-      Incluye lo que no se declaró en los trimestres ya presentados del año, como en ERP10:
+      Incluye la diferencia entre los libros y lo presentado en los trimestres anteriores del año, como en ERP10:
       {lineas.map((l) => <span key={l.casilla} className="s-tabla-apoyo">{l.texto}</span>)}
     </p>
   )
@@ -157,7 +137,7 @@ function AjusteDeAntes({ lineas }: { lineas: Ajuste }) {
 /** El día siguiente a una fecha ISO: «2026-12-31» → «2027-01-01». */
 const siguienteDia = (iso: string): string => new Date(Date.parse(`${iso}T12:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
 
-function Resumen({ d, hacer, companyId, ajuste }: { d: DeclaracionVer; hacer: Hacer; companyId: string; ajuste: Ajuste }) {
+function Resumen({ d, hacer, companyId }: { d: DeclaracionVer; hacer: Hacer; companyId: string }) {
   const r = d.declaracion!
   const lineas = deDondeSale(d)
   const editable = d.puede_gestionar && ['draft', 'reviewed'].includes(r.estado)
@@ -210,7 +190,7 @@ function Resumen({ d, hacer, companyId, ajuste }: { d: DeclaracionVer; hacer: Ha
             ))}
           </tbody>
         </table>
-        <AjusteDeAntes lineas={ajuste} />
+        <AjusteDeAntes d={d} />
       </Tarjeta>}
       <Tarjeta titulo="Lo que ha comprobado Sumied">
         <ul className="s-impuestos-comprobado">
@@ -289,7 +269,7 @@ function AMano({ casilla, ahora, declaracion, hacer }: { casilla: CasillaAMano; 
   )
 }
 
-function Casillas({ d, ajuste }: { d: DeclaracionVer; ajuste: Ajuste }) {
+function Casillas({ d }: { d: DeclaracionVer }) {
   return (
     <Tarjeta compacta titulo="Modelo oficial (casillas)" apoyo="Las casillas del 303 como las recibe Hacienda. Las que puso una persona a mano lo dicen.">
       <table className="s-tabla s-impuestos-tabla">
@@ -310,7 +290,7 @@ function Casillas({ d, ajuste }: { d: DeclaracionVer; ajuste: Ajuste }) {
           ))}
         </tbody>
       </table>
-      <AjusteDeAntes lineas={ajuste} />
+      <AjusteDeAntes d={d} />
     </Tarjeta>
   )
 }

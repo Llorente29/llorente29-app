@@ -87,11 +87,6 @@ export function calcular303(companyId: string, ejercicio: number, periodo: strin
   return rpc<Calculo303>('conta_impuesto_303_calcular', { p_company: companyId, p_year: ejercicio, p_period: periodo })
 }
 
-/** CUA1 · Lo de trimestres ya presentados que entra en este 303 (solo autónomos, del 2T al 4T; si no, vacío). */
-export function ajuste303(companyId: string, ejercicio: number, periodo: string): Promise<{ caja: string; valor: number }[]> {
-  return rpc<{ caja: string; valor: number }[]>('conta_impuesto_303_regularizacion', { p_company: companyId, p_year: ejercicio, p_period: periodo })
-}
-
 /**
  * Escribe a mano casillas del 303 (la [110] de antes, o las del justificante de
  * lo presentado fuera), con el motivo; null quita la que se puso. La base

@@ -184,21 +184,18 @@ export function deDondeSale(d: DeclaracionVer): LineaOrigen[] {
 // ── El ajuste de trimestres anteriores ──────────────────────────────────────
 
 /**
- * CUA1 · En el 303 de un autónomo entra, como en ERP10, lo que quedó sin declarar en los trimestres ya presentados del
- * año (conta_impuesto_303_regularizacion). Aquí cada casilla que lo lleva se parte en dos sumandos que la dan entera:
- * lo de este trimestre y lo de antes. Solo si la casilla guardada es la misma que la calculada ahora con los libros:
- * con un borrador viejo (o una casilla puesta a mano o del justificante) la resta no diría la verdad, y no se enseña.
+ * CUA1 · En el 303 de un autónomo entra, como en ERP10, la diferencia entre los libros y lo presentado en los trimestres
+ * anteriores del año. Cada casilla que la lleva se parte en dos sumandos que la dan entera. La cifra es la que el cálculo
+ * dejó guardada en lo comprobado (la misma que usó en las casillas), no la de los libros de hoy. Una casilla puesta a
+ * mano o del justificante no se parte.
  */
-export function lineasAjuste(
-  casillas: DeclaracionVer['casillas'],
-  ajuste: readonly { caja: string; valor: number }[],
-  libroAhora: Record<string, number | string | null | undefined>,
-): { casilla: string; texto: string }[] {
-  return [...ajuste].sort((a, b) => Number(a.caja) - Number(b.caja)).flatMap(({ caja, valor }) => {
-    const c = casillas.find((x) => x.casilla === caja)
-    if (!c || c.valor === null || c.origen !== 'calculated' || cent(Number(valor)) === 0) return []
-    if (cent(Number(libroAhora[caja] ?? 0)) !== cent(c.valor)) return []
+export function lineasAjuste(d: Pick<DeclaracionVer, 'casillas' | 'comprobaciones'>): { casilla: string; texto: string }[] {
+  const ajuste = d.comprobaciones.find((c) => c.clave === 'regularization')?.detalle?.casillas
+  if (!ajuste || typeof ajuste !== 'object') return []
+  return Object.entries(ajuste as Record<string, number | string>).sort(([a], [b]) => Number(a) - Number(b)).flatMap(([caja, valor]) => {
+    const c = d.casillas.find((x) => x.casilla === caja)
     const antes = Number(valor)
+    if (!c || c.valor === null || c.origen !== 'calculated' || cent(antes) === 0) return []
     const delTrimestre = (cent(c.valor) - cent(antes)) / 100
     return [{ casilla: caja, texto: `[${caja}] ${eurosExactos(c.valor)} = ${eurosExactos(delTrimestre)} de este trimestre ${antes < 0 ? '−' : '+'} ${eurosExactos(Math.abs(antes))} de trimestres anteriores` }]
   })
