@@ -291,7 +291,10 @@ Deno.serve(async (req) => {
     for (const p of (ps ?? []) as { company_id: string; intentos: number }[]) {
       const { data: res, error: er } = await srv.rpc("conta_erp10_cuadre_sociedad_reservar", { p_company: p.company_id });
       if (er) throw new Error(`no se ha podido reservar: ${er.message}`);
-      if (!res) continue; // otra vuelta la está cuadrando
+      // Otra vuelta la está cuadrando. En la cola de las traídas eso para la llamada: pg_net puede soltar juntas varias que esperaban (26/12), y si
+      // cada una siguiera con la siguiente sociedad, ERP10 se leería desde dos sitios a la vez.
+      if (!res && traidas) break;
+      if (!res) continue;
       out = await cuadrarSociedad(srv, { ...(res as Reserva), intento: Number(p.intentos) + 1 }, "noche", false, t0);
       console.log(`conta-erp10-cuadre-sociedad · noche ${JSON.stringify({ terminado: out.terminado, hechos: out.hechos, total: out.total, estado: out.estado, ...out.recuentos })}`);
       if (!traidas || !out.terminado || out.estado === "no_se_pudo") break; // ERP10 anda mal: la siguiente, en otra vuelta
