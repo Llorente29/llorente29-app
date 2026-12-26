@@ -27,7 +27,7 @@ export interface DatosPapeles {
 export const guardarPapeles = (cuenta: string, clave: string, datos: DatosPapeles) =>
   rpc<{ persona: string; antes: DatosPapeles }>('conta_crm_hoy_papeles_guardar', { p_cuenta: cuenta, p_clave: clave, p_datos: datos })
 
-export const clavePapeles = (cuenta: string | null | undefined) => ['crm', cuenta, 'equipo', 'papeles']
+export const clavePapeles = (cuenta: string | null | undefined) => ['crm', cuenta, 'equipo', 'lleva']
 
 export function usePapeles(cuenta: string | null | undefined) {
   return useQuery({
