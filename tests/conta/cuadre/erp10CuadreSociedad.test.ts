@@ -2,7 +2,7 @@
 // CN5a · El cuadre de las facturas emitidas de una sociedad con ERP10. Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
-  cuadrarEmitidas, deFacturaT, empezandoPor, enQueDifieren, fraseSociedad, repartirFacturas, trozosDeLectura,
+  cuadrarEmitidas, deFacturaT, empezandoPor, enQueDifieren, facturasDesde, fraseSociedad, repartirFacturas, trozosDeLectura, trozosPorLineas,
   type EmitidaSociedad, type EmitidaSumied, type TrozoErp10,
 } from '../../../supabase/functions/_shared/erp10CuadreSociedad.ts'
 import { facturaT } from '../../../supabase/functions/_shared/erp10Traer.ts'
@@ -127,6 +127,40 @@ describe('CN5a · emitidas de una sociedad', () => {
     expect(t[24]).toEqual({ desde: '2027-01-01', hasta: '2027-12-31' })
     for (let i = 1; i < t.length; i++) expect(Date.parse(t[i].desde) - Date.parse(t[i - 1].hasta)).toBe(86_400_000)
     expect(trozosDeLectura([2026], '2026-12-22').slice(-2)).toEqual([{ desde: '2026-12-01', hasta: '2026-12-15' }, { desde: '2026-12-16', hasta: '2026-12-31' }])
+  })
+
+  describe('CN6 · los trozos de una sociedad dada de alta desde ERP10, por las líneas de cada mes', () => {
+    const mes = (ejercicio: number, m: number, lineas: number) => ({ ejercicio, mes: m, lineas })
+    const seguidos = (t: { desde: string; hasta: string }[]) => {
+      expect([t[0].desde.slice(5), t[t.length - 1].hasta.slice(5)]).toEqual(['01-01', '12-31'])
+      for (let i = 1; i < t.length; i++) expect(Date.parse(t[i].desde) - Date.parse(t[i - 1].hasta)).toBe(86_400_000)
+    }
+    it('con pocas o ninguna, un trozo por año: los años enteros', () => {
+      expect(trozosPorLineas([2026, 2025], [mes(2026, 3, 40), mes(2026, 12, 9)])).toEqual([{ desde: '2025-01-01', hasta: '2025-12-31' }, { desde: '2026-01-01', hasta: '2026-12-31' }])
+    })
+    it('se juntan meses hasta 500 líneas (sumando sus tipos), sin huecos', () => {
+      const t = trozosPorLineas([2026], [mes(2026, 1, 200), mes(2026, 1, 100), mes(2026, 2, 200), mes(2026, 3, 1), mes(2026, 9, 499)])
+      expect(t).toEqual([{ desde: '2026-01-01', hasta: '2026-02-28' }, { desde: '2026-03-01', hasta: '2026-12-31' }])
+      seguidos(t)
+    })
+    it('un mes de más de 1.500, en dos mitades; esté donde esté', () => {
+      for (const m of [1, 2, 6, 12]) {
+        const t = trozosPorLineas([2026], [mes(2026, m, 1501), mes(2026, 4, 300)])
+        seguidos(t)
+        expect(t.filter((x) => x.hasta.endsWith('-15'))).toEqual([{ desde: `2026-${String(m).padStart(2, '0')}-01`, hasta: `2026-${String(m).padStart(2, '0')}-15` }])
+      }
+      expect(trozosPorLineas([2026], Array.from({ length: 12 }, (_, i) => mes(2026, i + 1, 2000)))).toEqual(trozosDeLectura([2026], '2026-12-31'))
+    })
+  })
+  it('CN6 · las facturas se comparan una a una desde un día: las de antes, fuera en los dos lados y contadas', () => {
+    const vieja = { fecha: '2026-09-30', fechaFactura: '2026-09-30' }
+    const t = trozo([f(1, vieja), f(2)])
+    const x = facturasDesde('2026-10-01', [[s(1, vieja), s(2)], []], t)
+    expect([x.antes, x.deSumied[0].length, x.trozos[0].emitidas.length]).toEqual([1, 1, 1])
+    expect(cuadrarEmitidas(x.deSumied[0], x.trozos).diferencias).toEqual([])
+    expect(t[0].emitidas).toHaveLength(2)
+    const todo = facturasDesde(null, [[s(1, vieja)], []], t)
+    expect([todo.antes, todo.deSumied[0].length, todo.trozos[0].emitidas.length]).toEqual([0, 1, 2])
   })
 
   it('CN5e · cada vuelta empieza por un trozo distinto, y los lee todos', () => {

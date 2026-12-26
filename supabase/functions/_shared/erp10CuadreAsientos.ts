@@ -241,6 +241,7 @@ export function cuadrarAsientos(e: Emparejado, dichas: readonly CuadreSociedad['
 
 const m = (x: number) => String(x).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 const unir = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`)
+const fechaDe = (n: number) => `${String(n).slice(6, 8)}/${String(n).slice(4, 6)}/${String(n).slice(0, 4)}`
 const QUE = [['emitida', 'factura emitida', 'facturas emitidas'], ['recibida', 'recibida', 'recibidas'], ['cobro', 'cobro o pago', 'cobros y pagos'], ['asiento', 'asiento más', 'asientos más']] as const
 
 /**
@@ -256,6 +257,7 @@ export function fraseDelCuadre(r: Record<string, number>, ejercicios: readonly n
   const espera = x('cobro.esperan') + x('cobro.esperan_sin_asiento') + x('asiento.esperan')
   const cola = (espera ? ` ${m(espera)} ${espera === 1 ? 'espera' : 'esperan'} a pasar a ERP10, y se sabe por qué.` : '') + (camino ? ` ${m(camino)} en camino, recién ${camino === 1 ? 'hecho' : 'hechos'}.` : '')
     + (x('emitida.cegid_sin_leer') ? ' La facturación de Cegid no ha contestado: lo que falta en los dos lados se ha mirado en su última copia.' : '')
+    + (x('factura.antes') ? ` ${m(x('factura.antes'))} ${x('factura.antes') === 1 ? 'factura' : 'facturas'} de antes del ${fechaDe(x('factura.desde'))} se ${x('factura.antes') === 1 ? 'ha' : 'han'} comparado por su asiento: sus libros de IVA no están en Sumied.` : '')
   const total = x('diferencias')
   if (!total) return `Cuadra: ${lista('iguales') || 'nada que comparar'}${anios}, iguales al céntimo en Sumied y en ERP10${x('saldo.iguales') ? `, y el saldo de ${m(x('saldo.iguales'))} cuentas` : ''}.${cola}`
   const s = x('saldo.distintos')
