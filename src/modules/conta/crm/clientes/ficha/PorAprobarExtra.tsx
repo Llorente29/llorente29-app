@@ -23,7 +23,7 @@ export default function PorAprobarExtra({ cuenta, empresa, alDecidir }: { cuenta
     try {
       const r = await decidirTrabajoExtra(trabajoId, si, motivo)
       setMensaje({ texto: r.frase, mal: false }); alDecidir?.(r.frase)
-      await Promise.all([qc.invalidateQueries({ queryKey: ['trabajos-extra-por-aprobar'] }), qc.invalidateQueries({ queryKey: ['ficha-trabajos-extra'] }), qc.invalidateQueries({ queryKey: ['ficha-notas-cargo'] })])
+      await Promise.all([qc.invalidateQueries({ queryKey: ['trabajos-extra-por-aprobar'] }), qc.invalidateQueries({ queryKey: ['ficha-trabajos-extra'] }), qc.invalidateQueries({ queryKey: ['ficha-notas-cargo'] }), qc.invalidateQueries({ queryKey: ['ficha-cargos-extra'] }), qc.invalidateQueries({ queryKey: ['ficha-calendario-cobro'] }), qc.invalidateQueries({ queryKey: ['ficha-conversacion-cobro'] })])
     } catch (e) { setMensaje({ texto: (e as Error).message, mal: true }) } finally { setOcupado(null) }
   }
   return (
@@ -31,6 +31,8 @@ export default function PorAprobarExtra({ cuenta, empresa, alDecidir }: { cuenta
       <h3>Trabajos extra por aprobar{trabajos.length > 0 ? ` (${trabajos.length})` : ''}</h3>
       {mensaje && <p className={mensaje.mal ? 'eq-error' : 'fc-tenue'} role={mensaje.mal ? 'alert' : 'status'}>{mensaje.texto}</p>}
       {trabajos.length === 0 ? <p className="fc-tenue">Ningún trabajo extra espera tu visto bueno.</p> : (
+        <>
+        {q.data?.filas.some((f) => f.forma !== 'aparte' && f.medio !== 'enlace') && <p className="fc-tenue">Si va domiciliado y en su mes ya no puede entrar, al aprobarlo pasa al siguiente mes sin cobrar, y te lo dice aquí.</p>}
         <ul>
           {trabajos.map((t) => (
             <li key={t.clave}>
@@ -43,6 +45,7 @@ export default function PorAprobarExtra({ cuenta, empresa, alDecidir }: { cuenta
             </li>
           ))}
         </ul>
+        </>
       )}
     </section>
   )

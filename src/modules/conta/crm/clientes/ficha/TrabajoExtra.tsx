@@ -82,7 +82,7 @@ export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: str
       const r = await apuntarTrabajoExtra({ empresa, partyId, servicioId: servicio === OTRO ? null : servicio, concepto: concepto.trim(), baseCent, forma, plazos, primerMes, pedidoPor: pedido, medio, clave: clave.current })
       setRecien(r.plazos?.find((p) => p.nota)?.nota ?? null)
       const suMes = r.plazos?.[0]?.mes // el que ha guardado la base: en un intento repetido puede no ser el de la pantalla
-      avisar(conMes && r.estado_aprobacion === 'pendiente' && suMes ? `${r.frase} Cuando se apruebe, ${(r.plazos?.length ?? 1) > 1 ? 'empieza' : 'entra'} en ${mesLargo(suMes)}.` : r.frase)
+      avisar(conMes && r.estado_aprobacion === 'pendiente' && suMes ? `${r.frase} Cuando se apruebe, ${(r.plazos?.length ?? 1) > 1 ? 'empieza' : 'entra'} en ${mesLargo(suMes)}${medio === 'domiciliacion' ? ' o, si ya no llega, en el siguiente mes sin cobrar' : ''}.` : r.frase)
       clave.current = claveNueva()
       setServicio(''); setConcepto(''); setBase(''); setPedido(''); setForma('cuota'); setMedio(null); mes.elegir(null); setAbierto(false)
       await refrescar()
@@ -142,7 +142,7 @@ export default function TrabajoExtra({ cuenta, partyId, empresa }: { cuenta: str
                     : conMes ? (medio === 'enlace' ? `En ${mesLargo(suyos.meses[0].mes)} se prepara su nota y el enlace se envía desde aquí.` : `Entra en la nota de ${mesLargo(suyos.meses[0].mes)}, que se carga el ${diaMes(suyos.meses[0].cargoEl)}.`)
                     : medio === 'enlace' ? 'Lleva su propia nota y se le manda ahora con el enlace de pago.'
                     : `Lleva su propia nota: se le avisa y se carga a la cuenta de su mandato el ${diaMes(sumarHabiles(hoy, 3))}.`}
-                  {visto ? ' Pedirá el visto bueno de un autorizado.' : ''}
+                  {visto ? ` Pedirá el visto bueno de un autorizado.${conMes && medio === 'domiciliacion' ? ' Si lo da tarde, pasa al siguiente mes sin cobrar.' : ''}` : ''}
                   {reaprobar.length > 0 ? ` El cobro de ${reaprobar.map((m) => mesLargo(m.mes)).join(' y ')} ya está aprobado: al apuntarlo, hay que volver a aprobarlo.` : ''}
                 </p>
               )}

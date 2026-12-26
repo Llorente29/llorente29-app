@@ -72,7 +72,7 @@ export default function SeccionNotasCargo({ ctx }: { ctx: ContextoFicha }) {
     setOcupado(true); setFallo(null)
     try {
       const r = await anadirCargoExtra(empresa, ctx.partyId, concepto.trim(), baseCent, null, conRet, mes.primerMes)
-      avisar(r.estado_aprobacion === 'pendiente' ? `${r.frase} Cuando se apruebe, entra en ${mesLargo(r.mes)}.` : r.frase)
+      avisar(r.estado_aprobacion === 'pendiente' ? `${r.frase} Cuando se apruebe, entra en ${mesLargo(r.mes)} o, si ya no llega, en el siguiente mes sin cobrar.` : r.frase)
       setConcepto(''); setBase(''); mes.elegir(null); setAbierto(false)
       await refrescar()
     } catch (e) {
@@ -113,7 +113,7 @@ export default function SeccionNotasCargo({ ctx }: { ctx: ContextoFicha }) {
           {previa && <p className="fc-tenue" role="status">Base {eur2(previa.baseCent)} + el IVA de la empresa (por ejemplo, {eur2(previa.ivaCent)} al 21 %){conRet ? ', menos la retención de su ficha si la tiene' : ''}.</p>}
           {mes.vale && (
             <p className="fc-tenue" role="status">
-              {!medios.data ? 'Entra (si hay autorizados, antes pide su visto bueno)' : visto ? 'Pide el visto bueno de un autorizado; si lo da antes del cargo, entra' : 'Entra'} en la nota de {mesLargo(mes.suyos.meses[0].mes)}, que se carga el {diaMes(mes.suyos.meses[0].cargoEl)}.
+              {!medios.data ? 'Entra (si hay autorizados, antes pide su visto bueno)' : visto ? 'Pide el visto bueno de un autorizado; con él, entra' : 'Entra'} en la nota de {mesLargo(mes.suyos.meses[0].mes)}, que se carga el {diaMes(mes.suyos.meses[0].cargoEl)}.{visto ? ' Si lo da tarde, pasa al siguiente mes sin cobrar.' : ''}
               {mes.reaprobar.length > 0 ? ` El cobro de ${mesLargo(mes.reaprobar[0].mes)} ya está aprobado: al añadirlo, hay que volver a aprobarlo.` : ''}
             </p>
           )}
