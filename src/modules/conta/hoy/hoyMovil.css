@@ -1,7 +1,7 @@
 /* src/modules/conta/hoy/hoyMovil.css
  *
  * Sumied (21/12) · «Hoy» en el móvil (HoyMovil.tsx). Una columna, toques de --s-tactil, solo variables --s-* (las fichas
- * de la barra clara, .s-despacho en diseno/tokens.css, que pone movil/SegunMovil.tsx). Nada sale de .shm.
+ * del sistema, .s-despacho en diseno/tokens.css, que pone movil/SegunMovil.tsx). Nada sale de .shm.
  */
 
 .shm { display: flex; flex-direction: column; gap: var(--s-4); padding: var(--s-4) var(--s-3) var(--s-12); background: var(--s-fondo); color: var(--s-tinta); font-family: var(--s-letra); font-size: var(--s-t-m); line-height: 1.5; }

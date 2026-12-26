@@ -1,15 +1,24 @@
 {
- "_que": "SUB1, segundo paso · la subida sola a Cegid, para todos los autónomos que cumplen · medido en SOLO LECTURA en producción el 25/12/2026 a las 07:10Z, ANTES de la tanda. Cambia una fila (el interruptor de la única gestoría con la traída encendida). La tanda no enciende, casa ni sube nada: lo hacen después las pasadas, con sus frenos. Nada en el camino del pedido; nada va a clientes.",
- "medido": "2026-12-25T07:10Z",
+ "_que": "RET3 · la retención sobre parte de la base · medido en SOLO LECTURA en producción el 26/12/2026 a las 07:35Z, ANTES de la tanda. Cambia una función con su respaldo, crea una (solo del servicio), corrige la base de la retención en 4 compras del 4T de 3 autónomos, sin asiento y sin subir a Cegid, y adelanta el reintento de 5 paradas. Nada presentado, nada en el camino del pedido; nada va a clientes.",
+ "medido": "2026-12-26T07:35Z",
  "tanda": {
-  "supabase/migrations/20261225T0900_37z6yz_sub1_subida_para_todos.sql": "6b40d80a30e338ea6b001093bdc844a3"
+  "supabase/migrations/20261226T1000_37z6yz_ret3_retencion_sobre_parte.sql": "44072256e5b368749d6c0a26db52cd47"
  },
  "contexto": {
   "tablas": [
-   "public.conta_erp10_traida_libros_cuenta",
-   "public.conta_erp10_vinculo"
+   "public.supplier_invoice",
+   "public.customer_invoice",
+   "public.customer_invoice_line",
+   "public.withholding_rate",
+   "public.conta_emitida_a_cliente",
+   "public.conta_erp10_recibida_cola",
+   "public.conta_erp10_vinculo",
+   "public.conta_estimacion_grupo",
+   "public.conta_estimacion_erp10"
   ],
-  "funciones": [],
+  "funciones": [
+   "public.conta_emitida_a_cliente_apuntar(uuid,uuid,text,integer,text)"
+  ],
   "filas": {},
   "otras": {},
   "camino": {

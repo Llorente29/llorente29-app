@@ -1,4 +1,5 @@
-# SUB1, segundo paso · la subida sola a Cegid pasa de los nueve primeros clientes a todos los autónomos que cumplen, y a los que entren después (Julio, 24/12).
-# Rama claude-project-thread-37z6yz. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Una fila: el interruptor de la cuenta. No sube ni casa nada.
-cuenta: scripts/conta/produccion/cuentas/sub1-subida-para-todos.sql
-supabase/migrations/20261225T0900_37z6yz_sub1_subida_para_todos.sql
+# RET3 · las facturas con retención en parte de la base suben a Cegid (Julio, 26/12: «no se pueden quedar pendientes»).
+# Rama claude-project-thread-37z6yz. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. CAMBIA 1 función con su respaldo y crea 1, solo del servicio;
+# corrige la base de la retención (no lo retenido) en 4 compras del 4T sin subir. No sube nada: lo hacen después las pasadas, con sus frenos.
+cuenta: scripts/conta/produccion/cuentas/ret3-retencion-sobre-parte.sql
+supabase/migrations/20261226T1000_37z6yz_ret3_retencion_sobre_parte.sql

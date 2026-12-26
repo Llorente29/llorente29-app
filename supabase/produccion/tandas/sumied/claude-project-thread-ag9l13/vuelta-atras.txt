@@ -1,0 +1,4 @@
+# VEN1 · la vuelta atrás: la n.º 270, las tres funciones y el catálogo como estaban (la columna se quita si no la usa ninguna venta).
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-ag9l13.sql
+supabase/vuelta-atras/20261226T1210_ag9l13_ven1_recibida_270.down.sql
+supabase/vuelta-atras/20261226T1200_ag9l13_ven1_iva_al_ingreso_y_signos.down.sql

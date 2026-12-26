@@ -7,7 +7,8 @@
 // las casillas 0171–0217, 0219 y 0227 de cada actividad; el motor calcula 0180, 0218 y siguientes igual que aquí.
 //
 // Cada grupo de ERP10 (conta_grupo_estimacion: su «tipo oficial» es la línea del modelo 100) va a su casilla:
-//   ingresos 01→0171 · 02→0172 · 03→0173 · 04→0174 · 05→0175 · 07→0178 · 08→0179 · 09→0177 · 06 (IVA devengado) no computa;
+//   ingresos 01→0171 · 02→0172 · 03→0173 · 04→0174 · 05→0175 · 07→0178 · 08→0179 · 09→0177 · 06→0176 (VEN1, 26/12: el
+//            IVA devengado que cuenta como ingreso de quien no deduce, como en ERP10);
 //   gastos   01→0181 · 02→0182 · 03→0183 · 04→0184 · 05→0187 · 06→0188 · 07→0189 · 08→0185/0186 · 09→0186 · 10→0190 ·
 //            11→0191 · 12→0192 · 13→0193 · 14→0199 · 15→0194 · 16→0198 · 17→0200 · 18→0202 · 19→0205 · 20→0206 · 21→0203 · 22→0208 ·
 //            23→0227 · 24→0214 · 25→0215 · 26→0216 · 27→0217 · 28→0219 (solo normal) · 29 (bien de
@@ -26,13 +27,13 @@
 //
 // Importes en céntimos. Puro: sin red ni base.
 
-import { computaDe, computaPorGrupo, eur, type ActividadLibro, type Anotacion, type Grupo } from './libro.ts'
+import { computaDe, conSuIvaAparte, eur, type ActividadLibro, type Anotacion, type Grupo } from './libro.ts'
 import { dificilJustificacionDe, type DificilJustificacion } from './dificilJustificacion.ts'
 import type { Regimen } from './regimen.ts'
 
 /** Grupo de ingresos de ERP10 → casilla del modelo 100. */
 export const CASILLA_INGRESOS: Readonly<Record<string, string>> = {
-  '01': '0171', '02': '0172', '03': '0173', '04': '0174', '05': '0175', '07': '0178', '08': '0179', '09': '0177',
+  '01': '0171', '02': '0172', '03': '0173', '04': '0174', '05': '0175', '06': '0176', '07': '0178', '08': '0179', '09': '0177',
 }
 /** Grupo de gastos de ERP10 → casilla del modelo 100 (el 08 y el 28 dependen del caso: ver arriba). */
 export const CASILLA_GASTOS: Readonly<Record<string, string>> = {
@@ -48,6 +49,7 @@ export const TEXTO_CASILLA: Readonly<Record<string, string>> = {
   '0173': 'Ingresos por subvenciones corrientes',
   '0174': 'Imputación de ingresos por subvenciones de capital',
   '0175': 'Autoconsumo de bienes y servicios',
+  '0176': 'I.V.A. devengado',
   '0177': 'Variación de existencias (incremento de existencias finales)',
   '0178': 'Otros ingresos',
   '0179': 'Transmisión de elementos con libertad de amortización: exceso de amortización',
@@ -177,24 +179,24 @@ export function rendimientoRenta(e: EntradaRenta): ResultadoRenta {
   }
   const fuera = (l: Omit<LineaRenta, 'n' | 'importe'>, importe: number) => lineaEn(noComputan, l, importe)
 
-  // Ingresos.
-  for (const a of e.ingresos) {
+  // Ingresos. VEN1 · El I.V.A. que cuenta como ingreso, como un apunte más en su grupo (el 06), igual que ERP10.
+  for (const a of e.ingresos.flatMap(conSuIvaAparte)) {
     const g = a.grupo ? catI.get(a.grupo) : undefined
     const b = bloque(actDe(a))
     if (!a.grupo || !g || !g.casilla130) {
-      fuera({ casilla: '—', tipo: 'ingresos', grupo: a.grupo, descripcion: g?.descripcion ?? (a.grupo ? `Grupo ${a.grupo} (no está en el catálogo)` : 'Sin grupo'), como: g?.noComputa ? 'No computa (como en el 130)' : 'Sin grupo que compute: no entra en el 130 ni en la Renta' }, a.base)
+      fuera({ casilla: '—', tipo: 'ingresos', grupo: a.grupo, descripcion: g?.descripcion ?? (a.grupo ? `Grupo ${a.grupo} (no está en el catálogo)` : 'Sin grupo'), como: g?.noComputa ? 'No computa (como en el 130)' : 'Sin grupo que compute: no entra en el 130 ni en la Renta' }, computaDe(a))
       continue
     }
     const casilla = CASILLA_INGRESOS[a.grupo]
-    if (!casilla) { fuera({ casilla: '—', tipo: 'ingresos', grupo: a.grupo, descripcion: g.descripcion, como: 'Grupo sin casilla en la Renta' }, a.base); continue }
-    poner(b, { casilla, tipo: 'ingresos', grupo: a.grupo, descripcion: g.descripcion, como: `Grupo ${a.grupo} · ${g.tipoOficial}` }, a.base)
+    if (!casilla) { fuera({ casilla: '—', tipo: 'ingresos', grupo: a.grupo, descripcion: g.descripcion, como: 'Grupo sin casilla en la Renta' }, computaDe(a)); continue }
+    poner(b, { casilla, tipo: 'ingresos', grupo: a.grupo, descripcion: g.descripcion, como: `Grupo ${a.grupo} · ${g.tipoOficial}` }, computaDe(a))
     if (a.suplido) poner(b, { casilla: '0178', tipo: 'ingresos', grupo: a.grupo, descripcion: 'Suplidos de las emitidas', como: 'Suplidos: cuentan en la 01 del 130, como en ERP10' }, a.suplido)
   }
 
   // Gastos. Primero, qué actividades tienen sueldos (grupo 04): decide el 08.
   const conSueldos = new Set(e.gastos.filter((a) => a.grupo === '04' && a.base !== 0).map((a) => actDe(a) ?? '—'))
   // COM1 · El I.V.A. que va al gasto, como un apunte más en su grupo (el 19), igual que ERP10.
-  const gastos: Anotacion[] = e.gastos.flatMap((a) => (a.ivaGasto ? computaPorGrupo(a).map((c) => ({ ...a, grupo: c.grupo, gasto: c.importe, ivaGasto: undefined })) : [a]))
+  const gastos: Anotacion[] = e.gastos.flatMap(conSuIvaAparte)
   for (const a of gastos) {
     const g = a.grupo ? catG.get(a.grupo) : undefined
     const id = actDe(a)

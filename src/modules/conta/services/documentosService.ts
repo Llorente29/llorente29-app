@@ -555,6 +555,8 @@ export interface FichaExtra {
   formaPagoFicha: string | null
   /** withholding_rate_id: la retención que lleva, para mandarla por su id. */
   retencionId: string | null
+  /** withholding_base: sobre qué base retiene (a veces solo una parte de la factura). */
+  retencionBase: number | null
   /**
    * Lo que guarda la ficha con la tanda D03 · 0790 (null si la base aún no lo
    * tiene): supplier_invoice.payment_method, no_document_at/_reason/_by_name y
@@ -646,7 +648,7 @@ async function leerPapelDeLaLectura(accountId: string, invoiceId: string): Promi
 
 export async function leerFichaRecibida(accountId: string, invoiceId: string): Promise<FichaExtra> {
   const { data: d, error } = await tabla('supplier_invoice')
-    .select('id, source, location_id, ai_session_id, created_at, created_by_name, approved_at, approved_by_name, due_date_set_at, due_date_set_name, discarded_at, discarded_by_name, discard_reason, supplier_id, withholding_rate_id')
+    .select('id, source, location_id, ai_session_id, created_at, created_by_name, approved_at, approved_by_name, due_date_set_at, due_date_set_name, discarded_at, discarded_by_name, discard_reason, supplier_id, withholding_rate_id, withholding_base')
     .eq('account_id', accountId).eq('id', invoiceId).maybeSingle()
   if (error) throw new Error(mensaje('No se ha podido leer de dónde vino la factura', error))
   const i = (d ?? {}) as Fila
@@ -697,6 +699,7 @@ export async function leerFichaRecibida(accountId: string, invoiceId: string): P
     } : null,
     formaPagoFicha: texto((prov.data as Fila | null)?.payment_method),
     retencionId: texto(i.withholding_rate_id),
+    retencionBase: i.withholding_base === null || i.withholding_base === undefined ? null : Number(i.withholding_base),
     guardado,
   }
 }

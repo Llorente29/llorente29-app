@@ -1,0 +1,22 @@
+{
+ "_que": "CN6 · el cuadre nocturno con las ventas del TPV. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T08:30Z",
+ "tanda": {
+  "supabase/migrations/20261226T1100_azc5lc_cn6_ventas_del_tpv.sql": "fda0c48003b94fa235cd63db1d02ab22"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_erp10_cuadre_sociedad_asientos(uuid,date,date)",
+   "public.conta_erp10_cuadre_sociedad_emitidas(uuid,date,date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

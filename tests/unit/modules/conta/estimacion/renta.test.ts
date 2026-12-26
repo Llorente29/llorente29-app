@@ -45,7 +45,7 @@ function caso(ingresos: Anotacion[], gastos: Anotacion[], o: { regimen?: Entrada
 describe('REN1 · grupos de ERP10 → casillas del modelo 100', () => {
   it('cada grupo que computa en el 130 tiene casilla (salvo el 28 en simplificada) y cada casilla su texto', () => {
     for (const c of [...Object.values(CASILLA_INGRESOS), ...Object.values(CASILLA_GASTOS), '0186']) expect(TEXTO_CASILLA[c], c).toBeTruthy()
-    expect(Object.keys(CASILLA_INGRESOS).sort()).toEqual(['01', '02', '03', '04', '05', '07', '08', '09'])
+    expect(Object.keys(CASILLA_INGRESOS).sort()).toEqual(['01', '02', '03', '04', '05', '06', '07', '08', '09'])
     expect(CASILLA_GASTOS['19']).toBe('0205') // COM1: el I.V.A. soportado que no se deduce computa, como en ERP10
     expect(Object.keys(CASILLA_GASTOS)).not.toContain('29')
   })

@@ -5,6 +5,8 @@
 //   · cuántas recibidas suman la base, y de las que no: en qué grupos van (códigos), a qué es igual cada grupo (la base, la cuota, el
 //     recargo, un trozo) y a qué la suma (base + I.V.A., + recargo, el total…), con su TipoFactura y sus marcas;
 //   · si vende con I.V.A. (emitidas con cuota) y el catálogo de grupos de gasto de ERP10: cuáles no computan (LEER_EMITIDAS=catalogo, solo eso).
+// VEN1 (26/12) · LEER_EMITIDAS=ventas: lo mismo de las EMITIDAS (en qué grupos van las que no suman la base) y el catálogo de grupos de ingresos:
+// los que no computan y el 06 «I.V.A. devengado».
 //   ERP10_PRUEBAS='{…}' LEER_EMPRESA=1522,1370 [LEER_EMITIDAS=catalogo] [EJERCICIOS=2025,2026] npx tsx scripts/conta/erp10/prueba-com1-99999.ts
 
 import { ClienteErp10 } from '../../../supabase/functions/_shared/erp10Cliente.ts'
@@ -13,6 +15,7 @@ const CODIGOS = String(process.env.LEER_EMPRESA ?? '').split(',').map((x) => x.t
 const EJS = String(process.env.EJERCICIOS || '2025,2026').split(',').map(Number).filter((x) => x >= 2000 && x <= 2100)
 /** LEER_EMITIDAS=catalogo: solo los grupos de gasto de cada empresa. */
 const SOLO_CATALOGO = process.env.LEER_EMITIDAS === 'catalogo'
+const VENTAS = process.env.LEER_EMITIDAS === 'ventas'
 /** La puerta (salida-segura.mjs) solo deja pasar claves y enteros. */
 const sal = (clave: string, valor: number) => console.log(`@@ ${clave.toLowerCase().replace(/[^a-z0-9_.]/g, '_')} ${Math.trunc(valor)}`)
 
@@ -38,6 +41,28 @@ for (const cod of CODIGOS) {
   const uno = (x: string, n = 1) => cuenta.set(x, (cuenta.get(x) ?? 0) + n)
   const fallo = (donde: string, e: unknown) => sal(`c${cod}.${donde}.fallo_http`, Number((e as { status?: number })?.status ?? 0))
   try { await l.asegurarToken() } catch (e) { fallo('abrir', e); continue }
+  if (VENTAS) {
+    try {
+      for (const g of await leer('/api/grupoingresos?$orderby=Clave')) {
+        const n = num(String(g.Clave ?? '').trim())
+        if (num(g.NoDeducible) || n === 6) for (const [x, v] of Object.entries(g)) if (typeof v === 'boolean' || typeof v === 'number') sal(`c${cod}.ing.g${n}.${x}`.slice(0, 48), num(v))
+        if (n === 6) sal(`c${cod}.ing.g6.habla_de_iva`, /iva|i\.v\.a/i.test(String(g.Descripcion ?? '')) ? 1 : 0)
+      }
+    } catch (e) { fallo('ingresos', e) }
+    for (const ej of EJS) try {
+      for (const f of await leer(`/api/facturasestimaciones/emitidas?$filter=${encodeURIComponent(`Ejercicio eq ${ej}`)}&$orderby=Numero`)) {
+        const base = suma(f, 'Base', 4), iva = suma(f, 'Cuota', 4), rec = suma(f, 'CuotaRecargo', 4)
+        const gs = [1, 2, 3, 4, 5].map((i) => ({ g: Math.trunc(num(f[i === 1 ? 'GrupoIngresos' : `GrupoIngresos${i}`])), imp: c(f[`ImporteIngreso${i}`]) })).filter((x) => x.g && x.imp)
+        const s = gs.reduce((a, x) => a + x.imp, 0)
+        const que = (x: number) => (x === base ? 'b' : x === iva + rec ? 'i' : x === base + iva + rec ? 't' : 'x')
+        const m = `c${cod}.y${ej}.v`
+        uno(`${m}.${iva + rec !== 0 ? 'con_iva' : 'sin_iva'}.${s === base ? 'suma_base' : s === base + iva + rec ? 'suma_biva' : s === 0 ? 'sin_grupos' : 'otra'}`)
+        if (s !== base || gs.some((x) => x.g === 6)) uno(`${m}.n${Math.trunc(num(f.Numero))}.${gs.map((x) => `${x.g}${que(x.imp)}`).join('_')}.tf${Math.trunc(num(f.TipoFactura))}`)
+      }
+    } catch (e) { fallo(`y${ej}`, e) }
+    for (const [x, n] of [...cuenta].sort()) sal(x, n)
+    continue
+  }
   // El catálogo de grupos de gasto: los campos que no son texto (si computa, casilla…), por código.
   try {
     const gs = await leer('/api/grupogastos')

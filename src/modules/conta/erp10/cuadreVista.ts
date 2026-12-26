@@ -91,7 +91,7 @@ export const GRAVEDAD: Record<number, { titulo: string; apoyo: string }> = {
 const CAMPOS: Record<string, string> = {
   solo_sumied: 'Está en Sumied y no en ERP10', solo_erp10: 'Está en ERP10 y no en Sumied', sin_numero: 'Sin número de ERP10',
   sin_clave_erp10: 'Sin clave de ERP10', base_total: 'Base total', cuota_total: 'Cuota total', tipo_factura: 'Tipo de factura', clave340: 'Clave 340',
-  recargo_eq: 'Marca de recargo de equivalencia', prorrata: 'Marca de prorrata del I.V.A.', criterio_caja: 'Marca de criterio de caja', gasto: 'Lo que va al gasto',
+  recargo_eq: 'Marca de recargo de equivalencia', prorrata: 'Marca de prorrata del I.V.A.', criterio_caja: 'Marca de criterio de caja', gasto: 'Lo que va al gasto', iva_gasto: 'I.V.A. que va al gasto', iva_ingreso: 'I.V.A. que cuenta como ingreso',
   fecha: 'Fecha', nif: 'NIF', factura: 'N.º de factura', grupo: 'Grupo', grupos: 'Grupos', suplido: 'Suplido', importe_grupos: 'Importe de los grupos',
   sin_asiento: 'Emitida sin su asiento validado en el libro', distinta: 'No coincide', sin_libro: 'Su asiento está en Sumied, pero no está en el libro de emitidas', sin_saber: 'En ERP10, sin saber si es emitida o recibida',
   solo_cegid: 'Está en la facturación de Cegid, y ni en ERP10 ni en Sumied', salto: 'Falta ese número: no está ni en Sumied ni en ERP10',
@@ -113,7 +113,7 @@ export function esImporte(campo: string, nivel: number): boolean {
   if (nivel === 2) return true
   // En lo que está a un solo lado, el valor es el total del documento.
   if (['solo_sumied', 'solo_erp10', 'sin_numero', 'sin_asiento', 'sin_libro', 'sin_saber'].includes(campo)) return true
-  return /(^|\.)(base|cuota|recargo|total|importe|suplido|importe_grupos)$|_total$/.test(campo) || campo === 'total'
+  return /(^|\.)(base|cuota|recargo|total|importe|suplido|importe_grupos|gasto|iva_gasto|iva_ingreso)$|_total$/.test(campo) || campo === 'total'
 }
 
 const EUROS = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR' })
@@ -191,7 +191,7 @@ export function fraseDeLaEmpresa(c: CuadreEmpresa): string {
 
 /** La frase de una fila de la vista del despacho. */
 export function fraseDeLaPasada(p: PasadaCuadre | null): string {
-  if (!p) return 'Todavía no se ha cuadrado: la primera pasada es esta noche.'
+  if (!p) return 'Todavía no se ha cuadrado: se cuadra por la noche, por turno.'
   if (p.estado === 'no_se_pudo') return `No se pudo cuadrar: ${p.motivo ?? 'sin motivo'}`
   if (esDeSociedad(p)) return fraseDelCuadre(p.recuentos, p.ejercicios)
   const d = documentosMirados(p.recuentos)

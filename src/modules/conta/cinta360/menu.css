@@ -45,7 +45,7 @@
 .m-marco .m-forma:hover { color: var(--m-tinta); }
 .m-marco .m-estrella { flex: none; display: grid; place-items: center; width: 32px; min-height: 32px; padding: 0; color: var(--c360-tinta-suave); opacity: 0; }
 .m-fila:hover .m-estrella, .m-estrella:focus-visible, .m-estrella[aria-pressed='true'] { opacity: 1; }
-.m-marco .m-estrella[aria-pressed='true'], .m-marco .m-fijar[aria-pressed='true'] svg, .m-favoritas svg { color: var(--m-oro); fill: currentColor; }
+.m-marco .m-estrella[aria-pressed='true'] svg, .m-marco .m-fijar[aria-pressed='true'] svg, .m-favoritas svg { color: var(--m-oro); fill: currentColor; }
 .m-faltan { color: var(--c360-tinta-suave); }
 .m-faltan summary { cursor: pointer; display: flex; align-items: center; gap: 8px; width: max-content; max-width: 100%; min-height: 36px; padding: 0 6px; border-radius: 8px; }
 .m-faltan summary::before { content: '+'; font-weight: 700; }
@@ -81,7 +81,8 @@
 .m-favoritas::-webkit-scrollbar, .m-abiertas::-webkit-scrollbar, .m-vecinas::-webkit-scrollbar { display: none; }
 .m-abiertas { background: var(--c360-cinta-fondo); }
 .m-abiertas > span { flex: none; display: flex; align-items: center; border-radius: 8px; white-space: nowrap; }
-.m-abiertas > span[data-actual] { background: var(--c360-papel); font-weight: 600; }
+.m-abiertas > b { flex: none; padding: 0 6px 0 4px; font-size: 13px; font-weight: 600; color: var(--c360-tinta-suave); }
+.m-abiertas > span:hover { background: var(--c360-papel); }
 .m-abiertas button { min-height: 32px; padding: 0 4px 0 11px; }
 .m-abiertas button + button { display: grid; place-items: center; min-width: 28px; padding: 0 6px 0 2px; color: var(--c360-tinta-suave); }
 .m-vecinas { scroll-padding: 0 56px 0 20px; background: var(--c360-papel); border-bottom: 1px solid var(--c360-borde); }
@@ -91,6 +92,9 @@
 .m-marco .m-vecinas > a[aria-current] { background: var(--c360-cinta-fondo); color: var(--c360-marca); font-weight: 600; }
 .m-marco .m-area { color: var(--c360-marca); font-weight: 600; margin-right: 6px; border: 1px solid var(--c360-borde); }
 .m-marco .m-vecinas > .m-fijar { position: sticky; right: 0; margin-left: auto; padding: 0 9px; box-shadow: 14px 0 0 6px var(--c360-papel); background: var(--c360-papel); color: var(--c360-tinta-suave); }
+
+/* Lo que la pantalla repetía de su sitio (las pestañas de Renta, en renta.css). */
+.m-marco[data-exacta] :is(.s-migas, .s-impuestos-migas) { display: none; }
 
 .m-aviso { position: fixed; left: 50%; bottom: 22px; z-index: 950; transform: translateX(-50%); max-width: 92vw; margin: 0; padding: 12px 18px; border-radius: 11px; background: #15241e; color: #fff; visibility: hidden; }
 .m-aviso[data-visible] { visibility: visible; }

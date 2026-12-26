@@ -1,0 +1,6 @@
+# CN6 · El cuadre de cada noche con ERP10, también con las ventas del TPV (Frango). Rama claude/project-thread-azc5lc.
+#
+#   1100  CAMBIA, con su respaldo, dos funciones que solo leen: para QBO, lo mismo que antes. No toca facturas ni asientos. Nada en el camino del pedido.
+#   (La 1000 ya está en producción: 26/12, #1755.)
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-azc5lc.sql
+supabase/migrations/20261226T1100_azc5lc_cn6_ventas_del_tpv.sql

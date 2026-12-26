@@ -24,7 +24,7 @@
 // Lo prueban tests/conta/cuadre/erp10Cuadre.test.ts (datos inventados).
 
 import { numeroCorto } from './erp10Estimacion.ts'
-import { fechaIso, grupoDeAnulada, grupoSumied, gruposRepartidos, sinIvaAlGasto, sinSuplidoQueNoComputa, sinSuplidoRecibida, suplidoDeErp10 } from './erp10EstimacionTraer.ts'
+import { fechaIso, grupoDeAnulada, grupoSumied, gruposRepartidos, sinIvaAlGasto, sinIvaEnIngresos, sinSuplidoQueNoComputa, sinSuplidoRecibida, suplidoDeErp10 } from './erp10EstimacionTraer.ts'
 
 export type LibroCuadre = 'emitida' | 'recibida' | 'otro_ingreso' | 'otro_gasto'
 export const LIBROS_CUADRE: readonly LibroCuadre[] = ['emitida', 'recibida', 'otro_ingreso', 'otro_gasto']
@@ -93,6 +93,8 @@ export interface DocCuadre {
   gasto?: number
   /** COM1 · Recibidas: la parte de `gasto` que es su I.V.A. (y recargo), en el grupo 19 de ERP10. No se deduce en el 303. Ausente = no lo lleva. */
   ivaGasto?: number
+  /** VEN1 · Emitidas: su I.V.A. (y recargo) cuando además cuenta como ingreso, en el grupo 06 de ERP10. El 303 lo declara igual. Ausente = no cuenta. */
+  ivaIngreso?: number
 }
 
 type Fila = Record<string, unknown>
@@ -146,19 +148,22 @@ export function deFilaErp10(libro: LibroCuadre, f: Fila): DocCuadre | null {
   // Los grupos: el principal con su importe y hasta cuatro más (ImporteIngreso1..5 / ImporteGasto1..5).
   const emitida = libro === 'emitida'
   const g = emitida ? 'GrupoIngresos' : 'GrupoGastos', imp = emitida ? 'ImporteIngreso' : 'ImporteGasto'
-  const todos = [
+  const deErp10 = [
     { g: grupoSumied(f[g]), imp: numero(f[`${imp}1`]) ?? 0 },
     ...[2, 3, 4, 5].map((i) => ({ g: grupoSumied(f[`${g}${i}`]), imp: numero(f[`${imp}${i}`]) ?? 0 })),
   ].filter((x) => x.g)
   // LOTE22 · El suplido de una recibida, fuera del reparto (como lo guarda el alta); el de una emitida, lo que sus grupos pasan de la base.
   const bases = tramos.reduce((s, t) => s + t.base, 0)
   const resto = cent(f.Total) - tramos.reduce((s, t) => s + t.base + t.cuota + t.recargo, 0) + cuotaRet
+  const cuotas = tramos.reduce((s, t) => s + t.cuota + t.recargo, 0)
+  // VEN1 · El I.V.A. de una emitida que cuenta como ingreso en el grupo 06, fuera del reparto y aparte (como lo guarda la traída).
+  const { grupos: todos, ivaIngreso } = emitida ? sinIvaEnIngresos(deErp10, bases, cuotas) : { grupos: deErp10, ivaIngreso: null }
   const sumaGrupos = todos.reduce((s, x) => s + cent(x.imp), 0)
   // DIF10 · El suplido de una emitida en un grupo que no computa, fuera del reparto (como lo guarda la traída).
   const fuera = sinSuplidoQueNoComputa(todos, bases)
   const suplido = emitida ? fuera.suplido ?? suplidoDeErp10(bases, sumaGrupos, resto) : null
   // COM1 · El I.V.A. que va al gasto en el grupo 19, fuera del reparto y aparte (como lo guarda la traída).
-  const alGasto = emitida ? { grupos: todos, ivaGasto: null } : sinIvaAlGasto(todos, bases, tramos.reduce((s, t) => s + t.cuota + t.recargo, 0))
+  const alGasto = emitida ? { grupos: todos, ivaGasto: null } : sinIvaAlGasto(todos, bases, cuotas)
   const { grupos, fueraDelGasto } = emitida ? { grupos: fuera.grupos, fueraDelGasto: 0 } : sinSuplidoRecibida(alGasto.grupos, bases, resto)
   // Un abono con sus grupos en positivo es la misma factura (así lo admite la traída); lo demás que no confirma el total, se dice.
   const descuadrados = emitida && suplido === null && sumaGrupos !== 0 && sumaGrupos !== -bases
@@ -177,7 +182,7 @@ export function deFilaErp10(libro: LibroCuadre, f: Fila): DocCuadre | null {
     ...(!emitida && (f.ProrrataIva === true || f.ProrrataIva === 1 || f.ProrrataIva === '1') ? { prorrata: true } : {}),
     ...(!emitida && (f.CriterioCaja === true || f.CriterioCaja === 1 || f.CriterioCaja === '1') ? { criterioCaja: true } : {}),
     ...(!emitida ? gastoDe(tramos, fueraDelGasto !== 0 ? grupos : todos) : {}),
-    ...(alGasto.ivaGasto !== null ? { ivaGasto: alGasto.ivaGasto } : {}),
+    ...(alGasto.ivaGasto !== null ? { ivaGasto: alGasto.ivaGasto } : {}), ...(ivaIngreso !== null ? { ivaIngreso } : {}),
     ...(suplido !== null ? { suplido } : {}), ...(emitida && fuera.suplido !== null ? { suplidoNoComputa: true as const } : {}), ...(descuadrados ? { gruposDescuadrados: sumaGrupos } : {}),
   }
 }
@@ -339,6 +344,7 @@ function aplanar(d: DocCuadre): Map<string, string | null> {
   // REQ3 · La marca de recargo y lo que va al gasto (solo recibidas): una diferencia aquí cambia el 303 o el 130.
   // PRO1 · Y la de prorrata. CAJ1 · Y la de criterio de caja.
   if (d.libro === 'recibida') { m.set('recargo_eq', d.recargoEq ? '1' : '0'); m.set('prorrata', d.prorrata ? '1' : '0'); m.set('criterio_caja', d.criterioCaja ? '1' : '0'); m.set('gasto', n(d.gasto ?? null)); m.set('iva_gasto', n(d.ivaGasto ?? null)) }
+  if (d.libro === 'emitida') m.set('iva_ingreso', n(d.ivaIngreso ?? null))   // VEN1
   m.set('retencion.base', n(d.retencion?.base ?? 0))
   m.set('retencion.pct', n(d.retencion?.pct ?? 0))
   m.set('retencion.cuota', n(d.retencion?.cuota ?? 0))

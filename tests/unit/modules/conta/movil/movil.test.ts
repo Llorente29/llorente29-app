@@ -7,24 +7,20 @@ import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { conSumiedMovil } from '@/modules/conta/movil/interruptor'
 
-const base = { barra: false, cinta: false, movil: true, pedida: null }
+const base = { cinta: false, movil: true }
 
 describe('conSumiedMovil', () => {
-  it('sin barra ni cinta, el móvil de siempre', () => {
+  it('sin la cinta, el móvil de siempre', () => {
     expect(conSumiedMovil(base)).toBe(false)
   })
-  it('con la barra o con la cinta, en el móvil, Hoy y la Bandeja de móvil', () => {
-    expect(conSumiedMovil({ ...base, barra: true })).toBe(true)
+  it('con la cinta, en el móvil, Hoy y la Bandeja de móvil', () => {
     expect(conSumiedMovil({ ...base, cinta: true })).toBe(true)
   })
-  it('en el ordenador, nunca (allí mandan la barra y la cinta)', () => {
-    expect(conSumiedMovil({ ...base, barra: true, cinta: true, movil: false })).toBe(false)
+  it('en el ordenador, nunca (allí manda la cinta)', () => {
+    expect(conSumiedMovil({ ...base, cinta: true, movil: false })).toBe(false)
   })
   it('mientras no se sabe (null), lo de siempre', () => {
-    expect(conSumiedMovil({ ...base, barra: null, cinta: null })).toBe(false)
-  })
-  it('con ?piel=siempre, lo de siempre para comparar', () => {
-    expect(conSumiedMovil({ ...base, barra: true, pedida: 'siempre' })).toBe(false)
+    expect(conSumiedMovil({ ...base, cinta: null })).toBe(false)
   })
 })
 
@@ -36,7 +32,7 @@ describe('las rutas', () => {
   })
   it('la Bandeja se abre en el móvil antes de mandar a la puerta', () => {
     const i = bandeja.indexOf('if (movil) return')
-    const j = bandeja.indexOf("if (piel !== 'barra' && cinta !== 'cinta') return <CuandoSeSepaLaPiel><Navigate")
+    const j = bandeja.indexOf("if (cinta !== 'cinta') return <CuandoSeSepaLaPiel><Navigate")
     expect(i).toBeGreaterThan(0)
     expect(j).toBeGreaterThan(i)
   })

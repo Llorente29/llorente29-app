@@ -51,7 +51,7 @@ import AsientoPage from '@/modules/conta/libro/AsientoPage'
 import NuevoAsientoPage from '@/modules/conta/libro/NuevoAsientoPage'
 import { AsientoSegun } from '@/modules/conta/nucleo/asiento/AsientoSegun'
 import { LibroDelDiarioSegun } from '@/modules/conta/nucleo/asiento/LibroDelDiarioSegun'
-import { ComoEnElNucleo } from '@/modules/conta/barra/NucleoEnBarra'
+import { ComoEnElNucleo } from '@/modules/conta/cinta360/NucleoEnCinta'
 import ComprasPage from '@/modules/conta/compras/ComprasPage'
 import LiquidacionPage from '@/modules/conta/compras/LiquidacionPage'
 import ComoTeFacturaPage from '@/modules/conta/compras/ComoTeFacturaPage'
@@ -98,11 +98,11 @@ import Ue349Page from '@/modules/conta/impuestos/Ue349Page'
 import AceptarAsesoriaPage from '@/modules/conta/impuestos/AceptarAsesoriaPage'
 import { ClienteTrimestre } from '@/modules/conta/impuestos/despacho/ClienteTrimestre'
 import InicioPage from '@/modules/conta/inicio/InicioPage'
-// Paso 2 de Sumied (20/12) · Hoy del despacho, solo con la barra clara (sumied_barra).
+// Paso 2 de Sumied (20/12) · Hoy del despacho, con la cinta o el menú nuevo.
 import HoyDespacho from '@/modules/conta/hoy/HoyDespacho'
 import HoyMovil from '@/modules/conta/hoy/HoyMovil'
 import { FichasMovil, SegunMovil } from '@/modules/conta/movil/SegunMovil'
-// Paso 3 de Sumied (20/12) · La Bandeja única, solo con la barra clara (sin ella, lleva a Inicio › Documentos).
+// Paso 3 de Sumied (20/12) · La Bandeja única, solo con la cinta o el menú nuevo (sin ellos, lleva a Inicio › Documentos).
 import BandejaPage from '@/modules/conta/bandeja/BandejaPage'
 // Sumied (21/12) · De una empresa de contabilidad a la ficha del cliente, que es la del CRM.
 import AbrirFichaCliente from '@/modules/conta/fichaCliente/AbrirFichaCliente'
@@ -199,11 +199,11 @@ export const contaModule: ModuleDefinition = {
     // C06 · Inicio («Estilo nuevo · Inicio»): la portada del producto vendido solo.
     // Paso 2 de Sumied (20/12) · Con `sumied_cinta` encendido en la cuenta (y en el ordenador), el Inicio con la piel de la
     // cinta (cinta360/); si no, el de siempre, tal cual.
-    // Sumied (21/12) · Con la cinta, el Inicio es Hoy del despacho (lo hecho y lo que espera tu sí), como con la barra clara;
+    // Sumied (21/12) · Con la cinta, el Inicio es Hoy del despacho (lo hecho y lo que espera tu sí), no el resumen;
     // el resumen de la cinta, en Inicio › Resumen. Sin la cinta, ese botón no existe y la dirección lleva al Inicio.
-    // Sumied (21/12) · En el móvil, donde la barra y la cinta se apagan, con cualquiera de las dos en la cuenta: Hoy de móvil
-    // (hoy/HoyMovil.tsx, movil/SegunMovil.tsx). Sin ninguna, el Inicio de siempre del móvil, tal cual.
-    { path: CONTA.rutas.inicio, element: <SegunMovil movil={enMarco(<FichasMovil><HoyMovil /></FichasMovil>, '¿Cuánto llevo gastado en luz?')}>{enMarco(<SegunCinta hoy={<InicioPage />} cinta={<HoyDespacho />} barra={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')}</SegunMovil> },
+    // Sumied (21/12) · En el móvil, donde la cinta se apaga, si la cuenta la tiene: Hoy de móvil
+    // (hoy/HoyMovil.tsx, movil/SegunMovil.tsx). Sin ella, el Inicio de siempre del móvil, tal cual.
+    { path: CONTA.rutas.inicio, element: <SegunMovil movil={enMarco(<FichasMovil><HoyMovil /></FichasMovil>, '¿Cuánto llevo gastado en luz?')}>{enMarco(<SegunCinta hoy={<InicioPage />} cinta={<HoyDespacho />} />, '¿Cuánto llevo gastado en luz?')}</SegunMovil> },
     { path: CONTA.rutas.resumenCinta, element: enMarco(<SegunCinta hoy={<CuandoSeSepaLaPiel><Navigate to={rutaConta(CONTA.rutas.inicio)} replace /></CuandoSeSepaLaPiel>} cinta={<InicioCinta />} />, '¿Cuánto llevo gastado en luz?') },
     // V02 · Inicio › Documentos: la puerta por la que entra todo (tablero 19).
     { path: CONTA.rutas.puerta, element: enMarco(<PuertaPage />, '¿Ha llegado la factura de la luz?') },

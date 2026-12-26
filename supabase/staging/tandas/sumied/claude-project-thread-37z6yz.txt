@@ -1,3 +1,3 @@
-# SUB1, segundo paso · la subida sola a Cegid, para todos los autónomos que cumplen (0900).
-supabase/migrations/20261225T0900_37z6yz_sub1_subida_para_todos.sql
-supabase/staging/sql/20261225_37z6yz_sub1_subida_para_todos_prueba.sql
+# RET3 · la retención sobre parte de la base (1000).
+supabase/migrations/20261226T1000_37z6yz_ret3_retencion_sobre_parte.sql
+supabase/staging/sql/20261226_37z6yz_ret3_retencion_sobre_parte_prueba.sql

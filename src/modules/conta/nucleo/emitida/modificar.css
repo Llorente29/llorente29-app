@@ -195,7 +195,7 @@
 .e8-corrige tfoot td { background: #FAFBFC; }
 .e8-al-emitir { display: inline-flex; gap: 6px; align-items: center; font-size: 12.5px; white-space: nowrap; color: var(--pl-tinta, #16202E); margin-right: 4px; }
 .e8-hacienda { margin-top: 10px; }
-/* 21/12 · Tableta y ventana estrecha (en la cinta o la barra clara): el documento, debajo de la ficha, y la barra en dos líneas. */
+/* 21/12 · Tableta y ventana estrecha (en la cinta): el documento, debajo de la ficha, y la barra en dos líneas. */
 @media (max-width: 1240px) {
   [data-nucleo-fuera='si'] .e8-cuerpo { grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; overflow: auto; }
   [data-nucleo-fuera='si'] .e8-izq { overflow-x: auto; overflow-y: visible; padding-inline: 4px; }

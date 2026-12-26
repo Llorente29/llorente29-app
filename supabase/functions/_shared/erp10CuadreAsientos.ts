@@ -38,6 +38,8 @@ export interface AsientoSumied {
   deshace: string | null
   /** Su factura en Sumied (emitida o recibida). */
   facturaId: string | null
+  /** CN6 · Las ventas de un día del TPV, o su cobro: aquí van a clientes de contado, y en ERP10 a la cuenta de cada cliente con NIF. */
+  delTpv?: boolean
   emitidaEn: string | null; entroEn: string | null
   lineas: LineaNeta[]
 }
@@ -135,6 +137,9 @@ export function enQueDifierenAsientos(s: Pick<AsientoSumied, 'fecha' | 'lineas'>
   return out
 }
 
+/** CN6 · Las cuentas de clientes (430), juntas: en las ventas del TPV y su cobro, cada lado las reparte a su manera. */
+const clientesJuntos = (l: readonly LineaNeta[]) => netas(l.map(([c, v]): LineaNeta => [c.startsWith('430') ? '430' : c, v]))
+
 const TOPE = 8
 const enTexto = (xs: { que: string; v: string }[]) => xs.slice(0, TOPE).map((x) => `${x.que}: ${x.v}`).join(' · ') + (xs.length > TOPE ? ` · y ${xs.length - TOPE} más` : '')
 
@@ -153,7 +158,7 @@ export function cuadrarAsientos(e: Emparejado, dichas: readonly CuadreSociedad['
   // El asiento de una factura que también es igual no se suma a «asientos más»: ya está en las facturas.
   const conFactura = new Set(e.trozos.flatMap((t) => [...t.emitidas, ...(t.recibidas ?? []), ...t.sinSaber]).map(claveErp10))
   const mas = (k: string) => { n[k] = (n[k] ?? 0) + 1 }
-  const yaDicho = (claves: readonly string[], factura: string | null) => dichas.some((d) => claves.some((k) => d.claves.has(k)) || (factura !== null && d.facturas.has(factura)))
+  const yaDicho = (claves: readonly string[], factura: string | null, asiento?: string) => dichas.some((d) => claves.some((k) => d.claves.has(k)) || (factura !== null && d.facturas.has(factura)) || (asiento !== undefined && d.asientos.has(asiento)))
   const saldos = new Map<string, { sumied: number; erp10: number; por: { de: string; v: number }[] }>()
   const saldo = (fecha: string, cuenta: string) => {
     const k = `${fecha.slice(0, 4)}|${cuenta}`
@@ -178,12 +183,16 @@ export function cuadrarAsientos(e: Emparejado, dichas: readonly CuadreSociedad['
     mas(`${libro}.sumied`); mas(`${libro}.erp10`)
     for (const [c, v] of s.lineas) saldo(s.fecha, c).sumied += v
     for (const [c, v] of r.l) saldo(r.f, c).erp10 += v
-    const d = enQueDifierenAsientos(s, r)
+    let d = enQueDifierenAsientos(s, r)
+    if (d.length && s.delTpv && !enQueDifierenAsientos({ ...s, lineas: clientesJuntos(s.lineas) }, { ...r, l: clientesJuntos(r.l) }).length) {
+      for (const x of d) if (x.dif) saldo(s.fecha, x.cuenta!).por.push({ de: docs.map(corta).join(' y '), v: x.dif })
+      d = []
+    }
     if (!d.length) { mas(`${libro}.${libro === 'asiento' && (s.facturaId !== null || docs.some((k) => conFactura.has(k))) ? 'iguales_factura' : 'iguales'}`); continue }
     const de = docs.map(corta).join(' y ')
     if (s.fecha.slice(0, 4) === r.f.slice(0, 4)) for (const x of d) { if (x.dif) saldo(s.fecha, x.cuenta!).por.push({ de, v: x.dif }) }
     else { for (const [c, v] of s.lineas) saldo(s.fecha, c).por.push({ de, v }); for (const [c, v] of r.l) saldo(r.f, c).por.push({ de, v: -v }) }
-    if (yaDicho([...s.claves, ...docs], s.facturaId)) { mas(`${libro}.dichos_sumied`); mas(`${libro}.dichos_erp10`); continue }
+    if (yaDicho([...s.claves, ...docs], s.facturaId, s.id)) { mas(`${libro}.dichos_sumied`); mas(`${libro}.dichos_erp10`); continue }
     poner(libro, 'distinta', docs[0], s.fecha, {
       numero: documento(docs[0]), origen: s.origen, doc_id: s.facturaId, factura: de, detalle: s.concepto || r.c, diferencia: importeDe(s.lineas) - importeDe(r.l),
       valor_sumied: enTexto(d.map((x) => ({ que: x.que, v: x.sumied }))), valor_erp10: enTexto(d.map((x) => ({ que: x.que, v: x.erp10 }))),
@@ -193,7 +202,7 @@ export function cuadrarAsientos(e: Emparejado, dichas: readonly CuadreSociedad['
     const libro = deDinero(s.lineas) ? 'cobro' : 'asiento'
     mas(`${libro}.sumied`)
     const importe = importeDe(s.lineas)
-    const dicho = yaDicho(s.claves, s.facturaId)
+    const dicho = yaDicho(s.claves, s.facturaId, s.id)
     // El de una factura en camino ya está contado con ella.
     if (acabaDeSalir(s, e.trozos)) { mas(s.facturaId !== null ? `${libro}.dichos_sumied` : `${libro}.en_camino`); continue }
     const porque = dicho ? undefined : frenados.get(s.id)
@@ -241,6 +250,7 @@ export function cuadrarAsientos(e: Emparejado, dichas: readonly CuadreSociedad['
 
 const m = (x: number) => String(x).replace(/\B(?=(\d{3})+(?!\d))/g, '.')
 const unir = (xs: string[]) => (xs.length < 2 ? xs.join('') : `${xs.slice(0, -1).join(', ')} y ${xs[xs.length - 1]}`)
+const fechaDe = (n: number) => `${String(n).slice(6, 8)}/${String(n).slice(4, 6)}/${String(n).slice(0, 4)}`
 const QUE = [['emitida', 'factura emitida', 'facturas emitidas'], ['recibida', 'recibida', 'recibidas'], ['cobro', 'cobro o pago', 'cobros y pagos'], ['asiento', 'asiento más', 'asientos más']] as const
 
 /**
@@ -256,6 +266,7 @@ export function fraseDelCuadre(r: Record<string, number>, ejercicios: readonly n
   const espera = x('cobro.esperan') + x('cobro.esperan_sin_asiento') + x('asiento.esperan')
   const cola = (espera ? ` ${m(espera)} ${espera === 1 ? 'espera' : 'esperan'} a pasar a ERP10, y se sabe por qué.` : '') + (camino ? ` ${m(camino)} en camino, recién ${camino === 1 ? 'hecho' : 'hechos'}.` : '')
     + (x('emitida.cegid_sin_leer') ? ' La facturación de Cegid no ha contestado: lo que falta en los dos lados se ha mirado en su última copia.' : '')
+    + (x('factura.antes') ? ` ${m(x('factura.antes'))} ${x('factura.antes') === 1 ? 'factura' : 'facturas'} de antes del ${fechaDe(x('factura.desde'))} se ${x('factura.antes') === 1 ? 'ha' : 'han'} comparado por su asiento: sus libros de IVA no están en Sumied.` : '')
   const total = x('diferencias')
   if (!total) return `Cuadra: ${lista('iguales') || 'nada que comparar'}${anios}, iguales al céntimo en Sumied y en ERP10${x('saldo.iguales') ? `, y el saldo de ${m(x('saldo.iguales'))} cuentas` : ''}.${cola}`
   const s = x('saldo.distintos')

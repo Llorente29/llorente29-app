@@ -155,12 +155,11 @@
 /* ── Paso 2 de Sumied (20/12) · Las fichas del sistema «El despacho que se hace solo» ─────────────
  * Lienzo aprobado por Julio el 20/12 (tablero Fundamentos). Son los MISMOS --s-* de arriba con
  * otros valores: todo lo que ya pinta con --s-* (piezas de diseno/, pantallas del esqueleto, marco)
- * los hereda a la vez, sin tocar cada módulo. Solo valen dentro de .s-despacho, que hoy pone
- * únicamente la barra clara (barra/MarcoBarra.tsx) detrás de `sumied_barra`, apagado de fábrica:
- * sin el interruptor, nada cambia.
+ * los hereda a la vez, sin tocar cada módulo. Solo valen dentro de .s-despacho, que ponen
+ * las pantallas de la cinta y del menú nuevo (cinta360/CuerpoCinta.tsx, bandeja/, movil/).
  * La especificidad (dos clases) gana a la de .cx/.cxm, que vuelven a declarar --s-* dentro.
  * Significado fijo: azul = acción / por aprobar · verde = hecho / ahorrado · ámbar = por mirar ·
- * rojo = vence (siempre con texto). Contraste medido en tests/unit/modules/conta/barra/barra.test.ts.
+ * rojo = vence (siempre con texto). Contraste medido en tests/unit/modules/conta/diseno/fichasSistema.test.ts.
  */
 .s-despacho, .s-despacho .cx, .s-despacho .cxm, .s-despacho .cx-colores {
   --s-tinta: #17191F;            /* ink */

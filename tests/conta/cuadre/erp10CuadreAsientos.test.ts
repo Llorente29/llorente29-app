@@ -161,4 +161,37 @@ describe('CN5b · la frase', () => {
       .toBe('Cuadra: 6.748 facturas emitidas, 780 recibidas, 8.152 cobros y pagos y 1 asiento más de 2026, iguales al céntimo en Sumied y en ERP10, y el saldo de 1.345 cuentas.')
     expect(fraseDelCuadre({ diferencias: 0, 'emitida.iguales': 2, 'emitida.diferencias': 0 })).toBe('Cuadra: 2 facturas emitidas iguales al céntimo en Sumied y en ERP10.')
   })
+
+  it('CN6 · la frase dice cuántas facturas se han mirado solo por su asiento', () => {
+    const c = cuadrar([s(1)], trozo([r(1)])).recuentos
+    expect(fraseDelCuadre(c)).not.toContain('de antes del')
+    expect(fraseDelCuadre({ ...c, 'factura.antes': 1934, 'factura.desde': 20261001 })).toContain(' 1.934 facturas de antes del 01/10/2026 se han comparado por su asiento: sus libros de IVA no están en Sumied.')
+    expect(fraseDelCuadre({ ...c, 'factura.antes': 1, 'factura.desde': 20261001 })).toContain(' 1 factura de antes del 01/10/2026 se ha comparado por su asiento')
+  })
+})
+
+describe('CN6 · las ventas del TPV y lo que no tiene ficha', () => {
+  const TPV: LineaNeta[] = [['43000001', -5000], ['57000000', 5000]]
+  const PARTIDO: LineaNeta[] = [['43000001', -3000], ['43000033', -2000], ['57000000', 5000]]
+  it('el cobro del día, repartido por cliente en ERP10, es igual; con otro importe, o si no es del TPV, no', () => {
+    const c = cuadrar([s(1, TPV, { delTpv: true })], trozo([r(1, PARTIDO)]))
+    expect([c.diferencias.length, c.recuentos['cobro.iguales']]).toEqual([0, 1])
+    // Las cuentas de cada cliente no quedan igual por sí solas: se ve en los saldos, y de qué asiento viene.
+    expect(c.saldos.map((x) => [x.cuenta, x.por])).toEqual([['43000001', '3/1: -20,00 €'], ['43000033', '3/1: 20,00 €']])
+    suma(c.recuentos)
+    expect(cuadrar([s(1, TPV)], trozo([r(1, PARTIDO)])).diferencias).toHaveLength(1)
+    expect(cuadrar([s(1, TPV, { delTpv: true })], trozo([r(1, [['43000001', -3000], ['43000033', -2001], ['57000000', 5001]])])).diferencias).toHaveLength(1)
+    expect(cuadrar([s(1, TPV, { delTpv: true })], trozo([r(1, PARTIDO, { f: '2026-12-02' })])).diferencias).toHaveLength(1)
+  })
+  it('una factura sin ficha que no está en ERP10 es UNA diferencia: no se repite por su asiento', () => {
+    const f: EmitidaSumied = {
+      factura: 'X-1', ejercicio: null, serie: null, documento: null, fecha: '2026-12-01', fechaFactura: '2026-12-01', nif: 'B00000000', tramos: [{ base: 10000, tipo: 21, cuota: 2100 }],
+      retencion: 0, total: 12100, facturaId: null, asientoId: 'e5', origen: 'sumied', emitidaEn: '2026-12-01T09:00:00Z', entroEn: null,
+    }
+    const lineas: LineaNeta[] = [['40000001', -12100], ['47200021', 2100], ['60000000', 10000]]
+    const t = trozo([]), cr = cuadrarFacturas('recibida', [f], t)
+    const ca = cuadrarAsientos(emparejarAsientos([s(5, lineas, { claves: [], entroEn: null })], t), [cr.dichas])
+    expect([cr.diferencias.length, ca.diferencias.length, ca.recuentos['asiento.dichos_sumied']]).toEqual([1, 0, 1])
+    suma(ca.recuentos)
+  })
 })

@@ -9,7 +9,7 @@
 // entonces el de la última recibida de ERP10 del mismo N.I.F. (5 o 7) y, sin ninguna, por el país (UE → 5; si no, 7). Lo demás, 1.
 
 import { todas, txt, type Fila } from './erp10LibroLeer.ts'
-import { claveRecibida, euros, porQueNoVaRecibida, tipoRetencionErp10, totalRecibida, type RecibidaLibro, type TipoRecibida } from './erp10RecibidaApi.ts'
+import { claveRecibida, euros, porQueNoVaRecibida, retencionSinMedir, tipoRetencionErp10, totalRecibida, type RecibidaLibro, type TipoRecibida } from './erp10RecibidaApi.ts'
 
 export type RecibidaPorSalir = RecibidaLibro & { actividadErp10: number | null; pdfRuta: string | null }
 export type RecibidaNoSale = { id: string; numero: string; porque: string }
@@ -144,9 +144,9 @@ export async function recibidasPorSalir(srv: any, accountId: string, companyId: 
     // REV2 y REV3 · El I.V.A. que no se deduce va en Cegid al grupo 19, aparte de la base; sale solo si el despacho lo tiene encendido.
     const alGasto = ivaAlGasto(f)
     if (alGasto && !alGastoSube) { noSalen.push({ id: String(f.id), numero, porque: AL_GASTO_NO_SALE }); continue }
-    // RET2b · Una retención que ERP10 aún no tiene medida (alquiler 19 %, 7 %…) se aparta aquí con su motivo: no frena a las demás.
+    // RET2b · Una retención que ERP10 aún no tiene medida (un 19 % que no es alquiler…) se aparta aquí con su motivo: no frena a las demás.
     const retPct = c(f.withholding_amount) ? Math.round(Math.abs(c(f.withholding_amount) / (c(f.withholding_base ?? f.tax_base_total) || 1)) * 10000) / 100 : 0
-    if (c(f.withholding_amount) && tipoRetencionErp10(retPct) == null) { noSalen.push({ id: String(f.id), numero, porque: `Lleva una retención del ${retPct} % que aún no está medida en ERP10: sale con el Excel, no por la API.` }); continue }
+    if (c(f.withholding_amount) && tipoRetencionErp10(retPct, String(g.grupo ?? '')) == null) { noSalen.push({ id: String(f.id), numero, porque: retencionSinMedir(retPct) }); continue }
     const { signo, menos } = signoDe(f)
     const ts = tramos.filter((t) => String(t.supplier_invoice_id) === String(f.id))
     const p = prov.get(String(f.supplier_id))
