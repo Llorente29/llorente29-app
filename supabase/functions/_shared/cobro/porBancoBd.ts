@@ -15,11 +15,15 @@
 // (conta_banco_cobro.paga_facturas). La versión del motor sube a k14f-1.
 //
 // CSF1 (24/12) · Sin propuesta cuando el nombre no coincide, y se lee quién paga en el banco en línea («texto · quien paga»). csf1-1.
+//
+// REP1 (26/12) · conta_banco_cobros_reparto trae lo que cada entrada ya paga (se queda: el reparto no se rehace cada noche) y el
+// cliente que una persona eligió en «Facturar el mes» («facturar»), que hasta hoy no llegaba aquí: el pago se facturaba a su
+// cliente y su recibo devuelto seguía como deuda. Lo decidido antes de REPARTO_DESDE no se aplica solo. rep1-1.
 
-import { casarExtracto, eurosTexto, RECARGO_CENT, type Casado, type ClienteBanco, type Decision, type EntradaBanco, type FacturaPrevia, type ReciboSinCobrar } from './porBanco.ts'
+import { casarExtracto, eurosTexto, RECARGO_CENT, REPARTO_DESDE, type Casado, type ClienteBanco, type Decision, type EntradaBanco, type FacturaPrevia, type ReciboSinCobrar, type Repartido } from './porBanco.ts'
 
 /** La versión del motor que queda en cada fila (conta_banco_cobro.motor). */
-export const MOTOR_COBROS = 'csf1-1'
+export const MOTOR_COBROS = 'rep1-1'
 
 type Rpc = <T>(nombre: string, args: Record<string, unknown>) => Promise<T>
 type Fila = Record<string, unknown>
@@ -51,6 +55,28 @@ export function aDatos(d: Fila | null | undefined): DatosCobros {
   }
 }
 
+export interface DatosReparto { repartidos: Map<string, Repartido>; decisiones: Map<string, Decision>
+  /** Las cuotas devueltas que una persona dijo que no se deben: ningún pago las paga. */
+  noDebidos: Set<string> }
+
+/**
+ * REP1 · Lo que devuelve conta_banco_cobros_reparto, con las decisiones de siempre delante. El cliente elegido en «Facturar el
+ * mes» cuenta como decisión si se eligió desde REPARTO_DESDE y no hay otra posterior en Bancos.
+ */
+export function aReparto(d: Fila | null | undefined, decisiones: ReadonlyMap<string, Decision>): DatosReparto {
+  const todas = new Map(decisiones)
+  for (const x of lista(d?.facturan)) {
+    const id = String(x.movement_id)
+    if (!x.party_id || String(x.el ?? '') < REPARTO_DESDE || (todas.has(id) && x.ultima !== true)) continue
+    todas.set(id, { partyId: String(x.party_id), facturar: { recargoCent: cent(x.recargo) } })
+  }
+  return {
+    repartidos: new Map(lista(d?.repartidos).map((x) => [String(x.movement_id), { partyId: String(x.party_id), gcIds: lista(x.recibos).map(String) }])),
+    decisiones: todas,
+    noDebidos: new Set(lista(d?.no_debidos).map(String)),
+  }
+}
+
 /** Las filas para conta_banco_cobros_guardar (los abonos de GoCardless no se guardan: sus cobros ya están en Sumied). */
 export function aFilas(casados: readonly Casado[]): Fila[] {
   return casados.filter((c) => c.estado !== 'gocardless').map((c) => ({
@@ -78,10 +104,13 @@ export async function casarCobrosDelBanco(rpc: Rpc, companyId: string): Promise<
   const bruto = await rpc<Fila>('conta_banco_cobros_datos', { p_company: companyId })
   if (!bruto?.aplica) return null
   const d = aDatos(bruto)
+  // REP1 · Si no se puede leer lo ya repartido, la pasada falla y no guarda nada: rehacerlo a ciegas cambiaría deudas.
+  const rep = aReparto(await rpc<Fila>('conta_banco_cobros_reparto', { p_company: companyId }), d.decisiones)
   // REC1 · El recargo por devuelto de la empresa (el de serie, 2,00 €, si la base no lo da).
   const recargoBd = await rpc<unknown>('conta_recargo_devuelto_cent', { p_company: companyId })
   const recargo = recargoBd == null || recargoBd === '' ? NaN : Number(recargoBd)
-  const casados = casarExtracto(d.entradas, d.clientes, d.recibos, d.decisiones, d.facturas, d.pagan, Number.isInteger(recargo) && recargo >= 0 ? recargo : RECARGO_CENT)
+  const casados = casarExtracto(d.entradas, d.clientes, d.recibos.filter((r) => !rep.noDebidos.has(r.gcId)), rep.decisiones, d.facturas, d.pagan,
+    Number.isInteger(recargo) && recargo >= 0 ? recargo : RECARGO_CENT, rep.repartidos)
   const resumen = aResumen(await rpc<Fila>('conta_banco_cobros_guardar', { p_company: companyId, p_filas: aFilas(casados), p_motor: MOTOR_COBROS }))
   await cruzarConOtrasEmpresas(rpc, companyId)
   return resumen

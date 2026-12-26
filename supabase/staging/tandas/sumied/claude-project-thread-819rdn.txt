@@ -1,0 +1,4 @@
+# rep1 · el reparto de los pagos del banco no se rehace, y las cuotas que no se deben; la prueba, detrás. Desde la rama, solo en ROLLBACK.
+supabase/migrations/20261226T1900_819rdn_rep1_reparto_no_se_rehace.sql
+supabase/migrations/20261226T1910_819rdn_rep1_deudas_pagadas.sql
+supabase/staging/sql/20261226_rep1_reparto_prueba.sql

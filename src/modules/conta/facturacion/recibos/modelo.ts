@@ -504,7 +504,7 @@ function debeDeLinea(porGc: ReadonlyMap<string, CuotaClasificada>, l: LineaBd): 
   return c ? debeDe(c) : num(l.cent)
 }
 
-const PAGADO_POR: Readonly<Record<string, string>> = { banco: 'banco', otra_via: 'otra vía', gocardless: 'GoCardless' }
+const PAGADO_POR: Readonly<Record<string, string>> = { banco: 'banco', otra_via: 'otra vía', gocardless: 'GoCardless', no_se_debe: 'el despacho (no se debe)' }
 
 /**
  * E9d · «Un único dato, estés donde estés» (Julio, 11/12). Los recibos del mes, con lo que se debe al momento (el motor de
@@ -796,7 +796,7 @@ function seguimientoDe(x: ReciboBd, lineas: readonly LineaBd[], porGc: Map<strin
   }
   for (const l of lineas.filter((y) => y.clase === 'devuelto' || y.clase === 'sin_cargo')) {
     const c = porGc.get(l.id)
-    if (c && c.situacion === 'pagado' && c.pagadoEl && !(c.pagadoPor === 'banco' && pagaElBanco.has(c.pagadoEl))) pasos.push({ el: c.pagadoEl, tipo: 'ok', que: 'Pagado', detalle: c.porque })
+    if (c && c.situacion === 'pagado' && c.pagadoEl && !(c.pagadoPor === 'banco' && pagaElBanco.has(c.pagadoEl))) pasos.push({ el: c.pagadoEl, tipo: 'ok', que: c.pagadoPor === 'no_se_debe' ? 'No se debe' : 'Pagado', detalle: c.porque })
   }
   for (const a of r.avisos.get(x.id) ?? []) pasos.push({ el: a.el, tipo: 'av', que: `Aviso ${a.n} enviado`, detalle: a.n === 1 ? 'Al correo de su ficha' : 'Al mismo correo' })
   for (const e of x.historial ?? []) {
