@@ -85,6 +85,7 @@ export async function puertosDelServidor(srv: Db, o: { accountId: string; compan
       facturasDelMes: (m) => c.cliente.facturasDelMes(m),
       altaFactura: (fd) => c.cliente.altaFactura(fd),
       facturaSuelta: (e, s, d) => c.cliente.facturaSuelta(e, s, d),
+      asientoSuelto: (e, s, d) => c.cliente.asientoSuelto(e, s, d),
       series: () => c.cliente.series(),
       subirDocumento: (d) => c.cliente.subirDocumento(d),
       apuntesDelMes: (m) => c.cliente.apuntesDelMes(m),
@@ -153,6 +154,8 @@ export async function rectificativaSinMirar(srv: Db, o: { accountId: string; com
  * A30 · La recibida con inversión del sujeto pasivo, igual: por la 477 de su asiento (el IVA autoliquidado). Una recibida que no
  * es ISP no lleva 477 (leerRecibida no la deja salir), y la intracomunitaria no sale por la conexión: la que está en ERP10 con
  * 477 es una ISP interior.
+ * FRC1 (26/12) · Igualada, también si Sumied leyó su asiento en ERP10 al entrar y es el suyo (asiento_visto_en). Si alguna salió con
+ * el asiento mal (por_mirar), no lo está hasta que se dé por igualado después de esa.
  */
 /** A30b · Desde cuándo vale la prueba de la ISP (la forma con ProrrataIva). */
 export const ISP_PRUEBA_DESDE = '2026-12-05T17:30:00Z'
@@ -172,16 +175,20 @@ export async function subclaseProbada(db: Db, o: { accountId: string; companyId:
   const { data: ls, error: e1 } = await q.limit(5000)
   if (e1) throw new Error(`no se ha podido leer qué recibidas ${marca.que}: ${e1.message}`)
   const ids = [...new Set(((ls ?? []) as { entry_id: string }[]).map((l) => l.entry_id))]
-  let primera: string | null = null
+  let primera: string | null = null, mala: string | null = null, vista = false
   for (let i = 0; i < ids.length; i += 100) {
-    const { data, error } = await db.from('conta_erp10_envio').select('creado_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
-      .eq('clase', 'recibida').eq('estado', 'en_erp10').in('entry_id', ids.slice(i, i + 100)).gte('creado_en', marca.desde ?? '1970-01-01T00:00:00Z').order('creado_en', { ascending: true }).limit(1)
+    const { data, error } = await db.from('conta_erp10_envio').select('creado_en, por_mirar, asiento_visto_en').eq('company_id', o.companyId).eq('account_id', o.accountId)
+      .eq('clase', 'recibida').eq('estado', 'en_erp10').in('entry_id', ids.slice(i, i + 100)).gte('creado_en', marca.desde ?? '1970-01-01T00:00:00Z').order('creado_en', { ascending: true }).limit(100)
     if (error) throw new Error(`no se ha podido leer lo que ya ha salido a ERP10: ${error.message}`)
-    const c = ((data ?? []) as { creado_en: string }[])[0]?.creado_en ?? null
-    if (c && (!primera || c < primera)) primera = c
+    for (const x of (data ?? []) as { creado_en: string; por_mirar?: string | null; asiento_visto_en?: string | null }[]) {
+      if (!primera || x.creado_en < primera) primera = x.creado_en
+      if (x.por_mirar && (!mala || x.creado_en > mala)) mala = x.creado_en
+      if (x.asiento_visto_en) vista = true
+    }
   }
   if (!primera) return { primera: null, igualada: false }
-  const { data: ig, error: e2 } = await db.from('conta_erp10_igualado').select('id').eq('company_id', o.companyId).eq('account_id', o.accountId).gt('igualado_en', primera).limit(1)
+  if (vista && !mala) return { primera, igualada: true }
+  const { data: ig, error: e2 } = await db.from('conta_erp10_igualado').select('id').eq('company_id', o.companyId).eq('account_id', o.accountId).gt('igualado_en', mala ?? primera).limit(1)
   if (e2) throw new Error(`no se ha podido leer el paso 3: ${e2.message}`)
   return { primera, igualada: ((ig ?? []) as unknown[]).length > 0 }
 }

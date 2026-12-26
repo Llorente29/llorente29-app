@@ -579,6 +579,14 @@ export class ClienteErp10 {
     const f = (Array.isArray(r.json) ? r.json[0] : r.json) as Record<string, unknown> | null | undefined
     return f && Number(f.Documento) === documento ? f : null
   }
+  /** FRC1 · El asiento del diario por su número (el que ERP10 hace de una factura); null si no lo da. */
+  async asientoSuelto(ejercicio: string, serie: string, documento: number): Promise<Apunte | null> {
+    const r = await this.get<unknown>(`/api/apuntes/asiento/${encodeURIComponent(ejercicio)}/${encodeURIComponent(serie)}/${documento}`, 15_000)
+    if (r.status !== 200) return null
+    const j = r.json as Record<string, unknown> | unknown[] | null
+    const a = (Array.isArray(j) ? j[0] : Array.isArray(j?.Datos) ? j.Datos[0] : j) as Apunte | null | undefined
+    return a && Number(a.Documento) === documento ? a : null
+  }
   /** X10d · Da de alta un asiento (ApunteSimplificado); devuelve el que ERP10 guarda, con su Documento. */
   async altaApunte(ap: Record<string, unknown>): Promise<Record<string, unknown>> {
     await this.asegurarToken()

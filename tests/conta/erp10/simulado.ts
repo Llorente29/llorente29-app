@@ -40,6 +40,9 @@ export type EmpresaSimulada = {
   ignoraSerie?: string
   /** X38 · La cuenta de la retención que pone ERP10 en el asiento de una emitida (la de su tipo). */
   retencionCuenta?: string
+  /** FRC1 · ERP10 no pone la retención en el asiento de una recibida (la deja en el proveedor), o no da ningún asiento por su número. */
+  sinRetencionEnElAsiento?: boolean
+  sinAsientoPorNumero?: boolean
   /** X38 · El nombre de la empresa que da /api/parametros. */
   nombre?: string
 }
@@ -82,6 +85,7 @@ export function erp10Simulado(o: { empresas: Record<string, EmpresaSimulada>; cl
       return r(200, pagina(e.series.map((Codigo) => ({ Codigo, Descripcion: `Serie ${Codigo}` })), u))
     }
     const porAsiento = /^\/api\/(facturas\/factura|apuntes\/asiento)\/(\d{4})\/([^/]+)\/(\d+)$/.exec(u.pathname)
+    if (porAsiento?.[1] === 'apuntes/asiento' && e.sinAsientoPorNumero) return r(404, { Message: 'No encontrado (inventado)' })
     if (porAsiento && metodo === 'GET') {
       const [, que, , serie, doc] = porAsiento
       const x = que === 'facturas/factura'
@@ -162,7 +166,10 @@ export function erp10Simulado(o: { empresas: Record<string, EmpresaSimulada>; cl
       ] : [
         ...apuntes.map((a) => ({ Cuenta: a.Cuenta, Debe: a.Importe, Haber: 0 })),
         ...(cuotas ? [{ Cuenta: '47200000', Debe: cuotas, Haber: 0 }] : []),
-        { Cuenta: String(b.CuentaCliente), Debe: 0, Haber: Number(b.TotalFactura) },
+        // FRC1 · La retención de una recibida, en la subcuenta de su tipo (A28), y la 477 de una ISP con ProrrataIva (A30b).
+        ...(ret && !e.sinRetencionEnElAsiento ? [{ Cuenta: ({ 1: '47510015', 5: '47510001' } as Record<number, string>)[Number(b.TipoRetencion)] ?? '47510000', Debe: 0, Haber: ret }] : []),
+        ...(Number(b.TipoFactura) === 6 && b.ProrrataIva ? [{ Cuenta: '47700021', Debe: 0, Haber: cuotas }] : []),
+        { Cuenta: String(b.CuentaCliente), Debe: 0, Haber: Number(b.TotalFactura) + (e.sinRetencionEnElAsiento ? ret : 0) },
       ] })
       return r(200, f)
     }

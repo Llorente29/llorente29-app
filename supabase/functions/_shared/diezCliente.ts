@@ -158,6 +158,8 @@ type Paginada<T> = { Datos: T[]; ResultadosTotales?: number; PaginaActual?: numb
 // nombre que en Folvy), antes de enviar el asiento que la usa.
 // C04b R14: y el documento (PDF) de una factura ya dada de alta (facturas/upload, DatosDocumento).
 const ESCRITURAS: Record<string, 'POST'> = { '/api/apuntes/add': 'POST', '/api/facturas/add': 'POST', '/api/subcuentas/add': 'POST', '/api/facturas/upload': 'POST' }
+/** FRC1 (26/12) · Cambiar un asiento que ya está (PUT): sin probar en una sociedad. Solo en la base de pruebas, aunque se pida escribir en real. */
+const SOLO_EN_PRUEBAS: Record<string, 'PUT'> = { '/api/apuntes/update': 'PUT' }
 
 const espera = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const esLocal = (b: string) => /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(b)
@@ -245,11 +247,13 @@ export class ClienteDiez {
   }
 
   // ── Hablar ───────────────────────────────────────────────────────────────────
-  private async llamar(metodo: 'GET' | 'POST', ruta: string, cuerpo?: unknown, form?: Record<string, string>): Promise<{ status: number; json: unknown }> {
+  private async llamar(metodo: 'GET' | 'POST' | 'PUT', ruta: string, cuerpo?: unknown, form?: Record<string, string>): Promise<{ status: number; json: unknown }> {
     const camino = ruta.split('?')[0]
     const esEntrar = metodo === 'POST' && camino === '/token'
     if (metodo !== 'GET' && !esEntrar) {
-      if (ESCRITURAS[camino] !== metodo) throw new FrenoDiez(`${metodo} ${camino} no está en la lista de escrituras`)
+      if (SOLO_EN_PRUEBAS[camino] === metodo) {
+        if (this.nombreBd !== BASE_PRUEBAS) throw new FrenoDiez(`${metodo} ${camino} solo en ${BASE_PRUEBAS}: no está probado en una real`)
+      } else if (ESCRITURAS[camino] !== metodo) throw new FrenoDiez(`${metodo} ${camino} no está en la lista de escrituras`)
       if (!this.cfg.escribir) throw new FrenoDiez(`escribir en Diez no está pedido (${camino})`)
       // Toda base que no es la de pruebas es real: C0008 y la registrada de otra empresa (C06).
       if (this.nombreBd !== BASE_PRUEBAS && !this.cfg.escribirEnReal) throw new FrenoDiez(`escribir en ${this.nombreBd} exige escribirEnReal; primero ${BASE_PRUEBAS}`)
@@ -489,6 +493,12 @@ export class ClienteDiez {
     const c = this.cache.meses.get(mes)
     if (c) c.filas = [...c.filas, { ...a, ...(creado ?? {}), Detalles: (creado as Apunte | null)?.Detalles ?? a.Detalles } as Apunte]
     return creado
+  }
+  /** FRC1 · Cambia un asiento que ya está, por su número. Solo en la base de pruebas (SOLO_EN_PRUEBAS). Los apuntes del mes se vuelven a leer. */
+  async corregirAsiento(a: ApunteSimplificado & { Documento: number }): Promise<{ status: number; json: unknown }> {
+    const r = await this.llamar('PUT', '/api/apuntes/update', conTextosDiez(a))
+    this.cache.meses.delete(String(a.Fecha).slice(0, 6))
+    return r
   }
   /** Alta de una subcuenta (SubCuentaCompleta: Codigo y Descripcion, las dos obligatorias). */
   async crearSubcuenta(sc: { Codigo: string; Descripcion: string }): Promise<unknown> {
