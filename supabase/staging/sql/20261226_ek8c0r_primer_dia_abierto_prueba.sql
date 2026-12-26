@@ -3,6 +3,7 @@
 -- SOLO STAGING. Prueba de 20261226T1410 (ek8c0r), que el ensayo pone delante en la misma sesión. En una transacción con ROLLBACK: staging no cambia.
 -- conta_primer_dia_abierto da lo mismo que la de antes (la del respaldo, con otro nombre) en hasta 16 empresas con ejercicio y 9 fechas de cada una: al
 -- empezar, en medio y al final de sus ejercicios, y fuera de ellos; con lo importado cortando el ejercicio, y sin fecha.
+-- sin usuario: se comparan las dos funciones sobre las mismas filas; quién ve qué lo prueba 20261226_ek8c0r_permiso_una_vez_prueba.sql.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
@@ -38,5 +39,9 @@ do $$ begin
 exception when others then raise exception 'PRUEBA DIA: no he podido poner el corte: %', sqlerrm;
 end $$;
 select pg_temp.comparar('con el corte de lo importado en medio') as con_dia;
-do $$ begin raise notice 'PRUEBA DIA: bien. Da lo mismo que la de antes.'; end $$;
+-- La vuelta atrás la deja como estaba (_restaurar_funcion compara la huella y falla si no).
+\i supabase/vuelta-atras/20261226T1410_ek8c0r_primer_dia_abierto_para_al_encontrarlo.down.sql
+do $$ begin
+  raise notice 'PRUEBA DIA: bien. Da lo mismo que la de antes, y la vuelta atrás la deja como estaba.';
+end $$;
 rollback;
