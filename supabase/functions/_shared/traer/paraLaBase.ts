@@ -130,6 +130,20 @@ function apuntesDe(a: Asiento, f: Factura | null, libro: 'recibidas' | 'expedida
   return out
 }
 
+/**
+ * La serie de una emitida, en lo que Sumied guarda (10 letras, cifras o guiones). La base mete en la serie «ERP10» toda la que no cabe, y entonces dos facturas
+ * distintas con el mismo final chocan: 102026534236240A001 y 102026534283940A001 salían las dos como «ERP10-1» y la segunda no entraba. La que no cabe va con sus
+ * 5 últimas letras y una huella de la serie entera (6240A-1F3C): distinta para cada serie y siempre la misma para la misma. El número de verdad no cambia (`numero`).
+ */
+export function serieQueCabe(serie: string | null): string | null {
+  const limpia = (serie ?? '').replace(/[^A-Za-z0-9-]/g, '').toUpperCase()
+  if (limpia.length <= 10) return serie
+  let h = 0x811c9dc5
+  for (let i = 0; i < limpia.length; i++) h = Math.imul(h ^ limpia.charCodeAt(i), 0x01000193) >>> 0
+  const huella = ((h >>> 16) ^ (h & 0xffff)).toString(16).toUpperCase().padStart(4, '0')
+  return `${limpia.slice(-5).replace(/^-+/, '')}-${huella}`.replace(/^-/, '')
+}
+
 /** Lo leído, para la base. `carga` es lo que devuelve leerCarga. */
 export function paraLaBase(carga: CargaParaLaBase, programa = 'erp10'): DatosDeLaCarga {
   const casada = new Map<string, { f: Factura; libro: 'recibidas' | 'expedidas' }>()
@@ -152,7 +166,7 @@ export function paraLaBase(carga: CargaParaLaBase, programa = 'erp10'): DatosDeL
   for (const [libro, l] of [['recibidas', carga.recibidas], ['expedidas', carga.expedidas]] as const) {
     for (const f of l?.facturas ?? []) {
       facturas.push({
-        libro, numero: f.numero, serie: f.serie, numeroSolo: f.numeroSolo, fecha: f.expedicion, operacion: f.operacion, periodo: f.periodo,
+        libro, numero: f.numero, serie: serieQueCabe(f.serie), numeroSolo: f.numeroSolo, fecha: f.expedicion, operacion: f.operacion, periodo: f.periodo,
         ejercicio: f.ejercicio, nif: f.nif, nombre: f.nombre, tramos: f.tramos, base: f.base, cuota: f.cuota, total: f.total, retencion: f.retencion,
         asiento: asientoDe.get(f) ?? null,
         pendiente: f.nif && conSaldo.has(f.nif) && carga.diario ? (pendienteDe.get(`${f.nif}|${f.numero}|${f.expedicion}`) ?? 0) : null,

@@ -1,0 +1,4 @@
+# SOC4 · Las cuatro emitidas de la 1502 que no entraron al darla de alta. Rama claude/project-thread-d5szpu. Se ensaya y se aplica desde main, antes de fusionar.
+#   1300  AÑADE cuatro facturas emitidas, atadas a su asiento, y quita su aviso del alta. AUTORIZO con su nombre. Ni un asiento, ni un saldo. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
+supabase/migrations/20261226T1300_d5szpu_soc4_cuatro_emitidas_1502.sql

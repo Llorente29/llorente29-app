@@ -1,0 +1,9 @@
+{
+ "_que": "SOC4 · las cuatro emitidas de la 1502. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T09:40Z",
+ "tanda": { "supabase/migrations/20261226T1300_d5szpu_soc4_cuatro_emitidas_1502.sql": "16d10d97e57c87af1189f7ade9433032" },
+ "contexto": {
+  "tablas": ["public.company", "public.conta_alta_sociedad", "public.customer_invoice", "public.import_run", "public.journal_entry"],
+  "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": []
+ }
+}

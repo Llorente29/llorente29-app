@@ -1,0 +1,3 @@
+# SOC4 · las cuatro emitidas de la 1502, fuera, y su aviso, como lo dejó el alta.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
+supabase/vuelta-atras/20261226T1300_d5szpu_soc4_cuatro_emitidas_1502.down.sql

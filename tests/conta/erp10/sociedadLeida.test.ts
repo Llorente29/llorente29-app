@@ -3,6 +3,7 @@
 
 import { describe, expect, it } from 'vitest'
 import { esApertura, esCierre, SociedadPreparada, type SociedadLeida } from '../../../supabase/functions/_shared/traer/sociedad'
+import { serieQueCabe } from '../../../supabase/functions/_shared/traer/paraLaBase'
 import type { ApunteT, FacturaT, SubcuentaT } from '../../../supabase/functions/_shared/erp10Traer'
 
 const cuenta = (codigo: string, nif = ''): SubcuentaT => ({ codigo, nombre: `INVENTADA ${codigo}`, nombreComercial: '', nif, direccion: '', codigoPostal: '', poblacion: '', provincia: '', pais: '' })
@@ -42,6 +43,22 @@ describe('a qué carga va cada factura', () => {
     const s = sociedad([compra(1, 20260310), compra(2, 20260310)], [factura('2', 1, 20260310, 10000), factura('2', 2, 20260310, 10000, { tramos: [{ base: 5000, tipo: 10, cuota: 500 }, { base: 7619, tipo: 21, cuota: 1600 }] })])
     const iva = s.ejercicio('2026').asientos.map((a) => a.apuntes.filter((x) => x.iva).map((x) => x.iva!.tipo))
     expect(iva).toEqual([[21], [10, 21]])
+  })
+})
+
+describe('la serie de las emitidas con el número muy largo', () => {
+  it('dos facturas distintas con el mismo final no comparten serie', () => {
+    const s = sociedad([venta(1, 20261001), venta(2, 20261031), venta(3, 20261031)],
+      [factura('1', 1, 20261001, 10000, { numero: '102026111111110A001' }), factura('1', 2, 20261031, 10000, { numero: '102026222222220A001' }), factura('1', 3, 20261031, 10000, { numero: 'F-12' })])
+    const fs = s.desdeElInicio(new Set())[0].facturas
+    expect(fs.map((f) => [f.numero, f.numeroSolo])).toEqual([['102026111111110A001', '001'], ['102026222222220A001', '001'], ['F-12', '12']])
+    expect(new Set(fs.map((f) => f.serie)).size).toBe(3)
+    for (const f of fs) expect(f.serie).toMatch(/^[A-Z0-9][A-Z0-9-]{0,9}$/)   // lo que admite la base
+  })
+  it('la que cabe no cambia, y la que no cabe da siempre lo mismo', () => {
+    expect(['F', '2026/1/', null, 'ABCDEFGHIJ'].map(serieQueCabe)).toEqual(['F', '2026/1/', null, 'ABCDEFGHIJ'])
+    expect(serieQueCabe('102026111111110A')).toBe(serieQueCabe('102026111111110A'))
+    expect(serieQueCabe('ABCDEFG-HIJK-----')).toMatch(/^[A-Z0-9][A-Z0-9-]{0,9}$/)
   })
 })
 

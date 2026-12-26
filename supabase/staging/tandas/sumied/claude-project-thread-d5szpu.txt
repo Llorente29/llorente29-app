@@ -1,0 +1,2 @@
+# SOC4 · Las cuatro emitidas de la 1502. En staging no hace nada: son datos de producción.
+supabase/migrations/20261226T1300_d5szpu_soc4_cuatro_emitidas_1502.sql
