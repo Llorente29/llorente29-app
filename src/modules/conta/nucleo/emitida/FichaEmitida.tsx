@@ -58,6 +58,7 @@ import { cifra } from '../ficha/textos'
 import { ArrowLeft, ArrowRight, FilePlus2, FileText, Pencil, Save, UserRound, X } from 'lucide-react'
 import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { parteDelPdfAlAbrir } from '@/modules/conta/piel/aspecto'
+import { EnLaBarra } from '@/modules/conta/piel/barraPartida/BarraPartida'
 import { BarraHerramientas, BarraTeclas, Boton, BotonBarra, Caja as CajaPl, Pastilla, Recuadro, Fila, Rejilla, SeparadorBarra, type Columna } from '@/modules/conta/piel/piezas'
 import './expedidasPiel.css'
 import { CampoPl, LupaPl } from './piezasPiel'
@@ -453,10 +454,10 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                 {colaTexto && <span className="kf-cola">{colaTexto}</span>}
               </span>
               <Mas de={de} entryId={entryId} abrirCompleta={() => setCompleta(facturaId)} borrar={asiento ? () => setVerBorrado(true) : undefined} />
-              <Boton tipo="primario" tecla="Intro" disabled={!puede || cargando} data-guardar-y-siguiente="" onClick={() => void guardarYSiguiente()}
+              <EnLaBarra hueco="accion"><Boton tipo="primario" tecla="Intro" disabled={!puede || cargando} data-guardar-y-siguiente="" onClick={() => void guardarYSiguiente()}
                 title={modo === 'hecha_sola' ? 'La siguiente (Intro)' : 'Guardar, validar y la siguiente (Intro)'}>
                 {modo === 'hecha_sola' ? 'Siguiente' : 'Contabilizar y siguiente'}
-              </Boton>
+              </Boton></EnLaBarra>
             </>}>
             <BotonBarra icono={<Save aria-hidden="true" />} etiqueta={modo === 'hecha_sola' ? 'La siguiente' : 'Guardar'} tecla="Intro" destacado data-boton="guardar" disabled={!puede || cargando} onClick={() => void guardarYSiguiente()} />
             <BotonBarra icono={<X aria-hidden="true" />} etiqueta="Cancelar lo escrito" tecla="Esc" data-boton="cancelar" disabled={!ed.hay} onClick={() => ed.descartar()} />
@@ -698,7 +699,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
             {hayPdf && (
               <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10 otraPrimero={false} raya={{ usuario: userId }} verOtra={verMayor} alVolverDeOtra={() => setVerMayor(false)}
                 deSalida={parteDelPdfAlAbrir} alElegir={modo === 'hecha_sola' && doc.datos?.r ? undefined : (file) => setFichero({ file, url: URL.createObjectURL(file) })}
-                otra={{ nombre: 'El mayor del cliente', contenido: (
+                otra={{ nombre: 'El mayor del cliente', corto: 'Mayor', contenido: (
                   <MayorEnElPanel nombre={cliente?.nombre ?? null} subcuenta={sub?.codigo ?? ''} ejercicio={ejercicio} apuntes={mayor?.apuntes ?? (sub ? null : [])} hay={!!cliente}
                     estaFactura={modo === 'hecha_sola' || !total ? null : { fecha: b.fecha, numero: b.numero, importe: total }} signo={1} queDebe="nos debe" sinElegir="Elige el cliente y sale su mayor." />
                 ) }} />
@@ -1011,7 +1012,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
             </div>
             <PanelDocumento documento={documento} acepta={ACEPTA_PAPEL} barraErp10 otraPrimero={false} raya={{ usuario: userId }} verOtra={verMayor} alVolverDeOtra={() => setVerMayor(false)}
               alElegir={modo === 'hecha_sola' && doc.datos?.r ? undefined : (file) => setFichero({ file, url: URL.createObjectURL(file) })}
-              otra={{ nombre: 'El mayor del cliente', contenido: (
+              otra={{ nombre: 'El mayor del cliente', corto: 'Mayor', contenido: (
                 <MayorEnElPanel nombre={cliente?.nombre ?? null} subcuenta={sub?.codigo ?? ''} ejercicio={ejercicio} apuntes={mayor?.apuntes ?? (sub ? null : [])} hay={!!cliente}
                   estaFactura={modo === 'hecha_sola' || !total ? null : { fecha: b.fecha, numero: b.numero, importe: total }} signo={1} queDebe="nos debe" sinElegir="Elige el cliente y sale su mayor." />
               ) }} />

@@ -26,6 +26,7 @@ import { borrarBorrador, cobrarFactura, pdfDeLaEmitida, corregirFactura, enviarP
 import { DialogoClienteNuevo, DialogoCobro, DialogoCorregir, DialogoEnviar, DialogoTexto } from '@/modules/conta/ventas/FacturaVentaBloques'
 import { useEnvioDiez } from '@/modules/conta/services/envioDiezService'
 import { MENCION_SIN_IVA, type PorqueSinIva as PorqueSinIvaCodigo } from '@/modules/conta/lib/ventasSinIva'
+import { BarraDocumento, EnLaBarra, PanelDelDocumento } from '@/modules/conta/piel/barraPartida/BarraPartida'
 import { BarraHerramientas, BarraTeclas, Boton, BotonBarra, Fila, Recuadro, SeparadorBarra } from '@/modules/conta/piel/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { localesDeLaCuenta } from '@/modules/conta/services/diarioService'
@@ -381,15 +382,14 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
         <BarraHerramientas etiqueta="La barra"
           derecha={esNueva ? <>
             {!rect && <Boton data-boton="cliente-nuevo" onClick={() => setDialogo('cliente')}>Cliente nuevo</Boton>}
-            {datosNueva?.borradorId && <Boton data-boton="borrar-borrador" onClick={() => setDialogo('borrar')}>Borrar el borrador</Boton>}
             <Boton icono={<RotateCcw size={15} aria-hidden="true" />} tecla="Esc" data-boton="deshacer" disabled={!hayCambio} onClick={deshacer}>Deshacer</Boton>
             <label className="e8-al-emitir" title={e.correo ? `Al emitirla, se manda a ${e.correo}` : 'Escribe el correo del cliente (en Cobro) para mandarla al emitir'}>
               <input type="checkbox" data-prueba="e8-enviar-al-emitir" checked={enviarAlEmitir && !!e.correo} disabled={!e.correo} onChange={(x) => setEnviarAlEmitir(x.target.checked)} />Enviar por correo al emitir</label>
-            <Boton tipo="primario" icono={<Save size={15} aria-hidden="true" />} tecla="F2" data-boton="emitir" disabled={!hay || guardando} onClick={() => void emitir()}
-              title={faltaNueva ?? 'Emitirla: el número lo pone su serie'}>{guardando ? 'Emitiendo…' : 'Emitir'}</Boton>
+            <EnLaBarra hueco="accion"><Boton tipo="primario" icono={<Save size={15} aria-hidden="true" />} tecla="F2" data-boton="emitir" disabled={!hay || guardando} onClick={() => void emitir()}
+              title={faltaNueva ?? 'Emitirla: el número lo pone su serie'}>{guardando ? 'Emitiendo…' : 'Emitir'}</Boton></EnLaBarra>
           </> : mod ? <>
             <Boton icono={<RotateCcw size={15} aria-hidden="true" />} tecla="Esc" data-boton="deshacer" onClick={() => (hayCambio ? deshacer() : alSalir({ guardada: false }))}>{hayCambio ? 'Deshacer' : 'Salir'}</Boton>
-            <Boton tipo="primario" icono={<Save size={15} aria-hidden="true" />} tecla="F2" data-boton="guardar-modificar" disabled={!hay || guardando} onClick={() => setConfirmar(true)}>Guardar</Boton>
+            <EnLaBarra hueco="accion"><Boton tipo="primario" icono={<Save size={15} aria-hidden="true" />} tecla="F2" data-boton="guardar-modificar" disabled={!hay || guardando} onClick={() => setConfirmar(true)}>Guardar</Boton></EnLaBarra>
           </> : <>
             {antes.estado === 'emitida' && !rect && <Boton data-boton="rectificar" onClick={() => setDialogo('rectificar')} title="Una factura rectificativa de esta (importes, anularla o los datos del cliente)">Rectificar</Boton>}
             {antes.estado === 'emitida' && !rect && pendienteCobro > 0.004 && <Boton data-boton="registrar-cobro" onClick={() => setDialogo('cobro')}>Registrar cobro</Boton>}
@@ -397,7 +397,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
             <Boton icono={<Printer size={15} aria-hidden="true" />} data-boton="imprimir" disabled={!doc.datos?.url} onClick={imprimir}>Imprimir</Boton>
             {texto?.puede && <Boton data-boton="corregir-texto" onClick={() => setDialogo('texto')} title="Cambiar solo el texto de los conceptos, sin rectificativa: importes, IVA, cliente y fechas no cambian">Corregir texto</Boton>}
             <Boton icono={<Mail size={15} aria-hidden="true" />} data-boton="enviar-cliente" disabled={enviando || (!se.condiciones.enviada.ok && !doc.datos?.url)} onClick={enviar}>{enviando ? 'Enviando…' : !se.condiciones.enviada.ok ? 'Reenviar al cliente' : 'Enviar al cliente'}</Boton>
-            {se.puede && <Boton tipo="primario" icono={<Pencil size={15} aria-hidden="true" />} data-boton="modificar" onClick={alModificar} title="Corregir esta factura sin rectificativa: el número no cambia">Modificar</Boton>}
+            {se.puede && <EnLaBarra hueco="accion"><Boton tipo="primario" icono={<Pencil size={15} aria-hidden="true" />} data-boton="modificar" onClick={alModificar} title="Corregir esta factura sin rectificativa: el número no cambia">Modificar</Boton></EnLaBarra>}
           </>}>
           <BotonBarra icono={<Save aria-hidden="true" />} etiqueta={esNueva ? 'Emitir (F2)' : mod ? 'Guardar (F2)' : 'Guardar: en consulta no hay nada que guardar'} disabled={!hay} onClick={() => (esNueva ? void emitir() : setConfirmar(true))} />
           <BotonBarra icono={<X aria-hidden="true" />} etiqueta={mod ? 'Deshacer lo escrito' : 'Cerrar'} onClick={mod ? deshacer : alCerrar} />
@@ -413,6 +413,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
             : <span className="pl-exp-enlace-barra" aria-disabled="true" title="Elige el cliente"><UserRound size={16} aria-hidden="true" />Ficha cliente</span>}
           <button type="button" className="pl-exp-enlace-barra" data-boton="copiar" disabled={esNueva} onClick={copiar}
             title={esNueva ? 'Emítela antes de copiarla' : 'Una factura nueva igual a esta, con fecha de hoy; el número lo pone su serie al emitirla'}><Copy size={16} aria-hidden="true" />Copiar</button>
+          {esNueva && datosNueva?.borradorId && <button type="button" className="pl-exp-enlace-barra" data-boton="borrar-borrador" onClick={() => setDialogo('borrar')}><Trash2 size={16} aria-hidden="true" />Borrar el borrador</button>}
         </BarraHerramientas>
         {!mod && <BandaPruebas />}
         {esNueva
@@ -654,11 +655,10 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
             )}
           </div>
 
-          <div className="e8-der-panel">
-            <div className="e8-vtabs" role="tablist">
-              <button type="button" role="tab" aria-selected={!verHistorial} onClick={() => alVerHistorial(false)}>Documento</button>
-              <button type="button" role="tab" aria-selected={verHistorial} disabled={esNueva} onClick={() => alVerHistorial(true)} data-boton="historial">Historial {ficha ? <b>{ficha.eventos}</b> : null}</button>
-            </div>
+          <PanelDelDocumento className="e8-der-panel">
+            <BarraDocumento ver={verHistorial ? 'historial' : 'documento'} alVer={(id) => alVerHistorial(id === 'historial')}
+              pestanas={[{ id: 'documento', nombre: 'Documento' }, { id: 'historial', nombre: 'Historial', apagada: esNueva, numero: ficha?.eventos }]}
+              completa={docUrl && !verHistorial ? () => window.open(docUrl, '_blank', 'noopener') : null} />
             {verHistorial && !esNueva ? <HistorialEmitida accountId={accountId} facturaId={facturaId} vuelta={vuelta} quien={quien} alCambiar={() => alSalir({ guardada: true })} />
               : (
                 <div className="e8-doc" data-prueba="e8-documento">
@@ -671,7 +671,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                         {vista?.fallo ? `No se ha podido hacer la vista previa: ${vista.fallo}` : (mod && (hayCambio || esNueva)) || sinPdf ? 'Haciendo el PDF…' : doc.error ? doc.error : doc.datos === null ? 'Leyendo el documento…' : 'Esta factura aún no tiene su PDF.'}</p>}
                 </div>
               )}
-          </div>
+          </PanelDelDocumento>
         </div>
         <BarraTeclas teclas={esNueva ? [['F2', 'emitir'], ['Esc', 'deshacer'], ['Tab / Intro', 'siguiente campo'], ['F6', 'ficha cliente']] : mod ? [['F2', 'guardar'], ['Esc', 'deshacer'], ['Tab / Intro', 'siguiente campo'], ['F4', 'lupa'], ['F6', 'ficha cliente']] : [['F6', 'ficha cliente'], ['Re Pág / Av Pág', 'anterior / siguiente'], ['Ctrl P', 'imprimir']]}
           derecha={`Periodo ${e.fecha.slice(0, 4)} · Serie ${antes.serie ?? se.asiento.serie ?? 1} ${antes.serieNombre ?? (antes.rectifica ? 'Rectificativas' : 'Facturas emitidas')} · ${esNueva ? 'nueva' : antes.numero}`} />
