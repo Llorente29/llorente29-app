@@ -8,6 +8,9 @@
 //        · R1, al revés y en positivo: 400 al debe, 629 y 472 al haber.
 //   2. ¿Pone Diez la 477 de una recibida con inversión del sujeto pasivo mandada con ProrrataIva (A30b)? Una inventada de 1,00 €. Si no la pone, se le añade
 //      con el mismo PUT. Es la forma de las de fuera de la UE: en la 1557 están con TipoFactura 6, igual que las de España.
+//   3. (FRC2) ¿Admite Diez un abono con el MISMO número y proveedor que una factura que ya está? Es lo de las 5 anulaciones de Frango: llevan el número de la
+//      factura que anulan. Se manda uno de 1,00 € + I.V.A. con el número de la de prueba ESP7-1 y se mira que sea un documento NUEVO y que la otra no cambie
+//      en nada, ni su registro ni su asiento. Después se corrige el del abono, como el de A1.
 //
 // ESCRIBE en la C0009, y allí se queda (no hay DELETE): SOLO CON EL «SÍ» DE JULIO. Frenos: la base es C0009, escrita aquí, y el PUT no sale a ninguna otra
 // (diezCliente.ts, SOLO_EN_PRUEBAS); solo toca facturas cuyo número empieza por SUMIED-PRUEBA-; la nueva se busca antes por serie y número; un asiento que ya
@@ -65,9 +68,10 @@ function diDiario(p: string, ls: readonly Linea[]) {
 }
 
 /** Corrige el asiento de una factura de prueba: una línea por familia, con el lado que se dice (y su misma cuenta). Y mira lo que queda. */
-async function corregir(p: string, numero: string, quiere: Record<string, Lado>, nuevas: Record<string, string> = {}): Promise<void> {
+async function corregir(p: string, numero: string, quiere: Record<string, Lado>, nuevas: Record<string, string> = {}, solo?: number): Promise<void> {
   if (!numero.startsWith(PRUEBA)) throw new Error('no es de prueba')
-  const hay = await porNumero(numero)
+  const suyas = async () => (await porNumero(numero)).filter((f) => solo == null || Number(f.Documento) === solo)
+  const hay = await suyas()
   di(`${p}.facturas`, hay.length)
   if (hay.length !== 1) { process.exitCode = 1; return }
   const doc = Number(hay[0].Documento), ej = String(hay[0].Ejercicio), serie = String(hay[0].Serie)
@@ -95,7 +99,7 @@ async function corregir(p: string, numero: string, quiere: Record<string, Lado>,
   const x = registro(antes), y = registro(f)
   di(`${p}.registro_cambiados`, x.filter((v, i) => v !== y[i]).length)
   x.forEach((v, i) => { if (v !== y[i]) di(`${p}.registro_cambia_${i}`, true) })
-  di(`${p}.sigue_una_factura`, (await porNumero(numero)).length === 1)
+  di(`${p}.sigue_una_factura`, (await suyas()).length === 1)
   di(`${p}.apuntes_de_mas`, (await c.apuntesDelMes(MES, { fresco: true })).length - cuantos)
   if (!bien(d?.Detalles ?? []) || x.some((v, i) => v !== y[i])) process.exitCode = 1
 }
@@ -125,12 +129,44 @@ async function isp(): Promise<void> {
   if (!con477 || descuadre(ls) !== 0) await corregir('isp.corregida', ISP, { 629: [100, 0], 472: [21, 0], 477: [0, 21], 400: [0, 100] }, { 472: '47200021', 477: '47700021' })
 }
 
+/** Un abono con el mismo número y proveedor que una factura que ya está: ¿documento nuevo, y la otra intacta? */
+async function mismoNumero(): Promise<void> {
+  console.log('@@ # mismo_numero')
+  const N = `${PRUEBA}ESP7-1`
+  const hay = await porNumero(N), original = hay.find((f) => n2(f.TotalFactura) > 0)
+  di('mismo.habia', hay.length)
+  if (!original?.CifCliente || !original.NombreCliente) { di('mismo.sin_original', true); process.exitCode = 1; return }
+  const doc = Number(original.Documento), ej = String(original.Ejercicio)
+  di('mismo.original', doc)
+  const foto = async () => JSON.stringify([registro(await laFactura(ej, '2', doc)), ((await delDiario(ej, '2', doc))?.Detalles ?? []).map((l) => [l.Cuenta, n2(l.Debe), n2(l.Haber)])])
+  const antes = await foto()
+  if (!hay.some((f) => n2(f.TotalFactura) < 0)) {
+    const hecha = facturaRecibidaErp10({ entryId: 'mismo', numero: N, fechaFactura: FECHA_ISP, fechaAsiento: FECHA_ISP, nif: String(original.CifCliente), nombre: String(original.NombreCliente),
+      proveedor: String(original.CuentaCliente), tipoOperacion: 'OI', retencion: null, gastos: [{ cuenta: '62900000', importe: -100 }], iva: [{ pct: 21, base: -100, cuota: -21 }], total: -121, abonoPorApi: true })
+    if ('porque' in hecha) { di('mismo.no_se_arma', true); process.exitCode = 1; return }
+    try { const r = await c.enviarFactura(hecha.factura as unknown as Parameters<typeof c.enviarFactura>[0]); di('mismo.aceptada', true); di('mismo.contesta_documento', Number((r as { Documento?: number } | null)?.Documento ?? 0)) }
+    catch (e) { di('mismo.aceptada', false); di('mismo.status', e instanceof ErrorDiez ? e.status : 0) }
+  }
+  const ahora = await porNumero(N), abono = ahora.filter((f) => n2(f.TotalFactura) < 0)
+  di('mismo.hay_ahora', ahora.length); di('mismo.abonos', abono.length)
+  const intacta = await foto() === antes
+  di('mismo.original_intacta', intacta)
+  if (!intacta) process.exitCode = 1
+  if (abono.length !== 1) return
+  di('mismo.documento_nuevo', Number(abono[0].Documento) !== doc); di('mismo.total', n2(abono[0].TotalFactura)); di('mismo.cuota', n2(abono[0].CuotaIVA1))
+  await corregir('mismo.corregido', N, { 629: [-100, 0], 472: [-21, 0], 400: [0, -121] }, {}, Number(abono[0].Documento))
+  const sigue = await foto() === antes
+  di('mismo.original_intacta_al_final', sigue)
+  if (!sigue) process.exitCode = 1
+}
+
 try {
   await c.asegurarToken()
   di('entrar.c0009', true)
   console.log('@@ # a1'); await corregir('a1', `${PRUEBA}ESP7-A1`, { 629: [-100, 0], 472: [-21, 0], 400: [0, -121] })
   console.log('@@ # r1'); await corregir('r1', `${PRUEBA}ESP7-R1`, { 400: [121, 0], 629: [0, 100], 472: [0, 21] })
   await isp()
+  await mismoNumero()
 } catch {
   // El motivo no sale (puede llevar datos): el código de salida dice que paró.
   di('parado', true)
