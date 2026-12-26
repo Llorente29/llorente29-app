@@ -1,3 +1,5 @@
-# SOC4 · Fuera las cinco emitidas.
+# SOC4 · Fuera las doce facturas y las dos funciones como estaban. Al revés que al aplicar.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-d5szpu.sql
+supabase/vuelta-atras/20261226T1550_d5szpu_soc4_siete_compras_dos_veces.down.sql
+supabase/vuelta-atras/20261226T1540_d5szpu_soc4_dos_veces_en_erp10.down.sql
 supabase/vuelta-atras/20261226T1530_d5szpu_soc4_emitidas_sin_numero_1476.down.sql
