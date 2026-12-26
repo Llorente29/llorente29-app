@@ -1,7 +1,7 @@
 // IND-C2 · El modelo de la bandeja «Sumied frente a GoCardless». Las filas son del formato real de conta_gc_bandeja (medido en producción el
 // 19/12 con las dos empresas); los nombres y cifras son inventados salvo la forma.
 import { describe, expect, it } from 'vitest'
-import { GRUPOS, conSigno, fraseDePropuesta, fraseImporte, mesAnteriorDia1, modeloBandeja, type DatosBandeja, type FilaBandeja } from '@/modules/conta/gestoria/ind/bandejaGc'
+import { GRUPOS, conSigno, fraseDePropuesta, fraseImporte, mesAnteriorDia1, modeloBandeja, repartoGc, type DatosBandeja, type FilaBandeja } from '@/modules/conta/gestoria/ind/bandejaGc'
 
 const fila = (o: Partial<FilaBandeja>): FilaBandeja => ({
   grupo: 'importe_distinto', clave: 'k', party_id: 'p', cliente: 'Cliente Inventado', concepto_gc: 'GESTORIA MENSUAL', concepto_sumied: 'Gestoría mensual',
@@ -57,5 +57,24 @@ describe('mesAnteriorDia1', () => {
   it('una baja «desde enero» acaba en diciembre del año anterior', () => {
     expect(mesAnteriorDia1('2027-01')).toBe('2026-12-01')
     expect(mesAnteriorDia1('2026-12')).toBe('2026-11-01')
+  })
+})
+
+describe('repartoGc', () => {
+  const s = (estado: string, intervalo: string, importe: number, fecha: string | null) =>
+    ({ gcId: `${estado}${intervalo}${importe}`, gcClienteId: 'c', nombre: 'x', estado, intervalo, cada: 1, importe, importeBase: importe, fecha, fin: null })
+  const susc = [s('active', 'monthly', 100, '2027-01-04'), s('active', 'yearly', 40, '2027-06-01'), s('paused', 'monthly', 20, null), s('active', 'monthly', 15, '2027-02-04'), s('cancelled', 'monthly', 9, null)]
+
+  it('en un mes que viene separa lo que cobra ese mes, y las partes suman las activas y pausadas', () => {
+    expect(repartoGc(susc, '2027-01', '2026-12')).toEqual([
+      { texto: 'cobran ese mes', cent: 10000 }, { texto: 'anuales que no tocan ese mes', cent: 4000 },
+      { texto: 'pausadas', cent: 2000 }, { texto: 'que no cobran ese mes (empiezan después o ya acaban)', cent: 1500 },
+    ])
+  })
+
+  it('en el mes en curso separa por tipo', () => {
+    expect(repartoGc(susc, '2026-12', '2026-12')).toEqual([
+      { texto: 'mensuales activas', cent: 11500 }, { texto: 'anuales activas', cent: 4000 }, { texto: 'pausadas', cent: 2000 },
+    ])
   })
 })

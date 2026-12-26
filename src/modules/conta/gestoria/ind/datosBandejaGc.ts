@@ -5,11 +5,28 @@
 import { rpc, tabla } from '@/modules/conta/services/bd'
 import { bajaLinea, lineaDesdeGc, noContar } from '@/modules/conta/services/gestoriaService'
 import { mesAnteriorDia1, type DatosBandeja, type Propuesta } from './bandejaGc'
+import type { SuscripcionGc } from '../cuotas/cuotasDelMes'
 
 export async function leerBandeja(empresa: string, mes: string): Promise<DatosBandeja> {
   const d = await rpc<DatosBandeja | null>('conta_gc_bandeja', { p_company: empresa, p_mes: mes })
   if (!d) throw new Error('La base no ha devuelto la bandeja.')
   return d
+}
+
+/** Las suscripciones activas o pausadas de la empresa (las que suma la bandeja), para repartir su total. */
+export async function leerSuscripciones(cuenta: string, empresa: string): Promise<SuscripcionGc[]> {
+  const filas: Record<string, unknown>[] = []
+  for (let a = 0; ; a += 1000) {
+    const { data, error } = await tabla('conta_gc_suscripcion').select('gc_id, gc_cliente_id, nombre, estado, intervalo, cada, importe, fin, proximo_cobro_fecha, proximo_cobro_importe')
+      .eq('account_id', cuenta).eq('company_id', empresa).in('estado', ['active', 'paused']).order('gc_id').range(a, a + 999)
+    if (error) throw new Error(`No se han podido leer las suscripciones de GoCardless: ${error.message}`)
+    filas.push(...((data ?? []) as Record<string, unknown>[]))
+    if ((data ?? []).length < 1000) break
+  }
+  const num = (v: unknown) => (v == null ? null : Number(v))
+  return filas.map((s) => ({ gcId: String(s.gc_id), gcClienteId: String(s.gc_cliente_id), nombre: String(s.nombre ?? ''), estado: String(s.estado),
+    intervalo: (s.intervalo as string | null) ?? null, cada: num(s.cada), importeBase: num(s.importe), fin: (s.fin as string | null) ?? null,
+    fecha: (s.proximo_cobro_fecha as string | null) ?? null, importe: num(s.proximo_cobro_importe) }))
 }
 
 export interface ServicioElegible { id: string; nombre: string; forma: string }

@@ -6,7 +6,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { euros } from '../../../../../supabase/functions/_shared/tarifa/precio'
-import { conSigno, fraseDePropuesta, fraseImporte, type FilaBandeja, type Grupo, type ModeloBandeja, type Propuesta } from './bandejaGc'
+import { conSigno, fraseDePropuesta, fraseImporte, type FilaBandeja, type Grupo, type ModeloBandeja, type Propuesta, type ParteGc } from './bandejaGc'
 import type { ServicioElegible } from './datosBandejaGc'
 
 export interface AccionesBandeja {
@@ -124,9 +124,11 @@ function FilaDeBandeja({ f, mesTexto, rutaFicha, acciones, servicios, alHecho }:
   )
 }
 
-export function BandejaGc({ modelo, mesTexto, empresa, rutaFicha, rutaCobro, acciones, servicios, alCambiar, alDescargar }: {
+export function BandejaGc({ modelo, mesTexto, empresa, rutaFicha, rutaCobro, acciones, servicios, alCambiar, alDescargar, reparto = [], errorReparto }: {
   modelo: ModeloBandeja; mesTexto: string; empresa: string
   rutaFicha: (id: string) => string; rutaCobro: string
+  /** De qué se compone el total de GoCardless (repartoGc). */
+  reparto?: ParteGc[]; errorReparto?: string | null
   acciones: AccionesBandeja; servicios: ServicioElegible[]; alCambiar: () => void; alDescargar?: () => string
 }) {
   const [verCorrectas, setVerCorrectas] = useState(false)
@@ -151,6 +153,12 @@ export function BandejaGc({ modelo, mesTexto, empresa, rutaFicha, rutaCobro, acc
         {distinto ? ` (${conSigno(modelo.totalSumiedCent - modelo.totalGcCent)})` : ' (igual)'}. La comparación es al céntimo, por cliente y por concepto; lo que se
         ve aquí no cambia nada en GoCardless.
       </p>
+      {reparto.length > 0 && reparto.reduce((t, x) => t + x.cent, 0) === modelo.totalGcCent && (
+        <p className="g5-apoyo" data-prueba="reparto-gc">
+          Los {euros(modelo.totalGcCent)} de GoCardless son: {reparto.map((x) => `${euros(x.cent)} ${x.texto}`).join(' + ')}. Los cargos sueltos no entran aquí.
+        </p>
+      )}
+      {errorReparto && <p className="g5-apoyo" role="alert">No se ha podido repartir el total de GoCardless: {errorReparto}</p>}
       {bajado && <p className="g5-frase" data-tono="bien" role="status">{bajado}</p>}
       {ultima && <p className="g5-frase" data-tono="bien" role="status" data-prueba="ultima-accion">{ultima}</p>}
       {modelo.fichasDistintas.length > 0 && (
