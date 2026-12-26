@@ -2,24 +2,31 @@
 -- cambia: las mismas 27 de la migración. No toca datos.
 set local lock_timeout = '20s';
 
--- Los 27 candados, todos a la vez o ninguno, sin esperar con unos cogidos: con gente usando Sumied, cogerlos de uno en uno se cruza con una consulta que
--- lee varias de estas tablas (abrazo mortal, visto en staging el 26/12). Si alguna está ocupada se sueltan todos y se prueba otra vez, hasta 60 s.
-do $$ declare i int := 0; begin
+-- Los 27 candados, en menos de 0,9 s o ninguno. Con gente usando Sumied, cogerlos de uno en uno sin tope se cruza con una consulta que lee varias de
+-- estas tablas (abrazo mortal, visto en staging el 26/12), y pedirlos sin esperar nada muchas veces no los consigue (dos ensayos en producción, el 26/12). Postgres
+-- busca los abrazos cuando alguien lleva 1 s esperando: soltándolo todo antes, no llega a matar la consulta de nadie. Se deja un segundo de aire y se
+-- prueba otra vez, hasta 90 veces.
+do $$ declare i int := 0; t text; fin timestamptz; begin
   loop
     begin
-      lock table public.bank_activity_log, public.bank_match, public.bank_match_item, public.bank_movement, public.compliance_document, 
-        public.conta_cegid_cliente, public.conta_cegid_factura, public.conta_estimacion_emitida, public.conta_estimacion_linea, public.conta_factura_envio, 
-        public.conta_gc_cobro, public.conta_gc_cobro_factura, public.conta_recibo, public.customer_invoice_event, public.customer_invoice_line, 
-        public.customer_invoice_suplido, public.external_send, public.journal_entry_document, public.supplier, public.supplier_invoice, 
-        public.supplier_invoice_auto, public.supplier_invoice_change, public.supplier_invoice_expense, public.supplier_invoice_line, public.supplier_invoice_payment, 
-        public.supplier_invoice_receipt, public.supplier_invoice_tax in access exclusive mode nowait;
+      fin := clock_timestamp() + interval '900 milliseconds';
+      foreach t in array array[
+      'bank_activity_log', 'bank_match', 'bank_match_item', 'bank_movement', 'compliance_document', 'conta_cegid_cliente', 'conta_cegid_factura',
+      'conta_estimacion_emitida', 'conta_estimacion_linea', 'conta_factura_envio', 'conta_gc_cobro', 'conta_gc_cobro_factura', 'conta_recibo',
+      'customer_invoice_event', 'customer_invoice_line', 'customer_invoice_suplido', 'external_send', 'journal_entry_document', 'supplier',
+      'supplier_invoice', 'supplier_invoice_auto', 'supplier_invoice_change', 'supplier_invoice_expense', 'supplier_invoice_line',
+      'supplier_invoice_payment', 'supplier_invoice_receipt', 'supplier_invoice_tax'] loop
+        perform set_config('lock_timeout', greatest(1, floor(extract(epoch from fin - clock_timestamp()) * 1000))::int || 'ms', true);
+        execute format('lock table public.%I in access exclusive mode', t);
+      end loop;
       exit;
-    exception when lock_not_available then
+    exception when lock_not_available or deadlock_detected then
       i := i + 1;
-      if i >= 300 then raise exception 'No he podido coger las tablas en 60 s: hay algo largo en marcha. No se ha cambiado nada; prueba otra vez.'; end if;
-      perform pg_sleep(0.2);
+      if i >= 90 then raise exception 'No he podido coger las tablas en 90 intentos (la ocupada: %): hay algo largo en marcha. No se ha cambiado nada; prueba otra vez.', t; end if;
+      perform pg_sleep(1);
     end;
   end loop;
+  perform set_config('lock_timeout', '20s', true);
 end $$;
 
 drop index if exists public.supplier_invoice_numero_clave;
