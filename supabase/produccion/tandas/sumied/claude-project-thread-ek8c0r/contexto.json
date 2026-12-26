@@ -2,7 +2,7 @@
  "_que": "TIEMPOS · el permiso, una vez por consulta, en 27 tablas. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-26T10:50Z",
  "tanda": {
-  "supabase/migrations/20261226T1400_ek8c0r_permiso_una_vez.sql": "264680f8c910062e79d072a971fa65b4",
+  "supabase/migrations/20261226T1400_ek8c0r_permiso_una_vez.sql": "b4e323aaedeace1afe6a9062eabb497b",
   "supabase/migrations/20261226T1410_ek8c0r_primer_dia_abierto_para_al_encontrarlo.sql": "e61d0a65fd17317bdff6f61de281c680"
  },
  "contexto": {

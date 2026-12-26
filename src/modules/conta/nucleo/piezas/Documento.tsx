@@ -9,6 +9,8 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { PapelPdf } from '@/modules/conta/documentos/PapelPdf'
 import { guardarRepartoDocumento, leerRepartoDocumento } from '@/modules/conta/services/asientoGeneralService'
+import { BarraDocumento, EnLaBarra } from '@/modules/conta/piel/barraPartida/BarraPartida'
+import { useDocumentoEnLaBarra, useHayBarraPartida } from '@/modules/conta/piel/barraPartida/contexto'
 import { PLEGADO, parteDeSalida, parteQueCabe } from './logica'
 
 const ZOOM = [50, 75, 100, 125, 150, 200] as const
@@ -23,11 +25,21 @@ export function DocumentoDerecha({ documento, alAdjuntar, acepta = 'application/
   const fichero = useRef<HTMLInputElement>(null)
   const caja = useRef<HTMLDivElement>(null)
   const [encima, setEncima] = useState(false)
+  const enBarra = useHayBarraPartida()
+  useDocumentoEnLaBarra(caja)
   const completa = () => { if (documento) window.open(documento.url, '_blank', 'noopener'); else void caja.current?.requestFullscreen?.() }
   return (
     <aside className="kp-documento" aria-label="El documento" ref={caja} data-pieza="documento" data-encima={encima ? 'si' : undefined}
       onDragOver={alAdjuntar ? (e) => { e.preventDefault(); setEncima(true) } : undefined} onDragLeave={() => setEncima(false)}
       onDrop={alAdjuntar ? (e) => { e.preventDefault(); setEncima(false); const f = e.dataTransfer.files[0]; if (f) alAdjuntar(f) } : undefined}>
+      {enBarra ? (<>
+        <BarraDocumento zoom={documento ? { valor: zoom, menos: i > 0 ? () => setZoom(ZOOM[i - 1]) : null, mas: i < ZOOM.length - 1 ? () => setZoom(ZOOM[i + 1]) : null } : null}
+          completa={documento ? completa : null}
+          accion={alAdjuntar && (!documento || adjuntando) && <button type="button" className="pl-bp-texto" disabled={adjuntando} onClick={() => fichero.current?.click()}>{adjuntando ? 'Adjuntando…' : 'Adjuntar el documento'}</button>}
+          menu={alAdjuntar && documento ? [{ texto: 'Cambiar el documento', hacer: () => fichero.current?.click(), puede: !adjuntando }] : []} />
+        {alAdjuntar && <input ref={fichero} type="file" accept={acepta} hidden aria-label="El documento" data-prueba="adjuntar-documento"
+          onChange={(e) => { const f = e.target.files?.[0]; if (f) alAdjuntar(f); e.target.value = '' }} />}
+      </>) : (
       <div className="kp-documento-barra">
         <button type="button" aria-label="Reducir" disabled={i <= 0 || !documento} onClick={() => setZoom(ZOOM[i - 1])}>−</button>
         <span aria-live="polite">{zoom} %</span>
@@ -45,6 +57,7 @@ export function DocumentoDerecha({ documento, alAdjuntar, acepta = 'application/
           Pantalla completa
         </button>
       </div>
+      )}
       <div className="kp-documento-cuerpo">
         {documento === undefined ? <p className="kp-documento-vacio" aria-busy="true">Cargando el documento…</p>
           : documento ? (
@@ -128,6 +141,12 @@ export function ConDocumento({ izquierda, derecha, persona, minimo, deSalida }: 
         onPointerDown={alBajar} onPointerMove={alMover} onPointerUp={alSoltar} onPointerCancel={alSoltar} onKeyDown={alPulsar}>
         <button type="button" className="kp-plegar" aria-label={plegada ? 'Desplegar la pantalla' : 'Plegar la pantalla'} onClick={plegar}>{plegada ? '›' : '‹'}</button>
       </div>
+      {!plegada && (
+        <EnLaBarra hueco="raya" soloEnBarra>
+          <div className="pl-bp-asa" title="Arrástralo para dar más sitio al documento o a la pantalla"
+            onPointerDown={alBajar} onPointerMove={alMover} onPointerUp={alSoltar} onPointerCancel={alSoltar} />
+        </EnLaBarra>
+      )}
       <div className="kp-con-documento-der">{derecha}</div>
     </div>
   )

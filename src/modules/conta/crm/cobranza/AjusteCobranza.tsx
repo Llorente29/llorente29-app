@@ -34,7 +34,7 @@ export default function AjusteCobranza({ cuenta }: { cuenta: string }) {
     return (
       <section className="crm-tarjeta cbz-ajuste" aria-label="Cobranza de fin de mes">
         <h3><Wallet size={15} aria-hidden />Cobranza de fin de mes</h3>
-        <p className="cbz-gris">{resumen} La cambia quien cambia los ajustes del CRM.</p>
+        <p className="cbz-gris">{resumen} La cambia quien cambia los ajustes de Nexo.</p>
       </section>
     )
   }

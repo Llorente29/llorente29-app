@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1776-1",
+  "pr": 1776,
+  "fecha": "2026-12-26T12:15:17Z",
+  "producto": "sumied",
+  "apartado": "Hoy",
+  "frase": "Cada persona ve lo suyo para hoy y, al lado, lo que toca según lo que lleva. Lo atrasado se repasa aparte.",
+  "ruta": "/conta/crm/hoy"
+ },
+ {
+  "id": "1776-2",
+  "pr": 1776,
+  "fecha": "2026-12-26T12:15:17Z",
+  "producto": "sumied",
+  "apartado": "Equipo",
+  "frase": "Puedes marcar varias responsabilidades por persona y cuál es la principal.",
+  "ruta": "/conta/crm/equipo"
+ }
+]

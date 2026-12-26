@@ -25,6 +25,10 @@
 :root[data-piel='nueva'] .cn-principal { background: var(--pl-azul) !important; color: #fff !important; border-radius: var(--pl-radio); font-weight: 600; padding: 0 12px !important; }
 :root[data-piel='nueva'] .cn-principal:hover:not(:disabled) { background: var(--pl-azul-hover) !important; }
 :root[data-piel='nueva'] .cn-principal kbd { background: transparent; color: #BFD6E8; border-color: #3F77A0; }
+/* 26/12 · En la barra partida de la ventana (piel/barraPartida), blanca como la acción de las demás. */
+:root[data-piel='nueva'] .pl-bp-accion .cn-principal { display: inline-flex; align-items: center; gap: 8px; height: 28px; white-space: nowrap; border: 1px solid #fff; background: #fff !important; color: var(--pl-azul-hondo, #243349) !important; }
+:root[data-piel='nueva'] .pl-bp-accion .cn-principal:hover:not(:disabled) { background: rgba(255, 255, 255, .88) !important; }
+:root[data-piel='nueva'] .pl-bp-accion .cn-principal kbd { border-color: transparent; background: rgba(36, 51, 73, .1); color: inherit; }
 :root[data-piel='nueva'] .cn-sep { height: 20px; margin: 0 6px; background: var(--pl-linea); }
 :root[data-piel='nueva'] .cn-umbral { height: 30px; gap: 6px; padding: 0 6px; color: var(--pl-gris); font-size: 12px; }
 :root[data-piel='nueva'] .cn-umbral select {

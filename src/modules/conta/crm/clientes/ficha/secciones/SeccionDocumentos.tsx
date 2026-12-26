@@ -105,7 +105,7 @@ function DialogoPedir({ cuenta, partyId, nombre, datos, hoy, alCerrar, alPedido 
       <div className="fdoc-dialogo" role="dialog" aria-modal="true" aria-label="Pedir documentos al cliente">
         <header>
           <h3>Pedir documentos a {nombre}</h3>
-          <p>{datos.para ? <>Sale a <strong>{datos.para}</strong> desde tu correo del CRM, con la firma del despacho. Nada sale hasta que pulses «Enviar».</> : 'Este cliente no tiene correo en su ficha del CRM: añádelo antes de pedir.'}</p>
+          <p>{datos.para ? <>Sale a <strong>{datos.para}</strong> desde tu correo de Nexo, con la firma del despacho. Nada sale hasta que pulses «Enviar».</> : 'Este cliente no tiene correo en su ficha de Nexo: añádelo antes de pedir.'}</p>
         </header>
         <div className="fdoc-dialogo-cuerpo">
           <fieldset className="fdoc-marcas" style={{ border: 0, padding: 0, margin: 0 }}>
@@ -279,7 +279,7 @@ export default function SeccionDocumentos({ ctx }: { ctx: ContextoFicha }) {
       )}
 
       <Tarjeta titulo="Requeridos" sub={cuenta3.texto} sinCuerpo
-        pie={<span>La lista la define el despacho por tipo de cliente{d.puede_ajustar ? ' (en Ajustes del CRM)' : ''}.</span>}>
+        pie={<span>La lista la define el despacho por tipo de cliente{d.puede_ajustar ? ' (en Ajustes de Nexo)' : ''}.</span>}>
         {requeridos.length ? (
           <ul className="fdoc-lista" aria-label="Documentos requeridos">
             {requeridos.map((r) => (

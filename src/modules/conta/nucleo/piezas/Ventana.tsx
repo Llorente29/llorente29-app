@@ -6,7 +6,9 @@
 // Se hacen una vez y las usan todas las pantallas. Cada una lleva `data-pieza`: la e2e mide que cabe a 1366 × 768.
 
 import { useLayoutEffect, type ReactNode } from 'react'
+import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
 import { useVentanaDeTrabajo } from '../ventanas/contexto'
+import { ConBarraPartida, useBarraDeVentana } from '@/modules/conta/piel/barraPartida/contexto'
 import './piezas.css'
 
 /** 1 · La ventana: el título de ERP10 («Asiento general»…), su aspa, el cuerpo y la pestaña de abajo. */
@@ -20,16 +22,24 @@ export function Ventana({ id, titulo, pestanas, activa, alPestana, alCerrar, chi
   const ventana = useVentanaDeTrabajo()
   const conTituloPropio = ventana?.conTituloPropio
   useLayoutEffect(() => conTituloPropio?.(), [conTituloPropio])
-  return (
+  // 26/12 · Con el aspecto nuevo, la barra partida: la acción principal arriba y lo del documento encima del documento.
+  const partida = useAspectoNuevo()
+  const { barra, setAccion, setRaya, setDocumento, valor } = useBarraDeVentana()
+  const cerrar = ventana
+    ? ventana.botones
+    : alCerrar && <button type="button" className="kp-ventana-aspa" aria-label="Cerrar" title="Cerrar (Esc)" onClick={alCerrar}>✕</button>
+  const ventanaEntera = (
     <section className="kp-ventana" aria-labelledby={`${id}-titulo`} data-pieza="ventana">
-      <header className="kp-ventana-titulo" onPointerDown={ventana?.arrastrar}>
+      <header className={partida ? 'kp-ventana-titulo pl-bp' : 'kp-ventana-titulo'} ref={barra} onPointerDown={ventana?.arrastrar}>
         <h1 id={`${id}-titulo`}>{titulo}</h1>
         {etiqueta && <span className="kp-ventana-etiqueta">{etiqueta}</span>}
         {/* D3 · La etiqueta de estado que pone la pantalla (solo con el aspecto nuevo; sin él, nada). */}
         {ventana?.estado}
-        {ventana
-          ? ventana.botones
-          : alCerrar && <button type="button" className="kp-ventana-aspa" aria-label="Cerrar" title="Cerrar (Esc)" onClick={alCerrar}>✕</button>}
+        {partida ? <>
+          <span className="pl-bp-accion" ref={setAccion} />
+          <span className="pl-bp-raya" ref={setRaya} />
+          <div className="pl-bp-der"><div className="pl-bp-sitio" ref={setDocumento} />{cerrar}</div>
+        </> : cerrar}
       </header>
       <div className="kp-ventana-cuerpo">{children}</div>
       <div className="kp-ventana-pestanas" role="tablist" aria-label="Pestañas de la ventana">
@@ -39,6 +49,7 @@ export function Ventana({ id, titulo, pestanas, activa, alPestana, alCerrar, chi
       </div>
     </section>
   )
+  return partida ? <ConBarraPartida value={valor}>{ventanaEntera}</ConBarraPartida> : ventanaEntera
 }
 
 const Icono = ({ d, relleno = false }: { d: string; relleno?: boolean }) => (

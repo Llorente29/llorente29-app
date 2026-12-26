@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { AtSign, Briefcase, Building2, Camera, Clock, Crown, Hash, KeyRound, Link2, Mail, Pencil, Phone, Shield, Smartphone, Undo2, UserMinus, Users, X } from 'lucide-react'
+import { AtSign, Briefcase, Building2, Camera, Clock, Crown, Hash, KeyRound, Link2, ListChecks, Mail, Pencil, Phone, Shield, Smartphone, Undo2, UserMinus, Users, X } from 'lucide-react'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { darDeBaja, deshacerBaja, devolverEntrada, guardarPersona, leerLoSuyo, ponerDepartamento, ponerOtroCorreo, quitarOtroCorreo, quitarEntrada, subirFoto, type DatosPersona } from '@/modules/conta/crm/equipo/api'
 import { arbol, nombreConCamino, type Departamento } from '@/modules/conta/crm/equipo/departamentos'
@@ -18,6 +18,7 @@ import {
   textoLoSuyo, textoUnion, totalDe, vistoHace, type CampoPropio, type PersonaEquipo, type RolCrm,
 } from '@/modules/conta/crm/equipo/modelo'
 import { Atributo, Chip } from '@/modules/conta/crm/piel/Piel'
+import Responsabilidades from '@/modules/conta/crm/equipo/Responsabilidades'
 import { resumenRol, ROL_POR_DEFECTO } from '@/modules/conta/crm/equipo/roles'
 import { useRoles } from '@/modules/conta/crm/equipo/useRoles'
 import { useForma } from '@/modules/conta/crm/piel/forma'
@@ -200,6 +201,11 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
                 : p.departamento ?? <span className="eq-nada">Sin departamento</span>}
               {p.departamento_por_bitrix && conBitrix && <span className="eq-de-bitrix" title={`En Bitrix24 está en ${p.departamento_bitrix ?? 'su departamento'}`}>por Bitrix24</span>}
             </Atributo>
+            {cuenta && !deBaja && p.grupo === 'equipo' && (
+              <Atributo icono={ListChecks} nombre="Lo que lleva">
+                <Responsabilidades cuenta={cuenta} clave={p.clave} nombre={p.nombre} editable={editable && !p.clave.startsWith('b:')} ocupado={ocupado} hacer={hacer} avisar={setAviso} />
+              </Atributo>
+            )}
             {p.departamento && (
               <Atributo icono={Crown} nombre="Lo dirige">
                 {p.es_jefe ? 'Lo dirige esta persona' : jefe
@@ -209,10 +215,10 @@ export default function PanelPersona({ p, equipo, alCerrar, alAbrir, cuenta, pue
             )}
             <Atributo icono={KeyRound} nombre="Acceso">{p.con_acceso ? 'Tiene usuario en Sumied' : p.clave.startsWith('b:') ? 'Solo está en Bitrix24: no tiene usuario en Sumied' : 'No entra en Sumied'}</Atributo>
             {p.user_id && (
-              <Atributo icono={Shield} nombre="Rol en el CRM">
+              <Atributo icono={Shield} nombre="Rol en Nexo">
                 {editable && !deBaja
-                  ? <select className="eq-select" value={p.rol ?? ROL_POR_DEFECTO} disabled={ocupado} aria-label="Rol en el CRM"
-                      onChange={(e) => cambiar({ rol: e.target.value as RolCrm }, `Ahora es ${nombreDeRol(e.target.value as RolCrm, roles)} en el CRM.`)}>
+                  ? <select className="eq-select" value={p.rol ?? ROL_POR_DEFECTO} disabled={ocupado} aria-label="Rol en Nexo"
+                      onChange={(e) => cambiar({ rol: e.target.value as RolCrm }, `Ahora es ${nombreDeRol(e.target.value as RolCrm, roles)} en Nexo.`)}>
                       {roles.map((r) => <option key={r.clave} value={r.clave}>{r.nombre} · {resumenRol(r)}</option>)}
                     </select>
                   : nombreDeRol(p.rol, roles)}
@@ -360,7 +366,7 @@ function Baja({ p, cuenta, recibe, ocupado, alDarDeBaja }: {
           <div className="eq-baja">
             {p.user_id && suyo.isLoading && <p className="eq-nota">Mirando lo que tiene a su nombre…</p>}
             {suyo.isError && <p className="eq-error" role="alert">{(suyo.error as Error).message}</p>}
-            {(!p.user_id || suyo.data) && <p>{lo ? `Tiene ${lo}. Todo pasa a la persona que elijas, en el mismo paso.` : 'No tiene nada a su nombre en el CRM.'}</p>}
+            {(!p.user_id || suyo.data) && <p>{lo ? `Tiene ${lo}. Todo pasa a la persona que elijas, en el mismo paso.` : 'No tiene nada a su nombre en Nexo.'}</p>}
             {total > 0 && (
               <label className="eq-campo"><span>Pasa todo a</span>
                 <select value={a} onChange={(e) => setA(e.target.value)}>

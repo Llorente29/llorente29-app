@@ -30,7 +30,7 @@ describe('FD10 · áreas y frases', () => {
     expect(textoFuente('area')).toBeNull()
     expect(textoFuente('area', 'bitrix')).toContain('Bitrix24')
     expect(textoFuente('general')).toBe('Por el responsable general')
-    expect(textoFuente('fichas')).toBe('Por sus fichas del CRM')
+    expect(textoFuente('fichas')).toBe('Por sus fichas de Nexo')
     expect(textoFuente('nadie')).toBeNull()
   })
   it('propuestas de Bitrix24 y su recuento', () => {

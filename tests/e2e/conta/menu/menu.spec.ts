@@ -18,6 +18,9 @@ test('de un área a su pantalla, sin nombrarla dos veces, y sin que la página s
   await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
   await page.goto('/conta/inicio/resumen')
   await expect(marco(page)).toBeVisible({ timeout: 40_000 })
+  // El Inicio de la empresa: cómo va, con sus cinco cifras, y lo que queda por hacer.
+  for (const c of ['iva', 'banco', 'resultado', 'te-deben', 'debes']) await expect(page.locator(`[data-prueba="inicio-cifra-${c}"]`)).toBeVisible({ timeout: 30_000 })
+  await expect(page.locator('[data-prueba="inicio-por-hacer"]')).not.toContainText('Leyendo', { timeout: 30_000 })
   await abrirArea(page, 'contabilidad', movil)
   await page.locator('[data-prueba="menu-ir-sumas"]').click()
   await expect(page).toHaveURL(/libros\/mayor\/sumas-saldos/)
@@ -25,10 +28,15 @@ test('de un área a su pantalla, sin nombrarla dos veces, y sin que la página s
   await expect(marco(page).locator('.m-vecinas [aria-current="page"]')).toHaveText('Sumas y saldos')
   await expect(marco(page).locator('.m-abiertas')).toHaveCount(0)
   if (!movil) {
+    // Pasar por una pantalla no la deja abierta; hacer algo en ella, sí.
     await abrirArea(page, 'facturas', movil)
     await page.locator('[data-prueba="menu-ir-terceros"]').click()
+    await expect(marco(page).locator('.m-vecinas')).toBeVisible()
+    await expect(marco(page).locator('.m-abiertas')).toHaveCount(0)
+    await page.locator('.c360-cuerpo input:visible').first().fill('prueba')
+    await abrirArea(page, 'contabilidad', movil)
+    await page.locator('[data-prueba="menu-ir-sumas"]').click()
     await expect(marco(page).locator('.m-abiertas > span')).toHaveCount(1)
-    await expect(marco(page).locator('.m-abiertas > span')).toContainText('Sumas y saldos')
   }
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
 })
@@ -45,4 +53,34 @@ test('se puede volver al menú de antes y otra vez al nuevo', async ({ page }, i
   if (!(await volver.isVisible().catch(() => false))) await page.locator('.k-persona').click()
   await volver.click()
   await expect(marco(page)).toBeVisible()
+})
+
+test('Revisar se abre en la lista, con todo junto o de un tipo', async ({ page }) => {
+  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await page.goto('/conta/bandeja')
+  await expect(page.locator('[data-prueba="bandeja"] h1')).toContainText('Revisar', { timeout: 40_000 })
+  await expect(page.locator('[data-prueba="bandeja-tipo-todo"]')).toHaveAttribute('aria-current', 'true', { timeout: 40_000 })
+  await page.locator('[data-prueba="bandeja-tipo-libros"]').click()
+  await expect(page).toHaveURL(/ver=libros/)
+  await expect(page.locator('[data-prueba="bandeja-tipo-libros"]')).toHaveAttribute('aria-current', 'true')
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+})
+
+test('Nexo se abre al lado de cualquier pantalla de la empresa y se cierra', async ({ page }) => {
+  await entrarComo(page, CUENTA_D.email, { menu: 'nuevo' })
+  await page.goto('/conta/ajustes/empresa?crm=encendido')
+  try {
+    await expect(marco(page)).toBeVisible({ timeout: 40_000 })
+    await page.locator('[data-prueba="menu-nexo"]').click({ timeout: 40_000 })
+    const lado = page.locator('[data-prueba="menu-nexo-lado"]')
+    await expect(lado.locator('[data-prueba="inicio-nexo"]')).toBeVisible({ timeout: 30_000 })
+    await lado.locator('.m-nexo-cabeza button').click()
+    await expect(lado).toHaveCount(0)
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0)
+  } finally {
+    // El interruptor se guarda en el perfil: se deja como estaba, para las demás pruebas de esta cuenta.
+    await page.goto('/conta/ajustes/empresa?crm=apagado')
+    await expect(marco(page)).toBeVisible({ timeout: 40_000 })
+    await expect(page.locator('[data-prueba="menu-nexo"]')).toHaveCount(0)
+  }
 })

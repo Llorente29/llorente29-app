@@ -1,0 +1,6 @@
+# HOY2 y HOY3 · lo que lleva cada persona y Sumied sin crear tareas de los mensajes, con sus pruebas detrás. En ROLLBACK.
+supabase/migrations/20261226T1430_2p2w2a_hoy2_responsabilidades.sql
+supabase/migrations/20261226T1440_2p2w2a_hoy3_sin_tareas_de_mensajes.sql
+supabase/migrations/20261226T1441_2p2w2a_hoy3_archivar_las_sueltas.sql
+supabase/staging/sql/20261226_hoy2_responsabilidades_prueba.sql
+supabase/staging/sql/20261226_hoy3_sin_tareas_de_mensajes_prueba.sql

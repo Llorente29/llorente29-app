@@ -41,7 +41,7 @@ describe('CRM17 · nombres y resumen', () => {
   })
 
   it('resume cada rol de serie en una línea que se entiende', () => {
-    expect(resumenRol(serie('administrador'))).toBe('Ve y cambia todo, y monta el CRM.')
+    expect(resumenRol(serie('administrador'))).toBe('Ve y cambia todo, y monta Nexo.')
     expect(resumenRol(serie('encargado'))).toBe('Ve y cambia lo de su departamento.')
     expect(resumenRol(serie('empleado'))).toBe('Ve y cambia lo suyo.')
     expect(resumenRol(serie('lectura'))).toBe('Ve todo y no cambia nada.')

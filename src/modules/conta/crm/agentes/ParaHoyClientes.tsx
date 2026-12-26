@@ -26,12 +26,12 @@ export function ParaHoyClientes({ cuenta, yo, nombre }: { cuenta: string; yo: st
   const p = q.data, releer = () => setCambiado(true)
   return (
     <section className="agt-parte" aria-label={`El parte de hoy de ${nombre}`}>
-      <header><h2>Para hoy</h2>{p && <button type="button" className="agt-enlace" disabled={q.isFetching} onClick={() => { setCambiado(false); void q.refetch() }}>{q.isFetching ? 'Mirando…' : cambiado ? 'Volver a mirar lo que queda' : 'Volver a mirar'}</button>}</header>
+      <header><h2>Para hoy</h2>{p && <button type="button" className="agt-enlace" disabled={q.isFetching} onClick={() => { setCambiado(false); void q.refetch() }}>{q.isFetching ? 'Comprobando…' : cambiado ? 'Volver a mirar lo que queda' : 'Volver a mirar'}</button>}</header>
       {q.isPending && <p className="agt-nota" role="status">{nombre} está repasando las fichas de todos los clientes…</p>}
       {q.error && <p className="agt-aviso agt-mal" role="alert">{q.error.message.replace(/^conta_\w+: /, '')}</p>}
       {p && (
         <div key={q.dataUpdatedAt}>
-          <p className="agt-nota">{p.activos === 1 ? '1 cliente activo' : `${p.activos} clientes activos`}.{p.en_marcha > 0 && ` ${p.en_marcha === 1 ? '1 ya tiene' : `${p.en_marcha} ya tienen`} su tarea en marcha.`}{p.sin_contactos > 0 && ` De ${p.sin_contactos} no hay ningún contacto apuntado en el CRM: no se sabe cuándo se habló por última vez.`}
+          <p className="agt-nota">{p.activos === 1 ? '1 cliente activo' : `${p.activos} clientes activos`}.{p.en_marcha > 0 && ` ${p.en_marcha === 1 ? '1 ya tiene' : `${p.en_marcha} ya tienen`} su tarea en marcha.`}{p.sin_contactos > 0 && ` De ${p.sin_contactos} no hay ningún contacto apuntado en Nexo: no se sabe cuándo se habló por última vez.`}
             {!p.propuestas.length && !p.pedir.length && !p.llamar.length && !p.callados.length && !p.sin_responsable.length && !p.duplicados.length && ' Hoy no hay fichas que completar ni clientes sin atender.'}</p>
           {p.propuestas.length > 0 && (
             <Lote trabajo="clientes.responsables" titulo="Quién lleva a cada cliente" nota="Es lo que decían sus fichas. Al aceptarlo, sus tareas y avisos van a esa persona." boton={(n) => (n === 1 ? 'Aceptar' : `Aceptar los ${n}`)}

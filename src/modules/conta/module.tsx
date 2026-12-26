@@ -159,6 +159,8 @@ const RentaInicioPage = aparte(() => import('@/modules/conta/renta/inicio/Inicio
 const CertificadosPage = aparte(() => import('@/modules/conta/certificados/CertificadosPage'))
 const NotificacionesPage = aparte(() => import('@/modules/conta/notificaciones/NotificacionesPage'))
 const SemaforoPage = aparte(() => import('@/modules/conta/despacho/SemaforoPage'))
+const GruposPage = aparte(() => import('@/modules/conta/grupos/GruposPage'))
+const InformeGrupoPage = aparte(() => import('@/modules/conta/grupos/InformeGrupoPage'))
 const LibroEstimacionPage = aparte(() => import('@/modules/conta/estimacion/LibroEstimacionPage'))
 const InmovilizadoPage = aparte(() => import('@/modules/conta/estimacion/InmovilizadoPage'))
 const Ajustes130Page = aparte(() => import('@/modules/conta/estimacion/Ajustes130Page'))
@@ -462,6 +464,10 @@ export const contaModule: ModuleDefinition = {
     // NOT1 (24/12) · El buzón de notificaciones oficiales de todos los clientes.
     { path: 'despacho/notificaciones', element: enMarco(<NotificacionesPage />, '') },
     { path: 'despacho/semaforo-autonomos', element: enMarco(<SemaforoPage />, '') },
+    // GRE1 (26/12) · Los grupos de empresas y sus informes juntos: de todos (Clientes) y el de la empresa abierta (Contabilidad).
+    { path: CONTA.rutas.grupos, element: enMarco(<GruposPage />, '') },
+    { path: CONTA.rutas.gruposInformes, element: enMarco(<InformeGrupoPage key="todos" />, '') },
+    { path: CONTA.rutas.informeGrupo, element: enMarco(<InformeGrupoPage key="empresa" deLaEmpresa />, '') },
     { path: '*', element: <Portada /> },
   ],
   sidebar: {

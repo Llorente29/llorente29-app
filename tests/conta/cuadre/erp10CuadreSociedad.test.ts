@@ -110,6 +110,9 @@ describe('CN5a · emitidas de una sociedad', () => {
     expect(enQueDifieren({ ...a, nifHeredado: true }, { ...a, nif: '' })).toEqual([])
     expect(enQueDifieren({ ...a, nifHeredado: true }, { ...a, nif: 'B00000001' }).map((x) => x.que)).toEqual(['NIF'])
     expect(enQueDifieren(a, { ...a, nif: '' }).map((x) => x.que)).toEqual(['NIF'])
+    // SOC4 · Sin número en ERP10, Sumied le pone el de su asiento: iguales. Con cualquier otro, no.
+    expect(enQueDifieren({ ...a, factura: String(a.documento) }, { ...a, factura: '' })).toEqual([])
+    expect(enQueDifieren({ ...a, factura: '77' }, { ...a, factura: '' }).map((x) => x.que)).toEqual(['n.º de factura'])
     expect(enQueDifieren(a, { ...a, retencion: 15, nif: '' }).map((x) => x.que)).toEqual(['retención', 'NIF'])
   })
   it('de la fila de ERP10: cliente es emitida, proveedor no, y otra cuenta no se adivina', () => {

@@ -1,6 +1,7 @@
 // Paso 3 de Sumied (20/12) · La Bandeja única, pura (src/modules/conta/bandeja/bandeja.ts). Datos inventados.
 import { describe, expect, it } from 'vitest'
 import {
+  filtrar, hayFiltro, leerFiltro, porCliente, SIN_FILTRO, tramo,
   itemDeAsiento, itemDeFactura, itemDeMovimiento, itemsDe, porQueNoAsiento, queCrm, quienCrm, quienFila, resumen, resumenCrm, siguiente, textoEnEspera,
   textoResultado, totalBandeja, type BandejaEmpresa,
 } from '@/modules/conta/bandeja/bandeja'
@@ -142,5 +143,33 @@ describe('resumenCrm', () => {
     expect(r.laQueMas?.urgente).toBe(false)
     expect(queCrm(r.total)).toBe('Conversación sin contestar')
     expect(resumenCrm([], [], ahora)).toEqual({ total: 0, correo: 0, whatsapp: 0, laQueMas: null })
+  })
+})
+
+describe('Bandeja · los filtros (26/12)', () => {
+  const datos = [
+    empresa(A, { recibidas: [itemDeFactura(A, factura('1', '2026-12-01', 1234.5), lista(true)), itemDeFactura(A, factura('2', '2026-12-02', 50), lista(false))] }),
+    empresa(B, { libros: [itemDeAsiento(B, asiento('9'))], recibidas: null }),
+  ]
+  it('por cliente, por estado y por palabras o importe; lo que no se ha podido leer sigue sin leer', () => {
+    expect(totalBandeja(filtrar(datos, SIN_FILTRO))).toBe(3)
+    expect(totalBandeja(filtrar(datos, { ...SIN_FILTRO, cliente: 'e2' }))).toBe(1)
+    expect(totalBandeja(filtrar(datos, { ...SIN_FILTRO, estado: 'mirar' }))).toBe(1)
+    for (const texto of ['1234,5', '1.234,50', 'maderas f-1', 'carpinteria f-1']) expect(totalBandeja(filtrar(datos, { ...SIN_FILTRO, texto })), texto).toBe(1)
+    expect(filtrar(datos, SIN_FILTRO)[1].items.recibidas).toBeNull()
+  })
+  it('van en la dirección, y «esta» es la empresa elegida', () => {
+    expect(leerFiltro(new URLSearchParams('cliente=esta&estado=listas&q=luz'), 'e1')).toEqual({ cliente: 'e1', estado: 'listas', texto: 'luz' })
+    expect(hayFiltro(leerFiltro(new URLSearchParams('ver=libros&estado=raro'), 'e1'))).toBe(false)
+  })
+  it('por cliente, de más a menos, sin lo ya aprobado', () => {
+    expect(porCliente(datos).map((c) => [c.id, c.total, c.listas])).toEqual([['e1', 2, 1], ['e2', 1, 1]])
+    expect(porCliente(datos, new Set(['recibidas:1', 'recibidas:2'])).map((c) => c.id)).toEqual(['e2'])
+  })
+  it('con Mayúsculas, del último marcado a este, en los dos sentidos y solo lo que se puede aprobar', () => {
+    const xs = [...(datos[0].items.recibidas ?? []), ...(datos[1].items.libros ?? [])]
+    expect(tramo(xs, 'recibidas:1', 'libros:9')).toEqual(['recibidas:1', 'libros:9'])
+    expect(tramo(xs, 'libros:9', 'recibidas:1')).toEqual(['recibidas:1', 'libros:9'])
+    expect(tramo(xs, null, 'libros:9')).toEqual(['libros:9'])
   })
 })

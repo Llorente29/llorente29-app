@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import type { FilaBandeja } from '@/modules/conta/crm/canal'
 import type { TareaFila } from '@/modules/conta/crm/tareas/modelo'
 import {
-  cola, dias, esMia, euros, frase, mananaALasNueve, mensajesSinContestar, nombreDePila, nombreLimpio, saludo, tareasDeHoy, totales,
+  cola, dias, esMia, euros, mananaALasNueve, mensajesSinContestar, nombreDePila, nombreLimpio, saludo, tareasDeHoy, totales,
   type FichaParada, type FichasHoy,
 } from '@/modules/conta/crm/hoy/modelo'
 
@@ -117,13 +117,10 @@ describe('CRM12 · los textos', () => {
     expect(saludo(new Date('2026-12-12T15:00:00Z'))).toBe('Buenas tardes')
     expect(saludo(new Date('2026-12-12T21:30:00Z'))).toBe('Buenas noches')
   })
-  it('nombre de pila, frase, días, euros y «Prospecto - »', () => {
+  it('nombre de pila, días, euros y «Prospecto - »', () => {
     expect(nombreDePila('Julia Inventada Pérez')).toBe('Julia')
     expect(nombreDePila('ana.inventada@ejemplo.invalid')).toBe('Ana')
     expect(nombreDePila(null)).toBeNull()
-    expect(frase(0)).toBe('No te queda nada para hoy.')
-    expect(frase(1)).toBe('Te queda 1 cosa para hoy, en orden de urgencia. Empieza por arriba.')
-    expect(frase(3184)).toMatch(/^Te quedan 3\.?184 cosas para hoy, en orden de urgencia\. Empieza por arriba\.$/)
     expect([dias(1), dias(9)]).toEqual(['1 día', '9 días'])
     expect(euros(1465.85)).toMatch(/^1\.?465,85\s€$/)
     expect(euros(1000)).toMatch(/^1\.?000\s€$/)

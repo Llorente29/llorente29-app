@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1771-1",
+  "pr": 1771,
+  "fecha": "2026-12-26T11:26:09Z",
+  "producto": "sumied",
+  "apartado": "Grupos de empresas",
+  "frase": "Se juntan varias empresas en un grupo para ver sus informes a la vez; cada una sigue con lo suyo.",
+  "ruta": "/conta/despacho/grupos"
+ },
+ {
+  "id": "1771-2",
+  "pr": 1771,
+  "fecha": "2026-12-26T11:26:09Z",
+  "producto": "sumied",
+  "apartado": "Informes del grupo",
+  "frase": "Resultados, balance, banco e IVA con una columna por empresa, lo que tienen entre ellas y el total.",
+  "ruta": "/conta/despacho/grupos/informes"
+ }
+]

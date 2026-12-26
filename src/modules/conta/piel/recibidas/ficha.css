@@ -60,6 +60,8 @@
 :root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto[data-boton='documento'], :root[data-piel='nueva'] .kr.kf-recibida .kr-barra-doc { margin-left: 13px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-barra-prov { margin-left: 2px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto svg { color: #2E3B4C; width: 20px; height: 14px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto[data-prueba='descartar-piel'] { margin-left: 8px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kp-barra-texto[data-prueba='descartar-piel'] svg { width: 15px; height: 15px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kp-barra-hoja { width: 12px; height: 15px; border-width: 1.6px; border-color: #2E3B4C; }
 :root[data-piel='nueva'] .kr.kf-recibida .kp-barra-hoja::after { border-color: #2E3B4C; }
 :root[data-piel='nueva'] .kr.kf-recibida .kf-mas > .kf-boton-hueco { height: 28px; padding: 0 10px; border: 1px solid var(--pl-linea); border-radius: var(--pl-radio); background: #fff; font-family: var(--pl-letra); font-size: 12.5px; }

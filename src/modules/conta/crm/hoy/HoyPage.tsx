@@ -1,50 +1,45 @@
 // src/modules/conta/crm/hoy/HoyPage.tsx
 //
-// CRM12 · «Hoy», la pantalla de entrada del CRM (mapa del CRM aprobado por Julio el 12/12, módulo 1, PR 2), igual que la
-// maqueta «Definitiva ronda 2»: el saludo, cuatro cifras (para hoy, mensajes sin contestar, hechas hoy, en juego), UNA
-// sola cola por urgencia (modelo.ts) y, a la derecha, lo que hay que hacer con la fila elegida sin salir de aquí:
-//   · una tarea: marcarla como hecha (con «Deshacer») o abrirla;
-//   · un mensaje: contestarlo aquí mismo (como en la bandeja) o abrir la conversación;
-//   · una ficha parada: escribir el siguiente paso, que se crea como tarea para mañana a las 9:00 (también en las
-//     copiadas de Bitrix24: la tarea es de Sumied; a Bitrix24 no se escribe nada).
-// «Lo mío» o «Todo el despacho», con su cifra. Teclas: ↑ ↓ (o j k) moverse, E hecha, Intro abrir. Nunca se esconde una
-// fila (regla 7: «Ver más», con lo que queda) y todo lo que se hace lo dice en pantalla (regla 8).
-// CRM19 · Debajo de las cifras, quién está fuera hoy y a quién cubres tú (FueraHoy).
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { useNavigate } from 'react-router-dom'
+// CRM12 · «Hoy», la pantalla de entrada (mapa del CRM aprobado por Julio el 12/12).
+// HOY2 (Julio, 26/12, con boceto aprobado: «realmente lo útil, no todo como un cubo de basura, y siempre pensando en el usuario que entra») ·
+//   · «Para hoy»: solo lo de hoy, lo más urgente arriba y sin repetidos (secciones.ts). Siempre se abre en «Lo mío».
+//   · Lo atrasado, aparte: una línea con su cifra que lleva a repasarlo (?ver=repasar, Repasar.tsx). Nunca encima de lo de hoy.
+//   · A la derecha, los bloques de lo que lleva quien entra (equipo/papeles.ts), lo principal primero (Bloques.tsx).
+//   · Dirección puede ver todo el despacho o a una persona (?de=todos, ?de=<usuario>).
+// Cada fila se resuelve aquí (Detalle.tsx) y se puede deshacer. Teclas: ↑ ↓ (o j k) moverse, E hecha, Intro abrir o contestar. Nada se esconde
+// (regla 7) y todo lo que se hace lo dice en pantalla (regla 8).
+// CRM19 · Quién está fuera hoy y a quién cubres tú (FueraHoy).
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  AlertTriangle, ArrowRight, CalendarClock, CheckCircle2, ExternalLink, Kanban, MessageCircle, Send, User, Wallet,
-} from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Clock, MessageCircle } from 'lucide-react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as canal from '@/modules/conta/crm/canal'
 import { conFirma, firmaDe } from '@/modules/conta/crm/firmaModelo'
-import { guardarBorrador, leerBorradorEntero, quitarBorrador, type Almacen } from '@/modules/conta/crm/borradorModelo'
+import { leerBorradorEntero, quitarBorrador, type Almacen } from '@/modules/conta/crm/borradorModelo'
 import { AvisoEnvio } from '@/modules/conta/crm/envioDeshacer'
 import { useEnvioConDeshacer, type Pendiente } from '@/modules/conta/crm/envioDeshacerHook'
 import { partirDirecciones, textoCopias } from '@/modules/conta/crm/copiasModelo'
 import * as tareasApi from '@/modules/conta/crm/tareas/api'
+import type { EstadoTarea } from '@/modules/conta/crm/tareas/modelo'
 import { Cara } from '@/modules/conta/crm/equipo/Cara'
 import { useEquipo } from '@/modules/conta/crm/equipo/useEquipo'
 import type { PersonaEquipo } from '@/modules/conta/crm/equipo/modelo'
-import { Atributo, Ayuda, Cabecera, MarcoCrm } from '@/modules/conta/crm/piel/Piel'
-import { leerFichasHoy, POR_PAGINA } from '@/modules/conta/crm/hoy/api'
+import { AREAS, NOMBRE_AREA, type Area } from '@/modules/conta/crm/equipo/organigrama'
+import { enOrden, usePapeles } from '@/modules/conta/crm/equipo/papeles'
+import { Cabecera, MarcoCrm } from '@/modules/conta/crm/piel/Piel'
+import { leerAreas, leerFichasHoy } from '@/modules/conta/crm/hoy/api'
+import { Bloques } from '@/modules/conta/crm/hoy/Bloques'
+import { Detalle } from '@/modules/conta/crm/hoy/Detalle'
 import FueraHoy from '@/modules/conta/crm/hoy/FueraHoy'
-import {
-  cola, euros, frase, mananaALasNueve, nombreDePila, saludo, totales, type FichasHoy, type FilaHoy, type Quien,
-} from '@/modules/conta/crm/hoy/modelo'
+import { Repasar } from '@/modules/conta/crm/hoy/Repasar'
+import { bloquesDe, fraseAtrasado, fraseHoy, seccionar } from '@/modules/conta/crm/hoy/secciones'
+import { euros, mananaALasNueve, nombreDePila, saludo, totales, type FichasHoy, type FilaHoy } from '@/modules/conta/crm/hoy/modelo'
 import './hoy.css'
 
-const CLAVE_QUIEN = 'sumied.crm.hoy.quien'
-const CLAVE_AYUDA = 'sumied.crm.hoy.ayuda'
-const CLASE = {
-  tarea: { nombre: 'Tarea', icono: CheckCircle2 },
-  mensaje: { nombre: 'Mensaje', icono: MessageCircle },
-  parado: { nombre: 'Parado', icono: AlertTriangle },
-} as const
-
-/** Un teléfono o un correo sin nombre no da iniciales: «?» (como la maqueta). */
-const nombreCara = (n: string) => (/^[+\d(]/.test(n.trim()) ? null : n)
+const ICONO = { tarea: CheckCircle2, mensaje: MessageCircle, parado: AlertTriangle } as const
+/** Las que se pintan de primeras; el resto, con «Ver las N». */
+const DE_PRIMERAS = 15
 
 const escribiendo = () => {
   const a = document.activeElement
@@ -59,6 +54,10 @@ export default function HoyPage() {
   return <Hoy cuenta={cuenta} yo={yo ?? null} nombre={userName} />
 }
 
+async function deCuatroEnCuatro<T>(xs: readonly T[], f: (x: T) => Promise<void>): Promise<void> {
+  for (let i = 0; i < xs.length; i += 4) await Promise.all(xs.slice(i, i + 4).map(f))
+}
+
 type Tostada = { ok: boolean; texto: string; deshacer?: () => Promise<void> }
 
 function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre: string | null }) {
@@ -66,23 +65,41 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
   const ir = useNavigate()
   const { equipo, persona } = useEquipo(cuenta)
 
-  // ── Los datos: tareas y mensajes con lo de siempre; las fichas, con la función de Hoy (las dos formas a la vez, para
-  // poder decir cuánto hay en cada una sin cambiar de pantalla).
+  // ── De quién y qué se ve, en la dirección: al volver atrás se vuelve a lo de antes.
+  const [params, setParams] = useSearchParams()
+  const papelesQ = usePapeles(cuenta)
+  const misPapeles = useMemo(() => enOrden(papelesQ.data?.find((p) => p.user_id === yo)), [papelesQ.data, yo])
+  const dirige = misPapeles.includes('direccion')
+  const pedido = params.get('de')
+  // Solo dirección mira lo de los demás; a otra persona, la dirección escrita a mano le abre lo suyo.
+  const de: string = pedido && dirige ? pedido : 'yo'
+  const repasando = params.get('ver') === 'repasar'
+  const ver = (cambios: { de?: string; ver?: string | null }) => {
+    setParams((antes) => {
+      const p = new URLSearchParams(antes)
+      if (cambios.de !== undefined) { if (cambios.de === 'yo') p.delete('de'); else p.set('de', cambios.de) }
+      if (cambios.ver !== undefined) { if (cambios.ver) p.set('ver', cambios.ver); else p.delete('ver') }
+      return p
+    })
+    setSel(0); setAbierta(null); setTodasLasFilas(false); setArea(null)
+  }
+
+  // ── Los datos: tareas y mensajes con lo de siempre; las fichas, con la función de Hoy, y las de todos solo si se piden.
   const tareasQ = useQuery({ queryKey: ['crm', cuenta, 'hoy', 'tareas'], queryFn: () => tareasApi.leerTareas(cuenta, 'todas', {}, 2000), refetchInterval: 60_000, retry: 1 })
   const bandejaQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'bandeja2'], queryFn: () => canal.bandeja(cuenta), refetchInterval: 30_000, retry: 1 })
   const externasQ = useQuery({ queryKey: ['crm', cuenta, 'canal', 'wa-externas'], queryFn: () => canal.externasWa(cuenta), refetchInterval: 60_000, retry: false })
-  const fichas = (q: Quien) => ({
-    queryKey: ['crm', cuenta, 'hoy', 'fichas', q],
-    queryFn: ({ pageParam }: { pageParam: number }) => leerFichasHoy(cuenta, q, pageParam),
+  const deFichas = de === 'todos' ? 'todos' : 'yo'
+  const fichasQ = useInfiniteQuery({
+    queryKey: ['crm', cuenta, 'hoy', 'fichas', deFichas],
+    queryFn: ({ pageParam }: { pageParam: number }) => leerFichasHoy(cuenta, deFichas, pageParam),
     initialPageParam: 0,
     getNextPageParam: (ultima: FichasHoy, todas: FichasHoy[]) => {
       const llevo = todas.reduce((n, p) => n + p.filas.length, 0)
       return llevo < ultima.parados ? llevo : undefined
     },
-    refetchInterval: 120_000, retry: 1,
+    // Las de otra persona no se piden: la función solo da las de quien mira o las de todos.
+    enabled: de === 'yo' || de === 'todos', refetchInterval: 120_000, retry: 1,
   })
-  const misFichasQ = useInfiniteQuery(fichas('yo'))
-  const todasFichasQ = useInfiniteQuery(fichas('todos'))
 
   const mensajes = useMemo(() => {
     const ext = new Map((externasQ.data ?? []).map((e) => [e.id, e]))
@@ -90,58 +107,62 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
     return ext.size ? base.map((c) => { const e = ext.get(c.id); return e ? { ...c, ...e, id: c.id } : c }) : base
   }, [bandejaQ.data, externasQ.data])
 
-  const juntar = (pags: FichasHoy[] | undefined): FichasHoy | null => (pags?.length
-    ? { ...pags[0], filas: pags.flatMap((p) => p.filas) }
-    : null)
-  const misFichas = useMemo(() => juntar(misFichasQ.data?.pages), [misFichasQ.data])
-  const todasFichas = useMemo(() => juntar(todasFichasQ.data?.pages), [todasFichasQ.data])
+  const fichas = useMemo((): FichasHoy | null => {
+    const pags = de === 'yo' || de === 'todos' ? fichasQ.data?.pages : undefined
+    return pags?.length ? { ...pags[0], filas: pags.flatMap((p) => p.filas) } : null
+  }, [fichasQ.data, de])
 
   const [ahora, setAhora] = useState(() => new Date())
   useEffect(() => { const t = window.setInterval(() => setAhora(new Date()), 60_000); return () => window.clearInterval(t) }, [])
 
   const tareas = useMemo(() => tareasQ.data ?? [], [tareasQ.data])
-  const mias = useMemo(() => ({
-    tareas: tareas.filter((t) => t.responsable_id === yo),
-    mensajes: mensajes.filter((c) => !!yo && (c.responsable ?? c.ficha_responsable) === yo),
-  }), [tareas, mensajes, yo])
-  const totalMio = totales({ ...mias, fichas: misFichas }, ahora)
-  const totalTodo = totales({ tareas, mensajes, fichas: todasFichas }, ahora)
-
-  // Lo mío si tengo algo; si no, todo el despacho. Lo que elija la persona se recuerda mientras dure la sesión.
-  const [quienElegido, setQuienElegido] = useState<Quien | null>(() => {
-    const v = sessionStorage.getItem(CLAVE_QUIEN)
-    return v === 'yo' || v === 'todos' ? v : null
-  })
-  // Cada trozo cuenta como leído cuando contesta, bien o mal: si uno falla, se enseña lo demás y se dice cuál falta
-  // (CRM13: la bandeja tardaba más de lo que deja la base y Hoy se quedaba para siempre en «Leyendo…»).
+  const deEse = useCallback((u: string | null) => ({
+    tareas: tareas.filter((t) => !!u && t.responsable_id === u),
+    mensajes: mensajes.filter((c) => !!u && (c.responsable ?? c.ficha_responsable) === u),
+  }), [tareas, mensajes])
+  const mio = useMemo(() => deEse(yo), [deEse, yo])
+  const elegido = useMemo(() => (de === 'yo' ? mio : de === 'todos' ? { tareas, mensajes } : deEse(de)), [de, mio, deEse, tareas, mensajes])
+  // Lo mío, siempre: es el número del menú (useParaHoy.ts), con la misma vara.
+  const numeroMio = useMemo(() => seccionar(mio, ahora).hoy.length, [mio, ahora])
+  const numeroTodo = useMemo(() => (dirige ? seccionar({ tareas, mensajes }, ahora).hoy.length : 0), [dirige, tareas, mensajes, ahora])
+  const s = useMemo(() => seccionar({ ...elegido, fichas: fichas?.filas }, ahora), [elegido, fichas, ahora])
+  const t = useMemo(() => totales({ ...elegido, fichas: null }, ahora), [elegido, ahora])
+  // Cada trozo cuenta como leído cuando contesta, bien o mal: si uno falla, se enseña lo demás y se dice cuál falta (CRM13).
   const contesto = (q: { isSuccess: boolean; isError: boolean }) => q.isSuccess || q.isError
-  const cargado = contesto(tareasQ) && contesto(bandejaQ) && contesto(misFichasQ)
-  const quien: Quien = quienElegido ?? (cargado && totalMio.paraHoy === 0 ? 'todos' : 'yo')
-  const elegirQuien = (q: Quien) => { sessionStorage.setItem(CLAVE_QUIEN, q); setQuienElegido(q); setSel(0) }
+  const cargado = contesto(tareasQ) && contesto(bandejaQ)
 
-  const fichasQ = quien === 'yo' ? misFichasQ : todasFichasQ
-  const fichasVistas = quien === 'yo' ? misFichas : todasFichas
-  const t = quien === 'yo' ? totalMio : totalTodo
-  const filas = useMemo(() => (quien === 'yo'
-    ? cola({ tareas: mias.tareas, mensajes: mias.mensajes, fichas: misFichas?.filas ?? [] }, ahora)
-    : cola({ tareas, mensajes, fichas: todasFichas?.filas ?? [] }, ahora)), [quien, mias, tareas, mensajes, misFichas, todasFichas, ahora])
-  const faltan = Math.max(0, (fichasVistas?.parados ?? 0) - (fichasVistas?.filas.length ?? 0))
+  // ── Quien lleva varias áreas puede ver una sola.
+  const misAreas = useMemo(() => AREAS.filter((a) => (misPapeles as readonly string[]).includes(a)), [misPapeles])
+  const conAreas = de === 'yo' && misAreas.length > 1
+  const tareasDeLaLista = useMemo(() => s.hoy.flatMap((f) => (f.tarea ? [f.tarea] : [])), [s.hoy])
+  const areasQ = useQuery({
+    queryKey: ['crm', cuenta, 'hoy', 'areas', yo, tareasDeLaLista.map((x) => x.id).join()], enabled: conAreas && !!yo && tareasDeLaLista.length > 0, staleTime: 300_000, retry: 1,
+    queryFn: () => leerAreas(cuenta, yo!, tareasDeLaLista), placeholderData: (antes) => antes,
+  })
+  const areaDe = (f: FilaHoy): Area | null => (conAreas && f.tarea ? areasQ.data?.get(f.tarea.id) ?? null : null)
+  const [area, setArea] = useState<Area | 'sin' | null>(null)
+  const cuantas = (a: Area | 'sin') => s.hoy.filter((f) => (areaDe(f) ?? 'sin') === a).length
+  const deHoy = area && conAreas ? s.hoy.filter((f) => (areaDe(f) ?? 'sin') === area) : s.hoy
+  const [todasLasFilas, setTodasLasFilas] = useState(false)
+  const filas = todasLasFilas ? deHoy : deHoy.slice(0, DE_PRIMERAS)
 
-  // ── La fila elegida y las teclas.
+  // ── La fila elegida, la que está abierta y las teclas.
   const [sel, setSel] = useState(0)
+  const [abierta, setAbierta] = useState<string | null>(null)
   const i = Math.min(sel, Math.max(0, filas.length - 1))
   const fila = filas[i] ?? null
   const lista = useRef<HTMLUListElement>(null)
   const paso = useRef<HTMLInputElement>(null)
   const respuesta = useRef<HTMLTextAreaElement>(null)
-  useEffect(() => { lista.current?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }) }, [i])
+  const conTeclas = useRef(false)
+  useEffect(() => { if (conTeclas.current) lista.current?.querySelector(`[data-i="${i}"]`)?.scrollIntoView({ block: 'nearest' }) }, [i])
 
   // ── Lo que se hace, siempre con su aviso (y su «Deshacer» cuando se puede).
   const [tostada, setTostada] = useState<Tostada | null>(null)
   const [ocupado, setOcupado] = useState(false)
   useEffect(() => {
     if (!tostada) return
-    const x = window.setTimeout(() => setTostada(null), tostada.ok ? (tostada.deshacer ? 8000 : 5000) : 12000)
+    const x = window.setTimeout(() => setTostada(null), tostada.ok ? (tostada.deshacer ? 12000 : 5000) : 20000)
     return () => window.clearTimeout(x)
   }, [tostada])
   const refrescar = async () => {
@@ -179,7 +200,35 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
       await tareasApi.cambiarTarea(f.id, { estado: 'hecha' })
       return {
         ok: true, texto: `Hecha: «${f.titulo}».`,
-        deshacer: async () => { await tareasApi.cambiarTarea(f.id, { estado: 'pendiente' }) },
+        deshacer: async () => { await tareasApi.cambiarTarea(f.id, { estado: f.tarea?.estado ?? 'pendiente' }) },
+      }
+    })
+  }
+
+  // Repasar: cerrar de golpe lo marcado. Una tarea queda hecha; un mensaje, su conversación cerrada (si vuelve a escribir, se abre sola).
+  const cerrarVarias = async (varias: readonly FilaHoy[]): Promise<void> => {
+    const hechas: { tarea?: { id: string; estado: EstadoTarea }; conversacion?: string }[] = [], fallos: string[] = []
+    const una = async (f: FilaHoy) => {
+      try {
+        if (f.clase === 'tarea') await tareasApi.cambiarTarea(f.id, { estado: 'hecha' })
+        else await canal.cambiarConversacion(f.id, { estado: 'cerrada' })
+        hechas.push(f.clase === 'tarea' ? { tarea: { id: f.id, estado: f.tarea!.estado } } : { conversacion: f.id })
+      } catch (e) { fallos.push(e instanceof Error ? e.message : String(e)) }
+    }
+    await hacer(async () => {
+      await deCuatroEnCuatro(varias, una)
+      const n = hechas.length, t1 = hechas.filter((x) => x.tarea).length, m = n - t1
+      const que = [t1 ? `${t1} ${t1 === 1 ? 'tarea' : 'tareas'}` : null, m ? `${m} ${m === 1 ? 'conversación' : 'conversaciones'}` : null].filter(Boolean).join(' y ')
+      const mal = fallos.length ? ` ${fallos.length === 1 ? 'Una no se ha podido cerrar' : `${fallos.length} no se han podido cerrar`} y sigue${fallos.length === 1 ? '' : 'n'} en la lista: ${fallos[0]}` : ''
+      return {
+        ok: fallos.length === 0, texto: `${n ? `Cerradas: ${que}.` : 'No se ha cerrado nada.'}${mal}`,
+        deshacer: n ? async () => {
+          const peor: string[] = []
+          await deCuatroEnCuatro(hechas, async (x) => {
+            try { if (x.tarea) await tareasApi.cambiarTarea(x.tarea.id, { estado: x.tarea.estado }); else await canal.cambiarConversacion(x.conversacion!, { estado: 'sin_contestar' }) } catch (e) { peor.push(e instanceof Error ? e.message : String(e)) }
+          })
+          if (peor.length) throw new Error(`${peor.length} no se han podido devolver: ${peor[0]}`)
+        } : undefined,
       }
     })
   }
@@ -225,27 +274,33 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
     return Promise.resolve(true)
   }
 
+  const abrirConversacion = (f: FilaHoy) => ir(`/conta/crm?conversacion=${f.conversacion?.id ?? f.id}`)
+  const desplegar = (f: FilaHoy, n?: number) => { if (n !== undefined) setSel(n); setAbierta((a) => (a === f.clave ? null : f.clave)) }
   const abrir = (f: FilaHoy) => {
     if (f.clase === 'tarea') ir(`/conta/crm/tareas?tarea=${f.id}`)
-    else if (f.clase === 'mensaje') ir(`/conta/crm?conversacion=${f.id}`)
-    else paso.current?.focus()
+    else if (f.clase === 'mensaje') abrirConversacion(f)
+    else setAbierta(f.clave)
   }
+  // Al abrir para contestar o para poner el paso, el cursor ya está en la caja.
+  useEffect(() => { if (abierta) (respuesta.current ?? paso.current)?.focus() }, [abierta])
 
   useEffect(() => {
+    if (repasando) return
     const tecla = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && abierta && !document.querySelector('[aria-modal="true"]')) { setAbierta(null); return }
       if (escribiendo() || e.metaKey || e.ctrlKey || e.altKey) return
+      // Con el foco en un botón o un enlace, Intro es suyo.
+      const enBoton = !!(document.activeElement as HTMLElement | null)?.closest?.('button, a, [role="button"]')
+      const mover = (n: number) => { e.preventDefault(); conTeclas.current = true; setSel(n) }
       if (e.key === 'z' && envio.pendiente) { e.preventDefault(); envio.deshacer() }
-      else if (e.key === 'ArrowDown' || e.key === 'j') { e.preventDefault(); setSel(Math.min(i + 1, filas.length - 1)) }
-      else if (e.key === 'ArrowUp' || e.key === 'k') { e.preventDefault(); setSel(Math.max(i - 1, 0)) }
+      else if (e.key === 'ArrowDown' || e.key === 'j') mover(Math.min(i + 1, filas.length - 1))
+      else if (e.key === 'ArrowUp' || e.key === 'k') mover(Math.max(i - 1, 0))
       else if ((e.key === 'e' || e.key === 'E') && fila?.clase === 'tarea') { e.preventDefault(); hecha(fila) }
-      else if (e.key === 'Enter' && fila) { e.preventDefault(); if (fila.clase === 'mensaje' && fila.conversacion?.registro_id) respuesta.current?.focus(); else abrir(fila) }
+      else if (e.key === 'Enter' && fila && !enBoton) { e.preventDefault(); if (fila.clase === 'mensaje') desplegar(fila); else abrir(fila) }
     }
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   })
-
-  const [ayuda, setAyuda] = useState(() => localStorage.getItem(CLAVE_AYUDA) !== 'vista')
-  const cerrarAyuda = () => { localStorage.setItem(CLAVE_AYUDA, 'vista'); setAyuda(false) }
 
   const responsable = (f: FilaHoy): { persona: PersonaEquipo | null; nombre: string | null } => {
     if (f.responsableId) { const p = persona(f.responsableId); return { persona: p, nombre: p?.nombre ?? null } }
@@ -261,80 +316,95 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
     ? `No se han podido leer ${fallos.join(' ni ')}. Lo demás de la lista sí está; vuelve a intentarlo en un momento.`
     : null
   const nombreSaludo = nombreDePila(nombre)
+  const otra = de !== 'yo' && de !== 'todos' ? persona(de)?.nombre ?? 'esta persona' : null
+  const deQuien = otra ? `de ${otra}` : de === 'todos' ? 'de todo el despacho' : 'tuyo'
+
+  const pintar = (f: FilaHoy, n: number | null) => {
+    const Icono = ICONO[f.clase]
+    const r = responsable(f)
+    const a = areaDe(f)
+    const texto = f.clase === 'mensaje' && f.conversacion?.ultimo_direccion === 'entrada' ? f.conversacion.ultimo_asunto || f.conversacion.ultimo_texto : null
+    return (
+      <li key={f.clave} className="hoy-fila" data-i={n ?? undefined} data-elegida={n !== null && n === i} data-abierta={abierta === f.clave}>
+        <div className="hoy-fila-linea">
+          {f.clase === 'tarea'
+            ? <button type="button" className="hoy-icono" disabled={ocupado} aria-label={`Marcar como hecha: ${f.titulo}`} title="Marcar como hecha (E)" onClick={() => hecha(f)}><Icono size={18} aria-hidden /></button>
+            : <span className="hoy-icono" data-clase={f.clase}><Icono size={18} aria-hidden /></span>}
+          <button type="button" className="hoy-fila-texto" aria-expanded={abierta === f.clave} onClick={() => desplegar(f, n ?? undefined)}>
+            <span className="hoy-fila-titulo">{f.titulo}</span>
+            <span className="hoy-fila-detalle">
+              {a && <span className="hoy-area">{NOMBRE_AREA[a]}</span>}
+              {[texto ? `«${texto.replace(/\s+/g, ' ').trim().slice(0, 140)}»` : null, f.detalle, f.importe != null ? euros(f.importe) : null].filter(Boolean).join(' · ')}
+            </span>
+          </button>
+          {de === 'todos' && <span className="hoy-fila-resp"><Cara persona={r.persona} nombre={r.nombre} tam={24} /></span>}
+          <span className="hoy-meta" data-urgente={f.urgente}>{f.meta}</span>
+          <button type="button" className="hoy-boton" onClick={() => (f.clase === 'tarea' ? abrir(f) : desplegar(f, n ?? undefined))}>
+            {f.clase === 'tarea' ? 'Abrir' : f.clase === 'mensaje' ? 'Contestar' : 'Poner paso'}</button>
+        </div>
+        {abierta === f.clave && (
+          <Detalle key={`${f.clave}:${restaurar}`} almacen={almacen} cuenta={cuenta} fila={f} responsable={r} ocupado={ocupado} pasoRef={paso} respuestaRef={respuesta}
+            alHecha={() => hecha(f)} alAbrir={() => abrir(f)} alAbrirConversacion={() => abrirConversacion(f)} alPoner={(x) => ponerPaso(f, x)} alContestar={(x) => contestar(f, x)} />
+        )}
+      </li>
+    )
+  }
 
   return (
-    <MarcoCrm actual="hoy" cifras={{ hoy: totalMio.paraHoy || undefined, bandeja: totalTodo.mensajes || undefined }}>
-      <Cabecera
-        titulo={`${saludo(ahora)}${nombreSaludo ? `, ${nombreSaludo}` : ''}`}
-        sub={cargado ? frase(t.paraHoy) : 'Leyendo lo de hoy…'}
-        derecha={<>
-          <div className="hoy-quien" role="radiogroup" aria-label="De quién">
-            <button type="button" role="radio" aria-checked={quien === 'yo'} onClick={() => elegirQuien('yo')}><User size={13} aria-hidden />Lo mío<span>{totalMio.paraHoy.toLocaleString('es-ES')}</span></button>
-            <button type="button" role="radio" aria-checked={quien === 'todos'} onClick={() => elegirQuien('todos')}>Todo el despacho<span>{totalTodo.paraHoy.toLocaleString('es-ES')}</span></button>
-          </div>
-          <div className="hoy-teclas" aria-hidden><span><kbd>↑</kbd><kbd>↓</kbd>moverte</span><span><kbd>E</kbd>hecha</span><span><kbd>↵</kbd>abrir</span></div>
-        </>}
-      />
-      <div className="hoy-cuerpo">
-        <section className="hoy-izq" aria-label="Lo de hoy">
-          <div className="hoy-cifras">
-            <Cifra etiqueta="Para hoy" cifra={t.paraHoy.toLocaleString('es-ES')} sub={`${t.urgentes.toLocaleString('es-ES')} ${t.urgentes === 1 ? 'urgente' : 'urgentes'}`} tono="ambar" />
-            <Cifra etiqueta="Mensajes sin contestar" cifra={t.mensajes.toLocaleString('es-ES')} sub="WhatsApp y correo" tono="azul"
-              alAbrir={() => ir('/conta/crm')} />
-            <Cifra etiqueta="Hechas hoy" cifra={t.hechasHoy.toLocaleString('es-ES')} sub={`Mañana: ${t.manana.toLocaleString('es-ES')}`} tono="verde"
-              alAbrir={() => ir('/conta/crm/tareas')} />
-            <Cifra etiqueta="En juego" cifra={euros(t.enJuego >= 10_000 ? Math.round(t.enJuego) : t.enJuego)} sub={`${t.abiertas.toLocaleString('es-ES')} ${t.abiertas === 1 ? 'ficha abierta' : 'fichas abiertas'}`} tono="violeta" />
-          </div>
-          <FueraHoy cuenta={cuenta} yo={yo} equipo={equipo} alAbrir={() => ir('/conta/crm/equipo?pestana=horarios')} />
-          {ayuda && (
-            <div className="hoy-ayuda"><Ayuda>Todo lo de hoy está en esta lista, lo más urgente arriba. Pulsa una fila y a la derecha tienes lo que
-              hay que hacer. Lo que se hace aquí se puede deshacer.<button type="button" className="hoy-enlace" onClick={cerrarAyuda}>Entendido</button></Ayuda></div>
+    <MarcoCrm actual="hoy" cifras={{ hoy: numeroMio || undefined }}>
+      {repasando ? (
+        <Repasar cuenta={cuenta} filas={s.atrasado} cargado={cargado} deQuien={deQuien} error={error} ocupado={ocupado} ahora={ahora}
+          nombreDe={de === 'yo' ? null : (f) => responsable(f).nombre ?? 'Sin responsable'}
+          alVolver={() => ver({ ver: null })} alAbrir={abrir} alCerrar={cerrarVarias} />
+      ) : <>
+        <Cabecera
+          titulo={otra ? `Lo de ${otra}` : `${saludo(ahora)}${nombreSaludo ? `, ${nombreSaludo}` : ''}`}
+          sub={cargado ? fraseHoy(s.hoy.length, s.atrasado.length) : 'Leyendo lo de hoy…'}
+          derecha={dirige && (
+            <div className="hoy-quien" role="radiogroup" aria-label="De quién">
+              <button type="button" role="radio" aria-checked={de === 'yo'} onClick={() => ver({ de: 'yo' })}>Lo mío<span>{numeroMio.toLocaleString('es-ES')}</span></button>
+              <button type="button" role="radio" aria-checked={de === 'todos'} onClick={() => ver({ de: 'todos' })}>Todo el despacho<span>{numeroTodo.toLocaleString('es-ES')}</span></button>
+              {otra && <button type="button" role="radio" aria-checked>{otra}<span>{s.hoy.length.toLocaleString('es-ES')}</span></button>}
+            </div>
           )}
-          {error && <p className="hoy-falla" role="alert">{error}</p>}
-          {fichasQ.isError && (
-            <p className="hoy-falla" role="alert">No se han podido leer las fichas paradas ({(fichasQ.error as Error).message}). Las tareas y los mensajes sí están.</p>
-          )}
-          <ul className="hoy-lista" ref={lista} role="listbox" aria-label="Cola de hoy, por urgencia">
-            {filas.map((f, n) => {
-              const C = CLASE[f.clase]
-              const r = responsable(f)
-              return (
-                <li key={f.clave}>
-                  <button type="button" role="option" aria-selected={n === i} data-i={n} className="hoy-fila" onClick={() => setSel(n)}
-                    onDoubleClick={() => abrir(f)}>
-                    <span className={`hoy-clase hoy-clase-${f.clase}`}><C.icono size={12} aria-hidden />{C.nombre}</span>
-                    <span className="hoy-fila-cara"><Cara persona={null} nombre={nombreCara(f.nombre)} tam={26} titulo={false} /></span>
-                    <span className="hoy-fila-texto">
-                      <span className="hoy-fila-titulo">{f.titulo}</span>
-                      {(f.detalle || f.importe != null) && (
-                        <span className="hoy-fila-detalle">{[f.detalle, f.importe != null ? euros(f.importe) : null].filter(Boolean).join(' · ')}</span>
-                      )}
-                    </span>
-                    {r.nombre && <span className="hoy-fila-resp"><Cara persona={r.persona} nombre={r.nombre} tam={20} /></span>}
-                    <span className="hoy-meta" data-urgente={f.urgente}>{f.meta}</span>
-                  </button>
-                </li>
-              )
-            })}
-            {cargado && filas.length === 0 && (
-              <li className="hoy-vacio">Has terminado lo de hoy. Mañana tienes {t.manana === 1 ? '1 tarea' : `${t.manana} tareas`}.</li>
+        />
+        <div className="hoy-cuerpo">
+          <div className="hoy-izq">
+            <FueraHoy cuenta={cuenta} yo={yo} equipo={equipo} alAbrir={() => ir('/conta/crm/equipo?pestana=horarios')} />
+            {error && <p className="hoy-falla" role="alert">{error}</p>}
+            {conAreas && s.hoy.length > 0 && !areasQ.isError && (
+              <div className="hoy-quien hoy-areas" role="radiogroup" aria-label="De qué área">
+                <button type="button" role="radio" aria-checked={area === null} onClick={() => setArea(null)}>Todo<span>{s.hoy.length}</span></button>
+                {misAreas.map((a) => <button key={a} type="button" role="radio" aria-checked={area === a} onClick={() => { setArea(a); setSel(0) }}>{NOMBRE_AREA[a]}<span>{cuantas(a)}</span></button>)}
+                {cuantas('sin') > 0 && <button type="button" role="radio" aria-checked={area === 'sin'} onClick={() => { setArea('sin'); setSel(0) }}>Sin área<span>{cuantas('sin')}</span></button>}
+              </div>
             )}
-            {!cargado && <li className="hoy-vacio">Leyendo tareas, mensajes y fichas…</li>}
-          </ul>
-          {faltan > 0 && (
-            <button type="button" className="hoy-mas" disabled={fichasQ.isFetchingNextPage} onClick={() => void fichasQ.fetchNextPage()}>
-              {fichasQ.isFetchingNextPage ? 'Cargando…' : `Ver ${Math.min(POR_PAGINA, faltan)} fichas paradas más · quedan ${faltan.toLocaleString('es-ES')}`}
-            </button>
-          )}
-          <p className="hoy-pie">{t.hechasHoy ? `${t.hechasHoy} ${t.hechasHoy === 1 ? 'hecha' : 'hechas'} hoy. ` : ''}Mañana: {t.manana === 1 ? '1 tarea' : `${t.manana} tareas`}.</p>
-        </section>
-        <aside className="hoy-der" aria-label="Qué hacer con lo elegido">
-          {fila
-            ? <Detalle key={`${fila.clave}:${restaurar}`} almacen={almacen} cuenta={cuenta} fila={fila} responsable={responsable(fila)} ocupado={ocupado} pasoRef={paso} respuestaRef={respuesta}
-                alHecha={() => hecha(fila)} alAbrir={() => abrir(fila)} alPoner={(x) => ponerPaso(fila, x)} alContestar={(x) => contestar(fila, x)} />
-            : <p className="hoy-der-vacio">Elige una fila para ver qué hacer.</p>}
-        </aside>
-      </div>
+            <section className="hoy-caja" aria-label="Para hoy" data-prueba="hoy-lista">
+              <h2>Para hoy</h2>
+              <ul className="hoy-lista" ref={lista}>
+                {filas.map((f, n) => <Fragment key={f.clave}>{pintar(f, n)}</Fragment>)}
+                {cargado && filas.length === 0 && (
+                  <li className="hoy-vacio">{area ? 'Nada de esta área para hoy.' : `Nada ${deQuien} para hoy. Mañana: ${t.manana === 1 ? '1 tarea' : `${t.manana} tareas`}.`}</li>
+                )}
+                {!cargado && <li className="hoy-vacio">Leyendo tareas y mensajes…</li>}
+              </ul>
+              {deHoy.length > filas.length && <button type="button" className="hoy-mas" onClick={() => setTodasLasFilas(true)}>Ver las {deHoy.length.toLocaleString('es-ES')}</button>}
+            </section>
+            {s.atrasado.length > 0 && (
+              <section className="hoy-atrasado" aria-label="Atrasado" data-prueba="hoy-atrasado">
+                <Clock size={20} aria-hidden />
+                <div><b>{s.atrasado.length.toLocaleString('es-ES')} {s.atrasado.length === 1 ? 'cosa atrasada' : 'cosas atrasadas'}</b><span>{fraseAtrasado(s.atrasado, ahora)}</span></div>
+                <button type="button" className="hoy-boton" onClick={() => ver({ ver: 'repasar' })}>Repasar</button>
+              </section>
+            )}
+            {t.hechasHoy > 0 && <p className="hoy-pie">{t.hechasHoy === 1 ? '1 hecha' : `${t.hechasHoy.toLocaleString('es-ES')} hechas`} hoy.</p>}
+          </div>
+          <Bloques cuenta={cuenta} yo={yo} de={de} lleva={misPapeles} listo={cargado && !papelesQ.isPending} errorPapeles={papelesQ.isError}
+            bloques={bloquesDe(misPapeles, (fichas?.parados ?? 0) > 0 || fichasQ.isError)} tareas={tareas} mensajes={mensajes} elegido={elegido} ahora={ahora} persona={persona}
+            verPersona={(u) => ver({ de: u })} parados={{ filas: s.parados, total: fichas?.parados ?? 0, error: fichasQ.isError ? (fichasQ.error as Error).message : null, cargando: fichasQ.isFetching,
+              mas: () => void fichasQ.fetchNextPage(), reintentar: () => void fichasQ.refetch(), pintar: (f) => pintar(f, null) }} />
+        </div>
+      </>}
       {envio.pendiente ? (
         <AvisoEnvio pendiente={envio.pendiente} reloj={envio.reloj} alDeshacer={envio.deshacer}
           alEnviarYa={() => void envio.enviarYa(envio.pendiente!)} clase="hoy-tostada" />
@@ -351,96 +421,5 @@ function Hoy({ cuenta, yo, nombre }: { cuenta: string; yo: string | null; nombre
         </div>
       )}
     </MarcoCrm>
-  )
-}
-
-function Cifra({ etiqueta, cifra, sub, tono, alAbrir }: { etiqueta: string; cifra: ReactNode; sub: string; tono: 'ambar' | 'azul' | 'verde' | 'violeta'; alAbrir?: () => void }) {
-  const dentro = <><span className="hoy-cifra-et">{etiqueta}</span><span className={`hoy-cifra-n hoy-tono-${tono}`}>{cifra}</span><span className="hoy-cifra-sub">{sub}</span></>
-  return alAbrir
-    ? <button type="button" className="hoy-cifra" onClick={alAbrir}>{dentro}</button>
-    : <div className="hoy-cifra">{dentro}</div>
-}
-
-function Detalle({ almacen, cuenta, fila, responsable, ocupado, pasoRef, respuestaRef, alHecha, alAbrir, alPoner, alContestar }: {
-  fila: FilaHoy; responsable: { persona: PersonaEquipo | null; nombre: string | null }; ocupado: boolean
-  pasoRef: React.RefObject<HTMLInputElement | null>; respuestaRef: React.RefObject<HTMLTextAreaElement | null>
-  alHecha: () => void; alAbrir: () => void; alPoner: (t: string) => Promise<boolean>; alContestar: (t: string) => Promise<boolean>
-  almacen: Almacen | null; cuenta: string
-}) {
-  // CRM P4 · El mismo borrador que en la bandeja: lo escrito aquí se guarda y vuelve (también tras «Deshacer»).
-  const conv = fila.conversacion?.id ?? null
-  const [texto, setTexto] = useState(() => (conv ? leerBorradorEntero(almacen, cuenta, conv).texto : ''))
-  const escribir = (v: string) => {
-    setTexto(v)
-    if (conv) { const e = leerBorradorEntero(almacen, cuenta, conv); guardarBorrador(almacen, cuenta, conv, v, Date.now(), { cc: e.cc, cco: e.cco }) }
-  }
-  const f = fila
-  const c = f.conversacion
-  const ficha = f.ficha
-  return (
-    <div className="hoy-detalle">
-      <div className="hoy-detalle-cabeza">
-        <Cara persona={null} nombre={nombreCara(f.nombre)} tam={40} titulo={false} />
-        <div style={{ minWidth: 0 }}>
-          <div className="hoy-detalle-nombre">{f.nombre}</div>
-          <div className="hoy-detalle-sub">{(f.clase === 'tarea' ? [f.titulo] : [f.detalle !== f.nombre ? f.detalle : null, f.importe != null ? euros(f.importe) : null])
-            .filter(Boolean).join(' · ') || CLASE[f.clase].nombre}</div>
-        </div>
-      </div>
-
-      <div className="hoy-atributos">
-        <Atributo icono={User} nombre="Quién lo lleva">
-          {responsable.nombre ? <><Cara persona={responsable.persona} nombre={responsable.nombre} tam={18} titulo={false} />{responsable.nombre}{f.responsableBitrix && !f.responsableId ? ' (en Bitrix24)' : ''}</> : <span className="hoy-tenue">Sin responsable</span>}
-        </Atributo>
-        {f.tarea && <Atributo icono={CalendarClock} nombre="Vence">{f.meta}</Atributo>}
-        {c && <Atributo icono={MessageCircle} nombre="Canal">{c.canal === 'whatsapp' ? 'WhatsApp' : 'Correo'} · {c.contacto} · {f.meta.toLowerCase()}</Atributo>}
-        {ficha && <Atributo icono={Kanban} nombre="Dónde está">{[ficha.embudo, ficha.paso].filter(Boolean).join(' › ') || ficha.objeto} · {f.meta}</Atributo>}
-        {f.importe != null && <Atributo icono={Wallet} nombre="Importe">{euros(f.importe)}</Atributo>}
-      </div>
-
-      {f.clase === 'tarea' && (
-        <div className="hoy-acciones">
-          <button type="button" className="hoy-boton hoy-boton-accion" disabled={ocupado} onClick={alHecha}><CheckCircle2 size={16} aria-hidden />Marcar como hecha<kbd>E</kbd></button>
-          <button type="button" className="hoy-boton" onClick={alAbrir}>Abrir la tarea<ArrowRight size={14} aria-hidden /></button>
-        </div>
-      )}
-
-      {c && (
-        <div className="hoy-acciones">
-          {(c.ultimo_texto || c.ultimo_asunto) && c.ultimo_direccion === 'entrada' && (
-            <div className="hoy-burbuja">{c.ultimo_asunto && <b>{c.ultimo_asunto}</b>}{c.ultimo_texto && <span>{c.ultimo_texto.slice(0, 400)}</span>}</div>
-          )}
-          {c.registro_id ? (
-            <form onSubmit={(e) => { e.preventDefault(); void alContestar(texto).then((ok) => { if (ok) setTexto('') }) }}>
-              <textarea ref={respuestaRef} value={texto} onChange={(e) => escribir(e.target.value)} rows={3}
-                placeholder={`Contesta aquí mismo por ${c.canal === 'whatsapp' ? 'WhatsApp' : 'correo'}…`} aria-label="Respuesta" />
-              <div className="hoy-fila-botones">
-                <button type="button" className="hoy-boton" onClick={alAbrir}>Abrir conversación</button>
-                <button type="submit" className="hoy-boton hoy-boton-accion" disabled={ocupado || !texto.trim()}><Send size={14} aria-hidden />Enviar</button>
-              </div>
-            </form>
-          ) : (
-            <>
-              <p className="hoy-nota">Aún no tiene ficha: ábrela en la bandeja para clasificarla y contestar.</p>
-              <button type="button" className="hoy-boton hoy-boton-accion" onClick={alAbrir}>Abrir conversación<ArrowRight size={14} aria-hidden /></button>
-            </>
-          )}
-        </div>
-      )}
-
-      {ficha && (
-        <div className="hoy-acciones">
-          <p className="hoy-nota">Una ficha sin siguiente paso se acaba perdiendo. Escríbelo y se crea la tarea para mañana a las 9:00.</p>
-          <form className="hoy-fila-botones" onSubmit={(e) => { e.preventDefault(); void alPoner(texto).then((ok) => { if (ok) setTexto('') }) }}>
-            <input ref={pasoRef} value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej.: llamar para ver si decide" aria-label="Siguiente paso" />
-            <button type="submit" className="hoy-boton hoy-boton-accion" disabled={ocupado || !texto.trim()}>Poner</button>
-          </form>
-          {ficha.externo_crm === 'bitrix24' && (
-            <p className="hoy-nota">Copiada de Bitrix24: sus datos se ven aquí y no se cambian; el siguiente paso queda en Sumied.
-              {ficha.externo_url && <> <a className="hoy-enlace" href={ficha.externo_url} target="_blank" rel="noreferrer">Verla en Bitrix24<ExternalLink size={12} aria-hidden /></a></>}</p>
-          )}
-        </div>
-      )}
-    </div>
   )
 }

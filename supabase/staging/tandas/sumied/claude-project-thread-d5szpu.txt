@@ -1,2 +1,3 @@
-# SOC4 · Crear una sociedad ya no enlaza y borra los proveedores del despacho (1420). En ROLLBACK.
-supabase/staging/sql/20261226_d5szpu_soc4_alta_sin_proveedores_prueba.sql
+# SOC4 · Las facturas que el alta dejaba fuera: sin número (1530) y dos veces en ERP10 (1540 y 1550). Sus pruebas crean las sociedades, inventadas. En ROLLBACK.
+supabase/staging/sql/20261226_d5szpu_soc4_emitidas_sin_numero_prueba.sql
+supabase/staging/sql/20261226_d5szpu_soc4_dos_veces_en_erp10_prueba.sql

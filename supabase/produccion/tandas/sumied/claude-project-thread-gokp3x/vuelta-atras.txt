@@ -1,0 +1,4 @@
+# GRE1 · la vuelta atrás: fuera las dos tablas y las ocho funciones. Se pierden los grupos creados; a las empresas y a sus cuentas no les pasa nada.
+cuenta: scripts/conta/produccion/cuentas/gre1-grupos-de-empresas.sql
+supabase/vuelta-atras/20261226T1405_gokp3x_gre1_en_su_modulo.down.sql
+supabase/vuelta-atras/20261226T1400_gokp3x_gre1_grupos_de_empresas.down.sql
