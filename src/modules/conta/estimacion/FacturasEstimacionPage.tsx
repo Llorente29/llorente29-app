@@ -588,6 +588,9 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                 {estado === 'guardada' && !emitidas && f.recibida?.origen === 'erp10' && (
                   <p className="au-nota au-guardada" data-prueba="traida-erp10">Traída de ERP10{f.recibida.erp10 ? ` (n.º ${f.recibida.erp10.numero} del ${f.recibida.erp10.ejercicio}, actividad ${f.recibida.erp10.actividad})` : ''}: ya la había guardado el despacho allí, con su grupo y su pago.</p>
                 )}
+                {emitidas && !!f.ivaIngreso && (
+                  <p className="au-nota au-guardada" data-prueba="iva-al-ingreso">Su I.V.A. ({eur(f.ivaIngreso)} €) cuenta también como ingreso, como en ERP10 (grupo 06): suma en el 130 y la Renta, y se declara en el 303 como siempre.</p>
+                )}
                 {!emitidas && !!f.ivaGasto && (
                   <p className="au-nota au-guardada" data-prueba="iva-al-gasto">Su I.V.A. ({eur(f.ivaGasto)} €) va al gasto: suma en el libro, el 130 y la Renta, y no se deduce en el 303.{f.recibida?.origen === 'erp10' ? '' : ' Si no sube sola a Cegid, apúntala allí con la base en su grupo y el I.V.A. en el 19.'}</p>
                 )}

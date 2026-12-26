@@ -66,6 +66,10 @@ describe('recibidas: lo que se compara', () => {
     // «Sin ROI» se autoliquida: no va al gasto. Y de la leída de ERP10 manda su marca.
     expect(docsRecibidasSumied(entrada({ facturas: [rec({ ...ticket, vat_non_deductible_reason: 'sin_roi' })] }))[0].ivaGasto).toBeUndefined()
     expect(docsRecibidasSumied(entrada({ facturas: [rec(ticket)], marcas: new Map([['r1', { recargoEq: false, gasto: null, ivaGasto: null }]]) }))[0].ivaGasto).toBeUndefined()
+    // VEN1 · El de ERP10, con su signo: una con descuentos puede restar. En un abono, en negativo.
+    const marcas = (ivaGasto: number) => new Map([['r1', { recargoEq: false, gasto: 82.13, ivaGasto }]])
+    expect(docsRecibidasSumied(entrada({ facturas: [rec({})], marcas: marcas(-2.72) }))[0].ivaGasto).toBe(-272)
+    expect(docsRecibidasSumied(entrada({ facturas: [rec({ doc_kind: 'credit_note' })], marcas: marcas(-2.72) }))[0].ivaGasto).toBe(-272)
     // El abono, en negativo.
     expect(docsRecibidasSumied(entrada({ facturas: [rec({ ...ticket, doc_kind: 'credit_note' })] }))[0].ivaGasto).toBe(-2100)
   })

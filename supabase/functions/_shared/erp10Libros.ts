@@ -21,7 +21,7 @@
 // recibidas y emitidas; «lineas» en otros gastos y otros ingresos) y entra con todas sus líneas.
 // Puro: sin red ni base. Lo prueba tests/conta/imp2/libros.test.ts con tablas inventadas de la misma forma.
 
-import { recibidaCorta, gastoErp10, grupoSumied, fechaIso, gruposRepartidos, type GrupoImporte, type RecibidaCorta } from './erp10EstimacionTraer.ts'
+import { recibidaCorta, sinIvaEnIngresos, gastoErp10, grupoSumied, fechaIso, gruposRepartidos, type GrupoImporte, type RecibidaCorta } from './erp10EstimacionTraer.ts'
 
 type Fila = Record<string, unknown>
 export type T = (n: string, columnas?: readonly string[]) => Fila[]
@@ -29,6 +29,7 @@ export type T = (n: string, columnas?: readonly string[]) => Fila[]
 const txt = (x: unknown) => (x == null ? '' : String(x)).replace(/\s+/g, ' ').trim()
 const num = (x: unknown) => { const n = Number(x); return Number.isFinite(n) ? n : 0 }
 const e2 = (n: number) => Math.round(n * 100) / 100
+const c100 = (n: number) => Math.round(n * 100)
 const marcado = (x: unknown) => x === true || x === 1 || txt(x) === '*' || txt(x).toUpperCase() === 'S'
 
 export type Libro = 'recibida' | 'otro_gasto' | 'emitida' | 'otro_ingreso'
@@ -50,6 +51,8 @@ export interface EmitidaCorta {
   suplido: number
   /** DIF10 · ERP10 lleva ese suplido en un grupo que no computa (el 10): no va a la 01 del 130. Solo si es así. */
   suplido_no_computa?: true
+  /** VEN1 · El I.V.A. (y el recargo) que ERP10 cuenta como ingreso en su propio grupo, el 06 «IVA devengado». Va también al 303, como siempre. Solo si es así. */
+  iva_ingreso?: number
   /** UEV1 · El TipoFactura de ERP10 (5 = venta a la UE: al 0 % y sin cuota, a la [59]). Solo por la API; del fichero, no viene. */
   tipo_factura?: number | null
 }
@@ -215,13 +218,16 @@ export function librosDeFilas(libro: Libro, filas: readonly Fila[], ter: Tercero
       out.otrosGastos.push({ ...k, fecha: fechaIso(r.FEC), proveedor: txt(r.NOMPRO) || txt(p?.NOM), nif: txt(r.NIFPRO) || txt(p?.NIF), grupo: gs[0]?.g ?? grupoSumied(r.TIPGAS),
         ...(lineas ? { lineas } : {}), concepto: txt(r.CON), importe: total, pagada: fechaIso(r.FECPAG) })
     } else if (libro === 'emitida') {
-      const gs = grupos(r, 'ING', 'IMPI1', 'ING', 'IMPI').filter((g) => g.imp !== 0)
+      const tramos = tramosDe(r, 1, true), recargo = e2([1, 2, 3, 4, 5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0))
+      // VEN1 · Quien no deduce lleva su I.V.A. repercutido al ingreso, en el grupo 06: sale del reparto y va aparte (como en la API).
+      const { grupos: gs, ivaIngreso } = sinIvaEnIngresos(grupos(r, 'ING', 'IMPI1', 'ING', 'IMPI').filter((g) => g.imp !== 0),
+        c100(tramos.reduce((s, t) => s + t.base, 0)), c100(tramos.reduce((s, t) => s + t.cuota, 0)) + c100(recargo))
       const distintos = [...new Set(gs.map((g) => g.g))]
       const repartida = gruposRepartidos(gs)
       const c = ter.cli.get(Math.trunc(num(r.CLI)))
       const cuotaRet = e2(num(r.CUORET))
       out.emitidas.push({ ...k, fecha: fechaIso(r.FEC), cliente: txt(r.NOM) || txt(c?.NOM), nif: txt(r.CIF) || txt(c?.NIF), factura: txt(r.NUMFAC),
-        grupo: distintos[0] ?? grupoSumied(r.ING), ...(repartida ? { grupos: repartida } : {}), concepto: txt(r.CON1), tramos: tramosDe(r, 1, true), recargo: e2([1, 2, 3, 4, 5, 6, 7, 8].reduce((s, i) => s + num(r[`CUORE${i}`]), 0)),
+        grupo: distintos[0] ?? grupoSumied(r.ING), ...(repartida ? { grupos: repartida } : {}), concepto: txt(r.CON1), tramos, recargo, ...(ivaIngreso !== null ? { iva_ingreso: ivaIngreso / 100 } : {}),
         retencion: cuotaRet !== 0 ? { base: e2(num(r.BASRET)), pct: e2(num(r.PORRET)), cuota: cuotaRet } : null, total,
         suplido: e2(num(r.SUPLI)),
         cobrada: fechaIso(r.FECPAG), importe_cobrado: fechaIso(r.FECPAG) && num(r.IMPCOB) ? e2(num(r.IMPCOB)) : null })

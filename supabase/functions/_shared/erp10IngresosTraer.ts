@@ -17,7 +17,7 @@
 // (conta_estimacion_emitida.retencion_tipo_erp10 y retencion_base), para que el cuadre con ERP10 los compare.
 // Puro: sin red ni base. Lo prueba tests/conta/alt4/ingresosTraer.test.ts con filas inventadas.
 
-import { clave, fechaIso, grupoDeAnulada, grupoSumied, gruposRepartidos, sinSuplidoQueNoComputa, suplidoDeErp10 } from './erp10EstimacionTraer.ts'
+import { clave, fechaIso, grupoDeAnulada, grupoSumied, gruposRepartidos, sinIvaEnIngresos, sinSuplidoQueNoComputa, suplidoDeErp10 } from './erp10EstimacionTraer.ts'
 import type { EmitidaCorta, OtroIngresoCorto } from './erp10Libros.ts'
 
 type Fila = Record<string, unknown>
@@ -50,7 +50,7 @@ export function emitidaDeApi(f: Fila): { fila: EmitidaCorta | null; aviso: strin
   const recargo = e2([1, 2, 3, 4].reduce((s, i) => s + cero(f[`CuotaRecargo${i}`]), 0))
   const cuotaRet = e2(cero(f.CuotaRetencion))
   const retencion = cuotaRet !== 0 ? { base: e2(cero(f.BaseRetencion)), pct: e2(cero(f.PorcentajeRetencion)), cuota: cuotaRet, tipo: ent(f.TipoRetencion) } : null
-  const todos = [
+  const deErp10 = [
     { g: grupoSumied(f.GrupoIngresos), imp: cero(f.ImporteIngreso1) },
     ...[2, 3, 4, 5].map((i) => ({ g: grupoSumied(f[`GrupoIngresos${i}`]), imp: cero(f[`ImporteIngreso${i}`]) })),
   ].filter((x) => x.g)
@@ -60,6 +60,8 @@ export function emitidaDeApi(f: Fila): { fila: EmitidaCorta | null; aviso: strin
   // Si los grupos y el total no se confirman, sin suplido: la traída lo dice y no entra.
   const c100 = (n: number) => Math.round(n * 100)
   const base = c100(tramos.reduce((s, t) => s + t.base, 0))
+  // VEN1 · Quien no deduce lleva su I.V.A. repercutido al ingreso, en el grupo 06: sale del reparto y va aparte.
+  const { grupos: todos, ivaIngreso } = sinIvaEnIngresos(deErp10, base, c100(tramos.reduce((s, t) => s + t.cuota, 0)) + c100(recargo))
   // DIF10 · Si va en un grupo que no computa (el 10), ese grupo sale de los suyos y se dice.
   const { grupos, suplido: noComputa } = sinSuplidoQueNoComputa(todos, base)
   const suplido = noComputa !== null ? noComputa / 100
@@ -70,7 +72,7 @@ export function emitidaDeApi(f: Fila): { fila: EmitidaCorta | null; aviso: strin
     fila: {
       ...k, fecha: fechaIso(f.Fecha), cliente: txt(f.NombreCliente).slice(0, 120), nif: txt(f.CifCliente), factura: txt(f.NumeroFactura),
       grupo: conImporte[0]?.g ?? grupos[0]?.g ?? grupoDeAnulada([c100(cero(f.Total)), c100(cuotaRet), ...tramos.flatMap((t) => [c100(t.base), c100(t.cuota), c100(t.recargo ?? 0)])]), ...(repartida ? { grupos: repartida } : {}), concepto: txt(f.ConceptoIngreso),
-      tramos, recargo, retencion, total: num(f.Total) == null ? null : e2(cero(f.Total)), suplido, ...(noComputa !== null ? { suplido_no_computa: true } : {}),
+      tramos, recargo, retencion, total: num(f.Total) == null ? null : e2(cero(f.Total)), suplido, ...(noComputa !== null ? { suplido_no_computa: true } : {}), ...(ivaIngreso !== null ? { iva_ingreso: ivaIngreso / 100 } : {}),
       cobrada, importe_cobrado: cobrada && num(f.ImporteCobrado) ? e2(cero(f.ImporteCobrado)) : null,
       // UEV1 · El TipoFactura (5 = venta a la UE): el 303 lleva su tramo al 0 % y sin cuota a la [59], como ERP10.
       tipo_factura: ent(f.TipoFactura),

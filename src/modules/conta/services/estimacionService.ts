@@ -305,7 +305,7 @@ export async function leerEmitidas(accountId: string, companyId: string, desde: 
   })), ...deErp10].sort((a, b) => a.fecha.localeCompare(b.fecha))
 }
 
-const COLUMNAS_EMITIDA_ERP10 = 'id, ejercicio, numero, factura, fecha, actividad_id, actividad_erp10, cliente_nombre, cliente_nif, grupo, concepto, tramos, base, iva, retencion_pct, retencion, total, cobro_fecha, cobro_importe, cobro_datos, creado_por_nombre, creado_en, suplido, suplido_no_computa'
+const COLUMNAS_EMITIDA_ERP10 = 'id, ejercicio, numero, factura, fecha, actividad_id, actividad_erp10, cliente_nombre, cliente_nif, grupo, concepto, tramos, base, iva, retencion_pct, retencion, total, cobro_fecha, cobro_importe, cobro_datos, creado_por_nombre, creado_en, suplido, suplido_no_computa, iva_ingreso'
 
 /** IMP2 · Las emitidas traídas de ERP10 del periodo (conta_estimacion_emitida). En una base sin la 2015, ninguna. */
 export async function leerEmitidasErp10(accountId: string, companyId: string, desde: string, hasta: string): Promise<FacturaParaLibro[]> {
@@ -325,6 +325,7 @@ export async function leerEmitidasErp10(accountId: string, companyId: string, de
       emitida: { origen: 'erp10' as const, erp10: { ejercicio: Number(f.ejercicio), actividad: Number(f.actividad_erp10), numero: Number(f.numero) } },
       // DIF10 · El que ERP10 lleva en un grupo que no computa: en el listado de suplidos, pero fuera de la 01 del 130.
       ...(f.suplido_no_computa === true ? { suplidoFuera: cent(f.suplido as number) } : { suplido: cent(f.suplido as number) }),
+      ...(f.iva_ingreso != null ? { ivaIngreso: cent(f.iva_ingreso as number) } : {}),   // VEN1
     }
   })
 }
@@ -374,8 +375,8 @@ export async function leerRecibidas(accountId: string, companyId: string, desde:
       base: s(f.tax_base_total), iva: s(f.tax_total), retencion: s(f.withholding_amount), total: s(f.grand_total), concepto: '',
       // REQ3 · Lo que ERP10 lleva al gasto de una traída, si no es la base (compra en recargo: base + I.V.A. + recargo).
       ...(gastoErp10.has(String(f.id)) ? { gastoErp10: conSignoDeAbono(f.doc_kind === 'credit_note', Math.abs(gastoErp10.get(String(f.id))!.gasto)) } : {}),
-      // COM1 · Y la parte que es su I.V.A., que ERP10 lleva en el grupo 19.
-      ...(gastoErp10.get(String(f.id))?.iva ? { ivaGasto: conSignoDeAbono(f.doc_kind === 'credit_note', Math.abs(gastoErp10.get(String(f.id))!.iva)) } : {}),
+      // COM1 · Y la parte que es su I.V.A., que ERP10 lleva en el grupo 19. VEN1 · Con su signo: en una con descuentos puede restar.
+      ...(gastoErp10.get(String(f.id))?.iva ? { ivaGasto: conSignoDeAbono(f.doc_kind === 'credit_note', gastoErp10.get(String(f.id))!.iva) } : {}),
       recibida: {
         introducida: txt(f.created_at)?.slice(0, 10) ?? null, aprobada: txt(f.approved_at)?.slice(0, 10) ?? null, vence: txt(f.due_date), pagada: txt(f.paid_at),
         medio: txt(f.paid_method) ?? txt(f.payment_method), documento: txt(f.raw_document_url), proveedorId: txt(f.supplier_id), recargo: s(f.surcharge_total),
