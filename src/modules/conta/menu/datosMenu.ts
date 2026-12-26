@@ -97,6 +97,8 @@ export interface Pantalla {
   solo?: Condicion
   /** Sale donde el mapa único de pantallas (mapa/) dice que sale en esta empresa: módulos encendidos, hostelería, Diez… */
   segun?: true
+  /** Con `segun`: la dirección del menú de antes que la hace salir, si no es la suya (la entrada lleva a una vista de otra pantalla). */
+  saleCon?: string
   /** La misma pantalla vista de otra forma: enlaces pequeños al lado del nombre. */
   formas?: readonly { nombre: string; ruta: string }[]
   /** Lo que espera en ella: sale un número a su lado, y el área suma los de sus pantallas. */
@@ -314,7 +316,8 @@ export const AREAS: readonly Area[] = [
     { titulo: 'Compras', tipo: 'trabajar', pantallas: [
       { id: 'recibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'documentos', cuenta: ['recibidas', 'aclarar'] },
       { id: 'recibidaAMano', nombre: 'Apuntar una recibida', icono: Pencil, ruta: 'documentos/nueva', segun: true },
-      { id: 'mirar', nombre: 'Recibidas por mirar', icono: Eye, ruta: 'compras', segun: true, cuenta: ['compras'] },
+      { id: 'recepciones', nombre: 'Recepciones del local', icono: PackageCheck, ruta: 'compras', segun: true, cuenta: ['compras'] },
+      { id: 'mirar', nombre: 'Recibidas por mirar', icono: Eye, ruta: 'documentos?ver=por-revisar', segun: true, saleCon: 'compras', cuenta: ['recibidas'] },
       { id: 'estRecibidas', nombre: 'Facturas recibidas del libro', icono: FileDown, ruta: 'estimacion/facturas-recibidas', solo: 'estimacion' },
       { id: 'estOtrosGastos', nombre: 'Otros gastos', icono: CircleMinus, ruta: 'estimacion/otros-gastos', solo: 'estimacion', segun: true },
       { id: 'repartidores', nombre: 'Repartidores', icono: Bike, ruta: 'compras/repartidores', segun: true },
