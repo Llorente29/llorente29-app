@@ -1,0 +1,3 @@
+# Tiempos: conta_primer_dia_abierto a saltos; su prueba, en ROLLBACK.
+supabase/migrations/20261226T1850_er9nx9_primer_dia_abierto_a_saltos.sql
+supabase/staging/sql/20261226_er9nx9_primer_dia_abierto_a_saltos_prueba.sql

@@ -1,0 +1,6 @@
+# Tiempos: «Facturas recibidas» y «Revisar» dejan de agotar la base. Rama claude/project-thread-er9nx9.
+#
+#   1850  CAMBIA conta_primer_dia_abierto (mismo resultado, salta de mes en mes en vez de día a día): de 484 ms a 0 ms en una fecha cerrada.
+#   No toca ningún dato. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-er9nx9.sql
+supabase/migrations/20261226T1850_er9nx9_primer_dia_abierto_a_saltos.sql

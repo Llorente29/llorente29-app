@@ -1,0 +1,19 @@
+{
+ "_que": "conta_primer_dia_abierto salta de mes en mes en vez de día a día (484 ms a 0 ms en una fecha cerrada); mismo resultado. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-26T18:50Z",
+ "tanda": {
+  "supabase/migrations/20261226T1850_er9nx9_primer_dia_abierto_a_saltos.sql": "f4d190e50f0ab7b64dfcd689fc4deaa9"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
