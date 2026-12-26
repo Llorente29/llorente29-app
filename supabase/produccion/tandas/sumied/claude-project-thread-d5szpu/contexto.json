@@ -2,9 +2,9 @@
  "_que": "SOC4 · las facturas que el alta de sociedades dejaba fuera. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-26T11:20Z",
  "tanda": {
-  "supabase/migrations/20261226T1530_d5szpu_soc4_emitidas_sin_numero_1476.sql": "6843e15555b5f2fde95bed5e4597e8b5",
-  "supabase/migrations/20261226T1540_d5szpu_soc4_dos_veces_en_erp10.sql": "4af04a9b69bcd8cfe7dd78a30f53b4b7",
-  "supabase/migrations/20261226T1550_d5szpu_soc4_siete_compras_dos_veces.sql": "cd04a0e21cd70bd1bb23f7b2fff978b0"
+  "supabase/migrations/20261226T1530_d5szpu_soc4_emitidas_sin_numero_1476.sql": "8bf9913598e4b5697e191e6238e4c57f",
+  "supabase/migrations/20261226T1540_d5szpu_soc4_dos_veces_en_erp10.sql": "c55bbd801aa9555e9be8cf615b422875",
+  "supabase/migrations/20261226T1550_d5szpu_soc4_siete_compras_dos_veces.sql": "941090b54a25e87c73b5ec7a6abd253e"
  },
  "contexto": {
   "tablas": [

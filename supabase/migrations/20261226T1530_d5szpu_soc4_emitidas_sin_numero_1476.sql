@@ -35,7 +35,10 @@ begin
 
   select count(*), sum(total), sum(base) into v_n, v_total, v_libro from public.customer_invoice where company_id = c and series_code = 'ERP10-1' and origin = 'traida';
   if v_n <> 5 or v_total <> 20437.65 or v_libro <> 18579.69 then raise exception 'SOC4: eran 5, de 20.437,65 € y base 18.579,69 €, y salen %, % y %.', v_n, v_total, v_libro; end if;
-  -- Nada pendiente: la cuenta de ese cliente está a cero.
+  -- Las cinco y la de muestra son del mismo cliente, y no debe nada: su cuenta está a cero.
+  select count(distinct l.company_account_id) into v_n from public.customer_invoice i join public.journal_line l on l.entry_id = i.entry_id join public.company_account a on a.id = l.company_account_id
+   where i.company_id = c and a.code ~ '^43' and (i.id = v_h.id or (i.series_code = 'ERP10-1' and i.origin = 'traida'));
+  if v_n <> 1 then raise exception 'SOC4: las cinco no son todas del mismo cliente.'; end if;
   select l.company_account_id into v_cuenta from public.journal_line l join public.company_account a on a.id = l.company_account_id
    where a.code ~ '^43' and l.debit <> 0 and l.entry_id = (select entry_id from public.customer_invoice where company_id = c and series_code = 'ERP10-1' and number = 1);
   select sum(l.debit - l.credit) into v_saldo from public.journal_line l join public.journal_entry j on j.id = l.entry_id where l.company_account_id = v_cuenta and j.status = 'validado' and j.entry_date <= date '2026-09-30';

@@ -4,7 +4,7 @@
 --   · Tres están dos veces en la misma sociedad: la 717 (asiento 2/14), la 1407 (2/36) y la 1476 (2/158).
 --   · Cuatro de la 1476 (2/16, 2/18, 2/22 y 2/23) están también en la contabilidad de otro cliente del despacho, el 1235.
 -- Sus siete asientos y sus siete líneas del libro de I.V.A. ya están, iguales que en ERP10. AÑADE la factura de cada uno, copiada de la que hay, atada a su asiento y
--- marcada «ERP10 la tiene dos veces». Lo pendiente sale del saldo de su proveedor. No cambia ni un asiento, ni un saldo, ni una casilla. En ERP10 no se toca nada.
+-- marcada «ERP10 la tiene dos veces». Las tres primeras, sin nada pendiente (no se deben dos veces); las otras, lo que da el saldo de su proveedor. No cambia ni un asiento, ni un saldo, ni una casilla. En ERP10 no se toca nada.
 -- PARA si algo no es lo medido el 26/12. Fuera de producción no hace nada. Se puede pasar dos veces. Sin nombres ni N.I.F. (T11).
 -- Prueba: supabase/staging/sql/20261226_d5szpu_soc4_dos_veces_en_erp10_prueba.sql
 -- Vuelta atrás: supabase/vuelta-atras/20261226T1550_d5szpu_soc4_siete_compras_dos_veces.down.sql
@@ -19,9 +19,9 @@ begin
   if v_ya <> 0 then raise exception 'SOC4: hay % de las 7.', v_ya; end if;
   for x in
     select t.*, j.id asiento, j.import_run_id, (select sum(l.credit - l.debit) from public.journal_line l join public.company_account a on a.id = l.company_account_id where l.entry_id = j.id and a.code ~ '^4[01]') a_pagar
-      from (values (1, '62f33e24-d1fe-44b2-9c7d-d58617466689'::uuid, '14', '62f33e24-d1fe-44b2-9c7d-d58617466689'::uuid, '2026/1/23', 106.00, 106.00),
+      from (values (1, '62f33e24-d1fe-44b2-9c7d-d58617466689'::uuid, '14', '62f33e24-d1fe-44b2-9c7d-d58617466689'::uuid, '2026/1/23', 106.00, 0),
                    (2, '01183c83-ece5-4eb9-adb1-5864755df5af', '36', '01183c83-ece5-4eb9-adb1-5864755df5af', '2026/1/86', 48.40, 0),
-                   (3, 'e32eebba-66dd-436d-b4d5-7f7f7b33f914', '158', 'e32eebba-66dd-436d-b4d5-7f7f7b33f914', '6484', 316.52, 316.52),
+                   (3, 'e32eebba-66dd-436d-b4d5-7f7f7b33f914', '158', 'e32eebba-66dd-436d-b4d5-7f7f7b33f914', '6484', 316.52, 0),
                    (4, 'e32eebba-66dd-436d-b4d5-7f7f7b33f914', '16', 'f5fa16e2-138c-4722-ab33-667c3e716866', '0281', 259.18, 0),
                    (5, 'e32eebba-66dd-436d-b4d5-7f7f7b33f914', '18', 'f5fa16e2-138c-4722-ab33-667c3e716866', '7683', 12.35, 0),
                    (6, 'e32eebba-66dd-436d-b4d5-7f7f7b33f914', '22', 'f5fa16e2-138c-4722-ab33-667c3e716866', '8120', 255.55, 0),

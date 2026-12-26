@@ -104,6 +104,9 @@ begin
     if v not like '10 (7 marcadas)%' then raise exception 'PRUEBA d5szpu · 1: no entran las diez, siete marcadas: %', v; end if;
     select count(*) into n from public.import_run i, jsonb_array_elements(i.detail->'mirar') m where m->>'frase' like '%está dos veces en ERP10%' and i.company_id in (select company_id from public.conta_alta_sociedad);
     if n <> 7 then raise exception 'PRUEBA d5szpu · 1: hay % avisos, y eran 7.', n; end if;
+    if (select string_agg(j.external_number || ':' || i.status || ':' || round(i.import_pending, 2), ' ' order by i.company_id, j.external_number) from public.supplier_invoice i join public.journal_entry j on j.id = i.journal_entry_id
+         where i.company_id in (select company_id from public.conta_alta_sociedad) and j.external_number in ('3', '14', '23', '157', '158')) is distinct from '14:pagada:0.00 3:aprobada:38.40 157:aprobada:316.52 158:pagada:0.00 23:aprobada:1004.61' then
+      raise exception 'PRUEBA d5szpu · 1: lo pendiente no es lo que se debe una sola vez.'; end if;
     -- Después del día de inicio, dentro del alta: una dos veces entra las dos; la que ya está en la bandeja, no.
     select supplier_id into s from public.supplier_invoice where company_id = e limit 1;
     insert into public.supplier_invoice (account_id, supplier_id, invoice_number, invoice_date, status, source, tax_base_total, tax_total, grand_total) values ('c0e20000-0000-4000-8000-0000000000e0', s, 'D5-900', '2026-12-01', 'en_revision', 'ocr', 10, 2.1, 12.1);
