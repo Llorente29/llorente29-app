@@ -231,6 +231,12 @@ export function momentoDe(a: FilaActividad, titulos: ReadonlyMap<string, string>
     case 'sistema': {
       const desdeCrm = a.origen === 'copia_bitrix'
       const accion = txt(d.accion)
+      // BCOP · Un comentario de la ficha en Bitrix24, traído por la copia.
+      if (desdeCrm && d.comentario_bitrix) {
+        const n = typeof d.ficheros === 'number' ? d.ficheros : 0
+        return { ...base, clase: 'crm', titulo: `Comentario${txt(d.autor) ? ` de ${txt(d.autor)}` : ''} en Bitrix24`,
+          texto: [txt(d.texto), n > 0 ? `${n === 1 ? 'Lleva un fichero' : `Lleva ${n} ficheros`}, en Bitrix24.` : null].filter(Boolean).join('\n') || null }
+      }
       return { ...base, clase: desdeCrm ? 'crm' : 'cambio', titulo: (!accion && txt(d.texto)) || `${accion === 'creada' ? 'Creada' : 'Cambio'}${desdeCrm ? ' en Bitrix24' : ''}: ${txt(d.titulo) ?? de ?? 'ficha'}`, texto: null,
         ...(desdeCrm && accion === 'creada' ? { importado: true } : {}) }
     }

@@ -11,7 +11,7 @@ import { rutaConta } from '@/config/navegacion'
 import { diaYHora } from '@/lib/fechas'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import * as api from '@/modules/conta/crm/copia/api'
-import { avisosDe, semaforo } from '@/modules/conta/crm/copia/modelo'
+import { avisosDe, borradoYComentarios, semaforo } from '@/modules/conta/crm/copia/modelo'
 import { Database, Hourglass, Kanban, Users } from 'lucide-react'
 import ClaveTareas from '@/modules/conta/crm/copia/ClaveTareas'
 import QuienLleva from '@/modules/conta/crm/copia/QuienLleva'
@@ -45,6 +45,7 @@ export default function CopiaPage() {
   if (q.isError) return <MarcoCrm actual="copiaBitrix"><Cabecera titulo="Copia de Bitrix24" /><p role="alert" className="crm-cuerpo" style={{ color: COLOR.rojo }}>{(q.error as Error).message}</p></MarcoCrm>
   const e = q.data!
   const s = semaforo(e)
+  const repaso = borradoYComentarios(e)
   const encendida = !!e.copia?.encendida
 
   return (
@@ -107,6 +108,12 @@ export default function CopiaPage() {
           </table>
         )}
         <p style={{ fontSize: 12, color: GRIS, margin: '8px 0 0' }}>{n(e.embudos)} embudos de Bitrix · {n(e.usuarios)} usuarios de Bitrix leídos</p>
+        {repaso.frases.length > 0 && (
+          <div style={{ fontSize: 12, color: GRIS, marginTop: 6 }} data-testid="copia-repaso">
+            {repaso.frases.map((f, i) => <p key={i} style={{ margin: '2px 0' }}>{f}</p>)}
+            {repaso.avisos.map((f, i) => <p key={`a${i}`} role="alert" style={{ margin: '2px 0', color: COLOR.ambar }}>{f}</p>)}
+          </div>
+        )}
       </section>
 
       <section style={caja}>

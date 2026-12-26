@@ -2,6 +2,8 @@
 //
 // CRM05 · Lo que enseña «Estado de la copia» de Bitrix24 (encargo 4, paso 1), sin pantalla: si va al día y por qué.
 
+import { diaYHora } from '@/lib/fechas'
+
 export interface TipoCopiado { tipo: string; nombre: string | null; en_bitrix: number; borradas: number; en_sumied: number; por_copiar: number }
 export interface EstadoCopia {
   conectada: boolean
@@ -47,4 +49,28 @@ export function semaforo(e: EstadoCopia, ahora = Date.now()): Semaforo {
 export function avisosDe(e: EstadoCopia): string[] {
   const a = (e.copia?.ultima_pasada as { avisos?: unknown } | null)?.avisos
   return Array.isArray(a) ? a.map(String) : []
+}
+
+/** BCOP · Qué ha hecho la última pasada con lo borrado en Bitrix24 y con los comentarios, en frases. Vacío: aún no lo ha mirado. */
+export function borradoYComentarios(e: EstadoCopia): { frases: string[]; avisos: string[] } {
+  const p = e.copia?.ultima_pasada as { borradas?: Record<string, unknown> | null; comentarios?: Record<string, unknown> | null } | null | undefined
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
+  const n = (v: number) => v.toLocaleString('es-ES', { useGrouping: 'always' })
+  const lista = (v: unknown) => (Array.isArray(v) ? v.map(String) : [])
+  const frases: string[] = []
+  const b = p?.borradas
+  if (b) {
+    const marcadas = num(b.marcadas)
+    const vuelven = num(b.vuelven)
+    const que = [marcadas ? `${n(marcadas)} ${marcadas === 1 ? 'dada' : 'dadas'} por ${marcadas === 1 ? 'borrada' : 'borradas'}` : null, vuelven ? `${n(vuelven)} que ${vuelven === 1 ? 'ha' : 'han'} vuelto` : null].filter(Boolean).join(' y ')
+    frases.push(typeof b.hecha_at === 'string'
+      ? `Lo borrado en Bitrix24 se repasó entero por última vez el ${diaYHora(b.hecha_at)}${que ? `. En esta pasada, ${que}` : ''}.`
+      : `Se está repasando lo borrado en Bitrix24 por primera vez${que ? `: ${que} en esta pasada` : ''}.`)
+  }
+  const c = p?.comentarios
+  if (c) {
+    const sin = num(c.sin_mirar) - num(c.fichas)
+    frases.push(`Comentarios de las fichas: ${n(num(c.nuevos))} ${num(c.nuevos) === 1 ? 'nuevo' : 'nuevos'} en esta pasada${sin > 0 ? `; quedan ${n(sin)} fichas por mirar por primera vez` : ''}.`)
+  }
+  return { frases, avisos: [...lista(b?.avisos), ...lista(c?.avisos).map((a) => `Comentarios: ${a}`)] }
 }

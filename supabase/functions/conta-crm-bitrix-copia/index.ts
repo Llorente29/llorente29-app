@@ -12,6 +12,8 @@
 //   CRM08: de cada usuario, su cargo, departamentos, teléfono y foto (user.get), y los departamentos (department.get),
 //   en conta_crm_bitrix_usuario y conta_crm_bitrix_departamento; las fotos nuevas o cambiadas se bajan al bucket
 //   privado conta-crm (<cuenta>/equipo/…), unas pocas por pasada. Bajar una foto es un GET al portal: no avisa a nadie.
+//   BCOP: busca lo que se ha borrado en Bitrix24 (repasa los números de las fichas, una vuelta cada 6 horas) y trae los
+//   comentarios de las fichas a su actividad, de 50 en 50 fichas. Las dos cosas, con el tiempo que quede de la pasada.
 //
 // SOLO LEE Bitrix24 (copia.ts · METODOS_DE_LECTURA). Usa la dirección del webhook ENTRANTE de la conexión (url_ref);
 // la dirección para escribir de la conexión no se toca. Una cuenta de demo solo lee el Bitrix24 de pruebas (salida.ts · puerta).
@@ -25,6 +27,7 @@ import {
   normalizar, peticionDeCambios, peticionDeSesiones, peticionDeSesionesAtras, ahoraBitrix, cursorAtras, chatDeSesion, mensajesDeHistorial, procesosDeEstados, categoriasDeEtapas, siguiente,
   peticionDeProductos, peticionDeProductosDeUna, productosPorNegociacion, lineasDeLasPedidas, camposParaGuardar, type Fuente, type MetodoDeLectura,
   personaDeBitrix, departamentoDeBitrix, rutaDeFoto, FOTO_MAX_BYTES,
+  vueltaDe, tocaBuscarBorradas, peticionDeNumeros, numerosDe, faltanDemasiadas, peticionDeComentarios, comentariosDe, quedanComentarios, loteDeLecturas, type Comentario,
 } from './copia.ts'
 
 const SUPABASE_URL = Deno.env.get('SUPABASE_URL')!
@@ -41,6 +44,10 @@ const PRODUCTOS_EXTRA_MS = 25_000
 /** CRM08 · Las fotos del equipo, lo último y con poco: como mucho 6 por pasada y 6 s más (solo las nuevas o cambiadas). */
 const FOTOS_EXTRA_MS = 6_000
 const FOTOS_POR_PASADA = 6
+/** BCOP · Lo borrado y los comentarios: como mucho 20 s cada cosa por pasada, y nunca más allá de lo que tienen las líneas de producto. */
+const BORRADAS_MS = 20_000
+const COMENTARIOS_MS = 20_000
+const FICHAS_POR_LOTE = 50
 
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } })
@@ -49,18 +56,34 @@ const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 class Bitrix {
   peticiones = 0
   constructor(private url: string) {}
-  async leer(metodo: MetodoDeLectura, cuerpo: Record<string, unknown> = {}): Promise<{ result?: unknown; next?: unknown }> {
+  async leer(metodo: MetodoDeLectura, cuerpo: Record<string, unknown> = {}): Promise<{ result?: unknown; next?: unknown; total?: unknown }> {
     if (!(METODOS_DE_LECTURA as readonly string[]).includes(metodo)) throw new Error(`${metodo} no es de lectura: no se llama.`)
     if (this.peticiones > 0) await esperar(ESPERA_MS)
     this.peticiones++
     const r = await fetch(`${this.url.trim().replace(/\/?$/, '/')}${metodo}.json`, {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo),
     })
-    const d = await r.json().catch(() => null) as { result?: unknown; next?: unknown; error?: string; error_description?: string } | null
+    const d = await r.json().catch(() => null) as { result?: unknown; next?: unknown; total?: unknown; error?: string; error_description?: string } | null
     if (r.status === 503 || d?.error === 'QUERY_LIMIT_EXCEEDED') { await esperar(2000); return this.leer(metodo, cuerpo) }
     if (d?.error) throw new Error(`Bitrix24 (${metodo}) ha contestado «${d.error}»${d.error_description ? `: ${d.error_description}` : ''}.`)
     if (!r.ok || !d) throw new Error(`Bitrix24 (${metodo}) ha contestado ${r.status}.`)
     return d
+  }
+  /** BCOP · Varias lecturas en una petición. Devuelve, de cada una, su resultado, si hay más páginas y su fallo. */
+  async varias(ps: Parameters<typeof loteDeLecturas>[0]): Promise<Record<string, { result?: unknown; next?: number; error?: string }>> {
+    const cuerpo = loteDeLecturas(ps)
+    if (this.peticiones > 0) await esperar(ESPERA_MS)
+    this.peticiones++
+    const r = await fetch(`${this.url.trim().replace(/\/?$/, '/')}batch.json`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(cuerpo),
+    })
+    const d = await r.json().catch(() => null) as { error?: string; error_description?: string
+      result?: { result?: Record<string, unknown>; result_next?: Record<string, number>; result_error?: Record<string, { error?: string; error_description?: string }> } } | null
+    if (d?.error || !r.ok || !d?.result) throw new Error(`Bitrix24 (varias lecturas) ha contestado ${d?.error ? `«${d.error}»` : r.status}.`)
+    return Object.fromEntries(Object.keys(ps).map((k) => {
+      const e = d.result!.result_error?.[k]
+      return [k, { result: d.result!.result?.[k], next: d.result!.result_next?.[k], error: e ? `${e.error ?? ''} ${e.error_description ?? ''}`.trim() : undefined }]
+    }))
   }
   async todas(metodo: MetodoDeLectura, cuerpo: Record<string, unknown> = {}) {
     const filas: Record<string, unknown>[] = []
@@ -279,6 +302,91 @@ async function bajarFotos(db: SupabaseClient, cuenta: string, avisos: string[], 
   return r
 }
 
+/**
+ * BCOP · Lo que se ha borrado en Bitrix24. La copia avanza por fecha de cambio, y una ficha borrada no cambia: hay que
+ * repasar los números. De 50 en 50: lo que la copia tiene en ese tramo y Bitrix24 no, se pregunta otra vez por su número
+ * antes de darlo por borrado. Si de un tipo faltan demasiadas de golpe, no se toca y se dice. Aquí no se borra nada: la
+ * ficha se queda en Sumied con la marca de que en Bitrix24 ya no está.
+ */
+async function buscarBorradas(db: SupabaseClient, bx: Bitrix, cuenta: string, fuentes: Fuente[], cursores: Cursores, agotado: () => boolean) {
+  const v = vueltaDe(cursores.borradas)
+  const r: { marcadas: number; vuelven: number; repasadas: number; hecha_at: string | null; avisos: string[] } = { marcadas: 0, vuelven: 0, repasadas: 0, hecha_at: v.hecha_at, avisos: [] }
+  if (!tocaBuscarBorradas(v)) return r
+  let i = Math.max(0, fuentes.findIndex((f) => f.tipo === v.tipo))
+  let desde = fuentes[i]?.tipo === v.tipo ? v.desde : 0
+  let cortada = false
+  for (; i < fuentes.length && !cortada; i++, desde = 0) {
+    const f = fuentes[i]
+    try {
+      if (agotado()) { cortada = true; break }
+      const p0 = peticionDeNumeros(f, { desde: 0 }, 0)
+      const total = Number((await bx.leer(p0.metodo, p0.cuerpo)).total ?? NaN)
+      const tenemos = await rpc<number>(db, 'conta_crm_bitrix_vivas', { p_cuenta: cuenta, p_tipo: f.tipo })
+      if (!Number.isFinite(total) || faltanDemasiadas(tenemos, total)) {
+        r.avisos.push(`${f.nombrePlural}: la copia tiene ${tenemos} y Bitrix24 enseña ${Number.isFinite(total) ? total : 'un número que no se entiende'}. Son demasiadas para darlas por borradas: puede que la clave haya dejado de verlas.`)
+        continue
+      }
+      for (;;) {
+        if (agotado()) { cortada = true; break }
+        const p = peticionDeNumeros(f, { desde }, -1)
+        const ids = numerosDe(f, await bx.leer(p.metodo, p.cuerpo))
+        // Si el portal no hace caso del filtro o del orden, se deja: no se da nada por borrado con una lista que no se entiende.
+        if (ids.some((x, k) => Number(x) <= (k ? Number(ids[k - 1]) : desde))) { r.avisos.push(`${f.nombrePlural}: Bitrix24 no devuelve los números en orden, no se busca lo borrado.`); break }
+        const hasta = ids.length < 50 ? null : Number(ids[ids.length - 1])
+        const g = await rpc<{ faltan: string[]; vuelven: number }>(db, 'conta_crm_bitrix_faltan', { p_cuenta: cuenta, p_tipo: f.tipo, p_desde: desde, p_hasta: hasta, p_ids: ids })
+        r.repasadas += ids.length; r.vuelven += g.vuelven
+        for (let k = 0; k < g.faltan.length; k += 50) {
+          const trozo = g.faltan.slice(k, k + 50)
+          const c = peticionDeNumeros(f, { ids: trozo }, -1)
+          const estan = numerosDe(f, await bx.leer(c.metodo, c.cuerpo))
+          if (estan.some((x) => !trozo.includes(x))) throw new Error(`${f.nombrePlural}: Bitrix24 no filtra por número, no se da nada por borrado.`)
+          const fuera = trozo.filter((x) => !estan.includes(x))
+          if (fuera.length) await rpc(db, 'conta_crm_bitrix_guardar', { p_cuenta: cuenta, p_tipo: f.tipo, p_filas: fuera.map((id) => ({ id, borrado: true })) })
+          r.marcadas += fuera.length
+        }
+        if (hasta === null) break
+        desde = hasta
+      }
+      if (cortada) break
+    } catch (e) { r.avisos.push(`${f.nombrePlural}: ${mensaje(e)}`) }
+  }
+  if (!cortada) r.hecha_at = new Date().toISOString()
+  ;(cursores as Record<string, unknown>).borradas = { tipo: cortada ? fuentes[i].tipo : null, desde: cortada ? desde : 0, hecha_at: r.hecha_at }
+  return r
+}
+
+/**
+ * BCOP · Los comentarios de las fichas, a su actividad: 50 fichas por petición. Primero las que han cambiado, luego las
+ * que nunca se han mirado y luego las de hace más de 6 horas (conta_crm_bitrix_comentarios_pendientes).
+ */
+async function copiarComentarios(db: SupabaseClient, bx: Bitrix, cuenta: string, agotado: () => boolean) {
+  const r = { fichas: 0, nuevos: 0, quedan: 0, sin_mirar: 0, avisos: [] as string[] }
+  if (agotado()) return null
+  const pend = await rpc<{ quedan: number; sin_mirar: number; fichas: { ficha: string; ultimo: number }[] }>(db, 'conta_crm_bitrix_comentarios_pendientes', { p_cuenta: cuenta, p_max: 1000 })
+  r.quedan = pend.quedan; r.sin_mirar = pend.sin_mirar
+  const fallos = new Set<string>()
+  for (let k = 0; k < pend.fichas.length && !agotado(); k += FICHAS_POR_LOTE) {
+    let faltan = pend.fichas.slice(k, k + FICHAS_POR_LOTE)
+    const van = new Map<string, Comentario[]>(faltan.map((f) => [f.ficha, []]))
+    // De una ficha con más de 50, se sigue hasta lo que ya estaba. Tope: 2.000 comentarios por ficha.
+    for (let start = 0; faltan.length && start < 2000; start += 50) {
+      const res = await bx.varias(Object.fromEntries(faltan.map((f, n) => [`f${n}`, peticionDeComentarios(f.ficha, start)])))
+      faltan = faltan.filter((f, n) => {
+        const x = res[`f${n}`]
+        if (x.error || !Array.isArray(x.result)) { van.delete(f.ficha); fallos.add(x.error ?? 'respuesta que no se entiende'); return false }
+        van.get(f.ficha)!.push(...comentariosDe(x.result).filter((c) => Number(c.id) > f.ultimo))
+        return quedanComentarios(x.result, x.next !== undefined, f.ultimo)
+      })
+    }
+    if (!van.size) break
+    r.nuevos += await rpc<number>(db, 'conta_crm_bitrix_comentarios_guardar', { p_cuenta: cuenta, p_filas: [...van].map(([ficha, comentarios]) => ({ ficha, comentarios })) })
+    r.fichas += van.size
+  }
+  r.quedan = Math.max(0, r.quedan - r.fichas)
+  r.avisos = [...fallos].slice(0, 5)
+  return r
+}
+
 async function pasada(db: SupabaseClient, cuenta: string) {
   const inicio = Date.now()
   const empezar = await rpc<{ cursores: Cursores } | null>(db, 'conta_crm_bitrix_empezar', { p_cuenta: cuenta, p_minutos: 4 })
@@ -362,6 +470,11 @@ async function pasada(db: SupabaseClient, cuenta: string) {
       if (!sinPermiso(e)) throw e
       avisos.push(`líneas de producto de las negociaciones: la clave de Bitrix24 no tiene permiso (${mensaje(e)})`)
     }
+
+    // BCOP · Lo borrado y los comentarios, con el tiempo que quede. Un fallo aquí se dice y no para la copia.
+    const conTiempo = (ms: number) => { const t0 = Date.now(); return () => Date.now() - t0 > ms || Date.now() - inicio > PRESUPUESTO_MS + PRODUCTOS_EXTRA_MS - 5000 }
+    try { resumen.borradas = await buscarBorradas(db, bx, cuenta, fuentes, cursores, conTiempo(BORRADAS_MS)) } catch (e) { resumen.borradas = { avisos: [mensaje(e)] } }
+    try { resumen.comentarios = await copiarComentarios(db, bx, cuenta, conTiempo(COMENTARIOS_MS)) } catch (e) { resumen.comentarios = { avisos: [mensaje(e)] } }
 
     // CRM08 · Las fotos del equipo nuevas o cambiadas. Nunca para la copia: lo que falla se dice en avisos.
     resumen.fotos = await bajarFotos(db, cuenta, avisos, () => Date.now() - inicio > PRESUPUESTO_MS + PRODUCTOS_EXTRA_MS + FOTOS_EXTRA_MS)
