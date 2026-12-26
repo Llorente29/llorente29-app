@@ -3,7 +3,7 @@
  "medido": "2026-12-26T19:30Z",
  "tanda": {
   "supabase/migrations/20261226T2030_er9nx9_indices_party_contabilidad.sql": "ab183f30cbb3a147b8d9fd21c7e99507",
-  "supabase/migrations/20261226T2035_er9nx9_indice_party_journal_line.sql": "b25eaba2b6dbeff4bed38da541b90bfd"
+  "supabase/migrations/20261226T2035_er9nx9_indice_party_journal_line.sql": "f745c0681acb38873f8c41117939e41c"
  },
  "contexto": {
   "tablas": [],
