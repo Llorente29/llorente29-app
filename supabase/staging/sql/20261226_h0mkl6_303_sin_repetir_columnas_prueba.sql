@@ -6,6 +6,7 @@
 --      con otro nombre: emitidas de ERP10 con uno y dos tramos, recargo, exentas y ventas a la UE; y recibidas corrientes, abonos, autoliquidadas de la
 --      UE y de fuera, con un tramo exento, con recargo, con la marca de prorrata y sin derecho a deducir. Cada clase, con filas de verdad.
 --   b. El plan que se queda guardado en la conexión ocupa menos de 5 MB (antes, unos 48).
+-- sin usuario: la función solo lee y no cambia ni sus permisos ni su comprobación de quién mira; aquí se comparan sus filas, no quién las ve.
 
 begin;
 do $$ begin
