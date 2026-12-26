@@ -162,7 +162,7 @@ describe('cada dirección del módulo, en su producto y su pestaña', () => {
 
 describe('qué sale: el esqueleto de Julio, sin nada vacío', () => {
   it('el orden de la barra (tablero 0): (Clientes del despacho) · Inicio · Contabilidad · Ventas (V01: antes Facturación) · Compras y gastos · Bancos · Laboral · Impuestos · Contactos · (abajo) Ajustes', () => {
-    expect(PRODUCTOS.map((p) => p.etiqueta)).toEqual(['Clientes del despacho', 'Inicio', 'Contabilidad', 'Clientes y cuotas', 'Ventas', 'Compras y gastos', 'Bancos', 'Laboral', 'Impuestos', 'Contactos', 'CRM', 'Renta', 'Ajustes'])
+    expect(PRODUCTOS.map((p) => p.etiqueta)).toEqual(['Clientes del despacho', 'Inicio', 'Contabilidad', 'Clientes y cuotas', 'Ventas', 'Compras y gastos', 'Bancos', 'Laboral', 'Impuestos', 'Contactos', 'Nexo', 'Renta', 'Ajustes'])
     expect(PRODUCTOS.filter((p) => p.abajo).map((p) => p.id)).toEqual(['ajustes'])
   })
   it('S02 · «Clientes del despacho», arriba del todo, solo en una cuenta que es asesoría', () => {

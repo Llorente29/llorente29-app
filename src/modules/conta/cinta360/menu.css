@@ -22,6 +22,11 @@
 .m-marco .m-boton[aria-current] { background: #fff; color: var(--c360-marca); font-weight: 600; }
 .m-de { padding: 12px 10px 4px; font-size: 13px; font-weight: 600; opacity: .85; }
 
+/* Lo que espera, a la derecha del nombre; en tableta, en la esquina del icono. */
+.m-cuantas { flex: none; margin-left: auto; padding: 0 8px; border-radius: 10px; background: var(--c360-acento); color: #15241e; font-size: 13px; font-weight: 600; line-height: 20px; font-variant-numeric: tabular-nums; }
+.m-fila .m-cuantas { margin-left: 0; }
+.m-oculto { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
 /* El panel de un área */
 .m-marco[data-abierto] .m-lado { z-index: 902; }
 .m-velo { position: fixed; inset: 0; z-index: 900; background: rgba(8, 28, 21, .28); }
@@ -80,11 +85,27 @@
 .m-abiertas, .m-vecinas { flex: none; display: flex; align-items: center; gap: 4px; overflow-x: auto; scrollbar-width: none; padding: 5px 20px; font-size: 14px; }
 .m-favoritas::-webkit-scrollbar, .m-abiertas::-webkit-scrollbar, .m-vecinas::-webkit-scrollbar { display: none; }
 .m-abiertas { background: var(--c360-cinta-fondo); }
-.m-abiertas > span { flex: none; display: flex; align-items: center; border-radius: 8px; white-space: nowrap; }
+.m-abiertas.m-abiertas { overflow: visible; }
+.m-abiertas > span { flex: 0 1 auto; min-width: 0; display: flex; align-items: center; border-radius: 8px; white-space: nowrap; }
+.m-abiertas > span > button:first-child { min-width: 0; }
+.m-nombre { display: flex; min-width: 0; white-space: pre; }
+.m-nombre > * { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: inherit; }
+.m-nombre > small { flex-shrink: 20; color: var(--c360-tinta-suave); }
 .m-abiertas > b { flex: none; padding: 0 6px 0 4px; font-size: 13px; font-weight: 600; color: var(--c360-tinta-suave); }
 .m-abiertas > span:hover { background: var(--c360-papel); }
 .m-abiertas button { min-height: 32px; padding: 0 4px 0 11px; }
-.m-abiertas button + button { display: grid; place-items: center; min-width: 28px; padding: 0 6px 0 2px; color: var(--c360-tinta-suave); }
+.m-marco .m-chico { flex: none; display: grid; place-items: center; min-width: 26px; min-height: 32px; padding: 0 5px; border: 0; border-radius: 6px; background: none; color: var(--c360-tinta-suave); cursor: pointer; }
+.m-marco .m-chico:hover { color: var(--m-tinta, var(--c360-tinta)); background: rgba(8, 28, 21, .07); }
+.m-marco .m-chico[aria-pressed='true'] { color: var(--c360-marca); }
+.m-chico[aria-pressed='true'] svg { fill: currentColor; }
+.m-recientes { position: relative; flex: none; margin-left: auto; }
+.m-recientes > button { display: flex; align-items: center; gap: 5px; padding: 0 8px; border-radius: 8px; color: var(--c360-tinta-suave); }
+.m-recientes > button:hover, .m-recientes > button[aria-expanded='true'] { background: var(--c360-papel); }
+.m-recientes-lista { position: absolute; z-index: 45; top: calc(100% + 4px); right: 0; width: min(340px, 90vw); padding: 6px; border: 1px solid var(--c360-borde); border-radius: 12px; background: var(--c360-papel); box-shadow: 0 14px 34px rgba(8, 28, 21, .18); }
+.m-reciente { list-style: none; margin: 0; padding: 0; }
+.m-reciente li { display: flex; align-items: center; border-radius: 8px; }
+.m-reciente li:hover { background: var(--c360-cinta-fondo); }
+.m-reciente li > button:first-child { flex: 1; min-width: 0; min-height: 38px; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
 .m-vecinas { scroll-padding: 0 56px 0 20px; background: var(--c360-papel); border-bottom: 1px solid var(--c360-borde); }
 .m-vecinas > * { flex: none; display: inline-flex; align-items: center; gap: 5px; min-height: 34px; padding: 0 10px; border-radius: 8px; white-space: nowrap; }
 .m-marco .m-vecinas > a { color: var(--c360-tinta-suave); }
@@ -96,6 +117,18 @@
 /* Lo que la pantalla repetía de su sitio (las pestañas de Renta, en renta.css). */
 .m-marco[data-exacta] :is(.s-migas, .s-impuestos-migas) { display: none; }
 
+/* Nexo al lado: el botón junto a la empresa y su columna a la derecha de la pantalla. */
+.m-marco .m-nexo { flex: none; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--c360-borde); border-radius: 12px; font-weight: 600; color: var(--c360-marca); }
+.m-marco .m-nexo:hover { border-color: var(--c360-primario); }
+.m-marco .m-nexo[aria-expanded='true'] { background: var(--c360-marca); border-color: var(--c360-marca); color: #fff; }
+.m-cuerpo { flex: 1; display: flex; min-width: 0; min-height: 0; }
+.m-cuerpo > .c360-cuerpo { flex: 1; min-width: 0; }
+.m-nexo-lado { flex: none; box-sizing: border-box; width: 340px; padding: 14px; overflow-y: auto; overscroll-behavior: contain; background: var(--m-crema); border-left: 1px solid var(--c360-borde); }
+.m-nexo-cabeza { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; font-size: 15px; }
+.m-nexo-cabeza > span { min-width: 0; display: flex; align-items: center; gap: 8px; }
+.m-nexo-cabeza b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.m-nexo-cabeza button { border: 0; background: none; font: inherit; cursor: pointer; }
+
 .m-aviso { position: fixed; left: 50%; bottom: 22px; z-index: 950; transform: translateX(-50%); max-width: 92vw; margin: 0; padding: 12px 18px; border-radius: 11px; background: #15241e; color: #fff; visibility: hidden; }
 .m-aviso[data-visible] { visibility: visible; }
 .m-marco .m-icono { flex: none; display: grid; place-items: center; width: 42px; height: 42px; margin-left: -6px; border-radius: 9px; }
@@ -104,15 +137,20 @@
 @media (max-width: 1360px) { .m-favoritas a { display: none; } }
 
 /* Tableta */
+@media (max-width: 1000px) { .m-marco .m-favoritas > a { display: none; } }
 @media (max-width: 1100px) {
   .m-marco.c360 { --m-ancho: var(--m-menu-tableta); }
   .m-lado { padding: 10px 5px; }
   .m-logo { padding: 0 2px 8px; }
   .m-logo > * { max-width: 100%; height: auto; }
   .m-marco .m-boton { flex-direction: column; justify-content: center; gap: 2px; min-height: 48px; padding: 4px 1px; font-size: 12px; line-height: 1.15; text-align: center; }
+  .m-marco .m-boton { position: relative; }
+  .m-boton .m-cuantas { position: absolute; top: 2px; right: 6px; padding: 0 5px; font-size: 11px; line-height: 16px; }
   .m-de { padding: 8px 0 2px; font-size: 0; }
   .m-de::before { content: ''; display: block; border-top: 1px solid rgba(255, 255, 255, .35); margin: 0 8px; }
   .m-arriba, .m-abiertas, .m-vecinas { padding-inline: 12px; }
+  .m-nexo span { display: none; }
+  .m-nexo-lado { position: fixed; z-index: 60; inset: 0 0 0 auto; width: min(360px, 100vw); box-shadow: -12px 0 32px rgba(8, 28, 21, .18); }
   .m-marco .m-buscar { flex: none; }
   .m-buscar span, .m-buscar kbd { display: none; }
 }
@@ -134,9 +172,13 @@
 .m-marco[data-movil] .m-lado { position: fixed; inset: 0 auto 0 0; width: min(290px, 84vw); padding: 14px 10px 24px; }
 .m-marco[data-movil] .m-logo { padding: 0 10px 12px; }
 .m-marco[data-movil] .m-boton { flex-direction: row; justify-content: flex-start; gap: 12px; min-height: 44px; padding: 0 12px; font-size: 16px; text-align: left; }
+/* En el cajón del móvil, como en el ordenador. */
+.m-marco[data-movil] .m-boton .m-cuantas { position: static; padding: 0 9px; font-size: 14px; line-height: 22px; }
 .m-marco[data-movil] .m-de { padding: 14px 12px 4px; font-size: 13px; }
 .m-marco[data-movil] .m-de::before { display: none; }
 .m-marco[data-movil] .m-panel { left: 0; width: 100%; height: 100dvh; border-radius: 0; padding: 14px 14px 24px; }
+.m-marco[data-movil] .m-nexo-lado { width: 100vw; border: 0; }
+.m-marco[data-movil] .m-nexo { min-width: 44px; min-height: 44px; justify-content: center; }
 .m-marco[data-movil] .m-panel-cabeza { position: sticky; top: -14px; z-index: 1; margin: -14px -14px 10px; padding: 12px 14px; background: var(--m-crema); }
 .m-marco[data-movil] .m-panel-de { order: 9; flex: 1 1 100%; }
 .m-marco[data-movil] .m-fila > a:first-child { min-height: 44px; font-size: 16px; }

@@ -156,7 +156,7 @@ export default function PanelAlta({ cuenta, equipo, departamentos = [], alCerrar
                 {clave && malClave && <small className="eq-fallo-campo">{malClave}</small>}
               </label>
               <fieldset className="eq-roles">
-                <legend>Rol en el CRM</legend>
+                <legend>Rol en Nexo</legend>
                 {roles.map((r) => (
                   <label key={r.clave} className="eq-rol">
                     <input type="radio" name="rol" checked={rol === r.clave} onChange={() => setRol(r.clave)} />

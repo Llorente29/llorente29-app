@@ -135,7 +135,7 @@
 .c360-cifra-pie { font-size: 12.5px; color: var(--c360-tinta-suave); }
 .c360-fila { display: flex; flex-wrap: wrap; gap: 24px; align-items: flex-start; }
 .c360-caja { flex: 2 1 560px; min-width: 0; background: var(--c360-papel); border: 1px solid var(--c360-borde); border-radius: var(--c360-radio); overflow: hidden; }
-.c360-caja-lado { flex: 1 1 320px; min-width: 0; display: flex; flex-direction: column; gap: 24px; }
+.c360-caja-lado { flex: 1 1 320px; }
 .c360-caja-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 20px 12px; }
 .c360-caja-cabeza h2 { margin: 0; font-size: 17px; font-weight: 600; color: var(--c360-marca); }
 .c360-caja-cabeza a, .c360-enlace { font-size: 13px; font-weight: 600; color: var(--c360-primario); text-decoration: none; }
@@ -149,11 +149,34 @@
 .c360-chip[data-tono='rojo'] { background: var(--c360-rojo-fondo); color: var(--c360-rojo); }
 .c360-chip[data-tono='ambar'] { background: var(--c360-ambar-fondo); color: var(--c360-ambar); }
 .c360-chip[data-tono='verde'] { background: var(--c360-verde-fondo); color: var(--c360-verde); }
-.c360-noche { background: var(--c360-aviso-fondo); border: 1px solid var(--c360-aviso-borde); border-radius: var(--c360-radio); padding: 18px 20px; display: flex; flex-direction: column; gap: 10px; }
-.c360-noche h2 { margin: 0; font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
-.c360-noche h2::before { content: ''; width: 10px; height: 10px; border-radius: 999px; background: var(--c360-acento); }
-.c360-noche p, .c360-noche ul { margin: 0; font-size: 13.5px; line-height: 1.5; }
-.c360-noche ul { padding-left: 18px; }
+/* 26/12 · El Inicio de la empresa (la maqueta aprobada). */
+.c360-inicio-cabeza h1 { margin: 0; font-size: 28px; font-weight: 700; color: var(--c360-tinta); }
+.c360-inicio-cabeza p { margin: 2px 0 0; font-size: 15px; color: var(--c360-tinta-suave); }
+.c360-cifras-empresa { grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: 14px; }
+.c360-cifras-empresa .c360-cifra { border: 1px solid var(--c360-borde); min-height: 130px; box-sizing: border-box; }
+.c360-cifras-empresa a.c360-cifra:hover { border-color: var(--c360-marca); }
+.c360-cifras-empresa a.c360-cifra:focus-visible, .c360-por-hacer-fila:focus-visible { outline: 2px solid var(--c360-primario); outline-offset: -2px; }
+.c360-cifras-empresa .c360-cifra-titulo { font-size: 17px; font-weight: 600; color: var(--c360-tinta); }
+.c360-cifras-empresa .c360-cifra-valor { font-size: 29px; color: var(--c360-tinta); font-variant-numeric: tabular-nums; }
+.c360-cifras-empresa .c360-cifra-pie { font-size: 14px; }
+.c360-por-hacer h2 { margin: 0 0 10px; font-size: 17px; font-weight: 600; color: var(--c360-tinta); }
+.c360-por-hacer-fila { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 47px; padding: 0 18px; border-bottom: 1px solid var(--c360-linea); font-size: 15px; font-weight: 600; color: var(--c360-tinta); text-decoration: none; }
+.c360-por-hacer-fila:last-child { border-bottom: 0; }
+.c360-por-hacer-fila:hover { background: var(--c360-linea); }
+.c360-por-hacer .c360-caja-vacia { padding: 14px 18px; font-size: 15px; }
+.c360-nexo { flex: none; }
+.c360-nexo-columnas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 16px 28px; padding: 0 20px 18px; }
+.c360-nexo-columnas h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--c360-tinta-suave); }
+.c360-nexo-columnas p { margin: 0; font-size: 14px; color: var(--c360-tinta-suave); }
+.c360-nexo-columnas ul { margin: 0; padding: 0; list-style: none; }
+.c360-nexo-columnas a { display: flex; flex-direction: column; padding: 8px 0; border-bottom: 1px solid var(--c360-linea); color: var(--c360-tinta); text-decoration: none; }
+.c360-nexo-columnas li:last-child a { border-bottom: 0; }
+.c360-nexo-columnas a:hover span { text-decoration: underline; }
+.c360-nexo-columnas a:focus-visible { outline: 2px solid var(--c360-primario); outline-offset: 2px; }
+.c360-nexo-columnas a span { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.c360-nexo-columnas small { font-size: 13.5px; color: var(--c360-tinta-suave); }
+.c360-nexo-columnas small[data-urgente] { color: var(--c360-rojo); font-weight: 600; }
+.c360-hecho { margin: 0; padding: 0 20px 18px 38px; font-size: 14px; line-height: 1.6; }
 .c360-nota { margin: 0; font-size: 12.5px; color: var(--c360-tinta-suave); }
 .c360-fallo { color: var(--c360-rojo); font-size: 13px; }
 .c360-fallo button { margin-left: 8px; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--c360-primario); background: none; border: 0; cursor: pointer; padding: 0; }

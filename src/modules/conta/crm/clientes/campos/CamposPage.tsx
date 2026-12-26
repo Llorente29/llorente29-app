@@ -62,11 +62,11 @@ export default function CamposClientePage() {
 
   return (
     <MarcoCrm actual="clientes">
-      <Cabecera titulo="Campos de la ficha del cliente"
+      <Cabecera titulo="Campos del contacto"
         sub="Los datos propios que guardas de cada cliente, además de nombre y NIF. Salen en la sección «Datos» de su ficha, cada uno en su sección y se pueden importar de un Excel."
         derecha={(
           <>
-            <Link className="eq-boton" to={rutaConta('crm/clientes/importar')}><Upload size={14} aria-hidden /> Importar clientes</Link>
+            <Link className="eq-boton" to={rutaConta('crm/clientes/importar')}><Upload size={14} aria-hidden /> Importar contactos</Link>
             <Link className="eq-boton" to={rutaConta('crm/clientes')}><ArrowLeft size={14} aria-hidden /> Clientes</Link>
           </>
         )} />

@@ -17,7 +17,7 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
 
   await page.goto('/conta/crm/plantillas')
   await expect(page.getByRole('heading', { name: 'Plantillas', level: 1 })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('CRM › Ajustes › Plantillas')).toBeVisible()
+  await expect(page.getByText('Nexo › Ajustes › Plantillas')).toBeVisible()
   // Tareas es la pestaña con datos; las demás existen y dicen qué llegará y con qué entrega (nada de «Pronto»).
   await expect(page.getByRole('tab', { name: /^Tareas/ })).toHaveAttribute('aria-selected', 'true')
   await page.getByRole('tab', { name: /^Procesos/ }).click()

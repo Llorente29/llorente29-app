@@ -46,7 +46,7 @@ export interface CambioResponsable { area: AreaResponsable; antes: string | null
 export function textoFuente(f: FuenteResponsable, origen: FilaResponsable['origen'] = null): string | null {
   if (f === 'area') return origen === 'bitrix' ? 'Asignado · venía de Bitrix24' : null
   if (f === 'general') return 'Por el responsable general'
-  if (f === 'fichas') return 'Por sus fichas del CRM'
+  if (f === 'fichas') return 'Por sus fichas de Nexo'
   return null
 }
 

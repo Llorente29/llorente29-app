@@ -29,7 +29,7 @@ export function ParaHoyDespacho({ cuenta, nombre, caras, modos, abrir }: { cuent
   ]
   return (
     <section className="agt-parte" aria-label={`El parte de hoy de ${nombre}`}>
-      <header><h2>Para hoy, en todo el despacho</h2><button type="button" className="agt-enlace" disabled={leyendo} onClick={() => qs.forEach((q) => void q.refetch())}>{leyendo ? 'Mirando…' : 'Volver a mirar'}</button></header>
+      <header><h2>Para hoy, en todo el despacho</h2><button type="button" className="agt-enlace" disabled={leyendo} onClick={() => qs.forEach((q) => void q.refetch())}>{leyendo ? 'Comprobando…' : 'Volver a mirar'}</button></header>
       <ul className="agt-equipo">
         {filas.map(({ id, q, r }) => {
           const x = r && repartir(r, modos), nada = r && !r.puntos.length

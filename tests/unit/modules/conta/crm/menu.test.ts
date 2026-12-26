@@ -1,7 +1,7 @@
 // CRM07 · El CRM en el menú: solo para quien lo tiene encendido en su perfil, en los dos marcos, con el nombre de MARCA_CRM.
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { CRM_DE_FABRICA, MARCA_CRM, PAGINAS_CRM, PAGINAS_CRM_EN_MENU, crmDeLaDireccion, crmQueVale } from '@/modules/conta/crm/menu'
+import { crmDeFabrica, MARCA_CRM, PAGINAS_CRM, PAGINAS_CRM_EN_MENU, crmDeLaDireccion, crmQueVale } from '@/modules/conta/crm/menu'
 import { dondeEsta, productosVisibles, pestanasVisibles, type Contexto } from '@/modules/conta/esqueleto/productos'
 import { cintaVisible, MODULOS, modulosVisibles, sitioDe } from '@/modules/conta/nucleo/mapa'
 
@@ -12,14 +12,14 @@ const TODO: Contexto = {
 }
 
 describe('CRM07 · el interruptor de la persona', () => {
-  it('apagado de fábrica; la dirección manda, luego el perfil, luego el navegador', () => {
-    expect(CRM_DE_FABRICA).toBe('apagado')
-    expect(crmQueVale({ direccion: null, perfil: null, navegador: null })).toBe('apagado')
+  it('de fábrica, encendido solo en un despacho; la dirección manda, luego el perfil, luego el navegador', () => {
+    expect([crmDeFabrica(true), crmDeFabrica(false)]).toEqual(['encendido', 'apagado'])
+    expect(crmQueVale({ direccion: null, perfil: null, navegador: null })).toBeNull()
     expect(crmQueVale({ direccion: null, perfil: 'encendido', navegador: 'apagado' })).toBe('encendido')
     expect(crmQueVale({ direccion: 'apagado', perfil: 'encendido', navegador: null })).toBe('apagado')
     expect(crmQueVale({ direccion: null, perfil: null, navegador: 'encendido' })).toBe('encendido')
     // Lo que no se entiende, como si no estuviera.
-    expect(crmQueVale({ direccion: 'si', perfil: true, navegador: 1 })).toBe('apagado')
+    expect(crmQueVale({ direccion: 'si', perfil: true, navegador: 1 })).toBeNull()
   })
   it('la dirección: ?crm=encendido / ?crm=apagado; lo demás no dice nada', () => {
     expect(crmDeLaDireccion('?crm=encendido')).toBe('encendido')

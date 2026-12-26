@@ -71,7 +71,7 @@ export const leerReglas = (cuenta: string, objeto: string) =>
 
 export async function leerAjuste(cuenta: string): Promise<Ajuste | null> {
   const l = await filas<Ajuste>(tabla('conta_crm_ajuste').select('account_id, pausadas, mensajes_encendido, tope_mensajes_hora')
-    .eq('account_id', cuenta), 'Los ajustes del CRM')
+    .eq('account_id', cuenta), 'Los ajustes de Nexo')
   return l[0] ?? null
 }
 

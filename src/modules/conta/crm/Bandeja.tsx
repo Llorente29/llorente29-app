@@ -705,7 +705,7 @@ function Conversacion(props: {
         ) : !c.registro_id ? (
           <div className="bdj-aviso" data-tono="info">
             {c.cliente_nombre ? `Es ${c.cliente_nombre}, cliente del despacho. ` : 'Quien escribe aún no tiene ficha. '}
-            Para contestar desde el CRM, crea su ficha o pégalo a una (a la derecha). Así la respuesta queda en su historial.
+            Para contestar desde Nexo, crea su ficha o pégalo a una (a la derecha). Así la respuesta queda en su historial.
           </div>
         ) : (
           <>
@@ -752,7 +752,7 @@ function Conversacion(props: {
               <div className="bdj-firma vacia">
                 Sin firma del despacho.{' '}
                 {firmaQ.data?.puedo ? <button type="button" className="bdj-enlace" onClick={alAjustes}>Ponerla en Ajustes del correo</button>
-                  : 'La pone quien puede cambiar los ajustes del CRM.'}
+                  : 'La pone quien puede cambiar los ajustes de Nexo.'}
               </div>
             ))}
             <div className="bdj-responder-pie">
@@ -887,7 +887,7 @@ function PanelFicha({ cuenta, c, hacer, ocupado, nombreDe, alAbrirFicha }: {
         <div className="bdj-sub" style={{ fontSize: 'var(--s-t-s)', color: 'var(--s-apoyo)' }}>{c.contacto}</div>
       </div>
       <div className="bdj-aviso" data-tono={c.cliente_nombre ? 'ok' : undefined}>
-        {c.cliente_nombre ? 'Ya es cliente del despacho, pero no tiene ficha en el CRM.' : '¿Quién es? Decide qué hacer con lo que escribe.'}
+        {c.cliente_nombre ? 'Ya es cliente del despacho, pero no tiene ficha en Nexo.' : '¿Quién es? Decide qué hacer con lo que escribe.'}
       </div>
       <div className="bdj-pila">
         <button className="bdj-boton principal" disabled={ocupado} onClick={() => void hacer(() => canal.clasificar(c.id, 'prospecto'))}>

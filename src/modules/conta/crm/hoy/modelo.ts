@@ -133,6 +133,13 @@ export function cola(entrada: { tareas: readonly TareaFila[]; mensajes: readonly
   return filas
 }
 
+/** 26/12 · La cola con un filtro: de una clase y con todas las palabras escritas. */
+export function filtrarCola(filas: readonly FilaHoy[], clase: Clase | null, texto: string): FilaHoy[] {
+  const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const palabras = llano(texto).split(/\s+/).filter(Boolean)
+  return filas.filter((f) => (clase === null || f.clase === clase) && palabras.every((w) => llano(`${f.titulo} ${f.nombre} ${f.detalle ?? ''}`).includes(w)))
+}
+
 /** Las cifras de arriba. `parados` es el total de la base (no solo las filas cargadas). */
 export function totales(entrada: { tareas: readonly TareaFila[]; mensajes: readonly FilaBandeja[]; fichas: FichasHoy | null }, ahora: Date = new Date()) {
   const { vencidas, hoy } = tareasDeHoy(entrada.tareas, ahora)
