@@ -4,8 +4,7 @@
  "tanda": {
   "supabase/migrations/20261226T0010_c47bxi_ren24_lista_para_presentar.sql": "ef2bde5aa810ba73cbda97dc47ad194e",
   "supabase/migrations/20261226T0012_c47bxi_ren24_en_su_modulo.sql": "42f33024029b8a9d6ffe5d7eb716cc9c",
-  "supabase/migrations/20261226T0014_c47bxi_ren24_justificante_en_su_enlace.sql": "0b299bee3481d57d25e8f66c7d41bc75",
-  "supabase/migrations/20261226T0016_c47bxi_ren24_guia_al_dia.sql": "f12537c3c97d156c7a1de5fee0377c0f"
+  "supabase/migrations/20261226T0014_c47bxi_ren24_justificante_en_su_enlace.sql": "0b299bee3481d57d25e8f66c7d41bc75"
  },
  "contexto": {
   "tablas": [],
