@@ -62,6 +62,9 @@ export default defineConfig({
         // X37 · La política de privacidad y las condiciones de Sumied (legal/sumied/*.html): /privacidad y /condiciones.
         ...entradasLegales(__dirname),
       },
+      // TIEMPOS (26/12) · Con las pantallas de contabilidad en ficheros aparte (marco/aparte.tsx), dos ficheros pueden importarse el uno al otro.
+      // Sin esto, uno se ejecutaba antes de que el otro tuviera lo suyo y la app no arrancaba («ce is not a function»).
+      output: { strictExecutionOrder: true },
     },
   },
 })
