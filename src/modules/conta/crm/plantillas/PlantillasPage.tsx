@@ -7,6 +7,7 @@
 // T1b · Píldoras, columnas Se lanza / Versión / En curso / Tocada y el editor en un panel.
 // CRMP1 (Julio, 26/12) · Cuatro pestañas con lo que hay de verdad: De tareas, De serie (el catálogo), Respuestas (las de «/») y Documentos,
 // que se escriben en Embudos. Fuera el menú propio y lo que decía «llegará con…».
+// TRR1 · Y «Se repite»: el trabajo de cada mes y de cada trimestre, cliente a cliente (trabajo/).
 import { useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -19,6 +20,7 @@ import { CATALOGO, type DeSerie as Una } from '@/modules/conta/crm/plantillas/ca
 import DeSerie from '@/modules/conta/crm/plantillas/DeSerie'
 import PublicarDialogo from '@/modules/conta/crm/plantillas/PublicarDialogo'
 import Respuestas from '@/modules/conta/crm/plantillas/Respuestas'
+import SeRepite from '@/modules/conta/crm/plantillas/trabajo/SeRepite'
 import {
   ATAJOS_PLAZO, PRIORIDADES, VISTAS, areasDe, borradorDe, borradorVacio, fraseAnadidas, fraseArchivada, fraseDePlazo, fraseDeUso, fraseGuardada,
   fraseRestaurada, fraseTocada, ordenarPorUso, pasosDe, seLanza, validar, vistaDe,
@@ -108,6 +110,7 @@ export default function PlantillasPage() {
           </div>
         )}
         {vista.id === 'respuestas' ? cuenta && <Respuestas cuenta={cuenta} puede={esAdmin} yo={userName} avisar={setAviso} />
+          : vista.id === 'repite' ? cuenta && <SeRepite cuenta={cuenta} puede={esAdmin} />
           : vista.id === 'serie' ? (q.isError ? <p className="pt-nota pt-mal" role="alert">{(q.error as Error).message}</p> : !q.data ? <p className="pt-nota" role="status">Cargando las plantillas…</p>
             : <DeSerie tiene={todas} puede={esAdmin} ocupado={anadir.isPending} anadir={(cuales, de) => anadir.mutate({ cuales, de })} />)
           : <>

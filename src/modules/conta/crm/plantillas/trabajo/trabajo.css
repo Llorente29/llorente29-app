@@ -1,0 +1,54 @@
+/* TRR1 · CRM › Plantillas › Se repite. Solo variables de la piel del CRM: claro y oscuro salen solos. */
+.trr-ojo { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 10px 14px; border-radius: 10px; border: 1px solid var(--crm-linea-2); background: var(--crm-lado); font-size: 13px; line-height: 1.45; color: var(--crm-tinta-2); }
+.trr-ojo svg { flex: none; margin-top: 2px; color: var(--crm-mal-tinta); }
+.trr-ojo a { color: var(--crm-accion); text-decoration: underline; }
+.trr-lista { list-style: none; margin: 0; padding: 0; }
+.trr-lista > li + li { border-top: 1px solid var(--crm-linea); }
+.trr-lista > li > button { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, auto) 110px; align-items: center; gap: 16px; width: 100%; padding: 12px 16px; border: 0; background: none; font: inherit; text-align: left; color: var(--crm-tinta); cursor: pointer; }
+.trr-lista > li > button:hover { background: var(--crm-suave); }
+.trr-lista .crm-chip { justify-self: end; }
+.trr-que { display: grid; gap: 2px; min-width: 0; }
+.trr-que b { font-size: 13px; font-weight: 600; }
+.trr-que > span { font-size: 12.5px; line-height: 1.4; color: var(--crm-apoyo); }
+.trr-que > span.pt-mal { color: var(--crm-mal-tinta); }
+.trr-estado { font-size: 12.5px; text-align: right; color: var(--crm-tinta-2); font-variant-numeric: tabular-nums; }
+.trr-estado b { color: var(--crm-accion); font-weight: 600; }
+.trr-estado small { display: block; font-size: 11.5px; color: var(--crm-apoyo); }
+.trr-tenue { color: var(--crm-apoyo); }
+.pt-aviso .trr-deshacer { flex: none; font: inherit; font-weight: 600; text-decoration: underline; }
+.pt-aviso .trr-deshacer + button { margin-left: 0; }
+.trr-panel { width: min(640px, 100vw); }
+.trr-p { margin: 0; line-height: 1.45; }
+.trr-pregunta { display: grid; gap: 10px; padding: 12px 14px; border-radius: 10px; border: 1px solid var(--crm-accion-borde); background: var(--crm-accion-suave); }
+.trr-pregunta p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--crm-tinta); }
+.trr-pregunta div { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
+.trr-cuando { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--crm-tinta-2); }
+.trr-cuando > span { flex: 1; min-width: 200px; }
+.trr-cuando svg { flex: none; color: var(--crm-apoyo); }
+.trr-panel .pt-panel-cuerpo { grid-auto-rows: max-content; }
+.trr-grupo { border: 1px solid var(--crm-linea); border-radius: 10px; overflow: hidden; }
+.trr-grupo header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 9px 12px; background: var(--crm-lado); border-bottom: 1px solid var(--crm-linea); font-size: 12.5px; color: var(--crm-apoyo); }
+.trr-grupo label { display: flex; align-items: flex-start; gap: 10px; cursor: pointer; min-width: 0; }
+.trr-grupo header label { align-items: center; color: var(--crm-tinta); }
+.trr-grupo input { flex: none; margin: 2px 0 0; accent-color: var(--crm-accion); }
+.trr-grupo ul, .trr-fuera { list-style: none; margin: 0; padding: 0; }
+.trr-grupo li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; }
+.trr-grupo li + li { border-top: 1px solid var(--crm-linea); }
+.trr-grupo li label { flex: 1; }
+.trr-cliente { display: grid; gap: 1px; min-width: 0; font-size: 12px; color: var(--crm-apoyo); }
+.trr-cliente b { font-size: 13px; font-weight: 500; color: var(--crm-tinta); }
+.trr-cliente [data-falta] { color: var(--crm-mal-tinta); }
+.trr-apartar { flex: none; min-height: 28px; padding: 0 8px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 12px; color: var(--crm-apoyo); cursor: pointer; }
+.trr-apartar:hover:not(:disabled) { background: var(--crm-suave-2); color: var(--crm-tinta); }
+.trr-fuera li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 5px 0; font-size: 13px; color: var(--crm-tinta); }
+.trr-resumen { padding-left: 0; }
+.trr-panel .pt-panel-pie .pt-btn { flex: none; white-space: nowrap; }
+.trr-panel .pt-rejilla { align-items: end; }
+.trr-servicios { display: grid; gap: 6px; max-height: 220px; overflow-y: auto; }
+.trr-servicios .pt-check { color: var(--crm-tinta); }
+.trr-servicios .pt-check input { width: auto; flex: none; }
+.trr-servicios small { font-size: 12px; color: var(--crm-apoyo); }
+@media (max-width: 640px) {
+  .trr-lista > li > button { grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; }
+  .trr-que { grid-column: 1 / -1; } .trr-estado { text-align: left; } .trr-apartar { min-height: 36px; }
+}

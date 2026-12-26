@@ -1,4 +1,5 @@
 // Una base de mentira, en memoria, con lo justo para la pantalla de Embudos. Todo inventado (T11).
+import { RPC_TRABAJO } from './trabajoInventado'
 import { totalDe, type LineaPresupuesto } from '@/modules/conta/crm/embudos/clientes/lineas'
 import { PASOS } from '@/modules/conta/crm/constituciones/modelo'
 import { conMeta, RPC_WA } from './whatsappInventado'
@@ -326,7 +327,7 @@ function consulta(nombre: string) {
 export const isSupabaseEnabled = true
 export const supabase = {
   from: consulta,
-  rpc: async (nombre: string, a: Fila) => { if (p.has('lento') && nombre === 'conta_crm_cobro_ajuste_leer') await new Promise((r) => setTimeout(r, 3000)); if (p.has('mover') && nombre === 'conta_crm_mover') await new Promise((r) => setTimeout(r, 900)); try { return { data: RPC[nombre] ? RPC[nombre](a) : RPC_BANDEJA[nombre]?.(a) ?? null, error: null } } catch (e) { return { data: null, error: { message: (e as Error).message } } } },
+  rpc: async (nombre: string, a: Fila) => { if (p.has('lento') && nombre === 'conta_crm_cobro_ajuste_leer') await new Promise((r) => setTimeout(r, 3000)); if (p.has('mover') && nombre === 'conta_crm_mover') await new Promise((r) => setTimeout(r, 900)); try { return { data: RPC[nombre] ? RPC[nombre](a) : RPC_TRABAJO[nombre] ? RPC_TRABAJO[nombre](a) : RPC_BANDEJA[nombre]?.(a) ?? null, error: null } } catch (e) { return { data: null, error: { message: (e as Error).message } } } },
   auth: { getUser: async () => ({ data: { user: { id: 'u1' } } }), getSession: async () => ({ data: { session: null } }), onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }) },
   functions: { invoke: async (nombre: string, { body }: { body: Fila }) => ({ data: nombre === 'conta-crm-wa-plantillas' ? conMeta(body) : { ok: false, texto: 'Aquí no.' }, error: null }) },
   storage: { from: (cubo: string) => ({ upload: async (_: string, a: File) => { (window as unknown as { subidos: File[] }).subidos = [...((window as unknown as { subidos?: File[] }).subidos ?? []), a]; return { error: null } }, createSignedUrls: async () => ({ data: [], error: null }), createSignedUrl: async () => ({ data: { signedUrl: 'http://base.invalid/x?token=a.b.c' }, error: null }), download: async () => ({ data: cubo === 'company-logos' ? await logotipo() : new Blob(['pdf inventado']), error: null }) }) },

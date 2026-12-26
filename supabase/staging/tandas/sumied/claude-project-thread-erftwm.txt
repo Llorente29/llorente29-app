@@ -1,0 +1,4 @@
+# TRR1 · el trabajo que se repite, con su prueba detrás. Desde la rama, en ROLLBACK.
+supabase/migrations/20261226T2200_erftwm_trabajo_que_se_repite.sql
+supabase/migrations/20261226T2205_erftwm_trabajo_en_su_modulo.sql
+supabase/staging/sql/20261226_erftwm_trabajo_que_se_repite_prueba.sql

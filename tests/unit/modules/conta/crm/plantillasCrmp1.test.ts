@@ -30,7 +30,7 @@ describe('CRMP1 · de serie', () => {
     expect(areasDe([{ etiquetas: ['B'] }, { etiquetas: ['A'] }, { etiquetas: ['B'] }, { etiquetas: [] }])).toEqual([{ area: 'B', n: 2 }, { area: 'A', n: 1 }])
   })
   it('las vistas: solo lo que existe', () => {
-    expect(VISTAS.map((v) => v.id)).toEqual(['biblioteca', 'serie', 'respuestas']); expect(vistaDe('mercado').id).toBe('biblioteca')
+    expect(VISTAS.map((v) => v.id)).toEqual(['biblioteca', 'repite', 'serie', 'respuestas']); expect(vistaDe('mercado').id).toBe('biblioteca')
   })
 })
 

@@ -1,0 +1,4 @@
+# TRR1 · la vuelta atrás. Se niega si el despacho ya tiene trabajos guardados.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-erftwm.sql
+supabase/vuelta-atras/20261226T2205_erftwm_trabajo_en_su_modulo.down.sql
+supabase/vuelta-atras/20261226T2200_erftwm_trabajo_que_se_repite.down.sql
