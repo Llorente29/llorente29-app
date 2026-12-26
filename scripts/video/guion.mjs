@@ -174,7 +174,13 @@ export async function grabar({ salida, sesion, contexto, APP, EMPRESA_A, CUENTA_
     p.on('pageerror', (e) => console.log(`[error de la página] ${e.message}`))
     await p.goto(`${APP}/conta/documentos/recibidas/${idHuerta}?ver=por-revisar&marca=sumied`)
     const b = p.locator('[data-validar-y-siguiente]').first()
-    await b.waitFor({ timeout: 45_000 })
+    await b.waitFor({ timeout: 45_000 }).catch(async (e) => {
+      // Sin el botón, la pantalla que salió es lo único que dice por qué (T7).
+      await p.screenshot({ path: join(salida, 'capturas', 'x-sin-boton-de-validar.png'), fullPage: true })
+      const [f] = await api(s, 'GET', `supplier_invoice?select=status,journal_entry_id&id=eq.${idHuerta}&account_id=eq.${CUENTA_A}`)
+      console.log(`── Falló: sin botón de validar ── ${p.url()}\nfactura: ${JSON.stringify(f)}\n${await p.locator('body').innerText().catch(() => '')}`)
+      throw e
+    })
     await p.waitForFunction(() => { const x = document.querySelector('[data-validar-y-siguiente]'); return x && !x.hasAttribute('disabled') }, null, { timeout: 45_000 })
       .catch(async () => { await p.screenshot({ path: join(salida, 'capturas', 'x-no-se-puede-validar.png') }); throw new Error('La factura de La Huerta no se puede validar: ver capturas/x-no-se-puede-validar.png') })
     await b.click()
