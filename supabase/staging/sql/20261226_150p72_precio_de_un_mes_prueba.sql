@@ -10,7 +10,7 @@
 --   4 · La vista lo lleva (precios_mes) y conta_linea_al_mes lo cuenta.
 --   5 · Un mes pasado, un mes con la nota emitida, una cuota anual, una por trabajador sin trabajador, sin motivo, otra cuenta y alguien sin permiso: no.
 --   6 · La nota solo preparada del mes se quita para rehacerla; la de otro mes, no.
---   7 · Con el mes aprobado, el cambio queda apuntado para volver a aprobarlo.
+--   7 · Con el mes aprobado, el candado (public._conta_cuota_candado) lo para o lo deja apuntado, para volver a aprobarlo.
 
 \set ON_ERROR_STOP on
 begin;

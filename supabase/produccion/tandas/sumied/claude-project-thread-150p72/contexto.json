@@ -2,8 +2,8 @@
  "_que": "El precio de una cuota por meses (una tabla nueva y seis funciones; cambian conta_linea_al_mes, _conta_cuota_candado y la vista conta_consulta_asignacion, que con la tabla vacía dan lo mismo) y el estado de un cliente confirmado a mano (una tabla, un disparador y una función). El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-26T13:35Z",
  "tanda": {
-  "supabase/migrations/20261226T1700_150p72_precio_de_un_mes.sql": "9571f51e69b5e575db35bcb603841758",
-  "supabase/migrations/20261226T1710_150p72_cliente_sigue_activo.sql": "1d1a2486732582433c2580449ca487c5"
+  "supabase/migrations/20261226T1700_150p72_precio_de_un_mes.sql": "507cd18d76753b72319ee18954272a36",
+  "supabase/migrations/20261226T1710_150p72_cliente_sigue_activo.sql": "089edb021feb215b5d95149ed3a2bbd5"
  },
  "contexto": {
   "tablas": [],

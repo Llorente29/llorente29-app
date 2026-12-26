@@ -1,5 +1,7 @@
 -- supabase/migrations/20261226T1700_150p72_precio_de_un_mes.sql
--- cambia: public.conta_linea_al_mes, public._conta_cuota_candado, public.conta_consulta_asignacion · prueba: supabase/staging/sql/20261226_150p72_precio_de_un_mes_prueba.sql
+-- cambia: public.conta_linea_al_mes · prueba: supabase/staging/sql/20261226_150p72_precio_de_un_mes_prueba.sql
+-- cambia: public._conta_cuota_candado · prueba: supabase/staging/sql/20261226_150p72_precio_de_un_mes_prueba.sql
+-- cambia: public.conta_consulta_asignacion · prueba: supabase/staging/sql/20261226_150p72_precio_de_un_mes_prueba.sql
 --
 -- Sumied (Julio, 26/12) · En la ficha del cliente: cambiar lo que se le cobra un solo mes, hacerle un descuento unos meses, o
 -- cambiar desde un mes el importe de una cuota que vino de GoCardless con su precio puesto.

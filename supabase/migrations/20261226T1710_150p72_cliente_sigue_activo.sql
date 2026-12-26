@@ -1,7 +1,9 @@
 -- supabase/migrations/20261226T1710_150p72_cliente_sigue_activo.sql
+-- cambia: public.conta_crm_cliente_estado · prueba: supabase/staging/sql/20261226_150p72_cliente_sigue_activo_prueba.sql
 --
 -- Nexo (Julio, 26/12) · Un cliente «Por confirmar» (sin cobro en GoCardless, pero activo en Bitrix24) lo decide una persona
--- desde su ficha: «Sigue activo» o «Ya no es cliente». Solo AÑADE: una tabla vacía, un disparador y una función.
+-- desde su ficha: «Sigue activo» o «Ya no es cliente». AÑADE una tabla vacía y una función, y pone un
+-- disparador en conta_crm_cliente_estado que solo actúa si alguien ha decidido.
 --
 -- El estado lo calcula conta_crm_identidad_calcular, que se repite sola y lo pisaría. Por eso la decisión va en su tabla y la
 -- pone encima un disparador de conta_crm_cliente_estado, sin tocar el cálculo. Si se dijo «ya no es cliente» y después
