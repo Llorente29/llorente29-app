@@ -3,4 +3,3 @@
 # Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/pdf-compras-w8i3b8.sql
 supabase/migrations/20261226T2100_w8i3b8_pdf_de_las_compras_a_erp10.sql
-esperado: pdf-compras-w8i3b8 · la lista de PDF por reponer mira las compras (0 no, 1 sí) = 1
