@@ -717,3 +717,8 @@ verify_jwt = false
 # cada petición la llave del enlace y los cuatro últimos caracteres de su DNI. No manda nada a nadie.
 [functions.conta-renta-papeles]
 verify_jwt = false
+
+# ALTA (26/12) conta-identificacion · El enlace con el que un cliente nuevo dice quién es y sube su documento (Ley 10/2010). No tiene cuenta: la
+# función comprueba en cada petición la llave del enlace, que se cierra al enviarlo. No manda nada a nadie.
+[functions.conta-identificacion]
+verify_jwt = false

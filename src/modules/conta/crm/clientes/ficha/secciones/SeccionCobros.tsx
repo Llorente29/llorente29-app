@@ -10,6 +10,7 @@ import { Recibos } from '@/modules/conta/crm/clientes/ficha/LoQuePaga'
 import { diaCorto } from '@/modules/conta/crm/clientes/ficha/modeloCobros'
 import TrabajoExtra from '@/modules/conta/crm/clientes/ficha/TrabajoExtra'
 import ProximoCobro from '@/modules/conta/crm/clientes/ficha/cobrar/ProximoCobro'
+import CuotaEnEspera from '@/modules/conta/crm/clientes/ficha/alta/CuotaEnEspera'
 import SuTarifa from '@/modules/conta/crm/clientes/ficha/cobrar/SuTarifa'
 import EntregasACuenta from '@/modules/conta/crm/clientes/ficha/EntregasACuenta'
 import AsiSeCobra from '@/modules/conta/crm/clientes/ficha/AsiSeCobra'
@@ -91,6 +92,7 @@ export default function SeccionCobros({ ctx }: { ctx: ContextoFicha }) {
           <span className="fc-estado-detalle">{m && m.fila.devueltos.length > 0 ? `${m.fila.devueltos.length} ${m.fila.devueltos.length === 1 ? 'recibo devuelto' : 'recibos devueltos'} sin cobrar por otra vía` : 'Ningún recibo devuelto pendiente'}</span>
         </div>
       )}
+      <CuotaEnEspera ctx={ctx} />
       <ProximoCobro ctx={ctx} alAnadir={anadir} />
       <SuTarifa ctx={ctx} />
       <div id="f4-puntuales">
