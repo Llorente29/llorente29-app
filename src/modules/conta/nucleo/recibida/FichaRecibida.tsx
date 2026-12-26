@@ -53,7 +53,7 @@ import { duplicadaDe } from '@/modules/conta/documentos/paraValidarService'
 import { faltaDocumento } from '@/modules/conta/documentos/paraValidar'
 import { esAbono } from '@/modules/conta/documentos/abono'
 import {
-  ACEPTA_PAPEL, ETIQUETAS, TIPOS_RETENCION, asientoVistaPrevia, borradorDe, cambiosParaLaBase, comprobarAMano, cuentasDeLaPropuesta, formatoCampo,
+  ACEPTA_PAPEL, ETIQUETAS, TIPOS_RETENCION, asientoVistaPrevia, baseDeLaRetencion, borradorDe, cambiosParaLaBase, comprobarAMano, cuentasDeLaPropuesta, formatoCampo,
   importeEs, rehacerCuota, rehacerRetencion, totalesDe, desdeElTotal, type BorradorFicha, type LineaIva,
 } from '@/modules/conta/documentos/fichaRecibida'
 import {
@@ -279,7 +279,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
     if (!fac) return VACIO
     return { ...SIN_PAGO, ...borradorDe({
       proveedorId: fac.proveedor?.id ?? null, numero: fac.numero, fecha: fac.fecha, vence: fac.vence ?? venceFicha,
-      retencion: fac.retencion, recargo: fac.recargo, gasto: gastoPropuesto, local: localPropuesto ?? null,
+      retencion: fac.retencion, retencionBase: ficha?.retencionBase ?? null, recargo: fac.recargo, gasto: gastoPropuesto, local: localPropuesto ?? null,
       formaPago: guardado?.formaPago ?? extra?.comoPagada ?? ficha?.formaPagoFicha ?? null, pagada: !!extra?.pagada,
       tipos: fac.tipos, lineas: fac.lineas, base: fac.base, cuota: fac.cuota,
       // X40 · En la contabilizada, las contrapartidas de su asiento (si suman la base); si no, las guardadas.
@@ -1283,7 +1283,7 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                     titulo={b.retencion ? `Retención del ${b.retencion.tipo} %` : 'Sin retención (F4 abre los tipos)'}
                     poner={(r) => ed.poner('retencion', r ? rehacerRetencion({ tipo: r.id, importe: '' }, totales.base) : null)} />
                 </Caja>
-                <Caja sitio="iva-8" campo="iva1-8" rotulo="Base" para="kr-ret-base" centro num gris><input id="kr-ret-base" readOnly tabIndex={-1} value={b.retencion ? cifra(totales.base) : ''} /></Caja>
+                <Caja sitio="iva-8" campo="iva1-8" rotulo="Base" para="kr-ret-base" centro num gris><input id="kr-ret-base" readOnly tabIndex={-1} value={b.retencion ? cifra(baseDeLaRetencion(b.retencion, totales.base)) : ''} /></Caja>
                 <Caja sitio="iva-9" campo="iva1-9" rotulo="%" para="kr-ret-tipo" centro gris><input id="kr-ret-tipo" readOnly tabIndex={-1} value={b.retencion?.tipo ?? ''} /></Caja>
                 <Caja sitio="iva-10" campo="iva1-10" rotulo="Cuota" para="kr-ret-cuota" centro num gris><input id="kr-ret-cuota" readOnly tabIndex={-1} value={b.retencion?.importe ?? ''} /></Caja>
                 <Caja sitio="iva-11" campo="iva1-11" num total ambar={!!comprobacion('suma')} {...marcaComprobacion('suma')}>
