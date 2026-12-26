@@ -126,7 +126,7 @@ Deno.serve(async (req) => {
   if (!(await cuentaPuedeSalir(srv, co.account_id))) return json({ error: EN_LA_DEMO, demo: true }, 409);
 
   try {
-    const c = await clienteErp10(srv, co.account_id, companyId);
+    const c = await clienteErp10(srv, co.account_id, companyId, { insistir: accion === "probar" });
     if (!c) return json({ error: "Esta sociedad no está conectada con ERP10: pon su código de empresa en Ajustes de la salida a ERP10 y las claves en «Conexión con ERP10»." }, 404);
     if (accion === "probar") return json(await probar(srv, c.cliente, co.account_id, companyId));
     if (accion === "empresa") {
