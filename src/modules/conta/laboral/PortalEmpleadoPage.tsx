@@ -16,6 +16,7 @@ import { Boton, Chip, Tarjeta } from '@/modules/conta/diseno'
 import AccesoTrabajadorPanel from '@/components/personal/AccesoTrabajadorPanel'
 import { supabase } from '@/lib/supabase'
 import { MARCAS } from '@/marca/marca'
+import { PORTAL_APAGADO, usePortalApagado } from '@/modules/personal/laboral/portalApagado'
 
 const QUE_HACE = [
   'Fichar la entrada, las pausas y la salida desde el móvil, con la distancia al centro.',
@@ -36,6 +37,7 @@ function direccionDeEntrada(): string {
 export default function PortalEmpleadoPage() {
   const { staff, locations, activeAccountId } = useAppLaboral()
   const navigate = useNavigate()
+  const apagado = usePortalApagado()
   const [usuarios, setUsuarios] = useState<Map<string, string | null> | null>(null)
   const [error, setError] = useState('')
   const activos = staff.filter((e) => e.active).sort((a, b) => a.name.localeCompare(b.name))
@@ -57,7 +59,9 @@ export default function PortalEmpleadoPage() {
   return (
     <div className="s-pagina" data-prueba="laboral-portal">
       <Tarjeta titulo="El portal de tu equipo"
-        apoyo={<>Cada persona entra desde su móvil en <b className="s-cifra">{direccionDeEntrada()}</b> con el usuario y la contraseña que le diste al darla de alta, o con el enlace de un solo uso de aquí abajo.</>}>
+        apoyo={apagado
+          ? <span data-prueba="portal-apagado">{PORTAL_APAGADO}. Nadie de la empresa puede entrar todavía. Cuando se encienda, desde su móvil podrán:</span>
+          : <>Cada persona entra desde su móvil en <b className="s-cifra">{direccionDeEntrada()}</b> con el usuario y la contraseña que le diste al darla de alta, o con el enlace de un solo uso de aquí abajo.</>}>
         <ul className="s-laboral-lista">
           {QUE_HACE.map((t) => <li key={t}>{t}</li>)}
         </ul>
@@ -65,7 +69,7 @@ export default function PortalEmpleadoPage() {
 
       {error && <p className="s-aviso-lista" data-tono="falta" role="alert">No se ha podido leer quién tiene acceso: {error}</p>}
 
-      <Tarjeta compacta titulo={conAcceso == null ? 'Personas' : `Personas · ${conAcceso} de ${activos.length} con acceso`}>
+      <Tarjeta compacta titulo={apagado ? `Personas · 0 de ${activos.length} con acceso` : conAcceso == null ? 'Personas' : `Personas · ${conAcceso} de ${activos.length} con acceso`}>
         {activos.length === 0 ? (
           <p className="s-apoyo">Aún no hay nadie dado de alta. Hazlo desde «Equipo».</p>
         ) : (
@@ -74,13 +78,14 @@ export default function PortalEmpleadoPage() {
               const usuario = usuarios?.get(e.id) ?? null
               return (
                 <div key={e.id} className="l-revisar-fila" data-prueba="portal-persona">
-                  {usuarios == null ? <Chip tono="neutro">…</Chip>
+                  {apagado ? <Chip tono="neutro">Sin acceso</Chip>
+                    : usuarios == null ? <Chip tono="neutro">…</Chip>
                     : usuario ? <Chip tono="seguro">Con acceso</Chip> : <Chip tono="duda">Sin acceso</Chip>}
                   <div className="l-revisar-texto">
                     <b>{e.name}</b>
-                    <span>{centro(e.locationId)}{usuario ? <> · usuario <span className="s-cifra">{usuario}</span></> : ' · aún no puede entrar al portal'}</span>
+                    <span>{centro(e.locationId)}{apagado ? '' : usuario ? <> · usuario <span className="s-cifra">{usuario}</span></> : ' · aún no puede entrar al portal'}</span>
                   </div>
-                  {usuario
+                  {apagado ? null : usuario
                     ? <AccesoTrabajadorPanel employeeId={e.id} employeeName={e.name} />
                     : <Boton variante="secundario" onClick={() => navigate(`/conta/laboral?employee=${e.id}`)}>Darle acceso</Boton>}
                 </div>
