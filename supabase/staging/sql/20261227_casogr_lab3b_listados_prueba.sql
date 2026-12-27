@@ -419,27 +419,35 @@ begin
   perform pg_temp.igual('4c · la empresa se borra', (select count(*)::text from public.company where id = pg_temp.i('c8')), '0');
 end $$;
 
--- ═══ 5 · Dos mil filas en menos de diez segundos ═══
+-- ═══ 5 · Dos mil filas ═══
+-- Los segundos dependen de la máquina (27/12: traer 2.000, 4 s en local y 16 s en staging), así que el límite es el que importa: que quepa con
+-- margen en los 55 s que tiene la función. Las búsquedas que comparaban todo con todo tardaban de 25 a 50 s en local, y aquí más de 100.
+create function pg_temp.medir(p_huella text, p_desde int, p_filas int) returns numeric[] language plpgsql as $$
+declare v uuid; r jsonb; t0 timestamptz; v_seg numeric[] := '{}'; g int;
+begin
+  v := pg_temp.traer('e1', p_huella, jsonb_build_array(pg_temp.fila(1, '{"Quién":"TOTAL"}')));
+  for g in 0 .. (p_filas - 1) / 500 loop
+    perform pg_temp.como('e1', format('select public.lab_listado_cargar(%L, %L)', v, (
+      select jsonb_agg(pg_temp.fila(1 + n, jsonb_build_object('Cód. Emp.', case when n % 2 = 0 then '12' else '7' end, 'Cód. Trab.', p_desde + n, 'Quién', 'Persona Inventada ' || n, 'D.N.I.', 'INVENTADO' || (p_desde + n), 'Desde', '2025-01-01', 'Tipo ctto', '100')))
+        from generate_series(g * 500 + 1, least((g + 1) * 500, p_filas)) n)));
+  end loop;
+  t0 := clock_timestamp(); r := pg_temp.ensayar('e1', v); v_seg := v_seg || extract(epoch from clock_timestamp() - t0)::numeric;
+  t0 := clock_timestamp(); perform pg_temp.aplicar('e1', v, r); v_seg := v_seg || extract(epoch from clock_timestamp() - t0)::numeric;
+  t0 := clock_timestamp(); r := pg_temp.ensayar('e1', v); v_seg := v_seg || extract(epoch from clock_timestamp() - t0)::numeric;
+  perform pg_temp.igual('5 · ya estaban todas', r #>> '{acciones,igual}', p_filas::text);
+  t0 := clock_timestamp(); r := pg_temp.como('e1', format('select public.lab_listado_deshacer(%L)', v)); v_seg := v_seg || extract(epoch from clock_timestamp() - t0)::numeric;
+  perform pg_temp.igual('5 · deshechas', r ->> 'borradas', p_filas::text);
+  return v_seg;
+end $$;
 do $$
-declare v uuid; r jsonb; t0 timestamptz; v_seg numeric; g int;
+declare b numeric[]; k int; v_que text[] := array['ensayar', 'traer', 'ensayar lo ya traído', 'deshacer'];
 begin
   -- Con tantos clientes en Despacho como un despacho de verdad.
   insert into public.conta_despacho_empresa (account_id, codigo, party_id) select pg_temp.i('a0'), (5000 + n)::text, null from generate_series(1, 400) n;
-  v := pg_temp.traer('e1', 'seis', (select jsonb_agg(pg_temp.fila(n, jsonb_build_object('Cód. Emp.', case when n % 2 = 0 then '12' else '7' end, 'Cód. Trab.', 1000 + n, 'Quién', 'Persona Inventada ' || n, 'D.N.I.', 'INVENTADO' || n, 'Desde', '2025-01-01', 'Tipo ctto', '100'))) from generate_series(1, 1000) n));
-  perform pg_temp.como('e1', format('select public.lab_listado_cargar(%L, %L)', v, (select jsonb_agg(pg_temp.fila(n, jsonb_build_object('Cód. Emp.', case when n % 2 = 0 then '12' else '7' end, 'Cód. Trab.', 1000 + n, 'Quién', 'Persona Inventada ' || n, 'D.N.I.', 'INVENTADO' || n, 'Desde', '2025-01-01'))) from generate_series(1001, 2000) n)));
-  t0 := clock_timestamp(); r := pg_temp.ensayar('e1', v); v_seg := extract(epoch from clock_timestamp() - t0);
-  raise notice 'ensayar 2.000 filas: % s', round(v_seg, 1);
-  if v_seg > 10 then raise exception 'PRUEBA LAB3b · ensayar tarda % s', v_seg; end if;
-  t0 := clock_timestamp(); perform pg_temp.aplicar('e1', v, r); v_seg := extract(epoch from clock_timestamp() - t0);
-  raise notice 'traer 2.000 filas: % s', round(v_seg, 1);
-  if v_seg > 10 then raise exception 'PRUEBA LAB3b · traer tarda % s', v_seg; end if;
-  t0 := clock_timestamp(); r := pg_temp.ensayar('e1', v); v_seg := extract(epoch from clock_timestamp() - t0);
-  raise notice 'ensayar otra vez, ya traídas: % s', round(v_seg, 1);
-  if v_seg > 10 then raise exception 'PRUEBA LAB3b · ensayar lo ya traído tarda % s', v_seg; end if;
-  perform pg_temp.igual('5 · ya estaban todas', r #>> '{acciones,igual}', '2000');
-  t0 := clock_timestamp(); r := pg_temp.como('e1', format('select public.lab_listado_deshacer(%L)', v)); v_seg := extract(epoch from clock_timestamp() - t0);
-  raise notice 'deshacer 2.000 filas: % s', round(v_seg, 1);
-  if v_seg > 10 then raise exception 'PRUEBA LAB3b · deshacer tarda % s', v_seg; end if;
-  perform pg_temp.igual('5 · deshechas', r ->> 'borradas', '2000');
+  b := pg_temp.medir('seis', 10000, 2000);
+  for k in 1 .. 4 loop
+    raise notice '% 2.000 filas: % s', v_que[k], round(b[k], 1);
+    if b[k] > 40 then raise exception 'PRUEBA LAB3b · % 2.000 filas tarda % s y la función tiene 55', v_que[k], round(b[k], 1); end if;
+  end loop;
 end $$;
 rollback;
