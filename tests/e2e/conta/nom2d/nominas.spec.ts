@@ -1,0 +1,101 @@
+/// <reference lib="dom" />
+// tests/e2e/conta/nom2d/nominas.spec.ts
+//
+// NOM2d · Laboral › Nóminas: el mes, el recibo y confirmar. La sesión, el marco y la pantalla son staging y el código de
+// verdad. Lo que devuelven las funciones de nóminas (con su prueba en supabase/staging/sql) se contesta con datos inventados
+// (T11): nada se escribe.
+
+import { mkdirSync } from 'node:fs'
+import { test, expect, type Page, type Route } from '@playwright/test'
+import { CUENTA_A, entrarComo } from '../sesion'
+import { encender } from '../d5/comun'
+
+const DIR = 'docs/conta/capturas/nom2d'
+const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(cuerpo) })
+const id = (n: number) => `9d9d9d9d-0000-4000-8000-0000000000${String(n).padStart(2, '0')}`
+
+const fila = (n: number, nombre: string, extra: Record<string, unknown> = {}) => ({
+  recibo_id: id(10 + n), employee_id: id(n), contrato_id: id(30 + n), nombre, contrato: '1', cambios: [], calculado: true, provisional: true, motivos: [], avisos: [],
+  dias: 30, devengado: 1500, ss_trabajador: 97.5, irpf: 180, otros: 0, liquido: 1222.5, ss_empresa: 480, pago_delegado: 0, coste: 1980, ...extra,
+})
+const SIN = fila(3, 'Kevin Inventado', { recibo_id: null, calculado: null, motivos: ['Falta que alguien confirme su retención de IRPF.'], devengado: null, ss_trabajador: null, irpf: null, otros: null, liquido: null, ss_empresa: null, pago_delegado: null, coste: null })
+const MES = {
+  estado: 'borrador', oficial: false, sin_empresa: 1, puede_modificar: true, recibos: 3, personas: 3, calculados: 2, sin_calcular: 1, por_calcular: 0, cambiados: 0,
+  provisionales: 2, calculado_at: '2026-12-27T10:00:00Z',
+  totales: { devengado: 3000, ss_trabajador: 195, irpf: 360, otros: 0, liquido: 2445, ss_empresa: 960, pago_delegado: 0, coste: 3960 },
+  filas: [fila(1, 'Paula Inventada'), fila(2, 'Nadia Inventada'), SIN],
+  anterior: { anio: 2026, mes: 11, personas: [{ employee_id: id(1), devengado: 1500, ss_trabajador: 97.5, irpf: 150, otros: 0, liquido: 1252.5, retencion: 10, lineas: [] }] },
+}
+const CONFIRMAR = {
+  puede_modificar: true, actividades: [],
+  personas: [{
+    employee_id: id(3), contrato_id: id(33), nombre: 'Kevin Inventado', contrato: '1', desde: '2026-12-01', hasta: '2026-12-31',
+    condicion: { puesto: 'Cocina', jornada: 'completa', coef_parcial: null, cuenta_cotizacion: '00000000000' },
+    retencion: { cegid: '2', pedida: null, confirmada: null, minimo: null, maximo: null }, falta_base: false,
+    conceptos: [{ id: id(40), codigo: 'salario_base', nombre: 'Salario base', importe: 1480, periodicidad: 'mes', origen: 'cegid', copiado: true, toca: true, desde: '2026-12-01', hasta: '2026-12-31' }],
+  }],
+}
+const LINEA = { orden: 1, codigo: 'salario_base', nombre: 'Salario base', clase: 'devengo', importe: 1500, explicacion: 'Su sueldo de un mes entero.' }
+const CUOTA = { orden: 1, contingencia: 'comunes', paga: 'trabajador', base: 1500, tipo_pct: 4.7, importe: 97.5, explicacion: 'Sobre 1.500,00 €.' }
+const RECIBO = {
+  id: id(11), employee_id: id(1), calculado: true, motivos: [], avisos: ['La retención es la confirmada: Sumied aún no la calcula.'], provisional: true, dias: 30,
+  devengado: 1500, base_comunes: 1500, base_accidentes: 1500, base_irpf: 1500, ss_trabajador: 97.5, irpf: 180, especie: 0, descuentos: 0, liquido: 1222.5, ss_empresa: 480, pago_delegado: 0, coste: 1980,
+  detalle: { retencion: [{ tipo: 1200, cuenta: '1.500,00 € al 12 %' }] },
+  entrada: { ficha: { nombre: 'Paula Inventada' }, contrato: { numero: '1', clave: '100', fecha_alta: '2026-01-07' }, condiciones: [{ grupo_cotizacion: '8', puesto: 'Camarera', cuenta_cotizacion: '00000000000' }] },
+}
+
+async function abrir(page: Page, movil: boolean) {
+  await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
+  await encender(page, ['conta_laboral'])
+  await page.route(/\/rest\/v1\/rpc\/nom_mes_ver/, (r) => json(r, MES))
+  await page.route(/\/rest\/v1\/rpc\/nom_confirmar_ver/, (r) => json(r, CONFIRMAR))
+  const tabla = (filas: unknown[]) => (r: Route) => json(r, (r.request().headers().accept ?? '').includes('pgrst.object') ? filas[0] : filas)
+  await page.route(/\/rest\/v1\/nom_recibo\?/, tabla([RECIBO]))
+  await page.route(/\/rest\/v1\/nom_linea\?/, tabla([{ ...LINEA, recibo_id: id(11) }]))
+  await page.route(/\/rest\/v1\/nom_cuota\?/, tabla([CUOTA]))
+  await page.goto('/conta/inicio/resumen', { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="marco-menu"]')).toBeVisible({ timeout: 40_000 })
+  if (movil) await page.locator('[data-prueba="menu-cajon"]').click()
+  await page.locator('[data-prueba="menu-personal"]').click()
+  await page.locator('[data-prueba="menu-ir-nominas"]').click()
+  await expect(page).toHaveURL(/\/conta\/laboral\/nominas/, { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="nom-liquido"]')).toBeVisible({ timeout: 40_000 })
+}
+
+test('NOM2d · el mes y el recibo: una cifra con su desglose', async ({ page }, info) => {
+  test.setTimeout(150_000)
+  mkdirSync(DIR, { recursive: true })
+  const errores: string[] = []
+  page.on('pageerror', (e) => errores.push(e.message))
+  const movil = info.project.name === 'movil'
+  await abrir(page, movil)
+  await expect(page.locator('[data-prueba="nom-prueba"]')).toContainText('Cálculo de prueba')
+  await expect(page.locator('[data-prueba="nom-liquido"]')).toContainText('2.445,00')
+  await expect(page.locator('[data-prueba="nom-sin-calcular"]')).toContainText('Kevin Inventado')
+  await expect(page.locator(movil ? '[data-prueba="nom-tarjeta"]' : '[data-prueba="nom-fila"]')).toHaveCount(2)
+  await page.screenshot({ path: `${DIR}/mes-${info.project.name}.png`, fullPage: true })
+  if (movil) await page.locator('[data-prueba="nom-tarjeta"]').first().click()
+  else await page.locator('[data-prueba="nom-fila"] button').first().click()
+  await expect(page.locator('[data-prueba="laboral-recibo"]')).toContainText('cobra 1.222,50', { timeout: 30_000 })
+  await page.locator('.lab-nom-renglones button', { hasText: 'Salario base' }).click()
+  await expect(page.locator('.lab-nom-renglones p')).toContainText('Su sueldo de un mes entero.')
+  await page.screenshot({ path: `${DIR}/recibo-${info.project.name}.png`, fullPage: true })
+  await page.locator('[data-prueba="nom-volver"]').click()
+  await expect(page.locator('[data-prueba="laboral-nominas"]')).toBeVisible()
+  expect(errores, 'errores de la página').toEqual([])
+})
+
+test('NOM2d · confirmar sueldo y retención', async ({ page }, info) => {
+  test.setTimeout(150_000)
+  mkdirSync(DIR, { recursive: true })
+  const mandado: Record<string, unknown>[] = []
+  await page.route(/\/rest\/v1\/rpc\/nom_confirmar(\?|$)/, (r) => { mandado.push(r.request().postDataJSON()); return json(r, { ok: true, confirmadas: 1 }) })
+  await page.route(/\/functions\/v1\/conta-nomina-calcular/, (r) => (r.request().method() === 'OPTIONS' ? r.continue() : json(r, { calculados: 3, sin_calcular: 0 })))
+  await abrir(page, info.project.name === 'movil')
+  await page.locator('[data-prueba="nom-ir-confirmar"]').first().click()
+  await expect(page.locator('[data-prueba="nom-pendientes"]')).toContainText('3 datos por confirmar, de 3', { timeout: 30_000 })
+  await page.screenshot({ path: `${DIR}/confirmar-${info.project.name}.png`, fullPage: true })
+  await page.locator('[data-prueba="nom-esta-bien"]').click()
+  await expect(page.locator('[data-prueba="nom-dicho"]')).toContainText('Confirmado: Kevin Inventado', { timeout: 20_000 })
+  expect(mandado[0]?.p_personas).toEqual([{ employee_id: id(3), contrato_id: id(33), sueldo: [{ id: id(40), desde: '2026-12-01', importe: '1480' }], retencion: '2' }])
+})

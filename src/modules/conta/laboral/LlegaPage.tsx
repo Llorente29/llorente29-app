@@ -11,7 +11,7 @@ import { SUMIED, conProductoLaboral } from '@/modules/personal/laboral/productoL
 
 const QUE_SERA: Record<string, string> = {
   contrato: 'El contrato de cada persona con lo importante a la vista (tipo, jornada, categoría, salario, periodo de prueba) y su convenio, para que el registro de jornada y las nóminas sepan qué le toca.',
-  nominasSumied: 'Sumied calculará las nóminas de cada mes a partir del contrato, el convenio y los fichajes. Mientras tanto, las nóminas que manda la gestoría se ven en «Nóminas de la gestoría».',
+  nominasSumied: 'Sumied ya calcula las nóminas de cada mes, de prueba: están en «Nóminas». Las que se pagan y se presentan las sigue haciendo la gestoría.',
   seguros: 'Los seguros sociales de cada mes, cuadrados con las nóminas, listos para presentar.',
   sepe: 'Las comunicaciones al SEPE (contratos y altas) desde la ficha de cada persona.',
 }
