@@ -16,20 +16,21 @@
 // cada dirección exista y que no haya dos ids iguales.
 
 import {
-  AlarmClock, Armchair, ArrowDownToLine, ArrowLeftRight, ArrowUpFromLine, Award, BadgeCheck, Banknote, Bell, BellRing, Bike, Blocks,
-  BookMarked, BookOpen, Bot, Boxes, Building, Building2, Calculator, Calendar, CalendarCheck, CalendarClock,
-  CalendarDays, CalendarRange, ChartColumn, ChartLine, ChartNetwork, ChartPie, CircleCheck, CircleMinus, CirclePlus, CircleUser,
-  ClipboardCheck, ClipboardList, Clock, Contact, Copy, CreditCard, DatabaseBackup, DoorOpen, Download, EqualApproximately, Eye,
-  FileBadge, FileClock, FileCode, FileDown, FilePenLine, FilePlus, FileQuestionMark, FileSpreadsheet, FileUp, Files, Filter,
-  Folder, FolderMinus, FolderOpen, FolderPlus, Gauge, GitCompare, GraduationCap, Hand, HandCoins, HandHelping, Handshake, Hash, History,
-  Hourglass, House, IdCard, Inbox, KeyRound, Landmark, Layers, LayoutTemplate, ListChecks, ListTodo, ListTree,
-  Lock, Mail, MailCheck, MapPin, MessageCircle, MessagesSquare, Network, NotebookPen, Package, PackageCheck, Palette, Pencil, Percent,
-  PiggyBank, QrCode, Radio, Receipt, ReceiptText, Repeat, Scale, ScanEye, Scissors, SearchCheck, Settings, Settings2, Shield,
-  ShieldCheck, ShoppingBag, Sigma, Signpost, SlidersHorizontal, Smartphone, Sparkles, Split, SquarePen, Stamp, Sun, Table2, Tablet, Tags,
-  TrafficCone, Trash2, TreePalm, TrendingDown, TrendingUp, Upload, UserCog, UserPlus, Users, UsersRound, Wallet, WandSparkles, Waypoints, Link
-  as LinkIcono, type LucideIcon,
+  AlarmClock, Armchair, ArrowDownToLine, ArrowUpFromLine, Award, BadgeCheck, Bell, BellRing, Bike, Blocks, BookMarked,
+  BookOpen, Bot, Boxes, Building2, Calendar, CalendarCheck, CalendarClock, CalendarDays, CalendarRange, ChartColumn,
+  ChartLine, ChartNetwork, ChartPie, CircleCheck, CircleMinus, CirclePlus, CircleUser, ClipboardCheck, ClipboardList,
+  Contact, Copy, CreditCard, DatabaseBackup, Download, EqualApproximately, Eye, FileBadge, FileClock, FileCode,
+  FileDown, FilePlus, FileQuestionMark, FileSpreadsheet, FileUp, Files, Filter, Folder, FolderMinus, FolderOpen,
+  FolderPlus, Gauge, GitCompare, Hand, HandCoins, HandHelping, Handshake, Hash, House, IdCard, Inbox, KeyRound,
+  Landmark, Layers, LayoutTemplate, ListChecks, ListTodo, ListTree, Lock, Mail, MailCheck, MessageCircle,
+  MessagesSquare, Network, Package, PackageCheck, Palette, Pencil, Percent, PiggyBank, QrCode, Receipt, ReceiptText,
+  Repeat, Scale, ScanEye, Scissors, Settings, Settings2, Shield, ShieldCheck, ShoppingBag, Sigma, Signpost,
+  SlidersHorizontal, Smartphone, Sparkles, Split, SquarePen, Stamp, Sun, Table2, Tags, TrafficCone, Trash2,
+  TrendingDown, TrendingUp, Upload, UserCog, UserPlus, Users, UsersRound, Wallet, WandSparkles, Waypoints,
+  Link   as LinkIcono, type LucideIcon,
 } from 'lucide-react'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
+import { FALTAN_LABORAL, TARJETAS_LABORAL } from './menuLaboral'
 import type { Condicion, Interruptor } from '@/modules/conta/mapa/condiciones'
 
 export const MEDIDAS = {
@@ -66,6 +67,9 @@ export const TEXTOS = {
   sinFavoritas: 'Pulsa la estrella de cualquier pantalla y sale aquí.',
   anadir: 'Añadir a favoritas',
   quitar: 'Quitar de favoritas',
+  plegar: 'Plegar el menú de Laboral',
+  desplegar: 'Desplegar el menú de Laboral',
+  todaviaNo: 'Todavía no',
   pendientes: 'por mirar',
   nexo: 'Lo que Nexo tiene de esta empresa',
   menuDeAntes: 'Volver al menú de antes',
@@ -382,48 +386,8 @@ export const AREAS: readonly Area[] = [
       { id: 'certificadosHacienda', nombre: 'Certificados de Hacienda', icono: BadgeCheck, ruta: 'impuestos/certificados', segun: true },
     ] },
   ] },
-  { id: 'personal', nombre: 'Laboral', icono: IdCard, de: 'empresa', interruptor: 'conta_laboral', tarjetas: [
-    { titulo: 'Personas', tipo: 'consultar', pantallas: [
-      // LAB3a · En un despacho, la primera: la gente de todos sus clientes (no solo de la empresa abierta).
-      { id: 'laboralTodas', nombre: 'Trabajadores de todos los clientes', icono: UsersRound, ruta: 'laboral/empresas', solo: 'asesoria', segun: true },
-      // LAB9a · Los vencimientos de contratos de todas las empresas, con su número (pasado o a 7 días).
-      { id: 'laboralVencimientos', nombre: 'Vencimientos', icono: CalendarClock, ruta: 'laboral/vencimientos', segun: true, cuenta: ['vencimientos'] },
-      { id: 'laboralEquipo', nombre: 'Trabajadores', icono: Users, ruta: 'laboral' },
-      // ALT1b · Dar de alta a un trabajador (formulario entero).
-      { id: 'laboralAlta', nombre: 'Dar de alta', icono: UserPlus, ruta: 'laboral/alta', segun: true },
-      { id: 'ausencias', nombre: 'Vacaciones', icono: TreePalm, ruta: 'laboral/solicitudes', segun: true },
-      { id: 'nominas', nombre: 'Nóminas', icono: Banknote, ruta: 'laboral/nominas', segun: true },
-      { id: 'formacion', nombre: 'Formación', icono: GraduationCap, ruta: 'laboral/formacion', segun: true },
-      { id: 'centros', nombre: 'Centros de trabajo', icono: MapPin, ruta: 'laboral/centros', segun: true },
-      { id: 'portal', nombre: 'Portal del empleado', icono: Smartphone, ruta: 'laboral/portal', segun: true },
-      { id: 'laboralImportar', nombre: 'Importar historial', icono: History, ruta: 'laboral/importar-historial', segun: true },
-    ] },
-    { titulo: 'Fichajes', tipo: 'trabajar', pantallas: [
-      { id: 'ahora', nombre: 'Ahora mismo', icono: Radio, ruta: 'laboral/ahora-mismo', segun: true },
-      { id: 'fichajesPorRevisar', nombre: 'Para revisar', icono: SearchCheck, ruta: 'laboral/para-revisar', segun: true },
-      { id: 'control', nombre: 'Control horario', icono: Clock, ruta: 'laboral/control-horario', segun: true },
-      { id: 'registro', nombre: 'Registro', icono: NotebookPen, ruta: 'laboral/registro-jornada', segun: true },
-      { id: 'bolsa', nombre: 'Bolsa de horas', icono: Hourglass, ruta: 'laboral/bolsa-horas', segun: true },
-      { id: 'recordatorios', nombre: 'Recordatorios de fichaje', icono: AlarmClock, ruta: 'laboral/recordatorios-fichaje', segun: true },
-      { id: 'kiosko', nombre: 'Fichar en una tablet', icono: Tablet, ruta: 'laboral/kiosko', segun: true },
-    ] },
-    { titulo: 'Turnos', tipo: 'trabajar', pantallas: [
-      { id: 'cuadrante', nombre: 'Cuadrante', icono: CalendarRange, ruta: 'laboral/calendario', segun: true },
-      { id: 'cambios', nombre: 'Cambios', icono: ArrowLeftRight, ruta: 'laboral/cambios', segun: true },
-      { id: 'turnosTipo', nombre: 'Turnos tipo', icono: Copy, ruta: 'laboral/plantilla-turnos', segun: true },
-      { id: 'disponibilidad', nombre: 'Disponibilidad', icono: Hand, ruta: 'laboral/disponibilidad', segun: true },
-      { id: 'abiertos', nombre: 'Turnos abiertos', icono: DoorOpen, ruta: 'laboral/turnos-abiertos', segun: true },
-      { id: 'horasContrato', nombre: 'Horas y contrato', icono: FileClock, ruta: 'laboral/plantilla', segun: true },
-    ] },
-    { titulo: 'Gestoría', tipo: 'configurar', pantallas: [
-      { id: 'contrato', nombre: 'Contrato y convenio', icono: FilePenLine, ruta: 'laboral/llega/contrato', segun: true },
-      { id: 'calcular', nombre: 'Nóminas calculadas', icono: Calculator, ruta: 'laboral/llega/nominasSumied', segun: true },
-      { id: 'liquidacion', nombre: 'Seguros sociales', icono: Shield, ruta: 'laboral/llega/seguros', segun: true },
-      { id: 'sepe', nombre: 'SEPE', icono: Building, ruta: 'laboral/llega/sepe', segun: true },
-    ] },
-  ], faltan: {
-    siempre: ['Incidencias', 'Afiliación'],
-  } },
+  // ASP1 · Laboral tiene su propio menú (menuLaboral.ts): de él salen sus tarjetas y lo que falta.
+  { id: 'personal', nombre: 'Laboral', icono: IdCard, de: 'empresa', interruptor: 'conta_laboral', tarjetas: TARJETAS_LABORAL, faltan: { siempre: FALTAN_LABORAL } },
   { id: 'documentos', nombre: 'Documentos', icono: Folder, de: 'empresa', tarjetas: [
     { titulo: 'Lo que llega', tipo: 'trabajar', pantallas: [
       { id: 'documentos', nombre: 'Documentos', icono: FolderOpen, ruta: 'inicio/documentos' },
