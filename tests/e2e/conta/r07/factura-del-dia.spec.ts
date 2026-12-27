@@ -113,7 +113,7 @@ test('la factura del día: se elige su cuenta, se guarda y se ven los asientos d
   const f = await abrirVentana(page)
   // La factura del día, arriba a la izquierda, y debajo «Cómo se ha cobrado».
   const seccion = f.locator('[data-prueba="factura-del-dia"]')
-  await expect(seccion.getByRole('heading', { name: 'La factura del día' })).toBeVisible()
+  await expect(seccion.getByRole('heading', { name: 'La factura del día', exact: true })).toBeVisible()
   await expect(seccion.locator('[data-prueba="fila-factura-del-dia"]')).toContainText('La factura del día va a')
   await expect(seccion.getByText('Cada día, todos los tickets de un local se apuntan en una sola factura, con su primer y su último número. Así lo pide Hacienda y así lo hace ERP10.')).toBeVisible()
   await expect(f.getByRole('heading', { name: 'Cómo se ha cobrado' })).toBeVisible()
@@ -132,7 +132,7 @@ test('la factura del día: se elige su cuenta, se guarda y se ven los asientos d
   if (enDos) {
     await expect(f.getByRole('heading', { name: /^1 · La factura del día · tickets \d+ a \d+$/ })).toBeVisible()
     await expect(f.getByRole('heading', { name: '2 · El cobro del día' })).toBeVisible()
-    await expect(f.getByRole('table', { name: 'La factura del día' }).getByRole('row').filter({ hasText: contado }).first()).toContainText('1.100,00')
+    await expect(f.getByRole('table', { name: 'La factura del día', exact: true }).getByRole('row').filter({ hasText: contado }).first()).toContainText('1.100,00')
     await expect(f.locator('[data-prueba="contado-a-cero"]')).toHaveText('Clientes de contado queda a 0,00')
     await expect(f.getByText(/^Así sale también a ERP10/)).toBeVisible()
   } else {
