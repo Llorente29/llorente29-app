@@ -16,6 +16,7 @@ import { CONTA, rutaConta } from '@/config/navegacion'
 import { conProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
 import { useSumiedConEmpresa } from './EmpresaLaboral'
 import SinEmpresa from './SinEmpresa'
+import AvisoSinGente from './AvisoSinGente'
 import { Boton, Tarjeta } from '@/modules/conta/diseno'
 import '@/modules/personal/laboral/estilo'
 
@@ -24,6 +25,8 @@ type Pantalla = LazyExoticComponent<ComponentType>
 /** Las pantallas de Personal que entran tal cual, por el nombre de su dirección. */
 const PANTALLAS: Record<string, Pantalla> = {
   '': lazy(() => import('@/pages/StaffPage')),
+  // LAB3a · La gente de todos los clientes del despacho (no depende de la empresa abierta).
+  empresas: lazy(() => import('./DespachoPersonasPage')),
   'ahora-mismo': lazy(() => import('@/pages/AhoraMismoPage')),
   'para-revisar': lazy(() => import('./ParaRevisarPage')),
   'control-horario': lazy(() => import('@/pages/FichajesGlobalPage')),
@@ -68,7 +71,8 @@ export default function LaboralPage() {
   }
   return conProductoLaboral(producto, (
     <div className="s-laboral" data-laboral-pagina={pagina || 'equipo'}>
-      <SinEmpresa />
+      {pagina !== 'empresas' && <SinEmpresa />}
+      <AvisoSinGente pagina={pagina} />
       {/* La clave: al cambiar de empresa la pantalla se vuelve a montar y no queda nada de la anterior. */}
       <Suspense key={producto.empresaId ?? ''} fallback={<Cargando />}>
         <Pantalla />

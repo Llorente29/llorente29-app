@@ -1,0 +1,8 @@
+# LAB3b · Laboral · la base para traer trabajadores con un listado de Cegid de varias empresas. Rama claude/project-thread-casogr (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Spec: /mnt/project-files/laboral/LAB3_especificacion.md.
+#
+#   0700  Columnas nuevas en lab_import_lote y lab_import_fila, la tabla lab_import_mapeo, un índice único (empresa y código) en lab_persona,
+#         las funciones lab_listado_* (solo administrador) y los dos avisos de alta: en un despacho, sin cursos para quien no tiene acceso.
+#         Ninguna fila de datos cambia: no trae a nadie, no crea usuarios y no toca cuotas. El importador del paquete queda igual.
+supabase/migrations/20261227T0700_casogr_lab3b_importador_listados.sql
+cuenta: scripts/conta/produccion/cuentas/lab3b-importador-listados.sql

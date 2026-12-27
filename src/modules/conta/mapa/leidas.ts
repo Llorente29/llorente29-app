@@ -45,6 +45,7 @@ const laboral = (): Pantalla[] => {
       // Equipo (laboral a secas) es también la ficha de una persona (laboral/persona/:id).
       prefijos: t.ruta === R.laboral ? [R.laboral] : t.prefijos, pestanaTrabajo: t.etiqueta,
       ...(t.llega ? { aunNo: t.llega } : {}),
+      ...(t.solo ? { ve: { solo: t.solo } } : {}),
       en: [{ menu: 'cinta', modulo: 'personal', pestana: PESTANA_DE_LABORAL(grupo), grupo, orden: n * 10 }],
       origen: 'esqueleto/laboral.ts',
     }

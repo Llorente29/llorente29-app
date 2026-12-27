@@ -11,7 +11,7 @@
 //      la entrada dentro de «Para revisar»; y saca el informe para la
 //      Inspección (PDF).
 //   2. Cada pantalla de Laboral abre sin errores, sin «Folvy» y sin «local»
-//      (en Sumied es «centro»); las que aún no existen dicen «Llega en …».
+//      (en Sumied es «centro»); las que aún no existen dicen «En preparación».
 //
 // El interruptor `conta_laboral` de la empresa del carril lo enciende la
 // plataforma del carril (feature_flags solo lo escribe la plataforma). Todo lo
@@ -36,7 +36,7 @@ const PANTALLAS = [
   'calendario', 'plantilla-turnos', 'disponibilidad', 'turnos-abiertos', 'cambios', 'plantilla',
   'solicitudes', 'formacion', 'nominas', 'centros', 'portal',
 ]
-const LLEGA: [string, string][] = [['contrato', 'noviembre'], ['nominasSumied', 'enero'], ['seguros', 'febrero'], ['sepe', 'febrero']]
+const LLEGA = ['contrato', 'nominasSumied', 'seguros', 'sepe']
 
 /** La marca Sumied en la pestaña, como si se entrara por app.sumied.com. */
 async function conMarcaSumied(page: Page) {
@@ -245,9 +245,9 @@ test('cada pantalla de Laboral abre sin errores, sin «Folvy» ni «local», y l
     await captura(page, `pantalla-${p || 'equipo'}`)
   }
 
-  for (const [que, cuando] of LLEGA) {
+  for (const que of LLEGA) {
     await page.goto(`/conta/laboral/llega/${que}`, { timeout: 30_000 })
-    await expect(page.locator('[data-prueba="laboral-llega"]')).toContainText(`Llega en ${cuando}`, { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="laboral-llega"]')).toContainText('En preparación', { timeout: 30_000 })
     await captura(page, `llega-${que}`)
   }
 
