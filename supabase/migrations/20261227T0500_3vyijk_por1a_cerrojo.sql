@@ -4,7 +4,9 @@
 -- cliente comparten cuenta. Un trabajador con acceso tiene ficha y ninguna fila
 -- en conta_acceso, así que _acc_estado() da null y queda «sin límites»: por la
 -- API podría leer los datos de todo el despacho. Hasta que exista el muro
--- (POR1c), su perfil nace y se queda inactivo: sin cuenta activa no lee nada.
+-- (POR1c), su perfil nace y se queda inactivo: sin cuenta activa no lee lo de
+-- la cuenta. Queda para POR1c: ocho políticas de tienda (customer, coupon…)
+-- miran user_profiles sin exigir activo; en cuentas con marca están vacías.
 --
 -- cambia: public.user_profiles · prueba: supabase/staging/sql/20261227_3vyijk_por1a_prueba.sql
 --

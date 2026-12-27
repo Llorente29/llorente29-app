@@ -85,7 +85,8 @@ select pg_temp.igual('1 · el alta con ficha en una cuenta con marca queda inact
 select pg_temp.igual('2 · el administrador ve la empresa', pg_temp.como(pg_temp.i('e1'), 'with a as (select 1 from public.company where account_id = pg_temp.i(''a0'')) select count(*) from a'), 1);
 select pg_temp.igual('2 · ella no ve ' || t, pg_temp.como(pg_temp.i('e3'), format('select count(*) from public.%I', t)), 0)
   from unnest(array['company', 'party', 'journal_entry', 'conta_linea', 'employees']) t;
--- Y ninguna otra tabla con account_id de esa cuenta le enseña una fila.
+-- Y ninguna otra tabla con account_id de esa cuenta le enseña una fila de las sembradas. (No cubre tablas vacías:
+-- las ocho políticas de tienda que no exigen activo son de POR1c.)
 do $$
 declare r record; n bigint; v_malas text := '';
 begin

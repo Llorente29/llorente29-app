@@ -10,12 +10,13 @@ import { useProductoLaboral } from './productoLaboral'
 export const PORTAL_APAGADO = 'El portal de esta empresa está apagado'
 export const ALTA_SIN_PORTAL = 'Dado de alta. Podrá entrar cuando se encienda el portal de su empresa.'
 
-export function portalApagado(sumied: boolean, productBrand: string | null | undefined): boolean {
-  return sumied && !!productBrand
+/** `account` sin leer todavía (null) cuenta como apagado: mejor no enseñar un acceso que aún no vale. */
+export function portalApagado(sumied: boolean, account: { product_brand?: string | null } | null | undefined): boolean {
+  return sumied && (!account || !!account.product_brand)
 }
 
 export function usePortalApagado(): boolean {
   const { sumied } = useProductoLaboral()
   const { account } = useFeatureGate()
-  return portalApagado(sumied, account?.product_brand)
+  return portalApagado(sumied, account)
 }
