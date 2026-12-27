@@ -17,7 +17,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import fs from 'node:fs'
 import { entrarComo } from '../sesion'
 import { EMPRESA, GESTORIA, NUCLEO } from '../k02/comun'
-import { elMarco, ventanaSeleccion } from '../empresa'
+import { abrirSeleccion, elMarco } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const DIR = 'docs/conta/capturas/alt5'
@@ -128,7 +128,7 @@ test('ALT5 · «Dar de alta desde ERP10»: pie de Selección, vista previa, eleg
   page.on('pageerror', (e) => errores.push(e.message))
   const estado = await preparar(page)
   await entrar(page, 1366, 768)
-  const v = ventanaSeleccion(page)
+  const v = await abrirSeleccion(page)
   await expect(v).toBeVisible({ timeout: 30_000 })
 
   // 1 · El botón ya no está apagado y abre la tarjeta.

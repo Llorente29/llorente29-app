@@ -34,7 +34,7 @@ test('Ajustes › Usuarios: quién entra e «Invitar a una persona»; con una cu
   await expect(invitar.getByRole('alert')).toHaveText('Escribe el correo de la persona.')
 
   // Con una sola cuenta, «Selección de empresa» sin las pestañas de las cuentas (E7a: la ventana sustituye al desplegable).
-  await page.locator('.s-empresa').first().click()
+  await page.locator('[data-prueba="cambiar-empresa"]').click()
   const ventana = page.getByRole('dialog', { name: 'Selección de empresa' })
   await expect(ventana).toBeVisible({ timeout: 30_000 })
   await expect(ventana.locator('[data-prueba="fila-empresa"]').first()).toBeVisible({ timeout: 30_000 })

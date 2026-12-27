@@ -21,6 +21,7 @@ import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
 import { elMarco } from '../empresa'
+import { abrirArea, cerrarElMenu, elMenuDeEstimacion } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/bie1'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
@@ -91,17 +92,15 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
   const inm = page.locator('[data-prueba="inmovilizado"]')
   const marcoDeSumied = async (donde: string, ventana: ReturnType<Page['locator']>) => {
     const esta = await cinta.waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
-    expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (sin la cinta de arriba).`).toBe(true)
+    expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (sin el menú).`).toBe(true)
     await expect(ventana, `marco equivocado en ${donde}: la pantalla no está dentro de la ventana de Sumied`).toBeVisible({ timeout: 40_000 })
-    // La cinta de una empresa en estimación (la de ERP10 para autónomos), no la de una sociedad.
-    await expect(cinta.getByRole('tab', { name: 'Ficheros', exact: true }), `marco equivocado en ${donde}: la cinta no es la de estimación (Ficheros · Ingresos / Gastos · …)`).toBeVisible({ timeout: 40_000 })
-    await expect(cinta.getByRole('tab', { name: 'Definiciones', exact: true })).toHaveCount(0)
+    await elMenuDeEstimacion(page)
   }
-  /** Un botón de la cinta, en su pestaña y su grupo: la pestaña se abre y el botón tiene que estar dentro del grupo. */
-  const enLaCinta = async (pestana: string, grupo: string, boton: RegExp) => {
-    await cinta.getByRole('tab', { name: pestana, exact: true }).click()
-    await expect(page.locator('#k-cinta-botones').getByRole('group', { name: grupo, exact: true }).getByRole('button', { name: boton }),
-      `«${boton.source}» tiene que estar en ${pestana} › ${grupo}`).toBeVisible({ timeout: 20_000 })
+  /** La pantalla, en su área del menú: la entrada tiene que estar dentro del desplegable. */
+  const enElMenu = async (area: string, pantalla: string, nombre: string) => {
+    const entrada = (await abrirArea(page, area)).locator(`[data-prueba="menu-ir-${pantalla}"]`)
+    await expect(entrada, `«${nombre}» tiene que estar en ${area}`).toContainText(nombre)
+    await cerrarElMenu(page)
   }
   /** Ningún texto cortado en los campos de la ficha (lo escrito o lo elegido cabe en el campo). */
   const sinCortes = async (donde: string) => {
@@ -127,13 +126,10 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
     await expect(inm.getByRole('row', { name: /Ordenador portátil/ })).toBeVisible({ timeout: 40_000 })
   }
 
-  // 0 · (El nombre de esos dos botones es su título, no su texto.) La cinta, fija a la vista como en la maqueta (Ctrl+F1; al final se deja plegada como estaba), con los dos botones
-  //     en su sitio.
+  // 0 · Las dos pantallas, en el menú.
   await abrirInm(1366, 768)
-  if (await page.getByRole('button', { name: /^Mostrar la cinta encima/ }).count()) await page.keyboard.press('Control+F1')
-  await expect(page.getByRole('button', { name: /^Plegar la cinta: más sitio/ })).toBeVisible({ timeout: 10_000 })
-  await enLaCinta('Listados', 'Libros contables', /^Bienes inversión/)
-  await enLaCinta('Ficheros', 'Generales', /^Inmovilizado/)
+  await enElMenu('contabilidad', 'estLibroBienes', 'Bienes de inversión')
+  await enElMenu('contabilidad', 'estInmovilizado', 'Inmovilizado')
 
   // 1 · Inmovilizado: la lista, la ficha y la amortización de la maqueta, con los 130.
   await expect(inm.getByRole('row', { name: /Ordenador portátil/ })).toContainText('1.299,00')
@@ -151,7 +147,7 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
   await expect(am.getByText('En el 130 en borrador')).toHaveCount(1)
   await page.screenshot({ path: `${DIR}/01_inmovilizado_1366.png` })
   await abrirInm(1920, 1080)
-  await enLaCinta('Ficheros', 'Generales', /^Inmovilizado/)
+  await enElMenu('contabilidad', 'estInmovilizado', 'Inmovilizado')
   await sinCortes('1920')
   await page.screenshot({ path: `${DIR}/02_inmovilizado_1920.png` })
 
@@ -177,7 +173,7 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
     await page.setViewportSize({ width: ancho, height: alto })
     await page.goto(`/conta/estimacion/libro-bienes?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
     await marcoDeSumied(`el libro de bienes a ${ancho}`, lb)
-    await enLaCinta('Listados', 'Libros contables', /^Bienes inversión/)
+    await enElMenu('contabilidad', 'estLibroBienes', 'Bienes de inversión')
     await lb.getByRole('button', { name: '4T' }).click()
     await expect(lb.locator('[data-prueba="cuadre"]')).toBeVisible({ timeout: 40_000 })
   }
@@ -202,8 +198,5 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
   await expect(lg.locator('[data-prueba="libro-amortizacion"]')).toContainText('337,74')
   await page.screenshot({ path: `${DIR}/06_libro_gastos_amortizacion_1366.png` })
 
-  // La cinta, como estaba (plegada).
-  await page.keyboard.press('Control+F1')
-  await expect(page.getByRole('button', { name: /^Mostrar la cinta encima/ })).toBeVisible({ timeout: 10_000 })
   expect(errores, `errores de la página: ${errores.join(' · ')}`).toEqual([])
 })

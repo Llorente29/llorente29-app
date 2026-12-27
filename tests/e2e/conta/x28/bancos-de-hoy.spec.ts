@@ -12,7 +12,7 @@
 // Datos inventados (las semillas de E05 y E05b).
 
 import { test, expect, type Page } from '@playwright/test'
-import { CUENTA_A, entrarComo, type Sesion } from '../sesion'
+import { entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { EMPRESA, NUCLEO } from '../k02/comun'
 import { MOTOR_BANCOS } from '../../../../supabase/functions/_shared/bancos/conciliacion'
@@ -62,15 +62,6 @@ async function entrarEnLaEmpresa(page: Page): Promise<Sesion> {
   return s
 }
 
-test('con el interruptor apagado (la cuenta A) o en el móvil, Bancos es la pantalla de siempre', async ({ page }, info) => {
-  if (info.project.name === 'movil') await entrarComo(page, NUCLEO.email)
-  else await entrarComo(page, CUENTA_A.email)
-  await page.goto('/conta/bancos', { timeout: 30_000 })
-  await expect(page.locator('main')).toBeVisible({ timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toHaveCount(0)
-  await expect(page.locator('[data-prueba="tesoreria-nucleo"]')).toHaveCount(0)
-})
-
 test('«Sí, es esto» en Movimientos concilia lo propuesto (como medía E05)', async ({ page }, info) => {
   test.skip(info.project.name === 'movil', 'De ordenador')
   test.setTimeout(180_000)
@@ -80,7 +71,7 @@ test('«Sí, es esto» en Movimientos concilia lo propuesto (como medía E05)', 
   const p = await preparar(s, 'e2e_e05_preparar')
   try {
     await page.goto(`/conta/bancos/movimientos?banco=${p.banco}&mes=2026-10&mov=${p.movs.probable}`, { timeout: 30_000 })
-    const si = page.locator('.k-zona[data-activa="si"]').getByRole('button', { name: 'Sí, es esto' })
+    const si = page.getByRole('button', { name: 'Sí, es esto' })
     await expect(si).toBeVisible({ timeout: 30_000 })
     await si.click()
     await expect.poll(async () => (await casadoDe(s, p, p.movs.probable)).movimiento, { timeout: 30_000 }).toBe('casado')
@@ -104,7 +95,7 @@ test('«Buscar factura» en Movimientos paga la factura (como medía E05b)', asy
   const g = p.facturas!.hoy
   try {
     await page.goto(`/conta/bancos/movimientos?banco=${p.banco}&mes=2026-10&mov=${p.pagos!.hoy}`, { timeout: 30_000 })
-    const zona = page.locator('.k-zona[data-activa="si"]')
+    const zona = page.locator('main').first()
     const boton = zona.getByRole('button', { name: /^Buscar (otra )?factura$/ }).first()
     await expect(boton).toBeVisible({ timeout: 30_000 })
     await boton.click()

@@ -13,8 +13,9 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
 import fs from 'node:fs'
 import { entrarComo } from '../sesion'
-import { NUCLEO } from '../k02/comun'
-import { elMarco } from '../empresa'
+import { GESTORIA, NUCLEO } from '../k02/comun'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
+import { irPorElMenu } from '../menuNuevo'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const DIR = 'docs/conta/capturas/alt7d'
@@ -92,15 +93,14 @@ test('ALT7d · desde el semáforo: confirmar el lote, ver el panel, seguir y pas
   await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(elMarco(page)).toBeVisible({ timeout: 60_000 })
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`)) // un despacho: la cartera solo sale a quien lleva clientes
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   const sim = await simular(page)
   await page.goto('/conta/despacho/empresas?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('[data-prueba="empresas-despacho"]').last()).toBeVisible({ timeout: 60_000 })
 
   // NAV0: la pantalla se abre desde su botón.
-  await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Despacho', exact: true }).click()
-  const boton = page.locator('[data-boton="semaforoAutonomos"]').first()
-  await expect(boton).toBeVisible({ timeout: 30_000 })
-  await boton.click()
+  await irPorElMenu(page, 'clientes', 'semaforo')
   await expect(page).toHaveURL(/\/conta\/despacho\/semaforo-autonomos/)
   const panel = page.getByTestId('alta-bloque')
   await expect(panel).toBeVisible({ timeout: 30_000 })

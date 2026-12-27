@@ -20,7 +20,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { NUCLEO } from '../k02/comun'
 import { TESORERIA_FOODINT } from '../../../unit/modules/conta/e6p/datosBalanceTesoreria'
-import { elMarco } from '../empresa'
+import { irPorElMenu } from '../menuNuevo'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -116,34 +116,16 @@ test('E6p · si la base no contesta, lo dice y deja volver a leer', async ({ pag
   await expect(page.getByRole('list', { name: 'Cifras del mes' })).toContainText('75.803,36 €', { timeout: 40_000 })
 })
 
-test('E6p · a 1366, «Análisis» se ve siempre en la cinta de Listados; a «Más ▾» pasa antes lo de menos uso', async ({ page }, info) => {
-  // La cinta es del marco del núcleo (ordenador), con la persona del núcleo de k02 (el interruptor conta_nucleo encendido).
-  test.skip(info.project.name === 'movil', 'La cinta del núcleo es de ordenador')
+test('E6p · a 1366, «Análisis del negocio» se abre desde el menú de Contabilidad', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'En el ordenador, a 1366')
   test.setTimeout(120_000)
   await page.setViewportSize({ width: 1366, height: 768 })
   await entrarComo(page, NUCLEO.email)
   await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => json(r, OCTUBRE))
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
-  await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Listados' }).click()
-  // Con el aspecto nuevo, a 1366 la cinta nace plegada: se deja fija para ver sus botones.
-  const ver = page.locator('.pl-ver-cinta')
-  if (await ver.count() && (await ver.getAttribute('aria-expanded')) === 'false') {
-    await ver.click()
-    const fija = page.getByRole('button', { name: 'Dejar fija' })
-    if (await fija.count()) await fija.click()
-  }
-  const botones = page.locator('#k-cinta-botones')
-  await expect(botones.getByRole('group', { name: 'Analítica' }).getByRole('button', { name: /^Análisis/ })).toBeInViewport()
-  const mas = botones.getByRole('button', { name: 'Más', exact: true })
-  if (await mas.count()) {
-    await mas.click()
-    const enMas = page.getByRole('group', { name: 'Más botones' })
-    await expect(enMas).toBeVisible()
-    await expect(enMas).not.toContainText('Análisis')
-    // Lo primero que pasa a «Más ▾» es «Formato AEAT».
-    await expect(enMas).toContainText('Formato AEAT')
-  }
+  await irPorElMenu(page, 'contabilidad', 'resultados')
+  await expect(page).toHaveURL(/\/conta\/listados\/analitica\/analisis/)
+  await expect(page.getByRole('list', { name: 'Cifras del mes' })).toBeVisible({ timeout: 40_000 })
 })
 
 // ── E6i · El informe para el cliente, en PDF y en Excel ──────────────────────────────────────────────────────────────────

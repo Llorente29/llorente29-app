@@ -218,8 +218,8 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     // ── La sociedad: sin retención ──
     await page.goto(`/conta/ventas/clientes-y-cuotas/facturas?empresa=${Q}&mes=${MES}`, { timeout: 30_000 })
     await expect(page.getByRole('heading', { level: 1, name: 'Las facturas de noviembre de 2026' })).toBeVisible({ timeout: 30_000 })
-    // La pestaña «Facturas del mes», en las páginas de Clientes y cuotas, y marcada (Julio, 25/11: no la encontraba).
-    await expect(page.getByRole('list', { name: 'Páginas de Clientes y cuotas' }).getByRole('link', { name: 'Facturas del mes' })).toHaveAttribute('aria-current', 'page')
+    // La pestaña «Facturas del mes», al lado de sus vecinas en el menú, y marcada (Julio, 25/11: no la encontraba).
+    await expect(page.locator('nav.m-vecinas').getByRole('link', { name: 'Facturas del mes' })).toHaveAttribute('aria-current', 'page')
     const cabecera = page.locator('[data-prueba="cabecera"]')
     // 6 cobros con todo (121 + 53 + 24,20 + 60,50 + 121 del 5, atado por Clientes y cuotas, + 36,30 de Contasimple = 416,00), en
     // 6 facturas (el cliente 1, dos: la serie 1 y la 3); cobrado 416,00 + 36,30 + 99 = 551,30; faltan 2 (135,30).

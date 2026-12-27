@@ -21,18 +21,13 @@
 // Las capturas, con la pantalla cargada; y las dos que faltaban del K03.
 
 import { test, expect, type Page } from '@playwright/test'
-import { CUENTA_A, STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
+import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO, zonaActiva } from '../k02/comun'
 import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
-
-// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
-// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
-const ANTERIOR = { aspecto: 'hoy' } as const
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
 const DIR = 'docs/conta/capturas/k04'
-const DIR_K03 = 'docs/conta/capturas/k03'
 // Las de seed_k04b (a nombre de la gestoría: su IVA se deduce). Las de seed_k04 (…0b) se leyeron sin el NIF del
 // destinatario y la base las marca «no viene a nombre de la empresa»: su IVA va al gasto y no sirven para la duda.
 const factura = (t: number, n: number) => enCarril(`c0e40000-0000-4000-8000-000000000c${t}${n}`)
@@ -76,7 +71,7 @@ async function abrirFicha(page: Page, id: string) {
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
-  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
+  const s = await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
@@ -102,15 +97,9 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     // El envío a Diez de la gestoría, escrito en el registro (para saberlo, no suponerlo).
     const diez = await rest(s, `conta_diez_envio_empresa?select=enviar,modo,desde&account_id=eq.${NUCLEO.id}&company_id=eq.${enCarril('c0e20000-0000-4000-8000-0000000000e3')}`).catch((e) => String(e))
     console.log(`[K04 ${ancho}] el envío a Diez de la gestoría: ${JSON.stringify(diez)}`)
-    // A 1366 × 768, la cinta plegada (así cabe la ficha sin rodar).
-    if (!grande) {
-      const plegar = page.getByRole('button', { name: /Plegar los botones/ })
-      if (await plegar.isVisible()) await plegar.click()
-    }
 
     // ── 1a · Su primera factura: a 1456, con la ficha nueva (Intro); a 1366, con la de hoy (regla 31). ──
     await abrirFicha(page, factura(t, 1))
-    await expect(page.getByRole('tab', { name: new RegExp(`^Factura recibida · ${PROVEEDOR(t).replace(/\./g, '\\.')}`) })).toBeVisible()
     // K11b · De dónde sale el proveedor, sin frase: al pasar el ratón por su casilla.
     await expect(ficha(page).locator('.kr-c', { has: page.locator('#kf-proveedor') })).toHaveAttribute('title', /por NIF/)
     if (grande) {
@@ -172,10 +161,10 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     const antes = await numero.inputValue()
     await numero.fill(`${antes}-B`)
     await cuenta.focus()
-    await page.keyboard.press('F5')
-    await expect(page).toHaveURL(/\/conta\/plan\/60000000/)
-    await expect(page.getByRole('tab', { name: 'Mayor · 60000000', exact: true })).toHaveAttribute('aria-selected', 'true')
-    await page.getByRole('tab', { name: /^Factura recibida/ }).click()
+    // En otra pestaña del navegador: lo escrito se queda.
+    const [elMayor] = await Promise.all([page.context().waitForEvent('page', { timeout: 30_000 }), page.keyboard.press('F5')])
+    await expect(elMayor).toHaveURL(/\/conta\/plan\/60000000/, { timeout: 30_000 })
+    await elMayor.close()
     await expect(ficha(page).locator('#kf-numero')).toHaveValue(`${antes}-B`)
     await ficha(page).locator('#kf-numero').fill(antes)
 
@@ -192,7 +181,6 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await page.keyboard.type(t === 1 ? 'Ficha Uno' : 'Ficha Dos')
     await page.keyboard.press('Enter')
     await expect(page.locator('#kf-nombre')).toHaveValue(PROVEEDOR(t))
-    await expect(page.getByRole('tab', { name: new RegExp(`^Factura recibida · ${PROVEEDOR(t).replace(/\./g, '\\.')}`) })).toBeVisible()
     await page.keyboard.press('Enter')
     await page.keyboard.type(`K04-M-${t}`); await page.keyboard.press('Enter')
     await page.keyboard.type('100'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter')
@@ -234,39 +222,3 @@ test('guarda lo mismo: la factura validada con la ficha nueva y con la de hoy de
   expect(sinLaBase4(nueva)).toEqual(sinLaBase4(hoy))
 })
 
-test('las dos que faltaban del K03: «N más ▾» abierto y un módulo con su letra (K13r)', async ({ page }, info) => {
-  test.skip(info.project.name === 'movil', 'El marco del núcleo es de ordenador')
-  test.setTimeout(240_000)
-  await page.setViewportSize({ width: 1456, height: 816 })
-  await entrarEnLaGestoria(page)
-  const ver = page.getByRole('button', { name: 'Ver los botones' })
-  if (await ver.isVisible()) await ver.click()
-  for (const [cinta, id] of [['Asientos', 'recibidas'], ['Utilidades', 'bancos'], ['Asientos', 'emitidas'], ['Asientos', 'asientos'], ['Listados', 'sumas'],
-    ['Listados', 'mayor'], ['Listados', 'balance'], ['Listados', 'pyg'], ['Listados', 'iva'], ['Definiciones', 'plan'], ['Definiciones', 'tablas']] as const) {
-    await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: cinta }).click()
-    await page.locator(`[data-boton="${id}"]`).click()
-    await expect(zonaActiva(page)).toBeVisible({ timeout: 30_000 })
-  }
-  const mas = page.locator('.k-trabajo-mas-pestanas')
-  await expect(mas).toBeVisible()
-  await mas.click()
-  await expect(page.getByText('No caben en la fila')).toBeVisible()
-  await cargada(page, 'N más')
-  await page.screenshot({ path: `${DIR_K03}/n-mas-abierto-1456.png` })
-  await page.keyboard.press('Escape')
-  // K13r · Sin «Plegar»: la barra de ERP10 lleva siempre la letra y el nombre de cada módulo (17d).
-  await expect(page.getByRole('button', { name: 'Plegar los módulos' })).toHaveCount(0)
-  await page.locator('.k-modulo').nth(1).hover()
-  await page.waitForTimeout(300)
-  await page.screenshot({ path: `${DIR_K03}/modulo-con-letra-1456.png` })
-})
-
-test('con el interruptor apagado, la pantalla de hoy (la cuenta A)', async ({ page }, info) => {
-  test.skip(info.project.name === 'movil', 'De ordenador')
-  await entrarComo(page, CUENTA_A.email)
-  await page.goto('/conta/documentos/nueva', { timeout: 30_000 })
-  await expect(page.locator('.s-barra')).toBeVisible({ timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toHaveCount(0)
-  await expect(page.locator('[data-prueba="ficha-recibida-nucleo"]')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Guardar y revisarla' })).toBeVisible({ timeout: 30_000 })
-})

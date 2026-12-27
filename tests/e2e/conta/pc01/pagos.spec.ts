@@ -41,6 +41,7 @@ import { readFileSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, enCarril, entrarComo } from '../sesion'
 import { rest } from '../api'
+import { estasEn } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/pc01'
 const lado = (page: Page) => ((page.viewportSize()?.width ?? 1440) < 768 ? 'movil' : 'ordenador')
@@ -160,7 +161,7 @@ test('Pagos: cifras, sin vencimiento, pestañas; pagar una (la domiciliada no en
   const llamadas = await simular(page)
   await page.goto('/conta/compras/pagos')
   await expect(page.getByRole('heading', { level: 1, name: 'Pagos' })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('navigation', { name: 'Estás en' }).getByRole('listitem')).toHaveText(['Compras y gastos', 'Pagos'])
+  await estasEn(page, 'facturas', 'pagos')
 
   // B01 · Cola 1e · Lo que toca pagar: vencido, esta semana, por revisar y pagado en el mes; y el botón grande.
   await expect(page.getByText('1.105,30 €').first()).toBeVisible({ timeout: 30_000 })

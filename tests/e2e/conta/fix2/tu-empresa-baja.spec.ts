@@ -19,6 +19,7 @@ import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
 import { elMarco } from '../empresa'
+import { elMenuDeEstimacion } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/fix2'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
@@ -51,7 +52,7 @@ async function simular(page: Page, Q: string) {
   await page.route(/\/rest\/v1\/conta_estimacion_bien\?/, (r) => json(r, []))
 }
 
-test('FIX2 · «Tu empresa» baja con la rueda hasta el logo (1366 y 1920, normal y maximizada) y el epígrafe sale como en ERP10', async ({ page }, info) => {
+test('FIX2 · «Tu empresa» baja con la rueda hasta el logo (1366 y 1920) y el epígrafe sale como en ERP10', async ({ page }, info) => {
   test.skip(info.project.name === 'movil', 'Contabilidad de estimación, en el ordenador')
   test.setTimeout(180_000)
   const errores: string[] = []
@@ -65,88 +66,64 @@ test('FIX2 · «Tu empresa» baja con la rueda hasta el logo (1366 y 1920, norma
   mkdirSync(DIR, { recursive: true })
 
   const cinta = elMarco(page)
-  const ventana = page.locator('.k-ventana[data-activa="si"]')
-  const zona = ventana.locator('.k-zona[data-activa="si"]')
   const regimen = page.locator('[data-prueba="ficha-regimen"]')
-  const logo = zona.getByText('El logo de la empresa', { exact: true })
+  const logo = page.getByText('El logo de la empresa', { exact: true })
   // Lo que Julio necesita es PULSAR el botón del logo (sin logo, «Subir el logo»; con logo, «Cambiar el logo»), no ver el título.
-  const botonLogo = zona.getByRole('button', { name: /^(Subir|Cambiar) el logo$/ })
+  const botonLogo = page.getByRole('button', { name: /^(Subir|Cambiar) el logo$/ })
 
   const abrir = async (ancho: number, alto: number) => {
     await page.setViewportSize({ width: ancho, height: alto })
     await page.goto(`/conta/ajustes/empresa?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
     const esta = await cinta.waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
-    expect(esta, `marco equivocado a ${ancho}: no es el marco de Sumied (sin la cinta de arriba).`).toBe(true)
-    await expect(cinta.getByRole('tab', { name: 'Ficheros', exact: true }), `marco equivocado a ${ancho}: la cinta no es la de estimación`).toBeVisible({ timeout: 40_000 })
-    await expect(regimen, `marco equivocado a ${ancho}: «Tu empresa» no está dentro de la ventana de Sumied`).toBeVisible({ timeout: 40_000 })
-    await expect(zona.getByRole('heading', { name: `Modelo 130 · ${ANIO}` })).toBeAttached({ timeout: 40_000 })
+    expect(esta, `marco equivocado a ${ancho}: no es el marco de Sumied (sin el menú).`).toBe(true)
+    await elMenuDeEstimacion(page)
+    await expect(regimen, `marco equivocado a ${ancho}: no sale «Tu empresa»`).toBeVisible({ timeout: 40_000 })
+    await expect(page.getByRole('heading', { name: `Modelo 130 · ${ANIO}` })).toBeAttached({ timeout: 40_000 })
     await expect(logo).toBeAttached({ timeout: 40_000 })
     await expect(botonLogo).toBeAttached({ timeout: 40_000 })
   }
 
-  /** ¿Se ve entero dentro de la zona de la ventana (no solo dentro de la página)? */
-  const dentroDeLaZona = (x: Locator) => x.evaluate((el) => {
-    const z = el.closest('.k-zona')!.getBoundingClientRect(), e = el.getBoundingClientRect()
-    return e.top >= z.top - 1 && e.bottom <= z.bottom + 1
-  })
-  /** Entero dentro de la zona y con un respiro de 8 px por debajo (no pegado al borde de la ventana). */
-  const conRespiro = (x: Locator) => x.evaluate((el) => {
-    const z = el.closest('.k-zona')!.getBoundingClientRect(), e = el.getBoundingClientRect()
-    return e.top >= z.top && e.bottom <= z.bottom - 8
+  /** Lo que rueda de verdad: el primero de los que lo contienen que tiene más alto que caja (o la página). */
+  const conSuRueda = (x: Locator) => x.evaluate((el) => {
+    let z = el.parentElement
+    while (z && !(z.scrollHeight > z.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(z).overflowY))) z = z.parentElement
+    const r = (z ?? document.documentElement).getBoundingClientRect(), e = el.getBoundingClientRect()
+    const arriba = z ? r.top : 0, abajo = z ? Math.min(r.bottom, innerHeight) : innerHeight
+    // Entero y con un respiro de 8 px por debajo (no pegado al borde).
+    return { entero: e.top >= arriba && e.bottom <= abajo - 8, x: r.left + r.width / 2, y: (arriba + abajo) / 2 }
   })
 
-  /** Arriba del todo y bajar SOLO con la rueda, sobre la ventana, hasta que el BOTÓN del logo se vea entero dentro de la zona y se pueda pulsar. */
+  /** Bajar SOLO con la rueda hasta que el BOTÓN del logo se vea entero y se pueda pulsar. */
   const bajarConLaRueda = async (donde: string) => {
-    await zona.evaluate((el) => { el.scrollTop = 0 })
-    if (await conRespiro(botonLogo)) {
-      // Cabe todo sin bajar (una pantalla muy alta): no hay nada que medir con la rueda; se dice en el informe.
-      test.info().annotations.push({ type: 'sin rueda que medir', description: `${donde}: el botón del logo se ve sin bajar` })
-    } else {
-      const caja = (await zona.boundingBox())!
-      await page.mouse.move(caja.x + caja.width - 40, caja.y + caja.height / 2)
-      for (let i = 0; i < 40 && !(await conRespiro(botonLogo)); i++) {
-        await page.mouse.wheel(0, 300)
-        await page.waitForTimeout(80)
-      }
+    let como = await conSuRueda(botonLogo)
+    if (como.entero) test.info().annotations.push({ type: 'sin rueda que medir', description: `${donde}: el botón del logo se ve sin bajar` })
+    await page.mouse.move(como.x, como.y)
+    for (let i = 0; i < 40 && !como.entero; i++) {
+      await page.mouse.wheel(0, 300)
+      await page.waitForTimeout(80)
+      como = await conSuRueda(botonLogo)
     }
-    const estilo = await zona.evaluate((el) => ({ overflowY: getComputedStyle(el).overflowY, scrollTop: el.scrollTop, alto: el.scrollHeight, caja: el.clientHeight }))
-    expect(await dentroDeLaZona(logo), `${donde}: con la rueda no se llega al título del logo (la zona: ${JSON.stringify(estilo)})`).toBe(true)
-    expect(await conRespiro(botonLogo), `${donde}: el botón del logo no queda entero dentro de la ventana (la zona: ${JSON.stringify(estilo)})`).toBe(true)
+    expect(como.entero, `${donde}: con la rueda no se llega al botón del logo`).toBe(true)
+    await expect(logo).toBeInViewport({ ratio: 1 })
     await expect(botonLogo).toBeInViewport({ ratio: 1 })
     await expect(botonLogo).toBeEnabled()
     // Se puede pulsar de verdad: nada lo tapa y no se mueve (prueba de pulsación sin pulsar: no abre el selector de ficheros).
     await botonLogo.click({ trial: true, timeout: 5_000 })
   }
 
-  // 1 · A 1366: el epígrafe como en ERP10, y bajar hasta el logo (normal y maximizada).
+  // 1 · A 1366: el epígrafe como en ERP10, y bajar hasta el logo.
   await abrir(1366, 768)
   const fila3 = regimen.getByRole('row', { name: /Mensajería de ejemplo/ })
   await expect(fila3.getByRole('cell').nth(1)).toHaveText('849.5', { timeout: 20_000 })
   await expect(regimen.getByRole('row', { name: /Transporte de ejemplo/ }).getByRole('cell').nth(1)).toHaveText('722')
   await expect(regimen).not.toContainText('8495')
-  await bajarConLaRueda('1366, ventana normal')
+  await bajarConLaRueda('1366')
   await page.screenshot({ path: `${DIR}/01_tu_empresa_bajada_hasta_el_logo_1366.png` })
-  await ventana.getByRole('button', { name: /^Maximizar / }).click()
-  await expect(ventana).toHaveAttribute('data-maximizada', 'si')
-  await bajarConLaRueda('1366, ventana maximizada')
-  await page.screenshot({ path: `${DIR}/02_tu_empresa_maximizada_hasta_el_logo_1366.png` })
-  await ventana.getByRole('button', { name: /^Restaurar / }).click()
 
   // 2 · A 1920: lo mismo.
   await abrir(1920, 1080)
-  await bajarConLaRueda('1920, ventana normal')
+  await bajarConLaRueda('1920')
   await page.screenshot({ path: `${DIR}/03_tu_empresa_bajada_hasta_el_logo_1920.png` })
-  await ventana.getByRole('button', { name: /^Maximizar / }).click()
-  await expect(ventana).toHaveAttribute('data-maximizada', 'si')
-  await bajarConLaRueda('1920, ventana maximizada')
-  await page.screenshot({ path: `${DIR}/04_tu_empresa_maximizada_hasta_el_logo_1920.png` })
-  await ventana.getByRole('button', { name: /^Restaurar / }).click()
-
-  // 3 · Una pantalla de autónomos de verdad (el 130) sigue con su caja como antes: la zona no rueda, rueda la pantalla.
-  await page.goto(`/conta/estimacion/modelo-130?empresa=${Q}&anio=${ANIO}&t=1&aspecto=nuevo`, { timeout: 30_000 })
-  // La pantalla (o su aviso, si sin simular sus datos no carga) es un .au hijo de la zona: la regla sigue aplicando.
-  await expect(zona.locator(':scope > .au')).toBeAttached({ timeout: 40_000 })
-  expect(await zona.evaluate((el) => getComputedStyle(el).overflowY), 'el 130: la zona sigue sin rueda (la pantalla lleva la suya)').toBe('hidden')
 
   expect(errores, 'errores de la página').toEqual([])
 })
