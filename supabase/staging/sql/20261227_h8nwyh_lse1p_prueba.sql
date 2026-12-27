@@ -186,6 +186,26 @@ select pg_temp.igual('4 · ninguna propia a mano sin acc_limite', (select count(
 select public._acc_clasificar() >= 0;
 select pg_temp.igual('4 · el cron no borra lo puesto a mano', (select count(*) from public.conta_acceso_recurso where tipo = 'tabla' and recurso = 'employees' and origen = 'mano' and propia), 1);
 
+-- 4b · Cada tabla tocada tiene su política del Laboral (current_user_ve_persona y las demás).
+do $$ declare t text; begin
+  foreach t in array array['clockout_reminder_log','course','course_assignment','course_attempt','course_certificate','course_option',
+    'course_practical_check','course_practical_item','course_question','course_section','course_signature','documents',
+    'employee_availability','employee_formations','employee_notifications','employees','locations','monthly_balance_closures',
+    'open_shift_requests','open_shifts','payroll_cost','payroll_inbox','registro_jornada_enlace','schedules','shift_swap_requests',
+    'shift_templates','staff_role','training_notice','training_path','training_path_item','training_path_progress','vacation_settings','vacations'] loop
+    if not exists (select 1 from pg_policies p where p.schemaname = 'public' and p.tablename = t
+                    and coalesce(p.qual, '') || coalesce(p.with_check, '') ~ 'laboral|_lab_') then
+      raise exception 'PRUEBA LSE1p · % sin política del Laboral', t;
+    end if;
+  end loop;
+  -- Y el almacén (storage.objects), donde lo haya.
+  if to_regclass('storage.objects') is not null and (select count(*) from pg_policies where schemaname = 'storage' and tablename = 'objects'
+      and policyname in ('lab_curso_fotos', 'lab_certificados', 'acc_borrar_personal')) <> 3 then
+    raise exception 'PRUEBA LSE1p · faltan políticas en storage.objects';
+  end if;
+  raise notice 'ok · 4b · todas las tablas con su política del Laboral';
+end $$;
+
 -- ═══ 5 · Vuelta atrás ═══
 \i supabase/vuelta-atras/20261227T0600_h8nwyh_lse1p_perfil_laboral.down.sql
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);

@@ -34,6 +34,7 @@
 -- cambia: locations · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: monthly_balance_closures · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: notify_employee_courses · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
+-- cambia: objects · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: open_shift_requests · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: open_shifts · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: payroll_cost · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
@@ -174,9 +175,9 @@ select public._respaldar_funcion(f, '20261227T0600_h8nwyh_lse1p_perfil_laboral')
     'public._clock_entry_quien_y_hora()',
     'public.resolve_clock_correction(uuid,boolean,text,text)',
     'public.release_specific_phase(uuid,uuid,text,uuid)',
-    'public.sync_phase_assignments(uuid,uuid,text)',
-    'public.current_user_ve_persona(uuid,uuid)']) f;
+    'public.sync_phase_assignments(uuid,uuid,text)']) f;
 
+select public._respaldar_funcion('public.current_user_ve_persona(uuid,uuid)', '20261227T0600_h8nwyh_lse1p_perfil_laboral');
 create or replace function public.current_user_ve_persona(p_employee_id uuid, p_account_id uuid)
   returns boolean language sql stable security definer set search_path = public as $$
   select (public.current_user_is_admin_of(p_account_id)
