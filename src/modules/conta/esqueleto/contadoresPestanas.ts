@@ -55,6 +55,8 @@ export const CUENTA_DE_PESTANA: Readonly<Record<string, readonly string[]>> = {
   'compras.recibidas': ['recibidas', 'aclarar'],
   'bancos.movimientos': ['bancos'],
   'contactos.todos': ['terceros'],
+  // LAB9a · En rojo: lo que vence.
+  'laboral.vencimientos': ['vencimientos'],
 }
 
 export function contadoresDeCuentas(c: CuentasMenu): ContadoresPestanas {
@@ -64,7 +66,7 @@ export function contadoresDeCuentas(c: CuentasMenu): ContadoresPestanas {
     const n = ns.reduce((s, x) => s + x, 0)
     if (n > 0) {
       const partes = cuentas.length > 1 ? partesDe(c, cuentas) : []
-      fuera[pestana] = { n, tono: 'neutro', frase: cuentas.length > 1 ? frasePartes(c, cuentas) ?? frasePendientes(n) : frasePendientes(n), ...(partes.length > 1 ? { partes } : {}) }
+      fuera[pestana] = { n, tono: cuentas.includes('vencimientos') ? 'vence' : 'neutro', frase: cuentas.includes('vencimientos') ? `${n} sin ver, ya pasado${n === 1 ? '' : 's'} o a 7 días` : cuentas.length > 1 ? frasePartes(c, cuentas) ?? frasePendientes(n) : frasePendientes(n), ...(partes.length > 1 ? { partes } : {}) }
     }
   }
   return fuera

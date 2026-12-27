@@ -116,7 +116,7 @@ export interface Tarjeta {
   conserva?: readonly string[]
 }
 /** Lo que se sabe contar: lo de la empresa (marco/useCuentasMenu) y las conversaciones del CRM sin contestar. */
-export type Cuenta = 'libros' | 'recibidas' | 'aclarar' | 'compras' | 'bancos' | 'crm'
+export type Cuenta = 'libros' | 'recibidas' | 'aclarar' | 'compras' | 'bancos' | 'crm' | 'vencimientos'
 /** Lo que aún no existe, por tipo de empresa: el panel lo dice al pie. */
 export type Faltan = Partial<Record<'siempre' | Condicion, readonly string[]>>
 export interface Area {
@@ -386,6 +386,8 @@ export const AREAS: readonly Area[] = [
     { titulo: 'Personas', tipo: 'consultar', pantallas: [
       // LAB3a · En un despacho, la primera: la gente de todos sus clientes (no solo de la empresa abierta).
       { id: 'laboralTodas', nombre: 'Trabajadores de todos los clientes', icono: UsersRound, ruta: 'laboral/empresas', solo: 'asesoria', segun: true },
+      // LAB9a · Los vencimientos de contratos de todas las empresas, con su número (pasado o a 7 días).
+      { id: 'laboralVencimientos', nombre: 'Vencimientos', icono: CalendarClock, ruta: 'laboral/vencimientos', segun: true, cuenta: ['vencimientos'] },
       { id: 'laboralEquipo', nombre: 'Trabajadores', icono: Users, ruta: 'laboral' },
       // ALT1b · Dar de alta a un trabajador (formulario entero).
       { id: 'laboralAlta', nombre: 'Dar de alta', icono: UserPlus, ruta: 'laboral/alta', segun: true },

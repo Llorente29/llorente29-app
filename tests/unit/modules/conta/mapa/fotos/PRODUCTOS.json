@@ -358,6 +358,15 @@
     "solo": "asesoria"
    },
    {
+    "id": "vencimientos",
+    "etiqueta": "Vencimientos",
+    "icono": "fecha",
+    "ruta": "laboral/vencimientos",
+    "prefijos": [
+     "laboral/vencimientos"
+    ]
+   },
+   {
     "id": "equipo",
     "etiqueta": "Equipo",
     "icono": "usuarios",
