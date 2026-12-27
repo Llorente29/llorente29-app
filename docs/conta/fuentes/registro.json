@@ -1,5 +1,5 @@
 {
-  "descargado": "2026-12-27T06:22:38.505Z",
+  "descargado": "2026-12-27T06:23:47.501Z",
   "fuentes": {
     "ley-37-1992": {
       "nombre": "Ley 37/1992, del Impuesto sobre el Valor Añadido",
@@ -1080,19 +1080,19 @@
     },
     "rdl-2-2023": {
       "nombre": "Real Decreto-ley 2/2023: equidad y solidaridad, año a año (disposiciones transitorias 42ª y 43ª de la Ley General de la Seguridad Social) (NOM1a)",
-      "url": "BOE-A-2023-6967",
-      "urlDatos": null,
-      "http": 404,
-      "titulo": "",
-      "actualizadoEnFuente": null,
-      "fecha": "2026-12-27T06:22:38.505Z",
-      "comprobado": "2026-12-27T06:22:38.505Z",
-      "sha256": null,
-      "bytes": 0,
-      "contieneLoEsperado": false,
-      "fichero": null,
-      "error": "No encontrada. Probado: BOE-A-2023-6967: «Real Decreto-ley 2/2023, de 16 de marzo, de medidas urgentes»",
-      "idBoe": null,
+      "url": "https://www.boe.es/buscar/act.php?id=BOE-A-2023-6967",
+      "urlDatos": "https://www.boe.es/datosabiertos/api/legislacion-consolidada/id/BOE-A-2023-6967/texto",
+      "http": 200,
+      "titulo": "Real Decreto-ley 2/2023, de 16 de marzo, de medidas urgentes para la ampliación de derechos de los pensionistas, la reducción de la brecha de género y el establecimiento de un nuevo marco de sostenibilidad del sistema público de pensiones.",
+      "actualizadoEnFuente": "20260610T073018Z",
+      "fecha": "2026-12-27T06:23:47.501Z",
+      "comprobado": "2026-12-27T06:23:47.501Z",
+      "sha256": "279a4f2287b78980910d756233a69418996176a2238791df116c635d2e7ec2ae",
+      "bytes": 195582,
+      "contieneLoEsperado": true,
+      "fichero": "textos/rdl-2-2023.txt",
+      "error": null,
+      "idBoe": "BOE-A-2023-6967",
       "nota": null
     }
   }
