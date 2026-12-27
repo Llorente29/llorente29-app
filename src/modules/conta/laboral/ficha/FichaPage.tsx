@@ -577,7 +577,7 @@ function ContratoYSalario({ ficha, datos, listas, guardar, irA }: Editar & { fic
 /** Lo que se hace con este contrato: lo que ya existe lleva a su sitio; lo que no, dice cuándo llega. */
 function AccesosContrato({ irA }: { irA: (p: Pestana) => void }) {
   const aqui = (texto: string, a: Pestana) => <li key={texto}><button type="button" className="s-persona-enlace" onClick={() => irA(a)}>{texto}</button></li>
-  const luego = (texto: string, cuando: string) => <li key={texto}><span className="s-apoyo" title={`Todavía no: llega con ${cuando}`}>{texto} · pendiente</span></li>
+  const luego = (texto: string, cuando: string) => <li key={texto}><span className="s-apoyo">{texto} · pendiente, llega con {cuando}</span></li>
   const grupos: [string, ReactNode[]][] = [
     ['Este contrato', [aqui('Tipo de IRPF', 'nominas'), aqui('Su nómina', 'nominas'), luego('Coste del año', 'las nóminas de Cegid'), luego('Hoja del trabajador', 'los informes de Laboral')]],
     ['Contrato y prórroga', [luego('Sacar el contrato', 'los documentos laborales'), luego('Comunicar el contrato', 'la comunicación al SEPE'), luego('Sacar la prórroga', 'los documentos laborales')]],

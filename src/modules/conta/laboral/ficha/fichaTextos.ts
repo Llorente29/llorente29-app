@@ -68,7 +68,6 @@ export function fraseResumen(f: Ficha): string {
   return partes.join(' · ')
 }
 
-export const DE_DONDE: Record<Concepto['origen'], string> = { convenio: 'Convenio', pactado: 'Pactado con la persona' }
 
 /** Lo que dice la tarjeta del mínimo del convenio. Sin categoría, que no se puede calcular y por qué (Julio, 02/11). */
 export function frasesMinimo(s: NonNullable<Ficha['salario']>): { tono: 'seguro' | 'duda' | 'falta'; titulo: string; texto: string } {
