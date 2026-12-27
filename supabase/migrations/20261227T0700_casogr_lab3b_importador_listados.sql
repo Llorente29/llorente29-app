@@ -197,9 +197,10 @@ declare v_cod text := public._lab_cod(new.codigo_cegid); v_otro uuid;
 begin
   if new.company_id is null or v_cod is null then return new; end if;
   if tg_op = 'UPDATE' and new.company_id is not distinct from old.company_id and v_cod is not distinct from public._lab_cod(old.codigo_cegid) then return new; end if;
-  -- Escrita para que use el índice único (una persona como mucho): se mira en cada alta.
-  select p.employee_id into v_otro from public.lab_persona p
-   where p.account_id = new.account_id and p.company_id = new.company_id and public._lab_cod(p.codigo_cegid) = v_cod;
+  -- Con execute, para que se planifique cada vez: al traer 2.000 personas la tabla crece dentro de la misma llamada, y el plan hecho
+  -- con 20 filas la recorría entera en cada alta.
+  execute 'select p.employee_id from public.lab_persona p where p.account_id = $1 and p.company_id = $2 and public._lab_cod(p.codigo_cegid) = $3'
+     into v_otro using new.account_id, new.company_id, v_cod;
   if v_otro is null or v_otro = new.employee_id then return new; end if;
   if tg_op = 'UPDATE' and new.company_id is distinct from old.company_id and new.codigo_cegid is not distinct from old.codigo_cegid then
     insert into public.lab_cambio (account_id, employee_id, tabla, registro_id, campo, antes, fecha_efecto, motivo, quien)
@@ -409,8 +410,10 @@ end $$;
 
 -- ═════════════════════════ 5 · Mirar: qué pasaría con cada fila ═════════════════════════
 -- No escribe en ninguna ficha: solo en las filas del lote. La usan el ensayo y, otra vez, el traer, para que hagan lo mismo.
+-- enable_nestloop = off: justo después de traer a mucha gente las estadísticas dicen que las tablas están vacías, y el plan comparaba todo con todo
+-- (repasar 2.000 filas ya traídas: de más de 20 s a 3).
 create or replace function public._lab_listado_mirar(p_lote uuid)
-returns jsonb language plpgsql security definer set search_path = public as $$
+returns jsonb language plpgsql security definer set search_path = public set enable_nestloop = off as $$
 declare
   v_lote public.lab_import_lote;
   v_acc uuid;
@@ -439,15 +442,24 @@ begin
     desp as materialized (select row_number() over () as nd, t.* from todas t),
     por_cod as (select cod, count(*) n, min(nd) nd from desp where cod is not null group by 1),
     por_nif as (select nif, count(*) n, min(nd) nd from desp where nif is not null group by 1),
-    a as (
-      select x.id, x.fila_n, x.hoja, x.elegido, (select t.id from public.employees t where t.id = (x.antes ->> 'persona')::uuid and t.account_id = v_acc) traida,
-             public._lab_listado_leer(x.datos, v_lote.mapeo -> x.hoja) d from public.lab_import_fila x where x.lote_id = p_lote),
-    b as (
+    -- Las fichas que ya hay, por su NIF y por su nombre: una vez para todo el listado, no una por fila.
+    fichas as materialized (
+      select e2.id, e2.company_id, public._lab_listado_nif(e2.dni) nif, public._lab_norm(e2.name) nom, public._lab_cod(p.codigo_cegid) is null sin_codigo
+        from public.employees e2 left join public.lab_persona p on p.employee_id = e2.id where e2.account_id = v_acc),
+    ficha_nif as materialized (select company_id, nif, array_agg(id) ids from fichas where nif is not null group by 1, 2),
+    ficha_nombre as materialized (select company_id, nom, bool_or(nif is null) sin_nif from fichas where sin_codigo and company_id is not null group by 1, 2),
+    -- «materialized»: cada fila se lee una vez, no una por cada empresa o ficha con la que se compara.
+    a as materialized (
+      select x.id, x.fila_n, x.hoja, x.elegido, t.id traida,
+             public._lab_listado_leer(x.datos, v_lote.mapeo -> x.hoja) d
+        from public.lab_import_fila x left join fichas t on t.id = (x.antes ->> 'persona')::uuid where x.lote_id = p_lote),
+    b as materialized (
       -- Repetida: lo que se lee de ella es igual que lo de otra (lo de las columnas sin decir no cuenta).
       select a.*, a.d <> '{}'::jsonb and row_number() over w > 1 as repetida, min(a.fila_n) over w as repetida_de,
              coalesce(a.elegido ->> 'accion' = 'ignorar', false) or (a.d <> '{}'::jsonb and row_number() over w > 1) as fuera,
              public._lab_cod(a.d ->> 'empresa_codigo') ce, public._lab_listado_nif(a.d ->> 'empresa_nif') en,
              public._lab_cod(a.d ->> 'trabajador_codigo') ct, public._lab_listado_nif(a.d ->> 'nif') nif,
+             public._lab_norm(concat_ws(' ', a.d ->> 'nombre', a.d ->> 'apellido1', a.d ->> 'apellido2')) nom,
              coalesce(public._lab_listado_fecha(a.d ->> 'contrato_alta'), public._lab_listado_fecha(a.d ->> 'alta')) desde
         from a window w as (partition by a.hoja, a.d, coalesce(a.elegido ->> 'accion' = 'ignorar', false) order by a.fila_n rows between unbounded preceding and unbounded following)),
     c as (
@@ -455,17 +467,17 @@ begin
       select b.*, coalesce(pc.n, case when b.ce is null or dn.cod is null then pn.n end) desp_n, dn.cod desp_otro_cod,
              case when pc.n is not null then pc.nd when b.ce is null or dn.cod is null then pn.nd end nd
         from b left join por_cod pc on pc.cod = b.ce left join por_nif pn on pn.nif = b.en left join desp dn on dn.nd = pn.nd),
-    co as (
+    co as materialized (
       select c.*, z.id desp_id, z.company_id, z.party_id, z.nif desp_nif, z.nombre desp_nombre,
              coalesce(z.id::text, z.company_id::text, 'c:' || c.ce, 'n:' || c.en) ek
         from c left join desp z on z.nd = c.nd),
     n as (
       select co.*, case when co.nif is not null then min(co.ct) over g end ct_min, case when co.nif is not null then max(co.ct) over g end ct_max
         from co window g as (partition by co.fuera, co.ek, co.nif)),
-    q as (
+    q as materialized (
       -- La persona: su código, el que le dé otra fila con su NIF, o su NIF.
       select n.*, coalesce(n.ct, n.ct_min, 'NIF:' || n.nif) pk from n)
-    select b.*, aparte.ek is not null as contratos_aparte,
+    select b.*, aparte.ek is not null as contratos_aparte, fn.ids as nif_ids, sin.nif is not null as nif_sin_empresa, fm.nom is not null as nombre_ya, fm.sin_nif as nombre_sin_nif,
            row_number() over w_persona as puesto_n,
            first_value(b.fila_n) over w_persona as principal,
            min(b.nif) over g_persona as nif_min, max(b.nif) over g_persona as nif_max,
@@ -475,9 +487,12 @@ begin
       from q b
       left join (select distinct x.ek, x.pk from q x where x.hoja = 'contratos' and not x.fuera and x.ek is not null and x.pk is not null) aparte
         on aparte.ek = b.ek and aparte.pk = b.pk and b.hoja = 'trabajadores'
+      left join ficha_nif fn on fn.company_id = b.company_id and fn.nif = b.nif
+      left join ficha_nif sin on sin.company_id is null and sin.nif = b.nif
+      left join ficha_nombre fm on fm.company_id = b.company_id and fm.nom = b.nom
     window w_persona as (partition by b.hoja, b.fuera, b.ek, b.pk order by b.desde desc nulls last, b.fila_n),
            g_persona as (partition by b.fuera, b.ek, b.pk),
-           w_nombre as (partition by b.hoja, b.fuera, b.ek, public._lab_norm(concat_ws(' ', b.d ->> 'nombre', b.d ->> 'apellido1', b.d ->> 'apellido2')))
+           w_nombre as (partition by b.hoja, b.fuera, b.ek, b.nom)
     order by b.hoja desc, puesto_n, b.fila_n
   loop
     d := f.d; v_msg := '{}'; v_accion := null; v_emp := null; v_nuevo := false; v_principal := null; v_plan := '{}'; v_dif := '[]';
@@ -510,14 +525,16 @@ begin
 
     -- ── La persona: por empresa y código; si no, por NIF dentro de la empresa. Nunca por el nombre ──
     if v_accion is null then
-      select x.* into e from public.lab_persona p join public.employees x on x.id = p.employee_id
-       where p.account_id = v_acc and p.company_id = f.company_id and public._lab_cod(p.codigo_cegid) = coalesce(f.ct, f.ct_min);
+      -- Con execute, para que el plan sea el de la tabla de ahora (ver _lab_codigo_libre).
+      execute 'select p.employee_id from public.lab_persona p where p.account_id = $1 and p.company_id = $2 and public._lab_cod(p.codigo_cegid) = $3'
+         into v_emp using v_acc, f.company_id, coalesce(f.ct, f.ct_min);
+      if v_emp is not null then select x.* into e from public.employees x where x.id = v_emp; end if;
       if e.id is not null and f.nif is not null and public._lab_listado_nif(e.dni) is not null and public._lab_listado_nif(e.dni) <> f.nif then
         v_accion := 'duda'; v_msg := array['En Sumied el código ' || coalesce(f.ct, f.ct_min) || ' es ' || e.name || ', con otro NIF.'];
-      elsif e.id is not null and f.nif is not null and exists (select 1 from public.employees x where x.account_id = v_acc and x.company_id = f.company_id and x.id <> e.id and public._lab_listado_nif(x.dni) = f.nif) then
+      elsif e.id is not null and f.nif is not null and exists (select 1 from unnest(f.nif_ids) x where x <> e.id) then
         v_accion := 'duda'; v_msg := array['El código ' || coalesce(f.ct, f.ct_min) || ' es de ' || e.name || ', pero ese NIF está en otra ficha de la misma empresa.'];
       elsif e.id is null and f.nif is not null then
-        select array_agg(x.id) into v_ids from public.employees x where x.account_id = v_acc and x.company_id = f.company_id and public._lab_listado_nif(x.dni) = f.nif;
+        v_ids := f.nif_ids;
         if cardinality(v_ids) > 1 then
           v_accion := 'duda'; v_msg := array['Hay ' || cardinality(v_ids) || ' fichas en esa empresa con este NIF.'];
         elsif cardinality(v_ids) = 1 then
@@ -526,7 +543,7 @@ begin
           if public._lab_cod(v_t) is not null and coalesce(f.ct, f.ct_min) is not null then
             v_accion := 'duda'; v_msg := array[e.name || ' ya está en Sumied con el código ' || v_t || ', no con el ' || coalesce(f.ct, f.ct_min) || '.'];
           end if;
-        elsif exists (select 1 from public.employees x where x.account_id = v_acc and x.company_id is null and public._lab_listado_nif(x.dni) = f.nif) then
+        elsif f.nif_sin_empresa then
           v_accion := 'duda'; v_msg := array['Hay una ficha con este NIF sin empresa asignada. Ponle la suya y vuelve a ensayar.'];
         end if;
       end if;
@@ -550,11 +567,7 @@ begin
     end if;
     if v_accion is null and v_emp is null and f.hoja = 'trabajadores' and f.puesto_n = 1 then
       v_nuevo := true;
-      if coalesce(f.elegido ->> 'accion', '') <> 'crear' and exists (
-           select 1 from public.employees x left join public.lab_persona p on p.employee_id = x.id
-            where x.account_id = v_acc and x.company_id = f.company_id and public._lab_cod(p.codigo_cegid) is null
-              and (f.nif is null or public._lab_listado_nif(x.dni) is null)
-              and public._lab_norm(x.name) = public._lab_norm(concat_ws(' ', d ->> 'nombre', d ->> 'apellido1', d ->> 'apellido2'))) then
+      if coalesce(f.elegido ->> 'accion', '') <> 'crear' and f.nombre_ya and (f.nif is null or f.nombre_sin_nif) then
         v_accion := 'duda'; v_nuevo := false;
         v_msg := array['Hay una ficha con el mismo nombre y sin código de Cegid. Si es la misma persona, ponle el NIF y vuelve a ensayar; si no, elige crearla.'];
       end if;
@@ -736,11 +749,14 @@ begin
 
   return (
     with x as materialized (select * from public.lab_import_fila where lote_id = p_lote),
+    -- Quien viene en el listado: por su ficha o, si no ha casado (una duda), por su código.
+    viene as materialized (select destino_id, company_id, split_part(plan ->> 'clave', '|', 2) cod from x where hoja = 'trabajadores'),
     fuera as (
       select e2.id, e2.name, e2.company_id from public.employees e2 join public.lab_persona p on p.employee_id = e2.id
        where e2.account_id = v_acc and e2.active and public._lab_cod(p.codigo_cegid) is not null
-         and e2.company_id in (select x.company_id from x where x.hoja = 'trabajadores' and x.company_id is not null)
-         and not exists (select 1 from x where x.destino_id = e2.id or (x.company_id = e2.company_id and split_part(x.plan ->> 'clave', '|', 2) = public._lab_cod(p.codigo_cegid))))
+         and e2.company_id in (select v.company_id from viene v where v.company_id is not null)
+         and e2.id not in (select v.destino_id from viene v where v.destino_id is not null)
+         and (e2.company_id, public._lab_cod(p.codigo_cegid)) not in (select v.company_id, v.cod from viene v where v.company_id is not null and v.cod is not null))
     select jsonb_build_object(
       'filas', count(*),
       'acciones', jsonb_build_object('crear', count(*) filter (where accion = 'crear'), 'completar', count(*) filter (where accion = 'completar'),

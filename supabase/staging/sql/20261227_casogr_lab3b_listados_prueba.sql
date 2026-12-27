@@ -423,14 +423,20 @@ end $$;
 do $$
 declare v uuid; r jsonb; t0 timestamptz; v_seg numeric; g int;
 begin
-  v := pg_temp.traer('e1', 'seis', (select jsonb_agg(pg_temp.fila(n, jsonb_build_object('Cód. Emp.', case when n % 2 = 0 then '12' else '7' end, 'Cód. Trab.', 1000 + n, 'Quién', 'Persona Inventada ' || n, 'Desde', '2025-01-01', 'Tipo ctto', '100'))) from generate_series(1, 1000) n));
-  perform pg_temp.como('e1', format('select public.lab_listado_cargar(%L, %L)', v, (select jsonb_agg(pg_temp.fila(n, jsonb_build_object('Cód. Emp.', case when n % 2 = 0 then '12' else '7' end, 'Cód. Trab.', 1000 + n, 'Quién', 'Persona Inventada ' || n, 'Desde', '2025-01-01'))) from generate_series(1001, 2000) n)));
+  -- Con tantos clientes en Despacho como un despacho de verdad.
+  insert into public.conta_despacho_empresa (account_id, codigo, party_id) select pg_temp.i('a0'), (5000 + n)::text, null from generate_series(1, 400) n;
+  v := pg_temp.traer('e1', 'seis', (select jsonb_agg(pg_temp.fila(n, jsonb_build_object('Cód. Emp.', case when n % 2 = 0 then '12' else '7' end, 'Cód. Trab.', 1000 + n, 'Quién', 'Persona Inventada ' || n, 'D.N.I.', 'INVENTADO' || n, 'Desde', '2025-01-01', 'Tipo ctto', '100'))) from generate_series(1, 1000) n));
+  perform pg_temp.como('e1', format('select public.lab_listado_cargar(%L, %L)', v, (select jsonb_agg(pg_temp.fila(n, jsonb_build_object('Cód. Emp.', case when n % 2 = 0 then '12' else '7' end, 'Cód. Trab.', 1000 + n, 'Quién', 'Persona Inventada ' || n, 'D.N.I.', 'INVENTADO' || n, 'Desde', '2025-01-01'))) from generate_series(1001, 2000) n)));
   t0 := clock_timestamp(); r := pg_temp.ensayar('e1', v); v_seg := extract(epoch from clock_timestamp() - t0);
   raise notice 'ensayar 2.000 filas: % s', round(v_seg, 1);
   if v_seg > 10 then raise exception 'PRUEBA LAB3b · ensayar tarda % s', v_seg; end if;
   t0 := clock_timestamp(); perform pg_temp.aplicar('e1', v, r); v_seg := extract(epoch from clock_timestamp() - t0);
   raise notice 'traer 2.000 filas: % s', round(v_seg, 1);
   if v_seg > 10 then raise exception 'PRUEBA LAB3b · traer tarda % s', v_seg; end if;
+  t0 := clock_timestamp(); r := pg_temp.ensayar('e1', v); v_seg := extract(epoch from clock_timestamp() - t0);
+  raise notice 'ensayar otra vez, ya traídas: % s', round(v_seg, 1);
+  if v_seg > 10 then raise exception 'PRUEBA LAB3b · ensayar lo ya traído tarda % s', v_seg; end if;
+  perform pg_temp.igual('5 · ya estaban todas', r #>> '{acciones,igual}', '2000');
   t0 := clock_timestamp(); r := pg_temp.como('e1', format('select public.lab_listado_deshacer(%L)', v)); v_seg := extract(epoch from clock_timestamp() - t0);
   raise notice 'deshacer 2.000 filas: % s', round(v_seg, 1);
   if v_seg > 10 then raise exception 'PRUEBA LAB3b · deshacer tarda % s', v_seg; end if;
