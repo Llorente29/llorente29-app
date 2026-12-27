@@ -14,5 +14,8 @@ select clave, valor from (
   select 1 o, 'abonos de 2026 con tramos de los dos signos' clave, count(*)::text valor from ab
   union all select 2, 'su base y su cuota en la factura', sum(-abs(tax_base_total))::numeric(14,2) || ' / ' || sum(-abs(tax_total))::numeric(14,2) from ab
   union all select 3, 'su base y su cuota en el 390', sum(base)::numeric(14,2) || ' / ' || sum(cuota)::numeric(14,2) from li
-  union all select 4, '390 guardados', count(*)::text from public.tax_return where form_code = '390'
+  union all
+  select 4, '390 guardados', count(*)::text
+    from public.tax_return -- quieta: solo la cambian los botones del 390 de una persona, no durante el ensayo
+   where form_code = '390'
 ) t order by o;
