@@ -1449,6 +1449,16 @@
   "pestana": "Todas las empresas"
  },
  {
+  "id": "laboral.vencimientos",
+  "etiqueta": "Vencimientos",
+  "icono": "personas",
+  "ruta": "laboral/vencimientos",
+  "prefijos": [
+   "laboral/vencimientos"
+  ],
+  "pestana": "Vencimientos"
+ },
+ {
   "id": "laboral.equipo",
   "etiqueta": "Equipo",
   "icono": "personas",

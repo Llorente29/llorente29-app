@@ -58,6 +58,9 @@ import { leerRegimen } from '@/modules/conta/services/estimacionService'
 import { esEstimacion } from '@/modules/conta/estimacion/regimen'
 import { sinCuentasDelAgente } from '@/modules/conta/lib/pasadaAgente'
 import { contarPorRevisar } from '@/modules/conta/services/bancoEstimacionService'
+import { CON_MARCA } from '@/modules/conta/cuenta/marca'
+import { leerVencimientos } from '@/modules/conta/laboral/vencimientos/vencimientosService'
+import { urgentes } from '@/modules/conta/laboral/vencimientos/vencimientos'
 
 export type CuentasMenu = Partial<Record<string, number | null>>
 
@@ -84,18 +87,24 @@ async function contarTerceros(accountId: string, companyId: string | null): Prom
   return acuerdos + rev.cuentas.filter((c) => !hecha(c, t430)).length
 }
 
+/** LAB9a · Lo que vence en los contratos (toda la cuenta): sin ver, pasado o a 7 días. Sin permiso o sin la función, null. */
+const contarVencimientos = (): Promise<number | null> => CON_MARCA
+  ? leerVencimientos().then((l) => (l ? urgentes(l) : null), (e: unknown) => { console.error('[menú] no se pudo contar', e); return null })
+  : Promise.resolve(null)
+
 async function contar(accountId: string, companyId: string | null): Promise<CuentasMenu> {
-  const [pendientes, terceros, colas, regimen] = await Promise.all([
+  const [pendientes, terceros, colas, regimen, vencimientos] = await Promise.all([
     companyId ? leerPendientes(companyId) : Promise.resolve(null),
     seguro(contarTerceros(accountId, companyId)),
     // D04: las facturas, de la MISMA lectura que la ficha cuenta su «1 de N» (colaRecibidas).
     companyId ? cuentaRecibidas(accountId, companyId, hoyEnMadrid()).catch((e: unknown) => { console.error('[menú] no se pudo contar', e); return null }) : Promise.resolve(null),
     // AGE1 · El régimen: con estimación, lo del agente de conciliación no cuenta. Si no se puede leer, como hasta hoy.
     companyId ? leerRegimen(accountId, companyId).catch((e: unknown) => { console.error('[menú] no se pudo leer el régimen', e); return null }) : Promise.resolve(null),
+    contarVencimientos(),
   ])
   const base = pendientes ? cuentasDePendientes(pendientes) : await contarComoHoy(accountId, companyId)
   const estimacion = regimen !== null && esEstimacion(regimen)
-  const cuentas = sinCuentasDelAgente({ ...base, ...(colas ? { recibidas: colas.porRevisar, aclarar: colas.porAclarar } : {}), terceros }, estimacion)
+  const cuentas = sinCuentasDelAgente({ ...base, ...(colas ? { recibidas: colas.porRevisar, aclarar: colas.porAclarar } : {}), terceros, vencimientos }, estimacion)
   // Con estimación, el número de Bancos es lo que queda por revisar en «Revisar el banco», no lo del agente.
   return estimacion && companyId ? { ...cuentas, bancos: await seguro(contarPorRevisar(companyId)) } : cuentas
 }

@@ -83,9 +83,10 @@ test('ALT1b · una alta mínima: dice lo que falta y no manda nada de más', asy
   await expect(page.locator('.lab-banda h1')).toContainText('Persona empieza el 1 de febrero')
   await expect(resumen).toContainText('Sumied aún no lo comunica a la Seguridad Social ni al SEPE')
   await expect(resumen).toContainText('No cambia la cuota')
-  // Lo que la base no guarda se ve como «Todavía no», sin casillas
+  // Lo que se usa poco va plegado y sin rellenar
   if (await page.locator('[data-prueba="alta-naf"]').count() === 0) await page.locator('[data-prueba="alta-bloque-datos"]').click()
-  await expect(page.locator('.lab-todavia').first()).toContainText('Todavía no')
+  await expect(page.locator('[data-prueba="alta-mas-nombre"]')).toBeVisible()
+  await expect(page.locator('[data-prueba="alta-apellido1"]')).toBeHidden()
   await page.screenshot({ path: `${DIR}/minima-${info.project.name}.png`, fullPage: true })
   await page.locator('[data-prueba="alta-guardar"]').click()
   const hecha = page.locator('[data-prueba="alta-hecha"]')
@@ -123,6 +124,13 @@ test('ALT1b · una alta entera: contrato temporal previsible, pagas y salario', 
   await page.locator('[data-prueba="alta-salario"]').fill('1.200,00')
   await page.locator('[data-prueba="alta-pagas"]').selectOption('14')
   await page.locator('[data-prueba="alta-prorrateadas"]').selectOption('no')
+  // ALT1c · dos datos de los plegados, que antes no se guardaban
+  if (await page.locator('[data-prueba="alta-mas-nombre"]').count() === 0) await page.locator('[data-prueba="alta-bloque-datos"]').click()
+  await page.locator('[data-prueba="alta-mas-nombre"] summary').click()
+  await page.locator('[data-prueba="alta-apellido1"]').fill('Inventada')
+  if (await page.locator('[data-prueba="alta-mas-cotizacion"]').count() === 0) await page.locator('[data-prueba="alta-bloque-contrato"]').click()
+  await page.locator('[data-prueba="alta-mas-cotizacion"] summary').click()
+  await page.locator('[data-prueba="alta-pluriempleo"]').selectOption('si')
   const resumen = page.locator('[data-prueba="alta-resumen"]')
   await expect(resumen.locator('[data-prueba="alta-resumen-salario"]')).toContainText('1.200,00 €')
   await expect(resumen.locator('[data-prueba="alta-resumen-salario"]')).toContainText('al mes · 14 pagas · 16.800,00 € al año')
@@ -136,6 +144,8 @@ test('ALT1b · una alta entera: contrato temporal previsible, pagas y salario', 
   expect(d.contrato).toEqual({ clave: '402', fecha_alta: '2027-02-01', fecha_fin: '2027-05-11', motivo_temporal: 'previsible' })
   expect(d.condicion).toMatchObject({ jornada: 'completa', convenio_codigo: 'HOST', pagas: 14, pagas_prorrateadas: false })
   expect(d.salario).toEqual({ importe: 1200, periodicidad: 'mes' })
+  expect(d.apellido1).toBe('Inventada')
+  expect(d.condicion.pluriempleo).toBe(true)
 })
 
 test('ALT1b · un reingreso: se pregunta y se abre contrato nuevo en la misma ficha', async ({ page }, info) => {
