@@ -1,0 +1,13 @@
+/* ALT1b · «Dar de alta»: el formulario y su resumen fijo. Todo dentro de .cx (sistema de diseño). */
+.cx .l-alta { display: grid; gap: var(--s-4); grid-template-columns: minmax(0, 1fr); align-items: start; }
+.cx .l-alta-bloques { display: grid; gap: var(--s-4); }
+.cx .l-alta-rejilla { display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); padding: 0 var(--s-6) var(--s-6); }
+.cx .l-alta-ancho { grid-column: 1 / -1; }
+.cx .l-alta-resumen { position: static; }
+.cx .l-alta-resumen ul { margin: 0; padding: 0 var(--s-6) var(--s-4) calc(var(--s-6) + var(--s-4)); display: grid; gap: var(--s-1); color: var(--s-tinta); }
+.cx .l-alta-resumen p { margin: 0; padding: 0 var(--s-6) var(--s-3); }
+.cx .l-alta-resumen .l-alta-acciones { padding: 0 var(--s-6) var(--s-6); display: grid; gap: var(--s-2); }
+@media (min-width: 1000px) {
+  .cx .l-alta { grid-template-columns: minmax(0, 1fr) 340px; }
+  .cx .l-alta-resumen { position: sticky; top: var(--s-4); }
+}
