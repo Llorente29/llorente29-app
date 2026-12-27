@@ -52,6 +52,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import ParaRevisar from '@/modules/personal/laboral/ParaRevisar'
+import { resumenPlantilla, situacionHoy } from '@/modules/personal/laboral/personas'
 
 const PHASE_ORDER_INDEX: Record<TrainingPhaseName, number> = { dia_1: 0, dias_30: 1, dias_90: 2 }
 const PHASE_SHORT_LABEL: Record<TrainingPhaseName, string> = {
@@ -190,6 +191,9 @@ export default function StaffPage() {
   })
 
   const workingNow = staff.filter(e => e.clockEntries[0]?.type === 'entrada').length
+  // ALT1b · Quien empieza más adelante está de alta pero no es un trabajador de hoy: se cuenta aparte y el desglose suma el total.
+  const hoyStaff = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
+  const resumen = resumenPlantilla(staff, hoyStaff)
   // LAB3a · En Sumied: nadie en esta empresa, o nadie de alta (sin ningún filtro puesto a mano).
   // Hasta haber leído las fichas no se afirma que no hay nadie.
   const sinNadie = voc.sumied && !!lastSync && (staff.length === 0
@@ -207,7 +211,9 @@ export default function StaffPage() {
         <div>
           <h1 className="text-2xl font-display text-text-primary">{voc.sumied ? 'Equipo' : 'Personal'}</h1>
           <p className="text-sm text-text-secondary mt-0.5">
-            {staff.length} empleados · {staff.filter(e => e.active).length} activos · {workingNow} trabajando ahora
+            {voc.sumied
+              ? `${resumen.total} empleados · ${resumen.activos} activos${resumen.empiezan > 0 ? ` · ${resumen.empiezan} ${resumen.empiezan === 1 ? 'empieza' : 'empiezan'} más adelante` : ''}${resumen.bajas > 0 ? ` · ${resumen.bajas} de baja` : ''}`
+              : `${staff.length} empleados · ${staff.filter(e => e.active).length} activos`} · {workingNow} trabajando ahora
           </p>
         </div>
         {canManageEmployees && (
@@ -369,6 +375,7 @@ export default function StaffPage() {
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap justify-end">
                       {!emp.active && <Badge color="gray">Baja</Badge>}
+                      {voc.sumied && situacionHoy(emp, hoyStaff) === 'empieza' && <Badge color="blue">Empieza el {emp.startDate.slice(8, 10)}/{emp.startDate.slice(5, 7)}/{emp.startDate.slice(0, 4)}</Badge>}
                       {isWorking && <Badge color="green">Trabajando</Badge>}
                       {empExpiring.map((ev, i) => (
                         <Badge

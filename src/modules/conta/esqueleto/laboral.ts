@@ -28,6 +28,7 @@ export const PESTANAS_LABORAL: Pestana[] = [
   // LAB3a · Solo en un despacho: los trabajadores de todos sus clientes. La primera, y por la que se entra desde la cinta.
   { ...lab('empresas', 'Todas las empresas', 'empresa', 'empresas'), solo: 'asesoria' },
   lab('equipo', 'Equipo', 'usuarios', ''),
+  lab('alta', 'Dar de alta', 'nuevo', 'alta', 'Personas'),
   lab('ahora', 'Ahora mismo', 'vigilancia', 'ahora-mismo'),
   lab('revisar', 'Para revisar', 'revisar', 'para-revisar'),
   lab('control', 'Control horario', 'fecha', 'control-horario', 'Tiempo'),
