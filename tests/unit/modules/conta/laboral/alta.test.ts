@@ -1,6 +1,6 @@
 // ALT1b · La lógica de la pantalla «Dar de alta» (sin React) y la vara de «activo hoy». Todo inventado.
 import { describe, expect, it } from 'vitest'
-import { VACIO, cargaDe, claveDe, coeficiente, faltaDe, fallosDe, horasCompletas, nifValido, numeroDe, resultadoDe, salarioDe, totalFalta, type Borrador } from '@/modules/conta/laboral/alta/altaForm'
+import { VACIO, bloqueDe, cargaDe, claveDe, coeficiente, faltaDe, faltaPorBloque, finDe, fallosDe, horasCompletas, nifValido, numeroDe, resultadoDe, salarioDe, totalFalta, type Borrador } from '@/modules/conta/laboral/alta/altaForm'
 import { resumenPlantilla, situacionHoy } from '@/modules/personal/laboral/personas'
 
 const base = (x: Partial<Borrador> = {}): Borrador => ({ ...VACIO, empresa: 'e1', nombre: 'Persona Inventada', nif: '12345678Z', alta: '2027-02-01', jornada: 'completa', ...x })
@@ -143,5 +143,35 @@ describe('ALT1b · activo hoy (regla 9: el desglose suma el total)', () => {
     const r = resumenPlantilla(gente, hoy)
     expect(r).toEqual({ total: 5, activos: 3, empiezan: 1, bajas: 1 })
     expect(r.activos + r.empiezan + r.bajas).toBe(r.total)
+  })
+})
+
+describe('el alta nueva · duración, 145 y bloques', () => {
+  it('el fin sale de los meses y días, y lo escrito manda', () => {
+    const t = base({ tipo: 'temporal', alta: '2027-02-01' })
+    expect(finDe({ ...t, meses: '6' })).toBe('2027-07-31')
+    expect(finDe({ ...t, meses: '3', dias: '10' })).toBe('2027-05-10')
+    expect(finDe({ ...t, dias: '1' })).toBe('2027-02-01')
+    expect(finDe({ ...t, alta: '2027-08-31', meses: '6' })).toBe('2028-02-29')
+    expect(finDe({ ...t, meses: '6', fin: '2027-03-01' })).toBe('2027-03-01')
+    expect(finDe({ ...t, tipo: 'indefinido', meses: '6' })).toBe('')
+    expect(cargaDe({ ...t, jornada: 'completa', meses: '6' }, { centroId: null, convenioHorasDia: null }).contrato).toMatchObject({ fecha_fin: '2027-07-31' })
+  })
+  it('antigüedad y discapacidad se mandan', () => {
+    const d = cargaDe(base({ antiguedad: '2026-01-01', discapacidad: '33' }), { centroId: null, convenioHorasDia: null })
+    expect(d.discapacidad).toBe('33')
+    expect(d.contrato).toMatchObject({ antiguedad: '2026-01-01' })
+  })
+  it('el 145 entero se manda, y sin situación familiar se pide en vez de perderlo', () => {
+    const x = base({ irpf: 'ahora', hijos: [{ nacimiento: '2020', adopcion: '', discapacidad: '33', ayuda: false, entero: true }], vivienda: true, pension: '1.200,00' })
+    expect(fallosDe(x, null).map((f) => f.campo)).toContain('situacionFamiliar')
+    const d = cargaDe({ ...x, situacionFamiliar: '3' }, { centroId: null, convenioHorasDia: null })
+    expect(d.irpf).toEqual({ situacion_familiar: 3, prestamo_vivienda: true, pension_compensatoria: 1200, hijos: [{ nacimiento: '2020', discapacidad: '33', entero: true }] })
+    expect(cargaDe({ ...x, irpf: 'despues' }, { centroId: null, convenioHorasDia: null })).not.toHaveProperty('irpf')
+  })
+  it('cuántos faltan en cada bloque suma lo de los trámites', () => {
+    const f = faltaDe(base())
+    expect(Object.values(faltaPorBloque(f)).reduce((a, b) => a + b, 0)).toBe(totalFalta(f)) // con la fecha de alta puesta, todo lo que falta está en algún bloque
+    expect(bloqueDe(['nombre', 'iban'])).toBe('cobro')
   })
 })
