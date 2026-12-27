@@ -18,19 +18,20 @@ export function cuenta(f: FacturaParaCifras): boolean {
 }
 
 export function estaPagada(f: FacturaParaCifras): boolean {
-  return f.paidAt !== null || f.status === 'pagada' || (f.pagado !== undefined && pendienteDe(f) < 0.005)
+  return f.paidAt !== null || f.status === 'pagada' || (f.pagado !== undefined && (f.aFavor ? pendienteDe(f) > -0.005 : pendienteDe(f) < 0.005))
 }
 
-/** PC01 · E2 · Lo que queda por pagar de una factura: su total menos lo pagado con asiento (conta_recibida_pago). */
+/** PC01 · E2 · Lo que queda por pagar de una factura: su total menos lo pagado con asiento (conta_recibida_pago). ABO3 · Un abono a favor, en negativo. */
 export function pendienteDe(f: FacturaParaCifras): number {
-  return Math.max(0, Math.round(((f.grandTotal ?? 0) - (f.pagado ?? 0)) * 100) / 100)
+  const queda = Math.round(((f.grandTotal ?? 0) - (f.pagado ?? 0)) * 100) / 100
+  return f.aFavor ? Math.min(0, queda) : Math.max(0, queda)
 }
 
 export interface CifrasFicha {
   /** Suma de grand_total del año natural. null = ninguna factura aprobada este año. */
   compradoEsteAnio: number | null
   facturasEsteAnio: number
-  /** Lo que queda por pagar de las aprobadas (lo pagado en parte, descontado). null = no hay ninguna factura aprobada (nunca). */
+  /** Lo que queda por pagar de las aprobadas (lo pagado en parte y los abonos a tu favor, descontados; en negativo, te debe él). null = no hay ninguna factura aprobada (nunca). */
   leDebes: number | null
   /** El vencimiento más cercano de las no pagadas. null = no hay nada pendiente. */
   proximoPago: { fecha: string; importe: number; facturas: number } | null
@@ -47,7 +48,8 @@ export function calcularCifras(facturas: FacturaParaCifras[], hoy: string): Cifr
   const delAnio = validas.filter((f) => (f.invoiceDate ?? '').startsWith(anio))
   const pendientes = validas.filter((f) => !estaPagada(f))
 
-  const conVencimiento = pendientes.filter((f) => f.dueDate !== null)
+  // Un abono no se paga: resta de lo que le debes, pero nunca es el próximo pago.
+  const conVencimiento = pendientes.filter((f) => f.dueDate !== null && !f.aFavor)
   let proximoPago: CifrasFicha['proximoPago'] = null
   if (conVencimiento.length > 0) {
     const fecha = conVencimiento.map((f) => f.dueDate as string).sort()[0]

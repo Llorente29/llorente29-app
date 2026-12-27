@@ -57,6 +57,8 @@ const ESTADO_PAGO: Record<string, { texto: string; tono: string }> = {
   sin_vencimiento: { texto: 'Sin vencimiento', tono: 'cx-chip cx-chip-ambar' },
   vence_semana: { texto: 'Vence esta semana', tono: 'cx-chip cx-chip-ambar' },
   por_pagar: { texto: 'Por pagar', tono: 'cx-chip cx-chip-azul' },
+  // ABO3 · Un abono no se paga: resta de lo que le debes.
+  a_favor: { texto: 'Abono · a tu favor', tono: 'cx-chip cx-chip-ia' },
 }
 
 const numero = (f: FacturaDeProveedor) => f.invoiceNumber ?? f.code ?? 'Sin número'

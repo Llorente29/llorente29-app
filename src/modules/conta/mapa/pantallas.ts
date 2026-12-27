@@ -729,6 +729,11 @@ export const PANTALLAS: readonly Pantalla[] = [
       { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Empresas', orden: 10 },
     ] },
   // NAV1 (navegabilidad, 18/12) · CRT02 · Despacho › Certificados y notificaciones: hasta hoy sin menú (solo escribiendo la dirección).
+  // LCN1b (27/12) · Las conexiones con Cegid (contabilidad y laboral), con botón propio.
+  { id: 'conexionCegid', tipo: 'pantalla', nombre: 'Conexión con Cegid', icono: 'empresa', ruta: R.despachoConexionCegid, prefijos: [R.despachoConexionCegid], pestanaTrabajo: 'Conexión con Cegid', ve: { soloAlguna: ['asesoria', 'gestoria'] },
+    en: [
+      { menu: 'cinta', modulo: 'despacho', pestana: 'despacho', grupo: 'Empresas', orden: 50 },
+    ] },
   // SEM1b (19/12) · Despacho › Empresas › Semáforo de autónomos: qué usa cada autónomo de ERP10 que Sumied aún no hace.
   { id: 'semaforoAutonomos', tipo: 'pantalla', nombre: 'Semáforo de autónomos', icono: 'empresa', ruta: 'despacho/semaforo-autonomos', prefijos: ['despacho/semaforo-autonomos'], pestanaTrabajo: 'Semáforo de autónomos',
     en: [

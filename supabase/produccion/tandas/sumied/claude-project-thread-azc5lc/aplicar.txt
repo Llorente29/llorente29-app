@@ -1,6 +1,6 @@
-# CN6 · El cuadre de cada noche con ERP10, también con las ventas del TPV (Frango). Rama claude/project-thread-azc5lc.
+# CN6 · El cuadre de cada noche con ERP10: el día del TPV repartido y las autoliquidadas (Frango). Rama claude/project-thread-azc5lc.
 #
-#   1100  CAMBIA, con su respaldo, dos funciones que solo leen: para QBO, lo mismo que antes. No toca facturas ni asientos. Nada en el camino del pedido.
-#   (La 1000 ya está en producción: 26/12, #1755.)
+#   0520  CAMBIA, con su respaldo, dos funciones que solo leen. No toca facturas ni asientos. Nada en el camino del pedido.
+#   (La 1000 y la 1100 del 26/12 ya están en producción: #1755 y #1762.)
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-azc5lc.sql
-supabase/migrations/20261226T1100_azc5lc_cn6_ventas_del_tpv.sql
+supabase/migrations/20261227T0520_azc5lc_cn6_dia_repartido_e_isp.sql
