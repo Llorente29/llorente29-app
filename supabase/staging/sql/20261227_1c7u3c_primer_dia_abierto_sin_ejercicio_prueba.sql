@@ -35,7 +35,7 @@ declare a uuid := 'c01a0000-0000-4000-8000-00000000000a'; emp uuid; ej uuid; ej2
 begin
   -- Empresa propia, sin ejercicios (la de las semillas ya trae su 2025 y su 2026).
   insert into public.company (account_id, legal_name, tax_id, tax_id_type, entity_kind, setup_step, setup_completed_at)
-    values (a, 'Prueba TIEMPOS 1c7u3c', 'B00000000', 'nif_es', 'company', 'hecho', now()) returning id into emp;
+    values (a, 'Prueba TIEMPOS 1c7u3c', 'B97531246', 'nif_es', 'company', 'hecho', now()) returning id into emp;
   -- Ejercicio abierto que empieza a mitad de mes y llega hasta final de 2026, y otro, cerrado, antes.
   insert into public.fiscal_year (account_id, company_id, code, starts_on, ends_on, status, imported_until, origin, origin_program)
     values (a, emp, 'P2026', '2026-03-15', '2026-12-31', 'open', '2026-04-10', 'mixed', 'diez') returning id into ej;
