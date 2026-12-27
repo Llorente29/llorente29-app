@@ -1,0 +1,19 @@
+{
+ "_que": "conta_primer_dia_abierto no recorre días sin ejercicio abierto (~170 ms a ~1 ms por empresa); mismo resultado. Nada en el camino del pedido.",
+ "medido": "2026-12-27T07:00Z",
+ "tanda": {
+  "supabase/migrations/20261227T0700_1c7u3c_primer_dia_abierto_sin_ejercicio.sql": "580224b0fa3c5f5ec8e05fdfe63f81d3"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

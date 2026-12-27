@@ -1,0 +1,23 @@
+{
+ "_que": "PED1 · los correos de «Pedir la factura» salen de verdad. Añade dos tablas, columnas vacías, sus funciones y dos pasadas (apagado de serie); cambia una función con su respaldo. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-27T07:00Z",
+ "tanda": {
+  "supabase/migrations/20261227T0700_duc8e9_ped1_pedir_facturas_sale.sql": "997913847325c1e9bae866710c40923f"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_banco_peticion"
+  ],
+  "funciones": [
+   "public.conta_banco_est_procesar(uuid,jsonb,jsonb,text)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
