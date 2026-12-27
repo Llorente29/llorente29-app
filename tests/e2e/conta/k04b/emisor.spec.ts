@@ -88,6 +88,9 @@ async function contar(page: Page, donde: string) {
   console.log(`[K04b ${donde}] ${JSON.stringify(x)}`)
 }
 
+// Un clic que no puede darse falla en 20 s con su motivo, no al acabarse la prueba.
+test.use({ actionTimeout: 20_000 })
+
 for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
   test(`el emisor que no se reconoce a ${ancho} × ${alto}: la franja dice la verdad, «Darlo de alta» y «Es uno que ya tengo»`, async ({ page }, info) => {
     test.skip(info.project.name === 'movil', 'El marco del núcleo es de ordenador')
@@ -206,7 +209,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await salir.getByRole('button', { name: 'Seguir editando' }).click()
     await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA))
     await page.keyboard.press('Control+k')
-    const busca = page.getByRole('combobox', { name: /Buscar/ })
+    const busca = page.getByRole('combobox', { name: 'Qué buscas' })
     await busca.fill('Mayor')
     await expect(page.getByRole('option', { name: /Mayor/ }).first()).toBeVisible({ timeout: 15_000 })
     await busca.press('Enter')

@@ -22,6 +22,7 @@ import { GAMAS } from '@/modules/conta/cinta360/colores'
 import { useMarcoDeLaCinta } from '@/modules/conta/cinta360/useMarcoDeLaCinta'
 import { useForma } from '@/modules/conta/crm/piel/forma'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { destinoDelClic } from '@/modules/conta/diseno/plantillas/avisoSalir'
 import { irse } from '@/modules/conta/diseno/plantillas/irse'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { colorDeEmpresa } from '@/modules/conta/marco/colorEmpresa'
@@ -188,6 +189,14 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   }, [algoAbierto, cerrar])
+  // Con algo sin guardar, avisoSalir.ts para el clic en el enlace antes de que llegue aquí: el desplegable se cierra igual, que si
+  // no tapa la pregunta. Después del clic, no durante: quitar el enlace a medias dejaría la navegación en manos del navegador.
+  useEffect(() => {
+    if (!algoAbierto) return
+    const alClic = (e: globalThis.MouseEvent) => { if (destinoDelClic(e)) window.setTimeout(() => { setPanel(null); setCajonEn(null) }) }
+    window.addEventListener('click', alClic, true)
+    return () => window.removeEventListener('click', alClic, true)
+  }, [algoAbierto])
 
   // Ctrl K (⌘K en Mac) abre «Buscar todo» desde cualquier sitio, también escribiendo en un campo.
   useEffect(() => {
