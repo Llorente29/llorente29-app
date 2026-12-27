@@ -134,9 +134,10 @@ begin
   -- Bonificaciones: lista de {texto, desde}
   x := d #> '{condicion,bonificaciones}';
   if x is not null and jsonb_typeof(x) <> 'null' then
-    if jsonb_typeof(x) <> 'array' or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(x) = 'array' then x else '[]' end) b
+    if jsonb_typeof(x) <> 'array' or jsonb_array_length(case when jsonb_typeof(x) = 'array' then x else '[]' end) > 20
+       or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(x) = 'array' then x else '[]' end) b
         where jsonb_typeof(b) <> 'object' or nullif(btrim(coalesce(b ->> 'texto', '')), '') is null
-           or (nullif(b ->> 'desde', '') is not null and public._lab_fecha_iso(b ->> 'desde') is null)) then
+           or (nullif(btrim(b ->> 'desde'), '') is not null and public._lab_fecha_iso(btrim(b ->> 'desde')) is null)) then
       f := f || jsonb_build_object('campo', 'bonificaciones', 'mensaje', 'Cada bonificación necesita su nombre y, si se pone, una fecha válida.');
     end if;
   end if;
@@ -150,7 +151,11 @@ begin
       f := f || jsonb_build_object('campo', 'conceptos', 'mensaje', 'Cada concepto necesita nombre, importe (sin negativos) y si es al mes o por paga.');
     end if;
   end if;
-  -- Horario: {"1".."7": {"m":[de,a], "t":[de,a]}}, con horas HH:MM y el final después del principio
+  if jsonb_typeof(x) = 'array' and exists (select 1 from jsonb_array_elements(x) c where nullif(btrim(c ->> 'codigo'), '') is not null
+        group by btrim(c ->> 'codigo') having count(*) > 1 or btrim(c ->> 'codigo') = coalesce(nullif(d #>> '{salario,concepto_codigo}', ''), 'SALARIO_BASE')) then
+    f := f || jsonb_build_object('campo', 'conceptos', 'mensaje', 'Hay un concepto repetido (o el del salario base).');
+  end if;
+  -- Horario: {"1".."7": {"m":[de,a], "t":[de,a]}}, con horas HH:MM distintas (un turno puede pasar de medianoche)
   x := d #> '{condicion,horario}';
   if x is not null and jsonb_typeof(x) <> 'null' then
     if jsonb_typeof(x) <> 'object' or exists (
@@ -178,10 +183,20 @@ create or replace function public._lab_alta_ampliar(p_account uuid, p_employee u
 language plpgsql security definer set search_path = public as $$
 declare
   d jsonb := coalesce(p_datos, '{}'::jsonb); v_avisos jsonb := '[]'; v_iban2 text; v_iban3 text; v_alta date; v_hay_145 int;
-  c jsonb; n int := 0;
+  c jsonb; n int := 0; v_antes public.lab_persona; v_via boolean; v_partes boolean; v_cod text; r record;
   txt constant text := 'El IBAN de la %s cuenta no es válido y no se ha guardado.';
 begin
-  v_alta := public._lab_fecha_iso(d #>> '{contrato,fecha_alta}');
+  select fecha_alta into v_alta from public.lab_contrato where id = p_contrato;
+  select * into v_antes from public.lab_persona where employee_id = p_employee;
+  -- La dirección y los apellidos van en bloque: si llega algo, se escriben todos (nada de la escalera antigua con la calle nueva).
+  v_via := nullif(btrim(coalesce(d ->> 'domicilio', '')), '') is not null or exists (select 1 from jsonb_each_text(case when jsonb_typeof(d -> 'via') = 'object' then d -> 'via' else '{}' end) x where btrim(coalesce(x.value, '')) <> '');
+  v_partes := btrim(coalesce(d ->> 'nombre_pila', '') || coalesce(d ->> 'apellido1', '') || coalesce(d ->> 'apellido2', '')) <> '';
+  -- El código de Cegid que ya tenía no se cambia solo (la ficha busca con él sus nóminas): se avisa.
+  v_cod := nullif(btrim(d ->> 'codigo_trabajador'), '');
+  if v_cod is not null and v_antes.codigo_cegid is not null and v_antes.codigo_cegid <> v_cod then
+    v_avisos := v_avisos || jsonb_build_object('codigo', 'codigo_distinto', 'texto', 'Ya tenía el código de trabajador ' || v_antes.codigo_cegid || ' y se conserva.');
+    v_cod := null;
+  end if;
   v_iban2 := nullif(upper(regexp_replace(coalesce(d #>> '{cobro,iban2}', ''), '\s', '', 'g')), '');
   v_iban3 := nullif(upper(regexp_replace(coalesce(d #>> '{cobro,iban3}', ''), '\s', '', 'g')), '');
   if v_iban2 is not null and not public._lab_iban_valido(v_iban2) then
@@ -193,15 +208,15 @@ begin
 
   -- La persona: en un reingreso solo se pisa lo que viene relleno.
   update public.lab_persona p set
-    tipo_via = coalesce(nullif(btrim(d #>> '{via,tipo}'), ''), p.tipo_via),
-    via_numero = coalesce(nullif(btrim(d #>> '{via,numero}'), ''), p.via_numero),
-    via_escalera = coalesce(nullif(btrim(d #>> '{via,escalera}'), ''), p.via_escalera),
-    via_piso = coalesce(nullif(btrim(d #>> '{via,piso}'), ''), p.via_piso),
-    via_puerta = coalesce(nullif(btrim(d #>> '{via,puerta}'), ''), p.via_puerta),
-    municipio_codigo = coalesce(nullif(btrim(d #>> '{via,municipio}'), ''), p.municipio_codigo),
-    nombre_pila = coalesce(nullif(btrim(d ->> 'nombre_pila'), ''), p.nombre_pila),
-    apellido1 = coalesce(nullif(btrim(d ->> 'apellido1'), ''), p.apellido1),
-    apellido2 = coalesce(nullif(btrim(d ->> 'apellido2'), ''), p.apellido2),
+    tipo_via = case when v_via then nullif(btrim(d #>> '{via,tipo}'), '') else p.tipo_via end,
+    via_numero = case when v_via then nullif(btrim(d #>> '{via,numero}'), '') else p.via_numero end,
+    via_escalera = case when v_via then nullif(btrim(d #>> '{via,escalera}'), '') else p.via_escalera end,
+    via_piso = case when v_via then nullif(btrim(d #>> '{via,piso}'), '') else p.via_piso end,
+    via_puerta = case when v_via then nullif(btrim(d #>> '{via,puerta}'), '') else p.via_puerta end,
+    municipio_codigo = case when v_via then nullif(btrim(d #>> '{via,municipio}'), '') else p.municipio_codigo end,
+    nombre_pila = case when v_partes then nullif(btrim(d ->> 'nombre_pila'), '') else p.nombre_pila end,
+    apellido1 = case when v_partes then nullif(btrim(d ->> 'apellido1'), '') else p.apellido1 end,
+    apellido2 = case when v_partes then nullif(btrim(d ->> 'apellido2'), '') else p.apellido2 end,
     documento_tipo = coalesce(nullif(d ->> 'documento_tipo', ''), p.documento_tipo),
     no_residente = coalesce(nullif(d ->> 'no_residente', '')::boolean, p.no_residente),
     telefono_fijo = coalesce(nullif(btrim(d ->> 'telefono_fijo'), ''), p.telefono_fijo),
@@ -209,7 +224,7 @@ begin
     estudios = coalesce(nullif(btrim(d ->> 'estudios'), ''), p.estudios),
     profesion = coalesce(nullif(btrim(d ->> 'profesion'), ''), p.profesion),
     autonomo = coalesce(nullif(d ->> 'autonomo', '')::boolean, p.autonomo),
-    codigo_cegid = coalesce(nullif(btrim(d ->> 'codigo_trabajador'), ''), p.codigo_cegid),
+    codigo_cegid = coalesce(v_cod, p.codigo_cegid),
     iban2 = coalesce(v_iban2, p.iban2),
     iban3 = coalesce(v_iban3, p.iban3),
     iban_fijo_principal = coalesce(public._lab_num_finito(d #>> '{cobro,fijo_principal}'), p.iban_fijo_principal),
@@ -217,17 +232,26 @@ begin
     updated_at = now()
   where p.employee_id = p_employee;
 
+  -- Lo que se cambia de una cuenta queda en el historial.
+  for r in select x.campo, x.antes, x.despues from public.lab_persona p, lateral (values
+             ('iban2', to_jsonb(v_antes.iban2), to_jsonb(p.iban2)), ('iban3', to_jsonb(v_antes.iban3), to_jsonb(p.iban3)),
+             ('iban_fijo_principal', to_jsonb(v_antes.iban_fijo_principal), to_jsonb(p.iban_fijo_principal))) x(campo, antes, despues)
+            where p.employee_id = p_employee and x.antes is not null and x.antes <> 'null' and x.antes is distinct from x.despues loop
+    insert into public.lab_cambio (account_id, employee_id, tabla, registro_id, campo, antes, despues, fecha_efecto, motivo, quien)
+    values (p_account, p_employee, 'lab_persona', p_employee, r.campo, r.antes, r.despues, v_alta, 'Alta desde Sumied', auth.uid());
+  end loop;
+
   if nullif(d ->> 'foto', '') is not null then
     update public.employees set photo = d ->> 'foto', updated_at = now() where id = p_employee;
   end if;
 
   update public.lab_contrato set
     oficina_empleo = nullif(btrim(d #>> '{contrato,oficina_empleo}'), ''),
-    sepe_emitido_el = public._lab_fecha_iso(d #>> '{contrato,sepe_emitido_el}'),
-    sepe_presentado_el = public._lab_fecha_iso(d #>> '{contrato,sepe_presentado_el}'),
+    sepe_emitido_el = public._lab_fecha_iso(btrim(d #>> '{contrato,sepe_emitido_el}')),
+    sepe_presentado_el = public._lab_fecha_iso(btrim(d #>> '{contrato,sepe_presentado_el}')),
     sepe_identificador = nullif(btrim(d #>> '{contrato,sepe_identificador}'), ''),
     funciones = nullif(btrim(d #>> '{contrato,funciones}'), ''),
-    antiguedad_tope = public._lab_fecha_iso(d #>> '{contrato,antiguedad_tope}'),
+    antiguedad_tope = public._lab_fecha_iso(btrim(d #>> '{contrato,antiguedad_tope}')),
     antiguedad_pct = public._lab_num_finito(d #>> '{contrato,antiguedad_pct}'),
     antiguedad_solo_trabajado = nullif(d #>> '{contrato,antiguedad_solo_trabajado}', '')::boolean
   where id = p_contrato;
@@ -243,7 +267,9 @@ begin
     irpf_min_pct = public._lab_num_finito(d #>> '{condicion,irpf_min_pct}'),
     irpf_max_pct = public._lab_num_finito(d #>> '{condicion,irpf_max_pct}'),
     horario = case when jsonb_typeof(d #> '{condicion,horario}') = 'object' and d #> '{condicion,horario}' <> '{}'::jsonb then d #> '{condicion,horario}' end,
-    bonificaciones = case when jsonb_typeof(d #> '{condicion,bonificaciones}') = 'array' then d #> '{condicion,bonificaciones}' else bonificaciones end
+    bonificaciones = case when jsonb_typeof(d #> '{condicion,bonificaciones}') = 'array'
+      then coalesce((select jsonb_agg(jsonb_strip_nulls(jsonb_build_object('texto', btrim(b ->> 'texto'), 'desde', nullif(btrim(b ->> 'desde'), '')))) from jsonb_array_elements(d #> '{condicion,bonificaciones}') b), '[]')
+      else bonificaciones end
   where id = p_condicion;
 
   -- El salario pactado puede venir del convenio; y los demás conceptos de esta persona.
@@ -266,7 +292,7 @@ begin
     rentas_irregulares = public._lab_num_finito(d #>> '{irpf,rentas_irregulares}'),
     otros_gastos = public._lab_num_finito(d #>> '{irpf,otros_gastos}'),
     prevision_retribucion = public._lab_num_finito(d #>> '{irpf,prevision_retribucion}')
-  where employee_id = p_employee and created_at = now();
+  where employee_id = p_employee and created_at = now() and efecto_desde = v_alta;
   return v_avisos;
 end $$;
 

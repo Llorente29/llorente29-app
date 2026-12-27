@@ -1,6 +1,7 @@
 -- supabase/vuelta-atras/20261227T1600_f8k2xg_alt1c_datos_de_cegid.down.sql
 -- Vuelta atrás de la ALT1c (base): las dos funciones vuelven byte a byte (respaldo de la migración), se quitan las dos nuevas y las columnas.
 -- Lo guardado en esas columnas se pierde (solo existe por esta migración). La foto (employees.photo) y los conceptos se quedan.
+-- Un listado de Cegid traído entre la migración y esta vuelta atrás ya no se podría deshacer (su foto tiene las columnas nuevas).
 set local lock_timeout = '10s';
 select public._restaurar_funcion('public.lab_alta_guardar(jsonb)', '20261227T1600_f8k2xg_alt1c_datos_de_cegid');
 select public._restaurar_funcion('public.lab_poner_categoria(uuid,text,text)', '20261227T1600_f8k2xg_alt1c_datos_de_cegid');

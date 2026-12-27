@@ -162,6 +162,20 @@ begin
   perform pg_temp.igual('5 · la nueva lo lleva todo', (select concat_ws('|', categoria, pagas_anuales, ocupacion_at, horario #>> '{1,m,0}', irpf_max_pct)
       from public.lab_contrato_condicion where contrato_id = v_con and vigente_hasta is null), 'C2|14|a|09:00|30');
 
+  -- 5b · Reingreso con mudanza: la dirección va en bloque, el código se conserva y el cambio de cuenta queda apuntado
+  update public.employees set active = false, end_date = current_date + 40 where id = v_emp;
+  r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(3001), jsonb_build_object('reingreso', true, 'domicilio', 'Avenida Nueva', 'via', jsonb_build_object('tipo', 'Avenida', 'numero', '99'),
+        'codigo_trabajador', '77', 'cobro', jsonb_build_object('iban2', 'ES7921000813610123456789'),
+        'contrato', jsonb_build_object('clave', '100', 'fecha_alta', ' ' || (current_date + 60)::text || ' ', 'sepe_emitido_el', ' 2027-03-01 '))));
+  perform pg_temp.igual('5b · reingreso, ok', r ->> 'ok', 'true');
+  perform pg_temp.igual('5b · dirección en bloque', (select concat_ws('|', tipo_via, via_numero, coalesce(via_escalera, '-'), coalesce(via_piso, '-'), coalesce(municipio_codigo, '-'), codigo_cegid, apellido1)
+      from public.lab_persona where employee_id = v_emp), 'Avenida|99|-|-|-|0013|Inventada');
+  perform pg_temp.igual('5b · avisa del código', (r -> 'avisos' @> '[{"codigo":"codigo_distinto"}]')::text, 'true');
+  perform pg_temp.igual('5b · fecha con espacios', (select sepe_emitido_el::text from public.lab_contrato where id = (r ->> 'contrato_id')::uuid), '2027-03-01');
+  perform pg_temp.igual('5b · cuenta apuntada', (select count(*)::text from public.lab_cambio where employee_id = v_emp and campo = 'iban2'), '1');
+  r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(3006), '{"conceptos":[{"codigo":"SALARIO_BASE","nombre":"x","importe":"1"}]}'));
+  perform pg_temp.igual('5c · concepto repetido, no guarda', r ->> 'ok', 'false');
+
   -- 6 · Permisos: las internas no se llaman, y quien no puede con la empresa no guarda
   perform pg_temp.falla('e1', 'select public._lab_alta_extra_faltan(''{}''::jsonb)', 'permission denied');
   perform pg_temp.falla('e1', format('select public._lab_alta_ampliar(%L,%L,%L,%L,''{}''::jsonb)', pg_temp.i('a0'), v_emp, v_con, v_con), 'permission denied');
