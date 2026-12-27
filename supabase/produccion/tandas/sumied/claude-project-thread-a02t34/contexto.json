@@ -1,0 +1,23 @@
+{
+ "_que": "NOM2c · la tanda AÑADE seis tablas vacías, sus funciones y una regla de acceso. Medido en SOLO LECTURA el 27/12, con la ALT1c ya puesta: de lo que nombra solo existe conta_acceso_regla (sin estadísticas, por eso cuenta 0). Nada de la tanda en el historial.",
+ "medido": "2026-12-27T10:05Z",
+ "tanda": {
+  "supabase/migrations/20261227T1700_a02t34_nom2c_mes.sql": "e4d1d8f888db9febc813561a64feb251"
+ },
+ "contexto": {
+  "tablas": [
+   "public.conta_acceso_regla"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.conta_acceso_regla": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

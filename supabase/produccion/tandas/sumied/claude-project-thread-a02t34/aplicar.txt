@@ -1,0 +1,7 @@
+# NOM2c · Laboral · calcular y guardar las nóminas de un mes. Rama claude/project-thread-a02t34 (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. La ALT1c (#1864), la NOM1a (#1848) y la NOM1b (#1855) ya están puestas.
+#
+#   1700  SOLO AÑADE: seis tablas nuevas y vacías, sus funciones y una regla de acceso (lo que empieza por «nom_» es de Laboral). De prueba: nadie las usa hasta
+#         que se fusione la función conta-nomina-calcular, y de ahí no sale nada hacia la contabilidad, el portal, los modelos ni las cuotas.
+supabase/migrations/20261227T1700_a02t34_nom2c_mes.sql
+cuenta: scripts/conta/produccion/cuentas/nom2c-mes.sql
