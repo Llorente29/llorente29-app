@@ -131,7 +131,7 @@ function findCorrectionTarget(
 
 export default function StaffPage() {
   const voc = useProductoLaboral()
-  const { staff, locations, createEmployee, saveEmployee, removeEmployee, gestoriaConfig, activeAccountId, userProfile, addClockEntry, roleInActiveAccount } = useAppLaboral()
+  const { staff, locations, createEmployee, saveEmployee, removeEmployee, gestoriaConfig, activeAccountId, userProfile, addClockEntry, roleInActiveAccount, lastSync } = useAppLaboral()
   const [mainTab, setMainTab] = useState<'insights' | 'list'>(voc.hosteleria ? 'insights' : 'list')
   const [selectedId, setSelectedId] = useState<string | null>(null)
   // N1 · PR 2 (02/11): en Sumied, pulsar una persona abre su ficha nueva; la de
@@ -191,7 +191,8 @@ export default function StaffPage() {
 
   const workingNow = staff.filter(e => e.clockEntries[0]?.type === 'entrada').length
   // LAB3a · En Sumied: nadie en esta empresa, o nadie de alta (sin ningún filtro puesto a mano).
-  const sinNadie = voc.sumied && (staff.length === 0
+  // Hasta haber leído las fichas no se afirma que no hay nadie.
+  const sinNadie = voc.sumied && !!lastSync && (staff.length === 0
     || (stateFilter === 'active' && !search && contractFilter === 'todos' && locFilter === 'todas' && !staff.some(e => e.active)))
 
   // Detectar empleados con contrato o periodo de prueba próximos a vencer

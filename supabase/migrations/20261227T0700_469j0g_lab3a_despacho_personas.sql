@@ -27,15 +27,28 @@ begin
   return query
   with lineas as (
     select l.party_id, lower(regexp_replace(btrim(l.empleado_nombre), '\s+', ' ', 'g')) as clave,
-           regexp_replace(btrim(l.empleado_nombre), '\s+', ' ', 'g') as nombre, l.desde, l.hasta
+           regexp_replace(btrim(l.empleado_nombre), '\s+', ' ', 'g') as nombre, l.desde, l.hasta, l.baja_el
       from public.conta_linea l
      where l.account_id = v_cuenta and nullif(btrim(l.empleado_nombre), '') is not null
-       and (l.hasta is null or l.hasta >= v_mes)
+  ), marcadas as (
+    -- Tramos seguidos por persona: un cambio de tarifa cierra una línea y abre otra, y la fecha de entrada no cambia.
+    select x.*, max(coalesce(x.hasta, 'infinity'::date)) over (partition by x.party_id, x.clave
+             order by x.desde, coalesce(x.hasta, 'infinity'::date) rows between unbounded preceding and 1 preceding) as hasta_antes
+      from lineas x
+  ), tramos as (
+    select m.*, count(*) filter (where m.hasta_antes is null or m.desde > m.hasta_antes + interval '1 month')
+             over (partition by m.party_id, m.clave order by m.desde, coalesce(m.hasta, 'infinity'::date)) as tramo
+      from marcadas m
+  ), vivos as (
+    select t.party_id, t.clave, (array_agg(t.nombre order by t.desde desc, t.nombre))[1] as nombre, min(t.desde) as desde,
+           case when bool_or(t.hasta is null) then null else max(t.hasta) end as hasta, max(t.desde) as ultima
+      from tramos t group by t.party_id, t.clave, t.tramo
+    having bool_or((t.hasta is null or t.hasta >= v_mes) and (t.baja_el is null or t.baja_el >= v_mes))
   ), personas as (
-    -- Una persona por cliente y nombre; «hasta» nulo si alguna de sus líneas no acaba.
-    select x.party_id, (array_agg(x.nombre order by x.desde desc, x.nombre))[1] as nombre, min(x.desde) as desde,
-           case when bool_or(x.hasta is null) then null else max(x.hasta) end as hasta
-      from lineas x group by x.party_id, x.clave
+    -- Una persona por cliente y nombre; «hasta» nulo si alguno de sus tramos no acaba.
+    select v.party_id, (array_agg(v.nombre order by v.ultima desc, v.nombre))[1] as nombre, min(v.desde) as desde,
+           case when bool_or(v.hasta is null) then null else max(v.hasta) end as hasta
+      from vivos v group by v.party_id, v.clave
   )
   select p.party_id, d.codigo, coalesce(nullif(c.legal_name, ''), nullif(c.trade_name, ''), pa.name), d.company_id,
          -- Quién lo lleva: el de laboral y, si no hay, el general (solo los vigentes, no las propuestas).

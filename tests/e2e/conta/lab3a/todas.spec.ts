@@ -21,9 +21,13 @@ async function preparar(page: Page) {
   await entrarComo(page, CUENTA_A.email, { menu: 'nuevo' })
   await encender(page, ['conta_laboral'])
   await page.route(/\/rest\/v1\/rpc\/conta_despacho_soy/, (r) => json(r, { asesoria: true, clientes: 2, puede_gestionar: true, puede_marcar: false }))
-  await page.route(/\/rest\/v1\/rpc\/lab_despacho_personas/, (r) => json(r, [
-    fila(1, 'Cliente Inventado Uno', null, 'Ana Inventada'), fila(1, 'Cliente Inventado Uno', null, 'Berta Inventada'), fila(2, 'Cliente Inventado Dos', null, 'Carla Inventada'),
-  ]))
+  // La lista tarda a propósito: mientras llega, la pantalla dice «Cargando…» y no afirma nada.
+  await page.route(/\/rest\/v1\/rpc\/lab_despacho_personas/, async (r) => {
+    await new Promise((ok) => setTimeout(ok, 1_500))
+    return json(r, [
+      fila(1, 'Cliente Inventado Uno', null, 'Ana Inventada'), fila(1, 'Cliente Inventado Uno', null, 'Berta Inventada'), fila(2, 'Cliente Inventado Dos', null, 'Carla Inventada'),
+    ])
+  })
   await page.route(/\/rest\/v1\/employees\?/, (r) => (r.request().method() === 'GET' ? json(r, []) : r.fallback()))
 }
 
@@ -45,6 +49,8 @@ test('LAB3a · Laboral › Trabajadores de todos los clientes, y una empresa sin
 
   await abrirDesdeElMenu(page, 'laboralTodas', movil)
   await expect(page).toHaveURL(/\/conta\/laboral\/empresas/, { timeout: 30_000 })
+  await expect(page.getByRole('status').filter({ hasText: 'Cargando…' }).first()).toBeVisible()
+  await expect(page.getByText('Esta lista es de los despachos')).toHaveCount(0)
   const todas = page.locator('[data-prueba="laboral-todas"]')
   await expect(todas.getByRole('heading', { name: '3 trabajadores' })).toBeVisible({ timeout: 30_000 })
   await expect(todas.locator('[data-prueba="todas-desglose"]')).toContainText('0 en empresas que ya están en Sumied · 3 en empresas que aún no están')

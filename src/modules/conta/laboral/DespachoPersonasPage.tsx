@@ -13,7 +13,7 @@ import { useLeer } from '@/modules/conta/libros/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { Boton, Tarjeta } from '@/modules/conta/diseno'
 import { leerPersonasDelDespacho } from './despachoPersonasService'
-import { buscar, mesDe, mesSiguiente, mesYAno, resumir, trabajadores, type ClientePersonas } from './despachoPersonas'
+import { buscar, mesDe, mesYAno, resumir, trabajadores, type ClientePersonas } from './despachoPersonas'
 
 export default function DespachoPersonasPage() {
   const { accountId } = useCuentaConta()
@@ -23,25 +23,25 @@ export default function DespachoPersonasPage() {
   const lista = useLeer(accountId ? () => leerPersonasDelDespacho() : null, `${accountId}:lab3a-todas`)
   const [texto, setTexto] = useState('')
   const [abierto, setAbierto] = useState<string | null>(null)
-  const r = useMemo(() => (lista.datos ? resumir(lista.datos, hoy) : null), [lista.datos, hoy])
+  const r = useMemo(() => (lista.datos?.filas ? resumir(lista.datos.filas, hoy) : null), [lista.datos, hoy])
 
   if (lista.error) {
     return <Tarjeta tono="falta" titulo="No se han podido leer los trabajadores" accion={<Boton onClick={lista.recargar}>Volver a intentar</Boton>}><p className="s-apoyo" role="alert">{lista.error}</p></Tarjeta>
   }
-  if (lista.datos === null) return <Tarjeta titulo="Todas las empresas" apoyo="Esta lista es de los despachos, para sus administradores y quien lleva Laboral." />
+  if (lista.datos?.filas === null) return <Tarjeta titulo="Todas las empresas" apoyo="Esta lista es de los despachos, para sus administradores y quien lleva Laboral." />
   if (!r) return <p className="s-apoyo" role="status">Cargando…</p>
 
   const esta = (id: string) => empresas.some((e) => e.id === id) || (inactivas ?? []).some((e) => e.id === id)
-  const estado = (c: ClientePersonas) => (!c.companyId ? 'La empresa no está en Sumied' : esta(c.companyId) ? 'Faltan sus datos de Cegid' : 'La lleva otra cuenta')
+  const estado = (c: ClientePersonas) => (!c.companyId ? 'La empresa no está en Sumied' : esta(c.companyId) ? 'Sin traer de Cegid' : 'La lleva otra cuenta')
   const vistos = buscar(r.clientes, texto)
   const aparte = [
     r.acaban ? `${r.acaban} con la cuota solo hasta ${mesDe(hoy)}` : '',
-    r.empiezan ? `${r.empiezan} que empiezan en ${mesDe(mesSiguiente(hoy))}` : '',
+    r.empiezan ? `${r.empiezan} que empiezan más adelante` : '',
   ].filter(Boolean).join(' y ')
 
   return (
     <div data-prueba="laboral-todas" style={{ display: 'grid', gap: 'var(--s-4)' }}>
-      <Tarjeta titulo={trabajadores(r.siguen)} apoyo={`De todos tus clientes (${r.conGente} con trabajadores). Según las cuotas de gestión laboral: aún no se han traído de Cegid.`}>
+      <Tarjeta titulo={trabajadores(r.siguen)} apoyo={`De todos tus clientes (${r.conGente} con trabajadores${r.clientes.length > r.conGente ? `; en la lista hay ${r.clientes.length - r.conGente} más, que solo tienen gente que acaba o empieza` : ''}). Según las cuotas de gestión laboral: aún no se han traído de Cegid.`}>
         <div className="l-revisar">
           <p className="s-apoyo" data-prueba="todas-desglose" style={{ padding: '0 var(--s-6)' }}>
             {r.enSumied} en empresas que ya están en Sumied · {r.fuera} en empresas que aún no están
@@ -66,7 +66,7 @@ export default function DespachoPersonasPage() {
                     <td className="s-tabla-cifra">
                       {c.siguen}
                       {c.acaban > 0 && <span className="s-tabla-apoyo">+{c.acaban} solo hasta {mesDe(hoy)}</span>}
-                      {c.empiezan > 0 && <span className="s-tabla-apoyo">+{c.empiezan} desde {mesDe(mesSiguiente(hoy))}</span>}
+                      {c.empiezan > 0 && <span className="s-tabla-apoyo">+{c.empiezan} más adelante</span>}
                     </td>
                     <td>{c.responsable ?? 'Sin asignar'}</td>
                     <td>{estado(c)}</td>

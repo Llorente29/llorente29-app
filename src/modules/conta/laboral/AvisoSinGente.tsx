@@ -12,9 +12,9 @@ import { Boton, Tarjeta } from '@/modules/conta/diseno'
 const SIN_AVISO = new Set(['', 'empresas', 'centros', 'importar-historial'])
 
 export default function AvisoSinGente({ pagina }: { pagina: string }) {
-  const { staff } = useAppLaboral()
+  const { staff, lastSync } = useAppLaboral()
   const navegar = useNavigate()
-  if (SIN_AVISO.has(pagina) || staff.length > 0) return null
+  if (SIN_AVISO.has(pagina) || staff.length > 0 || !lastSync) return null
   return (
     <div data-prueba="laboral-sin-gente">
       <Tarjeta compacta titulo="Esta empresa aún no tiene trabajadores" apoyo="Cuando tengan ficha, aquí saldrá lo suyo."

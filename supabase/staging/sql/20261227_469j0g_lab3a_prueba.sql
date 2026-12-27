@@ -41,12 +41,13 @@ insert into public.conta_servicio (id, account_id, company_id, clave, nombre, fo
   (pg_temp.i('5a'), pg_temp.i('a0'), pg_temp.i('c0'), 'gestion_laboral', 'Gestión laboral', 'por_empleado'),
   (pg_temp.i('5b'), pg_temp.i('b0'), pg_temp.i('c9'), 'gestion_laboral', 'Gestión laboral', 'por_empleado');
 -- Cliente Uno: Ana (sigue), Berta (acaba este mes: cuenta), Carla (acabó el mes pasado: no), Dora (empieza el mes que viene),
--- Ana repetida con otra escritura (una sola persona). Cliente Dos: Elena. Cliente Tres: Fina y Gala.
+-- Ana repetida con otra escritura y líneas seguidas (una sola persona, desde la primera). Cliente Dos: Elena, que estuvo
+-- hace un año, se fue y volvió (cuenta desde la vuelta). Cliente Tres: Fina y Gala.
 insert into public.conta_linea (account_id, company_id, party_id, servicio_id, empleado_nombre, origen, desde, hasta, created_by_name)
 select pg_temp.i(a), pg_temp.i(c), pg_temp.i(p), pg_temp.i(s), n, 'manual', pg_temp.mes(d), case when h is null then null else pg_temp.mes(h) end, 'Prueba LAB3a'
   from (values ('a0','c0','d1','5a','Ana Inventada',-3,null::int), ('a0','c0','d1','5a','ANA  INVENTADA ',-5,-4), ('a0','c0','d1','5a','Ana  inventada',-2,null),
     ('a0','c0','d1','5a','Berta Inventada',-6,0), ('a0','c0','d1','5a','Carla Inventada',-6,-1), ('a0','c0','d1','5a','Dora Inventada',1,null),
-    ('a0','c0','d2','5a','Elena Inventada',-1,null), ('a0','c0','d3','5a','Fina Inventada',-1,null), ('a0','c0','d3','5a','Gala Inventada',-1,null),
+    ('a0','c0','d2','5a','Elena Inventada',-1,null), ('a0','c0','d2','5a','Elena Inventada',-14,-12), ('a0','c0','d3','5a','Fina Inventada',-1,null), ('a0','c0','d3','5a','Gala Inventada',-1,null),
     ('b0','c9','d9','5b','Zoe de Otro',-1,null)) v(a, c, p, s, n, d, h);
 
 create function pg_temp.cuenta(p_user uuid, p_sql text) returns text language plpgsql as $$
@@ -99,7 +100,9 @@ select pg_temp.igual('5 · el otro despacho solo ve lo suyo', pg_temp.lista('e6'
 select pg_temp.igual('6 · futura, baja de este mes y desde',
   pg_temp.cuenta(pg_temp.i('e1'), format($q$select string_agg(lower(persona) || ' ' || futura || ' ' || coalesce((hasta = %L)::text, 'sigue') || ' ' || (desde = %L), '; ' order by lower(persona))
      from public.lab_despacho_personas() where codigo = '1001'$q$, pg_temp.mes(0), pg_temp.mes(-5))),
-  'ana inventada false sigue false; berta inventada false true false; dora inventada true sigue false');
+  'ana inventada false sigue true; berta inventada false true false; dora inventada true sigue false');
+select pg_temp.igual('6b · quien volvió, desde la vuelta',
+  pg_temp.cuenta(pg_temp.i('e1'), format($q$select (desde = %L)::text from public.lab_despacho_personas() where codigo = '1002'$q$, pg_temp.mes(-1))), 'true');
 select pg_temp.igual('7 · la puerta deja al laboral y no al contable', pg_temp.puerta(pg_temp.i('e2'))::text || pg_temp.puerta(pg_temp.i('e3'))::text || pg_temp.puerta(pg_temp.i('e4'))::text, '110');
 
 -- ═══ 8 · Vuelta atrás ═══

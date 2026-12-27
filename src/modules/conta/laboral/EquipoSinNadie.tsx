@@ -13,7 +13,7 @@ import { leerConexionLaboral } from '@/modules/conta/services/erp10LaboralServic
 import { Boton, Tarjeta } from '@/modules/conta/diseno'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { leerPersonasDelDespacho } from './despachoPersonasService'
-import { mesDe, mesSiguiente, mesYAno, resumir, type ClientePersonas, type Persona } from './despachoPersonas'
+import { mesDe, mesYAno, resumir, type ClientePersonas, type Persona } from './despachoPersonas'
 
 const cuando = (p: Persona, hoy: string): string => (
   p.situacion === 'empieza' ? `empieza en ${mesDe(p.desde)}`
@@ -33,7 +33,7 @@ export default function EquipoSinNadie({ bajas, verBajas, hayCentro, darDeAlta }
   const navegar = useNavigate()
   const hoy = hoyEnMadrid()
   const lista = useLeer(accountId && bajas === 0 ? () => leerPersonasDelDespacho() : null, `${accountId}:${empresaId}:lab3a`)
-  const conexion = useLeer(accountId && lista.datos ? () => leerConexionLaboral(accountId) : null, `${accountId}:lab3a-conexion:${lista.datos ? 1 : 0}`)
+  const conexion = useLeer(accountId && lista.datos?.filas ? () => leerConexionLaboral(accountId) : null, `${accountId}:lab3a-conexion:${lista.datos?.filas ? 1 : 0}`)
 
   if (bajas > 0) {
     return (
@@ -47,17 +47,19 @@ export default function EquipoSinNadie({ bajas, verBajas, hayCentro, darDeAlta }
   if (lista.error) {
     return <Tarjeta tono="falta" titulo="No se han podido leer las cuotas" accion={<Boton onClick={lista.recargar}>Volver a intentar</Boton>}><p className="s-apoyo" role="alert">{lista.error}</p></Tarjeta>
   }
-  if (lista.datos === undefined) return <p className="s-apoyo" role="status">Cargando…</p>
+  if (accountId && lista.datos === null) return <p className="s-apoyo" role="status">Cargando…</p>
 
-  const despacho = lista.datos !== null
-  const clientes: ClientePersonas[] = resumir((lista.datos ?? []).filter((f) => f.company_id === empresaId), hoy).clientes
+  const filas = lista.datos?.filas ?? null
+  const despacho = filas !== null
+  const clientes: ClientePersonas[] = resumir((filas ?? []).filter((f) => empresaId !== null && f.company_id === empresaId), hoy).clientes
   const personas = clientes.flatMap((c) => c.personas)
   const siguen = personas.filter((p) => p.situacion === 'sigue').length
   const titulo = personas.length === 0 ? 'Esta empresa aún no tiene trabajadores'
+    : siguen === 0 ? 'Nadie continúa en su cuota de gestión laboral'
     : siguen === 1 ? '1 trabajador consta en su cuota de gestión laboral' : `${siguen} trabajadores constan en su cuota de gestión laboral`
   const aparte = [
     personas.filter((p) => p.situacion === 'acaba').length ? `${personas.filter((p) => p.situacion === 'acaba').length} más solo hasta ${mesDe(hoy)}` : '',
-    personas.filter((p) => p.situacion === 'empieza').length ? `${personas.filter((p) => p.situacion === 'empieza').length} que empiezan en ${mesDe(mesSiguiente(hoy))}` : '',
+    personas.filter((p) => p.situacion === 'empieza').length ? `${personas.filter((p) => p.situacion === 'empieza').length} que empiezan más adelante` : '',
   ].filter(Boolean).join(' y ')
   const apoyo = personas.length > 0 ? `Aún no tienen ficha.${aparte ? ` Aparte: ${aparte}.` : ''}`
     : despacho ? 'No consta nadie en Sumied ni en su cuota de gestión laboral.' : 'No hay ninguna ficha.'
