@@ -319,10 +319,13 @@ test('pasar a las fichas: sin el centro confirmado nadie entra; confirmado, las 
   const ficha = page.locator('[data-prueba="ficha-persona"]')
   await expect(ficha.locator('h1')).toContainText(`Baja Inventada Uno ${marca}`, { timeout: 30_000 })
   await expect(ficha).toContainText('De baja')
-  await expect(ficha.locator('[data-prueba="ficha-estudios"]')).toContainText('Falta')
-  await ficha.locator('[data-prueba="ficha-pestana-contrato"]').click()
-  await expect(ficha.locator('[data-prueba="ficha-tipo"]')).toContainText('401 · ')
+  // ASP3a · La ficha tiene cuatro pestañas: Contrato, Persona, Nóminas y ausencias y Notas.
+  await ficha.getByRole('tab', { name: 'Persona' }).click()
+  await expect(ficha.locator('[data-prueba="ficha-otros"]')).toContainText('Sin poner')
+  await ficha.getByRole('tab', { name: 'Contrato', exact: true }).click()
+  await expect(ficha.locator('[data-prueba="ficha-tipo"]')).toContainText('401')
   await expect(ficha.locator('[data-prueba="ficha-categoria"]')).toContainText('Falta la categoría')
+  await ficha.getByRole('tab', { name: 'Persona' }).click()
   await ficha.locator('[data-prueba="ficha-iban-cambiar"]').click()
   await ficha.locator('[data-prueba="ficha-iban-campo"]').fill('ES49 9999 0000 0000 0000 0000')
   await ficha.locator('[data-prueba="ficha-iban-guardar"]').click()
@@ -332,11 +335,10 @@ test('pasar a las fichas: sin el centro confirmado nadie entra; confirmado, las 
   await expect(ficha.locator('[data-prueba="ficha-hecho"]')).toContainText('Guardado: cobrará en ES49 …0001')
   await expect(ficha.locator('[data-prueba="ficha-iban"]')).toContainText('ES49 9999 0000 0000 0000 0001')
   await captura(page, 'n1-ficha-contrato')
-  await ficha.locator('[data-prueba="ficha-pestana-irpf"]').click()
   await expect(ficha.locator('[data-prueba="ficha-145"]')).toContainText('Falta')
 
   // N1 · PR 3 · Tiempo y turnos (maquetas 10 y 10b): la semana, el mes y lo que falta, dicho.
-  await ficha.locator('[data-prueba="ficha-pestana-tiempo"]').click()
+  await ficha.getByRole('tab', { name: 'Nóminas y ausencias' }).click()
   const tiempo = ficha.locator('[data-prueba="ficha-tiempo"]')
   await expect(tiempo.locator('[data-prueba="tiempo-mes"]')).toContainText('fichadas hasta hoy', { timeout: 30_000 })
   // La bolsa acaba de leerse: con su cifra o con «Falta» y el porqué, nunca «…».

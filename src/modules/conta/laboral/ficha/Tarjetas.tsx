@@ -5,8 +5,7 @@
 
 import { useState, type ReactNode } from 'react'
 import { Trash2 } from 'lucide-react'
-import { Boton, Campo as Casilla, Fecha, Selector, Texto } from '@/modules/conta/diseno'
-import { Caja } from '../piezas/Piezas'
+import { Boton, Campo as Casilla, Fecha, Selector, Tarjeta, Texto } from '@/modules/conta/diseno'
 import { horarioDe, type Dia } from '../alta/altaForm'
 import { DIAS, cambiosDe, casillaDe, filaDe, semanaDe, textoDe, valorDe, type Campo, type Datos, type Fila, type Horario, type Listas } from './campos'
 
@@ -28,22 +27,20 @@ function Editable({ titulo, prueba, guardar, puede, vista, edicion, cambios, alA
     else setFallo(porque)
   }
   return (
-    <Caja prueba={prueba} etiqueta={titulo} className="ficha-caja">
-      <div className="ficha-caja-cabeza">
-        <h2>{titulo}</h2>
-        {puede && !abierta && <Boton onClick={() => { alAbrir(); setFallo(''); setAbierta(true) }} data-prueba={`${prueba}-cambiar`}>Cambiar</Boton>}
-      </div>
-      {!abierta ? vista : (
-        <form className="ficha-form" onSubmit={(e) => { e.preventDefault(); void enviar() }}>
-          {edicion}
-          {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
-          <div className="ficha-botones">
-            <Boton variante="principal" type="submit" disabled={ocupado} data-prueba={`${prueba}-guardar`}>{ocupado ? 'Guardando…' : 'Guardar'}</Boton>
-            <Boton variante="fantasma" onClick={() => setAbierta(false)}>Cancelar</Boton>
-          </div>
-        </form>
-      )}
-    </Caja>
+    <div data-prueba={prueba}>
+      <Tarjeta titulo={titulo} accion={puede && !abierta ? <Boton onClick={() => { alAbrir(); setFallo(''); setAbierta(true) }} data-prueba={`${prueba}-cambiar`}>Cambiar</Boton> : undefined}>
+        {!abierta ? vista : (
+          <form className="ficha-form" onSubmit={(e) => { e.preventDefault(); void enviar() }}>
+            {edicion}
+            {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
+            <div className="ficha-botones">
+              <Boton variante="principal" type="submit" disabled={ocupado} data-prueba={`${prueba}-guardar`}>{ocupado ? 'Guardando…' : 'Guardar'}</Boton>
+              <Boton variante="fantasma" onClick={() => setAbierta(false)}>Cancelar</Boton>
+            </div>
+          </form>
+        )}
+      </Tarjeta>
+    </div>
   )
 }
 
