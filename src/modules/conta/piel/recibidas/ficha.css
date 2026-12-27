@@ -35,7 +35,7 @@
   --krp-abajo: calc(374px + var(--krp-x) + var(--krp-y));
 }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo[data-analitica='si'] {
-  --krp-y: 34px;
+  --krp-y: 40px;
   --krp-pago: calc(282px + var(--krp-x) + var(--krp-y));
   --krp-obs: calc(338px + var(--krp-x) + var(--krp-y));
   --krp-abajo: calc(374px + var(--krp-x) + var(--krp-y));
@@ -102,6 +102,9 @@
 :root[data-piel='nueva'] .kr.kf-recibida .kr-hd > .kr-hd-der[data-ambar='si'] { color: var(--pl-ambar); }
 /* Lo que queda por pagar y el ⊕ de otro pago, en la línea de los rótulos: donde irían «Nombre» y «Concepto», que se leen solos. */
 :root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='pago'] > .kr-hd-der { left: calc(var(--krp-g) + 128px); right: auto; align-items: center; height: 16px; }
+/* La caja de los pagos empieza en esa misma línea: el ⊕ va por encima, o no se deja pulsar. */
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='pago'] { z-index: 2; pointer-events: none; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='pago'] > .kr-hd-der { pointer-events: auto; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='pago'] > .kr-hd-der > span { line-height: 16px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='pago'] > .kr-hd-der svg { width: 16px; height: 16px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo:has(.kr-hd[data-k='pago'] > .kr-hd-der) .kr-c[data-sitio='p1-n'] > .kr-rot,
@@ -231,7 +234,9 @@
 :root[data-piel='nueva'] .kr.kf-recibida .kr-linea + .kr-linea { height: calc(30px + var(--krp-y)); }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-linea .kr-c[data-sitio^='c1-'] { top: 15px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-linea + .kr-linea .kr-c[data-sitio^='c1-'] { top: 2px; }
-:root[data-piel='nueva'] .kr.kf-recibida .kr-linea .kr-c[data-sitio^='c2-'] { top: calc(15px + 34px); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-linea .kr-c[data-sitio^='c2-'] { top: calc(15px + 40px); }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-lineas[data-analitica='si'] .kr-linea + .kr-linea { height: 60px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-linea + .kr-linea .kr-c[data-sitio^='c2-'] { top: 32px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c1-1'] { left: var(--krp-g); width: 120px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c1-2'] { left: calc(var(--krp-g) + 128px); width: calc((100% - var(--krp-g) - var(--krp-d) - 128px - 138px) * .45); }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c1-3'] { left: calc(var(--krp-g) + 136px + (100% - var(--krp-g) - var(--krp-d) - 128px - 138px) * .45); right: calc(var(--krp-d) + 138px); width: auto; }
@@ -353,6 +358,12 @@
     --krp-pago: calc(253px + var(--krp-x) + var(--krp-y));
     --krp-obs: calc(291px + var(--krp-x) + var(--krp-y)); --krp-abajo: calc(321px + var(--krp-x) + var(--krp-y));
   }
+  /* Con la analítica, varias contrapartidas y el aviso de arriba, el recuadro del asiento se queda en unos 74 px: que se vean sus totales. */
+  :root[data-piel='nueva'] .kr.kf-recibida .pl-fr-asiento .pl-caja-panel { min-height: 70px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .pl-fr-asiento .pl-caja-panel > header { height: 25px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .pl-fr-asiento .pl-caja-panel > header .pl-boton { height: 20px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .pl-fr-asiento .pl-caja-panel > footer { height: 25px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .pl-fr-asiento .pl-rejilla th { padding: 1px 8px; }
 }
 
 /* El asiento: el nombre y el concepto se reparten lo que dejan las cifras (con «…» y enteros al pasar el ratón); el Debe

@@ -23,10 +23,10 @@ import type { Marco as ValorMarco, Propias } from '@/modules/conta/marco/nuevo/c
 export function useMarcoDeLaCinta({ densidad, abrirBuscador }: { densidad: Densidad; abrirBuscador: () => void }) {
   const solo = useProductoSolo()
   const { accountId, userId } = useCuentaConta()
-  const { activa } = useEmpresas()
+  const { activa, cargando: cargandoEmpresas } = useEmpresas()
   const { pathname, search } = useLocation()
   const { prefs, cambiar } = usePreferenciasEsqueleto(accountId, userId)
-  const { ctx: ctxBase, listo } = useContextoEsqueleto(accountId, activa?.id ?? null)
+  const { ctx: ctxBase, listo, analitica } = useContextoEsqueleto(accountId, activa?.id ?? null, !cargandoEmpresas)
   const ctx = useMemo(() => ({ ...ctxBase, solo }), [ctxBase, solo])
   const [huecoAcciones, setHuecoAcciones] = useState<HTMLDivElement | null>(null)
   const [huecoPeriodo, setHuecoPeriodo] = useState<HTMLDivElement | null>(null)
@@ -59,7 +59,9 @@ export function useMarcoDeLaCinta({ densidad, abrirBuscador }: { densidad: Densi
     hosteleria: listo ? ctx.hosteleria : null,
     ventasPorDia: listo ? ctx.ventasPorDia === true : null,
     gestoria: listo ? ctx.gestoria === true : null,
-    analitica: listo ? ctx.analitica ?? null : null,
+    // F25 · En cuanto se sabe, sin esperar al resto; y si aún no se sabe, se dice: la ficha no pinta «Local» y «Marca» para quitarlos.
+    analitica: analitica.ejes,
+    analiticaSabida: analitica.sabida,
     nivel: prefs.nivel,
     ponerConPropias: setPropias,
     accionesDelCatalogo: grupos,
@@ -68,7 +70,7 @@ export function useMarcoDeLaCinta({ densidad, abrirBuscador }: { densidad: Densi
     abrirBuscador,
     colorEmpresa: ctx.colorEmpresa ?? null,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [densidad, prefs.nivel, prefs.documentoOculto, cambiar, huecoAcciones, huecoPeriodo, listo, ctx.hosteleria, ctx.ventasPorDia, ctx.gestoria, ctx.analitica, ctx.diez, ctx.colorEmpresa, clave, ejercicios, activa?.id, abrirBuscador, sinNada])
+  }), [densidad, prefs.nivel, prefs.documentoOculto, cambiar, huecoAcciones, huecoPeriodo, listo, ctx.hosteleria, ctx.ventasPorDia, ctx.gestoria, analitica.ejes, analitica.sabida, ctx.diez, ctx.colorEmpresa, clave, ejercicios, activa?.id, abrirBuscador, sinNada])
 
   // Documentos y Qué esperas son del producto Inicio, pero son pantallas de siempre: con su marco y sus márgenes (22/12).
   const esDocumentos = pathname.startsWith(rutaConta(CONTA.rutas.puerta))
