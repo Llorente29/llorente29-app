@@ -1,0 +1,11 @@
+[
+ {
+  "id": "1844-1",
+  "pr": 1844,
+  "fecha": "2026-12-27T06:57:20Z",
+  "producto": "sumied",
+  "apartado": "Revisar el banco",
+  "frase": "Al pedir una factura al cliente ves qué falta para que el correo salga, si ha salido de verdad y qué ha contestado. Lo enciende un administrador.",
+  "ruta": "/conta/estimacion/revisar-el-banco"
+ }
+]
