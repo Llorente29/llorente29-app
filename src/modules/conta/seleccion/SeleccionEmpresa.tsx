@@ -22,6 +22,7 @@ import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState, ty
 import { ExternalLink, Minus, Search, Square, X } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { rutaAltaEmpresa, rutaConta } from '@/config/navegacion'
+import { irse } from '@/modules/conta/diseno/plantillas/irse'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
 import { abrirEmpresa } from '@/modules/multitenancy/services/empresasService'
@@ -148,9 +149,9 @@ export function SeleccionEmpresaProveedor({ children, alEntrar = false }: { chil
     if (no || !e.empresa) return no ?? AUN_NO
     await apuntarAbierta(e.empresa)
     if (e.cuenta === accountId && elegir) {
-      elegir(e.empresa)
+      const { empresa } = e
       setAbierta(false)
-      recargar()
+      irse(() => { elegir(empresa); recargar() })
       return null
     }
     try {
