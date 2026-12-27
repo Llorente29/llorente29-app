@@ -440,10 +440,12 @@ function FilaSinHacer({ que, actual, alIr }: { que: SinHacer; actual: boolean; a
 
 function Fila({ corta, cuantas, pantalla: p, tipo, actual, favorita, marcar, alIr }: { corta: boolean; cuantas: number; pantalla: Pantalla; tipo: TipoTarjeta; actual: boolean; favorita: boolean; marcar: () => void; alIr: () => void }) {
   const { tinta, fondo } = TIPOS_DE_TARJETA[tipo]
+  const seLlama = (corta && p.corto) || p.nombre
+  const entero = p.numero ? `${p.numero} · ${seLlama}` : seLlama
   return (
     <div className="m-fila" data-actual={actual || undefined} style={{ '--m-tinta': tinta, '--m-fondo': fondo } as CSSProperties}>
-      <Link to={rutaConta(p.ruta)} state={desde(p.id)} aria-current={actual ? 'page' : undefined} aria-label={cuantas ? `${nombreEntero(p)}, ${cuantas.toLocaleString('es-ES')} ${TEXTOS.pendientes}` : nombreEntero(p)} data-prueba={`menu-ir-${p.id}`} onClick={alIr}>
-        <span className="m-fila-icono" aria-hidden="true">{p.numero ?? (p.icono && <p.icono size={17} />)}</span><span>{(corta && p.corto) || p.nombre}</span><Cuantas n={cuantas} />
+      <Link to={rutaConta(p.ruta)} state={desde(p.id)} aria-current={actual ? 'page' : undefined} aria-label={cuantas ? `${entero}, ${cuantas.toLocaleString('es-ES')} ${TEXTOS.pendientes}` : entero} data-prueba={`menu-ir-${p.id}`} onClick={alIr}>
+        <span className="m-fila-icono" aria-hidden="true">{p.numero ?? (p.icono && <p.icono size={17} />)}</span><span>{seLlama}</span><Cuantas n={cuantas} />
       </Link>
       {p.formas?.map((f) => <Link key={f.nombre} className="m-forma" to={rutaConta(f.ruta)} aria-label={`${p.nombre}, ${f.nombre}`} onClick={alIr}>{f.nombre}</Link>)}
       <button type="button" className="m-estrella" aria-pressed={favorita} aria-label={`${favorita ? TEXTOS.quitar : TEXTOS.anadir}: ${p.nombre}`} onClick={marcar}><Star size={16} aria-hidden="true" /></button>
