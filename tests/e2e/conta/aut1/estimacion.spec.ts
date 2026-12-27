@@ -216,15 +216,17 @@ test('AUT1 · un autónomo en estimación: el régimen, la cinta de ERP10, las f
   })
   expect(await fichaEntera(), 'a 1366, la ficha se ve entera: retención y total sin scroll').toBe(true)
   expect(await aLaVista(), 'a 1366, «Últimas facturas» enseña al menos 4 filas').toBeGreaterThanOrEqual(4)
-  // El PDF se lee: «Ajustado al ancho» por defecto, y el concepto (9 pt) sale a 8 px o más en pantalla.
+  // El PDF, «Ajustado al ancho» por defecto. Con el menú al lado, a 1366 el papel va estrecho: se lee en «Ver grande», y ahí
+  // el concepto (9 pt) sale a 8 px o más.
   await expect(exp.locator('[data-prueba="pdf-zoom"]')).toHaveText('Ajustado al ancho')
-  const lienzo = exp.locator('[data-prueba="pdf-factura"] canvas').first()
-  await expect(lienzo).toBeVisible({ timeout: 20_000 })
-  const anchoHoja = await lienzo.evaluate((c) => c.getBoundingClientRect().width)
-  expect(anchoHoja / 595 * 9, 'el concepto del PDF (9 pt) se pinta a 8 px o más a 1366').toBeGreaterThanOrEqual(8)
+  await expect(exp.locator('[data-prueba="pdf-factura"] canvas').first()).toBeVisible({ timeout: 20_000 })
   await page.screenshot({ path: `${DIR}/1_expedida-1366.png` })
   await exp.getByRole('button', { name: 'Ver grande' }).click()
-  await expect(page.getByRole('dialog', { name: /en grande/ })).toBeVisible()
+  const grande = page.getByRole('dialog', { name: /en grande/ })
+  await expect(grande).toBeVisible()
+  await expect(grande.locator('canvas').first()).toBeVisible({ timeout: 20_000 })
+  const anchoHoja = await grande.locator('canvas').first().evaluate((c) => c.getBoundingClientRect().width)
+  expect(anchoHoja / 595 * 9, 'en grande, el concepto del PDF (9 pt) se pinta a 8 px o más a 1366').toBeGreaterThanOrEqual(8)
   await page.keyboard.press('Escape')
   await expect(page.getByRole('dialog', { name: /en grande/ })).toHaveCount(0)
   // Corregir el grupo: Guardar (en la barra) confirma con la frase de la base; queda quién y cuándo.

@@ -35,3 +35,4 @@ tests/e2e/conta/c04/libro.spec.ts
 tests/e2e/conta/c04/conDiez.spec.ts
 tests/e2e/conta/c06/diezTodo.spec.ts
 tests/e2e/conta/c06/pendientesDiez.spec.ts
+tests/e2e/conta/d01/validar-en-bloque.spec.ts

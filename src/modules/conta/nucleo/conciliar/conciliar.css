@@ -35,6 +35,7 @@
 .cn-franja .kf-enlace { flex-shrink: 0; font-weight: 600; }
 
 /* Los bancos a la izquierda · el centro · el panel de la derecha (plegado, una pestaña estrecha). */
+:has(> .cn-cuerpo) { container: conciliar / inline-size; }
 .cn-cuerpo { flex: 1; min-height: 0; display: grid; grid-template-columns: 138px minmax(0, 1fr) 250px; gap: 0 8px; padding: 6px 8px 6px 6px; }
 .cn-cuerpo[data-plegado='si'] { grid-template-columns: 138px minmax(0, 1fr) 24px; }
 .cn-bancos { display: flex; flex-direction: column; gap: 6px; min-height: 0; overflow: auto; }
@@ -168,3 +169,15 @@
 .cn-lado .cn-datos-dos:not([data-hosteleria='si']) > .kp-casilla:nth-child(2) { grid-column: auto; }
 .cn-lado .cn-datos-uno > .kp-casilla:nth-child(2), .cn-lado .cn-datos-uno > .kp-casilla:nth-child(3),
 .cn-lado .cn-datos-dos > .kp-casilla:first-child { grid-column: 1 / -1; }
+
+/* En un portátil con el menú al lado, los bancos van arriba, en una línea cada uno: su columna se la llevan los dos
+   conceptos, que si no se cortan en «Movimiento …». */
+@container conciliar (max-width: 1180px) {
+  .cn-cuerpo, .cn-cuerpo[data-plegado='si'], .cn-cuerpo[data-lateral='si'] { grid-template-rows: auto minmax(0, 1fr); row-gap: 6px; }
+  .cn-cuerpo { grid-template-columns: minmax(0, 1fr) 250px; }
+  .cn-cuerpo[data-plegado='si'] { grid-template-columns: minmax(0, 1fr) 24px; }
+  .cn-cuerpo[data-lateral='si'] { grid-template-columns: minmax(0, 1fr) 330px; }
+  .cn-bancos { grid-column: 1 / -1; flex-direction: row; overflow: auto hidden; }
+  .cn-banco { flex-direction: row; align-items: center; flex-shrink: 0; gap: 8px; white-space: nowrap; }
+  .cn-banco .cn-barrita { width: 48px; }
+}

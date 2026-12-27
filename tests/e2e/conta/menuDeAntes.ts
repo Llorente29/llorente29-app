@@ -7,46 +7,13 @@
 // se borra con el marco que mira. Para probar uno: E2E_MENU=nuevo; si sale en verde, se quita de la lista. No se añade
 // ninguno: una prueba nueva va por el menú nuevo (menuNuevo.ts).
 
-/** Miran el marco de antes: la cinta, la barra lateral de colores, «Estás en», las pestañas de trabajo o la lista y la ficha viejas. */
-const MIRAN_EL_MARCO: readonly string[] = [
-  'alt7d/alta-en-bloque.spec.ts',
-  'aut1/estimacion.spec.ts',
-  'b01/conciliar.spec.ts',
-  'b01/pantallas.spec.ts',
-  'crm/fichaV4.spec.ts',
-  'd01/validar-en-bloque.spec.ts',
-  'fix2/tu-empresa-baja.spec.ts',
-  'i01b/plazo.spec.ts',
-  'q05/pantallas-nuevas.spec.ts',
-  'q10/facturas-noviembre.spec.ts',
-  'sem1b/semaforo.spec.ts',
-  'x28/bancos-de-hoy.spec.ts',
-]
-
-/** Estaban en rojo en main antes de pasar las demás (la entera de la noche del 26/12): primero se arreglan, y después se pasan. */
-const YA_EN_ROJO: readonly string[] = [
-  'b01/motor.spec.ts',
-  'c00/alta.spec.ts',
-  'c02/ficha.spec.ts',
-  'crm/campos.spec.ts',
-  'crm/chat3.spec.ts',
-  'crm/colaBandeja.spec.ts',
-  'd6/aspecto-de-serie.spec.ts',
-  'e9b/otra_via.spec.ts',
-  'gb/pestana.spec.ts',
-  'r06/subir.spec.ts',
-  'r07/factura-del-dia.spec.ts',
-  'r18/pestana-solo-lectura.spec.ts',
-  'r21/facturar-mes.spec.ts',
-  'x30/conciliar-solo.spec.ts',
-  'x33/qbo-a-erp10.spec.ts',
-]
-
 /**
  * Solo prueban cómo es el menú de antes: no se pasan al nuevo, se borran con él. Lo que miran de paso y no es del menú (en m01 y en
  * s01/esqueleto) se saca antes a su propio fichero.
  */
 const SE_BORRAN_CON_EL_MENU: readonly string[] = [
+  'd6/aspecto-de-serie.spec.ts',
+  'q05/pantallas-nuevas.spec.ts',
   'k13/calco.spec.ts',
   'e3/expedida.spec.ts',
   'c00/marco.spec.ts',
@@ -66,4 +33,4 @@ const SE_BORRAN_CON_EL_MENU: readonly string[] = [
   's01f/pestanas.spec.ts',
 ]
 
-export const CON_EL_MENU_DE_ANTES: ReadonlySet<string> = new Set([...MIRAN_EL_MARCO, ...YA_EN_ROJO, ...SE_BORRAN_CON_EL_MENU])
+export const CON_EL_MENU_DE_ANTES: ReadonlySet<string> = new Set(SE_BORRAN_CON_EL_MENU)

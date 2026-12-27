@@ -13,8 +13,8 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
 import fs from 'node:fs'
 import { entrarComo } from '../sesion'
-import { NUCLEO } from '../k02/comun'
-import { elMarco } from '../empresa'
+import { GESTORIA, NUCLEO } from '../k02/comun'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 import { irPorElMenu } from '../menuNuevo'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
@@ -93,6 +93,8 @@ test('ALT7d · desde el semáforo: confirmar el lote, ver el panel, seguir y pas
   await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(elMarco(page)).toBeVisible({ timeout: 60_000 })
+  await elegirEmpresa(page, new RegExp(`^${GESTORIA}`)) // un despacho: la cartera solo sale a quien lleva clientes
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   const sim = await simular(page)
   await page.goto('/conta/despacho/empresas?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('[data-prueba="empresas-despacho"]').last()).toBeVisible({ timeout: 60_000 })

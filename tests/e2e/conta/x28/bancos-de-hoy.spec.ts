@@ -71,7 +71,7 @@ test('«Sí, es esto» en Movimientos concilia lo propuesto (como medía E05)', 
   const p = await preparar(s, 'e2e_e05_preparar')
   try {
     await page.goto(`/conta/bancos/movimientos?banco=${p.banco}&mes=2026-10&mov=${p.movs.probable}`, { timeout: 30_000 })
-    const si = page.locator('.k-zona[data-activa="si"]').getByRole('button', { name: 'Sí, es esto' })
+    const si = page.getByRole('button', { name: 'Sí, es esto' })
     await expect(si).toBeVisible({ timeout: 30_000 })
     await si.click()
     await expect.poll(async () => (await casadoDe(s, p, p.movs.probable)).movimiento, { timeout: 30_000 }).toBe('casado')
@@ -95,7 +95,7 @@ test('«Buscar factura» en Movimientos paga la factura (como medía E05b)', asy
   const g = p.facturas!.hoy
   try {
     await page.goto(`/conta/bancos/movimientos?banco=${p.banco}&mes=2026-10&mov=${p.pagos!.hoy}`, { timeout: 30_000 })
-    const zona = page.locator('.k-zona[data-activa="si"]')
+    const zona = page.locator('main').first()
     const boton = zona.getByRole('button', { name: /^Buscar (otra )?factura$/ }).first()
     await expect(boton).toBeVisible({ timeout: 30_000 })
     await boton.click()
