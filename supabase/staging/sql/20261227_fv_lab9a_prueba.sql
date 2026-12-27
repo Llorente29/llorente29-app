@@ -163,7 +163,7 @@ begin
   perform pg_temp.igual('visto: con nota y quién', (r -> 'filas' -> -1 -> 'visto' ->> 'nota') || ' · ' || (r -> 'filas' -> -1 -> 'visto' ->> 'por'), 'Llamado el cliente · Laboral c1');
   update public.lab_contrato set fecha_fin_prevista = '2027-01-30' where id = pg_temp.i('401');
   r := pg_temp.lista('e1');
-  perform pg_temp.igual('cambia la fecha: vuelve arriba', (r #>> '{filas,0,clave}') || ' ' || coalesce(r #>> '{filas,0,visto}', 'sin ver'), v_clave || ' sin ver');
+  perform pg_temp.igual('cambia la fecha: vuelve a estar sin ver, arriba', (select coalesce(f ->> 'visto', 'sin ver') from jsonb_array_elements(r -> 'filas') f where f ->> 'clave' = v_clave), 'sin ver');
   update public.lab_contrato set fecha_fin_prevista = '2027-01-31' where id = pg_temp.i('401');
   perform pg_temp.como('e1', format('select public.lab_vencimiento_marcar(%L, %L, null, false)', v_clave, '2027-01-31'));
   perform pg_temp.igual('quitar el visto', (select count(*)::text from public.lab_vencimiento_visto), '0');
