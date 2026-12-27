@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { aniosDe, ausenciasDelAnio, hayOtros, importe, pieDeNominas, suma } from '@/modules/conta/laboral/ficha/historialTextos'
 import type { NominaMes } from '@/modules/conta/laboral/ficha/fichaService'
 
-const nomina = (mes: number, extra: Partial<NominaMes> = {}): NominaMes => ({ anio: 2026, mes, recibo: 1, dias: 30, devengado: 1244, base: 1244, ss: 80.1, irpf: 99.52, otros: 0, liquido: 1064.38, coste: 1620.5, ...extra })
+const nomina = (mes: number, extra: Partial<NominaMes> = {}): NominaMes => ({ anio: 2026, mes, recibo: 1, codigo: '7', dias: 30, devengado: 1244, base: 1244, ss: 80.1, irpf: 99.52, otros: 0, liquido: 1064.38, coste: 1620.5, ...extra })
 const aus = (id: string, start_date: string, days: number, status = 'aprobada') => ({ id, type: 'vacaciones', start_date, end_date: start_date, days, status })
 
 describe('ASP3c · nóminas y ausencias de la ficha', () => {

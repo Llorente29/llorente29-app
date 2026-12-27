@@ -112,7 +112,7 @@ export async function guardarDatos(employeeId: string, cambios: Record<string, u
 
 /** ASP3c · Una nómina de Cegid de la persona: devengado − ss − irpf − otros = liquido. */
 export interface NominaMes {
-  anio: number; mes: number; recibo: number; dias: number | null; devengado: number | null; base: number | null
+  anio: number; mes: number; recibo: number; codigo: string; dias: number | null; devengado: number | null; base: number | null
   ss: number | null; irpf: number | null; otros: number | null; liquido: number | null; coste: number | null
 }
 export interface ContratoFila { id: string; numero: string; desde: string | null; hasta: string | null; baja: string | null; tipo: Catalogado | null; categoria: string | null }

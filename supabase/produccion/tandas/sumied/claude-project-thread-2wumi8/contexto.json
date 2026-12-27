@@ -2,7 +2,7 @@
  "_que": "Ficha del trabajador: una función nueva de lectura.",
  "medido": "2026-12-27T23:30Z",
  "tanda": {
-  "supabase/migrations/20261227T2330_2wumi8_asp3c_ficha_nominas.sql": "d16a346d187e8662349628d4155f9445"
+  "supabase/migrations/20261227T2330_2wumi8_asp3c_ficha_nominas.sql": "bc65c172213cc94fb2ed8c6ffa13a28f"
  },
  "contexto": {
   "tablas": [],

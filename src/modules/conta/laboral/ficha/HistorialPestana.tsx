@@ -72,7 +72,9 @@ export default function HistorialPestana({ id, privado, sinPermiso }: { id: stri
             : (
               <>
                 <p className="ficha-cifra" data-prueba="ficha-nominas-cifra">
-                  <b>{importe(pie.liquido)} €</b> le han llegado al banco en {anio}, en {delAnio.length === 1 ? 'una nómina' : `${delAnio.length} nóminas`}.
+                  {pie.liquido == null
+                    ? <>A alguna nómina de {anio} le falta el líquido en lo traído de Cegid: no se suma a medias.</>
+                    : <><b>{importe(pie.liquido)} €</b> le han llegado al banco en {anio}, en {delAnio.length === 1 ? 'una nómina' : `${delAnio.length} nóminas`}.</>}
                 </p>
                 <div className="ficha-rueda">
                   <table className="s-tabla ficha-nominas" data-prueba="ficha-nominas">
@@ -82,7 +84,7 @@ export default function HistorialPestana({ id, privado, sinPermiso }: { id: stri
                     </tr></thead>
                     <tbody>
                       {delAnio.map((n) => (
-                        <tr key={`${n.mes}-${n.recibo}`}>
+                        <tr key={`${n.mes}-${n.codigo}-${n.recibo}`}>
                           <td>{MESES[n.mes - 1]}</td><td className="s-num">{n.recibo}</td><td className="s-num">{n.dias ?? '—'}</td>
                           <td className="s-num">{importe(n.devengado)}</td><td className="s-num">{importe(n.base)}</td><td className="s-num">{importe(n.ss)}</td>
                           <td className="s-num">{importe(n.irpf)}</td>{otros && <td className="s-num">{importe(n.otros)}</td>}
