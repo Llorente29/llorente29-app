@@ -497,7 +497,8 @@
       "nombre": "Real Decreto-ley 2/2023: equidad y solidaridad, año a año (disposiciones transitorias 42ª y 43ª de la Ley General de la Seguridad Social) (NOM1a)",
       "tipo": "boe",
       "id": "BOE-A-2023-6967",
-      "debeContener": "Seguridad Social"
+      "debeContener": "Seguridad Social",
+      "tituloEmpiezaPor": "Real Decreto-ley 2/2023"
     }
   ]
 }
