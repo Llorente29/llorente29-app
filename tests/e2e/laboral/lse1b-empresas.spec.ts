@@ -66,10 +66,14 @@ test('cada empresa ve a su gente, y quien no tiene empresa se le pone', async ({
     centros[company_id] = centro.datos[0].id
   }
 
+  // Quien no tiene empresa no puede estar en el centro de una: esta cuenta no tiene marca, así que admite uno sin
+  // empresa. Sin ningún centro, la persona no saldría en la lista (una cuenta sin marca lee a la gente por centros).
+  const comun = await rest<{ id: string }[]>(s, 'POST', 'locations', { account_id: CUENTA, name: `Local comun ${run}` })
+  expect(comun.status, JSON.stringify(comun.datos)).toBe(201)
+
   try {
     for (const [name, company_id] of [[deA, id(A)], [deB, id(B)], [suelta, null]] as const) {
-      // Quien no tiene empresa no puede estar en el centro de una.
-      const r = await rest(s, 'POST', 'employees', { account_id: CUENTA, company_id, location_id: company_id ? centros[company_id] : null, name, active: true }, 'return=minimal')
+      const r = await rest(s, 'POST', 'employees', { account_id: CUENTA, company_id, location_id: company_id ? centros[company_id] : comun.datos[0].id, name, active: true }, 'return=minimal')
       expect(r.status, `${name}: ${JSON.stringify(r.datos)}`).toBe(201)
     }
 
