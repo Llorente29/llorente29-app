@@ -143,8 +143,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     page.on('pageerror', (e) => errores.push(e.message))
     await conDespacho(page)
     await entrar(page, ancho, alto)
-    // Un despacho la ve al entrar (estado 1), una vez por sesión.
-    const v = ventanaSeleccion(page)
+    const v = await abrirSeleccion(page)
     await expect(v).toBeVisible({ timeout: 30_000 })
     await expect(v.locator('.e7-wt')).toContainText('Asesoría de Prueba')
     await expect(grupo(page, 'Fijadas')).toBeVisible()

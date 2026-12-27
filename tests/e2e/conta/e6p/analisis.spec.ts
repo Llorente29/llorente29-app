@@ -124,7 +124,7 @@ test('E6p · a 1366, «Análisis del negocio» se abre desde el menú de Contabi
   await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => json(r, OCTUBRE))
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await irPorElMenu(page, 'contabilidad', 'resultados')
-  await expect(page).toHaveURL(/\/conta\/analisis/)
+  await expect(page).toHaveURL(/\/conta\/listados\/analitica\/analisis/)
   await expect(page.getByRole('list', { name: 'Cifras del mes' })).toBeVisible({ timeout: 40_000 })
 })
 
