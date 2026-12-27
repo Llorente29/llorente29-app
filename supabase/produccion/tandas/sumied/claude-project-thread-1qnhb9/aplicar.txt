@@ -1,0 +1,13 @@
+# QBO · los 14 recibos repetidos de noviembre (27/12). Rama claude/project-thread-1qnhb9. Se ensaya y se aplica desde main, antes de fusionar.
+#   0400  DATOS de QBO: anula 14 recibos repetidos (2.190,10), con respaldo y vuelta atrás. No toca cobros, facturas ni cuotas.
+# Nada en el camino del pedido; nada va a clientes.
+cuenta: scripts/conta/produccion/cuentas/recnov-qbo-1qnhb9.sql
+supabase/migrations/20261227T0400_1qnhb9_recibos_nov_qbo_repetidos.sql
+#   se espera · recibos de noviembre sin anular = 219
+#   se espera · cobrado en noviembre = 26469.70
+#   se espera · en curso en noviembre = 0.00
+#   se espera · devuelto en noviembre = 4041.40
+#   se espera · cuotas en dos recibos = 0
+#   se espera · recibos de otros meses, cobrado = como antes
+#   se espera · facturas de QBO anteriores al 27/12 = como antes
+#   se espera · cobros del banco repartidos = como antes
