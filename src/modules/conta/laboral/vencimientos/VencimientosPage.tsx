@@ -95,7 +95,7 @@ export default function VencimientosPage() {
             {(v.faltaFecha || l.contratos === 0) && <Boton variante="principal" data-prueba="venc-traer" onClick={() => navegar(rutaConta(CONTA.rutas.laboralPagina, { pagina: 'importar-historial' }))}>Traer de Cegid</Boton>}
             <Boton onClick={() => navegar(rutaConta(CONTA.rutas.laboralPagina, { pagina: 'alta' }))}>Dar de alta</Boton>
           </div>
-          {v.faltaFecha && <p className="lab-venc-nota">Al sacar el listado de trabajadores en Cegid, incluye la columna «Fecha final».</p>}
+          {(v.faltaFecha || l.contratos === 0) && <p className="lab-venc-nota">Al sacar el listado de trabajadores en Cegid, incluye la columna «Fecha final».</p>}
         </Caja>
         <Caja titulo="Lo que saldrá aquí solo" apoyo="Sin pedir ningún listado, empresa a empresa.">
           <ul>
