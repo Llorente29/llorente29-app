@@ -57,6 +57,7 @@ async function abrir(page: Page, movil: boolean) {
   await expect(page.locator('[data-prueba="marco-menu"]')).toBeVisible({ timeout: 40_000 })
   if (movil) await page.locator('[data-prueba="menu-cajon"]').click()
   await page.locator('[data-prueba="menu-personal"]').click()
+  await page.locator('[data-prueba="menu-panel-personal"]').getByRole('button', { name: 'Nóminas', exact: true }).click()
   await page.locator('[data-prueba="menu-ir-nominas"]').click()
   await expect(page).toHaveURL(/\/conta\/laboral\/nominas/, { timeout: 30_000 })
   await expect(page.locator('[data-prueba="nom-liquido"]')).toBeVisible({ timeout: 40_000 })

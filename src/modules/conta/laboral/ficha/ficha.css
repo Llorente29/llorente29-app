@@ -2,7 +2,7 @@
 .cx .ficha-cabecera { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; margin-bottom: 14px; }
 .cx .ficha-foto { width: 92px; height: 92px; border-radius: 50%; object-fit: cover; border: 5px solid #fff; }
 .cx .ficha-chips { display: flex; flex-wrap: wrap; gap: 8px; flex: 1; min-width: 200px; }
-.cx .ficha-chips .lab-chip { background: rgba(0, 0, 0, .18); color: #fff; }
+.cx .ficha-chips .lab-chip { background: #EBF0ED; color: #33483F; }
 .cx .ficha-cabecera .s-persona-botones { display: flex; flex-wrap: wrap; gap: 10px; }
 .cx .ficha-cabecera .s-persona-menu-lista { color: var(--lab-tinta); z-index: 5; }
 .cx .ficha-vecinos, .cx .ficha-empresa { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; margin: 0; }

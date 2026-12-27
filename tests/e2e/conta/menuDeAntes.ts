@@ -3,9 +3,8 @@
 // 26/12 · Las pruebas que aún entran con el menú de antes (sesion.ts las busca aquí por su fichero, dentro de
 // tests/e2e/conta/). Todas las demás entran con el menú nuevo, que es el de todos.
 //
-// Esta lista es lo que falta: el día que se retire «Volver al menú de antes», cada fichero de aquí se pasa al menú nuevo o
-// se borra con el marco que mira. Para probar uno: E2E_MENU=nuevo; si sale en verde, se quita de la lista. No se añade
-// ninguno: una prueba nueva va por el menú nuevo (menuNuevo.ts).
+// Solo quedan las que miran el marco de antes: el día que se retire «Volver al menú de antes» se borran con él. No se añade
+// ninguna: una prueba nueva va por el menú nuevo (menuNuevo.ts).
 
 /**
  * Solo prueban cómo es el menú de antes: no se pasan al nuevo, se borran con él. Lo que miraban y no es del menú ya tiene su
@@ -33,19 +32,4 @@ const SE_BORRAN_CON_EL_MENU: readonly string[] = [
   's01f/pestanas.spec.ts',
 ]
 
-/** Aún sin pasar: van en la PR siguiente. Se vacía con ella. */
-const FALTAN_POR_PASAR: readonly string[] = [
-  'b01/conciliar.spec.ts',
-  'b01/pantallas.spec.ts',
-  'c00/alta.spec.ts',
-  'c04/libro.spec.ts',
-  'c05/libros.spec.ts',
-  'c06/pendientesDiez.spec.ts',
-  'i01b/plazo.spec.ts',
-  's01d/flujos.spec.ts',
-  's01g/ancho.spec.ts',
-  'v01/cierres.spec.ts',
-  'v01/facturas.spec.ts',
-]
-
-export const CON_EL_MENU_DE_ANTES: ReadonlySet<string> = new Set([...SE_BORRAN_CON_EL_MENU, ...FALTAN_POR_PASAR])
+export const CON_EL_MENU_DE_ANTES: ReadonlySet<string> = new Set(SE_BORRAN_CON_EL_MENU)

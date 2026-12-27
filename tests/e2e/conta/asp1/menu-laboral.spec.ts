@@ -1,7 +1,7 @@
 /// <reference lib="dom" />
 // tests/e2e/conta/asp1/menu-laboral.spec.ts
 //
-// ASP1 · El menú de Laboral: apartados y banda en vez de la fila de vecinas. La sesión, el marco y la pantalla son staging y
+// ASP1 · Laboral, con el menú de todos: el panel, partido en apartados, y la fila de vecinas. La sesión, el marco y la pantalla son staging y
 // el código de verdad; lo que devuelve lab_vencimientos se contesta vacío (T11): nada se escribe.
 
 import { mkdirSync } from 'node:fs'
@@ -28,22 +28,25 @@ test('ASP1 · cambiar de apartado no cambia de pantalla; lo que falta dice «Tod
   await page.locator('[data-prueba="menu-ir-laboralVencimientos"]').click()
   await expect(page).toHaveURL(/\/conta\/laboral\/vencimientos/, { timeout: 30_000 })
 
-  const menu = page.locator('[data-prueba="menu-laboral"]')
-  await expect(menu).toBeVisible({ timeout: 30_000 })
-  const apartado = (nombre: string) => menu.getByRole('tab', { name: nombre, exact: true })
-  await expect(apartado('Plantilla')).toHaveAttribute('aria-selected', 'true')
-  // En el móvil la banda nace plegada: la abre su botón.
-  if (movil) await menu.getByRole('button', { name: 'Desplegar el menú de Laboral' }).click()
-  await expect(menu.locator('[data-prueba="lab-ir-laboralVencimientos"]')).toHaveAttribute('aria-current', 'page')
+  const vecinas = page.getByRole('navigation', { name: 'Personas', exact: true })
+  await expect(vecinas.getByRole('link', { name: 'Contratos que vencen' })).toHaveAttribute('aria-current', 'page', { timeout: 30_000 })
+  await expect(page.locator('.lab-pestanas')).toBeHidden()
   const sinDesbordar = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), 'la página se sale de ancho').toBeLessThanOrEqual(0)
+  await sinDesbordar()
+  await page.screenshot({ path: `${DIR}/pantalla-${info.project.name}.png` })
+
+  const panel = page.locator('[data-prueba="menu-panel-personal"]')
+  const apartado = (nombre: string) => panel.getByRole('button', { name: nombre, exact: true })
+  await vecinas.getByRole('button', { name: 'Laboral' }).click()
+  await expect(apartado('Plantilla')).toHaveAttribute('aria-pressed', 'true')
+  await expect(panel.locator('[data-prueba="menu-ir-laboralVencimientos"]')).toHaveAttribute('aria-current', 'page')
   await sinDesbordar()
   await page.screenshot({ path: `${DIR}/plantilla-${info.project.name}.png` })
 
   await apartado('Nóminas').click()
   await expect(page).toHaveURL(/\/conta\/laboral\/vencimientos/)
-  await expect(menu.getByRole('link', { name: 'Abrir una nómina' })).toBeVisible()
+  await expect(panel.getByRole('link', { name: 'Abrir una nómina' })).toBeVisible()
   await sinDesbordar()
-  await page.screenshot({ path: `${DIR}/nominas-${info.project.name}.png` })
   if (!movil) {
     await page.setViewportSize({ width: 1185, height: 800 })
     await sinDesbordar()
@@ -51,9 +54,9 @@ test('ASP1 · cambiar de apartado no cambia de pantalla; lo que falta dice «Tod
   }
 
   await apartado('Seguros sociales').click()
-  await menu.locator('[data-prueba="lab-ir-seguros-sociales-liquidacion-del-mes-confirmar"]').click()
+  await panel.locator('[data-prueba="menu-falta-seguros-sociales-liquidacion-del-mes-confirmar"]').click()
   await expect(page.locator('[data-prueba="laboral-llega"]')).toContainText('Confirmar · Todavía no', { timeout: 30_000 })
-  await expect(apartado('Seguros sociales')).toHaveAttribute('aria-selected', 'true')
+  await expect(panel).toBeHidden()
   await page.screenshot({ path: `${DIR}/todavia-no-${info.project.name}.png` })
   expect(errores, 'errores de la página').toEqual([])
 })
