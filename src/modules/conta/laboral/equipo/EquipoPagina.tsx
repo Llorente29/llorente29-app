@@ -80,7 +80,7 @@ async function leerDatosLab(ids: string[]): Promise<Map<string, DatosLab>> {
 }
 
 export default function EquipoPagina({
-  personas, centros, avisos, hoy, centro, alElegirCentro, contratos, abrirPersona, puedeGestionar, arriba, sinNadie,
+  personas, centros, avisos, hoy, centro, alElegirCentro, contratos, abrirPersona, puedeGestionar, arriba, abajo, sinNadie,
 }: {
   personas: readonly PersonaConFoto[]
   centros: readonly Centro[]
@@ -93,6 +93,8 @@ export default function EquipoPagina({
   puedeGestionar: boolean
   /** «Para revisar» y los permisos, como siempre. */
   arriba: ReactNode
+  /** Lo que va debajo de la lista (los permisos). */
+  abajo?: ReactNode
   /** Lo que sale en vez de la lista en una empresa sin nadie de alta. Recibe cómo ver las bajas. */
   sinNadie: ((verBajas: () => void) => ReactNode) | null
 }) {
@@ -218,6 +220,7 @@ export default function EquipoPagina({
         <div className="lab-eq-lista">{lista}</div>
         {!vacio && <aside className="lab-eq-lado" aria-label="Lo próximo">{proximo}</aside>}
       </div>
+      {abajo}
       {/* También en una empresa sin nadie de alta: el régimen, la cuenta y el convenio van antes de la primera alta. */}
       {empresaId && <DatosEmpresa key={empresaId} companyId={empresaId} />}
       {alta && <BotonPulgar>{alta}</BotonPulgar>}
