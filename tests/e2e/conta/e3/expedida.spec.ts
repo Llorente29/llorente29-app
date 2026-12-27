@@ -17,7 +17,7 @@ import fs from 'node:fs'
 import { entrarComo } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from '../k05/nadaCortado'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -34,10 +34,10 @@ const SUBCUENTA = '43000081'
 async function entrar(page: Page) {
   await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
-  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   await abierta(page, 'Inicio')
 }
 

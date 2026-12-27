@@ -9,6 +9,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import fs from 'node:fs'
 import { entrarComo } from '../sesion'
 import { NUCLEO } from '../k02/comun'
+import { elMarco } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const DIR = 'docs/conta/capturas/sem1b'
@@ -56,7 +57,7 @@ test('SEM1b · desde el botón de la cinta: añadir un código, verlo en ámbar 
   await entrarComo(page, NUCLEO.email)
   // Como E7a: primero el marco del núcleo cargado, luego Despacho › Empresas.
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 60_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 60_000 })
   await simularSemaforo(page) // con el marco ya cargado: lo simulado no toca lo que lee la plataforma al arrancar
   await page.goto('/conta/despacho/empresas?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('[data-prueba="empresas-despacho"]').last()).toBeVisible({ timeout: 60_000 })

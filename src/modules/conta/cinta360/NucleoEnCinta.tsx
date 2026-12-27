@@ -42,7 +42,7 @@ export function NucleoEnCinta({ children }: { children: ReactNode }) {
         <div className="k-trabajo">
           <div className="k-panel bxn-panel">
             <div className="k-ventana bxn-ventana" data-maximizada="si" data-titulo-propio="si">
-              <div className="k-zona cx-principal">{children}</div>
+              <div className="k-zona cx-principal" data-activa="si">{children}</div>
             </div>
           </div>
         </div>

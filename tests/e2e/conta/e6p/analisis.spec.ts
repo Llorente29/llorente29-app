@@ -20,6 +20,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { NUCLEO } from '../k02/comun'
 import { TESORERIA_FOODINT } from '../../../unit/modules/conta/e6p/datosBalanceTesoreria'
+import { elMarco } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -123,7 +124,7 @@ test('E6p · a 1366, «Análisis» se ve siempre en la cinta de Listados; a «M�
   await entrarComo(page, NUCLEO.email)
   await page.route('**/rest/v1/rpc/conta_informe_cliente', (r) => json(r, OCTUBRE))
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Listados' }).click()
   // Con el aspecto nuevo, a 1366 la cinta nace plegada: se deja fija para ver sus botones.
   const ver = page.locator('.pl-ver-cinta')

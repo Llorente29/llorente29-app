@@ -14,6 +14,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import fs from 'node:fs'
 import { entrarComo } from '../sesion'
 import { NUCLEO } from '../k02/comun'
+import { elMarco } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const DIR = 'docs/conta/capturas/alt7d'
@@ -90,7 +91,7 @@ test('ALT7d · desde el semáforo: confirmar el lote, ver el panel, seguir y pas
   await page.setViewportSize(info.project.name === 'movil' ? { width: 390, height: 844 } : { width: 1440, height: 1000 })
   await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 60_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 60_000 })
   const sim = await simular(page)
   await page.goto('/conta/despacho/empresas?marca=sumied', { timeout: 30_000 })
   await expect(page.locator('[data-prueba="empresas-despacho"]').last()).toBeVisible({ timeout: 60_000 })

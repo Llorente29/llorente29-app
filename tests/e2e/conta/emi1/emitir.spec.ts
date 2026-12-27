@@ -26,7 +26,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, correoDePrueba, enCarril, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { abierta } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -86,7 +86,7 @@ test('EMI1 · emitir una factura de punta a punta: sociedad como QBO y autónoma
   })
 
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
 
   for (const c of CASOS) {
     await test.step(`${c.clave}: ${c.empresa}`, async () => {
@@ -99,7 +99,7 @@ test('EMI1 · emitir una factura de punta a punta: sociedad como QBO y autónoma
 
       // ── La empresa y Nueva factura, como la persona ──
       await elegirEmpresa(page, new RegExp(`^${c.empresa.replace(/[.,]/g, '\\$&')}`))
-      await expect(empresaAbierta(page)).toContainText(c.empresa, { timeout: 30_000 })
+      await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(c.empresa), { timeout: 30_000 })
       await abierta(page, `Inicio de ${c.clave}`)
       await page.goto('/conta/ventas/facturas/nueva', { timeout: 30_000 })
       const f = nueva(page)

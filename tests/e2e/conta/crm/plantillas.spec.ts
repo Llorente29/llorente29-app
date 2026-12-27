@@ -7,6 +7,7 @@
 // en la pantalla (regla 7). Datos inventados (T11). Deja las capturas en el artefacto del run (docs/conta/capturas/crm).
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { abrirArea } from '../menuNuevo'
 
 test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async ({ page }, info) => {
   test.setTimeout(150_000)
@@ -78,8 +79,9 @@ test('plantillas de tareas: crear, editar, usar y archivar, con su aviso', async
   // Se llega desde Tareas › Nueva tarea, y la plantilla sale en «Desde una plantilla».
   await page.goto('/conta/crm/tareas')
   await expect(page.getByRole('heading', { name: 'Tareas', level: 1 })).toBeVisible({ timeout: 30_000 })
-  // Se llega también desde el menú del CRM.
-  await expect(page.getByRole('navigation', { name: /^Menú del? / }).getByRole('link', { name: /Plantillas/ })).toHaveCount(1)
+  // Se llega también desde el menú: Nexo › Plantillas.
+  await expect((await abrirArea(page, 'crm')).locator('[data-prueba="menu-ir-plantillas"]')).toBeVisible()
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Nueva tarea', exact: true }).click()
   await expect(page.getByRole('combobox', { name: 'Desde una plantilla' }).locator('option', { hasText: nombre })).toHaveCount(1)
   await page.getByRole('link', { name: 'Gestionar plantillas' }).click()

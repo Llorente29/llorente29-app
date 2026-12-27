@@ -496,7 +496,7 @@ export default function DocumentosPage() {
           pestanas={pestanas} actual={f.pestana} elegirPestana={(id) => cambiar({ ver: id, que: null })}
           motivo={enBloque && filas.some((x) => mapa.get(x.id)?.motivo) ? (x) => <MotivoRevisar x={x} motivo={mapa.get(x.id)?.motivo} /> : undefined}
           lista={enBloque ? (x) => <ListaParaValidar p={pv?.get(x.id)} cargando={!pv && !listas.error} /> : undefined}
-          porqueSola={f.pestana === 'solas' ? (x) => <span>{mapa.get(x.id)?.sola}{' '}
+          porqueSola={f.pestana === 'solas' ? (x) => <span className="pl-con-boton"><span title={mapa.get(x.id)?.sola ?? undefined}>{mapa.get(x.id)?.sola}</span>
             <button type="button" className="s-boton s-boton-enlace" disabled={deshaciendo === x.id} data-prueba="deshacer-sola"
               onClick={(ev) => { ev.stopPropagation(); void deshacer(x) }}>{deshaciendo === x.id ? 'Deshaciendo…' : 'Deshacer'}</button></span> : undefined}
           marcas={{

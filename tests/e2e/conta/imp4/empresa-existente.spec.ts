@@ -12,6 +12,7 @@ import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { encender } from '../d5/comun'
+import { elMarco } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -56,7 +57,7 @@ async function simular(page: Page) {
 }
 
 async function marcoDeSumied(page: Page, donde: string) {
-  const esta = await page.getByRole('tablist', { name: 'La cinta' }).waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
+  const esta = await elMarco(page).waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
   expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (sin la cinta de arriba; ¿la barra de Folvy?). No se mide ni se fotografía.`).toBe(true)
   await expect(page.locator('[aria-label="Importación empresa"]').first(), `marco equivocado en ${donde}: no se ve «Importación empresa» dentro del marco de Sumied`).toBeVisible()
 }

@@ -16,7 +16,7 @@
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { entrarComo } from '../sesion'
 import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -56,10 +56,10 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     await entrarComo(page, NUCLEO.email)
     await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-    await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+    await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
     await page.evaluate(() => { window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas') })
     await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
-    await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+    await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
     await abierta(page, 'Inicio')
 
     // El contexto de la empresa y las cifras del menú, retenidos hasta soltarlos.
