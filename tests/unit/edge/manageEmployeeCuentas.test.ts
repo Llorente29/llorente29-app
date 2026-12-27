@@ -19,6 +19,7 @@ let authUsers: { id: string; email: string }[]
 let authCalls: string[]
 let visible: (employeeId: string) => boolean
 let limited: boolean
+let gestiona: boolean
 let next = 0
 
 function from(table: string) {
@@ -79,6 +80,7 @@ const caller = {
   rpc: async (name: string, args?: Row) => {
     if (name === '_cuenta_activa') return { data: 'A', error: null }
     if (name === '_acc_libre') return { data: !limited, error: null }
+    if (name === 'lab_puedo_gestionar') return { data: gestiona ? 'A' : null, error: null }
     return { data: visible(String(args?.p_employee_id)), error: null }
   },
 }
@@ -122,6 +124,7 @@ const profile = (user: string, account: string, employeeId: string | null, role 
 beforeEach(() => {
   visible = () => true
   limited = false
+  gestiona = false
   authCalls = []
   authUsers = [
     { id: 'u-own', email: 'own@empleado.folvy.app' },
@@ -240,5 +243,31 @@ describe('manage-employee · solo lo de la cuenta de quien llama', () => {
     expect((await call(create({ locationId: LOC_A }))).status).toBe(403)
     expect(db.employees).toHaveLength(3)
     expect(db.user_profiles).toHaveLength(3)
+  })
+
+  it('LSE1p: sin ser administrador, solo con el perfil Laboral que gestiona; y nunca borra', async () => {
+    db.user_profiles[0].role = 'worker'
+    limited = true
+    const before = JSON.stringify([db, authUsers])
+    expect((await call({ action: 'deactivate', employeeId: 'e-own' })).status).toBe(403)
+    expect(JSON.stringify([db, authUsers])).toBe(before)
+    gestiona = true
+    for (const body of ON_EMPLOYEE.filter((b) => b.action !== 'deactivate')) {
+      expect([body.action, (await call({ ...body, employeeId: 'e-own' })).status]).toEqual([body.action, 403])
+    }
+    expect((await call(create({}))).status).toBe(403)
+    expect(JSON.stringify([db, authUsers])).toBe(before)
+    expect(authCalls).toEqual([])
+    expect((await call({ action: 'deactivate', employeeId: 'e-own' })).status).toBe(200)
+  })
+
+  it('LSE1p: el perfil Laboral no da de baja a un responsable de local ni a un administrador', async () => {
+    db.user_profiles[0].role = 'worker'
+    db.user_profiles[1].role = 'manager'
+    limited = true
+    gestiona = true
+    const before = JSON.stringify([db, authUsers])
+    expect((await call({ action: 'deactivate', employeeId: 'e-own' })).status).toBe(403)
+    expect(JSON.stringify([db, authUsers])).toBe(before)
   })
 })

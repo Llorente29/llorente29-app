@@ -1,0 +1,30 @@
+# LCN1 · Lo que da la API de laboral de Cegid (DiezNOM): su Swagger es público. Sin credenciales y sin datos de nadie:
+# solo nombres de rutas, parámetros y campos. A mano.
+name: Diez · Swagger del laboral (público)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  swagger-laboral:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Leer el Swagger público de DiezNOM
+        run: |
+          set -euo pipefail
+          node scripts/conta/diez/swagger.mjs https://apinom.diezsoftware.com swagger-apinom.json > swagger.md
+          node scripts/conta/laboral/campos-swagger.mjs swagger-apinom.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: swagger-apinom
+          path: |
+            swagger-apinom.json
+            swagger.md

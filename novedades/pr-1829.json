@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1829-1",
+  "pr": 1829,
+  "fecha": "2026-12-27T01:34:12Z",
+  "producto": "sumied",
+  "apartado": "Bancos",
+  "frase": "en estimación se ve cuántos movimientos quedan por revisar en «Revisar el banco».",
+  "ruta": null
+ },
+ {
+  "id": "1829-2",
+  "pr": 1829,
+  "fecha": "2026-12-27T01:34:12Z",
+  "producto": "sumied",
+  "apartado": "Retenciones",
+  "frase": "total de lo retenido, con los pagos del modelo aparte.",
+  "ruta": null
+ },
+ {
+  "id": "1829-3",
+  "pr": 1829,
+  "fecha": "2026-12-27T01:34:12Z",
+  "producto": "sumied",
+  "apartado": "Suplidos y préstamos",
+  "frase": "el total cuadra a la vista.",
+  "ruta": null
+ }
+]

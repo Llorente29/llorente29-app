@@ -1,0 +1,19 @@
+{
+ "_que": "LCN1: una fila nueva en el catálogo de conectores (erp10_laboral). Solo añade. Nada en el camino del pedido.",
+ "medido": "2026-12-26T23:30Z",
+ "tanda": {
+  "supabase/migrations/20261227T0200_8ev2e9_lcn1_laboral_cegid.sql": "7217e6c0ba3623c452839fc6d34a47f0"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

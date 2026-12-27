@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1831-1",
+  "pr": 1831,
+  "fecha": "2026-12-27T02:07:14Z",
+  "producto": "sumied",
+  "apartado": "Facturas recibidas",
+  "frase": "el total del pie no suma lo apartado y el desglose cuadra a la vista.",
+  "ruta": null
+ },
+ {
+  "id": "1831-2",
+  "pr": 1831,
+  "fecha": "2026-12-27T02:07:14Z",
+  "producto": "sumied",
+  "apartado": "Calendario",
+  "frase": "la tarjeta de pago dice también lo que se paga sin domiciliar.",
+  "ruta": null
+ }
+]

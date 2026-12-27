@@ -1,0 +1,8 @@
+# LSE1p · Laboral · el perfil Laboral con límites. Rama claude/project-thread-h8nwyh (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Spec: /mnt/project-files/laboral/LAB_especificacion.md.
+#
+#   0600  Funciones _lab_* y lab_puedo_gestionar; una rama más en current_user_ve_persona; un texto cambiado en las funciones que
+#         pedían administrador; políticas (restrictivas con laboral>=1 y permisivas por nivel y empresa); y la clasificación a mano.
+#         Ninguna fila de datos cambia (solo conta_acceso_recurso). Sin perfil con límites, nada cambia.
+supabase/migrations/20261227T0600_h8nwyh_lse1p_perfil_laboral.sql
+cuenta: scripts/conta/produccion/cuentas/lse1p-perfil-laboral.sql

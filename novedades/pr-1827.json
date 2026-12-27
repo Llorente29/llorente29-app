@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1827-1",
+  "pr": 1827,
+  "fecha": "2026-12-27T00:50:25Z",
+  "producto": "sumied",
+  "apartado": "Semáforo de autónomos",
+  "frase": "dice cuántos de cada grupo ya están en Sumied y cuántos quedan por pasar.",
+  "ruta": null
+ },
+ {
+  "id": "1827-2",
+  "pr": 1827,
+  "fecha": "2026-12-27T00:50:25Z",
+  "producto": "sumied",
+  "apartado": "Libros de ingresos y gastos",
+  "frase": "se ve cómo se llega del total a lo computable.",
+  "ruta": null
+ },
+ {
+  "id": "1827-3",
+  "pr": 1827,
+  "fecha": "2026-12-27T00:50:25Z",
+  "producto": "sumied",
+  "apartado": "Libro de bienes",
+  "frase": "el valor residual sale en el resumen.",
+  "ruta": null
+ }
+]

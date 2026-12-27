@@ -205,6 +205,11 @@ verify_jwt = false
 [functions.conta-erp10-empresas]
 verify_jwt = true
 
+# (27/12) conta-erp10-laboral · LCN1. «Probar» la conexión con el laboral de Cegid (API DiezNOM), solo lectura; con la
+# sesión de quien pulsa (administrador del despacho). Nada la llama sola.
+[functions.conta-erp10-laboral]
+verify_jwt = true
+
 # (30/11) conta-cp-buscar · R23h. El código postal que falta, en el callejero de CartoCiudad (IGN), como propuesta.
 # Con la sesión de quien pulsa (administrador o encargado).
 [functions.conta-cp-buscar]

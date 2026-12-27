@@ -81,7 +81,7 @@ export async function leerDatosBancos(accountId: string, companyId: string): Pro
     // A25: el plan entero y todos los movimientos que piden algo, aunque pasen de 1.000.
     leerTodas((a, b) => tabla('company_account').select('code, name, plain_name').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'el plan'),
     leer(tabla('bank_movement').select('op_date').eq('account_id', accountId).eq('company_id', companyId).order('op_date', { ascending: true }).limit(1), 'el primer movimiento'),
-    leerTodas((a, b) => tabla('bank_movement').select('treasury_account_id').eq('account_id', accountId).eq('company_id', companyId).in('status', ['propuesto', 'por_aclarar', 'posible_repetido']).order('id').range(a, b), 'las dudas'),
+    leerTodas((a, b) => tabla('bank_movement').select('treasury_account_id').eq('account_id', accountId).eq('company_id', companyId).in('status', ['pendiente', 'propuesto', 'por_aclarar', 'posible_repetido']).order('id').range(a, b), 'las dudas'),
     leerTodas((a, b) => tabla('bank_rule').select('status').eq('account_id', accountId).eq('company_id', companyId).order('id').range(a, b), 'las reglas'),
     leer(tabla('bank_settings').select('cutover_date').eq('account_id', accountId).eq('company_id', companyId).limit(1), 'los ajustes del banco'),
     // B01c · Las cuentas conectadas con el banco y cómo fue su última pasada. Si no se puede leer,

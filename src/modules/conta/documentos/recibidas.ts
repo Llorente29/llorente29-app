@@ -217,17 +217,25 @@ export function colaPorRevisar(filas: readonly FilaDocumento[]): string[] {
 }
 
 /** El pie: «9 facturas por revisar · Base … · IVA … · Total …». */
-export function totales(filas: readonly FilaDocumento[], extras: ReadonlyMap<string, ExtraFactura>): { n: number; base: number; iva: number; total: number; sinImporte: number } {
-  let base = 0, iva = 0, total = 0, sinImporte = 0
+export function totales(filas: readonly FilaDocumento[], extras: ReadonlyMap<string, ExtraFactura>): { n: number; base: number; iva: number; retencion: number; autoliquidado: number; otros: number; sinDesglose: number; total: number; sinImporte: number; noSuman: number } {
+  let base = 0, iva = 0, retencion = 0, autoliquidado = 0, sinDesglose = 0, total = 0, sinImporte = 0, noSuman = 0
   for (const x of filas) {
+    // Regla 9: lo que no es una factura, las repetidas y los soportes de una liquidación se ven en la lista, pero no suman.
+    if (x.estado === 'descartada' || x.estado === 'repetida' || x.estado === 'soporte') { noSuman += 1; continue }
     const e = extras.get(x.id)
     if (x.total === null) { sinImporte += 1; continue }
     total += x.total
-    base += e?.base ?? 0
-    iva += e?.iva ?? 0
+    if (e?.base == null && e?.iva == null) { sinDesglose += x.total; continue }
+    const b = e.base ?? 0, i = e.iva ?? 0, ret = e.retencion ?? 0
+    base += b
+    iva += i
+    retencion += ret
+    // Autoliquidada: el IVA está apuntado, pero no va en el total (no se le paga al proveedor).
+    if (i !== 0 && Math.abs(x.total - (b - ret)) < 0.005) autoliquidado += i
   }
   const r = (v: number) => Math.round(v * 100) / 100
-  return { n: filas.length, base: r(base), iva: r(iva), total: r(total), sinImporte }
+  // base + IVA − IVA autoliquidado − retención + otros + sin desglose = total, a la vista.
+  return { n: filas.length, base: r(base), iva: r(iva), retencion: r(retencion), autoliquidado: r(autoliquidado), otros: r(total - base - iva + autoliquidado + retencion - sinDesglose) || 0, sinDesglose: r(sinDesglose), total: r(total), sinImporte, noSuman }
 }
 
 /** «Las facturas de tus proveedores…»: la frase de debajo del título, con lo que de verdad pasa. */

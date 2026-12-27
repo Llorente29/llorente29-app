@@ -16,6 +16,7 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { useNucleoEnCinta } from '@/modules/conta/cinta360/interruptor'
+import { contarPorRevisar } from '@/modules/conta/services/bancoEstimacionService'
 import { contarAsientos, leerRegimen } from '@/modules/conta/services/estimacionService'
 import { esEstimacion, esPestanaDelAgente, textoRegimen } from './regimen'
 import './estimacion.css'
@@ -50,7 +51,10 @@ export function SoloPlanGeneral({ que, children, banco = false }: { que: string;
   const enCinta = useNucleoEnCinta()
   const r = useLeer(accountId && activa ? async () => {
     const regimen = await leerRegimen(accountId, activa.id)
-    return { regimen, asientos: esEstimacion(regimen) ? await contarAsientos(accountId, activa.id) : 0 }
+    const estimacion = esEstimacion(regimen)
+    // Si no se puede contar, el aviso sale igual, sin la cifra.
+    const porRevisar = estimacion && banco ? await contarPorRevisar(activa.id).catch((e: unknown) => { console.warn('[bancos] no se pudo contar lo que queda por revisar', e); return null }) : null
+    return { regimen, porRevisar, asientos: estimacion ? await contarAsientos(accountId, activa.id) : 0 }
   } : null, `${accountId}:${activa?.id}:solo-plan`)
   // Mientras no se sabe, o si no se puede leer, la pantalla de siempre (como antes del AUT1).
   if (!r.datos || !esEstimacion(r.datos.regimen)) return <>{children}</>
@@ -65,7 +69,8 @@ export function SoloPlanGeneral({ que, children, banco = false }: { que: string;
         <div className="au-caja au-error" data-tono="info" role="status"><span className="au-ic">i</span>
           <div>Esta empresa lleva <b>{textoRegimen(r.datos.regimen)}</b>: su contabilidad son los libros de ingresos y de gastos, como en ERP10, sin plan de cuentas ni asientos.
             {n > 0 && <> Tiene <b>{n} {n === 1 ? 'asiento' : 'asientos'}</b> de antes de cambiar el régimen: siguen guardados, no se han borrado, y no se ven mientras lleve estimación.</>}
-            {banco && <> Por eso Sumied <b>no concilia su banco con asientos</b>: los movimientos del banco se revisan en «Revisar el banco», para ver si falta algún gasto o ingreso por meter. Si la empresa pasa a plan general, la conciliación vuelve a funcionar sola.</>}</div>
+            {banco && <> Por eso Sumied <b>no concilia su banco con asientos</b>: los movimientos del banco se revisan en «Revisar el banco», para ver si falta algún gasto o ingreso por meter. Si la empresa pasa a plan general, la conciliación vuelve a funcionar sola.</>}
+            {r.datos.porRevisar !== null && <p data-prueba="quedan-por-revisar">Quedan <b>{r.datos.porRevisar}</b> {r.datos.porRevisar === 1 ? 'movimiento' : 'movimientos'} por revisar.</p>}</div>
         </div>
         <div className="au-pie">
           {banco && <button type="button" className="au-hb" data-tipo="pri" data-prueba="ir-revisar-banco" onClick={() => navegar(rutaConta(CONTA.rutas.estBanco))}>Revisar el banco</button>}

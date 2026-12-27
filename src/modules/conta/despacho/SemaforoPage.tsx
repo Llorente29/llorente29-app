@@ -13,7 +13,7 @@ import { Dialogo } from '@/modules/conta/proveedor/piezas'
 import * as api from '@/modules/conta/despacho/api'
 import { leerListaErp10 } from '@/modules/conta/services/erp10ListaService'
 import {
-  ambarMarcables, calcular, codigosALeer, diasDesde, loQueHaceFalta, NOMBRE_SITUACION, preseleccion, resumen, separarCodigos, textoDeActividad, textoDeAnadir, textoDeLectura,
+  ambarMarcables, calcular, codigosALeer, diasDesde, fraseDelResumen, loQueHaceFalta, NOMBRE_SITUACION, preseleccion, resumen, separarCodigos, textoDeActividad, textoDeAnadir, textoDeLectura,
   type Estado, type FilaAutonomo, type FilaCalculada, type SituacionMarcable,
 } from '@/modules/conta/despacho/semaforo'
 import { AltaBloque } from '@/modules/conta/despacho/AltaBloque'
@@ -138,7 +138,7 @@ export default function SemaforoPage() {
       {lista.isError && <p className="s-sem-aviso" data-tono="mal" role="alert">{msg(lista.error)}</p>}
 
       <p className="s-sem-resumen" data-testid="sem-resumen">
-        {res.total} autónomo{res.total === 1 ? '' : 's'} · {res.pasan} pueden pasar · {res.esperan} usan algo que Sumied no hace · {res.porConfirmar} por confirmar{res.sinLibros ? ` · ${res.sinLibros} sin libros en ERP10` : ''}
+        {fraseDelResumen(res)}
       </p>
 
       <div className="s-sem-barra">

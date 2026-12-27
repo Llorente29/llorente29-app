@@ -229,6 +229,8 @@ export interface LineaRecibo {
   estado: string; tono: Tono
   /** Lo arrastrado de un mes anterior: su mes («noviembre»). */
   deMes: string | null
+  /** Del pagador sin ficha: la cuota es de un mes anterior (su línea no lleva `deMes`). */
+  deAntes?: boolean
 }
 
 export interface PasoSeguimiento { el: string | null; tipo: 'ok' | 'dev' | 'av' | 'fut' | 'nada'; que: string; detalle: string | null }
@@ -273,6 +275,8 @@ export interface FilaRecibo {
   recargoPagadoCent: number
   /** Lo devuelto de meses anteriores que aún debe (en cuántas cuotas y de qué meses). */
   arrastradoCent: number
+  /** Del pagador sin ficha, lo que debe de meses anteriores (regla 9: el reparto de «Te deben»). */
+  cuotasDeAntesCent?: number
   mesesAnteriores: string[]
   /** De lo de meses anteriores, lo pagado este mes. */
   recuperadoCent: number
@@ -718,6 +722,7 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
       pagador: s.nombre, sinFicha: true, mes, formaPago: 'gocardless', comoPaga: 'GoCardless', cargo: vivas.map((c) => c.fecha).sort()[0] ?? null,
       importeCent: vivasDelMes.reduce((t, c) => t + c.cent, 0), delMes: vivasDelMes.length > 0,
       totalCent: vivas.reduce((t, c) => t + c.cent, 0), cobradoCent: cobrado, enCursoCent: enCurso.reduce((t, c) => t + c.cent, 0), debeCent: debe, recargoCent: recargo, recargoPagadoCent: 0, recargoPerdonado: [], arrastradoCent: 0, mesesAnteriores: [], recuperadoCent: 0,
+      cuotasDeAntesCent: devueltas.filter((c) => (c.fecha ?? '').slice(0, 7) !== mes).reduce((t, c) => t + c.cent, 0),
       estado: anulado ? 'anulado' : debe > 0 ? 'devuelto' : 'cobrado', estadoTexto, tono,
       previsto: previstas.length > 0, enCurso: enCurso.length > 0, cobrado: cobrado > 0, anulado,
       facturas: [], facturaTexto: anulado ? '—' : cobrado > 0 && debe === 0 ? 'Por facturar' : 'Al cobrarse', facturaDetalle: null,
@@ -726,7 +731,7 @@ export function construirFilas(bdGuardado: RecibosBd, imp: ImpagadosBd, despacho
       lineas: cuotasSf.map((c) => {
         const clase = anuladas.includes(c) ? 'anulada' : c.estado_gc === 'confirmed' || c.estado_gc === 'paid_out' ? 'cobrado' : c.estado_gc === 'submitted' ? 'mandado' : sinCargo(c) ? 'sin_cargo' : devueltas.includes(c) ? 'devuelto' : 'previsto'
         const [e, t] = ESTADO_LINEA[clase]
-        return { id: c.id, concepto: c.concepto ?? 'Cuota de GoCardless', cent: c.cent, estado: e, tono: t, deMes: null }
+        return { id: c.id, concepto: c.concepto ?? 'Cuota de GoCardless', cent: c.cent, estado: e, tono: t, deMes: null, deAntes: (c.fecha ?? '').slice(0, 7) !== mes }
       }),
       seguimiento: masRecienteArriba([
         ...(vivas.length ? [{ el: vivas.map((c) => c.fecha).sort()[0], tipo: 'ok' as const, que: 'GoCardless lo intenta cobrar', detalle: `${importe(vivas.reduce((t, c) => t + c.cent, 0))} € en ${vivas.length} ${vivas.length === 1 ? 'cargo' : 'cargos'}` }] : []),
@@ -890,6 +895,73 @@ export function cifras(fs: readonly FilaRecibo[]): Cifras {
     devuelto: { cent: dev.reduce((s, f) => s + f.debeCent, 0), recibos: dev.length },
     recuperado: { cent: rec.reduce((s, f) => s + f.recuperadoCent, 0), recibos: rec.length },
   }
+}
+
+/**
+ * Regla 9 · Las cinco tarjetas no son un reparto (una cuenta lo que ha entrado, con atrasos y recargos; otra lo que se debe,
+ * también de antes). Esto sí lo es: «Se tenía que cobrar» línea a línea (lo del mes de cada recibo) y «Te deben» entre este
+ * mes y los anteriores. Lo que no encaje en ningún estado sale en «otros», para que la suma sea siempre exacta.
+ */
+export interface Reparto {
+  total: number; cobrado: number; pagado: number; enCurso: number; sinPagar: number; previsto: number; otros: number
+  debeTotal: number; debeDelMes: number; debeDeAntes: number
+}
+export function reparto(fs: readonly FilaRecibo[]): Reparto {
+  const vivos = fs.filter((f) => !f.anulado)
+  const r = { total: 0, cobrado: 0, pagado: 0, enCurso: 0, sinPagar: 0, previsto: 0, otros: 0, debeTotal: 0, debeDelMes: 0, debeDeAntes: 0 }
+  for (const f of vivos) {
+    r.debeTotal += f.debeCent
+    // Lo de antes: lo arrastrado devuelto o sin cargo (sus líneas llevan el mes). Del pagador sin ficha, sus líneas de
+    // meses anteriores no lo llevan: se reconoce por la fecha de la cuota que debe.
+    if (f.sinFicha) r.debeDeAntes += f.cuotasDeAntesCent ?? 0
+    else for (const l of f.lineas) if (l.deMes && (l.estado === 'Devuelto' || l.estado === 'Sin cargo')) r.debeDeAntes += l.cent
+    if (!f.delMes) continue
+    r.total += f.importeCent
+    for (const l of f.lineas) {
+      if (l.deMes || (f.sinFicha && l.deAntes)) continue
+      if (l.estado === 'Cobrado') r.cobrado += l.cent
+      else if (l.estado === 'Pagado') r.pagado += l.cent
+      else if (l.estado === 'En curso') r.enCurso += l.cent
+      else if (l.estado === 'Devuelto' || l.estado === 'Sin cargo') r.sinPagar += l.cent
+      else if (l.estado === 'Previsto') r.previsto += l.cent
+    }
+  }
+  r.otros = r.total - r.cobrado - r.pagado - r.enCurso - r.sinPagar - r.previsto
+  r.debeDelMes = r.debeTotal - r.debeDeAntes
+  return r
+}
+
+/** La frase del reparto, sin las partes a cero. */
+export function frasesReparto(r: Reparto, mes: string): { delMes: string; teDeben: string | null } {
+  const partes = ([['cobrado', r.cobrado], ['devuelto y ya pagado', r.pagado], ['en curso', r.enCurso], ['devuelto sin pagar', r.sinPagar], ['previsto', r.previsto], ['otros', r.otros]] as const)
+    .filter(([, c]) => c !== 0).map(([t, c]) => `${t} ${euros(c)}`)
+  return {
+    delMes: `Se tenía que cobrar ${euros(r.total)} = ${partes.join(' + ') || euros(0)}.`,
+    teDeben: r.debeDeAntes ? `Te deben ${euros(r.debeTotal)} = ${euros(r.debeDelMes)} de ${nombreDelMes(mes)} + ${euros(r.debeDeAntes)} de antes.` : null,
+  }
+}
+
+/**
+ * Una cuota que sale en dos recibos del mismo mes (un cliente con dos fichas) se cuenta dos veces arriba. No se esconde
+ * ninguna fila (regla 7): se dice cuántas y cuánto sobra.
+ */
+export function cuotasDobles(fs: readonly FilaRecibo[]): { cuotas: number; sobraCent: number; nombres: string[] } {
+  const vistas = new Map<string, string>()
+  const nombres = new Set<string>()
+  let cuotas = 0
+  let sobraCent = 0
+  for (const f of fs) {
+    if (f.anulado) continue
+    for (const l of f.lineas) {
+      if (l.deMes || l.estado === 'Anulada') continue
+      const otro = vistas.get(l.id)
+      if (otro === undefined) { vistas.set(l.id, f.nombre); continue }
+      cuotas += 1
+      sobraCent += l.cent
+      nombres.add(`${otro} / ${f.nombre}`)
+    }
+  }
+  return { cuotas, sobraCent, nombres: [...nombres] }
 }
 
 /**

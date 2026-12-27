@@ -127,7 +127,11 @@ export function docsRecibidasSumied(e: EntradaRecibidas): DocCuadre[] {
     if (ejercicio !== e.ejercicio) continue
     const abono = f.doc_kind === 'credit_note'
     const s = (x: unknown) => conSignoDeAbono(abono, c100(x as number | string | null | undefined))
-    const ts: TramoCorto[] = (e.tramos.get(id) ?? []).map((t) => ({ base: s(t.base), pct: Math.round(Number(t.vat_pct ?? 0) * 100), cuota: s(t.vat_amount), recargo: 0 }))
+    // ABO2 · En un abono con tramos de los dos signos (una factura y su devolución en el mismo papel), se les da la vuelta a todos o a ninguno: con s(), los dos restarían.
+    const vuelta = abono && c100((f.grand_total || f.tax_base_total) as number | string | null | undefined) > 0 ? -1 : 1
+    const ts: TramoCorto[] = (e.tramos.get(id) ?? []).map((t) => ({
+      base: vuelta * c100(t.base as number) || 0, pct: Math.round(Number(t.vat_pct ?? 0) * 100), cuota: vuelta * c100(t.vat_amount as number) || 0, recargo: 0,
+    }))
     const recargo = s(f.surcharge_total)
     if (recargo !== 0) { if (ts.length) ts[0].recargo = recargo; else ts.push({ base: 0, pct: 0, cuota: 0, recargo }) }
     const base = s(f.tax_base_total), cuota = s(f.tax_total)

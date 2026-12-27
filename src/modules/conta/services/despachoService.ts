@@ -15,6 +15,8 @@
 
 import { supabase } from '@/lib/supabase'
 import { hayBase, mensaje, rpc } from '@/modules/conta/services/bd'
+import { conPagosVistos, pagosPorMirar } from '@/modules/conta/impuestos/pagoVisto'
+import { leerPagosACuenta } from '@/modules/conta/services/pagosCuentaService'
 import type { PersonaEquipo, TrimestreDespacho } from '@/modules/conta/impuestos/despacho/despacho'
 import type { CifraVista, Visto, Vistos } from '@/modules/conta/impuestos/despacho/vistoCliente'
 
@@ -40,8 +42,10 @@ export function ponerCorreoRespuesta(accountId: string, correo: string): Promise
   return rpc('conta_despacho_correo_poner', { p_account: accountId, p_correo: correo })
 }
 
-export function leerTrimestre(accountId: string, ejercicio: number, periodo: string, hoy?: string): Promise<TrimestreDespacho> {
-  return rpc<TrimestreDespacho>('conta_despacho_trimestre', { p_account: accountId, p_year: ejercicio, p_period: periodo, p_hoy: hoy ?? null })
+export async function leerTrimestre(accountId: string, ejercicio: number, periodo: string, hoy?: string): Promise<TrimestreDespacho> {
+  const t = await rpc<TrimestreDespacho>('conta_despacho_trimestre', { p_account: accountId, p_year: ejercicio, p_period: periodo, p_hoy: hoy ?? null })
+  const pagos = await Promise.all([...pagosPorMirar(t)].map(([mes, empresas]) => leerPagosACuenta(empresas, mes)))
+  return conPagosVistos(t, pagos.flat())
 }
 
 export function leerEquipo(accountId: string): Promise<PersonaEquipo[]> {

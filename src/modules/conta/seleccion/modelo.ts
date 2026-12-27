@@ -523,3 +523,9 @@ export function conEstrellas(l: ListaSeleccion, n: number, estrellas: EstrellasP
   if (!estrellas.size) return l
   return { ...l, empresas: l.empresas.map((e) => { const x = e.empresa ? estrellas.get(e.empresa) : undefined; return x ? { ...e, fijada: x.fijada } : e }) }
 }
+
+/** Las empresas con las que se puede probar: en la lista del despacho y con código numérico; las de laboral, primero. */
+export function empresasParaProbar(xs: readonly EmpresaLista[]): EmpresaLista[] {
+  return xs.filter((e) => e.registro && e.codigo && /^\d+$/.test(e.codigo))
+    .sort((a, b) => Number(!!b.erp10?.laboral) - Number(!!a.erp10?.laboral) || Number(a.codigo) - Number(b.codigo))
+}
