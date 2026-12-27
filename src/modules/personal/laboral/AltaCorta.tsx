@@ -7,13 +7,15 @@
 // queda igual que una dada de alta en Personal.
 //
 // Al acabar enseña el usuario y la contraseña para dárselos (no se vuelven a
-// ver), o el motivo por el que no se ha hecho (regla 8).
+// ver), o el motivo por el que no se ha hecho (regla 8). Con el portal apagado
+// (POR1a), solo dice que está dado de alta: esos datos aún no valen.
 
 import { useState } from 'react'
 import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Boton, Dialogo } from '@/modules/conta/diseno'
 import { createEmployeeWithAccount } from '@/services/employeeAuthService'
 import { useProductoLaboral } from './productoLaboral'
+import { ALTA_SIN_PORTAL, usePortalApagado } from './portalApagado'
 import { contrasenaDeAlta, dniLimpio, errorDeAlta, usuarioDeAlta, type DatosAlta } from './altaCorta'
 
 const hoy = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
@@ -21,6 +23,7 @@ const hoy = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Mad
 export default function AltaCorta({ alCerrar, alCrear }: { alCerrar: () => void; alCrear: (id: string) => void }) {
   const { locations, refreshStaff } = useAppLaboral()
   const { empresaId } = useProductoLaboral()
+  const apagado = usePortalApagado()
   const abiertos = locations.filter((l) => l.active)
   const [d, setD] = useState<DatosAlta>({
     nombre: '', dni: '', telefono: '', correo: '', puesto: '', centroId: abiertos.length === 1 ? abiertos[0].id : '', jornada: '40', fecha: hoy(),
@@ -67,6 +70,16 @@ export default function AltaCorta({ alCerrar, alCrear }: { alCerrar: () => void;
     }
   }
 
+  if (hecho && apagado) {
+    return (
+      <Dialogo titulo={`${hecho.nombre}, dado de alta`} alCerrar={alCerrar}
+        explicacion={ALTA_SIN_PORTAL}
+        acciones={<Boton variante="principal" onClick={alCerrar} data-prueba="alta-sin-portal">Hecho</Boton>}>
+        {null}
+      </Dialogo>
+    )
+  }
+
   if (hecho) {
     return (
       <Dialogo titulo={`${hecho.nombre}, dado de alta`} alCerrar={alCerrar}
@@ -83,7 +96,7 @@ export default function AltaCorta({ alCerrar, alCrear }: { alCerrar: () => void;
 
   return (
     <Dialogo titulo="Dar de alta a una persona" alCerrar={alCerrar}
-      explicacion="Lo justo para que empiece a fichar. El contrato y el resto de la ficha se completan después."
+      explicacion={apagado ? 'Lo justo para abrir su ficha. El contrato y el resto se completan después.' : 'Lo justo para que empiece a fichar. El contrato y el resto de la ficha se completan después.'}
       acciones={<>
         <Boton variante="secundario" onClick={alCerrar}>Cancelar</Boton>
         <Boton variante="principal" onClick={darDeAlta} disabled={enviando} data-prueba="alta-guardar">{enviando ? 'Dando de alta…' : 'Dar de alta'}</Boton>
