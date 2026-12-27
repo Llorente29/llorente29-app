@@ -26,7 +26,7 @@ import { descartarFactura, guardarCambiosRecibida, leerFactura, leerFichaRecibid
 import { leerGruposPuestos } from '@/modules/conta/services/estimacionService'
 import { tiposDeIvaRecibida } from '@/modules/conta/services/recibidaAManoService'
 import { ErrorConReintento, TarjetaCargando } from '@/modules/conta/ui/piezas'
-import { rutaRecibidaDelLibro } from './unaSolaPantalla'
+import { ABRIR, rutaRecibidaDelLibro } from './unaSolaPantalla'
 
 const CAMPOS = ['proveedorId', 'numero', 'fecha', 'iva', 'retencion', 'recargo'] as const
 const sinCambio = () => undefined
@@ -64,7 +64,7 @@ export default function CorregirRecibida({ id }: { id: string }) {
   const b: BorradorFicha = { ...original, ...tocado }
   const cambiados = CAMPOS.filter((c) => JSON.stringify(b[c]) !== JSON.stringify(original[c]))
   const poner = (c: Partial<BorradorFicha>) => { setTocado((x) => ({ ...x, ...c })); setFallo(null) }
-  const alLibro = (aviso?: string, fecha: string | null = f.fecha) => navegar(rutaRecibidaDelLibro(id, fecha, hoyEnMadrid()), { replace: true, state: aviso ? { aviso } : undefined })
+  const alLibro = (aviso?: string, fecha: string | null = f.fecha) => navegar(rutaRecibidaDelLibro(id, fecha, hoyEnMadrid()), { replace: true, state: aviso ? { aviso } : ABRIR })
   const elegido = d.proveedores.find((p) => p.id === b.proveedorId)
   const deLaLectura = [f.propuesto?.nombre, f.propuesto?.nif].filter(Boolean).join(' · ')
   const soloLectura = d.guardada || f.estado === 'descartada'
@@ -79,6 +79,7 @@ export default function CorregirRecibida({ id }: { id: string }) {
       const r = await guardarCambiosRecibida(f, abono ? conSigno(cambios) : cambios, { quien: userName, nombres: { proveedor: elegido?.nombre } })
       refrescarCuentasMenu()
       if (r.fallos.length) { setFallo(`No se ha guardado: ${r.fallos.map((x) => `${x.etiqueta}: ${x.porque}`).join(' · ')}`); return }
+      setTocado({}); leido.recargar()
       alLibro(`${r.texto ?? `Guardado: ${r.hechos.join(' · ')}.`} Ya puedes guardarla en el libro.`, b.fecha)
     } catch (e) { setFallo(`No se ha guardado: ${e instanceof Error ? e.message : String(e)}`) } finally { setOcupado(false) }
   }

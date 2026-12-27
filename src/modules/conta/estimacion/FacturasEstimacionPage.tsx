@@ -63,7 +63,7 @@ import { ivaDudosoDe } from '@/modules/conta/services/esperaFacturaService'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { subirFacturas } from '@/modules/conta/services/documentosService'
-import { anioDe, desdeDeLasRecibidas, rutaCorregirRecibida, rutaPapelesSueltos } from './unaSolaPantalla'
+import { anioDe, desdeDeLasRecibidas, rutaCorregirRecibida, rutaPapelesSueltos, type LlegadaAlLibro } from './unaSolaPantalla'
 import './estimacion.css'
 
 type Estado = 'propuesta' | 'guardada'
@@ -108,7 +108,9 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const titulo = emitidas ? 'Introducción de facturas expedidas' : 'Introducción de facturas recibidas'
   const [consulta] = useSearchParams()
   // AUT2 · Se llega también desde Hoy, el buscador o un enlace de antes: con su factura, su año o «lo que falta por guardar» ya puestos.
-  const avisoDeAntes = (useLocation().state as { aviso?: string } | null)?.aviso ?? null
+  const { key: llegadaDeAhora, state: alLlegar } = useLocation()
+  const llega = alLlegar as LlegadaAlLibro | null
+  const avisoDeAntes = llega?.aviso ?? null
   const anioDeHoy = hoyTrimestre(hoyEnMadrid()).anio
   const anio = emitidas ? anioDeHoy : anioDe(consulta, anioDeHoy)
   const [vuelta, setVuelta] = useState(0)
@@ -118,6 +120,15 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const [edicion, setEdicion] = useState<{ id: string; lineas: LineaAGuardar[]; actividad: string; cobro: CobroAGuardar } | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string; deshacer?: string[] } | null>(avisoDeAntes ? { tono: 'ok', texto: avisoDeAntes } : null)
+  // AUT2 · Ya abierta y se llega otra vez desde fuera (se corrigió una factura, o el buscador lleva a otra): abre lo que pide y se relee.
+  const [llegada, setLlegada] = useState(llegadaDeAhora)
+  if (llegada !== llegadaDeAhora) {
+    setLlegada(llegadaDeAhora)
+    if (!emitidas && (llega?.abrir || llega?.aviso)) {
+      setElegida(consulta.get('factura')); setPestana(consulta.get('ver') === 'propuestas' ? 'propuestas' : 'todas'); setDeTercero(null)
+      setEdicion(null); setAviso(avisoDeAntes ? { tono: 'ok', texto: avisoDeAntes } : null); setVuelta((v) => v + 1)
+    }
+  }
   // AUT1b · Trabajo en bloque en «Últimas facturas» (como el banco: nada uno a uno): las marcadas, y el resumen antes de guardar.
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
   const [confirmando, setConfirmando] = useState(false)

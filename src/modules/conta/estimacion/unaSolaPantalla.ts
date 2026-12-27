@@ -35,6 +35,13 @@ export function destinoDeLaLista(q: URLSearchParams): string | null {
   return conConsulta({ ver: ver === 'por-revisar' || ver === 'para-mirar' || ver === 'por-aclarar' ? 'propuestas' : null })
 }
 
+/**
+ * Cómo se llega a la pantalla del libro desde fuera: que abra lo que dice la dirección, aunque ya estuviera abierta (las ventanas
+ * del núcleo no la vuelven a montar, y otra factura en la misma dirección tampoco). Sin esto, se queda como la dejó la persona.
+ */
+export interface LlegadaAlLibro { abrir?: true; aviso?: string }
+export const ABRIR: LlegadaAlLibro = { abrir: true }
+
 /** El año que lee la pantalla del libro: el de la dirección, si es un año; si no, el de hoy. */
 export function anioDe(q: URLSearchParams, deHoy: number): number {
   const a = q.get('anio')

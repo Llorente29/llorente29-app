@@ -4,7 +4,8 @@
 -- En la empresa de la captura (la que guardó con el número 98 la factura 2026/1/2967), en los 20 autónomos con más facturas y en las 5 sociedades con
 -- más facturas de esa cuenta. Con la tanda: lo guardado en el libro pasa a «apuntada» en los autónomos y las sociedades no cambian.
 -- Los «claims» son los de un administrador del despacho, y se quitan al final.
-select clave, valor from (select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub',
+select clave, valor from ( -- quieta: solo elige con qué administrador se mide; lo que devuelve es siempre la misma frase
+  select set_config('request.jwt.claims', json_build_object('role', 'authenticated', 'sub',
   (select u.user_id::text from public.user_profiles u join public.company c on c.account_id = u.account_id join public.conta_estimacion_grupo g on g.company_id = c.id
      join public.supplier_invoice i on i.id = g.documento_id where g.documento = 'recibida' and i.invoice_number = '2026/1/2967' and g.numero = 98 and u.active and u.role = 'admin'
     order by u.created_at limit 1))::text, false) as x) p, lateral (select 'Medido como' clave, 'un administrador del despacho' valor) y;

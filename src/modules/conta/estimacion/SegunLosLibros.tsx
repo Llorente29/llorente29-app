@@ -16,7 +16,7 @@ import { leerEmpresaDeRecibida, leerRegimen } from '@/modules/conta/services/est
 import RecibidaAMano from '@/modules/conta/documentos/RecibidaAMano'
 import CorregirRecibida from './CorregirRecibida'
 import { esEstimacion } from './regimen'
-import { destinoDeLaLista, rutaRecibidaDelLibro } from './unaSolaPantalla'
+import { ABRIR, destinoDeLaLista, rutaRecibidaDelLibro } from './unaSolaPantalla'
 
 export default function SegunLosLibros({ que, children }: { que: 'lista' | 'factura' | 'a-mano'; children: ReactNode }) {
   const { accountId } = useCuentaConta()
@@ -37,7 +37,7 @@ export default function SegunLosLibros({ que, children }: { que: 'lista' | 'fact
   if (otra) return <TarjetaCargando />
   if (!r.datos?.libros) return <>{children}</>
   if (que === 'a-mano') return <RecibidaAMano enLibros />
-  if (id) return q.get('corregir') === '1' ? <CorregirRecibida key={id} id={id} /> : <Navigate to={rutaRecibidaDelLibro(id, r.datos.fecha, hoyEnMadrid())} replace />
+  if (id) return q.get('corregir') === '1' ? <CorregirRecibida key={id} id={id} /> : <Navigate to={rutaRecibidaDelLibro(id, r.datos.fecha, hoyEnMadrid())} state={ABRIR} replace />
   const destino = destinoDeLaLista(q)
-  return destino ? <Navigate to={destino} replace /> : <>{children}</>
+  return destino ? <Navigate to={destino} state={ABRIR} replace /> : <>{children}</>
 }
