@@ -22,7 +22,7 @@ function cliente() {
 export async function leerCatalogos(accountId: string): Promise<Catalogos> {
   const sb = cliente()
   const [cat, conv] = await Promise.all([
-    sb.from('lab_catalogo' as never).select('catalogo, codigo, calle, oficial, vigente').in('catalogo', ['ocupacion', 'grupo_cotizacion', 'pais', 'situacion_familiar_irpf', 'contrato']).order('codigo').limit(2000),
+    sb.from('lab_catalogo' as never).select('catalogo, codigo, calle, oficial, vigente').in('catalogo', ['ocupacion', 'grupo_cotizacion', 'pais', 'situacion_familiar_irpf', 'contrato']).order('codigo').limit(1000),
     sb.from('lab_convenio' as never).select('codigo, nombre, horas_dia').eq('account_id', accountId).order('nombre'),
   ])
   if (cat.error) throw new Error(`No se han podido leer los catálogos: ${cat.error.message}`)
