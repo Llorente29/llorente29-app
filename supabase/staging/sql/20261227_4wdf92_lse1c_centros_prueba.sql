@@ -15,6 +15,7 @@
 --   8 · El 190 de cada empresa lleva solo lo suyo; la frase del reparto solo sale si hay nóminas sin empresa ese año.
 --   9 · Folvy: administrador y encargado ven los mismos centros, turnos y trabajadores que antes.
 --  10 · La vuelta atrás lo devuelve todo.
+-- sin usuario: entra como cada persona con set_config('role', 'authenticated') dentro de pg_temp.cuenta.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
@@ -77,6 +78,12 @@ create function pg_temp.folvy(u text) returns text language sql as $$
          pg_temp.cuenta(pg_temp.i(u), format($q$select count(*) from public.employees where account_id = %L$q$, pg_temp.i('f0')))::text $$;
 select set_config('lse1c.antes_adm', pg_temp.folvy('e5'), false), set_config('lse1c.antes_enc', pg_temp.folvy('e6'), false) \gset
 
+-- Con la migración ya puesta (así está staging desde el #1828), se quita primero con su vuelta atrás, dentro de esta transacción
+-- que acaba en ROLLBACK: así la prueba se puede volver a pasar.
+select exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'locations' and column_name = 'company_id') as ya_esta \gset
+\if :ya_esta
+\i supabase/vuelta-atras/20261227T0400_4wdf92_lse1c_centros_por_empresa.down.sql
+\endif
 \i supabase/migrations/20261227T0400_4wdf92_lse1c_centros_por_empresa.sql
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 

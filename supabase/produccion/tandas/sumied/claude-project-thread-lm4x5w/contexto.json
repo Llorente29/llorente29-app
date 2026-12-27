@@ -1,0 +1,21 @@
+{
+ "_que": "ABO2 · un abono con tramos de los dos signos en el 390. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-27T03:25Z",
+ "tanda": {
+  "supabase/migrations/20261227T0330_lm4x5w_abo2_390_abono_de_dos_signos.sql": "0f0e3bb238ce464ae939686f8acec9ff"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public._conta_390_lineas(uuid,integer,jsonb,boolean,jsonb)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

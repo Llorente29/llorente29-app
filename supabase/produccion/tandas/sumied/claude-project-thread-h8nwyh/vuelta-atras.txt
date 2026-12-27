@@ -1,0 +1,3 @@
+# LSE1p · vuelta atrás: funciones y políticas como estaban, fuera lo nuevo y lo clasificado a mano.
+supabase/vuelta-atras/20261227T0600_h8nwyh_lse1p_perfil_laboral.down.sql
+cuenta: scripts/conta/produccion/cuentas/lse1p-perfil-laboral.sql
