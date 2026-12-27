@@ -20,7 +20,9 @@
 import { mkdirSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, STAGING_URL, anonKey, correoDePrueba, entrarComo, pedirSesion, type Sesion } from '../sesion'
+import { elMarco } from '../empresa'
 import { cargada, noRueda, zonaActiva } from '../k02/comun'
+import { irPorElMenu } from '../menuNuevo'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -141,24 +143,21 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     page.on('pageerror', (e) => errores.push(`${page.url()}: ${e.message}`))
     const sufijo = `${ancho}`
     try {
-      // ── 1. Lo de hoy, con el interruptor apagado.
+      // ── 1. La otra pantalla que hay hoy de cada listado: la del teléfono.
       await nucleo(false)
+      await page.setViewportSize({ width: 390, height: 844 })
       const sesion = await entrarComo(page, CUENTA_A.email, ANTERIOR)
       const hoy = await leerLosDeHoy(page)
+      await page.setViewportSize({ width: ancho, height: alto })
 
       // ── 2. El núcleo encendido: los mismos listados en la ventana nueva.
       await nucleo(true)
       await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-      await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+      await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
       await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
 
-      // Sumas y saldos, desde la cinta: Listados › Sumas y saldos (a 1366 × 768 la cinta nace plegada: por su dirección).
-      if (alto >= 800) {
-        await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Listados' }).click()
-        await page.getByRole('group', { name: 'Generales' }).getByRole('button', { name: 'Sumas y saldos', exact: true }).click()
-      } else {
-        await page.goto('/conta/libros/mayor/sumas-saldos', { timeout: 30_000 })
-      }
+      // Sumas y saldos, desde el menú: Contabilidad › Sumas y saldos.
+      await irPorElMenu(page, 'contabilidad', 'sumas')
       await listadoCargado(page, 'sumas')
       await elPeriodo(page, 'Todo el ejercicio')
       igual('sumas y saldos · Debe', hoy.sumas.debe, numero(await total(page, 'Debe').textContent()))
@@ -181,12 +180,13 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
       await expect(listado(page).locator(`tbody tr[data-clase="movimiento"][data-cuenta="${hoy.sumas.cuenta}"]`).first()).toBeVisible({ timeout: 30_000 })
       await capturar(page, `2-sumas-y-saldos-abierta-${sufijo}`)
 
-      // ── 3. F5 desde la subcuenta: su mayor, en otra pestaña.
+      // ── 3. F5 desde la subcuenta: su mayor, en otra pestaña del navegador; lo que se estaba mirando sigue aquí.
       await fila.focus()
-      await page.keyboard.press('F5')
-      await expect(page).toHaveURL(new RegExp(`/conta/plan/${hoy.sumas.cuenta}`), { timeout: 30_000 })
+      const [elMayor] = await Promise.all([page.context().waitForEvent('page', { timeout: 30_000 }), page.keyboard.press('F5')])
+      await expect(elMayor).toHaveURL(new RegExp(`/conta/plan/${hoy.sumas.cuenta}`), { timeout: 30_000 })
+      await elMayor.close()
+      await page.goto(`/conta/plan/${hoy.sumas.cuenta}`, { timeout: 30_000 })
       await listadoCargado(page, 'mayor')
-      await expect(page.getByRole('tablist', { name: 'Lo que tienes abierto' }).getByRole('tab', { name: new RegExp(`Mayor · ${hoy.sumas.cuenta}`) })).toBeVisible()
       await elPeriodo(page, 'Todo el ejercicio')
       const cuenta = listado(page).locator(`tbody tr[data-clase="cuenta"][data-cuenta="${hoy.sumas.cuenta}"]`)
       const cifras = await cuenta.locator('td.kl-der').allTextContents()
@@ -248,11 +248,11 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
       const [pdf] = await Promise.all([page.waitForEvent('download'), listado(page).getByRole('button', { name: 'PDF', exact: true }).click()])
       expect(pdf.suggestedFilename()).toMatch(/^Balance de sumas y saldos \d{2}-\d{2}-\d{4} a \d{2}-\d{2}-\d{4}\.pdf$/)
       await expect(listado(page).getByRole('status').filter({ hasText: /^Bajado: Balance de sumas y saldos .*\.pdf, \d+ páginas?\.$/ })).toBeVisible()
-      const [xls] = await Promise.all([page.waitForEvent('download'), listado(page).getByRole('button', { name: 'Excel', exact: true }).click()])
+      const [xls] = await Promise.all([page.waitForEvent('download'), listado(page).getByRole('button', { name: 'XLS', exact: true }).click()])
       expect(xls.suggestedFilename()).toMatch(/\.xlsx$/)
       await expect(listado(page).getByRole('status').filter({ hasText: /^Bajado: .*\.xlsx, \d+ filas\.$/ })).toBeVisible()
       // Esc, en la hoja, vuelve al listado.
-      await listado(page).getByRole('button', { name: 'Excel', exact: true }).focus()
+      await listado(page).getByRole('button', { name: 'XLS', exact: true }).focus()
       await page.keyboard.press('Escape')
       await expect(listado(page).locator('.kl-hoja')).toHaveCount(0)
       await expect(listado(page).getByRole('button', { name: 'Ver como se imprime' })).toBeVisible()

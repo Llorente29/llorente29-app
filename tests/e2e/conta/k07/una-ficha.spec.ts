@@ -21,11 +21,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from '../k05/nadaCortado'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
-
-// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
-// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
-const ANTERIOR = { aspecto: 'hoy' } as const
+import { elegirEmpresa, empresaAbierta, elMarco, conNombre } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -83,12 +79,12 @@ async function ponerDocumento(s: Sesion, facturaId: string, nombre: string) {
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
-  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
+  const s = await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
-  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   await abierta(page, 'Inicio')
   return s
 }
@@ -125,10 +121,9 @@ async function laValidada(page: Page, donde: string) {
   await expect(ficha(page).locator('#kf-proveedor')).toBeDisabled()
   await expect(ficha(page).locator('[data-guardar-y-siguiente]')).toBeDisabled()
   await expect(ficha(page).locator('[data-prueba="cuadra"]')).toHaveText(/^Validado · asiento \d+$/, { timeout: 30_000 })
-  // K13r (#981): el asiento, como la «Visualización del asiento» de ERP10 (17d): cada apunte, «importe (cuenta) nombre», al
-  // debe o al haber; ya no es una tabla. La validada tiene los dos lados.
-  await expect(ficha(page).locator('.kf-asiento [aria-label="Debe"] .kr-al').first()).toBeVisible({ timeout: 30_000 })
-  await expect(ficha(page).locator('.kf-asiento [aria-label="Haber"] .kr-ar').first()).toBeVisible()
+  // El asiento, con sus líneas y cuadrado: el pie dice el descuadre.
+  await expect(ficha(page).locator('[data-prueba="asiento-que-se-genera"] tbody tr').nth(1)).toBeVisible({ timeout: 30_000 })
+  await expect(ficha(page).locator('[data-prueba="asiento-que-se-genera"]')).toContainText('Descuadre 0,00')
   expect(await loQueSeCorta(page, FICHA), `lo que se corta, ${donde}`).toEqual([])
 }
 
@@ -141,17 +136,15 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     const s = await entrarEnLaGestoria(page)
     await ponerDocumento(s, factura(t, 1), 'k07-a.pdf')
-    if (alto < 800) {
-      const plegar = page.getByRole('button', { name: /Plegar los botones/ })
-      if (await plegar.isVisible()) await plegar.click()
-    }
 
     // ── 1 · Por revisar: se escribe, se cambia el documento y lo escrito sigue. ──
     await page.goto(`/conta/documentos/recibidas/${factura(t, 1)}?ver=por-revisar`, { timeout: 30_000 })
     await fichaLista(page)
     await expect(franja(page)).not.toContainText('Contabilizada')
-    const cambiar = ficha(page).getByRole('button', { name: 'Cambiar el documento' })
-    await expect(cambiar).toBeVisible({ timeout: 30_000 })
+    // «Cambiar el documento» está en el «⋮» de la barra del documento.
+    await ficha(page).getByRole('button', { name: 'Más del documento' }).click()
+    await expect(ficha(page).getByText('Cambiar el documento', { exact: true })).toBeVisible({ timeout: 30_000 })
+    await page.keyboard.press('Escape')
     const numero = ficha(page).locator('#kf-numero')
     await numero.fill(`K07-${t}-1-B`)
     await ficha(page).locator('[data-prueba="cambiar-documento"]').setInputFiles({ name: 'k07-b.pdf', mimeType: 'application/pdf', buffer: pdfDe('K07 - k07-b.pdf') })
@@ -185,7 +178,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await laValidada(page, `después de cambiar el documento a ${ancho}`)
     const [f] = await rest<{ raw_document_url: string; status: string }[]>(s, `supplier_invoice?select=raw_document_url,status&account_id=eq.${NUCLEO.id}&id=eq.${factura(t, 1)}`)
     expect(f.raw_document_url).toMatch(/k07-c\.pdf$/)
-    await ficha(page).getByRole('button', { name: 'Más' }).click()
+    await ficha(page).getByRole('button', { name: 'Más', exact: true }).click()
     await page.locator('[data-mas="historial"]').click()
     const historial = page.locator('[data-prueba="historial"]')
     await expect(historial).toContainText(/Documento cambiado: «.*» → «k07-c\.pdf» \(ya contabilizada; el asiento no cambió\)\. El de antes sigue guardado\./, { timeout: 30_000 })
@@ -206,10 +199,6 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     const s = await entrarEnLaGestoria(page)
     await ponerDocumento(s, deJulio(t), 'k07-julio.pdf')
-    if (alto < 800) {
-      const plegar = page.getByRole('button', { name: /Plegar los botones/ })
-      if (await plegar.isVisible()) await plegar.click()
-    }
 
     await page.goto(`/conta/documentos/recibidas/${deJulio(t)}?ver=por-revisar`, { timeout: 30_000 })
     await fichaLista(page)

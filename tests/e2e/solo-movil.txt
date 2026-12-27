@@ -10,6 +10,7 @@ tests/e2e/conta/e02/lectura-caida.spec.ts
 tests/e2e/conta/n03/antes-del-inicio.spec.ts
 tests/e2e/conta/pc01/cobros-y-pagos.spec.ts
 tests/e2e/conta/pc01/pagos.spec.ts
+tests/e2e/conta/s01b2/releer-al-dar-de-alta.spec.ts
 tests/e2e/conta/s01c/capturas.spec.ts
 tests/e2e/conta/s01g/soporte.spec.ts
 tests/e2e/conta/s01i/comision.spec.ts

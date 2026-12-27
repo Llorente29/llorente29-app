@@ -120,7 +120,7 @@ for (const tam of TAMANOS) {
       await erp10DeMentira(page, nif, { que: 'apuntes', mes: '2026-02', ms: 8000 })
 
       // 1 · Llegar fácil: Inicio, con la empresa conectada y nada contabilizado del año.
-      await page.goto('/conta/inicio', { waitUntil: 'load' })
+      await page.goto('/conta/inicio/resumen', { waitUntil: 'load' })
       const linea = page.getByRole('status', { name: 'Traer de ERP10' })
       await expect(linea).toContainText('Esta empresa está en ERP10.', { timeout: 40_000 })
       await linea.getByRole('link', { name: 'Traer de ERP10' }).click()
