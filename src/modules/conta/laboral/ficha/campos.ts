@@ -68,10 +68,13 @@ export const CUENTAS: Campo[] = [
   p('iban2', 'Segunda cuenta (IBAN)'), p('iban3', 'Tercera cuenta (IBAN)'), p('iban_fijo_principal', 'Fijo en la principal (€)', 'numero'), p('cuenta_contable', 'Cuenta contable'),
 ]
 
-export const CONTRATO: Campo[] = [
+/** ASP3b · La pestaña Contrato enseña el contrato y, aparte, el puesto: son las mismas columnas de antes, en dos tarjetas. */
+export const CONTRATO_DATOS: Campo[] = [
   { ...k('clave', 'Tipo de contrato', 'lista', cat('claves')), prueba: 'ficha-tipo' }, k('fecha_alta', 'Fecha de alta', 'fecha'), k('fecha_fin_prevista', 'Fin previsto', 'fecha'),
   k('motivo_temporal', 'Motivo del temporal', 'lista', lista([['imprevisible', 'Imprevisible'], ['previsible', 'Previsible']])),
   k('periodo_prueba_dias', 'Periodo de prueba (días)', 'entero'), k('antiguedad_reconocida', 'La antigüedad cuenta desde', 'fecha'),
+]
+export const PUESTO: Campo[] = [
   c('puesto', 'Puesto'), c('location_id', 'Centro', 'lista', (l) => l.centros),
   c('jornada', 'Jornada', 'lista', lista([['completa', 'Completa'], ['parcial', 'Parcial']])), c('horas_semana', 'Horas a la semana', 'numero'), c('coef_parcial', 'Coeficiente de la parcial (0 a 1)', 'numero'),
   c('convenio_codigo', 'Convenio', 'lista', (l) => (l.catalogos?.convenios ?? []).map((x) => ({ valor: x.codigo, texto: x.nombre ?? x.codigo }))),
@@ -79,6 +82,7 @@ export const CONTRATO: Campo[] = [
   { ...c('grupo_cotizacion', 'Grupo de cotización', 'lista', cat('grupos')), prueba: 'ficha-grupo' }, c('cno', 'Ocupación (CNO)', 'lista', cat('ocupaciones')),
   c('pagas_anuales', 'Pagas al año', 'entero'), c('pagas_prorrateadas', 'Pagas repartidas en el mes', 'sino'),
 ]
+export const CONTRATO: Campo[] = [...CONTRATO_DATOS, ...PUESTO]
 export const COTIZACION: Campo[] = [
   c('cuenta_cotizacion', 'Cuenta de cotización'),
   c('ocupacion_at', 'Ocupación para accidentes (CNAE)', 'lista', lista([['a', 'a · Trabajos exclusivos de oficina'], ['b', 'b · Representantes de comercio'], ['d', 'd · Instalación, reparación y obra'], ['f', 'f · Conductor de camión de más de 3,5 t'], ['g', 'g · Personal de limpieza'], ['h', 'h · Vigilancia y seguridad']])),
