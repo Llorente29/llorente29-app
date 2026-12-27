@@ -12,7 +12,7 @@ import { AREAS, FAVORITAS_DE_SERIE, HOY, INICIO, MEDIDAS, REVISAR, ZONAS } from 
 import {
   areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta,
 } from '@/modules/conta/menu/modeloMenu'
-import { apartadoDe, funcionQueLlega, MENU_LABORAL, rutaDeFuncion } from '@/modules/conta/menu/menuLaboral'
+import { apartadoDe, funcionQueLlega, MENU_LABORAL, pantallaMirada, rutaDeFuncion } from '@/modules/conta/menu/menuLaboral'
 import { sumarPorRevisar } from '@/modules/conta/menu/usePorRevisar'
 import { delPerfil, leerFavoritas, menuDeLaDireccion, TOPE_FAVORITAS } from '@/modules/conta/menu/preferencias'
 
@@ -266,6 +266,9 @@ describe('ASP1 · el menú de Laboral', () => {
     expect(apartadoDe('laboral/nominas', 'nominas')).toBe('nominas')
     expect(apartadoDe('laboral/llega/sepe', 'laboralEquipo')).toBe('tramites')
     expect(apartadoDe('laboral/persona/1', 'laboralEquipo')).toBe('plantilla')
-    expect(apartadoDe('laboral/nominas-pdf', null)).toBeNull()
+    const trabajadores = MENU_LABORAL[0].grupos[0].funciones[0].pantalla!
+    expect(pantallaMirada('laboral/nominas-pdf', trabajadores)).toBe('nominas')
+    expect(pantallaMirada('laboral/persona/1', trabajadores)).toBe('laboralEquipo')
+    expect(pantallaMirada('laboral/empresas', trabajadores)).toBeNull()
   })
 })

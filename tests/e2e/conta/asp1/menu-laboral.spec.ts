@@ -51,7 +51,7 @@ test('ASP1 · cambiar de apartado no cambia de pantalla; lo que falta dice «Tod
   }
 
   await apartado('Seguros sociales').click()
-  await menu.getByRole('link', { name: 'Confirmar, Todavía no' }).click()
+  await menu.locator('[data-prueba="lab-ir-seguros-sociales-liquidacion-del-mes-confirmar"]').click()
   await expect(page.locator('[data-prueba="laboral-llega"]')).toContainText('Confirmar · Todavía no', { timeout: 30_000 })
   await expect(apartado('Seguros sociales')).toHaveAttribute('aria-selected', 'true')
   await page.screenshot({ path: `${DIR}/todavia-no-${info.project.name}.png` })

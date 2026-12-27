@@ -9,7 +9,7 @@ import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronUp, Star } from 'lucide-react'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { TEXTOS, type Pantalla } from './datosMenu'
-import { apartadoDe, MENU_LABORAL, rutaDeFuncion, type FuncionLaboral, type GrupoLaboral } from './menuLaboral'
+import { apartadoDe, MENU_LABORAL, pantallaMirada, rutaDeFuncion, type FuncionLaboral, type GrupoLaboral } from './menuLaboral'
 import { cifraCorta, cuentaDe, type Cuentas } from './modeloMenu'
 import './menuLaboral.css'
 
@@ -32,29 +32,32 @@ export function MenuLaboral({ visibles, camino, actual, clave, movil, cuentas, f
   marcar: (p: Pantalla) => void
 }) {
   const sinHacer = camino.startsWith(`${CONTA.rutas.laboral}/llega/`)
+  const mirada = pantallaMirada(camino, actual)
   // El apartado elegido vale mientras no se vaya a otra pantalla: entonces, el de lo que se mira.
   const [elegido, setElegido] = useState<{ id: string; en: string } | null>(null)
-  const apartado = elegido?.en === clave ? elegido.id : apartadoDe(camino, actual?.id) ?? MENU_LABORAL[0].id
+  const apartado = elegido?.en === clave ? elegido.id : apartadoDe(camino, mirada) ?? MENU_LABORAL[0].id
   const [plegada, setPlegada] = useState(leerPlegada)
   const [abiertaEn, setAbiertaEn] = useState<string | null>(null)
-  const abierta = movil ? abiertaEn === clave : !plegada
+  // Plegada, pulsar un apartado la abre solo hasta ir a otra pantalla: lo que se recuerda lo decide el botón de plegar.
+  const abierta = abiertaEn === clave || (!movil && !plegada)
   const poner = (ver: boolean) => {
-    if (movil) { setAbiertaEn(ver ? clave : null); return }
+    setAbiertaEn(ver ? clave : null)
+    if (movil) return
     setPlegada(!ver)
     try { localStorage.setItem(CLAVE_PLEGADA, ver ? 'abierta' : 'plegada') } catch { /* sin almacén: solo en memoria */ }
   }
   const elegir = (id: string) => {
     if (movil && abierta && id === apartado) { poner(false); return }
     setElegido({ id, en: clave })
-    if (!abierta) poner(true)
+    if (!abierta) setAbiertaEn(clave)
   }
   const conFlechas = (e: KeyboardEvent<HTMLDivElement>) => {
     const paso = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0
-    if (!paso) return
+    if (!paso || e.altKey || e.ctrlKey || e.metaKey) return
     e.preventDefault()
     const i = (APARTADOS.findIndex((a) => a.id === apartado) + paso + APARTADOS.length) % APARTADOS.length
     setElegido({ id: APARTADOS[i].id, en: clave })
-    if (!abierta) poner(true)
+    if (!abierta) setAbiertaEn(clave)
     e.currentTarget.querySelectorAll<HTMLButtonElement>('[role="tab"]')[i]?.focus()
   }
 
@@ -73,7 +76,7 @@ export function MenuLaboral({ visibles, camino, actual, clave, movil, cuentas, f
       .filter((g) => g.funciones.length > 0)
 
   const funcion = (f: FuncionLaboral) => {
-    const marcada = f.pantalla ? !sinHacer && f.pantalla.id === actual?.id : camino === rutaDeFuncion(f)
+    const marcada = f.pantalla ? f.pantalla.id === mirada : camino === rutaDeFuncion(f)
     const n = f.pantalla ? cuentaDe(f.pantalla, cuentas) : 0
     return (
       <li key={f.pantalla?.id ?? f.llega}>

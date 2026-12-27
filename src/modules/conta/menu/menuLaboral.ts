@@ -183,3 +183,13 @@ export function apartadoDe(camino: string, pantallaId: string | null | undefined
   const x = llega !== null ? funcionQueLlega(llega) : TODAS.find((t) => t.funcion.pantalla && t.funcion.pantalla.id === pantallaId)
   return x?.apartado.id ?? null
 }
+
+/**
+ * La pantalla del menú que de verdad se está mirando. `actual` es la más cercana por dirección: bajo «laboral» cae todo lo
+ * que no tiene la suya, así que solo vale si la dirección es la suya o es la ficha de un trabajador.
+ */
+export function pantallaMirada(camino: string, actual: Pantalla | null): string | null {
+  if (camino === `${CONTA.rutas.laboral}/nominas-pdf`) return 'nominas'
+  if (!actual) return null
+  return camino === actual.ruta.split('?')[0] || camino.startsWith(`${CONTA.rutas.laboral}/persona/`) ? actual.id : null
+}
