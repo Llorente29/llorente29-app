@@ -17,7 +17,7 @@ import { useApp } from '@/context/AppContext'
 import { supabase } from '@/lib/supabase'
 import { Boton, Chip, Tarjeta } from '@/modules/conta/diseno'
 import { NavegaFicha } from '@/modules/conta/diseno/plantillas'
-import { BotonPulgar, EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
+import { BotonPulgar, EncabezadoPagina, Migas } from '@/modules/conta/marco/EncabezadoPagina'
 import { usePermissions } from '@/modules/multitenancy/hooks/usePermissions'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useLeer } from '@/modules/conta/libros/contexto'
@@ -191,7 +191,9 @@ function FichaDe() {
     </div>
   ) : (
     <div className="s-pagina s-ficha" data-prueba="ficha-persona">
-      <EncabezadoPagina titulo={ficha.persona.nombre} sinMigas={false}
+      {/* La miga del mapa dice «Equipo»; el menú y la pantalla de la lista dicen «Trabajadores». */}
+      <Migas migas={[{ etiqueta: 'Laboral' }, { etiqueta: 'Trabajadores', a: rutaConta(CONTA.rutas.laboral) }, { etiqueta: ficha.persona.nombre }]} />
+      <EncabezadoPagina titulo={ficha.persona.nombre} sinMigas
         frase={<span data-prueba="ficha-frase">{[
           codigo && `Trabajador ${codigo}`, ficha.privado ? ficha.persona.documento : null, puestoYAlta(ficha),
         ].filter(Boolean).join(' · ')}</span>}
