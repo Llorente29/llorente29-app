@@ -285,7 +285,8 @@ const pieEsteAnio = (n: number, delLibro: number) => {
 /** I01e · «Le debes» sale del saldo de su cuenta cuando no hay ninguna factura subida aquí. */
 const pieSaldoCuenta = (codigo: string | null | undefined) => `Saldo de su cuenta${codigo ? ` ${codigo}` : ''}`
 /** Con el saldo de su cuenta a tu favor, la cifra se llama «Te debe». */
-const etDebes = (deCuenta: boolean, saldo: number | null | undefined) => (deCuenta && (saldo ?? 0) < 0 ? 'Te debe' : 'Le debes')
+// ABO3 · También de sus facturas: si sus abonos pasan de lo que le debes, te debe él.
+const etDebes = (saldo: number | null | undefined) => ((saldo ?? 0) < 0 ? 'Te debe' : 'Le debes')
 
 function Cifras() {
   const { datos, cifrasTodas: c, repetidas, facturasLibro } = useFicha()
@@ -299,7 +300,9 @@ function Cifras() {
       </section>
     )
   }
-  const pendientes = datos.facturas.filter((f) => f.status === 'aprobada' && !repetidas.has(f.id)).length
+  const pendientes = datos.facturas.filter((f) => f.status === 'aprobada' && !repetidas.has(f.id) && !f.aFavor).length
+  const abonos = datos.facturas.filter((f) => f.status === 'aprobada' && !repetidas.has(f.id) && f.aFavor).length
+  const menosAbonos = abonos ? `${pendientes ? ', menos ' : ''}${abonos === 1 ? '1 abono' : `${abonos} abonos`}` : ''
   const deCuenta = c?.leDebesDe === 'cuenta'
   // I01e: la última, de las subidas aquí o de las del libro (de Diez), la más reciente.
   const l0 = facturasLibro[0] ? { fecha: facturasLibro[0].fecha, numero: facturasLibro[0].numero } : null
@@ -309,11 +312,11 @@ function Cifras() {
     <div className="cxp-cifras">
       <Cifra et="Le has comprado este año" valor={c?.compradoEsteAnio != null ? euros(c.compradoEsteAnio) : null}
         pie={pieEsteAnio(c?.facturasEsteAnio ?? 0, c?.delLibroEsteAnio ?? 0)} />
-      <Cifra et={etDebes(deCuenta, c?.leDebes)} valor={c?.leDebes != null ? euros(deCuenta ? Math.abs(c.leDebes) : c.leDebes) : null}
-        pie={deCuenta ? pieSaldoCuenta(datos.libro?.cuenta?.code) : pendientes ? (pendientes === 1 ? '1 factura por pagar' : `${pendientes} facturas por pagar`) : 'Nada pendiente'}
-        ambar={!deCuenta && !!c?.leDebes} />
+      <Cifra et={etDebes(c?.leDebes)} valor={c?.leDebes != null ? euros(Math.abs(c.leDebes)) : null}
+        pie={deCuenta ? pieSaldoCuenta(datos.libro?.cuenta?.code) : pendientes || abonos ? `${pendientes === 0 ? '' : pendientes === 1 ? '1 factura por pagar' : `${pendientes} facturas por pagar`}${menosAbonos}` : 'Nada pendiente'}
+        ambar={!deCuenta && (c?.leDebes ?? 0) > 0} />
       <Cifra et="Próximo pago" valor={c?.proximoPago ? diaMes(c.proximoPago.fecha) : null}
-        pie={c?.proximoPago ? `${eurosExactos(c.proximoPago.importe)}${forma ? ` por ${forma}` : ''}` : deCuenta ? 'Sin vencimientos: sus facturas no se subieron aquí' : c?.leDebes ? 'Sin vencimiento puesto' : 'Nada que pagar'} />
+        pie={c?.proximoPago ? `${eurosExactos(c.proximoPago.importe)}${forma ? ` por ${forma}` : ''}` : deCuenta ? 'Sin vencimientos: sus facturas no se subieron aquí' : (c?.leDebes ?? 0) > 0 ? 'Sin vencimiento puesto' : 'Nada que pagar'} />
       <Cifra et="Última factura" valor={ult?.fecha ? diaMes(ult.fecha) : null}
         pie={ult ? ult.numero : '—'} />
     </div>
@@ -492,13 +495,13 @@ function PortadaMovil({ secciones }: { secciones: SeccionDeFicha[] }) {
       )}
       <div className="cxm-cifras">
         <div className="cx-tarjeta cxp-cifra">
-          <span className="cxp-cifra-et">{etDebes(cifras?.leDebesDe === 'cuenta', cifras?.leDebes)}</span>
+          <span className="cxp-cifra-et">{etDebes(cifras?.leDebes)}</span>
           {cifras?.leDebes != null && cifras.leDebesDe === 'cuenta'
             ? <><span className="cxp-cifra-valor">{eurosExactos(Math.abs(cifras.leDebes))}</span>
                 <span className="cxp-cifra-pie">{pieSaldoCuenta(datos.libro?.cuenta?.code)}</span></>
             : cifras?.leDebes != null
-            ? <><span className="cxp-cifra-valor">{eurosExactos(cifras.leDebes)}</span>
-                <span className={`cxp-cifra-pie${cifras.proximoPago ? ' cxp-cifra-pie-ambar' : ''}`}>{cifras.proximoPago ? `vence el ${diaMes(cifras.proximoPago.fecha)}` : cifras.leDebes ? 'sin vencimiento puesto' : 'nada pendiente'}</span></>
+            ? <><span className="cxp-cifra-valor">{eurosExactos(Math.abs(cifras.leDebes))}</span>
+                <span className={`cxp-cifra-pie${cifras.proximoPago ? ' cxp-cifra-pie-ambar' : ''}`}>{cifras.proximoPago ? `vence el ${diaMes(cifras.proximoPago.fecha)}` : cifras.leDebes > 0 ? 'sin vencimiento puesto' : cifras.leDebes < 0 ? 'por sus abonos' : 'nada pendiente'}</span></>
             : <span className="cxp-cifra-pie">Aún no hay facturas suyas</span>}
         </div>
         <div className="cx-tarjeta cxp-cifra">

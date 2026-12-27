@@ -26,6 +26,7 @@ import { MARCA } from '../cuenta/marca'
 import { autorVisible } from '@/modules/conta/lib/autor'
 import { nifClave } from '@/modules/conta/lib/nif'
 import { textoNifRepetido } from '@/modules/conta/lib/altaProveedor'
+import { signoRecibida } from '@/modules/conta/lib/signoRecibida'
 
 type Fila = Record<string, unknown>
 
@@ -491,7 +492,7 @@ export interface FacturaDeProveedor extends FacturaParaCifras {
 }
 
 /** PC01 · El estado de pago de una recibida, calculado en la base (conta_recibida_pago). */
-export type EstadoPagoRecibida = 'pagada' | 'vencida' | 'pagada_parte' | 'sin_vencimiento' | 'vence_semana' | 'por_pagar' | string
+export type EstadoPagoRecibida = 'a_favor' | 'pagada' | 'vencida' | 'pagada_parte' | 'sin_vencimiento' | 'vence_semana' | 'por_pagar' | string
 
 /** PC01 · Lo pagado y el estado de cada factura, de la vista de la base (un solo sitio). */
 export async function pagosDeRecibidas(accountId: string, ids: readonly string[]): Promise<Map<string, { pagado: number; estado: EstadoPagoRecibida }>> {
@@ -504,11 +505,18 @@ export async function pagosDeRecibidas(accountId: string, ids: readonly string[]
   return out
 }
 
+/** ABO3 · El total con su signo: el abono traído de ERP10 en estimación se guarda en positivo, y resta (signoRecibida). */
+function importeConSigno(r: Fila): { grandTotal: number | null; aFavor: boolean } {
+  const total = num(r.grand_total)
+  const signo = signoRecibida(r.doc_kind, total)
+  return { grandTotal: total === null ? null : signo * total, aFavor: signo < 0 }
+}
+
 /** Facturas del proveedor, sin las anuladas, de la más reciente a la más antigua. */
 export async function listarFacturas(accountId: string, supplierId: string): Promise<FacturaDeProveedor[]> {
   requireSupabase()
   const { data, error } = await from('supplier_invoice')
-    .select('id, code, status, invoice_number, invoice_date, grand_total, due_date, paid_at, paid_method, paid_by_name, created_at, not_duplicate_confirmed_at, read_iban, iban_decision, iban_decision_at, iban_decision_by_name')
+    .select('id, code, status, doc_kind, invoice_number, invoice_date, grand_total, due_date, paid_at, paid_method, paid_by_name, created_at, not_duplicate_confirmed_at, read_iban, iban_decision, iban_decision_at, iban_decision_by_name')
     .eq('account_id', accountId)
     .eq('supplier_id', supplierId)
     .neq('status', 'anulada')
@@ -524,7 +532,7 @@ export async function listarFacturas(accountId: string, supplierId: string): Pro
     status: r.status as string,
     invoiceNumber: str(r.invoice_number),
     invoiceDate: str(r.invoice_date),
-    grandTotal: num(r.grand_total),
+    ...importeConSigno(r),
     dueDate: str(r.due_date),
     paidAt: str(r.paid_at),
     paidMethod: str(r.paid_method) as PaymentMethod | null,
@@ -546,7 +554,7 @@ export async function listarFacturas(accountId: string, supplierId: string): Pro
 export async function listarFacturasDeLaCuenta(accountId: string): Promise<(FacturaParaCifras & { supplierId: string | null; createdAt: string; noRepetidaConfirmada: boolean })[]> {
   requireSupabase()
   const { data, error } = await from('supplier_invoice')
-    .select('id, supplier_id, status, invoice_number, invoice_date, grand_total, due_date, paid_at, created_at, not_duplicate_confirmed_at')
+    .select('id, supplier_id, status, doc_kind, invoice_number, invoice_date, grand_total, due_date, paid_at, created_at, not_duplicate_confirmed_at')
     .eq('account_id', accountId)
     .neq('status', 'anulada')
   if (error) throw new Error(mensaje('No se pudieron cargar las facturas', error))
@@ -563,7 +571,7 @@ export async function listarFacturasDeLaCuenta(accountId: string): Promise<(Fact
     status: r.status as string,
     invoiceNumber: str(r.invoice_number),
     invoiceDate: str(r.invoice_date),
-    grandTotal: num(r.grand_total),
+    ...importeConSigno(r),
     dueDate: str(r.due_date),
     paidAt: str(r.paid_at),
   }))

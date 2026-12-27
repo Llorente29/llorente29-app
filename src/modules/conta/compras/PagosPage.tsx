@@ -46,7 +46,7 @@ import { Boton, BotonEnlace, Chip } from '@/modules/conta/diseno'
 import { CifrasBandeja, FiltroBuscar, FiltroSelector, FiltrosLista, PestanasEstado, TablaLista, conCambio, type ColumnaLista } from '@/modules/conta/diseno/plantillas'
 import {
   PESTANAS_PAGOS, cambiarOrden, chipEstado, cifrasPagos, enPestana, estadoPago, filtrar, leerOrdenPagos, leerPestana, libre, llega, loDeEstaSemana, nombreForma,
-  ordenarPagos, porQueNoEnRemesa, proximoLaborable, sinIbanParaPoner, type ColumnaOrdenPagos, type FilaPago, type FormaPago, type OrdenPagos,
+  ordenarPagos, porQueNoEnRemesa, esAbonoAFavor, proximoLaborable, sinIbanParaPoner, type ColumnaOrdenPagos, type FilaPago, type FormaPago, type OrdenPagos,
 } from '@/modules/conta/lib/pagos'
 import { crearRemesa, leerPagos } from '@/modules/conta/services/pagosService'
 import { DialogoPonerIban, DialogoPonerVencimiento, DialogoYaLaHePagado } from './DialogosPagos'
@@ -183,12 +183,12 @@ export default function PagosPage() {
   const columnas: ColumnaLista<FilaPago>[] = [
     { id: 'vence', titulo: 'Vence', ancho: '84px', minimo: 72, ordenable: true, celda: (f) => {
       const e = estadoPago(f)
-      if (!f.vence) return <span className="pg-vence-sin">{e === 'pagada' ? '—' : 'sin fecha'}</span>
+      if (!f.vence) return <span className="pg-vence-sin">{e === 'pagada' || e === 'a_favor' ? '—' : 'sin fecha'}</span>
       return <span className={e === 'vencida' ? 'pg-vence-rojo' : undefined}>{diaMesCorto(f.vence)}</span>
     } },
     { id: 'proveedor', titulo: 'Proveedor', celda: (f) => f.proveedor, minimo: 160, ordenable: true },
     { id: 'factura', titulo: 'Factura', celda: (f) => f.numero ?? 'sin número', prioridad: 3, minimo: 110 },
-    { id: 'forma', titulo: 'Cómo se paga', celda: (f) => <Chip tono={f.forma === 'direct_debit' ? 'duda' : 'neutro'}>{nombreForma(f.forma)}</Chip>, prioridad: 4, minimo: 130 },
+    { id: 'forma', titulo: 'Cómo se paga', celda: (f) => (esAbonoAFavor(f) ? '—' : <Chip tono={f.forma === 'direct_debit' ? 'duda' : 'neutro'}>{nombreForma(f.forma)}</Chip>), prioridad: 4, minimo: 130 },
     { id: 'total', titulo: 'Total', cifra: true, celda: (f) => eurosExactos(f.total).replace(' €', ''), prioridad: 2, minimo: 90 },
     { id: 'pendiente', titulo: 'Pendiente', cifra: true, celda: (f) => <strong>{eurosExactos(f.pendiente).replace(' €', '')}</strong>, minimo: 90, ordenable: true },
     { id: 'estado', titulo: 'Estado', celda: (f) => { const c = chipEstado(f); return <Chip tono={c.tono}>{c.texto}</Chip> }, minimo: 150, ordenable: true },
@@ -198,11 +198,14 @@ export default function PagosPage() {
     return (
       <span className="pg-tarjeta">
         <span className="pg-tarjeta-fila"><strong>{f.proveedor}</strong><strong className="s-cifra">{eurosExactos(f.pendiente)}</strong></span>
-        <span className="pg-tarjeta-fila cx-ayuda"><span>{f.numero ?? 'sin número'} · {f.vence ? `vence ${diaMesCorto(f.vence)}` : 'sin fecha'}</span><Chip tono={c.tono}>{c.texto}</Chip></span>
+        <span className="pg-tarjeta-fila cx-ayuda"><span>{f.numero ?? 'sin número'} · {esAbonoAFavor(f) ? 'resta de lo que le debes' : f.vence ? `vence ${diaMesCorto(f.vence)}` : 'sin fecha'}</span><Chip tono={c.tono}>{c.texto}</Chip></span>
       </span>
     )
   }
 
+  // ABO3 · Los abonos a tu favor restan del pie, y se dice cuántos y cuánto.
+  const abonosDelFiltro = filas.filter(esAbonoAFavor)
+  const restanDelFiltro = Math.round(abonosDelFiltro.reduce((t, f) => t + f.pendiente, 0) * 100) / 100
   const pendienteFiltro = Math.round(filas.reduce((t, f) => t + f.pendiente, 0) * 100) / 100
   const sinPlazo = d?.sinPlazo ?? []
   const conPlazo = cif ? cif.sinVencimiento - todas.filter((f) => estadoPago(f) === 'sin_vencimiento' && sinPlazo.some((s) => s.id === f.proveedorId)).length : 0
@@ -307,7 +310,7 @@ export default function PagosPage() {
             alAbrir={(f) => navegar(f.remesa && estadoPago(f) === 'en_remesa' ? rutaRemesaPagos(f.remesa.id) : rutaRevisarFactura(f.id))}
             movil={movil} tarjeta={tarjeta} orden={orden} alOrdenar={ordenarPor}
             vacio={<p className="s-lista-vacia">{pestana === 'pagadas' ? 'Aún no hay facturas pagadas.' : 'No hay facturas en esta pestaña.'}</p>}
-            pie={<div className="pg-pie"><span>{plural(filas.length, 'factura', 'facturas')}{filas.length !== todas.filter((f) => enPestana(f, pestana)).length ? ` de ${todas.filter((f) => enPestana(f, pestana)).length}` : ''}</span><span>Pendiente del filtro <strong className="s-cifra">{eurosExactos(pendienteFiltro)}</strong></span></div>}
+            pie={<div className="pg-pie"><span>{plural(filas.length - abonosDelFiltro.length, 'factura', 'facturas')}{abonosDelFiltro.length ? ` y ${plural(abonosDelFiltro.length, 'abono', 'abonos')} (${eurosExactos(restanDelFiltro)})` : ''}{filas.length !== todas.filter((f) => enPestana(f, pestana)).length ? ` de ${todas.filter((f) => enPestana(f, pestana)).length}` : ''}</span><span>Pendiente del filtro <strong className="s-cifra">{eurosExactos(pendienteFiltro)}</strong></span></div>}
             seleccion={pestana === 'pagadas' ? undefined : {
               marcadas: new Set(vivas.map((f) => f.id)),
               alMarcar: (id, m) => { setMarcadas((s) => { const n = new Set(s); if (m) n.add(id); else n.delete(id); return n }); if (m) { setAviso(null); setAbierto(true) } },
