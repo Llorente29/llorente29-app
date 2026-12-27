@@ -1,13 +1,13 @@
 // src/modules/conta/laboral/equipo/EquipoPagina.tsx
 //
 // «Equipo» en Sumied, con la maqueta aprobada por Julio el 27/12: banda con la empresa, UNA cifra (las personas) y su barra
-// (activas, empiezan, de baja), lo próximo, los datos laborales plegados y la gente en tarjetas o en lista.
+// (activas, empiezan, de baja), lo próximo, los datos laborales plegados (DatosEmpresa) y la gente en tarjetas o en lista.
 // Folvy no pasa por aquí: StaffPage la usa solo dentro de Sumied. No escribe nada.
 
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import * as XLSX from 'xlsx'
-import { Building2, Download, Plus } from 'lucide-react'
+import { Download, Plus } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { useApp } from '@/context/AppContext'
@@ -17,12 +17,13 @@ import { Boton, Selector } from '@/modules/conta/diseno'
 import { leerSoyAsesoria } from '@/modules/conta/services/despachoService'
 import { useProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
 import { resumenPlantilla, situacionHoy, type SituacionHoy } from '@/modules/personal/laboral/personas'
-import { Avatar, Caja, CifraBarra, PantallaLaboral, Plegado, Segmentado, TodaviaNo } from '../piezas/Piezas'
+import { Avatar, Caja, CifraBarra, PantallaLaboral, Plegado, Segmentado } from '../piezas/Piezas'
 import { pestanasLaboral } from '../piezas/pestanas'
 import {
   diaCorto, diaMesAno, enCuanto, filasDeExcel, filtrarEquipo, loProximo, mesLargo, ordenarEquipo, textoJornada,
   type Aviso, type FiltroAutonomos, type PersonaDelEquipo,
 } from './equipo'
+import DatosEmpresa from './DatosEmpresa'
 import './equipo.css'
 
 export type PersonaConFoto = PersonaDelEquipo & { photo: string; fichando: boolean }
@@ -148,17 +149,7 @@ export default function EquipoPagina({
               </Caja>
             </div>
 
-            <Plegado titulo="Datos laborales de la empresa" prueba="equipo-datos-empresa"
-              resumen={`${centros.length} ${centros.length === 1 ? 'centro de trabajo' : 'centros de trabajo'} · Seguridad Social, convenio y Hacienda, todavía no`}>
-              {centros.length > 0 && (
-                <ul className="lab-eq-centros">
-                  {centros.map((c) => <li key={c.id}><Building2 size={18} aria-hidden="true" /><span><b>{c.name}</b><small>{c.address || 'Sin dirección'}</small></span></li>)}
-                </ul>
-              )}
-              <Link className="lab-eq-enlace" to={rutaConta(CONTA.rutas.laboralPagina, { pagina: 'centros' })}>Abrir Centros</Link>
-              <TodaviaNo titulo="Seguridad Social, convenio, representante, Hacienda y recibo"
-                que="Régimen y cuentas de cotización, mutua, pagas y calendario, quién firma y el logotipo de la nómina." cuando="los datos laborales de la empresa" />
-            </Plegado>
+            {empresaId && <DatosEmpresa key={empresaId} companyId={empresaId} />}
 
             <div className="lab-eq-barra">
               <h2>{visibles.length === personas.length
