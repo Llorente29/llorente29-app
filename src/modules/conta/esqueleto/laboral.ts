@@ -27,6 +27,8 @@ function llega(id: string, etiqueta: string, icono: NombreIcono): Pestana {
 export const PESTANAS_LABORAL: Pestana[] = [
   // LAB3a · Solo en un despacho: los trabajadores de todos sus clientes. La primera, y por la que se entra desde la cinta.
   { ...lab('empresas', 'Todas las empresas', 'empresa', 'empresas'), solo: 'asesoria' },
+  // LAB9a · Lo que vence en los contratos de todas las empresas.
+  lab('vencimientos', 'Vencimientos', 'fecha', 'vencimientos'),
   lab('equipo', 'Equipo', 'usuarios', ''),
   lab('alta', 'Dar de alta', 'nuevo', 'alta', 'Personas'),
   lab('ahora', 'Ahora mismo', 'vigilancia', 'ahora-mismo'),

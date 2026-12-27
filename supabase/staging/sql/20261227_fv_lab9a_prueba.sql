@@ -20,6 +20,10 @@ select exists (select 1 from pg_proc where proname = 'lab_vencimientos' and pron
 \i supabase/vuelta-atras/20261227T1500_fv_lab9a_vencimientos.down.sql
 \i supabase/migrations/20261227T1500_fv_lab9a_vencimientos.sql
 \i supabase/migrations/20261227T1500_fv_lab9a_vencimientos.sql
+\i supabase/migrations/20261227T1700_fv_lab9a_centro.sql
+\i supabase/vuelta-atras/20261227T1700_fv_lab9a_centro.down.sql
+\i supabase/migrations/20261227T1700_fv_lab9a_centro.sql
+\i supabase/migrations/20261227T1700_fv_lab9a_centro.sql
 
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 create function pg_temp.i(n text) returns uuid language sql immutable as $$ select ('9a9a0000-0000-4000-8000-' || lpad(n, 12, '0'))::uuid $$;
@@ -101,6 +105,8 @@ begin
   raise notice 'ok · % = %', p_que, a;
 end $$;
 
+insert into public.locations (id, account_id, company_id, name) values (pg_temp.i('91'), pg_temp.i('a0'), pg_temp.i('c1'), 'Centro inventado');
+insert into public.lab_contrato_condicion (account_id, contrato_id, vigente_desde, location_id) values (pg_temp.i('a0'), pg_temp.i('101'), '2026-11-01', pg_temp.i('91'));
 create temp table antes on commit drop as select md5(string_agg(k::text, '' order by k.id)) m from public.lab_contrato k;
 create function pg_temp.lista(p_user text) returns jsonb language sql as $$ select pg_temp.como(p_user, $q$select public.lab_vencimientos(date '2027-02-01')$q$) $$;
 create function pg_temp.de(r jsonb, n int) returns text language sql as $$
@@ -112,6 +118,7 @@ declare r jsonb; v_clave text;
 begin
   r := pg_temp.lista('e1');
   perform pg_temp.igual('fin a 60 días', pg_temp.de(r, 1), 'fin_contrato 2027-04-02');
+  perform pg_temp.igual('dice el centro', (select f ->> 'centro' from jsonb_array_elements(r -> 'filas') f where f ->> 'employee_id' = pg_temp.i('11')::text), 'Centro inventado');
   perform pg_temp.igual('a 61 días aún no', pg_temp.de(r, 2), '-');
   perform pg_temp.igual('termina hoy', pg_temp.de(r, 3), 'fin_contrato 2027-02-01');
   perform pg_temp.igual('terminó y sigue', pg_temp.de(r, 4), 'terminado 2027-01-31');
