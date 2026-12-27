@@ -177,7 +177,7 @@ export function PanelDocumento({ documento, otra, alElegir, acepta, textoSoltar,
           <div className="kf-sin-documento">
             <label><input type="checkbox" checked={sinDocumento.marcado} onChange={(e) => sinDocumento.poner(e.target.checked, sinDocumento.motivo)} /> Guardarla sin documento</label>
             {sinDocumento.marcado && (
-              <input aria-label="Por qué no tiene documento" placeholder="Por qué (por ejemplo: «el proveedor no la manda»)" value={sinDocumento.motivo}
+              <textarea rows={2} aria-label="Por qué no tiene documento" placeholder="Por qué (por ejemplo: «el proveedor no la manda»)" value={sinDocumento.motivo}
                 onChange={(e) => sinDocumento.poner(true, e.target.value)} />
             )}
           </div>

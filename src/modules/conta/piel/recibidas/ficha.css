@@ -297,9 +297,10 @@
 @container (max-width: 880px) {
   :root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo { --krp-g: 72px; }
   :root[data-piel='nueva'] .kr.kf-recibida .kr-hd > span:first-child, :root[data-piel='nueva'] .kr.kf-recibida .kr-hd3[data-k='iva'] > span { left: 0; width: 64px; }
-  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-2'] { left: calc(var(--krp-g) + 114px); width: 88px; }
-  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-s1'] { left: calc(var(--krp-g) + 208px); width: 48px; }
-  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-s2'] { left: calc(var(--krp-g) + 262px); right: calc(var(--krp-d) + 278px); }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-1'] { width: 118px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-2'] { left: calc(var(--krp-g) + 124px); width: 88px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-s1'] { left: calc(var(--krp-g) + 218px); width: 48px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-s2'] { left: calc(var(--krp-g) + 272px); right: calc(var(--krp-d) + 278px); }
   :root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f1-s2'] input:not([type='checkbox']):not([type='file']) { padding: 0 5px; font-size: 11.5px; }
   :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-4'] { right: calc(var(--krp-d) + 198px); width: 74px; }
   :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-5'] { right: calc(var(--krp-d) + 94px); width: 98px; }
@@ -351,6 +352,7 @@
 /* «Guardarla sin documento», debajo de la zona de soltar: la casilla pegada a su texto. */
 :root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento { padding: 0 14px; font-family: var(--pl-letra); font-size: 12.5px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento label { justify-content: flex-start; }
+:root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento textarea { min-height: 48px; resize: vertical; padding: 5px 8px; border: 1px solid var(--pl-linea); border-radius: 6px; background: var(--pl-blanco); color: inherit; font: inherit; line-height: 1.35; }
 :root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento input[type='checkbox'] { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--pl-azul); }
 
 /* ── D3 · «De dónde lo he leído»: las marcas sobre el PDF (invisibles hasta que se señalan) y la casilla señalada ────── */
