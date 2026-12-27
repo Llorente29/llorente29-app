@@ -7,6 +7,8 @@ do $$ begin
     if exists (select 1 from cron.job where jobname = 'lab-bajas-al-dia') then perform cron.unschedule('lab-bajas-al-dia'); end if;
   end if;
 end $$;
+drop trigger if exists trg_lab9b_no_pisar on public.lab_contrato;
+drop function if exists public._lab_no_pisar_lo_decidido();
 delete from public.conta_acceso_recurso where tipo = 'rpc' and recurso in
   ('lab_contrato_decidir_datos', 'lab_contrato_prorrogar', 'lab_contrato_indefinido', 'lab_contrato_baja', 'lab_decisiones', 'lab_decision_deshacer');
 drop function if exists public.lab_contrato_decidir_datos(uuid, date), public.lab_contrato_prorrogar(uuid, date, date, text),

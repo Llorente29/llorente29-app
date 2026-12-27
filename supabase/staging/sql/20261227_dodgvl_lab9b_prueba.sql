@@ -184,12 +184,55 @@ begin
   perform pg_temp.igual('ya no sale en vencimientos', (select count(*)::text from jsonb_array_elements(pg_temp.como('e1', 'select public.lab_vencimientos()') -> 'filas') f where f ->> 'employee_id' = pg_temp.i('14')::text), '0');
   -- Como si hubiera llegado el día
   update public.employees set end_date = h - 1 where id = pg_temp.i('14');
-  update public.lab_cambio set despues = despues || jsonb_build_object('fecha_baja', h - 1) where id = (r ->> 'cambio_id')::uuid;
+  update public.lab_cambio set despues = despues || jsonb_build_object('fecha_baja', h - 1, 'ficha_fin', h - 1) where id = (r ->> 'cambio_id')::uuid;
   update public.lab_contrato set fecha_baja = h - 1 where id = pg_temp.i('401');
   perform pg_temp.igual('la tarea diaria la apaga', public.lab_bajas_al_dia()::text, '1');
   r := pg_temp.como('e1', format('select public.lab_contrato_baja(%L, %L, %L, %L)', pg_temp.i('501'), h + 5, h + 5, 'fin_contrato'));
   perform pg_temp.igual('con otro contrato, la ficha sigue', concat_ws(' ', r ->> 'ficha_cerrada', (select concat_ws(' ', active, coalesce(end_date::text, '-')) from public.employees where id = pg_temp.i('15'))), 'false t -');
   perform pg_temp.igual('ni accesos nuevos ni cuotas tocadas', concat_ws(' ', (select count(*) from public.user_profiles), (select count(*) from public.conta_linea)), (select concat_ws(' ', perfiles, lineas) from antes));
+end $$;
+
+-- ── Lo que encontró la revisión ──
+do $$
+declare r jsonb; r2 jsonb; h date := pg_temp.hoy(); v uuid;
+begin
+  perform pg_temp.persona(7, 'c1', '402', h - 60, h + 10);
+  perform pg_temp.persona(8, 'c1', '402', h - 60, h - 2);
+  perform pg_temp.persona(9, 'c1', '402', h - 60, h + 30);
+  perform pg_temp.persona(9, 'c1', '402', h - 30, h + 40, '2');
+  -- Una traída de Cegid con lo de antes no pisa lo decidido
+  perform pg_temp.como('e2', format('select public.lab_contrato_indefinido(%L, %L, %L, %L)', pg_temp.i('701'), h + 10, h + 11, '189'));
+  update public.lab_contrato set clave = '402', fecha_fin_prevista = h + 10 where id = pg_temp.i('701');
+  perform pg_temp.igual('indefinido: Cegid no lo devuelve a temporal', (select concat_ws(' ', clave, coalesce(fecha_fin_prevista::text, 'sin fin')) from public.lab_contrato where id = pg_temp.i('701')), '189 sin fin');
+  r := pg_temp.como('e2', format('select public.lab_contrato_prorrogar(%L, %L, %L)', pg_temp.i('801'), h - 2, h + 50));
+  update public.lab_contrato set fecha_fin_prevista = h - 2, fecha_baja = h - 2 where id = pg_temp.i('801');
+  perform pg_temp.igual('prorrogado: Cegid no lo cierra', (select concat_ws(' ', fecha_fin_prevista, coalesce(fecha_baja::text, 'abierto')) from public.lab_contrato where id = pg_temp.i('801')), concat_ws(' ', h + 50, 'abierto'));
+  update public.lab_contrato set fecha_fin_prevista = h + 90 where id = pg_temp.i('801');
+  perform pg_temp.igual('un fin más nuevo de Cegid sí entra', (select fecha_fin_prevista::text from public.lab_contrato where id = pg_temp.i('801')), (h + 90)::text);
+  -- Baja antes de la transformación
+  r := pg_temp.como('e2', format('select public.lab_contrato_baja(%L, null, %L, %L)', pg_temp.i('701'), h + 5, 'despido'));
+  perform pg_temp.igual('baja antes de pasar a indefinido: no', r ->> 'ok', 'false');
+  -- Dos contratos: la ficha se va con la última fecha
+  perform pg_temp.como('e2', format('select public.lab_contrato_baja(%L, %L, %L, %L)', pg_temp.i('901'), h + 30, h + 5, 'fin_contrato'));
+  r := pg_temp.como('e2', format('select public.lab_contrato_baja(%L, %L, %L, %L)', pg_temp.i('902'), h + 40, h - 1, 'fin_contrato'));
+  perform pg_temp.igual('manda la baja más tardía', (select concat_ws(' ', active, end_date) from public.employees where id = pg_temp.i('19')), concat_ws(' ', true, h + 5));
+  -- Deshacer dos seguidas
+  perform pg_temp.como('e2', format('select public.lab_decision_deshacer(%L)', r ->> 'cambio_id'));
+  r2 := pg_temp.como('e2', format('select public.lab_decision_deshacer(%L)', (select id from public.lab_cambio where registro_id = pg_temp.i('901') and campo = 'baja')));
+  perform pg_temp.igual('tras deshacer una, la anterior también se deshace', r2 ->> 'ok', 'true');
+  -- Ficha ya de baja: no se enciende
+  update public.employees set active = false, end_date = h - 10 where id = pg_temp.i('19');
+  perform pg_temp.como('e2', format('select public.lab_contrato_baja(%L, %L, %L, %L)', pg_temp.i('901'), h + 30, h + 3, 'fin_contrato'));
+  perform pg_temp.como('e2', format('select public.lab_contrato_baja(%L, %L, %L, %L)', pg_temp.i('902'), h + 40, h + 3, 'fin_contrato'));
+  perform pg_temp.igual('una ficha de baja no se vuelve a encender', (select concat_ws(' ', active, end_date) from public.employees where id = pg_temp.i('19')), concat_ws(' ', false, h - 10));
+  -- La tarea diaria no apaga a quien tiene otro contrato
+  update public.employees set active = true, end_date = h - 1 where id = pg_temp.i('19');
+  update public.lab_cambio set despues = despues || jsonb_build_object('ficha_fin', h - 1) where employee_id = pg_temp.i('19') and campo = 'baja';
+  update public.lab_contrato set fecha_baja = null where id = pg_temp.i('902');
+  perform pg_temp.igual('con otro contrato abierto no se apaga', public.lab_bajas_al_dia()::text, '0');
+  update public.company set is_active = false where id = pg_temp.i('c1');
+  perform pg_temp.falla('e1', format('select public.lab_contrato_baja(%L, %L, %L, %L)', pg_temp.i('902'), h + 40, h, 'otro'), 'EMPRESA_INACTIVA');
+  update public.company set is_active = true where id = pg_temp.i('c1');
 end $$;
 
 \i supabase/vuelta-atras/20261227T1800_dodgvl_lab9b_decidir.down.sql

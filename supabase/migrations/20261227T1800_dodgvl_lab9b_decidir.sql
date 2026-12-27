@@ -1,4 +1,5 @@
 -- cambia: _nom_personas · prueba: supabase/staging/sql/20261227_dodgvl_lab9b_prueba.sql
+-- cambia: lab_contrato · prueba: supabase/staging/sql/20261227_dodgvl_lab9b_prueba.sql
 --
 -- LAB9b · LABORAL · decidir un vencimiento: prorrogar, pasar a indefinido, dar de baja, y deshacerlo
 -- (spec: /mnt/project-files/laboral/ALT_LAB9_especificacion.md). Aquí va la base; la pantalla, después.
@@ -46,6 +47,10 @@ begin
   if k.id is null or not public._lab_alta_puede(k.employee_id, p_nivel)
      or not exists (select 1 from public.accounts a where a.id = v_acc and a.product_brand is not null) then
     raise exception 'NO_AUTORIZADO' using errcode = '42501';
+  end if;
+  -- Una empresa inactiva se mira y no se cambia (como el alta).
+  if p_nivel >= 2 and exists (select 1 from public.employees e join public.company c on c.id = e.company_id where e.id = k.employee_id and c.is_active is not true) then
+    raise exception 'EMPRESA_INACTIVA' using errcode = '22023', hint = 'Esa empresa no está activa en Sumied.';
   end if;
   return k;
 end $$;
@@ -116,7 +121,9 @@ begin
     v_avisos := v_avisos || 'Este contrato ya tenía una prórroga.'::text;
   end if;
   if k.fecha_fin_prevista < v_hoy then v_avisos := v_avisos || format('El contrato había terminado el %s: la prórroga queda apuntada después.', to_char(k.fecha_fin_prevista, 'DD/MM/YYYY')); end if;
+  perform set_config('lab.decidiendo', '1', true);
   update public.lab_contrato set fecha_fin_prevista = p_fin, updated_at = now() where id = k.id;
+  perform set_config('lab.decidiendo', '', true);
   insert into public.lab_cambio (account_id, employee_id, tabla, registro_id, campo, antes, despues, fecha_efecto, motivo, quien, cuando)
   values (k.account_id, k.employee_id, 'lab_contrato', k.id, 'prorroga', jsonb_build_object('fin', k.fecha_fin_prevista), jsonb_build_object('fin', p_fin),
           k.fecha_fin_prevista + 1, v_nota, auth.uid(), clock_timestamp())
@@ -152,8 +159,10 @@ begin
   if (v_jornada = 'parcial' and p_clave !~ '^2') or (v_jornada = 'completa' and p_clave !~ '^1') then
     v_avisos := v_avisos || format('La clave %s no cuadra con su jornada %s.', p_clave, v_jornada);
   end if;
+  perform set_config('lab.decidiendo', '1', true);
   update public.lab_contrato set clave = p_clave, clave_anterior = k.clave, clave_desde = p_fecha, fecha_fin_prevista = null,
          antiguedad_reconocida = coalesce(k.antiguedad_reconocida, k.fecha_alta), updated_at = now() where id = k.id;
+  perform set_config('lab.decidiendo', '', true);
   -- Condición nueva dentro del mismo contrato, copia de la que regía.
   if cc.id is not null and cc.vigente_desde < p_fecha then
     v_nueva := gen_random_uuid();
@@ -177,7 +186,7 @@ language plpgsql security definer set search_path = public as $$
 declare
   v_hoy date := (now() at time zone 'Europe/Madrid')::date;
   k public.lab_contrato := public._lab_contrato_para_decidir(p_contrato, 2);
-  e public.employees; v_cambio uuid; v_avisos text[] := '{}'; v_otros int; v_texto text; v_tipo text; v_plazo numeric;
+  e public.employees; v_cambio uuid; v_avisos text[] := '{}'; v_otros int; v_texto text; v_tipo text; v_plazo numeric; v_ficha_fin date;
   v_nota text := nullif(btrim(left(coalesce(p_nota, ''), 500)), '');
 begin
   if k.fecha_baja is not null or k.fecha_fin_prevista is distinct from p_fin_actual then raise exception 'VENCIMIENTO_CAMBIADO' using errcode = '40001'; end if;
@@ -187,13 +196,21 @@ begin
   if p_fecha is null or p_fecha < coalesce(k.fecha_alta, p_fecha) or p_fecha > v_hoy + 366 then
     return jsonb_build_object('ok', false, 'mensaje', 'El último día tiene que ser el del alta o posterior, y a como mucho un año de hoy.');
   end if;
+  if k.clave_desde > p_fecha then
+    return jsonb_build_object('ok', false, 'mensaje', format('El contrato pasa a indefinido el %s: deshaz antes esa transformación.', to_char(k.clave_desde, 'DD/MM/YYYY')));
+  end if;
   v_tipo := case p_motivo when 'no_supera_prueba' then 'otro' else p_motivo end;
   select * into e from public.employees where id = k.employee_id for update;
   select count(*) into v_otros from public.lab_contrato x where x.employee_id = e.id and x.id <> k.id and x.fecha_baja is null;
+  perform set_config('lab.decidiendo', '1', true);
   update public.lab_contrato set fecha_baja = p_fecha, motivo_baja = v_texto, updated_at = now() where id = k.id;
+  perform set_config('lab.decidiendo', '', true);
   if v_otros = 0 then
-    -- Con fecha futura sigue de alta hasta ese día; lo apaga lab_bajas_al_dia.
-    update public.employees set end_date = p_fecha, termination_type = v_tipo, termination_reason = coalesce(v_nota, v_texto), active = (p_fecha >= v_hoy)
+    -- La ficha se va con la última baja de sus contratos. Con fecha futura sigue de alta hasta ese día (lo apaga lab_bajas_al_dia);
+    -- una ficha que ya estaba de baja no se vuelve a encender ni se le cambia su fecha.
+    v_ficha_fin := case when not e.active and e.end_date is not null then e.end_date
+                        else (select max(x.fecha_baja) from public.lab_contrato x where x.employee_id = e.id) end;
+    update public.employees set end_date = v_ficha_fin, termination_type = v_tipo, termination_reason = coalesce(v_nota, v_texto), active = e.active and v_ficha_fin >= v_hoy
      where id = e.id;
   else
     v_avisos := v_avisos || 'Tiene otro contrato abierto: su ficha sigue de alta.'::text;
@@ -202,7 +219,7 @@ begin
   values (k.account_id, k.employee_id, 'lab_contrato', k.id, 'baja',
           jsonb_build_object('motivo_baja', k.motivo_baja, 'ficha', case when v_otros = 0 then jsonb_build_object('active', e.active, 'end_date', e.end_date,
                              'termination_type', e.termination_type, 'termination_reason', e.termination_reason) end),
-          jsonb_build_object('fecha_baja', p_fecha, 'motivo', p_motivo), p_fecha, coalesce(v_nota, v_texto), auth.uid(), clock_timestamp())
+          jsonb_build_object('fecha_baja', p_fecha, 'motivo', p_motivo, 'ficha_fin', v_ficha_fin), p_fecha, coalesce(v_nota, v_texto), auth.uid(), clock_timestamp())
   returning id into v_cambio;
   v_plazo := public._lab_regla_valor('baja_ss_plazo_dias_naturales', '{}'::jsonb, greatest(v_hoy, p_fecha));
   return jsonb_build_object('ok', true, 'cambio_id', v_cambio, 'fecha', p_fecha, 'ficha_cerrada', v_otros = 0,
@@ -218,13 +235,17 @@ language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from public.lab_cambio c join public.lab_contrato k on k.id = c.registro_id and k.account_id = c.account_id
      where c.id = p_cambio and c.campo in ('prorroga', 'indefinido', 'baja')
-       and not exists (select 1 from public.lab_cambio d where d.account_id = c.account_id and d.employee_id = c.employee_id and d.id <> c.id and d.cuando > c.cuando)
+       -- Ni las líneas de «deshecho» ni lo que ya se deshizo cuentan como cambio posterior.
+       and not exists (select 1 from public.lab_cambio d where d.account_id = c.account_id and d.employee_id = c.employee_id and d.id <> c.id and d.cuando > c.cuando
+                        and d.campo is distinct from 'deshecho'
+                        and not exists (select 1 from public.lab_cambio z where z.account_id = d.account_id and z.campo = 'deshecho' and z.registro_id = d.id))
+       and not exists (select 1 from public.lab_cambio z where z.account_id = c.account_id and z.campo = 'deshecho' and z.registro_id = c.id)
        and case c.campo
              when 'prorroga' then k.fecha_baja is null and k.fecha_fin_prevista = (c.despues ->> 'fin')::date
              when 'indefinido' then k.fecha_baja is null and k.fecha_fin_prevista is null and k.clave = c.despues ->> 'clave'
                and not exists (select 1 from public.lab_contrato_condicion x where x.contrato_id = k.id and x.vigente_desde > c.fecha_efecto)
              else k.fecha_baja = (c.despues ->> 'fecha_baja')::date
-               and (c.antes -> 'ficha' = 'null'::jsonb or exists (select 1 from public.employees e where e.id = c.employee_id and e.end_date = k.fecha_baja))
+               and (c.antes -> 'ficha' = 'null'::jsonb or exists (select 1 from public.employees e where e.id = c.employee_id and e.end_date = (c.despues ->> 'ficha_fin')::date))
            end)
 $$;
 
@@ -261,6 +282,7 @@ begin
   if not public._lab_decision_deshacible(c.id) then
     return jsonb_build_object('ok', false, 'mensaje', 'Ya no se puede deshacer: después se ha cambiado algo de esta persona.');
   end if;
+  perform set_config('lab.decidiendo', '1', true);
   if c.campo = 'prorroga' then
     update public.lab_contrato set fecha_fin_prevista = (c.antes ->> 'fin')::date, updated_at = now() where id = k.id;
   elsif c.campo = 'indefinido' then
@@ -280,6 +302,7 @@ begin
   end if;
   insert into public.lab_cambio (account_id, employee_id, tabla, registro_id, campo, antes, despues, fecha_efecto, motivo, quien, cuando)
   values (c.account_id, c.employee_id, 'lab_cambio', c.id, 'deshecho', c.despues, c.antes, c.fecha_efecto, 'Deshecho', auth.uid(), clock_timestamp());
+  perform set_config('lab.decidiendo', '', true);
   return jsonb_build_object('ok', true, 'que', c.campo);
 end $$;
 
@@ -290,8 +313,10 @@ declare n integer;
 begin
   update public.employees e set active = false
    where e.active and e.end_date < (now() at time zone 'Europe/Madrid')::date
+     -- Si mientras tanto le ha entrado otro contrato, sigue de alta.
+     and not exists (select 1 from public.lab_contrato k where k.employee_id = e.id and (k.fecha_baja is null or k.fecha_baja >= (now() at time zone 'Europe/Madrid')::date))
      and exists (select 1 from public.lab_cambio c where c.employee_id = e.id and c.account_id = e.account_id and c.campo = 'baja'
-                  and (c.despues ->> 'fecha_baja')::date = e.end_date
+                  and (c.despues ->> 'ficha_fin')::date = e.end_date
                   and not exists (select 1 from public.lab_cambio d where d.account_id = c.account_id and d.campo = 'deshecho' and d.registro_id = c.id));
   get diagnostics n = row_count;
   return n;
@@ -323,7 +348,37 @@ do $$ begin
   end if;
 end $$;
 
--- ═════════════════════════ 9 · El cálculo del mes, con la clave de cada momento ═════════════════════════
+-- ═════════════════════════ 9 · Una traída de Cegid no pisa lo decidido aquí ═════════════════════════
+-- Volver a volcar un paquete o un listado antiguo trae las fechas y la clave de antes de decidir. Esos valores, y solo esos, no entran.
+create or replace function public._lab_no_pisar_lo_decidido() returns trigger
+language plpgsql security definer set search_path = public as $$
+declare a jsonb;
+begin
+  if coalesce(current_setting('lab.decidiendo', true), '') = '1' then return new; end if;
+  -- Indefinido decidido aquí: ni vuelve la clave de antes ni se le pone fecha de fin.
+  select c.antes into a from public.lab_cambio c where c.account_id = old.account_id and c.registro_id = old.id and c.campo = 'indefinido' and old.clave_desde = c.fecha_efecto
+     and not exists (select 1 from public.lab_cambio z where z.account_id = c.account_id and z.campo = 'deshecho' and z.registro_id = c.id)
+   order by c.cuando desc limit 1;
+  if found then
+    if new.clave is not distinct from a ->> 'clave' then new.clave := old.clave; end if;
+    if new.clave is not distinct from old.clave then new.fecha_fin_prevista := null; end if;
+    if new.fecha_baja = (a ->> 'fin')::date and old.fecha_baja is null then new.fecha_baja := null; new.motivo_baja := old.motivo_baja; end if;
+  end if;
+  -- Prórroga decidida aquí: ni vuelve el fin de antes ni se cierra el contrato en él.
+  for a in select c.antes from public.lab_cambio c where c.account_id = old.account_id and c.registro_id = old.id and c.campo = 'prorroga'
+              and not exists (select 1 from public.lab_cambio z where z.account_id = c.account_id and z.campo = 'deshecho' and z.registro_id = c.id)
+  loop
+    if new.fecha_fin_prevista = (a ->> 'fin')::date then new.fecha_fin_prevista := old.fecha_fin_prevista; end if;
+    if new.fecha_baja = (a ->> 'fin')::date and old.fecha_baja is null then new.fecha_baja := null; new.motivo_baja := old.motivo_baja; end if;
+  end loop;
+  return new;
+end $$;
+revoke all on function public._lab_no_pisar_lo_decidido() from public, anon, authenticated;
+drop trigger if exists trg_lab9b_no_pisar on public.lab_contrato;
+create trigger trg_lab9b_no_pisar before update of clave, fecha_fin_prevista, fecha_baja on public.lab_contrato
+  for each row execute function public._lab_no_pisar_lo_decidido();
+
+-- ═════════════════════════ 10 · El cálculo del mes, con la clave de cada momento ═════════════════════════
 select public._respaldar_funcion('public._nom_personas(uuid,uuid,int,int,uuid[])', '20261227T1800_dodgvl_lab9b_decidir');
 
 create or replace function public._nom_personas(p_account uuid, p_company uuid, p_anio int, p_mes int, p_personas uuid[] default null)
