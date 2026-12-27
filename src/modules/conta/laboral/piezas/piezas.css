@@ -44,7 +44,7 @@
 }
 @supports (color: oklch(from red l c h)) {
   .cx .lab-pantalla {
-    --lab-banda: oklch(from color-mix(in srgb, var(--lab-marca) 80%, white) min(l, 0.47) c h);
+    --lab-banda: oklch(from var(--lab-marca) 0.47 min(calc(c * 1.55), 0.15) h);
     --lab-trazo: oklch(from var(--lab-banda) calc(l + 0.05) c h);
   }
 }

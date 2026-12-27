@@ -16,6 +16,7 @@ import {
   ambarMarcables, calcular, codigosALeer, diasDesde, fraseDelResumen, loQueHaceFalta, NOMBRE_SITUACION, preseleccion, resumen, separarCodigos, textoDeActividad, textoDeAnadir, textoDeLectura,
   type Estado, type FilaAutonomo, type FilaCalculada, type SituacionMarcable,
 } from '@/modules/conta/despacho/semaforo'
+import { PorConfirmarSeccion } from '@/modules/conta/despacho/PorConfirmarSeccion'
 import { AltaBloque } from '@/modules/conta/despacho/AltaBloque'
 import './semaforo.css'
 
@@ -43,7 +44,8 @@ export default function SemaforoPage() {
   const empresas = useQuery({ queryKey: ['sem-empresas', cuenta], queryFn: () => api.leerEmpresasConCodigo(cuenta!), enabled: !!cuenta })
   const nombres = useQuery({ queryKey: ['sem-nombres', cuenta], queryFn: () => api.leerNombres(cuenta!), enabled: !!cuenta })
   const conexion = useQuery({ queryKey: ['sem-conexion', cuenta], queryFn: () => api.hayConexionErp10(cuenta!), enabled: !!cuenta })
-  const recargar = () => Promise.all(['sem-lista', 'sem-marcas', 'sem-empresas'].map((k) => qc.invalidateQueries({ queryKey: [k, cuenta] })))
+  const fichas = useQuery({ queryKey: ['sem-fichas', cuenta], queryFn: () => api.leerFichasImpuestos(cuenta!), enabled: !!cuenta })
+  const recargar = () => Promise.all(['sem-lista', 'sem-marcas', 'sem-empresas', 'sem-fichas'].map((k) => qc.invalidateQueries({ queryKey: [k, cuenta] })))
 
   const quien = (id: string | null) => (id && nombres.data?.[id]) || 'una persona del despacho'
   const calc = useMemo(
@@ -140,6 +142,11 @@ export default function SemaforoPage() {
       <p className="s-sem-resumen" data-testid="sem-resumen">
         {fraseDelResumen(res)}
       </p>
+
+      {fichas.isError && <p className="s-sem-aviso" data-tono="mal" role="alert">{msg(fichas.error)}</p>}
+      {lista.data && fichas.data && empresas.data && (
+        <PorConfirmarSeccion filas={lista.data} fichas={fichas.data} empresaDeCodigo={empresas.data.empresaDeCodigo} marcas={marcas.data ?? []} hoy={hoy} quien={quien} alAbrir={setAbierto} />
+      )}
 
       <div className="s-sem-barra">
         <button type="button" className={clasesBoton({ variante: 'principal' })} onClick={() => { setPegar(true); setAviso(null) }}>Añadir códigos</button>

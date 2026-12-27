@@ -6,6 +6,7 @@
 --   2. En estimación: las dos guardadas salen «apuntada» y la otra sigue «para mirar».
 --   3. En plan general: como antes, las tres esperan.
 --   4. La vuelta atrás deja la función como estaba.
+-- Si la migración ya está puesta (al fusionar, staging la aplica antes que esta prueba), se empieza por su vuelta atrás.
 -- Nombra lo que toca, para el analizador: conta_documentos_recibidos.
 \set ON_ERROR_STOP 1
 begin;
@@ -15,6 +16,12 @@ do $$ begin
   end if;
 end $$;
 set local statement_timeout = '180s';
+
+select position('AUT2' in pg_get_functiondef('public.conta_documentos_recibidos(uuid,date,date)'::regprocedure)) > 0
+    or position('_conta_303_estimacion' in pg_get_functiondef('public.conta_documentos_recibidos(uuid,date,date)'::regprocedure)) > 0 as ya_puesta \gset
+\if :ya_puesta
+\i supabase/vuelta-atras/20261227T0720_uas3jt_aut2_guardada_en_el_libro.down.sql
+\endif
 
 create temp table _p (clave text primary key, v text) on commit drop;
 grant select on _p to authenticated;

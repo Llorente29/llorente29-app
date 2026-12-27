@@ -1,13 +1,105 @@
-/* ALT1b · «Dar de alta»: el formulario y su resumen fijo. Todo dentro de .cx (sistema de diseño). */
-.cx .l-alta { display: grid; gap: var(--s-4); grid-template-columns: minmax(0, 1fr); align-items: start; }
-.cx .l-alta-bloques { display: grid; gap: var(--s-4); }
-.cx .l-alta-rejilla { display: grid; gap: var(--s-3); grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); padding: 0 var(--s-6) var(--s-6); }
-.cx .l-alta-ancho { grid-column: 1 / -1; }
-.cx .l-alta-resumen { position: static; }
-.cx .l-alta-resumen ul { margin: 0; padding: 0 var(--s-6) var(--s-4) calc(var(--s-6) + var(--s-4)); display: grid; gap: var(--s-1); color: var(--s-tinta); }
-.cx .l-alta-resumen p { margin: 0; padding: 0 var(--s-6) var(--s-3); }
-.cx .l-alta-resumen .l-alta-acciones { padding: 0 var(--s-6) var(--s-6); display: grid; gap: var(--s-2); }
-@media (min-width: 1000px) {
-  .cx .l-alta { grid-template-columns: minmax(0, 1fr) 340px; }
-  .cx .l-alta-resumen { position: sticky; top: var(--s-4); }
+/* «Dar de alta» con el aspecto aprobado el 27/12: las piezas comunes son de ../piezas; aquí solo lo de esta pantalla. */
+.cx .alta-rejilla-pantalla { display: grid; grid-template-columns: minmax(0, 1fr) 348px; gap: 22px; align-items: start; }
+.cx .alta-izq { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.cx .alta-g2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.cx .alta-g3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; align-items: start; }
+.cx .lab-pantalla .s-campo-etiqueta { font-weight: 600; font-size: 14px; color: var(--lab-tinta); }
+.cx .lab-pantalla .s-control { min-height: 46px; border-width: 1.5px; font-size: 15.5px; font-weight: 500; }
+.cx .lab-pantalla .alta-casilla { display: flex; align-items: center; gap: 8px; min-height: 46px; font-weight: 600; font-size: 14px; align-self: end; }
+.cx .alta-casilla input { width: 20px; height: 20px; accent-color: var(--lab-banda); }
+.cx .alta-nota { display: flex; align-items: flex-start; gap: 10px; margin: 0; font-size: 13.5px; color: var(--lab-gris); }
+.cx .alta-nota svg { flex: none; }
+.cx .alta-ya { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding: 12px 16px; border-radius: 14px; background: var(--lab-sol-suave); }
+.cx .alta-ya span { flex: 1; min-width: 200px; }
+.cx .alta-ya svg { flex: none; }
+.cx .alta-familiar { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--lab-raya); }
+
+.cx .alta-jornada { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 24px; padding: 16px 18px; border-radius: 16px; background: var(--lab-suave); }
+.cx .alta-jornada .s-campo { width: 160px; }
+.cx .alta-horas { margin: 0; padding-bottom: 8px; color: var(--lab-gris); }
+.cx .alta-horas b { display: block; font-size: 18px; color: var(--lab-tinta); }
+.cx .alta-semana { display: flex; gap: 7px; margin-left: auto; }
+.cx .alta-semana div { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--lab-gris); }
+.cx .alta-semana u { display: flex; align-items: flex-end; width: 26px; height: 46px; overflow: hidden; border-radius: 7px; background: #DCE7E1; }
+.cx .alta-semana s { display: block; width: 100%; background: var(--lab-banda); transition: height .25s; }
+
+.cx .alta-pestanas-bloque { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.cx .alta-pestanas-bloque button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; padding: 14px; border: 0; border-radius: 16px; background: var(--lab-suave); text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.cx .alta-pestanas-bloque button:hover { background: #E9F2ED; }
+.cx .alta-pestanas-bloque svg { margin-bottom: 8px; color: var(--lab-banda); }
+.cx .alta-pestanas-bloque small { font-size: 13px; font-weight: 600; color: #6D4700; }
+.cx .alta-pestanas-bloque button[data-ok] small { color: #14603C; }
+.cx .alta-pestanas-bloque button[aria-expanded='true'] { background: var(--lab-marca); color: #fff; }
+.cx .alta-pestanas-bloque button[aria-expanded='true'] svg { color: var(--lab-sol); }
+.cx .alta-pestanas-bloque button[aria-expanded='true'] small { color: #FCE7A6; }
+.cx .alta-panel { display: flex; flex-direction: column; gap: 18px; padding-top: 4px; }
+
+/* La tarjeta de la persona (la acreditación). */
+.cx .alta-cred { position: sticky; top: 12px; margin-top: -100px; overflow: hidden; border-radius: 24px; background: #fff; box-shadow: 0 2px 4px rgba(11, 61, 46, .08), 0 18px 44px rgba(11, 61, 46, .16); }
+.cx .alta-cred-cab { margin: 0; padding: 14px 22px 46px; text-align: center; font-weight: 700; font-size: 14px; background: var(--lab-sol); color: var(--lab-marca); }
+.cx .alta-cred-cab i { display: block; width: 58px; height: 10px; margin: 0 auto 10px; border-radius: 9px; background: var(--lab-banda); }
+.cx .alta-cred-cuerpo { padding: 0 22px 22px; display: flex; flex-direction: column; }
+.cx .alta-cred .lab-av { align-self: center; margin-top: -46px; }
+.cx .alta-cred h2 { margin: 8px 0 0; text-align: center; font-size: 22px; font-weight: 700; line-height: 1.15; letter-spacing: -.015em; color: var(--lab-tinta); overflow-wrap: anywhere; }
+.cx .alta-cred-nif { margin: 0; text-align: center; font-size: 13.5px; color: var(--lab-gris); }
+.cx .alta-cred-datos { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 14px; margin: 16px 0; }
+.cx .alta-cred-datos dt { font-size: 13px; color: var(--lab-gris); }
+.cx .alta-cred-datos dd { margin: 0; font-weight: 700; font-size: 15px; overflow-wrap: anywhere; }
+.cx .alta-cred-datos dd.alta-peq { font-weight: 400; font-size: 13px; color: var(--lab-gris); }
+.cx .lab-pantalla .alta-dar { min-height: 54px; font-size: 17px; font-weight: 650; border-color: var(--lab-sol); background: var(--lab-sol); color: var(--lab-marca); }
+.cx .lab-pantalla .alta-dar:hover { background: #FFD24A; border-color: #FFD24A; color: var(--lab-marca); }
+.cx .alta-tramites-caja { margin-top: 20px; padding-top: 14px; border-top: 2px dashed var(--lab-borde); }
+.cx .alta-tramites-titulo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 4px; }
+.cx .alta-tramites-titulo span { font-size: 13.5px; color: var(--lab-gris); }
+.cx .alta-tramites { list-style: none; margin: 0; padding: 0; }
+.cx .alta-tramites li { display: flex; align-items: flex-start; gap: 10px; padding: 5px 0; font-size: 14px; line-height: 1.35; }
+.cx .alta-tramites li > div { flex: 1; min-width: 0; }
+.cx .alta-tramites small { display: block; font-size: 12.5px; color: var(--lab-gris); }
+.cx .alta-puntos { display: flex; gap: 4px; padding-top: 5px; }
+.cx .alta-puntos i { width: 9px; height: 9px; border-radius: 50%; border: 1.5px solid #7C958A; background: #fff; }
+.cx .alta-puntos i[data-si] { border-color: var(--lab-banda); background: var(--lab-banda); }
+.cx .alta-cred-pie { margin: 14px 0 0; font-size: 13.5px; color: var(--lab-gris); }
+
+/* Lo de después de guardar. */
+.cx .lab-banda .alta-bien { display: grid; place-items: center; width: 74px; height: 74px; margin-bottom: 16px; border-radius: 50%; background: var(--lab-sol); color: var(--lab-marca); }
+.cx .alta-siguiente { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+.cx .alta-siguiente > div { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 20px; border-radius: 18px; background: var(--lab-suave); }
+.cx .alta-siguiente > div[data-tono='sol'] { background: var(--lab-sol-suave); }
+.cx .alta-siguiente svg { color: var(--lab-banda); }
+.cx .alta-siguiente b { font-size: 17px; }
+.cx .alta-siguiente > div > span { color: var(--lab-gris); }
+.cx .alta-siguiente > div > button { margin-top: auto; max-width: 100%; height: auto; white-space: normal; }
+.cx .alta-avisos { padding: 14px 16px; border-radius: 16px; background: var(--lab-sol-suave); }
+.cx .alta-avisos ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.cx .alta-avisos li { display: flex; align-items: flex-start; gap: 10px; }
+.cx .alta-avisos li svg { flex: none; }
+.cx .alta-avisos p { margin: 8px 0 0; font-size: 13.5px; color: var(--lab-gris); }
+.cx .alta-falta-lista { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.cx .lab-caja.alta-sin-cambios { flex-direction: row; align-items: flex-start; }
+.cx .alta-sin-cambios p { margin: 2px 0 0; color: var(--lab-gris); }
+.cx .alta-sin-cambios svg { flex: none; }
+
+/* El botón fijo abajo, solo en móvil. */
+.cx .alta-barra-movil { display: none; }
+
+@container (max-width: 1180px) {
+  .cx .alta-rejilla-pantalla { grid-template-columns: minmax(0, 1fr) 300px; }
+  .cx .alta-pestanas-bloque { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .cx .alta-g3 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container (max-width: 940px) {
+  .cx .alta-rejilla-pantalla { grid-template-columns: minmax(0, 1fr); }
+  .cx [data-prueba='alta-hecha'] .alta-cred { order: -1; }
+  .cx .alta-cred { position: static; margin-top: 0; }
+  .cx .alta-pestanas-bloque { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+}
+@container (max-width: 760px) {
+  .cx .alta-pestanas-bloque { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cx .alta-g2, .cx .alta-g3, .cx .alta-familiar, .cx .alta-siguiente { grid-template-columns: minmax(0, 1fr); }
+  .cx .alta-semana { margin-left: 0; }
+  .cx .alta-jornada > div:first-child { width: 100%; }
+  .cx .alta-barra-movil { display: flex; position: sticky; bottom: 0; z-index: 3; align-items: center; gap: 12px; padding: 10px 14px; margin-top: auto; background: #fff; border-top: 1px solid var(--lab-raya); box-shadow: 0 -8px 24px rgba(11, 61, 46, .12); }
+  .cx .alta-barra-movil > div { flex: 1; min-width: 0; line-height: 1.25; }
+  .cx .alta-barra-movil span { display: block; font-size: 13.5px; color: var(--lab-gris); }
+  .cx .lab-pantalla .alta-barra-movil .alta-dar { min-height: 46px; font-size: 15px; }
 }
