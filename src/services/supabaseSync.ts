@@ -45,6 +45,7 @@ interface LocationRow {
   hours_balance_sync_with_gestoria: boolean | null
   clock_radius_m: number | null
   clock_geofence_mode: string | null
+  company_id?: string | null // LSE1c
   // NOTA: account_id e is_billable existen en BBDD pero NO se exponen al cliente.
   // - account_id: scope server-side, el cliente no debe verlo en el tipo Location.
   // - is_billable: deuda apuntada para módulo Reportes (ver CONTEXTO §11).
@@ -63,6 +64,7 @@ function rowToLocation(r: LocationRow): Location {
     hoursBalanceSyncWithGestoria: r.hours_balance_sync_with_gestoria ?? true,
     clockRadiusM: r.clock_radius_m ?? 200,
     clockGeofenceMode: (r.clock_geofence_mode === 'warn' ? 'warn' : 'block'),
+    companyId: r.company_id ?? null,
   }
 }
 
@@ -87,7 +89,9 @@ function locationToRow(accountId: string, l: Location): LocationInsert {
     clock_radius_m: l.clockRadiusM ?? 200,
     clock_geofence_mode: l.clockGeofenceMode ?? 'block',
     // is_billable: omitido → toma DEFAULT true de BBDD.
-  }
+    // LSE1c: solo si la sabemos; sin mandarla, la base conserva la que tenga (o pone la única).
+    ...(l.companyId ? { company_id: l.companyId } : {}),
+  } as LocationInsert
 }
 
 /**
@@ -116,6 +120,14 @@ export async function upsertLocation(accountId: string, l: Location): Promise<Lo
   const row = locationToRow(accountId, l)
   const { data, error } = await supabase.from('locations').upsert(row).select().single()
   if (error) { console.error('Supabase upsertLocation:', error); return null }
+  return rowToLocation(data as LocationRow)
+}
+
+/** LSE1c · Como upsertLocation, pero si la base no lo guarda lo dice (para confirmar o fallar en pantalla). */
+export async function guardarCentroOFallar(accountId: string | null, l: Location): Promise<Location> {
+  if (!supabase || !accountId) throw new Error('sin conexión con la base.')
+  const { data, error } = await supabase.from('locations').upsert(locationToRow(accountId, l)).select().single()
+  if (error) throw new Error(error.message)
   return rowToLocation(data as LocationRow)
 }
 
@@ -293,22 +305,29 @@ export async function fetchEmployees(accountId: string | null): Promise<Employee
   if (!supabase) return null
   if (!accountId) return []
 
+  // LSE1c: en una cuenta con marca (Sumied) una persona puede quedarse sin centro (al cambiarle la
+  // empresa): se lee por cuenta, o desaparecería. En Folvy, por locales, como siempre.
+  const { data: cuenta, error: cuentaErr } = await supabase.from('accounts').select('product_brand').eq('id', accountId).maybeSingle()
+  if (cuentaErr) { console.error('Supabase fetchEmployees (accounts):', cuentaErr); return null }
+  const porCuenta = !!(cuenta as { product_brand: string | null } | null)?.product_brand
+
   // Query 1: ids de locations de la cuenta
-  const { data: locs, error: locErr } = await supabase
-    .from('locations')
-    .select('id')
-    .eq('account_id', accountId)
-  if (locErr) { console.error('Supabase fetchEmployees (locations):', locErr); return null }
-  const locationIds = (locs ?? []).map(l => l.id)
-  if (locationIds.length === 0) return []
+  let locationIds: string[] = []
+  if (!porCuenta) {
+    const { data: locs, error: locErr } = await supabase
+      .from('locations')
+      .select('id')
+      .eq('account_id', accountId)
+    if (locErr) { console.error('Supabase fetchEmployees (locations):', locErr); return null }
+    locationIds = (locs ?? []).map(l => l.id)
+    if (locationIds.length === 0) return []
+  }
 
   // Query 2: employees cuyos location_id estén en esa lista. L1a (27/10/2026):
   // sin el salario, el DNI, la fecha de nacimiento ni el coste de la Seguridad
   // Social, que solo ve el administrador y llegan aparte (abajo).
-  const { data, error } = await supabase
-    .from('employees')
-    .select(COLUMNAS_DE_LA_FICHA)
-    .in('location_id', locationIds)
+  const consulta = supabase.from('employees').select(COLUMNAS_DE_LA_FICHA)
+  const { data, error } = await (porCuenta ? consulta.eq('account_id', accountId) : consulta.in('location_id', locationIds))
     .order('name')
   if (error) { console.error('Supabase fetchEmployees (employees):', error); return null }
   const fichas = (data as unknown as EmployeeRow[]).map(rowToEmployee)
@@ -455,6 +474,30 @@ export async function ponerEmpresaAEmpleado(id: string, companyId: string): Prom
   const { data, error } = await supabase.from('employees').update({ company_id: companyId } as never).eq('id', id).select('id')
   if (error) return error.message
   return data && data.length > 0 ? null : 'no tienes permiso para cambiar esta ficha.'
+}
+
+/** LSE1c · Lo que se movería al corregir la empresa: contratos y nóminas. Lanza si no se puede leer. */
+export async function contarHistorialDeEmpleado(id: string): Promise<{ contratos: number; nominas: number }> {
+  if (!supabase) throw new Error('sin conexión con la base.')
+  const [k, n] = await Promise.all([
+    // lab_contrato es de LSE y no está entera en database.ts.
+    supabase.from('lab_contrato' as never).select('id', { count: 'exact', head: true }).eq('employee_id', id),
+    supabase.from('payroll_cost').select('id', { count: 'exact', head: true }).eq('employee_id', id),
+  ])
+  const error = k.error ?? n.error
+  if (error) throw new Error(error.message)
+  return { contratos: k.count ?? 0, nominas: n.count ?? 0 }
+}
+
+/** LSE1c · «Estaba mal puesta»: cambia la empresa arrastrando contratos y nóminas, y queda apuntado. */
+export async function corregirEmpresaDeEmpleado(id: string, companyId: string, motivo: string): Promise<{ contratos: number; nominas: number; sinCentro: boolean }> {
+  if (!supabase) throw new Error('sin conexión con la base.')
+  // La función es de LSE1c y aún no está en database.ts.
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const { data, error } = await (supabase.rpc as any)('lab_empresa_corregir', { p_employee: id, p_company: companyId, p_motivo: motivo })
+  if (error) throw new Error(error.hint || error.message)
+  const r = data as { contratos: number; nominas: number; sin_centro: boolean }
+  return { contratos: r.contratos, nominas: r.nominas, sinCentro: r.sin_centro }
 }
 
 /**

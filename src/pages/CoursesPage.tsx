@@ -123,7 +123,6 @@ export default function CoursesPage() {
   const [coverUrls, setCoverUrls] = useState<Record<string, string>>({})
   const [view, setView] = useState<'catalogo' | 'calendario'>('catalogo')
   const [showCampaign, setShowCampaign] = useState(false)
-  const { unaEmpresa } = useProductoLaboral()
   const [previewCourseId, setPreviewCourseId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -229,8 +228,7 @@ export default function CoursesPage() {
           </div>
         </div>
         <div className="flex items-center gap-2">
-          {/* LSE1b: la campaña libera por puesto o centro en toda la cuenta; con varias empresas no se ofrece. */}
-          {unaEmpresa && <Button variant="outline" onClick={() => setShowCampaign(true)}><Users2 size={16} /> Liberar fase a un grupo</Button>}
+          <Button variant="outline" onClick={() => setShowCampaign(true)}><Users2 size={16} /> Liberar fase a un grupo</Button>
           <Button onClick={() => setShowCreate(true)}><Plus size={16} /> Nuevo curso</Button>
         </div>
       </div>
@@ -1479,7 +1477,9 @@ function AsignarTab({ course, accountId, staff, locations }: {
   const voc = useProductoLaboral()
   const [assignmentsDeLaCuenta, setAssignments] = useState<CourseAssignment[]>([])
   const { esDeAqui } = useAppLaboral()
-  const assignments = assignmentsDeLaCuenta.filter(a => !a.employeeId || esDeAqui(a.employeeId))
+  // LSE1c: ni las de personas ni las de centros de otra empresa (`locations` ya viene filtrado).
+  const assignments = assignmentsDeLaCuenta.filter(a => (!a.employeeId || esDeAqui(a.employeeId))
+    && (!voc.empresaId || !a.locationId || locations.some(l => l.id === a.locationId)))
   const [matrix, setMatrix] = useState<TrainingComplianceRow[]>([])
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState(false)
@@ -1615,9 +1615,9 @@ function AsignarTab({ course, accountId, staff, locations }: {
             <Label>Destino</Label>
             <Select value={targetType} onChange={e => { setTargetType(e.target.value as typeof targetType); setDuplicateOf(null) }}>
               <option value="empleado">Un empleado</option>
-              {/* LSE1b: puesto y centro alcanzan a toda la cuenta: con varias empresas, solo persona a persona. */}
+              {/* LSE1b: el puesto alcanza a toda la cuenta: con varias empresas no se ofrece. LSE1c: el centro es de una. */}
               {voc.unaEmpresa && <option value="puesto">Todo un puesto</option>}
-              {voc.unaEmpresa && <option value="local">Todo un {voc.local}</option>}
+              <option value="local">Todo un {voc.local}</option>
             </Select>
           </div>
           <div>

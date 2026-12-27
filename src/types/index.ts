@@ -102,6 +102,8 @@ export interface Location {
   // === Geofence de fichaje por local ===
   clockRadiusM?: number                      // radio en metros para fichar 'en el local' (default 200)
   clockGeofenceMode?: 'block' | 'warn'       // block = no deja fichar fuera; warn = deja fichar marcando distancia
+  // LSE1c · Empresa del centro (Sumied). Sin ella (Folvy), es de toda la cuenta.
+  companyId?: string | null
 }
 
 export interface DaySchedule { active: boolean; start: string; end: string }
