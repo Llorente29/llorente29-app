@@ -19,6 +19,7 @@
 
 import { test, expect, type Page } from '@playwright/test'
 import { CARRIL, STAGING_URL, anonKey, correoDePrueba, enCarril, entrarComo, pedirSesion, type Sesion } from '../sesion'
+import { abrirArea, cerrarElMenu, estasEn } from '../menuNuevo'
 
 test.skip(CARRIL === null, 'La asesoría de demo vive en el carril: sin él habría que tocar la plantilla, que es de todos.')
 
@@ -92,18 +93,17 @@ test('1 · Todos los filtros apagados: las cifras, los 8 clientes y lo que vence
   await expect(lista(page).getByText('303 vence en 2 días')).toBeVisible()
   await expect(lista(page).getByText('Certificado caduca en', { exact: false })).toBeVisible()
   await expect(page.getByText('8 clientes con permiso')).toBeVisible()
-  // S02: la cartera ya no es la pestaña «Tus clientes» de Impuestos: es el apartado «Clientes del
-  // despacho» de la barra, arriba del todo y solo en una cuenta asesoría (la ruta es la misma). Sin
-  // páginas propias, el apartado dice «estás aquí» ('page'). En el móvil, la barra va en el cajón.
-  if (esMovil(page)) await page.getByRole('button', { name: 'Abrir el menú' }).click()
-  const menu = page.getByRole('navigation', { name: 'Menú de contabilidad' })
-  await expect(menu.getByRole('link', { name: 'Clientes del despacho', exact: true })).toHaveAttribute('aria-current', 'page')
-  await expect(menu.locator('.s-barra-apartado .s-barra-nombre').first()).toHaveText('Clientes del despacho')
-  await expect(menu.getByRole('link', { name: 'Tus clientes' })).toHaveCount(0)
-  if (esMovil(page)) {
-    await page.getByRole('button', { name: 'Cerrar el menú' }).click()
-    await expect(page.getByRole('dialog', { name: 'Menú' })).toHaveCount(0)
+  // La cartera es del despacho, no una pestaña «Tus clientes» de los Impuestos de una empresa: con el menú nuevo está en
+  // Clientes › «Impuestos de todos», marcada como «estás aquí» en el menú y, en el ordenador, en sus vecinas de arriba.
+  await estasEn(page, 'clientes', 'impuestosClientes')
+  if (!esMovil(page)) {
+    await expect(page.getByRole('navigation', { name: 'Impuestos de todos' }).getByRole('link', { name: 'Impuestos de todos', exact: true })).toHaveAttribute('aria-current', 'page')
   }
+  const deLaEmpresa = await abrirArea(page, 'impuestos')
+  await expect(deLaEmpresa.locator('[data-prueba="menu-ir-trimestre"]')).toBeVisible()
+  await expect(deLaEmpresa.locator('[data-prueba="menu-ir-impuestosClientes"]')).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Tus clientes' })).toHaveCount(0)
+  await cerrarElMenu(page)
   await sinDesbordar(page, 'Todos')
   await foto(page, '1-todos')
   expect(errores).toEqual([])
