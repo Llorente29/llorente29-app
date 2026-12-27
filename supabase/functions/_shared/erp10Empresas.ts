@@ -119,6 +119,11 @@ export function motivoDeError(j: unknown): string {
 }
 
 export interface Respuesta { status: number; json: unknown }
+
+/** Cuando Cegid contesta una página (su servidor parado o caído) en vez de datos, la frase; si no, null. */
+export function servidorCaido(r: Respuesta): string | null {
+  return typeof r.json === 'string' && /^\s*</.test(r.json) ? `El servidor de Cegid no está disponible (${r.status}).` : null
+}
 export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body?: string }) => Promise<{ status: number; text(): Promise<string> }>
 
 /** Lo que dice «Probar». */
@@ -156,6 +161,8 @@ export class ClienteDiezErp {
     const r = await this.llamar('POST', '/api/Auth/login', { userName: k.username, password: k.password, clientId: k.client_id, clientSecret: k.client_secret })
     const tok = (r.json as Fila | null)?.auth_token
     if (r.status === 200 && typeof tok === 'string' && tok) { this.token = tok; this.idCliente = txt((r.json as Fila).id); return }
+    const caido = servidorCaido(r)
+    if (caido) throw new FalloDiezErp(caido, r.status)
     // Con un 200 el cuerpo trae el token: jamás se enseña.
     const porque = r.status === 200 ? 'ha contestado sin el token esperado (auth_token)' : r.status === 400 ? 'el usuario, la contraseña o las claves de Cegid no son correctos, o ese usuario no tiene acceso a la API'
       : motivoDeError(r.json)
@@ -173,6 +180,8 @@ export class ClienteDiezErp {
   private async pagina(skip: number): Promise<{ filas: Fila[]; total: number | null; paginas: number | null }> {
     const r = await this.get(rutaEmpresas(skip))
     if (r.status === 204) return { filas: [], total: 0, paginas: 0 }
+    const caido = servidorCaido(r)
+    if (caido) throw new FalloDiezErp(caido, r.status)
     if (r.status !== 200) throw new FalloDiezErp(`ERP10 no ha dado la lista de empresas (${r.status}): ${motivoDeError(r.json)}.`, r.status)
     const j = (r.json ?? {}) as Fila
     const n = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null)

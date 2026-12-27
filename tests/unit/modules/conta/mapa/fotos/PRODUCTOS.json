@@ -9,6 +9,7 @@
    "administracion/importacion-empresa",
    "administracion/eliminar-empresa",
    "despacho/empresas",
+   "despacho/conexion-cegid",
    "despacho/grupos"
   ],
   "solo": "asesoria",

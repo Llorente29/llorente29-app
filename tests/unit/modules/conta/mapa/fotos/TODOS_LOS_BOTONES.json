@@ -1840,6 +1840,20 @@
   "pestana": "Informes del grupo"
  },
  {
+  "id": "conexionCegid",
+  "etiqueta": "Conexión con Cegid",
+  "icono": "empresa",
+  "ruta": "despacho/conexion-cegid",
+  "prefijos": [
+   "despacho/conexion-cegid"
+  ],
+  "soloAlguna": [
+   "asesoria",
+   "gestoria"
+  ],
+  "pestana": "Conexión con Cegid"
+ },
+ {
   "id": "notificacionesDespacho",
   "etiqueta": "Notificaciones",
   "icono": "certificados",

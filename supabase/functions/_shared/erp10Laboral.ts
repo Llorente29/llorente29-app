@@ -7,11 +7,12 @@
 //     ese POST y las lecturas de la lista blanca (puede()), comparando el camino ENTERO; cualquier otra PARA antes de salir.
 //   · Con «Error 5 - Cliente no autorizado» no se reintenta: es Cegid quien tiene que dar permiso, no la contraseña.
 //     Un 401 a media lectura (token caducado) vuelve a entrar una sola vez.
-//   · Ningún error lleva claves, token ni texto de Cegid: solo el código de estado.
+//   · Ningún error lleva claves, token ni texto de Cegid: solo el código de estado. Solo lo que contesta a una ENTRADA
+//     fallida (sin datos de nadie, con las claves tapadas) queda en entradaFallida, para el registro del servidor.
 // Sin dependencias de Deno: fetch se pasa desde fuera. Lo prueba tests/unit/modules/conta/lcn1/erp10Laboral.test.ts.
 // SIN PROBAR contra Cegid (26/12): faltan las claves de laboral y Cegid niega los permisos nuevos.
 
-import { type ClavesDiezErp, type Fetch, type Respuesta } from './erp10Empresas.ts'
+import { servidorCaido, type ClavesDiezErp, type Fetch, type Respuesta } from './erp10Empresas.ts'
 
 export const BASE_DIEZNOM = 'https://apinom.diezsoftware.com'
 export const LOGIN = '/api/Auth/login'
@@ -47,6 +48,8 @@ const sinPermiso = (j: unknown) => /error\s*5\b|cliente no autorizado|invalid_cl
 
 export class ClienteDiezNom {
   private token: string | null = null
+  /** Lo que contestó Cegid a una entrada fallida, para el registro del servidor: sin claves. */
+  entradaFallida: string | null = null
   constructor(private readonly o: { claves: ClavesDiezErp; codigoEmpresa: number; base?: string; fetch: Fetch }) {}
 
   static puede(metodo: string, ruta: string): boolean {
@@ -70,6 +73,14 @@ export class ClienteDiezNom {
     return { status: r.status, json }
   }
 
+  /** Tapa las claves ANTES de recortar, para que no se escape un trozo. */
+  private sinClaves(j: unknown): string {
+    const k = this.o.claves
+    return [k.client_secret, k.password, k.client_id, k.username]
+      .reduce((s, v) => (v ? s.split(v).join('…') : s), typeof j === 'string' ? j : JSON.stringify(j ?? null))
+      .slice(0, 1500)
+  }
+
   /** El login: un solo intento. */
   async entrar(): Promise<void> {
     const k = this.o.claves
@@ -77,7 +88,10 @@ export class ClienteDiezNom {
     const r = await this.llamar('POST', LOGIN, { userName: k.username, password: k.password, clientId: k.client_id, clientSecret: k.client_secret, codigoEmpresa: this.o.codigoEmpresa })
     const tok = (r.json as Fila | null)?.auth_token
     if (r.status === 200 && typeof tok === 'string' && tok) { this.token = tok; return }
-    // Con un 200 el cuerpo puede traer un token: jamás se enseña.
+    // Con un 200 el cuerpo puede traer un token: jamás se enseña ni se apunta.
+    if (r.status !== 200) this.entradaFallida = `${r.status} ${this.sinClaves(r.json)}`
+    const caido = servidorCaido(r)
+    if (caido) throw new FalloDiezNom(caido, r.status)
     if (r.status !== 200 && sinPermiso(r.json)) throw new FalloDiezNom(SIN_PERMISO, r.status)
     const porque = r.status === 200 ? 'ha contestado sin el token esperado (auth_token)'
       : r.status === 400 ? 'el usuario, la contraseña o las claves de Cegid no son correctos, o ese usuario no tiene acceso a esta empresa'
@@ -93,6 +107,8 @@ export class ClienteDiezNom {
     let r = await this.llamar('GET', ruta)
     if (r.status === 401 && !sinPermiso(r.json)) { await this.entrar(); r = await this.llamar('GET', ruta) }
     if (r.status !== 200 && r.status !== 204) {
+      const caido = servidorCaido(r)
+      if (caido) throw new FalloDiezNom(caido, r.status)
       if (sinPermiso(r.json)) throw new FalloDiezNom(SIN_PERMISO, r.status)
       throw new FalloDiezNom(`Cegid no ha dado la lectura (${r.status}).`, r.status)
     }
