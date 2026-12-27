@@ -5,7 +5,7 @@
 //   · ResumenProcesar: el resumen antes de procesar lo marcado (cuántos de cada acción, su importe, qué pasa) y uno a uno;
 //   · FichaAprobar: «Introducción de otros gastos / ingresos» rellenada desde el banco, con «Aprobar también los próximos
 //     iguales» (Igual / ± 5 % / ± 10 %; de serie ± 10 %, decisión de Julio 13/12);
-//   · PedirFactura: el paso a paso y el correo tal cual le llega al autónomo (el envío está apagado: queda preparado);
+//   · PedirFactura: lo que falta antes de enviar (PED1), cómo funciona y el correo tal cual le llega al autónomo; se envía o se guarda sin enviar;
 //   · BuscarFactura: casar con facturas que ya están en el libro;
 //   · AprobarPropuesto: la lista de lo que está por aprobar, lo que se sale del margen sin marcar (BAN2: con las comisiones
 //     de GoCardless, en la misma lista);
@@ -19,6 +19,7 @@ import { eur, fechaEs, type Grupo } from './libro'
 import {
   claveRegla, correoPedir, proveedorDelConcepto, quePasa, resumir, sumarDias, textoAccion, type Accion, type CargoPedido, type FacturaLibro, type Marcada, type Movimiento, type Revision,
 } from './banco'
+import { loQueFalta, pasosParaEnviar, type Paso, type PedirComo } from './pedir'
 import type { ActividadFicha } from '@/modules/conta/services/estimacionService'
 import { SIN_PROXIMOS_COMISION, conFactura, textoRemesa, type Comision, type Remesa } from './remesas'
 
@@ -45,24 +46,47 @@ const Concepto = ({ t }: { t: string }) => <span className="bn-mono" title={t}>{
 
 // ── El resumen antes de procesar ────────────────────────────────────────────────────────────────────────────────────
 
-export function ResumenProcesar({ marcadas, para, ponPara, detalle, ocupado, alProcesar, alCerrar }: {
-  marcadas: Marcada[]; para: string; ponPara: (v: string) => void; detalle: (m: Marcada) => string; ocupado: boolean; alProcesar: () => void; alCerrar: () => void
+/** PED1 · Lo que hay que tener para que el correo salga: lo que está, lo que falta y el botón que lo arregla. */
+function AntesDeEnviar({ pasos, puedoEncender, ocupado, alConectar, alEncender }: { pasos: Paso[]; puedoEncender: boolean; ocupado: boolean; alConectar: () => void; alEncender: () => void }) {
+  return (
+    <section className="bn-antes" aria-label="Antes de enviar">
+      <h3>Antes de enviar</h3>
+      <ul>
+        {pasos.map((x) => (
+          <li key={x.clave} data-tono={x.tono}>
+            <span className="bn-antes-ic" aria-hidden="true">{x.tono === 'ok' ? '✓' : '!'}</span>
+            <div><b>{x.titulo}</b>{x.detalle && <small>{x.detalle}</small>}</div>
+            {x.tono === 'falta' && x.clave === 'conectar' && <button type="button" className="au-hb" onClick={alConectar}>Conectarlo</button>}
+            {x.tono === 'falta' && x.clave === 'encender' && puedoEncender && <button type="button" className="au-hb" disabled={ocupado} onClick={alEncender}>Encenderlo</button>}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+export function ResumenProcesar({ marcadas, para, ponPara, detalle, ocupado, como, enviar, ponEnviar, alConectar, alEncender, alProcesar, alCerrar }: {
+  marcadas: Marcada[]; para: string; ponPara: (v: string) => void; detalle: (m: Marcada) => string; ocupado: boolean; como: PedirComo | null; enviar: boolean; ponEnviar: (v: boolean) => void
+  alConectar: () => void; alEncender: () => void; alProcesar: (sale: boolean) => void; alCerrar: () => void
 }) {
+  const pasos = pasosParaEnviar(como, para, true)
+  const falta = loQueFalta(pasos)
+  const sale = enviar && !falta
   const r = resumir(marcadas)
   const gastos = r.lineas.filter((l) => l.accion === 'gasto' || l.accion === 'ingreso')
   const piden = marcadas.some((m) => m.accion === 'pedir')
   const orden = [...marcadas].sort((a, b) => ordenAccion(a.accion) - ordenAccion(b.accion) || a.mov.fecha.localeCompare(b.mov.fecha))
   return (
-    <Panel titulo={`Procesar ${r.total.cuantos} ${r.total.cuantos === 1 ? 'movimiento' : 'movimientos'}`} sub="Revisa el resumen antes de confirmar. Después se puede deshacer." ancho="ancho" alCerrar={alCerrar}
+    <Panel titulo={`Procesar ${r.total.cuantos} ${r.total.cuantos === 1 ? 'movimiento' : 'movimientos'}`} sub={piden && sale ? 'Revisa el resumen antes de confirmar. Después se puede deshacer, menos el correo enviado.' : 'Revisa el resumen antes de confirmar. Después se puede deshacer.'} ancho="ancho" alCerrar={alCerrar}
       pie={<>
-        <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || (piden && !para.trim())} onClick={alProcesar}>{ocupado ? 'Procesando…' : `Procesar ${r.total.cuantos} ${r.total.cuantos === 1 ? 'movimiento' : 'movimientos'}`}</button>
+        <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || (piden && !para.trim())} onClick={() => alProcesar(piden && sale)}>{ocupado ? 'Procesando…' : `Procesar ${r.total.cuantos} ${r.total.cuantos === 1 ? 'movimiento' : 'movimientos'}${piden && sale ? ' y enviar el correo' : ''}`}</button>
         <button type="button" className="au-hb" onClick={alCerrar}>Volver a la lista</button>
       </>}>
       <table className="bn-resumen">
         <thead><tr><th>Acción</th><th className="au-num">Cuántos</th><th className="au-num">Importe</th><th>Qué pasa</th></tr></thead>
         <tbody>
           {r.lineas.map((l) => (
-            <tr key={l.accion}><td><b>{textoAccion(l.accion)}</b></td><td className="au-num">{l.cuantos}</td><td className="au-num">{eur(l.importe)} €</td><td className="bn-quepasa">{quePasa(l.accion, para.trim() || null)}</td></tr>
+            <tr key={l.accion}><td><b>{textoAccion(l.accion)}</b></td><td className="au-num">{l.cuantos}</td><td className="au-num">{eur(l.importe)} €</td><td className="bn-quepasa">{quePasa(l.accion, para.trim() || null, sale)}</td></tr>
           ))}
           <tr className="au-tot"><td>Total</td><td className="au-num">{r.total.cuantos}</td><td className="au-num">{eur(r.total.importe)} €</td><td /></tr>
         </tbody>
@@ -71,6 +95,10 @@ export function ResumenProcesar({ marcadas, para, ponPara, detalle, ocupado, alP
         <div className="au-caja" data-tono="rev"><span className="au-ic">!</span>
           <div>Vas a aprobar <b>{gastos.map((g) => `${g.cuantos} como ${g.accion === 'gasto' ? 'gasto' : 'ingreso'} de la actividad`).join(' y ')}</b> ({eur(gastos.reduce((s, g) => s + g.importe, 0))} €). Aprueba solo lo que sea del negocio: si alguno es de casa, cámbialo a «Es personal».</div>
         </div>
+      )}
+      {piden && <AntesDeEnviar pasos={pasos} puedoEncender={como?.puedoEncender ?? false} ocupado={ocupado} alConectar={alConectar} alEncender={alEncender} />}
+      {piden && (
+        <label className="au-check bn-sale"><input type="checkbox" checked={sale} disabled={!!falta} onChange={(e) => ponEnviar(e.target.checked)} /> <span>Enviar el correo al procesar{falta ? ` · ${falta} Si procesas ahora, queda guardado sin enviar.` : ''}</span></label>
       )}
       {piden && (
         <label className="au-campo bn-para"><span>Correo del autónomo (para pedir las facturas)</span>
@@ -206,10 +234,12 @@ export function FichaAprobar({ mov, rev, cuenta, empresa, quien, hoy, actividade
 
 // ── Pedir la factura ────────────────────────────────────────────────────────────────────────────────────────────────
 
-export function PedirFactura({ cargos, otras, razonSocial, cuenta, despacho, paraInicial, hoy, ocupado, alPreparar, alCerrar }: {
+export function PedirFactura({ cargos, otras, razonSocial, cuenta, despacho, paraInicial, hoy, ocupado, como, sinCorreo, alConectar, alEncender, alPedir, alCerrar }: {
   cargos: Movimiento[]; otras: { mov: Movimiento; pedidaEl: string | null }[]; razonSocial: string; cuenta: string; despacho: string; paraInicial: string; hoy: string
-  ocupado: boolean; alPreparar: (o: { movimientos: string[]; para: string; asunto: string; cuerpo: string; recordatorio: boolean }) => void; alCerrar: () => void
+  ocupado: boolean; como: PedirComo | null; /** Su ficha no tiene correo: se ofrece guardar el que se escriba. */ sinCorreo: boolean; alConectar: () => void; alEncender: () => void
+  alPedir: (o: { movimientos: string[]; para: string; asunto: string; cuerpo: string; recordatorio: boolean; enviar: boolean; guardarCorreo: boolean }) => void; alCerrar: () => void
 }) {
+  const [guardar, setGuardar] = useState(true)
   const [para, setPara] = useState(paraInicial)
   const [recordatorio, setRecordatorio] = useState(true)
   const [extra, setExtra] = useState<Set<string>>(() => new Set(otras.filter((o) => !o.pedidaEl).map((o) => o.mov.id)))
@@ -218,31 +248,37 @@ export function PedirFactura({ cargos, otras, razonSocial, cuenta, despacho, par
   const correo = correoPedir({ razonSocial, cuenta, despacho, cargos: lista })
   const [asunto, setAsunto] = useState<string | null>(null)
   const dentro7 = sumarDias(hoy, 7)
+  const listaPasos = pasosParaEnviar(como, para, recordatorio)
+  const falta = loQueFalta(listaPasos)
+  const pedir = (enviar: boolean) => alPedir({ movimientos: todos.map((m) => m.id), para: para.trim(), asunto: asunto?.trim() || correo.asunto, cuerpo: correo.cuerpo, recordatorio, enviar, guardarCorreo: sinCorreo && guardar })
   const pasos: [string, ReactNode][] = [
     ['Qué se envía', <>Un correo con la fecha, el proveedor y el importe de cada cargo. Es el de la derecha: lo que ves es lo que le llega.</>],
     ['A quién', <>Directamente al autónomo, a <b>{para || 'el correo de su ficha'}</b>. Sale desde el correo del despacho, con vuestro nombre.</>],
-    ['Cuándo', <><b>El envío de correos aún no está activado</b>: al pulsar «Preparar el correo», el correo queda preparado y cada cargo, marcado como pedido. Cuando se active, si en 7 días no ha llegado la factura, saldrá solo <b>un recordatorio</b> (el {fechaEs(dentro7)}). Se puede apagar abajo.</>],
+    ['Cuándo', <>Al pulsar <b>«Enviar ahora»</b>. Si en 7 días no ha contestado, sale <b>un recordatorio</b> con lo que siga faltando. Se puede apagar abajo.</>],
     ['Cómo vuelve la factura', <>El autónomo <b>responde al correo con el PDF o una foto</b>.</>],
     ['Qué pasa al llegar', <>Sumied la lee y <b>la casa sola con su cargo</b>. Queda en <b>«Por aprobar»</b>: no entra en el libro hasta que alguien del despacho la apruebe. No se crea otro gasto.</>],
   ]
   return (
     <Panel titulo="Pedir la factura al cliente" sub={`${todos.length} ${todos.length === 1 ? 'cargo' : 'cargos'} sin factura de ${razonSocial}.`} ancho="ancho" alCerrar={alCerrar}
       pie={<>
-        <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !para.trim() || todos.length === 0}
-          onClick={() => alPreparar({ movimientos: todos.map((m) => m.id), para: para.trim(), asunto: asunto ?? correo.asunto, cuerpo: correo.cuerpo, recordatorio })}>
-          <Send aria-hidden="true" />{ocupado ? 'Preparando…' : 'Preparar el correo'}</button>
+        <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado || !!falta || todos.length === 0}
+          onClick={() => pedir(true)}>
+          <Send aria-hidden="true" />{ocupado ? 'Un momento…' : 'Enviar ahora'}</button>
+        <button type="button" className="au-hb" disabled={ocupado || !para.trim() || todos.length === 0} onClick={() => pedir(false)}>Guardar sin enviar</button>
         <button type="button" className="au-hb" onClick={alCerrar}>Cancelar</button>
         <span className="au-esp" />
-        <span className="au-nota">Cada cargo quedará «Pedida el {fechaEs(hoy).slice(0, 5)}» en «Facturas pedidas».</span>
+        <span className="au-nota" data-tono={falta ? 'rev' : undefined} role="status">{falta ?? 'Todo listo: puede salir.'}</span>
       </>}>
+      <AntesDeEnviar pasos={listaPasos} puedoEncender={como?.puedoEncender ?? false} ocupado={ocupado} alConectar={alConectar} alEncender={alEncender} />
       <div className="bn-pedir">
         <section className="bn-pasos">
           <h3>Cómo funciona, paso a paso</h3>
           <ol>{pasos.map(([t, d], i) => <li key={t}><span className="bn-paso-n">{i + 1}</span><div><b>{t}</b><p>{d}</p></div></li>)}</ol>
         </section>
         <section className="bn-correo">
-          <label className="au-campo"><span>De</span><div className="au-cc" data-gris="si">{despacho} · el correo del despacho</div></label>
+          <div className="au-campo"><span>De</span><div className="au-cc" data-gris="si">{como?.desde ?? `${despacho} · sin correo conectado`}</div></div>
           <label className="au-campo"><span>Para</span><input className="au-control" type="email" value={para} onChange={(e) => setPara(e.target.value)} data-prop={para && para === paraInicial ? 'si' : undefined} aria-label="Para" /></label>
+          {sinCorreo && <label className="au-check"><input type="checkbox" checked={guardar} onChange={(e) => setGuardar(e.target.checked)} /> Guardarlo en su ficha, que no tiene correo</label>}
           <label className="au-campo"><span>Asunto</span><input className="au-control" value={asunto ?? correo.asunto} onChange={(e) => setAsunto(e.target.value)} aria-label="Asunto" /></label>
           <div className="bn-carta" aria-label="Vista previa del correo">
             <p>{correo.cuerpo.split('\n')[0]}</p>
@@ -254,7 +290,7 @@ export function PedirFactura({ cargos, otras, razonSocial, cuenta, despacho, par
             <p>Un saludo,<br />{despacho}</p>
           </div>
           <label className="bn-interruptor"><input type="checkbox" role="switch" checked={recordatorio} onChange={(e) => setRecordatorio(e.target.checked)} />
-            <span><b>Recordatorio a los 7 días</b> · saldrá el {fechaEs(dentro7)} si no ha llegado (cuando el envío esté activado)</span></label>
+            <span><b>Recordatorio a los 7 días</b> · el {fechaEs(dentro7)}, si no ha contestado</span></label>
           {otras.length > 0 && (
             <div className="bn-otras"><h3>Pedir a la vez otras que faltan</h3>
               {otras.map((o) => (

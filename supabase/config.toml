@@ -736,3 +736,8 @@ verify_jwt = false
 # función comprueba en cada petición la llave del enlace, que se cierra al enviarlo. No manda nada a nadie.
 [functions.conta-identificacion]
 verify_jwt = false
+
+# PED1 (27/12) conta-banco-respuestas · Lo que contesta un cliente a «Pedir la factura»: sus PDF y fotos, a Facturas recibidas. Lo despierta la base con
+# x-cron-secret, que se comprueba dentro. No manda nada a nadie.
+[functions.conta-banco-respuestas]
+verify_jwt = false

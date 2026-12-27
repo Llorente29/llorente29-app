@@ -91,6 +91,7 @@ test('leer solo las cabeceras: el paquete bien, el mismo otra vez y uno distinto
 
   await page.goto('/conta/laboral/importar-historial')
   await expect(page.locator('[data-laboral-pagina="importar-historial"] [data-prueba="laboral-importar"]')).toBeVisible({ timeout: 30_000 })
+  await page.locator('[data-prueba="traer-modo-paquete"]').click()
 
   // 1 · El paquete como se espera.
   const bueno = paquete(marca)
@@ -145,6 +146,7 @@ test('cargar las filas: las 51 del paquete, hoja a hoja; otra vez, sin duplicar'
 
   await page.goto('/conta/laboral/importar-historial')
   await expect(page.locator('[data-laboral-pagina="importar-historial"] [data-prueba="laboral-importar"]')).toBeVisible({ timeout: 30_000 })
+  await page.locator('[data-prueba="traer-modo-paquete"]').click()
   const bytes = paquete(marca)
   await leer(page, 'paquete con filas.xlsx', bytes)
   await expect(page.locator('[data-prueba="importar-hecho"]')).toContainText('9 de 9 como se esperaban')
@@ -240,6 +242,7 @@ test('pasar a las fichas: sin el centro confirmado nadie entra; confirmado, las 
 
   await page.goto('/conta/laboral/importar-historial')
   await expect(page.locator('[data-laboral-pagina="importar-historial"] [data-prueba="laboral-importar"]')).toBeVisible({ timeout: 30_000 })
+  await page.locator('[data-prueba="traer-modo-paquete"]').click()
   await leer(page, 'paquete con bajas.xlsx', bytes)
   await expect(page.locator('[data-prueba="importar-hecho"]')).toContainText('9 de 9 como se esperaban')
   await page.locator('[data-prueba="importar-cargar"]').click()

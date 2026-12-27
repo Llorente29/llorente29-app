@@ -81,8 +81,8 @@ export default function EquipoSinNadie({ bajas, verBajas, hayCentro, darDeAlta }
         <div className="l-revisar">
           {despacho && (
             <div className="l-revisar-fila">
-              <div className="l-revisar-texto"><b>Traer de Cegid con un fichero</b><span>En preparación.</span></div>
-              <Boton disabled>Subir fichero</Boton>
+              <div className="l-revisar-texto"><b>Traer de Cegid con un fichero</b><span>Sube el «Listado de trabajadores» de Cegid y revisa qué se crea.</span></div>
+              <Boton onClick={() => navegar(rutaConta(CONTA.rutas.laboralPagina, { pagina: 'importar-historial' }))} data-prueba="equipo-traer-fichero">Subir fichero</Boton>
             </div>
           )}
           {despacho && (

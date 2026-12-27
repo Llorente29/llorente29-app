@@ -75,6 +75,7 @@ export async function leerLotes(accountId: string, companyId: string | null = nu
   let q = (supabase.from as any)('lab_import_lote')
     .select('id, fichero_nombre, estado, subido_at, resumen')
     .eq('account_id', accountId)
+    .eq('formato', 'paquete')  // LAB3c: los listados de Cegid tienen su propia pantalla
   if (companyId) q = q.or(`company_id.eq.${companyId},company_id.is.null`)
   const { data, error } = await q
     .order('subido_at', { ascending: false })
