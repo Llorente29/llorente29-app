@@ -53,7 +53,7 @@ describe('E6p · las pestañas', () => {
 describe('E6p · Resumen con las cifras de octubre', () => {
   it('las cifras de arriba: ingresos 75.803,36 frente a oct. 2025, resultado 22.620,69 (29,8 %), el año y el banco', () => {
     const c = cifrasDeArriba(inf())
-    expect(c.map((x) => x.titulo)).toEqual(['Ingresos de octubre', 'Resultado de octubre', 'Resultado ene–oct 2026', 'En el banco'])
+    expect(c.map((x) => x.titulo)).toEqual(['Ingresos de octubre', 'Resultado de octubre', 'Resultado ene–oct 2026', 'En banco y caja'])
     expect(c[0].valor).toBe(75803.36)
     expect(c[0].nota).toBe('×75,8 frente a oct. 2025')   // la prueba lleva 1.000 en oct. 2025
     expect(c[1].valor).toBe(22620.69)

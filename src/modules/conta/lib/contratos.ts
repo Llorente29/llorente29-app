@@ -167,7 +167,7 @@ export const TIPOS: Record<TipoContrato, string> = {
 
 /** La cabecera del tablero 3: las cuotas del mes, la próxima y lo que queda, de todos los contratos. */
 export function resumen(cs: readonly ContratoVista[], hoy: string): {
-  mes: { totalCent: number; cuotas: number }; proxima: { fila: FilaCuadro; nombre: string } | null; quedaCent: number; contratos: number
+  mes: { totalCent: number; cuotas: number }; proxima: { fila: FilaCuadro; nombre: string } | null; quedaCent: number; contratos: number; sinImporte: number
 } {
   const mes = hoy.slice(0, 7)
   const delMes = cs.flatMap((c) => (c.cuadro ?? []).filter((f) => f.fecha.slice(0, 7) === mes))
@@ -178,5 +178,6 @@ export function resumen(cs: readonly ContratoVista[], hoy: string): {
     proxima: proximas[0] ?? null,
     quedaCent: cs.reduce((t, c) => t + (quedaPorPagar(c, hoy) ?? 0), 0),
     contratos: cs.length,
+    sinImporte: cs.filter((c) => quedaPorPagar(c, hoy) === null).length,
   }
 }

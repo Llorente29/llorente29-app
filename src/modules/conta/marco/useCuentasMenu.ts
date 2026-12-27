@@ -132,7 +132,7 @@ async function contarComoHoy(accountId: string, companyId: string | null): Promi
       : Promise.resolve(0)),
     // Para confirmar y por aclarar (la misma vara que leerDatosBancos). Lo conciliado ya está validado (R08, #747).
     seguro(companyId
-      ? Promise.resolve(tabla('bank_movement').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('company_id', companyId).in('status', ['propuesto', 'por_aclarar', 'posible_repetido']))
+      ? Promise.resolve(tabla('bank_movement').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('company_id', companyId).in('status', ['pendiente', 'propuesto', 'por_aclarar', 'posible_repetido']))
           .then(({ count, error }: { count: number | null; error: { message: string } | null }) => { if (error) throw new Error(error.message); return count ?? 0 })
       : Promise.resolve(0)),
     recibidas,

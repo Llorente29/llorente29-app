@@ -184,6 +184,8 @@ export function Retenciones() {
           <table className="cxl-tabla cxl-apilada" aria-label="Retenciones por modelo y trimestre">
             <thead><tr><th>Modelo</th><th>Trimestre</th><th className="cxl-der">Apuntes</th><th className="cxl-der">Base</th><th className="cxl-der">Retenido</th></tr></thead>
             <tbody>{grupos.map((g) => <tr key={`${g.modelo}${g.t}`}><td data-titulo="Modelo">{nombreModelo(g.modelo)}</td><td data-titulo="Trimestre">{g.t}</td><td className="cxl-der" data-titulo="Apuntes">{g.apuntes}</td><td className="cxl-der" data-titulo="Base">{eurosExactos(g.base)}</td><td className="cxl-der" data-titulo="Retenido">{eurosExactos(g.importe)}</td></tr>)}</tbody>
+            <tfoot><tr><td colSpan={2} className="cxl-total">Total</td><td className="cxl-der cxl-total" data-titulo="Apuntes">{d.datos!.length}</td>
+              <td className="cxl-der cxl-total" data-titulo="Base">{eurosExactos(grupos.reduce((a, g) => a + c(g.base), 0) / 100)}</td><td className="cxl-der cxl-total" data-titulo="Retenido">{eurosExactos(grupos.reduce((a, g) => a + c(g.importe), 0) / 100)}</td></tr></tfoot>
           </table>
           <h2 className="cxl-subtitulo cxl-caja-cabeza">Apuntes</h2>
           <table className="cxl-tabla cxl-apilada" aria-label="Apuntes con retención">
@@ -220,6 +222,9 @@ export function Suplidos() {
         : `Lo que se paga en nombre de un cliente y se le repercute sin ${imp.nombre}. No es ingreso ni gasto: va a una cuenta de tercero y no entra en el libro de expedidas. ${imp.avisoLey}`}</p>
       {!d.datos && <div className="s-lista-cargando" aria-busy="true" aria-label="Cargando los suplidos" />}
       {d.datos && !d.datos.cuentas.length && <div className="cxl-caja"><Vacio titulo="No hay cuentas de suplidos." explicacion="Se marcan en la ficha del tercero (su cuenta de «suplidos») o en el plan contable." accion={<Link to={rutaPlan()} className="cx-boton-sec">Ir al plan</Link>} /></div>}
+      {d.datos && d.datos.cuentas.length > 0 && (
+        <p className="cxl-apoyo" role="status" data-prueba="suplidos-total">Saldo de suplidos (debe − haber): <strong>{eurosExactos(d.datos.cuentas.reduce((a, cu) => a + c(extracto(d.datos!.ms.filter((m) => m.cuenta === cu.code), { desde: L.ejercicio.inicio, hasta: L.ejercicio.fin }).final), 0) / 100)}</strong>, la suma del saldo de {cuantas(d.datos.cuentas.length, 'la cuenta de abajo', 'las cuentas de abajo')}.</p>
+      )}
       {d.datos?.cuentas.map((cu) => {
         const x = extracto(d.datos!.ms.filter((m) => m.cuenta === cu.code), { desde: L.ejercicio.inicio, hasta: L.ejercicio.fin })
         return (

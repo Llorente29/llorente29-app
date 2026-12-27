@@ -277,7 +277,7 @@ export function cifrasDeArriba(inf: InformeCliente): CifraArriba[] {
       nota: ingresos > 0 ? `${pct((resMes / ingresos) * 100)} de lo ingresado` : '' },
     { id: 'resultadoAnio', titulo: `Resultado ${tramo} ${inf.mes.slice(0, 4)}`, valor: resAnio, tono: resAnio < 0 ? 'mal' : 'bien',
       nota: `${inf.periodos.anioAnterior.desde.slice(0, 4)}: ${cifra(resultado(inf, 'anioAnterior'))}` },
-    { id: 'banco', titulo: 'En el banco', valor: banco ? banco.actual : null, nota: `a ${ddmm(inf.periodos.mes.hasta)}` },
+    { id: 'banco', titulo: 'En banco y caja', valor: banco ? banco.actual : null, nota: `a ${ddmm(inf.periodos.mes.hasta)}` },
   ]
 }
 

@@ -50,7 +50,7 @@ describe('el capital tiene que sumar lo aplazado', () => {
     expect(quedaPorPagar(c, '2026-11-01')).toBe(100000)
     expect(quedaPorPagar(c, '2026-11-20')).toBe(75000)
     expect(proximaCuota(c, '2026-11-20')?.fecha).toBe('2026-12-05')
-    expect(resumen([c], '2026-11-01')).toEqual({ mes: { totalCent: 30000, cuotas: 1 }, proxima: { fila: cuadro[0], nombre: 'Préstamo' }, quedaCent: 100000, contratos: 1 })
+    expect(resumen([c], '2026-11-01')).toEqual({ mes: { totalCent: 30000, cuotas: 1 }, proxima: { fila: cuadro[0], nombre: 'Préstamo' }, quedaCent: 100000, sinImporte: 0, contratos: 1 })
   })
   it('cómo se casa: con cuadro, sola; la póliza, con la liquidación', () => {
     expect(comoSeCasa(c)).toEqual({ texto: 'Sola, con su cuadro', sola: true })
