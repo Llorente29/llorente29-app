@@ -17,7 +17,6 @@ import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, CUENTA_B, HERMANOS_RUIZ, entrarComo, enCarril } from '../sesion'
 import { rest } from '../api'
 import { FLOTANTES_CONTA, loQueTapan, loQueTapanSinPregunta } from '../solapes'
-import { estasEn } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/c04'
 const BARRA_FOLVY_MOVIL = 'nav[aria-label="Navegacion principal"]'
@@ -60,7 +59,14 @@ test('A · libro diario (N11) en el marco: vistas que existen, el mes, estados, 
   await page.goto('/conta/libros/diario')
   // M01: el título lo dicen las pestañas del marco (Diario › Libro diario); el encabezado, para el lector.
   await expect(page.getByRole('heading', { name: 'Libro diario' })).toHaveCount(1)
-  await estasEn(page, 'contabilidad', 'diario')
+  // Desde el menú (S01): el diario es Contabilidad › Asientos. S02: el apartado
+  // dice «estás dentro» ('true') y la página, debajo de él en la barra, «estás
+  // aquí» ('page'); ya no hay pestañas en la cabecera.
+  if (lado(page) === 'ordenador') {
+    const menu = page.getByRole('navigation', { name: 'Menú de contabilidad' })
+    await expect(menu.getByRole('link', { name: 'Contabilidad', exact: true })).toHaveAttribute('aria-current', 'true')
+    await expect(menu.getByRole('list', { name: 'Páginas de Contabilidad' }).getByRole('link', { name: 'Asientos', exact: true })).toHaveAttribute('aria-current', 'page')
+  }
   // Las vistas: solo los orígenes que hay, con cuántos (los filtros de antes).
   const vistas = page.getByRole('group', { name: 'Vistas' })
   // S01p·18 · 2 (Julio, 12/11): todo lo propuesto sale también aquí, sea cual sea su origen; «Banco» y

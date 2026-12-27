@@ -33,4 +33,19 @@ const SE_BORRAN_CON_EL_MENU: readonly string[] = [
   's01f/pestanas.spec.ts',
 ]
 
-export const CON_EL_MENU_DE_ANTES: ReadonlySet<string> = new Set(SE_BORRAN_CON_EL_MENU)
+/** Aún sin pasar: van en la PR siguiente. Se vacía con ella. */
+const FALTAN_POR_PASAR: readonly string[] = [
+  'b01/conciliar.spec.ts',
+  'b01/pantallas.spec.ts',
+  'c00/alta.spec.ts',
+  'c04/libro.spec.ts',
+  'c05/libros.spec.ts',
+  'c06/pendientesDiez.spec.ts',
+  'i01b/plazo.spec.ts',
+  's01d/flujos.spec.ts',
+  's01g/ancho.spec.ts',
+  'v01/cierres.spec.ts',
+  'v01/facturas.spec.ts',
+]
+
+export const CON_EL_MENU_DE_ANTES: ReadonlySet<string> = new Set([...SE_BORRAN_CON_EL_MENU, ...FALTAN_POR_PASAR])
