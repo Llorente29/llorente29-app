@@ -104,7 +104,8 @@
 :root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='pago'] > .kr-hd-der { left: calc(var(--krp-g) + 128px); right: auto; align-items: center; height: 16px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='pago'] > .kr-hd-der > span { line-height: 16px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-hd[data-k='pago'] > .kr-hd-der svg { width: 16px; height: 16px; }
-:root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo:has(.kr-hd[data-k='pago'] > .kr-hd-der) .kr-c:is([data-sitio='p1-n'], [data-sitio='p1-6']) > .kr-rot { visibility: hidden; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo:has(.kr-hd[data-k='pago'] > .kr-hd-der) .kr-c[data-sitio='p1-n'] > .kr-rot,
+:root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo:has(.kr-hd[data-k='pago'] > .kr-hd-der) .kr-c[data-sitio='p1-6'] > .kr-rot { visibility: hidden; }
 
 /* ── Una casilla: 26 px, el rótulo encima en gris, la lupa dentro a la derecha ───────────────────────────────────────── */
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c { height: var(--krp-c); }
