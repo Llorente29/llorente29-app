@@ -1,0 +1,182 @@
+{
+  "total": 128.44,
+  "portada": 4.32,
+  "cierre": 4.720000000000001,
+  "quedan": [
+    [
+      4.688,
+      41.266
+    ],
+    [
+      42.594,
+      55.755
+    ],
+    [
+      56.063,
+      84.316
+    ],
+    [
+      84.42,
+      90.615
+    ],
+    [
+      92.427,
+      109.462
+    ],
+    [
+      110.757,
+      116.178
+    ],
+    [
+      116.579,
+      129.336
+    ]
+  ],
+  "pasos": [
+    {
+      "paso": 1,
+      "a": 4.32,
+      "b": 23.833000000000002
+    },
+    {
+      "paso": 2,
+      "a": 23.833000000000002,
+      "b": 39.236999999999995
+    },
+    {
+      "paso": 3,
+      "a": 39.236999999999995,
+      "b": 54.147999999999996
+    },
+    {
+      "paso": 4,
+      "a": 54.147999999999996,
+      "b": 77.44299999999998
+    },
+    {
+      "paso": 5,
+      "a": 77.44299999999998,
+      "b": 87.863
+    },
+    {
+      "paso": 6,
+      "a": 87.863,
+      "b": 104.01599999999999
+    },
+    {
+      "paso": 7,
+      "a": 104.01599999999999,
+      "b": 123.72
+    }
+  ],
+  "dichos": [
+    {
+      "id": "llega",
+      "texto": "Tu proveedor te manda la factura por correo, como siempre.",
+      "desde": 4.32,
+      "hasta": 8.56
+    },
+    {
+      "id": "lee",
+      "texto": "Sumied abre el PDF y lo lee entero: el proveedor, el número, la fecha, cada línea y cada tipo de IVA.",
+      "desde": 8.667000000000002,
+      "hasta": 18.107000000000003
+    },
+    {
+      "id": "igual",
+      "texto": "Y comprueba que lo que ha leído cuadra con el PDF, al céntimo.",
+      "desde": 18.209000000000003,
+      "hasta": 23.649000000000004
+    },
+    {
+      "id": "apunta",
+      "texto": "Si todo cuadra, la apunta sola en tu contabilidad, con su asiento ya validado.",
+      "desde": 23.833000000000002,
+      "hasta": 29.833000000000002
+    },
+    {
+      "id": "porque",
+      "texto": "Y te enseña por qué: cada requisito de la factura, comprobado. Si algo no encaja, te avisa y te dice qué falta.",
+      "desde": 29.934,
+      "hasta": 39.054
+    },
+    {
+      "id": "pagos",
+      "texto": "En Pagos ves lo que toca pagar hoy: lo vencido y lo que vence esta semana.",
+      "desde": 40.897999999999996,
+      "hasta": 46.977999999999994
+    },
+    {
+      "id": "semana",
+      "texto": "Un solo botón: pagar lo de esta semana. Sumied marca las facturas que tocan.",
+      "desde": 47.07899999999999,
+      "hasta": 53.95899999999999
+    },
+    {
+      "id": "titular",
+      "texto": "Antes de pagar, Revolut comprueba que el titular de cada IBAN es de verdad tu proveedor.",
+      "desde": 54.147999999999996,
+      "hasta": 60.788
+    },
+    {
+      "id": "segunda",
+      "texto": "Si un proveedor estrena IBAN, Sumied pide una segunda confirmación. Es el engaño más común con facturas falsas.",
+      "desde": 60.888999999999996,
+      "hasta": 70.169
+    },
+    {
+      "id": "desde",
+      "texto": "Salen de tu cuenta de Revolut, conectada a Sumied, y ves el saldo antes y después.",
+      "desde": 70.273,
+      "hasta": 77.15299999999999
+    },
+    {
+      "id": "una",
+      "texto": "Una sola aprobación vale para todos los pagos.",
+      "desde": 77.44299999999998,
+      "hasta": 81.68299999999998
+    },
+    {
+      "id": "pin",
+      "texto": "Confirmas con tu PIN de pago, y listo.",
+      "desde": 84.077,
+      "hasta": 87.67699999999999
+    },
+    {
+      "id": "enviado",
+      "texto": "Hecho: los tres pagos salen por Revolut, sin entrar en el banco.",
+      "desde": 88.50699999999998,
+      "hasta": 94.18699999999997
+    },
+    {
+      "id": "justificante",
+      "texto": "Cada pago sale con su justificante, listo para mandárselo al proveedor.",
+      "desde": 94.28899999999999,
+      "hasta": 99.64899999999999
+    },
+    {
+      "id": "pagado",
+      "texto": "Y Pagos ya los cuenta como pagados este mes.",
+      "desde": 99.75099999999998,
+      "hasta": 103.83099999999997
+    },
+    {
+      "id": "vuelve",
+      "texto": "Cuando el cargo llega al banco, Sumied lo reconoce solo.",
+      "desde": 105.54199999999997,
+      "hasta": 110.34199999999997
+    },
+    {
+      "id": "casado",
+      "texto": "Cada cargo queda casado con su factura, y su asiento, hecho. Sin conciliar a mano.",
+      "desde": 110.96399999999997,
+      "hasta": 118.00399999999996
+    },
+    {
+      "id": "resumen",
+      "texto": "Tres facturas, del correo al banco, sin teclear un solo dato.",
+      "desde": 118.10499999999999,
+      "hasta": 123.54499999999999
+    }
+  ]
+}
