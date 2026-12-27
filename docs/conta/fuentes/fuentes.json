@@ -499,6 +499,22 @@
       "id": "BOE-A-2023-6967",
       "debeContener": "Seguridad Social",
       "tituloEmpiezaPor": "Real Decreto-ley 2/2023"
+    },
+    {
+      "clave": "convenio-hosteleria-madrid-2023-2025",
+      "nombre": "BOCM 82, de 6 de abril de 2024: convenio colectivo de hostelería y actividades turísticas de la Comunidad de Madrid (código 28002085011981)",
+      "tipo": "pdf",
+      "url": "https://www.bocm.es/boletin/CM_Orden_BOCM/2024/04/06/BOCM-20240406-2.PDF",
+      "debeContener": "28002085011981",
+      "nota": "NOM1c. Vigente hasta el 31/12/2025 y prorrogado: no hay otro publicado a 27/12/2026. El de hospedaje (BOCM 121, de 23/05/2026) es otro."
+    },
+    {
+      "clave": "convenio-mercancias-madrid-2025",
+      "nombre": "BOCM 171, de 19 de julio de 2025: convenio colectivo de transportes de mercancías por carretera y operadores de transporte de la Comunidad de Madrid (código 28004115011982)",
+      "tipo": "pdf",
+      "url": "https://www.bocm.es/boletin/CM_Orden_BOCM/2025/07/19/BOCM-20250719-3.PDF",
+      "debeContener": "28004115011982",
+      "nota": "NOM1c. Vigente hasta que otro lo sustituya (art. 2); la tabla sube sola cada 1 de enero. El de logística y paquetería (BOCM 280, de 21/11/2026) es otro."
     }
   ]
 }
