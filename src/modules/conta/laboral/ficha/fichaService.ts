@@ -109,3 +109,22 @@ export async function guardarDatos(employeeId: string, cambios: Record<string, u
   if (error) throw new Error(mensaje(error))
   return data as Guardado
 }
+
+/** ASP3c · Una nómina de Cegid de la persona: devengado − ss − irpf − otros = liquido. */
+export interface NominaMes {
+  anio: number; mes: number; recibo: number; dias: number | null; devengado: number | null; base: number | null
+  ss: number | null; irpf: number | null; otros: number | null; liquido: number | null; coste: number | null
+}
+export interface ContratoFila { id: string; numero: string; desde: string | null; hasta: string | null; baja: string | null; tipo: Catalogado | null; categoria: string | null }
+export interface HistorialNominas { nominas: NominaMes[]; contratos: ContratoFila[] }
+
+/** null si quien mira no tiene el permiso de Laboral. */
+export async function leerNominas(employeeId: string): Promise<HistorialNominas | null> {
+  if (!supabase) throw new Error('Sin conexión con la base.')
+  const { data, error } = await rpc('lab_ficha_nominas', { p_employee_id: employeeId })
+  if (error) {
+    if (error.message?.includes('NO_AUTORIZADO')) return null
+    throw new Error(mensaje(error))
+  }
+  return data as HistorialNominas
+}
