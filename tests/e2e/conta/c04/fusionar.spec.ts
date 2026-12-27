@@ -47,7 +47,7 @@ test('A · fusionar dos fichas del mismo tercero, con rastro y deshacer', async 
     expect(antes.seVa.papeles).toEqual(['brand_partner', 'supplier'])
 
     // La ficha que queda: «···» → «Fusionar con…» → buscar la vieja (archivada: también sale) → Fusionar.
-    await page.goto(`/conta/clientes-y-proveedores/${queda}`)
+    await page.goto(`/conta/clientes-y-proveedores/${queda}/ficha`)
     await expect(page.getByRole('heading', { level: 1, name: nuevo })).toBeVisible()
     await page.getByRole('button', { name: 'Más acciones' }).click()
     await page.getByRole('menuitem', { name: 'Fusionar con…' }).click()
