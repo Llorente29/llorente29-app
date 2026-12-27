@@ -13,7 +13,6 @@ const MIRAN_EL_MARCO: readonly string[] = [
   'alt7d/alta-en-bloque.spec.ts',
   'aut1/estimacion.spec.ts',
   'b01/conciliar.spec.ts',
-  'b01/justificante.spec.ts',
   'b01/pantallas.spec.ts',
   'c02/plan.spec.ts',
   'c04/conDiez.spec.ts',

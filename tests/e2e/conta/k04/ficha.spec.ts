@@ -32,7 +32,6 @@ const ANTERIOR = { aspecto: 'hoy' } as const
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
 const DIR = 'docs/conta/capturas/k04'
-const DIR_K03 = 'docs/conta/capturas/k03'
 // Las de seed_k04b (a nombre de la gestoría: su IVA se deduce). Las de seed_k04 (…0b) se leyeron sin el NIF del
 // destinatario y la base las marca «no viene a nombre de la empresa»: su IVA va al gasto y no sirven para la duda.
 const factura = (t: number, n: number) => enCarril(`c0e40000-0000-4000-8000-000000000c${t}${n}`)

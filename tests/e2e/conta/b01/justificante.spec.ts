@@ -93,6 +93,7 @@ test.describe('B01 · el justificante de un pago', () => {
       })
 
       await page.goto(`/conta/documentos/recibidas/${x.factura}`)
+      await page.locator('[data-prueba="justificante-abrir"]').click()
       const bloque = page.getByRole('region', { name: 'Justificante de pago' })
       await expect(bloque).toBeVisible({ timeout: 30_000 })
       const js = bloque.locator('[data-prueba="justificante"]')

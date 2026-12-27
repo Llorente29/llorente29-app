@@ -14,9 +14,11 @@
 // Cada botón confirma o falla en pantalla (regla 8).
 
 import { useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import { rutaFichaProveedor } from '@/config/navegacion'
 import { Boton } from '@/modules/conta/diseno'
+import { Dialogo } from '@/modules/conta/proveedor/piezas'
 import { BloqueFicha } from '@/modules/conta/diseno/plantillas'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { eurosExactos } from '@/modules/conta/lib/formato'
@@ -85,5 +87,21 @@ export function BloqueJustificantes({ facturaId, numero, empresa, quien }: { fac
       })}
       {aviso && <p className="s-aviso-lista" data-tono={aviso.tono} role={aviso.tono === 'falta' ? 'alert' : 'status'} data-prueba="justificante-aviso">{aviso.texto}</p>}
     </BloqueFicha>
+  )
+}
+
+/** El botón de la barra de la ficha del núcleo: solo si la factura tiene justificante, y lo abre en una ventana. */
+export function BotonJustificante(p: { facturaId: string; numero: string | null; empresa: string; quien: string | null }) {
+  const [abierto, setAbierto] = useState(false)
+  const lista = useLeer(() => leerJustificantes(p.facturaId), `justificantes:${p.facturaId}:boton`)
+  if (!lista.datos?.length && !lista.error) return null
+  return (
+    <>
+      <button type="button" className="kp-barra-texto" data-prueba="justificante-abrir" onClick={() => setAbierto(true)}>Justificante de pago</button>
+      {abierto && createPortal(
+        <Dialogo titulo={`El pago de la factura ${p.numero ?? 'sin número'}`} alCerrar={() => setAbierto(false)} cerrable>
+          <BloqueJustificantes {...p} />
+        </Dialogo>, document.querySelector('.m-marco') ?? document.body)}
+    </>
   )
 }

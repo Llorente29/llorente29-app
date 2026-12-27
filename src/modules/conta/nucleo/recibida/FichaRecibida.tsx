@@ -38,6 +38,7 @@ import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'reac
 import { rutaDocumentos, rutaFichaProveedor, rutaMayor, rutaRecibidaAMano, rutaRevisarFactura } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
+import { BotonJustificante } from '@/modules/conta/pagos/Justificante'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -1113,6 +1114,8 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 {provId
                   ? <Link className="kp-barra-texto kr-barra-prov" to={rutaFichaProveedor(provId)} data-prueba="ficha-proveedor">Ficha proveedor <Personas /></Link>
                   : <span className="kp-barra-texto kr-barra-prov" aria-disabled="true" title="Elige el proveedor">Ficha proveedor <Personas /></span>}
+                {/* 27/12 · El justificante del pago (PDF, WhatsApp y correo al proveedor): solo estaba en la ficha de antes. */}
+                {fac && <BotonJustificante facturaId={fac.id} numero={b.numero || null} empresa={activa?.nombre ?? ''} quien={userName ?? null} />}
                 {!cargando && modo === 'contabilizada' && !enModificar && (
                   <button type="button" className="kp-barra-texto" data-prueba="modificar" disabled={!sePuede.datos?.puede}
                     title={porqueNoModificar(sePuede.datos ?? (sePuede.error ? { puede: false, porque: sePuede.error } : null)) ?? TITULO_MODIFICAR}
