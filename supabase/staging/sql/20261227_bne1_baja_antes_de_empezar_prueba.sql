@@ -21,9 +21,9 @@ begin
   insert into public.conta_servicio (account_id, company_id, clave, nombre, forma) values (v_acc, e, 'bne1', 'Servicio BNE1', 'fijo_mes') returning id into s;
   insert into public.conta_gc_cliente (company_id, gc_id, account_id, nombre) values (e, 'CUBNE1', v_acc, 'Cliente GoCardless BNE1');
   insert into public.conta_gc_suscripcion (company_id, gc_id, account_id, gc_cliente_id, nombre, importe, estado) values
-    (e, 'SBBNE1A', v_acc, 'CUBNE1', 'A', 24.20, 'active'), (e, 'SBBNE1B', v_acc, 'CUBNE1', 'B', 24.20, 'cancelled');
+    (e, 'SBBNE1A', v_acc, 'CUBNE1', 'A', 24.20, 'active'), (e, 'SBBNE1B', v_acc, 'CUBNE1', 'B', 24.20, 'cancelled'), (e, 'SBBNE1C', v_acc, 'CUBNE1', 'C', 24.20, 'cancelled');
   insert into _b values ('empresa', e), ('cliente', p);
-  for x in select * from (values ('nueva', que_viene, 'SBBNE1A'), ('aprobada', que_viene, 'SBBNE1B'), ('dos_meses', (este + interval '2 months')::date, 'SBBNE1B'), ('sin_gc', que_viene, null::text),
+  for x in select * from (values ('nueva', que_viene, 'SBBNE1A'), ('aprobada', que_viene, 'SBBNE1B'), ('dos_meses', (este + interval '2 months')::date, 'SBBNE1C'), ('sin_gc', que_viene, null::text),
                                  ('este_mes', este, null), ('vieja', (este - interval '6 months')::date, null)) t(clave, desde, sb) loop
     insert into public.conta_linea (account_id, company_id, party_id, servicio_id, tipo, origen, periodo, desde, importe_propio, suscripcion_gc_id, detalle, created_by_name)
     values (v_acc, e, p, s, 'cuota', 'gocardless', 'mes', x.desde, 24.20, x.sb, x.clave, 'GoCardless') returning id into l;
