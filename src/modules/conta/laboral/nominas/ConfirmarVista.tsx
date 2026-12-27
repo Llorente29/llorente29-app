@@ -57,7 +57,7 @@ export default function ConfirmarVista({ pestanas, mes, datos, oficial, ocupado,
       apoyo="Sumied trajo de Cegid lo último que cobró cada uno. Antes de calcular con ello, alguien del despacho dice que está bien.">
       <DePrueba oficial={oficial} />
       <Caja etiqueta="Lo que falta">
-        <p className="lab-cifra-total" data-prueba="nom-pendientes"><b>{n.pendientes}</b> <span>{n.pendientes === 1 ? 'dato por confirmar' : 'datos por confirmar'}, de {n.total}: {n.cuentas} de actividad, {n.contratos} sueldos y {n.contratos} retenciones</span></p>
+        <p className="lab-cifra-total" data-prueba="nom-pendientes"><b>{n.pendientes}</b> <span>{n.pendientes === 1 ? 'dato por confirmar' : 'datos por confirmar'}, de {n.total}: {n.cuentas} de actividad, {n.contratos} {n.contratos === 1 ? 'sueldo' : 'sueldos'} y {n.contratos} {n.contratos === 1 ? 'retención' : 'retenciones'}</span></p>
         <div className="lab-barra" aria-hidden="true">
           {hechos > 0 && <span data-tono="ok" style={{ flexGrow: hechos }} />}
           {n.pendientes > 0 && <span data-tono="sol" style={{ flexGrow: n.pendientes }} />}

@@ -139,7 +139,7 @@ export default function ReciboVista({ pestanas, empresa, mes, id, vista, del, oc
     </>,
     hechas.length > 1 ? (
       <div className="lab-nom-botones">
-        <Boton onClick={() => ver(vecina(-1).recibo_id!)}>Anterior: {vecina(-1).nombre}</Boton>
+        {hechas.length > 2 && <Boton onClick={() => ver(vecina(-1).recibo_id!)}>Anterior: {vecina(-1).nombre}</Boton>}
         <Boton onClick={() => ver(vecina(1).recibo_id!)}>Siguiente: {vecina(1).nombre}</Boton>
       </div>
     ) : undefined,

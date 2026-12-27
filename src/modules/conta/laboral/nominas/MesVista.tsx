@@ -88,6 +88,8 @@ export default function MesVista(p: PropsMes) {
   )
 
   const lista = como ?? 'auto'
+  // Sin elegir: lista en el ordenador y tarjetas en el móvil (lo decide el CSS); el botón marcado dice cuál se ve.
+  const marcada = como ?? (window.matchMedia('(max-width: 760px)').matches ? 'tarjetas' : 'lista')
   return (
     <PantallaLaboral pestanas={p.pestanas} actual="nominas" titulo={titulo} prueba="laboral-nominas"
       apoyo={v.recibos ? `${p.empresa} tiene ${v.personas} ${v.personas === 1 ? 'persona' : 'personas'} de alta este mes.` : `${p.empresa} no tiene a nadie con contrato ni de alta este mes.`} bajoTitulo={bajo}>
@@ -151,8 +153,8 @@ export default function MesVista(p: PropsMes) {
             </div>
             <input className="s-control" aria-label="Buscar a una persona" placeholder="Buscar a una persona" value={buscar} onChange={(e) => setBuscar(e.target.value)} />
             <div className="lab-segmentado" role="group" aria-label="Cómo verlo">
-              <button type="button" aria-pressed={lista === 'lista'} onClick={() => setComo('lista')}>Lista</button>
-              <button type="button" aria-pressed={lista === 'tarjetas'} onClick={() => setComo('tarjetas')}>Tarjetas</button>
+              <button type="button" aria-pressed={marcada === 'lista'} onClick={() => setComo('lista')}>Lista</button>
+              <button type="button" aria-pressed={marcada === 'tarjetas'} onClick={() => setComo('tarjetas')}>Tarjetas</button>
             </div>
           </div>
           <div className="lab-nom-filas" data-como={lista}>

@@ -29,7 +29,7 @@
 .cx .lab-nom-partes button[aria-pressed='true'] { border-color: var(--lab-marca); background: #fff; }
 .cx .lab-nom-partes b { font-size: 17px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cx .lab-nom-partes i, .cx .lab-nom-leyenda i { display: inline-block; width: 12px; height: 12px; margin-right: 7px; border-radius: 4px; }
-.cx .cx .lab-nom-partes i[data-tono='ok'], .cx .lab-nom-leyenda i[data-tono='ok'] { background: var(--lab-banda); }
+.cx .lab-nom-partes i[data-tono='ok'], .cx .lab-nom-leyenda i[data-tono='ok'] { background: var(--lab-banda); }
 .cx .lab-nom-partes i[data-tono='sol'], .cx .lab-nom-leyenda i[data-tono='sol'] { background: var(--lab-sol); }
 .cx .lab-nom-partes i[data-tono='falta'], .cx .lab-nom-leyenda i[data-tono='falta'] { background: #C0392B; }
 .cx .lab-nom-partes i[data-tono='azul'], .cx .lab-nom-leyenda i[data-tono='azul'] { background: #4A7FD1; }
