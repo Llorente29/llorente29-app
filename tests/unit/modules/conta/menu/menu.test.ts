@@ -12,6 +12,7 @@ import { AREAS, FAVORITAS_DE_SERIE, HOY, INICIO, MEDIDAS, REVISAR, ZONAS } from 
 import {
   areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta,
 } from '@/modules/conta/menu/modeloMenu'
+import { apartadoDe, funcionQueLlega, MENU_LABORAL, pantallaMirada, rutaDeFuncion } from '@/modules/conta/menu/menuLaboral'
 import { sumarPorRevisar } from '@/modules/conta/menu/usePorRevisar'
 import { delPerfil, leerFavoritas, menuDeLaDireccion, TOPE_FAVORITAS } from '@/modules/conta/menu/preferencias'
 
@@ -66,7 +67,9 @@ describe.each(Object.entries(EMPRESAS))('Menú nuevo · nada se pierde · %s', (
   const areas = areasQueSalen(ctx)
   const salen = todasLasQueSalen(areas).map((x) => x.pantalla)
   it('cada pantalla del menú de siempre tiene su sitio, y «Buscar todo» la encuentra por su nombre nuevo', () => {
-    const hay = new Set(rutasDe([...SUELTAS, ...salen]))
+    // ASP1 · Las cuatro «llega» de antes son hoy funciones en gris del menú de Laboral.
+    const sinHacer = ctx.interruptores.has('conta_laboral') ? MENU_LABORAL.flatMap((a) => a.grupos.flatMap((g) => g.funciones.filter((f) => !f.pantalla).map(rutaDeFuncion))) : []
+    const hay = new Set([...rutasDe([...SUELTAS, ...salen]), ...sinHacer])
     expect([...rutasDelMenuDeAntes(ctx)].filter((r) => !hay.has(r))).toEqual([])
     expect(salen.filter((p) => !buscarEnElMenu(p.nombre, areas, rutaConta).some((o) => o.ruta === rutaConta(p.ruta))).map((p) => p.id)).toEqual([])
   })
@@ -238,4 +241,34 @@ describe('Menú nuevo · los números de lo que espera', () => {
     expect(sumarPorRevisar([null, p(null, null, null)])).toBeNull()
   })
   it('más de 999 no cabe', () => { expect([cifraCorta(999), cifraCorta(1000)]).toEqual(['999', '999+']) })
+})
+
+describe('ASP1 · el menú de Laboral', () => {
+  const funciones = MENU_LABORAL.flatMap((a) => a.grupos.flatMap((g) => g.funciones.map((f) => ({ a: a.nombre, g: g.titulo, f }))))
+  it('las 133 funciones de la maqueta están, en su apartado y su grupo', () => {
+    const pedidas = JSON.parse(readFileSync('tests/unit/modules/conta/menu/funcionesLaboral.json', 'utf8')) as [string, string, string][]
+    expect(pedidas).toHaveLength(133)
+    const hay = new Set(funciones.map((x) => `${x.a}|${x.g}|${x.f.nombre}`))
+    expect(pedidas.map((x) => x.join('|')).filter((x) => !hay.has(x))).toEqual([])
+  })
+  it('las pantallas de antes del cambio siguen teniendo sitio', () => {
+    const deAntes = ['laboralTodas', 'laboralVencimientos', 'laboralEquipo', 'laboralAlta', 'ausencias', 'nominas', 'formacion', 'centros', 'portal', 'laboralImportar',
+      'ahora', 'fichajesPorRevisar', 'control', 'registro', 'bolsa', 'recordatorios', 'kiosko', 'cuadrante', 'cambios', 'turnosTipo', 'disponibilidad', 'abiertos', 'horasContrato']
+    const hay = funciones.flatMap((x) => (x.f.pantalla ? [x.f.pantalla.id] : []))
+    expect([...hay].sort()).toEqual([...deAntes].sort())
+    for (const que of ['contrato', 'nominasSumied', 'seguros', 'sepe']) expect(funcionQueLlega(que), que).toBeDefined()
+  })
+  it('lo que falta lleva a su «Todavía no», sin direcciones repetidas', () => {
+    const rutas = funciones.map((x) => rutaDeFuncion(x.f))
+    expect(rutas.filter((x, i) => rutas.indexOf(x) !== i)).toEqual([])
+  })
+  it('se marca el apartado de lo que se mira', () => {
+    expect(apartadoDe('laboral/nominas', 'nominas')).toBe('nominas')
+    expect(apartadoDe('laboral/llega/sepe', 'laboralEquipo')).toBe('tramites')
+    expect(apartadoDe('laboral/persona/1', 'laboralEquipo')).toBe('plantilla')
+    const trabajadores = MENU_LABORAL[0].grupos[0].funciones[0].pantalla!
+    expect(pantallaMirada('laboral/nominas-pdf', trabajadores)).toBe('nominas')
+    expect(pantallaMirada('laboral/persona/1', trabajadores)).toBe('laboralEquipo')
+    expect(pantallaMirada('laboral/empresas', trabajadores)).toBeNull()
+  })
 })
