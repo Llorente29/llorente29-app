@@ -119,6 +119,14 @@ describe('cifras (§5.6)', () => {
     const r = calcularCifras([fac({ id: 'a', grandTotal: 10.1 }), fac({ id: 'b', grandTotal: 20.2 })], '2026-10-01')
     expect(r.proximoPago).toEqual({ fecha: '2026-10-24', importe: 30.3, facturas: 2 })
   })
+
+  it('ABO3 · un abono a tu favor resta de lo que le debes y nunca es el próximo pago', () => {
+    const abono = fac({ id: 'c', grandTotal: -30, dueDate: '2026-10-02', aFavor: true, pagado: 0 })
+    const r = calcularCifras([fac({ id: 'a', grandTotal: 100 }), abono], '2026-10-01')
+    expect(r.leDebes).toBe(70)
+    expect(r.proximoPago).toEqual({ fecha: '2026-10-24', importe: 100, facturas: 1 })
+    expect(calcularCifras([abono], '2026-10-01').leDebes).toBe(-30)
+  })
 })
 
 describe('vencimiento (§4.4)', () => {

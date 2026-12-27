@@ -1,13 +1,15 @@
 {
- "_que": "ABO2 · un abono con tramos de los dos signos en el 390. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
- "medido": "2026-12-27T03:25Z",
+ "_que": "ABO3 · los abonos de proveedor en Pagos. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
+ "medido": "2026-12-27T04:30Z",
  "tanda": {
-  "supabase/migrations/20261227T0330_lm4x5w_abo2_390_abono_de_dos_signos.sql": "0f0e3bb238ce464ae939686f8acec9ff"
+  "supabase/migrations/20261227T0430_lm4x5w_abo3_abonos_restan_en_pagos.sql": "be83c01c8f74eea269a250fe4991d01f"
  },
  "contexto": {
   "tablas": [],
   "funciones": [
-   "public._conta_390_lineas(uuid,integer,jsonb,boolean,jsonb)"
+   "public.bank_facturas_para_casar(uuid)",
+   "public.bank_facturas_recibidas_pendientes(uuid)",
+   "public.conta_recibidas_poner_vencimiento(uuid,jsonb)"
   ],
   "filas": {},
   "otras": {},
