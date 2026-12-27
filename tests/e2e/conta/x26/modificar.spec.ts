@@ -135,6 +135,10 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await ficha(page).locator('[data-guardar-y-siguiente]').click()
     await expect(aviso(page)).toContainText(`Modificada: sigue siendo el asiento ${antes.series}/${antes.number}`, { timeout: 90_000 })
     await expect(franja(page)).toContainText(`Contabilizada · asiento ${antes.number}.`, { timeout: 30_000 })
+    // 27/12 · Pendiente de pagar: el ⊕ de «Otro pago» se deja pulsar con el ratón (la caja de los pagos lo tapaba).
+    await ficha(page).getByRole('button', { name: 'Otro pago' }).click({ timeout: 30_000 })
+    await expect(ficha(page).locator('#kr-pago-importe-nuevo')).toBeVisible({ timeout: 30_000 })
+    await page.keyboard.press('Escape')
 
     // El MISMO asiento (id, serie y número), con su fecha nueva, la cuenta nueva y el total nuevo; y su historial.
     const [despues] = await pedir<{ id: string; series: number; number: number; status: string; entry_date: string; journal_line: { debit: number; credit: number; company_account: { code: string } }[] }[]>(s,

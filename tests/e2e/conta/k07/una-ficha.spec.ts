@@ -23,10 +23,6 @@ import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from '../k05/nadaCortado'
 import { elegirEmpresa, empresaAbierta, elMarco, conNombre } from '../empresa'
 
-// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
-// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
-const ANTERIOR = { aspecto: 'hoy' } as const
-
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
 const DIR = 'docs/conta/capturas/k07'
@@ -83,7 +79,7 @@ async function ponerDocumento(s: Sesion, facturaId: string, nombre: string) {
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
-  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
+  const s = await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
@@ -149,8 +145,10 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await page.goto(`/conta/documentos/recibidas/${factura(t, 1)}?ver=por-revisar`, { timeout: 30_000 })
     await fichaLista(page)
     await expect(franja(page)).not.toContainText('Contabilizada')
-    const cambiar = ficha(page).getByRole('button', { name: 'Cambiar el documento' })
-    await expect(cambiar).toBeVisible({ timeout: 30_000 })
+    // «Cambiar el documento» está en el «⋮» de la barra del documento.
+    await ficha(page).getByRole('button', { name: 'Más del documento' }).click()
+    await expect(ficha(page).getByText('Cambiar el documento', { exact: true })).toBeVisible({ timeout: 30_000 })
+    await page.keyboard.press('Escape')
     const numero = ficha(page).locator('#kf-numero')
     await numero.fill(`K07-${t}-1-B`)
     await ficha(page).locator('[data-prueba="cambiar-documento"]').setInputFiles({ name: 'k07-b.pdf', mimeType: 'application/pdf', buffer: pdfDe('K07 - k07-b.pdf') })
@@ -184,7 +182,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await laValidada(page, `después de cambiar el documento a ${ancho}`)
     const [f] = await rest<{ raw_document_url: string; status: string }[]>(s, `supplier_invoice?select=raw_document_url,status&account_id=eq.${NUCLEO.id}&id=eq.${factura(t, 1)}`)
     expect(f.raw_document_url).toMatch(/k07-c\.pdf$/)
-    await ficha(page).getByRole('button', { name: 'Más' }).click()
+    await ficha(page).getByRole('button', { name: 'Más', exact: true }).click()
     await page.locator('[data-mas="historial"]').click()
     const historial = page.locator('[data-prueba="historial"]')
     await expect(historial).toContainText(/Documento cambiado: «.*» → «k07-c\.pdf» \(ya contabilizada; el asiento no cambió\)\. El de antes sigue guardado\./, { timeout: 30_000 })

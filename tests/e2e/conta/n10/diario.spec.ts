@@ -14,10 +14,6 @@ import { entrarComo } from '../sesion'
 import { elMarco } from '../empresa'
 import { abierta, NUCLEO, zonaActiva } from '../k02/comun'
 
-// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
-// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
-const ANTERIOR = { aspecto: 'hoy' } as const
-
 const pestana = (page: Page, nombre: string) => page.getByRole('tab', { name: nombre, exact: true })
 
 for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
@@ -27,7 +23,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     const errores: string[] = []
     page.on('pageerror', (e) => errores.push(`${page.url()}: ${e.message}`))
     await page.setViewportSize({ width: ancho, height: alto })
-    await entrarComo(page, NUCLEO.email, ANTERIOR)
+    await entrarComo(page, NUCLEO.email)
     await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
     await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
     await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))

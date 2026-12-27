@@ -18,10 +18,6 @@ import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from '../k05/nadaCortado'
 import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
-// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
-// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
-const ANTERIOR = { aspecto: 'hoy' } as const
-
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
 const DIR = 'docs/conta/capturas/k10'
@@ -46,7 +42,7 @@ async function rest<T>(s: Sesion, ruta: string, cuerpo?: unknown): Promise<T> {
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
-  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
+  const s = await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
@@ -63,12 +59,11 @@ async function fichaLista(page: Page) {
   await expect(laDeAntes(page)).toHaveCount(0)
 }
 
-/** El logo: la imagen del SVG aprobado, cargada, sin deformar y a la altura de la barra. 19s (#1001, 06/12): la franja de
- * arriba es clara y el logo va en color (el blanco queda para el escritorio azul, detrás de las ventanas). */
+/** El logo: la imagen del SVG aprobado, cargada, sin deformar y a la altura de su sitio en el menú (en blanco, sobre el verde). */
 async function logoBien(page: Page, donde: string) {
   const img = page.locator(`${donde} img`).first()
   await expect(img).toBeVisible({ timeout: 30_000 })
-  await expect(img).toHaveAttribute('src', /sumied-logo-horizontal\.svg/)
+  await expect(img).toHaveAttribute('src', /sumied-logo-horizontal-blanco\.svg/)
   const m = await img.evaluate((el) => {
     const i = el as HTMLImageElement
     const r = i.getBoundingClientRect()
@@ -160,7 +155,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
 test('en el móvil, la cabecera con el logo de Sumied', async ({ page }, info) => {
   test.skip(info.project.name !== 'movil', 'La cabecera del móvil')
   test.setTimeout(120_000)
-  await entrarComo(page, NUCLEO.email, ANTERIOR)
+  await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
   const img = page.locator('.s-cab-logotipo img').first()
   await expect(img).toBeVisible({ timeout: 30_000 })

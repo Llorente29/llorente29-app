@@ -117,7 +117,7 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
     if (await plegar.isVisible().catch(() => false)) await plegar.click()
 
     // ── 1 · A mano, solo con el teclado: el proveedor por su código, Intro de casilla en casilla, y en la última guarda. ──
-    const numero = `K11B-${t}-TECLADO-${sello}`
+    const numero = `K11B-${t}-TEC-${sello}`
     await page.goto('/conta/documentos/nueva', { timeout: 30_000 })
     await expect(ficha(page)).toBeVisible({ timeout: 30_000 })
     await expect(ficha(page).getByRole('heading', { name: 'Introducción de facturas recibidas · nueva' })).toBeVisible()
@@ -250,7 +250,7 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
     // quita después: esta factura se valida pendiente de pagar.
     await ficha(page).locator('#kf-pago').fill('57000000')
     await page.getByRole('option', { name: /^57000000 · / }).click()
-    await expect(ficha(page).locator('[data-asiento-pago="por-hacer"]')).toBeAttached({ timeout: 30_000 })
+    await expect(ficha(page).locator('[data-prueba="asiento-que-se-genera"] .pl-fr-grupo').filter({ hasText: 'Pago · nuevo' })).toBeAttached({ timeout: 30_000 })
     const vista = await ficha(page).evaluate((el) => {
       const p = el.querySelector('.kr-pantalla') as HTMLElement
       const marco = el.querySelector('[data-prueba="asiento-que-se-genera"]') as HTMLElement
@@ -269,7 +269,7 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
     await ficha(page).locator('#kf-pago').fill('')
     await ficha(page).locator('#kf-pago').press('Tab')
     await expect(ficha(page).locator('#kf-pago')).toHaveValue('')
-    await expect(ficha(page).locator('[data-asiento-pago="por-hacer"]')).toHaveCount(0, { timeout: 30_000 })
+    await expect(ficha(page).locator('[data-prueba="asiento-que-se-genera"] .pl-fr-grupo').filter({ hasText: 'Pago · nuevo' })).toHaveCount(0, { timeout: 30_000 })
     await sinDocumento(page, 'Prueba e2e K11b: tres contrapartidas, sin documento')
     await introFuera(page)
     await expect(aviso(page)).toContainText(/Apuntada y (validada|en Diez)/, { timeout: 60_000 })
@@ -338,7 +338,7 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
       await expect(pendiente).toHaveText(queda, { timeout: 30_000 })
     }
     await expect(otroPago).toContainText('2 pagos')
-    await expect(ficha(page).locator('[data-asiento-pago]')).toHaveCount(2)
+    await expect(ficha(page).locator('[data-prueba="asiento-que-se-genera"] .pl-fr-grupo').filter({ hasText: /^Pago/ })).toHaveCount(2)
     await expect(pendiente).not.toHaveAttribute('data-ambar', 'si')
     // Cambiar el de la caja a 40,00: el mismo número, y faltan 10,00 (en ámbar).
     const filas = ficha(page).locator('[data-pago]')
@@ -359,19 +359,17 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
     await banco.getByRole('button', { name: /^Borrar el pago/ }).click()
     await expect(aviso(page)).toContainText('borrado', { timeout: 30_000 })
     await expect(pendiente).toHaveText('Pendiente 136,00', { timeout: 30_000 })
-    await expect(ficha(page).locator('[data-asiento-pago]')).toHaveCount(1)
+    await expect(ficha(page).locator('[data-prueba="asiento-que-se-genera"] .pl-fr-grupo').filter({ hasText: /^Pago/ })).toHaveCount(1)
     const pagos = await rest<{ amount: number }[]>(s, `supplier_invoice_payment?select=amount&account_id=eq.${NUCLEO.id}&invoice_id=eq.${nueva.id}`)
     expect(pagos.map((p) => Number(p.amount)), 'queda el de la caja, cambiado').toEqual([40])
     await contar(page, `${ancho} · 4`)
 
-    // ── 5 · Cabe sin desplazar la página, no se corta nada, y a 1920 no se estira. ──
+    // ── 5 · Cabe sin desplazar la página, y no se corta nada. ──
     const medida = await page.evaluate(() => ({ alto: document.documentElement.scrollHeight, ancho: document.documentElement.scrollWidth }))
     expect(medida.ancho, 'sin desplazar la página a lo ancho').toBeLessThanOrEqual(ancho)
     expect(medida.alto, 'sin desplazar la página a lo alto').toBeLessThanOrEqual(alto)
     const bloques = await ficha(page).locator('.kr-pantalla [data-pieza="bloque"]').evaluateAll((x) => x.map((b) => Math.round(b.getBoundingClientRect().width)))
     expect(bloques.length).toBeGreaterThanOrEqual(5)
-    // K13r (17d): la columna de la ficha mide lo mismo a 1366 que a 1920 (872, como ERP10): ningún bloque pasa de ahí.
-    expect(Math.max(...bloques), `a ${ancho}, ningún bloque pasa del ancho de la ficha`).toBeLessThanOrEqual(872)
     expect(await loQueSeCorta(page, FICHA), `lo que se corta, con los pagos, a ${ancho}`).toEqual([])
     await cargada(page, 'los pagos')
     await page.screenshot({ path: `${DIR}/pagos-${ancho}.png` })
