@@ -210,15 +210,30 @@ export function calcular(
   return { activos, quitados, sinLibros: aparte }
 }
 
-export type Resumen = { total: number; pasan: number; esperan: number; porConfirmar: number; sinLibros: number }
-/** Una cifra (total) y su desglose, que la suma exactamente. */
-export const resumen = (a: readonly FilaCalculada[], sinLibrosN = 0): Resumen => ({
-  total: a.length + sinLibrosN,
-  sinLibros: sinLibrosN,
-  pasan: a.filter((x) => x.v.color === 'verde').length,
-  esperan: a.filter((x) => x.v.color === 'rojo').length,
-  porConfirmar: a.filter((x) => x.v.color === 'ambar').length,
-})
+export type Resumen = { total: number; pasan: number; esperan: number; porConfirmar: number; sinLibros: number; pasanYa: number; esperanYa: number; porConfirmarYa: number }
+/** Una cifra (total) y su desglose, que la suma exactamente. Los «…Ya» son los de cada parte que ya están en Sumied: no suman aparte. */
+export const resumen = (a: readonly FilaCalculada[], sinLibrosN = 0): Resumen => {
+  const de = (c: Color) => a.filter((x) => x.v.color === c)
+  const ya = (c: Color) => de(c).filter((x) => x.enSumied).length
+  return {
+    total: a.length + sinLibrosN,
+    sinLibros: sinLibrosN,
+    pasan: de('verde').length, esperan: de('rojo').length, porConfirmar: de('ambar').length,
+    pasanYa: ya('verde'), esperanYa: ya('rojo'), porConfirmarYa: ya('ambar'),
+  }
+}
+
+/** La línea de arriba: «pueden pasar» dice cuántos ya están dentro y cuántos quedan; los demás, cuántos ya están. */
+export function fraseDelResumen(r: Resumen): string {
+  const ya = (n: number) => (n ? ` (${n} ya en Sumied)` : '')
+  return [
+    `${r.total} autónomo${r.total === 1 ? '' : 's'}`,
+    `${r.pasan} pueden pasar${r.pasanYa ? ` (${r.pasanYa} ya en Sumied, quedan ${r.pasan - r.pasanYa})` : ''}`,
+    `${r.esperan} usan algo que Sumied no hace${ya(r.esperanYa)}`,
+    `${r.porConfirmar} por confirmar${ya(r.porConfirmarYa)}`,
+    ...(r.sinLibros ? [`${r.sinLibros} sin libros en ERP10`] : []),
+  ].join(' · ')
+}
 
 /** «Lo que hace falta»: una fila por situación con algún rojo, con quiénes y qué PR la cubre. */
 export function loQueHaceFalta(a: readonly FilaCalculada[]): { clave: ClaveSemaforo; nombre: string; autonomos: { codigo: string; nombre: string | null }[]; cubre: string }[] {
