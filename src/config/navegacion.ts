@@ -222,6 +222,8 @@ export const CONTA = {
     adminConfiguracion: 'administracion/configuracion',
     /** E7a · Despacho › Empresas: las empresas del despacho, con su ficha (maqueta E7, estado 3). */
     despachoEmpresas: 'despacho/empresas',
+    /** LCN1b · Despacho › Conexión con Cegid: contabilidad y laboral. */
+    despachoConexionCegid: 'despacho/conexion-cegid',
     /** GRE1 · Los grupos de empresas del despacho y sus informes juntos; el segundo, de la empresa abierta. */
     grupos: 'despacho/grupos',
     gruposInformes: 'despacho/grupos/informes',

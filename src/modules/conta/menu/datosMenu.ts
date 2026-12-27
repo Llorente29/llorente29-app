@@ -231,6 +231,7 @@ export const AREAS: readonly Area[] = [
       { id: 'informeAccesos', nombre: 'Informe de accesos', icono: ScanEye, ruta: 'administracion/informe-accesos' },
     ] },
     { titulo: 'El programa', tipo: 'configurar', pantallas: [
+      { id: 'conexionCegid', nombre: 'Conexión con Cegid', icono: KeyRound, ruta: 'despacho/conexion-cegid', segun: true },
       { id: 'configuracion', nombre: 'Configuración', icono: Settings2, ruta: 'administracion/configuracion' },
       { id: 'novedades', nombre: 'Novedades', icono: Sparkles, ruta: 'ayuda/novedades' },
       { id: 'cuenta', nombre: 'Tu cuenta', icono: CircleUser, ruta: 'ajustes/cuenta', segun: true },

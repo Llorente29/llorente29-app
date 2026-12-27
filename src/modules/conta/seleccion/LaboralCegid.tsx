@@ -1,7 +1,7 @@
 // src/modules/conta/seleccion/LaboralCegid.tsx
 //
-// LCN1 · «Laboral de Cegid», dentro de «Conexión con ERP10» (Despacho › Empresas): las cuatro claves de la API de laboral
-// (al Vault; no se vuelven a enseñar), la empresa con la que se prueba y «Probar». Plegado hasta que se pide. Solo lee.
+// LCN1 · El laboral de Cegid, en Despacho › «Conexión con Cegid»: las cuatro claves de la API de laboral (al Vault; no
+// se vuelven a enseñar), la empresa con la que se prueba y «Probar». Solo lee.
 
 import { useEffect, useState } from 'react'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
@@ -13,16 +13,6 @@ const VACIAS: Record<ClaveLista, string> = { client_id: '', client_secret: '', u
 const texto = (x: unknown, si: string) => (x instanceof Error ? x.message : si)
 
 export function LaboralCegid({ despacho, empresas }: { despacho: string; empresas: readonly EmpresaLista[] }) {
-  const [abierto, setAbierto] = useState(false)
-  return (
-    <div data-prueba="laboral-cegid" style={{ display: 'grid', gap: 8, borderTop: '1px solid var(--e7-linea)', paddingTop: 8 }}>
-      <button type="button" className="e7-lk" aria-expanded={abierto} style={{ justifySelf: 'start', margin: 0 }} onClick={() => setAbierto((x) => !x)}>Laboral de Cegid</button>
-      {abierto && <Dentro despacho={despacho} empresas={empresas} />}
-    </div>
-  )
-}
-
-function Dentro({ despacho, empresas }: { despacho: string; empresas: readonly EmpresaLista[] }) {
   const { userName } = useCuentaConta()
   const [conexion, setConexion] = useState<ConexionLista | null>(null)
   const [error, setError] = useState<string | null>(null)

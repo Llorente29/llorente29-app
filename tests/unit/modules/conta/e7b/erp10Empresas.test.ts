@@ -143,3 +143,10 @@ describe('E7b · la lista de ERP10 · la forma corta', () => {
     expect(fraseLeida({ total: 1 })).toBe('Lista leída de ERP10: 1 empresa en ERP10.')
   })
 })
+
+describe('E7b · la lista de ERP10 · el servidor de Cegid caído', () => {
+  it('una página en vez de datos se dice en una frase, sin el código de la página', async () => {
+    const fetch = async () => ({ status: 403, text: async () => '<!DOCTYPE html><html><head><title>Unavailable</title></head></html>' })
+    await expect(new ClienteDiezErp({ claves, fetch }).probar()).rejects.toThrow(/^El servidor de Cegid no está disponible \(403\)\.$/)
+  })
+})

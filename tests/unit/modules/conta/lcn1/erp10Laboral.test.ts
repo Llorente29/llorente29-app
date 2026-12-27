@@ -100,6 +100,18 @@ describe('LCN1 · el cliente', () => {
     await expect(cliente(d).probar()).rejects.toThrow('no son correctos')
     expect(d.llamadas).toHaveLength(1)
   })
+  it('si Cegid contesta una página, dice que su servidor no está, sin enseñarla', async () => {
+    const html = '<!DOCTYPE html><html><head><title>Microsoft Azure Web App - Unavailable</title></head></html>'
+    for (const d of [doble({ login: [{ status: 403, body: html }] }), doble({ lite: [{ status: 403, body: html }] })]) {
+      expect((await error(cliente(d).probar())).message).toBe('El servidor de Cegid no está disponible (403).')
+    }
+  })
+  it('de una entrada fallida apunta lo que contestó Cegid, con las claves tapadas', async () => {
+    const d = doble({ login: [{ status: 500, body: { message: 'fallo con clave-de-prueba' } }] })
+    const c = cliente(d)
+    await error(c.probar())
+    expect(c.entradaFallida).toBe('500 {"message":"fallo con …"}')
+  })
   it('204 es cero trabajadores', async () => {
     expect(await cliente(doble({ lite: [{ status: 204 }] })).probar()).toEqual({ trabajadores: 0 })
   })

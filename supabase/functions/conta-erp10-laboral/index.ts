@@ -4,7 +4,8 @@
 // solo de aquí (el servidor): las claves nunca llegan al navegador. Una sola acción:
 //   · { despacho, empresa, accion: 'probar' }: «empresa» es la fila del despacho (conta_despacho_empresa.id); su código
 //     de ERP10 sale de la base, nunca del navegador. Entra UNA vez con las claves de «ERP10 del despacho · laboral», pide
-//     la lista corta de trabajadores y dice cuántos son. No guarda nada de lo leído, tampoco en el registro.
+//     la lista corta de trabajadores y dice cuántos son. No guarda nada de lo leído, tampoco en el registro. Si la ENTRADA falla, apunta lo que
+//     contestó Cegid, sin claves.
 // Nada la llama sola: ni cron ni otra función. Sin claves guardadas no sale nada hacia Cegid.
 // Solo el administrador del despacho. En una cuenta de demostración, no se entra (puerta.ts).
 // Contesta 200 con el resultado o { error } en palabras (regla 8): 401 sin sesión, 403 sin permiso, 404 sin conexión,
@@ -83,6 +84,7 @@ Deno.serve(async (req) => {
     const p = await api.probar();
     return json({ ok: true, frase: fraseProbadoLaboral(codigo, nombre, p.trabajadores) });
   } catch (x) {
+    if (api.entradaFallida) console.log(`[conta-erp10-laboral] entrada fallida (empresa ${codigo}): ${api.entradaFallida}`);
     const m = x instanceof FalloDiezNom ? x.message : `Cegid no ha contestado: ${x instanceof Error ? x.message : String(x)}`;
     return json({ error: m }, 502);
   }
