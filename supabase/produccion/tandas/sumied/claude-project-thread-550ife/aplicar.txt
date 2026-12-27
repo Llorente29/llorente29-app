@@ -1,0 +1,8 @@
+# ALT1a · Laboral · la base para guardar un alta entera de una vez. Rama claude/project-thread-550ife (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Spec: /mnt/project-files/laboral/ALT_LAB9_especificacion.md.
+#
+#   0800  Tabla nueva lab_regla (15 reglas sembradas, sin contrastar) y las funciones lab_alta_guardar, lab_alta_falta, lab_regla_en y las
+#         comprobaciones de NIF e IBAN. SOLO AÑADE: ninguna tabla, función ni disparador existente cambia y ninguna fila de datos se toca.
+#         No da de alta a nadie por sí sola, no crea usuarios, PIN, perfiles ni cursos y no toca cuotas.
+supabase/migrations/20261227T0800_alt1a_alta_completa_base.sql
+cuenta: scripts/conta/produccion/cuentas/alt1a-alta-completa.sql
