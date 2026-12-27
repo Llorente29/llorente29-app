@@ -27,7 +27,7 @@ import { useVentanas } from '@/modules/conta/nucleo/ventanas/api'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
-import { LineaErp10 } from '@/modules/conta/nucleo/ficha/LineaErp10'
+import { FranjaErp10 } from '@/modules/conta/nucleo/ficha/FranjaErp10'
 import { useLineaErp10 } from '@/modules/conta/nucleo/ficha/useLineaErp10'
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -451,7 +451,6 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
             derecha={<>
               <span className="pl-exp-barra-estado">
                 {!cargando && <span className="pl-exp-oculto"><EstadoFicha {...estado} /></span>}
-                {!cargando && <span className="pl-exp-oculto"><LineaErp10 linea={erp10.linea} companyId={empresa} entryId={entryId || null} fecha={asiento?.fecha ?? null} quien={userName} releer={erp10.releer} /></span>}
                 {colaTexto && <span className="kf-cola">{colaTexto}</span>}
               </span>
               <Mas de={de} entryId={entryId} abrirCompleta={() => setCompleta(facturaId)} borrar={asiento ? () => setVerBorrado(true) : undefined} />
@@ -476,6 +475,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
               onClick={() => { if (documento) window.open(documento.url, '_blank', 'noopener') }} />
           </BarraHerramientas>
           {aviso && <p className="pl-exp-aviso-linea" data-tono={aviso.tono} role={aviso.tono === 'ok' ? 'status' : 'alert'} data-prueba="aviso-ficha" title={aviso.texto}>{aviso.texto}</p>}
+          {!cargando && <FranjaErp10 linea={erp10.linea} companyId={empresa} entryId={entryId || null} fecha={asiento?.fecha ?? null} quien={userName} releer={erp10.releer} />}
           <div className="pl-exp-dos">
             <div className="pl-exp-izq">
               {cargando ? <p className="pl-exp-cargando" aria-busy="true">Abriendo la factura…</p> : (
@@ -748,12 +748,12 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
               </>}
               aviso={<>
                 {!cargando && <span className="kr-oculto"><EstadoFicha {...estado} /></span>}
-                {!cargando && <span className="kr-oculto"><LineaErp10 linea={erp10.linea} companyId={empresa} entryId={entryId || null} fecha={asiento?.fecha ?? null} quien={userName} releer={erp10.releer} /></span>}
                 {aviso && <span className="kp-aviso" data-tono={aviso.tono === 'ok' ? 'bien' : 'ambar'} role="status" data-prueba="aviso-ficha" title={aviso.texto}>{aviso.texto}</span>}
                 {colaTexto && <span className="kf-cola">{colaTexto}</span>}
               </>}
             />
             {aviso && aviso.tono !== 'ok' && <p className="kr-falta-linea" role="alert" data-prueba="falta-linea">{aviso.texto}</p>}
+            {!cargando && <FranjaErp10 linea={erp10.linea} companyId={empresa} entryId={entryId || null} fecha={asiento?.fecha ?? null} quien={userName} releer={erp10.releer} />}
             <div className="kr-pantalla">
               {cargando ? <p className="kf-panel-nota" aria-busy="true">Abriendo la factura…</p> : (
               <div className="kr-lienzo" data-analitica={ejeLocal ? 'si' : 'no'} data-ejes={ejeLocal ? 'local' : ''} style={{ ['--kr-iva-mas' as string]: String(filasIva - 2) } as CSSProperties}>

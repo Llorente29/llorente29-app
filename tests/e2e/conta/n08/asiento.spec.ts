@@ -22,6 +22,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, CARRIL, entrarComo, type Sesion } from '../sesion'
 import { cifInventado, rest } from '../api'
 import { NUCLEO, zonaActiva } from '../k02/comun'
+import { irPorElMenu } from '../menuNuevo'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -63,9 +64,8 @@ const elegirEmpresa = (page: Page, cuenta: string, empresa: string) =>
 
 async function abrirAsientos(page: Page) {
   await page.goto('/conta', { waitUntil: 'load' })
-  await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Asientos' }).click()
-  await page.locator('[data-boton="asientos"]').click()
-  await expect(zonaActiva(page).getByRole('heading', { name: 'Asiento general', exact: true })).toBeVisible({ timeout: 40_000 })
+  await irPorElMenu(page, 'contabilidad', 'nuevo')
+  await expect(zonaActiva(page).getByRole('heading', { name: 'Introducción de asientos' })).toBeVisible({ timeout: 40_000 })
 }
 
 function vigilar(page: Page): string[] {
@@ -99,9 +99,9 @@ test('N08 · 2 · uno propuesto por Sumied se valida con Intro', async ({ page }
   await page.goto(`/conta/libros/diario/${p.datos.id}`, { waitUntil: 'load' })
   const zona = zonaActiva(page)
   await expect(zona.getByRole('status').filter({ hasText: 'Propuesto: Intro lo valida.' })).toBeVisible({ timeout: 40_000 })
-  await expect(zona.locator('#ag-descuadre')).toHaveValue('0,00')
+  await expect(zona.locator('#ag-descuadre')).toHaveText('0,00')
   await page.screenshot({ path: `${DIR}/propuesto.png` })
-  await zona.getByRole('heading', { name: 'Asiento general' }).click()
+  await zona.getByRole('heading', { name: 'Introducción de asientos' }).click()
   await page.keyboard.press('Enter')
   await expect(zonaActiva(page).getByRole('status').filter({ hasText: /^Validado: 4 \/ \d{4} · Alquiler de julio · 1\.210,00 al debe y al haber\./ })).toBeVisible({ timeout: 60_000 })
   const v = await rest<{ status: string; number: number }[]>(s, 'GET', `journal_entry?select=status,number&id=eq.${p.datos.id}`)
@@ -112,8 +112,9 @@ test('N08 · 2 · uno propuesto por Sumied se valida con Intro', async ({ page }
   expect(errores).toEqual([])
 })
 
-test('N08 · 3 · con el interruptor apagado (la cuenta A), la pantalla de hoy', async ({ page }) => {
+test('N08 · 3 · en el teléfono, la pantalla de siempre', async ({ page }) => {
   await entrarComo(page, CUENTA_A.email)
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto(NUEVO, { waitUntil: 'load' })
   await expect(page.getByRole('heading', { name: 'Nuevo asiento' }).first()).toBeVisible({ timeout: 40_000 })
   await expect(page.locator('.cxa')).toHaveCount(0)

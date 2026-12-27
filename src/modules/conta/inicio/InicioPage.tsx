@@ -42,10 +42,8 @@
 
 import { useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Link, Navigate } from 'react-router-dom'
-import { rutaAltaEmpresa, rutaAjustes, rutaApartadoEmpresa, rutaBancos, rutaCompras, rutaImpuestos, rutaLibroDiario, rutaLibros, rutaLiquidacionesVentas, rutaMayor, rutaNuevoAsiento, rutaDocumentos, rutaTerceros } from '@/config/navegacion'
+import { rutaAltaEmpresa, rutaAjustes, rutaApartadoEmpresa, rutaBancos, rutaCompras, rutaImpuestos, rutaLibroDiario, rutaLibros, rutaMayor, rutaNuevoAsiento, rutaDocumentos, rutaTerceros } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
-import { leerConexionErp10 } from '@/modules/conta/services/erp10ApiService'
-import { tabla } from '@/modules/conta/services/bd'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useCuentasMenu, refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
 import { cargarIa, responderSugerencia } from '@/modules/conta/services/iaService'
@@ -66,14 +64,10 @@ import { leerSaldoBancos, leerSaldosTerceros } from '@/modules/conta/services/ci
 import { apoyoDebes, apoyoTeDeben, cifraBancos, cifrasTerceros, frasePorValidar, fraseSegunElBanco } from '@/modules/conta/lib/cifrasLibro'
 import { mesAnterior, nombreMes, type CierreMes, type PasoCierre } from '@/modules/conta/lib/diario'
 import { ErrorConReintento, Hueso } from '@/modules/conta/ui/piezas'
-import { PasosDiez } from '@/modules/conta/diez/PasosDiez'
-import { usePasosDiez } from '@/modules/conta/diez/usePasosDiez'
-import { verTarjetaDiez } from '@/modules/conta/lib/pasosDiez'
 import { leerCierres } from '@/modules/conta/services/diarioService'
 import { useImpuestoEmpresa } from '@/modules/conta/hooks/useImpuestoEmpresa'
-import { leerPlataforma } from '@/modules/conta/services/liquidacionesService'
-import { fraseSemanaSinFactura, semanasSinFactura } from '@/modules/conta/compras/liquidaciones'
 import { useEnPielNueva } from '@/modules/conta/piel/usePielNueva'
+import { AvisosDeLaEmpresa } from './AvisosDeLaEmpresa'
 import InicioPiel from './piel/InicioPiel'
 import { conInicioPropio, useModuloDelMarco } from '@/modules/conta/nucleo/moduloDelMarco'
 import InicioDelModulo from './modulos/InicioDelModulo'
@@ -116,15 +110,7 @@ export default function InicioPage() {
     if (delMarco && conInicioPropio(delMarco.modulo)) return <InicioDelModulo modulo={delMarco.modulo} ctx={delMarco.ctx} />
     return (
       <InicioPiel avisos={<>
-        {!activa.completa && (
-          <div className="cx-aviso-alta" role="status" aria-label="Alta a medias">
-            <span><b>Alta a medias</b> · {activa.razonSocial ?? 'empresa sin nombre todavía'}</span>
-            <Link to={rutaAltaEmpresa()} className="cx-boton">Seguir</Link>
-          </div>
-        )}
-        <Diez accountId={accountId} companyId={activa.id} quien={userName} />
-        <TraerDeErp10 accountId={accountId} companyId={activa.id} anio={hoy.slice(0, 4)} />
-        <FacturasDePlataforma accountId={accountId} companyId={activa.id} hoy={hoy} />
+        <AvisosDeLaEmpresa accountId={accountId} empresa={activa} hoy={hoy} quien={userName} />
       </>} />
     )
   }
@@ -133,15 +119,7 @@ export default function InicioPage() {
     <>
       <Cabecera nombre={primerNombre(userName)} hoy={hoy} mes={mes} mesActual={mesActual} alCambiarMes={setMes}
         accountId={accountId} companyId={activa.id} />
-      {!activa.completa && (
-        <div className="cx-aviso-alta" role="status" aria-label="Alta a medias">
-          <span><b>Alta a medias</b> · {activa.razonSocial ?? 'empresa sin nombre todavía'}</span>
-          <Link to={rutaAltaEmpresa()} className="cx-boton">Seguir</Link>
-        </div>
-      )}
-      <Diez accountId={accountId} companyId={activa.id} quien={userName} />
-      <TraerDeErp10 accountId={accountId} companyId={activa.id} anio={hoy.slice(0, 4)} />
-      <FacturasDePlataforma accountId={accountId} companyId={activa.id} hoy={hoy} />
+      <AvisosDeLaEmpresa accountId={accountId} empresa={activa} hoy={hoy} quien={userName} />
       <Cifras accountId={accountId} companyId={activa.id} mes={mes} hoy={hoy} />
       <div className="cxi-cuerpo">
         <Dudas accountId={accountId} companyId={activa.id} />
@@ -152,67 +130,6 @@ export default function InicioPage() {
         </div>
       </div>
     </>
-  )
-}
-
-// ── Traer de Diez (C06, respuesta 3) ─────────────────────────────────────────
-
-/**
- * Los cuatro pasos antes de traer de Diez, mientras falte alguno, para quien
- * viene de Diez (lo dijo en el alta) o ya tiene su base registrada
- * (verTarjetaDiez, C06 respuesta 4). Hecho todo, no se enseña.
- */
-function Diez({ accountId, companyId, quien }: { accountId: string; companyId: string; quien: string | null }) {
-  const [e, recargar] = usePasosDiez(accountId, companyId)
-  if (e === null || e === 'fallo') return null
-  if (!verTarjetaDiez(e.listo, e.programa)) return null
-  return <PasosDiez accountId={accountId} companyId={companyId} quien={quien} estado={e} recargar={recargar} />
-}
-
-// ── X13 · Una empresa que está en ERP10 y aún no tiene nada aquí ─────────────
-
-/**
- * Con la sociedad conectada con ERP10 (claves, código y conectada) y nada contabilizado del ejercicio (ni un
- * asiento del año, traído o apuntado), una línea con el botón a «Traer de ERP10». Lo demás, nada.
- */
-function TraerDeErp10({ accountId, companyId, anio }: { accountId: string; companyId: string; anio: string }) {
-  const [c] = useCarga(async () => {
-    const con = await leerConexionErp10(accountId, companyId).catch(() => null)
-    if (!con || !con.conClaves || !con.codigo.trim() || con.estado !== 'connected') return false
-    const { count, error } = await tabla('journal_entry').select('id', { count: 'exact', head: true })
-      .eq('account_id', accountId).eq('company_id', companyId).gte('entry_date', `${anio}-01-01`).lte('entry_date', `${anio}-12-31`)
-    if (error) return false
-    return (count ?? 0) === 0
-  }, `${companyId}:${anio}`)
-  if (c.estado !== 'listo' || !c.v) return null
-  return (
-    <div className="cx-aviso-alta" role="status" aria-label="Traer de ERP10">
-      <span><b>Esta empresa está en ERP10.</b> Tráetela: un botón, y Sumied la lee entera.</span>
-      <Link to={rutaLibros('diario', 'traer-erp10')} className="cx-boton">Traer de ERP10</Link>
-    </div>
-  )
-}
-
-// ── D07 · La factura de comisión de la semana que no ha llegado ─────────────
-
-/**
- * D07 (Julio, 23/10, camino B): la factura de comisión de Uber llega cada
- * semana, con su PDF, y se enlaza con sus liquidaciones. Si una semana no
- * llega (7 días después de acabar), se avisa aquí, con su semana y lo que la
- * espera. Es un aviso que interrumpe: sin semanas pendientes, no sale.
- */
-function FacturasDePlataforma({ accountId, companyId, hoy }: { accountId: string; companyId: string; hoy: string }) {
-  const [c] = useCarga(() => leerPlataforma(accountId, companyId), `${accountId}|${companyId}|plataforma`)
-  if (c.estado === 'fallo') return <p className="cx-aviso" role="alert">No se ha podido mirar si faltan facturas de comisión de las plataformas: {c.texto}</p>
-  if (c.estado !== 'listo') return null
-  const semanas = semanasSinFactura(c.v, hoy)
-  if (!semanas.length) return null
-  return (
-    <div className="cx-aviso" role="status" aria-label="Facturas de comisión que faltan" data-prueba="falta-factura-plataforma">
-      {semanas.slice(0, 3).map((x) => <p key={`${x.canal}|${x.hasta}`}>{fraseSemanaSinFactura(x)}</p>)}
-      {semanas.length > 3 && <p>Y {semanas.length - 3} semanas más.</p>}
-      <Link to={rutaLiquidacionesVentas()} data-prueba="inicio-a-liquidaciones">Ver las liquidaciones del mes</Link>
-    </div>
   )
 }
 

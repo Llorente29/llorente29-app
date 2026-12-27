@@ -7,6 +7,7 @@
 
 import { Link } from 'react-router-dom'
 import { CONTA, rutaBancos, rutaCompras, rutaConta, rutaDocumentos, rutaImpuestos, rutaTerceros } from '@/config/navegacion'
+import { AvisosDeLaEmpresa } from '@/modules/conta/inicio/AvisosDeLaEmpresa'
 import { useCrmEnElMenu } from '@/modules/conta/crm/useCrmEnElMenu'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
@@ -37,7 +38,7 @@ const RUTA_POR_HACER: Record<string, string> = {
 }
 
 export function InicioCinta() {
-  const { accountId } = useCuentaConta()
+  const { accountId, userName } = useCuentaConta()
   const { activa, cargando } = useEmpresas()
   const conNexo = useCrmEnElMenu()
   const id = activa?.id ?? null
@@ -54,6 +55,7 @@ export function InicioCinta() {
   return (
     <div className="c360-pantalla" data-prueba="inicio-cinta">
       <header className="c360-inicio-cabeza"><h1>Inicio de la empresa</h1><p>{activa.nombre}</p></header>
+      <AvisosDeLaEmpresa key={`avisos-${activa.id}`} accountId={accountId} empresa={activa} hoy={hoyEnMadrid()} quien={userName ?? null} />
       <div className="c360-cifras c360-cifras-empresa">
         {regimen.error ? <Tarjeta de={{ fallo: 'No se ha podido leer cómo lleva sus cuentas esta empresa.', reintentar: regimen.recargar }} />
           : !regimen.datos ? <Tarjeta de={null} />
@@ -198,7 +200,7 @@ function Plazos({ companyId, nombre }: { companyId: string; nombre: string }) {
         {hecho.error ? <p className="c360-caja-vacia c360-fallo">No se ha podido leer lo que he hecho.<button type="button" onClick={hecho.recargar}>Reintentar</button></p>
           : !hecho.datos ? <p className="c360-caja-vacia">Leyendo…</p>
           : lineas.length === 0 ? <p className="c360-caja-vacia">Desde ayer no he hecho nada solo en esta empresa.</p>
-          : <ul className="c360-hecho">{lineas.map((l) => <li key={l}>{l}</li>)}</ul>}
+          : <ul className="c360-hecho">{lineas.map((l) => <li key={l.texto}>{l.a ? <Link to={l.a} className="c360-enlace" data-prueba="hecho-pasadas-solas">{l.texto}</Link> : l.texto}</li>)}</ul>}
       </section>
     </div>
   )

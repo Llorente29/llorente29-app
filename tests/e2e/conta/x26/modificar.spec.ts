@@ -90,7 +90,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await page.getByRole('option', { name: /^62800000 · / }).click()
     // El local, con su lupa (K11b · 4): «Común» e Intro; apagada (sin locales), no se toca.
     const local = ficha(page).getByRole('textbox', { name: 'Local', exact: true })
-    if (await local.count() && await local.isEditable()) { await local.fill('Común'); await local.press('Enter') }
+    if (await local.isEditable({ timeout: 5_000 }).catch(() => false)) { await local.fill('Común'); await local.press('Enter') }
     await ficha(page).getByRole('checkbox', { name: 'Guardarla sin documento' }).check()
     await ficha(page).getByRole('textbox', { name: 'Por qué no tiene documento' }).fill('Prueba e2e X26: escrita a mano, sin documento')
     // Si aún está leyendo cómo se paga, la ficha lo dice y no guarda: se vuelve a pulsar (e2e 44957890884).

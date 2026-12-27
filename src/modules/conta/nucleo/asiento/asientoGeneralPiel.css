@@ -136,3 +136,13 @@
   :root[data-piel='nueva'] [data-nucleo-fuera='si'] .agp-cuerpo { overflow-x: auto; }
   :root[data-piel='nueva'] [data-nucleo-fuera='si'] .agp-cuerpo > * { min-width: 890px; }
 }
+/* «Ir a la factura», en la barra: con la medida de los demás botones con texto. */
+:root[data-piel='nueva'] .agp-enlace { display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: 5px; font-size: 13px; color: var(--pl-marca, inherit); text-decoration: none; white-space: nowrap; }
+:root[data-piel='nueva'] .agp-enlace:hover { background: var(--pl-fondo, #EEF2F6); }
+/* El motivo de anular: la casilla con su alto, sin pisar el rótulo. */
+:root[data-piel='nueva'] .ag-confirmar .kp-casilla { gap: 4px; }
+:root[data-piel='nueva'] .ag-confirmar .kp-casilla-dentro { height: 32px; }
+:root[data-piel='nueva'] .ag-confirmar .kp-casilla-dentro input { width: 100%; height: 100%; box-sizing: border-box; }
+/* V04 · El candado del IVA presentado, en una franja fina debajo de la barra. */
+:root[data-piel='nueva'] .agp-candado { flex-shrink: 0; }
+:root[data-piel='nueva'] .agp-candado .cxd-franja { margin: 0; padding: 4px 12px; border-width: 0 0 1px; border-radius: 0; box-shadow: none; font-size: 12.5px; }
