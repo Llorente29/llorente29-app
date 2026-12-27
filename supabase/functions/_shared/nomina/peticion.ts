@@ -1,4 +1,4 @@
-// NOM2c · Lo que pide la función lab-nomina-calcular, comprobado, y cómo se parte lo que se guarda. Puro.
+// NOM2c · Lo que pide la función conta-nomina-calcular, comprobado, y cómo se parte lo que se guarda. Puro.
 
 import type { Recibo } from './mes.ts'
 

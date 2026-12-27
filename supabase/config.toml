@@ -210,9 +210,9 @@ verify_jwt = true
 [functions.conta-erp10-laboral]
 verify_jwt = true
 
-# (27/12) lab-nomina-calcular · NOM2c. Calcula en borrador las nóminas de una empresa en un mes, de prueba; con la sesión de quien
+# (27/12) conta-nomina-calcular · NOM2c. Calcula en borrador las nóminas de una empresa en un mes, de prueba; con la sesión de quien
 # pulsa (Laboral, modificar, en esa empresa). Nada la llama sola.
-[functions.lab-nomina-calcular]
+[functions.conta-nomina-calcular]
 verify_jwt = true
 
 # (30/11) conta-cp-buscar · R23h. El código postal que falta, en el callejero de CartoCiudad (IGN), como propuesta.

@@ -1,4 +1,4 @@
-// supabase/functions/lab-nomina-calcular/index.ts
+// supabase/functions/conta-nomina-calcular/index.ts
 //
 // NOM2c · Calcula las nóminas de una empresa en un mes y las guarda en borrador (nom_mes, nom_recibo…, 20261227T1700).
 //   · { empresa, anio, mes, personas? }: «empresa» es company.id; «personas», employees.id, si solo son unas.
@@ -26,7 +26,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 const fallo = (donde: string, e: { code?: string; message?: string }) => {
   if (e.message?.includes("NOMINA_NO_BORRADOR")) return json({ error: YA_REVISADO }, 409);
   // El mensaje de la base puede llevar datos de una persona: al registro, solo el código y dónde.
-  console.error(JSON.stringify({ funcion: "lab-nomina-calcular", donde, codigo: e.code ?? null }));
+  console.error(JSON.stringify({ funcion: "conta-nomina-calcular", donde, codigo: e.code ?? null }));
   return json({ error: "No se han podido calcular las nóminas. No se ha dado nada por bueno: vuelve a intentarlo." }, 500);
 };
 

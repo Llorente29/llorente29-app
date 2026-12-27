@@ -6,7 +6,7 @@
 --     nom_empresa.oficial_desde es el interruptor de cada empresa: nace vacío y ninguna función lo escribe.
 --
 -- Quién hace qué:
---   · El cálculo está en un solo sitio, supabase/functions/_shared/nomina. Lo llama la función lab-nomina-calcular, que lee con _nom_entrada y guarda con
+--   · El cálculo está en un solo sitio, supabase/functions/_shared/nomina. Lo llama la función conta-nomina-calcular, que lee con _nom_entrada y guarda con
 --     _nom_guardar: las dos, solo para el servidor. La pantalla nunca manda un resultado.
 --   · _nom_guardar no se fía: comprueba que las líneas, las cuotas y la retención suman los totales.
 --   · nom_mes_ver compara lo que entró en cada recibo con lo que hay ahora, por partes, y dice qué ha cambiado.
