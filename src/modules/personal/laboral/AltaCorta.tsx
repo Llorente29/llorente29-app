@@ -10,7 +10,7 @@
 // ver), o el motivo por el que no se ha hecho (regla 8).
 
 import { useState } from 'react'
-import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
+import { useApp } from '@/context/AppContext'
 import { Boton, Dialogo } from '@/modules/conta/diseno'
 import { createEmployeeWithAccount } from '@/services/employeeAuthService'
 import { useProductoLaboral } from './productoLaboral'
@@ -19,7 +19,7 @@ import { contrasenaDeAlta, dniLimpio, errorDeAlta, usuarioDeAlta, type DatosAlta
 const hoy = () => new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Madrid' })
 
 export default function AltaCorta({ alCerrar, alCrear }: { alCerrar: () => void; alCrear: (id: string) => void }) {
-  const { locations, refreshStaff } = useAppLaboral()
+  const { locations, refreshStaff } = useApp()
   const { empresaId } = useProductoLaboral()
   const abiertos = locations.filter((l) => l.active)
   const [d, setD] = useState<DatosAlta>({

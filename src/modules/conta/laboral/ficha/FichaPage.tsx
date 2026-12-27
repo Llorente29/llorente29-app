@@ -19,7 +19,6 @@ import { Boton, Chip, Selector, Tarjeta } from '@/modules/conta/diseno'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { conProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
-import CorregirEmpresa from './CorregirEmpresa'
 import { useSumiedConEmpresa } from '../EmpresaLaboral'
 import { fetchDocuments } from '@/services/documentsService'
 import type { DocumentFile } from '@/types/personal'
@@ -63,7 +62,7 @@ export default function FichaPage() {
   const [params, setParams] = useSearchParams()
   const pestana: Pestana = (PESTANAS.find((p) => p.id === params.get('pestana'))?.id) ?? 'resumen'
   const irA = (p: Pestana) => setParams(p === 'resumen' ? {} : { pestana: p }, { replace: true })
-  const { activeAccountId, staff, roleInActiveAccount } = useApp()
+  const { activeAccountId, staff } = useApp()
   const { producto } = useSumiedConEmpresa()
   const { empresas, inactivas, elegir } = useEmpresas()
   const suya = staff.find((s) => s.id === id)?.companyId
@@ -103,7 +102,6 @@ export default function FichaPage() {
         {pestana !== 'resumen' && <> › <span>{PESTANAS.find((p) => p.id === pestana)?.texto}</span></>}
       </nav>
 
-      {deOtra && hecho && <p className="s-aviso-lista" data-tono={hecho.tono} role="status" data-prueba="ficha-hecho">{hecho.texto}</p>}
       {deOtra && (
         <Tarjeta titulo={`Esta persona es de ${deOtra.nombre}`} accion={<Boton variante="principal" onClick={() => elegir(deOtra.id)}>Abrir {deOtra.nombre}</Boton>}>
           <p className="s-apoyo">Para ver su ficha, abre su empresa.</p>
@@ -118,14 +116,7 @@ export default function FichaPage() {
 
       {ficha && !deOtra && (
         <>
-          {suEmpresa && empresas.length > 1 && (
-            <p className="s-apoyo" data-prueba="ficha-empresa">Empresa: {suEmpresa.nombre}
-              {roleInActiveAccount === 'admin' && (
-                <CorregirEmpresa id={id} nombre={ficha.persona.nombre} otras={empresas.filter((e) => e.id !== suEmpresa.id)}
-                  alHacer={(texto) => setHecho({ tono: 'seguro', texto })} />
-              )}
-            </p>
-          )}
+          {suEmpresa && empresas.length > 1 && <p className="s-apoyo" data-prueba="ficha-empresa">Empresa: {suEmpresa.nombre}</p>}
           {pestana === 'resumen'
             ? <Cabecera ficha={ficha} cuenta={activeAccountId} alCambiar={recargar} irA={irA} setHecho={setHecho} />
             : <div className="s-persona-titulo-fila"><h1 className="s-persona-h1">{TITULO[pestana]}</h1>

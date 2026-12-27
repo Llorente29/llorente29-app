@@ -9,7 +9,7 @@
 // números, los avisos uno por uno y lo que cobra que no cuadra con Cegid.
 
 import { useEffect, useState } from 'react'
-import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
+import { useApp } from '@/context/AppContext'
 import { Boton, Chip, Selector, Tarjeta } from '@/modules/conta/diseno'
 import {
   centrosDelLote, confirmarCentro, lineaNoCuadra, nombreDelCentro, resumenVolcado, volcarLote,
@@ -17,7 +17,7 @@ import {
 } from './volcado'
 
 export default function VolcadoTarjeta({ loteId }: { loteId: string }) {
-  const { locations } = useAppLaboral()
+  const { locations } = useApp()
   const [centros, setCentros] = useState<CentroDelLote[] | null>(null)
   const [elegido, setElegido] = useState<Record<string, string>>({})
   const [volcando, setVolcando] = useState(false)

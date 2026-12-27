@@ -60,16 +60,11 @@ export default function TurnosAbiertosPage() {
     return () => { sb.removeChannel(ch) }
   }, [expandedShift])
 
-  // LSE1c: en Sumied, solo los turnos de los centros de la empresa abierta.
-  const deAqui = useMemo(
-    () => (voc.empresaId ? shifts.filter(s => locations.some(l => l.id === s.locationId)) : shifts),
-    [shifts, locations, voc.empresaId],
-  )
   // Filtrar
   const filtered = useMemo(() => {
-    if (filter === 'todos') return deAqui
-    return deAqui.filter(s => s.status === filter)
-  }, [deAqui, filter])
+    if (filter === 'todos') return shifts
+    return shifts.filter(s => s.status === filter)
+  }, [shifts, filter])
 
   async function loadRequests(shiftId: string) {
     const list = await fetchRequestsForShift(shiftId)

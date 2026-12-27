@@ -67,14 +67,6 @@ export function deLaEmpresa(companyId: string | null | undefined, p: Pick<Produc
 }
 
 /**
- * LSE1c · ¿Se ve el centro? El suyo; y uno sin empresa (una anomalía en Sumied)
- * no se esconde nunca: al guardarlo coge la abierta.
- */
-export function centroVisible(companyId: string | null | undefined, p: Pick<ProductoLaboral, 'empresaId'>): boolean {
-  return !p.empresaId || !companyId || companyId === p.empresaId
-}
-
-/**
  * LSE1b · El cuadrante es por centro y semana: al rehacerlo o vaciarlo con una
  * empresa abierta, los turnos de la gente de otra empresa se conservan.
  */

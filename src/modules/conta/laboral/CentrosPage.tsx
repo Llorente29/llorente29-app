@@ -17,13 +17,13 @@ import { OtrasDirecciones } from './OtrasDirecciones'
 import { leerOtrasDirecciones } from '@/modules/conta/services/otrasDireccionesService'
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
-import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
+import { useApp } from '@/context/AppContext'
 import { Boton, Chip, Dialogo, Tarjeta } from '@/modules/conta/diseno'
 import type { Location } from '@/types'
 import { RADIO_POR_DEFECTO, VACIO, deCentro, errorDeCentro, numero, type Borrador } from './centros'
 
 export default function CentrosPage() {
-  const { locations, saveLocation } = useAppLaboral()
+  const { locations, saveLocation } = useApp()
   const [borrador, setBorrador] = useState<Borrador | null>(null)
   const [guardando, setGuardando] = useState(false)
   const [error, setError] = useState('')

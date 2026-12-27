@@ -11,8 +11,7 @@
 
 import { useEffect, useMemo, useState } from 'react'
 import { Modal, Button, Select, Alert, Label } from '../ui'
-import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
-import { useProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
+import { useApp } from '../../context/AppContext'
 import {
   listTrainingPaths, listPhaseProgressForPath, releasePhaseForGroup,
   type TrainingPathSummary, type TrainingPhaseName, type ReleasePhaseForGroupResult,
@@ -29,10 +28,7 @@ interface Props {
 }
 
 export default function ReleasePhaseCampaignModal({ onClose }: Props) {
-  const { activeAccountId, staff, locations } = useAppLaboral()
-  // LSE1c: con varias empresas, el puesto solo abarcaría a todas: hay que elegir centro.
-  const voc = useProductoLaboral()
-  const exigeCentro = !voc.unaEmpresa
+  const { activeAccountId, staff, locations } = useApp()
   const [paths, setPaths] = useState<TrainingPathSummary[]>([])
   const [pathId, setPathId] = useState('')
   const [phase, setPhase] = useState<TrainingPhaseName>('dia_1')
@@ -82,7 +78,7 @@ export default function ReleasePhaseCampaignModal({ onClose }: Props) {
 
   const toRelease = matched.filter(e => progressMap.get(e.id) === 'pendiente')
   const alreadyDone = matched.length - toRelease.length
-  const hasFilter = exigeCentro ? !!locationId : !!locationId || !!role
+  const hasFilter = !!locationId || !!role
   const canSubmit = !!activeAccountId && !!pathId && hasFilter && !busy && !loadingPreview && toRelease.length > 0
 
   async function handleConfirm() {
@@ -136,9 +132,9 @@ export default function ReleasePhaseCampaignModal({ onClose }: Props) {
 
             <div className="grid grid-cols-2 gap-3">
               <div>
-                <Label>{voc.Local}</Label>
+                <Label>Local</Label>
                 <Select className="mt-1" value={locationId} onChange={e => setLocationId(e.target.value)}>
-                  <option value="">{exigeCentro ? 'Selecciona…' : '(cualquiera)'}</option>
+                  <option value="">(cualquiera)</option>
                   {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
                 </Select>
               </div>
@@ -151,12 +147,12 @@ export default function ReleasePhaseCampaignModal({ onClose }: Props) {
               </div>
             </div>
             {!hasFilter && (
-              <p className="text-xs text-warning">{exigeCentro ? `Elige un ${voc.local}: el puesto solo abarcaría a todas las empresas.` : `Indica al menos un ${voc.local} o un puesto — no se puede lanzar a toda la cuenta de golpe.`}</p>
+              <p className="text-xs text-warning">Indica al menos un local o un puesto — no se puede lanzar a toda la cuenta de golpe.</p>
             )}
 
             <div className="bg-page rounded-lg p-3 text-sm min-h-[2.5rem] flex items-center">
               {!hasFilter ? (
-                <p className="text-text-secondary">{exigeCentro ? `Elige un ${voc.local} para ver a quién afecta.` : `Elige un ${voc.local} o un puesto para ver a quién afecta.`}</p>
+                <p className="text-text-secondary">Elige un local o un puesto para ver a quién afecta.</p>
               ) : loadingPreview ? (
                 <p className="text-text-secondary">Calculando a quién afecta…</p>
               ) : matched.length === 0 ? (

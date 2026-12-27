@@ -4,7 +4,7 @@
 // necesita en cada turno por día de la semana.
 
 import { useEffect, useMemo, useState } from 'react';
-import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral';
+import { useApp } from '../context/AppContext';
 import {
   listShiftTemplates,
   createShiftTemplate,
@@ -32,7 +32,7 @@ const DAY_FIELD: Record<DayOfWeek, keyof ShiftTemplate> = {
 
 export default function PlantillaTurnosPage() {
   const voc = useProductoLaboral()
-  const { locations } = useAppLaboral();
+  const { locations } = useApp();
   const [locationId, setLocationId] = useState<string>('');
   const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
   const [loading, setLoading] = useState(false);
