@@ -241,9 +241,9 @@ export default function StaffPage() {
           arriba={<>
             {/* L1a · PR 2: «Para revisar», arriba (jornadas imposibles, fuera del radio, desacuerdos). */}
             <ParaRevisar />
-            {/* N1 · PR 2 (02/11): el administrador ve quién tiene el permiso de Laboral. */}
-            {roleInActiveAccount === 'admin' && <PermisosLaboralTarjeta />}
           </>}
+          // N1 · PR 2 (02/11): el administrador ve quién tiene el permiso de Laboral; va debajo de la lista, no delante.
+          abajo={roleInActiveAccount === 'admin' ? <PermisosLaboralTarjeta /> : null}
           sinNadie={lastSync ? (verBajas) => (
             <EquipoSinNadie
               bajas={staff.length}
