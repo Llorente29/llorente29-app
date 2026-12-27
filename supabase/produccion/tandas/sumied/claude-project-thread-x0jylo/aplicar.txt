@@ -1,5 +1,5 @@
-# QBO · CLQ1: dos cuotas (24,20 € y 12,10 €) que GoCardless ya no cobra desde el 26/12 y que la lectura no puede cerrar sola (Julio, 25/12: sí a quitarlas).
-# Rama claude/project-thread-x0jylo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Guarda: si algo no está como se midió,
-# para sin cambiar nada. Nada va a clientes ni toca GoCardless. Nada en el camino del pedido.
-cuenta: scripts/conta/produccion/cuentas/clq1-qbo-dos-cuotas-quitadas.sql
-supabase/migrations/20261227T0830_x0jylo_clq1_qbo_dos_cuotas_quitadas.sql
+# BNE1: «Dar de baja» quita una cuota que aún no ha empezado y que GoCardless ya no cobra. Solo cambia la función conta_gestoria_baja_linea.
+# Rama claude/project-thread-x0jylo. Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. No mueve ninguna cuota ni importe.
+# Nada va a clientes ni toca GoCardless. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/bne1-baja-antes-de-empezar.sql
+supabase/migrations/20261227T1900_x0jylo_bne1_baja_antes_de_empezar.sql
