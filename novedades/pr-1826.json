@@ -1,0 +1,20 @@
+[
+ {
+  "id": "1826-1",
+  "pr": 1826,
+  "fecha": "2026-12-27T00:18:46Z",
+  "producto": "sumied",
+  "apartado": "Recibos y cobros",
+  "frase": "se ve cómo se reparte lo que se tenía que cobrar y lo que te deben.",
+  "ruta": null
+ },
+ {
+  "id": "1826-2",
+  "pr": 1826,
+  "fecha": "2026-12-27T00:18:46Z",
+  "producto": "sumied",
+  "apartado": "Impuestos",
+  "frase": "un pago a cuenta de sociedades ya pagado dice que falta el justificante, en vez de salir como atrasado.",
+  "ruta": null
+ }
+]
