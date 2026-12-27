@@ -166,6 +166,7 @@ export default function LibroBienesPage() {
               <div className="au-lr"><span>Precio de adquisición</span><b>{eur(datos.precio)}</b></div>
               <div className="au-lr"><span>Amortizado hasta {anio - 1}</span><b>{eur(datos.antes)}</b></div>
               <div className="au-lr"><span>Amortizado en {anio}</span><b>{eur(datos.ej)}</b></div>
+              {datos.residual !== 0 && <div className="au-lr" data-prueba="bienes-residual"><span>Valor residual (no se amortiza)</span><b>{eur(datos.residual)}</b></div>}
               <div className="au-lr" data-tot="si"><span>Pendiente</span><b>{eur(datos.pendiente)}</b></div>
             </>}
           </aside>

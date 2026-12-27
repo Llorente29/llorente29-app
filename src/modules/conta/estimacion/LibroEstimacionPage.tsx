@@ -27,6 +27,7 @@ import { POR_ASIGNAR } from './actividad'
 import { esEstimacion, textoRegimen } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
+import { hastaLoComputable } from './hastaLoComputable'
 import './estimacion.css'
 
 export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
@@ -181,6 +182,15 @@ export default function LibroEstimacionPage({ tipo }: { tipo: TipoLibro }) {
                   <span>{textoIvaAparte(tipo)}{g.grupo ? ` (grupo ${g.grupo})` : ''}</span><b>{eur(g.computa - g.base)}</b>
                 </div>
               ))}
+              {/* Regla 9 · Del total de arriba a lo computable, línea a línea: suplidos, lo que no va al 130 y el resultado. */}
+              {libro && (() => {
+                const c = hastaLoComputable(libro)
+                return libro.computable === libro.totales.base ? null : <>
+                  {c.suplidos !== 0 && <div className="au-lr"><span>Suplidos, además</span><b>{eur(c.suplidos)}</b></div>}
+                  {c.fuera !== 0 && <div className="au-lr"><span>Se resta lo que no va al 130 (grupos que no computan o sin grupo)</span><b>{eur(-c.fuera)}</b></div>}
+                  <div className="au-lr" data-tot="si" data-prueba="libro-computable"><span>{tipo === 'ingresos' ? 'Ingresos computables' : 'Gastos deducibles'}</span><b>{eur(libro.computable)}</b></div>
+                </>
+              })()}
             </div>
             {libro && libro.porTrimestre.length > 1 && (
               <div>
