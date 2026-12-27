@@ -1,7 +1,7 @@
 // SEM1b · Las reglas puras del semáforo de autónomos (datos inventados, T11).
 import { describe, expect, it } from 'vitest'
 import {
-  ambarMarcables, calcular, preseleccion, SITUACIONES_MARCABLES, CLAVES_SEMAFORO, estadoDeSituacion, estadosDe, loQueHaceFalta, resumen, separarCodigos, SOPORTE_SEMAFORO,
+  ambarMarcables, calcular, preseleccion, SITUACIONES_MARCABLES, CLAVES_SEMAFORO, estadoDeSituacion, estadosDe, loQueHaceFalta, fraseDelResumen, resumen, separarCodigos, SOPORTE_SEMAFORO,
   codigosALeer, textoDeAnadir, textoDeLectura, veredicto, type FilaAutonomo, type Marca,
 } from '@/modules/conta/despacho/semaforo'
 
@@ -129,7 +129,8 @@ describe('lista, resumen y «lo que hace falta»', () => {
     expect(r.activos.find((x) => x.fila.codigo === '1')!.v.texto.startsWith('Ya en Sumied ·')).toBe(true)
   })
   it('resumen y filas de «lo que hace falta» (con quiénes)', () => {
-    expect(resumen(r.activos)).toEqual({ total: 4, sinLibros: 0, pasan: 0, esperan: 2, porConfirmar: 2 })
+    expect(resumen(r.activos)).toEqual({ total: 4, sinLibros: 0, pasan: 0, esperan: 2, porConfirmar: 2, pasanYa: 0, esperanYa: expect.any(Number), porConfirmarYa: expect.any(Number) })
+    expect(resumen(r.activos).esperanYa + resumen(r.activos).porConfirmarYa).toBe(1)
     const f = loQueHaceFalta(r.activos)
     expect(f.map((x) => x.clave).sort()).toEqual(['caja', 'regimen'])
     expect(f.find((x) => x.clave === 'caja')).toMatchObject({ cubre: 'el criterio de caja', autonomos: [{ codigo: '1' }] })
@@ -209,5 +210,16 @@ describe('UEV · ventas a la UE (Julio 23/12: ERP10 las pone en la [59], como Su
     const a = fila({ codigo: '623', lectura: { evidencias: { ue_ventas: { n: 9 } }, actividades: [] } })
     const e = col(a, [], 'ue_ventas')
     expect(e.color).toBe('verde'); expect(e.texto).toBe('Lo usa · Sumied lo hace')
+  })
+})
+
+describe('la línea de arriba del semáforo', () => {
+  it('con las cifras del despacho (27/12): dice cuántos ya están en Sumied y cuántos quedan', () => {
+    expect(fraseDelResumen({ total: 1214, pasan: 343, esperan: 62, porConfirmar: 108, sinLibros: 701, pasanYa: 319, esperanYa: 3, porConfirmarYa: 21 }))
+      .toBe('1214 autónomos · 343 pueden pasar (319 ya en Sumied, quedan 24) · 62 usan algo que Sumied no hace (3 ya en Sumied) · 108 por confirmar (21 ya en Sumied) · 701 sin libros en ERP10')
+  })
+  it('sin nadie en Sumied, como antes', () => {
+    expect(fraseDelResumen({ total: 2, pasan: 0, esperan: 0, porConfirmar: 2, sinLibros: 0, pasanYa: 0, esperanYa: 0, porConfirmarYa: 0 }))
+      .toBe('2 autónomos · 0 pueden pasar · 0 usan algo que Sumied no hace · 2 por confirmar')
   })
 })
