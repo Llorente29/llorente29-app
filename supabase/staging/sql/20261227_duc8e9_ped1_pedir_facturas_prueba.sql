@@ -130,8 +130,16 @@ begin
   if public._conta_banco_pedir_contesto(q.id) is null or (select count(*) from public.conta_banco_respuestas_tomar(5) x where x ->> 'gmail_id' = 'g3') <> 1 then raise exception 'PRUEBA PED1 · 7: la respuesta no sigue el camino.'; end if;
 end $$;
 
--- 8 · La vuelta atrás, con peticiones dentro: se quita la marca de salida (con ella se niega), la función vuelve a la de antes y las peticiones siguen.
+-- 7b · Como la persona de verdad, con el papel de la app: lee cómo va y no llega a lo de dentro.
+select pg_temp.persona(), set_config('ped1.emp', (select company_id::text from public.conta_banco_peticion where para = 'despacho@ejemplo.test' limit 1), true);
+set local role authenticated;
+do $$ begin
+  if jsonb_array_length(public.conta_banco_pedir_como(current_setting('ped1.emp')::uuid) -> 'peticiones') = 0 then raise exception 'PRUEBA PED1 · 7b: no ve sus peticiones.'; end if;
+  begin perform public._conta_banco_pedir_mandar(gen_random_uuid()); raise exception 'PRUEBA PED1 · 7b: llega a mandar por dentro.'; exception when insufficient_privilege then null; end;
+end $$;
 reset role;
+
+-- 8 · La vuelta atrás, con peticiones dentro: se quita la marca de salida (con ella se niega), la función vuelve a la de antes y las peticiones siguen.
 create temp table t_ped1 on commit drop as select count(*) n from public.conta_banco_peticion;
 update public.conta_banco_peticion set mensaje_id = null where mensaje_id is not null;
 \i supabase/vuelta-atras/20261227T0700_duc8e9_ped1_pedir_facturas_sale.down.sql

@@ -2,6 +2,7 @@
 //
 // PED1 (27/12, Julio: «se cree que está terminado y le falta algo que nadie sabe») · «Pedir la factura»: qué falta para que el correo salga, qué ha pasado
 // con cada uno y cómo se dice. Sin red (tests/unit/modules/conta/estimacion/pedir.test.ts). Lo que manda es la base: conta_banco_pedir_como.
+import { diaYHora } from '@/lib/fechas'
 import { fechaEs } from './libro'
 
 export type EstadoPeticion = 'sin_enviar' | 'saliendo' | 'enviada' | 'fallida'
@@ -44,7 +45,7 @@ export function loQueFalta(pasos: readonly Paso[]): string | null {
   return f.length ? `${f.length === 1 ? 'Falta 1 cosa' : `Faltan ${f.length} cosas`}: ${f.map((x) => corto[x.clave]).join(' y ')}.` : null
 }
 
-const hora = (iso: string) => new Intl.DateTimeFormat('es-ES', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }).format(new Date(iso)).replace(',', '')
+const hora = (iso: string) => diaYHora(new Date(iso))
 
 /** Cómo va un correo, en su fila de «Facturas pedidas». `tono` es el de la etiqueta; `otraVez`, si hay que volver a mandarlo. */
 export function comoVa(p: PeticionComo | undefined): { etiqueta: string; tono: 'ok' | 'az' | 'rev' | 'mal' | 'gris'; texto: string; boton: string } {
