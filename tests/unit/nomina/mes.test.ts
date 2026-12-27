@@ -34,7 +34,7 @@ const ENTRADA: EntradaPersona = {
   contrato: { numero: '1', clave: '100', fecha_alta: '2024-01-10', fecha_fin_prevista: null, fecha_baja: null, antiguedad_reconocida: null, antiguedad_solo_trabajado: null },
   condiciones: [condicion()],
   salario: { filas: [{ concepto_codigo: 'salario_base', importe: '1500', periodicidad: 'paga', origen: 'pactado', vigente_desde: '2024-01-10', vigente_hasta: null, lote_id: null }], sueltas: 0 },
-  ausencias: [], actividad: [{ version: '2025', codigo: '5610' }], retencion: { cegid: '12.5', pedida: null, minimo: null, maximo: null }, convenio: { horas_dia: '8' }, festivos: { dias: [], faltan: [] },
+  ausencias: [], actividad: [{ version: '2025', codigo: '5610' }], retencion: { cegid: '12.5', pedida: null, minimo: null, maximo: null, confirmada: '12.5' }, convenio: { horas_dia: '8' }, festivos: { dias: [], faltan: [] },
 }
 const persona = (entrada: Partial<EntradaPersona> = {}, x: Partial<PersonaDelMes> = {}): PersonaDelMes =>
   ({ employee_id: 'p1', contrato_id: 'k1', fecha_conceptos: '2026-03-31', entrada: { ...ENTRADA, ...entrada }, huellas: { ficha: 'a' }, ...x })
@@ -44,7 +44,7 @@ const uno = (entrada: Partial<EntradaPersona> = {}): Recibo => correr([persona(e
 const contrato = (x: Partial<NonNullable<EntradaPersona['contrato']>>) => ({ contrato: { ...ENTRADA.contrato!, ...x } })
 const ficha = (x: Partial<EntradaPersona['ficha']>) => ({ ficha: { ...ENTRADA.ficha, ...x } })
 const con = (x: Partial<CondicionDelMes>) => ({ condiciones: [condicion(x)] })
-const PROVISIONAL = 'La retención es del 12,5 %, la última de Cegid: Sumied aún no la calcula.'
+const PROVISIONAL = 'La retención es del 12,5 %, la confirmada: Sumied aún no la calcula.'
 const desempleo = (r: Recibo): (number | null)[] => r.cuotas.filter((q) => q.contingencia === 'desempleo').map((q) => q.tipo)
 
 describe('un mes normal', () => {
@@ -101,7 +101,8 @@ describe('lo que no se calcula dice por qué y no lleva ninguna cifra', () => {
     ['clave rara', contrato({ clave: '999' }), '«999»'],
     ['jubilación parcial', contrato({ clave: '540' }), 'jubilación parcial'],
     ['artistas', contrato({ clave: '407' }), 'artistas'],
-    ['sin retención', { retencion: { ...ENTRADA.retencion, cegid: null } }, 'retención de IRPF'],
+    ['sin retención', { retencion: { ...ENTRADA.retencion, cegid: null, confirmada: null } }, 'Falta el porcentaje de retención'],
+    ['retención sin confirmar', { retencion: { ...ENTRADA.retencion, confirmada: null } }, 'Falta que alguien confirme su retención'],
     ['baja médica', { ausencias: [{ tipo: 'baja_medica', desde: '2026-03-31', hasta: '2026-04-20', estado: 'solicitada', pagada: true }] }, 'baja médica'],
     ['permiso sin sueldo', { ausencias: [{ tipo: 'asuntos_propios', desde: '2026-03-02', hasta: '2026-03-02', estado: 'aprobada', pagada: false }] }, 'sin sueldo'],
     ['permiso sin decir', { ausencias: [{ tipo: 'permiso_mudanza', desde: '2026-03-02', hasta: '2026-03-02', estado: 'aprobada', pagada: null }] }, 'sin decir si se paga'],
@@ -113,7 +114,7 @@ describe('lo que no se calcula dice por qué y no lleva ninguna cifra', () => {
     expect(r.motivos.join(' ')).toContain(dice)
     expect(r).toMatchObject({ calculado: false, avisos: [], totales: null, lineas: [], cuotas: [], detalle: null, reglas: [], conceptos: {}, huellas: { ficha: 'a', reglas: 'R', conceptos: 'C' } })
   })
-  it('los dice todos a la vez', () => expect(uno({ ...con({ pluriempleo: true, cuenta_cotizacion: null }), retencion: { ...ENTRADA.retencion, cegid: null } }).motivos).toHaveLength(3))
+  it('los dice todos a la vez', () => expect(uno({ ...con({ pluriempleo: true, cuenta_cotizacion: null }), retencion: { ...ENTRADA.retencion, cegid: null, confirmada: null } }).motivos).toHaveLength(3))
   it('lo que cambia dentro del mes', () => {
     const dos = (x: Partial<CondicionDelMes>) => uno({ condiciones: [condicion(), condicion({ vigente_desde: '2026-03-15', ...x })] }).motivos.join(' ')
     expect(dos({ cuenta_cotizacion: '28000000202' })).toContain('Cambia de cuenta')
@@ -194,13 +195,13 @@ describe('lo que se calcula y se avisa', () => {
     avisa({ ...contrato({ clave: '200' }), ...con({ jornada: 'parcial', coef_parcial: '0.5' }), festivos }, 'faltan los festivos: los de su municipio')
     expect(uno({ festivos }).avisos).toEqual([PROVISIONAL])
   })
-  it('la retención, la mayor de la de Cegid y la que ha pedido', () => {
-    const r = uno({ retencion: { ...ENTRADA.retencion, cegid: '9', pedida: '15' } })
+  it('la retención es la confirmada, no la de Cegid ni la pedida', () => {
+    const r = uno({ retencion: { ...ENTRADA.retencion, cegid: '9', pedida: '15', confirmada: '15' } })
     expect(r.totales?.irpf).toBe(26250)
-    expect(r.avisos[0]).toContain('15 %, la que ha pedido')
-    expect(uno({ retencion: { ...ENTRADA.retencion, cegid: '15', pedida: '9' } }).avisos[0]).toContain('15 %, la última de Cegid')
-    expect(uno({ retencion: { ...ENTRADA.retencion, cegid: '0' } }).totales?.irpf).toBe(0)
+    expect(r.avisos[0]).toContain('15 %, la confirmada')
+    expect(uno({ retencion: { ...ENTRADA.retencion, cegid: '15', confirmada: '0' } }).totales?.irpf).toBe(0)
   })
+  it('confirmar menos de lo que ha pedido se avisa', () => avisa({ retencion: { ...ENTRADA.retencion, pedida: '15', confirmada: '9' } }, 'Ha pedido que le retengan el 15 %'))
   it('la retención se sale de lo que pide el contrato', () => {
     avisa({ retencion: { ...ENTRADA.retencion, minimo: '15' } }, 'al menos el 15 %')
     avisa({ retencion: { ...ENTRADA.retencion, maximo: '2.5' } }, 'como mucho el 2,5 %')
