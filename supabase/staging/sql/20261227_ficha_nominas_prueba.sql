@@ -23,7 +23,7 @@ create function pg_temp.como(p_user text, p_sql text) returns jsonb language plp
 declare r jsonb;
 begin
   perform set_config('request.jwt.claims', json_build_object('sub', pg_temp.i(p_user), 'role', 'authenticated')::text, true);
-  perform set_config('role', 'authenticated', true);
+  set local role authenticated;
   begin execute p_sql into r; exception when others then perform set_config('role', 'none', true); perform set_config('request.jwt.claims', '{"role":"service_role"}', true); raise; end;
   perform set_config('role', 'none', true);
   perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
