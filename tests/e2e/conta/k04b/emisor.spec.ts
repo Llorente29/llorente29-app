@@ -19,7 +19,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, EMPRESA, GESTORIA, NUCLEO } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { elegirEmpresa, empresaAbierta, elMarco } from '../empresa'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -76,7 +76,7 @@ async function abrirEmpresa(page: Page, nombre: string) {
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
   const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await abrirEmpresa(page, GESTORIA)
   await abierta(page, 'Inicio')

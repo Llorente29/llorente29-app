@@ -18,7 +18,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, type Sesion } from '../sesion'
 import { abierta, botonDeLaCinta, cargada, EMPRESA, GESTORIA, noRueda, NUCLEO } from './comun'
-import { abrirSeleccion, elegirEmpresa, empresaAbierta, ventanaSeleccion } from '../empresa'
+import { abrirSeleccion, elegirEmpresa, empresaAbierta, ventanaSeleccion, elMarco } from '../empresa'
 
 const DIR = 'docs/conta/capturas/k02'
 
@@ -66,7 +66,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
 
     // El marco del núcleo, no el de hoy.
-    await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+    await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
     await expect(page.locator('.s-barra')).toHaveCount(0)
     const cinta = page.getByRole('tablist', { name: 'La cinta' })
     // K13r · Las pestañas de ERP10, en su orden (maqueta 17d, Julio, 05/12); Tesorería es un botón de Asientos.

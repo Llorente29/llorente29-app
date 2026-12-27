@@ -19,7 +19,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from '../k05/nadaCortado'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { elegirEmpresa, empresaAbierta, elMarco } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -50,7 +50,7 @@ async function rest<T>(s: Sesion, ruta: string, cuerpo?: unknown): Promise<T> {
 async function entrarEnElRestaurante(page: Page): Promise<Sesion> {
   const s = await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await elegirEmpresa(page, new RegExp(`^${RESTAURANTE}`))
   await expect(empresaAbierta(page)).toContainText(RESTAURANTE, { timeout: 30_000 })

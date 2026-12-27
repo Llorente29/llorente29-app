@@ -27,3 +27,17 @@ export async function delMenuDePersona(page: Page, nombre: string | RegExp): Pro
   await expect(opcion).toBeVisible()
   return opcion
 }
+
+/** El menú de una empresa en estimación (los ingresos y gastos del autónomo) y no el de una sociedad (diario y mayor). */
+export async function elMenuDeEstimacion(page: Page): Promise<void> {
+  const panel = await abrirArea(page, 'contabilidad')
+  await expect(panel.locator('[data-prueba="menu-ir-estIngresos"]')).toBeVisible({ timeout: 40_000 })
+  await expect(panel.locator('[data-prueba="menu-ir-diario"]')).toHaveCount(0)
+  await cerrarElMenu(page)
+}
+
+/** Cierra el desplegable del menú sin ir a ningún sitio, con Escape. */
+export async function cerrarElMenu(page: Page): Promise<void> {
+  await page.keyboard.press('Escape')
+  await expect(page.locator('[data-prueba^="menu-panel-"]')).toHaveCount(0)
+}

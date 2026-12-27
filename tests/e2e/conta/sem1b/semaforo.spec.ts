@@ -10,6 +10,7 @@ import fs from 'node:fs'
 import { entrarComo } from '../sesion'
 import { NUCLEO } from '../k02/comun'
 import { elMarco } from '../empresa'
+import { irPorElMenu } from '../menuNuevo'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const DIR = 'docs/conta/capturas/sem1b'
@@ -63,10 +64,7 @@ test('SEM1b · desde el botón de la cinta: añadir un código, verlo en ámbar 
   await expect(page.locator('[data-prueba="empresas-despacho"]').last()).toBeVisible({ timeout: 60_000 })
 
   // NAV0: la pantalla se abre desde su botón, no escribiendo la dirección.
-  await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Despacho', exact: true }).click()
-  const boton = page.locator('[data-boton="semaforoAutonomos"]').first()
-  await expect(boton).toBeVisible({ timeout: 30_000 })
-  await boton.click()
+  await irPorElMenu(page, 'clientes', 'semaforo')
   await expect(page).toHaveURL(/\/conta\/despacho\/semaforo-autonomos/)
   await expect(page.locator('.s-sem').getByRole('heading', { name: 'Semáforo de autónomos', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByTestId('sem-resumen')).toHaveText(/^0 autónomos · 0 pueden pasar · 0 usan algo que Sumied no hace · 0 por confirmar$/)

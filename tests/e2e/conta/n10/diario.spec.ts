@@ -11,6 +11,7 @@
 
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { elMarco } from '../empresa'
 import { abierta, NUCLEO, zonaActiva } from '../k02/comun'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
@@ -28,7 +29,7 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     await entrarComo(page, NUCLEO.email, ANTERIOR)
     await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-    await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+    await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
     await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
 
     // El Libro diario: la dirección pasa a libros/diario, en su pestaña, y no hay ficha de asiento.

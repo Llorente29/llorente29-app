@@ -11,7 +11,7 @@
 //      («Sus 2 facturas anteriores…»), resuelta SOLO con el teclado, y validada;
 //   3. la que no se guarda, con su frase (sin número);
 //   4. F5 en el cliente abre su mayor; F8 da la vuelta (asiento, recibida, emitida);
-//      Asientos › «Emitidas» abre la ficha;
+//      Facturas › «Apuntar una emitida» abre la ficha;
 //   5. con el interruptor apagado (la cuenta A), la pantalla de hoy.
 // Las capturas, con la pantalla cargada.
 
@@ -19,7 +19,8 @@ import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, STAGING_URL, anonKey, entrarComo, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from './nadaCortado'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { elegirEmpresa, empresaAbierta, elMarco } from '../empresa'
+import { irPorElMenu } from '../menuNuevo'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -59,7 +60,7 @@ async function fichaLista(page: Page) {
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
   const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
   await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
@@ -203,7 +204,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     expect(rellenada.status).toBe('validado')
     expect(rellenada.lineas.map((l) => l[0])).toEqual([SUBCUENTA(t), '70400000', '47700021'])
 
-    // ── 4 · F8 da la vuelta; Asientos › «Emitidas» abre la ficha. ──
+    // ── 4 · F8 da la vuelta; Facturas › «Apuntar una emitida» abre la ficha. ──
     await page.goto('/conta/ventas/facturas/a-mano', { timeout: 30_000 })
     await fichaLista(page)
     await page.keyboard.press('F8')
@@ -213,12 +214,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await page.keyboard.press('F8')
     await expect(page).toHaveURL(/\/conta\/ventas\/facturas\/a-mano/)
     await fichaLista(page)
-    if (!grande) {
-      const ver = page.getByRole('button', { name: 'Ver los botones' })
-      if (await ver.isVisible()) await ver.click()
-    }
-    await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Asientos' }).click()
-    await page.locator('[data-boton="emitidas"]').click()
+    await irPorElMenu(page, 'facturas', 'emitidaAMano')
     await fichaLista(page)
 
     expect(errores, 'errores de la página').toEqual([])

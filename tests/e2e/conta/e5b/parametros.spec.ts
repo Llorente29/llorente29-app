@@ -15,6 +15,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { entrarComo } from '../sesion'
 import { abierta, GESTORIA, NUCLEO, zonaActiva } from '../k02/comun'
 import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
+import { irPorElMenu } from '../menuNuevo'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -49,9 +50,8 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     await entrar(page)
 
-    // La cinta: Definiciones › Parámetros abre la ventana (antes, Analítica).
-    await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Definiciones' }).click()
-    await page.locator('[data-boton="parametros"]').click()
+    // El menú: Contabilidad › Parámetros abre la ventana (antes, Analítica).
+    await irPorElMenu(page, 'contabilidad', 'parametros')
     await expect(page).toHaveURL(/\/conta\/ajustes\/parametros/)
     const v = zonaActiva(page).locator('[data-pantalla="parametros-empresa"]')
     await expect(v).toBeVisible({ timeout: 30_000 })

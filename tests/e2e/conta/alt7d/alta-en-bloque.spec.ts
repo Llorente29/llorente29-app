@@ -15,6 +15,7 @@ import fs from 'node:fs'
 import { entrarComo } from '../sesion'
 import { NUCLEO } from '../k02/comun'
 import { elMarco } from '../empresa'
+import { irPorElMenu } from '../menuNuevo'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const DIR = 'docs/conta/capturas/alt7d'
@@ -97,10 +98,7 @@ test('ALT7d · desde el semáforo: confirmar el lote, ver el panel, seguir y pas
   await expect(page.locator('[data-prueba="empresas-despacho"]').last()).toBeVisible({ timeout: 60_000 })
 
   // NAV0: la pantalla se abre desde su botón.
-  await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Despacho', exact: true }).click()
-  const boton = page.locator('[data-boton="semaforoAutonomos"]').first()
-  await expect(boton).toBeVisible({ timeout: 30_000 })
-  await boton.click()
+  await irPorElMenu(page, 'clientes', 'semaforo')
   await expect(page).toHaveURL(/\/conta\/despacho\/semaforo-autonomos/)
   const panel = page.getByTestId('alta-bloque')
   await expect(panel).toBeVisible({ timeout: 30_000 })

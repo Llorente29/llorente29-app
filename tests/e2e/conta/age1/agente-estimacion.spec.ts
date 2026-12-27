@@ -17,6 +17,8 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
+import { elMenuDeEstimacion } from '../menuNuevo'
+import { zonaActiva } from '../k02/comun'
 
 const DIR = 'docs/conta/capturas/age1'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
@@ -40,7 +42,7 @@ async function simular(page: Page, Q: string): Promise<string[]> {
 }
 
 /** La ventana activa del marco (las otras ventanas abiertas siguen en la página, detrás). */
-const zona = (page: Page) => page.locator('.k-zona[data-activa="si"]')
+const zona = zonaActiva
 
 /** El aviso de «no aplica» de una pantalla del agente, en la ventana activa, con su botón a «Revisar el banco». */
 async function avisoNoAplica(page: Page) {
@@ -66,12 +68,11 @@ test('AGE1 · Con estimación, las pantallas del agente de conciliación dicen q
   const escritas = await simular(page, Q)
   mkdirSync(DIR, { recursive: true })
 
-  // 1 · Conciliar: el aviso, en el marco de Sumied (la cinta ya es la de estimación: Ficheros, sin Definiciones).
+  // 1 · Conciliar: el aviso, en el marco de Sumied (el menú ya es el de estimación, sin diario ni mayor).
   await page.goto(`/conta/bancos/conciliar?empresa=${Q}`, { timeout: 30_000 })
   const aviso = await avisoNoAplica(page)
   await expect(aviso.getByRole('heading', { name: 'Conciliar' })).toBeVisible()
-  await expect(page.getByText('Ficheros', { exact: true }).first()).toBeVisible({ timeout: 40_000 })
-  await expect(page.getByText('Definiciones', { exact: true })).toHaveCount(0)
+  await elMenuDeEstimacion(page)
   await expect(aviso).toBeInViewport({ ratio: 1 })
   await page.screenshot({ path: `${DIR}/1_conciliar-con-estimacion-1366.png` })
   await page.setViewportSize({ width: 1920, height: 1080 })
