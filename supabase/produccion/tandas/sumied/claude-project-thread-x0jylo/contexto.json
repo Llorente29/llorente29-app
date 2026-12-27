@@ -2,7 +2,7 @@
  "_que": "BNE1, dar de baja una cuota antes de que empiece · contexto medido en SOLO LECTURA en producción el 27/12/2026, ANTES de la tanda. Solo cambia una función que ya existe, con la misma firma. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-27T17:19Z",
  "tanda": {
-  "supabase/migrations/20261227T1900_x0jylo_bne1_baja_antes_de_empezar.sql": "da6f66c5ed90efd17601db51e123742f"
+  "supabase/migrations/20261227T1900_x0jylo_bne1_baja_antes_de_empezar.sql": "4df4d8b02601510cc160a8cf8ac02b36"
  },
  "contexto": { "tablas": [], "funciones": ["public.conta_gestoria_baja_linea(uuid,date)"], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }

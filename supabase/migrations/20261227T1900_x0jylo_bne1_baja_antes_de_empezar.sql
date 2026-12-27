@@ -1,5 +1,5 @@
 -- supabase/migrations/20261227T1900_x0jylo_bne1_baja_antes_de_empezar.sql
--- cambia: public.conta_gestoria_baja_linea · prueba: supabase/staging/sql/20261227_bne1_baja_antes_de_empezar_prueba.sql
+-- cambia: public.conta_gestoria_baja_linea(uuid,date) · prueba: supabase/staging/sql/20261227_bne1_baja_antes_de_empezar_prueba.sql
 --
 -- BNE1 · Dar de baja una cuota que todavía no ha empezado. En «Frente a GoCardless», «Dar de baja desde enero de 2027» pone el último mes cobrado
 -- en diciembre; si la cuota empieza en enero, la función decía «La baja no puede ser antes del alta» y no había forma de quitarla desde la pantalla
@@ -13,6 +13,7 @@
 --   · Todo lo demás (también lo que piden el portal y la pestaña de Bitrix24 sobre una cuota sin suscripción), igual que antes, con los mismos textos.
 -- No cambia el importe de ninguna cuota. No toca GoCardless, cobros, recibos ni facturas; nada va a clientes.
 -- Vuelta atrás: supabase/vuelta-atras/20261227T1900_x0jylo_bne1_baja_antes_de_empezar.down.sql
+select public._respaldar_funcion('public.conta_gestoria_baja_linea(uuid,date)', '20261227T1900_x0jylo');
 create or replace function public.conta_gestoria_baja_linea(p_linea uuid, p_mes date)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare v_l public.conta_linea; v_mes date := date_trunc('month', p_mes)::date; v_serv text; v_cliente text; v_quien text; v_no_empieza boolean;
