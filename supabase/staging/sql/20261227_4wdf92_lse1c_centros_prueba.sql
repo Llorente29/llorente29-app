@@ -15,6 +15,7 @@
 --   8 · El 190 de cada empresa lleva solo lo suyo; la frase del reparto solo sale si hay nóminas sin empresa ese año.
 --   9 · Folvy: administrador y encargado ven los mismos centros, turnos y trabajadores que antes.
 --  10 · La vuelta atrás lo devuelve todo.
+-- sin usuario: entra como cada persona con set_config('role', 'authenticated') dentro de pg_temp.cuenta.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin

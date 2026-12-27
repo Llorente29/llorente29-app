@@ -4,6 +4,7 @@
 -- Todo inventado (T11). Cuenta A0 con marca, empresas A y B, un trabajador en cada una; perfiles: Laboral en todas, solo A, solo consulta y
 -- Contable (laboral 0). Cuenta F0 sin marca (como Folvy): administrador, encargado y trabajador, iguales antes y después.
 -- La puerta de la API se llama con request.path y request.method, como hace PostgREST. Se puede pasar aunque la migración ya esté puesta.
+-- sin usuario: entra como cada persona con set_config('role', 'authenticated') dentro de pg_temp.cuenta.
 \set ON_ERROR_STOP 1
 begin;
 do $$ begin
