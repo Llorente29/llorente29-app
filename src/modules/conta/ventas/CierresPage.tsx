@@ -200,6 +200,7 @@ export default function CierresPage() {
   )
   const nombrePestana = pestanas.find((p) => p.id === pestana)?.etiqueta ?? 'Todos'
   const total = Math.round(filas.reduce((t, x) => t + (x.estado === 'anulado' ? 0 : x.total), 0) * 100) / 100
+  const anulados = filas.filter((x) => x.estado === 'anulado').length
 
   async function validarListos() {
     setConfirmar(false)
@@ -265,7 +266,7 @@ export default function CierresPage() {
             : q
               ? <>Ningún cierre con «{q}». <button type="button" className="s-boton s-boton-enlace" onClick={() => cambiar({ q: null })}>Quitar la búsqueda</button></>
               : pestana === 'por-validar' ? <>Nada por validar: todo al día.</> : <>Ninguno en «{nombrePestana}».</>}
-          pie={<><span>{plural(filas.length, 'cierre', 'cierres')}</span><span className="s-lista-pie-totales"><span>Total <strong className="s-cifra">{eurosExactos(total)}</strong></span>{conSubir && falta && <span data-prueba="falta-por-subir">Falta por subir: <strong>{falta}</strong></span>}</span></>}
+          pie={<><span>{plural(filas.length, 'cierre', 'cierres')}{anulados ? ` · ${plural(anulados, 'anulado, que no suma', 'anulados, que no suman')}` : ''}</span><span className="s-lista-pie-totales"><span>Total <strong className="s-cifra">{eurosExactos(total)}</strong></span>{conSubir && falta && <span data-prueba="falta-por-subir">Falta por subir: <strong>{falta}</strong></span>}</span></>}
         />
       )}
 

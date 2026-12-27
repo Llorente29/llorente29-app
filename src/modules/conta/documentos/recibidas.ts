@@ -217,17 +217,21 @@ export function colaPorRevisar(filas: readonly FilaDocumento[]): string[] {
 }
 
 /** El pie: «9 facturas por revisar · Base … · IVA … · Total …». */
-export function totales(filas: readonly FilaDocumento[], extras: ReadonlyMap<string, ExtraFactura>): { n: number; base: number; iva: number; total: number; sinImporte: number } {
-  let base = 0, iva = 0, total = 0, sinImporte = 0
+export function totales(filas: readonly FilaDocumento[], extras: ReadonlyMap<string, ExtraFactura>): { n: number; base: number; iva: number; retencion: number; otros: number; total: number; sinImporte: number; noSuman: number } {
+  let base = 0, iva = 0, retencion = 0, total = 0, sinImporte = 0, noSuman = 0
   for (const x of filas) {
+    // Regla 9: lo que no es una factura y las repetidas se ven en la lista, pero no suman.
+    if (x.estado === 'descartada' || x.estado === 'repetida') { noSuman += 1; continue }
     const e = extras.get(x.id)
     if (x.total === null) { sinImporte += 1; continue }
     total += x.total
     base += e?.base ?? 0
     iva += e?.iva ?? 0
+    retencion += e?.retencion ?? 0
   }
   const r = (v: number) => Math.round(v * 100) / 100
-  return { n: filas.length, base: r(base), iva: r(iva), total: r(total), sinImporte }
+  // base + IVA − retención + otros = total, a la vista («otros»: suplidos y lo que no está en base ni en IVA).
+  return { n: filas.length, base: r(base), iva: r(iva), retencion: r(retencion), otros: r(total - base - iva + retencion) || 0, total: r(total), sinImporte, noSuman }
 }
 
 /** «Las facturas de tus proveedores…»: la frase de debajo del título, con lo que de verdad pasa. */

@@ -481,7 +481,7 @@ export async function recuperarFactura(invoiceId: string, quien: string | null):
 // con «—» en esas columnas y lo dice.
 
 export interface ExtraFactura {
-  base: number | null; iva: number | null; pagada: string | null; comoPagada: string | null; localId: string | null; local: string | null
+  base: number | null; iva: number | null; retencion?: number | null; pagada: string | null; comoPagada: string | null; localId: string | null; local: string | null
   /** S01o · Si Sumied la apuntó sola: su porqué (conta_apuntadas_solas). */
   sola?: string | null
   /** S01o · Si no se apuntó sola: por qué la miras tú (una frase). */
@@ -495,7 +495,7 @@ export async function leerExtrasFacturas(accountId: string, ids: readonly string
   if (ids.length === 0) return fuera
   const filas: Record<string, unknown>[] = []
   for (let i = 0; i < ids.length; i += 200) {
-    const { data, error } = await tabla('supplier_invoice').select('id, code, tax_base_total, tax_total, paid_at, paid_method, location_id')
+    const { data, error } = await tabla('supplier_invoice').select('id, code, tax_base_total, tax_total, withholding_amount, paid_at, paid_method, location_id')
       .eq('account_id', accountId).in('id', ids.slice(i, i + 200))
     if (error) throw new Error(mensaje('No se han podido leer la base, el IVA y el pago de las facturas', error))
     filas.push(...((data ?? []) as Record<string, unknown>[]))
@@ -511,7 +511,7 @@ export async function leerExtrasFacturas(accountId: string, ids: readonly string
   for (const f of filas) {
     const localId = typeof f.location_id === 'string' ? f.location_id : null
     fuera.set(String(f.id), {
-      base: num(f.tax_base_total), iva: num(f.tax_total),
+      base: num(f.tax_base_total), iva: num(f.tax_total), retencion: num(f.withholding_amount),
       pagada: typeof f.paid_at === 'string' ? f.paid_at : null, comoPagada: typeof f.paid_method === 'string' ? f.paid_method : null,
       localId, local: localId ? nombres.get(localId) ?? null : null,
       codigo: typeof f.code === 'string' ? f.code : null,
