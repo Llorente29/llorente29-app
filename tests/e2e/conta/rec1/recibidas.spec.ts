@@ -14,7 +14,9 @@
 //   · en el MARCO DE SUMIED (la prueba lo pone y lo comprueba; si no está, «marco equivocado»): a 1366 la ficha se ve entera
 //     y la lista enseña 4 filas o más; a 1920, la ficha entera y todas las filas. Con la barra de Folvy no se miden filas;
 //   · lo traído de ERP10 lleva su número de allí al lado del de Sumied («ERP10 1», «Traído de ERP10 · n.º 1»);
-//   · en «Otros gastos», lo traído dice «Traído de ERP10».
+//   · en «Otros gastos», lo traído dice «Traído de ERP10»;
+//   · AUT2: una sola pantalla. La lista de antes y el enlace a una factura abren la del libro; «Corregir los datos» cambia lo
+//     mal leído sin cuentas ni asiento y vuelve a ella; el menú solo tiene una «Facturas recibidas».
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad; lo de estimación se SIMULA en lo que lee el
 // navegador (staging no recibe nada; tampoco la función de ERP10). Todo inventado (T11). Capturas a 1366 y 1920 en
 // docs/conta/capturas/rec1 (artefacto «capturas» del run).
@@ -47,7 +49,7 @@ const RECIBIDAS = [
 ]
 
 async function simular(page: Page, Q: string) {
-  const guardar: { cuerpo: Record<string, unknown> | null; erp10: unknown[] } = { cuerpo: null, erp10: [] }
+  const guardar: { cuerpo: Record<string, unknown> | null; corregido: Record<string, unknown> | null; erp10: unknown[] } = { cuerpo: null, corregido: null, erp10: [] }
   await page.route(/\/rest\/v1\/company_tax_profile\?/, async (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
     const resp = await r.fetch().catch(() => null)
@@ -69,9 +71,22 @@ async function simular(page: Page, Q: string) {
   }] : []))
   await page.route(/\/rest\/v1\/conta_estimacion_erp10\?/, (r) => json(r, r.request().url().includes('tipo=eq.otro_gasto')
     ? [{ documento_id: OTRO, ejercicio: 2026, actividad: 1, numero: 1 }] : [{ documento_id: TRAIDA, ejercicio: 2026, actividad: 1, numero: 1 }]))
-  await page.route(/\/rest\/v1\/document_inbox\?/, (r) => json(r, r.request().url().includes('status=eq.no_es_factura')
+  // AUT2 · Lo que llegó y aún no es factura se cuenta con HEAD: dos.
+  await page.route(/\/rest\/v1\/document_inbox\?/, (r) => (r.request().method() === 'HEAD'
+    ? r.fulfill({ status: 200, headers: { 'content-range': '*/2', 'access-control-expose-headers': 'content-range' } }) : json(r, r.request().url().includes('status=eq.no_es_factura')
     ? [{ id: 'a0700000-0000-4000-8000-0000000eb009', file_name: 'extracto-tarjeta-noviembre.pdf', created_at: '2026-12-13T12:12:00Z', reason: 'No he leído número, total ni bases: no parece una factura.' }]
-    : [{ id: 'a0700000-0000-4000-8000-0000000eb001', file_name: 'factura-servicios-noviembre.pdf' }, { id: 'a0700000-0000-4000-8000-0000000eb002', file_name: 'movimientos-banco.pdf' }]))
+    : [{ id: 'a0700000-0000-4000-8000-0000000eb001', file_name: 'factura-servicios-noviembre.pdf' }, { id: 'a0700000-0000-4000-8000-0000000eb002', file_name: 'movimientos-banco.pdf' }])))
+  // AUT2 · De quién es la factura del enlace, y su ficha para corregirla.
+  await page.route(/\/rest\/v1\/supplier_invoice\?select=company_id/, (r) => uno(r, [{ company_id: Q, invoice_date: '2026-11-20', created_at: '2026-12-13T12:10:00Z' }]))
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_para_revisar$/, (r) => json(r, {
+    id: DEL_PDF, account_id: CUENTA_A.id, company_id: Q, estado: 'en_revision', numero: 'SV-1120', fecha: '2026-11-20', vence: null, clase: 'invoice', base: 53.38, cuota: 11.21, recargo: 0, retencion: 0, total: 64.59,
+    canal: 'subida', confianza: 'probable', lectura: null, no_repetida: false, tipos: [{ tipo: 21, base: 53.38, cuota: 11.21, recargo: null }], lineas: [], proveedor: null,
+    propuesto: { nombre: 'SERVICIOS DE EJEMPLO, S.L.', nif: 'B00000901' }, llegada: null, papel: null, recepcion: null, asiento: null,
+  }))
+  await page.route(/\/rest\/v1\/rpc\/conta_recibida_guardar$/, (r) => {
+    guardar.corregido = JSON.parse(r.request().postData() ?? '{}') as Record<string, unknown>
+    return json(r, { guardado: ['Número: SV-1121'], texto: 'Guardado: número SV-1121.', asiento_quitado: false })
+  })
   await page.route(/\/rest\/v1\/bank_movement\?/, (r) => json(r, [
     { id: 'a0700000-0000-4000-8000-0000000eaa01', op_date: '2026-11-22', amount: -64.59, clean_concept: 'SERVICIOS DE EJEMPLO', bank_concept: 'RECIBO SERVICIOS DE EJEMPLO', counterparty: null, card_id: null, common_code: '03', status: 'pendiente' },
     { id: 'a0700000-0000-4000-8000-0000000eaa02', op_date: '2026-10-05', amount: -64.59, clean_concept: 'SERVICIOS DE EJEMPLO', bank_concept: 'RECIBO SERVICIOS DE EJEMPLO', counterparty: null, card_id: null, common_code: '03', status: 'pendiente' },
@@ -161,7 +176,7 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
     const aviso = rec.locator('[data-prueba="aviso-propuesta"]')
     await expect(aviso).toContainText('leída del PDF factura-servicios-noviembre.pdf', { timeout: 40_000 })
     await expect(aviso).toContainText('Grupo: el de sus últimas facturas.')
-    await expect(aviso.getByRole('button', { name: 'Ver en Documentos' })).toBeVisible()
+    await expect(aviso.getByRole('button', { name: 'Corregir los datos' })).toBeVisible()
     await expect(rec.getByRole('combobox', { name: 'Grupo de gastos' })).toHaveValue('18')
     await expect(rec.getByRole('textbox', { name: 'Datos del pago' })).toHaveValue('Cargo del banco del 22/11/2026: SERVICIOS DE EJEMPLO')
     await expect(rec.getByRole('combobox', { name: 'Medio de pago' })).toHaveValue('Domiciliación')
@@ -172,6 +187,8 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
     await expect(lista.locator('tr', { hasText: 'BANCO DE EJEMPLO' })).toContainText('¿Factura?')
     await expect(rec.locator('[data-prueba="no-son-facturas"]')).toHaveText('1 subido no es factura · Ver')
     await expect(rec.locator('[data-prueba="no-son-facturas"]')).toHaveAttribute('title', /extracto-tarjeta-noviembre\.pdf/)
+    await expect(rec.locator('[data-prueba="papeles-sueltos"]')).toHaveText('2 documentos por aclarar · Ver')
+    await expect(rec.getByRole('button', { name: 'Subir factura' })).toBeVisible()
     expect(await fichaEntera(), `a ${ancho}, la ficha se ve entera: retención y total sin scroll`).toBe(true)
     if (ancho === 1366) expect(await aLaVista(), 'a 1366, «Últimas facturas» enseña al menos 4 filas').toBeGreaterThanOrEqual(4)
     else expect(await aLaVista(), 'a 1920, todas las filas de la lista a la vista').toBe(await lista.locator('tbody tr').count())
@@ -271,6 +288,27 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   const og = page.locator('[data-prueba="otros-gasto"]')
   await expect(og.getByLabel('Últimos gastos')).toContainText('Traído de ERP10 · n.º 1', { timeout: 40_000 })
   await page.screenshot({ path: `${DIR}/5_otros-gastos-traido-1366.png` })
+
+  // 8 · AUT2 · Una sola pantalla: la lista de antes y el enlace a una factura abren la del libro.
+  await page.goto(`/conta/documentos?ver=por-revisar&empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+  await expect(page).toHaveURL(/\/conta\/estimacion\/facturas-recibidas\?ver=propuestas/, { timeout: 40_000 })
+  await expect(lista.locator('tr', { hasText: 'SV-1120' })).toBeVisible({ timeout: 40_000 })
+  await expect(lista.locator('tr', { hasText: 'SV-0904' }), 'solo lo que falta por guardar').toHaveCount(0)
+  await page.goto(`/conta/documentos/recibidas/${DEL_PDF}?ver=por-revisar&empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
+  await expect(page).toHaveURL(new RegExp(`/conta/estimacion/facturas-recibidas\\?factura=${DEL_PDF}`), { timeout: 40_000 })
+  await expect(rec.locator('[data-prueba="aviso-propuesta"]')).toContainText('factura-servicios-noviembre.pdf', { timeout: 40_000 })
+
+  // 9 · «Corregir los datos»: sin cuenta de gasto ni asiento; guarda y vuelve al libro diciéndolo.
+  await rec.locator('[data-prueba="aviso-propuesta"]').getByRole('button', { name: 'Corregir los datos' }).click()
+  const corregir = page.locator('[data-prueba="corregir-recibida"]')
+  await expect(corregir.getByRole('button', { name: 'Guardar los cambios' })).toBeDisabled({ timeout: 40_000 })
+  await expect(corregir).not.toContainText(/asiento|Cuenta de gasto/i)
+  await page.screenshot({ path: `${DIR}/6_corregir-los-datos-1366.png` })
+  await corregir.getByRole('textbox', { name: 'Nº de factura' }).fill('SV-1121')
+  await corregir.getByRole('button', { name: 'Guardar los cambios' }).click()
+  await expect(rec.getByRole('status')).toContainText('Ya puedes guardarla en el libro.', { timeout: 40_000 })
+  expect(sim.corregido?.p_invoice).toBe(DEL_PDF)
+  expect(sim.corregido?.p_cambios).toEqual({ numero: 'SV-1121' })
   console.log(info.annotations.filter((x) => x.type === 'medida').map((x) => `MEDIDA ${x.description}`).join('\n'))
 
   expect(errores, 'sin errores de la página').toEqual([])
