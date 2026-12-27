@@ -14,7 +14,7 @@ import { test, expect, type Page, type Locator } from '@playwright/test'
 import fs from 'node:fs'
 import { entrarComo } from '../sesion'
 import { abierta, NUCLEO, GESTORIA } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta, elMarco, conNombre } from '../empresa'
+import { elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const DIR = 'docs/conta/capturas/e1'
@@ -37,10 +37,10 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     await entrarComo(page, NUCLEO.email)
     await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-    await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
     await page.evaluate(() => { window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'); window.sessionStorage.removeItem('folvy.conta.nucleo.ventanas') })
     await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
-    await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
+    await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
     await abierta(page, 'Inicio')
 
     // ── 0 · El escritorio sin ventanas (Inicio minimizada), como la maqueta 19s: el azul de Sumied, el dibujo a dos tintas y
