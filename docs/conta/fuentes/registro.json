@@ -1,5 +1,5 @@
 {
-  "descargado": "2026-12-27T06:23:47.501Z",
+  "descargado": "2026-12-27T13:48:27.883Z",
   "fuentes": {
     "ley-37-1992": {
       "nombre": "Ley 37/1992, del Impuesto sobre el Valor Añadido",
@@ -1093,6 +1093,40 @@
       "fichero": "textos/rdl-2-2023.txt",
       "error": null,
       "idBoe": "BOE-A-2023-6967",
+      "nota": null
+    },
+    "convenio-hosteleria-madrid-2023-2025": {
+      "nombre": "BOCM 82, de 6 de abril de 2024: convenio colectivo de hostelería y actividades turísticas de la Comunidad de Madrid (código 28002085011981)",
+      "url": "https://www.bocm.es/boletin/CM_Orden_BOCM/2024/04/06/BOCM-20240406-2.PDF",
+      "urlDatos": null,
+      "http": 200,
+      "titulo": "BOCM 82, de 6 de abril de 2024: convenio colectivo de hostelería y actividades turísticas de la Comunidad de Madrid (código 28002085011981)",
+      "actualizadoEnFuente": "Sat, 06 Apr 2024 07:00:07 GMT",
+      "fecha": "2026-12-27T13:48:27.883Z",
+      "comprobado": "2026-12-27T13:48:27.883Z",
+      "sha256": "7a7b3908a00981dbe27fda3995b6b4bcf2e11974b487d414e513d2d7d9531444",
+      "bytes": 306019,
+      "contieneLoEsperado": true,
+      "fichero": "textos/convenio-hosteleria-madrid-2023-2025.txt",
+      "error": null,
+      "idBoe": null,
+      "nota": null
+    },
+    "convenio-mercancias-madrid-2025": {
+      "nombre": "BOCM 171, de 19 de julio de 2025: convenio colectivo de transportes de mercancías por carretera y operadores de transporte de la Comunidad de Madrid (código 28004115011982)",
+      "url": "https://www.bocm.es/boletin/CM_Orden_BOCM/2025/07/19/BOCM-20250719-3.PDF",
+      "urlDatos": null,
+      "http": 200,
+      "titulo": "BOCM 171, de 19 de julio de 2025: convenio colectivo de transportes de mercancías por carretera y operadores de transporte de la Comunidad de Madrid (código 28004115011982)",
+      "actualizadoEnFuente": "Sat, 19 Jul 2025 07:00:15 GMT",
+      "fecha": "2026-12-27T13:48:27.883Z",
+      "comprobado": "2026-12-27T13:50:25.156Z",
+      "sha256": "b6d10b471fdfb01bc36c1564bdf691a480beb8c7243fc026db8217c5d4671af8",
+      "bytes": 7651,
+      "contieneLoEsperado": true,
+      "fichero": "textos/convenio-mercancias-madrid-2025.txt",
+      "error": null,
+      "idBoe": null,
       "nota": null
     }
   }

@@ -2,12 +2,14 @@
 -- scripts/e2e/carril/semilla.sql — las semillas que se repiten en CADA e2e,
 -- pasadas al carril. Va detrás de clonar.sql, en la misma transacción.
 -- ----------------------------------------------------------------------------
--- Hoy, una: el escenario del R02 (supabase/seeds/reparto/seed_r02_e2e.sql),
+-- Hoy, el escenario del R02 (supabase/seeds/reparto/seed_r02_e2e.sql),
 -- que deja dos pedidos vivos «de hoy» (el feed solo enseña el día de negocio).
 -- Antes se sembraba en la cuenta A de todos; ahora, en la A del carril: cada
 -- uuid de la plantilla (los de las semillas, «xxxxxxxx-0000-4000-8000-…») pasa
 -- al del carril aunque todavía no exista, para que dos carriles no compartan
 -- ni un id. Con disparadores, como se sembraba antes.
+-- Al final, dos arreglos de la copia: las tiendas de Last (F01) y la caducidad de
+-- los certificados inventados (P01), que también se cuenta desde hoy.
 -- ============================================================================
 
 create function pg_temp.mt_semilla(t text) returns text language plpgsql stable as $f$
@@ -57,3 +59,14 @@ begin
      where account_id = r.account_id and source = 'lastapp' and external_location_id = r.viejo;
   end loop;
 end $$;
+
+-- P01 (27/12) · Los certificados inventados de la asesoría de demo, con su caducidad contada desde hoy.
+-- seed_p01_despacho_staging.sql la pone una sola vez (si la asesoría ya está, no la toca): a los seis días el
+-- «caduca en 6 días» ya había caducado y despacho.spec.ts no lo encontraba. Aquí, solo en la copia del carril.
+update public.tax_certificate t
+   set valid_to = now() + c.falta
+  from (values ('d5ac0000-0000-4000-8000-000000000ce1'::uuid, interval '300 days'),
+               ('d5ac0000-0000-4000-8000-000000000ce2'::uuid, interval '6 days'),
+               ('d5ac0000-0000-4000-8000-000000000ce3'::uuid, interval '-10 days'),
+               ('d5ac0000-0000-4000-8000-000000000ce4'::uuid, interval '-3 days')) as c(id, falta)
+ where t.id = pg_temp.en_carril(c.id, current_setting('e2e.carril')::int);

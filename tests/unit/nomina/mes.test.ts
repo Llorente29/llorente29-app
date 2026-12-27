@@ -16,7 +16,7 @@ const REGLAS: FilaRegla[] = [
   regla('desempleo', 1.55, { ...T, contrato: 'indefinido' }), regla('desempleo', 5.5, { ...E, contrato: 'indefinido' }), regla('desempleo', 1.6, { ...T, contrato: 'temporal' }), regla('desempleo', 6.7, { ...E, contrato: 'temporal' }),
   regla('garantia_salarial', 0.2, E), regla('formacion', 0.1, T), regla('formacion', 0.6, E),
   regla('accidentes', 0.8, { cnae_version: '2025', cnae: '56', contingencia: 'incapacidad_temporal' }), regla('accidentes', 0.7, { cnae_version: '2025', cnae: '56', contingencia: 'invalidez_y_muerte' }),
-  regla('contrato_corto', 33.62, E, 'eur'),
+  regla('contrato_corto', 33.62, E, 'eur'), regla('salario_minimo_anio', 17094, {}, 'eur_anio'),
 ]
 const c = (codigo: string, x: Partial<FilaConcepto> = {}): ConceptoConHuella => ({
   codigo, propio: false, padre: null, padre_base: null, desde: '2023-01-01', nombre: codigo.replaceAll('_', ' '), clase: 'salarial', cotiza_cc: 'si', cotiza_at: 'si', tributa: 'si',
@@ -27,7 +27,7 @@ const CONCEPTOS = [c('salario_base', { en_extra: true }), c('plus_convenio', { o
 const CUENTA = '28000000101'
 const condicion = (x: Partial<CondicionDelMes> = {}): CondicionDelMes => ({
   vigente_desde: '2024-01-10', vigente_hasta: null, grupo_cotizacion: '5', jornada: 'completa', coef_parcial: null, horas_semana: null, pagas_anuales: 14, pagas_prorrateadas: true, cuenta_cotizacion: CUENTA,
-  convenio_codigo: null, bonificaciones: null, ocupacion_at: null, tipo_contratacion: null, colectivo: null, pluriempleo: null, cotizacion_especial: null, hijo_autonomo: null, guarda_legal: null, ...x,
+  convenio_codigo: null, categoria: null, bonificaciones: null, ocupacion_at: null, tipo_contratacion: null, colectivo: null, pluriempleo: null, cotizacion_especial: null, hijo_autonomo: null, guarda_legal: null, ...x,
 })
 const ENTRADA: EntradaPersona = {
   ficha: { nombre: 'Persona Inventada', nacimiento: '1990-05-05', discapacidad: null, autonomo: null, no_residente: null, baja: null, baja_sin_fecha: false, en_otra_empresa: false },
@@ -249,6 +249,28 @@ describe('lo que pide la función', () => {
     expect(t.map((x) => [x.personas.length, x.recibos.length])).toEqual([[100, 101], [2, 1]])
     expect(t[0].recibos.filter((r) => r.employee_id === 'p0')).toHaveLength(2)
   })
+})
+
+describe('el convenio y el salario mínimo', () => {
+  const tabla = { codigo: '900', categoria: '1', desde: '2026-01-01', hasta: null, grupo: 5, importes: [{ concepto: 'salario_base', nombre: null, importe: 1600, unidad: 'mes', meses: 12 }], pagas: [], antiguedad: null } as const
+  const convenio = { horas_dia: '8', tablas: [{ ...tabla, importes: [...tabla.importes], pagas: [] }] }
+  const pactar = (importe: string) => ({ salario: { filas: [{ ...ENTRADA.salario.filas[0], importe }], sueltas: 0 } })
+  it('sin salario pactado, el de la tabla', () => {
+    // Dos pagas de 1.600 entre doce, cada una al céntimo: 133,33 × 2.
+    const r = uno({ salario: { filas: [], sueltas: 0 }, convenio, ...con({ convenio_codigo: '900', categoria: '1' }) })
+    expect(r.motivos).toEqual([])
+    expect(r.lineas.map((l) => [l.codigo, l.centimos])).toEqual([['salario_base', 160000], ['prorrata_pagas', 26666]])
+  })
+  it('avisa si cobra menos que el salario mínimo, por el año y por su jornada', () => {
+    // 1.200 × 14 = 16.800.
+    expect(uno(pactar('1200')).avisos).toEqual([PROVISIONAL, 'Cobra 16.800,00 € al año y el salario mínimo es de 17.094,00 €.'])
+    expect(uno(pactar('1221')).avisos).toEqual([PROVISIONAL])
+    // A media jornada, la mitad: 8.547. 600 × 14 = 8.400.
+    const media = con({ jornada: 'parcial', coef_parcial: '0.5', horas_semana: '20' }), clave = contrato({ clave: '200' })
+    expect(uno({ ...pactar('600'), ...media, ...clave }).avisos).toContain('Cobra 8.400,00 € al año y el salario mínimo, por su jornada, es de 8.547,00 €.')
+    expect(uno({ ...pactar('611'), ...media, ...clave }).avisos.join()).not.toContain('mínimo')
+  })
+  it('si no se sabe el del año, lo dice', () => expect(correr([persona()], { reglas: REGLAS.filter((x) => x.clave !== 'salario_minimo_anio') })[0].avisos.join()).toContain('No está el salario mínimo'))
 })
 
 it('la versión del cálculo es la misma en la base', () => {

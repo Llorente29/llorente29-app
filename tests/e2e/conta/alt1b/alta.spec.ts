@@ -28,6 +28,8 @@ async function preparar(page: Page, respuestas: unknown[]): Promise<Pedido[]> {
     { catalogo: 'grupo_cotizacion', codigo: '5', calle: 'Oficiales de tercera', oficial: 'Oficiales de tercera', vigente: true },
   ]))
   await page.route(/\/rest\/v1\/lab_convenio\?/, (r) => json(r, [{ codigo: 'HOST', nombre: 'Convenio inventado', horas_dia: 8 }]))
+  // Su tabla, sin categorías: la vista llega a staging con la tanda.
+  await page.route(/\/rest\/v1\/lab_convenio_vigente\?/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/employees\?.*dni=/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/rpc\/lab_alta_guardar/, (r) => {
     pedidos.push(r.request().postDataJSON() as Pedido)

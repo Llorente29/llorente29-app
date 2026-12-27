@@ -1,0 +1,6 @@
+# Laboral · los datos laborales de la empresa y de sus centros. Rama claude/project-thread-vkcv5y (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. LSE1p (#1833) y NOM2c (#1867) ya están puestas.
+#
+#   2100  SOLO AÑADE: tres tablas nuevas y vacías, sus funciones y el sitio privado de los sellos (lab-sellos). No cambia ninguna tabla, función ni fila que ya exista, ni cuotas.
+supabase/migrations/20261227T2100_vkcv5y_lab_datos_empresa.sql
+cuenta: scripts/conta/produccion/cuentas/lab-datos-empresa.sql
