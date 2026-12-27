@@ -303,9 +303,10 @@ function calcular(d: DatosBruto): ResultadoBruto {
     }
     if (i === hechos.length - 1) {
       // Lo de todo el año con lo que rige al final. La parte de las pagas ya está en enPagas o, si iba dentro de lo pactado, en `dentro`.
-      const veces = new Map(t.salario.map((p) => [codigoDe(p), p.meses ?? 12]))
+      // Lo que la tabla da por días son 365, tenga este mes los que tenga.
+      const veces = new Map(t.salario.map((p) => [codigoDe(p), esDeTabla(p) && p.unidad === 'dia' ? Fraccion.de(365n).entre(Fraccion.de(BigInt(diasMes))) : Fraccion.de(BigInt(p.meses ?? 12))]))
       const fijos = calcularConceptos(d.conceptos, entradas.slice(0, t.salario.length), mesCompleto).lineas.filter((l) => l.concepto.clase === 'salarial' && l.concepto.proporcional !== 'nada')
-      alAnio = fijos.reduce((x, l) => x.mas(l.exacto.por(Fraccion.de(BigInt(veces.get(l.codigo) ?? 12)))), enPagas).mas(Fraccion.centimos(dentro * 12))
+      alAnio = fijos.reduce((x, l) => x.mas(l.exacto.por(veces.get(l.codigo) ?? Fraccion.de(12n))), enPagas).mas(Fraccion.centimos(dentro * 12))
     }
     // Lo que no se reparte por días se cobra una vez, en el último tramo en que está.
     const sueltos = entradas.filter((e) => {

@@ -15,17 +15,20 @@
 
 import { calcularBruto, contratosDelMes, type FilaCondicion, type FilaContrato, type FilaPactada } from './bruto.ts'
 import type { FilaConcepto } from './conceptos.ts'
-import { leerFormula } from './formulas.ts'
+import type { TablaConvenio } from './convenio.ts'
+import { escribirCentimos, Fraccion, leerFormula } from './formulas.ts'
 import { calcularNeto, type DatosNeto, type Neto } from './neto.ts'
 import { LectorReglas, type Actividad, type Ambito, type EstadoRegla, type FilaRegla } from './reglas.ts'
 
 /** Se guarda en cada recibo. Se cambia cuando el mismo dato pueda dar otro resultado. */
-export const VERSION_MOTOR = 'nom2d-1'
+export const VERSION_MOTOR = 'nom1c-1'
 
 export interface CondicionDelMes extends FilaCondicion {
   /** Solo cifras: 11 en el régimen general; en otro, 15, con el régimen delante. */
   cuenta_cotizacion: string | null
+  /** El suyo; si no lo dice, el de su centro o el de su empresa (_lab_convenio_de). */
   convenio_codigo: string | null
+  categoria: string | null
   bonificaciones: unknown
   ocupacion_at: string | null
   tipo_contratacion: string | null
@@ -51,7 +54,8 @@ export interface EntradaPersona {
   actividad: Actividad[]
   /** minimo y maximo: los que pone su contrato. confirmada: la que ha dado por buena una persona (nom_confirmar); sin ella no se calcula. */
   retencion: { cegid: string | null; pedida: string | null; minimo: string | null; maximo: string | null; confirmada?: string | null }
-  convenio: { horas_dia: string | null }
+  /** tablas: las de su convenio y su categoría que rigen algún día del mes. */
+  convenio: { horas_dia: string | null; tablas?: TablaConvenio[] }
   /** Nulo: de ese año no hay ninguno. faltan: lo que no se sabe. */
   festivos: { dias: string[]; faltan: string[] } | null
 }
@@ -160,6 +164,15 @@ function porcentaje(texto: string | null): number | null {
   return /^\d{1,3}(\.\d+)?$/.test(t) ? Number(t) : null
 }
 
+/** El salario mínimo se mira por el año entero y en proporción a la jornada. No para la nómina: se avisa. Con un lector aparte, que esto no es una regla con la que se haya calculado. */
+function porDebajoDelMinimo(anual: number, coeficiente: string, marco: Marco): string | null {
+  const minimo = new LectorReglas(marco.reglas, marco.ultimo).centimos('salario_minimo_anio')
+  if (minimo === null) return 'No está el salario mínimo de este año: no se ha podido comprobar que cobra al menos eso.'
+  const suyo = Fraccion.centimos(minimo).por(Fraccion.leer(coeficiente)).aCentimos()
+  // Un céntimo al mes es del redondeo.
+  return anual + 12 < suyo ? `Cobra ${escribirCentimos(anual)} € al año y el salario mínimo${coeficiente === '1' ? '' : ', por su jornada,'} es de ${escribirCentimos(suyo)} €.` : null
+}
+
 /** Los conceptos que entran: los de sus líneas y los que nombran sus fórmulas. */
 function conceptosUsados(filas: ReadonlyMap<string, ConceptoConHuella>, codigos: readonly string[]): Record<string, string> {
   const usados: Record<string, string> = {}, cola = [...codigos]
@@ -256,7 +269,7 @@ function calcularRecibo(e: EntradaPersona, marco: Marco): Resultado {
 
   // ── Del contrato al bruto ──
   const b = calcularBruto({
-    anio: marco.anio, mes: marco.mes, contrato: k, condiciones: e.condiciones, salario: e.salario.filas, conceptos: marco.conceptos, ausencias, horasDia: e.convenio.horas_dia, festivos: e.festivos?.dias ?? null,
+    anio: marco.anio, mes: marco.mes, contrato: k, condiciones: e.condiciones, salario: e.salario.filas, conceptos: marco.conceptos, ausencias, tablas: e.convenio.tablas ?? [], horasDia: e.convenio.horas_dia, festivos: e.festivos?.dias ?? null,
   })
   if (!b.ok) motivos.push(...b.faltan)
   const irpf = e.retencion.confirmada ?? null
@@ -278,7 +291,9 @@ function calcularRecibo(e: EntradaPersona, marco: Marco): Resultado {
   if (pedida !== null && Number(irpf) < Number(pedida)) avisos.push(`Ha pedido que le retengan el ${pedida.replace('.', ',')} % y la confirmada es menor.`)
   if (minimo !== null && Number(irpf) < Number(minimo)) avisos.push(`Su contrato pide retener al menos el ${minimo.replace('.', ',')} %.`)
   if (maximo !== null && Number(irpf) > Number(maximo)) avisos.push(`Su contrato pide retener como mucho el ${maximo.replace('.', ',')} %.`)
-  if (k.antiguedad_solo_trabajado && b.bruto.calculo.lineas.some((l) => /\bantiguedad\b/.test(l.concepto.formula ?? ''))) avisos.push('Su antigüedad cuenta solo los días trabajados y aquí va desde el alta.')
+  const minimoLegal = porDebajoDelMinimo(b.bruto.anual, b.bruto.datos.parcial?.coeficiente ?? '1', marco)
+  if (minimoLegal) avisos.push(minimoLegal)
+  if (k.antiguedad_solo_trabajado && b.bruto.calculo.lineas.some((l) => [l.codigo, l.concepto.padre].includes('antiguedad') || /\bantiguedad\b/.test(l.concepto.formula ?? ''))) avisos.push('Su antigüedad cuenta solo los días trabajados y aquí va desde el alta.')
   return {
     ok: true, neto: n.neto, dias: b.bruto.datos.dias, tramos: b.bruto.tramos, avisos: [...new Set([...avisos, ...b.bruto.avisos, ...n.neto.avisos])],
     lineas: b.bruto.calculo.lineas.map((l) => ({ codigo: l.codigo, nombre: l.nombre, clase: l.concepto.clase, centimos: l.centimos, cuenta: l.cuenta, cra: l.concepto.cra, cuenta_contable: l.concepto.cuenta })),

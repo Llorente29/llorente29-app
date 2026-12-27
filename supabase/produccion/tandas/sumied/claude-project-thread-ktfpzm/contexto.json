@@ -1,0 +1,16 @@
+{
+ "_que": "NOM1c · la tanda añade cuatro tablas, una vista y sus funciones, y reemplaza cinco funciones sin cambiar su firma. Copia a su versión las 394 filas del único convenio que trajo Cegid; no cambia ninguna fila que ya estuviera. Medido en SOLO LECTURA el 27/12.",
+ "medido": "2026-12-27T13:52Z",
+ "tanda": {
+  "supabase/migrations/20261227T2200_ktfpzm_nom1c_convenios.sql": "c24768ea2df187b22ffb21be15648ccb"
+ },
+ "contexto": {
+  "tablas": ["public.lab_convenio", "public.lab_convenio_tabla"],
+  "funciones": ["public._nom_motor()", "public._nom_personas(uuid,uuid,integer,integer,uuid[])", "public.lab_ficha(uuid)", "public.lab_ficha_guardar(uuid,jsonb)", "public.lab_poner_categoria(uuid,text,text)"],
+  "filas": { "public.lab_convenio": 1, "public.lab_convenio_tabla": 394 },
+  "otras": {},
+  "camino": { "tablas": [], "funciones": [] },
+  "usos": {},
+  "registro": []
+ }
+}
