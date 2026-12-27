@@ -88,8 +88,15 @@ describe('los filtros, el orden y el pie', () => {
     expect(filasDeLaLista(FILAS, EXTRAS, F({ pestana: 'por-revisar', orden: { columna: 'total', sentido: 'asc' } })).map((x) => x.id)).toEqual(['a', 'b'])
   })
   it('el pie: «2 facturas · Base … · IVA … · Total …», con las que aún no tienen importe aparte', () => {
-    expect(totales(filasDeLaLista(FILAS, EXTRAS, F({ pestana: 'por-revisar' })), EXTRAS)).toEqual({ n: 2, base: 326.8, iva: 32.68, total: 359.48, sinImporte: 0 })
+    expect(totales(filasDeLaLista(FILAS, EXTRAS, F({ pestana: 'por-revisar' })), EXTRAS)).toEqual({ n: 2, base: 326.8, iva: 32.68, total: 359.48, sinImporte: 0, retencion: 0, autoliquidado: 0, otros: 0, sinDesglose: 0, noSuman: 0 })
     expect(totales([FILAS[7]], EXTRAS).sinImporte).toBe(1)
+    // Regla 9: una apartada no suma, y base + IVA − retención + otros = total.
+    const conRet = new Map([['r', extra({ base: 100, iva: 21, retencion: 15 })]])
+    expect(totales([{ ...FILAS[0], id: 'r', estado: 'apuntada', total: 116 }, { ...FILAS[0], id: 'd', estado: 'descartada', total: 500 }], conRet))
+      .toMatchObject({ n: 2, base: 100, iva: 21, retencion: 15, otros: 10, total: 116, noSuman: 1 })
+    // Autoliquidada (su IVA no se paga) y una sin base ni IVA leídos: cada una en su línea.
+    expect(totales([{ ...FILAS[0], id: 'a', estado: 'apuntada', total: 100 }, { ...FILAS[0], id: 's', estado: 'apuntada', total: 30 }], new Map([['a', extra({ base: 100, iva: 21 })]])))
+      .toMatchObject({ base: 100, iva: 21, autoliquidado: 21, otros: 0, sinDesglose: 30, total: 130 })
   })
   it('la frase dice lo que de verdad entra solo', () => {
     expect(fraseDeLaLista({ correo: true, recibeMercancia: true, solo: false })).toBe('Las facturas de tus proveedores. Las que llegan por correo o desde el local entran solas.')

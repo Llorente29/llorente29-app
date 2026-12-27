@@ -401,8 +401,10 @@ export function cifraPago(c: Calendario): Cifra {
     const suma = domic.reduce((s, f) => s + (f.declaracion!.importe ?? 0), 0)
     const dia = domic.map((f) => f.presentacion).sort()[0]
     const cuenta = domic.find((f) => f.cuenta_final)?.cuenta_final
+    const aMano = aPagar.filter((f) => !f.domicilia)
+    const resto = aMano.length ? ` · además ${eurosExactos(aMano.reduce((s, f) => s + (f.declaracion!.importe ?? 0), 0))} que pagas tú` : ''
     return { etiqueta: `Hacienda lo carga el ${diaMesCorto(dia)}`, valor: eurosExactos(suma),
-      apoyo: `domiciliado${cuenta ? ` en la cuenta ···· ${cuenta}` : ''}${nota}`, tono: 'normal' }
+      apoyo: `domiciliado${cuenta ? ` en la cuenta ···· ${cuenta}` : ''}${resto}${nota}`, tono: 'normal' }
   }
   if (aPagar.length === 0) {
     return { etiqueta: 'A pagar', valor: '—', apoyo: sinCalcular ? `aún no hay nada calculado${nota}` : 'nada que pagar este mes', tono: 'normal' }
