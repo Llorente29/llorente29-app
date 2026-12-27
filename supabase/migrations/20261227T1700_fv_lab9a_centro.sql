@@ -4,6 +4,9 @@
 --   · Solo cambia la función de lectura lab_vencimientos (misma firma, mismos permisos). No toca tablas ni datos.
 set local lock_timeout = '10s';
 
+-- La de antes, guardada para la vuelta atrás.
+select public._respaldar_funcion('public.lab_vencimientos(date,date)', '20261227T1700_fv_lab9a_centro');
+
 create or replace function public.lab_vencimientos(p_desde date default null, p_hasta date default null)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare
