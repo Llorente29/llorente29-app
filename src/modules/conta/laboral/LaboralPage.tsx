@@ -44,7 +44,9 @@ const PANTALLAS: Record<string, Pantalla> = {
   plantilla: lazy(() => import('@/pages/PlantillaPage')),
   solicitudes: lazy(() => import('@/pages/SolicitudesPendientesPage')),
   formacion: lazy(() => import('@/pages/CoursesPage')),
-  nominas: lazy(() => import('@/pages/NominasPage')),
+  // NOM2d · Las nóminas de la empresa abierta, calculadas por Sumied (de prueba).
+  nominas: lazy(() => import('./nominas/NominasPagina')),
+  'nominas-pdf': lazy(() => import('@/pages/NominasPage')),
   // ALT1b · Dar de alta a un trabajador (formulario entero; guarda con lab_alta_guardar).
   alta: lazy(() => import('./alta/AltaPage')),
   centros: lazy(() => import('./CentrosPage')),
