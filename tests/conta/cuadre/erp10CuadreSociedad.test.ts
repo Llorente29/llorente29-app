@@ -45,6 +45,16 @@ describe('CN5a · emitidas de una sociedad', () => {
     expect(c.diferencias[0].valor_erp10).toBe('total: 121,01 € · IVA al 21 %: 21,01 € · fecha de la factura: 02/12/2026')
     suma(c.recuentos)
   })
+  it('VEX1 · una venta sin IVA fuera del libro dice cómo la marca ERP10; con IVA, o de códigos vacíos, no dice nada; y nunca un NIF ni un nombre', () => {
+    const cruda = (n: number, p: Record<string, unknown>) => ({ Serie: '1', Documento: 1000 + n, Fecha: 20261014, NumeroFactura: `2026/1/${n}`, CuentaCliente: '43000001', CifCliente: 'US00000000',
+      NombreCliente: 'INVENTADA', BaseImponible1: 100, PorcentajeIVA1: 0, CuotaIVA1: 0, TotalFactura: 100, ...p })
+    const marcada = deFacturaT(facturaT(cruda(8, { TipoFactura: 4, ClaveRegimenIva1: '02', ClaveTipoFactura: 'F1', No303: false, Clave340: 0, TipoExencion: '', ClaveCifTercero: 'X0000000T', TipoOperacionTexto: 'una frase larga' })))
+    expect(marcada.marcas).toBe('TipoFactura 4 · ClaveRegimenIva1 02 · ClaveTipoFactura F1')
+    expect(deFacturaT(facturaT(cruda(7, { TipoFactura: 1, PorcentajeIVA1: 21, CuotaIVA1: 21, TotalFactura: 121 }))).marcas).toBeUndefined()
+    const c = cuadrarEmitidas([s(0, { factura: '', documento: 1008, fueraDelLibro: true, total: 0, tramos: [], origen: 'erp10' })], trozo([marcada]))
+    expect(c.diferencias.map((d) => [d.campo, d.detalle])).toEqual([['sin_libro', 'En ERP10: TipoFactura 4 · ClaveRegimenIva1 02 · ClaveTipoFactura F1']])
+    suma(c.recuentos)
+  })
   it('está en ERP10 y no en Sumied; y si su asiento sí está, lo dice', () => {
     const c = cuadrarEmitidas([s(1), s(0, { factura: '', documento: 1008, fueraDelLibro: true, total: 0, tramos: [], origen: 'erp10' })], trozo([f(1), f(8), f(9)]))
     expect(c.diferencias.map((d) => [d.factura, d.campo])).toEqual([['2026/1/8', 'sin_libro'], ['2026/1/9', 'solo_erp10']])

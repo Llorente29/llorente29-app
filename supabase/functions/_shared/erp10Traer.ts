@@ -49,6 +49,8 @@ export interface FacturaT {
   tramos: { base: number; tipo: number | null; cuota: number }[]
   total: number
   retencion: { tipo: number | null; importe: number } | null
+  /** VEX1 · Solo en una factura sin I.V.A.: cómo la marca ERP10 (su tipo, sus claves del SII, su exención…), en una línea. */
+  marcas?: string
 }
 /** Una fila del resumen de ERP10: las LÍNEAS de un mes y un tipo de introducción. */
 export interface ResumenT { ejercicio: number; mes: number; tipo: number | null; nombre: string; lineas: number }
@@ -124,6 +126,23 @@ export function apunteT(a: Record<string, unknown>): ApunteT {
   }
 }
 
+/** VEX1 · Los campos de una factura que dicen qué operación es. El nombre exacto de los de una venta sin I.V.A. no está medido: se miran por cómo se llaman. */
+const DE_LA_OPERACION = /^tipo(factura|operac|exen)|clave|303|340|349|exen|intracom|export|sujet|regimen|inversion/i
+/** Los que podrían llevar algo de una persona, aunque se llamen parecido. */
+const DE_ALGUIEN = /nombre|cif|nif|descrip|concepto|texto|numerofactura|referencia/i
+
+/**
+ * VEX1 (27/12) · Cómo marca ERP10 una factura sin I.V.A.: «TipoFactura 4 · ClaveRegimenIva1 02». Una venta sin I.V.A. a un cliente de fuera puede ser una
+ * exportación, una venta a la U.E. o una no sujeta, y cada una va a su casilla: el N.I.F. no lo dice, y ERP10 sí. Solo códigos cortos con valor, sin nada de
+ * nadie. El TipoFactura, el primero (la base guarda las 200 primeras letras). Vacío si no trae ninguno.
+ */
+export function marcasDeLaOperacion(f: Record<string, unknown>): string {
+  return Object.entries(f)
+    .filter(([k, v]) => DE_LA_OPERACION.test(k) && !DE_ALGUIEN.test(k) && v !== null && typeof v !== 'object' && v !== false && /^[\w.-]{1,8}$/.test(String(v).trim()) && !/^[0.]+$/.test(String(v).trim()))
+    .sort(([a], [b]) => Number(b === 'TipoFactura') - Number(a === 'TipoFactura') || a.localeCompare(b))
+    .map(([k, v]) => `${k} ${v === true ? 'sí' : String(v).trim()}`).join(' · ')
+}
+
 export function facturaT(f: Record<string, unknown>): FacturaT {
   const tramos: FacturaT['tramos'] = []
   for (let i = 1; i <= 8; i++) {
@@ -131,12 +150,14 @@ export function facturaT(f: Record<string, unknown>): FacturaT {
     if (base || cuota) tramos.push({ base, tipo: ent(f[`PorcentajeIVA${i}`]), cuota })
   }
   const ret = cts(f.CuotaRetencion)
+  const marcas = tramos.length && tramos.every((t) => t.cuota === 0) ? marcasDeLaOperacion(f) : ''
   return {
     serie: txt(f.Serie), documento: Number(f.Documento) || 0, fecha: Number(f.Fecha) || 0,
     fechaFactura: ent(f.FechaFactura) || null, fechaOperacion: ent(f.FechaOperacion) || null,
     cuenta: soloCifras(f.CuentaCliente), numero: txt(f.NumeroFactura), nombre: txt(f.NombreCliente), nif: txt(f.CifCliente),
     claveTipo: txt(f.ClaveTipoFactura) || null, tipoErp: ent(f.TipoFactura),
     tramos, total: cts(f.TotalFactura), retencion: ret ? { tipo: ent(f.PorcentajeRetencion), importe: ret } : null,
+    ...(marcas ? { marcas } : {}),
   }
 }
 
