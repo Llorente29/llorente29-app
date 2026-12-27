@@ -4,6 +4,7 @@
 -- En una transacción con ROLLBACK. Todo inventado (T11). Se puede pasar aunque la migración ya esté puesta. Se lanza desde la raíz del repositorio.
 -- Despacho A0: e1 administrador · e2 laboral de todas las empresas, puede modificar · e3 laboral de una empresa, puede modificar · e4 laboral, solo ver · e5 trabajador.
 -- Despacho B0: e6 administrador.
+-- sin usuario: entra como cada persona con set_config('role', 'authenticated') dentro de pg_temp.como.
 \set ON_ERROR_STOP 1
 \set casos `cat tests/unit/nomina/formulas-casos.json`
 begin;
