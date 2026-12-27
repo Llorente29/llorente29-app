@@ -5,10 +5,10 @@
 .cx .lab-gris { color: var(--lab-gris); }
 
 .cx .lab-pasos { display: flex; flex-wrap: wrap; gap: 8px; margin: 24px 0 0; padding: 0; list-style: none; }
-.cx .lab-pasos li { display: flex; align-items: center; gap: 9px; padding: 6px 16px 6px 6px; border-radius: 99px; background: rgba(0, 0, 0, .18); font-weight: 600; font-size: 14.5px; color: #E3F3EC; }
-.cx .lab-pasos i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--lab-trazo); color: #fff; font-style: normal; font-size: 14px; }
-.cx .lab-pasos li[aria-current='step'] { background: #fff; color: var(--lab-tinta); }
-.cx .lab-pasos li[aria-current='step'] i { background: var(--lab-sol); color: var(--lab-tinta); }
+.cx .lab-pasos li { display: flex; align-items: center; gap: 9px; padding: 6px 16px 6px 6px; border-radius: 99px; background: #EBF0ED; font-weight: 600; font-size: 14.5px; color: var(--lab-gris); }
+.cx .lab-pasos i { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #fff; color: var(--lab-gris); font-style: normal; font-size: 14px; }
+.cx .lab-pasos li[aria-current='step'] { background: var(--lab-marca); color: #fff; }
+.cx .lab-pasos li[aria-current='step'] i { background: #fff; color: var(--lab-marca); }
 
 .cx .lab-traer-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 20px; align-items: stretch; }
 .cx .lab-traer-fila { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }

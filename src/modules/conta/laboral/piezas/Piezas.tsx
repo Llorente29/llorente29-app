@@ -1,7 +1,7 @@
 // src/modules/conta/laboral/piezas/Piezas.tsx
 //
 // Las piezas comunes del aspecto nuevo de Laboral (maqueta aprobada por Julio el 27/12,
-// /mnt … «Dar de alta»): la banda con un título que dice algo y las tarjetas que la pisan, el avatar de iniciales, la cifra con
+// /mnt … «Dar de alta»): la cabecera con su título y las tarjetas, el avatar de iniciales, la cifra con
 // su barra partida (cada parte es un filtro), lo menos usado plegado, lo de pasos futuros («Todavía no»), las tarjetas de elegir
 // una cosa y el interruptor de dos. El color sale de la marca elegida (--c360-marca); el amarillo, solo para la acción principal
 // o lo que viene.
@@ -16,7 +16,7 @@ const MILES = new Intl.NumberFormat('es-ES', { useGrouping: 'always' })
 
 export interface Pestana { id: string; texto: string; a: string }
 
-/** La pantalla entera: las pestañas de Laboral, la banda y el cuerpo que la pisa. */
+/** La pantalla entera: las pestañas de Laboral (en el marco de antes), la cabecera y el cuerpo. */
 export function PantallaLaboral({ pestanas, actual, titulo, apoyo, sobreTitulo, bajoTitulo, children, prueba }: {
   pestanas?: readonly Pestana[]
   actual?: string
@@ -24,7 +24,7 @@ export function PantallaLaboral({ pestanas, actual, titulo, apoyo, sobreTitulo, 
   apoyo?: ReactNode
   /** Lo que va encima del título (el redondel de «hecho»). */
   sobreTitulo?: ReactNode
-  /** Lo que va en la banda debajo del texto (los pasos). */
+  /** Lo que va en la cabecera debajo del texto (los pasos). */
   bajoTitulo?: ReactNode
   children: ReactNode
   prueba?: string
@@ -37,8 +37,6 @@ export function PantallaLaboral({ pestanas, actual, titulo, apoyo, sobreTitulo, 
         </nav>
       )}
       <header className="lab-banda">
-        <span className="lab-banda-trazo" aria-hidden="true" />
-        <span className="lab-banda-trazo" aria-hidden="true" />
         {sobreTitulo}
         <h1>{titulo}</h1>
         {apoyo && <p>{apoyo}</p>}
