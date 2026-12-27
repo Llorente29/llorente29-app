@@ -34,6 +34,8 @@ import type { EstadoLineas } from '../../../../supabase/functions/_shared/lectur
 import { textoParaPantalla } from '@/modules/conta/lib/errorBase'
 import { MAX_BYTES_EXPEDIDA, claseDeFichero, motivoExpedida, nombreExpedida, rutaExpedida, tamano } from '@/modules/conta/lib/expedidaPdf'
 import { papelDeLaLectura } from '@/modules/conta/documentos/fichaRecibida'
+import { esEstimacion } from '@/modules/conta/estimacion/regimen'
+import { leerRegimen } from '@/modules/conta/services/estimacionService'
 import { releerCorreos } from '@/modules/conta/services/comprasService'
 import type { ProveedorLeido } from '@/modules/conta/lib/proveedorDesdeFactura'
 import { deLaBase as antesDeLaBase, type AntesDelInicio } from '@/modules/conta/documentos/antesDelInicio'
@@ -382,6 +384,8 @@ export async function apuntarFactura(f: FacturaRevisar, quien: string | null, us
   const a: Apuntada = { aprobada: f.estado === 'aprobada' || f.estado === 'pagada', asiento: f.asiento?.id ?? null, validado: f.asiento?.estado === 'validado', documento: false, enDiez: false, texto: '' }
   try {
     if (!f.company_id) throw new Error('la factura no dice de qué empresa es')
+    // AUT2 · Quien lleva libros no tiene asientos: su factura se guarda en el libro de gastos.
+    if (esEstimacion(await leerRegimen(f.account_id, f.company_id))) throw new Error('lleva libros, no plan contable: guárdala en «Facturas recibidas»')
     if (!f.fecha) throw new Error('la factura no tiene fecha: dímela antes de apuntarla')
     if (!a.aprobada && f.estado === 'en_revision') { await approveInvoice(f.id, userId, quien); a.aprobada = true }
     if (!a.aprobada) throw new Error(`la factura está ${f.estado}`)

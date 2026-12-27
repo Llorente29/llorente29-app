@@ -1,0 +1,21 @@
+{
+ "_que": "AUT2 · contexto: cambia una función que solo lee, conta_documentos_recibidos(uuid,date,date). Nada en el camino del pedido. El de verdad lo mide el ensayo.",
+ "medido": "2026-12-27T06:30Z",
+ "tanda": {
+  "supabase/migrations/20261227T0720_uas3jt_aut2_guardada_en_el_libro.sql": "b8c8f9aa864425eaa535bba05db2dc32"
+ },
+ "contexto": {
+  "tablas": [],
+  "funciones": [
+   "public.conta_documentos_recibidos(uuid,date,date)"
+  ],
+  "filas": {},
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
