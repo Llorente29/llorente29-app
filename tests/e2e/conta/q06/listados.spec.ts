@@ -248,11 +248,11 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
       const [pdf] = await Promise.all([page.waitForEvent('download'), listado(page).getByRole('button', { name: 'PDF', exact: true }).click()])
       expect(pdf.suggestedFilename()).toMatch(/^Balance de sumas y saldos \d{2}-\d{2}-\d{4} a \d{2}-\d{2}-\d{4}\.pdf$/)
       await expect(listado(page).getByRole('status').filter({ hasText: /^Bajado: Balance de sumas y saldos .*\.pdf, \d+ páginas?\.$/ })).toBeVisible()
-      const [xls] = await Promise.all([page.waitForEvent('download'), listado(page).getByRole('button', { name: 'Excel', exact: true }).click()])
+      const [xls] = await Promise.all([page.waitForEvent('download'), listado(page).getByRole('button', { name: 'XLS', exact: true }).click()])
       expect(xls.suggestedFilename()).toMatch(/\.xlsx$/)
       await expect(listado(page).getByRole('status').filter({ hasText: /^Bajado: .*\.xlsx, \d+ filas\.$/ })).toBeVisible()
       // Esc, en la hoja, vuelve al listado.
-      await listado(page).getByRole('button', { name: 'Excel', exact: true }).focus()
+      await listado(page).getByRole('button', { name: 'XLS', exact: true }).focus()
       await page.keyboard.press('Escape')
       await expect(listado(page).locator('.kl-hoja')).toHaveCount(0)
       await expect(listado(page).getByRole('button', { name: 'Ver como se imprime' })).toBeVisible()

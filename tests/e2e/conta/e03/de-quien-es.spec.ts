@@ -131,8 +131,9 @@ test.describe('E03 · ¿de quién es esta factura?', () => {
       await expect(validar).toBeEnabled({ timeout: 30_000 })
       await capturar(page, 'fuera-contestada')
       await validar.click()
-      // Validada: su asiento, con el IVA en la 472.
+      // Validada: su asiento, con el IVA en la 472. Si aún leía la propuesta, la ficha pide volver a pulsar: se le hace caso.
       await expect.poll(async () => {
+        if (await page.getByRole('alert').filter({ hasText: 'vuelve a pulsar en un momento' }).count()) await validar.click()
         const e = await rest<{ id: string }[]>(s, 'GET', `journal_entry?select=id&account_id=eq.${p.cuenta}&source_type=eq.supplier_invoice&source_id=eq.${p.fuera.id}&status=eq.validado`)
         return e.datos[0]?.id ?? null
       }, { timeout: 60_000, message: 'su asiento validado' }).not.toBeNull()

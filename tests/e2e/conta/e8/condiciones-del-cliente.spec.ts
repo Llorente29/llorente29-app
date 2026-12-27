@@ -11,8 +11,17 @@ import { cifInventado, rest } from '../api'
 test('elegir el cliente trae su retención, su vencimiento, su forma de pago y su recargo; y se emite con todo', async ({ page }) => {
   test.skip(CARRIL === null, 'Escribe facturas y clientes: solo en un carril, que se borra entero al acabar.')
   test.skip((page.viewportSize()?.width ?? 1440) < 768, 'La ficha nueva es la del ordenador.')
-  test.setTimeout(150_000)
+  test.setTimeout(180_000)
   const s = await entrarComo(page, CUENTA_D.email)
+  // D trae solo su ejercicio de 2025: se abre el de este año, como en la V03.
+  await page.goto('/conta/ajustes/ejercicio')
+  const ano = new Date().getFullYear()
+  const abrir = page.getByRole('button', { name: `Abrir el ejercicio ${ano}` })
+  await abrir.waitFor({ timeout: 20_000 }).catch(() => undefined)
+  if (await abrir.count()) {
+    await abrir.click()
+    await expect(page.getByText(`Abierto el ejercicio ${ano}.`)).toBeVisible({ timeout: 30_000 })
+  }
   const ret = await rest<{ id: string }[]>(s, 'GET', 'withholding_rate?select=id&code=eq.alquiler&company_id=is.null')
   const nombre = `Minorista Inventado ${Date.now().toString(36)}`
   const alta = await rest<{ party_id: string }>(s, 'POST', 'rpc/party_save_customer', {
