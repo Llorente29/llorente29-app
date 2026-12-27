@@ -8,7 +8,7 @@
 //     países, sin código;
 //   · lo que falta se dice («Falta»), nunca se inventa ni se esconde.
 
-import type { Catalogado, Concepto, Ficha } from './fichaService'
+import type { Catalogado, Ficha } from './fichaService'
 
 const EUROS = new Intl.NumberFormat('es-ES', { style: 'currency', currency: 'EUR', useGrouping: 'always' })
 const PCT = new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
