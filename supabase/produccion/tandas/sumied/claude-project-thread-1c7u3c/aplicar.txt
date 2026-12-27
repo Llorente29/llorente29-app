@@ -1,0 +1,6 @@
+# Tiempos: «Recibidas» y «Hoy» dejan de cortar a los 8 s. Rama claude/project-thread-1c7u3c.
+#
+#   0700  CAMBIA conta_primer_dia_abierto (mismo resultado): sin ejercicio abierto por delante ya no recorre hasta 400 días (~170 ms por empresa a ~1 ms).
+#   No toca ningún dato. Nada en el camino del pedido.
+cuenta: scripts/conta/produccion/cuentas/claude-project-thread-1c7u3c.sql
+supabase/migrations/20261227T0700_1c7u3c_primer_dia_abierto_sin_ejercicio.sql

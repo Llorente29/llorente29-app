@@ -30,16 +30,17 @@ import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
-import { cambiarRegla, contarPorRevisar, deshacer, guardarRegla, leerBanco, pasar, procesar, quitarPorLaFactura, type DatosBanco, type LineaProcesar } from '@/modules/conta/services/bancoEstimacionService'
+import { cambiarRegla, contarPorRevisar, deshacer, encenderPedir, guardarRegla, leerBanco, leerPedir, pasar, procesar, quitarPorLaFactura, type DatosBanco, type LineaProcesar, type Pedir } from '@/modules/conta/services/bancoEstimacionService'
 import { eur, fechaEs, type Grupo } from './libro'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
 import {
-  ACCIONES_ABONO, ACCIONES_CARGO, agruparIguales, buscarMovimientos, claveConcepto, claveRegla, comoLoElegido, contar, ordenarIguales, sumaDe, correoPedir, pestanaDe, porRevisar, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
+  ACCIONES_ABONO, ACCIONES_CARGO, agruparIguales, buscarMovimientos, claveConcepto, claveRegla, comoLoElegido, contar, lineaPedida, ordenarIguales, saludo, sumaDe, correoPedir, pestanaDe, porRevisar, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
   type Accion, type Iguales, type Marcada, type Movimiento, type Orden, type Pestana, type Revision, type Sugerencia,
 } from './banco'
 import { AprobarPropuesto, BuscarFactura, FichaAprobar, FichaComision, PedirFactura, ResumenProcesar, type Aprobacion } from './PanelesBanco'
+import { comoVa, resultadoEnvio, type PedirComo } from './pedir'
 import { conComisiones, dobles, facturaDelMes, mesSinFactura, noCuadra, remesaDe, remesasLeibles, sinFactura, textoDoble, textoEnFactura, textoRemesa, type Comision } from './remesas'
 import './estimacion.css'
 import './banco.css'
@@ -171,15 +172,34 @@ function Cuerpo(p: PropsCuerpo) {
     const g = r.otroId ? d.otros.get(r.otroId)?.grupo ?? undefined : undefined
     return [{ clave: claveConcepto(m.concepto), accion: r.salida as Accion, fecha: m.fecha, ...(g ? { grupo: g } : {}) }]
   }), [d])
-  const sugerencias = useMemo(() => new Map(sinCasar.map((m) => [m.id, proponer(m, { facturas: d.facturas, hechas, despacho: d.despacho })] as const)), [sinCasar, d.facturas, hechas, d.despacho])
+  const sugerencias = useMemo(() => new Map(sinCasar.filter((m) => d.revisiones.get(m.id)?.estado !== 'pedida').map((m) => [m.id, proponer(m, { facturas: d.facturas, hechas, despacho: d.despacho })] as const)), [sinCasar, d.facturas, d.revisiones, hechas, d.despacho])
 
   const [acciones, setAcciones] = useState<Map<string, Accion>>(new Map())
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set())
   const [elegido, setElegido] = useState<string | null>(null)
   const [abierto, setAbierto] = useState<Abierto>(null)
   const [ocupado, setOcupado] = useState(false)
-  const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal'; texto: string; deshacer?: { lote?: string; movimientos?: string[] } } | null>(null)
+  const [aviso, setAviso] = useState<{ tono: 'ok' | 'mal' | 'rev'; texto: string; deshacer?: { lote?: string; movimientos?: string[] }; soloCorreo?: boolean } | null>(null)
   const [para, setPara] = useState(d.correo ?? '')
+  // PED1 · Si el correo puede salir y qué ha pasado con cada uno. Lo que acaba de salir se mira hasta saber cómo ha ido (como mucho dos minutos).
+  const [enviar, setEnviar] = useState(true)
+  const [seguida, setSeguida] = useState<{ id: string; n: number; vueltas: number } | null>(null)
+  const pd = useLeerConservando<PedirComo>(() => leerPedir(companyId), `${companyId}:pedir:${d.peticiones.map((x) => x.id).join()}`, companyId)
+  const como = pd.datos
+  const deMov = useMemo(() => new Map((como?.peticiones ?? []).map((x) => [x.id, x])), [como])
+  // PED1 · Pedidas cuyo correo no ha salido nunca, o ha fallado.
+  const sinSalir = pedidas.filter((m) => { const r = revs.get(m.id); const q = r?.estado === 'pedida' && r.peticionId ? deMov.get(r.peticionId) : null; return q?.estado === 'sin_enviar' || q?.estado === 'fallida' })
+  const sigue = seguida ? deMov.get(seguida.id) : undefined
+  const envio = seguida ? resultadoEnvio(sigue, seguida.n) : null
+  const mirarOtraVez = pd.recargar
+  useEffect(() => {
+    if (!seguida || seguida.vueltas >= 24 || (sigue && sigue.estado !== 'saliendo')) return
+    const reloj = setTimeout(() => { mirarOtraVez(); setSeguida((x) => (x ? { ...x, vueltas: x.vueltas + 1 } : x)) }, 5000)
+    return () => clearTimeout(reloj)
+  }, [seguida, sigue, mirarOtraVez])
+  const conectar = () => p.navegar(`${rutaConta('crm')}?ajustes=correo`)
+  const [errorEncender, setErrorEncender] = useState<string | null>(null)
+  const encender = () => { setErrorEncender(null); setOcupado(true); encenderPedir(companyId).then(() => pd.recargar(), (x: unknown) => setErrorEncender(x instanceof Error ? x.message : String(x))).finally(() => setOcupado(false)) }
   const [extras, setExtras] = useState<Map<string, { grupo?: string; facturas?: string[]; documento?: 'emitida' | 'recibida'; concepto?: string; tercero?: string; nif?: string; actividad?: string | null; proximos?: number | null }>>(new Map())
 
   // R2 (21/12) · Lo elegido en esta revisión se propone a los iguales que Sumied no sabía qué eran.
@@ -241,11 +261,11 @@ function Cuerpo(p: PropsCuerpo) {
   const grupoDe = (m: Movimiento): string | null => extras.get(m.id)?.grupo ?? sugerenciaDe(m)?.grupo ?? (m.importe < 0 ? p.grupoPorDefecto?.grupoGastos : p.grupoPorDefecto?.grupoIngresos) ?? null
   const nombreGrupo = (c: string | null | undefined, cargo: boolean) => (c ? `${c} ${(cargo ? p.gruposGastos : p.gruposIngresos).find((g) => g.codigo === c)?.descripcion ?? ''}`.trim() : 'sin grupo')
 
-  async function hacer(f: () => Promise<{ texto: string; deshacer?: { lote?: string; movimientos?: string[] } }>) {
-    setOcupado(true); setAviso(null)
+  async function hacer(f: () => Promise<{ texto: string; deshacer?: { lote?: string; movimientos?: string[] }; tono?: 'ok' | 'rev'; soloCorreo?: boolean }>) {
+    setOcupado(true); setAviso(null); setSeguida(null)
     try {
       const x = await f()
-      setAviso({ tono: 'ok', texto: x.texto, deshacer: x.deshacer })
+      setAviso({ tono: x.tono ?? 'ok', texto: x.texto, deshacer: x.deshacer, soloCorreo: x.soloCorreo })
       setAbierto(null); setMarcadas(new Set()); setAcciones(new Map()); setExtras(new Map())
       p.recargar()
     } catch (err) {
@@ -263,12 +283,23 @@ function Cuerpo(p: PropsCuerpo) {
     return base
   }
 
-  function procesarMarcadas() {
+  /** PED1 · Lo que se manda a la base para un correo: además del texto, sus líneas, para el recordatorio. */
+  const paraPedir = (movs: Movimiento[], o: { para: string; asunto: string; cuerpo: string; recordatorio: boolean; enviar: boolean; guardarCorreo: boolean }): Pedir => ({
+    para: o.para, asunto: o.asunto, cuerpo: o.cuerpo, recordatorio: o.recordatorio, enviar: o.enviar, guardar_correo: o.guardarCorreo, saludo: saludo(p.empresa.nombre), firma: p.despacho, cuenta: p.cuentaTexto,
+    lineas: Object.fromEntries(movs.map((m) => [m.id, lineaPedida({ fecha: m.fecha, proveedor: proveedorDelConcepto(m.concepto), importe: m.importe })])),
+  })
+  /** Enviado: se sigue hasta saber si ha salido, sin «Deshacer» (un correo no vuelve). Guardado: se dice que no ha salido. */
+  const trasPedir = (y: { lote: string; texto: string; peticion?: string | null }, n: number, soloCorreo: boolean) => {
+    setSeguida(y.peticion ? { id: y.peticion, n, vueltas: 0 } : null)
+    return y.peticion ? { texto: y.texto, soloCorreo } : { texto: y.texto, deshacer: { lote: y.lote }, tono: n > 0 ? 'rev' as const : 'ok' as const }
+  }
+
+  function procesarMarcadas(sale: boolean) {
     const pedir = marcadasL.filter((x) => x.accion === 'pedir')
     const cuerpoPedir = pedir.length ? correoTexto(pedir.map((x) => x.mov)) : null
     void hacer(async () => {
-      const x = await procesar(companyId, marcadasL.map((m) => linea(m.mov, m.accion)), cuerpoPedir ? { para: para.trim(), ...cuerpoPedir, recordatorio: true } : null)
-      return { texto: x.texto, deshacer: { lote: x.lote } }
+      const x = await procesar(companyId, marcadasL.map((m) => linea(m.mov, m.accion)), cuerpoPedir ? paraPedir(pedir.map((x) => x.mov), { para: para.trim(), ...cuerpoPedir, recordatorio: true, enviar: sale, guardarCorreo: false }) : null)
+      return trasPedir(x, pedir.length, pedir.length === marcadasL.length)
     })
   }
   const correoTexto = (cargos: Movimiento[]) => correoPedir({ razonSocial: p.empresa.nombre, cuenta: p.cuentaTexto, despacho: p.despacho,
@@ -326,11 +357,19 @@ function Cuerpo(p: PropsCuerpo) {
         ))}
       </div>
       {p.pasada && <div className="au-caja bn-aviso" data-tono="info"><Info className="bn-ic" aria-hidden="true" /><div>{p.pasada}</div><button type="button" className="au-enlace bn-aviso-x" onClick={p.quitarPasada}>Entendido</button></div>}
-      {aviso && (
+      {aviso && !(aviso.soloCorreo && envio) && (
         <div className="au-caja bn-aviso" data-tono={aviso.tono} role={aviso.tono === 'mal' ? 'alert' : 'status'}>
           <span className="au-ic">{aviso.tono === 'ok' ? '✓' : '!'}</span><div>{aviso.texto}</div>
           {aviso.deshacer && <button type="button" className="au-hb bn-aviso-b" disabled={ocupado} onClick={() => { const dsh = aviso.deshacer!; void hacer(async () => ({ texto: await deshacer(companyId, dsh) })) }}>Deshacer</button>}
           <button type="button" className="au-enlace bn-aviso-x" onClick={() => setAviso(null)}>Cerrar</button>
+        </div>
+      )}
+
+      {errorEncender && <div className="au-caja bn-aviso" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{errorEncender}</div><button type="button" className="au-enlace bn-aviso-x" onClick={() => setErrorEncender(null)}>Cerrar</button></div>}
+      {seguida && envio && (
+        <div className="au-caja bn-aviso" data-tono={envio.tono} role={envio.tono === 'mal' ? 'alert' : 'status'} data-prueba="resultado-envio">
+          <span className="au-ic">{envio.tono === 'ok' ? '✓' : '!'}</span><div>{envio.texto}</div>
+          {envio.tono !== 'info' && <button type="button" className="au-hb bn-aviso-b" onClick={() => { p.setPestana('pedidas'); setSeguida(null); if (aviso?.soloCorreo) setAviso(null) }}>{p.pestana === 'pedidas' ? 'Cerrar' : 'Ver las pedidas'}</button>}
         </div>
       )}
 
@@ -398,7 +437,7 @@ function Cuerpo(p: PropsCuerpo) {
                     const s = sugerenciaDe(m)
                     const a = accionDe(m)
                     const rv = revs.get(m.id)
-                    const pedida = rv?.estado === 'pedida' ? d.peticiones.find((x) => x.id === rv.peticionId) : null
+                    const pedida = rv?.estado === 'pedida' ? comoVa(rv.peticionId ? deMov.get(rv.peticionId) : undefined) : null
                     const ops = m.importe < 0 ? ACCIONES_CARGO : ACCIONES_ABONO
                     const porque = rv?.estado === 'sin_casar' ? rv.porque : s?.porque ?? porqueRemesa(m) ?? null
                     return (
@@ -408,7 +447,7 @@ function Cuerpo(p: PropsCuerpo) {
                         <td>{fechaEs(m.fecha)}</td>
                         <td className="bn-celda-mono"><Mono t={m.concepto} /></td>
                         <td className="au-num" data-signo={m.importe < 0 ? 'cargo' : 'abono'}>{imp(m.importe)}</td>
-                        <td className="bn-porque" title={porque ? undefined : 'Sumied no sabe qué es: elige la acción.'}>{pedida && <span className="au-chip" data-tono="az">Pedida el {fechaCorta(pedida.creadaEn).slice(0, 5)}</span>} {porque ?? <span className="bn-nada">—</span>}</td>
+                        <td className="bn-porque" title={porque ? undefined : 'Sumied no sabe qué es: elige la acción.'}>{pedida && <span className="au-chip" data-tono={pedida.tono}>{pedida.etiqueta}</span>} {porque ?? <span className="bn-nada">—</span>}</td>
                         <td onClick={(x) => x.stopPropagation()}>
                           <select className="au-control bn-accion" aria-label={`Acción del ${fechaEs(m.fecha)}`} value={a ?? ''} data-prop={a && s?.accion === a && !acciones.has(m.id) ? 'si' : undefined}
                             onChange={(x) => ponerEn([m], x.target.value as Accion | '')}>
@@ -541,18 +580,27 @@ function Cuerpo(p: PropsCuerpo) {
 
       {p.pestana === 'pedidas' && (
         <div className="bn-zona">
+          {pd.error && <div className="au-caja bn-cabzona" data-tono="mal" role="alert"><span className="au-ic">!</span><div>No se ha podido mirar qué correos han salido: {pd.error}</div></div>}
+          {sinSalir.length > 0 && (
+            <div className="au-caja bn-cabzona" data-tono="rev" data-prueba="sin-salir"><span className="au-ic">!</span>
+              <div><b>{sinSalir.length === 1 ? '1 factura está sin pedir de verdad' : `${sinSalir.length} facturas están sin pedir de verdad`}: su correo no ha salido.</b> No se envía solo: revísalo y envíalo, o descártalo y {sinSalir.length === 1 ? 'vuelve' : 'vuelven'} a «Pendientes».</div>
+              <button type="button" className="au-hb" disabled={ocupado} onClick={() => void hacer(async () => ({ texto: await deshacer(companyId, { movimientos: sinSalir.map((m) => m.id) }) }))}>Descartar</button>
+              <button type="button" className="au-hb" data-tipo="pri" disabled={ocupado} onClick={() => setAbierto({ que: 'pedir', movs: sinSalir })}>Revisar y enviar</button>
+            </div>
+          )}
           <div className="au-caja bn-cabzona" data-tono="ok"><CheckCircle2 className="bn-ic" aria-hidden="true" />
             <div><b>Sin duplicados.</b> Cuando llega la factura de un cargo pedido (mismo importe, del proveedor), Sumied <b>completa ese mismo cargo</b> con ella: queda «Por aprobar» con esa factura y, al aprobarla, entra en el libro una sola vez. No se crea otro gasto.</div>
           </div>
           <div className="au-tabla-scroll">
             <table className="bn-tabla">
-              <thead><tr><th>Cargo</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>Proveedor</th><th>Pedida</th><th>Estado</th><th /></tr></thead>
+              <thead><tr><th>Cargo</th><th>Concepto del banco</th><th className="au-num">Importe</th><th>Proveedor</th><th>Preparada</th><th>Estado</th><th /></tr></thead>
               <tbody>
                 {pedidas.length === 0 && <tr><td colSpan={7} className="au-vacia">No hay facturas pedidas en el {p.trimestreTxt}.</td></tr>}
                 {pedidas.map((m) => {
                   const rv = revs.get(m.id)!
                   const pet = d.peticiones.find((x) => x.id === rv.peticionId)
                   const llego = rv.estado === 'por_aprobar'
+                  const va = comoVa(rv.peticionId ? deMov.get(rv.peticionId) : undefined)
                   const f = llego ? d.facturas.find((x) => x.id === rv.propuesta?.documento_id) : null
                   return (
                     <tr key={m.id}>
@@ -560,10 +608,10 @@ function Cuerpo(p: PropsCuerpo) {
                       <td className="bn-corta">{proveedorDelConcepto(m.concepto)}</td><td>{pet ? fechaCorta(pet.creadaEn) : ''}</td>
                       <td>{llego
                         ? <><span className="au-chip" data-tono="ok">Recibida</span> {f ? `factura ${f.numero}: completa este cargo, por aprobar` : 'completa este cargo, por aprobar'}</>
-                        : <><span className="au-chip" data-tono="az">Pedida el {fechaCorta(pet?.creadaEn).slice(0, 5)}</span> correo preparado, sin enviar{pet?.recordatorioEl ? ` · recordatorio el ${fechaEs(pet.recordatorioEl)}` : ''}</>}</td>
+                        : <><span className="au-chip" data-tono={va.tono}>{va.etiqueta}</span> {va.texto}</>}</td>
                       <td className="bn-acc">{llego
                         ? <button type="button" className="au-enlace" onClick={() => setAbierto({ que: 'ficha', mov: m })}>Revisar y aprobar</button>
-                        : <button type="button" className="au-enlace" onClick={() => setAbierto({ que: 'pedir', movs: [m] })}>Volver a pedir</button>}</td>
+                        : <button type="button" className="au-enlace" onClick={() => setAbierto({ que: 'pedir', movs: [m] })}>{va.boton}</button>}</td>
                     </tr>
                   )
                 })}
@@ -576,7 +624,7 @@ function Cuerpo(p: PropsCuerpo) {
       {p.pestana === 'reglas' && <Reglas d={d} nombreGrupo={nombreGrupo} ocupado={ocupado}
         cambiar={(id, a) => void hacer(async () => ({ texto: await cambiarRegla(companyId, id, a) }))} />}
 
-      {abierto?.que === 'resumen' && <ResumenProcesar marcadas={marcadasL} para={para} ponPara={setPara} detalle={detalle} ocupado={ocupado} alProcesar={procesarMarcadas} alCerrar={() => setAbierto(null)} />}
+      {abierto?.que === 'resumen' && <ResumenProcesar marcadas={marcadasL} para={para} ponPara={setPara} detalle={detalle} ocupado={ocupado} como={como} enviar={enviar} ponEnviar={setEnviar} alConectar={conectar} alEncender={encender} alProcesar={procesarMarcadas} alCerrar={() => setAbierto(null)} />}
       {abierto?.que === 'ficha' && (() => {
         const m = abierto.mov
         const rv = revs.get(m.id)
@@ -601,14 +649,13 @@ function Cuerpo(p: PropsCuerpo) {
       {abierto?.que === 'pedir' && (() => {
         const ya = new Set(abierto.movs.map((m) => m.id))
         const otras = sinCasar.filter((m) => !ya.has(m.id) && m.importe < 0 && (sugerencias.get(m.id)?.accion === 'pedir' || revs.get(m.id)?.estado === 'pedida'))
-          .map((m) => { const rv = revs.get(m.id); return { mov: m, pedidaEl: rv?.estado === 'pedida' ? d.peticiones.find((x) => x.id === rv.peticionId)?.creadaEn.slice(0, 10) ?? null : null } })
+          .map((m) => { const rv = revs.get(m.id); return { mov: m, pedidaEl: rv?.estado === 'pedida' ? (rv.peticionId ? deMov.get(rv.peticionId)?.creadaEn : null)?.slice(0, 10) ?? p.hoy : null } })
         return <PedirFactura cargos={abierto.movs} otras={otras} razonSocial={p.empresa.nombre} cuenta={p.cuentaTexto} despacho={p.despacho} paraInicial={para} hoy={p.hoy} ocupado={ocupado}
-          alCerrar={() => setAbierto(null)}
-          alPreparar={(o) => void hacer(async () => {
-            const repetir = o.movimientos.filter((id) => revs.get(id)?.estado === 'pedida')
-            if (repetir.length) await deshacer(companyId, { movimientos: repetir })
-            const y = await procesar(companyId, o.movimientos.map((id) => ({ movimiento: id, accion: 'pedir' as const })), { para: o.para, asunto: o.asunto, cuerpo: o.cuerpo, recordatorio: o.recordatorio })
-            return { texto: y.texto, deshacer: { lote: y.lote } }
+          como={como} sinCorreo={!d.correo} alConectar={conectar} alEncender={encender} alCerrar={() => setAbierto(null)}
+          alPedir={(o) => void hacer(async () => {
+            // PED1 · Los que ya estaban en otro correo salen de él en la base, a la vez.
+            const y = await procesar(companyId, o.movimientos.map((id) => ({ movimiento: id, accion: 'pedir' as const })), paraPedir([...abierto.movs, ...otras.map((x) => x.mov)].filter((m) => o.movimientos.includes(m.id)), o))
+            return trasPedir(y, o.movimientos.length, true)
           })} />
       })()}
       {abierto?.que === 'buscar' && <BuscarFactura mov={abierto.mov} facturas={d.facturas} inicial={abierto.inicial} anio={p.anio} ocupado={ocupado} alCerrar={() => setAbierto(null)}

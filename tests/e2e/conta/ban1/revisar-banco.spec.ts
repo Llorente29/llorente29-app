@@ -9,7 +9,8 @@
 //     acción, el resumen antes de confirmar, procesar (la frase con lo hecho, regla 8) y Deshacer;
 //   · «Aprobar como gasto» abre la ficha de otros gastos rellenada, con «Aprobar también los próximos iguales» (± 10 % de
 //     serie, decisión de Julio 13/12) y «Aún no está en el libro»;
-//   · «Pedir la factura»: el paso a paso y el correo; el envío está apagado (dice que queda preparado, no que se envía);
+//   · «Pedir la factura»: el paso a paso y el correo; sin correo conectado y apagado, dice qué falta y no deja enviar;
+//   · PED1 (27/12): encenderlo, enviar, enterarse de que NO ha salido, corregirlo y enviarlo de verdad;
 //   · «Por aprobar» con lo que se sale del margen, «Aprobar lo propuesto» con eso sin marcar, y las reglas de los dos tipos.
 // La sesión, el marco y la cuenta de prueba son staging y el código de verdad. Lo del banco y lo de estimación se SIMULA en
 // lo que lee el navegador (el régimen, los movimientos, las revisiones, las reglas y las funciones): staging no recibe nada.
@@ -62,8 +63,11 @@ function revisionesIniciales(): Rev[] {
   ]
 }
 
+type Peticion = { id: string; para: string; movimientos: string[]; creada_en: string; estado: string; enviada_en: string | null; fallo: string | null; recordatorio_el: string | null; recordada_en: null; recordatorio_fallo: null; contesto_en: null; respuesta: null }
 async function simular(page: Page, Q: string) {
-  const estado = { revisiones: revisionesIniciales(), procesadas: [] as unknown[], deshechos: 0, pedir: null as unknown }
+  const estado = { revisiones: revisionesIniciales(), procesadas: [] as unknown[], deshechos: 0, pedir: null as unknown,
+    // PED1 · Lo que dice la base de los correos: nace sin correo conectado y apagado.
+    como: { encendido: false, puedo_encender: true, desde: null as string | null, del_despacho: [] as string[] }, peticiones: [] as Peticion[] }
   await page.route(/\/rest\/v1\/company_tax_profile\?/, async (r) => {
     if (r.request().method() !== 'GET') return r.fallback()
     const resp = await r.fetch().catch(() => null)
@@ -93,7 +97,9 @@ async function simular(page: Page, Q: string) {
     { id: R1, numero: 1, contiene: 'TESORERIA GENERAL', signo: 'cargo', aprueba: true, salida: 'gasto', grupo: '08', concepto: 'Cuota de autónomos', importe: 310.5, margen_pct: 5, aprobada_por_nombre: 'Usuario de ejemplo', aprobada_en: `${ANIO}-02-03T10:00:00Z`, creada_por_nombre: 'Usuario de ejemplo', borrada_en: null },
     { id: R3, numero: 3, contiene: 'COMISION MANTENIMIENTO', signo: 'cargo', aprueba: false, salida: 'gasto', grupo: '21', concepto: 'Comisión de mantenimiento', importe: null, margen_pct: 10, aprobada_por_nombre: null, aprobada_en: null, creada_por_nombre: 'Usuario de ejemplo', borrada_en: null },
   ]))
-  await page.route(/\/rest\/v1\/conta_banco_peticion\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/conta_banco_peticion\?/, (r) => json(r, estado.peticiones))
+  await page.route(/\/rest\/v1\/rpc\/conta_banco_pedir_como/, (r) => json(r, { ...estado.como, peticiones: estado.peticiones, guardados: { peticiones: 0, facturas: 0 } }))
+  await page.route(/\/rest\/v1\/rpc\/conta_banco_pedir_encender/, (r) => { estado.como.encendido = true; return json(r, 'Encendido.') })
   // BAN2 · Sin remesas de GoCardless ni comisiones en este juego (las prueba ban2/remesas.spec.ts).
   await page.route(/\/rest\/v1\/conta_gc_payout\?/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/conta_banco_comision\?/, (r) => json(r, []))
@@ -115,10 +121,17 @@ async function simular(page: Page, Q: string) {
   // Las funciones: la pasada no cambia nada; procesar y deshacer guardan lo que les llega y contestan con su frase.
   await page.route(/\/rest\/v1\/rpc\/conta_banco_est_pasada/, (r) => json(r, { por_regla: 0, fuera_margen: 0, propuestos: 0, casados: 0, llegadas: 0, texto: 'Pasada hecha.' }))
   await page.route(/\/rest\/v1\/rpc\/conta_banco_est_procesar/, (r) => {
-    const b = JSON.parse(r.request().postData() ?? '{}') as { p_lineas: { movimiento: string; accion: string }[]; p_pedir: unknown }
+    const b = JSON.parse(r.request().postData() ?? '{}') as { p_lineas: { movimiento: string; accion: string }[]; p_pedir: { para: string; enviar?: boolean } | null }
     estado.procesadas.push(b.p_lineas); estado.pedir = b.p_pedir
     const n = b.p_lineas.length
-    return json(r, { lote: 'b1750000-0000-4000-8000-000000000001', texto: `Procesados ${n} ${n === 1 ? 'movimiento' : 'movimientos'}: aprobados 1 gasto · 14,52 €; apartados 2 · 612,00 €; 2 facturas pedidas en un correo preparado para titular@ejemplo.test (no se ha enviado: el envío está apagado); casados con facturas del libro 2 · 1.035,60 €.` })
+    if (b.p_pedir?.enviar) {
+      const id = `b1760000-0000-4000-8000-${String(estado.peticiones.length + 1).padStart(12, '0')}`, movimientos = b.p_lineas.map((l) => l.movimiento)
+      estado.peticiones = [...estado.peticiones.filter((p) => !p.movimientos.some((m) => movimientos.includes(m))), { id, para: b.p_pedir.para, movimientos, creada_en: `${ANIO}-12-27T09:00:00Z`, estado: 'saliendo', enviada_en: null, fallo: null,
+        recordatorio_el: `${ANIO + 1}-01-03`, recordada_en: null, recordatorio_fallo: null, contesto_en: null, respuesta: null }]
+      estado.revisiones = [...estado.revisiones.filter((x) => !movimientos.includes(x.movement_id)), ...movimientos.map((m) => ({ ...rev(1, 'pedida', 'persona', { salida: 'pedir', peticion_id: id }), movement_id: m }))]
+      return json(r, { lote: 'b1750000-0000-4000-8000-000000000002', peticion: id, enviando: true, texto: `${n} ${n === 1 ? 'factura pedida' : 'facturas pedidas'} en un correo que está saliendo para ${b.p_pedir.para}.` })
+    }
+    return json(r, { lote: 'b1750000-0000-4000-8000-000000000001', texto: `Procesados ${n} ${n === 1 ? 'movimiento' : 'movimientos'}: aprobados 1 gasto · 14,52 €; apartados 2 · 612,00 €; 2 facturas pedidas en un correo preparado para titular@ejemplo.test (guardado: NO se ha enviado); casados con facturas del libro 2 · 1.035,60 €.` })
   })
   await page.route(/\/rest\/v1\/rpc\/conta_banco_est_deshacer/, (r) => { estado.deshechos++; return json(r, { deshechos: 7, texto: 'Deshecho: 7 movimientos vuelven como estaban; lo que había entrado en el libro ya no está.' }) })
   return estado
@@ -209,7 +222,8 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   const resumen = page.getByRole('dialog', { name: 'Procesar 7 movimientos' })
   await expect(resumen).toContainText('Qué pasa')
   await expect(resumen).toContainText('Vas a aprobar')
-  await expect(resumen).toContainText('El envío de correos aún no está activado')
+  await expect(resumen).toContainText('NO se envía: queda guardado')
+  await expect(resumen).toContainText('Faltan 2 cosas: conectar el correo del despacho y encender el envío. Si procesas ahora, queda guardado sin enviar.')
   await expect(resumen).not.toContainText('Julio')
   // Las cifras y la acción, en una línea (sin partirse a 1366).
   // (Se mira el TEXTO de cada celda, no la celda: la fila crece con «Qué pasa», que sí va en varias líneas.)
@@ -221,7 +235,7 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   await expect(resumen.getByRole('textbox')).toHaveValue('titular@ejemplo.test')
   await page.screenshot({ path: `${DIR}/35_resumen-antes-de-procesar-1366.png` })
   await resumen.getByRole('button', { name: 'Procesar 7 movimientos' }).click()
-  const hecho = page.locator('.bn-aviso[data-tono="ok"]')
+  const hecho = page.locator('.bn-aviso').filter({ hasText: 'Procesados' })
   await expect(hecho).toContainText('Procesados 7 movimientos: aprobados 1 gasto · 14,52 €', { timeout: 20_000 })
   const lineas = estado.procesadas[0] as { accion: string; movimiento: string; facturas?: string[] }[]
   expect(lineas.map((l) => l.accion).sort()).toEqual(['buscar', 'buscar', 'gasto', 'no_ingreso', 'pedir', 'pedir', 'personal'])
@@ -260,11 +274,12 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   await page.getByRole('button', { name: /Pedir la factura al cliente/ }).click()
   const pedir = page.getByRole('dialog', { name: 'Pedir la factura al cliente' })
   await expect(pedir).toContainText('Cómo funciona, paso a paso')
-  await expect(pedir).toContainText('El envío de correos aún no está activado')
+  await expect(pedir).toContainText('Falta conectar el correo del despacho')
+  await expect(pedir.getByRole('button', { name: 'Enviar ahora' }), 'PED1 · sin poder salir, no se puede enviar').toBeDisabled()
   await expect(pedir).not.toContainText('Julio')
   await expect(resumen).toHaveCount(0)
   await expect(pedir.getByLabel('Vista previa del correo')).toContainText('TELEFONIA DE MUESTRA SA')
-  await expect(pedir.getByRole('button', { name: 'Preparar el correo' })).toBeEnabled()
+  await expect(pedir.getByRole('button', { name: 'Guardar sin enviar' })).toBeEnabled()
   await page.screenshot({ path: `${DIR}/27_pedir-la-factura-1366.png` })
   await pedir.getByRole('button', { name: 'Cancelar' }).click()
 
@@ -298,4 +313,60 @@ test('BAN1 · Revisar el banco: la propuesta en cada fila, en bloque con resumen
   await page.screenshot({ path: `${DIR}/25_revisar-banco-1920.png` })
 
   expect(errores, 'sin errores de la página').toEqual([])
+})
+
+test('PED1 · Pedir la factura: dice qué falta, avisa si el correo no ha salido y solo dice «Enviado» cuando lo está', async ({ page }, info) => {
+  test.skip(info.project.name === 'movil', 'Contabilidad de estimación, en el ordenador')
+  test.setTimeout(150_000)
+  await page.setViewportSize({ width: 1366, height: 768 })
+  const s = await entrarComo(page, CUENTA_A.email, { aspecto: 'nuevo' })
+  const r = await rest<{ id: string }[]>(s, 'GET', `company?select=id&account_id=eq.${CUENTA_A.id}&order=created_at.asc`)
+  const Q = r.datos?.[0]?.id
+  if (!Q) throw new Error(`La cuenta de prueba A no tiene empresa (HTTP ${r.status}).`)
+  await encender(page, ['conta_nucleo'])
+  const estado = await simular(page, Q)
+  estado.como = { encendido: false, puedo_encender: true, desde: 'despacho@ejemplo.test', del_despacho: ['despacho@ejemplo.test'] }
+  mkdirSync(DIR, { recursive: true })
+  await page.goto(`/conta/estimacion/revisar-el-banco?empresa=${Q}`, { timeout: 30_000 })
+  await expect(page.locator('.bn-tabla tbody tr')).toHaveCount(9, { timeout: 40_000 })
+
+  // 1 · Falta encender: se dice, se enciende ahí mismo y entonces deja enviar.
+  await page.getByRole('row', { name: /28\/11/ }).click()
+  await page.getByRole('button', { name: /Pedir la factura al cliente/ }).click()
+  const pedir = page.getByRole('dialog', { name: 'Pedir la factura al cliente' })
+  await expect(pedir).toContainText('Falta 1 cosa: encender el envío.')
+  await expect(pedir.getByRole('button', { name: 'Enviar ahora' })).toBeDisabled()
+  await page.screenshot({ path: `${DIR}/40_pedir-que-falta-1366.png` })
+  await pedir.getByRole('button', { name: 'Encenderlo' }).click()
+  await expect(pedir).toContainText('Todo listo: puede salir.')
+  // Un correo del propio despacho se avisa y se puede enviar.
+  await pedir.getByLabel('Para', { exact: true }).fill('despacho@ejemplo.test')
+  await expect(pedir).toContainText('Es un correo del propio despacho')
+  await expect(pedir.getByRole('button', { name: 'Enviar ahora' })).toBeEnabled()
+  await pedir.getByLabel('Para', { exact: true }).fill('titular@ejemplo.test')
+  await page.screenshot({ path: `${DIR}/41_pedir-todo-listo-1366.png` })
+
+  // 2 · Se envía y falla: se entera ahí mismo, y la petición queda a la vista como no enviada.
+  await pedir.getByRole('button', { name: 'Enviar ahora' }).click()
+  const envio = page.locator('[data-prueba="resultado-envio"]')
+  await expect(envio).toContainText('aún no está enviado')
+  expect(estado.pedir).toMatchObject({ para: 'titular@ejemplo.test', enviar: true, recordatorio: true })
+  estado.peticiones[0] = { ...estado.peticiones[0], estado: 'fallida', fallo: 'El buzón del cliente no existe.' }
+  await expect(envio).toContainText('No ha salido. El buzón del cliente no existe.', { timeout: 20_000 })
+  await envio.getByRole('button', { name: 'Ver las pedidas' }).click()
+  const sinSalir = page.locator('[data-prueba="sin-salir"]')
+  await expect(sinSalir).toContainText('su correo no ha salido')
+  await expect(page.locator('.bn-aviso[data-tono="ok"]'), 'ningún aviso verde que lo contradiga').toHaveCount(0)
+  await expect(page.locator('.bn-zona .bn-tabla')).toContainText('No ha salido')
+  await page.screenshot({ path: `${DIR}/42_pedidas-sin-salir-1366.png` })
+
+  // 3 · Se corrige, se vuelve a enviar y sale: ahora sí lo dice, con su recordatorio.
+  await sinSalir.getByRole('button', { name: 'Revisar y enviar' }).click()
+  await pedir.getByRole('button', { name: 'Enviar ahora' }).click()
+  await expect(envio).toContainText('aún no está enviado')
+  estado.peticiones[0] = { ...estado.peticiones[0], estado: 'enviada', enviada_en: `${ANIO}-12-27T09:01:00Z` }
+  await expect(envio).toContainText(`Enviado a titular@ejemplo.test. 2 facturas pedidas. Si no contesta, el 03/01/${ANIO + 1} sale un recordatorio.`, { timeout: 20_000 })
+  await expect(sinSalir).toHaveCount(0)
+  await expect(page.locator('.bn-zona .bn-tabla')).toContainText('Enviada 27/12 10:01')
+  await page.screenshot({ path: `${DIR}/43_pedidas-enviada-1366.png` })
 })

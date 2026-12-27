@@ -1,0 +1,23 @@
+{
+ "_que": "NOM1a · la tanda solo AÑADE filas a lab_regla. Medido en SOLO LECTURA el 27/12, con la ALT1a ya puesta: la tabla existe con sus 15 reglas (la estimación de la base aún dice 0). Nada de la tanda en el historial.",
+ "medido": "2026-12-27T06:49Z",
+ "tanda": {
+  "supabase/migrations/20261227T0900_noos2r_nom1a_cotizacion.sql": "b9c7925df23faf892f6f9ddfe9a63ab9"
+ },
+ "contexto": {
+  "tablas": [
+   "public.lab_regla"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.lab_regla": 0
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}

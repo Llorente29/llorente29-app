@@ -1,0 +1,16 @@
+{
+ "_que": "ALT1b (base) · añade 3 columnas nulas y reemplaza con la misma firma lab_alta_guardar y _lab_alta_falta_de. Medido en SOLO LECTURA el 27/12: 31 contratos y 31 condiciones; las dos funciones existen (ALT1a).",
+ "medido": "2026-12-27T07:30Z",
+ "tanda": {
+  "supabase/migrations/20261227T1200_alt1b_pagas_y_previsible.sql": "2c0a15b8699045a2ab3322db15a8eba7"
+ },
+ "contexto": {
+  "tablas": ["public.lab_contrato", "public.lab_contrato_condicion"],
+  "funciones": ["public.lab_alta_guardar(jsonb)", "public._lab_alta_falta_de(uuid)"],
+  "filas": {"public.lab_contrato": 31, "public.lab_contrato_condicion": 31},
+  "otras": {},
+  "camino": {"tablas": [], "funciones": []},
+  "usos": {},
+  "registro": []
+ }
+}

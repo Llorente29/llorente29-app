@@ -1,0 +1,6 @@
+# NOM1a · Laboral · tipos de cotización, topes y salario mínimo de 2023 a 2027. Rama claude/project-thread-noos2r (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar, y DESPUÉS de la ALT1a (#1845), que crea la tabla lab_regla.
+#
+#   0900  SOLO AÑADE filas a lab_regla (ley, sin cuenta). No cambia ninguna tabla, función ni fila que ya exista. Nadie las lee todavía.
+supabase/migrations/20261227T0900_noos2r_nom1a_cotizacion.sql
+cuenta: scripts/conta/produccion/cuentas/nom1a-cotizacion.sql

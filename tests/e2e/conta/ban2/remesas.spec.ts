@@ -114,6 +114,7 @@ async function simular(page: Page, Q: string) {
   })
   await page.route(/\/rest\/v1\/conta_banco_regla_est\?/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/conta_banco_peticion\?/, (r) => json(r, []))
+  await page.route(/\/rest\/v1\/rpc\/conta_banco_pedir_como/, (r) => json(r, { encendido: false, puedo_encender: true, desde: null, del_despacho: [], peticiones: [], guardados: { peticiones: 0, facturas: 0 } }))
   await page.route(/\/rest\/v1\/company\?select=email/, (r) => uno(r, [{ email: 'titular@ejemplo.test' }]))
   await page.route(/\/rest\/v1\/conta_estimacion_grupo\?select=documento_id%2Cnumero/, (r) => json(r, []))
   await page.route(/\/rest\/v1\/supplier_invoice\?select=id%2Cinvoice_number/, (r) => json(r, []))
