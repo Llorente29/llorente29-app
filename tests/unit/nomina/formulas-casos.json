@@ -1,0 +1,43 @@
+{
+  "_que_es": "NOM1b. Las mismas fórmulas para los dos lectores: formulas.ts (tests/unit/nomina/formulas.test.ts) y public._lab_formula_error (la prueba SQL). Los céntimos salen con el caso de ejemplo: importe y cada concepto 1.200,00; precio 12,50; 8 unidades; 15 días de 30; 80 horas de 160; coeficiente 0,5; 7 años.",
+  "bien": [
+    ["importe", 120000],
+    ["  importe  ", 120000],
+    ["unidades * precio", 10000],
+    ["[salario_base] * 5 %", 6000],
+    ["[salario_base]*5%", 6000],
+    ["[1] + [Plus_2]", 240000],
+    ["-importe", -120000],
+    ["-(-1)", 100],
+    ["(-1) - 2", -300],
+    ["1 + 2 * 3", 700],
+    ["(1 + 2) * 3", 900],
+    ["10 - 3 - 2", 500],
+    ["100 / 10 / 2", 500],
+    ["importe / 3", 40000],
+    ["importe / 7 * 7", 120000],
+    ["0,1 + 0,2", 30],
+    ["1,005", 101],
+    ["-1,005", -101],
+    ["min(importe; 1000)", 100000],
+    ["MAX(1; 2; 3)", 300],
+    ["min (1;2)", 100],
+    ["redondear(10 / 3) * 3", 999],
+    ["entero(antiguedad / 3) * 25,50", 5100],
+    ["entero(-1,9)", -100],
+    ["si(antiguedad >= 3; importe * 4 %; 0)", 4800],
+    ["si(antiguedad<3;1;si(dias=15;2;3))", 200],
+    ["si(1 + 1 <> 2; 1 / 0; 5)", 500],
+    ["si(-1 < 2; -1; 2)", -100],
+    ["importe * dias / dias_mes", 60000],
+    ["importe * horas / horas_mes * coeficiente", 30000],
+    ["((((1))))", 100],
+    ["si_hay([a]; 0) * 5 %", 6000], ["SI_HAY ( [a] ; importe * 2 ) + 1", 120100], ["si_hay([a]; si_hay([b]; 1))", 120000], ["-si_hay([a]; -1)", -120000], ["999999999999", 99999999999900]
+  ],
+  "mal": [
+    "", "   ", "importe importe", "1 2", "5dias", "dias5", "2importe", "1,2,3", "1,", ",5", "1.5", "1.200,00", "importe +", "* 2", "2 * -3", "--1", "+1", "1 + + 2",
+    "(1", "1)", "()", "importe()", "min(1)", "min()", "min(1;)", "min(;1)", "min 1;2", "min", "redondear(1;2)", "redondear()", "entero(1;2)", "si(1;2;3)", "si(1<2;3)", "si(1<2;3;4;5)",
+    "si(1<2<3;1;2)", "si((1<2);1;2)", "1 < 2", "1 = 1", "si(1 < = 2; 1; 2)", "[salario base]", "[]", "[salario_base", "salario_base]", "salario_base", "eval(1)", "select 1", "1; drop table x",
+    "importe; 1", "importe ^ 2", "importe 'x'", "5 % %", "(1 + 1) %", "importe %", "[[1]]", "[a][b]", "[a](1)", "(1)(2)", "min(1;2)3", "si_hay(1; 0)", "si_hay([a])", "si_hay([a]; )", "si_hay(([a]); 0)", "si_hay([a] + 1; 0)", "si_hay([a]; 1; 2)", "si_hay [a]; 0", "5 si_hay([a]; 0)", "[b]si_hay([a]; 0)", "asi_hay([a]; 0)", "si_hay", "si hay([a]; 0)", "si_hay([a], 0)", "sí(1<2;1;2)", "1\n+1", "1234567890123", "año", "¤", "[esto_es_un_codigo_demasiado_largo_para_un_concepto]"
+  ]
+}
