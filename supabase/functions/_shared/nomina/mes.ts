@@ -10,7 +10,8 @@
 // recibos son provisionales y ningún mes se puede aprobar. Bajas y ausencias, NOM5. Finiquitos y pagas aparte, NOM4.
 //
 // LO QUE NO SE PUEDE SABER con los datos de hoy, y por eso no se dice: si trabaja además en una empresa que no lleva este despacho y nadie lo ha apuntado; y desde qué
-// día vale la clave del contrato o la discapacidad, que no llevan fecha: si un contrato se transforma en la misma fila, un mes pasado se recalcularía con la clave nueva.
+// día vale la discapacidad, que no lleva fecha. La clave sí la lleva cuando el contrato se transforma desde Sumied (LAB9b): los meses de antes van con la de
+// entonces y el mes del cambio, si fue a mitad, no se calcula.
 
 import { calcularBruto, contratosDelMes, type FilaCondicion, type FilaContrato, type FilaPactada } from './bruto.ts'
 import type { FilaConcepto } from './conceptos.ts'
@@ -40,7 +41,9 @@ export interface EntradaPersona {
     baja: string | null; baja_sin_fecha: boolean
     /** De alta este mes en otra empresa de la misma cuenta, por su documento. */
     en_otra_empresa: boolean } & Record<string, unknown>
-  contrato: (FilaContrato & { numero: string; clave: string | null; antiguedad_solo_trabajado: boolean | null }) | null
+  contrato: (FilaContrato & { numero: string; clave: string | null; antiguedad_solo_trabajado: boolean | null
+    /** Solo si el contrato se transformó a mitad de este mes: desde cuándo vale la clave. */
+    clave_desde?: string | null }) | null
   condiciones: CondicionDelMes[]
   /** sueltas: conceptos de la persona que no cuelgan de ningún contrato. */
   salario: { filas: FilaPactada[]; sueltas: number }
@@ -235,6 +238,7 @@ function calcularRecibo(e: EntradaPersona, marco: Marco): Resultado {
   if (actual.tipo_contratacion === 'otra') avisos.push('El tipo de contratación es «otra»: hay que comprobar cómo cotiza.')
   const contrato: Desempleo | null = clase === 'indefinido' || clase === 'temporal' || clase === 'alternancia' ? clase : null
   if (!contrato) motivos.push(clase)
+  if (k.clave_desde) motivos.push(`Su contrato cambió el ${enEspanol(k.clave_desde)}: este mes cotiza en dos tramos y aún no se calcula.`)
   if (k.clave && CON_AYUDA.includes(k.clave)) avisos.push(`El contrato ${k.clave} suele llevar una bonificación y no hay ninguna apuntada.`)
   if (k.clave?.startsWith('3')) avisos.push('Es fijo discontinuo y Sumied no sabe qué días se le ha llamado: aquí va como si hubiera trabajado todos.')
   const parcial = condiciones.some((c) => c.jornada === 'parcial')
