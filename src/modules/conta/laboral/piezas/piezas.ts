@@ -25,7 +25,7 @@ export interface Parte {
   texto: string
   cantidad: number
   /** El tono de su trozo de barra. */
-  tono: 'ok' | 'sol' | 'gris' | 'falta' | 'azul'
+  tono: 'ok' | 'sol' | 'gris' | 'falta' | 'azul' | 'medio' | 'claro' | 'naranja'
 }
 
 /** La cifra grande es la suma de sus partes: así el desglose que se ve cuadra siempre (norma de Julio, 21/12). */
