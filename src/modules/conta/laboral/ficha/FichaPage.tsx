@@ -27,7 +27,7 @@ import { Pendiente } from './Pendiente'
 import { PESTANAS, pestanaDe, type Pestana } from './pestanas'
 import {
   ANTIGUEDAD, CONTRATO, COTIZACION, CUENTAS, DISC145, DOCUMENTO, DOMICILIO, LIMITES, MODELO_145, OTROS, QUIEN_ES, SEPE, TODOS,
-  enPalabras, nombreDe, type Datos, type Fila, type Listas,
+  enPalabras, nombreDe, type Campo, type Datos, type Fila, type Listas,
 } from './campos'
 import '../alta/alta.css'
 import './ficha.css'
@@ -171,7 +171,8 @@ function FichaDe() {
   const navigate = useNavigate()
   const ir = (n: number) => { const v = vecino(n); if (v) navigate(rutaFichaPersona(v.id)) }
 
-  const cambiarContrato = <Boton variante="principal" onClick={() => irA('contrato')} data-prueba="ficha-cambiar-contrato">Cambiar algo del contrato</Boton>
+  // En la propia pestaña no hace falta: cada tarjeta tiene su «Cambiar».
+  const cambiarContrato = pestana === 'contrato' ? undefined : <Boton variante="principal" onClick={() => irA('contrato')} data-prueba="ficha-cambiar-contrato">Cambiar algo del contrato</Boton>
   const fueraDelTodo = !ficha || deOtra || error
   const contenido = fueraDelTodo ? (
     <div className="s-pagina s-ficha" data-prueba="ficha-persona">
@@ -209,7 +210,7 @@ function FichaDe() {
             { id: 'antes', grupo: 'Más acciones', etiqueta: 'Abrir la ficha de antes (dar de baja, vacaciones)', a: fichaDeAntes(ficha.persona.id) },
           ],
         }]} />
-      <BotonPulgar>{cambiarContrato}</BotonPulgar>
+      {cambiarContrato && <BotonPulgar>{cambiarContrato}</BotonPulgar>}
       <Situacion ficha={ficha} empresa={suEmpresa?.nombre ?? null} codigo={codigo} />
       {suEmpresa && empresas.length > 1 && (
         <p className="s-apoyo" data-prueba="ficha-empresa">Empresa: {suEmpresa.nombre}
@@ -236,7 +237,7 @@ function FichaDe() {
           <Irpf ficha={ficha} datos={datos} listas={listas} guardar={guardar} />
           <div ref={setHuecoTitulo} className="s-persona-titulo-acciones" />
           <TiempoPestana ficha={ficha} hueco={huecoTitulo} />
-          {datos?.condicion && <TarjetaHorario horario={datos.condicion.horario as never} puede guardar={guardar} />}
+          {datos?.condicion && <TarjetaHorario horario={datos.condicion.horario as never} puede={!ficha.contrato?.baja} guardar={guardar} />}
           <Pendiente titulo="Bajas, permisos, anticipos y embargos" que="Todo lo que le pase, con sus fechas y su efecto en la nómina." cuando="las incidencias del mes" />
         </div>
       )}
@@ -348,7 +349,7 @@ function ContratoEnVigor({ ficha, irA }: { ficha: Ficha; irA: (p: Pestana) => vo
   const p = ficha.persona, ct = ficha.contrato
   const prueba = ct ? finDePrueba(ct, hoyISO()) : null
   return (
-    <Tarjeta titulo="Contrato en vigor" accion={<button type="button" className="s-persona-enlace" onClick={() => irA('contrato')}>Ver entero</button>}>
+    <Tarjeta titulo={ct?.baja ? 'Último contrato' : 'Contrato en vigor'} accion={<button type="button" className="s-persona-enlace" onClick={() => irA('contrato')}>Ver entero</button>}>
       {!ct ? <p className="s-apoyo">Aún no hay contrato en Sumied.</p> : (
         <>
           <dl className="s-persona-datos">
@@ -372,7 +373,7 @@ function ContratoEnVigor({ ficha, irA }: { ficha: Ficha; irA: (p: Pestana) => vo
 
 /** Notas internas de la persona (employees.notes, las mismas que la ficha de antes). */
 function Notas({ id, puede }: { id: string; puede: boolean }) {
-  const { staff } = useApp()
+  const { staff, refreshStaff } = useApp()
   const emp = staff.find((s) => s.id === id)
   // Lo escrito sin guardar; null = lo guardado.
   const [editado, setTexto] = useState<string | null>(null)
@@ -382,7 +383,7 @@ function Notas({ id, puede }: { id: string; puede: boolean }) {
   const [ocupado, setOcupado] = useState(false)
   const [dicho, setDicho] = useState<{ tono: 'seguro' | 'falta'; texto: string } | null>(null)
   if (!emp) return <Tarjeta titulo="Notas"><p className="s-apoyo">No se encuentra a esta persona en la lista.</p></Tarjeta>
-  if (!puede) return <Tarjeta titulo="Notas"><p className="s-apoyo" data-prueba="ficha-notas">Solo las ve quien gestiona a los trabajadores.</p></Tarjeta>
+  if (!puede) return <Tarjeta titulo="Notas"><p className="s-apoyo" data-prueba="ficha-notas">Aquí las ve y las cambia quien gestiona a los trabajadores.</p></Tarjeta>
   const cambiado = texto !== base
   async function guardarNotas() {
     if (!emp) return
@@ -394,7 +395,9 @@ function Notas({ id, puede }: { id: string; puede: boolean }) {
       if (!data || data.length !== 1) throw new Error('La base no ha guardado las notas: no tienes permiso para cambiarlas.')
       setGuardadas(texto)
       setTexto(null)
-      setDicho({ tono: 'seguro', texto: texto.trim() ? `Notas guardadas (${texto.trim().length} caracteres). Las ve quien gestiona a los trabajadores.` : 'Notas vaciadas.' })
+      // La lista de la aplicación se relee: al volver a la pestaña, o en la ficha de antes, salen las nuevas.
+      await refreshStaff().catch(() => undefined)
+      setDicho({ tono: 'seguro', texto: texto.trim() ? `Notas guardadas (${texto.trim().length} caracteres).` : 'Notas vaciadas.' })
     } catch (e) {
       setDicho({ tono: 'falta', texto: e instanceof Error ? e.message : 'No se han podido guardar las notas.' })
     } finally { setOcupado(false) }
@@ -402,7 +405,7 @@ function Notas({ id, puede }: { id: string; puede: boolean }) {
   return (
     <div className="s-persona-columnas">
       <div className="s-persona-principal">
-        <Tarjeta titulo="Notas" apoyo="Lo que conviene recordar de esta persona: turnos pactados, acuerdos, avisos. No sale en ningún documento.">
+        <Tarjeta titulo="Notas" apoyo="Lo que conviene recordar de esta persona: turnos pactados, acuerdos, avisos. No sale en ningún documento, pero no escribas nada que la persona no deba leer.">
           <form className="ficha-form" onSubmit={(e) => { e.preventDefault(); void guardarNotas() }}>
             <label className="s-campo">
               <span className="s-campo-etiqueta">Notas internas</span>
@@ -423,6 +426,9 @@ function Notas({ id, puede }: { id: string; puede: boolean }) {
 // ─── Contrato y salario (pantalla 2) ────────────────────────────────────────
 
 interface Editar { datos: Datos | null; listas: Listas; guardar: Guardar }
+
+/** De baja, las condiciones (categoría, grupo, jornada…) se ven, pero la base ya no deja cambiarlas. */
+const DE_BAJA = { es: (c: Campo) => c.sec === 'condicion', porque: 'Está de baja: su puesto, su categoría y su jornada ya no se cambian.' }
 
 function ContratoYSalario({ ficha, datos, listas, guardar }: Editar & { ficha: Ficha }) {
   const ct = ficha.contrato, s = ficha.salario, p = ficha.persona
@@ -464,7 +470,7 @@ function ContratoYSalario({ ficha, datos, listas, guardar }: Editar & { ficha: F
           {(() => {
             const filas: [string, string][] = []
             if (prueba && !prueba.superado) filas.push([prueba.fecha, 'Acaba su periodo de prueba'])
-            if (trienio) filas.push([trienio, 'Cumple un trienio de antigüedad: mira lo que le sube su convenio'])
+            if (trienio && !ct.baja) filas.push([trienio, 'Cumple un trienio de antigüedad: mira lo que le sube su convenio'])
             if (ct.hasta && ct.hasta >= hoy) filas.push([ct.hasta, 'Acaba su contrato'])
             filas.sort((a, b) => a[0].localeCompare(b[0]))
             return filas.length === 0 ? <p className="s-apoyo">Nada apuntado.</p> : (
@@ -517,14 +523,21 @@ function ContratoYSalario({ ficha, datos, listas, guardar }: Editar & { ficha: F
   )
 
   // El nombre corriente del contrato que tiene, mejor que el oficial del catálogo.
-  const claves = (listas.catalogos?.claves ?? []).map((x) => (x.codigo === ct.tipo?.codigo && ct.tipo.calle ? { ...x, texto: ct.tipo.calle } : x))
-  const conNombres: Listas = { ...listas, catalogos: listas.catalogos && { ...listas.catalogos, claves } }
+  const vigentes = listas.catalogos?.claves ?? []
+  const suTipo = ct.tipo && (ct.tipo.calle ?? ct.tipo.oficial) ? { codigo: ct.tipo.codigo, texto: (ct.tipo.calle ?? ct.tipo.oficial)! } : null
+  // Un contrato antiguo (401) no está entre los vigentes: se añade para que salga con su nombre.
+  const claves = !suTipo ? vigentes : vigentes.some((x) => x.codigo === suTipo.codigo)
+    ? vigentes.map((x) => (x.codigo === suTipo.codigo && ct.tipo?.calle ? { ...x, texto: suTipo.texto } : x)) : [...vigentes, suTipo]
+  // Lo mismo con una categoría que ya no está en las tablas de hoy del convenio.
+  const categorias = !ct.categoria || !ct.categoria_nombre || listas.categorias.some((x) => x.valor === ct.categoria)
+    ? listas.categorias : [...listas.categorias, { valor: ct.categoria, texto: ct.categoria_nombre }]
+  const conNombres: Listas = { ...listas, categorias, catalogos: listas.catalogos && { ...listas.catalogos, claves } }
   const vacaciones = vacacionesDelConvenio(ct.convenio?.vacaciones)
   return (
     <div className="ficha-columna">
       <div className="ficha-dos">
         <div className="ficha-columna">
-          <TarjetaDatos titulo="Su contrato" prueba="ficha-contrato" campos={ct.baja ? CONTRATO.filter((c) => c.sec === 'contrato') : CONTRATO} datos={datos} listas={conNombres} puede guardar={guardar}>
+          <TarjetaDatos titulo="Su contrato" prueba="ficha-contrato" campos={CONTRATO} fijos={ct.baja ? DE_BAJA : undefined} datos={datos} listas={conNombres} puede guardar={guardar}>
             <p className="ficha-vacio">{[prueba?.texto && `Periodo de ${prueba.texto}`, vacaciones && `Vacaciones: ${vacaciones}, según convenio`].filter(Boolean).join(' · ')}</p>
           </TarjetaDatos>
         </div>

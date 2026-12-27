@@ -44,26 +44,32 @@ function Editable({ titulo, prueba, guardar, puede, vista, edicion, cambios, alA
   )
 }
 
-export function TarjetaDatos({ titulo, prueba, campos, datos, listas, puede, guardar, children }: {
+export function TarjetaDatos({ titulo, prueba, campos, fijos, datos, listas, puede, guardar, children }: {
   titulo: string; prueba: string; campos: Campo[]; datos: Datos; listas: Listas; puede: boolean; guardar: Guardar; children?: ReactNode
+  /** Los que se enseñan pero no se cambian, y por qué. */
+  fijos?: { es: (c: Campo) => boolean; porque: string }
 }) {
   const [casillas, setCasillas] = useState<Record<string, string>>({})
   const clave = (c: Campo) => `${c.sec}.${c.col}`
+  const seCambian = campos.filter((c) => !fijos?.es(c))
+  const ver = (cuales: Campo[]) => (
+    <dl className="ficha-datos">
+      {cuales.map((c) => {
+        const t = textoDe(c, filaDe(datos, c.sec)[c.col], listas)
+        return <div key={clave(c)} data-prueba={c.prueba}><dt>{c.etiqueta}</dt><dd>{t || <span className="ficha-vacio">{c.falta ?? 'Sin poner'}</span>}</dd></div>
+      })}
+    </dl>
+  )
   const poner = (c: Campo, v: string) => setCasillas((x) => ({ ...x, [clave(c)]: v }))
   return (
     <Editable titulo={titulo} prueba={prueba} guardar={guardar} puede={puede} alAbrir={() => setCasillas({})}
-      cambios={() => cambiosDe(campos, datos, casillas)}
+      cambios={() => cambiosDe(seCambian, datos, casillas)}
       vista={<>
-        <dl className="ficha-datos">
-          {campos.map((c) => {
-            const t = textoDe(c, filaDe(datos, c.sec)[c.col], listas)
-            return <div key={clave(c)} data-prueba={c.prueba}><dt>{c.etiqueta}</dt><dd>{t || <span className="ficha-vacio">{c.falta ?? 'Sin poner'}</span>}</dd></div>
-          })}
-        </dl>
+        {ver(campos)}
         {children}
       </>}
-      edicion={<div className="ficha-casillas">
-        {campos.map((c) => {
+      edicion={<><div className="ficha-casillas">
+        {seCambian.map((c) => {
           const v = casillas[clave(c)] ?? casillaDe(c, filaDe(datos, c.sec)[c.col])
           const opciones = c.clase === 'sino' ? [{ valor: 'si', texto: 'Sí' }, { valor: 'no', texto: 'No' }] : c.opciones?.(listas)
           return (
@@ -77,7 +83,9 @@ export function TarjetaDatos({ titulo, prueba, campos, datos, listas, puede, gua
             </Casilla>
           )
         })}
-      </div>}
+      </div>
+      {fijos && <><p className="s-apoyo">{fijos.porque}</p>{ver(campos.filter(fijos.es))}</>}
+      </>}
     />
   )
 }
