@@ -43,7 +43,8 @@ async function leerRecibidas(accountId: string, e: { id: string; nombre: string 
   const filas = d.filas.filter((f) => f.tipo === 'factura' && f.estado === 'para_mirar')
   if (filas.length === 0) return []
   // AUT2 · Un autónomo de libros no aprueba asientos: sus facturas se guardan en su libro, una a una o en bloque, en su pantalla.
-  if (esEstimacion(await leerRegimen(accountId, e.id))) return filas.map((f) => itemDeFactura(e, f, null))
+  // Si no se puede leer el régimen, como siempre: apuntarFactura lo vuelve a mirar antes de hacer un asiento.
+  if (await leerRegimen(accountId, e.id).then(esEstimacion).catch(() => false)) return filas.map((f) => itemDeFactura(e, f, null))
   const extras = await leerExtrasFacturas(accountId, filas.map((f) => f.id)).catch(() => new Map())
   // Sin veredicto, nada va a «Aprobar N»: se ve igual y se mira una a una.
   const veredictos = await leerParaValidar(accountId, e.id, filas, extras, desde, hasta, loComun).catch((x: unknown) => {

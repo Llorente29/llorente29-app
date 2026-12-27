@@ -111,7 +111,7 @@ export default function DocumentosPage() {
   const correos = useLeer(accountId && sinFichero.length ? () => leerCorreosDeLlegadas(accountId, sinFichero) : null, `${accountId}:${sinFichero.join(',')}:correos`)
   // E04 · Desde Inicio, «N facturas pasadas solas a su sociedad»: solo esas, y se dice (regla 7: lo pide el enlace, no lo esconde nadie).
   const soloPasadas = query.get('pasadas') === '1'
-  const soloPapeles = query.get('papeles') === '1'
+  const soloPapeles = query.get('sin-factura') === '1'
   const pasadas = useLeer(soloPasadas && activa ? () => pasadasSolas(activa.id, ayerEnMadrid(hoy)) : null, `${activa?.id}:${hoy}:pasadas:${vuelta}`)
   // S01o · Lo que Sumied apuntó solo (con su porqué) y por qué se quedaron las demás. Si no se puede leer, la lista sale igual y lo dice.
   const solas = useLeer(activa ? () => leerApuntadasSolas(activa.id) : null, `${activa?.id}:${vuelta}:apuntadas-solas`)
@@ -191,7 +191,7 @@ export default function DocumentosPage() {
   if (!activa) return <div className="s-pagina"><p className="s-apoyo">Aún no hay ninguna empresa: da de alta tu empresa y aquí llegan sus facturas.</p></div>
 
   const d = datos.datos
-  // AUT2 · «Papeles sin factura» de un autónomo de libros (?papeles=1): solo lo que aún no es una factura; sus facturas están en la del libro.
+  // AUT2 · «Documentos sin factura» de un autónomo de libros (?sin-factura=1): solo lo que aún no es una factura; sus facturas están en la del libro.
   const todasLasFilas = (d?.filas ?? []).filter((x) => !soloPapeles || x.tipo !== 'factura').map((x) => (correos.datos?.has(x.id) ? { ...x, correo: correos.datos.get(x.id)! } : x))
     .filter((x) => !soloPasadas || (pasadas.datos?.ids.includes(x.id) ?? true))
   // D3 · Con la piel, los filtros de la piel antes (el mes por la fecha de introducción, la operación); sin ella, nada cambia.

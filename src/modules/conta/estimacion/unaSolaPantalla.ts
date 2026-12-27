@@ -6,7 +6,7 @@
 // guardado) lleva a la del libro. Aquí, solo a dónde va cada dirección; puro, sin red.
 //
 // Dos cosas de la lista siguen, porque la del libro no las hace (regla 7: nada se pierde):
-//   · «papeles=1»: lo que llegó y aún no es una factura (un correo sin PDF, un papel sin leer), para aclararlo;
+//   · «sin-factura=1»: lo que llegó y aún no es una factura (un correo sin PDF, un documento sin leer), para aclararlo;
 //   · «corregir=1» en una factura: cambiar lo que Sumied leyó mal, sin cuentas ni asiento.
 
 import { CONTA, rutaConta } from '@/config/navegacion'
@@ -17,7 +17,7 @@ const conConsulta = (q: Record<string, string | null>) => {
 }
 
 /** «Lo que llegó y aún no es una factura», de un autónomo de libros. */
-export const rutaPapelesSueltos = (): string => `${rutaConta(CONTA.rutas.documentos)}?papeles=1&ver=por-aclarar`
+export const rutaPapelesSueltos = (): string => `${rutaConta(CONTA.rutas.documentos)}?sin-factura=1&ver=por-aclarar`
 
 /** Corregir lo leído de una recibida (proveedor, número, fecha e importes) antes de guardarla en el libro. */
 export const rutaCorregirRecibida = (id: string): string => `${rutaConta(CONTA.rutas.revisarFactura, { invoiceId: id })}?corregir=1`
@@ -30,7 +30,7 @@ export function rutaRecibidaDelLibro(id: string, fecha: string | null, hoy: stri
 
 /** La lista de recibidas de un autónomo de libros: a dónde va, o null si se queda (los papeles sueltos). */
 export function destinoDeLaLista(q: URLSearchParams): string | null {
-  if (q.get('papeles') === '1') return null
+  if (q.get('sin-factura') === '1') return null
   const ver = q.get('ver')
   return conConsulta({ ver: ver === 'por-revisar' || ver === 'para-mirar' || ver === 'por-aclarar' ? 'propuestas' : null })
 }

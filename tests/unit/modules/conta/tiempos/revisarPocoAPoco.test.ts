@@ -14,12 +14,14 @@ vi.mock('@/modules/conta/services/esperanService', () => ({ leerEsperan: async (
 vi.mock('@/modules/conta/services/bancosPantallas', () => ({ leerPorConfirmar: async () => [] }))
 vi.mock('@/modules/conta/services/bancosService', () => ({ bancos: {} }))
 vi.mock('@/modules/conta/services/hoyEmpresasService', () => ({ leerHoyEmpresas: async () => null }))
+const regimen = vi.hoisted(() => vi.fn())
+vi.mock('@/modules/conta/services/estimacionService', () => ({ leerRegimen: regimen }))
 import { leerBandeja } from '@/modules/conta/services/bandejaService'
 
 const empresas = Array.from({ length: 12 }, (_, i) => ({ id: `e${String(i).padStart(2, '0')}`, nombre: `Cliente Inventado ${i}` }))
 
 describe('leerBandeja, poco a poco', () => {
-  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); paraValidar.mockReset().mockResolvedValue(new Map()) })
+  beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); paraValidar.mockReset().mockResolvedValue(new Map()); regimen.mockReset().mockResolvedValue('plan_general') })
 
   it('avisa de lo leído, en el orden de los clientes, y al final lo devuelve todo', async () => {
     const pasos: { ids: string[]; faltan: number }[] = []
@@ -39,5 +41,12 @@ describe('leerBandeja, poco a poco', () => {
     expect(comunes.size).toBe(1)
     await leerBandeja('cuenta', empresas, '2026-12-26')
     expect(new Set(paraValidar.mock.calls.map((c) => c[6])).size).toBe(2)
+  })
+  it('AUT2 · las facturas de un autónomo de libros se ven, pero no se ofrecen para aprobar en bloque', async () => {
+    regimen.mockImplementation(async (_: string, id: string) => (id === 'e00' ? 'directa_simplificada' : 'plan_general'))
+    const r = await leerBandeja('cuenta', empresas, '2026-12-26')
+    expect(r[0].items.recibidas).toHaveLength(1)
+    expect(paraValidar.mock.calls.map((c) => c[1])).not.toContain('e00')
+    expect(paraValidar).toHaveBeenCalledTimes(11)
   })
 })
