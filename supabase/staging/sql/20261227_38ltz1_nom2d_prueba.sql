@@ -203,6 +203,10 @@ begin
   perform pg_temp.igual('7 · abril', concat_ws(' ', x ->> 'mes', (select concat_ws(' ', y ->> 'liquido', y ->> 'retencion', jsonb_array_length(y -> 'lineas') > 0) from jsonb_array_elements(x -> 'personas') y where y ->> 'employee_id' = p1::text)), '4 1417.49 12.50 t');
   perform pg_temp.igual('7 · motor', public._nom_motor(), 'nom2d-1');
 
+  -- 7 bis · _nom_personas: la retención confirmada llega al cálculo
+  perform pg_temp.igual('7 · _nom_personas',
+    (select count(*)::text from public._nom_personas(pg_temp.i('a0'), pg_temp.i('c1'), 2026, 5) y where y.employee_id = p1 and y.entrada -> 'retencion' ? 'confirmada'), '1');
+
   -- 8 · Confirmar un mes anterior no toca lo confirmado después, y una confirmación vieja no revive
   delete from public.lab_retencion_confirmada where employee_id = p1;
   r := pg_temp.conf('e1', pg_temp.pide('01', '20', '{}', 6), p_mes => 6);

@@ -1,5 +1,7 @@
 -- NOM2d (base) · LABORAL · lo que le faltaba a la pantalla de nóminas: que una persona confirme el sueldo y la retención, y leer el mes anterior.
--- cambia: _nom_personas, _nom_motor y nom_mes_ver · prueba: supabase/staging/sql/20261227_38ltz1_nom2d_prueba.sql
+-- cambia: _nom_personas · prueba: supabase/staging/sql/20261227_38ltz1_nom2d_prueba.sql
+-- cambia: _nom_motor · prueba: supabase/staging/sql/20261227_38ltz1_nom2d_prueba.sql
+-- cambia: nom_mes_ver · prueba: supabase/staging/sql/20261227_38ltz1_nom2d_prueba.sql
 --
 --   · Añade lab_retencion_confirmada y cuatro funciones (nom_confirmar_ver, nom_confirmar, _nom_sueldo_trozos, _nom_mes_anterior).
 --   · Reemplaza tres funciones, sin cambiar su firma: _nom_personas (la de LAB9b) trae además la retención confirmada; nom_mes_ver (NOM2c), el mes anterior;
