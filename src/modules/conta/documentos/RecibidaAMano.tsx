@@ -21,7 +21,8 @@
 
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { rutaDocumentos, rutaRevisarFactura } from '@/config/navegacion'
+import { CONTA, rutaConta, rutaDocumentos, rutaRevisarFactura } from '@/config/navegacion'
+import { rutaRecibidaDelLibro } from '@/modules/conta/estimacion/unaSolaPantalla'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
@@ -61,7 +62,8 @@ function guardarBorrador(b: BorradorFicha | null): void {
   try { if (b) sessionStorage.setItem(GUARDADO, JSON.stringify(b)); else sessionStorage.removeItem(GUARDADO) } catch { /* sin almacenamiento: no pasa nada */ }
 }
 
-export default function RecibidaAMano() {
+/** `enLibros` (AUT2): de un autónomo de libros. Sin cuenta de gasto, y al guardar se abre en la pantalla del libro. */
+export default function RecibidaAMano({ enLibros = false }: { enLibros?: boolean } = {}) {
   const navegar = useNavigate()
   const movil = useIsMobile()
   const { accountId, userId, userName } = useCuentaConta()
@@ -95,7 +97,7 @@ export default function RecibidaAMano() {
     guardarBorrador(null)
     const idx = (window.history.state as { idx?: number } | null)?.idx ?? 0
     if (idx > 0) navegar(-1)
-    else navegar(rutaDocumentos('por-revisar'))
+    else navegar(enLibros ? rutaConta(CONTA.rutas.estRecibidas) : rutaDocumentos('por-revisar'))
   }
 
   async function guardar(e?: FormEvent) {
@@ -126,7 +128,7 @@ export default function RecibidaAMano() {
       const aviso = [textoGuardada(datos.numero, nombreProveedor), ...ademas,
         ...(no.length ? [`No se ha guardado ${no.join(', ')}: aún no hay dónde en la base.`] : [])].join(' ')
       guardarBorrador(null)
-      navegar(`${rutaRevisarFactura(r.id)}?ver=por-revisar`, { state: { aviso } })
+      navegar(enLibros ? rutaRecibidaDelLibro(r.id, datos.fecha, hoy) : `${rutaRevisarFactura(r.id)}?ver=por-revisar`, { state: { aviso } })
     } catch (x) {
       setFallo(x instanceof Error ? x.message : String(x))
       setGuardando(false)
@@ -167,10 +169,10 @@ export default function RecibidaAMano() {
         errores={{ proveedor: err.proveedor, numero: err.numero, fecha: err.fecha }} />
       <BloqueImportesIva iva={b.iva} retencion={b.retencion} recargo={b.recargo} tipos={listaTipos} totales={totales} pdf={null} fuente="factura"
         alCambiar={poner} cambioDe={sinCambio} deshacer={sinCambio} soloLectura={false} errores={err.importes} />
-      <BloqueGasto gastos={b.gastos} base={totales.base} cuentas={cuentas.datos ?? []} locales={ejeLocal ? locales.datos ?? [] : null} nombreEje={ejeLocal?.nombre ?? 'Local'}
+      {!enLibros && <BloqueGasto gastos={b.gastos} base={totales.base} cuentas={cuentas.datos ?? []} locales={ejeLocal ? locales.datos ?? [] : null} nombreEje={ejeLocal?.nombre ?? 'Local'}
         alCambiar={(g) => poner({ gastos: g })} alDeshacer={sinCambio} tono="normal" soloLectura={false} sinReparto
         elegirLocal={{ comun: LOCAL_COMUN }} errorLocal={err.local}
-        motivo={`Sin cuenta, la de su ficha. «Común» si es de todos: el informe por ${(ejeLocal?.nombre ?? 'local').toLowerCase()} lo reparte.`} />
+        motivo={`Sin cuenta, la de su ficha. «Común» si es de todos: el informe por ${(ejeLocal?.nombre ?? 'local').toLowerCase()} lo reparte.`} />}
       <BloquePago formaPago={b.formaPago} vence={b.vence} estadoPago={b.estadoPago} alCambiar={poner} cambioDe={sinCambio} deshacer={sinCambio}
         motivoVence="Si no lo dices, el de su ficha." pagada={null} soloLectura={false} />
       <div role="status" aria-live="polite">
@@ -195,7 +197,8 @@ export default function RecibidaAMano() {
   return (
     <div className="s-pagina" data-prueba="ficha-recibida" data-origen="a-mano-nueva">
       <EncabezadoPagina titulo="Nueva recibida a mano" migasExtra={[{ etiqueta: 'Nueva recibida a mano' }]}
-        frase="Escrita a mano: la misma ficha que una que entra sola. Se guarda para revisar; después la miras y la apuntas como cualquier otra." />
+        frase={enLibros ? 'Escrita a mano. Al guardarla se abre en «Facturas recibidas», con su grupo propuesto, para guardarla en el libro.'
+          : 'Escrita a mano: la misma ficha que una que entra sola. Se guarda para revisar; después la miras y la apuntas como cualquier otra.'} />
       <Ficha datos={datos} documento={documento} usuario={userId} reglaAnchos />
     </div>
   )
