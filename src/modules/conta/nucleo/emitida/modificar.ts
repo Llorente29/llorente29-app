@@ -331,7 +331,7 @@ export const ROTULO_CAMPO: Record<string, string> = {
 
 // ── Lo que enseña la ficha además: el asiento, el cobro, el saldo y el tipo de operación ─────────────────────────────────
 export type DeLaFicha = {
-  asiento: { concepto: string; serie: number | null; numero: number | null; fecha: string } | null
+  asiento: { concepto: string; serie: number | null; numero: number | null; fecha: string; validado: boolean } | null
   cobro: { cuenta: string; nombre: string } | null
   saldo: number | null
   operacion: string | null
@@ -341,7 +341,7 @@ export type DeLaFicha = {
 
 export async function deLaFicha(accountId: string, f: Emitida, cobros: readonly string[], hoy: string): Promise<DeLaFicha> {
   const [e, cf, lin, ev] = await Promise.all([
-    f.entryId ? tabla('journal_entry').select('concept, series, number, entry_date').eq('account_id', accountId).eq('id', f.entryId).maybeSingle() : Promise.resolve({ data: null, error: null }),
+    f.entryId ? tabla('journal_entry').select('concept, series, number, entry_date, status').eq('account_id', accountId).eq('id', f.entryId).maybeSingle() : Promise.resolve({ data: null, error: null }),
     tabla('customer_fiscal').select('operation_scope, equivalence_surcharge, email').eq('party_id', f.cliente.id).maybeSingle(),
     cobros.length ? tabla('journal_line').select('entry_id, company_account:company_account_id(code, name)').eq('account_id', accountId).in('entry_id', [...cobros]) : Promise.resolve({ data: [], error: null }),
     tabla('customer_invoice_event').select('id', { count: 'exact', head: true }).eq('account_id', accountId).eq('invoice_id', f.id),
@@ -361,7 +361,7 @@ export async function deLaFicha(accountId: string, f: Emitida, cobros: readonly 
   }
   const scope = (fis?.operation_scope as string) ?? 'domestic'
   return {
-    asiento: ent ? { concepto: s(ent.concept), serie: ent.series as number ?? null, numero: ent.number as number ?? null, fecha: s(ent.entry_date) } : null,
+    asiento: ent ? { concepto: s(ent.concept), serie: ent.series as number ?? null, numero: ent.number as number ?? null, fecha: s(ent.entry_date), validado: ent.status === 'validado' } : null,
     cobro: banco ? { cuenta: s(banco.code), nombre: s(banco.name) } : null,
     saldo,
     operacion: fis?.equivalence_surcharge ? 'Recargo de equivalencia' : scope === 'eu' ? 'Entregas intracomunitarias' : scope === 'export' ? 'Exportaciones' : 'Operaciones interiores',

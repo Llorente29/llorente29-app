@@ -229,7 +229,7 @@ test('a 1456 × 816: se contabilizan al subir, se abren, el que espera se arregl
   } catch (e) { await contarPantalla(page, 'Facturas emitidas'); throw e }
   await cargada(page, 'Facturas emitidas con los días del TPV')
   await page.screenshot({ path: `${DIR}/emitidas-dias-tpv-1456.png` })
-  await lista.getByRole('row').filter({ hasText: '5049 a 5096' }).click()
+  await lista.getByRole('row').filter({ hasText: '5049 a 5096' }).dblclick()
   await expect(page.locator('[data-prueba="ficha-dia-tpv"]:visible')).toHaveAttribute('data-estado', 'validado', { timeout: 30_000 })
 
   // 5 · Regla 31: el mismo 13/10 en una empresa gemela, guardado sin contabilizar y validado con «Validar los N listos»,

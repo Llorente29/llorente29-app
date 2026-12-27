@@ -15,12 +15,14 @@
 // validado a mano se cambia mientras el IVA de su trimestre no esté presentado (conta_asiento_modificar, el mismo
 // número). Los que vienen de otro sitio (una factura, el banco, las ventas) se ven aquí y se cambian en su ficha.
 
+import { useLeer } from '@/modules/conta/libros/contexto'
+import { facturaDelAsiento } from '@/modules/conta/services/ventasService'
 import { avisoYaEnErp10 } from '@/modules/conta/erp10/salidaSola'
 import { FranjaErp10 } from '@/modules/conta/nucleo/ficha/FranjaErp10'
 import { useLineaErp10 } from '@/modules/conta/nucleo/ficha/useLineaErp10'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { rutaAsiento, rutaLibroDiario, rutaNuevoAsiento } from '@/config/navegacion'
+import { rutaAsiento, rutaFacturaVenta, rutaLibroDiario, rutaNuevoAsiento } from '@/config/navegacion'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { CrearDesdeBuscador } from '@/modules/conta/plan/CrearDesdeBuscador'
@@ -47,7 +49,7 @@ import { CasillaImporte } from '@/modules/conta/nucleo/piezas/Importe'
 import { formatoImporte as cifra, siguienteEscribible } from '@/modules/conta/nucleo/piezas/logica'
 import { aLineas, apunteVacio, deLineas, lineaVacia, porQueNoSeGraba, problemasDeLaLinea, subirLinea, totalesDe, type ApunteEd } from './asientoGeneral'
 import './asientoGeneral.css'
-import { ArrowLeft, ArrowRight, BookOpen, Ban, Copy, FilePlus2, FileText, Paperclip, Pencil, Plus, Save, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, BookOpen, Ban, Copy, Ellipsis, FilePlus2, FileText, Paperclip, Pencil, Plus, Save, X } from 'lucide-react'
 import { useAnalitica } from '@/modules/conta/marco/nuevo/contexto'
 import { NOMBRE_SERIE } from '@/modules/conta/lib/libro'
 import { useAspectoNuevo } from '@/modules/conta/piel/useAspecto'
@@ -72,7 +74,7 @@ type Aviso = { texto: string; tono: 'bien' | 'ambar' | 'gris'; id?: string }
 const EDICION = ['subcuenta', 'concepto', 'local', 'marca', 'plataforma', 'debe', 'haber'] as const
 type CasillaEd = (typeof EDICION)[number]
 
-export function AsientoGeneral({ entryId }: { entryId?: string }) {
+export function AsientoGeneral({ entryId, alCompleta }: { entryId?: string; alCompleta?: () => void }) {
   const { accountId, cargando, userId, userName } = useCuentaConta()
   const { activa } = useEmpresas()
   const navegar = useNavigate()
@@ -345,6 +347,11 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
   const [anulando, setAnulando] = useState(false)
   // X10f · Si ha salido a ERP10, y lo que se avisa al anular algo que ya está allí.
   const erp10 = useLineaErp10({ accountId, companyId: activa?.id ?? null, entryId: asiento?.id ?? null, validado: asiento?.estado === 'validado', fecha: asiento?.cabecera.fecha ?? null })
+  // V01 · El asiento de una factura emitida no se anula aquí: se corrige desde ella. Ni el que ya es un contraasiento.
+  const deFactura = !!asiento && (asiento.origen === 'customer_invoice' || asiento.origen === 'sales_day')
+  const suFactura = useLeer(accountId && asiento && deFactura ? async () => ({ f: await facturaDelAsiento(accountId, asiento.id) }) : null, `${asiento?.id}:su-factura`)
+  const facturaDe = suFactura.datos?.f && !suFactura.datos.f.cobro ? suFactura.datos.f : null
+  const sePuedeAnular = asiento?.estado === 'validado' && asiento.origen !== 'reversal' && (!deFactura || (!!suFactura.datos && !facturaDe))
   const yaEnErp10 = erp10.datos ? avisoYaEnErp10(erp10.datos) : null
   const [motivo, setMotivo] = useState('')
   async function hacerAnular() {
@@ -632,7 +639,9 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
             <BotonBarra icono={<BookOpen />} etiqueta="Mayor de la cuenta de la línea" tecla={MAYOR_TECLA} texto="Mayor" data-cuenta={cuentaMayor} disabled={!cuentaMayor}
               onClick={(e) => { const b = e.currentTarget; b.focus(); b.dispatchEvent(new KeyboardEvent('keydown', { key: MAYOR_TECLA, bubbles: true })) }} />
             {/* 26/12 · «Anular», a la izquierda: lejos de la acción principal, que está arriba a la derecha. */}
-            {asiento?.estado === 'validado' && <><SeparadorBarra /><BotonBarra icono={<Ban />} etiqueta="Anular el asiento" texto="Anular" onClick={() => setAnulando(true)} /></>}
+            {sePuedeAnular && <><SeparadorBarra /><BotonBarra icono={<Ban />} etiqueta="Anular el asiento" texto="Anular" onClick={() => setAnulando(true)} /></>}
+            {facturaDe && <><SeparadorBarra /><Link className="agp-enlace" to={rutaFacturaVenta(facturaDe.id)} title="Se corrige desde la factura" data-prueba="ir-a-la-factura">Ir a la factura {facturaDe.numero ?? ''}</Link></>}
+            {alCompleta && <><SeparadorBarra /><BotonBarra icono={<Ellipsis />} etiqueta="La ficha completa: corregir, descartar, su contraasiento y su envío" texto="Ficha completa" onClick={() => pedirSalir(alCompleta)} /></>}
           </BarraHerramientas>
           {avisos && (
             <div className="agp-avisos">
@@ -679,7 +688,7 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
         anterior={{ hacer: () => ir(lado.antes), puede: !!lado.antes, titulo: 'El asiento de antes' }}
         siguiente={{ hacer: () => ir(lado.despues), puede: !!lado.despues, titulo: 'El asiento de después' }}
         documento={{ hacer: () => enfocar('.kp-documento-barra button'), hay: !!documento, titulo: documento ? documento.titulo : 'Sin documento' }}
-        extra={asiento?.estado === 'validado' ? <button type="button" className="kp-barra-mas ag-anular" onClick={() => setAnulando(true)}>Anular</button> : undefined}
+        extra={sePuedeAnular ? <button type="button" className="kp-barra-mas ag-anular" onClick={() => setAnulando(true)}>Anular</button> : undefined}
         aviso={<>
           {estado && <span className="kp-aviso" data-tono={estado.tono} role="status" title={estado.texto}>{estado.texto}</span>}
           {aviso && <span className="kp-aviso" data-tono={aviso.tono} role="status" title={aviso.texto}>{aviso.texto}{aviso.id && <> <Link to={rutaAsiento(aviso.id)}>Verlo</Link></>}</span>}

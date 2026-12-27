@@ -136,3 +136,10 @@
   :root[data-piel='nueva'] [data-nucleo-fuera='si'] .agp-cuerpo { overflow-x: auto; }
   :root[data-piel='nueva'] [data-nucleo-fuera='si'] .agp-cuerpo > * { min-width: 890px; }
 }
+/* «Ir a la factura», en la barra: con la medida de los demás botones con texto. */
+:root[data-piel='nueva'] .agp-enlace { display: inline-flex; align-items: center; height: 28px; padding: 0 8px; border-radius: 5px; font-size: 13px; color: var(--pl-marca, inherit); text-decoration: none; white-space: nowrap; }
+:root[data-piel='nueva'] .agp-enlace:hover { background: var(--pl-fondo, #EEF2F6); }
+/* El motivo de anular: la casilla con su alto, sin pisar el rótulo. */
+:root[data-piel='nueva'] .ag-confirmar .kp-casilla { gap: 4px; }
+:root[data-piel='nueva'] .ag-confirmar .kp-casilla-dentro { height: 32px; }
+:root[data-piel='nueva'] .ag-confirmar .kp-casilla-dentro input { width: 100%; height: 100%; box-sizing: border-box; }

@@ -15,6 +15,8 @@
 // La base manda: conta_venta_se_puede_modificar y conta_venta_modificar_emitida comprueban lo mismo y rehacen el asiento con
 // la misma pieza que emitir (_conta_venta_apuntes); aquí se enseña en vivo lo que va a salir.
 
+import { FranjaErp10 } from '@/modules/conta/nucleo/ficha/FranjaErp10'
+import { useLineaErp10 } from '@/modules/conta/nucleo/ficha/useLineaErp10'
 import { useCallback, useEffect, useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertTriangle, ArrowLeft, ArrowRight, CheckCircle2, Copy, ExternalLink, FilePlus2, FileText, History, Info, Lock, Mail, Pencil, Plus, Printer, RotateCcw, Save, Search, Trash2, UserRound, X } from 'lucide-react'
@@ -177,6 +179,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const cobrosIds = se.cobros.map((c) => c.asiento)
   const asientos = useLeer(antes ? () => apuntesDe(accountId, [antes.entryId, ...cobrosIds].filter(Boolean) as string[]) : null, `${accountId}:${facturaId}:${antes ? antes.entryId : '-'}:${cobrosIds.join(',')}:e8-apuntes:${vuelta}`).datos
   const ficha = useLeer(antes && (!esNueva || antes.cliente.id) ? () => deLaFicha(accountId, antes, cobrosIds, hoy) : null, `${accountId}:${facturaId}:${antes ? antes.cliente.id || 'si' : 'no'}:e8-ficha:${vuelta}`).datos
+  // X10f · Si su asiento ha salido a ERP10, o por qué no (solo en empresas conectadas).
+  const erp10 = useLineaErp10({ accountId, companyId: antes?.companyId ?? null, entryId: esNueva ? null : antes?.entryId ?? null, validado: !!ficha?.asiento?.validado, fecha: ficha?.asiento?.fecha ?? null })
   const doc = useLeer(antes && !esNueva ? () => documentoGuardado(accountId, facturaId) : null, `${accountId}:${facturaId}:${antes ? 'si' : 'no'}:e8-doc:${vuelta}`)
   // TXT1 · ¿Se puede corregir solo el texto (aunque ya esté enviada)?
   const texto = useLeer(antes && !esNueva && antes.estado === 'emitida' ? () => sePuedeCorregirTexto(facturaId) : null, `${accountId}:${facturaId}:${antes ? 'si' : 'no'}:txt1:${vuelta}`).datos
@@ -416,6 +420,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
           {esNueva && datosNueva?.borradorId && <button type="button" className="pl-exp-enlace-barra" data-boton="borrar-borrador" onClick={() => setDialogo('borrar')}><Trash2 size={16} aria-hidden="true" />Borrar el borrador</button>}
         </BarraHerramientas>
         {!mod && <BandaPruebas />}
+        {!esNueva && <FranjaErp10 linea={erp10.linea} companyId={antes.companyId} entryId={antes.entryId} fecha={ficha?.asiento?.fecha ?? null} quien={quien} releer={erp10.releer} />}
         {esNueva
           ? <div className="e8-franja" role="status" data-prueba="e8-franja-nueva"><FilePlus2 aria-hidden="true" />{datosNueva?.copiaDe ? 'Factura nueva, copiada' : 'Factura nueva'}: aún no está emitida. El número lo pone su serie al pulsar «Emitir».
               <span className="e8-der">Fecha de hoy · revisa y emite</span></div>
