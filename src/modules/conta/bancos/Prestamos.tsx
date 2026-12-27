@@ -82,7 +82,7 @@ export function Prestamos() {
               <div className="cxpr-cifra">
                 <span>Lo que queda por pagar</span>
                 <strong className="cx-cifra">{euros(r.quedaCent)}</strong>
-                <small>{r.contratos === 1 ? '1 contrato' : `${r.contratos} contratos`}</small>
+                <small>{r.contratos === 1 ? '1 contrato' : `${r.contratos} contratos`}{r.sinImporte > 0 ? ` · ${r.sinImporte} sin cuadro, no ${r.sinImporte === 1 ? 'suma' : 'suman'}` : ''}</small>
               </div>
             </div>
             {cs.length === 0 ? (

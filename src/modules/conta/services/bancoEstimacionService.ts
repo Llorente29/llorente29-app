@@ -22,7 +22,7 @@
 import { mensaje, rpc, tabla } from '@/modules/conta/services/bd'
 import { paginas } from '@/modules/conta/lib/leerTodas'
 import { cent, conSignoDeAbono } from '@/modules/conta/estimacion/libro'
-import { sumarDias, type Accion, type FacturaLibro, type Movimiento, type Propuesta, type Regla, type ReglaDespacho, type Revision } from '@/modules/conta/estimacion/banco'
+import { porRevisar, sumarDias, type Accion, type FacturaLibro, type Movimiento, type Propuesta, type Regla, type ReglaDespacho, type Revision } from '@/modules/conta/estimacion/banco'
 import { remesaDe, type Comision, type FacturaGcMes, type Remesa } from '@/modules/conta/estimacion/remesas'
 
 type Fila = Record<string, unknown>
@@ -163,6 +163,11 @@ export async function leerDiccionarioDelDespacho(accountId: string, companyId: s
     console.warn('[revisar el banco] no se pudo leer el diccionario del despacho', e)
     return []
   }
+}
+
+/** Lo que queda por revisar del banco de un autónomo, de todas sus cuentas y todos los trimestres. */
+export async function contarPorRevisar(companyId: string): Promise<number> {
+  return porRevisar(await rpc<Parameters<typeof porRevisar>[0]>('conta_banco_est_contador', { p_company: companyId, p_desde: '2000-01-01', p_hasta: '2100-12-31' }))
 }
 
 /** Todo lo de la pantalla de un periodo, en una lectura (cada tabla filtrada por cuenta y empresa: regla 9). */

@@ -48,7 +48,7 @@ const FILTROS: { id: Filtro; nombre: string; vale: (e: Estado) => boolean }[] = 
   { id: 'faltan', nombre: 'Falta el justificante', vale: esPendiente },
   { id: 'apuntado', nombre: 'Apuntado, falta el PDF', vale: (e) => e === 'sin_papel' },
   { id: 'casar', nombre: 'Falta casar', vale: (e) => e === 'falta_casar' },
-  { id: 'documento', nombre: 'Factura sin contabilizar', vale: (e) => e === 'documento' },
+  { id: 'documento', nombre: 'Cargo con su factura sin contabilizar', vale: (e) => e === 'documento' },
   { id: 'no_lleva', nombre: 'No lleva factura', vale: (e) => e === 'no_lleva' },
   { id: 'justificado', nombre: 'Tiene su documento', vale: (e) => e === 'justificado' },
 ]

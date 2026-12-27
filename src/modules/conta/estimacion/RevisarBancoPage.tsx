@@ -29,13 +29,14 @@ import { useFeatureGate } from '@/platform/feature-gate/useFeatureGate'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { useLeer, useLeerConservando } from '@/modules/conta/libros/contexto'
 import { leerGrupos } from '@/modules/conta/services/estimacionService'
-import { cambiarRegla, deshacer, guardarRegla, leerBanco, pasar, procesar, quitarPorLaFactura, type DatosBanco, type LineaProcesar } from '@/modules/conta/services/bancoEstimacionService'
+import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
+import { cambiarRegla, contarPorRevisar, deshacer, guardarRegla, leerBanco, pasar, procesar, quitarPorLaFactura, type DatosBanco, type LineaProcesar } from '@/modules/conta/services/bancoEstimacionService'
 import { eur, fechaEs, type Grupo } from './libro'
 import { esEstimacion } from './regimen'
 import { hoyTrimestre, useEstimacion } from './useEstimacion'
 import { SinEstimacion } from './SinEstimacion'
 import {
-  ACCIONES_ABONO, ACCIONES_CARGO, agruparIguales, buscarMovimientos, claveConcepto, claveRegla, comoLoElegido, contar, ordenarIguales, sumaDe, correoPedir, pestanaDe, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
+  ACCIONES_ABONO, ACCIONES_CARGO, agruparIguales, buscarMovimientos, claveConcepto, claveRegla, comoLoElegido, contar, ordenarIguales, sumaDe, correoPedir, pestanaDe, porRevisar, proponer, proveedorDelConcepto, textoAccion, textoCorto, trimestre,
   type Accion, type Iguales, type Marcada, type Movimiento, type Orden, type Pestana, type Revision, type Sugerencia,
 } from './banco'
 import { AprobarPropuesto, BuscarFactura, FichaAprobar, FichaComision, PedirFactura, ResumenProcesar, type Aprobacion } from './PanelesBanco'
@@ -73,7 +74,7 @@ export default function RevisarBancoPage() {
   const [vuelta, setVuelta] = useState(0)
   const [pasada, setPasada] = useState<string | null>(null)
   const pasadaHecha = useRef<string | null>(null)
-  const recargar = () => setVuelta((v) => v + 1)
+  const recargar = () => { setVuelta((v) => v + 1); refrescarCuentasMenu() }
 
   // La pasada (lo seguro y las reglas), una vez por empresa y trimestre al abrir; después se lee.
   const ambito = `${e.companyId}:${desde}`
@@ -93,6 +94,8 @@ export default function RevisarBancoPage() {
     `${ambito}:banco:${listo === ambito ? 'listo' : 'esperando'}:${vuelta}`, `${ambito}:${listo === ambito ? 'listo' : 'esperando'}`)
   const gi = useLeer<Grupo[]>(() => leerGrupos('ingresos'), 'grupos-ingresos')
   const d = r.datos
+  // Lo de todas las cuentas y trimestres: el mismo número que el menú.
+  const total = useLeer<number>(e.companyId && listo === ambito ? () => contarPorRevisar(e.companyId!) : null, `${ambito}:por-revisar:${vuelta}`)
 
   if (e.error) return <div className="au"><div className="au-caja au-error" data-tono="mal" role="alert"><span className="au-ic">!</span><div>{e.error}</div></div></div>
   if (e.datos && !esEstimacion(e.datos.regimen)) return <SinEstimacion que="Revisar el banco" />
@@ -121,7 +124,7 @@ export default function RevisarBancoPage() {
             companyId={e.companyId} empresa={{ codigo: '', nombre: e.empresa?.razonSocial ?? e.empresa?.nombre ?? '' }} quien={e.quien ?? 'una persona del despacho'}
             despacho={despacho} hoy={hoy} trimestreTxt={`${t}T`} anio={String(anio)} actividades={e.datos.actividades} gruposGastos={e.datos.grupos} gruposIngresos={gi.datos ?? []}
             grupoPorDefecto={e.datos.reglas.actividadPorDefecto} pestana={pestana} setPestana={setPestana} pasada={pasada} quitarPasada={() => setPasada(null)}
-            recargar={recargar} navegar={navegar} />
+            recargar={recargar} navegar={navegar} totalPorRevisar={total.datos} />
         )}
       </div>
     </div>
@@ -132,7 +135,7 @@ interface PropsCuerpo {
   d: DatosBanco; cuentaId: string | null; cuentaTexto: string; cuentaNombre: string; companyId: string; empresa: { codigo: string; nombre: string }; quien: string; despacho: string
   hoy: string; trimestreTxt: string; anio: string; actividades: NonNullable<ReturnType<typeof useEstimacion>['datos']>['actividades']; gruposGastos: Grupo[]; gruposIngresos: Grupo[]
   grupoPorDefecto: { id: string; grupoGastos: string | null; grupoIngresos: string | null } | null
-  pestana: Pestana; setPestana: (p: Pestana) => void; pasada: string | null; quitarPasada: () => void; recargar: () => void; navegar: (to: string) => void
+  pestana: Pestana; setPestana: (p: Pestana) => void; pasada: string | null; quitarPasada: () => void; recargar: () => void; navegar: (to: string) => void; totalPorRevisar: number | null
 }
 
 function Cuerpo(p: PropsCuerpo) {
@@ -310,6 +313,11 @@ function Cuerpo(p: PropsCuerpo) {
         <button type="button" className="bn-cont" data-tono="rev" aria-pressed={p.pestana === 'sin-casar' && signo === 'abono'} onClick={() => { p.setPestana('sin-casar'); setSigno(signo === 'abono' ? null : 'abono') }}><span>Abonos sin ingreso</span><b>{cont.abonosSinIngreso.n} <small>· {eur(cont.abonosSinIngreso.importe)} €</small></b></button>
         <div className="bn-regla"><b>Nada entra en el libro ni en el 130 sin que alguien lo apruebe.</b><span>{p.cuentaNombre} · {p.cuentaTexto} · {movs.length} movimientos del {p.trimestreTxt}</span></div>
       </div>
+      {p.totalPorRevisar !== null && (
+        <p className="bn-total" role="status" data-prueba="quedan-por-revisar">
+          Quedan <b>{p.totalPorRevisar}</b> por revisar en total: {porRevisar(cont)} en esta cuenta y trimestre (la suma de los tres de arriba){p.totalPorRevisar > porRevisar(cont) ? ` y ${p.totalPorRevisar - porRevisar(cont)} en otros trimestres o cuentas` : ''}.
+        </p>
+      )}
       <div className="bn-pestanas" role="tablist" aria-label="Revisar el banco">
         {PESTANAS.map((x) => (
           <button key={x.id} type="button" role="tab" aria-selected={p.pestana === x.id} onClick={() => p.setPestana(x.id)}>
