@@ -19,18 +19,14 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, EMPRESA, GESTORIA, NUCLEO } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
-
-// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
-// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
-const ANTERIOR = { aspecto: 'hoy' } as const
+import { irPorElMenu } from '../menuNuevo'
+import { elegirEmpresa, empresaAbierta, elMarco, conNombre } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
 const DIR = 'docs/conta/capturas/k04'
 const GESTORIA_ID = () => enCarril('c0e20000-0000-4000-8000-0000000000e3')
 const factura = (t: number, n: number) => enCarril(`c0e40000-0000-4000-8000-000000000d${t}${n}`)
-const deLaOtra = (t: number) => enCarril(`c0e40000-0000-4000-8000-000000000e${t}1`)
 const PROVEEDOR = (t: number) => (t === 1 ? 'Proveedor de Prueba Ficha Uno, S.L.' : 'Proveedor de Prueba Ficha Dos, S.L.')
 // K11b · Las del emisor que no se conoce, de la semilla K11b (emisor): las de la K04b ya llevan el proveedor que les puso
 // el alta sola de la R14 (21/11). Estas llegan sin proveedor de verdad, como las deja su «Deshacer».
@@ -70,13 +66,13 @@ async function fichaLista(page: Page) {
 
 async function abrirEmpresa(page: Page, nombre: string) {
   await elegirEmpresa(page, new RegExp(`^${nombre}`))
-  await expect(empresaAbierta(page)).toContainText(nombre, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(nombre), { timeout: 30_000 })
 }
 
 async function entrarEnLaGestoria(page: Page): Promise<Sesion> {
-  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
+  const s = await entrarComo(page, NUCLEO.email)
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await abrirEmpresa(page, GESTORIA)
   await abierta(page, 'Inicio')
@@ -92,6 +88,9 @@ async function contar(page: Page, donde: string) {
   console.log(`[K04b ${donde}] ${JSON.stringify(x)}`)
 }
 
+// Un clic que no puede darse falla en 20 s con su motivo, no al acabarse la prueba.
+test.use({ actionTimeout: 20_000 })
+
 for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
   test(`el emisor que no se reconoce a ${ancho} × ${alto}: la franja dice la verdad, «Darlo de alta» y «Es uno que ya tengo»`, async ({ page }, info) => {
     test.skip(info.project.name === 'movil', 'El marco del núcleo es de ordenador')
@@ -101,10 +100,6 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     const s = await entrarEnLaGestoria(page)
     for (const n of [1, 2] as const) await sinDocumento(s, sinProveedor(t, n))
-    if (alto < 800) {
-      const plegar = page.getByRole('button', { name: /Plegar los botones/ })
-      if (await plegar.isVisible()) await plegar.click()
-    }
 
     // ── 1 · El emisor que no se reconoce: la franja, el NIF y el nombre leídos. ──
     await page.goto(`/conta/documentos/recibidas/${sinProveedor(t, 1)}?ver=por-revisar`, { timeout: 30_000 })
@@ -120,7 +115,6 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     // K13r · En la ficha de la 17d la casilla es `.kr-c` (la `.kp-casilla` era la de la K11b); lo que se mira es lo mismo.
     await expect(ficha(page).locator('.kr-c', { has: page.locator('#kf-nif') })).toHaveAttribute('title', 'PDF')
     await expect(ficha(page).locator('[data-comprobacion="nif"]')).toHaveCount(0)
-    await expect(page.getByRole('tab', { name: new RegExp(`^Factura recibida · Emisor Desconocido de Prueba ${t}`) })).toBeVisible()
     const duda = ficha(page).locator('.kf-duda')
     await expect(duda).toContainText('No conozco al que la emite')
     await expect(duda.getByRole('button', { name: 'Darlo de alta' })).toBeFocused({ timeout: 15_000 })
@@ -181,7 +175,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     expect(errores, 'errores de la página').toEqual([])
   })
 
-  test(`las pestañas son de su empresa a ${ancho} × ${alto}: se cambia, se vuelve con lo escrito y se valida en la suya`, async ({ page }, info) => {
+  test(`lo escrito sin guardar a ${ancho} × ${alto}: pregunta al dejarla y al irse a otra pantalla, y se valida en su empresa`, async ({ page }, info) => {
     test.skip(info.project.name === 'movil', 'El marco del núcleo es de ordenador')
     test.setTimeout(300_000)
     const errores: string[] = []
@@ -195,45 +189,33 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await fichaLista(page)
     const escrito = `K04C-${t}-3-B`
     await ficha(page).locator('#kf-numero').fill(escrito)
-    const pestanaFicha = page.locator('[data-pestana-trabajo="ficha:recibida"]')
-    await expect(pestanaFicha).toHaveAttribute('data-cambios', 'si')
     // Esc con cambios sin guardar: pregunta (antes no hacía nada: la ventana se abría y se cerraba con la misma pulsación).
     await ficha(page).locator('#kf-numero').press('Escape')
     const dialogo = page.getByRole('dialog')
-    await expect(dialogo).toContainText('Tienes cambios sin guardar', { timeout: 15_000 })
-    await dialogo.getByRole('button', { name: 'Seguir aquí' }).click()
+    await expect(dialogo).toContainText('¿Salir sin guardar?', { timeout: 15_000 })
+    await dialogo.getByRole('button', { name: 'Seguir editando' }).click()
     await expect(dialogo).toHaveCount(0)
     await expect(ficha(page).locator('#kf-numero')).toHaveValue(escrito)
 
-    // A la otra empresa: la factura no se ve; sale su Inicio, y abajo lo que queda abierto en la gestoría.
-    await abrirEmpresa(page, EMPRESA)
-    await expect(page.getByRole('tab', { name: /^Factura recibida/ })).toHaveCount(0, { timeout: 30_000 })
-    await expect(page).toHaveURL(/\/conta\/inicio/)
-    await abierta(page, 'Inicio de la otra empresa')
-    // La de la gestoría sigue montada, pero escondida: no se ve ninguna ficha.
-    const fichasQueSeVen = page.locator('[data-prueba="ficha-recibida-nucleo"]:visible')
-    await expect(fichasQueSeVen).toHaveCount(0)
-    const abajo = page.locator('[data-prueba="abiertas-en-otra"]')
-    await expect(abajo).toHaveText(/^\d+ pestañas? abiertas? en Gestoría/)
-    // Una recibida de la otra empresa, en su pestaña.
-    await irSinRecargar(page, `/conta/documentos/recibidas/${deLaOtra(t)}?ver=por-revisar`)
-    await fichaLista(page)
-    await expect(ficha(page).locator('#kf-numero')).toHaveValue(`K04E-${t}-1`)
-    await expect(fichasQueSeVen).toHaveCount(1)
-    if (alto >= 800) {
-      await cargada(page, 'la otra empresa, con las de la gestoría abajo')
-      await page.screenshot({ path: `${DIR}/pestanas-de-su-empresa-${ancho}.png` })
-    }
-
-    // Se vuelve a la gestoría desde la línea de abajo: está la primera, con lo escrito.
-    await abajo.click()
-    await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
-    await expect(page).toHaveURL(new RegExp(factura(t, 3)))
-    await fichaLista(page)
+    // Irse a otra pantalla con cambios: pregunta también, y «Seguir editando» deja lo escrito.
+    await irPorElMenu(page, 'facturas', 'recibidas')
+    const salir = page.getByRole('dialog')
+    await expect(salir).toContainText('¿Salir sin guardar?', { timeout: 15_000 })
+    await salir.getByRole('button', { name: 'Seguir editando' }).click()
+    await expect(salir).toHaveCount(0)
+    // Lo mismo con los botones del marco, que no son enlaces: otra empresa y «Buscar todo» (27/12: se iba sin preguntar).
+    await elegirEmpresa(page, new RegExp(`^${EMPRESA}`))
+    await expect(salir).toContainText('¿Salir sin guardar?', { timeout: 15_000 })
+    await salir.getByRole('button', { name: 'Seguir editando' }).click()
+    await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA))
+    await page.keyboard.press('Control+k')
+    const busca = page.getByRole('combobox', { name: 'Qué buscas' })
+    await busca.fill('Mayor')
+    await expect(page.getByRole('option', { name: /Mayor/ }).first()).toBeVisible({ timeout: 15_000 })
+    await busca.press('Enter')
+    await expect(salir).toContainText('¿Salir sin guardar?', { timeout: 15_000 })
+    await salir.getByRole('button', { name: 'Seguir editando' }).click()
     await expect(ficha(page).locator('#kf-numero')).toHaveValue(escrito)
-    await expect(fichasQueSeVen).toHaveCount(1)
-    await expect(pestanaFicha).toHaveAttribute('data-cambios', 'si')
-    await expect(page.locator('[data-prueba="abiertas-en-otra"]')).toHaveText(/^\d+ pestañas? abiertas? en (Ejemplo Núcleo|Empresa de Ejemplo)/)
     // Se valida: su asiento queda en la gestoría.
     await ficha(page).locator('[data-guardar-y-siguiente]').click()
     await expect(page.getByText(/Apuntada y validada/).first()).toBeVisible({ timeout: 60_000 })

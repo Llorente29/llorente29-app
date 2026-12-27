@@ -36,6 +36,7 @@ import { ACEPTA_PAPEL, importeEs, rehacerCuota, rehacerRetencion, type LineaIva 
 import { guardarExpedidaPdf } from '@/modules/conta/services/documentosService'
 import { cambiarCuenta, leerAsiento, localesDeLaCuenta, validar } from '@/modules/conta/services/diarioService'
 import { refrescarCuentasMenu } from '@/modules/conta/marco/useCuentasMenu'
+import { tituloSiSeCorta } from '@/modules/conta/piel/tituloSiSeCorta'
 import { CasillaFecha, Duda, EstadoFicha, NombreDeCuenta } from '../ficha/piezas'
 import { Buscador } from '../ficha/Buscador'
 import { MayorEnElPanel } from '../ficha/MayorEnElPanel'
@@ -443,7 +444,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
     const nombreLocal = (id: string) => registrosLocal.find((r) => r.id === id)?.descripcion ?? ''
     return (
       <FaltaEn.Provider value={faltaEn}>
-      <div className="kf-ficha kf-emitida pl-exp-ficha" ref={raiz} onKeyDown={(e) => { marcarTocada(); alPulsar(e) }} onPointerDown={marcarTocada} data-prueba="ficha-emitida-nucleo" data-modo={modo} data-piel="nueva" aria-busy={cargando || undefined}>
+      <div className="kf-ficha kf-emitida pl-exp-ficha" ref={raiz} onMouseOver={tituloSiSeCorta} onKeyDown={(e) => { marcarTocada(); alPulsar(e) }} onPointerDown={marcarTocada} data-prueba="ficha-emitida-nucleo" data-modo={modo} data-piel="nueva" aria-busy={cargando || undefined}>
         {salida.aviso}
         <Ventana id="ke" titulo={de === 'nueva' ? 'Introducción de facturas expedidas · nueva' : 'Introducción de facturas expedidas'} pestanas={[]} alCerrar={cerrarFicha}>
           <BarraHerramientas etiqueta="La barra"
@@ -482,7 +483,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                 {/* ── La factura: tipo, periodo, serie, documento y fechas; el cliente; el número y el concepto ── */}
                 <fieldset className="pl-exp-campos" disabled={soloLeer} data-solo-lectura={soloLeer ? 'si' : undefined}>
                 <Recuadro nombre="Factura">
-                  <Fila columnas="minmax(112px,0.9fr) 56px minmax(130px,1fr) 78px 90px 92px minmax(0,1.6fr)">
+                  <Fila columnas="minmax(118px,0.6fr) 56px minmax(148px,0.8fr) 78px 90px 92px minmax(0,1fr)">
                     <CampoPl rotulo="Tipo de introducción" para="ke-tipo" gris><input id="ke-tipo" readOnly tabIndex={-1} value="Factura expedida" /></CampoPl>
                     <CampoPl rotulo="Periodo" para="ke-ejercicio" gris title={`Se declara en el ${trimestreDe(b.fecha)}`}><input id="ke-ejercicio" className="pl-codigo" readOnly tabIndex={-1} value={ejercicio} /></CampoPl>
                     <CampoPl rotulo="Serie" para="ke-serie" gris><input id="ke-serie" readOnly tabIndex={-1} value={`${SERIE_EXPEDIDAS} · Facturas expedidas`} /></CampoPl>
@@ -586,7 +587,7 @@ export default function FichaEmitida({ de, hoy: deHoy }: { de: 'nueva' | 'factur
                     const primera = i === 0
                     return (
                       <div role="row" key={i} data-linea={i} style={{ display: 'contents' }}>
-                      <Fila columnas="112px minmax(0,1.2fr) minmax(0,1.4fr) minmax(130px,1fr) minmax(96px,0.6fr) 14px">
+                      <Fila columnas="112px minmax(0,1.4fr) minmax(0,1.4fr) minmax(130px,1fr) minmax(96px,0.6fr) 14px">
                         <CampoPl sitio={primera ? 'c1-1' : undefined} rotulo={primera ? 'Subcuenta ingresos' : ''} para={`kf-venta-${i}`} viene={primera && !soloLeer && !b.ventas[0]?.cuenta && ventaPropuesta ? 'propuesto' : undefined} ambar={!!duda && primera} title={primera ? duda?.texto : undefined}>
                           {modo === 'hecha_sola' ? <input id={`kf-venta-${i}`} className="pl-codigo" readOnly tabIndex={-1} aria-label={`Cuenta de venta ${i + 1}`} value={v.cuenta} data-cuenta={v.cuenta || undefined} />
                             : <Buscador id={`kf-venta-${i}`} lupa etiqueta={`Cuenta de venta ${i + 1}`} cargando={!emp} valor={textoCuenta[i] ?? v.cuenta} cuenta={v.cuenta || null} duda={!!duda && primera}

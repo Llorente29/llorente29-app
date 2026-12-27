@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1868-1",
+  "pr": 1868,
+  "fecha": "2026-12-27T10:43:31Z",
+  "producto": "sumied",
+  "apartado": "Menú",
+  "frase": "pregunta antes de perder lo que has escrito, y vuelven F5, F8 y soltar un fichero en cualquier pantalla.",
+  "ruta": null
+ },
+ {
+  "id": "1868-2",
+  "pr": 1868,
+  "fecha": "2026-12-27T10:43:31Z",
+  "producto": "sumied",
+  "apartado": "Bancos",
+  "frase": "en un portátil se lee entero el concepto del banco, y soltar un extracto lo abre.",
+  "ruta": null
+ },
+ {
+  "id": "1868-3",
+  "pr": 1868,
+  "fecha": "2026-12-27T10:43:31Z",
+  "producto": "sumied",
+  "apartado": "Facturas emitidas",
+  "frase": "la ficha cabe entera en un portátil.",
+  "ruta": null
+ }
+]

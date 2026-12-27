@@ -19,7 +19,7 @@ import { enCarril, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
 import { escribirNorma43 } from '@/modules/conta/lib/norma43'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { elegirEmpresa, empresaAbierta, elMarco, conNombre } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -115,10 +115,10 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     const f = await extracto(s, ancho)
 
     await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-    await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+    await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
     await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
     await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
-    await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+    await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
     await abierta(page, 'Inicio')
     await abrir(page)
 
@@ -252,11 +252,11 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await page.keyboard.press('Escape')
     await expect(lista).toBeHidden()
 
-    // A 1920, la ventana pasa del ancho de una ficha y el concepto se lee más largo; los bancos y el panel, igual.
+    // A 1920, la ventana pasa del ancho de una ficha y el concepto se lee más largo; el panel, igual. Los bancos, a 1366, van arriba.
     if (ancho === 1920 && medidas[1366]) {
       expect(medidas[1920].ventana!, 'a 1920, la lista pasa del ancho de las fichas').toBeGreaterThan(FICHA_MAX)
-      expect(medidas[1920].concepto!, 'a 1920, el concepto bancario se lee más largo').toBeGreaterThan((medidas[1366].concepto ?? 0) + 100)
-      for (const k of ['bancos', 'panel', 'fecha']) expect(Math.abs((medidas[1920][k] ?? 0) - (medidas[1366][k] ?? 0)), `${k} mide lo mismo a 1366 y a 1920`).toBeLessThanOrEqual(1)
+      expect(medidas[1920].concepto!, 'a 1920, el concepto bancario se lee más largo').toBeGreaterThan(medidas[1366].concepto ?? 0)
+      for (const k of ['panel', 'fecha']) expect(Math.abs((medidas[1920][k] ?? 0) - (medidas[1366][k] ?? 0)), `${k} mide lo mismo a 1366 y a 1920`).toBeLessThanOrEqual(1)
     }
     expect(errores).toEqual([])
   })

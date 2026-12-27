@@ -34,7 +34,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react'
 import { Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { rutaBancos } from '@/config/navegacion'
-import { mirarFicheros, tomarFicheros } from '@/modules/conta/puerta/entregas'
+import { dejarFicheros, mirarFicheros, tomarFicheros } from '@/modules/conta/puerta/entregas'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useIsMobile } from '@/shell/useIsMobile'
@@ -149,8 +149,9 @@ function Bancos() {
   const ctx: ContextoBancos | null = useMemo(() => (accountId && activa && datos.datos ? {
     accountId, companyId: activa.id, quien: userName ?? null, movil, hoy, datos: datos.datos, banco, mes,
     elegirBanco: (id: string) => { const p = new URLSearchParams(query); p.set('banco', id); setQuery(p, { replace: true }) },
-    subir: (f?: File) => { if (f) setArchivo(f); navegar(conQuery(rutaBancos('subir'))) },
-    archivo, tomarArchivo: () => { const f = archivo; setArchivo(null); return f },
+    // También en el buzón: con el menú nuevo, ir a «Subir extracto» monta la página otra vez y el estado se perdía.
+    subir: (f?: File) => { if (f) { setArchivo(f); dejarFicheros('bancos', [f]) } navegar(conQuery(rutaBancos('subir'))) },
+    archivo, tomarArchivo: () => { const f = archivo; setArchivo(null); tomarFicheros('bancos'); return f },
     vuelta, recargar: () => setVuelta((v) => v + 1),
   } : null), [accountId, activa, datos.datos, banco, mes, movil, hoy, userName, query, setQuery, navegar, conQuery, archivo, vuelta])
 
