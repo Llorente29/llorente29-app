@@ -12,16 +12,20 @@ import { Check, ChevronDown } from 'lucide-react'
 import { colorDe, inicialesDe, totalDePartes, type Parte } from './piezas'
 import './piezas.css'
 
+const MILES = new Intl.NumberFormat('es-ES', { useGrouping: 'always' })
+
 export interface Pestana { id: string; texto: string; a: string }
 
 /** La pantalla entera: las pestañas de Laboral, la banda y el cuerpo que la pisa. */
-export function PantallaLaboral({ pestanas, actual, titulo, apoyo, sobreTitulo, children, prueba }: {
+export function PantallaLaboral({ pestanas, actual, titulo, apoyo, sobreTitulo, bajoTitulo, children, prueba }: {
   pestanas?: readonly Pestana[]
   actual?: string
   titulo: ReactNode
   apoyo?: ReactNode
   /** Lo que va encima del título (el redondel de «hecho»). */
   sobreTitulo?: ReactNode
+  /** Lo que va en la banda debajo del texto (los pasos). */
+  bajoTitulo?: ReactNode
   children: ReactNode
   prueba?: string
 }) {
@@ -38,6 +42,7 @@ export function PantallaLaboral({ pestanas, actual, titulo, apoyo, sobreTitulo, 
         {sobreTitulo}
         <h1>{titulo}</h1>
         {apoyo && <p>{apoyo}</p>}
+        {bajoTitulo}
       </header>
       <div className="lab-cuerpo">{children}</div>
     </div>
@@ -74,7 +79,7 @@ export function CifraBarra({ texto, partes, elegida, alElegir }: {
   const total = totalDePartes(partes)
   return (
     <div className="lab-cifra">
-      <p className="lab-cifra-total"><b>{total}</b> <span>{texto}</span></p>
+      <p className="lab-cifra-total"><b>{MILES.format(total)}</b> <span>{texto}</span></p>
       <div className="lab-barra" aria-hidden="true">
         {partes.filter((p) => p.cantidad > 0).map((p) => <span key={p.id} data-tono={p.tono} style={{ flexGrow: p.cantidad }} />)}
       </div>
@@ -82,7 +87,7 @@ export function CifraBarra({ texto, partes, elegida, alElegir }: {
         {partes.map((p) => (
           <li key={p.id}>
             <button type="button" aria-pressed={elegida === p.id} disabled={!alElegir} onClick={() => alElegir?.(elegida === p.id ? null : p.id)}>
-              <i data-tono={p.tono} aria-hidden="true" /> {p.texto} <b>{p.cantidad}</b>
+              <i data-tono={p.tono} aria-hidden="true" /> {p.texto} <b>{MILES.format(p.cantidad)}</b>
             </button>
           </li>
         ))}
