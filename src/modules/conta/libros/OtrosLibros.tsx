@@ -34,6 +34,8 @@ import { useImpuestoEmpresa } from '@/modules/conta/hooks/useImpuestoEmpresa'
 
 const ddmm = (f: string) => `${f.slice(8, 10)}/${f.slice(5, 7)}/${f.slice(0, 4)}`
 const c = (n: number) => Math.round(n * 100)
+/** Sin tipo ni base no es una retención: es el pago del modelo o un ajuste de la cuenta. */
+const esPagoOAjuste = (r: { tipoId?: string | null; base: number }) => !r.tipoId && r.base === 0
 
 // ── Bienes de inversión ─────────────────────────────────────────────────────
 
@@ -142,7 +144,7 @@ export function Retenciones() {
   const d = useLeer(() => retenciones(L.accountId, L.companyId, p.desde, p.hasta), `${L.companyId}:${p.desde}:${p.hasta}:${L.vuelta}`)
   const grupos = useMemo(() => {
     const m = new Map<string, { modelo: string; t: string; base: number; importe: number; apuntes: number }>()
-    for (const r of d.datos ?? []) {
+    for (const r of (d.datos ?? []).filter((x) => !esPagoOAjuste(x))) {
       const k = `${r.modelo}·${trimestre(r.fecha)}`
       const g = m.get(k) ?? { modelo: r.modelo, t: trimestre(r.fecha), base: 0, importe: 0, apuntes: 0 }
       g.base = (c(g.base) + c(r.base)) / 100; g.importe = (c(g.importe) + c(r.importe)) / 100; g.apuntes++
@@ -150,14 +152,16 @@ export function Retenciones() {
     }
     return [...m.values()].sort((a, b) => a.modelo.localeCompare(b.modelo) || a.t.localeCompare(b.t))
   }, [d.datos])
+  const retenidas = useMemo(() => (d.datos ?? []).filter((r) => !esPagoOAjuste(r)), [d.datos])
+  const otros = useMemo(() => (d.datos ?? []).filter(esPagoOAjuste), [d.datos])
   const exportar = (como: 'pdf' | 'excel') => {
-    const filas: FilaTabla[] = (d.datos ?? []).map((r) => [ddmm(r.fecha), nombreModelo(r.modelo), r.cuenta, r.concepto, r.base, r.importe])
-    const cab = ['Fecha', 'Modelo', 'Cuenta', 'Concepto', 'Base', 'Retenido']
+    const filas: FilaTabla[] = (d.datos ?? []).map((r) => [ddmm(r.fecha), nombreModelo(r.modelo), r.cuenta, r.concepto, r.base, esPagoOAjuste(r) ? null : r.importe, esPagoOAjuste(r) ? r.importe : null])
+    const cab = ['Fecha', 'Modelo', 'Cuenta', 'Concepto', 'Base', 'Retenido', 'Pagos y ajustes']
     const nombre = `Retenciones ${L.ejercicio.code} ${p.nombre}`
     const ok = como === 'pdf'
       ? pdfTabla(`${nombre}.pdf`, 'Retenciones', `${p.nombre} · ${ddmm(p.desde)} a ${ddmm(p.hasta)}`, cab, filas)
       : excelTabla(`${nombre}.xlsx`, 'Retenciones', cab, filas)
-    const total = (d.datos ?? []).reduce((a, r) => a + c(r.importe), 0) / 100
+    const total = retenidas.reduce((a, r) => a + c(r.importe), 0) / 100
     setHecho(ok ? `Bajado: ${nombre}.${como === 'pdf' ? 'pdf' : 'xlsx'}, ${cuantas(filas.length, 'apunte', 'apuntes')}; retenido ${eurosExactos(total)}.` : `No había nada que bajar: sin retenciones en ${p.nombre === 'Todo el ejercicio' ? L.ejercicio.code : p.nombre}.`)
   }
   const encabezado = (
@@ -179,20 +183,28 @@ export function Retenciones() {
       <p className="cxl-apoyo">Lo retenido a otros (nóminas, profesionales, alquileres) que luego se ingresa con el modelo 111 o el 115. Son retenciones de IRPF, no IVA. Aquí no se presenta nada.</p>
       {!d.datos && <div className="s-lista-cargando" aria-busy="true" aria-label="Cargando las retenciones" />}
       {d.datos && !d.datos.length && <div className="cxl-caja"><Vacio titulo={`Sin retenciones en ${p.nombre === 'Todo el ejercicio' ? L.ejercicio.code : p.nombre}.`} explicacion="Salen aquí los apuntes con retención (alquiler, profesionales, nóminas) en cuanto se validen sus asientos." /></div>}
-      {grupos.length > 0 && (
+      {(grupos.length > 0 || otros.length > 0) && (
         <div className="cxl-caja">
           <table className="cxl-tabla cxl-apilada" aria-label="Retenciones por modelo y trimestre">
             <thead><tr><th>Modelo</th><th>Trimestre</th><th className="cxl-der">Apuntes</th><th className="cxl-der">Base</th><th className="cxl-der">Retenido</th></tr></thead>
             <tbody>{grupos.map((g) => <tr key={`${g.modelo}${g.t}`}><td data-titulo="Modelo">{nombreModelo(g.modelo)}</td><td data-titulo="Trimestre">{g.t}</td><td className="cxl-der" data-titulo="Apuntes">{g.apuntes}</td><td className="cxl-der" data-titulo="Base">{eurosExactos(g.base)}</td><td className="cxl-der" data-titulo="Retenido">{eurosExactos(g.importe)}</td></tr>)}</tbody>
-            <tfoot><tr><td colSpan={2} className="cxl-total">Total</td><td className="cxl-der cxl-total" data-titulo="Apuntes">{d.datos!.length}</td>
+            <tfoot><tr><td colSpan={2} className="cxl-total">Total</td><td className="cxl-der cxl-total" data-titulo="Apuntes">{retenidas.length}</td>
               <td className="cxl-der cxl-total" data-titulo="Base">{eurosExactos(grupos.reduce((a, g) => a + c(g.base), 0) / 100)}</td><td className="cxl-der cxl-total" data-titulo="Retenido">{eurosExactos(grupos.reduce((a, g) => a + c(g.importe), 0) / 100)}</td></tr></tfoot>
           </table>
           <h2 className="cxl-subtitulo cxl-caja-cabeza">Apuntes</h2>
           <table className="cxl-tabla cxl-apilada" aria-label="Apuntes con retención">
             <thead><tr><th>Fecha</th><th>Modelo</th><th>Concepto</th><th className="cxl-der">Base</th><th className="cxl-der">Retenido</th></tr></thead>
-            <tbody>{d.datos!.map((r, i) => <tr key={`${r.entryId}${i}`}><td><Link to={rutaAsiento(r.entryId)}>{ddmm(r.fecha)}</Link></td><td data-titulo="Modelo">{nombreModelo(r.modelo)}</td>
+            <tbody>{retenidas.map((r, i) => <tr key={`${r.entryId}${i}`}><td><Link to={rutaAsiento(r.entryId)}>{ddmm(r.fecha)}</Link></td><td data-titulo="Modelo">{nombreModelo(r.modelo)}</td>
               <td>{r.terceroId ? <Link to={rutaFichaTercero(r.terceroId)}>{r.concepto}</Link> : r.concepto}</td><td className="cxl-der" data-titulo="Base">{eurosExactos(r.base)}</td><td className="cxl-der" data-titulo="Retenido">{eurosExactos(r.importe)}</td></tr>)}</tbody>
           </table>
+          {otros.length > 0 && (<>
+            <h2 className="cxl-subtitulo cxl-caja-cabeza">Pagos y ajustes · {eurosExactos(otros.reduce((a, r) => a + c(r.importe), 0) / 100)}</h2>
+            <p className="cxl-pie">Apuntes de estas cuentas sin base de retención: el pago del modelo y los ajustes. No son retenciones y no entran en el total de arriba.</p>
+            <table className="cxl-tabla cxl-apilada" aria-label="Pagos y ajustes de retenciones">
+              <thead><tr><th>Fecha</th><th>Modelo</th><th>Concepto</th><th className="cxl-der">Importe</th></tr></thead>
+              <tbody>{otros.map((r, i) => <tr key={`${r.entryId}${i}`}><td><Link to={rutaAsiento(r.entryId)}>{ddmm(r.fecha)}</Link></td><td data-titulo="Modelo">{nombreModelo(r.modelo)}</td><td>{r.concepto}</td><td className="cxl-der" data-titulo="Importe">{eurosExactos(r.importe)}</td></tr>)}</tbody>
+            </table>
+          </>)}
         </div>
       )}
     </section>
@@ -223,7 +235,7 @@ export function Suplidos() {
       {!d.datos && <div className="s-lista-cargando" aria-busy="true" aria-label="Cargando los suplidos" />}
       {d.datos && !d.datos.cuentas.length && <div className="cxl-caja"><Vacio titulo="No hay cuentas de suplidos." explicacion="Se marcan en la ficha del tercero (su cuenta de «suplidos») o en el plan contable." accion={<Link to={rutaPlan()} className="cx-boton-sec">Ir al plan</Link>} /></div>}
       {d.datos && d.datos.cuentas.length > 0 && (
-        <p className="cxl-apoyo" role="status" data-prueba="suplidos-total">Saldo de suplidos (debe − haber): <strong>{eurosExactos(d.datos.cuentas.reduce((a, cu) => a + c(extracto(d.datos!.ms.filter((m) => m.cuenta === cu.code), { desde: L.ejercicio.inicio, hasta: L.ejercicio.fin }).final), 0) / 100)}</strong>, la suma del saldo de {cuantas(d.datos.cuentas.length, 'la cuenta de abajo', 'las cuentas de abajo')}.</p>
+        <p className="cxl-apoyo" role="status" data-prueba="suplidos-total">Saldo de suplidos (debe − haber): <strong>{eurosExactos(d.datos.cuentas.reduce((a, cu) => a + c(extracto(d.datos!.ms.filter((m) => m.cuenta === cu.code), { desde: L.ejercicio.inicio, hasta: L.ejercicio.fin }).final), 0) / 100)}</strong>, la suma de {cuantas(d.datos.cuentas.length, 'cuenta', 'cuentas')} de abajo.</p>
       )}
       {d.datos?.cuentas.map((cu) => {
         const x = extracto(d.datos!.ms.filter((m) => m.cuenta === cu.code), { desde: L.ejercicio.inicio, hasta: L.ejercicio.fin })
