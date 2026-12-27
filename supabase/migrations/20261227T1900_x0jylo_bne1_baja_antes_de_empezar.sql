@@ -4,10 +4,11 @@
 -- BNE1 · Dar de baja una cuota que todavía no ha empezado. En «Frente a GoCardless», «Dar de baja desde enero de 2027» pone el último mes cobrado
 -- en diciembre; si la cuota empieza en enero, la función decía «La baja no puede ser antes del alta» y no había forma de quitarla desde la pantalla
 -- (pasó con una de QBO, CLQ1, y pararía la aprobación de enero de Anny el 29/12, que exige lo mismo que hay en GoCardless).
---   · Si el último mes cobrado es justo el de antes de que empiece, y su primer mes aún no ha llegado, la cuota no se cobra nunca: se quita.
+--   · Solo una cuota que viene de GoCardless (con su suscripción): si el último mes cobrado es justo el de antes de que empiece, y su primer mes aún
+--     no ha llegado, la cuota no se cobra nunca: se quita.
 --     Queda entera en conta_gestoria_cambio («borrado»), con quién la quitó, y el candado de las cuotas aprobadas sigue mirando quién puede.
 --   · Si GoCardless la sigue cobrando, no se quita: la lectura de la noche la volvería a crear.
---   · Todo lo demás, igual que antes, con los mismos textos.
+--   · Todo lo demás (también lo que piden el portal y la pestaña de Bitrix24 sobre una cuota sin suscripción), igual que antes, con los mismos textos.
 -- No cambia el importe de ninguna cuota. No toca GoCardless, cobros, recibos ni facturas; nada va a clientes.
 -- Vuelta atrás: supabase/vuelta-atras/20261227T1900_x0jylo_bne1_baja_antes_de_empezar.down.sql
 create or replace function public.conta_gestoria_baja_linea(p_linea uuid, p_mes date)
@@ -18,7 +19,7 @@ begin
   if v_l.id is null then raise exception 'Esa línea no existe.' using errcode = 'P0002'; end if;
   perform public._conta_gestoria_puede(v_l.company_id);
   if v_mes is null then raise exception 'Di desde qué mes es la baja.' using errcode = '22023'; end if;
-  v_no_empieza := v_l.tipo = 'cuota' and v_mes = (v_l.desde - interval '1 month')::date
+  v_no_empieza := v_l.tipo = 'cuota' and v_l.suscripcion_gc_id is not null and v_mes = (v_l.desde - interval '1 month')::date
               and v_l.desde > date_trunc('month', now() at time zone 'Europe/Madrid')::date;
   if v_mes < v_l.desde and not v_no_empieza then
     raise exception 'La baja no puede ser antes del alta (%).', public._conta_gestoria_mes(v_l.desde) using errcode = '22023';

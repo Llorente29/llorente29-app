@@ -23,7 +23,7 @@ begin
   insert into public.conta_gc_suscripcion (company_id, gc_id, account_id, gc_cliente_id, nombre, importe, estado) values
     (e, 'SBBNE1A', v_acc, 'CUBNE1', 'A', 24.20, 'active'), (e, 'SBBNE1B', v_acc, 'CUBNE1', 'B', 24.20, 'cancelled');
   insert into _b values ('empresa', e), ('cliente', p);
-  for x in select * from (values ('nueva', que_viene, 'SBBNE1A'), ('aprobada', que_viene, 'SBBNE1B'), ('dos_meses', (este + interval '2 months')::date, null::text),
+  for x in select * from (values ('nueva', que_viene, 'SBBNE1A'), ('aprobada', que_viene, 'SBBNE1B'), ('dos_meses', (este + interval '2 months')::date, 'SBBNE1B'), ('sin_gc', que_viene, null::text),
                                  ('este_mes', este, null), ('vieja', (este - interval '6 months')::date, null)) t(clave, desde, sb) loop
     insert into public.conta_linea (account_id, company_id, party_id, servicio_id, tipo, origen, periodo, desde, importe_propio, suscripcion_gc_id, detalle, created_by_name)
     values (v_acc, e, p, s, 'cuota', 'gocardless', 'mes', x.desde, 24.20, x.sb, x.clave, 'GoCardless') returning id into l;
@@ -68,13 +68,14 @@ end $$;
 set local role authenticated;
 do $$ begin
   if pg_temp.baja('dos_meses', 0) not like 'ERROR 22023 La baja no puede ser antes del alta%' then raise exception 'PRUEBA bne1 · 3: dos meses antes, deja.'; end if;
+  if pg_temp.baja('sin_gc', 0) not like 'ERROR 22023 La baja no puede ser antes del alta%' then raise exception 'PRUEBA bne1 · 3: sin suscripción de GoCardless, la quita.'; end if;
   if pg_temp.baja('este_mes', -1) not like 'ERROR 22023 La baja no puede ser antes del alta%' then raise exception 'PRUEBA bne1 · 3: una que ya ha empezado, la quita.'; end if;
   if pg_temp.baja('vieja', 0) not like 'Baja de vieja en servicio bne1 de Cliente BNE1: % se cobra entero y ya no se cobra desde %.' then raise exception 'PRUEBA bne1 · 3: la baja normal cambia.'; end if;
 end $$;
 reset role;
 do $$ begin
   if (select hasta from public.conta_linea where id = (select v from _b where clave = 'vieja')) <> date_trunc('month', now() at time zone 'Europe/Madrid')::date
-     or (select count(*) from public.conta_linea where company_id = (select v from _b where clave = 'empresa')) <> 4 then raise exception 'PRUEBA bne1 · 3: las demás no quedan como deben.'; end if;
+     or (select count(*) from public.conta_linea where company_id = (select v from _b where clave = 'empresa')) <> 5 then raise exception 'PRUEBA bne1 · 3: las demás no quedan como deben.'; end if;
   raise notice 'PRUEBA bne1 · 3: las demás bajas, igual que antes.';
 end $$;
 
@@ -106,4 +107,8 @@ do $$ begin
   if pg_temp.baja('dos_meses', 1) not like 'ERROR 22023 La baja no puede ser antes del alta%' then raise exception 'PRUEBA bne1 · 5: la vuelta atrás no la deja como estaba.'; end if;
 end $$;
 reset role;
+do $$ begin
+  if pg_get_functiondef('public.conta_gestoria_baja_linea(uuid,date)'::regprocedure) like '%v_no_empieza%' then raise exception 'PRUEBA bne1 · 5: la función nueva sigue.'; end if;
+  raise notice 'PRUEBA bne1 · 5: la vuelta atrás deja la función de antes.';
+end $$;
 rollback;
