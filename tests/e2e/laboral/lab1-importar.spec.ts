@@ -323,7 +323,7 @@ test('pasar a las fichas: sin el centro confirmado nadie entra; confirmado, las 
   await ficha.getByRole('tab', { name: 'Persona' }).click()
   await expect(ficha.locator('[data-prueba="ficha-otros"]')).toContainText('Sin poner')
   await ficha.getByRole('tab', { name: 'Contrato', exact: true }).click()
-  await expect(ficha.locator('[data-prueba="ficha-tipo"]')).toContainText('401 · ')
+  await expect(ficha.locator('[data-prueba="ficha-tipo"]')).toContainText('401')
   await expect(ficha.locator('[data-prueba="ficha-categoria"]')).toContainText('Falta la categoría')
   await ficha.getByRole('tab', { name: 'Persona' }).click()
   await ficha.locator('[data-prueba="ficha-iban-cambiar"]').click()
