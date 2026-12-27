@@ -14,12 +14,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
-import { loQueSeCorta } from './nadaCortado'
-import { elegirEmpresa } from '../empresa'
-
-// D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
-// ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
-const ANTERIOR = { aspecto: 'hoy' } as const
+import { elegirEmpresa, elMarco } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -59,7 +54,7 @@ test('guarda lo mismo: la misma emitida por Facturación y por la ficha nueva de
   const errores: string[] = []
   page.on('pageerror', (e) => errores.push(`${page.url()}: ${e.message}`))
   await page.setViewportSize({ width: 1456, height: 816 })
-  const s = await entrarComo(page, NUCLEO.email, ANTERIOR)
+  const s = await entrarComo(page, NUCLEO.email)
 
   // ── Por Facturación: guardar y emitir (lo que hace su «Emitir»), con la base 200,00 al 21 % a la 70000000. ──
   const [tipo] = await pedir<{ id: string }[]>(s, 'tax_rate?select=id&tax_system=eq.iva&is_system=eq.true&treatment=eq.taxed&rate=eq.21&valid_to=is.null&limit=1')
@@ -76,7 +71,7 @@ test('guarda lo mismo: la misma emitida por Facturación y por la ficha nueva de
 
   // ── Por la ficha nueva: la misma, escrita a mano (el número, el de la factura). Sin cobro: Facturación no lo apunta al emitir. ──
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
   await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
   await abierta(page, 'Inicio')
@@ -105,19 +100,16 @@ test('guarda lo mismo: la misma emitida por Facturación y por la ficha nueva de
   expect(deLaFicha.apuntes).toEqual([['47700021', 0, 42], ['70000000', 0, 200], ['cliente', 242, 0]])
   expect(deLaFicha.libro).toEqual([{ book: 'issued', invoice_type: 'F1', tax_base: 200, tax_rate: 21, tax_amount: 42, total: 242, counterpart_tax_id: 'B00000729', counterpart_name: NOMBRE }])
 
-  // ── La de Facturación, en la ficha nueva: «Hecha por Sumied», con su asiento. ──
+  // ── La de Facturación, en su ficha: contabilizada, con su total y su asiento, y pendiente de cobrar. ──
   await page.goto(`/conta/ventas/facturas/${g.id}`, { timeout: 30_000 })
-  await expect(ficha(page)).toBeVisible({ timeout: 30_000 })
-  await expect(ficha(page).locator('.kf-estado')).toContainText('Hecha por Sumied.', { timeout: 30_000 })
-  await expect(ficha(page).locator('#kf-numero')).toHaveValue(em.numero)
-  // Sin ningún cobro apuntado: vacío, pendiente de cobrar (nunca el banco de su ficha).
-  await expect(ficha(page).locator('#kf-cobro')).toHaveValue('')
-  const nombreCobro = ficha(page).getByRole('textbox', { name: 'Nombre de la cuenta del cobro' })
-  await expect(nombreCobro).toHaveValue('')
-  await expect(nombreCobro).toHaveAttribute('placeholder', 'Pendiente de cobrar')
+  const hecha = page.locator('.k-zona[data-activa="si"]')
+  await expect(hecha.getByRole('heading', { name: `Factura emitida ${em.numero}` })).toBeVisible({ timeout: 30_000 })
+  await expect(hecha.getByText('Contabilizada', { exact: true })).toBeVisible()
+  await expect(hecha.getByText('Ninguno: pendiente de cobrar')).toBeVisible({ timeout: 30_000 })
+  // El total, entero dentro de la columna de la ficha (a 1456 se salía por la derecha).
+  const cabe = await hecha.locator('.e8-izq').evaluate((el) => el.scrollWidth - el.clientWidth)
+  expect(cabe, 'la ficha no se sale por la derecha').toBeLessThanOrEqual(1)
   await cargada(page, 'la hecha sola')
-  // A 1456 no se corta nada: el concepto largo de Facturación cabe en su fila.
-  expect(await loQueSeCorta(page, '[data-prueba="ficha-emitida-nucleo"]'), 'lo que se corta en la hecha sola').toEqual([])
   await page.screenshot({ path: `${DIR}/hecha-sola-1456.png` })
 
   expect(errores, 'errores de la página').toEqual([])
