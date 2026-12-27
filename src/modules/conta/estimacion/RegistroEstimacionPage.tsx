@@ -74,7 +74,7 @@ export default function RegistroEstimacionPage({ tipo }: { tipo: TipoRegistro })
 
   const rec = tipo === 'compras'
   return (
-    <div className="au" data-prueba={`registro-${tipo}`}>
+    <div className="au" data-llena="si" data-prueba={`registro-${tipo}`}>
       <section className="au-ventana" aria-label={TITULO[tipo]}>
         <header className="au-cab au-libro-cab">
           <h1>{TITULO[tipo]}</h1>

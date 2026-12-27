@@ -53,7 +53,7 @@ export default function ListadoEstimacionPage({ tipo }: { tipo: TipoListado }) {
   }
 
   return (
-    <div className="au" data-prueba={`listado-${tipo}`}>
+    <div className="au" data-llena="si" data-prueba={`listado-${tipo}`}>
       <section className="au-ventana" aria-label={TITULO[tipo]}>
         <header className="au-cab au-libro-cab">
           <h1>{TITULO[tipo]}</h1>

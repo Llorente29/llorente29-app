@@ -102,7 +102,7 @@ export default function RevisarBancoPage() {
 
   const cuenta = d?.cuentas.find((c) => c.id === cuentaId) ?? d?.cuentas[0] ?? null
   return (
-    <div className="au au-in bn">
+    <div className="au au-in bn" data-llena="si">
       <div className="au-ventana">
         <div className="au-cab bn-cab">
           <h1>Revisar el banco</h1>

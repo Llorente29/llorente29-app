@@ -22,6 +22,7 @@
 import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { elMarco } from '../empresa'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
 
@@ -144,9 +145,8 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   // medir nada: si no está, falla diciendo «marco equivocado», no «3 filas». Sin el núcleo se pinta el marco de siempre (la
   // barra de Folvy), y ahí no se miden filas.
   const marcoDeSumied = async (donde: string) => {
-    const cinta = page.getByRole('tablist', { name: 'La cinta' })
-    const esta = await cinta.waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
-    expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (sin la cinta de arriba; ¿la barra de Folvy?). No se mide la ficha ni las filas.`).toBe(true)
+    const esta = await elMarco(page).waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
+    expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (¿la barra de Folvy?). No se mide la ficha ni las filas.`).toBe(true)
     await expect(rec.getByLabel('Ficha de la factura'), `marco equivocado en ${donde}: la pantalla no está dentro de la ventana de Sumied`).toBeVisible()
   }
   // Lo medido en cada captura, para el informe (no para la prueba): ficha entera y filas a la vista.

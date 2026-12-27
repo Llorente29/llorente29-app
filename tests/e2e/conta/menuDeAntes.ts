@@ -107,15 +107,6 @@ const MIRAN_EL_MARCO: readonly string[] = [
   'x28/bancos-de-hoy.spec.ts',
 ]
 
-/** Miden el sitio que dejaba el marco de antes: el menú nuevo ocupa la izquierda y a 1366 y 1440 cabe menos. */
-const MIDEN_EL_ANCHO: readonly string[] = [
-  'bp1/barra-partida.spec.ts',
-  'e9b/recibos.spec.ts',
-  'grp1/varios-grupos.spec.ts',
-  'k06/pago.spec.ts',
-  'rec1/recibidas.spec.ts',
-]
-
 /** Estaban en rojo en main antes de pasar las demás (la entera de la noche del 26/12): primero se arreglan, y después se pasan. */
 const YA_EN_ROJO: readonly string[] = [
   'b01/agregador.spec.ts',
@@ -144,4 +135,4 @@ const YA_EN_ROJO: readonly string[] = [
   'x39/libro-de-ingresos.spec.ts',
 ]
 
-export const CON_EL_MENU_DE_ANTES: ReadonlySet<string> = new Set([...MIRAN_EL_MARCO, ...MIDEN_EL_ANCHO, ...YA_EN_ROJO])
+export const CON_EL_MENU_DE_ANTES: ReadonlySet<string> = new Set([...MIRAN_EL_MARCO, ...YA_EN_ROJO])

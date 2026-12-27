@@ -195,3 +195,13 @@
   [data-nucleo-fuera='si'] .e8-izq { overflow-x: auto; overflow-y: visible; padding-inline: 4px; }
   [data-nucleo-fuera='si'] .e8-der-panel { min-height: 420px; border-left: 0; border-top: 1px solid var(--pl-linea, #E3E8EE); }
 }
+/* 27/12 · En un portátil (con el menú a la izquierda), el documento baja a 300 px y las casillas de la ficha se estrechan (Fila,
+   `estrechas`): el total de la factura se salía por la derecha. */
+.e8-izq { container: ficha-piel / inline-size; }
+@media (min-width: 1241px) and (max-width: 1500px) { .e8-cuerpo { grid-template-columns: minmax(0, 1fr) 300px; } }
+@container ficha-piel (max-width: 880px) {
+  .e8-ficha .e8-candado { width: 15px; }
+  .e8-ficha span[data-e8='fijo'] input:not([type='checkbox']):not([type='file']) { padding-right: 0; }
+  .e8-total { padding: 4px 7px; }
+  .e8-total b { font-size: 15px; }
+}

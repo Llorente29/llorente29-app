@@ -17,6 +17,7 @@
 import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { elMarco } from '../empresa'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
 
@@ -125,9 +126,8 @@ test('GRP1 · una factura repartida en varios grupos: el «+», sus líneas, «V
   })
   // El marco de Sumied (el de la pantalla aprobada): la prueba lo pone y lo comprueba antes de medir; si no está, «marco equivocado».
   const marcoDeSumied = async (donde: string) => {
-    const cinta = page.getByRole('tablist', { name: 'La cinta' })
-    const esta = await cinta.waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
-    expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (sin la cinta de arriba; ¿la barra de Folvy?). No se mide la ficha ni las filas.`).toBe(true)
+    const esta = await elMarco(page).waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
+    expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (¿la barra de Folvy?). No se mide la ficha ni las filas.`).toBe(true)
     await expect(rec.getByLabel('Ficha de la factura'), `marco equivocado en ${donde}: la pantalla no está dentro de la ventana de Sumied`).toBeVisible()
   }
   const medir = async (que: string) => info.annotations.push({ type: 'medida', description: `${que}: ficha entera ${await fichaEntera() ? 'sí' : 'no'}, filas a la vista ${await aLaVista()}` })
