@@ -4,11 +4,10 @@
 // Lo traído de Cegid no se usa hasta que alguien del despacho dice que está bien.
 
 import { useState } from 'react'
-import { Check, ChevronLeft } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { eurosExactos, fechaLarga } from '@/modules/conta/lib/formato'
-import { Boton } from '@/modules/conta/diseno'
-import { Avatar, Caja, PantallaLaboral, type Pestana } from '@/modules/conta/laboral/piezas/Piezas'
-import { DePrueba, Dicho, type Aviso } from './comun'
+import { Boton, Chip, Tarjeta } from '@/modules/conta/diseno'
+import { Atras, DePrueba, Dicho, Pagina, Progreso, type Aviso } from './comun'
 import {
   actividadDe, cuentaDeDatos, cuentas, deDondeLaRetencion, dudaDeSueldo, leerNumero, loQueSeManda, nombreMes, retencionPendiente,
   retencionPropuesta, sinDudas, sueldoAlMes, sueldoPendiente, versionCnae, type Mes, type PorConfirmar, type VistaConfirmar,
@@ -18,8 +17,8 @@ interface Edicion { quien: string; importes: Record<string, string>; base: strin
 const clave = (p: PorConfirmar) => `${p.employee_id}:${p.contrato_id}`
 const coma = (t: string) => t.replace('.', ',')
 
-export default function ConfirmarVista({ pestanas, mes, datos, oficial, ocupado, aviso, puede, volver, confirmar, actividad }: {
-  pestanas: Pestana[]; mes: Mes; datos: VistaConfirmar; oficial: boolean; ocupado: boolean; aviso: Aviso | null; puede: boolean
+export default function ConfirmarVista({ mes, datos, oficial, ocupado, aviso, puede, volver, confirmar, actividad }: {
+  mes: Mes; datos: VistaConfirmar; oficial: boolean; ocupado: boolean; aviso: Aviso | null; puede: boolean
   volver: () => void
   confirmar: (personas: ReturnType<typeof loQueSeManda>[], texto: string) => Promise<boolean>
   actividad: (cuenta: string, codigo: string) => void
@@ -51,26 +50,22 @@ export default function ConfirmarVista({ pestanas, mes, datos, oficial, ocupado,
   }
 
   return (
-    <PantallaLaboral pestanas={pestanas} actual="nominas" prueba="laboral-confirmar"
-      sobreTitulo={<button type="button" className="lab-nom-atras" onClick={volver} data-prueba="nom-volver"><ChevronLeft size={18} aria-hidden="true" />Las nóminas de {nombreMes(mes)}</button>}
-      titulo={n.pendientes ? <>Confirma <b>con qué se calcula</b></> : <>Ya está <b>todo confirmado</b></>}
-      apoyo="Sumied trajo de Cegid lo último que cobró cada uno. Antes de calcular con ello, alguien del despacho dice que está bien.">
+    <Pagina prueba="laboral-confirmar" secundarios={<Atras volver={volver} texto={`Las nóminas de ${nombreMes(mes)}`} />}
+      titulo={n.pendientes ? 'Confirmar con qué se calcula' : 'Todo confirmado'}
+      frase={`${n.pendientes ? `Faltan ${n.pendientes} de ${n.total} datos por confirmar` : `Los ${n.total} datos están confirmados`}. Sumied trajo de Cegid lo último que cobró cada uno: antes de calcular con ello, alguien del despacho dice que está bien.`}>
       <DePrueba oficial={oficial} />
-      <Caja etiqueta="Lo que falta">
-        <p className="lab-cifra-total" data-prueba="nom-pendientes"><b>{n.pendientes}</b> <span>{n.pendientes === 1 ? 'dato por confirmar' : 'datos por confirmar'}, de {n.total}: {n.cuentas} de actividad, {n.contratos} {n.contratos === 1 ? 'sueldo' : 'sueldos'} y {n.contratos} {n.contratos === 1 ? 'retención' : 'retenciones'}</span></p>
-        <div className="lab-barra" aria-hidden="true">
-          {hechos > 0 && <span data-tono="ok" style={{ flexGrow: hechos }} />}
-          {n.pendientes > 0 && <span data-tono="sol" style={{ flexGrow: n.pendientes }} />}
-        </div>
-        <p className="lab-nom-linea"><span>Confirmados <b>{hechos}</b></span><span>Por confirmar <b>{n.pendientes}</b></span></p>
+      <Tarjeta titulo="Lo que falta" apoyo={`${n.total} datos: ${n.cuentas} de actividad, ${n.contratos} ${n.contratos === 1 ? 'sueldo' : 'sueldos'} y ${n.contratos} ${n.contratos === 1 ? 'retención' : 'retenciones'}.`}>
+        <p className="lab-nom-cifra" data-prueba="nom-pendientes">{n.pendientes} <span>{n.pendientes === 1 ? 'dato por confirmar' : 'datos por confirmar'}</span></p>
+        <Progreso hecho={hechos} falta={n.pendientes} />
+        <p className="lab-nom-apoyo">Confirmados {hechos} · Por confirmar {n.pendientes} · Total {n.total}</p>
         {puede && faciles.length > 1 && (
           <div><Boton data-prueba="nom-confirmar-todos" disabled={ocupado} onClick={() => void confirmar(faciles.map((p) => loQueSeManda(p, {})), `Confirmados el sueldo y la retención de ${faciles.length} personas.`)}>Confirmar a las {faciles.length} personas sin dudas</Boton></div>
         )}
         <Dicho aviso={aviso} />
-      </Caja>
+      </Tarjeta>
 
-      <Caja titulo="A qué se dedica la empresa" apoyo="Decide lo que paga por accidentes de trabajo. Se pone una vez por cada cuenta de cotización.">
-        {cuentas(datos).length === 0 && <p className="lab-nom-nota">Ningún contrato tiene puesta la cuenta de cotización: se pone en la ficha de cada persona.</p>}
+      <Tarjeta titulo="A qué se dedica la empresa" apoyo="Decide lo que paga por accidentes de trabajo. Se pone una vez por cada cuenta de cotización.">
+        {cuentas(datos).length === 0 && <p className="lab-nom-apoyo">Ningún contrato tiene puesta la cuenta de cotización: se pone en la ficha de cada persona.</p>}
         {cuentas(datos).map((c) => {
           const a = actividadDe(datos, c, mes.anio)
           const valor = cnae[c] ?? a?.codigo ?? ''
@@ -80,15 +75,15 @@ export default function ConfirmarVista({ pestanas, mes, datos, oficial, ocupado,
                 <input className="s-control" inputMode="numeric" maxLength={5} value={valor} onChange={(e) => setCnae({ ...cnae, [c]: e.target.value })} placeholder="Cuatro cifras" data-prueba="nom-cnae" disabled={!puede} />
               </label>
               {a && valor === a.codigo
-                ? <span className="lab-chip" data-si><Check size={15} aria-hidden="true" />Puesta desde el {fechaLarga(a.desde)}</span>
+                ? <Chip tono="seguro"><Check size={14} aria-hidden="true" /> Puesta desde el {fechaLarga(a.desde)}</Chip>
                 : <Boton type="submit" disabled={!puede || ocupado || !valor.trim()} data-prueba="nom-guardar-cnae">Guardar</Boton>}
             </form>
           )
         })}
-      </Caja>
+      </Tarjeta>
 
-      <Caja titulo="El sueldo y la retención de cada uno" apoyo="El sueldo es el bruto de un mes entero, sin pagas. La retención que se propone es la mayor entre la última de Cegid y la que haya pedido la persona.">
-        {datos.personas.length === 0 && <p className="lab-nom-nota">Nadie con contrato en este mes.</p>}
+      <Tarjeta titulo="El sueldo y la retención de cada uno" apoyo="El sueldo es el bruto de un mes entero, sin pagas. La retención que se propone es la mayor entre la última de Cegid y la que haya pedido la persona.">
+        {datos.personas.length === 0 && <p className="lab-nom-apoyo">Nadie con contrato en este mes.</p>}
         {datos.personas.map((p) => {
           const editando = ed?.quien === clave(p)
           const pendiente = sueldoPendiente(p) || retencionPendiente(p)
@@ -97,7 +92,7 @@ export default function ConfirmarVista({ pestanas, mes, datos, oficial, ocupado,
           const propuesta = p.retencion.confirmada ?? retencionPropuesta(p.retencion)
           return (
             <div key={clave(p)} className="lab-nom-conf" data-duda={(pendiente && (duda || p.falta_base)) || undefined} data-prueba="nom-persona">
-              <span className="lab-nom-quien"><Avatar nombre={p.nombre} /><span><b>{p.nombre}</b><small>{[p.condicion?.puesto, varios ? `contrato ${p.contrato}, del ${fechaLarga(p.desde)} al ${fechaLarga(p.hasta)}` : null].filter(Boolean).join(' · ')}</small></span></span>
+              <span className="lab-nom-quien"><span><b>{p.nombre}</b><small>{[p.condicion?.puesto, varios ? `contrato ${p.contrato}, del ${fechaLarga(p.desde)} al ${fechaLarga(p.hasta)}` : null].filter(Boolean).join(' · ')}</small></span></span>
               {editando ? (
                 <>
                   <div className="lab-nom-campos">
@@ -115,7 +110,7 @@ export default function ConfirmarVista({ pestanas, mes, datos, oficial, ocupado,
                     <Boton variante="principal" disabled={ocupado} onClick={() => void guardar(p)} data-prueba="nom-guardar">Guardar</Boton>
                     <Boton variante="enlace" onClick={() => setEd(null)}>Cancelar</Boton>
                   </div>
-                  {ed.error && <p className="lab-nom-impide" role="alert">{ed.error}</p>}
+                  {ed.error && <p className="s-aviso-lista" data-tono="falta" role="alert">{ed.error}</p>}
                 </>
               ) : (
                 <>
@@ -124,7 +119,7 @@ export default function ConfirmarVista({ pestanas, mes, datos, oficial, ocupado,
                   </div>
                   <div className="lab-nom-dato">Retención<b>{propuesta === null ? 'No está' : `${coma(propuesta)} %`}</b><small>{deDondeLaRetencion(p.retencion)}</small></div>
                   <div className="lab-nom-botones">
-                    {!pendiente && <span className="lab-chip" data-si><Check size={15} aria-hidden="true" />Confirmado</span>}
+                    {!pendiente && <Chip tono="seguro"><Check size={14} aria-hidden="true" /> Confirmado</Chip>}
                     {puede && sinDudas(p) && <Boton disabled={ocupado} data-prueba="nom-esta-bien" onClick={() => void confirmar([loQueSeManda(p, {})], `Confirmado: ${p.nombre}.`)}>Está bien</Boton>}
                     {puede && <Boton variante="enlace" data-prueba="nom-cambiar" onClick={() => cambiar(p)}>Cambiar</Boton>}
                   </div>
@@ -133,8 +128,8 @@ export default function ConfirmarVista({ pestanas, mes, datos, oficial, ocupado,
             </div>
           )
         })}
-        <p className="lab-nom-nota">Queda apuntado quién lo confirmó y cuándo. Cambiarlo aquí no cambia nada en Cegid.</p>
-      </Caja>
-    </PantallaLaboral>
+        <p className="lab-nom-apoyo">Queda apuntado quién lo confirmó y cuándo. Cambiarlo aquí no cambia nada en Cegid.</p>
+      </Tarjeta>
+    </Pagina>
   )
 }
