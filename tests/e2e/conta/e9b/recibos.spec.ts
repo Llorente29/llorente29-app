@@ -18,6 +18,7 @@
 import { mkdirSync } from 'node:fs'
 import { test, expect } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { elMarco } from '../empresa'
 import { rest } from '../api'
 import { DESPACHO, simular } from './siembra'
 import { encender } from '../d5/comun'
@@ -84,7 +85,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
 
     // 1. La lista del mes.
     await page.goto(`/conta/ventas/recibos-y-cobros?empresa=${Q}&aspecto=nuevo`, { timeout: 30_000 })
-    await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 40_000 })
+    await expect(elMarco(page)).toBeVisible({ timeout: 40_000 })
     const pantalla = page.locator('[data-pantalla="recibos-y-cobros"]')
     await expect(pantalla).toHaveAttribute('data-cargada', 'si', { timeout: 40_000 })
     await expect(pantalla.getByRole('heading', { name: 'Recibos y cobros', exact: true })).toBeVisible()
@@ -233,10 +234,10 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
 
     // 5g. Con la verde a la vez (otra operación, sobre el 3): flota encima, no empuja la lista, y la lista enseña al menos
     //     3 filas; los avisos, en una sola línea y el rojo primero. Después, la verde se va sola a los 6 s.
-    const antesTop = await pantalla.locator('.rej-wrap').evaluate((e) => Math.round(e.getBoundingClientRect().top))
+    const antesTop = await pantalla.locator('.rej-wrap').evaluate((e) => Math.round(e.getBoundingClientRect().top - e.closest('.e9')!.getBoundingClientRect().top))
     // «Hoy toca» (FP2e) sale si el calendario prepara algo hoy; si «Dice que ha pagado» se lleva lo último que tocaba, se va
-    // y la lista sube su alto. Eso no lo hace la verde: se descuenta.
-    const hoyTocaAlto = () => pantalla.locator('[data-hoy-toca]').evaluateAll((es) => es.reduce((t, e) => { const c = getComputedStyle(e); return t + e.getBoundingClientRect().height + parseFloat(c.marginTop) + parseFloat(c.marginBottom) }, 0))
+    // y la lista sube su alto (y el de la fila «Sale hoy» de los filtros). Eso no lo hace la verde: se descuenta.
+    const hoyTocaAlto = () => pantalla.locator('[data-hoy-toca], .filtros').evaluateAll((es) => es.reduce((t, e) => { const c = getComputedStyle(e); return t + e.getBoundingClientRect().height + parseFloat(c.marginTop) + parseFloat(c.marginBottom) }, 0))
     const hoyTocaAntes = await hoyTocaAlto()
     await fila3.click()
     await panel.getByRole('button', { name: 'Dice que ha pagado' }).click()
@@ -254,7 +255,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
       const hijos = [...apag.children].map((c) => { const r = c.getBoundingClientRect(); return { c: c.className, top: Math.round(r.top), alto: Math.round(r.height), medio: Math.round(r.top + r.height / 2) } })
       const tb = e9.querySelector('.tb')!.getBoundingClientRect()
       const h = e9.querySelector('[data-hecho]')!
-      return { filas, enteras, rejTop: Math.round(rej.top), hijos, altoAvisos: Math.round(apag.getBoundingClientRect().height), posicion: getComputedStyle(h).position,
+      return { filas, enteras, rejTop: Math.round(rej.top - e9.getBoundingClientRect().top), hijos, altoAvisos: Math.round(apag.getBoundingClientRect().height), posicion: getComputedStyle(h).position,
         hechoTop: Math.round(h.getBoundingClientRect().top), tbBottom: Math.round(tb.bottom), hechoAncho: Math.round(h.getBoundingClientRect().width), ancho: Math.round(e9.getBoundingClientRect().width) }
     })
     console.log(`── E9b · paso 2 · con la verde y los dos avisos a ${ancho} ──\n${JSON.stringify({ ...m, antesTop })}`)

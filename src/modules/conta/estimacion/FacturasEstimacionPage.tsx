@@ -438,7 +438,7 @@ export default function FacturasEstimacionPage({ tipo }: { tipo: TipoLibro }) {
   const sueltos = noFacturas.length + papeles
 
   return (
-    <div className="au au-in" data-prueba={`facturas-${tipo}`}>
+    <div className="au au-in" data-llena="si" data-prueba={`facturas-${tipo}`}>
       <header className="au-cab au-in-cab">
         <h1>{titulo}</h1>
         <span className="au-sepv" />

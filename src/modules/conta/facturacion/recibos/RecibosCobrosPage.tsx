@@ -469,8 +469,9 @@ export default function RecibosCobrosPage() {
   const sinDinero = filas.filter((f) => f.sinDineroA5Dias)
   const textoSinDinero = `${sinDinero.length === 1 ? 'Un cliente dice que ha' : `${sinDinero.length} clientes dicen que han`} pagado y a los ${DIAS_DICE_QUE_HA_PAGADO} días el dinero no ha aparecido: ${sinDinero.map((f) => `${f.numero} ${f.nombre} (desde el ${ddmm(f.diceDesde!)})`).join(' · ')}`
 
+  const explicado = `${rep.delMes}${rep.teDeben ? ` ${rep.teDeben}` : ''} «Cobrado y facturado» es lo que ha entrado con estos recibos: suma atrasos y recargos y no cuenta lo pagado por otra vía.`
   return (
-    <section className="e9" aria-label="Recibos y cobros" onKeyDown={teclas} tabIndex={-1} data-pantalla="recibos-y-cobros" data-cargada={datos ? 'si' : 'no'}>
+    <section className="e9" data-llena="si" aria-label="Recibos y cobros" onKeyDown={teclas} tabIndex={-1} data-pantalla="recibos-y-cobros" data-cargada={datos ? 'si' : 'no'}>
       <header className="wt" onPointerDown={ventana?.arrastrar}>
         <span className="ico" aria-hidden="true">S</span>
         <h1>{solo ? 'Recibos y cobros · Impagados' : 'Recibos y cobros'}</h1>
@@ -562,7 +563,7 @@ export default function RecibosCobrosPage() {
       </div>
       {datos && filas.length > 0 && (
         <div className="reparto" data-reparto="">
-          <p>{rep.delMes}{rep.teDeben && ` ${rep.teDeben}`} «Cobrado y facturado» es lo que ha entrado con estos recibos: suma atrasos y recargos y no cuenta lo pagado por otra vía.</p>
+          <p title={explicado}>{explicado}</p>
           {dobles.cuotas > 0 && (
             <p className="dobles" role="alert" data-dobles={dobles.cuotas} title={dobles.nombres.join('\n')}>
               <AlertTriangle aria-hidden="true" />{dobles.cuotas === 1 ? '1 cuota sale' : `${dobles.cuotas} cuotas salen`} en dos recibos (un cliente con dos fichas): las cifras de arriba cuentan {euros(dobles.sobraCent)} de más.

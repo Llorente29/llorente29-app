@@ -1,0 +1,8 @@
+# ALT1b (base) · Laboral · las pagas en «Qué falta» y el aviso del temporal previsible. Rama claude/project-thread-fv6ldt (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Spec: /mnt/project-files/laboral/ALT_LAB9_especificacion.md.
+#
+#   1200  Tres columnas nuevas que admiten nulos (lab_contrato.motivo_temporal, lab_contrato_condicion.pagas_anuales y pagas_prorrateadas) y
+#         dos funciones reemplazadas con la MISMA firma (lab_alta_guardar y _lab_alta_falta_de, de la ALT1a): leen y guardan las columnas
+#         nuevas, piden las pagas en «Qué falta» y avisan del previsible a los 90 días. No toca ninguna fila.
+supabase/migrations/20261227T1200_alt1b_pagas_y_previsible.sql
+cuenta: scripts/conta/produccion/cuentas/alt1b-pagas-previsible.sql

@@ -14,7 +14,7 @@
  * Las medidas: el lienzo de la ficha (debajo de la barra) es la caja de las casillas, que siguen colocadas una a una
  * (data-sitio). A la izquierda, 84 px para el nombre del bloque; a la derecha, 12 px. Las casillas de cada fila van
  * pegadas a la izquierda o a la derecha, y la que crece (el nombre, el concepto) ocupa lo que queda: así la misma ficha
- * vale a 1366 (≈ 850 px) y a 1920 (1116 px).
+ * vale a 1366 (≈ 755 px, con el menú a la izquierda) y a 1920 (1116 px).
  */
 
 /* ── La ventana: sin la pestaña de abajo («Datos factura»); la ficha y el PDF, y las teclas ───────────────────────────── */
@@ -170,11 +170,16 @@
 
 /* ── FACTURA ───────────────────────────────────────────────────────────────────────────────────────────────────────── */
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio^='f1-'] { top: var(--krp-r1); }
-:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-1'] { left: var(--krp-g); width: 108px; }
-:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-2'] { left: calc(var(--krp-g) + 116px); width: 92px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-1'] { left: var(--krp-g); width: 118px; }
+/* Las justas de ancho (el tipo y las fechas), con menos relleno: mientras llega la letra del programa se pinta otra algo más ancha. */
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f1-1'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f1-5'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f1-6'] input:not([type='checkbox']):not([type='file']),
+:root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='p1-5'] input:not([type='checkbox']):not([type='file']) { padding: 0 4px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-2'] { left: calc(var(--krp-g) + 124px); width: 88px; }
 /* «Ejercicio 2026»: lo mismo que dice el periodo (el trimestre en que se deduce, en su `title` y en la lupa del periodo). */
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-3'] { display: none; }
-:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-s1'] { left: calc(var(--krp-g) + 216px); width: 52px; }
+:root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-s1'] { left: calc(var(--krp-g) + 218px); width: 50px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-s2'] { left: calc(var(--krp-g) + 272px); right: calc(var(--krp-d) + 308px); width: auto; max-width: 260px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-4'] { right: calc(var(--krp-d) + 216px); left: auto; width: 84px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-5'] { right: calc(var(--krp-d) + 108px); left: auto; width: 100px; }
@@ -291,9 +296,68 @@
   :root[data-piel='nueva'] .kr.kf-recibida .pl-fr-der .pl-boton[data-tipo='primario'] { padding: 0 9px; gap: 6px; }
 }
 
+/* ── En un portátil, con el menú a la izquierda (196 px) y el documento a la derecha, a la ficha le quedan ~755 px: las
+   casillas de tamaño fijo se estrechan lo justo para que ninguna tape a otra y los nombres se lean. Mira lo que mide la
+   ficha, no la pantalla: también vale si se ensancha el documento con el separador ───────────────────────────────────── */
+@container (max-width: 880px) {
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo { --krp-g: 72px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-hd > span:first-child, :root[data-piel='nueva'] .kr.kf-recibida .kr-hd3[data-k='iva'] > span { left: 0; width: 64px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-1'] { width: 114px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-2'] { left: calc(var(--krp-g) + 120px); width: 88px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-s1'] { left: calc(var(--krp-g) + 214px); width: 48px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-s2'] { left: calc(var(--krp-g) + 268px); right: calc(var(--krp-d) + 270px); }
+  :root[data-piel='nueva'] .kr.kf-recibida .kp-ventana .kr-c[data-sitio='f1-s2'] input:not([type='checkbox']):not([type='file']) { padding: 0 5px; font-size: 11.5px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-4'] { right: calc(var(--krp-d) + 198px); width: 66px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-5'] { right: calc(var(--krp-d) + 94px); width: 98px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f1-6'] { width: 88px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f3-2'] { right: calc(var(--krp-d) + 298px); }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='f3-3'] { right: calc(var(--krp-d) + 108px); width: 184px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-1'], :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-4'] { left: calc(var(--krp-g) + 0px); width: 92px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-2'], :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-5'] { left: calc(var(--krp-g) + 98px); width: 52px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-3'], :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-6'] { left: calc(var(--krp-g) + 156px); width: 82px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-7'] { left: calc(var(--krp-g) + 252px); width: 104px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-8'] { left: calc(var(--krp-g) + 362px); width: 74px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-9'] { left: calc(var(--krp-g) + 442px); width: 36px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-10'] { left: calc(var(--krp-g) + 484px); width: 68px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='iva-11'] { width: 112px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-1'] { left: calc(var(--krp-g) + 0px); width: 60px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-2'] { left: calc(var(--krp-g) + 64px); width: 100px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-3'] { left: calc(var(--krp-g) + 172px); width: 60px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-4'] { left: calc(var(--krp-g) + 236px); width: 100px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-5'] { left: calc(var(--krp-g) + 344px); width: 60px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='c2-6'] { left: calc(var(--krp-g) + 408px); width: 100px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-4'] { width: 112px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-n'] { left: calc(var(--krp-g) + 118px); width: calc((100% - var(--krp-g) - var(--krp-d) - 118px - 317px) * .5); }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-6'] { left: calc(var(--krp-g) + 124px + (100% - var(--krp-g) - var(--krp-d) - 118px - 317px) * .5); right: calc(var(--krp-d) + 311px); }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-5'] { right: calc(var(--krp-d) + 215px); width: 90px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-7'] { right: calc(var(--krp-d) + 126px); width: 84px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-s1'] { right: calc(var(--krp-d) + 54px); width: 48px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-c[data-sitio='p1-3'] { width: 48px; }
+}
+
+/* A 800 px de alto o menos (1366 × 768), con la barra de arriba y las pestañas del menú, las filas van más juntas: lo que
+   se ahorra es para las líneas del asiento, que se tienen que ver sin bajar ─────────────────────────────────────────── */
+@media (max-height: 800px) {
+  :root[data-piel='nueva'] .kr.kf-recibida { --krp-r1: 17px; --krp-r2: 59px; --krp-r3: 101px; --krp-iva: 153px; --krp-iva-paso: 29px; }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo {
+    --krp-contra: calc(203px + var(--krp-x)); --krp-pago: calc(253px + var(--krp-x) + var(--krp-y));
+    --krp-obs: calc(291px + var(--krp-x) + var(--krp-y)); --krp-abajo: calc(321px + var(--krp-x) + var(--krp-y));
+  }
+  :root[data-piel='nueva'] .kr.kf-recibida .kr-lienzo[data-analitica='si'] {
+    --krp-pago: calc(253px + var(--krp-x) + var(--krp-y));
+    --krp-obs: calc(291px + var(--krp-x) + var(--krp-y)); --krp-abajo: calc(321px + var(--krp-x) + var(--krp-y));
+  }
+}
+
+/* El asiento: el nombre y el concepto se reparten lo que dejan las cifras (con «…» y enteros al pasar el ratón); el Debe
+   y el Haber, siempre a la vista. */
+.pl-fr-asiento .pl-rejilla { table-layout: fixed; }
+.pl-fr-asiento .pl-rejilla .pl-corta { max-width: 100% !important; }
+
 /* «Guardarla sin documento», debajo de la zona de soltar: la casilla pegada a su texto. */
 :root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento { padding: 0 14px; font-family: var(--pl-letra); font-size: 12.5px; }
 :root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento label { justify-content: flex-start; }
+:root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento textarea { min-height: 48px; resize: vertical; padding: 5px 8px; border: 1px solid var(--pl-linea); border-radius: 6px; background: var(--pl-blanco); color: inherit; font: inherit; line-height: 1.35; }
 :root[data-piel='nueva'] .kr.kf-recibida .kf-sin-documento input[type='checkbox'] { flex: none; width: 15px; height: 15px; margin: 0; accent-color: var(--pl-azul); }
 
 /* ── D3 · «De dónde lo he leído»: las marcas sobre el PDF (invisibles hasta que se señalan) y la casilla señalada ────── */

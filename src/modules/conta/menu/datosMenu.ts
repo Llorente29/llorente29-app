@@ -387,6 +387,8 @@ export const AREAS: readonly Area[] = [
       // LAB3a · En un despacho, la primera: la gente de todos sus clientes (no solo de la empresa abierta).
       { id: 'laboralTodas', nombre: 'Trabajadores de todos los clientes', icono: UsersRound, ruta: 'laboral/empresas', solo: 'asesoria', segun: true },
       { id: 'laboralEquipo', nombre: 'Trabajadores', icono: Users, ruta: 'laboral' },
+      // ALT1b · Dar de alta a un trabajador (formulario entero).
+      { id: 'laboralAlta', nombre: 'Dar de alta', icono: UserPlus, ruta: 'laboral/alta', segun: true },
       { id: 'ausencias', nombre: 'Vacaciones', icono: TreePalm, ruta: 'laboral/solicitudes', segun: true },
       { id: 'nominas', nombre: 'Nóminas', icono: Banknote, ruta: 'laboral/nominas', segun: true },
       { id: 'formacion', nombre: 'Formación', icono: GraduationCap, ruta: 'laboral/formacion', segun: true },

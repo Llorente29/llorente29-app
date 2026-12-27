@@ -367,6 +367,16 @@
     ]
    },
    {
+    "id": "alta",
+    "etiqueta": "Dar de alta",
+    "icono": "nuevo",
+    "ruta": "laboral/alta",
+    "prefijos": [
+     "laboral/alta"
+    ],
+    "bloque": "Personas"
+   },
+   {
     "id": "ahora",
     "etiqueta": "Ahora mismo",
     "icono": "vigilancia",

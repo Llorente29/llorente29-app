@@ -1,0 +1,147 @@
+// ALT1b · La lógica de la pantalla «Dar de alta» (sin React) y la vara de «activo hoy». Todo inventado.
+import { describe, expect, it } from 'vitest'
+import { VACIO, cargaDe, claveDe, coeficiente, faltaDe, fallosDe, horasCompletas, nifValido, numeroDe, resultadoDe, salarioDe, totalFalta, type Borrador } from '@/modules/conta/laboral/alta/altaForm'
+import { resumenPlantilla, situacionHoy } from '@/modules/personal/laboral/personas'
+
+const base = (x: Partial<Borrador> = {}): Borrador => ({ ...VACIO, empresa: 'e1', nombre: 'Persona Inventada', nif: '12345678Z', alta: '2027-02-01', jornada: 'completa', ...x })
+
+describe('ALT1b · clave del contrato', () => {
+  it('sale del tipo y la jornada', () => {
+    expect(claveDe(base())).toBe('100')
+    expect(claveDe(base({ jornada: 'parcial' }))).toBe('200')
+    expect(claveDe(base({ tipo: 'temporal' }))).toBe('402')
+    expect(claveDe(base({ tipo: 'temporal', jornada: 'parcial' }))).toBe('502')
+    expect(claveDe(base({ tipo: 'formativo' }))).toBe('421')
+    expect(claveDe(base({ tipo: 'formativo', formativo: 'practica', jornada: 'parcial' }))).toBe('520')
+  })
+  it('otra clave la pisa; sin jornada no hay clave', () => {
+    expect(claveDe(base({ claveOtra: '300' }))).toBe('300')
+    expect(claveDe(base({ jornada: '' }))).toBe('')
+  })
+})
+
+describe('ALT1b · números y NIF', () => {
+  it('importes en formato español', () => {
+    expect(numeroDe('1.234,56')).toBe(1234.56)
+    expect(numeroDe('1234,5')).toBe(1234.5)
+    expect(numeroDe('1.234')).toBe(1234)
+    expect(numeroDe('18000.50')).toBe(18000.5)
+    expect(numeroDe('')).toBeNull()
+    expect(numeroDe('abc')).toBeNull()
+  })
+  it('la misma comprobación de NIF que la base', () => {
+    expect(nifValido('12345678Z')).toBe(true)
+    expect(nifValido(' 12.345.678-z ')).toBe(true)
+    expect(nifValido('12345678A')).toBe(false)
+    expect(nifValido('X1234567L')).toBe(true)
+    expect(nifValido('1234Z')).toBe(false)
+  })
+})
+
+describe('ALT1b · salario y pagas', () => {
+  it('al mes: lo guardado es lo escrito y el año sale de las pagas', () => {
+    const s = salarioDe(base({ salario: '1.200,00', periodo: 'mes', pagas: '14', prorrateadas: 'no' }))
+    expect(s?.guardado).toEqual({ importe: 1200, periodicidad: 'mes' })
+    expect(s?.anual).toBe(16800)
+  })
+  it('prorrateadas: el año son doce meses', () => {
+    expect(salarioDe(base({ salario: '1400', periodo: 'mes', pagas: '14', prorrateadas: 'si' }))?.anual).toBe(16800)
+  })
+  it('al año: se reparte por paga, o por mes si van prorrateadas', () => {
+    expect(salarioDe(base({ salario: '16.800', periodo: 'ano', pagas: '14', prorrateadas: 'no' }))?.guardado).toEqual({ importe: 1200, periodicidad: 'paga' })
+    expect(salarioDe(base({ salario: '16.800', periodo: 'ano', pagas: '14', prorrateadas: 'si' }))?.guardado).toEqual({ importe: 1400, periodicidad: 'mes' })
+    expect(salarioDe(base({ salario: '12.000', periodo: 'ano', pagas: '12' }))?.guardado).toEqual({ importe: 1000, periodicidad: 'mes' })
+  })
+  it('al año sin pagas no se puede repartir', () => {
+    expect(salarioDe(base({ salario: '16800', periodo: 'ano' }))).toBeNull()
+    expect(fallosDe(base({ salario: '16800', periodo: 'ano' }), null).map((f) => f.campo)).toContain('pagas')
+  })
+})
+
+describe('ALT1b · jornada parcial', () => {
+  it('con el convenio, la completa son las horas al día por cinco', () => {
+    expect(horasCompletas(base(), 8)).toBe(40)
+    expect(coeficiente(base({ horasSemana: '20' }), 40)).toBe(0.5)
+  })
+  it('sin convenio pide las horas de la completa', () => {
+    expect(fallosDe(base({ jornada: 'parcial', horasSemana: '20' }), null).map((f) => f.campo)).toContain('horasCompleta')
+    expect(fallosDe(base({ jornada: 'parcial', horasSemana: '20', horasCompleta: '40' }), null)).toEqual([])
+    expect(fallosDe(base({ jornada: 'parcial', horasSemana: '40' }), 8).map((f) => f.campo)).toContain('horasSemana')
+  })
+})
+
+describe('ALT1b · lo obligatorio', () => {
+  it('lo mínimo no falla; sin NIF, nombre, alta o jornada, sí', () => {
+    expect(fallosDe(base(), null)).toEqual([])
+    const f = fallosDe(base({ nombre: '', nif: '', alta: '', jornada: '' }), null).map((x) => x.campo)
+    expect(f).toEqual(expect.arrayContaining(['nombre', 'nif', 'alta', 'jornada']))
+  })
+  it('NIF malo, fin antes del alta, indefinido con fin', () => {
+    expect(fallosDe(base({ nif: '12345678A' }), null).map((f) => f.campo)).toContain('nif')
+    expect(fallosDe(base({ tipo: 'temporal', fin: '2027-01-01' }), null).map((f) => f.campo)).toContain('fin')
+    expect(fallosDe(base({ fin: '2027-12-31' }), null).map((f) => f.campo)).toContain('fin')
+  })
+})
+
+describe('ALT1b · qué faltaría', () => {
+  it('lo mínimo falta casi todo, y las pagas cuentan', () => {
+    const f = faltaDe(base())
+    expect(f.seguridadSocial).toEqual(['afiliación', 'grupo de cotización', 'ocupación', 'cuenta de cotización'])
+    expect(f.nomina).toContain('pagas')
+    expect(f.pago).toEqual(['IBAN'])
+    expect(totalFalta(f)).toBe(f.seguridadSocial.length + f.sepe.length + f.nomina.length + f.irpf.length + f.pago.length)
+  })
+  it('con todo relleno no falta nada', () => {
+    const b = base({ naf: '281234567890', grupo: '5', cno: '5110', cuentaCotizacion: '28/123', nivelFormativo: 'Secundarios', poblacion: 'Madrid', domicilio: 'Calle Inventada 1',
+      convenio: 'HOST', categoria: 'Camarero', salario: '1200', pagas: '14', irpf: 'ahora', situacionFamiliar: '3', iban: 'ES9121000418450200051332' })
+    expect(totalFalta(faltaDe(b))).toBe(0)
+  })
+})
+
+describe('ALT1b · lo que se manda a la base', () => {
+  it('lo mínimo, sin campos vacíos', () => {
+    const c = cargaDe(base(), { centroId: null, convenioHorasDia: null }) as Record<string, Record<string, unknown>>
+    expect(c.contrato).toEqual({ clave: '100', fecha_alta: '2027-02-01' })
+    expect(c.condicion).toEqual({ jornada: 'completa' })
+    expect(c).not.toHaveProperty('salario')
+    expect(c).not.toHaveProperty('irpf')
+    expect(c).not.toHaveProperty('iban')
+  })
+  it('entera: pagas, motivo del temporal, salario, 145 y reingreso', () => {
+    const b = base({ tipo: 'temporal', motivo: 'previsible', fin: '2027-04-01', salario: '1.200,00', pagas: '14', prorrateadas: 'no', irpf: 'ahora', situacionFamiliar: '2', nifConyuge: '12345678Z', iban: 'ES91 2100 0418 4502 0005 1332', centro: 'c1' })
+    const c = cargaDe(b, { centroId: 'c1', convenioHorasDia: 8, reingreso: true }) as Record<string, Record<string, unknown> | string | boolean>
+    expect(c.centro).toBe('c1'); expect(c.reingreso).toBe(true)
+    expect(c.contrato).toEqual({ clave: '402', fecha_alta: '2027-02-01', fecha_fin: '2027-04-01', motivo_temporal: 'previsible' })
+    expect(c.condicion).toMatchObject({ pagas: 14, pagas_prorrateadas: false })
+    expect(c.salario).toEqual({ importe: 1200, periodicidad: 'mes' })
+    expect(c.irpf).toMatchObject({ situacion_familiar: 2, nif_conyuge: '12345678Z' })
+  })
+  it('el motivo solo viaja en las claves de producción', () => {
+    const c = cargaDe(base({ motivo: 'previsible' }), { centroId: null, convenioHorasDia: null }) as Record<string, Record<string, unknown>>
+    expect(c.contrato).not.toHaveProperty('motivo_temporal')
+  })
+})
+
+describe('ALT1b · lo que se dice al acabar', () => {
+  it('empieza o está de alta, y qué falta para la Seguridad Social', () => {
+    const falta = { seguridad_social: [{ nombre: 'Número de afiliación' }, { nombre: 'Ocupación' }] }
+    expect(resultadoDe('Ana', 'Empresa A', '2027-02-01', '2026-12-27', falta)).toBe('Ana empieza el 1 de febrero de 2027 en Empresa A. Falta para la Seguridad Social: número de afiliación, ocupación.')
+    expect(resultadoDe('Ana', 'Empresa A', '2026-12-01', '2026-12-27', { seguridad_social: [] })).toContain('está de alta desde el 1 de diciembre de 2026')
+  })
+})
+
+describe('ALT1b · activo hoy (regla 9: el desglose suma el total)', () => {
+  const hoy = '2026-12-27'
+  const gente = [
+    { active: true, startDate: '2026-01-01' }, { active: true, startDate: '' }, { active: true, startDate: '2026-12-27' },
+    { active: true, startDate: '2027-02-01' }, { active: false, startDate: '2025-01-01' },
+  ]
+  it('cada persona es una sola cosa', () => {
+    expect(gente.map((p) => situacionHoy(p, hoy))).toEqual(['activo', 'activo', 'activo', 'empieza', 'baja'])
+  })
+  it('activos + empiezan + bajas = total', () => {
+    const r = resumenPlantilla(gente, hoy)
+    expect(r).toEqual({ total: 5, activos: 3, empiezan: 1, bajas: 1 })
+    expect(r.activos + r.empiezan + r.bajas).toBe(r.total)
+  })
+})

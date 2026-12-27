@@ -1,0 +1,3 @@
+# ALT1b (base) · Laboral · pagas y temporal previsible. Desde la rama, solo en ROLLBACK. La prueba pasa también con la migración ya puesta.
+supabase/migrations/20261227T1200_alt1b_pagas_y_previsible.sql
+supabase/staging/sql/20261227_alt1b_pagas_previsible_prueba.sql

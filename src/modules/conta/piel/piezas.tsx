@@ -19,7 +19,7 @@
 //   BarraTeclas                                        la línea de abajo de la ventana con sus teclas (Tab, F4, F5…)
 //   ConPdf                                             la ficha y su PDF, con el separador que se arrastra (se recuerda)
 
-import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { forwardRef, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type CSSProperties, type SelectHTMLAttributes } from 'react'
 import { Search } from 'lucide-react'
 import { ConDocumento } from '@/modules/conta/nucleo/piezas/Documento'
 import { parteDelPdfAlAbrir } from './aspecto'
@@ -109,8 +109,9 @@ export function Recuadro({ nombre, debajo, children }: { nombre: string; debajo?
 }
 
 /** Una fila de campos de un recuadro: las columnas, en px o fr («120px 1fr 80px»). */
-export function Fila({ columnas, children }: { columnas: string; children: ReactNode }) {
-  return <div className="pl-fila" style={{ gridTemplateColumns: columnas }}>{children}</div>
+/** `estrechas`: las columnas cuando la ficha mide menos de 880 px (un portátil, con el menú a la izquierda y el documento a la derecha). */
+export function Fila({ columnas, estrechas, children }: { columnas: string; estrechas?: string; children: ReactNode }) {
+  return <div className="pl-fila" style={{ '--pl-col': columnas, '--pl-col-estrecha': estrechas ?? columnas } as CSSProperties}>{children}</div>
 }
 
 // ── Pastillas y estados ──────────────────────────────────────────────────────────────────────────────────────────────
