@@ -383,6 +383,8 @@ export const AREAS: readonly Area[] = [
   ] },
   { id: 'personal', nombre: 'Laboral', icono: IdCard, de: 'empresa', interruptor: 'conta_laboral', tarjetas: [
     { titulo: 'Personas', tipo: 'consultar', pantallas: [
+      // LAB3a · En un despacho, la primera: la gente de todos sus clientes (no solo de la empresa abierta).
+      { id: 'laboralTodas', nombre: 'Trabajadores de todos los clientes', icono: UsersRound, ruta: 'laboral/empresas', solo: 'asesoria', segun: true },
       { id: 'laboralEquipo', nombre: 'Trabajadores', icono: Users, ruta: 'laboral' },
       { id: 'ausencias', nombre: 'Vacaciones', icono: TreePalm, ruta: 'laboral/solicitudes', segun: true },
       { id: 'nominas', nombre: 'Nóminas', icono: Banknote, ruta: 'laboral/nominas', segun: true },

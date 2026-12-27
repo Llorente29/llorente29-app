@@ -348,6 +348,16 @@
   "grupo": "personas",
   "pestanas": [
    {
+    "id": "empresas",
+    "etiqueta": "Todas las empresas",
+    "icono": "empresa",
+    "ruta": "laboral/empresas",
+    "prefijos": [
+     "laboral/empresas"
+    ],
+    "solo": "asesoria"
+   },
+   {
     "id": "equipo",
     "etiqueta": "Equipo",
     "icono": "usuarios",
@@ -553,7 +563,7 @@
      "laboral/llega/contrato"
     ],
     "bloque": "Llega pronto",
-    "llega": "Llega en noviembre"
+    "llega": "En preparación"
    },
    {
     "id": "nominasSumied",
@@ -564,7 +574,7 @@
      "laboral/llega/nominasSumied"
     ],
     "bloque": "Llega pronto",
-    "llega": "Llega en enero"
+    "llega": "En preparación"
    },
    {
     "id": "seguros",
@@ -575,7 +585,7 @@
      "laboral/llega/seguros"
     ],
     "bloque": "Llega pronto",
-    "llega": "Llega en febrero"
+    "llega": "En preparación"
    },
    {
     "id": "sepe",
@@ -586,7 +596,7 @@
      "laboral/llega/sepe"
     ],
     "bloque": "Llega pronto",
-    "llega": "Llega en febrero"
+    "llega": "En preparación"
    }
   ]
  },

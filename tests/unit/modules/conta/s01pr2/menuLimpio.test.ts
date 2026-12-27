@@ -31,8 +31,8 @@ describe('el menú limpio', () => {
     expect(de('laboral').interruptor).toBe('conta_laboral')
     expect(de('laboral').pestanas.filter((t) => t.ruta === null)).toEqual([])
     expect(de('laboral').pestanas.filter((t) => t.llega).map((t) => `${t.etiqueta} · ${t.llega}`)).toEqual([
-      'Contrato y convenio · Llega en noviembre', 'Nóminas calculadas por Sumied · Llega en enero',
-      'Seguros sociales · Llega en febrero', 'SEPE · Llega en febrero',
+      'Contrato y convenio · En preparación', 'Nóminas calculadas por Sumied · En preparación',
+      'Seguros sociales · En preparación', 'SEPE · En preparación',
     ])
     // Sin nada de hostelería: ni «local», ni ventas, ni cocina, ni Informes Gestoría.
     expect(de('laboral').pestanas.map((t) => t.etiqueta).join(' · ')).not.toMatch(/local|ventas|cocina|informes/i)

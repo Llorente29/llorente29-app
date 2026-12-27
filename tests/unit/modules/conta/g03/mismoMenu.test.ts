@@ -21,7 +21,12 @@ import { foto, medir, type Empresa } from './medirMenu'
 import { HOY } from './poblacion'
 
 const ANTES = JSON.parse(readFileSync(join(__dirname, 'foto-antes.json'), 'utf8')) as ReturnType<typeof foto>
-const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.empresas[quien]).map(([c, i]) => [c, conNav1(conFp1(conR09(conG04(ANTES.vistas[i]))))]))
+/** Las asesorías de la población: las únicas a las que LAB3a les cambia el menú. */
+const ASESORIAS = new Set(HOY.filter((e) => e.asesoria).map((e) => e.quien))
+const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.empresas[quien]).map(([c, i]) => {
+  const v = conNav1(conFp1(conR09(conG04(ANTES.vistas[i]))))
+  return [c, ASESORIAS.has(quien) ? conLab3a(v) : v]
+}))
 
 /**
  * G04 (maqueta del 08/11) · El único cambio que se quiere en el menú: «Clientes
@@ -83,6 +88,20 @@ function conFp1(v: unknown): unknown {
   const ordenes = [...x.ordenes]
   const i = ordenes.indexOf('ir.ajustes.cobros')
   if (i >= 0) ordenes.splice(i + 1, 0, 'ir.ajustes.pagos')
+  return { ...x, menu, ordenes }
+}
+
+/**
+ * LAB3a (27/12) · Y otro: en una asesoría, Laboral empieza por «Todas las empresas» (la gente de todos sus clientes), en el
+ * menú y en el buscador. Solo en la asesoría: a las demás empresas no les cambia nada.
+ */
+function conLab3a(v: unknown): unknown {
+  const x = v as { menu: string[]; ordenes: string[] }
+  if (!x.menu.some((l) => l.startsWith('laboral: '))) return v
+  const menu = x.menu.map((l) => l.replace(/^laboral: /, 'laboral: empresas '))
+  const ordenes = [...x.ordenes]
+  const i = ordenes.findIndex((o) => o.startsWith('ir.laboral.'))
+  if (i >= 0) ordenes.splice(i, 0, 'ir.laboral.empresas')
   return { ...x, menu, ordenes }
 }
 

@@ -1,0 +1,3 @@
+# LAB3a · vuelta atrás: quita la función y su clasificación. No toca datos.
+supabase/vuelta-atras/20261227T0700_469j0g_lab3a_despacho_personas.down.sql
+cuenta: scripts/conta/produccion/cuentas/lab3a-personas.sql

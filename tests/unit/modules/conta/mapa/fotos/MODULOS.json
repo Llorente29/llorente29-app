@@ -1916,6 +1916,17 @@
       "titulo": "Equipo",
       "botones": [
        {
+        "id": "laboral.empresas",
+        "etiqueta": "Todas las empresas",
+        "icono": "personas",
+        "ruta": "laboral/empresas",
+        "prefijos": [
+         "laboral/empresas"
+        ],
+        "solo": "asesoria",
+        "pestana": "Todas las empresas"
+       },
+       {
         "id": "laboral.equipo",
         "etiqueta": "Equipo",
         "icono": "personas",
@@ -2168,7 +2179,7 @@
          "laboral/llega/contrato"
         ],
         "pestana": "Contrato y convenio",
-        "llega": "Llega en noviembre"
+        "llega": "En preparación"
        },
        {
         "id": "laboral.nominasSumied",
@@ -2179,7 +2190,7 @@
          "laboral/llega/nominasSumied"
         ],
         "pestana": "Nóminas calculadas por Sumied",
-        "llega": "Llega en enero"
+        "llega": "En preparación"
        },
        {
         "id": "laboral.seguros",
@@ -2190,7 +2201,7 @@
          "laboral/llega/seguros"
         ],
         "pestana": "Seguros sociales",
-        "llega": "Llega en febrero"
+        "llega": "En preparación"
        },
        {
         "id": "laboral.sepe",
@@ -2201,7 +2212,7 @@
          "laboral/llega/sepe"
         ],
         "pestana": "SEPE",
-        "llega": "Llega en febrero"
+        "llega": "En preparación"
        }
       ]
      }
