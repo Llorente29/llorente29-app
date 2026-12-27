@@ -226,9 +226,10 @@ Deno.serve(async (req) => {
     return errorResponse("Invalid JSON body", 400);
   }
 
-  // «Modificar» no borra: el borrado definitivo sigue siendo solo del administrador.
-  if (callerProfile.role !== "admin" && payload.action === "delete_permanent") {
-    return errorResponse("Con tu perfil puedes dar de baja, no borrar. Lo borra el administrador.", 403);
+  // Sin ser administrador solo se da de BAJA. Crear o abrir un acceso (alta, contraseña, enlace, reactivar) fabricaría un
+  // usuario sin límites, que ve todo el despacho: eso lo sigue haciendo el administrador. Y borrar no es «Modificar».
+  if (callerProfile.role !== "admin" && payload.action !== "deactivate") {
+    return errorResponse("Con tu perfil puedes dar de baja. El alta y el acceso de un trabajador los hace el administrador.", 403);
   }
 
   // 5) Routing por acción

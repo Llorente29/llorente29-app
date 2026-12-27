@@ -2,7 +2,7 @@
  "_que": "LSE1p · contexto de producción medido en SOLO LECTURA el 27/12. Las tablas existen; de las funciones de la tanda solo current_user_ve_persona. Nada de la tanda en el historial.",
  "medido": "2026-12-27T02:40Z",
  "tanda": {
-  "supabase/migrations/20261227T0600_h8nwyh_lse1p_perfil_laboral.sql": "84b1580b06ea8b46164cbfeb744554e1"
+  "supabase/migrations/20261227T0600_h8nwyh_lse1p_perfil_laboral.sql": "d500060531962b9704d3e0e958e5d0f6"
  },
  "contexto": {
   "tablas": [

@@ -149,6 +149,28 @@ select pg_temp.igual('3 · gestión de altas: laboral', pg_temp.cuenta(pg_temp.i
        pg_temp.igual('3 · botones: laboral gestiona', pg_temp.cuenta(pg_temp.i('e2'), format($q$select (public.get_effective_permissions(%L)->>'can_manage_employees')::boolean::int$q$, pg_temp.i('a0'))), 1),
        pg_temp.igual('3 · botones: consulta no gestiona', pg_temp.cuenta(pg_temp.i('e4'), format($q$select (public.get_effective_permissions(%L)->>'can_manage_employees')::boolean::int$q$, pg_temp.i('a0'))), 0);
 
+-- ═══ 3b · Lo de la revisión: ajustes de vacaciones, lo de todo el despacho, anular por corrección y fases ═══
+insert into public.vacation_settings (account_id, employee_id) values (pg_temp.i('a0'), pg_temp.i('a2'));
+select pg_temp.igual('3b · solo A no lee el ajuste de B', pg_temp.n('e3', 'vacation_settings', 'employee_id is not null'), 0),
+       pg_temp.igual('3b · contable tampoco', pg_temp.n('e5', 'vacation_settings', 'employee_id is not null'), 0),
+       pg_temp.igual('3b · laboral en todas sí', pg_temp.n('e2', 'vacation_settings', 'employee_id is not null'), 1);
+insert into public.course (id, account_id, code, title, delivery_mode, status) values (pg_temp.i('81'), pg_temp.i('a0'), 'LSE1P', 'Curso de prueba', 'solo_archivo', 'published');
+-- Un «manager» con límites solo A (lo que queda al poner límites a un administrador) no cambia lo de todo el despacho.
+update public.user_profiles set role = 'manager' where user_id = pg_temp.i('e3');
+select pg_temp.igual('3b · manager solo A no cambia un curso', pg_temp.cuenta(pg_temp.i('e3'), $q$with x as (update public.course set title = 'x' where id = pg_temp.i('81') returning 1) select count(*) from x$q$), 0),
+       pg_temp.igual('3b · laboral en todas sí', pg_temp.cuenta(pg_temp.i('e2'), $q$with x as (update public.course set title = 'y' where id = pg_temp.i('81') returning 1) select count(*) from x$q$), 1);
+update public.user_profiles set role = 'worker' where user_id = pg_temp.i('e3');
+-- Anular por corrección es borrar.
+select pg_temp.cuenta(pg_temp.i('e2'), format($q$select count(*) from (select public.request_clock_correction(%L, %L, 'void', 'Prueba', %L)) y$q$, pg_temp.i('a1'), pg_temp.i('a1'),
+  (select id from public.clock_entries where employee_id = pg_temp.i('a1') order by datetime limit 1)));
+select pg_temp.falla(format($q$select count(*) from (select public.resolve_clock_correction(%L, true)) y$q$,
+  (select id from public.clock_correction_request where employee_id = pg_temp.i('a1') and kind = 'void')), 'NO_AUTORIZADO', pg_temp.i('e2'));
+-- Fases: el perfil Laboral las libera de verdad.
+insert into public.training_path (id, account_id, name) values (pg_temp.i('91'), pg_temp.i('a0'), 'Itinerario de prueba');
+insert into public.training_path_progress (employee_id, path_id, phase, state, account_id) values (pg_temp.i('a1'), pg_temp.i('91'), 'dia_1', 'pendiente', pg_temp.i('a0'));
+select pg_temp.igual('3b · libera la fase de una persona', pg_temp.cuenta(pg_temp.i('e2'), format($q$select (public.release_next_phase(%L, %L)->>'state' = 'liberada')::int$q$, pg_temp.i('a1'), pg_temp.i('91'))), 1);
+select pg_temp.igual('3b · puerta: el PIN del kiosko pide cambiar', pg_temp.puerta(pg_temp.i('e4'), 'POST', '/rpc/kiosko_comprobar_pin'), 0);
+
 -- ═══ 4 · Folvy igual que antes, y las políticas completas ═══
 do $$ declare u text; begin
   foreach u in array array['6','7','8'] loop
@@ -168,7 +190,7 @@ select pg_temp.igual('4 · el cron no borra lo puesto a mano', (select count(*) 
 \i supabase/vuelta-atras/20261227T0600_h8nwyh_lse1p_perfil_laboral.down.sql
 select set_config('request.jwt.claims', '{"role":"service_role"}', true);
 select pg_temp.igual('5 · sin lo clasificado a mano', (select count(*) from public.conta_acceso_recurso where recurso in ('employees','lab_puedo_gestionar')), 0),
-       pg_temp.igual('5 · sin políticas nuevas', (select count(*) from pg_policy where polname in ('lab_leer','lab_crear','lab_cambiar','lab_borrar')), 0),
+       pg_temp.igual('5 · sin políticas nuevas', (select count(*) from pg_policy where polname in ('lab_leer','lab_crear','lab_cambiar','lab_borrar','acc_crear','acc_cambiar','acc_borrar')), 0),
        pg_temp.igual('5 · el laboral ya no ve', pg_temp.n('e2', 'employees'), 0),
        pg_temp.igual('5 · Folvy igual', (pg_temp.folvy('e6') = current_setting('lse1p.f6'))::int, 1);
 rollback;

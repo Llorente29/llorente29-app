@@ -42,12 +42,15 @@
 -- cambia: registro_jornada_firma · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: release_next_phase · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: release_phase_for_group · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
+-- cambia: release_specific_phase · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
+-- cambia: resolve_clock_correction · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: resolve_payroll_inbox · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: revocar_enlace_inspeccion · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: schedules · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: shift_swap_requests · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: shift_templates · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: staff_role · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
+-- cambia: sync_phase_assignments · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: training_compliance_matrix · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: training_course_summary · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
 -- cambia: training_data_health · prueba: supabase/staging/sql/20261227_h8nwyh_lse1p_prueba.sql
@@ -169,6 +172,9 @@ select public._respaldar_funcion(f, '20261227T0600_h8nwyh_lse1p_perfil_laboral')
     'public._documento_trabajador_puede(text,boolean)',
     'public.get_effective_permissions(uuid)',
     'public._clock_entry_quien_y_hora()',
+    'public.resolve_clock_correction(uuid,boolean,text,text)',
+    'public.release_specific_phase(uuid,uuid,text,uuid)',
+    'public.sync_phase_assignments(uuid,uuid,text)',
     'public.current_user_ve_persona(uuid,uuid)']) f;
 
 create or replace function public.current_user_ve_persona(p_employee_id uuid, p_account_id uuid)
@@ -230,7 +236,7 @@ begin
        $t$and (public.current_user_is_admin_or_manager_of(e.account_id) or public._lab_puede(e.account_id, e.company_id, 1))$t$),
       ('public.kiosko_comprobar_pin(uuid,text)',
        $t$not public.current_user_is_admin_or_manager_of(v_cuenta) then$t$,
-       $t$not (public.current_user_is_admin_or_manager_of(v_cuenta) or public._lab_puede_fila(v_cuenta, p_employee_id, 1)) then$t$),
+       $t$not (public.current_user_is_admin_or_manager_of(v_cuenta) or public._lab_puede_fila(v_cuenta, p_employee_id, 2)) then$t$),
       ('public.notify_employee_courses(uuid,uuid)',
        $t$IF NOT current_user_is_admin_or_manager_of(v_acc) THEN$t$,
        $t$IF NOT (current_user_is_admin_or_manager_of(v_acc) OR public._lab_puede_fila(v_acc, p_employee_id, 2)) THEN$t$),
@@ -260,9 +266,6 @@ begin
        $t$if not (current_user_is_admin_of(r.account_id) or public._lab_en_cuenta(r.account_id, 2)) or not public._acc_ve_empresa(r.company_id)
      or not (public._acc_libre() or public._lab_puede_fila(r.account_id, p_employee_id, 2)) then$t$),
       ('public._documento_trabajador_puede(text,boolean)',
-       $t$if not (public._acc_libre() or public._acc_todas()) and not exists ($t$,
-       $t$if not (public._acc_libre() or public._acc_todas()) and not (p_escribir and not exists (select 1 from public.payroll_inbox y where y.account_id = v_cuenta and y.file_path = p_name)) and not exists ($t$),
-      ('public._documento_trabajador_puede(text,boolean)',
        $t$return public.current_user_is_admin_of(v_cuenta);
   end if;$t$,
        $t$return public.current_user_is_admin_of(v_cuenta) or public._lab_en_cuenta(v_cuenta, case when p_escribir then 2 else 1 end);
@@ -280,7 +283,20 @@ begin
   IF v_user_role = 'admin' THEN$t$),
       ('public._clock_entry_quien_y_hora()',
        $t$if public.current_user_is_admin_or_manager_of(v_cuenta) then return new; end if;$t$,
-       $t$if public.current_user_is_admin_or_manager_of(v_cuenta) or public._lab_puede_fila(v_cuenta, new.employee_id, 2) then return new; end if;$t$)
+       $t$if public.current_user_is_admin_or_manager_of(v_cuenta) or public._lab_puede_fila(v_cuenta, new.employee_id, 2) then return new; end if;$t$),
+      ('public.resolve_clock_correction(uuid,boolean,text,text)',
+       $t$if not public._puede_corregir(r.employee_id, r.account_id) then raise exception 'NO_AUTORIZADO'; end if;$t$,
+       $t$if not public._puede_corregir(r.employee_id, r.account_id) then raise exception 'NO_AUTORIZADO'; end if;
+  -- Aprobar una anulación es borrar: a quien tiene límites se le pide nivel 3, como en void_clock_entry.
+  if p_approve and r.kind = 'void' and not public._acc_libre() and public._acc_nivel('personal','laboral') < 3 then
+    raise exception 'NO_AUTORIZADO' using errcode = '42501', hint = 'Anular un fichaje pide permiso de borrar.';
+  end if;$t$),
+      ('public.release_specific_phase(uuid,uuid,text,uuid)',
+       $t$or public.current_user_is_admin()$t$,
+       $t$or public.current_user_is_admin() or public._lab_puede_fila(v_account_id, p_employee_id, 2)$t$),
+      ('public.sync_phase_assignments(uuid,uuid,text)',
+       $t$or public.current_user_is_admin()$t$,
+       $t$or public.current_user_is_admin() or public._lab_puede_fila(v_account_id, p_employee_id, 2)$t$)
     ) as t(firma, viejo, nuevo)
   loop
     v_def := pg_get_functiondef(p.firma::regprocedure);
@@ -367,6 +383,94 @@ drop policy if exists acc_empresa on public.shift_swap_requests;
 create policy acc_empresa on public.shift_swap_requests as restrictive for all to authenticated
   using ((select public._acc_libre()) or public._lab_propio(requester_id) or public._lab_propio(target_id) or ((select public._acc_nivel('personal','laboral')) >= 1 and public._acc_ve_empresa_de(requester_id)))
   with check ((select public._acc_libre()) or public._lab_propio(requester_id) or public._lab_propio(target_id) or ((select public._acc_nivel('personal','laboral')) >= 1 and public._acc_ve_empresa_de(requester_id)));
+drop policy if exists acc_empresa on public.vacation_settings;
+create policy acc_empresa on public.vacation_settings as restrictive for all to authenticated
+  using ((select public._acc_libre()) or public._lab_propio(employee_id) or ((select public._acc_nivel('personal','laboral')) >= 1 and public._acc_ve_empresa_de(employee_id)))
+  with check ((select public._acc_libre()) or public._lab_propio(employee_id) or ((select public._acc_nivel('personal','laboral')) >= 1 and public._acc_ve_empresa_de(employee_id)));
+drop policy if exists acc_empresa on public.staff_role;
+create policy acc_empresa on public.staff_role as restrictive for all to authenticated
+  using ((select public._acc_libre()) or (select public._acc_nivel('personal','laboral')) >= 1)
+  with check ((select public._acc_libre()) or (select public._acc_nivel('personal','laboral')) >= 1);
+drop policy if exists acc_crear on public.course;
+create policy acc_crear on public.course as restrictive for insert to authenticated
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_cambiar on public.course;
+create policy acc_cambiar on public.course as restrictive for update to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2))
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_borrar on public.course;
+create policy acc_borrar on public.course as restrictive for delete to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_crear on public.course_section;
+create policy acc_crear on public.course_section as restrictive for insert to authenticated
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_cambiar on public.course_section;
+create policy acc_cambiar on public.course_section as restrictive for update to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2))
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_borrar on public.course_section;
+create policy acc_borrar on public.course_section as restrictive for delete to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_crear on public.course_question;
+create policy acc_crear on public.course_question as restrictive for insert to authenticated
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_cambiar on public.course_question;
+create policy acc_cambiar on public.course_question as restrictive for update to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2))
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_borrar on public.course_question;
+create policy acc_borrar on public.course_question as restrictive for delete to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_crear on public.course_option;
+create policy acc_crear on public.course_option as restrictive for insert to authenticated
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_cambiar on public.course_option;
+create policy acc_cambiar on public.course_option as restrictive for update to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2))
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_borrar on public.course_option;
+create policy acc_borrar on public.course_option as restrictive for delete to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_crear on public.course_practical_item;
+create policy acc_crear on public.course_practical_item as restrictive for insert to authenticated
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_cambiar on public.course_practical_item;
+create policy acc_cambiar on public.course_practical_item as restrictive for update to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2))
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_borrar on public.course_practical_item;
+create policy acc_borrar on public.course_practical_item as restrictive for delete to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_crear on public.training_path;
+create policy acc_crear on public.training_path as restrictive for insert to authenticated
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_cambiar on public.training_path;
+create policy acc_cambiar on public.training_path as restrictive for update to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2))
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_borrar on public.training_path;
+create policy acc_borrar on public.training_path as restrictive for delete to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_crear on public.training_path_item;
+create policy acc_crear on public.training_path_item as restrictive for insert to authenticated
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_cambiar on public.training_path_item;
+create policy acc_cambiar on public.training_path_item as restrictive for update to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2))
+  with check ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_borrar on public.training_path_item;
+create policy acc_borrar on public.training_path_item as restrictive for delete to authenticated
+  using ((select public._acc_libre()) or ((select public._acc_todas()) and (select public._acc_nivel('personal','laboral')) >= 2));
+drop policy if exists acc_crear on public.course_assignment;
+create policy acc_crear on public.course_assignment as restrictive for insert to authenticated
+  with check ((select public._acc_libre()) or employee_id is not null or location_id is not null or (select public._acc_todas()));
+drop policy if exists acc_cambiar on public.course_assignment;
+create policy acc_cambiar on public.course_assignment as restrictive for update to authenticated
+  using ((select public._acc_libre()) or employee_id is not null or location_id is not null or (select public._acc_todas()))
+  with check ((select public._acc_libre()) or employee_id is not null or location_id is not null or (select public._acc_todas()));
+drop policy if exists acc_borrar on public.course_assignment;
+create policy acc_borrar on public.course_assignment as restrictive for delete to authenticated
+  using ((select public._acc_libre()) or employee_id is not null or location_id is not null or (select public._acc_todas()));
 
 -- ═════════ 5 · Lo que da el perfil (permisivas: leer, crear, cambiar y borrar por separado) ═════════
 drop policy if exists lab_leer on public.payroll_cost;
@@ -712,6 +816,10 @@ create policy lab_certificados on storage.objects for select to authenticated
   using (bucket_id = 'course-certificates' and (select public._lab_activo(1))
          and public._lab_puede_fila((nullif(substring((storage.foldername(name))[1] from '^[0-9a-f-]{36}$'), ''))::uuid,
                                     (nullif(substring((storage.foldername(name))[2] from '^[0-9a-f-]{36}$'), ''))::uuid, 1));
+-- «Modificar» no borra: contratos y nóminas solo se borran sin límites o con nivel de borrar.
+drop policy if exists acc_borrar_personal on storage.objects;
+create policy acc_borrar_personal on storage.objects as restrictive for delete to authenticated
+  using (bucket_id <> 'employee-documents' or (select public._acc_libre()) or (select public._acc_nivel('personal','laboral')) >= 3);
 end $almacen$;
 
 -- ═════════ 6 · La puerta: clasificadas a mano (el cron no las borra) ═════════
@@ -770,7 +878,6 @@ insert into public.conta_acceso_recurso (tipo, recurso, modulo, apartado, nivel,
   ('rpc','training_gaps','personal','laboral',1,'mano',false),
   ('rpc','export_gestoria_mensual','personal','laboral',1,'mano',false),
   ('rpc','kiosko_con_pin','personal','laboral',1,'mano',false),
-  ('rpc','kiosko_comprobar_pin','personal','laboral',1,'mano',false),
   ('rpc','propose_schedule','personal','laboral',1,'mano',false),
   ('rpc','propose_schedule_rest','personal','laboral',1,'mano',false),
   ('rpc','generate_week_schedule','personal','laboral',1,'mano',false),
@@ -778,6 +885,7 @@ insert into public.conta_acceso_recurso (tipo, recurso, modulo, apartado, nivel,
   ('rpc','_cuenta_activa','personal','laboral',1,'mano',false),
   ('rpc','_acc_libre','personal','laboral',1,'mano',false),
   ('rpc','_acc_ve_empresa','personal','laboral',1,'mano',false),
+  ('rpc','kiosko_comprobar_pin','personal','laboral',2,'mano',false),
   ('rpc','add_manual_clock_entry','personal','laboral',2,'mano',false),
   ('rpc','edit_clock_entry','personal','laboral',2,'mano',false),
   ('rpc','request_clock_correction','personal','laboral',2,'mano',false),
