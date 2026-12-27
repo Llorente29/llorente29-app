@@ -237,6 +237,8 @@ test('cuenta A: el índice de Ajustes (N6), con «aún no» donde aún no hay pa
   // En el ordenador, el índice de Ajustes es su desplegable en el menú: la de ahora marcada, y sin lo que es de Contabilidad.
   await expect(page.getByRole('navigation', { name: 'Ajustes' })).toHaveCount(0)
   await estasEn(page, 'ajustes', 'certificadosAccesos')
+  // Las de su sector llegan con la empresa, un momento después de pintarse el menú.
+  await expect.poll(() => pantallasDe(page, 'ajustes'), { timeout: 30_000 }).toContain('Ventas por día')
   const nombres = await pantallasDe(page, 'ajustes')
   // «Ventas por día»: la A es de hostelería, le sale siempre.
   for (const n of ['Datos de la empresa', 'Socios y cargos', 'Ejercicio', 'Certificados y accesos', 'Usuarios de la empresa', 'Tus impuestos', 'Tablas de IVA y retención', 'Numeración', 'Apuntar solo lo seguro', 'Ajustes de cobros', 'Ventas por día', 'Correo de facturas', 'Avisos', 'Color del programa']) expect(nombres).toContain(n)

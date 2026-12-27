@@ -58,8 +58,8 @@ test('lista de clientes y proveedores: papeles, filtros y archivados', async ({ 
   // Los papeles son pantallas de Facturas en el menú (Plataformas y Socios, con hostelería: A lo es).
   await expect(page.getByRole('heading', { level: 1, name: 'Contactos' })).toHaveCount(1)
   await estasEn(page, 'facturas', 'terceros')
-  const papeles = await pantallasDe(page, 'facturas')
-  for (const n of ['Clientes y proveedores', 'Plataformas', 'Socios de marca']) expect(papeles).toContain(n)
+  // «Plataformas» y «Socios de marca» salen cuando llega el contexto de la empresa: se esperan.
+  await expect.poll(() => pantallasDe(page, 'facturas')).toEqual(expect.arrayContaining(['Clientes y proveedores', 'Plataformas', 'Socios de marca']))
   const plataforma = page.getByRole('link', { name: /Plataforma Norte/ })
   await expect(plataforma).toBeVisible()
   await expect(page.getByRole('link', { name: /Marcas del Sur/ })).toBeVisible()
