@@ -364,13 +364,13 @@ export default function PantallaConciliar() {
   // Estrecha (a 1366): sin Nombre ni Doc. (el nombre, al pasar el ratón por la subcuenta; el documento, por la pastilla de
   // «Por qué»); la subcuenta y la pastilla, enteras; lo que sobra, a los dos conceptos. A 1920, como estaban.
   const columnas: Columna[] = [
-    { clave: 'marca', titulo: <span className="cn-sr">Marcar</span>, ancho: estrecha ? '22px' : '24px' },
+    { clave: 'marca', titulo: <span className="cn-sr">Marcar</span>, ancho: '26px' },
     { clave: 'fecha', titulo: 'Fecha', ancho: '86px' },
     { clave: 'banco', titulo: 'Concepto bancario' },
     { clave: 'asiento', titulo: 'Concepto del asiento' },
     { clave: 'importe', titulo: 'Importe', cifra: true, ancho: '78px' },
     { clave: 'saldo', titulo: 'Saldo', cifra: true, ancho: estrecha ? '86px' : '90px' },
-    { clave: 'subcuenta', titulo: 'Subcuenta', ancho: '76px' },
+    { clave: 'subcuenta', titulo: 'Subcuenta', ancho: '90px' },
     ...(estrecha ? [] : [{ clave: 'nombre', titulo: 'Nombre', ancho: '12%' }]),
     { clave: 'porque', titulo: 'Por qué', ancho: estrecha ? '66px' : '144px' },
     ...(estrecha ? [] : [{ clave: 'doc', titulo: 'Doc.', ancho: '7%' }]),

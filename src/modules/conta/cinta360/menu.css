@@ -70,6 +70,7 @@
 .m-empresa[data-dentro] small { color: var(--c360-marca-suave); }
 .m-empresa[data-dentro] .m-ficha { box-shadow: 0 0 0 2px #fff; }
 .m-ficha { flex: none; display: grid; place-items: center; width: 34px; height: 34px; border-radius: 9px; color: #fff; font-style: normal; font-size: 14px; font-weight: 700; }
+img.m-ficha { object-fit: contain; background: #fff; }
 .m-marco .m-buscar { flex: 1 1 160px; min-width: 40px; max-width: 380px; display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border: 1px solid var(--c360-borde); border-radius: 9px; background: var(--c360-fondo); color: var(--c360-tinta-suave); font-size: 14px; }
 .m-buscar span { flex: 1 1 auto; text-align: left; white-space: nowrap; overflow: hidden; }
 .m-buscar svg, .m-favoritas svg { flex: none; }

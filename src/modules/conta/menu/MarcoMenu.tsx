@@ -22,6 +22,8 @@ import { GAMAS } from '@/modules/conta/cinta360/colores'
 import { useMarcoDeLaCinta } from '@/modules/conta/cinta360/useMarcoDeLaCinta'
 import { useForma } from '@/modules/conta/crm/piel/forma'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { destinoDelClic } from '@/modules/conta/diseno/plantillas/avisoSalir'
+import { irse } from '@/modules/conta/diseno/plantillas/irse'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { colorDeEmpresa } from '@/modules/conta/marco/colorEmpresa'
 import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
@@ -39,6 +41,7 @@ import { areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuen
 import { useAbiertas } from './pestanasAbiertas'
 import { alternarFavorita, cambiarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
 import { usePorRevisar } from './usePorRevisar'
+import { useTeclasDelMenu } from './useTeclasDelMenu'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import { NexoDelCliente } from '@/modules/conta/cinta360/NexoDelCliente'
 import '@/modules/conta/cinta360/cinta360.css'
@@ -186,6 +189,14 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   }, [algoAbierto, cerrar])
+  // Con algo sin guardar, avisoSalir.ts para el clic en el enlace antes de que llegue aquí: el desplegable se cierra igual, que si
+  // no tapa la pregunta. Después del clic, no durante: quitar el enlace a medias dejaría la navegación en manos del navegador.
+  useEffect(() => {
+    if (!algoAbierto) return
+    const alClic = (e: globalThis.MouseEvent) => { if (destinoDelClic(e)) window.setTimeout(() => { setPanel(null); setCajonEn(null) }) }
+    window.addEventListener('click', alClic, true)
+    return () => window.removeEventListener('click', alClic, true)
+  }, [algoAbierto])
 
   // Ctrl K (⌘K en Mac) abre «Buscar todo» desde cualquier sitio, también escribiendo en un campo.
   useEffect(() => {
@@ -196,6 +207,8 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     window.addEventListener('keydown', tecla)
     return () => window.removeEventListener('keydown', tecla)
   }, [entera])
+
+  useTeclasDelMenu({ pathname, apagadas: entera || buscando, buscar: abrirBuscador })
 
   // Lo que ha pasado se dice en pantalla y se va solo.
   useEffect(() => {
@@ -214,8 +227,10 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   }
 
   const irAPestana = (a: Abierta) => {
-    if (a.empresa && a.empresa !== activa?.id && empresas.some((e) => e.id === a.empresa)) elegir(a.empresa)
-    navegar(a.url, { state: desde(a.pantalla) })
+    irse(() => {
+      if (a.empresa && a.empresa !== activa?.id && empresas.some((e) => e.id === a.empresa)) elegir(a.empresa)
+      navegar(a.url, { state: desde(a.pantalla) })
+    })
   }
   // La que se mira no se repite aquí: ya la dice la fila de sus vecinas (Julio, 26/12: «¿recordatorio en 3 sitios a la vez?»).
   const caben = useCuantasCaben()
@@ -240,7 +255,8 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   const fila = (p: Pantalla, tipo: TipoTarjeta) => (
     <Fila key={p.id} cuantas={cuentaDe(p, cuentas)} pantalla={p} tipo={tipo} actual={sitio.exacta && pantalla?.id === p.id} favorita={favoritas.includes(p.id)} marcar={() => marcar(p)} alIr={() => { setPanel(null); setCajonEn(null) }} />
   )
-  const ficha = <i className="m-ficha" style={{ background: colorDeEmpresa(marco.colorEmpresa, activa?.nombre) }} aria-hidden="true">{letrasDeEmpresa(activa?.nombre)}</i>
+  // El logo de la empresa, si lo ha puesto en «Tu empresa»; si no, sus letras con su color.
+  const ficha = ctx.logoEmpresa ? <img className="m-ficha" src={ctx.logoEmpresa} alt="" /> : <i className="m-ficha" style={{ background: colorDeEmpresa(marco.colorEmpresa, activa?.nombre) }} aria-hidden="true">{letrasDeEmpresa(activa?.nombre)}</i>
   const hermanas = sitio.tarjeta && !sitio.tarjeta.pestanasPropias ? sitio.tarjeta.pantallas : []
   const estilo = {
     '--c360-marca': marca, '--m-menu': `${MEDIDAS.menu}px`, '--m-menu-tableta': `${MEDIDAS.menuTableta}px`, '--m-panel': `${MEDIDAS.panel}px`, '--m-columna': `${MEDIDAS.columna}px`,
