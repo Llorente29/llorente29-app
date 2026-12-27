@@ -2,7 +2,7 @@
  "_que": "QBO · anula 14 recibos repetidos de noviembre. El contexto de verdad lo mide el workflow en el ensayo. Nada en el camino del pedido.",
  "medido": "2026-12-27T03:30Z",
  "tanda": {
-  "supabase/migrations/20261227T0400_1qnhb9_recibos_nov_qbo_repetidos.sql": "799280462efc1946f0c0ff198d89ebdd"
+  "supabase/migrations/20261227T0400_1qnhb9_recibos_nov_qbo_repetidos.sql": "6e9bc4d3f92ab78ea437dbc740879a88"
  },
  "contexto": {
   "tablas": [],

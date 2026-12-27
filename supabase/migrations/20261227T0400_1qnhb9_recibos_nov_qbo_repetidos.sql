@@ -42,6 +42,11 @@ begin
        + (select count(*) from public.conta_recobro_plan where recibo_id = any(v_ids))
        + (select count(*) from public.conta_recobro_suspension where recibo_id = any(v_ids))
        + (select count(*) from public.conta_enlace_pago where recibo_id = any(v_ids))
+       + (select count(*) from public.conta_recobro_prueba where recibo_id = any(v_ids))
+       + (select count(*) from public.conta_recobro_semaforo_motivo where recibo_id = any(v_ids))
+       + (select count(*) from public.conta_portal_incidencia where recibo_id = any(v_ids))
+       + (select count(*) from public.conta_portal_operacion where recibo_id = any(v_ids))
+       + (select count(*) from public.conta_recibo_pago_portal where recibo_id = any(v_ids))
        + (select count(*) from public.conta_cliente_suspension s
            where s.levantada_at is null and s.company_id = v_qbo
              and s.party_id in (select party_id from public.conta_recibo_control where id = any(v_ids)))
@@ -59,4 +64,11 @@ begin
     insert into public.conta_recibo_control_evento (account_id, company_id, recibo_id, de, a, texto, quien)
       values (v_r.account_id, v_r.company_id, v_r.id, v_r.estado, 'anulado', v_motivo || public._conta_recibo_lo_que_tenia(v_r), null);
   end loop;
+
+  -- El cerrojo: después, ninguna cuota de noviembre queda en dos recibos.
+  select count(*) into v_n from (
+    select x ->> 'id' from public.conta_recibo_control r cross join lateral jsonb_array_elements(r.lineas) x
+     where r.company_id = v_qbo and r.mes = '2026-11' and r.estado <> 'anulado'
+     group by 1 having count(distinct r.id) > 1) d;
+  if v_n <> 0 then raise exception 'recnov: quedarían % cuotas en dos recibos; no se cambia nada.', v_n; end if;
 end $$;

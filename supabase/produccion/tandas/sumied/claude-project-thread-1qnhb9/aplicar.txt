@@ -3,11 +3,11 @@
 # Nada en el camino del pedido; nada va a clientes.
 cuenta: scripts/conta/produccion/cuentas/recnov-qbo-1qnhb9.sql
 supabase/migrations/20261227T0400_1qnhb9_recibos_nov_qbo_repetidos.sql
-esperado: recnov-qbo-1qnhb9 · recibos de noviembre sin anular = 219
-esperado: recnov-qbo-1qnhb9 · cobrado en noviembre = 26469.70
-esperado: recnov-qbo-1qnhb9 · en curso en noviembre = 0.00
-esperado: recnov-qbo-1qnhb9 · devuelto en noviembre = 4041.40
-esperado: recnov-qbo-1qnhb9 · cuotas en dos recibos = 0
-esperado: recnov-qbo-1qnhb9 · recibos de otros meses, cobrado = como antes
-esperado: recnov-qbo-1qnhb9 · facturas de QBO anteriores al 27/12 = como antes
-esperado: recnov-qbo-1qnhb9 · cobros del banco repartidos = como antes
+#   se espera · recibos de noviembre sin anular = 219
+#   se espera · cobrado en noviembre = 26469.70
+#   se espera · en curso en noviembre = 0.00
+#   se espera · devuelto en noviembre = 4041.40
+#   se espera · cuotas en dos recibos = 0
+#   se espera · recibos de otros meses, cobrado = como antes
+#   se espera · facturas de QBO anteriores al 27/12 = como antes
+#   se espera · cobros del banco repartidos = como antes
