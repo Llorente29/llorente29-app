@@ -1,7 +1,9 @@
 // scripts/conta/laboral/vara.ts
 //
 // LA VARA DE LA NÓMINA (NOM2a) · coge los devengos de cada nómina que Cegid ya calculó, calcula el resto con el motor de Sumied
-// (supabase/functions/_shared/nomina) y compara base, Seguridad Social del trabajador y de la empresa, base y retención de IRPF, líquido y coste.
+// (supabase/functions/_shared/nomina) y compara base, Seguridad Social del trabajador y de la empresa, prestación adelantada, base y retención de
+// IRPF, líquido y coste. Las que prueban algo por sí solas son la base, las dos cuotas, lo adelantado y la base de IRPF. El porcentaje de retención
+// se saca de la propia nómina hasta que lo calcule NOM3, y el líquido y el coste salen de las demás (en Cegid cuadran así las 160: medido).
 //
 //   1. Pasar vara-extraer.sql en producción (solo lee) y dejar los tres resultados en una carpeta de /tmp: nominas.txt, reglas.json, conceptos.json.
 //   2. node scripts/conta/laboral/vara.ts /tmp/vara            → solo recuentos y causas: es lo que se pega en el PR.
@@ -29,7 +31,7 @@ interface Nomina {
 }
 /** Lo que entra en el motor: es lo que cambia cada causa. */
 interface Caso { reglas: FilaRegla[]; conceptos: FilaConcepto[]; entradas: Entrada[]; datos: DatosNeto; descuentosSumados: number }
-type Cifras = Record<'base común' | 'base de accidentes' | 'S.S. trabajador' | 'S.S. empresa' | 'base IRPF' | 'retención' | 'líquido' | 'coste', number>
+type Cifras = Record<'base común' | 'base de accidentes' | 'S.S. trabajador' | 'S.S. empresa' | 'adelantado' | 'base IRPF' | 'retención' | 'líquido' | 'coste', number>
 
 const [carpeta, modo] = process.argv.slice(2)
 if (!carpeta) { console.error('Falta la carpeta con nominas.txt, reglas.json y conceptos.json.'); process.exit(2) }
@@ -106,7 +108,7 @@ function caso(n: Nomina): Caso {
     datos: {
       grupo: 4, contrato: 'indefinido', dias: x.cobrados, ...(n.jornada < 1 ? { parcial: { horas: laborables * 8 * n.jornada, coeficiente: n.jornada } } : {}),
       actividades: [{ version: '2009', codigo: '5629' }, { version: '2025', codigo: '5629' }], irpf: tipoDe(n), situaciones,
-      diasVacaciones: diasDeVacaciones(n), indemnizacionLegal: de(n, '81'), pagoDelegado: n.adelantado,
+      diasVacaciones: diasDeVacaciones(n), indemnizacionLegal: de(n, '81'),
     },
   }
 }
@@ -117,12 +119,12 @@ function cifras(n: Nomina, c: Caso): Cifras | string {
   if (!r.ok) return r.faltan.join(' ')
   const { neto } = r
   return {
-    'base común': neto.bases.totalComunes, 'base de accidentes': neto.bases.totalAccidentes, 'S.S. trabajador': neto.trabajador, 'S.S. empresa': neto.empresa,
+    'base común': neto.bases.totalComunes, 'base de accidentes': neto.bases.totalAccidentes, 'S.S. trabajador': neto.trabajador, 'S.S. empresa': neto.empresa, 'adelantado': neto.pagoDelegado,
     'base IRPF': neto.bases.irpf + neto.bases.irpfAtrasos, 'retención': neto.retenido, 'líquido': neto.liquido + 2 * c.descuentosSumados, 'coste': neto.coste,
   }
 }
 const deCegid = (n: Nomina): Cifras => ({
-  'base común': n.base, 'base de accidentes': n.base, 'S.S. trabajador': n.trabajador, 'S.S. empresa': n.empresa, 'base IRPF': devengado(n) - n.exento, 'retención': n.retencion,
+  'base común': n.base, 'base de accidentes': n.base, 'S.S. trabajador': n.trabajador, 'S.S. empresa': n.empresa, 'adelantado': n.adelantado, 'base IRPF': devengado(n) - n.exento, 'retención': n.retencion,
   'líquido': devengado(n) - n.trabajador - n.retencion - descuentos(n), 'coste': devengado(n) + n.empresa - n.adelantado,
 })
 const distintas = (n: Nomina, c: Caso): string[] => {
@@ -148,10 +150,10 @@ const CAUSAS: Causa[] = [
   { quien: 'Cegid lo hizo de otra manera', que: 'No metió la parte de las pagas extra (concepto 60) en la base del IRPF', pone: (_, c) => concepto(c, '60', { tributa: 'no' }) },
   { quien: 'Cegid lo hizo de otra manera', que: 'No metió las horas extra (concepto 63) en la base del IRPF', pone: (_, c) => concepto(c, '63', { tributa: 'no' }) },
   { quien: 'Cegid lo hizo de otra manera', que: 'Cotizó las horas extra (concepto 63) como sueldo normal', pone: (_, c) => concepto(c, '63', { hora_extra: null, cotiza_cc: 'si' }) },
-  { quien: 'Cegid lo hizo de otra manera', que: 'Cotizó dos veces la parte de las pagas extra: ya iba en la nómina', pone: (n, c) => (n.prorratas ? { ...c, datos: { ...c.datos, pagasDelAnio: [{ nombre: 'pagas', anual: Math.round(n.prorratas * 360 / c.datos.dias) }] } } : null) },
+  { quien: 'Cegid lo hizo de otra manera', que: 'Cotizó dos veces la parte de las pagas extra: ya iba en la nómina', pone: (n, c) => (n.prorratas ? { ...c, datos: { ...c.datos, pagasDelAnio: [{ codigo: 'pagas', nombre: 'pagas', anual: Math.round(n.prorratas * 360 / c.datos.dias) }] } } : null) },
   { quien: 'Cegid lo hizo de otra manera', que: 'Sumó al líquido dos descuentos en vez de restarlos', pone: (n, c) => (descuentos(n) < 0 ? { ...c, descuentosSumados: -descuentos(n) } : null) },
   { quien: 'Cegid lo hizo de otra manera', que: 'Contó las horas del mes entero en un mes con baja del contrato', pone: (n, c) => (n.laborables > n.dias ? conHoras(c, n.laborables * 8 * n.jornada) : null) },
-  { quien: 'Cegid lo hizo de otra manera', que: 'Cotizó unos días de baja, ya a jornada completa, por debajo de la mínima', pone: (_, c) => (!c.datos.parcial && c.datos.situaciones?.length ? { ...c, datos: { ...c.datos, parcial: { horas: 0, coeficiente: 1 } } } : null) },
+  { quien: 'Cegid lo hizo de otra manera', que: 'Cotizó unos días de baja, ya a jornada completa, por debajo de la mínima', pone: (_, c) => (!c.datos.parcial && c.datos.situaciones?.length ? { ...c, datos: { ...c.datos, parcial: { horas: 1, coeficiente: 1 } } } : null) },
   { quien: 'El listado no lo dice', que: 'Las horas son las de un día más: un festivo que el calendario no cuenta como laborable', pone: (n, c) => (n.jornada < 1 ? conHoras(c, (n.laborables + 1) * 8 * n.jornada) : null) },
   { quien: 'El listado no lo dice', que: 'Cotizó por 95 horas y su jornada de ese mes da 88', pone: (n, c) => (n.jornada < 1 && n.laborables * 8 * n.jornada === 88 ? conHoras(c, 95) : null) },
   { quien: 'El listado no lo dice', que: 'La baja es nueva y no sigue de la del mes anterior: su base es la del último mes', pone: (n, c) => (DIAS.get(n)?.heredada ? conBaseDiaria(n, c, anteriores(n)[0] && baseDe(anteriores(n)[0])) : null) },
@@ -189,7 +191,7 @@ for (const n of NOMINAS) {
   explicadas++
   for (const c of causas) { const k = `${c.quien} · ${c.que}`; porCausa.set(k, (porCausa.get(k) ?? 0) + 1) }
 }
-console.log(`Nóminas: ${NOMINAS.length}. Iguales en las ocho cifras: ${iguales}. Distintas con su causa comprobada: ${explicadas}. Sin causa: ${sinCausa.length}.`)
+console.log(`Nóminas: ${NOMINAS.length}. Iguales en todo: ${iguales}. Distintas con su causa comprobada: ${explicadas}. Sin causa: ${sinCausa.length}.`)
 console.log(`Cifras que se separan: ${[...porCifra].map(([k, v]) => `${k} ${v}`).join(', ') || 'ninguna'}.`)
 console.log('Causas (una nómina puede tener varias):')
 for (const [k, v] of [...porCausa].sort()) console.log(`  ${String(v).padStart(3)} · ${k}`)

@@ -8,13 +8,18 @@
 //   · cada contingencia por su lado, y la del trabajador aparte de la de la empresa: no el total por la suma de los tipos;
 //   · sobre la base de todo el mes, pasando por cuatro decimales: 1.381,34 × 0,67 % = 9,254978 → 9,2550 → 9,26;
 //   · accidentes, en cambio, por trozos (lo trabajado y cada baja) y directo a céntimos;
-//   · la base mínima se lleva a los días y se redondea, y con ella se compara.
+//   · la base mínima se lleva a los días y se redondea, y con ella se compara;
+//   · la base de un día de baja se redondea antes de multiplicarla por los días: 1.381,34 / 30 = 46,04.
 //
 // Las normas son la Orden de cotización de cada año (docs/conta/fuentes/textos): el número de los artículos es el de la de 2026.
 // Cada nómina, con su propio LectorReglas: es él quien apunta lo que se ha usado y lo que falta.
 // Quien llama trae ya hechas dos cosas: la base de cada día de baja (NOM5) y el porcentaje de retención (NOM3).
+//
+// LO QUE NO CONTEMPLA, y quien llama tiene que parar antes, porque aquí saldría como un caso normal: pluriempleo (art. 10), exclusión de alguna
+// contingencia o tipos especiales (arts. 22 a 27 y 32), la reducción del 75 % en las bajas desde los 62 años (art. 6.1), bonificaciones, ERTE,
+// administradores sin desempleo ni garantía salarial, prácticas, agrario y hogar.
 
-import type { Calculo, Linea } from './conceptos.ts'
+import type { Calculo, FilaConcepto, Linea } from './conceptos.ts'
 import { DatoMalo, escribirCentimos, Fraccion } from './formulas.ts'
 import { decirQueFalta, enCentesimas, type Actividad, type Ambito, type FilaRegla, type LectorReglas } from './reglas.ts'
 
@@ -24,6 +29,8 @@ export interface Situacion {
   dias: number
   /** En céntimos. La de la baja: la del mes anterior a que empezara, entre sus días (art. 6). */
   baseDiaria?: number
+  /** La de accidentes, si es otra: lleva además el promedio de horas extra del año anterior (art. 6.3). */
+  baseDiariaAccidentes?: number
   /** La prestación se la paga la Seguridad Social o la mutua directamente: su parte de cuota no la descuenta la empresa. */
   pagoDirecto?: boolean
 }
@@ -31,8 +38,9 @@ export interface Situacion {
 export interface DatosNeto {
   /** Grupo de cotización. Del 1 al 7 se cotiza por meses de 30 días; del 8 al 11, por los días reales. */
   grupo: number
-  /** Para el desempleo. «indefinido» vale también para sustitución, relevo, formativos y discapacidad del 33 % o más (art. 33.2.a). */
-  contrato: 'indefinido' | 'temporal'
+  /** Para el desempleo. «indefinido» vale también para sustitución, relevo, práctica profesional y discapacidad del 33 % o más (art. 33.2.a).
+   *  El de formación en alternancia va por una cuota única (art. 46), y aún no se calcula. */
+  contrato: 'indefinido' | 'temporal' | 'alternancia'
   /** Los días que cotizan por lo cobrado, sin los de `situaciones`. En los grupos 1 a 7, un mes entero son 30. */
   dias: number
   /** Solo a tiempo parcial: las horas del mes por las que se cobra, con los festivos, y la parte de la jornada completa. */
@@ -43,16 +51,15 @@ export interface DatosNeto {
   trabajo?: string | null
   /** El porcentaje de retención: '2' o '12.35'. */
   irpf: number | string
-  /** Lo que se cobra más de una vez al año y NO va ya repartido en las líneas: su importe de todo el año, en céntimos (art. 1.1, segunda). */
-  pagasDelAnio?: readonly { nombre: string; anual: number }[]
+  /** Lo que se cobra más de una vez al año y NO va ya repartido en las líneas: su importe de todo el año, en céntimos (art. 1.1, segunda).
+   *  Con el código de su concepto: el mes que se cobra, tiene que estar aquí. */
+  pagasDelAnio?: readonly { codigo: string; nombre: string; anual: number }[]
   situaciones?: readonly Situacion[]
   /** Los días de vacaciones que se pagan al acabar el contrato. Obligatorio si hay una línea de vacaciones no disfrutadas. */
   diasVacaciones?: number
   /** Lo que la ley obliga a pagar por el despido o el fin del contrato, en céntimos. Obligatorio si hay una indemnización con límite. */
   indemnizacionLegal?: number
-  /** La prestación que la empresa adelanta y se descuenta de los seguros sociales, en céntimos. */
-  pagoDelegado?: number
-  /** Acaba en este mes un contrato de duración determinada de menos de 30 días (art. 28). */
+  /** Acaba en este mes un contrato de duración determinada de menos de 30 días. No si es de sustitución o de alternancia (art. 28). */
   acabaContratoCorto?: boolean
 }
 
@@ -69,6 +76,7 @@ export interface Neto {
   cuotas: Cuota[]
   trabajador: number
   empresa: number
+  /** La prestación que la empresa ha adelantado por la Seguridad Social y se descuenta de los seguros sociales. */
   pagoDelegado: number
   retencion: { base: number; tipo: number; centimos: number; cuenta: string }[]
   retenido: number
@@ -89,6 +97,8 @@ export type ResultadoNeto = { ok: true; neto: Neto } | { ok: false; faltan: stri
 const CERO = Fraccion.de(0n), TREINTA = Fraccion.de(30n)
 const sumar = (a: readonly number[]): number => a.reduce((x, y) => x + y, 0)
 const pct = (tipo: number): string => `${escribirCentimos(tipo)} %`
+/** El concepto de base del que nace. Nulo si nace de otro del despacho: entonces no se sabe. */
+const raiz = (c: FilaConcepto): string | null => (c.propio ? (c.padre_base ? c.padre : null) : c.codigo)
 const dias = (n: number): string => (n === 1 ? '1 día' : `${n} días`)
 
 /** Base (céntimos) por tipo (centésimas de punto), directo a céntimos. El medio céntimo, hacia arriba. */
@@ -110,34 +120,52 @@ function calcular(calculo: Calculo, reglas: LectorReglas, d: DatosNeto): Resulta
   const tipo = (clave: string, ambito: Ambito = {}): number => reglas.tipo(clave, ambito) ?? 0
   const situaciones = d.situaciones ?? []
   const mensual = d.grupo <= 7
+  const [anio, mes] = reglas.fecha.split('-').map(Number)
+  const delMesReal = new Date(Date.UTC(anio, mes, 0)).getUTCDate()
 
   // ── Lo que llega ──
   for (const n of calculo.noCalculados) faltan.push(...n.faltan.map((f) => (f.includes('«') ? f : `${n.nombre}: ${f}`)))
   if (!Number.isInteger(d.grupo) || d.grupo < 1 || d.grupo > 11) faltan.push('Falta el grupo de cotización, del 1 al 11.')
-  if (d.contrato !== 'indefinido' && d.contrato !== 'temporal') faltan.push('Falta saber si el contrato es indefinido o temporal.')
+  if (d.contrato === 'alternancia') faltan.push('Un contrato de formación en alternancia cotiza por una cuota única: aún no se calcula.')
+  else if (d.contrato !== 'indefinido' && d.contrato !== 'temporal') faltan.push('Falta saber si el contrato es indefinido o temporal.')
   const diasDeSituacion = sumar(situaciones.map((s) => s.dias))
   const diasEnteros = [d.dias, ...situaciones.map((s) => s.dias), d.diasVacaciones ?? 0].every((n) => Number.isInteger(n) && n >= 0)
   if (!diasEnteros) faltan.push('Los días de cotización son enteros y no negativos.')
   // A tiempo parcial los días de baja son los naturales (art. 40): el mes de 31 no se corta.
-  else if (d.dias > (mensual ? 30 : 31) || d.dias + diasDeSituacion > (mensual && !d.parcial ? 30 : 31)) faltan.push('Los días de cotización pasan de los del mes.')
+  else if (d.dias > (mensual ? 30 : delMesReal) || d.dias + diasDeSituacion > (!mensual ? delMesReal : d.parcial && situaciones.every((s) => s.motivo === 'baja') ? Math.max(30, delMesReal) : 30)) faltan.push('Los días de cotización pasan de los del mes.')
   for (const s of situaciones) {
-    if (s.motivo === 'baja' && !centimosBuenos(s.baseDiaria)) faltan.push('Falta la base de cotización de cada día de baja.')
+    if (s.motivo !== 'baja' && s.motivo !== 'sin_sueldo') faltan.push(`No se sabe cotizar por «${String(s.motivo)}».`)
+    if (s.motivo === 'baja' && !(centimosBuenos(s.baseDiaria) && s.baseDiaria && (s.baseDiariaAccidentes === undefined || (centimosBuenos(s.baseDiariaAccidentes) && s.baseDiariaAccidentes)))) faltan.push('Falta la base de cotización de cada día de baja.')
   }
   const tipoIrpf = porcentaje(d.irpf)
   if (tipoIrpf === null) faltan.push('El porcentaje de retención va de 0 a 100, con dos decimales como mucho.')
   const horas = d.parcial ? Fraccion.leer(d.parcial.horas) : null
   const jornada = d.parcial ? Fraccion.leer(d.parcial.coeficiente) : Fraccion.de(1n)
-  if (horas && horas.comparar(CERO) < 0) faltan.push('Las horas del mes no pueden ser negativas.')
+  const cotizaEnElMes = calculo.lineas.some((l) => l.concepto.clase !== 'deduccion' && l.concepto.liquidacion === 'mes' && l.centimos !== 0 && (l.concepto.cotiza_cc === 'si' || l.concepto.cotiza_at === 'si'))
+  if (cotizaEnElMes && d.dias === 0) faltan.push('Se cobra algo que cotiza y no hay ningún día trabajado en el mes.')
+  if (horas && (horas.comparar(CERO) < 0 || horas.comparar(Fraccion.de(BigInt(delMesReal * 8))) > 0 || (d.dias > 0 && horas.n === 0n))) faltan.push('Las horas del mes no cuadran con los días.')
   if (jornada.comparar(CERO) <= 0 || jornada.comparar(Fraccion.de(1n)) > 0) faltan.push('El coeficiente de jornada va de más de 0 a 1.')
   const deVacaciones = calculo.lineas.some((l) => l.concepto.liquidacion === 'vacaciones')
   if (deVacaciones && !d.diasVacaciones) faltan.push('Faltan los días de vacaciones no disfrutadas que se pagan.')
+  if ((d.diasVacaciones ?? 0) > 90) faltan.push('Son demasiados días de vacaciones no disfrutadas.')
+  if (d.indemnizacionLegal !== undefined && !centimosBuenos(d.indemnizacionLegal)) faltan.push('La indemnización que marca la ley se escribe en positivo.')
   if (!deVacaciones && d.diasVacaciones) faltan.push('Hay días de vacaciones no disfrutadas y ninguna línea que las pague.')
   const sinDescuentos = calculo.lineas.filter((l) => l.concepto.clase !== 'deduccion')
-  const delegado = d.pagoDelegado ?? 0
-  const repartida = calculo.lineas.find((l) => l.concepto.cotiza_cc === 'prorrata' || l.concepto.cotiza_at === 'prorrata')
-  if (repartida && !d.pagasDelAnio?.length) faltan.push(`«${repartida.nombre}» cotiza repartida entre los doce meses: falta su importe del año.`)
-  if (!centimosBuenos(delegado)) faltan.push('Lo que la empresa adelanta por la Seguridad Social se escribe en positivo.')
-  else if (delegado > sumar(sinDescuentos.filter((l) => l.concepto.clase === 'prestacion').map((l) => l.centimos))) faltan.push('Se descuenta de los seguros sociales más prestación de la que se paga.')
+  // Lo que se cobra más de una vez al año cotiza todos los meses: el que se cobra tiene que estar en la lista.
+  const pagas = d.pagasDelAnio ?? []
+  for (const p of pagas) if (!centimosBuenos(p.anual) || p.anual === 0) faltan.push(`Falta el importe del año de «${p.nombre}».`)
+  for (const { concepto: c } of calculo.lineas) {
+    if ((c.cotiza_cc === 'prorrata' || c.cotiza_at === 'prorrata') && !pagas.some((p) => p.codigo === c.codigo)) faltan.push(`«${c.nombre}» cotiza repartida entre los doce meses: falta su importe del año.`)
+  }
+  if (pagas.length && calculo.lineas.some((l) => raiz(l.concepto) === 'prorrata_pagas')) avisos.push('Cotiza la parte de pagas que ya va en la nómina y, además, otras del año: hay que mirar que no sean las mismas.')
+  // La baja: lo que se paga por ella y los días que cotiza van juntos.
+  const bajas = situaciones.filter((s) => s.motivo === 'baja' && s.dias > 0)
+  const deBaja = calculo.lineas.filter((l) => l.concepto.clase === 'prestacion' && l.concepto.cotiza_cc === 'no' && l.centimos !== 0)
+  if (deBaja.length && !bajas.length) faltan.push(`Se paga «${deBaja[0].nombre}» y no dice cuántos días de baja son.`)
+  const delegado = sumar(deBaja.filter((l) => raiz(l.concepto) === 'it_prestacion').map((l) => l.centimos))
+  if (delegado < 0) faltan.push('La prestación que adelanta la empresa se escribe en positivo.')
+  if (delegado > 0 && bajas.length && bajas.every((s) => s.pagoDirecto)) faltan.push('La prestación no puede ir en la nómina y pagarla directamente la Seguridad Social.')
+  for (const l of deBaja) if (raiz(l.concepto) === null) avisos.push(`No se sabe si «${l.nombre}» la adelanta la empresa por la Seguridad Social: no se ha descontado.`)
   if (faltan.length) return { ok: false, faltan: [...new Set(faltan)] }
 
   // ── 1 · Lo que cotiza y lo que tributa de cada línea ──
@@ -155,7 +183,10 @@ function calcular(calculo: Calculo, reglas: LectorReglas, d: DatosNeto): Resulta
         legalTributa = Math.min(legalTributa, importe(c.exento_clave ?? 'exento_indemnizacion', c.exento_ambito ?? {}).aCentimos())
         exentoTributa = Math.min(legalTributa, l.centimos); legalTributa -= exentoTributa
       }
-    } else if (exceso) exentoCotiza = exentoTributa = Math.min(exentoDe(l), l.centimos)
+    } else if (exceso && l.centimos !== 0) {
+      const limite = exentoDe(l)
+      exentoCotiza = exentoTributa = l.centimos < 0 ? Math.max(limite, l.centimos) : Math.min(limite, l.centimos)
+    }
     const cotiza = (como: string) => (como === 'si' ? l.centimos : como === 'exceso' ? l.centimos - exentoCotiza : 0)
     return {
       liquidacion: c.liquidacion, nombre: c.nombre, comunes: cotiza(c.cotiza_cc), accidentes: cotiza(c.cotiza_at), extra: c.hora_extra, centimos: l.centimos, tributa: c.tributa,
@@ -166,17 +197,15 @@ function calcular(calculo: Calculo, reglas: LectorReglas, d: DatosNeto): Resulta
   function exentoDe(l: Linea): number {
     const c = l.concepto
     if (!c.exento_clave) { faltan.push(`«${c.nombre}» tiene una parte exenta y no dice cuál es su límite.`); return 0 }
-    if (!l.unidades) { faltan.push(c.exento_por === 'persona_anio' ? `Falta a cuántas personas cubre «${c.nombre}».` : `Falta de cuántas unidades es «${c.nombre}».`); return 0 }
+    // Una devolución va toda en negativo: las unidades y el importe.
+    if (!l.unidades || l.unidades.n === 0n || (l.unidades.n < 0n) !== (l.centimos < 0)) { faltan.push(c.exento_por === 'persona_anio' ? `Falta a cuántas personas cubre «${c.nombre}».` : `Falta de cuántas unidades es «${c.nombre}».`); return 0 }
     const limite = importe(c.exento_clave, c.exento_ambito ?? {}).por(l.unidades)
     return (c.exento_por === 'persona_anio' ? limite.entre(Fraccion.de(12n)) : limite).aCentimos()
   }
 
   // ── 2 · Lo que se cobra más de una vez al año, repartido (art. 1.1, segunda) ──
   const diasF = Fraccion.de(BigInt(d.dias))
-  const prorratas = (d.pagasDelAnio ?? []).map((p) => {
-    if (!centimosBuenos(p.anual)) throw new DatoMalo(`El importe del año de «${p.nombre}» se escribe en positivo.`)
-    return Fraccion.centimos(p.anual).por(diasF).entre(Fraccion.de(mensual ? 360n : 365n)).aCentimos()
-  })
+  const prorratas = pagas.map((p) => Fraccion.centimos(p.anual).por(diasF).entre(Fraccion.de(mensual ? 360n : 365n)).aCentimos())
 
   // ── 3 y 4 · Las bases, con su mínima y su máxima ──
   // Mensual: el tope del mes entre 30 por los días. Diario: el del día. A tiempo parcial, la mínima va por horas (arts. 38 y 39); la máxima no baja.
@@ -195,6 +224,7 @@ function calcular(calculo: Calculo, reglas: LectorReglas, d: DatosNeto): Resulta
   const deVac = partes.filter((p) => p.liquidacion === 'vacaciones')
   const deOtros = partes.filter((p) => p.liquidacion !== 'mes' && p.liquidacion !== 'vacaciones')
   if (sumar(deOtros.map((p) => p.comunes)) < 0 || sumar(deOtros.map((p) => p.accidentes)) < 0) throw new DatoMalo('Lo de otros meses sale en negativo: esa cotización se devuelve en su mes, no en este.')
+  if (sumar(deVac.map((p) => p.comunes)) < 0 || sumar(deVac.map((p) => p.accidentes)) < 0) throw new DatoMalo('Las vacaciones no disfrutadas se escriben en positivo.')
   if (partes.some((p) => p.extra && p.centimos < 0)) throw new DatoMalo('Las horas extra se escriben en positivo.')
   const bases = (cual: 'comunes' | 'accidentes'): Trozo[] => {
     const deGrupo = cual === 'comunes'
@@ -204,9 +234,12 @@ function calcular(calculo: Calculo, reglas: LectorReglas, d: DatosNeto): Resulta
     const minimaDia = (n: number): Fraccion => (deGrupo ? enDias('base_min', grupo, n) : topeMinimo(n))
     const lista: Trozo[] = [trozo('mes', d.dias, sumar(cobrado), minimaMes.aCentimos(), maximaDe(d.dias), cobrado.map(escribirCentimos).join(' + ') || '0,00')]
     for (const s of situaciones) {
-      const suya = s.motivo === 'baja' ? (s.baseDiaria ?? 0) * s.dias : 0
+      const diaria = (deGrupo ? undefined : s.baseDiariaAccidentes) ?? s.baseDiaria ?? 0
+      const suya = s.motivo === 'baja' ? diaria * s.dias : 0
+      // Con 31 días de baja a tiempo parcial, entre todos no pasan de la máxima de un mes.
+      const maxima = mensual ? Math.min(maximaDe(s.dias), maximaDe(30) - sumar(lista.map((t) => t.base))) : maximaDe(s.dias)
       const minima = s.motivo === 'sin_sueldo' ? minimaDia(s.dias).por(jornada).aCentimos() : d.parcial ? 0 : minimaDia(s.dias).aCentimos()
-      lista.push(trozo(s.motivo, s.dias, suya, minima, maximaDe(s.dias), s.motivo === 'baja' ? `${escribirCentimos(s.baseDiaria ?? 0)} × ${dias(s.dias)}` : `la mínima de ${dias(s.dias)}`))
+      lista.push(trozo(s.motivo, s.dias, suya, minima, maxima, s.motivo === 'baja' ? `${escribirCentimos(diaria)} × ${dias(s.dias)}` : `la mínima de ${dias(s.dias)}`))
     }
     if (deVac.length) {
       // Se cotizan aparte, por sus días (art. 30). La norma solo nombra la máxima; Cegid las lleva también a la mínima, y aquí igual.
@@ -234,14 +267,16 @@ function calcular(calculo: Calculo, reglas: LectorReglas, d: DatosNeto): Resulta
   const deTrabajador = { comunes: totalComunes - directo(comunes), accidentes: totalAccidentes - directo(accidentes) }
   const extras = (['resto', 'fuerza_mayor'] as const).map((t) => ({ t, base: sumar(partes.filter((p) => p.extra === t).map((p) => p.centimos)) })).filter((x) => x.base > 0)
   if (d.parcial && extras.some((x) => x.t === 'resto')) avisos.push('A tiempo parcial no se pueden hacer horas extra, salvo por fuerza mayor: si son horas complementarias, van con su concepto.')
-  // Solidaridad: lo cobrado que pasa de la máxima, por tramos, en proporción a los días (art. 17). Existe desde 2025.
-  const solidario = reglas.fecha >= '2025-01-01' && comunes[0].calculada > comunes[0].base ? comunes[0] : null
+  // Solidaridad: lo cobrado que pasa de la máxima, por tramos, en proporción a los días de alta, también los de baja (art. 17). Desde 2025.
   const tramos: { tramo: number; base: number }[] = []
-  if (solidario) {
-    let desde = solidario.base
+  const pasan = comunes.filter((t) => t.limite === 'maxima' && (t.que === 'mes' || t.que === 'vacaciones'))
+  if (reglas.fecha >= '2025-01-01' && pasan.length) {
+    if (diasDeSituacion || pasan.some((t) => t.que === 'vacaciones')) avisos.push('Lo cobrado pasa de la máxima con una baja o unas vacaciones pagadas en el mes: falta confirmar cómo cuenta ahí la cuota de solidaridad.')
+    const deAlta = mensual ? Math.min(30, d.dias + diasDeSituacion) : d.dias + diasDeSituacion
+    let desde = maximaDe(deAlta)
     for (const tramo of [1, 2, 3]) {
-      const hasta = tramo === 3 ? Infinity : importe('solidaridad_hasta', { tramo }).por(diasF).entre(TREINTA).aCentimos()
-      const base = Math.max(0, Math.min(solidario.calculada, hasta) - desde)
+      const hasta = tramo === 3 ? Infinity : importe('solidaridad_hasta', { tramo }).por(Fraccion.de(BigInt(deAlta))).entre(TREINTA).aCentimos()
+      const base = Math.max(0, Math.min(comunes[0].calculada, hasta) - desde)
       if (base > 0) tramos.push({ tramo, base })
       desde = Math.max(desde, hasta)
     }
