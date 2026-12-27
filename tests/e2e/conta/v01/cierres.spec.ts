@@ -19,7 +19,7 @@
 
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo, enCarril } from '../sesion'
-import { barraAbiertaSiPlegada } from '../barra'
+import { estasEn } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/v01'
 const CIERRE = enCarril('acebcda4-f03a-4f84-bfe4-062a941e60a2')
@@ -39,7 +39,7 @@ test('la lista: Ventas lleva aquí, el resumen de ayer, las pestañas y el bloqu
   await page.goto('/conta/ventas')
   await expect(page).toHaveURL(/\/conta\/ventas\/cierres$/, { timeout: 30_000 })
   await expect(page.getByRole('heading', { level: 1, name: 'Cierres del día' })).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByRole('navigation', { name: 'Estás en' }).getByRole('listitem')).toHaveText(['Ventas', 'Cierres del día'])
+  await estasEn(page, 'facturas', 'ventasDia')
   const pestanas = page.getByRole('tablist', { name: 'Estado de los cierres' })
   for (const p of ['Por validar', 'En espera', 'Validados', 'Todos']) await expect(pestanas.getByRole('tab', { name: new RegExp(`^${p}`) })).toBeVisible()
   await expect(page.locator('.s-lista-cargando')).toHaveCount(0, { timeout: 30_000 })
@@ -49,13 +49,6 @@ test('la lista: Ventas lleva aquí, el resumen de ayer, las pestañas y el bloqu
   await page.getByRole('searchbox', { name: 'Buscar cierre' }).fill('2026-09-24')
   await expect(page.getByText('Glovo', { exact: false }).first()).toBeVisible()
   await expect(page.getByRole('button', { name: /^Validar los/ }).first()).toBeVisible()
-  if (lado(page) === 'ordenador') {
-    // La barra (desplegada, si se recordaba plegada): Ventas con el bloque «Hostelería» y «Cierres del día» marcada.
-    await barraAbiertaSiPlegada(page)
-    const paginas = page.getByRole('list', { name: 'Páginas de Ventas' })
-    await expect(paginas.locator('.s-barra-bloque', { hasText: 'Hostelería' })).toBeVisible()
-    await expect(paginas.getByRole('link', { name: 'Cierres del día' })).toHaveAttribute('aria-current', 'page')
-  }
   await foto(page, 'cierres')
   expect(errores).toEqual([])
 })
