@@ -1,0 +1,30 @@
+{
+ "_que": "LAB3b · contexto de producción medido en SOLO LECTURA el 27/12. Existen las tres tablas y los dos avisos de alta; lab_import_mapeo y lab_listado_* no existen. Nada de la tanda en el historial.",
+ "medido": "2026-12-27T04:58Z",
+ "tanda": {
+  "supabase/migrations/20261227T0700_casogr_lab3b_importador_listados.sql": "dc5fa8a6b265a8088aab1d4461402726"
+ },
+ "contexto": {
+  "tablas": [
+   "public.lab_import_fila",
+   "public.lab_import_lote",
+   "public.lab_persona"
+  ],
+  "funciones": [
+   "public.trg_assign_onboarding_training_on_employee_insert()",
+   "public.trg_assign_onboarding_training_on_employee_update()"
+  ],
+  "filas": {
+   "public.lab_import_fila": 1247,
+   "public.lab_import_lote": 1,
+   "public.lab_persona": 19
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
