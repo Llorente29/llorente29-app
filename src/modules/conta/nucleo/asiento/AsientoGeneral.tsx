@@ -17,6 +17,9 @@
 
 import { useLeer } from '@/modules/conta/libros/contexto'
 import { facturaDelAsiento } from '@/modules/conta/services/ventasService'
+import { FranjaIvaPresentado } from '@/modules/conta/diseno/CandadoIva'
+import { useIvaPresentado } from '@/modules/conta/hooks/useIvaPresentado'
+import { candadoDelAsiento, mensajePresentado } from '@/modules/conta/lib/ivaPresentado'
 import { avisoYaEnErp10 } from '@/modules/conta/erp10/salidaSola'
 import { FranjaErp10 } from '@/modules/conta/nucleo/ficha/FranjaErp10'
 import { useLineaErp10 } from '@/modules/conta/nucleo/ficha/useLineaErp10'
@@ -351,7 +354,10 @@ export function AsientoGeneral({ entryId, alCompleta }: { entryId?: string; alCo
   const deFactura = !!asiento && (asiento.origen === 'customer_invoice' || asiento.origen === 'sales_day')
   const suFactura = useLeer(accountId && asiento && deFactura ? async () => ({ f: await facturaDelAsiento(accountId, asiento.id) }) : null, `${asiento?.id}:su-factura`)
   const facturaDe = suFactura.datos?.f && !suFactura.datos.f.cobro ? suFactura.datos.f : null
-  const sePuedeAnular = asiento?.estado === 'validado' && asiento.origen !== 'reversal' && (!deFactura || (!!suFactura.datos && !facturaDe))
+  // V04 · El candado del IVA: con el de su periodo presentado no se anula ni se cambia, y se dice.
+  const iva = useIvaPresentado(activa?.id, asiento ? [Number(asiento.cabecera.fecha.slice(0, 4))] : [])
+  const candado = asiento ? candadoDelAsiento({ fecha: asiento.cabecera.fecha, origen: asiento.origen, apuntes: asiento.lineas.map((l) => ({ cuenta: l.codigo, iva: null })) }, iva.presentados) : null
+  const sePuedeAnular = asiento?.estado === 'validado' && !candado && asiento.origen !== 'reversal' && (!deFactura || (!!suFactura.datos && !facturaDe))
   const yaEnErp10 = erp10.datos ? avisoYaEnErp10(erp10.datos) : null
   const [motivo, setMotivo] = useState('')
   async function hacerAnular() {
@@ -650,6 +656,7 @@ export function AsientoGeneral({ entryId, alCompleta }: { entryId?: string; alCo
               {fallo && <span className="kp-aviso" data-tono="ambar" role="alert" title={fallo}>{fallo}</span>}
             </div>
           )}
+          {candado && asiento?.estado !== 'anulado' && <div className="agp-candado"><FranjaIvaPresentado texto={mensajePresentado(candado, modo === 'validar' ? 'factura' : 'corregir')} /></div>}
           <FranjaErp10 linea={erp10.linea} companyId={activa?.id ?? null} entryId={asiento?.id ?? null} fecha={asiento?.cabecera.fecha ?? null} quien={userName ?? null} releer={erp10.releer} />
           {documento
             ? <ConPdf persona={accountId && userId ? { cuenta: accountId, usuario: userId } : null} minimo={MINIMO_PANTALLA} ficha={cuerpo}

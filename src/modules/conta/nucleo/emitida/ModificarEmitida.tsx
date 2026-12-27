@@ -27,7 +27,7 @@ import { hacerPdfs } from '@/modules/conta/services/pdfsQueFaltanService'
 import { borrarBorrador, cobrarFactura, pdfDeLaEmitida, corregirFactura, enviarPorCorreo, urlDelPdf } from '@/modules/conta/services/ventasService'
 import { DialogoClienteNuevo, DialogoCobro, DialogoCorregir, DialogoEnviar, DialogoTexto } from '@/modules/conta/ventas/FacturaVentaBloques'
 import { useEnvioDiez } from '@/modules/conta/services/envioDiezService'
-import { MENCION_SIN_IVA, type PorqueSinIva as PorqueSinIvaCodigo } from '@/modules/conta/lib/ventasSinIva'
+import { MENCION_SIN_IVA, opcionesSinIva, porqueNoVale, zonaDelCliente, type PorqueSinIva as PorqueSinIvaCodigo } from '@/modules/conta/lib/ventasSinIva'
 import { BarraDocumento, EnLaBarra, PanelDelDocumento } from '@/modules/conta/piel/barraPartida/BarraPartida'
 import { BarraHerramientas, BarraTeclas, Boton, BotonBarra, Fila, Recuadro, SeparadorBarra } from '@/modules/conta/piel/piezas'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
@@ -38,7 +38,7 @@ import { PapelPdf } from '@/modules/conta/documentos/PapelPdf'
 import { Ventana } from '../piezas/Ventana'
 import { cifra } from '../ficha/textos'
 import {
-  asientoEnVivo, baseEIva, buscarClientes, cifras, clientePorId, datoEnPalabras, deLaFicha, emitidaNueva, emitirNueva, erp10YaCambiada, seriesParaEmitir, vecinasDeLaSerie, guardarModificacion, historialDe, importeLinea, leerCatalogos, leerEmitida, loQueCambia,
+  asientoEnVivo, baseEIva, buscarClientes, cifras, clientePorId, conCondiciones, condicionesDelCliente, datoEnPalabras, deLaFicha, emitidaNueva, emitirNueva, erp10YaCambiada, seriesParaEmitir, vecinasDeLaSerie, guardarModificacion, historialDe, importeLinea, leerCatalogos, leerEmitida, loQueCambia,
   redondear, ROTULO_CAMPO, vistaPreviaPdf, type Apunte, type Cliente, type Cuota, type Evento, type Linea, type SePuede, type Suplido,
 } from './modificar'
 import { corregirTexto, lineasParaTexto, sePuedeCorregirTexto } from './modificar'
@@ -129,7 +129,7 @@ export function HistorialEmitida({ accountId, facturaId, vuelta, quien, alCambia
 }
 
 // ── La ficha ────────────────────────────────────────────────────────────────────────────────────────────────────────
-type Estado = { cliente: Cliente; fecha: string; lineas: Linea[]; suplidos: Suplido[]; retencionId: string | null; formaCobroId: string | null; porque?: PorqueSinIvaCodigo | null; motivo?: string
+type Estado = { cliente: Cliente; fecha: string; lineas: Linea[]; suplidos: Suplido[]; retencionId: string | null; formaCobroId: string | null; porque?: PorqueSinIvaCodigo | null; recargo?: boolean; motivo?: string
   vence: string | null; notas: string | null; localId: string | null; correo: string | null
   /** ha8in7 · La serie elegida en una factura nueva (sin tocar: la que trae). */
   serie?: string | null
@@ -158,7 +158,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   nueva: datosNueva, alAbrir, alIr, alEmitida }: {
   accountId: string; facturaId: string; quien: string | null; se: SePuede; modo: 'ver' | 'mod' | 'nueva'; vuelta: number
   /** E8c · Modo nueva: de qué empresa y de cuál se copia (null: en blanco); E8d: o el borrador guardado que se sigue. */
-  nueva?: { companyId: string; copiaDe: string | null; borradorId?: string | null }
+  nueva?: { companyId: string; copiaDe: string | null; borradorId?: string | null; /** Desde la ficha de un cliente: con él puesto. */ clienteId?: string | null }
   /** Abrir otra ficha en su ventana (factura nueva, copiar) y en esta misma (anterior y siguiente). */
   alAbrir: (ruta: string) => void; alIr: (ruta: string) => void
   alEmitida?: (id: string, texto: string) => void
@@ -171,8 +171,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const esNueva = modo === 'nueva'
   const mod = modo !== 'ver'
   const cmp = modo === 'mod'
-  const f = useLeer(() => (esNueva && datosNueva ? emitidaNueva(accountId, datosNueva.companyId, datosNueva.copiaDe, hoy, datosNueva.borradorId) : leerEmitida(accountId, facturaId)),
-    `${accountId}:${facturaId}:${modo}:${datosNueva?.copiaDe ?? ''}:e8-emitida:${vuelta}`)
+  const f = useLeer(() => (esNueva && datosNueva ? emitidaNueva(accountId, datosNueva.companyId, datosNueva.copiaDe, hoy, datosNueva.borradorId, datosNueva.clienteId) : leerEmitida(accountId, facturaId)),
+    `${accountId}:${facturaId}:${modo}:${datosNueva?.copiaDe ?? datosNueva?.clienteId ?? ''}:e8-emitida:${vuelta}`)
   const vecinas = useLeer(!esNueva && facturaId ? () => vecinasDeLaSerie(accountId, facturaId) : null, `${accountId}:${facturaId}:e8-vecinas:${vuelta}`).datos
   const antes = f.datos
   const cat = useLeer(antes ? () => leerCatalogos(accountId, antes.companyId, antes.fecha) : null, `${accountId}:${antes?.companyId}:e8-catalogos`).datos
@@ -189,7 +189,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const [editado, setE] = useState<Estado | null>(null)
   const e: Estado | null = useMemo(() => editado ?? (antes ? { cliente: antes.cliente, fecha: antes.fecha, lineas: antes.lineas.length || !cat ? antes.lineas
     : [{ concepto: '', cantidad: 1, precio: 0, descuento: 0, tipoId: cat.tipos.find((t) => t.pct === 21)?.id ?? cat.tipos[0]?.id ?? '', pct: 21, cuentaId: cat.cuentasVenta[0]?.id ?? '', retencionId: null }],
-    suplidos: antes.suplidos, retencionId: antes.retencionId, formaCobroId: antes.formaCobroId, porque: antes.porque ?? null, motivo: antes.rectifica?.motivo ?? '',
+    suplidos: antes.suplidos, retencionId: antes.retencionId, formaCobroId: antes.formaCobroId, porque: antes.porque ?? null, recargo: antes.recargo ?? false, motivo: antes.rectifica?.motivo ?? '',
     vence: antes.vence ?? null, notas: antes.notas ?? null, localId: antes.localId ?? null, correo: antes.correo ?? null, fechaOperacion: antes.fechaOperacion ?? null } : null), [editado, antes, cat])
   // ha8in7 · Las series de Numeración que se pueden elegir en una nueva, con el número que saldría en el año de su fecha.
   const anioSeries = Number((e?.fecha ?? hoy).slice(0, 4))
@@ -207,6 +207,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const [fallo, setFallo] = useState<string | null>(null)
   const [vista, setVista] = useState<{ clave: string; url: string | null; fallo: string | null } | null>(null)
   const locales = useLeer(() => localesDeLaCuenta(accountId), `${accountId}:e8-locales`).datos ?? []
+  // Quitado el recargo, la casilla sigue a la vista para volver a ponerlo.
+  const [recargoDelCliente, setRecargoDelCliente] = useState(false)
   const [enviarAlEmitir, setEnviarAlEmitir] = useState(false)
   const [dialogo, setDialogo] = useState<'rectificar' | 'cobro' | 'cliente' | 'borrar' | 'texto' | 'enviar' | null>(null)
   const diezMensual = useEnvioDiez(accountId, antes?.companyId ?? datosNueva?.companyId).envio?.mensual === true
@@ -219,7 +221,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   }, [buscando, accountId, antes])
 
   const retPct = useCallback((id: string | null) => (id ? cat?.retenciones.find((r) => r.id === id)?.pct ?? 0 : 0), [cat])
-  const c = useMemo(() => (e && cat ? cifras(e.lineas, e.suplidos, e.retencionId ? retPct(e.retencionId) : null, (id) => retPct(id), cat) : null), [e, cat, retPct])
+  const c = useMemo(() => (e && cat ? cifras(e.lineas, e.suplidos, e.retencionId ? retPct(e.retencionId) : null, (id) => retPct(id), cat, e.recargo) : null), [e, cat, retPct])
   const nombreForma = useCallback((id: string | null) => (id ? cat?.formas.find((x) => x.id === id)?.nombre ?? '—' : 'Sin forma de pago'), [cat])
 
   // La vista previa del PDF con los cambios: EL PDF que se guardará, rehecho al parar de teclear.
@@ -231,7 +233,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
     if (!claveVista || !e || !c || !cat) return
     let vivo = true; let url: string | null = null
     const t = setTimeout(() => {
-      vistaPreviaPdf(accountId, esNueva ? datosNueva?.copiaDe ?? datosNueva?.borradorId ?? null : facturaId, { cliente: e.cliente, fecha: e.fecha, fechaOperacion: e.fechaOperacion ?? null, lineas: e.lineas, c, tipos: cat.tipos, forma: e.formaCobroId ? nombreForma(e.formaCobroId) : null,
+      vistaPreviaPdf(accountId, esNueva ? datosNueva?.copiaDe ?? datosNueva?.borradorId ?? null : facturaId, { cliente: e.cliente, fecha: e.fecha, fechaOperacion: e.fechaOperacion ?? null, lineas: e.lineas, c, recargo: e.recargo, tipos: cat.tipos, forma: e.formaCobroId ? nombreForma(e.formaCobroId) : null,
         nueva: esNueva, companyId: datosNueva?.companyId })
         .then((u) => { url = u; if (vivo) setVista({ clave: claveVista, url: u, fallo: null }); else URL.revokeObjectURL(u) },
           (x: unknown) => { if (vivo) setVista({ clave: claveVista, url: null, fallo: x instanceof Error ? x.message : String(x) }) })
@@ -255,7 +257,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   const rect = antes.rectifica ?? null
   // E8e · Una rectificativa: lo de la factura que corrige, lo que debe ser y la diferencia (que es lo que lleva esta factura).
   const ahoraRect = rect ? (rect.tipo === 'anular' ? [] : rect.tipo === 'datos' ? rect.lineas : e.lineas) : []
-  const dif = rect ? (() => { const a = baseEIva(rect.lineas, cat); const d = baseEIva(ahoraRect, cat); return { antes: a, ahora: d, base: redondear(d.base - a.base), iva: redondear(d.iva - a.iva), total: redondear(d.base + d.iva - a.base - a.iva) } })() : null
+  const dif = rect ? (() => { const a = baseEIva(rect.lineas, cat, e.recargo); const d = baseEIva(ahoraRect, cat, e.recargo); return { antes: a, ahora: d, base: redondear(d.base - a.base), iva: redondear(d.iva - a.iva), recargo: redondear(d.recargo - a.recargo), total: redondear(d.base + d.iva + d.recargo - a.base - a.iva - a.recargo) } })() : null
   const hayExenta = e.lineas.some((l) => cat.tipos.find((t) => t.id === l.tipoId)?.exento)
   // ha8in7 · En una nueva (no rectificativa), la serie se elige entre las de Numeración; sin lista, la de siempre, fija.
   const elegibles = esNueva && !rect ? seriesElegibles(series ?? []) : []
@@ -266,8 +268,11 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
   // btgor2 · La fecha de operación se elige en una nueva (no en una rectificativa); en las demás, se enseña la que tiene.
   const conOperacion = esNueva && !rect
   const opMal = conOperacion && e.fechaOperacion && e.fechaOperacion > e.fecha ? 'La fecha de operación no puede ser posterior a la de la factura' : null
+  // V03 E2 · Lo que se puede elegir depende de dónde está el cliente; la rectificativa hereda el porqué de la que corrige.
+  const zona = zonaDelCliente(e.cliente.pais)
+  const porqueMal = hayExenta && !rect ? porqueNoVale(e.porque ?? null, zona) : null
   const faltaNueva = !e.cliente.id ? 'Elige el cliente' : fueraDeOrden ? fueraDeOrden : opMal ? opMal : rect && !(e.motivo ?? '').trim() ? 'Escribe el motivo de la rectificación' : !rect && !lineasBien ? 'Cada concepto lleva su texto, su IVA y su cuenta, y el total va en positivo'
-    : hayExenta && !e.porque ? 'Di por qué va sin IVA' : null
+    : hayExenta && !e.porque ? 'Di por qué va sin IVA' : porqueMal
   const hay = esNueva ? !faltaNueva : mod && cambios.length > 0
   const codigoDe = (id: string) => cat.cuentasVenta.find((x) => x.id === id)?.codigo ?? cat.cuentasSuplido.find((x) => x.id === id)?.codigo ?? ''
   const nombreDe = (cod: string) => cat.nombres.get(cod) ?? ''
@@ -310,7 +315,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
     setGuardando(true); setFallo(null)
     try {
       const r = await emitirNueva({ accountId, companyId: datosNueva.companyId, copiaDe: datosNueva.copiaDe, borradorId: datosNueva.borradorId ?? null, serie: serieElegida, leerErp10: laSerie?.leerErp10 ?? false, fechaOperacion: conOperacion ? e.fechaOperacion ?? null : null, cliente: e.cliente,
-        fecha: e.fecha, lineas: e.lineas, formaCobroId: e.formaCobroId, retencionId: e.retencionId, suplidos: e.suplidos, porque: hayExenta ? e.porque ?? null : undefined,
+        fecha: e.fecha, lineas: e.lineas, formaCobroId: e.formaCobroId, retencionId: e.retencionId, suplidos: e.suplidos, recargo: !!e.recargo, porque: hayExenta ? e.porque ?? null : undefined,
         antes, motivo: e.motivo ?? null, diezMensual, quien, vence: e.vence, notas: e.notas, localId: e.localId, correo: e.correo })
       let pdf = ' PDF hecho.'
       try { await pdfDeLaEmitida(accountId, datosNueva.companyId, r.id) }
@@ -361,8 +366,14 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
     if (k.key === 'F2') { k.preventDefault(); if (hay && !guardando) { if (esNueva) void emitir(); else setConfirmar(true) } }
     if (k.key === 'Escape' && !confirmar && buscando === null) { k.preventDefault(); if (hayCambio) deshacer(); else if (!esNueva) alSalir({ guardada: false }) }
   }
+  // La nueva trae las condiciones de la ficha del cliente: su retención, vencimiento, forma de pago, correo y recargo.
+  const conLoSuyo = (k: Cliente) => {
+    if (!esNueva || rect || !k.id) return
+    void condicionesDelCliente(accountId, antes.companyId || datosNueva?.companyId || '', k.id)
+      .then((x) => setE((y) => (y && y.cliente.id === k.id ? { ...y, ...conCondiciones(y, x) } : y)), (x: unknown) => setFallo(x instanceof Error ? x.message : String(x)))
+  }
   const elegirCliente = (k: Cliente) => {
-    setE({ ...e, cliente: k }); setBuscando(null); setNuevoCli(null); setMarcado(-1)
+    setRecargoDelCliente(false); setE({ ...e, cliente: k }); setBuscando(null); setNuevoCli(null); setMarcado(-1); conLoSuyo(k)
     void saldoDe(k.cuenta, antes.companyId, hoy).then((sx) => setNuevoCli({ saldo: sx }))
   }
   // AUD1 · El cliente, también con el teclado: Flechas para moverse, Intro para elegir (sin marcar, el único que hay), Escape cierra.
@@ -435,10 +446,23 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
               : <span className="e8-gris">· {rect.motivo}</span>}
           </div>
         )}
+        {esNueva && !rect && e.recargo !== undefined && (e.recargo || recargoDelCliente) && (
+          <div className="e8-rect" data-prueba="e8-recargo">
+            <label className="e8-al-emitir"><input type="checkbox" checked={!!e.recargo} onChange={(x) => { setRecargoDelCliente(true); setE({ ...e, recargo: x.target.checked }) }} /> Con recargo de equivalencia</label>
+            <span className="e8-gris">El cliente está en ese régimen (su ficha): sus compras de bienes lo llevan; los servicios, no.</span>
+          </div>
+        )}
+        {!esNueva && hayExenta && antes.porque && <div className="e8-rect" data-prueba="porque-sin-iva-leer"><span>Sin IVA: {MENCION_SIN_IVA[antes.porque]}</span></div>}
         {esNueva && hayExenta && (
-          <div className="e8-rect" data-prueba="e8-porque"><span>Hay conceptos sin IVA: ¿por qué?</span>
+          <div className="e8-rect" data-prueba="e8-porque">
+            <span>{zona === 'fuera' ? 'El cliente está fuera de la UE y hay conceptos sin IVA: ¿qué le has vendido?' : zona === 'ue' ? 'El cliente es de otro país de la UE y hay conceptos sin IVA: ¿qué le has vendido?' : 'Hay conceptos sin IVA: ¿por qué?'}</span>
             <select aria-label="Por qué va sin IVA" value={e.porque ?? ''} onChange={(x) => setE({ ...e, porque: (x.target.value || null) as PorqueSinIvaCodigo | null })}>
-              <option value="">Elige…</option>{(Object.keys(MENCION_SIN_IVA) as PorqueSinIvaCodigo[]).map((k) => <option key={k} value={k}>{MENCION_SIN_IVA[k]}</option>)}</select></div>
+              <option value="">Elige…</option>
+              {opcionesSinIva(zona).map((o) => <option key={o.codigo} value={o.codigo}>{o.titulo}: {o.texto}</option>)}
+              {e.porque && !opcionesSinIva(zona).some((o) => o.codigo === e.porque) && <option value={e.porque}>{MENCION_SIN_IVA[e.porque]}</option>}
+            </select>
+            {porqueMal && <span className="e8-porque-mal" role="alert">{porqueMal}</span>}
+          </div>
         )}
         {(!mod || esNueva) && aviso && <p className="pl-exp-aviso-linea" data-tono={aviso.tono} role={aviso.tono === 'ok' ? 'status' : 'alert'} data-prueba="aviso-ficha" title={aviso.texto}>{aviso.texto}</p>}
         {fallo && <p className="pl-exp-aviso-linea" data-tono="mal" role="alert" data-prueba="aviso-ficha">{fallo}</p>}
@@ -554,7 +578,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                   <tfoot>
                     <tr><td>Base</td><td className="e8-num">{cifra(dif.antes.base)}</td><td className="e8-num">{cifra(dif.ahora.base)}</td><td className="e8-num">{cifra(dif.base)}</td></tr>
                     <tr><td>IVA</td><td className="e8-num">{cifra(dif.antes.iva)}</td><td className="e8-num">{cifra(dif.ahora.iva)}</td><td className="e8-num">{cifra(dif.iva)}</td></tr>
-                    <tr><td><b>Total</b></td><td className="e8-num">{cifra(redondear(dif.antes.base + dif.antes.iva))}</td><td className="e8-num">{cifra(redondear(dif.ahora.base + dif.ahora.iva))}</td><td className="e8-num"><b>{cifra(dif.total)}</b></td></tr>
+                    {e.recargo && <tr><td>Recargo de equivalencia</td><td className="e8-num">{cifra(dif.antes.recargo)}</td><td className="e8-num">{cifra(dif.ahora.recargo)}</td><td className="e8-num">{cifra(dif.recargo)}</td></tr>}
+                    <tr><td><b>Total</b></td><td className="e8-num">{cifra(redondear(dif.antes.base + dif.antes.iva + dif.antes.recargo))}</td><td className="e8-num">{cifra(redondear(dif.ahora.base + dif.ahora.iva + dif.ahora.recargo))}</td><td className="e8-num"><b>{cifra(dif.total)}</b></td></tr>
                   </tfoot>
                 </table>
                 <p className="e8-nota e8-gris">{rect.tipo === 'anular' ? 'La anula entera: todo vuelve a cero.' : rect.tipo === 'datos' ? 'Corrige los datos del cliente: los importes no cambian.' : 'Esta factura lleva solo la diferencia: es lo que suma o resta a la que corrige.'}</p>
@@ -562,12 +587,12 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
             )}
 
             <Recuadro nombre="Importes">
-              <Fila columnas="100px 60px 90px 60px 76px minmax(110px,1fr) 56px 80px 90px minmax(110px,0.9fr)" estrechas="78px 48px 72px 46px 60px minmax(96px,1fr) 42px 66px 70px minmax(104px,1.1fr)">
+              <Fila columnas="100px 60px 90px 60px 76px minmax(110px,1fr) 56px 80px 90px minmax(110px,0.9fr)" estrechas="78px 48px 72px 58px 56px minmax(92px,1fr) 52px 62px 68px minmax(104px,1.1fr)">
                 <Campo rotulo="Base imponible" como={como('calc')} cambio={cmp && c.base !== redondear(antes.lineas.reduce((a, l) => a + importeLinea(l), 0))}><input className="pl-num" readOnly tabIndex={-1} value={euros(dif ? dif.base : c.base)} /></Campo>
                 <Campo rotulo="% IVA" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value={ivaUnico ? `${ivaUnico.pct} %` : c.porTipo.length ? 'varios' : ''} /></Campo>
                 <Campo rotulo="Cuota" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value={cifra(dif ? dif.iva : c.iva)} /></Campo>
-                <Campo rotulo="% Rec." como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value="0 %" /></Campo>
-                <Campo rotulo="Recargo" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value="" /></Campo>
+                <Campo rotulo="% Rec." como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} value={!e.recargo ? '0 %' : ivaUnico ? `${(cat.tipos.find((t) => t.pct === ivaUnico.pct && !t.exento)?.recargo ?? 0).toLocaleString('es-ES')} %` : 'varios'} /></Campo>
+                <Campo rotulo="Recargo" como={como('calc')}><input className="pl-num" readOnly tabIndex={-1} aria-label="Cuota del recargo de equivalencia" value={e.recargo ? cifra(dif ? dif.recargo : c.recargo) : ''} /></Campo>
                 <Campo rotulo="Retención" para="e8-ret" como={como('libre')} cambio={cmp && e.retencionId !== antes.retencionId} antes={nombreRet(antes.retencionId)}>
                   {mod ? <select id="e8-ret" value={e.retencionId ?? ''} onChange={(x) => setE({ ...e, retencionId: x.target.value || null })}>
                     <option value="">Sin retención</option>{cat.retenciones.map((r) => <option key={r.id} value={r.id}>{r.nombre}</option>)}</select>
@@ -578,7 +603,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
                 <div className="e8-total" data-e8-cambio={cmp && redondear(c.total) !== redondear(antes.total) ? 'si' : undefined} data-prueba="e8-total">
                   <small>{rect ? 'Total de la rectificativa' : 'Total factura'}</small><b data-prueba="e8-total-cifra">{cifra(dif ? dif.total : c.total)}</b>
                   {rect && <span className="e8-antes" style={{ color: 'var(--g-5b6675, #5B6675)' }}>la diferencia con la {rect.numero}</span>}
-                  {mod && redondear(c.total) !== redondear(antes.total) && <span className="e8-antes">antes: {cifra(antes.total)}</span>}</div>
+                  {cmp && redondear(c.total) !== redondear(antes.total) && <span className="e8-antes">antes: {cifra(antes.total)}</span>}</div>
               </Fila>
               {e.suplidos.map((x, i) => (
                 <Fila key={i} columnas="minmax(0,2fr) 140px 120px 26px">
@@ -654,8 +679,8 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
             {!mod && antes.estado !== 'borrador' && (
               <div className="e8-hacienda" data-prueba="e8-hacienda">
                 <HaciendaDeFactura accountId={accountId} quien={quien}
-                  factura={{ id: facturaId, numero: antes.numero, emitidaEl: antes.fecha, porque: antes.porque ?? null, sinIva: antes.lineas.some((l) => !l.pct), pais: null, anulada: antes.estado === 'anulada' }}
-                  alRectificar={antes.estado === 'emitida' && !rect ? () => setDialogo('rectificar') : null} alCambiar={() => alSalir({ guardada: true })} />
+                  factura={{ id: facturaId, numero: antes.numero, emitidaEl: antes.fecha, porque: antes.porque ?? null, sinIva: antes.lineas.some((l) => !l.pct), pais: antes.cliente.pais ?? null, anulada: antes.estado === 'anulada' }}
+                  alRectificar={antes.estado === 'emitida' && !rect ? () => setDialogo('rectificar') : null} alCambiar={(texto) => alSalir({ guardada: true, texto })} />
               </div>
             )}
           </div>
@@ -770,7 +795,7 @@ export function FichaFacturaEmitida({ accountId, facturaId, quien, se, modo, vue
       )}
       {dialogo === 'cliente' && (
         <DialogoClienteNuevo accountId={accountId} quien={quien} alCerrar={() => setDialogo(null)}
-          alGuardar={(id) => { setDialogo(null); void clientePorId(accountId, antes.companyId || datosNueva?.companyId || '', id).then((k) => setE({ ...e, cliente: k }), (x: unknown) => setFallo(x instanceof Error ? x.message : String(x))) }} />
+          alGuardar={(id) => { setDialogo(null); void clientePorId(accountId, antes.companyId || datosNueva?.companyId || '', id).then((k) => { setE({ ...e, cliente: k }); conLoSuyo(k) }, (x: unknown) => setFallo(x instanceof Error ? x.message : String(x))) }} />
       )}
       {dialogo === 'borrar' && datosNueva?.borradorId && (
         <div className="e8-velo" role="presentation"><div className="e8-dlg" role="dialog" aria-modal="true" aria-label="Borrar el borrador">

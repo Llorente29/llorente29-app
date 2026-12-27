@@ -30,7 +30,8 @@ export function HaciendaDeFactura({ accountId, factura, quien, alRectificar, alC
   /** E3 · abre la rectificativa (el «Corregir» de la ficha); null si no se rectifica. */
   alRectificar?: (() => void) | null
   /** E3 · se ha anulado o subsanado: la ficha vuelve a leer. */
-  alCambiar?: () => void
+  /** Algo ha cambiado (anulada, subsanada…), con lo que ha pasado en palabras: la ficha que se vuelve a abrir lo enseña ella. */
+  alCambiar?: (texto: string) => void
 }) {
   const [vuelta, setVuelta] = useState(0)
   const h = useLeer(() => historiaHacienda(accountId, factura.id), `${accountId}:${factura.id}:hacienda:${vuelta}`)
@@ -95,7 +96,7 @@ export function HaciendaDeFactura({ accountId, factura, quien, alRectificar, alC
         {r?.tipoVenta && <p className="s-tarjeta-apoyo">Desde ahora Sumied lo pregunta antes de emitir una factura sin IVA: no te volverá a pasar.</p>}
         {!factura.anulada && (
           <MeHeEquivocado factura={{ id: factura.id, numero: factura.numero }} quien={quien} alRectificar={alRectificar ?? null}
-            alHacer={(texto) => { setAviso({ ok: true, texto }); setVuelta((v) => v + 1); alCambiar?.() }} />
+            alHacer={(texto) => { setAviso({ ok: true, texto }); setVuelta((v) => v + 1); alCambiar?.(texto) }} />
         )}
       </Tarjeta>
     </>
