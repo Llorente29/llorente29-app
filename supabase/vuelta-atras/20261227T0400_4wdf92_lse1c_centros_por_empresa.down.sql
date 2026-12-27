@@ -24,6 +24,10 @@ begin
       ('public.lab_volcar_lote(uuid)',
        'cl.centro = v_centro;',
        E'cl.centro = v_centro\n       and exists (select 1 from public.locations x where x.id = cl.location_id and (x.company_id is null or x.company_id is not distinct from v_lote.company_id));', 1),
+      -- El centro que se propone al importar, solo de la empresa del lote (es security definer: no lo tapa la política).
+      ('public.lab_centros_del_lote(uuid)',
+       'where l.account_id = v_lote.account_id and c.centro <> ''__sin_centro__''',
+       'where l.account_id = v_lote.account_id and (l.company_id is null or l.company_id is not distinct from v_lote.company_id) and c.centro <> ''__sin_centro__''', 1),
       -- El 190: las nóminas ya se reparten por empresa; solo se avisa si hay alguna sin empresa ese año.
       ('public.conta_impuesto_190_calcular(uuid,integer)',
        'case when not v_una_empresa then ''La cuenta tiene más de una empresa: sus nóminas no se pueden repartir.'' end',

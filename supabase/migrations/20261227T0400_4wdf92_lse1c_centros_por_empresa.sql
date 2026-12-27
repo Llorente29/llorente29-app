@@ -7,6 +7,7 @@
 -- cambia: course_assignment · prueba: supabase/staging/sql/20261227_4wdf92_lse1c_centros_prueba.sql
 -- cambia: release_phase_for_group · prueba: supabase/staging/sql/20261227_4wdf92_lse1c_centros_prueba.sql
 -- cambia: lab_confirmar_centro · prueba: supabase/staging/sql/20261227_4wdf92_lse1c_centros_prueba.sql
+-- cambia: lab_centros_del_lote · prueba: supabase/staging/sql/20261227_4wdf92_lse1c_centros_prueba.sql
 -- cambia: lab_volcar_lote · prueba: supabase/staging/sql/20261227_4wdf92_lse1c_centros_prueba.sql
 -- cambia: conta_impuesto_190_calcular · prueba: supabase/staging/sql/20261227_4wdf92_lse1c_centros_prueba.sql
 -- autorizo: 20261227T0400_4wdf92_lse1c_centros_por_empresa.sql (toca `locations`, camino del pedido; plan laboral aprobado por Julio 26/12 19:53; 19/12 17:58: los hilos aplican solos).
@@ -147,6 +148,11 @@ begin
   perform set_config('lse1c.corregir', e.id::text, true);
   update public.employees set company_id = p_company where id = e.id;
   perform set_config('lse1c.corregir', '', true);
+  -- El contrato tampoco puede quedarse en un centro de la empresa anterior (la cuenta de cotización se revisa a mano: la pantalla lo dice).
+  update public.lab_contrato_condicion cc set location_id = null
+    from public.lab_contrato k
+   where k.id = cc.contrato_id and k.employee_id = e.id and exists (select 1 from public.locations l
+           where l.id = cc.location_id and l.company_id is not null and l.company_id is distinct from p_company);
   insert into public.lab_cambio (account_id, employee_id, tabla, registro_id, campo, antes, despues, fecha_efecto, motivo, quien)
   values (e.account_id, e.id, 'employees', e.id, 'company_id', to_jsonb(e.company_id), to_jsonb(p_company),
           (now() at time zone 'Europe/Madrid')::date, btrim(p_motivo), auth.uid());
@@ -159,8 +165,10 @@ grant execute on function public.lab_empresa_corregir(uuid, uuid, text) to authe
 -- ═════════════════════════ 6 · Políticas ═════════════════════════
 drop policy if exists acc_empresa on public.locations;
 create policy acc_empresa on public.locations as restrictive for all to authenticated
-  using ((select public._acc_libre()) or public._acc_ve_centro(account_id, company_id))
-  with check ((select public._acc_libre()) or public._acc_ve_centro(account_id, company_id));
+  -- locations está en el camino del pedido: un centro sin empresa (todos los de Folvy) pasa sin llamar a ninguna función.
+  -- En una cuenta con marca no queda ninguno sin empresa: lo impide el disparador.
+  using (company_id is null or (select public._acc_libre()) or public._acc_ve_empresa(company_id))
+  with check (company_id is null or (select public._acc_libre()) or public._acc_ve_empresa(company_id));
 do $$
 declare t text;
 begin
@@ -183,7 +191,8 @@ alter policy acc_empresa on public.course_assignment
 -- ═════════════════════════ 7 · Funciones: un texto cambiado en cada sitio (mismas firmas) ═════════════════════════
 select public._respaldar_funcion(f, '20261227T0400_4wdf92_lse1c_centros_por_empresa')
   from unnest(array['public.release_phase_for_group(uuid,uuid,text,uuid,text)', 'public.lab_confirmar_centro(uuid,text,uuid)',
-                    'public.lab_volcar_lote(uuid)', 'public.conta_impuesto_190_calcular(uuid,integer)']) f;
+                    'public.lab_volcar_lote(uuid)', 'public.lab_centros_del_lote(uuid)',
+                    'public.conta_impuesto_190_calcular(uuid,integer)']) f;
 
 do $parches$
 declare
@@ -205,6 +214,10 @@ begin
       ('public.lab_volcar_lote(uuid)',
        'cl.centro = v_centro;',
        E'cl.centro = v_centro\n       and exists (select 1 from public.locations x where x.id = cl.location_id and (x.company_id is null or x.company_id is not distinct from v_lote.company_id));', 1),
+      -- El centro que se propone al importar, solo de la empresa del lote (es security definer: no lo tapa la política).
+      ('public.lab_centros_del_lote(uuid)',
+       'where l.account_id = v_lote.account_id and c.centro <> ''__sin_centro__''',
+       'where l.account_id = v_lote.account_id and (l.company_id is null or l.company_id is not distinct from v_lote.company_id) and c.centro <> ''__sin_centro__''', 1),
       -- El 190: las nóminas ya se reparten por empresa; solo se avisa si hay alguna sin empresa ese año.
       ('public.conta_impuesto_190_calcular(uuid,integer)',
        'case when not v_una_empresa then ''La cuenta tiene más de una empresa: sus nóminas no se pueden repartir.'' end',

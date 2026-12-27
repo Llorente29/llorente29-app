@@ -146,6 +146,7 @@ select pg_temp.igual('6 · sin empresa: se le pone', (select (company_id = pg_te
 insert into public.lab_contrato (id, account_id, employee_id, numero, fecha_alta) values (pg_temp.i('61'), pg_temp.i('a0'), pg_temp.i('a1'), '1', '2026-01-01');
 insert into public.payroll_cost (account_id, employee_id, period_year, period_month, status, gross, irpf, employee_ss, source)
 values (pg_temp.i('a0'), pg_temp.i('a1'), 2026, 10, 'definitiva', 1000, 150, 60, 'manual');
+insert into public.lab_contrato_condicion (account_id, contrato_id, vigente_desde, location_id) values (pg_temp.i('a0'), pg_temp.i('61'), '2026-01-01', pg_temp.i('b1'));
 select pg_temp.falla($q$update public.employees set company_id = pg_temp.i('c2') where id = pg_temp.i('a1')$q$, 'Tiene contratos o nóminas en Empresa A Inventada, S.L.. Dale de baja allí y de alta en Empresa B');
 select pg_temp.falla($q$select (public.lab_empresa_corregir(pg_temp.i('a1'), pg_temp.i('c2'), 'x')->>'contratos')::int$q$, 'NO_AUTORIZADO', pg_temp.i('e2'));
 select pg_temp.falla($q$select (public.lab_empresa_corregir(pg_temp.i('a1'), pg_temp.i('c2'), '  ')->>'contratos')::int$q$, 'Escribe el motivo', pg_temp.i('e1'));
@@ -153,6 +154,7 @@ select pg_temp.igual('6 · la corrección arrastra una nómina', pg_temp.cuenta(
 select pg_temp.igual('6 · contrato y nómina, en B', (select count(*) from public.lab_contrato where employee_id = pg_temp.i('a1') and company_id = pg_temp.i('c2'))
                      + (select count(*) from public.payroll_cost where employee_id = pg_temp.i('a1') and company_id = pg_temp.i('c2')), 2),
        pg_temp.igual('6 · apuntado en lab_cambio con su motivo', (select count(*) from public.lab_cambio where employee_id = pg_temp.i('a1') and campo = 'company_id' and motivo = 'Estaba mal puesta'), 1);
+select pg_temp.igual('6 · el contrato sale del centro de la empresa anterior', (select count(*) from public.lab_contrato_condicion where contrato_id = pg_temp.i('61') and location_id is null), 1);
 select pg_temp.falla($q$update public.employees set company_id = pg_temp.i('c1') where id = pg_temp.i('a1')$q$, 'Tiene contratos o nóminas');
 
 -- ═══ 7 · El centro de Cegid es de la empresa del lote ═══
@@ -161,6 +163,11 @@ insert into public.lab_import_lote (id, account_id, company_id, origen, fichero_
 select pg_temp.falla($q$select jsonb_array_length(public.lab_confirmar_centro(pg_temp.i('51'), 'Madrid', pg_temp.i('b2'))->'centros')$q$, 'Ese centro es de otra empresa', pg_temp.i('e1'));
 select pg_temp.cuenta(pg_temp.i('e1'), $q$select 1 from (select public.lab_confirmar_centro(pg_temp.i('51'), 'Madrid', pg_temp.i('b1'))) x$q$);
 select pg_temp.igual('7 · el de su empresa se confirma', (select count(*) from public.lab_centro_local where account_id = pg_temp.i('a0') and location_id = pg_temp.i('b1')), 1);
+
+insert into public.lab_import_fila (account_id, lote_id, hoja, fila_n, datos, estado, huella) values
+  (pg_temp.i('a0'), pg_temp.i('51'), 'trabajadores', 1, '{"centro": "Centro B"}', 'ok', 'h1');
+select pg_temp.igual('7 · no se propone un centro de otra empresa (lab_centros_del_lote)',
+  pg_temp.cuenta(pg_temp.i('e2'), $q$select count(*) from jsonb_array_elements(public.lab_centros_del_lote(pg_temp.i('51'))) x where x->'propuesto'->>'id' = pg_temp.i('b2')::text$q$), 0);
 
 -- ═══ 8 · El 190 de cada empresa ═══
 -- a1 (ahora en B): 1000; a5 de A: 2000; a6 sin empresa: 500. Un diario con nómina sin trabajador en la A.

@@ -123,6 +123,14 @@ export async function upsertLocation(accountId: string, l: Location): Promise<Lo
   return rowToLocation(data as LocationRow)
 }
 
+/** LSE1c · Como upsertLocation, pero si la base no lo guarda lo dice (para confirmar o fallar en pantalla). */
+export async function guardarCentroOFallar(accountId: string | null, l: Location): Promise<Location> {
+  if (!supabase || !accountId) throw new Error('sin conexión con la base.')
+  const { data, error } = await supabase.from('locations').upsert(locationToRow(accountId, l)).select().single()
+  if (error) throw new Error(error.message)
+  return rowToLocation(data as LocationRow)
+}
+
 /**
  * Borra una location por id. RLS valida ownership.
  * No necesita accountId: si el caller intenta borrar una location de otra cuenta,
@@ -297,22 +305,29 @@ export async function fetchEmployees(accountId: string | null): Promise<Employee
   if (!supabase) return null
   if (!accountId) return []
 
+  // LSE1c: en una cuenta con marca (Sumied) una persona puede quedarse sin centro (al cambiarle la
+  // empresa): se lee por cuenta, o desaparecería. En Folvy, por locales, como siempre.
+  const { data: cuenta, error: cuentaErr } = await supabase.from('accounts').select('product_brand').eq('id', accountId).maybeSingle()
+  if (cuentaErr) { console.error('Supabase fetchEmployees (accounts):', cuentaErr); return null }
+  const porCuenta = !!(cuenta as { product_brand: string | null } | null)?.product_brand
+
   // Query 1: ids de locations de la cuenta
-  const { data: locs, error: locErr } = await supabase
-    .from('locations')
-    .select('id')
-    .eq('account_id', accountId)
-  if (locErr) { console.error('Supabase fetchEmployees (locations):', locErr); return null }
-  const locationIds = (locs ?? []).map(l => l.id)
-  if (locationIds.length === 0) return []
+  let locationIds: string[] = []
+  if (!porCuenta) {
+    const { data: locs, error: locErr } = await supabase
+      .from('locations')
+      .select('id')
+      .eq('account_id', accountId)
+    if (locErr) { console.error('Supabase fetchEmployees (locations):', locErr); return null }
+    locationIds = (locs ?? []).map(l => l.id)
+    if (locationIds.length === 0) return []
+  }
 
   // Query 2: employees cuyos location_id estén en esa lista. L1a (27/10/2026):
   // sin el salario, el DNI, la fecha de nacimiento ni el coste de la Seguridad
   // Social, que solo ve el administrador y llegan aparte (abajo).
-  const { data, error } = await supabase
-    .from('employees')
-    .select(COLUMNAS_DE_LA_FICHA)
-    .in('location_id', locationIds)
+  const consulta = supabase.from('employees').select(COLUMNAS_DE_LA_FICHA)
+  const { data, error } = await (porCuenta ? consulta.eq('account_id', accountId) : consulta.in('location_id', locationIds))
     .order('name')
   if (error) { console.error('Supabase fetchEmployees (employees):', error); return null }
   const fichas = (data as unknown as EmployeeRow[]).map(rowToEmployee)
