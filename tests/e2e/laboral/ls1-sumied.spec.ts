@@ -11,7 +11,7 @@
 //      la entrada dentro de «Para revisar»; y saca el informe para la
 //      Inspección (PDF).
 //   2. Cada pantalla de Laboral abre sin errores, sin «Folvy» y sin «local»
-//      (en Sumied es «centro»); las que aún no existen dicen «En preparación».
+//      (en Sumied es «centro»); las que aún no existen dicen «Todavía no».
 //
 // El interruptor `conta_laboral` de la empresa del carril lo enciende la
 // plataforma del carril (feature_flags solo lo escribe la plataforma). Todo lo
@@ -248,7 +248,7 @@ test('cada pantalla de Laboral abre sin errores, sin «Folvy» ni «local», y l
 
   for (const que of LLEGA) {
     await page.goto(`/conta/laboral/llega/${que}`, { timeout: 30_000 })
-    await expect(page.locator('[data-prueba="laboral-llega"]')).toContainText('En preparación', { timeout: 30_000 })
+    await expect(page.locator('[data-prueba="laboral-llega"]')).toContainText('Todavía no', { timeout: 30_000 })
     await captura(page, `llega-${que}`)
   }
 

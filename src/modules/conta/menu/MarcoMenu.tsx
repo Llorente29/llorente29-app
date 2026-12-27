@@ -42,6 +42,7 @@ import { useAbiertas } from './pestanasAbiertas'
 import { alternarFavorita, cambiarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
 import { usePorRevisar } from './usePorRevisar'
 import { useTeclasDelMenu } from './useTeclasDelMenu'
+import { MenuLaboral } from './MenuLaboral'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import { NexoDelCliente } from '@/modules/conta/cinta360/NexoDelCliente'
 import '@/modules/conta/cinta360/cinta360.css'
@@ -130,7 +131,8 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   const empresaDe = enLaEmpresa ? activa?.id ?? null : null
   const nombreEmpresaDe = enLaEmpresa ? activa?.nombre ?? null : null
   // Una pantalla de la empresa, cuando ya se sabe de cuál (al entrar, la empresa llega un momento después).
-  const abierta: Abierta | null = area && pantalla && (!enLaEmpresa || activa)
+  // «Todavía no» no es una pantalla: no pisa por dónde ibas en ninguna.
+  const abierta: Abierta | null = area && pantalla && !camino.startsWith(`${CONTA.rutas.laboral}/llega/`) && (!enLaEmpresa || activa)
     ? { pantalla: pantalla.id, nombre: nombreEntero(pantalla), empresa: empresaDe, nombreEmpresa: nombreEmpresaDe, url: `${pathname}${search}` } : null
   const claveActual = abierta ? claveAbierta(abierta) : null
   const comoTexto = JSON.stringify(abierta)
@@ -351,7 +353,11 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
             </nav>
           )}
 
-          {area && (
+          {/* ASP1 · Laboral lleva su menú entero en vez de la fila de vecinas. */}
+          {area?.id === 'personal' && (
+            <MenuLaboral visibles={area.tarjetas.flatMap((t) => t.pantallas)} camino={camino} actual={pantalla} clave={key} movil={movil} cuentas={cuentas} favoritas={favoritas} marcar={marcar} />
+          )}
+          {area && area.id !== 'personal' && (
             <nav className="m-vecinas" ref={vecinas} aria-label={sitio.tarjeta?.titulo ?? area.nombre}>
               <button type="button" className="m-area" aria-expanded={panelId === area.id} onClick={(e) => abrirPanel(area.id, e.currentTarget)}>
                 {area.nombre}<ChevronDown size={15} aria-hidden="true" />
