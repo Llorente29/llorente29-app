@@ -1,0 +1,7 @@
+# ALT1c (base) · Laboral · dónde guardar lo que Cegid sí tiene (domicilio por partes, identidad, cotización especial, bonificaciones, SEPE,
+# horario, IRPF completo, varias cuentas). Rama claude/project-thread-f8k2xg (27/12/2026). Se ensaya y se aplica desde main nombrando esta rama.
+#
+#   1600  Columnas nuevas que admiten nulos en lab_persona, lab_contrato, lab_contrato_condicion y lab_modelo_145; dos funciones internas nuevas;
+#         lab_alta_guardar (las llama) y lab_poner_categoria (copia la condición entera) reemplazadas con la MISMA firma. No toca ninguna fila.
+supabase/migrations/20261227T1600_f8k2xg_alt1c_datos_de_cegid.sql
+cuenta: scripts/conta/produccion/cuentas/alt1c-datos-de-cegid.sql
