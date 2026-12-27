@@ -138,7 +138,7 @@ interface Causa { quien: 'Cegid lo hizo de otra manera' | 'Se supo después' | '
 const concepto = (c: Caso, codigo: string, cambio: Partial<FilaConcepto>): Caso | null =>
   (c.entradas.some((e) => e.codigo === codigo) ? { ...c, conceptos: c.conceptos.map((k) => (k.codigo === codigo ? { ...k, ...cambio } : k)) } : null)
 const conHoras = (c: Caso, horas: number): Caso | null => (c.datos.parcial ? { ...c, datos: { ...c.datos, parcial: { ...c.datos.parcial, horas } } } : null)
-const conBaseDiaria = (n: Nomina, c: Caso, base: number | undefined): Caso | null =>
+const conBaseDiaria = (c: Caso, base: number | undefined): Caso | null =>
   (c.datos.situaciones?.length && base ? { ...c, datos: { ...c.datos, situaciones: c.datos.situaciones.map((s) => ({ ...s, baseDiaria: base })) } } : null)
 const MINIMAS = ['base_min_mes', 'base_min_hora', 'tope_min_mes', 'tope_min_hora']
 const CAUSAS: Causa[] = [
@@ -156,8 +156,8 @@ const CAUSAS: Causa[] = [
   { quien: 'Cegid lo hizo de otra manera', que: 'Cotizó unos días de baja, ya a jornada completa, por debajo de la mínima', pone: (_, c) => (!c.datos.parcial && c.datos.situaciones?.length ? { ...c, datos: { ...c.datos, parcial: { horas: 1, coeficiente: 1 } } } : null) },
   { quien: 'El listado no lo dice', que: 'Las horas son las de un día más: un festivo que el calendario no cuenta como laborable', pone: (n, c) => (n.jornada < 1 ? conHoras(c, (n.laborables + 1) * 8 * n.jornada) : null) },
   { quien: 'El listado no lo dice', que: 'Cotizó por 95 horas y su jornada de ese mes da 88', pone: (n, c) => (n.jornada < 1 && n.laborables * 8 * n.jornada === 88 ? conHoras(c, 95) : null) },
-  { quien: 'El listado no lo dice', que: 'La baja es nueva y no sigue de la del mes anterior: su base es la del último mes', pone: (n, c) => (DIAS.get(n)?.heredada ? conBaseDiaria(n, c, anteriores(n)[0] && baseDe(anteriores(n)[0])) : null) },
-  { quien: 'El listado no lo dice', que: 'La baja lleva la base de dos meses antes: debió de empezar el mes anterior', pone: (n, c) => conBaseDiaria(n, c, anteriores(n)[1] && baseDe(anteriores(n)[1])) },
+  { quien: 'El listado no lo dice', que: 'La baja es nueva y no sigue de la del mes anterior: su base es la del último mes', pone: (n, c) => (DIAS.get(n)?.heredada ? conBaseDiaria(c, anteriores(n)[0] && baseDe(anteriores(n)[0])) : null) },
+  { quien: 'El listado no lo dice', que: 'La baja lleva la base de dos meses antes: debió de empezar el mes anterior', pone: (n, c) => conBaseDiaria(c, anteriores(n)[1] && baseDe(anteriores(n)[1])) },
   { quien: 'El listado no lo dice', que: 'Las vacaciones no se llevaron a la mínima, y en las demás sí', pone: (_, c) => (c.datos.diasVacaciones ? { ...c, datos: { ...c.datos, diasVacaciones: 1 } } : null) },
 ]
 
