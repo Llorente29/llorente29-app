@@ -29,7 +29,8 @@ describe('el valor es el del día que se calcula', () => {
     expect(() => new LectorReglas([...filas, fila('equidad', 0.2, { ambito: COMUNES, hasta: null })], '2026-06-30')).toThrow('dos valores')
   })
   it('una fecha mal escrita no se interpreta', () => {
-    expect(() => new LectorReglas(filas, '2026-6-1')).toThrow('Fecha no válida')
+    for (const f of ['2026-6-1', '2026-02-31', '2026-13-01', '']) expect(() => new LectorReglas(filas, f)).toThrow('Fecha no válida')
+    expect(new LectorReglas(filas, '2024-02-29').fecha).toBe('2024-02-29')
   })
 })
 
@@ -77,27 +78,42 @@ describe('accidentes de trabajo', () => {
     fila('accidentes', 3.35, { ambito: { cnae_version: '2025', cnae: '52', trabajo: 'x', contingencia: 'invalidez_y_muerte' }, hasta: null }),
   ]
   const en = (fecha = '2026-05-31') => new LectorReglas(filas, fecha)
+  const act = (codigo: string, version = '2025') => ({ version, codigo })
   it('vale el código más largo que encaja', () => {
-    expect(en().accidentes({ cnae: '10.71' })).toEqual({ incapacidadTemporal: 105, invalidezYMuerte: 90 })
-    expect(en().accidentes({ cnae: '1082' })).toEqual({ incapacidadTemporal: 160, invalidezYMuerte: 160 })
-    expect(en().accidentes({ cnae: '5610' })).toEqual({ incapacidadTemporal: 80, invalidezYMuerte: 70 })
+    expect(en().accidentes({ actividad: act('10.71') })).toEqual({ incapacidadTemporal: 105, invalidezYMuerte: 90 })
+    expect(en().accidentes({ actividad: act('1082') })).toEqual({ incapacidadTemporal: 160, invalidezYMuerte: 160 })
+    expect(en().accidentes({ actividad: act('5610') })).toEqual({ incapacidadTemporal: 80, invalidezYMuerte: 70 })
   })
   it('la ocupación manda sobre la actividad, y el trabajo concreto sobre la general', () => {
-    expect(en().accidentes({ cnae: '5610', ocupacion: 'G' })).toEqual({ incapacidadTemporal: 210, invalidezYMuerte: 150 })
-    expect(en().accidentes({ cnae: '5224', trabajo: 'x' })).toEqual({ incapacidadTemporal: 335, invalidezYMuerte: 335 })
+    expect(en().accidentes({ actividad: act('5610'), ocupacion: 'G' })).toEqual({ incapacidadTemporal: 210, invalidezYMuerte: 150 })
+    expect(en().accidentes({ actividad: act('5224'), trabajo: 'x' })).toEqual({ incapacidadTemporal: 335, invalidezYMuerte: 335 })
   })
-  it('hasta 2025 usa la clasificación de actividades de entonces', () => {
-    expect(en('2025-12-31').accidentes({ cnae: '5610' })?.incapacidadTemporal).toBe(85)
-    expect(en('2026-01-01').accidentes({ cnae: '5610' })?.incapacidadTemporal).toBe(80)
+  it('cada fecha con su clasificación: un código de la otra no se usa', () => {
+    expect(en('2025-12-31').accidentes({ actividad: act('5610', '2009') })?.incapacidadTemporal).toBe(85)
+    expect(en('2026-01-01').accidentes({ actividad: act('5610') })?.incapacidadTemporal).toBe(80)
+    const antes = en('2025-12-31')
+    expect(antes.accidentes({ actividad: act('5610') })).toBeNull()
+    expect(antes.usadas).toEqual([])
+    expect(decirQueFalta(antes.faltan[0], antes.fecha)).toBe('Falta el código de actividad de cuatro cifras (CNAE-2009) del 31/12/2025.')
+    const despues = en()
+    expect(despues.accidentes({ actividad: act('5610', '2009') })).toBeNull()
+    expect(despues.faltan).toEqual([{ clave: 'actividad', ambito: { cnae_version: '2025' } }])
   })
-  it('sin actividad, o con una que no está, no se inventa', () => {
-    for (const cnae of [null, '', '9', '4711']) {
+  it('sin actividad, o con un código a medias, no se aproxima', () => {
+    // «107» puede ser el 0107 sin su cero; «CNAE-2025: 5610» no son las cifras 2025
+    for (const actividad of [null, act(''), act('9'), act('56'), act('107'), act('CNAE-2025: 5610'), act('56101')]) {
       const l = en()
-      expect(l.accidentes({ cnae })).toBeNull()
-      expect(l.faltan.length).toBeGreaterThan(0)
+      expect(l.accidentes({ actividad })).toBeNull()
+      expect(l.faltan).toEqual([{ clave: 'actividad', ambito: { cnae_version: '2025' } }])
     }
-    const l = en(); l.accidentes({ cnae: '4711' })
-    expect(decirQueFalta(l.faltan[0], l.fecha)).toBe('Falta el tipo de accidentes de trabajo (actividad 4711, incapacidad temporal) del 31/05/2026.')
+  })
+  it('una actividad que no está en la tarifa, o a la que le falta una parte, tampoco', () => {
+    const l = en()
+    expect(l.accidentes({ actividad: act('4711') })).toBeNull()
+    expect(decirQueFalta(l.faltan[0], l.fecha)).toBe('Falta el tipo de accidentes de trabajo (CNAE-2025, actividad 4711, incapacidad temporal) del 31/05/2026.')
+    const coja = new LectorReglas(filas.filter((f) => !(f.ambito.cnae === '107' && f.ambito.contingencia === 'incapacidad_temporal')), '2026-05-31')
+    expect(coja.accidentes({ actividad: act('1071') })).toBeNull()
+    expect(coja.faltan).toHaveLength(1)
   })
 })
 

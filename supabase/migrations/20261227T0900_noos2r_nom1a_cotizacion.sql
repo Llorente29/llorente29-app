@@ -64,6 +64,8 @@ v(clave, ambito, unidad, art_a, art_b, v23, v24, v25, v26, v27, estado27) as (va
   ('comunes',        '{"paga": "trabajador"}', 'pct', 'art. 4.a', 'art. 4.a', 4.70,  4.70,  4.70,  4.70,  4.70, 'proyecto'),
   ('equidad',        '{"paga": "empresa"}',    'pct', 'art. 4.c', 'art. 16',  0.50,  0.58,  0.67,  0.75,  0.83, 'publicado'),
   ('equidad',        '{"paga": "trabajador"}', 'pct', 'art. 4.c', 'art. 16',  0.10,  0.12,  0.13,  0.15,  0.17, 'publicado'),
+  -- Desempleo: «indefinido» es el tipo del punto 1º, que también vale para contratos temporales de sustitución, de relevo, formativos y de personas
+  -- con discapacidad del 33 % o más. «temporal» es el del punto 2º: los demás de duración determinada. Quien calcula no puede mirar solo el nombre.
   ('desempleo',      '{"contrato": "indefinido", "paga": "empresa"}',    'pct', 'art. 31.2.a.1º', 'art. 33.2.a.1º', 5.50, 5.50, 5.50, 5.50, 5.50, 'proyecto'),
   ('desempleo',      '{"contrato": "indefinido", "paga": "trabajador"}', 'pct', 'art. 31.2.a.1º', 'art. 33.2.a.1º', 1.55, 1.55, 1.55, 1.55, 1.55, 'proyecto'),
   ('desempleo',      '{"contrato": "temporal", "paga": "empresa"}',      'pct', 'art. 31.2.a.2º', 'art. 33.2.a.2º', 6.70, 6.70, 6.70, 6.70, 6.70, 'proyecto'),
@@ -96,9 +98,9 @@ v(clave, ambito, unidad, art_a, art_b, v23, v24, v25, v26, v27, estado27) as (va
 ),
 anual as (
   select v.clave, v.ambito, x.valor, v.unidad, make_date(x.anio, 1, 1) desde, make_date(x.anio, 12, 31) hasta,
-         case when x.anio = 2027 and v.clave = 'equidad' then 'Real Decreto-ley 46/2026 (disposición transitoria 43ª de la Ley General de la Seguridad Social), convalidado: BOE-A-2026-27038' else o.norma end norma,
-         case when x.anio = 2027 and v.clave = 'equidad' then 'art. 3.2' when x.anio <= 2024 then v.art_a else v.art_b end articulo,
-         case when x.anio = 2027 and v.clave = 'equidad' then 'https://www.boe.es/buscar/act.php?id=BOE-A-2026-26373' else o.enlace end enlace,
+         case when x.anio = 2027 and v.clave = 'equidad' then 'Ley General de la Seguridad Social, en la redacción del Real Decreto-ley 2/2023' else o.norma end norma,
+         case when x.anio = 2027 and v.clave = 'equidad' then 'disposición transitoria 43ª' when x.anio <= 2024 then v.art_a else v.art_b end articulo,
+         case when x.anio = 2027 and v.clave = 'equidad' then 'https://www.boe.es/buscar/act.php?id=BOE-A-2023-6967' else o.enlace end enlace,
          case when x.anio = 2027 then v.estado27 else 'publicado' end estado
     from v
     cross join lateral (values (2023, v.v23), (2024, v.v24), (2025, v.v25), (2026, v.v26), (2027, v.v27)) x(anio, valor)

@@ -6,6 +6,7 @@
 //   · si falta un valor, no hay cero ni el del año pasado: se apunta en `faltan` y esa nómina no se calcula;
 //   · si alguno de los usados no está publicado, la nómina es provisional.
 // Solo cuenta lo que se pide: que falte la cuota de los formativos no para la nómina de quien no lo es.
+// Las filas se piden con lab_regla_en(fecha), no leyendo la tabla entera: pasa de 900 y la API corta en 1.000.
 
 export type EstadoRegla = 'publicado' | 'proyecto' | 'sin_contrastar'
 export type Ambito = Record<string, string | number | boolean>
@@ -26,11 +27,18 @@ export interface FilaRegla {
 
 export interface ReglaPedida { clave: string; ambito: Ambito }
 
+/** La actividad con la clasificación en la que está escrita: el 9531 es un taller de coches en la de 2025 y otra cosa en la de 2009. */
+export interface Actividad { version: string; codigo: string }
+
 /** El ámbito como texto, sin que importe el orden en que se escribió. */
 const claveDe = (clave: string, ambito: Ambito): string =>
   `${clave}|${Object.keys(ambito).sort().map((k) => `${k}=${String(ambito[k])}`).join('|')}`
 
-const FECHA = /^\d{4}-\d{2}-\d{2}$/
+const esFecha = (f: string): boolean => {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f)) return false
+  const d = new Date(`${f}T00:00:00Z`)
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === f
+}
 
 /** «23.6» o 23.6 → 2360. Sin pasar por decimales binarios; más de dos decimales es un dato mal puesto. */
 export function enCentesimas(valor: number | string): number {
@@ -47,7 +55,7 @@ export class LectorReglas {
   private readonly ausentes = new Map<string, ReglaPedida>()
 
   constructor(filas: readonly FilaRegla[], fecha: string) {
-    if (!FECHA.test(fecha)) throw new Error(`Fecha no válida: ${fecha}`)
+    if (!esFecha(fecha)) throw new Error(`Fecha no válida: ${fecha}`)
     this.fecha = fecha
     for (const f of filas) {
       if (f.desde > fecha || (f.hasta !== null && f.hasta < fecha)) continue
@@ -83,24 +91,33 @@ export class LectorReglas {
   }
 
   /**
-   * Accidentes de trabajo de una actividad, en centésimas de punto. Vale el código de CNAE más largo que encaje («1071» usa el del 107).
+   * Accidentes de trabajo de una actividad, en centésimas de punto. Vale el código más largo que encaje («1071» usa el del 107).
    * La ocupación (a, b, d, f, g, h) manda sobre la actividad. `trabajo` es la letra de dentro de una actividad (carga y descarga…).
+   * Hasta 2025 la tarifa va por la CNAE-2009 y desde 2026 por la CNAE-2025. Un código de la otra, o que no tiene cuatro cifras, no se
+   * traduce ni se aproxima: falta la actividad. Quien no comunicó a la Seguridad Social su CNAE-2025 cotiza desde 2026 por el tipo más alto
+   * de los que le corresponderían (disposición transitoria 45ª de la Ley General): eso no se decide aquí.
    */
-  accidentes(p: { cnae: string | null; ocupacion?: string | null; trabajo?: string | null }): { incapacidadTemporal: number; invalidezYMuerte: number } | null {
+  accidentes(p: { actividad: Actividad | null; ocupacion?: string | null; trabajo?: string | null }): { incapacidadTemporal: number; invalidezYMuerte: number } | null {
     const cnae_version = this.fecha >= '2026-01-01' ? '2025' : '2009'
+    const IT = { contingencia: 'incapacidad_temporal' }, IMS = { contingencia: 'invalidez_y_muerte' }
     const los = (ambito: Ambito) => {
-      const it = this.tipo('accidentes', { ...ambito, contingencia: 'incapacidad_temporal' })
-      const ims = this.tipo('accidentes', { ...ambito, contingencia: 'invalidez_y_muerte' })
+      const it = this.tipo('accidentes', { ...ambito, ...IT })
+      const ims = this.tipo('accidentes', { ...ambito, ...IMS })
       return it === null || ims === null ? null : { incapacidadTemporal: it, invalidezYMuerte: ims }
     }
     if (p.ocupacion) return los({ cnae_version, ocupacion: p.ocupacion.trim().toLowerCase() })
-    const cnae = (p.cnae ?? '').replace(/\D/g, '')
-    const extra: Ambito = p.trabajo ? { trabajo: p.trabajo.trim().toLowerCase() } : {}
-    for (let largo = Math.min(cnae.length, 4); largo >= 2; largo--) {
-      const ambito = { cnae_version, cnae: cnae.slice(0, largo), ...extra }
-      if (this.delDia.has(claveDe('accidentes', { ...ambito, contingencia: 'incapacidad_temporal' }))) return los(ambito)
+    const cnae = (p.actividad?.codigo ?? '').replace(/[.\s]/g, '')
+    if (p.actividad?.version !== cnae_version || !/^\d{4}$/.test(cnae)) {
+      const falta = { clave: 'actividad', ambito: { cnae_version } }
+      this.ausentes.set(claveDe(falta.clave, falta.ambito), falta)
+      return null
     }
-    return los({ cnae_version, cnae: cnae || 'sin actividad', ...extra })
+    const extra: Ambito = p.trabajo ? { trabajo: p.trabajo.trim().toLowerCase() } : {}
+    for (let largo = 4; largo >= 2; largo--) {
+      const ambito = { cnae_version, cnae: cnae.slice(0, largo), ...extra }
+      if ([IT, IMS].some((c) => this.delDia.has(claveDe('accidentes', { ...ambito, ...c })))) return los(ambito)
+    }
+    return los({ cnae_version, cnae, ...extra })
   }
 
   /** Lo que se ha pedido y no está. Con algo aquí, la nómina no se calcula. */
@@ -121,11 +138,11 @@ const NOMBRES: Record<string, string> = {
   comunes: 'el tipo de contingencias comunes', equidad: 'el tipo de equidad intergeneracional', desempleo: 'el tipo de desempleo',
   garantia_salarial: 'el tipo de garantía salarial', formacion: 'el tipo de formación profesional', horas_extra: 'el tipo de las horas extra',
   solidaridad: 'el tipo de solidaridad', solidaridad_hasta: 'el tramo de solidaridad', contrato_corto: 'la cuota de los contratos de menos de 30 días',
-  formativo: 'la cuota de los contratos formativos', accidentes: 'el tipo de accidentes de trabajo',
+  formativo: 'la cuota de los contratos formativos', accidentes: 'el tipo de accidentes de trabajo', actividad: 'el código de actividad de cuatro cifras',
   salario_minimo_mes: 'el salario mínimo', salario_minimo_dia: 'el salario mínimo por día', salario_minimo_anio: 'el salario mínimo del año',
 }
 const DETALLES: Record<string, (v: string) => string> = {
-  grupo: (v) => `grupo ${v}`, contrato: (v) => `contrato ${v}`, cnae: (v) => `actividad ${v}`, ocupacion: (v) => `ocupación ${v}`, trabajo: (v) => `trabajo ${v}`,
+  grupo: (v) => `grupo ${v}`, contrato: (v) => `contrato ${v}`, cnae_version: (v) => `CNAE-${v}`, cnae: (v) => `actividad ${v}`, ocupacion: (v) => `ocupación ${v}`, trabajo: (v) => `trabajo ${v}`,
   tramo: (v) => `tramo ${v}`, paga: (v) => `parte ${v === 'empresa' ? 'de la empresa' : 'del trabajador'}`, tipo: (v) => (v === 'fuerza_mayor' ? 'fuerza mayor' : 'las demás'),
   contingencia: (v) => v.replaceAll('_', ' '),
 }
