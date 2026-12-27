@@ -143,10 +143,12 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     page.on('pageerror', (e) => errores.push(`${page.url()}: ${e.message}`))
     const sufijo = `${ancho}`
     try {
-      // ── 1. Lo de hoy, con el interruptor apagado.
+      // ── 1. La otra pantalla que hay hoy de cada listado: la del teléfono.
       await nucleo(false)
+      await page.setViewportSize({ width: 390, height: 844 })
       const sesion = await entrarComo(page, CUENTA_A.email, ANTERIOR)
       const hoy = await leerLosDeHoy(page)
+      await page.setViewportSize({ width: ancho, height: alto })
 
       // ── 2. El núcleo encendido: los mismos listados en la ventana nueva.
       await nucleo(true)
@@ -178,12 +180,13 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
       await expect(listado(page).locator(`tbody tr[data-clase="movimiento"][data-cuenta="${hoy.sumas.cuenta}"]`).first()).toBeVisible({ timeout: 30_000 })
       await capturar(page, `2-sumas-y-saldos-abierta-${sufijo}`)
 
-      // ── 3. F5 desde la subcuenta: su mayor, en otra pestaña.
+      // ── 3. F5 desde la subcuenta: su mayor, en otra pestaña del navegador; lo que se estaba mirando sigue aquí.
       await fila.focus()
-      await page.keyboard.press('F5')
-      await expect(page).toHaveURL(new RegExp(`/conta/plan/${hoy.sumas.cuenta}`), { timeout: 30_000 })
+      const [elMayor] = await Promise.all([page.context().waitForEvent('page', { timeout: 30_000 }), page.keyboard.press('F5')])
+      await expect(elMayor).toHaveURL(new RegExp(`/conta/plan/${hoy.sumas.cuenta}`), { timeout: 30_000 })
+      await elMayor.close()
+      await page.goto(`/conta/plan/${hoy.sumas.cuenta}`, { timeout: 30_000 })
       await listadoCargado(page, 'mayor')
-      await expect(page.getByRole('tablist', { name: 'Lo que tienes abierto' }).getByRole('tab', { name: new RegExp(`Mayor · ${hoy.sumas.cuenta}`) })).toBeVisible()
       await elPeriodo(page, 'Todo el ejercicio')
       const cuenta = listado(page).locator(`tbody tr[data-clase="cuenta"][data-cuenta="${hoy.sumas.cuenta}"]`)
       const cifras = await cuenta.locator('td.kl-der').allTextContents()

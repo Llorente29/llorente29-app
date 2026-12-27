@@ -439,7 +439,7 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
     const nombreSerie = NOMBRE_SERIE[serie as keyof typeof NOMBRE_SERIE] ?? ''
     const cuentaMayor = ed1?.code ?? (filaPiel !== null && apuntes[filaPiel] ? cuentaDeFila(apuntes[filaPiel])?.code : undefined)
     const puedeAdjuntar = modo === 'nuevo' || (asiento?.origen === 'manual' && asiento.estado === 'validado')
-    const columnasEd = `118px minmax(110px, 1.1fr) 96px minmax(130px, 1fr)${ejes.map(() => ' 118px').join('')} 104px 104px 96px`
+    const columnasEd = `minmax(96px, 118px) minmax(90px, 1.1fr) minmax(76px, 96px) minmax(110px, 1fr)${ejes.map(() => ' minmax(84px, 118px)').join('')} minmax(84px, 104px) minmax(84px, 104px) 96px`
     const fecha = (x: string) => { const f = fechaEscrita(x, hoy); if (f) setCab((c) => ({ ...c, fecha: f })); setFechaTexto(null) }
     const avisos = estado || aviso || fallo
     const filaDe = (t: EventTarget): number | null => { const tr = (t as HTMLElement).closest<HTMLElement>('tr[data-fila]'); return tr ? Number(tr.dataset.fila) : null }
@@ -506,8 +506,8 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
           <div className="agp-rejilla">
             <table className="agp-tabla" aria-label="Apuntes del asiento">
               <colgroup>
-                <col style={{ width: 34 }} /><col style={{ width: 96 }} /><col /><col style={{ width: '28%' }} />
-                {ejes.map((x) => <col key={x.eje} style={{ width: 120 }} />)}
+                <col style={{ width: 34 }} /><col style={{ width: 96 }} /><col /><col style={{ width: ejes.length > 1 ? '20%' : '28%' }} />
+                {ejes.map((x) => <col key={x.eje} style={{ width: ejes.length > 1 ? 100 : 120 }} />)}
                 <col style={{ width: 110 }} /><col style={{ width: 110 }} />{escribe && <col style={{ width: 28 }} />}
               </colgroup>
               <thead>

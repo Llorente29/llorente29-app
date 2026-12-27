@@ -14,6 +14,7 @@ import fs from 'node:fs'
 import { entrarComo } from '../sesion'
 import { EMPRESA, GESTORIA, NUCLEO } from '../k02/comun'
 import { abrirSeleccion, elegirEmpresa, empresaAbierta, ventanaSeleccion, elMarco, conNombre } from '../empresa'
+import { irPorElMenu } from '../menuNuevo'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 const DIR = 'docs/conta/capturas/e7a'
@@ -59,7 +60,9 @@ test('E7a · de verdad, sin despacho: Ctrl E, buscar, flechas e Intro, últimas,
 
   // Flechas e Intro: se marca la otra y se abre.
   const objetivo = filas(page).filter({ hasText: GESTORIA }).last()
-  for (let n = 0; n < 6 && (await objetivo.getAttribute('aria-selected')) !== 'true'; n++) await page.keyboard.press('ArrowDown')
+  await expect(filas(page)).not.toHaveCount(1) // la lista entera, otra vez
+  const cuantas = await filas(page).count()
+  for (let n = 0; n < cuantas && (await objetivo.getAttribute('aria-selected')) !== 'true'; n++) await page.keyboard.press('ArrowDown')
   await expect(objetivo).toHaveAttribute('aria-selected', 'true')
   await expect(v.locator('.e7-elegida')).toContainText(GESTORIA)
   await page.keyboard.press('Enter')
@@ -169,7 +172,7 @@ for (const [ancho, alto] of [[1366, 768], [1920, 1080]] as const) {
     await expect(v).toHaveCount(0)
 
     // Estado 2: con una pantalla abierta, el botón de las dos flechas.
-    await page.locator('[data-boton="recibidas"]').first().click().catch(() => {})
+    await irPorElMenu(page, 'facturas', 'recibidas')
     await abrirSeleccion(page)
     await expect(page.locator('[data-prueba="cambiar-empresa"]')).toHaveAttribute('aria-expanded', 'true')
     await page.keyboard.press('ArrowDown')
