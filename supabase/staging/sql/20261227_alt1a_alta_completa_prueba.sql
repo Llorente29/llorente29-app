@@ -208,7 +208,7 @@ begin
   perform pg_temp.falla('e4', format('select public.lab_alta_guardar(%L)', pg_temp.min(pg_temp.nif(1010), '{}', 'c4')), 'SOLO_DESPACHOS');
   perform pg_temp.falla('e1', format('select public.lab_alta_guardar(%L)', pg_temp.min(pg_temp.nif(1011), '{}', 'c5')), 'EMPRESA_INACTIVA');
   perform pg_temp.falla('e2', format('select public.lab_alta_falta(%L)', (select id from public.employees where company_id = pg_temp.i('c2') limit 1)), 'NO_AUTORIZADO');
-  perform pg_temp.igual('8 · lee la falta de los suyos', (pg_temp.como('e6', format('select public.lab_alta_falta(%L)', v_emp)) ->> 'total') is not null, 'true');
+  perform pg_temp.igual('8 · lee la falta de los suyos', ((pg_temp.como('e6', format('select public.lab_alta_falta(%L)', v_emp)) ->> 'total') is not null)::text, 'true');
   perform pg_temp.igual('8 · sin datos: faltan, no revienta', pg_temp.como('e1', 'select public.lab_alta_guardar(null)') #>> '{faltan,0,campo}', 'empresa');
   perform pg_temp.falla('e1', 'select public.lab_alta_guardar(''[]''::jsonb)', 'DATOS_MAL_FORMADOS');
   -- Sin sesión
