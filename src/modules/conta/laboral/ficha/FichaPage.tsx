@@ -18,6 +18,7 @@ import { useApp } from '@/context/AppContext'
 import { Boton, Chip, Selector, Tarjeta } from '@/modules/conta/diseno'
 import { CONTA, rutaConta } from '@/config/navegacion'
 import { conProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
+import { PORTAL_APAGADO, usePortalApagado } from '@/modules/personal/laboral/portalApagado'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import CorregirEmpresa from './CorregirEmpresa'
 import { useSumiedConEmpresa } from '../EmpresaLaboral'
@@ -160,6 +161,7 @@ function Cabecera({ ficha, cuenta, alCambiar, irA, setHecho }: {
   setHecho: (h: { tono: 'seguro' | 'falta'; texto: string } | null) => void
 }) {
   const p = ficha.persona
+  const portalCerrado = usePortalApagado()
   const [abierto, setAbierto] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const iniciales = p.nombre.split(/\s+/).filter(Boolean).slice(0, 2).map((x) => x[0]?.toUpperCase()).join('')
@@ -184,7 +186,7 @@ function Cabecera({ ficha, cuenta, alCambiar, irA, setHecho }: {
       <div className="s-persona-quien">
         <h1 className="s-persona-h1">{p.nombre}
           <Chip tono={p.activa ? 'seguro' : 'neutro'}>{p.activa ? 'De alta' : 'De baja'}</Chip>
-          <Chip tono="neutro">{p.portal ? 'Entra en su portal' : 'No entra en su portal'}</Chip>
+          <Chip tono="neutro">{portalCerrado ? PORTAL_APAGADO : p.portal ? 'Entra en su portal' : 'No entra en su portal'}</Chip>
           {p.con_permiso_laboral && <Chip tono="accion">Con permiso de Laboral</Chip>}
         </h1>
         <p className="s-persona-frase" data-prueba="ficha-frase">{fraseResumen(ficha) || 'Aún no hay contrato en Sumied.'}</p>

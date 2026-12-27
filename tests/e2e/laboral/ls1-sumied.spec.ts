@@ -6,10 +6,10 @@
 // en ordenador (1440) y en móvil (390), con la marca Sumied en la pestaña.
 //
 //   1. De cero: el administrador da de alta un centro de trabajo y a una
-//      persona (el alta corta, con su acceso al portal); la persona entra en
-//      /acceso desde el móvil y ficha; pide una corrección desde su portal; el
-//      administrador la aprueba y corrige una entrada sin salida dentro de
-//      «Para revisar»; y saca el informe para la Inspección (PDF).
+//      persona (el alta corta; el portal está apagado, POR1a); apunta una
+//      entrada sin salida y una petición de corrección, la aprueba y corrige
+//      la entrada dentro de «Para revisar»; y saca el informe para la
+//      Inspección (PDF).
 //   2. Cada pantalla de Laboral abre sin errores, sin «Folvy» y sin «local»
 //      (en Sumied es «centro»); las que aún no existen dicen «Llega en …».
 //
@@ -20,13 +20,13 @@
 // Las capturas van como adjuntos del informe (artefacto del run): Laboral no
 // es un frente con carpeta de capturas.
 
-import { test, expect, type Browser, type Page } from '@playwright/test'
+import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, correoDePrueba, correoDelCarril, entrarComo, pedirSesion, type Sesion } from '../conta/sesion'
 import { rest } from '../conta/api'
 
 const SOLA = correoDelCarril('sola.admin@c06-prueba.test')
 const PLATAFORMA = correoDePrueba('c06.plataforma@c06-prueba.test')
-// Puerta del Sol: el centro de la prueba se da de alta aquí, y aquí ficha la persona.
+// Puerta del Sol: el centro de la prueba se da de alta aquí.
 const SOL = { latitude: 40.4168, longitude: -3.7038 }
 const LETRAS_DNI = 'TRWAGMYFPDXBNJZSQVHLCKE'
 
@@ -89,17 +89,6 @@ async function cuentaDe(s: Sesion): Promise<string> {
   return r.datos[0].account_id
 }
 
-/** La sesión de una persona dada de alta, con su usuario (el correo sintético que no ve). */
-async function sesionDeUsuario(usuario: string, clave: string): Promise<Sesion> {
-  const r = await fetch(`${STAGING_URL}/auth/v1/token?grant_type=password`, {
-    method: 'POST',
-    headers: { apikey: anonKey(), 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: `${usuario}@empleado.folvy.app`, password: clave }),
-  })
-  if (!r.ok) throw new Error(`No se pudo entrar como ${usuario}: HTTP ${r.status}`)
-  return await r.json() as Sesion
-}
-
 test.beforeAll(async () => {
   // Laboral encendido para la empresa sola de ESTE carril, como la plataforma.
   const sola = await pedirSesion(SOLA)
@@ -117,18 +106,7 @@ test.beforeAll(async () => {
   expect([200, 201, 204], `encender conta_laboral: HTTP ${r.status} ${await r.text()}`).toContain(r.status)
 })
 
-async function portalDeLaPersona(browser: Browser) {
-  // El portal, siempre en el móvil: es donde ficha la persona.
-  const ctx = await browser.newContext({
-    viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2,
-    geolocation: SOL, permissions: ['geolocation'], locale: 'es-ES', timezoneId: 'Europe/Madrid',
-  })
-  const page = await ctx.newPage()
-  await conMarcaSumied(page)
-  return { ctx, page }
-}
-
-test('de cero: un centro, una persona, fichar desde el portal, corregir en «Para revisar» y el informe', async ({ page, browser }) => {
+test('de cero: un centro, una persona (con el portal apagado), corregir en «Para revisar» y el informe', async ({ page }) => {
   test.setTimeout(6 * 60_000)
   const errores = vigilar(page)
   const run = marcaDelRun()
@@ -169,75 +147,41 @@ test('de cero: un centro, una persona, fichar desde el portal, corregir en «Par
   await page.locator('[data-prueba="alta-jornada"]').fill('40')
   await captura(page, '04-alta')
   await page.locator('[data-prueba="alta-guardar"]').click()
-  const credenciales = page.locator('[data-prueba="alta-credenciales"]')
+  // POR1a: en una cuenta con marca el portal está apagado. El alta no enseña
+  // usuario ni contraseña, y Laboral › Portal lo dice. El recorrido de la
+  // persona desde su móvil vuelve con POR1e.
+  const sinPortal = page.locator('[data-prueba="alta-sin-portal"]')
   try {
-    await expect(credenciales).toBeVisible({ timeout: 30_000 })
+    await expect(sinPortal).toBeVisible({ timeout: 30_000 })
   } catch {
     throw new Error(`El alta no termina. La pantalla dice: ${await page.locator('[data-prueba="alta-error"]').textContent().catch(() => '(nada)')}`)
   }
-  const usuario = (await page.locator('[data-prueba="alta-usuario"]').textContent())?.trim() ?? ''
-  const clave = (await page.locator('[data-prueba="alta-contrasena"]').textContent())?.trim() ?? ''
-  expect(usuario).toMatch(new RegExp(`^${pila === 'Marta' ? 'marta' : 'lucia'}\\.prueba${run}\\d*$`))
-  await expect(page.locator('[data-prueba="alta-donde"]')).toContainText('/acceso')
-  await captura(page, '05-alta-credenciales')
-  await page.getByRole('button', { name: 'Hecho' }).click()
+  await expect(page.getByText('Podrá entrar cuando se encienda el portal de su empresa.')).toBeVisible()
+  await expect(page.locator('[data-prueba="alta-credenciales"]')).toHaveCount(0)
+  await captura(page, '05-alta-sin-portal')
+  await sinPortal.click()
 
-  const empleados = await rest<{ id: string }[]>(sola, 'GET', `employees?select=id&username=eq.${usuario}`)
-  expect(empleados.datos.length, `la persona ${usuario} no está en employees`).toBe(1)
+  const empleados = await rest<{ id: string }[]>(sola, 'GET', `employees?select=id&name=eq.${encodeURIComponent(nombre)}`)
+  expect(empleados.datos.length, `${nombre} no está en employees`).toBe(1)
   const persona = empleados.datos[0].id
 
-  // 3 · La persona entra en /acceso desde el móvil, con la marca Sumied, y ficha.
-  const { ctx, page: movil } = await portalDeLaPersona(browser)
-  const erroresMovil = vigilar(movil)
-  await movil.goto('/acceso', { timeout: 30_000 })
-  await expect(movil.getByText('Sumied', { exact: true }).first()).toBeVisible({ timeout: 20_000 })
-  await captura(movil, '06-acceso')
-  await movil.getByPlaceholder('tu.usuario').fill(usuario)
-  await movil.locator('input[type="password"]').fill(clave)
-  await movil.getByRole('button', { name: /Entrar/ }).click()
-  const portada = movil.getByRole('button', { name: /^Fichar entrada/ })
-  try {
-    await expect(portada).toBeVisible({ timeout: 40_000 })
-  } catch {
-    const se = (await movil.locator('body').innerText().catch(() => '')).replace(/\s+/g, ' ').slice(0, 400)
-    throw new Error(`Después de «Entrar» en /acceso no sale la portada del trabajador. En ${movil.url()} se ve: ${se || '(nada)'} · Errores: ${erroresMovil.join(' | ') || 'ninguno'}`)
-  }
-  await expect(movil.locator('[data-marca-portal="sumied"]')).toBeVisible()
-  await expect(movil.locator('body')).not.toContainText(/folvy|APPCC|Recepciones/i)
-  await captura(movil, '07-portal')
-  await portada.click()
-  const boton = movil.getByRole('button', { name: /FICHAR ENTRADA/ })
-  await expect(boton).toBeEnabled({ timeout: 30_000 })
-  // Sin «local» (en Sumied es «centro»), sin contar la banda de staging («BUILD LOCAL»).
-  const textoFichar = (await movil.locator('body').innerText()).replace(/BUILD LOCAL/g, '')
-  expect(textoFichar).not.toMatch(/\blocal(es)?\b/i)
-  await captura(movil, '08-fichar')
-  await boton.click()
-  const hecho = movil.locator('[data-prueba="fichaje-hecho"]')
-  const confirmar = movil.getByRole('button', { name: /^(Fichar igualmente|Entendido, fichar|Sí, fichar ENTRADA)$/ })
-  await expect(hecho.or(confirmar).first()).toBeVisible({ timeout: 30_000 })
-  if (await confirmar.first().isVisible()) await confirmar.first().click()
-  await expect(hecho).toContainText(centro, { timeout: 30_000 })
-  await expect(movil.locator('[data-prueba="lo-que-se-guardo"]')).toContainText('del centro, dentro del radio')
-  await captura(movil, '09-fichado')
+  await page.goto('/conta/laboral/portal', { timeout: 30_000 })
+  await expect(page.locator('[data-prueba="portal-apagado"]')).toContainText('El portal de esta empresa está apagado', { timeout: 30_000 })
+  await expect(page.getByRole('button', { name: 'Darle acceso' })).toHaveCount(0)
+  await captura(page, '06-portal-apagado')
 
-  // Una entrada de hace dos días sin salida (se le olvidó): la pone el administrador.
-  // Después de fichar hoy: con ella abierta, la portada diría «Fichar salida».
+  // Una entrada de hace dos días sin salida (se le olvidó), y la petición de
+  // que le pongan la de ayer: las dos las apunta el administrador.
   const r0 = await rest(sola, 'POST', 'rpc/add_manual_clock_entry', {
     p_employee_id: persona, p_type: 'entrada', p_datetime: aLas(hace2, '09:00'),
     p_reason: 'Entrada en papel (prueba LS1)', p_actor_label: 'Administrador de la prueba', p_force: true,
   })
   expect(r0.status, `add_manual_clock_entry: ${JSON.stringify(r0.datos)}`).toBe(200)
-
-  // La persona pide desde su portal que le pongan la entrada de ayer (se le olvidó).
-  const yo = await sesionDeUsuario(usuario, clave)
-  const pet = await rest(yo, 'POST', 'rpc/request_clock_correction', {
+  const pet = await rest(sola, 'POST', 'rpc/request_clock_correction', {
     p_employee_id: persona, p_requested_by_employee_id: persona, p_kind: 'add',
     p_reason: 'Se me olvidó fichar al llegar', p_proposed_type: 'entrada', p_proposed_datetime: aLas(hace1, '08:30'),
   })
   expect(pet.status, `request_clock_correction: ${JSON.stringify(pet.datos)}`).toBe(200)
-  expect(erroresMovil, 'errores de la página en el portal').toEqual([])
-  await ctx.close()
 
   // 4 · «Para revisar»: corregir la entrada sin salida ahí mismo y aprobar la
   // petición (en este orden: con la entrada de hace dos días aún abierta, la

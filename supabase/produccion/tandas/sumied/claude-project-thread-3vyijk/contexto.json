@@ -1,0 +1,23 @@
+{
+ "_que": "POR1a · contexto de producción medido en SOLO LECTURA el 27/12. user_profiles existe; las dos funciones no. Nada de la tanda en el historial.",
+ "medido": "2026-12-27T03:09Z",
+ "tanda": {
+  "supabase/migrations/20261227T0500_3vyijk_por1a_cerrojo.sql": "fd2ffefaa51fa072910d155f1b732160"
+ },
+ "contexto": {
+  "tablas": [
+   "public.user_profiles"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.user_profiles": 33
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
