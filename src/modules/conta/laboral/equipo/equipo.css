@@ -1,0 +1,74 @@
+/* src/modules/conta/laboral/equipo/equipo.css — «Equipo» (maqueta aprobada el 27/12). Los tonos, los de piezas.css. */
+
+.cx .lab-eq { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.cx .lab-eq p { margin: 0; }
+.cx .lab-eq-gris { color: var(--lab-gris); }
+
+.cx .lab-eq-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
+.cx .lab-pantalla a.lab-eq-traer, .cx .lab-pantalla a.lab-eq-alta { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: 13px; font-weight: 650; text-decoration: none; }
+.cx .lab-pantalla a.lab-eq-traer { background: rgba(0, 0, 0, .2); color: #fff; }
+.cx .lab-pantalla a.lab-eq-alta { background: var(--lab-sol); color: var(--lab-tinta); }
+
+.cx .lab-eq-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 20px; align-items: stretch; }
+.cx .lab-eq-proximos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }
+.cx .lab-eq-proximo { display: flex; flex-direction: column; gap: 2px; padding: 14px; border: 0; border-radius: 16px; background: var(--lab-suave); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cx .lab-eq-proximo:hover { background: #E9F2ED; }
+.cx .lab-eq-proximo b { font-size: 24px; letter-spacing: -.02em; line-height: 1.1; }
+.cx .lab-eq-proximo small { color: var(--lab-gris); font-size: 13.5px; }
+.cx .lab-eq-proximo span { margin-top: 10px; font-weight: 600; font-size: 14px; line-height: 1.3; }
+.cx .lab-pantalla a.lab-eq-enlace { align-self: flex-start; font-weight: 650; color: var(--lab-banda); }
+
+.cx .lab-eq-centros { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.cx .lab-eq-centros li { display: flex; gap: 10px; align-items: flex-start; }
+.cx .lab-eq-centros small { display: block; color: var(--lab-gris); }
+
+.cx .lab-eq-barra { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px; }
+.cx .lab-eq-barra h2 { flex: 1 1 100%; margin: 0; font-size: 21px; font-weight: 700; color: var(--lab-tinta); }
+.cx .lab-eq-barra input[type=search] { flex: 1 1 220px; width: auto; max-width: 320px; }
+.cx .lab-eq-barra select { width: auto; max-width: 100%; }
+.cx .lab-eq-barra .lab-rotulo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+.cx .lab-eq-tarjetas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 16px; }
+.cx .lab-eq-persona { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding: 18px; border: 0; border-radius: 20px; background: #fff; box-shadow: 0 1px 2px rgba(11, 61, 46, .06), 0 8px 24px rgba(11, 61, 46, .06); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cx .lab-eq-persona:hover { box-shadow: 0 14px 34px rgba(11, 61, 46, .15); }
+.cx .lab-eq-persona[data-baja] { opacity: .65; }
+.cx .lab-eq-persona > b { font-size: 18px; letter-spacing: -.012em; margin-top: 8px; }
+.cx .lab-eq-persona small { color: var(--lab-gris); font-size: 13.5px; }
+.cx .lab-eq-cabeza { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+.cx .lab-eq-cabeza .lab-av, .cx .lab-eq-foto { flex: none; width: 64px; height: 64px; font-size: 22px; border-radius: 50%; object-fit: cover; }
+.cx .lab-eq-chips { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.cx .lab-eq-jornada { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.cx .lab-eq-jornada > i { display: block; width: 54px; height: 8px; border-radius: 9px; background: #DCE7E1; overflow: hidden; }
+.cx .lab-eq-jornada > i > i { display: block; height: 100%; background: var(--lab-banda); }
+.cx .lab-pantalla a.lab-eq-nuevo { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 180px; padding: 20px; border: 2.5px dashed #8FB7A5; border-radius: 20px; font-weight: 650; color: var(--lab-tinta); text-decoration: none; text-align: center; }
+.cx .lab-pantalla a.lab-eq-nuevo:hover { background: var(--lab-suave-2); }
+.cx .lab-eq-nuevo em { display: grid; place-items: center; width: 52px; height: 52px; border-radius: 50%; background: var(--lab-sol); font-style: normal; }
+.cx .lab-chip[data-tono='azul'] { background: #E3ECFB; color: #2448A0; }
+.cx .lab-eq .lab-chip[data-tono='seguro'] { background: #DDF3E6; color: #14603C; }
+.cx .lab-eq .lab-chip[data-tono='duda'] { background: #FFF0C9; color: #6D4700; }
+.cx .lab-eq .lab-chip[data-tono='falta'] { background: #FDE3E0; color: #9C1C12; }
+
+.cx .lab-eq-rollo { overflow-x: auto; }
+.cx .lab-eq-tabla { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14.5px; }
+.cx .lab-eq-tabla th { padding: 10px 12px; border-bottom: 1px solid var(--lab-raya); text-align: left; font-size: 13px; font-weight: 600; color: var(--lab-gris); }
+.cx .lab-eq-tabla td { padding: 10px 12px; border-bottom: 1px solid #EBF0ED; vertical-align: middle; }
+.cx .lab-eq-tabla .lab-eq-chips { justify-content: flex-start; }
+.cx .lab-eq-nombre { display: flex; align-items: center; gap: 11px; min-height: 40px; padding: 0; border: 0; background: none; font: inherit; font-weight: 650; color: inherit; text-align: left; cursor: pointer; }
+.cx .lab-eq-nombre .lab-av, .cx .lab-eq-nombre .lab-eq-foto { width: 36px; height: 36px; font-size: 13px; }
+
+@container (max-width: 760px) {
+  .cx .lab-eq-tabla .lab-eq-ancho { display: none; }
+  .cx .lab-eq-barra input[type=search] { max-width: none; flex-basis: 100%; }
+}
+.cx .lab-eq-barra .s-boton-texto { display: inline-flex; align-items: center; gap: 6px; }
+
+/* Datos laborales de la empresa */
+.cx .lab-emp { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+.cx .lab-emp-bloque { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding-bottom: 18px; border-bottom: 1px solid var(--lab-raya); }
+.cx .lab-emp h3 { margin: 0; font-size: 18px; font-weight: 700; color: var(--lab-tinta); }
+.cx .lab-emp h4 { margin: 8px 0 0; font-size: 15px; font-weight: 700; color: var(--lab-tinta); }
+.cx .lab-emp-cuentas, .cx .lab-emp-linea { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; min-width: 0; }
+.cx .lab-emp-cuentas { flex-direction: column; align-items: stretch; }
+.cx .lab-emp-cuentas li { flex-wrap: wrap; justify-content: space-between; }
+.cx .lab-emp-linea .s-control { width: auto; flex: 1 1 160px; min-width: 0; }
+.cx .lab-emp-fichero { display: flex; flex-direction: column; gap: 4px; font-weight: 600; max-width: 100%; }

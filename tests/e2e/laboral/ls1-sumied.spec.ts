@@ -6,7 +6,7 @@
 // en ordenador (1440) y en móvil (390), con la marca Sumied en la pestaña.
 //
 //   1. De cero: el administrador da de alta un centro de trabajo y a una
-//      persona (el alta corta; el portal está apagado, POR1a); apunta una
+//      persona (desde el Equipo; el portal está apagado, POR1a); apunta una
 //      entrada sin salida y una petición de corrección, la aprueba y corrige
 //      la entrada dentro de «Para revisar»; y saca el informe para la
 //      Inspección (PDF).
@@ -136,30 +136,31 @@ test('de cero: un centro, una persona (con el portal apagado), corregir en «Par
   await expect(page.locator('[data-prueba="centro"]').filter({ hasText: centro })).toContainText('Ubicación puesta · radio 200 m')
   await captura(page, '03-centro-hecho')
 
-  // 2 · El alta corta de la persona, con su acceso al portal.
+  // 2 · El alta de la persona, desde el botón del Equipo. No da ningún acceso; y el portal de esta empresa está apagado (POR1a).
   await page.goto('/conta/laboral', { timeout: 30_000 })
   await page.locator('[data-prueba="equipo-alta"]').click()
+  await expect(page.locator('[data-prueba="laboral-alta"]')).toBeVisible({ timeout: 30_000 })
+  await page.locator('[data-prueba="alta-nif"]').fill(dniAlAzar())
   await page.locator('[data-prueba="alta-nombre"]').fill(nombre)
-  await page.locator('[data-prueba="alta-dni"]').fill(dniAlAzar())
-  await page.locator('[data-prueba="alta-telefono"]').fill('600123456')
-  await page.locator('[data-prueba="alta-puesto"]').fill('Administración')
+  const empresa = page.locator('[data-prueba="alta-empresa"]')
+  if (!(await empresa.inputValue())) {
+    await empresa.selectOption((await empresa.locator('option').evaluateAll((os) => os.map((o) => (o as HTMLOptionElement).value).filter(Boolean)))[0])
+  }
+  const [a, m, d] = diaDeHace(30).split('-')
+  await page.locator('[data-prueba="alta-alta"]').fill(`${d}/${m}/${a}`)
+  await page.locator('[data-prueba="alta-jornada-completa"]').click()
+  // El centro recién creado, para que fiche y salga en «Para revisar».
+  await page.locator('[data-prueba="alta-bloque-contrato"]').click()
   await page.locator('[data-prueba="alta-centro"]').selectOption({ label: centro })
-  await page.locator('[data-prueba="alta-jornada"]').fill('40')
   await captura(page, '04-alta')
-  await page.locator('[data-prueba="alta-guardar"]').click()
-  // POR1a: en una cuenta con marca el portal está apagado. El alta no enseña
-  // usuario ni contraseña, y Laboral › Portal lo dice. El recorrido de la
-  // persona desde su móvil vuelve con POR1e.
-  const sinPortal = page.locator('[data-prueba="alta-sin-portal"]')
+  await page.locator('[data-prueba="alta-guardar"]:visible, [data-prueba="alta-guardar-movil"]:visible').first().click()
   try {
-    await expect(sinPortal).toBeVisible({ timeout: 30_000 })
+    await expect(page.locator('[data-prueba="alta-hecha"]')).toBeVisible({ timeout: 30_000 })
   } catch {
     throw new Error(`El alta no termina. La pantalla dice: ${await page.locator('[data-prueba="alta-error"]').textContent().catch(() => '(nada)')}`)
   }
-  await expect(page.getByText('Podrá entrar cuando se encienda el portal de su empresa.')).toBeVisible()
   await expect(page.locator('[data-prueba="alta-credenciales"]')).toHaveCount(0)
-  await captura(page, '05-alta-sin-portal')
-  await sinPortal.click()
+  await captura(page, '05-alta-hecha')
 
   const empleados = await rest<{ id: string }[]>(sola, 'GET', `employees?select=id&name=eq.${encodeURIComponent(nombre)}`)
   expect(empleados.datos.length, `${nombre} no está en employees`).toBe(1)

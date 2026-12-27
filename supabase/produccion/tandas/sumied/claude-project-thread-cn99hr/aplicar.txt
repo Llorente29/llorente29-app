@@ -1,0 +1,5 @@
+# Laboral · la ficha del trabajador enseña y deja cambiar todo lo del alta, con historial. Rama claude/project-thread-cn99hr (27/12/2026).
+#
+#   1900  Solo funciones nuevas (lab_ficha_datos, lab_ficha_guardar y cuatro internas). No toca ninguna fila ni reemplaza nada.
+supabase/migrations/20261227T1900_cn99hr_ficha_datos.sql
+cuenta: scripts/conta/produccion/cuentas/alt1c-datos-de-cegid.sql

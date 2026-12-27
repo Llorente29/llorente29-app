@@ -1,0 +1,117 @@
+// src/modules/conta/laboral/nominas/nominasService.ts
+//
+// NOM2d · Lee y escribe las nóminas. El cálculo lo hace el servidor (función conta-nomina-calcular): desde aquí no se manda ningún importe calculado.
+// null: esta persona no puede ver las nóminas de esta empresa (o la base aún no las tiene).
+
+import { supabase } from '@/lib/supabase'
+import type { DelRecibo, LineaImporte, Mes, VistaConfirmar, VistaMes } from './nominas'
+
+function base() {
+  if (!supabase) throw new Error('Sin conexión con la base.')
+  return supabase
+}
+const rpc = async <T>(nombre: string, args: Record<string, unknown>): Promise<{ data: T; error: { code?: string; message: string } | null }> =>
+  (await base().rpc(nombre as never, args as never)) as unknown as { data: T; error: { code?: string; message: string } | null }
+
+export async function leerMes(empresa: string, m: Mes): Promise<VistaMes | null> {
+  const { data, error } = await rpc<VistaMes>('nom_mes_ver', { p_company: empresa, p_anio: m.anio, p_mes: m.mes })
+  if (error) {
+    if (error.code === '42501' || error.code === 'PGRST202') return null
+    throw new Error(`No se han podido leer las nóminas: ${error.message}`)
+  }
+  return data
+}
+
+/** Las líneas y la retención de cada recibo calculado. */
+export async function leerDelRecibo(ids: readonly string[]): Promise<Map<string, DelRecibo>> {
+  const m = new Map<string, DelRecibo>()
+  if (!ids.length) return m
+  for (let i = 0; i < ids.length; i += 60) {
+    const trozo = ids.slice(i, i + 60)
+    const [r, l] = await Promise.all([
+      base().from('nom_recibo' as never).select('id, detalle').in('id', trozo),
+      base().from('nom_linea' as never).select('recibo_id, codigo, nombre, clase, importe').in('recibo_id', trozo).limit(1000),
+    ])
+    if (r.error || l.error) throw new Error(`No se han podido leer los recibos: ${(r.error ?? l.error)!.message}`)
+    for (const x of r.data as unknown as { id: string; detalle: { retencion?: { tipo: number }[] } }[]) {
+      const t = x.detalle?.retencion?.[0]?.tipo
+      m.set(x.id, { retencion: t === undefined ? null : t / 100, lineas: [] })
+    }
+    for (const x of l.data as unknown as (LineaImporte & { recibo_id: string })[]) m.get(x.recibo_id)?.lineas.push({ ...x, importe: Number(x.importe) })
+  }
+  return m
+}
+
+export interface Recibo {
+  id: string
+  employee_id: string
+  calculado: boolean
+  motivos: string[]
+  avisos: string[]
+  provisional: boolean
+  dias: number
+  devengado: number
+  base_comunes: number
+  base_accidentes: number
+  base_irpf: number
+  ss_trabajador: number
+  irpf: number
+  especie: number
+  descuentos: number
+  liquido: number
+  ss_empresa: number
+  pago_delegado: number
+  coste: number
+  detalle: { retencion?: { tipo: number; cuenta: string }[] } | null
+  entrada: { ficha?: { nombre?: string; nif?: string; naf?: string }; contrato?: { numero?: string; clave?: string; fecha_alta?: string; antiguedad_reconocida?: string | null }; condiciones?: { grupo_cotizacion?: string; categoria?: string; puesto?: string; cuenta_cotizacion?: string; convenio_codigo?: string; jornada?: string; coef_parcial?: string }[] }
+  lineas: (LineaImporte & { orden: number; explicacion: string })[]
+  cuotas: { orden: number; contingencia: string; paga: 'trabajador' | 'empresa'; base: number; tipo_pct: number | null; importe: number; explicacion: string }[]
+}
+
+export async function leerRecibo(id: string): Promise<Recibo> {
+  const [r, l, c] = await Promise.all([
+    base().from('nom_recibo' as never).select('*').eq('id', id).maybeSingle(),
+    base().from('nom_linea' as never).select('orden, codigo, nombre, clase, importe, explicacion').eq('recibo_id', id).order('orden'),
+    base().from('nom_cuota' as never).select('orden, contingencia, paga, base, tipo_pct, importe, explicacion').eq('recibo_id', id).order('orden'),
+  ])
+  const mal = r.error ?? l.error ?? c.error
+  if (mal) throw new Error(`No se ha podido leer el recibo: ${mal.message}`)
+  if (!r.data) throw new Error('Ese recibo ya no está. Vuelve a las nóminas del mes.')
+  return { ...(r.data as unknown as Recibo), lineas: l.data as unknown as Recibo['lineas'], cuotas: c.data as unknown as Recibo['cuotas'] }
+}
+
+/** Calcula (todo el mes o unas personas). El mensaje de error es el que da el servidor. */
+export async function calcular(empresa: string, m: Mes, personas?: string[]): Promise<{ calculados: number; sin_calcular: number }> {
+  const { data, error } = await base().functions.invoke('conta-nomina-calcular', { body: { empresa, anio: m.anio, mes: m.mes, ...(personas ? { personas } : {}) } })
+  if (error) {
+    const contexto = (error as { context?: Response }).context
+    const dicho = contexto ? await contexto.json().then((j: { error?: string }) => j.error, () => undefined) : undefined
+    throw new Error(dicho ?? 'No se han podido calcular las nóminas. No se ha dado nada por bueno: vuelve a intentarlo.')
+  }
+  return data as { calculados: number; sin_calcular: number }
+}
+
+export async function pasarEstado(empresa: string, m: Mes, a: string): Promise<{ ok: boolean; impide?: string[] }> {
+  const { data, error } = await rpc<{ ok: boolean; impide?: string[] }>('nom_mes_estado', { p_company: empresa, p_anio: m.anio, p_mes: m.mes, p_a: a })
+  if (error) throw new Error(error.code === '42501' ? 'No tienes permiso para eso.' : `No se ha podido cambiar: ${error.message}`)
+  return data
+}
+
+export async function leerPorConfirmar(empresa: string, m: Mes): Promise<VistaConfirmar> {
+  const { data, error } = await rpc<VistaConfirmar>('nom_confirmar_ver', { p_company: empresa, p_anio: m.anio, p_mes: m.mes })
+  if (error) throw new Error(error.code === '42501' ? 'No tienes permiso para ver los sueldos de esta empresa.' : `No se han podido leer los datos: ${error.message}`)
+  return data
+}
+
+export async function confirmar(empresa: string, m: Mes, personas: unknown[]): Promise<number> {
+  const { data, error } = await rpc<{ ok: boolean; confirmadas?: number; faltan?: { mensaje: string }[] }>('nom_confirmar', { p_company: empresa, p_anio: m.anio, p_mes: m.mes, p_personas: personas })
+  if (error) throw new Error(error.code === '42501' ? 'No tienes permiso para confirmarlo.' : `No se ha podido guardar: ${error.message}`)
+  if (!data.ok) throw new Error((data.faltan ?? []).map((f) => f.mensaje).join(' ') || 'No se ha podido guardar.')
+  return data.confirmadas ?? 0
+}
+
+export async function guardarActividad(empresa: string, cuenta: string, version: '2009' | '2025', codigo: string, desde?: string): Promise<void> {
+  const { data, error } = await rpc<{ ok: boolean; faltan?: { mensaje: string }[] }>('lab_actividad_guardar', { p_company: empresa, p_cuenta: cuenta, p_version: version, p_codigo: codigo, ...(desde ? { p_desde: desde } : {}) })
+  if (error) throw new Error(error.code === '42501' ? 'No tienes permiso para guardarlo.' : `No se ha podido guardar: ${error.message}`)
+  if (!data.ok) throw new Error((data.faltan ?? []).map((f) => f.mensaje).join(' '))
+}

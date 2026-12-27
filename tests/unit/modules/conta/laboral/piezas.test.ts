@@ -17,7 +17,7 @@ describe('piezas de Laboral', () => {
     expect(totalDePartes([{ id: 'a', texto: 'Trabajan', cantidad: 9, tono: 'ok' }, { id: 'b', texto: 'Empiezan', cantidad: 1, tono: 'sol' }, { id: 'c', texto: 'Baja', cantidad: 2, tono: 'gris' }])).toBe(12)
   })
   it('las pestañas: «Todas las empresas» solo en un despacho', () => {
-    expect(pestanasLaboral(false).map((p) => p.a)).toEqual(['/conta/laboral', '/conta/laboral/vencimientos', '/conta/laboral/alta', '/conta/laboral/importar-historial'])
+    expect(pestanasLaboral(false).map((p) => p.a)).toEqual(['/conta/laboral', '/conta/laboral/nominas', '/conta/laboral/vencimientos', '/conta/laboral/alta', '/conta/laboral/importar-historial'])
     expect(pestanasLaboral(true).map((p) => p.id)).toContain('empresas')
   })
 })

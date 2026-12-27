@@ -6,25 +6,29 @@
 //   · con qué tipo de desempleo cotiza, según la clave del contrato (Orden de cotización de 2026, art. 33.2.a);
 //   · si lleva la cuota de los contratos de menos de 30 días (art. 28).
 //
-// LO QUE ESPERA A OTROS PASOS: el porcentaje de retención (NOM3) es el último de Cegid o el que ha pedido la persona, y se avisa: hasta entonces todos los
+// LO QUE ESPERA A OTROS PASOS: el porcentaje de retención (NOM3) es el que confirma una persona del despacho, mirando el último de Cegid y el pedido, y se avisa: hasta entonces todos los
 // recibos son provisionales y ningún mes se puede aprobar. Bajas y ausencias, NOM5. Finiquitos y pagas aparte, NOM4.
 //
 // LO QUE NO SE PUEDE SABER con los datos de hoy, y por eso no se dice: si trabaja además en una empresa que no lleva este despacho y nadie lo ha apuntado; y desde qué
-// día vale la clave del contrato o la discapacidad, que no llevan fecha: si un contrato se transforma en la misma fila, un mes pasado se recalcularía con la clave nueva.
+// día vale la discapacidad, que no lleva fecha. La clave sí la lleva cuando el contrato se transforma desde Sumied (LAB9b): los meses de antes van con la de
+// entonces y el mes del cambio, si fue a mitad, no se calcula.
 
 import { calcularBruto, contratosDelMes, type FilaCondicion, type FilaContrato, type FilaPactada } from './bruto.ts'
 import type { FilaConcepto } from './conceptos.ts'
-import { leerFormula } from './formulas.ts'
+import type { TablaConvenio } from './convenio.ts'
+import { escribirCentimos, Fraccion, leerFormula } from './formulas.ts'
 import { calcularNeto, type DatosNeto, type Neto } from './neto.ts'
 import { LectorReglas, type Actividad, type Ambito, type EstadoRegla, type FilaRegla } from './reglas.ts'
 
 /** Se guarda en cada recibo. Se cambia cuando el mismo dato pueda dar otro resultado. */
-export const VERSION_MOTOR = 'nom2c-1'
+export const VERSION_MOTOR = 'nom1c-1'
 
 export interface CondicionDelMes extends FilaCondicion {
   /** Solo cifras: 11 en el régimen general; en otro, 15, con el régimen delante. */
   cuenta_cotizacion: string | null
+  /** El suyo; si no lo dice, el de su centro o el de su empresa (_lab_convenio_de). */
   convenio_codigo: string | null
+  categoria: string | null
   bonificaciones: unknown
   ocupacion_at: string | null
   tipo_contratacion: string | null
@@ -40,15 +44,18 @@ export interface EntradaPersona {
     baja: string | null; baja_sin_fecha: boolean
     /** De alta este mes en otra empresa de la misma cuenta, por su documento. */
     en_otra_empresa: boolean } & Record<string, unknown>
-  contrato: (FilaContrato & { numero: string; clave: string | null; antiguedad_solo_trabajado: boolean | null }) | null
+  contrato: (FilaContrato & { numero: string; clave: string | null; antiguedad_solo_trabajado: boolean | null
+    /** Solo si el contrato se transformó a mitad de este mes: desde cuándo vale la clave. */
+    clave_desde?: string | null }) | null
   condiciones: CondicionDelMes[]
   /** sueltas: conceptos de la persona que no cuelgan de ningún contrato. */
   salario: { filas: FilaPactada[]; sueltas: number }
   ausencias: { tipo: string; desde: string; hasta: string; estado: 'solicitada' | 'aprobada'; pagada: boolean | null }[]
   actividad: Actividad[]
-  /** minimo y maximo: los que pone su contrato. */
-  retencion: { cegid: string | null; pedida: string | null; minimo: string | null; maximo: string | null }
-  convenio: { horas_dia: string | null }
+  /** minimo y maximo: los que pone su contrato. confirmada: la que ha dado por buena una persona (nom_confirmar); sin ella no se calcula. */
+  retencion: { cegid: string | null; pedida: string | null; minimo: string | null; maximo: string | null; confirmada?: string | null }
+  /** tablas: las de su convenio y su categoría que rigen algún día del mes. */
+  convenio: { horas_dia: string | null; tablas?: TablaConvenio[] }
   /** Nulo: de ese año no hay ninguno. faltan: lo que no se sabe. */
   festivos: { dias: string[]; faltan: string[] } | null
 }
@@ -157,10 +164,13 @@ function porcentaje(texto: string | null): number | null {
   return /^\d{1,3}(\.\d+)?$/.test(t) ? Number(t) : null
 }
 
-/** El mayor de los que haya. Se comparan como números y se devuelve tal como venía. */
-function retencionDe(r: EntradaPersona['retencion']): string | null {
-  const hay = [r.cegid, r.pedida].filter((x): x is string => x !== null)
-  return hay.length ? hay.reduce((a, b) => (Number(b) > Number(a) ? b : a)) : null
+/** El salario mínimo se mira por el año entero y en proporción a la jornada. No para la nómina: se avisa. Con un lector aparte, que esto no es una regla con la que se haya calculado. */
+function porDebajoDelMinimo(anual: number, coeficiente: string, marco: Marco): string | null {
+  const minimo = new LectorReglas(marco.reglas, marco.ultimo).centimos('salario_minimo_anio')
+  if (minimo === null) return 'No está el salario mínimo de este año: no se ha podido comprobar que cobra al menos eso.'
+  const suyo = Fraccion.centimos(minimo).por(Fraccion.leer(coeficiente)).aCentimos()
+  // Un céntimo al mes es del redondeo.
+  return anual + 12 < suyo ? `Cobra ${escribirCentimos(anual)} € al año y el salario mínimo${coeficiente === '1' ? '' : ', por su jornada,'} es de ${escribirCentimos(suyo)} €.` : null
 }
 
 /** Los conceptos que entran: los de sus líneas y los que nombran sus fórmulas. */
@@ -235,6 +245,7 @@ function calcularRecibo(e: EntradaPersona, marco: Marco): Resultado {
   if (actual.tipo_contratacion === 'otra') avisos.push('El tipo de contratación es «otra»: hay que comprobar cómo cotiza.')
   const contrato: Desempleo | null = clase === 'indefinido' || clase === 'temporal' || clase === 'alternancia' ? clase : null
   if (!contrato) motivos.push(clase)
+  if (k.clave_desde) motivos.push(`Su contrato cambió el ${enEspanol(k.clave_desde)}: este mes cotiza en dos tramos y aún no se calcula.`)
   if (k.clave && CON_AYUDA.includes(k.clave)) avisos.push(`El contrato ${k.clave} suele llevar una bonificación y no hay ninguna apuntada.`)
   if (k.clave?.startsWith('3')) avisos.push('Es fijo discontinuo y Sumied no sabe qué días se le ha llamado: aquí va como si hubiera trabajado todos.')
   const parcial = condiciones.some((c) => c.jornada === 'parcial')
@@ -258,11 +269,11 @@ function calcularRecibo(e: EntradaPersona, marco: Marco): Resultado {
 
   // ── Del contrato al bruto ──
   const b = calcularBruto({
-    anio: marco.anio, mes: marco.mes, contrato: k, condiciones: e.condiciones, salario: e.salario.filas, conceptos: marco.conceptos, ausencias, horasDia: e.convenio.horas_dia, festivos: e.festivos?.dias ?? null,
+    anio: marco.anio, mes: marco.mes, contrato: k, condiciones: e.condiciones, salario: e.salario.filas, conceptos: marco.conceptos, ausencias, tablas: e.convenio.tablas, horasDia: e.convenio.horas_dia, festivos: e.festivos?.dias ?? null,
   })
   if (!b.ok) motivos.push(...b.faltan)
-  const irpf = retencionDe(e.retencion)
-  if (irpf === null) motivos.push('Falta el porcentaje de retención de IRPF.')
+  const irpf = e.retencion.confirmada ?? null
+  if (irpf === null) motivos.push(e.retencion.cegid === null && e.retencion.pedida === null ? 'Falta el porcentaje de retención de IRPF.' : 'Falta que alguien confirme su retención de IRPF.')
   if (!b.ok || !contrato || irpf === null) return no(motivos)
   if (b.bruto.datos.parcial && e.festivos?.faltan.length) avisos.push(`Para las horas del mes faltan los festivos: ${e.festivos.faltan.join(' y ')}.`)
 
@@ -275,11 +286,14 @@ function calcularRecibo(e: EntradaPersona, marco: Marco): Resultado {
   const n = calcularNeto(b.bruto.calculo, new LectorReglas(marco.reglas, marco.ultimo), datos)
   if (!n.ok) motivos.push(...n.faltan)
   if (!n.ok || motivos.length) return no(motivos)
-  avisos.push(`La retención es del ${irpf.replace('.', ',')} %, ${irpf === e.retencion.pedida && irpf !== e.retencion.cegid ? 'la que ha pedido' : 'la última de Cegid'}: Sumied aún no la calcula.`)
-  const { minimo, maximo } = e.retencion
+  avisos.push(`La retención es del ${irpf.replace('.', ',')} %, la confirmada: Sumied aún no la calcula.`)
+  const { minimo, maximo, pedida } = e.retencion
+  if (pedida !== null && Number(irpf) < Number(pedida)) avisos.push(`Ha pedido que le retengan el ${pedida.replace('.', ',')} % y la confirmada es menor.`)
   if (minimo !== null && Number(irpf) < Number(minimo)) avisos.push(`Su contrato pide retener al menos el ${minimo.replace('.', ',')} %.`)
   if (maximo !== null && Number(irpf) > Number(maximo)) avisos.push(`Su contrato pide retener como mucho el ${maximo.replace('.', ',')} %.`)
-  if (k.antiguedad_solo_trabajado && b.bruto.calculo.lineas.some((l) => /\bantiguedad\b/.test(l.concepto.formula ?? ''))) avisos.push('Su antigüedad cuenta solo los días trabajados y aquí va desde el alta.')
+  const minimoLegal = porDebajoDelMinimo(b.bruto.anual, b.bruto.datos.parcial?.coeficiente ?? '1', marco)
+  if (minimoLegal) avisos.push(minimoLegal)
+  if (k.antiguedad_solo_trabajado && b.bruto.calculo.lineas.some((l) => [l.codigo, l.concepto.padre].includes('antiguedad') || /\bantiguedad\b/.test(l.concepto.formula ?? ''))) avisos.push('Su antigüedad cuenta solo los días trabajados y aquí va desde el alta.')
   return {
     ok: true, neto: n.neto, dias: b.bruto.datos.dias, tramos: b.bruto.tramos, avisos: [...new Set([...avisos, ...b.bruto.avisos, ...n.neto.avisos])],
     lineas: b.bruto.calculo.lineas.map((l) => ({ codigo: l.codigo, nombre: l.nombre, clase: l.concepto.clase, centimos: l.centimos, cuenta: l.cuenta, cra: l.concepto.cra, cuenta_contable: l.concepto.cuenta })),
