@@ -65,6 +65,16 @@ do $$ begin
   perform pg_temp.persona(14, 'c1', '402', '2026-09-01', '2027-02-10');            -- ficha apagada: no sale
   update public.employees set active = false where id = pg_temp.i('114');
   perform pg_temp.persona(15, 'c2', '402', '2026-11-01', '2027-02-15');            -- otra empresa
+  perform pg_temp.persona(16, 'c1', '410', '2026-09-01', '2027-01-15');            -- dos abiertos: el acabado no se pierde
+  perform pg_temp.persona(16, 'c1', '100', '2027-01-20', null, null, 'cegid', '2');
+  perform pg_temp.persona(17, 'c1', '402', '2026-12-01', null);                    -- previsible sin fin: 90 días
+  update public.lab_contrato set motivo_temporal = 'previsible' where id = pg_temp.i('1701');
+  perform pg_temp.persona(18, 'c1', '402', '2026-01-01', '2026-10-31');            -- anteriores solapados: no suman doble
+  perform pg_temp.persona(18, 'c1', '402', '2026-01-01', '2026-10-31', null, 'cegid', '2');
+  update public.lab_contrato set fecha_baja = '2026-10-31' where employee_id = pg_temp.i('118');
+  perform pg_temp.persona(18, 'c1', '402', '2026-11-01', null, null, 'cegid', '3');
+  perform pg_temp.persona(19, 'c1', '410', '2026-09-01', '2027-01-20');            -- baja prevista ya pasada y ficha activa
+  update public.employees set end_date = '2027-01-20' where id = pg_temp.i('119');
 end $$;
 create function pg_temp.como(p_user text, p_sql text) returns jsonb language plpgsql as $$
 declare r jsonb;
@@ -113,7 +123,11 @@ begin
   perform pg_temp.igual('prueba a más de 15 días', pg_temp.de(r, 10), '-');
   perform pg_temp.igual('alta incompleta', pg_temp.de(r, 11), 'alta_incompleta 2027-02-05');
   perform pg_temp.igual('de Cegid no', pg_temp.de(r, 12), '-');
-  perform pg_temp.igual('baja en la ficha', pg_temp.de(r, 13), '-');
+  perform pg_temp.igual('baja prevista: sale y se dice', pg_temp.de(r, 13) || ' · ' || (select f -> 'detalle' ->> 'baja_prevista' from jsonb_array_elements(r -> 'filas') f where f ->> 'employee_id' = pg_temp.i('113')::text), 'fin_contrato 2027-02-10 · 2027-02-10');
+  perform pg_temp.igual('dos abiertos', pg_temp.de(r, 16), 'terminado 2027-01-15');
+  perform pg_temp.igual('previsible sin fin', pg_temp.de(r, 17), 'duracion_maxima 2027-02-28');
+  perform pg_temp.igual('solapados no suman doble', pg_temp.de(r, 18), '-');
+  perform pg_temp.igual('baja pasada con ficha activa', pg_temp.de(r, 19), 'terminado 2027-01-20');
   perform pg_temp.igual('ficha apagada', pg_temp.de(r, 14), '-');
   perform pg_temp.igual('otra empresa, el administrador sí', pg_temp.de(r, 15), 'fin_contrato 2027-02-15');
   perform pg_temp.igual('lo pasado, arriba', r #>> '{filas,0,clase}', 'terminado');
@@ -142,6 +156,7 @@ begin
   perform pg_temp.falla('e3', format('select public.lab_vencimiento_marcar(%L, %L)', v_clave, '2027-01-31'), 'NO_AUTORIZADO');
   perform pg_temp.falla('e2', format('select public.lab_vencimiento_marcar(%L, %L)', 'fin_contrato:' || pg_temp.i('1501'), '2027-02-15'), 'NO_AUTORIZADO');
   perform pg_temp.falla('e1', 'select public.lab_vencimiento_marcar(''otra:cosa'', date ''2027-01-31'')', 'DATOS_MAL_FORMADOS');
+  perform pg_temp.falla('e1', format('select public.lab_vencimiento_marcar(%L, %L)', v_clave, '2027-01-01'), 'VENCIMIENTO_CAMBIADO');
   perform pg_temp.como('e2', format('select public.lab_vencimiento_marcar(%L, %L, %L)', v_clave, '2027-01-31', 'Llamado el cliente'));
   r := pg_temp.lista('e1');
   perform pg_temp.igual('visto: baja al final', r -> 'filas' -> -1 ->> 'clave', v_clave);
