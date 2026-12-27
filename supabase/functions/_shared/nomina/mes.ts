@@ -269,7 +269,7 @@ function calcularRecibo(e: EntradaPersona, marco: Marco): Resultado {
 
   // ── Del contrato al bruto ──
   const b = calcularBruto({
-    anio: marco.anio, mes: marco.mes, contrato: k, condiciones: e.condiciones, salario: e.salario.filas, conceptos: marco.conceptos, ausencias, tablas: e.convenio.tablas ?? [], horasDia: e.convenio.horas_dia, festivos: e.festivos?.dias ?? null,
+    anio: marco.anio, mes: marco.mes, contrato: k, condiciones: e.condiciones, salario: e.salario.filas, conceptos: marco.conceptos, ausencias, tablas: e.convenio.tablas, horasDia: e.convenio.horas_dia, festivos: e.festivos?.dias ?? null,
   })
   if (!b.ok) motivos.push(...b.faltan)
   const irpf = e.retencion.confirmada ?? null

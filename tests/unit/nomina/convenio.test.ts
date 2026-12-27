@@ -67,6 +67,21 @@ describe('sin salario pactado, lo de la tabla', () => {
     expect(lineas(b)).toEqual({ 1: 120000, prorrata_pagas: 20000 })
     expect(b.anual).toBe(1680000)
   })
+  it('por años con una paga de quince días, también suma el año', () => {
+    // 16.200 entre 13,5 mensualidades: 1.200. La media paga, 600.
+    const b = bruto({ tablas: [tabla({ importes: [importe('1', 16200, { unidad: 'anio' })], pagas: [paga('A'), paga('B', { dias: 15 })] })] })
+    expect(lineas(b)).toEqual({ 1: 120000, prorrata_pagas: 15000 })
+    expect(b.anual).toBe(1620000)
+  })
+  it('por días con un grupo de cotización que va por meses, no se calcula', () =>
+    expect(faltan({ tablas: [POR_DIAS], condiciones: [condicion({ pagas_anuales: 15 })] })).toEqual([expect.stringContaining('por días y su grupo de cotización es el 5')]))
+  it('lo que vale cada paga no es una mensualidad: no se calcula', () =>
+    expect(faltan({ tablas: [tabla({ importes: [importe('1', 1200), importe('013', 1200, { unidad: 'paga', nombre: 'Paga extra' })] })] })).toEqual([expect.stringContaining('lo que vale cada paga («Paga extra»)')]))
+  it('un importe vacío no es un cero', () => expect(faltan({ tablas: [tabla({ importes: [importe('1', 1200), { ...importe('704', 0), importe: null }] })] })).toEqual([expect.stringContaining('falta el importe de «704»')]))
+  it('la de Cegid sin comprobar se dice, y sin fecha no vale', () => {
+    expect(bruto({ tablas: [tabla({ origen: 'cegid', antiguedad: null })] }).avisos).toEqual([VACACIONES, expect.stringContaining('la tabla que trajo Cegid, del 01/01/2025'), expect.stringContaining('no dice si hay antigüedad')])
+    expect(faltan({ tablas: [tabla({ desde_supuesto: true })] })).toEqual([expect.stringContaining('no dice desde cuándo vale')])
+  })
   it('por horas aún no se calcula, y lo dice', () => expect(faltan({ tablas: [tabla({ importes: [importe('1', 9, { unidad: 'hora' })] })] })).toEqual([expect.stringContaining('paga por horas')]))
   it('lo que tenga puesto la persona manda sobre lo mismo de la tabla', () => {
     const b = bruto({ salario: [pactado(250, { concepto_codigo: 'plus_convenio', periodicidad: 'mes' })] })
@@ -74,7 +89,23 @@ describe('sin salario pactado, lo de la tabla', () => {
   })
 })
 
+describe('lo que se guardó «del convenio» en la persona es una copia', () => {
+  const copia = (valor: number, concepto_codigo = 'salario_base') => pactado(valor, { concepto_codigo, periodicidad: 'mes', origen: 'convenio' })
+  it('manda la tabla, y se dice si no son iguales', () => {
+    const b = bruto({ salario: [copia(1000), copia(190, 'plus_convenio')] })
+    expect(lineas(b)).toEqual({ 1: 120000, 704: 19000, prorrata_pagas: 20000 })
+    expect(b.avisos).toEqual(['Tenía guardado del convenio 1.000,00 € de «salario base» y su tabla dice 1.200,00 €: va lo de la tabla.', VACACIONES])
+  })
+  it('sin tabla, como siempre', () => {
+    const b = bruto({ salario: [copia(1000)], tablas: [] })
+    expect(lineas(b).salario_base).toBe(100000)
+    expect(b.avisos).toEqual([expect.stringContaining('no dice de qué año es')])
+  })
+})
+
 describe('las pagas', () => {
+  it('con doce en el contrato y algo pactado por paga, no se sabe cuántas veces', () =>
+    expect(faltan({ condiciones: [condicion({ pagas_anuales: 12 })], salario: [pactado(100, { concepto_codigo: 'plus_convenio' })] })).toEqual([expect.stringContaining('algo pactado «por paga»')]))
   it('si el contrato dice otras, no se calcula', () => expect(faltan({ condiciones: [condicion({ pagas_anuales: 15 })] })).toEqual(['Su contrato dice 15 pagas y su convenio, 14.']))
   it('«12» en el contrato es que van repartidas', () => expect(lineas(bruto({ condiciones: [condicion({ pagas_anuales: 12, pagas_prorrateadas: null })] })).prorrata_pagas).toBe(20000))
   it('si no lo dice el contrato, lo dice el convenio; y si no, falta', () => {
@@ -114,6 +145,7 @@ describe('la antigüedad', () => {
     const tablas = [tabla({ importes: [importe('1', 1200)], antiguedad: { tipo: 'porcentaje', tramos: [{ anios: 2, valor: 5 }], cuenta: 'mes' } })]
     expect(lineas(bruto({ tablas }))).toEqual({ 1: 120000, antiguedad: 6000, prorrata_pagas: 21000 })
   })
+  it('si la hay y la tabla no dice cuánto, no se calcula', () => expect(faltan({ tablas: [tabla({ antiguedad: veces })] })).toEqual([expect.stringContaining('falta cuánto es para su categoría')]))
   it('con importe y sin regla, no se calcula', () => expect(faltan(conBienio(null))).toEqual([expect.stringContaining('no dice cada cuántos años')]))
 })
 
@@ -124,6 +156,10 @@ describe('una tabla nueva a mitad de mes', () => {
     expect(b.tramos.map((t) => t.dias)).toEqual([14, 16])
     expect(lineas(b)[1]).toBe(136000)
     expect(b.anual).toBe(2100000)
+  })
+  it('un convenio nuevo con los mismos importes también abre tramo', () => {
+    const condiciones = [condicion(), condicion({ vigente_desde: '2026-03-16', convenio_codigo: '901', pagas_anuales: 14 })]
+    expect(bruto({ condiciones, tablas: [tabla(), tabla({ codigo: '901' })] }).tramos).toHaveLength(2)
   })
   it('si la anterior caducó y no hay otra, se dice', () =>
     expect(faltan({ tablas: [tabla({ hasta: '2025-12-31' })] })).toEqual(['Falta el salario pactado del 01/03/2026. Su convenio (900) no tiene tabla en vigor el 01/03/2026.']))
@@ -157,8 +193,12 @@ describe('con salario pactado, manda lo pactado y se mira la tabla', () => {
   })
   it('sin categoría no se puede comprobar, y se dice', () =>
     expect(bruto({ condiciones: [condicion({ categoria: null })], salario: [pactado(1500)] }).avisos).toEqual([expect.stringContaining('No se ha podido comprobar que cobra al menos lo de su convenio: Falta su categoría')]))
-  it('si su convenio no está en Sumied, no se dice nada: es lo de siempre', () => {
-    expect(bruto({ tablas: [], salario: [pactado(1000)] }).avisos).toEqual([])
-    expect(bruto({ condiciones: [condicion({ convenio_codigo: '7' })], salario: [pactado(1000)] }).avisos).toEqual([])
+  it('sin convenio, o sin tabla que rija, tampoco', () => {
+    expect(bruto({ tablas: [], salario: [pactado(1000)] }).avisos).toEqual([expect.stringContaining('Su convenio (900) no tiene ninguna tabla en vigor')])
+    expect(bruto({ condiciones: [condicion({ convenio_codigo: null })], salario: [pactado(1000)] }).avisos).toEqual([expect.stringContaining('No se sabe su convenio')])
   })
+  it('un plus pactado por debajo del de la tabla, con el sueldo de la tabla, se avisa', () =>
+    expect(bruto({ salario: [pactado(10, { concepto_codigo: 'plus_convenio', periodicidad: 'mes' })] }).avisos).toEqual([expect.stringContaining('faltan 1.970,00 €')]))
+  it('si lo pactado se acaba, no cae a la tabla sin decirlo', () =>
+    expect(faltan({ salario: [pactado(2000, { vigente_hasta: '2026-03-15' })] })).toEqual(['Falta el salario pactado del 16/03/2026: el que tenía acabó el 15/03/2026.']))
 })

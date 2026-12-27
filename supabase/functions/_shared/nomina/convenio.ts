@@ -5,9 +5,11 @@
 
 import { DatoMalo, Fraccion } from './formulas.ts'
 
-/** mes y paga: por cada mensualidad. dia: por cada día natural. anio: el año entero, con sus pagas dentro. hora: aún no se calcula. */
+/** mes: por cada mensualidad. dia: por cada día natural. anio: el año entero, con sus pagas dentro. hora, y paga (lo que vale cada paga extra, no el mes): aún no se calculan. */
 export type UnidadConvenio = 'mes' | 'dia' | 'hora' | 'anio' | 'paga'
-export interface ImporteConvenio { concepto: string; nombre: string | null; importe: number | string; unidad: UnidadConvenio
+export interface ImporteConvenio { concepto: string; nombre: string | null
+  /** Nulo: la tabla nombra el concepto y no dice cuánto. */
+  importe: number | string | null; unidad: UnidadConvenio
   /** Cuántos meses al año se cobra: el plus de hostelería de Madrid, once. */
   meses: number }
 export interface PagaConvenio { nombre: string
@@ -35,9 +37,13 @@ export interface TablaConvenio {
   importes: ImporteConvenio[]
   pagas: PagaConvenio[]
   antiguedad: AntiguedadConvenio | null
+  /** cegid: la trajo el volcado y nadie la ha contrastado. */
+  origen?: 'cegid' | 'boletin' | 'mano'
+  /** Cegid no decía desde cuándo vale: la fecha es supuesta y con ella no se paga a nadie. */
+  desde_supuesto?: boolean
 }
 /** Lo que sale de la tabla, con la forma de lo que se guarda en la persona. */
-export interface FilaDeTabla { concepto_codigo: string; importe: string; periodicidad: 'mes' | 'paga'; origen: 'convenio'; vigente_desde: string; vigente_hasta: null; lote_id: null
+export interface FilaDeTabla { concepto_codigo: string; importe: string; periodicidad: 'mes'; origen: 'convenio'; vigente_desde: string; vigente_hasta: null; lote_id: null
   tabla: TablaConvenio; unidad: UnidadConvenio; meses: number }
 
 const enEspanol = (f: string): string => f.split('-').reverse().join('/')
@@ -53,6 +59,7 @@ export function tablaDelDia(tablas: readonly TablaConvenio[], codigo: string | n
   if (!delDia.length) return { falta: `Su convenio (${codigo}) no tiene tabla en vigor el ${enEspanol(dia)}.` }
   if (!categoria) return { falta: 'Falta su categoría: sin ella no se sabe qué le toca por convenio.' }
   const tabla = delDia.find((t) => t.categoria === categoria)
+  if (tabla?.desde_supuesto) return { falta: `La tabla de su convenio (${codigo}) vino de Cegid y no dice desde cuándo vale: hay que ponerle fecha.` }
   if (!tabla?.importes.length) return { falta: `Su categoría (${categoria}) no está en la tabla de su convenio.` }
   return { tabla }
 }
@@ -61,32 +68,35 @@ export function tablaDelDia(tablas: readonly TablaConvenio[], codigo: string | n
 export function filasDeTabla(tabla: TablaConvenio, dia: string, anios: (fecha: string) => number, raiz: (codigo: string) => string | null): FilaDeTabla[] {
   const filas: FilaDeTabla[] = []
   const fila = (i: ImporteConvenio, importe: string): FilaDeTabla => ({
-    concepto_codigo: i.concepto, importe, periodicidad: i.unidad === 'paga' ? 'paga' : 'mes', origen: 'convenio', vigente_desde: tabla.desde, vigente_hasta: null, lote_id: null, tabla, unidad: i.unidad, meses: i.meses,
+    concepto_codigo: i.concepto, importe, periodicidad: 'mes', origen: 'convenio', vigente_desde: tabla.desde, vigente_hasta: null, lote_id: null, tabla, unidad: i.unidad, meses: i.meses,
   })
   const regla = tabla.antiguedad, base = tabla.importes.find((i) => raiz(i.concepto) === 'salario_base')
   const primero = `${dia.slice(0, 8)}01`, siguiente = new Date(Date.UTC(Number(dia.slice(0, 4)), Number(dia.slice(5, 7)), 0)).toISOString().slice(0, 10)
   const cuando = regla?.cuenta === 'mes_siguiente' ? primero : regla?.cuenta === 'mes' ? siguiente : dia
   const tramo = regla && regla.tipo !== 'no' ? [...regla.tramos].sort((a, b) => a.anios - b.anios).filter((t) => t.anios <= anios(cuando)).at(-1) : undefined
+  if (regla?.tipo === 'veces' && !tabla.importes.some((i) => raiz(i.concepto) === 'antiguedad')) throw new DatoMalo('Su convenio paga antigüedad y en la tabla falta cuánto es para su categoría.')
   for (const i of tabla.importes) {
+    if (i.importe === null) throw new DatoMalo(`En la tabla de su convenio falta el importe de «${i.nombre ?? i.concepto}».`)
+    if (i.unidad === 'hora') throw new DatoMalo('Su convenio paga por horas: aún no se busca solo en la tabla.')
+    if (i.unidad === 'paga') throw new DatoMalo(`La tabla de su convenio dice lo que vale cada paga («${i.nombre ?? i.concepto}»): aún no se busca solo en ella.`)
     if (raiz(i.concepto) !== 'antiguedad') { filas.push(fila(i, String(i.importe))); continue }
     if (!regla) throw new DatoMalo('La tabla de su convenio lleva antigüedad y no dice cada cuántos años.')
     if (tramo && regla.tipo === 'veces') filas.push(fila(i, texto(Fraccion.leer(i.importe).por(Fraccion.leer(tramo.valor)))))
   }
-  if (tramo && base && regla?.tipo === 'porcentaje') {
+  if (tramo && base && base.importe !== null && regla?.tipo === 'porcentaje') {
     filas.push(fila({ ...base, concepto: 'antiguedad', nombre: null }, texto(Fraccion.centimos(Fraccion.leer(base.importe).por(Fraccion.leer(tramo.valor)).entre(Fraccion.de(100n)).aCentimos()))))
   }
   return filas
 }
 
-/** Cuántas de sus pagas llevan el concepto. */
-const enCuantas = (f: FilaDeTabla, entra: (paga: PagaConvenio) => boolean): number => f.tabla.pagas.filter(entra).length
+/** Cuántas mensualidades hay en el año, contando las pagas que llevan el concepto. */
+const mensualidades = (f: FilaDeTabla, entra: (paga: PagaConvenio) => boolean): Fraccion => Fraccion.de(BigInt(360 + f.tabla.pagas.filter(entra).reduce((s, p) => s + p.dias, 0))).entre(Fraccion.de(30n))
 
 /** Lo que vale en un mes entero de tantos días, a jornada completa. */
 export function alMes(f: FilaDeTabla, diasMes: number, entra: (paga: PagaConvenio) => boolean): Fraccion {
   const importe = Fraccion.leer(f.importe)
   if (f.unidad === 'dia') return importe.por(Fraccion.de(BigInt(diasMes)))
-  if (f.unidad === 'anio') return importe.entre(Fraccion.de(BigInt(12 + enCuantas(f, entra))))
-  if (f.unidad === 'hora') throw new DatoMalo('Su convenio paga por horas: aún no se busca solo en la tabla.')
+  if (f.unidad === 'anio') return importe.entre(mensualidades(f, entra))
   return importe
 }
 /** Lo que pone en una paga, a jornada completa. Una mensualidad son 30 días. */

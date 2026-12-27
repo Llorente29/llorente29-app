@@ -147,17 +147,28 @@ function calcular(d: DatosBruto): ResultadoBruto {
     if (!condicion) return no(`Faltan las condiciones del contrato del ${enEspanol(dia)}.`)
     const suyo = [...porCodigo.values()].map((f) => queRige(f, dia)).filter((f): f is FilaPactada => f !== null)
     let salario: Fila[] = suyo
-    if (!suyo.some((p) => raiz(codigoDe(p)) === 'salario_base')) {
+    const base = suyo.find((p) => raiz(codigoDe(p)) === 'salario_base')
+    if (base?.origen !== 'pactado') {
       const t = tablaDelDia(d.tablas ?? [], condicion.convenio_codigo ?? null, condicion.categoria ?? null, dia)
-      // Lo que tenga puesto la persona manda sobre lo mismo de la tabla.
-      const tiene = new Set(suyo.map((p) => raiz(codigoDe(p)) ?? codigoDe(p)))
-      if ('tabla' in t) salario = [...suyo, ...filasDeTabla(t.tabla, dia, (f) => aniosEn(antiguedadDesde, f), raiz).filter((p) => !tiene.has(raiz(p.concepto_codigo) ?? p.concepto_codigo))]
-      else if (!suyo.length) return no(`Falta el salario pactado del ${enEspanol(dia)}. ${t.falta}`)
+      const que = (p: FilaPactada): string => raiz(codigoDe(p)) ?? codigoDe(p)
+      // Si tuvo un sueldo pactado y se acabó, no se le baja a la tabla sin que nadie lo diga.
+      const acabado = !base && d.salario.find((p) => p.origen === 'pactado' && raiz(codigoDe(p)) === 'salario_base' && p.vigente_desde <= dia)
+      if (acabado) { if (!suyo.length) return no(`Falta el salario pactado del ${enEspanol(dia)}: el que tenía acabó${acabado.vigente_hasta ? ` el ${enEspanol(acabado.vigente_hasta)}` : ''}.`) }
+      else if ('tabla' in t) {
+        const tabla = filasDeTabla(t.tabla, dia, (f) => aniosEn(antiguedadDesde, f), raiz), enTabla = new Set(tabla.map(que))
+        // Lo pactado con la persona manda sobre lo mismo de la tabla. Lo que se le guardó «del convenio» es una copia sin fecha: manda la tabla.
+        const suyas = suyo.filter((p) => p.origen === 'pactado' || !enTabla.has(que(p))), tiene = new Set(suyas.map(que))
+        for (const p of suyo) {
+          const suya = tabla.find((x) => que(x) === que(p))
+          if (p.origen === 'convenio' && suya && Fraccion.leer(p.importe).comparar(Fraccion.leer(suya.importe)) !== 0) avisos.push(`Tenía guardado del convenio ${escribirCentimos(enCentimos(Fraccion.leer(p.importe)))} € de «${conceptos.get(codigoDe(p))?.nombre ?? p.concepto_codigo}» y su tabla dice ${escribirCentimos(enCentimos(Fraccion.leer(suya.importe)))} €: va lo de la tabla.`)
+        }
+        salario = [...suyas, ...tabla.filter((p) => !tiene.has(que(p)))]
+      } else if (!suyo.length) return no(`Falta el salario pactado del ${enEspanol(dia)}. ${t.falta}`)
     }
     const antiguedad = aniosEn(antiguedadDesde, dia)
     const c = condicion
     const clave = JSON.stringify([c.grupo_cotizacion, c.jornada, c.jornada === 'parcial' ? c.coef_parcial : null, c.jornada === 'parcial' ? c.horas_semana : null, c.pagas_anuales, c.pagas_prorrateadas,
-      cuentaAntiguedad ? antiguedad : null, ...salario.map((s) => [codigoDe(s), String(s.importe), s.periodicidad, s.origen, ...(esDeTabla(s) ? [s.unidad, s.tabla.desde] : [])])])
+      cuentaAntiguedad ? antiguedad : null, ...salario.map((s) => [codigoDe(s), String(s.importe), s.periodicidad, s.origen, ...(esDeTabla(s) ? [s.unidad, s.tabla.codigo, s.tabla.desde] : [])])])
     const ya = tramos.at(-1), laborable = esLaborable(dia) ? 1 : 0
     if (ya?.clave === clave) { ya.hasta = dia; ya.naturales++; ya.laborables += laborable } else tramos.push({ clave, condicion, salario, antiguedad, desde: dia, hasta: dia, naturales: 1, laborables: laborable })
   }
@@ -180,6 +191,8 @@ function calcular(d: DatosBruto): ResultadoBruto {
     const sueldos = t.salario.filter((p) => raiz(codigoDe(p)) === 'salario_base')
     if (!sueldos.length && t.salario.every((p) => conceptos.has(codigoDe(p)))) faltan.push(`Falta el sueldo base desde el ${enEspanol(t.desde)}: solo hay otros conceptos.`)
     if (sueldos.length > 1) faltan.push(`Hay dos sueldos base el ${enEspanol(t.desde)}: sobra uno.`)
+    // El mes de los grupos 1 a 7 es de treinta días todo el año: un sueldo por días saldría a 360.
+    if (grupo <= 7 && sueldos.some((p) => esDeTabla(p) && p.unidad === 'dia')) faltan.push(`Su convenio paga a su categoría por días y su grupo de cotización es el ${grupo}, que va por meses: uno de los dos no es.`)
     if (sueldos.some((p) => Fraccion.leer(p.importe).n === 0n && conceptos.get(codigoDe(p))?.formula === null)) faltan.push('El sueldo base está a cero.')
     for (const p of t.salario) {
       const c = conceptos.get(codigoDe(p))
@@ -206,6 +219,8 @@ function calcular(d: DatosBruto): ResultadoBruto {
 
   for (const t of tramos) {
     const tabla = t.salario.find(esDeTabla)?.tabla
+    if (tabla?.origen === 'cegid') avisos.push(`Su sueldo sale de la tabla que trajo Cegid, del ${enEspanol(tabla.desde)}: nadie la ha comprobado con el boletín.`)
+    if (tabla && !tabla.antiguedad) avisos.push('La tabla de su convenio no dice si hay antigüedad: aquí no la lleva.')
     if (tabla?.grupo && tabla.grupo !== grupo) avisos.push(`Su categoría va en el grupo de cotización ${tabla.grupo} y su contrato dice el ${grupo}.`)
   }
   const subenAnios = new Set(tramos.map((t) => t.salario.find((p) => esDeTabla(p) && raiz(codigoDe(p)) === 'antiguedad')?.importe))
@@ -252,7 +267,10 @@ function calcular(d: DatosBruto): ResultadoBruto {
     // Con el sueldo de la tabla, las pagas son las del convenio. «12» en el contrato quiere decir que las cobra repartidas.
     const delConvenio = t.salario.find((p): p is Fila & FilaDeTabla => esDeTabla(p) && raiz(codigoDe(p)) === 'salario_base')?.tabla.pagas ?? []
     if (delConvenio.length) {
-      if (pagas === 12) prorratea = true
+      if (pagas === 12) {
+        prorratea = true
+        if (t.salario.some((p) => p.periodicidad === 'paga')) faltan.push(`Su contrato dice 12 pagas, su convenio ${12 + delConvenio.length}, y tiene algo pactado «por paga»: no se sabe cuántas veces se cobra.`)
+      }
       else if (pagas !== null && pagas !== 12 + delConvenio.length) faltan.push(`Su contrato dice ${pagas} pagas y su convenio, ${12 + delConvenio.length}.`)
       pagas = 12 + delConvenio.length
       if (prorratea === null && delConvenio.every((q) => q.prorratea === delConvenio[0].prorratea)) prorratea = delConvenio[0].prorratea
@@ -358,9 +376,9 @@ function calcular(d: DatosBruto): ResultadoBruto {
 
 /** Quien tiene su sueldo pactado no puede cobrar al año menos que la tabla. Se compara el año entero, porque las pagas se pueden pactar de otra manera. */
 function comprobarConvenio(d: DatosBruto, t: Regla, anual: number, raiz: (codigo: string) => string | null, avisos: string[]): void {
-  const codigo = t.condicion.convenio_codigo ?? null
-  // Lo que el volcado puso en la persona ya avisa por su cuenta.
-  if (!d.tablas?.some((x) => x.codigo === codigo) || t.salario.some((p) => raiz(codigoDe(p)) === 'salario_base' && p.origen === 'convenio')) return
+  // Sin `tablas` no se han buscado. Si todo sale de la tabla, no hay con qué comparar. Lo que el volcado puso en la persona ya avisa por su cuenta.
+  if (!d.tablas || t.salario.every(esDeTabla) || t.salario.some((p) => raiz(codigoDe(p)) === 'salario_base' && p.origen === 'convenio' && !esDeTabla(p))) return
+  if (!t.condicion.convenio_codigo) { avisos.push('No se sabe su convenio: no se ha podido comprobar que cobra al menos lo que dice.'); return }
   const suya = { ...t.condicion, vigente_desde: fechaDe(d.anio, d.mes, 1), pagas_anuales: null, pagas_prorrateadas: true }
   const r = calcularBruto({ ...d, salario: [], condiciones: [suya] })
   if (!r.ok) avisos.push(`No se ha podido comprobar que cobra al menos lo de su convenio: ${r.faltan.join(' ').replace(/^Falta el salario pactado del \S+ /, '')}`)

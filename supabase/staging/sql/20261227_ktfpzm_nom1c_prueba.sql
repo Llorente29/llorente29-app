@@ -135,11 +135,16 @@ begin
   delete from public.lab_convenio_tabla where account_id = pg_temp.i('f0') and categoria = '20';
   perform pg_temp.igual('2 · borra', (select count(*)::text from public.lab_convenio_vigente where account_id = pg_temp.i('f0')), '2');
   insert into public.lab_convenio (account_id, codigo, nombre, datos) values (pg_temp.i('b0'), '7', 'SIN FECHA', '{"Nombre": "SIN FECHA"}');
-  perform pg_temp.igual('2 · sin fecha, con su duda', (select concat_ws(' ', v.desde = date_trunc('year', now() at time zone 'Europe/Madrid')::date, cardinality(v.dudas)) from public.lab_convenio_version v where v.account_id = pg_temp.i('b0')), 't 1');
+  perform pg_temp.igual('2 · sin fecha, con su duda', (select concat_ws(' ', v.desde = date_trunc('year', now() at time zone 'Europe/Madrid')::date, v.desde_supuesto, cardinality(v.dudas)) from public.lab_convenio_version v where v.account_id = pg_temp.i('b0')), 't t 1');
+  update public.lab_convenio set datos = datos || '{"Fecha revisión": "01/03/2025"}' where account_id = pg_temp.i('b0');
+  update public.lab_convenio set datos = datos - 'Fecha revisión' where account_id = pg_temp.i('b0');
+  perform pg_temp.igual('2 · si pierde la fecha, la última que tuvo la de Cegid', (select string_agg(concat_ws(' ', v.desde, v.desde_supuesto), ' | ' order by v.desde) from public.lab_convenio_version v where v.account_id = pg_temp.i('b0') and v.desde < date_trunc('year', now())), '2025-03-01 f');
+  delete from public.lab_convenio where account_id = pg_temp.i('b0');
+  perform pg_temp.igual('2 · borrado en Cegid, no rige ninguna', (select count(*)::text from public.lab_convenio_vigente where account_id = pg_temp.i('b0')), '0');
 
   -- 3 · Lo que recibe el cálculo
   f := pg_temp.tablas('01', 2026, 5);
-  perform pg_temp.igual('3 · su tabla', concat_ws(' ', jsonb_array_length(f), f #>> '{0,codigo}', f #>> '{0,categoria}', f #>> '{0,desde}', f #>> '{0,hasta}', jsonb_array_length(f #> '{0,importes}'), jsonb_array_length(f #> '{0,pagas}'), f #> '{0,antiguedad}'), '1 900 10 2025-01-01 2 2 null');
+  perform pg_temp.igual('3 · su tabla', concat_ws(' ', jsonb_array_length(f), f #>> '{0,codigo}', f #>> '{0,categoria}', f #>> '{0,desde}', f #>> '{0,hasta}', jsonb_array_length(f #> '{0,importes}'), jsonb_array_length(f #> '{0,pagas}'), f #> '{0,antiguedad}', f #>> '{0,origen}', f #>> '{0,desde_supuesto}'), '1 900 10 2025-01-01 2 2 null cegid false');
   perform pg_temp.igual('3 · antes de la primera, ninguna', pg_temp.tablas('01', 2024, 5)::text, '[]');
   perform pg_temp.igual('3 · sin categoría, sin importes', (select concat_ws(' ', t #>> '{0,categoria}', t #> '{0,importes}') from (select pg_temp.tablas('06', 2026, 5) as t) x), '[]');
 
@@ -148,6 +153,7 @@ begin
   insert into public.lab_empresa (company_id, account_id, convenio_codigo) values (pg_temp.i('c1'), pg_temp.i('a0'), '900');
   perform pg_temp.igual('4 · el de la empresa', pg_temp.tablas('05', 2026, 5) #>> '{0,codigo}', '900');
   perform pg_temp.igual('4 · y su ficha ya tiene categorías', jsonb_array_length(pg_temp.como('e1', format('select public.lab_ficha(%L)', pg_temp.i('05'))) #> '{contrato,categorias}')::text, '2');
+  perform pg_temp.igual('4 · y su mínimo', pg_temp.min('05'), '1300');
   perform pg_temp.como('e1', format('select public.lab_poner_categoria(%L, %L)', pg_temp.i('15'), '20'));
   insert into public.lab_centro (location_id, company_id, account_id, convenio_codigo) values (pg_temp.i('d1'), pg_temp.i('c1'), pg_temp.i('a0'), '901');
   perform pg_temp.igual('4 · el del centro manda', public._lab_convenio_de(pg_temp.i('a0'), pg_temp.i('c1'), pg_temp.i('d1'), ' '), '901');
@@ -174,9 +180,14 @@ begin
 
   -- 6 · Subir de año
   r := pg_temp.como('e1', format('select public.lab_convenio_copiar(%L, null, %L, 10)', v_ceg, '2026-01-01'));
-  perform pg_temp.igual('6 · borrador', concat_ws(' ', r ->> 'ok', r ->> 'desde', jsonb_array_length(r -> 'dudas')), 'true 2026-01-01 1');
+  perform pg_temp.igual('6 · borrador', concat_ws(' ', r ->> 'ok', r ->> 'desde', jsonb_array_length(r -> 'dudas')), 'true 2026-01-01 2');
   v_id := (r ->> 'id')::uuid;
   perform pg_temp.igual('6 · un borrador no cuenta', concat_ws(' ', pg_temp.min('01'), pg_temp.tablas('01', 2026, 5) #>> '{0,importes,1,importe}'), '1300 1200');
+  update public.lab_convenio_importe set importe = null where version_id = v_ceg and categoria = '10' and concepto_codigo = 'plus_convenio';
+  perform pg_temp.igual('6 · lo que falta llega vacío, no se calla', pg_temp.tablas('01', 2026, 5) #> '{0,importes,0}' ->> 'importe', null);
+  perform pg_temp.igual('6 · y va', jsonb_array_length(pg_temp.tablas('01', 2026, 5) #> '{0,importes}')::text, '2');
+  perform pg_temp.igual('6 · y no hay total al año', (select x.anual::text from public._lab_convenio_anual(pg_temp.i('a0'), v_ceg) x where x.categoria = '10'), null);
+  update public.lab_convenio_importe set importe = 100 where version_id = v_ceg and categoria = '10' and concepto_codigo = 'plus_convenio';
   perform pg_temp.igual('6 · dos borradores, no', pg_temp.como('e1', format('select public.lab_convenio_copiar(%L, null, %L)', v_ceg, '2026-01-01')) ->> 'ok', 'false');
   -- La tabla pasa de 1.200 × 14 + 100 × 12 = 18.000 a 1.320 × 14 + 110 × 12 = 19.800, y la otra de 19.400 a 21.340.
   r := pg_temp.como('e1', format('select public.lab_convenio_comparar(%L)', v_id));
@@ -193,12 +204,18 @@ begin
   perform pg_temp.igual('7 · mal escrita', pg_temp.como('e1', format('select public.lab_convenio_activar(%L, true)', v_id)) #>> '{faltan,0,mensaje}', 'La antigüedad no está bien escrita.');
   r := pg_temp.como('e1', format('select public.lab_convenio_guardar(%L, %L)', v_id, '{"nombre": "CONVENIO INVENTADO 2026", "reglas": [{"clave": "antiguedad", "valor": {"tipo": "no", "tramos": []}}, {"clave": "jornada", "valor": {"horas_dia": 7.5}}]}'));
   perform pg_temp.igual('7 · se guarda', r ->> 'ok', 'true');
+  update public.lab_convenio_regla set valor = '{"tipo": "veces", "tramos": [{"anios": 2, "valor": 1}]}' where version_id = v_id and clave = 'antiguedad';
+  perform pg_temp.igual('7 · antigüedad sin importe', pg_temp.como('e1', format('select public.lab_convenio_activar(%L, true)', v_id)) #>> '{faltan,0,mensaje}', 'Hay antigüedad y falta cuánto es en: 10, 20.');
+  update public.lab_convenio_regla set valor = '{"tipo": "no", "tramos": []}' where version_id = v_id and clave = 'antiguedad';
+  update public.lab_convenio_importe set unidad = 'paga' where version_id = v_id and concepto_codigo = 'plus_convenio';
+  perform pg_temp.igual('7 · por paga, no', pg_temp.como('e1', format('select public.lab_convenio_activar(%L, true)', v_id)) #>> '{faltan,0,campo}', 'importes');
+  update public.lab_convenio_importe set unidad = 'mes' where version_id = v_id and concepto_codigo = 'plus_convenio';
   perform pg_temp.igual('7 · lo que no viene se queda', (select count(*)::text from public.lab_convenio_importe where version_id = v_id), '4');
   perform pg_temp.igual('7 · un dato que no vale', pg_temp.como('e1', format('select public.lab_convenio_guardar(%L, %L)', v_id, '{"desde": "nunca"}')) ->> 'ok', 'false');
   perform pg_temp.igual('7 · repetido', pg_temp.como('e1', format('select public.lab_convenio_guardar(%L, %L)', v_id, '{"importes": [{"categoria": "10", "concepto": "salario_base", "importe": 1}, {"categoria": "10", "concepto": "salario_base", "importe": 2}]}')) ->> 'ok', 'false');
   perform pg_temp.igual('7 · y no se ha llevado nada por delante', (select count(*)::text from public.lab_convenio_importe where version_id = v_id), '4');
   r := pg_temp.como('e1', format('select public.lab_convenio_activar(%L)', v_id));
-  perform pg_temp.igual('7 · pide mirar las dudas', concat_ws(' ', r ->> 'ok', r ->> 'confirmar', jsonb_array_length(r -> 'dudas')), 'false true 1');
+  perform pg_temp.igual('7 · pide mirar las dudas', concat_ws(' ', r ->> 'ok', r ->> 'confirmar', jsonb_array_length(r -> 'dudas')), 'false true 2');
   r := pg_temp.como('e1', format('select public.lab_convenio_activar(%L, true)', v_id));
   perform pg_temp.igual('7 · activa', concat_ws(' ', r ->> 'ok', r ->> 'sustituye'), 'true');
   perform pg_temp.igual('7 · quién', (select concat_ws(' ', v.estado, v.revisado_por = pg_temp.i('e1'), v.revisado_at is not null) from public.lab_convenio_version v where v.id = v_id), 'vigente t t');
@@ -218,6 +235,7 @@ begin
   update public.lab_convenio set datos = datos || '{"Fecha revisión": "01/01/2026"}', horas_dia = 8, lote_id = null where account_id = pg_temp.i('a0') and codigo = '900';
   update public.lab_convenio_tabla set importe = 1 where account_id = pg_temp.i('a0') and concepto_codigo = 'salario_base';
   perform pg_temp.igual('8 · Cegid no pisa', concat_ws(' ', pg_temp.min('01'), (select horas_dia from public.lab_convenio where account_id = pg_temp.i('a0') and codigo = '900')), '1430.00 7.5');
+  perform pg_temp.igual('8 · las horas del alta, según el día', concat_ws(' ', public._lab_convenio_horas_dia(pg_temp.i('a0'), '900', '2025-06-01'), public._lab_convenio_horas_dia(pg_temp.i('a0'), '900', '2026-06-01')), '8 7.5');
   perform pg_temp.igual('8 · la de Cegid no se quita', pg_temp.como('e1', format('select public.lab_convenio_quitar(%L)', v_ceg)) ->> 'ok', 'false');
 
   -- 9 · La biblioteca
@@ -230,6 +248,9 @@ begin
   perform pg_temp.igual('9 · hace falta el código', pg_temp.como('e1', format('select public.lab_convenio_copiar(%L)', v_bib)) #>> '{faltan,0,campo}', 'codigo');
   r := pg_temp.como('e1', format('select public.lab_convenio_copiar(%L, %L)', v_bib, '950'));
   perform pg_temp.igual('9 · trae sus dudas', concat_ws(' ', r ->> 'ok', jsonb_array_length(r -> 'dudas') > 3), 'true t');
+  perform pg_temp.igual('9 · recién copiada, es la del boletín', (select v.origen from public.lab_convenio_version v where v.id = (r ->> 'id')::uuid), 'boletin');
+  perform pg_temp.como('e1', format('select public.lab_convenio_guardar(%L, %L)', r ->> 'id', '{"desde": "2025-01-01"}'));
+  perform pg_temp.igual('9 · tocada a mano, ya no', (select concat_ws(' ', v.origen, 'Se ha cambiado algo a mano sobre lo leído en el boletín.' = any (v.dudas)) from public.lab_convenio_version v where v.id = (r ->> 'id')::uuid), 'mano t');
   -- Un conductor: 40 € × 455 días + 239,50 × 15 = 21.792,50. Un jefe: (1.387,94 + 239,50) × 15 = 24.411,60.
   perform pg_temp.igual('9 · al año', (select string_agg(x.anual::text, ' ' order by x.categoria) from public._lab_convenio_anual(pg_temp.i('a0'), (r ->> 'id')::uuid) x where x.categoria in ('I-01', 'III-08')), '24411.60 21792.50');
   perform pg_temp.igual('9 · se activa', pg_temp.como('e1', format('select public.lab_convenio_activar(%L, true)', r ->> 'id')) ->> 'ok', 'true');

@@ -4,6 +4,7 @@
 -- cambia: public.lab_ficha(uuid) · prueba: supabase/staging/sql/20261227_ktfpzm_nom1c_prueba.sql
 -- cambia: public.lab_ficha_guardar(uuid,jsonb) · prueba: supabase/staging/sql/20261227_ktfpzm_nom1c_prueba.sql
 -- cambia: public.lab_poner_categoria(uuid,text,text) · prueba: supabase/staging/sql/20261227_ktfpzm_nom1c_prueba.sql
+-- cambia: public.lab_alta_guardar(jsonb) · prueba: supabase/staging/sql/20261227_ktfpzm_nom1c_prueba.sql
 -- cambia: public.lab_convenio · prueba: supabase/staging/sql/20261227_ktfpzm_nom1c_prueba.sql
 -- cambia: public.lab_convenio_tabla · prueba: supabase/staging/sql/20261227_ktfpzm_nom1c_prueba.sql
 --
@@ -11,7 +12,7 @@
 --     entra solo en la suya, con la fecha de revisión de su fichero, y si Cegid trae otra fecha nace otra versión: la de antes ya no se pisa.
 --   · Una versión sin cuenta es de la biblioteca común: lo leído en el boletín oficial, con su artículo y su página. Nadie cobra por ella hasta que un despacho la copia y la activa.
 --   · Solo cuenta lo vigente. Un borrador no llega al cálculo, a la ficha ni a las listas.
---   · Las tres funciones de la ficha leen la vista lab_convenio_vigente en vez de lab_convenio_tabla, y nada más: con lo que hay hoy devuelven lo mismo.
+--   · Las tres funciones de la ficha leen la vista lab_convenio_vigente en vez de lab_convenio_tabla, y el alta, las horas al día de la versión de esa fecha: con lo que hay hoy devuelven lo mismo.
 --   · El convenio de una persona es el suyo; si no lo dice, el de su centro o el de su empresa (_lab_convenio_de).
 --   · El cálculo busca en la tabla lo que le toca a quien no tiene sueldo pactado (_shared/nomina/convenio.ts, versión nom1c-1).
 -- Vuelta atrás: supabase/vuelta-atras/20261227T2200_ktfpzm_nom1c_convenios.down.sql
@@ -26,6 +27,7 @@ select public._respaldar_funcion('public._nom_motor()', '20261227T2200');
 select public._respaldar_funcion('public.lab_ficha(uuid)', '20261227T2200');
 select public._respaldar_funcion('public.lab_ficha_guardar(uuid,jsonb)', '20261227T2200');
 select public._respaldar_funcion('public.lab_poner_categoria(uuid,text,text)', '20261227T2200');
+select public._respaldar_funcion('public.lab_alta_guardar(jsonb)', '20261227T2200');
 
 -- ═════════════════════════ 1 · Las tablas ═════════════════════════
 create table if not exists public.lab_convenio_version (
@@ -35,6 +37,8 @@ create table if not exists public.lab_convenio_version (
   codigo_oficial  text,
   nombre          text not null,
   desde           date not null,
+  -- Cegid no decía desde cuándo vale y se ha supuesto: con ella no se calcula ninguna nómina.
+  desde_supuesto  boolean not null default false,
   hasta           date check (hasta >= desde),
   estado          text not null default 'borrador' check (estado in ('borrador', 'vigente', 'sustituida')),
   origen          text not null check (origen in ('cegid', 'boletin', 'mano')),
@@ -141,6 +145,13 @@ language sql stable set search_path = public as $$
    where x.hasta is null or x.hasta >= p_fecha
 $$;
 
+-- Las horas al día de la jornada completa ese día: las de la versión que rige o, si no lo dice ninguna, las que trajo Cegid.
+create or replace function public._lab_convenio_horas_dia(p_account uuid, p_codigo text, p_fecha date) returns numeric
+language sql stable set search_path = public as $$
+  select coalesce((select (r.valor ->> 'horas_dia')::numeric from public.lab_convenio_regla r where r.version_id = public._lab_convenio_version_en(p_account, p_codigo, p_fecha) and r.clave = 'jornada'),
+                  (select max(c.horas_dia) from public.lab_convenio c where c.account_id = p_account and c.codigo = p_codigo))
+$$;
+
 -- Los importes de una versión, categoría a categoría: lo que vale para todas, en cada una, salvo que ella diga otra cosa.
 create or replace function public._lab_convenio_filas(p_version uuid) returns setof public.lab_convenio_importe
 language sql stable set search_path = public as $$
@@ -157,10 +168,10 @@ $$;
 -- Lo que el cálculo necesita de un convenio y una categoría entre dos fechas (_shared/nomina/convenio.ts): cada versión que rige algún día, con el día en que deja de hacerlo.
 create or replace function public._lab_convenio_tablas(p_account uuid, p_codigo text, p_categoria text, p_desde date, p_hasta date) returns jsonb
 language sql stable set search_path = public as $$
-  select coalesce(jsonb_agg(jsonb_build_object('codigo', v.convenio_codigo, 'categoria', p_categoria, 'desde', v.desde, 'hasta', v.fin,
+  select coalesce(jsonb_agg(jsonb_build_object('codigo', v.convenio_codigo, 'categoria', p_categoria, 'desde', v.desde, 'hasta', v.fin, 'origen', v.origen, 'desde_supuesto', v.desde_supuesto,
       'grupo', (select min(f.grupo_cotizacion) from public.lab_convenio_importe f where f.version_id = v.id and f.categoria = p_categoria),
       'importes', (select coalesce(jsonb_agg(jsonb_build_object('concepto', f.concepto_codigo, 'nombre', f.concepto_nombre, 'importe', f.importe::text, 'unidad', f.unidad, 'meses', f.meses) order by f.concepto_codigo), '[]')
-                     from public._lab_convenio_filas(v.id) f where f.categoria = p_categoria and f.cada_mes and f.importe is not null),
+                     from public._lab_convenio_filas(v.id) f where f.categoria = p_categoria and f.cada_mes),
       'pagas', (select coalesce(jsonb_agg(jsonb_build_object('nombre', p.nombre, 'conceptos', p.conceptos, 'dias', p.dias, 'prorratea', p.prorratea) order by p.orden), '[]') from public.lab_convenio_paga p where p.version_id = v.id),
       'antiguedad', (select jsonb_build_object('tipo', r.valor -> 'tipo', 'tramos', coalesce(r.valor -> 'tramos', '[]'), 'cuenta', r.valor -> 'cuenta') from public.lab_convenio_regla r where r.version_id = v.id and r.clave = 'antiguedad')
     ) order by v.desde), '[]')
@@ -189,10 +200,10 @@ create or replace view public.lab_convenio_vigente with (security_invoker = true
   select f.account_id, f.convenio_codigo, f.categoria, f.categoria_nombre, f.concepto_codigo, f.concepto_nombre, f.grupo_cotizacion,
          case when f.acabada then null
               when f.unidad = 'dia' then round(f.importe * 30, 2)
-              when f.unidad = 'anio' then round(f.importe / (12 + (select count(*) from public.lab_convenio_paga p where p.version_id = f.version_id)), 2)
+              when f.unidad = 'anio' then round(f.importe / (12 + (select coalesce(sum(p.dias), 0) / 30.0 from public.lab_convenio_paga p where p.version_id = f.version_id)), 2)
               when f.unidad = 'hora' then null
               else f.importe end as importe,
-         f.modo_pago, f.version_id
+         coalesce(f.modo_pago, case f.unidad when 'paga' then 'Paga' end) as modo_pago, f.version_id
     from filas f;
 comment on view public.lab_convenio_vigente is 'NOM1c (27/12/2026). Lo que rige hoy de cada convenio del despacho, al mes y a jornada completa.';
 revoke all on public.lab_convenio_vigente from anon, authenticated;
@@ -206,50 +217,70 @@ begin
 exception when others then return null;
 end $$;
 
+-- Los campos del fichero de Cegid, sin mirar tildes ni mayúsculas.
+create or replace function public._lab_convenio_campos(p_datos jsonb) returns jsonb language sql stable set search_path = public as $$
+  select coalesce(jsonb_object_agg(public._lab_norm(k.key), btrim(k.value)), '{}') from jsonb_each_text(coalesce(p_datos, '{}')) k where public._lab_norm(k.key) is not null and btrim(k.value) <> ''
+$$;
+
 -- «20/06» es «06-20».
 create or replace function public._lab_convenio_mesdia(p_texto text, p_patron text) returns text language sql immutable set search_path = public as $$
   select case when m[1]::int between 1 and 31 and m[2]::int between 1 and 12 then lpad(m[2], 2, '0') || '-' || lpad(m[1], 2, '0') end from regexp_match(p_texto, p_patron, 'i') m
 $$;
 
--- Lo importante de la versión que rige hoy, en la cabecera que leen el alta y la ficha. Lo de Cegid ya está ahí: no se toca.
+-- Las horas, las vacaciones y las pagas de la versión que rige hoy, en la cabecera que leen las listas. Si la que rige es la de Cegid, lo que él trajo. Si ya está igual, no la toca.
 create or replace function public._lab_convenio_cabecera(p_account uuid, p_codigo text) returns void
 language plpgsql set search_path = public as $$
-declare v public.lab_convenio_version; j jsonb; v_pagas text[];
+declare v public.lab_convenio_version; j jsonb; v_pagas text[]; v_vac text; d jsonb;
 begin
-  select * into v from public.lab_convenio_version x where x.id = public._lab_convenio_version_en(p_account, p_codigo, (now() at time zone 'Europe/Madrid')::date) and x.origen <> 'cegid';
+  select * into v from public.lab_convenio_version x where x.id = public._lab_convenio_version_en(p_account, p_codigo, (now() at time zone 'Europe/Madrid')::date);
   if v.id is null then return; end if;
   j := (select r.valor from public.lab_convenio_regla r where r.version_id = v.id and r.clave = 'jornada');
-  v_pagas := array(select p.nombre from public.lab_convenio_paga p where p.version_id = v.id order by p.orden);
-  insert into public.lab_convenio as c (account_id, codigo, nombre, codigo_oficial, horas_anuales, horas_dia, vacaciones, paga_13, paga_14)
-  values (p_account, p_codigo, v.nombre, v.codigo_oficial, (j ->> 'horas_anio')::numeric, (j ->> 'horas_dia')::numeric,
-          (select r.texto from public.lab_convenio_regla r where r.version_id = v.id and r.clave = 'vacaciones'), v_pagas[1], v_pagas[2])
-  on conflict (account_id, codigo) do update set horas_anuales = coalesce(excluded.horas_anuales, c.horas_anuales), horas_dia = coalesce(excluded.horas_dia, c.horas_dia),
-    vacaciones = coalesce(excluded.vacaciones, c.vacaciones), paga_13 = excluded.paga_13, paga_14 = excluded.paga_14, updated_at = now();
+  v_vac := (select r.texto from public.lab_convenio_regla r where r.version_id = v.id and r.clave = 'vacaciones');
+  if v.origen = 'cegid' then
+    d := (select public._lab_convenio_campos(c.datos) from public.lab_convenio c where c.account_id = p_account and c.codigo = p_codigo);
+    v_pagas := array[d ->> 'paga 13', d ->> 'paga 14'];
+    if v_pagas[1] is null and v_pagas[2] is null then v_pagas := (select array[c.paga_13, c.paga_14] from public.lab_convenio c where c.account_id = p_account and c.codigo = p_codigo); end if;
+  else
+    v_pagas := array(select p.nombre from public.lab_convenio_paga p where p.version_id = v.id order by p.orden);
+    insert into public.lab_convenio (account_id, codigo, nombre, codigo_oficial) values (p_account, p_codigo, v.nombre, v.codigo_oficial) on conflict (account_id, codigo) do nothing;
+  end if;
+  update public.lab_convenio c set horas_anuales = n.anio, horas_dia = n.dia, vacaciones = n.vac, paga_13 = v_pagas[1], paga_14 = v_pagas[2], updated_at = now()
+    from (select coalesce((j ->> 'horas_anio')::numeric, x.horas_anuales) as anio, coalesce((j ->> 'horas_dia')::numeric, x.horas_dia) as dia, coalesce(v_vac, x.vacaciones) as vac
+            from public.lab_convenio x where x.account_id = p_account and x.codigo = p_codigo) n
+   where c.account_id = p_account and c.codigo = p_codigo
+     and (c.horas_anuales, c.horas_dia, c.vacaciones, c.paga_13, c.paga_14) is distinct from (n.anio, n.dia, n.vac, v_pagas[1], v_pagas[2]);
 end $$;
 
 create or replace function public._lab_convenio_de_cegid(p_account uuid, p_codigo text) returns uuid
 language plpgsql set search_path = public as $$
-declare c public.lab_convenio; v_id uuid; v_desde date; d jsonb;
+declare c public.lab_convenio; v_id uuid; v_desde date; v_supuesto boolean; d jsonb;
 begin
   -- Al borrar la cuenta entera, no queda nada que guardar.
   if not exists (select 1 from public.accounts a where a.id = p_account) or nullif(btrim(p_codigo), '') is null then return null; end if;
   select * into c from public.lab_convenio x where x.account_id = p_account and x.codigo = p_codigo;
-  if coalesce(c.datos, '{}') = '{}' and c.lote_id is null and not exists (select 1 from public.lab_convenio_tabla t where t.account_id = p_account and t.convenio_codigo = p_codigo) then return null; end if;
+  if coalesce(c.datos, '{}') = '{}' and c.lote_id is null and not exists (select 1 from public.lab_convenio_tabla t where t.account_id = p_account and t.convenio_codigo = p_codigo) then
+    -- Se ha borrado lo que había: su versión deja de regir.
+    update public.lab_convenio_version v set estado = 'sustituida' where v.account_id = p_account and v.convenio_codigo = p_codigo and v.origen = 'cegid' and v.estado = 'vigente';
+    return null;
+  end if;
   perform pg_advisory_xact_lock(hashtextextended('lab_convenio:' || p_account::text, 0));
-  -- Los campos, sin mirar tildes ni mayúsculas.
-  d := (select coalesce(jsonb_object_agg(public._lab_norm(k.key), btrim(k.value)), '{}') from jsonb_each_text(coalesce(c.datos, '{}')) k where public._lab_norm(k.key) is not null and btrim(k.value) <> '');
-  v_desde := coalesce(public._lab_convenio_fecha(d ->> 'fecha revision'),
-    (select max(v.desde) from public.lab_convenio_version v where v.account_id = p_account and v.convenio_codigo = p_codigo and v.origen = 'cegid' and v.estado = 'vigente'),
+  d := public._lab_convenio_campos(c.datos);
+  -- Sin fecha, la que ya tuviera la de Cegid; si no, la de la primera que haya revisado una persona, que manda, o el año en curso. Nunca una posterior a lo revisado.
+  v_desde := public._lab_convenio_fecha(d ->> 'fecha revision');
+  v_supuesto := v_desde is null;
+  v_desde := coalesce(v_desde,
+    (select max(v.desde) from public.lab_convenio_version v where v.account_id = p_account and v.convenio_codigo = p_codigo and v.origen = 'cegid' and v.estado <> 'borrador'),
+    (select min(v.desde) from public.lab_convenio_version v where v.account_id = p_account and v.convenio_codigo = p_codigo and v.estado = 'vigente'),
     date_trunc('year', now() at time zone 'Europe/Madrid')::date);
   -- Lo que ya ha revisado una persona para ese mismo día manda sobre lo de Cegid.
   if exists (select 1 from public.lab_convenio_version v where v.account_id = p_account and v.convenio_codigo = p_codigo and v.desde = v_desde and v.estado = 'vigente' and v.origen <> 'cegid') then
     perform public._lab_convenio_cabecera(p_account, p_codigo);
     return null;
   end if;
-  insert into public.lab_convenio_version as v (account_id, convenio_codigo, codigo_oficial, nombre, desde, estado, origen, nota, dudas)
-  values (p_account, p_codigo, coalesce(d ->> 'codigo oficial', c.codigo_oficial), coalesce(d ->> 'nombre', c.nombre, p_codigo), v_desde, 'vigente', 'cegid', d ->> 'observaciones',
-          case when public._lab_convenio_fecha(d ->> 'fecha revision') is null then array['Cegid no dice desde cuándo vale.'] else '{}' end)
-  on conflict (account_id, convenio_codigo, desde) where estado = 'vigente' do update set codigo_oficial = excluded.codigo_oficial, nombre = excluded.nombre, nota = excluded.nota, dudas = excluded.dudas
+  insert into public.lab_convenio_version as v (account_id, convenio_codigo, codigo_oficial, nombre, desde, desde_supuesto, estado, origen, nota, dudas)
+  values (p_account, p_codigo, coalesce(d ->> 'codigo oficial', c.codigo_oficial), coalesce(d ->> 'nombre', c.nombre, p_codigo), v_desde, v_supuesto, 'vigente', 'cegid', d ->> 'observaciones',
+          case when v_supuesto then array['Cegid no dice desde cuándo vale.'] else '{}' end)
+  on conflict (account_id, convenio_codigo, desde) where estado = 'vigente' do update set desde_supuesto = excluded.desde_supuesto, codigo_oficial = excluded.codigo_oficial, nombre = excluded.nombre, nota = excluded.nota, dudas = excluded.dudas
   returning v.id into v_id;
 
   delete from public.lab_convenio_importe i where i.version_id = v_id;
@@ -280,7 +311,9 @@ comment on function public._lab_convenio_de_cegid(uuid, text) is 'NOM1c (27/12/2
 create or replace function public._lab_convenio_al_traer() returns trigger language plpgsql security definer set search_path = public as $$
 declare r record;
 begin
-  if tg_table_name = 'lab_convenio' then
+  if tg_op = 'DELETE' and tg_table_name = 'lab_convenio' then
+    perform public._lab_convenio_de_cegid(old.account_id, old.codigo);
+  elsif tg_table_name = 'lab_convenio' then
     perform public._lab_convenio_de_cegid(new.account_id, new.codigo);
   else
     for r in select distinct f.account_id, f.convenio_codigo from filas f loop perform public._lab_convenio_de_cegid(r.account_id, r.convenio_codigo); end loop;
@@ -289,7 +322,7 @@ begin
 end $$;
 
 drop trigger if exists lab_convenio_a_version on public.lab_convenio;
-create trigger lab_convenio_a_version after insert or update of datos, lote_id, codigo_oficial on public.lab_convenio for each row execute function public._lab_convenio_al_traer();
+create trigger lab_convenio_a_version after insert or delete or update of datos, lote_id, codigo_oficial on public.lab_convenio for each row execute function public._lab_convenio_al_traer();
 drop trigger if exists lab_convenio_tabla_entra on public.lab_convenio_tabla;
 create trigger lab_convenio_tabla_entra after insert on public.lab_convenio_tabla referencing new table as filas for each statement execute function public._lab_convenio_al_traer();
 drop trigger if exists lab_convenio_tabla_cambia on public.lab_convenio_tabla;
@@ -331,6 +364,9 @@ create or replace function public._lab_convenio_dudas(p_version uuid) returns te
 language sql stable set search_path = public as $$
   select coalesce(array_agg(d.duda order by d.orden, d.duda), '{}') from (
     select 1 as orden, unnest(v.dudas) as duda from public.lab_convenio_version v where v.id = p_version
+    union select 1, 'No dice de qué boletín sale.' from public.lab_convenio_version v where v.id = p_version and v.origen <> 'cegid' and (v.boletin is null or v.enlace is null)
+    union select 1, 'No dice en qué grupo de cotización va cada categoría.' from public.lab_convenio_version v
+           where v.id = p_version and v.origen <> 'cegid' and exists (select 1 from public.lab_convenio_importe i where i.version_id = v.id and i.categoria <> '*' and i.grupo_cotizacion is null)
     union select 2, i.duda from public.lab_convenio_importe i where i.version_id = p_version and i.duda is not null
     union select 3, p.duda from public.lab_convenio_paga p where p.version_id = p_version and p.duda is not null
     union select 4, r.duda from public.lab_convenio_regla r where r.version_id = p_version and r.duda is not null) d
@@ -361,7 +397,7 @@ begin
   values (v_acc, v_codigo, o.codigo_oficial, o.nombre, v_desde, case when v_igual then o.hasta end, case when v_igual and o.origen = 'boletin' then 'boletin' else 'mano' end,
           case when v_igual then o.boletin end, case when v_igual then o.publicado end, case when v_igual then o.enlace end, o.id,
           case when v_igual then o.nota else 'Copiada de la que empieza el ' || to_char(o.desde, 'DD/MM/YYYY') || case when coalesce(p_subida, 0) <> 0 then ', con una subida del ' || replace(trim_scale(p_subida)::text, '.', ',') || ' %.' else '.' end end,
-          case when v_igual then o.dudas else o.dudas || 'Los importes no están contrastados con ningún boletín.'::text end, auth.uid()) returning id into v_id;
+          o.dudas, auth.uid()) returning id into v_id;
   insert into public.lab_convenio_importe (version_id, categoria, categoria_nombre, grupo_profesional, grupo_cotizacion, concepto_codigo, concepto_nombre, importe, unidad, cada_mes, meses, modo_pago, pagina, duda)
   select v_id, i.categoria, i.categoria_nombre, i.grupo_profesional, i.grupo_cotizacion, i.concepto_codigo, i.concepto_nombre,
          case when coalesce(p_subida, 0) = 0 then i.importe else round(i.importe * (1 + p_subida / 100), 2) end, i.unidad, i.cada_mes, i.meses, i.modo_pago, case when v_igual then i.pagina end, i.duda
@@ -375,7 +411,7 @@ comment on function public.lab_convenio_copiar(uuid, text, date, numeric) is 'NO
 -- Cambia un borrador. De lo que venga (nombre, desde, hasta, boletin, publicado, enlace, nota, dudas, importes, pagas, reglas), se pone entero; lo que no, se queda.
 create or replace function public.lab_convenio_guardar(p_version uuid, p_datos jsonb) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare v_acc uuid := public._cuenta_activa(); o public.lab_convenio_version; n public.lab_convenio_version;
+declare v_acc uuid := public._cuenta_activa(); o public.lab_convenio_version; n public.lab_convenio_version; c_a_mano constant text := 'Se ha cambiado algo a mano sobre lo leído en el boletín.';
 begin
   if v_acc is null or not public._lab_concepto_puede(v_acc, 2) then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
   if jsonb_typeof(p_datos) is distinct from 'object' then raise exception 'DATOS_MAL_FORMADOS' using errcode = '22023'; end if;
@@ -386,6 +422,10 @@ begin
     n := jsonb_populate_record(o, (select coalesce(jsonb_object_agg(k.key, k.value), '{}') from jsonb_each(p_datos) k where k.key in ('nombre', 'desde', 'hasta', 'boletin', 'publicado', 'enlace', 'nota', 'dudas')));
     update public.lab_convenio_version v set nombre = n.nombre, desde = n.desde, hasta = n.hasta, boletin = n.boletin, publicado = n.publicado, enlace = n.enlace, nota = n.nota, dudas = coalesce(n.dudas, '{}') where v.id = o.id;
     perform public._lab_convenio_poner(o.id, p_datos);
+    -- Lo que se cambia a mano ya no es lo leído en el boletín.
+    if o.origen = 'boletin' and p_datos ?| array['desde', 'importes', 'pagas', 'reglas'] then
+      update public.lab_convenio_version v set origen = 'mano', dudas = array_append(array_remove(v.dudas, c_a_mano), c_a_mano) where v.id = o.id;
+    end if;
   exception
     when unique_violation then return jsonb_build_object('ok', false, 'faltan', jsonb_build_array(jsonb_build_object('campo', 'version', 'mensaje', 'Hay algo repetido: una categoría con el mismo concepto dos veces, u otro borrador desde ese día.')));
     when check_violation or not_null_violation or invalid_text_representation or invalid_datetime_format or datetime_field_overflow or numeric_value_out_of_range or invalid_parameter_value then
@@ -395,8 +435,8 @@ begin
 end $$;
 comment on function public.lab_convenio_guardar(uuid, jsonb) is 'NOM1c (27/12/2026). Cambia un borrador de convenio del despacho. Lo vigente no se cambia: se copia.';
 
--- De cada concepto que rige ese día: de cuál de base nace y si entra en las pagas.
-create or replace function public._lab_convenio_raices(p_account uuid, p_fecha date) returns table (codigo text, raiz text, en_extra boolean)
+-- De cada concepto que rige ese día: de cuál de base nace, si entra en las pagas y si es sueldo fijo (lo que se compara con el convenio), como en bruto.ts.
+create or replace function public._lab_convenio_raices(p_account uuid, p_fecha date) returns table (codigo text, raiz text, en_extra boolean, sueldo boolean)
 language sql stable set search_path = public set jit = off as $$
   with recursive c as materialized (select * from public._lab_concepto_resolver(p_account, p_fecha)),
   r(codigo, raiz, sigue, n) as (
@@ -404,20 +444,20 @@ language sql stable set search_path = public set jit = off as $$
     union all
     select r.codigo, case when not x.propio then x.codigo when x.padre_base then x.padre end, case when x.propio and not x.padre_base then x.padre end, r.n + 1 from r join c x on x.codigo = r.sigue where r.sigue is not null and r.n < 20
   )
-  select c.codigo, max(r.raiz), bool_or(c.en_extra) from c left join r on r.codigo = c.codigo group by c.codigo
+  select c.codigo, max(r.raiz), bool_or(c.en_extra), bool_or(c.clase = 'salarial' and c.proporcional <> 'nada') from c left join r on r.codigo = c.codigo group by c.codigo
 $$;
 
--- Lo que cobra al año cada categoría, a jornada completa, con las pagas y sin antigüedad. Nulo: paga por horas y no se sabe.
+-- Lo que cobra al año cada categoría, a jornada completa, con las pagas y sin antigüedad. Nulo: paga por horas o por pagas sueltas, o falta un importe, y no se sabe.
 create or replace function public._lab_convenio_anual(p_account uuid, p_version uuid) returns table (categoria text, nombre text, anual numeric)
 language sql stable set search_path = public set jit = off as $$
   with v as (select x.desde from public.lab_convenio_version x where x.id = p_version),
   c as materialized (select r.* from v, public._lab_convenio_raices(p_account, v.desde) r),
   f as (select i.*, c.raiz, coalesce(c.en_extra, false) as en_extra from public._lab_convenio_filas(p_version) i left join c on c.codigo = i.concepto_codigo
-         where i.cada_mes and i.importe is not null and coalesce(c.raiz, '') <> 'antiguedad')
-  select f.categoria, min(f.categoria_nombre), case when bool_or(f.unidad = 'hora') then null else
-      round(sum(case f.unidad when 'mes' then f.importe * (f.meses + p.dias / 30.0) when 'dia' then f.importe * (365 + p.dias) when 'paga' then f.importe * p.pagas else f.importe end), 2) end
-    from f cross join lateral (select coalesce(sum(q.dias), 0) as dias, count(*) as pagas from public.lab_convenio_paga q
-                                where q.version_id = p_version and case when q.conceptos is null then f.en_extra or f.unidad = 'paga' else f.concepto_codigo = any (q.conceptos) or f.raiz = any (q.conceptos) end) p
+         where i.cada_mes and coalesce(c.raiz, '') <> 'antiguedad' and coalesce(c.sueldo, true))
+  select f.categoria, min(f.categoria_nombre), case when bool_or(f.unidad in ('hora', 'paga') or f.importe is null) then null else
+      round(sum(case f.unidad when 'mes' then f.importe * (f.meses + p.dias / 30.0) when 'dia' then f.importe * (365 + p.dias) else f.importe end), 2) end
+    from f cross join lateral (select coalesce(sum(q.dias), 0) as dias from public.lab_convenio_paga q
+                                where q.version_id = p_version and case when q.conceptos is null then f.en_extra else f.concepto_codigo = any (q.conceptos) or f.raiz = any (q.conceptos) end) p
    group by f.categoria
 $$;
 
@@ -443,15 +483,15 @@ begin
   ), sueldo as (
     -- Lo pactado, al año. Lo copiado de la última nómina de Cegid no se sabe si es de un mes entero: no se usa.
     select g.contrato, bool_or(s.lote_id is not null) as sin_confirmar, bool_or(z.raiz = 'salario_base') as con_base,
-           sum(s.importe * case when s.periodicidad = 'paga' then coalesce(g.pagas_anuales, 12) when z.en_extra and g.pagas_prorrateadas is not true then coalesce(g.pagas_anuales, 12) else 12 end) as anual
+           sum(s.importe * case when s.periodicidad = 'paga' then coalesce(g.pagas_anuales, 12) when z.en_extra and g.pagas_prorrateadas is not true then coalesce(g.pagas_anuales, 12) else 12 end) filter (where z.sueldo and z.raiz is distinct from 'antiguedad') as anual
       from gente g join lateral (select distinct on (x.concepto_codigo) x.* from public.lab_persona_concepto x where x.contrato_id = g.contrato and x.origen = 'pactado' and x.vigente_desde <= v_dia
                                   order by x.concepto_codigo, x.vigente_desde desc) s on s.vigente_hasta is null or s.vigente_hasta >= v_dia
       left join raices z on z.codigo = case when s.concepto_codigo = 'SALARIO_BASE' then 'salario_base' else s.concepto_codigo end
      group by g.contrato
   ), filas as (
     select g.id, g.name, g.company_id, g.contrato, g.categoria, l.nombre, g.coef, round(t.anual * g.coef, 2) as antes, round(l.anual * g.coef, 2) as luego, case when s.con_base and not s.sin_confirmar then round(s.anual, 2) end as cobra,
-           case when nullif(btrim(g.categoria), '') is null then 'sin_categoria' when l.categoria is null then 'categoria_desconocida' when g.coef is null then 'sin_jornada' when l.anual is null then 'por_horas'
-                when s.con_base and s.sin_confirmar then 'sueldo_sin_confirmar' end as falta
+           case when nullif(btrim(g.categoria), '') is null then 'sin_categoria' when l.categoria is null then 'categoria_desconocida' when g.coef is null then 'sin_jornada' when l.anual is null then 'no_se_calcula'
+                when s.con_base and s.sin_confirmar then 'sueldo_sin_confirmar' when s.con_base is not true and t.anual is null then 'sin_tabla_antes' end as falta
       from gente g left join antes t on t.categoria = g.categoria left join luego l on l.categoria = g.categoria left join sueldo s on s.contrato = g.contrato
      where g.convenio = n.convenio_codigo
   ), cuentas as (
@@ -480,6 +520,8 @@ language plpgsql security definer set search_path = public set jit = off as $$
 declare v_acc uuid := public._cuenta_activa(); n public.lab_convenio_version; v_faltan jsonb := '[]'; v_dudas text[]; v_txt text; v_antes uuid; v_ant jsonb;
 begin
   if v_acc is null or not public._lab_concepto_puede(v_acc, 2) then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
+  -- En el mismo orden que el volcado de Cegid, que primero escribe la cabecera.
+  perform 1 from public.lab_convenio c where c.account_id = v_acc order by c.codigo for update;
   perform pg_advisory_xact_lock(hashtextextended('lab_convenio:' || v_acc::text, 0));
   select * into n from public.lab_convenio_version v where v.id = p_version and v.account_id = v_acc for update;
   if n.id is null then raise exception 'NO_EXISTE' using errcode = '22023'; end if;
@@ -497,6 +539,9 @@ begin
             select string_agg(x.categoria, ', ' order by x.categoria) from (select f.categoria from public._lab_convenio_filas(n.id) f left join r on r.codigo = f.concepto_codigo
               group by f.categoria having count(*) filter (where f.cada_mes and r.raiz = 'salario_base' and f.importe > 0) <> 1) x);
   if v_txt is not null then v_faltan := v_faltan || jsonb_build_object('campo', 'importes', 'mensaje', 'Cada categoría lleva un sueldo base, y solo uno: ' || left(v_txt, 200) || '.'); end if;
+  if exists (select 1 from public.lab_convenio_importe i where i.version_id = n.id and i.cada_mes and i.unidad = 'paga') then
+    v_faltan := v_faltan || jsonb_build_object('campo', 'importes', 'mensaje', 'Hay importes «por paga»: lo que forma cada paga se dice en las pagas, no en la tabla.');
+  end if;
   if not exists (select 1 from public.lab_convenio_paga p where p.version_id = n.id) then v_faltan := v_faltan || jsonb_build_object('campo', 'pagas', 'mensaje', 'Faltan las pagas extra.'); end if;
   v_ant := (select r.valor from public.lab_convenio_regla r where r.version_id = n.id and r.clave = 'antiguedad');
   if v_ant is null then
@@ -506,6 +551,12 @@ begin
          or exists (select 1 from jsonb_array_elements(case when jsonb_typeof(v_ant -> 'tramos') = 'array' then v_ant -> 'tramos' else '[]' end) t
                      where jsonb_typeof(t -> 'anios') is distinct from 'number' or jsonb_typeof(t -> 'valor') is distinct from 'number' or (t ->> 'anios')::numeric < 0 or (t ->> 'valor')::numeric < 0))) then
     v_faltan := v_faltan || jsonb_build_object('campo', 'antiguedad', 'mensaje', 'La antigüedad no está bien escrita.');
+  end if;
+  if v_ant ->> 'tipo' = 'veces' then
+    v_txt := (with r as materialized (select * from public._lab_convenio_raices(v_acc, n.desde))
+              select string_agg(x.categoria, ', ' order by x.categoria) from (select f.categoria from public._lab_convenio_filas(n.id) f left join r on r.codigo = f.concepto_codigo
+                group by f.categoria having count(*) filter (where f.cada_mes and r.raiz = 'antiguedad') <> 1) x);
+    if v_txt is not null then v_faltan := v_faltan || jsonb_build_object('campo', 'antiguedad', 'mensaje', 'Hay antigüedad y falta cuánto es en: ' || left(v_txt, 200) || '.'); end if;
   end if;
   if v_faltan <> '[]' then return jsonb_build_object('ok', false, 'faltan', v_faltan); end if;
   v_dudas := public._lab_convenio_dudas(n.id);
@@ -526,6 +577,8 @@ language plpgsql security definer set search_path = public as $$
 declare v_acc uuid := public._cuenta_activa(); n public.lab_convenio_version; v_vuelve uuid;
 begin
   if v_acc is null or not public._lab_concepto_puede(v_acc, 2) then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
+  -- En el mismo orden que el volcado de Cegid, que primero escribe la cabecera.
+  perform 1 from public.lab_convenio c where c.account_id = v_acc order by c.codigo for update;
   perform pg_advisory_xact_lock(hashtextextended('lab_convenio:' || v_acc::text, 0));
   select * into n from public.lab_convenio_version v where v.id = p_version and v.account_id = v_acc for update;
   if n.id is null then raise exception 'NO_EXISTE' using errcode = '22023'; end if;
@@ -550,26 +603,41 @@ begin
        $t$_nom_cuenta(c.cuenta_cotizacion) as cuenta, public._lab_convenio_de(p_account, p_company, coalesce(c.location_id, s.centro), c.convenio_codigo) as convenio_codigo, coalesce(c.location_id, s.centro) as su_centro$t$, 1),
       (2, 'public._nom_personas(uuid,uuid,integer,integer,uuid[])', $t$'convenio_codigo', c.convenio_codigo,$t$,
        $t$'convenio_codigo', public._lab_convenio_de(p_account, p_company, coalesce(c.location_id, s.centro), c.convenio_codigo),$t$, 1),
-      (3, 'public._nom_personas(uuid,uuid,integer,integer,uuid[])', $t$jsonb_build_object('horas_dia', max(v.horas_dia)::text) from public.lab_convenio v$t$,
+      (3, 'public._nom_personas(uuid,uuid,integer,integer,uuid[])', $t$jsonb_build_object('horas_dia', max(v.horas_dia)::text) from public.lab_convenio v where v.account_id = p_account and v.codigo = s.convenio_codigo)$t$,
        $t$jsonb_build_object(
-                      'horas_dia', coalesce((select r.valor ->> 'horas_dia' from public.lab_convenio_regla r where r.version_id = public._lab_convenio_version_en(p_account, s.convenio_codigo, s.hasta) and r.clave = 'jornada'), max(v.horas_dia)::text),
+                      'horas_dia', public._lab_convenio_horas_dia(p_account, s.convenio_codigo, s.hasta)::text,
                       -- NOM1c: las tablas de su convenio y su categoría que rigen algún día del mes.
                       'tablas', (select coalesce(jsonb_agg(t.tabla order by q.codigo, q.categoria, t.tabla ->> 'desde'), '[]')
                                    from (select distinct public._lab_convenio_de(p_account, p_company, coalesce(c.location_id, s.centro), c.convenio_codigo) as codigo, c.categoria
                                            from public.lab_contrato_condicion c, fechas f where c.contrato_id = s.contrato and c.vigente_desde <= f.ult) q
                                    cross join fechas f cross join lateral jsonb_array_elements(public._lab_convenio_tablas(p_account, q.codigo, q.categoria, f.pri, f.ult)) t(tabla)))
-                      from public.lab_convenio v$t$, 1),
-      (4, 'public.lab_ficha(uuid)', $t$if cc.convenio_codigo is not null then$t$, $t$if public._lab_convenio_de(e.account_id, e.company_id, coalesce(cc.location_id, e.location_id), cc.convenio_codigo) is not null then$t$, 1),
-      (5, 'public.lab_ficha(uuid)', $t$codigo = cc.convenio_codigo;$t$, $t$codigo = public._lab_convenio_de(e.account_id, e.company_id, coalesce(cc.location_id, e.location_id), cc.convenio_codigo);$t$, 1),
-      (6, 'public.lab_ficha(uuid)', $t$if cc.categoria is not null and cc.convenio_codigo is not null then$t$, $t$if cc.categoria is not null and v_conv.codigo is not null then$t$, 1),
-      (7, 'public.lab_ficha(uuid)', $t$public.lab_convenio_tabla$t$, $t$public.lab_convenio_vigente$t$, 3),
-      (8, 'public.lab_ficha(uuid)', $t$and convenio_codigo = cc.convenio_codigo$t$, $t$and convenio_codigo = v_conv.codigo$t$, 2),
-      (9, 'public.lab_ficha(uuid)', $t$and t.convenio_codigo = cc.convenio_codigo$t$, $t$and t.convenio_codigo = v_conv.codigo$t$, 1),
-      (10, 'public.lab_ficha_guardar(uuid,jsonb)', $t$public.lab_convenio_tabla$t$, $t$public.lab_convenio_vigente$t$, 2),
-      (11, 'public.lab_poner_categoria(uuid,text,text)', $t$public.lab_convenio_tabla$t$, $t$public.lab_convenio_vigente$t$, 1),
-      (12, 'public.lab_poner_categoria(uuid,text,text)', $t$cc.convenio_codigo is null then$t$,
+                      from (select 1) uno)$t$, 1),
+      (5, 'public.lab_ficha(uuid)', $t$  v_conv   public.lab_convenio;$t$, $t$  v_conv   public.lab_convenio;
+  v_cod    text;  -- NOM1c: su convenio o, si su contrato no lo dice, el de su centro o su empresa$t$, 1),
+      (6, 'public.lab_ficha(uuid)', $t$  if cc.convenio_codigo is not null then$t$, $t$  if k.id is not null then v_cod := public._lab_convenio_de(e.account_id, e.company_id, coalesce(cc.location_id, e.location_id), cc.convenio_codigo); end if;
+  if v_cod is not null then$t$, 1),
+      (7, 'public.lab_ficha(uuid)', $t$codigo = cc.convenio_codigo;$t$, $t$codigo = v_cod;$t$, 1),
+      (8, 'public.lab_ficha(uuid)', $t$if cc.categoria is not null and cc.convenio_codigo is not null then$t$, $t$if cc.categoria is not null and v_cod is not null then$t$, 1),
+      (9, 'public.lab_ficha(uuid)', $t$public.lab_convenio_tabla$t$, $t$public.lab_convenio_vigente$t$, 3),
+      (11, 'public.lab_ficha(uuid)', $t$and convenio_codigo = v_cod and categoria = cc.categoria$t$, $t$and convenio_codigo = v_cod and categoria = cc.categoria and concepto_codigo <> 'antiguedad'$t$, 1),
+      (10, 'public.lab_ficha(uuid)', $t$and convenio_codigo = cc.convenio_codigo$t$, $t$and convenio_codigo = v_cod$t$, 2),
+      (12, 'public.lab_ficha(uuid)', $t$and t.convenio_codigo = cc.convenio_codigo$t$, $t$and t.convenio_codigo = v_cod$t$, 1),
+      (13, 'public.lab_ficha(uuid)', $t$  -- Su última nómina de Cegid$t$, $t$  -- Las pagas de la versión que rige, si la hay.
+  v_pagas := coalesce((select 12 + (select count(*) from public.lab_convenio_paga p where p.version_id = x.version_id) from public.lab_convenio_vigente x where x.account_id = e.account_id and x.convenio_codigo = v_cod limit 1), v_pagas);
+
+  -- Su última nómina de Cegid$t$, 1),
+      (14, 'public.lab_ficha_guardar(uuid,jsonb)', $t$public.lab_convenio_tabla$t$, $t$public.lab_convenio_vigente$t$, 2),
+      (15, 'public.lab_ficha_guardar(uuid,jsonb)', $t$coalesce(case when j_cond ? 'convenio_codigo' then j_cond ->> 'convenio_codigo' else cc.convenio_codigo end, '') <> ''$t$,
+       $t$coalesce(public._lab_convenio_de(e.account_id, e.company_id, coalesce(case when j_cond ? 'location_id' then (j_cond ->> 'location_id')::uuid else cc.location_id end, e.location_id),
+            case when j_cond ? 'convenio_codigo' then j_cond ->> 'convenio_codigo' else cc.convenio_codigo end), '') <> ''$t$, 1),
+      (16, 'public.lab_ficha_guardar(uuid,jsonb)', $t$x.convenio_codigo = case when j_cond ? 'convenio_codigo' then j_cond ->> 'convenio_codigo' else cc.convenio_codigo end)$t$,
+       $t$x.convenio_codigo = public._lab_convenio_de(e.account_id, e.company_id, coalesce(case when j_cond ? 'location_id' then (j_cond ->> 'location_id')::uuid else cc.location_id end, e.location_id),
+                    case when j_cond ? 'convenio_codigo' then j_cond ->> 'convenio_codigo' else cc.convenio_codigo end))$t$, 2),
+      (17, 'public.lab_alta_guardar(jsonb)', $t$from public.lab_convenio cv$t$, $t$from (select x.account_id, x.codigo, public._lab_convenio_horas_dia(x.account_id, x.codigo, v_alta) as horas_dia from public.lab_convenio x) cv$t$, 1),
+      (18, 'public.lab_poner_categoria(uuid,text,text)', $t$public.lab_convenio_tabla$t$, $t$public.lab_convenio_vigente$t$, 1),
+      (19, 'public.lab_poner_categoria(uuid,text,text)', $t$cc.convenio_codigo is null then$t$,
        $t$public._lab_convenio_de(k.account_id, k.company_id, coalesce(cc.location_id, (select x.location_id from public.employees x where x.id = k.employee_id)), cc.convenio_codigo) is null then$t$, 1),
-      (13, 'public.lab_poner_categoria(uuid,text,text)', $t$convenio_codigo = cc.convenio_codigo and$t$,
+      (20, 'public.lab_poner_categoria(uuid,text,text)', $t$convenio_codigo = cc.convenio_codigo and$t$,
        $t$convenio_codigo = public._lab_convenio_de(k.account_id, k.company_id, coalesce(cc.location_id, (select x.location_id from public.employees x where x.id = k.employee_id)), cc.convenio_codigo) and$t$, 1)
     ) as t(orden, firma, viejo, nuevo, veces) order by orden
   loop
@@ -593,7 +661,8 @@ begin
     insert into public.lab_convenio_version (convenio_codigo, codigo_oficial, nombre, desde, hasta, origen, boletin, publicado, enlace, nota, dudas)
     values ('28002085011981', '28002085011981', 'Hostelería y actividades turísticas de la Comunidad de Madrid', '2025-01-01', null, 'boletin', 'BOCM 82', '2024-04-06', 'https://www.bocm.es/boletin/CM_Orden_BOCM/2024/04/06/BOCM-20240406-2.PDF',
       'Vigencia del 01/01/2023 al 31/12/2025. Se prorroga solo por plazos iguales si nadie lo denuncia (art. 5). El 27/12/2026 no se ha encontrado publicado el que lo sustituya. La tabla es la de 2025, la última.',
-      array['Hay que comprobar si se ha publicado un convenio o una tabla posterior a la de 2025.', 'La clase del establecimiento (A, B, C o catering) y el nivel de cada puesto están en el anexo I: hay que mirarlos para elegir la categoría.'])
+      array['Hay que comprobar si se ha publicado un convenio o una tabla posterior a la de 2025.', 'Aparte de la tabla: una mensualidad más en marzo a quien tenga 58 años y 10 de antigüedad (art. 30) y 56,25 € de quebranto de moneda a quien lleva la caja (transitoria 3.ª).',
+        'La clase del establecimiento (A, B, C o catering) y el nivel de cada puesto están en el anexo I: hay que mirarlos para elegir la categoría.'])
     returning id into v_id;
     perform public._lab_convenio_poner(v_id, jsonb_build_object(
       'importes', (select jsonb_agg(jsonb_build_object('categoria', t.nivel || ' ' || t.clase, 'nombre', 'Nivel ' || t.nivel || case t.clase when 'D' then ', catering' else ', clase ' || t.clase end, 'concepto', 'salario_base', 'concepto_nombre', 'Salario base',
@@ -614,7 +683,7 @@ begin
       'reglas', jsonb_build_array(
         jsonb_build_object('clave', 'jornada', 'valor', '{"horas_anio": 1800, "horas_semana": 40, "horas_dia": 8}'::jsonb, 'articulo', 'art. 14', 'pagina', 'pág. 16'),
         jsonb_build_object('clave', 'antiguedad', 'valor', '{"tipo": "no", "tramos": [], "cuenta": null}'::jsonb, 'articulo', 'disposición transitoria 2.ª', 'texto', 'Suprimida desde el 4/06/1997. Quien la tenía entonces la conserva como propia.'),
-        jsonb_build_object('clave', 'complemento_it', 'valor', '{"hasta_meses": 18, "tramos": [{"causa": "accidente", "desde_dia": 1, "pct": 100}, {"causa": "enfermedad", "vez_en_el_anio": 1, "desde_dia": 1, "pct": 100}, {"causa": "enfermedad", "vez_en_el_anio": 2, "desde_dia": 4, "pct": 100}, {"causa": "hospitalizacion", "desde_dia": 1, "pct": 100}]}'::jsonb,
+        jsonb_build_object('clave', 'complemento_it', 'valor', '{"hasta_meses": 18, "tramos": [{"causa": "accidente", "desde_dia": 1, "pct": 100}, {"causa": "enfermedad", "vez_en_el_anio": 1, "desde_dia": 1, "pct": 100}, {"causa": "enfermedad", "vez_en_el_anio": 2, "desde_dia": 4, "pct": 100}, {"causa": "hospitalizacion", "desde_dia": 1, "pct": 100}, {"causa": "cirugia", "desde_dia": 1, "pct": 100}]}'::jsonb,
           'articulo', 'arts. 39 y 40', 'pagina', 'pág. 28', 'texto', 'De la segunda baja del año en adelante, desde el cuarto día. Además, el importe del plus convenio los días de falta justificada. El art. 40 lo limita por absentismo.'),
         jsonb_build_object('clave', 'vacaciones', 'valor', '{"dias": 30, "tipo": "naturales"}'::jsonb, 'articulo', 'art. 18', 'pagina', 'pág. 19', 'texto', '30 días naturales'),
         jsonb_build_object('clave', 'prueba', 'texto', 'La del acuerdo estatal de hostelería (ALEH).', 'articulo', 'art. 8'),
@@ -629,7 +698,8 @@ begin
     insert into public.lab_convenio_version (convenio_codigo, codigo_oficial, nombre, desde, hasta, origen, boletin, publicado, enlace, nota, dudas)
     values ('28004115011982', '28004115011982', 'Transporte de mercancías por carretera de la Comunidad de Madrid', '2025-01-01', '2025-12-31', 'boletin', 'BOCM 171', '2025-07-19', 'https://www.bocm.es/boletin/CM_Orden_BOCM/2025/07/19/BOCM-20250719-3.PDF',
       'El convenio sigue en vigor hasta que otro lo sustituya (art. 2), y cada 1 de enero su tabla sube un 0,75 %, o lo que subió la vida el año anterior si fue menos. La tabla de 2026 no se ha encontrado publicada el 27/12/2026, así que esta acaba con 2025.',
-      array['Falta la tabla de 2026: el convenio la sube cada 1 de enero, pero no se ha encontrado publicada.', 'El boletín está publicado como imagen: las cifras se han leído dos veces de maneras distintas y coinciden, pero conviene repasarlas.'])
+      array['Falta la tabla de 2026: el convenio la sube cada 1 de enero, pero no se ha encontrado publicada.', 'Al año, un mozo ordinario pasa a especializado; a los dos, un auxiliar administrativo pasa a oficial de 2ª (adicional 3.ª): hay que cambiar la categoría.',
+        'El boletín está publicado como imagen: las cifras se han leído dos veces de maneras distintas y coinciden, pero conviene repasarlas.'])
     returning id into v_id;
     perform public._lab_convenio_poner(v_id, jsonb_build_object(
       'importes', (
@@ -657,7 +727,7 @@ begin
           jsonb_build_object('categoria', '*', 'concepto', 'complemento_puesto', 'concepto_nombre', 'Plus de penosidad (cámaras de congelación)', 'importe', 100.79, 'unidad', 'mes', 'cada_mes', false, 'pagina', 'pág. 58',
             'duda', 'El plus de penosidad es de 100,79 € en la tabla y de 82,98 € en el artículo 11: hay que saber cuál vale.'),
           jsonb_build_object('categoria', '*', 'concepto', 'vale_comida', 'concepto_nombre', 'Ayuda de comida', 'importe', 12.63, 'unidad', 'unidad', 'cada_mes', false, 'pagina', 'pág. 58'),
-          jsonb_build_object('categoria', '*', 'concepto', 'dieta_pernocta', 'concepto_nombre', 'Dieta en España y Portugal', 'importe', 49.52, 'unidad', 'unidad', 'cada_mes', false, 'pagina', 'pág. 58'),
+          jsonb_build_object('categoria', '*', 'concepto', 'dieta_pernocta', 'concepto_nombre', 'Dieta en España y Portugal', 'importe', 49.52, 'unidad', 'unidad', 'cada_mes', false, 'pagina', 'pág. 58', 'duda', 'Las dietas nuevas valen desde el mes siguiente a la publicación, agosto de 2025, no desde enero (art. 14.2).'),
           jsonb_build_object('categoria', '*', 'concepto', 'dieta_pernocta_fuera', 'concepto_nombre', 'Dieta internacional', 'importe', 92.46, 'unidad', 'unidad', 'cada_mes', false, 'pagina', 'pág. 58')),
       'pagas', (select jsonb_agg(jsonb_build_object('nombre', p.nombre, 'conceptos', '["salario_base", "plus_convenio", "antiguedad"]'::jsonb, 'dias', 30, 'duda', case when p.n = 1 then 'El convenio no dice qué día se pagan las tres pagas ni desde cuándo se devengan (art. 7.1.e).' end) order by p.n)
                   from (values (1, 'Navidad'), (2, 'Julio'), (3, 'Beneficios')) p(n, nombre)),
@@ -667,19 +737,19 @@ begin
           'texto', 'Dos bienios y hasta tres quinquenios; cada quinquenio vale dos bienios.', 'duda', 'El convenio no dice desde qué día se cobra un bienio o un quinquenio nuevo.'),
         jsonb_build_object('clave', 'complemento_it', 'valor', '{"sobre": ["salario_base", "antiguedad", "plus_convenio"], "tramos": [{"causa": "accidente", "desde_dia": 1, "pct": 100}, {"causa": "enfermedad", "desde_dia": 16, "pct": 100, "hasta_meses": 8}, {"causa": "hospitalizacion", "desde_dia": 1, "pct": 100}, {"causa": "cirugia_ambulatoria", "desde_dia": 1, "pct": 100}]}'::jsonb,
           'articulo', 'art. 15', 'pagina', 'págs. 48 y 49', 'texto', 'Las pagas extra no se reducen por los días de baja.'),
-        jsonb_build_object('clave', 'vacaciones', 'valor', '{"dias": 23, "tipo": "laborables"}'::jsonb, 'texto', '23 días laborables'),
-        jsonb_build_object('clave', 'nocturnidad', 'valor', '{"tramos": [{"desde": "22:00", "hasta": "06:00", "pct": 20}]}'::jsonb, 'texto', 'Sobre salario base, plus convenio y antigüedad de todo el año, entre las horas de la jornada anual.'),
+        jsonb_build_object('clave', 'vacaciones', 'valor', '{"dias": 23, "tipo": "laborables"}'::jsonb, 'articulo', 'art. 12', 'texto', '23 días laborables'),
+        jsonb_build_object('clave', 'nocturnidad', 'valor', '{"tramos": [{"desde": "22:00", "hasta": "06:00", "pct": 20}]}'::jsonb, 'articulo', 'art. 10', 'texto', 'Sobre salario base, plus convenio y antigüedad de todo el año, entre las horas de la jornada anual.'),
         jsonb_build_object('clave', 'actualizacion', 'valor', '{"cada": "01-01", "pct": 0.75, "tope": "ipc_anterior"}'::jsonb, 'articulo', 'art. 2'),
         jsonb_build_object('clave', 'absorcion', 'texto', 'Se compensa y se absorbe en cómputo anual; quien cobraba más en conjunto lo conserva.', 'articulo', 'arts. 3 y 4'))));
   end if;
 end $semilla$;
 
 -- ═════════════════════════ 7 · Permisos ═════════════════════════
-revoke all on function public._lab_convenio_de(uuid, uuid, uuid, text), public._lab_convenio_version_en(uuid, text, date), public._lab_convenio_filas(uuid), public._lab_convenio_tablas(uuid, text, text, date, date),
+revoke all on function public._lab_convenio_horas_dia(uuid, text, date), public._lab_convenio_campos(jsonb), public._lab_convenio_de(uuid, uuid, uuid, text), public._lab_convenio_version_en(uuid, text, date), public._lab_convenio_filas(uuid), public._lab_convenio_tablas(uuid, text, text, date, date),
   public._lab_convenio_fecha(text), public._lab_convenio_mesdia(text, text), public._lab_convenio_cabecera(uuid, text), public._lab_convenio_de_cegid(uuid, text),
   public._lab_convenio_al_traer(), public._lab_convenio_poner(uuid, jsonb), public._lab_convenio_dudas(uuid), public._lab_convenio_raices(uuid, date),
   public._lab_convenio_anual(uuid, uuid) from public, anon, authenticated;
-grant execute on function public._lab_convenio_de(uuid, uuid, uuid, text), public._lab_convenio_version_en(uuid, text, date), public._lab_convenio_filas(uuid), public._lab_convenio_tablas(uuid, text, text, date, date),
+grant execute on function public._lab_convenio_horas_dia(uuid, text, date), public._lab_convenio_campos(jsonb), public._lab_convenio_de(uuid, uuid, uuid, text), public._lab_convenio_version_en(uuid, text, date), public._lab_convenio_filas(uuid), public._lab_convenio_tablas(uuid, text, text, date, date),
   public._lab_convenio_fecha(text), public._lab_convenio_mesdia(text, text), public._lab_convenio_cabecera(uuid, text), public._lab_convenio_de_cegid(uuid, text),
   public._lab_convenio_al_traer(), public._lab_convenio_poner(uuid, jsonb), public._lab_convenio_dudas(uuid), public._lab_convenio_raices(uuid, date),
   public._lab_convenio_anual(uuid, uuid) to service_role;
