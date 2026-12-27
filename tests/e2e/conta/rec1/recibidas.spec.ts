@@ -22,6 +22,7 @@
 import { mkdirSync } from 'node:fs'
 import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { elMarco } from '../empresa'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
 
@@ -57,6 +58,8 @@ async function simular(page: Page, Q: string) {
   })
   await page.route(/\/rest\/v1\/conta_grupo_estimacion\?/, (r) => json(r, (r.request().url().includes('tipo=eq.gastos') ? GG : [['01', 'INGRESOS DE EXPLOTACIÓN', 'Ingresos de explotación', '01', false]])
     .map(([codigo, descripcion, tipo_oficial, casilla_130, no_computa]) => ({ codigo, descripcion, tipo_oficial, casilla_130, no_computa }))))
+  // Las facturas son simuladas: la base no las conoce y por qué esperan tampoco (IVA1); aquí se mide la ficha sin ese aviso.
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_espera/, (r) => json(r, { espera: false }))
   await page.route(/\/rest\/v1\/company_activity\?/, (r) => (r.request().method() !== 'GET' ? r.fallback() : json(r, [{
     id: ACT, account_id: CUENTA_A.id, company_id: Q, kind: 'professional', iae_code: '2_774', cnae_version: '2025', cnae_code: null, description: 'Actividad de ejemplo',
     started_on: '2019-03-01', ended_on: null, is_main: true, created_at: '2026-01-01T00:00:00Z', created_by: null, erp10_number: 1, vat_regime: 'general', income_group: '01', expense_group: '03',
@@ -144,9 +147,8 @@ test('REC1 · las recibidas de un autónomo: leídas del PDF, traídas de ERP10,
   // medir nada: si no está, falla diciendo «marco equivocado», no «3 filas». Sin el núcleo se pinta el marco de siempre (la
   // barra de Folvy), y ahí no se miden filas.
   const marcoDeSumied = async (donde: string) => {
-    const cinta = page.getByRole('tablist', { name: 'La cinta' })
-    const esta = await cinta.waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
-    expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (sin la cinta de arriba; ¿la barra de Folvy?). No se mide la ficha ni las filas.`).toBe(true)
+    const esta = await elMarco(page).waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
+    expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (¿la barra de Folvy?). No se mide la ficha ni las filas.`).toBe(true)
     await expect(rec.getByLabel('Ficha de la factura'), `marco equivocado en ${donde}: la pantalla no está dentro de la ventana de Sumied`).toBeVisible()
   }
   // Lo medido en cada captura, para el informe (no para la prueba): ficha entera y filas a la vista.

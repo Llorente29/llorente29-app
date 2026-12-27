@@ -1,0 +1,29 @@
+[
+ {
+  "id": "1842-1",
+  "pr": 1842,
+  "fecha": "2026-12-27T07:39:33Z",
+  "producto": "sumied",
+  "apartado": "Facturas",
+  "frase": "en un portátil, las fichas de recibidas y emitidas se ven enteras, con su total, su retención y su asiento.",
+  "ruta": null
+ },
+ {
+  "id": "1842-2",
+  "pr": 1842,
+  "fecha": "2026-12-27T07:39:33Z",
+  "producto": "sumied",
+  "apartado": "Recibos y cobros",
+  "frase": "la lista y el recibo elegido se ven a la vez.",
+  "ruta": null
+ },
+ {
+  "id": "1842-3",
+  "pr": 1842,
+  "fecha": "2026-12-27T07:39:33Z",
+  "producto": "sumied",
+  "apartado": "Ventanas de contabilidad",
+  "frase": "llegan siempre hasta abajo y aprovechan más el ancho.",
+  "ruta": null
+ }
+]
