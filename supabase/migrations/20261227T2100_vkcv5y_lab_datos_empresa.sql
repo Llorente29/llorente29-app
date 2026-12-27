@@ -82,6 +82,32 @@ create or replace function public._lab_empresa_puede(p_account uuid, p_company u
           or public._lab_puede(p_account, p_company, p_nivel)), false)
 $$;
 
+-- El sello sirve para firmar: tiene su sitio privado y solo lo ve y lo cambia quien lleva esa empresa. Ruta: <cuenta>/<empresa>/<fichero>.
+create or replace function public._lab_sello_puede(p_ruta text, p_nivel int) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+declare v_acc uuid; v_company uuid;
+begin
+  begin
+    v_acc := split_part(p_ruta, '/', 1)::uuid; v_company := split_part(p_ruta, '/', 2)::uuid;
+  exception when invalid_text_representation then return false;
+  end;
+  return exists (select 1 from public.company c where c.id = v_company and c.account_id = v_acc) and public._lab_empresa_puede(v_acc, v_company, p_nivel);
+end $$;
+revoke all on function public._lab_sello_puede(text, int) from public, anon;
+grant execute on function public._lab_sello_puede(text, int) to authenticated, service_role;
+
+do $$
+begin
+  if to_regclass('storage.objects') is null then return; end if;   -- la base local de pruebas no tiene Storage
+  insert into storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
+  values ('lab-sellos', 'lab-sellos', false, 1048576, array['image/png', 'image/jpeg', 'image/webp']) on conflict (id) do nothing;
+  if not exists (select 1 from pg_policies where schemaname = 'storage' and tablename = 'objects' and policyname = 'lab_sellos_select') then
+    create policy lab_sellos_select on storage.objects for select to authenticated using (bucket_id = 'lab-sellos' and public._lab_sello_puede(name, 1));
+    create policy lab_sellos_insert on storage.objects for insert to authenticated with check (bucket_id = 'lab-sellos' and public._lab_sello_puede(name, 2));
+    create policy lab_sellos_delete on storage.objects for delete to authenticated using (bucket_id = 'lab-sellos' and public._lab_sello_puede(name, 2));
+  end if;
+end $$;
+
 do $$
 declare t text;
 begin
@@ -118,6 +144,7 @@ begin
       (select jsonb_build_object('nombre', p.full_name, 'nif', p.tax_id, 'cargo', case when 'administrator' = any (p.roles) then 'Administración' else 'Representante' end)
          from public.company_person p where p.company_id = e.id and p.ended_on is null and p.roles && array['representative', 'administrator']::text[]
         order by ('representative' = any (p.roles)) desc, p.started_on nulls last, p.full_name limit 1) end,
+    'hay_representante', exists (select 1 from public.company_person p where p.company_id = e.id and p.ended_on is null and p.roles && array['representative', 'administrator']::text[]),
     'cuentas', coalesce((select jsonb_agg(jsonb_build_object('cuenta', c.cuenta, 'nota', c.nota, 'principal', c.principal,
         'actividad', (select jsonb_build_object('codigo', a.codigo, 'version', a.version, 'desde', a.desde) from public.lab_actividad a
                        where a.company_id = e.id and a.cuenta_cotizacion = c.cuenta and a.desde <= current_date
@@ -261,6 +288,9 @@ begin
   if v_faltan <> '[]' then return jsonb_build_object('ok', false, 'faltan', v_faltan); end if;
 
   -- Si el local cambió de empresa, lo de la anterior no se hereda.
+  insert into public.lab_cambio (account_id, tabla, registro_id, campo, antes, despues, fecha_efecto, motivo, quien)
+  select l.account_id, 'lab_centro', l.id, 'empresa', to_jsonb(d), null, current_date, 'El centro cambió de empresa', auth.uid()
+    from public.lab_centro d where d.location_id = l.id and d.company_id <> l.company_id;
   delete from public.lab_centro d where d.location_id = l.id and d.company_id <> l.company_id;
   insert into public.lab_centro (location_id, account_id, company_id) values (l.id, l.account_id, l.company_id) on conflict (location_id) do nothing;
   select * into v_antes from public.lab_centro d where d.location_id = l.id for update;

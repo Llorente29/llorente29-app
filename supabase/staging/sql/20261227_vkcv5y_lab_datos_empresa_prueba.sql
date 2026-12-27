@@ -142,6 +142,13 @@ begin
   r := pg_temp.como('e1', format('select public.lab_empresa_cuenta_guardar(%L, %L)', pg_temp.i('c1'), '123'));
   perform pg_temp.igual('3 · mal escrita', r ->> 'ok', 'false');
 
+  -- 3b · El sello: solo de quien lleva esa empresa, y de su cuenta.
+  for x in select * from (values ('e1', 'a0', 'c1', 2, true), ('e3', 'a0', 'c1', 2, true), ('e3', 'a0', 'c2', 1, false), ('e4', 'a0', 'c1', 1, true), ('e4', 'a0', 'c1', 2, false), ('e5', 'a0', 'c1', 1, false),
+                                 ('e6', 'a0', 'c1', 1, false), ('e1', 'a0', 'c3', 1, false)) v(u, a, c, n, puede) loop
+    perform pg_temp.igual('3b · sello ' || x.u || x.c || x.n, (pg_temp.como(x.u, format('select to_jsonb(public._lab_sello_puede(%L, %s))', pg_temp.i(x.a) || '/' || pg_temp.i(x.c) || '/s.png', x.n)))::text, x.puede::text);
+  end loop;
+  perform pg_temp.igual('3b · ruta rara', (pg_temp.como('e1', $q$select to_jsonb(public._lab_sello_puede('a/b/c', 1))$q$))::text, 'false');
+
   -- 4 · Centros
   r := pg_temp.como('e3', format('select public.lab_centro_guardar(%L, %L)', pg_temp.i('d1'), '{"numero":"1","codigo_postal":"28001","responsable":"Diego Muestra","cnae":"5610","cuenta_cotizacion":"0111 28 0000009 09"}'));
   perform pg_temp.igual('4 · guarda', r ->> 'ok', 'true');

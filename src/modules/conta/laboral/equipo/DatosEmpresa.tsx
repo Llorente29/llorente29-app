@@ -11,10 +11,10 @@ import { Boton, Campo as Casilla, Selector, Texto } from '@/modules/conta/diseno
 import { useLeerConservando } from '@/modules/conta/libros/contexto'
 import { Plegado, TodaviaNo } from '../piezas/Piezas'
 import {
-  CENTRO, CONVENIO_Y_PAGAS, HACIENDA, REPRESENTANTE, SEGURIDAD_SOCIAL, cambiosDe, casillaDe, faltanDe, resumenDe, textoDe,
+  CENTRO, CONVENIO_Y_PAGAS, HACIENDA, REPRESENTANTE, SEGURIDAD_SOCIAL, cambiosDe, casillaDe, conRepresentanteEntero, faltanDe, resumenDe, textoDe,
   type Campo, type CentroDatos, type Convenio, type Cuenta, type DatosDeEmpresa, type Fila,
 } from './datosEmpresa'
-import { guardarActividad, guardarCentro, guardarCuenta, guardarEmpresa, leerDatosEmpresa, subirSello } from './datosEmpresaService'
+import { guardarActividad, guardarCentro, guardarCuenta, guardarEmpresa, leerDatosEmpresa, quitarSello, subirSello } from './datosEmpresaService'
 import '../ficha/ficha.css'
 
 /** Guarda y dice qué pasó: null si fue bien; si no, el porqué. */
@@ -98,15 +98,15 @@ function Dato({ etiqueta, valor }: { etiqueta: string; valor: ReactNode }) {
 }
 
 /** Un bloque que enseña sus datos y, con «Cambiar», sus casillas. Guardar manda solo lo que ha cambiado. */
-function Bloque({ titulo, que, prueba, campos, fila, convenios, puede, guardar, antes, despues, children }: {
+function Bloque({ titulo, que, prueba, campos, fila, convenios, puede, guardar, antes, despues, pistas, children }: {
   titulo: string; que?: string; prueba: string; campos: Campo[]; fila: Fila; convenios: Convenio[]; puede: boolean; guardar: Guardar
-  antes?: ReactNode; despues?: ReactNode; children?: ReactNode
+  antes?: ReactNode; despues?: ReactNode; pistas?: Record<string, string>; children?: ReactNode
 }) {
   const [casillas, setCasillas] = useState<Record<string, string> | null>(null)
   const [ocupado, setOcupado] = useState(false)
   const [fallo, setFallo] = useState('')
   async function enviar() {
-    const cambios = cambiosDe(campos, fila, casillas ?? {})
+    const cambios = conRepresentanteEntero(cambiosDe(campos, fila, casillas ?? {}), fila)
     if (Object.keys(cambios).length === 0) { setCasillas(null); return }
     setOcupado(true); setFallo('')
     const porque = await guardar(cambios)
@@ -140,7 +140,7 @@ function Bloque({ titulo, que, prueba, campos, fila, convenios, puede, guardar, 
                     ? <Selector {...x} valor={v} alCambiar={poner} opciones={[{ valor: '', texto: '—' }, ...opciones]} data-prueba={`${prueba}-${c.col}`} />
                     : <>
                         <Texto {...x} valor={v} alCambiar={poner} inputMode={c.clase === 'numero' ? 'numeric' : undefined} data-prueba={`${prueba}-${c.col}`}
-                          list={c.clase === 'convenio' ? `${prueba}-convenios` : undefined} placeholder={c.clase === 'convenio' ? 'Código del convenio' : undefined} />
+                          list={c.clase === 'convenio' ? `${prueba}-convenios` : undefined} placeholder={c.clase === 'convenio' ? 'Código del convenio' : pistas?.[c.col]} />
                         {c.clase === 'convenio' && <datalist id={`${prueba}-convenios`}>{convenios.map((o) => <option key={o.codigo} value={o.codigo}>{o.nombre ?? o.codigo}</option>)}</datalist>}
                       </>}
                 </Casilla>
@@ -184,7 +184,7 @@ function Cuentas({ d, puede, companyId, tras }: { d: DatosDeEmpresa; puede: bool
       {puede && (
         <form className="lab-emp-linea" onSubmit={(e) => {
           e.preventDefault()
-          void enviar(guardarCuenta(companyId, nueva, { p_nota: nota }), 'Cuenta de cotización añadida.').then((r) => { if (!r) { setNueva(''); setNota('') } })
+          void enviar(guardarCuenta(companyId, nueva, { p_nota: nota.trim() || undefined }), 'Cuenta de cotización añadida.').then((r) => { if (!r) { setNueva(''); setNota('') } })
         }}>
           <input className="s-control" value={nueva} onChange={(e) => setNueva(e.target.value)} placeholder="28 0000000 00" aria-label="Cuenta de cotización nueva" data-prueba="empresa-cuenta-nueva" />
           <input className="s-control" value={nota} onChange={(e) => setNota(e.target.value)} placeholder="Para qué es (si quieres)" aria-label="Para qué es" />
@@ -200,6 +200,7 @@ function FilaCuenta({ c, puede, conMarca, companyId, enviar }: {
   c: Cuenta; puede: boolean; conMarca: boolean; companyId: string; enviar: Tras
 }) {
   const [cnae, setCnae] = useState<string | null>(null)
+  const [quitando, setQuitando] = useState(false)
   return (
     <li>
       <span>
@@ -209,16 +210,23 @@ function FilaCuenta({ c, puede, conMarca, companyId, enviar }: {
       {puede && (
         <span className="lab-emp-linea">
           {conMarca && (cnae === null
-            ? <Boton variante="fantasma" onClick={() => setCnae(c.actividad?.codigo ?? '')}>CNAE</Boton>
+            ? <Boton variante="fantasma" onClick={() => setCnae(c.actividad?.version === '2025' ? c.actividad.codigo : '')}>CNAE</Boton>
             : <form className="lab-emp-linea" onSubmit={(e) => {
                 e.preventDefault()
-                void enviar(guardarActividad(companyId, c.cuenta, cnae), 'CNAE guardado.').then((r) => { if (!r) setCnae(null) })
+                void enviar(guardarActividad(companyId, c.cuenta, cnae.trim(), c.actividad?.version === '2025' ? c.actividad.desde : undefined), 'CNAE guardado.').then((r) => { if (!r) setCnae(null) })
               }}>
                 <input className="s-control" value={cnae} onChange={(e) => setCnae(e.target.value)} inputMode="numeric" placeholder="CNAE de 2025" aria-label={`CNAE de la cuenta ${c.cuenta}`} />
-                <Boton type="submit" variante="principal">Guardar</Boton>
+                <Boton type="submit" variante="principal" disabled={!cnae.trim()}>Guardar</Boton>
+                <Boton variante="fantasma" onClick={() => setCnae(null)}>Cancelar</Boton>
               </form>)}
           {!c.principal && <Boton variante="fantasma" onClick={() => void enviar(guardarCuenta(companyId, c.cuenta, { p_principal: true }), `La principal es ahora la ${c.cuenta}.`)}>Principal</Boton>}
-          <Boton variante="fantasma" onClick={() => void enviar(guardarCuenta(companyId, c.cuenta, { p_quitar: true }), `Cuenta ${c.cuenta} quitada.`)}>Quitar</Boton>
+          {!quitando
+            ? <Boton variante="fantasma" onClick={() => setQuitando(true)}>Quitar</Boton>
+            : <>
+                <span>¿Quitar la {c.cuenta}?</span>
+                <Boton onClick={() => void enviar(guardarCuenta(companyId, c.cuenta, { p_quitar: true }), `Cuenta ${c.cuenta} quitada.`)}>Sí, quitar</Boton>
+                <Boton variante="fantasma" onClick={() => setQuitando(false)}>No</Boton>
+              </>}
         </span>
       )}
     </li>
@@ -233,9 +241,9 @@ function Sello({ d, companyId, tras }: { d: DatosDeEmpresa; companyId: string; t
       <label className="lab-emp-fichero">
         {d.datos.sello_path ? 'Cambiar el sello' : 'Subir el sello'} (PNG, JPG o WebP, hasta 1 MB)
         <input type="file" accept="image/png,image/jpeg,image/webp" data-prueba="empresa-sello"
-          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void enviar(subirSello(d.empresa.cuenta, companyId, f), `Sello puesto: «${f.name}».`) }} />
+          onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void enviar(subirSello(d.empresa.cuenta, companyId, f, (d.datos.sello_path as string) || null), `Sello puesto: «${f.name}».`) }} />
       </label>
-      {!!d.datos.sello_path && <Boton variante="fantasma" onClick={() => void enviar(guardarEmpresa(companyId, { sello_path: '' }), 'Sello quitado.')}>Quitar el sello</Boton>}
+      {!!d.datos.sello_path && <Boton variante="fantasma" onClick={() => void enviar(quitarSello(companyId, String(d.datos.sello_path)), 'Sello quitado.')}>Quitar el sello</Boton>}
       {fallo && <p className="s-aviso-lista" data-tono="falta" role="alert">{fallo}</p>}
     </div>
   )
@@ -245,6 +253,7 @@ function Centro({ c, convenios, puede, guardar }: { c: CentroDatos; convenios: C
   const telefono = c.datos.telefono ?? c.telefono_local
   return (
     <Bloque titulo={c.nombre} prueba={`empresa-centro`} campos={CENTRO} fila={{ ...c.datos, telefono }} convenios={convenios} puede={puede} guardar={guardar}
-      antes={<Dato etiqueta="Dirección" valor={c.direccion} />} />
+      antes={<Dato etiqueta="Dirección" valor={c.direccion} />}
+      pistas={c.telefono_local ? { telefono: `Vacío: el del local, ${c.telefono_local}` } : undefined} />
   )
 }

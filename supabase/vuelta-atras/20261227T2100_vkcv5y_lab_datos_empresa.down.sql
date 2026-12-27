@@ -10,6 +10,13 @@ begin
   end loop;
   if n > 0 then raise exception 'Hay % filas de datos laborales guardadas: no se deshace.', n; end if;
 end $$;
+do $$ begin
+  if to_regclass('storage.objects') is null then return; end if;
+  drop policy if exists lab_sellos_select on storage.objects;
+  drop policy if exists lab_sellos_insert on storage.objects;
+  drop policy if exists lab_sellos_delete on storage.objects;
+end $$;   -- el bucket lab-sellos se queda: vacío no estorba
+drop function if exists public._lab_sello_puede(text, int);
 drop function if exists public.lab_empresa_ver(uuid);
 drop function if exists public.lab_empresa_guardar(uuid, jsonb);
 drop function if exists public.lab_empresa_cuenta_guardar(uuid, text, text, boolean, boolean);

@@ -35,17 +35,27 @@ export const guardarCentro = (locationId: string, datos: Fila) => guardar('lab_c
 export const guardarCuenta = (companyId: string, cuenta: string, extra: { p_nota?: string; p_principal?: boolean; p_quitar?: boolean } = {}) =>
   guardar('lab_empresa_cuenta_guardar', { p_company: companyId, p_cuenta: cuenta, ...extra })
 /** La actividad con la que cotiza una cuenta (NOM2c): la clasificación de 2025. */
-export const guardarActividad = (companyId: string, cuenta: string, codigo: string) =>
-  guardar('lab_actividad_guardar', { p_company: companyId, p_cuenta: cuenta, p_version: '2025', p_codigo: codigo })
+export const guardarActividad = (companyId: string, cuenta: string, codigo: string, desde?: string) =>
+  guardar('lab_actividad_guardar', { p_company: companyId, p_cuenta: cuenta, p_version: '2025', p_codigo: codigo, ...(desde ? { p_desde: desde } : {}) })
 
-/** El sello del recibo, en el mismo sitio privado que el logo. */
-export async function subirSello(accountId: string, companyId: string, fichero: File): Promise<string | null> {
+const SELLOS = 'lab-sellos'
+
+/** El sello del recibo, en su sitio privado: solo de quien lleva la empresa. El de antes se borra. */
+export async function subirSello(accountId: string, companyId: string, fichero: File, anterior: string | null): Promise<string | null> {
   const motivo = motivoLogoNoValido(fichero)
   if (motivo) return motivo.replace(/logo/g, 'sello')
   if (!supabase) return 'Sin conexión con la base.'
   const ext = fichero.type === 'image/png' ? 'png' : fichero.type === 'image/webp' ? 'webp' : 'jpg'
   const ruta = `${accountId}/${companyId}/sello-${Date.now()}.${ext}`
-  const { error } = await supabase.storage.from('company-logos').upload(ruta, fichero, { contentType: fichero.type })
+  const { error } = await supabase.storage.from(SELLOS).upload(ruta, fichero, { contentType: fichero.type })
   if (error) return `No se ha podido subir el sello: ${error.message}`
-  return guardarEmpresa(companyId, { sello_path: ruta })
+  const porque = await guardarEmpresa(companyId, { sello_path: ruta })
+  if (porque === null && anterior) await supabase.storage.from(SELLOS).remove([anterior])
+  return porque
+}
+
+export async function quitarSello(companyId: string, anterior: string): Promise<string | null> {
+  const porque = await guardarEmpresa(companyId, { sello_path: '' })
+  if (porque === null) await supabase!.storage.from(SELLOS).remove([anterior])
+  return porque
 }

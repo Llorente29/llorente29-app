@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CENTRO, CONVENIO_Y_PAGAS, SEGURIDAD_SOCIAL, cambiosDe, faltanDe, resumenDe, textoDe, type DatosDeEmpresa } from '@/modules/conta/laboral/equipo/datosEmpresa'
+import { CENTRO, CONVENIO_Y_PAGAS, SEGURIDAD_SOCIAL, cambiosDe, conRepresentanteEntero, faltanDe, resumenDe, textoDe, type DatosDeEmpresa } from '@/modules/conta/laboral/equipo/datosEmpresa'
 
 const vacia: DatosDeEmpresa = {
   puede_cambiar: true, con_marca: true,
@@ -26,6 +26,12 @@ describe('datos laborales de la empresa', () => {
     expect(cambiosDe(SEGURIDAD_SOCIAL, fila, { mutua: '', inactiva: 'si' })).toEqual({ mutua: '', inactiva: true })
     expect(cambiosDe(CONVENIO_Y_PAGAS, fila, { pagas_anuales: '14', pagas_prorrateadas: 'no' })).toEqual({ pagas_prorrateadas: false })
     expect(cambiosDe(CENTRO, {}, { numero: '2' })).toEqual({ numero: '2' })
+  })
+
+  it('guarda el representante entero', () => {
+    const fila = { representante_nombre: 'Carmen Ejemplo', representante_cargo: 'Administración' }
+    expect(conRepresentanteEntero({ representante_cargo: 'Gerente' }, fila)).toEqual({ representante_cargo: 'Gerente', representante_nombre: 'Carmen Ejemplo', representante_nif: '' })
+    expect(conRepresentanteEntero({ mutua: 'X' }, fila)).toEqual({ mutua: 'X' })
   })
 
   it('enseña el convenio con su nombre y su código', () => {

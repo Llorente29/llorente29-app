@@ -149,8 +149,6 @@ export default function EquipoPagina({
               </Caja>
             </div>
 
-            {empresaId && <DatosEmpresa key={empresaId} companyId={empresaId} />}
-
             <div className="lab-eq-barra">
               <h2>{visibles.length === personas.length
                 ? `${personas.length === 1 ? 'La persona' : `Las ${personas.length} personas`}`
@@ -213,6 +211,8 @@ export default function EquipoPagina({
             )}
           </>
         )}
+        {/* También en una empresa sin nadie de alta: el régimen, la cuenta y el convenio van antes de la primera alta. */}
+        {empresaId && <DatosEmpresa key={empresaId} companyId={empresaId} />}
       </div>
     </PantallaLaboral>
   )

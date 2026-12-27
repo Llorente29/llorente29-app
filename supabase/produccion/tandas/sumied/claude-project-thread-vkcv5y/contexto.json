@@ -2,7 +2,7 @@
  "_que": "Datos laborales de la empresa · la tanda AÑADE tres tablas vacías y sus funciones. Medido en SOLO LECTURA el 27/12: nada de la tanda en la base ni en el historial.",
  "medido": "2026-12-27T14:00Z",
  "tanda": {
-  "supabase/migrations/20261227T2100_vkcv5y_lab_datos_empresa.sql": "de0c4bb625b3e836a93d56eaf62f0e0b"
+  "supabase/migrations/20261227T2100_vkcv5y_lab_datos_empresa.sql": "6b1fb21e2560d55041a1cc6922c237e5"
  },
  "contexto": {
   "tablas": [],

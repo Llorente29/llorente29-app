@@ -13,6 +13,7 @@ export interface DatosDeEmpresa {
   empresa: { cuenta: string; nif: string | null; tipo: string | null; direccion: string | null; telefono: string | null; correo: string | null; hacienda: string | null; logo: string | null }
   datos: Fila
   representante_ficha: { nombre: string; nif: string | null; cargo: string } | null
+  hay_representante?: boolean
   cuentas: Cuenta[]
   cuentas_en_contratos: string[]
   convenios: Convenio[]
@@ -95,6 +96,16 @@ export function cambiosDe(campos: readonly Campo[], fila: Fila, casillas: Record
   return salida
 }
 
+const DEL_REPRESENTANTE = ['representante_nombre', 'representante_cargo', 'representante_nif']
+
+/** El representante va entero: si se toca uno de sus tres datos se guardan los tres como se ven, también los que venían de «Socios y cargos». */
+export function conRepresentanteEntero(cambios: Fila, fila: Fila): Fila {
+  if (!DEL_REPRESENTANTE.some((k) => k in cambios)) return cambios
+  const salida: Fila = { ...cambios }
+  for (const k of DEL_REPRESENTANTE) if (!(k in salida)) salida[k] = vacio(fila[k]) ? '' : String(fila[k])
+  return salida
+}
+
 /** Los datos sin los que la empresa no está completa. Devuelve sus nombres. */
 export function faltanDe(d: DatosDeEmpresa): string[] {
   const principal = d.cuentas.find((c) => c.principal)
@@ -105,7 +116,7 @@ export function faltanDe(d: DatosDeEmpresa): string[] {
   if (vacio(d.datos.mutua)) faltan.push('Mutua')
   if (vacio(d.datos.convenio_codigo)) faltan.push('Convenio')
   if (vacio(d.datos.calendario)) faltan.push('Calendario laboral')
-  if (vacio(d.datos.representante_nombre) && !d.representante_ficha) faltan.push('Representante')
+  if (vacio(d.datos.representante_nombre) && !d.representante_ficha && !d.hay_representante) faltan.push('Representante')
   return faltan
 }
 
