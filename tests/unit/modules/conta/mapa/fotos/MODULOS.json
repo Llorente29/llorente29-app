@@ -1961,6 +1961,87 @@
     ]
    },
    {
+    "id": "laboral-personas",
+    "etiqueta": "Personas",
+    "grupos": [
+     {
+      "titulo": "Personas",
+      "botones": [
+       {
+        "id": "laboral.alta",
+        "etiqueta": "Dar de alta",
+        "icono": "personas",
+        "ruta": "laboral/alta",
+        "prefijos": [
+         "laboral/alta"
+        ],
+        "pestana": "Dar de alta"
+       },
+       {
+        "id": "laboral.ausencias",
+        "etiqueta": "Vacaciones y ausencias",
+        "icono": "personas",
+        "ruta": "laboral/solicitudes",
+        "prefijos": [
+         "laboral/solicitudes"
+        ],
+        "pestana": "Vacaciones y ausencias"
+       },
+       {
+        "id": "laboral.formacion",
+        "etiqueta": "Formación",
+        "icono": "personas",
+        "ruta": "laboral/formacion",
+        "prefijos": [
+         "laboral/formacion"
+        ],
+        "pestana": "Formación"
+       },
+       {
+        "id": "laboral.nominas",
+        "etiqueta": "Nóminas de la gestoría",
+        "icono": "personas",
+        "ruta": "laboral/nominas",
+        "prefijos": [
+         "laboral/nominas"
+        ],
+        "pestana": "Nóminas de la gestoría"
+       },
+       {
+        "id": "laboral.centros",
+        "etiqueta": "Centros de trabajo",
+        "icono": "personas",
+        "ruta": "laboral/centros",
+        "prefijos": [
+         "laboral/centros"
+        ],
+        "pestana": "Centros de trabajo"
+       },
+       {
+        "id": "laboral.portal",
+        "etiqueta": "Portal del empleado",
+        "icono": "personas",
+        "ruta": "laboral/portal",
+        "prefijos": [
+         "laboral/portal"
+        ],
+        "pestana": "Portal del empleado"
+       },
+       {
+        "id": "laboral.importar",
+        "etiqueta": "Importar historial",
+        "icono": "personas",
+        "ruta": "laboral/importar-historial",
+        "prefijos": [
+         "laboral/importar-historial"
+        ],
+        "pestana": "Importar historial"
+       }
+      ]
+     }
+    ]
+   },
+   {
     "id": "laboral-tiempo",
     "etiqueta": "Tiempo",
     "grupos": [
@@ -2087,77 +2168,6 @@
          "laboral/plantilla"
         ],
         "pestana": "Horas y contrato"
-       }
-      ]
-     }
-    ]
-   },
-   {
-    "id": "laboral-personas",
-    "etiqueta": "Personas",
-    "grupos": [
-     {
-      "titulo": "Personas",
-      "botones": [
-       {
-        "id": "laboral.ausencias",
-        "etiqueta": "Vacaciones y ausencias",
-        "icono": "personas",
-        "ruta": "laboral/solicitudes",
-        "prefijos": [
-         "laboral/solicitudes"
-        ],
-        "pestana": "Vacaciones y ausencias"
-       },
-       {
-        "id": "laboral.formacion",
-        "etiqueta": "Formación",
-        "icono": "personas",
-        "ruta": "laboral/formacion",
-        "prefijos": [
-         "laboral/formacion"
-        ],
-        "pestana": "Formación"
-       },
-       {
-        "id": "laboral.nominas",
-        "etiqueta": "Nóminas de la gestoría",
-        "icono": "personas",
-        "ruta": "laboral/nominas",
-        "prefijos": [
-         "laboral/nominas"
-        ],
-        "pestana": "Nóminas de la gestoría"
-       },
-       {
-        "id": "laboral.centros",
-        "etiqueta": "Centros de trabajo",
-        "icono": "personas",
-        "ruta": "laboral/centros",
-        "prefijos": [
-         "laboral/centros"
-        ],
-        "pestana": "Centros de trabajo"
-       },
-       {
-        "id": "laboral.portal",
-        "etiqueta": "Portal del empleado",
-        "icono": "personas",
-        "ruta": "laboral/portal",
-        "prefijos": [
-         "laboral/portal"
-        ],
-        "pestana": "Portal del empleado"
-       },
-       {
-        "id": "laboral.importar",
-        "etiqueta": "Importar historial",
-        "icono": "personas",
-        "ruta": "laboral/importar-historial",
-        "prefijos": [
-         "laboral/importar-historial"
-        ],
-        "pestana": "Importar historial"
        }
       ]
      }

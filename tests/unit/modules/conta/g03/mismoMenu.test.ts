@@ -25,7 +25,7 @@ const ANTES = JSON.parse(readFileSync(join(__dirname, 'foto-antes.json'), 'utf8'
 const ASESORIAS = new Set(HOY.filter((e) => e.asesoria).map((e) => e.quien))
 const vistaAntes = (quien: string) => Object.fromEntries(Object.entries(ANTES.empresas[quien]).map(([c, i]) => {
   const v = conNav1(conFp1(conR09(conG04(ANTES.vistas[i]))))
-  return [c, ASESORIAS.has(quien) ? conLab3a(v) : v]
+  return [c, conAlta(ASESORIAS.has(quien) ? conLab3a(v) : v)]
 }))
 
 /**
@@ -95,6 +95,16 @@ function conFp1(v: unknown): unknown {
  * LAB3a (27/12) · Y otro: en una asesoría, Laboral empieza por «Todas las empresas» (la gente de todos sus clientes), en el
  * menú y en el buscador. Solo en la asesoría: a las demás empresas no les cambia nada.
  */
+/**
+ * ALT1b (27/12) · Y otro más, para quien tiene Laboral: «Dar de alta» justo detrás de «Equipo», en el menú y en el buscador.
+ */
+function conAlta(v: unknown): unknown {
+  const x = v as { menu: string[]; ordenes: string[] }
+  if (!x.menu.some((l) => l.startsWith('laboral: '))) return v
+  const menu = x.menu.map((l) => l.replace(/^(laboral: (?:empresas )?equipo) /, '$1 alta '))
+  const ordenes = x.ordenes.flatMap((o) => (o === 'ir.laboral.equipo' ? [o, 'ir.laboral.alta'] : [o]))
+  return { ...x, menu, ordenes }
+}
 function conLab3a(v: unknown): unknown {
   const x = v as { menu: string[]; ordenes: string[] }
   if (!x.menu.some((l) => l.startsWith('laboral: '))) return v

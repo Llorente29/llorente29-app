@@ -35,6 +35,14 @@ export default function EquipoSinNadie({ bajas, verBajas, hayCentro, darDeAlta }
   const lista = useLeer(accountId && bajas === 0 ? () => leerPersonasDelDespacho() : null, `${accountId}:${empresaId}:lab3a`)
   const conexion = useLeer(accountId && lista.datos?.filas ? () => leerConexionLaboral(accountId) : null, `${accountId}:lab3a-conexion:${lista.datos?.filas ? 1 : 0}`)
 
+  // ALT1b · El alta entera: con la empresa (y el nombre, si viene de la cuota) ya puestos. El NIF lo escribe quien da el alta.
+  const irAlAlta = (nombre?: string) => {
+    const q = new URLSearchParams()
+    if (empresaId) q.set('empresa', empresaId)
+    if (nombre) q.set('nombre', nombre)
+    navegar(`${rutaConta(CONTA.rutas.laboralPagina, { pagina: 'alta' })}${q.size ? `?${q}` : ''}`)
+  }
+
   if (bajas > 0) {
     return (
       <div data-prueba="equipo-todos-de-baja">
@@ -72,6 +80,7 @@ export default function EquipoSinNadie({ bajas, verBajas, hayCentro, darDeAlta }
             {personas.map((p) => (
               <div key={p.nombre} className="l-revisar-fila" data-prueba="equipo-cuota-persona">
                 <div className="l-revisar-texto"><b>{p.nombre}</b><span>{cuando(p, hoy)}</span></div>
+                {darDeAlta && <Boton variante="secundario" onClick={() => irAlAlta(p.nombre)} data-prueba="equipo-completar-ficha">Completar su ficha</Boton>}
               </div>
             ))}
           </div>
@@ -97,11 +106,9 @@ export default function EquipoSinNadie({ bajas, verBajas, hayCentro, darDeAlta }
           <div className="l-revisar-fila">
             <div className="l-revisar-texto">
               <b>Dar de alta a mano</b>
-              <span>{!darDeAlta ? 'No tienes permiso para dar de alta.' : hayCentro ? 'Una persona cada vez.' : 'Antes hace falta su centro de trabajo.'}</span>
+              <span>{!darDeAlta ? 'No tienes permiso para dar de alta.' : hayCentro ? 'Una persona cada vez, con su contrato y su salario.' : 'Una persona cada vez. Si la empresa no tiene centro, se crea «Sede» con su dirección.'}</span>
             </div>
-            {darDeAlta && (hayCentro
-              ? <Boton onClick={darDeAlta}>Dar de alta</Boton>
-              : <Boton onClick={() => navegar(rutaConta(CONTA.rutas.laboralPagina, { pagina: 'centros' }))}>Crear el centro</Boton>)}
+            {darDeAlta && <Boton onClick={() => irAlAlta()} data-prueba="equipo-dar-de-alta">Dar de alta</Boton>}
           </div>
         </div>
       </Tarjeta>
