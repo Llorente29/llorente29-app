@@ -9,7 +9,7 @@ import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { Boton, Tarjeta } from '@/modules/conta/diseno'
 
 /** Equipo lo cuenta a su manera; el resto de estas no dependen de que la empresa tenga gente. */
-const SIN_AVISO = new Set(['', 'empresas', 'centros', 'importar-historial'])
+const SIN_AVISO = new Set(['', 'empresas', 'centros', 'importar-historial', 'alta'])
 
 export default function AvisoSinGente({ pagina }: { pagina: string }) {
   const { staff, lastSync } = useAppLaboral()

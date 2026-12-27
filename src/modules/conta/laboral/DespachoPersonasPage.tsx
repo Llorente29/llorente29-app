@@ -78,6 +78,10 @@ export default function DespachoPersonasPage() {
                         {c.personas.map((p) => (
                           <div key={p.nombre}>
                             <b>{p.nombre}</b>{' '}
+                            {c.companyId && esta(c.companyId) && (
+                              <Boton variante="enlace" data-prueba="todas-completar-ficha"
+                                onClick={() => navegar(`${rutaConta(CONTA.rutas.laboralPagina, { pagina: 'alta' })}?${new URLSearchParams({ empresa: c.companyId as string, nombre: p.nombre })}`)}>Completar su ficha</Boton>
+                            )}{' '}
                             <span className="s-apoyo">
                               {p.situacion === 'empieza' ? `empieza en ${mesDe(p.desde)}` : p.situacion === 'acaba' ? `en la cuota solo hasta ${mesDe(hoy)}` : `en la cuota desde ${mesYAno(p.desde)}`}
                             </span>

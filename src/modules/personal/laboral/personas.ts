@@ -7,6 +7,25 @@
 
 export interface PersonaDeLaLista { id: string; name: string; active: boolean }
 
+/**
+ * ALT1b · Una alta con fecha futura se guarda (active = true) pero NO es un trabajador de hoy. Una sola vara para toda cifra que cuente
+ * gente: de baja, empieza más adelante (start_date posterior a hoy) o activo hoy. Las tres suman el total.
+ */
+export type SituacionHoy = 'activo' | 'empieza' | 'baja'
+export function situacionHoy(e: { active: boolean; startDate?: string | null }, hoy: string): SituacionHoy {
+  if (!e.active) return 'baja'
+  return e.startDate && e.startDate.slice(0, 10) > hoy ? 'empieza' : 'activo'
+}
+/** «12 empleados · 10 activos · 1 empieza más adelante · 1 de baja»: el desglose suma el total (regla 9). */
+export function resumenPlantilla(personas: readonly { active: boolean; startDate?: string | null }[], hoy: string): { total: number; activos: number; empiezan: number; bajas: number } {
+  const c = { total: personas.length, activos: 0, empiezan: 0, bajas: 0 }
+  for (const p of personas) {
+    const s = situacionHoy(p, hoy)
+    if (s === 'activo') c.activos++; else if (s === 'empieza') c.empiezan++; else c.bajas++
+  }
+  return c
+}
+
 /** Activas primero y después las de baja; dentro de cada grupo, por nombre. */
 export function ordenarPersonas<T extends PersonaDeLaLista>(personas: readonly T[]): T[] {
   return [...personas].sort((a, b) => Number(b.active) - Number(a.active) || a.name.localeCompare(b.name, 'es'))
