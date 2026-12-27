@@ -1,23 +1,25 @@
 // src/modules/conta/laboral/equipo/EquipoPagina.tsx
 //
-// «Trabajadores» en Sumied (ASP2, maqueta aprobada por Julio el 27/12): título con su cuenta (12 trabajadores: 9 de alta, 1 pendiente,
-// 2 de baja), acciones de texto con un solo botón macizo («Dar de alta»), filtros que suman, tabla de rayas y, a la derecha, lo próximo.
-// Los datos laborales de la empresa siguen debajo hasta ASP5. Folvy no pasa por aquí: StaffPage la usa solo dentro de Sumied.
-// No escribe nada. Faltan a propósito las columnas que la base aún no guarda por persona (número, Seguridad Social, convenio): no se simulan.
+// «Trabajadores» en Sumied (ASP2). Con las piezas de Sumied (EncabezadoPagina, PestanasEstado, FiltrosLista, TablaLista, Tarjeta), como Notificaciones
+// o Facturas; de la maqueta aprobada por Julio el 27/12 valen el contenido y la disposición: la cuenta a la vista («12 trabajadores: 9 de alta,
+// 1 pendiente de empezar, 2 de baja»), un solo botón principal («Dar de alta»), filtros que suman, tabla (no tarjetas con avatar) y, al lado,
+// lo próximo. Los datos laborales de la empresa siguen debajo hasta ASP5. Folvy no pasa por aquí. No escribe nada.
+// Faltan a propósito las columnas que la base aún no guarda por persona (número, Seguridad Social, convenio): no se simulan.
 
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import * as XLSX from 'xlsx'
 import { supabase } from '@/lib/supabase'
 import { CONTA, rutaConta } from '@/config/navegacion'
-import { useApp } from '@/context/AppContext'
-import { useEmpresasSiHay } from '@/modules/conta/empresa/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
+import { Boton, BotonEnlace, Chip, Tarjeta } from '@/modules/conta/diseno'
+import { FiltroBuscar, FiltroSelector, FiltrosLista, PestanasEstado, TablaLista, type ColumnaLista } from '@/modules/conta/diseno/plantillas'
+import { BotonPulgar, EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
+import { useIsMobile } from '@/shell/useIsMobile'
 import { useProductoLaboral } from '@/modules/personal/laboral/productoLaboral'
 import { resumenPlantilla, situacionHoy, type SituacionHoy } from '@/modules/personal/laboral/personas'
-import { Accion, Bloque, CampoCodigo, CampoFiltro, FiltroSuma, LineaCuenta, Panel, Separador, Tabla, Ventana, type ColumnaV } from '../piezas/Ventana'
 import {
-  diaCorto, diaMesAno, enCuanto, filasDeExcel, filtrarEquipo, loProximo, ordenarEquipo, textoJornada,
+  diaCorto, diaMesAno, enCuanto, filasDeExcel, filtrarEquipo, loProximo, ordenarEquipo,
   type Aviso, type FiltroAutonomos, type PersonaDelEquipo,
 } from './equipo'
 import DatosEmpresa from './DatosEmpresa'
@@ -54,13 +56,8 @@ export default function EquipoPagina({
   /** Lo que sale en vez de la lista en una empresa sin nadie de alta. Recibe cómo ver las bajas. */
   sinNadie: ((verBajas: () => void) => ReactNode) | null
 }) {
-  const { activeAccountId } = useApp()
   const { empresaId } = useProductoLaboral()
-  const empresas = useEmpresasSiHay()?.empresas ?? []
-  const empresaFicha = empresas.find((e) => e.id === empresaId)
-  const empresa = empresaFicha?.nombre ?? ''
-  const taxId = empresaFicha?.nif ?? ''
-  const soy = useLeer(activeAccountId ? () => leerSoyAsesoria(activeAccountId) : null, `${activeAccountId}:equipo-soy`)
+  const movil = useIsMobile()
   const ids = personas.map((p) => p.id)
   const autonomos = useLeer(() => leerAutonomos(ids), `${ids.join(',')}:equipo-autonomos`)
 
@@ -70,7 +67,6 @@ export default function EquipoPagina({
   const [quienes, setQuienes] = useState<FiltroAutonomos>('')
 
   const resumen = resumenPlantilla(personas, hoy)
-  const fichando = personas.filter((p) => p.fichando).length
   const proximos = loProximo(personas, avisos, hoy)
   const visibles = ordenarEquipo(filtrarEquipo(personas, {
     buscar, centro, contrato, situacion, autonomos: quienes, esAutonomo: autonomos.datos ?? new Set(), hoy,
@@ -83,20 +79,25 @@ export default function EquipoPagina({
     const s = situacionHoy(p, hoy)
     return s === 'baja' ? 'Baja' : s === 'empieza' ? 'Pendiente' : 'Alta'
   }
-  const avisosDe = (p: PersonaConFoto) =>
-    [p.fichando ? 'Trabajando ahora' : '', ...avisos.filter((a) => a.employeeId === p.id).map((a) => a.shortLabel)].filter(Boolean).join(' · ')
+  const avisosDe = (p: PersonaConFoto) => (
+    <>
+      {p.fichando && <Chip tono="seguro">Trabajando ahora</Chip>}
+      {avisos.filter((a) => a.employeeId === p.id).map((a, i) => <Chip key={i} tono={a.urgency === 'red' ? 'falta' : 'duda'}>{a.shortLabel}</Chip>)}
+    </>
+  )
+  const sinPoner = (t: string) => <span className="lab-eq-gris">{t}</span>
 
-  const columnas: ColumnaV<PersonaConFoto>[] = [
-    { id: 'nombre', titulo: 'Trabajador', celda: (p) => <button type="button" className="lv-enlace" onClick={() => abrirPersona(p.id)} data-prueba="equipo-persona">{p.name || 'Sin nombre'}</button> },
-    { id: 'situacion', titulo: 'Situación', celda: textoSituacion },
-    { id: 'puesto', titulo: 'Puesto', celda: (p) => p.position || <span className="lv-gris">Sin puesto</span> },
-    { id: 'contrato', titulo: 'Contrato', secundaria: true, celda: (p) => p.contractType || <span className="lv-gris">Sin poner</span> },
-    { id: 'jornada', titulo: 'Jornada', secundaria: true, celda: (p) => textoJornada(p.weeklyHours) },
-    { id: 'empieza', titulo: 'Empieza', celda: (p) => diaMesAno(p.startDate) },
-    { id: 'acaba', titulo: 'Acaba', celda: (p) => diaMesAno(p.endDate) },
-    { id: 'nif', titulo: 'NIF', secundaria: true, celda: (p) => p.dni },
-    { id: 'centro', titulo: 'Centro', secundaria: true, celda: (p) => nombreCentro(p.locationId) || <span className="lv-gris">Sin centro</span> },
-    { id: 'avisos', titulo: 'Avisos', celda: avisosDe },
+  const columnas: ColumnaLista<PersonaConFoto>[] = [
+    { id: 'nombre', titulo: 'Trabajador', prioridad: 1, minimo: 220, celda: (p) => <strong className="lab-eq-nombre">{p.name || 'Sin nombre'}</strong> },
+    { id: 'situacion', titulo: 'Situación', prioridad: 1, minimo: 90, celda: (p) => <Chip tono={situacionHoy(p, hoy) === 'activo' ? 'seguro' : 'neutro'}>{textoSituacion(p)}</Chip> },
+    { id: 'puesto', titulo: 'Puesto', prioridad: 2, celda: (p) => p.position || sinPoner('Sin puesto') },
+    { id: 'avisos', titulo: 'Avisos', prioridad: 2, minimo: 120, celda: avisosDe },
+    { id: 'empieza', titulo: 'Empieza', prioridad: 3, minimo: 90, celda: (p) => diaMesAno(p.startDate) },
+    { id: 'acaba', titulo: 'Acaba', prioridad: 3, minimo: 90, celda: (p) => diaMesAno(p.endDate) },
+    { id: 'contrato', titulo: 'Contrato', prioridad: 4, minimo: 120, celda: (p) => p.contractType || sinPoner('Sin poner') },
+    { id: 'jornada', titulo: 'Jornada', prioridad: 4, minimo: 110, celda: (p) => (p.weeklyHours > 0 ? `${p.weeklyHours.toLocaleString('es-ES')} h` : sinPoner('Sin poner')) },
+    { id: 'centro', titulo: 'Centro', prioridad: 5, minimo: 120, celda: (p) => nombreCentro(p.locationId) || sinPoner('Sin centro') },
+    { id: 'nif', titulo: 'NIF', prioridad: 5, minimo: 100, celda: (p) => p.dni },
   ]
 
   function excel() {
@@ -106,88 +107,75 @@ export default function EquipoPagina({
   }
 
   const nuevaAlta = `${rutaConta(CONTA.rutas.laboralPagina, { pagina: 'alta' })}${empresaId ? `?empresa=${empresaId}` : ''}`
-  const filtroSituacion = situacion ?? 'todos'
+  const alta = puedeGestionar ? <BotonEnlace a={nuevaAlta} variante="principal" etiqueta="Dar de alta" ><span data-prueba="equipo-alta">Dar de alta</span></BotonEnlace> : undefined
+  const n = (x: number) => x.toLocaleString('es-ES')
+  const cuenta = `${n(resumen.total)} ${resumen.total === 1 ? 'trabajador' : 'trabajadores'}: ${n(resumen.activos)} de alta, ${n(resumen.empiezan)} ${resumen.empiezan === 1 ? 'pendiente' : 'pendientes'} de empezar, ${n(resumen.bajas)} de baja. En pantalla, ${n(visibles.length)}.`
+
+  const lista = vacio ? sinNadie(() => setSituacion('baja')) : (
+    <>
+      <PestanasEstado etiqueta="Situación" actual={situacion ?? 'todos'} alCambiar={(id) => setSituacion(id === 'todos' ? null : (id as SituacionHoy))}
+        pestanas={[
+          { id: 'todos', etiqueta: 'Todos', n: resumen.total },
+          { id: 'activo', etiqueta: 'Alta', n: resumen.activos },
+          { id: 'empieza', etiqueta: 'Pendientes', n: resumen.empiezan },
+          { id: 'baja', etiqueta: 'Baja', n: resumen.bajas },
+        ]} />
+      <FiltrosLista>
+        <FiltroBuscar etiqueta="Buscar nombre, DNI o puesto" placeholder="Nombre, NIF o puesto" valor={buscar} alCambiar={setBuscar} />
+        <FiltroSelector etiqueta="Centro" valor={centro} alCambiar={alElegirCentro}
+          opciones={[{ valor: 'todas', texto: 'Todos' }, ...centros.map((c) => ({ valor: c.id, texto: c.name }))]} />
+        <FiltroSelector etiqueta="Contrato" valor={contrato} alCambiar={setContrato}
+          opciones={[{ valor: 'todos', texto: 'Todos' }, { valor: 'sin_contrato', texto: 'Sin tipo de contrato' }, ...contratos.map((c) => ({ valor: c, texto: c }))]} />
+        <FiltroSelector etiqueta="Autónomos" valor={quienes} alCambiar={(v) => setQuienes(v as FiltroAutonomos)}
+          opciones={[{ valor: '', texto: 'Con autónomos' }, { valor: 'sin', texto: 'Sin autónomos' }, { valor: 'solo', texto: 'Solo autónomos' }]} />
+      </FiltrosLista>
+      {autonomos.error && quienes !== '' && <p className="s-aviso-lista" data-tono="falta" role="alert">No se ha podido leer quién es autónomo: {autonomos.error}</p>}
+      <TablaLista etiqueta="Trabajadores" columnas={columnas} filas={visibles} clave={(p) => p.id} nombre={(p) => p.name || 'sin nombre'}
+        alAbrir={(p) => abrirPersona(p.id)} movil={movil}
+        tarjeta={(p) => (
+          <span className="lab-eq-tarjeta"><strong>{p.name || 'Sin nombre'}</strong>
+            <span>{p.position || 'Sin puesto'} · {nombreCentro(p.locationId) || 'Sin centro'}</span>
+            <span className="lab-eq-chips"><Chip tono={situacionHoy(p, hoy) === 'activo' ? 'seguro' : 'neutro'}>{textoSituacion(p)}</Chip>{avisosDe(p)}</span>
+          </span>
+        )}
+        vacio={personas.length ? 'No se encontraron trabajadores con esos filtros.' : 'No hay nadie todavía.'} />
+    </>
+  )
+
+  const proximo = (
+    <Tarjeta titulo="Lo próximo en este equipo" nivel={2}>
+      <div data-prueba="equipo-proximos">
+        {proximos.length === 0 ? <p className="lab-eq-gris">Nada en los próximos 30 días.</p> : (
+          <ul className="lab-eq-proximos">{proximos.map((x) => (
+            <li key={x.id}>
+              <button type="button" onClick={() => abrirPersona(x.employeeId)} data-prueba="equipo-proximo">
+                <strong>{diaCorto(x.fecha)}</strong> <span>{enCuanto(x.dias)}</span><em>{x.texto}</em>
+              </button>
+            </li>
+          ))}</ul>
+        )}
+      </div>
+      <Link className="lab-eq-enlace" to={rutaConta(CONTA.rutas.laboralPagina, { pagina: 'vencimientos' })}>Ver todos los contratos que vencen</Link>
+    </Tarjeta>
+  )
 
   return (
-    <Ventana prueba="laboral-equipo"
-      titulo="Trabajadores"
-      cuenta={<LineaCuenta total={resumen.total} nombre={resumen.total === 1 ? 'trabajador' : 'trabajadores'} enPantalla={visibles.length}
-        partes={[
-          { texto: resumen.activos === 1 ? 'de alta' : 'de alta', cantidad: resumen.activos },
-          { texto: resumen.empiezan === 1 ? 'pendiente de empezar' : 'pendientes de empezar', cantidad: resumen.empiezan },
-          { texto: 'de baja', cantidad: resumen.bajas },
-        ]} />}
-      acciones={(
-        <>
-          <Accion a={rutaConta(CONTA.rutas.laboralPagina, { pagina: 'vencimientos' })} texto="Vencimientos" />
-          <Accion a={rutaConta(CONTA.rutas.laboralPagina, { pagina: 'importar-historial' })} texto="Traer de Cegid" />
-          {puedeGestionar && <><Separador /><Accion alPulsar={excel} apagada={!visibles.length} texto="Excel" prueba="equipo-excel" /></>}
-        </>
-      )}
-      principal={puedeGestionar ? <Accion a={nuevaAlta} texto="Dar de alta" macizo prueba="equipo-alta" /> : undefined}
-      panel={vacio ? undefined : (
-        <Panel titulo="Lo próximo en este equipo">
-          <div data-prueba="equipo-proximos">
-            {proximos.length === 0 ? <p className="lv-gris">Nada en los próximos 30 días.</p> : (
-              <ul className="lv-proximos">{proximos.map((x) => (
-                <li key={x.id}>
-                  <button type="button" onClick={() => abrirPersona(x.employeeId)} data-prueba="equipo-proximo">
-                    <b>{diaCorto(x.fecha)}</b> <span>{enCuanto(x.dias)}</span><em>{x.texto}</em>
-                  </button>
-                </li>
-              ))}</ul>
-            )}
-          </div>
-          <Link className="lv-accion" to={rutaConta(CONTA.rutas.laboralPagina, { pagina: 'vencimientos' })}>Ver todos los vencimientos</Link>
-        </Panel>
-      )}>
+    <div className="s-pagina" data-prueba="laboral-equipo">
+      <EncabezadoPagina titulo="Trabajadores" frase={cuenta} principal={alta}
+        secundarios={(
+          <>
+            {puedeGestionar && <Boton onClick={excel} disabled={!visibles.length} data-prueba="equipo-excel">Excel</Boton>}
+            <BotonEnlace a={rutaConta(CONTA.rutas.laboralPagina, { pagina: 'importar-historial' })}>Traer de Cegid</BotonEnlace>
+          </>
+        )} />
       {arriba}
-      {vacio ? sinNadie(() => setSituacion('baja')) : (
-        <>
-          <div className="lv-fila">
-            <FiltroSuma etiqueta="Situación" valor={filtroSituacion} alElegir={(id) => setSituacion(id === 'todos' ? null : (id as SituacionHoy))} prueba="equipo-cifra"
-              opciones={[
-                { id: 'todos', texto: 'Todos', cantidad: resumen.total },
-                { id: 'activo', texto: 'Alta', cantidad: resumen.activos },
-                { id: 'empieza', texto: 'Pendientes', cantidad: resumen.empiezan },
-                { id: 'baja', texto: 'Baja', cantidad: resumen.bajas },
-              ]} />
-            <CampoFiltro etiqueta="Buscar por nombre, NIF o puesto" ancho={260}>
-              <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} aria-label="Buscar nombre, DNI o puesto" data-prueba="equipo-buscar" />
-            </CampoFiltro>
-            <CampoCodigo etiqueta="Empresa" codigo={taxId} nombre={empresa} ancho={240} />
-            <CampoFiltro etiqueta="Centro de trabajo" ancho={170}>
-              <select value={centro} onChange={(e) => alElegirCentro(e.target.value)} aria-label="Centro">
-                <option value="todas">Todos</option>
-                {centros.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-              </select>
-            </CampoFiltro>
-            <CampoFiltro etiqueta="Contrato" ancho={190}>
-              <select value={contrato} onChange={(e) => setContrato(e.target.value)} aria-label="Contrato">
-                <option value="todos">Todos</option>
-                <option value="sin_contrato">Sin tipo de contrato</option>
-                {contratos.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </CampoFiltro>
-            <CampoFiltro etiqueta="Autónomos" ancho={150}>
-              <select value={quienes} onChange={(e) => setQuienes(e.target.value as FiltroAutonomos)} aria-label="Autónomos">
-                <option value="">Con autónomos</option>
-                <option value="sin">Sin autónomos</option>
-                <option value="solo">Solo autónomos</option>
-              </select>
-            </CampoFiltro>
-          </div>
-          {autonomos.error && quienes !== '' && <p className="s-aviso-lista" data-tono="falta" role="alert">No se ha podido leer quién es autónomo: {autonomos.error}</p>}
-          <Tabla etiqueta="Trabajadores" columnas={columnas} filas={visibles} clave={(p) => p.id}
-            vacia={personas.length ? 'No se encontraron trabajadores con esos filtros.' : 'No hay nadie todavía.'} />
-        </>
-      )}
+      <div className="lab-eq-cuerpo" data-panel={vacio ? undefined : ''}>
+        <div className="lab-eq-lista">{lista}</div>
+        {!vacio && <aside className="lab-eq-lado" aria-label="Lo próximo">{proximo}</aside>}
+      </div>
       {/* También en una empresa sin nadie de alta: el régimen, la cuenta y el convenio van antes de la primera alta. */}
-      {empresaId && (
-        <Bloque titulo="Datos laborales de la empresa">
-          <DatosEmpresa key={empresaId} companyId={empresaId} />
-        </Bloque>
-      )}
-    </Ventana>
+      {empresaId && <DatosEmpresa key={empresaId} companyId={empresaId} />}
+      {alta && <BotonPulgar>{alta}</BotonPulgar>}
+    </div>
   )
 }
