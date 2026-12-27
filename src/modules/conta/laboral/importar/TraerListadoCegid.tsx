@@ -7,7 +7,7 @@
 //   4. Traer: el botón dice cuántas. Al acabar, lo hecho con números, y «Deshacer».
 // No se da usuario, acceso, correo ni curso a nadie. Todo lo escribe lab_listado_aplicar (LAB3b).
 
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useApp } from '@/context/AppContext'
 import { Boton, Chip, Selector, Tarjeta } from '@/modules/conta/diseno'
 import { leerEmpresasConCodigo } from '@/modules/conta/despacho/api'
@@ -15,10 +15,10 @@ import {
   ErrorDeListado, huellaDelListado, leerListado, norm, proponerMapeo, type FilaListado, type ListadoLeido,
 } from './listadoCegid'
 import {
-  abrirListado, aplicarListado, cargarListado, centroDeLote, deshacerListado, ensayarListado, leerFilasEnsayadas, mapearListado,
+  abrirListado, aplicarListado, apartarFila, cargarListado, centroDeLote, deshacerListado, ensayarListado, leerFilasEnsayadas, mapearListado,
   type Deshecho, type FilaEnsayada, type LoteAbierto, type ResumenEnsayo, type Traidas,
 } from './listadoService'
-import { desgloseDelEnsayo, faltaPorDecir, filtrarFilas, textoDeTraidas, type EstadoFila } from './listadoRevision'
+import { desgloseDelEnsayo, estaPorDecidir, faltaPorDecir, filasSinContratoNiAfiliacion, filtrarFilas, textoDeTraidas, type EstadoFila, type EstadoGrupo } from './listadoRevision'
 
 const MILES = new Intl.NumberFormat('es-ES', { useGrouping: 'always' })
 const num = (n: number) => MILES.format(n)
@@ -54,9 +54,10 @@ export default function TraerListadoCegid() {
   const [error, setError] = useState('')
   const [confirmando, setConfirmando] = useState(false)
   const [abiertas, setAbiertas] = useState<Set<string>>(new Set())
-  const [estadoFiltro, setEstadoFiltro] = useState<'todos' | EstadoFila | 'con_aviso'>('todos')
+  const [estadoFiltro, setEstadoFiltro] = useState<'todos' | EstadoGrupo | 'con_aviso'>('todos')
   const [buscar, setBuscar] = useState('')
   const [tope, setTope] = useState(500)
+  const yaDecididas = useRef<Set<string>>(new Set())
 
   useEffect(() => {
     if (!activeAccountId) return
@@ -140,9 +141,32 @@ export default function TraerListadoCegid() {
 
   async function ensayar(id: string, filas: FilaListado[]) {
     setOcupado('Mirando qué pasaría con cada fila…')
-    const r = await ensayarListado(id, filas.length)
+    let r = await ensayarListado(id, filas.length)
+    let fs = await leerFilasEnsayadas(id)
+    // Regla 9: quien no trae ni contrato ni afiliación no entra solo como trabajador; se aparta y lo elige una persona.
+    const sin = filasSinContratoNiAfiliacion(filas, columnaDe('contrato_codigo'), columnaDe('naf'))
+    const aApartar = fs.filter((f) => sin.has(f.fila_n) && f.accion !== 'ignorar' && f.elegido === null && !yaDecididas.current.has(f.id))
+    if (aApartar.length) {
+      setOcupado(`Apartando ${num(aApartar.length)} filas sin contrato ni afiliación…`)
+      for (const f of aApartar) yaDecididas.current.add(f.id)
+      for (let i = 0; i < aApartar.length; i += 10) await Promise.all(aApartar.slice(i, i + 10).map((f) => apartarFila(id, f.id, 'ignorar')))
+      r = await ensayarListado(id, filas.length)
+      fs = await leerFilasEnsayadas(id)
+    }
     setResumen(r)
-    setEnsayadas(await leerFilasEnsayadas(id))
+    setEnsayadas(fs)
+  }
+
+  /** Traer (o volver a apartar) filas sin contrato ni afiliación: lo elige una persona, fila a fila o todas. */
+  async function decidir(ids: string[], traer: boolean) {
+    if (!lote || !ids.length) return
+    setError('')
+    try {
+      setOcupado(traer ? 'Marcando para traer…' : 'Apartando…')
+      for (const id of ids) yaDecididas.current.add(id)
+      for (let i = 0; i < ids.length; i += 10) await Promise.all(ids.slice(i, i + 10).map((id) => apartarFila(lote, id, traer ? null : 'ignorar')))
+      await ensayar(lote, filasEnviadas)
+    } catch (e) { setError(e instanceof Error ? e.message : 'No se ha podido cambiar.') } finally { setOcupado('') }
   }
 
   async function volverAMirar() {
@@ -176,12 +200,15 @@ export default function TraerListadoCegid() {
     const d = porFila.get(fila) ?? {}
     return { empresa: (cEmpresa && d[cEmpresa]) || '', persona: (cNombre && d[cNombre]) || '', codigo: (cCodigo && d[cCodigo]) || '' }
   }
-  const vistas = useMemo(() => filtrarFilas(ensayadas, estadoFiltro, buscar, (n) => { const q = quien(n); return `${q.empresa} ${q.codigo} ${q.persona}` }),
+  const sinCyA = useMemo(() => filasSinContratoNiAfiliacion(filasEnviadas, columnaDe('contrato_codigo'), columnaDe('naf')), [filasEnviadas, columnaDe])
+  const vistas = useMemo(() => filtrarFilas(ensayadas, estadoFiltro, buscar, (n) => { const q = quien(n); return `${q.empresa} ${q.codigo} ${q.persona}` }, sinCyA),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [ensayadas, estadoFiltro, buscar, porFila, cEmpresa, cNombre, cCodigo])
+    [ensayadas, estadoFiltro, buscar, porFila, cEmpresa, cNombre, cCodigo, sinCyA])
+  const porDecidirIds = useMemo(() => ensayadas.filter((f) => estaPorDecidir(f, sinCyA)).map((f) => f.id), [ensayadas, sinCyA])
+  const traerlasIds = useMemo(() => ensayadas.filter((f) => sinCyA.has(f.fila_n) && f.accion !== 'ignorar' && f.accion !== 'espera_empresa').map((f) => f.id), [ensayadas, sinCyA])
   const sinContrato = useMemo(() => { const c = columnaDe('contrato_codigo'); return c ? filasEnviadas.filter((f) => !f.datos[c]).length : null }, [filasEnviadas, columnaDe])
   const sinAfiliacion = useMemo(() => { const c = columnaDe('naf'); return c ? filasEnviadas.filter((f) => !f.datos[c]).length : null }, [filasEnviadas, columnaDe])
-  const desglose = resumen ? desgloseDelEnsayo(resumen) : null
+  const desglose = resumen ? desgloseDelEnsayo(resumen, porDecidirIds.length) : null
   const locales = useMemo(() => locations.map((l) => ({ id: l.id, nombre: l.name, empresa: l.companyId ?? null })), [locations])
 
   return (
@@ -248,15 +275,27 @@ export default function TraerListadoCegid() {
             {(sinContrato !== null || sinAfiliacion !== null) && (
               <p className="s-apoyo" data-prueba="listado-notas">
                 De esas filas{sinContrato !== null ? `, ${num(sinContrato)} no traen contrato` : ''}{sinAfiliacion !== null ? `${sinContrato !== null ? ' y ' : ', '}${num(sinAfiliacion)} no traen número de afiliación` : ''}.
-                {' '}Entran igual como fichas, sin contrato; el listado no dice si son autónomos.
+                {' '}El listado no dice quién es autónomo: las que no traen ni contrato ni afiliación se apartan hasta que elijas.
               </p>
             )}
             {confirmando && (
               <p className="s-aviso-lista" data-tono="duda" role="alert" data-prueba="listado-confirmar">
-                Se van a crear {num(desglose.crear)} fichas en {num(resumen.empresas.crear)} {resumen.empresas.crear === 1 ? 'empresa' : 'empresas'} y completar {num(desglose.completar)}. Nadie recibe usuario, acceso, correo ni curso. Pulsa otra vez para traer; se puede deshacer.
+                Se van a crear {num(desglose.crear)} fichas en {num(resumen.empresas.crear)} {resumen.empresas.crear === 1 ? 'empresa' : 'empresas'} y completar {num(desglose.completar)}.{porDecidirIds.length > 0 ? ` Quedan fuera ${num(porDecidirIds.length)} sin contrato ni afiliación.` : ''} Nadie recibe usuario, acceso, correo ni curso. Pulsa otra vez para traer; se puede deshacer.
               </p>
             )}
           </Tarjeta>
+
+          {(porDecidirIds.length > 0 || traerlasIds.length > 0) && (
+            <Tarjeta titulo={`Sin contrato ni afiliación · ${num(porDecidirIds.length + traerlasIds.length)}`} nivel={3} data-prueba="listado-por-decidir"
+              apoyo="Pueden ser autónomos, administradores u otras personas que no son trabajadores. Para no ensuciar el número de trabajadores, no se traen salvo que lo elijas. Para saberlo, saca el listado otra vez en Cegid con «Autónomos» en «Excluir autónomos» y súbelo: quien no salga ahí es autónomo.">
+              <p>
+                {porDecidirIds.length > 0 && <Boton variante="secundario" onClick={() => decidir(porDecidirIds, true)} disabled={!!ocupado} data-prueba="listado-traer-todas-sin">Traer las {num(porDecidirIds.length)} como fichas</Boton>}
+                {' '}
+                {traerlasIds.length > 0 && <Boton variante="secundario" onClick={() => decidir(traerlasIds, false)} disabled={!!ocupado} data-prueba="listado-apartar-todas-sin">Apartar las {num(traerlasIds.length)} que se traen</Boton>}
+              </p>
+              <p className="s-apoyo">Ahora: {num(porDecidirIds.length)} apartadas y {num(traerlasIds.length)} que se traen. También se elige fila a fila en la tabla de abajo.</p>
+            </Tarjeta>
+          )}
 
           {resumen.centros_sin_casar.length > 0 && (
             <Tarjeta titulo={`Centros de Cegid sin local en Sumied · ${num(resumen.centros_sin_casar.length)}`} nivel={3}
@@ -305,7 +344,10 @@ export default function TraerListadoCegid() {
                     return (
                       <tr key={f.id} data-prueba="listado-fila" data-estado={f.accion ?? ''}>
                         <td className="s-num">{f.fila_n}</td><td>{q.empresa}</td><td>{q.codigo}</td><td>{q.persona}</td>
-                        <td>{e && <Chip tono={e.tono}>{e.texto}</Chip>}{f.diferencias > 0 && <span className="s-apoyo"> · {f.diferencias} {f.diferencias === 1 ? 'diferencia' : 'diferencias'} con Sumied</span>}</td>
+                        <td>{sinCyA.has(f.fila_n) && f.accion === 'ignorar' && estaPorDecidir(f, sinCyA)
+                          ? <><Chip tono="duda">Por decidir</Chip> <Boton variante="secundario" onClick={() => decidir([f.id], true)} disabled={!!ocupado} data-prueba="listado-fila-traer">Traer</Boton></>
+                          : e && <Chip tono={e.tono}>{e.texto}</Chip>}
+                          {sinCyA.has(f.fila_n) && f.accion !== 'ignorar' && f.accion !== 'espera_empresa' && <Boton variante="secundario" onClick={() => decidir([f.id], false)} disabled={!!ocupado} data-prueba="listado-fila-apartar">Apartar</Boton>}{f.diferencias > 0 && <span className="s-apoyo"> · {f.diferencias} {f.diferencias === 1 ? 'diferencia' : 'diferencias'} con Sumied</span>}</td>
                         <td>{f.mensajes.join(' ')}</td>
                       </tr>
                     )

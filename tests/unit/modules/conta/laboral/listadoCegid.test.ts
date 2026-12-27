@@ -7,7 +7,7 @@
 import * as XLSX from 'xlsx'
 import { describe, expect, it } from 'vitest'
 import { ErrorDeListado, fechaDeSerie, leerListado, proponerMapeo } from '@/modules/conta/laboral/importar/listadoCegid'
-import { desgloseDelEnsayo, faltaPorDecir, filtrarFilas, textoDeTraidas } from '@/modules/conta/laboral/importar/listadoRevision'
+import { desgloseDelEnsayo, estaPorDecidir, faltaPorDecir, filasSinContratoNiAfiliacion, filtrarFilas, textoDeTraidas } from '@/modules/conta/laboral/importar/listadoRevision'
 
 const CAB = ['Empresa', 'Nombre', 'CIF', '', 'Código', 'Ctr.', 'Nombre', 'N.I.F.', 'Nº afiliación', 'Alta', 'Final', 'Antiguedad', 'Nacimiento',
   'Domicilio', 'C.P.', 'Población', 'Provincia', 'Teléfono', 'Tel. móvil', 'Correo electrónico', 'IBAN', 'Contrato', 'Nacion.',
@@ -170,5 +170,32 @@ describe('el paso «Revisar»', () => {
   it('lo traído se dice con números', () => {
     expect(textoDeTraidas({ creadas: 98, empresas: 41, completadas: 0, iguales: 0, esperan: 30, dudas: 2, apartadas: 0, filas: 130 }))
       .toBe('Creadas 98 fichas en 41 empresas. 30 esperan a que su empresa esté en Sumied. 2 con dudas.')
+  })
+})
+
+describe('sin contrato ni afiliación (regla 9: no ensucian el número de trabajadores)', () => {
+  const l = leerListado(listado(FILAS), 'l.xlsx')
+  const sin = filasSinContratoNiAfiliacion(l.filas, 'Contrato', 'Nº afiliación')
+  it('solo cuenta quien no trae ninguno de los dos', () => {
+    // FILAS: la primera trae contrato; la segunda y la tercera, ninguno de los dos (la afiliación inventada es 0).
+    expect([...sin]).toEqual([9, 10])
+    expect(filasSinContratoNiAfiliacion(l.filas, undefined, 'Nº afiliación').size).toBe(0)
+  })
+  const f = (fila_n: number, accion: 'crear' | 'ignorar', elegido: { accion?: string } | null) => ({ id: `f${fila_n}`, fila_n, accion, mensajes: [], diferencias: 0, elegido })
+  const filas = [f(8, 'crear', null), f(9, 'ignorar', { accion: 'ignorar' }), f(10, 'ignorar', { accion: 'ignorar' }), f(11, 'ignorar', { accion: 'ignorar' })]
+  it('«por decidir» sale de las apartadas y el desglose sigue sumando', () => {
+    const r = { filas: 4, acciones: { crear: 1, completar: 0, igual: 0, espera_empresa: 0, duda: 0, ignorar: 3 }, empresas: { crear: 1, completar: 0, espera_empresa: 0 },
+      con_diferencias: 0, con_avisos: 0, centros_sin_casar: [], ya_no_vienen: [], huella: 'x' }
+    const por = filas.filter((x) => estaPorDecidir(x, sin)).length
+    expect(por).toBe(2)
+    const d = desgloseDelEnsayo(r, por)
+    expect(d.grupos.find((g) => g.estado === 'por_decidir')?.n).toBe(2)
+    expect(d.grupos.find((g) => g.estado === 'ignorar')?.n).toBe(1)
+    expect(d.cuadra).toBe(true)
+  })
+  it('se filtran aparte de las demás apartadas', () => {
+    const texto = () => ''
+    expect(filtrarFilas(filas, 'por_decidir', '', texto, sin).map((x) => x.fila_n)).toEqual([9, 10])
+    expect(filtrarFilas(filas, 'ignorar', '', texto, sin).map((x) => x.fila_n)).toEqual([11])
   })
 })
