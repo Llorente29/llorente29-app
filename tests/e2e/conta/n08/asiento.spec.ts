@@ -22,7 +22,6 @@ import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, CARRIL, entrarComo, type Sesion } from '../sesion'
 import { cifInventado, rest } from '../api'
 import { NUCLEO, zonaActiva } from '../k02/comun'
-import { irPorElMenu } from '../menuNuevo'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -64,7 +63,8 @@ const elegirEmpresa = (page: Page, cuenta: string, empresa: string) =>
 
 async function abrirAsientos(page: Page) {
   await page.goto('/conta', { waitUntil: 'load' })
-  await irPorElMenu(page, 'contabilidad', 'nuevo')
+  await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Asientos' }).click()
+  await page.locator('[data-boton="asientos"]').click()
   await expect(zonaActiva(page).getByRole('heading', { name: 'Asiento general', exact: true })).toBeVisible({ timeout: 40_000 })
 }
 

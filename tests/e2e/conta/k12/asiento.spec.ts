@@ -20,7 +20,6 @@ import { test, expect, type Page } from '@playwright/test'
 import { CARRIL, entrarComo, type Sesion } from '../sesion'
 import { cifInventado, rest } from '../api'
 import { NUCLEO, noRueda, zonaActiva } from '../k02/comun'
-import { irPorElMenu } from '../menuNuevo'
 
 test.skip(CARRIL === null, 'Escribe y valida asientos en una empresa de la cuenta del núcleo: necesita su carril.')
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
@@ -73,7 +72,8 @@ const ventana = (page: Page) => zonaActiva(page).locator('.kp-ventana')
 
 async function abrirNuevo(page: Page) {
   await page.goto('/conta', { waitUntil: 'load' })
-  await irPorElMenu(page, 'contabilidad', 'nuevo')
+  await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Asientos' }).click()
+  await page.locator('[data-boton="asientos"]').click()
   await expect(zonaActiva(page).getByRole('heading', { name: 'Asiento general', exact: true })).toBeVisible({ timeout: 40_000 })
   await expect(ventana(page).locator('#ag-ed-subcuenta')).toBeVisible({ timeout: 40_000 })
 }

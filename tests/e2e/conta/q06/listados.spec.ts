@@ -20,9 +20,7 @@
 import { mkdirSync } from 'node:fs'
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, STAGING_URL, anonKey, correoDePrueba, entrarComo, pedirSesion, type Sesion } from '../sesion'
-import { elMarco } from '../empresa'
 import { cargada, noRueda, zonaActiva } from '../k02/comun'
-import { irPorElMenu } from '../menuNuevo'
 
 // D6 · Estas pruebas son de las pantallas de ANTES del núcleo (la cinta fija y las fichas calcadas de ERP10): la persona
 // ha elegido expresamente el aspecto anterior (de fábrica es el nuevo).
@@ -151,11 +149,16 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
       // ── 2. El núcleo encendido: los mismos listados en la ventana nueva.
       await nucleo(true)
       await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-      await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
+      await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
       await page.evaluate(() => window.sessionStorage.removeItem('folvy.conta.nucleo.pestanas'))
 
-      // Sumas y saldos, desde el menú: Contabilidad › Sumas y saldos.
-      await irPorElMenu(page, 'contabilidad', 'sumas')
+      // Sumas y saldos, desde la cinta: Listados › Sumas y saldos (a 1366 × 768 la cinta nace plegada: por su dirección).
+      if (alto >= 800) {
+        await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: 'Listados' }).click()
+        await page.getByRole('group', { name: 'Generales' }).getByRole('button', { name: 'Sumas y saldos', exact: true }).click()
+      } else {
+        await page.goto('/conta/libros/mayor/sumas-saldos', { timeout: 30_000 })
+      }
       await listadoCargado(page, 'sumas')
       await elPeriodo(page, 'Todo el ejercicio')
       igual('sumas y saldos · Debe', hoy.sumas.debe, numero(await total(page, 'Debe').textContent()))
