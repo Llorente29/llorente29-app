@@ -1,4 +1,4 @@
--- Vuelta atrás de 20261227T2100 (NOM2d, base): quita lo nuevo y deja _nom_personas, _nom_motor y nom_mes_ver como las puso NOM2c.
+-- Vuelta atrás de 20261227T2100 (NOM2d, base): quita lo nuevo y deja _nom_personas como la puso LAB9b, y _nom_motor y nom_mes_ver como las puso NOM2c.
 -- Los sueldos ya confirmados se quedan, con su historial en lab_cambio. Se para si hay retenciones confirmadas: no se borra lo que ha hecho una persona.
 set local lock_timeout = '10s';
 do $$ declare n bigint; begin
@@ -9,6 +9,7 @@ do $$ declare n bigint; begin
 end $$;
 drop function if exists public.nom_confirmar(uuid, int, int, jsonb);
 drop function if exists public.nom_confirmar_ver(uuid, int, int);
+drop function if exists public._nom_sueldo_trozos(uuid, uuid, boolean, date, date);
 
 create or replace function public._nom_personas(p_account uuid, p_company uuid, p_anio int, p_mes int, p_personas uuid[] default null)
 returns table (employee_id uuid, contrato_id uuid, fecha_conceptos date, entrada jsonb, huellas jsonb)
@@ -47,7 +48,12 @@ language sql stable set search_path = public as $$
                          'baja', case when (s.g ->> 'end_date')::date <= f.ult then s.g -> 'end_date' end, 'baja_sin_fecha', not (s.g ->> 'active')::boolean and s.g ->> 'end_date' is null,
                          'en_otra_empresa', exists (select 1 from en_otras o where o.doc = upper(regexp_replace(s.g ->> 'dni', '[^0-9A-Za-z]', '', 'g'))))
                   from fechas f left join public.lab_persona p on p.employee_id = s.persona),
-      'contrato', case when s.contrato is not null then jsonb_build_object('numero', s.k -> 'numero', 'clave', s.k -> 'clave', 'fecha_alta', s.k -> 'fecha_alta', 'fecha_fin_prevista', s.k -> 'fecha_fin_prevista',
+      'contrato', case when s.contrato is not null then
+                    -- LAB9b: si se transformó después de este mes, aquí va la clave que tenía; si fue a mitad de mes, se dice.
+                    (select case when (s.k ->> 'clave_desde')::date > f.pri and (s.k ->> 'clave_desde')::date <= f.ult
+                                 then jsonb_build_object('clave_desde', s.k -> 'clave_desde') else '{}'::jsonb end
+                            || jsonb_build_object('clave', case when (s.k ->> 'clave_desde')::date > f.ult then s.k -> 'clave_anterior' else s.k -> 'clave' end) from fechas f)
+                    || jsonb_build_object('numero', s.k -> 'numero', 'fecha_alta', s.k -> 'fecha_alta', 'fecha_fin_prevista', s.k -> 'fecha_fin_prevista',
                     'fecha_baja', s.k -> 'fecha_baja', 'antiguedad_reconocida', s.k -> 'antiguedad_reconocida', 'antiguedad_solo_trabajado', s.k -> 'antiguedad_solo_trabajado') end,
       'condiciones', (select coalesce(jsonb_agg(jsonb_build_object('vigente_desde', c.vigente_desde, 'vigente_hasta', c.vigente_hasta, 'grupo_cotizacion', c.grupo_cotizacion, 'jornada', c.jornada,
                         'coef_parcial', c.coef_parcial::text, 'horas_semana', c.horas_semana::text, 'pagas_anuales', c.pagas_anuales, 'pagas_prorrateadas', c.pagas_prorrateadas,

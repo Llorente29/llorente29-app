@@ -2,7 +2,7 @@
  "_que": "NOM2d · la tanda añade una tabla vacía y tres funciones, y reemplaza tres de NOM2c sin cambiar su firma. No escribe ninguna fila. Medido en SOLO LECTURA el 27/12.",
  "medido": "2026-12-27T13:55Z",
  "tanda": {
-  "supabase/migrations/20261227T2100_38ltz1_nom2d_base.sql": "91a1369e3c915d20fccbd2e27b087ee6"
+  "supabase/migrations/20261227T2100_38ltz1_nom2d_base.sql": "9b2bacc39f2421d4c5c652d6eaaa8b67"
  },
  "contexto": {
   "tablas": [],

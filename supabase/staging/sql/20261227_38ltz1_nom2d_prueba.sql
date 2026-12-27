@@ -121,10 +121,15 @@ create function pg_temp.mirar(p_user text default 'e1', p_mes int default 5) ret
 create function pg_temp.de(p_persona text, p_mes int default 5) returns jsonb language sql as $$
   select x.value from jsonb_array_elements(pg_temp.mirar('e1', p_mes) -> 'personas') x where x.value ->> 'employee_id' = pg_temp.i(p_persona)::text limit 1 $$;
 -- Lo que se manda para confirmar: las filas tal cual, con los importes que se digan por código.
-create function pg_temp.pide(p_persona text, p_ret text, p_cambia jsonb default '{}') returns jsonb language sql as $$
+create function pg_temp.pide(p_persona text, p_ret text, p_cambia jsonb default '{}', p_mes int default 5) returns jsonb language sql as $$
   select jsonb_build_array(jsonb_build_object('employee_id', d ->> 'employee_id', 'contrato_id', d ->> 'contrato_id', 'retencion', p_ret,
-    'sueldo', (select coalesce(jsonb_agg(jsonb_build_object('id', c ->> 'id', 'importe', coalesce(p_cambia ->> (c ->> 'codigo'), c ->> 'importe'))), '[]') from jsonb_array_elements(d -> 'conceptos') c)))
-    from pg_temp.de(p_persona) d $$;
+    'sueldo', (select coalesce(jsonb_agg(jsonb_build_object('id', c ->> 'id', 'desde', c ->> 'desde', 'importe', coalesce(p_cambia ->> (c ->> 'codigo'), c ->> 'importe'))), '[]') from jsonb_array_elements(d -> 'conceptos') c)))
+    from pg_temp.de(p_persona, p_mes) d $$;
+
+create function pg_temp.conf_pide_mes(p_persona text, p_mes int) returns jsonb language sql as $$
+  select jsonb_build_array(jsonb_build_object('employee_id', d ->> 'employee_id', 'contrato_id', d ->> 'contrato_id',
+    'sueldo', (select coalesce(jsonb_agg(jsonb_build_object('id', c ->> 'id', 'desde', c ->> 'desde', 'importe', c ->> 'importe') order by c ->> 'desde'), '[]') from jsonb_array_elements(d -> 'conceptos') c)))
+    from pg_temp.de(p_persona, p_mes) d $$;
 
 do $$
 declare r jsonb; x jsonb; v_antes text; p1 uuid := pg_temp.i('01');
@@ -197,6 +202,63 @@ begin
   x := pg_temp.ver() -> 'anterior';
   perform pg_temp.igual('7 · abril', concat_ws(' ', x ->> 'mes', (select concat_ws(' ', y ->> 'liquido', y ->> 'retencion', jsonb_array_length(y -> 'lineas') > 0) from jsonb_array_elements(x -> 'personas') y where y ->> 'employee_id' = p1::text)), '4 1417.49 12.50 t');
   perform pg_temp.igual('7 · motor', public._nom_motor(), 'nom2d-1');
+
+  -- 8 · Confirmar un mes anterior no toca lo confirmado después, y una confirmación vieja no revive
+  delete from public.lab_retencion_confirmada where employee_id = p1;
+  r := pg_temp.conf('e1', pg_temp.pide('01', '20', '{}', 6), p_mes => 6);
+  r := pg_temp.conf('e1', pg_temp.pide('01', '14', '{}', 5), p_mes => 5);
+  perform pg_temp.igual('8 · junio sigue', concat_ws(' ', pg_temp.de('01', 5) -> 'retencion' ->> 'confirmada', pg_temp.de('01', 6) -> 'retencion' ->> 'confirmada'), '14 20');
+  update public.lab_persona set irpf_cegid_pct = 13 where employee_id = p1;
+  r := pg_temp.conf('e1', pg_temp.pide('01', '21', '{}', 7), p_mes => 7);
+  update public.lab_persona set irpf_cegid_pct = 12.5 where employee_id = p1;
+  perform pg_temp.igual('8 · la vieja no revive', coalesce(pg_temp.de('01', 7) -> 'retencion' ->> 'confirmada', 'no'), 'no');
+
+  -- 9 · Un mes ya mirado no se toca, ni desde uno anterior
+  update public.nom_mes set estado = 'revisado' where company_id = pg_temp.i('c1') and mes = 4;
+  execute foto into v_foto;
+  r := pg_temp.conf('e1', pg_temp.pide('01', '14', '{"salario_base": "9999"}', 4), p_mes => 4);
+  perform pg_temp.igual('9 · mirado', r ->> 'ok', 'false');
+  r := pg_temp.conf('e1', pg_temp.pide('01', '14', '{"salario_base": "9999"}', 3), p_mes => 3);
+  perform pg_temp.igual('9 · tampoco desde antes', r ->> 'ok', 'false');
+  execute foto into v_foto2;
+  perform pg_temp.igual('9 · nada ha cambiado', v_foto2, v_foto);
+  update public.nom_mes set estado = 'borrador' where company_id = pg_temp.i('c1') and mes = 4;
+
+  -- 10 · El sueldo cambió a mitad de mes: se confirman los dos trozos, cada uno en sus fechas
+  delete from public.lab_persona_concepto where employee_id = p1;
+  insert into public.lab_persona_concepto (account_id, employee_id, contrato_id, concepto_codigo, importe, periodicidad, origen, vigente_desde, vigente_hasta, lote_id)
+  values (pg_temp.i('a0'), p1, pg_temp.i('11'), 'SALARIO_BASE', 1500, 'mes', 'pactado', '2024-01-01', '2026-05-14', pg_temp.i('b1'));
+  insert into public.lab_persona_concepto (account_id, employee_id, contrato_id, concepto_codigo, importe, periodicidad, origen, vigente_desde)
+  values (pg_temp.i('a0'), p1, pg_temp.i('11'), 'SALARIO_BASE', 1600, 'mes', 'pactado', '2026-05-15');
+  r := pg_temp.conf('e1', pg_temp.pide('01', '14'));
+  execute foto into v_foto;
+  perform pg_temp.igual('10 · dos trozos', v_foto, 'SALARIO_BASE:1500:2024-01-01:2026-04-30:cegid SALARIO_BASE:1500:2026-05-01:2026-05-14:a mano SALARIO_BASE:1600:2026-05-15:-:a mano');
+
+  -- 11 · La jornada cambió: confirmar el mismo importe lo deja pactado con la jornada de ahora
+  insert into public.lab_contrato_condicion (account_id, contrato_id, vigente_desde, grupo_cotizacion, jornada, coef_parcial, pagas_anuales, pagas_prorrateadas, cuenta_cotizacion)
+  values (pg_temp.i('a0'), pg_temp.i('11'), '2026-07-15', '5', 'parcial', 0.5, 14, true, '0111 28 0000001 01');
+  x := pg_temp.de('01', 7);
+  perform pg_temp.igual('11 · partido donde cambia', (select string_agg(c ->> 'desde', ' ') from jsonb_array_elements(x -> 'conceptos') c), '2026-07-01 2026-07-15');
+  r := pg_temp.conf('e1', jsonb_set(pg_temp.conf_pide_mes('01', 7), '{0,sueldo,1,importe}', '"800"'), p_mes => 7);
+  perform pg_temp.igual('11 · ok', r ->> 'ok', 'true');
+  execute foto into v_foto;
+  perform pg_temp.igual('11 · filas', right(v_foto, length('SALARIO_BASE:1600:2026-07-01:2026-07-14:a mano SALARIO_BASE:800:2026-07-15:-:a mano')), 'SALARIO_BASE:1600:2026-07-01:2026-07-14:a mano SALARIO_BASE:800:2026-07-15:-:a mano');
+
+  -- 12 · Sin sueldo el primer mes que se mira: nunca quedan dos sueldos base a la vez
+  delete from public.lab_persona_concepto where employee_id = pg_temp.i('02');
+  r := pg_temp.conf('e1', jsonb_build_array(jsonb_build_object('employee_id', pg_temp.i('02'), 'contrato_id', pg_temp.i('12'), 'sueldo', '[{"importe": "1300"}]'::jsonb)), p_mes => 6);
+  perform pg_temp.igual('12 · falta en mayo', pg_temp.de('02') ->> 'falta_base', 'true');
+  r := pg_temp.conf('e1', jsonb_build_array(jsonb_build_object('employee_id', pg_temp.i('02'), 'contrato_id', pg_temp.i('12'), 'sueldo', '[{"importe": "1200"}]'::jsonb)));
+  perform pg_temp.igual('12 · sin solaparse', (select string_agg(concat_ws(':', importe, vigente_desde, coalesce(vigente_hasta::text, '-')), ' ' order by vigente_desde) from public.lab_persona_concepto where employee_id = pg_temp.i('02')),
+    '1200:2026-05-01:2026-05-31 1300:2026-06-01:-');
+
+  -- 13 · Dos contratos en el mes: cada uno con su retención
+  r := pg_temp.conf('e1', jsonb_build_array(jsonb_build_object('employee_id', pg_temp.i('04'), 'contrato_id', pg_temp.i('14'), 'retencion', '10'),
+                                            jsonb_build_object('employee_id', pg_temp.i('04'), 'contrato_id', pg_temp.i('24'), 'retencion', '20')));
+  perform pg_temp.igual('13 · cada contrato la suya', (select string_agg(y -> 'retencion' ->> 'confirmada', ' ' order by y ->> 'desde') from jsonb_array_elements(pg_temp.mirar() -> 'personas') y where y ->> 'employee_id' = pg_temp.i('04')::text), '10 20');
+  r := pg_temp.conf('e1', jsonb_build_array(jsonb_build_object('employee_id', pg_temp.i('04'), 'contrato_id', pg_temp.i('14'), 'retencion', '10'),
+                                            jsonb_build_object('employee_id', pg_temp.i('04'), 'contrato_id', pg_temp.i('14'), 'retencion', '11')));
+  perform pg_temp.igual('13 · repetido no', r ->> 'ok', 'false');
 end $$;
 select 'NOM2d · CORRECTA' as resultado;
 rollback;
