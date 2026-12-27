@@ -1,6 +1,6 @@
 // ALT1b · La lógica de la pantalla «Dar de alta» (sin React) y la vara de «activo hoy». Todo inventado.
 import { describe, expect, it } from 'vitest'
-import { VACIO, bloqueDe, cargaDe, claveDe, coeficiente, faltaDe, faltaPorBloque, finDe, fallosDe, horasCompletas, nifValido, numeroDe, resultadoDe, salarioDe, totalFalta, type Borrador } from '@/modules/conta/laboral/alta/altaForm'
+import { VACIO, bloqueDe, cargaDe, claveDe, coeficiente, faltaDe, faltaPorBloque, finDe, fallosDe, horasCompletas, nifValido, numeroDe, resultadoDe, salarioDe, totalFalta, bancoDeIban, type Borrador } from '@/modules/conta/laboral/alta/altaForm'
 import { resumenPlantilla, situacionHoy } from '@/modules/personal/laboral/personas'
 
 const base = (x: Partial<Borrador> = {}): Borrador => ({ ...VACIO, empresa: 'e1', nombre: 'Persona Inventada', nif: '12345678Z', alta: '2027-02-01', jornada: 'completa', ...x })
@@ -173,5 +173,43 @@ describe('el alta nueva · duración, 145 y bloques', () => {
     const f = faltaDe(base())
     expect(Object.values(faltaPorBloque(f)).reduce((a, b) => a + b, 0)).toBe(totalFalta(f)) // con la fecha de alta puesta, todo lo que falta está en algún bloque
     expect(bloqueDe(['nombre', 'iban'])).toBe('cobro')
+  })
+})
+
+describe('ALT1c · lo plegado', () => {
+  const ctx = { centroId: null } as unknown as Parameters<typeof cargaDe>[1]
+  it('sin rellenar no se manda nada de ello', () => {
+    const c = cargaDe(base(), ctx)
+    for (const k of ['via', 'cobro', 'conceptos', 'apellido1', 'foto', 'autonomo']) expect(c).not.toHaveProperty(k)
+    expect(c.condicion).toEqual({ jornada: 'completa' })
+    expect(c.contrato).toEqual({ clave: '100', fecha_alta: '2027-02-01' })
+  })
+  it('lo escrito llega con los nombres que lee la base', () => {
+    const semana = VACIO.semana.map((d, i) => (i === 0 ? { ...d, md: '09:00', mh: '13:00' } : d))
+    const c = cargaDe(base({
+      via: 'Calle', viaNumero: '1', apellido1: 'Inventada', noResidente: 'no', sepePresentado: '2027-02-02', semana,
+      bonificaciones: [{ texto: ' Inventada ', desde: '' }, { texto: '', desde: '' }], pluriempleo: 'si', irpfMin: '2,5',
+      conceptos: [{ nombre: 'Plus inventado', importe: '1.000,50', periodicidad: 'mes' }],
+    }), ctx) as Record<string, any> // eslint-disable-line @typescript-eslint/no-explicit-any
+    expect(c.via).toEqual({ tipo: 'Calle', numero: '1' })
+    expect(c.apellido1).toBe('Inventada')
+    expect(c.no_residente).toBe(false)
+    expect(c.contrato.sepe_presentado_el).toBe('2027-02-02')
+    expect(c.condicion.horario).toEqual({ '1': { m: ['09:00', '13:00'] } })
+    expect(c.condicion.bonificaciones).toEqual([{ texto: 'Inventada' }])
+    expect(c.condicion.pluriempleo).toBe(true)
+    expect(c.condicion.irpf_min_pct).toBe('2.5')
+    expect(c.conceptos).toEqual([{ nombre: 'Plus inventado', importe: '1000.5', periodicidad: 'mes' }])
+  })
+  it('avisa de lo mal escrito', () => {
+    const campos = fallosDe(base({
+      irpfMin: '30', irpfMax: '10', conceptos: [{ nombre: '', importe: '10', periodicidad: 'mes' }],
+      semana: VACIO.semana.map((d, i) => (i === 0 ? { ...d, td: '16:00' } : d)),
+    }), null).map((f) => f.campo)
+    expect(campos).toEqual(expect.arrayContaining(['irpfMax', 'conceptos', 'horario']))
+  })
+  it('el banco sale del IBAN español', () => {
+    expect(bancoDeIban('ES00 0000 0000 0000 0000 0000')).toBe('')
+    expect(bancoDeIban('ES00 2100 0000 0000 0000 0000')).toBe('CaixaBank')
   })
 })

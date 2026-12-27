@@ -3,7 +3,7 @@
 // Laboral › Dar de alta, con el aspecto aprobado por Julio el 27/12 (maqueta): los seis datos imprescindibles arriba, el resto en
 // cinco bloques con «Faltan N», y a la derecha la tarjeta de la persona, que se rellena sola. Guarda con lab_alta_guardar (ALT1a/b):
 // ficha, persona, contrato, condición, salario y 145 en una transacción. NO da acceso, ni PIN, ni cursos, ni toca la cuota, y NO
-// comunica nada a la Seguridad Social ni al SEPE: la pantalla lo dice. Lo que la base aún no guarda se ve como «Todavía no», sin casillas.
+// comunica nada a la Seguridad Social ni al SEPE: la pantalla lo dice. Lo que depende de un paso futuro se ve como «Todavía no», sin casillas; lo poco usado, plegado (Ampliados.tsx).
 // Las reglas de plazos y límites aún están «sin contrastar» con el BOE: la pantalla lo dice.
 
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
@@ -23,8 +23,10 @@ import './alta.css'
 import {
   HIJO_VACIO, MAYOR_VACIO, TRAMITES, VACIO, bloqueDe, cargaDe, claveDe, coeficiente, esProduccion, faltaDe, faltaPorBloque, fallosDe, fechaLarga, finDe,
   horasCompletas, nifValido, numeroDe, resultadoDe, salarioDe, totalFalta, type Bloque, type Borrador, type Falta, type Hijo, type Mayor,
+  bancoDeIban,
 } from './altaForm'
-import { buscarPorNif, crearCentro, direccionDeEmpresa, guardarAlta, leerCatalogos, type Aviso, type RespuestaAlta } from './altaService'
+import { CobroAmpliado, ContratoAmpliado, DatosAmpliados, Irpf145Ampliado, LimitesIrpf, PuestoAmpliado } from './Ampliados'
+import { buscarPorNif, crearCentro, direccionDeEmpresa, guardarAlta, leerCatalogos, leerTablaConvenio, type Aviso, type RespuestaAlta } from './altaService'
 
 const SI_NO = [{ valor: '', texto: '—' }, { valor: 'si', texto: 'Sí' }, { valor: 'no', texto: 'No' }]
 const SEXOS = [{ valor: '', texto: '—' }, { valor: 'M', texto: 'Mujer' }, { valor: 'H', texto: 'Hombre' }]
@@ -35,7 +37,7 @@ const NIVELES = [{ valor: '', texto: '—' }, ...([
 const DISC145 = [{ valor: '', texto: 'No' }, { valor: '33', texto: 'Del 33 % al 65 %' }, { valor: '65', texto: 'Del 65 % o más' }, { valor: 'AYUDA', texto: 'Necesita ayuda o movilidad reducida' }]
 const PAGAS = [{ valor: '', texto: '—' }, { valor: '12', texto: '12 (todo repartido en el mes)' }, { valor: '14', texto: '14' }, { valor: '15', texto: '15' }, { valor: '16', texto: '16' }]
 // El campo de la base → el del formulario
-const CAMPO: Record<string, string> = { fecha_alta: 'alta', fecha_fin: 'fin', horas_semana: 'horasSemana', horas_completa: 'horasCompleta', prueba_dias: 'prueba', coef_parcial: 'horasSemana', clave: 'jornada' }
+const CAMPO: Record<string, string> = { antiguedad_pct: 'antiguedadPct', irpf_min_pct: 'irpfMin', irpf_max_pct: 'irpfMax', fijo_principal: 'fijoPrincipal', rentas_irregulares: 'rentasIrregulares', otros_gastos: 'otrosGastos', prevision_retribucion: 'prevision', fecha_alta: 'alta', fecha_fin: 'fin', horas_semana: 'horasSemana', horas_completa: 'horasCompleta', prueba_dias: 'prueba', coef_parcial: 'horasSemana', clave: 'jornada' }
 const BLOQUES: readonly { id: Bloque; titulo: string; icono: typeof UserRound }[] = [
   { id: 'datos', titulo: 'Sus datos', icono: UserRound }, { id: 'contrato', titulo: 'Contrato', icono: FilePenLine },
   { id: 'puesto', titulo: 'Puesto y salario', icono: Banknote }, { id: 'irpf', titulo: 'IRPF', icono: Percent }, { id: 'cobro', titulo: 'Cómo cobra', icono: CreditCard },
@@ -70,6 +72,9 @@ export default function AltaPage() {
   const empresa = empresas.find((e) => e.id === b.empresa) ?? null
   const centros = useMemo(() => locations.filter((l) => l.companyId === b.empresa && l.active), [locations, b.empresa])
   const convenio = cat.datos?.convenios.find((c) => c.codigo === b.convenio) ?? null
+  const tabla = useLeer(accountId && b.convenio ? () => leerTablaConvenio(accountId, b.convenio) : null, `${accountId}:alta-tabla:${b.convenio}`)
+  const categorias = b.convenio ? [...new Map((tabla.datos ?? []).map((x) => [x.categoria, x.categoriaNombre])).entries()] : []
+  const ampliado = { b, cambiar, errores }
   const clave = claveDe(b)
   const claveTexto = cat.datos?.claves.find((c) => c.codigo === clave)?.texto ?? ''
   const completa = horasCompletas(b, convenio?.horasDia ?? null)
@@ -162,7 +167,7 @@ export default function AltaPage() {
     <aside className="alta-cred" aria-label="Resumen del alta" data-prueba="alta-resumen">
       <p className="alta-cred-cab"><i aria-hidden="true" />{cab}</p>
       <div className="alta-cred-cuerpo">
-        <Avatar nombre={nombre} grande />
+        {b.foto ? <img className="alta-cred-foto" src={b.foto} alt="" /> : <Avatar nombre={nombre} grande />}
         <h2>{nombre || 'Nombre y apellidos'}</h2>
         <p className="alta-cred-nif">{b.nif.trim() ? `${b.nif.trim().toUpperCase()} · ` : ''}{empresa?.nombre ?? hecho?.empresa ?? 'Sin empresa'}</p>
         <dl className="alta-cred-datos">
@@ -359,8 +364,7 @@ export default function AltaPage() {
                   {texto('poblacion', 'Municipio')}
                   {texto('provincia', 'Provincia')}
                 </div>
-                <TodaviaNo titulo="Domicilio por partes, nombre y documento, otros datos" cuando="la ampliación de la ficha"
-                  que="Tipo de vía, número, escalera, piso, puerta y código de municipio; apellidos por separado, tipo de documento, no residente y código del trabajador; teléfono fijo, estado civil, estudios, profesión, autónomo y foto. Hoy van en Cegid." />
+                <DatosAmpliados {...ampliado} />
               </div>
             )}
 
@@ -381,8 +385,7 @@ export default function AltaPage() {
                   </Campo>
                   {centros.length === 0 && b.empresa && <Campo etiqueta="Dirección del centro">{(p) => <Texto {...p} valor={b.centroDireccion} alCambiar={(v) => cambiar('centroDireccion', v)} data-prueba="alta-centro-direccion" />}</Campo>}
                 </div>
-                <TodaviaNo titulo="Cotización especial, bonificaciones, datos del SEPE y horario" cuando="la ampliación de la ficha"
-                  que="Ocupación para accidentes (CNAE), tipo de contratación, colectivo, pluriempleo, guarda legal, cotización especial e hijo de autónomo; bonificaciones con su fecha; oficina de empleo, fechas, identificador y funciones; horario de mañana y tarde. Hoy van en Cegid." />
+                <ContratoAmpliado {...ampliado} catalogos={cargado} />
                 <TodaviaNo titulo="El parte de la Seguridad Social" cuando="el envío a la Seguridad Social"
                   que="Tipo de movimiento, si estaba en paro, a quién sustituye, relevo, relación especial y beneficios, rellenos con lo de arriba." />
                 <p className="alta-nota"><Info size={18} aria-hidden="true" />Los avisos de plazos y límites (duración del temporal, prueba, SEPE) salen de reglas que aún no se han contrastado con el BOE. Orientan, no sustituyen la norma.</p>
@@ -394,9 +397,12 @@ export default function AltaPage() {
                 <div className="alta-g3">
                   {lista('convenio', 'Convenio', [{ valor: '', texto: 'Sin convenio' }, ...(cargado?.convenios ?? []).map((c) => ({ valor: c.codigo, texto: c.nombre }))],
                     convenio?.horasDia ? `Jornada completa: ${completa} h a la semana.` : undefined)}
-                  {texto('categoria', 'Categoría')}
+                  {categorias.length > 0
+                    ? <Campo etiqueta="Categoría">{(p) => <Selector {...p} valor={b.categoria} alCambiar={(v) => cambiar('categoria', v)} opciones={[{ valor: '', texto: '—' }, ...categorias.map(([valor, t]) => ({ valor, texto: t }))]} data-prueba="alta-categoria" />}</Campo>
+                    : texto('categoria', 'Categoría')}
                   {texto('puesto', 'Puesto')}
                   {lista('grupo', 'Grupo de cotización', opc(cargado?.grupos))}
+                  {lista('origenSalario', 'El salario sale de', [{ valor: '', texto: 'Lo pactado' }, { valor: 'convenio', texto: 'El convenio' }])}
                   <Campo etiqueta="Salario bruto (€)" error={campoDe('salario')}>{(p) => <Importe {...p} valor={b.salario} alCambiar={(v) => cambiar('salario', v)} data-prueba="alta-salario" />}</Campo>
                   {lista('periodo', 'El salario es', [{ valor: 'mes', texto: 'Al mes' }, { valor: 'ano', texto: 'Al año' }])}
                   {lista('pagas', 'Pagas al año', PAGAS)}
@@ -406,8 +412,8 @@ export default function AltaPage() {
                   </Campo>
                 </div>
                 {errores.pagas && <p className="s-aviso-lista" data-tono="falta" role="alert">{errores.pagas}</p>}
-                <TodaviaNo titulo="Conceptos de la nómina y detalle de la antigüedad" cuando="la ampliación de la ficha"
-                  que="Los conceptos de su categoría y los suyos además del salario; fecha tope, porcentaje fijo y si cuenta solo lo trabajado. Hoy van en Cegid." />
+                {tabla.error && <p className="s-aviso-lista" data-tono="falta" role="alert">{tabla.error}</p>}
+                <PuestoAmpliado {...ampliado} tabla={tabla.datos ?? []} />
               </div>
             )}
 
@@ -446,19 +452,19 @@ export default function AltaPage() {
                       ))}
                       <Boton onClick={() => cambiar('mayores', [...b.mayores, { ...MAYOR_VACIO }])}>Añadir {b.mayores.length ? 'otro' : 'uno'}</Boton>
                     </Plegado>
-                    <Plegado titulo="Otras situaciones del modelo 145" resumen="Discapacidad, pensión compensatoria, alimentos, vivienda y mudanza.">
+                    <Plegado titulo="Otras situaciones del modelo 145" resumen="Año, discapacidad, pensión, alimentos, vivienda, mudanza, Ceuta, Melilla o La Palma y otros gastos.">
                       <div className="alta-g3">
                         {lista('discapacidad145', 'Discapacidad', DISC145)}
                         {texto('pension', 'Pensión compensatoria (€)', { inputMode: 'decimal' })}
                         {texto('alimentos', 'Anualidades por alimentos (€)', { inputMode: 'decimal' })}
                         {casilla('Deducción por vivienda', b.vivienda, (v) => cambiar('vivienda', v), 'alta-vivienda')}
                         {casilla('Se ha mudado por el trabajo', b.movilidad, (v) => cambiar('movilidad', v), 'alta-movilidad')}
+                        <Irpf145Ampliado {...ampliado} />
                       </div>
                     </Plegado>
                   </>
                 )}
-                <TodaviaNo titulo="Ceuta, Melilla o La Palma, otros gastos, rentas irregulares, previsión y límites" cuando="el cálculo de la nómina"
-                  que="Año del modelo, rentas irregulares, otros gastos deducibles, previsión de salario del año y porcentaje mínimo y máximo. Hoy van en Cegid." />
+                <LimitesIrpf {...ampliado} />
               </div>
             )}
 
@@ -466,10 +472,9 @@ export default function AltaPage() {
               <div className="alta-panel">
                 <div className="alta-g3">
                   {lista('pago', 'Forma de pago', [{ valor: 'transferencia', texto: 'Transferencia' }, { valor: 'otra', texto: 'Otra forma' }])}
-                  {b.pago === 'transferencia' && texto('iban', 'IBAN', { placeholder: 'ES00 0000 0000 0000 0000 0000' })}
+                  {b.pago === 'transferencia' && texto('iban', 'IBAN', { placeholder: 'ES00 0000 0000 0000 0000 0000', ayuda: bancoDeIban(b.iban) ? `Banco: ${bancoDeIban(b.iban)}` : undefined })}
                 </div>
-                <TodaviaNo titulo="Varias cuentas, importe fijo y cuenta contable" cuando="la ampliación de la ficha"
-                  que="Un importe fijo en la principal y el resto en otras dos cuentas, el nombre del banco y la cuenta contable de la persona. Hoy van en Cegid." />
+                <CobroAmpliado {...ampliado} />
                 <TodaviaNo titulo="El fichero para el banco" cuando="los pagos al banco" que="En qué remesa va su nómina." />
               </div>
             )}
