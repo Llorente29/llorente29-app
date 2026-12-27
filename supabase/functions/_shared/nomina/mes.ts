@@ -9,7 +9,8 @@
 // LO QUE ESPERA A OTROS PASOS: el porcentaje de retención (NOM3) es el último de Cegid o el que ha pedido la persona, y se avisa: hasta entonces todos los
 // recibos son provisionales y ningún mes se puede aprobar. Bajas y ausencias, NOM5. Finiquitos y pagas aparte, NOM4.
 //
-// LO QUE NO SE PUEDE SABER con los datos de hoy, y por eso no se dice: si la persona trabaja además en otra empresa y nadie lo ha apuntado.
+// LO QUE NO SE PUEDE SABER con los datos de hoy, y por eso no se dice: si trabaja además en una empresa que no lleva este despacho y nadie lo ha apuntado; y desde qué
+// día vale la clave del contrato o la discapacidad, que no llevan fecha: si un contrato se transforma en la misma fila, un mes pasado se recalcularía con la clave nueva.
 
 import { calcularBruto, contratosDelMes, type FilaCondicion, type FilaContrato, type FilaPactada } from './bruto.ts'
 import type { FilaConcepto } from './conceptos.ts'
@@ -34,7 +35,11 @@ export interface CondicionDelMes extends FilaCondicion {
   guarda_legal: boolean | null
 }
 export interface EntradaPersona {
-  ficha: { nombre: string; nacimiento: string | null; discapacidad: string | null; autonomo: boolean | null; no_residente: boolean | null } & Record<string, unknown>
+  ficha: { nombre: string; nacimiento: string | null; discapacidad: string | null; autonomo: boolean | null; no_residente: boolean | null
+    /** Si su ficha dice que se ha ido este mes o antes, cuándo. baja_sin_fecha: ya no está y no dice desde cuándo. */
+    baja: string | null; baja_sin_fecha: boolean
+    /** De alta este mes en otra empresa de la misma cuenta, por su documento. */
+    en_otra_empresa: boolean } & Record<string, unknown>
   contrato: (FilaContrato & { numero: string; clave: string | null; antiguedad_solo_trabajado: boolean | null }) | null
   condiciones: CondicionDelMes[]
   /** sueltas: conceptos de la persona que no cuelgan de ningún contrato. */
@@ -86,15 +91,15 @@ export interface Recibo {
 
 // ── La clave del contrato ──
 type Desempleo = 'indefinido' | 'temporal' | 'alternancia'
-/** Las de duración determinada que no cotizan como un temporal (art. 33.2.a.1.º): sustitución, práctica profesional, relevo y discapacidad. */
-const COMO_INDEFINIDO = ['410', '510', '420', '520', '441', '541', '430', '530', '450', '550']
-const TEMPORALES = ['401', '501', '402', '502', '500']
+/** Las de duración determinada que no cotizan como un temporal (art. 33.2.a.1.º): sustitución, relevo y discapacidad. */
+const COMO_INDEFINIDO = ['410', '510', '441', '541', '430', '530']
+const TEMPORALES = ['401', '501', '402', '502', '500', '450', '550']
 /** Se hacen casi siempre por la ayuda que llevan. */
 const CON_AYUDA = ['109', '209', '309', '139', '239', '339', '130', '230', '330', '150', '250', '350', '430', '530', '450', '550']
 const REGLAS_PROPIAS: Record<string, string> = {
   '403': 'de inserción', '503': 'de inserción', '404': 'predoctoral', '406': 'de una administración pública', '506': 'de una administración pública', '407': 'de artistas', '507': 'de artistas',
   '408': 'de carácter administrativo', '508': 'de carácter administrativo', '418': 'de carácter administrativo', '518': 'de carácter administrativo', '411': 'de personal investigador', '511': 'de personal investigador',
-  '412': 'de personal investigador', '413': 'de deportistas', '513': 'de deportistas', '452': 'de una empresa de inserción', '552': 'de una empresa de inserción', '540': 'de jubilación parcial',
+  '412': 'de personal investigador', '413': 'de deportistas', '513': 'de deportistas', '452': 'de una empresa de inserción', '552': 'de una empresa de inserción', '540': 'de jubilación parcial', '420': 'de prácticas', '520': 'de prácticas',
 }
 const INDEFINIDOS = ['100', '109', '130', '139', '150', '189', '200', '209', '230', '239', '250', '289', '300', '309', '330', '339', '350', '389']
 /** Consejeros, socios de cooperativa, programas públicos y artistas (catálogo «colectivo_trabajador»). Las dos de circunstancias de la producción son un temporal normal. */
@@ -129,6 +134,7 @@ function loQuePara(e: EntradaPersona, condiciones: readonly CondicionDelMes[], u
   const alguna = (f: (c: CondicionDelMes) => unknown): boolean => condiciones.some((c) => Boolean(f(c)))
   const varias = (f: (c: CondicionDelMes) => unknown): boolean => new Set(condiciones.map((c) => f(c) ?? null)).size > 1
   if (e.ficha.autonomo) no.push('Su ficha dice que es autónomo: no lleva nómina.')
+  if (e.ficha.en_otra_empresa) no.push('Está de alta este mes en otra empresa del despacho: puede ser pluriempleo, y aún no se calcula.')
   if (e.ficha.no_residente) no.push('No es residente en España y paga otro impuesto en lugar del IRPF: aún no se calcula.')
   if (alguna((c) => c.pluriempleo)) no.push('Está en pluriempleo: los topes se reparten entre sus empresas y aún no se calcula.')
   if (alguna((c) => c.cotizacion_especial)) no.push('Tiene una cotización especial: aún no se calcula.')
@@ -143,6 +149,13 @@ function loQuePara(e: EntradaPersona, condiciones: readonly CondicionDelMes[], u
   return no
 }
 function vacio(x: unknown): boolean { return x === null || x === undefined || (Array.isArray(x) ? x.length === 0 : typeof x === 'object' && Object.keys(x).length === 0) }
+
+/** Es texto libre y viene de Cegid. Cero si no tiene; nulo si no se entiende. */
+function porcentaje(texto: string | null): number | null {
+  const t = (texto ?? '').trim().toLowerCase().replace(',', '.').replace(/\s*%$/, '')
+  if (['', 'no', 'n', 'ninguna', 'sin discapacidad'].includes(t)) return 0
+  return /^\d{1,3}(\.\d+)?$/.test(t) ? Number(t) : null
+}
 
 /** El mayor de los que haya. Se comparan como números y se devuelve tal como venía. */
 function retencionDe(r: EntradaPersona['retencion']): string | null {
@@ -208,13 +221,18 @@ function calcularRecibo(e: EntradaPersona, marco: Marco): Resultado {
   const desde = k.fecha_alta > marco.primero ? k.fecha_alta : marco.primero, hasta = k.fecha_baja && k.fecha_baja < marco.ultimo ? k.fecha_baja : marco.ultimo
   const condiciones = condicionesEntre(e.condiciones, desde, hasta)
   if (!condiciones.length) return no(['Faltan las condiciones del contrato.'])
-  const motivos = loQuePara(e, condiciones, marco.ultimo), avisos: string[] = marco.aviso ? [marco.aviso] : []
+  const motivos = loQuePara(e, condiciones, marco.ultimo)
+  if (e.ficha.baja && e.ficha.baja < hasta) motivos.push(`Su ficha dice que se fue el ${enEspanol(e.ficha.baja)} y ${k.fecha_baja ? `su contrato acaba el ${enEspanol(k.fecha_baja)}` : 'su contrato sigue abierto'}.`)
+  else if (e.ficha.baja_sin_fecha && !k.fecha_baja) motivos.push('Su ficha está de baja, sin fecha, y su contrato sigue abierto.')
+  const avisos: string[] = marco.aviso ? [marco.aviso] : []
   const actual = condiciones[condiciones.length - 1]
 
   // ── El contrato ──
   const sustitucion = k.clave === '410' || k.clave === '510' || actual.tipo_contratacion === 'interinidad'
-  const conDiscapacidad = Number((e.ficha.discapacidad ?? '').replace(',', '.').replace(/\s*%$/, '')) >= 33
-  const clase = desempleoDe(k.clave, sustitucion || actual.tipo_contratacion === 'relevo' || conDiscapacidad)
+  const discapacidad = porcentaje(e.ficha.discapacidad)
+  const clase = desempleoDe(k.clave, sustitucion || actual.tipo_contratacion === 'relevo' || (discapacidad ?? 0) >= 33)
+  if (clase === 'temporal' && discapacidad === null) motivos.push('La discapacidad de su ficha no es un porcentaje, y con un 33 % o más un contrato temporal cotiza distinto.')
+  if (actual.tipo_contratacion === 'otra') avisos.push('El tipo de contratación es «otra»: hay que comprobar cómo cotiza.')
   const contrato: Desempleo | null = clase === 'indefinido' || clase === 'temporal' || clase === 'alternancia' ? clase : null
   if (!contrato) motivos.push(clase)
   if (k.clave && CON_AYUDA.includes(k.clave)) avisos.push(`El contrato ${k.clave} suele llevar una bonificación y no hay ninguna apuntada.`)
@@ -225,12 +243,14 @@ function calcularRecibo(e: EntradaPersona, marco: Marco): Resultado {
   if (!e.ficha.nacimiento) avisos.push('Falta la fecha de nacimiento: desde los 65 años se puede cotizar menos.')
 
   // ── Las ausencias ──
-  // Una baja médica cuenta aunque nadie la haya aprobado. Un permiso pagado se cobra como un día normal.
+  // Una baja médica cuenta aunque nadie la haya aprobado. Un permiso pagado se cobra como un día normal; lo apuntado como «otro» no se sabe qué es, aunque diga pagado, que es lo que pone la
+  // ficha si nadie toca nada.
   const ausencias: { nombre: string; desde: string; hasta: string }[] = []
   for (const a of e.ausencias) {
     if (a.desde > hasta || a.hasta < desde) continue
     const nombre = TIPOS_AUSENCIA[a.tipo] ?? a.tipo
-    if (a.tipo === 'baja_medica' || (a.estado === 'aprobada' && a.pagada !== true)) ausencias.push({ nombre: a.tipo === 'baja_medica' ? nombre : `${nombre}, ${a.pagada === false ? 'sin sueldo' : 'sin decir si se paga'}`, desde: a.desde, hasta: a.hasta })
+    if (a.tipo === 'otro' && a.estado === 'aprobada') motivos.push(`Tiene una ausencia apuntada como «otra» desde el ${enEspanol(a.desde)}: puede ser una regulación de empleo, una huelga o un nacimiento, y aún no se calcula.`)
+    else if (a.tipo === 'baja_medica' || (a.estado === 'aprobada' && a.pagada !== true)) ausencias.push({ nombre: a.tipo === 'baja_medica' ? nombre : `${nombre}, ${a.pagada === false ? 'sin sueldo' : 'sin decir si se paga'}`, desde: a.desde, hasta: a.hasta })
     else if (a.estado === 'solicitada') avisos.push(`Ha pedido «${nombre}» desde el ${enEspanol(a.desde)} y nadie lo ha aprobado ni rechazado.`)
   }
 

@@ -167,6 +167,7 @@ begin
     execute format('alter table public.%I enable row level security', t);
     execute format('revoke all on public.%I from anon, authenticated', t);
     execute format('grant select on public.%I to authenticated', t);
+    execute format('grant select, insert, update, delete on public.%I to service_role', t);
     execute format('drop policy if exists %I on public.%I', t || '_leer', t);
     execute format('create policy %I on public.%I for select to authenticated using (public._nom_puede(account_id, company_id, 1))', t || '_leer', t);
   end loop;
@@ -282,7 +283,7 @@ language sql stable set search_path = public as $$
             then 'los de su municipio' end], null)) from sitio s)) end
 $$;
 
--- Una fila por contrato que está de alta algún día del mes, y otra por quien está de alta en su ficha y no tiene contrato. «entrada», por partes; «huellas», una por parte.
+-- Una fila por contrato que está de alta algún día del mes, y otra por quien estaba de alta según su ficha y no tiene contrato, aunque ya se haya ido. «entrada», por partes; «huellas», una por parte.
 -- Las filas del contrato van con todas sus claves, también las nulas: el motor distingue «nulo» de «no viene». Lo que añade la ALT1c se lee si está.
 create or replace function public._nom_personas(p_account uuid, p_company uuid, p_anio int, p_mes int, p_personas uuid[] default null)
 returns table (employee_id uuid, contrato_id uuid, fecha_conceptos date, entrada jsonb, huellas jsonb)
@@ -296,9 +297,17 @@ language sql stable set search_path = public as $$
      where (k.fecha_alta is null or k.fecha_alta <= f.ult) and (k.fecha_baja is null or k.fecha_baja >= f.pri)
     union all
     select g.id, null, f.ult, null, to_jsonb(g), g.location_id from gente g cross join fechas f
-     where g.active and (g.start_date is null or g.start_date <= f.ult) and (g.end_date is null or g.end_date >= f.pri)
-       and not exists (select 1 from public.lab_contrato k where k.account_id = p_account and k.employee_id = g.id
-                        and (k.fecha_alta is null or k.fecha_alta > f.ult or k.fecha_baja is null or k.fecha_baja >= f.pri))
+      left join lateral (select min(k.fecha_alta) as primera, bool_or((k.fecha_alta is null or k.fecha_alta <= f.ult) and (k.fecha_baja is null or k.fecha_baja >= f.pri)) as en_el_mes,
+                                bool_or(k.fecha_baja < f.pri) as antes, bool_or(k.fecha_alta > f.ult) as despues
+                           from public.lab_contrato k where k.account_id = p_account and k.employee_id = g.id) k on true
+     where (g.active or g.end_date is not null) and (g.end_date is null or g.end_date >= f.pri) and coalesce(g.start_date, k.primera, f.pri) <= f.ult
+       and not coalesce(k.en_el_mes, false) and not coalesce(k.antes and k.despues, false)   -- entre un contrato y otro no falta nada
+  ), en_otras as (
+    -- El mismo documento, de alta este mes en otra empresa de la cuenta: puede ser pluriempleo.
+    select distinct upper(regexp_replace(e.dni, '[^0-9A-Za-z]', '', 'g')) as doc
+      from public.employees e cross join fechas f where e.account_id = p_account and e.company_id <> p_company and btrim(e.dni) <> ''
+       and (exists (select 1 from public.lab_contrato k where k.employee_id = e.id and (k.fecha_alta is null or k.fecha_alta <= f.ult) and (k.fecha_baja is null or k.fecha_baja >= f.pri))
+            or (e.active and (e.start_date is null or e.start_date <= f.ult) and (e.end_date is null or e.end_date >= f.pri)))
   ), ultima as (
     -- La condición que rige al final: de ella salen la cuenta, el convenio y el centro.
     select s.*, public._nom_cuenta(c.cuenta_cotizacion) as cuenta, c.convenio_codigo, coalesce(c.location_id, s.centro) as su_centro, to_jsonb(c) ->> 'irpf_min_pct' as irpf_min, to_jsonb(c) ->> 'irpf_max_pct' as irpf_max
@@ -308,8 +317,11 @@ language sql stable set search_path = public as $$
       from (select distinct u.su_centro as centro from ultima u) x
   ), partes as (
     select s.persona, s.contrato, s.hasta, jsonb_build_object(
-      'ficha', (select jsonb_build_object('nombre', s.g -> 'name', 'nif', s.g -> 'dni', 'nacimiento', s.g -> 'birth_date', 'naf', p.naf, 'codigo', p.codigo_cegid, 'discapacidad', p.discapacidad, 'autonomo', to_jsonb(p) -> 'autonomo', 'no_residente', to_jsonb(p) -> 'no_residente')
-                  from (select 1) uno left join public.lab_persona p on p.employee_id = s.persona),
+      'ficha', (select jsonb_build_object('nombre', s.g -> 'name', 'nif', s.g -> 'dni', 'nacimiento', s.g -> 'birth_date', 'naf', p.naf, 'codigo', p.codigo_cegid, 'discapacidad', p.discapacidad, 'autonomo', to_jsonb(p) -> 'autonomo', 'no_residente', to_jsonb(p) -> 'no_residente',
+                         -- Solo lo de este mes o antes: irse en julio no cambia mayo.
+                         'baja', case when (s.g ->> 'end_date')::date <= f.ult then s.g -> 'end_date' end, 'baja_sin_fecha', not (s.g ->> 'active')::boolean and s.g ->> 'end_date' is null,
+                         'en_otra_empresa', exists (select 1 from en_otras o where o.doc = upper(regexp_replace(s.g ->> 'dni', '[^0-9A-Za-z]', '', 'g'))))
+                  from fechas f left join public.lab_persona p on p.employee_id = s.persona),
       'contrato', case when s.contrato is not null then jsonb_build_object('numero', s.k -> 'numero', 'clave', s.k -> 'clave', 'fecha_alta', s.k -> 'fecha_alta', 'fecha_fin_prevista', s.k -> 'fecha_fin_prevista',
                     'fecha_baja', s.k -> 'fecha_baja', 'antiguedad_reconocida', s.k -> 'antiguedad_reconocida', 'antiguedad_solo_trabajado', s.k -> 'antiguedad_solo_trabajado') end,
       'condiciones', (select coalesce(jsonb_agg(jsonb_build_object('vigente_desde', c.vigente_desde, 'vigente_hasta', c.vigente_hasta, 'grupo_cotizacion', c.grupo_cotizacion, 'jornada', c.jornada,
@@ -351,6 +363,9 @@ create or replace function public._nom_huella_reglas(p_fecha date) returns text
 language sql stable set search_path = public as $$
   select md5(coalesce(string_agg(concat_ws('|', r.clave, r.ambito::text, trim_scale(r.valor)::text, r.estado), E'\n' order by r.clave, r.ambito::text), '')) from public.lab_regla_en(p_fecha) r
 $$;
+
+-- La versión del cálculo que vale: la misma que VERSION_MOTOR (_shared/nomina/mes.ts), y lo comprueba una prueba. Un recibo de otra hay que recalcularlo.
+create or replace function public._nom_motor() returns text language sql immutable set search_path = public as $$ select 'nom2c-1'::text $$;
 
 -- Todo lo que necesita el cálculo, de una vez. Solo para el servidor: quien llama ya ha pasado por nom_puedo_calcular.
 -- cubre: las personas de las que se guarda o se quita recibo, también las que tenían uno y ya no tienen contrato en el mes.
@@ -456,10 +471,19 @@ language sql stable set search_path = public as $$
   hechos as (select r.* from public.nom_recibo r join public.nom_mes m on m.id = r.mes_id where m.company_id = p_company and m.anio = p_anio and m.mes = p_mes),
   todas as (select public._nom_huella_reglas(f.ult) as reglas, md5(public._nom_conceptos(p_account, f.ult)::text) as conceptos from f),
   -- De los calculados, solo los valores y los conceptos que usó cada uno. De los que no, cualquiera: puede haber llegado el que faltaba.
-  ley as (
-    select distinct h.id from hechos h cross join f cross join lateral jsonb_array_elements(h.reglas) u
-      left join public.lab_regla g on g.clave = u.value ->> 'clave' and g.ambito = u.value -> 'ambito' and g.desde <= f.ult and (g.hasta is null or g.hasta >= f.ult)
-     where h.calculado and (g.id is null or g.valor <> (u.value ->> 'valor')::numeric or g.estado <> u.value ->> 'estado')
+  -- Cada valor se mira una vez con cada actividad, no una vez por recibo.
+  usos as (select h.id, u.value as uso, h.entrada -> 'actividad' as actividad from hechos h cross join lateral jsonb_array_elements(h.reglas) u where h.calculado),
+  pasados as (
+    select d.uso, d.actividad from (select distinct u.uso, u.actividad from usos u) d cross join f
+      left join public.lab_regla g on g.clave = d.uso ->> 'clave' and g.ambito = d.uso -> 'ambito' and g.desde <= f.ult and (g.hasta is null or g.hasta >= f.ult)
+     where g.id is null or g.valor <> (d.uso ->> 'valor')::numeric or g.estado <> d.uso ->> 'estado'
+            -- Los accidentes van por el código de actividad más largo que haya: puede haber llegado uno que se ajuste más.
+            or (g.ambito ? 'cnae' and exists (
+                  select 1 from public.lab_regla z join jsonb_array_elements(d.actividad) a on a.value ->> 'version' = z.ambito ->> 'cnae_version'
+                   where z.clave = g.clave and z.ambito - 'cnae' = g.ambito - 'cnae' and length(z.ambito ->> 'cnae') > length(g.ambito ->> 'cnae') and a.value ->> 'codigo' like (z.ambito ->> 'cnae') || '%'
+                     and z.desde <= f.ult and (z.hasta is null or z.hasta >= f.ult)))
+  ), ley as (
+    select distinct u.id from usos u join pasados p on p.uso = u.uso and p.actividad = u.actividad
   ), dias as (
     select a.fecha_conceptos as dia, public._nom_conceptos(p_account, a.fecha_conceptos) as lista from (select distinct x.fecha_conceptos from ahora x) a
   ), delDia as (
@@ -475,6 +499,7 @@ language sql stable set search_path = public as $$
               else array(select 'Ha cambiado ' || n.texto || '.' from (values (1, 'ficha', 'su ficha'), (2, 'contrato', 'su contrato'), (3, 'condiciones', 'su jornada, su grupo u otra condición del contrato'), (4, 'salario', 'su salario'),
                            (5, 'ausencias', 'alguna ausencia'), (6, 'actividad', 'la actividad de su cuenta de cotización'), (7, 'retencion', 'su retención'), (8, 'convenio', 'la jornada de su convenio'), (9, 'festivos', 'el calendario de festivos')) n(o, clave, texto)
                           where h.huellas ->> n.clave is distinct from a.huellas ->> n.clave order by n.o)
+                   || case when h.motor <> public._nom_motor() then array['Ha cambiado la forma de calcular de Sumied.'] else '{}' end
                    || case when exists (select 1 from ley where ley.id = h.id) or (not h.calculado and h.huellas ->> 'reglas' is distinct from t.reglas) then array['Ha cambiado un valor de la ley.'] else '{}' end
                    || case when exists (select 1 from conceptos c where c.id = h.id) or (not h.calculado and h.huellas ->> 'conceptos' is distinct from t.conceptos) then array['Ha cambiado cómo se calcula un concepto.'] else '{}' end end
     from hechos h full join ahora a on a.employee_id = h.employee_id and a.contrato_id is not distinct from h.contrato_id cross join todas t
@@ -483,6 +508,7 @@ $$;
 -- El mes de una empresa: la cifra (líquido), la cuenta que la suma y cada recibo. Pide Laboral, ver, en esa empresa.
 --   liquido = devengado - ss_trabajador - irpf - otros · coste = devengado + ss_empresa - pago_delegado, sumando solo los calculados.
 --   recibos = calculados + sin_calcular + por_calcular. Una persona con dos contratos en el mes tiene dos recibos.
+--   sin_empresa: gente de alta ese mes en la cuenta sin decir en qué empresa. No está en ninguna: podría ser de esta.
 create or replace function public.nom_mes_ver(p_company uuid, p_anio int, p_mes int) returns jsonb
 language plpgsql stable security definer set search_path = public set jit = off as $$
 declare v_acc uuid := (select c.account_id from public.company c where c.id = p_company); m public.nom_mes; r jsonb;
@@ -502,6 +528,8 @@ begin
     'filas', coalesce(jsonb_agg(to_jsonb(f) order by f.calculado nulls first, f.nombre, f.contrato), '[]')) into r from f;
   return jsonb_build_object('empresa', p_company, 'anio', p_anio, 'mes', p_mes, 'estado', m.estado, 'calculado_at', m.calculado_at, 'revisado_at', m.revisado_at, 'aprobado_at', m.aprobado_at, 'cerrado_at', m.cerrado_at,
     'oficial', exists (select 1 from public.nom_empresa e where e.company_id = p_company and e.oficial_desde <= make_date(p_anio, p_mes, 1)),
+    'sin_empresa', (select count(*) from public.employees e where e.account_id = v_acc and e.company_id is null and (e.active or e.end_date is not null)
+                       and (e.start_date is null or e.start_date < make_date(p_anio, p_mes, 1) + interval '1 month') and (e.end_date is null or e.end_date >= make_date(p_anio, p_mes, 1))),
     'puede_modificar', public._nom_puede(v_acc, p_company, 2)) || r;
 end $$;
 comment on function public.nom_mes_ver(uuid, int, int) is 'NOM2c (27/12/2026). Las nóminas de una empresa en un mes: líquido y la cuenta que lo suma, cada recibo, qué falta y qué ha cambiado desde que se calculó.';
@@ -540,10 +568,10 @@ comment on function public.nom_mes_estado(uuid, int, int, text) is 'NOM2c (27/12
 
 -- ═════════════════════════ 9 · Permisos ═════════════════════════
 revoke all on function public._nom_puede(uuid, uuid, int), public._nom_solo_borrador(), public._nom_mes_estado_ok(), public._nom_cuenta(text), public._nom_festivos(uuid, uuid, int, int),
-  public._nom_personas(uuid, uuid, int, int, uuid[]), public._nom_conceptos(uuid, date), public._nom_huella_reglas(date), public._nom_entrada(uuid, uuid, int, int, uuid[]),
+  public._nom_personas(uuid, uuid, int, int, uuid[]), public._nom_conceptos(uuid, date), public._nom_huella_reglas(date), public._nom_motor(), public._nom_entrada(uuid, uuid, int, int, uuid[]),
   public._nom_guardar(uuid, uuid, int, int, uuid, text, uuid[], jsonb), public._nom_mes_filas(uuid, uuid, int, int) from public, anon, authenticated;
 grant execute on function public._nom_puede(uuid, uuid, int) to authenticated, service_role;   -- la usan las políticas
-grant execute on function public._nom_cuenta(text), public._nom_festivos(uuid, uuid, int, int), public._nom_personas(uuid, uuid, int, int, uuid[]), public._nom_conceptos(uuid, date), public._nom_huella_reglas(date),
+grant execute on function public._nom_cuenta(text), public._nom_festivos(uuid, uuid, int, int), public._nom_personas(uuid, uuid, int, int, uuid[]), public._nom_conceptos(uuid, date), public._nom_huella_reglas(date), public._nom_motor(),
   public._nom_entrada(uuid, uuid, int, int, uuid[]), public._nom_guardar(uuid, uuid, int, int, uuid, text, uuid[], jsonb), public._nom_mes_filas(uuid, uuid, int, int) to service_role;
 revoke all on function public.nom_puedo_calcular(uuid), public.lab_actividad_guardar(uuid, text, text, text, date), public.nom_mes_ver(uuid, int, int), public.nom_mes_estado(uuid, int, int, text) from public, anon;
 grant execute on function public.nom_puedo_calcular(uuid), public.lab_actividad_guardar(uuid, text, text, text, date), public.nom_mes_ver(uuid, int, int), public.nom_mes_estado(uuid, int, int, text) to authenticated, service_role;

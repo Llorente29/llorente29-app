@@ -45,6 +45,10 @@ select k.account_id, k.id, k.fecha_alta, '5', 'completa', 14, true, '0111 28 000
 insert into public.lab_persona_concepto (account_id, employee_id, contrato_id, concepto_codigo, importe, periodicidad, origen, vigente_desde)
 select k.account_id, k.employee_id, k.id, 'salario_base', 1500, 'paga', 'pactado', k.fecha_alta from public.lab_contrato k where k.account_id in (pg_temp.i('a0'), pg_temp.i('b0'));
 
+-- La base local no da al servidor las tablas de antes; staging y producción, sí. Las de esta migración las da ella.
+do $$ begin if not has_table_privilege('service_role', 'public.lab_concepto_base', 'select') then
+  grant select on all tables in schema public to service_role; alter role service_role bypassrls; end if; end $$;
+
 -- Quitarla y ponerla dos veces
 insert into public.conta_acceso_regla (orden, tipo, patron, modulo, apartado, propia, por_que)
 select 30, 'ambos', '^(lab_[a-z0-9_]+|conta_propuesta_nomina[a-z_]*)$', 'personal', 'laboral', true, 'Laboral de Sumied' -- La base local no trae esta regla; staging, sí.
@@ -115,7 +119,7 @@ create function pg_temp.recibos(p_empresa text default 'c1', p_mes int default 5
       'conceptos', (select jsonb_object_agg(k ->> 'codigo', k ->> 'huella') from jsonb_array_elements(e -> 'conceptos') k where k ->> 'codigo' in ('salario_base', 'prorrata_pagas'))) end), '[]')
     from (select public._nom_entrada(pg_temp.i(p_cuenta), pg_temp.i(p_empresa), 2026, p_mes, p_personas) as e) x, jsonb_array_elements(e -> 'personas') p $$;
 create function pg_temp.guarda(p_recibos jsonb, p_personas uuid[] default null, p_empresa text default 'c1', p_mes int default 5, p_cuenta text default 'a0') returns uuid language sql as $$
-  select public._nom_guardar(pg_temp.i(p_cuenta), pg_temp.i(p_empresa), 2026, p_mes, pg_temp.i('e1'), 'prueba',
+  select public._nom_guardar(pg_temp.i(p_cuenta), pg_temp.i(p_empresa), 2026, p_mes, pg_temp.i('e1'), public._nom_motor(),
     coalesce(p_personas, array(select (x #>> '{}')::uuid from jsonb_array_elements(public._nom_entrada(pg_temp.i(p_cuenta), pg_temp.i(p_empresa), 2026, p_mes) -> 'cubre') x)), p_recibos) $$;
 -- Hace algo, mira qué dice el recibo de un contrato (o de quien no tiene) y lo deshace.
 create function pg_temp.cambia(p_que text, p_sql text, p_espera text, p_persona text default '01') returns void language plpgsql as $$
@@ -168,10 +172,15 @@ begin
   perform pg_temp.como('e1', format('select public.lab_actividad_guardar(%L, %L, %L, %L, %L)', pg_temp.i('c1'), '28000000101', '2025', '5621', '2026-06-01'));
 
   -- 3 · Lo que entra: quién, y con qué
+  insert into public.employees (id, account_id, company_id, name, active, start_date, end_date) values (pg_temp.i('15'), pg_temp.i('a0'), pg_temp.i('c1'), 'Persona Inventada 15', false, '2024-01-01', '2026-05-20'),
+    (pg_temp.i('18'), pg_temp.i('a0'), pg_temp.i('c1'), 'Persona Inventada 18', true, '2024-01-01', null), (pg_temp.i('21'), pg_temp.i('a0'), pg_temp.i('c1'), 'Persona Inventada 21', true, '2024-01-01', null),
+    (pg_temp.i('22'), pg_temp.i('a0'), pg_temp.i('c1'), 'Persona Inventada 22', false, null, null), (pg_temp.i('23'), pg_temp.i('a0'), null, 'Persona Inventada 23', true, '2024-01-01', null);
+  insert into public.lab_contrato (account_id, employee_id, numero, clave, fecha_alta, fecha_baja, origen) values (pg_temp.i('a0'), pg_temp.i('18'), '1', '100', '2026-06-01', null, 'sumied'),
+    (pg_temp.i('a0'), pg_temp.i('21'), '1', '100', '2024-01-01', '2026-04-30', 'sumied'), (pg_temp.i('a0'), pg_temp.i('21'), '2', '100', '2026-06-01', null, 'sumied');
   r := public._nom_entrada(pg_temp.i('a0'), pg_temp.i('c1'), 2026, 5);
-  perform pg_temp.igual('3 · quién', (select string_agg(right(p ->> 'employee_id', 2) || '-' || coalesce(right(p ->> 'contrato_id', 2), 'sin') || '-' || right(p ->> 'fecha_conceptos', 2), ' ' order by p ->> 'employee_id', p ->> 'contrato_id') from jsonb_array_elements(r -> 'personas') p),
+  perform pg_temp.igual('3 · quién', (select string_agg(right(p ->> 'employee_id', 2) || '-' || coalesce(right(p ->> 'contrato_id', 2), 'sin') || '-' || right(p ->> 'fecha_conceptos', 2), ' ' order by p ->> 'employee_id', p ->> 'contrato_id') from jsonb_array_elements(r -> 'personas') p where p ->> 'employee_id' < pg_temp.i('10')::text),
     '01-11-31 02-12-31 04-14-10 04-24-31 05-sin-31');
-  perform pg_temp.igual('3 · en abril y en junio', (select string_agg(m || ':' || (select string_agg(right(p.employee_id::text, 2), ',' order by p.employee_id, p.contrato_id) from public._nom_personas(pg_temp.i('a0'), pg_temp.i('c1'), 2026, m) p), ' ' order by m) from unnest(array[4, 6]) m),
+  perform pg_temp.igual('3 · en abril y en junio', (select string_agg(m || ':' || (select string_agg(right(p.employee_id::text, 2), ',' order by p.employee_id, p.contrato_id) from public._nom_personas(pg_temp.i('a0'), pg_temp.i('c1'), 2026, m) p where p.employee_id < pg_temp.i('10')), ' ' order by m) from unnest(array[4, 6]) m),
     '4:01,02,04,05,06 6:01,02,04,05,07');
   perform pg_temp.igual('3 · con qué', (select concat_ws(' ', p -> 'entrada' -> 'condiciones' -> 0 ->> 'cuenta_cotizacion', p -> 'entrada' -> 'actividad', p -> 'entrada' -> 'salario' -> 'filas' -> 0 ->> 'importe', p -> 'entrada' -> 'retencion' ->> 'cegid')
      from jsonb_array_elements(r -> 'personas') p where p ->> 'contrato_id' = pg_temp.i('11')::text), '28000000101 [{"codigo": "5610", "version": "2025"}] 1500 12.5');
@@ -181,6 +190,12 @@ begin
   perform pg_temp.igual('3 · nadie de otra cuenta', jsonb_array_length(public._nom_entrada(pg_temp.i('b0'), pg_temp.i('c1'), 2026, 5) -> 'personas')::text, '0');
   perform pg_temp.igual('3 · dos veces, la misma huella', (select md5(string_agg(p.huellas::text, '' order by p.employee_id, p.contrato_id)) from public._nom_personas(pg_temp.i('a0'), pg_temp.i('c1'), 2026, 5) p),
     (select md5(string_agg((p ->> 'huellas')::jsonb::text, '' order by p ->> 'employee_id', p ->> 'contrato_id')) from jsonb_array_elements(r -> 'personas') p));
+
+  -- Con la ficha: quien ya se ha ido sin contrato sale; el contrato que empieza después no tapa el hueco; entre dos contratos no falta nadie.
+  perform pg_temp.igual('3 · sin contrato', (select string_agg(w.que || ':' || (select count(*) from public._nom_personas(pg_temp.i('a0'), pg_temp.i('c1'), 2026, w.m, array[pg_temp.i(w.p)]) p where p.contrato_id is null), ' ' order by w.que)
+     from (values ('a_se_fue', 4, '15'), ('b_ya_no_estaba', 6, '15'), ('c_contrato_despues', 5, '18'), ('d_entre_dos', 5, '21'), ('e_sin_fecha', 5, '22')) w(que, m, p)), 'a_se_fue:1 b_ya_no_estaba:0 c_contrato_despues:1 d_entre_dos:0 e_sin_fecha:0');
+  delete from public.employees where id in (pg_temp.i('15'), pg_temp.i('18'), pg_temp.i('21'), pg_temp.i('22'));
+  perform pg_temp.igual('3 · sin empresa', (pg_temp.ver() ->> 'sin_empresa'), '1');
 
   -- 4 · Festivos: con días que no son de verdad y un año que no usa nadie
   insert into public.official_source (key, name, url) values ('prueba-nom2c', 'Prueba', 'https://prueba.example');
@@ -197,8 +212,8 @@ begin
   perform pg_temp.igual('5 · los totales', r ->> 'totales', '{"irpf": 875.00, "coste": 9250.52, "otros": 0.00, "liquido": 5669.96, "devengado": 7000.00, "ss_empresa": 2250.52, "pago_delegado": 0.00, "ss_trabajador": 455.04}');
   perform pg_temp.igual('5 · cuadra a la vista', ((r #>> '{totales,devengado}')::numeric - (r #>> '{totales,ss_trabajador}')::numeric - (r #>> '{totales,irpf}')::numeric - (r #>> '{totales,otros}')::numeric)::text, r #>> '{totales,liquido}');
   perform pg_temp.igual('5 · primero, quien no se ha calculado', r -> 'filas' -> 0 ->> 'employee_id', pg_temp.i('05')::text);
-  perform pg_temp.igual('5 · el detalle', (select concat_ws(' ', (select count(*) from public.nom_linea l where l.recibo_id = o.id), (select count(*) from public.nom_cuota q where q.recibo_id = o.id), o.provisional, o.motor, o.calculado_por = pg_temp.i('e1'))
-     from public.nom_recibo o where o.contrato_id = pg_temp.i('11')), '2 2 t prueba t');
+  perform pg_temp.igual('5 · el detalle', (select concat_ws(' ', (select count(*) from public.nom_linea l where l.recibo_id = o.id), (select count(*) from public.nom_cuota q where q.recibo_id = o.id), o.provisional, o.motor = public._nom_motor(), o.calculado_por = pg_temp.i('e1'))
+     from public.nom_recibo o where o.contrato_id = pg_temp.i('11')), '2 2 t t t');
   for x in select * from (values ('e1', 5), ('e2', 5), ('e3', 5), ('e4', 5), ('e5', 0), ('e6', 0), ('e7', 0)) t(u, cuantos) loop
     perform pg_temp.igual('5 · lee los recibos ' || x.u, pg_temp.como(x.u, 'select to_jsonb(count(*)) from public.nom_recibo')::text, x.cuantos::text);
     perform pg_temp.igual('5 · lee las líneas ' || x.u, pg_temp.como(x.u, 'select to_jsonb((select count(*) from public.nom_linea) + (select count(*) from public.nom_cuota))')::text, case when x.cuantos = 5 then '16' else '0' end);
@@ -210,6 +225,14 @@ begin
   select id into v_id from public.nom_recibo where contrato_id = pg_temp.i('11');
   perform pg_temp.guarda(pg_temp.recibos('c1', 5, 'a0', array[p1]), array[p1]);
   perform pg_temp.igual('6 · el mismo', (select concat_ws(' ', o.id = v_id, (select count(*) from public.nom_recibo z where z.mes_id = v_mes), (select count(*) from public.nom_linea l where l.recibo_id = o.id)) from public.nom_recibo o where o.contrato_id = pg_temp.i('11')), 't 5 2');
+
+  -- El servidor, con su rol y no como dueño
+  r := pg_temp.recibos('c1', 5, 'a0', array[p1]);
+  drop table if exists pg_temp._nom_r; -- la de antes es de otro rol
+  perform set_config('role', 'service_role', true);
+  perform public._nom_guardar(pg_temp.i('a0'), pg_temp.i('c1'), 2026, 5, pg_temp.i('e1'), public._nom_motor(), array[p1], jsonb_set(r, '{0,entrada}', public._nom_entrada(pg_temp.i('a0'), pg_temp.i('c1'), 2026, 5, array[p1]) #> '{personas,0,entrada}'));
+  drop table pg_temp._nom_r;
+  perform set_config('role', 'none', true);
 
   -- 7 · No se fía de lo que llega
   for x in select * from (values ('{0,lineas,0,centimos}', '150001', 'devengado'), ('{0,cuotas,0,centimos}', '1', 'ss_trabajador'), ('{0,cuotas,1,centimos}', '1', 'ss_empresa'), ('{0,detalle,retencion,0,centimos}', '1', 'irpf')) t(ruta, valor, dice) loop
@@ -227,6 +250,10 @@ begin
   -- 8 · Qué ha cambiado desde que se calculó
   perform pg_temp.cambia('8 · nada', 'select 1', null);
   perform pg_temp.cambia('8 · la ficha', format($q$update public.employees set birth_date = '1991-01-01' where id = %L$q$, p1), 'Ha cambiado su ficha.');
+  perform pg_temp.cambia('8 · se fue, y el contrato sigue abierto', format($q$update public.employees set active = false, end_date = '2026-05-10' where id = %L$q$, p1), 'Ha cambiado su ficha.');
+  perform pg_temp.cambia('8 · se va en julio: mayo, igual', format($q$update public.employees set active = false, end_date = '2026-07-10' where id = %L$q$, p1), null);
+  perform pg_temp.cambia('8 · entra en otra empresa', format($q$update public.employees set dni = '00000000-t' where id = %L; update public.employees set dni = '00000000T' where id = %L$q$, pg_temp.i('03'), p1), 'Ha cambiado su ficha.');
+  perform pg_temp.cambia('8 · otro motor', format($q$update public.nom_recibo set motor = 'viejo' where contrato_id = %L$q$, pg_temp.i('11')), 'Ha cambiado la forma de calcular de Sumied.');
   perform pg_temp.cambia('8 · el contrato', format($q$update public.lab_contrato set clave = '200' where id = %L$q$, pg_temp.i('11')), 'Ha cambiado su contrato.');
   perform pg_temp.cambia('8 · la jornada', format($q$update public.lab_contrato_condicion set jornada = 'parcial', coef_parcial = 0.5 where contrato_id = %L$q$, pg_temp.i('11')), 'Ha cambiado su jornada, su grupo u otra condición del contrato.');
   perform pg_temp.cambia('8 · el salario', format('update public.lab_persona_concepto set importe = 1600 where contrato_id = %L', pg_temp.i('11')), 'Ha cambiado su salario.');
@@ -238,6 +265,12 @@ begin
   perform pg_temp.cambia('8 · la de otra persona, no', format('update public.lab_persona set irpf_cegid_pct = 13 where employee_id = %L', pg_temp.i('02')), null);
   perform pg_temp.cambia('8 · un valor que usa', $q$update public.lab_regla set valor = valor + 1 where clave = 'comunes'$q$, 'Ha cambiado un valor de la ley.');
   perform pg_temp.cambia('8 · uno que no usa', $q$update public.lab_regla set valor = valor + 1 where clave = 'exento_comida'$q$, null);
+  -- Usó la tarifa de «56» y llega una para «5610», que es la suya.
+  update public.nom_recibo set reglas = (select jsonb_agg(jsonb_build_object('clave', z.clave, 'ambito', z.ambito, 'valor', z.valor, 'estado', z.estado)) from public.lab_regla_en('2026-05-31') z where z.clave = 'accidentes' and z.ambito ->> 'cnae' = '56' and z.ambito ->> 'cnae_version' = '2025')
+   where contrato_id = pg_temp.i('11');
+  perform pg_temp.cambia('8 · la tarifa de su actividad, igual', 'select 1', null);
+  perform pg_temp.cambia('8 · una tarifa que se ajusta más', $q$insert into public.lab_regla (clave, ambito, valor, unidad, desde, norma, articulo, enlace, consultado, estado) select z.clave, z.ambito || '{"cnae": "5610"}', 9, z.unidad, z.desde, z.norma, z.articulo, z.enlace, z.consultado, z.estado
+    from public.lab_regla_en('2026-05-31') z where z.clave = 'accidentes' and z.ambito ->> 'cnae' = '56' and z.ambito ->> 'cnae_version' = '2025'$q$, 'Ha cambiado un valor de la ley.');
   perform pg_temp.cambia('8 · a quien no se calculó, cualquiera', $q$update public.lab_regla set valor = valor + 1 where clave = 'exento_comida'$q$, 'Ha cambiado un valor de la ley.', '05');
   perform pg_temp.cambia('8 · un concepto que usa', $q$update public.lab_concepto_base set en_it = not en_it where codigo = 'salario_base'$q$, 'Ha cambiado cómo se calcula un concepto.');
   perform pg_temp.cambia('8 · uno que no usa', $q$update public.lab_concepto_base set en_it = not en_it where codigo = 'dieta'$q$, null);
