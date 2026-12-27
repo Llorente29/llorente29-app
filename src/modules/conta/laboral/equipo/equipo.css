@@ -72,3 +72,18 @@
 .cx .lab-emp-cuentas li { flex-wrap: wrap; justify-content: space-between; }
 .cx .lab-emp-linea .s-control { width: auto; flex: 1 1 160px; min-width: 0; }
 .cx .lab-emp-fichero { display: flex; flex-direction: column; gap: 4px; font-weight: 600; max-width: 100%; }
+
+/* ASP2 · Trabajadores: la lista y, al lado, lo próximo (debajo si la ventana es estrecha) */
+.cx .lab-eq-cuerpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-items: start; }
+.cx .lab-eq-cuerpo[data-panel] { grid-template-columns: minmax(0, 1fr) 280px; }
+.cx .lab-eq-lista { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.cx .lab-eq-proximos { list-style: none; margin: 0 0 10px; padding: 0; }
+.cx .lab-eq-proximos li { border-bottom: 1px solid var(--s-borde, #e3e8e5); }
+.cx .lab-eq-proximos button { display: grid; grid-template-columns: auto 1fr; column-gap: 8px; width: 100%; padding: 8px 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.cx .lab-eq-proximos span { color: var(--s-apoyo); }
+.cx .lab-eq-proximos em { grid-column: 1 / -1; font-style: normal; }
+.cx .lab-eq-tarjeta { display: flex; flex-direction: column; gap: 4px; }
+.cx .lab-eq-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+@media (max-width: 1300px) { .cx .lab-eq-cuerpo[data-panel] { grid-template-columns: minmax(0, 1fr); } }
+.cx .lab-eq-nombre { white-space: nowrap; }
+.cx .lab-eq-tarjeta .lab-eq-nombre { white-space: normal; }
