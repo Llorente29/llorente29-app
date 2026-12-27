@@ -87,7 +87,7 @@ test('Libros en el encabezado (S02 · PR 2): «Ver» con cada libro en su grupo,
   await expect(encabezadoDe(page).getByRole('button', { name: /^Ver: .*\. Cambiar$/ })).toHaveAccessibleName(/^Ver: Expedidas/)
   await expect(page.getByRole('heading', { level: 1, name: 'Facturas expedidas', exact: true })).toBeVisible()
   // El ejercicio, en la cabecera (no en un título), con el formato del S02: «Ejercicio 2026 · abierto».
-  const ejercicio = page.locator('.s-cab-periodo').getByRole('combobox', { name: 'Ejercicio' })
+  const ejercicio = page.locator('.c360-periodo').getByRole('combobox', { name: 'Ejercicio' })
   await expect(ejercicio).toBeVisible()
   await expect(ejercicio.locator('option:checked')).toHaveText(/^Ejercicio \d{4} · (abierto|cerrado|traído)$/)
   await expect(page.locator('.cxl-tuyos')).toHaveCount(0)
@@ -104,7 +104,7 @@ test('Libros en el encabezado (S02 · PR 2): «Ver» con cada libro en su grupo,
 
   // El buscador: «requerimiento» lleva al formato AEAT (Ctrl K es del marco).
   if (lado(page) === 'ordenador') await page.keyboard.press('Control+k')
-  else await page.getByRole('button', { name: 'Buscar o hacer algo', exact: true }).click()
+  else await page.getByRole('button', { name: /^Buscar todo/ }).click()
   const dialogo = page.getByRole('dialog', { name: 'Buscar todo' })
   await dialogo.getByLabel('Qué buscas').fill('requerimiento')
   await dialogo.getByRole('group', { name: 'Opciones' }).getByRole('option', { name: /Formato AEAT/ }).click()
@@ -125,7 +125,6 @@ test('Balance de situación: cuadra, columna del 2025 traído y la barra de la I
 })
 
 test('Pérdidas y ganancias por local: las columnas suman el total', async ({ page }) => {
-  test.skip(lado(page) === 'movil', 'La tabla por local se mira en el ordenador; en el móvil, la PyG oficial')
   await entrarComo(page, CUENTA_A.email)
   vigilar(page)
   await page.goto('/conta/libros/balances/pyg')

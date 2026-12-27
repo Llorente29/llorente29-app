@@ -50,11 +50,11 @@ export async function estasEn(page: Page, area: string, pantalla: string): Promi
   await cerrarElMenu(page)
 }
 
-/** Las pantallas de un área, por su nombre y en su orden, tal como salen en el desplegable. */
+/** Las pantallas de un área, por su nombre y en su orden, tal como salen en el desplegable (sin su número por mirar). */
 export async function pantallasDe(page: Page, area: string): Promise<string[]> {
   const nombres = await (await abrirArea(page, area)).locator('[data-prueba^="menu-ir-"]').allInnerTexts()
   await cerrarElMenu(page)
-  return nombres.map((x) => x.trim())
+  return nombres.map((x) => x.trim().split('\n')[0])
 }
 
 /** En un área, en una pantalla que cuelga de otra (una tabla de las tablas, un apartado): marcada el área, sin mirar cuál. */

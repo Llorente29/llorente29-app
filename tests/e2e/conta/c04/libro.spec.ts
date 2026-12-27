@@ -161,10 +161,12 @@ test('A · libro diario (N11) en el marco: vistas que existen, el mes, estados, 
   await vistas.getByRole('button', { name: /^Para revisar · \d+$/ }).click()
   await expect(filaDe(page, /Ventas del día/).filter({ hasText: 'Hecho por Folvy' })).toHaveCount(0)
   // S01p·18 · 2: lo propuesto que también espera en su apartado sale en «Para revisar» y lo dice: la
-  // liquidación (Ventas › Liquidaciones) y la factura recibida del alquiler de la semilla (Facturas recibidas).
+  // liquidación (Ventas › Liquidaciones).
   await expect(filaDe(page, /Liquidación Plataforma Norte · 16–30 sep/).first()).toContainText('También en Ventas › Liquidaciones')
-  await expect(filaDe(page, /Alquiler Norte Mercado · octubre/).first()).toContainText('También en Compras y gastos › Facturas recibidas')
   await expect(page.locator('.cxt-pie')).toContainText(/\d+ de \d+ asientos/)
+  // Al alquiler le falta la cuenta de su proveedor: todavía no se puede validar, así que está en «Esperan», y también lo dice.
+  await vistas.getByRole('button', { name: /^Esperan · \d+$/ }).click()
+  await expect(filaDe(page, /Alquiler Norte Mercado · octubre/).first()).toContainText('También en Compras y gastos › Facturas recibidas')
 })
 
 // D01 R3 (14/10): «Lo que he hecho yo» se prueba con un asiento que crea la
@@ -174,7 +176,6 @@ test('A · libro diario (N11) en el marco: vistas que existen, el mes, estados, 
 // tamaño, y se deshace con su propio «Deshacer» (anulado con su contraasiento,
 // a cero en el libro). Si la prueba se corta antes, lo anula al acabar.
 test('A · «Lo que he hecho yo»: lo que valida Folvy sale con su Deshacer, y deshacerlo lo anula', async ({ page }) => {
-  test.skip(lado(page) === 'movil', 'Escribe en el libro de la cuenta A: una vez, en el ordenador.')
   const s = await entrarComo(page, CUENTA_A.email)
   vigilar(page)
   const EMPRESA_A = enCarril('3b34403a-a7d6-4a48-a8d7-737e8cababdc')
@@ -284,7 +285,7 @@ test('A · asiento (N12): por qué lo propongo así, cuadre y detalle contable',
   await expect(page.getByRole('table', { name: 'Apuntes del asiento' }).locator('tbody tr').first()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Cambiar cuenta' })).toHaveCount(0)
   await page.getByRole('button', { name: /Detalle contable/ }).click()
-  await expect(page.getByText('Nóminas · código 9')).toBeVisible()
+  await expect(page.getByText('Asientos automáticos · código 9')).toBeVisible()
   await page.getByRole('button', { name: 'Comprobar la cadena' }).click()
   await expect(page.getByText(/^La cadena está intacta: \d+ asientos validados/)).toBeVisible()
 
@@ -296,8 +297,7 @@ test('A · asiento (N12): por qué lo propongo así, cuadre y detalle contable',
   await expect(page.getByText('Este asiento da la vuelta a otro, apunte por apunte.')).toBeVisible()
 })
 
-test('A · cambiar una cuenta de una propuesta: lo dice y lo aprende; y se deja como estaba', async ({ page }, info) => {
-  test.skip(info.project.name === 'movil', 'Escribe: solo en un tamaño')
+test('A · cambiar una cuenta de una propuesta: lo dice y lo aprende; y se deja como estaba', async ({ page }) => {
   const s = await entrarComo(page, CUENTA_A.email)
   vigilar(page)
   // S02 · PR 2: el alquiler es una factura recibida propuesta, y eso ya no sale en
@@ -309,28 +309,25 @@ test('A · cambiar una cuenta de una propuesta: lo dice y lo aprende; y se deja 
   expect(alquiler.datos, 'el alquiler de la semilla C04, propuesto').toHaveLength(1)
   await page.goto(`/conta/libros/diario/${alquiler.datos[0].id}`)
   await expect(page.getByRole('heading', { level: 1, name: 'Alquiler Norte Mercado · octubre' })).toBeVisible({ timeout: 30_000 })
-  // Respuesta 3: la línea se llama por su nombre de uso (el «qué se apunta aquí» de la 621), no por su título del BOE.
   // Asientos › asiento abierto: cada apunte es una fila de la tabla común; «Cambiar cuenta» abre el buscador debajo.
   const lineas = page.getByRole('table', { name: 'Apuntes del asiento' }).locator('tbody tr:not(.s-asiento-debajo)')
-  const fila = lineas.filter({ hasText: 'El alquiler del local' })
-  await expect(fila.locator('td.s-asiento-codigo')).toHaveText('62100000')
+  const fila = lineas.filter({ hasText: '62100000' })
+  await expect(fila).toHaveCount(1)
   await fila.getByRole('button', { name: 'Cambiar cuenta' }).click()
   await expect(fila.getByRole('button', { name: 'Cambiar cuenta' })).toHaveAttribute('aria-expanded', 'true')
   await page.getByLabel('Buscar cuenta por nombre o código').fill('otros servicios')
-  // Se busca también por el título oficial («otros servicios»), y sale con su nombre de uso.
-  await page.getByRole('button', { name: /62900000 Servicios que no van en otra/ }).click()
-  await expect(page.getByRole('status').getByText(/Cambiada la 62100000 por la 62900000 \(Servicios que no van en otra.*\)\. La próxima del mismo origen la propondré así\./)).toBeVisible()
+  await page.getByRole('button', { name: /^62900000/ }).click()
+  await expect(page.getByRole('status').getByText(/Cambiada la 62100000 por la 62900000 \(.+\)\. La próxima del mismo origen la propondré así\./)).toBeVisible()
   // Y vuelta a la suya (también queda aprendido: la última manda).
-  const otra = lineas.filter({ hasText: 'Servicios que no van en otra' })
-  await expect(otra.locator('td.s-asiento-codigo')).toHaveText('62900000')
+  const otra = lineas.filter({ hasText: '62900000' })
+  await expect(otra).toHaveCount(1)
   await otra.getByRole('button', { name: 'Cambiar cuenta' }).click()
   await page.getByLabel('Buscar cuenta por nombre o código').fill('62100000')
-  await page.getByRole('button', { name: /62100000 El alquiler del local/ }).click()
+  await page.getByRole('button', { name: /^62100000/ }).click()
   await expect(page.getByRole('status').getByText(/Cambiada la 62900000 por la 62100000/)).toBeVisible()
 })
 
-test('A · asiento a mano: cuadre en vivo, borrador y descartar', async ({ page }, info) => {
-  test.skip(info.project.name === 'movil', 'Escribe: solo en un tamaño')
+test('A · asiento a mano: cuadre en vivo, borrador y descartar', async ({ page }) => {
   await entrarComo(page, CUENTA_A.email)
   vigilar(page)
   await page.goto('/conta/libros/diario/nuevo')

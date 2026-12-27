@@ -71,7 +71,6 @@ test('la lista: cifras, pestañas, columnas y la dirección de antes', async ({ 
 
 test('nueva a mano: cliente nuevo, líneas, guardar; emitir, cobrar y corregir', async ({ page }) => {
   test.skip(CARRIL === null, 'Escribe facturas y clientes: solo en un carril, que se borra entero al acabar.')
-  test.skip(lado(page) === 'movil', 'Escribe en la base: en un tamaño; en el móvil se mira sin escribir.')
   test.setTimeout(180_000)
   const errores = vigilar(page)
   // En D (sin hostelería), no en A: la rectificativa que se emite aquí cae en el
@@ -185,7 +184,6 @@ test('nueva a mano: cliente nuevo, líneas, guardar; emitir, cobrar y corregir',
 
 test('un borrador se borra, sin dejar hueco', async ({ page }) => {
   test.skip(CARRIL === null, 'Escribe: solo en un carril.')
-  test.skip(lado(page) === 'movil', 'Escribe en la base: en un tamaño.')
   const errores = vigilar(page)
   await entrarComo(page, CUENTA_A.email)
   await page.goto('/conta/ventas/facturas/nueva')
