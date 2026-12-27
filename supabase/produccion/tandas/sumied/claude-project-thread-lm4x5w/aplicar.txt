@@ -1,5 +1,5 @@
-# ABO2 · Un abono de proveedor con tramos de los dos signos resta en el 390 lo mismo que en el 303. Rama claude/project-thread-lm4x5w.
+# ABO3 · Los abonos de proveedor de los autónomos restan en Pagos y no se pueden pagar. Rama claude/project-thread-lm4x5w.
 #
-#   0330  CAMBIA, con su respaldo, una función (_conta_390_lineas). No toca filas. Nada en el camino del pedido.
+#   0430  CAMBIA la vista conta_recibida_pago (mismas columnas) y, con su respaldo, tres funciones. No toca filas. Nada en el camino del pedido.
 cuenta: scripts/conta/produccion/cuentas/claude-project-thread-lm4x5w.sql
-supabase/migrations/20261227T0330_lm4x5w_abo2_390_abono_de_dos_signos.sql
+supabase/migrations/20261227T0430_lm4x5w_abo3_abonos_restan_en_pagos.sql

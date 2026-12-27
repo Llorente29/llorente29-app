@@ -1,3 +1,2 @@
-# ABO2 · Un abono con tramos de los dos signos resta en el 390 lo mismo que en el 303. En ROLLBACK.
-supabase/migrations/20261227T0330_lm4x5w_abo2_390_abono_de_dos_signos.sql
-supabase/staging/sql/20261227_lm4x5w_abo2_390_abono_de_dos_signos_prueba.sql
+# ABO3 · Los abonos de proveedor de los autónomos restan en Pagos y no se pueden pagar. En ROLLBACK.
+supabase/staging/sql/20261227_lm4x5w_abo3_abonos_restan_en_pagos_prueba.sql

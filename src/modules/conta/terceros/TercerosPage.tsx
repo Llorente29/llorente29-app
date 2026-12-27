@@ -243,6 +243,7 @@ export default function TercerosPage() {
                   <span className="cxt-debe">
                     {t.teDebe > 0 && <span className="cxp-tabla-cifra">Te debe {euros(t.teDebe)}</span>}
                     {t.leDebes > 0 && <span className="cxp-tabla-cifra">Le debes {euros(t.leDebes)}</span>}
+                    {t.leDebes < 0 && <span className="cxp-tabla-cifra">Te debe {euros(-t.leDebes)} de abonos</span>}
                     {t.teDebe === 0 && t.leDebes === 0 && <span className="cxp-tabla-cifra-apoyo">Nada pendiente</span>}
                   </span>
                   <span className="cxp-tabla-ultima">

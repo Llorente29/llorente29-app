@@ -182,3 +182,26 @@ describe('el IBAN de las facturas (E2b)', () => {
     expect(porQueNoEnRemesa(x)).toBeNull()
   })
 })
+
+describe('ABO3 · los abonos traídos de ERP10 en estimación restan y nunca se pagan', () => {
+  const ABONO = f({ id: 'abono', proveedor: 'Envases Sostenibles Iberia SL', numero: 'AB-1', vence: null, total: -30, pendiente: -30, estado: 'a_favor' })
+  it('su estado dice lo que es, y no entra en una remesa aunque lo tenga todo', () => {
+    expect(estadoPago(ABONO)).toBe('a_favor')
+    expect(chipEstado(ABONO)).toEqual({ texto: 'Abono · a tu favor', tono: 'seguro' })
+    expect(porQueNoEnRemesa(ABONO)).toBe('es un abono: resta de lo que le debes, no se paga')
+  })
+  it('por pagar: las facturas menos los abonos, y cada cosa contada aparte (regla 9)', () => {
+    const c = cifrasPagos([FRUTAS, ENVASES, ABONO, PAGADA], 0, 0)
+    expect(c.porPagar).toEqual({ importe: 992.77, n: 2 })
+    expect(c.sinVencimiento).toBe(1)
+    expect(c.abonos).toEqual({ importe: -30, n: 1 })
+  })
+  it('no sale entre las que no tienen vencimiento ni entre las vencidas', () => {
+    expect(enPestana(ABONO, 'por_pagar')).toBe(true)
+    expect(enPestana(ABONO, 'sin_vencimiento')).toBe(false)
+    expect(enPestana(ABONO, 'vencidas')).toBe(false)
+  })
+  it('se busca por su importe sin signo', () => {
+    expect(cumpleBuscar(ABONO, '30')).toBe(true)
+  })
+})
