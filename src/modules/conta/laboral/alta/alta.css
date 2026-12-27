@@ -103,3 +103,20 @@
   .cx .alta-barra-movil span { display: block; font-size: 13.5px; color: var(--lab-gris); }
   .cx .lab-pantalla .alta-barra-movil .alta-dar { min-height: 46px; font-size: 15px; }
 }
+
+/* Lo plegado de cada bloque (ALT1c): lo que Cegid también tiene. */
+.cx .alta-plegados { display: flex; flex-direction: column; gap: 10px; }
+.cx .alta-foto { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+.cx .alta-foto img, .cx .alta-foto > span { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 50%; object-fit: cover; background: var(--lab-suave); color: var(--lab-gris); }
+.cx .alta-foto-boton { position: relative; cursor: pointer; }
+.cx .alta-foto-boton input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.cx .alta-cred-foto { display: block; width: 92px; height: 92px; margin: -46px auto 0; border: 5px solid #fff; border-radius: 50%; object-fit: cover; }
+.cx .alta-horario { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; }
+.cx .alta-horario-dia { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; width: 100%; padding-bottom: 10px; border-bottom: 1px solid var(--lab-raya); }
+.cx .alta-horario-dia b { width: 130px; }
+.cx .alta-horario-dia span { display: flex; align-items: center; gap: 8px; }
+.cx .lab-pantalla .alta-horario .s-control { width: 112px; }
+.cx .alta-conceptos { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.cx .alta-conceptos li { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 10px; }
+.cx .alta-conceptos li span { color: var(--lab-gris); }
+.cx .alta-conceptos li em { font-style: normal; text-align: right; }

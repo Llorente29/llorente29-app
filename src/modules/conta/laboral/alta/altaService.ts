@@ -11,7 +11,7 @@ import { normalizarNif } from './altaForm'
 export interface Opcion { codigo: string; texto: string }
 export interface Convenio { codigo: string; nombre: string; horasDia: number | null }
 export interface Catalogos {
-  ocupaciones: Opcion[]; grupos: Opcion[]; paises: Opcion[]; situaciones: Opcion[]; claves: Opcion[]; convenios: Convenio[]
+  ocupaciones: Opcion[]; grupos: Opcion[]; paises: Opcion[]; situaciones: Opcion[]; claves: Opcion[]; colectivos: Opcion[]; convenios: Convenio[]
 }
 
 function cliente() {
@@ -22,7 +22,7 @@ function cliente() {
 export async function leerCatalogos(accountId: string): Promise<Catalogos> {
   const sb = cliente()
   const [cat, conv] = await Promise.all([
-    sb.from('lab_catalogo' as never).select('catalogo, codigo, calle, oficial, vigente').in('catalogo', ['ocupacion', 'grupo_cotizacion', 'pais', 'situacion_familiar_irpf', 'contrato']).order('codigo').limit(1000),
+    sb.from('lab_catalogo' as never).select('catalogo, codigo, calle, oficial, vigente').in('catalogo', ['ocupacion', 'grupo_cotizacion', 'pais', 'situacion_familiar_irpf', 'contrato', 'colectivo_trabajador']).order('codigo').limit(1000),
     sb.from('lab_convenio' as never).select('codigo, nombre, horas_dia').eq('account_id', accountId).order('nombre'),
   ])
   if (cat.error) throw new Error(`No se han podido leer los catálogos: ${cat.error.message}`)
@@ -33,6 +33,7 @@ export async function leerCatalogos(accountId: string): Promise<Catalogos> {
   return {
     ocupaciones: de('ocupacion'), grupos: de('grupo_cotizacion'), paises: de('pais'), situaciones: de('situacion_familiar_irpf'),
     claves: de('contrato', (x) => x.oficial),
+    colectivos: de('colectivo_trabajador', (x) => x.calle || x.oficial),
     convenios: ((conv.data ?? []) as unknown as { codigo: string; nombre: string; horas_dia: number | string | null }[]).map((c) => ({ codigo: c.codigo, nombre: c.nombre, horasDia: c.horas_dia === null ? null : Number(c.horas_dia) })),
   }
 }
@@ -61,6 +62,16 @@ export async function crearCentro(accountId: string, empresa: string, nombre: st
   return guardado.id
 }
 
+export interface ConceptoDeCategoria { categoria: string; categoriaNombre: string; concepto: string; nombre: string; importe: number | null }
+/** Las categorías del convenio y lo que cobra cada una (de las tablas traídas de Cegid). */
+export async function leerTablaConvenio(accountId: string, convenio: string): Promise<ConceptoDeCategoria[]> {
+  const { data, error } = await cliente().from('lab_convenio_tabla' as never).select('categoria, categoria_nombre, concepto_codigo, concepto_nombre, importe')
+    .eq('account_id', accountId).eq('convenio_codigo', convenio).order('categoria').order('concepto_codigo').limit(1000)
+  if (error) throw new Error(`No se han podido leer las categorías del convenio: ${error.message}`)
+  return ((data ?? []) as unknown as { categoria: string; categoria_nombre: string | null; concepto_codigo: string; concepto_nombre: string | null; importe: number | string | null }[])
+    .map((x) => ({ categoria: x.categoria, categoriaNombre: x.categoria_nombre ?? x.categoria, concepto: x.concepto_codigo, nombre: x.concepto_nombre ?? x.concepto_codigo, importe: x.importe === null ? null : Number(x.importe) }))
+}
+
 export interface Aviso { codigo: string; texto: string }
 export type RespuestaAlta =
   | { ok: true; employee_id: string; contrato_id: string; numero: string; reingreso: boolean; avisos: Aviso[]; falta: Record<string, unknown> | null }
@@ -74,6 +85,7 @@ export async function guardarAlta(carga: Record<string, unknown>): Promise<Respu
     const texto = (error.message || '').toUpperCase()
     if (texto.includes('EMPRESA_INACTIVA')) throw new Error('Esa empresa no está activa en Sumied.')
     if (texto.includes('NO_AUTORIZADO')) throw new Error('No tienes permiso para dar de alta en esa empresa.')
+    if (texto.includes('CÓDIGO DE CEGID')) throw new Error(`No se ha dado de alta: ${error.message.replace('código de Cegid', 'código de trabajador')}`)
     if (texto.includes('CENTRO_AJENO')) throw new Error('Ese centro no es de esa empresa.')
     throw new Error(`No se ha dado de alta: ${error.message}`)
   }

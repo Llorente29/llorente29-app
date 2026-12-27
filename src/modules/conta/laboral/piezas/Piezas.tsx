@@ -6,7 +6,7 @@
 // una cosa y el interruptor de dos. El color sale de la marca elegida (--c360-marca); el amarillo, solo para la acción principal
 // o lo que viene.
 
-import { useId, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Check, ChevronDown } from 'lucide-react'
 import { colorDe, inicialesDe, totalDePartes, type Parte } from './piezas'
@@ -92,9 +92,12 @@ export function CifraBarra({ texto, partes, elegida, alElegir }: {
 }
 
 /** Lo menos usado: una fila gris con su título y una línea que nombra lo que hay dentro. */
-export function Plegado({ titulo, resumen, children, prueba }: { titulo: string; resumen: string; children: ReactNode; prueba?: string }) {
+export function Plegado({ titulo, resumen, children, prueba, abierto }: { titulo: string; resumen: string; children: ReactNode; prueba?: string; abierto?: boolean }) {
+  // Se abre cuando lo piden; nunca se cierra solo (quien esté escribiendo dentro no lo pierde de vista)
+  const ref = useRef<HTMLDetailsElement>(null)
+  useEffect(() => { if (abierto && ref.current) ref.current.open = true }, [abierto])
   return (
-    <details className="lab-plegado" data-prueba={prueba}>
+    <details ref={ref} className="lab-plegado" data-prueba={prueba}>
       <summary>
         <span><b>{titulo}</b><small>{resumen}</small></span>
         <ChevronDown size={20} aria-hidden="true" />

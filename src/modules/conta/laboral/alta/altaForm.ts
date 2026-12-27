@@ -15,7 +15,57 @@ export interface Mayor { nacimiento: string; discapacidad: string; ayuda: boolea
 export const HIJO_VACIO: Hijo = { nacimiento: '', adopcion: '', discapacidad: '', ayuda: false, entero: false }
 export const MAYOR_VACIO: Mayor = { nacimiento: '', discapacidad: '', ayuda: false, conviven: '' }
 
-export interface Borrador {
+export type SiNo = '' | 'si' | 'no'
+export interface Bonificacion { texto: string; desde: string }
+export interface Concepto { nombre: string; importe: string; periodicidad: 'mes' | 'paga' }
+/** Las horas de un día: mañana (md–mh) y tarde (td–th), en HH:MM. */
+export interface Dia { md: string; mh: string; td: string; th: string }
+export const BONIFICACION_VACIA: Bonificacion = { texto: '', desde: '' }
+export const CONCEPTO_VACIO: Concepto = { nombre: '', importe: '', periodicidad: 'mes' }
+export const DIA_VACIO: Dia = { md: '', mh: '', td: '', th: '' }
+export const SEMANA_VACIA: Dia[] = Array.from({ length: 7 }, () => DIA_VACIO)
+
+/** Lo que Cegid también guarda y va plegado en cada bloque. Todo opcional. */
+export interface Ampliado {
+  // Sus datos
+  via: string; viaNumero: string; viaEscalera: string; viaPiso: string; viaPuerta: string; municipio: string
+  nombrePila: string; apellido1: string; apellido2: string; documentoTipo: string; noResidente: SiNo; codigoTrabajador: string
+  telefonoFijo: string; estadoCivil: string; estudios: string; profesion: string; autonomo: SiNo; foto: string
+  // Contrato
+  ocupacionAt: string; tipoContratacion: string; colectivo: string; pluriempleo: SiNo; guardaLegal: SiNo; cotizacionEspecial: SiNo; hijoAutonomo: SiNo
+  bonificaciones: Bonificacion[]
+  oficinaEmpleo: string; sepeEmitido: string; sepePresentado: string; sepeIdentificador: string; funciones: string
+  semana: Dia[]; diaADia: boolean
+  // Puesto y salario
+  origenSalario: '' | 'pactado' | 'convenio'; conceptos: Concepto[]
+  antiguedadTope: string; antiguedadPct: string; antiguedadSoloTrabajado: SiNo
+  // IRPF
+  ejercicio: string; ceutaMelilla: string; rentasIrregulares: string; otrosGastos: string; prevision: string; irpfMin: string; irpfMax: string
+  // Cómo cobra
+  iban2: string; iban3: string; fijoPrincipal: string; cuentaContable: string
+}
+export const AMPLIADO_VACIO: Ampliado = {
+  via: '', viaNumero: '', viaEscalera: '', viaPiso: '', viaPuerta: '', municipio: '',
+  nombrePila: '', apellido1: '', apellido2: '', documentoTipo: '', noResidente: '', codigoTrabajador: '',
+  telefonoFijo: '', estadoCivil: '', estudios: '', profesion: '', autonomo: '', foto: '',
+  ocupacionAt: '', tipoContratacion: '', colectivo: '', pluriempleo: '', guardaLegal: '', cotizacionEspecial: '', hijoAutonomo: '',
+  bonificaciones: [], oficinaEmpleo: '', sepeEmitido: '', sepePresentado: '', sepeIdentificador: '', funciones: '', semana: SEMANA_VACIA, diaADia: false,
+  origenSalario: '', conceptos: [], antiguedadTope: '', antiguedadPct: '', antiguedadSoloTrabajado: '',
+  ejercicio: '', ceutaMelilla: '', rentasIrregulares: '', otrosGastos: '', prevision: '', irpfMin: '', irpfMax: '',
+  iban2: '', iban3: '', fijoPrincipal: '', cuentaContable: '',
+}
+
+/** El banco de un IBAN español, por el código de entidad (posiciones 5 a 8). Solo los habituales; si no, vacío. */
+const BANCOS: Record<string, string> = {
+  '0019': 'Deutsche Bank', '0049': 'Santander', '0073': 'Openbank', '0081': 'Sabadell', '0128': 'Bankinter', '0182': 'BBVA', '0186': 'Mediolanum', '0239': 'EVO Banco',
+  '1465': 'ING', '1491': 'Triodos', '2038': 'CaixaBank', '2080': 'Abanca', '2085': 'Ibercaja', '2095': 'Kutxabank', '2100': 'CaixaBank', '2103': 'Unicaja', '3058': 'Cajamar',
+}
+export function bancoDeIban(iban: string): string {
+  const n = iban.replace(/\s/g, '').toUpperCase()
+  return /^ES\d{6}/.test(n) ? (BANCOS[n.slice(4, 8)] ?? '') : ''
+}
+
+export interface Borrador extends Ampliado {
   empresa: string
   centro: string
   /** Sin centro en la empresa: el nombre del que se crea («Sede») y su dirección. */
@@ -54,6 +104,7 @@ export const VACIO: Borrador = {
   irpf: 'despues', situacionFamiliar: '', nifConyuge: '', tipoVoluntario: '',
   discapacidad145: '', movilidad: false, vivienda: false, pension: '', alimentos: '', hijos: [], mayores: [],
   pago: 'transferencia', iban: '',
+  ...AMPLIADO_VACIO,
 }
 
 // ───────── La clave del contrato ─────────
@@ -99,7 +150,8 @@ export function finDe(b: Pick<Borrador, 'tipo' | 'alta' | 'fin' | 'meses' | 'dia
 /** ¿Se ha puesto algo del 145 además de la situación familiar? Sin la situación no se guarda nada de él. */
 export function hay145(b: Borrador): boolean {
   return b.irpf === 'ahora' && (b.nifConyuge.trim() !== '' || b.tipoVoluntario.trim() !== '' || b.discapacidad145 !== '' || b.movilidad || b.vivienda
-    || b.pension.trim() !== '' || b.alimentos.trim() !== '' || b.hijos.length > 0 || b.mayores.length > 0)
+    || b.pension.trim() !== '' || b.alimentos.trim() !== '' || b.hijos.length > 0 || b.mayores.length > 0
+    || b.ejercicio.trim() !== '' || b.ceutaMelilla !== '' || b.rentasIrregulares.trim() !== '' || b.otrosGastos.trim() !== '' || b.prevision.trim() !== '')
 }
 
 // ───────── NIF/NIE (misma comprobación que la base) ─────────
@@ -185,6 +237,31 @@ export function fallosDe(b: Borrador, convenioHorasDia: number | null): Fallo[] 
   }
   if (b.tipo === 'indefinido' && b.fin) f.push({ campo: 'fin', mensaje: 'Un contrato indefinido no tiene fecha de fin.' })
   if (b.prueba.trim() !== '' && !/^[0-9]{1,4}$/.test(b.prueba.trim())) f.push({ campo: 'prueba', mensaje: 'Los días de prueba son un número entero.' })
+  return [...f, ...fallosAmpliados(b)]
+}
+
+/** Lo plegado: solo se mira lo que se ha escrito. */
+function fallosAmpliados(b: Borrador): Fallo[] {
+  const f: Fallo[] = []
+  const porcentaje = (t: string) => t.trim() === '' || (numeroDe(t) !== null && numeroDe(t)! >= 0 && numeroDe(t)! <= 100)
+  const importe = (t: string) => t.trim() === '' || (numeroDe(t) ?? -1) >= 0
+  if (!porcentaje(b.antiguedadPct)) f.push({ campo: 'antiguedadPct', mensaje: 'El porcentaje de antigüedad está entre 0 y 100.' })
+  if (!porcentaje(b.irpfMin)) f.push({ campo: 'irpfMin', mensaje: 'El mínimo de IRPF está entre 0 y 100.' })
+  if (!porcentaje(b.irpfMax)) f.push({ campo: 'irpfMax', mensaje: 'El máximo de IRPF está entre 0 y 100.' })
+  if (porcentaje(b.irpfMin) && porcentaje(b.irpfMax) && (numeroDe(b.irpfMin) ?? 0) > (numeroDe(b.irpfMax) ?? 100)) f.push({ campo: 'irpfMax', mensaje: 'El máximo de IRPF no puede ser menor que el mínimo.' })
+  if (b.pago === 'transferencia' && !importe(b.fijoPrincipal)) f.push({ campo: 'fijoPrincipal', mensaje: 'El importe fijo no puede ser negativo.' })
+  if (b.irpf === 'ahora') {
+    if (b.ejercicio.trim() !== '' && !/^20\d{2}$/.test(b.ejercicio.trim())) f.push({ campo: 'ejercicio', mensaje: 'El año del modelo 145 son cuatro cifras.' })
+    for (const [campo, nombre, t] of [['rentasIrregulares', 'Rentas irregulares', b.rentasIrregulares], ['otrosGastos', 'Otros gastos', b.otrosGastos], ['prevision', 'Previsión de salario', b.prevision]] as const) {
+      if (!importe(t)) f.push({ campo, mensaje: `${nombre}: es un importe, sin negativos.` })
+    }
+  }
+  if (b.bonificaciones.some((x) => x.desde && !x.texto.trim())) f.push({ campo: 'bonificaciones', mensaje: 'A una bonificación le falta el nombre.' })
+  if (b.conceptos.some((x) => (x.nombre.trim() || x.importe.trim()) && (!x.nombre.trim() || (numeroDe(x.importe) ?? -1) < 0))) f.push({ campo: 'conceptos', mensaje: 'Cada concepto necesita nombre e importe.' })
+  const medio = (de: string, a: string) => (de === '') !== (a === '') || (de !== '' && de === a)
+  if (b.semana.some((d) => medio(d.md, d.mh) || medio(d.td, d.th))) f.push({ campo: 'semana', mensaje: 'El horario necesita principio y final en cada tramo.' })
+  // La base solo guarda de dónde sale un salario que exista
+  if (b.origenSalario === 'convenio' && b.salario.trim() === '') f.push({ campo: 'salario', mensaje: 'Si el salario sale del convenio, pon también el importe.' })
   return f
 }
 
@@ -224,6 +301,8 @@ export function faltaPorBloque(f: Falta): Record<Bloque, number> {
 const BLOQUE_DE: Partial<Record<keyof Borrador, Bloque>> = {
   nacimiento: 'datos', discapacidad: 'datos', naf: 'datos', prueba: 'contrato', antiguedad: 'puesto', salario: 'puesto', pagas: 'puesto',
   situacionFamiliar: 'irpf', pension: 'irpf', alimentos: 'irpf', tipoVoluntario: 'irpf', nifConyuge: 'irpf', iban: 'cobro',
+  antiguedadPct: 'puesto', conceptos: 'puesto', bonificaciones: 'contrato', semana: 'contrato', irpfMin: 'irpf', irpfMax: 'irpf', ejercicio: 'irpf',
+  rentasIrregulares: 'irpf', otrosGastos: 'irpf', prevision: 'irpf', fijoPrincipal: 'cobro', codigoTrabajador: 'datos', foto: 'datos', sepeEmitido: 'contrato', sepePresentado: 'contrato', antiguedadTope: 'puesto',
 }
 export const bloqueDe = (campos: readonly string[]): Bloque | null => {
   for (const c of campos) { const x = BLOQUE_DE[c as keyof Borrador]; if (x) return x }
@@ -239,6 +318,12 @@ export function cargaDe(b: Borrador, c: Contexto): Record<string, unknown> {
   const sal = salarioDe(b)
   const clave = claveDe(b)
   const quitar = <T extends Record<string, unknown>>(x: T): T => Object.fromEntries(Object.entries(x).filter(([, v]) => v !== undefined)) as T
+  const oVacio = <T extends Record<string, unknown>>(x: T): T | undefined => { const y = quitar(x); return Object.keys(y).length > 0 ? y : undefined }
+  const sn = (v: SiNo): boolean | undefined => (v === '' ? undefined : v === 'si')
+  const num = (t: string): string | undefined => { const n = numeroDe(t); return n === null ? undefined : String(n) }
+  const bonos = b.bonificaciones.filter((x) => x.texto.trim()).map((x) => quitar({ texto: x.texto.trim(), desde: o(x.desde) }))
+  const conceptos = b.conceptos.filter((x) => x.nombre.trim()).map((x) => ({ nombre: x.nombre.trim(), importe: num(x.importe) ?? '', periodicidad: x.periodicidad }))
+  const horario = horarioDe(b.semana)
   return quitar({
     empresa: b.empresa,
     centro: c.centroId ?? undefined,
@@ -249,9 +334,18 @@ export function cargaDe(b: Borrador, c: Contexto): Record<string, unknown> {
     domicilio: o(b.domicilio), cp: o(b.cp), poblacion: o(b.poblacion), provincia: o(b.provincia),
     telefono: o(b.telefono), correo: o(b.correo), nivel_formativo: o(b.nivelFormativo), discapacidad: o(b.discapacidad),
     iban: b.pago === 'transferencia' ? o(b.iban) : undefined,
+    via: oVacio({ tipo: o(b.via), numero: o(b.viaNumero), escalera: o(b.viaEscalera), piso: o(b.viaPiso), puerta: o(b.viaPuerta), municipio: o(b.municipio) }),
+    nombre_pila: o(b.nombrePila), apellido1: o(b.apellido1), apellido2: o(b.apellido2), documento_tipo: o(b.documentoTipo), no_residente: sn(b.noResidente),
+    codigo_trabajador: o(b.codigoTrabajador), telefono_fijo: o(b.telefonoFijo), estado_civil: o(b.estadoCivil), estudios: o(b.estudios), profesion: o(b.profesion),
+    autonomo: sn(b.autonomo), foto: b.foto || undefined,
+    cobro: b.pago === 'transferencia' ? oVacio({ iban2: o(b.iban2), iban3: o(b.iban3), fijo_principal: num(b.fijoPrincipal), cuenta_contable: o(b.cuentaContable) })
+      : oVacio({ cuenta_contable: o(b.cuentaContable) }),
+    conceptos: conceptos.length > 0 ? conceptos : undefined,
     contrato: quitar({
       clave, fecha_alta: b.alta, fecha_fin: o(finDe(b)), prueba_dias: o(b.prueba), antiguedad: o(b.antiguedad),
       motivo_temporal: esProduccion(clave) ? (b.motivo || undefined) : undefined,
+      oficina_empleo: o(b.oficinaEmpleo), sepe_emitido_el: o(b.sepeEmitido), sepe_presentado_el: o(b.sepePresentado), sepe_identificador: o(b.sepeIdentificador),
+      funciones: o(b.funciones), antiguedad_tope: o(b.antiguedadTope), antiguedad_pct: num(b.antiguedadPct), antiguedad_solo_trabajado: sn(b.antiguedadSoloTrabajado),
     }),
     condicion: quitar({
       jornada: b.jornada,
@@ -261,18 +355,32 @@ export function cargaDe(b: Borrador, c: Contexto): Record<string, unknown> {
       convenio_codigo: o(b.convenio), cuenta_cotizacion: o(b.cuentaCotizacion),
       pagas: b.pagas ? Number(b.pagas) : undefined,
       pagas_prorrateadas: b.prorrateadas === '' ? undefined : b.prorrateadas === 'si',
+      ocupacion_at: o(b.ocupacionAt), tipo_contratacion: o(b.tipoContratacion), colectivo: o(b.colectivo), pluriempleo: sn(b.pluriempleo),
+      guarda_legal: sn(b.guardaLegal), cotizacion_especial: sn(b.cotizacionEspecial), hijo_autonomo: sn(b.hijoAutonomo),
+      irpf_min_pct: num(b.irpfMin), irpf_max_pct: num(b.irpfMax), horario, bonificaciones: bonos.length > 0 ? bonos : undefined,
     }),
-    salario: sal ? { importe: sal.guardado.importe, periodicidad: sal.guardado.periodicidad } : undefined,
+    salario: sal ? quitar({ importe: sal.guardado.importe, periodicidad: sal.guardado.periodicidad, origen: o(b.origenSalario) }) : undefined,
     irpf: b.irpf === 'ahora' && b.situacionFamiliar
       ? quitar({
         situacion_familiar: Number(b.situacionFamiliar), nif_conyuge: o(b.nifConyuge), tipo_voluntario_pct: numeroDe(b.tipoVoluntario) ?? undefined,
         discapacidad: o(b.discapacidad145), movilidad_geografica: b.movilidad || undefined, prestamo_vivienda: b.vivienda || undefined,
         pension_compensatoria: numeroDe(b.pension) ?? undefined, anualidades_alimentos: numeroDe(b.alimentos) ?? undefined,
+        ejercicio: o(b.ejercicio), ceuta_melilla_palma: o(b.ceutaMelilla), rentas_irregulares: num(b.rentasIrregulares), otros_gastos: num(b.otrosGastos),
+        prevision_retribucion: num(b.prevision),
         hijos: b.hijos.length > 0 ? b.hijos.map((h) => quitar({ nacimiento: o(h.nacimiento), adopcion: o(h.adopcion), discapacidad: o(h.discapacidad), ayuda: h.ayuda || undefined, entero: h.entero || undefined })) : undefined,
         ascendientes: b.mayores.length > 0 ? b.mayores.map((m) => quitar({ nacimiento: o(m.nacimiento), discapacidad: o(m.discapacidad), ayuda: m.ayuda || undefined, conviven: o(m.conviven) })) : undefined,
       })
       : undefined,
   })
+}
+
+/** El horario de la semana como lo guarda la base: {"1":{"m":[de,a],"t":[de,a]},…}; sin nada escrito, nada. */
+export function horarioDe(semana: readonly Dia[]): Record<string, { m?: [string, string]; t?: [string, string] }> | undefined {
+  const dias = semana.flatMap((d, i) => {
+    const tramos = { ...(d.md && d.mh ? { m: [d.md, d.mh] as [string, string] } : {}), ...(d.td && d.th ? { t: [d.td, d.th] as [string, string] } : {}) }
+    return Object.keys(tramos).length > 0 ? [[String(i + 1), tramos] as const] : []
+  })
+  return dias.length > 0 ? Object.fromEntries(dias) : undefined
 }
 
 // ───────── Lo que se dice al acabar (regla 8) ─────────
