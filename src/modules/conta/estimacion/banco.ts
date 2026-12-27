@@ -140,6 +140,15 @@ export function contar(movs: readonly Movimiento[], revs: ReadonlyMap<string, Re
   return c
 }
 
+/**
+ * Cuántos movimientos quedan por revisar: la suma de los tres contadores de «Revisar el banco». Es la cifra que enseñan el
+ * menú, Bancos y la propia pantalla (regla 9).
+ */
+export function porRevisar(c: Partial<Record<'cargos_sin_gasto' | 'por_aprobar' | 'abonos_sin_ingreso', { n?: number } | null>> | Contadores): number {
+  if ('cargosSinGasto' in c) return c.cargosSinGasto.n + c.porAprobar.n + c.abonosSinIngreso.n
+  return Number(c.cargos_sin_gasto?.n ?? 0) + Number(c.por_aprobar?.n ?? 0) + Number(c.abonos_sin_ingreso?.n ?? 0)
+}
+
 // ── Lo que propone Sumied ───────────────────────────────────────────────────────────────────────────────────────────
 
 const normal = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim()

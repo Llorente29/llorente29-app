@@ -57,6 +57,7 @@ import { ventasSinCanal } from '@/modules/conta/services/diarioService'
 import { leerRegimen } from '@/modules/conta/services/estimacionService'
 import { esEstimacion } from '@/modules/conta/estimacion/regimen'
 import { sinCuentasDelAgente } from '@/modules/conta/lib/pasadaAgente'
+import { contarPorRevisar } from '@/modules/conta/services/bancoEstimacionService'
 
 export type CuentasMenu = Partial<Record<string, number | null>>
 
@@ -93,7 +94,10 @@ async function contar(accountId: string, companyId: string | null): Promise<Cuen
     companyId ? leerRegimen(accountId, companyId).catch((e: unknown) => { console.error('[menú] no se pudo leer el régimen', e); return null }) : Promise.resolve(null),
   ])
   const base = pendientes ? cuentasDePendientes(pendientes) : await contarComoHoy(accountId, companyId)
-  return sinCuentasDelAgente({ ...base, ...(colas ? { recibidas: colas.porRevisar, aclarar: colas.porAclarar } : {}), terceros }, regimen !== null && esEstimacion(regimen))
+  const estimacion = regimen !== null && esEstimacion(regimen)
+  const cuentas = sinCuentasDelAgente({ ...base, ...(colas ? { recibidas: colas.porRevisar, aclarar: colas.porAclarar } : {}), terceros }, estimacion)
+  // Con estimación, el número de Bancos es lo que queda por revisar en «Revisar el banco», no lo del agente.
+  return estimacion && companyId ? { ...cuentas, bancos: await seguro(contarPorRevisar(companyId)) } : cuentas
 }
 
 /**

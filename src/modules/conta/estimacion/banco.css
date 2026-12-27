@@ -161,3 +161,4 @@
 .bn-cambiar { margin-top: 6px; align-self: flex-start; }
 .bn-iguales { margin: 0; font-size: 12.5px; }
 .au-tabla-scroll:focus-visible { outline: 2px solid var(--au-accion); outline-offset: -2px; }
+.bn-total { flex: none; margin: 0; padding: 0 16px 10px; font-size: 13px; }
