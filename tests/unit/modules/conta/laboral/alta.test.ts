@@ -206,7 +206,7 @@ describe('ALT1c · lo plegado', () => {
       irpfMin: '30', irpfMax: '10', conceptos: [{ nombre: '', importe: '10', periodicidad: 'mes' }],
       semana: VACIO.semana.map((d, i) => (i === 0 ? { ...d, td: '16:00' } : d)),
     }), null).map((f) => f.campo)
-    expect(campos).toEqual(expect.arrayContaining(['irpfMax', 'conceptos', 'horario']))
+    expect(campos).toEqual(expect.arrayContaining(['irpfMax', 'conceptos', 'semana']))
   })
   it('el banco sale del IBAN español', () => {
     expect(bancoDeIban('ES00 0000 0000 0000 0000 0000')).toBe('')

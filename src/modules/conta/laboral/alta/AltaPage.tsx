@@ -37,7 +37,7 @@ const NIVELES = [{ valor: '', texto: '—' }, ...([
 const DISC145 = [{ valor: '', texto: 'No' }, { valor: '33', texto: 'Del 33 % al 65 %' }, { valor: '65', texto: 'Del 65 % o más' }, { valor: 'AYUDA', texto: 'Necesita ayuda o movilidad reducida' }]
 const PAGAS = [{ valor: '', texto: '—' }, { valor: '12', texto: '12 (todo repartido en el mes)' }, { valor: '14', texto: '14' }, { valor: '15', texto: '15' }, { valor: '16', texto: '16' }]
 // El campo de la base → el del formulario
-const CAMPO: Record<string, string> = { antiguedad_pct: 'antiguedadPct', irpf_min_pct: 'irpfMin', irpf_max_pct: 'irpfMax', fijo_principal: 'fijoPrincipal', rentas_irregulares: 'rentasIrregulares', otros_gastos: 'otrosGastos', prevision_retribucion: 'prevision', fecha_alta: 'alta', fecha_fin: 'fin', horas_semana: 'horasSemana', horas_completa: 'horasCompleta', prueba_dias: 'prueba', coef_parcial: 'horasSemana', clave: 'jornada' }
+const CAMPO: Record<string, string> = { sepe_emitido_el: 'sepeEmitido', sepe_presentado_el: 'sepePresentado', antiguedad_tope: 'antiguedadTope', horario: 'semana', antiguedad_pct: 'antiguedadPct', irpf_min_pct: 'irpfMin', irpf_max_pct: 'irpfMax', fijo_principal: 'fijoPrincipal', rentas_irregulares: 'rentasIrregulares', otros_gastos: 'otrosGastos', prevision_retribucion: 'prevision', fecha_alta: 'alta', fecha_fin: 'fin', horas_semana: 'horasSemana', horas_completa: 'horasCompleta', prueba_dias: 'prueba', coef_parcial: 'horasSemana', clave: 'jornada' }
 const BLOQUES: readonly { id: Bloque; titulo: string; icono: typeof UserRound }[] = [
   { id: 'datos', titulo: 'Sus datos', icono: UserRound }, { id: 'contrato', titulo: 'Contrato', icono: FilePenLine },
   { id: 'puesto', titulo: 'Puesto y salario', icono: Banknote }, { id: 'irpf', titulo: 'IRPF', icono: Percent }, { id: 'cobro', titulo: 'Cómo cobra', icono: CreditCard },
@@ -68,7 +68,7 @@ export default function AltaPage() {
   const soy = useLeer(accountId ? () => leerSoyAsesoria(accountId) : null, `${accountId}:alta-soy`)
   const cat = useLeer(accountId ? () => leerCatalogos(accountId) : null, `${accountId}:alt1b-cat`)
 
-  const cambiar = <K extends keyof Borrador>(k: K, v: Borrador[K]) => { setB((x) => ({ ...x, [k]: v })); setErrores((e) => (e[k as string] ? { ...e, [k as string]: '' } : e)) }
+  const cambiar = <K extends keyof Borrador>(k: K, v: Borrador[K]) => { setB((x) => ({ ...x, [k]: v, ...(k === 'convenio' && v !== x.convenio ? { categoria: '' } : {}) })); setErrores((e) => (e[k as string] ? { ...e, [k as string]: '' } : e)) }
   const empresa = empresas.find((e) => e.id === b.empresa) ?? null
   const centros = useMemo(() => locations.filter((l) => l.companyId === b.empresa && l.active), [locations, b.empresa])
   const convenio = cat.datos?.convenios.find((c) => c.codigo === b.convenio) ?? null
@@ -122,6 +122,7 @@ export default function AltaPage() {
         setHecho({ respuesta: r, nombre: b.nombre.trim(), empresa: empresa?.nombre ?? '', alta: b.alta })
       } else if ('faltan' in r) {
         setErrores(Object.fromEntries(r.faltan.map((f) => [CAMPO[f.campo] ?? f.campo, f.mensaje])))
+        const donde = bloqueDe(r.faltan.map((f) => CAMPO[f.campo] ?? f.campo)); if (donde) setBloque(donde)
         setError(`No se ha guardado: ${r.faltan.map((f) => f.mensaje.replace(/\.$/, '')).join(' · ')}.`)
       } else if ('repetido' in r) {
         setYa({ id: r.employee_id, nombre: r.nombre, activo: true })
@@ -296,7 +297,7 @@ export default function AltaPage() {
               </Campo>
               {texto('nombre', 'Nombre y apellidos')}
               <Campo etiqueta="Empresa" error={campoDe('empresa')}>
-                {(p) => <Selector {...p} valor={b.empresa} alCambiar={(v) => { setB((x) => ({ ...x, empresa: v, centro: '' })); setYa(null); setNifMirado(''); centroCreado.current = null }}
+                {(p) => <Selector {...p} valor={b.empresa} alCambiar={(v) => { setB((x) => ({ ...x, empresa: v, centro: '', centroNuevo: VACIO.centroNuevo, centroDireccion: '', cuentaCotizacion: '', codigoTrabajador: '', cuentaContable: '' })); setYa(null); setNifMirado(''); centroCreado.current = null }}
                   opciones={[{ valor: '', texto: 'Elige la empresa…' }, ...empresas.map((e) => ({ valor: e.id, texto: e.nombre }))]} data-prueba="alta-empresa" />}
               </Campo>
               <Campo etiqueta="Fecha de alta" error={campoDe('alta')} ayuda={lineaFecha}>

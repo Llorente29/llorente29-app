@@ -249,17 +249,19 @@ function fallosAmpliados(b: Borrador): Fallo[] {
   if (!porcentaje(b.irpfMin)) f.push({ campo: 'irpfMin', mensaje: 'El mínimo de IRPF está entre 0 y 100.' })
   if (!porcentaje(b.irpfMax)) f.push({ campo: 'irpfMax', mensaje: 'El máximo de IRPF está entre 0 y 100.' })
   if (porcentaje(b.irpfMin) && porcentaje(b.irpfMax) && (numeroDe(b.irpfMin) ?? 0) > (numeroDe(b.irpfMax) ?? 100)) f.push({ campo: 'irpfMax', mensaje: 'El máximo de IRPF no puede ser menor que el mínimo.' })
-  if (!importe(b.fijoPrincipal)) f.push({ campo: 'fijoPrincipal', mensaje: 'El importe fijo no puede ser negativo.' })
+  if (b.pago === 'transferencia' && !importe(b.fijoPrincipal)) f.push({ campo: 'fijoPrincipal', mensaje: 'El importe fijo no puede ser negativo.' })
   if (b.irpf === 'ahora') {
     if (b.ejercicio.trim() !== '' && !/^20\d{2}$/.test(b.ejercicio.trim())) f.push({ campo: 'ejercicio', mensaje: 'El año del modelo 145 son cuatro cifras.' })
-    for (const [campo, t] of [['rentasIrregulares', b.rentasIrregulares], ['otrosGastos', b.otrosGastos], ['prevision', b.prevision]] as const) {
-      if (!importe(t)) f.push({ campo, mensaje: 'Es un importe, sin negativos.' })
+    for (const [campo, nombre, t] of [['rentasIrregulares', 'Rentas irregulares', b.rentasIrregulares], ['otrosGastos', 'Otros gastos', b.otrosGastos], ['prevision', 'Previsión de salario', b.prevision]] as const) {
+      if (!importe(t)) f.push({ campo, mensaje: `${nombre}: es un importe, sin negativos.` })
     }
   }
   if (b.bonificaciones.some((x) => x.desde && !x.texto.trim())) f.push({ campo: 'bonificaciones', mensaje: 'A una bonificación le falta el nombre.' })
   if (b.conceptos.some((x) => (x.nombre.trim() || x.importe.trim()) && (!x.nombre.trim() || (numeroDe(x.importe) ?? -1) < 0))) f.push({ campo: 'conceptos', mensaje: 'Cada concepto necesita nombre e importe.' })
   const medio = (de: string, a: string) => (de === '') !== (a === '') || (de !== '' && de === a)
-  if (b.semana.some((d) => medio(d.md, d.mh) || medio(d.td, d.th))) f.push({ campo: 'horario', mensaje: 'El horario necesita principio y final en cada tramo.' })
+  if (b.semana.some((d) => medio(d.md, d.mh) || medio(d.td, d.th))) f.push({ campo: 'semana', mensaje: 'El horario necesita principio y final en cada tramo.' })
+  // La base solo guarda de dónde sale un salario que exista
+  if (b.origenSalario === 'convenio' && b.salario.trim() === '') f.push({ campo: 'salario', mensaje: 'Si el salario sale del convenio, pon también el importe.' })
   return f
 }
 
@@ -300,7 +302,7 @@ const BLOQUE_DE: Partial<Record<keyof Borrador, Bloque>> = {
   nacimiento: 'datos', discapacidad: 'datos', naf: 'datos', prueba: 'contrato', antiguedad: 'puesto', salario: 'puesto', pagas: 'puesto',
   situacionFamiliar: 'irpf', pension: 'irpf', alimentos: 'irpf', tipoVoluntario: 'irpf', nifConyuge: 'irpf', iban: 'cobro',
   antiguedadPct: 'puesto', conceptos: 'puesto', bonificaciones: 'contrato', semana: 'contrato', irpfMin: 'irpf', irpfMax: 'irpf', ejercicio: 'irpf',
-  rentasIrregulares: 'irpf', otrosGastos: 'irpf', prevision: 'irpf', fijoPrincipal: 'cobro', codigoTrabajador: 'datos', foto: 'datos',
+  rentasIrregulares: 'irpf', otrosGastos: 'irpf', prevision: 'irpf', fijoPrincipal: 'cobro', codigoTrabajador: 'datos', foto: 'datos', sepeEmitido: 'contrato', sepePresentado: 'contrato', antiguedadTope: 'puesto',
 }
 export const bloqueDe = (campos: readonly string[]): Bloque | null => {
   for (const c of campos) { const x = BLOQUE_DE[c as keyof Borrador]; if (x) return x }
