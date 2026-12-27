@@ -1,6 +1,6 @@
 -- supabase/staging/sql/20261227_1c7u3c_primer_dia_abierto_sin_ejercicio_prueba.sql
 --
--- SOLO STAGING (y la base local). Prueba de la 20261226T0700_1c7u3c_primer_dia_abierto_sin_ejercicio, entera en una transacción con ROLLBACK.
+-- SOLO STAGING (y la base local). Prueba de la 20261227T0700_1c7u3c_primer_dia_abierto_sin_ejercicio, entera en una transacción con ROLLBACK.
 -- Con la función nueva puesta, conta_primer_dia_abierto tiene que dar LO MISMO que la lectura día a día de siempre (regla 31: antes y
 -- después con la misma vara) para cada día de 2026, con meses cerrados sueltos, un ejercicio que empieza a mitad de mes y uno cerrado.
 \set ON_ERROR_STOP on
