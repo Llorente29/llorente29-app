@@ -1,0 +1,3 @@
+# NOM2d (base) · Laboral · confirmar sueldo y retención antes de calcular, y el mes anterior. Desde la rama, solo en ROLLBACK. Su prueba pasa también con la migración ya puesta.
+supabase/migrations/20261227T2100_38ltz1_nom2d_base.sql
+supabase/staging/sql/20261227_38ltz1_nom2d_prueba.sql
