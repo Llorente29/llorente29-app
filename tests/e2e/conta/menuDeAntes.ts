@@ -28,7 +28,6 @@ const MIRAN_EL_MARCO: readonly string[] = [
   'c04/libro.spec.ts',
   'c05/libros.spec.ts',
   'c06/diezTodo.spec.ts',
-  'c06/fichaQuieta.spec.ts',
   'c06/pendientesDiez.spec.ts',
   'c06/promociones.spec.ts',
   'c06/sinBarra.spec.ts',
@@ -63,8 +62,6 @@ const MIRAN_EL_MARCO: readonly string[] = [
   'k04/ficha.spec.ts',
   'k04b/emisor.spec.ts',
   'k05/emitida.spec.ts',
-  'k08/arreglos.spec.ts',
-  'k10/cuenta-de-pago.spec.ts',
   'k13/calco.spec.ts',
   'm01/marco.spec.ts',
   'm130/modelo-130.spec.ts',
@@ -100,7 +97,6 @@ const MIRAN_EL_MARCO: readonly string[] = [
   'v01/cierres.spec.ts',
   'v01/facturas.spec.ts',
   'v02/puerta.spec.ts',
-  'x26/modificar.spec.ts',
   'x28/bancos-de-hoy.spec.ts',
 ]
 

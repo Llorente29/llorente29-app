@@ -1685,10 +1685,14 @@ export default function FichaRecibida({ aMano = false }: { aMano?: boolean }) {
                 )}
 
                 {/* ── Visualización del asiento (17b): recuadro rojo hasta abajo; la cabecera fija y las líneas que se desplazan ── */}
-                {(piel ? (
+                {(piel ? (<>
+                  {/* Si cuadra o qué falta: a la vista lo dice el pie del asiento; esto, para el lector de pantalla (como en la expedida). */}
+                  <span className="kr-oculto" data-prueba="cuadra" title={porqueSinPropuesta ?? undefined}>
+                    {modo === 'contabilizada' ? etiquetaValidado(fac?.asiento?.numero ?? null) : etiqueta.texto}
+                  </span>
                   <AsientoQueSeGenera grupos={gruposPiel} nota={porqueSinPropuesta} vivo={modo === 'escribir' || enModificar} aviso={enModificar ? 'Modificándola: el mismo asiento' : undefined} fecha={fechaCorta(otrosL?.fechaContable ?? b.fecha)}
                     editar={editarPiel} />
-                ) : (<>
+                </>) : (<>
                   <h2 className="kr-hd" data-pieza="bloque" data-prueba="titulo-visual"><span>Visualización del asiento</span></h2>
                   <div className="kf-asiento kr-visual-marco" aria-label="El asiento que sale">
                     <div className="kr-visual-cabeza">
