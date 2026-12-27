@@ -44,6 +44,7 @@ insert into public.user_profiles (user_id, account_id, role, active, display_nam
 insert into public.conta_acceso (account_id, user_id, perfil, modulos, todas_empresas, empresas) values
   (pg_temp.i('a0'), pg_temp.i('e2'), 'laboral', '{"personal": 3}', false, array[pg_temp.i('c1')]),
   (pg_temp.i('a0'), pg_temp.i('e6'), 'laboral', '{"personal": 1}', false, array[pg_temp.i('c1')]);
+insert into public.lab_convenio (account_id, codigo, horas_anuales, horas_dia) values (pg_temp.i('a0'), 'HOST', 1800, 8);
 insert into public.training_path (id, account_id, name, active) values (pg_temp.i('71'), null, 'Bienvenida inventada', true);
 
 create function pg_temp.como(p_user text, p_sql text) returns jsonb language plpgsql as $$
@@ -80,7 +81,7 @@ create function pg_temp.intocable() returns text language sql as $$
 -- Un alta mínima con lo que se le quiera cambiar
 create function pg_temp.min(p_nif text, p_extra jsonb default '{}', p_empresa text default 'c1') returns jsonb language sql as $$
   select jsonb_build_object('empresa', pg_temp.i(p_empresa), 'nombre', 'Persona Inventada', 'nif', p_nif,
-    'contrato', jsonb_build_object('clave', '100', 'fecha_alta', '2027-02-01'), 'condicion', jsonb_build_object('jornada', 'completa')) || p_extra $$;
+    'contrato', jsonb_build_object('clave', '100', 'fecha_alta', (current_date + 30)::text), 'condicion', jsonb_build_object('jornada', 'completa')) || p_extra $$;
 create function pg_temp.alta(p_user text, p jsonb) returns jsonb language sql as $$ select pg_temp.como(p_user, format('select public.lab_alta_guardar(%L)', p)) $$;
 
 do $$
@@ -105,7 +106,8 @@ begin
   perform pg_temp.igual('1 · de alta', (select active::text from public.employees where id = v_emp), 'true');
   perform pg_temp.igual('1 · lab_persona', (select count(*)::text from public.lab_persona where employee_id = v_emp), '1');
   perform pg_temp.igual('1 · contrato 1 de Sumied', (select numero || origen from public.lab_contrato where employee_id = v_emp), '1sumied');
-  perform pg_temp.igual('1 · condición desde el alta', (select vigente_desde::text from public.lab_contrato_condicion where contrato_id = (r ->> 'contrato_id')::uuid), '2027-02-01');
+  perform pg_temp.igual('1 · condición desde el alta', (select vigente_desde::text from public.lab_contrato_condicion where contrato_id = (r ->> 'contrato_id')::uuid), (current_date + 30)::text);
+  perform pg_temp.igual('1 · sin fecha de baja en la ficha', (select coalesce(end_date::text, 'vacía') from public.employees where id = v_emp), 'vacía');
   perform pg_temp.igual('1 · sin salario', (select count(*)::text from public.lab_persona_concepto where employee_id = v_emp), '0');
   perform pg_temp.igual('1 · sin 145', (select count(*)::text from public.lab_modelo_145 where employee_id = v_emp), '0');
   perform pg_temp.igual('1 · una línea en lab_cambio', (select count(*)::text from public.lab_cambio where employee_id = v_emp and campo = 'alta'), '1');
@@ -167,17 +169,30 @@ begin
 
   -- 6 · Reingreso en la misma ficha
   select id into v_emp from public.employees where dni = pg_temp.nif(1001) and company_id = pg_temp.i('c1');
-  update public.employees set active = false, end_date = '2027-03-01' where id = v_emp;
-  update public.lab_contrato set fecha_baja = '2027-03-01', motivo_baja = 'Baja voluntaria' where employee_id = v_emp;
-  r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1001), '{"contrato": {"clave": "100", "fecha_alta": "2027-06-01"}}'));
+  insert into public.lab_persona_concepto (account_id, employee_id, contrato_id, concepto_codigo, importe, origen, vigente_desde)
+    select account_id, employee_id, id, 'SALARIO_BASE', 1000, 'pactado', fecha_alta from public.lab_contrato where employee_id = v_emp;
+  update public.employees set active = false, end_date = current_date + 40, termination_reason = 'Baja voluntaria' where id = v_emp;
+  -- El contrato 1 se queda SIN fecha de baja a propósito: el reingreso lo cierra.
+  r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1001), jsonb_build_object('contrato', jsonb_build_object('clave', '100', 'fecha_alta', (current_date + 60)::text))));
+  perform pg_temp.igual('6 · de baja: lo ofrece, no lo hace', (r ->> 'ok') || (r ->> 'reingreso_posible'), 'falsetrue');
+  perform pg_temp.igual('6 · sin contrato nuevo todavía', (select count(*)::text from public.lab_contrato where employee_id = v_emp), '1');
+  r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1001), jsonb_build_object('reingreso', true, 'contrato', jsonb_build_object('clave', '100', 'fecha_alta', (current_date + 10)::text))));
+  perform pg_temp.igual('6 · antes de la baja anterior: no', r #>> '{faltan,0,campo}', 'fecha_alta');
+  r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1001), jsonb_build_object('reingreso', true, 'iban', 'ES91 2100 0418 4502 0005 1332', 'telefono', '611111111',
+        'salario', jsonb_build_object('importe', 1500), 'contrato', jsonb_build_object('clave', '100', 'fecha_alta', (current_date + 60)::text))));
   perform pg_temp.igual('6 · reingreso, ok', r ->> 'ok', 'true');
   perform pg_temp.igual('6 · reingreso, marcado', r ->> 'reingreso', 'true');
   perform pg_temp.igual('6 · la misma ficha', r ->> 'employee_id', v_emp::text);
   perform pg_temp.igual('6 · contrato 2', r ->> 'numero', '2');
   perform pg_temp.igual('6 · dos contratos', (select count(*)::text from public.lab_contrato where employee_id = v_emp), '2');
-  perform pg_temp.igual('6 · otra vez de alta', (select active::text || coalesce(end_date::text, '') from public.employees where id = v_emp), 'true');
+  perform pg_temp.igual('6 · el anterior, cerrado con la fecha de baja de la ficha', (select fecha_baja::text from public.lab_contrato where employee_id = v_emp and numero = '1'), (current_date + 40)::text);
+  perform pg_temp.igual('6 · sin dos contratos abiertos', (select count(*)::text from public.lab_contrato where employee_id = v_emp and fecha_baja is null), '1');
+  perform pg_temp.igual('6 · el salario viejo, cerrado: solo vale el nuevo', (select string_agg(importe::text, ',' order by importe) from public.lab_persona_concepto where employee_id = v_emp and vigente_hasta is null), '1500');
+  perform pg_temp.igual('6 · otra vez de alta, sin fecha de baja', (select active::text || coalesce(end_date::text, '') from public.employees where id = v_emp), 'true');
+  perform pg_temp.igual('6 · el IBAN nuevo se guarda', (select iban from public.lab_persona where employee_id = v_emp), 'ES9121000418450200051332');
+  perform pg_temp.igual('6 · el teléfono nuevo se guarda', (select phone from public.employees where id = v_emp), '611111111');
   perform pg_temp.igual('6 · una sola ficha con ese NIF', (select count(*)::text from public.employees where dni = pg_temp.nif(1001) and company_id = pg_temp.i('c1')), '1');
-  perform pg_temp.igual('6 · el historial lo dice', (select count(*)::text from public.lab_cambio where employee_id = v_emp and campo = 'reingreso'), '1');
+  perform pg_temp.igual('6 · el historial lo dice, con lo de antes', (select (antes ->> 'termination_reason') from public.lab_cambio where employee_id = v_emp and campo = 'reingreso'), 'Baja voluntaria');
 
   -- 7 · El mismo NIF en otra empresa del despacho: es normal
   r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1001), '{}', 'c2'));
@@ -194,7 +209,8 @@ begin
   perform pg_temp.falla('e1', format('select public.lab_alta_guardar(%L)', pg_temp.min(pg_temp.nif(1011), '{}', 'c5')), 'EMPRESA_INACTIVA');
   perform pg_temp.falla('e2', format('select public.lab_alta_falta(%L)', (select id from public.employees where company_id = pg_temp.i('c2') limit 1)), 'NO_AUTORIZADO');
   perform pg_temp.igual('8 · lee la falta de los suyos', (pg_temp.como('e6', format('select public.lab_alta_falta(%L)', v_emp)) ->> 'total') is not null, 'true');
-  perform pg_temp.falla('e1', 'select public.lab_alta_guardar(null)', 'DATOS');
+  perform pg_temp.igual('8 · sin datos: faltan, no revienta', pg_temp.como('e1', 'select public.lab_alta_guardar(null)') #>> '{faltan,0,campo}', 'empresa');
+  perform pg_temp.falla('e1', 'select public.lab_alta_guardar(''[]''::jsonb)', 'DATOS_MAL_FORMADOS');
   -- Sin sesión
   perform set_config('request.jwt.claims', '{"role":"anon"}', true); perform set_config('role', 'anon', true);
   begin perform public.lab_alta_guardar(pg_temp.min(pg_temp.nif(1012))); raise exception 'FALLA: anon pudo dar de alta';
@@ -226,7 +242,27 @@ begin
   r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1018), '{"contrato": {"clave": "100", "fecha_alta": "2027-02-01"}, "condicion": {"jornada": "parcial", "horas_semana": 20, "horas_completa": 40}}'));
   perform pg_temp.igual('11 · clave de completa con jornada parcial: avisa', (r -> 'avisos' @> '[{"codigo":"clave_completa"}]')::text, 'true');
 
+  r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1028), '{"contrato": {"clave": "200", "fecha_alta": "2027-02-01"}, "condicion": {"jornada": "parcial", "horas_semana": 20, "convenio_codigo": "HOST"}}'));
+  perform pg_temp.igual('11 · parcial con convenio de 8 horas al día: coeficiente 0,5', (select coef_parcial::text from public.lab_contrato_condicion where contrato_id = (r ->> 'contrato_id')::uuid), '0.5000');
+  r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1029), '{"condicion": {"jornada": "completa", "convenio_codigo": "HOST"}}'));
+  perform pg_temp.igual('11 · completa con convenio: 40 horas', (select horas_semana::text from public.lab_contrato_condicion where contrato_id = (r ->> 'contrato_id')::uuid), '40.00');
+
+  -- 11b · Basura que no se guarda
+  select count(*) into n_antes from public.employees;
+  perform pg_temp.igual('11b · horas negativas', pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1030), '{"condicion": {"jornada": "completa", "horas_semana": -5}}')) #>> '{faltan,0,campo}', 'horas_semana');
+  perform pg_temp.igual('11b · NaN', pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1030), '{"salario": {"importe": "NaN"}}')) #>> '{faltan,0,campo}', 'salario');
+  perform pg_temp.igual('11b · infinity', pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1030), '{"contrato": {"clave": "100", "fecha_alta": "infinity"}}')) #>> '{faltan,0,campo}', 'fecha_alta');
+  perform pg_temp.igual('11b · fecha con otro formato', pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1030), '{"contrato": {"clave": "100", "fecha_alta": "01/02/2027"}}')) #>> '{faltan,0,campo}', 'fecha_alta');
+  perform pg_temp.igual('11b · nacimiento después del alta', pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1030), '{"nacimiento": "2090-01-01"}')) #>> '{faltan,0,campo}', 'nacimiento');
+  perform pg_temp.igual('11b · 145 con un importe vacío: no revienta', pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1030), '{"irpf": {"pension_compensatoria": "", "situacion_familiar": 3}}')) ->> 'ok', 'true');
+  perform pg_temp.igual('11b · 145 con hijos que no son lista', pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1031), '{"irpf": {"hijos": "basura"}}')) #>> '{faltan,0,campo}', 'hijos');
+  perform pg_temp.igual('11b · solo se creó la del 145 bueno', (select count(*)::text from public.employees), (n_antes + 1)::text);
+
   -- 12 · Avisos de contrato
+  r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1032), '{"contrato": {"clave": "402", "fecha_alta": "2027-01-01", "fecha_fin": "2027-06-30"}}'));
+  perform pg_temp.igual('12 · 6 meses justos: sin aviso', (r -> 'avisos' @> '[{"codigo":"produccion_6_meses"}]')::text, 'false');
+  r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1033), '{"contrato": {"clave": "402", "fecha_alta": "2027-01-01", "fecha_fin": "2027-07-01"}}'));
+  perform pg_temp.igual('12 · 6 meses y un día: avisa', (r -> 'avisos' @> '[{"codigo":"produccion_6_meses"}]')::text, 'true');
   r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1019), '{"contrato": {"clave": "100", "fecha_alta": "2027-02-01", "prueba_dias": 300}}'));
   perform pg_temp.igual('12 · prueba de más (indefinido)', (r -> 'avisos' @> '[{"codigo":"prueba_excede"}]')::text, 'true');
   r := pg_temp.alta('e1', pg_temp.min(pg_temp.nif(1020), '{"contrato": {"clave": "100", "fecha_alta": "2027-02-01", "prueba_dias": 40}, "condicion": {"jornada": "completa", "grupo_cotizacion": "1"}}'));
