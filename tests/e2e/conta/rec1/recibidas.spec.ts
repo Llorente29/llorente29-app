@@ -58,6 +58,8 @@ async function simular(page: Page, Q: string) {
   })
   await page.route(/\/rest\/v1\/conta_grupo_estimacion\?/, (r) => json(r, (r.request().url().includes('tipo=eq.gastos') ? GG : [['01', 'INGRESOS DE EXPLOTACIÓN', 'Ingresos de explotación', '01', false]])
     .map(([codigo, descripcion, tipo_oficial, casilla_130, no_computa]) => ({ codigo, descripcion, tipo_oficial, casilla_130, no_computa }))))
+  // Las facturas son simuladas: la base no las conoce y por qué esperan tampoco (IVA1); aquí se mide la ficha sin ese aviso.
+  await page.route(/\/rest\/v1\/rpc\/conta_factura_espera/, (r) => json(r, { espera: false }))
   await page.route(/\/rest\/v1\/company_activity\?/, (r) => (r.request().method() !== 'GET' ? r.fallback() : json(r, [{
     id: ACT, account_id: CUENTA_A.id, company_id: Q, kind: 'professional', iae_code: '2_774', cnae_version: '2025', cnae_code: null, description: 'Actividad de ejemplo',
     started_on: '2019-03-01', ended_on: null, is_main: true, created_at: '2026-01-01T00:00:00Z', created_by: null, erp10_number: 1, vat_regime: 'general', income_group: '01', expense_group: '03',
