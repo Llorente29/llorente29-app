@@ -136,10 +136,6 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     const s = await entrarEnLaGestoria(page)
     await ponerDocumento(s, factura(t, 1), 'k07-a.pdf')
-    if (alto < 800) {
-      const plegar = page.getByRole('button', { name: /Plegar los botones/ })
-      if (await plegar.isVisible()) await plegar.click()
-    }
 
     // ── 1 · Por revisar: se escribe, se cambia el documento y lo escrito sigue. ──
     await page.goto(`/conta/documentos/recibidas/${factura(t, 1)}?ver=por-revisar`, { timeout: 30_000 })
@@ -203,10 +199,6 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     const s = await entrarEnLaGestoria(page)
     await ponerDocumento(s, deJulio(t), 'k07-julio.pdf')
-    if (alto < 800) {
-      const plegar = page.getByRole('button', { name: /Plegar los botones/ })
-      if (await plegar.isVisible()) await plegar.click()
-    }
 
     await page.goto(`/conta/documentos/recibidas/${deJulio(t)}?ver=por-revisar`, { timeout: 30_000 })
     await fichaLista(page)

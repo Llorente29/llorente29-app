@@ -9,12 +9,11 @@
 //     verdad sigue abriéndose en «Asiento»: lo prueba la e2e del N08);
 //   · con el interruptor apagado (la cuenta A), todo como hoy: la dirección no cambia.
 
-import { test, expect, type Page } from '@playwright/test'
+import { test, expect } from '@playwright/test'
 import { entrarComo } from '../sesion'
 import { elMarco } from '../empresa'
+import { estasEn } from '../menuNuevo'
 import { abierta, NUCLEO, zonaActiva } from '../k02/comun'
-
-const pestana = (page: Page, nombre: string) => page.getByRole('tab', { name: nombre, exact: true })
 
 for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
   test(`con el núcleo, a ${ancho} × ${alto}: libro-diario y diario-resumido abren su pantalla, no un asiento`, async ({ page }, info) => {
@@ -31,18 +30,13 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
     // El Libro diario: la dirección pasa a libros/diario, en su pestaña, y no hay ficha de asiento.
     await page.goto('/conta/libros/diario/libro-diario', { timeout: 30_000 })
     await expect(page).toHaveURL(/\/conta\/libros\/diario(\?|$)/, { timeout: 30_000 })
-    await expect(pestana(page, 'Asiento')).toHaveAttribute('aria-selected', 'true')
+    await estasEn(page, 'contabilidad', 'diario')
     await abierta(page, 'Libro diario')
     await expect(zonaActiva(page).locator('.cxa-izq')).toHaveCount(0)
-    // Por debajo de 800 de alto, los botones de la cinta nacen plegados (K02, decisión 13): se despliegan para mirar el suyo (e2e 1583).
-    const ver = page.getByRole('button', { name: 'Ver los botones' })
-    if (await ver.isVisible()) await ver.click()
-    await expect(page.locator('[data-boton="asientos"]')).toHaveAttribute('aria-current', 'page')
 
     // El Diario resumido: a libros/diario/resumido, en su pestaña, con su título.
     await page.goto('/conta/libros/diario/diario-resumido', { timeout: 30_000 })
     await expect(page).toHaveURL(/\/conta\/libros\/diario\/resumido(\?|$)/, { timeout: 30_000 })
-    await expect(pestana(page, 'Diario resumido')).toHaveAttribute('aria-selected', 'true')
     await expect(zonaActiva(page).getByRole('heading', { name: 'Diario resumido', level: 1 })).toBeVisible({ timeout: 30_000 })
     await expect(zonaActiva(page).locator('.cxa-izq')).toHaveCount(0)
     await abierta(page, 'Diario resumido')

@@ -97,15 +97,9 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     // El envío a Diez de la gestoría, escrito en el registro (para saberlo, no suponerlo).
     const diez = await rest(s, `conta_diez_envio_empresa?select=enviar,modo,desde&account_id=eq.${NUCLEO.id}&company_id=eq.${enCarril('c0e20000-0000-4000-8000-0000000000e3')}`).catch((e) => String(e))
     console.log(`[K04 ${ancho}] el envío a Diez de la gestoría: ${JSON.stringify(diez)}`)
-    // A 1366 × 768, la cinta plegada (así cabe la ficha sin rodar).
-    if (!grande) {
-      const plegar = page.getByRole('button', { name: /Plegar los botones/ })
-      if (await plegar.isVisible()) await plegar.click()
-    }
 
     // ── 1a · Su primera factura: a 1456, con la ficha nueva (Intro); a 1366, con la de hoy (regla 31). ──
     await abrirFicha(page, factura(t, 1))
-    await expect(page.getByRole('tab', { name: new RegExp(`^Factura recibida · ${PROVEEDOR(t).replace(/\./g, '\\.')}`) })).toBeVisible()
     // K11b · De dónde sale el proveedor, sin frase: al pasar el ratón por su casilla.
     await expect(ficha(page).locator('.kr-c', { has: page.locator('#kf-proveedor') })).toHaveAttribute('title', /por NIF/)
     if (grande) {
@@ -167,10 +161,10 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     const antes = await numero.inputValue()
     await numero.fill(`${antes}-B`)
     await cuenta.focus()
-    await page.keyboard.press('F5')
-    await expect(page).toHaveURL(/\/conta\/plan\/60000000/)
-    await expect(page.getByRole('tab', { name: 'Mayor · 60000000', exact: true })).toHaveAttribute('aria-selected', 'true')
-    await page.getByRole('tab', { name: /^Factura recibida/ }).click()
+    // En otra pestaña del navegador: lo escrito se queda.
+    const [elMayor] = await Promise.all([page.context().waitForEvent('page', { timeout: 30_000 }), page.keyboard.press('F5')])
+    await expect(elMayor).toHaveURL(/\/conta\/plan\/60000000/, { timeout: 30_000 })
+    await elMayor.close()
     await expect(ficha(page).locator('#kf-numero')).toHaveValue(`${antes}-B`)
     await ficha(page).locator('#kf-numero').fill(antes)
 
@@ -187,7 +181,6 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await page.keyboard.type(t === 1 ? 'Ficha Uno' : 'Ficha Dos')
     await page.keyboard.press('Enter')
     await expect(page.locator('#kf-nombre')).toHaveValue(PROVEEDOR(t))
-    await expect(page.getByRole('tab', { name: new RegExp(`^Factura recibida · ${PROVEEDOR(t).replace(/\./g, '\\.')}`) })).toBeVisible()
     await page.keyboard.press('Enter')
     await page.keyboard.type(`K04-M-${t}`); await page.keyboard.press('Enter')
     await page.keyboard.type('100'); await page.keyboard.press('Enter'); await page.keyboard.press('Enter')

@@ -51,17 +51,17 @@ test('E2 · la expedida: ← → por la serie 1 y la lupa del Documento, «Local
   await expect(ficha(page), 'Esc en la Localización no deja la ficha').toBeVisible()
 
   // 2 · Las flechas, por la serie 1.
-  const atras = ficha(page).locator('.kp-barra [data-boton="anterior"]')
-  const adelante = ficha(page).locator('.kp-barra [data-boton="siguiente"]')
-  await expect(atras).toHaveAttribute('title', /(de|en) la serie 1\b/, { timeout: 30_000 })
-  await expect(adelante).toHaveAttribute('title', /(de|en) la serie 1\b/)
+  const atras = ficha(page).locator('[data-boton="anterior"]')
+  const adelante = ficha(page).locator('[data-boton="siguiente"]')
+  await expect(atras).toHaveAttribute('aria-label', /(de|en) la serie 1\b/, { timeout: 30_000 })
+  await expect(adelante).toHaveAttribute('aria-label', /(de|en) la serie 1\b/)
   if (await atras.isEnabled()) {
     // En la nueva, ← es el último de la serie: se abre en esta misma ventana, con su número.
     await atras.click()
     await expect(page).toHaveURL(/\/ventas\/facturas\/asiento\//, { timeout: 30_000 })
     await expect(ficha(page)).not.toHaveAttribute('aria-busy', 'true', { timeout: 30_000 })
     await expect(ficha(page).locator('[data-prueba="documento"]')).not.toHaveValue('', { timeout: 30_000 })
-    await expect(ficha(page).locator('.kp-barra [data-boton="siguiente"]')).toHaveAttribute('title', /(de|en) la serie 1\b/)
+    await expect(ficha(page).locator('[data-boton="siguiente"]')).toHaveAttribute('aria-label', /(de|en) la serie 1\b/)
   }
   expect(errores, 'errores de la página').toEqual([])
 })

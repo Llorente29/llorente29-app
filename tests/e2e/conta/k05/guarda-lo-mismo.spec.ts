@@ -14,7 +14,6 @@
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
-import { loQueSeCorta } from './nadaCortado'
 import { elegirEmpresa, elMarco } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
@@ -101,19 +100,16 @@ test('guarda lo mismo: la misma emitida por Facturación y por la ficha nueva de
   expect(deLaFicha.apuntes).toEqual([['47700021', 0, 42], ['70000000', 0, 200], ['cliente', 242, 0]])
   expect(deLaFicha.libro).toEqual([{ book: 'issued', invoice_type: 'F1', tax_base: 200, tax_rate: 21, tax_amount: 42, total: 242, counterpart_tax_id: 'B00000729', counterpart_name: NOMBRE }])
 
-  // ── La de Facturación, en la ficha nueva: «Hecha por Sumied», con su asiento. ──
+  // ── La de Facturación, en su ficha: contabilizada, con su total y su asiento, y pendiente de cobrar. ──
   await page.goto(`/conta/ventas/facturas/${g.id}`, { timeout: 30_000 })
-  await expect(ficha(page)).toBeVisible({ timeout: 30_000 })
-  await expect(ficha(page).locator('.kf-estado')).toContainText('Hecha por Sumied.', { timeout: 30_000 })
-  await expect(ficha(page).locator('#kf-numero')).toHaveValue(em.numero)
-  // Sin ningún cobro apuntado: vacío, pendiente de cobrar (nunca el banco de su ficha).
-  await expect(ficha(page).locator('#kf-cobro')).toHaveValue('')
-  const nombreCobro = ficha(page).getByRole('textbox', { name: 'Nombre de la cuenta del cobro' })
-  await expect(nombreCobro).toHaveValue('')
-  await expect(nombreCobro).toHaveAttribute('placeholder', 'Pendiente de cobrar')
+  const hecha = page.locator('.k-zona[data-activa="si"]')
+  await expect(hecha.getByRole('heading', { name: `Factura emitida ${em.numero}` })).toBeVisible({ timeout: 30_000 })
+  await expect(hecha.getByText('Contabilizada', { exact: true })).toBeVisible()
+  await expect(hecha.getByText('Ninguno: pendiente de cobrar')).toBeVisible({ timeout: 30_000 })
+  // El total, entero dentro de la columna de la ficha (a 1456 se salía por la derecha).
+  const cabe = await hecha.locator('.e8-izq').evaluate((el) => el.scrollWidth - el.clientWidth)
+  expect(cabe, 'la ficha no se sale por la derecha').toBeLessThanOrEqual(1)
   await cargada(page, 'la hecha sola')
-  // A 1456 no se corta nada: el concepto largo de Facturación cabe en su fila.
-  expect(await loQueSeCorta(page, '[data-prueba="ficha-emitida-nucleo"]'), 'lo que se corta en la hecha sola').toEqual([])
   await page.screenshot({ path: `${DIR}/hecha-sola-1456.png` })
 
   expect(errores, 'errores de la página').toEqual([])

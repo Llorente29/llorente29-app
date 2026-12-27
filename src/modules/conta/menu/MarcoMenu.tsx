@@ -22,6 +22,7 @@ import { GAMAS } from '@/modules/conta/cinta360/colores'
 import { useMarcoDeLaCinta } from '@/modules/conta/cinta360/useMarcoDeLaCinta'
 import { useForma } from '@/modules/conta/crm/piel/forma'
 import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
+import { irse } from '@/modules/conta/diseno/plantillas/irse'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { colorDeEmpresa } from '@/modules/conta/marco/colorEmpresa'
 import { Buscador } from '@/modules/conta/marco/nuevo/Buscador'
@@ -39,6 +40,7 @@ import { areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuen
 import { useAbiertas } from './pestanasAbiertas'
 import { alternarFavorita, cambiarMenu, TOPE_FAVORITAS, useGama, usePreferenciasMenu } from './preferencias'
 import { usePorRevisar } from './usePorRevisar'
+import { useTeclasDelMenu } from './useTeclasDelMenu'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
 import { NexoDelCliente } from '@/modules/conta/cinta360/NexoDelCliente'
 import '@/modules/conta/cinta360/cinta360.css'
@@ -197,6 +199,8 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
     return () => window.removeEventListener('keydown', tecla)
   }, [entera])
 
+  useTeclasDelMenu({ pathname, apagadas: entera || buscando, buscar: abrirBuscador })
+
   // Lo que ha pasado se dice en pantalla y se va solo.
   useEffect(() => {
     if (!aviso) return
@@ -214,8 +218,10 @@ function Marco({ children, entera }: { children: ReactNode; entera: boolean }) {
   }
 
   const irAPestana = (a: Abierta) => {
-    if (a.empresa && a.empresa !== activa?.id && empresas.some((e) => e.id === a.empresa)) elegir(a.empresa)
-    navegar(a.url, { state: desde(a.pantalla) })
+    irse(() => {
+      if (a.empresa && a.empresa !== activa?.id && empresas.some((e) => e.id === a.empresa)) elegir(a.empresa)
+      navegar(a.url, { state: desde(a.pantalla) })
+    })
   }
   // La que se mira no se repite aquí: ya la dice la fila de sus vecinas (Julio, 26/12: «¿recordatorio en 3 sitios a la vez?»).
   const caben = useCuantasCaben()

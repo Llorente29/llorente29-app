@@ -89,10 +89,6 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await page.setViewportSize({ width: ancho, height: alto })
     const s = await entrarEnLaGestoria(page)
     const grande = ancho === 1456
-    if (!grande) {
-      const plegar = page.getByRole('button', { name: /Plegar los botones/ })
-      if (await plegar.isVisible()) await plegar.click()
-    }
 
     // ── 1a · Una a mano, entera con el teclado, a la 70000000, con el cobro al banco de su ficha. ──
     await page.goto('/conta/ventas/facturas/a-mano', { timeout: 30_000 })
@@ -115,10 +111,9 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     // El resto, con Intro: el tipo, la otra base (vacía), su tipo, la retención, la cuenta de venta (la que se propone) y el cobro (el de su ficha).
     await expect(ficha(page).locator('#kf-venta-0')).toHaveValue('70000000', { timeout: 15_000 })
     await expect(ficha(page).locator('#kf-cobro')).toHaveValue('57200001')
-    // El origen y el nombre de la cuenta: como ERP10 (18e3), no se ven en «Cobro factura»; van en el `title` de su casilla.
+    // El origen y el nombre de la cuenta: como ERP10, el origen es para el lector de pantalla y el nombre va en la casilla de al lado.
     await expect(ficha(page).locator('[data-prueba="origen-cobro"]')).toHaveText('de su ficha')
     await expect(ficha(page).getByRole('textbox', { name: 'Nombre de la cuenta del cobro' })).toHaveValue('Bancos · Cuenta principal')
-    await expect(ficha(page).locator('[data-prueba="cobro-cuenta"]')).toHaveAttribute('title', 'Bancos · Cuenta principal · de su ficha')
     // A 1456 y a 1366 no se corta nada (Julio, 19/11).
     expect(await loQueSeCorta(page, '[data-prueba="ficha-emitida-nucleo"]'), `lo que se corta a ${ancho} (a mano)`).toEqual([])
     await expect(ficha(page).locator('[data-prueba="cuadra"]')).toHaveText('Cuadra · 121,00')
@@ -164,22 +159,19 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await expect(aviso(page)).toHaveText('No se ha guardado: falta el número de factura.', { timeout: 15_000 })
     if (grande) await page.screenshot({ path: `${DIR}/no-se-guarda-${ancho}.png` })
     await ficha(page).locator('#kf-cliente').focus()
-    await page.keyboard.press('F5')
-    await expect(page).toHaveURL(new RegExp(`/conta/plan/${SUBCUENTA(t)}`))
-    await expect(page.getByRole('tab', { name: `Mayor · ${SUBCUENTA(t)}` })).toHaveAttribute('aria-selected', 'true')
-    await page.getByRole('tab', { name: /^Factura emitida/ }).click()
-    await fichaLista(page)
+    const [elMayor] = await Promise.all([page.context().waitForEvent('page', { timeout: 30_000 }), page.keyboard.press('F5')])
+    await expect(elMayor).toHaveURL(new RegExp(`/conta/plan/${SUBCUENTA(t)}`), { timeout: 30_000 })
+    await elMayor.close()
     await expect(ficha(page).locator('#kf-nombre')).toHaveValue(CLIENTE(t))
-    // Se deja sin guardar (Esc y «Cerrar sin guardar»).
+    // Se deja sin guardar (Esc y «Salir sin guardar»).
     await ficha(page).locator('#kf-numero').press('Escape')
-    await page.getByRole('dialog').getByRole('button', { name: 'Cerrar sin guardar' }).click()
+    await page.getByRole('dialog').getByRole('button', { name: 'Salir sin guardar' }).click()
 
     // ── 2 · La rellenada: la duda de la cuenta de venta, resuelta SOLO con el teclado. ──
     const propuesta = await asientoDe(s, `K05R-${t}-1`)
     expect(propuesta.status).toBe('propuesto')
     await page.goto(`/conta/ventas/facturas/asiento/${propuesta.id}`, { timeout: 30_000 })
     await fichaLista(page)
-    await expect(page.getByRole('tab', { name: `Factura emitida · ${CLIENTE(t)}` })).toBeVisible()
     const duda = ficha(page).locator('.kf-duda')
     await expect(duda).toContainText(`Sus 2 facturas anteriores fueron 1 a la 70400000 (la última) y 1 a la 70000000.`, { timeout: 30_000 })
     await contar(page, `${ancho} 2 al abrir`)
@@ -205,8 +197,10 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await fichaLista(page)
     await page.keyboard.press('F8')
     await expect(page).toHaveURL(/\/conta\/libros\/diario\/nuevo/)
+    await expect(page.getByRole('heading', { name: /^Introducción de asientos/ })).toBeVisible({ timeout: 30_000 })
     await page.keyboard.press('F8')
     await expect(page).toHaveURL(/\/conta\/documentos\/nueva/)
+    await expect(page.getByRole('heading', { name: /^Introducción de facturas recibidas/ })).toBeVisible({ timeout: 30_000 })
     await page.keyboard.press('F8')
     await expect(page).toHaveURL(/\/conta\/ventas\/facturas\/a-mano/)
     await fichaLista(page)
