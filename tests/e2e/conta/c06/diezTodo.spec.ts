@@ -55,7 +55,10 @@ async function porLaRed(page: Page, envios: Map<string, Envio>) {
   await page.route(/\/rest\/v1\/conta_diez_base\?/, (r) => json(r, { company_id: 'empresa-de-la-prueba' }))
   await page.route(/\/rest\/v1\/external_send\?/, (r) => {
     if (r.request().method() === 'HEAD') return r.fulfill({ status: 200, headers: { 'content-range': '*/0', 'access-control-expose-headers': 'content-range', 'access-control-allow-origin': '*' }, body: '' })
-    const pedidos = decodeURIComponent(r.request().url()).match(/entry_id=in\.\(([^)]*)\)/)?.[1].split(',').map((x) => x.replace(/"/g, '')) ?? []
+    // La ficha pide los de sus asientos (entry_id=in.(…)); el Libro diario, todos los de la empresa (company_id=eq.…, 26/12).
+    const url = decodeURIComponent(r.request().url())
+    const deLaEmpresa = /[?&]company_id=eq\.[0-9a-f-]{36}/.test(url) && !/[?&]entry_id=/.test(url)
+    const pedidos = deLaEmpresa ? [...envios.keys()] : url.match(/entry_id=in\.\(([^)]*)\)/)?.[1].split(',').map((x) => x.replace(/"/g, '')) ?? []
     return json(r, pedidos.filter((id) => envios.has(id)).map((id) => ({
       entry_id: id, ext_invoice_number: null, document_status: null, document_error: null, ...envios.get(id)!,
     })))

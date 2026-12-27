@@ -123,6 +123,7 @@ test('2 · Filtro «con avisos»: dos clientes, y el pie dice de cuántos', asyn
 })
 
 test('3 y 4 · Dos clientes elegidos, la barra de lotes y la confirmación con la puerta cerrada', async ({ page }) => {
+  test.setTimeout(120_000)
   const errores = vigilar(page)
   await abrir(page)
   await elegir(page, 'Talleres de Prueba Ruiz').check()
@@ -144,6 +145,21 @@ test('3 y 4 · Dos clientes elegidos, la barra de lotes y la confirmación con l
   await page.waitForTimeout(300)
   await foto(page, '4-confirmar-puerta-cerrada', false)
   await dialogo.getByRole('button', { name: 'Volver' }).click()
+  // Con Nexo (26/12), el resultado sale por él pidiendo el visto bueno: a quién va cada uno, sin mandar nada.
+  await barra.getByRole('button', { name: 'Mandar el resultado y pedir su visto bueno' }).click()
+  const visto = page.getByRole('dialog', { name: 'Mandar el resultado a los clientes' })
+  await expect(visto.getByRole('list', { name: 'A quién se manda' }).getByRole('listitem')).toHaveCount(2)
+  await expect(visto.getByText('Buscando su correo…')).toHaveCount(0, { timeout: 30_000 })
+  await visto.getByRole('button', { name: 'Cancelar' }).click()
+  await expect(visto).toHaveCount(0)
+  // Sin el visto bueno (la base contesta que no lo tiene), el resumen de siempre: sigue en la pantalla y se mira igual.
+  await page.route(/\/rest\/v1\/rpc\/conta_impuesto_visto_leer/, (r) => r.fulfill({
+    status: 404, contentType: 'application/json', body: JSON.stringify({ code: 'PGRST202', message: 'sin conta_impuesto_visto_leer (e2e P01)' }),
+  }))
+  await page.reload()
+  await cargada(page)
+  await elegir(page, 'Talleres de Prueba Ruiz').check()
+  await elegir(page, 'Bar de Prueba Esquina').check()
   // El resumen a los clientes: a su administración, con el «responder a» de la
   // asesoría. En staging el freno de send-email lo tiene cerrado: se pide de
   // verdad, el servidor lo para y la pantalla lo dice (regla 8).
