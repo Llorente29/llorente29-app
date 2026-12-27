@@ -30,7 +30,7 @@ import {
   Link   as LinkIcono, type LucideIcon,
 } from 'lucide-react'
 import { MARCA_CRM } from '@/modules/conta/crm/menu'
-import { FALTAN_LABORAL, TARJETAS_LABORAL } from './menuLaboral'
+import { TARJETAS_LABORAL } from './menuLaboral'
 import type { Condicion, Interruptor } from '@/modules/conta/mapa/condiciones'
 
 export const MEDIDAS = {
@@ -67,9 +67,8 @@ export const TEXTOS = {
   sinFavoritas: 'Pulsa la estrella de cualquier pantalla y sale aquí.',
   anadir: 'Añadir a favoritas',
   quitar: 'Quitar de favoritas',
-  plegar: 'Plegar el menú de Laboral',
-  desplegar: 'Desplegar el menú de Laboral',
   todaviaNo: 'Todavía no',
+  enGris: 'En gris, lo que aún no está en Sumied.',
   pendientes: 'por mirar',
   nexo: 'Lo que Nexo tiene de esta empresa',
   menuDeAntes: 'Volver al menú de antes',
@@ -103,15 +102,25 @@ export interface Pantalla {
   segun?: true
   /** Con `segun`: la dirección del menú de antes que la hace salir, si no es la suya (la entrada lleva a una vista de otra pantalla). */
   saleCon?: string
+  /** Direcciones de más adentro que no cuelgan de la suya. */
+  dentro?: readonly string[]
   /** La misma pantalla vista de otra forma: enlaces pequeños al lado del nombre. */
   formas?: readonly { nombre: string; ruta: string }[]
   /** Lo que espera en ella: sale un número a su lado, y el área suma los de sus pantallas. */
   cuenta?: readonly Cuenta[]
+  /** Cómo sale en su tarjeta y entre sus vecinas, si ahí sobra parte del nombre («Vacaciones», dentro de «Ausencias»). */
+  corto?: string
 }
+/** Una función que aún no está: sale en gris en su tarjeta y su dirección dice «Todavía no». */
+export interface SinHacer { nombre: string; ruta: string }
 export interface Tarjeta {
   titulo: string
   tipo: TipoTarjeta
   pantallas: readonly Pantalla[]
+  /** Un área con mucho dentro se parte en apartados: el panel los pone en una fila y enseña las tarjetas del elegido. */
+  apartado?: string
+  /** Lo que aún no está, en gris detrás de sus pantallas. */
+  sinHacer?: readonly SinHacer[]
   /** Solo en una cuenta que lleva clientes. */
   soloDespacho?: true
   /** Sus pantallas ya se cambian con las pestañas de la propia pantalla: no salen otra vez arriba. */
@@ -386,8 +395,8 @@ export const AREAS: readonly Area[] = [
       { id: 'certificadosHacienda', nombre: 'Certificados de Hacienda', icono: BadgeCheck, ruta: 'impuestos/certificados', segun: true },
     ] },
   ] },
-  // ASP1 · Laboral tiene su propio menú (menuLaboral.ts): de él salen sus tarjetas y lo que falta.
-  { id: 'personal', nombre: 'Laboral', icono: IdCard, de: 'empresa', interruptor: 'conta_laboral', tarjetas: TARJETAS_LABORAL, faltan: { siempre: FALTAN_LABORAL } },
+  // Lo de Laboral, por apartados y con lo que falta en su sitio, está en menuLaboral.ts. Se pinta como las demás áreas.
+  { id: 'personal', nombre: 'Laboral', icono: IdCard, de: 'empresa', interruptor: 'conta_laboral', tarjetas: TARJETAS_LABORAL },
   { id: 'documentos', nombre: 'Documentos', icono: Folder, de: 'empresa', tarjetas: [
     { titulo: 'Lo que llega', tipo: 'trabajar', pantallas: [
       { id: 'documentos', nombre: 'Documentos', icono: FolderOpen, ruta: 'inicio/documentos' },

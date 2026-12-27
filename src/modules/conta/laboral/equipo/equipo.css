@@ -6,8 +6,8 @@
 
 .cx .lab-eq-acciones { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 20px; }
 .cx .lab-pantalla a.lab-eq-traer, .cx .lab-pantalla a.lab-eq-alta { display: inline-flex; align-items: center; gap: 8px; min-height: 46px; padding: 0 20px; border-radius: 13px; font-weight: 650; text-decoration: none; }
-.cx .lab-pantalla a.lab-eq-traer { background: rgba(0, 0, 0, .2); color: #fff; }
-.cx .lab-pantalla a.lab-eq-alta { background: var(--lab-sol); color: var(--lab-tinta); }
+.cx .lab-pantalla a.lab-eq-traer { border: 1px solid var(--lab-borde); background: #fff; color: var(--lab-marca); }
+.cx .lab-pantalla a.lab-eq-alta { background: var(--lab-marca); color: #fff; }
 
 .cx .lab-eq-dos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); gap: 20px; align-items: stretch; }
 .cx .lab-eq-proximos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 12px; }

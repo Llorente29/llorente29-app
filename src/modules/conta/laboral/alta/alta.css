@@ -35,7 +35,7 @@
 .cx .alta-panel { display: flex; flex-direction: column; gap: 18px; padding-top: 4px; }
 
 /* La tarjeta de la persona (la acreditación). */
-.cx .alta-cred { position: sticky; top: 12px; margin-top: -100px; overflow: hidden; border-radius: 24px; background: #fff; box-shadow: 0 2px 4px rgba(11, 61, 46, .08), 0 18px 44px rgba(11, 61, 46, .16); }
+.cx .alta-cred { position: sticky; top: 12px; overflow: hidden; border-radius: 24px; background: #fff; box-shadow: 0 2px 4px rgba(11, 61, 46, .08), 0 18px 44px rgba(11, 61, 46, .16); }
 .cx .alta-cred-cab { margin: 0; padding: 14px 22px 46px; text-align: center; font-weight: 700; font-size: 14px; background: var(--lab-sol); color: var(--lab-marca); }
 .cx .alta-cred-cab i { display: block; width: 58px; height: 10px; margin: 0 auto 10px; border-radius: 9px; background: var(--lab-banda); }
 .cx .alta-cred-cuerpo { padding: 0 22px 22px; display: flex; flex-direction: column; }

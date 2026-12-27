@@ -7,11 +7,11 @@
 .cx .lab-nom-dicho { margin: 0; padding: 13px 16px; border-radius: 14px; background: #DDF3E6; color: #14603C; font-weight: 600; }
 .cx .lab-nom-dicho[data-mal] { background: #FBE5E3; color: #8A1C12; }
 .cx .lab-nom-arriba { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 18px; }
-.cx .lab-nom-mes { display: inline-flex; align-items: center; gap: 6px; padding: 4px; border-radius: 13px; background: rgba(0, 0, 0, .22); }
+.cx .lab-nom-mes { display: inline-flex; align-items: center; gap: 6px; padding: 4px; border-radius: 10px; background: #EBF0ED; }
 .cx .lab-nom-mes b { min-width: 150px; text-align: center; }
-.cx .lab-nom-mes button, .cx .lab-nom-atras { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 40px; min-height: 40px; border: 0; border-radius: 10px; background: none; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.cx .lab-nom-mes button, .cx .lab-nom-atras { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 40px; min-height: 40px; border: 0; border-radius: 10px; background: none; color: var(--lab-marca); font: inherit; font-weight: 600; cursor: pointer; }
 .cx .lab-nom-mes button:disabled { opacity: .4; cursor: default; }
-.cx .lab-nom-atras { margin-bottom: 14px; padding: 0 12px; background: rgba(0, 0, 0, .22); }
+.cx .lab-nom-atras { margin-bottom: 14px; padding: 0 12px; background: #EBF0ED; }
 .cx .lab-nom-botones { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cx .lab-banda .lab-nom-botones { margin-top: 16px; }
 .cx .lab-nom-arriba .lab-nom-botones { margin-top: 0; }

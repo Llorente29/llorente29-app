@@ -12,7 +12,6 @@
 .cx .lab-pantalla {
   --lab-marca: var(--c360-marca, #0B3D2E);
   --lab-banda: #0B6B4A;
-  --lab-trazo: #0F7B56;
   --lab-tinta: #0E2A22;
   --lab-gris: #4D6158;
   --lab-fondo: #F3F5F4;
@@ -27,9 +26,9 @@
   --s-tinta: var(--lab-tinta);
   --s-apoyo: var(--lab-gris);
   --s-borde-control: var(--lab-borde);
-  --s-radio-campo: 12px;
-  --s-radio-boton: 13px;
-  --s-alto-control: 46px;
+  --s-radio-campo: 8px;
+  --s-radio-boton: 8px;
+  --s-alto-control: 40px;
   --s-t-m: 15px;
   --s-foco: 0 0 0 3px var(--lab-sol);
   container-type: inline-size;
@@ -45,7 +44,6 @@
 @supports (color: oklch(from red l c h)) {
   .cx .lab-pantalla {
     --lab-banda: oklch(from var(--lab-marca) 0.47 min(calc(c * 1.55), 0.15) h);
-    --lab-trazo: oklch(from var(--lab-banda) calc(l + 0.05) c h);
   }
 }
 .cx .lab-pantalla *, .cx .lab-pantalla *::before, .cx .lab-pantalla *::after { box-sizing: border-box; }
@@ -55,18 +53,15 @@
 .cx .lab-pestanas a:hover { color: var(--lab-marca); }
 .cx .lab-pestanas a[aria-current='page'] { color: var(--lab-marca); border-color: var(--lab-banda); font-weight: 680; }
 
-.cx .lab-banda { position: relative; overflow: hidden; flex: none; padding: 30px 28px 104px; background: var(--lab-banda); color: #fff; }
-.cx .lab-banda > * { position: relative; }
-.cx .lab-banda > .lab-banda-trazo { position: absolute; width: 520px; height: 150px; right: -60px; top: -50px; border-radius: 99px; transform: rotate(-38deg); background: var(--lab-trazo); }
-.cx .lab-banda > .lab-banda-trazo + .lab-banda-trazo { width: 420px; height: 120px; right: 180px; top: 190px; opacity: .55; }
-.cx .lab-banda h1 { margin: 0; max-width: 860px; font-size: 44px; line-height: 1.12; font-weight: 400; letter-spacing: -.022em; color: #fff; text-wrap: balance; }
-.cx .lab-banda h1 b { font-weight: 750; }
-.cx .lab-banda p { margin: 10px 0 0; max-width: 600px; font-size: 16.5px; color: #E3F3EC; }
+/* 27/12 (Julio: «es como un programa pegote añadido») · La cabecera es la de todo Sumied: sobre el fondo, sin banda de color. */
+.cx .lab-banda { flex: none; padding: 20px 28px 0; }
+.cx .lab-banda h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; color: var(--lab-tinta); }
+.cx .lab-banda p { margin: 4px 0 0; max-width: 760px; font-size: 15px; color: var(--lab-gris); }
 
-.cx .lab-cuerpo { position: relative; margin-top: -72px; padding: 0 28px 40px; display: flex; flex-direction: column; gap: 20px; }
+.cx .lab-cuerpo { position: relative; padding: 18px 28px 40px; display: flex; flex-direction: column; gap: 20px; }
 
-.cx .lab-caja { background: #fff; border-radius: 20px; padding: 26px; box-shadow: 0 1px 2px rgba(11, 61, 46, .06), 0 10px 30px rgba(11, 61, 46, .07); display: flex; flex-direction: column; gap: 18px; min-width: 0; }
-.cx .lab-caja-cabeza h2 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -.012em; line-height: 1.2; color: var(--lab-tinta); }
+.cx .lab-caja { background: #fff; border: 1px solid var(--lab-raya); border-radius: 10px; padding: 18px 20px; display: flex; flex-direction: column; gap: 18px; min-width: 0; }
+.cx .lab-caja-cabeza h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -.012em; line-height: 1.2; color: var(--lab-tinta); }
 .cx .lab-caja-cabeza p { margin: 5px 0 0; color: var(--lab-gris); }
 .cx .lab-rotulo { display: block; font-size: 14px; margin-bottom: 8px; }
 
@@ -133,9 +128,8 @@
 
 @container (max-width: 760px) {
   .cx .lab-pestanas { padding: 0 8px; }
-  .cx .lab-banda { padding: 24px 18px 96px; }
-  .cx .lab-banda h1 { font-size: 31px; }
-  .cx .lab-banda p { font-size: 15.5px; }
+  .cx .lab-banda { padding: 16px 14px 0; }
+  .cx .lab-banda h1 { font-size: 24px; }
   .cx .lab-cuerpo { padding: 0 12px 28px; }
   .cx .lab-caja { padding: 20px 16px; border-radius: 18px; }
   .cx .lab-opciones { grid-template-columns: minmax(0, 1fr); }

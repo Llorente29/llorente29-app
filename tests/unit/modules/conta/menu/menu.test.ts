@@ -10,9 +10,9 @@ import { rutasDelMenuDeAntes } from '@/modules/conta/cinta360/queSale'
 import type { Contexto } from '@/modules/conta/mapa/condiciones'
 import { AREAS, FAVORITAS_DE_SERIE, HOY, INICIO, MEDIDAS, REVISAR, ZONAS } from '@/modules/conta/menu/datosMenu'
 import {
-  areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta,
+  apartadosDe, areasQueSalen, buscarEnElMenu, cifraCorta, claveAbierta, cuentaDe, cuentaDelArea, dondeEstas, faltanEn, leerAbiertas, letrasDeEmpresa, ponerEnAbierta, repartirAbiertas, rutaDeVecina, sueltasQueSalen, todasLasQueSalen, visitar, type Abierta,
 } from '@/modules/conta/menu/modeloMenu'
-import { apartadoDe, funcionQueLlega, MENU_LABORAL, pantallaMirada, rutaDeFuncion } from '@/modules/conta/menu/menuLaboral'
+import { funcionQueLlega, MENU_LABORAL, rutaDeFuncion } from '@/modules/conta/menu/menuLaboral'
 import { sumarPorRevisar } from '@/modules/conta/menu/usePorRevisar'
 import { delPerfil, leerFavoritas, menuDeLaDireccion, TOPE_FAVORITAS } from '@/modules/conta/menu/preferencias'
 
@@ -51,7 +51,7 @@ describe('Menú nuevo · los datos', () => {
   })
   it('cada pantalla con su icono o su número, y ninguna tarjeta vacía', () => {
     expect(pantallas.filter((p) => !p.icono === !p.numero).map((p) => p.id)).toEqual([])
-    for (const a of AREAS) for (const t of a.tarjetas) expect(t.pantallas.length, `${a.nombre} › ${t.titulo}`).toBeGreaterThan(0)
+    for (const a of AREAS) for (const t of a.tarjetas) expect(t.pantallas.length + (t.sinHacer?.length ?? 0), `${a.nombre} › ${t.titulo}`).toBeGreaterThan(0)
   })
   it('ninguna dirección en dos sitios, salvo los modelos que se hacen en la misma pantalla', () => {
     const rutas = pantallas.filter((p) => !p.numero).map((p) => p.ruta)
@@ -262,13 +262,23 @@ describe('ASP1 · el menú de Laboral', () => {
     const rutas = funciones.map((x) => rutaDeFuncion(x.f))
     expect(rutas.filter((x, i) => rutas.indexOf(x) !== i)).toEqual([])
   })
-  it('se marca el apartado de lo que se mira', () => {
-    expect(apartadoDe('laboral/nominas', 'nominas')).toBe('nominas')
-    expect(apartadoDe('laboral/llega/sepe', 'laboralEquipo')).toBe('tramites')
-    expect(apartadoDe('laboral/persona/1', 'laboralEquipo')).toBe('plantilla')
-    const trabajadores = MENU_LABORAL[0].grupos[0].funciones[0].pantalla!
-    expect(pantallaMirada('laboral/nominas-pdf', trabajadores)).toBe('nominas')
-    expect(pantallaMirada('laboral/persona/1', trabajadores)).toBe('laboralEquipo')
-    expect(pantallaMirada('laboral/empresas', trabajadores)).toBeNull()
+  it('sale en el panel de todos: los nueve apartados en orden, un grupo por tarjeta y lo que falta en la suya', () => {
+    const laboral = areasQueSalen({ ...base, asesoria: true, crm: true }).find((a) => a.id === 'personal')!
+    expect(apartadosDe(laboral)).toEqual(['Plantilla', 'Nóminas', 'Variables y ausencias', 'Jornada', 'Seguros sociales', 'Trámites', 'IRPF', 'Informes', 'Herramientas'])
+    for (const x of apartadosDe(laboral)) {
+      const titulos = laboral.tarjetas.filter((t) => t.apartado === x).map((t) => t.titulo)
+      expect(new Set(titulos).size, x).toBe(titulos.length)
+    }
+    const enElPanel = laboral.tarjetas.flatMap((t) => [...t.pantallas.map((p) => p.ruta), ...(t.sinHacer ?? []).map((f) => f.ruta)])
+    expect(enElPanel.sort()).toEqual(funciones.map((x) => rutaDeFuncion(x.f)).sort())
+    for (const a of AREAS) if (a.id !== 'personal') expect(apartadosDe(a), a.nombre).toEqual([])
+  })
+  it('dónde estás: el grupo de lo que se mira, también en lo que falta y en lo de más adentro', () => {
+    const areas = areasQueSalen({ ...base, asesoria: true, crm: true })
+    const en = (camino: string) => { const s = dondeEstas(areas, camino, ''); return [s.tarjeta?.apartado, s.tarjeta?.titulo, s.pantalla?.id ?? null, s.exacta] }
+    expect(en('laboral/vencimientos')).toEqual(['Plantilla', 'Personas', 'laboralVencimientos', true])
+    expect(en('laboral/persona/1')).toEqual(['Plantilla', 'Personas', 'laboralEquipo', false])
+    expect(en('laboral/llega/sepe')).toEqual(['Trámites', 'Contratos', null, false])
+    expect(en('laboral/nominas-pdf')).toEqual(['Nóminas', 'Nómina del mes', 'nominas', false])
   })
 })

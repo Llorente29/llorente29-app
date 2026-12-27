@@ -38,6 +38,12 @@
 .m-panel-de b { font-size: 17px; color: var(--c360-tinta); }
 .m-marco .m-suave { display: flex; align-items: center; gap: 6px; margin-left: auto; min-height: 36px; padding: 0 10px; border-radius: 8px; color: var(--c360-tinta-suave); }
 .m-marco .m-suave:hover { background: #fff; }
+/* Los apartados de un área con mucho dentro (Laboral): como las vecinas, y la fila se desplaza si no caben. */
+.m-apartados { display: flex; gap: 4px; margin: 0 -4px 12px; padding: 2px 4px; overflow-x: auto; scrollbar-width: none; }
+.m-apartados::-webkit-scrollbar { display: none; }
+.m-marco .m-apartados button { flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 10px; border-radius: 8px; font-size: 14px; white-space: nowrap; color: var(--c360-tinta-suave); }
+.m-marco .m-apartados button:hover { background: #fff; }
+.m-marco .m-apartados button[aria-pressed='true'] { background: var(--c360-marca); color: #fff; font-weight: 600; }
 .m-tarjetas { columns: 3 var(--m-columna); column-gap: 14px; }
 .m-tarjeta { break-inside: avoid; margin-bottom: 14px; background: #fff; border-radius: 14px; padding: 10px 12px 8px; box-shadow: 0 1px 3px rgba(60, 50, 20, .1); }
 .m-tarjeta h3 { margin: 0 0 4px; font-size: 15px; font-weight: 700; color: var(--m-tinta); }
@@ -46,6 +52,10 @@
 .m-fila > a:first-child { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 36px; padding: 3px 0; line-height: 1.25; }
 .m-fila[data-actual] > a:first-child { font-weight: 600; }
 .m-fila-icono { flex: none; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: var(--m-fondo); color: var(--m-tinta); font-size: 13px; font-weight: 700; letter-spacing: -.4px; }
+.m-fila[data-falta] { --m-fondo: var(--c360-linea); color: var(--c360-tinta-suave); }
+.m-fila[data-falta] .m-fila-icono { background: none; }
+.m-fila[data-falta] .m-fila-icono::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #b5bfb9; }
+.m-en-gris { margin: 0 6px; font-size: 14px; color: var(--c360-tinta-suave); }
 .m-marco .m-forma { flex: none; padding: 6px; border-radius: 6px; font-size: 13px; color: var(--c360-tinta-suave); text-decoration: underline; text-underline-offset: 2px; }
 .m-marco .m-forma:hover { color: var(--m-tinta); }
 .m-marco .m-estrella { flex: none; display: grid; place-items: center; width: 32px; min-height: 32px; padding: 0; color: var(--c360-tinta-suave); opacity: 0; }
@@ -117,6 +127,8 @@ img.m-ficha { object-fit: contain; background: #fff; }
 
 /* Lo que la pantalla repetía de su sitio (las pestañas de Renta, en renta.css). */
 .m-marco[data-exacta] :is(.s-migas, .s-impuestos-migas) { display: none; }
+/* Las pestañas de Laboral son del marco de antes: aquí ya están las vecinas y el panel. */
+.m-marco .cx .lab-pestanas { display: none; }
 
 /* Nexo al lado: el botón junto a la empresa y su columna a la derecha de la pantalla. */
 .m-marco .m-nexo { flex: none; display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border: 1px solid var(--c360-borde); border-radius: 12px; font-weight: 600; color: var(--c360-marca); }
@@ -181,6 +193,8 @@ img.m-ficha { object-fit: contain; background: #fff; }
 .m-marco[data-movil] .m-nexo-lado { width: 100vw; border: 0; }
 .m-marco[data-movil] .m-nexo { min-width: 44px; min-height: 44px; justify-content: center; }
 .m-marco[data-movil] .m-panel-cabeza { position: sticky; top: -14px; z-index: 1; margin: -14px -14px 10px; padding: 12px 14px; background: var(--m-crema); }
+.m-marco[data-movil] .m-apartados { margin: 0 -14px 12px; padding: 2px 14px; }
+.m-marco[data-movil] .m-apartados button { min-height: 44px; font-size: 15px; }
 .m-marco[data-movil] .m-panel-de { order: 9; flex: 1 1 100%; }
 .m-marco[data-movil] .m-fila > a:first-child { min-height: 44px; font-size: 16px; }
 .m-marco[data-movil] :is(.m-estrella, .m-forma, .m-suave) { min-height: 44px; min-width: 40px; display: inline-flex; align-items: center; justify-content: center; }

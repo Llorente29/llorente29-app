@@ -1,16 +1,16 @@
 // src/modules/conta/menu/menuLaboral.ts
 //
-// ASP1 (27/12, maqueta aprobada) · El menú de Laboral, propio de Sumied: apartados en una línea y, debajo, los grupos en
-// columnas. Aquí están TODAS las funciones, hechas o no: la que lleva `pantalla` abre su pantalla; la que no, sale en gris
-// y dice «Todavía no» (laboral/llega/:que). De aquí salen también las tarjetas del área «Laboral» (panel, favoritas,
-// «Buscar todo»). Para hacer una función: se le pone su `pantalla`. Los `id` de las pantallas no se cambian.
+// ASP1 (27/12) · Lo que hay en Laboral: apartados y, dentro, grupos, con la agrupación que aprobó Julio. Aquí están TODAS las
+// funciones, hechas o no: la que lleva `pantalla` abre su pantalla; la que no, sale en gris y dice «Todavía no»
+// (laboral/llega/:que). Se pinta con el menú de todos (MarcoMenu.tsx): cada grupo es una tarjeta del panel, y sus pantallas,
+// las vecinas de arriba. Para hacer una función: se le pone su `pantalla`. Los `id` de las pantallas no se cambian.
 
 import {
   AlarmClock, ArrowLeftRight, Banknote, CalendarClock, CalendarRange, Clock, Copy, DoorOpen, FileClock, GraduationCap, Hand,
   History, Hourglass, MapPin, NotebookPen, Radio, SearchCheck, Smartphone, Tablet, TreePalm, UserPlus, Users, UsersRound,
 } from 'lucide-react'
 import { CONTA } from '@/config/navegacion'
-import type { Pantalla, TipoTarjeta } from './datosMenu'
+import type { Pantalla, Tarjeta, TipoTarjeta } from './datosMenu'
 
 export interface FuncionLaboral {
   nombre: string
@@ -21,22 +21,23 @@ export interface FuncionLaboral {
   /** Lo que se dice en «Todavía no», si hay algo más que decir. */
   nota?: string
 }
-export interface GrupoLaboral { titulo: string; funciones: readonly FuncionLaboral[] }
-export interface ApartadoLaboral { id: string; nombre: string; tipo: TipoTarjeta; grupos: readonly GrupoLaboral[] }
+export interface GrupoLaboral { titulo: string; tipo: TipoTarjeta; funciones: readonly FuncionLaboral[] }
+export interface ApartadoLaboral { nombre: string; grupos: readonly GrupoLaboral[] }
 
 const slug = (texto: string): string => texto.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')
 type SinHacer = string | { nombre: string; llega?: string; nota?: string }
 type Entrada = SinHacer | { pantalla: Pantalla; corto?: string }
-/** Un grupo: las pantallas, con su nombre (o uno más corto para la banda); lo que falta, por su nombre. */
-function grupo(apartado: string, titulo: string, entradas: readonly Entrada[]): GrupoLaboral {
-  return { titulo, funciones: entradas.map((x): FuncionLaboral => {
+/** Un grupo: las pantallas, con su nombre (o uno más corto para su tarjeta); lo que falta, por su nombre. */
+function grupo(apartado: string, titulo: string, tipo: TipoTarjeta, entradas: readonly Entrada[]): GrupoLaboral {
+  return { titulo, tipo, funciones: entradas.map((x): FuncionLaboral => {
     if (typeof x !== 'string' && 'pantalla' in x) return { nombre: x.corto ?? x.pantalla.nombre, pantalla: x.pantalla }
     const f = typeof x === 'string' ? { nombre: x } : x
     return { ...f, llega: f.llega ?? slug(`${apartado} ${titulo} ${f.nombre}`) }
   }) }
 }
-function apartado(nombre: string, tipo: TipoTarjeta, grupos: readonly (readonly [string, readonly Entrada[]])[]): ApartadoLaboral {
-  return { id: slug(nombre), nombre, tipo, grupos: grupos.map(([titulo, xs]) => grupo(nombre, titulo, xs)) }
+/** `tipo`: el color de sus tarjetas; un grupo que es de otra cosa dice el suyo. */
+function apartado(nombre: string, tipo: TipoTarjeta, grupos: readonly (readonly [string, readonly Entrada[], TipoTarjeta?])[]): ApartadoLaboral {
+  return { nombre, grupos: grupos.map(([titulo, xs, suyo]) => grupo(nombre, titulo, suyo ?? tipo, xs)) }
 }
 
 export const MENU_LABORAL: readonly ApartadoLaboral[] = [
@@ -55,42 +56,42 @@ export const MENU_LABORAL: readonly ApartadoLaboral[] = [
       { nombre: 'Ficha de empresa', nota: 'Los datos laborales de la empresa abierta están hoy en «Trabajadores».' },
       'Todas las empresas', 'Calendario de empresa',
       { pantalla: { id: 'centros', nombre: 'Centros de trabajo', icono: MapPin, ruta: 'laboral/centros', segun: true } },
-    ]],
+    ], 'configurar'],
     ['Convenios y categorías', [
       { nombre: 'Convenios', llega: 'contrato', nota: 'El convenio de cada empresa y el contrato de cada persona, para que el registro de jornada y las nóminas sepan qué le toca.' },
       'Categorías', 'Lista de categorías',
-    ]],
+    ], 'configurar'],
     ['Profesionales', ['Fichas de profesionales', 'Lista de profesionales']],
-    ['Tablas de cálculo', ['Conceptos de nómina', 'Fórmulas', 'Tipos de cotización', 'Mejoras por baja', 'Puestos', 'Calendarios', 'Cláusulas']],
+    ['Tablas de cálculo', ['Conceptos de nómina', 'Fórmulas', 'Tipos de cotización', 'Mejoras por baja', 'Puestos', 'Calendarios', 'Cláusulas'], 'configurar'],
     ['Consulta', ['Agenda', 'Normativa']],
     ['Portal y formación', [
       { pantalla: { id: 'portal', nombre: 'Portal del empleado', icono: Smartphone, ruta: 'laboral/portal', segun: true } },
       { pantalla: { id: 'formacion', nombre: 'Formación', icono: GraduationCap, ruta: 'laboral/formacion', segun: true } },
-    ]],
+    ], 'trabajar'],
   ]),
   apartado('Nóminas', 'trabajar', [
     ['Nómina del mes', [
-      { corto: 'Abrir una nómina', pantalla: { id: 'nominas', nombre: 'Nóminas', icono: Banknote, ruta: 'laboral/nominas', segun: true } },
+      { corto: 'Abrir una nómina', pantalla: { id: 'nominas', nombre: 'Nóminas', icono: Banknote, ruta: 'laboral/nominas', segun: true, dentro: ['laboral/nominas-pdf'] } },
       { nombre: 'Calcular todas', llega: 'nominasSumied', nota: 'Sumied ya calcula las nóminas de cada mes, de prueba: están en «Abrir una nómina». Las que se pagan y se presentan las sigue haciendo la gestoría.' },
       'Sacar los recibos', 'Cómo va el mes', 'Resumen del mes', 'De un trabajador',
     ]],
     ['Pagas extra', ['Abrir una paga', 'Calcular todas', 'Sacar los recibos', 'Cómo van las pagas', 'Resumen de pagas', 'De un trabajador']],
     ['Atrasos', ['Calcularlos solos', 'Ponerlos a mano', 'Sacar los recibos', 'Lista de atrasos', 'De un trabajador']],
-    ['Tras un despido', ['Salarios de tramitación']],
-    ['Pagar', ['Remesa del mes', 'Remesa a mano']],
-    ['Totales', ['Del año', 'Con detalle', 'A medida']],
+    ['Tras un despido', ['Salarios de tramitación'], 'revisar'],
+    ['Pagar', ['Remesa del mes', 'Remesa a mano'], 'dinero'],
+    ['Totales', ['Del año', 'Con detalle', 'A medida'], 'consultar'],
   ]),
-  apartado('Variables y ausencias', 'revisar', [
+  apartado('Variables y ausencias', 'trabajar', [
     ['Variables de nómina', ['De un trabajador', 'De la empresa', 'Por concepto', 'Lista']],
     ['Ausencias', [
       { pantalla: { id: 'ausencias', nombre: 'Vacaciones', icono: TreePalm, ruta: 'laboral/solicitudes', segun: true } },
       'Anotar', 'Resumen',
     ]],
-    ['Bajas médicas', ['Bajas y altas', 'Partes', 'Avisos (FIE)', 'Resumen']],
-    ['ERTE y ERE', ['Abrir expediente', 'Modificarlo', 'Exoneraciones', 'Comunicar en XML', 'Lista']],
-    ['Embargos', ['Abrir', 'Organismos', 'Pagos', 'Estado']],
-    ['Huelgas', ['Convocatorias', 'Lista']],
-    ['Anticipos', ['Abrir']],
+    ['Bajas médicas', ['Bajas y altas', 'Partes', 'Avisos (FIE)', 'Resumen'], 'revisar'],
+    ['ERTE y ERE', ['Abrir expediente', 'Modificarlo', 'Exoneraciones', 'Comunicar en XML', 'Lista'], 'configurar'],
+    ['Embargos', ['Abrir', 'Organismos', 'Pagos', 'Estado'], 'dinero'],
+    ['Huelgas', ['Convocatorias', 'Lista'], 'consultar'],
+    ['Anticipos', ['Abrir'], 'dinero'],
   ]),
   apartado('Jornada', 'trabajar', [
     ['Horas', [
@@ -111,13 +112,13 @@ export const MENU_LABORAL: readonly ApartadoLaboral[] = [
     ['Hojas de firma', [
       { pantalla: { id: 'registro', nombre: 'Registro', icono: NotebookPen, ruta: 'laboral/registro-jornada', segun: true } },
       'Hojas del mes', 'Modelos de hoja', 'Lista de horas',
-    ]],
+    ], 'consultar'],
     ['Reloj de fichar', [
       { pantalla: { id: 'kiosko', nombre: 'Fichar en una tablet', icono: Tablet, ruta: 'laboral/kiosko', segun: true } },
       { pantalla: { id: 'recordatorios', nombre: 'Recordatorios de fichaje', icono: AlarmClock, ruta: 'laboral/recordatorios-fichaje', segun: true } },
       'Traer los fichajes', 'Quién ficha', 'Formato del fichero',
-    ]],
-    ['Ajustes', ['Reglas de jornada']],
+    ], 'configurar'],
+    ['Ajustes', ['Reglas de jornada'], 'configurar'],
   ]),
   apartado('Seguros sociales', 'dinero', [
     ['Liquidación del mes', [
@@ -125,18 +126,18 @@ export const MENU_LABORAL: readonly ApartadoLaboral[] = [
       'Confirmar', 'Cuenta de cargo', 'Recibo (RLC)', 'Relación (RNT)',
     ]],
     ['Fuera de plazo o aparte', ['Atrasos', 'Salarios de tramitación', 'Otras liquidaciones']],
-    ['Personas', ['Altas y bajas en bloque', 'Días de prácticas', 'Planes de pensiones']],
-    ['Ficheros', ['Abrir SILTRA', 'Control de envíos', 'Corregir un fichero', 'Corregir un CRA']],
+    ['Personas', ['Altas y bajas en bloque', 'Días de prácticas', 'Planes de pensiones'], 'consultar'],
+    ['Ficheros', ['Abrir SILTRA', 'Control de envíos', 'Corregir un fichero', 'Corregir un CRA'], 'configurar'],
   ]),
-  apartado('Trámites', 'configurar', [
+  apartado('Trámites', 'trabajar', [
     ['Contratos', [
       { nombre: 'Comunicar al SEPE', llega: 'sepe', nota: 'Las comunicaciones al SEPE (contratos y altas) desde la ficha de cada persona.' },
       'Formación bonificada',
     ]],
     ['Fijos discontinuos', ['Llamamientos', 'Periodos trabajados']],
-    ['Borradores del mes', ['Liquidación (DCL)', 'Relación (RNT)']],
-    ['Borradores de atrasos', ['Liquidación (DCL)', 'Relación (RNT)']],
-    ['Liquidación complementaria', ['Anotar', 'Lista']],
+    ['Borradores del mes', ['Liquidación (DCL)', 'Relación (RNT)'], 'consultar'],
+    ['Borradores de atrasos', ['Liquidación (DCL)', 'Relación (RNT)'], 'consultar'],
+    ['Liquidación complementaria', ['Anotar', 'Lista'], 'dinero'],
     ['Prácticas', ['Comunicar los días']],
   ]),
   apartado('IRPF', 'impuestos', [
@@ -155,9 +156,9 @@ export const MENU_LABORAL: readonly ApartadoLaboral[] = [
       // LAB1 · El importador del historial de Cegid (tanda 1: solo las cabeceras).
       { corto: 'Historial', pantalla: { id: 'laboralImportar', nombre: 'Importar historial', icono: History, ruta: 'laboral/importar-historial', segun: true } },
       'Trabajadores', 'Nóminas, totales', 'Nóminas, conceptos', 'Leer ficheros',
-    ]],
-    ['Enviar', ['Certificados en bloque', 'Estado en Contrat@', 'Envío de datos']],
-    ['Revisar y corregir', ['Comprobar los NIF', 'Cambiar códigos', 'Borrar datos', 'Permisos y seguridad']],
+    ], 'trabajar'],
+    ['Enviar', ['Certificados en bloque', 'Estado en Contrat@', 'Envío de datos'], 'trabajar'],
+    ['Revisar y corregir', ['Comprobar los NIF', 'Cambiar códigos', 'Borrar datos', 'Permisos y seguridad'], 'revisar'],
     ['Ajustes', ['Ajustes de Laboral']],
   ]),
 ]
@@ -169,27 +170,9 @@ const TODAS = MENU_LABORAL.flatMap((a) => a.grupos.flatMap((g) => g.funciones.ma
 /** La función sin hacer de `laboral/llega/:que`. */
 export const funcionQueLlega = (que: string) => TODAS.find((x) => x.funcion.llega === que)
 
-/** Las tarjetas del área: un apartado por tarjeta, con las pantallas que ya existen. */
-export const TARJETAS_LABORAL = MENU_LABORAL.flatMap((a) => {
-  const pantallas = a.grupos.flatMap((g) => g.funciones.flatMap((f) => (f.pantalla ? [f.pantalla] : [])))
-  return pantallas.length ? [{ titulo: a.nombre, tipo: a.tipo, pantallas }] : []
-})
-/** Lo que aún no está, con su grupo para distinguir las que se llaman igual. */
-export const FALTAN_LABORAL: readonly string[] = TODAS.filter((x) => !x.funcion.pantalla).map((x) => `${x.apartado.nombre} › ${x.grupo.titulo} › ${x.funcion.nombre}`)
-
-/** En qué apartado cae lo que se mira: la función sin hacer de la dirección, o la pantalla abierta. */
-export function apartadoDe(camino: string, pantallaId: string | null | undefined): string | null {
-  const llega = camino.startsWith(`${CONTA.rutas.laboral}/llega/`) ? camino.slice(`${CONTA.rutas.laboral}/llega/`.length) : null
-  const x = llega !== null ? funcionQueLlega(llega) : TODAS.find((t) => t.funcion.pantalla && t.funcion.pantalla.id === pantallaId)
-  return x?.apartado.id ?? null
-}
-
-/**
- * La pantalla del menú que de verdad se está mirando. `actual` es la más cercana por dirección: bajo «laboral» cae todo lo
- * que no tiene la suya, así que solo vale si la dirección es la suya o es la ficha de un trabajador.
- */
-export function pantallaMirada(camino: string, actual: Pantalla | null): string | null {
-  if (camino === `${CONTA.rutas.laboral}/nominas-pdf`) return 'nominas'
-  if (!actual) return null
-  return camino === actual.ruta.split('?')[0] || camino.startsWith(`${CONTA.rutas.laboral}/persona/`) ? actual.id : null
-}
+/** Las tarjetas del área: una por grupo, en su apartado, con las pantallas que ya existen y, en gris, lo que falta. */
+export const TARJETAS_LABORAL: readonly Tarjeta[] = MENU_LABORAL.flatMap((a) => a.grupos.map((g) => ({
+  titulo: g.titulo, tipo: g.tipo, apartado: a.nombre,
+  pantallas: g.funciones.flatMap((f) => (f.pantalla ? [f.nombre === f.pantalla.nombre ? f.pantalla : { ...f.pantalla, corto: f.nombre }] : [])),
+  sinHacer: g.funciones.filter((f) => !f.pantalla).map((f) => ({ nombre: f.nombre, ruta: rutaDeFuncion(f) })),
+})))
