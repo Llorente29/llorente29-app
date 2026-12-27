@@ -24,6 +24,9 @@ test('inicio de Renta: el plan, confirmar un cliente potencial y lo que toca con
   await expect(plan).toContainText('Sumied todavía no trae solo los datos fiscales.')
   await page.screenshot({ path: `docs/conta/capturas/renta/inicio-${info.project.name}.png`, fullPage: true })
   await irPorElMenu(page, 'clientes', 'rentaClientes')
+  // El menú abre la campaña de este año: la de 2025, con su selector.
+  await page.getByRole('combobox', { name: 'Ejercicio' }).selectOption('2025')
+  await expect(page).toHaveURL(/ano=2025/)
 
   // Potencial, con su porqué; se confirma, se deshace y se vuelve a confirmar.
   const busca = page.getByRole('searchbox', { name: 'Buscar cliente de Renta' })
