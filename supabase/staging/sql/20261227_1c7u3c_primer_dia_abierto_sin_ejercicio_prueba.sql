@@ -33,13 +33,14 @@ end $$;
 do $$
 declare a uuid := 'c01a0000-0000-4000-8000-00000000000a'; emp uuid; ej uuid; ej2 uuid; d date; x date; y date; n int := 0; t0 timestamptz; ms numeric;
 begin
-  select id into emp from public.company where account_id = a limit 1;
-  if emp is null then raise exception 'PRUEBA TIEMPOS · 1: la cuenta A inventada no tiene empresa.'; end if;
+  -- Empresa propia, sin ejercicios (la de las semillas ya trae su 2025 y su 2026).
+  insert into public.company (account_id, legal_name, tax_id, tax_id_type, entity_kind, setup_step, setup_completed_at)
+    values (a, 'Prueba TIEMPOS 1c7u3c', 'B00000000', 'nif_es', 'company', 'hecho', now()) returning id into emp;
   -- Ejercicio abierto que empieza a mitad de mes y llega hasta final de 2026, y otro, cerrado, antes.
-  insert into public.fiscal_year (account_id, company_id, code, starts_on, ends_on, status, imported_until)
-    values (a, emp, 'P2026', '2026-03-15', '2026-12-31', 'open', '2026-04-10') returning id into ej;
+  insert into public.fiscal_year (account_id, company_id, code, starts_on, ends_on, status, imported_until, origin, origin_program)
+    values (a, emp, 'P2026', '2026-03-15', '2026-12-31', 'open', '2026-04-10', 'mixed', 'diez') returning id into ej;
   insert into public.fiscal_year (account_id, company_id, code, starts_on, ends_on, status)
-    values (a, emp, 'P2025', '2025-01-01', '2026-03-14', 'closed') returning id into ej2;
+    values (a, emp, 'P2025', '2025-03-15', '2026-03-14', 'closed') returning id into ej2;
   -- Meses cerrados sueltos (por impuesto presentado y por migración).
   insert into public.fiscal_period_lock (account_id, company_id, fiscal_year_id, month, kind)
     values (a, emp, ej, '2026-05-01', 'tax_filed'), (a, emp, ej, '2026-06-01', 'migrated'), (a, emp, ej, '2026-09-01', 'tax_filed');
