@@ -149,6 +149,11 @@ describe('el desempleo sale del contrato', () => {
     expect(tipo('402', ficha({ discapacidad: '33 %' }))).toEqual([155, 550])
     expect(tipo('402', ficha({ discapacidad: '32,9' }))).toEqual([160, 670])
   })
+  it('un contrato que cambió a mitad del mes no se calcula, y dice desde cuándo', () => {
+    const r = uno({ ...ENTRADA, contrato: { ...ENTRADA.contrato!, clave: '189', clave_desde: '2026-04-15' } })
+    expect(r.calculado).toBe(false)
+    expect(r.motivos).toEqual(['Su contrato cambió el 15/04/2026: este mes cotiza en dos tramos y aún no se calcula.'])
+  })
   it('circunstancias de la producción es un temporal normal', () => expect(tipo('402', con({ colectivo: '967' }))).toEqual([160, 670]))
 })
 
