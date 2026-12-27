@@ -1,0 +1,7 @@
+# LAB9a · Laboral · los vencimientos de contratos (solo la base). Rama claude/project-thread-89lti0 (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. Spec: /mnt/project-files/laboral/ALT_LAB9_especificacion.md.
+#
+#   1500  AÑADE la tabla lab_vencimiento_visto, las funciones lab_vencimientos (solo lee) y lab_vencimiento_marcar, dos reglas en
+#         lab_regla (sin contrastar) y su clasificación en la puerta (Laboral). No toca contratos, fichas, usuarios ni cuotas.
+supabase/migrations/20261227T1500_fv_lab9a_vencimientos.sql
+cuenta: scripts/conta/produccion/cuentas/lab9a-vencimientos.sql
