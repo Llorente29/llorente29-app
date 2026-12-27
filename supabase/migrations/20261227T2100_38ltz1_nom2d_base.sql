@@ -1,32 +1,41 @@
 -- NOM2d (base) · LABORAL · lo que le faltaba a la pantalla de nóminas: que una persona confirme el sueldo y la retención, y leer el mes anterior.
--- cambia: _nom_personas, _nom_motor y nom_mes_ver · prueba: supabase/staging/sql/20261227_38ltz1_nom2d_prueba.sql
+-- cambia: _nom_personas · prueba: supabase/staging/sql/20261227_38ltz1_nom2d_prueba.sql
+-- cambia: _nom_motor · prueba: supabase/staging/sql/20261227_38ltz1_nom2d_prueba.sql
+-- cambia: nom_mes_ver · prueba: supabase/staging/sql/20261227_38ltz1_nom2d_prueba.sql
 --
---   · Añade lab_retencion_confirmada y tres funciones (nom_confirmar_ver, nom_confirmar, _nom_mes_anterior).
---   · Reemplaza tres funciones de NOM2c, sin cambiar su firma. _nom_personas trae además la retención confirmada; nom_mes_ver, el mes anterior.
+--   · Añade lab_retencion_confirmada y cuatro funciones (nom_confirmar_ver, nom_confirmar, _nom_sueldo_trozos, _nom_mes_anterior).
+--   · Reemplaza tres funciones, sin cambiar su firma: _nom_personas (la de LAB9b) trae además la retención confirmada; nom_mes_ver (NOM2c), el mes anterior;
+--     _nom_motor, la versión.
 --   · Desde aquí, sin la retención confirmada por una persona la nómina no se calcula (_shared/nomina/mes.ts, versión nom2d-1).
---   · Confirmar el sueldo escribe en lab_persona_concepto como lo hace la ficha: lo de antes se cierra, no se pisa, y queda en lab_cambio.
+--   · Confirmar el sueldo escribe en lab_persona_concepto como lo hace la ficha: lo de antes se cierra y queda en lab_cambio. No se toca si ese mes o uno posterior ya está revisado.
 --   · Sigue siendo de prueba: nada sale hacia la contabilidad, el portal, los modelos ni las cuotas. Folvy, igual: solo cuentas con marca.
 -- Vuelta atrás: supabase/vuelta-atras/20261227T2100_38ltz1_nom2d_base.down.sql
 set local lock_timeout = '10s';
 do $$ begin
-  if to_regclass('public.nom_mes') is null or to_regprocedure('public.nom_mes_ver(uuid,integer,integer)') is null then
-    raise exception 'NOM2d necesita antes NOM2c.';
+  if to_regclass('public.nom_mes') is null
+     or not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'lab_contrato' and column_name = 'clave_desde') then
+    raise exception 'NOM2d necesita antes NOM2c y LAB9b.';
   end if;
 end $$;
+select public._respaldar_funcion('public._nom_personas(uuid,uuid,int,int,uuid[])', '20261227T2100_38ltz1_nom2d_base');
+select public._respaldar_funcion('public._nom_motor()', '20261227T2100_38ltz1_nom2d_base');
+select public._respaldar_funcion('public.nom_mes_ver(uuid,int,int)', '20261227T2100_38ltz1_nom2d_base');
 
 create table if not exists public.lab_retencion_confirmada (
   id             uuid primary key default gen_random_uuid(),
   account_id     uuid not null references public.accounts(id) on delete cascade,
   company_id     uuid not null references public.company(id) on delete cascade,
   employee_id    uuid not null references public.employees(id) on delete cascade,
+  contrato_id    uuid not null references public.lab_contrato(id) on delete cascade,
   desde          date not null check (extract(day from desde) = 1),
   pct            numeric not null check (pct >= 0 and pct <= 100),
   cegid_visto    numeric,
   pedida_visto   numeric,
   confirmado_por uuid,
   confirmado_at  timestamptz not null default now(),
-  unique (company_id, employee_id, desde)
+  unique (company_id, contrato_id, desde)
 );
+create index if not exists lab_retencion_confirmada_contrato on public.lab_retencion_confirmada (contrato_id);
 create index if not exists lab_retencion_confirmada_persona on public.lab_retencion_confirmada (employee_id, desde);
 comment on table public.lab_retencion_confirmada is 'NOM2d (27/12/2026). El porcentaje de retención que ha confirmado una persona del despacho, desde qué mes, y lo que tenía delante (última de Cegid y lo pedido). Se escribe con nom_confirmar y solo se lee desde el servidor y las funciones.';
 alter table public.lab_retencion_confirmada enable row level security;
@@ -70,7 +79,12 @@ language sql stable set search_path = public as $$
                          'baja', case when (s.g ->> 'end_date')::date <= f.ult then s.g -> 'end_date' end, 'baja_sin_fecha', not (s.g ->> 'active')::boolean and s.g ->> 'end_date' is null,
                          'en_otra_empresa', exists (select 1 from en_otras o where o.doc = upper(regexp_replace(s.g ->> 'dni', '[^0-9A-Za-z]', '', 'g'))))
                   from fechas f left join public.lab_persona p on p.employee_id = s.persona),
-      'contrato', case when s.contrato is not null then jsonb_build_object('numero', s.k -> 'numero', 'clave', s.k -> 'clave', 'fecha_alta', s.k -> 'fecha_alta', 'fecha_fin_prevista', s.k -> 'fecha_fin_prevista',
+      'contrato', case when s.contrato is not null then
+                    -- LAB9b: si se transformó después de este mes, aquí va la clave que tenía; si fue a mitad de mes, se dice.
+                    (select case when (s.k ->> 'clave_desde')::date > f.pri and (s.k ->> 'clave_desde')::date <= f.ult
+                                 then jsonb_build_object('clave_desde', s.k -> 'clave_desde') else '{}'::jsonb end
+                            || jsonb_build_object('clave', case when (s.k ->> 'clave_desde')::date > f.ult then s.k -> 'clave_anterior' else s.k -> 'clave' end) from fechas f)
+                    || jsonb_build_object('numero', s.k -> 'numero', 'fecha_alta', s.k -> 'fecha_alta', 'fecha_fin_prevista', s.k -> 'fecha_fin_prevista',
                     'fecha_baja', s.k -> 'fecha_baja', 'antiguedad_reconocida', s.k -> 'antiguedad_reconocida', 'antiguedad_solo_trabajado', s.k -> 'antiguedad_solo_trabajado') end,
       'condiciones', (select coalesce(jsonb_agg(jsonb_build_object('vigente_desde', c.vigente_desde, 'vigente_hasta', c.vigente_hasta, 'grupo_cotizacion', c.grupo_cotizacion, 'jornada', c.jornada,
                         'coef_parcial', c.coef_parcial::text, 'horas_semana', c.horas_semana::text, 'pagas_anuales', c.pagas_anuales, 'pagas_prorrateadas', c.pagas_prorrateadas,
@@ -90,10 +104,10 @@ language sql stable set search_path = public as $$
                              where x.company_id = p_company and x.cuenta_cotizacion = s.cuenta and x.desde <= f.ult order by x.version, x.desde desc) a),
       -- Hasta que se calcule la retención (NOM3): la última de Cegid o la que ha pedido la persona, la mayor. El mínimo y el máximo son los que pone su contrato.
       'retencion', (select jsonb_build_object('cegid', p.irpf_cegid_pct::text, 'pedida', m.tipo_voluntario_pct::text, 'minimo', s.irpf_min, 'maximo', s.irpf_max,
-                      -- NOM2d: lo que ha confirmado una persona, si es de este año y lo que miró (Cegid y lo pedido) sigue igual. Si no, hay que confirmarlo otra vez.
-                      'confirmada', (select r.pct::text from public.lab_retencion_confirmada r, fechas f
-                                      where r.employee_id = s.persona and r.company_id = p_company and r.desde <= f.ult and r.desde >= make_date(p_anio, 1, 1)
-                                        and r.cegid_visto is not distinct from p.irpf_cegid_pct and r.pedida_visto is not distinct from m.tipo_voluntario_pct
+                      -- NOM2d: lo último que ha confirmado una persona para este contrato este año, y solo si lo que miró (Cegid y lo pedido) sigue igual.
+                      'confirmada', (select case when r.cegid_visto is not distinct from p.irpf_cegid_pct and r.pedida_visto is not distinct from m.tipo_voluntario_pct then r.pct::text end
+                                       from public.lab_retencion_confirmada r, fechas f
+                                      where r.contrato_id = s.contrato and r.company_id = p_company and r.desde <= f.ult and r.desde >= make_date(p_anio, 1, 1)
                                       order by r.desde desc limit 1))
                       from (select 1) uno left join public.lab_persona p on p.employee_id = s.persona
                       left join lateral (select x.tipo_voluntario_pct from public.lab_modelo_145 x, fechas f where x.employee_id = s.persona and x.efecto_desde <= f.ult order by x.efecto_desde desc, x.created_at desc limit 1) m on true),
@@ -152,7 +166,35 @@ begin
 end $$;
 
 -- ── Confirmar antes de calcular ──
--- Lo que hay que mirar de cada contrato del mes: sus conceptos de sueldo, su retención y la actividad de su cuenta. Pide Laboral, ver, en esa empresa.
+-- El sueldo de un contrato entre dos días, trozo a trozo: cada fila que toca esos días, partida donde cambia la jornada o las pagas, que es donde puede cambiar lo que cobra.
+-- toca: la fila no vale tal como está (copiada de Cegid, sin contrato o pactada antes de ese cambio) y al confirmarla se vuelve a escribir.
+create or replace function public._nom_sueldo_trozos(p_employee uuid, p_contrato uuid, p_solo boolean, p_desde date, p_hasta date)
+returns table (id uuid, codigo text, nombre text, importe numeric, periodicidad text, origen text, copiado boolean, desde date, hasta date, toca boolean)
+language sql stable set search_path = public as $$
+  with cambios as (
+    select c.vigente_desde as dia from (
+      select x.vigente_desde, row(x.jornada, x.coef_parcial, x.pagas_anuales, x.pagas_prorrateadas) is distinct from
+             lag(row(x.jornada, x.coef_parcial, x.pagas_anuales, x.pagas_prorrateadas)) over (order by x.vigente_desde) as cambia,
+             row_number() over (order by x.vigente_desde) as n
+        from public.lab_contrato_condicion x where x.contrato_id = p_contrato and x.vigente_desde <= p_hasta) c
+     where c.cambia and c.n > 1
+  ), filas as (
+    select y.*, greatest(y.vigente_desde, p_desde) as ini, least(coalesce(y.vigente_hasta, p_hasta), p_hasta) as fin
+      from public.lab_persona_concepto y
+     where y.employee_id = p_employee and y.vigente_desde <= p_hasta and (y.vigente_hasta is null or y.vigente_hasta >= p_desde)
+       and (y.contrato_id = p_contrato or (y.contrato_id is null and p_solo))
+  ), cortes as (
+    select f.id, f.ini as dia from filas f union select f.id, c.dia from filas f join cambios c on c.dia > f.ini and c.dia <= f.fin
+  )
+  select f.id, f.concepto_codigo, f.concepto_nombre, f.importe, f.periodicidad, f.origen, f.origen = 'pactado' and f.lote_id is not null, k.dia,
+         coalesce((lead(k.dia) over (partition by f.id order by k.dia)) - 1, f.fin),
+         (f.origen = 'pactado' and (f.lote_id is not null or exists (select 1 from cambios c where c.dia > f.vigente_desde))) or f.contrato_id is null
+    from filas f join cortes k on k.id = f.id
+   order by f.concepto_codigo, k.dia, f.id
+$$;
+
+-- Lo que hay que mirar de cada contrato del mes: su sueldo, su retención y la actividad de su cuenta. Pide Laboral, ver, en esa empresa.
+--   falta_base: no hay sueldo base desde el primer día que le toca.
 create or replace function public.nom_confirmar_ver(p_company uuid, p_anio int, p_mes int) returns jsonb
 language plpgsql stable security definer set search_path = public set jit = off as $$
 declare v_acc uuid := (select c.account_id from public.company c where c.id = p_company); v_pri date; v_ult date; v jsonb;
@@ -160,16 +202,16 @@ begin
   if v_acc is null or not public._nom_puede(v_acc, p_company, 1) then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
   if p_anio is null or p_anio not between 2023 and 2100 or p_mes is null or p_mes not between 1 and 12 then raise exception 'MES_NO_VALIDO' using errcode = '22023'; end if;
   v_pri := make_date(p_anio, p_mes, 1); v_ult := (v_pri + interval '1 month - 1 day')::date;
-  with p as (select * from public._nom_personas(v_acc, p_company, p_anio, p_mes)),
+  with p as (select x.*, greatest(v_pri, (x.entrada -> 'contrato' ->> 'fecha_alta')::date) as ini, count(*) over (partition by x.employee_id) = 1 as solo
+               from public._nom_personas(v_acc, p_company, p_anio, p_mes) x),
   nombres as (select lower(k.codigo) as codigo, min(k.nombre) as nombre from public._lab_concepto_resolver(v_acc, v_ult) k group by 1)
   select coalesce(jsonb_agg(jsonb_build_object(
       'employee_id', p.employee_id, 'contrato_id', p.contrato_id, 'nombre', p.entrada -> 'ficha' ->> 'nombre', 'contrato', p.entrada -> 'contrato' ->> 'numero',
-      'condicion', p.entrada -> 'condiciones' -> -1, 'retencion', p.entrada -> 'retencion',
-      'conceptos', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'codigo', x.concepto_codigo, 'nombre', coalesce(n.nombre, x.concepto_nombre, x.concepto_codigo), 'importe', x.importe,
-                       'periodicidad', x.periodicidad, 'origen', x.origen, 'copiado', x.origen = 'pactado' and x.lote_id is not null, 'desde', x.vigente_desde) order by x.concepto_codigo, x.id), '[]')
-                      from public.lab_persona_concepto x left join nombres n on n.codigo = lower(x.concepto_codigo)
-                     where x.employee_id = p.employee_id and x.vigente_desde <= p.fecha_conceptos and (x.vigente_hasta is null or x.vigente_hasta >= p.fecha_conceptos)
-                       and (x.contrato_id = p.contrato_id or (x.contrato_id is null and (select count(*) from p q where q.employee_id = p.employee_id) = 1)))
+      'desde', p.ini, 'hasta', p.fecha_conceptos, 'condicion', p.entrada -> 'condiciones' -> -1, 'retencion', p.entrada -> 'retencion',
+      'falta_base', not exists (select 1 from public._nom_sueldo_trozos(p.employee_id, p.contrato_id, p.solo, p.ini, p.fecha_conceptos) t where lower(t.codigo) = 'salario_base' and t.desde = p.ini),
+      'conceptos', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'codigo', t.codigo, 'nombre', coalesce(n.nombre, t.nombre, t.codigo), 'importe', t.importe,
+                       'periodicidad', t.periodicidad, 'origen', t.origen, 'copiado', t.copiado, 'toca', t.toca, 'desde', t.desde, 'hasta', t.hasta) order by t.codigo, t.desde, t.id), '[]')
+                      from public._nom_sueldo_trozos(p.employee_id, p.contrato_id, p.solo, p.ini, p.fecha_conceptos) t left join nombres n on n.codigo = lower(t.codigo))
     ) order by p.entrada -> 'ficha' ->> 'nombre', p.entrada -> 'contrato' ->> 'fecha_alta'), '[]')
     into v from p where p.contrato_id is not null;
   return jsonb_build_object('puede_modificar', public._nom_puede(v_acc, p_company, 2), 'personas', v,
@@ -178,22 +220,33 @@ begin
 end $$;
 comment on function public.nom_confirmar_ver(uuid, int, int) is 'NOM2d (27/12/2026). Lo que hay que confirmar antes de calcular un mes: sueldo y retención de cada contrato y la actividad de cada cuenta.';
 
--- p_personas: [{employee_id, contrato_id, sueldo?: [{id, importe}], retencion?: "14"}].
---   sueldo: TODAS las filas que enseña nom_confirmar_ver, con su importe (igual o cambiado; 0 la quita). Sin id, es el salario base de quien no tiene ninguno.
---   O entra todo o no entra nada. Devuelve {ok:true, confirmadas:n} o {ok:false, faltan:[{employee_id, mensaje}]}.
+-- p_personas: [{employee_id, contrato_id, sueldo?: [{id, desde, importe}], retencion?: "14"}].
+--   sueldo: TODOS los trozos que enseña nom_confirmar_ver, con su importe (igual o cambiado; 0 lo quita). Sin id, es el salario base desde el primer día, para quien no lo tiene.
+--   No se cambia nada si ese mes o uno posterior ya está revisado. O entra todo o no entra nada. {ok:true, confirmadas:n} o {ok:false, faltan:[{employee_id, mensaje}]}.
 create or replace function public.nom_confirmar(p_company uuid, p_anio int, p_mes int, p_personas jsonb) returns jsonb
 language plpgsql security definer set search_path = public set jit = off as $$
 declare
   v_acc uuid := public.nom_puedo_calcular(p_company);
-  v_pri date; v_ult date; v_desde date; v_hasta date; v_faltan jsonb := '[]'; q jsonb; s jsonb; p record; x public.lab_persona_concepto;
-  v_emp uuid; v_con uuid; v_uno boolean; v_imp numeric; v_pct numeric; v_ids uuid[]; v_antes jsonb; v_despues jsonb; v_cegid numeric; v_pedida numeric; n int := 0;
+  v_pri date; v_desde date; v_hasta date; v_faltan jsonb := '[]'; q jsonb; s jsonb; p record; x public.lab_persona_concepto; t record; m public.nom_mes;
+  v_emp uuid; v_con uuid; v_solo boolean; v_imp numeric; v_pct numeric; v_antes jsonb; v_despues jsonb; v_sig date; v_nuevo_base boolean; n int := 0;
+  v_ids uuid[]; v_i uuid; v_cambia boolean; v_mal boolean;
 begin
   if v_acc is null then raise exception 'NO_AUTORIZADO' using errcode = '42501'; end if;
   if p_anio is null or p_anio not between 2023 and 2100 or p_mes is null or p_mes not between 1 and 12 then raise exception 'MES_NO_VALIDO' using errcode = '22023'; end if;
   if jsonb_typeof(p_personas) is distinct from 'array' or jsonb_array_length(p_personas) = 0 then raise exception 'NADA_QUE_CONFIRMAR' using errcode = '22023'; end if;
-  v_pri := make_date(p_anio, p_mes, 1); v_ult := (v_pri + interval '1 month - 1 day')::date;
+  v_pri := make_date(p_anio, p_mes, 1);
+  -- Lo confirmado llega a los meses de después: si alguno ya está mirado, no se toca. «for share»: nadie lo da por revisado mientras tanto.
+  for m in select * from public.nom_mes z where z.company_id = p_company and make_date(z.anio, z.mes, 1) >= v_pri order by z.anio, z.mes for share loop
+    if m.estado <> 'borrador' then
+      return jsonb_build_object('ok', false, 'faltan', jsonb_build_array(jsonb_build_object('mensaje',
+        format('Las nóminas de %s/%s ya están en «%s»: lo confirmado no se puede cambiar.', lpad(m.mes::text, 2, '0'), m.anio, m.estado))));
+    end if;
+  end loop;
+  if (select count(*) <> count(distinct (j.value ->> 'contrato_id')) from jsonb_array_elements(p_personas) j) then
+    return jsonb_build_object('ok', false, 'faltan', jsonb_build_array(jsonb_build_object('mensaje', 'Hay un contrato repetido.')));
+  end if;
   begin
-    for q in select j.value from jsonb_array_elements(p_personas) j loop
+    for q in select j.value from jsonb_array_elements(p_personas) j order by j.value ->> 'employee_id', j.value ->> 'contrato_id' loop
       v_emp := (q ->> 'employee_id')::uuid; v_con := (q ->> 'contrato_id')::uuid;
       -- Dos confirmaciones a la vez de la misma persona van en fila.
       perform 1 from public.employees e where e.id = v_emp and e.company_id = p_company and e.account_id = v_acc for update;
@@ -202,70 +255,84 @@ begin
       if not found then
         v_faltan := v_faltan || jsonb_build_object('employee_id', v_emp, 'mensaje', 'Ese contrato ya no está en este mes. Vuelve a cargar la pantalla.'); continue;
       end if;
-      v_uno := (select count(*) = 1 from public._nom_personas(v_acc, p_company, p_anio, p_mes, array[v_emp]));
+      v_solo := (select count(*) = 1 from public._nom_personas(v_acc, p_company, p_anio, p_mes, array[v_emp]));
       v_hasta := p.fecha_conceptos;
       v_desde := greatest(v_pri, (p.entrada -> 'contrato' ->> 'fecha_alta')::date);
 
       -- ── El sueldo ──
-      if q ? 'sueldo' and jsonb_typeof(q -> 'sueldo') = 'array' then
-        v_ids := array(select y.id from public.lab_persona_concepto y where y.employee_id = v_emp and y.vigente_desde <= v_hasta and (y.vigente_hasta is null or y.vigente_hasta >= v_hasta)
-                          and (y.contrato_id = v_con or (y.contrato_id is null and v_uno)));
-        if exists (select 1 from unnest(v_ids) i where not exists (select 1 from jsonb_array_elements(q -> 'sueldo') j where j.value ->> 'id' = i::text))
-           or exists (select 1 from jsonb_array_elements(q -> 'sueldo') j where j.value ->> 'id' is not null and not (j.value ->> 'id')::uuid = any (v_ids))
-           or (select count(*) from jsonb_array_elements(q -> 'sueldo') j where j.value ->> 'id' is null)
-                > (case when exists (select 1 from public.lab_persona_concepto y where y.id = any (v_ids) and lower(y.concepto_codigo) = 'salario_base') then 0 else 1 end) then
+      if jsonb_typeof(q -> 'sueldo') = 'array' then
+        v_nuevo_base := exists (select 1 from public._nom_sueldo_trozos(v_emp, v_con, v_solo, v_desde, v_hasta) z where lower(z.codigo) = 'salario_base' and z.desde = v_desde);
+        -- Lo que se manda son exactamente los trozos que hay ahora.
+        if exists (select 1 from public._nom_sueldo_trozos(v_emp, v_con, v_solo, v_desde, v_hasta) z
+                    where (select count(*) from jsonb_array_elements(q -> 'sueldo') j where j.value ->> 'id' = z.id::text and j.value ->> 'desde' = z.desde::text) <> 1)
+           or (select count(*) from jsonb_array_elements(q -> 'sueldo') j where j.value ->> 'id' is not null)
+                <> (select count(*) from public._nom_sueldo_trozos(v_emp, v_con, v_solo, v_desde, v_hasta))
+           or (select count(*) from jsonb_array_elements(q -> 'sueldo') j where j.value ->> 'id' is null) > (case when v_nuevo_base then 0 else 1 end) then
           v_faltan := v_faltan || jsonb_build_object('employee_id', v_emp, 'mensaje', 'Su sueldo ha cambiado mientras lo mirabas. Vuelve a cargar la pantalla.'); continue;
         end if;
-        select coalesce(jsonb_agg(jsonb_build_object('codigo', y.concepto_codigo, 'importe', y.importe, 'desde', y.vigente_desde, 'copiado', y.lote_id is not null) order by y.concepto_codigo, y.id), '[]')
-          into v_antes from public.lab_persona_concepto y where y.id = any (v_ids);
+        v_mal := false;
         for s in select j.value from jsonb_array_elements(q -> 'sueldo') j loop
           v_imp := public._lab_num_finito(s ->> 'importe');
-          if v_imp is null or v_imp < 0 or v_imp > 1000000 or v_imp <> round(v_imp, 2) then
-            v_faltan := v_faltan || jsonb_build_object('employee_id', v_emp, 'mensaje', 'El sueldo es un importe en euros, sin negativos y con dos decimales como mucho.'); continue;
-          end if;
-          if s ->> 'id' is null then
-            if v_imp = 0 then continue; end if;
-            insert into public.lab_persona_concepto (account_id, employee_id, contrato_id, concepto_codigo, concepto_nombre, importe, periodicidad, origen, vigente_desde)
-            values (v_acc, v_emp, v_con, 'SALARIO_BASE', 'Salario base', v_imp, 'mes', 'pactado', v_desde);
-            continue;
-          end if;
-          select * into x from public.lab_persona_concepto y where y.id = (s ->> 'id')::uuid;
-          -- Lo que ya estaba pactado por alguien y no cambia, se queda como está, con su fecha.
-          if v_imp = x.importe and x.lote_id is null and x.contrato_id is not null then continue; end if;
+          if v_imp is null or v_imp < 0 or v_imp > 1000000 or v_imp <> round(v_imp, 2) then v_mal := true; end if;
+        end loop;
+        if v_mal then
+          v_faltan := v_faltan || jsonb_build_object('employee_id', v_emp, 'mensaje', 'El sueldo es un importe en euros, sin negativos y con dos decimales como mucho.'); continue;
+        end if;
+        select coalesce(jsonb_agg(jsonb_build_object('codigo', z.codigo, 'importe', z.importe, 'desde', z.desde, 'hasta', z.hasta, 'copiado', z.copiado) order by z.codigo, z.desde, z.id), '[]'),
+               coalesce(array_agg(distinct z.id), '{}')
+          into v_antes, v_ids from public._nom_sueldo_trozos(v_emp, v_con, v_solo, v_desde, v_hasta) z;
+        foreach v_i in array v_ids loop
+          select * into x from public.lab_persona_concepto y where y.id = v_i;
+          -- Lo que ya estaba dicho por alguien, vale y no cambia, se queda como está, con su fecha.
+          select bool_or(z.toca or public._lab_num_finito(j.value ->> 'importe') <> z.importe) into v_cambia
+            from public._nom_sueldo_trozos(v_emp, v_con, v_solo, v_desde, v_hasta) z join jsonb_array_elements(q -> 'sueldo') j on j.value ->> 'id' = z.id::text and j.value ->> 'desde' = z.desde::text
+           where z.id = v_i;
+          continue when not coalesce(v_cambia, false);
           if x.vigente_desde < v_desde then
             update public.lab_persona_concepto set vigente_hasta = v_desde - 1 where id = x.id;
           else
             delete from public.lab_persona_concepto where id = x.id;
           end if;
-          if v_imp > 0 then
-            insert into public.lab_persona_concepto (account_id, employee_id, contrato_id, concepto_codigo, concepto_nombre, importe, periodicidad, origen, vigente_desde, vigente_hasta)
-            values (v_acc, v_emp, v_con, x.concepto_codigo, x.concepto_nombre, v_imp, x.periodicidad, x.origen, greatest(x.vigente_desde, v_desde), x.vigente_hasta);
-          end if;
+          -- Cada trozo, con su importe; el último llega hasta donde llegaba la fila.
+          for t in select (j.value ->> 'desde')::date as dia, public._lab_num_finito(j.value ->> 'importe') as imp,
+                          lead((j.value ->> 'desde')::date) over (order by (j.value ->> 'desde')::date) as sig
+                     from jsonb_array_elements(q -> 'sueldo') j where j.value ->> 'id' = v_i::text loop
+            if t.imp > 0 then
+              insert into public.lab_persona_concepto (account_id, employee_id, contrato_id, concepto_codigo, concepto_nombre, importe, periodicidad, origen, vigente_desde, vigente_hasta)
+              values (v_acc, v_emp, v_con, x.concepto_codigo, x.concepto_nombre, t.imp, x.periodicidad, x.origen, t.dia, coalesce(t.sig - 1, x.vigente_hasta));
+            end if;
+          end loop;
         end loop;
-        select coalesce(jsonb_agg(jsonb_build_object('codigo', y.concepto_codigo, 'importe', y.importe, 'desde', y.vigente_desde, 'copiado', y.lote_id is not null) order by y.concepto_codigo, y.id), '[]')
-          into v_despues from public.lab_persona_concepto y where y.employee_id = v_emp and y.vigente_desde <= v_hasta and (y.vigente_hasta is null or y.vigente_hasta >= v_hasta) and y.contrato_id = v_con;
+        for s in select j.value from jsonb_array_elements(q -> 'sueldo') j where j.value ->> 'id' is null loop
+          v_imp := public._lab_num_finito(s ->> 'importe');
+          continue when v_imp = 0;
+          -- Llega hasta donde empiece el siguiente sueldo base: nunca quedan dos a la vez.
+          select min(y.vigente_desde) into v_sig from public.lab_persona_concepto y
+           where y.employee_id = v_emp and lower(y.concepto_codigo) = 'salario_base' and (y.contrato_id = v_con or y.contrato_id is null) and y.vigente_desde > v_desde;
+          insert into public.lab_persona_concepto (account_id, employee_id, contrato_id, concepto_codigo, concepto_nombre, importe, periodicidad, origen, vigente_desde, vigente_hasta)
+          values (v_acc, v_emp, v_con, 'SALARIO_BASE', 'Salario base', v_imp, 'mes', 'pactado', v_desde, v_sig - 1);
+        end loop;
+        select coalesce(jsonb_agg(jsonb_build_object('codigo', z.codigo, 'importe', z.importe, 'desde', z.desde, 'hasta', z.hasta, 'copiado', z.copiado) order by z.codigo, z.desde, z.id), '[]')
+          into v_despues from public._nom_sueldo_trozos(v_emp, v_con, v_solo, v_desde, v_hasta) z;
         if v_antes is distinct from v_despues then
           insert into public.lab_cambio (account_id, employee_id, tabla, registro_id, campo, antes, despues, fecha_efecto, motivo, quien)
           values (v_acc, v_emp, 'lab_persona_concepto', v_con, 'conceptos', v_antes, v_despues, v_desde, 'Confirmado antes de calcular la nómina', auth.uid());
         end if;
       end if;
 
-      -- ── La retención ──
+      -- ── La retención: de este contrato y desde este mes. Las de meses posteriores no se tocan. ──
       if q ->> 'retencion' is not null then
         v_pct := public._lab_num_finito(q ->> 'retencion');
         if v_pct is null or v_pct < 0 or v_pct > 100 or v_pct <> round(v_pct, 2) then
           v_faltan := v_faltan || jsonb_build_object('employee_id', v_emp, 'mensaje', 'La retención es un porcentaje entre 0 y 100, con dos decimales como mucho.'); continue;
         end if;
-        v_cegid := (p.entrada -> 'retencion' ->> 'cegid')::numeric; v_pedida := (p.entrada -> 'retencion' ->> 'pedida')::numeric;
         v_antes := to_jsonb(p.entrada -> 'retencion' ->> 'confirmada');
-        -- Las confirmaciones de meses posteriores dejan de valer: manda la última que se ha mirado.
-        delete from public.lab_retencion_confirmada r where r.company_id = p_company and r.employee_id = v_emp and r.desde > v_pri;
-        insert into public.lab_retencion_confirmada as r (account_id, company_id, employee_id, desde, pct, cegid_visto, pedida_visto, confirmado_por)
-        values (v_acc, p_company, v_emp, v_pri, v_pct, v_cegid, v_pedida, auth.uid())
-        on conflict (company_id, employee_id, desde) do update set pct = excluded.pct, cegid_visto = excluded.cegid_visto, pedida_visto = excluded.pedida_visto,
+        insert into public.lab_retencion_confirmada as r (account_id, company_id, employee_id, contrato_id, desde, pct, cegid_visto, pedida_visto, confirmado_por)
+        values (v_acc, p_company, v_emp, v_con, v_pri, v_pct, (p.entrada -> 'retencion' ->> 'cegid')::numeric, (p.entrada -> 'retencion' ->> 'pedida')::numeric, auth.uid())
+        on conflict (company_id, contrato_id, desde) do update set pct = excluded.pct, cegid_visto = excluded.cegid_visto, pedida_visto = excluded.pedida_visto,
           confirmado_por = excluded.confirmado_por, confirmado_at = now();
         insert into public.lab_cambio (account_id, employee_id, tabla, registro_id, campo, antes, despues, fecha_efecto, motivo, quien)
-        values (v_acc, v_emp, 'lab_retencion_confirmada', v_emp, 'pct', v_antes, to_jsonb(v_pct::text), v_pri, 'Retención confirmada antes de calcular la nómina', auth.uid());
+        values (v_acc, v_emp, 'lab_retencion_confirmada', v_con, 'pct', v_antes, to_jsonb(v_pct::text), v_pri, 'Retención confirmada antes de calcular la nómina', auth.uid());
       end if;
       n := n + 1;
     end loop;
@@ -278,6 +345,8 @@ begin
 end $$;
 comment on function public.nom_confirmar(uuid, int, int, jsonb) is 'NOM2d (27/12/2026). Una persona confirma (o cambia) el sueldo y la retención antes de calcular. Pide Laboral, modificar, en esa empresa. No cambia nada en Cegid.';
 
+revoke all on function public._nom_sueldo_trozos(uuid, uuid, boolean, date, date) from public, anon, authenticated;
+grant execute on function public._nom_sueldo_trozos(uuid, uuid, boolean, date, date) to service_role;
 revoke all on function public._nom_mes_anterior(uuid, int, int) from public, anon, authenticated;
 grant execute on function public._nom_mes_anterior(uuid, int, int) to service_role;
 revoke all on function public.nom_confirmar_ver(uuid, int, int), public.nom_confirmar(uuid, int, int, jsonb) from public, anon;
