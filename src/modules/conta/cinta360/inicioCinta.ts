@@ -7,6 +7,7 @@
 // que queda por hacer en ella, con el mismo número que el menú (marco/useCuentasMenu). Debajo, lo que vence y lo hecho solo.
 // Las cifras de la cartera entera están en Hoy y en Revisar.
 
+import { rutaDocumentos } from '@/config/navegacion'
 import type { HechoDesdeAyer } from '@/modules/conta/services/inicioService'
 
 export type Tono = 'normal' | 'rojo'
@@ -48,11 +49,13 @@ export function porHacer(cuentas: Partial<Record<string, number | null>>): { fil
 }
 
 /** Las frases de «Esta noche he hecho». Una línea por cosa que sí ha pasado; vacía si no ha pasado nada. */
-export function lineasDeHecho(h: HechoDesdeAyer): string[] {
-  const l: string[] = []
-  if (h.asientosSolos > 0) l.push(`He contabilizado ${plural(h.asientosSolos, 'asiento', 'asientos')} yo solo.`)
-  if (h.pasadasSolas !== null && h.pasadasSolas > 0) l.push(`He pasado ${plural(h.pasadasSolas, 'factura', 'facturas')} a esta empresa (iban a su nombre).`)
-  if (h.datosDeLaEmpresa > 0) l.push(`He completado ${plural(h.datosDeLaEmpresa, 'dato', 'datos')} de la empresa.`)
-  if (h.asientosParaRevisar > 0) l.push(`He dejado ${plural(h.asientosParaRevisar, 'asiento', 'asientos')} para que los revises.`)
+export type LineaDeHecho = { texto: string; a?: string }
+
+export function lineasDeHecho(h: HechoDesdeAyer): LineaDeHecho[] {
+  const l: LineaDeHecho[] = []
+  if (h.asientosSolos > 0) l.push({ texto: `He contabilizado ${plural(h.asientosSolos, 'asiento', 'asientos')} yo solo.` })
+  if (h.pasadasSolas !== null && h.pasadasSolas > 0) l.push({ texto: `He pasado ${plural(h.pasadasSolas, 'factura', 'facturas')} a esta empresa (iban a su nombre).`, a: `${rutaDocumentos('todas')}&pasadas=1` })
+  if (h.datosDeLaEmpresa > 0) l.push({ texto: `He completado ${plural(h.datosDeLaEmpresa, 'dato', 'datos')} de la empresa.` })
+  if (h.asientosParaRevisar > 0) l.push({ texto: `He dejado ${plural(h.asientosParaRevisar, 'asiento', 'asientos')} para que los revises.` })
   return l
 }

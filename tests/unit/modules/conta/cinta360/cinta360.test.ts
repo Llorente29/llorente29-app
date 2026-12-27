@@ -34,7 +34,9 @@ describe('Cinta · el Inicio', () => {
   it('esta noche: solo lo que ha pasado; sin saber, no sale', () => {
     expect(lineasDeHecho({ asientosSolos: 0, asientosParaRevisar: 0, datosDeLaEmpresa: 0, pasadasSolas: null })).toEqual([])
     expect(lineasDeHecho({ asientosSolos: 63, asientosParaRevisar: 1, datosDeLaEmpresa: 0, pasadasSolas: null }))
-      .toEqual(['He contabilizado 63 asientos yo solo.', 'He dejado 1 asiento para que los revises.'])
+      .toEqual([{ texto: 'He contabilizado 63 asientos yo solo.' }, { texto: 'He dejado 1 asiento para que los revises.' }])
+    // E04 · Las pasadas solas llevan a la lista con solo esas.
+    expect(lineasDeHecho({ asientosSolos: 0, asientosParaRevisar: 0, datosDeLaEmpresa: 0, pasadasSolas: 2 })[0].a).toContain('pasadas=1')
   })
 })
 

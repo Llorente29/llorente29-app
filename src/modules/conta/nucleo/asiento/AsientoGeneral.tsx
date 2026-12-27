@@ -15,6 +15,9 @@
 // validado a mano se cambia mientras el IVA de su trimestre no esté presentado (conta_asiento_modificar, el mismo
 // número). Los que vienen de otro sitio (una factura, el banco, las ventas) se ven aquí y se cambian en su ficha.
 
+import { avisoYaEnErp10 } from '@/modules/conta/erp10/salidaSola'
+import { FranjaErp10 } from '@/modules/conta/nucleo/ficha/FranjaErp10'
+import { useLineaErp10 } from '@/modules/conta/nucleo/ficha/useLineaErp10'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { rutaAsiento, rutaLibroDiario, rutaNuevoAsiento } from '@/config/navegacion'
@@ -340,6 +343,9 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
     finally { setAdjuntando(false) }
   }
   const [anulando, setAnulando] = useState(false)
+  // X10f · Si ha salido a ERP10, y lo que se avisa al anular algo que ya está allí.
+  const erp10 = useLineaErp10({ accountId, companyId: activa?.id ?? null, entryId: asiento?.id ?? null, validado: asiento?.estado === 'validado', fecha: asiento?.cabecera.fecha ?? null })
+  const yaEnErp10 = erp10.datos ? avisoYaEnErp10(erp10.datos) : null
   const [motivo, setMotivo] = useState('')
   async function hacerAnular() {
     if (!asiento || !motivo.trim()) return
@@ -412,6 +418,7 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
       <div className="kp-lupa ag-confirmar">
         <header className="kp-lupa-titulo"><strong id="ag-anular">Anular el asiento {asiento.serie} / {String(asiento.numero ?? '').padStart(4, '0')}</strong></header>
         <div className="ag-confirmar-cuerpo">
+          {yaEnErp10 && <p className="kp-aviso" data-tono="ambar" data-prueba="ya-en-erp10">{yaEnErp10}</p>}
           <Casilla rotulo="Por qué" htmlFor="ag-motivo"><input id="ag-motivo" autoFocus value={motivo} onChange={(e) => setMotivo(e.target.value)} /></Casilla>
           <div className="ag-confirmar-botones">
             <button type="button" className="kp-barra-mas" disabled={!motivo.trim() || ocupado} onClick={() => void hacerAnular()}>Anular</button>
@@ -634,6 +641,7 @@ export function AsientoGeneral({ entryId }: { entryId?: string }) {
               {fallo && <span className="kp-aviso" data-tono="ambar" role="alert" title={fallo}>{fallo}</span>}
             </div>
           )}
+          <FranjaErp10 linea={erp10.linea} companyId={activa?.id ?? null} entryId={asiento?.id ?? null} fecha={asiento?.cabecera.fecha ?? null} quien={userName ?? null} releer={erp10.releer} />
           {documento
             ? <ConPdf persona={accountId && userId ? { cuenta: accountId, usuario: userId } : null} minimo={MINIMO_PANTALLA} ficha={cuerpo}
               pdf={<DocumentoDerecha documento={documento} adjuntando={adjuntando} alAdjuntar={puedeAdjuntar ? (f) => void adjuntar(f) : undefined} acepta="application/pdf,image/jpeg,image/png" />} />

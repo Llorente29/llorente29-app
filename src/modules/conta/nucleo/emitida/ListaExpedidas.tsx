@@ -20,6 +20,7 @@ import { useCuentaConta } from '@/modules/conta/cuenta/contratoCuenta'
 import { useEmpresas } from '@/modules/conta/empresa/contexto'
 import { useAnalitica, useGestoria } from '@/modules/conta/marco/nuevo/contexto'
 import { useLeer } from '@/modules/conta/libros/contexto'
+import { urlDocumento } from '@/modules/conta/services/conDiezService'
 import { hoyEnMadrid } from '@/modules/conta/lib/formato'
 import { meses } from '@/modules/conta/documentos/documentos'
 import { leerFacturasVenta } from '@/modules/conta/services/ventasService'
@@ -60,6 +61,7 @@ export default function ListaExpedidas() {
   const { search } = useLocation()
   const [query, setQuery] = useSearchParams()
   const [comprobar, setComprobar] = useState(false)
+  const [errorPdf, setErrorPdf] = useState<string | null>(null)
   // D4a · Las marcadas (las casillas): para «Exportar libro registro». Se quedan las que siguen en la lista.
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set())
   useNombreDePestana('Facturas expedidas')
@@ -123,6 +125,9 @@ export default function ListaExpedidas() {
   const hayFiltro = !!f.q || f.pestana !== 'todas' || !!f.origen || !!f.serie || !!f.local || !!fp.op
   const abrir = (x: FacturaVenta) => navegar(x.tpv ? rutaDiaTpv(x.tpv.diaId) : x.fuente === 'sumied' ? rutaFacturaVenta(x.id) : rutaAsiento(x.entryId ?? ''))
   const cliente = (x: FacturaVenta) => x.cliente ?? (x.fuente === 'libro' ? 'Ventas a consumidor final' : 'Sin cliente')
+  /** R15b · El PDF de los tickets del día, sin entrar en él: abre en otra pestaña del navegador. */
+  const pdfDelDia = (camino: string) => <> · <button type="button" className="pl-exp-enlace" title="Abrir el PDF de los tickets del día" data-prueba="pdf-del-dia" onDoubleClick={(e) => e.stopPropagation()}
+    onClick={(e) => { e.stopPropagation(); setErrorPdf(null); void urlDocumento(camino).then((u) => window.open(u, '_blank', 'noopener')).catch((er: unknown) => setErrorPdf(er instanceof Error ? er.message : String(er))) }}>PDF</button></>
   const raya = <span className="pl-raya">—</span>
 
   const columnas: Columna<FacturaVenta>[] = [
@@ -131,7 +136,7 @@ export default function ListaExpedidas() {
     { id: 'ff', titulo: 'F. factura', mono: true, ancho: 82, ordenable: true, celda: (x) => fecha(x.fecha) },
     {
       id: 'num', titulo: 'Nº factura', mono: true, maximo: 128, ordenable: true,
-      celda: (x) => <span title={[x.numero ?? 'Borrador', x.rectificativa ? 'rectificativa' : null, x.repetidaEnErp10 ? 'repetida en ERP10' : null].filter(Boolean).join(' · ')}>{x.numero ?? <i className="pl-exp-gris">Borrador</i>}{x.rectificativa && !x.tpv && <span className="pl-sub">rectificativa</span>}{x.tpv && <span className="pl-sub">{x.tpv.clase === 'dia' ? `Tickets TPV${x.tpv.serie ? ` · ${x.tpv.serie}` : ''}` : x.tpv.clase === 'r5' ? 'Devolución TPV' : 'Del día del TPV'}</span>}</span>,
+      celda: (x) => <span title={[x.numero ?? 'Borrador', x.rectificativa ? 'rectificativa' : null, x.repetidaEnErp10 ? 'repetida en ERP10' : null].filter(Boolean).join(' · ')}>{x.numero ?? <i className="pl-exp-gris">Borrador</i>}{x.rectificativa && !x.tpv && <span className="pl-sub">rectificativa</span>}{x.tpv && <span className="pl-sub">{x.tpv.clase === 'dia' ? `Tickets TPV${x.tpv.serie ? ` · ${x.tpv.serie}` : ''}` : x.tpv.clase === 'r5' ? 'Devolución TPV' : 'Del día del TPV'}{x.tpv.clase === 'dia' && x.tpv.pdf && pdfDelDia(x.tpv.pdf)}</span>}</span>,
     },
     {
       id: 'cli', titulo: 'Cliente', maximo: 196, ordenable: true,
@@ -199,6 +204,7 @@ export default function ListaExpedidas() {
         debajo={<>{periodo} · Serie {SERIE_EXPEDIDAS} Facturas expedidas{cola.datos ? ` · ${plural(nPorRevisar, 'por revisar', 'por revisar')}` : ''}{cif && cif.vencido.n ? ` · vencido ${cifra(cif.vencido.total)} € (${plural(cif.vencido.n, 'factura', 'facturas')})` : ''}</>}
         acciones={accionesDe({ puede: paraExportar.some((a) => !a.voidedAt), marcadas: marcadasVivas.size, exportar })} />
       <div className="pl-exp-avisos">
+        {errorPdf && <p className="pl-exp-aviso" data-tono="mal" role="alert">No se ha podido abrir el PDF del día: {errorPdf}</p>}
         {gestoria && <p className="pl-exp-aviso" data-prueba="facturas-cuotas">Las cuotas que ya cobró GoCardless llevan su factura: <button type="button" className="pl-exp-enlace" onClick={() => navegar(rutaFacturasCuotas(activa.id))}>las facturas de las cuotas del mes</button></p>}
         {datos.error && <p className="pl-exp-aviso" data-tono="mal" role="alert">No se han podido leer las facturas: {datos.error} <button type="button" className="pl-exp-enlace" onClick={datos.recargar}>Reintentar</button></p>}
         {d && d.alTope.length > 0 && (
