@@ -1,37 +1,69 @@
 // src/modules/conta/laboral/nominas/comun.tsx
 //
-// NOM2d · Lo que comparten las tres pantallas de Nóminas: la franja de «cálculo de prueba», el aviso de hecho o fallo y la barra
-// de las partes del bruto.
+// NOM2d · Lo que comparten las tres pantallas de Nóminas, con las piezas de Sumied (ASP6a): el marco de la página, el aviso de «cálculo de
+// prueba», el aviso de hecho o fallo y la cuenta que suma a la vista.
 
-import { AlertTriangle } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { ChevronLeft } from 'lucide-react'
 import { eurosExactos } from '@/modules/conta/lib/formato'
-import { TONO, type Parte } from './nominas'
+import { AvisoHecho } from '@/modules/conta/diseno'
+import { EncabezadoPagina } from '@/modules/conta/marco/EncabezadoPagina'
 
 export interface Aviso { texto: string; mal?: boolean }
 
+/** El marco de cada pantalla de Nóminas: encabezado de Sumied (título, frase con la cuenta, un solo botón principal) y el cuerpo. */
+export function Pagina({ titulo, frase, principal, secundarios, prueba, children }: {
+  titulo: ReactNode; frase?: ReactNode; principal?: ReactNode; secundarios?: ReactNode; prueba: string; children?: ReactNode
+}) {
+  return (
+    <div className="s-pagina lab-nom" data-prueba={prueba}>
+      <EncabezadoPagina titulo={titulo} frase={frase} principal={principal} secundarios={secundarios} />
+      {children}
+    </div>
+  )
+}
+
+export function Atras({ volver, texto }: { volver: () => void; texto: string }) {
+  return <button type="button" className="lab-nom-atras" onClick={volver} data-prueba="nom-volver"><ChevronLeft size={16} aria-hidden="true" />{texto}</button>
+}
+
+/** El aviso, en una línea y sin color de alarma: mientras las nóminas las haga Cegid, esto es solo una prueba. */
 export function DePrueba({ oficial }: { oficial: boolean }) {
   if (oficial) return null
   return (
-    <p className="lab-nom-prueba" data-prueba="nom-prueba">
-      <AlertTriangle size={20} aria-hidden="true" />
-      <span><b>Cálculo de prueba.</b> Las nóminas de esta empresa las hace Cegid. Aquí no se paga ni se presenta nada, y el trabajador no lo ve.</span>
+    <p className="s-aviso-lista lab-nom-prueba" data-prueba="nom-prueba">
+      <b>Cálculo de prueba.</b> Las nóminas de esta empresa las hace Cegid. Aquí no se paga ni se presenta nada, y el trabajador no lo ve.
     </p>
   )
 }
 
 export function Dicho({ aviso }: { aviso: Aviso | null }) {
   if (!aviso) return null
-  return <p className="lab-nom-dicho" data-mal={aviso.mal || undefined} role={aviso.mal ? 'alert' : 'status'} data-prueba="nom-dicho">{aviso.texto}</p>
+  return <div data-prueba="nom-dicho"><AvisoHecho tono={aviso.mal ? 'falta' : 'ok'}>{aviso.texto}</AvisoHecho></div>
 }
 
-export function Barra({ partes }: { partes: readonly { id: Parte; importe: number }[] }) {
+export interface Renglon { texto: string; importe: number; resta?: boolean; total?: boolean }
+
+/** Una cuenta que se ve entera: lo que suma y lo que resta, y debajo el resultado. */
+export function Cuenta({ filas, etiqueta }: { filas: readonly Renglon[]; etiqueta: string }) {
   return (
-    <div className="lab-barra" aria-hidden="true">
-      {partes.filter((p) => p.importe > 0).map((p) => <span key={p.id} data-tono={TONO[p.id]} style={{ flexGrow: p.importe }} />)}
-    </div>
+    <dl className="lab-nom-cuenta" aria-label={etiqueta}>
+      {filas.map((f) => (
+        <div key={f.texto} data-total={f.total || undefined}>
+          <dt>{f.resta ? `Menos ${/^[A-ZÁÉÍÓÚ]{2}/.test(f.texto) ? f.texto : f.texto.charAt(0).toLowerCase() + f.texto.slice(1)}` : f.texto}</dt>
+          <dd>{f.resta ? '−' : ''}{eurosExactos(Math.abs(f.importe))}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }
 
-export const Linea = ({ texto, importe, fuerte }: { texto: string; importe: number; fuerte?: boolean }) => (
-  <div className="lab-nom-linea" data-fuerte={fuerte || undefined}><span>{texto}</span><b>{eurosExactos(importe)}</b></div>
-)
+/** Cuánto va hecho: dos tramos, lo hecho y lo que falta. */
+export function Progreso({ hecho, falta }: { hecho: number; falta: number }) {
+  return (
+    <div className="lab-nom-progreso" aria-hidden="true">
+      {hecho > 0 && <span data-tono="ok" style={{ flexGrow: hecho }} />}
+      {falta > 0 && <span data-tono="falta" style={{ flexGrow: falta }} />}
+    </div>
+  )
+}
