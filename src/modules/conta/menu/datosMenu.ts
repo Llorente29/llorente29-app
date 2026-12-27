@@ -317,11 +317,12 @@ export const AREAS: readonly Area[] = [
       { id: 'verifactu', nombre: 'Verifactu', icono: QrCode, ruta: 'ajustes/verifactu', segun: true },
     ] },
     { titulo: 'Compras', tipo: 'trabajar', pantallas: [
-      { id: 'recibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'documentos', cuenta: ['recibidas', 'aclarar'] },
+      { id: 'recibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'documentos', solo: 'plan_general', cuenta: ['recibidas', 'aclarar'] },
+      // AUT2 · Un autónomo de libros tiene UNA pantalla de recibidas, la del libro, con la cuenta de lo que falta por guardar.
+      { id: 'estRecibidas', nombre: 'Facturas recibidas', icono: FileDown, ruta: 'estimacion/facturas-recibidas', solo: 'estimacion', cuenta: ['recibidas', 'aclarar'] },
       { id: 'recibidaAMano', nombre: 'Apuntar una recibida', icono: Pencil, ruta: 'documentos/nueva', segun: true },
       { id: 'recepciones', nombre: 'Recepciones del local', icono: PackageCheck, ruta: 'compras', segun: true, cuenta: ['compras'] },
-      { id: 'mirar', nombre: 'Recibidas por mirar', icono: Eye, ruta: 'documentos?ver=por-revisar', segun: true, saleCon: 'compras', cuenta: ['recibidas'] },
-      { id: 'estRecibidas', nombre: 'Facturas recibidas del libro', icono: FileDown, ruta: 'estimacion/facturas-recibidas', solo: 'estimacion' },
+      { id: 'mirar', nombre: 'Recibidas por mirar', icono: Eye, ruta: 'documentos?ver=por-revisar', solo: 'plan_general', segun: true, saleCon: 'compras', cuenta: ['recibidas'] },
       { id: 'estOtrosGastos', nombre: 'Otros gastos', icono: CircleMinus, ruta: 'estimacion/otros-gastos', solo: 'estimacion', segun: true },
       { id: 'repartidores', nombre: 'Repartidores', icono: Bike, ruta: 'compras/repartidores', segun: true },
     ] },
@@ -386,6 +387,8 @@ export const AREAS: readonly Area[] = [
       // LAB3a · En un despacho, la primera: la gente de todos sus clientes (no solo de la empresa abierta).
       { id: 'laboralTodas', nombre: 'Trabajadores de todos los clientes', icono: UsersRound, ruta: 'laboral/empresas', solo: 'asesoria', segun: true },
       { id: 'laboralEquipo', nombre: 'Trabajadores', icono: Users, ruta: 'laboral' },
+      // ALT1b · Dar de alta a un trabajador (formulario entero).
+      { id: 'laboralAlta', nombre: 'Dar de alta', icono: UserPlus, ruta: 'laboral/alta', segun: true },
       { id: 'ausencias', nombre: 'Vacaciones', icono: TreePalm, ruta: 'laboral/solicitudes', segun: true },
       { id: 'nominas', nombre: 'Nóminas', icono: Banknote, ruta: 'laboral/nominas', segun: true },
       { id: 'formacion', nombre: 'Formación', icono: GraduationCap, ruta: 'laboral/formacion', segun: true },

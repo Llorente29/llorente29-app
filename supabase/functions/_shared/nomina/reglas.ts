@@ -139,6 +139,8 @@ const NOMBRES: Record<string, string> = {
   garantia_salarial: 'el tipo de garantía salarial', formacion: 'el tipo de formación profesional', horas_extra: 'el tipo de las horas extra',
   solidaridad: 'el tipo de solidaridad', solidaridad_hasta: 'el tramo de solidaridad', contrato_corto: 'la cuota de los contratos de menos de 30 días',
   formativo: 'la cuota de los contratos formativos', accidentes: 'el tipo de accidentes de trabajo', actividad: 'el código de actividad de cuatro cifras',
+  exento_dieta: 'el límite exento de las dietas', exento_kilometro: 'el límite exento por kilómetro', exento_comida: 'el límite exento de la comida',
+  exento_seguro_medico: 'el límite exento del seguro médico', exento_indemnizacion: 'el límite exento de las indemnizaciones', retencion_atrasos: 'la retención de los atrasos de años anteriores',
   salario_minimo_mes: 'el salario mínimo', salario_minimo_dia: 'el salario mínimo por día', salario_minimo_anio: 'el salario mínimo del año',
 }
 const DETALLES: Record<string, (v: string) => string> = {

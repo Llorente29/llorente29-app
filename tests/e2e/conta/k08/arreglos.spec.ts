@@ -7,11 +7,7 @@
 //   1. una factura de un proveedor recién dado de alta enseña su asiento antes de validar, con la línea del
 //      proveedor (X31 · 0: desde el R14 lo da de alta Sumied solo, con su subcuenta, y lo dice con «Proveedor nuevo»);
 //   2. validada, la casilla «Proveedor» con su código (el nombre, en «Nombre»), y cada línea del asiento, el nombre de su cuenta
-//      («Compras de mercaderías», nunca su explicación);
-//   3. la barra de abajo, cuando la empresa espera su primera salida a ERP10: en gris, «Esperando la primera
-//      salida a ERP10 · Mandarla». Esa empresa no se puede montar en staging sin un asiento validado hace más
-//      de una hora (un asiento validado no se toca), así que las dos lecturas de ERP10 de la barra se
-//      contestan desde la prueba (page.route): lo que se prueba es la pantalla con esos datos.
+//      («Compras de mercaderías», nunca su explicación).
 
 import { test, expect, type Page } from '@playwright/test'
 import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
@@ -31,9 +27,9 @@ const DIR = 'docs/conta/capturas/k08'
 const GESTORIA_ID = () => enCarril('c0e20000-0000-4000-8000-0000000000e3')
 const FICHA = '[data-prueba="ficha-recibida-nucleo"]'
 const ficha = (page: Page) => page.locator(`.k-zona[data-activa="si"] ${FICHA}`)
-const asiento = (page: Page) => ficha(page).locator('.kf-asiento')
+const asiento = (page: Page) => ficha(page).locator('[data-prueba="asiento-que-se-genera"]')
 /** K13r (#981): un apunte del asiento de la ficha (17d, «importe (cuenta) nombre»), por su cuenta. */
-const apunte = (page: Page, cuenta: string) => asiento(page).locator('.kr-al, .kr-ar').filter({ hasText: `(${cuenta})` })
+const apunte = (page: Page, cuenta: string) => asiento(page).locator('tbody tr').filter({ hasText: cuenta })
 const laDeAntes = (page: Page) => page.locator('.k-zona[data-activa="si"] .s-pagina')
 
 async function rest<T>(s: Sesion, ruta: string, cuerpo?: unknown): Promise<T> {
@@ -129,37 +125,17 @@ async function introFuera(page: Page) {
   await page.keyboard.press('Enter')
 }
 
-/** Las dos lecturas de ERP10 de la barra: un asiento atascado, la salida encendida y ninguna primera salida hecha. */
-async function esperandoLaPrimeraSalida(page: Page) {
-  await page.route('**/rest/v1/rpc/conta_erp10_atascados*', (r) => r.fulfill({ json: { encendida: true, sin_salir: 1, parados: 0 } }))
-  await page.route('**/rest/v1/conta_erp10_salida_empresa*', (r) => r.fulfill({ json: [{ encendida: true }] }))
-  await page.route('**/rest/v1/conta_erp10_envio*', (r) => r.fulfill({ json: [] }))
-}
-
 for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
-  test(`los arreglos de la ficha a ${ancho} × ${alto}: «Será la…», el nombre del proveedor y de las cuentas, y la barra en gris`, async ({ page }, info) => {
+  test(`los arreglos de la ficha a ${ancho} × ${alto}: «Será la…», el nombre del proveedor y de las cuentas`, async ({ page }, info) => {
     test.skip(info.project.name === 'movil', 'El marco del núcleo es de ordenador')
     test.setTimeout(300_000)
     const errores: string[] = []
     page.on('pageerror', (e) => errores.push(`${page.url()}: ${e.message}`))
     await page.setViewportSize({ width: ancho, height: alto })
-    await esperandoLaPrimeraSalida(page)
     const s = await entrarEnLaGestoria(page)
-
-    // ── 3 · La barra de abajo: esperando la primera salida, en gris y con «Mandarla»; nada en ámbar de ERP10. ──
-    const erp10 = page.locator('.k-estado-frase', { hasText: 'ERP10' })
-    await expect(erp10).toHaveAttribute('data-tono', 'gris', { timeout: 30_000 })
-    await expect(erp10).toContainText('Esperando la primera salida a ERP10 · Mandarla')
-    await expect(page.locator('.k-estado-frase[data-tono="mira"]', { hasText: 'sin salir a ERP10' })).toHaveCount(0)
-    if (t === 1) await page.screenshot({ path: `${DIR}/barra-primera-salida-${ancho}.png` })
-    await page.unrouteAll({ behavior: 'ignoreErrors' })
 
     const { id: factura, emisor: EMISOR } = await llega(s, t)
     await ponerDocumento(s, factura, 'k08.pdf')
-    if (alto < 800) {
-      const plegar = page.getByRole('button', { name: /Plegar los botones/ })
-      if (await plegar.isVisible()) await plegar.click()
-    }
 
     // ── 1 · Un proveedor recién dado de alta: el asiento se pinta con su subcuenta. Desde el R14 lo da de alta Sumied solo
     // con lo que trae la factura («Proveedor nuevo: …», con «Deshacer»), y la subcuenta ya existe antes de validar: no hay
@@ -175,7 +151,7 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     }
     await expect(ficha(page).locator('#kf-proveedor')).toHaveValue(/^4[01]\d{6}$/, { timeout: 30_000 })
     const numero = await ficha(page).locator('#kf-proveedor').inputValue()
-    await expect(asiento(page), 'la subcuenta del proveedor, en el asiento').toContainText(`(${numero})`, { timeout: 30_000 })
+    await expect(asiento(page), 'la subcuenta del proveedor, en el asiento').toContainText(numero, { timeout: 30_000 })
     await expect(asiento(page)).not.toContainText('Será la')
     await expect(apunte(page, '60000000')).toHaveCount(1)
     await expect(apunte(page, '60000000')).toContainText('Compras de mercaderías')

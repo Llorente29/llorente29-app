@@ -241,8 +241,8 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
       `supplier_invoice_expense_dato?select=position,brand_id,channel_id&account_id=eq.${NUCLEO.id}&supplier_invoice_id=eq.${factura(t, 1)}&order=position`)
     expect(datos.map((d) => [d.position, d.brand_id, d.channel_id]), 'la marca y la plataforma de cada línea, guardadas').toEqual([
       [0, MARCA(1), PLAT(1)], [1, MARCA(2), PLAT(1)], [2, MARCA(1), PLAT(2)]])
-    await expect(ficha(page).locator('.kf-asiento')).toContainText('(60000001)', { timeout: 30_000 })
-    await expect(ficha(page).locator('.kf-asiento')).toContainText('(62900001)')
+    await expect(ficha(page).locator('[data-prueba="asiento-que-se-genera"]')).toContainText('60000001', { timeout: 30_000 })
+    await expect(ficha(page).locator('[data-prueba="asiento-que-se-genera"]')).toContainText('62900001')
     expect(await loQueSeCorta(page, FICHA), `lo que se corta, tres líneas, a ${ancho}`).toEqual([])
     // Respuestas K11b · 4 y 6 · Con tres contrapartidas y un pago, a 1366 × 768 la página no se desplaza: la lista de
     // contrapartidas enseña la primera línea y se desplaza dentro de su bloque, y el recuadro del asiento termina dentro de
@@ -253,7 +253,7 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
     await expect(ficha(page).locator('[data-asiento-pago="por-hacer"]')).toBeAttached({ timeout: 30_000 })
     const vista = await ficha(page).evaluate((el) => {
       const p = el.querySelector('.kr-pantalla') as HTMLElement
-      const marco = el.querySelector('.kr-visual-marco') as HTMLElement
+      const marco = el.querySelector('[data-prueba="asiento-que-se-genera"]') as HTMLElement
       return {
         desplazada: p.scrollTop, sobra: p.scrollHeight - p.clientHeight, marco: Math.round(marco.getBoundingClientRect().bottom),
         pantalla: Math.round(p.getBoundingClientRect().bottom), alto: window.innerHeight, asientoDentro: marco.scrollHeight - marco.clientHeight,
@@ -318,8 +318,8 @@ for (const [t, ancho, alto] of [[1, 1366, 768], [2, 1920, 1080]] as const) {
     await page.keyboard.press('Escape')
     await expect(page.locator('[data-pieza="lupa"]')).toHaveCount(0)
     // 100,00 de base y 21,00 de IVA: 10,50 deducible (al 472) y 10,50 al gasto (110,50).
-    await expect(ficha(page).locator('.kf-asiento')).toContainText('110,50 (62800001)', { timeout: 30_000 })
-    await expect(ficha(page).locator('.kf-asiento')).toContainText('10,50 (472')
+    await expect(ficha(page).locator('[data-prueba="asiento-que-se-genera"] tr').filter({ hasText: '62800001' })).toContainText('110,50', { timeout: 30_000 })
+    await expect(ficha(page).locator('[data-prueba="asiento-que-se-genera"] tr').filter({ hasText: /472\d{5}/ })).toContainText('10,50')
     await cargada(page, 'el IVA al 50 %')
     await page.screenshot({ path: `${DIR}/iva-al-50-${ancho}.png` })
 

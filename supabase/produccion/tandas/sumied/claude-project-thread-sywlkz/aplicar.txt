@@ -1,0 +1,7 @@
+# NOM1b · Laboral · conceptos de la nómina y sus fórmulas. Rama claude/project-thread-sywlkz (27/12/2026).
+# Se ensaya y se aplica desde main nombrando esta rama, antes de fusionar. La ALT1a (#1845) y la NOM1a (#1848) ya están puestas.
+#
+#   1300  SOLO AÑADE: dos tablas nuevas, sus funciones, diez límites exentos en lab_regla y, por cada concepto ya traído de Cegid, de cuál de base nace.
+#         lab_concepto no se toca. Nadie lo lee todavía.
+supabase/migrations/20261227T1300_sywlkz_nom1b_conceptos.sql
+cuenta: scripts/conta/produccion/cuentas/nom1b-conceptos.sql

@@ -91,9 +91,9 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
     await rest(s, 'rpc/company_account_link_unset', { p_company: EMPRESA(), p_entity: 'supplier', p_entity_id: PROVEEDOR(t), p_role: 'pago', p_quien_nombre: 'Prueba e2e K10' })
 
     // ── 5 · La barra, con el logo. ──
-    const logo = await logoBien(page, '[data-prueba="logo-barra"]')
+    const logo = await logoBien(page, '.m-lado .m-logo')
     // La barra es la fila que lleva el logo (su padre): el logo cabe en ella, y la captura llega hasta su borde de abajo.
-    const barra = await page.locator('[data-prueba="logo-barra"]').evaluate((el) => { const r = el.parentElement!.getBoundingClientRect(); return { alto: r.height, abajo: r.bottom } })
+    const barra = await page.locator('.m-lado .m-logo').evaluate((el) => { const r = el.parentElement!.getBoundingClientRect(); return { alto: r.height, abajo: r.bottom } })
     expect(logo.alto, 'el logo cabe en la barra').toBeLessThanOrEqual(barra.alto)
     if (t === 1) await cargada(page, 'la barra')
     await page.screenshot({ path: `${DIR}/barra-${ancho}.png`, clip: { x: 0, y: 0, width: ancho, height: Math.ceil(barra.abajo) + 4 } })

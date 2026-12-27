@@ -1,0 +1,23 @@
+{
+ "_que": "NOM1b · la tanda AÑADE dos tablas, sus funciones, once filas a lab_regla y la propuesta para los 165 conceptos traídos de Cegid. Medido en SOLO LECTURA el 27/12, con la ALT1a y la NOM1a puestas: de lo que nombra solo existe lab_regla. Nada de la tanda en el historial.",
+ "medido": "2026-12-27T07:46Z",
+ "tanda": {
+  "supabase/migrations/20261227T1300_sywlkz_nom1b_conceptos.sql": "519b05977c8c84c172abbea7267fbb8f"
+ },
+ "contexto": {
+  "tablas": [
+   "public.lab_regla"
+  ],
+  "funciones": [],
+  "filas": {
+   "public.lab_regla": 978
+  },
+  "otras": {},
+  "camino": {
+   "tablas": [],
+   "funciones": []
+  },
+  "usos": {},
+  "registro": []
+ }
+}
