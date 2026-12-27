@@ -373,7 +373,7 @@ function buildCsvRow(
     location?.name || '',
     employee.contractType,
     employee.startDate,
-    formatNumberES(employee.weeklyHours || 0, 2),
+    employee.weeklyHours > 0 ? formatNumberES(employee.weeklyHours, 2) : '',
     closure.periodLabel,
     closure.periodStart,
     closure.periodEnd,
