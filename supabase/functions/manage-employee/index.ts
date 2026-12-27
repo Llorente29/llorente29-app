@@ -210,8 +210,12 @@ Deno.serve(async (req) => {
     .maybeSingle();
 
   if (profileErr) return errorResponse(`Profile fetch error: ${profileErr.message}`, 500);
-  if (!callerProfile || callerProfile.role !== "admin") {
-    return errorResponse("Forbidden: only admins can manage employees", 403);
+  if (!callerProfile) return errorResponse("Forbidden: only admins can manage employees", 403);
+  // LSE1p: además del administrador, quien tiene el perfil Laboral con «Modificar» en una cuenta con marca. Lo decide la base
+  // con SU sesión (lab_puedo_gestionar); lo que puede tocar se comprueba después, pieza a pieza (access.ts).
+  if (callerProfile.role !== "admin") {
+    const { data: gestiona, error: gestErr } = await callerClient.rpc("lab_puedo_gestionar");
+    if (gestErr || gestiona !== cuentaAbierta) return errorResponse("Forbidden: only admins can manage employees", 403);
   }
 
   // 4) Parsear payload
@@ -220,6 +224,12 @@ Deno.serve(async (req) => {
     payload = await req.json();
   } catch {
     return errorResponse("Invalid JSON body", 400);
+  }
+
+  // Sin ser administrador solo se da de BAJA. Crear o abrir un acceso (alta, contraseña, enlace, reactivar) fabricaría un
+  // usuario sin límites, que ve todo el despacho: eso lo sigue haciendo el administrador. Y borrar no es «Modificar».
+  if (callerProfile.role !== "admin" && payload.action !== "deactivate") {
+    return errorResponse("Con tu perfil puedes dar de baja. El alta y el acceso de un trabajador los hace el administrador.", 403);
   }
 
   // 5) Routing por acción
@@ -469,6 +479,11 @@ async function handleDeactivate(admin: any, caller: any, payload: Payload, actor
   if (!link.ok) return errorResponse(link.error, link.status);
   const { profile } = link;
 
+  if (profile) {
+    const allowed = await checkTargetRole(caller, profile.role);
+    if (!allowed.ok) return errorResponse(allowed.error, allowed.status);
+  }
+
   const { error: empErr } = await admin
     .from("employees")
     .update({ active: false })
@@ -478,7 +493,9 @@ async function handleDeactivate(admin: any, caller: any, payload: Payload, actor
   if (empErr) return errorResponse(`Employee update failed: ${empErr.message}`, 500);
 
   if (profile) {
-    await admin.from("user_profiles").update({ active: false }).eq("id", profile.id);
+    // Si el acceso no se apaga, la baja está a medias: se dice.
+    const { error: profErr } = await admin.from("user_profiles").update({ active: false }).eq("id", profile.id);
+    if (profErr) return errorResponse(`La ficha quedó de baja, pero su acceso sigue encendido: ${profErr.message}`, 500);
   }
 
   await admin.from("security_audit_log").insert({
@@ -521,7 +538,8 @@ async function handleReactivate(admin: any, caller: any, payload: Payload, actor
   if (empErr) return errorResponse(`Employee update failed: ${empErr.message}`, 500);
 
   if (profile) {
-    await admin.from("user_profiles").update({ active: true }).eq("id", profile.id);
+    const { error: profErr } = await admin.from("user_profiles").update({ active: true }).eq("id", profile.id);
+    if (profErr) return errorResponse(`La ficha está reactivada, pero su acceso sigue apagado: ${profErr.message}`, 500);
   }
 
   await admin.from("security_audit_log").insert({
