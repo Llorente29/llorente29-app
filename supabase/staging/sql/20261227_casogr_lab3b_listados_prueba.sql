@@ -273,6 +273,7 @@ begin
   v := pg_temp.traer('e1', 'cinco ter', jsonb_build_array(pg_temp.fila(1, '{"E":"12","T":"51","N":"1","Ini":"2023-01-01","Fin real":"2023-12-31"}', 'contratos'), pg_temp.fila(2, '{"E":"12","T":"51","N":"2","Ini":"2025-01-01"}', 'contratos')), true);
   perform pg_temp.aplicar('e1', v, pg_temp.ensayar('e1', v));
   perform pg_temp.igual('4 · el número llega después', (select string_agg(numero || ' ' || fecha_alta, ' | ' order by fecha_alta) from public.lab_contrato k join public.employees x on x.id = k.employee_id where x.name = 'Pepa Inventada'), '1 2023-01-01 | 2 2025-01-01');
+  -- Los dos avisos de alta (trg_assign_onboarding_training_on_employee_insert y trg_assign_onboarding_training_on_employee_update).
   -- Ponerle centro y puesto después: sigue sin cursos. Un centro de otra empresa, no.
   update public.employees set location_id = pg_temp.i('91') where id = e;
   update public.employees set position = 'Dependienta' where id = e;

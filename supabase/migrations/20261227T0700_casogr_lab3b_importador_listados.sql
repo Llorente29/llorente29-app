@@ -879,8 +879,8 @@ language sql stable security definer set search_path = public as $$
 $$;
 
 -- ═════════════════════════ 8 · Sin cursos de bienvenida para quien no tiene acceso (solo cuentas con marca) ═════════════════════════
-select public._respaldar_funcion(f, '20261227T0700_casogr_lab3b_importador_listados')
-  from unnest(array['public.trg_assign_onboarding_training_on_employee_insert()', 'public.trg_assign_onboarding_training_on_employee_update()']) f;
+select public._respaldar_funcion('public.trg_assign_onboarding_training_on_employee_insert()', '20261227T0700_casogr_lab3b_importador_listados');
+select public._respaldar_funcion('public.trg_assign_onboarding_training_on_employee_update()', '20261227T0700_casogr_lab3b_importador_listados');
 create or replace function public._lab_sin_acceso_en_despacho(p_account uuid, p_employee uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (select 1 from public.accounts a where a.id = p_account and a.product_brand is not null)
