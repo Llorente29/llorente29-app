@@ -49,7 +49,15 @@ end $$;
 \i supabase/vuelta-atras/20261227T0830_x0jylo_clq1_qbo_dos_cuotas_quitadas.down.sql
 do $$ begin
   if exists (select 1 from _clq1 a full join (select id, to_jsonb(l) f from public.conta_linea l where company_id = '58e574ec-012a-4483-9f5b-3501cc023ba4') b using (id)
-              where (a.f - 'updated_at') is distinct from (b.f - 'updated_at')) then raise exception 'PRUEBA clq1 · 3: la vuelta atrás no las deja como estaban.'; end if;
+              where a.f is distinct from b.f) then raise exception 'PRUEBA clq1 · 3: la vuelta atrás no las deja como estaban.'; end if;
   raise notice 'PRUEBA clq1 · 3: la vuelta atrás, bien.';
+end $$;
+
+-- 4 · Aplicada otra vez después de deshacerla. (En la misma transacción now() no cambia: se atrasa lo guardado la primera vez.)
+update public.conta_gestoria_cambio set cuando = cuando - interval '1 minute' where registro_id = '29c77d7c-7ec7-4ac3-8fa0-7700bc9a65bf';
+\i supabase/migrations/20261227T0830_x0jylo_clq1_qbo_dos_cuotas_quitadas.sql
+do $$ begin
+  if exists (select 1 from public.conta_linea where id = '29c77d7c-7ec7-4ac3-8fa0-7700bc9a65bf') then raise exception 'PRUEBA clq1 · 4: tras deshacerla no se puede volver a aplicar.'; end if;
+  raise notice 'PRUEBA clq1 · 4: tras deshacerla, se vuelve a aplicar.';
 end $$;
 rollback;

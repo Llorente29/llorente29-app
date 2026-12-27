@@ -35,7 +35,7 @@ begin
   update public.conta_linea set updated_at = now(), updated_by_name = v_quien where id = v_quita and company_id = v_qbo;
   delete from public.conta_linea where id = v_quita and company_id = v_qbo;
 
-  if (select count(*) from public.conta_gestoria_cambio where registro_id = v_quita and accion = 'borrado' and antes->>'updated_by_name' = v_quien) <> 1 then
+  if (select count(*) from public.conta_gestoria_cambio where registro_id = v_quita and accion = 'borrado' and antes->>'updated_by_name' = v_quien and cuando = now()) <> 1 then
     raise exception 'clq1: la cuota quitada no ha quedado guardada; no se cambia nada.'; end if;
   raise notice 'clq1: una cuota cerrada en diciembre y otra quitada antes de empezar.';
 end $$;

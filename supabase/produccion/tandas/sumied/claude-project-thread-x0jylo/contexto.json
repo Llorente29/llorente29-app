@@ -2,7 +2,7 @@
  "_que": "QBO · CLQ1, dos cuotas quitadas en GoCardless · contexto medido en SOLO LECTURA en producción el 27/12/2026, ANTES de la tanda. No crea nada. Cambia 2 filas de conta_linea de QBO (empresa 58e574ec…): una se cierra en diciembre y la otra, que empieza en enero, se borra (queda en conta_gestoria_cambio). GoCardless no cobra ninguna de las dos. Nada en el camino del pedido; nada va a clientes.",
  "medido": "2026-12-27T07:03Z",
  "tanda": {
-  "supabase/migrations/20261227T0830_x0jylo_clq1_qbo_dos_cuotas_quitadas.sql": "836c1b5993ba0eb3f781dc760c05dd2a"
+  "supabase/migrations/20261227T0830_x0jylo_clq1_qbo_dos_cuotas_quitadas.sql": "d83ac4d9beea4a73e0484fee78338a47"
  },
  "contexto": { "tablas": [], "funciones": [], "filas": {}, "otras": {}, "camino": { "tablas": [], "funciones": [] }, "usos": {}, "registro": [] }
 }
