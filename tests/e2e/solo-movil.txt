@@ -1,0 +1,21 @@
+# Las pruebas e2e que corren SOLO en móvil (390 × 844). Un fichero de tests/e2e por línea.
+# 27/12 · Miran una pantalla que, con el menú nuevo, ya solo sale en el teléfono: en el ordenador y la tableta la misma
+# dirección pinta la del núcleo (las «…Segun» de src/modules/conta/nucleo), que tiene sus propias pruebas.
+tests/e2e/conta/b01/revolutPagar.spec.ts
+tests/e2e/conta/c06/promociones.spec.ts
+tests/e2e/conta/c06/sinBarra.spec.ts
+tests/e2e/conta/d01/nif-de-la-ficha.spec.ts
+tests/e2e/conta/d01/sin-plataformas.spec.ts
+tests/e2e/conta/e02/lectura-caida.spec.ts
+tests/e2e/conta/n03/antes-del-inicio.spec.ts
+tests/e2e/conta/pc01/cobros-y-pagos.spec.ts
+tests/e2e/conta/pc01/pagos.spec.ts
+tests/e2e/conta/s01c/capturas.spec.ts
+tests/e2e/conta/s01g/soporte.spec.ts
+tests/e2e/conta/s01i/comision.spec.ts
+tests/e2e/conta/s01l/retencion.spec.ts
+tests/e2e/conta/s01n/recibidas.spec.ts
+tests/e2e/conta/s01p/correo-por-aclarar.spec.ts
+tests/e2e/conta/s01p/fecha-recibida.spec.ts
+tests/e2e/conta/s01p/linea-socio.spec.ts
+tests/e2e/conta/v02/puerta.spec.ts
