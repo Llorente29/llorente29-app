@@ -211,7 +211,9 @@ export default function StaffPage() {
         <div>
           <h1 className="text-2xl font-display text-text-primary">{voc.sumied ? 'Equipo' : 'Personal'}</h1>
           <p className="text-sm text-text-secondary mt-0.5">
-            {resumen.total} empleados · {resumen.activos} activos{resumen.empiezan > 0 ? ` · ${resumen.empiezan} ${resumen.empiezan === 1 ? 'empieza' : 'empiezan'} más adelante` : ''}{resumen.bajas > 0 ? ` · ${resumen.bajas} de baja` : ''} · {workingNow} trabajando ahora
+            {voc.sumied
+              ? `${resumen.total} empleados · ${resumen.activos} activos${resumen.empiezan > 0 ? ` · ${resumen.empiezan} ${resumen.empiezan === 1 ? 'empieza' : 'empiezan'} más adelante` : ''}${resumen.bajas > 0 ? ` · ${resumen.bajas} de baja` : ''}`
+              : `${staff.length} empleados · ${staff.filter(e => e.active).length} activos`} · {workingNow} trabajando ahora
           </p>
         </div>
         {canManageEmployees && (
@@ -373,7 +375,7 @@ export default function StaffPage() {
                     </div>
                     <div className="flex items-center gap-1.5 flex-wrap justify-end">
                       {!emp.active && <Badge color="gray">Baja</Badge>}
-                      {situacionHoy(emp, hoyStaff) === 'empieza' && <Badge color="blue">Empieza el {emp.startDate.slice(8, 10)}/{emp.startDate.slice(5, 7)}/{emp.startDate.slice(0, 4)}</Badge>}
+                      {voc.sumied && situacionHoy(emp, hoyStaff) === 'empieza' && <Badge color="blue">Empieza el {emp.startDate.slice(8, 10)}/{emp.startDate.slice(5, 7)}/{emp.startDate.slice(0, 4)}</Badge>}
                       {isWorking && <Badge color="green">Trabajando</Badge>}
                       {empExpiring.map((ev, i) => (
                         <Badge
