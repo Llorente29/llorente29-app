@@ -208,7 +208,7 @@ begin
       'desde', p.ini, 'hasta', p.fecha_conceptos, 'condicion', p.entrada -> 'condiciones' -> -1, 'retencion', p.entrada -> 'retencion',
       'falta_base', not exists (select 1 from public._nom_sueldo_trozos(p.employee_id, p.contrato_id, p.solo, p.ini, p.fecha_conceptos) t where lower(t.codigo) = 'salario_base' and t.desde = p.ini),
       'conceptos', (select coalesce(jsonb_agg(jsonb_build_object('id', t.id, 'codigo', t.codigo, 'nombre', coalesce(n.nombre, t.nombre, t.codigo), 'importe', t.importe,
-                       'periodicidad', t.periodicidad, 'origen', t.origen, 'copiado', t.copiado, 'desde', t.desde, 'hasta', t.hasta) order by t.codigo, t.desde, t.id), '[]')
+                       'periodicidad', t.periodicidad, 'origen', t.origen, 'copiado', t.copiado, 'toca', t.toca, 'desde', t.desde, 'hasta', t.hasta) order by t.codigo, t.desde, t.id), '[]')
                       from public._nom_sueldo_trozos(p.employee_id, p.contrato_id, p.solo, p.ini, p.fecha_conceptos) t left join nombres n on n.codigo = lower(t.codigo))
     ) order by p.entrada -> 'ficha' ->> 'nombre', p.entrada -> 'contrato' ->> 'fecha_alta'), '[]')
     into v from p where p.contrato_id is not null;
