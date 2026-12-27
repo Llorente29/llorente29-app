@@ -22,7 +22,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { abierta, GESTORIA, NUCLEO } from '../k02/comun'
-import { elegirEmpresa, empresaAbierta } from '../empresa'
+import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
 test.use({ locale: 'es-ES', timezoneId: 'Europe/Madrid' })
 
@@ -80,9 +80,9 @@ test('E8 · modificar una emitida: consulta, modificando, confirmar, historial y
 
   // ── 1 · Consulta ──
   await page.goto('/conta/inicio?marca=sumied', { timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toBeVisible({ timeout: 30_000 })
+  await expect(elMarco(page)).toBeVisible({ timeout: 30_000 })
   await elegirEmpresa(page, new RegExp(`^${GESTORIA}`))
-  await expect(empresaAbierta(page)).toContainText(GESTORIA, { timeout: 30_000 })
+  await expect(empresaAbierta(page)).toHaveAttribute('title', conNombre(GESTORIA), { timeout: 30_000 })
   await abierta(page, 'Inicio')
   await page.goto(`/conta/ventas/facturas/${g.id}`, { timeout: 30_000 })
   await expect(ficha(page)).toBeVisible({ timeout: 30_000 })

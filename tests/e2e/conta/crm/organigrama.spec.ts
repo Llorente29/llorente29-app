@@ -33,7 +33,7 @@ test('organigrama con la base de verdad: pestaña, dirección vieja, área, fich
   await expect(resumen).toBeVisible({ timeout: 30_000 })
   await expect(page.getByRole('button', { name: 'Organigrama', exact: true })).toHaveAttribute('aria-pressed', 'true')
   // CRMORG5 · En la vista clásica sigue el botón de «Montar el organigrama» (y «Ajustes avanzados»).
-  await expect(page.getByRole('link', { name: 'Montar el organigrama' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Montar el organigrama' }).last()).toBeVisible()
   await expect(page.getByRole('button', { name: 'Ajustes avanzados' })).toBeVisible()
   const clasico = page.locator('.orgc-marco')
   await expect(clasico.or(page.getByText('Aún no hay áreas en el organigrama'))).toBeVisible()
@@ -95,7 +95,7 @@ test('organigrama con la base de verdad: pestaña, dirección vieja, área, fich
   // Ctrl K: «organigrama» lleva a la pestaña (regla 50: la pantalla nace con su botón).
   // Con su botón, que espera a que Hoy esté pintada (un Ctrl K pulsado antes de cargar no llega a nadie).
   await page.goto('/conta/crm/hoy')
-  await page.getByRole('button', { name: /Buscar o hacer/ }).click()
+  await page.getByRole('button', { name: /^Buscar todo/ }).click()
   await page.keyboard.type('organigrama')
   await page.getByRole('option', { name: /Organigrama/ }).first().click()
   await expect(page).toHaveURL(/\/conta\/crm\/equipo\?pestana=organigrama$/)

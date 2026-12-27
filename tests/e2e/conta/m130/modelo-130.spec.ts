@@ -21,6 +21,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
+import { elMarco } from '../empresa'
 
 const DIR = 'docs/conta/capturas/m130'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
@@ -156,7 +157,7 @@ test('M130 · El modelo 130: las cifras de la maqueta, de dónde sale cada casil
   const casilla = (n: string) => m.getByLabel(`Casilla ${n}`, { exact: true })
   // El marco de Sumied (el de la pantalla aprobada): la prueba lo comprueba antes de medir; si no está, «marco equivocado».
   const marcoDeSumied = async (donde: string) => {
-    const cinta = page.getByRole('tablist', { name: 'La cinta' })
+    const cinta = elMarco(page)
     const esta = await cinta.waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)
     expect(esta, `marco equivocado en ${donde}: no es el marco de Sumied (sin la cinta de arriba; ¿la barra de Folvy?). No se mide el 130.`).toBe(true)
     await expect(m, `marco equivocado en ${donde}: el 130 no está dentro de la ventana de Sumied`).toBeVisible({ timeout: 40_000 })

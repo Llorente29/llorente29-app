@@ -9,6 +9,12 @@ import { expect, type Locator, type Page } from '@playwright/test'
 /** La empresa abierta, arriba (en el marco del núcleo). */
 export const empresaAbierta = (page: Page): Locator => page.locator('[data-prueba="empresa-abierta"]')
 
+/** El marco de Sumied: el del menú nuevo o, en las pruebas que entran con el de antes, el del núcleo. */
+export const elMarco = (page: Page): Locator => page.locator('.m-marco, .k-nucleo').first()
+
+/** La razón social va en el `title` de los dos marcos (el menú nuevo pinta el nombre comercial). */
+export const conNombre = (nombre: string): RegExp => new RegExp(nombre.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+
 export const ventanaSeleccion = (page: Page): Locator => page.getByRole('dialog', { name: 'Selección de empresa' })
 
 /** Abre la ventana con el botón (no con Ctrl E: así se prueba también el botón). */

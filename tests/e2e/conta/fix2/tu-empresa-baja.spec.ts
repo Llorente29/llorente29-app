@@ -18,6 +18,7 @@ import { test, expect, type Locator, type Page, type Route } from '@playwright/t
 import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
+import { elMarco } from '../empresa'
 
 const DIR = 'docs/conta/capturas/fix2'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
@@ -63,7 +64,7 @@ test('FIX2 · «Tu empresa» baja con la rueda hasta el logo (1366 y 1920, norma
   await simular(page, Q)
   mkdirSync(DIR, { recursive: true })
 
-  const cinta = page.getByRole('tablist', { name: 'La cinta' })
+  const cinta = elMarco(page)
   const ventana = page.locator('.k-ventana[data-activa="si"]')
   const zona = ventana.locator('.k-zona[data-activa="si"]')
   const regimen = page.locator('[data-prueba="ficha-regimen"]')

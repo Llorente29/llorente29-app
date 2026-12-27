@@ -25,7 +25,7 @@ test('un documento desde una plantilla: crearla, rellenarla en una ficha y guard
   await expect(aviso).toContainText(`«${plantilla}» creada.`, { timeout: 30_000 })
 
   await page.goto('/conta/crm/embudos?embudo=clientes')
-  await page.getByRole('button', { name: /^(Nuevo cliente|Añadir a )/ }).first().click({ timeout: 30_000 })
+  await page.getByRole('button', { name: /^(Nuevo cliente|Añadir a (?!favoritas))/ }).first().click({ timeout: 30_000 })
   const alta = page.getByRole('dialog')
   await alta.getByRole('textbox', { name: 'Nombre' }).fill(nombre)
   await alta.getByRole('button', { name: /^Crear/ }).click()

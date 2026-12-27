@@ -20,6 +20,7 @@
 
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { delMenuDePersona } from '../menuNuevo'
 
 // El service worker deja pasar las peticiones a la red sin guardarlas (public/sw.js), pero
 // las atiende él: la prueba no vería las suyas y leería el /novedades.json de verdad.
@@ -143,9 +144,8 @@ test('2 · Sumied: «Ver todas las novedades» lleva a Ayuda › Novedades', asy
   await expect(pagina).not.toContainText('Cocina')
   await alLado(page, 'novedades', 'novedades')
   if (lado(page) === 'ordenador') {
-    // También desde la Ayuda de la cabecera.
-    await page.getByRole('button', { name: 'Ayuda' }).click()
-    await expect(page.locator('[data-prueba="ayuda-novedades"]')).toHaveAttribute('href', '/conta/ayuda/novedades')
+    // También desde el menú de la persona.
+    await expect(await delMenuDePersona(page, 'Novedades')).toHaveAttribute('href', '/conta/ayuda/novedades')
   }
   expect(errores).toEqual([])
 })

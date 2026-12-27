@@ -20,6 +20,7 @@ import { test, expect, type Page, type Route } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
 import { rest } from '../api'
 import { encender } from '../d5/comun'
+import { elMarco } from '../empresa'
 
 const DIR = 'docs/conta/capturas/bie1'
 const json = (r: Route, cuerpo: unknown) => r.fulfill({ status: 200, contentType: 'application/json', headers: { 'content-range': '*/*' }, body: JSON.stringify(cuerpo) })
@@ -86,7 +87,7 @@ test('BIE1 · Inmovilizado y el libro de bienes de inversión: las cifras de la 
   const sim = await simular(page, Q, CUENTA_A.id)
   mkdirSync(DIR, { recursive: true })
 
-  const cinta = page.getByRole('tablist', { name: 'La cinta' })
+  const cinta = elMarco(page)
   const inm = page.locator('[data-prueba="inmovilizado"]')
   const marcoDeSumied = async (donde: string, ventana: ReturnType<Page['locator']>) => {
     const esta = await cinta.waitFor({ state: 'visible', timeout: 40_000 }).then(() => true).catch(() => false)

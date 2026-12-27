@@ -10,6 +10,7 @@
 // (regla 8). INDCR: la cuota, de los conceptos fijos de cada ficha, con noviembre emitido desde Sumied. Capturas a 1440 en claro y oscuro y en móvil, para ponerlas al lado de la maqueta (artefacto del run).
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, entrarComo } from '../sesion'
+import { delMenuDePersona, irPorElMenu } from '../menuNuevo'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
@@ -29,12 +30,9 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   await servir(page, 'panel', 'panel-coste')
   await entrarComo(page, CUENTA_A.email)
 
-  // Desde el menú del CRM: grupo «Dirección» › Indicadores.
+  // Desde el menú: Nexo › Indicadores.
   await page.goto('/conta/crm/hoy')
-  const lado = page.getByRole('navigation', { name: /^Menú del? / })
-  await expect(lado.getByText('Dirección', { exact: true })).toBeAttached({ timeout: 30_000 })
-  // El menú va plegado y se abre al acercar el ratón: el clic del ratón caía en la entrada de al lado (en rojo en main la noche del 25/12).
-  await lado.getByRole('link', { name: 'Indicadores' }).dispatchEvent('click')
+  await irPorElMenu(page, 'crm', 'indicadores')
   await expect(page).toHaveURL(/\/conta\/crm\/indicadores$/)
   await expect(page.getByRole('heading', { name: 'Indicadores del despacho', level: 1 })).toBeVisible({ timeout: 30_000 })
   await expect(page.getByText('Noviembre 2026 · las siete cifras')).toContainText('y con noviembre de 2025')
@@ -77,15 +75,12 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   await page.setViewportSize({ width: tamano.width, height: info.project.name === 'ordenador' ? 1900 : 3400 })
   if (info.project.name === 'ordenador') {
     await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-cuota-claro-1440.png' })
-    // «Claro / Oscuro» solo se ve con el menú desplegado: se despliega al poner el ratón encima.
-    await lado.hover()
-    await page.getByRole('radio', { name: 'Oscuro' }).click()
+    await (await delMenuDePersona(page, 'Ver en oscuro')).click()
     // El menú anima su fondo (transition de la piel, 0,12 s): la captura, cuando ha acabado.
     await page.mouse.move(720, 10)
     await page.waitForTimeout(400)
     await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-cuota-oscuro-1440.png' })
-    await lado.hover()
-    await page.getByRole('radio', { name: 'Claro' }).click()
+    await (await delMenuDePersona(page, 'Ver en claro')).click()
   } else {
     await page.screenshot({ path: 'docs/conta/capturas/indicadores/panel-cuota-movil.png' })
   }
@@ -103,7 +98,7 @@ test('indicadores: menú, Ctrl+K, panel del primer año y coste a mano', async (
   // Ctrl+K lleva a Indicadores (solo en ordenador: el móvil no tiene teclado).
   if (info.project.name === 'ordenador') {
     await page.goto('/conta/crm/hoy')
-    await page.getByRole('button', { name: /Buscar o hacer/ }).click()
+    await page.getByRole('button', { name: /^Buscar todo/ }).click()
     await page.keyboard.type('indicadores')
     await page.getByRole('option', { name: /Indicadores/ }).first().click()
     await expect(page).toHaveURL(/\/conta\/crm\/indicadores$/)

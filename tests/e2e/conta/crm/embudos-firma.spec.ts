@@ -19,7 +19,7 @@ test('mandar a firmar un documento de la ficha: prepararlo y ver lo que le llega
   const nuevo = page.getByRole('button', { name: 'Nuevo embudo' }), poner = page.getByRole('button', { name: 'Poner el tablero de Sumied' })
   await expect(nuevo.or(poner).first()).toBeVisible({ timeout: 30_000 })
   if (await poner.isVisible()) { await poner.click(); await expect(aviso).toContainText('Tablero puesto') }
-  await page.getByRole('button', { name: /^(Nuevo cliente|Añadir a )/ }).first().click()
+  await page.getByRole('button', { name: /^(Nuevo cliente|Añadir a (?!favoritas))/ }).first().click()
   const alta = page.getByRole('dialog')
   await alta.getByRole('textbox', { name: 'Nombre' }).fill(nombre)
   await alta.getByRole('button', { name: /^Crear/ }).click()
