@@ -5,7 +5,7 @@
 // IRPF, líquido y coste. Las que prueban algo por sí solas son la base, las dos cuotas, lo adelantado y la base de IRPF. El porcentaje de retención
 // se saca de la propia nómina hasta que lo calcule NOM3, y el líquido y el coste salen de las demás (en Cegid cuadran así las 160: medido).
 //
-//   1. Pasar vara-extraer.sql en producción (solo lee) y dejar los tres resultados en una carpeta de /tmp: nominas.txt, reglas.json, conceptos.json.
+//   1. Pasar vara-extraer.sql en producción (solo lee) y dejar los cuatro resultados en una carpeta de /tmp: nominas.txt, reglas.json, conceptos.json, contratos.txt.
 //   2. node scripts/conta/laboral/vara.ts /tmp/vara            → solo recuentos y causas: es lo que se pega en el PR.
 //      node scripts/conta/laboral/vara.ts /tmp/vara detalle    → una línea por nómina distinta, con importes: NO se pega en ningún sitio.
 //
@@ -20,6 +20,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { calcularConceptos, type Entrada, type FilaConcepto } from '../../../supabase/functions/_shared/nomina/conceptos.ts'
+import { calcularBruto, contratosDelMes, type Bruto, type FilaContrato } from '../../../supabase/functions/_shared/nomina/bruto.ts'
 import { calcularNeto, cuotaDirecta, type DatosNeto, type Situacion } from '../../../supabase/functions/_shared/nomina/neto.ts'
 import { escribirCentimos } from '../../../supabase/functions/_shared/nomina/formulas.ts'
 import { LectorReglas, type FilaRegla } from '../../../supabase/functions/_shared/nomina/reglas.ts'
@@ -34,7 +35,7 @@ interface Caso { reglas: FilaRegla[]; conceptos: FilaConcepto[]; entradas: Entra
 type Cifras = Record<'base común' | 'base de accidentes' | 'S.S. trabajador' | 'S.S. empresa' | 'adelantado' | 'base IRPF' | 'retención' | 'líquido' | 'coste', number>
 
 const [carpeta, modo] = process.argv.slice(2)
-if (!carpeta) { console.error('Falta la carpeta con nominas.txt, reglas.json y conceptos.json.'); process.exit(2) }
+if (!carpeta) { console.error('Falta la carpeta con nominas.txt, reglas.json, conceptos.json y contratos.txt.'); process.exit(2) }
 const leer = (f: string): string => readFileSync(join(carpeta, f), 'utf8').trim()
 const cent = (t: string): number => Math.round(Number(t) * 100)
 const REGLAS = JSON.parse(leer('reglas.json')) as FilaRegla[]
@@ -197,3 +198,72 @@ console.log('Causas (una nómina puede tener varias):')
 for (const [k, v] of [...porCausa].sort()) console.log(`  ${String(v).padStart(3)} · ${k}`)
 for (const s of sinCausa) console.log(`  SIN CAUSA · ${s}`)
 if (sinCausa.length) process.exitCode = 1
+
+// ── DEL CONTRATO AL BRUTO (NOM2b) ──
+// De la nómina no se coge nada: solo las fechas y la jornada del contrato, y el salario mínimo del año, que es lo que cobran todos.
+// Se compara sueldo (1 y 704) y parte de las pagas (60). Lo demás (incentivos, comisiones, horas, finiquito) no sale del contrato.
+// Prueba los días, la jornada y el reparto de las pagas. NO prueba los cambios a mitad de mes, lo pactado, los grupos 8 a 11, las pagas aparte ni las fórmulas:
+// en estas nóminas no hay ninguno. Eso, en tests/unit/nomina/bruto.test.ts.
+interface Contrato extends FilaContrato { persona: string; jornada: string; coef: string }
+const CONTRATOS = leer('contratos.txt').split('\n').map((l): Contrato => {
+  const [persona, , alta, baja, jornada, coef] = l.split('|')
+  return { persona, fecha_alta: alta, fecha_baja: baja || null, fecha_fin_prevista: null, antiguedad_reconocida: null, jornada, coef }
+})
+const contratoDe = (n: Nomina): { contrato: Contrato; aviso: string | null } => {
+  const { contratos, aviso } = contratosDelMes(CONTRATOS.filter((c) => c.persona === n.persona), n.anio, n.mes)
+  return { contrato: contratos[Number(n.recibo) - 1], aviso }
+}
+/** Los de Madrid que caen entre semana: con ellos salen los días laborables del listado. */
+const FESTIVOS = ['2023-12-06', '2023-12-08', '2023-12-25', '2024-01-01', '2024-03-28', '2024-03-29', '2024-05-01', '2024-05-02', '2024-05-15', '2024-07-25', '2024-08-15', '2024-11-01', '2024-12-06', '2024-12-25',
+  '2025-01-01', '2025-01-06', '2025-04-17', '2025-04-18', '2025-05-01', '2025-05-02', '2025-05-15', '2025-07-25', '2025-08-15', '2025-11-10', '2025-12-08', '2025-12-25',
+  '2026-01-01', '2026-01-06', '2026-04-02', '2026-04-03', '2026-05-01', '2026-05-15']
+const brutoCon = (n: Nomina, c: Contrato, minimo: number, conBaja = false) => calcularBruto({
+  anio: n.anio, mes: n.mes, contrato: c, horasDia: 8, festivos: FESTIVOS, conceptos: CONCEPTOS, ausencias: conBaja ? [{ nombre: 'baja', desde: c.fecha_alta ?? '', hasta: null }] : [],
+  condiciones: [{ vigente_desde: c.fecha_alta ?? '', vigente_hasta: null, grupo_cotizacion: '4', jornada: c.jornada, coef_parcial: c.coef, horas_semana: null, pagas_anuales: 14, pagas_prorrateadas: true }],
+  salario: [{ concepto_codigo: '1', importe: minimo / 100, periodicidad: 'paga', origen: 'convenio', vigente_desde: c.fecha_alta ?? '', vigente_hasta: null, lote_id: null }],
+})
+const lineaDe = (b: Bruto, codigo: string): number => b.calculo.lineas.find((l) => l.codigo === codigo)?.centimos ?? 0
+const cuentas = { iguales: 0, baja: 0, enteros: 0, enterosIguales: 0, seguidos: 0, netoIgual: 0, netoAntes: 0 }
+const porQue = new Map<string, number>()
+for (const n of NOMINAS) {
+  const { contrato, aviso } = contratoDe(n)
+  if (aviso) cuentas.seguidos++
+  const suyo = valor('salario_minimo_mes', fecha(n))
+  if (DIAS.get(n)?.baja) {
+    if (brutoCon(n, contrato, suyo, true).ok) throw new Error('Una baja no puede salir calculada.')
+    cuentas.baja++
+    continue
+  }
+  const probar = (minimo: number) => {
+    const r = brutoCon(n, contrato, minimo)
+    if (!r.ok) throw new Error(r.faltan.join(' '))
+    return { b: r.bruto, sueldo: lineaDe(r.bruto, '1') - de(n, '1', '704'), pagas: lineaDe(r.bruto, 'prorrata_pagas') - de(n, '60') }
+  }
+  const x = probar(suyo), antes = probar((n.mes <= 2 && valor('salario_minimo_mes', `${n.anio - 1}-12-31`)) || suyo)
+  const iguales = (y: typeof x): boolean => y.sueldo === 0 && y.pagas === 0
+  if (entero(n)) cuentas.enteros++
+  // Y si los días y las horas que salen del contrato valen para el neto, con los importes de la nómina.
+  const c = caso(n), suyos = distintas(n, { ...c, datos: { ...c.datos, ...x.b.datos, parcial: x.b.datos.parcial } })
+  if (!distintas(n, c).length) cuentas.netoAntes++
+  if (!suyos.length) cuentas.netoIgual++
+  if (modo === 'detalle' && !suyos.length !== !distintas(n, c).length) console.log(`DÍAS ${n.persona} ${n.mes}/${n.anio}/${n.recibo} · ${suyos.length ? 'deja de ser igual' : 'pasa a ser igual'} · ${suyos.join(' · ')} · ${JSON.stringify(x.b.datos)} ${JSON.stringify(c.datos.parcial)}`)
+  if (iguales(x)) { cuentas.iguales++; if (entero(n)) cuentas.enterosIguales++; continue }
+  // El mismo cálculo, con el medio céntimo hacia abajo al llevar la parte de las pagas a su jornada.
+  const mitadAbajo = Math.round(Math.ceil(Math.round(suyo / 12) * 2 * (Number(contrato.coef) || 1) - 0.5) * x.b.datos.dias / 30)
+  const suma = (y: typeof x): boolean => Math.abs(y.sueldo + y.pagas) <= 1 && Math.abs(y.sueldo) <= 3 && Math.abs(y.pagas) <= 3
+  const causa = iguales(antes) ? 'Se supo después · Cobró el salario mínimo del año anterior: el nuevo aún no estaba publicado'
+    : x.sueldo === 0 && mitadAbajo === de(n, '60') ? 'Cegid lo hizo de otra manera · Medio céntimo hacia abajo en la parte de las pagas a tiempo parcial'
+      : suma(x) ? 'Cegid lo hizo de otra manera · Dos o tres céntimos cambiados entre sueldo y pagas: suma lo mismo, o uno menos'
+        : de(n, '704') > 0 && x.sueldo + x.pagas === 0 ? 'Cegid lo hizo de otra manera · Puso el plus del convenio y rebajó sueldo y pagas: el total es el mismo'
+        : suma(antes) ? 'Se supo después · El salario mínimo del año anterior, y un céntimo cambiado de sueldo a pagas'
+          : x.sueldo < 0 && x.sueldo * 2 === -de(n, '1') && x.pagas * 2 === -de(n, '60') && Number(contrato.coef) === 0.5 ? 'Cegid lo hizo de otra manera · Pagó a jornada completa con un contrato de media jornada'
+            : x.pagas === 0 && Math.abs(x.sueldo) > 100 && Array.from({ length: 31 }, (_, k) => Math.round(suyo * (k + 1) / 30)).every((s) => s !== de(n, '1')) ? 'Cegid lo hizo de otra manera · Sueldo puesto a mano: las pagas son las de sus días y el sueldo no sale con ningún número de días'
+              : 'SIN CAUSA'
+  porQue.set(causa, (porQue.get(causa) ?? 0) + 1)
+  if (modo === 'detalle') console.log(`BRUTO ${n.persona} ${n.mes}/${n.anio}/${n.recibo} · ${causa} · sueldo ${x.sueldo} (${antes.sueldo}), pagas ${x.pagas} (${antes.pagas}) · días ${x.b.datos.dias}, Cegid ${n.dias}`)
+}
+console.log(`\nDel contrato al bruto: ${NOMINAS.length} nóminas. Con baja, no se calculan: ${cuentas.baja}. Se comparan ${NOMINAS.length - cuentas.baja}: iguales ${cuentas.iguales}, distintas ${NOMINAS.length - cuentas.baja - cuentas.iguales}.`)
+console.log(`De las que son de un mes entero, ${cuentas.enteros}: iguales ${cuentas.enterosIguales}. Con dos contratos seguidos que no suman 30 días: ${cuentas.seguidos}.`)
+console.log(`Con los días y las horas del contrato, el neto sale igual en ${cuentas.netoIgual} (con los del listado, en ${cuentas.netoAntes}).`)
+for (const [k, v] of [...porQue].sort()) console.log(`  ${String(v).padStart(3)} · ${k}`)
+if (porQue.has('SIN CAUSA') || cuentas.netoIgual < cuentas.netoAntes) process.exitCode = 1

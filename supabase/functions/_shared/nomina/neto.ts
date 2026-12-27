@@ -43,8 +43,13 @@ export interface DatosNeto {
   contrato: 'indefinido' | 'temporal' | 'alternancia'
   /** Los días que cotizan por lo cobrado, sin los de `situaciones`. En los grupos 1 a 7, un mes entero son 30. */
   dias: number
-  /** Solo a tiempo parcial: las horas del mes por las que se cobra, con los festivos, y la parte de la jornada completa. */
-  parcial?: { horas: number | string; coeficiente: number | string }
+  /** Solo a tiempo parcial: las horas trabajadas en el mes, sin los festivos (art. 39.2), y la parte de la jornada completa. */
+  parcial?: {
+    horas: number | string
+    coeficiente: number | string
+    /** De los días del mes, los que ha estado a jornada completa, si ha cambiado dentro del mes: esos van a la mínima por días. */
+    diasCompletos?: number
+  }
   /** La actividad con la que cotiza la cuenta, en cada clasificación: hasta 2025, la de 2009. Se coge la del día. */
   actividades: readonly Actividad[]
   ocupacion?: string | null
@@ -141,9 +146,11 @@ function calcular(calculo: Calculo, reglas: LectorReglas, d: DatosNeto): Resulta
   if (tipoIrpf === null) faltan.push('El porcentaje de retención va de 0 a 100, con dos decimales como mucho.')
   const horas = d.parcial ? Fraccion.leer(d.parcial.horas) : null
   const jornada = d.parcial ? Fraccion.leer(d.parcial.coeficiente) : Fraccion.de(1n)
+  const completos = d.parcial?.diasCompletos ?? 0
+  if (!Number.isInteger(completos) || completos < 0 || completos > d.dias) faltan.push('Los días a jornada completa no cuadran con los del mes.')
   const cotizaEnElMes = calculo.lineas.some((l) => l.concepto.clase !== 'deduccion' && l.concepto.liquidacion === 'mes' && l.centimos !== 0 && (l.concepto.cotiza_cc === 'si' || l.concepto.cotiza_at === 'si'))
   if (cotizaEnElMes && d.dias === 0) faltan.push('Se cobra algo que cotiza y no hay ningún día trabajado en el mes.')
-  if (horas && (horas.comparar(CERO) < 0 || horas.comparar(Fraccion.de(BigInt(delMesReal * 8))) > 0 || (d.dias > 0 && horas.n === 0n))) faltan.push('Las horas del mes no cuadran con los días.')
+  if (horas && (horas.comparar(CERO) < 0 || horas.comparar(Fraccion.de(BigInt(delMesReal * 8))) > 0 || (d.dias > completos && horas.n === 0n))) faltan.push('Las horas del mes no cuadran con los días.')
   if (jornada.comparar(CERO) <= 0 || jornada.comparar(Fraccion.de(1n)) > 0) faltan.push('El coeficiente de jornada va de más de 0 a 1.')
   const deVacaciones = calculo.lineas.some((l) => l.concepto.liquidacion === 'vacaciones')
   if (deVacaciones && !d.diasVacaciones) faltan.push('Faltan los días de vacaciones no disfrutadas que se pagan.')
@@ -229,22 +236,22 @@ function calcular(calculo: Calculo, reglas: LectorReglas, d: DatosNeto): Resulta
   const bases = (cual: 'comunes' | 'accidentes'): Trozo[] => {
     const deGrupo = cual === 'comunes'
     const cobrado = [...delMes.map((p) => p[cual]).filter((n) => n !== 0), ...prorratas]
-    const minimaMes = horas ? horas.por(deGrupo ? importe('base_min_hora', grupo) : importe('tope_min_hora')) : deGrupo ? enDias('base_min', grupo, d.dias) : topeMinimo(d.dias)
+    const porDias = (n: number): Fraccion => (deGrupo ? enDias('base_min', grupo, n) : topeMinimo(n))
+    const minimaMes = horas ? horas.por(deGrupo ? importe('base_min_hora', grupo) : importe('tope_min_hora')).mas(completos ? porDias(completos) : CERO) : porDias(d.dias)
     // Un día de baja o sin sueldo no baja de la mínima del grupo a jornada completa (arts. 6.4 y 7); sin sueldo, a tiempo parcial, en su parte.
-    const minimaDia = (n: number): Fraccion => (deGrupo ? enDias('base_min', grupo, n) : topeMinimo(n))
     const lista: Trozo[] = [trozo('mes', d.dias, sumar(cobrado), minimaMes.aCentimos(), maximaDe(d.dias), cobrado.map(escribirCentimos).join(' + ') || '0,00')]
     for (const s of situaciones) {
       const diaria = (deGrupo ? undefined : s.baseDiariaAccidentes) ?? s.baseDiaria ?? 0
       const suya = s.motivo === 'baja' ? diaria * s.dias : 0
       // Con 31 días de baja a tiempo parcial, entre todos no pasan de la máxima de un mes.
       const maxima = mensual ? Math.min(maximaDe(s.dias), maximaDe(30) - sumar(lista.map((t) => t.base))) : maximaDe(s.dias)
-      const minima = s.motivo === 'sin_sueldo' ? minimaDia(s.dias).por(jornada).aCentimos() : d.parcial ? 0 : minimaDia(s.dias).aCentimos()
+      const minima = s.motivo === 'sin_sueldo' ? porDias(s.dias).por(jornada).aCentimos() : d.parcial ? 0 : porDias(s.dias).aCentimos()
       lista.push(trozo(s.motivo, s.dias, suya, minima, maxima, s.motivo === 'baja' ? `${escribirCentimos(diaria)} × ${dias(s.dias)}` : `la mínima de ${dias(s.dias)}`))
     }
     if (deVac.length) {
       // Se cotizan aparte, por sus días (art. 30). La norma solo nombra la máxima; Cegid las lleva también a la mínima, y aquí igual.
       const n = d.diasVacaciones ?? 0
-      lista.push(trozo('vacaciones', n, sumar(deVac.map((p) => p[cual])), minimaDia(n).por(jornada).aCentimos(), maximaDe(n), deVac.map((p) => escribirCentimos(p[cual])).join(' + ')))
+      lista.push(trozo('vacaciones', n, sumar(deVac.map((p) => p[cual])), porDias(n).por(jornada).aCentimos(), maximaDe(n), deVac.map((p) => escribirCentimos(p[cual])).join(' + ')))
     }
     const otros = sumar(deOtros.map((p) => p[cual]))
     if (otros !== 0) lista.push(trozo('otros_meses', null, otros, 0, null, deOtros.filter((p) => p[cual] !== 0).map((p) => escribirCentimos(p[cual])).join(' + ')))
