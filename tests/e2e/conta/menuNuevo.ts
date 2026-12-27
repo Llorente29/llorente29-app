@@ -56,3 +56,8 @@ export async function pantallasDe(page: Page, area: string): Promise<string[]> {
   await cerrarElMenu(page)
   return nombres.map((x) => x.trim())
 }
+
+/** En un área, en una pantalla que cuelga de otra (una tabla de las tablas, un apartado): marcada el área, sin mirar cuál. */
+export async function enElArea(page: Page, area: string): Promise<void> {
+  await expect(page.locator(`[data-prueba="menu-${area}"]`)).toHaveAttribute('aria-current', 'page')
+}

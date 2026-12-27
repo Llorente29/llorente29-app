@@ -12,7 +12,7 @@
 import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, CUENTA_B, entrarComo } from '../sesion'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
-import { estasEn } from '../menuNuevo'
+import { enElArea } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/c00'
 
@@ -30,7 +30,7 @@ test('cuenta B (Canarias, sin interruptor ni Cocina): impuestos con el IGIC arri
   await expect(page.getByRole('main').locator('.cx-antetitulo').first()).toHaveText('Definiciones')
   await expect(page.getByRole('navigation', { name: 'Ajustes' })).toHaveCount(0)
   await expect(page.getByRole('main').getByRole('link', { name: /^Impuestos/ })).toHaveAttribute('aria-current', 'page')
-  await estasEn(page, 'ajustes', 'tablas')
+  await enElArea(page, 'ajustes')
   await expect(page.getByRole('toolbar', { name: 'Acciones de Definiciones' }).getByRole('button', { name: 'Ver: Impuestos. Cambiar' })).toBeVisible()
 
   // Abre con TODAS (D5): «Todos» pulsado, y las dos separaciones a la vista.

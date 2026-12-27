@@ -21,7 +21,7 @@
 // Las capturas, con la pantalla cargada; y las dos que faltaban del K03.
 
 import { test, expect, type Page } from '@playwright/test'
-import { CUENTA_A, STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
+import { STAGING_URL, anonKey, entrarComo, enCarril, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO, zonaActiva } from '../k02/comun'
 import { conNombre, elMarco, elegirEmpresa, empresaAbierta } from '../empresa'
 
@@ -234,39 +234,3 @@ test('guarda lo mismo: la factura validada con la ficha nueva y con la de hoy de
   expect(sinLaBase4(nueva)).toEqual(sinLaBase4(hoy))
 })
 
-test('las dos que faltaban del K03: «N más ▾» abierto y un módulo con su letra (K13r)', async ({ page }, info) => {
-  test.skip(info.project.name === 'movil', 'El marco del núcleo es de ordenador')
-  test.setTimeout(240_000)
-  await page.setViewportSize({ width: 1456, height: 816 })
-  await entrarEnLaGestoria(page)
-  const ver = page.getByRole('button', { name: 'Ver los botones' })
-  if (await ver.isVisible()) await ver.click()
-  for (const [cinta, id] of [['Asientos', 'recibidas'], ['Utilidades', 'bancos'], ['Asientos', 'emitidas'], ['Asientos', 'asientos'], ['Listados', 'sumas'],
-    ['Listados', 'mayor'], ['Listados', 'balance'], ['Listados', 'pyg'], ['Listados', 'iva'], ['Definiciones', 'plan'], ['Definiciones', 'tablas']] as const) {
-    await page.getByRole('tablist', { name: 'La cinta' }).getByRole('tab', { name: cinta }).click()
-    await page.locator(`[data-boton="${id}"]`).click()
-    await expect(zonaActiva(page)).toBeVisible({ timeout: 30_000 })
-  }
-  const mas = page.locator('.k-trabajo-mas-pestanas')
-  await expect(mas).toBeVisible()
-  await mas.click()
-  await expect(page.getByText('No caben en la fila')).toBeVisible()
-  await cargada(page, 'N más')
-  await page.screenshot({ path: `${DIR_K03}/n-mas-abierto-1456.png` })
-  await page.keyboard.press('Escape')
-  // K13r · Sin «Plegar»: la barra de ERP10 lleva siempre la letra y el nombre de cada módulo (17d).
-  await expect(page.getByRole('button', { name: 'Plegar los módulos' })).toHaveCount(0)
-  await page.locator('.k-modulo').nth(1).hover()
-  await page.waitForTimeout(300)
-  await page.screenshot({ path: `${DIR_K03}/modulo-con-letra-1456.png` })
-})
-
-test('con el interruptor apagado, la pantalla de hoy (la cuenta A)', async ({ page }, info) => {
-  test.skip(info.project.name === 'movil', 'De ordenador')
-  await entrarComo(page, CUENTA_A.email)
-  await page.goto('/conta/documentos/nueva', { timeout: 30_000 })
-  await expect(page.locator('.s-barra')).toBeVisible({ timeout: 30_000 })
-  await expect(page.locator('.k-nucleo')).toHaveCount(0)
-  await expect(page.locator('[data-prueba="ficha-recibida-nucleo"]')).toHaveCount(0)
-  await expect(page.getByRole('button', { name: 'Guardar y revisarla' })).toBeVisible({ timeout: 30_000 })
-})

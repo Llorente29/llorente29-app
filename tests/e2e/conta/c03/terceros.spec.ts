@@ -20,7 +20,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, CUENTA_B, entrarComo, pedirSesion, type Sesion, enCarril } from '../sesion'
 import { borrarProveedor, cifInventado, rest } from '../api'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
-import { estasEn, pantallasDe } from '../menuNuevo'
+import { abrirArea, estasEn, irPorElMenu, pantallasDe } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/c03'
 const CATERING = enCarril('c0300000-0000-4000-8000-000000000011')
@@ -67,20 +67,15 @@ test('lista de clientes y proveedores: papeles, filtros y archivados', async ({ 
   // Regla 7: el archivado no sale en «Todos», sale en su filtro.
   await expect(page.getByRole('link', { name: /Distribuciones Antiguas/ })).toHaveCount(0)
   await capturar(page, 'lista')
-  await abrirMenu()
-  await papeles.getByRole('link', { name: 'Plataformas', exact: true }).click()
+  await (await abrirArea(page, 'facturas')).getByRole('link', { name: 'Plataformas', exact: true }).click()
   await expect(page).toHaveURL(/[?&]ver=plataformas(&|$)/)
-  await abrirMenu()
-  await expect(papeles.getByRole('link', { name: 'Plataformas', exact: true })).toHaveAttribute('aria-current', 'page')
-  if (lado(page) === 'movil') await page.getByRole('button', { name: 'Cerrar el menú' }).click()
   await expect(page.getByRole('link', { name: /Plataforma Norte/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Catering Eventos Norte/ })).toHaveCount(0)
   await page.getByRole('button', { name: /^Archivados · \d+$/ }).click()
   await expect(page.getByRole('link', { name: /Distribuciones Antiguas/ })).toBeVisible()
   await expect(page.getByText(/histórico de 2024/).first()).toBeVisible()
   // Buscar por NIF.
-  await abrirMenu()
-  await papeles.getByRole('link', { name: 'Todos', exact: true }).click()
+  await irPorElMenu(page, 'facturas', 'terceros')
   await page.getByLabel('Buscar por nombre o NIF').fill('B91030023')
   await expect(page.getByRole('link', { name: /Marcas del Sur/ })).toBeVisible()
   await expect(page.getByRole('link', { name: /Plataforma Norte/ })).toHaveCount(0)
@@ -90,7 +85,7 @@ test('plataforma (N9): te debe, liquidaciones con diferencia y lo aprendido', as
   const s = await entrarComo(page, CUENTA_A.email)
   vigilar(page)
   const id = await partyDe(s, 'Plataforma Norte')
-  await page.goto(`/conta/clientes-y-proveedores/${id}`)
+  await page.goto(`/conta/clientes-y-proveedores/${id}/ficha`)
   await expect(page.getByRole('heading', { level: 1, name: 'Plataforma Norte' })).toBeVisible()
   if (lado(page) === 'ordenador') {
     await expect(page.getByText('Plataforma de reparto')).toBeVisible()
@@ -124,7 +119,7 @@ test('plataforma: subir la liquidación de Glovo con la fixture', async ({ page 
   const borrar = () => rest(s, 'DELETE', `channel_settlement?account_id=eq.${CUENTA_A.id}&import_key=like.glovo:GL-*`)
   await borrar()
   try {
-    await page.goto(`/conta/clientes-y-proveedores/${id}`)
+    await page.goto(`/conta/clientes-y-proveedores/${id}/ficha`)
     await page.getByRole('button', { name: 'Subir liquidación' }).click()
     await page.getByLabel('Fichero de liquidaciones').setInputFiles(FIXTURE_GLOVO)
     await expect(page.getByText(/^\d+ liquidaciones de Glovo$/)).toBeVisible()
@@ -146,7 +141,7 @@ test('socio de marca (N10): el mes por local y «Preparar liquidación»', async
   const s = await entrarComo(page, CUENTA_A.email)
   vigilar(page)
   const id = await partyDe(s, 'Marcas del Sur')
-  await page.goto(`/conta/clientes-y-proveedores/${id}`)
+  await page.goto(`/conta/clientes-y-proveedores/${id}/ficha`)
   await expect(page.getByRole('heading', { level: 1, name: 'Marcas del Sur' })).toBeVisible()
   await expect(page.getByRole('button', { name: /^Preparar liquidación de / })).toBeVisible()
   await sinBarra(page)
@@ -174,7 +169,7 @@ test('plataforma: el 347 según su contrato (respuesta 2) — sin decir pregunta
   const sinDecir = () => rest(s, 'PATCH', `party_role?account_id=eq.${CUENTA_A.id}&party_id=eq.${id}&role=eq.platform`, { platform_model: null })
   expect(await modelo(), 'la semilla no dice cómo vende Plataforma Norte').toBeNull()
   try {
-    await page.goto(`/conta/clientes-y-proveedores/${id}`)
+    await page.goto(`/conta/clientes-y-proveedores/${id}/ficha`)
     const cuentas = page.getByLabel('Sus cuentas')
     // Sin fuente, no asume: lo pregunta, con la norma en pequeño.
     await expect(cuentas.getByText('Según su contrato: comisionista o revendedor. ¿Cuál es?')).toBeVisible()
@@ -223,7 +218,7 @@ test('socio de marca: preparar, lo que no se cierra dice por qué, y confirmar l
   const euros = (n: number) => new Intl.NumberFormat('es-ES', { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: 'always' }).format(Math.abs(n)) + ' €'
   await borrar()
   try {
-    await page.goto(`/conta/clientes-y-proveedores/${id}`)
+    await page.goto(`/conta/clientes-y-proveedores/${id}/ficha`)
     await page.getByRole('button', { name: 'Preparar liquidación de octubre' }).click()
     for (const c of calculo) {
       const zona = page.getByRole('region', { name: `Liquidación de ${c.nombre}` })
@@ -252,7 +247,7 @@ test('socio de marca: preparar, lo que no se cierra dice por qué, y confirmar l
 test('cliente normal: sin facturas, lo dice; archivar y recuperar', async ({ page }, info) => {
   await entrarComo(page, CUENTA_A.email)
   vigilar(page)
-  await page.goto(`/conta/clientes-y-proveedores/${CATERING}`)
+  await page.goto(`/conta/clientes-y-proveedores/${CATERING}/ficha`)
   await expect(page.getByRole('heading', { level: 1, name: 'Catering Eventos Norte' })).toBeVisible()
   await expect(page.getByText('Sus facturas, en Ventas › Facturas.')).toBeVisible()
   await sinBarra(page)
@@ -269,6 +264,7 @@ test('cliente normal: sin facturas, lo dice; archivar y recuperar', async ({ pag
     await expect(page.getByRole('link', { name: /Catering Eventos Norte/ })).toHaveCount(0)
     await page.getByRole('button', { name: /^Archivados · \d+$/ }).click()
     await page.getByRole('link', { name: /Catering Eventos Norte/ }).click()
+    await page.locator('[data-prueba="ficha-completa"]').click()
     await expect(page.getByText('Archivado · Prueba e2e.')).toBeVisible()
     await capturar(page, 'cliente-archivado')
     await page.getByRole('button', { name: 'Recuperar' }).click()

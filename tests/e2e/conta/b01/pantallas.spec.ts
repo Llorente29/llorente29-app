@@ -92,7 +92,7 @@ test.describe('B01 · Bancos, las pantallas', () => {
     await conLimpieza(page, async () => {
       await entrarComo(page, CUENTA_A.email)
       vigilar(page)
-      await page.goto(`/conta/bancos?banco=${NORTE}&mes=2026-10`)
+      await page.goto(`/conta/bancos/movimientos?banco=${NORTE}&mes=2026-10`)
       // S02 · PR 2: cada página de Bancos pinta su encabezado (EncabezadoPagina); el h1, visible, es
       // el nombre de la página («Movimientos»), no el del apartado.
       const encabezado = page.locator('header.s-encabezado')
@@ -258,7 +258,7 @@ test.describe('B01 · Bancos, las pantallas', () => {
     await conLimpieza(page, async () => {
       await entrarComo(page, CUENTA_A.email)
       vigilar(page)
-      await page.goto(`/conta/bancos?banco=${NORTE}&mes=2026-10`)
+      await page.goto(`/conta/bancos/movimientos?banco=${NORTE}&mes=2026-10`)
       // S02 · PR 2: se fue la portada por niveles del móvil (PortadaMovil, sus apartados y «‹ Bancos»):
       // el móvil abre Movimientos, con su encabezado, en «Para confirmar». Las páginas, en el cajón;
       // el principal, abajo, bajo el pulgar; los blancos, dentro de «Más acciones».

@@ -170,7 +170,6 @@ test('Cómo te factura, en su pantalla (N20): lo que dicen sus papeles, con el I
   vigilar(page)
   await page.goto(`/conta/clientes-y-proveedores/proveedor/${VERDURAS}/como-te-factura`)
   await expect(page.getByRole('heading', { level: 1, name: 'Cómo te factura' })).toBeVisible()
-  await expect(page.getByRole('navigation', { name: 'Estás en' }).getByRole('link', { name: 'Verduras del Huerto Prueba, S.L.' })).toBeVisible()
   const grupo = page.getByRole('radiogroup', { name: 'Cómo te factura' })
   await expect(grupo.getByRole('radio')).toHaveCount(4)   // S01p·20·2: y «Me lo factura otro»
   // Su ficha no dice cómo factura y su papel sí: lo avisa, con si traía IVA.

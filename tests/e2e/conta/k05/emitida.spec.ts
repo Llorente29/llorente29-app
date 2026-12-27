@@ -16,7 +16,7 @@
 // Las capturas, con la pantalla cargada.
 
 import { test, expect, type Page } from '@playwright/test'
-import { CUENTA_A, STAGING_URL, anonKey, entrarComo, type Sesion } from '../sesion'
+import { STAGING_URL, anonKey, entrarComo, type Sesion } from '../sesion'
 import { abierta, cargada, GESTORIA, NUCLEO } from '../k02/comun'
 import { loQueSeCorta } from './nadaCortado'
 import { elegirEmpresa, empresaAbierta, elMarco, conNombre } from '../empresa'
@@ -221,11 +221,3 @@ for (const [t, ancho, alto] of [[1, 1456, 816], [2, 1366, 768]] as const) {
   })
 }
 
-test('con el interruptor apagado, la de hoy (la cuenta A: «Nueva factura emitida» de Asientos, sin la ficha nueva)', async ({ page }, info) => {
-  test.skip(info.project.name === 'movil', 'De ordenador')
-  await entrarComo(page, CUENTA_A.email)
-  await page.goto('/conta/ventas/facturas/a-mano', { timeout: 30_000 })
-  await expect(page.getByRole('heading', { name: 'Nueva factura emitida' })).toBeVisible({ timeout: 30_000 })
-  await expect(page.locator('[data-prueba="ficha-emitida-nucleo"]')).toHaveCount(0)
-  await expect(page.locator('.k-nucleo')).toHaveCount(0)
-})

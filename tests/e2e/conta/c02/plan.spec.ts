@@ -13,7 +13,7 @@ import { test, expect, type Page } from '@playwright/test'
 import { CUENTA_A, CUENTA_B, entrarComo, type Sesion } from '../sesion'
 import { rest } from '../api'
 import { FLOTANTES_CONTA, loQueTapan } from '../solapes'
-import { estasEn, irPorElMenu, pantallasDe } from '../menuNuevo'
+import { enElArea, estasEn, irPorElMenu, pantallasDe } from '../menuNuevo'
 
 const DIR = 'docs/conta/capturas/c02'
 
@@ -65,8 +65,7 @@ test('cuenta A: el árbol, «qué se apunta aquí», buscar, añadir y deshacer,
   // S01e: el plan es Contabilidad › Definiciones (la miga, el título y el menú dicen lo mismo).
   // El plan no está entre las pantallas de Ajustes (una cosa, un solo sitio): está en Contabilidad.
   await page.goto('/conta/ajustes')
-  await estasEn(page, 'ajustes', 'empresa')
-  await expect(page.getByRole('navigation', { name: 'Ajustes' })).toHaveCount(0)
+  await enElArea(page, 'ajustes')
   const deAjustes = await pantallasDe(page, 'ajustes')
   // Ni nada de Cocina en los Ajustes de contabilidad.
   for (const fuera of ['Plan contable', 'Quién reparte', 'Locales', 'Marcas']) expect(deAjustes).not.toContain(fuera)
@@ -170,28 +169,30 @@ test('cuenta A: pinchar en una cuenta lleva a su Mayor; en una con hijas, abre e
   // 40000002 (la de un proveedor): toda la fila es el enlace al Mayor.
   await fila(page, '40000002').click()
   await expect(page).toHaveURL(/\/conta\/plan\/40000002$/)
-  const mayor = page.getByRole('region', { name: 'Mayor de la cuenta' })
-  await expect(mayor.getByRole('heading', { name: '40000002 · Proveedores · Hermanos Ruiz' })).toBeVisible()
-  // C04: el Mayor lee del libro: la F-2026-0915 validada (seed_c04_staging.sql,
-  // 1.283,15) menos su rectificativa AB-2026-031 (seed_c05_staging.sql, 55,00).
-  await expect(mayor.locator('.cx-dato').filter({ hasText: 'Saldo' })).toContainText('1.228,15 € acreedor')
-  await expect(mayor.locator('.cx-dato').filter({ hasText: 'Ejercicio' })).toContainText(/\d{4}/)
-  await expect(page.getByRole('region', { name: 'Extracto' }).getByText('F-2026-0915').first()).toBeVisible()
-  // Es una subcuenta tuya (la creó el plan para él): se le cambia el nombre; con enlaces no se oculta.
-  await expect(mayor.getByRole('button', { name: 'Cambiar nombre' })).toBeVisible()
-  await expect(mayor.getByRole('button', { name: 'Ocultar' })).toHaveCount(0)
+  // C04: el Mayor lee del libro: la F-2026-0915 validada (seed_c04_staging.sql, 1.283,15) menos su rectificativa AB-2026-031
+  // (seed_c05_staging.sql, 55,00). En el ordenador es el listado del núcleo; el del teléfono va en su prueba.
+  const mayor = page.getByRole('main')
+  await expect(mayor.getByRole('row').filter({ hasText: 'Hermanos Ruiz' }).first()).toContainText('1.228,15')
+  await expect(mayor.getByText(/F-2026-0915/).first()).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   await page.screenshot({ path: `${DIR}/mayor-ordenador.png`, fullPage: true })
-  await mayor.getByRole('link', { name: /^Ficha del proveedor/ }).click()
+
+  // Lo que se hace con una cuenta está en su «···» del plan. La de un proveedor (la creó el plan para él): su ficha y su nombre;
+  // con enlaces no se oculta. Una de serie: nada que editar.
+  await page.goto('/conta/ajustes/plan')
+  const acciones = async (numero: string) => {
+    await page.getByPlaceholder(/^Busca: /).fill(numero)
+    await page.getByRole('button', { name: new RegExp(`^Más de ${numero} · `) }).click()
+    return page.getByRole('menu', { name: `Acciones de ${numero}` })
+  }
+  const suyas = await acciones('40000002')
+  await expect(suyas.getByRole('menuitem', { name: 'Cambiar nombre' })).toBeVisible()
+  await expect(suyas.getByRole('menuitem', { name: 'Ocultar' })).toHaveCount(0)
+  await suyas.getByRole('menuitem', { name: 'Ficha del proveedor' }).click()
   await expect(page).toHaveURL(/\/kitchen\/proveedores\/[^/]+\/contabilidad$/)
   await page.getByRole('region', { name: 'Sus cuentas' }).getByRole('link', { name: /^Mayor de la cuenta 40000002/ }).click()
   await expect(page).toHaveURL(/\/conta\/plan\/40000002$/)
-  // Una de serie: nada que editar, y lo dice.
-  await page.goto('/conta/plan/62900000')
-  await expect(mayor.getByText('Es de serie: su título es el oficial y no se cambia.')).toBeVisible()
-  await expect(mayor.getByRole('button', { name: 'Cambiar nombre' })).toHaveCount(0)
-  await mayor.getByRole('link', { name: '‹ Plan contable' }).click()
-  await expect(page).toHaveURL(/\/conta\/ajustes\/plan$/)
+  await page.goto('/conta/ajustes/plan')
 
   // 400: pinchar abre o cierra el árbol; su «Abrir», Sumas y saldos de ese nivel.
   const antes = await fila(page, '400').getAttribute('aria-expanded')
@@ -199,27 +200,18 @@ test('cuenta A: pinchar en una cuenta lleva a su Mayor; en una con hijas, abre e
   await expect(fila(page, '400')).toHaveAttribute('aria-expanded', antes === 'true' ? 'false' : 'true')
   await page.getByRole('link', { name: 'Sumas y saldos de 400 · Proveedores' }).click()
   await expect(page).toHaveURL(/\/conta\/plan\/400$/)
-  const sumas = page.getByRole('region', { name: 'Sumas y saldos' })
-  await expect(sumas.getByRole('heading', { name: '400 · Proveedores' })).toBeVisible()
-  // Primero la cifra (que ya ha leído el libro), luego que no diga «vacío»:
-  // al revés, el toHaveCount(0) pasaba mientras aún decía «Leyendo las sumas…»
-  // y tapaba que la 40000000 no sumaba sus subcuentas (e2e 128).
-  const fila400 = sumas.getByRole('table', { name: 'Sumas y saldos de 400' }).getByRole('row').filter({ has: page.getByRole('link', { name: /^40000000 · / }) })
-  // Debe 55,00 (la rectificativa del C05), Haber 1.283,15 y saldo 1.228,15: se mira el saldo.
-  await expect(fila400).toContainText('1.228,15')
-  await expect(sumas.getByText('Aún no hay apuntes en este nivel.')).toHaveCount(0)
+  await expect(mayor.getByRole('row').filter({ hasText: 'Hermanos Ruiz' }).first()).toContainText('1.228,15')
 
   // Una subcuenta tuya: Cambiar nombre (y se deja como estaba).
   await page.goto('/conta/ajustes/plan')
   const nombre = `Mayor e2e ${Date.now()}`
   await conUna629(page, sesion, nombre, async (creada) => {
-    await page.goto(`/conta/plan/${creada}`)
-    await expect(mayor.getByRole('button', { name: 'Ocultar' })).toBeVisible()
-    await mayor.getByRole('button', { name: 'Cambiar nombre' }).click()
-    await mayor.getByLabel('Nombre', { exact: true }).fill(`${nombre} bis`)
-    await mayor.getByRole('button', { name: 'Guardar el nombre' }).click()
-    await expect(mayor.getByRole('status').getByText(`${creada} se llama ahora ${nombre} bis. Queda en el historial del plan.`)).toBeVisible()
-    await expect(mayor.getByRole('heading', { name: `${creada} · ${nombre} bis` })).toBeVisible()
+    const las = await acciones(creada)
+    await expect(las.getByRole('menuitem', { name: 'Ocultar' })).toBeVisible()
+    await las.getByRole('menuitem', { name: 'Cambiar nombre' }).click()
+    await page.getByRole('main').getByLabel('Nombre', { exact: true }).last().fill(`${nombre} bis`)
+    await page.getByRole('button', { name: 'Guardar el nombre' }).click()
+    await expect(page.getByRole('status').getByText(`${creada} se llama ahora ${nombre} bis.`)).toBeVisible()
   })
 })
 

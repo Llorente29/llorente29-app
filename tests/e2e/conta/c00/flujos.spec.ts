@@ -93,7 +93,8 @@ test('cambiar de empresa, rechazar una sugerencia y cambiar un dato que puso la 
     await expect(tipo.getByRole('button', { name: 'Lo puso Folvy. Ver por qué' })).toBeVisible()
     await page.getByRole('button', { name: 'Cambiar quién eres' }).click()
     await page.getByLabel('Tipo', { exact: true }).selectOption({ label: 'Sociedad anónima' }) // no «Tipo de vía»
-    await page.getByRole('button', { name: 'Guardar' }).click()
+    // El de «Quién eres»: «Tipo de régimen» tiene el suyo, apagado.
+    await page.getByRole('button', { name: 'Guardar' }).and(page.locator(':enabled')).click()
     await expect(tipo.getByText('Sociedad anónima')).toBeVisible()
     await expect(tipo.getByRole('button', { name: 'Lo puso Folvy. Ver por qué' })).toHaveCount(0)
 

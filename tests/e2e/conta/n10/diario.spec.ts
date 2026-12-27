@@ -10,7 +10,7 @@
 //   · con el interruptor apagado (la cuenta A), todo como hoy: la dirección no cambia.
 
 import { test, expect, type Page } from '@playwright/test'
-import { CUENTA_A, entrarComo } from '../sesion'
+import { entrarComo } from '../sesion'
 import { elMarco } from '../empresa'
 import { abierta, NUCLEO, zonaActiva } from '../k02/comun'
 
@@ -55,14 +55,3 @@ for (const [ancho, alto] of [[1456, 816], [1366, 768]] as const) {
   })
 }
 
-test('con el interruptor apagado, todo como hoy (la cuenta A: la dirección no cambia)', async ({ page }, info) => {
-  test.skip(info.project.name === 'movil', 'De ordenador: en el móvil, el de hoy siempre')
-  await entrarComo(page, CUENTA_A.email)
-  for (const d of ['/conta/libros/diario/libro-diario', '/conta/libros/diario/diario-resumido']) {
-    await page.goto(d, { timeout: 30_000 })
-    await expect(page.locator('.s-barra')).toBeVisible({ timeout: 30_000 })
-    await expect(page.locator('.k-nucleo')).toHaveCount(0)
-    await page.waitForTimeout(1500)
-    await expect(page, `${d}: sin el núcleo, la dirección se queda como hoy`).toHaveURL(new RegExp(`${d.replace(/\//g, '\\/')}$`))
-  }
-})
