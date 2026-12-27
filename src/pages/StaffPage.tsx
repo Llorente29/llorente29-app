@@ -2,6 +2,7 @@ import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { rutaFichaPersona } from '@/config/navegacion'
 import PermisosLaboralTarjeta from '@/modules/conta/laboral/permisos/PermisosLaboralTarjeta'
+import EquipoSinNadie from '@/modules/conta/laboral/EquipoSinNadie'
 import { useApp } from '../context/AppContext'
 import { useAppLaboral } from '@/modules/personal/laboral/useAppLaboral'
 import { useLocationScope } from '@/modules/multitenancy/hooks/useLocationScope'
@@ -189,6 +190,9 @@ export default function StaffPage() {
   })
 
   const workingNow = staff.filter(e => e.clockEntries[0]?.type === 'entrada').length
+  // LAB3a · En Sumied: nadie en esta empresa, o nadie de alta (sin ningún filtro puesto a mano).
+  const sinNadie = voc.sumied && (staff.length === 0
+    || (stateFilter === 'active' && !search && contractFilter === 'todos' && locFilter === 'todas' && !staff.some(e => e.active)))
 
   // Detectar empleados con contrato o periodo de prueba próximos a vencer
   const expiringEvents = useMemo(() => {
@@ -296,6 +300,15 @@ export default function StaffPage() {
             </div>
           )}
 
+          {/* LAB3a · En Sumied, una empresa sin nadie (o con todos de baja) no sale vacía. Folvy, como siempre. */}
+          {sinNadie ? (
+            <EquipoSinNadie
+              bajas={staff.length}
+              verBajas={() => setStateFilter('inactive')}
+              hayCentro={locations.length > 0}
+              darDeAlta={canManageEmployees ? () => setShowNewEmployeeModal(true) : null}
+            />
+          ) : (<>
           {/* Filters */}
           <div className="flex flex-wrap gap-2">
             <div className="relative flex-1 min-w-[200px] max-w-xs">
@@ -370,6 +383,7 @@ export default function StaffPage() {
               })}
             </div>
           )}
+          </>)}
         </>
       )}
 

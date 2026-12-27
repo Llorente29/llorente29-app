@@ -1,0 +1,8 @@
+{
+ "_que": "LAB3a · contexto de producción medido en SOLO LECTURA el 27/12. La función no existe; nada de la tanda en el historial.",
+ "medido": "2026-12-27T04:10Z",
+ "tanda": {
+  "supabase/migrations/20261227T0700_469j0g_lab3a_despacho_personas.sql": "cf2dd298e2c8bf1e3a344379d8cf4b6e"
+ },
+ "contexto": {"tablas":["public.conta_acceso_recurso"],"funciones":[],"filas":{"public.conta_acceso_recurso":2169},"otras":{},"camino":{"tablas":[],"funciones":[]},"usos":{},"registro":[]}
+}

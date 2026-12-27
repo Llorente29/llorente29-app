@@ -18,13 +18,15 @@ function lab(id: string, etiqueta: string, icono: NombreIcono, pagina: string, b
   return { id, etiqueta, icono, ruta, prefijos: pagina ? [ruta] : [R.laboral], ...(bloque ? { bloque } : {}) }
 }
 
-/** LS1 · Lo que aún no existe: sale en el menú con «Llega en …» y lleva a una página que lo dice. */
-function llega(id: string, etiqueta: string, icono: NombreIcono, cuando: string): Pestana {
+/** LS1 · Lo que aún no existe: sale en el menú y lleva a una página que lo dice. LAB3a · Sin meses: los de octubre caducaron. */
+function llega(id: string, etiqueta: string, icono: NombreIcono): Pestana {
   const ruta = `${R.laboral}/llega/${id}`
-  return { id, etiqueta, icono, ruta, prefijos: [ruta], bloque: 'Llega pronto', llega: `Llega en ${cuando}` }
+  return { id, etiqueta, icono, ruta, prefijos: [ruta], bloque: 'Llega pronto', llega: 'En preparación' }
 }
 
 export const PESTANAS_LABORAL: Pestana[] = [
+  // LAB3a · Solo en un despacho: los trabajadores de todos sus clientes. La primera, y por la que se entra desde la cinta.
+  { ...lab('empresas', 'Todas las empresas', 'empresa', 'empresas'), solo: 'asesoria' },
   lab('equipo', 'Equipo', 'usuarios', ''),
   lab('ahora', 'Ahora mismo', 'vigilancia', 'ahora-mismo'),
   lab('revisar', 'Para revisar', 'revisar', 'para-revisar'),
@@ -45,8 +47,8 @@ export const PESTANAS_LABORAL: Pestana[] = [
   lab('centros', 'Centros de trabajo', 'empresa', 'centros', 'Personas'),
   lab('portal', 'Portal del empleado', 'clientes', 'portal', 'Personas'),
   lab('importar', 'Importar historial', 'importar', 'importar-historial', 'Personas'),
-  llega('contrato', 'Contrato y convenio', 'documento', 'noviembre'),
-  llega('nominasSumied', 'Nóminas calculadas por Sumied', 'facturas', 'enero'),
-  llega('seguros', 'Seguros sociales', 'certificados', 'febrero'),
-  llega('sepe', 'SEPE', 'presentados', 'febrero'),
+  llega('contrato', 'Contrato y convenio', 'documento'),
+  llega('nominasSumied', 'Nóminas calculadas por Sumied', 'facturas'),
+  llega('seguros', 'Seguros sociales', 'certificados'),
+  llega('sepe', 'SEPE', 'presentados'),
 ]
